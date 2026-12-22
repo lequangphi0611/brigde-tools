@@ -1,12 +1,12 @@
-# Bounded Context: Có gì mới (122)
+# Bounded Context: Có gì mới (122, 125)
 
-Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-0028), hiện có `domain/` + `infrastructure/`; `application/` do 125 thêm. Quyết định: ADR-0059 (Accepted). Spec: `docs/features/122-whats-new-format/spec.md`. Epic: `docs/product/epics/release-notes.md`.
+Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-0028), có `domain/`, `application/` (125), `infrastructure/`. Quyết định: ADR-0059 (Accepted, cả mục 122 và 125). Spec: `docs/features/122-whats-new-format/spec.md`, `docs/features/125-whats-new-unseen/spec.md`. Epic: `docs/product/epics/release-notes.md`.
 
 Mục đích: giữ định dạng và luật của ghi chú "Có gì mới" sau deploy, theo góc người dùng (làm được gì, ở đâu), không từ kỹ thuật. Nội dung là file trong repo, đi theo zip; không nằm trong DB (migration chỉ tiến, rollback khôi phục DB).
 
 Ai viết Mục nháp: agent `whats-new-writer` (`.claude/agents/whats-new-writer.md`, model haiku, chỉ đọc AC + mục UI của spec) ở bước 6b của `/feature` (123), hoặc gọi riêng khi soạn nháp bù / soạn lại; owner duyệt câu chữ trong PR. Không đổi code của context.
 
-Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác (luật L18 ở `apps/app/src/architecture.test.ts`). Danh sách tool hợp lệ do nền tảng khai (`WHATS_NEW_TOOLS` ở `apps/app/src/server/tool-catalog.ts`) và truyền vào như dữ liệu. `domain/` không dùng zod, không I/O, chỉ import domain của chính nó.
+Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác (luật L18 ở `apps/app/src/architecture.test.ts`). Danh sách tool hợp lệ do nền tảng khai (`WHATS_NEW_TOOLS` ở `apps/app/src/server/tool-catalog.ts`) và truyền vào như dữ liệu. `domain/` không dùng zod, không I/O, chỉ import domain của chính nó. `application/` (không phải test) chỉ import `domain/`, `application/` của chính nó và `shared/ports/` (125). Ngày tạo tài khoản (Identity & Access) chỉ đọc qua port `AccountCreatedAtReader` do composition root cài (`accountCreatedAtOf`, bọc `UserAccountRepository.findById`).
 
 ## Model
 - **Mục** `WhatsNewEntry { tool, audience, kind, text }`: `tool` = `app` | id tool cấp được; `audience` = `everyone` | `admin` (`WhatsNewAudience`); `kind` = `feature` | `fix` (`WhatsNewEntryKind`); `text` văn bản trơn một dòng 10–200 ký tự, không `` ` ``/`<`/`>`, không từ cấm.
@@ -19,6 +19,10 @@ Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác
 - `apps/app/src/contexts/whats-new/domain/release-rules.ts`: `unreleasedStories`, `batchReferenceProblems` (vấn đề có `story`, `batchIds`, `message`).
 - `apps/app/src/contexts/whats-new/infrastructure/whats-new-schema.ts`: zod strict, `parseWhatsNewDraft`, `parseWhatsNewBatch` → `{ ok, value } | { ok: false, problems }` (vấn đề `<đường dẫn trường>: <mô tả>`, JSON hỏng → `invalid_json`).
 - `apps/app/src/contexts/whats-new/infrastructure/whats-new-files.ts`: `WHATS_NEW_BATCH_DIR`, `readWhatsNewBatchDir`, `readWhatsNewDrafts`, `whatsNewRepoProblems` (kiểm toàn repo: dòng lỗi `<file tương đối gốc repo>: <đường dẫn trường>: <vấn đề>`) (không ném, không log); `WHATS_NEW_DRAFT_FILE` = `whats-new.json`.
+- `apps/app/src/contexts/whats-new/domain/visibility.ts` (125): `whatsNewStartDate` (Mốc Có gì mới, giờ VN; chuỗi không đọc được → `null`), `WhatsNewReader`, `isEntryVisibleTo`, `visibleEntries`, `compareNewestFirst`/`sortNewestFirst`, `visibleBatchesFor` (đợt đang hiện, chưa xét dấu), `unseenBatchesFor`.
+- `apps/app/src/contexts/whats-new/application/` (125): port `WhatsNewBatchSource`, `WhatsNewSeenRepository`, `AccountCreatedAtReader`; `whats-new-catalog.ts` `WhatsNewCatalog` (`load()` → `WhatsNewLoadReport { published, skipped, invalid: [{ file, fields }], unreadable }`, `published()`), `whats-new-line.ts` `whatsNewLoadLines` (dòng `[whats-new]`), `my-whats-new.ts` `GetMyUnseenWhatsNew`, `MarkWhatsNewSeen`.
+- `apps/app/src/contexts/whats-new/infrastructure/sqlite-whats-new-seen-repository.ts` (125): `SqliteWhatsNewSeenRepository`, nơi duy nhất (ngoài migration, test) nhắc bảng `whats_new_seen`.
+- Ngoài context (125): route `apps/app/src/server/whats-new/whats-new-api.ts` (`whatsNewReaderOf`, `registerWhatsNewApi`), lắp ráp `wireWhatsNew` ở `apps/app/src/composition-root.ts`, harness `apps/app/src/test-harness/whats-new.ts`.
 - Kiểm toàn repo trong `pnpm verify`: `scripts/whats-new/whats-new-files.test.ts` (chỉ gọi `whatsNewRepoProblems`, mong `[]`).
 
 ## Invariant (kiểm trong `pnpm verify`)
@@ -31,11 +35,12 @@ Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác
 Không.
 
 ## Use case
-Chưa có (122 chỉ có hàm thuần và bộ đọc file). 125 (draft, spec `docs/features/125-whats-new-unseen/spec.md`, ADR-0059 "Quyết định (125)" Proposed):
-- `WhatsNewCatalog.load()`: đọc thư mục đợt một lần lúc khởi động (port `WhatsNewBatchSource`, adapter = `readWhatsNewBatchDir`), giữ đợt phát hành đã sắp "mới nhất trên"; file lỗi bị bỏ + dòng `[whats-new]`, app chạy tiếp. Nhánh fake: thư mục đợt giả rỗng, harness nạp.
+(125, ADR-0059 "Quyết định (125)"):
+- `WhatsNewCatalog.load()`: đọc thư mục đợt một lần lúc khởi động (port `WhatsNewBatchSource`, adapter = `readWhatsNewBatchDir`), giữ đợt phát hành đã sắp "mới nhất trên"; file lỗi bị bỏ + dòng `[whats-new]`, app chạy tiếp; không bao giờ ném. Nhánh thật: `WHATS_NEW_BATCH_DIR`; nhánh fake: thư mục đợt giả (mặc định không có đợt nào), harness nạp qua `POST /__test__/whats-new/batches`.
 - `GetMyUnseenWhatsNew` (`GET /api/whats-new`): đợt chưa xem của người đọc, lọc theo tool được cấp + đối tượng + Mốc Có gì mới (ngày tạo tài khoản giờ VN, port `AccountCreatedAtReader`).
-- `MarkWhatsNewSeen` (`PUT /api/whats-new/seen`): ghi Dấu đã xem cho các đợt đang hiện với người đó (idempotent; id khác bỏ qua).
+- `MarkWhatsNewSeen` (`PUT /api/whats-new/seen`): ghi Dấu đã xem cho các đợt đang hiện với người đó (idempotent; id khác bỏ qua), trong một `UnitOfWork.run`.
+- Không use case nào ghi log hay phát event; không có tài khoản (hoặc `created_at` không đọc được) → không có đợt nào, đánh dấu không ghi gì.
 
-## Lưu trữ (125, draft)
-- Bảng `whats_new_seen (user_id, batch_id)` (migration mới, không FK, không cột thời gian); port `WhatsNewSeenRepository` chỉ theo một tài khoản. Nội dung đợt không bao giờ vào DB.
+## Lưu trữ (125)
+- Bảng `whats_new_seen (user_id, batch_id)` (migration `0040-whats-new-seen.sql`, khoá chính kép, `STRICT`, `WITHOUT ROWID`, `CHECK (user_id > 0)`, không FK, không cột thời gian; ghi idempotent bằng `ON CONFLICT DO NOTHING`); port `WhatsNewSeenRepository` chỉ theo một tài khoản. Nội dung đợt không bao giờ vào DB.
 - Invariant: một dấu mỗi (tài khoản, đợt), chỉ tiến; không route/log nào lộ ai đã xem; route đánh dấu không phát tín hiệu đẩy.

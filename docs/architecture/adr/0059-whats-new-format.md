@@ -1,6 +1,6 @@
 # ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
 
-- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": **Proposed** (2026-12-22, phân tích 125)
+- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích)
 - Ngày: 2026-12-22
 - Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
 
@@ -53,7 +53,7 @@
 - Bộ đọc: `file` trong vấn đề tương đối thư mục được đọc (phân cách `/`), file và đợt sắp theo tên; thư mục là file / không đọc được → một vấn đề `file: "."`, không ném. Kiểu nháp kèm số: `WhatsNewStoryDraft` (domain), `WhatsNewFileDraft` (thêm `file`).
 - Luật kiến trúc L18 (`apps/app/src/architecture.test.ts`): domain chỉ import domain của chính nó; context (kể cả test) không import `tools/`, `server/`, `test-harness/`, context khác; `scripts/whats-new/` chỉ import hàm của context + `WHATS_NEW_TOOLS`. `whats-new` được thêm vào `PLATFORM_CONTEXTS` (L12) ngay từ bước đầu tiên để L12 không đỏ giữa chừng.
 
-## Quyết định (125) — Proposed
+## Quyết định (125)
 Bổ sung theo mục "Để 125 bổ sung" cũ (spec `docs/features/125-whats-new-unseen/spec.md`, D-1..D-11). Các điểm dưới thay mục đó.
 
 ### 7. Đọc đợt lúc khởi động
@@ -89,13 +89,25 @@ Bổ sung theo mục "Để 125 bổ sung" cũ (spec `docs/features/125-whats-ne
 ### 14. Chỗ đặt code
 - `contexts/whats-new/application/` (catalog, dòng log, `GetMyUnseenWhatsNew`, `MarkWhatsNewSeen`, ba port), `domain/visibility.ts` (mốc, lọc, thứ tự), `infrastructure/sqlite-whats-new-seen-repository.ts`; route ở `server/whats-new/whats-new-api.ts`; harness `test-harness/whats-new.ts`. `application/` chỉ import domain, port của mình, `shared/ports`. L18 mở rộng.
 
+## Ghi nhận khi triển khai (125)
+- Code: `contexts/whats-new/domain/visibility.ts`; `application/` (`whats-new-batch-source.port.ts`, `whats-new-seen-repository.port.ts`, `account-created-at.port.ts`, `whats-new-catalog.ts`, `whats-new-line.ts`, `my-whats-new.ts`); `infrastructure/sqlite-whats-new-seen-repository.ts`; migration `0040-whats-new-seen.sql`; route `server/whats-new/whats-new-api.ts` (`registerWhatsNewApi`, `whatsNewReaderOf`); route im lặng `SILENT_ROUTES` ở `server/push/route-signals.ts`; harness `test-harness/whats-new.ts`; lắp ráp `wireWhatsNew` + `accountCreatedAtOf` ở `composition-root.ts` (`Deps.whatsNew`, `harness.whatsNew`).
+- `whatsNewStartDate` trả `string | null`: `created_at` không đọc được → `null` = không có đợt nào (như không có tài khoản). Use case nhận phần đọc của catalog qua kiểu `WhatsNewPublishedBatches` (`published()`).
+- Bảng: `CHECK (user_id > 0)` và `WITHOUT ROWID` (khoá chính kép là truy cập duy nhất). Kho idempotent bằng `INSERT … ON CONFLICT (user_id, batch_id) DO NOTHING` thay cho `INSERT OR IGNORE` (cách đó nuốt cả lỗi CHECK).
+- Dòng log: vấn đề `file: "."` của bộ đọc = thư mục không đọc được (`DIR_UNREADABLE`, không tính là file lỗi); mã trơn `invalid_json` giữ nguyên, mã trơn khác (không đọc được file) → `fields=unreadable`; tên file trong dòng log đổi khoảng trắng và ký tự điều khiển thành `?` để một file luôn là một dòng, một trường. Nguồn ném (không mong đợi) → coi như thư mục không đọc được.
+- Nhánh thật: `RealWiring.whatsNewBatchDir` (chỉ test) thay `WHATS_NEW_BATCH_DIR`; `Deps.whatsNew.batchDir` ghi thư mục đã đọc để test nối dây kiểm. Nhánh fake in không dòng `[whats-new]` nào (log rỗng như mọi phần khác của nhánh fake).
+- Thư mục đợt giả (`FakeWhatsNewBatchDir`): đường dẫn ngẫu nhiên dưới thư mục tạm, **chỉ tạo khi harness nạp file** (vắng = không có đợt, như bộ đọc 122), `/reset` xoá về vắng; một móc `exit` chung xoá các thư mục đã tạo. Lý do lệch khỏi "`mkdtemp` lúc khởi động": unit test gọi `buildDeps("fake")` hàng trăm lần, tạo sẵn sẽ để lại hàng trăm thư mục rỗng.
+- Route harness: thân strict; thêm từ chối tên file trùng (không phân biệt hoa thường) để "thay toàn bộ thư mục" tất định; `content` ≤ 64 KiB tính theo byte UTF-8; `invalid` theo thứ tự tên file (thứ tự của bộ đọc).
+- `PUT /api/whats-new/seen`: id kiểm bằng `batchIdProblems` của domain (dạng + ≤ 60 ký tự); người đọc dựng từ `currentUserOf` + `userAccessOf`, thiếu một trong hai → `401`.
+- L18 mở rộng (`architecture.test.ts`): `application/` (không phải test) chỉ import `domain/`, `application/` của chính nó và `shared/ports/`; `WhatsNewSeenRepository` chỉ khai báo ở port, chỉ `SqliteWhatsNewSeenRepository` cài, chỉ `composition-root.ts` dựng; ngoài migration và test, chỉ adapter SQLite nhắc `whats_new_seen`.
+- Test có sẵn đổi theo: `apps/app/src/cli/user/run-user.test.ts` schema mới nhất 39 → 40; các test bắt mọi dòng log của nhánh thật (`composition-root.test.ts`, `server/app.test.ts`) lọc bỏ dòng `[whats-new]` (kiểm riêng ở `composition-root.whats-new.wiring.test.ts`) để không phụ thuộc số đợt có trong repo.
+
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.
 - Hai nhánh gom cùng một story vào hai đợt khác nhau → `main` đỏ ở kiểm chéo sau khi merge nhánh thứ hai: đúng là tín hiệu cần, sửa bằng PR.
 - Đổi định dạng khi còn ít file là rẻ; sau khi có nhiều đợt, đổi định dạng phải sửa mọi file đợt trong cùng PR (đợt cũ vẫn hiện cho người chưa xem).
 - Chữ của danh sách từ cấm là ràng buộc lên câu chữ của agent; chặn nhầm cần một PR sửa danh sách.
-- (125, Proposed) Sửa câu chữ một đợt đã phát hành không hiện lại cho người đã xem; muốn hiện lại phải là đợt mới (id mới). Đổi `publish` từ `false` sang `true` ở bản sau thì đợt hiện với người chưa xem.
-- (125, Proposed) Tài khoản tạo giữa ngày gom và ngày deploy lỡ đợt đó (đã chấp nhận ở epic). Tool bị bỏ khỏi `WHATS_NEW_TOOLS` làm đợt có mục của tool đó không hợp lệ: bị bỏ + log lúc khởi động (`pnpm verify` chặn trước).
+- (125) Sửa câu chữ một đợt đã phát hành không hiện lại cho người đã xem; muốn hiện lại phải là đợt mới (id mới). Đổi `publish` từ `false` sang `true` ở bản sau thì đợt hiện với người chưa xem.
+- (125) Tài khoản tạo giữa ngày gom và ngày deploy lỡ đợt đó (đã chấp nhận ở epic). Tool bị bỏ khỏi `WHATS_NEW_TOOLS` làm đợt có mục của tool đó không hợp lệ: bị bỏ + log lúc khởi động (`pnpm verify` chặn trước).
 
 ## Phương án đã cân nhắc
 - **Markdown có front-matter:** dễ đọc hơn chút cho văn dài, nhưng cần thư viện YAML mới hoặc parser tự viết; mỗi mục chỉ một câu ngắn → loại.

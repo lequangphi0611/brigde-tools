@@ -699,6 +699,37 @@ describe("luật context Có gì mới (122, AC-10; L18)", () => {
     expect(bad.map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
   });
 
+  const readSrc = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+
+  it("L18 (125 AC-14) application/ (không phải test) chỉ import domain/ và application/ của chính nó và shared/ports/ (không infrastructure/, Identity, server/, gói ngoài)", () => {
+    const app = specs.filter((x) => inDir(x.from, `${CTX}/application`) && !isTest(x.from));
+    expect(app.length).toBeGreaterThan(0);
+    const allowed = (x: { spec: string; to: string }): boolean =>
+      x.spec.startsWith(".") && (inDir(x.to, `${CTX}/domain`) || inDir(x.to, `${CTX}/application`) || inDir(x.to, "shared/ports"));
+    expect(app.filter((x) => !allowed(x)).map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+    // Không pass rỗng: use case đánh dấu dùng UnitOfWork của shared/ports.
+    expect(app.map((x) => x.to)).toContain("shared/ports/unit-of-work.port.ts");
+  });
+
+  it("L18 (125 AC-14) WhatsNewSeenRepository chỉ khai báo ở application của whats-new; chỉ SqliteWhatsNewSeenRepository cài; chỉ composition-root.ts dựng", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+WhatsNewSeenRepository\b|type\s+WhatsNewSeenRepository\s*=|class\s+WhatsNewSeenRepository\b)/.test(readSrc(p)));
+    expect(declared).toEqual([`${CTX}/application/whats-new-seen-repository.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...readSrc(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bWhatsNewSeenRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${CTX}/infrastructure/sqlite-whats-new-seen-repository.ts: SqliteWhatsNewSeenRepository`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteWhatsNewSeenRepository\s*\(/.test(readSrc(p)));
+    expect(builders).toEqual(["composition-root.ts"]);
+  });
+
+  it("L18 (125 AC-10, D-9) ngoài migration và test, chỉ infrastructure/sqlite-whats-new-seen-repository.ts nhắc \"whats_new_seen\" (không pass rỗng)", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && readSrc(p).includes("whats_new_seen"));
+    expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-whats-new-seen-repository.ts`]);
+    const migrations = readdirSync(path.join(SRC, "shared/infrastructure/sqlite/migrations")).filter((n) => readSrc(`shared/infrastructure/sqlite/migrations/${n}`).includes("whats_new_seen"));
+    expect(migrations).toEqual(["0040-whats-new-seen.sql"]);
+  });
+
   it("L18 test toàn repo scripts/whats-new chỉ gọi hàm export của context (và WHATS_NEW_TOOLS của tool-catalog), không tự viết luật", () => {
     const dir = path.join(REPO_ROOT, "scripts/whats-new");
     const scriptFiles = readdirSync(dir).filter((n) => n.endsWith(".ts")).map((n) => path.join(dir, n));

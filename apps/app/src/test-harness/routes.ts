@@ -61,7 +61,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     deps.network.reset(); // 032: về loopback
     deps.aiSecrets.reset(); // 067: khoá chủ giả rỗng (bảng ai_* đã bị clearAllTables xoá)
     worklogAssistant.reset(); // 088: FakeJiraGateway về mặc định, calls = 0 (worklog.jiraBaseUrl đã bị clearAllTables xoá)
-    deps.whatsNew.reset(); // 125: thư mục đợt giả rỗng + nạp lại (0 đợt); whats_new_seen đã bị clearAllTables xoá
+    deps.whatsNew.reset(); // 125: thư mục đợt giả rỗng + nạp lại (0 đợt); bảng dấu đã xem đã bị clearAllTables xoá
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */

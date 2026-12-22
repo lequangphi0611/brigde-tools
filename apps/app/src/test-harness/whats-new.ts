@@ -79,7 +79,7 @@ export interface WhatsNewHarness {
  *   là JSON hỏng): **thay** toàn bộ thư mục đợt giả rồi gọi lại đúng `WhatsNewCatalog.load()` như lúc khởi động; trả
  *   `{ ok: true, published, skipped, invalid: [<tên file lỗi>] }` (theo thứ tự tên file). Sai → `400 { error: "invalid_body" }`, thư
  *   mục giữ nguyên.
- * `/reset`: thư mục về vắng + `load()` (0 đợt); bảng `whats_new_seen` do `clearAllTables` xoá.
+ * `/reset`: thư mục về vắng + `load()` (0 đợt); bảng dấu đã xem do `clearAllTables` xoá.
  */
 export function whatsNewHarness(deps: { batchDir: FakeWhatsNewBatchDir; catalog: Pick<WhatsNewCatalog, "load"> }): WhatsNewHarness {
   const routes = new Hono();
