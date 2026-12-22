@@ -1,6 +1,6 @@
 # ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
 
-- Trạng thái: Proposed (2026-12-22, bước phân tích story 122)
+- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích)
 - Ngày: 2026-12-22
 - Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản)
 
@@ -42,6 +42,14 @@
 
 ### 6. Kiểm trong `pnpm verify`
 - Unit test của context + một test toàn repo (`scripts/whats-new/`): mọi nháp/đợt có mặt hợp lệ, kiểm chéo, từ cấm. Thiếu nháp cho story ✅ (G4) là việc của 128.
+
+## Ghi nhận khi triển khai (122)
+- Code: `apps/app/src/contexts/whats-new/` gồm `domain/whats-new.ts` (kiểu, giới hạn, luật từng trường + `batchProblems` chéo trường: tiền tố `id` = `date`, story không trùng, đợt phát hành ≥ 1 mục), `domain/forbidden-terms.ts`, `domain/release-rules.ts`, `infrastructure/whats-new-schema.ts`, `infrastructure/whats-new-files.ts`; `WHATS_NEW_TOOLS` ở `apps/app/src/server/tool-catalog.ts`; kiểm toàn repo `scripts/whats-new/whats-new-files.test.ts`; nháp `noNote` của chính 122. Chưa có thư mục đợt (chưa có đợt nào).
+- Từ cấm: danh sách tối thiểu của spec giữ nguyên, không thêm, không bớt. Mẫu dùng ranh giới chữ/số Unicode (`(?<![\p{L}\p{N}_])…`, cờ `u`) thay cho `\b` (`\b` của JS chỉ hiểu ASCII nên coi chữ có dấu tiếng Việt là ranh giới); mẫu camelCase phân biệt hoa thường (nên `GitHub`, `LiteLLM` không bị bắt), các mẫu khác không phân biệt; mẫu snake_case nhận cả chữ hoa. `forbiddenTermsIn` trả `{ kind, label, match }`, `describeForbiddenHit` dựng chữ cho thông báo.
+- Thông báo lỗi tiếng Việt dạng `<đường dẫn trường>: <mô tả>` (gốc = `(gốc)`; trường thừa: `entries[0]: trường thừa "link"`), không lặp lại nội dung file. Nháp kiểm "đúng một trong `entries`, `noNote`" trước khi chọn schema strict. Luật chéo trường của đợt chỉ chạy khi từng trường đã đúng.
+- `batchReferenceProblems` trả vấn đề có cấu trúc `{ story, batchIds, message }` (không chỉ chuỗi) để test toàn repo gắn mỗi dòng với đúng file (đợt `apps/app/whats-new/<id>.json` hoặc các file nháp trùng số); thêm kiểm "hai nháp cùng số story" vào hàm này.
+- Bộ đọc: `file` trong vấn đề tương đối thư mục được đọc (phân cách `/`), file và đợt sắp theo tên; thư mục là file / không đọc được → một vấn đề `file: "."`, không ném. Kiểu nháp kèm số: `WhatsNewStoryDraft` (domain), `WhatsNewFileDraft` (thêm `file`).
+- Luật kiến trúc L18 (`apps/app/src/architecture.test.ts`): domain chỉ import domain của chính nó; context (kể cả test) không import `tools/`, `server/`, `test-harness/`, context khác; `scripts/whats-new/` chỉ import hàm của context + `WHATS_NEW_TOOLS`. `whats-new` được thêm vào `PLATFORM_CONTEXTS` (L12) ngay từ bước đầu tiên để L12 không đỏ giữa chừng.
 
 ## Để 125 bổ sung (chưa quyết ở đây)
 - Server đọc và kiểm thư mục đợt lúc khởi động, nhánh fake/e2e trỏ thư mục đợt giả.
