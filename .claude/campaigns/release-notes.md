@@ -12,14 +12,14 @@
 | 1 | 122 | /feature | ✅ | e7695c89 |
 | 2 | 123 | /feature | ✅ | db805cde |
 | 3 | 125 | /feature | ✅ | 68e1efb |
-| 4 | 124 | /feature | chờ | |
+| 4 | 124 | /feature | ✅ | c3e60a6 |
 | 5 | 126 | /feature | chờ | |
 | 6 | 127 | /feature | chờ | |
 | 7 | 128 | /feature | chờ | |
 | 8 | 129 | /feature | chờ | |
 
 ## Hẹn kế
-User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅, 125 ✅ 2026-12-22. Kế tiếp: 124 (không chờ, user cho chạy liên tục). User cho cài `pnpm install` trên máy cloud cho session này và các session sau của chiến dịch (2026-12-22: "Cho cài, cả session sau").
+User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅, 125 ✅, 124 ✅ 2026-12-22. Kế tiếp: 126 (không chờ, user cho chạy liên tục). User cho cài `pnpm install` trên máy cloud cho session này và các session sau của chiến dịch (2026-12-22: "Cho cài, cả session sau").
 
 ## Cần user xác nhận cuối chiến dịch
 - 2026-12-22: đổi số story 113–120 → 122–129 (+9) vì PR #39 đã merge với 113–121; dùng đúng dải roadmap đề xuất 2026-12-22 đã chừa.
@@ -29,6 +29,8 @@ User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session
 - 123 (rủi ro lịch): bước 6b chỉ vào `main` khi PR #40 merge; story người dùng làm trên nhánh khác trước đó phải soạn nháp bù bằng tay.
 
 - 125: hai route thay vì một (`GET /api/whats-new` read, `PUT /api/whats-new/seen` self) vì route `self` không được là GET; mốc = ngày giờ VN của `created_at`, đợt cùng ngày mốc vẫn hiện; đánh dấu id không thấy được thì bỏ qua và vẫn 200; đợt còn 0 mục sau lọc không hiện, hiện ra nếu sau này được cấp tool; route đánh dấu không phát tín hiệu đẩy (tránh lộ "ai vừa xem"); bảng dấu không có cột thời gian (xem ADR-0059 mục 125).
+
+- 124: agent gom riêng `whats-new-batcher` (không thêm chế độ vào `whats-new-writer`); phần tất định (story chưa phát hành, ngày giờ VN, dòng sửa lỗi gộp) bằng code + lệnh `pnpm -s whats-new-unreleased`, haiku chỉ viết câu; gọi bằng skill riêng `/whats-new gom [phát hành|bỏ qua] [slug]` (127 chỉ nối vào `/campaign`, `/bugfix`); dòng sửa lỗi gộp câu cố định "Sửa một số lỗi.", tool chung hoặc `app`, đối tượng `admin` chỉ khi mọi lỗi là admin; đợt bỏ qua vẫn soạn mục; thêm một dòng vào `CLAUDE.md` gốc; thử khô do implementer tự gom (phiên không tạo được subagent), chất lượng câu của haiku chưa đo (theo dõi ở đợt thật).
 
 ## Việc user phải làm tay
 - Deploy lên máy thật, kiểm M1: 1 admin + 1 member, 2 trình duyệt cùng tài khoản, 1 tài khoản tạo qua link mời; một tính năng mới thật hiện trong modal.
