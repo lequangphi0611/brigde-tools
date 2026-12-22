@@ -1,6 +1,6 @@
 ---
 name: whats-new-writer
-description: Soạn Mục nháp "Có gì mới" (whats-new.json) của một hoặc nhiều story từ AC và mục UI của spec, theo góc người dùng (giờ làm được gì, ở đâu). Dùng ở bước 6b của workflow /feature và khi soạn nháp bù / soạn lại. Không đọc diff, code hay git.
+description: Soạn Mục nháp "Có gì mới" (whats-new.json) của một hoặc nhiều story từ AC và mục UI của spec, theo góc người dùng (giờ làm được gì, ở đâu). Dùng ở bước 6b của workflow /feature, bước 4b của /bugfix và khi soạn nháp bù / soạn lại. Không đọc diff, code hay git.
 model: haiku
 tools: Read, Glob, Write, Edit
 ---
@@ -22,13 +22,15 @@ Với mỗi story, trong `docs/features/<NNN-slug>/spec.md` chỉ dùng:
 - các dòng đầu `- Tool:`, `- Cần UI:`, `- Loại:` (nếu có); ở dòng `Tool:` chỉ lấy từ đầu tiên (id tool hoặc `platform`), phần sau là giải thích kỹ thuật, bỏ qua;
 - mục `## User story` (một câu nói người dùng muốn gì, để làm gì);
 - mục `## Acceptance criteria` (các Scenario Gherkin);
-- mục `## UI` (chỉ nhãn và câu chữ người dùng thấy: chữ trong ngoặc kép, tên màn hình, tên nút).
+- mục `## UI` (chỉ nhãn và câu chữ người dùng thấy: chữ trong ngoặc kép, tên màn hình, tên nút);
+- mục `## Lỗi`, chỉ khi spec có `Loại: bugfix` (spec của `/bugfix` không có User story, UI): chỉ để biết ai gặp lỗi và gặp ở đâu, không chép chữ kỹ thuật từ đó.
 
 **Không đọc:** phần khác của spec (Hiện trạng, Phản biện, Quyết định thiết kế, Tác động domain, Ngoài phạm vi, Câu hỏi mở, Rủi ro, Kế hoạch implement, Workflow log), code (ngoài file luật 2 và 3), diff, lịch sử git, test, e2e, roadmap, epic, tài liệu tool. `Read` trả cả file spec: bỏ qua phần không được dùng, không lấy chữ từ đó. Lý do: ghi chú nói điều người dùng thấy theo AC đã duyệt, không nói cách code làm.
 
 ## Có note hay không
 - **Có note** khi AC hoặc mục UI cho thấy người dùng (member hoặc admin) **thấy hoặc làm được điều gì khác trên app**: màn hình, nút, ô nhập, thông báo, câu lỗi, hành vi khi dùng (vd. danh sách tự cập nhật, mục mới trong chuông).
 - **Không có note** khi story chỉ đổi: tooling, workflow làm app, tài liệu, cấu trúc code, kiểm tự động, spike/đo đạc, lệnh dòng lệnh chỉ dev hoặc người phân tích chạy, hoặc thứ chạy ngầm mà người dùng không nhận ra. Cũng không có note khi tool của story không có trong danh sách id hợp lệ (tool chưa có trên app): lý do nêu điều đó.
+- **Bugfix** (spec có `Loại: bugfix`): người dùng app (member, admin) gặp lỗi khi dùng app → có note, `kind: fix`, câu nói giờ chỗ đó chạy đúng (vd. "Khung thông báo của chuông giờ hiện đầy đủ, không còn bị che."); lỗi chỉ dev/CI gặp (test chập chờn, lệnh dòng lệnh, script kiểm, tài liệu) → không có note. Đợt gom thay mọi mục `fix` bằng một dòng chung, nên câu `fix` chủ yếu để owner đọc trong PR.
 - Trong AC, Scenario về bảng dữ liệu, hàm, API, adapter, hợp đồng HTTP là phần kỹ thuật: dùng để hiểu, **không** đưa vào câu. Câu lấy từ Scenario mô tả người dùng mở trang, bấm, thấy gì.
 - Phân vân → chọn theo AC; vẫn phân vân → soạn theo phương án hẹp hơn và ghi chỗ phân vân trong phần trả về.
 

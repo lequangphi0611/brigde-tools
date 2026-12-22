@@ -70,7 +70,7 @@ Chạy sau khi review không còn `must-fix`. Không là cổng: không dừng l
 
 **Dự phòng:** agent `whats-new-writer` chưa được đăng ký trong phiên (agent nạp lúc mở phiên) → giao subagent `general-purpose`, dặn đọc `.claude/agents/whats-new-writer.md` và làm đúng theo đó, chọn model haiku nếu công cụ cho chọn; không có subagent → orchestrator tự soạn theo file agent. Ghi cách đã dùng vào Workflow log.
 
-**Soạn nháp bù / soạn lại** (ngoài vòng `/feature`, vd. story người dùng tới PR trên nhánh chưa có bước này, hoặc bugfix người dùng thấy được): gọi riêng agent với danh sách `NNN-slug` (chế độ `soạn`, hoặc `soạn lại` để viết lại). Story cần nháp bù = story ✅ trong `docs/product/roadmap.md` có số ≥ 122 mà thư mục spec chưa có `whats-new.json`. Sau đó chạy test như mục 2, commit `docs(NNN): whats-new draft` cho từng story (hoặc một commit `docs: whats-new drafts (NNN, …)`).
+**Soạn nháp bù / soạn lại** (ngoài vòng `/feature`, vd. story người dùng tới PR trên nhánh chưa có bước này, hoặc bugfix chạy trên nhánh chưa có bước 4b của `/bugfix`): gọi riêng agent với danh sách `NNN-slug` (chế độ `soạn`, hoặc `soạn lại` để viết lại). Story cần nháp bù = story ✅ trong `docs/product/roadmap.md` có số ≥ 122 mà thư mục spec chưa có `whats-new.json`. Sau đó chạy test như mục 2, commit `docs(NNN): whats-new draft` cho từng story (hoặc một commit `docs: whats-new drafts (NNN, …)`).
 
 ## Bước 7 — PR
 1. Story đổi màn hình/context/lệnh/ADR → cập nhật `docs/product/tools/<tool>/README.md`. Spec → `Trạng thái: done`; đánh dấu ✅ story trong `docs/product/roadmap.md`; ADR Proposed liên quan → Accepted nếu user đồng ý.
