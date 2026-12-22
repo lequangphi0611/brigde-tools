@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Khi nháp có dòng chưa lưu, cạnh nút \"Log ngày này lên Jira\" giờ có câu nhắc bạn lưu hoặc huỷ thay đổi nháp trước khi log."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Khi bạn chưa có bộ rule, khung chat giờ nói đúng: lúc log, dòng nào cũng có nhãn \"Ngoài bộ rule\" và bạn vẫn log được."
+    },
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Tên tab trình duyệt giờ là \"Bridge Tools\" ở mọi tool, không còn hiện tên cũ."
+    }
+  ]
+}

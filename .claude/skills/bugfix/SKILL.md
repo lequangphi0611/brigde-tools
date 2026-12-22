@@ -14,6 +14,7 @@ Luồng rút gọn của `/feature` cho lỗi nhỏ (user chốt 2026-12-02, l�
 | 2 Test tái hiện | orchestrator (hoặc `e2e-writer` nếu cần nhiều test) | GATE B |
 | 3 Sửa | orchestrator nếu nhỏ, không thì `implementer` | — |
 | 4 Verify + review | orchestrator chạy `pnpm verify`; `reviewer` khi bắt buộc | — |
+| 4b Có gì mới | `whats-new-writer` (haiku) | — |
 | 5 PR | orchestrator | GATE C |
 
 Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
@@ -51,11 +52,21 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
 - Diff đụng điều kiện của `/advise` → gọi thêm `solution-advisor` chế độ `review`, song song `reviewer`.
 - `must-fix` (và góp ý `chặn` của advisor) → sửa → quay lại verify (tối đa 2 vòng review). `should-fix`/`nit` → hỏi user.
 
+## Bước 4b — Mục nháp Có gì mới (agent `whats-new-writer`)
+Chạy sau khi verify xanh và review không còn `must-fix` (hoặc đã ghi "bỏ review"). Không là cổng: không dừng lại hỏi user, không agent nào chấm hay sửa nháp.
+1. Giao agent `whats-new-writer`: `NNN-slug`, chế độ `soạn`. Agent tự quyết theo mục Lỗi và AC của spec: lỗi người dùng app gặp khi dùng app → nháp có note, `kind: fix`; lỗi chỉ dev/CI gặp (test chập chờn, lệnh dev, script kiểm) → không có note. Agent tự ghi `docs/features/NNN-slug/whats-new.json`.
+2. Tự chạy `pnpm test scripts/whats-new/whats-new-files.test.ts`. Đỏ → gửi dòng lỗi cho agent (chế độ `soạn lại`), tối đa 2 vòng; vẫn đỏ → orchestrator tự sửa câu chữ giữ ý (không viết được câu hợp lệ thì chuyển sang không có note), ghi vào Workflow log.
+3. Commit `docs(NNN): whats-new draft`. Workflow log thêm dòng `4b Có gì mới` (có note / không có note, cách gọi agent).
+4. Sau Bước 5 mục 2 mà AC đổi → chạy lại bước này, chế độ `soạn lại`; đã gom đợt ở Bước 5 mục 3 thì gom lại theo `/whats-new` bước 5.
+
+**Dự phòng:** agent `whats-new-writer` chưa được đăng ký trong phiên (agent nạp lúc mở phiên) → giao subagent `general-purpose`, dặn đọc `.claude/agents/whats-new-writer.md` và làm đúng theo đó, chọn model haiku nếu công cụ cho chọn; không có subagent → orchestrator tự soạn theo file agent. Ghi cách đã dùng vào Workflow log. Luật soạn nằm ở file agent, không chép vào đây.
+
 ## Bước 5 — PR
-1. Spec `Trạng thái: done`; ✅ dòng trong roadmap.
-2. **GATE C:** tóm tắt commits, kết quả verify, review/finding còn lại; xác nhận trước khi push.
-3. `git push -u origin <branch>`; PR theo `.github/pull_request_template.md`, title `fix: <mô tả> (NNN)`, base `main`, body có nguyên nhân, bảng AC → test, kết quả verify.
-4. Báo link PR; hỏi có theo dõi PR không.
+1. Spec `Trạng thái: done`; ✅ dòng trong roadmap. **Ngoài chiến dịch:** chạy `pnpm -s whats-new-unreleased` (chỉ đọc) để biết story nào sẽ được gom; thoát 1 (`problems` khác rỗng) → nêu các dòng `problems` trong GATE C và sửa repo trước push (chưa gom).
+2. **GATE C:** tóm tắt commits, kết quả verify, review/finding còn lại, câu nháp Có gì mới (4b) hoặc "không có note: <lý do>"; ngoài chiến dịch và khi `stories` khác rỗng: liệt kê story sẽ gom và hỏi cờ `phát hành` / `bỏ qua` (gợi ý `phát hành`) trong cùng câu xác nhận. Xác nhận trước khi push. `stories` rỗng → không hỏi cờ.
+3. Gom Đợt phát hành (sau GATE C, trước push): **ngoài chiến dịch** → chạy `/whats-new gom <cờ đã chốt>` theo `.claude/skills/whats-new/SKILL.md` (skill tự dừng khi không có nháp chưa phát hành, không tạo đợt); **trong chiến dịch** (bugfix là một mục của `/campaign`) → bỏ mục này, bước kết thúc của `/campaign` gom chung.
+4. `git push -u origin <branch>`; PR theo `.github/pull_request_template.md`, title `fix: <mô tả> (NNN)`, base `main`, body có nguyên nhân, bảng AC → test, mục "Có gì mới" (câu nháp, và dòng `Đợt <id> …` nếu vừa gom), kết quả verify.
+5. Báo link PR; hỏi có theo dõi PR không.
 
 ## Nguyên tắc
 - Sửa nguyên nhân gốc, không vá triệu chứng; không skip/xoá test để xanh.

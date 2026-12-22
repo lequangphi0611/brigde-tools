@@ -1292,3 +1292,36 @@ describe("054a AC-13 migration 0039 sub-issue-relations", () => {
     db.close();
   });
 });
+
+describe("125 AC-10 migration 0040 whats-new-seen", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0040-whats-new-seen; bảng whats_new_seen STRICT, chỉ cột user_id, batch_id (không cột thời gian), rỗng", () => {
+    expect(all.find((m) => m.number === 40)?.name).toBe("0040-whats-new-seen");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(39));
+    expect(runMigrations(db, upTo(40))).toEqual([40]);
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'whats_new_seen'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/\)\s*STRICT, WITHOUT ROWID$/);
+    expect(db.raw.prepare("PRAGMA table_info(whats_new_seen)").all().map((c) => (c as { name: string }).name)).toEqual(["user_id", "batch_id"]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(whats_new_seen)").all()).toEqual([]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM whats_new_seen").get()).toEqual({ n: 0 });
+    db.close();
+  });
+
+  it("khoá (user_id, batch_id), user_id > 0, không NULL; reset làm rỗng", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(40));
+    const ins = db.raw.prepare("INSERT INTO whats_new_seen (user_id, batch_id) VALUES (?, ?)");
+    ins.run(7, "2026-12-20-a");
+    ins.run(8, "2026-12-20-a");
+    expect(() => ins.run(7, "2026-12-20-a")).toThrow();
+    expect(() => ins.run(0, "2026-12-20-b")).toThrow();
+    expect(() => ins.run(7, null)).toThrow();
+    expect(() => ins.run(null, "2026-12-20-b")).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM whats_new_seen").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});
