@@ -239,7 +239,20 @@ test("AC-3 Không tự tải lại; gợi ý theo người dùng qua điều hư
 
   await healthChecked(page, V2.version, () => refocus(page));
   await pushOpen(harness, ADMIN);
-  await healthChecked(page, V2.version, () => harness.signalChange("all"));
+  // `"all"` = mọi chủ đề đã đăng ký (không gồm `app.session`, không phải `invalidateAll`): query phiên bản không gắn chủ đề nào
+  // (AC-11) nên tín hiệu này không gửi `GET /api/health`; chỉ kiểm trang không tự tải lại trong 2 giây sau tín hiệu (relock 129).
+  await harness.signalChange("all");
+  const afterSignal = Date.now();
+  await expect
+    .poll(
+      async () => {
+        const marked = await windowMarked(page);
+        if (!marked) return "mất";
+        return Date.now() - afterSignal >= 2_000 ? "giữ" : "chờ";
+      },
+      { timeout: 5_000, intervals: [250] },
+    )
+    .toBe("giữ");
   expect(await windowMarked(page), "không tự tải lại sau 5 giây, quay lại tab, tín hiệu đẩy").toBe(true);
   await expectNotice(page);
 

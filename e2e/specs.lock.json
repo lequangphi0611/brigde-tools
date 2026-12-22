@@ -75,7 +75,7 @@
   "e2e/specs/121-translator-output-token-limit.spec.ts": "c489e04efd24a6ecb5526e9f2b80ad95864fc395421b2f67d1457f6415a8cf1b",
   "e2e/specs/125-whats-new-unseen.spec.ts": "d91fc26eb57b916acd69dee8b47e1b7fb6bb596687327b1f3d0338b28bcfef69",
   "e2e/specs/126-whats-new-modal.spec.ts": "88bada7962a1cdc099660141a5abf9b786d75c6d4bc2ab875f94e7234d0e5c03",
-  "e2e/specs/129-new-version-reload.spec.ts": "436cd42f9c8cad2cd9d89b8806083357614c70ed98ddb6712309a083fd5d74c8",
+  "e2e/specs/129-new-version-reload.spec.ts": "472f193bdb7ece92bc9b0d8fea810af988577be94c965746601c0d87935724e9",
   "e2e/specs/144-worklog-first-use-copy.spec.ts": "3cfdbf4378fbf2583c88b30473f51d41b4a0f7f4a8a6d63f6d9a3264c991728b",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
