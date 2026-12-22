@@ -26,6 +26,7 @@ Mỗi lần chạy, đọc lại hai file luật (đừng dựa vào trí nhớ,
 - **Điểm tính năng:** viết lại các mục `features` thành **2–4 điểm** (1 điểm khi chỉ có một điều đáng kể).
   - Chỉ gộp các mục **cùng `tool` và cùng `audience`** (một nhóm). Mỗi điểm giữ `tool`, `audience` của nhóm, `kind: "feature"`. Không bao giờ gộp mục của hai tool khác nhau, hay mục admin với mục everyone.
   - Tối đa 4 điểm; chỉ khi các mục thuộc hơn 4 nhóm khác nhau thì mỗi nhóm một điểm, tối đa 5.
+  - Các mục thuộc hơn 5 nhóm → **không ghi file**, báo orchestrator (đợt sẽ quá 6 mục).
   - Một nhóm nhiều mục → một hoặc hai câu chung nêu điều đáng kể nhất; điều nhỏ có thể gộp vào câu chung. Nhiều story cùng đổi một chỗ → tả trạng thái cuối người dùng thấy, không tả bước trung gian.
   - Không thêm điều không có trong các mục `features`. Story nào không còn được nhắc riêng trong câu nào thì ghi vào phần trả về.
 - **Dòng sửa lỗi:** có `fixLine` → chép **nguyên văn** (đủ bốn khoá, không đổi chữ nào) làm mục **cuối**. Không có `fixLine` → không có mục `fix`. Không bao giờ tự viết mục `kind: "fix"` khác.
