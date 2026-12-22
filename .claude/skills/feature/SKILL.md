@@ -74,7 +74,7 @@ Chạy sau khi review không còn `must-fix`. Không là cổng: không dừng l
 
 ## Bước 7 — PR
 1. Story đổi màn hình/context/lệnh/ADR → cập nhật `docs/product/tools/<tool>/README.md`. Spec → `Trạng thái: done`; đánh dấu ✅ story trong `docs/product/roadmap.md`; ADR Proposed liên quan → Accepted nếu user đồng ý.
-2. **GATE 4:** tóm tắt cho user: commits, kết quả verify, finding còn lại. Xác nhận trước khi push.
+2. **GATE 4:** tóm tắt cho user: commits, kết quả verify, finding còn lại, câu nháp Có gì mới (6b). Xác nhận trước khi push.
 3. `git push -u origin <branch>`. Tạo PR bằng GitHub MCP theo `.github/pull_request_template.md`: title `feat: <story> (NNN)`, body link spec, bảng AC→test, mục "Có gì mới" (câu nháp của bước 6b hoặc dòng không có note), kết quả verify, finding còn lại. Base = `main`. PR đã có sẵn (chiến dịch chung PR) → thêm dòng của story vào mục "Có gì mới" khi cập nhật mô tả PR.
 4. Báo link PR cho user; hỏi có muốn theo dõi PR (CI/review) không.
 
