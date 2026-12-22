@@ -129,7 +129,7 @@ const RULE_LINE = (v: number) => `Theo bộ rule đang dùng, phiên bản ${v}`
 const RULE_LINK = "Xem bộ rule";
 const NO_RULES = {
   title: "Chưa có bộ rule log work",
-  body: "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên ticket bạn không gõ sẽ bị đánh dấu Ngoài bộ rule.",
+  body: "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên khi log, dòng nào cũng có nhãn Ngoài bộ rule. Bạn vẫn log được.",
   link: "Mở Bộ rule log work",
 };
 const INTRO = "Kể những việc bạn đã làm, nhiều tin cũng được. AI chuyển thành các dòng nháp log work theo bộ rule đang dùng; bạn sửa tiếp ở bảng bên cạnh. Chưa có gì được ghi lên Jira.";

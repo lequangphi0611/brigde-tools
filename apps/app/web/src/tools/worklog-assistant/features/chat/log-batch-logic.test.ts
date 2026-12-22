@@ -139,7 +139,8 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
 describe("điểm vào (096 AC-15, UI-1)", () => {
   it("'Log ngày này lên Jira' vô hiệu khi nháp trống (không câu), bảng bẩn, đang chờ lượt chat", () => {
     expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: false })).toEqual({ enabled: true, hint: null });
-    expect(boardLogView({ savedEntries: 0, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: null });
+    expect(boardLogView({ savedEntries: 0, dirty: false, chatPending: true })).toEqual({ enabled: false, hint: null });
+    expect(boardLogView({ savedEntries: 0, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: "draft_dirty" });
     expect(boardLogView({ savedEntries: 2, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: "draft_dirty" });
     expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: true })).toEqual({ enabled: false, hint: "chat_pending" });
   });

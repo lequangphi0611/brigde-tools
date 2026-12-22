@@ -46,7 +46,7 @@
   "e2e/specs/093-logging-rules-mapping.spec.ts": "d4fdcab94778f8ccc0371467c6869092da530cd48ba3b850b1be1dcd7e4638aa",
   "e2e/specs/093b-rule-ticket-check.spec.ts": "b7600ea151c5999055da0164fba154accc085dae0a05cbf7427625e0b32e1a89",
   "e2e/specs/094-rule-sets-instruction.spec.ts": "6b826716e9ec5fab4ab2657884b0882377362c56a1173d5c8bf197a82d41821e",
-  "e2e/specs/095-chat-draft-by-day.spec.ts": "dc9fead404250ddc772fa3cb5900968149ae54a7ffd29144550943067d4cba70",
+  "e2e/specs/095-chat-draft-by-day.spec.ts": "7f855e22d2ae8d92f3114636b1be52ae858b817d2656cd7528c5213c4255d9bc",
   "e2e/specs/096-log-batch.spec.ts": "d0205e7bed8ba21108e69ac5333ab6f6015f66d16522dab39e7e22c49d9e14a3",
   "e2e/specs/097-duplicate-warning.spec.ts": "8db7aa79f44b83f5c8666df522360ccd6fa55952627695e983f268057f733e53",
   "e2e/specs/098-instruction-ai-improve.spec.ts": "f23112f2be890f826d97b8bd9149188a70da05081fc14de9f89282fa75b0354c",
@@ -73,5 +73,6 @@
   "e2e/specs/120a-admin-projects-remove-board.spec.ts": "4b0896bfd85a7be7e60efb5e8be9c5d7cfda051e634d094ad027ec77327dceec",
   "e2e/specs/120b-edit-close-rule.spec.ts": "f1c34e110a993341a56246ff1c0172055caeb8a99b1a4bc643a1c86e6d4f5def",
   "e2e/specs/121-translator-output-token-limit.spec.ts": "c489e04efd24a6ecb5526e9f2b80ad95864fc395421b2f67d1457f6415a8cf1b",
+  "e2e/specs/144-worklog-first-use-copy.spec.ts": "3cfdbf4378fbf2583c88b30473f51d41b4a0f7f4a8a6d63f6d9a3264c991728b",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
