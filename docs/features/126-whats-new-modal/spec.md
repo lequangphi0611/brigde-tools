@@ -1,6 +1,6 @@
 # 126 — Modal "Có gì mới"
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (shell web dùng chung mọi tool; dùng route của 125)
 - Context: shell web (`apps/app/web/src/app/whats-new/`, feature mới ở `app/`, gắn vào `app/shell/AppShell.tsx`). Server, context **Có gì mới** (`whats-new`), migration, harness: **không đổi** (dùng nguyên `GET /api/whats-new`, `PUT /api/whats-new/seen`, `POST /__test__/whats-new/batches` của 125)
 - Cần UI: có
@@ -314,3 +314,9 @@ Chiến dịch release-notes uỷ quyền toàn bộ; mỗi câu đã có **quy�
 | 1 Phân tích | 2026-12-22 | analyst: spec 15 AC (13 e2e `e2e/specs/126-whats-new-modal.spec.ts`, 2 unit), Cần UI: có; 8 quyết định ghi ở "Câu hỏi mở" (không câu nào chặn, không tách story); không đổi server/harness; ADR-0059 thêm mục "Quyết định (126)" (Proposed); thuật ngữ draft "Modal Có gì mới" vào `ubiquitous-language.md`; một dòng ở `bounded-contexts/whats-new.md` |
 | GATE 1 | 2026-12-22 | GATE 1 tự duyệt theo quyền uỷ campaign release-notes (`Trạng thái: approved`): nhận cả 8 quyết định ở "Câu hỏi mở" |
 | 2 Design | 2026-12-22 | designer (subagent general-purpose đọc `.claude/agents/designer.md`), canvas https://claude.ai/artifact/51Fc8Gj8sK9aL47xbRbmHq; GATE 2 tự duyệt theo quyền uỷ; lệch nhỏ: thêm ", mới nhất ở trên.", focus vào thân, không nút X, thân `role="region"` "Các thay đổi", chip "Chỉ admin" dùng `--ai-soft`/`--ai` |
+| 3 Khoá hành vi | 2026-12-22 | e2e-writer (subagent): 13 test AC-1…AC-13, không đổi harness; máy cloud không có trình duyệt nên chưa chạy đỏ tại máy (chỉ typecheck + `--list`); GATE 3 tự duyệt, `pnpm e2e:lock` (f62e65e) |
+| 4 Implement | 2026-12-22 | implementer (subagent): `app/whats-new/` (logic, api, hook, hộp, host) + gắn `AppShell`; 6 commit; lệch ghi ở ADR-0059 "Ghi nhận khi triển khai (126)" (không `keepalive`, chỉ hỏi khi phiên `authenticated` và không buộc đổi mật khẩu, chặn lan mọi phím trong hộp) |
+| 5 Verify | 2026-12-22 | tại máy: typecheck xanh, `pnpm test` 518 file / 7626 qua / 1 skip, lock OK; CI verify trên 03fc160 (cả e2e): xanh, 741 qua, 1 flaky là 054b AC-10 (flaky có từ trước 126, gặp cả ở d9a32dce và 18932824) |
+| 6 Review | 2026-12-22 | reviewer (subagent): APPROVE; should-fix "PUT qua `useMutation`" + nit "bấm chuột giữ focus trong hộp" đã sửa (402bc14); để lại 2 nit: tách `canRestoreFocus` ra `.ts`, khoá cứng `enabled: false` bằng test nguồn |
+| 6b Có gì mới | 2026-12-22 | không có note (implementer soạn theo `.claude/agents/whats-new-writer.md` và khuyến nghị epic câu hỏi mở 2); `scripts/whats-new` xanh |
+| 7 PR | 2026-12-22 | chung PR #40 (chiến dịch); roadmap ✅; mô tả PR thêm dòng 126 |

@@ -316,7 +316,7 @@ Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/
 | 123 ✅ | Agent soạn nháp (haiku, chỉ đọc AC + màn hình đổi) ở cuối `/feature`; mục "Có gì mới" trong template PR | tooling | – | S | 122 |
 | 124 ✅ | Gom Đợt phát hành gọi tay: ~2–4 điểm, sửa lỗi gom một dòng, cờ phát hành / bỏ qua | tooling | – | S | 122, 123 |
 | 125 ✅ | Server đọc + kiểm file đợt lúc khởi động (đợt lỗi: bỏ + log), lọc quyền tool / đối tượng / mốc tài khoản, dấu đã xem theo tài khoản, route `self`, harness | `whats-new` + `server` | – | M | 122 |
-| 126 | Modal "Có gì mới": hiện một lần, gộp mọi đợt chưa xem, đóng = đã xem | shell web (`app/`) | có | M | 125 |
+| 126 ✅ | Modal "Có gì mới": hiện một lần, gộp mọi đợt chưa xem, đóng = đã xem | shell web (`app/`) | có | M | 125 |
 | 127 | Bước nháp trong `/bugfix`, bước gom khi kết thúc `/campaign` | tooling | – | S | 123, 124 |
 | 128 | `pnpm verify` đỏ khi story ✅ từ 122 trở đi thiếu Mục nháp hoặc "không có note" | `scripts/` | – | S | 122, 127 |
 | 129 | Tab mở từ trước deploy được gợi ý "Có bản mới — Tải lại" (không tự tải lại) | shell web + `server` | có | S–M | 126 |
