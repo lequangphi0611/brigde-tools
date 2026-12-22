@@ -7,6 +7,7 @@ import {
   unseenBatchesFor,
   visibleBatchesFor,
   visibleEntries,
+  whatsNewDateOf,
   whatsNewStartDate,
 } from "./visibility.ts";
 import type { WhatsNewBatch, WhatsNewEntry } from "./whats-new.ts";
@@ -41,6 +42,22 @@ describe("whatsNewStartDate (125, D-3, AC-13): ngày lịch giờ VN UTC+7 của
   it("chuỗi không đọc được → null (không ném)", () => {
     expect(whatsNewStartDate("")).toBeNull();
     expect(whatsNewStartDate("hôm qua")).toBeNull();
+  });
+});
+
+describe("whatsNewDateOf (124, D-1, AC-3): ngày lịch giờ VN của một thời điểm ISO, dùng chung với whatsNewStartDate", () => {
+  it.each([
+    ["2026-12-29T18:00:00Z", "2026-12-30"],
+    ["2026-12-29T16:59:59Z", "2026-12-29"],
+    ["2026-12-29T17:00:00.000Z", "2026-12-30"],
+    ["2026-12-22T03:00:00Z", "2026-12-22"],
+  ])("%s → %s", (iso, expected) => {
+    expect(whatsNewDateOf(iso)).toBe(expected);
+    expect(whatsNewStartDate(iso)).toBe(expected);
+  });
+
+  it("chuỗi không đọc được → null", () => {
+    expect(whatsNewDateOf("không phải giờ")).toBeNull();
   });
 });
 

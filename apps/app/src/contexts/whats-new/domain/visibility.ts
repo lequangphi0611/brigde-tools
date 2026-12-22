@@ -11,14 +11,22 @@ const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const pad = (n: number, w = 2): string => String(n).padStart(w, "0");
 
 /**
+ * Ngày lịch giờ VN (`YYYY-MM-DD`) của một thời điểm ISO; chuỗi không đọc được → `null`. Dùng chung cho Mốc Có gì mới (125) và
+ * `date` của Đợt phát hành lúc gom (124, D-1: cùng quy ước với mốc).
+ */
+export function whatsNewDateOf(iso: string): string | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const t = new Date(ms + VN_OFFSET_MS);
+  return `${pad(t.getUTCFullYear(), 4)}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+}
+
+/**
  * Mốc Có gì mới của tài khoản: ngày lịch giờ VN (`YYYY-MM-DD`) của `created_at` (ISO UTC). Đợt có `date` trước mốc không hiện với
  * tài khoản đó; đợt cùng ngày với mốc vẫn hiện. Chuỗi không đọc được → `null` (không có đợt nào).
  */
 export function whatsNewStartDate(createdAt: string): string | null {
-  const ms = Date.parse(createdAt);
-  if (Number.isNaN(ms)) return null;
-  const t = new Date(ms + VN_OFFSET_MS);
-  return `${pad(t.getUTCFullYear(), 4)}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  return whatsNewDateOf(createdAt);
 }
 
 /**
