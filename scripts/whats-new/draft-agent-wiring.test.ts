@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Nối dây agent soạn Mục nháp "Có gì mới" (123, D-6; epic release-notes GATE 1 điểm 3) và agent + skill gom Đợt phát hành (124, D-6). Chỉ khoá vài chuỗi chủ chốt trong file văn bản:
+ * Nối dây agent soạn Mục nháp "Có gì mới" (123, D-6; epic release-notes GATE 1 điểm 3), agent + skill gom Đợt phát hành (124, D-6),
+ * bước 4b của `/bugfix` và bước gom khi kết thúc `/campaign` (127, D-5). Chỉ khoá vài chuỗi chủ chốt trong file văn bản:
  * agent chạy model haiku và không có tool đọc diff, `/feature` có bước 6b sau Review và trước Bước 7 (GATE 4), template PR có mục
  * "Có gì mới". Không kiểm câu chữ hay chất lượng nháp: owner duyệt trong PR; định dạng nháp do `whats-new-files.test.ts` kiểm.
  * Đỏ → mỗi dòng nêu `<file tương đối gốc repo>: <điều thiếu>`.
@@ -15,6 +16,8 @@ const SKILL = ".claude/skills/feature/SKILL.md";
 const PR_TEMPLATE = ".github/pull_request_template.md";
 const BATCH_AGENT = ".claude/agents/whats-new-batcher.md";
 const BATCH_SKILL = ".claude/skills/whats-new/SKILL.md";
+const BUGFIX_SKILL = ".claude/skills/bugfix/SKILL.md";
+const CAMPAIGN_SKILL = ".claude/skills/campaign/SKILL.md";
 
 const read = (rel: string): string => {
   const abs = path.join(REPO, rel);
@@ -190,5 +193,79 @@ describe("package.json gốc có lệnh in đầu vào gom (124, AC-6)", () => {
     const pkg = JSON.parse(read("package.json") || "{}") as { scripts?: Record<string, string> };
     const cmd = pkg.scripts?.["whats-new-unreleased"];
     expect(cmd === "tsx scripts/whats-new/unreleased.ts" ? [] : [`package.json: script "whats-new-unreleased" phải là "tsx scripts/whats-new/unreleased.ts" (đang là ${String(cmd)})`]).toEqual([]);
+  });
+});
+
+describe("agent whats-new-writer phân loại bugfix (127, AC-4)", () => {
+  it("được đọc mục ## Lỗi và nhắc bước 4b của /bugfix", () => {
+    const md = read(AGENT);
+    const needles = ["## Lỗi", "/bugfix"];
+    expect(needles.filter((n) => !md.includes(n)).map((n) => `${AGENT}: thiếu "${n}"`)).toEqual([]);
+  });
+});
+
+describe("/bugfix có bước 4b Có gì mới và gom ngoài chiến dịch (127, AC-1..AC-3, AC-5, AC-6)", () => {
+  const md = read(BUGFIX_SKILL);
+  const step4b = section(md, "## Bước 4b");
+  const step5 = section(md, "## Bước 5");
+
+  it("bảng bước có dòng 4b với whats-new-writer và haiku", () => {
+    const row = md.split("\n").find((l) => l.startsWith("| 4b"));
+    const ok = row !== undefined && row.includes("whats-new-writer") && row.includes("haiku");
+    expect(ok ? [] : [`${BUGFIX_SKILL}: bảng bước thiếu dòng "| 4b …" có "whats-new-writer" và "haiku"`]).toEqual([]);
+  });
+
+  it("tiêu đề ## Bước 4b nằm sau ## Bước 4 và trước ## Bước 5", () => {
+    const i4 = lineIndex(md, "## Bước 4 ");
+    const i4b = lineIndex(md, "## Bước 4b");
+    const i5 = lineIndex(md, "## Bước 5");
+    const ok = i4 >= 0 && i4b > i4 && i5 > i4b;
+    expect(ok ? [] : [`${BUGFIX_SKILL}: cần thứ tự "## Bước 4 " → "## Bước 4b" → "## Bước 5" (dòng ${i4}, ${i4b}, ${i5})`]).toEqual([]);
+  });
+
+  it("mục Bước 4b gọi agent, kiểm nháp, commit, có dự phòng và nhánh không có note", () => {
+    const needles = [
+      "whats-new-writer",
+      "pnpm test scripts/whats-new/whats-new-files.test.ts",
+      "docs(NNN): whats-new draft",
+      "general-purpose",
+      ".claude/agents/whats-new-writer.md",
+      "không có note",
+    ];
+    expect(needles.filter((n) => !step4b.includes(n)).map((n) => `${BUGFIX_SKILL}: mục Bước 4b thiếu "${n}"`)).toEqual([]);
+  });
+
+  it("mục Bước 5 đưa câu nháp vào PR, gom bằng /whats-new gom với cờ phát hành / bỏ qua", () => {
+    const needles = ["Có gì mới", "/whats-new gom", "phát hành", "bỏ qua"];
+    expect(needles.filter((n) => !step5.includes(n)).map((n) => `${BUGFIX_SKILL}: mục Bước 5 thiếu "${n}"`)).toEqual([]);
+  });
+
+  it("không thêm cổng: mục Bước 4b không nhắc GATE, danh sách cổng giữ GATE A, B, C", () => {
+    const problems: string[] = [];
+    if (step4b.includes("GATE")) problems.push(`${BUGFIX_SKILL}: mục Bước 4b có chữ "GATE" (bước nháp không là cổng)`);
+    const gates = [...new Set(md.match(/GATE [A-Z0-9]+/g) ?? [])].sort();
+    if (gates.join(",") !== "GATE A,GATE B,GATE C") problems.push(`${BUGFIX_SKILL}: danh sách cổng phải là GATE A, B, C, đang có ${gates.join(", ")}`);
+    expect(problems).toEqual([]);
+  });
+});
+
+describe("/campaign kết thúc bằng bước gom Đợt phát hành (127, AC-7..AC-9)", () => {
+  const md = read(CAMPAIGN_SKILL);
+  const step4 = section(md, "## Bước 4 ");
+
+  it("mục Bước 4 gọi /whats-new gom, nêu cờ, dòng cần user xác nhận và trường hợp rỗng", () => {
+    const needles = ["/whats-new gom", "phát hành", "bỏ qua", "Cần user xác nhận", "không có nháp chưa phát hành"];
+    expect(needles.filter((n) => !step4.includes(n)).map((n) => `${CAMPAIGN_SKILL}: mục Bước 4 thiếu "${n}"`)).toEqual([]);
+  });
+
+  it("trong mục Bước 4, /whats-new gom đứng trước chore(campaign): end", () => {
+    const iBatch = step4.indexOf("/whats-new gom");
+    const iEnd = step4.indexOf("chore(campaign): end");
+    const ok = iBatch >= 0 && iEnd > iBatch;
+    expect(ok ? [] : [`${CAMPAIGN_SKILL}: mục Bước 4 cần "/whats-new gom" trước "chore(campaign): end" (vị trí ${iBatch}, ${iEnd})`]).toEqual([]);
+  });
+
+  it("không thêm cổng: mục Bước 4 không chứa chữ GATE", () => {
+    expect(step4.includes("GATE") ? [`${CAMPAIGN_SKILL}: mục Bước 4 có chữ "GATE" (gom không là cổng duyệt)`] : []).toEqual([]);
   });
 });
