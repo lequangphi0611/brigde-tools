@@ -19,6 +19,9 @@
 | 2026-12-22 | "Neo" = bảng cố định trong trang của tool: "Đúng ở tool". Cửa sổ nổi trên desktop ra ngoài phạm vi | user |
 | 2026-12-22 | Phương pháp ưu tiên ở mục 5.4: "Đồng ý" (Top 3 hôm nay có thứ tự, giới hạn mềm; cờ Quan trọng và hạn tuỳ chọn; gợi ý hai nhóm) | user |
 | 2026-12-22 | GATE 2: chọn **hướng 3, sticky issue tự đầy** (mục 12). Nguyên văn: "Đồng ý sticky tự đầy, chia story đi" | user (qua orchestrator) |
+| 2026-12-23 | **Hai loại sticky:** sticky chủ đề (không đóng) và **sticky con** mở ra từ một việc (đóng được, việc gốc xong theo). Không giới hạn số tầng. Dòng "một sticky là một chủ đề" ở trên chỉ còn đúng với sticky chủ đề | user |
+| 2026-12-23 | **Sticky đặt ở vị trí bất kỳ**, kéo thả, có dây nối việc gốc với sticky con. Nguyên văn: "Nhiều lúc tôi muốn kéo sang chỗ dễ thấy" | user |
+| 2026-12-23 | Việc còn việc con chưa xong thì **chưa tick được**, chỉ báo còn bao nhiêu việc | user duyệt theo khuyến nghị |
 
 **Giả định, user chưa trả lời** (ba câu ở mục 11, làm theo đề xuất): (1) issue coding được assign cho user và nằm trên board app theo dõi; (2) "xong" = issue đóng, **chưa làm** nút "Xong phần tôi"; (3) việc ngoài coding đủ nhiều để đáng làm.
 
@@ -97,7 +100,7 @@ Giới hạn của M2 và M3 với issue: translator không phát sự kiện kh
 
 **Chủ đề** nói task thuộc mảng nào. **Ưu tiên** nói làm lúc nào. Ưu tiên nằm ở từng task con: "Task coding" có thể chứa cả việc gấp nhất lẫn việc để tháng sau. Vì vậy:
 
-- Màu sticky **chỉ** mang nghĩa chủ đề. Không dùng đỏ/vàng/xanh để chỉ mức gấp, nếu không một màu mang hai nghĩa.
+- Màu sticky **chỉ** mang nghĩa chủ đề; sticky con mang màu của chủ đề gốc. Không dùng đỏ/vàng/xanh để chỉ mức gấp, nếu không một màu mang hai nghĩa.
 - Không xếp hạng sticky thay cho xếp hạng task.
 - Một màn cho thấy cả hai: dải **Hôm nay** (có thứ tự, xuyên chủ đề) phía trên, bảng sticky phía dưới. Mỗi việc trong Hôm nay mang màu **và tên** chủ đề; trong sticky, việc đó vẫn ở chỗ cũ và có dấu số thứ tự hôm nay. Một task, hai chỗ nhìn, không phải bản sao.
 
@@ -197,8 +200,8 @@ Kết hợp tối giản: danh sách ngắn có thứ tự (Ivy Lee, Top 3) + ha
 
 | Hạng mục | MVP | Sau | Ngoài phạm vi |
 |---|---|---|---|
-| Sticky | Chủ đề có tên và màu từ bảng màu cố định; tạo, sửa, xoá, đổi thứ tự; mọi sticky trên một màn | Thu gọn, lưu trữ, tìm | Kéo tự do theo toạ độ, xoay, chồng lên nhau |
-| Task con | Ghi nhanh: gõ tên, Enter; tuỳ chọn Quan trọng và hạn; xong/chưa; chuyển sticky; dán nhiều dòng thành nhiều task | Ghi chú, link, việc lặp lại | Task con nhiều tầng, phụ thuộc giữa task, Gantt |
+| Sticky | Chủ đề có tên và màu từ bảng màu cố định; tạo, sửa, xoá, đổi thứ tự; mọi sticky trên một màn; đặt ở vị trí bất kỳ, được chồng, có dây nối (replan 2026-12-23) | Thu gọn, lưu trữ, tìm | Xoay, kéo dãn, phóng to thu nhỏ bảng |
+| Task con | Ghi nhanh: gõ tên, Enter; tuỳ chọn Quan trọng và hạn; xong/chưa; chuyển sticky; dán nhiều dòng thành nhiều task; nhiều tầng qua sticky con (replan 2026-12-23) | Ghi chú, link, việc lặp lại | Phụ thuộc giữa task (A chờ B), Gantt |
 | Ưu tiên | Dải Hôm nay có thứ tự, giới hạn mềm 3; hai nhóm gợi ý bằng quy tắc | Xem theo ma trận; "đang làm" | Chấm điểm; AI xếp ưu tiên |
 | AI | – | **Đầu tiên sau MVP: nhập nhanh**. Rồi mới xét chia nhỏ, dọn tồn (chưa hứa) | Gọi nền; tự lưu không hỏi |
 | Nguồn việc | Nhập tay cho việc ngoài coding; **issue GitHub hiện sẵn, không gõ lại** (cách làm: mục 12, chờ chọn); dán URL thành việc có link | Nút thêm issue bất kỳ; ticket Jira; chép việc đã xong sang worklog | Đồng bộ hai chiều; đóng issue hay sửa GitHub từ bảng |
@@ -219,6 +222,7 @@ Kết hợp tối giản: danh sách ngắn có thứ tự (Ivy Lee, Top 3) + ha
 | G7 | Member cũng muốn | Thấp ở bản đầu | Hỏi 1–2 member khi hỏi phản hồi chung |
 | G8 | Việc coding của user = issue **đang assign cho user** trên board **app đang theo dõi** | **Cao**, khuyến nghị 12.5 dựa vào nó | Câu hỏi 1 |
 | G9 | Số issue đang assign đủ ít để nhìn được trong một sticky | Trung bình | Lệnh `github-check --relevance` in `mineOpen` theo board (chỉ là số, `docs/spikes/ghes-assignee-login.md`) |
+| G10 | Bảng nhiều tầng, vị trí tự do và dây nối vẫn dễ nhìn | **Cao**: user từng chê bảng rối; sticky dài ra có thể che nhau | Trước khi code 159: bản kéo thử với cây "Setup mac", có và không có dây. Rối thì bỏ 160 |
 
 **Cần kiểm chứng thêm:** Microsoft To Do có xem nhiều danh sách cùng lúc không; công ty cho dùng tool todo nào; LiteLLM có lưu nội dung không và model trỏ tới nhà cung cấp nào; đọc bài gốc [15], [16], [17].
 
@@ -228,7 +232,7 @@ Kết hợp tối giản: danh sách ngắn có thứ tự (Ivy Lee, Top 3) + ha
 - **Dữ liệu:** tên task có thể chứa thông tin công ty, nằm trong `app.db` và bản sao lưu; người giữ máy server đọc được. Phải nói rõ trước khi cấp cho member.
 - **Dùng lại:** shell và registry tool (ADR-0017), người xem theo phiên, cấp tool `scope: "none"` như worklog, SQLite và migration (ADR-0008), huy hiệu sidebar.
 - **Màu:** `apps/app/web/src/styles/tokens.json` chưa có bảng màu cho sticky; các màu hiện có đều đã mang nghĩa (trạng thái, chàm, son). Cần thêm token cho cả theme sáng lẫn tối, đủ tương phản, và luôn kèm tên chủ đề. Quy tắc hiện hành "phân tách bằng viền, không đổ bóng" (`docs/architecture/design-tokens.md`) trái với kiểu giấy nhớ có bóng: designer cần quyết.
-- **Kéo thả:** app chưa có thư viện kéo thả. Nếu có kéo thả vẫn phải có cách khác bằng bàn phím.
+- **Kéo thả:** tự viết, không thêm thư viện (replan 2026-12-23, `solution-advisor`); luôn có cách khác bằng bàn phím.
 - **Không import chéo tool** (ADR-0028): nối với translator qua port do Todo khai, lắp ở composition root; chi tiết ở 12.2.
 - **Đề xuất thuật ngữ** (chưa thêm vào `docs/domain/ubiquitous-language.md`): Chủ đề (hiện thành sticky), Việc (task con), Quan trọng, Hạn, Hôm nay. Tránh "Ghim": đã dùng cho Inbox (111).
 

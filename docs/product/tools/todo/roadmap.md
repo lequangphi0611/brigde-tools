@@ -12,6 +12,7 @@
 | 2026-12-22 | Thứ tự trong hướng đã trình: bảng gõ tay + Hôm nay → sticky issue → cờ, hạn, gợi ý → dùng thật → AI nhập nhanh | nằm trong hướng user đồng ý |
 | 2026-12-22 | GATE 3: duyệt lộ trình 145–153. Nguyên văn: "tôi duyệt lộ trình này, chạy bước tạo campaign và roadmap luôn, không đi vào làm feature ngay". Sau đó cho phép re-lock e2e 088 ở story 145. A1–A3 chưa trả lời, vẫn là giả định | user |
 | 2026-12-22 | Phần kỹ thuật ở mục "Quyết định kỹ thuật đi kèm", cổng `mineOpen` trước story 148, các việc hoãn | orchestrator (theo `solution-advisor`) |
+| 2026-12-23 | Replan: thêm M1b (157–160, sticky con, vị trí tự do, dây nối), đi trước 148. User: "Duyệt 4 story và cả ba khuyến nghị" (merge phần đã xong trước; việc còn việc con thì chưa tick được; sửa danh sách "Hôm qua còn…") | user |
 
 **Giả định, user chưa trả lời** (làm theo đề xuất, sai thì đổi như cột phải):
 
@@ -65,6 +66,35 @@ M4:                                                                             
 - Nhìn được chủ đề của mỗi việc mà không cần phân biệt màu.
 
 **Kiểm nhanh (không phải cổng, không chờ):** user chép việc ngoài coding trong sổ vào bảng và dùng vài ngày. Bấm giờ 5 lần ghi (M5, khoảng 5 giây). Ghi chậm rõ rệt thì sửa trước khi sang M3.
+
+## M1b — Việc nhiều tầng, bảng tự do (replan 2026-12-23)
+
+**Mục tiêu:** chia một việc lớn thành nhiều tầng và đặt nó ở chỗ dễ thấy. Ví dụ của user: setup mac → cài môi trường dự án → cài docker, chạy make verify.
+
+**Thứ tự:** 157 → 158 → 159 → 160 → 148. K1 xong sớm thì chèn 148, 149 ngay sau 158.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 157 | **Mở một việc thành sticky con**, không giới hạn tầng; sticky con ghi "Từ: …" và bấm về được, việc gốc hiện tiến độ "2/5"; xoá, hoàn tác, chuyển việc trong cây không mất việc và không tạo vòng; bảng vẫn là lưới | `todo` | có | M, sát trần | 146, 147, ADR-0063 |
+| 158 | **Đóng sticky con:** xong hết việc con thì có nút đóng, việc gốc xong theo, mỗi lần một tầng; việc còn việc con mở thì chưa tick được; mở lại một việc thì các tầng trên mở lại | `todo` | có | M | 157 |
+| 159 | **Kéo sticky tới vị trí bất kỳ**, tải lại vẫn ở đó; làm được bằng bàn phím; có nút xếp gọn về lưới; màn hẹp về một cột, vị trí đã lưu không mất | `todo` | có | M | 146, bản kéo thử, ADR-0064 |
+| 160 | **Dây nối** từ việc gốc tới sticky con, đi theo khi kéo hoặc cuộn | `todo` | có | S–M | 157, 159 |
+
+**Xong khi:** cây "setup mac" ba tầng làm được từ đầu tới cuối; nhìn bảng biết việc kế tiếp; quan hệ đọc được cả khi không có dây.
+
+**Điều kiện dừng:** bản kéo thử có dây mà rối thì bỏ 160; 157 vượt M sau khi cắt, hoặc phải đổi e2e đã khoá thì hỏi user; dùng thật sau 158 mà không chia tầng việc nào thì xem lại 159, 160.
+
+**Ghi cho analyst** (đề xuất của `solution-advisor` và `strategist`, chốt ở spec và ADR):
+- Liên kết gốc nằm trên `todo_sticky`, dạng `{ kind, id }` như Hôm nay (`parent_kind`, `parent_ref`), chừa chỗ cho issue; mỗi việc tối đa một sticky con còn sống. Đóng sticky con không đóng issue trên GitHub.
+- Tên lấy từ việc gốc, màu lấy từ chủ đề, không chép (tên việc tới 200 ký tự và được trùng; tên sticky 40, không trùng).
+- Trạng thái đóng suy từ việc gốc đã xong, không lưu riêng. Mở lại lan lên trong cùng transaction. Sticky đã đóng thì ẩn: lối mở lại chính là bỏ tick việc gốc.
+- Chống vòng xét cả hàng đã xoá, để hoàn tác không tạo vòng. Không phát hành 157 khi thiếu phần này.
+- Trần 20 sticky (e2e 145 AC-10) chỉ đếm sticky chủ đề.
+- 159: toạ độ px trong DB; bảng chưa kéo lần nào vẫn là lưới, để e2e 146b AC-19 giữ nguyên; tự viết bằng Pointer Events và SVG; dưới 900px hiện danh sách. Nút "Lên trước", "Xuống sau" của sticky chỉ còn ở lưới và màn hẹp.
+- Chữ "Đóng" đang dùng cho nút tắt thông báo và cho issue: designer chọn nhãn không nhầm.
+- Ảnh hưởng story sau: 148 sticky issue cũng phải kéo được (thay ghi chú "ghim cố định" ở spec 146); 151 không gợi ý cả việc gốc lẫn việc con; 152 đếm riêng việc gốc xong do đóng sticky.
+
+**Hoãn tới sau K2:** tách issue thành sticky con, gập cả nhánh, tự xếp cây, kéo việc giữa các sticky, nối tay hai sticky, phóng to thu nhỏ.
 
 ## K1 — Cổng dữ liệu, trước story 148
 
@@ -158,7 +188,7 @@ Ghi thêm: bao nhiêu lần việc tới dưới dạng đoạn văn (chat, mail
 | Nút "Xong phần tôi" cho issue | A2 sai: user hay bỏ issue khỏi Hôm nay vì đã gửi PR |
 | Ô ghi nhanh mở từ mọi trang của app | K2 cho thấy user vẫn ghi sổ vì phải đổi trang |
 | Nút "Thêm vào Todo" ở màn translator | User hay dán URL của issue đã có trong app |
-| Kéo thả (cần thư viện) | Nút lên/xuống bị than là chậm |
+| Kéo thả việc trong và giữa các sticky (kéo sticky: story 159) | Nút lên/xuống bị than là chậm |
 | Chép "việc đã xong hôm nay" sang chat soạn worklog | User muốn dùng bảng làm đầu vào log work |
 | Nhắc hạn, số việc cạnh sidebar, ticket Jira, cấp cho member | Có nhu cầu thật sau K2 |
 | AI chia nhỏ việc, dọn việc tồn | Chưa hứa |
@@ -194,6 +224,10 @@ Ghi thêm: bao nhiêu lần việc tới dưới dạng đoạn văn (chat, mail
 ## ADR cần viết (không viết ở đây)
 
 1. **ADR-0061 (số trống kế sau 0060): đọc dữ liệu giữa hai tool.** Tool đọc khai port, composition root lắp; tool sở hữu thêm read model trong `queries/` và tự lọc phạm vi mỗi lần đọc; bên đọc chỉ giữ ID, không khoá ngoại; "đóng" suy lúc đọc, không thêm event; endpoint tách riêng. Cần **trước spec 148**; phần tham chiếu có loại đã được 147 dùng nên nêu hướng này từ spec 147. Chưa có tiền lệ giữa hai tool (ADR-0028 mới nói nền tảng và tool). Kiểm lại số ADR lúc viết.
+2. **ADR-0063: cây việc và sticky con** (liên kết gốc, đóng suy ra, mở lại lan lên, chống vòng). Trước spec 157.
+3. **ADR-0064: bảng tự do** (toạ độ, tự viết hay thư viện, màn hẹp). Trước spec 159.
+
+Số dành cho Todo: story 157–169, ADR 0063–0069. PR #47 (slack-catchup) giữ story 170–178 và ADR 0070–0072.
 
 ## Rủi ro
 

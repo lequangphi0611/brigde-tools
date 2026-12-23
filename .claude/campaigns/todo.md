@@ -1,6 +1,6 @@
 # Campaign todo
 - Trạng thái: đang chạy từ 2026-12-22.
-- Mục tiêu: có tool Todo dùng thật hằng ngày (story 145–152), rồi quyết có làm AI nhập nhanh (153) theo cổng K2. Lộ trình: `docs/product/tools/todo/roadmap.md`.
+- Mục tiêu: có tool Todo dùng thật hằng ngày (story 145–152 và 157–160), rồi quyết có làm AI nhập nhanh (153) theo cổng K2. Lộ trình: `docs/product/tools/todo/roadmap.md`.
 - Quyền uỷ: **spec+review** (user chốt 2026-12-22). Orchestrator tự duyệt GATE spec và review; **dừng cho user duyệt design và e2e** (kể cả `pnpm e2e:lock`), và trước khi tạo PR. Được push commit lên nhánh chiến dịch (cần cho bàn giao). Câu hỏi mở của spec: theo phương án đề xuất, liệt kê cho user ở GATE design; story không có UI thì ở GATE e2e. Nhóm "Phải hỏi user" của `/advise` vẫn dừng hỏi.
 - Đã cho phép riêng: sửa và re-lock e2e **088** ở story 145, chỉ các chỗ liệt kê nhóm sidebar và tool cấp được; user xem thay đổi trước khi khoá.
 - Đã cho phép riêng (user 2026-12-23): sửa dòng 654 e2e **145** (AC-8, link thành bấm được) ở 146b; user xem thay đổi trước khi khoá.
@@ -21,6 +21,11 @@
 | 2b-2 | Todo: dán nhiều dòng thì danh sách cuộn xuống cuối, tưởng thiếu việc đầu; cho thấy từ dòng đầu vừa dán. Không phá e2e 146b AC-13, AC-21 | /bugfix | ✅ (story 155) | 2012674 |
 | 2c | 156 sao lưu `app.db` định kỳ | /feature | ✅ | a83cf09 |
 | 3 | 147 dải Hôm nay | /feature | ✅ | 272f341 |
+| 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | đang làm (cần user merge) | |
+| 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | chờ (sau khi merge #46) | |
+| 3d | 158 đóng sticky con, mở lại | /feature | chờ | |
+| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ | |
+| 3f | 160 dây nối | /feature | chờ (bỏ nếu bản thử cho thấy rối) | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150 cờ Quan trọng, hạn | /feature | chờ | |
@@ -31,12 +36,14 @@
 
 146 đứng trước 147 (user chốt 2026-12-23): 145 chưa sửa/xoá được nên gõ nhầm là kẹt; dùng thật bắt đầu sau 146. Không làm chọn cỡ hay kéo dãn sticky (user chốt 2026-12-23), sticky tự cao theo nội dung. Cả hai chỉ cần 145.
 
+K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành cho Todo: story 157–169, ADR 0063–0069; PR #47 giữ 170–178 và 0070–0072.
+
 ## Hẹn kế
 Không hẹn, chờ user gọi.
 
 ## Cần user xác nhận cuối chiến dịch
 - Migration Todo đổi 0041 → 0043 khi merge PR #45 (user đồng ý 2026-12-23, chưa máy nào cài bản cũ); 146 dùng 0044.
-- PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. User quyết 2026-12-23: **đợi hết chiến dịch mới merge**. Khi merge thì chạy `/whats-new gom` trước; cập nhật tiêu đề, mô tả.
+- PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. User đổi quyết định 2026-12-23: **merge phần đã xong (145–147, 154–156) trước**, 157 trở đi ở PR mới. Trước khi merge thì chạy `/whats-new gom` trước; cập nhật tiêu đề, mô tả.
 - 146a: merge PR vào `main` **trước** khi cài lên máy thật và kiểm lại số 0043, 0044 ngay trước merge (bộ chạy migration chỉ so số; PR khác chiếm số thì migration bị bỏ qua âm thầm).
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
@@ -45,7 +52,7 @@ Không hẹn, chờ user gọi.
 - 146b, nút "Lên đầu" cho việc: user chốt **bỏ** ở GATE design 147 (2026-12-23), dải Hôm nay thay chỗ đó.
 - 147: migration **0045**; `git fetch` rồi kiểm lại số ngay trước merge, cùng 0043 và 0044.
 - 147: khoá 51 e2e mới, rồi khoá lại hai lỗi kỹ thuật của riêng file đó (AC-5 thứ tự thả request, AC-10 chờ nhầm nút); đã báo user 2026-12-23.
-- 147, **chờ user chốt**: danh sách "Hôm qua còn…" ẩn khi dải đủ 3 mục làm người dùng thử tưởng mất việc. Orchestrator khuyên giữ một dòng gọn bấm mở lại (đổi AC-8, re-lock e2e 147), làm bằng một `/bugfix` cỡ S.
+- 147: danh sách "Hôm qua còn…" gập còn một dòng khi dải đủ 3 mục, thay vì ẩn hẳn; user duyệt đổi AC-8 và khoá lại e2e 147 (2026-12-23).
 - 147: cách dùng thật cần xem ở K2: chọn một việc mất hai lần bấm; "Bỏ khỏi Hôm nay" không nói việc còn ở sticky.
 - Mục 148, 149 đọc "Để lại cho story sau" trong spec 147 (dòng "149, đọc trước khi viết spec").
 - 156 (mục 2c): user đồng ý 2026-12-23: ca rollback chỉ cảnh báo + hướng dẫn (sao lưu định kỳ không cứu ca này); mỗi ngày một bản; bản sao cùng ổ với DB. Design và 3 e2e mới đã duyệt, đã khoá 2026-12-23.
