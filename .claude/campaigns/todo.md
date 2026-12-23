@@ -18,7 +18,7 @@
 | 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | ✅ | d96dccb |
 | 2b-1 | Unit Worklog "không tới được (dns)" chập chờn: `http-jira-gateway.test.ts` (dòng 99, 172, 265 khu vực) gọi DNS thật, hạn 1,5 giây; CI đỏ ở `6317b24`, xanh lại khi không đổi code | /bugfix | ✅ (story 154) | d1780fb |
 | 2b-2 | Todo: dán nhiều dòng thì danh sách cuộn xuống cuối, tưởng thiếu việc đầu; cho thấy từ dòng đầu vừa dán. Không phá e2e 146b AC-13, AC-21 | /bugfix | ✅ (story 155) | 2012674 |
-| 2c | 156 sao lưu `app.db` định kỳ | /feature | đang làm | |
+| 2c | 156 sao lưu `app.db` định kỳ | /feature | ✅ | CLOSE |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -39,17 +39,19 @@ Không hẹn, chờ user gọi.
 - 146a: merge PR vào `main` **trước** khi cài lên máy thật và kiểm lại số 0043, 0044 ngay trước merge (bộ chạy migration chỉ so số; PR khác chiếm số thì migration bị bỏ qua âm thầm).
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
-- 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
+- 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; chờ user quyết `/bugfix` (cần re-lock 092; orchestrator khuyên làm).
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
-- Sao lưu `app.db` định kỳ: user đồng ý làm trước khi dùng thật (2026-12-23), là mục 2c. Rollback qua bản có migration mới làm mất việc gõ tay.
 - 146b, nút "Lên đầu" cho việc: user muốn UI tối giản, không chen chúc (2026-12-23). Orchestrator khuyên **không thêm nút**, chờ dải Hôm nay (147) rồi xét lại; chờ user chốt.
 - Mục 147 đọc "Tương thích story sau" và "Để lại cho story sau" trong spec 146.
 - 156 (mục 2c): user đồng ý 2026-12-23: ca rollback chỉ cảnh báo + hướng dẫn (sao lưu định kỳ không cứu ca này); mỗi ngày một bản; bản sao cùng ổ với DB. Design và 3 e2e mới đã duyệt, đã khoá 2026-12-23.
+- 156: từ lượt dùng thử, chờ user chọn có làm không (phải đổi e2e 156 nếu sửa chữ): hộp "dữ liệu hỏng" nói thêm "đừng ghi thêm, việc ghi sau giờ bản sao sẽ mất" (orchestrator khuyên làm).
+- 156, ứng viên story sau: lệnh chép lại việc Todo sau rollback; `deploy`/`rollback` báo nhầm `db_corrupt` khi DB chỉ đang bị khoá.
 - 155: khoá thêm 3 e2e mới, user duyệt 2026-12-23; không đổi test nào đã khoá.
 
 ## Việc user phải làm tay
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).
 - 146a: thử Unikey/EVKey trong ô sửa tên việc và tên sticky (Enter, Escape giữa từ).
 - 146b: dán bằng Unikey/EVKey (chế độ gửi chữ qua clipboard không được bật câu hỏi dán); sticky hẹp với số lớn ở dải đáy bằng font Segoe UI.
+- 156: bảng kiểm B1–B4 (`docs/spikes/diagnose.md`) sau khi deploy; nên làm B3 (khôi phục thử) trước khi dùng thật Todo.
 - K1, làm được ngay, song song mục 1–3: xem mục K1 trong lộ trình.
 - K2: dùng thật 3 tuần sau 152.

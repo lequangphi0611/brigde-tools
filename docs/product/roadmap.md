@@ -305,7 +305,7 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 144 ✅ | (Bugfix, user báo 2026-12-22, từ lượt dùng thử) Nút "Log ngày này lên Jira" nói lý do khi nháp chưa lưu dòng nào; câu "Ngoài bộ rule" ở khung chat khớp hộp log; tên tab "Bridge Tools" | worklog, web | – | S | 095, 096 |
 | 154 ✅ | (Bugfix, 2026-12-23) Unit test `HttpJiraGateway` ca "không tới được (dns)" chập chờn vì hỏi DNS thật; giả bước phân giải tên | Test | – | S | 088, 102 |
 | 155 ✅ | (Bugfix, 2026-12-23, từ lượt dùng thử 146b) Todo: dán nhiều dòng thì danh sách cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối | todo, web | – | S | 146 |
-| 156 | **Sao lưu `app.db` định kỳ** khi app đang chạy, để dữ liệu gõ tay (Todo) không mất khi DB hỏng hoặc xoá nhầm (không gồm rollback qua migration và hỏng ổ); user yêu cầu 2026-12-23, làm trước khi dùng thật Todo | Vận hành | có (nhỏ, `/status` khi lỗi) | S | 004, 020b |
+| 156 ✅ | **Sao lưu `app.db` định kỳ** khi app đang chạy, để dữ liệu gõ tay (Todo) không mất khi DB hỏng hoặc xoá nhầm (không gồm rollback qua migration và hỏng ổ); user yêu cầu 2026-12-23, làm trước khi dùng thật Todo | Vận hành | có (nhỏ, `/status` khi lỗi) | S | 004, 020b |
 
 ### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
 

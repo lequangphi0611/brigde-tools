@@ -1,6 +1,6 @@
 # 156 — Sao lưu `app.db` định kỳ khi app đang chạy
 
-- Trạng thái: approved (orchestrator duyệt theo quyền uỷ spec+review của chiến dịch todo)
+- Trạng thái: done
 - Tool: platform (nền tảng dùng chung mọi tool; lý do trực tiếp: dữ liệu gõ tay của Todo)
 - Context: không có context mới; hạ tầng dùng chung (`shared/`) + Operations (translator, một vấn đề trên `/status`)
 - Cần UI: **có, nhỏ** (một hộp lỗi trên `/status`, chỉ khi sao lưu lỗi)
@@ -263,3 +263,7 @@ User đồng ý cả ba ngày 2026-12-23.
 | GATE 3 | 2026-12-23 | User duyệt 3 test; đã `pnpm e2e:lock` (chỉ thêm một dòng 156, không test cũ nào đổi). Kế tiếp: bước 4 implement |
 | 4 Implement | 2026-12-23 | Xong (`a4fd6fa`); agent báo verify xanh, orchestrator chạy lại ở bước 5 |
 | 6 Review | 2026-12-23 | advisor (review): không `chặn`, 4 gợi ý. reviewer: code không lỗi, 1 must-fix + 1 should-fix ở README khôi phục (chọn nhầm bản trống; SQL hiện việc của sticky đã xoá như còn sống). Đã sửa cả hai, cùng 4 gợi ý và nit (chỉ tài liệu). Diễn tập A và SQL bằng SQLite thật trên Linux: đạt; Windows còn chờ B1–B4 |
+| 5 Verify | 2026-12-23 | `pnpm verify` trên máy orchestrator (`a4fd6fa`): typecheck, 8088 unit, lock xanh; e2e 910 xanh, 1 đỏ: 092 AC-9 "Banner tới giờ", đúng lỗi chập chờn có sẵn (Workflow log 145), chạy lại riêng 5/5 xanh. CI ở `6be5452` xanh cả 5 job, gồm 092. Sau đó chỉ đổi tài liệu |
+| 5b Dùng thử | 2026-12-23 | user-tester, vai admin, ca dữ liệu hỏng: xong việc, hơi vất vả. Đã sửa README phần A: thứ tự chép/dừng khớp hộp lỗi, `<dataDir>` và `bridge-tools.cmd` ở đâu, giờ UTC, đừng ghi thêm. Để user chọn (đụng chữ hoặc UI đã khoá): hộp lỗi chưa nói việc ghi sau giờ bản sao sẽ mất; "Kiểm lại" không cho biết gì về sao lưu; huy hiệu nằm dưới "Issue Translator" nên dễ tưởng chỉ phần dịch lỗi |
+| 6b Có gì mới | 2026-12-23 | Có note (admin), agent `whats-new-writer`; test nháp xanh |
+| 7 Đóng | 2026-12-23 | Đã push lên nhánh chiến dịch; PR #46 chờ hết chiến dịch |
