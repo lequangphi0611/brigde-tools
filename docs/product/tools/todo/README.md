@@ -13,12 +13,14 @@ Bảng việc riêng của từng người: sticky (một chủ đề có tên v
 
 | URL | Mục sidebar | Việc làm được |
 |---|---|---|
-| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick |
+| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick; sửa tên việc (bấm chữ hoặc ⋯), đổi tên và màu sticky; xoá việc, xoá sticky và "Hoàn tác"; việc đã xong gập còn 3, xem được 20 gần nhất |
 
 ## Context và thư mục code
 
 - Backend: `apps/app/src/tools/todo/contexts/task-board` (domain, application, infrastructure; bảng `todo_sticky`, `todo_task`), route `/api/todo/*` ở `apps/app/src/tools/todo/http/todo-api.ts`. Không hệ ngoài, không event, không route `/__test__` riêng.
 - Web: `apps/app/web/src/tools/todo` (feature `board`).
+- Xoá là xoá mềm (`deleted_at`, migration 0044): giữ id và khoá phía client, nên hoàn tác trả đúng việc cũ và lần gửi lại trễ không dựng lại thứ đã xoá. Xoá sticky chỉ đánh dấu sticky, không đánh dấu từng việc.
+- Thứ tự theo `(position, id)`; việc đã xong theo lúc xong. Bảng trả tối đa 20 việc đã xong mỗi sticky, tổng thật ở `doneCount`.
 - Đẩy: chủ đề `todo.board`, chỉ tới chính người vừa ghi (ADR-0037).
 
 ## Lệnh
@@ -27,14 +29,18 @@ Không có lệnh riêng.
 
 ## E2e
 
-`e2e/specs/145-todo-sticky-board.spec.ts`.
+`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập).
 
 ## Bẫy đã biết
 
 - App được mở qua http trong LAN: không dùng API chỉ có ở origin an toàn (`crypto.randomUUID`); khoá phía client sinh bằng `crypto.getRandomValues`.
 - Hạn 15 giây của lần ghi dùng `setTimeout` + `AbortController`: đồng hồ giả của e2e không điều khiển `AbortSignal.timeout`.
 - Hàng chờ ghi nhanh và tick giữ ở cấp module (`board-stores.ts`) để rời trang vẫn gửi tiếp; gắn theo username, bỏ khi đăng xuất (`apps/app/web/src/shared/api/session-signals.ts`), không lưu `localStorage`.
-- Tên sticky và tên việc nằm dạng rõ trong `app.db` và bản sao lưu, không đưa vào log. Nói rõ điều này trước khi cấp tool cho member.
+- Tên sticky và tên việc nằm dạng rõ trong `app.db` và bản sao lưu, không đưa vào log. Xoá trên màn **không** xoá chữ khỏi DB và chưa có việc dọn hàng đã xoá. Nói rõ hai điều này trước khi cấp tool cho member.
+- Đường lấy lại việc đã xoá chỉ là thanh "Hoàn tác": đóng mục hoặc tải lại trang thì trên màn không còn cách nào.
+- Sticky cắt phần tràn nên hàng nút ⋯ mở tại chỗ, không dùng menu nổi (`MenuButton`).
+- Chromium mới cho `scrollIntoView` trả Promise: trong `useEffect` phải viết thân có ngoặc, nếu không React coi Promise là hàm dọn và trang sập.
+- Ô sửa không xử lý Enter, Escape khi bộ gõ đang ghép chữ.
 - Rollback qua một bản có migration mới khôi phục DB lúc deploy: sticky và việc ghi sau đó mất (`docs/operations/README.md`, mục Rollback). App chưa có sao lưu định kỳ.
 - Enter lúc bộ gõ đang ghép chữ không được gửi; Unikey/EVKey thật chỉ kiểm được bằng tay trên Windows.
 
