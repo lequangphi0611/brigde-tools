@@ -14,6 +14,9 @@ import { parseJiraBaseUrl } from "../../domain/jira-base-url.ts";
 import { basicAuthorizationOf, cloudWorklogWriteBodyOf, JIRA_CLOUD_PAGE_TOKEN_MAX_LENGTH } from "./cloud-jira-api.ts";
 import { adfDocOf } from "./jira-adf.ts";
 import { HttpJiraGateway, JIRA_MAX_BODY_BYTES, JIRA_SEARCH_MAX_BODY_BYTES, JIRA_WORKLOG_MAX_BODY_BYTES } from "./http-jira-gateway.ts";
+import { stubUnresolvableHost, UNRESOLVABLE_HOST } from "./testing/unresolvable-host.ts";
+
+stubUnresolvableHost();
 
 // 102 AC-11: biến thể Jira Cloud của HttpJiraGateway trên server node:http cục bộ (không mạng thật).
 
@@ -203,7 +206,7 @@ runJiraCloudContract("HttpJiraGateway (server node:http cục bộ)", {
     const received: ContractReceivedWrite[] = [];
     if ("unreachable" in scenario) {
       if (scenario.unreachable === "refused") return { gateway, baseUrl: base(`http://127.0.0.1:${await closedPort()}/jira`), calls: () => 0, received: () => received };
-      if (scenario.unreachable === "dns") return { gateway, baseUrl: base("http://jira.nonexistent.invalid/jira"), calls: () => 0, received: () => received };
+      if (scenario.unreachable === "dns") return { gateway, baseUrl: base(`http://${UNRESOLVABLE_HOST}/jira`), calls: () => 0, received: () => received };
       const hang = await listen(() => {});
       return { gateway, baseUrl: base(`http://127.0.0.1:${hang.port}/jira`), calls: () => hang.seen.length, received: () => received };
     }
