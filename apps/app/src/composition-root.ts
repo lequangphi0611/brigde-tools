@@ -84,6 +84,8 @@ import { AddSticky } from "./tools/todo/contexts/task-board/application/add-stic
 import { EditSticky } from "./tools/todo/contexts/task-board/application/edit-sticky.ts";
 import { RenameTask } from "./tools/todo/contexts/task-board/application/rename-task.ts";
 import { SetStickyDeleted } from "./tools/todo/contexts/task-board/application/set-sticky-deleted.ts";
+import { PlaceSticky } from "./tools/todo/contexts/task-board/application/place-sticky.ts";
+import { PlaceTask } from "./tools/todo/contexts/task-board/application/place-task.ts";
 import { SetTaskDeleted } from "./tools/todo/contexts/task-board/application/set-task-deleted.ts";
 import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.ts";
 import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
@@ -774,6 +776,8 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     editSticky: new EditSticky(deps),
     setTaskDeleted: new SetTaskDeleted(deps),
     setStickyDeleted: new SetStickyDeleted(deps),
+    placeTask: new PlaceTask(deps),
+    placeSticky: new PlaceSticky(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };

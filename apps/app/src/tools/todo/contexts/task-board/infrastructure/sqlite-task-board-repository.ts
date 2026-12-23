@@ -113,4 +113,34 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
   setTaskDeletedAt(userId: number, taskId: number, deletedAt: string | null): void {
     this.db.raw.prepare("UPDATE todo_task SET deleted_at = ? WHERE user_id = ? AND id = ?").run(deletedAt, userId, taskId);
   }
+
+  placeTask(userId: number, taskId: number, stickyId: number, beforeId: number | null): void {
+    const scope = "FROM todo_task WHERE user_id = ? AND sticky_id = ?";
+    let position: number;
+    if (beforeId === null) {
+      position = (this.db.raw.prepare(`SELECT COALESCE(MAX(position), 0) + 1 AS p ${scope}`).get(userId, stickyId) as { p: number }).p;
+    } else {
+      const anchor = this.db.raw.prepare(`SELECT position AS p ${scope} AND id = ?`).get(userId, stickyId, beforeId) as { p: number } | undefined;
+      if (anchor === undefined) return;
+      position = anchor.p;
+      this.db.raw.prepare("UPDATE todo_task SET position = position + 1 WHERE user_id = ? AND sticky_id = ? AND position >= ?").run(userId, stickyId, position);
+    }
+    // Chỉ sang sticky của chính người này.
+    this.db.raw
+      .prepare("UPDATE todo_task SET sticky_id = ?, position = ? WHERE user_id = ? AND id = ? AND EXISTS (SELECT 1 FROM todo_sticky WHERE user_id = ? AND id = ?)")
+      .run(stickyId, position, userId, taskId, userId, stickyId);
+  }
+
+  placeSticky(userId: number, stickyId: number, beforeId: number | null): void {
+    let position: number;
+    if (beforeId === null) {
+      position = (this.db.raw.prepare("SELECT COALESCE(MAX(position), 0) + 1 AS p FROM todo_sticky WHERE user_id = ?").get(userId) as { p: number }).p;
+    } else {
+      const anchor = this.db.raw.prepare("SELECT position AS p FROM todo_sticky WHERE user_id = ? AND id = ?").get(userId, beforeId) as { p: number } | undefined;
+      if (anchor === undefined) return;
+      position = anchor.p;
+      this.db.raw.prepare("UPDATE todo_sticky SET position = position + 1 WHERE user_id = ? AND position >= ?").run(userId, position);
+    }
+    this.db.raw.prepare("UPDATE todo_sticky SET position = ? WHERE user_id = ? AND id = ?").run(position, userId, stickyId);
+  }
 }

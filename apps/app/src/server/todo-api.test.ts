@@ -50,6 +50,8 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
       ["PATCH", "/api/todo/stickies/1", { name: "x", color: 1 }],
       ["PUT", "/api/todo/tasks/1/deleted", { deleted: true }],
       ["PUT", "/api/todo/stickies/1/deleted", { deleted: true }],
+      ["PUT", "/api/todo/tasks/1/place", { stickyId: 1, beforeId: null }],
+      ["PUT", "/api/todo/stickies/1/place", { beforeId: null }],
     ] as const) {
       const res = await call(an, method, path, body);
       expect([path, res.status, await res.json()]).toEqual([path, 403, { error: "forbidden" }]);

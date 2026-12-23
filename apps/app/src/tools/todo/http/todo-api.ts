@@ -6,6 +6,8 @@ import type { AddTask } from "../contexts/task-board/application/add-task.ts";
 import type { BoardSticky } from "../contexts/task-board/application/board-views.ts";
 import type { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
 import type { GetBoard } from "../contexts/task-board/application/get-board.ts";
+import type { PlaceSticky } from "../contexts/task-board/application/place-sticky.ts";
+import type { PlaceTask } from "../contexts/task-board/application/place-task.ts";
 import type { RenameTask } from "../contexts/task-board/application/rename-task.ts";
 import type { SetStickyDeleted } from "../contexts/task-board/application/set-sticky-deleted.ts";
 import type { SetTaskDeleted } from "../contexts/task-board/application/set-task-deleted.ts";
@@ -28,6 +30,8 @@ export interface TodoApiDeps {
   readonly editSticky: EditSticky;
   readonly setTaskDeleted: SetTaskDeleted;
   readonly setStickyDeleted: SetStickyDeleted;
+  readonly placeTask: PlaceTask;
+  readonly placeSticky: PlaceSticky;
   readonly log: (line: string) => void;
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
 }
@@ -39,6 +43,9 @@ const doneBodySchema = z.object({ done: z.boolean() }).strict();
 const renameBodySchema = z.object({ title: z.string() }).strict();
 const editStickyBodySchema = z.object({ name: z.string(), color: z.number() }).strict();
 const deletedBodySchema = z.object({ deleted: z.boolean() }).strict();
+const rowId = z.number().int().positive().safe();
+const placeTaskBodySchema = z.object({ stickyId: rowId, beforeId: rowId.nullable() }).strict();
+const placeStickyBodySchema = z.object({ beforeId: rowId.nullable() }).strict();
 
 const ERROR_STATUS = {
   invalid_input: 400,
@@ -52,6 +59,7 @@ const ERROR_STATUS = {
   task_limit: 409,
   sticky_deleted: 409,
   task_deleted: 409,
+  place_changed: 409,
 } as const;
 
 const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position }: TodoTask) => ({ id, stickyId, title, clientKey, createdAt, doneAt, position });
@@ -132,6 +140,20 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
     const body = deletedBodySchema.safeParse(await jsonBodyOf(c));
     if (!body.success) return fail(c, "invalid_input");
     const out = deps.setStickyDeleted.set(actorOf(c), idOf(c), body.data.deleted);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/tasks/:id/place`, write, handle("place-task", async (c) => {
+    const body = placeTaskBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.placeTask.place(actorOf(c), idOf(c), body.data.stickyId, body.data.beforeId);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/stickies/:id/place`, write, handle("place-sticky", async (c) => {
+    const body = placeStickyBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.placeSticky.place(actorOf(c), idOf(c), body.data.beforeId);
     return out.ok ? c.json({ ok: true }) : fail(c, out.error);
   }));
 }

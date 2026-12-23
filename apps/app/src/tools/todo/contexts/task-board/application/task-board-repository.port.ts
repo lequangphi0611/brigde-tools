@@ -7,7 +7,7 @@ import type { TodoTask } from "../domain/todo-task.ts";
  * `id` không bao giờ dùng lại.
  *
  * Xoá mềm (146): mọi phương thức đọc và ghi MẶC ĐỊNH bỏ qua thứ đã xoá, kể cả việc nằm trong sticky đã xoá. Chỉ `…IncludingDeleted`,
- * `…ByClientKey` và `set…DeletedAt` thấy chúng.
+ * `…ByClientKey`, `set…DeletedAt` và phần dời hàng của `placeTask`, `placeSticky` thấy chúng.
  */
 export interface TaskBoardRepository {
   /** Theo `(position, id)`. */
@@ -34,4 +34,11 @@ export interface TaskBoardRepository {
   renameTask(userId: number, taskId: number, title: string): void;
   setTaskDoneAt(userId: number, taskId: number, doneAt: string | null): void;
   setTaskDeletedAt(userId: number, taskId: number, deletedAt: string | null): void;
+  /**
+   * Đưa việc vào sticky `stickyId`, ngay trước việc `beforeId` (`null` = sau mọi việc). Dời MỌI hàng của sticky đích từ chỗ mốc, gồm cả
+   * đã xong và đã xoá, để hoàn tác về đúng chỗ. Người gọi đã kiểm việc, sticky đích và mốc đều còn trên bảng, và bọc trong `UnitOfWork.run`.
+   */
+  placeTask(userId: number, taskId: number, stickyId: number, beforeId: number | null): void;
+  /** Như `placeTask`, cho thứ tự sticky của người này. */
+  placeSticky(userId: number, stickyId: number, beforeId: number | null): void;
 }

@@ -7,6 +7,8 @@ import { RenameTask } from "./rename-task.ts";
 import { SetStickyDeleted } from "./set-sticky-deleted.ts";
 import { SetTaskDeleted } from "./set-task-deleted.ts";
 import { GetBoard } from "./get-board.ts";
+import { PlaceSticky } from "./place-sticky.ts";
+import { PlaceTask } from "./place-task.ts";
 import { SetTaskDone } from "./set-task-done.ts";
 import { InMemoryTaskBoardRepository } from "./testing/in-memory-task-board-repository.ts";
 
@@ -23,6 +25,8 @@ let renameTask: RenameTask;
 let editSticky: EditSticky;
 let setTaskDeleted: SetTaskDeleted;
 let setStickyDeleted: SetStickyDeleted;
+let placeTask: PlaceTask;
+let placeSticky: PlaceSticky;
 
 let seq = 0;
 const key = () => (++seq).toString(16).padStart(32, "0");
@@ -41,6 +45,8 @@ beforeEach(() => {
   editSticky = new EditSticky({ repository, unitOfWork });
   setTaskDeleted = new SetTaskDeleted({ repository, unitOfWork, clock });
   setStickyDeleted = new SetStickyDeleted({ repository, unitOfWork, clock });
+  placeTask = new PlaceTask({ repository, unitOfWork });
+  placeSticky = new PlaceSticky({ repository, unitOfWork });
 });
 
 const sticky = (userId: number, name: string, color = 1, clientKey = key()) => addSticky.add(userId, { name, color, clientKey });
@@ -355,7 +361,7 @@ describe("146 gửi lại clientKey (AC-10, AC-15)", () => {
     const t = stickyId(MAI, "T");
     const k = key();
     task(MAI, s, "V", k);
-    repository.moveTask(1, t);
+    placeTask.place(MAI, 1, t, null);
     setStickyDeleted.set(MAI, s, true);
     expect(task(MAI, s, "V", k)).toMatchObject({ ok: true, task: { id: 1, stickyId: t } });
   });
@@ -367,5 +373,130 @@ describe("146 gửi lại clientKey (AC-10, AC-15)", () => {
     expect(sticky(MAI, "S", 1, k)).toEqual({ ok: false, error: "sticky_deleted" });
     expect(getBoard.get(MAI).stickies).toEqual([]);
     expect(sticky(MAI, "S")).toMatchObject({ ok: true, sticky: { id: 2 } });
+  });
+});
+
+const titlesOf = (userId: number, name: string) => getBoard.get(userId).stickies.find((s) => s.name === name)!.tasks.map((t) => t.title);
+const namesOf = (userId: number) => getBoard.get(userId).stickies.map((s) => s.name);
+const OK = { ok: true } as const;
+
+describe("146 PlaceTask", () => {
+  let s: number;
+  let t: number;
+  let a: number;
+  let b: number;
+  let c: number;
+  beforeEach(() => {
+    s = stickyId(MAI, "S");
+    t = stickyId(MAI, "T");
+    [a, b, c] = [taskId(MAI, s, "A"), taskId(MAI, s, "B"), taskId(MAI, s, "C")];
+  });
+
+  it("đặt trước mốc và cuối; gửi lại cùng lệnh cho cùng thứ tự; trong UnitOfWork", () => {
+    const before = runs;
+    expect(placeTask.place(MAI, c, s, a)).toEqual(OK);
+    expect(runs).toBe(before + 1);
+    expect(titlesOf(MAI, "S")).toEqual(["C", "A", "B"]);
+    expect(placeTask.place(MAI, c, s, a)).toEqual(OK);
+    expect(titlesOf(MAI, "S")).toEqual(["C", "A", "B"]);
+    expect(placeTask.place(MAI, c, s, null)).toEqual(OK);
+    expect(placeTask.place(MAI, c, s, null)).toEqual(OK);
+    expect(titlesOf(MAI, "S")).toEqual(["A", "B", "C"]);
+  });
+
+  it.each([
+    ["trước A", "trước", ["C", "A", "B"]],
+    ["A xuống cuối", "cuối", ["B", "C", "A"]],
+  ])("xoá B, %s, hoàn tác B: đúng chỗ", (_label, way, expected) => {
+    setTaskDeleted.set(MAI, b, true);
+    expect(way === "trước" ? placeTask.place(MAI, c, s, a) : placeTask.place(MAI, a, s, null)).toEqual(OK);
+    setTaskDeleted.set(MAI, b, false);
+    expect(titlesOf(MAI, "S")).toEqual(expected);
+    const positions = getBoard.get(MAI).stickies[0]!.tasks.map((x) => x.position);
+    expect(new Set(positions).size).toBe(positions.length);
+  });
+
+  it("chuyển sang sticky khác giữ id, createdAt; về cuối hoặc trước mốc", () => {
+    const x = taskId(MAI, t, "X");
+    const moved = repository.findTask(MAI, a)!;
+    expect(placeTask.place(MAI, a, t, null)).toEqual(OK);
+    expect(titlesOf(MAI, "T")).toEqual(["X", "A"]);
+    expect(titlesOf(MAI, "S")).toEqual(["B", "C"]);
+    expect(repository.findTask(MAI, a)).toMatchObject({ id: a, stickyId: t, createdAt: moved.createdAt, clientKey: moved.clientKey });
+    expect(placeTask.place(MAI, b, t, x)).toEqual(OK);
+    expect(titlesOf(MAI, "T")).toEqual(["B", "X", "A"]);
+  });
+
+  it("mốc đã xong vẫn đặt được; mốc đã xoá, ở sticky khác hay không tồn tại → place_changed", () => {
+    setDone.set(MAI, b, true);
+    expect(placeTask.place(MAI, c, s, b)).toEqual(OK);
+    setDone.set(MAI, b, false);
+    expect(titlesOf(MAI, "S")).toEqual(["A", "C", "B"]);
+    const x = taskId(MAI, t, "X");
+    setTaskDeleted.set(MAI, b, true);
+    for (const anchor of [b, x, 999]) expect(placeTask.place(MAI, c, s, anchor)).toEqual({ ok: false, error: "place_changed" });
+    expect(titlesOf(MAI, "S")).toEqual(["A", "C"]);
+  });
+
+  it("trước chính nó → invalid_input; thứ đã xoá hay của người khác → không tìm thấy", () => {
+    expect(placeTask.place(MAI, a, s, a)).toEqual({ ok: false, error: "invalid_input" });
+    expect(placeTask.place(AN, a, s, null)).toEqual({ ok: false, error: "task_not_found" });
+    const other = stickyId(AN, "Của An");
+    expect(placeTask.place(MAI, a, other, null)).toEqual({ ok: false, error: "sticky_not_found" });
+    setStickyDeleted.set(MAI, t, true);
+    expect(placeTask.place(MAI, a, t, null)).toEqual({ ok: false, error: "sticky_not_found" });
+    setTaskDeleted.set(MAI, a, true);
+    expect(placeTask.place(MAI, a, s, null)).toEqual({ ok: false, error: "task_not_found" });
+  });
+
+  it("đích đủ 200 việc chưa xong → task_limit; trong cùng sticky và việc đã xong thì không bị chặn", () => {
+    for (let i = 0; i < 200; i++) taskId(MAI, t, `đầy ${i}`);
+    expect(placeTask.place(MAI, a, t, null)).toEqual({ ok: false, error: "task_limit" });
+    expect(titlesOf(MAI, "S")).toEqual(["A", "B", "C"]);
+    setDone.set(MAI, a, true);
+    expect(placeTask.place(MAI, a, t, null)).toEqual(OK);
+    setDone.set(MAI, a, false);
+    expect(repository.countOpenTasks(MAI, t)).toBe(201);
+    expect(placeTask.place(MAI, a, t, repository.listTasksOfSticky(MAI, t)[0]!.id)).toEqual(OK);
+    expect(titlesOf(MAI, "T")[0]).toBe("A");
+  });
+});
+
+describe("146 PlaceSticky", () => {
+  let s: number;
+  let t: number;
+  let u: number;
+  beforeEach(() => {
+    [s, t, u] = [stickyId(MAI, "S"), stickyId(MAI, "T"), stickyId(MAI, "U")];
+  });
+
+  it("đặt trước mốc và cuối; gửi lại cho cùng thứ tự; sticky mới đứng cuối", () => {
+    expect(placeSticky.place(MAI, u, s)).toEqual(OK);
+    expect(placeSticky.place(MAI, u, s)).toEqual(OK);
+    expect(namesOf(MAI)).toEqual(["U", "S", "T"]);
+    expect(placeSticky.place(MAI, u, null)).toEqual(OK);
+    expect(namesOf(MAI)).toEqual(["S", "T", "U"]);
+    placeSticky.place(MAI, t, s);
+    stickyId(MAI, "V");
+    expect(namesOf(MAI)).toEqual(["T", "S", "U", "V"]);
+  });
+
+  it("xoá T, đổi chỗ S và U, hoàn tác T: đúng chỗ", () => {
+    setStickyDeleted.set(MAI, t, true);
+    placeSticky.place(MAI, u, s);
+    setStickyDeleted.set(MAI, t, false);
+    expect(namesOf(MAI)).toEqual(["U", "S", "T"]);
+  });
+
+  it("mốc đã xoá, của người khác → place_changed; thứ đã xoá hay của người khác → 404; trước chính nó → invalid_input", () => {
+    const other = stickyId(AN, "Của An");
+    expect(placeSticky.place(MAI, s, other)).toEqual({ ok: false, error: "place_changed" });
+    expect(placeSticky.place(MAI, other, null)).toEqual({ ok: false, error: "sticky_not_found" });
+    expect(placeSticky.place(MAI, s, s)).toEqual({ ok: false, error: "invalid_input" });
+    setStickyDeleted.set(MAI, t, true);
+    expect(placeSticky.place(MAI, s, t)).toEqual({ ok: false, error: "place_changed" });
+    expect(placeSticky.place(MAI, t, null)).toEqual({ ok: false, error: "sticky_not_found" });
+    expect(namesOf(MAI)).toEqual(["S", "U"]);
+    expect(namesOf(AN)).toEqual(["Của An"]);
   });
 });

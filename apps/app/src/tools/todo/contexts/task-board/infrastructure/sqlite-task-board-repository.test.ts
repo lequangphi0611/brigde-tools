@@ -5,6 +5,7 @@ import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sq
 import { AddSticky } from "../application/add-sticky.ts";
 import { AddTask } from "../application/add-task.ts";
 import { GetBoard } from "../application/get-board.ts";
+import { PlaceTask } from "../application/place-task.ts";
 import { SetTaskDone } from "../application/set-task-done.ts";
 import { SqliteTaskBoardRepository } from "./sqlite-task-board-repository.ts";
 
@@ -168,5 +169,64 @@ describe("146 SqliteTaskBoardRepository: vị trí và xoá mềm", () => {
     repository.renameTask(MAI, task.id, "Tên mới");
     expect(repository.listStickies(MAI)).toEqual([{ ...s, name: "Mới", color: 5 }]);
     expect(repository.listTasks(MAI)).toEqual([{ ...task, title: "Tên mới" }]);
+  });
+});
+
+describe("146 AC-24 đặt chỗ trên SQLite", () => {
+  const seed = () => {
+    const s = newSticky(MAI, KEY(1), "S");
+    const t = newSticky(MAI, KEY(2), "T");
+    const tasks = [3, 4, 5].map((n) => repository.createTask(MAI, s.id, { title: `v${n}`, clientKey: KEY(n), createdAt: AT }));
+    return { s, t, a: tasks[0]!, b: tasks[1]!, c: tasks[2]! };
+  };
+  const ids = (stickyId: number) => repository.listTasksOfSticky(MAI, stickyId).map((x) => x.id);
+  const positions = (table: string) => (db.raw.prepare(`SELECT position FROM ${table}`).all() as Array<{ position: number }>).map((r) => r.position);
+
+  it("dời cả hàng đã xoá và đã xong: hoàn tác về đúng chỗ, không trùng position", () => {
+    const { s, a, b, c } = seed();
+    repository.setTaskDeletedAt(MAI, b.id, AT);
+    repository.placeTask(MAI, c.id, s.id, a.id);
+    expect(ids(s.id)).toEqual([c.id, a.id]);
+    repository.setTaskDeletedAt(MAI, b.id, null);
+    expect(ids(s.id)).toEqual([c.id, a.id, b.id]);
+    repository.setTaskDoneAt(MAI, b.id, AT);
+    repository.placeTask(MAI, a.id, s.id, null);
+    repository.setTaskDoneAt(MAI, b.id, null);
+    expect(ids(s.id)).toEqual([c.id, b.id, a.id]);
+    expect(new Set(positions("todo_task")).size).toBe(3);
+  });
+
+  it("chuyển sticky; người khác không dời được hàng của mình", () => {
+    const { s, t, a, b, c } = seed();
+    repository.placeTask(MAI, b.id, t.id, null);
+    repository.placeTask(MAI, a.id, t.id, b.id);
+    expect(ids(t.id)).toEqual([a.id, b.id]);
+    expect(ids(s.id)).toEqual([c.id]);
+    const before = repository.listTasks(MAI);
+    repository.placeTask(AN, c.id, t.id, a.id);
+    repository.placeSticky(AN, t.id, s.id);
+    expect(repository.listTasks(MAI)).toEqual(before);
+    expect(repository.listStickies(MAI).map((x) => x.id)).toEqual([s.id, t.id]);
+  });
+
+  it("sticky: dời cả hàng đã xoá, không trùng position", () => {
+    const { s, t } = seed();
+    const u = newSticky(MAI, KEY(9), "U");
+    repository.setStickyDeletedAt(MAI, t.id, AT);
+    repository.placeSticky(MAI, u.id, s.id);
+    repository.setStickyDeletedAt(MAI, t.id, null);
+    expect(repository.listStickies(MAI).map((x) => x.id)).toEqual([u.id, s.id, t.id]);
+    repository.placeSticky(MAI, u.id, null);
+    expect(repository.listStickies(MAI).map((x) => x.id)).toEqual([s.id, t.id, u.id]);
+    expect(new Set(positions("todo_sticky")).size).toBe(3);
+  });
+
+  it("lỗi giữa chừng không để lại thứ tự dở dang", () => {
+    const { s, a, c } = seed();
+    db.raw.exec("CREATE TRIGGER chan BEFORE UPDATE OF sticky_id ON todo_task BEGIN SELECT RAISE(ABORT, 'chan'); END");
+    const place = new PlaceTask({ repository, unitOfWork: new SqliteUnitOfWork(db) });
+    const before = repository.listTasks(MAI);
+    expect(() => place.place(MAI, c.id, s.id, a.id)).toThrow();
+    expect(repository.listTasks(MAI)).toEqual(before);
   });
 });

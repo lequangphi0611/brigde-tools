@@ -423,6 +423,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PATCH", "/api/todo/stickies/:id", "todo", "self", ""],
       ["PUT", "/api/todo/tasks/:id/deleted", "todo", "self", ""],
       ["PUT", "/api/todo/stickies/:id/deleted", "todo", "self", ""],
+      ["PUT", "/api/todo/tasks/:id/place", "todo", "self", ""],
+      ["PUT", "/api/todo/stickies/:id/place", "todo", "self", ""],
     ]);
   });
 

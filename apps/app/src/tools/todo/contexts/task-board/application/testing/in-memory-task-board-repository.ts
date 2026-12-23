@@ -82,9 +82,28 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     this.deletedWrites++;
     this.patchTask(taskId, { deletedAt });
   }
-  /** Chỉ cho test: chuyển việc sang sticky khác (lát 146b mới có use case). */
-  moveTask(taskId: number, stickyId: number): void {
-    this.patchTask(taskId, { stickyId });
+  placeTask(userId: number, taskId: number, stickyId: number, beforeId: number | null): void {
+    const scope = this.tasks.filter((t) => t.userId === userId && t.stickyId === stickyId);
+    const position = this.makeRoom(scope, beforeId);
+    if (position !== null) this.patchTask(taskId, { stickyId, position });
+  }
+  placeSticky(userId: number, stickyId: number, beforeId: number | null): void {
+    const scope = this.stickies.filter((s) => s.userId === userId);
+    const position = this.makeRoom(scope, beforeId);
+    if (position !== null) this.patchSticky(stickyId, { position });
+  }
+
+  /** Chỗ trống trước `beforeId` (dời mọi hàng từ đó, kể cả đã xoá), hoặc sau mọi hàng. */
+  private makeRoom(scope: ReadonlyArray<{ id: number; position: number }>, beforeId: number | null): number | null {
+    if (beforeId === null) return Math.max(0, ...scope.map((r) => r.position)) + 1;
+    const anchor = scope.find((r) => r.id === beforeId);
+    if (!anchor) return null;
+    const position = anchor.position;
+    for (const row of scope.filter((r) => r.position >= position)) {
+      if ("stickyId" in row) this.patchTask(row.id, { position: row.position + 1 });
+      else this.patchSticky(row.id, { position: row.position + 1 });
+    }
+    return position;
   }
 
   private patchSticky(id: number, patch: Partial<Sticky>): void {

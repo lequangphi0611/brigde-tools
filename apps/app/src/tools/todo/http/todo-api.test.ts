@@ -12,6 +12,8 @@ import { RenameTask } from "../contexts/task-board/application/rename-task.ts";
 import { SetStickyDeleted } from "../contexts/task-board/application/set-sticky-deleted.ts";
 import { SetTaskDeleted } from "../contexts/task-board/application/set-task-deleted.ts";
 import { GetBoard } from "../contexts/task-board/application/get-board.ts";
+import { PlaceSticky } from "../contexts/task-board/application/place-sticky.ts";
+import { PlaceTask } from "../contexts/task-board/application/place-task.ts";
 import { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
 import type { TaskBoardRepository } from "../contexts/task-board/application/task-board-repository.port.ts";
 import { SqliteTaskBoardRepository } from "../contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
@@ -42,6 +44,8 @@ function build(repository: TaskBoardRepository): void {
       editSticky: new EditSticky(deps),
       setTaskDeleted: new SetTaskDeleted(deps),
       setStickyDeleted: new SetStickyDeleted(deps),
+      placeTask: new PlaceTask(deps),
+      placeSticky: new PlaceSticky(deps),
       log: (line) => void lines.push(line),
       classifyStorageError: classifyStorageFailure,
     },
@@ -78,6 +82,8 @@ describe("145 AC-19 route /api/todo", () => {
       ["PATCH", "/api/todo/stickies/:id", "todo", "self", MAX_TODO_BODY_BYTES],
       ["PUT", "/api/todo/tasks/:id/deleted", "todo", "self", MAX_TODO_BODY_BYTES],
       ["PUT", "/api/todo/stickies/:id/deleted", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PUT", "/api/todo/tasks/:id/place", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PUT", "/api/todo/stickies/:id/place", "todo", "self", MAX_TODO_BODY_BYTES],
     ]);
     expect(MAX_TODO_BODY_BYTES).toBe(4096);
   });
@@ -247,5 +253,49 @@ describe("146 route sửa, xoá, khôi phục", () => {
       }
     }
     expect(await board(1)).toEqual(before);
+  });
+});
+
+describe("146 AC-24 route đặt chỗ", () => {
+  const ok = [200, { ok: true }];
+  const post = async (path: string, body: unknown, user = 1) => ((await (await send("POST", path, body, user)).json()) as { id: number }).id;
+  let key = 500;
+  const sticky = (name: string, user = 1) => post("/stickies", { name, color: 1, clientKey: KEY(++key) }, user);
+  const task = (stickyId: number, title: string, user = 1) => post(`/stickies/${stickyId}/tasks`, { title, clientKey: KEY(++key) }, user);
+  const titles = async () => ((await board()) as { stickies: Array<{ name: string; tasks: Array<{ title: string }> }> }).stickies.map((s) => [s.name, ...s.tasks.map((t) => t.title)]);
+
+  it("đặt việc và sticky; mã lỗi theo luật; thân lạ → 400", async () => {
+    const [s, t] = [await sticky("S"), await sticky("T")];
+    const [a, b] = [await task(s, "A"), await task(s, "B")];
+    expect(await reply(await send("PUT", `/tasks/${b}/place`, { stickyId: s, beforeId: a }))).toEqual(ok);
+    expect(await reply(await send("PUT", `/tasks/${a}/place`, { stickyId: t, beforeId: null }))).toEqual(ok);
+    expect(await reply(await send("PUT", `/stickies/${t}/place`, { beforeId: s }))).toEqual(ok);
+    expect(await titles()).toEqual([["T", "A"], ["S", "B"]]);
+
+    expect(await reply(await send("PUT", `/tasks/${a}/place`, { stickyId: s, beforeId: 999 }))).toEqual([409, { error: "place_changed" }]);
+    expect(await reply(await send("PUT", `/stickies/${s}/place`, { beforeId: 999 }))).toEqual([409, { error: "place_changed" }]);
+    expect(await reply(await send("PUT", `/tasks/${a}/place`, { stickyId: t, beforeId: a }))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await send("PUT", `/stickies/${s}/place`, { beforeId: s }))).toEqual([400, { error: "invalid_input" }]);
+    for (const body of [{}, { stickyId: s }, { stickyId: "1", beforeId: null }, { stickyId: s, beforeId: 1.5 }, { stickyId: 0, beforeId: null }, { stickyId: s, beforeId: null, userId: 2 }]) {
+      expect(await reply(await send("PUT", `/tasks/${a}/place`, body))).toEqual([400, { error: "invalid_input" }]);
+    }
+    for (const body of [{}, { beforeId: "1" }, { beforeId: null, userId: 2 }]) {
+      expect(await reply(await send("PUT", `/stickies/${s}/place`, body))).toEqual([400, { error: "invalid_input" }]);
+    }
+
+    const before = await board();
+    expect(await reply(await send("PUT", `/tasks/${a}/place`, { stickyId: s, beforeId: null }, 2))).toEqual([404, { error: "task_not_found" }]);
+    expect(await reply(await send("PUT", `/stickies/${s}/place`, { beforeId: null }, 2))).toEqual([404, { error: "sticky_not_found" }]);
+    const other = await sticky("Của người kia", 2);
+    expect(await reply(await send("PUT", `/tasks/${a}/place`, { stickyId: other, beforeId: null }))).toEqual([404, { error: "sticky_not_found" }]);
+    expect(await board()).toEqual(before);
+    expect(lines).toEqual([]);
+  });
+
+  it("đích đủ 200 việc chưa xong → 409 task_limit", async () => {
+    const [s, t] = [await sticky("S"), await sticky("T")];
+    const a = await task(s, "A");
+    for (let i = 0; i < 200; i++) await task(t, `đầy ${i}`);
+    expect(await reply(await send("PUT", `/tasks/${a}/place`, { stickyId: t, beforeId: null }))).toEqual([409, { error: "task_limit" }]);
   });
 });
