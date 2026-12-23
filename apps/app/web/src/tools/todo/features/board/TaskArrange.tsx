@@ -16,20 +16,43 @@ export interface RowArrange {
   readonly move: (target: StickyDto) => void;
 }
 
-/** "Lên", "Xuống": `aria-disabled` chứ không `disabled`, để focus ở lại nút khi đang gửi hay đã tới đầu, cuối. */
-export function ArrangeButtons({ arrange }: { readonly arrange: RowArrange }) {
-  const button = (testId: string, label: string, act: (() => void) | null) => (
-    <span className={arrange.busy ? styles.busy : act === null ? styles.limit : undefined}>
-      <Button data-testid={testId} aria-disabled={arrange.busy || act === null} onClick={() => (arrange.busy ? undefined : act?.())}>
+interface ArrangeButtonProps {
+  readonly testId: string;
+  readonly label: string;
+  /** Đang gửi một lệnh sắp xếp hay chuyển. */
+  readonly busy: boolean;
+  /** `null` = không đi được nữa. */
+  readonly act: (() => void) | null;
+}
+
+/** Nút sắp xếp: `aria-disabled` chứ không `disabled`, để focus ở lại nút khi đang gửi hay đã tới đầu, cuối. */
+function ArrangeButton({ testId, label, busy, act }: ArrangeButtonProps) {
+  return (
+    <span className={busy ? styles.busy : act === null ? styles.limit : undefined}>
+      <Button data-testid={testId} aria-disabled={busy || act === null} onClick={() => (busy ? undefined : act?.())}>
         {label}
       </Button>
     </span>
   );
+}
+
+/** "Lên", "Xuống" của một việc. */
+export function ArrangeButtons({ arrange }: { readonly arrange: RowArrange }) {
   return (
     <>
-      {button("todo-task-up", todoCopy.up, arrange.up)}
-      {button("todo-task-down", todoCopy.down, arrange.down)}
+      <ArrangeButton testId="todo-task-up" label={todoCopy.up} busy={arrange.busy} act={arrange.up} />
+      <ArrangeButton testId="todo-task-down" label={todoCopy.down} busy={arrange.busy} act={arrange.down} />
     </>
+  );
+}
+
+/** "Lên trước", "Xuống sau" của một sticky: một hàng riêng dưới các nút khác. */
+export function StickyArrangeButtons({ arrange }: { readonly arrange: Pick<RowArrange, "busy" | "up" | "down"> }) {
+  return (
+    <div className={styles.sticky}>
+      <ArrangeButton testId="todo-sticky-up" label={todoCopy.stickyUp} busy={arrange.busy} act={arrange.up} />
+      <ArrangeButton testId="todo-sticky-down" label={todoCopy.stickyDown} busy={arrange.busy} act={arrange.down} />
+    </div>
   );
 }
 

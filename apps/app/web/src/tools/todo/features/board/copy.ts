@@ -54,6 +54,8 @@ export const todoCopy = {
   stickyGone: "Sticky này không còn trên bảng.",
   up: "Lên",
   down: "Xuống",
+  stickyUp: "Lên trước",
+  stickyDown: "Xuống sau",
   moveTo: "Chuyển sang…",
   moveSelectLabel: (title: string): string => `Chuyển “${title}” sang sticky`,
   move: "Chuyển",

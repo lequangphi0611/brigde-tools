@@ -157,6 +157,30 @@ export function isPlaced(board: BoardDto, { taskId, stickyId, beforeId }: TaskPl
   return beforeId === null ? at === ids.length - 1 : ids[at + 1] === beforeId;
 }
 
+/** Một lệnh đặt chỗ sticky: ngay trước sticky `beforeId`, `null` = cuối. */
+export interface StickyPlacement {
+  readonly stickyId: number;
+  readonly beforeId: number | null;
+}
+
+/** Cùng luật với server như `withPlacedTask`; thiếu sticky hay mốc thì trả nguyên bảng. */
+export function withPlacedSticky(board: BoardDto, { stickyId, beforeId }: StickyPlacement): BoardDto {
+  const sticky = board.stickies.find((s) => s.id === stickyId);
+  const rest = board.stickies.filter((s) => s.id !== stickyId);
+  const anchor = rest.find((s) => s.id === beforeId);
+  if (sticky === undefined || (beforeId !== null && anchor === undefined)) return board;
+  const position = anchor === undefined ? Math.max(0, ...rest.map((s) => s.position)) + 1 : anchor.position;
+  const shifted = anchor === undefined ? rest : rest.map((s) => (s.position >= position ? { ...s, position: s.position + 1 } : s));
+  return { stickies: [...shifted, { ...sticky, position }].sort(byPosition) };
+}
+
+export function isStickyPlaced(board: BoardDto, { stickyId, beforeId }: StickyPlacement): boolean {
+  const ids = [...board.stickies].sort(byPosition).map((s) => s.id);
+  const at = ids.indexOf(stickyId);
+  if (at < 0) return false;
+  return beforeId === null ? at === ids.length - 1 : ids[at + 1] === beforeId;
+}
+
 export interface ArrangeTargets {
   /** Chỗ đang đứng trong các việc chưa xong đã lưu (từ 0) và số việc đó. */
   readonly index: number;
@@ -166,7 +190,7 @@ export interface ArrangeTargets {
   readonly down: { readonly beforeId: number | null } | null;
 }
 
-/** `ids`: các việc chưa xong đã lưu theo thứ tự đang hiện. Lệnh nói đích ("trước M", "cuối") nên gửi lại không dời hai lần. */
+/** `ids`: các việc chưa xong đã lưu (hay các sticky) theo thứ tự đang hiện. Lệnh nói đích ("trước M", "cuối") nên gửi lại không dời hai lần. */
 export function arrangeTargets(ids: readonly number[], taskId: number): ArrangeTargets | null {
   const index = ids.indexOf(taskId);
   if (index < 0) return null;

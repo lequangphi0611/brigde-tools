@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { loadWithTimeout, type Loaded } from "../../../../shared/api/polled.ts";
 import { onSignIn, onSignOut } from "../../../../shared/api/session-signals.ts";
 import { fetchBoard, postTask, putTaskDone, todoBoardQueryKey, type BoardDto } from "./api.ts";
-import { withNewTask, withoutTask, withTask, type TaskPlacement } from "./board-logic.ts";
+import { withNewTask, withoutTask, withTask, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { todoCopy } from "./copy.ts";
 import { createDockStore } from "./dock-store.ts";
 import { createStore } from "./store.ts";
@@ -29,9 +29,12 @@ export const reloadBoard = (): void => void client?.invalidateQueries({ queryKey
 
 export const dockStore = createDockStore();
 
+/** `move`: việc sang sticky khác, chờ server rồi mới đổi màn. */
+export type ArrangeCommand = (TaskPlacement & { readonly kind: "task"; readonly move: boolean }) | (StickyPlacement & { readonly kind: "sticky" });
+
 export interface ArrangeState {
-  /** Lệnh sắp xếp hay chuyển đang gửi: mỗi lúc một lệnh, không có hàng lệnh. `move`: sang sticky khác, chờ server rồi mới đổi màn. */
-  readonly pending: (TaskPlacement & { readonly move: boolean }) | null;
+  /** Lệnh sắp xếp hay chuyển đang gửi: mỗi lúc một lệnh, không có hàng lệnh. */
+  readonly pending: ArrangeCommand | null;
   /** Vị trí mới, cho trình đọc màn hình. */
   readonly announcement: string;
 }

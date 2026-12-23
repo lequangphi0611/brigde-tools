@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -260,5 +260,27 @@ describe("Thử lại tất cả (146 AC-23)", () => {
   it("chỉ lấy dòng chưa lưu, theo thứ tự hiện, bỏ dòng đã lưu rồi bị xoá", () => {
     const items: PendingTask[] = [pending("x", "unsaved"), { ...pending("y", "unsaved"), reason: "task_deleted" }, pending("z", "queued"), pending("w", "unsaved")];
     expect(retryableKeys(stickyView(sticky, items, new Map()))).toEqual(["x", "w"]);
+  });
+});
+
+describe("đặt chỗ sticky (146 AC-19)", () => {
+  const at = (id: number, position: number): StickyDto => ({ ...other, id, position });
+  const board = { stickies: [at(1, 1), at(2, 2), at(3, 5)] };
+  const ids = (b: { readonly stickies: readonly StickyDto[] }) => b.stickies.map((s) => s.id);
+
+  it("trước mốc hoặc xuống cuối; làm lại cho cùng thứ tự; position tăng dần không trùng", () => {
+    const moved = withPlacedSticky(board, { stickyId: 3, beforeId: 2 });
+    expect(ids(moved)).toEqual([1, 3, 2]);
+    expect(ids(withPlacedSticky(moved, { stickyId: 3, beforeId: 2 }))).toEqual([1, 3, 2]);
+    expect(new Set(moved.stickies.map((s) => s.position)).size).toBe(3);
+    expect(ids(withPlacedSticky(board, { stickyId: 1, beforeId: null }))).toEqual([2, 3, 1]);
+    expect(isStickyPlaced(moved, { stickyId: 3, beforeId: 2 })).toBe(true);
+    expect(isStickyPlaced(board, { stickyId: 3, beforeId: 2 })).toBe(false);
+    expect(isStickyPlaced(board, { stickyId: 3, beforeId: null })).toBe(true);
+  });
+
+  it("thiếu sticky hay mốc thì giữ nguyên", () => {
+    expect(withPlacedSticky(board, { stickyId: 9, beforeId: null })).toBe(board);
+    expect(withPlacedSticky(board, { stickyId: 1, beforeId: 9 })).toBe(board);
   });
 });

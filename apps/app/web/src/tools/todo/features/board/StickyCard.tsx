@@ -5,7 +5,7 @@ import { ActionRow } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
 import type { StickyDto } from "./api.ts";
 import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
-import { deleteSticky, deleteTask, moveTask, reorderTask } from "./board-writes.ts";
+import { deleteSticky, deleteTask, moveTask, reorderSticky, reorderTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
@@ -17,11 +17,13 @@ import styles from "./StickyCard.module.css";
 import { StickyEditForm } from "./StickyEditForm.tsx";
 import { TaskRow } from "./TaskRow.tsx";
 import { useStickyScroll } from "./use-sticky-scroll.ts";
-import type { RowArrange } from "./TaskArrange.tsx";
+import { StickyArrangeButtons, type RowArrange } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
   readonly sticky: StickyDto;
   readonly others: readonly StickyDto[];
+  /** Id mọi sticky theo thứ tự đang hiện, để tính "Lên trước", "Xuống sau". */
+  readonly order: readonly number[];
   /** Khoá của hàng nút đang mở trên cả bảng (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
@@ -42,7 +44,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -182,6 +184,17 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
     };
   };
 
+  const stickyArrange = (): Pick<RowArrange, "busy" | "up" | "down"> => {
+    const targets = arrangeTargets(order, sticky.id);
+    const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
+      void reorderSticky({ stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(sticky.name, index + 1, order.length));
+    return {
+      busy: arranging,
+      up: targets === null || targets.up === null ? null : step(targets.up, targets.index - 1),
+      down: targets === null || targets.down === null ? null : step(targets.down, targets.index + 1),
+    };
+  };
+
   const removeSticky = async (): Promise<void> => {
     if (view.waitingCount > 0) return;
     const section = sectionRef.current;
@@ -316,6 +329,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
                     {todoCopy.deleteBlocked(view.waitingCount)}
                   </p>
                 ) : null}
+                <StickyArrangeButtons arrange={stickyArrange()} />
               </ActionRow>
             </div>
           ) : null}

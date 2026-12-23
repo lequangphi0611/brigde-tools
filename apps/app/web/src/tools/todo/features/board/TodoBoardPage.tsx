@@ -4,7 +4,8 @@ import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { MAX_STICKIES, neighbourOf, orphanTasks, stickyView, withPlacedTask } from "./board-logic.ts";
+import type { StickyDto } from "./api.ts";
+import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
 import { quickAddQueue, tickQueue } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
@@ -45,9 +46,14 @@ export function TodoBoardPage() {
     }
   }, [formOpen]);
 
-  // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ.
+  // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ. Chuyển sang sticky khác thì chờ server.
   const placing = arrange.pending;
-  const shown = value.state === "ok" && placing !== null && !placing.move ? withPlacedTask(value.data, placing).stickies : stickies;
+  const shown = ((): readonly StickyDto[] | null => {
+    if (value.state !== "ok" || placing === null) return stickies;
+    if (placing.kind === "sticky") return withPlacedSticky(value.data, placing).stickies;
+    return placing.move ? stickies : withPlacedTask(value.data, placing).stickies;
+  })();
+  const order = (shown ?? []).map((s) => s.id);
   const full = stickies !== null && stickies.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
   const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
@@ -112,6 +118,7 @@ export function TodoBoardPage() {
                 key={sticky.id}
                 sticky={sticky}
                 others={stickies.filter((s) => s.id !== sticky.id)}
+                order={order}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
                 view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
