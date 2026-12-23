@@ -765,6 +765,32 @@ test("AC-21 Dán một dòng thì chữ vào ô như bình thường, không h�
   await expect(pasteConfirm(page)).toContainText("Dán 2 dòng thành 2 việc?");
 });
 
+test("AC-21 Dán nhiều dòng vào sticky trống trên màn hình thấp: bảng còn nguyên, xác nhận được", async ({ page, harness: _harness }) => {
+  // Khung dán chiếm gần hết chỗ của sticky: vùng việc gần như không còn chiều cao.
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  const name = "Việc cần làm trong tuần này của cả nhóm";
+  const titles = numbered("Dòng dán", 6);
+  await apiSticky(page.request, name, 1);
+  for (const height of [800, 720, 650]) {
+    await page.setViewportSize({ width: 1280, height });
+    await openBoard(page);
+    await quickAdd(page, name).fill("gõ dở");
+    await paste(page, quickAdd(page, name), titles.join("\n"));
+    await expect(pasteConfirm(page), `cao ${height}`).toContainText("Dán 6 dòng thành 6 việc?");
+    await expect(pasteAdd(page)).toBeInViewport({ ratio: 0.99 });
+    await expect(quickAdd(page, name)).toHaveValue("gõ dở");
+    if (height !== 650) {
+      await pasteCancel(page).click();
+      await expect(pasteConfirm(page)).toHaveCount(0);
+    }
+  }
+  await pasteAdd(page).click();
+  await expectTitles(sticky(page, name), titles);
+  await expect.poll(() => apiTitles(page.request), T10).toEqual(titles);
+  expect(crashes).toEqual([]);
+});
+
 test("AC-22 Đoạn dán có dòng quá dài thì không ghi việc nào", async ({ page, harness: _harness }) => {
   await apiSticky(page.request, STICKY, 1);
   await openBoard(page);

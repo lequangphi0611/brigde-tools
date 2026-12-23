@@ -83,6 +83,6 @@
   "e2e/specs/144-worklog-first-use-copy.spec.ts": "3cfdbf4378fbf2583c88b30473f51d41b4a0f7f4a8a6d63f6d9a3264c991728b",
   "e2e/specs/145-todo-sticky-board.spec.ts": "92c08ae470ad7352c385c30ec35228c3e9902ae4583dbf008bff3e946272ba4c",
   "e2e/specs/146a-todo-edit-delete.spec.ts": "b28b21eb05ccd4b8eb6c4d843f109f839f0f0c87f29ee6bf84c3f42f0e557636",
-  "e2e/specs/146b-todo-arrange.spec.ts": "769e909a520878fa2b1ee8ce9a449fd72fb53aada354cd1afd5f5ae1f496eeae",
+  "e2e/specs/146b-todo-arrange.spec.ts": "4b56032ee932fcb95c6434bf813784d1cb3998cdea91911238f83e16e1cc1ebf",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

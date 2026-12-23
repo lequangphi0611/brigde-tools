@@ -632,6 +632,8 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, 
 | 4 Implement lát b, lượt 1 | 2026-12-23 | Bước 10–12 xong; e2e 146a 37/37 và 30 test 146b của các AC này xanh. Lệch thiết kế, orchestrator chấp nhận: "Chuyển" chờ server rồi mới dời dòng (chỉ "Lên", "Xuống" đổi ngay), để dòng không nhảy sang rồi quay về khi đích đầy |
 | 4 Implement lát b, lượt 2 | 2026-12-23 | Bước 13–16 xong, không cắt AC-19. Implementer báo `pnpm verify` xanh (8034 unit, 904 e2e). Lệch design, orchestrator chấp nhận: hàng nút việc không có đệm ngang 8px, vì thêm thì "Xoá" rớt dòng |
 | 6 Review lát b, vòng 1 | 2026-12-23 | Chưa đạt. 1 must-fix: dán vào sticky trống ở khung nhìn thấp làm dải đáy bật tắt vô hạn, sập bảng (e2e không bắt được). 1 should-fix: đổi thứ tự sticky làm một sticky dài cuộn về đầu. 6 nit. Giao sửa hết |
+| Sửa theo review | 2026-12-23 | Sửa đủ 8 mục. Mục sập bảng: quét 108 ca trên Chromium, trước 25 ca sập, sau 0 |
+| Khoá thêm e2e | 2026-12-23 | User đồng ý thêm một test AC-21 "Dán nhiều dòng vào sticky trống trên màn hình thấp". Đỏ trên code `d81183d`, xanh 3/3 sau khi sửa. Không đổi test nào đã khoá |
 | 1b/6 Tư vấn lát b | 2026-12-23 | advisor (review): bỏ qua — không migration, hệ ngoài hay kênh mới |
 | CI | 2026-12-23 | Ở `6317b24` job `checks` đỏ ở unit có sẵn của Worklog: `http-jira-gateway.test.ts` "không tới được (dns)" dùng DNS thật, hạn 1,5 giây. Không do 146b; lặp lại thì đề xuất `/bugfix` |
 | 4 Implement lát b, lượt 2 | 2026-12-23 | Bước 13–16: dán nhiều dòng và "Thử lại tất cả", link, dải đáy, thứ tự sticky (không cắt AC-19), docs |
