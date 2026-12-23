@@ -9,6 +9,7 @@ File này chỉ điều hướng và nêu luật bắt buộc; không ghi trạn
 - `translator` (GH Issue Translator): theo dõi GitHub Projects v2 tiếng Nhật, dịch issue/comment sang tiếng Việt bằng `claude -p` local, toast Windows, UI đọc ở `localhost`. Hướng dẫn tool: `docs/product/tools/translator/README.md`.
 - `worklog-assistant` (Worklog Assistant): log work hằng ngày lên Jira Server/DC hoặc Cloud bằng thông tin đăng nhập Jira của từng người, AI soạn nháp, người dùng xác nhận. Hướng dẫn tool: `docs/product/tools/worklog-assistant/README.md`.
 - `prompt-coach` (Prompt Coach): review prompt Claude Code, chưa có code. Hướng dẫn tool: `docs/product/tools/prompt-coach/README.md`.
+- `todo` (Todo): bảng việc riêng của từng người, sticky theo chủ đề. Hướng dẫn tool: `docs/product/tools/todo/README.md`.
 
 Vận hành (cài, chạy nền, deploy, rollback, log) trên Windows: `docs/operations/README.md`.
 
@@ -16,9 +17,7 @@ Vận hành (cài, chạy nền, deploy, rollback, log) trên Windows: `docs/ope
 
 | Việc | Đọc |
 |---|---|
-| Tool translator (màn hình, context, lệnh riêng, bảng kiểm Windows) | `docs/product/tools/translator/README.md` |
-| Tool worklog-assistant | `docs/product/tools/worklog-assistant/README.md` |
-| Tool prompt-coach | `docs/product/tools/prompt-coach/README.md` |
+| Một tool (màn hình, context, lệnh riêng; translator thêm bảng kiểm Windows) | `docs/product/tools/<tool>/README.md` |
 | Phần dùng chung backend (server, sqlite, log, bus, CLI service) | `apps/app/src/CLAUDE.md`, `docs/architecture/adr/0028-per-tool-structure-backend-and-docs.md` |
 | Shell web, `shared/ui`, component, CSS | `apps/app/web/CLAUDE.md`, `docs/architecture/adr/0017-web-multi-tool-shell-router-feature-structure.md` |
 | Thêm tool mới | ADR-0017, ADR-0028 (`docs/architecture/adr/`), skill `/roadmap` |
