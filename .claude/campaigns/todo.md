@@ -44,7 +44,7 @@ Không hẹn, chờ user gọi.
 - Sao lưu `app.db` định kỳ: user đồng ý làm trước khi dùng thật (2026-12-23), là mục 2c. Rollback qua bản có migration mới làm mất việc gõ tay.
 - 146b, nút "Lên đầu" cho việc: user muốn UI tối giản, không chen chúc (2026-12-23). Orchestrator khuyên **không thêm nút**, chờ dải Hôm nay (147) rồi xét lại; chờ user chốt.
 - Mục 147 đọc "Tương thích story sau" và "Để lại cho story sau" trong spec 146.
-- 156 (mục 2c): sao lưu định kỳ KHÔNG cứu ca rollback qua migration; 3 đề xuất chờ user ở GATE design (rollback chỉ cảnh báo + hướng dẫn; mỗi ngày một bản; bản sao cùng ổ).
+- 156 (mục 2c): user đồng ý 2026-12-23: ca rollback chỉ cảnh báo + hướng dẫn (sao lưu định kỳ không cứu ca này); mỗi ngày một bản; bản sao cùng ổ với DB. Design và e2e vẫn chờ user duyệt.
 - 155: khoá thêm 3 e2e mới, user duyệt 2026-12-23; không đổi test nào đã khoá.
 
 ## Việc user phải làm tay

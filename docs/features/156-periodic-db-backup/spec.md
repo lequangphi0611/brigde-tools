@@ -214,10 +214,10 @@ ORDER BY s.position, t.position;
 - Sao lưu khoá chủ (ADR-0040 cố ý để ngoài); mã hoá bản sao; dọn thật các hàng Todo đã xoá mềm.
 
 ## Câu hỏi mở
-Đề xuất, **chờ user xem ở GATE design**; implement theo đề xuất nếu user không đổi.
-- [ ] **1. Ca rollback chỉ có cảnh báo và hướng dẫn, không tự động.** User cần xem kỹ câu này: ghi chú gốc nói về rollback, mà bản sao định kỳ **không** che ca đó.
-- [ ] **2. Mỗi ngày một bản**, giữ 7 bản mới nhất cộng bản cuối của 4 tuần gần nhất. DB hỏng thì mất tối đa khoảng một ngày gõ tay.
-- [ ] **3. Bản sao cùng ổ với DB**, README nói rõ không cứu được hỏng ổ.
+User đồng ý cả ba ngày 2026-12-23.
+- [x] **1. Ca rollback chỉ có cảnh báo và hướng dẫn, không tự động.** Ghi chú gốc nói về rollback, mà bản sao định kỳ **không** che ca đó.
+- [x] **2. Mỗi ngày một bản**, giữ 7 bản mới nhất cộng bản cuối của 4 tuần gần nhất. DB hỏng thì mất tối đa khoảng một ngày gõ tay.
+- [x] **3. Bản sao cùng ổ với DB**, README nói rõ không cứu được hỏng ổ.
 
 ## Cần kiểm chứng
 - `ms` và cỡ `app.db` thật trên máy Windows của user; đổi tên file ngay sau khi đóng không bị antivirus chặn (B1). Bị chặn thì thành `write_failed` và thử lại sau một giờ.
@@ -239,3 +239,4 @@ ORDER BY s.position, t.position;
 | 1 Phân tích | 2026-12-23 | Spec draft, 16 AC, cỡ M. Bản sao định kỳ không giải quyết ca rollback qua migration. Đã đo các cách sao lưu và thử worker ở Node 22.13.0 |
 | 1b Tư vấn | 2026-12-23 | advisor (solution): khuyên luồng chính, không context mới, /status chỉ khi lỗi; quyết theo khuyến nghị. Spec còn 13 AC, cỡ S; ADR-0062 Accepted |
 | GATE 1 | 2026-12-23 | Orchestrator duyệt theo quyền uỷ spec+review; 3 câu hỏi mở theo đề xuất, trình user ở GATE design |
+| Câu hỏi mở | 2026-12-23 | User đồng ý cả ba đề xuất: rollback chỉ cảnh báo + hướng dẫn; mỗi ngày một bản; bản sao cùng ổ. Design chưa duyệt (designer đang vẽ) |
