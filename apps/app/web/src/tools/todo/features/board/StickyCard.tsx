@@ -102,9 +102,13 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
     return active === document.body || container?.contains(active) === true;
   };
 
+  /** Chỉ đóng nếu vẫn là hàng nút của thứ vừa xoá: người dùng có thể đã mở hàng khác. */
+  const closeMenu = (key: string): void => onMenu((open) => (open === key ? null : open));
+
   const removeTask = async (taskId: number, title: string, clientKey: string): Promise<void> => {
     const next = focusAfterDelete([...view.open, ...done.rows], clientKey);
     if (!(await deleteTask({ taskId, title }))) return;
+    closeMenu(menuKeys.task(clientKey));
     const section = sectionRef.current;
     if (!focusLeft(section?.querySelector(`[data-key="${clientKey}"]`))) return;
     const target = next === null ? null : section?.querySelector<HTMLElement>(`[data-key="${next}"] [data-testid="todo-task-actions"]`);
@@ -117,6 +121,8 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
     const sibling = (el: Element | null | undefined): Element | null => (el?.getAttribute("data-testid") === "todo-sticky" ? el : null);
     const neighbour = sibling(section?.nextElementSibling) ?? sibling(section?.previousElementSibling);
     if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount }))) return;
+    // Nếu không đóng, "Hoàn tác" trả sticky về với hàng nút vẫn mở.
+    closeMenu(menuKey);
     if (focusLeft(section)) neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]')?.focus();
   };
 
