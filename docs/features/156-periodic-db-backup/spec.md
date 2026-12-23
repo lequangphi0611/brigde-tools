@@ -202,11 +202,12 @@ Hệ quả cần ghi rõ: như mục Rollback (dịch lại, báo lại toast), 
 
 **B. Chỉ lấy lại vài việc Todo** (sau rollback, hoặc lỡ mất vài dòng): không khôi phục cả file. Chép bản sao ra chỗ khác (sau rollback là file ở dòng `[rollback] backup=`), mở bằng DB Browser for SQLite, chạy rồi gõ lại vào app:
 ```sql
-SELECT s.name AS sticky, t.title, t.created_at, t.done_at, t.deleted_at
+SELECT s.name AS sticky, t.title, t.created_at, t.done_at, t.deleted_at, s.deleted_at AS sticky_deleted_at
 FROM todo_task t JOIN todo_sticky s ON s.id = t.sticky_id
 WHERE t.user_id = (SELECT id FROM user_account WHERE username_key = lower('<tên đăng nhập>'))
-ORDER BY s.position, t.position;
+ORDER BY s.position, s.id, t.position, t.id;
 ```
+Cột `deleted_at` hoặc `sticky_deleted_at` có giá trị nghĩa là việc đó, hay cả sticky chứa nó, đã được xoá có chủ ý: đừng gõ lại.
 
 **C. Sau rollback mà dữ liệu gõ thêm nhiều:** chép ngay file `[rollback] backup=` ra chỗ khác (nó bị dọn sau ba lần deploy). Khi có bản app đã sửa với schema bằng hoặc mới hơn thì deploy, rồi làm mục A với file đó. Mọi thứ ghi trong thời gian chạy bản cũ sẽ mất; chọn B nếu phần đó đáng giữ hơn.
 
@@ -260,3 +261,5 @@ User đồng ý cả ba ngày 2026-12-23.
 | GATE 2 | 2026-12-23 | User duyệt design, giữ cả hai khuyến nghị (đường dẫn `backups`, mốc 2 GB) và phần thêm ngoài AC. Kế tiếp: bước 3, e2e chờ user duyệt trước khi khoá |
 | 3 E2e | 2026-12-23 | 3 test cho AC-11, orchestrator chạy lại: 3 đỏ (404 `/__test__/backup-status`). Body route: `null` hoặc `{ reason, lastGoodAt, folder }`, `reason` là chuỗi bất kỳ, sai dạng → 400, `/reset` về `null`. **Chờ user ở GATE 3:** duyệt 3 test rồi mới `pnpm e2e:lock` |
 | GATE 3 | 2026-12-23 | User duyệt 3 test; đã `pnpm e2e:lock` (chỉ thêm một dòng 156, không test cũ nào đổi). Kế tiếp: bước 4 implement |
+| 4 Implement | 2026-12-23 | Xong (`a4fd6fa`); agent báo verify xanh, orchestrator chạy lại ở bước 5 |
+| 6 Review | 2026-12-23 | advisor (review): không `chặn`, 4 gợi ý. reviewer: code không lỗi, 1 must-fix + 1 should-fix ở README khôi phục (chọn nhầm bản trống; SQL hiện việc của sticky đã xoá như còn sống). Đã sửa cả hai, cùng 4 gợi ý và nit (chỉ tài liệu). Diễn tập A và SQL bằng SQLite thật trên Linux: đạt; Windows còn chờ B1–B4 |

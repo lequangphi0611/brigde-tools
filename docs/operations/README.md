@@ -466,7 +466,7 @@ Dùng khi lệnh in `rollback=failed` / `revert=failed`, hoặc `bridge-tools.cm
 
 1. Dừng app: `bridge-tools.cmd stop` (hoặc Task Scheduler: End task "Bridge Tools"; Task Manager: tắt `node.exe` của app).
 2. Mở `<installRoot>\releases`, chọn id bản muốn chạy (tên `YYYYMMDD-HHmmss`, thư mục có `apps\app\web\dist\index.html`). Sửa `<installRoot>\current.txt` thành id đó (một dòng, không thêm chữ khác) và chép `releases\<id>\scripts\service\launcher.mjs` đè `<installRoot>\launcher.mjs`. Xoá `<installRoot>\deploy.json`.
-3. Nếu cần khôi phục DB (bản đích báo `schema_too_new` trong `logs\service.log`): trong `<dataDir>` xoá **trước** `app.db-wal` và `app.db-shm`, rồi chép `<dataDir>\backups\app-<…>.db` đè `app.db`. **Để `app.db-wal` cũ cạnh file đã khôi phục sẽ làm DB hỏng.** Bản sao DB chỉ nên chép khi app đã dừng.
+3. Nếu cần khôi phục DB (bản đích báo `schema_too_new` trong `logs\service.log`): làm bước 2 đến 4 ở phần A của mục "Khôi phục từ bản sao" (chuyển ba file `app.db*` hiện có sang chỗ khác, **đừng xoá**: việc gõ sau giờ sao lưu chỉ còn ở đó), chọn bản `<dataDir>\backups\app-<…>.db` lấy lúc deploy. Bản sao DB chỉ nên chép khi app đã dừng.
 4. Chạy lại: `bridge-tools.cmd start` (hoặc Task Scheduler Run), kiểm `status` và `/status`.
 
 Không còn cách nào: gỡ (`uninstall`) và cài lại từ zip (mục "Cài lần đầu"); `dataDir` giữ nguyên.
@@ -478,6 +478,8 @@ App tự sao lưu `app.db` **khi đang chạy**, không phải làm gì (thiết
 - **Khi nào:** kiểm lần đầu 2 phút sau khi app chạy, rồi mỗi giờ; mỗi ngày UTC một bản (sang ngày mới lúc 07:00 giờ VN). Máy tắt nhiều ngày thì khi chạy lại chỉ tạo một bản của hôm nay.
 - **Ở đâu:** `<dataDir>\backups\auto-<YYYYMMDD-HHmmss>.db`, giờ trong tên là UTC (VN +7). File `auto-*.db.tmp` là bản đang ghi dở, lượt sau tự xoá.
 - **Giữ bản:** 7 bản `auto-` mới nhất cộng bản mới nhất của mỗi tuần (thứ Hai đến Chủ nhật, UTC) trong 4 tuần gần nhất có bản; bản cũ nhất khoảng 2 đến 3 tuần khi app chạy mỗi ngày. Tính theo các file đang có, không theo tuổi.
+- **File `auto-` mang ngày tương lai** (đồng hồ máy từng chạy sai) chiếm chỗ của bản thật khi dọn và làm sai dòng "Bản sao tốt gần nhất" ở `/status`: chuyển file đó ra chỗ khác.
+- **Rollback về bản trước 156** thì sao lưu định kỳ ngừng mà không báo gì; các bản `auto-` cũ nằm lại tới khi deploy bản có 156.
 - **Trong lúc sao lưu** app không trả lời request (thường dưới một giây, mỗi ngày một lần).
 - **Khi lỗi:** app vẫn chạy, thử lại mỗi giờ; `/status` (admin) hiện một hộp lỗi và huy hiệu "Tình trạng" cộng một. Bình thường trang không nhắc gì tới sao lưu.
 
@@ -508,9 +510,12 @@ Dữ liệu của **mọi người** lùi về giờ của bản sao.
 1. `bridge-tools.cmd stop`, chờ `bridge-tools.cmd status` báo `app=down`.
 2. **Chép cả thư mục `<dataDir>\backups` ra chỗ khác** trước khi làm gì tiếp.
 3. Chuyển `app.db`, `app.db-wal`, `app.db-shm` hiện có (cả ba, nếu có) sang một thư mục riêng, đừng xoá. **Để `app.db-wal` cũ cạnh file khôi phục sẽ làm DB hỏng.**
-4. Chép bản `auto-<…>.db` hoặc `app-<…>.db` mới nhất còn tốt vào `<dataDir>` và đổi tên thành `app.db`.
+4. Chọn bản sao, chép vào `<dataDir>` và đổi tên thành `app.db`:
+   - **DB hỏng:** bản mới nhất.
+   - **`app.db` từng bị xoá, hoặc dữ liệu bị ghi sai:** bản mới nhất **trước lúc xảy ra sự cố**. Mất `app.db` thì app tự tạo DB trống rồi sao lưu cả DB trống đó, nên bản mới nhất có thể là bản trống. Đừng đoán theo cỡ file: DB còn ít dữ liệu thì bản trống và bản tốt bằng cỡ nhau.
+   - So giờ bằng phần `YYYYMMDD-HHmmss`, đừng theo thứ tự tên trong Explorer (`app-` luôn xếp trước `auto-`).
 5. `bridge-tools.cmd start`. Bản sao từ bản app cũ hơn được tự nâng schema. Log báo `[storage] FAIL schema_too_new` nghĩa là bản sao mới hơn app đang chạy: chọn bản cũ hơn hoặc deploy bản app mới.
-6. Kiểm `/status`, mở Todo.
+6. Kiểm `/status`, mở Todo. Thấy trống hoặc sai thì chưa mất: làm lại từ bước 1 với một bản cũ hơn, lấy từ thư mục đã chép ở bước 2.
 
 Hệ quả: bản dịch ghi sau giờ sao lưu mất (tốn quota để dịch lại), trạng thái đã đọc và project thêm từ UI lùi lại, issue thay đổi sau giờ đó có thể được dịch lại và báo toast lần hai; tài khoản, quyền và mật khẩu đổi sau giờ sao lưu bị lùi; **sổ worklog đã log cũng lùi, nên xem Jira trước khi log lại các ngày đó** để tránh log trùng.
 
@@ -519,11 +524,13 @@ Hệ quả: bản dịch ghi sau giờ sao lưu mất (tốn quota để dịch 
 Không khôi phục cả file. Chép bản sao ra chỗ khác (sau rollback là file ở dòng `[rollback] backup=`), mở bản chép đó bằng DB Browser for SQLite, chạy câu dưới rồi gõ lại vào app:
 
 ```sql
-SELECT s.name AS sticky, t.title, t.created_at, t.done_at, t.deleted_at
+SELECT s.name AS sticky, t.title, t.created_at, t.done_at, t.deleted_at, s.deleted_at AS sticky_deleted_at
 FROM todo_task t JOIN todo_sticky s ON s.id = t.sticky_id
 WHERE t.user_id = (SELECT id FROM user_account WHERE username_key = lower('<tên đăng nhập>'))
-ORDER BY s.position, t.position;
+ORDER BY s.position, s.id, t.position, t.id;
 ```
+
+Cột `deleted_at` hoặc `sticky_deleted_at` có giá trị nghĩa là việc đó, hay cả sticky chứa nó, đã được xoá có chủ ý: đừng gõ lại.
 
 ### C. Sau rollback mà dữ liệu gõ thêm nhiều
 

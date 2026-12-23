@@ -660,7 +660,7 @@ Trên máy Windows thật, sau khi deploy bản 156 (không chặn merge). Spec:
 
 | Bước | Thao tác | Mong đợi |
 |---|---|---|
-| B1 | Deploy, chờ 3 phút | `app.log` có `[backup] OK`; ghi lại `mb` và `ms`. `ms` trên 1000 → xét lại worker thread (ADR-0062). `FAIL reason=write_failed` → xem antivirus có chặn đổi tên không |
+| B1 | Deploy, chờ 3 phút | `app.log` có `[backup] OK`; ghi lại `mb` và `ms`. `ms` trên 1000 → xét lại worker thread (ADR-0062). `FAIL reason=write_failed` (hoặc `[deploy] FAIL step=backup reason=write_failed`) → xem antivirus có chặn `fsync` hay đổi tên không |
 | B2 | Deploy ba lần | Số bản `auto-` trong `<dataDir>\backups` không giảm vì deploy |
 | B3 | Làm mục "Khôi phục từ bản sao", phần A, với một bản `auto-` trên bản chép của `dataDir` | App lên, thấy việc cũ |
 | B4 | Để máy ngủ qua đêm | Có bản của ngày mới trong khoảng một giờ sau khi máy thức |
