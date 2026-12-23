@@ -200,6 +200,18 @@ describe("xoá (146 AC-5, AC-7)", () => {
     expect(items()).toEqual([]);
   });
 
+  it("đổi người lúc đang vá cache: mục hoàn tác của người cũ không sang người mới", async () => {
+    const { calls, client } = setup(sticky(1, "s", [task(1, "A")]));
+    vi.spyOn(client, "cancelQueries").mockImplementationOnce(async () => {
+      notifySignOut();
+      switchOwner("an");
+    });
+    const result = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(200, { ok: true });
+    expect(await result).toBe(false);
+    expect(dockStore.snapshot().undo).toEqual([]);
+  });
+
   it("việc đã bị xoá ở nơi khác: bỏ dòng, báo, không có mục hoàn tác", async () => {
     const { calls, cached } = setup(sticky(1, "s", [task(1, "A")]));
     const result = deleteTask({ taskId: 1, title: "A" });
@@ -355,7 +367,7 @@ describe("hoàn tác khi ngăn xếp đổi giữa chừng", () => {
 
 describe("sắp xếp và chuyển việc (146 AC-18, AC-20)", () => {
   const three = () => sticky(1, "s", [task(1, "A"), task(2, "B"), task(3, "C")]);
-  const down = { taskId: 1, stickyId: 1, beforeId: 3, title: "A" };
+  const down = { taskId: 1, stickyId: 1, beforeId: 3 };
   const run = () => reorderTask(down, "A: vị trí 2 trên 3");
 
   it("lệnh đang gửi giữ ở store, chưa vào cache; xong thì vá cache và tải lại", async () => {
@@ -390,7 +402,8 @@ describe("sắp xếp và chuyển việc (146 AC-18, AC-20)", () => {
     const { calls, cached } = setup(three());
     const result = run();
     calls[0]!.answer(status, { error: code });
-    await result;
+    // `true` = việc không còn trên bảng: dòng mất, sticky phải đưa focus đi.
+    expect(await result).toBe(code === "task_not_found");
     expect(dockStore.snapshot().boardError).toBe(message);
     expect(arrangeStore.get()).toEqual({ pending: null, announcement: "" });
     if (code !== "task_not_found") expect(titles(cached())).toEqual(["A", "B", "C"]);
@@ -409,6 +422,40 @@ describe("sắp xếp và chuyển việc (146 AC-18, AC-20)", () => {
     expect(titles(cached())).toEqual(shown);
     expect(dockStore.snapshot().boardError).toBe(error);
     expect(calls).toHaveLength(2);
+  });
+
+  it("chuyển việc đã bị xoá ở nơi khác: việc rời sticky, báo không còn, không báo đã chuyển", async () => {
+    const { calls, cached } = setup(three(), sticky(2, "t"));
+    const result = moveTask({ taskId: 1, stickyId: 2, title: "A", stickyName: "t" });
+    calls[0]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe(true);
+    expect(titles(cached())).toEqual(["B", "C"]);
+    expect(dockStore.snapshot()).toMatchObject({ boardError: "Việc này không còn trên bảng.", notice: null });
+  });
+
+  it("mất câu trả lời mà đọc lại thấy đã đúng chỗ: chỉ dời việc đó, không ghi đè cả bảng bằng ảnh vừa đọc", async () => {
+    const { calls, client, cached } = setup(three());
+    const result = run();
+    calls[0]!.drop();
+    await settle();
+    // Lượt đọc lại chụp trước khi "D" được ghi vào cache.
+    client.setQueryData(todoBoardQueryKey, loaded(sticky(1, "s", [task(1, "A"), task(2, "B"), task(3, "C"), task(4, "D")])));
+    calls[1]!.answer(200, { stickies: [sticky(1, "s", [task(2, "B"), { ...task(1, "A"), position: 3 }, { ...task(3, "C"), position: 4 }])] });
+    await result;
+    expect(titles(cached())).toEqual(["B", "A", "C", "D"]);
+  });
+
+  it("đổi người lúc đang vá cache: không ghi tên việc người cũ sang người mới", async () => {
+    const { calls, client } = setup(three(), sticky(2, "t"));
+    vi.spyOn(client, "cancelQueries").mockImplementationOnce(async () => {
+      notifySignOut();
+      switchOwner("an");
+    });
+    const result = moveTask({ taskId: 1, stickyId: 2, title: "A", stickyName: "t" });
+    calls[0]!.answer(200, { ok: true });
+    expect(await result).toBe(false);
+    expect(dockStore.snapshot().notice).toBeNull();
+    expect(arrangeStore.get()).toEqual({ pending: null, announcement: "" });
   });
 
   it("chuyển xong thì báo; đích đủ 200 hay lỗi khác thì nói rõ, việc ở nguyên", async () => {

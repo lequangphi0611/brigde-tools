@@ -107,6 +107,7 @@ async function remove(
     }
     if (done) {
       await drop();
+      if (changed()) return false;
       if (item.kind === "task") tickQueue.forget(item.id);
       dockStore.deleted(item);
     } else {
@@ -194,46 +195,56 @@ async function place(
     if (changed()) return false;
     if (board !== null && io.placed(board)) {
       done = true;
-      await patchCached(() => board);
+      await patchCached(io.apply);
     }
   }
   if (!done) await io.refused(res.kind === "http" ? res.code : "");
+  // Vá cache và báo lý do đều có chờ: đổi người trong lúc đó thì không ghi gì vào store của người mới.
+  if (changed()) return false;
   arrangeStore.set(done ? { pending: null, announcement } : IDLE_ARRANGE);
   reloadBoard();
   return done;
 }
 
-function placeTask(command: TaskPlacement & { readonly move: boolean }, announcement: string, messages: { readonly failed: string; readonly full: string }): Promise<boolean> {
+/** `gone`: việc đã bị xoá ở nơi khác, đã gỡ khỏi bảng. */
+type PlaceOutcome = "done" | "gone" | "failed";
+
+async function placeTask(command: TaskPlacement & { readonly move: boolean }, announcement: string, messages: { readonly failed: string; readonly full: string }): Promise<PlaceOutcome> {
   const { taskId, stickyId, beforeId } = command;
-  return place({ ...command, kind: "task" }, announcement, {
+  let gone = false;
+  const done = await place({ ...command, kind: "task" }, announcement, {
     send: () => putTaskPlace(taskId, { stickyId, beforeId }),
     apply: (board) => withPlacedTask(board, command),
     placed: (board) => isPlaced(board, command),
     async refused(code) {
       if (code === "task_not_found") {
+        gone = true;
         await taskGone(taskId);
         tickQueue.forget(taskId);
       } else if (code === "place_changed" || code === "sticky_not_found") dockStore.report(todoCopy.placeChanged);
       else dockStore.report(code === "task_limit" ? messages.full : messages.failed);
     },
   });
+  return done ? "done" : gone ? "gone" : "failed";
 }
 
-/** "Lên", "Xuống": đổi chỗ trong cùng sticky, màn đổi ngay. */
-export async function reorderTask(command: TaskPlacement & { readonly title: string }, announcement: string): Promise<void> {
+/** "Lên", "Xuống": đổi chỗ trong cùng sticky, màn đổi ngay. Trả `true` khi việc không còn trên bảng (dòng biến mất). */
+export async function reorderTask(command: TaskPlacement, announcement: string): Promise<boolean> {
   const { taskId, stickyId, beforeId } = command;
-  await placeTask({ taskId, stickyId, beforeId, move: false }, announcement, { failed: todoCopy.arrangeFailed, full: todoCopy.arrangeFailed });
+  return (await placeTask({ taskId, stickyId, beforeId, move: false }, announcement, { failed: todoCopy.arrangeFailed, full: todoCopy.arrangeFailed })) === "gone";
 }
 
-/** "Chuyển sang…": xuống cuối sticky đích. */
+/** "Chuyển sang…": xuống cuối sticky đích. Trả `true` khi việc rời sticky nguồn (chuyển xong, hoặc đã bị xoá ở nơi khác). */
 export async function moveTask(command: { readonly taskId: number; readonly stickyId: number; readonly title: string; readonly stickyName: string }): Promise<boolean> {
   const { taskId, stickyId, title, stickyName } = command;
-  const done = await placeTask({ taskId, stickyId, beforeId: null, move: true }, "", {
+  const changed = session();
+  const outcome = await placeTask({ taskId, stickyId, beforeId: null, move: true }, "", {
     failed: todoCopy.moveFailed(title),
     full: todoCopy.targetFull(stickyName),
   });
-  if (done) dockStore.moved(todoCopy.moved(title, stickyName));
-  return done;
+  if (changed()) return false;
+  if (outcome === "done") dockStore.moved(todoCopy.moved(title, stickyName));
+  return outcome !== "failed";
 }
 
 /** "Lên trước", "Xuống sau": màn đổi ngay. */

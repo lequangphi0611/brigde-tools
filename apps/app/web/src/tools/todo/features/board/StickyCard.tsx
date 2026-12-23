@@ -150,7 +150,7 @@ export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arra
   const closeMenu = (key: string): void => onMenu((open) => (open === key ? null : open));
 
   /**
-   * Cho dòng `clientKey` rời sticky (xoá hay chuyển đi): được thì đóng hàng nút và đưa focus tới ⋯ của dòng kế (không còn thì ô ghi
+   * Cho dòng `clientKey` rời sticky (xoá, chuyển đi, hay đổi chỗ mà hoá ra đã bị xoá ở nơi khác): rời thật thì đóng hàng nút và đưa focus tới ⋯ của dòng kế (không còn thì ô ghi
    * nhanh), trừ khi người dùng đã sang chỗ khác.
    */
   const leaveRow = async (clientKey: string, act: () => Promise<boolean>): Promise<void> => {
@@ -172,7 +172,8 @@ export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arra
     const step = (to: { readonly beforeId: number | null }, index: number): void => {
       // Dòng vừa đổi chỗ phải còn trong tầm nhìn của vùng cuộn.
       revealKey.current = clientKey;
-      void reorderTask({ taskId, stickyId: sticky.id, beforeId: to.beforeId, title }, todoCopy.position(title, index + 1, targets.count));
+      // Việc đã bị xoá ở nơi khác thì dòng mất: đưa focus đi như lúc xoá.
+      void leaveRow(clientKey, () => reorderTask({ taskId, stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count)));
     };
     const { up, down, index } = targets;
     return {
