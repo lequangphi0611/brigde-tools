@@ -4,7 +4,7 @@ import { createStore } from "./store.ts";
 
 export interface QuickAddIo {
   readonly post: (item: PendingTask) => Promise<WriteResult<TaskDto>>;
-  /** Đưa việc vừa lưu vào cache bảng (huỷ lượt đọc đang chạy trước) rồi tải lại. */
+  /** Đưa việc vừa lưu vào cache bảng (huỷ lượt đọc đang chạy trước). Không tải lại: hàng cạn mới tải một lần. */
   readonly saved: (task: TaskDto) => Promise<void>;
   /** Đọc lại bảng sau kết quả "chưa rõ" để đối chiếu khoá, **không** ghi vào cache; `null` = không đọc được. */
   readonly reread: (signal: AbortSignal) => Promise<BoardDto | null>;
@@ -31,13 +31,18 @@ export function createQuickAddQueue(io: QuickAddIo) {
   /** Tăng khi bỏ cả hàng (đăng xuất, đổi người): lượt gửi cũ thấy khác thì dừng, không đụng hàng mới. */
   let epoch = 0;
   let running = false;
+  /** Có việc vừa lưu mà bảng chưa được đọc lại. */
+  let dirty = false;
   /** Huỷ lượt đọc lại bảng của hàng đã bỏ. */
   let abort = new AbortController();
 
   async function sendOne(item: PendingTask, mine: number): Promise<void> {
     const res = await io.post(item);
     if (mine !== epoch) return;
-    const done = (): void => dispatch({ type: "saved", clientKeys: new Set([item.clientKey]) });
+    const done = (): void => {
+      dirty = true;
+      dispatch({ type: "saved", clientKeys: new Set([item.clientKey]) });
+    };
     if (res.kind === "ok") {
       await io.saved(res.data);
       if (mine === epoch) done();
@@ -53,6 +58,7 @@ export function createQuickAddQueue(io: QuickAddIo) {
         done();
       }
       io.reload();
+      dirty = false;
     } else {
       const reason = reasonOfStatus(res.status, res.code);
       dispatch(reason === "session" ? { type: "session_lost" } : { type: "failed", clientKey: item.clientKey, reason });
@@ -75,7 +81,12 @@ export function createQuickAddQueue(io: QuickAddIo) {
         if (mine === epoch) dispatch({ type: "failed", clientKey: item.clientKey, reason: "server" });
       }
     }
-    if (mine === epoch) running = false;
+    if (mine !== epoch) return;
+    running = false;
+    if (dirty) {
+      dirty = false;
+      io.reload();
+    }
   }
 
   const drop = (action: QueueAction): void => {
@@ -84,6 +95,7 @@ export function createQuickAddQueue(io: QuickAddIo) {
     if (next.owner !== before) {
       epoch++;
       running = false;
+      dirty = false;
       abort.abort();
       abort = new AbortController();
     }
@@ -101,6 +113,11 @@ export function createQuickAddQueue(io: QuickAddIo) {
     },
     retry(clientKey: string): void {
       dispatch({ type: "retry", clientKey });
+      void pump();
+    },
+    /** Thử lại lần lượt theo thứ tự đã nêu (thứ tự đang hiện): mỗi dòng xuống cuối hàng nên giữ được thứ tự. */
+    retryAll(clientKeys: readonly string[]): void {
+      for (const clientKey of clientKeys) dispatch({ type: "retry", clientKey });
       void pump();
     },
     discard: (clientKey: string): void => dispatch({ type: "discard", clientKey }),

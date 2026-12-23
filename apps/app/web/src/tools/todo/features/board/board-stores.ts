@@ -54,7 +54,6 @@ export const quickAddQueue = createQuickAddQueue({
   async saved(task) {
     if (client === null) return;
     await patchBoard(client, (board) => withNewTask(board, task));
-    reloadBoard();
   },
   async reread(signal) {
     const result = await loadWithTimeout(fetchBoard, signal);

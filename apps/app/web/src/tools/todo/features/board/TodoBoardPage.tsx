@@ -123,6 +123,7 @@ export function TodoBoardPage() {
                 onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}
                 onToggle={(taskId, title, done) => tickQueue.set({ taskId, stickyId: sticky.id, title }, done)}
                 onRetry={quickAddQueue.retry}
+                onRetryAll={quickAddQueue.retryAll}
                 onDiscard={quickAddQueue.discard}
               />
             ))}

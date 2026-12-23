@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -255,3 +255,10 @@ describe("sắp xếp (146 AC-17, AC-18, AC-20)", () => {
   });
 });
 
+
+describe("Thử lại tất cả (146 AC-23)", () => {
+  it("chỉ lấy dòng chưa lưu, theo thứ tự hiện, bỏ dòng đã lưu rồi bị xoá", () => {
+    const items: PendingTask[] = [pending("x", "unsaved"), { ...pending("y", "unsaved"), reason: "task_deleted" }, pending("z", "queued"), pending("w", "unsaved")];
+    expect(retryableKeys(stickyView(sticky, items, new Map()))).toEqual(["x", "w"]);
+  });
+});

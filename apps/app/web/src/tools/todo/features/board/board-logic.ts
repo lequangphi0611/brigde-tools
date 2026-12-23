@@ -257,6 +257,10 @@ export function stickyView(
   return { open, done: tasks.filter((t) => t.doneAt !== null).map(row), doneCount, openCount: open.length, unsavedCount: waiting.filter((w) => w.state === "unsaved").length, waitingCount: waiting.length };
 }
 
+/** Dòng "Thử lại tất cả" gửi lại, theo thứ tự đang hiện. Dòng đã lưu rồi bị xoá chỉ bỏ được, không gửi lại. */
+export const retryableKeys = (view: Pick<StickyView, "open">): string[] =>
+  view.open.filter((r) => r.state === "unsaved" && r.reason !== "task_deleted").map((r) => r.clientKey);
+
 /** Số việc đã xong hiện khi gập và khi mở; 20 là số server trả cho mỗi sticky. */
 const DONE_COLLAPSED = 3;
 const DONE_EXPANDED = 20;

@@ -1,14 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import type { StickyDto } from "./api.ts";
-import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
+import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { deleteSticky, deleteTask, moveTask, reorderTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
+import { checkPaste, pasteRoom, splitPaste, type PasteCheck, type PasteLine } from "./paste-lines.ts";
+import { PasteBox } from "./PasteBox.tsx";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import styles from "./StickyCard.module.css";
 import { StickyEditForm } from "./StickyEditForm.tsx";
@@ -33,14 +35,18 @@ interface StickyCardProps {
   readonly onAdd: (clientKey: string, title: string) => void;
   readonly onToggle: (taskId: number, title: string, done: boolean) => void;
   readonly onRetry: (clientKey: string) => void;
+  readonly onRetryAll: (clientKeys: readonly string[]) => void;
   readonly onDiscard: (clientKey: string) => void;
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [pasteFailure, setPasteFailure] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Đoạn nhiều dòng vừa dán, đang hỏi trước khi ghi. */
+  const [paste, setPaste] = useState<{ readonly lines: readonly PasteLine[]; readonly titles: readonly string[] } | null>(null);
   /** Màu đang chọn trong form sửa; `null` = không sửa. */
   const [editColor, setEditColor] = useState<number | null>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -97,6 +103,48 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
     setText("");
     onAdd(clientKey, title.text);
   };
+
+  const pasteError = (check: Exclude<PasteCheck, { kind: "ok" }>): string => {
+    if (check.kind === "too_long") return todoCopy.pasteLineTooLong(check.line, check.length);
+    return check.room === 0 ? todoCopy.taskLimit : todoCopy.pasteNoRoom(check.room, check.count);
+  };
+  /** Kiểm đoạn dán; không ghi được thì nói lý do và không hỏi. */
+  const checkedPaste = (lines: readonly PasteLine[]): readonly string[] | null => {
+    const check = checkPaste(lines, pasteRoom(view.openCount));
+    if (check.kind === "ok") {
+      setPasteFailure(null);
+      return check.titles;
+    }
+    setPaste(null);
+    setPasteFailure(pasteError(check));
+    inputRef.current?.focus();
+    return null;
+  };
+  const cancelPaste = (): void => {
+    setPaste(null);
+    setPasteFailure(null);
+    inputRef.current?.focus();
+  };
+  const confirmPaste = (): void => {
+    if (paste === null) return;
+    // Số còn chỗ có thể đã đổi trong lúc đang hỏi.
+    const titles = checkedPaste(paste.lines);
+    if (titles === null) return;
+    for (const title of titles) {
+      const clientKey = newClientKey();
+      revealKey.current = clientKey;
+      onAdd(clientKey, title);
+    }
+    setPaste(null);
+    inputRef.current?.focus();
+  };
+  const cancelOnEscape = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const { key, keyCode, repeat, isComposing } = event.nativeEvent;
+    if ((paste === null && pasteFailure === null) || !isCancelKey({ key, keyCode, repeat, isComposing })) return;
+    event.preventDefault();
+    cancelPaste();
+  };
+  const retryable = retryableKeys(view);
 
   /** "Thử lại" / "Bỏ" làm nút biến mất: đưa focus về ô ghi nhanh, không để rơi về đầu trang. */
   const thenFocusQuickAdd = (act: (clientKey: string) => void) => (clientKey: string) => {
@@ -282,7 +330,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
           ) : null}
         </div>
       )}
-      <div className={styles.add}>
+      <div className={styles.add} onKeyDown={cancelOnEscape}>
         <input
           ref={inputRef}
           className={`${styles.input} t-body`}
@@ -296,6 +344,17 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
           onChange={(event) => {
             setText(event.target.value);
             setError(null);
+            setPasteFailure(null);
+          }}
+          onPaste={(event) => {
+            const lines = splitPaste(event.clipboardData.getData("text/plain"));
+            setPasteFailure(null);
+            if (lines === null) return;
+            // Nhiều dòng: chữ đang gõ giữ nguyên, hỏi trước khi ghi.
+            event.preventDefault();
+            setError(null);
+            const titles = checkedPaste(lines);
+            if (titles !== null) setPaste({ lines, titles });
           }}
           onKeyDown={(event) => {
             const { key, keyCode, repeat } = event.nativeEvent;
@@ -306,6 +365,25 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
           <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-quick-add-error">
             {error}
           </p>
+        ) : null}
+        {pasteFailure !== null ? (
+          <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-paste-error">
+            {pasteFailure}
+          </p>
+        ) : null}
+        {paste !== null ? <PasteBox titles={paste.titles} onAdd={confirmPaste} onCancel={cancelPaste} /> : null}
+        {retryable.length >= 2 ? (
+          <div className={styles.retryAll}>
+            <Button
+              data-testid="todo-retry-all"
+              onClick={() => {
+                onRetryAll(retryable);
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {todoCopy.retryAll}
+            </Button>
+          </div>
         ) : null}
         {tickError !== null ? (
           <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-tick-error">

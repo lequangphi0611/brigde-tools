@@ -147,3 +147,40 @@ describe("gửi lại thứ đã bị xoá (146 AC-9, AC-10)", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("tải lại khi hàng cạn (146 AC-23)", () => {
+  const ok = (clientKey: string): WriteResult<TaskDto> => ({ kind: "ok", data: task(clientKey) });
+  const fail: WriteResult<TaskDto> = { kind: "http", status: 500, code: "internal" };
+
+  it.each([
+    ["mọi dòng lưu được", ["ok", "ok", "ok"], 1],
+    ["dòng cuối lỗi", ["ok", "ok", "fail"], 1],
+    ["không dòng nào lưu được", ["fail", "fail", "fail"], 0],
+  ] as const)("%s", async (_name, answers, reloads) => {
+    const reload = vi.fn();
+    const { q, answer } = queue({ reload });
+    for (const key of ["a", "b", "c"]) q.add(key, 1, key);
+    for (const [i, kind] of answers.entries()) {
+      expect(reload).not.toHaveBeenCalled();
+      answer(kind === "ok" ? ok(["a", "b", "c"][i]!) : fail);
+      await settle();
+    }
+    expect(reload).toHaveBeenCalledTimes(reloads);
+  });
+
+  it("thử lại nhiều dòng: gửi lại đúng thứ tự đã nêu", async () => {
+    const { q, posted, answer } = queue();
+    for (const key of ["a", "b", "c"]) q.add(key, 1, key);
+    for (let i = 0; i < 3; i++) {
+      answer(fail);
+      await settle();
+    }
+    q.retryAll(["a", "b", "c"]);
+    expect(q.snapshot().items.map((i) => `${i.clientKey}:${i.status}`)).toEqual(["a:sending", "b:queued", "c:queued"]);
+    for (const key of ["a", "b", "c"]) {
+      answer(ok(key));
+      await settle();
+    }
+    expect(posted).toEqual(["a", "b", "c", "a", "b", "c"]);
+  });
+});
