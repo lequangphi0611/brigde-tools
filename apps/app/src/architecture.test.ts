@@ -758,3 +758,47 @@ describe("script package.json gốc (AC-7)", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)", () => {
+  const TOOL = "tools/slack-catchup";
+  const PORT = `${TOOL}/shared/ports/slack-gateway.port.ts`;
+  const TRANSPORT = `${TOOL}/contexts/catchup/infrastructure/slack-http/slack-web-api.ts`;
+  const files = codeFiles.map(rel).filter((p) => inDir(p, TOOL));
+  const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+
+  it("L19 tools/slack-catchup/ (kể cả test) không import tool khác, contexts/ gốc, test-harness/ gốc, @app/ai-core hay @anthropic-ai/sdk", () => {
+    expect(files.length).toBeGreaterThan(5);
+    const relBad = edges.filter((e) => inDir(e.from, TOOL) && ((inDir(e.to, "tools") && !inDir(e.to, TOOL)) || inDir(e.to, "contexts") || inDir(e.to, "test-harness")));
+    const pkgBad = files.flatMap((p) => extractSpecifiers(read(p)).filter((x) => /^(@app\/ai-core|@anthropic-ai\/sdk)(\/|$)/.test(x)).map((x) => ({ from: p, to: x })));
+    expect([...relBad, ...pkgBad].map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L19 SlackGateway chỉ khai báo ở tools/slack-catchup/shared/ports/; lớp cài nó (không phải test) chỉ là FakeSlackGateway và HttpSlackGateway", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+SlackGateway\b|type\s+SlackGateway\s*=|class\s+SlackGateway\b)/.test(read(p)));
+    expect(declared).toEqual([PORT]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bSlackGateway\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls.sort()).toEqual([
+      `${TOOL}/contexts/catchup/infrastructure/slack-http/http-slack-gateway.ts: HttpSlackGateway`,
+      `${TOOL}/test-harness/fake-slack-gateway.ts: FakeSlackGateway`,
+    ]);
+  });
+
+  it("L19 HttpSlackGateway (không phải test) chỉ được dựng bằng new ở composition-root.ts", () => {
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+HttpSlackGateway\s*\(/.test(read(p)));
+    expect(builders).toEqual(["composition-root.ts"]);
+  });
+
+  it("L19 địa chỉ API của Slack (code không phải test hay đồ test trong testing/, toàn src/) chỉ có ở lớp vận chuyển", () => {
+    const holders = codeFiles.map(rel).filter((p) => !isTest(p) && !p.includes("/testing/") && /slack\.com\/api|SLACK_API_ORIGIN\s*=/.test(read(p)));
+    expect(holders).toEqual([TRANSPORT]);
+  });
+
+  it("L19 port Slack không có thao tác ghi", () => {
+    const body = read(PORT);
+    const methods = [...body.matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
+    expect(methods).toEqual(["probe", "authTest", "listMyChannels", "history", "replies"]);
+  });
+});

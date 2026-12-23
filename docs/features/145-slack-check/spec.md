@@ -1,6 +1,6 @@
 # 145 — Lệnh đo Slack `slack-check` (145b)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (kết nối Slack)
 - Cần UI: không
