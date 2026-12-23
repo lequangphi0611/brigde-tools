@@ -38,4 +38,16 @@ Thêm cho 135: `over20` > 0 → tăng `first:` hoặc chấp nhận cắt; `dist
 
 ## Lần 1
 
-(chưa chạy)
+2026-12-23, user chạy trên máy công ty, gửi lại hai dòng stdout:
+
+```
+github-check OK host=GH_HOST items=295 issues=294 skipped=pr:1,draft:0,noaccess:0 closed=145 statusField=found statusSet=256 statusOptions=4 pages=3 scanMs=2590 recent=156 details=50 missing=0 detailCalls=2 comments=31 maxComments=4 commentPages=0 jaChars=39208 newerComment=0 editedComment=0 detailMs=1613
+github-check LABELS OK runs=3 scanMs=3797 scanMsLabels=3866 ratio=1.02 pages=3 pagesLabels=3 issues=294 labeled=292 openLabeled=148 maxLabels=6 over20=0 distinctLabels=12
+```
+
+Diễn giải (đầu vào GATE 1 của 135):
+
+- L1: `ratio=1.02` ≤ 2 → **đọc label ở pha quét** (thêm vào `ProjectIssueStamp`, bổ sung ADR-0022). Không cần bước tay đo label đổi có đẩy `Issue.updatedAt` (chỉ cần khi `ratio` > 2).
+- L2: 292/294 issue có label, 148 issue mở có label; `maxLabels=6`, `over20=0` → `labels(first: 20)` đủ, không cắt.
+- L3: `distinctLabels=12` → chip label không cần ô tìm.
+- `pages` = `pagesLabels` = 3: bình thường.
