@@ -475,3 +475,6 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b, sau khi user đồng �
 | 1 Phân tích | 2026-12-23 | Spec draft, 24 AC, vượt M: đề xuất hai lát (a: AC-1…16, b: AC-17…24). Một dòng e2e 145 phải re-lock. 7 câu hỏi mở chờ user. Đã thử migration 0042, phép đặt chỗ gửi lại, và bộ chọn e2e với link |
 | 1b Tư vấn | 2026-12-23 | advisor (solution): không chặn, 8 nên sửa, 3 gợi ý; quyết theo cả 11. Không cần ADR |
 | GATE 1 | 2026-12-23 | Orchestrator duyệt theo quyền uỷ; câu hỏi mở theo đề xuất, trình user ở GATE 2; re-lock dòng 654 chờ user ở GATE e2e lát b |
+| 2 Design | 2026-12-23 | Canvas (riêng tư): https://claude.ai/artifact/HDYun3P7md1yAn4cSwsG3h, 32 khung, cả hai lát; không token mới. Orchestrator đã xem các khung chính |
+| GATE 2 | 2026-12-23 | **Chờ user:** design; tách a/b; câu hỏi mở 3–7; khay thông báo ở đáy, dải việc mồ côi trên lưới, ⋯ luôn hiện, ô sửa một dòng; câu AC-8 đổi thành "Còn {n} việc chưa lưu xong. Hãy thử lại hoặc bỏ chúng trước." |
+| Số migration | 2026-12-23 | PR #45 đã merge, chiếm 0041 và 0042. **Chờ user** cho đổi `0041-todo-task-board` thành 0043; khi đó 146 dùng 0044 và AC-16 sửa theo. Bản thử đã đổi số: unit và 103 e2e liên quan xanh |
