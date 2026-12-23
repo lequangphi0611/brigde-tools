@@ -310,8 +310,6 @@ export function registerTranslatorApi(
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
         ...(parsed.data.view !== undefined ? { view: parsed.data.view } : {}),
-        // 135: lọc label (có đủ).
-        ...(parsed.data.label !== undefined ? { labels: parsed.data.label } : {}),
       }),
     );
   });
@@ -463,6 +461,8 @@ export function registerTranslatorApi(
         ...(parsed.data.status !== undefined ? { statuses: parsed.data.status } : {}),
         ...(parsed.data.assignee === "none" ? { unassigned: true } : {}),
         ...(parsed.data.view !== undefined ? { view: parsed.data.view } : {}),
+        // 135: lọc label (có đủ).
+        ...(parsed.data.label !== undefined ? { labels: parsed.data.label } : {}),
       }),
     );
   });
