@@ -304,6 +304,7 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 143 ✅ | (Bugfix, 2026-12-22) e2e 054b AC-10 và 089 AC-17 chập chờn trên CI (sửa hai test đã khoá, không đổi AC); CI chia e2e 3 phần, huỷ lượt cũ, giữ trace khi trượt | Test, CI | – | S | 054b, 089 |
 | 144 ✅ | (Bugfix, user báo 2026-12-22, từ lượt dùng thử) Nút "Log ngày này lên Jira" nói lý do khi nháp chưa lưu dòng nào; câu "Ngoài bộ rule" ở khung chat khớp hộp log; tên tab "Bridge Tools" | worklog, web | – | S | 095, 096 |
 | 154 ✅ | (Bugfix, 2026-12-23) Unit test `HttpJiraGateway` ca "không tới được (dns)" chập chờn vì hỏi DNS thật; giả bước phân giải tên | Test | – | S | 088, 102 |
+| 155 | (Bugfix, 2026-12-23, từ lượt dùng thử 146b) Todo: dán nhiều dòng thì danh sách cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối | todo, web | – | S | 146 |
 
 ### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
 
