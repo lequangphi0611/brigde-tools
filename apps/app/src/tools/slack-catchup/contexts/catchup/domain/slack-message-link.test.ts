@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { slackMessageLink } from "./slack-message-link.ts";
+
+describe("link tin gốc do code dựng (147 AC-7)", () => {
+  it("tin lẻ và tin gốc: /archives/<channel>/p<ts bỏ dấu chấm>; trả lời trong thread thêm thread_ts và cid", () => {
+    expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1700000000.000100", null)).toBe("https://acme.slack.com/archives/C0123ABCD/p1700000000000100");
+    expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1700000000.000100", "1700000000.000100")).toBe("https://acme.slack.com/archives/C0123ABCD/p1700000000000100");
+    expect(slackMessageLink("https://acme.slack.com/", "G0123ABCD", "1700000005.000200", "1700000000.000100")).toBe(
+      "https://acme.slack.com/archives/G0123ABCD/p1700000005000200?thread_ts=1700000000.000100&cid=G0123ABCD",
+    );
+  });
+
+  it("địa chỉ workspace không phải https://<tên>.slack.com, mã channel hay ts sai dạng → null", () => {
+    for (const url of ["http://acme.slack.com/", "https://acme.slack.com.evil.example/", "https://slack.com/", "https://acme.slack.com:8443/", "không phải url"]) {
+      expect(slackMessageLink(url, "C0123ABCD", "1.2", null)).toBeNull();
+    }
+    expect(slackMessageLink("https://acme.slack.com/", "D0123ABCD", "1.2", null)).toBeNull();
+    expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1.2&x=1", null)).toBeNull();
+    expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1.2", "x")).toBeNull();
+  });
+});
