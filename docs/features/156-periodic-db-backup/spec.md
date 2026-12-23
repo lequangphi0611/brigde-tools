@@ -130,7 +130,8 @@ Scenario: AC-11 Sao lưu lỗi thì thấy được mà không phải mở log
   When admin đang ở trang khác của translator
   Then huy hiệu ở mục "Tình trạng" tính thêm một vấn đề
   And /status hiện một hộp lỗi với một trong ba câu: ổ gần đầy (low_disk), dữ liệu hỏng (corrupt), lỗi khác (mọi lý do còn lại, kể cả lý do lạ), kèm việc cần làm
-  And hộp ghi giờ bản sao tốt gần nhất nếu có, hoặc nói chưa có bản nào
+  And câu lỗi khác hiện mã lỗi; câu dữ liệu hỏng hiện đường dẫn đầy đủ của thư mục backups
+  And hộp ghi giờ bản sao tốt gần nhất nếu có, hoặc nói chưa có bản sao định kỳ nào
   And khi lượt sau thành công thì hộp và phần huy hiệu đó biến mất
   And khi không lỗi, /status không hiện gì về sao lưu
 
@@ -167,10 +168,25 @@ Scenario: AC-13 Hướng dẫn khôi phục
 - **ADR:** `docs/architecture/adr/0062-periodic-db-backup.md` (Accepted). Số 0061 đã giữ cho story 148.
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc:
-- Chỉ một `ProblemBox` sẵn có, chỉ khi lỗi. Không khối mới, không dòng thông tin lúc bình thường.
-- `data-testid`: `status-backup-problem` (kèm `data-reason`), `status-backup-hint`, `status-backup-last`.
-- Hướng của câu gợi ý: ổ gần đầy → giải phóng chỗ trên ổ chứa thư mục dữ liệu; dữ liệu hỏng → **chép riêng thư mục backups trước khi khởi động lại hay deploy**, rồi làm theo hướng dẫn khôi phục; lỗi khác → app tự thử lại sau một giờ, còn lỗi thì xem dòng `[backup]` trong file log.
+User duyệt 2026-12-23. Canvas: https://claude.ai/artifact/FyU5PULBfuDDdEzFZAPX6u
+
+**Bố cục.** Một `ProblemBox` tone `failed`, con trực tiếp của `.body`, ngay trên dòng "Cách gọi model khi dịch" (dưới thông báo lỗi tải trang nếu có), không tiêu đề khối. Chỉ hiện khi lần sao lưu gần nhất lỗi; bình thường, đang tải hay chưa chạy lần nào thì không hiện gì. Hộp lỗi khác giữ nguyên chỗ. Thứ tự trong hộp: câu lỗi → việc cần làm → (chỉ `corrupt`) câu dẫn và đường dẫn trong `<pre>` → dòng bản sao gần nhất. `ProblemBox` thêm một chỗ tuỳ chọn (vd. `children`) cho dòng cuối; hộp cũ không đổi. Không token mới, không `role="alert"`.
+
+**Copy chính xác** (backtick = `<code>` qua `RichText`):
+
+| `reason` | Câu lỗi | Việc cần làm |
+|---|---|---|
+| `low_disk` | Không sao lưu được dữ liệu: ổ đĩa gần đầy | Xoá bớt file không cần trên ổ chứa dữ liệu của app (là ổ ghi ở dòng “File log” cuối trang) cho tới khi trống ít nhất 2 GB. Đừng xoá gì trong thư mục dữ liệu của app. App tự thử lại mỗi giờ; sao lưu được thì hộp này tự mất. |
+| `corrupt` | Không sao lưu được: dữ liệu của app bị hỏng | Chưa khởi động lại app hay máy, chưa deploy: app có thể không mở lại được. Chép thư mục `backups` ra chỗ khác trước, rồi làm theo mục “Khôi phục từ bản sao” trong `docs\operations\README.md` ở thư mục bản cài. |
+| còn lại, kể cả lý do lạ | Lần sao lưu dữ liệu gần nhất bị lỗi | Mã lỗi `<reason>`. App tự thử lại mỗi giờ. Nếu vài giờ nữa hộp này vẫn còn, mở file log (đường dẫn ở cuối trang), tìm dòng `[backup]` và tra mã lỗi trong `docs\operations\README.md` ở thư mục bản cài. |
+
+- `corrupt`: câu dẫn "Thư mục cần chép, trên máy chạy app:", rồi đường dẫn thật `<dataDir>\backups` (`StatusView.backup.folder`; null thì bỏ cả câu dẫn và `<pre>`).
+- Có bản sao: "Bản sao tốt gần nhất: 22/12 09:03" (giờ bằng `StatusTime`). Chưa có: "Chưa có bản sao định kỳ nào." Chưa có và `corrupt`: "Chưa có bản sao định kỳ nào; thư mục trên có thể còn bản sao lúc deploy."
+- Huy hiệu `nav-status-alert`: giữ cách hiện, số cộng 1.
+
+**`data-testid`:** `status-backup-problem` (`<p>` câu lỗi, kèm `data-reason`), `status-backup-hint` (`<div>` việc cần làm), `status-backup-last` (`<p>` dòng cuối, có `<time datetime>` khi có bản sao). Ba phần tử ngang hàng, hint không nằm trong problem.
+
+**Hệ quả cho phần khác:** `StatusView.backup` và body của `/__test__/backup-status` có trường `folder`; README vận hành phải có mục tên đúng "Khôi phục từ bản sao" và bảng tra mã lỗi `[backup]` theo từng mã.
 
 ## Khôi phục bằng tay (nội dung đưa vào README vận hành khi implement)
 
@@ -241,3 +257,4 @@ User đồng ý cả ba ngày 2026-12-23.
 | GATE 1 | 2026-12-23 | Orchestrator duyệt theo quyền uỷ spec+review; 3 câu hỏi mở theo đề xuất, trình user ở GATE design |
 | Câu hỏi mở | 2026-12-23 | User đồng ý cả ba đề xuất: rollback chỉ cảnh báo + hướng dẫn; mỗi ngày một bản; bản sao cùng ổ. Design chưa duyệt (designer đang vẽ) |
 | 2 Design | 2026-12-23 | Canvas https://claude.ai/artifact/FyU5PULBfuDDdEzFZAPX6u (10 khung, copy nằm trên canvas). Một `ProblemBox` đứng riêng trên dòng "Cách gọi model khi dịch". **Chờ user ở GATE 2:** duyệt design; hộp "dữ liệu hỏng" hiện đường dẫn đầy đủ thư mục `backups` (thêm `StatusView.backup.folder`, khuyên có); mốc "trống ít nhất 2 GB" ở hộp "ổ gần đầy" (khuyên giữ). Thêm ngoài AC: hộp "lỗi khác" hiện mã lỗi; README phải có mục tên đúng "Khôi phục từ bản sao" |
+| GATE 2 | 2026-12-23 | User duyệt design, giữ cả hai khuyến nghị (đường dẫn `backups`, mốc 2 GB) và phần thêm ngoài AC. Kế tiếp: bước 3, e2e chờ user duyệt trước khi khoá |
