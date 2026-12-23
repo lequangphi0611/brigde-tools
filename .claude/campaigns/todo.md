@@ -5,6 +5,7 @@
 - Đã cho phép riêng: sửa và re-lock e2e **088** ở story 145, chỉ các chỗ liệt kê nhóm sidebar và tool cấp được; user xem thay đổi trước khi khoá.
 - Đã cho phép riêng (user 2026-12-23): sửa dòng 654 e2e **145** (AC-8, link thành bấm được) ở 146b; user xem thay đổi trước khi khoá.
 - Đã cho phép riêng (user 2026-12-23): orchestrator tự khoá e2e của **146b**, gồm dòng 654 ở trên, không cần dừng cho user xem trước. Chỉ cho 146b.
+- Đã cho phép riêng (user 2026-12-23): thêm và khoá **một** e2e mới vào 146b cho ca "dán nhiều dòng vào sticky trống trên màn hình thấp" (review tìm ra lỗi sập bảng). Test phải đỏ trên `d81183d`, xanh sau khi sửa.
 - Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
