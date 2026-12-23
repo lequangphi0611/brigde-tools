@@ -628,6 +628,8 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, 
 | 2 Design lát b | 2026-12-23 | Cùng canvas (https://claude.ai/artifact/HDYun3P7md1yAn4cSwsG3h). Khung mới: `KhayTruocB`, `KhaySauB`, `KhayHepB`, `KhayViTriB`, `KhayB`, `DaiB`, `DaiCacB`, `CauTamB`. Orchestrator đã xem ảnh `CauTamB`, `KhayViTriB`, `DaiB` |
 | GATE 2 lát b | 2026-12-23 | **Chờ user:** duyệt design; câu 8, 9, 10; mũi tên hướng cuộn cạnh "Đã xong (n)" (ngoài AC, thêm một icon) |
 | GATE 2 lát b | 2026-12-23 | User duyệt design, câu 8–10 theo đề xuất, giữ mũi tên. User cấp quyền khoá e2e lát b, gồm dòng 654 của 145, không cần dừng xem trước |
+| 3 E2e lát b | 2026-12-23 | 48 test ở `e2e/specs/146b-todo-arrange.spec.ts`. Orchestrator tự chạy và đọc hết: 48 đỏ vì thiếu tính năng; 145 chỉ đỏ AC-8 (dòng 654), 40 xanh. Đã khoá theo quyền user cấp. Diễn giải thêm: câu "Đã lấy lại …" còn khi sang trang khác rồi quay về; AC-23 dưới 25 lần đọc bảng cho 50 dòng |
+| CI | 2026-12-23 | Ở `6317b24` job `checks` đỏ ở unit có sẵn của Worklog: `http-jira-gateway.test.ts` "không tới được (dns)" dùng DNS thật, hạn 1,5 giây. Không do 146b; lặp lại thì đề xuất `/bugfix` |
 
 ### Design lát b (user duyệt 2026-12-23, bổ sung cho mục UI)
 - **Khay:** một khung 560px như code lát a. Sau hoàn tác: câu "Đã lấy lại …" ở trên; dòng "Đã xoá …" ở dưới có "Hoàn tác" là `Button variant="ghost"` ở **đầu dòng bên trái**, tức tách theo chiều ngang khỏi chỗ vừa bấm (cách 346px ở khay 560px, 114px ở khay 328px). 500ms đầu `disabled`. Đệm cuối trang phải theo chiều cao khay, 120px không đủ khi tên dài.
