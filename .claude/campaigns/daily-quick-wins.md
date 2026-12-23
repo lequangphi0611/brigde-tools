@@ -17,7 +17,7 @@
 | 1 | 135a (lệnh đo `scanMs` khi quét thêm label, tách từ 135) | /feature | ✅ | 72c44d39 |
 | 2 | 130 | /feature | ✅ | e90eeba |
 | 3 | 131 | /feature | ✅ | 423bceb |
-| 4 | 134 | /feature | chờ | |
+| 4 | 134 | /feature | ✅ | d26b5cc |
 | 5 | 135 | /feature | chờ (cần user: số đo của 135a trên GHES) | |
 
 ## Hẹn kế
@@ -32,6 +32,11 @@ User cho chạy 2026-12-23 (cloud): mỗi story một phiên mới, e2e để CI
 - 131: board cấp thêm phải đang theo dõi (`project_not_found` như link mời), khác Sửa quyền giữ được board đã thôi theo dõi.
 - 131: nút "Cấp thêm quyền" chỉ hiện khi có member chưa khoá; mỗi lần cấp một tool (nhiều tool thì mở lại hộp); có ô "Chọn tất cả" nhưng không tick sẵn ai, không chọn sẵn tool.
 - 131: không có canvas design, không chạy dùng thử (phiên cloud): hộp thoại theo mẫu "Sửa quyền" 033/063.
+- 134: chip Status sắp theo tên (app không lưu thứ tự cột trên GitHub); không có lọc "không có Status".
+- 134: issue chưa biết người được assign (chỉ có mốc, chưa quét với assignee) không tính là "Chưa assign ai" nên không vào "Việc có thể nhận".
+- 134: "Việc có thể nhận" bật thì nhóm Mở/Đóng, chip Status, "Chưa assign ai" bị tắt (không cộng dồn); chưa chọn Status thì danh sách rỗng kèm lời nhắc "Chọn Status".
+- 134: tập Status có thể nhận không xoá khi gỡ board (thêm lại board thì lựa chọn cũ quay lại); chip Status và "Chưa assign ai" chỉ nằm trên URL, không lưu theo người (để 135).
+- 134: không có canvas design, không chạy dùng thử (phiên cloud): chip theo mẫu nhóm Mở/Đóng, hộp theo mẫu 131.
 
 ## Việc user phải làm tay
 - Chạy lệnh đo của 135a trên máy Windows thật: `pnpm -s github-check --owner <org> --number <n> --labels`, gõ lại hai dòng vào `docs/spikes/ghes-labels.md` mục "Lần 1" (cần trước mục 5 = 135).
