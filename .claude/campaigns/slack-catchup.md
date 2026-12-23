@@ -14,7 +14,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 ## Thứ tự
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 145b lệnh đo Slack | duet | chờ | |
+| 1 | 145b lệnh đo Slack | duet | đang làm | |
 | 2 | 146b tóm từng channel, khoá gateway | duet | chờ | |
 | 3 | 147b gộp memo, lệnh chấm thử | duet | chờ | |
 | 4 | **User chạy 145b, 147b trên máy công ty** (điểm dừng 1, 2) | user | chờ | |
