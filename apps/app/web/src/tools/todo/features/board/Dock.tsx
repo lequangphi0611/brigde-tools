@@ -19,9 +19,11 @@ function UndoButton({ secondary, lockedUntil }: { readonly secondary: boolean; r
     return () => clearTimeout(timer);
   }, [locked, lockedUntil]);
   return (
-    <Button variant={secondary ? "ghost" : "secondary"} data-testid="todo-undo-action" disabled={locked} onClick={() => void undoDelete()}>
-      {todoCopy.undo}
-    </Button>
+    <span className={secondary ? styles.secondary : undefined}>
+      <Button variant={secondary ? "ghost" : "secondary"} data-testid="todo-undo-action" disabled={locked} onClick={() => void undoDelete()}>
+        {todoCopy.undo}
+      </Button>
+    </span>
   );
 }
 

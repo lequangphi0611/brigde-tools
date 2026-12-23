@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { NO_STRIP, sameStrip, stripState, type StripState } from "./bottom-strip.ts";
+
+const ROW = '[data-testid="todo-task"]';
+
+/** Cuộn **trong vùng cuộn của sticky** (không cuộn trang) cho `target` hiện ra. */
+function reveal(scroller: HTMLElement, target: Element): void {
+  const box = scroller.getBoundingClientRect();
+  const rect = target.getBoundingClientRect();
+  if (rect.bottom > box.bottom) scroller.scrollTop += rect.bottom - box.bottom;
+  else if (rect.top < box.top) scroller.scrollTop -= box.top - rect.top;
+}
+
+function measure(scroller: HTMLElement, content: HTMLElement): StripState {
+  const box = scroller.getBoundingClientRect();
+  const heading = scroller.querySelector("[data-done-heading]")?.getBoundingClientRect() ?? null;
+  const open = scroller.querySelectorAll(`${ROW}:not([data-state="done"])`);
+  return stripState({
+    viewTop: box.top,
+    viewBottom: box.bottom,
+    contentHeight: scroller.scrollHeight,
+    viewHeight: scroller.clientHeight,
+    stripShown: scroller.nextElementSibling !== null,
+    contentBottom: content.getBoundingClientRect().bottom,
+    heading,
+    lastOpenBottom: open[open.length - 1]?.getBoundingClientRect().bottom ?? null,
+  });
+}
+
+/** Dòng cuối cùng hiện trọn trong vùng cuộn nhận focus, khi nút vừa bấm sắp biến mất. */
+function focusVisibleRow(scroller: HTMLElement): void {
+  const box = scroller.getBoundingClientRect();
+  const visible = Array.from(scroller.querySelectorAll<HTMLElement>(ROW)).filter((row) => {
+    const rect = row.getBoundingClientRect();
+    return rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+  });
+  visible.at(-1)?.querySelector<HTMLElement>("input:not(:disabled), button")?.focus({ preventScroll: true });
+}
+
+export interface StickyScroll {
+  readonly scrollerRef: RefObject<HTMLDivElement>;
+  /** Bọc toàn bộ nội dung cuộn, để đo và để biết khi nó đổi cỡ. */
+  readonly contentRef: RefObject<HTMLDivElement>;
+  readonly strip: StripState;
+  readonly onScroll: () => void;
+  readonly jumpToDone: () => void;
+  readonly scrollBelow: (button: HTMLElement) => void;
+}
+
+/**
+ * Vùng cuộn của một sticky: trạng thái dải đáy, hai nút của dải, và cuộn tới dòng `revealKey`. Phần tử ngay sau vùng cuộn **chỉ** được là dải
+ * đáy (cách nhận ra dải đang chiếm chỗ).
+ */
+export function useStickyScroll(revealKey: { current: string | null }): StickyScroll {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [strip, setStrip] = useState<StripState>(NO_STRIP);
+  const wasOverflow = useRef(false);
+
+  const refresh = useCallback((): void => {
+    const scroller = scrollerRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) return;
+    const next = measure(scroller, content);
+    setStrip((current) => (sameStrip(current, next) ? current : next));
+  }, []);
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) return;
+    const next = measure(scroller, content);
+    if (!sameStrip(next, strip)) setStrip(next);
+    // Dải sắp hiện hay mất làm vùng cuộn đổi cỡ: chờ lần vẽ sau rồi mới cuộn tới dòng cần thấy.
+    if (next.overflow !== strip.overflow) return;
+    const appeared = strip.overflow && !wasOverflow.current;
+    wasOverflow.current = strip.overflow;
+    const row = revealKey.current === null ? null : scroller.querySelector(`[data-key="${revealKey.current}"]`);
+    if (row) {
+      revealKey.current = null;
+      reveal(scroller, row);
+      refresh();
+      return;
+    }
+    // Dải vừa hiện có thể che hàng nút hay ô sửa đang mở ở đáy.
+    const opened = appeared ? scroller.querySelector('[role="group"], [data-editing="true"]') : null;
+    if (opened) reveal(scroller, opened);
+  });
+
+  // Đổi cỡ khung nhìn, đổi chiều cao trong một dòng (không làm sticky vẽ lại).
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(refresh);
+    if (scrollerRef.current) observer.observe(scrollerRef.current);
+    if (contentRef.current) observer.observe(contentRef.current);
+    return () => observer.disconnect();
+  }, [refresh]);
+
+  const jumpToDone = (): void => {
+    const scroller = scrollerRef.current;
+    const heading = scroller?.querySelector("[data-done-heading]");
+    if (!scroller || !heading) return;
+    scroller.scrollTop += heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    const target = heading.querySelector<HTMLElement>("button") ?? scroller.querySelector<HTMLElement>(`${ROW}[data-state="done"] input:not(:disabled)`);
+    target?.focus({ preventScroll: true });
+    refresh();
+  };
+
+  const scrollBelow = (button: HTMLElement): void => {
+    const scroller = scrollerRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) return;
+    const hadFocus = document.activeElement === button || document.activeElement === document.body;
+    // Chừa lại một dòng để không mất chỗ đang đọc.
+    scroller.scrollTop += Math.max(scroller.clientHeight - 32, 32);
+    if (hadFocus && !measure(scroller, content).more) focusVisibleRow(scroller);
+    refresh();
+  };
+
+  return { scrollerRef, contentRef, strip, onScroll: refresh, jumpToDone, scrollBelow };
+}

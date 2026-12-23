@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
+import { BottomStrip } from "./BottomStrip.tsx";
 import type { StickyDto } from "./api.ts";
 import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { deleteSticky, deleteTask, moveTask, reorderTask } from "./board-writes.ts";
@@ -15,6 +16,7 @@ import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import styles from "./StickyCard.module.css";
 import { StickyEditForm } from "./StickyEditForm.tsx";
 import { TaskRow } from "./TaskRow.tsx";
+import { useStickyScroll } from "./use-sticky-scroll.ts";
 import type { RowArrange } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
@@ -71,26 +73,15 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
     setEditColor(null);
     onStickyEditing(sticky.id, false);
   };
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  /** Dòng vừa ghi, cần cuộn tới trong vùng cuộn của sticky (không cuộn trang). */
+  /** Dòng vừa ghi hay vừa đổi chỗ, cần cuộn tới trong vùng cuộn của sticky. */
   const revealKey = useRef<string | null>(null);
+  const { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow } = useStickyScroll(revealKey);
 
   useEffect(() => {
     if (!focusQuickAdd) return;
     inputRef.current?.focus();
     onQuickAddFocused();
   }, [focusQuickAdd, onQuickAddFocused]);
-
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    const row = revealKey.current === null ? null : scroller?.querySelector(`[data-key="${revealKey.current}"]`);
-    if (!scroller || !row) return;
-    revealKey.current = null;
-    const box = scroller.getBoundingClientRect();
-    const target = row.getBoundingClientRect();
-    if (target.bottom > box.bottom) scroller.scrollTop += target.bottom - box.bottom;
-    else if (target.top < box.top) scroller.scrollTop -= box.top - target.top;
-  });
 
   const submit = (raw: string): void => {
     const title = checkTaskTitle(raw);
@@ -241,7 +232,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
     ...held.open.map(row),
     ...(view.doneCount > 0
       ? [
-          <li key="done-heading" className={`${styles.doneHeading} t-label`}>
+          <li key="done-heading" className={`${styles.doneHeading} t-label`} data-done-heading>
             <span>{todoCopy.doneHeading(view.doneCount)}</span>
             {done.canToggle ? (
               <Button variant="ghost" data-testid="todo-done-toggle" aria-expanded={doneExpanded} onClick={() => setDoneExpanded((open) => !open)}>
@@ -391,16 +382,19 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, arranging, 
           </p>
         ) : null}
       </div>
-      <div ref={scrollerRef} className={styles.scroller}>
-        {held.open.length + view.doneCount + done.rows.length === 0 ? (
-          <p className={`${styles.muted} t-meta`} data-testid="todo-sticky-empty">
-            {todoCopy.noTasks}
-          </p>
-        ) : (
-          // Một danh sách cho cả hai phần: tick chỉ đổi chỗ phần tử (không dựng lại) nên focus ở lại ô tick.
-          <ul className={styles.list}>{rows}</ul>
-        )}
+      <div ref={scrollerRef} className={styles.scroller} onScroll={onScroll}>
+        <div ref={contentRef}>
+          {held.open.length + view.doneCount + done.rows.length === 0 ? (
+            <p className={`${styles.muted} t-meta`} data-testid="todo-sticky-empty">
+              {todoCopy.noTasks}
+            </p>
+          ) : (
+            // Một danh sách cho cả hai phần: tick chỉ đổi chỗ phần tử (không dựng lại) nên focus ở lại ô tick.
+            <ul className={styles.list}>{rows}</ul>
+          )}
+        </div>
       </div>
+      <BottomStrip strip={strip} doneCount={view.doneCount} onDone={jumpToDone} onMore={scrollBelow} />
     </section>
   );
 }

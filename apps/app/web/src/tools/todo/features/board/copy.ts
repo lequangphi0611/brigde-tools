@@ -81,6 +81,7 @@ export const todoCopy = {
   pasteLineTooLong: (line: number, length: number): string => `Dòng ${line} dài ${length} ký tự, tối đa 200. Hãy sửa rồi dán lại.`,
   pasteNoRoom: (room: number, count: number): string => `Sticky chỉ còn chỗ cho ${room} việc, đang dán ${count} dòng.`,
   retryAll: "Thử lại tất cả",
+  moreBelow: "Còn việc bên dưới",
   loading: "Đang tải bảng việc…",
   loadFailedTitle: "Không tải được bảng việc",
   loadFailedBody: "Có thể do mất mạng hoặc Bridge Tools đang tắt. Hãy thử lại sau ít phút.",

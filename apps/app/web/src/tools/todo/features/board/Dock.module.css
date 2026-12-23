@@ -7,3 +7,5 @@
   .dock { left: 0; width: calc(100% - 2 * var(--space-4)); }
 }
 .more { color: var(--ink-muted); }
+/* Nút phụ đang khoá một nhịp: vẫn nền trong suốt, chữ mờ (không nền xám của nút vô hiệu). */
+.secondary button:disabled { background: transparent; color: var(--ink-muted); }

@@ -5,6 +5,7 @@ import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
+import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import { ArrangeButtons, MoveControl, type RowArrange } from "./TaskArrange.tsx";
 import { isCancelKey } from "./quick-add-keys.ts";
@@ -41,7 +42,7 @@ function SavingLabel() {
   return visible ? <span className={`${styles.saving} t-meta`}>{todoCopy.saving}</span> : null;
 }
 
-/** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown, không link). */
+/** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
 export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
@@ -115,7 +116,16 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, editing, on
             if (taskId !== null && !window.getSelection()?.toString()) startEdit();
           }}
         >
-          {title}
+          {linkParts(title).map((part, index) =>
+            part.link ? (
+              // Bấm link chỉ mở link: không lan lên chữ (mở ô sửa). `noreferrer` để địa chỉ nội bộ của app không lộ ra ngoài.
+              <a key={index} href={part.text} target="_blank" rel="noopener noreferrer" data-testid="todo-task-link" onClick={(event) => event.stopPropagation()}>
+                {part.text}
+              </a>
+            ) : (
+              part.text
+            ),
+          )}
         </span>
       )}
       {state === "saving" ? <SavingLabel /> : null}
