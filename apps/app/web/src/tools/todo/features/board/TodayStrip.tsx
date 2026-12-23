@@ -3,6 +3,7 @@ import { arrangeTargets, menuKeys } from "./board-logic.ts";
 import { chooseForToday, placeTodayItem } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import type { TickError } from "./tick-sender.ts";
+import { focusStayed } from "./focus.ts";
 import { dayLabel, focusAfterRechoose, type TodayRowView, type TodayView } from "./today-logic.ts";
 import { TodayItemRow, type TodayOrder } from "./TodayItemRow.tsx";
 import { TodayPrevious } from "./TodayPrevious.tsx";
@@ -47,12 +48,22 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
     target.focus();
   });
 
+  const rechooseButton = (taskId: number): HTMLElement | null | undefined =>
+    sectionRef.current?.querySelector<HTMLElement>(`[data-testid="todo-today-previous-item"][data-task="${taskId}"] button`);
+
   const rechoose = ({ taskId, title }: TodayRowView): void => {
     const next = focusAfterRechoose(view, taskId);
     if (next.kind === "item") focusItem.current = next.taskId;
-    else sectionRef.current?.querySelector<HTMLElement>(`[data-testid="todo-today-previous-item"][data-task="${next.taskId}"] button`)?.focus();
+    else rechooseButton(next.taskId)?.focus();
     const position = openIds.length + 1;
-    void chooseForToday({ day: view.day, taskId, chosen: true }, todoCopy.addedToToday(title, position, position));
+    void chooseForToday({ day: view.day, taskId, chosen: true }, todoCopy.addedToToday(title, position, position)).then((saved) => {
+      if (saved) return;
+      // Lệnh lỗi: mục vừa vào dải bị gỡ kéo theo focus, trả focus về nút vừa bấm sau khi danh sách hiện lại.
+      focusItem.current = null;
+      requestAnimationFrame(() => {
+        if (focusStayed(null)) rechooseButton(taskId)?.focus();
+      });
+    });
   };
 
   /** "Lên", "Xuống": mốc là việc chưa xong kề bên, mục đã xong xen giữa không tính. */

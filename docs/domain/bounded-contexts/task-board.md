@@ -38,7 +38,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 ## Use case
 `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`.
 
-`GetBoard` trả mỗi sticky đủ việc chưa xong, tối đa 20 việc xong gần nhất, và `doneCount` là tổng việc xong còn trên bảng.
+`GetBoard` trả mỗi sticky đủ việc chưa xong, tối đa 20 việc xong gần nhất cộng việc đã xong đang ở Hôm nay, và `doneCount` là tổng việc xong còn trên bảng.
 
 ## Port
 - `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043; cột `position`, `deleted_at` ở migration 0044). Không khoá ngoại sang bảng tài khoản. Phương thức đọc và ghi mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục, tìm `clientKey` và đặt chỗ (`placeTask`, `placeSticky`, dời cả hàng đã xong và đã xoá) có phương thức thấy chúng.

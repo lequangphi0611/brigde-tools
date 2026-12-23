@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadMigrations, runMigrations } from "../../../../../shared/infrastructure/sqlite/migrations.ts";
-import { openDatabase } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
+import { openDatabase, type Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { SqliteTodayRepository } from "../infrastructure/sqlite-today-repository.ts";
 import { AddSticky } from "./add-sticky.ts";
@@ -18,6 +18,7 @@ import { InMemoryTaskBoardRepository } from "./testing/in-memory-task-board-repo
 const MAI = 1;
 const AN = 2;
 let now: Date;
+let db: Database;
 let repository: InMemoryTaskBoardRepository;
 let runs: number;
 let getBoard: GetBoard;
@@ -41,7 +42,7 @@ beforeEach(() => {
   const unitOfWork: UnitOfWork = { run: (fn) => (runs++, fn()) };
   const clock = { now: () => now };
   // 147: Hôm nay không có mục nào ở các test này.
-  const db = openDatabase(":memory:");
+  db = openDatabase(":memory:");
   runMigrations(db, loadMigrations());
   getBoard = new GetBoard({ repository, todayRepository: new SqliteTodayRepository(db), unitOfWork, clock });
   addSticky = new AddSticky({ repository, unitOfWork, clock });
@@ -54,6 +55,8 @@ beforeEach(() => {
   placeTask = new PlaceTask({ repository, unitOfWork });
   placeSticky = new PlaceSticky({ repository, unitOfWork });
 });
+
+afterEach(() => db.close());
 
 const sticky = (userId: number, name: string, color = 1, clientKey = key()) => addSticky.add(userId, { name, color, clientKey });
 function stickyId(userId: number, name: string): number {
