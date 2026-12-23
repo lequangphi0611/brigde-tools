@@ -636,6 +636,7 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, 
 | Sửa theo review | 2026-12-23 | Sửa đủ 8 mục. Mục sập bảng: quét 108 ca trên Chromium, trước 25 ca sập, sau 0 |
 | Khoá thêm e2e | 2026-12-23 | User đồng ý thêm một test AC-21 "Dán nhiều dòng vào sticky trống trên màn hình thấp". Đỏ trên code `d81183d`, xanh 3/3 sau khi sửa. Không đổi test nào đã khoá |
 | 6 Review lát b, vòng 2 | 2026-12-23 | Đạt. 1 should-fix (trang tự cuộn khi tab khác đổi thứ tự sticky) orchestrator sửa luôn |
+| 6b Có gì mới | 2026-12-23 | Soạn lại cho cả hai lát: có note (3 câu), agent `whats-new-writer`. Bỏ vì hết chỗ: gập việc xong, link, dải đáy |
 | 1b/6 Tư vấn lát b | 2026-12-23 | advisor (review): bỏ qua — không migration, hệ ngoài hay kênh mới |
 
 ### Design lát b (user duyệt 2026-12-23, bổ sung cho mục UI)

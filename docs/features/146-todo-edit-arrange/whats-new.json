@@ -4,19 +4,19 @@
       "tool": "todo",
       "audience": "everyone",
       "kind": "feature",
-      "text": "Giờ bạn sửa được tên việc bằng cách bấm vào chữ của việc, và đổi tên hoặc màu sticky bằng nút ⋯ ở dải tên."
+      "text": "Giờ bạn sửa được tên việc bằng cách bấm vào chữ của việc, và xoá việc gõ nhầm bằng nút ⋯ rồi \"Xoá\"; xoá nhầm thì bấm \"Hoàn tác\"."
     },
     {
       "tool": "todo",
       "audience": "everyone",
       "kind": "feature",
-      "text": "Giờ bạn xoá được việc hoặc sticky, và nếu xoá nhầm thì bấm \"Hoàn tác\" trên thanh \"Đã xoá\" để lấy lại."
+      "text": "Giờ bạn đổi thứ tự việc bằng \"Lên\" và \"Xuống\" trong nút ⋯, hoặc bấm \"Chuyển sang…\" để đưa việc sang sticky khác."
     },
     {
       "tool": "todo",
       "audience": "everyone",
       "kind": "feature",
-      "text": "Giờ việc đã xong trong mỗi sticky chỉ hiện 3 việc gần nhất, bấm \"Xem thêm việc đã xong\" để xem thêm."
+      "text": "Giờ bạn dán nhiều dòng vào ô ghi nhanh rồi xác nhận, mỗi dòng thành một việc, đúng thứ tự đã dán."
     }
   ]
 }
