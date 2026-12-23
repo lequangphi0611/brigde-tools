@@ -1,6 +1,6 @@
 # 155 — Dán nhiều dòng thì danh sách nhảy tới dòng cuối (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: todo
 - Context: không (chỉ web, feature `board`)
 - Cần UI: không
@@ -62,5 +62,5 @@ Không.
 | 2 E2e | 2026-12-23 | AC-1, AC-2 đỏ đúng triệu chứng (dòng đầu vừa dán ngoài khung nhìn), AC-3 xanh (chặn hồi quy). Thử bản sửa theo kế hoạch, chưa commit: typecheck xanh, e2e 155 và 146b xanh (52 test). **GATE B chờ user duyệt, chưa khoá** (lock check và e2e 155 trên CI đỏ tới khi khoá và sửa xong) |
 | GATE B | 2026-12-23 | User duyệt 3 test ("Duyệt"). Đã khoá, chỉ thêm file 155 |
 | 3 Sửa | 2026-12-23 | Theo kế hoạch, orchestrator tự sửa (2 file web) |
-| 4 Verify | 2026-12-23 | Đang chạy `pnpm verify`. Bỏ `reviewer`: diff nhỏ, chỉ web, không đụng nhóm bắt buộc |
+| 4 Verify | 2026-12-23 | `pnpm verify` xanh: typecheck, 8039 unit, khoá e2e, 908 e2e. CI xanh ở `0b36ce0`. Bỏ `reviewer`: diff nhỏ, chỉ web, không đụng nhóm bắt buộc |
 | 4b Có gì mới | 2026-12-23 | Có note (agent `whats-new-writer`); user nhờ sửa câu vì nháp ghi sai hướng khuất |
