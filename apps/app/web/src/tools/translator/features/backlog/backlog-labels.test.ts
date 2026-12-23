@@ -15,6 +15,7 @@ const row = (o: Partial<BacklogRowDto> = {}): BacklogRowDto => ({
   listening: true,
   status: null,
   assignees: null,
+  labels: null,
   ...o,
 });
 const flat = (parts: readonly { text: string }[]) => parts.map((p) => p.text).join("");

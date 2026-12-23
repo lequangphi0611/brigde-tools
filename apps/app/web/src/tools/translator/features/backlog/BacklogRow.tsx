@@ -30,7 +30,7 @@ interface BacklogRowProps {
 }
 
 /**
- * Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, (134) Status và người được assign, thời điểm cập nhật, nút "Tải nội
+ * Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, (134) Status và người được assign, (135) label, thời điểm cập nhật, nút "Tải nội
  * dung" khi chỉ có mốc. 117: dòng của
  * member giống admin (nút "Tải nội dung" mức `scoped`); chỉ câu lỗi theo vai trò.
  */
@@ -88,6 +88,15 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
           </StatusBadge>
         ) : null}
         {assignees !== null ? <span data-testid="backlog-row-assignees">{assignees}</span> : null}
+        {row.labels !== null && row.labels.length > 0 ? (
+          <span className={styles.labels} data-testid="backlog-row-labels">
+            {row.labels.map((name) => (
+              <StatusBadge key={name} tone="neutral" data-testid="backlog-row-label">
+                {name}
+              </StatusBadge>
+            ))}
+          </span>
+        ) : null}
         {ref !== null ? <span data-testid="backlog-row-ref">{ref}</span> : null}
         {ref !== null ? <span aria-hidden="true">·</span> : null}
         <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>

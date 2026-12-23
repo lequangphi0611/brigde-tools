@@ -2,7 +2,7 @@ import { IssueSearchBox } from "../../shared/IssueSearchBox.tsx";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import type { BacklogState } from "./api.ts";
 import { STATE_OPTIONS } from "./backlog-labels.ts";
-import { toggleName, type BacklogFilter } from "./backlog-filter-logic.ts";
+import { LABEL_ALL_HINT, toggleName, type BacklogFilter } from "./backlog-filter-logic.ts";
 import styles from "./BacklogFilters.module.css";
 
 interface BacklogFiltersProps {
@@ -10,6 +10,8 @@ interface BacklogFiltersProps {
   readonly counts: { readonly open: number; readonly closed: number };
   /** 134: chip Status (tên + số); rỗng → không có nhóm Status. */
   readonly statusOptions: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+  /** 135: chip label (tên + số); rỗng → không có nhóm Label. */
+  readonly labelOptions: ReadonlyArray<{ readonly name: string; readonly count: number }>;
   readonly onChange: (next: BacklogFilter) => void;
   readonly onQChange: (q: string) => void;
   /** 134: mở hộp "Status có thể nhận". */
@@ -17,11 +19,11 @@ interface BacklogFiltersProps {
 }
 
 /**
- * Thanh lọc (023, 010, 134): ô Tìm issue + nhóm Mở / Đóng / Tất cả (`aria-pressed`); hàng thứ hai: chip Status (nhiều), "Chưa assign ai",
- * "Việc có thể nhận" + "Chọn Status". "Việc có thể nhận" bật thì nhóm trạng thái, chip Status, "Chưa assign ai" bị tắt. Project đang xem
- * nằm ở sidebar (048).
+ * Thanh lọc (023, 010, 134, 135): ô Tìm issue + nhóm Mở / Đóng / Tất cả (`aria-pressed`); hàng thứ hai: chip Status (nhiều), (135) chip
+ * label (nhiều = có đủ), "Chưa assign ai", "Việc có thể nhận" + "Chọn Status". "Việc có thể nhận" bật thì nhóm trạng thái, chip Status,
+ * chip label, "Chưa assign ai" bị tắt. Project đang xem nằm ở sidebar (048).
  */
-export function BacklogFilters({ filter, counts, statusOptions, onChange, onQChange, onEditClaimable }: BacklogFiltersProps) {
+export function BacklogFilters({ filter, counts, statusOptions, labelOptions, onChange, onQChange, onEditClaimable }: BacklogFiltersProps) {
   const countOf = (s: BacklogState): number | null => (s === "open" ? counts.open : s === "closed" ? counts.closed : null);
   const locked = filter.claimable;
   return (
@@ -75,6 +77,34 @@ export function BacklogFilters({ filter, counts, statusOptions, onChange, onQCha
                 );
               })}
             </div>
+          </div>
+        ) : null}
+        {labelOptions.length > 0 ? (
+          <div className={styles.group}>
+            <span className="t-label" id="backlog-label-label">Label</span>
+            <div className={styles.chips} role="group" aria-labelledby="backlog-label-label">
+              {labelOptions.map((o) => {
+                const on = filter.labels.includes(o.name);
+                return (
+                  <button
+                    key={o.name}
+                    type="button"
+                    className={styles.chip}
+                    aria-pressed={on}
+                    data-testid="backlog-label-option"
+                    data-label={o.name}
+                    disabled={locked}
+                    onClick={() => onChange({ ...filter, labels: toggleName(filter.labels, o.name, !on) })}
+                  >
+                    <span>{o.name}</span>
+                    <span className={styles.count} data-testid="backlog-label-count">{o.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {filter.labels.length >= 2 && !locked ? (
+              <span className="t-meta" data-testid="backlog-label-hint">{LABEL_ALL_HINT}</span>
+            ) : null}
           </div>
         ) : null}
         <button

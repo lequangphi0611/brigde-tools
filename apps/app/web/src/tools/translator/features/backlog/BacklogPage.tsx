@@ -16,6 +16,7 @@ import { normalizeSearchText } from "../../shared/search-param.ts";
 import { backlogQueryKeyBase, type BacklogDto, type BacklogState } from "./api.ts";
 import { backlogUrlSearch, claimableNote, hasExtraFilter, type BacklogFilter } from "./backlog-filter-logic.ts";
 import { ClaimableStatusDialog } from "./ClaimableStatusDialog.tsx";
+import { SavedFilterBar } from "./SavedFilterBar.tsx";
 import { backlogSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { canRemoveFromBacklog, ProjectRemoveDialog, removalCopy } from "../project-removal/index.ts";
 import { canEditCloseRuleFromBacklog, CloseRuleDialog, closeRuleCopy } from "../close-rule/index.ts";
@@ -33,8 +34,15 @@ export function BacklogPage() {
   const navigate = useNavigate();
   const state: BacklogState = search.state ?? "open";
   const q = normalizeSearchText(search.q) ?? "";
-  // 134: Status (nhiều), chưa assign ai, "Việc có thể nhận" nằm trên URL như trạng thái và từ khoá.
-  const filter: BacklogFilter = { state, q, statuses: search.status ?? [], unassigned: search.assignee === "none", claimable: search.view === "claimable" };
+  // 134: Status (nhiều), chưa assign ai, "Việc có thể nhận"; (135) label nằm trên URL như trạng thái và từ khoá.
+  const filter: BacklogFilter = {
+    state,
+    q,
+    statuses: search.status ?? [],
+    labels: search.label ?? [],
+    unassigned: search.assignee === "none",
+    claimable: search.view === "claimable",
+  };
   const { value, retry, stale } = useBacklog(search.project, filter);
   const { load, pendingId, failureOf } = useLoadIssue();
   // 118 (UI-1): member có lối vào "Thêm project" khi admin đã cho phép ≥ 1 owner; admin không chờ query (không gọi).
@@ -135,7 +143,7 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
   // 134: "Việc có thể nhận" của dữ liệu đang hiện; chưa chọn Status thì thay danh sách bằng lời nhắc.
   const shownClaimable = data.filter.view === "claimable";
   const claimableUnset = shownClaimable && data.claimableStatuses.length === 0;
-  const shownFiltered = hasExtraFilter({ statuses: data.filter.statuses, unassigned: data.filter.unassigned, claimable: shownClaimable });
+  const shownFiltered = hasExtraFilter({ statuses: data.filter.statuses, labels: data.filter.labels, unassigned: data.filter.unassigned, claimable: shownClaimable });
   return (
     <div aria-busy={busy ? "true" : undefined}>
       <header className={styles.head}>
@@ -167,7 +175,16 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
         </div>
       ) : (
         <>
-          <BacklogFilters filter={filter} counts={data.counts} statusOptions={data.statusOptions} onChange={onFilterChange} onQChange={onQChange} onEditClaimable={() => setClaimableOpen(true)} />
+          <BacklogFilters
+            filter={filter}
+            counts={data.counts}
+            statusOptions={data.statusOptions}
+            labelOptions={data.labelOptions}
+            onChange={onFilterChange}
+            onQChange={onQChange}
+            onEditClaimable={() => setClaimableOpen(true)}
+          />
+          <SavedFilterBar seq={project.seq} filter={filter} saved={data.savedFilter} />
           {claimableOpen ? (
             <ClaimableStatusDialog
               seq={project.seq}

@@ -3,7 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePolledQuery } from "../../../../shared/api/use-polled-query.ts";
 import { issuePanelNav } from "../issue-reader/index.ts";
-import { backlogQueryKey, backlogQueryKeyBase, fetchBacklog, postLoadIssue, putClaimableStatuses, type BacklogRequest, type LoadIssueResult } from "./api.ts";
+import { backlogQueryKey, backlogQueryKeyBase, fetchBacklog, postLoadIssue, putClaimableStatuses, putSavedFilter, type BacklogRequest, type LoadIssueResult, type SavedFilterDto } from "./api.ts";
 
 type LoadFailure = Extract<LoadIssueResult, { kind: "failed" }>;
 
@@ -19,6 +19,21 @@ export function useSaveClaimableStatuses() {
       const result = await putClaimableStatuses(project, statuses);
       if (!result.ok) throw new Error("save_failed");
       return result.statuses;
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: backlogQueryKeyBase });
+    },
+  });
+}
+
+/** Lưu (`filter`) hoặc bỏ (`null`) bộ lọc đã lưu của board (135); thành công thì làm mới Backlog (bộ lọc đang xem không đổi). */
+export function useSaveBacklogFilter() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ project, filter }: { readonly project: number; readonly filter: SavedFilterDto | null }) => {
+      const result = await putSavedFilter(project, filter);
+      if (!result.ok) throw new Error("save_failed");
+      return result.filter;
     },
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: backlogQueryKeyBase });

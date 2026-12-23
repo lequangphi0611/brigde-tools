@@ -3,7 +3,7 @@ import { z } from "zod";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { AdminOnlyDenied, requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
 import { AddProjectPage } from "./features/add-project/index.ts";
-import { BacklogPage } from "./features/backlog/index.ts";
+import { BacklogPage, fetchSavedFilter, hasFilterInSearch, savedFilterSearch } from "./features/backlog/index.ts";
 import { InboxPage } from "./features/inbox/index.ts";
 import { IssueRoute } from "./features/issue-reader/index.ts";
 import { guardTarget, OnboardingPage, readOnboarding, readOnboardingForAdmin } from "./features/onboarding/index.ts";
@@ -109,6 +109,8 @@ const backlogSearch = z.object({
   status: z.array(z.string().min(1).max(100)).max(50).optional().catch(undefined),
   assignee: z.literal("none").optional().catch(undefined),
   view: z.literal("claimable").optional().catch(undefined),
+  // 135: label (mảng tên, ≤ 50, mỗi tên 1–100 ký tự). Giá trị sai → bỏ.
+  label: z.array(z.string().min(1).max(100)).max(50).optional().catch(undefined),
   issue: issueParam,
 });
 export const backlogRoute = createRoute({
@@ -122,6 +124,14 @@ export const backlogRoute = createRoute({
     if (guardTarget("/backlog", await readOnboardingForAdmin(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
     const { project, ...rest } = search;
     if (project !== undefined && (await applyProjectLink(context.queryClient, project)) === "switched") throw redirect({ to: "/backlog", search: rest, replace: true });
+    // 135: vào Backlog mà URL chưa mang bộ lọc → bật bộ lọc đã lưu của board đang xem (giữ từ khoá, panel). Lỗi đọc → ở lại (fail open).
+    if (project === undefined && !hasFilterInSearch(search)) {
+      const saved = await fetchSavedFilter();
+      if (saved !== null) {
+        const filterSearch = savedFilterSearch(saved);
+        if (Object.keys(filterSearch).length > 0) throw redirect({ to: "/backlog", search: { ...rest, ...filterSearch }, replace: true });
+      }
+    }
   },
   component: BacklogPage,
 });
