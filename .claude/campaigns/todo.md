@@ -16,6 +16,8 @@
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
 | 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | ✅ | b498cab |
 | 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | ✅ | d96dccb |
+| 2b-1 | Unit Worklog "không tới được (dns)" chập chờn: `http-jira-gateway.test.ts` (dòng 99, 172, 265 khu vực) gọi DNS thật, hạn 1,5 giây; CI đỏ ở `6317b24`, xanh lại khi không đổi code | /bugfix | chờ (user 2026-12-23: chạy ngay sau 146) | |
+| 2b-2 | Todo: dán nhiều dòng thì danh sách cuộn xuống cuối, tưởng thiếu việc đầu; cho thấy từ dòng đầu vừa dán. Không phá e2e 146b AC-13, AC-21 | /bugfix | chờ (user đồng ý 2026-12-23) | |
 | 2c | Sao lưu `app.db` định kỳ (chưa có số story; lấy số khi tiếp nhận) | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
@@ -33,15 +35,14 @@ Không hẹn, chờ user gọi.
 
 ## Cần user xác nhận cuối chiến dịch
 - Migration Todo đổi 0041 → 0043 khi merge PR #45 (user đồng ý 2026-12-23, chưa máy nào cài bản cũ); 146 dùng 0044.
-- PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. Chờ user quyết: merge #46 kèm 145 hay để gom thêm story. Merge thì chạy `/whats-new gom` trước; nhánh khởi động lại từ `main` sau khi merge.
+- PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. User quyết 2026-12-23: **đợi hết chiến dịch mới merge**. Khi merge thì chạy `/whats-new gom` trước; cập nhật tiêu đề, mô tả.
 - 146a: merge PR vào `main` **trước** khi cài lên máy thật và kiểm lại số 0043, 0044 ngay trước merge (bộ chạy migration chỉ so số; PR khác chiếm số thì migration bị bỏ qua âm thầm).
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
-- Unit Worklog `http-jira-gateway.test.ts` "không tới được (dns)" chập chờn trên CI (dùng DNS thật, hạn 1,5 giây), không do Todo; chờ user quyết `/bugfix`.
 - Sao lưu `app.db` định kỳ: user đồng ý làm trước khi dùng thật (2026-12-23), là mục 2c. Rollback qua bản có migration mới làm mất việc gõ tay.
-- 146b: đề xuất từ dùng thử, chờ user quyết: thêm nút "Lên đầu" cho việc; danh sách không cuộn xuống cuối sau khi dán vào sticky trống ("Để lại cho story sau" trong spec 146).
+- 146b, nút "Lên đầu" cho việc: user muốn UI tối giản, không chen chúc (2026-12-23). Orchestrator khuyên **không thêm nút**, chờ dải Hôm nay (147) rồi xét lại; chờ user chốt.
 - Mục 147 đọc "Tương thích story sau" và "Để lại cho story sau" trong spec 146.
 - Mục 2c: chưa có số story, lấy số khi tiếp nhận (sau 153 và số lớn nhất trong `docs/features/`, `roadmap.md`); đụng vận hành Windows, đọc `docs/operations/README.md`.
 

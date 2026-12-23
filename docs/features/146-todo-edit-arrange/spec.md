@@ -663,7 +663,7 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, 
 - **Chưa có test tự động:** giữ ô sửa khi dòng bị gập, ở tầng giao diện (chỉ có unit cho hàm thuần).
 
 ### Để lại cho story sau
-- **Dùng thử 146b, chờ user quyết:**
+- **Dùng thử 146b** (mục đầu chờ user chốt; mục sau user đồng ý sửa 2026-12-23, là mục 2b-2 của chiến dịch):
   - Đưa một việc từ cuối lên đầu phải bấm "Lên" từng bậc (10 lần cho sticky 11 việc). Đề xuất nút "Lên đầu"; API đặt chỗ đã đủ (`beforeId` = việc đầu), không migration.
   - Thêm nhiều dòng vào sticky trống thì danh sách cuộn xuống cuối, người thử thoáng tưởng thiếu hai việc đầu.
 - **Dùng thử, đã chốt trước đó, không làm:** thông báo ở lại tới khi đóng và che cuối bảng (điểm B); "Hoàn tác" chuyển chỗ sau lần đầu (AC-26); tải lại trang thì mất đường hoàn tác (câu 4; phương án khác là màn "Đã xoá").
