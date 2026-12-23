@@ -299,7 +299,7 @@ Dòng 331 và 340 **không cần sửa**: chúng đọc quyền của link vừa
 ## UI (nếu có)
 Design user duyệt 2026-12-23. Canvas: https://claude.ai/artifact/FTkQNKjN1xNpXKysr7pwzY (23 khung). Chỗ nào canvas khác mục này thì **theo mục này**.
 
-**Khác canvas:** nhãn "{n} chưa lưu" nằm **cùng hàng** với tên sticky và số việc, không làm dải tên cao thêm, để ô ghi nhanh không bị đẩy xuống lúc đang gõ. Tên dài thì tên xuống dòng, không phải nhãn.
+**Khác canvas:** nhãn "{n} chưa lưu" nằm **cùng hàng** với tên sticky và số việc, không làm dải tên cao thêm, để ô ghi nhanh không bị đẩy xuống lúc đang gõ. Nhãn xếp trên số việc ở góc phải và giữ sẵn chỗ, nên tên không xuống dòng khác đi khi nhãn hiện. Tên dài thì tên xuống dòng, không phải nhãn.
 
 **Bố cục**
 - `PageLayout`; thanh trên có "Bảng việc" và nút phụ "Thêm sticky" (ẩn khi đang tải, lỗi tải, bảng trống).
@@ -445,3 +445,4 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | 5b Dùng thử | 2026-12-23 | `user-tester` vai nhân viên chưa dùng Todo: chép 5 việc vào hai sticky, tick một việc, xong trong 21 thao tác, không đi vòng. Kẹt khi muốn sửa việc gõ nhầm (giới hạn đã chốt, 146). Nhỏ: không có tổng cả bảng; đăng nhập vào thẳng trang Kết nối Jira vì cũng được cấp Worklog |
 | Test 092 chập chờn | 2026-12-23 | AC-9 "Banner tới giờ" đỏ 2/64 lần trên bản có Todo, 0/62 trên bản trước. **Không do 145:** trên `2ecfe32`, làm trễ `GET …/reminder` 400ms ngay trước khi ngắt luồng đẩy thì đỏ 2/2 đúng lỗi. Test tua đồng hồ 70 giây khi lần tải lại do mất kết nối còn đang bay, nên nó quá hạn 10 giây và lần sau tới sau 30 giây, dài hơn hạn chờ 20 giây. Chưa sửa (spec đã khoá), đề xuất `/bugfix` |
 | Đóng story | 2026-12-23 | Ảnh màn thật đã gửi user. 13 token đã thêm vào Design System artifact. Còn việc tay: thử Unikey/EVKey trên Windows |
+| CI sau đóng | 2026-12-23 | Bộ e2e trên CI bắt được lỗi thật mà máy phiên không lộ (font hẹp hơn): nhãn "chưa lưu" ép tên sticky xuống dòng, đẩy ô ghi 24px (AC-5, ba test). Sửa: nhãn xếp trên số việc, giữ sẵn chỗ. Đo 3 font × 7 bề ngang × 3 độ dài tên: 0/63 lệch |

@@ -8,10 +8,14 @@
 
 /* Phẳng, cao đúng nội dung; quá trần thì vùng việc cuộn bên trong. */
 .sticky { display: flex; flex-direction: column; min-width: 0; max-height: clamp(300px, calc((100vh - 120px) / 2), 480px); overflow: hidden; background: var(--sticky-bg); border: 1px solid var(--sticky-strong); border-radius: var(--radius-lg); color: var(--ink); }
-.bar { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--sticky-strong); color: var(--ink); }
-.name { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.unsaved { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 20px; border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); white-space: nowrap; }
-.count { flex: none; white-space: nowrap; }
+.bar { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 42px; padding: var(--space-1) var(--space-3); background: var(--sticky-strong); color: var(--ink); }
+.name { flex: 1; min-width: 0; margin: 0; padding: var(--space-1) 0; overflow-wrap: anywhere; }
+/* Nhãn "chưa lưu" xếp trên số việc, bề ngang và chiều cao giữ sẵn từ đầu (`::before`, `min-height` của dải tên): nhãn hiện ra không làm tên xuống
+   dòng khác đi, nên ô ghi nhanh không bị đẩy lúc đang gõ, ở mọi font và bề ngang. */
+.side { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.side::before { content: attr(data-reserve); height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; padding: 0 var(--space-2) 0 var(--space-6); }
+.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 16px; border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); white-space: nowrap; }
+.count { white-space: nowrap; }
 .add { flex: none; padding: var(--space-2) var(--space-3); }
 .input { width: 100%; min-height: var(--control-h); padding: 0 var(--space-2); border: 1px solid var(--sticky-control); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
 .error { margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }

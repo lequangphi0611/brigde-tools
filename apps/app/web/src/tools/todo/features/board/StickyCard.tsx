@@ -83,15 +83,17 @@ export function StickyCard({ sticky, view, tickError, focusQuickAdd, onQuickAddF
     <section className={styles.sticky} data-testid="todo-sticky" data-color={sticky.color}>
       <header className={styles.bar}>
         <h2 className={`${styles.name} t-title-section`}>{sticky.name}</h2>
-        {view.unsavedCount > 0 ? (
-          <span className={`${styles.unsaved} t-label`} data-testid="todo-sticky-unsaved-count" role="status">
-            <IconWarn size={12} />
-            {todoCopy.unsavedCount(view.unsavedCount)}
+        <div className={`${styles.side} t-label`} data-reserve={todoCopy.unsavedCount(99)}>
+          {view.unsavedCount > 0 ? (
+            <span className={`${styles.unsaved} t-label`} data-testid="todo-sticky-unsaved-count" role="status">
+              <IconWarn size={12} />
+              {todoCopy.unsavedCount(view.unsavedCount)}
+            </span>
+          ) : null}
+          <span className={`${styles.count} t-meta`} data-testid="todo-sticky-open-count">
+            {todoCopy.openCount(view.openCount)}
           </span>
-        ) : null}
-        <span className={`${styles.count} t-meta`} data-testid="todo-sticky-open-count">
-          {todoCopy.openCount(view.openCount)}
-        </span>
+        </div>
       </header>
       <div className={styles.add}>
         <input
