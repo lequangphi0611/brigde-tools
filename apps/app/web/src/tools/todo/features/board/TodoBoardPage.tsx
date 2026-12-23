@@ -15,7 +15,8 @@ import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
-import { withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { TodayStrip } from "./TodayStrip.tsx";
 import { useBoard } from "./use-board.ts";
 
 /** Bảng như sẽ thấy khi lệnh đang gửi thành công. */
@@ -124,6 +125,16 @@ export function TodoBoardPage() {
               <p className="t-body">{todoCopy.introBody}</p>
             </div>
           ) : null}
+          {empty || shownBoard === null ? null : (
+            <TodayStrip
+              view={todayView(shownBoard, ticks.intents)}
+              openMenu={openMenu}
+              onMenu={setOpenMenu}
+              busy={placing !== null}
+              tickErrors={ticks.errors}
+              onToggle={(taskId, stickyId, title, done) => tickQueue.set({ taskId, stickyId, title }, done)}
+            />
+          )}
           <div className={styles.grid}>
             {(shown ?? stickies).map((sticky) => (
               <StickyCard

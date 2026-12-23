@@ -88,6 +88,13 @@ export const todoCopy = {
   loadFailedTitle: "Không tải được bảng việc",
   loadFailedBody: "Có thể do mất mạng hoặc Bridge Tools đang tắt. Hãy thử lại sau ít phút.",
   refreshFailed: "Chưa cập nhật được bảng, sẽ tự thử lại.",
+  todayTitle: "Hôm nay",
+  todayEmpty: "Chưa chọn việc nào. Bấm ⋯ ở một việc rồi chọn “Đưa vào Hôm nay”.",
+  todayReminder: (n: number): string => `Đang có ${n} việc chưa xong. Nên giữ khoảng 3.`,
+  todayActions: (title: string): string => `Thao tác trong Hôm nay cho ${title}`,
+  /** Chữ ẩn đứng trước số thứ tự, cho trình đọc màn hình. */
+  todayRankPrefix: "Thứ ",
+  removeFromToday: "Bỏ khỏi Hôm nay",
   yesterdayLeft: (n: number): string => `Hôm qua còn ${n} việc chưa xong`,
   dayLeft: (day: string, n: number): string => `${day} còn ${n} việc chưa xong`,
   newDay: "Đã sang ngày mới. Hãy chọn lại.",

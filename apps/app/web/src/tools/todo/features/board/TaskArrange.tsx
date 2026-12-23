@@ -26,7 +26,7 @@ interface ArrangeButtonProps {
 }
 
 /** Nút sắp xếp: `aria-disabled` chứ không `disabled`, để focus ở lại nút khi đang gửi hay đã tới đầu, cuối. */
-function ArrangeButton({ testId, label, busy, act }: ArrangeButtonProps) {
+export function ArrangeButton({ testId, label, busy, act }: ArrangeButtonProps) {
   return (
     <span className={busy ? styles.busy : act === null ? styles.limit : undefined}>
       <Button data-testid={testId} aria-disabled={busy || act === null} onClick={() => (busy ? undefined : act?.())}>
