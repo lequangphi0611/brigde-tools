@@ -3,6 +3,7 @@
 - Mục tiêu: có tool Todo dùng thật hằng ngày (story 145–152), rồi quyết có làm AI nhập nhanh (153) theo cổng K2. Lộ trình: `docs/product/tools/todo/roadmap.md`.
 - Quyền uỷ: **spec+review** (user chốt 2026-12-22). Orchestrator tự duyệt GATE spec và review; **dừng cho user duyệt design và e2e** (kể cả `pnpm e2e:lock`), và trước khi tạo PR. Được push commit lên nhánh chiến dịch (cần cho bàn giao). Câu hỏi mở của spec: theo phương án đề xuất, liệt kê cho user ở GATE design; story không có UI thì ở GATE e2e. Nhóm "Phải hỏi user" của `/advise` vẫn dừng hỏi.
 - Đã cho phép riêng: sửa và re-lock e2e **088** ở story 145, chỉ các chỗ liệt kê nhóm sidebar và tool cấp được; user xem thay đổi trước khi khoá.
+- Đã cho phép riêng (user 2026-12-23): sửa dòng 654 e2e **145** (AC-8, link thành bấm được) ở 146b; user xem thay đổi trước khi khoá.
 - Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
@@ -12,7 +13,8 @@
 |---|---|---|---|---|
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
 | 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | ✅ | b498cab |
-| 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | chờ (cần user: re-lock dòng 654 e2e 145) | |
+| 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | chờ (kèm điểm A, C từ dùng thử 146a) | |
+| 2c | Sao lưu `app.db` định kỳ (chưa có số story; lấy số khi tiếp nhận) | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -32,11 +34,10 @@ Không hẹn, chờ user gọi.
 - PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. Chờ user quyết: merge #46 kèm 145 hay để gom thêm story. Merge thì chạy `/whats-new gom` trước; nhánh khởi động lại từ `main` sau khi merge.
 - 146a: merge PR vào `main` **trước** khi cài lên máy thật và kiểm lại số 0043, 0044 ngay trước merge (bộ chạy migration chỉ so số; PR khác chiếm số thì migration bị bỏ qua âm thầm).
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
-- 146a, dùng thử (chờ user chọn, làm ở 146b): xem "Để lại cho 146b" trong Workflow log spec 146.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
-- Đề xuất kéo lên trước khi dùng thật (sau 146a), chờ user: có làm sao lưu `app.db` định kỳ không (rollback qua bản có migration mới làm mất việc gõ tay).
-- Mục 146 đọc "Để lại cho story sau" trong spec 145; phải hỏi user: link bấm được cần re-lock AC-8 của 145.
+- Sao lưu `app.db` định kỳ: user đồng ý làm trước khi dùng thật (2026-12-23), là mục 2c. Rollback qua bản có migration mới làm mất việc gõ tay.
+- Mục 146b đọc "Để lại cho story sau" trong spec 145 và "Để lại cho 146b" trong spec 146.
 
 ## Việc user phải làm tay
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).

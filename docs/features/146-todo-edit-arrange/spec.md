@@ -525,7 +525,10 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b, sau khi user đồng �
 | 5 Verify lát a | 2026-12-23 | Orchestrator chạy trên bản sao ở b498cab, e2e chia ba shard: typecheck, lock, 7935 unit xanh; e2e 847 xanh, 9 đỏ chỉ vì bản sao đổi cổng mà test ghi cứng 4317; chạy lại bốn file đó ở cổng 4317: 27/27 xanh |
 
 ### Để lại cho 146b
-- **Dùng thử, chờ user chọn:** (1) hoàn tác xong thì thông báo của lần xoá trước hiện đúng chỗ vừa bấm, dễ bấm nhầm và không có câu báo đã lấy lại; (2) thanh thông báo nằm lại tới khi đóng, che ⋯ của dòng dưới; (3) tick xong việc rơi khỏi vùng đang thấy của sticky dài; (4) thanh cuộn trang hiện ra làm sticky hẹp lại.
+- **Dùng thử, user chốt 2026-12-23** (thêm AC và design ở lát b, user duyệt design trước khi code):
+  - **A, làm:** hoàn tác xong thì báo "Đã lấy lại …"; lần xoá trước thành nút phụ, không nằm đúng chỗ vừa bấm. Rà e2e 146a về hoàn tác nhiều lần trước khi đổi: đụng test đã khoá thì hỏi user.
+  - **C, làm:** dòng "Đã xong (n)" luôn hiện ở đáy sticky để biết việc vừa tick đi đâu.
+  - **B, D, không làm:** thanh thông báo ở lại tới khi đóng; thanh cuộn trang làm sticky hẹp lại.
 - **Dời vị trí** phải chạm cả hàng đã xong và đã xoá: phương thức port riêng, không dùng bộ lọc `LIVE_TASK`. Test: xoá B, đổi thứ tự A và C, hoàn tác B.
 - **Sticky có thể vượt 200 việc** sau khôi phục hoặc bỏ tick: số "còn chỗ" (AC-22) chặn dưới ở 0, vẫn sắp xếp và chuyển đi được.
 - **Nit từ review vòng 2:** đổi tên gặp 404 thì gọi `forget(taskId)`; sửa sticky đã bị tab khác xoá cần câu báo (chốt copy); Lưu gặp 404 thì focus về ô ghi nhanh; Lưu khi chưa đổi chữ mà việc đã bị xoá thì nên báo.
