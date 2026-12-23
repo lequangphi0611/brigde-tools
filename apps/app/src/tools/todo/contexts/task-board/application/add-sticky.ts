@@ -7,10 +7,11 @@ import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
 export type AddStickyResult =
   | { readonly ok: true; readonly sticky: BoardSticky }
-  | { readonly ok: false; readonly error: "invalid_input" | "invalid_name" | "invalid_color" | "sticky_name_taken" | "sticky_limit" };
+  | { readonly ok: false; readonly error: "invalid_input" | "invalid_name" | "invalid_color" | "sticky_name_taken" | "sticky_limit" | "sticky_deleted" };
 
 /**
- * Tạo sticky (145). `clientKey` của người gọi được tìm TRƯỚC trùng tên và giới hạn: gửi lại trả đúng sticky đã tạo. Không log (tên có thể
+ * Tạo sticky (145). `clientKey` của người gọi được tìm TRƯỚC trùng tên và giới hạn: gửi lại trả đúng sticky đã tạo;
+ * sticky đó đã xoá thì `sticky_deleted`, không tạo và không dựng lại (146). Không log (tên có thể
  * là dữ liệu công ty).
  */
 export class AddSticky {
@@ -26,7 +27,10 @@ export class AddSticky {
     const { repository } = this.deps;
     return this.deps.unitOfWork.run((): AddStickyResult => {
       const sent = repository.findStickyByClientKey(userId, command.clientKey);
-      if (sent) return { ok: true, sticky: boardStickyOf(sent, repository.listTasksOfSticky(userId, sent.id)) };
+      if (sent) {
+        if (sent.deletedAt !== null) return { ok: false, error: "sticky_deleted" };
+        return { ok: true, sticky: boardStickyOf(sent, repository.listTasksOfSticky(userId, sent.id)) };
+      }
       const existing = repository.listStickies(userId);
       if (stickyLimitReached(existing.length)) return { ok: false, error: "sticky_limit" };
       if (stickyNameTaken(name.name, existing)) return { ok: false, error: "sticky_name_taken" };

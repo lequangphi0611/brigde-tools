@@ -6,11 +6,11 @@ import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
 export type AddTaskResult =
   | { readonly ok: true; readonly task: TodoTask }
-  | { readonly ok: false; readonly error: "invalid_input" | "invalid_title" | "sticky_not_found" | "task_limit" };
+  | { readonly ok: false; readonly error: "invalid_input" | "invalid_title" | "sticky_not_found" | "task_limit" | "task_deleted" };
 
 /**
- * Ghi một việc vào sticky của chính người gọi (145). `clientKey` được tìm TRƯỚC khi kiểm sticky và giới hạn: gửi lại trả đúng việc đã tạo.
- * Không log (tên việc có thể là dữ liệu công ty).
+ * Ghi một việc vào sticky của chính người gọi (145). `clientKey` được tìm TRƯỚC khi kiểm sticky và giới hạn: gửi lại trả đúng việc đã tạo;
+ * việc đó đã xoá, hay sticky HIỆN TẠI của nó đã xoá, thì `task_deleted`, không tạo và không dựng lại (146). Không log (tên việc có thể là dữ liệu công ty).
  */
 export class AddTask {
   constructor(private readonly deps: { readonly repository: TaskBoardRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
@@ -23,7 +23,10 @@ export class AddTask {
     const { repository } = this.deps;
     return this.deps.unitOfWork.run((): AddTaskResult => {
       const sent = repository.findTaskByClientKey(userId, command.clientKey);
-      if (sent) return { ok: true, task: sent };
+      if (sent) {
+        const gone = sent.deletedAt !== null || !repository.findSticky(userId, sent.stickyId);
+        return gone ? { ok: false, error: "task_deleted" } : { ok: true, task: sent };
+      }
       if (!repository.findSticky(userId, stickyId)) return { ok: false, error: "sticky_not_found" };
       if (openTaskLimitReached(repository.countOpenTasks(userId, stickyId))) return { ok: false, error: "task_limit" };
       return { ok: true, task: repository.createTask(userId, stickyId, { title: title.title, clientKey: command.clientKey, createdAt }) };
