@@ -21,6 +21,7 @@ export function TodoBoardPage() {
   const [formFocus, setFormFocus] = useState(0);
   /** Sticky vừa tạo: con trỏ nhảy vào ô ghi nhanh của nó. */
   const [focusSticky, setFocusSticky] = useState<number | null>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const addRef = useRef<HTMLSpanElement>(null);
   const focusAdd = useRef(false);
 
@@ -102,6 +103,9 @@ export function TodoBoardPage() {
               <StickyCard
                 key={sticky.id}
                 sticky={sticky}
+                others={stickies.filter((s) => s.id !== sticky.id)}
+                openMenu={openMenu}
+                onMenu={setOpenMenu}
                 view={stickyView(sticky, pending, ticks.intents)}
                 tickError={ticks.errors.get(sticky.id) ?? null}
                 focusQuickAdd={focusSticky === sticky.id}

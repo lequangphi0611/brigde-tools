@@ -1,4 +1,4 @@
-.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: var(--space-2); align-items: start; padding: var(--space-1) 0; }
+.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(28px, auto); column-gap: var(--space-2); align-items: start; padding: var(--space-1) 0; }
 .hit { grid-column: 1; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
 .toggle { appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--sticky-control); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; }
 /* Vùng bấm 24px quanh ô 16px. */
@@ -12,3 +12,8 @@
 .saving { grid-column: 3; color: var(--ink-muted); }
 .problem { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .reason { flex-basis: 100%; margin: 0; }
+.title[data-editable="true"] { cursor: text; }
+.more { grid-column: 3; display: flex; justify-content: flex-end; }
+.menu { grid-column: 2 / -1; min-width: 0; }
+.row[data-menu="open"], .row[data-editing="true"] { background: var(--sticky-strong); border-radius: var(--radius-md); }
+.row[data-menu="open"][data-state="done"] .title { color: var(--ink); }

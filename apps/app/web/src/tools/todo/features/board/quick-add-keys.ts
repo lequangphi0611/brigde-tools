@@ -5,6 +5,11 @@ export interface KeyPress {
   readonly repeat: boolean;
 }
 
+/** Escape thật: không phải Escape của bộ gõ đang ghép chữ (để huỷ chữ đang ghép). */
+export function isCancelKey(press: KeyPress): boolean {
+  return press.key === "Escape" && !press.isComposing && press.keyCode !== 229;
+}
+
 /**
  * Phím trong ô ghi nhanh và ô tên sticky: `submit` = Enter thật; `block` = Enter không được gửi (bộ gõ đang ghép chữ, hoặc giữ phím);
  * `ignore` = phím khác.

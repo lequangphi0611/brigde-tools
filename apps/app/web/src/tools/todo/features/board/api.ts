@@ -47,7 +47,7 @@ export type WriteResult<T> =
  * Ghi JSON, không bao giờ ném. Hạn dùng `setTimeout` + `AbortController` (không `AbortSignal.timeout`: đồng hồ giả của e2e không điều
  * khiển được hàm đó).
  */
-async function write<T>(method: "POST" | "PUT", url: string, body: unknown): Promise<WriteResult<T>> {
+async function write<T>(method: "POST" | "PUT" | "PATCH", url: string, body: unknown): Promise<WriteResult<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WRITE_TIMEOUT_MS);
   try {
@@ -74,3 +74,8 @@ export const postTask = (stickyId: number, body: { readonly title: string; reado
   write("POST", `/api/todo/stickies/${stickyId}/tasks`, body);
 
 export const putTaskDone = (taskId: number, done: boolean): Promise<WriteResult<TaskDto>> => write("PUT", `/api/todo/tasks/${taskId}/done`, { done });
+
+export const patchTask = (taskId: number, title: string): Promise<WriteResult<TaskDto>> => write("PATCH", `/api/todo/tasks/${taskId}`, { title });
+
+export const patchSticky = (stickyId: number, body: { readonly name: string; readonly color: number }): Promise<WriteResult<StickyDto>> =>
+  write("PATCH", `/api/todo/stickies/${stickyId}`, body);

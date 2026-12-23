@@ -77,9 +77,6 @@ export function StickyForm({ stickies, focusRequest, onCreated, onCancel }: Stic
           />
         ))}
       </fieldset>
-      <p className={`${styles.note} t-meta`} data-testid="todo-sticky-form-note">
-        {todoCopy.formNote}
-      </p>
       {error !== null ? (
         <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-sticky-form-error">
           {error}

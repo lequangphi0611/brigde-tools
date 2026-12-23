@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
+import { ActionRow } from "./ActionRow.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
+import { MoreButton } from "./MoreButton.tsx";
+import { isCancelKey } from "./quick-add-keys.ts";
+import { TaskEditor } from "./TaskEditor.tsx";
 import styles from "./TaskRow.module.css";
 
 /** "Đang lưu" chỉ hiện khi lần lưu lâu hơn mức này, để mạng nhanh không nháy chữ. */
@@ -10,6 +14,9 @@ const SAVING_LABEL_DELAY_MS = 400;
 
 interface TaskRowProps {
   readonly task: TaskRowView;
+  /** Hàng nút của dòng này đang mở (cả bảng mỗi lúc một hàng). */
+  readonly menuOpen: boolean;
+  readonly onMenu: (open: boolean) => void;
   readonly onToggle: (taskId: number, title: string, done: boolean) => void;
   readonly onRetry: (clientKey: string) => void;
   readonly onDiscard: (clientKey: string) => void;
@@ -24,12 +31,49 @@ function SavingLabel() {
   return visible ? <span className={`${styles.saving} t-meta`}>{todoCopy.saving}</span> : null;
 }
 
-/** Một dòng việc. Chỉ ô tick đổi trạng thái, bấm chữ thì không. Tên hiện nguyên văn (không markdown, không link). */
-export function TaskRow({ task, onToggle, onRetry, onDiscard }: TaskRowProps) {
+/** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown, không link). */
+export function TaskRow({ task, menuOpen, onMenu, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
+  const [editing, setEditing] = useState(false);
+  const rowRef = useRef<HTMLLIElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  /** Ô sửa vừa đóng: trả focus về ⋯ (nút chỉ có lại sau lần vẽ này). */
+  const focusMore = useRef(false);
+
+  useEffect(() => {
+    if (editing || !focusMore.current) return;
+    focusMore.current = false;
+    moreRef.current?.focus();
+  }, [editing]);
+
+  const startEdit = (): void => {
+    onMenu(false);
+    setEditing(true);
+  };
+  const stopEdit = (): void => {
+    // Đang gõ chỗ khác trong lúc chờ lưu thì không giật focus về.
+    const active = document.activeElement;
+    focusMore.current = active === document.body || rowRef.current?.contains(active) === true;
+    setEditing(false);
+  };
+
   return (
-    <li className={`${styles.row} t-body`} data-testid="todo-task" data-state={state} data-key={clientKey}>
+    <li
+      ref={rowRef}
+      className={`${styles.row} t-body`}
+      data-testid="todo-task"
+      data-state={state}
+      data-key={clientKey}
+      data-editing={editing ? "true" : undefined}
+      data-menu={menuOpen ? "open" : undefined}
+      onKeyDown={(event) => {
+        const { key, keyCode, repeat, isComposing } = event.nativeEvent;
+        if (!menuOpen || !isCancelKey({ key, keyCode, repeat, isComposing })) return;
+        onMenu(false);
+        moreRef.current?.focus();
+      }}
+    >
       <span className={styles.hit}>
         {state === "unsaved" ? (
           <span className={styles.warn}>
@@ -49,10 +93,43 @@ export function TaskRow({ task, onToggle, onRetry, onDiscard }: TaskRowProps) {
           />
         )}
       </span>
-      <span className={styles.title} id={titleId}>
-        {title}
-      </span>
+      {editing && taskId !== null ? (
+        <TaskEditor taskId={taskId} title={title} onClose={stopEdit} />
+      ) : (
+        <span
+          className={styles.title}
+          id={titleId}
+          data-editable={taskId === null ? undefined : "true"}
+          onClick={() => {
+            // Đang bôi đen để chép thì không mở ô sửa.
+            if (taskId !== null && !window.getSelection()?.toString()) startEdit();
+          }}
+        >
+          {title}
+        </span>
+      )}
       {state === "saving" ? <SavingLabel /> : null}
+      {taskId !== null && !editing ? (
+        <span className={styles.more}>
+          <MoreButton
+            buttonRef={moreRef}
+            size="row"
+            testId="todo-task-actions"
+            label={todoCopy.taskActions(title)}
+            expanded={menuOpen}
+            onToggle={() => onMenu(!menuOpen)}
+          />
+        </span>
+      ) : null}
+      {menuOpen && taskId !== null && !editing ? (
+        <div className={styles.menu}>
+          <ActionRow label={todoCopy.taskActions(title)} testId="todo-task-action-row">
+            <Button data-testid="todo-task-rename" onClick={startEdit}>
+              {todoCopy.rename}
+            </Button>
+          </ActionRow>
+        </div>
+      ) : null}
       {state === "unsaved" && task.reason !== null ? (
         <div className={`${styles.problem} t-meta`}>
           <p className={styles.reason}>

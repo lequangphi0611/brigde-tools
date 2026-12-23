@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newClientKey } from "./client-key.ts";
-import { enterAction } from "./quick-add-keys.ts";
+import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 
 const press = (over: Partial<Parameters<typeof enterAction>[0]> = {}) => ({ key: "Enter", isComposing: false, keyCode: 13, repeat: false, ...over });
 
@@ -20,6 +20,15 @@ describe("enterAction (145 AC-7)", () => {
 
   it("phím khác bỏ qua", () => {
     expect(enterAction(press({ key: "a", keyCode: 65 }))).toBe("ignore");
+  });
+});
+
+describe("isCancelKey (146 AC-2, AC-4)", () => {
+  it("Escape thường thì huỷ; Escape của bộ gõ đang ghép chữ thì không", () => {
+    expect(isCancelKey(press({ key: "Escape", keyCode: 27 }))).toBe(true);
+    expect(isCancelKey(press({ key: "Escape", keyCode: 27, isComposing: true }))).toBe(false);
+    expect(isCancelKey(press({ key: "Escape", keyCode: 229 }))).toBe(false);
+    expect(isCancelKey(press())).toBe(false);
   });
 });
 

@@ -87,6 +87,16 @@ export function withTask(board: BoardDto, task: TaskDto): BoardDto {
   };
 }
 
+/** Chỉ vá tên việc: câu trả lời sửa tên có thể mang `doneAt` cũ hơn bảng đang có. */
+export function withTitle(board: BoardDto, taskId: number, title: string): BoardDto {
+  return { stickies: board.stickies.map((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, title } : t)) })) };
+}
+
+/** Chỉ vá tên và màu: danh sách việc trong câu trả lời sửa sticky có thể cũ hơn bảng đang có. */
+export function withStickyEdit(board: BoardDto, stickyId: number, name: string, color: number): BoardDto {
+  return { stickies: board.stickies.map((s) => (s.id === stickyId ? { ...s, name, color } : s)) };
+}
+
 export function withoutTask(board: BoardDto, taskId: number): BoardDto {
   return {
     stickies: board.stickies.map((s) => {
@@ -103,6 +113,12 @@ export function orphanTasks(board: BoardDto, pending: readonly PendingTask[]): P
 }
 
 export const clientKeysOf = (board: BoardDto): ReadonlySet<string> => new Set(board.stickies.flatMap((s) => s.tasks.map((t) => t.clientKey)));
+
+/** Khoá của hàng nút ⋯ đang mở: cả bảng mỗi lúc một hàng. */
+export const menuKeys = {
+  task: (clientKey: string): string => `task:${clientKey}`,
+  sticky: (stickyId: number): string => `sticky:${stickyId}`,
+};
 
 export interface TaskRowView {
   readonly clientKey: string;
