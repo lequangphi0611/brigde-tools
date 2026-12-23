@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
 | 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | ✅ | b498cab |
-| 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | đang làm (kèm điểm A, C từ dùng thử 146a) | |
+| 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | đang làm (kèm điểm A, C; **chờ user duyệt design lát b và câu 8–10**, xem Workflow log 146) | |
 | 2c | Sao lưu `app.db` định kỳ (chưa có số story; lấy số khi tiếp nhận) | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |

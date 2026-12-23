@@ -625,6 +625,16 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, 
 | Bổ sung lát b | 2026-12-23 | Thêm AC-25 … AC-29 cho điểm A, C và nit từ review; rà e2e 145, 146a: không re-lock thêm ngoài dòng 654. Chờ user câu 8–10 và design phần mới |
 | 1b Tư vấn lát b | 2026-12-23 | advisor: bỏ qua — thiết kế đặt chỗ đã được tư vấn ở lượt trước, phần thêm chỉ ở giao diện, không migration hay hệ ngoài mới |
 | GATE 1 lát b | 2026-12-23 | Orchestrator duyệt AC-25 … AC-29 theo quyền uỷ; câu 8–10 trình user ở GATE design |
+| 2 Design lát b | 2026-12-23 | Cùng canvas (https://claude.ai/artifact/HDYun3P7md1yAn4cSwsG3h). Khung mới: `KhayTruocB`, `KhaySauB`, `KhayHepB`, `KhayViTriB`, `KhayB`, `DaiB`, `DaiCacB`, `CauTamB`. Orchestrator đã xem ảnh `CauTamB`, `KhayViTriB`, `DaiB` |
+| GATE 2 lát b | 2026-12-23 | **Chờ user:** duyệt design; câu 8, 9, 10; mũi tên hướng cuộn cạnh "Đã xong (n)" (ngoài AC, thêm một icon) |
+
+### Design lát b, chép vào mục UI khi user duyệt
+- **Khay:** một khung 560px như code lát a. Sau hoàn tác: câu "Đã lấy lại …" ở trên; dòng "Đã xoá …" ở dưới có "Hoàn tác" là `Button variant="ghost"` ở **đầu dòng bên trái**, tức tách theo chiều ngang khỏi chỗ vừa bấm (cách 346px ở khay 560px, 114px ở khay 328px). 500ms đầu `disabled`. Đệm cuối trang phải theo chiều cao khay, 120px không đủ khi tên dài.
+- **Dải đáy:** 28px ngoài vùng cuộn, nền `--sticky-strong`, chữ `--ink`, viền focus `--ai` vẽ vào trong; "Đã xong (n)" bên trái, "Còn việc bên dưới" bên phải. Trống thì nền trong suốt, vẫn giữ 28px.
+- **Ngưỡng AC-28:** tiêu đề hiện trọn mới tính là thấy; dòng cuối còn bị cắt thì vẫn là còn việc; sai số 1px.
+- **Testid thêm:** `todo-restored` (`role="status"`), `todo-restored-close`, `todo-sticky-done-jump`, `todo-sticky-strip` (`data-empty`), `data-direction="up|down"` trên `todo-sticky-done-jump`.
+- **Lệch code lát a:** thiếu `scrollbar-width: thin`, thêm ở lát b.
+- **Kiểm tay trên Windows:** sticky hẹp 280px với số lớn, vì ảnh design không dùng Segoe UI.
 
 ### Để lại cho 146b
 Đã đưa hết vào AC-22, AC-25 … AC-29, mục Thiết kế và kế hoạch lát b, trừ dòng cuối. Giữ lại để tra nguồn.
