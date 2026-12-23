@@ -303,8 +303,8 @@ Design user duyệt 2026-12-23. Canvas: https://claude.ai/artifact/FTkQNKjN1xNpX
 
 **Bố cục**
 - `PageLayout`; thanh trên có "Bảng việc" và nút phụ "Thêm sticky" (ẩn khi đang tải, lỗi tải, bảng trống).
-- Lưới `repeat(auto-fill, minmax(280px, 1fr))`, gap `--space-4`: 3 cột ở 1280, 2 cột ở 720; các sticky cùng hàng cao bằng nhau.
-- Sticky tự co giãn: cao tối thiểu 200px, tối đa `clamp(300px, calc((100vh - 120px) / 2), 480px)` (công thức chưa thử, chỉnh khi chụp màn thật miễn AC-13 đúng). Người dùng chưa tự đổi cỡ; chọn cỡ ở 146.
+- Lưới `repeat(auto-fill, minmax(280px, 1fr))`, gap `--space-4`: 3 cột ở 1280, 2 cột ở 720; `align-items: start`, sticky cùng hàng thẳng mép trên nhưng **không** kéo cao bằng nhau (khác canvas).
+- Sticky cao đúng bằng nội dung, không có chiều cao tối thiểu, tối đa `clamp(300px, calc((100vh - 120px) / 2), 480px)` (công thức chưa thử, chỉnh khi chụp màn thật miễn AC-13 đúng). Quá mức tối đa thì cuộn bên trong. Người dùng không tự đổi cỡ.
 - Kiểu **phẳng**: nền `--sticky-N`, viền và dải tên `--sticky-N-strong`, không đổ bóng.
 - Trong sticky, trên xuống: dải tên (tên `t-title-section`, nhãn chưa lưu, số việc) → ô ghi nhanh nền `--bg`, đứng yên → vùng cuộn: việc chưa xong, rồi "Đã xong".
 - Dòng việc `t-body`, ô tick 16px trong vùng bấm 24px; chỉ ô tick đổi trạng thái, bấm chữ thì không (146 dùng chữ để sửa).
@@ -367,7 +367,7 @@ Lý do ở dòng "Chưa lưu":
 - Việc: `todo-task` (`data-state` = `open` | `done` | `saving` | `unsaved`), `todo-task-toggle` (không có ở `unsaved`, `disabled` ở `saving`), `todo-task-retry`, `todo-task-discard`.
 
 ## Ngoài phạm vi
-- Sửa tên/màu, chọn cỡ sticky, xoá, chuyển, sắp xếp, gập việc đã xong, dán nhiều dòng, link bấm được: 146. Dán nhiều dòng ở 145 bị ô nhập một dòng gộp lại thành một tên.
+- Sửa tên/màu, xoá, chuyển, sắp xếp, gập việc đã xong, dán nhiều dòng, link bấm được: 146. Dán nhiều dòng ở 145 bị ô nhập một dòng gộp lại thành một tên.
 - Dải Hôm nay: 147. Issue: 148, 149. Cờ, hạn: 150. AI: 153.
 - Ô ghi nhanh từ mọi trang, phím tắt mở tool, huy hiệu ở sidebar, chuông.
 - Cấp tool cho member. Trước khi cấp phải nói rõ tên việc nằm dạng rõ trong `app.db` và bản sao lưu (R9).
@@ -426,3 +426,4 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | 2 Design | 2026-12-23 | Canvas (riêng tư): https://claude.ai/artifact/FTkQNKjN1xNpXKysr7pwzY, 23 khung. Orchestrator đã xem đủ khung và tính lại tương phản: đạt AC-20, không trùng token. Đề xuất sửa: nhãn "n chưa lưu" nằm cùng hàng tên để không đẩy ô ghi nhanh xuống lúc đang gõ |
 | GATE 2 | 2026-12-23 | **Chờ user:** duyệt design; phẳng (đề xuất) hay có bóng; 13 token màu; bốn phần thêm ngoài AC (nhãn "n chưa lưu", câu nhắc chưa sửa/xoá được, số việc đã xong, tên màu đang chọn); chỗ sửa nhãn ở dòng trên |
 | GATE 2 | 2026-12-23 | User duyệt: kiểu phẳng, sáu màu, bốn phần thêm, sửa nhãn "chưa lưu". Thêm chọn cỡ sticky (Vừa / Cao / Rộng gấp đôi) vào story 146; 145 giữ tự co giãn |
+| UI chỉnh | 2026-12-23 | User: mỗi sticky cao theo đúng nội dung, vẫn có trần rồi cuộn; bỏ chọn cỡ khỏi 146 (thay quyết định ở dòng GATE 2) |
