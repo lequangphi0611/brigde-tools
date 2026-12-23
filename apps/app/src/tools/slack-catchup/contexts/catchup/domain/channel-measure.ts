@@ -1,7 +1,7 @@
 import type { VnDateWindow } from "./vn-date-window.ts";
 
 /**
- * Số đo một channel (145 AC-10), thuần: phân loại tin gốc đọc từ history trong cửa sổ đọc và đếm trả lời trong khoảng ngày.
+ * Số đo một channel (170 AC-10), thuần: phân loại tin gốc đọc từ history trong cửa sổ đọc và đếm trả lời trong khoảng ngày.
  * Tin gốc = tin không thuộc thread hoặc chính tin mở thread (`threadTs` vắng hoặc bằng `ts`).
  */
 export interface MeasurableMessage {

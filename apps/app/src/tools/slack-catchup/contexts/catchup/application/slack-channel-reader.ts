@@ -2,7 +2,7 @@ import type { SlackCallOptions, SlackGateway, SlackMessage, SlackPage, SlackResu
 import type { ReadResult, SlackCallBudget } from "./slack-retry.ts";
 
 /**
- * Đọc tin của một channel đã chọn (145; dùng lại ở 151): trọn history của một cửa sổ và trả lời của một thread, theo trang, qua
+ * Đọc tin của một channel đã chọn (170; dùng lại ở 176): trọn history của một cửa sổ và trả lời của một thread, theo trang, qua
  * `SlackCallBudget` (chờ khi bị giới hạn, trần thời gian). Không lọc hay giữ gì khác ngoài tin đã đọc và số đếm. Người gọi chịu trách
  * nhiệm chỉ đưa channel đã qua `selectChannels`.
  */

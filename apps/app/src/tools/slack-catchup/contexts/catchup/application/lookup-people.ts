@@ -3,7 +3,7 @@ import { SLACK_CALL_TIMEOUT_MS } from "./slack-channel-reader.ts";
 import type { ReadStop, SlackCallBudget } from "./slack-retry.ts";
 
 /**
- * Tên hiển thị của người viết tin (147; 151 dùng lại): một lần `users.info` cho mỗi mã người, qua `SlackCallBudget`. Lỗi của một người
+ * Tên hiển thị của người viết tin (172; 176 dùng lại): một lần `users.info` cho mỗi mã người, qua `SlackCallBudget`. Lỗi của một người
  * chỉ làm thiếu tên người đó. Tên được làm sạch (bỏ ký tự điều khiển, gộp khoảng trắng) và cắt ở `MAX_PERSON_NAME` trước khi vào nội
  * dung gửi AI. Không lưu, không log.
  */

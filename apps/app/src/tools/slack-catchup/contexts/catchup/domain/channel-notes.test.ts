@@ -11,7 +11,7 @@ const ok = (output: unknown, threads?: readonly string[]): ChunkCheck => {
   return r.check;
 };
 
-describe("kiểm đầu ra tóm channel (146 AC-4, AC-5)", () => {
+describe("kiểm đầu ra tóm channel (171 AC-4, AC-5)", () => {
   it("schema cố định: mọi khoá bắt buộc, không khoá thừa, 5 nhóm của memo", () => {
     expect(CHANNEL_NOTES_SCHEMA.required).toEqual(["points", "threads"]);
     expect(CHANNEL_NOTES_SCHEMA.additionalProperties).toBe(false);

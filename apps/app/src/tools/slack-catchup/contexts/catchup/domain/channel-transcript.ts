@@ -1,9 +1,9 @@
 import type { VnDateWindow } from "./vn-date-window.ts";
 
 /**
- * Bản ghi channel (146, ADR-0063): tin đã đọc của một channel, xếp theo thời gian, mỗi tin một mã tin `m<n>` để AI dẫn lại. Thuần.
+ * Bản ghi channel (171, ADR-0072): tin đã đọc của một channel, xếp theo thời gian, mỗi tin một mã tin `m<n>` để AI dẫn lại. Thuần.
  * Tin gốc = tin không thuộc thread hoặc chính tin mở thread. Thread = tin gốc + ít nhất một trả lời trong khoảng ngày.
- * Mã tin chỉ sống trong một lần tạo memo; `ts` giữ lại để dựng link tin gốc (152).
+ * Mã tin chỉ sống trong một lần tạo memo; `ts` giữ lại để dựng link tin gốc (177).
  */
 export const MAX_MESSAGE_CHARS = 4_000;
 /** Loại tin hệ thống không mang nội dung cần tóm. */

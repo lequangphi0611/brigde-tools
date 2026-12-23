@@ -3,7 +3,7 @@ import { parseTrialArgv } from "./trial-args.ts";
 
 const BASE = ["--from", "2026-11-03", "--to", "2026-11-09", "--channel", "C0123ABCD", "--gateway", "a1b2c3d4"];
 
-describe("đối số slack-memo-trial (147 AC-9)", () => {
+describe("đối số slack-memo-trial (172 AC-9)", () => {
   it("chạy: kênh, cửa sổ, dấu vân gateway, cách gọi, mặc định lookback 30, max-threads 200, max-minutes 15", () => {
     const r = parseTrialArgv([...BASE, "--channel", "G0456EFGH", "--call-name", " anh Phi ", "--call-name", "anh Phi", "--call-name", "PQ"]);
     if (r.kind !== "run") throw new Error(r.kind);

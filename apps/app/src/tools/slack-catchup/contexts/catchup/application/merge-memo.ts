@@ -18,9 +18,9 @@ import { CATCHUP_AI_STOP_REASONS, type CatchupAi, type CatchupAiFailureReason } 
 import type { ChannelSummary } from "./summarize-channel.ts";
 
 /**
- * Gộp memo (147, ADR-0063 bước 3 và 4 của hướng B): ý của mọi channel (mã ý có tiền tố channel, bỏ ý trùng hẳn) → một lần gọi AI viết
+ * Gộp memo (172, ADR-0072 bước 3 và 4 của hướng B): ý của mọi channel (mã ý có tiền tố channel, bỏ ý trùng hẳn) → một lần gọi AI viết
  * memo theo 5 nhóm có dẫn mã ý → code kiểm mã, tìm ý bị rơi, ý "việc đang chờ tôi" bị gộp sang nhóm khác, và tin nhắc tên người đọc
- * mà không ý nào được dẫn trong memo chạm tới. Không hỏi lại, không log, không lưu (151 lưu kết quả này).
+ * mà không ý nào được dẫn trong memo chạm tới. Không hỏi lại, không log, không lưu (176 lưu kết quả này).
  */
 
 export interface MemoChannelInput {

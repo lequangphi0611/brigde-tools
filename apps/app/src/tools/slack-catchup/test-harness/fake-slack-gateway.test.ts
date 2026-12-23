@@ -4,7 +4,7 @@ import { FakeSlackGateway } from "./fake-slack-gateway.ts";
 
 slackGatewayContract("FakeSlackGateway", (fake) => fake);
 
-describe("FakeSlackGateway ghi lời gọi (145 AC-8)", () => {
+describe("FakeSlackGateway ghi lời gọi (170 AC-8)", () => {
   it("ghi method, có token không, channel", async () => {
     const fake = new FakeSlackGateway({ token: CONTRACT_TOKEN, auth: { url: null, teamId: null, userId: null, enterpriseId: null, isEnterpriseInstall: false }, scopes: [], channels: [] });
     await fake.probe({ timeoutMs: 1 });

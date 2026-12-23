@@ -2,7 +2,7 @@ import type { CatchupAi, CatchupCredentialReason, CatchupGatewayReason } from ".
 import type { SlackGateway } from "../../shared/ports/slack-gateway.port.ts";
 
 /**
- * Hợp đồng giữa lệnh `slack-memo-trial` (147) và chỗ lắp adapter. Chỉ kiểu: composition root cài thật (`slackMemoTrialRuntime`), test cài
+ * Hợp đồng giữa lệnh `slack-memo-trial` (172) và chỗ lắp adapter. Chỉ kiểu: composition root cài thật (`slackMemoTrialRuntime`), test cài
  * giả. Lệnh không biết Kho bí mật AI, SQLite hay provider; chỉ nhận port `CatchupAi` (khoá gateway nằm trong adapter).
  */
 

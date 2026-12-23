@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { vnDateWindow, vnDayNumber } from "./vn-date-window.ts";
 
-describe("cửa sổ đọc theo giờ VN (145 AC-9)", () => {
+describe("cửa sổ đọc theo giờ VN (170 AC-9)", () => {
   it("00:00 giờ VN ngày from tới 00:00 ngày sau to, lùi lookback ngày", () => {
     const r = vnDateWindow("2026-11-03", "2026-11-09", 30);
     expect(r.ok).toBe(true);

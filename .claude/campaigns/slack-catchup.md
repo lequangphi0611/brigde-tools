@@ -1,5 +1,5 @@
 # Campaign slack-catchup
-- Mục tiêu: xong MVP tool slack-catchup theo `docs/product/tools/slack-catchup/roadmap.md` (145–153).
+- Mục tiêu: xong MVP tool slack-catchup theo `docs/product/tools/slack-catchup/roadmap.md` (170–178).
 - Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho e2e của story trong danh sách. Bảo mật: chỉ trong phạm vi đã chốt ở vision; vượt ra thì hỏi.
 - Khoảng chờ giữa story: 0 ở phiên backend; story `f` do user tự bấm chạy.
 - Nhánh: claude/brave-ptolemy-oejcix (cả hai phiên dùng chung, mỗi lúc một phiên) · PR: #47 (user yêu cầu mở 2026-12-23; user quyết lúc merge)
@@ -11,40 +11,42 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 - **Claude Code (có Chromium): mục `f`.** User gõ `/campaign resume slack-catchup`. Mục `f` đầu tiên của mỗi đợt: chạy `pnpm verify` trước khi sửa gì, để bắt lỗi e2e do các mục `b` gây ra. Đủ design, e2e, `user-tester`, chụp màn gửi user.
 - **Gặp mục không thuộc phiên mình:** commit, push, dừng, không hẹn giờ. Báo user: vừa xong gì, mục kế, phiên nào chạy, lệnh cần gõ, và in lại các mục còn lại theo thứ tự.
 
+- Đổi số (user đồng ý 2026-12-23): story 145–153 → 170–178, ADR 0061–0063 → 0070–0072 vì trùng PR #46; commit đóng trong bảng là commit cũ, mang số cũ.
+
 ## Thứ tự
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 145b lệnh đo Slack | duet | ✅ | 85352068 |
-| 2 | 146b tóm từng channel, khoá gateway | duet | ✅ | dae80f8 |
-| 3 | 147b gộp memo, lệnh chấm thử | duet | ✅ | d1307a8 |
-| 4 | **User chạy 145b, 147b trên máy công ty** (điểm dừng 1, 2) | user | chờ | |
-| 5 | 148b cấu hình admin | duet | chờ | |
-| 6 | 149b kết nối bằng token | duet | chờ | |
-| 7 | 150b danh sách channel | duet | chờ | |
-| 8 | 148f trang cấu hình admin | Claude Code | chờ | |
-| 9 | 149f màn kết nối | Claude Code | chờ | |
-| 10 | 150f màn chọn channel, ngày | Claude Code | chờ | |
-| 11 | 151b tạo memo chạy nền | duet | chờ | |
-| 12 | 152b API đọc, xoá memo | duet | chờ | |
-| 13 | 153b gỡ workspace | duet | chờ | |
-| 14 | 151f tạo memo, tiến độ | Claude Code | chờ | |
-| 15 | 152f trang đọc memo | Claude Code | chờ | |
-| 16 | 153f gỡ workspace | Claude Code | chờ | |
+| 1 | 170b lệnh đo Slack | duet | ✅ | 85352068 |
+| 2 | 171b tóm từng channel, khoá gateway | duet | ✅ | dae80f8 |
+| 3 | 172b gộp memo, lệnh chấm thử | duet | ✅ | d1307a8 |
+| 4 | **User chạy 170b, 172b trên máy công ty** (điểm dừng 1, 2) | user | chờ | |
+| 5 | 173b cấu hình admin | duet | chờ | |
+| 6 | 174b kết nối bằng token | duet | chờ | |
+| 7 | 175b danh sách channel | duet | chờ | |
+| 8 | 173f trang cấu hình admin | Claude Code | chờ | |
+| 9 | 174f màn kết nối | Claude Code | chờ | |
+| 10 | 175f màn chọn channel, ngày | Claude Code | chờ | |
+| 11 | 176b tạo memo chạy nền | duet | chờ | |
+| 12 | 177b API đọc, xoá memo | duet | chờ | |
+| 13 | 178b gỡ workspace | duet | chờ | |
+| 14 | 176f tạo memo, tiến độ | Claude Code | chờ | |
+| 15 | 177f trang đọc memo | Claude Code | chờ | |
+| 16 | 178f gỡ workspace | Claude Code | chờ | |
 | 17 | **Cổng dùng thật** | user | chờ | |
 
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng.
 
 ## Hẹn kế
-Không hẹn giờ. Mục kế: **mục 4, user chạy `slack-check` và `slack-memo-trial` trên máy công ty ở cả hai workspace** (điểm dừng 1 và 2), rồi báo số đếm. Mục 5 (148b) chỉ bắt đầu khi user báo qua cả hai điểm dừng.
+Không hẹn giờ. Mục kế: **mục 4, user chạy `slack-check` và `slack-memo-trial` trên máy công ty ở cả hai workspace** (điểm dừng 1 và 2), rồi báo số đếm. Mục 5 (173b) chỉ bắt đầu khi user báo qua cả hai điểm dừng.
 
 ## Cần user xác nhận cuối chiến dịch
 - Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
-- 146b, 147b làm luôn, không chờ số đo 145b; số đo xấu thì hai mục này có thể bỏ.
+- 171b, 172b làm luôn, không chờ số đo 170b; số đo xấu thì hai mục này có thể bỏ.
 - Ngưỡng đạt G1–G3 trong vision đang tạm dùng.
 - Làm trước Đợt 2 (136–139) và Đợt 3 (140–142).
-- 145b: một context `catchup` cho cả kết nối Slack và tạo memo; scope thừa (kể cả scope nền) thì dừng; ADR-0061 giữ Proposed tới khi user duyệt.
-- 146b: khoá gateway so dấu vân 8 hex (giá trị trang Cài đặt AI hiện); lỗi `rate_limited` của gateway dừng cả channel; cỡ phần 40 000 ký tự tạm; ADR-0062 (khoá gateway) giữ Proposed, nên duyệt trước khi 147b chạy trên dữ liệu Slack thật.
-- 147b: lệnh riêng `slack-memo-trial`; kiểm AI trước, đọc hết Slack rồi mới gọi AI (`--max-minutes` chỉ cho phần Slack); file chấm ở `<dataDir>/catchup-trial/`, không `--out`, không tự xoá, có `--delete`, không chứa chữ tin gốc; dạng link tin gốc chưa đối chiếu tài liệu; dấu vân gateway qua cờ `--gateway`, key của app; tin nhắc tên = tag + tên Slack + `--call-name`; thêm danh sách việc chờ tôi bị gộp sang nhóm khác; chỉ bỏ ý trùng hẳn; gộp một lần, trần 150 000 ký tự; `users.info` tối đa 300 người; màn hình in đường dẫn thư mục file; ADR-0063 Accepted.
+- 170b: một context `catchup` cho cả kết nối Slack và tạo memo; scope thừa (kể cả scope nền) thì dừng; ADR-0070 giữ Proposed tới khi user duyệt.
+- 171b: khoá gateway so dấu vân 8 hex (giá trị trang Cài đặt AI hiện); lỗi `rate_limited` của gateway dừng cả channel; cỡ phần 40 000 ký tự tạm; ADR-0071 (khoá gateway) giữ Proposed, nên duyệt trước khi 172b chạy trên dữ liệu Slack thật.
+- 172b: lệnh riêng `slack-memo-trial`; kiểm AI trước, đọc hết Slack rồi mới gọi AI (`--max-minutes` chỉ cho phần Slack); file chấm ở `<dataDir>/catchup-trial/`, không `--out`, không tự xoá, có `--delete`, không chứa chữ tin gốc; dạng link tin gốc chưa đối chiếu tài liệu; dấu vân gateway qua cờ `--gateway`, key của app; tin nhắc tên = tag + tên Slack + `--call-name`; thêm danh sách việc chờ tôi bị gộp sang nhóm khác; chỉ bỏ ý trùng hẳn; gộp một lần, trần 150 000 ký tự; `users.info` tối đa 300 người; màn hình in đường dẫn thư mục file; ADR-0072 Accepted.
 
 ## Việc user phải làm tay
 - Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.

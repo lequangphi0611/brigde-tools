@@ -1,10 +1,10 @@
-# 147 — Gộp memo và lệnh chấm thử (147b)
+# 172 — Gộp memo và lệnh chấm thử (172b)
 
 - Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (tạo memo) + CLI tool
 - Cần UI: không
-- Phần: 147b (trọn story 147, có lệnh, không có giao diện; lộ trình `docs/product/tools/slack-catchup/roadmap.md`)
+- Phần: 172b (trọn story 172, có lệnh, không có giao diện; lộ trình `docs/product/tools/slack-catchup/roadmap.md`)
 
 ## User story
 Là admin chuẩn bị dùng Slack Catchup, tôi muốn chạy trọn hướng B (đọc Slack, AI tóm từng channel, AI gộp memo) trên một kỳ nghỉ đã qua và nhận file để so **memo gộp** với **danh sách ý** trên cùng dữ liệu, để quyết ở điểm dừng 2 là giữ bước gộp, bỏ nó (hướng A) hay dừng tool, mà màn hình lệnh không lộ nội dung Slack.
@@ -13,7 +13,7 @@ Là admin chuẩn bị dùng Slack Catchup, tôi muốn chạy trọn hướng B
 1. Trên máy chạy app (có Kho bí mật AI với key của app), người chạy lấy dấu vân gateway ở trang Cài đặt AI (hoặc `pnpm -s ai-check`) và kiểm gateway đó được nhận nội dung Slack.
 2. Chạy `pnpm -s slack-memo-trial --from … --to … --channel … --gateway <8 hex> [--call-name …]`.
 3. Lệnh kiểm credential và khoá gateway **trước khi** hỏi token; rồi hỏi domain và token (không hiện chữ), kiểm scope, workspace, channel như `slack-check`.
-4. Lệnh đọc Slack, tra tên người viết (`users.info`), AI tóm từng channel (146), AI gộp memo, code tìm ý bị rơi và tin nhắc tên.
+4. Lệnh đọc Slack, tra tên người viết (`users.info`), AI tóm từng channel (171), AI gộp memo, code tìm ý bị rơi và tin nhắc tên.
 5. Màn hình chỉ in số đếm; ba file `memo.md`, `points.md`, `scoring.md` nằm ở `<dataDir>/catchup-trial/<giờ UTC>/`. Người chạy chấm theo `scoring.md`, báo lại số đếm, rồi `pnpm -s slack-memo-trial --delete`.
 
 ## Acceptance criteria
@@ -23,7 +23,7 @@ Scenario: AC-1 Đọc một channel thành bản ghi
   Given channel đã qua kiểm chọn channel, cửa sổ đọc (khoảng ngày + đọc lùi)
   When đọc
   Then history của (readStart, rangeEnd), rồi trả lời trong khoảng ngày của thread trong khoảng và thread cũ có trả lời mới, tối đa --max-threads thread
-  And dựng bản ghi bằng buildChannelTranscript (146); đếm thread không đọc trả lời, thread cũ, số ngày cần đọc lùi, số lời gọi
+  And dựng bản ghi bằng buildChannelTranscript (171); đếm thread không đọc trả lời, thread cũ, số ngày cần đọc lùi, số lời gọi
   And lỗi Slack hay hết hạn: trả lỗi kèm số lời gọi, không ném
 
 Scenario: AC-2 Tên người viết qua users.info
@@ -108,27 +108,27 @@ Scenario: AC-12 Runtime ở composition root
 Đường dẫn `…` = `apps/app/src/tools/slack-catchup/contexts/catchup` (AC-1–AC-8) hoặc `apps/app/src/tools/slack-catchup/cli/slack-memo-trial` (AC-9–AC-11); `tools/…` nằm dưới `apps/app/src/`.
 
 ## Hợp đồng API
-Story này **không có route HTTP**. Hợp đồng nội bộ cho 151 (chạy nền) và story `f`:
+Story này **không có route HTTP**. Hợp đồng nội bộ cho 176 (chạy nền) và story `f`:
 
 - **Đọc channel**: `readChannelTranscript(reader: SlackChannelReader, token, channelId, window, maxThreads?)` → `ReadResult<ChannelTranscriptRead> & { calls }`; `ChannelTranscriptRead { transcript, threadsRead, threadsSkipped, oldThreads, lookbackNeededDays, latestReplyMissing, historyCalls, repliesCalls }`.
 - **Tên người**: port `SlackGateway.userInfo(token, userId, opts)` → `SlackResult<{ id, name | null }>`; `lookupPeople(gateway, budget, token, userIds)` → `{ people: Map<mã, tên>, missing, calls, stopped }`.
-- **Gộp**: `new MergeMemo(ai).run({ channels: [{ label, summary | null, transcript | null }], reader, window, signal?, stopReason? })` → `CatchupMemo { status: done | skipped | too_large | failed | stopped, reason, items: [{ group, text, pointCodes }], points, droppedPoints, waitingMoved, duplicates, invalidCodes, droppedItems, mentions: [{ channel, code, kind: tag | name, covered }], aiCalls, model }`. 151 lưu `CatchupMemo` và `ChannelSummary` của từng channel (không lưu bản ghi).
-- **Link tin gốc**: `slackMessageLink(workspaceUrl, channelId, ts, threadTs | null)` → `string | null` (152 dùng).
-- **Mã lỗi cho web** (story `f`): chưa có; 151b định nghĩa khi có route. Trạng thái memo và lý do (`CatchupAiFailureReason`) là đầu vào của các mã đó.
+- **Gộp**: `new MergeMemo(ai).run({ channels: [{ label, summary | null, transcript | null }], reader, window, signal?, stopReason? })` → `CatchupMemo { status: done | skipped | too_large | failed | stopped, reason, items: [{ group, text, pointCodes }], points, droppedPoints, waitingMoved, duplicates, invalidCodes, droppedItems, mentions: [{ channel, code, kind: tag | name, covered }], aiCalls, model }`. 176 lưu `CatchupMemo` và `ChannelSummary` của từng channel (không lưu bản ghi).
+- **Link tin gốc**: `slackMessageLink(workspaceUrl, channelId, ts, threadTs | null)` → `string | null` (177 dùng).
+- **Mã lỗi cho web** (story `f`): chưa có; 176b định nghĩa khi có route. Trạng thái memo và lý do (`CatchupAiFailureReason`) là đầu vào của các mã đó.
 
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Memo gộp (`CatchupMemo`), Mục của memo (`MemoItem`), Mã ý có tiền tố channel (`ch1-p3`), Ý bị rơi, Việc chờ tôi bị gộp sang nhóm khác (`waitingMoved`), Tin nhắc tên (`ReaderMention`), Link tin gốc (`slackMessageLink`), Lệnh chấm thử (`slack-memo-trial`).
 - Context `catchup`: domain `memo-merge.ts`, `reader-mentions.ts`, `slack-message-link.ts`; application `read-channel-transcript.ts`, `lookup-people.ts`, `merge-memo.ts`. Không bảng, không event, không migration.
 - Port `SlackGateway` thêm `userInfo` (chỉ đọc; method `users.info` đã có trong `SLACK_READ_METHODS`).
 - Composition root: `catchupAiPreflight`, `openSlackMemoTrialRuntime`, `slackMemoTrialRuntime`.
-- ADR-0063 Accepted (bước 3 và 4 thêm vào, không đổi hướng). ADR-0062 giữ Proposed.
+- ADR-0072 Accepted (bước 3 và 4 thêm vào, không đổi hướng). ADR-0071 giữ Proposed.
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 Lệnh riêng `slack-memo-trial`**, không gộp vào `slack-check`: lệnh này cần app.db, Kho bí mật AI và gọi AI; `slack-check` giữ nguyên là lệnh chỉ đo Slack.
-- **D-2 Kiểm AI trước khi đọc Slack, đọc hết Slack rồi mới gọi AI**: khoá gateway lệch thì không tốn lời gọi Slack nào; `--max-minutes` chỉ là trần phần đọc Slack, mỗi lần gọi AI có hạn riêng 180 giây (146).
-- **D-3 File chấm ở `<dataDir>/catchup-trial/<giờ UTC>/`**, không có `--out`, không tự xoá; `--delete` xoá cả thư mục. File không có chữ tin gốc, chỉ mã tin kèm link về Slack, giờ và tên người viết (câu hỏi mở 147 của lộ trình).
+- **D-2 Kiểm AI trước khi đọc Slack, đọc hết Slack rồi mới gọi AI**: khoá gateway lệch thì không tốn lời gọi Slack nào; `--max-minutes` chỉ là trần phần đọc Slack, mỗi lần gọi AI có hạn riêng 180 giây (171).
+- **D-3 File chấm ở `<dataDir>/catchup-trial/<giờ UTC>/`**, không có `--out`, không tự xoá; `--delete` xoá cả thư mục. File không có chữ tin gốc, chỉ mã tin kèm link về Slack, giờ và tên người viết (câu hỏi mở 172 của lộ trình).
 - **D-4 Dạng link tin gốc** lấy theo link Slack thường thấy, **chưa đối chiếu tài liệu gốc** (mạng chặn slack.com): user kiểm ở câu 6 của phiếu chấm.
-- **D-5 Dấu vân gateway qua cờ `--gateway` mỗi lần chạy**: người chạy tự xác nhận (148 sẽ lưu xác nhận của admin); credential là key của app (cách của `translate-parity`), chưa theo người dùng.
+- **D-5 Dấu vân gateway qua cờ `--gateway` mỗi lần chạy**: người chạy tự xác nhận (173 sẽ lưu xác nhận của admin); credential là key của app (cách của `translate-parity`), chưa theo người dùng.
 - **D-6 Tin nhắc tên**: tag, tên Slack (từ `users.info`) và cách gọi do người chạy đưa (`--call-name`); bỏ tin của chính người đọc và tin bối cảnh; không bắt `@channel`/`@here`, không bắt viết bỏ dấu.
 - **D-7 Thêm danh sách "việc đang chờ tôi bị gộp sang nhóm khác"** (ngoài câu chữ của lộ trình): ý chờ tôi chỉ nằm ở nhóm khác dễ bị đọc lướt qua, nên cũng hiện riêng như ý bị rơi để bảo vệ G2.
 - **D-8 Code chỉ bỏ ý trùng hẳn**; ý gần giống để AI gộp và dẫn đủ mã (bỏ nhầm một ý chờ tôi tệ hơn để trùng).
@@ -137,17 +137,17 @@ Story này **không có route HTTP**. Hợp đồng nội bộ cho 151 (chạy n
 - **D-11 Màn hình in đường dẫn thư mục file** (có thể chứa tên tài khoản Windows) để người chạy biết chỗ mở file; không in gì của Slack.
 
 ## Ngoài phạm vi
-- Lưu ý và memo, chạy nền, tiến độ (151); lưu xác nhận gateway của admin (148); màn hình (148f–152f).
+- Lưu ý và memo, chạy nền, tiến độ (176); lưu xác nhận gateway của admin (173); màn hình (173f–177f).
 - `chat.getPermalink` (link do code dựng), chia nhiều lần gộp khi quá lớn, hỏi lại ở bước gộp.
 
 ## Kết quả đo (user chạy ở mục 4 của chiến dịch, ghi số đếm)
-- [ ] `slack-check` (145) ở hai workspace: REACH (cả Task Scheduler), SCOPES, số tin, thread, `lookbackNeededDays`, RATE.
+- [ ] `slack-check` (170) ở hai workspace: REACH (cả Task Scheduler), SCOPES, số tin, thread, `lookbackNeededDays`, RATE.
 - [ ] `slack-memo-trial` ở hai workspace: số lần gọi AI, thời gian, số ý, số ý rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên chưa có ý, `chunks`, `retries`, `threadsUnjudged`.
 - [ ] Phiếu chấm (scoring.md): câu 1–6.
 
 ## Câu hỏi mở
 - [ ] (điểm dừng 2) Giữ bước gộp, bỏ nó (hướng A), hay dừng tool; ngưỡng G1–G3 có giữ không.
-- [ ] (đo) Cỡ phần 40 000 ký tự, trần gộp 150 000 ký tự có hợp model thật của gateway không; gateway có trả `rate_limited` tạm thời không (146 đang coi là lỗi dừng).
+- [ ] (đo) Cỡ phần 40 000 ký tự, trần gộp 150 000 ký tự có hợp model thật của gateway không; gateway có trả `rate_limited` tạm thời không (171 đang coi là lỗi dừng).
 - [ ] Dạng link tin gốc mở đúng tin không (D-4).
 
 ## Kế hoạch implement
@@ -155,7 +155,7 @@ Story này **không có route HTTP**. Hợp đồng nội bộ cho 151 (chạy n
 2. Domain: `memo-merge.ts`, `reader-mentions.ts`, `slack-message-link.ts` (+ test).
 3. Application: `read-channel-transcript.ts`, `lookup-people.ts`, `merge-memo.ts` (+ test).
 4. CLI `cli/slack-memo-trial/` (đối số, runtime, file chấm, lệnh) + script `slack-memo-trial`; composition root `slackMemoTrialRuntime` (+ wiring test).
-5. Docs: hướng dẫn tool, context, thuật ngữ, ADR-0063 Accepted, lộ trình.
+5. Docs: hướng dẫn tool, context, thuật ngữ, ADR-0072 Accepted, lộ trình.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -165,6 +165,6 @@ Story này **không có route HTTP**. Hợp đồng nội bộ cho 151 (chạy n
 | 3 Khoá hành vi | 2026-12-23 | Bỏ qua: không có e2e (lệnh, không UI), mọi AC khoá bằng unit |
 | 4 Implement | 2026-12-23 | Orchestrator tự làm theo `.claude/agents/implementer.md` (TDD) |
 | 5 Verify | 2026-12-23 | Phiên duet không cài package (coordinator dặn): chạy test thuần của tool và `architecture.test.ts` bằng Node với vitest tự viết ngoài repo, typecheck bằng `tsc` toàn cục (lọc lỗi do thiếu kiểu node_modules); CI của PR #47 chạy đủ |
-| 6 Review | 2026-12-23 | Xem dòng review trong commit đóng 147b |
+| 6 Review | 2026-12-23 | Xem dòng review trong commit đóng 172b |
 | 6b Có gì mới | 2026-12-23 | Không có note (lệnh chấm thử cho admin, người dùng app chưa thấy gì); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` |
-| 7 PR | 2026-12-23 | Chung PR #47 (chiến dịch slack-catchup); ADR-0063 Accepted (orchestrator tự đặt, không đổi hướng); ADR-0062 giữ Proposed |
+| 7 PR | 2026-12-23 | Chung PR #47 (chiến dịch slack-catchup); ADR-0072 Accepted (orchestrator tự đặt, không đổi hướng); ADR-0071 giữ Proposed |

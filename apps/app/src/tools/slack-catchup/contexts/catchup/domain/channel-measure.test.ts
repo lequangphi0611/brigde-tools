@@ -8,7 +8,7 @@ const window: VnDateWindow = { rangeStart: start, rangeEnd: start + 7 * DAY, rea
 const ts = (s: number): string => `${s}.000100`;
 const msg = (t: number, extra: Partial<MeasurableMessage> = {}): MeasurableMessage => ({ ts: ts(t), threadTs: null, replyCount: 0, latestReply: null, ...extra });
 
-describe("số đo một channel (145 AC-10)", () => {
+describe("số đo một channel (170 AC-10)", () => {
   it("đếm tin gốc trong khoảng, thread trong khoảng, thread cũ có trả lời mới", () => {
     const messages: MeasurableMessage[] = [
       msg(start + 10),

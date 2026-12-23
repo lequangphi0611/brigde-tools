@@ -759,7 +759,7 @@ describe("script package.json gốc (AC-7)", () => {
   });
 });
 
-describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)", () => {
+describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)", () => {
   const TOOL = "tools/slack-catchup";
   const PORT = `${TOOL}/shared/ports/slack-gateway.port.ts`;
   const TRANSPORT = `${TOOL}/contexts/catchup/infrastructure/slack-http/slack-web-api.ts`;
@@ -804,7 +804,7 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)",
 
   const AI_PORT = `${TOOL}/contexts/catchup/application/catchup-ai.port.ts`;
 
-  it("L19 (146) CatchupAi chỉ khai báo ở application của catchup; lớp cài nó (không phải test) chỉ là ScriptedCatchupAi; adapter thật là catchupAiOf ở composition-root.ts", () => {
+  it("L19 (171) CatchupAi chỉ khai báo ở application của catchup; lớp cài nó (không phải test) chỉ là ScriptedCatchupAi; adapter thật là catchupAiOf ở composition-root.ts", () => {
     const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+CatchupAi\b|type\s+CatchupAi\s*=|class\s+CatchupAi\b)/.test(read(p)));
     expect(declared).toEqual([AI_PORT]);
     const impls = codeFiles
@@ -818,7 +818,7 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)",
     expect(callers).toEqual(["composition-root.ts"]);
   });
 
-  it("L19 (146, ADR-0062) không có đường từ Slack Catchup sang claude CLI: tool không nhắc ClaudeCliProvider, runClaudeCli, child_process; adapter AI thật chỉ dựng AnthropicApiProvider", () => {
+  it("L19 (171, ADR-0071) không có đường từ Slack Catchup sang claude CLI: tool không nhắc ClaudeCliProvider, runClaudeCli, child_process; adapter AI thật chỉ dựng AnthropicApiProvider", () => {
     const bad = files.filter((p) => /ClaudeCliProvider|runClaudeCli|claude-cli|child_process|\bspawn\(/.test(read(p)));
     expect(bad).toEqual([]);
     const root = read("composition-root.ts");

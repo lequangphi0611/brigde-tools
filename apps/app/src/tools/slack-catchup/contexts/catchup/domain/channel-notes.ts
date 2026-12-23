@@ -1,7 +1,7 @@
 import type { SummaryChunk } from "./summary-chunks.ts";
 
 /**
- * Ý của một channel (146, ADR-0063): đầu ra của bước tóm từng channel. AI trả các ý, mỗi ý có nhóm, chữ và mã tin gốc, kèm phán quyết
+ * Ý của một channel (171, ADR-0072): đầu ra của bước tóm từng channel. AI trả các ý, mỗi ý có nhóm, chữ và mã tin gốc, kèm phán quyết
  * cho từng thread có trong phần. Code kiểm lại (ADR-0046): mã tin phải có trong phần đã gửi, nhóm phải thuộc 5 nhóm của memo. Thuần.
  */
 export const NOTE_GROUPS = ["waiting_on_me", "decided", "deadline_scope_change", "open_issue", "fyi"] as const;

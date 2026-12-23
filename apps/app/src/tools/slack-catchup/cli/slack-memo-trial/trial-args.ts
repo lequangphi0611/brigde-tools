@@ -3,7 +3,7 @@ import { parseGatewayFingerprint, type GatewayFingerprint } from "../../contexts
 import { MAX_CALL_NAME, MAX_CALL_NAMES } from "../../contexts/catchup/domain/summary-prompt.ts";
 import { MAX_LOOKBACK_DAYS, vnDateWindow, type VnDateWindow } from "../../contexts/catchup/domain/vn-date-window.ts";
 
-/** Đối số của lệnh chấm thử `slack-memo-trial` (147). Thuần. Không có cờ nhận token, domain, key hay base URL. */
+/** Đối số của lệnh chấm thử `slack-memo-trial` (172). Thuần. Không có cờ nhận token, domain, key hay base URL. */
 export const TRIAL_USAGE = `Cách dùng:
   pnpm -s slack-memo-trial --from <YYYY-MM-DD> --to <YYYY-MM-DD> --channel <ID> [--channel <ID> …] --gateway <8 hex>
                            [--call-name <cách gọi> …] [--lookback <0-90>] [--max-threads <1-1000>] [--max-minutes <1-120>]

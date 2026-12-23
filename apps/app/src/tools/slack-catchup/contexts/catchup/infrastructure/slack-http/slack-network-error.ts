@@ -1,7 +1,7 @@
 import type { SlackUnreachableReason } from "../../../../shared/ports/slack-gateway.port.ts";
 
 /**
- * Phân loại lỗi mạng của lời gọi Slack (145). Chép từ bộ phân loại của worklog-assistant (`jira-network-error.ts`) vì tool không được
+ * Phân loại lỗi mạng của lời gọi Slack (170). Chép từ bộ phân loại của worklog-assistant (`jira-network-error.ts`) vì tool không được
  * import tool khác; thêm `reset` và `proxy`. Thuần: đọc `code`, `name` của lỗi (theo chuỗi `cause` và `errors`) và chỉ so `message` với
  * mẫu từ chối của proxy (undici: "Proxy response (403) !== 200 when HTTP Tunneling", đo ở Node 22.24); không bao giờ trả `message`.
  */

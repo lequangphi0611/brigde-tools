@@ -23,7 +23,7 @@ import { renderMemoFile, renderPointsFile, renderScoringFile, TRIAL_FILES, type 
 import type { SlackMemoTrialRuntime, SlackMemoTrialRuntimeFactory } from "./trial-runtime.ts";
 
 /**
- * Lệnh chấm thử `slack-memo-trial` (147): chạy trọn hướng B trên một kỳ nghỉ đã qua và ghi file để user so memo gộp với danh sách ý.
+ * Lệnh chấm thử `slack-memo-trial` (172): chạy trọn hướng B trên một kỳ nghỉ đã qua và ghi file để user so memo gộp với danh sách ý.
  * Màn hình chỉ in mã, số đếm, thời gian, số thứ tự channel, tên scope đã lọc và đường dẫn thư mục file (không token, domain, tên channel,
  * tên người hay nội dung tin). Thứ tự: kiểm AI (credential + khoá gateway) → hỏi domain, token → kiểm scope, workspace, channel → đọc
  * Slack → tra tên người → AI tóm từng channel → AI gộp → ghi file.

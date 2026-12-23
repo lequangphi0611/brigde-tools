@@ -1,6 +1,6 @@
 # Hướng dẫn tool: slack-catchup (Slack Catchup, tên tạm)
 
-Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (145) và lệnh chấm thử `slack-memo-trial` (147, chạy trọn tạo memo hướng B: tóm từng channel 146, gộp memo 147); chưa có màn hình (từ 148). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); chưa có màn hình (từ 173). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
 
 ## Tool làm gì
 
@@ -21,11 +21,11 @@ Người vừa nghỉ về chọn 4–5 channel Slack và khoảng ngày nghỉ,
 
 ## Thư mục code
 
-`apps/app/src/tools/slack-catchup/`: context `catchup` (`contexts/catchup/{domain,application,infrastructure/slack-http}`), port `shared/ports/slack-gateway.port.ts`, fake `test-harness/fake-slack-gateway.ts`, lệnh `cli/slack-check/`, `cli/slack-memo-trial/`; tóm channel (146): `contexts/catchup/domain/{channel-transcript,summary-chunks,summary-prompt,channel-notes,gateway-lock}.ts`, `contexts/catchup/application/{catchup-ai.port,summarize-channel}.ts`, fake `test-harness/scripted-catchup-ai.ts`, adapter AI `catchupAiOf` / `buildRealCatchupAi` ở `apps/app/src/composition-root.ts`; gộp memo (147): `contexts/catchup/domain/{memo-merge,reader-mentions,slack-message-link}.ts`, `contexts/catchup/application/{read-channel-transcript,lookup-people,merge-memo}.ts`, runtime lệnh chấm thử `slackMemoTrialRuntime` ở composition root. Context: `docs/domain/bounded-contexts/catchup.md`. Quyết định: ADR-0061 (kết nối Slack chỉ đọc), ADR-0062 (khoá gateway), ADR-0063 (tạo memo hai bước có đối chiếu).
+`apps/app/src/tools/slack-catchup/`: context `catchup` (`contexts/catchup/{domain,application,infrastructure/slack-http}`), port `shared/ports/slack-gateway.port.ts`, fake `test-harness/fake-slack-gateway.ts`, lệnh `cli/slack-check/`, `cli/slack-memo-trial/`; tóm channel (171): `contexts/catchup/domain/{channel-transcript,summary-chunks,summary-prompt,channel-notes,gateway-lock}.ts`, `contexts/catchup/application/{catchup-ai.port,summarize-channel}.ts`, fake `test-harness/scripted-catchup-ai.ts`, adapter AI `catchupAiOf` / `buildRealCatchupAi` ở `apps/app/src/composition-root.ts`; gộp memo (172): `contexts/catchup/domain/{memo-merge,reader-mentions,slack-message-link}.ts`, `contexts/catchup/application/{read-channel-transcript,lookup-people,merge-memo}.ts`, runtime lệnh chấm thử `slackMemoTrialRuntime` ở composition root. Context: `docs/domain/bounded-contexts/catchup.md`. Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu).
 
 ## Lệnh riêng
 
-### `slack-check` (145): đo Slack trên máy công ty
+### `slack-check` (170): đo Slack trên máy công ty
 
 Chỉ đọc, không lưu gì, không ghi file. Màn hình chỉ có mã, số đếm, thời gian, tên scope và số thứ tự channel (`ch1`…`ch5`); có thể dán lại cho orchestrator.
 
@@ -62,9 +62,9 @@ Get-Content $out
 Unregister-ScheduledTask -TaskName 'bridge-tools-slack-reach' -Confirm:$false
 ```
 
-Proxy công ty giải mã TLS sẽ thấy token đi qua (ADR-0061): hỏi bộ phận mạng nếu máy dùng proxy kiểu này.
+Proxy công ty giải mã TLS sẽ thấy token đi qua (ADR-0070): hỏi bộ phận mạng nếu máy dùng proxy kiểu này.
 
-### `slack-memo-trial` (147): chấm thử memo trên máy công ty
+### `slack-memo-trial` (172): chấm thử memo trên máy công ty
 
 Chạy trọn hướng B trên một kỳ nghỉ đã qua rồi ghi file để so **memo gộp** với **danh sách ý** trên cùng dữ liệu (cách chấm, điểm dừng 2: lộ trình). Chạy trên máy cài app, ở thư mục bản cài, cùng tài khoản chạy app (lệnh mở `app.db` chỉ đọc và dùng key của app trong Kho bí mật AI).
 
@@ -84,7 +84,7 @@ pnpm -s slack-memo-trial --delete
 | `SCOPES …`, `WORKSPACE status=match`, `CHANNELS selected=… private=…`, `STOP …` | Như `slack-check` |
 | `READ ch<n> status=ok messages=… threads=… truncated=… threadsSkipped=… oldThreads=… lookbackNeededDays=… lookbackDays=… calls=… ms=…` | Đọc Slack thành bản ghi; `threadsSkipped` > 0 thì tăng `--max-threads` |
 | `PEOPLE named=… missing=… calls=… stopped=…` / `RATE …` | Tra tên người viết bằng `users.info`; giới hạn tần suất của Slack |
-| `SUMMARY ch<n> status=<done\|partial\|stopped\|not_run> stopReason=… points=… chunks=… chunksFailed=… chunksNotRun=… aiCalls=… retries=… threadsUnjudged=… messagesUnsummarized=… invalidCodes=… droppedPoints=… ms=…` | AI tóm từng channel (146); `stopReason` khác `none` là lỗi dừng (khoá gateway, key, gateway giới hạn) |
+| `SUMMARY ch<n> status=<done\|partial\|stopped\|not_run> stopReason=… points=… chunks=… chunksFailed=… chunksNotRun=… aiCalls=… retries=… threadsUnjudged=… messagesUnsummarized=… invalidCodes=… droppedPoints=… ms=…` | AI tóm từng channel (171); `stopReason` khác `none` là lỗi dừng (khoá gateway, key, gateway giới hạn) |
 | `MERGE status=<done\|skipped\|too_large\|failed\|stopped> reason=… items=… points=… dropped=… waitingMoved=… duplicates=… invalidCodes=… droppedItems=… mentions=… mentionsUncovered=… aiCalls=… ms=…` | AI gộp memo; `dropped` = ý bị rơi, `waitingMoved` = việc chờ tôi bị gộp sang nhóm khác, `mentionsUncovered` = tin nhắc tên chưa có ý nào |
 | `FILES count=3 out=<thư mục>` | Ba file chấm: `memo.md`, `points.md`, `scoring.md` |
 | `OK channels=… aiCalls=… points=… dropped=… waitingMoved=… mentionsUncovered=… model=… ms=…` / `PARTIAL … stopReason=…` / `ABORTED` | Kết quả cả lệnh |
@@ -95,4 +95,4 @@ Máy cần proxy để ra Slack: đặt `NODE_USE_ENV_PROXY=1` cùng `HTTPS_PROX
 
 ## Tìm spec của tool
 
-Story 145–153 (hậu tố `b` backend, `f` giao diện) trong lộ trình ở trên; spec ở `docs/features/NNN-slug/spec.md` có dòng `Tool: slack-catchup`.
+Story 170–178 (hậu tố `b` backend, `f` giao diện) trong lộ trình ở trên; spec ở `docs/features/NNN-slug/spec.md` có dòng `Tool: slack-catchup`.

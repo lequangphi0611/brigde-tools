@@ -1,8 +1,8 @@
 /**
- * Link tới tin gốc (147, lệnh chấm thử; 152 dùng lại). Thuần. Code dựng link từ địa chỉ workspace đã khớp domain được phép, mã channel
+ * Link tới tin gốc (172, lệnh chấm thử; 177 dùng lại). Thuần. Code dựng link từ địa chỉ workspace đã khớp domain được phép, mã channel
  * và `ts` của tin; không bao giờ lấy link do AI viết. Dạng `https://<workspace>.slack.com/archives/<channel>/p<ts bỏ dấu chấm>`, trả lời
  * trong thread thêm `?thread_ts=<ts tin gốc>&cid=<channel>`. Dạng này lấy theo link Slack thường thấy, chưa đối chiếu tài liệu gốc:
- * user kiểm khi chấm 147.
+ * user kiểm khi chấm 172.
  */
 const CHANNEL_ID = /^[CG][A-Z0-9]{2,20}$/;
 const SLACK_TS = /^\d{1,12}\.\d{1,9}$/;

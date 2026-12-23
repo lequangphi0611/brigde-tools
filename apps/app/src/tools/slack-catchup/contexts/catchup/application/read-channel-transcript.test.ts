@@ -26,7 +26,7 @@ function setup(roots: FakeSlackRoot[]) {
   return { fake, reader: new SlackChannelReader(fake, budget) };
 }
 
-describe("đọc channel thành bản ghi (147 AC-1)", () => {
+describe("đọc channel thành bản ghi (172 AC-1)", () => {
   it("history của cửa sổ đọc, trả lời của thread trong khoảng và thread cũ có trả lời mới; số đếm và số lời gọi", async () => {
     const { fake, reader } = setup([
       { ts: ts(S + 10), text: "lẻ", userId: "U0A" },

@@ -1,5 +1,5 @@
 /**
- * Khoá gateway (146, ADR-0062): nội dung Slack chỉ đi tới gateway AI mà admin đã xác nhận. Thuần: so dấu vân base URL đã xác nhận với
+ * Khoá gateway (171, ADR-0071): nội dung Slack chỉ đi tới gateway AI mà admin đã xác nhận. Thuần: so dấu vân base URL đã xác nhận với
  * dấu vân base URL của chính credential sắp dùng. Dấu vân = 8 hex đầu sha256 của base URL đã chuẩn hoá, đúng giá trị trang Cài đặt AI
  * và `ai-check` đang hiện (067), nên admin đối chiếu được bằng mắt. Composition root tính dấu vân; tool chỉ so.
  */

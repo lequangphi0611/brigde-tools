@@ -1,5 +1,5 @@
 /**
- * Cửa sổ đọc (145): khoảng ngày nghỉ theo giờ Việt Nam (UTC+7 cố định) đổi sang mốc giây của Slack, cộng số ngày đọc lùi để bắt thread
+ * Cửa sổ đọc (170): khoảng ngày nghỉ theo giờ Việt Nam (UTC+7 cố định) đổi sang mốc giây của Slack, cộng số ngày đọc lùi để bắt thread
  * bắt đầu trước kỳ nghỉ mà có trả lời mới. Thuần: không đọc đồng hồ.
  */
 export const MAX_RANGE_DAYS = 60;

@@ -6,7 +6,7 @@ import type { SlackChannelReader } from "./slack-channel-reader.ts";
 import type { ReadResult } from "./slack-retry.ts";
 
 /**
- * Đọc một channel đã chọn thành bản ghi (147; 151 dùng lại): history của cửa sổ đọc (đọc lùi), rồi trả lời của các thread trong khoảng
+ * Đọc một channel đã chọn thành bản ghi (172; 176 dùng lại): history của cửa sổ đọc (đọc lùi), rồi trả lời của các thread trong khoảng
  * ngày và thread cũ có trả lời mới (`classifyHistory`), tối đa `maxThreads` thread, rồi `buildChannelTranscript`. Người gọi chỉ đưa
  * channel đã qua `selectChannels`. Không lưu, không log.
  */

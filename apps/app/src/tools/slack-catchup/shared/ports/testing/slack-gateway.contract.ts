@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SlackGateway, SlackUserToken } from "../slack-gateway.port.ts";
 import { FakeSlackGateway, type FakeSlackWorkspace } from "../../../test-harness/fake-slack-gateway.ts";
 
-/** Dữ liệu Slack chung cho contract test (145). */
+/** Dữ liệu Slack chung cho contract test (170). */
 export const CONTRACT_TOKEN = "xoxp-contract-0000000001" as SlackUserToken;
 export function contractWorkspace(): FakeSlackWorkspace {
   return {
@@ -20,7 +20,7 @@ export function contractWorkspace(): FakeSlackWorkspace {
 }
 
 /**
- * Contract chung của `SlackGateway` (145): chạy cho `FakeSlackGateway` và `HttpSlackGateway` (qua `fetch` giả mô phỏng Slack). `make`
+ * Contract chung của `SlackGateway` (170): chạy cho `FakeSlackGateway` và `HttpSlackGateway` (qua `fetch` giả mô phỏng Slack). `make`
  * nhận một `FakeSlackGateway` chứa dữ liệu và trả gateway cần kiểm (fake thì trả chính nó).
  */
 export function slackGatewayContract(name: string, make: (fake: FakeSlackGateway) => SlackGateway): void {
@@ -98,7 +98,7 @@ export function slackGatewayContract(name: string, make: (fake: FakeSlackGateway
       expect(r.value.items[1]?.threadTs).toBe("200.000100");
     });
 
-    it("userInfo trả tên hiển thị; người không tên → null; mã không có → user_not_found (147)", async () => {
+    it("userInfo trả tên hiển thị; người không tên → null; mã không có → user_not_found (172)", async () => {
       const { gw } = setup();
       expect(await gw.userInfo(CONTRACT_TOKEN, "U02", opts)).toEqual({ ok: true, value: { id: "U02", name: "Lan" } });
       expect(await gw.userInfo(CONTRACT_TOKEN, "U03", opts)).toEqual({ ok: true, value: { id: "U03", name: null } });

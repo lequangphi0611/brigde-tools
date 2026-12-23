@@ -1,7 +1,7 @@
 import type { CatchupReader } from "./summary-prompt.ts";
 
 /**
- * Tin nhắc tên người đọc (147, vision mục 4 và 9): do **code** lọc, không phụ thuộc AI, luôn hiện đủ trong memo. Thuần.
+ * Tin nhắc tên người đọc (172, vision mục 4 và 9): do **code** lọc, không phụ thuộc AI, luôn hiện đủ trong memo. Thuần.
  * Nhắc tên = tin trong kỳ nghỉ (không tính tin bối cảnh trước kỳ nghỉ), không phải của chính người đọc, có gắn `<@mã Slack>` của người
  * đọc, hoặc có tên hay một cách gọi của người đọc đứng riêng thành từ (không phân biệt hoa thường). Không bắt được lời gọi viết khác
  * (vd. bỏ dấu) hay `@channel`/`@here`.

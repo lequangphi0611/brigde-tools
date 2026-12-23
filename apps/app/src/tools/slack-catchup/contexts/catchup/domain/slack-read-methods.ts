@@ -1,5 +1,5 @@
 /**
- * Method đọc Slack (145, ADR-0061): danh sách cố định các method Web API mà tool được gọi. Lớp vận chuyển chặn mọi method khác
+ * Method đọc Slack (170, ADR-0070): danh sách cố định các method Web API mà tool được gọi. Lớp vận chuyển chặn mọi method khác
  * trước khi gửi request. `chat.getPermalink` chỉ lấy link, không gửi tin. Thêm method mới phải sửa danh sách này và test giữ nó.
  */
 export const SLACK_READ_METHODS = [

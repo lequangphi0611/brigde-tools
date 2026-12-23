@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isSlackChannelId, selectChannels } from "./channel-selection.ts";
 
-describe("chọn channel (145 AC-8)", () => {
+describe("chọn channel (170 AC-8)", () => {
   const available = [{ id: "C01AAAAAAA" }, { id: "G01BBBBBBB" }, { id: "C01CCCCCCC" }];
 
   it("giữ thứ tự người chạy đưa", () => {

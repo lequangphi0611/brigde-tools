@@ -1,5 +1,5 @@
 /**
- * Domain Slack được phép và kiểm workspace của token (145, ADR-0061). Người dùng gõ "tencongty" hoặc "tencongty.slack.com"; host trong
+ * Domain Slack được phép và kiểm workspace của token (170, ADR-0070). Người dùng gõ "tencongty" hoặc "tencongty.slack.com"; host trong
  * `url` của `auth.test` phải đúng bằng `<domain>.slack.com`, không nhận host gần giống. Kết quả lệch chỉ nói dạng host, không nói tên.
  */
 declare const allowedDomainBrand: unique symbol;

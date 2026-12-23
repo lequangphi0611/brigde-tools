@@ -5,7 +5,7 @@ import { buildRealCatchupAi, CATCHUP_AI_PROVIDER_OPTIONS, CATCHUP_AI_TIMEOUT_MS,
 import { baseUrlFingerprint } from "./contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
 import { fakeMessagesFetch, messageResponse } from "./tools/translator/test-harness/fake-messages-fetch.ts";
 
-// 146 AC-8, AC-9 (ADR-0062): adapter `CatchupAi` ở composition root: khoá gateway theo dấu vân base URL của chính credential dùng để gọi,
+// 171 AC-8, AC-9 (ADR-0071): adapter `CatchupAi` ở composition root: khoá gateway theo dấu vân base URL của chính credential dùng để gọi,
 // chỉ provider `anthropic-api`. Không mạng, không AI thật.
 
 const URL_A = "https://litellm.corp-test.local";
@@ -15,7 +15,7 @@ const REQUEST = { systemPrompt: "sys", content: "{\"messages\":[]}", outputSchem
 const ready = (cred = CRED): (() => CatchupCredential) => () => ({ ok: true, credential: cred });
 const confirmedA = (): string => baseUrlFingerprint(URL_A);
 
-describe("146 catchupAiOf: khoá gateway", () => {
+describe("171 catchupAiOf: khoá gateway", () => {
   it("dấu vân khớp: một lần gọi provider bằng đúng credential đó, hạn CATCHUP_AI_TIMEOUT_MS; trả output + model", async () => {
     const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: { points: [], threads: [] }, model: "claude-mai" }] });
     const ai = catchupAiOf({ credential: ready(), confirmedGateway: confirmedA, provider });
@@ -84,7 +84,7 @@ describe("146 catchupAiOf: khoá gateway", () => {
   });
 });
 
-describe("146 buildRealCatchupAi: chỉ provider anthropic-api", () => {
+describe("171 buildRealCatchupAi: chỉ provider anthropic-api", () => {
   it("tuỳ chọn của Slack Catchup: 180 giây, trần output mặc định của provider", () => {
     expect(CATCHUP_AI_PROVIDER_OPTIONS).toEqual({ defaultTimeoutMs: 180_000, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS });
     expect(CATCHUP_AI_TIMEOUT_MS).toBe(180_000);

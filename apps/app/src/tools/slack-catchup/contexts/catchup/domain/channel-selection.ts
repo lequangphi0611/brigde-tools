@@ -1,5 +1,5 @@
 /**
- * Chọn channel (145, ADR-0061): người chạy đưa 1–5 channel ID; code chỉ nhận ID nằm trong danh sách channel của chính token
+ * Chọn channel (170, ADR-0070): người chạy đưa 1–5 channel ID; code chỉ nhận ID nằm trong danh sách channel của chính token
  * (`users.conversations`). Mọi lần đọc tin chỉ mang channel đã qua bước này.
  */
 export const MAX_SELECTED_CHANNELS = 5;

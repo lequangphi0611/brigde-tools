@@ -1,23 +1,23 @@
-# ADR-0063: Tạo memo hai bước có đối chiếu
+# ADR-0072: Tạo memo hai bước có đối chiếu
 
-- Trạng thái: Accepted (2026-12-23, orchestrator đặt khi 147 xong, không đổi hướng; điểm dừng 2 có thể bỏ bước gộp, xem Hệ quả)
+- Trạng thái: Accepted (2026-12-23, orchestrator đặt khi 172 xong, không đổi hướng; điểm dừng 2 có thể bỏ bước gộp, xem Hệ quả)
 - Ngày: 2026-12-23
-- Story: 146 (`docs/features/146-channel-summary/spec.md`), 147 (`docs/features/147-memo-merge-trial/spec.md`)
-- Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 9 (hướng B, user chọn); ADR-0046 (AI trả dữ liệu có cấu trúc, code kiểm); ADR-0062 (khoá gateway)
+- Story: 171 (`docs/features/171-channel-summary/spec.md`), 172 (`docs/features/172-memo-merge-trial/spec.md`)
+- Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 9 (hướng B, user chọn); ADR-0046 (AI trả dữ liệu có cấu trúc, code kiểm); ADR-0071 (khoá gateway)
 
 ## Bối cảnh
 User chọn hướng B (tóm từng channel rồi AI gộp) vì ưu tiên chất lượng. Rủi ro chính là sót "việc đang chờ tôi" ở bước tóm và làm rơi ý ở bước gộp; người dùng tin memo và không đọc lại channel. Tin nhắn có thể chứa lệnh nhắm vào AI. Một channel sau kỳ nghỉ có thể dài hơn một lần gọi.
 
-## Quyết định (146: bước 1 và 2)
+## Quyết định (171: bước 1 và 2)
 1. **Bản ghi channel có mã tin ngắn** `m<n>` theo thời gian; code giữ ánh xạ mã → `ts` để dựng link tin gốc. Không lưu tin gốc.
 2. **Chia phần theo ngân sách ký tự**, thread nằm trọn một phần khi vừa; thread quá dài chia phần liên tiếp, phần sau có lại tin gốc làm bối cảnh.
 3. **AI trả ý có mã tin và phán quyết từng thread** (`has_points` / `nothing`) theo JSON Schema cố định; system prompt cố định, mọi dữ liệu (kể cả danh tính người đọc) nằm trong nội dung JSON và được nói rõ là dữ liệu.
 4. **Code kiểm**: mã tin phải thuộc phần đã gửi; nhóm thuộc 5 nhóm của memo; ý không còn mã hợp lệ bị bỏ và đếm; ý dẫn tới tin của thread thì thread là `has_points`.
 5. **Hỏi lại đúng một lần** các thread thiếu phán quyết, chỉ gửi tin của các thread đó; vẫn thiếu thì ghi vào độ phủ.
 6. **Độ phủ là số đếm**: tin, thread, tin bị cắt, phần lỗi, phần chưa chạy, thread chưa phán quyết, tin chưa tóm, mã lạ, ý bị bỏ; trạng thái `done` / `partial` / `stopped`.
-7. 147 thêm bước 3 và 4 (dưới đây); 151 lưu ý của từng channel cùng memo gộp.
+7. 172 thêm bước 3 và 4 (dưới đây); 176 lưu ý của từng channel cùng memo gộp.
 
-## Quyết định (147: bước 3 và 4)
+## Quyết định (172: bước 3 và 4)
 8. **Mã ý có tiền tố channel** (`ch1-p3`) vì `p<n>` chỉ duy nhất trong một channel. Code bỏ ý trùng hẳn trong một channel (cùng nhóm, cùng tập mã tin, cùng chữ); ý gần giống để AI gộp và dẫn đủ mã.
 9. **Một lần gọi gộp** theo JSON Schema cố định `items[{group, text, pointCodes}]`; AI chỉ thấy chữ của các ý, không thấy tin gốc; system prompt cố định, chữ của ý được nói rõ là dữ liệu. Không hỏi lại. Nội dung vượt trần (150 000 ký tự, số tạm) thì không gọi.
 10. **Code kiểm bước 3**: mã ý phải có thật (mã lạ bị bỏ và đếm); ý không mục nào dẫn là **ý bị rơi**, hiện riêng cuối memo; ý `waiting_on_me` chỉ được dẫn ở nhóm khác cũng hiện riêng. Gộp lỗi thì mọi ý là ý bị rơi.
@@ -35,5 +35,5 @@ User chọn hướng B (tóm từng channel rồi AI gộp) vì ưu tiên chất
 ## Hệ quả
 - Ý của từng channel gần như là kết quả của hướng A: nếu bước gộp làm hỏng nội dung, bỏ bước gộp là việc nhỏ (quyết ở điểm dừng 2).
 - Prompt injection vẫn có thể bóp méo chữ của một ý; link tin gốc do code dựng từ mã tin, không lấy link AI viết.
-- Cỡ phần (40 000 ký tự), trần tin (4 000 ký tự) và trần gộp (150 000 ký tự) là số tạm, chỉnh theo số đo của lệnh chấm thử `slack-memo-trial` (147) trên máy công ty.
+- Cỡ phần (40 000 ký tự), trần tin (4 000 ký tự) và trần gộp (150 000 ký tự) là số tạm, chỉnh theo số đo của lệnh chấm thử `slack-memo-trial` (172) trên máy công ty.
 - Danh sách tin nhắc tên không bắt lời gọi viết khác (vd. bỏ dấu) hay `@channel`/`@here`; dòng độ phủ và danh sách ý bị rơi bù một phần.

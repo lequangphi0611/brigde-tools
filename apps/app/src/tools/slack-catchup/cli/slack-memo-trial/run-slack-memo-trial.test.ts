@@ -11,7 +11,7 @@ import type { TtyInput } from "../slack-check/slack-check-input.ts";
 import { runSlackMemoTrialSafely } from "./run-slack-memo-trial.ts";
 import type { SlackMemoTrialRuntimeFactory, TrialAiCheck, TrialOpenResult } from "./trial-runtime.ts";
 
-// Chuỗi đánh dấu: không được xuất hiện ở stdout/stderr (147 AC-10). Tin gốc (MSG_*) cũng không được vào file chấm.
+// Chuỗi đánh dấu: không được xuất hiện ở stdout/stderr (172 AC-10). Tin gốc (MSG_*) cũng không được vào file chấm.
 const TOKEN = "xoxp-MARKERTOKEN-123456789";
 const DOMAIN = "markerdomain";
 const MSG = "MSG_ORIGINAL_TEXT";
@@ -118,7 +118,7 @@ const expectNoMarkers = (r: { out: string; err: string }): void => {
   for (const m of STDOUT_MARKERS) expect(`${r.out}\n${r.err}`).not.toContain(m);
 };
 
-describe("lệnh chấm thử slack-memo-trial (147 AC-9, AC-10, AC-11)", () => {
+describe("lệnh chấm thử slack-memo-trial (172 AC-9, AC-10, AC-11)", () => {
   it("chạy trọn: kiểm AI, scope, workspace, đọc Slack, tên người, tóm từng channel, gộp, ghi ba file; màn hình chỉ có số đếm", async () => {
     const r = await run();
     expect(r.code).toBe(0);

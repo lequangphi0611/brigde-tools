@@ -1805,29 +1805,29 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   };
 }
 
-/** Adapter Slack thật (145, ADR-0061): chỉ đọc, `fetch` của Node tới host API cố định. Hôm nay chỉ lệnh `slack-check` dùng. */
+/** Adapter Slack thật (170, ADR-0070): chỉ đọc, `fetch` của Node tới host API cố định. Hôm nay chỉ lệnh `slack-check` dùng. */
 export function buildRealSlackGateway(): SlackGateway {
   return new HttpSlackGateway();
 }
 
-/** Hạn một lần gọi AI của Slack Catchup (146): một phần tối đa `DEFAULT_CHUNK_CHARS` ký tự tin nhắn. */
+/** Hạn một lần gọi AI của Slack Catchup (171): một phần tối đa `DEFAULT_CHUNK_CHARS` ký tự tin nhắn. */
 export const CATCHUP_AI_TIMEOUT_MS = 180_000;
-/** Tuỳ chọn provider `anthropic-api` của Slack Catchup (146, ADR-0062): trần output mặc định của provider (16.384 token). */
+/** Tuỳ chọn provider `anthropic-api` của Slack Catchup (171, ADR-0071): trần output mặc định của provider (16.384 token). */
 export const CATCHUP_AI_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: CATCHUP_AI_TIMEOUT_MS, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS };
 
-/** Credential mà adapter AI của Slack Catchup dùng: của app (147, lệnh chấm thử) hoặc theo người dùng (151). Đọc lại mỗi lần gọi. */
+/** Credential mà adapter AI của Slack Catchup dùng: của app (172, lệnh chấm thử) hoặc theo người dùng (176). Đọc lại mỗi lần gọi. */
 export type CatchupCredential = { readonly ok: true; readonly credential: ResolvedAiCredential } | { readonly ok: false; readonly reason: CatchupCredentialReason };
 
 export interface CatchupAiWiring {
   credential: () => CatchupCredential;
-  /** Dấu vân gateway admin đã xác nhận (148 lưu; 147 nhận từ người chạy lệnh); `null` = chưa xác nhận. Đọc lại mỗi lần gọi. */
+  /** Dấu vân gateway admin đã xác nhận (173 lưu; 172 nhận từ người chạy lệnh); `null` = chưa xác nhận. Đọc lại mỗi lần gọi. */
   confirmedGateway: () => string | null;
   provider: AiProvider;
   timeoutMs?: number;
 }
 
 /**
- * Adapter `CatchupAi` (146, ADR-0062): mỗi lần gọi giải credential, so dấu vân base URL của CHÍNH credential đó với dấu vân đã xác nhận
+ * Adapter `CatchupAi` (171, ADR-0071): mỗi lần gọi giải credential, so dấu vân base URL của CHÍNH credential đó với dấu vân đã xác nhận
  * (`gatewayLockVerdict`), lệch hay chưa xác nhận thì trả lý do và không gọi provider; khớp thì một lần `provider.call` bằng đúng
  * credential đó. Không đường dự phòng, không retry, không log: token và nội dung chỉ đi vào provider.
  */
@@ -1865,7 +1865,7 @@ function catchupAiReasonOf(error: unknown): CatchupAiFailureReason {
 }
 
 /**
- * AI thật của Slack Catchup (146, ADR-0062): luôn `AnthropicApiProvider` qua gateway đã cấu hình, không nhận provider từ ngoài, không có
+ * AI thật của Slack Catchup (171, ADR-0071): luôn `AnthropicApiProvider` qua gateway đã cấu hình, không nhận provider từ ngoài, không có
  * nhánh `claude` CLI hay đường dự phòng. `fetch` chỉ cho test (`fetch` giả). Code ngoài composition root dựng AI của tool bằng hàm này
  * (luật L19: `catchupAiOf(` chỉ gọi trong composition-root.ts).
  */
@@ -2207,7 +2207,7 @@ export function translateParityRuntime(options: TranslateParityRuntimeOptions = 
 }
 
 /**
- * Kiểm AI trước khi lệnh chấm thử của Slack Catchup đọc Slack (147): credential dùng được và dấu vân base URL của chính credential đó
+ * Kiểm AI trước khi lệnh chấm thử của Slack Catchup đọc Slack (172): credential dùng được và dấu vân base URL của chính credential đó
  * khớp dấu vân người chạy đưa (`gatewayLockVerdict`, như `catchupAiOf`). Không gọi provider. Adapter vẫn kiểm lại trước mỗi lần gọi.
  */
 export function catchupAiPreflight(credential: CatchupCredential, confirmedGateway: string | null): TrialAiCheck {
@@ -2222,7 +2222,7 @@ export interface SlackMemoTrialRuntimeOptions extends TranslateParityRuntimeOpti
 }
 
 /**
- * Runtime của lệnh chấm thử `slack-memo-trial` (147, ADR-0062): mở `<dataDir>/app.db` có sẵn **chỉ đọc** (không migrate, khoá chủ chỉ
+ * Runtime của lệnh chấm thử `slack-memo-trial` (172, ADR-0071): mở `<dataDir>/app.db` có sẵn **chỉ đọc** (không migrate, khoá chủ chỉ
  * đọc, như `translate-parity`), credential của chủ key `app` đọc lại mỗi lần gọi; AI chỉ qua `buildRealCatchupAi` (khoá gateway,
  * `AnthropicApiProvider`); Slack qua `buildRealSlackGateway`. Không ghi gì vào DB.
  */

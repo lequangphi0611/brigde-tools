@@ -16,7 +16,7 @@ import type { SlackReadMethod } from "../../domain/slack-read-methods.ts";
 import { callSlackWebApi, type SlackFetch } from "./slack-web-api.ts";
 
 /**
- * Adapter thật của `SlackGateway` (145, ADR-0061) qua `fetch` của Node (không thêm dependency). Chỉ composition root dựng (L19).
+ * Adapter thật của `SlackGateway` (170, ADR-0070) qua `fetch` của Node (không thêm dependency). Chỉ composition root dựng (L19).
  * Đọc dạng JSON của Slack bằng zod không chặt (Slack thêm trường mới không làm hỏng); sai dạng → `bad_response`.
  */
 const optionalString = z.string().nullish();

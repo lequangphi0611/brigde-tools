@@ -1,5 +1,5 @@
 /**
- * Cổng Slack (145, ADR-0061): ACL chỉ đọc tới Slack Web API. Không có thao tác ghi: không gửi, sửa, reaction, đánh dấu đã đọc.
+ * Cổng Slack (170, ADR-0070): ACL chỉ đọc tới Slack Web API. Không có thao tác ghi: không gửi, sửa, reaction, đánh dấu đã đọc.
  * Token đi theo từng lời gọi (không giữ trong adapter). Mọi phương thức trả `SlackResult`, không ném cho lỗi của Slack hay mạng.
  * Adapter thật: `HttpSlackGateway` (chỉ composition root dựng); fake: `FakeSlackGateway` (`tools/slack-catchup/test-harness/`).
  */
@@ -57,7 +57,7 @@ export interface SlackMessage {
   readonly text: string;
 }
 
-/** Người dùng Slack theo `users.info` (147): chỉ mã và tên hiển thị (display name, rồi real name, rồi name; rỗng → `null`). */
+/** Người dùng Slack theo `users.info` (172): chỉ mã và tên hiển thị (display name, rồi real name, rồi name; rỗng → `null`). */
 export interface SlackUser {
   readonly id: string;
   readonly name: string | null;
@@ -92,6 +92,6 @@ export interface SlackGateway {
   history(token: SlackUserToken, query: SlackHistoryQuery, opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>>;
   /** `conversations.replies`, một trang (Slack luôn trả tin mở thread trong trang đầu). */
   replies(token: SlackUserToken, query: SlackRepliesQuery, opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>>;
-  /** `users.info` (147): tên hiển thị của một người để AI biết ai viết tin. Không đọc email hay hồ sơ khác. */
+  /** `users.info` (172): tên hiển thị của một người để AI biết ai viết tin. Không đọc email hay hồ sơ khác. */
   userInfo(token: SlackUserToken, userId: string, opts: SlackCallOptions): Promise<SlackResult<SlackUser>>;
 }

@@ -11,7 +11,7 @@ import { envPart, failurePart, line, yesNo } from "./slack-check-line.ts";
 import { parseSlackCheckArgv, readHiddenLine, USAGE, type Sink, type TtyInput } from "./slack-check-input.ts";
 
 /**
- * Lệnh đo Slack `slack-check` (145). Thuần theo deps để test: không đọc `process`, không ghi file, không lưu gì.
+ * Lệnh đo Slack `slack-check` (170). Thuần theo deps để test: không đọc `process`, không ghi file, không lưu gì.
  * Exit: 0 xong, 1 lỗi hoặc một phần, 2 sai cách dùng/đầu vào, 3 dừng vì kiểm bảo mật (scope, workspace, channel), 130 Ctrl+C.
  */
 export interface RunSlackCheckOptions {
@@ -168,7 +168,7 @@ function endEarly(o: RunSlackCheckOptions, r: Exclude<ReadResult<unknown>, { kin
   return 1;
 }
 
-/** `users.conversations` mọi trang (145; lệnh chấm thử 147 dùng lại). */
+/** `users.conversations` mọi trang (170; lệnh chấm thử 172 dùng lại). */
 export async function listChannels(
   gateway: SlackGateway,
   token: SlackUserToken,
@@ -249,7 +249,7 @@ async function measureChannel(
   };
 }
 
-/** Bọc lỗi ngoài dự kiến (145 AC-12): một dòng `FAIL internal`, không stack, không dữ liệu. */
+/** Bọc lỗi ngoài dự kiến (170 AC-12): một dòng `FAIL internal`, không stack, không dữ liệu. */
 export async function runSlackCheckSafely(o: RunSlackCheckOptions): Promise<number> {
   try {
     return await runSlackCheck(o);

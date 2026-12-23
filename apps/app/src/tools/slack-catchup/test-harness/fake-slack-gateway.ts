@@ -36,7 +36,7 @@ export interface FakeSlackWorkspace {
   readonly channels: readonly FakeSlackChannelData[];
   /** Số tin tối đa Slack giả trả mỗi trang (mặc định 1000). */
   readonly maxPerCall?: number;
-  /** Tên hiển thị theo mã người (147, `users.info`); mã không có → `user_not_found`; giá trị `null` = người không có tên. */
+  /** Tên hiển thị theo mã người (172, `users.info`); mã không có → `user_not_found`; giá trị `null` = người không có tên. */
   readonly users?: Readonly<Record<string, string | null>>;
 }
 
@@ -47,7 +47,7 @@ export interface FakeSlackCall {
 }
 
 /**
- * Slack giả trong bộ nhớ (145): chỉ đọc như port. Ghi lại mọi lời gọi (method, có token không, channel) để test kiểm "chỉ đọc channel
+ * Slack giả trong bộ nhớ (170): chỉ đọc như port. Ghi lại mọi lời gọi (method, có token không, channel) để test kiểm "chỉ đọc channel
  * đã chọn". Điều khiển: `unreachable`, `failNext` (xếp hàng lỗi cho các lời gọi kế tiếp, kể cả `rate_limited`).
  */
 export class FakeSlackGateway implements SlackGateway {

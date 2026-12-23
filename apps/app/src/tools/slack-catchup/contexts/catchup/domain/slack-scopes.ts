@@ -1,5 +1,5 @@
 /**
- * Scope cho phép (145, ADR-0061): đúng năm user scope chỉ đọc của manifest trong vision. Token có scope ngoài danh sách bị từ chối,
+ * Scope cho phép (170, ADR-0070): đúng năm user scope chỉ đọc của manifest trong vision. Token có scope ngoài danh sách bị từ chối,
  * kể cả scope nền Slack tự thêm (nới danh sách là quyết định bảo mật của user).
  */
 export const ALLOWED_SLACK_USER_SCOPES = ["channels:read", "groups:read", "channels:history", "groups:history", "users:read"] as const;
@@ -30,7 +30,7 @@ export function parseSlackScopeHeader(value: string | null): readonly string[] |
     .filter((s) => s !== "");
 }
 
-/** Tên scope an toàn để in ra màn hình (145 AC-3): chỉ `[a-z0-9:._-]`, dài 1–40; còn lại thành `other`. */
+/** Tên scope an toàn để in ra màn hình (170 AC-3): chỉ `[a-z0-9:._-]`, dài 1–40; còn lại thành `other`. */
 export function printableScope(scope: string): string {
   return /^[a-z0-9:._-]{1,40}$/.test(scope) ? scope : "other";
 }

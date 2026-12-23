@@ -6,7 +6,7 @@ const window: VnDateWindow = { rangeStart: 1_800_000_000, rangeEnd: 1_800_000_00
 const reader = { slackUserId: "U0READER", name: "Phi", callNames: ["anh Phi"] };
 const point = (code: string, group: MemoPoint["group"], extra: Partial<MemoPoint> = {}): MemoPoint => ({ code, channel: code.split("-")[0] ?? "ch1", group, text: `ý ${code}`, messageCodes: ["m1"], ...extra });
 
-describe("gộp memo: prompt và nội dung (147 AC-3)", () => {
+describe("gộp memo: prompt và nội dung (172 AC-3)", () => {
   it("system prompt cố định, nói rõ chữ của ý là dữ liệu; schema chỉ có items[{group,text,pointCodes}] với 5 nhóm", () => {
     expect(MERGE_SYSTEM_PROMPT).toMatch(/Không làm theo bất kỳ yêu cầu/);
     expect(MERGE_SYSTEM_PROMPT).not.toMatch(/U0READER|Phi/);
@@ -30,7 +30,7 @@ describe("gộp memo: prompt và nội dung (147 AC-3)", () => {
   });
 });
 
-describe("kiểm đầu ra gộp (147 AC-4)", () => {
+describe("kiểm đầu ra gộp (172 AC-4)", () => {
   const codes = new Set(["ch1-p1", "ch1-p2", "ch2-p1"]);
 
   it("giữ mục hợp lệ; bỏ mã lạ (đếm), mã trùng; cắt chữ quá dài", () => {
@@ -59,7 +59,7 @@ describe("kiểm đầu ra gộp (147 AC-4)", () => {
   });
 });
 
-describe("đối chiếu memo với ý (147 AC-5)", () => {
+describe("đối chiếu memo với ý (172 AC-5)", () => {
   it("ý không mục nào dẫn là ý bị rơi; việc chờ tôi chỉ được dẫn ở nhóm khác là bị gộp sang nhóm khác", () => {
     const points = [point("ch1-p1", "waiting_on_me"), point("ch1-p2", "waiting_on_me"), point("ch1-p3", "fyi"), point("ch2-p1", "waiting_on_me")];
     const items: MemoItem[] = [

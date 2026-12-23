@@ -33,7 +33,7 @@ function threeChunkTranscript() {
 
 const contentOf = (r: CatchupAiRequest | undefined): { task: string; messages: { code: string }[]; threadsToJudge: string[] } => JSON.parse(r?.content ?? "{}");
 
-describe("tóm từng channel (146 AC-5, AC-6, AC-7)", () => {
+describe("tóm từng channel (171 AC-5, AC-6, AC-7)", () => {
   it("một phần, đủ phán quyết: một lần gọi với system prompt, schema cố định; ý có mã p<n>", async () => {
     const ai = new ScriptedCatchupAi([
       {

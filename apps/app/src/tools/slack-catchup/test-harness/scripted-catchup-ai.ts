@@ -4,7 +4,7 @@ import type { CatchupAi, CatchupAiCall, CatchupAiFailureReason, CatchupAiRequest
 export type ScriptedCatchupStep = { readonly output: unknown; readonly model?: string } | { readonly fail: CatchupAiFailureReason } | ((request: CatchupAiRequest) => CatchupAiCall);
 
 /**
- * Bản giả của port `CatchupAi` (146): trả lần lượt theo kịch bản, ghi lại mọi request. Hết kịch bản → `failed`. Signal đã huỷ →
+ * Bản giả của port `CatchupAi` (171): trả lần lượt theo kịch bản, ghi lại mọi request. Hết kịch bản → `failed`. Signal đã huỷ →
  * `aborted` (không tiêu bước). Không gọi AI thật.
  */
 export class ScriptedCatchupAi implements CatchupAi {

@@ -102,7 +102,7 @@ function expectNoMarkers(r: Run): void {
   }
 }
 
-describe("slack-check --reach (145 AC-6)", () => {
+describe("slack-check --reach (170 AC-6)", () => {
   it("Slack trả lời là OK, không đọc stdin, in tên biến proxy", async () => {
     const r = await run(["--reach"], { isTTY: false, env: { HTTPS_PROXY: "http://secret-proxy:8080", NODE_EXTRA_CA_CERTS: "C:\\certs\\x.pem" } });
     expect(r.code).toBe(0);
@@ -119,7 +119,7 @@ describe("slack-check --reach (145 AC-6)", () => {
   });
 });
 
-describe("slack-check nhập liệu (145 AC-4, AC-5, AC-7)", () => {
+describe("slack-check nhập liệu (170 AC-4, AC-5, AC-7)", () => {
   it("không có TTY: token_needs_tty, không gọi Slack", async () => {
     const r = await run(MEASURE, { isTTY: false });
     expect([r.code, lines(r.out)]).toEqual([2, ["slack-check FAIL token_needs_tty"]]);
@@ -145,7 +145,7 @@ describe("slack-check nhập liệu (145 AC-4, AC-5, AC-7)", () => {
   });
 });
 
-describe("slack-check kiểm bảo mật (145 AC-3, AC-5, AC-8)", () => {
+describe("slack-check kiểm bảo mật (170 AC-3, AC-5, AC-8)", () => {
   it("scope thừa: STOP, in tên scope đã lọc, chỉ gọi auth.test", async () => {
     const r = await run(MEASURE, { ws: workspace({ scopes: ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify", "\u001b[2Jx"] }) });
     expect([r.code, lines(r.out)]).toEqual([3, ["slack-check STOP scope_extra scopes=identify,other"]]);
@@ -183,7 +183,7 @@ describe("slack-check kiểm bảo mật (145 AC-3, AC-5, AC-8)", () => {
   });
 });
 
-describe("slack-check đo (145 AC-10, AC-11, AC-11b)", () => {
+describe("slack-check đo (170 AC-10, AC-11, AC-11b)", () => {
   it("đo trọn: số đếm mỗi channel, chỉ đọc channel đã chọn", async () => {
     const r = await run(MEASURE, { ws: { ...workspace(), maxPerCall: 3 } });
     expect(r.code).toBe(0);
@@ -293,7 +293,7 @@ describe("slack-check đo (145 AC-10, AC-11, AC-11b)", () => {
   });
 });
 
-describe("slack-check không lộ dữ liệu (145 AC-13)", () => {
+describe("slack-check không lộ dữ liệu (170 AC-13)", () => {
   it("mọi nhánh: không có chuỗi đánh dấu ở stdout/stderr", async () => {
     const runs = await Promise.all([
       run(MEASURE),

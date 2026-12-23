@@ -66,7 +66,7 @@ G4 đến chậm vì chỉ có tín hiệu khi có kỳ nghỉ. Có thể thử 
 
 **Năm nhóm của memo:** việc đang chờ tôi / quyết định đã chốt / thay đổi deadline, phạm vi / vấn đề còn mở / nên biết.
 
-Các mục ở cột MVP là đề xuất của orchestrator dựa trên câu trả lời của user. Các ngưỡng G1–G3 đang tạm dùng, user xác nhận lúc chấm 147b.
+Các mục ở cột MVP là đề xuất của orchestrator dựa trên câu trả lời của user. Các ngưỡng G1–G3 đang tạm dùng, user xác nhận lúc chấm 172b.
 
 ## 5. Dùng lại được gì trong repo
 

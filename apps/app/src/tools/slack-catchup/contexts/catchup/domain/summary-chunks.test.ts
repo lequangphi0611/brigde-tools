@@ -14,7 +14,7 @@ const sizeOf = (c: SummaryChunk): number => c.messages.reduce((s, x) => s + mess
 const BUDGET = MIN_CHUNK_CHARS;
 const body = (k: number): number => k - MESSAGE_OVERHEAD_CHARS;
 
-describe("chia phần (146 AC-2)", () => {
+describe("chia phần (171 AC-2)", () => {
   it("gom tin và thread theo thứ tự tới khi đầy ngân sách; không phần nào vượt ngân sách", () => {
     n = 0;
     const t = transcriptOf(single(body(3000)), thread(body(2000), body(2000)), single(body(3000)), single(body(3000)));

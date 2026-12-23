@@ -42,7 +42,7 @@ function channels(): MemoChannelInput[] {
   ];
 }
 
-describe("gộp memo (147 AC-3, AC-5, AC-6, AC-8)", () => {
+describe("gộp memo (172 AC-3, AC-5, AC-6, AC-8)", () => {
   it("một lần gọi với prompt và schema cố định; mã ý có tiền tố channel; channel chưa tóm có trạng thái not_read", async () => {
     const ai = new ScriptedCatchupAi([{ output: { items: [{ group: "waiting_on_me", text: "Duyệt PR (ch1), gửi báo cáo (ch2)", pointCodes: ["ch1-p1", "ch2-p1"] }, { group: "fyi", text: "Deploy", pointCodes: ["ch2-p2"] }] }, model: "claude-x" }]);
     const memo = await new MergeMemo(ai).run({ channels: channels(), reader, window });

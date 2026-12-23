@@ -7,7 +7,7 @@ import { SlackCallBudget } from "./slack-retry.ts";
 const TOKEN = "xoxp-test-000000000001" as SlackUserToken;
 const auth = { url: null, teamId: null, userId: null, enterpriseId: null, isEnterpriseInstall: false };
 
-describe("tên người viết tin qua users.info (147 AC-2)", () => {
+describe("tên người viết tin qua users.info (172 AC-2)", () => {
   it("một lời gọi mỗi mã người (bỏ trùng, bỏ mã sai dạng); lỗi hay không tên thì thiếu tên người đó", async () => {
     const fake = new FakeSlackGateway({ token: TOKEN, auth, scopes: [], channels: [], users: { U0A: "Lan", U0B: null, U0C: "  Minh\n Anh " } });
     const budget = new SlackCallBudget({ wait: async () => {}, now: () => 0, deadline: 1e12, signal: new AbortController().signal });

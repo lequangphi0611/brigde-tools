@@ -1,6 +1,6 @@
 import type { SlackCallFailure } from "../../shared/ports/slack-gateway.port.ts";
 
-/** Dòng in của `slack-check` (145 AC-13): chỉ mã, số đếm, thời gian, tên scope đã lọc, số thứ tự channel và tên biến môi trường. */
+/** Dòng in của `slack-check` (170 AC-13): chỉ mã, số đếm, thời gian, tên scope đã lọc, số thứ tự channel và tên biến môi trường. */
 export const PREFIX = "slack-check";
 
 const TLS_VARS = ["NODE_EXTRA_CA_CERTS", "NODE_USE_SYSTEM_CA"] as const;

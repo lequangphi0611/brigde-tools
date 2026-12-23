@@ -6,7 +6,7 @@ import { SlackCallBudget } from "./slack-retry.ts";
 
 const budgetOf = () => new SlackCallBudget({ wait: async () => {}, now: () => 0, deadline: 1_000_000, signal: new AbortController().signal });
 
-describe("đọc channel (145 AC-10)", () => {
+describe("đọc channel (170 AC-10)", () => {
   it("đọc mọi trang history, đếm lời gọi và số tin tối đa mỗi trang", async () => {
     const fake = new FakeSlackGateway(contractWorkspace());
     const reader = new SlackChannelReader(fake, budgetOf());

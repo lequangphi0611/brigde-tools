@@ -16,7 +16,7 @@ function setup(deadline = 1_000_000) {
 
 const limited = (sec: number | null): SlackResult<number> => ({ ok: false, failure: { kind: "rate_limited", retryAfterSec: sec } });
 
-describe("giới hạn tần suất và trần thời gian (145 AC-11, AC-11b)", () => {
+describe("giới hạn tần suất và trần thời gian (170 AC-11, AC-11b)", () => {
   it("chờ Retry-After rồi gọi lại; thiếu thì 30 giây; trần 120", async () => {
     const { budget, waits } = setup();
     const answers = [limited(5), limited(null), limited(900), { ok: true, value: 7 } as const];

@@ -1,15 +1,15 @@
-# ADR-0062: Khoá gateway cho nội dung nhạy cảm
+# ADR-0071: Khoá gateway cho nội dung nhạy cảm
 
-- Trạng thái: Proposed (146; chuyển Accepted cần user đồng ý vì thuộc nhóm bảo mật, `.claude/skills/advise/SKILL.md`; 148 bổ sung phần admin xác nhận)
+- Trạng thái: Proposed (171; chuyển Accepted cần user đồng ý vì thuộc nhóm bảo mật, `.claude/skills/advise/SKILL.md`; 173 bổ sung phần admin xác nhận)
 - Ngày: 2026-12-23
-- Story: 146 (`docs/features/146-channel-summary/spec.md`)
-- Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 6 "Ràng buộc LLM"; ADR-0040 (Kho bí mật AI, base URL một giá trị của app), ADR-0052 (luật key chung), ADR-0039 (AI core), ADR-0061 (kết nối Slack chỉ đọc)
+- Story: 171 (`docs/features/171-channel-summary/spec.md`)
+- Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 6 "Ràng buộc LLM"; ADR-0040 (Kho bí mật AI, base URL một giá trị của app), ADR-0052 (luật key chung), ADR-0039 (AI core), ADR-0070 (kết nối Slack chỉ đọc)
 
 ## Bối cảnh
 User cho phép gửi nội dung Slack tới **LLM do khách hàng cung cấp**, qua gateway đã cấu hình trong Bridge Tools, và chỉ tới đó. Base URL của gateway là **một** giá trị chung của app (ADR-0040): admin đổi giá trị này thì mọi tính năng AI đi tới nơi mới, kể cả nội dung Slack. Các tính năng AI khác (dịch, worklog) không cần chặn việc này; Slack Catchup thì cần, vì phép của user gắn với gateway cụ thể. Thêm nữa, AI core có provider `claude-cli` (ADR-0003) đi tới nơi khác hẳn gateway.
 
 ## Quyết định
-1. **Dấu vân gateway đã xác nhận.** Admin xác nhận gateway hiện tại được nhận nội dung Slack; app giữ dấu vân base URL lúc xác nhận. Dấu vân = 8 hex đầu sha256 của base URL đã chuẩn hoá (`baseUrlFingerprint`, 067), đúng giá trị trang Cài đặt AI và `ai-check` đang hiện, nên admin đối chiếu được bằng mắt. 146 chỉ định nghĩa luật và chỗ kiểm; 148 lưu xác nhận của admin, 147 nhận dấu vân từ người chạy lệnh.
+1. **Dấu vân gateway đã xác nhận.** Admin xác nhận gateway hiện tại được nhận nội dung Slack; app giữ dấu vân base URL lúc xác nhận. Dấu vân = 8 hex đầu sha256 của base URL đã chuẩn hoá (`baseUrlFingerprint`, 067), đúng giá trị trang Cài đặt AI và `ai-check` đang hiện, nên admin đối chiếu được bằng mắt. 171 chỉ định nghĩa luật và chỗ kiểm; 173 lưu xác nhận của admin, 172 nhận dấu vân từ người chạy lệnh.
 2. **Kiểm trước mỗi lần gọi, bằng chính credential sẽ dùng.** Adapter `catchupAiOf` (composition root) giải credential, tính dấu vân base URL của credential đó, gọi `gatewayLockVerdict` (domain của tool), rồi mới `provider.call` với đúng credential đó. Không có khoảng hở giữa kiểm và dùng. Chưa xác nhận → `gateway_not_confirmed`; lệch → `gateway_changed`; cả hai không gửi request nào. Credential và dấu vân xác nhận đọc lại mỗi lần gọi.
 3. **Chỉ provider API.** Adapter AI thật của tool (`buildRealCatchupAi`) chỉ dựng `AnthropicApiProvider`, không nhận provider từ ngoài (test chỉ tiêm `fetch`); `catchupAiOf` (nhận provider bất kỳ) chỉ gọi trong composition root. Không có nhánh `claude-cli`, không đường dự phòng. Luật L19 giữ: tool không nhắc `ClaudeCliProvider`, `runClaudeCli`, `child_process`; đoạn adapter trong composition root chỉ dựng `AnthropicApiProvider`.
 4. **Tool không thấy key hay base URL.** Port `CatchupAi` của tool chỉ nhận prompt, nội dung, schema; tool không import Kho bí mật AI hay `@app/ai-core` (L19).
@@ -22,6 +22,6 @@ User cho phép gửi nội dung Slack tới **LLM do khách hàng cung cấp**, 
 - **Danh sách host cho phép trong code**: user không muốn sửa code khi đổi gateway; phép gắn với lựa chọn của admin.
 
 ## Hệ quả
-- Đổi base URL (kể cả chỉ đổi đường dẫn) làm Slack Catchup dừng tới khi admin xác nhận lại; màn của 148/151 phải nói rõ lý do.
+- Đổi base URL (kể cả chỉ đổi đường dẫn) làm Slack Catchup dừng tới khi admin xác nhận lại; màn của 173/176 phải nói rõ lý do.
 - Dấu vân không cho biết model phía sau gateway; user đã cho phép mọi model ở gateway đó.
 - Nếu sau này có domain Slack của khách hàng khác, phép LLM phải hỏi lại (vision); khoá gateway không giải quyết việc đó.

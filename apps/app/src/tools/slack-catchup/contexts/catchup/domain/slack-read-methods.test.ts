@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isSlackReadMethod, SLACK_READ_METHODS } from "./slack-read-methods.ts";
 
-describe("Method đọc Slack (145 AC-1)", () => {
+describe("Method đọc Slack (170 AC-1)", () => {
   it("giữ đúng sáu method đọc", () => {
     expect([...SLACK_READ_METHODS]).toEqual([
       "auth.test",

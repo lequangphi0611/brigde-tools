@@ -6,7 +6,7 @@ import { fakeSlackFetch, type RecordedRequest } from "./testing/fake-slack-fetch
 
 slackGatewayContract("HttpSlackGateway", (fake) => new HttpSlackGateway({ fetch: fakeSlackFetch(fake) }));
 
-describe("HttpSlackGateway gửi đúng tham số (145 AC-2)", () => {
+describe("HttpSlackGateway gửi đúng tham số (170 AC-2)", () => {
   it("users.conversations xin channel công khai và riêng tư; history mang channel, oldest, latest, limit", async () => {
     const recorded: RecordedRequest[] = [];
     const gw = new HttpSlackGateway({ fetch: fakeSlackFetch(new FakeSlackGateway(contractWorkspace()), recorded) });
@@ -16,7 +16,7 @@ describe("HttpSlackGateway gửi đúng tham số (145 AC-2)", () => {
     expect(recorded[1]?.params).toEqual({ channel: "C01AAAAAAA", oldest: "10.000000", latest: "20.000000", inclusive: "false", limit: "1000", cursor: "abc" });
   });
 
-  it("users.info gửi đúng một tham số user; tên lấy display name, rồi real name, rồi name (147)", async () => {
+  it("users.info gửi đúng một tham số user; tên lấy display name, rồi real name, rồi name (172)", async () => {
     const recorded: RecordedRequest[] = [];
     const gw = new HttpSlackGateway({ fetch: fakeSlackFetch(new FakeSlackGateway(contractWorkspace()), recorded) });
     await gw.userInfo(CONTRACT_TOKEN, "U02", { timeoutMs: 1000 });

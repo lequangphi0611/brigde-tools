@@ -4,7 +4,7 @@ import type { SlackCallFailure, SlackUserToken } from "../../../../shared/ports/
 import { classifySlackNetworkError } from "./slack-network-error.ts";
 
 /**
- * Vận chuyển Slack Web API (145 AC-1, AC-2, ADR-0061). Nơi duy nhất (code không phải test) biết địa chỉ API của Slack.
+ * Vận chuyển Slack Web API (170 AC-1, AC-2, ADR-0070). Nơi duy nhất (code không phải test) biết địa chỉ API của Slack.
  * - Chỉ method trong `SLACK_READ_METHODS`; method khác ném `SlackMethodBlockedError` trước khi gửi (lỗi lập trình, kể cả khi ép kiểu).
  * - Đúng một request `POST https://slack.com/api/<method>`, thân `application/x-www-form-urlencoded`, `redirect: "manual"`,
  *   `credentials: "omit"`; token chỉ ở header `Authorization`. 3xx → `redirected`, không theo.
@@ -26,7 +26,7 @@ export type SlackWebApiResult =
   | { readonly ok: true; readonly body: Readonly<Record<string, unknown>>; readonly scopes: readonly string[] | null }
   | { readonly ok: false; readonly failure: SlackCallFailure };
 
-/** Mã lỗi của Slack an toàn để in (145 AC-12). */
+/** Mã lỗi của Slack an toàn để in (170 AC-12). */
 export function printableSlackCode(code: unknown): string {
   return typeof code === "string" && /^[a-z0-9_]{1,40}$/.test(code) ? code : "other";
 }

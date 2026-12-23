@@ -8,10 +8,10 @@ import { loadAppConfig } from "./shared/infrastructure/app-config.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import { fakeMessagesFetch, messageResponse } from "./tools/translator/test-harness/fake-messages-fetch.ts";
 
-// 147 AC-12 (ADR-0062): runtime của lệnh chấm thử Slack Catchup ở composition root: app.db chỉ đọc, credential của chủ key app,
+// 172 AC-12 (ADR-0071): runtime của lệnh chấm thử Slack Catchup ở composition root: app.db chỉ đọc, credential của chủ key app,
 // kiểm khoá gateway trước khi đọc Slack, AI chỉ qua buildRealCatchupAi. Không mạng, không AI thật.
 
-const CRED = { token: "sk-test-TOKEN-147", baseUrl: "https://litellm.corp-test.local/gw", model: "corp/Fast-Alias@2", authHeader: "bearer" } as const;
+const CRED = { token: "sk-test-TOKEN-172", baseUrl: "https://litellm.corp-test.local/gw", model: "corp/Fast-Alias@2", authHeader: "bearer" } as const;
 const FP = baseUrlFingerprint(CRED.baseUrl);
 const REQUEST = { systemPrompt: "sys", content: "{\"points\":[]}", outputSchema: { type: "object" } };
 
@@ -44,7 +44,7 @@ function seedStore(opts: { key?: boolean } = {}): void {
   }
 }
 
-describe("147 catchupAiPreflight", () => {
+describe("172 catchupAiPreflight", () => {
   it("credential chưa dùng được → lý do của kho; dấu vân khớp → ok; lệch → gateway_changed; sai dạng → gateway_not_confirmed", () => {
     const ready = { ok: true as const, credential: CRED };
     expect(catchupAiPreflight({ ok: false, reason: "key_not_set" }, FP)).toEqual({ ok: false, reason: "key_not_set" });
@@ -55,7 +55,7 @@ describe("147 catchupAiPreflight", () => {
   });
 });
 
-describe("147 openSlackMemoTrialRuntime: lắp thật", () => {
+describe("172 openSlackMemoTrialRuntime: lắp thật", () => {
   it("không có app.db → db_missing, không tạo app.db", () => {
     expect(openSlackMemoTrialRuntime(dataDir)).toEqual({ ok: false, reason: "db_missing" });
     expect(() => readFileSync(path.join(dataDir, "app.db"))).toThrow();

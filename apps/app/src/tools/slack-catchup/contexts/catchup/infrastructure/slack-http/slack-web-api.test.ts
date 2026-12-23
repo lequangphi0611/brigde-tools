@@ -7,7 +7,7 @@ const TOKEN = "xoxp-secret-token-0001" as SlackUserToken;
 const signal = AbortSignal.timeout(5000);
 const okJson = (body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status: 200, headers });
 
-describe("vận chuyển Slack (145 AC-1, AC-2, AC-12)", () => {
+describe("vận chuyển Slack (170 AC-1, AC-2, AC-12)", () => {
   it("method ngoài danh sách bị chặn trước khi gửi, kể cả ép kiểu", async () => {
     const fetchImpl = vi.fn<SlackFetch>();
     for (const m of ["chat.postMessage", "reactions.add", "conversations.mark", "auth.revoke"]) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classifySlackNetworkError } from "./slack-network-error.ts";
 
-describe("phân loại lỗi mạng Slack (145 AC-6)", () => {
+describe("phân loại lỗi mạng Slack (170 AC-6)", () => {
   const err = (code: string): Error => Object.assign(new Error("fetch failed: secret-host"), { cause: Object.assign(new Error("x"), { code }) });
 
   it("theo mã trong cause", () => {

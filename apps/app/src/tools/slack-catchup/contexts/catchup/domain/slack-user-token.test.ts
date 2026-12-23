@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSlackUserToken } from "./slack-user-token.ts";
 
-describe("user token Slack (145 AC-4)", () => {
+describe("user token Slack (170 AC-4)", () => {
   it("nhận token xoxp- hợp lệ, bỏ khoảng trắng hai đầu", () => {
     const r = parseSlackUserToken("  xoxp-1234567890-abcDEF  ");
     expect(r).toEqual({ ok: true, token: "xoxp-1234567890-abcDEF" });

@@ -4,7 +4,7 @@ import { findReaderMentions, type MentionSource } from "./reader-mentions.ts";
 const reader = { slackUserId: "U0READER", name: "Phi", callNames: ["anh Quang", "PQ"] };
 const m = (code: string, text: string, extra: Partial<MentionSource> = {}): MentionSource => ({ code, userId: "U0PEER", text, beforePeriod: false, ...extra });
 
-describe("tin nhắc tên người đọc do code lọc (147 AC-6)", () => {
+describe("tin nhắc tên người đọc do code lọc (172 AC-6)", () => {
   it("bắt tag <@mã> (kể cả dạng có tên sau |), tên và cách gọi đứng riêng thành từ, không phân biệt hoa thường", () => {
     const out = findReaderMentions(
       [

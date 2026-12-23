@@ -3,7 +3,7 @@ import { periodOf, type CatchupReader } from "./summary-prompt.ts";
 import type { VnDateWindow } from "./vn-date-window.ts";
 
 /**
- * Gộp memo (147, ADR-0063 bước 3 và 4): AI viết memo theo 5 nhóm từ các ý của mọi channel, mỗi mục dẫn mã ý; code kiểm mã ý, tìm ý
+ * Gộp memo (172, ADR-0072 bước 3 và 4): AI viết memo theo 5 nhóm từ các ý của mọi channel, mỗi mục dẫn mã ý; code kiểm mã ý, tìm ý
  * bị rơi (không mục nào dẫn) và ý "việc đang chờ tôi" bị gộp sang nhóm khác. Thuần. AI chỉ thấy chữ của các ý, không thấy tin gốc.
  */
 
@@ -29,7 +29,7 @@ export interface MemoItem {
 export const MAX_MEMO_ITEMS = 300;
 export const MAX_MEMO_ITEM_TEXT = 2_000;
 export const MAX_CODES_PER_ITEM = 50;
-/** Trần ký tự nội dung một lần gộp; vượt thì không gọi AI (memo `too_large`, mọi ý hiện ở danh sách ý bị rơi). Số tạm, 147 đo. */
+/** Trần ký tự nội dung một lần gộp; vượt thì không gọi AI (memo `too_large`, mọi ý hiện ở danh sách ý bị rơi). Số tạm, 172 đo. */
 export const MAX_MERGE_CONTENT_CHARS = 150_000;
 
 export const memoPointCode = (channel: string, pointCode: string): string => `${channel}-${pointCode}`;

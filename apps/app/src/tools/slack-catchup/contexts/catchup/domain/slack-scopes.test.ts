@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALLOWED_SLACK_USER_SCOPES, parseSlackScopeHeader, printableScope, slackScopeCheck } from "./slack-scopes.ts";
 
-describe("kiểm scope (145 AC-3)", () => {
+describe("kiểm scope (170 AC-3)", () => {
   it("đúng năm scope chỉ đọc", () => {
     expect([...ALLOWED_SLACK_USER_SCOPES]).toEqual(["channels:read", "groups:read", "channels:history", "groups:history", "users:read"]);
     expect(slackScopeCheck([...ALLOWED_SLACK_USER_SCOPES].reverse())).toEqual({ kind: "ok" });

@@ -1,9 +1,9 @@
-# ADR-0061: Kết nối Slack chỉ đọc
+# ADR-0070: Kết nối Slack chỉ đọc
 
-- Trạng thái: Proposed (145; chuyển Accepted cần user đồng ý vì thuộc nhóm bảo mật, `.claude/skills/advise/SKILL.md`; bổ sung ở 149)
+- Trạng thái: Proposed (170; chuyển Accepted cần user đồng ý vì thuộc nhóm bảo mật, `.claude/skills/advise/SKILL.md`; bổ sung ở 174)
 - Ngày: 2026-12-23
-- Story: 145 (`docs/features/145-slack-check/spec.md`)
-- Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 6; ADR-0028 (cấu trúc theo tool), ADR-0043 (niêm phong bí mật, dùng ở 149)
+- Story: 170 (`docs/features/170-slack-check/spec.md`)
+- Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 6; ADR-0028 (cấu trúc theo tool), ADR-0043 (niêm phong bí mật, dùng ở 174)
 
 ## Bối cảnh
 Tool slack-catchup đọc tin Slack của người dùng để tạo memo. User yêu cầu bắt buộc: chỉ xin quyền đọc, code không có quyền ghi, tuân thủ bảo mật. Token user Slack đọc được mọi channel người đó thấy và (MVP) không hết hạn, nên một lỗi trong code có thể đọc quá phạm vi hoặc lộ token.
@@ -27,7 +27,7 @@ Nhiều lớp độc lập, một lớp hỏng thì các lớp còn lại vẫn 
 - **Bot token:** phải mời bot vào từng channel và không đủ quyền đọc thread (vision mục 6).
 
 ## Hệ quả
-- Thêm method (vd `users.info` ở 146/152) là sửa danh sách có test giữ, không chỉ thêm một lời gọi.
+- Thêm method (vd `users.info` ở 171/177) là sửa danh sách có test giữ, không chỉ thêm một lời gọi.
 - **Proxy công ty giải mã TLS sẽ thấy token** (và nội dung) đi qua; code không chặn được. Ghi vào hướng dẫn: hỏi bộ phận mạng nếu máy dùng proxy kiểu này.
 - `fetch` của Node chỉ đi qua `HTTPS_PROXY` khi đặt `NODE_USE_ENV_PROXY=1` (đo ở Node 22.24); lệnh `slack-check --reach` in tên biến proxy đang đặt để chẩn đoán.
-- 149 bổ sung: lưu token niêm phong theo người và workspace, danh sách workspace được phép do admin cấu hình, kiểm lại scope trước mỗi lần tạo memo.
+- 174 bổ sung: lưu token niêm phong theo người và workspace, danh sách workspace được phép do admin cấu hình, kiểm lại scope trước mỗi lần tạo memo.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { slackMessageLink } from "./slack-message-link.ts";
 
-describe("link tin gốc do code dựng (147 AC-7)", () => {
+describe("link tin gốc do code dựng (172 AC-7)", () => {
   it("tin lẻ và tin gốc: /archives/<channel>/p<ts bỏ dấu chấm>; trả lời trong thread thêm thread_ts và cid", () => {
     expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1700000000.000100", null)).toBe("https://acme.slack.com/archives/C0123ABCD/p1700000000000100");
     expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1700000000.000100", "1700000000.000100")).toBe("https://acme.slack.com/archives/C0123ABCD/p1700000000000100");

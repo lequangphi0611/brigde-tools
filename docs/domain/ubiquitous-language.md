@@ -352,31 +352,31 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Gợi ý model | `gatewayModelSuggestions` | Kho bí mật AI | (068) Danh sách id của gateway đã lọc theo `parseAiKeyModel` (id gợi ý được thì lưu được), gộp trùng, sắp theo code point, tối đa 500 (`truncated`); không lọc `claude-*`. Ô model vẫn gõ tay được |
 | Model có trong danh sách | `modelListed` | Kho bí mật AI | (068) Model của key đã lưu có đúng nguyên văn trong danh sách gateway không. `false` là cảnh báo (lần gọi có thể bị 403), không phải lỗi: `/v1/models` không khẳng định được model được phép |
 | Hợp đồng provider | `runAiProviderContract` (`@app/ai-core/testing`) | AI core (test) | (066) Bộ test chung mọi provider phải qua (thành công, huỷ, hết giờ, output hỏng, engine lỗi), chạy với fake; provider thật chạy với hệ ngoài giả (`fake-claude-cli.mjs`) |
-| Slack Catchup | tool id `slack-catchup` | Tool / Catchup | (145) Tool tạo memo từ 4–5 channel Slack sau kỳ nghỉ (vision `docs/product/tools/slack-catchup/`). Chưa đăng ký trong shell (148) |
-| Kết nối Slack chỉ đọc | ADR-0061 | Catchup | (145) Các lớp bảo đảm tool không ghi lên Slack: 5 user scope đọc, kiểm scope thật, port chỉ đọc, danh sách method cố định, chỉ đọc channel đã chọn |
-| Method đọc Slack | `SLACK_READ_METHODS`, `SlackReadMethod` | Catchup | (145) `auth.test`, `users.conversations`, `conversations.history`, `conversations.replies`, `users.info`, `chat.getPermalink`. Method khác bị chặn trước khi gửi |
-| Scope cho phép | `ALLOWED_SLACK_USER_SCOPES`, `slackScopeCheck` | Catchup | (145) `channels:read`, `groups:read`, `channels:history`, `groups:history`, `users:read`. Scope thừa (kể cả scope nền) hoặc không đọc được → từ chối; thiếu → báo |
-| User token Slack | `SlackUserToken`, `parseSlackUserToken` | Catchup | (145) Token người dùng `xoxp-…` đã kiểm dạng; không nhận bot token. Không vào log, output, argv, file |
-| Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Catchup | (145) Tên workspace mà host `url` của `auth.test` phải khớp đúng (`<domain>.slack.com`). 148 do admin cấu hình |
-| Cửa sổ đọc | `VnDateWindow` | Catchup | (145) Khoảng ngày nghỉ giờ VN (UTC+7) đổi sang mốc giây Slack, cộng số ngày đọc lùi |
-| Thread cũ có trả lời mới | `oldThreads` (`classifyHistory`) | Catchup | (145) Tin gốc trước khoảng ngày có trả lời mới nhất từ đầu khoảng ngày trở đi; chỉ bắt được khi đọc lùi đủ xa |
-| Bản ghi channel | `ChannelTranscript`, `buildChannelTranscript` | Catchup | (146) Tin lẻ và thread của một channel trong kỳ nghỉ, theo thời gian, mỗi tin một mã tin; tin gốc của thread cũ chỉ làm bối cảnh. Không lưu |
-| Mã tin | `m<n>` (`TranscriptMessage.code`) | Catchup | (146) Mã ngắn của một tin trong một lần tạo memo, đánh theo thời gian; AI dẫn mã này, code đối chiếu và giữ ánh xạ sang `ts` để dựng link tin gốc |
-| Phần (tóm channel) | `SummaryChunk`, `planSummaryChunks` | Catchup | (146) Nhóm tin vừa một lần gọi AI (ngân sách ký tự); thread trọn một phần khi vừa, quá dài thì chia phần liên tiếp có tin gốc lặp lại |
-| Người đọc memo | `CatchupReader` | Catchup | (146) Người nhận memo: mã Slack, tên, cách người khác gọi họ; dùng để AI nhận ra việc đang chờ họ |
-| Ý của channel | `ChannelPoint` (`p<n>`) | Catchup | (146) Một điều người đọc cần biết, có nhóm, chữ và mã tin gốc đã kiểm; đầu vào của bước gộp memo (147) |
-| Nhóm của memo | `NOTE_GROUPS` | Catchup | (146) `waiting_on_me` (việc đang chờ tôi), `decided` (quyết định đã chốt), `deadline_scope_change` (thay đổi deadline, phạm vi), `open_issue` (vấn đề còn mở), `fyi` (nên biết) |
-| Phán quyết thread | `ThreadVerdict` (`has_points` / `nothing`) | Catchup | (146) AI phải nói từng thread có ý hay không có gì; thiếu thì hỏi lại một lần, vẫn thiếu thì ghi vào độ phủ |
-| Độ phủ (của channel) | `ChannelSummaryCoverage` | Catchup | (146) Số đếm cho biết phần nào AI chưa đọc hay chưa phán quyết: phần lỗi, phần chưa chạy, thread chưa phán quyết, tin chưa tóm, mã lạ, ý bị bỏ |
-| Dấu vân gateway đã xác nhận | `GatewayFingerprint`, `confirmedGateway` | Catchup | (146) 8 hex đầu sha256 của base URL AI lúc admin xác nhận gateway được nhận nội dung Slack (cùng giá trị trang Cài đặt AI hiện); 148 lưu, 147 nhận từ người chạy lệnh |
-| Khoá gateway | `gatewayLockVerdict`, ADR-0062 | Catchup | (146) Nội dung Slack chỉ gửi khi dấu vân base URL của credential sắp dùng khớp đúng dấu vân admin đã xác nhận; lệch thì dừng (`gateway_changed`), chưa xác nhận (`gateway_not_confirmed`) |
-| Memo gộp | `CatchupMemo`, `MergeMemo` | Catchup | (147) Memo theo 5 nhóm do AI viết từ các ý của mọi channel, mỗi mục dẫn mã ý; kèm ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên |
-| Mục của memo | `MemoItem` | Catchup | (147) Một đoạn của memo gộp: nhóm, chữ, các mã ý (`ch1-p3`) mà nó dựa vào |
-| Ý bị rơi | `droppedPoints` (`memoCrossCheck`) | Catchup | (147) Ý của channel mà không mục nào của memo gộp dẫn tới; code tìm, hiện riêng cuối memo |
-| Việc chờ tôi bị gộp sang nhóm khác | `waitingMoved` | Catchup | (147) Ý `waiting_on_me` chỉ được memo dẫn ở nhóm khác; hiện riêng để không bị đọc lướt |
-| Tin nhắc tên | `ReaderMention`, `findReaderMentions` | Catchup | (147) Tin trong kỳ nghỉ gắn @ người đọc hoặc gọi tên/cách gọi của họ; code lọc, không qua AI, luôn hiện đủ |
-| Link tin gốc | `slackMessageLink` | Catchup | (147) Link về tin trên Slack do code dựng từ địa chỉ workspace đã khớp domain, mã channel và `ts` |
-| Lệnh chấm thử | `slack-memo-trial` | Catchup | (147) Lệnh chạy trọn hướng B trên một kỳ nghỉ đã qua, ghi `memo.md`, `points.md`, `scoring.md` để user chấm; màn hình chỉ có số đếm |
+| Slack Catchup | tool id `slack-catchup` | Tool / Catchup | (170) Tool tạo memo từ 4–5 channel Slack sau kỳ nghỉ (vision `docs/product/tools/slack-catchup/`). Chưa đăng ký trong shell (173) |
+| Kết nối Slack chỉ đọc | ADR-0070 | Catchup | (170) Các lớp bảo đảm tool không ghi lên Slack: 5 user scope đọc, kiểm scope thật, port chỉ đọc, danh sách method cố định, chỉ đọc channel đã chọn |
+| Method đọc Slack | `SLACK_READ_METHODS`, `SlackReadMethod` | Catchup | (170) `auth.test`, `users.conversations`, `conversations.history`, `conversations.replies`, `users.info`, `chat.getPermalink`. Method khác bị chặn trước khi gửi |
+| Scope cho phép | `ALLOWED_SLACK_USER_SCOPES`, `slackScopeCheck` | Catchup | (170) `channels:read`, `groups:read`, `channels:history`, `groups:history`, `users:read`. Scope thừa (kể cả scope nền) hoặc không đọc được → từ chối; thiếu → báo |
+| User token Slack | `SlackUserToken`, `parseSlackUserToken` | Catchup | (170) Token người dùng `xoxp-…` đã kiểm dạng; không nhận bot token. Không vào log, output, argv, file |
+| Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Catchup | (170) Tên workspace mà host `url` của `auth.test` phải khớp đúng (`<domain>.slack.com`). 173 do admin cấu hình |
+| Cửa sổ đọc | `VnDateWindow` | Catchup | (170) Khoảng ngày nghỉ giờ VN (UTC+7) đổi sang mốc giây Slack, cộng số ngày đọc lùi |
+| Thread cũ có trả lời mới | `oldThreads` (`classifyHistory`) | Catchup | (170) Tin gốc trước khoảng ngày có trả lời mới nhất từ đầu khoảng ngày trở đi; chỉ bắt được khi đọc lùi đủ xa |
+| Bản ghi channel | `ChannelTranscript`, `buildChannelTranscript` | Catchup | (171) Tin lẻ và thread của một channel trong kỳ nghỉ, theo thời gian, mỗi tin một mã tin; tin gốc của thread cũ chỉ làm bối cảnh. Không lưu |
+| Mã tin | `m<n>` (`TranscriptMessage.code`) | Catchup | (171) Mã ngắn của một tin trong một lần tạo memo, đánh theo thời gian; AI dẫn mã này, code đối chiếu và giữ ánh xạ sang `ts` để dựng link tin gốc |
+| Phần (tóm channel) | `SummaryChunk`, `planSummaryChunks` | Catchup | (171) Nhóm tin vừa một lần gọi AI (ngân sách ký tự); thread trọn một phần khi vừa, quá dài thì chia phần liên tiếp có tin gốc lặp lại |
+| Người đọc memo | `CatchupReader` | Catchup | (171) Người nhận memo: mã Slack, tên, cách người khác gọi họ; dùng để AI nhận ra việc đang chờ họ |
+| Ý của channel | `ChannelPoint` (`p<n>`) | Catchup | (171) Một điều người đọc cần biết, có nhóm, chữ và mã tin gốc đã kiểm; đầu vào của bước gộp memo (172) |
+| Nhóm của memo | `NOTE_GROUPS` | Catchup | (171) `waiting_on_me` (việc đang chờ tôi), `decided` (quyết định đã chốt), `deadline_scope_change` (thay đổi deadline, phạm vi), `open_issue` (vấn đề còn mở), `fyi` (nên biết) |
+| Phán quyết thread | `ThreadVerdict` (`has_points` / `nothing`) | Catchup | (171) AI phải nói từng thread có ý hay không có gì; thiếu thì hỏi lại một lần, vẫn thiếu thì ghi vào độ phủ |
+| Độ phủ (của channel) | `ChannelSummaryCoverage` | Catchup | (171) Số đếm cho biết phần nào AI chưa đọc hay chưa phán quyết: phần lỗi, phần chưa chạy, thread chưa phán quyết, tin chưa tóm, mã lạ, ý bị bỏ |
+| Dấu vân gateway đã xác nhận | `GatewayFingerprint`, `confirmedGateway` | Catchup | (171) 8 hex đầu sha256 của base URL AI lúc admin xác nhận gateway được nhận nội dung Slack (cùng giá trị trang Cài đặt AI hiện); 173 lưu, 172 nhận từ người chạy lệnh |
+| Khoá gateway | `gatewayLockVerdict`, ADR-0071 | Catchup | (171) Nội dung Slack chỉ gửi khi dấu vân base URL của credential sắp dùng khớp đúng dấu vân admin đã xác nhận; lệch thì dừng (`gateway_changed`), chưa xác nhận (`gateway_not_confirmed`) |
+| Memo gộp | `CatchupMemo`, `MergeMemo` | Catchup | (172) Memo theo 5 nhóm do AI viết từ các ý của mọi channel, mỗi mục dẫn mã ý; kèm ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên |
+| Mục của memo | `MemoItem` | Catchup | (172) Một đoạn của memo gộp: nhóm, chữ, các mã ý (`ch1-p3`) mà nó dựa vào |
+| Ý bị rơi | `droppedPoints` (`memoCrossCheck`) | Catchup | (172) Ý của channel mà không mục nào của memo gộp dẫn tới; code tìm, hiện riêng cuối memo |
+| Việc chờ tôi bị gộp sang nhóm khác | `waitingMoved` | Catchup | (172) Ý `waiting_on_me` chỉ được memo dẫn ở nhóm khác; hiện riêng để không bị đọc lướt |
+| Tin nhắc tên | `ReaderMention`, `findReaderMentions` | Catchup | (172) Tin trong kỳ nghỉ gắn @ người đọc hoặc gọi tên/cách gọi của họ; code lọc, không qua AI, luôn hiện đủ |
+| Link tin gốc | `slackMessageLink` | Catchup | (172) Link về tin trên Slack do code dựng từ địa chỉ workspace đã khớp domain, mã channel và `ts` |
+| Lệnh chấm thử | `slack-memo-trial` | Catchup | (172) Lệnh chạy trọn hướng B trên một kỳ nghỉ đã qua, ghi `memo.md`, `points.md`, `scoring.md` để user chấm; màn hình chỉ có số đếm |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Tool không theo project (UI Quản trị) | `Selection[tool] = true` (web khu Quản trị) | Nền tảng (web) | (088) Tool `scope: "none"` trên form Link mời và hộp Sửa quyền là một ô chọn tên tool, không bộ chọn project; thân request gửi `{ tool }` không `projects`; dòng quyền chỉ in tên tool |
 | Trang mặc định | `defaultLanding(tools, session)` | Nền tảng (web shell) | (088) Người đã đăng nhập không thấy translator nhưng thấy tool khác: `/` chuyển tới `ToolDefinition.landing` của tool hiển thị đầu tiên nếu đó là mục nav người xem thấy (090; `landing` thắng mục nav đầu), không thì tới mục nav đầu của tool đó. Admin, người thấy translator, người không thấy tool nào: giữ `/` |

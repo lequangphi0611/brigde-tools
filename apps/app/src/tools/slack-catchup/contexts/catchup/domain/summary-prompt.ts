@@ -2,7 +2,7 @@ import type { SummaryChunk } from "./summary-chunks.ts";
 import type { VnDateWindow } from "./vn-date-window.ts";
 
 /**
- * Prompt của bước tóm từng channel (146, ADR-0063). Thuần. System prompt cố định, không chứa dữ liệu nào lấy từ Slack hay người dùng;
+ * Prompt của bước tóm từng channel (171, ADR-0072). Thuần. System prompt cố định, không chứa dữ liệu nào lấy từ Slack hay người dùng;
  * mọi dữ liệu (danh tính người đọc, tin nhắn) nằm trong `content` dạng JSON và được nói rõ là dữ liệu, không phải lệnh.
  */
 
@@ -72,7 +72,7 @@ export interface SummaryContentInput {
   readonly window: VnDateWindow;
   /** `summarize_channel` cho lần gọi đầu của một phần, `judge_missing_threads` khi hỏi lại. */
   readonly task: "summarize_channel" | "judge_missing_threads";
-  /** Tên hiển thị theo mã Slack (tuỳ chọn; 147 lấy bằng `users.info`). */
+  /** Tên hiển thị theo mã Slack (tuỳ chọn; 172 lấy bằng `users.info`). */
   readonly people?: ReadonlyMap<string, string>;
 }
 

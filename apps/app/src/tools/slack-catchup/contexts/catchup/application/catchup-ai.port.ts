@@ -1,5 +1,5 @@
 /**
- * Port gọi AI của Slack Catchup (146, ADR-0062, ADR-0063). Tool không thấy key, base URL hay provider, không import `@app/ai-core` hay Kho
+ * Port gọi AI của Slack Catchup (171, ADR-0071, ADR-0072). Tool không thấy key, base URL hay provider, không import `@app/ai-core` hay Kho
  * bí mật AI (L19). Composition root cài port này (`catchupAiOf`): giải credential, kiểm khoá gateway bằng dấu vân base URL của chính
  * credential đó, rồi một lần gọi provider `anthropic-api`. Không có đường sang `claude` CLI, không đường dự phòng. Không cache, không
  * retry, không log; không ném cho ca dự kiến.

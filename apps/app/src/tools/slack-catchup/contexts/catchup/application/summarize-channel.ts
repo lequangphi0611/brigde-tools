@@ -6,9 +6,9 @@ import type { VnDateWindow } from "../domain/vn-date-window.ts";
 import { CATCHUP_AI_STOP_REASONS, type CatchupAi, type CatchupAiFailureReason } from "./catchup-ai.port.ts";
 
 /**
- * Tóm từng channel (146, ADR-0063, bước 1 và 2 của hướng B): chia bản ghi thành phần, mỗi phần một lần gọi AI; code kiểm mã tin và
+ * Tóm từng channel (171, ADR-0072, bước 1 và 2 của hướng B): chia bản ghi thành phần, mỗi phần một lần gọi AI; code kiểm mã tin và
  * phán quyết thread; thread thiếu phán quyết thì hỏi lại đúng một lần với chỉ các thread đó. Lỗi dừng (`CATCHUP_AI_STOP_REASONS`) thì
- * không gọi thêm; lỗi khác chỉ làm hỏng phần đang gọi. Không log, không lưu: kết quả trả cho người gọi (147 lệnh chấm thử, 151 chạy nền).
+ * không gọi thêm; lỗi khác chỉ làm hỏng phần đang gọi. Không log, không lưu: kết quả trả cho người gọi (172 lệnh chấm thử, 176 chạy nền).
  */
 
 /** Ý của channel, mã ý `p<n>` theo thứ tự trên cả channel. */

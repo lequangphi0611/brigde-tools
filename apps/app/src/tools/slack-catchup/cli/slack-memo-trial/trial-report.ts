@@ -8,7 +8,7 @@ import { slackMessageLink } from "../../contexts/catchup/domain/slack-message-li
 import { vnTimeOf } from "../../contexts/catchup/domain/summary-prompt.ts";
 
 /**
- * Ba file chấm thử của `slack-memo-trial` (147). Thuần: chỉ dựng chữ Markdown, không I/O. File có nội dung Slack (chữ của ý, tên
+ * Ba file chấm thử của `slack-memo-trial` (172). Thuần: chỉ dựng chữ Markdown, không I/O. File có nội dung Slack (chữ của ý, tên
  * channel, tên người) nhưng **không** có tin gốc: mỗi mã tin dẫn link về Slack (do code dựng từ `ts`), để người chấm mở tin thật.
  */
 export const TRIAL_FILES = { memo: "memo.md", points: "points.md", scoring: "scoring.md" } as const;
@@ -99,7 +99,7 @@ const pointLine = (p: MemoPoint): string => `- **${p.code}** (${GROUP_LABEL[p.gr
 /** memo.md: memo gộp theo 5 nhóm, rồi ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên, độ phủ. */
 export function renderMemoFile(input: TrialReportInput): string {
   const { memo } = input;
-  const lines = header(input, "Memo gộp (chấm thử 147)");
+  const lines = header(input, "Memo gộp (chấm thử 172)");
   lines.push(`Trạng thái gộp: **${memo.status}**${memo.reason ? ` (${memo.reason})` : ""}. Mỗi mục dẫn mã ý; mở points.md để xem ý và tin gốc.`, "");
   for (const g of NOTE_GROUPS) {
     lines.push(`## ${GROUP_LABEL[g]}`, "");
@@ -152,7 +152,7 @@ function coverageLines(input: TrialReportInput): string[] {
 
 /** points.md: danh sách ý của từng channel (gần như hướng A), mỗi ý kèm tin gốc dạng link. */
 export function renderPointsFile(input: TrialReportInput): string {
-  const lines = header(input, "Danh sách ý theo channel (chấm thử 147)");
+  const lines = header(input, "Danh sách ý theo channel (chấm thử 172)");
   lines.push("Mỗi ý có mã ý (memo.md dẫn dạng `ch1-p3`) và các tin gốc mà ý dựa vào.", "");
   for (const c of input.channels) {
     lines.push(`## ${channelLine(c)}`, "");
@@ -176,10 +176,10 @@ export function renderPointsFile(input: TrialReportInput): string {
   return lines.join("\n");
 }
 
-/** scoring.md: phiếu chấm theo "Cách chấm ở 147" của lộ trình; người chấm chỉ báo lại số đếm. */
+/** scoring.md: phiếu chấm theo "Cách chấm ở 172" của lộ trình; người chấm chỉ báo lại số đếm. */
 export function renderScoringFile(input: TrialReportInput): string {
   const m = input.memo;
-  const lines = header(input, "Phiếu chấm thử 147");
+  const lines = header(input, "Phiếu chấm thử 172");
   lines.push(
     "Chỉ báo lại **số đếm** (không dán nội dung Slack vào chat hay issue).",
     "",

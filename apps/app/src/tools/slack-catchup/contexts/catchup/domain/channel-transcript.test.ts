@@ -9,7 +9,7 @@ const ts = (s: number): string => `${s}.000100`;
 const msg = (t: number, text: string, extra: Partial<TranscriptSource> = {}): TranscriptSource => ({ ts: ts(t), threadTs: null, replyCount: 0, userId: "U01", subtype: null, text, ...extra });
 const reply = (root: number, t: number, text: string): TranscriptSource => msg(t, text, { threadTs: ts(root) });
 
-describe("bản ghi channel (146 AC-1)", () => {
+describe("bản ghi channel (171 AC-1)", () => {
   it("mã tin m1.. theo thời gian trên cả channel; thread = tin gốc + trả lời trong khoảng; tin lẻ giữ nguyên", () => {
     const history = [msg(start + 500, "lẻ sau"), msg(start + 100, "gốc", { threadTs: ts(start + 100), replyCount: 2 }), msg(start + 10, "lẻ đầu")];
     const replies = new Map([[ts(start + 100), [msg(start + 100, "gốc", { threadTs: ts(start + 100), replyCount: 2 }), reply(start + 100, start + 600, "trả lời 2"), reply(start + 100, start + 200, "trả lời 1")]]]);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSlackCheckArgv, readHiddenLine, type TtyInput } from "./slack-check-input.ts";
 
-describe("đọc tham số slack-check (145 AC-7, AC-9)", () => {
+describe("đọc tham số slack-check (170 AC-7, AC-9)", () => {
   it("--reach đứng một mình; --help", () => {
     expect(parseSlackCheckArgv(["--reach"])).toEqual({ kind: "reach" });
     expect(parseSlackCheckArgv(["--", "--reach"])).toEqual({ kind: "reach" });
@@ -55,7 +55,7 @@ function fakeTty(input: string): TtyInput & { raw: boolean[] } {
   };
 }
 
-describe("nhập không hiện chữ (145 AC-7)", () => {
+describe("nhập không hiện chữ (170 AC-7)", () => {
   it("không ghi ký tự nào của giá trị ra output, xoá lùi được", async () => {
     let out = "";
     const v = await readHiddenLine(fakeTty("xoxp-abcX\u007f\r"), { write: (c) => void (out += c) }, "Token: ");

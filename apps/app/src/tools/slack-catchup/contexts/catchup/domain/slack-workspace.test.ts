@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSlackAllowedDomain, slackWorkspaceMatch, type SlackAllowedDomain } from "./slack-workspace.ts";
 
-describe("domain Slack được phép (145 AC-5)", () => {
+describe("domain Slack được phép (170 AC-5)", () => {
   it("nhận tên hoặc tên.slack.com, không phân biệt hoa thường", () => {
     expect(parseSlackAllowedDomain(" TenCongTy ")).toBe("tencongty");
     expect(parseSlackAllowedDomain("ten-cong-ty.slack.com")).toBe("ten-cong-ty");
@@ -14,7 +14,7 @@ describe("domain Slack được phép (145 AC-5)", () => {
   });
 });
 
-describe("kiểm workspace của token (145 AC-5)", () => {
+describe("kiểm workspace của token (170 AC-5)", () => {
   const domain = parseSlackAllowedDomain("tencongty") as SlackAllowedDomain;
 
   it("host đúng bằng domain.slack.com thì khớp", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gatewayLockVerdict, parseGatewayFingerprint } from "./gateway-lock.ts";
 
-describe("khoá gateway (146 AC-8)", () => {
+describe("khoá gateway (171 AC-8)", () => {
   it("dấu vân đúng 8 hex thường", () => {
     expect(parseGatewayFingerprint("0a1b2c3d")).toBe("0a1b2c3d");
     for (const bad of ["0A1B2C3D", "0a1b2c3", "0a1b2c3d4", " 0a1b2c3d", "0a1b2c3g", ""]) expect(parseGatewayFingerprint(bad)).toBeNull();

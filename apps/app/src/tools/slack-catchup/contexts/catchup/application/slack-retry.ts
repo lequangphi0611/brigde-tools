@@ -1,7 +1,7 @@
 import type { SlackCallFailure, SlackResult } from "../../../shared/ports/slack-gateway.port.ts";
 
 /**
- * Gọi Slack có chờ khi bị giới hạn tần suất và có trần thời gian tổng (145 AC-11, AC-11b). Dùng chung cho lệnh đo và (151) tạo memo.
+ * Gọi Slack có chờ khi bị giới hạn tần suất và có trần thời gian tổng (170 AC-11, AC-11b). Dùng chung cho lệnh đo và (176) tạo memo.
  * - 429 / `ratelimited`: chờ `Retry-After` giây (thiếu thì 30, trần 120), gọi lại tối đa 3 lần cho một lời gọi.
  * - Hết hạn tổng hoặc người dùng huỷ: không gửi thêm request; lần chờ sẽ vượt hạn thì dừng luôn, không chờ.
  */
