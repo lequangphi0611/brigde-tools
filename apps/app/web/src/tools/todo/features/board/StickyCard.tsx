@@ -59,7 +59,14 @@ export function StickyCard({ sticky, view, tickError, focusQuickAdd, onQuickAddF
     onAdd(clientKey, title.text);
   };
 
-  const row = (task: StickyView["open"][number]) => <TaskRow key={task.clientKey} task={task} onToggle={onToggle} onRetry={onRetry} onDiscard={onDiscard} />;
+  /** "Thử lại" / "Bỏ" làm nút biến mất: đưa focus về ô ghi nhanh, không để rơi về đầu trang. */
+  const thenFocusQuickAdd = (act: (clientKey: string) => void) => (clientKey: string) => {
+    act(clientKey);
+    inputRef.current?.focus({ preventScroll: true });
+  };
+  const retry = thenFocusQuickAdd(onRetry);
+  const discard = thenFocusQuickAdd(onDiscard);
+  const row = (task: StickyView["open"][number]) => <TaskRow key={task.clientKey} task={task} onToggle={onToggle} onRetry={retry} onDiscard={discard} />;
   const rows = [
     ...view.open.map(row),
     ...(view.done.length > 0

@@ -6,20 +6,22 @@ export interface QuickAddIo {
   readonly post: (item: PendingTask) => Promise<WriteResult<TaskDto>>;
   /** Đưa việc vừa lưu vào cache bảng (huỷ lượt đọc đang chạy trước) rồi tải lại. */
   readonly saved: (stickyId: number, task: TaskDto) => Promise<void>;
-  /** Đọc lại bảng sau kết quả "chưa rõ"; `null` = không đọc được. */
-  readonly reread: () => Promise<BoardDto | null>;
+  /** Đọc lại bảng sau kết quả "chưa rõ" để đối chiếu khoá, **không** ghi vào cache; `null` = không đọc được. */
+  readonly reread: (signal: AbortSignal) => Promise<BoardDto | null>;
+  /** Tải lại bảng trong cache. */
+  readonly reload: () => void;
 }
 
 /** Lý do của một câu trả lời lỗi rõ ràng. */
 export function reasonOfStatus(status: number, code: string): UnsavedReason {
   if (status === 401) return "session";
-  if (status === 403) return "forbidden";
+  if (status === 403 && code === "forbidden") return "forbidden";
   if (status === 404) return "not_found";
   if (status === 409 && code === "task_limit") return "task_limit";
   return "server";
 }
 
-export const hasClientKey = (board: BoardDto, clientKey: string): boolean => board.stickies.some((s) => s.tasks.some((t) => t.clientKey === clientKey));
+const taskWithKey = (board: BoardDto, clientKey: string): TaskDto | undefined => board.stickies.flatMap((s) => s.tasks).find((t) => t.clientKey === clientKey);
 
 /** Hàng chờ chung cho cả bảng, gửi tuần tự để giữ thứ tự; một dòng lỗi không chặn dòng sau. */
 export function createQuickAddQueue(io: QuickAddIo) {
@@ -28,6 +30,8 @@ export function createQuickAddQueue(io: QuickAddIo) {
   /** Tăng khi bỏ cả hàng (đăng xuất, đổi người): lượt gửi cũ thấy khác thì dừng, không đụng hàng mới. */
   let epoch = 0;
   let running = false;
+  /** Huỷ lượt đọc lại bảng của hàng đã bỏ. */
+  let abort = new AbortController();
 
   async function sendOne(item: PendingTask, mine: number): Promise<void> {
     const res = await io.post(item);
@@ -37,10 +41,17 @@ export function createQuickAddQueue(io: QuickAddIo) {
       await io.saved(item.stickyId, res.data);
       if (mine === epoch) done();
     } else if (res.kind === "unclear") {
-      const board = await io.reread();
+      const board = await io.reread(abort.signal);
       if (mine !== epoch) return;
-      if (board !== null && hasClientKey(board, item.clientKey)) done();
-      else dispatch({ type: "failed", clientKey: item.clientKey, reason: board === null ? "maybe_saved" : "offline" });
+      const found = board === null ? undefined : taskWithKey(board, item.clientKey);
+      if (found === undefined) dispatch({ type: "failed", clientKey: item.clientKey, reason: board === null ? "maybe_saved" : "offline" });
+      else {
+        // Chỉ vá đúng việc này: ảnh chụp cả bảng có thể cũ hơn các lần ghi khác.
+        await io.saved(item.stickyId, found);
+        if (mine !== epoch) return;
+        done();
+      }
+      io.reload();
     } else {
       const reason = reasonOfStatus(res.status, res.code);
       dispatch(reason === "session" ? { type: "session_lost" } : { type: "failed", clientKey: item.clientKey, reason });
@@ -70,6 +81,8 @@ export function createQuickAddQueue(io: QuickAddIo) {
     if (next.owner !== before) {
       epoch++;
       running = false;
+      abort.abort();
+      abort = new AbortController();
     }
     store.set(next);
   };

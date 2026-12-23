@@ -47,6 +47,7 @@ function queue(over: Partial<QuickAddIo> = {}) {
     },
     saved: () => Promise.resolve(),
     reread: () => Promise.resolve(boardWith()),
+    reload: () => undefined,
     ...over,
   };
   const q = createQuickAddQueue(io);
@@ -95,9 +96,35 @@ describe("createQuickAddQueue", () => {
     expect(statuses(q.snapshot())).toEqual(["c:sending"]);
   });
 
+  it("401: dừng cả hàng, không POST dòng sau", async () => {
+    const { q, posted, answer } = queue();
+    q.add("a", 1, "a");
+    q.add("b", 1, "b");
+    answer({ kind: "http", status: 401, code: "unauthenticated" });
+    await settle();
+    expect(posted).toEqual(["a"]);
+    expect(statuses(q.snapshot())).toEqual(["a:unsaved:session", "b:unsaved:session"]);
+  });
+
+  it("chưa rõ: bảng có khoá thì vá đúng việc đó trước khi gỡ dòng; luôn tải lại", async () => {
+    const calls: string[] = [];
+    for (const board of [boardWith("x", "a"), null]) {
+      const { q, answer } = queue({
+        reread: () => Promise.resolve(board),
+        saved: (stickyId, t) => Promise.resolve(void calls.push(`saved:${stickyId}:${t.clientKey}`)),
+        reload: () => void calls.push("reload"),
+      });
+      q.add("a", 1, "a");
+      answer({ kind: "unclear" });
+      await settle();
+    }
+    expect(calls).toEqual(["saved:1:a", "reload", "reload"]);
+  });
+
   it("lý do theo mã trả lời", () => {
     expect(reasonOfStatus(401, "unauthenticated")).toBe("session");
     expect(reasonOfStatus(403, "forbidden")).toBe("forbidden");
+    expect(reasonOfStatus(403, "password_change_required")).toBe("server");
     expect(reasonOfStatus(404, "sticky_not_found")).toBe("not_found");
     expect(reasonOfStatus(409, "task_limit")).toBe("task_limit");
     expect(reasonOfStatus(500, "internal")).toBe("server");

@@ -90,7 +90,7 @@ export function StickyForm({ stickies, focusRequest, onCreated, onCancel }: Stic
           {pending ? todoCopy.creating : todoCopy.createSticky}
         </Button>
         {onCancel ? (
-          <Button data-testid="todo-sticky-cancel" onClick={onCancel}>
+          <Button data-testid="todo-sticky-cancel" disabled={pending} onClick={onCancel}>
             {todoCopy.cancel}
           </Button>
         ) : null}

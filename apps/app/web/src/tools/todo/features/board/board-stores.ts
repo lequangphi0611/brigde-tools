@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { loadWithTimeout, type Loaded } from "../../../../shared/api/polled.ts";
-import { onSignOut } from "../../../../shared/api/sign-out.ts";
+import { onSignIn, onSignOut } from "../../../../shared/api/session-signals.ts";
 import { fetchBoard, postTask, putTaskDone, todoBoardQueryKey, type BoardDto } from "./api.ts";
 import { withNewTask, withTask } from "./board-logic.ts";
 import { createQuickAddQueue } from "./quick-add-sender.ts";
@@ -31,13 +31,11 @@ export const quickAddQueue = createQuickAddQueue({
     await patchBoard(client, (board) => withNewTask(board, stickyId, task));
     reloadBoard();
   },
-  async reread() {
-    await client?.cancelQueries({ queryKey: todoBoardQueryKey });
-    const result = await loadWithTimeout(fetchBoard, undefined);
-    if (result.kind !== "ok") return null;
-    client?.setQueryData<Loaded<BoardDto>>(todoBoardQueryKey, result);
-    return result.data;
+  async reread(signal) {
+    const result = await loadWithTimeout(fetchBoard, signal);
+    return result.kind === "ok" ? result.data : null;
   },
+  reload: reloadBoard,
 });
 
 export const tickQueue = createTickQueue({
@@ -48,6 +46,14 @@ export const tickQueue = createTickQueue({
   settled: reloadBoard,
 });
 
+/** Đổi người sở hữu hàng chờ và tick: cùng người thì giữ, người khác thì bỏ hết. */
+export function switchOwner(username: string): void {
+  if (quickAddQueue.snapshot().owner === username) return;
+  tickQueue.reset();
+  quickAddQueue.setOwner(username);
+}
+
+onSignIn(switchOwner);
 onSignOut(() => {
   quickAddQueue.signOut();
   tickQueue.reset();

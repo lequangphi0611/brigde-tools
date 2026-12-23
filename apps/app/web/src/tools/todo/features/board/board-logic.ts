@@ -8,7 +8,16 @@ const MAX_TITLE = 200;
 const MAX_NAME = 40;
 const COLOR_COUNT = 6;
 
-const normalize = (raw: string): string => raw.normalize("NFC").trim();
+/**
+ * Chữ một dòng như server nhận (`domain/name-text.ts` từ chối ký tự điều khiển và surrogate lẻ): tab, xuống dòng… dán vào thành một
+ * dấu cách, surrogate lẻ bị bỏ, rồi mới NFC, bỏ khoảng trắng hai đầu và đếm.
+ */
+const normalize = (raw: string): string =>
+  raw
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+    .replace(/\p{Cs}/gu, "")
+    .normalize("NFC")
+    .trim();
 
 export type TextCheck =
   | { readonly kind: "empty" }

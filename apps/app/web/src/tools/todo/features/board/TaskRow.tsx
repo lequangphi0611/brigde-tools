@@ -27,6 +27,7 @@ function SavingLabel() {
 /** Một dòng việc. Chỉ ô tick đổi trạng thái, bấm chữ thì không. Tên hiện nguyên văn (không markdown, không link). */
 export function TaskRow({ task, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
+  const titleId = `todo-task-title-${clientKey}`;
   return (
     <li className={`${styles.row} t-body`} data-testid="todo-task" data-state={state} data-key={clientKey}>
       <span className={styles.hit}>
@@ -48,17 +49,19 @@ export function TaskRow({ task, onToggle, onRetry, onDiscard }: TaskRowProps) {
           />
         )}
       </span>
-      <span className={styles.title}>{title}</span>
+      <span className={styles.title} id={titleId}>
+        {title}
+      </span>
       {state === "saving" ? <SavingLabel /> : null}
       {state === "unsaved" && task.reason !== null ? (
         <div className={`${styles.problem} t-meta`}>
           <p className={styles.reason}>
             <strong>{todoCopy.unsaved}</strong> <span>{UNSAVED_REASONS[task.reason]}</span>
           </p>
-          <Button data-testid="todo-task-retry" onClick={() => onRetry(clientKey)}>
+          <Button data-testid="todo-task-retry" aria-describedby={titleId} onClick={() => onRetry(clientKey)}>
             {todoCopy.retry}
           </Button>
-          <Button data-testid="todo-task-discard" onClick={() => onDiscard(clientKey)}>
+          <Button data-testid="todo-task-discard" aria-describedby={titleId} onClick={() => onDiscard(clientKey)}>
             {todoCopy.discard}
           </Button>
         </div>

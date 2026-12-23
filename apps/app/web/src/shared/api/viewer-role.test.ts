@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAdminSession } from "./viewer-role.ts";
+import { isAdminSession, sessionUsername } from "./viewer-role.ts";
 
 describe("061 isAdminSession", () => {
   const user = (role: string) => ({ state: "authenticated", user: { role } });
@@ -11,5 +11,13 @@ describe("061 isAdminSession", () => {
     expect(isAdminSession(undefined)).toBe(false);
     expect(isAdminSession(null)).toBe(false);
     expect(isAdminSession({ state: "anonymous" })).toBe(false);
+  });
+});
+
+describe("145 sessionUsername", () => {
+  it("username của phiên đã đăng nhập, còn lại null", () => {
+    expect(sessionUsername({ state: "authenticated", user: { username: "mai" } })).toBe("mai");
+    expect(sessionUsername({ state: "anonymous" })).toBeNull();
+    expect(sessionUsername(undefined)).toBeNull();
   });
 });

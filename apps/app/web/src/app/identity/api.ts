@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { reconnectChangeFeed } from "../../shared/api/change-feed/index.ts";
-import { notifySignOut } from "../../shared/api/sign-out.ts";
+import { notifySignIn, notifySignOut } from "../../shared/api/session-signals.ts";
 import type { AiConnectionCheck, CheckBody, KeyBody } from "../ai-connection/ai-connection-types.ts";
 import type { AccountAiKeyView, AiKeyInUse } from "./account-ai-key-logic.ts";
 import type { GitHubLoginView } from "./account-github-logic.ts";
@@ -93,6 +93,7 @@ export const postInviteSignup = (token: string, username: string, password: stri
 
 /** Đặt phiên vào cache sau khi đăng nhập/thiết lập thành công (guard dùng lại, không gọi lại server). */
 export function setAuthenticated(client: QueryClient, signedIn: SignedInDto): void {
+  notifySignIn(signedIn.user.username);
   const session: SessionDto = { state: "authenticated", user: signedIn.user, access: signedIn.access };
   client.setQueryData<SessionDto>(sessionQueryKey, session);
   reconnectChangeFeed();

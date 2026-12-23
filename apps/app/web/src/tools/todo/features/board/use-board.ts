@@ -4,7 +4,7 @@ import { usePolledQuery } from "../../../../shared/api/use-polled-query.ts";
 import { useViewerName } from "../../../../shared/api/viewer-role.ts";
 import { fetchBoard, todoBoardQueryKey } from "./api.ts";
 import { clientKeysOf } from "./board-logic.ts";
-import { bindBoardClient, quickAddQueue, tickQueue } from "./board-stores.ts";
+import { bindBoardClient, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
 
 /** Dữ liệu của trang: bảng từ server, hàng chờ ghi nhanh của **người đang đăng nhập**, và các lần tick chưa trả lời. */
 export function useBoard() {
@@ -16,10 +16,7 @@ export function useBoard() {
 
   useLayoutEffect(() => {
     bindBoardClient(client);
-    if (username !== null) {
-      if (quickAddQueue.snapshot().owner !== username) tickQueue.reset();
-      quickAddQueue.setOwner(username);
-    }
+    if (username !== null) switchOwner(username);
   }, [client, username]);
 
   const board = value.state === "ok" ? value.data : null;

@@ -47,4 +47,29 @@ describe("createTickQueue (145 AC-12)", () => {
     await settle();
     expect(q.snapshot().errors.size).toBe(0);
   });
+
+  it("lần đầu lỗi nhưng người dùng đã đổi ý: gửi ý mới, không báo lỗi", async () => {
+    const { q, sent, answer } = ticks();
+    q.set(target, true);
+    q.set(target, false);
+    answer({ kind: "http", status: 500, code: "internal" });
+    await settle();
+    expect(sent).toEqual([true, false]);
+    expect(q.snapshot().errors.size).toBe(0);
+    answer({ kind: "ok", data: task(false) });
+    await settle();
+    expect(q.snapshot().intents.size).toBe(0);
+  });
+
+  it("reset khi PUT đang chạy: câu trả lời muộn bị bỏ, không gửi tiếp", async () => {
+    const { q, sent, answer } = ticks();
+    q.set(target, true);
+    q.set(target, false);
+    q.reset();
+    answer({ kind: "http", status: 500, code: "internal" });
+    await settle();
+    expect(sent).toEqual([true]);
+    expect(q.snapshot().intents.size).toBe(0);
+    expect(q.snapshot().errors.size).toBe(0);
+  });
 });
