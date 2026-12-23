@@ -3,6 +3,8 @@ import { z } from "zod";
 import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
 import type { AddSticky } from "../contexts/task-board/application/add-sticky.ts";
 import type { AddTask } from "../contexts/task-board/application/add-task.ts";
+import type { ChooseForToday } from "../contexts/task-board/application/choose-for-today.ts";
+import type { PlaceTodayItem } from "../contexts/task-board/application/place-today-item.ts";
 import type { BoardSticky } from "../contexts/task-board/application/board-views.ts";
 import type { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
 import type { GetBoard } from "../contexts/task-board/application/get-board.ts";
@@ -32,6 +34,8 @@ export interface TodoApiDeps {
   readonly setStickyDeleted: SetStickyDeleted;
   readonly placeTask: PlaceTask;
   readonly placeSticky: PlaceSticky;
+  readonly chooseForToday: ChooseForToday;
+  readonly placeTodayItem: PlaceTodayItem;
   readonly log: (line: string) => void;
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
 }

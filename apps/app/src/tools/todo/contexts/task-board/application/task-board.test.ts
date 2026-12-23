@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { loadMigrations, runMigrations } from "../../../../../shared/infrastructure/sqlite/migrations.ts";
+import { openDatabase } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { SqliteTodayRepository } from "../infrastructure/sqlite-today-repository.ts";
 import { AddSticky } from "./add-sticky.ts";
 import { AddTask } from "./add-task.ts";
 import { EditSticky } from "./edit-sticky.ts";
@@ -37,7 +40,10 @@ beforeEach(() => {
   runs = 0;
   const unitOfWork: UnitOfWork = { run: (fn) => (runs++, fn()) };
   const clock = { now: () => now };
-  getBoard = new GetBoard({ repository, unitOfWork });
+  // 147: Hôm nay không có mục nào ở các test này.
+  const db = openDatabase(":memory:");
+  runMigrations(db, loadMigrations());
+  getBoard = new GetBoard({ repository, todayRepository: new SqliteTodayRepository(db), unitOfWork, clock });
   addSticky = new AddSticky({ repository, unitOfWork, clock });
   addTask = new AddTask({ repository, unitOfWork, clock });
   setDone = new SetTaskDone({ repository, unitOfWork, clock });

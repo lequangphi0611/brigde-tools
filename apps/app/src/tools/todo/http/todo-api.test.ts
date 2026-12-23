@@ -5,6 +5,8 @@ import { loadMigrations, runMigrations } from "../../../shared/infrastructure/sq
 import { openDatabase, type Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
+import { ChooseForToday } from "../contexts/task-board/application/choose-for-today.ts";
+import { PlaceTodayItem } from "../contexts/task-board/application/place-today-item.ts";
 import { AddSticky } from "../contexts/task-board/application/add-sticky.ts";
 import { AddTask } from "../contexts/task-board/application/add-task.ts";
 import { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
@@ -17,6 +19,7 @@ import { PlaceTask } from "../contexts/task-board/application/place-task.ts";
 import { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
 import type { TaskBoardRepository } from "../contexts/task-board/application/task-board-repository.port.ts";
 import { SqliteTaskBoardRepository } from "../contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
+import { SqliteTodayRepository } from "../contexts/task-board/infrastructure/sqlite-today-repository.ts";
 import { MAX_TODO_BODY_BYTES, registerTodoApi } from "./todo-api.ts";
 
 const JSON_HEADERS = { "content-type": "application/json" };
@@ -30,7 +33,7 @@ let table: readonly ApiRouteEntry[];
 let lines: string[];
 
 function build(repository: TaskBoardRepository): void {
-  const deps = { repository, unitOfWork: new SqliteUnitOfWork(db), clock: { now: () => new Date(AT) } };
+  const deps = { repository, todayRepository: new SqliteTodayRepository(db), unitOfWork: new SqliteUnitOfWork(db), clock: { now: () => new Date(AT) } };
   app = new Hono();
   const api = createApiRouter(app);
   registerTodoApi(
@@ -46,6 +49,8 @@ function build(repository: TaskBoardRepository): void {
       setStickyDeleted: new SetStickyDeleted(deps),
       placeTask: new PlaceTask(deps),
       placeSticky: new PlaceSticky(deps),
+      chooseForToday: new ChooseForToday(deps),
+      placeTodayItem: new PlaceTodayItem(deps),
       log: (line) => void lines.push(line),
       classifyStorageError: classifyStorageFailure,
     },

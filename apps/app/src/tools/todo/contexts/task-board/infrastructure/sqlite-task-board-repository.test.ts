@@ -8,6 +8,7 @@ import { GetBoard } from "../application/get-board.ts";
 import { PlaceTask } from "../application/place-task.ts";
 import { SetTaskDone } from "../application/set-task-done.ts";
 import { SqliteTaskBoardRepository } from "./sqlite-task-board-repository.ts";
+import { SqliteTodayRepository } from "./sqlite-today-repository.ts";
 
 const MAI = 1;
 const AN = 2;
@@ -79,7 +80,7 @@ describe("145 SqliteTaskBoardRepository", () => {
     now = new Date("2026-12-22T04:00:00.000Z");
     setDone.set(MAI, first.task.id, true);
     expect(addSticky.add(MAI, { name: "S", color: 1, clientKey: KEY(1) })).toMatchObject({ ok: true, sticky: { id: sticky.sticky.id, tasks: [{ id: first.task.id }] } });
-    expect(new GetBoard(deps).get(MAI).stickies[0]!.tasks).toEqual([{ ...first.task, doneAt: "2026-12-22T03:00:00.000Z" }]);
+    expect(new GetBoard({ ...deps, todayRepository: new SqliteTodayRepository(db) }).get(MAI).stickies[0]!.tasks).toEqual([{ ...first.task, doneAt: "2026-12-22T03:00:00.000Z" }]);
   });
 });
 

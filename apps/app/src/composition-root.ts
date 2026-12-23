@@ -81,6 +81,8 @@ import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
 import { AddSticky } from "./tools/todo/contexts/task-board/application/add-sticky.ts";
+import { ChooseForToday } from "./tools/todo/contexts/task-board/application/choose-for-today.ts";
+import { PlaceTodayItem } from "./tools/todo/contexts/task-board/application/place-today-item.ts";
 import { EditSticky } from "./tools/todo/contexts/task-board/application/edit-sticky.ts";
 import { RenameTask } from "./tools/todo/contexts/task-board/application/rename-task.ts";
 import { SetStickyDeleted } from "./tools/todo/contexts/task-board/application/set-sticky-deleted.ts";
@@ -91,6 +93,7 @@ import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.t
 import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
 import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
 import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
+import { SqliteTodayRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-today-repository.ts";
 import { TODO_BOARD_TOPIC, TODO_TOOL, type TodoApiDeps } from "./tools/todo/http/todo-api.ts";
 import { WORKLOG_ASSISTANT_TOOL, type WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
 import type { JiraGateway } from "./tools/worklog-assistant/shared/ports/jira-gateway.port.ts";
@@ -776,7 +779,7 @@ function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
 }
 
 function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): TodoApiDeps {
-  const deps = { repository: new SqliteTaskBoardRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
+  const deps = { repository: new SqliteTaskBoardRepository(w.storage), todayRepository: new SqliteTodayRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
   return {
     getBoard: new GetBoard(deps),
     addSticky: new AddSticky(deps),
@@ -788,6 +791,8 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     setStickyDeleted: new SetStickyDeleted(deps),
     placeTask: new PlaceTask(deps),
     placeSticky: new PlaceSticky(deps),
+    chooseForToday: new ChooseForToday(deps),
+    placeTodayItem: new PlaceTodayItem(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
