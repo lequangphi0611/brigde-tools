@@ -1,0 +1,71 @@
+import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+
+/** DTO khai báo lại từ `/api/todo/*` (khớp `tools/todo/http/todo-api.ts`; web không import server). */
+export interface TaskDto {
+  readonly id: number;
+  readonly title: string;
+  readonly clientKey: string;
+  readonly createdAt: string;
+  readonly doneAt: string | null;
+}
+
+export interface StickyDto {
+  readonly id: number;
+  readonly name: string;
+  readonly color: number;
+  readonly tasks: readonly TaskDto[];
+}
+
+export interface BoardDto {
+  readonly stickies: readonly StickyDto[];
+}
+
+export const todoBoardQueryKey = ["todo", "board"] as const;
+
+export const fetchBoard = (signal: AbortSignal): Promise<FetchResult<BoardDto>> =>
+  getJson("/api/todo/board", signal, (json) => {
+    const board = json as BoardDto;
+    if (!Array.isArray(board.stickies)) throw new Error("bad board");
+    return board;
+  });
+
+/** Hạn của một lần ghi; quá hạn thì huỷ và coi là "chưa rõ đã lưu chưa". */
+export const WRITE_TIMEOUT_MS = 15_000;
+
+/** `unclear`: mất mạng, quá hạn hay câu trả lời hỏng, không biết server đã ghi chưa. */
+export type WriteResult<T> =
+  | { readonly kind: "ok"; readonly data: T }
+  | { readonly kind: "http"; readonly status: number; readonly code: string }
+  | { readonly kind: "unclear" };
+
+/**
+ * Ghi JSON, không bao giờ ném. Hạn dùng `setTimeout` + `AbortController` (không `AbortSignal.timeout`: đồng hồ giả của e2e không điều
+ * khiển được hàm đó).
+ */
+async function write<T>(method: "POST" | "PUT", url: string, body: unknown): Promise<WriteResult<T>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WRITE_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (res.ok) return { kind: "ok", data: (await res.json()) as T };
+    const json = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    return { kind: "http", status: res.status, code: typeof json?.error === "string" ? json.error : "" };
+  } catch {
+    return { kind: "unclear" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const postSticky = (body: { readonly name: string; readonly color: number; readonly clientKey: string }): Promise<WriteResult<StickyDto>> =>
+  write("POST", "/api/todo/stickies", body);
+
+export const postTask = (stickyId: number, body: { readonly title: string; readonly clientKey: string }): Promise<WriteResult<TaskDto>> =>
+  write("POST", `/api/todo/stickies/${stickyId}/tasks`, body);
+
+export const putTaskDone = (taskId: number, done: boolean): Promise<WriteResult<TaskDto>> => write("PUT", `/api/todo/tasks/${taskId}/done`, { done });
