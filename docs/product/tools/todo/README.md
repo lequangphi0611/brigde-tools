@@ -17,7 +17,7 @@ Bảng việc riêng của từng người: sticky (một chủ đề có tên v
 
 ## Context và thư mục code
 
-- Backend: `apps/app/src/tools/todo/contexts/task-board` (domain, application, infrastructure; bảng `todo_sticky`, `todo_task`), route `/api/todo/*` ở `apps/app/src/tools/todo/http/todo-api.ts`. Không hệ ngoài, không event, không route `/__test__` riêng.
+- Backend: `apps/app/src/tools/todo/contexts/task-board` (domain, application, infrastructure; bảng `todo_sticky`, `todo_task`; 147: `todo_today_item`), route `/api/todo/*` ở `apps/app/src/tools/todo/http/todo-api.ts`. Không hệ ngoài, không event, không route `/__test__` riêng.
 - Web: `apps/app/web/src/tools/todo` (feature `board`).
 - Xoá là xoá mềm (`deleted_at`, migration 0044): giữ id và khoá phía client, nên hoàn tác trả đúng việc cũ và lần gửi lại trễ không dựng lại thứ đã xoá. Xoá sticky chỉ đánh dấu sticky, không đánh dấu từng việc.
 - Thứ tự theo `(position, id)`; việc đã xong theo lúc xong. Bảng trả tối đa 20 việc đã xong mỗi sticky, tổng thật ở `doneCount`. Đổi chỗ là lệnh "đặt trước M hoặc cuối" (`PUT …/place`), mỗi lúc web chỉ gửi một lệnh.

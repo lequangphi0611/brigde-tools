@@ -89,6 +89,8 @@ describe("145 AC-19 route /api/todo", () => {
       ["PUT", "/api/todo/stickies/:id/deleted", "todo", "self", MAX_TODO_BODY_BYTES],
       ["PUT", "/api/todo/tasks/:id/place", "todo", "self", MAX_TODO_BODY_BYTES],
       ["PUT", "/api/todo/stickies/:id/place", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PUT", "/api/todo/today/item", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PUT", "/api/todo/today/place", "todo", "self", MAX_TODO_BODY_BYTES],
     ]);
     expect(MAX_TODO_BODY_BYTES).toBe(4096);
   });
@@ -103,7 +105,7 @@ describe("145 AC-19 route /api/todo", () => {
     expect(await reply(await send("PUT", "/tasks/1/done", { done: true }))).toEqual([200, { id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }]);
     const read = await app.request("/api/todo/board", { headers: { "x-user": "1" } });
     expect(read.headers.get("cache-control")).toBe("no-store");
-    expect(await reply(read)).toEqual([200, { stickies: [{ id: 1, name: "Việc chung", color: 3, position: 1, doneCount: 1, tasks: [{ id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }] }] }]);
+    expect(await reply(read)).toEqual([200, { stickies: [{ id: 1, name: "Việc chung", color: 3, position: 1, doneCount: 1, tasks: [{ id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }] }], today: { day: "2026-12-22", items: [], previous: null } }]);
   });
 
   it("mã lỗi của luật", async () => {
@@ -139,7 +141,7 @@ describe("145 AC-19 route /api/todo", () => {
     }
     expect(await reply(await send("POST", "/stickies", { name: "x", color: "1", clientKey: KEY(5) }))).toEqual([400, { error: "invalid_input" }]);
     expect(await reply(await send("POST", "/stickies", { name: "x", color: 1, clientKey: "abc" }))).toEqual([400, { error: "invalid_input" }]);
-    expect(await board()).toEqual({ stickies: [{ id, name: "S", color: 1, position: 1, doneCount: 0, tasks: [] }] });
+    expect(await board()).toEqual({ stickies: [{ id, name: "S", color: 1, position: 1, doneCount: 0, tasks: [] }], today: { day: "2026-12-22", items: [], previous: null } });
   });
 
   it("tên dài nhất hợp lệ, viết bằng escape JSON, vẫn lọt trần thân", async () => {
@@ -156,7 +158,7 @@ describe("145 AC-19 route /api/todo", () => {
       expect(await reply(await send("POST", `/stickies/${other}/tasks`, { title: "chen", clientKey: KEY(3) }, 2))).toEqual([404, { error: "sticky_not_found" }]);
       expect(await reply(await send("PUT", `/tasks/${other}/done`, { done: true }, 2))).toEqual([404, { error: "task_not_found" }]);
     }
-    expect(await board(2)).toEqual({ stickies: [] });
+    expect(await board(2)).toEqual({ stickies: [], today: { day: "2026-12-22", items: [], previous: null } });
     expect(await board(1)).toMatchObject({ stickies: [{ tasks: [{ title: "T", doneAt: null }] }] });
   });
 
@@ -221,7 +223,7 @@ describe("146 route sửa, xoá, khôi phục", () => {
 
     expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: true }))).toEqual(ok);
     expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: true }))).toEqual(ok);
-    expect(await board()).toEqual({ stickies: [] });
+    expect(await board()).toEqual({ stickies: [], today: { day: "2026-12-22", items: [], previous: null } });
     expect(await reply(await send("PATCH", `/stickies/${s}`, { name: "x", color: 1 }))).toEqual([404, { error: "sticky_not_found" }]);
     expect(await reply(await send("POST", `/stickies/${s}/tasks`, { title: "v", clientKey: KEY(9) }))).toEqual([404, { error: "sticky_not_found" }]);
     expect(await reply(await send("PUT", `/tasks/${t}/deleted`, { deleted: false }))).toEqual([409, { error: "sticky_deleted" }]);
@@ -302,5 +304,81 @@ describe("146 AC-24 route đặt chỗ", () => {
     const a = await task(s, "A");
     for (let i = 0; i < 200; i++) await task(t, `đầy ${i}`);
     expect(await reply(await send("PUT", `/tasks/${a}/place`, { stickyId: t, beforeId: null }))).toEqual([409, { error: "task_limit" }]);
+  });
+});
+
+describe("147 route Hôm nay", () => {
+  const DAY = "2026-12-22";
+  const ref = (id: number) => ({ kind: "task", id });
+  const item = (id: number, chosen = true, day = DAY, user = 1) => send("PUT", "/today/item", { day, item: ref(id), chosen }, user);
+  const place = (id: number, before: number | null, day = DAY, user = 1) => send("PUT", "/today/place", { day, item: ref(id), before: before === null ? null : ref(before) }, user);
+  const today = async (user = 1) => ((await board(user)) as { today: unknown }).today;
+  const seedTasks = async (titles: string[]) => {
+    const sticky = await seedSticky();
+    for (const [i, title] of titles.entries()) await send("POST", `/stickies/${sticky}/tasks`, { title, clientKey: KEY(i + 1) });
+  };
+
+  it("đưa vào, đổi chỗ, bỏ ra; GET trả tham chiếu theo thứ tự; no-store", async () => {
+    await seedTasks(["A", "B"]);
+    const res = await item(1);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await reply(res)).toEqual([200, { ok: true }]);
+    await item(2);
+    expect(await reply(await place(2, 1))).toEqual([200, { ok: true }]);
+    expect(await today()).toEqual({ day: DAY, items: [ref(2), ref(1)], previous: null });
+    expect(await reply(await item(2, false))).toEqual([200, { ok: true }]);
+    expect(await today()).toEqual({ day: DAY, items: [ref(1)], previous: null });
+  });
+
+  it("thiếu JSON → 415; thân lạ, thừa trường, ngày sai dạng, kind khác task, trước chính nó → 400, không ghi", async () => {
+    await seedTasks(["A"]);
+    const chooseBody = { day: DAY, item: ref(1), chosen: true };
+    const placeBody = { day: DAY, item: ref(1), before: null };
+    for (const [path, body] of [["/today/item", chooseBody], ["/today/place", placeBody]] as const) {
+      expect((await send("PUT", path, body, 1, { "content-type": "text/plain" })).status).toBe(415);
+      for (const bad of [
+        "{",
+        [],
+        { ...body, userId: 2 },
+        { ...body, day: "2026-12-32" },
+        { ...body, day: "1/12" },
+        { ...body, item: { kind: "issue", id: "I_1" } },
+        { ...body, item: { kind: "task", id: "1" } },
+        { ...body, item: { kind: "task", id: 1.5 } },
+        { ...body, item: { ...ref(1), extra: true } },
+      ]) {
+        expect(await reply(await send("PUT", path, bad))).toEqual([400, { error: "invalid_input" }]);
+      }
+    }
+    expect(await reply(await place(1, 1, "2026-12-21"))).toEqual([400, { error: "invalid_input" }]);
+    expect(await today()).toEqual({ day: DAY, items: [], previous: null });
+  });
+
+  it("day_changed xét trước luật; 404 và 409 của mục; việc của người khác giống việc không tồn tại", async () => {
+    await seedTasks(["A", "B"]);
+    for (const res of [await item(999, true, "2026-12-21"), await item(999, false, "2026-12-23"), await place(1, null, "2026-12-21")]) {
+      expect(await reply(res)).toEqual([409, { error: "day_changed" }]);
+    }
+    const foreign = await reply(await item(1, true, DAY, 2));
+    expect(foreign).toEqual([404, { error: "task_not_found" }]);
+    expect(foreign).toEqual(await reply(await item(999)));
+    expect(await reply(await item(1, false, DAY, 2))).toEqual([200, { ok: true }]);
+    expect(await reply(await place(1, null))).toEqual([404, { error: "today_item_not_found" }]);
+    await item(1);
+    expect(await reply(await place(1, 2))).toEqual([409, { error: "place_changed" }]);
+  });
+
+  it("quá 20 mục → 409 today_limit", async () => {
+    await seedTasks(Array.from({ length: 21 }, (_, i) => `v${i}`));
+    for (let i = 1; i <= 20; i++) expect((await item(i)).status).toBe(200);
+    expect(await reply(await item(21))).toEqual([409, { error: "today_limit" }]);
+  });
+
+  it("lỗi bất ngờ chỉ log tên thao tác, không log tên việc", async () => {
+    await seedTasks([SECRET]);
+    db.raw.exec("DROP TABLE todo_today_item");
+    expect(await reply(await item(1))).toEqual([500, { error: "internal" }]);
+    expect(await reply(await place(1, null))).toEqual([500, { error: "internal" }]);
+    expect(lines).toEqual(["[todo] FAIL op=today-item sqliteCode=1", "[todo] FAIL op=today-place sqliteCode=1"]);
   });
 });

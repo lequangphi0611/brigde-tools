@@ -51,6 +51,11 @@ const rowId = z.number().int().positive().safe();
 const placeTaskBodySchema = z.object({ stickyId: rowId, beforeId: rowId.nullable() }).strict();
 const placeStickyBodySchema = z.object({ beforeId: rowId.nullable() }).strict();
 
+const todayRef = z.object({ kind: z.literal("task"), id: rowId }).strict();
+/** `day` sai dạng do use case trả `invalid_input`. */
+const todayItemBodySchema = z.object({ day: z.string(), item: todayRef, chosen: z.boolean() }).strict();
+const todayPlaceBodySchema = z.object({ day: z.string(), item: todayRef, before: todayRef.nullable() }).strict();
+
 const ERROR_STATUS = {
   invalid_input: 400,
   invalid_name: 400,
@@ -58,12 +63,15 @@ const ERROR_STATUS = {
   invalid_title: 400,
   sticky_not_found: 404,
   task_not_found: 404,
+  today_item_not_found: 404,
   sticky_name_taken: 409,
   sticky_limit: 409,
   task_limit: 409,
   sticky_deleted: 409,
   task_deleted: 409,
   place_changed: 409,
+  day_changed: 409,
+  today_limit: 409,
 } as const;
 
 const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position }: TodoTask) => ({ id, stickyId, title, clientKey, createdAt, doneAt, position });
@@ -96,7 +104,10 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
   };
   const fail = (c: Context, error: keyof typeof ERROR_STATUS): Response => c.json({ error }, ERROR_STATUS[error]);
 
-  api.route("GET", `${base}/board`, { tool, access: "read" }, handle("board", (c) => c.json({ stickies: deps.getBoard.get(actorOf(c)).stickies.map(stickyDtoOf) })));
+  api.route("GET", `${base}/board`, { tool, access: "read" }, handle("board", (c) => {
+    const { stickies, today } = deps.getBoard.get(actorOf(c));
+    return c.json({ stickies: stickies.map(stickyDtoOf), today });
+  }));
 
   api.route("POST", `${base}/stickies`, write, handle("add-sticky", async (c) => {
     const body = stickyBodySchema.safeParse(await jsonBodyOf(c));
@@ -158,6 +169,22 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
     const body = placeStickyBodySchema.safeParse(await jsonBodyOf(c));
     if (!body.success) return fail(c, "invalid_input");
     const out = deps.placeSticky.place(actorOf(c), idOf(c), body.data.beforeId);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/today/item`, write, handle("today-item", async (c) => {
+    const body = todayItemBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const { day, item, chosen } = body.data;
+    const out = deps.chooseForToday.choose(actorOf(c), { day, ref: item, chosen });
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/today/place`, write, handle("today-place", async (c) => {
+    const body = todayPlaceBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const { day, item, before } = body.data;
+    const out = deps.placeTodayItem.place(actorOf(c), { day, ref: item, before });
     return out.ok ? c.json({ ok: true }) : fail(c, out.error);
   }));
 }
