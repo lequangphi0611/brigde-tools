@@ -1,9 +1,10 @@
 /**
  * User token Slack (145, ADR-0061): chỉ nhận token người dùng (`xoxp-`), không nhận bot token hay token lạ. Tập ký tự bị giới hạn để
- * header không hợp lệ không bao giờ tới `fetch`. Kiểu có nhãn: chỉ `parseSlackUserToken` tạo được.
+ * header không hợp lệ không bao giờ tới `fetch`. Kiểu có nhãn khai ở port; chỉ `parseSlackUserToken` tạo được.
  */
-declare const slackUserTokenBrand: unique symbol;
-export type SlackUserToken = string & { readonly [slackUserTokenBrand]: true };
+import type { SlackUserToken } from "../../../shared/ports/slack-gateway.port.ts";
+
+export type { SlackUserToken };
 
 export type SlackUserTokenParse = { readonly ok: true; readonly token: SlackUserToken } | { readonly ok: false; readonly reason: "token_not_user" | "token_invalid" };
 
