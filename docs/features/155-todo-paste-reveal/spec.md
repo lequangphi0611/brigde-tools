@@ -60,3 +60,7 @@ Không.
 |---|---|---|
 | 0–1 Chẩn đoán, spec | 2026-12-23 | GATE A: orchestrator tự duyệt theo quyền uỷ chiến dịch todo (spec+review). Không cần `/advise` |
 | 2 E2e | 2026-12-23 | AC-1, AC-2 đỏ đúng triệu chứng (dòng đầu vừa dán ngoài khung nhìn), AC-3 xanh (chặn hồi quy). Thử bản sửa theo kế hoạch, chưa commit: typecheck xanh, e2e 155 và 146b xanh (52 test). **GATE B chờ user duyệt, chưa khoá** (lock check và e2e 155 trên CI đỏ tới khi khoá và sửa xong) |
+| GATE B | 2026-12-23 | User duyệt 3 test ("Duyệt"). Đã khoá, chỉ thêm file 155 |
+| 3 Sửa | 2026-12-23 | Theo kế hoạch, orchestrator tự sửa (2 file web) |
+| 4 Verify | 2026-12-23 | Đang chạy `pnpm verify`. Bỏ `reviewer`: diff nhỏ, chỉ web, không đụng nhóm bắt buộc |
+| 4b Có gì mới | 2026-12-23 | Có note (agent `whats-new-writer`) |
