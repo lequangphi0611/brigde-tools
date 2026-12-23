@@ -363,3 +363,5 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | 1b Tư vấn | 2026-12-22 | advisor (solution): khuyên giữ một story, làm hàng chờ ngay, sửa 7 điểm; quyết theo cả 7 (id không tái dùng, lỗi "chưa rõ" đối chiếu `clientKey`, đọc lại sau GET đang chạy, poll dự phòng, 401/403/404 và đổi người, tick tuần tự, `clientKey` trước giới hạn). Không cần ADR |
 | GATE 1 | 2026-12-22 | Orchestrator duyệt theo quyền uỷ. 4 câu hỏi mở theo đề xuất, trình user ở GATE 2; câu 1 (146 trước 147) đổi thứ tự chiến dịch nên chờ user quyết |
 | Câu hỏi mở | 2026-12-23 | User đồng ý cả 4 đề xuất; chiến dịch đổi thứ tự 146 trước 147. Design chưa duyệt |
+| 2 Design | 2026-12-23 | Canvas (riêng tư): https://claude.ai/artifact/FTkQNKjN1xNpXKysr7pwzY, 23 khung. Orchestrator đã xem đủ khung và tính lại tương phản: đạt AC-20, không trùng token. Đề xuất sửa: nhãn "n chưa lưu" nằm cùng hàng tên để không đẩy ô ghi nhanh xuống lúc đang gõ |
+| GATE 2 | 2026-12-23 | **Chờ user:** duyệt design; phẳng (đề xuất) hay có bóng; 13 token màu; bốn phần thêm ngoài AC (nhãn "n chưa lưu", câu nhắc chưa sửa/xoá được, số việc đã xong, tên màu đang chọn); chỗ sửa nhãn ở dòng trên |
