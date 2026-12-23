@@ -17,6 +17,7 @@ import { HttpSlackGateway } from "./tools/slack-catchup/contexts/catchup/infrast
 import type { SlackGateway } from "./tools/slack-catchup/shared/ports/slack-gateway.port.ts";
 import type { CatchupAi, CatchupAiFailureReason, CatchupCredentialReason } from "./tools/slack-catchup/contexts/catchup/application/catchup-ai.port.ts";
 import { gatewayLockVerdict } from "./tools/slack-catchup/contexts/catchup/domain/gateway-lock.ts";
+import type { SlackMemoTrialRuntimeFactory, TrialAiCheck, TrialOpenResult } from "./tools/slack-catchup/cli/slack-memo-trial/trial-runtime.ts";
 import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
@@ -2203,4 +2204,54 @@ export function buildParityTranslators(input: ParityTranslatorsInput): ParityTra
 /** Chỗ lắp thật cho `main.ts` của `translate-parity`. */
 export function translateParityRuntime(options: TranslateParityRuntimeOptions = {}): ParityRuntimeFactory {
   return { open: (dataDir) => openTranslateParityRuntime(dataDir, options), buildTranslators: buildParityTranslators };
+}
+
+/**
+ * Kiểm AI trước khi lệnh chấm thử của Slack Catchup đọc Slack (147): credential dùng được và dấu vân base URL của chính credential đó
+ * khớp dấu vân người chạy đưa (`gatewayLockVerdict`, như `catchupAiOf`). Không gọi provider. Adapter vẫn kiểm lại trước mỗi lần gọi.
+ */
+export function catchupAiPreflight(credential: CatchupCredential, confirmedGateway: string | null): TrialAiCheck {
+  if (!credential.ok) return { ok: false, reason: credential.reason };
+  const lock = gatewayLockVerdict(confirmedGateway, baseUrlFingerprint(credential.credential.baseUrl));
+  return lock.ok ? { ok: true } : { ok: false, reason: lock.reason };
+}
+
+export interface SlackMemoTrialRuntimeOptions extends TranslateParityRuntimeOptions {
+  /** Chỉ cho test: `fetch` giả của provider AI. */
+  fetch?: FetchLike;
+}
+
+/**
+ * Runtime của lệnh chấm thử `slack-memo-trial` (147, ADR-0062): mở `<dataDir>/app.db` có sẵn **chỉ đọc** (không migrate, khoá chủ chỉ
+ * đọc, như `translate-parity`), credential của chủ key `app` đọc lại mỗi lần gọi; AI chỉ qua `buildRealCatchupAi` (khoá gateway,
+ * `AnthropicApiProvider`); Slack qua `buildRealSlackGateway`. Không ghi gì vào DB.
+ */
+export function openSlackMemoTrialRuntime(dataDir: string, options: SlackMemoTrialRuntimeOptions = {}): TrialOpenResult {
+  let storage: Database;
+  try {
+    storage = openExistingDatabase(path.join(dataDir, "app.db"), {
+      minSchemaVersion: PARITY_MIN_SCHEMA_VERSION,
+      readOnly: true,
+      ...(options.latestMigration !== undefined ? { latestMigration: options.latestMigration } : {}),
+    });
+  } catch (e) {
+    if (e instanceof ExistingDatabaseError) return { ok: false, reason: e.code };
+    if (e instanceof StorageError) return { ok: false, reason: "open_failed", ...(e.sqliteCode !== undefined ? { sqliteCode: e.sqliteCode } : {}) };
+    throw e;
+  }
+  const masterKeys = readOnlyMasterKeys(options.masterKeys ?? new FileMasterKeyStore(path.join(dataDir, "secrets"), systemClock));
+  const credentials = new ResolveAiCredential({ repository: new SqliteAiSecretRepository(storage), cipher: new AesGcmSecretCipher(masterKeys), clock: systemClock, log: () => {} });
+  const credential = (): CatchupCredential => credentials.resolve(APP_OWNER);
+  return {
+    ok: true,
+    runtime: {
+      checkAi: (confirmedGateway) => catchupAiPreflight(credential(), confirmedGateway),
+      buildAi: (confirmedGateway) => buildRealCatchupAi({ credential, confirmedGateway: () => confirmedGateway, ...(options.fetch ? { fetch: options.fetch } : {}) }),
+      close: () => storage.close(),
+    },
+  };
+}
+
+export function slackMemoTrialRuntime(options: SlackMemoTrialRuntimeOptions = {}): SlackMemoTrialRuntimeFactory {
+  return { open: (dataDir) => openSlackMemoTrialRuntime(dataDir, options), createGateway: buildRealSlackGateway };
 }
