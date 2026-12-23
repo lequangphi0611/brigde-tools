@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto, TodayDto } from "./api.ts";
-import { dayLabel, isTodayChosen, isTodayPlaced, previousTitle, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, previousTitle, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
@@ -73,6 +73,20 @@ describe("nút và dấu số của một việc trong sticky (147 AC-1, AC-3)",
   it("việc đã xong: không đưa vào được; đang ở Hôm nay thì vẫn bỏ ra được, không số", () => {
     expect(taskTodayOf(today, 4, true)).toBeNull();
     expect(taskTodayOf(today, 3, true)).toEqual({ chosen: true, rank: null, position: 3 });
+  });
+});
+
+describe("focus sau “Chọn lại” (147 AC-8)", () => {
+  const before = (items: number[], left: number[]) => view(boardOf({ items: refs(...items), previous: { day: "2026-12-04", items: refs(...left) } }));
+
+  it("còn việc trong danh sách: “Chọn lại” của việc kế, dòng cuối thì việc ngay trên", () => {
+    expect(focusAfterRechoose(before([], [1, 2, 3]), 2)).toEqual({ kind: "rechoose", taskId: 3 });
+    expect(focusAfterRechoose(before([], [1, 2, 3]), 3)).toEqual({ kind: "rechoose", taskId: 2 });
+  });
+
+  it("danh sách hết hoặc sẽ ẩn vì dải đủ 3 mục: ⋯ của mục vừa vào dải", () => {
+    expect(focusAfterRechoose(before([], [1]), 1)).toEqual({ kind: "item", taskId: 1 });
+    expect(focusAfterRechoose(before([4, 5], [1, 2]), 1)).toEqual({ kind: "item", taskId: 1 });
   });
 });
 

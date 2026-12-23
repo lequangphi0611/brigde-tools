@@ -23,13 +23,16 @@ interface ArrangeButtonProps {
   readonly busy: boolean;
   /** `null` = không đi được nữa. */
   readonly act: (() => void) | null;
+  readonly variant?: "secondary" | "ghost";
+  /** Tên cho trình đọc màn hình khi chữ trên nút lặp lại ở nhiều dòng. */
+  readonly ariaLabel?: string;
 }
 
 /** Nút sắp xếp: `aria-disabled` chứ không `disabled`, để focus ở lại nút khi đang gửi hay đã tới đầu, cuối. */
-export function ArrangeButton({ testId, label, busy, act }: ArrangeButtonProps) {
+export function ArrangeButton({ testId, label, busy, act, variant = "secondary", ariaLabel }: ArrangeButtonProps) {
   return (
     <span className={busy ? styles.busy : act === null ? styles.limit : undefined}>
-      <Button data-testid={testId} aria-disabled={busy || act === null} onClick={() => (busy ? undefined : act?.())}>
+      <Button data-testid={testId} variant={variant} aria-label={ariaLabel} aria-disabled={busy || act === null} onClick={() => (busy ? undefined : act?.())}>
         {label}
       </Button>
     </span>

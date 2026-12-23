@@ -1,10 +1,11 @@
-import { useRef, type Dispatch, type SetStateAction } from "react";
+import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { arrangeTargets, menuKeys } from "./board-logic.ts";
 import { chooseForToday, placeTodayItem } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import type { TickError } from "./tick-sender.ts";
-import { dayLabel, type TodayRowView, type TodayView } from "./today-logic.ts";
+import { dayLabel, focusAfterRechoose, type TodayRowView, type TodayView } from "./today-logic.ts";
 import { TodayItemRow, type TodayOrder } from "./TodayItemRow.tsx";
+import { TodayPrevious } from "./TodayPrevious.tsx";
 import styles from "./TodayStrip.module.css";
 
 interface TodayStripProps {
@@ -34,6 +35,24 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
     target?.focus();
     onMenu(null);
     void chooseForToday({ day: view.day, taskId, chosen: false });
+  };
+
+  /** ⋯ của mục vừa chọn lại chỉ có sau lần vẽ kế tiếp. */
+  const focusItem = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (focusItem.current === null) return;
+    const target = sectionRef.current?.querySelector<HTMLElement>(`[data-testid="todo-today-item"][data-task="${focusItem.current}"] [data-testid="todo-today-actions"]`);
+    if (!target) return;
+    focusItem.current = null;
+    target.focus();
+  });
+
+  const rechoose = ({ taskId, title }: TodayRowView): void => {
+    const next = focusAfterRechoose(view, taskId);
+    if (next.kind === "item") focusItem.current = next.taskId;
+    else sectionRef.current?.querySelector<HTMLElement>(`[data-testid="todo-today-previous-item"][data-task="${next.taskId}"] button`)?.focus();
+    const position = openIds.length + 1;
+    void chooseForToday({ day: view.day, taskId, chosen: true }, todoCopy.addedToToday(title, position, position));
   };
 
   /** "Lên", "Xuống": mốc là việc chưa xong kề bên, mục đã xong xen giữa không tính. */
@@ -90,6 +109,7 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
           </ul>
         )}
       </div>
+      {view.previous === null ? null : <TodayPrevious today={view.day} previous={view.previous} busy={busy} onRechoose={rechoose} />}
     </section>
   );
 }

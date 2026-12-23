@@ -29,6 +29,14 @@
 .actions { grid-column: 3 / -1; min-width: 0; }
 .error { grid-column: 3 / -1; justify-self: start; margin: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--status-failed-bg); color: var(--status-failed); overflow-wrap: anywhere; }
 
+.previous { min-width: 0; }
+.previousTitle { margin: 0; min-height: 24px; padding-top: 5px; color: var(--ink-muted); }
+.previousList { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
+.previousItem { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; }
+.previousName { flex: 1; min-width: 0; padding: var(--space-1) 0; overflow-wrap: anywhere; }
+.previousName a { color: var(--ai); text-decoration: underline; }
+.previousItem > :last-child { flex: none; }
+
 @media (max-width: 899px) {
   .today { grid-template-columns: minmax(0, 1fr); }
 }

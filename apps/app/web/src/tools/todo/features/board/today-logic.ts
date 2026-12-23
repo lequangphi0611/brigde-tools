@@ -85,6 +85,19 @@ export function taskTodayOf(view: TodayView, taskId: number, done: boolean): Tas
   return { chosen: item !== undefined, rank: item?.rank ?? null, position: item?.rank ?? openCount + 1 };
 }
 
+/** Chỗ nhận focus sau "Chọn lại": nút của dòng còn lại trong danh sách, hay ⋯ của mục vừa vào dải. */
+export interface RechooseFocus {
+  readonly kind: "rechoose" | "item";
+  readonly taskId: number;
+}
+
+export function focusAfterRechoose(view: TodayView, taskId: number): RechooseFocus {
+  const rows = view.previous?.rows ?? [];
+  const at = rows.findIndex((r) => r.taskId === taskId);
+  const next = rows[at + 1] ?? rows[at - 1];
+  return next === undefined || view.items.length + 1 >= PREVIOUS_HIDES_AT ? { kind: "item", taskId } : { kind: "rechoose", taskId: next.taskId };
+}
+
 /** Đưa vào hoặc bỏ ra, của ngày `day`. */
 export interface TodayChoice {
   readonly day: string;
