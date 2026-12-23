@@ -51,9 +51,11 @@ describe("việc hôm trước (147 AC-7, AC-8)", () => {
     expect(view(boardOf({ previous })).previous?.day).toBe("2026-12-04");
   });
 
-  it("dải đủ 3 mục, kể cả đã xong, thì ẩn", () => {
-    expect(ids(boardOf({ previous, items: refs(4, 5) }, 4))).not.toBeNull();
-    expect(ids(boardOf({ previous, items: refs(4, 5, 6) }, 4))).toBeNull();
+  it("dải đủ 3 mục, kể cả đã xong, thì gập được mà vẫn giữ đủ việc", () => {
+    expect(view(boardOf({ previous, items: refs(4, 5) }, 4)).previous?.foldable).toBe(false);
+    const full = view(boardOf({ previous, items: refs(4, 5, 6) }, 4)).previous;
+    expect(full).toMatchObject({ foldable: true });
+    expect(full?.rows.map((r) => r.taskId)).toEqual([1, 2, 3]);
   });
 
   it("lọc ra rỗng thì không vẽ", () => {
@@ -80,13 +82,14 @@ describe("focus sau “Chọn lại” (147 AC-8)", () => {
   const before = (items: number[], left: number[]) => view(boardOf({ items: refs(...items), previous: { day: "2026-12-04", items: refs(...left) } }));
 
   it("còn việc trong danh sách: “Chọn lại” của việc kế, dòng cuối thì việc ngay trên", () => {
-    expect(focusAfterRechoose(before([], [1, 2, 3]), 2)).toEqual({ kind: "rechoose", taskId: 3 });
-    expect(focusAfterRechoose(before([], [1, 2, 3]), 3)).toEqual({ kind: "rechoose", taskId: 2 });
+    expect(focusAfterRechoose(before([], [1, 2, 3]), 2, false)).toEqual({ kind: "rechoose", taskId: 3 });
+    expect(focusAfterRechoose(before([], [1, 2, 3]), 3, false)).toEqual({ kind: "rechoose", taskId: 2 });
   });
 
-  it("danh sách hết hoặc sẽ ẩn vì dải đủ 3 mục: ⋯ của mục vừa vào dải", () => {
-    expect(focusAfterRechoose(before([], [1]), 1)).toEqual({ kind: "item", taskId: 1 });
-    expect(focusAfterRechoose(before([4, 5], [1, 2]), 1)).toEqual({ kind: "item", taskId: 1 });
+  it("danh sách hết hoặc sẽ gập vì dải đủ 3 mục: ⋯ của mục vừa vào dải; đã tự mở thì ở lại danh sách", () => {
+    expect(focusAfterRechoose(before([], [1]), 1, false)).toEqual({ kind: "item", taskId: 1 });
+    expect(focusAfterRechoose(before([4, 5], [1, 2]), 1, false)).toEqual({ kind: "item", taskId: 1 });
+    expect(focusAfterRechoose(before([4, 5], [1, 2]), 1, true)).toEqual({ kind: "rechoose", taskId: 2 });
   });
 });
 

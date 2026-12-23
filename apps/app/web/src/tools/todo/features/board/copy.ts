@@ -95,6 +95,8 @@ export const todoCopy = {
   /** Chữ ẩn đứng trước số thứ tự, cho trình đọc màn hình. */
   todayRankPrefix: "Thứ ",
   removeFromToday: "Bỏ khỏi Hôm nay",
+  showPrevious: "Xem",
+  collapsePrevious: "Thu gọn",
   rechoose: "Chọn lại",
   rechooseLabel: (title: string): string => `Chọn lại “${title}”`,
   addToToday: "Đưa vào Hôm nay",

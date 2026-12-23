@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { arrangeTargets, menuKeys } from "./board-logic.ts";
 import { chooseForToday, placeTodayItem } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
@@ -25,6 +25,9 @@ interface TodayStripProps {
 export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle }: TodayStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  /** Ngày mà người dùng đã mở danh sách hôm trước bị gập; sang ngày mới thì gập lại. */
+  const [previousOpenedOn, setPreviousOpenedOn] = useState<string | null>(null);
+  const previousOpened = previousOpenedOn === view.day;
   const openIds = view.items.filter((r) => !r.done).map((r) => r.taskId);
   const failed = new Set([...tickErrors.values()].map((e) => e.taskId));
 
@@ -52,7 +55,7 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
     sectionRef.current?.querySelector<HTMLElement>(`[data-testid="todo-today-previous-item"][data-task="${taskId}"] button`);
 
   const rechoose = ({ taskId, title }: TodayRowView): void => {
-    const next = focusAfterRechoose(view, taskId);
+    const next = focusAfterRechoose(view, taskId, previousOpened);
     if (next.kind === "item") focusItem.current = next.taskId;
     else rechooseButton(next.taskId)?.focus();
     const position = openIds.length + 1;
@@ -120,7 +123,16 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
           </ul>
         )}
       </div>
-      {view.previous === null ? null : <TodayPrevious today={view.day} previous={view.previous} busy={busy} onRechoose={rechoose} />}
+      {view.previous === null ? null : (
+        <TodayPrevious
+          today={view.day}
+          previous={view.previous}
+          opened={previousOpened}
+          onToggle={() => setPreviousOpenedOn(previousOpened ? null : view.day)}
+          busy={busy}
+          onRechoose={rechoose}
+        />
+      )}
     </section>
   );
 }

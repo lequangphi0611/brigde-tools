@@ -5,8 +5,8 @@ import { todoCopy } from "./copy.ts";
 
 /** Số việc chưa xong nên giữ; quá thì dải nhắc. */
 const REMINDER_ABOVE = 3;
-/** Dải đủ chừng này mục (kể cả đã xong) thì danh sách việc hôm trước ẩn. */
-const PREVIOUS_HIDES_AT = 3;
+/** Dải đủ chừng này mục (kể cả đã xong) thì danh sách việc hôm trước gập còn dòng tiêu đề. */
+const PREVIOUS_FOLDS_AT = 3;
 
 const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"] as const;
 
@@ -42,7 +42,12 @@ export interface TodayView {
   /** Số việc chưa xong khi quá ba; `null` = không nhắc. */
   readonly reminder: number | null;
   /** Việc hôm trước còn chọn lại được; `null` = không vẽ. */
-  readonly previous: { readonly day: string; readonly rows: readonly TodayRowView[] } | null;
+  readonly previous: {
+    readonly day: string;
+    readonly rows: readonly TodayRowView[];
+    /** Dải đã đủ mục: chỉ còn dòng tiêu đề, bấm mới mở danh sách. */
+    readonly foldable: boolean;
+  } | null;
 }
 
 export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>): TodayView {
@@ -61,12 +66,12 @@ export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>
   const chosen = rowsOf(refs);
   const open = chosen.filter((r) => !r.done).map((r, i) => ({ ...r, rank: i + 1 }));
   const inToday = new Set(chosen.map((r) => r.taskId));
-  const left = previous === null || chosen.length >= PREVIOUS_HIDES_AT ? [] : rowsOf(previous.items).filter((r) => !r.done && !inToday.has(r.taskId));
+  const left = previous === null ? [] : rowsOf(previous.items).filter((r) => !r.done && !inToday.has(r.taskId));
   return {
     day,
     items: [...open, ...chosen.filter((r) => r.done)],
     reminder: open.length > REMINDER_ABOVE ? open.length : null,
-    previous: previous === null || left.length === 0 ? null : { day: previous.day, rows: left },
+    previous: previous === null || left.length === 0 ? null : { day: previous.day, rows: left, foldable: chosen.length >= PREVIOUS_FOLDS_AT },
   };
 }
 
@@ -91,11 +96,12 @@ export interface RechooseFocus {
   readonly taskId: number;
 }
 
-export function focusAfterRechoose(view: TodayView, taskId: number): RechooseFocus {
+/** `opened`: người dùng đã tự mở danh sách, nên dải đủ mục cũng không gập nó lại. */
+export function focusAfterRechoose(view: TodayView, taskId: number, opened: boolean): RechooseFocus {
   const rows = view.previous?.rows ?? [];
   const at = rows.findIndex((r) => r.taskId === taskId);
   const next = rows[at + 1] ?? rows[at - 1];
-  return next === undefined || view.items.length + 1 >= PREVIOUS_HIDES_AT ? { kind: "item", taskId } : { kind: "rechoose", taskId: next.taskId };
+  return next === undefined || (!opened && view.items.length + 1 >= PREVIOUS_FOLDS_AT) ? { kind: "item", taskId } : { kind: "rechoose", taskId: next.taskId };
 }
 
 /** Đưa vào hoặc bỏ ra, của ngày `day`. */
