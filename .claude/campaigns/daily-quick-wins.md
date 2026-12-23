@@ -18,7 +18,7 @@
 | 2 | 130 | /feature | ✅ | e90eeba |
 | 3 | 131 | /feature | ✅ | 423bceb |
 | 4 | 134 | /feature | ✅ | d26b5cc |
-| 5 | 135 | /feature | chờ (cần user: số đo của 135a trên GHES) | |
+| 5 | 135 | /feature | ✅ | c407676 |
 
 ## Hẹn kế
 User cho chạy 2026-12-23 (cloud): mỗi story một phiên mới, e2e để CI chạy (máy cloud không tải được Chromium). Khoảng chờ 0.
@@ -37,6 +37,13 @@ User cho chạy 2026-12-23 (cloud): mỗi story một phiên mới, e2e để CI
 - 134: "Việc có thể nhận" bật thì nhóm Mở/Đóng, chip Status, "Chưa assign ai" bị tắt (không cộng dồn); chưa chọn Status thì danh sách rỗng kèm lời nhắc "Chọn Status".
 - 134: tập Status có thể nhận không xoá khi gỡ board (thêm lại board thì lựa chọn cũ quay lại); chip Status và "Chưa assign ai" chỉ nằm trên URL, không lưu theo người (để 135).
 - 134: không có canvas design, không chạy dùng thử (phiên cloud): chip theo mẫu nhóm Mở/Đóng, hộp theo mẫu 131.
+- 135: "nhớ bộ lọc" là nút "Lưu bộ lọc" (không tự nhớ bộ lọc lần cuối: tự nhớ làm đổi e2e 134 AC-4 đã khoá); mở `/backlog` không có bộ lọc trên URL thì bật sẵn bộ lọc đã lưu; có nút "Bỏ bộ lọc đã lưu".
+- 135: nhiều label = issue có đủ các label (như GitHub), khác chip Status (một trong các Status); chọn từ 2 label hiện câu "Issue có đủ các label đã chọn."
+- 135: bộ lọc đã lưu gồm Mở/Đóng/Tất cả, Status, label, "Chưa assign ai", "Việc có thể nhận"; không gồm từ khoá tìm; lưu theo người và board, không xoá khi gỡ board.
+- 135: đổi board ở `/projects` rồi quay lại vẫn mang chip của board trước trên URL (như 134), nên bộ lọc đã lưu của board mới chỉ bật khi mở Backlog từ menu.
+- 135: "Việc có thể nhận" bật thì chip label bị tắt (như chip Status).
+- 135: GHES không đọc được label → chu kỳ poll FAIL `process_failed` (đo trên GHES công ty đã đọc được, không thêm nhánh dự phòng).
+- 135: không có canvas design, không chạy dùng thử (phiên cloud): chip label theo mẫu chip Status 134.
 
 ## Việc user phải làm tay
-- Chạy lệnh đo của 135a trên máy Windows thật: `pnpm -s github-check --owner <org> --number <n> --labels`, gõ lại hai dòng vào `docs/spikes/ghes-labels.md` mục "Lần 1" (cần trước mục 5 = 135).
+- (xong 2026-12-23) Số đo 135a trên GHES đã ghi vào `docs/spikes/ghes-labels.md` mục "Lần 1".
