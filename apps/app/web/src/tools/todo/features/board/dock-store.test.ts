@@ -47,4 +47,53 @@ describe("dock store (146)", () => {
     dock.remove(a);
     expect(dock.snapshot().undoError).toBeNull();
   });
+
+  it("hoàn tác xong: bỏ mục, hiện câu đã lấy lại và xin focus; câu ở lại khi đóng một mục còn lại (AC-25)", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    const c = { kind: "task", id: 3, title: "C" } as const;
+    dock.deleted(a);
+    dock.deleted(c);
+    dock.undoFailed("hoàn tác");
+    dock.restored(c, "Đã lấy lại “C”.");
+    expect(dock.snapshot()).toMatchObject({ undo: [a], undoError: null, boardError: null, notice: { kind: "restored", text: "Đã lấy lại “C”." }, focus: { kind: "task", id: 3 } });
+    dock.remove(a);
+    expect(dock.snapshot().notice?.text).toBe("Đã lấy lại “C”.");
+    dock.closeNotice();
+    expect(dock.snapshot().notice).toBeNull();
+  });
+
+  it("mỗi lần lấy lại là một câu mới để nút phụ khoá lại (AC-26)", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    dock.restored(a, "x");
+    const first = dock.snapshot().notice!.seq;
+    dock.restored(a, "x");
+    expect(dock.snapshot().notice!.seq).toBeGreaterThan(first);
+  });
+
+  it.each([
+    ["xoá thứ khác", (dock: ReturnType<typeof createDockStore>) => dock.deleted({ kind: "task", id: 2, title: "B" })],
+    ["bắt đầu một lệnh xoá", (dock: ReturnType<typeof createDockStore>) => dock.report(null)],
+    ["lỗi của bảng", (dock: ReturnType<typeof createDockStore>) => dock.report("lỗi")],
+    ["lỗi hoàn tác", (dock: ReturnType<typeof createDockStore>) => dock.undoFailed("lỗi")],
+    ["đổi người", (dock: ReturnType<typeof createDockStore>) => dock.reset()],
+  ])("câu đã lấy lại mất khi %s (AC-25)", (_label, act) => {
+    const dock = createDockStore();
+    dock.restored({ kind: "task", id: 1, title: "A" }, "x");
+    act(dock);
+    expect(dock.snapshot().notice).toBeNull();
+  });
+
+  it("thông báo mới thay câu cũ và lỗi; bỏ lỗi cũ không bỏ thông báo", () => {
+    const dock = createDockStore();
+    dock.report("lỗi");
+    dock.moved("Đã chuyển");
+    expect(dock.snapshot()).toMatchObject({ boardError: null, notice: { kind: "moved", text: "Đã chuyển" } });
+    dock.clearError();
+    expect(dock.snapshot().notice?.text).toBe("Đã chuyển");
+    dock.report("lỗi");
+    dock.clearError();
+    expect(dock.snapshot().boardError).toBeNull();
+  });
 });

@@ -118,6 +118,14 @@ export function focusAfterDelete(rows: ReadonlyArray<{ readonly clientKey: strin
   return (rows.slice(at + 1).find(saved) ?? rows.slice(0, Math.max(at, 0)).reverse().find(saved))?.clientKey ?? null;
 }
 
+/** Sticky nhận focus khi `goneId` mất khỏi bảng: cái kế còn lại, không có thì cái trước; `null` = bảng không còn cái nào. */
+export function neighbourOf(before: readonly number[], after: readonly number[], goneId: number): number | null {
+  const at = before.indexOf(goneId);
+  if (at < 0) return null;
+  const left = (id: number): boolean => after.includes(id);
+  return before.slice(at + 1).find(left) ?? before.slice(0, at).reverse().find(left) ?? null;
+}
+
 /** Dòng chờ mà sticky của nó không còn trên bảng (bị xoá ở tab khác): hiện riêng để chữ không mất. */
 export function orphanTasks(board: BoardDto, pending: readonly PendingTask[]): PendingTask[] {
   const stickies = new Set(board.stickies.map((s) => s.id));

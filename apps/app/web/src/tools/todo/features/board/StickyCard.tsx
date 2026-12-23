@@ -23,6 +23,8 @@ interface StickyCardProps {
   readonly view: StickyView;
   /** Tên việc của lần tick lỗi gần nhất trong sticky này. */
   readonly tickError: string | null;
+  /** Mở hay đóng form sửa: trang cần biết để báo khi sticky đang sửa biến mất (AC-29). */
+  readonly onStickyEditing: (stickyId: number, editing: boolean) => void;
   readonly focusQuickAdd: boolean;
   readonly onQuickAddFocused: () => void;
   readonly onAdd: (clientKey: string, title: string) => void;
@@ -32,7 +34,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, focusQuickAdd, onQuickAddFocused, onAdd, onToggle, onRetry, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onDiscard }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,6 +60,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   const stopEdit = (): void => {
     focusMore.current = focusStayed(sectionRef.current);
     setEditColor(null);
+    onStickyEditing(sticky.id, false);
   };
   const scrollerRef = useRef<HTMLDivElement>(null);
   /** Dòng vừa ghi, cần cuộn tới trong vùng cuộn của sticky (không cuộn trang). */
@@ -123,7 +126,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
     if (focusStayed(section)) neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]')?.focus();
   };
 
-  const setRowEditing = (task: TaskRowView, open: boolean): void => {
+  const setRowEditing = (task: TaskRowView, open: boolean, gone = false): void => {
     setEditing((current) => {
       const next = new Map(current);
       if (open) next.set(task.clientKey, task);
@@ -133,9 +136,11 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
     if (open) return;
     // Đóng ô của dòng chỉ còn hiện vì đang sửa: dòng biến mất theo, focus về ô ghi nhanh thay vì rơi về đầu trang.
     const stays = view.open.some((r) => r.clientKey === task.clientKey) || doneSection(view, doneExpanded).rows.some((r) => r.clientKey === task.clientKey);
-    if (!stays && focusStayed(sectionRef.current?.querySelector(`[data-key="${task.clientKey}"]`))) inputRef.current?.focus({ preventScroll: true });
+    // `gone`: `view` của lần gọi này có thể cũ hơn câu trả lời "không còn việc đó".
+    if ((gone || !stays) && focusStayed(sectionRef.current?.querySelector(`[data-key="${task.clientKey}"]`))) inputRef.current?.focus({ preventScroll: true });
   };
 
+  const shown = new Set([...view.open, ...view.done].map((r) => r.clientKey));
   const reasonId = `todo-sticky-delete-reason-${sticky.id}`;
   const row = (task: StickyView["open"][number]) => {
     const key = menuKeys.task(task.clientKey);
@@ -147,7 +152,8 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
         onMenu={(open) => onMenu(open ? key : null)}
         onDelete={(taskId, title, clientKey) => void removeTask(taskId, title, clientKey)}
         editing={editing.has(task.clientKey)}
-        onEditing={(open) => setRowEditing(task, open)}
+        onEditing={(open, gone) => setRowEditing(task, open, gone)}
+        missing={!shown.has(task.clientKey)}
         onToggle={onToggle}
         onRetry={retry}
         onDiscard={discard}
@@ -222,6 +228,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
                   onClick={() => {
                     onMenu(null);
                     setEditColor(sticky.color);
+                    onStickyEditing(sticky.id, true);
                   }}
                 >
                   {todoCopy.editSticky}

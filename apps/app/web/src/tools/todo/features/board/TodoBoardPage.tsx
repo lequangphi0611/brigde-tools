@@ -4,11 +4,12 @@ import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { MAX_STICKIES, orphanTasks, stickyView } from "./board-logic.ts";
+import { MAX_STICKIES, neighbourOf, orphanTasks, stickyView } from "./board-logic.ts";
 import { quickAddQueue, tickQueue } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import { useRestoredFocus } from "./use-restored-focus.ts";
+import { useStickyEditWatch } from "./use-sticky-edit-watch.ts";
 import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
@@ -29,6 +30,7 @@ export function TodoBoardPage() {
   useRestoredFocus(value.state === "ok" ? value.data : null);
 
   const stickies = value.state === "ok" ? value.data.stickies : null;
+  const onStickyEditing = useStickyEditWatch(stickies);
   const empty = stickies !== null && stickies.length === 0;
   // Form đã mở ở bảng trống thì giữ mở khi sticky tới từ tab khác, để không mất chữ đang gõ.
   useEffect(() => {
@@ -111,6 +113,7 @@ export function TodoBoardPage() {
                 onMenu={setOpenMenu}
                 view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
                 tickError={ticks.errors.get(sticky.id)?.title ?? null}
+                onStickyEditing={onStickyEditing}
                 focusQuickAdd={focusSticky === sticky.id}
                 onQuickAddFocused={() => setFocusSticky(null)}
                 onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}

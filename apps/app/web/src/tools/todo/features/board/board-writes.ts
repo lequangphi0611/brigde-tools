@@ -29,6 +29,7 @@ export async function renameTask(taskId: number, title: string): Promise<RenameO
   }
   if (res.kind === "http" && res.status === 404) {
     await taskGone(taskId);
+    tickQueue.forget(taskId);
     reloadBoard();
     return "gone";
   }
@@ -36,7 +37,8 @@ export async function renameTask(taskId: number, title: string): Promise<RenameO
   return "failed";
 }
 
-export type EditStickyOutcome = { readonly kind: "saved" } | { readonly kind: "failed"; readonly code: string } | { readonly kind: "dropped" };
+/** `gone`: sticky đã bị xoá ở nơi khác, đã gỡ khỏi bảng; form đi theo sticky. */
+export type EditStickyOutcome = { readonly kind: "saved" } | { readonly kind: "gone" } | { readonly kind: "failed"; readonly code: string } | { readonly kind: "dropped" };
 
 export async function editSticky(stickyId: number, body: { readonly name: string; readonly color: number }): Promise<EditStickyOutcome> {
   const changed = session();
@@ -46,6 +48,12 @@ export async function editSticky(stickyId: number, body: { readonly name: string
     await patchCached((board) => withStickyEdit(board, stickyId, res.data.name, res.data.color));
     reloadBoard();
     return { kind: "saved" };
+  }
+  if (res.kind === "http" && res.status === 404) {
+    dockStore.report(todoCopy.stickyGone);
+    await patchCached((board) => withoutSticky(board, stickyId));
+    reloadBoard();
+    return { kind: "gone" };
   }
   reloadBoard();
   return { kind: "failed", code: res.kind === "http" ? res.code : "" };
@@ -149,9 +157,7 @@ export async function undoDelete(): Promise<void> {
       done = board !== null && onBoard(board, item);
     }
     if (done) {
-      dockStore.kept(item);
-      dockStore.remove(item);
-      dockStore.requestFocus({ kind: item.kind, id: item.id });
+      dockStore.restored(item, item.kind === "task" ? todoCopy.restoredTask(item.title) : todoCopy.restoredSticky(item.name));
       // Khay chỉ nói về mục cuối: mục này đã bị đẩy xuống thì không gán lỗi của nó cho mục khác.
     } else if (dockStore.snapshot().undo.at(-1) === item) dockStore.undoFailed(undoMessage(item, res.kind === "http" ? res.code : ""));
     reloadBoard();

@@ -47,6 +47,8 @@ export function StickyEditForm({ sticky, others, color, onColor, onClose }: Stic
     const outcome = await editSticky(sticky.id, { name: checked.text, color });
     busy.current = false;
     setSending(false);
+    // Sticky đã bị xoá: để nguyên form, nó mất cùng sticky; trang lo câu báo và focus.
+    if (outcome.kind === "gone") return;
     if (outcome.kind !== "failed") return onClose();
     setError(outcome.code === "sticky_name_taken" ? todoCopy.nameTaken(stickyNamed(others, checked.text)?.name ?? checked.text) : todoCopy.stickySaveFailed);
     if (focusStayed(formRef.current)) nameRef.current?.focus();

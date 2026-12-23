@@ -13,11 +13,14 @@ interface TaskEditorProps {
   readonly title: string;
   /** Phần tử của dòng mang tên việc đang sửa (ô tick), để ô sửa được đọc kèm tên đó. */
   readonly describedBy: string;
-  readonly onClose: () => void;
+  /** Bảng không còn trả dòng này (chỉ còn hiện vì đang sửa): "Lưu" luôn gửi để server nói việc còn hay không (AC-29). */
+  readonly missing: boolean;
+  /** `gone`: lưu mới biết việc không còn trên bảng. */
+  readonly onClose: (gone: boolean) => void;
 }
 
 /** Ô sửa một dòng ngay tại chỗ tên việc. Bấm ra ngoài không đóng, không mất chữ. */
-export function TaskEditor({ taskId, title, describedBy, onClose }: TaskEditorProps) {
+export function TaskEditor({ taskId, title, describedBy, missing, onClose }: TaskEditorProps) {
   const [opened] = useState(title);
   const [text, setText] = useState(title);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +40,7 @@ export function TaskEditor({ taskId, title, describedBy, onClose }: TaskEditorPr
     if (busy.current) return;
     const checked = checkTaskTitle(text);
     if (checked.kind !== "ok") return setError(checked.kind === "empty" ? todoCopy.taskNameEmpty : todoCopy.titleTooLong(checked.length));
-    if (skipRename(checked.text, opened, title, sent.current)) return onClose();
+    if (!missing && skipRename(checked.text, opened, title, sent.current)) return onClose(false);
     busy.current = true;
     sent.current = true;
     setSending(true);
@@ -45,7 +48,7 @@ export function TaskEditor({ taskId, title, describedBy, onClose }: TaskEditorPr
     const outcome = await renameTask(taskId, checked.text);
     busy.current = false;
     setSending(false);
-    if (outcome !== "failed") return onClose();
+    if (outcome !== "failed") return onClose(outcome === "gone");
     setError(todoCopy.renameFailed);
     if (focusStayed(editorRef.current)) inputRef.current?.focus();
   };
@@ -59,7 +62,7 @@ export function TaskEditor({ taskId, title, describedBy, onClose }: TaskEditorPr
         if (isCancelKey({ key, keyCode, repeat, isComposing })) {
           event.preventDefault();
           event.stopPropagation();
-          if (!busy.current) onClose();
+          if (!busy.current) onClose(false);
         }
       }}
     >
@@ -94,7 +97,7 @@ export function TaskEditor({ taskId, title, describedBy, onClose }: TaskEditorPr
         <Button variant="primary" data-testid="todo-task-edit-save" disabled={sending} onClick={() => void save()}>
           {sending ? todoCopy.savingAction : todoCopy.save}
         </Button>
-        <Button data-testid="todo-task-edit-cancel" disabled={sending} onClick={onClose}>
+        <Button data-testid="todo-task-edit-cancel" disabled={sending} onClick={() => onClose(false)}>
           {todoCopy.cancel}
         </Button>
       </div>

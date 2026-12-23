@@ -21,7 +21,9 @@ interface TaskRowProps {
   readonly onDelete: (taskId: number, title: string, clientKey: string) => void;
   /** Ô sửa của dòng đang mở. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
   readonly editing: boolean;
-  readonly onEditing: (editing: boolean) => void;
+  readonly onEditing: (editing: boolean, gone?: boolean) => void;
+  /** Bảng không còn trả dòng này: nó chỉ còn hiện vì đang sửa. */
+  readonly missing: boolean;
   readonly onToggle: (taskId: number, title: string, done: boolean) => void;
   readonly onRetry: (clientKey: string) => void;
   readonly onDiscard: (clientKey: string) => void;
@@ -37,7 +39,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown, không link). */
-export function TaskRow({ task, menuOpen, onMenu, onDelete, editing, onEditing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onDelete, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -56,10 +58,10 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, editing, onEditing, 
     onMenu(false);
     onEditing(true);
   };
-  const stopEdit = (): void => {
+  const stopEdit = (gone: boolean): void => {
     // Đang gõ chỗ khác trong lúc chờ lưu thì không giật focus về.
     focusMore.current = focusStayed(rowRef.current);
-    onEditing(false);
+    onEditing(false, gone);
   };
 
   return (
@@ -99,7 +101,7 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, editing, onEditing, 
         )}
       </span>
       {editing && taskId !== null ? (
-        <TaskEditor taskId={taskId} title={title} describedBy={toggleId} onClose={stopEdit} />
+        <TaskEditor taskId={taskId} title={title} describedBy={toggleId} missing={missing} onClose={stopEdit} />
       ) : (
         <span
           className={styles.title}

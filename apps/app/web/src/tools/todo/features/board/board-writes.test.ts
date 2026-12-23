@@ -97,6 +97,29 @@ describe("renameTask (146 AC-1, AC-2, AC-14)", () => {
   });
 });
 
+describe("sửa thứ đã bị xoá (146 AC-29)", () => {
+  it("đổi tên gặp 404 thì bỏ cả câu lỗi tick của việc đó", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    tickQueue.set({ taskId: 1, stickyId: 1, title: "A" }, true);
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    expect(tickQueue.snapshot().errors.size).toBe(1);
+    const result = renameTask(1, "Mới");
+    calls[1]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe("gone");
+    expect(tickQueue.snapshot().errors.size).toBe(0);
+  });
+
+  it("sửa sticky gặp 404: gỡ sticky khỏi bảng, báo sticky không còn", async () => {
+    const { calls, cached } = setup(sticky(1, "s"), sticky(2, "t"));
+    const result = editSticky(1, { name: "Mới", color: 1 });
+    calls[0]!.answer(404, { error: "sticky_not_found" });
+    expect(await result).toEqual({ kind: "gone" });
+    expect(cached()!.stickies.map((x) => x.id)).toEqual([2]);
+    expect(dockStore.snapshot().boardError).toBe("Sticky này không còn trên bảng.");
+  });
+});
+
 describe("editSticky (146 AC-3, AC-4)", () => {
   it("chỉ vá tên và màu, giữ danh sách việc đang có", async () => {
     const { calls, cached } = setup(sticky(1, "Cũ", [task(1)]));
@@ -201,6 +224,7 @@ describe("hoàn tác (146 AC-5, AC-7)", () => {
     await result;
     expect(items()).toEqual([{ kind: "task", id: 1, title: "A" }]);
     expect(dockStore.snapshot().focus).toEqual({ kind: "sticky", id: 7 });
+    expect(dockStore.snapshot().notice).toMatchObject({ kind: "restored", text: "Đã lấy lại sticky “S”." });
     expect(invalidate).toHaveBeenCalled();
   });
 
@@ -217,6 +241,7 @@ describe("hoàn tác (146 AC-5, AC-7)", () => {
     await result;
     expect(items()).toHaveLength(1);
     expect(dockStore.snapshot().undoError).toBe(message);
+    expect(dockStore.snapshot().notice).toBeNull();
   });
 
   it("mất câu trả lời nhưng đọc lại thấy việc: coi là xong", async () => {
@@ -228,6 +253,7 @@ describe("hoàn tác (146 AC-5, AC-7)", () => {
     calls[1]!.answer(200, { stickies: [sticky(1, "s", [task(1, "A")])] });
     await result;
     expect(items()).toEqual([]);
+    expect(dockStore.snapshot().notice?.text).toBe("Đã lấy lại “A”.");
   });
 
   it("đăng xuất thì mất ngăn hoàn tác", () => {

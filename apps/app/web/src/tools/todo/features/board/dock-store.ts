@@ -11,21 +11,30 @@ export interface FocusTarget {
   readonly id: number;
 }
 
+/** Câu báo việc vừa làm xong. `seq` tăng mỗi câu mới; `at` là lúc hiện (ms), để khoá nút "Hoàn tác" một nhịp. */
+export interface DockNotice {
+  readonly kind: "restored" | "moved";
+  readonly text: string;
+  readonly seq: number;
+  readonly at: number;
+}
+
 /**
  * Khay thông báo ở đáy bảng (146), giữ ở cấp module như hàng chờ để còn đó khi sang trang khác rồi quay về. Không lưu `localStorage`:
  * tên việc không nằm lại trên máy dùng chung.
  */
 export interface DockState {
-  /** Lỗi mới nhất của bảng. Không đứng cùng lúc với `undoError`: khay chỉ có một dòng báo lỗi. */
+  /** Lỗi mới nhất của bảng. `boardError`, `undoError`, `notice` không đứng cùng lúc: khay chỉ có một dòng ở trên. */
   readonly boardError: string | null;
   /** Ngăn xếp các lần xoá, mới nhất ở cuối. */
   readonly undo: readonly Deleted[];
   /** Lỗi của lần hoàn tác mục mới nhất. */
   readonly undoError: string | null;
+  readonly notice: DockNotice | null;
   readonly focus: FocusTarget | null;
 }
 
-export const EMPTY_DOCK: DockState = { boardError: null, undo: [], undoError: null, focus: null };
+export const EMPTY_DOCK: DockState = { boardError: null, undo: [], undoError: null, notice: null, focus: null };
 
 const others = (items: readonly Deleted[], item: Deleted): Deleted[] => items.filter((i) => i.kind !== item.kind || i.id !== item.id);
 
@@ -34,20 +43,34 @@ export function createDockStore() {
   const patch = (next: Partial<DockState>): void => store.set({ ...store.get(), ...next });
   /** Tăng khi bỏ hết (đăng xuất, đổi người): lượt ghi cũ thấy khác thì bỏ kết quả. */
   let epoch = 0;
+  let seq = 0;
+  const noticeOf = (kind: DockNotice["kind"], text: string): DockNotice => ({ kind, text, seq: ++seq, at: Date.now() });
   /** Thứ tab này đã gửi lệnh xoá (đang gửi hoặc đã xong), dạng `kind:id`. */
   const removed = new Set<string>();
   return {
     subscribe: store.subscribe,
     snapshot: store.get,
     epoch: (): number => epoch,
-    report: (boardError: string | null): void => patch({ boardError, undoError: null }),
-    deleted: (item: Deleted): void => patch({ undo: [...others(store.get().undo, item), item], boardError: null, undoError: null }),
+    /** Lỗi mới, đóng lỗi, hay bắt đầu một lệnh xoá: câu đang có ở dòng trên mất. */
+    report: (boardError: string | null): void => patch({ boardError, undoError: null, notice: null }),
+    /** Thử lại một lệnh sắp xếp: chỉ bỏ lỗi cũ, giữ câu báo. */
+    clearError: (): void => {
+      if (store.get().boardError !== null) patch({ boardError: null });
+    },
+    moved: (text: string): void => patch({ notice: noticeOf("moved", text), boardError: null, undoError: null }),
+    closeNotice: (): void => patch({ notice: null }),
+    deleted: (item: Deleted): void => patch({ undo: [...others(store.get().undo, item), item], boardError: null, undoError: null, notice: null }),
+    /** Hoàn tác xong (AC-25): bỏ mục, báo đã lấy lại, xin focus tới thứ vừa lấy. */
+    restored(item: Deleted, text: string): void {
+      removed.delete(`${item.kind}:${item.id}`);
+      patch({ undo: others(store.get().undo, item), undoError: null, boardError: null, notice: noticeOf("restored", text), focus: { kind: item.kind, id: item.id } });
+    },
     removing: (item: Deleted): void => void removed.add(`${item.kind}:${item.id}`),
     /** Lệnh xoá không thành, hoặc đã hoàn tác. */
     kept: (item: Pick<Deleted, "kind" | "id">): void => void removed.delete(`${item.kind}:${item.id}`),
     removedHere: (taskId: number, stickyId: number): boolean => removed.has(`task:${taskId}`) || removed.has(`sticky:${stickyId}`),
     remove: (item: Deleted): void => patch({ undo: others(store.get().undo, item), undoError: null }),
-    undoFailed: (undoError: string): void => patch({ undoError, boardError: null }),
+    undoFailed: (undoError: string): void => patch({ undoError, boardError: null, notice: null }),
     requestFocus: (focus: FocusTarget | null): void => patch({ focus }),
     reset(): void {
       epoch++;

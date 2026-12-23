@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -194,3 +194,17 @@ describe("skipRename (146 AC-2)", () => {
     expect(skipRename("Cũ", "Cũ", "Cũ", true)).toBe(false);
   });
 });
+
+describe("neighbourOf (146 AC-29)", () => {
+  it.each([
+    [[1, 2, 3], [1, 3], 2, 3],
+    [[1, 2], [1], 2, 1],
+    [[1, 2, 3], [3], 1, 3],
+    [[1], [], 1, null],
+    [[1, 2, 3], [1], 2, 1],
+    [[1, 2], [1, 2], 9, null],
+  ])("trước %j, còn %j, mất %i → %s", (before, after, gone, expected) => {
+    expect(neighbourOf(before, after, gone)).toBe(expected);
+  });
+});
+
