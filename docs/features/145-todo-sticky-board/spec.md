@@ -3,7 +3,7 @@
 - Trạng thái: approved (orchestrator duyệt theo quyền uỷ spec+review, 2026-12-22; user chốt 4 câu hỏi mở 2026-12-23)
 - Tool: todo
 - Context: **Task Board** (`tools/todo/contexts/task-board` dưới `apps/app/src`, mới) + shell (registry web, danh mục tool backend). Không đổi Identity & Access, translator, worklog-assistant, `packages/*`
-- Cần UI: **có** (mục UI chờ designer)
+- Cần UI: **có** (design đã duyệt 2026-12-23)
 - Cỡ: **M, sát trần**. Không tách; phương án tách và thứ tự cắt ở mục "Cỡ"
 
 > **Nguồn:** `docs/product/tools/todo/roadmap.md` (dòng 145, "Xong khi" M1, "Quyết định kỹ thuật đi kèm", R6, R8, R9), `docs/product/tools/todo/vision.md` (mục 1, 4 M5, 5.1, 7, 9), `.claude/campaigns/todo.md` (quyền uỷ), ADR-0017, ADR-0028, ADR-0008, ADR-0037; mẫu thêm tool: spec 088.
@@ -427,3 +427,4 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | GATE 2 | 2026-12-23 | **Chờ user:** duyệt design; phẳng (đề xuất) hay có bóng; 13 token màu; bốn phần thêm ngoài AC (nhãn "n chưa lưu", câu nhắc chưa sửa/xoá được, số việc đã xong, tên màu đang chọn); chỗ sửa nhãn ở dòng trên |
 | GATE 2 | 2026-12-23 | User duyệt: kiểu phẳng, sáu màu, bốn phần thêm, sửa nhãn "chưa lưu". Thêm chọn cỡ sticky (Vừa / Cao / Rộng gấp đôi) vào story 146; 145 giữ tự co giãn |
 | UI chỉnh | 2026-12-23 | User: mỗi sticky cao theo đúng nội dung, vẫn có trần rồi cuộn; bỏ chọn cỡ khỏi 146 (thay quyết định ở dòng GATE 2) |
+| 3 E2e | 2026-12-23 | 41 test mới, sửa đúng hai dòng 088. **GATE 3 chờ user duyệt, chưa khoá** (`pnpm e2e:lock:check` và e2e trên CI đỏ tới khi khoá và làm xong). Test giả định: việc thứ 201 bị chặn ngay ở ô ghi nhanh; tick hiện ngay trước khi server trả lời; hạn 15 giây dùng `setTimeout` + `AbortController` (đồng hồ giả của Playwright không điều khiển `AbortSignal.timeout`) |
