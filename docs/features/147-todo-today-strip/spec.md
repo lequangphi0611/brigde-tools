@@ -197,7 +197,7 @@ Scenario: AC-17 Dữ liệu và ngày VN
 | AC | Khoá bằng | File |
 |---|---|---|
 | AC-1 … AC-15 | e2e | `e2e/specs/147-todo-today-strip.spec.ts` |
-| AC-5, AC-6, AC-8 (việc xong xuống cuối, số thứ tự, câu nhắc, lọc và ẩn danh sách hôm trước), AC-9 (lệnh khác ngày không áp), AC-11 (vá cache giữ `today`) | thêm unit web | `board-logic.test.ts`, `board-writes.test.ts` của feature `board` |
+| AC-5, AC-6, AC-8 (việc xong xuống cuối, số thứ tự, câu nhắc, lọc và ẩn danh sách hôm trước), AC-9 (lệnh khác ngày không áp), AC-11 (vá cache giữ `today`) | thêm unit web | `today-logic.test.ts`, `board-writes.test.ts`, `board-logic.test.ts` (vá cache) của feature `board` |
 | AC-8 (chọn ngày hôm trước), AC-10 (chỗ sau hoàn tác), AC-11 (việc xong ngoài 20), AC-14 | thêm unit server, SQLite `:memory:` | test use case và repository của context `task-board` |
 | AC-9 (hẹn 60 giây) | e2e bằng `page.clock`, không chờ thật | như trên |
 | AC-16 | unit; riêng tư hai tài khoản thêm một e2e | `todo-api.test.ts`, test use case |

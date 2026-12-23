@@ -23,7 +23,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Khi sticky đã xoá: khôi phục việc trong đó bị từ chối (`sticky_deleted`); xoá một việc chưa xoá riêng trong đó trả như "không tồn tại".
 - Gửi lại `clientKey` của thứ đã xoá bị từ chối (`task_deleted`, `sticky_deleted`): không tạo mới, không dựng lại. Với việc, xét theo sticky hiện tại của nó, không theo sticky lúc gửi.
 
-### Hôm nay (147; backend đã có, giao diện đang làm)
+### Hôm nay (147)
 - `TodayItem { day, ref: { kind, id }, position, chosenAt, removedAt }`: một việc được chọn cho một ngày giờ VN. Chỉ là tham chiếu: tên và trạng thái xong đọc từ việc. `kind` là `task`; 149 thêm `issue` (id chuỗi).
 - Mỗi người, mỗi ngày, mỗi tham chiếu có tối đa một mục; đưa vào lặp lại không đổi gì.
 - "Hôm nay" là ngày VN theo `Clock` ở server. Lệnh mang ngày đang hiện; khác ngày của server thì bị từ chối (`day_changed`), không ghi vào ngày nào. Không có tác vụ dọn nửa đêm.
