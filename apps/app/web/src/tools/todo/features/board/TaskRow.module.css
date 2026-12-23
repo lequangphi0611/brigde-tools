@@ -15,7 +15,7 @@
 .reason { flex-basis: 100%; margin: 0; }
 .title[data-editable="true"] { cursor: text; }
 .more { grid-column: 3; display: flex; justify-content: flex-end; }
-.menu { grid-column: 2 / -1; min-width: 0; }
+.menu { grid-column: 1 / -1; min-width: 0; }
 .row[data-menu="open"], .row[data-editing="true"] { background: var(--sticky-strong); border-radius: var(--radius-md); }
 .row[data-menu="open"][data-state="done"] .title { color: var(--ink); }
 .danger { margin-left: auto; }
