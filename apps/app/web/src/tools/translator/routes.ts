@@ -105,6 +105,10 @@ const backlogSearch = z.object({
   project: z.coerce.number().int().positive().optional().catch(undefined),
   state: z.enum(["open", "closed", "all"]).optional().catch(undefined),
   q: searchTextParam,
+  // 134: Status (mảng tên, ≤ 50, mỗi tên 1–100 ký tự), chưa assign ai, "Việc có thể nhận". Giá trị sai → bỏ.
+  status: z.array(z.string().min(1).max(100)).max(50).optional().catch(undefined),
+  assignee: z.literal("none").optional().catch(undefined),
+  view: z.literal("claimable").optional().catch(undefined),
   issue: issueParam,
 });
 export const backlogRoute = createRoute({

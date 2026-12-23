@@ -23,6 +23,10 @@ export interface BacklogRowDto {
   readonly closedOnBoard: boolean;
   readonly contentsLoaded: boolean;
   readonly listening: boolean;
+  /** 134: Status trên board này; `null` = không có. */
+  readonly status: string | null;
+  /** 134: người được assign đã biết; `null` = không biết. */
+  readonly assignees: readonly string[] | null;
 }
 
 export interface BacklogDto {
@@ -33,19 +37,52 @@ export interface BacklogDto {
   readonly counts: { readonly open: number; readonly closed: number };
   readonly total: number;
   readonly rows: readonly BacklogRowDto[];
-  /** Từ khoá đã chuẩn hoá mà server dùng (echo). */
-  readonly filter: { readonly q: string | null };
+  /** Bộ lọc hiệu lực mà server dùng (echo); (134) `view = "claimable"` thì `statuses` là tập đã lưu. */
+  readonly filter: { readonly q: string | null; readonly statuses: readonly string[]; readonly unassigned: boolean; readonly view: "claimable" | null };
+  /** 134: chip Status (tên + số sau tìm, chưa assign ai, trạng thái). */
+  readonly statusOptions: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+  /** 134: tập Status "có thể nhận" của người xem cho board; `[]` = chưa chọn. */
+  readonly claimableStatuses: readonly string[];
+}
+
+/** Bộ lọc gửi lên server (134). */
+export interface BacklogRequest {
+  readonly state: BacklogState;
+  readonly q: string;
+  readonly statuses: readonly string[];
+  readonly unassigned: boolean;
+  readonly claimable: boolean;
 }
 
 export const backlogQueryKeyBase = ["translator", "backlog"] as const;
-export const backlogQueryKey = (project: number | undefined, state: BacklogState, q: string) => [...backlogQueryKeyBase, project ?? null, state, q] as const;
+export const backlogQueryKey = (project: number | undefined, f: BacklogRequest) =>
+  [...backlogQueryKeyBase, project ?? null, f.state, f.q, [...f.statuses], f.unassigned, f.claimable] as const;
 
-export const fetchBacklog = (project: number | undefined, state: BacklogState, q: string, signal?: AbortSignal): Promise<FetchResult<BacklogDto>> => {
-  const qs = new URLSearchParams({ state });
+export const fetchBacklog = (project: number | undefined, f: BacklogRequest, signal?: AbortSignal): Promise<FetchResult<BacklogDto>> => {
+  const qs = new URLSearchParams({ state: f.state });
   if (project !== undefined) qs.set("project", String(project));
-  if (q !== "") qs.set("q", q);
+  if (f.q !== "") qs.set("q", f.q);
+  for (const s of f.statuses) qs.append("status", s);
+  if (f.unassigned) qs.set("assignee", "none");
+  if (f.claimable) qs.set("view", "claimable");
   return getJson(`/api/backlog?${qs.toString()}`, signal, (j) => j as BacklogDto);
 };
+
+/** `PUT /api/backlog/claimable-statuses` (134). Không ném: lỗi mạng, status lạ, 404 đều là `failed`. */
+export async function putClaimableStatuses(project: number, statuses: readonly string[]): Promise<{ readonly ok: true; readonly statuses: readonly string[] } | { readonly ok: false }> {
+  try {
+    const res = await fetch("/api/backlog/claimable-statuses", {
+      method: "PUT",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ project, statuses }),
+    });
+    if (!res.ok) return { ok: false };
+    const json = (await res.json()) as { statuses?: unknown };
+    return Array.isArray(json.statuses) ? { ok: true, statuses: json.statuses.filter((x): x is string => typeof x === "string") } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
 
 export type LoadIssueResult =
   | { readonly kind: "opened"; readonly issueId: string }

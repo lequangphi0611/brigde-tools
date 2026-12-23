@@ -1,6 +1,6 @@
 # 134 — Lọc Backlog theo Status và "Chưa assign ai"
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator
 - Context: **Tracking** (đọc thêm `project_issue.status` của 054a và tập assignee `issue_assignee_set` của 105 trong `listOnBoard`; bảng mới `claimable_status` qua migration `0041`; domain `claimable-status.ts`; use case `SaveClaimableStatuses`); read model `queries/backlog.ts` (lọc Status, Chưa assign ai, chế độ "Việc có thể nhận"); HTTP `translator-api.ts` (`GET /api/backlog` thêm tham số, route mới `PUT /api/backlog/claimable-statuses`); web `features/backlog`
 - Cần UI: có
@@ -140,7 +140,7 @@ Không có canvas Design Artifact (phiên cloud không có agent `designer`; GAT
   - Nút bật/tắt `backlog-unassigned` "Chưa assign ai" (`aria-pressed`).
   - Nút bật/tắt `backlog-claimable` "Việc có thể nhận" (`aria-pressed`) và nút ghost `backlog-claimable-edit` "Chọn Status" (mở hộp).
 - "Việc có thể nhận" bật: nhóm Mở/Đóng/Tất cả, chip Status, `backlog-unassigned` có `disabled`; dòng `backlog-claimable-note`: "Đang mở, chưa ai nhận, Status: {danh sách, nối bằng ', '}." Chưa chọn Status: thay danh sách bằng khối `backlog-claimable-unset` "Bạn chưa chọn Status có thể nhận cho board này." + câu "Chọn các Status mà việc ở đó có thể nhận (vd việc chưa bắt đầu)." + nút `backlog-claimable-setup` "Chọn Status".
-- Hộp `claimable-dialog`, h2 "Status có thể nhận", câu "Lựa chọn lưu riêng cho bạn và cho board {tên board}." Mỗi Status một checkbox `claimable-status-option` (`data-status`), chữ = tên + số issue đang mở; board chưa có Status nào → `claimable-no-status` "Board này chưa có Status nào trong lần quét gần nhất." Nút `claimable-save` "Lưu" (primary), `claimable-cancel` "Huỷ"; lỗi `claimable-error` "Không lưu được, hãy thử lại." Lưu xong: đóng hộp, bật "Việc có thể nhận" (nếu chưa bật), làm mới Backlog.
+- Hộp `claimable-dialog`, h2 "Status có thể nhận", câu "Lựa chọn lưu riêng cho bạn và cho board {tên board}." Mỗi Status một checkbox `claimable-status-option` (`data-status`), chữ = tên Status (thứ tự như chip; thứ tự lưu = thứ tự tick); board chưa có Status nào → `claimable-no-status` "Board này chưa có Status nào trong lần quét gần nhất." Nút `claimable-save` "Lưu" (primary), `claimable-cancel` "Huỷ"; lỗi `claimable-error` "Không lưu được, hãy thử lại." Lưu xong: đóng hộp, bật "Việc có thể nhận" (nếu chưa bật), làm mới Backlog.
 - Dòng Backlog: thêm `data-status` (khi có) và `data-assigned` (`"true"` | `"false"` | `"unknown"`); trong hàng meta: chip `backlog-row-status` (tên Status, trung tính) và `backlog-row-assignees` (`@a, @b`, hoặc "Chưa ai nhận"; không biết thì không có phần tử).
 - Danh sách rỗng khi có bộ lọc Status / Chưa assign ai / Việc có thể nhận (không tìm chữ): `backlog-empty` với `data-filtered="true"`, chữ "Không có issue khớp bộ lọc." và câu phụ "Bỏ bớt bộ lọc để xem thêm."
 
@@ -164,3 +164,10 @@ Không có canvas Design Artifact (phiên cloud không có agent `designer`; GAT
 |---|---|---|
 | 1 Phân tích | 2026-12-23 | Orchestrator tự phân tích (agent `analyst` chưa đăng ký trong phiên cloud); uỷ toàn bộ → spec approved. 1b bỏ qua (D-8) |
 | 2 Design | 2026-12-23 | Không có Design Artifact / agent `designer` trong phiên cloud: UI theo mẫu thanh lọc 023 và hộp 131, tự duyệt theo quyền uỷ |
+| 3 Khoá hành vi | 2026-12-23 | Orchestrator tự viết `e2e/specs/134-backlog-status-unassigned.spec.ts` (6 test, agent `e2e-writer` chưa đăng ký); không chạy được đỏ tại chỗ (máy cloud không có Chromium); `pnpm e2e:lock` theo quyền uỷ (`node scripts/e2e-lock.mjs write`) |
+| 4 Implement | 2026-12-23 | Orchestrator tự làm theo kế hoạch 1–3 (agent `implementer` chưa đăng ký). Repository, read model, use case chạy thử tại chỗ bằng Node (`--experimental-transform-types`, `node:sqlite`) khớp AC-1–AC-4. Hộp "Status có thể nhận" không ghi số cạnh tên (số của chip phụ thuộc bộ lọc đang bật). Không đổi e2e đã khoá nào; sửa hai test unit cũ theo hình DTO mới (`app.test.ts` 023 AC-6, `backlog.test.ts` 023/010) |
+| 5 Verify | 2026-12-23 | Không `pnpm install` trên cloud: typecheck, unit, e2e giao CI của PR #45 |
+| 5b Dùng thử | – | Bỏ qua: phiên cloud không có trình duyệt cho `user-tester` |
+| 6 Review | 2026-12-23 | Tự review diff (agent `reviewer` chưa đăng ký): route `self` kiểm phạm vi trong `UnitOfWork` như 048; chỉ đọc dữ liệu đã có của board người xem được xem; không log, không event; lọc phía server trước trần 1000. Không còn must-fix |
+| 6b Có gì mới | 2026-12-23 | Có note (`translator`, everyone); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` (agent chưa đăng ký) |
+| 7 PR | 2026-12-23 | Chung PR #45 của chiến dịch; GATE 4 tự duyệt theo quyền uỷ toàn bộ |

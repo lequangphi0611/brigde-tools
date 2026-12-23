@@ -14,12 +14,14 @@ import { useMemberOwners } from "../../shared/use-member-owners.ts";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import { backlogQueryKeyBase, type BacklogDto, type BacklogState } from "./api.ts";
+import { backlogUrlSearch, claimableNote, hasExtraFilter, type BacklogFilter } from "./backlog-filter-logic.ts";
+import { ClaimableStatusDialog } from "./ClaimableStatusDialog.tsx";
 import { backlogSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { canRemoveFromBacklog, ProjectRemoveDialog, removalCopy } from "../project-removal/index.ts";
 import { canEditCloseRuleFromBacklog, CloseRuleDialog, closeRuleCopy } from "../close-rule/index.ts";
 import { BacklogFilters } from "./BacklogFilters.tsx";
 import { BacklogRow } from "./BacklogRow.tsx";
-import { emptyCopy, projectName, projectRefLabel, scanLine, truncatedLine } from "./backlog-labels.ts";
+import { emptyCopy, FILTERED_EMPTY, projectName, projectRefLabel, scanLine, truncatedLine } from "./backlog-labels.ts";
 import { useBacklog, useLoadIssue } from "./use-backlog.ts";
 import styles from "./BacklogPage.module.css";
 
@@ -31,7 +33,9 @@ export function BacklogPage() {
   const navigate = useNavigate();
   const state: BacklogState = search.state ?? "open";
   const q = normalizeSearchText(search.q) ?? "";
-  const { value, retry, stale } = useBacklog(search.project, state, q);
+  // 134: Status (nhiều), chưa assign ai, "Việc có thể nhận" nằm trên URL như trạng thái và từ khoá.
+  const filter: BacklogFilter = { state, q, statuses: search.status ?? [], unassigned: search.assignee === "none", claimable: search.view === "claimable" };
+  const { value, retry, stale } = useBacklog(search.project, filter);
   const { load, pendingId, failureOf } = useLoadIssue();
   // 118 (UI-1): member có lối vào "Thêm project" khi admin đã cho phép ≥ 1 owner; admin không chờ query (không gọi).
   const isAdmin = useIsAdmin();
@@ -39,10 +43,10 @@ export function BacklogPage() {
   const canAdd = isAdmin || canMemberAddProject(owners.owners);
   const now = new Date();
 
-  // Ô tìm dùng replace (không đầy lịch sử); đổi trạng thái giữ từ khoá. Project không nằm trên URL (048).
+  // Ô tìm dùng replace (không đầy lịch sử); đổi bộ lọc giữ từ khoá và các bộ lọc khác. Project không nằm trên URL (048).
   // Panel đang mở: đổi lọc/tìm giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
-  const go = (next: BacklogState, nextQ: string, replace = false): void => {
-    const nextSearch = { ...(next !== "open" ? { state: next } : {}), ...(nextQ !== "" ? { q: nextQ } : {}) };
+  const go = (next: BacklogFilter, replace = false): void => {
+    const nextSearch = backlogUrlSearch(next);
     void navigate(search.issue !== undefined ? issuePanelNav("/backlog", nextSearch, search.issue, { panelOpen: true }) : { to: "/backlog", search: nextSearch, replace });
   };
 
@@ -64,8 +68,7 @@ export function BacklogPage() {
             ) : null}
             <Body
               data={value.data}
-              state={state}
-              q={q}
+              filter={filter}
               busy={stale}
               requestedSeq={search.project}
               canAdd={canAdd}
@@ -75,8 +78,8 @@ export function BacklogPage() {
               pendingId={pendingId}
               failureOf={failureOf}
               onLoad={load}
-              onStateChange={(next) => go(next, q)}
-              onQChange={(next) => go(state, next, true)}
+              onFilterChange={(next) => go(next)}
+              onQChange={(next) => go({ ...filter, q: next }, true)}
             />
           </>
         ) : null}
@@ -88,8 +91,8 @@ export function BacklogPage() {
 
 interface BodyProps {
   readonly data: BacklogDto;
-  readonly state: BacklogState;
-  readonly q: string;
+  /** Bộ lọc trên URL (control); hiển thị theo `data.filter`/`data.state` (bộ lọc mà dữ liệu thực sự thuộc về). */
+  readonly filter: BacklogFilter;
   /** Đang hiện dữ liệu của bộ lọc trước (keepPreviousData): giữ nguyên danh sách, chỉ đánh dấu `aria-busy`. */
   readonly busy: boolean;
   readonly requestedSeq: number | undefined;
@@ -101,12 +104,13 @@ interface BodyProps {
   readonly pendingId: string | null;
   readonly failureOf: ReturnType<typeof useLoadIssue>["failureOf"];
   readonly onLoad: (issueId: string) => void;
-  readonly onStateChange: (state: BacklogState) => void;
+  readonly onFilterChange: (next: BacklogFilter) => void;
   readonly onQChange: (q: string) => void;
 }
 
-function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
+function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, now, pendingId, failureOf, onLoad, onFilterChange, onQChange }: BodyProps) {
   const isAdmin = useIsAdmin();
+  const [claimableOpen, setClaimableOpen] = useState(false);
   const { project } = data;
   if (!isAdmin && data.projects.length === 0) return <NoBoardMessage />;
   if (project === null) {
@@ -128,6 +132,10 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
   // URL (`state`, `q`) chỉ cho control; trạng thái hiển thị theo bộ lọc mà dữ liệu thực sự thuộc về (có thể là placeholder của key cũ).
   const shownState = data.state;
   const shownQ = data.filter.q ?? "";
+  // 134: "Việc có thể nhận" của dữ liệu đang hiện; chưa chọn Status thì thay danh sách bằng lời nhắc.
+  const shownClaimable = data.filter.view === "claimable";
+  const claimableUnset = shownClaimable && data.claimableStatuses.length === 0;
+  const shownFiltered = hasExtraFilter({ statuses: data.filter.statuses, unassigned: data.filter.unassigned, claimable: shownClaimable });
   return (
     <div aria-busy={busy ? "true" : undefined}>
       <header className={styles.head}>
@@ -159,19 +167,42 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
         </div>
       ) : (
         <>
-          <BacklogFilters state={state} q={q} counts={data.counts} onStateChange={onStateChange} onQChange={onQChange} />
+          <BacklogFilters filter={filter} counts={data.counts} statusOptions={data.statusOptions} onChange={onFilterChange} onQChange={onQChange} onEditClaimable={() => setClaimableOpen(true)} />
+          {claimableOpen ? (
+            <ClaimableStatusDialog
+              seq={project.seq}
+              boardName={projectName(project)}
+              options={data.statusOptions.map((o) => o.name)}
+              saved={data.claimableStatuses}
+              onClose={() => setClaimableOpen(false)}
+              onSaved={() => {
+                setClaimableOpen(false);
+                if (!filter.claimable) onFilterChange({ ...filter, claimable: true });
+              }}
+            />
+          ) : null}
           <p className={`${styles.muted} t-meta`}>Issue đang nằm trên board, mới cập nhật trước.</p>
+          {shownClaimable && !claimableUnset ? (
+            <p className={`${styles.muted} t-meta`} data-testid="backlog-claimable-note">{claimableNote(data.claimableStatuses)}</p>
+          ) : null}
           {data.total > data.rows.length ? (
             <p role="note" className={`${styles.muted} t-meta`} data-testid="backlog-truncated">{truncatedLine(data.rows.length, data.total)}</p>
           ) : null}
           {shownQ !== "" ? <p className="sr-only" role="status">{data.total} issue.</p> : null}
-          {data.rows.length === 0 && shownQ !== "" ? (
-            <NoResults q={shownQ} state={shownState} counts={data.counts} onShowAll={() => onStateChange("all")} />
-          ) : data.rows.length === 0 ? (
-            <div className={styles.message} data-testid="backlog-empty" data-state={shownState}>
+          {claimableUnset ? (
+            <div className={styles.message} data-testid="backlog-claimable-unset">
               <IconList size={28} strokeWidth={1.25} />
-              <p className="t-body-strong">{emptyCopy(shownState)}</p>
-              <p className={`${styles.muted} t-meta`}>Pull request và draft issue không hiển thị ở đây.</p>
+              <p className="t-body-strong">Bạn chưa chọn Status có thể nhận cho board này.</p>
+              <p className={`${styles.muted} t-meta`}>Chọn các Status mà việc ở đó có thể nhận (vd việc chưa bắt đầu).</p>
+              <Button variant="primary" data-testid="backlog-claimable-setup" onClick={() => setClaimableOpen(true)}>Chọn Status</Button>
+            </div>
+          ) : data.rows.length === 0 && shownQ !== "" ? (
+            <NoResults q={shownQ} state={shownState} counts={data.counts} onShowAll={() => onFilterChange({ ...filter, state: "all" })} />
+          ) : data.rows.length === 0 ? (
+            <div className={styles.message} data-testid="backlog-empty" data-state={shownState} {...(shownFiltered ? { "data-filtered": "true" } : {})}>
+              <IconList size={28} strokeWidth={1.25} />
+              <p className="t-body-strong">{shownFiltered ? FILTERED_EMPTY.title : emptyCopy(shownState)}</p>
+              <p className={`${styles.muted} t-meta`}>{shownFiltered ? FILTERED_EMPTY.detail : "Pull request và draft issue không hiển thị ở đây."}</p>
             </div>
           ) : (
             <ul className={styles.list} data-testid="backlog-list">
