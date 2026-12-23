@@ -44,6 +44,7 @@ User cho chạy 2026-12-23 (cloud): mỗi story một phiên mới, e2e để CI
 - 135: "Việc có thể nhận" bật thì chip label bị tắt (như chip Status).
 - 135: GHES không đọc được label → chu kỳ poll FAIL `process_failed` (đo trên GHES công ty đã đọc được, không thêm nhánh dự phòng).
 - 135: không có canvas design, không chạy dùng thử (phiên cloud): chip label theo mẫu chip Status 134.
+- 135: relock e2e 135 AC-2 một lần (chỉ sửa biểu thức kiểm URL: router ghi mảng dạng JSON trên URL), không đổi hành vi.
 
 ## Việc user phải làm tay
 - (xong 2026-12-23) Số đo 135a trên GHES đã ghi vào `docs/spikes/ghes-labels.md` mục "Lần 1".

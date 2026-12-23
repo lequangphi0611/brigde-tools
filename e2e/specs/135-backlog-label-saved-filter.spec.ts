@@ -178,7 +178,7 @@ test("AC-2 Lưu bộ lọc, mở lại Backlog dùng bộ lọc đã lưu, bỏ 
   await expect(page).toHaveURL(/\/(\?.*)?$/, T10);
   await page.getByTestId("nav-backlog").click();
   await expect(page.getByTestId("backlog-page")).toBeVisible(T10);
-  await expect(page).toHaveURL(/label=backend/, T10);
+  await expect(page).toHaveURL(/label=.*backend/, T10);
   await expect(page).toHaveURL(/assignee=none/);
   await expect(labelChip(page, "backend")).toHaveAttribute("aria-pressed", "true", T10);
   await expect(page.getByTestId("backlog-unassigned")).toHaveAttribute("aria-pressed", "true");

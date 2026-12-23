@@ -160,3 +160,4 @@ Không có canvas Design Artifact (phiên cloud không có agent `designer`; GAT
 | 6 Review | 2026-12-23 | Tự review diff (agent `reviewer` chưa đăng ký): route `self` kiểm phạm vi trong `UnitOfWork` như 134; tên label chỉ lưu DB local, không log, không event; `beforeLoad` fail open, không vòng lặp chuyển trang (chỉ khi URL chưa có bộ lọc, bộ lọc mặc định không lưu). Không còn must-fix |
 | 6b Có gì mới | 2026-12-23 | Có note (`translator`, everyone); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` (agent chưa đăng ký) |
 | 7 PR | 2026-12-23 | Chung PR #45 của chiến dịch; GATE 4 tự duyệt theo quyền uỷ toàn bộ |
+| 3 Khoá hành vi (relock) | 2026-12-23 | CI e2e (3) đỏ ở AC-2: test chờ URL `label=backend` nhưng router ghi mảng trên URL dạng JSON (`label=%5B%22backend%22%5D`, như `status` của 134). Hành vi đúng; sửa biểu thức của test thành `label=.*backend`, relock theo quyền uỷ |
