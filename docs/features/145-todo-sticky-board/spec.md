@@ -1,6 +1,6 @@
 # 145 — Khung tool Todo và bảng sticky đầu tiên
 
-- Trạng thái: approved (orchestrator duyệt theo quyền uỷ spec+review, 2026-12-22; user chốt 4 câu hỏi mở 2026-12-23)
+- Trạng thái: done
 - Tool: todo
 - Context: **Task Board** (`tools/todo/contexts/task-board` dưới `apps/app/src`, mới) + shell (registry web, danh mục tool backend). Không đổi Identity & Access, translator, worklog-assistant, `packages/*`
 - Cần UI: **có** (design đã duyệt 2026-12-23)
@@ -377,6 +377,7 @@ Lý do ở dòng "Chưa lưu":
 - **146:** nên xoá mềm (`deleted_at`), vì hoàn tác cần giữ id và lần gửi lại trễ cùng `clientKey` không được dựng lại việc đã xoá. Giới hạn số việc xong trả về mỗi sticky, kèm tổng `doneCount`; e2e 145 không khoá "hiện toàn bộ việc đã xong".
 - **146, hỏi user trước:** link bấm được trái với e2e AC-8 đã khoá (việc chứa URL không có thẻ `a`), cần re-lock đúng chỗ đó. Gập việc đã xong phải giữ vài việc xong gần nhất trên màn (e2e AC-11).
 - **146, bẫy:** dòng "Chưa lưu" của sticky đã bị xoá ở tab khác không còn chỗ hiện mà trình duyệt vẫn hỏi khi đóng tab; `add-task.ts` trả mọi hàng khớp `clientKey`, kể cả hàng xoá mềm; DTO của việc chưa có `stickyId` (cần khi chuyển việc); luật thứ tự nằm ở cả `domain/todo-task.ts` và web `board-logic.ts`; dán nhiều dòng thì chỉ tải lại bảng khi hàng chờ cạn.
+- **146, từ dùng thử 145:** người thử tưởng bấm vào dòng việc là sửa được chữ; ô ghi việc không nói trước là chưa sửa được. Sticky dài bị cắt vừa khít một dòng nên không có dấu hiệu còn việc bên dưới (thấy ở 1280×800, 9 việc hiện 7): cân nhắc mép mờ hoặc dòng "còn n việc".
 - **148:** testid riêng cho sticky issue; không đặt chủ đề đẩy issue dưới tiền tố `todo.` (route `self` phát mọi chủ đề của tool), ghi vào ADR-0061.
 - **Trước K2:** hỏi user có cần sao lưu `app.db` định kỳ (story riêng).
 - **147:** nên trả tham chiếu Hôm nay ngay trong `GET /api/todo/board`. id issue là TEXT, id việc là số; cột tham chiếu của bảng Hôm nay phải chứa được cả hai.
@@ -440,3 +441,7 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | 6 Review vòng 1 | 2026-12-23 | Chưa đạt: 1 chặn (`reread` ghi bảng người cũ vào cache sau đăng xuất), 4 nên sửa, 3 nhỏ, đều ở web. Giao implementer sửa hết |
 | 6 Review vòng 2 | 2026-12-23 | Đạt. Sửa thêm hai mục nhỏ (câu trả lời muộn không bỏ tick; mở khoá form khi đổi người) |
 | 6b Có gì mới | 2026-12-23 | Có note (2 mục), agent `whats-new-writer` |
+| 5 Verify | 2026-12-23 | `pnpm verify` xanh trên bản cuối: 7755 unit, khoá e2e OK, 796 e2e |
+| 5b Dùng thử | 2026-12-23 | `user-tester` vai nhân viên chưa dùng Todo: chép 5 việc vào hai sticky, tick một việc, xong trong 21 thao tác, không đi vòng. Kẹt khi muốn sửa việc gõ nhầm (giới hạn đã chốt, 146). Nhỏ: không có tổng cả bảng; đăng nhập vào thẳng trang Kết nối Jira vì cũng được cấp Worklog |
+| Test 092 chập chờn | 2026-12-23 | AC-9 "Banner tới giờ" đỏ 2/64 lần trên bản có Todo, 0/62 trên bản trước. **Không do 145:** trên `2ecfe32`, làm trễ `GET …/reminder` 400ms ngay trước khi ngắt luồng đẩy thì đỏ 2/2 đúng lỗi. Test tua đồng hồ 70 giây khi lần tải lại do mất kết nối còn đang bay, nên nó quá hạn 10 giây và lần sau tới sau 30 giây, dài hơn hạn chờ 20 giây. Chưa sửa (spec đã khoá), đề xuất `/bugfix` |
+| Đóng story | 2026-12-23 | Ảnh màn thật đã gửi user. 13 token đã thêm vào Design System artifact. Còn việc tay: thử Unikey/EVKey trên Windows |

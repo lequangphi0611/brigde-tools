@@ -10,7 +10,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 145 khung tool, sticky, ghi nhanh | /feature | đang làm | |
+| 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 1a09b6a |
 | 2 | 146 sửa, xoá, sắp xếp, dán nhiều dòng | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
@@ -27,8 +27,12 @@
 Không hẹn, chờ user gọi.
 
 ## Cần user xác nhận cuối chiến dịch
-- (chưa có)
+- 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
+- 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
+- Trước K2: có làm sao lưu `app.db` định kỳ không (rollback qua bản có migration mới làm mất việc gõ tay).
+- Mục 146 đọc "Để lại cho story sau" trong spec 145; phải hỏi user: link bấm được cần re-lock AC-8 của 145.
 
 ## Việc user phải làm tay
+- 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).
 - K1, làm được ngay, song song mục 1–3: xem mục K1 trong lộ trình.
 - K2: dùng thật 3 tuần sau 152.
