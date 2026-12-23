@@ -30,7 +30,7 @@ Không có lệnh riêng.
 
 ## E2e
 
-`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập), `e2e/specs/146b-todo-arrange.spec.ts` (link, dải đáy, sắp xếp, chuyển, dán).
+`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập), `e2e/specs/146b-todo-arrange.spec.ts` (link, dải đáy, sắp xếp, chuyển, dán), `e2e/specs/155-todo-paste-reveal.spec.ts` (dán xong thấy từ dòng đầu).
 
 ## Bẫy đã biết
 

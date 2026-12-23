@@ -16,7 +16,7 @@ import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import styles from "./StickyCard.module.css";
 import { StickyEditForm } from "./StickyEditForm.tsx";
 import { TaskRow } from "./TaskRow.tsx";
-import { useStickyScroll } from "./use-sticky-scroll.ts";
+import { useStickyScroll, type RevealRows } from "./use-sticky-scroll.ts";
 import { StickyArrangeButtons, type RowArrange } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
@@ -75,9 +75,9 @@ export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arra
     setEditColor(null);
     onStickyEditing(sticky.id, false);
   };
-  /** Dòng vừa ghi hay vừa đổi chỗ, cần cuộn tới trong vùng cuộn của sticky. */
-  const revealKey = useRef<string | null>(null);
-  const { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow } = useStickyScroll(revealKey, order.join(","));
+  /** Các dòng vừa ghi, vừa dán hay vừa đổi chỗ, cần cuộn tới trong vùng cuộn của sticky. */
+  const revealRows = useRef<RevealRows | null>(null);
+  const { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow } = useStickyScroll(revealRows, order.join(","));
 
   useEffect(() => {
     if (!focusQuickAdd) return;
@@ -91,7 +91,7 @@ export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arra
     if (title.kind === "too_long") return setError(todoCopy.titleTooLong(title.length));
     if (view.openCount >= MAX_OPEN_TASKS) return setError(todoCopy.taskLimit);
     const clientKey = newClientKey();
-    revealKey.current = clientKey;
+    revealRows.current = { first: clientKey, last: clientKey };
     setError(null);
     setText("");
     onAdd(clientKey, title.text);
@@ -123,11 +123,10 @@ export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arra
     // Số còn chỗ có thể đã đổi trong lúc đang hỏi.
     const titles = checkedPaste(paste.lines);
     if (titles === null) return;
-    for (const title of titles) {
-      const clientKey = newClientKey();
-      revealKey.current = clientKey;
-      onAdd(clientKey, title);
-    }
+    const keys = titles.map(() => newClientKey());
+    // Cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối.
+    revealRows.current = { first: keys[0]!, last: keys.at(-1)! };
+    titles.forEach((title, i) => onAdd(keys[i]!, title));
     setPaste(null);
     inputRef.current?.focus();
   };
@@ -171,7 +170,7 @@ export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arra
     if (targets === null || taskId === null) return null;
     const step = (to: { readonly beforeId: number | null }, index: number): void => {
       // Dòng vừa đổi chỗ phải còn trong tầm nhìn của vùng cuộn.
-      revealKey.current = clientKey;
+      revealRows.current = { first: clientKey, last: clientKey };
       // Việc đã bị xoá ở nơi khác thì dòng mất: đưa focus đi như lúc xoá.
       void leaveRow(clientKey, () => reorderTask({ taskId, stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count)));
     };

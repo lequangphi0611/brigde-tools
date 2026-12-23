@@ -53,6 +53,12 @@ function focusVisibleRow(scroller: HTMLElement): void {
   visible.at(-1)?.querySelector<HTMLElement>("input:not(:disabled), button")?.focus({ preventScroll: true });
 }
 
+/** Khoá dòng đầu và dòng cuối cần cho thấy (một dòng thì hai khoá bằng nhau). Không đủ chỗ cho cả đoạn thì dòng đầu được ưu tiên. */
+export interface RevealRows {
+  readonly first: string;
+  readonly last: string;
+}
+
 export interface StickyScroll {
   readonly scrollerRef: RefObject<HTMLDivElement>;
   /** Bọc toàn bộ nội dung cuộn, để đo và để biết khi nó đổi cỡ. */
@@ -64,10 +70,10 @@ export interface StickyScroll {
 }
 
 /**
- * Vùng cuộn của một sticky: trạng thái dải đáy, hai nút của dải, và cuộn tới dòng `revealKey`. Vùng cuộn phải là con trực tiếp của sticky,
+ * Vùng cuộn của một sticky: trạng thái dải đáy, hai nút của dải, và cuộn tới các dòng `revealRows`. Vùng cuộn phải là con trực tiếp của sticky,
  * sau nó chỉ có dải đáy (chỗ còn lại tính tới mép dưới của sticky).
  */
-export function useStickyScroll(revealKey: { current: string | null }, order: string): StickyScroll {
+export function useStickyScroll(revealRows: { current: RevealRows | null }, order: string): StickyScroll {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [strip, setStrip] = useState<StripState>(NO_STRIP);
@@ -100,10 +106,13 @@ export function useStickyScroll(revealKey: { current: string | null }, order: st
     if (next.overflow !== strip.overflow) return;
     const appeared = strip.overflow && !wasOverflow.current;
     wasOverflow.current = strip.overflow;
-    const row = revealKey.current === null ? null : scroller.querySelector(`[data-key="${revealKey.current}"]`);
-    if (row) {
-      revealKey.current = null;
-      reveal(scroller, row);
+    const rowOf = (key: string | undefined): Element | null => (key === undefined ? null : scroller.querySelector(`[data-key="${key}"]`));
+    const first = rowOf(revealRows.current?.first);
+    const last = rowOf(revealRows.current?.last);
+    if (first && last) {
+      revealRows.current = null;
+      reveal(scroller, last);
+      reveal(scroller, first);
       refresh();
       return;
     }
