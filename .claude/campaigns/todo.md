@@ -20,7 +20,7 @@
 | 2b-1 | Unit Worklog "không tới được (dns)" chập chờn: `http-jira-gateway.test.ts` (dòng 99, 172, 265 khu vực) gọi DNS thật, hạn 1,5 giây; CI đỏ ở `6317b24`, xanh lại khi không đổi code | /bugfix | ✅ (story 154) | d1780fb |
 | 2b-2 | Todo: dán nhiều dòng thì danh sách cuộn xuống cuối, tưởng thiếu việc đầu; cho thấy từ dòng đầu vừa dán. Không phá e2e 146b AC-13, AC-21 | /bugfix | ✅ (story 155) | 2012674 |
 | 2c | 156 sao lưu `app.db` định kỳ | /feature | ✅ | a83cf09 |
-| 3 | 147 dải Hôm nay | /feature | đang làm | |
+| 3 | 147 dải Hôm nay | /feature | ✅ | 272f341 |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150 cờ Quan trọng, hạn | /feature | chờ | |
@@ -43,7 +43,11 @@ Không hẹn, chờ user gọi.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; chờ user quyết `/bugfix` (cần re-lock 092; orchestrator khuyên làm).
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
 - 146b, nút "Lên đầu" cho việc: user chốt **bỏ** ở GATE design 147 (2026-12-23), dải Hôm nay thay chỗ đó.
-- Mục 147 đọc "Tương thích story sau" và "Để lại cho story sau" trong spec 146.
+- 147: migration **0045**; `git fetch` rồi kiểm lại số ngay trước merge, cùng 0043 và 0044.
+- 147: khoá 51 e2e mới, rồi khoá lại hai lỗi kỹ thuật của riêng file đó (AC-5 thứ tự thả request, AC-10 chờ nhầm nút); đã báo user 2026-12-23.
+- 147, **chờ user chốt**: danh sách "Hôm qua còn…" ẩn khi dải đủ 3 mục làm người dùng thử tưởng mất việc. Orchestrator khuyên giữ một dòng gọn bấm mở lại (đổi AC-8, re-lock e2e 147), làm bằng một `/bugfix` cỡ S.
+- 147: cách dùng thật cần xem ở K2: chọn một việc mất hai lần bấm; "Bỏ khỏi Hôm nay" không nói việc còn ở sticky.
+- Mục 148, 149 đọc "Để lại cho story sau" trong spec 147 (dòng "149, đọc trước khi viết spec").
 - 156 (mục 2c): user đồng ý 2026-12-23: ca rollback chỉ cảnh báo + hướng dẫn (sao lưu định kỳ không cứu ca này); mỗi ngày một bản; bản sao cùng ổ với DB. Design và 3 e2e mới đã duyệt, đã khoá 2026-12-23.
 - 156: từ lượt dùng thử, chờ user chọn có làm không (phải đổi e2e 156 nếu sửa chữ): hộp "dữ liệu hỏng" nói thêm "đừng ghi thêm, việc ghi sau giờ bản sao sẽ mất" (orchestrator khuyên làm).
 - 156, ứng viên story sau: lệnh chép lại việc Todo sau rollback; `deploy`/`rollback` báo nhầm `db_corrupt` khi DB chỉ đang bị khoá.
@@ -54,5 +58,6 @@ Không hẹn, chờ user gọi.
 - 146a: thử Unikey/EVKey trong ô sửa tên việc và tên sticky (Enter, Escape giữa từ).
 - 146b: dán bằng Unikey/EVKey (chế độ gửi chữ qua clipboard không được bật câu hỏi dán); sticky hẹp với số lớn ở dải đáy bằng font Segoe UI.
 - 156: bảng kiểm B1–B4 (`docs/spikes/diagnose.md`) sau khi deploy; nên làm B3 (khôi phục thử) trước khi dùng thật Todo.
-- K1, làm được ngay, song song mục 1–3: xem mục K1 trong lộ trình.
+- **K1, đang chặn mục 4 (148)**: xem mục K1 trong lộ trình, ghi kết quả vào `docs/spikes/ghes-assignee-login.md`.
+- 147: xem dải trên Windows bằng font Segoe UI (tên dài, nhãn chủ đề).
 - K2: dùng thật 3 tuần sau 152.
