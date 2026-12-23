@@ -134,7 +134,7 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, edit
       {taskId !== null && !editing ? (
         <span className={styles.more}>
           {today === null || today.rank === null ? null : (
-            <span className={`${styles.rank} t-meta`} data-testid="todo-task-today-rank" title={todoCopy.todayMark(today.rank)}>
+            <span className={`${styles.rank} t-label`} data-testid="todo-task-today-rank" title={todoCopy.todayMark(today.rank)}>
               <span className="sr-only">{todoCopy.todayMarkPrefix}</span>
               {today.rank}
             </span>

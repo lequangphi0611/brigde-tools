@@ -1,6 +1,6 @@
 # 147 — Dải Hôm nay
 
-- Trạng thái: approved (GATE 1: orchestrator duyệt theo quyền uỷ spec+review, 2026-12-23)
+- Trạng thái: done (GATE 1: orchestrator duyệt theo quyền uỷ spec+review, 2026-12-23)
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`); thêm `shared/vn-date.ts` (nền chung). Worklog chỉ bị di chuyển code ngày giờ, không đổi hành vi
 - Cần UI: **có**
@@ -399,3 +399,18 @@ Mỗi bước một commit, theo TDD.
 | GATE 3 | 2026-12-23 | User duyệt khoá 51 test và cho sửa lỗi kỹ thuật của riêng file này rồi khoá lại (không đổi hành vi, câu chữ, điều kiện kiểm; báo từng chỗ) |
 | 4 Implement (1–7) | 2026-12-23 | Backend, nền web và dải xong (`21d4be0` … `34e281d`). Bộ kiểm auto mode cảnh báo lượt web; orchestrator rà diff, file khoá, cấu hình: không có gì ngoài phạm vi |
 | Relock 147 | 2026-12-23 | Theo quyền ở GATE 3, hai lỗi kỹ thuật: AC-5 thả request đang giữ rồi mới gỡ route (thứ tự cũ làm Playwright báo lỗi); AC-10 "đổi chỗ" chờ hết bận ở nút "Lên" thay vì "Xuống" (A đã ở cuối nên "Xuống" luôn `aria-disabled` theo AC-4) |
+| 4 Implement (8–10) | 2026-12-23 | `94ff08c`, `4008b23`, `84170bf`: nút và dấu số trong sticky, việc hôm trước, docs |
+| 5 Verify | 2026-12-23 | `84170bf`: typecheck, 8161 unit, khoá e2e chạy ở máy; toàn bộ 962 e2e xanh trên CI (lượt e2e ở máy dừng giữa chừng vì trùng CI). Bản cuối sau sửa nhỏ: CI chạy lại đủ |
+| 5b Dùng thử | 2026-12-23 | Vai nhân viên văn phòng, 6 việc buổi sáng: xong cả, 11 thao tác chính, không kẹt. Điểm lưu ý ở "Để lại cho story sau" |
+| 6 Review | 2026-12-23 | reviewer: duyệt, 3 nit đã sửa (`10c54cd`). advisor (review): không chặn; góp ý cho 149 ở dưới. Orchestrator thêm: số thứ tự về chữ đậm như design |
+| 6b Có gì mới | 2026-12-23 | Hai note, agent `whats-new-writer` |
+
+### Để lại cho story sau
+- **Dùng thử, chờ user chốt** (đổi hành vi đã khoá nên chưa sửa): danh sách "Hôm qua còn…" ẩn khi dải đủ 3 mục trong lúc vẫn còn việc chưa chọn lại; người thử tưởng app đã bỏ việc đó. Phương án: giữ một dòng "Hôm qua còn n việc chưa xong" bấm vào thì mở lại. Phải đổi AC-8 và e2e 147.
+- **Dùng thử, theo dõi ở K2:** "Bỏ khỏi Hôm nay" không nói việc vẫn còn ở sticky; không có cách ghi "để mai".
+- **149, đọc trước khi viết spec:**
+  - `GetBoard` và `ChooseForToday` lọc mục theo bảng việc: chỉ được lọc `kind: "task"`; mục issue luôn trả dạng tham chiếu và tính vào trần 20.
+  - `TodayItemRef` mới có `{ kind: "task", id: number }` và repository đọc bằng `Number(ref_id)`: đổi thành union theo `kind`, không ép kiểu id issue.
+  - Web nhận diện mục bằng `taskId` (`today-logic.ts`, `board-writes.ts`, `menuKeys.today`): cần khoá chung `{ kind, id }` và dạng dòng không có ô tick. Tính vào cỡ của 149.
+  - Lưu lúc issue xong cần thêm một cột cho phép NULL (`ADD COLUMN`), 152 cũng dùng.
+  - Bảng chưa có sticky thì không có dải: người chỉ dùng issue sẽ không thấy Hôm nay.

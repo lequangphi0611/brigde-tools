@@ -48,7 +48,7 @@ export function TodayItemRow({ item, menuOpen, onMenu, busy, order, onRemove, ti
         <input type="checkbox" className={styles.toggle} data-testid="todo-today-toggle" aria-label={title} checked={done} onChange={(event) => onToggle(event.target.checked)} />
       </span>
       {rank === null ? null : (
-        <span className={`${styles.rank} t-meta`} data-testid="todo-today-rank">
+        <span className={`${styles.rank} t-body-strong`} data-testid="todo-today-rank">
           <span className="sr-only">{todoCopy.todayRankPrefix}</span>
           {rank}
         </span>
