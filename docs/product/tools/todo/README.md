@@ -43,6 +43,7 @@ Không có lệnh riêng.
 - Chromium mới cho `scrollIntoView` trả Promise: trong `useEffect` phải viết thân có ngoặc, nếu không React coi Promise là hàm dọn và trang sập.
 - Ô sửa không xử lý Enter, Escape khi bộ gõ đang ghép chữ.
 - Dải đáy (`bottom-strip.ts`, `use-sticky-scroll.ts`): xét tràn theo chỗ từ mép trên vùng cuộn tới mép dưới bên trong sticky, không theo chiều cao vùng cuộn (nó đổi theo chính dải và không co dưới đệm 8px của nó, dải bật tắt vô hạn làm sập trang); vùng cuộn phải là con trực tiếp của sticky, sau nó chỉ có dải; cuộn tới dòng cần thấy phải đợi dải hiện xong.
+- Đổi thứ tự sticky làm React dời thẻ trong DOM, vùng cuộn của thẻ bị dời (có khi là thẻ bên cạnh) về 0: `use-sticky-scroll.ts` nhớ `scrollTop` và trả lại khi thứ tự đổi.
 - Rollback qua một bản có migration mới khôi phục DB lúc deploy: sticky và việc ghi sau đó mất (`docs/operations/README.md`, mục Rollback). App chưa có sao lưu định kỳ.
 - Enter lúc bộ gõ đang ghép chữ không được gửi; Unikey/EVKey thật chỉ kiểm được bằng tay trên Windows.
 

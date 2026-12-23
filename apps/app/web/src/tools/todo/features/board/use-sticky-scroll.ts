@@ -30,6 +30,14 @@ function measure(scroller: HTMLElement, content: HTMLElement): StripState {
   });
 }
 
+const STICKY_MOVE = '[data-testid="todo-sticky-up"], [data-testid="todo-sticky-down"]';
+
+/** Đổi thứ tự sticky có thể đưa thẻ ra ngoài khung nhìn: nút "Lên trước", "Xuống sau" đang giữ focus phải còn thấy. */
+function keepMoveButtonInView(sticky: HTMLElement): void {
+  const active = document.activeElement;
+  if (active && sticky.contains(active) && active.matches(STICKY_MOVE)) active.scrollIntoView({ block: "nearest" });
+}
+
 /** Dòng cuối cùng hiện trọn trong vùng cuộn nhận focus, khi nút vừa bấm sắp biến mất. */
 function focusVisibleRow(scroller: HTMLElement): void {
   const box = scroller.getBoundingClientRect();
@@ -54,11 +62,14 @@ export interface StickyScroll {
  * Vùng cuộn của một sticky: trạng thái dải đáy, hai nút của dải, và cuộn tới dòng `revealKey`. Vùng cuộn phải là con trực tiếp của sticky,
  * sau nó chỉ có dải đáy (chỗ còn lại tính tới mép dưới của sticky).
  */
-export function useStickyScroll(revealKey: { current: string | null }): StickyScroll {
+export function useStickyScroll(revealKey: { current: string | null }, order: string): StickyScroll {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [strip, setStrip] = useState<StripState>(NO_STRIP);
   const wasOverflow = useRef(false);
+  /** React dời thẻ trong DOM thì vùng cuộn về 0 mà không phát sự kiện cuộn: nhớ chỗ đang đọc để trả lại. */
+  const scrollTop = useRef(0);
+  const lastOrder = useRef(order);
 
   const refresh = useCallback((): void => {
     const scroller = scrollerRef.current;
@@ -72,6 +83,12 @@ export function useStickyScroll(revealKey: { current: string | null }): StickySc
     const scroller = scrollerRef.current;
     const content = contentRef.current;
     if (!scroller || !content) return;
+    // Trả chỗ cuộn trước khi đo dải. Thẻ bên cạnh cũng có thể là thẻ bị dời, nên mọi sticky đều làm.
+    if (lastOrder.current !== order) {
+      lastOrder.current = order;
+      scroller.scrollTop = scrollTop.current;
+      keepMoveButtonInView(scroller.parentElement!);
+    }
     const next = measure(scroller, content);
     if (!sameStrip(next, strip)) setStrip(next);
     // Dải sắp hiện hay mất làm vùng cuộn đổi cỡ: chờ lần vẽ sau rồi mới cuộn tới dòng cần thấy.
@@ -120,5 +137,10 @@ export function useStickyScroll(revealKey: { current: string | null }): StickySc
     refresh();
   };
 
-  return { scrollerRef, contentRef, strip, onScroll: refresh, jumpToDone, scrollBelow };
+  const onScroll = (): void => {
+    scrollTop.current = scrollerRef.current?.scrollTop ?? 0;
+    refresh();
+  };
+
+  return { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow };
 }

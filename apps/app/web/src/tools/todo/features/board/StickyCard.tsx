@@ -77,7 +77,7 @@ export function StickyCard({ sticky, others, order, openMenu, onMenu, view, arra
   };
   /** Dòng vừa ghi hay vừa đổi chỗ, cần cuộn tới trong vùng cuộn của sticky. */
   const revealKey = useRef<string | null>(null);
-  const { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow } = useStickyScroll(revealKey);
+  const { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow } = useStickyScroll(revealKey, order.join(","));
 
   useEffect(() => {
     if (!focusQuickAdd) return;
