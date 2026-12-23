@@ -6,8 +6,8 @@ import { MAX_MESSAGE_CHARS, type ChannelTranscript, type TranscriptMessage } fro
  * tin gốc làm bối cảnh. Mỗi tin (trừ tin gốc lặp lại) nằm ở đúng một phần.
  */
 export const DEFAULT_CHUNK_CHARS = 40_000;
-/** Phần khung ước tính của một tin trong nội dung gửi AI (mã, thread, tác giả, giờ). */
-export const MESSAGE_OVERHEAD_CHARS = 120;
+/** Phần khung ước tính của một tin trong nội dung gửi AI (khoá JSON, mã, thread, tác giả, tên, giờ; đo ≈ 175 ký tự). 147 đo lại. */
+export const MESSAGE_OVERHEAD_CHARS = 200;
 /** Ngân sách nhỏ nhất: đủ cho tin gốc lặp lại cộng một trả lời dài nhất. */
 export const MIN_CHUNK_CHARS = 2 * (MAX_MESSAGE_CHARS + MESSAGE_OVERHEAD_CHARS);
 

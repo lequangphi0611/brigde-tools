@@ -137,13 +137,14 @@ describe("tóm từng channel (146 AC-5, AC-6, AC-7)", () => {
     expect(ai.requests).toHaveLength(2);
     expect([s.status, s.stopReason]).toEqual(["stopped", reason]);
     expect(s.points.map((p) => p.text)).toEqual(["một"]);
-    expect([s.coverage.chunksFailed, s.coverage.chunksNotRun, s.coverage.messagesUnsummarized]).toEqual([0, 1, 3]);
+    expect([s.coverage.chunksFailed, s.coverage.chunksNotRun, s.coverage.messagesUnsummarized]).toEqual([0, 2, 3]);
   });
 
   it("khoá gateway lệch ngay lần đầu: không ý nào, mọi tin chưa tóm", async () => {
     const ai = new ScriptedCatchupAi([{ fail: "gateway_changed" }]);
     const s = await new SummarizeChannel(ai).run({ transcript: smallTranscript(), reader, window });
     expect([s.status, s.stopReason, s.points, s.coverage.messagesUnsummarized, s.coverage.threadsUnjudged]).toEqual(["stopped", "gateway_changed", [], 5, ["m2", "m4"]]);
+    expect([s.coverage.chunks, s.coverage.chunksFailed, s.coverage.chunksNotRun, s.coverage.aiCalls]).toEqual([1, 0, 1, 1]);
   });
 
   it("lỗi dừng ở lần hỏi lại: giữ ý của lần đầu, không chạy phần sau", async () => {
@@ -158,7 +159,7 @@ describe("tóm từng channel (146 AC-5, AC-6, AC-7)", () => {
     ctl.abort();
     const s = await new SummarizeChannel(ai).run({ transcript: smallTranscript(), reader, window, signal: ctl.signal });
     expect(ai.requests).toHaveLength(0);
-    expect([s.status, s.stopReason, s.coverage.aiCalls]).toEqual(["stopped", "aborted", 0]);
+    expect([s.status, s.stopReason, s.coverage.aiCalls, s.coverage.chunksNotRun, s.coverage.retries]).toEqual(["stopped", "aborted", 0, 1, 0]);
   });
 
   it("thread chia nhiều phần: được phán quyết ở một phần là đủ; ý của mọi phần đều giữ", async () => {
@@ -177,6 +178,21 @@ describe("tóm từng channel (146 AC-5, AC-6, AC-7)", () => {
     expect(s.coverage.threadsUnjudged).toEqual([]);
     expect(s.coverage.messagesUnsummarized).toBe(1);
     expect(s.status).toBe("partial");
+  });
+
+  it("thread chia nhiều phần đã có phán quyết ở phần trước: phần sau không phán quyết lại thì không hỏi lại", async () => {
+    const long = "y".repeat(3_000);
+    const root = msg(start + 1, "gốc", { threadTs: ts(start + 1), replyCount: 5 });
+    const replies = Array.from({ length: 5 }, (_, i) => msg(start + 2 + i, long, { threadTs: ts(start + 1) }));
+    const transcript = buildChannelTranscript({ history: [root], replies: new Map([[root.ts, replies]]), window });
+    const ai = new ScriptedCatchupAi([
+      { output: { points: [], threads: [{ threadCode: "m1", verdict: "nothing" }] } },
+      { output: { points: [], threads: [] } },
+      { output: { points: [], threads: [] } },
+    ]);
+    const s = await new SummarizeChannel(ai).run({ transcript, reader, window, chunkChars: MIN_CHUNK_CHARS });
+    expect(ai.requests.map((r) => contentOf(r).task)).toEqual(["summarize_channel", "summarize_channel", "summarize_channel"]);
+    expect([s.coverage.retries, s.coverage.threadsUnjudged, s.status]).toEqual([0, [], "done"]);
   });
 
   it("mã tin lạ, ý bị bỏ, phán quyết lạ được cộng dồn vào độ phủ; bản ghi rỗng không gọi AI", async () => {

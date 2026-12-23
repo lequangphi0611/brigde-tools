@@ -25,9 +25,9 @@ export interface ChannelSummaryCoverage {
   readonly threads: number;
   readonly truncated: number;
   readonly chunks: number;
-  /** Phần gọi AI lỗi (không dừng), không có ý nào. */
+  /** Phần gọi AI lỗi tạm (không dừng), không có ý nào. */
   readonly chunksFailed: number;
-  /** Phần chưa gọi vì đã dừng. */
+  /** Phần không có kết quả vì đã dừng: phần gặp lỗi dừng ở lần gọi đầu và các phần sau nó. */
   readonly chunksNotRun: number;
   /** Số lần gọi AI, kể cả hỏi lại. */
   readonly aiCalls: number;
@@ -104,19 +104,29 @@ export class SummarizeChannel {
 
     for (const chunk of chunks) {
       if (stopReason !== null) break;
-      chunksRun++;
       const first = await ask(chunk, "summarize_channel");
       if (!first.ok) {
+        // Phần gặp lỗi dừng không có kết quả nào: tính là phần chưa chạy.
         if (CATCHUP_AI_STOP_REASONS.has(first.reason)) stopReason = first.reason;
-        else chunksFailed++;
+        else {
+          chunksRun++;
+          chunksFailed++;
+        }
         continue;
       }
+      chunksRun++;
       model = first.model ?? model;
       absorb(first.check);
       for (const m of chunk.messages) covered.add(m.code);
-      if (first.check.missingThreads.length === 0) continue;
+      // Thread bị chia nhiều phần đã có phán quyết ở phần trước thì không hỏi lại.
+      const missing = first.check.missingThreads.filter((t) => !verdicts.has(t));
+      if (missing.length === 0) continue;
+      if (input.signal?.aborted) {
+        stopReason = "aborted";
+        break;
+      }
       retries++;
-      const again = await ask(retryChunkOf(chunk, first.check.missingThreads), "judge_missing_threads");
+      const again = await ask(retryChunkOf(chunk, missing), "judge_missing_threads");
       if (!again.ok) {
         if (CATCHUP_AI_STOP_REASONS.has(again.reason)) stopReason = again.reason;
         continue;

@@ -60,17 +60,18 @@ Scenario: AC-5 Hỏi lại một lần phần thiếu
   When một phần còn thread thiếu phán quyết
   Then gọi thêm đúng một lần với task judge_missing_threads, chỉ tin của các thread đó
   And vẫn thiếu (hoặc lần hỏi lại lỗi tạm) thì thread vào threadsUnjudged của độ phủ, không hỏi thêm
-  And thread bị chia nhiều phần được phán quyết ở một phần là đủ
+  And thread bị chia nhiều phần được phán quyết ở một phần là đủ; đã có phán quyết ở phần trước thì phần sau không hỏi lại
 
 Scenario: AC-6 Lỗi AI: dừng hay chỉ hỏng phần đang gọi
   When một lần gọi lỗi gateway_not_confirmed, gateway_changed, key_not_set, key_needs_reentry, base_url_not_set,
        base_url_needs_reentry, shared_key_off, key_rejected, access_denied, rate_limited hoặc aborted
-  Then không gọi thêm lần nào, status stopped kèm stopReason, giữ ý đã có, phần chưa chạy đếm chunksNotRun
+  Then không gọi thêm lần nào, status stopped kèm stopReason, giữ ý đã có
+  And phần gặp lỗi dừng ở lần gọi đầu và mọi phần sau nó đếm chunksNotRun
   When lỗi timeout, unreachable, bad_output hoặc failed
   Then phần đó hỏng (chunksFailed), tóm tiếp phần sau, status partial
   And tin không nằm trong phần nào gọi thành công được đếm messagesUnsummarized
-  When signal đã huỷ trước khi gọi
-  Then không gọi AI, stopped aborted
+  When signal đã huỷ trước khi gọi (kể cả trước lần hỏi lại)
+  Then không gọi AI, stopped aborted, không tính lần hỏi lại
 
 Scenario: AC-7 Kết quả của một channel
   Then ý có mã ý p<n> theo thứ tự trên cả channel, nhóm, chữ, mã tin
@@ -85,10 +86,12 @@ Scenario: AC-8 Khoá gateway
   Then adapter giải credential rồi so dấu vân base URL của CHÍNH credential đó với dấu vân đã xác nhận
   And chưa xác nhận (hoặc giá trị đã xác nhận sai dạng) → gateway_not_confirmed; lệch → gateway_changed; cả hai không gọi provider
   And credential chưa dùng được → lý do của kho, không gọi provider
-  And credential và dấu vân xác nhận được đọc lại mỗi lần gọi
+  And mỗi lần gọi giải credential đúng một lần; credential và dấu vân xác nhận được đọc lại ở lần gọi sau
+  And hai hàm này ném lỗi → failed, adapter không ném
 
 Scenario: AC-9 Chỉ đi qua provider API
-  Then adapter AI thật của Slack Catchup chỉ dựng AnthropicApiProvider (180 giây, trần output mặc định của provider)
+  Then adapter AI thật của Slack Catchup chỉ dựng AnthropicApiProvider (180 giây, trần output mặc định của provider), không nhận provider từ ngoài (test chỉ tiêm fetch)
+  And catchupAiOf (nhận provider bất kỳ) chỉ được gọi trong composition-root.ts
   And tools/slack-catchup/ không nhắc ClaudeCliProvider, runClaudeCli, claude-cli, child_process hay spawn(
   And đoạn adapter trong composition root không dựng provider nào khác, không có đường dự phòng
 
@@ -124,7 +127,7 @@ Story này **không có route HTTP** và không có lệnh. Hợp đồng nội 
 - Mã lỗi cho web (story `f`): chưa có ở story này; 148b/151b định nghĩa khi có route.
 
 ## Tác động domain
-- Thuật ngữ mới (→ `ubiquitous-language.md`): Bản ghi channel (`ChannelTranscript`), Mã tin, Phần (`SummaryChunk`), Ý của channel (`ChannelPoint`), Nhóm của memo (`NOTE_GROUPS`), Phán quyết thread (`ThreadVerdict`), Người đọc (`CatchupReader`), Khoá gateway (`gatewayLockVerdict`), Dấu vân gateway đã xác nhận.
+- Thuật ngữ mới (→ `ubiquitous-language.md`): Bản ghi channel (`ChannelTranscript`), Mã tin, Phần (tóm channel) (`SummaryChunk`), Ý của channel (`ChannelPoint`), Nhóm của memo (`NOTE_GROUPS`), Phán quyết thread (`ThreadVerdict`), Người đọc memo (`CatchupReader`), Độ phủ của channel, Khoá gateway (`gatewayLockVerdict`), Dấu vân gateway đã xác nhận.
 - Context `catchup` thêm phần tạo memo (domain thuần + use case `SummarizeChannel`); không bảng, không event, không migration.
 - Port mới: `CatchupAi` (application của `catchup`); fake `ScriptedCatchupAi` (`tools/slack-catchup/test-harness/`); adapter `catchupAiOf` / `buildRealCatchupAi` ở composition root (`AnthropicApiProvider`, Kho bí mật AI cấp credential).
 - ADR: `docs/architecture/adr/0062-gateway-lock-sensitive-content.md` (Proposed), `docs/architecture/adr/0063-two-step-memo-cross-check.md` (Proposed, 147 bổ sung bước gộp).
@@ -161,4 +164,7 @@ Story này **không có route HTTP** và không có lệnh. Hợp đồng nội 
 | 2 Design | 2026-12-23 | Bỏ qua: Cần UI không, phiên duet bỏ bước design |
 | 3 Khoá hành vi | 2026-12-23 | Bỏ qua: không có e2e (không UI, không lệnh), mọi AC khoá bằng unit |
 | 4 Implement | 2026-12-23 | Orchestrator tự làm theo `.claude/agents/implementer.md` (TDD) |
-| 5 Verify | 2026-12-23 | Phiên duet không cài package (coordinator dặn) nên không chạy được `pnpm verify` tại chỗ; chạy test thuần của domain/application và luật L19 bằng Node, typecheck các file mới bằng `tsc` riêng; CI của PR #47 chạy đủ |
+| 5 Verify | 2026-12-23 | Phiên duet không cài package (coordinator dặn) nên không chạy được `pnpm verify` tại chỗ; chạy test thuần của domain/application và luật L19 bằng Node, typecheck các file mới bằng `tsc` riêng; CI của PR #47 chạy đủ (lần đầu: checks, e2e xanh) |
+| 1b/6 Tư vấn + Review | 2026-12-23 | reviewer + advisor (review) trong một agent `general-purpose` đọc hai file agent: 0 must-fix, 4 should-fix (hỏi lại thừa khi thread chia phần đã có phán quyết; bộ đếm phần khi dừng/huỷ; `createProvider` mở đường sang provider khác → thay bằng `fetch`, L19 cấm gọi `catchupAiOf(` ngoài composition root; test giải credential một lần), 3 nit (khung tin 120 → 200 ký tự; `credential()`/`confirmedGateway()` ném → `failed`; tên thuật ngữ). Đã sửa hết. advisor: [story sau] ADR-0062 Accepted cần user trước khi 147 chạy trên dữ liệu thật; [gợi ý] `rate_limited` đang là lỗi dừng, 147 đo tần suất 429 tạm thời; trần output chạm hạn rơi vào `bad_output`; ý trùng từ tin bối cảnh lọc ở bước gộp; cắt độ dài `authorName` và chuẩn hoá dấu vân người chạy nhập ở 147. advisor solution bỏ qua trước GATE 1 vì phiên duet tự chốt theo quyền uỷ; gộp vào lượt review |
+| 6b Có gì mới | 2026-12-23 | Không có note (người dùng chưa thấy gì); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` |
+| 7 PR | 2026-12-23 | Chung PR #47 (chiến dịch slack-catchup); ADR-0062 giữ Proposed (Accepted cần user, nhóm bảo mật), ADR-0063 Proposed tới khi 147 xong |

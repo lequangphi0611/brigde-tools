@@ -23,8 +23,8 @@
 |---|---|---|
 | Bản ghi channel | `ChannelTranscript`, `buildChannelTranscript` | Tin lẻ và thread theo thời gian; thread = tin gốc + ≥ 1 trả lời trong khoảng; tin gốc trước khoảng chỉ làm bối cảnh (`beforePeriod`); bỏ tin rỗng, vào/ra channel; cắt tin > `MAX_MESSAGE_CHARS` (4 000) |
 | Mã tin | `TranscriptMessage.code` (`m<n>`) | Đánh theo thời gian trên cả channel; chỉ sống trong một lần tạo memo; `ts` giữ để dựng link |
-| Phần | `SummaryChunk`, `planSummaryChunks`, `retryChunkOf` | Ngân sách `DEFAULT_CHUNK_CHARS` (40 000); thread trọn một phần khi vừa, quá dài thì chia phần liên tiếp có tin gốc lặp lại (`repeated`) |
-| Người đọc | `CatchupReader`, `parseCatchupReader` | Mã Slack, tên, cách gọi; nằm trong nội dung gửi AI, không trong system prompt |
+| Phần (tóm channel) | `SummaryChunk`, `planSummaryChunks`, `retryChunkOf` | Ngân sách `DEFAULT_CHUNK_CHARS` (40 000); thread trọn một phần khi vừa, quá dài thì chia phần liên tiếp có tin gốc lặp lại (`repeated`) |
+| Người đọc memo | `CatchupReader`, `parseCatchupReader` | Mã Slack, tên, cách gọi; nằm trong nội dung gửi AI, không trong system prompt |
 | Nhóm của memo | `NOTE_GROUPS` | `waiting_on_me`, `decided`, `deadline_scope_change`, `open_issue`, `fyi` |
 | Phán quyết thread | `ThreadVerdict` (`has_points` / `nothing`) | Mỗi thread của phần phải có; ý dẫn tới tin của thread thì là `has_points` |
 | Kiểm đầu ra | `CHANNEL_NOTES_SCHEMA`, `parseChunkOutput` | Mã tin phải thuộc phần; mã lạ, ý hỏng, phán quyết lạ bị bỏ và đếm |

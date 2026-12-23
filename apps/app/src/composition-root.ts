@@ -1833,12 +1833,13 @@ export interface CatchupAiWiring {
 export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
   return {
     call: async (request, options) => {
-      const r = w.credential();
-      if (!r.ok) return { ok: false, reason: r.reason };
-      const { token, baseUrl, model, authHeader } = r.credential;
-      const lock = gatewayLockVerdict(w.confirmedGateway(), baseUrlFingerprint(baseUrl));
-      if (!lock.ok) return { ok: false, reason: lock.reason };
       try {
+        // Giải credential đúng MỘT lần; dấu vân tính từ chính credential sẽ dùng để gọi (không có khoảng hở giữa kiểm và dùng).
+        const r = w.credential();
+        if (!r.ok) return { ok: false, reason: r.reason };
+        const { token, baseUrl, model, authHeader } = r.credential;
+        const lock = gatewayLockVerdict(w.confirmedGateway(), baseUrlFingerprint(baseUrl));
+        if (!lock.ok) return { ok: false, reason: lock.reason };
         const result = await w.provider.call(
           { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs: w.timeoutMs ?? CATCHUP_AI_TIMEOUT_MS, credential: { token, baseUrl, model, authHeader } },
           options.signal ? { signal: options.signal } : {},
@@ -1863,11 +1864,12 @@ function catchupAiReasonOf(error: unknown): CatchupAiFailureReason {
 }
 
 /**
- * AI thật của Slack Catchup (146, ADR-0062): luôn `AnthropicApiProvider` qua gateway đã cấu hình, không có nhánh `claude` CLI hay
- * provider nào khác. `createProvider` chỉ cho test (`fetch` giả).
+ * AI thật của Slack Catchup (146, ADR-0062): luôn `AnthropicApiProvider` qua gateway đã cấu hình, không nhận provider từ ngoài, không có
+ * nhánh `claude` CLI hay đường dự phòng. `fetch` chỉ cho test (`fetch` giả). Code ngoài composition root dựng AI của tool bằng hàm này
+ * (luật L19: `catchupAiOf(` chỉ gọi trong composition-root.ts).
  */
-export function buildRealCatchupAi(w: Omit<CatchupAiWiring, "provider" | "timeoutMs"> & { createProvider?: (options: AnthropicApiProviderOptions) => AiProvider }): CatchupAi {
-  const provider = (w.createProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(CATCHUP_AI_PROVIDER_OPTIONS);
+export function buildRealCatchupAi(w: Omit<CatchupAiWiring, "provider" | "timeoutMs"> & { fetch?: FetchLike }): CatchupAi {
+  const provider = new AnthropicApiProvider(w.fetch ? { ...CATCHUP_AI_PROVIDER_OPTIONS, fetch: w.fetch } : CATCHUP_AI_PROVIDER_OPTIONS);
   return catchupAiOf({ credential: w.credential, confirmedGateway: w.confirmedGateway, provider });
 }
 

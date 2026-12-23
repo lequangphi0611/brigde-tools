@@ -813,6 +813,9 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)",
       .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bCatchupAi\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
     expect(impls).toEqual([`${TOOL}/test-harness/scripted-catchup-ai.ts: ScriptedCatchupAi`]);
     expect(read("composition-root.ts")).toMatch(/export function catchupAiOf\(/);
+    // Ngoài composition root, AI của tool chỉ dựng bằng buildRealCatchupAi (luôn AnthropicApiProvider), không truyền provider tự chọn.
+    const callers = codeFiles.map(rel).filter((p) => !isTest(p) && /\bcatchupAiOf\(/.test(read(p)));
+    expect(callers).toEqual(["composition-root.ts"]);
   });
 
   it("L19 (146, ADR-0062) không có đường từ Slack Catchup sang claude CLI: tool không nhắc ClaudeCliProvider, runClaudeCli, child_process; adapter AI thật chỉ dựng AnthropicApiProvider", () => {
