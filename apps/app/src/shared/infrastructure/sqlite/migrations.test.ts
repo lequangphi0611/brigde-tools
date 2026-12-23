@@ -1325,3 +1325,46 @@ describe("125 AC-10 migration 0040 whats-new-seen", () => {
     db.close();
   });
 });
+
+describe("145 migration 0041 todo-task-board", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+  const columns = (db: ReturnType<typeof openDatabase>, table: string) => db.raw.prepare(`PRAGMA table_info(${table})`).all().map((c) => (c as { name: string }).name);
+  const sqlOf = (db: ReturnType<typeof openDatabase>, table: string) => (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(table) as { sql: string }).sql;
+
+  it("hai bảng STRICT, AUTOINCREMENT, không CASCADE, khoá ngoại chỉ từ việc sang sticky", () => {
+    expect(all.find((m) => m.number === 41)?.name).toBe("0041-todo-task-board");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(40));
+    expect(runMigrations(db, upTo(41))).toEqual([41]);
+    expect(columns(db, "todo_sticky")).toEqual(["id", "user_id", "name", "color", "client_key", "created_at"]);
+    expect(columns(db, "todo_task")).toEqual(["id", "user_id", "sticky_id", "title", "client_key", "created_at", "done_at"]);
+    for (const table of ["todo_sticky", "todo_task"]) {
+      expect(sqlOf(db, table)).toMatch(/id INTEGER PRIMARY KEY AUTOINCREMENT/);
+      expect(sqlOf(db, table)).toMatch(/\)\s*STRICT$/);
+      expect(sqlOf(db, table)).not.toMatch(/CASCADE/i);
+    }
+    expect(db.raw.prepare("PRAGMA foreign_key_list(todo_sticky)").all()).toEqual([]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(todo_task)").all()).toMatchObject([{ table: "todo_sticky", from: "sticky_id", on_delete: "NO ACTION" }]);
+    db.close();
+  });
+
+  it("(user_id, client_key) duy nhất; tên sticky không ràng buộc ở DB; id không dùng lại; reset làm rỗng", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(41));
+    const sticky = db.raw.prepare("INSERT INTO todo_sticky (user_id, name, color, client_key, created_at) VALUES (?, 'S', 1, ?, 't') RETURNING id");
+    const first = (sticky.get(1, "a") as { id: number }).id;
+    expect(() => sticky.get(1, "a")).toThrow();
+    sticky.get(2, "a");
+    const last = (sticky.get(1, "b") as { id: number }).id;
+    db.raw.prepare("DELETE FROM todo_sticky WHERE id = ?").run(last);
+    expect((sticky.get(1, "c") as { id: number }).id).toBeGreaterThan(last);
+    const task = db.raw.prepare("INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at) VALUES (?, ?, 'T', ?, 't')");
+    task.run(1, first, "k");
+    expect(() => task.run(1, first, "k")).toThrow();
+    expect(() => task.run(1, 999, "k2")).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM todo_task").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});

@@ -1,0 +1,83 @@
+import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
+import type { TaskBoardRepository } from "../application/task-board-repository.port.ts";
+import type { Sticky, StickyColor } from "../domain/sticky.ts";
+import type { TodoTask } from "../domain/todo-task.ts";
+
+type StickyRow = { id: number; name: string; color: number; created_at: string };
+type TaskRow = { id: number; sticky_id: number; title: string; client_key: string; created_at: string; done_at: string | null };
+
+const STICKY_COLUMNS = "id, name, color, created_at";
+const TASK_COLUMNS = "id, sticky_id, title, client_key, created_at, done_at";
+
+// `color` đã qua domain lúc ghi.
+const stickyOf = (row: StickyRow): Sticky => ({ id: row.id, name: row.name, color: row.color as StickyColor, createdAt: row.created_at });
+const taskOf = (row: TaskRow): TodoTask => ({ id: row.id, stickyId: row.sticky_id, title: row.title, clientKey: row.client_key, createdAt: row.created_at, doneAt: row.done_at });
+
+/** Bảng `todo_sticky`, `todo_task` (migration 0041). Mọi câu lệnh lọc theo `user_id`. */
+export class SqliteTaskBoardRepository implements TaskBoardRepository {
+  constructor(private readonly db: Database) {}
+
+  listStickies(userId: number): Sticky[] {
+    const rows = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? ORDER BY id`).all(userId) as StickyRow[];
+    return rows.map(stickyOf);
+  }
+
+  findSticky(userId: number, stickyId: number): Sticky | null {
+    const row = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? AND id = ?`).get(userId, stickyId) as StickyRow | undefined;
+    return row === undefined ? null : stickyOf(row);
+  }
+
+  findStickyByClientKey(userId: number, clientKey: string): Sticky | null {
+    const row = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? AND client_key = ?`).get(userId, clientKey) as StickyRow | undefined;
+    return row === undefined ? null : stickyOf(row);
+  }
+
+  createSticky(userId: number, sticky: { readonly name: string; readonly color: StickyColor; readonly clientKey: string; readonly createdAt: string }): Sticky {
+    const row = this.db.raw
+      .prepare(`INSERT INTO todo_sticky (user_id, name, color, client_key, created_at) VALUES (?, ?, ?, ?, ?) RETURNING ${STICKY_COLUMNS}`)
+      .get(userId, sticky.name, sticky.color, sticky.clientKey, sticky.createdAt) as StickyRow;
+    return stickyOf(row);
+  }
+
+  listTasks(userId: number): TodoTask[] {
+    const rows = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? ORDER BY id`).all(userId) as TaskRow[];
+    return rows.map(taskOf);
+  }
+
+  listTasksOfSticky(userId: number, stickyId: number): TodoTask[] {
+    const rows = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND sticky_id = ? ORDER BY id`).all(userId, stickyId) as TaskRow[];
+    return rows.map(taskOf);
+  }
+
+  findTask(userId: number, taskId: number): TodoTask | null {
+    const row = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND id = ?`).get(userId, taskId) as TaskRow | undefined;
+    return row === undefined ? null : taskOf(row);
+  }
+
+  findTaskByClientKey(userId: number, clientKey: string): TodoTask | null {
+    const row = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND client_key = ?`).get(userId, clientKey) as TaskRow | undefined;
+    return row === undefined ? null : taskOf(row);
+  }
+
+  countOpenTasks(userId: number, stickyId: number): number {
+    const row = this.db.raw.prepare("SELECT COUNT(*) AS n FROM todo_task WHERE user_id = ? AND sticky_id = ? AND done_at IS NULL").get(userId, stickyId) as { n: number };
+    return row.n;
+  }
+
+  createTask(userId: number, stickyId: number, task: { readonly title: string; readonly clientKey: string; readonly createdAt: string }): TodoTask {
+    // Chỉ chèn khi sticky là của người này: không có đường ghi việc vào bảng người khác.
+    const row = this.db.raw
+      .prepare(
+        `INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at)
+         SELECT user_id, id, ?, ?, ? FROM todo_sticky WHERE user_id = ? AND id = ?
+         RETURNING ${TASK_COLUMNS}`,
+      )
+      .get(task.title, task.clientKey, task.createdAt, userId, stickyId) as TaskRow | undefined;
+    if (row === undefined) throw new Error("createTask: sticky không thuộc người này");
+    return taskOf(row);
+  }
+
+  setTaskDoneAt(userId: number, taskId: number, doneAt: string | null): void {
+    this.db.raw.prepare("UPDATE todo_task SET done_at = ? WHERE user_id = ? AND id = ?").run(doneAt, userId, taskId);
+  }
+}
