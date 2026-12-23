@@ -59,8 +59,9 @@ export function withSticky(board: BoardDto, sticky: StickyDto): BoardDto {
   return { stickies: [...board.stickies.filter((s) => s.id !== sticky.id), sticky].sort((a, b) => a.id - b.id) };
 }
 
+/** Thêm việc vừa lưu. Bảng đã có việc đó thì giữ nguyên: bản đang có cũng từ server và có thể mới hơn (vừa được tick). */
 export function withNewTask(board: BoardDto, stickyId: number, task: TaskDto): BoardDto {
-  return { stickies: board.stickies.map((s) => (s.id === stickyId ? { ...s, tasks: orderTasks([...s.tasks.filter((t) => t.id !== task.id), task]) } : s)) };
+  return { stickies: board.stickies.map((s) => (s.id === stickyId && !s.tasks.some((t) => t.id === task.id) ? { ...s, tasks: orderTasks([...s.tasks, task]) } : s)) };
 }
 
 export function withTask(board: BoardDto, task: TaskDto): BoardDto {

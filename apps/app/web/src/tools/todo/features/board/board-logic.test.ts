@@ -48,4 +48,9 @@ describe("vá cache", () => {
     const added = withNewTask(withNewTask(board, 1, task(4)), 1, task(4));
     expect(added.stickies[0]!.tasks.map((t) => t.id)).toEqual([1, 2, 4, 3]);
   });
+
+  it("câu trả lời tạo việc về muộn không bỏ tick của việc đã có trên bảng", () => {
+    const board = withNewTask({ stickies: [sticky] }, 1, task(3));
+    expect(board.stickies[0]!.tasks.find((t) => t.id === 3)?.doneAt).toBe("2026-01-02T00:00:00.000Z");
+  });
 });

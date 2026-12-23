@@ -23,7 +23,11 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
     onMutate: () => ({ owner: quickAddQueue.snapshot().owner }),
     async onSuccess(result, body, context) {
       // Đã đăng xuất hay đổi người trong lúc gửi: không đưa gì vào bảng của người sau.
-      if (context.owner !== quickAddQueue.snapshot().owner) return;
+      if (context.owner !== quickAddQueue.snapshot().owner) {
+        busyRef.current = false;
+        setSending(false);
+        return;
+      }
       if (result.kind === "ok") {
         await patchBoard(client, (board) => withSticky(board, result.data));
         void client.invalidateQueries({ queryKey: todoBoardQueryKey });
