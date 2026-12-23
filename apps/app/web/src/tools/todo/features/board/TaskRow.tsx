@@ -17,6 +17,7 @@ interface TaskRowProps {
   /** Hàng nút của dòng này đang mở (cả bảng mỗi lúc một hàng). */
   readonly menuOpen: boolean;
   readonly onMenu: (open: boolean) => void;
+  readonly onDelete: (taskId: number, title: string, clientKey: string) => void;
   readonly onToggle: (taskId: number, title: string, done: boolean) => void;
   readonly onRetry: (clientKey: string) => void;
   readonly onDiscard: (clientKey: string) => void;
@@ -32,7 +33,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown, không link). */
-export function TaskRow({ task, menuOpen, onMenu, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onDelete, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const [editing, setEditing] = useState(false);
@@ -127,6 +128,11 @@ export function TaskRow({ task, menuOpen, onMenu, onToggle, onRetry, onDiscard }
             <Button data-testid="todo-task-rename" onClick={startEdit}>
               {todoCopy.rename}
             </Button>
+            <span className={styles.danger}>
+              <Button data-testid="todo-task-delete" onClick={() => onDelete(taskId, title, clientKey)}>
+                {todoCopy.delete}
+              </Button>
+            </span>
           </ActionRow>
         </div>
       ) : null}

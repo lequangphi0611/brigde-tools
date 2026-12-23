@@ -8,6 +8,7 @@ import { MAX_STICKIES, orphanTasks, stickyView } from "./board-logic.ts";
 import { quickAddQueue, tickQueue } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
+import { useRestoredFocus } from "./use-restored-focus.ts";
 import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
@@ -24,6 +25,8 @@ export function TodoBoardPage() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const addRef = useRef<HTMLSpanElement>(null);
   const focusAdd = useRef(false);
+
+  useRestoredFocus(value.state === "ok" ? value.data : null);
 
   const stickies = value.state === "ok" ? value.data.stickies : null;
   const empty = stickies !== null && stickies.length === 0;

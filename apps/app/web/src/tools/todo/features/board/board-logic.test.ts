@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, leastUsedColor, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, focusAfterDelete, leastUsedColor, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -86,5 +86,18 @@ describe("orphanTasks (146 AC-9)", () => {
     const items = [pending("x", "unsaved"), { ...pending("y", "unsaved"), stickyId: 9 }, { ...pending("z", "queued"), stickyId: 9 }];
     expect(titles(orphanTasks({ stickies: [sticky] }, items))).toEqual(["y", "z"]);
     expect(titles(orphanTasks({ stickies: [] }, items))).toEqual(["x", "y", "z"]);
+  });
+});
+
+describe("focusAfterDelete (146 AC-5)", () => {
+  const rows = (...ids: Array<number | null>) => ids.map((taskId, i) => ({ clientKey: `r${i}`, taskId }));
+
+  it("dòng kế; dòng cuối thì dòng trước; bỏ qua dòng chưa có ⋯; không còn thì null (ô ghi nhanh)", () => {
+    expect(focusAfterDelete(rows(1, 2, 3), "r1")).toBe("r2");
+    expect(focusAfterDelete(rows(1, 2, 3), "r2")).toBe("r1");
+    expect(focusAfterDelete(rows(1, 2, null, 4), "r1")).toBe("r3");
+    expect(focusAfterDelete(rows(1, 2, null), "r1")).toBe("r0");
+    expect(focusAfterDelete(rows(null, 2), "r1")).toBeNull();
+    expect(focusAfterDelete(rows(1), "r0")).toBeNull();
   });
 });

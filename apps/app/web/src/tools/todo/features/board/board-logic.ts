@@ -106,6 +106,17 @@ export function withoutTask(board: BoardDto, taskId: number): BoardDto {
   };
 }
 
+export function withoutSticky(board: BoardDto, stickyId: number): BoardDto {
+  return { stickies: board.stickies.filter((s) => s.id !== stickyId) };
+}
+
+/** Dòng nhận focus sau khi xoá `deletedKey`: dòng kế có ⋯, không có thì dòng trước; `null` = về ô ghi nhanh. */
+export function focusAfterDelete(rows: ReadonlyArray<{ readonly clientKey: string; readonly taskId: number | null }>, deletedKey: string): string | null {
+  const at = rows.findIndex((r) => r.clientKey === deletedKey);
+  const saved = (r: { readonly taskId: number | null }): boolean => r.taskId !== null;
+  return (rows.slice(at + 1).find(saved) ?? rows.slice(0, Math.max(at, 0)).reverse().find(saved))?.clientKey ?? null;
+}
+
 /** Dòng chờ mà sticky của nó không còn trên bảng (bị xoá ở tab khác): hiện riêng để chữ không mất. */
 export function orphanTasks(board: BoardDto, pending: readonly PendingTask[]): PendingTask[] {
   const stickies = new Set(board.stickies.map((s) => s.id));
@@ -135,6 +146,8 @@ export interface StickyView {
   /** Đếm cả dòng đang lưu và chưa lưu. */
   readonly openCount: number;
   readonly unsavedCount: number;
+  /** Dòng đang lưu và chưa lưu: còn dòng nào thì chưa xoá được sticky. */
+  readonly waitingCount: number;
 }
 
 /** Mốc xong tạm của việc vừa tick, chưa có câu trả lời: đứng đầu phần "Đã xong". */
@@ -154,5 +167,5 @@ export function stickyView(sticky: StickyDto, pending: readonly PendingTask[], i
     .filter((p) => p.stickyId === sticky.id && !saved.has(p.clientKey))
     .map((p): TaskRowView => ({ clientKey: p.clientKey, title: p.title, taskId: null, reason: p.reason, state: p.status === "unsaved" ? "unsaved" : "saving" }));
   const open = [...tasks.filter((t) => t.doneAt === null).map(row), ...waiting];
-  return { open, done: tasks.filter((t) => t.doneAt !== null).map(row), openCount: open.length, unsavedCount: waiting.filter((w) => w.state === "unsaved").length };
+  return { open, done: tasks.filter((t) => t.doneAt !== null).map(row), openCount: open.length, unsavedCount: waiting.filter((w) => w.state === "unsaved").length, waitingCount: waiting.length };
 }

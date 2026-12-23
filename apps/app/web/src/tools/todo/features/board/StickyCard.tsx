@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import type { StickyDto } from "./api.ts";
-import { checkTaskTitle, MAX_OPEN_TASKS, menuKeys, type StickyView } from "./board-logic.ts";
+import { checkTaskTitle, focusAfterDelete, MAX_OPEN_TASKS, menuKeys, type StickyView } from "./board-logic.ts";
+import { deleteSticky, deleteTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { todoCopy } from "./copy.ts";
 import { MoreButton } from "./MoreButton.tsx";
@@ -17,7 +18,7 @@ interface StickyCardProps {
   readonly others: readonly StickyDto[];
   /** Khoá của hàng nút đang mở trên cả bảng (`menuKeys`). */
   readonly openMenu: string | null;
-  readonly onMenu: (key: string | null) => void;
+  readonly onMenu: Dispatch<SetStateAction<string | null>>;
   readonly view: StickyView;
   /** Tên việc của lần tick lỗi gần nhất trong sticky này. */
   readonly tickError: string | null;
@@ -93,6 +94,31 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   };
   const retry = thenFocusQuickAdd(onRetry);
   const discard = thenFocusQuickAdd(onDiscard);
+  /** Hàng nút đang giữ focus biến mất cùng dòng: chỉ dời focus khi người dùng chưa đi chỗ khác. */
+  const focusLeft = (container: Element | null | undefined): boolean => {
+    const active = document.activeElement;
+    return active === document.body || container?.contains(active) === true;
+  };
+
+  const removeTask = async (taskId: number, title: string, clientKey: string): Promise<void> => {
+    const next = focusAfterDelete([...view.open, ...view.done], clientKey);
+    if (!(await deleteTask({ taskId, title }))) return;
+    const section = sectionRef.current;
+    if (!focusLeft(section?.querySelector(`[data-key="${clientKey}"]`))) return;
+    const target = next === null ? null : section?.querySelector<HTMLElement>(`[data-key="${next}"] [data-testid="todo-task-actions"]`);
+    (target ?? inputRef.current)?.focus();
+  };
+
+  const removeSticky = async (): Promise<void> => {
+    if (view.waitingCount > 0) return;
+    const section = sectionRef.current;
+    const sibling = (el: Element | null | undefined): Element | null => (el?.getAttribute("data-testid") === "todo-sticky" ? el : null);
+    const neighbour = sibling(section?.nextElementSibling) ?? sibling(section?.previousElementSibling);
+    if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount }))) return;
+    if (focusLeft(section)) neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]')?.focus();
+  };
+
+  const reasonId = `todo-sticky-delete-reason-${sticky.id}`;
   const row = (task: StickyView["open"][number]) => {
     const key = menuKeys.task(task.clientKey);
     return (
@@ -101,6 +127,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
         task={task}
         menuOpen={openMenu === key}
         onMenu={(open) => onMenu(open ? key : null)}
+        onDelete={(taskId, title, clientKey) => void removeTask(taskId, title, clientKey)}
         onToggle={onToggle}
         onRetry={retry}
         onDiscard={discard}
@@ -167,6 +194,21 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
                 >
                   {todoCopy.editSticky}
                 </Button>
+                <span className={styles.danger}>
+                  <Button
+                    data-testid="todo-sticky-delete"
+                    aria-disabled={view.waitingCount > 0}
+                    aria-describedby={view.waitingCount > 0 ? reasonId : undefined}
+                    onClick={() => void removeSticky()}
+                  >
+                    {todoCopy.deleteSticky}
+                  </Button>
+                </span>
+                {view.waitingCount > 0 ? (
+                  <p className={`${styles.reason} t-meta`} id={reasonId} data-testid="todo-sticky-delete-reason">
+                    {todoCopy.deleteBlocked(view.waitingCount)}
+                  </p>
+                ) : null}
               </ActionRow>
             </div>
           ) : null}

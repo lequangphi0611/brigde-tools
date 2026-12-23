@@ -7,3 +7,4 @@
 @media (max-width: 899px) {
   .dock { left: 0; width: calc(100% - 2 * var(--space-4)); }
 }
+.more { color: var(--ink-muted); }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { bindBoardClient, dockStore, quickAddQueue, switchOwner } from "./board-stores.ts";
-import { editSticky, renameTask } from "./board-writes.ts";
+import { deleteSticky, deleteTask, editSticky, renameTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, doneCount: 0, tasks });
@@ -113,5 +113,129 @@ describe("editSticky (146 AC-3, AC-4)", () => {
     const result = editSticky(1, { name: "Trùng", color: 1 });
     calls[0]!.answer(409, { error: "sticky_name_taken" });
     expect(await result).toEqual({ kind: "failed", code: "sticky_name_taken" });
+  });
+});
+
+const titles = (board: BoardDto | undefined) => board!.stickies.flatMap((s) => s.tasks.map((t) => t.title));
+const items = () => dockStore.snapshot().undo;
+
+describe("xoá (146 AC-5, AC-7)", () => {
+  it("dòng chỉ biến mất khi server đã xoá, rồi vào ngăn hoàn tác", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1, "A"), task(2, "B")]));
+    const result = deleteTask({ taskId: 1, title: "A" });
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/tasks/1/deleted", body: { deleted: true } });
+    expect(titles(cached())).toEqual(["A", "B"]);
+    calls[0]!.answer(200, { ok: true });
+    expect(await result).toBe(true);
+    expect(titles(cached())).toEqual(["B"]);
+    expect(items()).toEqual([{ kind: "task", id: 1, title: "A" }]);
+  });
+
+  it("bấm hai lần trong lúc gửi chỉ một request", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1)]));
+    const first = deleteTask({ taskId: 1, title: "A" });
+    expect(await deleteTask({ taskId: 1, title: "A" })).toBe(false);
+    expect(calls).toHaveLength(1);
+    calls[0]!.answer(200, { ok: true });
+    await first;
+  });
+
+  it("server lỗi: còn nguyên, có câu lỗi, không có mục hoàn tác", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1, "A")]));
+    const one = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(500, { error: "internal" });
+    expect(await one).toBe(false);
+    expect(dockStore.snapshot().boardError).toBe("Chưa xoá được “A”. Hãy thử lại.");
+    const two = deleteSticky({ stickyId: 1, name: "s", openCount: 1 });
+    calls[1]!.answer(500, { error: "internal" });
+    expect(await two).toBe(false);
+    expect(dockStore.snapshot().boardError).toBe("Chưa xoá được sticky “s”. Hãy thử lại.");
+    expect(titles(cached())).toEqual(["A"]);
+    expect(items()).toEqual([]);
+  });
+
+  it.each([
+    ["việc không còn trên bảng đọc lại: coi là đã xoá", [sticky(1, "s")], true],
+    ["việc còn: báo lỗi", [sticky(1, "s", [task(1, "A")])], false],
+  ])("mất câu trả lời, %s", async (_label, reread, removed) => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const result = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, { stickies: reread });
+    expect(await result).toBe(removed);
+    expect(items()).toHaveLength(removed ? 1 : 0);
+  });
+
+  it("mất câu trả lời và không đọc được bảng: báo lỗi", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const result = deleteSticky({ stickyId: 1, name: "s", openCount: 1 });
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.drop();
+    expect(await result).toBe(false);
+    expect(items()).toEqual([]);
+  });
+
+  it("việc đã bị xoá ở nơi khác: bỏ dòng, báo, không có mục hoàn tác", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1, "A")]));
+    const result = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe(true);
+    expect(titles(cached())).toEqual([]);
+    expect(items()).toEqual([]);
+    expect(dockStore.snapshot().boardError).toBe("Việc này không còn trên bảng.");
+  });
+});
+
+describe("hoàn tác (146 AC-5, AC-7)", () => {
+  it("lùi mục mới nhất trước; xong thì bỏ mục, xin focus, tải lại", async () => {
+    const { calls, invalidate } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    dockStore.deleted({ kind: "sticky", id: 7, name: "S", openCount: 0 });
+    const result = undoDelete();
+    void undoDelete();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/stickies/7/deleted", body: { deleted: false } });
+    calls[0]!.answer(200, { ok: true });
+    await result;
+    expect(items()).toEqual([{ kind: "task", id: 1, title: "A" }]);
+    expect(dockStore.snapshot().focus).toEqual({ kind: "sticky", id: 7 });
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it.each([
+    [409, "sticky_name_taken", "Đã có sticky “S”. Đổi tên sticky đó rồi hoàn tác lại."],
+    [409, "sticky_limit", "Đã đủ 20 sticky. Xoá bớt một sticky rồi hoàn tác lại."],
+    [409, "sticky_deleted", "Sticky chứa việc này đã bị xoá nên chưa lấy lại được việc."],
+    [500, "internal", "Chưa hoàn tác được. Hãy thử lại."],
+  ])("%i %s: mục ở lại với câu lỗi", async (status, code, message) => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "sticky", id: 7, name: "S", openCount: 0 });
+    const result = undoDelete();
+    calls[0]!.answer(status, { error: code });
+    await result;
+    expect(items()).toHaveLength(1);
+    expect(dockStore.snapshot().undoError).toBe(message);
+  });
+
+  it("mất câu trả lời nhưng đọc lại thấy việc: coi là xong", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    const result = undoDelete();
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, { stickies: [sticky(1, "s", [task(1, "A")])] });
+    await result;
+    expect(items()).toEqual([]);
+  });
+
+  it("đăng xuất thì mất ngăn hoàn tác", () => {
+    setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    switchOwner("mai");
+    expect(items()).toHaveLength(1);
+    notifySignOut();
+    expect(items()).toEqual([]);
   });
 });

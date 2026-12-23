@@ -77,5 +77,10 @@ export const putTaskDone = (taskId: number, done: boolean): Promise<WriteResult<
 
 export const patchTask = (taskId: number, title: string): Promise<WriteResult<TaskDto>> => write("PATCH", `/api/todo/tasks/${taskId}`, { title });
 
+export const putTaskDeleted = (taskId: number, deleted: boolean): Promise<WriteResult<unknown>> => write("PUT", `/api/todo/tasks/${taskId}/deleted`, { deleted });
+
+export const putStickyDeleted = (stickyId: number, deleted: boolean): Promise<WriteResult<unknown>> =>
+  write("PUT", `/api/todo/stickies/${stickyId}/deleted`, { deleted });
+
 export const patchSticky = (stickyId: number, body: { readonly name: string; readonly color: number }): Promise<WriteResult<StickyDto>> =>
   write("PATCH", `/api/todo/stickies/${stickyId}`, body);

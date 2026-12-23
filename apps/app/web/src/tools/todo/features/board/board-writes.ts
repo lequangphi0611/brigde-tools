@@ -1,9 +1,12 @@
-import { patchSticky, patchTask } from "./api.ts";
-import { withStickyEdit, withTitle } from "./board-logic.ts";
+import { loadWithTimeout } from "../../../../shared/api/polled.ts";
+import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putTaskDeleted, type BoardDto, type WriteResult } from "./api.ts";
+import { withoutSticky, withoutTask, withStickyEdit, withTitle } from "./board-logic.ts";
 import { dockStore, patchCached, reloadBoard, taskGone } from "./board-stores.ts";
+import { todoCopy } from "./copy.ts";
+import type { Deleted } from "./dock-store.ts";
 
 /**
- * Các lệnh sửa của bảng việc (146). Không hiện gì trước khi server trả lời; xong thì vá cache rồi tải lại. Đổi người giữa chừng thì bỏ
+ * Các lệnh sửa, xoá, hoàn tác của bảng việc (146). Không hiện gì trước khi server trả lời; xong thì vá cache rồi tải lại. Đổi người giữa chừng thì bỏ
  * kết quả (`dropped`). Kết quả lỗi hay chưa rõ luôn tải lại bảng trước khi người dùng thao tác tiếp.
  */
 
@@ -46,4 +49,103 @@ export async function editSticky(stickyId: number, body: { readonly name: string
   }
   reloadBoard();
   return { kind: "failed", code: res.kind === "http" ? res.code : "" };
+}
+
+const hasTask = (board: BoardDto, taskId: number): boolean => board.stickies.some((s) => s.tasks.some((t) => t.id === taskId));
+const hasSticky = (board: BoardDto, stickyId: number): boolean => board.stickies.some((s) => s.id === stickyId);
+const onBoard = (board: BoardDto, item: Deleted): boolean => (item.kind === "task" ? hasTask(board, item.id) : hasSticky(board, item.id));
+
+/** Đọc lại bảng sau kết quả chưa rõ, không ghi vào cache; `null` = không đọc được. */
+async function reread(): Promise<BoardDto | null> {
+  const result = await loadWithTimeout(fetchBoard, new AbortController().signal);
+  return result.kind === "ok" ? result.data : null;
+}
+
+/** Khoá của lệnh xoá đang gửi: bấm lần nữa thì bỏ qua. */
+const deleting = new Set<string>();
+
+/**
+ * Xoá mềm. Trả `true` khi thứ đó không còn trên bảng nữa. Mất câu trả lời mà đọc lại bảng không còn thấy thì coi là đã xoá, vẫn cho
+ * hoàn tác.
+ */
+async function remove(
+  item: Deleted,
+  send: () => Promise<WriteResult<unknown>>,
+  failed: string,
+  drop: () => Promise<void>,
+): Promise<boolean> {
+  const key = `${item.kind}:${item.id}`;
+  if (deleting.has(key)) return false;
+  deleting.add(key);
+  try {
+    const changed = session();
+    dockStore.report(null);
+    const res = await send();
+    if (changed()) return false;
+    if (res.kind === "http" && res.status === 404) {
+      // Đã bị xoá ở nơi khác: việc thì báo cho biết, sticky thì chỉ cần biến mất; không có mục hoàn tác cho lần xoá không phải của mình.
+      if (item.kind === "task") await taskGone(item.id);
+      else await drop();
+      reloadBoard();
+      return true;
+    }
+    let done = res.kind === "ok";
+    if (res.kind === "unclear") {
+      const board = await reread();
+      if (changed()) return false;
+      done = board !== null && !onBoard(board, item);
+    }
+    if (done) {
+      await drop();
+      dockStore.deleted(item);
+    } else dockStore.report(failed);
+    reloadBoard();
+    return done;
+  } finally {
+    deleting.delete(key);
+  }
+}
+
+export const deleteTask = ({ taskId, title }: { readonly taskId: number; readonly title: string }): Promise<boolean> =>
+  remove({ kind: "task", id: taskId, title }, () => putTaskDeleted(taskId, true), todoCopy.deleteTaskFailed(title), () =>
+    patchCached((board) => withoutTask(board, taskId)),
+  );
+
+export const deleteSticky = ({ stickyId, name, openCount }: { readonly stickyId: number; readonly name: string; readonly openCount: number }): Promise<boolean> =>
+  remove({ kind: "sticky", id: stickyId, name, openCount }, () => putStickyDeleted(stickyId, true), todoCopy.deleteStickyFailed(name), () =>
+    patchCached((board) => withoutSticky(board, stickyId)),
+  );
+
+function undoMessage(item: Deleted, code: string): string {
+  if (code === "sticky_deleted") return todoCopy.undoStickyGone;
+  if (code === "sticky_limit") return todoCopy.undoStickyLimit;
+  if (code === "sticky_name_taken" && item.kind === "sticky") return todoCopy.undoNameTaken(item.name);
+  return todoCopy.undoFailed;
+}
+
+let undoing = false;
+
+/** Lấy lại lần xoá mới nhất. Không được thì mục ở lại, kèm câu nói rõ cách gỡ. */
+export async function undoDelete(): Promise<void> {
+  const item = dockStore.snapshot().undo.at(-1);
+  if (item === undefined || undoing) return;
+  undoing = true;
+  try {
+    const changed = session();
+    const res = await (item.kind === "task" ? putTaskDeleted(item.id, false) : putStickyDeleted(item.id, false));
+    if (changed()) return;
+    let done = res.kind === "ok";
+    if (res.kind === "unclear") {
+      const board = await reread();
+      if (changed()) return;
+      done = board !== null && onBoard(board, item);
+    }
+    if (done) {
+      dockStore.remove(item);
+      dockStore.requestFocus({ kind: item.kind, id: item.id });
+    } else dockStore.undoFailed(undoMessage(item, res.kind === "http" ? res.code : ""));
+    reloadBoard();
+  } finally {
+    undoing = false;
+  }
 }
