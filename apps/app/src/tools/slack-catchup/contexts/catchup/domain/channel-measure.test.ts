@@ -27,6 +27,11 @@ describe("số đo một channel (145 AC-10)", () => {
     expect(r.latestReplyMissing).toBe(0);
   });
 
+  it("thread cũ có trả lời mới nhất sau ngày to vẫn tính (có thể còn trả lời trong khoảng)", () => {
+    const r = classifyHistory([msg(start - DAY, { replyCount: 3, latestReply: ts(start + 9 * DAY) })], window);
+    expect(r.oldThreads).toEqual([ts(start - DAY)]);
+  });
+
   it("thiếu latest_reply được đếm riêng, không coi là thread cũ có trả lời mới", () => {
     const r = classifyHistory([msg(start - DAY, { replyCount: 1 }), msg(start + 5, { replyCount: 2 })], window);
     expect(r.latestReplyMissing).toBe(2);

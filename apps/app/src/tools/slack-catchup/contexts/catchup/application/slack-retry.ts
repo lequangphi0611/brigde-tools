@@ -65,6 +65,8 @@ export class SlackCallBudget {
       const r = await send();
       if (r.ok) return { kind: "ok", value: r.value };
       if (this.deps.signal.aborted) return { kind: "stopped", reason: "aborted" };
+      // Request bị cắt vì chạm hạn tổng (timeout của lời gọi = thời gian còn lại): là hết hạn, không phải Slack chậm.
+      if (r.failure.kind === "unreachable" && r.failure.reason === "timeout" && this.stopReason() === "deadline") return { kind: "stopped", reason: "deadline" };
       if (r.failure.kind !== "rate_limited") return { kind: "failed", failure: r.failure };
       this.stats.rateLimited++;
       const sec = Math.min(r.failure.retryAfterSec ?? RATE_LIMIT_DEFAULT_SEC, RATE_LIMIT_MAX_SEC);

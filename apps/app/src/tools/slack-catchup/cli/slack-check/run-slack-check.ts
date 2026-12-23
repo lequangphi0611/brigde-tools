@@ -114,11 +114,13 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
 
   const reader = new SlackChannelReader(gateway, budget);
   let failed = 0;
+  let notRead = 0;
   let stoppedAt: number | null = null;
   for (const [i, channel] of sel.entries()) {
     const label = `ch${i + 1}`;
     if (stoppedAt !== null) {
       o.stdout.write(line("CHANNEL", label, "status=not_read"));
+      notRead++;
       continue;
     }
     const r = await measureChannel(reader, token, channel, args.window, args.maxThreads, o.now);
@@ -130,8 +132,8 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
   const s = budget.stats;
   o.stdout.write(line("RATE", `rateLimited=${s.rateLimited}`, `maxRetryAfterSec=${s.maxRetryAfterSec}`, `waitedMs=${s.waitedMs}`));
   const ms = Math.round(o.now() - started);
-  if (failed > 0) {
-    o.stdout.write(line("PARTIAL", `channels=${sel.length}`, `failed=${failed}`, `calls=${s.calls}`, `ms=${ms}`));
+  if (failed > 0 || notRead > 0) {
+    o.stdout.write(line("PARTIAL", `channels=${sel.length}`, `failed=${failed}`, `notRead=${notRead}`, `calls=${s.calls}`, `ms=${ms}`));
     return 1;
   }
   o.stdout.write(line("OK", `channels=${sel.length}`, `calls=${s.calls}`, `ms=${ms}`));
@@ -141,6 +143,7 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
 async function reach(o: RunSlackCheckOptions, gateway: SlackGateway): Promise<number> {
   const started = o.now();
   const r = await gateway.probe({ timeoutMs: SLACK_CALL_TIMEOUT_MS, signal: o.signal });
+  if (o.signal.aborted) return aborted(o);
   const ms = Math.round(o.now() - started);
   if (r.ok) {
     o.stdout.write(line("REACH OK", `ms=${ms}`, envPart(o.env)));

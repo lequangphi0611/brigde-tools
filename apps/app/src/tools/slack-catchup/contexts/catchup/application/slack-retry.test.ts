@@ -59,6 +59,17 @@ describe("giới hạn tần suất và trần thời gian (145 AC-11, AC-11b)",
     expect(sent).toBe(1);
   });
 
+  it("request bị cắt vì chạm hạn tổng thì là deadline, không phải lỗi mạng", async () => {
+    const { budget, advance } = setup(10_000);
+    const r = await budget.call(async (): Promise<SlackResult<number>> => {
+      advance(10_000);
+      return { ok: false, failure: { kind: "unreachable", reason: "timeout" } };
+    });
+    expect(r).toEqual({ kind: "stopped", reason: "deadline" });
+    const { budget: b2 } = setup();
+    expect(await b2.call(async (): Promise<SlackResult<number>> => ({ ok: false, failure: { kind: "unreachable", reason: "timeout" } }))).toEqual({ kind: "failed", failure: { kind: "unreachable", reason: "timeout" } });
+  });
+
   it("lỗi khác không gọi lại", async () => {
     const { budget } = setup();
     expect(await budget.call(async (): Promise<SlackResult<number>> => ({ ok: false, failure: { kind: "slack_error", code: "missing_scope" } }))).toEqual({ kind: "failed", failure: { kind: "slack_error", code: "missing_scope" } });

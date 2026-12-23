@@ -16,7 +16,7 @@ export interface HistoryClassification {
   readonly messagesInRange: number;
   /** `ts` của tin gốc trong khoảng ngày có trả lời. */
   readonly threadsInRange: readonly string[];
-  /** `ts` của tin gốc trước khoảng ngày mà trả lời mới nhất nằm từ đầu khoảng ngày trở đi (thread cũ có trả lời mới). */
+  /** `ts` của tin gốc trước khoảng ngày mà trả lời mới nhất nằm từ đầu khoảng ngày trở đi, kể cả sau ngày `to` (thread cũ có trả lời mới). */
   readonly oldThreads: readonly string[];
   /** Số ngày phải đọc lùi để bắt hết `oldThreads` (làm tròn lên), 0 nếu không có. */
   readonly lookbackNeededDays: number;

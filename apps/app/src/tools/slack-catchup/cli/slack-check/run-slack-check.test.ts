@@ -71,13 +71,13 @@ interface Run {
   stdin: ReturnType<typeof tty>;
 }
 
-async function run(argv: string[], opts: { ws?: FakeSlackWorkspace; answers?: string[]; isTTY?: boolean; env?: Record<string, string>; gateway?: SlackGateway; prepare?: (f: FakeSlackGateway) => void; clockStep?: number; signal?: AbortSignal } = {}): Promise<Run> {
+async function run(argv: string[], opts: { ws?: FakeSlackWorkspace; answers?: string[]; isTTY?: boolean; env?: Record<string, string>; gateway?: SlackGateway; prepare?: (f: FakeSlackGateway) => void; clockStep?: number; signal?: AbortSignal; clock?: { t: number } } = {}): Promise<Run> {
   const fake = new FakeSlackGateway(opts.ws ?? workspace());
   opts.prepare?.(fake);
   const stdin = tty(opts.answers ?? [`${DOMAIN}\r`, `${TOKEN}\r`], opts.isTTY ?? true);
   let out = "";
   let err = "";
-  let clock = 0;
+  const clock = opts.clock ?? { t: 0 };
   const o: RunSlackCheckOptions = {
     argv,
     env: opts.env ?? {},
@@ -85,8 +85,8 @@ async function run(argv: string[], opts: { ws?: FakeSlackWorkspace; answers?: st
     stdout: { write: (c) => void (out += c) },
     stderr: { write: (c) => void (err += c) },
     createGateway: () => opts.gateway ?? fake,
-    wait: async (ms) => void (clock += ms),
-    now: () => (clock += opts.clockStep ?? 1),
+    wait: async (ms) => void (clock.t += ms),
+    now: () => (clock.t += opts.clockStep ?? 1),
     signal: opts.signal ?? new AbortController().signal,
   };
   const code = await runSlackCheckSafely(o);
@@ -230,16 +230,36 @@ describe("slack-check đo (145 AC-10, AC-11, AC-11b)", () => {
     expect(ls[3]).toMatch(/^slack-check CHANNEL ch1 status=rate_limited rate_limited retryAfterSec=1 historyCalls=4 repliesCalls=0 ms=\d+$/);
     expect(ls[4]).toMatch(/^slack-check CHANNEL ch2 status=ok /);
     expect(ls[5]).toBe("slack-check RATE rateLimited=4 maxRetryAfterSec=1 waitedMs=3003");
-    expect(ls[6]).toMatch(/^slack-check PARTIAL channels=2 failed=1 calls=\d+ ms=\d+$/);
+    expect(ls[6]).toMatch(/^slack-check PARTIAL channels=2 failed=1 notRead=0 calls=\d+ ms=\d+$/);
   });
 
-  it("hết thời gian tổng: channel dở deadline, channel sau not_read, PARTIAL", async () => {
-    const r = await run([...MEASURE, "--max-minutes", "1"], { clockStep: 7_000 });
+  it("hết thời gian tổng giữa request: channel dở deadline, channel sau not_read, PARTIAL", async () => {
+    const clock = { t: 0 };
+    const fake = new FakeSlackGateway(workspace());
+    const gw: SlackGateway = {
+      probe: (o) => fake.probe(o),
+      authTest: (t, o) => fake.authTest(t, o),
+      listMyChannels: (t, c, o) => fake.listMyChannels(t, c, o),
+      history: async () => {
+        clock.t += 61_000;
+        return { ok: false, failure: { kind: "unreachable", reason: "timeout" } };
+      },
+      replies: (t, q, o) => fake.replies(t, q, o),
+    };
+    const r = await run([...MEASURE, "--max-minutes", "1"], { gateway: gw, clock });
     expect(r.code).toBe(1);
     const ls = lines(r.out);
-    expect(ls.some((l) => /CHANNEL ch\d status=deadline/.test(l))).toBe(true);
-    expect(ls.at(-1)).toMatch(/^slack-check (PARTIAL|FAIL)/);
+    expect(ls[3]).toMatch(/^slack-check CHANNEL ch1 status=deadline historyCalls=1 repliesCalls=0 ms=\d+$/);
+    expect(ls[4]).toBe("slack-check CHANNEL ch2 status=not_read");
+    expect(ls[6]).toMatch(/^slack-check PARTIAL channels=2 failed=1 notRead=1 calls=\d+ ms=\d+$/);
     expectNoMarkers(r);
+  });
+
+  it("Ctrl+C khi --reach: ABORTED, exit 130", async () => {
+    const controller = new AbortController();
+    const gw = { probe: async () => (controller.abort(), { ok: false, failure: { kind: "unreachable", reason: "timeout" } }) } as unknown as SlackGateway;
+    const r = await run(["--reach"], { gateway: gw, signal: controller.signal, isTTY: false });
+    expect([r.code, lines(r.out)]).toEqual([130, ["slack-check ABORTED"]]);
   });
 
   it("Ctrl+C giữa chừng: ABORTED, exit 130, không gửi thêm request", async () => {

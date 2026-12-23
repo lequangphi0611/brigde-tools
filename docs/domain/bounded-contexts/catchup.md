@@ -16,7 +16,7 @@
 | Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Host phải đúng `<domain>.slack.com`; lệch chỉ báo dạng host |
 | Chọn channel | `selectChannels`, `MAX_SELECTED_CHANNELS` (5) | ID phải có trong danh sách channel của token |
 | Cửa sổ đọc | `VnDateWindow`, `vnDateWindow` | Khoảng ngày giờ VN (≤ 60 ngày) + số ngày đọc lùi (0–90) |
-| Thread cũ có trả lời mới | `classifyHistory().oldThreads` | Tin gốc trước khoảng ngày có `latest_reply` trong khoảng |
+| Thread cũ có trả lời mới | `classifyHistory().oldThreads` | Tin gốc trước khoảng ngày có `latest_reply` từ đầu khoảng ngày trở đi |
 
 ## Port
 - `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`.

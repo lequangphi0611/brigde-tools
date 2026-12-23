@@ -14,7 +14,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 ## Thứ tự
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 145b lệnh đo Slack | duet | đang làm | |
+| 1 | 145b lệnh đo Slack | duet | ✅ (CI chờ) | xem log |
 | 2 | 146b tóm từng channel, khoá gateway | duet | chờ | |
 | 3 | 147b gộp memo, lệnh chấm thử | duet | chờ | |
 | 4 | **User chạy 145b, 147b trên máy công ty** (điểm dừng 1, 2) | user | chờ | |
@@ -35,13 +35,14 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng.
 
 ## Hẹn kế
-Không hẹn giờ. Mục kế: 145b, phiên Claude duet, `/campaign resume slack-catchup`.
+Không hẹn giờ. Mục kế: 146b, phiên Claude duet (coordinator mở thread mới cho từng story, user chốt 2026-12-23).
 
 ## Cần user xác nhận cuối chiến dịch
 - Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
 - 146b, 147b làm luôn, không chờ số đo 145b; số đo xấu thì hai mục này có thể bỏ.
 - Ngưỡng đạt G1–G3 trong vision đang tạm dùng.
 - Làm trước Đợt 2 (136–139) và Đợt 3 (140–142).
+- 145b: một context `catchup` cho cả kết nối Slack và tạo memo; scope thừa (kể cả scope nền) thì dừng; ADR-0061 giữ Proposed tới khi user duyệt.
 
 ## Việc user phải làm tay
 - Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.

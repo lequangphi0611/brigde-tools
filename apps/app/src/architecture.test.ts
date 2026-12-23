@@ -792,7 +792,7 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)",
   });
 
   it("L19 địa chỉ API của Slack (code không phải test hay đồ test trong testing/, toàn src/) chỉ có ở lớp vận chuyển", () => {
-    const holders = codeFiles.map(rel).filter((p) => !isTest(p) && !p.includes("/testing/") && /slack\.com\/api|SLACK_API_ORIGIN\s*=/.test(read(p)));
+    const holders = codeFiles.map(rel).filter((p) => !isTest(p) && !(inDir(p, TOOL) && p.includes("/testing/")) && /slack\.com\/api|SLACK_API_ORIGIN\s*=/.test(read(p)));
     expect(holders).toEqual([TRANSPORT]);
   });
 

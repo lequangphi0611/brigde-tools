@@ -49,7 +49,7 @@ pnpm -s slack-check --from 2026-11-03 --to 2026-11-09 --channel C0123ABCD --chan
 | `CHANNEL ch<n> status=ok messages=… threads=… replies=… oldThreads=… lookbackNeededDays=… latestReplyMissing=… threadsSkipped=… historyCalls=… repliesCalls=… maxPerCall=… limitRequested=… lookbackDays=… ms=…` | Số đo một channel (điểm dừng 1). `lookbackNeededDays` bằng `lookbackDays` thì có thể còn thread cũ hơn: chạy lại với `--lookback` lớn hơn |
 | `CHANNEL ch<n> status=<rate_limited\|failed\|deadline\|not_read> …` | Channel không đo xong; dòng có mã lỗi của Slack nếu có |
 | `RATE rateLimited=… maxRetryAfterSec=… waitedMs=…` | Bị giới hạn tần suất bao nhiêu lần, chờ bao lâu (`maxRetryAfterSec` gần 60 là dấu hiệu mức 1 lần gọi/phút) |
-| `OK …` / `PARTIAL …` / `FAIL <bước> …` / `ABORTED` | Kết quả cả lệnh |
+| `OK …` / `PARTIAL … failed=… notRead=…` / `FAIL <bước> …` / `ABORTED` | Kết quả cả lệnh; `notRead` là channel chưa đọc vì hết `--max-minutes` |
 
 **Chạy `--reach` trong Task Scheduler** (chưa chạy thử trên Windows; chạy trong PowerShell, ở thư mục bản cài, cùng tài khoản chạy app):
 
