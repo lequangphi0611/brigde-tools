@@ -1,0 +1,96 @@
+import type { Context } from "hono";
+import { z } from "zod";
+import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
+import type { AddSticky } from "../contexts/task-board/application/add-sticky.ts";
+import type { AddTask } from "../contexts/task-board/application/add-task.ts";
+import type { BoardSticky } from "../contexts/task-board/application/board-views.ts";
+import type { GetBoard } from "../contexts/task-board/application/get-board.ts";
+import type { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
+import type { TodoTask } from "../contexts/task-board/domain/todo-task.ts";
+
+/** Id của tool trong metadata route, danh mục tool và tiền tố URL (145, ADR-0028). */
+export const TODO_TOOL = "todo";
+/** Chủ đề đẩy (ADR-0037) của bảng việc; route `self` 2xx của tool tự phát tới các kết nối của chính người gọi. */
+export const TODO_BOARD_TOPIC = "todo.board";
+/** Trần byte thân mọi route ghi: tên 200 ký tự viết bằng escape JSON vẫn lọt. */
+export const MAX_TODO_BODY_BYTES = 4 * 1024;
+
+export interface TodoApiDeps {
+  readonly getBoard: GetBoard;
+  readonly addSticky: AddSticky;
+  readonly addTask: AddTask;
+  readonly setTaskDone: SetTaskDone;
+  readonly log: (line: string) => void;
+  readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
+}
+
+/** Thân strict: trường thừa (`userId`…) → `invalid_input`. Luật của tên và màu do domain kiểm. */
+const stickyBodySchema = z.object({ name: z.string(), color: z.number(), clientKey: z.string() }).strict();
+const taskBodySchema = z.object({ title: z.string(), clientKey: z.string() }).strict();
+const doneBodySchema = z.object({ done: z.boolean() }).strict();
+
+const ERROR_STATUS = {
+  invalid_input: 400,
+  invalid_name: 400,
+  invalid_color: 400,
+  invalid_title: 400,
+  sticky_not_found: 404,
+  task_not_found: 404,
+  sticky_name_taken: 409,
+  sticky_limit: 409,
+  task_limit: 409,
+} as const;
+
+const taskDtoOf = ({ id, title, clientKey, createdAt, doneAt }: TodoTask) => ({ id, title, clientKey, createdAt, doneAt });
+const stickyDtoOf = ({ id, name, color, tasks }: BoardSticky) => ({ id, name, color, tasks: tasks.map(taskDtoOf) });
+
+/** `:id` không phải số nguyên dương → `0`, không trùng hàng nào: trả cùng 404 với id không tồn tại. */
+const idOf = (c: Context): number => {
+  const raw = c.req.param("id") ?? "";
+  return /^[1-9][0-9]{0,14}$/.test(raw) ? Number(raw) : 0;
+};
+
+/**
+ * Route của Todo (145). `actorOf(c)`: userId của người dùng hiện tại; không route nào nhận userId từ request.
+ * Tên sticky và tên việc không vào log: lỗi bất ngờ chỉ log tên thao tác + mã SQLite (không chuyển cho handler lỗi mặc định, vốn in cả lỗi).
+ */
+export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: Context) => number): void {
+  const base = `/api/${TODO_TOOL}`;
+  const tool = TODO_TOOL;
+  const write = { tool, access: "self", maxBodyBytes: MAX_TODO_BODY_BYTES } as const;
+
+  const handle = (op: string, run: (c: Context) => Response | Promise<Response>) => async (c: Context): Promise<Response> => {
+    c.header("Cache-Control", "no-store");
+    try {
+      return await run(c);
+    } catch (e) {
+      const code = deps.classifyStorageError(e)?.sqliteCode;
+      deps.log(`[todo] FAIL op=${op}${code === undefined ? "" : ` sqliteCode=${code}`}`);
+      return c.json({ error: "internal" }, 500);
+    }
+  };
+  const fail = (c: Context, error: keyof typeof ERROR_STATUS): Response => c.json({ error }, ERROR_STATUS[error]);
+
+  api.route("GET", `${base}/board`, { tool, access: "read" }, handle("board", (c) => c.json({ stickies: deps.getBoard.get(actorOf(c)).stickies.map(stickyDtoOf) })));
+
+  api.route("POST", `${base}/stickies`, write, handle("add-sticky", async (c) => {
+    const body = stickyBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.addSticky.add(actorOf(c), body.data);
+    return out.ok ? c.json(stickyDtoOf(out.sticky)) : fail(c, out.error);
+  }));
+
+  api.route("POST", `${base}/stickies/:id/tasks`, write, handle("add-task", async (c) => {
+    const body = taskBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.addTask.add(actorOf(c), idOf(c), body.data);
+    return out.ok ? c.json(taskDtoOf(out.task)) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/tasks/:id/done`, write, handle("set-done", async (c) => {
+    const body = doneBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.setTaskDone.set(actorOf(c), idOf(c), body.data.done);
+    return out.ok ? c.json(taskDtoOf(out.task)) : fail(c, out.error);
+  }));
+}

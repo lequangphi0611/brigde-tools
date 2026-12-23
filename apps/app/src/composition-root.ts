@@ -80,6 +80,12 @@ import { IssueSubIssuesQuery } from "./tools/translator/queries/issue-sub-issues
 import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
+import { AddSticky } from "./tools/todo/contexts/task-board/application/add-sticky.ts";
+import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.ts";
+import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
+import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
+import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
+import { TODO_BOARD_TOPIC, TODO_TOOL, type TodoApiDeps } from "./tools/todo/http/todo-api.ts";
 import { WORKLOG_ASSISTANT_TOOL, type WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
 import type { JiraGateway } from "./tools/worklog-assistant/shared/ports/jira-gateway.port.ts";
 import { GetJiraSetup, SetJiraBaseUrl } from "./tools/worklog-assistant/contexts/worklog/application/jira-setup.ts";
@@ -340,6 +346,8 @@ export interface Deps extends TranslatorApiDeps {
   accountAiKey: AccountAiKeyApiDeps;
   /** Worklog Assistant (088): địa chỉ Jira và Kiểm tra máy chủ Jira (`/api/worklog-assistant/*`). */
   worklogAssistant: WorklogAssistantApiDeps;
+  /** 145: use case của Todo (context Task Board). */
+  todo: TodoApiDeps;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
@@ -435,6 +443,8 @@ export function createPushHub(options: PushHubOptions = {}): PushHub {
     { topic: SESSION_TOPIC, audience: { kind: "target" } },
     // 092 (D-7): nhắc log work (badge, banner, giờ nhắc); bản đếm ngày thiếu phát có đích theo người, route `self` của tool tự phát.
     { topic: WORKLOG_REMINDER_TOPIC, audience: { kind: "tool", tool: "worklog-assistant" } },
+    // 145: bảng việc riêng: route `self` phát có đích tới đúng người ghi.
+    { topic: TODO_BOARD_TOPIC, audience: { kind: "toolTarget", tool: TODO_TOOL } },
   ]);
   return hub;
 }
@@ -743,6 +753,18 @@ export interface SecretKernel {
 
 function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
   return { masterKeys, cipher: new AesGcmSecretCipher(masterKeys) };
+}
+
+function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): TodoApiDeps {
+  const deps = { repository: new SqliteTaskBoardRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
+  return {
+    getBoard: new GetBoard(deps),
+    addSticky: new AddSticky(deps),
+    addTask: new AddTask(deps),
+    setTaskDone: new SetTaskDone(deps),
+    log: w.log,
+    classifyStorageError: classifyStorageFailure,
+  };
 }
 
 /**
@@ -1521,6 +1543,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       aiSettings: aiSecrets.api,
       accountAiKey: aiSecrets.account,
       worklogAssistant: worklog.api,
+      todo: wireTodo({ storage, unitOfWork, clock, log: () => {} }),
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
@@ -1685,6 +1708,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     aiSettings: aiSecrets.api,
     accountAiKey: aiSecrets.account,
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
+    todo: wireTodo({ storage, unitOfWork, clock, log }),
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,

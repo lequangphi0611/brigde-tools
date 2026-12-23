@@ -280,6 +280,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(GRANTABLE_TOOLS).toEqual([
       { id: "translator", scope: "project" },
       { id: "worklog-assistant", scope: "none" },
+      { id: "todo", scope: "none" },
     ]);
     expect(KNOWN_TOOLS).toContain("worklog-assistant");
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
@@ -410,6 +411,10 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/worklog-assistant/drafts/:date", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/log-batch/preview", "worklog-assistant", "read", ""],
       ["POST", "/api/worklog-assistant/log-batch", "worklog-assistant", "self", ""],
+      ["GET", "/api/todo/board", "todo", "read", ""],
+      ["POST", "/api/todo/stickies", "todo", "self", ""],
+      ["POST", "/api/todo/stickies/:id/tasks", "todo", "self", ""],
+      ["PUT", "/api/todo/tasks/:id/done", "todo", "self", ""],
     ]);
   });
 
