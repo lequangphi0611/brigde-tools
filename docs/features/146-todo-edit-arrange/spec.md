@@ -517,3 +517,4 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b, sau khi user đồng �
 | GATE 2 | 2026-12-23 | User duyệt design, tách a/b và mọi đề xuất trong bảng. Kế: khoá e2e lát a |
 | 3 E2e lát a | 2026-12-23 | 37 test ở `e2e/specs/146a-todo-edit-delete.spec.ts`. Orchestrator tự chạy lại: 37 đỏ, đều vì chưa có nút, ô sửa hoặc route. **GATE 3 chờ user duyệt, chưa khoá** (lock check và e2e trên CI đỏ tới khi khoá và làm xong) |
 | Làm rõ AC | 2026-12-23 | Orchestrator: (1) việc bị xoá cùng sticky mà tab 1 đọc lại được bảng thì dòng nằm ở dải mồ côi (AC-9); đã biết việc từng được lưu thì dòng đó thêm câu "Việc này đã được lưu rồi bị xoá." (2) Xoá dòng cuối: focus về ⋯ của dòng trước, không còn dòng nào thì ô ghi nhanh. Cả hai kiểm bằng unit hoặc tay, chưa khoá e2e |
+| GATE 3 lát a | 2026-12-23 | User duyệt 37 test ("Duyệt, khoá e2e rồi code 146a đi"). Đã khoá, chỉ thêm file 146a |
