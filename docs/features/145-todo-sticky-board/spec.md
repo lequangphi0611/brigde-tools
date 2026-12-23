@@ -1,6 +1,6 @@
 # 145 — Khung tool Todo và bảng sticky đầu tiên
 
-- Trạng thái: approved (orchestrator duyệt theo quyền uỷ spec+review, 2026-12-22; câu hỏi mở trình user ở GATE design)
+- Trạng thái: approved (orchestrator duyệt theo quyền uỷ spec+review, 2026-12-22; user chốt 4 câu hỏi mở 2026-12-23)
 - Tool: todo
 - Context: **Task Board** (`tools/todo/contexts/task-board` dưới `apps/app/src`, mới) + shell (registry web, danh mục tool backend). Không đổi Identity & Access, translator, worklog-assistant, `packages/*`
 - Cần UI: **có** (mục UI chờ designer)
@@ -324,12 +324,12 @@ Chờ bước design. Yêu cầu cho designer:
 4. Việc mới vào cuối phần chưa xong, như viết ra giấy.
 
 ## Câu hỏi mở
-Mặc định làm theo phương án đề xuất; user xem ở GATE design.
+User đồng ý cả bốn phương án đề xuất (2026-12-23), gồm làm 146 trước 147.
 
-- [ ] **1. Gõ nhầm tên thì sao khi chưa có sửa/xoá?** Việc gõ nhầm: tick xong rồi ghi lại, còn một dòng thừa ở "Đã xong" và số việc xong dư một. Sticky gõ nhầm tên: nằm lại trên bảng, không có cách gỡ. **Đề xuất:** giữ 145 như phạm vi, coi là bản chạy thử và làm **146 trước 147**, chỉ dùng thật sau 146. *Hệ quả:* dải Hôm nay tới muộn một story. *Phương án khác:* kéo "đổi tên sticky và việc" vào 145 → vượt M, phải tách; hoặc giữ thứ tự 147 rồi 146 → chịu lỗi gõ lâu hơn một story.
-- [ ] **2. Việc đã xong nằm ở đâu?** **Đề xuất:** xuống cuối sticky, dưới chữ "Đã xong", gạch ngang; 146 thêm gập. *Hệ quả:* việc còn phải làm luôn ở trên, nhưng dòng nhảy chỗ khi tick. *Phương án khác:* giữ nguyên chỗ và gạch ngang như giấy → không nhảy, nhưng sticky rối dần.
-- [ ] **3. Bao nhiêu màu?** **Đề xuất:** 6 màu cố định, tự chọn sẵn màu ít dùng nhất. *Hệ quả:* từ sticky thứ bảy màu lặp lại, phân biệt bằng tên. *Phương án khác:* 8 màu → khó tách nhau và khó tránh đỏ, vàng, xanh lá đang mang nghĩa trạng thái.
-- [ ] **4. Có tạo sẵn sticky mẫu không?** **Đề xuất:** không, chỉ có lời dẫn và form mở sẵn. *Hệ quả:* người dùng phải gõ một tên chủ đề trước việc đầu tiên. *Phương án khác:* tạo sẵn "Việc chung" → ghi được ngay, nhưng ai không thích tên đó thì chưa đổi được cho tới 146.
+- [x] **1. Gõ nhầm tên thì sao khi chưa có sửa/xoá?** Việc gõ nhầm: tick xong rồi ghi lại, còn một dòng thừa ở "Đã xong" và số việc xong dư một. Sticky gõ nhầm tên: nằm lại trên bảng, không có cách gỡ. **Đề xuất:** giữ 145 như phạm vi, coi là bản chạy thử và làm **146 trước 147**, chỉ dùng thật sau 146. *Hệ quả:* dải Hôm nay tới muộn một story. *Phương án khác:* kéo "đổi tên sticky và việc" vào 145 → vượt M, phải tách; hoặc giữ thứ tự 147 rồi 146 → chịu lỗi gõ lâu hơn một story.
+- [x] **2. Việc đã xong nằm ở đâu?** **Đề xuất:** xuống cuối sticky, dưới chữ "Đã xong", gạch ngang; 146 thêm gập. *Hệ quả:* việc còn phải làm luôn ở trên, nhưng dòng nhảy chỗ khi tick. *Phương án khác:* giữ nguyên chỗ và gạch ngang như giấy → không nhảy, nhưng sticky rối dần.
+- [x] **3. Bao nhiêu màu?** **Đề xuất:** 6 màu cố định, tự chọn sẵn màu ít dùng nhất. *Hệ quả:* từ sticky thứ bảy màu lặp lại, phân biệt bằng tên. *Phương án khác:* 8 màu → khó tách nhau và khó tránh đỏ, vàng, xanh lá đang mang nghĩa trạng thái.
+- [x] **4. Có tạo sẵn sticky mẫu không?** **Đề xuất:** không, chỉ có lời dẫn và form mở sẵn. *Hệ quả:* người dùng phải gõ một tên chủ đề trước việc đầu tiên. *Phương án khác:* tạo sẵn "Việc chung" → ghi được ngay, nhưng ai không thích tên đó thì chưa đổi được cho tới 146.
 
 ## Cỡ
 **M, sát trần:** backend nhỏ (hai bảng, bốn route, không hệ ngoài); phần nặng là hàng chờ ghi nhanh, bố cục sticky và token. Kéo thêm sửa/xoá vào thì vượt.
@@ -362,3 +362,4 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | 1 Phân tích | 2026-12-22 | Spec draft, 20 AC, cỡ M sát trần, 4 câu hỏi mở. Rà test bằng bản sao tạm có tool `todo` giả |
 | 1b Tư vấn | 2026-12-22 | advisor (solution): khuyên giữ một story, làm hàng chờ ngay, sửa 7 điểm; quyết theo cả 7 (id không tái dùng, lỗi "chưa rõ" đối chiếu `clientKey`, đọc lại sau GET đang chạy, poll dự phòng, 401/403/404 và đổi người, tick tuần tự, `clientKey` trước giới hạn). Không cần ADR |
 | GATE 1 | 2026-12-22 | Orchestrator duyệt theo quyền uỷ. 4 câu hỏi mở theo đề xuất, trình user ở GATE 2; câu 1 (146 trước 147) đổi thứ tự chiến dịch nên chờ user quyết |
+| Câu hỏi mở | 2026-12-23 | User đồng ý cả 4 đề xuất; chiến dịch đổi thứ tự 146 trước 147. Design chưa duyệt |

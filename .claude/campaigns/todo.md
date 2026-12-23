@@ -11,8 +11,8 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | đang làm | |
-| 2 | 147 dải Hôm nay | /feature | chờ | |
-| 3 | 146 sửa, xoá, sắp xếp, dán nhiều dòng | /feature | chờ | |
+| 2 | 146 sửa, xoá, sắp xếp, dán nhiều dòng | /feature | chờ | |
+| 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150 cờ Quan trọng, hạn | /feature | chờ | |
@@ -21,7 +21,7 @@
 | 9 | Replan sau K2 | /roadmap replan todo | chờ (cần user: K2, 3 tuần) | |
 | 10 | 153 AI nhập nhanh | /feature | chờ (K2 đạt; cần user: re-lock e2e 115) | |
 
-147 đứng trước 146 vì nằm trên đường găng và trả lời thẳng "làm gì tiếp"; cả hai chỉ cần 145.
+146 đứng trước 147 (user chốt 2026-12-23): 145 chưa sửa/xoá được nên gõ nhầm là kẹt; dùng thật bắt đầu sau 146. Cả hai chỉ cần 145.
 
 ## Hẹn kế
 Không hẹn, chờ user gọi.
