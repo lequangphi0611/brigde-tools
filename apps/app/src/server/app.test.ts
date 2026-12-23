@@ -389,9 +389,11 @@ describe("023 AC-6 GET /api/backlog", () => {
       total: 1,
       rows: [{
         id: "I_E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/12", titleSource: "古い課題E", titleTranslation: null,
-        updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true,
+        updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true, status: null, assignees: [],
       }],
-      filter: { q: null },
+      filter: { q: null, statuses: [], unassigned: false, view: null },
+      statusOptions: [],
+      claimableStatuses: [],
     });
     const closed = await (await app.request("/api/backlog?project=1&state=closed")).json();
     expect(closed).toMatchObject({ state: "closed", total: 0, rows: [], counts: { open: 1, closed: 0 } });
@@ -400,7 +402,7 @@ describe("023 AC-6 GET /api/backlog", () => {
   });
 
   it("project=0, project=abc, state=xyz → 400 invalid_input", async () => {
-    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5", `q=${"a".repeat(201)}`]) {
+    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5", `q=${"a".repeat(201)}`, "assignee=ai", "view=khac", "status=", `status=${"s".repeat(101)}`]) {
       const res = await app.request(`/api/backlog?${q}`);
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_input" });

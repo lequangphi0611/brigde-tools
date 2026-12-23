@@ -271,6 +271,24 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return Number(result.changes) > 0;
   }
 
+  getClaimableStatuses(viewer: ViewerId, projectId: string): string[] {
+    const row = this.db.raw.prepare("SELECT statuses FROM claimable_status WHERE viewer_id = ? AND project_id = ?").get(viewer, projectId) as { statuses: string } | undefined;
+    return row ? (JSON.parse(row.statuses) as string[]) : [];
+  }
+
+  saveClaimableStatuses(viewer: ViewerId, projectId: string, statuses: readonly string[], at: string): void {
+    if (statuses.length === 0) {
+      this.db.raw.prepare("DELETE FROM claimable_status WHERE viewer_id = ? AND project_id = ?").run(viewer, projectId);
+      return;
+    }
+    this.db.raw
+      .prepare(
+        `INSERT INTO claimable_status (viewer_id, project_id, statuses, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (viewer_id, project_id) DO UPDATE SET statuses = excluded.statuses, updated_at = excluded.updated_at`,
+      )
+      .run(viewer, projectId, JSON.stringify(statuses), at);
+  }
+
   removeProject(id: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(at, id);
   }
@@ -447,16 +465,28 @@ export class SqliteTrackingRepository implements TrackingRepository {
   listOnBoard(projectId: string): OnBoardIssue[] {
     const rows = this.db.raw
       .prepare(
-        `SELECT i.*, pi.closed AS pi_closed, c.repo AS c_repo, c.number AS c_number, c.url AS c_url, c.title AS c_title, c.gh_updated_at AS c_updated
+        `SELECT i.*, pi.closed AS pi_closed, pi.status AS pi_status, c.repo AS c_repo, c.number AS c_number, c.url AS c_url, c.title AS c_title, c.gh_updated_at AS c_updated,
+                a.logins AS a_logins, a.total AS a_total
          FROM project_issue pi
          JOIN tracked_project p ON p.id = pi.project_id AND p.removed_at IS NULL
          JOIN issue i ON i.id = pi.issue_id
          LEFT JOIN issue_card c ON c.issue_id = i.id
+         LEFT JOIN issue_assignee_set a ON a.issue_id = i.id
          WHERE pi.project_id = ? AND pi.on_board = 1
          ORDER BY i.id`,
       )
       .all(projectId) as unknown as Array<
-      IssueRow & { pi_closed: number; c_repo: string | null; c_number: number | null; c_url: string | null; c_title: string | null; c_updated: string | null }
+      IssueRow & {
+        pi_closed: number;
+        pi_status: string | null;
+        c_repo: string | null;
+        c_number: number | null;
+        c_url: string | null;
+        c_title: string | null;
+        c_updated: string | null;
+        a_logins: string | null;
+        a_total: number | null;
+      }
     >;
     return rows.map((r) => ({
       issue: toIssue(r),
@@ -465,6 +495,8 @@ export class SqliteTrackingRepository implements TrackingRepository {
         r.c_repo !== null && r.c_number !== null && r.c_url !== null && r.c_title !== null && r.c_updated !== null
           ? { issueId: r.id, repo: r.c_repo, number: r.c_number, url: r.c_url, title: r.c_title, ghUpdatedAt: r.c_updated }
           : null,
+      status: r.pi_status,
+      assigneeSet: r.a_logins !== null && r.a_total !== null ? { logins: JSON.parse(r.a_logins) as string[], total: r.a_total } : null,
     }));
   }
 

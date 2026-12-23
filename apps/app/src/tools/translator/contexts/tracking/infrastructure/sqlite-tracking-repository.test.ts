@@ -362,6 +362,36 @@ describe("023 issue_card + listOnBoard", () => {
     expect(repo.listOnBoard(p2.id)).toEqual([]);
     expect(repo.listOnBoard("khong-co")).toEqual([]);
   });
+
+  it("134 AC-5 listOnBoard trả Status của board này và tập assignee quan sát (vắng → null)", () => {
+    for (const id of ["A", "B"]) repo.saveIssue(issue({ id }));
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true, status: "Todo" });
+    repo.saveProjectIssue({ projectId: pid, issueId: "B", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: p2.id, issueId: "A", closed: false, onBoard: true, status: "Ready" });
+    repo.saveAssigneeSet("A", { logins: ["alice"], total: 1 }, "2026-12-01T00:00:00Z");
+    expect(repo.listOnBoard(pid).map((r) => [r.issue.id, r.status, r.assigneeSet])).toEqual([
+      ["A", "Todo", { logins: ["alice"], total: 1 }],
+      ["B", null, null],
+    ]);
+    expect(repo.listOnBoard(p2.id).map((r) => [r.issue.id, r.status])).toEqual([["A", "Ready"]]);
+  });
+
+  it("134 AC-4 Status có thể nhận theo người xem và project: lưu, ghi đè, rỗng xoá hàng", () => {
+    const at = "2026-12-01T00:00:00Z";
+    expect(repo.getClaimableStatuses("user:1", pid)).toEqual([]);
+    repo.saveClaimableStatuses("user:1", pid, ["Todo", "Review"], at);
+    repo.saveClaimableStatuses("user:2", pid, ["Doing"], at);
+    repo.saveClaimableStatuses("user:1", p2.id, ["Ready"], at);
+    expect(repo.getClaimableStatuses("user:1", pid)).toEqual(["Todo", "Review"]);
+    expect(repo.getClaimableStatuses("user:2", pid)).toEqual(["Doing"]);
+    expect(repo.getClaimableStatuses("user:1", p2.id)).toEqual(["Ready"]);
+    repo.saveClaimableStatuses("user:1", pid, ["Review"], "2026-12-01T01:00:00Z");
+    expect(repo.getClaimableStatuses("user:1", pid)).toEqual(["Review"]);
+    repo.saveClaimableStatuses("user:1", pid, [], at);
+    expect(repo.getClaimableStatuses("user:1", pid)).toEqual([]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM claimable_status").get()).toEqual({ n: 2 });
+    expect(() => repo.saveClaimableStatuses("user:1", "khong-co", ["Todo"], at)).toThrow();
+  });
 });
 
 

@@ -149,6 +149,7 @@ import { PollRound } from "./tools/translator/contexts/tracking/application/poll
 import type { HarnessProjects } from "./tools/translator/test-harness/harness-projects.ts";
 import { SyncConfiguredProjects } from "./tools/translator/contexts/tracking/application/sync-configured-projects.ts";
 import { SelectViewingProject } from "./tools/translator/contexts/tracking/application/select-viewing-project.ts";
+import { SaveClaimableStatuses } from "./tools/translator/contexts/tracking/application/save-claimable-statuses.ts";
 import { AddProject, type AddProjectResult } from "./tools/translator/contexts/tracking/application/add-project.ts";
 import { InspectProject, type InspectProjectResult } from "./tools/translator/contexts/tracking/application/inspect-project.ts";
 import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
@@ -1469,6 +1470,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST, owners: memberProjectOwners });
     const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, publisher: bus, clock });
     const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
+    const saveClaimableStatusesUseCase = new SaveClaimableStatuses({ repository: trackingRepository, unitOfWork, clock });
     const queue = wireQueueControl({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
     });
@@ -1553,6 +1555,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inspectCloseRule: closeRule.inspectCloseRule,
       changeCloseRule: closeRule.changeCloseRule,
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
+      saveClaimableStatuses: (viewer, seq, statuses, scope) => saveClaimableStatusesUseCase.save(viewer, seq, statuses, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
@@ -1675,6 +1678,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 120b (D-4): quy tắc đóng mới áp ở vòng quét kế tiếp; đánh thức poller ngay khi quy tắc thật sự đổi (như thêm board).
   const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log, wake: () => scheduler.wake() });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
+  const saveClaimableStatusesUseCase = new SaveClaimableStatuses({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
   return {
     identity: wiredIdentity.api,
@@ -1753,6 +1757,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     inspectCloseRule: closeRule.inspectCloseRule,
     changeCloseRule: closeRule.changeCloseRule,
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
+    saveClaimableStatuses: (viewer, seq, statuses, scope) => saveClaimableStatusesUseCase.save(viewer, seq, statuses, scope),
     checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
     translateNow: (issueId, options) => {
       const result = translateNowUseCase.run(issueId, options); // đã commit

@@ -195,4 +195,8 @@ export interface TrackingRepository {
   saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void;
   /** 029: đổi chủ hàng lựa chọn từ `from` sang `to` (giữ `project_id`, `selected_at`) khi `from` có hàng và `to` chưa có. Trả `true` nếu đã đổi. Gọi trong transaction của bên phát event. */
   adoptViewingProject(from: ViewerId, to: ViewerId): boolean;
+  /** Chỉ đọc (134): tập Status "có thể nhận" của người xem cho project, theo thứ tự đã lưu; chưa chọn → `[]`. */
+  getClaimableStatuses(viewer: ViewerId, projectId: string): string[];
+  /** 134: ghi đè tập Status "có thể nhận" (đã chuẩn hoá) của người xem cho project; rỗng → xoá hàng. `projectId` phải có (FK). `at` ISO UTC từ `Clock`. */
+  saveClaimableStatuses(viewer: ViewerId, projectId: string, statuses: readonly string[], at: string): void;
 }

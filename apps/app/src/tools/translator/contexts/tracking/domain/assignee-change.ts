@@ -58,3 +58,21 @@ export function currentAssignees(observed: AssigneeSet | null | undefined, detai
   if (observed) return observed.logins;
   return detailed ?? [];
 }
+
+/**
+ * Người được assign đã biết (134, Backlog): tập quan sát bằng lần quét nếu có, không thì `issue.assignees` của pha chi tiết nếu là
+ * mảng, không thì `null` (không biết: issue chỉ có mốc chưa từng được quét với assignee).
+ */
+export function knownAssignees(observed: AssigneeSet | null | undefined, detailed: readonly string[] | null | undefined): readonly string[] | null {
+  if (observed) return observed.logins;
+  return detailed ?? null;
+}
+
+/**
+ * "Chưa assign ai" (134): người được assign đã biết và rỗng. Tập quan sát thì cần `total = 0` (tập bị cắt chắc chắn có người);
+ * không biết → `false` (không lọt vào lọc "Chưa assign ai" hay "Việc có thể nhận").
+ */
+export function isUnassigned(observed: AssigneeSet | null | undefined, detailed: readonly string[] | null | undefined): boolean {
+  if (observed) return observed.total === 0 && observed.logins.length === 0;
+  return detailed !== null && detailed !== undefined && detailed.length === 0;
+}
