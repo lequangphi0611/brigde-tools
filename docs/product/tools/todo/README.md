@@ -13,14 +13,15 @@ Bảng việc riêng của từng người: sticky (một chủ đề có tên v
 
 | URL | Mục sidebar | Việc làm được |
 |---|---|---|
-| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick; sửa tên việc (bấm chữ hoặc ⋯), đổi tên và màu sticky; xoá việc, xoá sticky và "Hoàn tác"; việc đã xong gập còn 3, xem được 20 gần nhất |
+| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick; sửa tên việc (bấm chữ hoặc ⋯), đổi tên và màu sticky; xoá việc, xoá sticky và "Hoàn tác"; việc đã xong gập còn 3, xem được 20 gần nhất; đổi thứ tự việc ("Lên", "Xuống") và sticky ("Lên trước", "Xuống sau"), chuyển việc sang sticky khác; dán nhiều dòng thành nhiều việc, "Thử lại tất cả"; link `http(s)` trong tên việc; dải đáy "Đã xong (n)" và "Còn việc bên dưới" khi sticky tràn |
 
 ## Context và thư mục code
 
 - Backend: `apps/app/src/tools/todo/contexts/task-board` (domain, application, infrastructure; bảng `todo_sticky`, `todo_task`), route `/api/todo/*` ở `apps/app/src/tools/todo/http/todo-api.ts`. Không hệ ngoài, không event, không route `/__test__` riêng.
 - Web: `apps/app/web/src/tools/todo` (feature `board`).
 - Xoá là xoá mềm (`deleted_at`, migration 0044): giữ id và khoá phía client, nên hoàn tác trả đúng việc cũ và lần gửi lại trễ không dựng lại thứ đã xoá. Xoá sticky chỉ đánh dấu sticky, không đánh dấu từng việc.
-- Thứ tự theo `(position, id)`; việc đã xong theo lúc xong. Bảng trả tối đa 20 việc đã xong mỗi sticky, tổng thật ở `doneCount`.
+- Thứ tự theo `(position, id)`; việc đã xong theo lúc xong. Bảng trả tối đa 20 việc đã xong mỗi sticky, tổng thật ở `doneCount`. Đổi chỗ là lệnh "đặt trước M hoặc cuối" (`PUT …/place`), mỗi lúc web chỉ gửi một lệnh.
+- Link, dán nhiều dòng và dải đáy chỉ ở web: server nhận tên nguyên văn, mỗi dòng dán là một lần ghi việc thường.
 - Đẩy: chủ đề `todo.board`, chỉ tới chính người vừa ghi (ADR-0037).
 
 ## Lệnh
@@ -29,7 +30,7 @@ Không có lệnh riêng.
 
 ## E2e
 
-`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập).
+`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập), `e2e/specs/146b-todo-arrange.spec.ts` (link, dải đáy, sắp xếp, chuyển, dán).
 
 ## Bẫy đã biết
 
@@ -41,6 +42,7 @@ Không có lệnh riêng.
 - Sticky cắt phần tràn nên hàng nút ⋯ mở tại chỗ, không dùng menu nổi (`MenuButton`).
 - Chromium mới cho `scrollIntoView` trả Promise: trong `useEffect` phải viết thân có ngoặc, nếu không React coi Promise là hàm dọn và trang sập.
 - Ô sửa không xử lý Enter, Escape khi bộ gõ đang ghép chữ.
+- Dải đáy (`bottom-strip.ts`, `use-sticky-scroll.ts`): xét tràn theo chiều cao chưa trừ dải, nếu không dải bật tắt liên tục; phần tử ngay sau vùng cuộn chỉ được là dải đáy; cuộn tới dòng cần thấy phải đợi dải hiện xong.
 - Rollback qua một bản có migration mới khôi phục DB lúc deploy: sticky và việc ghi sau đó mất (`docs/operations/README.md`, mục Rollback). App chưa có sao lưu định kỳ.
 - Enter lúc bộ gõ đang ghép chữ không được gửi; Unikey/EVKey thật chỉ kiểm được bằng tay trên Windows.
 

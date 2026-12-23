@@ -17,17 +17,19 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - `clientKey` (32 ký tự hex thường) duy nhất theo người: thêm lại cùng khoá trả về thứ đã tạo, xét trước luật trùng tên và giới hạn.
 - `id` không bao giờ dùng lại (`AUTOINCREMENT`), vì nơi khác sẽ tham chiếu bằng id.
 - Thứ tự: sticky và việc chưa xong theo `(position, id)`; việc đã xong đứng cuối, xong gần nhất trước. Thêm mới lấy `position` lớn nhất trong phạm vi (người với sticky, sticky với việc, tính cả đã xong và đã xoá) cộng 1, trong cùng transaction. Sửa, tick, bỏ tick, xoá và khôi phục không đổi `position`.
+- Đặt chỗ: lệnh nói đích ("trước M" hoặc "cuối"), gửi lại cho cùng thứ tự; đặt trước chính nó bị từ chối. Việc mốc là việc bất kỳ còn trên bảng của sticky đích, kể cả đã xong; mốc không còn ở đó thì bị từ chối (`place_changed`). Chuyển sang sticky khác là đặt chỗ ở sticky đó. Dời vị trí chạm mọi hàng của phạm vi, kể cả đã xong và đã xoá, để bỏ tick và hoàn tác về đúng chỗ.
+- Giới hạn 200 cũng xét khi chuyển một việc chưa xong sang sticky khác; đổi chỗ trong cùng sticky thì không.
 - Xoá mềm: xoá chỉ đặt `deletedAt` (giữ mốc lần đầu), khôi phục về `null`; lặp lại là không làm gì. Xoá sticky không đánh dấu từng việc; việc còn trên bảng khi cả việc và sticky của nó chưa xoá. Thứ đã xoá trả như "không tồn tại" với mọi thao tác trừ khôi phục, và không tính vào trùng tên hay giới hạn.
 - Khi sticky đã xoá: khôi phục việc trong đó bị từ chối (`sticky_deleted`); xoá một việc chưa xoá riêng trong đó trả như "không tồn tại".
 - Gửi lại `clientKey` của thứ đã xoá bị từ chối (`task_deleted`, `sticky_deleted`): không tạo mới, không dựng lại. Với việc, xét theo sticky hiện tại của nó, không theo sticky lúc gửi.
 
 ## Use case
-`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`.
+`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`.
 
 `GetBoard` trả mỗi sticky đủ việc chưa xong, tối đa 20 việc xong gần nhất, và `doneCount` là tổng việc xong còn trên bảng.
 
 ## Port
-- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043; cột `position`, `deleted_at` ở migration 0044). Không khoá ngoại sang bảng tài khoản. Phương thức đọc và ghi mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục và tìm `clientKey` có phương thức thấy chúng.
+- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043; cột `position`, `deleted_at` ở migration 0044). Không khoá ngoại sang bảng tài khoản. Phương thức đọc và ghi mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục, tìm `clientKey` và đặt chỗ (`placeTask`, `placeSticky`, dời cả hàng đã xong và đã xoá) có phương thức thấy chúng.
 
 ## Event và quan hệ
 Không phát, không nghe domain event. Không gọi hệ ngoài. Route ghi mức `self` phát chủ đề đẩy `todo.board` tới các tab của chính người đó.
@@ -35,9 +37,3 @@ Không phát, không nghe domain event. Không gọi hệ ngoài. Route ghi mứ
 ## Dữ liệu nhạy cảm
 Tên sticky và tên việc có thể chứa thông tin công ty: nằm dạng rõ trong `app.db` và bản sao lưu, không bao giờ vào log.
 
-## Nháp cho 146b (draft, chưa có trong code)
-Spec: `docs/features/146-todo-edit-arrange/spec.md`. Khi lát b xong thì gộp vào các mục trên.
-
-- **Đặt chỗ:** lệnh nói đích ("trước M" hoặc "cuối"). Chuyển sang sticky khác lấy `position` theo luật thêm mới; việc mốc được phép đã xong, không được phép đã xoá. Giới hạn 200 xét cả khi chuyển tới một sticky khác, với việc chưa xong. Dời vị trí chạm mọi hàng của phạm vi, kể cả đã xong và đã xoá, để bỏ tick và hoàn tác về đúng chỗ; port có phương thức riêng (`placeTask`, `placeSticky`).
-- **Dán nhiều dòng:** mỗi dòng một `AddTask`; không API gộp.
-- **Use case:** `PlaceTask`, `PlaceSticky`.
