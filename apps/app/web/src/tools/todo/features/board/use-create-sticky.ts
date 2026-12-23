@@ -1,0 +1,52 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { postSticky, todoBoardQueryKey, type StickyDto } from "./api.ts";
+import { checkStickyName, stickyNamed, withSticky } from "./board-logic.ts";
+import { patchBoard } from "./board-stores.ts";
+import { newClientKey } from "./client-key.ts";
+import { todoCopy } from "./copy.ts";
+
+/**
+ * Tạo sticky từ form. Khoá phía client gắn với đúng cặp (tên, màu): gửi lại sau lỗi dùng khoá cũ (không thành hai sticky, không bị báo
+ * trùng tên), đổi tên hay màu thì khoá mới.
+ */
+export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (sticky: StickyDto) => void) {
+  const client = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const keyRef = useRef<{ readonly signature: string; readonly key: string } | null>(null);
+  /** Cờ đồng bộ chống bấm hai lần (`isPending` trễ một nhịp). */
+  const busyRef = useRef(false);
+
+  const mutation = useMutation({
+    mutationFn: (body: { readonly name: string; readonly color: number; readonly clientKey: string }) => postSticky(body),
+    async onSuccess(result, body) {
+      if (result.kind === "ok") {
+        await patchBoard(client, (board) => withSticky(board, result.data));
+        void client.invalidateQueries({ queryKey: todoBoardQueryKey });
+        onCreated(result.data);
+        return;
+      }
+      busyRef.current = false;
+      const code = result.kind === "http" ? result.code : "";
+      if (code === "sticky_name_taken") setError(todoCopy.nameTaken(stickyNamed(stickies, body.name)?.name ?? body.name));
+      else if (code === "sticky_limit") setError(todoCopy.stickyLimit);
+      else setError(todoCopy.stickyFailed);
+    },
+  });
+
+  const submit = (raw: string, color: number): void => {
+    if (busyRef.current) return;
+    const name = checkStickyName(raw);
+    if (name.kind !== "ok") {
+      setError(name.kind === "empty" ? todoCopy.nameEmpty : todoCopy.nameTooLong(name.length));
+      return;
+    }
+    const signature = JSON.stringify([name.text, color]);
+    if (keyRef.current?.signature !== signature) keyRef.current = { signature, key: newClientKey() };
+    busyRef.current = true;
+    setError(null);
+    mutation.mutate({ name: name.text, color, clientKey: keyRef.current.key });
+  };
+
+  return { submit, error, pending: mutation.isPending };
+}

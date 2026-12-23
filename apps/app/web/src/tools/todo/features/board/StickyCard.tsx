@@ -1,0 +1,132 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { IconWarn } from "../../../../shared/ui/Icons.tsx";
+import type { StickyDto } from "./api.ts";
+import { checkTaskTitle, MAX_OPEN_TASKS, type StickyView } from "./board-logic.ts";
+import { newClientKey } from "./client-key.ts";
+import { todoCopy } from "./copy.ts";
+import { enterAction } from "./quick-add-keys.ts";
+import styles from "./StickyCard.module.css";
+import { TaskRow } from "./TaskRow.tsx";
+
+interface StickyCardProps {
+  readonly sticky: StickyDto;
+  readonly view: StickyView;
+  /** Tên việc của lần tick lỗi gần nhất trong sticky này. */
+  readonly tickError: string | null;
+  readonly focusQuickAdd: boolean;
+  readonly onQuickAddFocused: () => void;
+  readonly onAdd: (clientKey: string, title: string) => void;
+  readonly onToggle: (taskId: number, title: string, done: boolean) => void;
+  readonly onRetry: (clientKey: string) => void;
+  readonly onDiscard: (clientKey: string) => void;
+}
+
+/** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
+export function StickyCard({ sticky, view, tickError, focusQuickAdd, onQuickAddFocused, onAdd, onToggle, onRetry, onDiscard }: StickyCardProps) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  /** Dòng vừa ghi, cần cuộn tới trong vùng cuộn của sticky (không cuộn trang). */
+  const revealKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!focusQuickAdd) return;
+    inputRef.current?.focus();
+    onQuickAddFocused();
+  }, [focusQuickAdd, onQuickAddFocused]);
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const row = revealKey.current === null ? null : scroller?.querySelector(`[data-key="${revealKey.current}"]`);
+    if (!scroller || !row) return;
+    revealKey.current = null;
+    const box = scroller.getBoundingClientRect();
+    const target = row.getBoundingClientRect();
+    if (target.bottom > box.bottom) scroller.scrollTop += target.bottom - box.bottom;
+    else if (target.top < box.top) scroller.scrollTop -= box.top - target.top;
+  });
+
+  const submit = (raw: string): void => {
+    const title = checkTaskTitle(raw);
+    if (title.kind === "empty") return;
+    if (title.kind === "too_long") return setError(todoCopy.titleTooLong(title.length));
+    if (view.openCount >= MAX_OPEN_TASKS) return setError(todoCopy.taskLimit);
+    const clientKey = newClientKey();
+    revealKey.current = clientKey;
+    setError(null);
+    setText("");
+    onAdd(clientKey, title.text);
+  };
+
+  const row = (task: StickyView["open"][number]) => <TaskRow key={task.clientKey} task={task} onToggle={onToggle} onRetry={onRetry} onDiscard={onDiscard} />;
+  const rows = [
+    ...view.open.map(row),
+    ...(view.done.length > 0
+      ? [
+          <li key="done-heading" className={`${styles.doneHeading} t-label`}>
+            {todoCopy.doneHeading(view.done.length)}
+          </li>,
+        ]
+      : []),
+    ...view.done.map(row),
+  ];
+
+  return (
+    <section className={styles.sticky} data-testid="todo-sticky" data-color={sticky.color}>
+      <header className={styles.bar}>
+        <h2 className={`${styles.name} t-title-section`}>{sticky.name}</h2>
+        {view.unsavedCount > 0 ? (
+          <span className={`${styles.unsaved} t-label`} data-testid="todo-sticky-unsaved-count" role="status">
+            <IconWarn size={12} />
+            {todoCopy.unsavedCount(view.unsavedCount)}
+          </span>
+        ) : null}
+        <span className={`${styles.count} t-meta`} data-testid="todo-sticky-open-count">
+          {todoCopy.openCount(view.openCount)}
+        </span>
+      </header>
+      <div className={styles.add}>
+        <input
+          ref={inputRef}
+          className={`${styles.input} t-body`}
+          type="text"
+          autoComplete="off"
+          enterKeyHint="done"
+          data-testid="todo-quick-add"
+          aria-label={todoCopy.quickAddLabel(sticky.name)}
+          placeholder={todoCopy.quickAddPlaceholder}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setError(null);
+          }}
+          onKeyDown={(event) => {
+            const { key, keyCode, repeat } = event.nativeEvent;
+            if (enterAction({ key, keyCode, repeat, isComposing: event.nativeEvent.isComposing }) === "submit") submit(event.currentTarget.value);
+          }}
+        />
+        {error !== null ? (
+          <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-quick-add-error">
+            {error}
+          </p>
+        ) : null}
+        {tickError !== null ? (
+          <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-tick-error">
+            {todoCopy.tickFailed(tickError)}
+          </p>
+        ) : null}
+      </div>
+      <div ref={scrollerRef} className={styles.scroller}>
+        {view.open.length + view.done.length === 0 ? (
+          <p className={`${styles.muted} t-meta`} data-testid="todo-sticky-empty">
+            {todoCopy.noTasks}
+          </p>
+        ) : (
+          // Một danh sách cho cả hai phần: tick chỉ đổi chỗ phần tử (không dựng lại) nên focus ở lại ô tick.
+          <ul className={styles.list}>{rows}</ul>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,21 @@
+/* Màu của sticky: chọn theo `data-color`, các lớp dưới chỉ đọc hai biến cục bộ. */
+.sticky[data-color="1"] { --sticky-bg: var(--sticky-1); --sticky-strong: var(--sticky-1-strong); }
+.sticky[data-color="2"] { --sticky-bg: var(--sticky-2); --sticky-strong: var(--sticky-2-strong); }
+.sticky[data-color="3"] { --sticky-bg: var(--sticky-3); --sticky-strong: var(--sticky-3-strong); }
+.sticky[data-color="4"] { --sticky-bg: var(--sticky-4); --sticky-strong: var(--sticky-4-strong); }
+.sticky[data-color="5"] { --sticky-bg: var(--sticky-5); --sticky-strong: var(--sticky-5-strong); }
+.sticky[data-color="6"] { --sticky-bg: var(--sticky-6); --sticky-strong: var(--sticky-6-strong); }
+
+/* Phẳng, cao đúng nội dung; quá trần thì vùng việc cuộn bên trong. */
+.sticky { display: flex; flex-direction: column; min-width: 0; max-height: clamp(300px, calc((100vh - 120px) / 2), 480px); overflow: hidden; background: var(--sticky-bg); border: 1px solid var(--sticky-strong); border-radius: var(--radius-lg); color: var(--ink); }
+.bar { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--sticky-strong); color: var(--ink); }
+.name { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.unsaved { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 20px; border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); white-space: nowrap; }
+.count { flex: none; white-space: nowrap; }
+.add { flex: none; padding: var(--space-2) var(--space-3); }
+.input { width: 100%; min-height: var(--control-h); padding: 0 var(--space-2); border: 1px solid var(--sticky-control); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+.error { margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
+.scroller { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--space-3) var(--space-2); }
+.list { list-style: none; margin: 0; padding: 0; }
+.doneHeading { padding-top: var(--space-3); color: var(--ink-muted); }
+.muted { margin: 0; padding: var(--space-1) 0; color: var(--ink-muted); }

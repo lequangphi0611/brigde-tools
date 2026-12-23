@@ -1,0 +1,14 @@
+.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: var(--space-2); align-items: start; padding: var(--space-1) 0; }
+.hit { grid-column: 1; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
+.toggle { appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--sticky-control); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; }
+/* Vùng bấm 24px quanh ô 16px. */
+.toggle::before { content: ""; position: absolute; inset: -6px; }
+.toggle:checked { background: var(--ink); border-color: var(--ink); }
+.toggle:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.toggle:disabled { cursor: default; border-style: dashed; }
+.warn { display: inline-flex; color: var(--ink); }
+.title { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.row[data-state="done"] .title { text-decoration: line-through; color: var(--ink-muted); }
+.saving { grid-column: 3; color: var(--ink-muted); }
+.problem { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.reason { flex-basis: 100%; margin: 0; }
