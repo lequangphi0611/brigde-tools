@@ -84,7 +84,7 @@ Scenario: AC-5 Tick ở dải và ở sticky là một
   When bỏ tick A ở sticky
   Then A chưa xong ở cả hai chỗ và về lại số 1
   When tick B lỗi
-  Then B về chưa xong ở cả hai chỗ, dải ghi "Chưa cập nhật được “B”. Hãy tick lại."
+  Then B về chưa xong ở cả hai chỗ, cả dải (ngay dưới mục B) và sticky ghi "Chưa cập nhật được “B”. Hãy tick lại."; chỉ câu ở sticky có role="alert"
   And tick rồi bỏ tick thật nhanh ở hai chỗ khác nhau thì lần bấm cuối thắng
 
 Scenario: AC-6 Nhắc khi quá ba việc
@@ -101,7 +101,7 @@ Scenario: AC-7 Sang ngày mới
   Then dải vẫn có A, B
   When mở trang lúc 00:00 ngày 02/12
   Then dải trống, không việc nào trong sticky còn dấu; A vẫn đã xong, B vẫn chưa xong ở sticky
-  And dưới dải có "Hôm qua còn 1 việc chưa xong" với B và nút "Chọn lại"; không có A
+  And cạnh dải (bên phải từ 900px, bên dưới khi hẹp hơn) có "Hôm qua còn 1 việc chưa xong" với B và nút "Chọn lại"; không có A
 
 Scenario: AC-8 Chọn lại việc hôm trước
   Given thứ Sáu 04/12 đã chọn A, B, C, D và chỉ xong A; thứ Bảy, Chủ nhật không chọn gì
@@ -300,12 +300,36 @@ Bảng `todo_today_item`: `user_id`, `day` (`YYYY-MM-DD` giờ VN), `kind`, `ref
 - **152:** ngày có chọn = ngày có hàng trong `todo_today_item`; có việc xong = `done_at` của việc rơi vào chính ngày VN đó. Đếm cả mục đã bỏ ra hay chỉ mục còn lại do 152 quyết, dữ liệu đủ cho cả hai.
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc và gợi ý:
-- User muốn **tối giản, không chen chúc**: mỗi mục chỉ có ô tick, số, tên, tên chủ đề và một ⋯; "Lên", "Xuống", "Bỏ khỏi Hôm nay" nằm trong hàng nút ⋯ mở tại chỗ. Không kéo thả, không nút "Lên đầu".
-- Dải trống tối đa 120px ở 1280×800 (mục rà e2e). Gợi ý: ba mục nằm ngang cùng hàng ở màn rộng, một cột ở màn hẹp, để đưa việc thứ nhất tới thứ ba vào ít đẩy các sticky xuống.
-- Màu chủ đề dùng token `--sticky-N` có sẵn, luôn kèm tên.
-- Cần khung cho: trống; 1–3 mục; quá ba có câu nhắc; có mục đã xong; danh sách hôm trước (cả lúc dải trống); ⋯ đang mở trong dải và trong sticky; lỗi tick; dấu số trong dòng sticky; 720 và 375; theme tối.
-- `data-testid` đề xuất: `todo-today`, `todo-today-date`, `todo-today-empty`, `todo-today-item` (`data-state`), `todo-today-rank`, `todo-today-toggle`, `todo-today-topic`, `todo-today-link`, `todo-today-actions`, `todo-today-action-row`, `todo-today-up`, `todo-today-down`, `todo-today-remove`, `todo-today-reminder`, `todo-today-tick-error`, `todo-today-previous`, `todo-today-previous-item`, `todo-today-rechoose`; trong dòng việc: `todo-task-today` (nút), `todo-task-today-rank` (dấu).
+Canvas đã duyệt (2026-12-23, riêng tư): https://claude.ai/artifact/KKyiz6hW7E8FbAa9dt1S2k. Khung: `Main`, `MainToi`, `SangMo`, `SangMoToi`, `HaiMuc`, `MoSticky`, `MoStickyBo`, `Trong`, `MotMuc`, `BonMuc`, `CoXong`, `MoDai`, `MoDaiToi`, `LoiTick`, `TenDai`, `Hep720`, `Hep375`, `Hep375Mo`, `Hep375Truoc`, `Hep375Dai`. Không token mới. User muốn tối giản, không chen chúc: không kéo thả, không nút "Lên đầu".
+
+**Bố cục**
+- Dải không khung, không nền, cách lưới sticky 24px, không ghim. Lưới hai cột: dải tối đa 560px, việc hôm trước tối đa 400px bên phải; danh sách hôm trước ẩn thì cột trái không đổi bề rộng. Dưới 900px: một cột, việc hôm trước nằm dưới dải.
+- Mỗi mục một dòng: ô tick 16px (vùng bấm 24px trở lên), số trần, tên, nhãn chủ đề (nền `--sticky-N-strong`, chữ `--ink`, tối đa 200px), ⋯ 28px. Dưới 600px nhãn chủ đề xuống dưới tên.
+- Câu nhắc cùng hàng với tiêu đề và ngày, xuống dòng khi hẹp.
+- ⋯ trong dải: hàng nút ngay dưới dòng, nền mục đang mở `--surface-1`. Mục đã xong chỉ có "Bỏ khỏi Hôm nay" vì không có thứ tự; "vị trí i trên n" chỉ đếm việc chưa xong.
+- ⋯ trong sticky: "Đưa vào Hôm nay" / "Bỏ khỏi Hôm nay" chiếm một hàng riêng trên cùng.
+- Dấu số trong sticky: vòng 20px ngay trước ⋯, viền `--sticky-control`, nền `--bg`, `title` "Hôm nay, thứ {i}", không nhận focus.
+- Mục đã xong: tên gạch ngang, `--ink-muted`, không số. Lỗi tick: dưới dòng bị lỗi, `--status-failed` trên `--status-failed-bg`. "Chọn lại" là nút ghost.
+- Đang gửi: `aria-disabled` ngay, chỉ làm mờ sau 400ms như 146. Dòng "Đã sang ngày mới…" và các lỗi lệnh ở khay có sẵn.
+- `h2` "Hôm nay" có `tabindex="-1"` để nhận focus khi bỏ hết (AC-3).
+
+**Chiều cao đo ở 1280×800** (chưa tính 24px): trống 52, một mục 60, ba mục 124, bốn mục 156, trống + ba việc hôm trước 124, ba mục có ⋯ mở 172. Danh sách hôm trước không có trần; từ 7 việc thì vượt 250px, chấp nhận và theo dõi khi dùng thật.
+
+**Copy**
+
+| Chỗ | Chữ |
+|---|---|
+| Tiêu đề, ngày | "Hôm nay" · "Thứ Hai 07/12" |
+| Trống | "Chưa chọn việc nào. Bấm ⋯ ở một việc rồi chọn “Đưa vào Hôm nay”." |
+| Câu nhắc | "Đang có {n} việc chưa xong. Nên giữ khoảng 3." |
+| ⋯ trong dải | "Lên" · "Xuống" · "Bỏ khỏi Hôm nay"; `aria-label` của ⋯ "Thao tác trong Hôm nay cho {tên}" |
+| ⋯ trong sticky | "Đưa vào Hôm nay" / "Bỏ khỏi Hôm nay" |
+| Việc hôm trước | "Hôm qua còn {n} việc chưa xong" / "Thứ Sáu 04/12 còn {n} việc chưa xong"; nút "Chọn lại", `aria-label` "Chọn lại “{tên}”" |
+| Lỗi tick | "Chưa cập nhật được “{tên}”. Hãy tick lại." |
+| Khay | "Đã sang ngày mới. Hãy chọn lại." · "Chưa cập nhật được Hôm nay. Hãy thử lại." · "Hôm nay đã có 20 việc. Bỏ bớt rồi thêm." · "Việc này không còn trên bảng." · "Bảng vừa đổi ở nơi khác. Hãy thử lại." |
+| Trình đọc màn hình | số trong dải "Thứ {i}"; dấu trong sticky "Hôm nay, thứ {i}"; "Đã đưa “{tên}” vào Hôm nay, vị trí {i} trên {n}"; "{tên}: vị trí {i} trên {n}" |
+
+**`data-testid`:** `todo-today` (`section`, `aria-labelledby`), `todo-today-date`, `todo-today-empty`, `todo-today-reminder`, `todo-today-item` (`data-state="open|done"`, `data-menu="open"`), `todo-today-toggle`, `todo-today-rank`, `todo-today-topic` (`data-color`), `todo-today-link`, `todo-today-actions`, `todo-today-action-row` (`role="group"`), `todo-today-up`, `todo-today-down`, `todo-today-remove`, `todo-today-tick-error`, `todo-today-previous`, `todo-today-previous-item`, `todo-today-rechoose`; trong dòng việc: `todo-task-today` (nút), `todo-task-today-rank` (dấu).
 
 ## Ngoài phạm vi
 - Issue trong Hôm nay (149), gợi ý (151), số đo (152).
@@ -315,7 +339,7 @@ Chờ bước design. Ràng buộc và gợi ý:
 - Ghi việc mới thẳng vào Hôm nay.
 
 ## Câu hỏi mở
-**Đã theo đề xuất (orchestrator, 2026-12-23); user xem ở GATE design.** Riêng câu 8 chờ user xác nhận.
+**User duyệt cả 8 ở GATE design, 2026-12-23.**
 
 - [x] **1. Việc đã xong có tính vào giới hạn ba không?** Không, chỉ đếm việc chưa xong. *Hệ quả:* xong ba việc rồi chọn tiếp thì không bị nhắc. *Phương án khác:* tính cả → đúng nghĩa "ba việc một ngày" hơn, nhưng nhắc cả người đang làm tốt.
 - [x] **2. "Hôm trước" là ngày nào?** Ngày gần nhất có chọn việc, ghi rõ thứ và ngày; không lùi tiếp nếu ngày đó đã xong hết. *Hệ quả:* thứ Hai thấy việc của thứ Sáu; nhưng thứ Hai chỉ chọn lại C thì từ thứ Ba B, D không còn được nhắc (vẫn ở sticky), và lỡ chọn một việc vào thứ Bảy cũng thay mất danh sách thứ Sáu. *Phương án khác:* đúng hôm qua → đơn giản hơn, nhưng thứ Hai luôn trống.
@@ -324,7 +348,7 @@ Chờ bước design. Ràng buộc và gợi ý:
 - [x] **5. Mục đã xong nằm đâu trong dải?** Xuống cuối, hết số, tới hết ngày. *Hệ quả:* số 1 luôn là việc làm tiếp. *Phương án khác:* đứng yên, gạch ngang → không nhảy chỗ, nhưng việc cần làm có thể nằm dưới các việc đã xong.
 - [x] **6. Bấm vào dải của ngày cũ lúc vừa qua nửa đêm?** Không ghi, báo đã sang ngày mới. *Hệ quả:* hiếm gặp, phải bấm lại. *Phương án khác:* tự hiểu là ngày mới.
 - [x] **7. Trần số mục?** 20 mục đang hiện mỗi ngày. *Hệ quả:* gần như không ai chạm tới. *Phương án khác:* 10 → gọn hơn, có thể chặn người làm nhiều việc nhỏ.
-- [ ] **8. Bỏ hẳn đề xuất nút "Lên đầu" trong sticky (từ dùng thử 146b)?** 147 làm theo hướng bỏ, **chờ user xác nhận**. *Hệ quả:* muốn đưa một việc lên đầu **sticky** vẫn phải bấm "Lên" từng bậc.
+- [x] **8. Bỏ hẳn đề xuất nút "Lên đầu" trong sticky (từ dùng thử 146b)?** Bỏ. *Hệ quả:* muốn đưa một việc lên đầu **sticky** vẫn phải bấm "Lên" từng bậc.
 
 ## Phản biện và rủi ro
 
@@ -368,3 +392,4 @@ Mỗi bước một commit, theo TDD.
 | 1b Tư vấn | 2026-12-23 | advisor (solution): khuyên today chỉ trả tham chiếu, server giữ ngày, bảng 0045 khoá tự nhiên; quyết theo |
 | GATE 1 | 2026-12-23 | Orchestrator duyệt theo quyền uỷ spec+review; 8 câu hỏi mở theo đề xuất, trình user ở GATE design (câu 8 chờ user xác nhận) |
 | 2 Design | 2026-12-23 | Canvas (riêng tư): https://claude.ai/artifact/KKyiz6hW7E8FbAa9dt1S2k, 20 khung. Dải không khung, mỗi việc một dòng; 3 mục cao 124px, trống 52px ở 1280×800. **GATE 2 chờ user:** duyệt canvas; việc hôm trước nằm bên phải ở màn ≥ 900px (lệch chữ AC-7); lỗi tick hiện cả ở dải lẫn sticky, chỉ câu ở sticky có `role="alert"`; mục đã xong ⋯ chỉ có "Bỏ khỏi Hôm nay"; danh sách hôm trước không trần (từ 7 việc thì dải quá 250px), theo dõi; `title` khi rê chuột vào vòng số; 8 câu hỏi mở theo đề xuất, câu 8 (bỏ nút "Lên đầu") cần user xác nhận |
+| GATE 2 | 2026-12-23 | User duyệt canvas, các chỗ lệch và cả 8 câu hỏi mở. AC-5, AC-7 và mục UI đã cập nhật |

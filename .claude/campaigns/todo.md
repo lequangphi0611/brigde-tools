@@ -41,7 +41,7 @@ Không hẹn, chờ user gọi.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; chờ user quyết `/bugfix` (cần re-lock 092; orchestrator khuyên làm).
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
-- 146b, nút "Lên đầu" cho việc: user muốn UI tối giản, không chen chúc (2026-12-23). Orchestrator khuyên **không thêm nút**, chờ dải Hôm nay (147) rồi xét lại; chờ user chốt.
+- 146b, nút "Lên đầu" cho việc: user chốt **bỏ** ở GATE design 147 (2026-12-23), dải Hôm nay thay chỗ đó.
 - Mục 147 đọc "Tương thích story sau" và "Để lại cho story sau" trong spec 146.
 - 156 (mục 2c): user đồng ý 2026-12-23: ca rollback chỉ cảnh báo + hướng dẫn (sao lưu định kỳ không cứu ca này); mỗi ngày một bản; bản sao cùng ổ với DB. Design và 3 e2e mới đã duyệt, đã khoá 2026-12-23.
 - 156: từ lượt dùng thử, chờ user chọn có làm không (phải đổi e2e 156 nếu sửa chữ): hộp "dữ liệu hỏng" nói thêm "đừng ghi thêm, việc ghi sau giờ bản sao sẽ mất" (orchestrator khuyên làm).
