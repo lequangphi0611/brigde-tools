@@ -1,6 +1,6 @@
 # Lộ trình — Slack Catchup
 
-- Trạng thái: draft (chờ GATE 3)
+- Trạng thái: approved (GATE 3, 2026-12-23)
 - Ngày: 2026-12-23
 - Vision, phạm vi, phương án: [vision.md](vision.md) (GATE 2: hướng B, hai app Slack, mỗi workspace một token)
 - Số story: từ **145**. Số lớn nhất tìm thấy là **144**, có ở cả `docs/features/` (144-worklog-first-use-copy) và [roadmap.md](../../roadmap.md). Chỉ kiểm được các branch có trong bản clone này.
@@ -10,7 +10,9 @@
 | Ngày | Quyết định | Ai chốt |
 |---|---|---|
 | 2026-12-23 | GATE 2: hướng B, hai app Slack cùng manifest chỉ đọc, dán tay token, không HTTPS/OAuth ở MVP; gỡ workspace thì xoá token, giữ memo | user |
-| 2026-12-23 | Thử chất lượng AI trước mọi story giao diện; chạy trong process, một memo mỗi lúc | orchestrator (chờ GATE 3) |
+| 2026-12-23 | Thử chất lượng AI trước mọi story giao diện; chạy trong process, một memo mỗi lúc | orchestrator |
+| 2026-12-23 | GATE 3: duyệt lộ trình, chạy thành chiến dịch, orchestrator toàn quyền; tách story backend (`NNNb`) và giao diện (`NNNf`) riêng để phiên có Chromium làm phần giao diện và dùng thử | user |
+| 2026-12-23 | Gom phần tách thành ba đợt để ít phải đổi phiên; 153 làm trước cổng dùng thật; sau 145b không chờ số đo mà làm tiếp 146b, 147b; vẫn dừng cứng trước 148b | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 
 ## Nguyên tắc sắp xếp
 
@@ -32,14 +34,37 @@ Không ghi ngày. Tool chưa có Workflow log nên chưa có số liệu tốc �
 
 ## Đường găng
 
+Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao diện web, e2e, dùng thử (cần Chromium). Bảng mốc bên dưới mô tả trọn story; phần nào thuộc `b`, phần nào thuộc `f` ghi ở mục "Tách b và f".
+
 ```
-M0:  145 (đọc Slack, đo) ──[ĐIỂM DỪNG 1]──▶ 146 (tóm từng channel) ─▶ 147 (gộp, chấm thử) ──[ĐIỂM DỪNG 2]
-M1:  ─▶ 148 (tool, cấu hình admin) ─▶ 149 (kết nối bằng token) ─▶ 150 (chọn channel)
-M2:  ─▶ 151 (chạy nền, lưu memo) ─▶ 152 (trang memo) ═▶ [cổng dùng thật]
-M3:  ─▶ 153 (gỡ workspace) ═▶ [MVP xong]
+Đợt 1:  145b ─▶ 146b ─▶ 147b ══[user chạy hai lệnh trên máy công ty: ĐIỂM DỪNG 1 và 2]
+Đợt 2:  148b ─▶ 149b ─▶ 150b ─▶ 148f ─▶ 149f ─▶ 150f
+Đợt 3:  151b ─▶ 152b ─▶ 153b ─▶ 151f ─▶ 152f ─▶ 153f ══[cổng dùng thật ═▶ MVP xong]
 ```
 
-Mọi story nằm trên một đường, vì mỗi story dùng kết quả của story trước. 148 không cần code của 147, nhưng **không bắt đầu trước điểm dừng 2**.
+145b xong là user chạy lệnh đo được ngay; phiên backend không chờ mà làm tiếp 146b, 147b trên dữ liệu giả. Số đo của 145b rơi vào ca "dừng" thì bỏ phần còn lại. **Không bắt đầu 148b trước khi user qua cả hai điểm dừng.**
+
+### Tách b và f
+
+| # | Phần | Cỡ | Phụ thuộc |
+|---|---|---|---|
+| 145b | Trọn story 145 (lệnh, không có giao diện) | M | – |
+| 146b | Trọn story 146 (không có giao diện) | M | 145b |
+| 147b | Trọn story 147 (lệnh, không có giao diện) | M | 146b |
+| 148b | Khai tool, lưu domain, danh sách workspace và xác nhận gateway, API chỉ admin | S | 147b, qua điểm dừng 2 |
+| 149b | Bảng kết nối, niêm phong token, kiểm scope và workspace, API nối/thay/xoá | M | 148b |
+| 150b | API danh sách channel gộp các workspace, kiểm lựa chọn channel và khoảng ngày | S | 149b |
+| 148f | Tool trên shell, trang cấu hình của admin | S | 148b, 150b |
+| 149f | Màn kết nối, hướng dẫn tạo app Slack, thu hồi token | S | 149b, 148f |
+| 150f | Màn chọn channel và khoảng ngày | S | 150b, 149f |
+| 151b | Chạy nền, lưu ý và memo, tín hiệu tiến độ, huỷ, gián đoạn, API tạo memo | M | 150b, 147b |
+| 152b | API đọc, liệt kê, xoá memo; dựng link tin gốc | S | 151b |
+| 153b | Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 149b, 152b |
+| 151f | Nút tạo memo, tiến độ, huỷ, chạy lại | S | 151b, 150f |
+| 152f | Trang đọc memo, danh sách và xoá memo | M | 152b, 151f |
+| 153f | Hộp xác nhận gỡ workspace, nhãn "workspace đã gỡ" | S | 153b, 152f |
+
+Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spec của `b`; `f` đọc từ đó. Khi thiết kế giao diện thấy API thiếu thì `f` được sửa backend trong phạm vi story, có unit test.
 
 ---
 
@@ -101,7 +126,7 @@ Mọi story nằm trên một đường, vì mỗi story dùng kết quả của
 
 **Cổng dùng thật:** user chạy 4–5 channel ở cả hai workspace trên máy thật, sau một kỳ nghỉ thật hoặc một kỳ nghỉ đã qua **khác** với kỳ dùng ở M0. Chấm G1, G2, G3 trong vision. Chưa có kết quả thì không coi là đạt.
 
-**Xong khi:** user đọc memo trên web và báo kết quả chấm. Sót việc đang chờ tôi thì sửa trước khi làm M3.
+**Xong khi:** user đọc memo trên web và báo kết quả chấm. Sót việc đang chờ tôi thì sửa trước khi coi MVP là xong.
 
 ## M3 — Hoàn thiện MVP
 
@@ -109,7 +134,7 @@ Mọi story nằm trên một đường, vì mỗi story dùng kết quả của
 |---|---|---|---|---|---|
 | 153 | **Gỡ workspace:** xác nhận, dừng memo đang chạy có channel ở đó, xoá mọi token của workspace đó, giữ memo cũ với nhãn "workspace đã gỡ"; nhắc rằng token trên Slack vẫn phải tự thu hồi | `catchup` | có | S | 149, 152 |
 
-**Xong khi:** checklist nghiệm thu đạt.
+**Xong khi:** checklist nghiệm thu đạt, gồm cổng dùng thật ở M2 (153 làm trước cổng này).
 
 ---
 
@@ -157,7 +182,7 @@ Mọi story nằm trên một đường, vì mỗi story dùng kết quả của
 3. **Khoá gateway cho nội dung nhạy cảm** (146): so dấu vân base URL, nơi đặt luật, quan hệ với ADR-0040 và ADR-0052.
 4. **Chạy nền trong process** (151): vì sao khác hàng đợi bền của ADR-0012, và khi nào phải đổi.
 
-## Câu hỏi mở theo story (cho analyst, không chặn GATE 3)
+## Câu hỏi mở theo story (cho analyst, không chặn chiến dịch)
 
 - 145: tên context (`catchup` là đề xuất); một hay hai context; dạng link tin gốc khi có nhiều workspace.
 - 146: cỡ mỗi phần, và cách xử lý một thread dài hơn một phần.
@@ -165,8 +190,7 @@ Mọi story nằm trên một đường, vì mỗi story dùng kết quả của
 - 148: tên hiển thị của tool; khai tool thế nào để admin dùng được mà chưa cấp được cho member (hôm nay danh mục chỉ có tool cấp được và tool hệ thống).
 - 151: ngày cuối kỳ nghỉ là hôm nay thì lấy tin tới lúc nào.
 
-## Câu hỏi cho GATE 3
+## Còn chờ user
 
-1. Duyệt lộ trình này không? Làm **trước hay sau** Đợt 2 (136–139) và Đợt 3 (140–142) trong [roadmap.md](../../roadmap.md)? Đề xuất: làm M0 trước, rồi quyết phần còn lại theo kết quả, vì M0 có thể dừng cả tool.
-2. Đồng ý ngưỡng đạt không: 0 việc đang chờ tôi bị sót, tối đa 1 ý sai trong 10, dưới 10 phút để biết việc đầu tiên?
-3. Bạn có một kỳ nghỉ đã qua mà vẫn đọc lại được channel để chấm không? Nên trong 90 ngày gần đây, phòng khi workspace dùng gói miễn phí.
+- Ngưỡng đạt (0 việc đang chờ tôi bị sót, tối đa 1 ý sai trong 10, dưới 10 phút để biết việc đầu tiên): orchestrator tạm dùng theo quyền uỷ, user xác nhận lúc chấm 147b.
+- Kỳ nghỉ đã qua dùng để chấm: user chọn khi chạy lệnh của 145b.

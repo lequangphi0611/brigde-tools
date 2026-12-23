@@ -1,6 +1,6 @@
 # Vision — Slack Catchup (tên tạm, tool trong Bridge Tools)
 
-- Trạng thái: draft (GATE 2 đã chốt 2026-12-23; lộ trình ở [roadmap.md](roadmap.md), chờ GATE 3)
+- Trạng thái: approved (GATE 3, 2026-12-23; lộ trình ở [roadmap.md](roadmap.md))
 - Ngày: 2026-12-23
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug tạm `slack-catchup`
 
@@ -66,7 +66,7 @@ G4 đến chậm vì chỉ có tín hiệu khi có kỳ nghỉ. Có thể thử 
 
 **Năm nhóm của memo:** việc đang chờ tôi / quyết định đã chốt / thay đổi deadline, phạm vi / vấn đề còn mở / nên biết.
 
-Các mục ở cột MVP là đề xuất của orchestrator dựa trên câu trả lời của user. Các ngưỡng G1–G3 còn chờ duyệt ở GATE 3.
+Các mục ở cột MVP là đề xuất của orchestrator dựa trên câu trả lời của user. Các ngưỡng G1–G3 đang tạm dùng, user xác nhận lúc chấm 147b.
 
 ## 5. Dùng lại được gì trong repo
 
@@ -264,7 +264,7 @@ Ba hướng đã xét:
 
 ## 10. Câu hỏi mở
 
-Câu cần trả lời ở GATE 3 nằm trong [roadmap.md](roadmap.md).
+Điều còn chờ user nằm trong [roadmap.md](roadmap.md).
 
 **Sau MVP, trước khi cấp cho member**
 1. Dựng HTTPS nội bộ, hay mỗi member tự tạo app và dán token?

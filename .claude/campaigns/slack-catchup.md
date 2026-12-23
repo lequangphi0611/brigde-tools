@@ -1,0 +1,48 @@
+# Campaign slack-catchup
+- Mục tiêu: xong MVP tool slack-catchup theo `docs/product/tools/slack-catchup/roadmap.md` (145–153).
+- Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho e2e của story trong danh sách. Bảo mật: chỉ trong phạm vi đã chốt ở vision; vượt ra thì hỏi.
+- Khoảng chờ giữa story: 0 ở phiên backend; story `f` do user tự bấm chạy.
+- Nhánh: claude/brave-ptolemy-oejcix (cả hai phiên dùng chung, mỗi lúc một phiên) · PR: cuối chiến dịch hỏi user
+- Điều kiện dừng: verify đỏ 3 vòng; đổi hành vi e2e đã khoá của story ngoài danh sách; vượt phạm vi bảo mật; thêm dependency; tới mục "cần user" hoặc mục của phiên kia.
+
+## Hai phiên (quy ước tạm, chỉ cho chiến dịch này; không chép vào CLAUDE.md, skill hay docs)
+Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằng cách thử mở Chromium của Playwright.
+- **Claude duet (không Chromium): mục `b`.** Chạy liền, không chờ. Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check`; ghi "e2e chưa chạy" vào Workflow log. Không đụng `e2e/`. Bước design, e2e, dùng thử của `/feature` bỏ qua. Spec phải có mục "Hợp đồng API" cho `f`.
+- **Claude Code (có Chromium): mục `f`.** User gõ `/campaign resume slack-catchup`. Mục `f` đầu tiên của mỗi đợt: chạy `pnpm verify` trước khi sửa gì, để bắt lỗi e2e do các mục `b` gây ra. Đủ design, e2e, `user-tester`, chụp màn gửi user.
+- **Gặp mục không thuộc phiên mình:** commit, push, dừng, không hẹn giờ. Báo user: vừa xong gì, mục kế, phiên nào chạy, lệnh cần gõ, và in lại các mục còn lại theo thứ tự.
+
+## Thứ tự
+| # | Mục | Phiên | Trạng thái | Commit đóng |
+|---|---|---|---|---|
+| 1 | 145b lệnh đo Slack | duet | chờ | |
+| 2 | 146b tóm từng channel, khoá gateway | duet | chờ | |
+| 3 | 147b gộp memo, lệnh chấm thử | duet | chờ | |
+| 4 | **User chạy 145b, 147b trên máy công ty** (điểm dừng 1, 2) | user | chờ | |
+| 5 | 148b cấu hình admin | duet | chờ | |
+| 6 | 149b kết nối bằng token | duet | chờ | |
+| 7 | 150b danh sách channel | duet | chờ | |
+| 8 | 148f trang cấu hình admin | Claude Code | chờ | |
+| 9 | 149f màn kết nối | Claude Code | chờ | |
+| 10 | 150f màn chọn channel, ngày | Claude Code | chờ | |
+| 11 | 151b tạo memo chạy nền | duet | chờ | |
+| 12 | 152b API đọc, xoá memo | duet | chờ | |
+| 13 | 153b gỡ workspace | duet | chờ | |
+| 14 | 151f tạo memo, tiến độ | Claude Code | chờ | |
+| 15 | 152f trang đọc memo | Claude Code | chờ | |
+| 16 | 153f gỡ workspace | Claude Code | chờ | |
+| 17 | **Cổng dùng thật** | user | chờ | |
+
+Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng.
+
+## Hẹn kế
+Không hẹn giờ. Mục kế: 145b, phiên Claude duet, `/campaign resume slack-catchup`.
+
+## Cần user xác nhận cuối chiến dịch
+- Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
+- 146b, 147b làm luôn, không chờ số đo 145b; số đo xấu thì hai mục này có thể bỏ.
+- Ngưỡng đạt G1–G3 trong vision đang tạm dùng.
+- Làm trước Đợt 2 (136–139) và Đợt 3 (140–142).
+
+## Việc user phải làm tay
+- Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.
+- Mục 4 và mục 17.
