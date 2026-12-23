@@ -21,7 +21,7 @@
 | 9 | Replan sau K2 | /roadmap replan todo | chờ (cần user: K2, 3 tuần) | |
 | 10 | 153 AI nhập nhanh | /feature | chờ (K2 đạt; cần user: re-lock e2e 115) | |
 
-146 đứng trước 147 (user chốt 2026-12-23): 145 chưa sửa/xoá được nên gõ nhầm là kẹt; dùng thật bắt đầu sau 146. Cả hai chỉ cần 145.
+146 đứng trước 147 (user chốt 2026-12-23): 145 chưa sửa/xoá được nên gõ nhầm là kẹt; dùng thật bắt đầu sau 146. 146 có thêm chọn cỡ sticky (user yêu cầu); vượt cỡ M thì tách và hỏi user. Cả hai chỉ cần 145.
 
 ## Hẹn kế
 Không hẹn, chờ user gọi.

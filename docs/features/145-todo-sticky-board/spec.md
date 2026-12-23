@@ -46,7 +46,7 @@ Scenario: AC-1 Admin mở Todo lần đầu
   Then sidebar có nhóm "Todo" đứng sau "Worklog Assistant" và trước "Quản trị", có đúng một mục "Bảng việc"
   When bấm "Bảng việc"
   Then URL là "/todo", mục đó có aria-current="page"
-  And trang có lời dẫn nói sticky là một chủ đề chứa nhiều việc và bảng chỉ mình người dùng thấy
+  And trang có lời dẫn nói sticky là một chủ đề chứa nhiều việc và trong Bridge Tools chỉ mình người dùng thấy bảng
   And form tạo sticky đang mở, con trỏ ở ô tên, một màu đã được chọn sẵn
   And không có sticky mẫu nào
 
@@ -75,7 +75,8 @@ Scenario: AC-4 Gõ nhanh hơn mạng
 Scenario: AC-5 Lưu việc thất bại không mất chữ
   Given ghi việc trả lỗi (lần lượt: mất mạng, 500, quá 15 giây không trả lời)
   When gõ "Gọi khách hàng", Enter rồi gõ dở "Việc sau"
-  Then dòng "Gọi khách hàng" vẫn ở trong sticky với chữ "Chưa lưu", nút "Thử lại" và nút "Bỏ"
+  Then dòng "Gọi khách hàng" vẫn ở trong sticky với chữ "Chưa lưu", lý do, nút "Thử lại" và nút "Bỏ"
+  And dải tên sticky có nhãn "1 chưa lưu", và ô ghi nhanh không đổi vị trí khi nhãn hiện ra
   And ô ghi nhanh vẫn có "Việc sau" và giữ con trỏ
   When hết lỗi và bấm "Thử lại"
   Then việc được lưu, đúng một bản, cả khi lần trước server đã lưu nhưng câu trả lời bị mất
@@ -296,18 +297,77 @@ Dòng 331 và 340 **không cần sửa**: chúng đọc quyền của link vừa
 - **ADR:** **không cần** ở 145: tool mới theo ADR-0017/0028, migration theo ADR-0008, đồng bộ tab theo ADR-0037, đều đúng khuôn. ADR-0061 (đọc chéo tool) viết trước 148.
 
 ## UI (nếu có)
-Chờ bước design. Yêu cầu cho designer:
-- Hiện đại, nhìn bao quát: mọi sticky trên một màn, tên và số việc chưa xong đọc được khi liếc. Trang phải làm rõ ô ghi nhanh là việc chính.
-- **Sáu màu sticky** cho sáng và tối theo AC-20, mỗi màu có tên tiếng Việt. Màu chỉ mang nghĩa chủ đề, không gợi mức gấp hay lỗi.
-- **Quyết định kiểu giấy nhớ so với quy tắc "phân tách bằng viền, không đổ bóng"** (`docs/architecture/design-tokens.md`): đề xuất giữ phẳng, nền màu + viền. Muốn có bóng thì sửa quy tắc đó và thêm token, không pha bóng trong component.
-- Token thêm ở cả Design System artifact và `tokens.json`.
-- State cần vẽ: đang tải, lỗi tải, lỗi làm mới nền, trống lần đầu, có dữ liệu, sticky trống, sticky dài cuộn bên trong, dòng đang lưu, dòng "Chưa lưu", phần "Đã xong", form tạo sticky (kèm lỗi, đang gửi), đủ 20 sticky, bề rộng 720px.
-- Chừa chỗ cho dải Hôm nay ở trên (147) và menu của sticky/việc (146); không vẽ trước nút chưa hoạt động.
-- Copy: gọi là "sticky" hay "chủ đề" thì thống nhất toàn màn. Không từ kỹ thuật.
-- `data-testid` tối thiểu: `nav-todo-board`, `todo-page` (`data-state`), `todo-intro`, `todo-add-sticky`, `todo-sticky-form`, `todo-sticky-name`, `todo-sticky-color`, `todo-sticky` (`data-color`), `todo-sticky-open-count`, `todo-quick-add`, `todo-quick-add-error`, `todo-task` (`data-state` = `open` | `done` | `saving` | `unsaved`), `todo-task-toggle`, `todo-task-retry`, `todo-task-discard`.
+Design user duyệt 2026-12-23. Canvas: https://claude.ai/artifact/FTkQNKjN1xNpXKysr7pwzY (23 khung). Chỗ nào canvas khác mục này thì **theo mục này**.
+
+**Khác canvas:** nhãn "{n} chưa lưu" nằm **cùng hàng** với tên sticky và số việc, không làm dải tên cao thêm, để ô ghi nhanh không bị đẩy xuống lúc đang gõ. Tên dài thì tên xuống dòng, không phải nhãn.
+
+**Bố cục**
+- `PageLayout`; thanh trên có "Bảng việc" và nút phụ "Thêm sticky" (ẩn khi đang tải, lỗi tải, bảng trống).
+- Lưới `repeat(auto-fill, minmax(280px, 1fr))`, gap `--space-4`: 3 cột ở 1280, 2 cột ở 720; các sticky cùng hàng cao bằng nhau.
+- Sticky tự co giãn: cao tối thiểu 200px, tối đa `clamp(300px, calc((100vh - 120px) / 2), 480px)` (công thức chưa thử, chỉnh khi chụp màn thật miễn AC-13 đúng). Người dùng chưa tự đổi cỡ; chọn cỡ ở 146.
+- Kiểu **phẳng**: nền `--sticky-N`, viền và dải tên `--sticky-N-strong`, không đổ bóng.
+- Trong sticky, trên xuống: dải tên (tên `t-title-section`, nhãn chưa lưu, số việc) → ô ghi nhanh nền `--bg`, đứng yên → vùng cuộn: việc chưa xong, rồi "Đã xong".
+- Dòng việc `t-body`, ô tick 16px trong vùng bấm 24px; chỉ ô tick đổi trạng thái, bấm chữ thì không (146 dùng chữ để sửa).
+- Form tạo là một sticky đang thành hình ở cuối lưới, nền theo màu đang chọn; mở form thì cuộn tới form.
+- "Đang lưu" chỉ hiện sau khoảng 400ms. Tick giữ focus bằng `focus({ preventScroll: true })`.
+- Chừa chỗ: dải Hôm nay (147) trên lưới; menu (146) ở bên phải dải tên và cuối dòng việc. Không vẽ nút chưa hoạt động.
+
+**Copy**
+
+| Chỗ | Chữ |
+|---|---|
+| Sidebar | "Todo" / "Bảng việc" |
+| Lời dẫn | "Mỗi sticky là một chủ đề" / "Đặt tên một chủ đề, ví dụ “Việc chung”, rồi ghi các việc của chủ đề đó vào trong. Trong Bridge Tools, chỉ mình bạn thấy bảng này." |
+| Nút | "Thêm sticky", "Tạo sticky", "Đang tạo…", "Huỷ" (không có ở lần đầu) |
+| Form | "Tên sticky"; placeholder "Ví dụ: Việc chung"; "Màu: {tên màu}" |
+| Lưu ý trong form (146 gỡ) | "Hiện chưa sửa hay xoá được sticky, hãy xem lại tên trước khi tạo." |
+| Lỗi tên sticky | "Hãy đặt tên cho sticky." / "Tên sticky tối đa 40 ký tự, đang có {n}." / "Đã có sticky “{tên}”. Hãy đặt tên khác." |
+| Lỗi server hoặc mạng khi tạo | "Chưa tạo được sticky. Hãy bấm Tạo sticky lần nữa." |
+| Đủ 20 | "Đã đủ 20 sticky, không thêm được nữa." |
+| Ô ghi nhanh | placeholder "Ghi việc rồi nhấn Enter"; `aria-label` "Ghi việc vào {tên sticky}" |
+| Số việc | "{n} chưa xong" (đếm cả dòng đang lưu và chưa lưu); nhãn "{n} chưa lưu" |
+| Sticky trống / đã xong | "Chưa có việc nào." / "Đã xong ({n})" |
+| Dòng việc | "Đang lưu"; "Chưa lưu" + "Thử lại" + "Bỏ" |
+| Tên việc quá dài | "Tên việc tối đa 200 ký tự, đang có {n}." |
+| Đủ 200 | "Sticky đã đủ 200 việc chưa xong. Tick xong bớt rồi ghi tiếp." |
+| Tick lỗi | "Chưa cập nhật được “{tên}”. Hãy tick lại." |
+| Đang tải | "Đang tải bảng việc…" |
+| Lỗi tải | "Không tải được bảng việc" / "Có thể do mất mạng hoặc Bridge Tools đang tắt. Hãy thử lại sau ít phút." / "Thử lại" |
+| Lỗi làm mới | "Chưa cập nhật được bảng, sẽ tự thử lại." |
+
+Lý do ở dòng "Chưa lưu":
+
+| Kết quả gửi | Chữ |
+|---|---|
+| Mất mạng, quá giờ; đọc lại bảng không thấy việc | "Mất kết nối khi lưu." |
+| Mất mạng, quá giờ; không đọc lại được bảng | "Mất kết nối, có thể việc này đã được lưu." |
+| 5xx, 4xx khác | "Bridge Tools gặp lỗi khi lưu." |
+| 401 | "Phiên đăng nhập hết hạn khi đang lưu." |
+| 403 | "Bạn không còn được cấp quyền dùng Todo." |
+| 404 | "Không tìm thấy sticky này trên bảng của bạn." |
+| 409 `task_limit` | "Sticky đã đủ 200 việc chưa xong." |
+
+**Token** (thêm vào `tokens.json` và Design System). Trên `-strong` chỉ dùng chữ `--ink` (`--ink-muted` không đủ tương phản), khoá trong `sticky-colors.test.ts`.
+
+| Token | Tên màu | Nền sáng / tối | `-strong` sáng / tối |
+|---|---|---|---|
+| `sticky-1` | Vàng chanh | `#f5f5b5` / `#393917` | `#e7e689` / `#434213` |
+| `sticky-2` | Xanh trời | `#c7edff` / `#163c4b` | `#a4e2fe` / `#04465c` |
+| `sticky-3` | Hồng | `#fecce1` / `#3d1f2d` | `#febbd7` / `#57253e` |
+| `sticky-4` | Xanh ngọc | `#c5f8ea` / `#153f36` | `#9deed9` / `#024b3e` |
+| `sticky-5` | Tím | `#e0d1ff` / `#2f2243` | `#d8c5ff` / `#412b62` |
+| `sticky-6` | Nâu cát | `#f5d6bb` / `#382614` | `#f7c69a` / `#51310f` |
+
+`sticky-control` (viền ô nhập, ô tick, ô chọn màu): `#636a79` / `#9aa1ae`.
+
+**`data-testid`**
+- Trang: `nav-todo-board`, `todo-page` (`data-state` = `loading` | `error` | `empty` | `ready`), `todo-intro`, `todo-add-sticky`, `todo-sticky-limit`, `todo-loading`, `todo-load-error`, `todo-load-retry`, `todo-refresh-error`.
+- Form: `todo-sticky-form`, `todo-sticky-name`, `todo-sticky-color` (từng radio, tên màu ở `aria-label`), `todo-sticky-color-name`, `todo-sticky-form-note`, `todo-sticky-form-error`, `todo-sticky-submit`, `todo-sticky-cancel`.
+- Sticky: `todo-sticky` (`data-color` = 1–6), `todo-sticky-open-count`, `todo-sticky-unsaved-count`, `todo-sticky-empty`, `todo-quick-add`, `todo-quick-add-error`, `todo-tick-error`.
+- Việc: `todo-task` (`data-state` = `open` | `done` | `saving` | `unsaved`), `todo-task-toggle` (không có ở `unsaved`, `disabled` ở `saving`), `todo-task-retry`, `todo-task-discard`.
 
 ## Ngoài phạm vi
-- Sửa tên/màu, xoá, chuyển, sắp xếp, gập việc đã xong, dán nhiều dòng, link bấm được: 146. Dán nhiều dòng ở 145 bị ô nhập một dòng gộp lại thành một tên.
+- Sửa tên/màu, chọn cỡ sticky, xoá, chuyển, sắp xếp, gập việc đã xong, dán nhiều dòng, link bấm được: 146. Dán nhiều dòng ở 145 bị ô nhập một dòng gộp lại thành một tên.
 - Dải Hôm nay: 147. Issue: 148, 149. Cờ, hạn: 150. AI: 153.
 - Ô ghi nhanh từ mọi trang, phím tắt mở tool, huy hiệu ở sidebar, chuông.
 - Cấp tool cho member. Trước khi cấp phải nói rõ tên việc nằm dạng rõ trong `app.db` và bản sao lưu (R9).
@@ -365,3 +425,4 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | Câu hỏi mở | 2026-12-23 | User đồng ý cả 4 đề xuất; chiến dịch đổi thứ tự 146 trước 147. Design chưa duyệt |
 | 2 Design | 2026-12-23 | Canvas (riêng tư): https://claude.ai/artifact/FTkQNKjN1xNpXKysr7pwzY, 23 khung. Orchestrator đã xem đủ khung và tính lại tương phản: đạt AC-20, không trùng token. Đề xuất sửa: nhãn "n chưa lưu" nằm cùng hàng tên để không đẩy ô ghi nhanh xuống lúc đang gõ |
 | GATE 2 | 2026-12-23 | **Chờ user:** duyệt design; phẳng (đề xuất) hay có bóng; 13 token màu; bốn phần thêm ngoài AC (nhãn "n chưa lưu", câu nhắc chưa sửa/xoá được, số việc đã xong, tên màu đang chọn); chỗ sửa nhãn ở dòng trên |
+| GATE 2 | 2026-12-23 | User duyệt: kiểu phẳng, sáu màu, bốn phần thêm, sửa nhãn "chưa lưu". Thêm chọn cỡ sticky (Vừa / Cao / Rộng gấp đôi) vào story 146; 145 giữ tự co giãn |
