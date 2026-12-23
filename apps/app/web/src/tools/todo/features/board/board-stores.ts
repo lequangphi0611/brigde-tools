@@ -2,9 +2,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import { loadWithTimeout, type Loaded } from "../../../../shared/api/polled.ts";
 import { onSignIn, onSignOut } from "../../../../shared/api/session-signals.ts";
 import { fetchBoard, postTask, putTaskDone, todoBoardQueryKey, type BoardDto } from "./api.ts";
-import { withNewTask, withoutTask, withTask } from "./board-logic.ts";
+import { withNewTask, withoutTask, withTask, type TaskPlacement } from "./board-logic.ts";
 import { todoCopy } from "./copy.ts";
 import { createDockStore } from "./dock-store.ts";
+import { createStore } from "./store.ts";
 import { createQuickAddQueue } from "./quick-add-sender.ts";
 import { createTickQueue } from "./tick-sender.ts";
 
@@ -27,6 +28,15 @@ export async function patchBoard(queryClient: QueryClient, patch: (board: BoardD
 export const reloadBoard = (): void => void client?.invalidateQueries({ queryKey: todoBoardQueryKey });
 
 export const dockStore = createDockStore();
+
+export interface ArrangeState {
+  /** Lệnh sắp xếp hay chuyển đang gửi: mỗi lúc một lệnh, không có hàng lệnh. `move`: sang sticky khác, chờ server rồi mới đổi màn. */
+  readonly pending: (TaskPlacement & { readonly move: boolean }) | null;
+  /** Vị trí mới, cho trình đọc màn hình. */
+  readonly announcement: string;
+}
+export const IDLE_ARRANGE: ArrangeState = { pending: null, announcement: "" };
+export const arrangeStore = createStore<ArrangeState>(IDLE_ARRANGE);
 
 /** Vá cache của trang đang gắn (không làm gì nếu trang chưa từng mở). */
 export async function patchCached(patch: (board: BoardDto) => BoardDto): Promise<void> {
@@ -70,6 +80,7 @@ export function switchOwner(username: string): void {
   if (quickAddQueue.snapshot().owner === username) return;
   tickQueue.reset();
   dockStore.reset();
+  arrangeStore.set(IDLE_ARRANGE);
   quickAddQueue.setOwner(username);
 }
 
@@ -78,6 +89,7 @@ onSignOut(() => {
   quickAddQueue.signOut();
   tickQueue.reset();
   dockStore.reset();
+  arrangeStore.set(IDLE_ARRANGE);
 });
 
 /** Đóng hay tải lại tab khi còn dòng đang lưu hoặc chưa lưu thì trình duyệt hỏi (kể cả khi đang ở trang khác trong app). */

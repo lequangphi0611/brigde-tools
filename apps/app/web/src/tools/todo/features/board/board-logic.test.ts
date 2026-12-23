@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -205,6 +205,53 @@ describe("neighbourOf (146 AC-29)", () => {
     [[1, 2], [1, 2], 9, null],
   ])("trước %j, còn %j, mất %i → %s", (before, after, gone, expected) => {
     expect(neighbourOf(before, after, gone)).toBe(expected);
+  });
+});
+
+describe("sắp xếp (146 AC-17, AC-18, AC-20)", () => {
+  it.each([
+    [1, { index: 0, count: 3, up: null, down: { beforeId: 3 } }],
+    [2, { index: 1, count: 3, up: { beforeId: 1 }, down: { beforeId: null } }],
+    [3, { index: 2, count: 3, up: { beforeId: 2 }, down: null }],
+    [9, null],
+  ])("mốc của Lên, Xuống cho việc %i", (id, expected) => {
+    expect(arrangeTargets([1, 2, 3], id)).toEqual(expected);
+  });
+
+  const s: StickyDto = { id: 1, name: "s", color: 1, position: 1, doneCount: 1, tasks: [task(1), task(2), task(3), task(4, DONE_AT)] };
+  const t: StickyDto = { id: 2, name: "t", color: 1, position: 2, doneCount: 0, tasks: [task(5, null, 1, 2)] };
+  const idsOf = (board: { stickies: readonly StickyDto[] }) => board.stickies.map((x) => x.tasks.map((y) => y.id));
+
+  it("đặt trước mốc và cuối, tính lại position để xếp lại không trả về thứ tự cũ; làm lại cho cùng kết quả", () => {
+    const command = { taskId: 3, stickyId: 1, beforeId: 1 };
+    const moved = withPlacedTask({ stickies: [s, t] }, command);
+    expect(idsOf(moved)).toEqual([[3, 1, 2, 4], [5]]);
+    expect(idsOf(withPlacedTask(moved, command))).toEqual(idsOf(moved));
+    expect(stickyView(moved.stickies[0]!, [], new Map()).open.map((r) => r.taskId)).toEqual([3, 1, 2]);
+    expect(idsOf(withPlacedTask(moved, { taskId: 3, stickyId: 1, beforeId: null }))[0]).toEqual([1, 2, 3, 4]);
+  });
+
+  it("chuyển sticky đổi stickyId và số việc đã xong hai bên", () => {
+    const moved = withPlacedTask({ stickies: [s, t] }, { taskId: 4, stickyId: 2, beforeId: null });
+    expect(idsOf(moved)).toEqual([[1, 2, 3], [5, 4]]);
+    expect(moved.stickies.map((x) => x.doneCount)).toEqual([0, 1]);
+    expect(moved.stickies[1]!.tasks[1]!.stickyId).toBe(2);
+  });
+
+  it("thiếu việc, sticky đích hay mốc thì giữ nguyên bảng", () => {
+    const board = { stickies: [s, t] };
+    for (const command of [{ taskId: 9, stickyId: 1, beforeId: null }, { taskId: 1, stickyId: 9, beforeId: null }, { taskId: 1, stickyId: 2, beforeId: 2 }]) {
+      expect(withPlacedTask(board, command)).toBe(board);
+    }
+  });
+
+  it("isPlaced: đọc lại bảng thấy đúng chỗ đã xin", () => {
+    const board = { stickies: [s, t] };
+    expect(isPlaced(board, { taskId: 1, stickyId: 1, beforeId: 2 })).toBe(true);
+    expect(isPlaced(board, { taskId: 2, stickyId: 1, beforeId: 1 })).toBe(false);
+    expect(isPlaced(board, { taskId: 5, stickyId: 2, beforeId: null })).toBe(true);
+    expect(isPlaced(board, { taskId: 1, stickyId: 2, beforeId: null })).toBe(false);
+    expect(isPlaced(board, { taskId: 1, stickyId: 1, beforeId: null })).toBe(false);
   });
 });
 

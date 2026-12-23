@@ -6,6 +6,7 @@ import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
+import { ArrangeButtons, MoveControl, type RowArrange } from "./TaskArrange.tsx";
 import { isCancelKey } from "./quick-add-keys.ts";
 import { TaskEditor } from "./TaskEditor.tsx";
 import styles from "./TaskRow.module.css";
@@ -19,6 +20,8 @@ interface TaskRowProps {
   readonly menuOpen: boolean;
   readonly onMenu: (open: boolean) => void;
   readonly onDelete: (taskId: number, title: string, clientKey: string) => void;
+  /** `null`: dòng không sắp xếp, chuyển được (đã xong, chưa lưu). */
+  readonly arrange: RowArrange | null;
   /** Ô sửa của dòng đang mở. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
   readonly editing: boolean;
   readonly onEditing: (editing: boolean, gone?: boolean) => void;
@@ -39,7 +42,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown, không link). */
-export function TaskRow({ task, menuOpen, onMenu, onDelete, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -134,11 +137,13 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, editing, onEditing, 
             <Button data-testid="todo-task-rename" onClick={startEdit}>
               {todoCopy.rename}
             </Button>
+            {arrange === null ? null : <ArrangeButtons arrange={arrange} />}
             <span className={styles.danger}>
               <Button data-testid="todo-task-delete" onClick={() => onDelete(taskId, title, clientKey)}>
                 {todoCopy.delete}
               </Button>
             </span>
+            {arrange === null || arrange.targets.length === 0 ? null : <MoveControl title={title} arrange={arrange} />}
           </ActionRow>
         </div>
       ) : null}

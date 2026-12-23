@@ -82,5 +82,9 @@ export const putTaskDeleted = (taskId: number, deleted: boolean): Promise<WriteR
 export const putStickyDeleted = (stickyId: number, deleted: boolean): Promise<WriteResult<unknown>> =>
   write("PUT", `/api/todo/stickies/${stickyId}/deleted`, { deleted });
 
+/** Đặt chỗ việc (146): vào sticky `stickyId`, ngay trước việc `beforeId`, `null` = cuối. */
+export const putTaskPlace = (taskId: number, body: { readonly stickyId: number; readonly beforeId: number | null }): Promise<WriteResult<unknown>> =>
+  write("PUT", `/api/todo/tasks/${taskId}/place`, body);
+
 export const patchSticky = (stickyId: number, body: { readonly name: string; readonly color: number }): Promise<WriteResult<StickyDto>> =>
   write("PATCH", `/api/todo/stickies/${stickyId}`, body);

@@ -4,7 +4,7 @@ import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { MAX_STICKIES, neighbourOf, orphanTasks, stickyView } from "./board-logic.ts";
+import { MAX_STICKIES, neighbourOf, orphanTasks, stickyView, withPlacedTask } from "./board-logic.ts";
 import { quickAddQueue, tickQueue } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
@@ -18,7 +18,7 @@ import { useBoard } from "./use-board.ts";
 
 /** Trang `/todo` (145): các sticky của người đang đăng nhập, ghi nhanh và tick tại chỗ. */
 export function TodoBoardPage() {
-  const { value, retry, ticks, pending } = useBoard();
+  const { value, retry, ticks, pending, arrange } = useBoard();
   const [formRequested, setFormRequested] = useState(false);
   const [formFocus, setFormFocus] = useState(0);
   /** Sticky vừa tạo: con trỏ nhảy vào ô ghi nhanh của nó. */
@@ -45,6 +45,9 @@ export function TodoBoardPage() {
     }
   }, [formOpen]);
 
+  // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ.
+  const placing = arrange.pending;
+  const shown = value.state === "ok" && placing !== null && !placing.move ? withPlacedTask(value.data, placing).stickies : stickies;
   const full = stickies !== null && stickies.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
   const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
@@ -104,7 +107,7 @@ export function TodoBoardPage() {
             </div>
           ) : null}
           <div className={styles.grid}>
-            {stickies.map((sticky) => (
+            {(shown ?? stickies).map((sticky) => (
               <StickyCard
                 key={sticky.id}
                 sticky={sticky}
@@ -112,6 +115,7 @@ export function TodoBoardPage() {
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
                 view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
+                arranging={placing !== null}
                 tickError={ticks.errors.get(sticky.id)?.title ?? null}
                 onStickyEditing={onStickyEditing}
                 focusQuickAdd={focusSticky === sticky.id}
@@ -141,6 +145,9 @@ export function TodoBoardPage() {
               />
             ) : null}
           </div>
+          <p className="sr-only" aria-live="polite">
+            {arrange.announcement}
+          </p>
           <Dock />
         </>
       )}

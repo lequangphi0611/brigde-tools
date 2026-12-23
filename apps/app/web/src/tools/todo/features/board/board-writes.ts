@@ -1,7 +1,7 @@
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
-import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putTaskDeleted, type BoardDto, type WriteResult } from "./api.ts";
-import { withoutSticky, withoutTask, withStickyEdit, withTitle } from "./board-logic.ts";
-import { dockStore, patchCached, reloadBoard, taskGone, tickQueue } from "./board-stores.ts";
+import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putTaskDeleted, putTaskPlace, type BoardDto, type WriteResult } from "./api.ts";
+import { isPlaced, withoutSticky, withoutTask, withPlacedTask, withStickyEdit, withTitle, type TaskPlacement } from "./board-logic.ts";
+import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted } from "./dock-store.ts";
 
@@ -164,4 +164,59 @@ export async function undoDelete(): Promise<void> {
   } finally {
     if (undoing === epoch) undoing = null;
   }
+}
+
+/**
+ * Gửi một lệnh đặt chỗ (146). Đang có lệnh thì bỏ qua. Trả `true` khi việc đã ở đúng chỗ. Lỗi thì bỏ lệnh (màn tự về thứ tự trước lần
+ * bấm, kể cả khi không tải lại được); mất câu trả lời thì đọc lại bảng, thấy đã đúng chỗ là xong.
+ */
+async function place(
+  command: TaskPlacement & { readonly move: boolean },
+  announcement: string,
+  messages: { readonly failed: string; readonly full: string },
+): Promise<boolean> {
+  if (arrangeStore.get().pending !== null) return false;
+  const changed = session();
+  dockStore.clearError();
+  arrangeStore.set({ pending: command, announcement });
+  const res = await putTaskPlace(command.taskId, { stickyId: command.stickyId, beforeId: command.beforeId });
+  if (changed()) return false;
+  let done = res.kind === "ok";
+  if (done) await patchCached((board) => withPlacedTask(board, command));
+  if (res.kind === "unclear") {
+    const board = await reread();
+    if (changed()) return false;
+    if (board !== null && isPlaced(board, command)) {
+      done = true;
+      await patchCached(() => board);
+    }
+  }
+  if (!done) {
+    const code = res.kind === "http" ? res.code : "";
+    if (code === "task_not_found") {
+      await taskGone(command.taskId);
+      tickQueue.forget(command.taskId);
+    } else if (code === "place_changed" || code === "sticky_not_found") dockStore.report(todoCopy.placeChanged);
+    else dockStore.report(code === "task_limit" ? messages.full : messages.failed);
+  }
+  arrangeStore.set(done ? { pending: null, announcement } : IDLE_ARRANGE);
+  reloadBoard();
+  return done;
+}
+
+/** "Lên", "Xuống": đổi chỗ trong cùng sticky, màn đổi ngay. */
+export async function reorderTask(command: TaskPlacement & { readonly title: string }, announcement: string): Promise<void> {
+  const { taskId, stickyId, beforeId } = command;
+  await place({ taskId, stickyId, beforeId, move: false }, announcement, { failed: todoCopy.arrangeFailed, full: todoCopy.arrangeFailed });
+}
+
+/** "Chuyển sang…": xuống cuối sticky đích. */
+export async function moveTask(command: { readonly taskId: number; readonly stickyId: number; readonly title: string; readonly stickyName: string }): Promise<boolean> {
+  const { taskId, stickyId, title, stickyName } = command;
+  const done = await place({ taskId, stickyId, beforeId: null, move: true }, "", {
+    failed: todoCopy.moveFailed(title),
+    full: todoCopy.targetFull(stickyName),
+  });
+  if (done) dockStore.moved(todoCopy.moved(title, stickyName));
+  return done;
 }

@@ -118,6 +118,67 @@ export function focusAfterDelete(rows: ReadonlyArray<{ readonly clientKey: strin
   return (rows.slice(at + 1).find(saved) ?? rows.slice(0, Math.max(at, 0)).reverse().find(saved))?.clientKey ?? null;
 }
 
+/** Một lệnh đặt chỗ việc: vào sticky `stickyId`, ngay trước việc `beforeId`, `null` = cuối. */
+export interface TaskPlacement {
+  readonly taskId: number;
+  readonly stickyId: number;
+  readonly beforeId: number | null;
+}
+
+/**
+ * Bảng sau khi đặt chỗ, cùng luật với server: tính lại `position` (không chỉ đảo mảng, vì các hàm xếp đọc `position`). Làm lại trên
+ * bảng đã đặt cho cùng thứ tự. Thiếu việc, sticky đích hay mốc thì trả nguyên bảng.
+ */
+export function withPlacedTask(board: BoardDto, { taskId, stickyId, beforeId }: TaskPlacement): BoardDto {
+  const task = board.stickies.flatMap((s) => s.tasks).find((t) => t.id === taskId);
+  const target = board.stickies.find((s) => s.id === stickyId);
+  if (task === undefined || target === undefined) return board;
+  const rest = target.tasks.filter((t) => t.id !== taskId);
+  const anchor = rest.find((t) => t.id === beforeId);
+  if (beforeId !== null && anchor === undefined) return board;
+  const position = anchor === undefined ? Math.max(0, ...rest.map((t) => t.position)) + 1 : anchor.position;
+  const shifted = anchor === undefined ? rest : rest.map((t) => (t.position >= position ? { ...t, position: t.position + 1 } : t));
+  const tasks = orderTasks([...shifted, { ...task, stickyId, position }]);
+  const movedIn = !target.tasks.some((t) => t.id === taskId);
+  return {
+    stickies: board.stickies.map((s) => {
+      if (s.id === stickyId) return { ...s, tasks, doneCount: s.doneCount + (movedIn ? isDone(task) : 0) };
+      if (!s.tasks.some((t) => t.id === taskId)) return s;
+      return { ...s, tasks: s.tasks.filter((t) => t.id !== taskId), doneCount: s.doneCount - isDone(task) };
+    }),
+  };
+}
+
+/** Bảng đọc lại đã đúng chỗ vừa xin chưa (dùng khi mất câu trả lời). */
+export function isPlaced(board: BoardDto, { taskId, stickyId, beforeId }: TaskPlacement): boolean {
+  const ids = [...(board.stickies.find((s) => s.id === stickyId)?.tasks ?? [])].sort(byPosition).map((t) => t.id);
+  const at = ids.indexOf(taskId);
+  if (at < 0) return false;
+  return beforeId === null ? at === ids.length - 1 : ids[at + 1] === beforeId;
+}
+
+export interface ArrangeTargets {
+  /** Chỗ đang đứng trong các việc chưa xong đã lưu (từ 0) và số việc đó. */
+  readonly index: number;
+  readonly count: number;
+  /** Mốc của "Lên" và "Xuống"; `null` = không đi được. */
+  readonly up: { readonly beforeId: number } | null;
+  readonly down: { readonly beforeId: number | null } | null;
+}
+
+/** `ids`: các việc chưa xong đã lưu theo thứ tự đang hiện. Lệnh nói đích ("trước M", "cuối") nên gửi lại không dời hai lần. */
+export function arrangeTargets(ids: readonly number[], taskId: number): ArrangeTargets | null {
+  const index = ids.indexOf(taskId);
+  if (index < 0) return null;
+  const previous = ids[index - 1];
+  return {
+    index,
+    count: ids.length,
+    up: previous === undefined ? null : { beforeId: previous },
+    down: index === ids.length - 1 ? null : { beforeId: ids[index + 2] ?? null },
+  };
+}
+
 /** Sticky nhận focus khi `goneId` mất khỏi bảng: cái kế còn lại, không có thì cái trước; `null` = bảng không còn cái nào. */
 export function neighbourOf(before: readonly number[], after: readonly number[], goneId: number): number | null {
   const at = before.indexOf(goneId);
@@ -136,7 +197,8 @@ export const clientKeysOf = (board: BoardDto): ReadonlySet<string> => new Set(bo
 
 /** Khoá của hàng nút ⋯ đang mở: cả bảng mỗi lúc một hàng. */
 export const menuKeys = {
-  task: (clientKey: string): string => `task:${clientKey}`,
+  /** Kèm sticky: việc vừa chuyển đi không mang theo hàng nút đang mở. */
+  task: (stickyId: number, clientKey: string): string => `task:${stickyId}:${clientKey}`,
   sticky: (stickyId: number): string => `sticky:${stickyId}`,
 };
 
