@@ -3,6 +3,7 @@ import { EnvironmentChecks } from "../contexts/operations/application/environmen
 import { SettingPollRecordStore } from "../contexts/tracking/infrastructure/setting-poll-record-store.ts";
 import { SettingEngineRunRecordStore } from "../contexts/translation/infrastructure/setting-engine-run-record-store.ts";
 import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import type { BackupStatus } from "../../../shared/infrastructure/backup/backup-status.ts";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
@@ -12,7 +13,7 @@ import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { AiProviderCheck, AiProviderName } from "../contexts/operations/domain/environment-report.ts";
 import { StatusQuery } from "./status.ts";
 
-function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number } } = {}) {
+function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number }; backup?: BackupStatus } = {}) {
   const db = openAppStorage({ path: ":memory:" });
   const settings = new SqliteSettingStore(db);
   const clock = new ControllableClock();
@@ -30,7 +31,7 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: {
   });
   const query = new StatusQuery({
     environmentChecks, pollRecords, engineRuns, jobs, tracking: { listProjects: () => opts.tracked ?? [] }, configuredProjects: { list: () => (opts.configured === false ? [] : [{ id: "org:o/1", seq: 1, owner: "o", ownerType: "org" as const, number: 1, statusField: "Status", closedStatuses: [] }]) }, unitOfWork: new SqliteUnitOfWork(db), clock,
-    pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null, buildInfo: () => opts.build ?? { version: "dev", commit: null }, pushMetrics: () => opts.push ?? { connections: 0, requestsPerSecond: 0 },
+    pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null, buildInfo: () => opts.build ?? { version: "dev", commit: null }, pushMetrics: () => opts.push ?? { connections: 0, requestsPerSecond: 0 }, backupStatus: () => opts.backup ?? null,
     aiProvider: () => (ai.reads++, ai.current),
   });
   return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs, ai };
@@ -58,8 +59,17 @@ describe("StatusQuery (009)", () => {
       logFile: null,
       build: { version: "dev", commit: null },
       push: { connections: 0, requestsPerSecond: 0 },
+      backup: null,
     });
     expect(query.summary()).toEqual({ problems: [] });
+  });
+
+  it("156 AC-11: sao lưu lỗi → view mang backup, get và summary cùng có backup_failed", () => {
+    const backup = { reason: "low_disk", lastGoodAt: null, folder: "/data/backups" };
+    const { query } = setup({ backup });
+    expect(query.get().backup).toEqual(backup);
+    expect(query.get().problems).toEqual(["backup_failed"]);
+    expect(query.summary()).toEqual({ problems: ["backup_failed"] });
   });
 
   it("052 AC-12: push lấy từ pushMetrics, đọc mỗi lần", () => {

@@ -11,7 +11,7 @@ import { PnpmPackageManager, resolveCmdPath } from "./infrastructure/pnpm-packag
 import { PowerShell } from "./infrastructure/powershell.ts";
 import { PowerShellTaskScheduler } from "./infrastructure/powershell-task-scheduler.ts";
 import { PowerShellUserFolders } from "./infrastructure/powershell-user-folders.ts";
-import { SqliteDatabaseBackup } from "./infrastructure/sqlite-database-backup.ts";
+import { SqliteDatabaseBackup } from "../../shared/infrastructure/sqlite/sqlite-database-backup.ts";
 import { StdinConfirm } from "./infrastructure/stdin-confirm.ts";
 import { WindowsAppProcesses } from "./infrastructure/windows-app-processes.ts";
 import { WindowsTarZipArchive } from "./infrastructure/windows-tar-zip-archive.ts";

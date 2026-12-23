@@ -77,7 +77,7 @@ Mỗi `dataDir` chỉ cho một instance. Đang có app chạy nền thì `pnpm 
 C:\tools\bridge-tools\bridge-tools.cmd uninstall
 ```
 
-In `[service] OK uninstall`, dòng `[service] dir=<thư mục cài>` và `[service] WARN remove_dir_manually`: lệnh không xoá thư mục cài, hãy xoá tay thư mục đó nếu không dùng nữa (chạy `uninstall` từ chính thư mục cài thì xoá sau khi lệnh kết thúc). **Dữ liệu ở `dataDir` được giữ nguyên, gồm cả thư mục `backups` (bản sao DB của deploy).** Lối tắt `Deploy Bridge Tools.cmd` trên Desktop bị xoá nếu đúng là của lệnh cài này (file lạ cùng tên được giữ; không xoá được thì `[service] WARN desktop_shortcut_left`). Task không còn: `[service] OK uninstall already_removed`.
+In `[service] OK uninstall`, dòng `[service] dir=<thư mục cài>` và `[service] WARN remove_dir_manually`: lệnh không xoá thư mục cài, hãy xoá tay thư mục đó nếu không dùng nữa (chạy `uninstall` từ chính thư mục cài thì xoá sau khi lệnh kết thúc). **Dữ liệu ở `dataDir` được giữ nguyên, gồm cả thư mục `backups` (bản sao định kỳ và bản sao lúc deploy).** Lối tắt `Deploy Bridge Tools.cmd` trên Desktop bị xoá nếu đúng là của lệnh cài này (file lạ cùng tên được giữ; không xoá được thì `[service] WARN desktop_shortcut_left`). Task không còn: `[service] OK uninstall already_removed`.
 
 ## Xem log
 
@@ -108,6 +108,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
+| `[backup]` | Bản sao định kỳ (156, `shared/infrastructure/backup/`) | `OK file=<tên file> mb=<n> ms=<n> kept=<n>`, `FAIL reason=<mã>`, `WARN prune_failed`. Không đường dẫn, không message của SQLite, không dữ liệu; lượt chưa đến hạn không in gì. Bảng tra mã ở mục "Sao lưu định kỳ (156)" | Kiểm sao lưu định kỳ (156) |
 | `ai-check` | Lệnh `pnpm -s ai-check` và mục `ai-check` của `pnpm diagnose` (072, ngoài process app, chỉ stdout) | `OK\|WARN\|SKIP\|FAIL provider=<id> api=<mã> … ms=<n> hash=<8 hex> tlsEnv=<tên biến\|none> proxyEnv=<…> systemCa=<yes\|no> data=<nguồn>`; `FAIL storage:<mã>`; `hint <tên biến>` khi `unreachable`; `FAIL bad_args`, `FAIL data_dir_invalid data=<nguồn>` (exit 2), `FAIL internal` (exit 1); phía `diagnose`: `FAIL spawn:<timeout\|mã>`, `FAIL no_output exit=<n>`. Không key, URL, host, model, đường dẫn. Mở `app.db` chỉ đọc khi service không chạy vẫn có thể để lại `app.db-wal`/`app.db-shm` cạnh `app.db` (SQLite không xoá được khi chỉ đọc); `app.db` không đổi, hai file này vô hại. | Kiểm provider dưới Task Scheduler (072) |
 | `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
 | `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>` (thêm ` must_change=1` khi tài khoản đang bị buộc đổi mật khẩu), `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts\|account_locked from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>` (thêm ` forced=1` khi đổi lúc bị buộc đổi), `PASSWORD_FAIL user=<id> reason=…`; màn Thành viên (033, chỉ id): `MEMBER_ACCESS_SET user=<id> by=<id> tools=<ids\|-> projects=<số>`, `ACCOUNT_LOCKED user=<id> by=<id> revoked=<n>`, `ACCOUNT_UNLOCKED user=<id> by=<id>`, `PASSWORD_RESET user=<id> by=<id> revoked=<n>`, `USERNAME_CHANGED user=<id> by=<id>`; GitHub login (104, chỉ id và mã): `GITHUB_LOGIN_SET user=<id> source=username\|custom` khi người dùng lưu trên `/account`, `GITHUB_LOGIN_CHECK user=<id> result=matched\|not_found\|unchecked` (thêm ` reason=<mã lỗi GitHub>` khi `unchecked`) khi kết quả tra GHES đổi (không in mỗi lần đọc). Không bao giờ có login GitHub, mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
@@ -455,7 +456,7 @@ C:\tools\bridge-tools\bridge-tools.cmd rollback [--yes]
 Về **bản trước một bước** (bản trước deploy gần nhất). Chỉ dùng được khi bản mới chạy được nhưng có lỗi, và ngay sau một deploy (có `deploy.json` trỏ đúng bản đang chạy); chạy lần nữa in `FAIL no_previous`. Lệnh in kế hoạch rồi hỏi `Rollback về bản <id>? (y/N)`:
 
 - `[rollback] INFO from=<mới> to=<cũ> db=keep`: bản mới không thêm migration, bản cũ mở được DB hiện tại: **giữ DB, không mất gì**.
-- `[rollback] INFO … db=restore backup_at=<giờ>` kèm `[rollback] WARN data_loss`: bản mới đã thêm migration nên bản cũ không mở được DB hiện tại (`schema_too_new`); phải khôi phục bản sao lúc deploy. **Mọi thứ ghi sau giờ sao lưu mất**: sticky và việc của Todo (gõ tay, không tạo lại được), bản dịch (tốn quota Claude để dịch lại), trạng thái đã đọc, project thêm từ UI, theo dõi lại/huỷ theo dõi; mốc theo dõi lùi lại nên issue thay đổi sau giờ đó có thể được **dịch lại và báo toast lần hai**. DB hiện tại được sao lưu trước khi khôi phục (`[rollback] backup=<đường dẫn>` sau `OK`), lấy lại bằng tay được.
+- `[rollback] INFO … db=restore backup_at=<giờ>` kèm `[rollback] WARN data_loss`: bản mới đã thêm migration nên bản cũ không mở được DB hiện tại (`schema_too_new`); phải khôi phục bản sao lúc deploy. **Mọi thứ ghi sau giờ sao lưu mất**: sticky và việc của Todo (gõ tay, không tạo lại được), bản dịch (tốn quota Claude để dịch lại), trạng thái đã đọc, project thêm từ UI, theo dõi lại/huỷ theo dõi; mốc theo dõi lùi lại nên issue thay đổi sau giờ đó có thể được **dịch lại và báo toast lần hai**. DB hiện tại được sao lưu trước khi khôi phục ("bản sao an toàn", dòng `[rollback] backup=<đường dẫn>` sau `OK`). **Cần lấy lại dữ liệu thì chép file đó ra chỗ khác ngay** (nó bị dọn sau ba lần deploy) rồi làm theo mục "Khôi phục từ bản sao", phần B (vài việc Todo) hoặc C (nhiều). Bản sao định kỳ không thay được bước này: bản lấy sau deploy mang schema mới, bản cũ không mở được.
 
 Các bước: `stop`, (nếu `db=restore`: `backup`, `restore`), `switch`, `start`, `health_check`; thành công in `[rollback] OK release=<cũ> from=<mới> db=<kept|restored>`. Lỗi: quay lại bản đang chạy trước rollback (`revert=ok`, giữ `deploy.json`) hoặc `revert=failed at=<bước>` (làm tiếp theo mục dưới). Thư mục của bản mới không bị xoá (dọn ở lần deploy sau).
 
@@ -470,10 +471,68 @@ Dùng khi lệnh in `rollback=failed` / `revert=failed`, hoặc `bridge-tools.cm
 
 Không còn cách nào: gỡ (`uninstall`) và cài lại từ zip (mục "Cài lần đầu"); `dataDir` giữ nguyên.
 
+## Sao lưu định kỳ (156)
+
+App tự sao lưu `app.db` **khi đang chạy**, không phải làm gì (thiết kế: `docs/architecture/adr/0062-periodic-db-backup.md`).
+
+- **Khi nào:** kiểm lần đầu 2 phút sau khi app chạy, rồi mỗi giờ; mỗi ngày UTC một bản (sang ngày mới lúc 07:00 giờ VN). Máy tắt nhiều ngày thì khi chạy lại chỉ tạo một bản của hôm nay.
+- **Ở đâu:** `<dataDir>\backups\auto-<YYYYMMDD-HHmmss>.db`, giờ trong tên là UTC (VN +7). File `auto-*.db.tmp` là bản đang ghi dở, lượt sau tự xoá.
+- **Giữ bản:** 7 bản `auto-` mới nhất cộng bản mới nhất của mỗi tuần (thứ Hai đến Chủ nhật, UTC) trong 4 tuần gần nhất có bản; bản cũ nhất khoảng 2 đến 3 tuần khi app chạy mỗi ngày. Tính theo các file đang có, không theo tuổi.
+- **Trong lúc sao lưu** app không trả lời request (thường dưới một giây, mỗi ngày một lần).
+- **Khi lỗi:** app vẫn chạy, thử lại mỗi giờ; `/status` (admin) hiện một hộp lỗi và huy hiệu "Tình trạng" cộng một. Bình thường trang không nhắc gì tới sao lưu.
+
+Tra mã lỗi của dòng `[backup]` trong `<dataDir>\logs\app.log`:
+
+| Dòng | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `[backup] FAIL reason=low_disk` | Ổ chứa dữ liệu còn trống ít hơn cỡ `app.db` + `app.db-wal` + 500 MiB | Xoá bớt file không cần trên ổ đó cho tới khi trống ít nhất 2 GB; không xoá gì trong `dataDir` |
+| `[backup] FAIL reason=corrupt` | `app.db` hỏng (không qua `quick_check`) | **Chưa khởi động lại app hay máy, chưa deploy.** Chép `<dataDir>\backups` ra chỗ khác rồi làm mục "Khôi phục từ bản sao" |
+| `[backup] FAIL reason=busy` | Chương trình khác đang khoá `app.db` (vd DB Browser) | Đóng chương trình đó |
+| `[backup] FAIL reason=open_failed` | Không mở được `app.db` (thiếu quyền, lỗi đọc, file bị xoá) | Xem quyền trên `dataDir` và phần mềm chặn (antivirus) |
+| `[backup] FAIL reason=write_failed` | Không ghi/đổi tên được bản sao (ổ đầy, thiếu quyền, antivirus chặn) | Xem ổ đĩa, quyền của `<dataDir>\backups`, phần mềm chặn |
+| `[backup] FAIL reason=internal` | Lỗi không lường trước | Đợi lượt sau; còn lặp lại thì báo kèm dòng log |
+| `[backup] WARN prune_failed` | Không xoá được bản thừa (file bị mở); lượt đó vẫn thành công | Vô hại; đóng chương trình đang mở file |
+
+**Bản sao không cứu được:** hỏng ổ, mất máy, xoá cả `dataDir` (bản sao nằm cùng ổ, cùng thư mục với DB); mất khoá chủ `secrets\ai-master.key` (không nằm trong `app.db`, ADR-0040); dữ liệu gõ sau bản gần nhất (tối đa khoảng một ngày làm việc); dữ liệu bị ghi sai từ quá khoảng 3 tuần. Thỉnh thoảng chép `backups` sang nơi công ty cho phép, và chép riêng `ai-master.key`.
+
+**Dữ liệu đã xoá còn trong bản sao.** Xoá trong Todo là xoá mềm nên chữ vẫn nằm trong chính `app.db`, và mọi bản sao lấy sau đó cũng có. Thứ bị xoá thật (vd board bị gỡ) còn trong các bản `auto-` tới khoảng 3 tuần (lâu hơn nếu app tắt), và trong các bản `app-` tới khi deploy dọn. Muốn xoá hẳn phải xoá tay các bản sao. Bản sao chứa mọi thứ có trong `app.db`, gồm token link mời dạng rõ (ADR-0032): **không gửi cho người khác**.
+
+## Khôi phục từ bản sao
+
+Giờ trong tên file bản sao là UTC (VN +7). `auto-<…>.db` là bản định kỳ, `app-<…>.db` là bản lấy lúc deploy hoặc rollback.
+
+### A. Khôi phục cả file (DB hỏng, mất DB)
+
+Dữ liệu của **mọi người** lùi về giờ của bản sao.
+
+1. `bridge-tools.cmd stop`, chờ `bridge-tools.cmd status` báo `app=down`.
+2. **Chép cả thư mục `<dataDir>\backups` ra chỗ khác** trước khi làm gì tiếp.
+3. Chuyển `app.db`, `app.db-wal`, `app.db-shm` hiện có (cả ba, nếu có) sang một thư mục riêng, đừng xoá. **Để `app.db-wal` cũ cạnh file khôi phục sẽ làm DB hỏng.**
+4. Chép bản `auto-<…>.db` hoặc `app-<…>.db` mới nhất còn tốt vào `<dataDir>` và đổi tên thành `app.db`.
+5. `bridge-tools.cmd start`. Bản sao từ bản app cũ hơn được tự nâng schema. Log báo `[storage] FAIL schema_too_new` nghĩa là bản sao mới hơn app đang chạy: chọn bản cũ hơn hoặc deploy bản app mới.
+6. Kiểm `/status`, mở Todo.
+
+Hệ quả: bản dịch ghi sau giờ sao lưu mất (tốn quota để dịch lại), trạng thái đã đọc và project thêm từ UI lùi lại, issue thay đổi sau giờ đó có thể được dịch lại và báo toast lần hai; tài khoản, quyền và mật khẩu đổi sau giờ sao lưu bị lùi; **sổ worklog đã log cũng lùi, nên xem Jira trước khi log lại các ngày đó** để tránh log trùng.
+
+### B. Chỉ lấy lại vài việc Todo (sau rollback, hoặc lỡ mất vài dòng)
+
+Không khôi phục cả file. Chép bản sao ra chỗ khác (sau rollback là file ở dòng `[rollback] backup=`), mở bản chép đó bằng DB Browser for SQLite, chạy câu dưới rồi gõ lại vào app:
+
+```sql
+SELECT s.name AS sticky, t.title, t.created_at, t.done_at, t.deleted_at
+FROM todo_task t JOIN todo_sticky s ON s.id = t.sticky_id
+WHERE t.user_id = (SELECT id FROM user_account WHERE username_key = lower('<tên đăng nhập>'))
+ORDER BY s.position, t.position;
+```
+
+### C. Sau rollback mà dữ liệu gõ thêm nhiều
+
+Chép ngay file `[rollback] backup=` ra chỗ khác (nó bị dọn sau ba lần deploy). Khi có bản app đã sửa với schema bằng hoặc mới hơn thì deploy, rồi làm mục A với file đó. Mọi thứ ghi trong thời gian chạy bản cũ sẽ mất; chọn B nếu phần đó đáng giữ hơn.
+
 ## Giữ 3 bản và thư mục `backups`
 
 - `<installRoot>\releases`: sau mỗi deploy thành công giữ 3 bản mới nhất theo id, **không bao giờ xoá bản đang chạy và bản trước**; thư mục không đúng dạng id không bị đụng. Xoá được thư mục cũ bằng tay (không bị khoá khi app đã dừng).
-- `<dataDir>\backups`: giữ 3 file `app-*.db` mới nhất cộng file mà `deploy.json` đang tham chiếu; file khác trong thư mục không bị đụng. Nằm trong `dataDir` (thư mục riêng của bạn), không ở thư mục cài, và còn sau `uninstall`. Mở được bằng `sqlite3` hoặc DB Browser.
+- `<dataDir>\backups`: deploy giữ 3 file `app-*.db` mới nhất cộng file mà `deploy.json` đang tham chiếu; app giữ bản định kỳ `auto-*.db` theo luật ở mục "Sao lưu định kỳ (156)". Hai cơ chế không xoá file của nhau, và file tên khác không bị đụng. Nằm trong `dataDir` (thư mục riêng của bạn), không ở thư mục cài, và còn sau `uninstall`. Mở được bằng `sqlite3` hoặc DB Browser.
 - `<installRoot>\logs\install.log` nhận cả log `pnpm` của deploy.
 
 ## Xử lý sự cố: `deploy` và `rollback`
@@ -495,7 +554,7 @@ Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn;
 | `FAIL zip_layout` | Zip không đúng cấu trúc (không phải zip của repo này, hai thư mục gốc, thiếu file bắt buộc) | Tải đúng zip "Download ZIP" của repo |
 | `FAIL already_deployed release=<id>` | Zip này đúng là bản đang chạy | Không cần làm gì; muốn bản khác thì tải zip mới |
 | `FAIL zip_older_than_current` (kèm `INFO zip_downloaded=… current_downloaded=…`) | Zip tải không muộn hơn bản đang chạy | **Tải lại zip** (giờ tải là giờ sửa file) rồi deploy; về bản cũ: `rollback` |
-| `FAIL db_corrupt` | Không đọc được `app.db` hiện tại (hỏng hoặc không phải SQLite) khi kiểm trước; exit 2, chưa dừng app | Khôi phục `app.db` từ `<dataDir>\backups` bằng tay (mục "Quay lại bằng tay", bước 3) hoặc xử lý theo `/status`; rồi chạy lại |
+| `FAIL db_corrupt` | Không đọc được `app.db` hiện tại (hỏng hoặc không phải SQLite) khi kiểm trước; exit 2, chưa dừng app | Khôi phục `app.db` từ `<dataDir>\backups` (mục "Khôi phục từ bản sao", phần A) hoặc xử lý theo `/status`; rồi chạy lại |
 | `FAIL schema_older_than_db` | Zip có ít migration hơn DB hiện tại (vd zip của nhánh cũ): bản đó chắc chắn không mở được DB | Tải zip đúng nhánh/mới hơn |
 | `FAIL running_outside_task port=<n>` / `port_in_use port=<n>` | App chạy ngoài task (vd `pnpm start`) / chương trình khác chiếm cổng | Tắt chương trình đó rồi chạy lại |
 | `FAIL config_invalid field=APP_DATA_DIR` | `service.json` có `APP_DATA_DIR` không hợp lệ | Sửa `env.APP_DATA_DIR` trong `service.json` |
@@ -507,7 +566,7 @@ Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn;
 | `FAIL step=stop reason=stop_timeout rollback=<ok\|failed>` (+ `log=` khi `failed`) | Không dừng hẳn được app trong 15 giây | Xem Task Manager tìm `node.exe` còn sót; `rollback=failed` → `status`/`start` |
 | `FAIL step=stop reason=data_dir_busy rollback=…` | Có chương trình khác (vd `pnpm start`) giữ `instance.lock` của `dataDir` sau khi app đã dừng | Tắt chương trình đó rồi chạy lại |
 | `FAIL step=stop\|backup reason=unexpected rollback=…` | Lỗi bất ngờ khi dừng/giữ khoá/đọc DB/sao lưu (vd không giữ được `instance.lock`, Task Scheduler báo lỗi, DB hỏng sau khi dừng); chạy lại bản cũ | Chạy `status`; sửa nguyên nhân rồi chạy lại |
-| `FAIL step=backup reason=<mã> rollback=…` | Không sao lưu được DB: `corrupt` (DB không qua kiểm tra), `write_failed` (ổ đầy/thiếu quyền), `backup_exists` | Sửa nguyên nhân rồi chạy lại; bản cũ được chạy lại, DB không đổi |
+| `FAIL step=backup reason=<mã> rollback=…` | Không sao lưu được DB: `corrupt` (DB không qua kiểm tra), `busy` (chương trình khác đang khoá `app.db`, vd DB Browser), `open_failed` (không mở được file), `write_failed` (ổ đầy/thiếu quyền), `backup_exists` | `busy`: đóng chương trình đó; `open_failed`: xem quyền và phần mềm chặn; còn lại: sửa nguyên nhân. Rồi chạy lại; bản cũ được chạy lại, DB không đổi |
 | `FAIL step=switch rollback=<ok\|failed>` (không có `reason=`) | Không ghi được `deploy.json` (ổ đầy/thiếu quyền): chạy lại bản cũ, **DB không bị khôi phục** (DB chưa bị bản mới ghi), thư mục bản mới giữ lại (dọn ở lần deploy sau); `failed` kèm `log=` | Sửa ổ đĩa/quyền; chạy lại. `failed` → `status`/`start` |
 | `FAIL step=switch` (không `reason=`, ghi `current.txt`/`launcher.mjs` lỗi) / `start code=<mã>` / `start reason=start_timeout` / `health_check reason=version_mismatch` + `rollback=ok` | Bản mới không lên → đã tự rollback (DB khôi phục từ bản sao, bản cũ chạy lại, bản mới bị xoá) | Xem `log=` (`service.log`); báo lỗi bản mới |
 | `dir=<đường dẫn>` ngay sau dòng `FAIL` | Không xoá được thư mục bản mới sau lỗi dựng/tự rollback (file bị khoá) | Xoá tay thư mục đó khi không còn bị khoá |

@@ -456,6 +456,7 @@ describe("009 AC-23 /api/status*", () => {
       logFile: null,
       build: { version: "dev", commit: null },
       push: { connections: 0, requestsPerSecond: expect.any(Number) },
+      backup: null, // 156
     });
     expect(await (await app.request("/api/status/summary")).json()).toEqual({ problems: [] });
     expect(claudeFake().calls).toBe(0);

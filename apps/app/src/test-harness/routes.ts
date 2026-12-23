@@ -5,6 +5,7 @@ import { clearAllTables } from "../shared/testing/clear-storage.ts";
 import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
 import { translatorHarness, type TranslatorHarnessDeps } from "../tools/translator/test-harness/routes.ts";
 import { worklogAssistantHarness, type WorklogAssistantHarnessDeps } from "../tools/worklog-assistant/test-harness/routes.ts";
+import type { HarnessBackupStatus } from "./harness-backup-status.ts";
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
 import type { AiSecretsHarness } from "./ai-secrets.ts";
 import type { IdentityHarness } from "./identity.ts";
@@ -14,7 +15,7 @@ import type { WhatsNewHarness } from "./whats-new.ts";
 
 /**
  * API điều khiển CHỈ dành cho e2e. Chỉ được mount khi APP_ADAPTERS=fake (xem main.ts).
- * Gốc giữ `/reset`, `/clock`, `/build-info`; route của tool mount từ `tools/<tool>/test-harness/routes.ts`.
+ * Gốc giữ `/reset`, `/clock`, `/build-info`, `/backup-status`; route của tool mount từ `tools/<tool>/test-harness/routes.ts`.
  */
 /** Route harness tự phát tín hiệu (052, D-9). `/reset` đóng luồng nên không cần. */
 const AUTO_SIGNAL_PATH = /^\/__test__\/(clock|project|projects|build-info|identity\/(default|clear))$/;
@@ -22,11 +23,13 @@ const AUTO_SIGNAL_PATH = /^\/__test__\/(clock|project|projects|build-info|identi
 const ADMIN_SIGNAL_PATH = /^\/__test__\/identity\/(accounts|sessions|access|reset-password)$/;
 
 const buildInfoSchema = z.object({ version: z.string().min(1), commit: z.string().min(1).nullable() }).strict();
+const backupStatusSchema = z.object({ reason: z.string(), lastGoodAt: z.string().nullable(), folder: z.string().nullable() }).strict().nullable();
 
 export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   storage: Database;
   clock: ControllableClock;
   buildInfo: HarnessBuildInfo;
+  backupStatus: HarnessBackupStatus;
   identity: IdentityHarness;
   push: PushHarness;
   /** Khoá chủ giả của Kho bí mật AI (067): `POST /__test__/ai-secrets/master-key`; `/reset` về rỗng. */
@@ -55,6 +58,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     await translator.resetBeforeStorage();
     clearAllTables(deps.storage);
     deps.buildInfo.reset();
+    deps.backupStatus.reset(); // 156: về không lỗi
     translator.resetAfterStorage();
     deps.identity.reset(); // 029: xoá đếm đăng nhập sai, địa chỉ giả, tạo lại admin mặc định
     deps.push.reset(); // 052: đóng mọi luồng đẩy, tắt từ chối
@@ -82,6 +86,19 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     const body = buildInfoSchema.safeParse(raw);
     if (!body.success) return c.json({ error: "invalid_body" }, 400);
     deps.buildInfo.set(body.data);
+    return c.json({ ok: true });
+  });
+  /** Trạng thái sao lưu của app fake (156): body `{ reason, lastGoodAt, folder }` hoặc `null`; sai dạng → 400; `/reset` về `null`. Không phát tín hiệu đẩy. */
+  r.post("/backup-status", async (c) => {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await c.req.text());
+    } catch {
+      return c.json({ error: "invalid_json" }, 400);
+    }
+    const body = backupStatusSchema.safeParse(raw);
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    deps.backupStatus.set(body.data);
     return c.json({ ok: true });
   });
   r.post("/clock", async (c) => {

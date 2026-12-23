@@ -1,3 +1,4 @@
+import type { BackupStatus } from "../../../shared/infrastructure/backup/backup-status.ts";
 import type { BuildInfo } from "../../../shared/infrastructure/build-info.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
@@ -76,6 +77,8 @@ export interface StatusView {
   readonly build: BuildInfo;
   /** Số đo luồng đẩy (052, D-10): số kết nối đang mở, request/giây trung bình 60 giây gần nhất. */
   readonly push: PushMetrics;
+  /** (156) Lần sao lưu định kỳ gần nhất lỗi; null = không lỗi (kể cả chưa thử). */
+  readonly backup: BackupStatus | null;
 }
 
 /** Số đo của luồng đẩy, do composition root cấp (tool không import `server/`). */
@@ -108,6 +111,8 @@ export interface StatusQueryDeps {
   readonly pushMetrics: () => PushMetrics;
   /** (072) Provider AI hiện tại, do composition root cấp (setting `ai.provider`); đọc mỗi request, không gọi mạng. */
   readonly aiProvider: () => AiProviderName;
+  /** (156) Trạng thái sao lưu do composition root cấp; đọc mỗi request. */
+  readonly backupStatus: () => BackupStatus | null;
 }
 
 const engineRunView = (r: EngineRunRecord): EngineRunView => ({ at: r.at, outcome: r.outcome, provider: r.provider ?? null });
@@ -141,7 +146,7 @@ export class StatusQuery {
 
   summary(): StatusSummaryView {
     const lastPoll = this.deps.pollRecords.last();
-    return { problems: this.problems(this.deps.environmentChecks.current(), this.deps.aiProvider(), lastPoll, this.overdue(lastPoll), this.deps.engineRuns.last()) };
+    return { problems: this.problems(this.deps.environmentChecks.current(), this.deps.aiProvider(), lastPoll, this.overdue(lastPoll), this.deps.engineRuns.last(), this.deps.backupStatus()) };
   }
 
   get(): StatusView {
@@ -152,6 +157,7 @@ export class StatusQuery {
     const lastPoll = deps.pollRecords.last();
     const engine = deps.engineRuns.last();
     const overdue = this.overdue(lastPoll);
+    const backup = deps.backupStatus();
     const { counts, failedByReason } = deps.unitOfWork.run(() => ({ counts: deps.jobs.counts(), failedByReason: deps.jobs.failedCountsByReason() }));
     return {
       environment: this.environmentView(env, aiProvider),
@@ -165,10 +171,11 @@ export class StatusQuery {
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
       lastEngineRun: engine ? engineRunView(engine) : null,
-      problems: this.problems(env, aiProvider, lastPoll, overdue, engine),
+      problems: this.problems(env, aiProvider, lastPoll, overdue, engine, backup),
       logFile: deps.logFile,
       build: deps.buildInfo(),
       push: deps.pushMetrics(),
+      backup,
     };
   }
 
@@ -187,7 +194,8 @@ export class StatusQuery {
     lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>,
     pollOverdue: boolean,
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
+    backup: BackupStatus | null,
   ): StatusProblem[] {
-    return statusProblems({ environment, aiProvider, lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun });
+    return statusProblems({ environment, aiProvider, lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun, backupFailed: backup !== null });
   }
 }

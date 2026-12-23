@@ -5,7 +5,7 @@ import type { AppProcesses } from "../app-processes.port.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";
 import type { CopyFilter, FileStat, InstallFiles } from "../install-files.port.ts";
 import type { PackageManager, PackageResult } from "../package-manager.port.ts";
-import { DatabaseBackupError, type DatabaseBackup } from "../database-backup.port.ts";
+import { DatabaseBackupError, type DatabaseBackup } from "../../../shared/ports/database-backup.port.ts";
 import type { Confirm } from "../confirm.port.ts";
 import type { DirLock, DirLockHandle } from "../dir-lock.port.ts";
 import type { UserFolders } from "../user-folders.port.ts";
