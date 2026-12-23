@@ -445,3 +445,6 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Migration | `Migration` | Shared (hạ tầng) | File `NNNN-<tên>.sql`, một chuỗi đánh số liên tục cho toàn app; mỗi story thêm bảng thì thêm file kế tiếp, không sửa file đã merge |
 | Phiên bản schema | `schemaVersion` | Shared (hạ tầng) | `PRAGMA user_version` = số migration cuối đã commit. App từ chối chạy khi lớn hơn migration nó biết |
 | Lỗi lưu trữ | `StorageError` | Shared (hạ tầng) | `reason` = `open_failed` / `corrupt` / `invalid_migrations` / `migration_failed` / `schema_too_new`; kèm số migration và mã lỗi SQLite, không chứa dữ liệu |
+| Bản sao định kỳ | `PeriodicBackup` | Shared (hạ tầng) | (156, ADR-0062) File `auto-<YYYYMMDD-HHmmss>.db` (UTC) trong `<dataDir>\backups`, app tự tạo mỗi ngày UTC một bản khi đang chạy; giữ 7 bản mới nhất cộng bản mới nhất của mỗi tuần trong 4 tuần gần nhất có bản |
+| Bản sao lúc deploy | `DeployBackup` | CLI `service` | (020b, ADR-0027) File `app-<YYYYMMDD-HHmmss>.db` lấy khi app đã dừng; `rollback` cũng lấy một bản cùng dạng trước khi khôi phục ("bản sao an toàn"). Dọn riêng với bản sao định kỳ |
+| Trạng thái sao lưu | `BackupStatus` | Shared (hạ tầng) | (156, ADR-0062) Lý do lỗi của lần thử gần nhất (hoặc không lỗi) và giờ bản sao định kỳ gần nhất; nguồn của vấn đề `backup_failed` trên `/status` |
