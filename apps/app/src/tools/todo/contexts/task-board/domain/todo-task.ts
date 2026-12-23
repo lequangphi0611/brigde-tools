@@ -4,6 +4,8 @@ import { byPosition } from "./position.ts";
 export const MAX_TASK_TITLE_LENGTH = 200;
 /** Số việc CHƯA xong tối đa mỗi sticky; việc đã xong không tính. */
 export const MAX_OPEN_TASKS = 200;
+/** Số việc ĐÃ xong gần nhất mỗi sticky mà bảng trả về (146); tổng thật ở `doneCount`. */
+export const MAX_BOARD_DONE_TASKS = 20;
 
 /** Việc gõ tay, thuộc đúng một sticky. `doneAt` là lần đầu báo xong (ISO UTC), chưa xong = `null`. */
 export interface TodoTask {

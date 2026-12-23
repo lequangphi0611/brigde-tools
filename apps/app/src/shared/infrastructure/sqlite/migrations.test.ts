@@ -1453,3 +1453,31 @@ describe("145 migration 0043 todo-task-board", () => {
     db.close();
   });
 });
+
+describe("146 migration 0044 todo-edit-delete", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("AC-16: DB ở 0043 có dữ liệu của hai người giữ mọi hàng, cột cũ; position = id, không hàng nào đã xoá", () => {
+    expect(all.find((m) => m.number === 44)?.name).toBe("0044-todo-edit-delete");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(43));
+    const sticky = db.raw.prepare("INSERT INTO todo_sticky (user_id, name, color, client_key, created_at) VALUES (?, ?, 2, ?, 't0')");
+    sticky.run(1, "Một", "a");
+    sticky.run(2, "Của An", "a");
+    sticky.run(1, "Hai", "b");
+    const task = db.raw.prepare("INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at, done_at) VALUES (?, ?, ?, ?, 't1', ?)");
+    task.run(1, 1, "A", "k1", null);
+    task.run(2, 2, "B", "k1", "t2");
+    task.run(1, 1, "C", "k2", "t3");
+    const rows = (table: string) => db.raw.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Array<Record<string, unknown>>;
+    const before = { sticky: rows("todo_sticky"), task: rows("todo_task") };
+
+    expect(runMigrations(db, upTo(44))).toEqual([44]);
+
+    const added = (row: Record<string, unknown>) => ({ ...row, position: row.id, deleted_at: null });
+    expect(rows("todo_sticky")).toEqual(before.sticky.map(added));
+    expect(rows("todo_task")).toEqual(before.task.map(added));
+    db.close();
+  });
+});

@@ -81,3 +81,92 @@ describe("145 SqliteTaskBoardRepository", () => {
     expect(new GetBoard(deps).get(MAI).stickies[0]!.tasks).toEqual([{ ...first.task, doneAt: "2026-12-22T03:00:00.000Z" }]);
   });
 });
+
+describe("146 SqliteTaskBoardRepository: vị trí và xoá mềm", () => {
+  const newTask = (stickyId: number, n: number, userId = MAI) => repository.createTask(userId, stickyId, { title: `v${n}`, clientKey: KEY(n), createdAt: AT });
+  const setPosition = (table: "todo_sticky" | "todo_task", id: number, position: number) => db.raw.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`).run(position, id);
+
+  it("thêm mới đứng sau mọi hàng của phạm vi, kể cả hàng đã xoá; danh sách theo (position, id)", () => {
+    const s1 = newSticky(MAI, KEY(1), "Một");
+    const s2 = newSticky(MAI, KEY(2), "Hai");
+    newSticky(AN, KEY(1), "Của An");
+    setPosition("todo_sticky", s2.id, 9);
+    repository.setStickyDeletedAt(MAI, s2.id, AT);
+    const s3 = newSticky(MAI, KEY(3), "Ba");
+    expect(s3.position).toBe(10);
+    setPosition("todo_sticky", s1.id, 20);
+    expect(repository.listStickies(MAI).map((s) => s.name)).toEqual(["Ba", "Một"]);
+
+    const a = newTask(s1.id, 11);
+    const b = newTask(s1.id, 12);
+    expect([a.position, b.position]).toEqual([1, 2]);
+    setPosition("todo_task", b.id, 7);
+    repository.setTaskDeletedAt(MAI, b.id, AT);
+    repository.setTaskDoneAt(MAI, a.id, AT);
+    const c = newTask(s1.id, 13);
+    expect(c.position).toBe(8);
+    expect(newTask(s3.id, 14).position).toBe(1);
+    setPosition("todo_task", a.id, 30);
+    expect(repository.listTasks(MAI).map((t) => t.title)).toEqual(["v14", "v13", "v11"]);
+    expect(repository.listTasksOfSticky(MAI, s1.id).map((t) => t.title)).toEqual(["v13", "v11"]);
+  });
+
+  it("việc đã xoá: đọc và ghi mặc định không thấy; phương thức riêng và khôi phục thấy", () => {
+    const s = newSticky(MAI, KEY(1));
+    const task = newTask(s.id, 2);
+    repository.setTaskDeletedAt(MAI, task.id, AT);
+    expect(repository.findTask(MAI, task.id)).toBeNull();
+    expect(repository.listTasks(MAI)).toEqual([]);
+    expect(repository.listTasksOfSticky(MAI, s.id)).toEqual([]);
+    expect(repository.countOpenTasks(MAI, s.id)).toBe(0);
+    repository.renameTask(MAI, task.id, "khác");
+    repository.setTaskDoneAt(MAI, task.id, AT);
+    const deleted = { ...task, deletedAt: AT };
+    expect(repository.findTaskIncludingDeleted(MAI, task.id)).toEqual(deleted);
+    expect(repository.findTaskByClientKey(MAI, KEY(2))).toEqual(deleted);
+    repository.setTaskDeletedAt(MAI, task.id, null);
+    expect(repository.findTask(MAI, task.id)).toEqual(task);
+  });
+
+  it("sticky đã xoá: sticky và việc của nó không hiện, không ghi được; khôi phục trả đúng như cũ", () => {
+    const s = newSticky(MAI, KEY(1), "S");
+    const live = newTask(s.id, 2);
+    const gone = newTask(s.id, 3);
+    repository.setTaskDeletedAt(MAI, gone.id, AT);
+    repository.setStickyDeletedAt(MAI, s.id, AT);
+    expect(repository.listStickies(MAI)).toEqual([]);
+    expect(repository.findSticky(MAI, s.id)).toBeNull();
+    expect(repository.listTasks(MAI)).toEqual([]);
+    expect(repository.listTasksOfSticky(MAI, s.id)).toEqual([]);
+    expect(repository.findTask(MAI, live.id)).toBeNull();
+    expect(repository.countOpenTasks(MAI, s.id)).toBe(0);
+    repository.updateSticky(MAI, s.id, { name: "khác", color: 5 });
+    repository.renameTask(MAI, live.id, "khác");
+    repository.setTaskDoneAt(MAI, live.id, AT);
+    expect(() => newTask(s.id, 4)).toThrow();
+    expect(repository.findStickyIncludingDeleted(MAI, s.id)).toEqual({ ...s, deletedAt: AT });
+    expect(repository.findStickyByClientKey(MAI, KEY(1))).toEqual({ ...s, deletedAt: AT });
+    expect(repository.findTaskIncludingDeleted(MAI, live.id)).toEqual(live);
+    expect(repository.findTaskByClientKey(MAI, KEY(2))).toEqual(live);
+    repository.setStickyDeletedAt(MAI, s.id, null);
+    expect(repository.listStickies(MAI)).toEqual([s]);
+    expect(repository.listTasks(MAI)).toEqual([live]);
+  });
+
+  it("phương thức mới cũng lọc theo user_id", () => {
+    const s = newSticky(MAI, KEY(1), "S");
+    const task = newTask(s.id, 2);
+    expect(repository.findStickyIncludingDeleted(AN, s.id)).toBeNull();
+    expect(repository.findTaskIncludingDeleted(AN, task.id)).toBeNull();
+    repository.updateSticky(AN, s.id, { name: "chen", color: 5 });
+    repository.renameTask(AN, task.id, "chen");
+    repository.setStickyDeletedAt(AN, s.id, AT);
+    repository.setTaskDeletedAt(AN, task.id, AT);
+    expect(repository.listStickies(MAI)).toEqual([s]);
+    expect(repository.listTasks(MAI)).toEqual([task]);
+    repository.updateSticky(MAI, s.id, { name: "Mới", color: 5 });
+    repository.renameTask(MAI, task.id, "Tên mới");
+    expect(repository.listStickies(MAI)).toEqual([{ ...s, name: "Mới", color: 5 }]);
+    expect(repository.listTasks(MAI)).toEqual([{ ...task, title: "Tên mới" }]);
+  });
+});

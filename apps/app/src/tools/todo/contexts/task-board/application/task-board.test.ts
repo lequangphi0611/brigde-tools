@@ -46,7 +46,7 @@ function taskId(userId: number, sticky: number, title: string): number {
 
 describe("145 AddSticky", () => {
   it("chuẩn hoá tên, ghi createdAt từ Clock, trong UnitOfWork", () => {
-    expect(sticky(MAI, "  Việc chung ", 3)).toEqual({ ok: true, sticky: { id: 1, name: "Việc chung", color: 3, createdAt: now.toISOString(), position: 1, deletedAt: null, tasks: [] } });
+    expect(sticky(MAI, "  Việc chung ", 3)).toEqual({ ok: true, sticky: { id: 1, name: "Việc chung", color: 3, createdAt: now.toISOString(), position: 1, deletedAt: null, doneCount: 0, tasks: [] } });
     expect(runs).toBe(1);
   });
 
@@ -158,5 +158,21 @@ describe("145 GetBoard", () => {
     expect(board.stickies.map((s) => s.name)).toEqual(["Một", "Hai"]);
     expect(board.stickies[0]!.tasks.map((t) => t.id)).toEqual([c, b, a]);
     expect(board.stickies[1]!.tasks).toEqual([]);
+  });
+});
+
+describe("146 GetBoard việc đã xong", () => {
+  it("AC-15: mỗi sticky tối đa 20 việc xong gần nhất, doneCount là tổng thật; việc chưa xong đủ cả", () => {
+    const s = stickyId(MAI, "S");
+    const open = taskId(MAI, s, "chưa xong");
+    const done = Array.from({ length: 25 }, (_, i) => {
+      const id = taskId(MAI, s, `v${i}`);
+      now = new Date(Date.UTC(2026, 11, 22, 2, i));
+      setDone.set(MAI, id, true);
+      return id;
+    });
+    const sticky = getBoard.get(MAI).stickies[0]!;
+    expect(sticky.doneCount).toBe(25);
+    expect(sticky.tasks.map((t) => t.id)).toEqual([open, ...done.slice(5).reverse()]);
   });
 });
