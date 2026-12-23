@@ -38,6 +38,18 @@ export const copy = {
     body: "Ngày trên địa chỉ trang sai dạng, không có thật hoặc ở sau hôm nay. Chỉ xem được từ 01/01/2000 tới hôm nay.",
     backToday: "Về hôm nay",
   },
+  /** Khối "Nháp chưa log" (130, mục UI). */
+  drafts: {
+    title: "Nháp chưa log",
+    openLink: "Mở trang soạn",
+    total: (duration: string) => `Tổng nháp: ${duration}`,
+    note: "Chưa log lên Jira, không cộng vào tổng ở trên.",
+    missing: (n: number) => `${n} dòng thiếu giờ, chưa tính vào tổng nháp.`,
+    columns: { ticket: "Ticket", ref: "Tham chiếu", description: "Mô tả", duration: "Giờ" },
+    none: "—",
+    missingDuration: "Thiếu giờ",
+    error: "Không đọc được nháp của ngày này.",
+  },
   noTotal: "Chưa có tổng giờ của ngày này: app chỉ tính tổng khi đọc đủ worklog từ Jira.",
   retry: "Thử lại",
   errors: {

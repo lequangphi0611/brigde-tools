@@ -117,6 +117,22 @@ export function runGitHubGatewayContract(
       expect(without.issues.map((i) => i.assignees)).toEqual([null, null, null, null]);
     });
 
+    it("135 AC-6: scanProject labels true → stamp có { names, total } như GitHub trả (20 tên đầu); vắng/false → không có labels", async () => {
+      const many = Array.from({ length: 21 }, (_, i) => `L${String(i).padStart(2, "0")}`);
+      const gw = await make({ labels: { I_open: ["バグ", "frontend"], I_closed: many } });
+      const withL = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false, labels: true });
+      expect(withL.issues.map((i) => [i.nodeId, i.labels])).toEqual([
+        ["I_open", { names: ["バグ", "frontend"], total: 2 }],
+        ["I_closed", { names: many.slice(0, 20), total: 21 }],
+        ["I_nostatus", { names: [], total: 0 }],
+        ["I_1", { names: [], total: 0 }],
+      ]);
+      const without = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
+      expect(without.issues.map((i) => "labels" in i)).toEqual([false, false, false, false]);
+      const off = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: false, labels: false });
+      expect(off.issues.map((i) => "labels" in i)).toEqual([false, false, false, false]);
+    });
+
     it("scanProject đếm PR, draft, item không có quyền vào skipped", async () => {
       const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
       expect(scan.skipped).toEqual({ pullRequest: 2, draftIssue: 1, inaccessible: 1 });

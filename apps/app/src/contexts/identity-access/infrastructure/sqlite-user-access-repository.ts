@@ -1,7 +1,7 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import type { AddProjectGrantResult, UserAccessRepository } from "../application/user-access-repository.port.ts";
 import type { UserId } from "../domain/session.ts";
-import type { ToolGrant } from "../domain/tool-access.ts";
+import type { ProjectRef, ToolGrant } from "../domain/tool-access.ts";
 
 export class SqliteUserAccessRepository implements UserAccessRepository {
   constructor(private readonly db: Database) {}
@@ -38,5 +38,12 @@ export class SqliteUserAccessRepository implements UserAccessRepository {
   removeProjectGrants(tool: string, projectId: string): number {
     const { changes } = this.db.raw.prepare("DELETE FROM user_project_grant WHERE tool = ? AND project_id = ?").run(tool, projectId);
     return Number(changes);
+  }
+
+  addToolGrant(userId: UserId, tool: string, projects: readonly ProjectRef[] | null, at: string): void {
+    const { raw } = this.db;
+    raw.prepare("INSERT INTO user_tool_grant (user_id, tool, granted_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(userId, tool, at);
+    const addProject = raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING");
+    for (const p of projects ?? []) addProject.run(userId, tool, p);
   }
 }

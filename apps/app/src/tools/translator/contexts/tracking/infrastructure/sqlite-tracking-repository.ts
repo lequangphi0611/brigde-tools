@@ -5,7 +5,8 @@ import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { CloseRule } from "../domain/close-rule.ts";
 import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
 import type { IssueRelations, RelatedIssueRef } from "../domain/issue-relations.ts";
-import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { AddedBy, IssueBoard, IssueCard, LabelSet, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { SavedBacklogFilter } from "../domain/saved-backlog-filter.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
 import { isUnread, NO_READ_MARK, readStateFor, unreadAt, type IssueReadState, type ReadMark } from "../domain/read-state.ts";
 import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
@@ -271,6 +272,43 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return Number(result.changes) > 0;
   }
 
+  getClaimableStatuses(viewer: ViewerId, projectId: string): string[] {
+    const row = this.db.raw.prepare("SELECT statuses FROM claimable_status WHERE viewer_id = ? AND project_id = ?").get(viewer, projectId) as { statuses: string } | undefined;
+    return row ? (JSON.parse(row.statuses) as string[]) : [];
+  }
+
+  saveClaimableStatuses(viewer: ViewerId, projectId: string, statuses: readonly string[], at: string): void {
+    if (statuses.length === 0) {
+      this.db.raw.prepare("DELETE FROM claimable_status WHERE viewer_id = ? AND project_id = ?").run(viewer, projectId);
+      return;
+    }
+    this.db.raw
+      .prepare(
+        `INSERT INTO claimable_status (viewer_id, project_id, statuses, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (viewer_id, project_id) DO UPDATE SET statuses = excluded.statuses, updated_at = excluded.updated_at`,
+      )
+      .run(viewer, projectId, JSON.stringify(statuses), at);
+  }
+
+  getBacklogFilter(viewer: ViewerId, projectId: string): SavedBacklogFilter | null {
+    const row = this.db.raw.prepare("SELECT filter FROM backlog_filter WHERE viewer_id = ? AND project_id = ?").get(viewer, projectId) as { filter: string } | undefined;
+    return row ? (JSON.parse(row.filter) as SavedBacklogFilter) : null;
+  }
+
+  saveBacklogFilter(viewer: ViewerId, projectId: string, filter: SavedBacklogFilter | null, at: string): void {
+    if (filter === null) {
+      this.db.raw.prepare("DELETE FROM backlog_filter WHERE viewer_id = ? AND project_id = ?").run(viewer, projectId);
+      return;
+    }
+    const json = JSON.stringify({ state: filter.state, statuses: filter.statuses, labels: filter.labels, unassigned: filter.unassigned, claimable: filter.claimable });
+    this.db.raw
+      .prepare(
+        `INSERT INTO backlog_filter (viewer_id, project_id, filter, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (viewer_id, project_id) DO UPDATE SET filter = excluded.filter, updated_at = excluded.updated_at`,
+      )
+      .run(viewer, projectId, json, at);
+  }
+
   removeProject(id: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(at, id);
   }
@@ -281,7 +319,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   purgeIssues(issueIds: readonly string[]): void {
     // Bảng con trước (FK sang `issue`), `issue` cuối cùng.
-    const tables = ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_interest", "issue_inbox_pin", "issue_sub_issue", "issue_relation", "project_issue", "issue"] as const;
+    const tables = ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_label_set", "issue_interest", "issue_inbox_pin", "issue_sub_issue", "issue_relation", "project_issue", "issue"] as const;
     for (const chunk of chunks(issueIds)) {
       const marks = chunk.map(() => "?").join(", ");
       for (const table of tables) {
@@ -447,16 +485,30 @@ export class SqliteTrackingRepository implements TrackingRepository {
   listOnBoard(projectId: string): OnBoardIssue[] {
     const rows = this.db.raw
       .prepare(
-        `SELECT i.*, pi.closed AS pi_closed, c.repo AS c_repo, c.number AS c_number, c.url AS c_url, c.title AS c_title, c.gh_updated_at AS c_updated
+        `SELECT i.*, pi.closed AS pi_closed, pi.status AS pi_status, c.repo AS c_repo, c.number AS c_number, c.url AS c_url, c.title AS c_title, c.gh_updated_at AS c_updated,
+                a.logins AS a_logins, a.total AS a_total, l.labels AS l_labels
          FROM project_issue pi
          JOIN tracked_project p ON p.id = pi.project_id AND p.removed_at IS NULL
          JOIN issue i ON i.id = pi.issue_id
          LEFT JOIN issue_card c ON c.issue_id = i.id
+         LEFT JOIN issue_assignee_set a ON a.issue_id = i.id
+         LEFT JOIN issue_label_set l ON l.issue_id = i.id
          WHERE pi.project_id = ? AND pi.on_board = 1
          ORDER BY i.id`,
       )
       .all(projectId) as unknown as Array<
-      IssueRow & { pi_closed: number; c_repo: string | null; c_number: number | null; c_url: string | null; c_title: string | null; c_updated: string | null }
+      IssueRow & {
+        pi_closed: number;
+        pi_status: string | null;
+        c_repo: string | null;
+        c_number: number | null;
+        c_url: string | null;
+        c_title: string | null;
+        c_updated: string | null;
+        a_logins: string | null;
+        a_total: number | null;
+        l_labels: string | null;
+      }
     >;
     return rows.map((r) => ({
       issue: toIssue(r),
@@ -465,6 +517,9 @@ export class SqliteTrackingRepository implements TrackingRepository {
         r.c_repo !== null && r.c_number !== null && r.c_url !== null && r.c_title !== null && r.c_updated !== null
           ? { issueId: r.id, repo: r.c_repo, number: r.c_number, url: r.c_url, title: r.c_title, ghUpdatedAt: r.c_updated }
           : null,
+      status: r.pi_status,
+      assigneeSet: r.a_logins !== null && r.a_total !== null ? { logins: JSON.parse(r.a_logins) as string[], total: r.a_total } : null,
+      labels: r.l_labels !== null ? (JSON.parse(r.l_labels) as string[]) : null,
     }));
   }
 
@@ -567,6 +622,27 @@ export class SqliteTrackingRepository implements TrackingRepository {
          ON CONFLICT (issue_id) DO UPDATE SET logins = excluded.logins, total = excluded.total, observed_at = excluded.observed_at`,
       )
       .run(issueId, JSON.stringify(set.logins), set.total, observedAt);
+  }
+
+  getLabelSets(issueIds: readonly string[]): Map<string, LabelSet> {
+    const out = new Map<string, LabelSet>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, labels, total FROM issue_label_set WHERE issue_id IN (${marks})`)
+        .all(...chunk) as unknown as Array<{ issue_id: string; labels: string; total: number }>;
+      for (const r of rows) out.set(r.issue_id, { names: JSON.parse(r.labels) as string[], total: r.total });
+    }
+    return out;
+  }
+
+  saveLabelSet(issueId: string, set: LabelSet, observedAt: string): void {
+    this.db.raw
+      .prepare(
+        `INSERT INTO issue_label_set (issue_id, labels, total, observed_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (issue_id) DO UPDATE SET labels = excluded.labels, total = excluded.total, observed_at = excluded.observed_at`,
+      )
+      .run(issueId, JSON.stringify(set.names), set.total, observedAt);
   }
 
   listRelevanceContents(issueIds: readonly string[]): Map<string, RelevanceContent[]> {

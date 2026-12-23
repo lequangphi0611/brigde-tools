@@ -213,6 +213,31 @@ pnpm -s github-check --sub-issue-probe "<URL project cá nhân>"
 
 `--sub-issue-probe` (project cá nhân, có bước tay; URL `/orgs/…` → `FAIL probe_needs_user_project`, không gọi `gh`): introspection (thiếu `subIssues`/`parent` → `github-check SUBPROBE SKIP native=ERR:field_missing`, exit 0), rồi quét kèm `parent` + `subIssues`, chờ Enter hai lần (thêm một issue làm sub-issue của issue khác; gỡ quan hệ đó), quét lại sau mỗi lần Enter. Dòng `SUBPROBE step=add|remove …`: `parentChanged` (tập con đổi), `bumped`/`notBumped` (mốc của cha), `childChanged` (`parent` đổi), `childBumped`/`childNotBumped`, `bumpedOther`. `SUBPROBE RESULT add= remove= childAdd= childRemove=` mỗi vế `bumped` · `not_bumped` · `mixed` · `no_change`. Hết stdin: `github-check SUBPROBE FAIL no_input`, exit 2.
 
+### Label (135a): `--labels`
+
+Spike cho 135 (spec `docs/features/135a-ghes-label-scan-cost/spec.md`; lệnh cần chạy, dòng cần gõ lại, bảng diễn giải và chỗ ghi kết quả: `docs/spikes/ghes-labels.md`). Query quét của poller không đổi; lệnh so query của poller (assignees + quan hệ) với query riêng `LabelScan` (query đó cộng `labels(first: 20)`). Tên label chỉ ở trong bộ nhớ, không bao giờ in. Không đi cùng `--relevance`, `--assign-probe`, `--sub-issues`, `--sub-issue-probe`.
+
+```
+pnpm -s github-check --owner <org> --number <n> --labels [--repeat <1-5, mặc định 3>]
+```
+
+In dòng `OK` như trên, rồi:
+
+```
+github-check LABELS OK runs=3 scanMs=2100 scanMsLabels=2300 ratio=1.10 pages=3 pagesLabels=3 issues=278 labeled=190 openLabeled=21 maxLabels=4 over20=0 distinctLabels=17
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `runs` | `--repeat`: số lần quét mỗi biến thể, xen kẽ query của poller / có label |
+| `scanMs`, `scanMsLabels`, `ratio` | Trung vị thời gian quét toàn board bằng query của poller / query đó cộng `labels` (ms); `ratio` = có / không, 2 chữ số, `-` nếu `scanMs` = 0 |
+| `pages`, `pagesLabels` | Số trang của lần quét cuối mỗi biến thể (phải bằng nhau) |
+| `issues`, `labeled`, `openLabeled` | Số Issue; Issue có ≥ 1 label; Issue `OPEN` có ≥ 1 label |
+| `maxLabels`, `over20` | Nhiều label nhất trên một issue (`totalCount`); số issue có > 20 label (bị cắt) |
+| `distinctLabels` | Số tên label khác nhau trên board |
+
+Lần quét có label lỗi → `github-check LABELS FAIL github:<reason>`, exit 1 (dòng `OK` vẫn giữ).
+
 ## Kiểm poller (005b/005c)
 
 Kiểm `pnpm start` (nhánh adapter thật: `gh` thật, DB thật, `PollScheduler`) trên máy Windows thật. Từ 006c `pnpm start` còn dịch nền (mục dưới); không toast. Cần `pnpm install`, `GH_HOST` đã đặt, và `gh` đã đăng nhập. Nên kiểm trước bằng `pnpm -s github-check --owner <user> --owner-type user --number <n>` (xem mục trên); `FAIL project_not_found` / `scope_missing` thì dừng và báo lại.

@@ -79,7 +79,7 @@ describe("023 AC-5 BacklogQuery", () => {
     expect(v.rows[1]).toMatchObject({ id: "D", titleSource: "別の課題D", titleTranslation: null, contentsLoaded: true });
     expect(v.rows[2]).toEqual({
       id: "E", repo: "acme/web", number: 5, url: "https://h/E", titleSource: "古い課題E", titleTranslation: null,
-      updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true,
+      updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true, status: null, assignees: null, labels: null,
     });
     expect(v.counts).toEqual({ open: 3, closed: 2 });
     expect(v.total).toBe(3);
@@ -197,7 +197,7 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
     expect(ids(v)).toEqual(["E"]);
     expect(v.total).toBe(1);
     expect(v.counts).toEqual({ open: 1, closed: 0 });
-    expect(v.filter).toEqual({ q: "#5" });
+    expect(v.filter).toEqual({ q: "#5", statuses: [], labels: [], unassigned: false, view: null });
   });
 
   it("title thẻ, bản dịch title, title đã tải chưa dịch", () => {
@@ -235,7 +235,7 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
   it("không q (hoặc q rỗng) → giống hệt 023, filter.q null", () => {
     seedSearch();
     const base = query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all" });
-    expect(base.filter).toEqual({ q: null });
+    expect(base.filter).toEqual({ q: null, statuses: [], labels: [], unassigned: false, view: null });
     expect(base.rows).toHaveLength(5);
     expect(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all", q: "   " })).toEqual(base);
   });
@@ -271,5 +271,176 @@ describe("120a AC-13 BacklogQuery project.addedByMe", () => {
     expect(query.get({ viewer: "user:8", viewerUserId: 8, scope: all, project: 2 }).project?.addedByMe).toBe(false);
     expect(query.get({ viewer: "user:7", viewerUserId: 7, scope: all, project: 1 }).project?.addedByMe).toBe(false);
     expect(query.get({ viewer: "user:7", scope: all, project: 2 }).project?.addedByMe).toBe(false);
+  });
+});
+
+describe("134 BacklogQuery lọc Status, Chưa assign ai, Việc có thể nhận", () => {
+  const all = { kind: "all" } as const;
+  /** Board P1: A Todo/chưa ai, B Doing/alice, C Todo/bob, D Review/chưa ai, E Done (đóng)/chưa ai, F Todo/chưa ai, U Todo/không biết. */
+  function seed134() {
+    addProject(P1, 1);
+    addProject(P2, 2);
+    const at = (m: number) => `2026-12-01T02:${String(59 - m).padStart(2, "0")}:00Z`;
+    const rows: Array<[string, string | null, string[] | null, boolean]> = [
+      ["A", "Todo", [], false],
+      ["B", "Doing", ["alice"], false],
+      ["C", "Todo", ["bob"], false],
+      ["D", "Review", [], false],
+      ["E", "Done", [], true],
+      ["F", "Todo", [], false],
+      ["U", "Todo", null, false],
+    ];
+    rows.forEach(([id, status, assignees, closed], i) => {
+      addIssue(id, { updatedAt: at(i) });
+      tracking.saveProjectIssue({ projectId: P1, issueId: id, closed, onBoard: true, status });
+      if (assignees) tracking.saveAssigneeSet(id, { logins: assignees, total: assignees.length }, T);
+    });
+    addIssue("G", { updatedAt: at(0) }, P2);
+    tracking.saveProjectIssue({ projectId: P2, issueId: "G", closed: false, onBoard: true, status: "Ready" });
+    tracking.saveAssigneeSet("G", { logins: [], total: 0 }, T);
+    tracking.markPolled(P1, T);
+    tracking.markPolled(P2, T);
+  }
+
+  it("AC-1 lọc một hay nhiều Status; chip theo tên với số sau trạng thái; dòng có status, assignees", () => {
+    seed134();
+    const base = query.get({ viewer: V, scope: all, project: 1 });
+    expect(ids(base)).toEqual(["A", "B", "C", "D", "F", "U"]);
+    expect(base.statusOptions).toEqual([
+      { name: "Doing", count: 1 },
+      { name: "Done", count: 0 },
+      { name: "Review", count: 1 },
+      { name: "Todo", count: 4 },
+    ]);
+    expect(base.rows.find((r) => r.id === "B")).toMatchObject({ status: "Doing", assignees: ["alice"] });
+    expect(base.rows.find((r) => r.id === "A")).toMatchObject({ status: "Todo", assignees: [] });
+    const todo = query.get({ viewer: V, scope: all, project: 1, statuses: ["Todo"] });
+    expect(ids(todo)).toEqual(["A", "C", "F", "U"]);
+    expect(todo.counts).toEqual({ open: 4, closed: 0 });
+    expect(todo.filter).toEqual({ q: null, statuses: ["Todo"], labels: [], unassigned: false, view: null });
+    expect(ids(query.get({ viewer: V, scope: all, project: 1, statuses: ["Todo", "Review"] }))).toEqual(["A", "C", "D", "F", "U"]);
+    expect(ids(query.get({ viewer: V, scope: all, project: 1, statuses: ["Khong-co"] }))).toEqual([]);
+    expect(ids(query.get({ viewer: V, scope: all, project: 1, statuses: ["Done"], state: "closed" }))).toEqual(["E"]);
+  });
+
+  it("AC-2 + AC-7 chưa assign ai: không biết assignee thì không tính; kết hợp Status; counts sau lọc", () => {
+    seed134();
+    const un = query.get({ viewer: V, scope: all, project: 1, unassigned: true });
+    expect(ids(un)).toEqual(["A", "D", "F"]);
+    expect(un.counts).toEqual({ open: 3, closed: 1 });
+    expect(un.statusOptions.find((o) => o.name === "Todo")).toEqual({ name: "Todo", count: 2 });
+    expect(un.rows.some((r) => r.id === "U")).toBe(false);
+    expect(query.get({ viewer: V, scope: all, project: 1 }).rows.find((r) => r.id === "U")?.assignees).toBeNull();
+    const both = query.get({ viewer: V, scope: all, project: 1, unassigned: true, statuses: ["Todo"], state: "closed" });
+    expect(ids(both)).toEqual([]);
+    expect(both.counts).toEqual({ open: 2, closed: 0 });
+  });
+
+  it("AC-3 Việc có thể nhận: tập rỗng → không dòng nào; có tập → mở + chưa ai + Status; bỏ qua state/statuses/unassigned", () => {
+    seed134();
+    const unset = query.get({ viewer: V, scope: all, project: 1, view: "claimable" });
+    expect(ids(unset)).toEqual([]);
+    expect(unset.claimableStatuses).toEqual([]);
+    expect(unset.filter).toEqual({ q: null, statuses: [], labels: [], unassigned: true, view: "claimable" });
+    tracking.saveClaimableStatuses(V, P1, ["Todo", "Review"], T);
+    const v = query.get({ viewer: V, scope: all, project: 1, view: "claimable", state: "closed", statuses: ["Doing"], unassigned: false });
+    expect(ids(v)).toEqual(["A", "D", "F"]);
+    expect(v.state).toBe("open");
+    expect(v.claimableStatuses).toEqual(["Todo", "Review"]);
+    expect(v.filter).toEqual({ q: null, statuses: ["Todo", "Review"], labels: [], unassigned: true, view: "claimable" });
+    expect(ids(query.get({ viewer: V, scope: all, project: 1, view: "claimable", q: "#5" }))).toEqual([]);
+  });
+
+  it("AC-4 theo người xem và board; Status đã lưu không còn trên board vẫn có chip số 0", () => {
+    seed134();
+    tracking.saveClaimableStatuses(V, P1, ["Todo"], T);
+    tracking.saveClaimableStatuses("user:2", P1, ["Gone"], T);
+    expect(query.get({ viewer: V, scope: all, project: 2, view: "claimable" }).claimableStatuses).toEqual([]);
+    const other = query.get({ viewer: "user:2", scope: all, project: 1, view: "claimable" });
+    expect(ids(other)).toEqual([]);
+    expect(other.statusOptions.find((o) => o.name === "Gone")).toEqual({ name: "Gone", count: 0 });
+    expect(query.get({ viewer: V, scope: all, project: 1 }).statusOptions.map((o) => o.name)).toEqual(["Doing", "Done", "Review", "Todo"]);
+  });
+});
+
+describe("135 BacklogQuery lọc label, bộ lọc đã lưu", () => {
+  const all = { kind: "all" } as const;
+  const F = { state: "open" as const, statuses: [], labels: ["bug"], unassigned: false, claimable: false };
+  /** Board P1: A Todo/chưa ai/bug+frontend, B Doing/alice/frontend, C Todo/bob/bug+backend, D Review/chưa ai/backend, E Done (đóng)/bug, F Todo/[], U Todo/chưa quan sát label. */
+  function seed135() {
+    addProject(P1, 1);
+    addProject(P2, 2);
+    const at = (m: number) => `2026-12-01T02:${String(59 - m).padStart(2, "0")}:00Z`;
+    const rows: Array<[string, string, string[], string[] | null, boolean]> = [
+      ["A", "Todo", [], ["bug", "frontend"], false],
+      ["B", "Doing", ["alice"], ["frontend"], false],
+      ["C", "Todo", ["bob"], ["bug", "backend"], false],
+      ["D", "Review", [], ["backend"], false],
+      ["E", "Done", [], ["bug"], true],
+      ["F", "Todo", [], [], false],
+      ["U", "Todo", [], null, false],
+    ];
+    rows.forEach(([id, status, assignees, labels, closed], i) => {
+      addIssue(id, { updatedAt: at(i) });
+      tracking.saveProjectIssue({ projectId: P1, issueId: id, closed, onBoard: true, status });
+      tracking.saveAssigneeSet(id, { logins: assignees, total: assignees.length }, T);
+      if (labels) tracking.saveLabelSet(id, { names: labels, total: labels.length }, T);
+    });
+    tracking.markPolled(P1, T);
+    tracking.markPolled(P2, T);
+  }
+
+  it("AC-1 chip label theo tên với số; dòng có labels; nhiều label = có đủ; kết hợp Status; counts sau lọc", () => {
+    seed135();
+    const base = query.get({ viewer: V, scope: all, project: 1 });
+    expect(ids(base)).toEqual(["A", "B", "C", "D", "F", "U"]);
+    expect(base.labelOptions).toEqual([
+      { name: "backend", count: 2 },
+      { name: "bug", count: 2 },
+      { name: "frontend", count: 2 },
+    ]);
+    expect(base.rows.find((r) => r.id === "A")?.labels).toEqual(["bug", "frontend"]);
+    expect(base.rows.find((r) => r.id === "F")?.labels).toEqual([]);
+    expect(base.rows.find((r) => r.id === "U")?.labels).toBeNull();
+    expect(base.savedFilter).toBeNull();
+
+    const bug = query.get({ viewer: V, scope: all, project: 1, labels: ["bug"] });
+    expect(ids(bug)).toEqual(["A", "C"]);
+    expect(bug.counts).toEqual({ open: 2, closed: 1 });
+    expect(bug.filter).toEqual({ q: null, statuses: [], labels: ["bug"], unassigned: false, view: null });
+    expect(bug.labelOptions).toEqual([
+      { name: "backend", count: 1 },
+      { name: "bug", count: 2 },
+      { name: "frontend", count: 1 },
+    ]);
+    expect(bug.statusOptions.find((o) => o.name === "Todo")).toEqual({ name: "Todo", count: 2 });
+
+    expect(ids(query.get({ viewer: V, scope: all, project: 1, labels: ["bug", "frontend"] }))).toEqual(["A"]);
+    expect(ids(query.get({ viewer: V, scope: all, project: 1, labels: ["bug"], statuses: ["Todo"], unassigned: true }))).toEqual(["A"]);
+    expect(ids(query.get({ viewer: V, scope: all, project: 1, labels: ["bug"], state: "closed" }))).toEqual(["E"]);
+    const gone = query.get({ viewer: V, scope: all, project: 1, labels: ["khong-co"] });
+    expect(ids(gone)).toEqual([]);
+    expect(gone.labelOptions.find((o) => o.name === "khong-co")).toEqual({ name: "khong-co", count: 0 });
+  });
+
+  it("Việc có thể nhận bỏ qua label", () => {
+    seed135();
+    tracking.saveClaimableStatuses(V, P1, ["Todo"], T);
+    const v = query.get({ viewer: V, scope: all, project: 1, view: "claimable", labels: ["backend"] });
+    expect(ids(v)).toEqual(["A", "F", "U"]);
+    expect(v.filter.labels).toEqual([]);
+  });
+
+  it("AC-3 bộ lọc đã lưu theo người xem và board: savedFilter trong kết quả; savedFilter() theo project đang xem", () => {
+    seed135();
+    tracking.saveBacklogFilter(V, P1, F, T);
+    tracking.saveBacklogFilter("user:2", P2, { ...F, labels: ["x"] }, T);
+    expect(query.get({ viewer: V, scope: all, project: 1 }).savedFilter).toEqual(F);
+    expect(query.get({ viewer: V, scope: all, project: 2 }).savedFilter).toBeNull();
+    expect(query.get({ viewer: "user:2", scope: all, project: 1 }).savedFilter).toBeNull();
+    expect(query.savedFilter({ viewer: V, scope: all })).toEqual({ project: 1, filter: F });
+    tracking.saveViewingProject("user:2", P2, T);
+    expect(query.savedFilter({ viewer: "user:2", scope: all })).toEqual({ project: 2, filter: { ...F, labels: ["x"] } });
+    expect(query.savedFilter({ viewer: "user:3", scope: { kind: "only", projectIds: new Set<string>() } })).toEqual({ project: null, filter: null });
   });
 });

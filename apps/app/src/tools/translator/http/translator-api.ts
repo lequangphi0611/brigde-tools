@@ -25,6 +25,10 @@ import type { SelfGrantProjectResult, SelfGrantRequester } from "../contexts/tra
 import type { SetProjectRestrictedResult } from "../contexts/tracking/application/set-project-restricted.ts";
 import type { SetMemberProjectOwnersResult } from "../contexts/tracking/application/set-member-project-owners.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
+import type { SaveClaimableStatusesResult } from "../contexts/tracking/application/save-claimable-statuses.ts";
+import { MAX_CLAIMABLE_STATUSES, MAX_STATUS_NAME_LENGTH } from "../contexts/tracking/domain/claimable-status.ts";
+import type { SaveBacklogFilterResult } from "../contexts/tracking/application/save-backlog-filter.ts";
+import { MAX_FILTER_NAME_LENGTH, MAX_FILTER_NAMES, type SavedBacklogFilter } from "../contexts/tracking/domain/saved-backlog-filter.ts";
 import type { PreviewProjectRemovalResult, RemoveProjectResult } from "../contexts/tracking/application/remove-project.ts";
 import type { AdvanceProjectActivitySeenResult } from "../contexts/tracking/application/advance-project-activity-seen.ts";
 import type { ProjectRemover } from "../contexts/tracking/domain/project-removal.ts";
@@ -155,6 +159,10 @@ export interface TranslatorApiDeps {
   advanceProjectsSeen: (viewer: ViewerId, upTo: string) => AdvanceProjectActivitySeenResult;
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
   selectViewingProject: (viewer: ViewerId, seq: number, scope: ProjectScope) => SelectViewingProjectResult;
+  /** (134) Lưu tập Status "có thể nhận" của người xem cho một board: `SaveClaimableStatuses` (một `UnitOfWork`, không event, không log). */
+  saveClaimableStatuses: (viewer: ViewerId, seq: number, statuses: readonly string[], scope: ProjectScope) => SaveClaimableStatusesResult;
+  /** (135) Lưu / bỏ bộ lọc Backlog của người xem cho một board: `SaveBacklogFilter` (một `UnitOfWork`, không event, không log). */
+  saveBacklogFilter: (viewer: ViewerId, seq: number, filter: SavedBacklogFilter | null, scope: ProjectScope) => SaveBacklogFilterResult;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
   checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
 }
@@ -167,12 +175,39 @@ const markAllReadBody = z.object({ upTo: isoInstant });
 const interestBody = z.object({ interested: z.boolean() });
 const inboxPinBody = z.object({ pinned: z.boolean() }).strict();
 
-/** `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. */
+/**
+ * `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. (134) `status` lặp lại được (mỗi giá trị
+ * 1–100 ký tự, tối đa 50), `assignee` ∈ none, `view` ∈ claimable. (135) `label` lặp lại được (mỗi giá trị 1–100 ký tự, tối đa 50).
+ */
 const backlogQuery = z.object({
   project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
   state: z.enum(["open", "closed", "all"]).optional(),
   q: z.string().max(200).optional(),
+  status: z.array(z.string().min(1).max(MAX_STATUS_NAME_LENGTH)).max(MAX_CLAIMABLE_STATUSES).optional(),
+  assignee: z.literal("none").optional(),
+  view: z.literal("claimable").optional(),
+  label: z.array(z.string().min(1).max(MAX_FILTER_NAME_LENGTH)).max(MAX_FILTER_NAMES).optional(),
 });
+
+/** `PUT /api/backlog/saved-filter` (135): thân strict; `filter` strict hoặc `null` (bỏ bộ lọc đã lưu); tối đa 50 tên, mỗi tên ≤ 100 ký tự. */
+const filterNames = z.array(z.string().max(MAX_FILTER_NAME_LENGTH)).max(MAX_FILTER_NAMES);
+const savedFilterBody = z
+  .object({
+    project: z.number().int().positive(),
+    filter: z
+      .object({ state: z.enum(["open", "closed", "all"]), statuses: filterNames, labels: filterNames, unassigned: z.boolean(), claimable: z.boolean() })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
+/** `PUT /api/backlog/claimable-statuses` (134): thân strict, tối đa 50 tên Status, mỗi tên ≤ 100 ký tự. */
+const claimableStatusesBody = z
+  .object({
+    project: z.number().int().positive(),
+    statuses: z.array(z.string().max(MAX_STATUS_NAME_LENGTH)).max(MAX_CLAIMABLE_STATUSES),
+  })
+  .strict();
 
 /** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự; 107: `view` ∈ relevant|all. */
 const issuesQuery = z.object({
@@ -403,7 +438,15 @@ export function registerTranslatorApi(
     return c.json(res.body, res.status);
   });
   api.route("GET", "/api/backlog", { tool: "translator", access: "read" }, (c) => {
-    const parsed = backlogQuery.safeParse({ project: c.req.query("project"), state: c.req.query("state"), q: c.req.query("q") });
+    const parsed = backlogQuery.safeParse({
+      project: c.req.query("project"),
+      state: c.req.query("state"),
+      q: c.req.query("q"),
+      status: c.req.queries("status"),
+      assignee: c.req.query("assignee"),
+      view: c.req.query("view"),
+      label: c.req.queries("label"),
+    });
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     return c.json(
       deps.queries.backlog.get({
@@ -414,8 +457,34 @@ export function registerTranslatorApi(
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
+        // 134: lọc Status, chưa assign ai, "Việc có thể nhận".
+        ...(parsed.data.status !== undefined ? { statuses: parsed.data.status } : {}),
+        ...(parsed.data.assignee === "none" ? { unassigned: true } : {}),
+        ...(parsed.data.view !== undefined ? { view: parsed.data.view } : {}),
+        // 135: lọc label (có đủ).
+        ...(parsed.data.label !== undefined ? { labels: parsed.data.label } : {}),
       }),
     );
+  });
+  // 134: tập Status "có thể nhận" của người xem cho một board (mức `self`, như project đang xem).
+  api.route("PUT", "/api/backlog/claimable-statuses", { tool: "translator", access: "self" }, async (c) => {
+    const body = claimableStatusesBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.saveClaimableStatuses(viewerOf(c), body.data.project, body.data.statuses, projectScopeOf(c));
+    if (result.kind === "project_not_found") return c.json({ error: "project_not_found" }, 404);
+    return c.json({ project: result.seq, statuses: result.statuses });
+  });
+  // 135: bộ lọc Backlog đã lưu của người xem cho project đang xem (`beforeLoad` của `/backlog` đọc trước khi vào trang).
+  api.route("GET", "/api/backlog/saved-filter", { tool: "translator", access: "read" }, (c) =>
+    c.json(deps.queries.backlog.savedFilter({ viewer: viewerOf(c), scope: projectScopeOf(c) })),
+  );
+  // 135: lưu / bỏ bộ lọc Backlog của người xem cho một board (mức `self`, như tập Status có thể nhận).
+  api.route("PUT", "/api/backlog/saved-filter", { tool: "translator", access: "self" }, async (c) => {
+    const body = savedFilterBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.saveBacklogFilter(viewerOf(c), body.data.project, body.data.filter, projectScopeOf(c));
+    if (result.kind === "project_not_found") return c.json({ error: "project_not_found" }, 404);
+    return c.json({ project: result.seq, filter: result.filter });
   });
   // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
   api.route("GET", "/api/onboarding", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.onboarding.get()));

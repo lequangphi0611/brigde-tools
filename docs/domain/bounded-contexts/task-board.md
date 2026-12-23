@@ -22,7 +22,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`.
 
 ## Port
-- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0041). Không khoá ngoại sang bảng tài khoản.
+- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043). Không khoá ngoại sang bảng tài khoản.
 
 ## Event và quan hệ
 Không phát, không nghe domain event. Không gọi hệ ngoài. Route ghi mức `self` phát chủ đề đẩy `todo.board` tới các tab của chính người đó.

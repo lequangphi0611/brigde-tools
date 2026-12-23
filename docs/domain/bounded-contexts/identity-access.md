@@ -218,6 +218,11 @@ Spec: `docs/features/062-multi-admin/spec.md`. Đã implement (done 2026-12-09);
 - `PUT /api/admin/members/:id/role` (`{ tool: "admin", access: "write" }`), thân `{ role: "admin" | "member" }` strict, idempotent. `actor_not_admin` → `403 forbidden`; `last_admin` → `409`.
 - Log `[auth] ROLE_CHANGED user=<id> by=<id> from=<role> to=<role>` chỉ khi đổi.
 
+## Cấp thêm quyền cho nhiều member (131)
+- Domain `bulk-grant.ts`: `checkGrantToAdd` (tool trong danh mục; tool theo board cần ≥ 1 board đang theo dõi, không thì `projects_required` / `project_not_found`), `grantTargetOutcome` (`not_found` / `skipped_admin` / `skipped_locked` / `eligible`), `grantAddition` (chỉ phần còn thiếu).
+- `GrantToolToMembers.grant(actor, { tool, projects? }, userIds)`: một `UnitOfWork`; người thao tác là admin chưa khoá (`actor_not_admin` → `403 forbidden`); kết quả từng người `granted` / `unchanged` / `skipped_admin` / `skipped_locked` / `not_found`. Port `UserAccessRepository.addToolGrant` (`INSERT … ON CONFLICT DO NOTHING`, không đổi `granted_at` hàng cũ). Không event, không thu hồi phiên.
+- HTTP `POST /api/admin/members/grants` (`{ tool: "admin", access: "write" }`), thân strict `{ tool, projects?, userIds }` (1–200 id). Log `[auth] MEMBER_ACCESS_ADDED user=<id> by=<id> tool=<tool> projects=<n>` mỗi người `granted`.
+
 ## GitHub login của tài khoản (104, ADR-0049)
 Spec: `docs/features/104-my-github-login/spec.md`. Epic `docs/product/epics/relevant-inbox.md` (quyết định (2), Phản biện 6, 8).
 

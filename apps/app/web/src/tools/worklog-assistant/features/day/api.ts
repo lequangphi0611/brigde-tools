@@ -163,3 +163,78 @@ export async function fetchWorklogDay(date: string | undefined, signal?: AbortSi
   }
   return dayReadOf({ status: res.status, json: await res.json().catch(() => null) });
 }
+
+// ---- 130: nháp chưa log của ngày đang xem (`GET /api/worklog-assistant/drafts?date=`, 095 D-11; khai báo lại, chỉ các trường trang ngày dùng) ----
+
+/** Một dòng nháp (chưa log lên Jira: dòng log xong rời nháp, 096). */
+export interface DayDraftEntryDto {
+  readonly id: number;
+  readonly logTicket: string | null;
+  readonly workRef: string | null;
+  /** `null` = dòng thiếu giờ (095): không cộng vào tổng nháp. */
+  readonly durationMinutes: number | null;
+  readonly description: string;
+}
+
+export interface DayDraftsDto {
+  readonly date: string;
+  readonly entries: readonly DayDraftEntryDto[];
+}
+
+/** Kết quả một lần đọc nháp: không bao giờ ném. `invalid_date` = ngày sai hoặc tương lai (khối không hiện). */
+export type DayDraftsRead = { readonly kind: "ok"; readonly drafts: DayDraftsDto } | { readonly kind: "invalid_date" } | { readonly kind: "app_error" };
+
+/** Khoá riêng của trang ngày (130 D-5): không dùng chung khoá `["worklog-assistant","drafts",date]` với form nháp của trang chat. */
+export const dayDraftsQueryKey = (date: string) => ["worklog-assistant", "day-drafts", date] as const;
+
+const isIntOrNull = (x: unknown): x is number | null => x === null || (typeof x === "number" && Number.isInteger(x));
+const isStrOrNull = (x: unknown): x is string | null => x === null || typeof x === "string";
+
+function parseDraftEntry(json: unknown): DayDraftEntryDto | null {
+  if (!isObject(json)) return null;
+  const { id, logTicket, workRef, durationMinutes, description } = json;
+  if (typeof id !== "number" || !Number.isInteger(id) || !isStrOrNull(logTicket) || !isStrOrNull(workRef)) return null;
+  if (!isIntOrNull(durationMinutes) || (durationMinutes !== null && durationMinutes < 0) || typeof description !== "string") return null;
+  return { id, logTicket, workRef, durationMinutes, description };
+}
+
+/** JSON thô của `GET /drafts` 200 → `DayDraftsDto`; sai dạng → `null`. */
+export function parseDayDrafts(json: unknown): DayDraftsDto | null {
+  if (!isObject(json)) return null;
+  const { date, entries } = json;
+  if (typeof date !== "string" || !isCalendarDay(date) || !Array.isArray(entries)) return null;
+  const parsed: DayDraftEntryDto[] = [];
+  for (const e of entries) {
+    const one = parseDraftEntry(e);
+    if (one === null) return null;
+    parsed.push(one);
+  }
+  return { date, entries: parsed };
+}
+
+/** Phản hồi `GET /drafts` → kết quả (thuần, có test). */
+export function dayDraftsReadOf(r: { readonly status: number; readonly json: unknown } | null): DayDraftsRead {
+  if (r === null) return { kind: "app_error" };
+  if (r.status === 200) {
+    const drafts = parseDayDrafts(r.json);
+    return drafts === null ? { kind: "app_error" } : { kind: "ok", drafts };
+  }
+  if (r.status === 400 && isObject(r.json) && r.json.error === "invalid_date") return { kind: "invalid_date" };
+  return { kind: "app_error" };
+}
+
+/** Đọc nháp một ngày (đọc DB của app, không gọi Jira). Không ném, trừ khi bị huỷ (`signal`). */
+export async function fetchDayDrafts(date: string, signal?: AbortSignal): Promise<DayDraftsRead> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/worklog-assistant/drafts?date=${encodeURIComponent(date)}`, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+      ...(signal ? { signal } : {}),
+    });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    return { kind: "app_error" };
+  }
+  return dayDraftsReadOf({ status: res.status, json: await res.json().catch(() => null) });
+}

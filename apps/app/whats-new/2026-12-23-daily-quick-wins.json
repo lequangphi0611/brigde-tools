@@ -1,0 +1,26 @@
+{
+  "id": "2026-12-23-daily-quick-wins",
+  "date": "2026-12-23",
+  "publish": true,
+  "stories": ["130", "131", "134", "135"],
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ trang \"Worklog theo ngày\" có khối \"Nháp chưa log\": xem nháp chưa log của ngày đó, tổng giờ nháp tách riêng, bấm \"Mở trang soạn\" để sửa hoặc log."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn cấp thêm một tool cho nhiều thành viên cùng lúc bằng nút \"Cấp thêm quyền\" ở màn \"Thành viên\"; quyền đang có của từng người giữ nguyên."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn lọc \"Backlog\" theo Status, label, \"Chưa assign ai\" và bấm \"Lưu bộ lọc\" để board bật sẵn bộ lọc đó; nút \"Việc có thể nhận\" hiện việc chưa ai nhận."
+    }
+  ]
+}

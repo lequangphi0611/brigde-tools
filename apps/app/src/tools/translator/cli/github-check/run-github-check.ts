@@ -1,5 +1,5 @@
 import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef, type ScanOptions } from "../../shared/ports/github-gateway.port.ts";
-import type { ProjectScanWithAssignees, ProjectScanWithRelations, RelationField, SubIssueSchema, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
+import type { ProjectScanWithAssignees, ProjectScanWithLabels, ProjectScanWithRelations, RelationField, SubIssueSchema, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { parseProjectUrl } from "../../contexts/tracking/domain/parse-project-url.ts";
 import { countJapaneseChars } from "../translate-issue/issue-input.ts";
 import {
@@ -20,13 +20,15 @@ import {
 export const USAGE = `Cách dùng:
   pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw] [--relevance [--repeat <1-5>]]
   pnpm -s github-check --owner <user> --owner-type user --number <n> [--status-field <tên>] [--raw] --assign-probe
+  pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw] --labels [--repeat <1-5>]
   pnpm -s github-check --sub-issues <URL board> [--status-field <tên>] [--repeat <1-5>] [--raw]
   pnpm -s github-check --sub-issue-probe <URL project cá nhân> [--status-field <tên>] [--raw]
 
   Cần đặt GH_HOST (máy GHES). Chỉ đọc: không ghi DB, không gọi Claude. Các dòng stdout chỉ có mã và số đếm.
   --raw          in thêm stderr gốc của gh ra stderr (có thể chứa hostname/owner; tự đọc, không gõ lại)
   --relevance    (110) thêm dòng ASSIGNEES (chi phí quét kèm assignees, số issue có assignee) và dòng LOGIN (tra login)
-  --repeat <n>   số lần quét mỗi biến thể cho --relevance (mặc định 3)
+  --repeat <n>   số lần quét mỗi biến thể cho --relevance hoặc --labels (mặc định 3)
+  --labels       (135a) thêm dòng LABELS: chi phí quét của poller khi thêm labels, số issue có label, số label khác nhau
   --assign-probe (110) bước tay trên project cá nhân: assign rồi bỏ assign chính bạn, đo Issue.updatedAt có đổi không
   --sub-issues <URL board>  (053) Sub-issues gốc / tracked issues / tasklist trong body: có không, đếm cha/con, chi phí quét
   --sub-issue-probe <URL project cá nhân>  (053) bước tay: thêm rồi bỏ một sub-issue, đo Issue.updatedAt của cha và con
@@ -45,6 +47,8 @@ export interface CheckGateway extends GitHubGateway {
   /** 053. */
   introspectSubIssueSchema(): Promise<SubIssueSchema>;
   scanProjectWithRelations(project: ProjectRef, options: { readonly statusField: string | null; readonly fields: readonly RelationField[] }): Promise<ProjectScanWithRelations>;
+  /** 135a. */
+  scanProjectWithLabels(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithLabels>;
 }
 
 export interface RunGithubCheckOptions {
@@ -67,6 +71,8 @@ interface Args {
   relevance: boolean;
   repeat: number;
   assignProbe: boolean;
+  /** 135a `--labels`. */
+  labels: boolean;
   /** 053: URL board của `--sub-issues` / `--sub-issue-probe` (parse sau khi biết `GH_HOST`); khi đó `project` là chỗ trống. */
   subIssuesUrl: string | null;
   subProbeUrl: string | null;
@@ -90,15 +96,17 @@ function parseArgv(argv: readonly string[]): Args | undefined {
   let relevance = false;
   let repeat: number | undefined;
   let assignProbe = false;
+  let labels = false;
   let subIssuesUrl: string | null = null;
   let subProbeUrl: string | null = null;
   const given = new Set<string>();
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     given.add(a);
-    if (a === "--raw" || a === "--relevance" || a === "--assign-probe") {
+    if (a === "--raw" || a === "--relevance" || a === "--assign-probe" || a === "--labels") {
       if (a === "--raw") raw = true;
       else if (a === "--relevance") relevance = true;
+      else if (a === "--labels") labels = true;
       else assignProbe = true;
       continue;
     }
@@ -132,16 +140,18 @@ function parseArgv(argv: readonly string[]): Args | undefined {
   }
   if (subIssuesUrl !== null || subProbeUrl !== null) {
     // 053: URL thay cho --owner/--number; không đi cùng cờ của lệnh khác.
-    const conflicts = ["--owner", "--number", "--owner-type", "--days", "--max-details", "--relevance", "--assign-probe"];
+    const conflicts = ["--owner", "--number", "--owner-type", "--days", "--max-details", "--relevance", "--assign-probe", "--labels"];
     if (conflicts.some((f) => given.has(f)) || (subIssuesUrl !== null && subProbeUrl !== null)) return undefined;
     if (repeat !== undefined && subIssuesUrl === null) return undefined;
     const placeholder: ProjectRef = { owner: "", ownerType: "org", number: 0 };
-    return { project: placeholder, statusField, days, maxDetails, raw, relevance: false, repeat: repeat ?? 3, assignProbe: false, subIssuesUrl, subProbeUrl };
+    return { project: placeholder, statusField, days, maxDetails, raw, relevance: false, repeat: repeat ?? 3, assignProbe: false, labels: false, subIssuesUrl, subProbeUrl };
   }
   if (owner === undefined || owner === "" || number === undefined) return undefined;
   if (relevance && assignProbe) return undefined;
-  if (repeat !== undefined && !relevance) return undefined;
-  return { project: { owner, ownerType, number }, statusField, days, maxDetails, raw, relevance, repeat: repeat ?? 3, assignProbe, subIssuesUrl: null, subProbeUrl: null };
+  // 135a: --labels là một phép đo riêng, không đi cùng --relevance hay --assign-probe.
+  if (labels && (relevance || assignProbe)) return undefined;
+  if (repeat !== undefined && !relevance && !labels) return undefined;
+  return { project: { owner, ownerType, number }, statusField, days, maxDetails, raw, relevance, repeat: repeat ?? 3, assignProbe, labels, subIssuesUrl: null, subProbeUrl: null };
 }
 
 export interface CheckFields {
@@ -360,6 +370,60 @@ export function formatProbeResult(assign: ProbeOutcome, unassign: ProbeOutcome):
   return `github-check PROBE RESULT assign=${assign} unassign=${unassign}`;
 }
 
+// ---- 135a: dòng LABELS (hàm thuần; chỉ số đếm, không bao giờ tên label) ----
+
+export interface LabelCounts {
+  issues: number;
+  labeled: number;
+  openLabeled: number;
+  maxLabels: number;
+  over20: number;
+  distinctLabels: number;
+}
+
+/** Đếm trên một lần quét có label. `distinctLabels` so đúng chuỗi, trên các tên GitHub trả (tối đa 20 mỗi issue). */
+export function countLabels(scan: Pick<ProjectScanWithLabels, "issues" | "labels">): LabelCounts {
+  const c: LabelCounts = { issues: scan.issues.length, labeled: 0, openLabeled: 0, maxLabels: 0, over20: 0, distinctLabels: 0 };
+  const names = new Set<string>();
+  for (const i of scan.issues) {
+    const l = scan.labels.get(i.nodeId) ?? { names: [], total: 0 };
+    for (const n of l.names) names.add(n);
+    c.maxLabels = Math.max(c.maxLabels, l.total);
+    if (l.total > 20) c.over20++;
+    if (l.total === 0) continue;
+    c.labeled++;
+    if (i.state === "OPEN") c.openLabeled++;
+  }
+  c.distinctLabels = names.size;
+  return c;
+}
+
+export interface LabelsFields extends LabelCounts {
+  runs: number;
+  scanMs: number;
+  scanMsLabels: number;
+  pages: number;
+  pagesLabels: number;
+}
+
+export function formatLabelsLine(f: LabelsFields): string {
+  return [
+    "github-check LABELS OK",
+    `runs=${f.runs}`,
+    `scanMs=${f.scanMs}`,
+    `scanMsLabels=${f.scanMsLabels}`,
+    `ratio=${formatRatio(f.scanMs, f.scanMsLabels)}`,
+    `pages=${f.pages}`,
+    `pagesLabels=${f.pagesLabels}`,
+    `issues=${f.issues}`,
+    `labeled=${f.labeled}`,
+    `openLabeled=${f.openLabeled}`,
+    `maxLabels=${f.maxLabels}`,
+    `over20=${f.over20}`,
+    `distinctLabels=${f.distinctLabels}`,
+  ].join(" ");
+}
+
 /** Điều phối `github-check` (005a). Trả exit code; không đụng `process`. Mã lỗi là tên cố định, không bao giờ là dữ liệu. */
 export async function runGithubCheck(options: RunGithubCheckOptions): Promise<number> {
   const { stdout, stderr } = options;
@@ -424,6 +488,7 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
   } catch (e) {
     return fail(1, failureCode(e));
   }
+  if (args.labels) return runLabels(gateway, args, stdout);
   if (!args.relevance) return 0;
   return runRelevance(gateway, args, now, stdout);
 }
@@ -485,6 +550,34 @@ async function runRelevance(gateway: CheckGateway, args: Args, now: Date, stdout
     stdout.write(`github-check LOGIN FAIL ${failureCode(e)}\n`);
   }
   return failed ? 1 : 0;
+}
+
+/**
+ * 135a `--labels`: xen kẽ query quét của poller (`assignees` + quan hệ, như `poll-cycle.ts`) và query đó cộng `labels`,
+ * `--repeat` lần mỗi loại; một dòng LABELS. Lỗi → `LABELS FAIL`, exit 1. Tên label chỉ ở trong bộ nhớ, không bao giờ in.
+ */
+async function runLabels(gateway: CheckGateway, args: Args, stdout: Sink): Promise<number> {
+  try {
+    const pollerOpts = { statusField: args.statusField, assignees: true, relations: true };
+    const plain: number[] = [];
+    const withL: number[] = [];
+    let pages = 0;
+    let last: ProjectScanWithLabels | undefined;
+    for (let k = 0; k < args.repeat; k++) {
+      const t0 = performance.now();
+      pages = (await gateway.scanProject(args.project, pollerOpts)).pages;
+      plain.push(performance.now() - t0);
+      const t1 = performance.now();
+      last = await gateway.scanProjectWithLabels(args.project, { statusField: args.statusField });
+      withL.push(performance.now() - t1);
+    }
+    const counts = countLabels(last!);
+    stdout.write(formatLabelsLine({ runs: args.repeat, scanMs: Math.round(median(plain)), scanMsLabels: Math.round(median(withL)), pages, pagesLabels: last!.pages, ...counts }) + "\n");
+    return 0;
+  } catch (e) {
+    stdout.write(`github-check LABELS FAIL ${failureCode(e)}\n`);
+    return 1;
+  }
 }
 
 /** Như `runGithubCheck` nhưng lỗi bất ngờ ngoài tầm (vd. lỗi ghi stdout) vẫn ra mã `internal`. */

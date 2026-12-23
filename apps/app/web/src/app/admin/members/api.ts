@@ -74,3 +74,13 @@ export const postUnlock = (id: number): Promise<{ member: MemberDto }> => send("
 export const postResetPassword = (id: number): Promise<{ member: MemberDto; temporaryPassword: string }> => send("POST", `${base(id)}/reset-password`, {});
 export const putUsername = (id: number, username: string): Promise<{ member: MemberDto }> => send("PUT", `${base(id)}/username`, { username });
 export const putRole = (id: number, role: "admin" | "member"): Promise<{ member: MemberDto }> => send("PUT", `${base(id)}/role`, { role });
+/** Kết quả từng người của `POST /api/admin/members/grants` (131, D-3). */
+export type BulkGrantOutcome = "granted" | "unchanged" | "not_found" | "skipped_admin" | "skipped_locked";
+
+export interface BulkGrantResultDto {
+  readonly userId: number;
+  readonly outcome: BulkGrantOutcome;
+}
+
+/** (131) Cấp thêm quyền cho nhiều member. */
+export const postBulkGrant = (body: unknown): Promise<{ results: readonly BulkGrantResultDto[] }> => send("POST", "/api/admin/members/grants", body);

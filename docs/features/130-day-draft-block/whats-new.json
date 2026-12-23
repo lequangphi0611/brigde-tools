@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ trang \"Worklog theo ngày\" có khối \"Nháp chưa log\": xem nháp chưa log của ngày đó, tổng giờ nháp tách riêng, bấm \"Mở trang soạn\" để sửa hoặc log."
+    }
+  ]
+}

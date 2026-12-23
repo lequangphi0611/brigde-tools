@@ -1,6 +1,7 @@
 import type { ProjectKey } from "./github-view.ts";
 import type { CloseRule } from "./close-rule.ts";
 import type { PollRecordStatus } from "./poll-record.ts";
+import type { AssigneeSet } from "./assignee-change.ts";
 
 /** Khoá ổn định của project suy từ cấu hình: `<ownerType>:<owner>/<number>`. */
 export function trackedProjectId(ref: ProjectKey): string {
@@ -75,6 +76,23 @@ export interface OnBoardIssue {
   /** Đóng trên board này (`ProjectIssue.closed`), khác đóng hiệu lực. */
   readonly closedOnBoard: boolean;
   readonly card: IssueCard | null;
+  /** 134: Status trên board này (`project_issue.status`, 054a); `null` khi board không có field Status hoặc item chưa có giá trị. */
+  readonly status: string | null;
+  /** 134: tập assignee quan sát ở lần quét (105, `issue_assignee_set`); `null` = chưa quan sát. */
+  readonly assigneeSet: AssigneeSet | null;
+  /** 135: tên label quan sát ở lần quét (`issue_label_set`, thứ tự GitHub); `null` = chưa quan sát. */
+  readonly labels: readonly string[] | null;
+}
+
+/** 135: tập label của một Issue ở lần quét: `names` tối đa 20 theo thứ tự GitHub, `total` = `labels.totalCount`. */
+export interface LabelSet {
+  readonly names: readonly string[];
+  readonly total: number;
+}
+
+/** 135: hai tập label giống nhau: cùng tên theo cùng thứ tự và cùng `total`. */
+export function sameLabelSet(a: LabelSet, b: LabelSet): boolean {
+  return a.total === b.total && a.names.length === b.names.length && a.names.every((n, i) => n === b.names[i]);
 }
 
 /** `ProjectIssue` kèm trạng thái của project, để tính đóng hiệu lực và "ai giữ mốc". */

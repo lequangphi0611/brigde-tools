@@ -23,6 +23,8 @@ export interface SeedIssue {
   onBoard?: false;
   /** 054a: node id con theo thứ tự GitHub (Sub-issues gốc); id không có trên board nào / ngoài board nào = con không đọc được. Nạp lại board thì thay. */
   subIssues?: string[];
+  /** 135: tên label của Issue theo thứ tự GitHub (lần quét đọc `labels(first: 20)`); vắng = không label. Nạp lại board thì thay. */
+  labels?: string[];
 }
 
 /** Project khai báo cho `setProjects` (013a); mặc định ownerType "org", statusField "Status", closedStatuses []. */

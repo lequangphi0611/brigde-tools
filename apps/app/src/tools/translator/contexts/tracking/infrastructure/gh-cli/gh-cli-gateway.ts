@@ -13,12 +13,13 @@ import {
   type ProjectScan,
   type RelatedIssueRef as ScanRelatedIssueRef,
   type ScanAssignees,
+  type ScanLabels,
   type ScanOptions,
   type ScanRelations,
 } from "../../../../shared/ports/github-gateway.port.ts";
 import { DEFAULT_GH_CLI_CONFIG, runGhCli, type GhCliConfig } from "./gh-cli-runner.ts";
 
-export type { ScanAssignees };
+export type { ScanAssignees, ScanLabels };
 
 // Adapter `GitHubGateway` qua `gh api graphql` (ADR-0010). Hai pha: quét board (chỉ nodeId + Issue.updatedAt + state
 // + Status), rồi chi tiết theo lô. Owner, số project, cursor, id, tên field luôn là biến GraphQL, không ghép vào query.
@@ -45,11 +46,18 @@ const SUB_ISSUE_PAGE_QUERY = `query SubIssuePage($id: ID!, $cursor: String) {
   }
 }`;
 
+/** 135a/135: đoạn thêm vào nhánh `... on Issue` ngay sau assignees: query đo `LabelScan` (135a) và query quét của poller (135). */
+const SCAN_LABELS_FIELDS = " labels(first: 20) { totalCount nodes { name } }";
+
 /**
  * `withAssignees: false` cho đúng chuỗi query như trước 110, từng byte (105: poller dùng `true`). `withRelations: false` giữ đúng chuỗi
- * như trước 054a (054a: poller dùng `true`).
+ * như trước 054a (054a: poller dùng `true`). `withLabels: false` giữ đúng chuỗi như trước 135 (135: poller dùng `true`; đoạn label đứng
+ * ngay sau assignees nên query của poller bằng query `LabelScan` đã đo ở 135a, khác tên operation).
  */
-function scanQuery(ownerField: "organization" | "user", { withAssignees = false, withRelations = false }: { withAssignees?: boolean; withRelations?: boolean } = {}): string {
+function scanQuery(
+  ownerField: "organization" | "user",
+  { withAssignees = false, withRelations = false, withLabels = false }: { withAssignees?: boolean; withRelations?: boolean; withLabels?: boolean } = {},
+): string {
   return `query ScanProject($owner: String!, $number: Int!, $cursor: String, $statusField: String!, $withStatus: Boolean!) {
   ${ownerField}(login: $owner) {
     projectV2(number: $number) {
@@ -58,7 +66,7 @@ function scanQuery(ownerField: "organization" | "user", { withAssignees = false,
       items(first: ${PAGE_SIZE}, after: $cursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner }${withAssignees ? SCAN_ASSIGNEES_FIELDS : ""}${withRelations ? SCAN_RELATIONS_FIELDS : ""} } }
+          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner }${withAssignees ? SCAN_ASSIGNEES_FIELDS : ""}${withLabels ? SCAN_LABELS_FIELDS : ""}${withRelations ? SCAN_RELATIONS_FIELDS : ""} } }
           fieldValueByName(name: $statusField) @include(if: $withStatus) {
             __typename
             ... on ProjectV2ItemFieldSingleSelectValue { name optionId }
@@ -86,6 +94,16 @@ const RELATION_ORDER: readonly RelationField[] = ["parent", "subIssues", "subIss
 function relationScanQuery(ownerField: "organization" | "user", fields: readonly RelationField[]): string {
   const extra = RELATION_ORDER.filter((f) => fields.includes(f)).map((f) => RELATION_FIELDS[f]).join("");
   return scanQuery(ownerField, { withAssignees: true }).replace("query ScanProject(", "query SubIssueScan(").replace(SCAN_ASSIGNEES_FIELDS, SCAN_ASSIGNEES_FIELDS + extra);
+}
+
+/**
+ * 135a: query quét của poller (assignees + quan hệ 054a) đổi tên thành `LabelScan` và thêm `labels` ngay sau assignees.
+ * `scanQuery` không đổi.
+ */
+function labelScanQuery(ownerField: "organization" | "user"): string {
+  return scanQuery(ownerField, { withAssignees: true, withRelations: true })
+    .replace("query ScanProject(", "query LabelScan(")
+    .replace(SCAN_ASSIGNEES_FIELDS, SCAN_ASSIGNEES_FIELDS + SCAN_LABELS_FIELDS);
 }
 
 /** 053: introspection, gồm field deprecated (tracked issues bị GitHub đánh dấu bỏ dần, mặc định không hiện). */
@@ -179,6 +197,13 @@ const issueContent = z.object({
   repository: z.object({ nameWithOwner: z.string() }),
 });
 const scanAssignees = z.object({ totalCount: z.number().int().nonnegative(), nodes: z.array(z.object({ login: z.string() })) });
+const scanLabels = z.object({ labels: z.object({ totalCount: z.number().int().nonnegative(), nodes: z.array(z.object({ name: z.string() })) }) });
+
+/** 135a/135: `labels { totalCount nodes { name } }` của một Issue trong trang quét → `ScanLabels` (sai hình → `bad_output`). */
+function readScanLabels(content: unknown): ScanLabels {
+  const l = parse(scanLabels, content).labels;
+  return { names: l.nodes.map((n) => n.name), total: l.totalCount };
+}
 const userLookupData = z.object({ user: z.object({ login: z.string().min(1) }).nullable() });
 const singleSelect = z.object({ name: z.string(), optionId: z.string() });
 const relatedRef = z.object({ id: z.string().min(1), number: z.number().int(), repository: z.object({ nameWithOwner: z.string() }) });
@@ -277,6 +302,11 @@ export interface ProjectScanWithRelations extends ProjectScan {
   readonly errorPages: number;
 }
 
+/** 135a: `ProjectScan` kèm bảng `nodeId → label`. Tên label chỉ ở trong bộ nhớ của process `github-check`. */
+export interface ProjectScanWithLabels extends ProjectScan {
+  readonly labels: ReadonlyMap<string, ScanLabels>;
+}
+
 /** 053: tên field của `Issue` và `Mutation` → `true` nếu deprecated. */
 export interface SubIssueSchema {
   readonly issueFields: ReadonlyMap<string, boolean>;
@@ -303,7 +333,7 @@ export class GhCliGateway implements GitHubGateway {
 
   /** 105: `options.assignees` chọn query có assignees (`ProjectIssueStamp.assignees`) hay đúng query trước 110. */
   async scanProject(project: ProjectRef, options: ScanOptions): Promise<ProjectScan> {
-    const { assignees: _ignored, ...scan } = await this.scan(project, options.statusField, options.assignees, undefined, options.relations);
+    const { assignees: _ignored, ...scan } = await this.scan(project, options.statusField, options.assignees, undefined, options.relations, options.labels === true);
     return scan;
   }
 
@@ -337,6 +367,28 @@ export class GhCliGateway implements GitHubGateway {
       onIssue: (nodeId, content) => relations.set(nodeId, readRelations(content, want)),
     });
     return { ...scan, relations, errorPages };
+  }
+
+  /**
+   * 135a (chỉ `github-check`, ngoài port): như `scanProject(…, { assignees: true, relations: true })` của poller (cùng biến,
+   * phân trang, trang con Sub-issues) nhưng `operationName` `LabelScan` và thêm `labels(first: 20)`.
+   */
+  async scanProjectWithLabels(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithLabels> {
+    const labels = new Map<string, ScanLabels>();
+    const ownerField = project.ownerType === "org" ? "organization" : "user";
+    const { assignees: _assignees, ...scan } = await this.scan(
+      project,
+      options.statusField,
+      true,
+      {
+        operationName: "LabelScan",
+        query: labelScanQuery(ownerField),
+        onPage: () => {},
+        onIssue: (nodeId, content) => labels.set(nodeId, readScanLabels(content)),
+      },
+      true,
+    );
+    return { ...scan, labels };
   }
 
   /** 110 (chỉ `github-check`, ngoài port): tra login bằng `user(login:)`; phân loại bằng `errorTypes`, không bằng `failureHint`. */
@@ -373,9 +425,16 @@ export class GhCliGateway implements GitHubGateway {
     }
   }
 
-  private async scan(project: ProjectRef, statusFieldName: string | null, withAssignees: boolean, extra?: ScanExtra, withRelations = false): Promise<ProjectScanWithAssignees> {
+  private async scan(
+    project: ProjectRef,
+    statusFieldName: string | null,
+    withAssignees: boolean,
+    extra?: ScanExtra,
+    withRelations = false,
+    withLabels = false,
+  ): Promise<ProjectScanWithAssignees> {
     const ownerField = project.ownerType === "org" ? "organization" : "user";
-    const query = extra?.query ?? scanQuery(ownerField, { withAssignees, withRelations });
+    const query = extra?.query ?? scanQuery(ownerField, { withAssignees, withRelations, withLabels });
     /** 054a: cha còn trang con chưa đọc (cursor của trang kế), đọc sau khi quét xong mọi trang item. */
     const morePages: Array<{ nodeId: string; cursor: string; nodes: (ScanRelatedIssueRef | null)[] }> = [];
     const assignees = new Map<string, ScanAssignees>();
@@ -446,6 +505,7 @@ export class GhCliGateway implements GitHubGateway {
             status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null,
             assignees: stampAssignees,
             relations,
+            ...(withLabels ? { labels: readScanLabels(item.content) } : {}),
           });
         }
       }

@@ -41,6 +41,11 @@ Chọn c + d + g.
 - Lần quét lấy thêm assignees (ADR-0050, ADR-0010 "Bổ sung (105)"); tập assignee lưu ở bảng riêng `issue_assignee_set` theo issue, cùng lý do với `issue_card` (`saveIssue` ghi đè mọi cột của `issue`): ghi trong transaction cuối của chu kỳ (cả BASELINE) cho issue của lần quét đã có hàng `issue`, chỉ khi khác (so khoá chữ thường, bỏ thứ tự, cùng `total`). Không đổi `issue.assignees`, thẻ, mốc.
 - Ngưỡng chi phí `scanMs` ≤ 2 lần của mục Hệ quả áp cho cả assignees: kết quả 110 vượt ngưỡng thì chuyển nguồn assignees sang pha chi tiết (ADR-0050 Hệ quả).
 
+## Bổ sung (135)
+- Lần quét lấy thêm label của Issue (`labels(first: 20) { totalCount nodes { name } }`, ngay sau assignees; `ScanOptions.labels`, poller `true`). Số đo trên GHES (`docs/spikes/ghes-labels.md` Lần 1, lệnh của 135a): query của poller kèm label chậm hơn 1,02 lần, dưới ngưỡng 2 lần ở mục Hệ quả, nên đọc ở pha quét thay vì pha chi tiết; query của poller bằng đúng query đã đo (khác tên operation).
+- Tập label lưu ở bảng riêng `issue_label_set` theo issue (cùng lý do với `issue_card`, `issue_assignee_set`): ghi trong transaction cuối của chu kỳ (cả BASELINE) cho issue của lần quét đã có hàng `issue`, chỉ khi khác (cùng tên theo cùng thứ tự, cùng `total`). Không event, không đổi mốc, thẻ, quyết định theo dõi; `purgeIssues` xoá cùng các bảng con khác.
+- GHES không có field `labels` trên Issue → lần quét lỗi `process_failed` (chu kỳ FAIL). Lần đo 135a trên GHES công ty đã đọc được label, nên không thêm nhánh dự phòng.
+
 ## Để mở
 - Tên option Status trên dòng backlog (cột `status` cho `project_issue`).
 - Lưu số item bị bỏ qua (`skipped`) theo project để hiện trên backlog.

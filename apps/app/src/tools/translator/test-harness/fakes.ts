@@ -40,6 +40,8 @@ export type SeedBoardIssue = Omit<GitHubIssueSnapshot, "comments"> & {
   onBoard?: boolean;
   /** 054a: node id con theo thứ tự GitHub (`GitHubFixture.subIssues[nodeId]`); nạp lại board thì thay. */
   subIssues?: readonly string[];
+  /** 135: tên label theo thứ tự GitHub (`GitHubFixture.labels[nodeId]`); vắng = không label; nạp lại board thì thay. */
+  labels?: readonly string[];
 };
 
 export class FakeGitHub implements GitHubGateway {
@@ -176,6 +178,8 @@ export class FakeGitHub implements GitHubGateway {
           // 105: như GitHub `assignees(first: 20) { totalCount nodes { login } }`; không yêu cầu → null.
           assignees: options.assignees ? { logins: item.issue.assignees.slice(0, 20), total: item.issue.assignees.length } : null,
           relations: relations ? relations.of(item.issue.nodeId) : null,
+          // 135: như GitHub `labels(first: 20) { totalCount nodes { name } }` (`GitHubFixture.labels`, như `fake-gh.mjs`); không yêu cầu → vắng.
+          ...(options.labels === true ? { labels: labelsOf(board.labels?.[item.issue.nodeId] ?? []) } : {}),
         });
       }
     }
@@ -280,9 +284,11 @@ function boardFixture(project: ProjectRef, title: string, issues: ReadonlyArray<
   const extraIssues: GitHubIssueSnapshot[] = [];
   const extraIssueStates: Record<string, "OPEN" | "CLOSED"> = {};
   const subIssues: Record<string, readonly string[]> = {};
-  for (const { state, status, comments, onBoard, subIssues: kids, ...i } of issues) {
+  const labels: Record<string, readonly string[]> = {};
+  for (const { state, status, comments, onBoard, subIssues: kids, labels: names, ...i } of issues) {
     const issue = { ...i, comments: comments ?? [] };
     if (kids !== undefined) subIssues[i.nodeId] = [...kids];
+    if (names !== undefined && names.length > 0) labels[i.nodeId] = [...names];
     if (onBoard === false) {
       extraIssues.push(issue);
       if (state !== undefined) extraIssueStates[i.nodeId] = state;
@@ -301,7 +307,13 @@ function boardFixture(project: ProjectRef, title: string, issues: ReadonlyArray<
     ...(extraIssues.length > 0 ? { extraIssues } : {}),
     ...(Object.keys(extraIssueStates).length > 0 ? { extraIssueStates } : {}),
     ...(Object.keys(subIssues).length > 0 ? { subIssues } : {}),
+    ...(Object.keys(labels).length > 0 ? { labels } : {}),
   };
+}
+
+/** 135: `ScanLabels` như GitHub trả với `labels(first: 20)`: 20 tên đầu, `total` = số label thật. */
+function labelsOf(names: readonly string[]): { names: string[]; total: number } {
+  return { names: names.slice(0, 20), total: names.length };
 }
 
 function emptyFixture(): GitHubFixture {
