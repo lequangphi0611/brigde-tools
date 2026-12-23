@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn sửa được tên việc bằng cách bấm vào chữ của việc, và đổi tên hoặc màu sticky bằng nút ⋯ ở dải tên."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn xoá được việc hoặc sticky, và nếu xoá nhầm thì bấm \"Hoàn tác\" trên thanh \"Đã xoá\" để lấy lại."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ việc đã xong trong mỗi sticky chỉ hiện 3 việc gần nhất, bấm \"Xem thêm việc đã xong\" để xem thêm."
+    }
+  ]
+}
