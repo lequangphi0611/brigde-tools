@@ -66,6 +66,7 @@ export function TodoBoardPage() {
   const placing = arrange.pending;
   const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
   const shown = shownBoard?.stickies ?? null;
+  const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
   const order = (shown ?? []).map((s) => s.id);
   const full = stickies !== null && stickies.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
@@ -112,7 +113,7 @@ export function TodoBoardPage() {
         <p className={`${styles.muted} t-body`} data-testid="todo-loading" role="status" aria-busy="true">
           {todoCopy.loading}
         </p>
-      ) : stickies === null ? (
+      ) : stickies === null || today === null ? (
         <Notice variant="error" role="alert" title={todoCopy.loadFailedTitle} testId="todo-load-error" actions={<Button data-testid="todo-load-retry" onClick={retry}>{todoCopy.retry}</Button>}>
           <p className="t-body">{todoCopy.loadFailedBody}</p>
         </Notice>
@@ -125,9 +126,9 @@ export function TodoBoardPage() {
               <p className="t-body">{todoCopy.introBody}</p>
             </div>
           ) : null}
-          {empty || shownBoard === null ? null : (
+          {empty ? null : (
             <TodayStrip
-              view={todayView(shownBoard, ticks.intents)}
+              view={today}
               openMenu={openMenu}
               onMenu={setOpenMenu}
               busy={placing !== null}
@@ -145,6 +146,7 @@ export function TodoBoardPage() {
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
                 view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
+                today={today}
                 arranging={placing !== null}
                 tickError={ticks.errors.get(sticky.id)?.title ?? null}
                 onStickyEditing={onStickyEditing}

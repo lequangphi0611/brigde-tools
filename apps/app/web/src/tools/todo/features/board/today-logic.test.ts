@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto, TodayDto } from "./api.ts";
-import { dayLabel, isTodayChosen, isTodayPlaced, previousTitle, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { dayLabel, isTodayChosen, isTodayPlaced, previousTitle, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
@@ -59,6 +59,20 @@ describe("việc hôm trước (147 AC-7, AC-8)", () => {
   it("lọc ra rỗng thì không vẽ", () => {
     expect(ids(boardOf({ previous: { day: "2026-12-04", items: refs(1, 99) } }, 1))).toBeNull();
     expect(ids(boardOf({}))).toBeNull();
+  });
+});
+
+describe("nút và dấu số của một việc trong sticky (147 AC-1, AC-3)", () => {
+  const today = view(boardOf({ items: refs(2, 1, 3) }, 3));
+
+  it("việc đang ở Hôm nay: có số; chưa ở: vị trí sẽ vào là cuối các việc chưa xong", () => {
+    expect(taskTodayOf(today, 1, false)).toEqual({ chosen: true, rank: 2, position: 2 });
+    expect(taskTodayOf(today, 4, false)).toEqual({ chosen: false, rank: null, position: 3 });
+  });
+
+  it("việc đã xong: không đưa vào được; đang ở Hôm nay thì vẫn bỏ ra được, không số", () => {
+    expect(taskTodayOf(today, 4, true)).toBeNull();
+    expect(taskTodayOf(today, 3, true)).toEqual({ chosen: true, rank: null, position: 3 });
   });
 });
 

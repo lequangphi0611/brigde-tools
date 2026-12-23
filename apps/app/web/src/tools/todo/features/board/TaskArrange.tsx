@@ -36,6 +36,16 @@ export function ArrangeButton({ testId, label, busy, act }: ArrangeButtonProps) 
   );
 }
 
+/** "Đưa vào Hôm nay" / "Bỏ khỏi Hôm nay" của một việc trong sticky (147). */
+export interface RowToday {
+  /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */
+  readonly busy: boolean;
+  readonly chosen: boolean;
+  /** Số thứ tự trong Hôm nay; `null` = không có dấu. */
+  readonly rank: number | null;
+  readonly toggle: () => void;
+}
+
 /** "Lên", "Xuống" của một việc. */
 export function ArrangeButtons({ arrange }: { readonly arrange: RowArrange }) {
   return (

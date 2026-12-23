@@ -70,6 +70,21 @@ export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>
   };
 }
 
+export interface TaskTodayView {
+  readonly chosen: boolean;
+  readonly rank: number | null;
+  /** Số thứ tự của việc trong các việc chưa xong: số đang có, hoặc số sẽ nhận khi đưa vào. */
+  readonly position: number;
+}
+
+/** Phần Hôm nay của một việc trong sticky; `null` = không có nút (việc đã xong và không nằm trong Hôm nay). */
+export function taskTodayOf(view: TodayView, taskId: number, done: boolean): TaskTodayView | null {
+  const item = view.items.find((i) => i.taskId === taskId);
+  if (item === undefined && done) return null;
+  const openCount = view.items.filter((i) => !i.done).length;
+  return { chosen: item !== undefined, rank: item?.rank ?? null, position: item?.rank ?? openCount + 1 };
+}
+
 /** Đưa vào hoặc bỏ ra, của ngày `day`. */
 export interface TodayChoice {
   readonly day: string;

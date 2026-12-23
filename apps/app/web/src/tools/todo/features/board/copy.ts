@@ -95,6 +95,11 @@ export const todoCopy = {
   /** Chữ ẩn đứng trước số thứ tự, cho trình đọc màn hình. */
   todayRankPrefix: "Thứ ",
   removeFromToday: "Bỏ khỏi Hôm nay",
+  addToToday: "Đưa vào Hôm nay",
+  addedToToday: (title: string, at: number, of: number): string => `Đã đưa “${title}” vào Hôm nay, vị trí ${at} trên ${of}`,
+  /** Chữ ẩn đứng trước số của dấu trong sticky. */
+  todayMarkPrefix: "Hôm nay, thứ ",
+  todayMark: (rank: number): string => `Hôm nay, thứ ${rank}`,
   yesterdayLeft: (n: number): string => `Hôm qua còn ${n} việc chưa xong`,
   dayLeft: (day: string, n: number): string => `${day} còn ${n} việc chưa xong`,
   newDay: "Đã sang ngày mới. Hãy chọn lại.",

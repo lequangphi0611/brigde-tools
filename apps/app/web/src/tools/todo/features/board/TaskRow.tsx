@@ -7,7 +7,7 @@ import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
-import { ArrangeButtons, MoveControl, type RowArrange } from "./TaskArrange.tsx";
+import { ArrangeButton, ArrangeButtons, MoveControl, type RowArrange, type RowToday } from "./TaskArrange.tsx";
 import { isCancelKey } from "./quick-add-keys.ts";
 import { TaskEditor } from "./TaskEditor.tsx";
 import styles from "./TaskRow.module.css";
@@ -23,6 +23,8 @@ interface TaskRowProps {
   readonly onDelete: (taskId: number, title: string, clientKey: string) => void;
   /** `null`: dòng không sắp xếp, chuyển được (đã xong, chưa lưu). */
   readonly arrange: RowArrange | null;
+  /** `null`: không có nút Hôm nay (chưa lưu, hoặc đã xong mà không nằm trong Hôm nay). */
+  readonly today: RowToday | null;
   /** Ô sửa của dòng đang mở. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
   readonly editing: boolean;
   readonly onEditing: (editing: boolean, gone?: boolean) => void;
@@ -43,7 +45,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
-export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -131,6 +133,12 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, editing, on
       {state === "saving" ? <SavingLabel /> : null}
       {taskId !== null && !editing ? (
         <span className={styles.more}>
+          {today === null || today.rank === null ? null : (
+            <span className={`${styles.rank} t-meta`} data-testid="todo-task-today-rank" title={todoCopy.todayMark(today.rank)}>
+              <span className="sr-only">{todoCopy.todayMarkPrefix}</span>
+              {today.rank}
+            </span>
+          )}
           <MoreButton
             buttonRef={moreRef}
             size="row"
@@ -144,6 +152,21 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, editing, on
       {menuOpen && taskId !== null && !editing ? (
         <div className={styles.menu}>
           <ActionRow label={todoCopy.taskActions(title)} testId="todo-task-action-row">
+            {today === null ? null : (
+              <div className={styles.today}>
+                <ArrangeButton
+                  testId="todo-task-today"
+                  label={today.chosen ? todoCopy.removeFromToday : todoCopy.addToToday}
+                  busy={today.busy}
+                  act={() => {
+                    // Chọn xong thì hàng nút đóng, focus ở lại ⋯ của chính việc này.
+                    moreRef.current?.focus();
+                    onMenu(false);
+                    today.toggle();
+                  }}
+                />
+              </div>
+            )}
             <Button data-testid="todo-task-rename" onClick={startEdit}>
               {todoCopy.rename}
             </Button>
