@@ -15,7 +15,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 145b lệnh đo Slack | duet | ✅ | 85352068 |
-| 2 | 146b tóm từng channel, khoá gateway | duet | chờ | |
+| 2 | 146b tóm từng channel, khoá gateway | duet | ✅ | dae80f8 |
 | 3 | 147b gộp memo, lệnh chấm thử | duet | chờ | |
 | 4 | **User chạy 145b, 147b trên máy công ty** (điểm dừng 1, 2) | user | chờ | |
 | 5 | 148b cấu hình admin | duet | chờ | |
@@ -35,7 +35,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng.
 
 ## Hẹn kế
-Không hẹn giờ. Mục kế: 146b, phiên Claude duet (coordinator mở thread mới cho từng story, user chốt 2026-12-23).
+Không hẹn giờ. Mục kế: 147b, phiên Claude duet (coordinator mở thread mới cho từng story, user chốt 2026-12-23).
 
 ## Cần user xác nhận cuối chiến dịch
 - Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
@@ -43,6 +43,7 @@ Không hẹn giờ. Mục kế: 146b, phiên Claude duet (coordinator mở threa
 - Ngưỡng đạt G1–G3 trong vision đang tạm dùng.
 - Làm trước Đợt 2 (136–139) và Đợt 3 (140–142).
 - 145b: một context `catchup` cho cả kết nối Slack và tạo memo; scope thừa (kể cả scope nền) thì dừng; ADR-0061 giữ Proposed tới khi user duyệt.
+- 146b: khoá gateway so dấu vân 8 hex (giá trị trang Cài đặt AI hiện); lỗi `rate_limited` của gateway dừng cả channel; cỡ phần 40 000 ký tự tạm; ADR-0062 (khoá gateway) giữ Proposed, nên duyệt trước khi 147b chạy trên dữ liệu Slack thật.
 
 ## Việc user phải làm tay
 - Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.
