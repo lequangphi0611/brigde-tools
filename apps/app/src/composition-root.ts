@@ -81,6 +81,10 @@ import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
 import { AddSticky } from "./tools/todo/contexts/task-board/application/add-sticky.ts";
+import { EditSticky } from "./tools/todo/contexts/task-board/application/edit-sticky.ts";
+import { RenameTask } from "./tools/todo/contexts/task-board/application/rename-task.ts";
+import { SetStickyDeleted } from "./tools/todo/contexts/task-board/application/set-sticky-deleted.ts";
+import { SetTaskDeleted } from "./tools/todo/contexts/task-board/application/set-task-deleted.ts";
 import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.ts";
 import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
 import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
@@ -766,6 +770,10 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     addSticky: new AddSticky(deps),
     addTask: new AddTask(deps),
     setTaskDone: new SetTaskDone(deps),
+    renameTask: new RenameTask(deps),
+    editSticky: new EditSticky(deps),
+    setTaskDeleted: new SetTaskDeleted(deps),
+    setStickyDeleted: new SetStickyDeleted(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };

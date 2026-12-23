@@ -7,6 +7,10 @@ import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-u
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
 import { AddSticky } from "../contexts/task-board/application/add-sticky.ts";
 import { AddTask } from "../contexts/task-board/application/add-task.ts";
+import { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
+import { RenameTask } from "../contexts/task-board/application/rename-task.ts";
+import { SetStickyDeleted } from "../contexts/task-board/application/set-sticky-deleted.ts";
+import { SetTaskDeleted } from "../contexts/task-board/application/set-task-deleted.ts";
 import { GetBoard } from "../contexts/task-board/application/get-board.ts";
 import { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
 import type { TaskBoardRepository } from "../contexts/task-board/application/task-board-repository.port.ts";
@@ -34,6 +38,10 @@ function build(repository: TaskBoardRepository): void {
       addSticky: new AddSticky(deps),
       addTask: new AddTask(deps),
       setTaskDone: new SetTaskDone(deps),
+      renameTask: new RenameTask(deps),
+      editSticky: new EditSticky(deps),
+      setTaskDeleted: new SetTaskDeleted(deps),
+      setStickyDeleted: new SetStickyDeleted(deps),
       log: (line) => void lines.push(line),
       classifyStorageError: classifyStorageFailure,
     },
@@ -66,6 +74,10 @@ describe("145 AC-19 route /api/todo", () => {
       ["POST", "/api/todo/stickies", "todo", "self", MAX_TODO_BODY_BYTES],
       ["POST", "/api/todo/stickies/:id/tasks", "todo", "self", MAX_TODO_BODY_BYTES],
       ["PUT", "/api/todo/tasks/:id/done", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PATCH", "/api/todo/tasks/:id", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PATCH", "/api/todo/stickies/:id", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PUT", "/api/todo/tasks/:id/deleted", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PUT", "/api/todo/stickies/:id/deleted", "todo", "self", MAX_TODO_BODY_BYTES],
     ]);
     expect(MAX_TODO_BODY_BYTES).toBe(4096);
   });
@@ -73,14 +85,14 @@ describe("145 AC-19 route /api/todo", () => {
   it("tạo sticky, ghi việc, tick; thân trả đúng dạng và no-store", async () => {
     const created = await send("POST", "/stickies", { name: " Việc chung ", color: 3, clientKey: KEY(1) });
     expect(created.headers.get("cache-control")).toBe("no-store");
-    expect(await reply(created)).toEqual([200, { id: 1, name: "Việc chung", color: 3, tasks: [] }]);
+    expect(await reply(created)).toEqual([200, { id: 1, name: "Việc chung", color: 3, position: 1, doneCount: 0, tasks: [] }]);
     const task = await send("POST", "/stickies/1/tasks", { title: "Họp", clientKey: KEY(2) });
     expect(task.headers.get("cache-control")).toBe("no-store");
-    expect(await reply(task)).toEqual([200, { id: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: null }]);
-    expect(await reply(await send("PUT", "/tasks/1/done", { done: true }))).toEqual([200, { id: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT }]);
+    expect(await reply(task)).toEqual([200, { id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: null, position: 1 }]);
+    expect(await reply(await send("PUT", "/tasks/1/done", { done: true }))).toEqual([200, { id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }]);
     const read = await app.request("/api/todo/board", { headers: { "x-user": "1" } });
     expect(read.headers.get("cache-control")).toBe("no-store");
-    expect(await reply(read)).toEqual([200, { stickies: [{ id: 1, name: "Việc chung", color: 3, tasks: [{ id: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT }] }] }]);
+    expect(await reply(read)).toEqual([200, { stickies: [{ id: 1, name: "Việc chung", color: 3, position: 1, doneCount: 1, tasks: [{ id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }] }] }]);
   });
 
   it("mã lỗi của luật", async () => {
@@ -103,6 +115,10 @@ describe("145 AC-19 route /api/todo", () => {
       ["POST", "/stickies", { name: "x", color: 1, clientKey: KEY(5) }],
       ["POST", `/stickies/${id}/tasks`, { title: "x", clientKey: KEY(6) }],
       ["PUT", "/tasks/1/done", { done: true }],
+      ["PATCH", "/tasks/1", { title: "x" }],
+      ["PATCH", `/stickies/${id}`, { name: "x", color: 1 }],
+      ["PUT", "/tasks/1/deleted", { deleted: true }],
+      ["PUT", `/stickies/${id}/deleted`, { deleted: true }],
     ];
     for (const [method, path, body] of routes) {
       expect((await send(method, path, body, 1, { "content-type": "text/plain" })).status).toBe(415);
@@ -112,7 +128,7 @@ describe("145 AC-19 route /api/todo", () => {
     }
     expect(await reply(await send("POST", "/stickies", { name: "x", color: "1", clientKey: KEY(5) }))).toEqual([400, { error: "invalid_input" }]);
     expect(await reply(await send("POST", "/stickies", { name: "x", color: 1, clientKey: "abc" }))).toEqual([400, { error: "invalid_input" }]);
-    expect(await board()).toEqual({ stickies: [{ id, name: "S", color: 1, tasks: [] }] });
+    expect(await board()).toEqual({ stickies: [{ id, name: "S", color: 1, position: 1, doneCount: 0, tasks: [] }] });
   });
 
   it("tên dài nhất hợp lệ, viết bằng escape JSON, vẫn lọt trần thân", async () => {
@@ -139,16 +155,97 @@ describe("145 AC-19 route /api/todo", () => {
       throw Object.assign(new Error(`constraint failed: ${SECRET}`), { errcode: 2067 });
     };
     const spies = (["log", "error", "warn", "info", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
-    build(Object.assign(Object.create(real) as TaskBoardRepository, { createSticky: boom, createTask: boom, setTaskDoneAt: boom, listStickies: () => [], findSticky: () => ({ id: 1, name: SECRET, color: 1, createdAt: AT, position: 1, deletedAt: null }), findTask: () => ({ id: 1, stickyId: 1, title: SECRET, clientKey: KEY(1), createdAt: AT, doneAt: null, position: 1, deletedAt: null }) }));
+    build(Object.assign(Object.create(real) as TaskBoardRepository, { createSticky: boom, createTask: boom, setTaskDoneAt: boom, renameTask: boom, updateSticky: boom, setTaskDeletedAt: boom, setStickyDeletedAt: boom, findStickyIncludingDeleted: () => ({ id: 1, name: SECRET, color: 1, createdAt: AT, position: 1, deletedAt: null }), findTaskIncludingDeleted: () => ({ id: 1, stickyId: 1, title: SECRET, clientKey: KEY(1), createdAt: AT, doneAt: null, position: 1, deletedAt: null }), listTasksOfSticky: () => [], listStickies: () => [], findSticky: () => ({ id: 1, name: SECRET, color: 1, createdAt: AT, position: 1, deletedAt: null }), findTask: () => ({ id: 1, stickyId: 1, title: SECRET, clientKey: KEY(1), createdAt: AT, doneAt: null, position: 1, deletedAt: null }) }));
     const failures = [
       await send("POST", "/stickies", { name: SECRET, color: 1, clientKey: KEY(1) }),
       await send("POST", "/stickies/1/tasks", { title: SECRET, clientKey: KEY(2) }),
       await send("PUT", "/tasks/1/done", { done: true }),
+      await send("PATCH", "/tasks/1", { title: SECRET }),
+      await send("PATCH", "/stickies/1", { name: SECRET, color: 1 }),
+      await send("PUT", "/tasks/1/deleted", { deleted: true }),
+      await send("PUT", "/stickies/1/deleted", { deleted: true }),
     ];
     build(Object.assign(Object.create(real) as TaskBoardRepository, { listTasks: boom }));
     failures.push(await app.request("/api/todo/board"));
     for (const res of failures) expect(await reply(res)).toEqual([500, { error: "internal" }]);
-    expect(lines).toEqual(["[todo] FAIL op=add-sticky sqliteCode=2067", "[todo] FAIL op=add-task sqliteCode=2067", "[todo] FAIL op=set-done sqliteCode=2067", "[todo] FAIL op=board sqliteCode=2067"]);
+    expect(lines).toEqual(["[todo] FAIL op=add-sticky sqliteCode=2067", "[todo] FAIL op=add-task sqliteCode=2067", "[todo] FAIL op=set-done sqliteCode=2067", "[todo] FAIL op=rename-task sqliteCode=2067", "[todo] FAIL op=edit-sticky sqliteCode=2067", "[todo] FAIL op=task-deleted sqliteCode=2067", "[todo] FAIL op=sticky-deleted sqliteCode=2067", "[todo] FAIL op=board sqliteCode=2067"]);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("146 route sửa, xoá, khôi phục", () => {
+  const addTask = async (stickyId: number, n: number, title = `v${n}`) => ((await (await send("POST", `/stickies/${stickyId}/tasks`, { title, clientKey: KEY(n) })).json()) as { id: number }).id;
+
+  it("AC-1, AC-3: đổi tên việc và đổi tên, màu sticky trả DTO mới", async () => {
+    const s = await seedSticky();
+    const t = await addTask(s, 2, "Nôp phiếu");
+    const renamed = await send("PATCH", `/tasks/${t}`, { title: " Nộp phiếu " });
+    expect(renamed.headers.get("cache-control")).toBe("no-store");
+    const task = { id: t, stickyId: s, title: "Nộp phiếu", clientKey: KEY(2), createdAt: AT, doneAt: null, position: 1 };
+    expect(await reply(renamed)).toEqual([200, task]);
+    expect(await reply(await send("PATCH", `/stickies/${s}`, { name: "Mới", color: 3 }))).toEqual([200, { id: s, name: "Mới", color: 3, position: 1, doneCount: 0, tasks: [task] }]);
+  });
+
+  it("AC-2, AC-4: server kiểm lại luật tên, màu, trùng tên", async () => {
+    const s = await seedSticky();
+    const t = await addTask(s, 2);
+    await send("POST", "/stickies", { name: "Dự án", color: 1, clientKey: KEY(3) });
+    expect(await reply(await send("PATCH", `/tasks/${t}`, { title: "  " }))).toEqual([400, { error: "invalid_title" }]);
+    expect(await reply(await send("PATCH", `/tasks/${t}`, { title: "a".repeat(201) }))).toEqual([400, { error: "invalid_title" }]);
+    expect(await reply(await send("PATCH", `/stickies/${s}`, { name: "a".repeat(41), color: 1 }))).toEqual([400, { error: "invalid_name" }]);
+    expect(await reply(await send("PATCH", `/stickies/${s}`, { name: "x", color: 0 }))).toEqual([400, { error: "invalid_color" }]);
+    expect(await reply(await send("PATCH", `/stickies/${s}`, { name: " dự ÁN ", color: 1 }))).toEqual([409, { error: "sticky_name_taken" }]);
+  });
+
+  it("AC-10, AC-15: xoá, lặp lại, khôi phục; thứ đã xoá là 404; gửi lại clientKey là 409", async () => {
+    const s = await seedSticky();
+    const t = await addTask(s, 2);
+    const ok = [200, { ok: true }];
+    expect(await reply(await send("PUT", `/tasks/${t}/deleted`, { deleted: true }))).toEqual(ok);
+    expect(await reply(await send("PUT", `/tasks/${t}/deleted`, { deleted: true }))).toEqual(ok);
+    expect(await board()).toMatchObject({ stickies: [{ doneCount: 0, tasks: [] }] });
+    expect(await reply(await send("PUT", `/tasks/${t}/done`, { done: true }))).toEqual([404, { error: "task_not_found" }]);
+    expect(await reply(await send("PATCH", `/tasks/${t}`, { title: "x" }))).toEqual([404, { error: "task_not_found" }]);
+    expect(await reply(await send("POST", `/stickies/${s}/tasks`, { title: "v2", clientKey: KEY(2) }))).toEqual([409, { error: "task_deleted" }]);
+
+    expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: true }))).toEqual(ok);
+    expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: true }))).toEqual(ok);
+    expect(await board()).toEqual({ stickies: [] });
+    expect(await reply(await send("PATCH", `/stickies/${s}`, { name: "x", color: 1 }))).toEqual([404, { error: "sticky_not_found" }]);
+    expect(await reply(await send("POST", `/stickies/${s}/tasks`, { title: "v", clientKey: KEY(9) }))).toEqual([404, { error: "sticky_not_found" }]);
+    expect(await reply(await send("PUT", `/tasks/${t}/deleted`, { deleted: false }))).toEqual([409, { error: "sticky_deleted" }]);
+    expect(await reply(await send("POST", "/stickies", { name: "S", color: 1, clientKey: KEY(100) }))).toEqual([409, { error: "sticky_deleted" }]);
+
+    expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: false }))).toEqual(ok);
+    expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: false }))).toEqual(ok);
+    expect(await reply(await send("PUT", `/tasks/${t}/deleted`, { deleted: false }))).toEqual(ok);
+    expect(await board()).toMatchObject({ stickies: [{ id: s, tasks: [{ id: t }] }] });
+  });
+
+  it("AC-7: khôi phục sticky khi tên đã có người giữ hoặc đã đủ 20", async () => {
+    const s = await seedSticky();
+    await send("PUT", `/stickies/${s}/deleted`, { deleted: true });
+    const again = ((await (await send("POST", "/stickies", { name: "S", color: 1, clientKey: KEY(3) })).json()) as { id: number }).id;
+    expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: false }))).toEqual([409, { error: "sticky_name_taken" }]);
+    await send("PUT", `/stickies/${again}/deleted`, { deleted: true });
+    for (let i = 1; i <= 20; i++) await send("POST", "/stickies", { name: `S${i}`, color: 1, clientKey: KEY(1000 + i) });
+    expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: false }))).toEqual([409, { error: "sticky_limit" }]);
+  });
+
+  it("AC-15: của người khác, không tồn tại, id sai dạng trả cùng một thân 404, dữ liệu không đổi", async () => {
+    const s = await seedSticky(1);
+    const t = await addTask(s, 2, "T");
+    const before = await board(1);
+    for (const [sticky, task, user] of [[String(s), String(t), 2], ["999999", "999999", 1], ["abc", "1e3", 1]] as const) {
+      const missingTask = [404, { error: "task_not_found" }];
+      const missingSticky = [404, { error: "sticky_not_found" }];
+      expect(await reply(await send("PATCH", `/tasks/${task}`, { title: "chen" }, user))).toEqual(missingTask);
+      expect(await reply(await send("PATCH", `/stickies/${sticky}`, { name: "chen", color: 2 }, user))).toEqual(missingSticky);
+      for (const deleted of [true, false]) {
+        expect(await reply(await send("PUT", `/tasks/${task}/deleted`, { deleted }, user))).toEqual(missingTask);
+        expect(await reply(await send("PUT", `/stickies/${sticky}/deleted`, { deleted }, user))).toEqual(missingSticky);
+      }
+    }
+    expect(await board(1)).toEqual(before);
   });
 });

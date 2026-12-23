@@ -46,6 +46,10 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
       ["POST", "/api/todo/stickies", { name: "x", color: 1, clientKey: KEY }],
       ["POST", "/api/todo/stickies/1/tasks", { title: "x", clientKey: KEY }],
       ["PUT", "/api/todo/tasks/1/done", { done: true }],
+      ["PATCH", "/api/todo/tasks/1", { title: "x" }],
+      ["PATCH", "/api/todo/stickies/1", { name: "x", color: 1 }],
+      ["PUT", "/api/todo/tasks/1/deleted", { deleted: true }],
+      ["PUT", "/api/todo/stickies/1/deleted", { deleted: true }],
     ] as const) {
       const res = await call(an, method, path, body);
       expect([path, res.status, await res.json()]).toEqual([path, 403, { error: "forbidden" }]);
@@ -58,6 +62,6 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
     expect((await call(mai, "POST", "/api/todo/stickies", { name: "S", color: 1, clientKey: KEY })).status).toBe(200);
     expect(await (await call(an, "GET", "/api/todo/board")).json()).toEqual({ stickies: [] });
     expect((await call(an, "POST", "/api/todo/stickies/1/tasks", { title: "chen", clientKey: KEY })).status).toBe(404);
-    expect(await (await call(mai, "GET", "/api/todo/board")).json()).toEqual({ stickies: [{ id: 1, name: "S", color: 1, tasks: [] }] });
+    expect(await (await call(mai, "GET", "/api/todo/board")).json()).toEqual({ stickies: [{ id: 1, name: "S", color: 1, position: 1, doneCount: 0, tasks: [] }] });
   });
 });

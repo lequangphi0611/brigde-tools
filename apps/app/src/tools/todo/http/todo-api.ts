@@ -4,7 +4,11 @@ import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
 import type { AddSticky } from "../contexts/task-board/application/add-sticky.ts";
 import type { AddTask } from "../contexts/task-board/application/add-task.ts";
 import type { BoardSticky } from "../contexts/task-board/application/board-views.ts";
+import type { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
 import type { GetBoard } from "../contexts/task-board/application/get-board.ts";
+import type { RenameTask } from "../contexts/task-board/application/rename-task.ts";
+import type { SetStickyDeleted } from "../contexts/task-board/application/set-sticky-deleted.ts";
+import type { SetTaskDeleted } from "../contexts/task-board/application/set-task-deleted.ts";
 import type { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
 import type { TodoTask } from "../contexts/task-board/domain/todo-task.ts";
 
@@ -20,6 +24,10 @@ export interface TodoApiDeps {
   readonly addSticky: AddSticky;
   readonly addTask: AddTask;
   readonly setTaskDone: SetTaskDone;
+  readonly renameTask: RenameTask;
+  readonly editSticky: EditSticky;
+  readonly setTaskDeleted: SetTaskDeleted;
+  readonly setStickyDeleted: SetStickyDeleted;
   readonly log: (line: string) => void;
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
 }
@@ -28,6 +36,9 @@ export interface TodoApiDeps {
 const stickyBodySchema = z.object({ name: z.string(), color: z.number(), clientKey: z.string() }).strict();
 const taskBodySchema = z.object({ title: z.string(), clientKey: z.string() }).strict();
 const doneBodySchema = z.object({ done: z.boolean() }).strict();
+const renameBodySchema = z.object({ title: z.string() }).strict();
+const editStickyBodySchema = z.object({ name: z.string(), color: z.number() }).strict();
+const deletedBodySchema = z.object({ deleted: z.boolean() }).strict();
 
 const ERROR_STATUS = {
   invalid_input: 400,
@@ -43,8 +54,8 @@ const ERROR_STATUS = {
   task_deleted: 409,
 } as const;
 
-const taskDtoOf = ({ id, title, clientKey, createdAt, doneAt }: TodoTask) => ({ id, title, clientKey, createdAt, doneAt });
-const stickyDtoOf = ({ id, name, color, tasks }: BoardSticky) => ({ id, name, color, tasks: tasks.map(taskDtoOf) });
+const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position }: TodoTask) => ({ id, stickyId, title, clientKey, createdAt, doneAt, position });
+const stickyDtoOf = ({ id, name, color, position, doneCount, tasks }: BoardSticky) => ({ id, name, color, position, doneCount, tasks: tasks.map(taskDtoOf) });
 
 /** `:id` không phải số nguyên dương → `0`, không trùng hàng nào: trả cùng 404 với id không tồn tại. */
 const idOf = (c: Context): number => {
@@ -94,5 +105,33 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
     if (!body.success) return fail(c, "invalid_input");
     const out = deps.setTaskDone.set(actorOf(c), idOf(c), body.data.done);
     return out.ok ? c.json(taskDtoOf(out.task)) : fail(c, out.error);
+  }));
+
+  api.route("PATCH", `${base}/tasks/:id`, write, handle("rename-task", async (c) => {
+    const body = renameBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.renameTask.rename(actorOf(c), idOf(c), body.data.title);
+    return out.ok ? c.json(taskDtoOf(out.task)) : fail(c, out.error);
+  }));
+
+  api.route("PATCH", `${base}/stickies/:id`, write, handle("edit-sticky", async (c) => {
+    const body = editStickyBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.editSticky.edit(actorOf(c), idOf(c), body.data);
+    return out.ok ? c.json(stickyDtoOf(out.sticky)) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/tasks/:id/deleted`, write, handle("task-deleted", async (c) => {
+    const body = deletedBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.setTaskDeleted.set(actorOf(c), idOf(c), body.data.deleted);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/stickies/:id/deleted`, write, handle("sticky-deleted", async (c) => {
+    const body = deletedBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.setStickyDeleted.set(actorOf(c), idOf(c), body.data.deleted);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
   }));
 }

@@ -40,4 +40,6 @@ Spec: `docs/features/146-todo-edit-arrange/spec.md`. Khi story xong thì gộp v
 - **`clientKey` của thứ đã xoá:** gửi lại bị từ chối, không tạo mới, không dựng lại. Xét theo sticky hiện tại của việc, không theo sticky lúc gửi.
 - **Đặt chỗ:** `position` mới = lớn nhất trong phạm vi (cả đã xong, đã xoá) cộng 1, trong cùng transaction; việc mốc được phép đã xong, không được phép đã xoá.
 - **Giới hạn 200** xét khi ghi mới và chuyển tới; không xét khi bỏ tick hay khôi phục việc. Khôi phục sticky vẫn xét trùng tên và giới hạn 20.
+- **Bảng trả về:** mỗi sticky đủ việc chưa xong, tối đa 20 việc xong gần nhất, `doneCount` là tổng việc xong còn trên bảng.
+- **Xoá, khôi phục việc khi sticky đã xoá:** khôi phục bị từ chối (`sticky_deleted`); xoá một việc chưa xoá riêng trong đó trả như "không tồn tại"; xoá lại việc đã xoá vẫn là không làm gì.
 - **Use case:** `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`.
