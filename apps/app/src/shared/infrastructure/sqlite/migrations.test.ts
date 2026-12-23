@@ -1481,3 +1481,32 @@ describe("146 migration 0044 todo-edit-delete", () => {
     db.close();
   });
 });
+
+describe("147 migration 0045 todo-today", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("AC-17: DB ở 0044 có dữ liệu giữ nguyên bảng cũ; bảng mục Hôm nay rỗng, ref_id là chuỗi, không khoá ngoại, không CHECK trên kind", () => {
+    expect(all.find((m) => m.number === 45)?.name).toBe("0045-todo-today");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(44));
+    db.raw.exec("INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position) VALUES (1, 'Một', 2, 'a', 't0', 1)");
+    db.raw.exec("INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at, position) VALUES (1, 1, 'A', 'k1', 't1', 1)");
+    const rows = (table: string) => db.raw.prepare(`SELECT * FROM ${table} ORDER BY id`).all();
+    const before = { sticky: rows("todo_sticky"), task: rows("todo_task") };
+
+    expect(runMigrations(db, upTo(45))).toEqual([45]);
+
+    expect({ sticky: rows("todo_sticky"), task: rows("todo_task") }).toEqual(before);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM todo_today_item").get()).toEqual({ n: 0 });
+    const columns = db.raw.prepare("PRAGMA table_info(todo_today_item)").all() as Array<{ name: string; type: string; pk: number }>;
+    expect(columns.map((c) => c.name)).toEqual(["user_id", "day", "kind", "ref_id", "position", "chosen_at", "removed_at"]);
+    expect(columns.find((c) => c.name === "ref_id")?.type).toBe("TEXT");
+    expect(columns.filter((c) => c.pk > 0).map((c) => c.name)).toEqual(["user_id", "day", "kind", "ref_id"]);
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'todo_today_item'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/STRICT, WITHOUT ROWID$/);
+    expect(sql).not.toMatch(/CHECK \(kind/);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(todo_today_item)").all()).toEqual([]);
+    db.close();
+  });
+});
