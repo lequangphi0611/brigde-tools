@@ -110,7 +110,7 @@ Scenario: AC-8 Chọn lại việc hôm trước
   When bấm "Chọn lại" ở C
   Then C vào dải với số 1 và rời danh sách; focus ở "Chọn lại" của việc kế (không còn thì ở ⋯ của mục vừa vào dải)
   When dải có đủ 3 mục, kể cả mục đã xong
-  Then danh sách hôm trước ẩn; bỏ bớt còn 2 mục thì hiện lại
+  Then danh sách hôm trước gập còn dòng "… còn n việc chưa xong" và nút "Xem"; bấm thì mở lại (nút thành "Thu gọn"), đã mở thì chọn lại tiếp được mà không bị gập; bỏ bớt còn 2 mục thì hiện đủ, không có nút (đổi 2026-12-23 sau dùng thử)
   And chỉ chọn lại C trong thứ Hai thì thứ Ba danh sách chỉ xét ngày thứ Hai: B, D không còn được nhắc, vẫn ở sticky
   And ngày gần nhất có chọn mà mọi việc đã xong thì không hiện danh sách, không lùi tiếp về ngày cũ hơn
   And ngày mà mọi mục đều đã bị bỏ ra thì không tính là ngày có chọn
@@ -303,7 +303,7 @@ Bảng `todo_today_item`: `user_id`, `day` (`YYYY-MM-DD` giờ VN), `kind`, `ref
 Canvas đã duyệt (2026-12-23, riêng tư): https://claude.ai/artifact/KKyiz6hW7E8FbAa9dt1S2k. Khung: `Main`, `MainToi`, `SangMo`, `SangMoToi`, `HaiMuc`, `MoSticky`, `MoStickyBo`, `Trong`, `MotMuc`, `BonMuc`, `CoXong`, `MoDai`, `MoDaiToi`, `LoiTick`, `TenDai`, `Hep720`, `Hep375`, `Hep375Mo`, `Hep375Truoc`, `Hep375Dai`. Không token mới. User muốn tối giản, không chen chúc: không kéo thả, không nút "Lên đầu".
 
 **Bố cục**
-- Dải không khung, không nền, cách lưới sticky 24px, không ghim. Lưới hai cột: dải tối đa 560px, việc hôm trước tối đa 400px bên phải; danh sách hôm trước ẩn thì cột trái không đổi bề rộng. Dưới 900px: một cột, việc hôm trước nằm dưới dải.
+- Dải không khung, không nền, cách lưới sticky 24px, không ghim. Lưới hai cột: dải tối đa 560px, việc hôm trước tối đa 400px bên phải; danh sách hôm trước gập hay hết việc thì cột trái không đổi bề rộng. Dưới 900px: một cột, việc hôm trước nằm dưới dải.
 - Mỗi mục một dòng: ô tick 16px (vùng bấm 24px trở lên), số trần, tên, nhãn chủ đề (nền `--sticky-N-strong`, chữ `--ink`, tối đa 200px), ⋯ 28px. Dưới 600px nhãn chủ đề xuống dưới tên.
 - Câu nhắc cùng hàng với tiêu đề và ngày, xuống dòng khi hẹp.
 - ⋯ trong dải: hàng nút ngay dưới dòng, nền mục đang mở `--surface-1`. Mục đã xong chỉ có "Bỏ khỏi Hôm nay" vì không có thứ tự; "vị trí i trên n" chỉ đếm việc chưa xong.
@@ -346,7 +346,7 @@ Canvas đã duyệt (2026-12-23, riêng tư): https://claude.ai/artifact/KKyiz6h
 - [x] **1. Việc đã xong có tính vào giới hạn ba không?** Không, chỉ đếm việc chưa xong. *Hệ quả:* xong ba việc rồi chọn tiếp thì không bị nhắc. *Phương án khác:* tính cả → đúng nghĩa "ba việc một ngày" hơn, nhưng nhắc cả người đang làm tốt.
 - [x] **2. "Hôm trước" là ngày nào?** Ngày gần nhất có chọn việc, ghi rõ thứ và ngày; không lùi tiếp nếu ngày đó đã xong hết. *Hệ quả:* thứ Hai thấy việc của thứ Sáu; nhưng thứ Hai chỉ chọn lại C thì từ thứ Ba B, D không còn được nhắc (vẫn ở sticky), và lỡ chọn một việc vào thứ Bảy cũng thay mất danh sách thứ Sáu. *Phương án khác:* đúng hôm qua → đơn giản hơn, nhưng thứ Hai luôn trống.
 - [x] **3. Chọn lại từng việc hay tất cả một lần?** Từng việc, mỗi việc một lần bấm. *Hệ quả:* phải nghĩ lại từng việc, danh sách không tự dồn (vision 5.4). *Phương án khác:* thêm "Chọn lại tất cả" → nhanh hơn, thêm nút và dễ kéo cả đống cũ sang.
-- [x] **4. Danh sách hôm trước ẩn khi nào?** Khi dải đủ 3 mục, kể cả đã xong. *Hệ quả:* không cần nút đóng; xong đủ 3 việc thì danh sách vẫn ẩn; ai chỉ chọn một việc thì còn thấy nó cả ngày. *Phương án khác:* thêm nút "Ẩn" → chủ động hơn, phải nhớ trạng thái đó.
+- [x] **4. Danh sách hôm trước ẩn khi nào?** (Đổi 2026-12-23: gập còn một dòng, không ẩn hẳn.) Khi dải đủ 3 mục, kể cả đã xong. *Hệ quả:* không cần nút đóng; xong đủ 3 việc thì danh sách vẫn ẩn; ai chỉ chọn một việc thì còn thấy nó cả ngày. *Phương án khác:* thêm nút "Ẩn" → chủ động hơn, phải nhớ trạng thái đó.
 - [x] **5. Mục đã xong nằm đâu trong dải?** Xuống cuối, hết số, tới hết ngày. *Hệ quả:* số 1 luôn là việc làm tiếp. *Phương án khác:* đứng yên, gạch ngang → không nhảy chỗ, nhưng việc cần làm có thể nằm dưới các việc đã xong.
 - [x] **6. Bấm vào dải của ngày cũ lúc vừa qua nửa đêm?** Không ghi, báo đã sang ngày mới. *Hệ quả:* hiếm gặp, phải bấm lại. *Phương án khác:* tự hiểu là ngày mới.
 - [x] **7. Trần số mục?** 20 mục đang hiện mỗi ngày. *Hệ quả:* gần như không ai chạm tới. *Phương án khác:* 10 → gọn hơn, có thể chặn người làm nhiều việc nhỏ.
@@ -404,9 +404,9 @@ Mỗi bước một commit, theo TDD.
 | 5b Dùng thử | 2026-12-23 | Vai nhân viên văn phòng, 6 việc buổi sáng: xong cả, 11 thao tác chính, không kẹt. Điểm lưu ý ở "Để lại cho story sau" |
 | 6 Review | 2026-12-23 | reviewer: duyệt, 3 nit đã sửa (`10c54cd`). advisor (review): không chặn; góp ý cho 149 ở dưới. Orchestrator thêm: số thứ tự về chữ đậm như design |
 | 6b Có gì mới | 2026-12-23 | Hai note, agent `whats-new-writer` |
+| Sửa sau dùng thử | 2026-12-23 | Danh sách hôm trước ẩn khi dải đủ 3 mục làm người thử tưởng mất việc. User duyệt gập còn một dòng, bấm mở lại, và khoá lại AC-8 |
 
 ### Để lại cho story sau
-- **Dùng thử, chờ user chốt** (đổi hành vi đã khoá nên chưa sửa): danh sách "Hôm qua còn…" ẩn khi dải đủ 3 mục trong lúc vẫn còn việc chưa chọn lại; người thử tưởng app đã bỏ việc đó. Phương án: giữ một dòng "Hôm qua còn n việc chưa xong" bấm vào thì mở lại. Phải đổi AC-8 và e2e 147.
 - **Dùng thử, theo dõi ở K2:** "Bỏ khỏi Hôm nay" không nói việc vẫn còn ở sticky; không có cách ghi "để mai".
 - **149, đọc trước khi viết spec:**
   - `GetBoard` và `ChooseForToday` lọc mục theo bảng việc: chỉ được lọc `kind: "task"`; mục issue luôn trả dạng tham chiếu và tính vào trần 20.

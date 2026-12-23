@@ -703,20 +703,42 @@ test("AC-8 Chọn lại việc hôm trước", async ({ page, harness }) => {
   await expect(itemMore(page, D)).toBeFocused();
 });
 
-test("AC-8 Dải đủ 3 mục thì danh sách hôm trước ẩn", async ({ page, harness }) => {
+test("AC-8 Dải đủ 3 mục thì danh sách hôm trước gập còn một dòng, bấm thì mở lại", async ({ page, harness }) => {
   await setVn(harness, FRI);
-  const { ids } = await seed(page.request, ["Cũ 1", A, B, C]);
-  await apiChoose(page.request, FRI, ids[0]!);
+  const { ids } = await seed(page.request, ["Cũ 1", "Cũ 2", A, B, C]);
+  await chooseAll(page.request, FRI, ids.slice(0, 2));
   await setVn(harness, MON);
-  await chooseAll(page.request, MON, ids.slice(1));
-  await apiSetDone(page.request, ids[1]!);
+  await chooseAll(page.request, MON, ids.slice(2));
+  await apiSetDone(page.request, ids[2]!);
   await openBoard(page);
   await expectStrip(page, [B, C], [A]);
-  await expect(previous(page)).toHaveCount(0);
+  const toggle = page.getByTestId("todo-today-previous-toggle");
+  await expect(previous(page).getByText("Thứ Sáu 04/12 còn 2 việc chưa xong", { exact: true })).toBeVisible();
+  await expect(previousItems(page)).toHaveCount(0);
+  await expect(toggle).toHaveText("Xem");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await toggle.click();
+  await expect(previousItems(page)).toHaveText(inOrder(["Cũ 1", "Cũ 2"]));
+  await expect(toggle).toHaveText("Thu gọn");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toBeFocused();
+
+  await rechoose(page, "Cũ 1").click();
+  await expectStrip(page, [B, C, "Cũ 1"], [A]);
+  await expect(previousItems(page)).toHaveText(inOrder(["Cũ 2"]));
+  await expect(rechoose(page, "Cũ 2")).toBeFocused();
+  await expect.poll(() => todayIds(page.request), T10).toHaveLength(4);
+
+  await toggle.click();
+  await expect(previousItems(page)).toHaveCount(0);
+  await expect(previous(page).getByText("Thứ Sáu 04/12 còn 1 việc chưa xong", { exact: true })).toBeVisible();
 
   await removeInStrip(page, C);
+  await removeInStrip(page, "Cũ 1");
   await expectStrip(page, [B], [A]);
-  await expect(previousItems(page)).toHaveText(inOrder(["Cũ 1"]), T10);
+  await expect(previousItems(page)).toHaveText(inOrder(["Cũ 1", "Cũ 2"]), T10);
+  await expect(toggle).toHaveCount(0);
 });
 
 test("AC-8 Thứ Ba chỉ xét ngày gần nhất có chọn", async ({ page, harness }) => {
