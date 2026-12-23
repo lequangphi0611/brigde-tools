@@ -240,3 +240,4 @@ User đồng ý cả ba ngày 2026-12-23.
 | 1b Tư vấn | 2026-12-23 | advisor (solution): khuyên luồng chính, không context mới, /status chỉ khi lỗi; quyết theo khuyến nghị. Spec còn 13 AC, cỡ S; ADR-0062 Accepted |
 | GATE 1 | 2026-12-23 | Orchestrator duyệt theo quyền uỷ spec+review; 3 câu hỏi mở theo đề xuất, trình user ở GATE design |
 | Câu hỏi mở | 2026-12-23 | User đồng ý cả ba đề xuất: rollback chỉ cảnh báo + hướng dẫn; mỗi ngày một bản; bản sao cùng ổ. Design chưa duyệt (designer đang vẽ) |
+| 2 Design | 2026-12-23 | Canvas https://claude.ai/artifact/FyU5PULBfuDDdEzFZAPX6u (10 khung, copy nằm trên canvas). Một `ProblemBox` đứng riêng trên dòng "Cách gọi model khi dịch". **Chờ user ở GATE 2:** duyệt design; hộp "dữ liệu hỏng" hiện đường dẫn đầy đủ thư mục `backups` (thêm `StatusView.backup.folder`, khuyên có); mốc "trống ít nhất 2 GB" ở hộp "ổ gần đầy" (khuyên giữ). Thêm ngoài AC: hộp "lỗi khác" hiện mã lỗi; README phải có mục tên đúng "Khôi phục từ bản sao" |
