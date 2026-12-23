@@ -428,3 +428,4 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | GATE 2 | 2026-12-23 | User duyệt: kiểu phẳng, sáu màu, bốn phần thêm, sửa nhãn "chưa lưu". Thêm chọn cỡ sticky (Vừa / Cao / Rộng gấp đôi) vào story 146; 145 giữ tự co giãn |
 | UI chỉnh | 2026-12-23 | User: mỗi sticky cao theo đúng nội dung, vẫn có trần rồi cuộn; bỏ chọn cỡ khỏi 146 (thay quyết định ở dòng GATE 2) |
 | 3 E2e | 2026-12-23 | 41 test mới, sửa đúng hai dòng 088. **GATE 3 chờ user duyệt, chưa khoá** (`pnpm e2e:lock:check` và e2e trên CI đỏ tới khi khoá và làm xong). Test giả định: việc thứ 201 bị chặn ngay ở ô ghi nhanh; tick hiện ngay trước khi server trả lời; hạn 15 giây dùng `setTimeout` + `AbortController` (đồng hồ giả của Playwright không điều khiển `AbortSignal.timeout`) |
+| GATE 3 | 2026-12-23 | User duyệt bộ test. Chạy lại: 43 đỏ vì thiếu tính năng (41 của 145, 2 của 088), 18 xanh. Đã khoá, chỉ đổi hash 088 và thêm 145 |
