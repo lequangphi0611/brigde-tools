@@ -436,3 +436,5 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | 4 Implement (bước 1–5) | 2026-12-23 | Domain, use case, migration 0041, API, chủ đề đẩy, 13 token. Orchestrator tự chạy: typecheck sạch, 531 file unit xanh (7719 test). E2e chưa chạy, chờ web. Lệch nhỏ chấp nhận: dòng log lỗi DB nằm ở tầng HTTP; xuống dòng/tab ở hai đầu tên bị cắt như khoảng trắng |
 | 6 Tư vấn | 2026-12-23 | advisor (review): đủ 7 điểm, không mục chặn. Đã thêm dữ liệu Todo vào cảnh báo mất dữ liệu khi rollback; lưu ý 146–148 ghi ở "Để lại cho story sau" |
 | E2e sai | 2026-12-23 | **Chờ user:** AC-6 "người khác đăng nhập trong cùng tab" đỏ vì test gọi `unroute` (dòng 512) trước `abort` (514). Đề xuất chuyển dòng 512 xuống sau 514 rồi khoá lại |
+| Re-lock e2e | 2026-12-23 | User đồng ý: AC-6 chuyển `page.unroute` xuống sau `abort` (lỗi thứ tự trong test, không đổi điều được kiểm). Đã khoá lại |
+| 6 Review vòng 1 | 2026-12-23 | Chưa đạt: 1 chặn (`reread` ghi bảng người cũ vào cache sau đăng xuất), 4 nên sửa, 3 nhỏ, đều ở web. Giao implementer sửa hết |

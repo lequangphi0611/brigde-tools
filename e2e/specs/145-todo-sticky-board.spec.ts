@@ -509,9 +509,9 @@ test("AC-6 Đăng xuất rồi người khác đăng nhập trong cùng tab khô
 
   await page.getByTestId("sidebar-logout").click();
   await expect(page).toHaveURL(/\/login/, T10);
-  await page.unroute(TASKS_API);
   const posts = taskPosts(page);
   await held[0]!.abort("connectionfailed");
+  await page.unroute(TASKS_API);
 
   await login(page, AN);
   await expect(page.getByTestId("sidebar-user")).toContainText(AN, T10);
