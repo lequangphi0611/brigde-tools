@@ -312,6 +312,8 @@ Canvas đã duyệt (2026-12-23, riêng tư): https://claude.ai/artifact/KKyiz6h
 - Mục đã xong: tên gạch ngang, `--ink-muted`, không số. Lỗi tick: dưới dòng bị lỗi, `--status-failed` trên `--status-failed-bg`. "Chọn lại" là nút ghost.
 - Đang gửi: `aria-disabled` ngay, chỉ làm mờ sau 400ms như 146. Dòng "Đã sang ngày mới…" và các lỗi lệnh ở khay có sẵn.
 - `h2` "Hôm nay" có `tabindex="-1"` để nhận focus khi bỏ hết (AC-3).
+- Focus chỗ AC chưa nói (e2e không khoá): bỏ mục cuối dải thì về ⋯ của mục ngay trên; bỏ bằng ⋯ trong sticky thì ở lại ⋯ của việc đó; "Chọn lại" ở dòng cuối thì về "Chọn lại" của dòng ngay trên.
+- Trình đọc màn hình phải đọc được số thứ tự bằng chữ ẩn hoặc `aria-label`, không chỉ `title`.
 
 **Chiều cao đo ở 1280×800** (chưa tính 24px): trống 52, một mục 60, ba mục 124, bốn mục 156, trống + ba việc hôm trước 124, ba mục có ⋯ mở 172. Danh sách hôm trước không có trần; từ 7 việc thì vượt 250px, chấp nhận và theo dõi khi dùng thật.
 
@@ -393,3 +395,4 @@ Mỗi bước một commit, theo TDD.
 | GATE 1 | 2026-12-23 | Orchestrator duyệt theo quyền uỷ spec+review; 8 câu hỏi mở theo đề xuất, trình user ở GATE design (câu 8 chờ user xác nhận) |
 | 2 Design | 2026-12-23 | Canvas (riêng tư): https://claude.ai/artifact/KKyiz6hW7E8FbAa9dt1S2k, 20 khung. Dải không khung, mỗi việc một dòng; 3 mục cao 124px, trống 52px ở 1280×800. **GATE 2 chờ user:** duyệt canvas; việc hôm trước nằm bên phải ở màn ≥ 900px (lệch chữ AC-7); lỗi tick hiện cả ở dải lẫn sticky, chỉ câu ở sticky có `role="alert"`; mục đã xong ⋯ chỉ có "Bỏ khỏi Hôm nay"; danh sách hôm trước không trần (từ 7 việc thì dải quá 250px), theo dõi; `title` khi rê chuột vào vòng số; 8 câu hỏi mở theo đề xuất, câu 8 (bỏ nút "Lên đầu") cần user xác nhận |
 | GATE 2 | 2026-12-23 | User duyệt canvas, các chỗ lệch và cả 8 câu hỏi mở. AC-5, AC-7 và mục UI đã cập nhật |
+| 3 E2e | 2026-12-23 | `e2e/specs/147-todo-today-strip.spec.ts`, 51 test đỏ hết vì thiếu tính năng (43 test dừng ở bước gieo vì chưa có API). Chưa khoá. **GATE 3 chờ user:** duyệt danh sách test; quyền sửa và khoá lại lỗi kỹ thuật của test lúc implement, không đổi hành vi |
