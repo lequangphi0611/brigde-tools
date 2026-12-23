@@ -43,5 +43,5 @@ Không.
 |---|---|---|
 | 0–1 Chẩn đoán, spec | 2026-12-23 | Tái hiện 8 đỏ khi DNS chậm. GATE A: orchestrator tự duyệt theo quyền uỷ chiến dịch todo. Không cần `/advise` |
 | 2–3 Test, sửa | 2026-12-23 | Cùng điều kiện DNS chậm: 268/268 xanh. Không có e2e, không đụng khoá |
-| 4 Verify | 2026-12-23 | Typecheck, 8039 unit, khoá e2e (86 file) xanh; e2e đang chạy, kết quả ghi ở dòng sau. Bỏ `reviewer`: chỉ đổi test, không đụng code ứng dụng |
+| 4 Verify | 2026-12-23 | Typecheck, unit (8038 xanh, 1 đỏ đã xử lý), khoá e2e (86 file) xanh; 905 e2e xanh (hai phần song song); CI xanh ở `a8e2f58`. Lượt unit đủ bộ có một test đỏ vì chưa có file nháp Có gì mới; thêm file rồi chạy lại nhóm `scripts` xanh. Bỏ `reviewer`: chỉ đổi test, không đụng code ứng dụng |
 | 4b Có gì mới | 2026-12-23 | Không có note (agent `whats-new-writer`) |

@@ -16,7 +16,7 @@
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
 | 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | ✅ | b498cab |
 | 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | ✅ | d96dccb |
-| 2b-1 | Unit Worklog "không tới được (dns)" chập chờn: `http-jira-gateway.test.ts` (dòng 99, 172, 265 khu vực) gọi DNS thật, hạn 1,5 giây; CI đỏ ở `6317b24`, xanh lại khi không đổi code | /bugfix | đang làm (story 154, chờ e2e chạy xong) | d1780fb |
+| 2b-1 | Unit Worklog "không tới được (dns)" chập chờn: `http-jira-gateway.test.ts` (dòng 99, 172, 265 khu vực) gọi DNS thật, hạn 1,5 giây; CI đỏ ở `6317b24`, xanh lại khi không đổi code | /bugfix | ✅ (story 154) | d1780fb |
 | 2b-2 | Todo: dán nhiều dòng thì danh sách cuộn xuống cuối, tưởng thiếu việc đầu; cho thấy từ dòng đầu vừa dán. Không phá e2e 146b AC-13, AC-21 | /bugfix | chờ (user đồng ý 2026-12-23) | |
 | 2c | Sao lưu `app.db` định kỳ (chưa có số story; lấy số khi tiếp nhận) | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
@@ -44,7 +44,7 @@ Không hẹn, chờ user gọi.
 - Sao lưu `app.db` định kỳ: user đồng ý làm trước khi dùng thật (2026-12-23), là mục 2c. Rollback qua bản có migration mới làm mất việc gõ tay.
 - 146b, nút "Lên đầu" cho việc: user muốn UI tối giản, không chen chúc (2026-12-23). Orchestrator khuyên **không thêm nút**, chờ dải Hôm nay (147) rồi xét lại; chờ user chốt.
 - Mục 147 đọc "Tương thích story sau" và "Để lại cho story sau" trong spec 146.
-- Mục 2c: chưa có số story, lấy số khi tiếp nhận (sau 153 và số lớn nhất trong `docs/features/`, `roadmap.md`); đụng vận hành Windows, đọc `docs/operations/README.md`.
+- Mục 2c: chưa có số story, lấy số khi tiếp nhận (sau 154 và số lớn nhất trong `docs/features/`, `roadmap.md`); đụng vận hành Windows, đọc `docs/operations/README.md`.
 
 ## Việc user phải làm tay
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).
