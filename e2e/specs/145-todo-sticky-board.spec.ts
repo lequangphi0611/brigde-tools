@@ -651,7 +651,8 @@ test("AC-8 Thẻ HTML, chữ Nhật và URL hiện nguyên văn", async ({ page,
   await page.reload();
   await expectSavedTask(page, raw);
   await expect(sticky(page).locator("b")).toHaveCount(0);
-  await expect(sticky(page).locator("a")).toHaveCount(0);
+  await expect(sticky(page).locator("a")).toHaveCount(1);
+  await expect(sticky(page).locator("a")).toHaveAttribute("href", "https://a.b");
 });
 
 test("AC-9 Tạo sticky", async ({ page, harness: _harness }) => {
