@@ -12,7 +12,7 @@ export interface RecordedRequest {
   readonly params: Record<string, string>;
 }
 
-const REASON_CODE: Record<string, string> = { dns: "ENOTFOUND", refused: "ECONNREFUSED", timeout: "ETIMEDOUT", tls: "CERT_HAS_EXPIRED", reset: "ECONNRESET", network: "EOTHER" };
+const REASON_CODE: Record<string, string> = { dns: "ENOTFOUND", refused: "ECONNREFUSED", timeout: "ETIMEDOUT", tls: "CERT_HAS_EXPIRED", reset: "ECONNRESET", proxy: "EOTHER", network: "EOTHER" };
 
 export function fakeSlackFetch(fake: FakeSlackGateway, recorded: RecordedRequest[] = []): SlackFetch {
   return async (url, init) => {

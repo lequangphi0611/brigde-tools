@@ -63,7 +63,7 @@ Scenario: AC-5 Kiểm workspace của token theo domain được phép
 Scenario: AC-6 Kiểm đường mạng không cần token
   When chạy với --reach
   Then lệnh gọi auth.test không kèm token; Slack trả lời JSON (kể cả ok=false not_authed) thì REACH OK ms=<n>
-  And lỗi mạng thì REACH FAIL unreachable reason=<dns|refused|timeout|tls|reset|network>, exit 1
+  And lỗi mạng thì REACH FAIL unreachable reason=<dns|refused|timeout|tls|reset|proxy|network>, exit 1
   And dòng có proxyEnv/tlsEnv chỉ là tên biến môi trường đang đặt
   And không đọc stdin nên chạy được khi không có TTY (Task Scheduler)
 
@@ -158,7 +158,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
   - `history(token, { channelId, oldest, latest, cursor, limit }, opts)` → trang `SlackMessage { ts, threadTs, replyCount, latestReply, userId, subtype, text }`.
   - `replies(token, { channelId, threadTs, oldest, latest, cursor, limit }, opts)` → trang `SlackMessage`.
   - Trang: `{ items, nextCursor, hasMore }`. `opts = { timeoutMs, signal? }`.
-- **`SlackCallFailure`**: `slack_error { code }` (mã đã lọc), `rate_limited { retryAfterSec | null }`, `http_status { status }`, `redirected`, `bad_response`, `unreachable { reason: dns | refused | timeout | tls | reset | network }`.
+- **`SlackCallFailure`**: `slack_error { code }` (mã đã lọc), `rate_limited { retryAfterSec | null }`, `http_status { status }`, `redirected`, `bad_response`, `unreachable { reason: dns | refused | timeout | tls | reset | proxy | network }`.
 - **Token**: `SlackUserToken` (kiểu có nhãn, `parseSlackUserToken`: chỉ `xoxp-…`).
 - **Đọc channel**: `SlackChannelReader` (application của `catchup`) đọc trọn history của một cửa sổ và trả lời của một thread, tự chờ khi bị giới hạn tần suất (luật AC-11), trả tin kèm số đếm lời gọi.
 - Mã lỗi cho web (story `f`) chưa có ở story này; 149b định nghĩa khi có route kết nối.
@@ -178,7 +178,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 - **D-6 Không ghi file, không DB:** lệnh chỉ in. File chấm thử thuộc 147.
 - **D-8 Trần:** thân response 8 MiB; thời gian tổng `--max-minutes` (mặc định 15) vì Slack có thể xếp app vào mức 1 lần gọi/phút.
 - **D-9 Chép thay vì import:** tool không được import `cli/` gốc hay tool khác, nên `readLine` (từ `cli/litellm-check`) và phân loại lỗi mạng (từ worklog) được chép, có ghi chú nguồn.
-- **D-7 Proxy:** `fetch` của Node 22 không tự dùng `HTTPS_PROXY` (trừ khi đặt `NODE_USE_ENV_PROXY`, tuỳ bản Node: cần kiểm chứng trên máy thật). Lệnh chỉ in tên biến proxy/CA đang đặt để chẩn đoán; không thêm thư viện proxy (thêm dependency là điều kiện dừng của chiến dịch).
+- **D-7 Proxy:** `fetch` của Node không tự dùng `HTTPS_PROXY`. Đo trên Node 22.24 ở phiên cloud (2026-12-23): không đặt `NODE_USE_ENV_PROXY` thì `--reach` báo `reason=dns`; đặt `NODE_USE_ENV_PROXY=1` thì request đi qua proxy (proxy từ chối → `reason=proxy`). Bản Node trên máy công ty vẫn cần kiểm. Lệnh chỉ in tên biến proxy/CA đang đặt; không thêm thư viện proxy (thêm dependency là điều kiện dừng của chiến dịch).
 
 ## Ngoài phạm vi
 - Lưu token, bảng kết nối, cấu hình admin (148b, 149b).

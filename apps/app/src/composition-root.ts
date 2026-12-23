@@ -13,6 +13,8 @@ import {
   type Translator,
 } from "@app/core-translate";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
+import { HttpSlackGateway } from "./tools/slack-catchup/contexts/catchup/infrastructure/slack-http/http-slack-gateway.ts";
+import type { SlackGateway } from "./tools/slack-catchup/shared/ports/slack-gateway.port.ts";
 import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
@@ -1798,6 +1800,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     translationWorker,
     toastDispatcher,
   };
+}
+
+/** Adapter Slack thật (145, ADR-0061): chỉ đọc, `fetch` của Node tới host API cố định. Hôm nay chỉ lệnh `slack-check` dùng. */
+export function buildRealSlackGateway(): SlackGateway {
+  return new HttpSlackGateway();
 }
 
 /** Adapter GitHub thật (`gh api graphql`, ADR-0010). Cùng một đường lắp cho `github-check` và nhánh thật của server. */

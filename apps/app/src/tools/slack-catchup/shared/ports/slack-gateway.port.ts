@@ -8,7 +8,8 @@ declare const slackUserTokenBrand: unique symbol;
 /** User token Slack (`xoxp-…`) đã kiểm dạng; chỉ `parseSlackUserToken` (domain của catchup) tạo được. */
 export type SlackUserToken = string & { readonly [slackUserTokenBrand]: true };
 
-export type SlackUnreachableReason = "dns" | "refused" | "timeout" | "tls" | "reset" | "network";
+/** `proxy`: proxy công ty từ chối đường hầm tới Slack (Node đọc `HTTPS_PROXY` khi đặt `NODE_USE_ENV_PROXY`). */
+export type SlackUnreachableReason = "dns" | "refused" | "timeout" | "tls" | "reset" | "proxy" | "network";
 
 export type SlackCallFailure =
   /** Slack trả `ok: false`; `code` đã lọc (chữ thường, số, gạch dưới, ≤ 40 ký tự; còn lại `other`). */

@@ -2,7 +2,8 @@ import type { SlackUnreachableReason } from "../../../../shared/ports/slack-gate
 
 /**
  * Phân loại lỗi mạng của lời gọi Slack (145). Chép từ bộ phân loại của worklog-assistant (`jira-network-error.ts`) vì tool không được
- * import tool khác; thêm `reset`. Thuần: chỉ đọc `code` và `name` của lỗi (theo chuỗi `cause` và `errors`), không bao giờ trả `message`.
+ * import tool khác; thêm `reset` và `proxy`. Thuần: đọc `code`, `name` của lỗi (theo chuỗi `cause` và `errors`) và chỉ so `message` với
+ * mẫu từ chối của proxy (undici: "Proxy response (403) !== 200 when HTTP Tunneling", đo ở Node 22.24); không bao giờ trả `message`.
  */
 const CODE_REASON: Readonly<Record<string, SlackUnreachableReason>> = {
   ETIMEDOUT: "timeout",
@@ -27,6 +28,8 @@ function reasonOfNode(node: object): SlackUnreachableReason | null {
     if (mapped) return mapped;
     if (TLS_CODE.test(code)) return "tls";
   }
+  const message = (node as { message?: unknown }).message;
+  if (typeof message === "string" && /^Proxy response \(\d{3}\)/.test(message)) return "proxy";
   const name = (node as { name?: unknown }).name;
   if (typeof name === "string" && TIMEOUT_NAMES.has(name)) return "timeout";
   return null;

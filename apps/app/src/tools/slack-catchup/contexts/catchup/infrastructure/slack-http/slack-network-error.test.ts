@@ -12,6 +12,13 @@ describe("phân loại lỗi mạng Slack (145 AC-6)", () => {
     expect(classifySlackNetworkError(Object.assign(new Error("t"), { name: "TimeoutError" }))).toBe("timeout");
   });
 
+  it("proxy từ chối đường hầm thành proxy, không phải timeout", () => {
+    const e = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("Request was cancelled."), { cause: Object.assign(new Error("Proxy response (403) !== 200 when HTTP Tunneling"), { name: "AbortError", code: "UND_ERR_ABORTED" }) }),
+    });
+    expect(classifySlackNetworkError(e)).toBe("proxy");
+  });
+
   it("không nhận ra thì network", () => {
     expect(classifySlackNetworkError(new Error("lạ"))).toBe("network");
     expect(classifySlackNetworkError("chuỗi")).toBe("network");
