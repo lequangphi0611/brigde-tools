@@ -347,7 +347,7 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 
 **Migration 0044**, một file cho cả hai lát (chỉ `ALTER TABLE … ADD COLUMN`, không dựng lại bảng). Đã chạy thử trên SQLite 3.54.1 trong bộ nhớ:
 - `todo_sticky`, `todo_task`: thêm `position INTEGER NOT NULL DEFAULT 0`, rồi `UPDATE … SET position = id`; thêm `deleted_at TEXT` (NULL = còn).
-- Đặt cả `position` ở lát a dù lát b mới dùng: rollback qua bản có migration mới sẽ khôi phục DB lúc deploy và mất việc ghi sau đó (`docs/operations/README.md`). Lát b không có migration thì rollback b → a không mất gì. Khi 0044 đã cài lên máy thật thì coi là **bất biến kể cả chưa merge**: cần đổi thì thêm 0043. Đổi lại lát a phải ghi `position` khi thêm và xếp theo nó ngay.
+- Đặt cả `position` ở lát a dù lát b mới dùng: rollback qua bản có migration mới sẽ khôi phục DB lúc deploy và mất việc ghi sau đó (`docs/operations/README.md`). Lát b không có migration thì rollback b → a không mất gì. Khi 0044 đã cài lên máy thật thì coi là **bất biến kể cả chưa merge**: cần đổi thì thêm 0045. Đổi lại lát a phải ghi `position` khi thêm và xếp theo nó ngay.
 
 **Xoá mềm.** Xoá chỉ đặt `deleted_at`; id và `clientKey` còn nguyên, nên hoàn tác giữ id (147 tham chiếu `{kind, id}`) và gửi lại trễ bị nhận ra.
 - Xoá sticky **chỉ đánh dấu sticky**, không đánh dấu từng việc. Việc "còn trên bảng" = việc chưa xoá **và** sticky chưa xoá. Nhờ vậy hoàn tác sticky trả đúng những việc đang có, không dựng lại việc đã xoá riêng.
