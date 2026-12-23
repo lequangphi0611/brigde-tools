@@ -16,11 +16,12 @@ Là người ghi việc hằng ngày vào bảng Todo, tôi muốn sửa, xoá (
 
 1. **Vào từ đâu:** đang ở `/todo`, thấy một việc gõ sai, đã thừa hoặc nằm sai chỗ.
 2. **Sửa:** bấm vào chữ của việc (hoặc nút ⋯ → "Sửa tên"), sửa, Enter (AC-1). Sticky thì ⋯ ở dải tên (AC-3).
-3. **Xoá:** ⋯ → "Xoá". Biết đã xong: dòng biến mất và có thanh "Đã xoá … Hoàn tác" (AC-5, AC-6).
+3. **Xoá:** ⋯ → "Xoá". Biết đã xong: dòng biến mất và có thanh "Đã xoá … Hoàn tác" (AC-5, AC-6). Hoàn tác xong thì có câu "Đã lấy lại …" (AC-25, AC-26).
 4. **Sắp xếp:** ⋯ → "Lên", "Xuống", "Chuyển sang…" (AC-17 … AC-19). Bấm ⋯ thì một hàng nút mở ngay dưới dòng đó.
-5. **Chép việc từ nơi khác:** dán cả danh sách vào ô ghi nhanh, xem số việc, xác nhận (AC-21).
-6. **Lần đầu:** không có bước mới; nút ⋯ chỉ có khi đã có sticky hoặc việc. Câu "Hiện chưa sửa hay xoá được sticky…" trong form tạo được gỡ (AC-3).
-7. **Khi lỗi:** chữ đang sửa còn nguyên trong ô, bấm "Lưu" lại (AC-2, AC-4); xoá nhầm thì "Hoàn tác" (AC-5 … AC-7).
+5. **Tick trong sticky dài:** dòng xuống phần "Đã xong"; dải đáy sticky ghi "Đã xong (n)" và bấm được để tới đó (AC-27, AC-28).
+6. **Chép việc từ nơi khác:** dán cả danh sách vào ô ghi nhanh, xem số việc, xác nhận (AC-21).
+7. **Lần đầu:** không có bước mới; nút ⋯ chỉ có khi đã có sticky hoặc việc. Câu "Hiện chưa sửa hay xoá được sticky…" trong form tạo được gỡ (AC-3).
+8. **Khi lỗi:** chữ đang sửa còn nguyên trong ô, bấm "Lưu" lại (AC-2, AC-4); xoá nhầm thì "Hoàn tác" (AC-5 … AC-7); sửa thứ đã bị xoá ở tab khác thì được báo (AC-29).
 
 ## Hiện trạng (đọc code 2026-12-23)
 
@@ -41,7 +42,7 @@ Chữ trong ngoặc kép là đề xuất, designer chốt rồi AC cập nhật
 
 ### Lát a — sửa, xoá, gập
 
-AC-12 và AC-13 thuộc lát b.
+AC-12, AC-13 và AC-17 … AC-29 thuộc lát b.
 
 ```gherkin
 Scenario: AC-1 Sửa tên việc
@@ -188,7 +189,7 @@ Scenario: AC-16 Nâng cấp dữ liệu 145
   And thứ tự sticky và việc hiện ra giống hệt trước khi nâng cấp
 ```
 
-### Lát b — link, dấu hiệu còn việc, sắp xếp, dán nhiều dòng
+### Lát b — link, dấu hiệu còn việc, sắp xếp, dán nhiều dòng, điểm từ dùng thử 146a
 
 ```gherkin
 Scenario: AC-12 Link trong tên việc
@@ -281,6 +282,61 @@ Scenario: AC-24 Luật API đặt chỗ
   And sticky đích hoặc việc của người khác, đã xoá → 404; việc mốc không ở sticky đích hoặc đã xoá → 409, việc mốc đã xong → vẫn đặt được; đích đủ 200 việc chưa xong → 409
   And đặt chỗ trong cùng sticky không bị chặn bởi giới hạn 200; đặt trước chính nó → 400
   And lỗi giữa chừng không để lại thứ tự dở dang
+
+Scenario: AC-25 Hoàn tác xong thì báo đã lấy lại
+  Given vừa xoá việc B
+  When bấm "Hoàn tác" và server làm xong
+  Then khay có câu "Đã lấy lại “B”." với nút "Đóng"; focus vẫn ở nút ⋯ của B như AC-5
+  And với sticky thì câu là "Đã lấy lại sticky “S”."
+  And lấy lại một việc đã xong đang nằm trong phần gập thì câu vẫn hiện, focus về ô ghi nhanh của sticky đó
+  And câu ở lại tới khi bấm "Đóng", có thông báo hay lỗi mới, xoá thứ khác, tải lại trang hoặc đăng xuất
+  And hoàn tác lỗi thì không có câu này
+
+Scenario: AC-26 Bấm đúp "Hoàn tác" chỉ lấy lại một lần xoá
+  Given đã xoá A rồi C
+  When bấm đúp "Hoàn tác", kể cả khi server trả lời xong giữa hai lần bấm
+  Then chỉ C trở lại; A vẫn bị xoá
+  And khay có "Đã lấy lại “C”." và thanh "Đã xoá “A”." với "Hoàn tác" ở dạng nút phụ, không chồng lên chỗ nút vừa bấm
+  When bấm nút phụ đó
+  Then A trở lại
+  And còn nhiều lần xoá trước thì bấm đúp nút phụ cũng chỉ lấy lại một lần
+  And đóng câu "Đã lấy lại …" hoặc xoá thêm thứ khác thì "Hoàn tác" lại là nút chính ở chỗ cũ
+
+Scenario: AC-27 Tick trong sticky dài thì thấy "Đã xong (n)" ở đáy
+  Given khung nhìn 1280×800, sticky có 30 việc chưa xong, chưa có việc đã xong
+  Then đáy sticky không có "Đã xong"
+  When tick việc đầu tiên
+  Then đáy sticky ghi "Đã xong (1)" ngay, không chờ server; ô ghi nhanh không dời chỗ
+  When bấm "Đã xong (1)" ở đáy (chuột hoặc bàn phím)
+  Then danh sách cuộn bên trong sticky tới phần đã xong và việc vừa tick hiện trọn; trang không cuộn
+  And focus ở nút "Xem thêm việc đã xong", không có nút đó thì ở ô tick của việc xong đầu tiên; phần gập không tự mở
+  And sticky không tràn thì không có dải đáy: "Đã xong (n)" trong danh sách đã nhìn thấy
+
+Scenario Outline: AC-28 Dải đáy khi vừa có việc đã xong vừa còn việc bên dưới
+  Given sticky tràn, có việc đã xong
+  When <chỗ đang cuộn>
+  Then dải đáy, một dòng cao không đổi, hiện <chữ>
+  Examples:
+    | chỗ đang cuộn                                                       | chữ                                   |
+    | còn việc chưa xong ở dưới, tiêu đề "Đã xong" cũng ở dưới            | "Đã xong (n)" và "Còn việc bên dưới"  |
+    | mọi việc chưa xong đã hiện, tiêu đề còn ở dưới                      | chỉ "Đã xong (n)"                     |
+    | thấy tiêu đề, còn việc đã xong ở dưới                               | chỉ "Còn việc bên dưới"               |
+    | đã mở 20 việc xong, tiêu đề khuất phía trên, chưa tới cuối          | "Đã xong (n)" và "Còn việc bên dưới"  |
+    | tới cuối, tiêu đề khuất phía trên                                   | chỉ "Đã xong (n)"                     |
+    | tới cuối, thấy tiêu đề                                              | trống                                 |
+  And mỗi chữ là một nút riêng: "Đã xong (n)" cuộn tới tiêu đề (lên hoặc xuống), "Còn việc bên dưới" như AC-13
+  And nút vừa bấm biến mất thì focus vào một dòng đang hiện, không rơi về đầu trang
+
+Scenario: AC-29 Sửa thứ đã bị xoá ở tab khác
+  Given tab 2 đang mở ô sửa việc A, tab 1 xoá A và tab 2 đã nhận được bảng mới
+  When tab 2 bấm "Lưu", dù đã đổi chữ hay chưa
+  Then khay ghi "Việc này không còn trên bảng.", dòng mất, focus về ô ghi nhanh của sticky đó
+  And "Huỷ" hoặc Escape thì dòng mất, không câu nào
+  Given tab 2 đang mở form sửa sticky S, tab 1 xoá S
+  When tab 2 nhận được bảng mới, hoặc bấm "Lưu" trước khi nhận được
+  Then form mất cùng S, khay ghi "Sticky này không còn trên bảng.", không có câu "Hãy bấm Lưu lần nữa."
+  And focus về nút ⋯ của sticky kế (không có thì sticky trước, bảng trống thì ô tên của form tạo)
+  And trong mọi trường hợp trên, đang gõ ở chỗ khác thì focus không bị kéo đi
 ```
 
 | AC | Lát | Khoá bằng | File |
@@ -291,10 +347,13 @@ Scenario: AC-24 Luật API đặt chỗ
 | AC-2 (phím) | a | thêm unit `quick-add-keys.test.ts` (Escape khi ghép chữ) | như trên |
 | AC-15 | a | unit (use case, API với SQLite `:memory:`); 404 chéo người thêm một e2e | `todo-api.test.ts`, `task-board.test.ts` |
 | AC-16 | a | unit | `migrations.test.ts` |
-| AC-12, AC-13, AC-17 … AC-23 | b | e2e | `e2e/specs/146b-todo-arrange.spec.ts` |
+| AC-12, AC-13, AC-17 … AC-23, AC-25 … AC-29 | b | e2e | `e2e/specs/146b-todo-arrange.spec.ts` |
 | AC-12 (bảng biên URL) | b | thêm unit hàm thuần tách link | `link-parts.test.ts` của feature `board` |
 | AC-20 (tính thứ tự), AC-23 (tải lại khi cạn), AC-21/22 (tách dòng) | b | thêm unit thuần | `board-logic.test.ts`, `quick-add-queue.test.ts`, `paste-lines.test.ts` |
 | AC-24 | b | unit | `todo-api.test.ts`, `task-board.test.ts`, test repository |
+| AC-25, AC-26 (khi nào câu mất, khi nào là nút phụ) | b | thêm unit | `dock-store.test.ts`, `board-writes.test.ts` |
+| AC-28 (sáu trường hợp) | b | thêm unit hàm thuần; e2e chỉ cần dòng 1, 3, 6 của bảng | `bottom-strip.test.ts` của feature `board` |
+| AC-29 (404 thì bỏ câu lỗi tick của việc đó; luôn gửi khi dòng không còn trên bảng) | b | thêm unit | `board-writes.test.ts`, `board-logic.test.ts` |
 
 Kiểm tay trên Windows, e2e không chứng minh được: Unikey/EVKey trong ô sửa (Enter, Escape giữa từ), và chế độ gửi chữ qua clipboard của bộ gõ không kích hoạt câu hỏi dán.
 
@@ -302,7 +361,7 @@ Kiểm tay trên Windows, e2e không chứng minh được: Unikey/EVKey trong �
 
 Đã đọc toàn bộ `e2e/specs/145-todo-sticky-board.spec.ts` (41 test) và tìm `todo` trong mọi e2e: chỉ thêm `e2e/specs/088-worklog-tool-shell.spec.ts` (dòng 139, 273, danh sách tool; không đổi). Đây là rà bằng đọc, cộng một phép thử nhỏ nêu ở dưới; `pnpm verify` cuối mỗi lát mới là bằng chứng.
 
-**Phải re-lock, cần user duyệt: đúng một dòng, thuộc lát b. Lát a không re-lock e2e nào.**
+**Phải re-lock: đúng một dòng, thuộc lát b, user đã đồng ý (câu 2). Lát a không re-lock e2e nào.**
 
 | Test | Dòng | Hiện tại | Sửa tối thiểu |
 |---|---|---|---|
@@ -328,7 +387,25 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 | AC-15 (1022) | GET trả cùng kết quả khi không có gì đổi |
 | `quickAdd` (86), `sticky` (84) | Ô sửa không được có tên truy cập bắt đầu "Ghi việc vào" |
 
-**Unit (không khoá) phải sửa kỳ vọng:** bảng route ở `apps/app/src/server/api-route.test.ts` (414–417); `apps/app/src/server/todo-api.test.ts` (61); `user_version` 43 → 44 ở `apps/app/src/cli/user/run-user.test.ts` (190); các test DTO và thứ tự của feature `board` và context `task-board`.
+**Rà thêm cho AC-25 … AC-29** (đọc hết `e2e/specs/146a-todo-edit-delete.spec.ts`, 37 test, và các test 145 về "Đã xong", focus, bố cục): **không test nào chắc chắn vỡ, không cần re-lock thêm**, miễn là giữ các ràng buộc sau.
+
+| Test (dòng) | Ràng buộc |
+|---|---|
+| 146a AC-5 (543–548) | Sau lần hoàn tác đầu, `todo-undo` vẫn ghi nguyên "Đã xoá “A”." và nút phụ vẫn là `todo-undo-action`. Đây là test duy nhất hoàn tác hai lần liền |
+| 146a AC-5 (527, 548), AC-7 (722, 746, 820) | Hết mục thì `todo-undo` phải mất hẳn: câu "Đã lấy lại …" là phần tử riêng **ngoài** `todo-undo`, testid riêng |
+| 146a AC-5 (546) | Khoá bấm sau khi hoàn tác dùng thuộc tính `disabled` thật (Playwright tự chờ), không im lặng bỏ cú bấm: bỏ im lặng thì dòng 548 đỏ |
+| 146a AC-5 (542) | "Còn 1 lần xoá trước đó." giữ nguyên khi chưa hoàn tác lần nào |
+| 146a AC-5 (554–558) | Nút đóng vẫn bỏ từng mục |
+| 146a AC-5 (506, 521, 526), AC-7 (716, 738, 759) | Khay không đẩy bảng; focus về ⋯; lỗi hoàn tác thì thanh còn đủ chữ |
+| 146a AC-5 đăng xuất (612–613) | Xoá cả câu "Đã lấy lại …" khi đăng xuất |
+| 146a AC-11 (973–992) | Mỗi sticky chỉ **một** `todo-done-toggle`, giữ focus sau khi bấm: dải đáy không lặp lại nút này |
+| 146a AC-11 (977, 1006–1010), 145 AC-11 (809–829) | Gập vẫn hiện 3 việc, "Đã xong (n)" đúng số, focus ở ô tick. Không đổi thành gập hết |
+| 145 AC-13 (903–912) | Dải đáy nằm ngoài vùng cuộn, không lặp tên sticky; dòng vừa ghi vẫn hiện trọn sau khi dải xuất hiện |
+| 145 AC-8 (613–623) | Dải đáy không làm sticky cuộn ngang |
+| 146a AC-2 (345–350) | Lưu không đổi chữ vẫn không gửi request khi việc **còn** trên bảng |
+| 146a AC-14 (1073–1092) | Câu "Việc này không còn trên bảng." ở `todo-board-error`, giữ nguyên chữ |
+
+**Unit (không khoá) phải sửa kỳ vọng:** lát b thêm hai route vào bảng ở `apps/app/src/server/api-route.test.ts`. Lát a (đã sửa): bảng route ở `apps/app/src/server/api-route.test.ts` (414–417); `apps/app/src/server/todo-api.test.ts` (61); `user_version` 43 → 44 ở `apps/app/src/cli/user/run-user.test.ts` (190); các test DTO và thứ tự của feature `board` và context `task-board`.
 
 ## Thiết kế kỹ thuật (đề xuất)
 
@@ -342,8 +419,8 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 | `PUT /api/todo/tasks/:id/deleted` | a | `{ deleted }` → `{ ok: true }`; `404`, khôi phục khi sticky đã xoá `409 sticky_deleted` |
 | `PUT /api/todo/stickies/:id/deleted` | a | `{ deleted }` → `{ ok: true }`; `404`, khôi phục `409 sticky_name_taken` / `sticky_limit` |
 | hai `POST` của 145 | a | thêm `409 task_deleted` / `sticky_deleted` khi `clientKey` khớp thứ đã xoá |
-| `PUT /api/todo/tasks/:id/place` | b | `{ stickyId, beforeId: id \| null }`; `400 invalid_input`, `404`, `409 place_changed` / `task_limit` |
-| `PUT /api/todo/stickies/:id/place` | b | `{ beforeId: id \| null }`; `404`, `409 place_changed` |
+| `PUT /api/todo/tasks/:id/place` | b | `{ stickyId, beforeId: id \| null }` → `{ ok: true }`; `400 invalid_input`, `404`, `409 place_changed` / `task_limit` |
+| `PUT /api/todo/stickies/:id/place` | b | `{ beforeId: id \| null }` → `{ ok: true }`; `400 invalid_input`, `404`, `409 place_changed` |
 
 **Migration 0044**, một file cho cả hai lát (chỉ `ALTER TABLE … ADD COLUMN`, không dựng lại bảng). Đã chạy thử trên SQLite 3.54.1 trong bộ nhớ:
 - `todo_sticky`, `todo_task`: thêm `position INTEGER NOT NULL DEFAULT 0`, rồi `UPDATE … SET position = id`; thêm `deleted_at TEXT` (NULL = còn).
@@ -352,7 +429,7 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 **Xoá mềm.** Xoá chỉ đặt `deleted_at`; id và `clientKey` còn nguyên, nên hoàn tác giữ id (147 tham chiếu `{kind, id}`) và gửi lại trễ bị nhận ra.
 - Xoá sticky **chỉ đánh dấu sticky**, không đánh dấu từng việc. Việc "còn trên bảng" = việc chưa xoá **và** sticky chưa xoá. Nhờ vậy hoàn tác sticky trả đúng những việc đang có, không dựng lại việc đã xoá riêng.
 - Hàng đã xoá không tính vào trùng tên và giới hạn. Khôi phục việc không xét giới hạn 200, như bỏ tick.
-- Phương thức đọc và ghi của repository **mặc định bỏ qua** hàng đã xoá và việc trong sticky đã xoá; chỉ khôi phục và tìm `clientKey` có phương thức riêng thấy chúng. Nhờ vậy use case mới không thể quên lọc.
+- Phương thức đọc và ghi của repository **mặc định bỏ qua** hàng đã xoá và việc trong sticky đã xoá; chỉ khôi phục, tìm `clientKey` và dời vị trí (lát b) có phương thức riêng thấy chúng. Nhờ vậy use case mới không thể quên lọc.
 - Gửi lại: tìm `clientKey` **trước** khi kiểm sticky trong URL; "đã xoá" xét theo `deleted_at` của việc và của sticky **hiện tại** của nó, không theo sticky trong URL. Web nhận `sticky_deleted` khi tạo sticky thì bỏ khoá đang giữ trong `use-create-sticky.ts`, nếu không mọi lần bấm sau đều lỗi.
 - Chưa dọn hàng đã xoá. Tên việc còn trong `app.db`: ghi vào hướng dẫn tool.
 - *Đã cân nhắc:* xoá thật, hoàn tác bằng cách tạo lại → đổi id, mất `createdAt`, gửi lại trễ dựng lại việc. Trì hoãn gửi lệnh xoá tới khi thanh hoàn tác đóng → đóng tab là lệnh mất, tab khác vẫn thấy việc.
@@ -361,18 +438,30 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 - Thêm mới, chuyển tới: `max(position) + 1` trên **mọi** hàng của phạm vi (cả đã xong, đã xoá), tính trong cùng transaction với lần ghi; không bao giờ dựa vào `DEFAULT 0`.
 - Việc mốc là việc bất kỳ chưa xoá của sticky đích, kể cả vừa được tick xong ở tab khác.
 - Đặt X trước M: trong một transaction, mọi hàng của phạm vi đó có `position >= position(M)` cộng 1, rồi X nhận vị trí cũ của M. Hai câu `UPDATE`; việc đã xong và đã xoá tự giữ chỗ tương đối nên bỏ tick và hoàn tác về đúng chỗ.
+- **Port (lát b):** thêm `placeTask(userId, taskId, stickyId, beforeId | null)` và `placeSticky(userId, stickyId, beforeId | null)`; mỗi phương thức tự dời hàng của phạm vi, **gồm cả hàng đã xong và đã xoá**. Không ghép từ phương thức có sẵn: chúng đều lọc `LIVE_TASK`, dời thiếu hàng đã xoá thì hai việc trùng `position` và hoàn tác về sai chỗ. Use case kiểm sticky đích và mốc bằng `findSticky`, `findTask` (chỉ thấy thứ còn trên bảng) rồi mới gọi, trong một `UnitOfWork.run`. Sửa chú thích đầu port. Bản trong bộ nhớ có sẵn `moveTask` chỉ cho test: thay bằng `placeTask`.
+- X vừa được tick xong ở tab khác thì vẫn đặt được và không xét giới hạn 200 (chỉ xét khi X chưa xong và sang sticky khác).
+- Xoá B giữa A và C rồi đổi thứ tự, hoàn tác B: "Lên" ở C cho C, A, B; "Xuống" ở A cho B, C, A. Cả hai đúng, vì lệnh khác nhau ("trước A" và "cuối"); không trùng vị trí (đã thử trên SQLite).
 - Lệnh nói **đích** ("trước M", "cuối"), không nói "lên một": gửi lại cho cùng thứ tự (đã thử). Web tính M từ danh sách đang hiện, tức chỉ tính việc chưa xong.
 - *Đã cân nhắc:* lệnh `up`/`down` → gửi lại dời hai lần. Gửi cả danh sách id → hai tab ghi đè nhau, việc mới ở tab kia bị rớt khỏi danh sách. Số thập phân xen giữa → hết độ chính xác, phải đánh số lại.
 
 **Web, sửa và xoá:** không hiện trước khi server trả lời; ô sửa đóng khi đã lưu, nên không cần hàng chờ mới. Thành công thì vá cache bằng `patchBoard` rồi tải lại; sửa sticky **chỉ vá `name` và `color`**, không thay cả sticky (câu trả lời có thể cũ hơn danh sách việc). Kết quả chưa rõ của lệnh xoá: đọc lại bảng, không còn thấy việc thì coi là đã xoá và vẫn đưa vào hoàn tác. Đổi người giữa chừng thì bỏ kết quả, như `use-create-sticky.ts`. Các lần xoá chờ hoàn tác là một ngăn xếp ở store cấp module, gắn theo username, không vào `localStorage`.
 
-**Web, sắp xếp (lát b):** mỗi lúc chỉ một lệnh, không có hàng lệnh. Lệnh đang gửi là **một biến**, áp lên bảng lúc vẽ bằng hàm thuần (như ý định tick), chưa ghi vào cache; thành công thì vá cache bằng chính hàm đó rồi tải lại, lỗi thì bỏ biến và tải lại. Đang gửi thì bỏ qua lần bấm thêm. Không vá cache trước khi server nhận: lần đọc bảng do kênh đẩy hoặc poll trả về giữa chừng sẽ ghi đè làm dòng nhảy về, và khi mất mạng thì không tải lại được để trả về thứ tự cũ.
+**Web, sắp xếp (lát b):** mỗi lúc chỉ một lệnh, không có hàng lệnh. Lệnh đang gửi là **một biến**, áp lên bảng lúc vẽ bằng hàm thuần (như ý định tick), chưa ghi vào cache; thành công thì vá cache bằng chính hàm đó rồi tải lại, lỗi thì bỏ biến và tải lại. Đang gửi thì bỏ qua lần bấm thêm. Không vá cache trước khi server nhận: lần đọc bảng do kênh đẩy hoặc poll trả về giữa chừng sẽ ghi đè làm dòng nhảy về, và khi mất mạng thì không tải lại được để trả về thứ tự cũ. Hàm này phải tính lại `position` của các dòng đang có, không chỉ đảo mảng: `orderTasks` và `withSticky` ở `board-logic.ts` xếp lại theo `position`. Chuyển xong thì đóng hàng nút của việc đó, nếu không nó mở sẵn ở sticky đích (khoá `menuKeys.task` theo `clientKey`).
 
 **Số việc đã xong:** `doneCount` hiện = số của server, cộng hoặc trừ 1 cho mỗi ý định tick **khác** trạng thái đang có trong cache. `withTask` cập nhật `doneCount` theo chênh lệch `doneAt` cũ và mới, nên không đếm hai lần khi bảng đã tải lại trước.
 
-**Hàng chờ ghi nhanh:** `saved` chỉ vá cache; tự tải lại khi không còn dòng `queued`. `withNewTask` kiểm trùng id trên **cả bảng**, đã có thì giữ nguyên chỗ (việc có thể đã được chuyển); chưa có thì đặt theo `task.stickyId` server trả. Dòng có `stickyId` không còn trên bảng thì hiện ở dải AC-9. Mỗi lần ghi vẫn phát chủ đề `todo.board` về chính tab này, gộp theo 200ms (`apps/app/src/server/push/push-hub.ts`), nên bảng vẫn được đọc vài lần trong lúc gửi; chấp nhận, **không sửa kênh đẩy**. Server chậm hơn 200ms mỗi việc thì số lần đọc có thể gần bằng số dòng.
+**Hàng chờ ghi nhanh:** `saved` chỉ vá cache; tải lại một lần khi `pump` hết dòng `queued`, kể cả khi dòng cuối lỗi (lát b; hiện `saved` ở `board-stores.ts` tải lại sau mỗi việc). Từ lát a, `withNewTask` kiểm trùng id trên **cả bảng**, đã có thì giữ nguyên chỗ (việc có thể đã được chuyển); chưa có thì đặt theo `task.stickyId` server trả. Dòng có `stickyId` không còn trên bảng thì hiện ở dải AC-9. Mỗi lần ghi vẫn phát chủ đề `todo.board` về chính tab này, gộp theo 200ms (`apps/app/src/server/push/push-hub.ts`), nên bảng vẫn được đọc vài lần trong lúc gửi; chấp nhận, **không sửa kênh đẩy**. Server chậm hơn 200ms mỗi việc thì số lần đọc có thể gần bằng số dòng.
 
 **Dán nhiều dòng:** đi qua đúng hàng chờ này, mỗi dòng một `clientKey`; không thêm API gộp. *Đã cân nhắc:* API ghi cả lô → gọn mạng hơn nhưng có thêm kiểu lỗi "một phần lô" và một đường thử lại thứ hai; server ở localhost hoặc LAN nên không đáng.
+- Số còn chỗ = `max(0, 200 − số việc chưa xong đang hiện)`, vì sticky vượt 200 được sau hoàn tác hoặc bỏ tick. Còn 0 thì dùng câu đủ 200 đang có của ô ghi nhanh, không ghi "còn chỗ cho 0 việc".
+- Số thứ tự dòng trong câu lỗi đếm theo đoạn dán gốc, **kể cả dòng trống**, để tìm lại được; "đang dán m dòng" chỉ đếm dòng có chữ.
+- "Thử lại tất cả" gọi `retry` lần lượt theo thứ tự hiện, bỏ qua dòng `task_deleted` (dòng đó chỉ có "Bỏ", hàng chờ hiện vẫn cho gửi lại). Dòng đó cũng không tính vào "từ hai dòng Chưa lưu".
+
+**Khay sau hoàn tác (AC-25, 26):** `DockState` hiện chỉ có `boardError`, `undoError`; thêm `notice`, dùng chung cho "Đã lấy lại …" và "Đã chuyển …". Ba thứ này thay nhau ở dòng trên, khay vẫn tối đa hai dòng. Khi `notice` là câu lấy lại, thanh `todo-undo` chuyển nút "Hoàn tác" sang **đầu dòng bên trái**, dạng `ghost`; chỗ cũ bên phải để trống. Đổi theo bề ngang, không đổi thứ tự hai dòng, vì chiều cao dòng thay đổi theo độ dài tên nên đổi theo chiều dọc vẫn có thể chồng lên chỗ vừa bấm. Thêm: sau mỗi lần lấy lại, nút `disabled` 500ms (bấm đúp nút phụ thì vị trí không cứu được), và là phần tử mới để giữ phím Enter không bấm tiếp. *Đã cân nhắc:* chỉ khoá 500ms, giữ chỗ → bấm chậm hơn vẫn nhầm, trái với điều user chốt.
+
+**Dải đáy sticky (AC-13, 27, 28):** một dải 28px ngoài vùng cuộn, dưới `.scroller`, có mặt suốt lúc sticky tràn (kể cả khi trống chữ) để cuộn tới cuối không làm vùng cuộn nhảy. Chữ do một hàm thuần quyết từ số đo: "Đã xong (n)" khi n > 0 và tiêu đề khuất; "Còn việc bên dưới" khi còn dòng ở dưới, trừ khi tiêu đề ở dưới mà mọi việc chưa xong đã hiện. Xét tràn theo chiều cao **chưa trừ dải**, nếu không dải tự làm sticky tràn rồi bật tắt liên tục. Đo lại khi cuộn, đổi danh sách, đổi cỡ. Dải xuất hiện làm vùng cuộn thấp đi: bước cuộn tới dòng vừa ghi (`revealKey` ở `StickyCard.tsx`) phải tính sau khi có dải. *Đã cân nhắc:* ghim chính dòng tiêu đề bằng `position: sticky` → không thêm phần tử, nhưng che dòng bên dưới và thành hai dòng ở đáy khi cộng thêm AC-13.
+
+**Sửa thứ đã bị xoá (AC-29):** `renameTask` gặp 404 thì gọi thêm `tickQueue.forget(taskId)`. Dòng chỉ còn hiện nhờ `holdEditing` thì "Lưu" luôn gửi, bỏ qua `skipRename`: server trả 404 thì báo, trả 200 (việc xong cũ bị cắt khỏi 20) thì như lưu thường. Focus về ô ghi nhanh sau 404 phải xét theo kết quả lưu, vì `setRowEditing` đang xét theo bảng lúc bấm. `editSticky` thêm kết quả `gone`. Sticky đang sửa biến mất do bảng mới thì phát hiện ở `TodoBoardPage`, vì `StickyCard` đã bị gỡ.
 
 **Nút ⋯:** bấm thì một **hàng nút mở tại chỗ**, ngay dưới dòng việc hoặc dải tên (`aria-expanded`, không phải `role="menu"`); cả bảng mỗi lúc một hàng mở; Escape đóng và trả focus về ⋯. Mở ở cuối vùng cuộn thì cuộn cho hàng nút hiện trọn. Không đụng `MenuButton`. Mỗi dòng chỉ thêm **một** điểm dừng Tab khi đóng (sticky có thể có 200 dòng).
 - "Chuyển sang…" là `<select>`, chỉ vẽ khi hàng nút mở, **kèm nút "Chuyển"**. Không chuyển ngay ở sự kiện đổi lựa chọn: trên Windows phím mũi tên đổi giá trị của `<select>` đang đóng ngay, nên người dùng bàn phím sẽ chuyển nhầm.
@@ -386,8 +475,8 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 
 ## Tác động domain
 - **Thuật ngữ mới** (đã thêm vào `docs/domain/ubiquitous-language.md`): Đã xoá, Hoàn tác, Vị trí, Đặt chỗ, Dán nhiều dòng.
-- **Invariant thêm, đổi** (đã ghi nháp ở `docs/domain/bounded-contexts/task-board.md`): thứ tự theo `position` thay cho `id`; xoá mềm; hàng đã xoá không tính vào trùng tên, giới hạn; giới hạn 200 xét khi ghi mới và chuyển tới, không xét khi bỏ tick, hoàn tác.
-- **Use case mới:** `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted` (a); `PlaceTask`, `PlaceSticky` (b). Port `TaskBoardRepository` thêm phương thức; không port mới, không hệ ngoài, không event.
+- **Invariant thêm, đổi** (đã ghi nháp ở `docs/domain/bounded-contexts/task-board.md`): thứ tự theo `position` thay cho `id`; xoá mềm; hàng đã xoá không tính vào trùng tên, giới hạn; giới hạn 200 xét khi ghi mới và chuyển tới, không xét khi bỏ tick, hoàn tác. AC-25 … AC-29 không thêm thuật ngữ hay invariant.
+- **Use case mới:** `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted` (a); `PlaceTask`, `PlaceSticky` (b). Port `TaskBoardRepository` thêm phương thức (lát b: `placeTask`, `placeSticky`); không port mới, không hệ ngoài, không event.
 - **ADR:** không cần. Migration theo ADR-0008, đồng bộ tab theo ADR-0037; không quyết định nào khó đảo ngược.
 
 ## Tương thích story sau
@@ -397,7 +486,7 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 - **152:** đếm thẳng từ bảng, **gồm cả hàng đã xoá**, nếu không việc xong rồi xoá sẽ biến mất khỏi số đo. Sửa, sắp xếp không lưu mốc giờ, nên "ngày có thao tác" vẫn chỉ gồm tạo, xong, chọn Hôm nay (đúng định nghĩa M1 của vision).
 
 ## UI (nếu có)
-Canvas đã duyệt (riêng tư): https://claude.ai/artifact/HDYun3P7md1yAn4cSwsG3h. Khung lát a: `Main`, `ViecMo`, `HoanTac`, `StickyMo`, `XoaHet`, `HepA`, `SuaA`, `DongA`, `ThanhA`; lát b: `BangB`, `ChuyenB`, `DanB`, `ThuTuB`, `HepB`, `HangB`, `DanDongB`, `LinkB`, `BaoB` (đuôi `Toi` là theme tối). Không token mới. Lớp `x-*` trên canvas chỉ để vẽ.
+Canvas đã duyệt (riêng tư): https://claude.ai/artifact/HDYun3P7md1yAn4cSwsG3h. Khung lát a: `Main`, `ViecMo`, `HoanTac`, `StickyMo`, `XoaHet`, `HepA`, `SuaA`, `DongA`, `ThanhA`; lát b: `BangB`, `ChuyenB`, `DanB`, `ThuTuB`, `HepB`, `HangB`, `DanDongB`, `LinkB`, `BaoB` (đuôi `Toi` là theme tối). Không token mới. Lớp `x-*` trên canvas chỉ để vẽ. **Chờ design:** AC-25 … AC-29 (khay sau hoàn tác, dải đáy gộp, câu sticky không còn); mô tả dưới đây về ba chỗ đó là đề xuất.
 
 **Bố cục**
 - ⋯ của việc: cột 3 của dòng, 28×24, luôn hiện, `--ink-muted`; cột `minmax(28px, auto)` để chữ không xuống dòng khác khi "Đang lưu" thành ⋯. ⋯ của sticky: cuối dải tên, 28×28, `--ink`; dải tên không cao thêm.
@@ -407,7 +496,7 @@ Canvas đã duyệt (riêng tư): https://claude.ai/artifact/HDYun3P7md1yAn4cSws
 - Khay thông báo: `position: fixed`, đáy khung nhìn, giữa vùng nội dung, nền `--bg`, viền `--border-strong`, không bóng. Tối đa hai dòng: thông báo hoặc lỗi mới nhất ở trên, hoàn tác ở dưới. Khi khay hiện, trang có thêm đệm dưới để dòng cuối không bị che. Mọi lỗi của bảng (AC-7, AC-20) hiện ở đây; lỗi tick của 145 giữ trong sticky.
 - Việc mồ côi (AC-9): `Notice` cảnh báo trên lưới, trên cả lời dẫn khi bảng trống.
 - Đã xong: nút "Xem thêm việc đã xong"/"Thu gọn" cùng hàng với "Đã xong (n)". Dòng AC-10 không có chữ đậm "Chưa lưu".
-- (b) "Còn việc bên dưới": thanh 28px ở đáy sticky, ngoài vùng cuộn. Khung dán nền `--bg` dưới ô ghi nhanh, danh sách cuộn sau khoảng 4 dòng; "Thử lại tất cả" dưới ô ghi nhanh. Link `--ai`, gạch chân.
+- (b) Dải đáy sticky: thanh 28px, ngoài vùng cuộn; "Đã xong (n)" bên trái, "Còn việc bên dưới" bên phải, luôn một dòng. Khay sau hoàn tác: dòng trên "Đã lấy lại …" + "Đóng"; dòng dưới nút phụ "Hoàn tác" bên trái rồi tới chữ. Khung dán nền `--bg` dưới ô ghi nhanh, danh sách cuộn sau khoảng 4 dòng; "Thử lại tất cả" dưới ô ghi nhanh. Link `--ai`, gạch chân.
 - Thanh cuộn trong sticky: `scrollbar-width: thin`, màu `--sticky-control`. `aria-disabled` đặt ngay khi gửi, chỉ làm mờ sau 400ms.
 
 **Copy**
@@ -430,9 +519,12 @@ Canvas đã duyệt (riêng tư): https://claude.ai/artifact/HDYun3P7md1yAn4cSws
 | Đã xong | "Xem thêm việc đã xong", "Thu gọn", "Còn {n} việc xong cũ hơn, không hiện trên bảng." |
 | b, cuộn và sắp xếp | "Còn việc bên dưới"; "Đã chuyển “{việc}” sang “{sticky}”." / "“{sticky}” đã đủ 200 việc chưa xong." / "Chưa đổi được thứ tự. Hãy thử lại." / "Chưa chuyển được “{việc}”. Hãy thử lại." / "Bảng vừa đổi ở nơi khác. Hãy thử lại."; `sr-only` "{việc}: vị trí {i} trên {n}" |
 | b, dán | "Dán {n} dòng thành {n} việc?", "Thêm {n} việc", "Huỷ" / "Dòng {i} dài {n} ký tự, tối đa 200. Hãy sửa rồi dán lại." / "Sticky chỉ còn chỗ cho {n} việc, đang dán {m} dòng."; "Thử lại tất cả" |
+| b, hoàn tác xong | "Đã lấy lại “{tên}”." / "Đã lấy lại sticky “{tên}”."; "Đóng" |
+| b, dải đáy | "Đã xong ({n})", "Còn việc bên dưới" |
+| b, sửa sticky đã bị xoá | "Sticky này không còn trên bảng." |
 | Gỡ bỏ | "Hiện chưa sửa hay xoá được sticky…" |
 
-`data-testid`: `todo-task-actions`, `todo-task-action-row`, `todo-task-edit-input`, `todo-task-edit-save`, `todo-task-edit-cancel`, `todo-task-edit-error`; `todo-sticky-actions`, `todo-sticky-action-row`, `todo-sticky-edit-form`, `todo-sticky-edit-name`, `todo-sticky-edit-color`, `todo-sticky-edit-save`, `todo-sticky-edit-cancel`, `todo-sticky-edit-error`; `todo-undo`, `todo-undo-action`, `todo-undo-close`, `todo-undo-error`; `todo-board-error`; `todo-orphans`, `todo-orphan`; `todo-done-toggle`, `todo-done-older`; lát b: `todo-task-link`, `todo-sticky-more`, `todo-task-up`, `todo-task-down`, `todo-task-move-target`, `todo-task-move`, `todo-sticky-up`, `todo-sticky-down`, `todo-paste-confirm`, `todo-paste-add`, `todo-paste-cancel`, `todo-paste-error`, `todo-retry-all`, `todo-arrange-status`. Thêm ở design, lát a: `todo-task-rename`, `todo-task-delete`, `todo-sticky-edit`, `todo-sticky-delete`, `todo-sticky-delete-reason`, `todo-sticky-edit-color-name`, `todo-dock`, `todo-undo-more`, `todo-board-error-close`, `todo-orphan-discard`; lát b: `todo-paste-lines`, `todo-arrange-status-close`.
+`data-testid`: `todo-task-actions`, `todo-task-action-row`, `todo-task-edit-input`, `todo-task-edit-save`, `todo-task-edit-cancel`, `todo-task-edit-error`; `todo-sticky-actions`, `todo-sticky-action-row`, `todo-sticky-edit-form`, `todo-sticky-edit-name`, `todo-sticky-edit-color`, `todo-sticky-edit-save`, `todo-sticky-edit-cancel`, `todo-sticky-edit-error`; `todo-undo`, `todo-undo-action`, `todo-undo-close`, `todo-undo-error`; `todo-board-error`; `todo-orphans`, `todo-orphan`; `todo-done-toggle`, `todo-done-older`; lát b: `todo-task-link`, `todo-sticky-more`, `todo-task-up`, `todo-task-down`, `todo-task-move-target`, `todo-task-move`, `todo-sticky-up`, `todo-sticky-down`, `todo-paste-confirm`, `todo-paste-add`, `todo-paste-cancel`, `todo-paste-error`, `todo-retry-all`, `todo-arrange-status`. Thêm ở design, lát a: `todo-task-rename`, `todo-task-delete`, `todo-sticky-edit`, `todo-sticky-delete`, `todo-sticky-delete-reason`, `todo-sticky-edit-color-name`, `todo-dock`, `todo-undo-more`, `todo-board-error-close`, `todo-orphan-discard`; lát b: `todo-paste-lines`, `todo-arrange-status-close`. Thêm cho AC-25 … AC-28: `todo-restored`, `todo-restored-close`, `todo-sticky-done-jump`.
 
 Thuộc tính: `aria-expanded` trên ⋯ và `todo-done-toggle`; `role="group"` cho hàng nút và khung dán; `data-editing="true"` ở dòng đang sửa; `aria-disabled` cho "Xoá sticky", "Lên", "Xuống", "Lên trước", "Xuống sau"; `disabled` cho "Chuyển" khi chưa chọn sticky.
 
@@ -445,15 +537,18 @@ Thuộc tính: `aria-expanded` trên ⋯ và `todo-done-toggle`; `role="group"` 
 - Sửa dòng "Chưa lưu": bỏ rồi gõ lại. Hỏi trước khi đóng tab lúc đang sửa.
 
 ## Câu hỏi mở
-User duyệt mọi đề xuất ở GATE 2 (2026-12-23), trừ câu 2: hỏi lại ở GATE e2e của lát b.
+User duyệt mọi đề xuất ở GATE 2 (2026-12-23); câu 2 đồng ý sau đó cùng ngày. Câu 8–10 mới, chờ user.
 
 - [x] **1. Tách hai lát, và bắt đầu dùng thật ngay sau lát a?** **Đề xuất:** có. Lát a gỡ đúng chỗ kẹt (gõ nhầm, xoá). *Hệ quả:* hai vòng khoá e2e, implement, verify; tới 147 không muộn hơn làm liền. *Phương án khác:* một lát lớn → chờ lâu gấp đôi mới dùng được, diff khó review; hoặc chèn 147 giữa a và b → có Hôm nay sớm, nhưng sắp xếp tới muộn.
-- [ ] **2. Cho đổi e2e đã khoá để link bấm được (lát b)?** Một dòng, 654 của test AC-8 thuộc 145. **Đề xuất:** đồng ý. *Hệ quả:* "URL là chữ thường" thôi là hành vi được khoá; trong thời gian dùng lát a, URL chưa bấm được. *Phương án khác:* bỏ link khỏi 146 → không re-lock, phải chép URL bằng tay.
+- [x] **2. Cho đổi e2e đã khoá để link bấm được (lát b)?** Một dòng, 654 của test AC-8 thuộc 145. **Đề xuất:** đồng ý. *Hệ quả:* "URL là chữ thường" thôi là hành vi được khoá; trong thời gian dùng lát a, URL chưa bấm được. *Phương án khác:* bỏ link khỏi 146 → không re-lock, phải chép URL bằng tay. **User đồng ý 2026-12-23**, xem thay đổi trước khi khoá.
 - [x] **3. Xoá sticky còn việc thì việc đi đâu?** **Đề xuất:** đi cùng sticky, không hỏi lại, thanh báo số việc chưa xong và "Hoàn tác" trả lại hết. *Hệ quả:* nhanh; bỏ qua thanh rồi tải lại trang thì không tự lấy lại được trên màn. *Phương án khác:* bắt chọn sticky nhận việc trước khi xoá → không mất gì nhưng thêm bước mỗi lần; hoặc chỉ cho xoá sticky không còn việc chưa xong.
 - [x] **4. Đường quay lại sau khi xoá ở đâu?** **Đề xuất:** thanh "Hoàn tác" ngay trên bảng, lùi được nhiều lần xoá, còn tới khi đóng thanh hoặc tải lại trang; dữ liệu vẫn giữ trong DB. *Hệ quả:* nhận ra xoá nhầm vào hôm sau thì không có nút lấy lại. *Phương án khác:* thêm màn "Đã xoá" có "Khôi phục" → chắc hơn, thêm khoảng nửa ngày, làm được sau mà không đổi dữ liệu.
 - [x] **5. Việc đã xong giữ bao lâu, hiện bao nhiêu?** **Đề xuất:** giữ mãi trong DB; mỗi sticky hiện 3 việc gần nhất, bấm xem tới 20. *Hệ quả:* việc xong cũ hơn 20 không xem hay bỏ tick được trên màn. *Phương án khác:* gập hết mặc định → gọn hơn nhưng tick xong là dòng biến mất và phải re-lock thêm bốn test (AC-11, hai test AC-12, một test AC-14); hoặc tự ẩn sau 7 ngày → bảng tự gọn nhưng số dòng khó đoán.
 - [x] **6. Thêm dấu hiệu còn việc bên dưới (AC-13) vào lát b?** **Đề xuất:** có, dạng chữ "Còn việc bên dưới", không kèm số. *Hệ quả:* thêm một AC, mất một phần chiều cao khi sticky tràn; lát a vẫn chưa có dấu hiệu. *Phương án khác:* chỉ mép mờ → nhẹ hơn nhưng dễ bỏ qua; hoặc để sau 146.
 - [x] **7. Dán nhiều dòng có hỏi trước không?** **Đề xuất:** có, ngay dưới ô, Enter là xong. *Hệ quả:* thêm một phím; tránh dán nhầm một email thành 40 việc. *Phương án khác:* ghi luôn → nhanh hơn nhưng cần hoàn tác cả lô.
+- [ ] **8. "Đã xong (n)" ở đáy sticky hiện khi nào?** **Đề xuất:** khi sticky tràn và phần đã xong đang khuất (AC-27, AC-28); chung một dải với "Còn việc bên dưới"; chưa có việc xong thì không ghi "(0)". *Hệ quả:* lúc nào cũng thấy đúng một dòng "Đã xong (n)", nhưng không phải lúc nào cũng nằm sát đáy; sticky tràn mất 28px chiều cao. *Phương án khác:* luôn vẽ ở đáy mọi sticky → đúng nguyên văn điều đã chốt, nhưng sticky ngắn có hai dòng "Đã xong (n)" gần nhau.
+- [ ] **9. Câu "Đã lấy lại …" ở lại bao lâu?** **Đề xuất:** tới khi đóng hoặc có thông báo mới, giống thanh "Đã xoá" (điểm B đã chốt giữ). *Hệ quả:* thêm một thứ phải tự đóng, có thể che cuối bảng. *Phương án khác:* tự mất sau khoảng 6 giây → gọn hơn, nhưng người đọc chậm có thể lỡ và khay có hai cách biến mất.
+- [ ] **10. Lát b nay 15 AC, nhỉnh hơn M: giữ một lát?** **Đề xuất:** giữ một lát; lúc làm thấy vượt thì cắt AC-19 (đổi thứ tự sticky) trước và báo user. *Hệ quả:* một vòng design, khoá e2e và verify; có thể chưa có đổi thứ tự sticky. *Phương án khác:* tách b1 (link, dải đáy, hoàn tác, AC-29, dán) rồi b2 (sắp xếp, chuyển) → mỗi phần gọn, thêm một vòng, 147 muộn hơn.
 
 ## Phản biện và rủi ro
 
@@ -475,11 +570,13 @@ User duyệt mọi đề xuất ở GATE 2 (2026-12-23), trừ câu 2: hỏi l�
 | Lát | Gồm | Cỡ | Dùng được gì |
 |---|---|---|---|
 | **146a** | AC-1 … AC-11, AC-14 … AC-16: sửa, xoá và hoàn tác, gập việc xong, migration | M | **Dùng thật được**: không còn chỗ kẹt. Không re-lock e2e nào |
-| **146b** | AC-12, AC-13, AC-17 … AC-24: link, dấu hiệu còn việc, thứ tự việc và sticky, chuyển sticky, dán nhiều dòng | M, sát trần | Bảng gọn, link bấm được, chép việc hàng loạt |
+| **146b** | AC-12, AC-13, AC-17 … AC-29: link, dải đáy sticky, thứ tự việc và sticky, chuyển sticky, dán nhiều dòng, báo sau hoàn tác, sửa thứ đã bị xoá | Nhỉnh hơn M | Bảng gọn, link bấm được, chép việc hàng loạt |
 
 Một spec, một lần design cho cả hai (hàng nút ⋯ dùng chung), hai lần khoá e2e.
 
-Nếu lát b vượt, cắt theo thứ tự, báo user trước: AC-13, AC-19 (roadmap đã cho phép cắt), rồi "Thử lại tất cả". Lát a không còn phần nên cắt: AC-9, AC-10 là chỗ mất chữ hoặc dựng lại việc đã xoá.
+**Lát b sau khi thêm AC-25 … AC-29:** hai route, không migration, 15 AC; ước không quá phần code lát a (khoảng 2.800 dòng kể cả unit), nên làm được trong một lát nhưng không còn dư (câu 10).
+
+Nếu lát b vượt, cắt theo thứ tự, báo user trước: AC-19 (roadmap đã cho phép cắt), rồi "Thử lại tất cả", rồi AC-13. AC-13 không còn đứng đầu vì dùng chung dải đáy với AC-27, cắt tiết kiệm rất ít. Không cắt AC-25 … AC-28 (user đã chốt). Lát a không còn phần nên cắt: AC-9, AC-10 là chỗ mất chữ hoặc dựng lại việc đã xoá.
 
 ## Kế hoạch implement
 Mỗi bước một commit, theo TDD.
@@ -496,13 +593,15 @@ Mỗi bước một commit, theo TDD.
 9. **Docs:** hướng dẫn tool todo, `apps/app/web/CLAUDE.md` (store hoàn tác), `apps/app/src/CLAUDE.md`.
 
 **Lát b**
-10. **Domain → HTTP:** `PlaceTask`, `PlaceSticky`, hai route (AC-24).
-11. **Web, sắp xếp:** lệnh đang gửi, nút "Lên", "Xuống", "Chuyển sang…" (AC-17 … 20).
-12. **Web, dán:** tách dòng, khung xác nhận, tải lại khi hàng cạn, "Thử lại tất cả" (AC-21 … 23).
-13. **Web, hiển thị:** link, dấu hiệu cuộn (AC-12, 13).
-14. **Docs** như bước 9.
+10. **Domain → HTTP:** `placeTask`, `placeSticky` ở port và hai bản cài, `PlaceTask`, `PlaceSticky`, hai route, mã `place_changed` (AC-24). Unit gồm: xoá B, đổi thứ tự A và C, hoàn tác B (cả hai chiều); không hai hàng nào trùng `position`.
+11. **Web, khay và sửa thứ đã xoá:** `notice` ở `dock-store.ts`, nút phụ, khoá 500ms; `gone` của sticky, focus, luôn gửi khi dòng không còn trên bảng (AC-25, 26, 29). Làm trước vì bước 12 dùng `notice`. Kiểm: e2e 146a còn xanh.
+12. **Web, sắp xếp:** lệnh đang gửi, nút "Lên", "Xuống", "Chuyển sang…" cho việc (AC-17, 18, 20).
+13. **Web, dán:** tách dòng, khung xác nhận, tải lại khi hàng cạn, "Thử lại tất cả" (AC-21 … 23).
+14. **Web, hiển thị:** link; dải đáy (hàm thuần trước, rồi đo) (AC-12, 13, 27, 28). Kiểm: e2e 145 AC-13 và 146a AC-11 còn xanh.
+15. **Web, thứ tự sticky** (AC-19): làm sau cùng vì cắt được.
+16. **Docs** như bước 9; gộp mục nháp của `docs/domain/bounded-contexts/task-board.md`.
 
-Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b, sau khi user đồng ý câu 2.
+Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, xem thay đổi trước khi khoá.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -523,8 +622,12 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b, sau khi user đồng �
 | 6 Review | 2026-12-23 | Vòng 1: 1 must-fix (mất chữ khi dòng đang sửa bị gập), 6 should-fix, đã sửa. Vòng 2: duyệt, còn nit. Advisor (review): không chặn, 0044 đủ cho lát b |
 | 6b Có gì mới | 2026-12-23 | Có note (3 câu, chỉ lát a), agent `whats-new-writer` |
 | 5 Verify lát a | 2026-12-23 | Orchestrator chạy trên bản sao ở b498cab, e2e chia ba shard: typecheck, lock, 7935 unit xanh; e2e 847 xanh, 9 đỏ chỉ vì bản sao đổi cổng mà test ghi cứng 4317; chạy lại bốn file đó ở cổng 4317: 27/27 xanh |
+| Bổ sung lát b | 2026-12-23 | Thêm AC-25 … AC-29 cho điểm A, C và nit từ review; rà e2e 145, 146a: không re-lock thêm ngoài dòng 654. Chờ user câu 8–10 và design phần mới |
+| 1b Tư vấn lát b | 2026-12-23 | advisor: bỏ qua — thiết kế đặt chỗ đã được tư vấn ở lượt trước, phần thêm chỉ ở giao diện, không migration hay hệ ngoài mới |
+| GATE 1 lát b | 2026-12-23 | Orchestrator duyệt AC-25 … AC-29 theo quyền uỷ; câu 8–10 trình user ở GATE design |
 
 ### Để lại cho 146b
+Đã đưa hết vào AC-22, AC-25 … AC-29, mục Thiết kế và kế hoạch lát b, trừ dòng cuối. Giữ lại để tra nguồn.
 - **Dùng thử, user chốt 2026-12-23** (thêm AC và design ở lát b, user duyệt design trước khi code):
   - **A, làm:** hoàn tác xong thì báo "Đã lấy lại …"; lần xoá trước thành nút phụ, không nằm đúng chỗ vừa bấm. Rà e2e 146a về hoàn tác nhiều lần trước khi đổi: đụng test đã khoá thì hỏi user.
   - **C, làm:** dòng "Đã xong (n)" luôn hiện ở đáy sticky để biết việc vừa tick đi đâu.

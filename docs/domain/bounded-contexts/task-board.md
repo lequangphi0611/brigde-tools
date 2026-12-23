@@ -38,6 +38,6 @@ Tên sticky và tên việc có thể chứa thông tin công ty: nằm dạng r
 ## Nháp cho 146b (draft, chưa có trong code)
 Spec: `docs/features/146-todo-edit-arrange/spec.md`. Khi lát b xong thì gộp vào các mục trên.
 
-- **Đặt chỗ:** lệnh nói đích ("trước M" hoặc "cuối"). Chuyển sang sticky khác lấy `position` theo luật thêm mới; việc mốc được phép đã xong, không được phép đã xoá. Giới hạn 200 xét cả khi chuyển tới.
+- **Đặt chỗ:** lệnh nói đích ("trước M" hoặc "cuối"). Chuyển sang sticky khác lấy `position` theo luật thêm mới; việc mốc được phép đã xong, không được phép đã xoá. Giới hạn 200 xét cả khi chuyển tới một sticky khác, với việc chưa xong. Dời vị trí chạm mọi hàng của phạm vi, kể cả đã xong và đã xoá, để bỏ tick và hoàn tác về đúng chỗ; port có phương thức riêng (`placeTask`, `placeSticky`).
 - **Dán nhiều dòng:** mỗi dòng một `AddTask`; không API gộp.
 - **Use case:** `PlaceTask`, `PlaceSticky`.
