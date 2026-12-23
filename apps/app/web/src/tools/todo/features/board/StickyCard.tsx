@@ -3,7 +3,7 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import type { StickyDto } from "./api.ts";
-import { checkTaskTitle, focusAfterDelete, MAX_OPEN_TASKS, menuKeys, type StickyView } from "./board-logic.ts";
+import { checkTaskTitle, doneSection, focusAfterDelete, MAX_OPEN_TASKS, menuKeys, type StickyView } from "./board-logic.ts";
 import { deleteSticky, deleteTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { todoCopy } from "./copy.ts";
@@ -40,6 +40,8 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   const moreRef = useRef<HTMLButtonElement>(null);
   const focusMore = useRef(false);
   const sectionRef = useRef<HTMLElement>(null);
+  const [doneExpanded, setDoneExpanded] = useState(false);
+  const done = doneSection(view, doneExpanded);
   const menuKey = menuKeys.sticky(sticky.id);
   const menuOpen = openMenu === menuKey;
 
@@ -101,7 +103,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   };
 
   const removeTask = async (taskId: number, title: string, clientKey: string): Promise<void> => {
-    const next = focusAfterDelete([...view.open, ...view.done], clientKey);
+    const next = focusAfterDelete([...view.open, ...done.rows], clientKey);
     if (!(await deleteTask({ taskId, title }))) return;
     const section = sectionRef.current;
     if (!focusLeft(section?.querySelector(`[data-key="${clientKey}"]`))) return;
@@ -136,14 +138,26 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   };
   const rows = [
     ...view.open.map(row),
-    ...(view.done.length > 0
+    ...(view.doneCount > 0
       ? [
           <li key="done-heading" className={`${styles.doneHeading} t-label`}>
-            {todoCopy.doneHeading(view.done.length)}
+            <span>{todoCopy.doneHeading(view.doneCount)}</span>
+            {done.canToggle ? (
+              <Button variant="ghost" data-testid="todo-done-toggle" aria-expanded={doneExpanded} onClick={() => setDoneExpanded((open) => !open)}>
+                {doneExpanded ? todoCopy.collapseDone : todoCopy.showMoreDone}
+              </Button>
+            ) : null}
           </li>,
         ]
       : []),
-    ...view.done.map(row),
+    ...done.rows.map(row),
+    ...(done.older > 0
+      ? [
+          <li key="done-older" className={`${styles.older} t-meta`} data-testid="todo-done-older">
+            {todoCopy.olderDone(done.older)}
+          </li>,
+        ]
+      : []),
   ];
 
   return (
@@ -246,7 +260,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
         ) : null}
       </div>
       <div ref={scrollerRef} className={styles.scroller}>
-        {view.open.length + view.done.length === 0 ? (
+        {view.open.length + view.doneCount === 0 ? (
           <p className={`${styles.muted} t-meta`} data-testid="todo-sticky-empty">
             {todoCopy.noTasks}
           </p>

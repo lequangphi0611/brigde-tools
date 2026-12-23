@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, focusAfterDelete, leastUsedColor, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, leastUsedColor, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -99,5 +99,40 @@ describe("focusAfterDelete (146 AC-5)", () => {
     expect(focusAfterDelete(rows(1, 2, null), "r1")).toBe("r0");
     expect(focusAfterDelete(rows(null, 2), "r1")).toBeNull();
     expect(focusAfterDelete(rows(1), "r0")).toBeNull();
+  });
+});
+
+describe("việc đã xong gập lại (146 AC-11)", () => {
+  const doneAt = (i: number) => `2026-01-02T00:00:${String(i).padStart(2, "0")}.000Z`;
+  /** 20 việc xong gần nhất trên bảng, tổng thật 25. */
+  const many: StickyDto = { ...sticky, doneCount: 25, tasks: [task(100), ...Array.from({ length: 20 }, (_, i) => task(i + 1, doneAt(i + 6)))] };
+
+  it("số đã xong cộng hoặc trừ ý định tick khác với bảng đang có, không đếm hai lần", () => {
+    expect(stickyView(many, [], new Map()).doneCount).toBe(25);
+    expect(stickyView(many, [], new Map([[100, true]])).doneCount).toBe(26);
+    expect(stickyView(many, [], new Map([[1, false]])).doneCount).toBe(24);
+    expect(stickyView(many, [], new Map([[100, false], [1, true]])).doneCount).toBe(25);
+  });
+
+  it("gập còn 3, mở hiện 20 và nói số cũ hơn", () => {
+    const view = stickyView(many, [], new Map());
+    const collapsed = doneSection(view, false);
+    expect(collapsed.rows.map((r) => r.title)).toEqual(["t20", "t19", "t18"]);
+    expect(collapsed).toMatchObject({ canToggle: true, older: 0 });
+    const expanded = doneSection(view, true);
+    expect(expanded.rows).toHaveLength(20);
+    expect(expanded).toMatchObject({ canToggle: true, older: 5 });
+  });
+
+  it("đang tick thêm thì vẫn tối đa 20 dòng", () => {
+    const view = stickyView(many, [], new Map([[100, true]]));
+    expect(doneSection(view, true).rows.map((r) => r.title).slice(0, 2)).toEqual(["t100", "t20"]);
+    expect(doneSection(view, true)).toMatchObject({ older: 6 });
+    expect(doneSection(view, true).rows).toHaveLength(20);
+  });
+
+  it("từ 3 việc xong trở xuống thì không có nút", () => {
+    const few: StickyDto = { ...sticky, doneCount: 3, tasks: [1, 2, 3].map((i) => task(i, doneAt(i))) };
+    expect(doneSection(stickyView(few, [], new Map()), false)).toMatchObject({ canToggle: false, older: 0 });
   });
 });

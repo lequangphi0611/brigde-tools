@@ -143,6 +143,8 @@ export interface TaskRowView {
 export interface StickyView {
   readonly open: readonly TaskRowView[];
   readonly done: readonly TaskRowView[];
+  /** Tổng việc đã xong, kể cả việc không có trong `done`; đã tính các lần tick chưa trả lời. */
+  readonly doneCount: number;
   /** Đếm cả dòng đang lưu và chưa lưu. */
   readonly openCount: number;
   readonly unsavedCount: number;
@@ -161,11 +163,31 @@ export function stickyView(sticky: StickyDto, pending: readonly PendingTask[], i
       return intent === undefined ? task : { ...task, doneAt: intent ? (task.doneAt ?? JUST_DONE) : null };
     }),
   );
+  const doneCount = sticky.tasks.reduce((count, task) => {
+    const intent = intents.get(task.id);
+    return intent === undefined || intent === (task.doneAt !== null) ? count : count + (intent ? 1 : -1);
+  }, sticky.doneCount);
   const row = (task: TaskDto): TaskRowView => ({ clientKey: task.clientKey, title: task.title, taskId: task.id, reason: null, state: task.doneAt === null ? "open" : "done" });
   const saved = new Set(sticky.tasks.map((t) => t.clientKey));
   const waiting = pending
     .filter((p) => p.stickyId === sticky.id && !saved.has(p.clientKey))
     .map((p): TaskRowView => ({ clientKey: p.clientKey, title: p.title, taskId: null, reason: p.reason, state: p.status === "unsaved" ? "unsaved" : "saving" }));
   const open = [...tasks.filter((t) => t.doneAt === null).map(row), ...waiting];
-  return { open, done: tasks.filter((t) => t.doneAt !== null).map(row), openCount: open.length, unsavedCount: waiting.filter((w) => w.state === "unsaved").length, waitingCount: waiting.length };
+  return { open, done: tasks.filter((t) => t.doneAt !== null).map(row), doneCount, openCount: open.length, unsavedCount: waiting.filter((w) => w.state === "unsaved").length, waitingCount: waiting.length };
+}
+
+/** Số việc đã xong hiện khi gập và khi mở; 20 là số server trả cho mỗi sticky. */
+const DONE_COLLAPSED = 3;
+const DONE_EXPANDED = 20;
+
+export interface DoneSection {
+  readonly rows: readonly TaskRowView[];
+  readonly canToggle: boolean;
+  /** Số việc xong cũ hơn không hiện được, chỉ nói khi đã mở. */
+  readonly older: number;
+}
+
+export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean): DoneSection {
+  const rows = view.done.slice(0, expanded ? DONE_EXPANDED : DONE_COLLAPSED);
+  return { rows, canToggle: view.doneCount > DONE_COLLAPSED, older: expanded ? Math.max(view.doneCount - rows.length, 0) : 0 };
 }
