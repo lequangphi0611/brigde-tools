@@ -1,6 +1,6 @@
 # 135 — Lọc Backlog theo label và lưu bộ lọc riêng từng người
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator
 - Context: **Tracking** (lần quét đọc thêm label: `ScanOptions.labels`, `ProjectIssueStamp.labels`; bảng `issue_label_set` và `backlog_filter` qua migration `0042`; `PollCycle` ghi tập label; domain `saved-backlog-filter.ts`; use case `SaveBacklogFilter`); read model `queries/backlog.ts` (lọc label, chip label, bộ lọc đã lưu); HTTP `translator-api.ts` (`GET /api/backlog` thêm `label`, route mới `GET`/`PUT /api/backlog/saved-filter`); web `features/backlog`, route `/backlog`
 - Cần UI: có
@@ -153,3 +153,10 @@ Không có canvas Design Artifact (phiên cloud không có agent `designer`; GAT
 |---|---|---|
 | 1 Phân tích | 2026-12-23 | Orchestrator tự phân tích (agent `analyst` chưa đăng ký trong phiên cloud); GATE 1 dùng số đo 135a Lần 1 (`ratio=1.02`); uỷ toàn bộ → spec approved. 1b bỏ qua (D-8) |
 | 2 Design | 2026-12-23 | Không có Design Artifact / agent `designer` trong phiên cloud: UI theo mẫu chip Status 134, tự duyệt theo quyền uỷ |
+| 3 Khoá hành vi | 2026-12-23 | Orchestrator tự viết `e2e/specs/135-backlog-label-saved-filter.spec.ts` (5 test, agent `e2e-writer` chưa đăng ký); harness `seedBoard` nhận `labels`; không chạy được đỏ tại chỗ (máy cloud không có Chromium); `pnpm e2e:lock` theo quyền uỷ (`node scripts/e2e-lock.mjs write`) |
+| 4 Implement | 2026-12-23 | Orchestrator tự làm theo kế hoạch 1–4 (agent `implementer` chưa đăng ký). Unit của repository, read model, use case, `PollCycle`, migration, contract `FakeGitHub`, logic web chạy tại chỗ bằng Node (`--experimental-transform-types`, `node:sqlite`, shim thay Vitest), đạt; test cần `zod` (gateway thật, route) để CI. Không đổi e2e đã khoá nào; sửa test unit cũ theo hình DTO mới (`app.test.ts` 023 AC-6, `backlog.test.ts`, `api-route.test.ts`, `run-user.test.ts` schema 42) |
+| 5 Verify | 2026-12-23 | Không `pnpm install` trên cloud: typecheck, unit, e2e giao CI của PR #45 |
+| 5b Dùng thử | – | Bỏ qua: phiên cloud không có trình duyệt cho `user-tester` |
+| 6 Review | 2026-12-23 | Tự review diff (agent `reviewer` chưa đăng ký): route `self` kiểm phạm vi trong `UnitOfWork` như 134; tên label chỉ lưu DB local, không log, không event; `beforeLoad` fail open, không vòng lặp chuyển trang (chỉ khi URL chưa có bộ lọc, bộ lọc mặc định không lưu). Không còn must-fix |
+| 6b Có gì mới | 2026-12-23 | Có note (`translator`, everyone); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` (agent chưa đăng ký) |
+| 7 PR | 2026-12-23 | Chung PR #45 của chiến dịch; GATE 4 tự duyệt theo quyền uỷ toàn bộ |

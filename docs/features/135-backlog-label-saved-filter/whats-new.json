@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn lọc \"Backlog\" theo label và bấm \"Lưu bộ lọc\" để lần sau mở Backlog của board đó là bộ lọc bật sẵn."
+    }
+  ]
+}

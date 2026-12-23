@@ -278,7 +278,7 @@ Số story bắt đầu từ **130**: 113–121 đã dùng ở PR #39 (member-se
 | 133 | **Giữ kết quả từng lô khi dịch issue dài:** hôm nay một lô lỗi thì mất cả các lô đã dịch xong. Lưu lô xong vào cache để lần thử sau chỉ dịch phần thiếu | Translation (`core-translate`) | – | S | 003 |
 | 134 ✅ | **Lọc Backlog theo Status và "Chưa assign ai":** Status đã lấy ở lần quét nhưng chưa lưu trên `main` (PR #39, 054a thêm cột `project_issue.status`: dùng lại); assignee đã lưu từ 105. Kèm nút sẵn **"Việc có thể nhận"** (đang mở, chưa ai nhận, status do người dùng chọn) | Tracking | có | M | 023, 105 |
 | 135a ✅ | (Tách từ 135, user duyệt 2026-12-23) **Lệnh đo thời gian quét khi lấy thêm label:** mở rộng `github-check`, chỉ in mã và số đếm; user chạy tay trên GHES, kết quả quyết định cách lấy label ở 135 | Tracking (CLI) | – | S | 110 |
-| 135 | **Lọc Backlog theo label** và **lưu bộ lọc riêng từng người:** thêm label vào query quét (đo lại `scanMs` trên GHES bằng `github-check`), lưu label, nhớ bộ lọc | Tracking | có | S–M | 134, 135a |
+| 135 ✅ | **Lọc Backlog theo label** và **lưu bộ lọc riêng từng người:** thêm label vào query quét (đo lại `scanMs` trên GHES bằng `github-check`), lưu label, nhớ bộ lọc | Tracking | có | S–M | 134, 135a |
 
 ### Đợt 2 — Monitoring session Claude Code và số liệu AI
 
