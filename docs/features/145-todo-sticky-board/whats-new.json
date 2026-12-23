@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn có \"Bảng việc\" trong Todo: tạo sticky theo chủ đề, gõ việc rồi nhấn Enter để ghi lại, và đánh dấu xong từng việc."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Khi tạo \"Link mời\" hoặc sửa quyền, bạn chọn được ô \"Cho dùng Todo\" để cấp Todo cho thành viên."
+    }
+  ]
+}

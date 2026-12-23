@@ -438,3 +438,5 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | E2e sai | 2026-12-23 | **Chờ user:** AC-6 "người khác đăng nhập trong cùng tab" đỏ vì test gọi `unroute` (dòng 512) trước `abort` (514). Đề xuất chuyển dòng 512 xuống sau 514 rồi khoá lại |
 | Re-lock e2e | 2026-12-23 | User đồng ý: AC-6 chuyển `page.unroute` xuống sau `abort` (lỗi thứ tự trong test, không đổi điều được kiểm). Đã khoá lại |
 | 6 Review vòng 1 | 2026-12-23 | Chưa đạt: 1 chặn (`reread` ghi bảng người cũ vào cache sau đăng xuất), 4 nên sửa, 3 nhỏ, đều ở web. Giao implementer sửa hết |
+| 6 Review vòng 2 | 2026-12-23 | Đạt. Sửa thêm hai mục nhỏ (câu trả lời muộn không bỏ tick; mở khoá form khi đổi người) |
+| 6b Có gì mới | 2026-12-23 | Có note (2 mục), agent `whats-new-writer` |
