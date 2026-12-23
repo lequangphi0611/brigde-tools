@@ -231,7 +231,7 @@ AC-7 không chứng minh được với Unikey/EVKey thật: cần thử tay tr�
 | `POST /api/todo/stickies/:id/tasks` | self | `{ title, clientKey }` → việc; `400 invalid_title`, `404 sticky_not_found`, `409 task_limit` |
 | `PUT /api/todo/tasks/:id/done` | self | `{ done }` → việc; `404 task_not_found`. Idempotent |
 
-**Dữ liệu**, migration 0041 (`STRICT`; không khoá ngoại sang `user_account`, như 0021):
+**Dữ liệu**, migration 0043 (lúc làm là 0041, đổi số khi merge PR #45) (`STRICT`; không khoá ngoại sang `user_account`, như 0021):
 - `todo_sticky(id, user_id, name, color, client_key, created_at)`, `UNIQUE (user_id, client_key)`.
 - `todo_task(id, user_id, sticky_id → todo_sticky, title, client_key, created_at, done_at NULL)`, `UNIQUE (user_id, client_key)`.
 - `id INTEGER PRIMARY KEY AUTOINCREMENT` ở **cả hai bảng**: 146 xoá được việc, 147 lưu `{kind, id}`; thiếu nó SQLite có thể cấp lại id cũ và mục Hôm nay trỏ sang việc khác (tiền lệ migration 0015, 0023).

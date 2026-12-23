@@ -26,7 +26,7 @@ Là người ghi việc hằng ngày vào bảng Todo, tôi muốn sửa, xoá (
 
 | Điều | Bằng chứng | Hệ quả cho 146 |
 |---|---|---|
-| Migration mới nhất là 0041, số kế tiếp **0042** | `apps/app/src/shared/infrastructure/sqlite/migrations/0041-todo-task-board.sql` | Kiểm lại số lúc implement |
+| Migration mới nhất là 0043, số kế tiếp **0044** (0041, 0042 thuộc PR #45) | `apps/app/src/shared/infrastructure/sqlite/migrations/0043-todo-task-board.sql` | Kiểm lại số lúc implement |
 | `AddTask`, `AddSticky` trả mọi hàng khớp `clientKey` | `add-task.ts`, `add-sticky.ts` | Phải xét hàng đã xoá |
 | Luật thứ tự (theo `id`) nằm ở ba nơi: `orderTasks` của domain, `orderTasks` và `withSticky` của web | `domain/todo-task.ts`, `board-logic.ts` | Đổi cả ba |
 | `withNewTask` đặt việc theo `stickyId` lúc gửi, DTO chưa có `stickyId` | `board-logic.ts`, `http/todo-api.ts` | Việc đã bị chuyển đi mà câu trả lời tới muộn sẽ hiện sai sticky |
@@ -129,7 +129,7 @@ Scenario: AC-7 Xoá hoặc hoàn tác không thành
 Scenario: AC-8 Việc chưa có trên server
   Given sticky có một dòng "Đang lưu" và một dòng "Chưa lưu"
   Then hai dòng đó không có nút ⋯ và bấm vào chữ không mở ô sửa
-  And nút "Xoá sticky" vô hiệu kèm lý do "Còn 2 việc chưa lưu. Hãy lưu lại hoặc bỏ trước."
+  And nút "Xoá sticky" vô hiệu kèm lý do "Còn 2 việc chưa lưu xong. Hãy thử lại hoặc bỏ chúng trước."
   When không còn dòng nào như vậy
   Then dòng đã lưu có nút ⋯ và xoá được sticky
 
@@ -182,8 +182,8 @@ Scenario: AC-15 Luật API của lát a
   And không dòng log nào chứa tên sticky hay tên việc
 
 Scenario: AC-16 Nâng cấp dữ liệu 145
-  Given DB ở 0041 có sticky và việc của hai người, gồm việc đã xong
-  When chạy migration 0042
+  Given DB ở 0043 có sticky và việc của hai người, gồm việc đã xong
+  When chạy migration 0044
   Then mọi hàng và cột cũ giữ nguyên, không hàng nào bị coi là đã xoá
   And thứ tự sticky và việc hiện ra giống hệt trước khi nâng cấp
 ```
@@ -328,7 +328,7 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 | AC-15 (1022) | GET trả cùng kết quả khi không có gì đổi |
 | `quickAdd` (86), `sticky` (84) | Ô sửa không được có tên truy cập bắt đầu "Ghi việc vào" |
 
-**Unit (không khoá) phải sửa kỳ vọng:** bảng route ở `apps/app/src/server/api-route.test.ts` (414–417); `apps/app/src/server/todo-api.test.ts` (61); `user_version` 41 → 42 ở `apps/app/src/cli/user/run-user.test.ts` (190); các test DTO và thứ tự của feature `board` và context `task-board`.
+**Unit (không khoá) phải sửa kỳ vọng:** bảng route ở `apps/app/src/server/api-route.test.ts` (414–417); `apps/app/src/server/todo-api.test.ts` (61); `user_version` 43 → 44 ở `apps/app/src/cli/user/run-user.test.ts` (190); các test DTO và thứ tự của feature `board` và context `task-board`.
 
 ## Thiết kế kỹ thuật (đề xuất)
 
@@ -345,9 +345,9 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 | `PUT /api/todo/tasks/:id/place` | b | `{ stickyId, beforeId: id \| null }`; `400 invalid_input`, `404`, `409 place_changed` / `task_limit` |
 | `PUT /api/todo/stickies/:id/place` | b | `{ beforeId: id \| null }`; `404`, `409 place_changed` |
 
-**Migration 0042**, một file cho cả hai lát (chỉ `ALTER TABLE … ADD COLUMN`, không dựng lại bảng). Đã chạy thử trên SQLite 3.54.1 trong bộ nhớ:
+**Migration 0044**, một file cho cả hai lát (chỉ `ALTER TABLE … ADD COLUMN`, không dựng lại bảng). Đã chạy thử trên SQLite 3.54.1 trong bộ nhớ:
 - `todo_sticky`, `todo_task`: thêm `position INTEGER NOT NULL DEFAULT 0`, rồi `UPDATE … SET position = id`; thêm `deleted_at TEXT` (NULL = còn).
-- Đặt cả `position` ở lát a dù lát b mới dùng: rollback qua bản có migration mới sẽ khôi phục DB lúc deploy và mất việc ghi sau đó (`docs/operations/README.md`). Lát b không có migration thì rollback b → a không mất gì. Khi 0042 đã cài lên máy thật thì coi là **bất biến kể cả chưa merge**: cần đổi thì thêm 0043. Đổi lại lát a phải ghi `position` khi thêm và xếp theo nó ngay.
+- Đặt cả `position` ở lát a dù lát b mới dùng: rollback qua bản có migration mới sẽ khôi phục DB lúc deploy và mất việc ghi sau đó (`docs/operations/README.md`). Lát b không có migration thì rollback b → a không mất gì. Khi 0044 đã cài lên máy thật thì coi là **bất biến kể cả chưa merge**: cần đổi thì thêm 0043. Đổi lại lát a phải ghi `position` khi thêm và xếp theo nó ngay.
 
 **Xoá mềm.** Xoá chỉ đặt `deleted_at`; id và `clientKey` còn nguyên, nên hoàn tác giữ id (147 tham chiếu `{kind, id}`) và gửi lại trễ bị nhận ra.
 - Xoá sticky **chỉ đánh dấu sticky**, không đánh dấu từng việc. Việc "còn trên bảng" = việc chưa xoá **và** sticky chưa xoá. Nhờ vậy hoàn tác sticky trả đúng những việc đang có, không dựng lại việc đã xoá riêng.
@@ -397,9 +397,44 @@ Dòng 650, 652 (tên hiện nguyên văn) và 653 (không có thẻ `b`) **giữ
 - **152:** đếm thẳng từ bảng, **gồm cả hàng đã xoá**, nếu không việc xong rồi xoá sẽ biến mất khỏi số đo. Sửa, sắp xếp không lưu mốc giờ, nên "ngày có thao tác" vẫn chỉ gồm tạo, xong, chọn Hôm nay (đúng định nghĩa M1 của vision).
 
 ## UI (nếu có)
-Chờ bước design. Cần quyết: hình của hàng nút ⋯ (xem "Nút ⋯"), ô sửa tại dòng, form sửa sticky, thanh hoàn tác (không đẩy ô ghi nhanh, không che dòng cuối), dải AC-9, phần đã xong, dấu hiệu AC-13, khung xác nhận dán, link trên sáu màu ở hai theme (đủ tương phản, không chỉ bằng màu). Giữ các ràng buộc ở bảng "Không phải re-lock".
+Canvas đã duyệt (riêng tư): https://claude.ai/artifact/HDYun3P7md1yAn4cSwsG3h. Khung lát a: `Main`, `ViecMo`, `HoanTac`, `StickyMo`, `XoaHet`, `HepA`, `SuaA`, `DongA`, `ThanhA`; lát b: `BangB`, `ChuyenB`, `DanB`, `ThuTuB`, `HepB`, `HangB`, `DanDongB`, `LinkB`, `BaoB` (đuôi `Toi` là theme tối). Không token mới. Lớp `x-*` trên canvas chỉ để vẽ.
 
-`data-testid` đề xuất: `todo-task-actions`, `todo-task-action-row`, `todo-task-edit-input`, `todo-task-edit-save`, `todo-task-edit-cancel`, `todo-task-edit-error`; `todo-sticky-actions`, `todo-sticky-action-row`, `todo-sticky-edit-form`, `todo-sticky-edit-name`, `todo-sticky-edit-color`, `todo-sticky-edit-save`, `todo-sticky-edit-cancel`, `todo-sticky-edit-error`; `todo-undo`, `todo-undo-action`, `todo-undo-close`, `todo-undo-error`; `todo-board-error`; `todo-orphans`, `todo-orphan`; `todo-done-toggle`, `todo-done-older`; lát b: `todo-task-link`, `todo-sticky-more`, `todo-task-up`, `todo-task-down`, `todo-task-move-target`, `todo-task-move`, `todo-sticky-up`, `todo-sticky-down`, `todo-paste-confirm`, `todo-paste-add`, `todo-paste-cancel`, `todo-paste-error`, `todo-retry-all`, `todo-arrange-status`.
+**Bố cục**
+- ⋯ của việc: cột 3 của dòng, 28×24, luôn hiện, `--ink-muted`; cột `minmax(28px, auto)` để chữ không xuống dòng khác khi "Đang lưu" thành ⋯. ⋯ của sticky: cuối dải tên, 28×28, `--ink`; dải tên không cao thêm.
+- Dòng đang mở hàng nút hoặc đang sửa: nền `--sticky-strong`; chữ việc đã xong trên nền này là `--ink`.
+- Hàng nút việc: "Sửa tên", (b) "Lên", "Xuống", "Xoá" tách sang phải; dòng dưới (b): select + "Chuyển". Hàng nút sticky: "Đổi tên, màu", "Xoá sticky" tách sang phải; dòng dưới (b): "Lên trước", "Xuống sau". 147 và 150 thêm nhóm ở trên cùng, giờ không vẽ.
+- Ô sửa việc: một dòng, thay chữ tại chỗ; lỗi ở giữa, "Lưu"/"Huỷ" ở dưới. Form sửa sticky thay dải tên, nền cả sticky theo màu đang chọn.
+- Khay thông báo: `position: fixed`, đáy khung nhìn, giữa vùng nội dung, nền `--bg`, viền `--border-strong`, không bóng. Tối đa hai dòng: thông báo hoặc lỗi mới nhất ở trên, hoàn tác ở dưới. Khi khay hiện, trang có thêm đệm dưới để dòng cuối không bị che. Mọi lỗi của bảng (AC-7, AC-20) hiện ở đây; lỗi tick của 145 giữ trong sticky.
+- Việc mồ côi (AC-9): `Notice` cảnh báo trên lưới, trên cả lời dẫn khi bảng trống.
+- Đã xong: nút "Xem thêm việc đã xong"/"Thu gọn" cùng hàng với "Đã xong (n)". Dòng AC-10 không có chữ đậm "Chưa lưu".
+- (b) "Còn việc bên dưới": thanh 28px ở đáy sticky, ngoài vùng cuộn. Khung dán nền `--bg` dưới ô ghi nhanh, danh sách cuộn sau khoảng 4 dòng; "Thử lại tất cả" dưới ô ghi nhanh. Link `--ai`, gạch chân.
+- Thanh cuộn trong sticky: `scrollbar-width: thin`, màu `--sticky-control`. `aria-disabled` đặt ngay khi gửi, chỉ làm mờ sau 400ms.
+
+**Copy**
+
+| Chỗ | Chữ |
+|---|---|
+| `aria-label` của ⋯ | "Thao tác cho việc {tên}" / "Thao tác cho sticky {tên}" |
+| Hàng nút việc | "Sửa tên", "Xoá"; b: "Lên", "Xuống", "Chuyển sang…", "Chuyển" |
+| Hàng nút sticky | "Đổi tên, màu", "Xoá sticky"; b: "Lên trước", "Xuống sau" |
+| Select (b) | `aria-label` "Chuyển “{tên}” sang sticky" |
+| Ô sửa việc | nhãn "Tên việc"; "Lưu", "Đang lưu…", "Huỷ" |
+| Lỗi sửa việc | "Hãy đặt tên cho việc." / "Tên việc tối đa 200 ký tự, đang có {n}." / "Chưa lưu được tên mới. Hãy bấm Lưu lần nữa." |
+| Lỗi sửa sticky | như form tạo; "Chưa lưu được sticky. Hãy bấm Lưu lần nữa." |
+| Hoàn tác | "Đã xoá “{tên}”." / "Đã xoá sticky “{tên}” cùng {n} việc chưa xong." / "Đã xoá sticky “{tên}”." (n = 0); "Còn {n} lần xoá trước đó."; nút "Hoàn tác", "Đóng" |
+| Lỗi hoàn tác | "Chưa hoàn tác được. Hãy thử lại." / "Đã có sticky “{tên}”. Đổi tên sticky đó rồi hoàn tác lại." / "Đã đủ 20 sticky. Xoá bớt một sticky rồi hoàn tác lại." / "Sticky chứa việc này đã bị xoá nên chưa lấy lại được việc." |
+| Lỗi của bảng | "Chưa xoá được “{tên}”. Hãy thử lại." / "Chưa xoá được sticky “{tên}”. Hãy thử lại." / "Việc này không còn trên bảng." |
+| Chưa xoá được sticky | "Còn {n} việc chưa lưu xong. Hãy thử lại hoặc bỏ chúng trước." |
+| Gửi lại việc đã xoá | "Việc này đã được lưu rồi bị xoá." + "Bỏ" |
+| Mồ côi | "Việc chưa lưu của sticky đã bị xoá" / "Sticky chứa các việc này không còn trên bảng. Hãy chép lại chữ bạn cần rồi bấm Bỏ." / "Bỏ" |
+| Đã xong | "Xem thêm việc đã xong", "Thu gọn", "Còn {n} việc xong cũ hơn, không hiện trên bảng." |
+| b, cuộn và sắp xếp | "Còn việc bên dưới"; "Đã chuyển “{việc}” sang “{sticky}”." / "“{sticky}” đã đủ 200 việc chưa xong." / "Chưa đổi được thứ tự. Hãy thử lại." / "Chưa chuyển được “{việc}”. Hãy thử lại." / "Bảng vừa đổi ở nơi khác. Hãy thử lại."; `sr-only` "{việc}: vị trí {i} trên {n}" |
+| b, dán | "Dán {n} dòng thành {n} việc?", "Thêm {n} việc", "Huỷ" / "Dòng {i} dài {n} ký tự, tối đa 200. Hãy sửa rồi dán lại." / "Sticky chỉ còn chỗ cho {n} việc, đang dán {m} dòng."; "Thử lại tất cả" |
+| Gỡ bỏ | "Hiện chưa sửa hay xoá được sticky…" |
+
+`data-testid`: `todo-task-actions`, `todo-task-action-row`, `todo-task-edit-input`, `todo-task-edit-save`, `todo-task-edit-cancel`, `todo-task-edit-error`; `todo-sticky-actions`, `todo-sticky-action-row`, `todo-sticky-edit-form`, `todo-sticky-edit-name`, `todo-sticky-edit-color`, `todo-sticky-edit-save`, `todo-sticky-edit-cancel`, `todo-sticky-edit-error`; `todo-undo`, `todo-undo-action`, `todo-undo-close`, `todo-undo-error`; `todo-board-error`; `todo-orphans`, `todo-orphan`; `todo-done-toggle`, `todo-done-older`; lát b: `todo-task-link`, `todo-sticky-more`, `todo-task-up`, `todo-task-down`, `todo-task-move-target`, `todo-task-move`, `todo-sticky-up`, `todo-sticky-down`, `todo-paste-confirm`, `todo-paste-add`, `todo-paste-cancel`, `todo-paste-error`, `todo-retry-all`, `todo-arrange-status`. Thêm ở design, lát a: `todo-task-rename`, `todo-task-delete`, `todo-sticky-edit`, `todo-sticky-delete`, `todo-sticky-delete-reason`, `todo-sticky-edit-color-name`, `todo-dock`, `todo-undo-more`, `todo-board-error-close`, `todo-orphan-discard`; lát b: `todo-paste-lines`, `todo-arrange-status-close`.
+
+Thuộc tính: `aria-expanded` trên ⋯ và `todo-done-toggle`; `role="group"` cho hàng nút và khung dán; `data-editing="true"` ở dòng đang sửa; `aria-disabled` cho "Xoá sticky", "Lên", "Xuống", "Lên trước", "Xuống sau"; `disabled` cho "Chuyển" khi chưa chọn sticky.
 
 ## Ngoài phạm vi
 - Kéo thả; chọn cỡ, kéo dãn sticky (user chốt).
@@ -410,15 +445,15 @@ Chờ bước design. Cần quyết: hình của hàng nút ⋯ (xem "Nút ⋯")
 - Sửa dòng "Chưa lưu": bỏ rồi gõ lại. Hỏi trước khi đóng tab lúc đang sửa.
 
 ## Câu hỏi mở
-**User chưa trả lời câu nào.** Orchestrator đang làm theo đề xuất (quyền uỷ), trình user ở GATE 2; câu 2 chờ user ở GATE e2e của lát b.
+User duyệt mọi đề xuất ở GATE 2 (2026-12-23), trừ câu 2: hỏi lại ở GATE e2e của lát b.
 
-- [ ] **1. Tách hai lát, và bắt đầu dùng thật ngay sau lát a?** **Đề xuất:** có. Lát a gỡ đúng chỗ kẹt (gõ nhầm, xoá). *Hệ quả:* hai vòng khoá e2e, implement, verify; tới 147 không muộn hơn làm liền. *Phương án khác:* một lát lớn → chờ lâu gấp đôi mới dùng được, diff khó review; hoặc chèn 147 giữa a và b → có Hôm nay sớm, nhưng sắp xếp tới muộn.
+- [x] **1. Tách hai lát, và bắt đầu dùng thật ngay sau lát a?** **Đề xuất:** có. Lát a gỡ đúng chỗ kẹt (gõ nhầm, xoá). *Hệ quả:* hai vòng khoá e2e, implement, verify; tới 147 không muộn hơn làm liền. *Phương án khác:* một lát lớn → chờ lâu gấp đôi mới dùng được, diff khó review; hoặc chèn 147 giữa a và b → có Hôm nay sớm, nhưng sắp xếp tới muộn.
 - [ ] **2. Cho đổi e2e đã khoá để link bấm được (lát b)?** Một dòng, 654 của test AC-8 thuộc 145. **Đề xuất:** đồng ý. *Hệ quả:* "URL là chữ thường" thôi là hành vi được khoá; trong thời gian dùng lát a, URL chưa bấm được. *Phương án khác:* bỏ link khỏi 146 → không re-lock, phải chép URL bằng tay.
-- [ ] **3. Xoá sticky còn việc thì việc đi đâu?** **Đề xuất:** đi cùng sticky, không hỏi lại, thanh báo số việc chưa xong và "Hoàn tác" trả lại hết. *Hệ quả:* nhanh; bỏ qua thanh rồi tải lại trang thì không tự lấy lại được trên màn. *Phương án khác:* bắt chọn sticky nhận việc trước khi xoá → không mất gì nhưng thêm bước mỗi lần; hoặc chỉ cho xoá sticky không còn việc chưa xong.
-- [ ] **4. Đường quay lại sau khi xoá ở đâu?** **Đề xuất:** thanh "Hoàn tác" ngay trên bảng, lùi được nhiều lần xoá, còn tới khi đóng thanh hoặc tải lại trang; dữ liệu vẫn giữ trong DB. *Hệ quả:* nhận ra xoá nhầm vào hôm sau thì không có nút lấy lại. *Phương án khác:* thêm màn "Đã xoá" có "Khôi phục" → chắc hơn, thêm khoảng nửa ngày, làm được sau mà không đổi dữ liệu.
-- [ ] **5. Việc đã xong giữ bao lâu, hiện bao nhiêu?** **Đề xuất:** giữ mãi trong DB; mỗi sticky hiện 3 việc gần nhất, bấm xem tới 20. *Hệ quả:* việc xong cũ hơn 20 không xem hay bỏ tick được trên màn. *Phương án khác:* gập hết mặc định → gọn hơn nhưng tick xong là dòng biến mất và phải re-lock thêm bốn test (AC-11, hai test AC-12, một test AC-14); hoặc tự ẩn sau 7 ngày → bảng tự gọn nhưng số dòng khó đoán.
-- [ ] **6. Thêm dấu hiệu còn việc bên dưới (AC-13) vào lát b?** **Đề xuất:** có, dạng chữ "Còn việc bên dưới", không kèm số. *Hệ quả:* thêm một AC, mất một phần chiều cao khi sticky tràn; lát a vẫn chưa có dấu hiệu. *Phương án khác:* chỉ mép mờ → nhẹ hơn nhưng dễ bỏ qua; hoặc để sau 146.
-- [ ] **7. Dán nhiều dòng có hỏi trước không?** **Đề xuất:** có, ngay dưới ô, Enter là xong. *Hệ quả:* thêm một phím; tránh dán nhầm một email thành 40 việc. *Phương án khác:* ghi luôn → nhanh hơn nhưng cần hoàn tác cả lô.
+- [x] **3. Xoá sticky còn việc thì việc đi đâu?** **Đề xuất:** đi cùng sticky, không hỏi lại, thanh báo số việc chưa xong và "Hoàn tác" trả lại hết. *Hệ quả:* nhanh; bỏ qua thanh rồi tải lại trang thì không tự lấy lại được trên màn. *Phương án khác:* bắt chọn sticky nhận việc trước khi xoá → không mất gì nhưng thêm bước mỗi lần; hoặc chỉ cho xoá sticky không còn việc chưa xong.
+- [x] **4. Đường quay lại sau khi xoá ở đâu?** **Đề xuất:** thanh "Hoàn tác" ngay trên bảng, lùi được nhiều lần xoá, còn tới khi đóng thanh hoặc tải lại trang; dữ liệu vẫn giữ trong DB. *Hệ quả:* nhận ra xoá nhầm vào hôm sau thì không có nút lấy lại. *Phương án khác:* thêm màn "Đã xoá" có "Khôi phục" → chắc hơn, thêm khoảng nửa ngày, làm được sau mà không đổi dữ liệu.
+- [x] **5. Việc đã xong giữ bao lâu, hiện bao nhiêu?** **Đề xuất:** giữ mãi trong DB; mỗi sticky hiện 3 việc gần nhất, bấm xem tới 20. *Hệ quả:* việc xong cũ hơn 20 không xem hay bỏ tick được trên màn. *Phương án khác:* gập hết mặc định → gọn hơn nhưng tick xong là dòng biến mất và phải re-lock thêm bốn test (AC-11, hai test AC-12, một test AC-14); hoặc tự ẩn sau 7 ngày → bảng tự gọn nhưng số dòng khó đoán.
+- [x] **6. Thêm dấu hiệu còn việc bên dưới (AC-13) vào lát b?** **Đề xuất:** có, dạng chữ "Còn việc bên dưới", không kèm số. *Hệ quả:* thêm một AC, mất một phần chiều cao khi sticky tràn; lát a vẫn chưa có dấu hiệu. *Phương án khác:* chỉ mép mờ → nhẹ hơn nhưng dễ bỏ qua; hoặc để sau 146.
+- [x] **7. Dán nhiều dòng có hỏi trước không?** **Đề xuất:** có, ngay dưới ô, Enter là xong. *Hệ quả:* thêm một phím; tránh dán nhầm một email thành 40 việc. *Phương án khác:* ghi luôn → nhanh hơn nhưng cần hoàn tác cả lô.
 
 ## Phản biện và rủi ro
 
@@ -451,7 +486,7 @@ Mỗi bước một commit, theo TDD.
 
 **Lát a**
 1. **Domain:** `position`, `deletedAt`; thứ tự theo `(position, id)`; quyết định xoá/khôi phục giữ mốc đầu; trùng tên bỏ qua chính nó (AC-3, 4, 15).
-2. **Infrastructure:** migration 0042, repository lọc hàng đã xoá, `position` khi thêm, 20 việc xong + `doneCount`; sửa `run-user.test.ts` (AC-15, 16).
+2. **Infrastructure:** migration 0044, repository lọc hàng đã xoá, `position` khi thêm, 20 việc xong + `doneCount`; sửa `run-user.test.ts` (AC-15, 16).
 3. **Application:** `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`; `AddTask`/`AddSticky` nhận ra thứ đã xoá (AC-10, 15).
 4. **HTTP:** bốn route, DTO mới, bảng route (AC-15).
 5. **Web, nền:** DTO, thứ tự, `task.stickyId`, lý do `task_deleted`, dải AC-9, tick 404; e2e 145 phải còn xanh.
@@ -478,3 +513,5 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b, sau khi user đồng �
 | 2 Design | 2026-12-23 | Canvas (riêng tư): https://claude.ai/artifact/HDYun3P7md1yAn4cSwsG3h, 32 khung, cả hai lát; không token mới. Orchestrator đã xem các khung chính |
 | GATE 2 | 2026-12-23 | **Chờ user:** design; tách a/b; câu hỏi mở 3–7; khay thông báo ở đáy, dải việc mồ côi trên lưới, ⋯ luôn hiện, ô sửa một dòng; câu AC-8 đổi thành "Còn {n} việc chưa lưu xong. Hãy thử lại hoặc bỏ chúng trước." |
 | Số migration | 2026-12-23 | PR #45 đã merge, chiếm 0041 và 0042. **Chờ user** cho đổi `0041-todo-task-board` thành 0043; khi đó 146 dùng 0044 và AC-16 sửa theo. Bản thử đã đổi số: unit và 103 e2e liên quan xanh |
+| Số migration | 2026-12-23 | User xác nhận chưa cài bản Todo ở máy nào và đồng ý. Đã merge `main`, Todo dùng 0043, 146 dùng 0044 |
+| GATE 2 | 2026-12-23 | User duyệt design, tách a/b và mọi đề xuất trong bảng. Kế: khoá e2e lát a |

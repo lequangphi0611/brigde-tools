@@ -11,7 +11,8 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
-| 2 | 146 sửa, xoá, sắp xếp, dán nhiều dòng | /feature | đang làm | |
+| 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | đang làm | |
+| 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | chờ (cần user: re-lock dòng 654 e2e 145) | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -27,12 +28,11 @@
 Không hẹn, chờ user gọi.
 
 ## Cần user xác nhận cuối chiến dịch
-- **Trùng số migration với PR #45** (thấy 2026-12-23): nhánh `claude/vigilant-feynman-345kar` có `0041`, `0042` khác nội dung `0041-todo-task-board.sql`; runner chỉ so số nên máy đã cài bản này sẽ bỏ qua file kia mà không báo. Chờ user: merge #45 trước, rồi nhánh này đổi số (0041 → 0043, 146 dùng 0044); không cài bản nào của nhánh này lên máy thật trước khi đổi số.
+- Migration Todo đổi 0041 → 0043 khi merge PR #45 (user đồng ý 2026-12-23, chưa máy nào cài bản cũ); 146 dùng 0044.
 - PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. Chờ user quyết: merge #46 kèm 145 hay để gom thêm story. Merge thì chạy `/whats-new gom` trước; nhánh khởi động lại từ `main` sau khi merge.
-- 145, chờ user chọn (đề xuất đưa vào 146): sticky dài thiếu dấu hiệu còn việc bên dưới.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
-- Trước K2: có làm sao lưu `app.db` định kỳ không (rollback qua bản có migration mới làm mất việc gõ tay).
+- Đề xuất kéo lên trước khi dùng thật (sau 146a), chờ user: có làm sao lưu `app.db` định kỳ không (rollback qua bản có migration mới làm mất việc gõ tay).
 - Mục 146 đọc "Để lại cho story sau" trong spec 145; phải hỏi user: link bấm được cần re-lock AC-8 của 145.
 
 ## Việc user phải làm tay
