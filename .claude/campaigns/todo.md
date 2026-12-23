@@ -16,7 +16,7 @@
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
 | 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | ✅ | b498cab |
 | 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | ✅ | d96dccb |
-| 2b-1 | Unit Worklog "không tới được (dns)" chập chờn: `http-jira-gateway.test.ts` (dòng 99, 172, 265 khu vực) gọi DNS thật, hạn 1,5 giây; CI đỏ ở `6317b24`, xanh lại khi không đổi code | /bugfix | chờ (user 2026-12-23: chạy ngay sau 146) | |
+| 2b-1 | Unit Worklog "không tới được (dns)" chập chờn: `http-jira-gateway.test.ts` (dòng 99, 172, 265 khu vực) gọi DNS thật, hạn 1,5 giây; CI đỏ ở `6317b24`, xanh lại khi không đổi code | /bugfix | đang làm (story 154, chờ e2e chạy xong) | d1780fb |
 | 2b-2 | Todo: dán nhiều dòng thì danh sách cuộn xuống cuối, tưởng thiếu việc đầu; cho thấy từ dòng đầu vừa dán. Không phá e2e 146b AC-13, AC-21 | /bugfix | chờ (user đồng ý 2026-12-23) | |
 | 2c | Sao lưu `app.db` định kỳ (chưa có số story; lấy số khi tiếp nhận) | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
