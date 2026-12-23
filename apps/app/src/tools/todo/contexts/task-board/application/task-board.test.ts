@@ -46,7 +46,7 @@ function taskId(userId: number, sticky: number, title: string): number {
 
 describe("145 AddSticky", () => {
   it("chuẩn hoá tên, ghi createdAt từ Clock, trong UnitOfWork", () => {
-    expect(sticky(MAI, "  Việc chung ", 3)).toEqual({ ok: true, sticky: { id: 1, name: "Việc chung", color: 3, createdAt: now.toISOString(), tasks: [] } });
+    expect(sticky(MAI, "  Việc chung ", 3)).toEqual({ ok: true, sticky: { id: 1, name: "Việc chung", color: 3, createdAt: now.toISOString(), position: 1, deletedAt: null, tasks: [] } });
     expect(runs).toBe(1);
   });
 
@@ -83,7 +83,7 @@ describe("145 AddTask", () => {
   it("thêm việc vào sticky của mình", () => {
     const s = stickyId(MAI, "S");
     const k = key();
-    expect(task(MAI, s, " Họp ", k)).toEqual({ ok: true, task: { id: 1, stickyId: s, title: "Họp", clientKey: k, createdAt: now.toISOString(), doneAt: null } });
+    expect(task(MAI, s, " Họp ", k)).toEqual({ ok: true, task: { id: 1, stickyId: s, title: "Họp", clientKey: k, createdAt: now.toISOString(), doneAt: null, position: 1, deletedAt: null } });
   });
 
   it("sticky của người khác hay không tồn tại → sticky_not_found, không ghi (AC-15)", () => {

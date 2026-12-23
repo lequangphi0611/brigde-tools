@@ -10,8 +10,8 @@ const STICKY_COLUMNS = "id, name, color, created_at";
 const TASK_COLUMNS = "id, sticky_id, title, client_key, created_at, done_at";
 
 // `color` đã qua domain lúc ghi.
-const stickyOf = (row: StickyRow): Sticky => ({ id: row.id, name: row.name, color: row.color as StickyColor, createdAt: row.created_at });
-const taskOf = (row: TaskRow): TodoTask => ({ id: row.id, stickyId: row.sticky_id, title: row.title, clientKey: row.client_key, createdAt: row.created_at, doneAt: row.done_at });
+const stickyOf = (row: StickyRow): Sticky => ({ id: row.id, name: row.name, color: row.color as StickyColor, createdAt: row.created_at, position: row.id, deletedAt: null });
+const taskOf = (row: TaskRow): TodoTask => ({ id: row.id, stickyId: row.sticky_id, title: row.title, clientKey: row.client_key, createdAt: row.created_at, doneAt: row.done_at, position: row.id, deletedAt: null });
 
 /** Bảng `todo_sticky`, `todo_task` (migration 0043). Mọi câu lệnh lọc theo `user_id`. */
 export class SqliteTaskBoardRepository implements TaskBoardRepository {

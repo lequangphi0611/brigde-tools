@@ -28,6 +28,13 @@ describe("145 tên sticky", () => {
     expect(stickyNameTaken("Việc riêng", existing)).toBe(false);
   });
 
+  it("146 AC-3: trùng tên bỏ qua chính sticky đang sửa", () => {
+    const existing = [{ id: 1, name: "Việc chung" }, { id: 2, name: "Dự án" }];
+    expect(stickyNameTaken("việc Chung", existing, 1)).toBe(false);
+    expect(stickyNameTaken(" dự ÁN ", existing, 1)).toBe(true);
+    expect(stickyNameTaken("việc Chung", existing)).toBe(true);
+  });
+
   it("tối đa 20 sticky", () => {
     expect(MAX_STICKIES).toBe(20);
     expect(stickyLimitReached(19)).toBe(false);

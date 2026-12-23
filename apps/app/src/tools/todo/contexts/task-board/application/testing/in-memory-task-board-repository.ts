@@ -21,7 +21,8 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     return found ? stickyOf(found) : null;
   }
   createSticky(userId: number, sticky: Parameters<TaskBoardRepository["createSticky"]>[1]): Sticky {
-    const row = { ...sticky, userId, id: this.stickies.length + 1 };
+    const id = this.stickies.length + 1;
+    const row = { ...sticky, userId, id, position: id, deletedAt: null };
     this.stickies.push(row);
     return stickyOf(row);
   }
@@ -41,7 +42,8 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     return this.listTasksOfSticky(userId, stickyId).filter((t) => t.doneAt === null).length;
   }
   createTask(userId: number, stickyId: number, task: Parameters<TaskBoardRepository["createTask"]>[2]): TodoTask {
-    const row = { ...task, userId, stickyId, id: this.tasks.length + 1, doneAt: null };
+    const id = this.tasks.length + 1;
+    const row = { ...task, userId, stickyId, id, doneAt: null, position: id, deletedAt: null };
     this.tasks.push(row);
     return taskOf(row);
   }
@@ -53,5 +55,5 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
   }
 }
 
-const stickyOf = ({ id, name, color, createdAt }: Sticky): Sticky => ({ id, name, color, createdAt });
-const taskOf = ({ id, stickyId, title, clientKey, createdAt, doneAt }: TodoTask): TodoTask => ({ id, stickyId, title, clientKey, createdAt, doneAt });
+const stickyOf = ({ id, name, color, createdAt, position, deletedAt }: Sticky): Sticky => ({ id, name, color, createdAt, position, deletedAt });
+const taskOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position, deletedAt }: TodoTask): TodoTask => ({ id, stickyId, title, clientKey, createdAt, doneAt, position, deletedAt });

@@ -1,4 +1,5 @@
 import { normalizeName } from "./name-text.ts";
+import { byPosition } from "./position.ts";
 
 export const MAX_TASK_TITLE_LENGTH = 200;
 /** Số việc CHƯA xong tối đa mỗi sticky; việc đã xong không tính. */
@@ -12,6 +13,10 @@ export interface TodoTask {
   readonly clientKey: string;
   readonly createdAt: string;
   readonly doneAt: string | null;
+  /** Chỗ đứng trong sticky (146), xếp theo `(position, id)`. */
+  readonly position: number;
+  /** Lúc xoá (ISO UTC), còn trên bảng = `null` (146). */
+  readonly deletedAt: string | null;
 }
 
 export function parseTaskTitle(raw: string): { readonly ok: true; readonly title: string } | { readonly ok: false } {
@@ -27,11 +32,11 @@ export function doneDecision(current: string | null, done: boolean, now: string)
   return { changed: current !== null, doneAt: null };
 }
 
-/** Thứ tự trong một sticky: việc chưa xong theo thứ tự tạo (`id`), rồi việc đã xong, xong gần nhất trước (bằng giờ thì `id` lớn trước). */
+/** Thứ tự trong một sticky: việc chưa xong theo `(position, id)`, rồi việc đã xong, xong gần nhất trước (bằng giờ thì `id` lớn trước). */
 export function orderTasks(tasks: readonly TodoTask[]): TodoTask[] {
   return [...tasks].sort((a, b) => {
     if (a.doneAt === null || b.doneAt === null) {
-      if (a.doneAt === null && b.doneAt === null) return a.id - b.id;
+      if (a.doneAt === null && b.doneAt === null) return byPosition(a, b);
       return a.doneAt === null ? -1 : 1;
     }
     return b.doneAt.localeCompare(a.doneAt) || b.id - a.id;

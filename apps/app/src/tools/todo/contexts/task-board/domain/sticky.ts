@@ -13,6 +13,10 @@ export interface Sticky {
   readonly name: string;
   readonly color: StickyColor;
   readonly createdAt: string;
+  /** Chỗ đứng trong bảng (146), xếp theo `(position, id)`. */
+  readonly position: number;
+  /** Lúc xoá (ISO UTC), còn trên bảng = `null` (146). */
+  readonly deletedAt: string | null;
 }
 
 export function parseStickyName(raw: string): { readonly ok: true; readonly name: string } | { readonly ok: false } {
@@ -26,10 +30,10 @@ export function parseStickyColor(raw: number): { readonly ok: true; readonly col
 
 const nameKey = (name: string): string => name.normalize("NFC").trim().toLowerCase();
 
-/** Tên trùng một sticky đã có của cùng người, không phân biệt hoa thường. */
-export function stickyNameTaken(name: string, existing: ReadonlyArray<{ readonly name: string }>): boolean {
+/** Tên trùng một sticky đã có của cùng người, không phân biệt hoa thường. `selfId`: sticky đang sửa (146), không tính chính nó. */
+export function stickyNameTaken(name: string, existing: ReadonlyArray<{ readonly id?: number; readonly name: string }>, selfId?: number): boolean {
   const key = nameKey(name);
-  return existing.some((s) => nameKey(s.name) === key);
+  return existing.some((s) => (selfId === undefined || s.id !== selfId) && nameKey(s.name) === key);
 }
 
 export const stickyLimitReached = (count: number): boolean => count >= MAX_STICKIES;

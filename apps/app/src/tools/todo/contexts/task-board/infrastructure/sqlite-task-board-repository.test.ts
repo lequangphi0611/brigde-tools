@@ -28,9 +28,9 @@ const newSticky = (userId: number, key: string, name = "S") => repository.create
 describe("145 SqliteTaskBoardRepository", () => {
   it("tạo và đọc lại sticky, việc", () => {
     const sticky = newSticky(MAI, KEY(1), "Việc chung");
-    expect(sticky).toEqual({ id: 1, name: "Việc chung", color: 2, createdAt: AT });
+    expect(sticky).toEqual({ id: 1, name: "Việc chung", color: 2, createdAt: AT, position: 1, deletedAt: null });
     const task = repository.createTask(MAI, sticky.id, { title: "<b>日本語</b>", clientKey: KEY(2), createdAt: AT });
-    expect(task).toEqual({ id: 1, stickyId: 1, title: "<b>日本語</b>", clientKey: KEY(2), createdAt: AT, doneAt: null });
+    expect(task).toEqual({ id: 1, stickyId: 1, title: "<b>日本語</b>", clientKey: KEY(2), createdAt: AT, doneAt: null, position: 1, deletedAt: null });
     expect(repository.listStickies(MAI)).toEqual([sticky]);
     expect(repository.findSticky(MAI, sticky.id)).toEqual(sticky);
     expect(repository.findStickyByClientKey(MAI, KEY(1))).toEqual(sticky);

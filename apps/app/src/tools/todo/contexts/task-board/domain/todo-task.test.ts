@@ -43,10 +43,14 @@ describe("145 doneDecision (AC-18)", () => {
 });
 
 describe("145 thứ tự việc", () => {
-  const task = (id: number, doneAt: string | null): TodoTask => ({ id, stickyId: 1, title: `v${id}`, clientKey: "k", createdAt: "2026-12-22T00:00:00.000Z", doneAt });
+  const task = (id: number, doneAt: string | null, position = id): TodoTask => ({ id, stickyId: 1, title: `v${id}`, clientKey: "k", createdAt: "2026-12-22T00:00:00.000Z", doneAt, position, deletedAt: null });
 
-  it("chưa xong theo thứ tự tạo, đã xong đứng cuối, xong gần nhất trước", () => {
+  it("chưa xong theo (position, id), đã xong đứng cuối, xong gần nhất trước", () => {
     const tasks = [task(5, "2026-12-22T01:00:00.000Z"), task(4, null), task(1, "2026-12-22T02:00:00.000Z"), task(2, null), task(6, "2026-12-22T01:00:00.000Z")];
     expect(orderTasks(tasks).map((t) => t.id)).toEqual([2, 4, 1, 6, 5]);
+  });
+
+  it("146: việc chưa xong theo position, bằng position thì id nhỏ trước", () => {
+    expect(orderTasks([task(1, null, 3), task(3, null, 1), task(2, null, 1)]).map((t) => t.id)).toEqual([2, 3, 1]);
   });
 });
