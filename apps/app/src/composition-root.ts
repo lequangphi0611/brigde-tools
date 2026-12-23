@@ -15,6 +15,8 @@ import {
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
 import { HttpSlackGateway } from "./tools/slack-catchup/contexts/catchup/infrastructure/slack-http/http-slack-gateway.ts";
 import type { SlackGateway } from "./tools/slack-catchup/shared/ports/slack-gateway.port.ts";
+import type { CatchupAi, CatchupAiFailureReason, CatchupCredentialReason } from "./tools/slack-catchup/contexts/catchup/application/catchup-ai.port.ts";
+import { gatewayLockVerdict } from "./tools/slack-catchup/contexts/catchup/domain/gateway-lock.ts";
 import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
@@ -1805,6 +1807,68 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
 /** Adapter Slack thật (145, ADR-0061): chỉ đọc, `fetch` của Node tới host API cố định. Hôm nay chỉ lệnh `slack-check` dùng. */
 export function buildRealSlackGateway(): SlackGateway {
   return new HttpSlackGateway();
+}
+
+/** Hạn một lần gọi AI của Slack Catchup (146): một phần tối đa `DEFAULT_CHUNK_CHARS` ký tự tin nhắn. */
+export const CATCHUP_AI_TIMEOUT_MS = 180_000;
+/** Tuỳ chọn provider `anthropic-api` của Slack Catchup (146, ADR-0062): trần output mặc định của provider (16.384 token). */
+export const CATCHUP_AI_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: CATCHUP_AI_TIMEOUT_MS, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS };
+
+/** Credential mà adapter AI của Slack Catchup dùng: của app (147, lệnh chấm thử) hoặc theo người dùng (151). Đọc lại mỗi lần gọi. */
+export type CatchupCredential = { readonly ok: true; readonly credential: ResolvedAiCredential } | { readonly ok: false; readonly reason: CatchupCredentialReason };
+
+export interface CatchupAiWiring {
+  credential: () => CatchupCredential;
+  /** Dấu vân gateway admin đã xác nhận (148 lưu; 147 nhận từ người chạy lệnh); `null` = chưa xác nhận. Đọc lại mỗi lần gọi. */
+  confirmedGateway: () => string | null;
+  provider: AiProvider;
+  timeoutMs?: number;
+}
+
+/**
+ * Adapter `CatchupAi` (146, ADR-0062): mỗi lần gọi giải credential, so dấu vân base URL của CHÍNH credential đó với dấu vân đã xác nhận
+ * (`gatewayLockVerdict`), lệch hay chưa xác nhận thì trả lý do và không gọi provider; khớp thì một lần `provider.call` bằng đúng
+ * credential đó. Không đường dự phòng, không retry, không log: token và nội dung chỉ đi vào provider.
+ */
+export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
+  return {
+    call: async (request, options) => {
+      const r = w.credential();
+      if (!r.ok) return { ok: false, reason: r.reason };
+      const { token, baseUrl, model, authHeader } = r.credential;
+      const lock = gatewayLockVerdict(w.confirmedGateway(), baseUrlFingerprint(baseUrl));
+      if (!lock.ok) return { ok: false, reason: lock.reason };
+      try {
+        const result = await w.provider.call(
+          { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs: w.timeoutMs ?? CATCHUP_AI_TIMEOUT_MS, credential: { token, baseUrl, model, authHeader } },
+          options.signal ? { signal: options.signal } : {},
+        );
+        return { ok: true, output: result.output, model: result.model };
+      } catch (error) {
+        return { ok: false, reason: catchupAiReasonOf(error) };
+      }
+    },
+  };
+}
+
+function catchupAiReasonOf(error: unknown): CatchupAiFailureReason {
+  if (!(error instanceof AiCallFailure)) return "failed";
+  switch (error.reason) {
+    case "process_failed":
+    case "credential_unsupported":
+      return "failed";
+    default:
+      return error.reason;
+  }
+}
+
+/**
+ * AI thật của Slack Catchup (146, ADR-0062): luôn `AnthropicApiProvider` qua gateway đã cấu hình, không có nhánh `claude` CLI hay
+ * provider nào khác. `createProvider` chỉ cho test (`fetch` giả).
+ */
+export function buildRealCatchupAi(w: Omit<CatchupAiWiring, "provider" | "timeoutMs"> & { createProvider?: (options: AnthropicApiProviderOptions) => AiProvider }): CatchupAi {
+  const provider = (w.createProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(CATCHUP_AI_PROVIDER_OPTIONS);
+  return catchupAiOf({ credential: w.credential, confirmedGateway: w.confirmedGateway, provider });
 }
 
 /** Adapter GitHub thật (`gh api graphql`, ADR-0010). Cùng một đường lắp cho `github-check` và nhánh thật của server. */

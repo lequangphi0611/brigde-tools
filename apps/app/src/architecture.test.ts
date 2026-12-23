@@ -801,4 +801,30 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)",
     const methods = [...body.matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
     expect(methods).toEqual(["probe", "authTest", "listMyChannels", "history", "replies"]);
   });
+
+  const AI_PORT = `${TOOL}/contexts/catchup/application/catchup-ai.port.ts`;
+
+  it("L19 (146) CatchupAi chỉ khai báo ở application của catchup; lớp cài nó (không phải test) chỉ là ScriptedCatchupAi; adapter thật là catchupAiOf ở composition-root.ts", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+CatchupAi\b|type\s+CatchupAi\s*=|class\s+CatchupAi\b)/.test(read(p)));
+    expect(declared).toEqual([AI_PORT]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bCatchupAi\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/test-harness/scripted-catchup-ai.ts: ScriptedCatchupAi`]);
+    expect(read("composition-root.ts")).toMatch(/export function catchupAiOf\(/);
+  });
+
+  it("L19 (146, ADR-0062) không có đường từ Slack Catchup sang claude CLI: tool không nhắc ClaudeCliProvider, runClaudeCli, child_process; adapter AI thật chỉ dựng AnthropicApiProvider", () => {
+    const bad = files.filter((p) => /ClaudeCliProvider|runClaudeCli|claude-cli|child_process|\bspawn\(/.test(read(p)));
+    expect(bad).toEqual([]);
+    const root = read("composition-root.ts");
+    const start = root.indexOf("export function catchupAiOf(");
+    const end = root.indexOf("/** Adapter GitHub thật", start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const block = root.slice(start, end);
+    expect(block).not.toMatch(/ClaudeCliProvider|runClaudeCli|FakeAiProvider|createApiProvider|translationEngine/);
+    expect([...block.matchAll(/new\s+(\w+Provider)\s*\(/g)].map((m) => m[1])).toEqual(["AnthropicApiProvider"]);
+  });
 });
