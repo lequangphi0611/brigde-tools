@@ -446,3 +446,4 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | Test 092 chập chờn | 2026-12-23 | AC-9 "Banner tới giờ" đỏ 2/64 lần trên bản có Todo, 0/62 trên bản trước. **Không do 145:** trên `2ecfe32`, làm trễ `GET …/reminder` 400ms ngay trước khi ngắt luồng đẩy thì đỏ 2/2 đúng lỗi. Test tua đồng hồ 70 giây khi lần tải lại do mất kết nối còn đang bay, nên nó quá hạn 10 giây và lần sau tới sau 30 giây, dài hơn hạn chờ 20 giây. Chưa sửa (spec đã khoá), đề xuất `/bugfix` |
 | Đóng story | 2026-12-23 | Ảnh màn thật đã gửi user. 13 token đã thêm vào Design System artifact. Còn việc tay: thử Unikey/EVKey trên Windows |
 | CI sau đóng | 2026-12-23 | Bộ e2e trên CI bắt được lỗi thật mà máy phiên không lộ (font hẹp hơn): nhãn "chưa lưu" ép tên sticky xuống dòng, đẩy ô ghi 24px (AC-5, ba test). Sửa: nhãn xếp trên số việc, giữ sẵn chỗ. Đo 3 font × 7 bề ngang × 3 độ dài tên: 0/63 lệch |
+| CI | 2026-12-23 | PR #46 xanh đủ ở 4f1eb37 (checks, 3 nhánh e2e, verify) |

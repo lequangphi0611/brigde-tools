@@ -10,7 +10,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 1a09b6a |
+| 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
 | 2 | 146 sửa, xoá, sắp xếp, dán nhiều dòng | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
@@ -27,6 +27,8 @@
 Không hẹn, chờ user gọi.
 
 ## Cần user xác nhận cuối chiến dịch
+- PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. Chờ user quyết: merge #46 kèm 145 hay để gom thêm story. Merge thì chạy `/whats-new gom` trước; nhánh khởi động lại từ `main` sau khi merge.
+- 145, chờ user chọn (đề xuất đưa vào 146): sticky dài thiếu dấu hiệu còn việc bên dưới.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
 - Trước K2: có làm sao lưu `app.db` định kỳ không (rollback qua bản có migration mới làm mất việc gõ tay).
