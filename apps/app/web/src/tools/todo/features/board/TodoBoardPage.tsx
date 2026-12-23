@@ -4,9 +4,9 @@ import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import type { StickyDto } from "./api.ts";
+import type { BoardDto } from "./api.ts";
 import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { quickAddQueue, tickQueue } from "./board-stores.ts";
+import { quickAddQueue, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import { useRestoredFocus } from "./use-restored-focus.ts";
@@ -15,7 +15,22 @@ import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
+import { withPlacedToday, withTodayChoice } from "./today-logic.ts";
 import { useBoard } from "./use-board.ts";
+
+/** Bảng như sẽ thấy khi lệnh đang gửi thành công. */
+function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
+  switch (command.kind) {
+    case "sticky":
+      return withPlacedSticky(board, command);
+    case "task":
+      return command.move ? board : withPlacedTask(board, command);
+    case "today-item":
+      return withTodayChoice(board, command);
+    case "today-place":
+      return withPlacedToday(board, command);
+  }
+}
 
 /** Trang `/todo` (145): các sticky của người đang đăng nhập, ghi nhanh và tick tại chỗ. */
 export function TodoBoardPage() {
@@ -48,11 +63,8 @@ export function TodoBoardPage() {
 
   // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ. Chuyển sang sticky khác thì chờ server.
   const placing = arrange.pending;
-  const shown = ((): readonly StickyDto[] | null => {
-    if (value.state !== "ok" || placing === null) return stickies;
-    if (placing.kind === "sticky") return withPlacedSticky(value.data, placing).stickies;
-    return placing.move ? stickies : withPlacedTask(value.data, placing).stickies;
-  })();
+  const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
+  const shown = shownBoard?.stickies ?? null;
   const order = (shown ?? []).map((s) => s.id);
   const full = stickies !== null && stickies.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];

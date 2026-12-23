@@ -6,6 +6,7 @@ import { withNewTask, withoutTask, withTask, type StickyPlacement, type TaskPlac
 import { todoCopy } from "./copy.ts";
 import { createDockStore } from "./dock-store.ts";
 import { createStore } from "./store.ts";
+import type { TodayChoice, TodayPlacement } from "./today-logic.ts";
 import { createQuickAddQueue } from "./quick-add-sender.ts";
 import { createTickQueue } from "./tick-sender.ts";
 
@@ -29,8 +30,12 @@ export const reloadBoard = (): void => void client?.invalidateQueries({ queryKey
 
 export const dockStore = createDockStore();
 
-/** `move`: việc sang sticky khác, chờ server rồi mới đổi màn. */
-export type ArrangeCommand = (TaskPlacement & { readonly kind: "task"; readonly move: boolean }) | (StickyPlacement & { readonly kind: "sticky" });
+/** `move`: việc sang sticky khác, chờ server rồi mới đổi màn. Lệnh Hôm nay (147) đi chung hàng này. */
+export type ArrangeCommand =
+  | (TaskPlacement & { readonly kind: "task"; readonly move: boolean })
+  | (StickyPlacement & { readonly kind: "sticky" })
+  | (TodayChoice & { readonly kind: "today-item" })
+  | (TodayPlacement & { readonly kind: "today-place" });
 
 export interface ArrangeState {
   /** Lệnh sắp xếp hay chuyển đang gửi: mỗi lúc một lệnh, không có hàng lệnh. */

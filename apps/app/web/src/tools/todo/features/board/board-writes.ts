@@ -1,9 +1,10 @@
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
-import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskDeleted, putTaskPlace, type BoardDto, type WriteResult } from "./api.ts";
+import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type WriteResult } from "./api.ts";
 import { isPlaced, isStickyPlaced, withoutSticky, withoutTask, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted } from "./dock-store.ts";
+import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
 
 /**
  * Các lệnh sửa, xoá, hoàn tác của bảng việc (146). Không hiện gì trước khi server trả lời; xong thì vá cache rồi tải lại. Đổi người giữa chừng thì bỏ
@@ -178,6 +179,8 @@ async function place(
     readonly send: () => Promise<WriteResult<unknown>>;
     readonly apply: (board: BoardDto) => BoardDto;
     readonly placed: (board: BoardDto) => boolean;
+    /** Lý do đọc ra từ chính bảng đọc lại (đã sang ngày khác); `""` = không có. */
+    readonly stale?: (board: BoardDto) => string;
     /** Báo lý do theo mã trả lời (`""` = lỗi không rõ). */
     readonly refused: (code: string) => Promise<void>;
   },
@@ -189,16 +192,18 @@ async function place(
   const res = await io.send();
   if (changed()) return false;
   let done = res.kind === "ok";
+  let code = res.kind === "http" ? res.code : "";
   if (done) await patchCached(io.apply);
   if (res.kind === "unclear") {
     const board = await reread();
     if (changed()) return false;
-    if (board !== null && io.placed(board)) {
+    if (board !== null) code = io.stale?.(board) ?? "";
+    if (board !== null && code === "" && io.placed(board)) {
       done = true;
       await patchCached(io.apply);
     }
   }
-  if (!done) await io.refused(res.kind === "http" ? res.code : "");
+  if (!done) await io.refused(code);
   // Vá cache và báo lý do đều có chờ: đổi người trong lúc đó thì không ghi gì vào store của người mới.
   if (changed()) return false;
   arrangeStore.set(done ? { pending: null, announcement } : IDLE_ARRANGE);
@@ -259,6 +264,45 @@ export async function reorderSticky(command: StickyPlacement, announcement: stri
         dockStore.report(todoCopy.stickyGone);
         await patchCached((board) => withoutSticky(board, stickyId));
       } else dockStore.report(code === "place_changed" ? todoCopy.placeChanged : todoCopy.arrangeFailed);
+    },
+  });
+}
+
+const staleDay = (day: string) => (board: BoardDto): string => (board.today.day === day ? "" : "day_changed");
+
+function todayRefused(code: string): void {
+  if (code === "day_changed") dockStore.report(todoCopy.newDay);
+  else if (code === "today_limit") dockStore.report(todoCopy.todayLimit);
+  else if (code === "today_item_not_found" || code === "place_changed") dockStore.report(todoCopy.placeChanged);
+  else dockStore.report(todoCopy.todayFailed);
+}
+
+/** Đưa vào hoặc bỏ khỏi Hôm nay (147): dải đổi ngay, lỗi thì về như cũ. `false` = chưa làm được (hoặc đang có lệnh khác). */
+export function chooseForToday({ day, taskId, chosen }: TodayChoice, announcement = ""): Promise<boolean> {
+  const command = { day, taskId, chosen };
+  return place({ ...command, kind: "today-item" }, announcement, {
+    send: () => putTodayItem({ day, item: { kind: "task", id: taskId }, chosen }),
+    apply: (board) => withTodayChoice(board, command),
+    placed: (board) => isTodayChosen(board, command),
+    stale: staleDay(day),
+    async refused(code) {
+      if (code !== "task_not_found") return todayRefused(code);
+      await taskGone(taskId);
+      tickQueue.forget(taskId);
+    },
+  });
+}
+
+/** "Lên", "Xuống" trong dải (147). */
+export function placeTodayItem({ day, taskId, beforeId }: TodayPlacement, announcement: string): Promise<boolean> {
+  const command = { day, taskId, beforeId };
+  return place({ ...command, kind: "today-place" }, announcement, {
+    send: () => putTodayPlace({ day, item: { kind: "task", id: taskId }, before: beforeId === null ? null : { kind: "task", id: beforeId } }),
+    apply: (board) => withPlacedToday(board, command),
+    placed: (board) => isTodayPlaced(board, command),
+    stale: staleDay(day),
+    async refused(code) {
+      todayRefused(code);
     },
   });
 }

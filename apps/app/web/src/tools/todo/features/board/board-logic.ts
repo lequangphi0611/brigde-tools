@@ -59,7 +59,7 @@ function orderTasks(tasks: readonly TaskDto[]): TaskDto[] {
 }
 
 export function withSticky(board: BoardDto, sticky: StickyDto): BoardDto {
-  return { stickies: [...board.stickies.filter((s) => s.id !== sticky.id), sticky].sort(byPosition) };
+  return { ...board, stickies: [...board.stickies.filter((s) => s.id !== sticky.id), sticky].sort(byPosition) };
 }
 
 const isDone = (task: TaskDto): number => (task.doneAt === null ? 0 : 1);
@@ -71,6 +71,7 @@ const isDone = (task: TaskDto): number => (task.doneAt === null ? 0 : 1);
 export function withNewTask(board: BoardDto, task: TaskDto): BoardDto {
   if (board.stickies.some((s) => s.tasks.some((t) => t.id === task.id))) return board;
   return {
+    ...board,
     stickies: board.stickies.map((s) =>
       s.id === task.stickyId ? { ...s, doneCount: s.doneCount + isDone(task), tasks: orderTasks([...s.tasks, task]) } : s,
     ),
@@ -80,6 +81,7 @@ export function withNewTask(board: BoardDto, task: TaskDto): BoardDto {
 /** Vá trạng thái xong từ câu trả lời tick. Chỉ `doneAt`: tên, vị trí, sticky trong câu trả lời có thể cũ hơn bảng đang có. */
 export function withTask(board: BoardDto, task: TaskDto): BoardDto {
   return {
+    ...board,
     stickies: board.stickies.map((s) => {
       const old = s.tasks.find((t) => t.id === task.id);
       if (old === undefined) return s;
@@ -90,16 +92,17 @@ export function withTask(board: BoardDto, task: TaskDto): BoardDto {
 
 /** Chỉ vá tên việc: câu trả lời sửa tên có thể mang `doneAt` cũ hơn bảng đang có. */
 export function withTitle(board: BoardDto, taskId: number, title: string): BoardDto {
-  return { stickies: board.stickies.map((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, title } : t)) })) };
+  return { ...board, stickies: board.stickies.map((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, title } : t)) })) };
 }
 
 /** Chỉ vá tên và màu: danh sách việc trong câu trả lời sửa sticky có thể cũ hơn bảng đang có. */
 export function withStickyEdit(board: BoardDto, stickyId: number, name: string, color: number): BoardDto {
-  return { stickies: board.stickies.map((s) => (s.id === stickyId ? { ...s, name, color } : s)) };
+  return { ...board, stickies: board.stickies.map((s) => (s.id === stickyId ? { ...s, name, color } : s)) };
 }
 
 export function withoutTask(board: BoardDto, taskId: number): BoardDto {
   return {
+    ...board,
     stickies: board.stickies.map((s) => {
       const old = s.tasks.find((t) => t.id === taskId);
       return old === undefined ? s : { ...s, doneCount: s.doneCount - isDone(old), tasks: s.tasks.filter((t) => t !== old) };
@@ -108,7 +111,7 @@ export function withoutTask(board: BoardDto, taskId: number): BoardDto {
 }
 
 export function withoutSticky(board: BoardDto, stickyId: number): BoardDto {
-  return { stickies: board.stickies.filter((s) => s.id !== stickyId) };
+  return { ...board, stickies: board.stickies.filter((s) => s.id !== stickyId) };
 }
 
 /** Dòng nhận focus sau khi xoá `deletedKey`: dòng kế có ⋯, không có thì dòng trước; `null` = về ô ghi nhanh. */
@@ -141,6 +144,7 @@ export function withPlacedTask(board: BoardDto, { taskId, stickyId, beforeId }: 
   const tasks = orderTasks([...shifted, { ...task, stickyId, position }]);
   const movedIn = !target.tasks.some((t) => t.id === taskId);
   return {
+    ...board,
     stickies: board.stickies.map((s) => {
       if (s.id === stickyId) return { ...s, tasks, doneCount: s.doneCount + (movedIn ? isDone(task) : 0) };
       if (!s.tasks.some((t) => t.id === taskId)) return s;
@@ -171,7 +175,7 @@ export function withPlacedSticky(board: BoardDto, { stickyId, beforeId }: Sticky
   if (sticky === undefined || (beforeId !== null && anchor === undefined)) return board;
   const position = anchor === undefined ? Math.max(0, ...rest.map((s) => s.position)) + 1 : anchor.position;
   const shifted = anchor === undefined ? rest : rest.map((s) => (s.position >= position ? { ...s, position: s.position + 1 } : s));
-  return { stickies: [...shifted, { ...sticky, position }].sort(byPosition) };
+  return { ...board, stickies: [...shifted, { ...sticky, position }].sort(byPosition) };
 }
 
 export function isStickyPlaced(board: BoardDto, { stickyId, beforeId }: StickyPlacement): boolean {
@@ -224,6 +228,8 @@ export const menuKeys = {
   /** Kèm sticky: việc vừa chuyển đi không mang theo hàng nút đang mở. */
   task: (stickyId: number, clientKey: string): string => `task:${stickyId}:${clientKey}`,
   sticky: (stickyId: number): string => `sticky:${stickyId}`,
+  /** Kèm ngày: sang ngày mới thì hàng nút của dải cũ không tự mở lại. */
+  today: (day: string, taskId: number): string => `today:${day}:${taskId}`,
 };
 
 export interface TaskRowView {

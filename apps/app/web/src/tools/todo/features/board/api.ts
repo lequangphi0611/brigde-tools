@@ -21,8 +21,26 @@ export interface StickyDto {
   readonly tasks: readonly TaskDto[];
 }
 
+/** Tham chiếu tới một thứ trong Hôm nay (147); tên và trạng thái lấy từ `stickies`. */
+export interface TodayRefDto {
+  readonly kind: "task";
+  readonly id: number;
+}
+
+export interface TodayListDto {
+  /** `YYYY-MM-DD` giờ VN, theo đồng hồ của server. */
+  readonly day: string;
+  readonly items: readonly TodayRefDto[];
+}
+
+export interface TodayDto extends TodayListDto {
+  /** Ngày gần nhất trước đó có chọn việc. */
+  readonly previous: TodayListDto | null;
+}
+
 export interface BoardDto {
   readonly stickies: readonly StickyDto[];
+  readonly today: TodayDto;
 }
 
 export const todoBoardQueryKey = ["todo", "board"] as const;
@@ -30,7 +48,7 @@ export const todoBoardQueryKey = ["todo", "board"] as const;
 export const fetchBoard = (signal: AbortSignal): Promise<FetchResult<BoardDto>> =>
   getJson("/api/todo/board", signal, (json) => {
     const board = json as BoardDto;
-    if (!Array.isArray(board.stickies)) throw new Error("bad board");
+    if (!Array.isArray(board.stickies) || !Array.isArray(board.today?.items)) throw new Error("bad board");
     return board;
   });
 
@@ -91,3 +109,11 @@ export const putStickyPlace = (stickyId: number, beforeId: number | null): Promi
 
 export const patchSticky = (stickyId: number, body: { readonly name: string; readonly color: number }): Promise<WriteResult<StickyDto>> =>
   write("PATCH", `/api/todo/stickies/${stickyId}`, body);
+
+/** Đưa vào hoặc bỏ khỏi Hôm nay của ngày `day` (147). */
+export const putTodayItem = (body: { readonly day: string; readonly item: TodayRefDto; readonly chosen: boolean }): Promise<WriteResult<unknown>> =>
+  write("PUT", "/api/todo/today/item", body);
+
+/** Đặt chỗ trong Hôm nay (147): ngay trước `before`, `null` = cuối. */
+export const putTodayPlace = (body: { readonly day: string; readonly item: TodayRefDto; readonly before: TodayRefDto | null }): Promise<WriteResult<unknown>> =>
+  write("PUT", "/api/todo/today/place", body);

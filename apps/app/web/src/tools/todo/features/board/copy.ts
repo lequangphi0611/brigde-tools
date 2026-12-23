@@ -88,6 +88,11 @@ export const todoCopy = {
   loadFailedTitle: "Không tải được bảng việc",
   loadFailedBody: "Có thể do mất mạng hoặc Bridge Tools đang tắt. Hãy thử lại sau ít phút.",
   refreshFailed: "Chưa cập nhật được bảng, sẽ tự thử lại.",
+  yesterdayLeft: (n: number): string => `Hôm qua còn ${n} việc chưa xong`,
+  dayLeft: (day: string, n: number): string => `${day} còn ${n} việc chưa xong`,
+  newDay: "Đã sang ngày mới. Hãy chọn lại.",
+  todayFailed: "Chưa cập nhật được Hôm nay. Hãy thử lại.",
+  todayLimit: "Hôm nay đã có 20 việc. Bỏ bớt rồi thêm.",
 } as const;
 
 /** Lý do ở dòng "Chưa lưu". */

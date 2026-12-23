@@ -1,0 +1,113 @@
+import type { BoardDto, StickyDto, TaskDto, TodayRefDto } from "./api.ts";
+import { todoCopy } from "./copy.ts";
+
+/** Luật của dải "Hôm nay" (147). Thuần: mọi thứ suy ra từ bảng và các lần tick chưa trả lời, không giữ trạng thái riêng. */
+
+/** Số việc chưa xong nên giữ; quá thì dải nhắc. */
+const REMINDER_ABOVE = 3;
+/** Dải đủ chừng này mục (kể cả đã xong) thì danh sách việc hôm trước ẩn. */
+const PREVIOUS_HIDES_AT = 3;
+
+const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"] as const;
+
+/** Mốc UTC của chuỗi ngày server: thứ và ngày không phụ thuộc múi giờ trình duyệt. */
+const utcOf = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+
+/** "Thứ Ba 01/12". */
+export function dayLabel(day: string): string {
+  const [, month, date] = day.split("-");
+  return `${WEEKDAYS[new Date(utcOf(day)).getUTCDay()]!} ${date}/${month}`;
+}
+
+export function previousTitle(today: string, previous: string, count: number): string {
+  const yesterday = utcOf(today) - utcOf(previous) === 24 * 60 * 60 * 1000;
+  return yesterday ? todoCopy.yesterdayLeft(count) : todoCopy.dayLeft(dayLabel(previous), count);
+}
+
+export interface TodayRowView {
+  readonly taskId: number;
+  readonly stickyId: number;
+  readonly title: string;
+  readonly stickyName: string;
+  readonly color: number;
+  readonly done: boolean;
+  /** Số thứ tự trong các việc chưa xong; `null` = đã xong. */
+  readonly rank: number | null;
+}
+
+export interface TodayView {
+  readonly day: string;
+  /** Việc chưa xong theo thứ tự đã lưu, rồi việc đã xong. */
+  readonly items: readonly TodayRowView[];
+  /** Số việc chưa xong khi quá ba; `null` = không nhắc. */
+  readonly reminder: number | null;
+  /** Việc hôm trước còn chọn lại được; `null` = không vẽ. */
+  readonly previous: { readonly day: string; readonly rows: readonly TodayRowView[] } | null;
+}
+
+export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>): TodayView {
+  const tasks = new Map<number, { readonly task: TaskDto; readonly sticky: StickyDto }>(
+    board.stickies.flatMap((sticky) => sticky.tasks.map((task) => [task.id, { task, sticky }] as const)),
+  );
+  /** Tham chiếu không còn thấy trên bảng thì bỏ qua. */
+  const rowsOf = (refs: readonly TodayRefDto[]): TodayRowView[] =>
+    refs.flatMap(({ id }) => {
+      const found = tasks.get(id);
+      if (found === undefined) return [];
+      const { task, sticky } = found;
+      return [{ taskId: id, stickyId: sticky.id, title: task.title, stickyName: sticky.name, color: sticky.color, done: intents.get(id) ?? task.doneAt !== null, rank: null }];
+    });
+  const { day, items: refs, previous } = board.today;
+  const chosen = rowsOf(refs);
+  const open = chosen.filter((r) => !r.done).map((r, i) => ({ ...r, rank: i + 1 }));
+  const inToday = new Set(chosen.map((r) => r.taskId));
+  const left = previous === null || chosen.length >= PREVIOUS_HIDES_AT ? [] : rowsOf(previous.items).filter((r) => !r.done && !inToday.has(r.taskId));
+  return {
+    day,
+    items: [...open, ...chosen.filter((r) => r.done)],
+    reminder: open.length > REMINDER_ABOVE ? open.length : null,
+    previous: previous === null || left.length === 0 ? null : { day: previous.day, rows: left },
+  };
+}
+
+/** Đưa vào hoặc bỏ ra, của ngày `day`. */
+export interface TodayChoice {
+  readonly day: string;
+  readonly taskId: number;
+  readonly chosen: boolean;
+}
+
+/** Đặt ngay trước mục của việc `beforeId`, `null` = cuối. */
+export interface TodayPlacement {
+  readonly day: string;
+  readonly taskId: number;
+  readonly beforeId: number | null;
+}
+
+const withItems = (board: BoardDto, items: readonly TodayRefDto[]): BoardDto => ({ ...board, today: { ...board.today, items } });
+const itemIds = (board: BoardDto): number[] => board.today.items.map((i) => i.id);
+
+/** Bảng đã sang ngày khác thì trả nguyên: lệnh của ngày cũ không được đổi dải của ngày mới. */
+export function withTodayChoice(board: BoardDto, { day, taskId, chosen }: TodayChoice): BoardDto {
+  if (board.today.day !== day || itemIds(board).includes(taskId) === chosen) return board;
+  return withItems(board, chosen ? [...board.today.items, { kind: "task", id: taskId }] : board.today.items.filter((i) => i.id !== taskId));
+}
+
+export function withPlacedToday(board: BoardDto, { day, taskId, beforeId }: TodayPlacement): BoardDto {
+  if (board.today.day !== day) return board;
+  const item = board.today.items.find((i) => i.id === taskId);
+  const rest = board.today.items.filter((i) => i.id !== taskId);
+  const at = beforeId === null ? rest.length : rest.findIndex((i) => i.id === beforeId);
+  if (item === undefined || at < 0) return board;
+  return withItems(board, [...rest.slice(0, at), item, ...rest.slice(at)]);
+}
+
+/** Bảng đọc lại đã đúng điều vừa xin chưa (dùng khi mất câu trả lời; người gọi đã kiểm cùng ngày). */
+export const isTodayChosen = (board: BoardDto, { taskId, chosen }: TodayChoice): boolean => itemIds(board).includes(taskId) === chosen;
+
+export function isTodayPlaced(board: BoardDto, { taskId, beforeId }: TodayPlacement): boolean {
+  const ids = itemIds(board);
+  const at = ids.indexOf(taskId);
+  if (at < 0) return false;
+  return beforeId === null ? at === ids.length - 1 : ids[at + 1] === beforeId;
+}
