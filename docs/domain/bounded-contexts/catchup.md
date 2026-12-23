@@ -2,10 +2,10 @@
 
 - Vị trí code: `apps/app/src/tools/slack-catchup/contexts/catchup` (tạo ở 145)
 - Loại: Core domain của tool
-- Quyết định: ADR-0061 (kết nối Slack chỉ đọc)
+- Quyết định: ADR-0061 (kết nối Slack chỉ đọc), ADR-0062 (khoá gateway), ADR-0063 (tạo memo hai bước có đối chiếu)
 
 ## Trách nhiệm
-Đọc Slack trong phạm vi chỉ đọc đã chốt (145) và, từ 146, tạo memo từ tin đã đọc. Story 145 chỉ có domain thuần và phần đọc; chưa có bảng, event hay migration.
+Đọc Slack trong phạm vi chỉ đọc đã chốt (145) và, từ 146, tạo memo từ tin đã đọc. 145: domain thuần và phần đọc. 146: tóm từng channel (bước 1 và 2 của hướng B). Chưa có bảng, event hay migration.
 
 ## Model (145)
 | Khái niệm | Code | Ghi chú |
@@ -18,6 +18,18 @@
 | Cửa sổ đọc | `VnDateWindow`, `vnDateWindow` | Khoảng ngày giờ VN (≤ 60 ngày) + số ngày đọc lùi (0–90) |
 | Thread cũ có trả lời mới | `classifyHistory().oldThreads` | Tin gốc trước khoảng ngày có `latest_reply` từ đầu khoảng ngày trở đi |
 
+## Model (146, tạo memo)
+| Khái niệm | Code | Ghi chú |
+|---|---|---|
+| Bản ghi channel | `ChannelTranscript`, `buildChannelTranscript` | Tin lẻ và thread theo thời gian; thread = tin gốc + ≥ 1 trả lời trong khoảng; tin gốc trước khoảng chỉ làm bối cảnh (`beforePeriod`); bỏ tin rỗng, vào/ra channel; cắt tin > `MAX_MESSAGE_CHARS` (4 000) |
+| Mã tin | `TranscriptMessage.code` (`m<n>`) | Đánh theo thời gian trên cả channel; chỉ sống trong một lần tạo memo; `ts` giữ để dựng link |
+| Phần | `SummaryChunk`, `planSummaryChunks`, `retryChunkOf` | Ngân sách `DEFAULT_CHUNK_CHARS` (40 000); thread trọn một phần khi vừa, quá dài thì chia phần liên tiếp có tin gốc lặp lại (`repeated`) |
+| Người đọc | `CatchupReader`, `parseCatchupReader` | Mã Slack, tên, cách gọi; nằm trong nội dung gửi AI, không trong system prompt |
+| Nhóm của memo | `NOTE_GROUPS` | `waiting_on_me`, `decided`, `deadline_scope_change`, `open_issue`, `fyi` |
+| Phán quyết thread | `ThreadVerdict` (`has_points` / `nothing`) | Mỗi thread của phần phải có; ý dẫn tới tin của thread thì là `has_points` |
+| Kiểm đầu ra | `CHANNEL_NOTES_SCHEMA`, `parseChunkOutput` | Mã tin phải thuộc phần; mã lạ, ý hỏng, phán quyết lạ bị bỏ và đếm |
+| Khoá gateway | `gatewayLockVerdict`, `GatewayFingerprint` | Dấu vân base URL (8 hex) phải khớp đúng dấu vân đã xác nhận |
+
 ## Port
 - `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`.
 
@@ -25,6 +37,10 @@
 - `SlackCallBudget`: chờ khi bị giới hạn tần suất (Retry-After, mặc định 30 giây, trần 120, tối đa 3 lần gọi lại), trần thời gian tổng, huỷ bằng signal.
 - `SlackChannelReader`: đọc mọi trang history của một cửa sổ, và trả lời của một thread.
 
+## Application (146)
+- Port `CatchupAi` (`application/catchup-ai.port.ts`): một lần gọi AI có cấu trúc; tool không thấy key, base URL hay provider. Adapter `catchupAiOf` / `buildRealCatchupAi` ở composition root: credential của Kho bí mật AI (của app ở 147, theo người dùng ở 151), khoá gateway trước mỗi lần gọi, chỉ `AnthropicApiProvider`. Fake `ScriptedCatchupAi` (`tools/slack-catchup/test-harness/`).
+- `SummarizeChannel`: mỗi phần một lần gọi, hỏi lại một lần thread thiếu phán quyết; lỗi dừng (`CATCHUP_AI_STOP_REASONS`: khoá gateway, credential, key bị từ chối, gateway giới hạn, huỷ) thì không gọi thêm; lỗi tạm chỉ hỏng phần đó. Trả `ChannelSummary` (ý `p<n>`, phán quyết, độ phủ là số đếm, trạng thái `done` / `partial` / `stopped`). Không log, không lưu.
+
 ## Luật
-- Không import tool khác, `contexts/` gốc, `@app/ai-core` (L19). Từ 146, gọi AI qua port của tool, composition root nối provider API (không `claude` CLI).
+- Không import tool khác, `contexts/` gốc, `@app/ai-core` (L19). Gọi AI chỉ qua port `CatchupAi`; adapter chỉ dựng `AnthropicApiProvider`, tool không nhắc `claude` CLI hay `child_process` (L19, ADR-0062).
 - Không lưu tin gốc; token và nội dung không vào log hay output.
