@@ -29,3 +29,15 @@ Không phát, không nghe domain event. Không gọi hệ ngoài. Route ghi mứ
 
 ## Dữ liệu nhạy cảm
 Tên sticky và tên việc có thể chứa thông tin công ty: nằm dạng rõ trong `app.db` và bản sao lưu, không bao giờ vào log.
+
+## Nháp cho 146 (draft, chưa có trong code)
+Spec: `docs/features/146-todo-edit-arrange/spec.md`. Khi story xong thì gộp vào các mục trên.
+
+- **Model:** `Sticky` và `TodoTask` thêm `position`, `deletedAt`.
+- **Thứ tự:** sticky và việc chưa xong theo `(position, id)`, thay cho thứ tự tạo; việc đã xong vẫn xong gần nhất trước. Tick và bỏ tick không đổi `position`.
+- **Xoá mềm:** xoá chỉ đặt `deletedAt` (lần đầu), khôi phục về `null`. Xoá sticky không đánh dấu từng việc; việc còn trên bảng khi cả việc và sticky của nó chưa xoá. Thứ đã xoá trả như "không tồn tại" với mọi thao tác trừ khôi phục, và không tính vào trùng tên hay giới hạn.
+- **Repository** mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục và tìm `clientKey` có phương thức riêng.
+- **`clientKey` của thứ đã xoá:** gửi lại bị từ chối, không tạo mới, không dựng lại. Xét theo sticky hiện tại của việc, không theo sticky lúc gửi.
+- **Đặt chỗ:** `position` mới = lớn nhất trong phạm vi (cả đã xong, đã xoá) cộng 1, trong cùng transaction; việc mốc được phép đã xong, không được phép đã xoá.
+- **Giới hạn 200** xét khi ghi mới và chuyển tới; không xét khi bỏ tick hay khôi phục việc. Khôi phục sticky vẫn xét trùng tên và giới hạn 20.
+- **Use case:** `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`.
