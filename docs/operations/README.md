@@ -466,7 +466,7 @@ Dùng khi lệnh in `rollback=failed` / `revert=failed`, hoặc `bridge-tools.cm
 
 1. Dừng app: `bridge-tools.cmd stop` (hoặc Task Scheduler: End task "Bridge Tools"; Task Manager: tắt `node.exe` của app).
 2. Mở `<installRoot>\releases`, chọn id bản muốn chạy (tên `YYYYMMDD-HHmmss`, thư mục có `apps\app\web\dist\index.html`). Sửa `<installRoot>\current.txt` thành id đó (một dòng, không thêm chữ khác) và chép `releases\<id>\scripts\service\launcher.mjs` đè `<installRoot>\launcher.mjs`. Xoá `<installRoot>\deploy.json`.
-3. Nếu cần khôi phục DB (bản đích báo `schema_too_new` trong `logs\service.log`): làm bước 2 đến 4 ở phần A của mục "Khôi phục từ bản sao" (chuyển ba file `app.db*` hiện có sang chỗ khác, **đừng xoá**: việc gõ sau giờ sao lưu chỉ còn ở đó), chọn bản `<dataDir>\backups\app-<…>.db` lấy lúc deploy. Bản sao DB chỉ nên chép khi app đã dừng.
+3. Nếu cần khôi phục DB (bản đích báo `schema_too_new` trong `logs\service.log`): chép riêng thư mục `backups`, rồi làm bước 3 và 4 ở phần A của mục "Khôi phục từ bản sao" (chuyển ba file `app.db*` hiện có sang chỗ khác, **đừng xoá**: việc gõ sau giờ sao lưu chỉ còn ở đó), chọn bản `<dataDir>\backups\app-<…>.db` lấy lúc deploy. Bản sao DB chỉ nên chép khi app đã dừng.
 4. Chạy lại: `bridge-tools.cmd start` (hoặc Task Scheduler Run), kiểm `status` và `/status`.
 
 Không còn cách nào: gỡ (`uninstall`) và cài lại từ zip (mục "Cài lần đầu"); `dataDir` giữ nguyên.
@@ -507,15 +507,20 @@ Giờ trong tên file bản sao là UTC (VN +7). `auto-<…>.db` là bản đị
 
 Dữ liệu của **mọi người** lùi về giờ của bản sao.
 
-1. `bridge-tools.cmd stop`, chờ `bridge-tools.cmd status` báo `app=down`.
-2. **Chép cả thư mục `<dataDir>\backups` ra chỗ khác** trước khi làm gì tiếp.
+`<dataDir>` là thư mục chứa `app.db`, tức thư mục cha của `backups` (đường dẫn đầy đủ của `backups` hiện ở hộp lỗi trên trang "Tình trạng"; mặc định `%LOCALAPPDATA%\gh-issue-translator`). Lệnh `bridge-tools.cmd` nằm ở thư mục cài, gõ trong PowerShell hoặc Command Prompt, vd `C:\tools\bridge-tools\bridge-tools.cmd stop`.
+
+1. **Khi app còn mở, trước khi dừng:**
+   - Chép cả thư mục `<dataDir>\backups` ra chỗ khác, mở ra xem đủ file. Đã chép theo lời app thì không cần chép lại.
+   - Đừng ghi thêm vào app. Việc Todo ghi sau giờ của bản sao sẽ mất, nên chép tay những việc còn đọc được ra ngoài.
+2. `bridge-tools.cmd stop`, chờ `bridge-tools.cmd status` báo `app=down`. App dặn "chưa khởi động lại" là vì phải chép `backups` trước; chép xong thì dừng được.
 3. Chuyển `app.db`, `app.db-wal`, `app.db-shm` hiện có (cả ba, nếu có) sang một thư mục riêng, đừng xoá. **Để `app.db-wal` cũ cạnh file khôi phục sẽ làm DB hỏng.**
 4. Chọn bản sao, chép vào `<dataDir>` và đổi tên thành `app.db`:
    - **DB hỏng:** bản mới nhất.
    - **`app.db` từng bị xoá, hoặc dữ liệu bị ghi sai:** bản mới nhất **trước lúc xảy ra sự cố**. Mất `app.db` thì app tự tạo DB trống rồi sao lưu cả DB trống đó, nên bản mới nhất có thể là bản trống. Đừng đoán theo cỡ file: DB còn ít dữ liệu thì bản trống và bản tốt bằng cỡ nhau.
+   - Giờ trong tên file là UTC: app hiện 22/12 09:03 (giờ VN) thì tìm file `auto-20261222-0203…`.
    - So giờ bằng phần `YYYYMMDD-HHmmss`, đừng theo thứ tự tên trong Explorer (`app-` luôn xếp trước `auto-`).
 5. `bridge-tools.cmd start`. Bản sao từ bản app cũ hơn được tự nâng schema. Log báo `[storage] FAIL schema_too_new` nghĩa là bản sao mới hơn app đang chạy: chọn bản cũ hơn hoặc deploy bản app mới.
-6. Kiểm `/status`, mở Todo. Thấy trống hoặc sai thì chưa mất: làm lại từ bước 1 với một bản cũ hơn, lấy từ thư mục đã chép ở bước 2.
+6. Kiểm `/status`, mở Todo. Thấy trống hoặc sai thì chưa mất: làm lại từ bước 2 với một bản cũ hơn, lấy từ thư mục đã chép ở bước 1.
 
 Hệ quả: bản dịch ghi sau giờ sao lưu mất (tốn quota để dịch lại), trạng thái đã đọc và project thêm từ UI lùi lại, issue thay đổi sau giờ đó có thể được dịch lại và báo toast lần hai; tài khoản, quyền và mật khẩu đổi sau giờ sao lưu bị lùi; **sổ worklog đã log cũng lùi, nên xem Jira trước khi log lại các ngày đó** để tránh log trùng.
 
