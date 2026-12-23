@@ -1,0 +1,157 @@
+import { CHANNEL_NOTES_SCHEMA, parseChunkOutput, type CheckedPoint, type ChunkCheck, type NoteGroup, type ThreadVerdict } from "../domain/channel-notes.ts";
+import type { ChannelTranscript } from "../domain/channel-transcript.ts";
+import { DEFAULT_CHUNK_CHARS, planSummaryChunks, retryChunkOf, type SummaryChunk } from "../domain/summary-chunks.ts";
+import { SUMMARY_SYSTEM_PROMPT, summaryContent, type CatchupReader } from "../domain/summary-prompt.ts";
+import type { VnDateWindow } from "../domain/vn-date-window.ts";
+import { CATCHUP_AI_STOP_REASONS, type CatchupAi, type CatchupAiFailureReason } from "./catchup-ai.port.ts";
+
+/**
+ * Tóm từng channel (146, ADR-0063, bước 1 và 2 của hướng B): chia bản ghi thành phần, mỗi phần một lần gọi AI; code kiểm mã tin và
+ * phán quyết thread; thread thiếu phán quyết thì hỏi lại đúng một lần với chỉ các thread đó. Lỗi dừng (`CATCHUP_AI_STOP_REASONS`) thì
+ * không gọi thêm; lỗi khác chỉ làm hỏng phần đang gọi. Không log, không lưu: kết quả trả cho người gọi (147 lệnh chấm thử, 151 chạy nền).
+ */
+
+/** Ý của channel, mã ý `p<n>` theo thứ tự trên cả channel. */
+export interface ChannelPoint {
+  readonly code: string;
+  readonly group: NoteGroup;
+  readonly text: string;
+  readonly messageCodes: readonly string[];
+}
+
+export interface ChannelSummaryCoverage {
+  /** Số tin, số thread, số tin bị cắt của bản ghi. */
+  readonly messages: number;
+  readonly threads: number;
+  readonly truncated: number;
+  readonly chunks: number;
+  /** Phần gọi AI lỗi (không dừng), không có ý nào. */
+  readonly chunksFailed: number;
+  /** Phần chưa gọi vì đã dừng. */
+  readonly chunksNotRun: number;
+  /** Số lần gọi AI, kể cả hỏi lại. */
+  readonly aiCalls: number;
+  readonly retries: number;
+  /** Mã tin gốc của thread không có phán quyết sau khi hỏi lại (hoặc thuộc phần lỗi, phần chưa gọi). */
+  readonly threadsUnjudged: readonly string[];
+  /** Số tin không nằm trong phần nào gọi AI thành công. */
+  readonly messagesUnsummarized: number;
+  readonly invalidCodes: number;
+  readonly droppedPoints: number;
+  readonly unknownThreads: number;
+}
+
+export type ChannelSummaryStatus = "done" | "partial" | "stopped";
+
+export interface ChannelSummary {
+  /** `done`: mọi phần gọi thành công; `partial`: có phần lỗi; `stopped`: dừng vì `stopReason`. */
+  readonly status: ChannelSummaryStatus;
+  readonly stopReason: CatchupAiFailureReason | null;
+  readonly points: readonly ChannelPoint[];
+  /** Phán quyết theo mã tin gốc của thread, theo thứ tự thread trong channel. */
+  readonly verdicts: readonly { readonly threadCode: string; readonly verdict: ThreadVerdict }[];
+  readonly coverage: ChannelSummaryCoverage;
+  /** Model mà gateway báo ở lần gọi thành công gần nhất. */
+  readonly model: string | null;
+}
+
+export interface SummarizeChannelInput {
+  readonly transcript: ChannelTranscript;
+  readonly reader: CatchupReader;
+  readonly window: VnDateWindow;
+  readonly people?: ReadonlyMap<string, string>;
+  readonly signal?: AbortSignal;
+  /** Ngân sách ký tự mỗi phần; mặc định `DEFAULT_CHUNK_CHARS`. */
+  readonly chunkChars?: number;
+}
+
+type Asked = { readonly ok: true; readonly check: ChunkCheck; readonly model: string | null } | { readonly ok: false; readonly reason: CatchupAiFailureReason };
+
+export class SummarizeChannel {
+  constructor(private readonly ai: CatchupAi) {}
+
+  async run(input: SummarizeChannelInput): Promise<ChannelSummary> {
+    const chunks = planSummaryChunks(input.transcript, input.chunkChars ?? DEFAULT_CHUNK_CHARS);
+    const points: CheckedPoint[] = [];
+    const verdicts = new Map<string, ThreadVerdict>();
+    const covered = new Set<string>();
+    let stopReason: CatchupAiFailureReason | null = null;
+    let model: string | null = null;
+    let chunksFailed = 0;
+    let chunksRun = 0;
+    let aiCalls = 0;
+    let retries = 0;
+    let invalidCodes = 0;
+    let droppedPoints = 0;
+    let unknownThreads = 0;
+
+    const absorb = (check: ChunkCheck): void => {
+      points.push(...check.points);
+      for (const [t, v] of check.verdicts) if (verdicts.get(t) !== "has_points") verdicts.set(t, v);
+      invalidCodes += check.invalidCodes;
+      droppedPoints += check.droppedPoints;
+      unknownThreads += check.unknownThreads;
+    };
+    const ask = async (chunk: SummaryChunk, task: "summarize_channel" | "judge_missing_threads"): Promise<Asked> => {
+      if (input.signal?.aborted) return { ok: false, reason: "aborted" };
+      aiCalls++;
+      const content = summaryContent({ chunk, reader: input.reader, window: input.window, task, ...(input.people ? { people: input.people } : {}) });
+      const r = await this.ai.call({ systemPrompt: SUMMARY_SYSTEM_PROMPT, content, outputSchema: CHANNEL_NOTES_SCHEMA }, input.signal ? { signal: input.signal } : {});
+      if (!r.ok) return r;
+      const parsed = parseChunkOutput(r.output, chunk);
+      return parsed.ok ? { ok: true, check: parsed.check, model: r.model } : { ok: false, reason: "bad_output" };
+    };
+
+    for (const chunk of chunks) {
+      if (stopReason !== null) break;
+      chunksRun++;
+      const first = await ask(chunk, "summarize_channel");
+      if (!first.ok) {
+        if (CATCHUP_AI_STOP_REASONS.has(first.reason)) stopReason = first.reason;
+        else chunksFailed++;
+        continue;
+      }
+      model = first.model ?? model;
+      absorb(first.check);
+      for (const m of chunk.messages) covered.add(m.code);
+      if (first.check.missingThreads.length === 0) continue;
+      retries++;
+      const again = await ask(retryChunkOf(chunk, first.check.missingThreads), "judge_missing_threads");
+      if (!again.ok) {
+        if (CATCHUP_AI_STOP_REASONS.has(again.reason)) stopReason = again.reason;
+        continue;
+      }
+      model = again.model ?? model;
+      absorb(again.check);
+    }
+
+    const threadOrder = [...new Set(chunks.flatMap((c) => c.threadCodes))];
+    const allCodes = new Set(chunks.flatMap((c) => c.messages.map((m) => m.code)));
+    const { transcript } = input;
+    return {
+      status: stopReason !== null ? "stopped" : chunksFailed > 0 ? "partial" : "done",
+      stopReason,
+      points: points.map((p, i) => ({ code: `p${i + 1}`, group: p.group, text: p.text, messageCodes: p.messageCodes })),
+      verdicts: threadOrder.flatMap((t) => {
+        const v = verdicts.get(t);
+        return v === undefined ? [] : [{ threadCode: t, verdict: v }];
+      }),
+      coverage: {
+        messages: transcript.messages,
+        threads: transcript.threads,
+        truncated: transcript.truncated,
+        chunks: chunks.length,
+        chunksFailed,
+        chunksNotRun: chunks.length - chunksRun,
+        aiCalls,
+        retries,
+        threadsUnjudged: threadOrder.filter((t) => !verdicts.has(t)),
+        messagesUnsummarized: [...allCodes].filter((c) => !covered.has(c)).length,
+        invalidCodes,
+        droppedPoints,
+        unknownThreads,
+      },
+      model,
+    };
+  }
+}
