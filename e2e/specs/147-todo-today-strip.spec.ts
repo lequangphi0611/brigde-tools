@@ -531,8 +531,8 @@ test("AC-5 Tick ở dải và ở sticky là một", async ({ page, harness }) =
   await expectMark(page, B, 1);
   await expectMark(page, C, 2);
   await expect.poll(() => held.length, T10).toBe(1);
-  await page.unroute(DONE_API);
   await held[0]!.continue();
+  await page.unroute(DONE_API);
   await expect.poll(() => apiDone(page.request, A), T10).toBe(true);
 
   await toggle(page, A).click();
@@ -956,7 +956,7 @@ test("AC-10 Xoá, đổi chỗ rồi hoàn tác không mất hay trùng chỗ", 
   await itemMore(page, A).click();
   await down(page).click();
   await expectStrip(page, [C, A]);
-  await expectNotBusy(down(page));
+  await expectNotBusy(up(page));
   await undoButton(page).click();
 
   await expect(items(page)).toHaveCount(3, T10);

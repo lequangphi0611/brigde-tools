@@ -84,7 +84,7 @@
   "e2e/specs/145-todo-sticky-board.spec.ts": "92c08ae470ad7352c385c30ec35228c3e9902ae4583dbf008bff3e946272ba4c",
   "e2e/specs/146a-todo-edit-delete.spec.ts": "b28b21eb05ccd4b8eb6c4d843f109f839f0f0c87f29ee6bf84c3f42f0e557636",
   "e2e/specs/146b-todo-arrange.spec.ts": "4b56032ee932fcb95c6434bf813784d1cb3998cdea91911238f83e16e1cc1ebf",
-  "e2e/specs/147-todo-today-strip.spec.ts": "b21543c0e9ade8f801f982a32e793e619c149bb51e3465e77f5ba10c45b91ecb",
+  "e2e/specs/147-todo-today-strip.spec.ts": "f8897c781d90b02b87f91f3de8bc61dadf7642b0531eec979db073cf9bfdba41",
   "e2e/specs/155-todo-paste-reveal.spec.ts": "1eec8e934ece7b25805193c2997d9c41271164d706f4ab8ce4051867d5545ce2",
   "e2e/specs/156-periodic-db-backup.spec.ts": "829ea209206bc8a9e90e58d24751ed3d72d0b6f02ff5c792448081fb2726f982",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"

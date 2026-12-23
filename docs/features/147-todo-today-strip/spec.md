@@ -397,3 +397,5 @@ Mỗi bước một commit, theo TDD.
 | GATE 2 | 2026-12-23 | User duyệt canvas, các chỗ lệch và cả 8 câu hỏi mở. AC-5, AC-7 và mục UI đã cập nhật |
 | 3 E2e | 2026-12-23 | `e2e/specs/147-todo-today-strip.spec.ts`, 51 test đỏ hết vì thiếu tính năng (43 test dừng ở bước gieo vì chưa có API). Chưa khoá. **GATE 3 chờ user:** duyệt danh sách test; quyền sửa và khoá lại lỗi kỹ thuật của test lúc implement, không đổi hành vi |
 | GATE 3 | 2026-12-23 | User duyệt khoá 51 test và cho sửa lỗi kỹ thuật của riêng file này rồi khoá lại (không đổi hành vi, câu chữ, điều kiện kiểm; báo từng chỗ) |
+| 4 Implement (1–7) | 2026-12-23 | Backend, nền web và dải xong (`21d4be0` … `34e281d`). Bộ kiểm auto mode cảnh báo lượt web; orchestrator rà diff, file khoá, cấu hình: không có gì ngoài phạm vi |
+| Relock 147 | 2026-12-23 | Theo quyền ở GATE 3, hai lỗi kỹ thuật: AC-5 thả request đang giữ rồi mới gỡ route (thứ tự cũ làm Playwright báo lỗi); AC-10 "đổi chỗ" chờ hết bận ở nút "Lên" thay vì "Xuống" (A đã ở cuối nên "Xuống" luôn `aria-disabled` theo AC-4) |
