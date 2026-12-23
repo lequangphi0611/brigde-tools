@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
 | 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | ✅ | b498cab |
-| 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | đang làm (đã khoá e2e; đang code, xem Workflow log 146) | |
+| 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | ✅ | d96dccb |
 | 2c | Sao lưu `app.db` định kỳ (chưa có số story; lấy số khi tiếp nhận) | /feature | chờ | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
@@ -41,10 +41,13 @@ Không hẹn, chờ user gọi.
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
 - Unit Worklog `http-jira-gateway.test.ts` "không tới được (dns)" chập chờn trên CI (dùng DNS thật, hạn 1,5 giây), không do Todo; chờ user quyết `/bugfix`.
 - Sao lưu `app.db` định kỳ: user đồng ý làm trước khi dùng thật (2026-12-23), là mục 2c. Rollback qua bản có migration mới làm mất việc gõ tay.
-- Mục 146b đọc "Để lại cho story sau" trong spec 145 và "Để lại cho 146b" trong spec 146.
+- 146b: đề xuất từ dùng thử, chờ user quyết: thêm nút "Lên đầu" cho việc; danh sách không cuộn xuống cuối sau khi dán vào sticky trống ("Để lại cho story sau" trong spec 146).
+- Mục 147 đọc "Tương thích story sau" và "Để lại cho story sau" trong spec 146.
+- Mục 2c: chưa có số story, lấy số khi tiếp nhận (sau 153 và số lớn nhất trong `docs/features/`, `roadmap.md`); đụng vận hành Windows, đọc `docs/operations/README.md`.
 
 ## Việc user phải làm tay
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).
 - 146a: thử Unikey/EVKey trong ô sửa tên việc và tên sticky (Enter, Escape giữa từ).
+- 146b: dán bằng Unikey/EVKey (chế độ gửi chữ qua clipboard không được bật câu hỏi dán); sticky hẹp với số lớn ở dải đáy bằng font Segoe UI.
 - K1, làm được ngay, song song mục 1–3: xem mục K1 trong lộ trình.
 - K2: dùng thật 3 tuần sau 152.

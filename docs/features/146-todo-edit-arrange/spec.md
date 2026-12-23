@@ -1,6 +1,6 @@
 # 146 — Sửa và sắp xếp bảng việc
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`). Không đổi context khác, `packages/*`, danh mục tool
 - Cần UI: **có**
@@ -638,6 +638,9 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, 
 | 6 Review lát b, vòng 2 | 2026-12-23 | Đạt. 1 should-fix (trang tự cuộn khi tab khác đổi thứ tự sticky) orchestrator sửa luôn |
 | 6b Có gì mới | 2026-12-23 | Soạn lại cho cả hai lát: có note (3 câu), agent `whats-new-writer`. Bỏ vì hết chỗ: gập việc xong, link, dải đáy |
 | 1b/6 Tư vấn lát b | 2026-12-23 | advisor (review): bỏ qua — không migration, hệ ngoài hay kênh mới |
+| 5 Verify lát b | 2026-12-23 | Orchestrator chạy trên `21087aa`, e2e chia ba phần song song: typecheck, khoá, 8039 unit, 905 e2e xanh. CI xanh đủ ở `d96dccb` |
+| 5b Dùng thử lát b | 2026-12-23 | Vai nhân viên văn phòng, 7 việc dọn bảng: xong cả, 36 thao tác, không kẹt (link mở thẻ mới nên công cụ của người thử không thấy; e2e AC-12 đã kiểm). Điểm nhỏ ở "Để lại cho story sau" |
+| Đóng story | 2026-12-23 | Cả hai lát xong. Ảnh màn thật đã gửi user |
 
 ### Design lát b (user duyệt 2026-12-23, bổ sung cho mục UI)
 - **Khay:** một khung 560px như code lát a. Sau hoàn tác: câu "Đã lấy lại …" ở trên; dòng "Đã xoá …" ở dưới có "Hoàn tác" là `Button variant="ghost"` ở **đầu dòng bên trái**, tức tách theo chiều ngang khỏi chỗ vừa bấm (cách 346px ở khay 560px, 114px ở khay 328px). 500ms đầu `disabled`. Đệm cuối trang phải theo chiều cao khay, 120px không đủ khi tên dài.
@@ -658,3 +661,11 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b; user đã đồng ý, 
 - **Sticky có thể vượt 200 việc** sau khôi phục hoặc bỏ tick: số "còn chỗ" (AC-22) chặn dưới ở 0, vẫn sắp xếp và chuyển đi được.
 - **Nit từ review vòng 2:** đổi tên gặp 404 thì gọi `forget(taskId)`; sửa sticky đã bị tab khác xoá cần câu báo (chốt copy); Lưu gặp 404 thì focus về ô ghi nhanh; Lưu khi chưa đổi chữ mà việc đã bị xoá thì nên báo.
 - **Chưa có test tự động:** giữ ô sửa khi dòng bị gập, ở tầng giao diện (chỉ có unit cho hàm thuần).
+
+### Để lại cho story sau
+- **Dùng thử 146b, chờ user quyết:**
+  - Đưa một việc từ cuối lên đầu phải bấm "Lên" từng bậc (10 lần cho sticky 11 việc). Đề xuất nút "Lên đầu"; API đặt chỗ đã đủ (`beforeId` = việc đầu), không migration.
+  - Thêm nhiều dòng vào sticky trống thì danh sách cuộn xuống cuối, người thử thoáng tưởng thiếu hai việc đầu.
+- **Dùng thử, đã chốt trước đó, không làm:** thông báo ở lại tới khi đóng và che cuối bảng (điểm B); "Hoàn tác" chuyển chỗ sau lần đầu (AC-26); tải lại trang thì mất đường hoàn tác (câu 4; phương án khác là màn "Đã xoá").
+- **Chưa sửa:** ⋯ của sticky đang mở, tên dài và khung dán cùng hiện thì dải tên khuất tạm tới khi Thêm hoặc Huỷ; hai form sửa sticky cùng mất một lúc chưa có test tự động.
+- **Kiểm tay trên Windows:** xem "Việc user phải làm tay" của chiến dịch.
