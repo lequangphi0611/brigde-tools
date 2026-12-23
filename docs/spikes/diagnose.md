@@ -654,6 +654,19 @@ Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/oper
 
 Ghi chú: Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.
 
+## Kiểm sao lưu định kỳ (156)
+
+Trên máy Windows thật, sau khi deploy bản 156 (không chặn merge). Spec: `docs/features/156-periodic-db-backup/spec.md`. Chỉ gõ lại dòng `[backup]` và kết luận ngắn (không đường dẫn, không dữ liệu).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| B1 | Deploy, chờ 3 phút | `app.log` có `[backup] OK`; ghi lại `mb` và `ms`. `ms` trên 1000 → xét lại worker thread (ADR-0062). `FAIL reason=write_failed` (hoặc `[deploy] FAIL step=backup reason=write_failed`) → xem antivirus có chặn `fsync` hay đổi tên không |
+| B2 | Deploy ba lần | Số bản `auto-` trong `<dataDir>\backups` không giảm vì deploy |
+| B3 | Làm mục "Khôi phục từ bản sao", phần A, với một bản `auto-` trên bản chép của `dataDir` | App lên, thấy việc cũ |
+| B4 | Để máy ngủ qua đêm | Có bản của ngày mới trong khoảng một giờ sau khi máy thức |
+
+Kết quả: (chưa chạy)
+
 ## Kiểm truy cập LAN (032, AC-17)
 
 Thủ công, user chạy trên laptop thật khi quyết định bật LAN; cần một máy đồng nghiệp cùng mạng công ty. Không chặn merge (mặc định app vẫn chỉ nghe `127.0.0.1`). Bước 0 khuyến nghị, không bắt buộc. Kết quả ghi vào Workflow log của `docs/features/032-lan-access/spec.md`. Bước nào fail thì tắt LAN (`"enabled": false`, `restart`) và `/roadmap replan`. Hướng dẫn bật/tắt: `docs/operations/README.md` mục "Mở truy cập LAN (032)".

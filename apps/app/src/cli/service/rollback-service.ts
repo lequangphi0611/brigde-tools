@@ -4,7 +4,7 @@ import type { Clock } from "../../shared/ports/clock.port.ts";
 import type { AppProbe } from "./app-probe.port.ts";
 import type { AppProcesses } from "./app-processes.port.ts";
 import type { Confirm } from "./confirm.port.ts";
-import { DatabaseBackupError, type DatabaseBackup } from "./database-backup.port.ts";
+import { DatabaseBackupError, type DatabaseBackup } from "../../shared/ports/database-backup.port.ts";
 import type { DirLock } from "./dir-lock.port.ts";
 import type { DeployEnvironment } from "./deploy-service.ts";
 import { backupFileName, parseDeployRecord } from "./domain/deploy-record.ts";
@@ -146,7 +146,7 @@ export class RollbackService {
     if (plan === "restore") {
       this.line("INFO", `from=${current.id}`, `to=${to}`, "db=restore", `backup_at=${local(record.backup!.takenAt)}`);
       this.line("WARN", "data_loss");
-      this.line("INFO", "Dữ liệu ghi sau giờ sao lưu (bản dịch, đã đọc, project thêm từ UI) sẽ mất; issue thay đổi sau giờ đó có thể được dịch lại và báo lại. DB hiện tại được sao lưu trước khi khôi phục.");
+      this.line("INFO", "Dữ liệu ghi sau giờ sao lưu (sticky và việc Todo, bản dịch, đã đọc, project thêm từ UI) sẽ mất; issue thay đổi sau giờ đó có thể được dịch lại và báo lại. DB hiện tại được sao lưu trước khi khôi phục; cần lấy lại dữ liệu thì chép file ở dòng \"backup=\" ra chỗ khác.");
     } else {
       this.line("INFO", `from=${current.id}`, `to=${to}`, "db=keep");
     }

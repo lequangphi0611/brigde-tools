@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Dán nhiều dòng vào một sticky xong, danh sách cho thấy ngay từ dòng đầu vừa dán, không còn nhảy xuống dòng cuối."
+    }
+  ]
+}

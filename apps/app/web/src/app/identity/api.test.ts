@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 const reconnectChangeFeed = vi.fn();
 vi.mock("../../shared/api/change-feed/index.ts", () => ({ reconnectChangeFeed }));
 
-const { sessionQueryKey, setAnonymous } = await import("./api.ts");
+const { sessionQueryKey, setAnonymous, setAuthenticated } = await import("./api.ts");
+const { onSignIn, onSignOut } = await import("../../shared/api/session-signals.ts");
 
 describe("setAnonymous (D-7)", () => {
   it("đặt phiên anonymous và nối lại luồng đẩy (đăng xuất ở UserBlock/ChangePasswordPage dùng hàm này)", () => {
@@ -12,6 +13,19 @@ describe("setAnonymous (D-7)", () => {
     setAnonymous(client);
     expect(client.getQueryData(sessionQueryKey)).toEqual({ state: "anonymous" });
     expect(reconnectChangeFeed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("145 AC-6 tín hiệu phiên", () => {
+  it("setAuthenticated báo username, setAnonymous báo đăng xuất", () => {
+    const into = vi.fn();
+    const out = vi.fn();
+    onSignIn(into);
+    onSignOut(out);
+    setAuthenticated(new QueryClient(), { user: { username: "mai", role: "member", mustChangePassword: false }, access: { tools: [] } });
+    setAnonymous(new QueryClient());
+    expect(into).toHaveBeenCalledWith("mai");
+    expect(out).toHaveBeenCalledTimes(1);
   });
 });
 

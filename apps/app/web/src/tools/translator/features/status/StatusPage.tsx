@@ -4,6 +4,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { AiApiBlock } from "./AiApiBlock.tsx";
+import { BackupProblem } from "./BackupProblem.tsx";
 import { ClaudeBlock } from "./ClaudeBlock.tsx";
 import { GithubBlock } from "./GithubBlock.tsx";
 import { PollBlock } from "./PollBlock.tsx";
@@ -66,6 +67,7 @@ export function StatusPage() {
               </StatusBadge>
             </p>
           ) : null}
+          {data.backup !== null ? <BackupProblem backup={data.backup} now={now} /> : null}
           <ProviderLine environment={data.environment} />
           <div className={styles.grid}>
             <GithubBlock environment={data.environment} now={now} />

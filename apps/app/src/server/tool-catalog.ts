@@ -7,10 +7,11 @@ import type { SharedKeyFeatureId } from "../contexts/ai-secrets/domain/secret-st
  */
 export { APP_TOOL };
 
-/** Tool cấp được cho member. `scope: "project"`: cấp kèm danh sách project; `scope: "none"`: cấp cả tool (088: Worklog Assistant). */
+/** Tool cấp được cho member. `scope: "project"`: cấp kèm danh sách project; `scope: "none"`: cấp cả tool (088: Worklog Assistant; 145: Todo). */
 export const GRANTABLE_TOOLS: readonly GrantableTool[] = [
   { id: "translator", scope: "project" },
   { id: "worklog-assistant", scope: "none" },
+  { id: "todo", scope: "none" },
 ];
 
 /** Tool hệ thống: chỉ admin, không bao giờ cấp được (058: khu Quản trị `admin`). */

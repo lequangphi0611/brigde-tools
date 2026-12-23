@@ -1,0 +1,5 @@
+/* `align-items: start`: sticky cùng hàng thẳng mép trên nhưng không kéo cao bằng nhau, mỗi cái cao đúng nội dung. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--space-4); align-items: start; }
+.intro { max-width: 560px; padding-bottom: var(--space-4); }
+.intro h2, .intro p { margin: 0 0 var(--space-2); }
+.muted { margin: 0; color: var(--ink-muted); }

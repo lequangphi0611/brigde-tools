@@ -26,6 +26,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["admin.invites"])).toEqual([["admin", "invites"], ["admin", "grantable-tools"]]);
     expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([["admin", "ai-settings"]]);
     expect(queryKeysForTopics(["worklog-assistant.reminder"])).toEqual([["worklog-assistant", "reminder"]]);
+    expect(queryKeysForTopics(["todo.board"])).toEqual([["todo", "board"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
   });
 
@@ -50,9 +51,10 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(new Set(keys.map((k) => JSON.stringify(k))).size).toBe(6);
   });
 
-  it("chỉ query nhắc (092, đọc bộ nhớ server) tải lại thêm sau lần đang chạy", () => {
+  it("chỉ query rẻ (nhắc 092, bảng việc 145) tải lại thêm sau lần đang chạy", () => {
     expect(rereadsAfterInFlight(["worklog-assistant", "reminder"])).toBe(true);
     expect(rereadsAfterInFlight(["worklog-assistant", "reminder", "x"])).toBe(true);
+    expect(rereadsAfterInFlight(["todo", "board"])).toBe(true);
     expect(rereadsAfterInFlight(["worklog-assistant", "calendar"])).toBe(false);
     expect(rereadsAfterInFlight(["worklog-assistant"])).toBe(false);
     expect(rereadsAfterInFlight(["translator", "queue"])).toBe(false);

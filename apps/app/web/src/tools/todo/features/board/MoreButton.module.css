@@ -1,0 +1,4 @@
+.more { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer; }
+.more:hover, .more[aria-expanded="true"] { background: var(--bg); color: var(--ink); }
+.bar { height: 28px; color: var(--ink); }
+.row { height: 24px; color: var(--ink-muted); }

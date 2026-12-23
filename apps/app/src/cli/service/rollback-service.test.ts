@@ -141,6 +141,9 @@ describe("RollbackService: kế hoạch DB và xác nhận (AC-18)", () => {
     expect(s.lines[0]).toBe(`[rollback] INFO from=${CUR} to=${PREV} db=restore backup_at=2026-12-04 10:00`);
     expect(s.lines[1]).toBe("[rollback] WARN data_loss");
     expect(s.lines[2]).toMatch(/^\[rollback\] INFO .*dịch lại/);
+    // 156 AC-12: nhắc Todo và bảo giữ file bản sao an toàn.
+    expect(s.lines[2]).toContain("sticky và việc Todo");
+    expect(s.lines[2]).toContain('chép file ở dòng "backup=" ra chỗ khác');
     expect(s.lines[2]).not.toContain("C:\\");
   });
   it("trả lời không / EOF -> CANCEL exit 0, không ghi gì", async () => {

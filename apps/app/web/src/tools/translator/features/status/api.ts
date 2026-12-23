@@ -72,6 +72,8 @@ export interface StatusDto {
   readonly build: { readonly version: string; readonly commit: string | null };
   /** Luồng đẩy (052): số kết nối đẩy đang mở và request/giây (cửa sổ 60 giây). */
   readonly push: { readonly connections: number; readonly requestsPerSecond: number };
+  /** (156) Lần sao lưu định kỳ gần nhất lỗi; null = không lỗi. */
+  readonly backup: { readonly reason: string; readonly lastGoodAt: string | null; readonly folder: string | null } | null;
 }
 
 export interface StatusSummaryDto {

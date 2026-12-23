@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-24-todo-board",
+  "date": "2026-12-24",
+  "publish": true,
+  "stories": ["145", "146", "147", "155", "156"],
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn tạo sticky theo chủ đề trong \"Bảng việc\", gõ hoặc dán nhiều dòng để thành từng việc, và đánh dấu xong từng việc."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn sửa tên việc bằng cách bấm vào chữ của việc, xoá việc gõ nhầm (có \"Hoàn tác\"), đổi thứ tự bằng \"Lên\" và \"Xuống\", hoặc \"Chuyển sang…\" sticky khác."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đưa việc vào dải \"Hôm nay\" bằng \"Đưa vào Hôm nay\" trong nút ⋯ rồi xếp thứ tự ngay trong dải; sang ngày mới, việc hôm trước còn dở hiện để bấm \"Chọn lại\"."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn cấp Todo cho thành viên bằng ô \"Cho dùng Todo\" khi tạo \"Link mời\" hoặc sửa quyền."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn thấy hộp lỗi kèm việc cần làm trong mục \"Tình trạng\" khi lần sao lưu dữ liệu tự động gần nhất bị lỗi."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Sửa một số lỗi."
+    }
+  ]
+}

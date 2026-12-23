@@ -2,8 +2,8 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, describe, expect, it } from "vitest";
-import { DatabaseBackupError } from "../database-backup.port.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DatabaseBackupError } from "../../ports/database-backup.port.ts";
 import { SqliteDatabaseBackup } from "./sqlite-database-backup.ts";
 
 const dirs: string[] = [];
@@ -113,5 +113,90 @@ describe("SqliteDatabaseBackup (AC-11, SQLite thật)", () => {
     expect(adapter.schemaVersion(dbFile)).toBe(11);
     expect(fs.readFileSync(dbFile).equals(before)).toBe(true);
     expect(fs.readFileSync(`${dbFile}-wal`).equals(walBefore)).toBe(true);
+  });
+});
+
+/** Chương trình khác giữ khoá độc quyền trên `app.db` (kiểu DB Browser đang ghi). */
+function exclusivelyLockedDb(): { dbFile: string; release: () => void } {
+  const dbFile = path.join(tmp(), "app.db");
+  const holder = new DatabaseSync(dbFile);
+  holder.exec("PRAGMA journal_mode = WAL");
+  holder.exec("PRAGMA locking_mode = EXCLUSIVE");
+  holder.exec("CREATE TABLE t (v TEXT)");
+  holder.exec("INSERT INTO t VALUES ('x')");
+  return { dbFile, release: () => holder.close() };
+}
+
+describe("SqliteDatabaseBackup phân loại lỗi và độ bền (156)", () => {
+  it("156 AC-8: DB bị khoá độc quyền -> busy sau khoảng 1 giây chờ, không phải corrupt, không để lại file", () => {
+    const { dbFile, release } = exclusivelyLockedDb();
+    const backup = path.join(path.dirname(dbFile), "b.db");
+    try {
+      const started = performance.now();
+      expect(() => adapter.snapshot(dbFile, backup)).toThrowError(expect.objectContaining({ code: "busy" }));
+      const waited = performance.now() - started;
+      expect(waited).toBeGreaterThan(800);
+      expect(waited).toBeLessThan(4000);
+      expect(fs.existsSync(backup)).toBe(false);
+    } finally {
+      release();
+    }
+    expect(adapter.snapshot(dbFile, backup)).toEqual({ schemaVersion: 0 });
+  });
+
+  it("156 AC-8: lỗi mở không phải hỏng cũng không phải khoá -> open_failed", () => {
+    const dir = tmp();
+    const asDirectory = path.join(dir, "app.db");
+    fs.mkdirSync(asDirectory);
+    expect(() => adapter.snapshot(asDirectory, path.join(dir, "b.db"))).toThrowError(expect.objectContaining({ code: "open_failed" }));
+  });
+
+  it("156 AC-6, AC-8: hỏng cấu trúc (quick_check không đạt) -> corrupt, không tạo bản sao", () => {
+    const dir = tmp();
+    const dbFile = path.join(dir, "app.db");
+    const db = new DatabaseSync(dbFile);
+    db.exec("CREATE TABLE t (v TEXT)");
+    const insert = db.prepare("INSERT INTO t VALUES (?)");
+    for (let i = 0; i < 200; i++) insert.run("x".repeat(500));
+    db.close();
+    const bytes = fs.readFileSync(dbFile);
+    bytes.fill(0xab, 4096 * 3, 4096 * 6);
+    fs.writeFileSync(dbFile, bytes);
+    expect(() => adapter.snapshot(dbFile, path.join(dir, "b.db"))).toThrowError(expect.objectContaining({ code: "corrupt" }));
+    expect(fs.existsSync(path.join(dir, "b.db"))).toBe(false);
+  });
+
+  it("156 AC-7: fsync bản sao lỗi -> write_failed, không để lại file", () => {
+    const dir = crashedWalDb();
+    const backup = path.join(dir, "b.db");
+    const fsync = vi.spyOn(fs, "fsyncSync").mockImplementation(() => {
+      throw new Error("EIO");
+    });
+    try {
+      expect(() => adapter.snapshot(path.join(dir, "app.db"), backup)).toThrowError(expect.objectContaining({ code: "write_failed" }));
+      expect(fsync).toHaveBeenCalledTimes(1);
+    } finally {
+      fsync.mockRestore();
+    }
+    expect(fs.existsSync(backup)).toBe(false);
+  });
+
+  it("156 AC-3: kết nối app đang mở (WAL) -> bản sao một file, đủ dữ liệu trong WAL, app ghi tiếp được", () => {
+    const dir = tmp();
+    const dbFile = path.join(dir, "app.db");
+    const app = new DatabaseSync(dbFile);
+    app.exec("PRAGMA journal_mode = WAL");
+    app.exec("PRAGMA wal_autocheckpoint = 0");
+    app.exec("CREATE TABLE t (v TEXT)");
+    app.exec("PRAGMA user_version = 7");
+    app.exec("INSERT INTO t VALUES ('committed')");
+    expect(fs.statSync(`${dbFile}-wal`).size).toBeGreaterThan(0);
+    const out = tmp();
+    expect(adapter.snapshot(dbFile, path.join(out, "b.db.tmp"))).toEqual({ schemaVersion: 7 });
+    expect(fs.readdirSync(out)).toEqual(["b.db.tmp"]);
+    app.exec("INSERT INTO t VALUES ('after')");
+    expect((app.prepare("SELECT count(*) AS n FROM t").get() as { n: number }).n).toBe(2);
+    app.close();
+    expect(values(path.join(out, "b.db.tmp"))).toEqual(["committed"]);
   });
 });

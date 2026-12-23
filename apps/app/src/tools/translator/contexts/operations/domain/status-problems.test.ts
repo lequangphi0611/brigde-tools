@@ -10,12 +10,17 @@ const report = (over: Partial<EnvironmentReport> = {}): EnvironmentReport => ({
   ...over,
 });
 const done = (r: EnvironmentReport): EnvironmentState => ({ state: "done", last: r });
-const base: StatusProblemsInput = { environment: { state: "never", last: null }, aiProvider: "claude-cli", lastPoll: null, pollOverdue: false, pollConfigured: true, lastEngineRun: null };
+const base: StatusProblemsInput = { environment: { state: "never", last: null }, aiProvider: "claude-cli", lastPoll: null, pollOverdue: false, pollConfigured: true, lastEngineRun: null, backupFailed: false };
 
 describe("statusProblems (AC-24)", () => {
   it("chưa kiểm, chưa poll, chưa gọi Claude: không có vấn đề", () => {
     expect(statusProblems(base)).toEqual([]);
     expect(statusProblems({ ...base, environment: { state: "checking", last: null } })).toEqual([]);
+  });
+
+  it("156 AC-11: backup_failed khi lần sao lưu gần nhất lỗi, đứng cuối", () => {
+    expect(statusProblems({ ...base, backupFailed: true })).toEqual(["backup_failed"]);
+    expect(statusProblems({ ...base, backupFailed: true, lastPoll: { status: "FAIL" } })).toEqual(["poll_failed", "backup_failed"]);
   });
 
   it("github khi kiểm gh cuối fail; claude_cli khi kiểm Claude không ok", () => {
@@ -71,6 +76,7 @@ describe("statusProblems (AC-24)", () => {
         pollOverdue: true,
         pollConfigured: true,
         lastEngineRun: { outcome: "process_failed" },
+        backupFailed: false,
       }),
     ).toEqual(["github", "claude_cli", "poll_failed", "engine_failed"]);
   });
@@ -151,6 +157,7 @@ describe("072 AC-10 statusProblems theo provider", () => {
       pollOverdue: true,
       pollConfigured: true,
       lastEngineRun: { outcome: "process_failed" },
+      backupFailed: false,
     });
     expect(all).toEqual(["github", "claude_cli", "ai_api", "poll_overdue", "engine_failed"]);
     expect(new Set(all).size).toBe(all.length);

@@ -520,3 +520,42 @@ export function engineNoteFor(provider: AiProviderDto | null, outcome: string): 
   if (provider === "anthropic-api" && Object.hasOwn(API_ENGINE_NOTES, outcome)) return API_ENGINE_NOTES[outcome]!;
   return engineNote(outcome);
 }
+
+/* Sao lưu định kỳ lỗi (156, copy chốt ở spec 156 mục UI). */
+export const BACKUP_FOLDER_LEAD = "Thư mục cần chép, trên máy chạy app:";
+export const BACKUP_LAST_PREFIX = "Bản sao tốt gần nhất:";
+
+/** Câu lỗi và việc cần làm theo mã; `folder` chỉ dùng cho ca dữ liệu hỏng (null → bỏ câu dẫn và đường dẫn). */
+export function backupProblem(reason: string, folder: string | null): ProblemText {
+  if (reason === "low_disk") {
+    return {
+      sentence: "Không sao lưu được dữ liệu: ổ đĩa gần đầy",
+      hint: {
+        text: "Xoá bớt file không cần trên ổ chứa dữ liệu của app (là ổ ghi ở dòng “File log” cuối trang) cho tới khi trống ít nhất 2 GB. Đừng xoá gì trong thư mục dữ liệu của app. App tự thử lại mỗi giờ; sao lưu được thì hộp này tự mất.",
+        command: null,
+      },
+    };
+  }
+  if (reason === "corrupt") {
+    return {
+      sentence: "Không sao lưu được: dữ liệu của app bị hỏng",
+      hint: {
+        text: "Chưa khởi động lại app hay máy, chưa deploy: app có thể không mở lại được. Chép thư mục `backups` ra chỗ khác trước, rồi làm theo mục “Khôi phục từ bản sao” trong `docs\\operations\\README.md` ở thư mục bản cài.",
+        ...(folder !== null ? { commandLead: BACKUP_FOLDER_LEAD } : {}),
+        command: folder,
+      },
+    };
+  }
+  return {
+    sentence: "Lần sao lưu dữ liệu gần nhất bị lỗi",
+    hint: {
+      text: `Mã lỗi \`${reason}\`. App tự thử lại mỗi giờ. Nếu vài giờ nữa hộp này vẫn còn, mở file log (đường dẫn ở cuối trang), tìm dòng \`[backup]\` và tra mã lỗi trong \`docs\\operations\\README.md\` ở thư mục bản cài.`,
+      command: null,
+    },
+  };
+}
+
+/** Dòng cuối của hộp khi chưa có bản sao định kỳ nào. */
+export function backupLastMissing(reason: string): string {
+  return reason === "corrupt" ? "Chưa có bản sao định kỳ nào; thư mục trên có thể còn bản sao lúc deploy." : "Chưa có bản sao định kỳ nào.";
+}

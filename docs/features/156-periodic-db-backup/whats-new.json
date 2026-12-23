@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Khi lần sao lưu dữ liệu tự động gần nhất lỗi, mục \"Tình trạng\" hiện thêm hộp lỗi kèm việc cần làm."
+    }
+  ]
+}

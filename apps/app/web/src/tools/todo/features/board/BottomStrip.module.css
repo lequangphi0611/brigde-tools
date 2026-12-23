@@ -1,0 +1,6 @@
+.strip { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); height: 28px; padding: 0 var(--space-2); background: var(--sticky-strong); color: var(--ink); }
+.strip[data-empty="true"] { background: transparent; }
+.jump { display: inline-flex; align-items: center; gap: var(--space-1); height: 28px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+/* Viền focus vẽ vào trong: sticky cắt phần tràn. */
+.jump:focus-visible { outline: 2px solid var(--ai); outline-offset: -2px; }
+.more { margin-left: auto; }

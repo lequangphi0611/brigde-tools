@@ -18,6 +18,12 @@ async function load(path: string) {
   return { router, routeId: fullMatch?.routeId, params: fullMatch?.params as Record<string, string> | undefined };
 }
 
+describe("route của Todo (145)", () => {
+  it("/todo là bảng việc", async () => {
+    expect((await load("/todo")).routeId).toBe("/todo");
+  });
+});
+
 describe("khu Tài khoản (029, 073)", () => {
   it("/account là Thông tin, /account/ai-key là trang Key AI (route cùng cấp, deep link được)", async () => {
     expect((await load("/account")).routeId).toBe("/account");

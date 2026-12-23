@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnvironmentReport } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
-function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> } } = {}) {
+function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> }; backup?: boolean } = {}) {
   const calls: string[] = [];
   const exits: number[] = [];
   const deps = opts.fake
@@ -32,6 +32,7 @@ function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promi
         storage: { close: () => calls.push("db.close") },
         instanceLock: { release: () => calls.push("lock.release") },
         ...(opts.checks ? { checkEnvironment: opts.checks } : {}),
+        ...(opts.backup ? { periodicBackup: { start: () => calls.push("backup.start"), stop: () => calls.push("backup.stop") } } : {}),
       };
   const lifecycle = createLifecycle({
     deps,
@@ -247,5 +248,23 @@ describe("lifecycle: kiểm môi trường khi khởi động (009 AC-22)", () =
     lifecycle.onListening();
     expect(calls).not.toContain("check.run");
     expect(exits).toEqual([1]);
+  });
+});
+
+describe("156 AC-10 lịch sao lưu định kỳ", () => {
+  it("start sau poller; stop trước khi đóng storage", () => {
+    const { lifecycle, calls } = setup({ backup: true });
+    lifecycle.onListening();
+    expect(calls).toEqual(["worker.recover", "worker.start", "scheduler.start", "backup.start"]);
+    lifecycle.shutdown();
+    expect(calls.indexOf("backup.stop")).toBeGreaterThan(-1);
+    expect(calls.indexOf("backup.stop")).toBeLessThan(calls.indexOf("db.close"));
+  });
+
+  it("đang chờ bộ gửi toast thì lịch đã dừng", () => {
+    const { lifecycle, calls } = setup({ backup: true, toast: { stop: () => new Promise<void>(() => {}) } });
+    lifecycle.shutdown();
+    expect(calls).toContain("backup.stop");
+    expect(calls).not.toContain("db.close");
   });
 });

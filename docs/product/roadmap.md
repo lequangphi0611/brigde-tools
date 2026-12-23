@@ -157,6 +157,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 - **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member vào qua link mời và xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035, 058–061**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng (replan 2026-12-08, GATE 4): 028b → 029 → 030 → 058 → 059 (hoặc 033) → 032; 032 cần thêm 031, 033, 052, 059, 060, 061 và bảng kiểm Windows gom của 029, 030, 058, 059, 060 (replan 2026-12-09); còn lại (2026-12-09): 061 → 033 → 031 → 052 → 032; 034 song song sau 028b; 035 sau 034 + 029. (replan 2026-12-09) 034/035 chuyển sang [epic claude-sdk-migration](epics/claude-sdk-migration.md).
 - **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (replan 2026-12-09: M1 của epic claude-sdk-migration — 066, 069, 067) và đăng nhập (029–031).
 - **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **085–101**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 087 cần 067 merge.
+- **Tool todo** (bảng sticky theo chủ đề, dải Hôm nay có thứ tự, issue GitHub của tôi tự hiện; approved 2026-12-22): story **145–153, 157–160** (replan 2026-12-23: sticky con nhiều tầng, vị trí tự do, dây nối), ở [tools/todo/roadmap.md](tools/todo/roadmap.md). Hai cổng cần user: K1 (số `mineOpen` trên máy thật) trước 148, K2 (dùng thật 3 tuần) trước 153.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
@@ -302,6 +303,9 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 142 | **Hoạt động và hiệu quả của bot:** người dùng đánh dấu từng quan điểm hữu ích/không; admin xem số lần chạy, lỗi, thời gian, token và tỉ lệ hữu ích **theo phiên bản prompt** | chốt ở spec | có | S–M | 139, 141 |
 | 143 ✅ | (Bugfix, 2026-12-22) e2e 054b AC-10 và 089 AC-17 chập chờn trên CI (sửa hai test đã khoá, không đổi AC); CI chia e2e 3 phần, huỷ lượt cũ, giữ trace khi trượt | Test, CI | – | S | 054b, 089 |
 | 144 ✅ | (Bugfix, user báo 2026-12-22, từ lượt dùng thử) Nút "Log ngày này lên Jira" nói lý do khi nháp chưa lưu dòng nào; câu "Ngoài bộ rule" ở khung chat khớp hộp log; tên tab "Bridge Tools" | worklog, web | – | S | 095, 096 |
+| 154 ✅ | (Bugfix, 2026-12-23) Unit test `HttpJiraGateway` ca "không tới được (dns)" chập chờn vì hỏi DNS thật; giả bước phân giải tên | Test | – | S | 088, 102 |
+| 155 ✅ | (Bugfix, 2026-12-23, từ lượt dùng thử 146b) Todo: dán nhiều dòng thì danh sách cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối | todo, web | – | S | 146 |
+| 156 ✅ | **Sao lưu `app.db` định kỳ** khi app đang chạy, để dữ liệu gõ tay (Todo) không mất khi DB hỏng hoặc xoá nhầm (không gồm rollback qua migration và hỏng ổ); user yêu cầu 2026-12-23, làm trước khi dùng thật Todo | Vận hành | có (nhỏ, `/status` khi lỗi) | S | 004, 020b |
 
 ### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
 

@@ -180,3 +180,27 @@ describe("103 AC-8 route self của translator tới đúng người gọi (bả
     expect([received.get(1), received.get(2), received.get(4)]).toEqual([[], [], []]);
   });
 });
+
+describe("145 AC-14, AC-15 chủ đề todo.board (bảng chủ đề của composition root)", () => {
+  it("route self của Todo chỉ báo các kết nối của chính người gọi, kể cả admin khác không nhận", () => {
+    const tasks: Array<() => void> = [];
+    const hub = createPushHub({ timers: { after: (fn) => (tasks.push(fn), () => {}), every: () => () => {} } });
+    const received = new Map<string, string[][]>();
+    const open = (name: string, userId: number, access: UserAccess) => {
+      received.set(name, []);
+      hub.open(
+        { userId, username: name, role: access.kind === "full" ? "admin" : "member", access, sessionTokenHash: name },
+        { write: (chunk) => void (chunk.startsWith("event: change") && received.get(name)!.push(JSON.parse(chunk.split("data: ")[1]!.trim()).topics as string[])), close: () => {} },
+      );
+    };
+    const todo: UserAccess = { kind: "granted", tools: [{ tool: "todo", projects: null }] };
+    open("mai-1", 3, todo);
+    open("mai-2", 3, todo);
+    open("an", 4, todo);
+    open("admin", 1, { kind: "full" });
+    expect(hub.topicsOf("todo")).toEqual(["todo.board"]);
+    hub.signal(hub.topicsOf("todo"), { userId: 3 });
+    for (const t of tasks.splice(0)) t();
+    expect([...received.values()]).toEqual([[["todo.board"]], [["todo.board"]], [], []]);
+  });
+});

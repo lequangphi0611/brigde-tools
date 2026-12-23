@@ -38,7 +38,7 @@
   "e2e/specs/073-member-ai-key.spec.ts": "eb6f640b6e9b640d8a7034f0bc4cb687170e522b9fbd8c8cc46c541e89bf8282",
   "e2e/specs/083-members-row-height.spec.ts": "5d780804ed7f0a3305726f80a43b7b5cf0537bdede859e389abc0cd407c28f1d",
   "e2e/specs/084-bell-panel-clipped.spec.ts": "04fd0920b1e01140c2d480bd1a96c088a884a6ff433f6e955c2beb92e5787d05",
-  "e2e/specs/088-worklog-tool-shell.spec.ts": "5b0e8a9cb3138799dada54c513a84aab7741d0a0279f57d1759a11480703d011",
+  "e2e/specs/088-worklog-tool-shell.spec.ts": "688090c2565abff9c8427a04499d5794de59e08e1aa0e6723c8c91cde61cadd9",
   "e2e/specs/089-jira-pat-identity-link.spec.ts": "a0941a3f049234489f74d4e19d60d16e7b1fdb2103510ff25897271a9818b02a",
   "e2e/specs/090-my-worklogs-by-day.spec.ts": "0f8089f71af737e122cf1b11a3fa3e44a44a6a830a494b6170e3061c839d961e",
   "e2e/specs/091-worklog-calendar-days-off.spec.ts": "36350e49b6fa6ee01956c5da97365efee9d4222299a783b4dab0908c7ecdc0b3",
@@ -81,5 +81,11 @@
   "e2e/specs/134-backlog-status-unassigned.spec.ts": "0353324e8c26d21b51f053024300b2f8bb98537efb5569a958ffb5f17c99f965",
   "e2e/specs/135-backlog-label-saved-filter.spec.ts": "db7043a95a755a20656eb5b74d13c93056b4839f17ed047345e1240dacc3886b",
   "e2e/specs/144-worklog-first-use-copy.spec.ts": "3cfdbf4378fbf2583c88b30473f51d41b4a0f7f4a8a6d63f6d9a3264c991728b",
+  "e2e/specs/145-todo-sticky-board.spec.ts": "92c08ae470ad7352c385c30ec35228c3e9902ae4583dbf008bff3e946272ba4c",
+  "e2e/specs/146a-todo-edit-delete.spec.ts": "b28b21eb05ccd4b8eb6c4d843f109f839f0f0c87f29ee6bf84c3f42f0e557636",
+  "e2e/specs/146b-todo-arrange.spec.ts": "4b56032ee932fcb95c6434bf813784d1cb3998cdea91911238f83e16e1cc1ebf",
+  "e2e/specs/147-todo-today-strip.spec.ts": "a8f1a705289049bf5c7ab2cc85d8e4da280a47efe385bc311638fd4a9f9e6bc9",
+  "e2e/specs/155-todo-paste-reveal.spec.ts": "1eec8e934ece7b25805193c2997d9c41271164d706f4ab8ce4051867d5545ce2",
+  "e2e/specs/156-periodic-db-backup.spec.ts": "829ea209206bc8a9e90e58d24751ed3d72d0b6f02ff5c792448081fb2726f982",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

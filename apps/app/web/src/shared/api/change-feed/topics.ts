@@ -32,6 +32,8 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   "admin.aiSettings": [["admin", "ai-settings"]],
   // 092: chỉ query nhắc (đọc bộ nhớ server). Query trang ngày/lịch (đọc Jira) để tắt nên không bao giờ nằm ở đây.
   "worklog-assistant.reminder": [["worklog-assistant", "reminder"]],
+  // 145: bảng việc của chính người xem (server chỉ phát tới họ).
+  "todo.board": [["todo", "board"]],
   [SESSION_TOPIC]: [["app", "session"]],
 };
 
@@ -42,7 +44,11 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
  * cờ "cũ" khi xong → mất tín hiệu tới lần poll sau. Với các query này, controller tải lại **thêm một lần sau khi** lần đang chạy xong.
  * Chỉ dành cho query rẻ (đọc bộ nhớ server); query đọc hệ ngoài không vào đây.
  */
-const REREAD_AFTER_IN_FLIGHT: readonly QueryKey[] = [["worklog-assistant", "reminder"]];
+const REREAD_AFTER_IN_FLIGHT: readonly QueryKey[] = [
+  ["worklog-assistant", "reminder"],
+  // 145: hai tab cùng ghi, tín hiệu tới lúc bảng đang tải bị gộp mất việc của tab kia.
+  ["todo", "board"],
+];
 
 /** `queryKey` thuộc nhóm "tải lại thêm một lần sau lần đang chạy" (so tiền tố như `invalidateQueries`). */
 export function rereadsAfterInFlight(queryKey: readonly unknown[]): boolean {

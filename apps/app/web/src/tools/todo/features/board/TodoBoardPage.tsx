@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { IconPlus } from "../../../../shared/ui/Icons.tsx";
+import { Notice } from "../../../../shared/ui/Notice.tsx";
+import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import type { BoardDto } from "./api.ts";
+import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
+import { quickAddQueue, tickQueue, type ArrangeCommand } from "./board-stores.ts";
+import { todoCopy } from "./copy.ts";
+import { Dock } from "./Dock.tsx";
+import { useRestoredFocus } from "./use-restored-focus.ts";
+import { useStickyEditWatch } from "./use-sticky-edit-watch.ts";
+import { Orphans } from "./Orphans.tsx";
+import { StickyCard } from "./StickyCard.tsx";
+import { StickyForm } from "./StickyForm.tsx";
+import styles from "./TodoBoardPage.module.css";
+import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { TodayStrip } from "./TodayStrip.tsx";
+import { useBoard } from "./use-board.ts";
+
+/** Bảng như sẽ thấy khi lệnh đang gửi thành công. */
+function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
+  switch (command.kind) {
+    case "sticky":
+      return withPlacedSticky(board, command);
+    case "task":
+      return command.move ? board : withPlacedTask(board, command);
+    case "today-item":
+      return withTodayChoice(board, command);
+    case "today-place":
+      return withPlacedToday(board, command);
+  }
+}
+
+/** Trang `/todo` (145): các sticky của người đang đăng nhập, ghi nhanh và tick tại chỗ. */
+export function TodoBoardPage() {
+  const { value, retry, ticks, pending, arrange } = useBoard();
+  const [formRequested, setFormRequested] = useState(false);
+  const [formFocus, setFormFocus] = useState(0);
+  /** Sticky vừa tạo: con trỏ nhảy vào ô ghi nhanh của nó. */
+  const [focusSticky, setFocusSticky] = useState<number | null>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const addRef = useRef<HTMLSpanElement>(null);
+  const focusAdd = useRef(false);
+
+  useRestoredFocus(value.state === "ok" ? value.data : null);
+
+  const stickies = value.state === "ok" ? value.data.stickies : null;
+  const onStickyEditing = useStickyEditWatch(stickies);
+  const empty = stickies !== null && stickies.length === 0;
+  // Form đã mở ở bảng trống thì giữ mở khi sticky tới từ tab khác, để không mất chữ đang gõ.
+  useEffect(() => {
+    if (empty) setFormRequested(true);
+  }, [empty]);
+  const formOpen = stickies !== null && (empty || formRequested);
+
+  useEffect(() => {
+    if (!formOpen && focusAdd.current) {
+      focusAdd.current = false;
+      addRef.current?.querySelector("button")?.focus();
+    }
+  }, [formOpen]);
+
+  // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ. Chuyển sang sticky khác thì chờ server.
+  const placing = arrange.pending;
+  const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
+  const shown = shownBoard?.stickies ?? null;
+  const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
+  const order = (shown ?? []).map((s) => s.id);
+  const full = stickies !== null && stickies.length >= MAX_STICKIES;
+  const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
+  const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
+
+  return (
+    <PageLayout
+      data-testid="todo-page"
+      data-state={state}
+      topbar={
+        <>
+          <TopbarTitle>{todoCopy.pageTitle}</TopbarTitle>
+          {stickies !== null && !empty ? (
+            <TopbarActions>
+              {value.state === "ok" && value.refreshError ? (
+                <span role="status" data-testid="todo-refresh-error">
+                  <StatusBadge tone="neutral">{todoCopy.refreshFailed}</StatusBadge>
+                </span>
+              ) : null}
+              {full ? (
+                <span className="t-meta" data-testid="todo-sticky-limit">
+                  {todoCopy.stickyLimit}
+                </span>
+              ) : null}
+              <span ref={addRef}>
+                <Button
+                  data-testid="todo-add-sticky"
+                  disabled={full}
+                  onClick={() => {
+                    setFormRequested(true);
+                    setFormFocus((n) => n + 1);
+                  }}
+                >
+                  <IconPlus />
+                  {todoCopy.addSticky}
+                </Button>
+              </span>
+            </TopbarActions>
+          ) : null}
+        </>
+      }
+    >
+      {value.state === "loading" ? (
+        <p className={`${styles.muted} t-body`} data-testid="todo-loading" role="status" aria-busy="true">
+          {todoCopy.loading}
+        </p>
+      ) : stickies === null || today === null ? (
+        <Notice variant="error" role="alert" title={todoCopy.loadFailedTitle} testId="todo-load-error" actions={<Button data-testid="todo-load-retry" onClick={retry}>{todoCopy.retry}</Button>}>
+          <p className="t-body">{todoCopy.loadFailedBody}</p>
+        </Notice>
+      ) : (
+        <>
+          <Orphans items={orphans} onDiscard={quickAddQueue.discard} />
+          {empty ? (
+            <div className={styles.intro} data-testid="todo-intro">
+              <h2 className="t-title-section">{todoCopy.introTitle}</h2>
+              <p className="t-body">{todoCopy.introBody}</p>
+            </div>
+          ) : null}
+          {empty ? null : (
+            <TodayStrip
+              view={today}
+              openMenu={openMenu}
+              onMenu={setOpenMenu}
+              busy={placing !== null}
+              tickErrors={ticks.errors}
+              onToggle={(taskId, stickyId, title, done) => tickQueue.set({ taskId, stickyId, title }, done)}
+            />
+          )}
+          <div className={styles.grid}>
+            {(shown ?? stickies).map((sticky) => (
+              <StickyCard
+                key={sticky.id}
+                sticky={sticky}
+                others={stickies.filter((s) => s.id !== sticky.id)}
+                order={order}
+                openMenu={openMenu}
+                onMenu={setOpenMenu}
+                view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
+                today={today}
+                arranging={placing !== null}
+                tickError={ticks.errors.get(sticky.id)?.title ?? null}
+                onStickyEditing={onStickyEditing}
+                focusQuickAdd={focusSticky === sticky.id}
+                onQuickAddFocused={() => setFocusSticky(null)}
+                onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}
+                onToggle={(taskId, title, done) => tickQueue.set({ taskId, stickyId: sticky.id, title }, done)}
+                onRetry={quickAddQueue.retry}
+                onRetryAll={quickAddQueue.retryAll}
+                onDiscard={quickAddQueue.discard}
+              />
+            ))}
+            {formOpen ? (
+              <StickyForm
+                stickies={stickies}
+                focusRequest={formFocus}
+                onCreated={(sticky) => {
+                  setFormRequested(false);
+                  setFocusSticky(sticky.id);
+                }}
+                {...(empty
+                  ? {}
+                  : {
+                      onCancel: () => {
+                        focusAdd.current = true;
+                        setFormRequested(false);
+                      },
+                    })}
+              />
+            ) : null}
+          </div>
+          <p className="sr-only" aria-live="polite">
+            {arrange.announcement}
+          </p>
+          <Dock />
+        </>
+      )}
+    </PageLayout>
+  );
+}

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đưa vài việc vào dải \"Hôm nay\" bằng \"Đưa vào Hôm nay\" trong ⋯ của một việc, rồi xếp thứ tự lên xuống ngay trong dải."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Sang ngày mới, việc hôm trước còn chưa xong hiện cạnh dải để bạn bấm \"Chọn lại\" đưa vào lại hôm nay."
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { EnvironmentDto, StatusDto } from "./api.ts";
 import { errorHint } from "../../shared/error-hint.ts";
 import {
+  backupLastMissing,
+  backupProblem,
   claudeBadge,
   claudeProblem,
   engineBadge,
@@ -219,5 +221,44 @@ describe("danh sách project trong khối Poll (013a)", () => {
     expect(projectDisplayName(proj(3, "  "))).toBe("fake/3");
     expect(projectRef(proj(2))).toBe("fake/2");
     expect(projectSeqLabel(2)).toBe("#2");
+  });
+});
+
+describe("156 AC-11 hộp sao lưu lỗi", () => {
+  const folder = "C:\\data\\backups";
+
+  it("ổ gần đầy: việc cần làm, không đường dẫn", () => {
+    expect(backupProblem("low_disk", folder)).toEqual({
+      sentence: "Không sao lưu được dữ liệu: ổ đĩa gần đầy",
+      hint: {
+        text: "Xoá bớt file không cần trên ổ chứa dữ liệu của app (là ổ ghi ở dòng “File log” cuối trang) cho tới khi trống ít nhất 2 GB. Đừng xoá gì trong thư mục dữ liệu của app. App tự thử lại mỗi giờ; sao lưu được thì hộp này tự mất.",
+        command: null,
+      },
+    });
+  });
+
+  it("dữ liệu hỏng: câu dẫn + đường dẫn backups; không biết thư mục thì bỏ cả hai", () => {
+    const text =
+      "Chưa khởi động lại app hay máy, chưa deploy: app có thể không mở lại được. Chép thư mục `backups` ra chỗ khác trước, rồi làm theo mục “Khôi phục từ bản sao” trong `docs\\operations\\README.md` ở thư mục bản cài.";
+    expect(backupProblem("corrupt", folder)).toEqual({
+      sentence: "Không sao lưu được: dữ liệu của app bị hỏng",
+      hint: { text, commandLead: "Thư mục cần chép, trên máy chạy app:", command: folder },
+    });
+    expect(backupProblem("corrupt", null).hint).toEqual({ text, command: null });
+  });
+
+  it.each(["busy", "open_failed", "write_failed", "internal", "ly_do_la"])("%s: câu lỗi khác hiện mã lỗi", (reason) => {
+    expect(backupProblem(reason, folder)).toEqual({
+      sentence: "Lần sao lưu dữ liệu gần nhất bị lỗi",
+      hint: {
+        text: `Mã lỗi \`${reason}\`. App tự thử lại mỗi giờ. Nếu vài giờ nữa hộp này vẫn còn, mở file log (đường dẫn ở cuối trang), tìm dòng \`[backup]\` và tra mã lỗi trong \`docs\\operations\\README.md\` ở thư mục bản cài.`,
+        command: null,
+      },
+    });
+  });
+
+  it("chưa có bản sao: câu riêng cho ca dữ liệu hỏng", () => {
+    expect(backupLastMissing("write_failed")).toBe("Chưa có bản sao định kỳ nào.");
+    expect(backupLastMissing("corrupt")).toBe("Chưa có bản sao định kỳ nào; thư mục trên có thể còn bản sao lúc deploy.");
   });
 });
