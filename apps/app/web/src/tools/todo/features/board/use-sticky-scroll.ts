@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { arrangeStore } from "./board-stores.ts";
 import { NO_STRIP, sameStrip, stripState, type StripState } from "./bottom-strip.ts";
 
 const ROW = '[data-testid="todo-task"]';
@@ -32,8 +33,12 @@ function measure(scroller: HTMLElement, content: HTMLElement): StripState {
 
 const STICKY_MOVE = '[data-testid="todo-sticky-up"], [data-testid="todo-sticky-down"]';
 
-/** Đổi thứ tự sticky có thể đưa thẻ ra ngoài khung nhìn: nút "Lên trước", "Xuống sau" đang giữ focus phải còn thấy. */
+/**
+ * Đổi thứ tự sticky có thể đưa thẻ ra ngoài khung nhìn: nút "Lên trước", "Xuống sau" đang giữ focus phải còn thấy. Chỉ khi chính tab này vừa
+ * bấm (lệnh đang gửi): thứ tự đổi từ tab khác thì không kéo trang khỏi chỗ đang đọc.
+ */
 function keepMoveButtonInView(sticky: HTMLElement): void {
+  if (arrangeStore.get().pending?.kind !== "sticky") return;
   const active = document.activeElement;
   if (active && sticky.contains(active) && active.matches(STICKY_MOVE)) active.scrollIntoView({ block: "nearest" });
 }
