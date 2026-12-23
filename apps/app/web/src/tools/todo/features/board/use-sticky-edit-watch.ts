@@ -17,13 +17,15 @@ export function useStickyEditWatch(stickies: readonly StickyDto[] | null): (stic
     const before = previous.current;
     const after = stickies.map((s) => s.id);
     previous.current = after;
-    const gone = [...editing.current].find((id) => !after.includes(id));
-    if (gone === undefined) return;
-    editing.current.delete(gone);
+    // Hai form có thể mất trong cùng một lần đọc bảng: bỏ cả hai, báo một lần, focus tính từ sticky đầu tiên mất.
+    const gone = [...editing.current].filter((id) => !after.includes(id));
+    const [first] = gone;
+    if (first === undefined) return;
+    for (const id of gone) editing.current.delete(id);
     dockStore.report(todoCopy.stickyGone);
     // Đang gõ ở chỗ khác thì không kéo focus; bảng trống thì form tạo tự nhận focus khi hiện.
     if (document.activeElement !== document.body) return;
-    const neighbour = neighbourOf(before, after, gone);
+    const neighbour = neighbourOf(before, after, first);
     const card = neighbour === null ? null : document.querySelector(`[data-sticky-id="${neighbour}"]`);
     const target =
       card?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]') ??
