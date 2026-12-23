@@ -63,4 +63,4 @@ Không.
 | GATE B | 2026-12-23 | User duyệt 3 test ("Duyệt"). Đã khoá, chỉ thêm file 155 |
 | 3 Sửa | 2026-12-23 | Theo kế hoạch, orchestrator tự sửa (2 file web) |
 | 4 Verify | 2026-12-23 | Đang chạy `pnpm verify`. Bỏ `reviewer`: diff nhỏ, chỉ web, không đụng nhóm bắt buộc |
-| 4b Có gì mới | 2026-12-23 | Có note (agent `whats-new-writer`) |
+| 4b Có gì mới | 2026-12-23 | Có note (agent `whats-new-writer`); user nhờ sửa câu vì nháp ghi sai hướng khuất |

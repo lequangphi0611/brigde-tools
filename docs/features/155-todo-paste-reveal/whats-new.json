@@ -4,7 +4,7 @@
       "tool": "todo",
       "audience": "everyone",
       "kind": "fix",
-      "text": "Giờ dán nhiều dòng vào một sticky rồi bấm \"Thêm n việc\" xong, các dòng đầu vừa dán vẫn hiện ngay, không bị khuất dưới dòng cuối."
+      "text": "Dán nhiều dòng vào một sticky xong, danh sách cho thấy ngay từ dòng đầu vừa dán, không còn nhảy xuống dòng cuối."
     }
   ]
 }
