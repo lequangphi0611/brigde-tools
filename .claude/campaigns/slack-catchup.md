@@ -2,12 +2,12 @@
 - Mục tiêu: xong MVP tool slack-catchup theo `docs/product/tools/slack-catchup/roadmap.md` (145–153).
 - Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho e2e của story trong danh sách. Bảo mật: chỉ trong phạm vi đã chốt ở vision; vượt ra thì hỏi.
 - Khoảng chờ giữa story: 0 ở phiên backend; story `f` do user tự bấm chạy.
-- Nhánh: claude/brave-ptolemy-oejcix (cả hai phiên dùng chung, mỗi lúc một phiên) · PR: cuối chiến dịch hỏi user
+- Nhánh: claude/brave-ptolemy-oejcix (cả hai phiên dùng chung, mỗi lúc một phiên) · PR: #47 (user yêu cầu mở 2026-12-23; user quyết lúc merge)
 - Điều kiện dừng: verify đỏ 3 vòng; đổi hành vi e2e đã khoá của story ngoài danh sách; vượt phạm vi bảo mật; thêm dependency; tới mục "cần user" hoặc mục của phiên kia.
 
 ## Hai phiên (quy ước tạm, chỉ cho chiến dịch này; không chép vào CLAUDE.md, skill hay docs)
 Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằng cách thử mở Chromium của Playwright.
-- **Claude duet (không Chromium): mục `b`.** Chạy liền, không chờ. Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check`; ghi "e2e chưa chạy" vào Workflow log. Không đụng `e2e/`. Bước design, e2e, dùng thử của `/feature` bỏ qua. Spec phải có mục "Hợp đồng API" cho `f`.
+- **Claude duet (không Chromium): mục `b`.** Chạy liền, không chờ. Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check`; e2e để CI của PR #47 chạy sau khi push; xem kết quả CI trước khi đóng mục, PR không còn mở thì ghi "e2e chưa chạy" vào Workflow log. Không đụng `e2e/`. Bước design, e2e, dùng thử của `/feature` bỏ qua. Spec phải có mục "Hợp đồng API" cho `f`.
 - **Claude Code (có Chromium): mục `f`.** User gõ `/campaign resume slack-catchup`. Mục `f` đầu tiên của mỗi đợt: chạy `pnpm verify` trước khi sửa gì, để bắt lỗi e2e do các mục `b` gây ra. Đủ design, e2e, `user-tester`, chụp màn gửi user.
 - **Gặp mục không thuộc phiên mình:** commit, push, dừng, không hẹn giờ. Báo user: vừa xong gì, mục kế, phiên nào chạy, lệnh cần gõ, và in lại các mục còn lại theo thứ tự.
 
