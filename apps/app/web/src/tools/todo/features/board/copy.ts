@@ -33,6 +33,10 @@ export const todoCopy = {
   titleTooLong: (n: number): string => `Tên việc tối đa 200 ký tự, đang có ${n}.`,
   taskLimit: "Sticky đã đủ 200 việc chưa xong. Tick xong bớt rồi ghi tiếp.",
   tickFailed: (title: string): string => `Chưa cập nhật được “${title}”. Hãy tick lại.`,
+  taskGone: "Việc này không còn trên bảng.",
+  close: "Đóng",
+  orphanTitle: "Việc chưa lưu của sticky đã bị xoá",
+  orphanBody: "Sticky chứa các việc này không còn trên bảng. Hãy chép lại chữ bạn cần rồi bấm Bỏ.",
   loading: "Đang tải bảng việc…",
   loadFailedTitle: "Không tải được bảng việc",
   loadFailedBody: "Có thể do mất mạng hoặc Bridge Tools đang tắt. Hãy thử lại sau ít phút.",
@@ -48,4 +52,5 @@ export const UNSAVED_REASONS = {
   forbidden: "Bạn không còn được cấp quyền dùng Todo.",
   not_found: "Không tìm thấy sticky này trên bảng của bạn.",
   task_limit: "Sticky đã đủ 200 việc chưa xong.",
+  task_deleted: "Việc này đã được lưu rồi bị xoá.",
 } as const;

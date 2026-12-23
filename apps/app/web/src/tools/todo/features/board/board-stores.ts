@@ -2,7 +2,9 @@ import type { QueryClient } from "@tanstack/react-query";
 import { loadWithTimeout, type Loaded } from "../../../../shared/api/polled.ts";
 import { onSignIn, onSignOut } from "../../../../shared/api/session-signals.ts";
 import { fetchBoard, postTask, putTaskDone, todoBoardQueryKey, type BoardDto } from "./api.ts";
-import { withNewTask, withTask } from "./board-logic.ts";
+import { withNewTask, withoutTask, withTask } from "./board-logic.ts";
+import { todoCopy } from "./copy.ts";
+import { createDockStore } from "./dock-store.ts";
 import { createQuickAddQueue } from "./quick-add-sender.ts";
 import { createTickQueue } from "./tick-sender.ts";
 
@@ -22,13 +24,26 @@ export async function patchBoard(queryClient: QueryClient, patch: (board: BoardD
   queryClient.setQueryData<Loaded<BoardDto>>(todoBoardQueryKey, (old) => (old?.kind === "ok" ? { kind: "ok", data: patch(old.data) } : old));
 }
 
-const reloadBoard = (): void => void client?.invalidateQueries({ queryKey: todoBoardQueryKey });
+export const reloadBoard = (): void => void client?.invalidateQueries({ queryKey: todoBoardQueryKey });
+
+export const dockStore = createDockStore();
+
+/** Vá cache của trang đang gắn (không làm gì nếu trang chưa từng mở). */
+export async function patchCached(patch: (board: BoardDto) => BoardDto): Promise<void> {
+  if (client !== null) await patchBoard(client, patch);
+}
+
+/** Việc đã bị xoá ở nơi khác: bỏ dòng, báo, đọc lại bảng. */
+export async function taskGone(taskId: number): Promise<void> {
+  dockStore.report(todoCopy.taskGone);
+  await patchCached((board) => withoutTask(board, taskId));
+}
 
 export const quickAddQueue = createQuickAddQueue({
   post: (item) => postTask(item.stickyId, { title: item.title, clientKey: item.clientKey }),
-  async saved(stickyId, task) {
+  async saved(task) {
     if (client === null) return;
-    await patchBoard(client, (board) => withNewTask(board, stickyId, task));
+    await patchBoard(client, (board) => withNewTask(board, task));
     reloadBoard();
   },
   async reread(signal) {
@@ -41,8 +56,9 @@ export const quickAddQueue = createQuickAddQueue({
 export const tickQueue = createTickQueue({
   put: putTaskDone,
   async saved(task) {
-    if (client !== null) await patchBoard(client, (board) => withTask(board, task));
+    await patchCached((board) => withTask(board, task));
   },
+  gone: taskGone,
   settled: reloadBoard,
 });
 
@@ -50,6 +66,7 @@ export const tickQueue = createTickQueue({
 export function switchOwner(username: string): void {
   if (quickAddQueue.snapshot().owner === username) return;
   tickQueue.reset();
+  dockStore.reset();
   quickAddQueue.setOwner(username);
 }
 
@@ -57,6 +74,7 @@ onSignIn(switchOwner);
 onSignOut(() => {
   quickAddQueue.signOut();
   tickQueue.reset();
+  dockStore.reset();
 });
 
 /** Đóng hay tải lại tab khi còn dòng đang lưu hoặc chưa lưu thì trình duyệt hỏi (kể cả khi đang ở trang khác trong app). */

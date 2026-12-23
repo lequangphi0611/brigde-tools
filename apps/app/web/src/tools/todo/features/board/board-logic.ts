@@ -44,11 +44,14 @@ export function leastUsedColor(stickies: ReadonlyArray<{ readonly color: number 
   return uses.indexOf(Math.min(...uses)) + 1;
 }
 
-/** Việc chưa xong theo `id`, rồi việc đã xong, xong gần nhất trước (bằng giờ thì `id` lớn trước): khớp thứ tự của server. */
+const byPosition = (a: { readonly position: number; readonly id: number }, b: { readonly position: number; readonly id: number }): number =>
+  a.position - b.position || a.id - b.id;
+
+/** Việc chưa xong theo `(position, id)`, rồi việc đã xong, xong gần nhất trước (bằng giờ thì `id` lớn trước): khớp thứ tự của server. */
 function orderTasks(tasks: readonly TaskDto[]): TaskDto[] {
   return [...tasks].sort((a, b) => {
     if (a.doneAt === null || b.doneAt === null) {
-      if (a.doneAt === null && b.doneAt === null) return a.id - b.id;
+      if (a.doneAt === null && b.doneAt === null) return byPosition(a, b);
       return a.doneAt === null ? -1 : 1;
     }
     return b.doneAt.localeCompare(a.doneAt) || b.id - a.id;
@@ -56,16 +59,47 @@ function orderTasks(tasks: readonly TaskDto[]): TaskDto[] {
 }
 
 export function withSticky(board: BoardDto, sticky: StickyDto): BoardDto {
-  return { stickies: [...board.stickies.filter((s) => s.id !== sticky.id), sticky].sort((a, b) => a.id - b.id) };
+  return { stickies: [...board.stickies.filter((s) => s.id !== sticky.id), sticky].sort(byPosition) };
 }
 
-/** Thêm việc vừa lưu. Bảng đã có việc đó thì giữ nguyên: bản đang có cũng từ server và có thể mới hơn (vừa được tick). */
-export function withNewTask(board: BoardDto, stickyId: number, task: TaskDto): BoardDto {
-  return { stickies: board.stickies.map((s) => (s.id === stickyId && !s.tasks.some((t) => t.id === task.id) ? { ...s, tasks: orderTasks([...s.tasks, task]) } : s)) };
+const isDone = (task: TaskDto): number => (task.doneAt === null ? 0 : 1);
+
+/**
+ * Thêm việc vừa lưu vào sticky mà server nói nó đang ở. Bảng đã có việc đó (ở bất kỳ sticky nào) thì giữ nguyên: bản đang có cũng từ
+ * server và có thể mới hơn (vừa được tick).
+ */
+export function withNewTask(board: BoardDto, task: TaskDto): BoardDto {
+  if (board.stickies.some((s) => s.tasks.some((t) => t.id === task.id))) return board;
+  return {
+    stickies: board.stickies.map((s) =>
+      s.id === task.stickyId ? { ...s, doneCount: s.doneCount + isDone(task), tasks: orderTasks([...s.tasks, task]) } : s,
+    ),
+  };
 }
 
 export function withTask(board: BoardDto, task: TaskDto): BoardDto {
-  return { stickies: board.stickies.map((s) => (s.tasks.some((t) => t.id === task.id) ? { ...s, tasks: orderTasks(s.tasks.map((t) => (t.id === task.id ? task : t))) } : s)) };
+  return {
+    stickies: board.stickies.map((s) => {
+      const old = s.tasks.find((t) => t.id === task.id);
+      if (old === undefined) return s;
+      return { ...s, doneCount: s.doneCount + isDone(task) - isDone(old), tasks: orderTasks(s.tasks.map((t) => (t === old ? task : t))) };
+    }),
+  };
+}
+
+export function withoutTask(board: BoardDto, taskId: number): BoardDto {
+  return {
+    stickies: board.stickies.map((s) => {
+      const old = s.tasks.find((t) => t.id === taskId);
+      return old === undefined ? s : { ...s, doneCount: s.doneCount - isDone(old), tasks: s.tasks.filter((t) => t !== old) };
+    }),
+  };
+}
+
+/** Dòng chờ mà sticky của nó không còn trên bảng (bị xoá ở tab khác): hiện riêng để chữ không mất. */
+export function orphanTasks(board: BoardDto, pending: readonly PendingTask[]): PendingTask[] {
+  const stickies = new Set(board.stickies.map((s) => s.id));
+  return pending.filter((p) => !stickies.has(p.stickyId));
 }
 
 export const clientKeysOf = (board: BoardDto): ReadonlySet<string> => new Set(board.stickies.flatMap((s) => s.tasks.map((t) => t.clientKey)));

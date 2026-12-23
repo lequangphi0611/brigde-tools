@@ -5,8 +5,8 @@ import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "
 import { bindBoardClient, quickAddQueue } from "./board-stores.ts";
 
 const KEY = "0".repeat(32);
-const task = (id: number, clientKey: string, title = `t${id}`): TaskDto => ({ id, title, clientKey, createdAt: "2026-01-01T00:00:00.000Z", doneAt: null });
-const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, tasks });
+const task = (id: number, clientKey: string, title = `t${id}`): TaskDto => ({ id, stickyId: 1, title, clientKey, createdAt: "2026-01-01T00:00:00.000Z", doneAt: null, position: id });
+const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, doneCount: 0, tasks });
 const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: { stickies } });
 const cached = (client: QueryClient): BoardDto | undefined => client.getQueryData<ReturnType<typeof loaded>>(todoBoardQueryKey)?.data;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

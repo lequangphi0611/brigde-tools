@@ -3,16 +3,21 @@ import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
 /** DTO khai báo lại từ `/api/todo/*` (khớp `tools/todo/http/todo-api.ts`; web không import server). */
 export interface TaskDto {
   readonly id: number;
+  readonly stickyId: number;
   readonly title: string;
   readonly clientKey: string;
   readonly createdAt: string;
   readonly doneAt: string | null;
+  readonly position: number;
 }
 
 export interface StickyDto {
   readonly id: number;
   readonly name: string;
   readonly color: number;
+  readonly position: number;
+  /** Tổng việc đã xong còn trên bảng; `tasks` chỉ có tối đa 20 việc xong gần nhất. */
+  readonly doneCount: number;
   readonly tasks: readonly TaskDto[];
 }
 

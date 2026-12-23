@@ -1,5 +1,5 @@
 /** Hàng chờ ghi nhanh (145): chỉ chứa việc **chưa có** trên server, theo thứ tự gửi. Thuần. */
-export type UnsavedReason = "offline" | "maybe_saved" | "server" | "session" | "forbidden" | "not_found" | "task_limit";
+export type UnsavedReason = "offline" | "maybe_saved" | "server" | "session" | "forbidden" | "not_found" | "task_limit" | "task_deleted";
 
 export interface PendingTask {
   readonly clientKey: string;

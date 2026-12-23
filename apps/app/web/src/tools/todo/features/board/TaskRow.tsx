@@ -56,11 +56,13 @@ export function TaskRow({ task, onToggle, onRetry, onDiscard }: TaskRowProps) {
       {state === "unsaved" && task.reason !== null ? (
         <div className={`${styles.problem} t-meta`}>
           <p className={styles.reason}>
-            <strong>{todoCopy.unsaved}</strong> <span>{UNSAVED_REASONS[task.reason]}</span>
+            {task.reason === "task_deleted" ? null : <strong>{todoCopy.unsaved}</strong>} <span>{UNSAVED_REASONS[task.reason]}</span>
           </p>
-          <Button data-testid="todo-task-retry" aria-describedby={titleId} onClick={() => onRetry(clientKey)}>
-            {todoCopy.retry}
-          </Button>
+          {task.reason === "task_deleted" ? null : (
+            <Button data-testid="todo-task-retry" aria-describedby={titleId} onClick={() => onRetry(clientKey)}>
+              {todoCopy.retry}
+            </Button>
+          )}
           <Button data-testid="todo-task-discard" aria-describedby={titleId} onClick={() => onDiscard(clientKey)}>
             {todoCopy.discard}
           </Button>

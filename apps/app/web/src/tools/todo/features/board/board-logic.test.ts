@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, leastUsedColor, stickyView, withNewTask, withSticky } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, leastUsedColor, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
-const task = (id: number, doneAt: string | null = null): TaskDto => ({ id, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt });
-const sticky: StickyDto = { id: 1, name: "s", color: 1, tasks: [task(1), task(2), task(3, "2026-01-02T00:00:00.000Z")] };
+const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
+const DONE_AT = "2026-01-02T00:00:00.000Z";
+const sticky: StickyDto = { id: 1, name: "s", color: 1, position: 1, doneCount: 1, tasks: [task(1), task(2), task(3, DONE_AT)] };
+const other: StickyDto = { id: 2, name: "b", color: 2, position: 2, doneCount: 0, tasks: [] };
 const pending = (clientKey: string, status: PendingTask["status"]): PendingTask => ({ clientKey, stickyId: 1, title: clientKey, status, reason: status === "unsaved" ? "server" : null });
 const titles = (rows: ReadonlyArray<{ readonly title: string }>) => rows.map((r) => r.title);
 
@@ -42,15 +44,47 @@ describe("stickyView", () => {
 
 describe("vá cache", () => {
   it("thêm sticky và việc không sinh bản đôi, đúng thứ tự", () => {
-    const board = withSticky({ stickies: [sticky] }, { id: 2, name: "b", color: 2, tasks: [] });
+    const board = withSticky({ stickies: [sticky] }, other);
     expect(board.stickies.map((s) => s.id)).toEqual([1, 2]);
     expect(withSticky(board, sticky).stickies).toHaveLength(2);
-    const added = withNewTask(withNewTask(board, 1, task(4)), 1, task(4));
+    const added = withNewTask(withNewTask(board, task(4)), task(4));
     expect(added.stickies[0]!.tasks.map((t) => t.id)).toEqual([1, 2, 4, 3]);
   });
 
+  it("sticky và việc chưa xong xếp theo vị trí, bằng nhau thì id (146 AC-1)", () => {
+    const board = withSticky({ stickies: [{ ...other, position: 1 }] }, { ...sticky, position: 5 });
+    expect(board.stickies.map((s) => s.id)).toEqual([2, 1]);
+    const moved: StickyDto = { ...sticky, tasks: [task(1, null, 9), task(2, null, 3), task(4, null, 3)] };
+    expect(titles(stickyView(moved, [], new Map()).open)).toEqual(["t2", "t4", "t1"]);
+  });
+
   it("câu trả lời tạo việc về muộn không bỏ tick của việc đã có trên bảng", () => {
-    const board = withNewTask({ stickies: [sticky] }, 1, task(3));
-    expect(board.stickies[0]!.tasks.find((t) => t.id === 3)?.doneAt).toBe("2026-01-02T00:00:00.000Z");
+    const board = withNewTask({ stickies: [sticky] }, task(3));
+    expect(board.stickies[0]!.tasks.find((t) => t.id === 3)?.doneAt).toBe(DONE_AT);
+  });
+
+  it("việc lưu xong đặt theo stickyId của server; đã có ở sticky khác thì giữ nguyên chỗ", () => {
+    const board = { stickies: [sticky, other] };
+    expect(withNewTask(board, task(4, null, 4, 2)).stickies[1]!.tasks.map((t) => t.id)).toEqual([4]);
+    expect(withNewTask(board, task(1, null, 1, 2))).toEqual(board);
+  });
+
+  it("tick và xoá đổi số việc đã xong theo chênh lệch, không đếm hai lần (146 AC-11)", () => {
+    const board = { stickies: [sticky] };
+    const ticked = withTask(board, task(1, DONE_AT));
+    expect(ticked.stickies[0]!.doneCount).toBe(2);
+    expect(withTask(ticked, task(1, DONE_AT)).stickies[0]!.doneCount).toBe(2);
+    expect(withTask(ticked, task(1)).stickies[0]!.doneCount).toBe(1);
+    expect(withoutTask(board, 3).stickies[0]).toMatchObject({ doneCount: 0, tasks: [{ id: 1 }, { id: 2 }] });
+    expect(withoutTask(board, 1).stickies[0]!.doneCount).toBe(1);
+    expect(withoutTask(board, 99)).toEqual(board);
+  });
+});
+
+describe("orphanTasks (146 AC-9)", () => {
+  it("dòng chờ của sticky không còn trên bảng, theo thứ tự ghi", () => {
+    const items = [pending("x", "unsaved"), { ...pending("y", "unsaved"), stickyId: 9 }, { ...pending("z", "queued"), stickyId: 9 }];
+    expect(titles(orphanTasks({ stickies: [sticky] }, items))).toEqual(["y", "z"]);
+    expect(titles(orphanTasks({ stickies: [] }, items))).toEqual(["x", "y", "z"]);
   });
 });

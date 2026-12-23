@@ -34,8 +34,8 @@ describe("queueReducer (145 AC-4, AC-5, AC-6)", () => {
   });
 });
 
-const task = (clientKey: string): TaskDto => ({ id: 1, title: clientKey, clientKey, createdAt: "2026-01-01T00:00:00.000Z", doneAt: null });
-const boardWith = (...keys: string[]): BoardDto => ({ stickies: [{ id: 1, name: "s", color: 1, tasks: keys.map(task) }] });
+const task = (clientKey: string): TaskDto => ({ id: 1, stickyId: 1, title: clientKey, clientKey, createdAt: "2026-01-01T00:00:00.000Z", doneAt: null, position: 1 });
+const boardWith = (...keys: string[]): BoardDto => ({ stickies: [{ id: 1, name: "s", color: 1, position: 1, doneCount: 0, tasks: keys.map(task) }] });
 
 function queue(over: Partial<QuickAddIo> = {}) {
   const posted: string[] = [];
@@ -111,7 +111,7 @@ describe("createQuickAddQueue", () => {
     for (const board of [boardWith("x", "a"), null]) {
       const { q, answer } = queue({
         reread: () => Promise.resolve(board),
-        saved: (stickyId, t) => Promise.resolve(void calls.push(`saved:${stickyId}:${t.clientKey}`)),
+        saved: (t) => Promise.resolve(void calls.push(`saved:${t.stickyId}:${t.clientKey}`)),
         reload: () => void calls.push("reload"),
       });
       q.add("a", 1, "a");
@@ -127,7 +127,23 @@ describe("createQuickAddQueue", () => {
     expect(reasonOfStatus(403, "password_change_required")).toBe("server");
     expect(reasonOfStatus(404, "sticky_not_found")).toBe("not_found");
     expect(reasonOfStatus(409, "task_limit")).toBe("task_limit");
+    expect(reasonOfStatus(409, "task_deleted")).toBe("task_deleted");
     expect(reasonOfStatus(500, "internal")).toBe("server");
     expect(reasonOfStatus(400, "invalid_title")).toBe("server");
+  });
+});
+
+describe("gửi lại thứ đã bị xoá (146 AC-9, AC-10)", () => {
+  it.each([
+    [409, "task_deleted"],
+    [404, "sticky_not_found"],
+  ])("%i %s: giữ dòng với lý do, tải lại bảng", async (status, code) => {
+    const reload = vi.fn();
+    const { q, answer } = queue({ reload });
+    q.add("a", 1, "a");
+    answer({ kind: "http", status, code });
+    await settle();
+    expect(q.snapshot().items).toHaveLength(1);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

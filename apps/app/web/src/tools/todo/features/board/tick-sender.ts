@@ -14,6 +14,8 @@ export interface TickIo {
   readonly put: (taskId: number, done: boolean) => Promise<WriteResult<TaskDto>>;
   /** Đưa trạng thái server vừa trả vào cache bảng. */
   readonly saved: (task: TaskDto) => Promise<void>;
+  /** Việc không còn trên server (đã xoá ở nơi khác). */
+  readonly gone: (taskId: number) => Promise<void>;
   /** Hết lượt gửi của một việc: tải lại bảng. */
   readonly settled: () => void;
 }
@@ -52,6 +54,11 @@ export function createTickQueue(io: TickIo) {
         await io.saved(res.data);
         if (mine !== epoch) return;
         fail(stickyId, undefined);
+      } else if (res.kind === "http" && res.status === 404) {
+        intend(taskId, undefined);
+        await io.gone(taskId);
+        if (mine !== epoch) return;
+        break;
       }
       // Người dùng đã đổi ý trong lúc gửi: gửi tiếp ý mới, kể cả khi lần này lỗi.
       if (store.get().intents.get(taskId) !== target) continue;

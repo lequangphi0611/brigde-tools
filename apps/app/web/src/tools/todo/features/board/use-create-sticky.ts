@@ -37,6 +37,8 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
       busyRef.current = false;
       setSending(false);
       const code = result.kind === "http" ? result.code : "";
+      // Sticky của khoá này đã bị xoá: giữ khoá thì lần bấm nào cũng lỗi.
+      if (code === "sticky_deleted") keyRef.current = null;
       if (code === "sticky_name_taken") setError(todoCopy.nameTaken(stickyNamed(stickies, body.name)?.name ?? body.name));
       else if (code === "sticky_limit") setError(todoCopy.stickyLimit);
       else setError(todoCopy.stickyFailed);

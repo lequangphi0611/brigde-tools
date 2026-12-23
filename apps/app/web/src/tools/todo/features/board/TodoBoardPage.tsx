@@ -4,9 +4,11 @@ import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { MAX_STICKIES, stickyView } from "./board-logic.ts";
+import { MAX_STICKIES, orphanTasks, stickyView } from "./board-logic.ts";
 import { quickAddQueue, tickQueue } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
+import { Dock } from "./Dock.tsx";
+import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
@@ -38,6 +40,7 @@ export function TodoBoardPage() {
   }, [formOpen]);
 
   const full = stickies !== null && stickies.length >= MAX_STICKIES;
+  const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
   const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
 
   return (
@@ -87,6 +90,7 @@ export function TodoBoardPage() {
         </Notice>
       ) : (
         <>
+          <Orphans items={orphans} onDiscard={quickAddQueue.discard} />
           {empty ? (
             <div className={styles.intro} data-testid="todo-intro">
               <h2 className="t-title-section">{todoCopy.introTitle}</h2>
@@ -127,6 +131,7 @@ export function TodoBoardPage() {
               />
             ) : null}
           </div>
+          <Dock />
         </>
       )}
     </PageLayout>

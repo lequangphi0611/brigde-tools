@@ -5,7 +5,7 @@ import { createStore } from "./store.ts";
 export interface QuickAddIo {
   readonly post: (item: PendingTask) => Promise<WriteResult<TaskDto>>;
   /** Đưa việc vừa lưu vào cache bảng (huỷ lượt đọc đang chạy trước) rồi tải lại. */
-  readonly saved: (stickyId: number, task: TaskDto) => Promise<void>;
+  readonly saved: (task: TaskDto) => Promise<void>;
   /** Đọc lại bảng sau kết quả "chưa rõ" để đối chiếu khoá, **không** ghi vào cache; `null` = không đọc được. */
   readonly reread: (signal: AbortSignal) => Promise<BoardDto | null>;
   /** Tải lại bảng trong cache. */
@@ -18,6 +18,7 @@ export function reasonOfStatus(status: number, code: string): UnsavedReason {
   if (status === 403 && code === "forbidden") return "forbidden";
   if (status === 404) return "not_found";
   if (status === 409 && code === "task_limit") return "task_limit";
+  if (status === 409 && code === "task_deleted") return "task_deleted";
   return "server";
 }
 
@@ -38,7 +39,7 @@ export function createQuickAddQueue(io: QuickAddIo) {
     if (mine !== epoch) return;
     const done = (): void => dispatch({ type: "saved", clientKeys: new Set([item.clientKey]) });
     if (res.kind === "ok") {
-      await io.saved(item.stickyId, res.data);
+      await io.saved(res.data);
       if (mine === epoch) done();
     } else if (res.kind === "unclear") {
       const board = await io.reread(abort.signal);
@@ -47,7 +48,7 @@ export function createQuickAddQueue(io: QuickAddIo) {
       if (found === undefined) dispatch({ type: "failed", clientKey: item.clientKey, reason: board === null ? "maybe_saved" : "offline" });
       else {
         // Chỉ vá đúng việc này: ảnh chụp cả bảng có thể cũ hơn các lần ghi khác.
-        await io.saved(item.stickyId, found);
+        await io.saved(found);
         if (mine !== epoch) return;
         done();
       }
@@ -55,6 +56,8 @@ export function createQuickAddQueue(io: QuickAddIo) {
     } else {
       const reason = reasonOfStatus(res.status, res.code);
       dispatch(reason === "session" ? { type: "session_lost" } : { type: "failed", clientKey: item.clientKey, reason });
+      // Sticky hay việc đã bị xoá ở nơi khác: bảng đang hiện đã cũ.
+      if (reason === "not_found" || reason === "task_deleted") io.reload();
     }
   }
 
