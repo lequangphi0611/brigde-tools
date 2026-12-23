@@ -6,7 +6,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 
 ## Model
 - `Sticky { id, name, color, createdAt }`: chủ đề. `color` là số 1–6, nghĩa hiển thị do token quyết.
-- `TodoTask { id, stickyId, title, createdAt, doneAt }`: việc, thuộc đúng một sticky.
+- `TodoTask { id, stickyId, title, clientKey, createdAt, doneAt }`: việc, thuộc đúng một sticky.
 
 ## Invariant
 - Mọi sticky và việc thuộc đúng một người (`userId` lấy từ phiên). Đọc hoặc ghi thứ của người khác trả như "không tồn tại"; admin cũng không có ngoại lệ.
@@ -14,7 +14,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Tên sticky không trùng trong bảng của một người, không phân biệt hoa thường. Tên việc được trùng.
 - Tối đa 20 sticky mỗi người, 200 việc chưa xong mỗi sticky (việc đã xong không tính).
 - `doneAt` là lần đầu báo xong; lặp lại không đổi; bỏ tick về `null`. `createdAt` không đổi. Thời gian ISO UTC từ `Clock`.
-- `clientKey` duy nhất theo người: thêm lại cùng khoá trả về thứ đã tạo, xét trước luật trùng tên và giới hạn.
+- `clientKey` (32 ký tự hex thường) duy nhất theo người: thêm lại cùng khoá trả về thứ đã tạo, xét trước luật trùng tên và giới hạn.
 - `id` không bao giờ dùng lại (`AUTOINCREMENT`), vì nơi khác sẽ tham chiếu bằng id.
 - Thứ tự: sticky và việc chưa xong theo thứ tự tạo; việc đã xong đứng cuối, xong gần nhất trước.
 
