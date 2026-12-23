@@ -5,7 +5,7 @@
 - Quyết định: ADR-0061 (kết nối Slack chỉ đọc), ADR-0062 (khoá gateway), ADR-0063 (tạo memo hai bước có đối chiếu)
 
 ## Trách nhiệm
-Đọc Slack trong phạm vi chỉ đọc đã chốt (145) và, từ 146, tạo memo từ tin đã đọc. 145: domain thuần và phần đọc. 146: tóm từng channel (bước 1 và 2 của hướng B). Chưa có bảng, event hay migration.
+Đọc Slack trong phạm vi chỉ đọc đã chốt (145) và, từ 146, tạo memo từ tin đã đọc. 145: domain thuần và phần đọc. 146: tóm từng channel (bước 1 và 2 của hướng B). 147: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. Chưa có bảng, event hay migration.
 
 ## Model (145)
 | Khái niệm | Code | Ghi chú |
@@ -30,8 +30,18 @@
 | Kiểm đầu ra | `CHANNEL_NOTES_SCHEMA`, `parseChunkOutput` | Mã tin phải thuộc phần; mã lạ, ý hỏng, phán quyết lạ bị bỏ và đếm |
 | Khoá gateway | `gatewayLockVerdict`, `GatewayFingerprint` | Dấu vân base URL (8 hex) phải khớp đúng dấu vân đã xác nhận |
 
+## Model (147, gộp memo)
+| Khái niệm | Code | Ghi chú |
+|---|---|---|
+| Mã ý có tiền tố channel | `MemoPoint.code` (`ch1-p3`), `memoPointCode` | `p<n>` chỉ duy nhất trong một channel; nhãn `ch1`…`ch5` theo thứ tự channel đã chọn |
+| Gộp memo | `MERGE_SYSTEM_PROMPT`, `mergeContent`, `MEMO_SCHEMA`, `parseMemoOutput` | AI chỉ thấy chữ của ý; mục `{group, text, pointCodes}`; mã ý lạ, mục hỏng bị bỏ và đếm |
+| Ý bị rơi, việc chờ tôi bị gộp sang nhóm khác | `memoCrossCheck` | Ý không mục nào dẫn; ý `waiting_on_me` chỉ được dẫn ở nhóm khác. Cả hai hiện riêng cuối memo |
+| Ý trùng hẳn | `dedupeMemoPoints` | Cùng channel, nhóm, tập mã tin, chữ (không phân biệt hoa thường); ý gần giống để AI gộp |
+| Tin nhắc tên | `findReaderMentions`, `ReaderMention` | Code lọc: tag `<@mã>`, tên hoặc cách gọi đứng riêng thành từ; bỏ tin của người đọc và tin bối cảnh |
+| Link tin gốc | `slackMessageLink` | Code dựng từ địa chỉ workspace đã khớp domain, mã channel, `ts`; không lấy link AI viết |
+
 ## Port
-- `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`.
+- `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`. (147) Thêm `userInfo` (`users.info`): chỉ mã và tên hiển thị.
 
 ## Application (145)
 - `SlackCallBudget`: chờ khi bị giới hạn tần suất (Retry-After, mặc định 30 giây, trần 120, tối đa 3 lần gọi lại), trần thời gian tổng, huỷ bằng signal.
@@ -40,6 +50,12 @@
 ## Application (146)
 - Port `CatchupAi` (`application/catchup-ai.port.ts`): một lần gọi AI có cấu trúc; tool không thấy key, base URL hay provider. Adapter `catchupAiOf` / `buildRealCatchupAi` ở composition root: credential của Kho bí mật AI (của app ở 147, theo người dùng ở 151), khoá gateway trước mỗi lần gọi, chỉ `AnthropicApiProvider`. Fake `ScriptedCatchupAi` (`tools/slack-catchup/test-harness/`).
 - `SummarizeChannel`: mỗi phần một lần gọi, hỏi lại một lần thread thiếu phán quyết; lỗi dừng (`CATCHUP_AI_STOP_REASONS`: khoá gateway, credential, key bị từ chối, gateway giới hạn, huỷ) thì không gọi thêm; lỗi tạm chỉ hỏng phần đó. Trả `ChannelSummary` (ý `p<n>`, phán quyết, độ phủ là số đếm, trạng thái `done` / `partial` / `stopped`). Không log, không lưu.
+
+## Application (147)
+- `readChannelTranscript`: history của cửa sổ đọc, trả lời của thread trong khoảng và thread cũ có trả lời mới (tối đa `maxThreads`), dựng bản ghi; trả số đếm cho độ phủ.
+- `lookupPeople`: `users.info` cho mỗi mã người qua `SlackCallBudget`; tên làm sạch, cắt 80 ký tự; lỗi một người chỉ thiếu tên người đó.
+- `MergeMemo`: ý của mọi channel (bỏ trùng hẳn) → một lần gọi AI → kiểm mã ý, ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên (`covered` khi một ý được dẫn dựa vào tin đó). Trả `CatchupMemo` (`done` / `skipped` / `too_large` / `failed` / `stopped`). Không log, không lưu (151 lưu).
+- Lệnh chấm thử `slack-memo-trial` (`tools/slack-catchup/cli/slack-memo-trial/`): ghép các bước trên với `SummarizeChannel`; runtime ở composition root (`slackMemoTrialRuntime`: app.db chỉ đọc, key của app, kiểm khoá gateway trước khi đọc Slack).
 
 ## Luật
 - Không import tool khác, `contexts/` gốc, `@app/ai-core` (L19). Gọi AI chỉ qua port `CatchupAi`; adapter chỉ dựng `AnthropicApiProvider`, tool không nhắc `claude` CLI hay `child_process` (L19, ADR-0062).
