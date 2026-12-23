@@ -35,6 +35,7 @@ Không có lệnh riêng.
 - Hạn 15 giây của lần ghi dùng `setTimeout` + `AbortController`: đồng hồ giả của e2e không điều khiển `AbortSignal.timeout`.
 - Hàng chờ ghi nhanh và tick giữ ở cấp module (`board-stores.ts`) để rời trang vẫn gửi tiếp; gắn theo username, bỏ khi đăng xuất (`apps/app/web/src/shared/api/sign-out.ts`), không lưu `localStorage`.
 - Tên sticky và tên việc nằm dạng rõ trong `app.db` và bản sao lưu, không đưa vào log. Nói rõ điều này trước khi cấp tool cho member.
+- Rollback qua một bản có migration mới khôi phục DB lúc deploy: sticky và việc ghi sau đó mất (`docs/operations/README.md`, mục Rollback). App chưa có sao lưu định kỳ.
 - Enter lúc bộ gõ đang ghép chữ không được gửi; Unikey/EVKey thật chỉ kiểm được bằng tay trên Windows.
 
 ## Tìm spec của tool

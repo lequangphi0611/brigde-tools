@@ -375,7 +375,11 @@ Lý do ở dòng "Chưa lưu":
 
 ## Để lại cho story sau
 - **146:** nên xoá mềm (`deleted_at`), vì hoàn tác cần giữ id và lần gửi lại trễ cùng `clientKey` không được dựng lại việc đã xoá. Giới hạn số việc xong trả về mỗi sticky, kèm tổng `doneCount`; e2e 145 không khoá "hiện toàn bộ việc đã xong".
-- **147:** id issue là TEXT, id việc là số; cột tham chiếu của bảng Hôm nay phải chứa được cả hai.
+- **146, hỏi user trước:** link bấm được trái với e2e AC-8 đã khoá (việc chứa URL không có thẻ `a`), cần re-lock đúng chỗ đó. Gập việc đã xong phải giữ vài việc xong gần nhất trên màn (e2e AC-11).
+- **146, bẫy:** dòng "Chưa lưu" của sticky đã bị xoá ở tab khác không còn chỗ hiện mà trình duyệt vẫn hỏi khi đóng tab; `add-task.ts` trả mọi hàng khớp `clientKey`, kể cả hàng xoá mềm; DTO của việc chưa có `stickyId` (cần khi chuyển việc); luật thứ tự nằm ở cả `domain/todo-task.ts` và web `board-logic.ts`; dán nhiều dòng thì chỉ tải lại bảng khi hàng chờ cạn.
+- **148:** testid riêng cho sticky issue; không đặt chủ đề đẩy issue dưới tiền tố `todo.` (route `self` phát mọi chủ đề của tool), ghi vào ADR-0061.
+- **Trước K2:** hỏi user có cần sao lưu `app.db` định kỳ (story riêng).
+- **147:** nên trả tham chiếu Hôm nay ngay trong `GET /api/todo/board`. id issue là TEXT, id việc là số; cột tham chiếu của bảng Hôm nay phải chứa được cả hai.
 
 ## Giả định (làm theo, sai thì báo)
 1. Tên tool "Todo", mục "Bảng việc", URL `/todo`; đứng sau Worklog Assistant ở sidebar.
@@ -430,3 +434,5 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | 3 E2e | 2026-12-23 | 41 test mới, sửa đúng hai dòng 088. **GATE 3 chờ user duyệt, chưa khoá** (`pnpm e2e:lock:check` và e2e trên CI đỏ tới khi khoá và làm xong). Test giả định: việc thứ 201 bị chặn ngay ở ô ghi nhanh; tick hiện ngay trước khi server trả lời; hạn 15 giây dùng `setTimeout` + `AbortController` (đồng hồ giả của Playwright không điều khiển `AbortSignal.timeout`) |
 | GATE 3 | 2026-12-23 | User duyệt bộ test. Chạy lại: 43 đỏ vì thiếu tính năng (41 của 145, 2 của 088), 18 xanh. Đã khoá, chỉ đổi hash 088 và thêm 145 |
 | 4 Implement (bước 1–5) | 2026-12-23 | Domain, use case, migration 0041, API, chủ đề đẩy, 13 token. Orchestrator tự chạy: typecheck sạch, 531 file unit xanh (7719 test). E2e chưa chạy, chờ web. Lệch nhỏ chấp nhận: dòng log lỗi DB nằm ở tầng HTTP; xuống dòng/tab ở hai đầu tên bị cắt như khoảng trắng |
+| 6 Tư vấn | 2026-12-23 | advisor (review): đủ 7 điểm, không mục chặn. Đã thêm dữ liệu Todo vào cảnh báo mất dữ liệu khi rollback; lưu ý 146–148 ghi ở "Để lại cho story sau" |
+| E2e sai | 2026-12-23 | **Chờ user:** AC-6 "người khác đăng nhập trong cùng tab" đỏ vì test gọi `unroute` (dòng 512) trước `abort` (514). Đề xuất chuyển dòng 512 xuống sau 514 rồi khoá lại |
