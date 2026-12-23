@@ -6,8 +6,7 @@ const metrics = (over: Partial<StripMetrics> = {}): StripMetrics => ({
   viewTop: 100,
   viewBottom: 300,
   contentHeight: 900,
-  viewHeight: 200,
-  stripShown: true,
+  roomHeight: 228,
   contentBottom: 800,
   heading: { top: 600, bottom: 630 },
   lastOpenBottom: 590,
@@ -55,13 +54,17 @@ describe("stripState (146 AC-28)", () => {
     expect(labels({ heading: null })).toEqual([null, true]);
   });
 
-  it("xét tràn theo chiều cao chưa trừ dải: dải không tự làm sticky tràn rồi bật tắt", () => {
-    // Đang có dải, vùng cuộn 200: chỉ còn tràn khi nội dung cao hơn 200 + 28.
-    expect(stripState(metrics({ contentHeight: 228 })).overflow).toBe(false);
+  it("xét tràn theo chỗ có được khi không có dải: dải không tự làm sticky tràn rồi bật tắt", () => {
+    expect(stripState(metrics({ contentHeight: 229 })).overflow).toBe(false);
     expect(stripState(metrics({ contentHeight: 230 })).overflow).toBe(true);
-    // Chưa có dải: so với chính vùng cuộn.
-    expect(stripState(metrics({ contentHeight: 230, viewHeight: 230, stripShown: false })).overflow).toBe(false);
-    expect(stripState(metrics({ contentHeight: 260, viewHeight: 230, stripShown: false })).overflow).toBe(true);
+  });
+
+  it("vùng cuộn kẹt ở đệm 8px: có dải và không có dải cho cùng kết quả", () => {
+    // Đầu sticky và khung dán chiếm gần hết: chỗ còn lại 8px, vùng cuộn không co thấp hơn đệm của nó; dải (nếu có) bị cắt mất.
+    const stuck = { viewTop: 100, viewBottom: 108, roomHeight: 8, contentHeight: 29, contentBottom: 121, heading: null, lastOpenBottom: null };
+    expect(stripState(metrics(stuck)).overflow).toBe(true);
+    // Đủ chỗ thì không tràn, dù vùng cuộn đang bị dải lấy mất 28px (cao 8px).
+    expect(stripState(metrics({ ...stuck, roomHeight: 36 })).overflow).toBe(false);
   });
 
   it("không tràn thì không có chữ nào", () => {

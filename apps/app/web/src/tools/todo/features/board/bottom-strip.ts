@@ -1,5 +1,4 @@
 /** Dải đáy sticky (146 AC-13, 27, 28): quyết chữ từ số đo vùng cuộn. Thuần. */
-export const STRIP_HEIGHT = 28;
 const TOLERANCE = 1;
 
 export interface StripState {
@@ -17,11 +16,10 @@ export interface StripMetrics {
   /** Mép trên, mép dưới phần nhìn thấy của vùng cuộn. */
   readonly viewTop: number;
   readonly viewBottom: number;
-  /** `scrollHeight` và `clientHeight` của vùng cuộn. */
+  /** `scrollHeight` của vùng cuộn. */
   readonly contentHeight: number;
-  readonly viewHeight: number;
-  /** Dải đang chiếm chỗ lúc đo. */
-  readonly stripShown: boolean;
+  /** Chỗ vùng cuộn có được khi **không** có dải: từ mép trên của nó tới mép dưới bên trong sticky. Không phụ thuộc dải đang hiện hay không. */
+  readonly roomHeight: number;
   /** Mép dưới của dòng cuối cùng (không tính đệm cuối vùng cuộn). */
   readonly contentBottom: number;
   /** Dòng tiêu đề "Đã xong"; `null` = chưa có việc đã xong. */
@@ -31,8 +29,8 @@ export interface StripMetrics {
 }
 
 export function stripState(m: StripMetrics): StripState {
-  // So với chiều cao **chưa trừ dải**, nếu không chính dải làm sticky tràn rồi bật tắt liên tục.
-  if (m.contentHeight <= m.viewHeight + (m.stripShown ? STRIP_HEIGHT : 0) + TOLERANCE) return NO_STRIP;
+  // Không so với chiều cao vùng cuộn: nó đổi theo chính dải (và không co dưới đệm của nó), làm dải bật tắt liên tục.
+  if (m.contentHeight <= m.roomHeight + TOLERANCE) return NO_STRIP;
   const below = (bottom: number): boolean => bottom > m.viewBottom + TOLERANCE;
   const { heading } = m;
   const headingBelow = heading !== null && below(heading.bottom);

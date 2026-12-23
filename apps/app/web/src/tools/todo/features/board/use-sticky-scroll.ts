@@ -14,13 +14,16 @@ function reveal(scroller: HTMLElement, target: Element): void {
 function measure(scroller: HTMLElement, content: HTMLElement): StripState {
   const box = scroller.getBoundingClientRect();
   const heading = scroller.querySelector("[data-done-heading]")?.getBoundingClientRect() ?? null;
+  const section = scroller.parentElement!;
+  const sectionBox = section.getBoundingClientRect();
+  // Mép dưới bên trong của sticky, tính như sticky chưa cuộn (`overflow: hidden` vẫn cuộn được khi phần tử bị cắt nhận focus).
+  const innerBottom = sectionBox.bottom - (section.offsetHeight - section.clientTop - section.clientHeight) - section.scrollTop;
   const open = scroller.querySelectorAll(`${ROW}:not([data-state="done"])`);
   return stripState({
     viewTop: box.top,
     viewBottom: box.bottom,
     contentHeight: scroller.scrollHeight,
-    viewHeight: scroller.clientHeight,
-    stripShown: scroller.nextElementSibling !== null,
+    roomHeight: innerBottom - box.top,
     contentBottom: content.getBoundingClientRect().bottom,
     heading,
     lastOpenBottom: open[open.length - 1]?.getBoundingClientRect().bottom ?? null,
@@ -48,8 +51,8 @@ export interface StickyScroll {
 }
 
 /**
- * Vùng cuộn của một sticky: trạng thái dải đáy, hai nút của dải, và cuộn tới dòng `revealKey`. Phần tử ngay sau vùng cuộn **chỉ** được là dải
- * đáy (cách nhận ra dải đang chiếm chỗ).
+ * Vùng cuộn của một sticky: trạng thái dải đáy, hai nút của dải, và cuộn tới dòng `revealKey`. Vùng cuộn phải là con trực tiếp của sticky,
+ * sau nó chỉ có dải đáy (chỗ còn lại tính tới mép dưới của sticky).
  */
 export function useStickyScroll(revealKey: { current: string | null }): StickyScroll {
   const scrollerRef = useRef<HTMLDivElement>(null);
