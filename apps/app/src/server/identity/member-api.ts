@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { z } from "zod";
 import type { ChangeRole } from "../../contexts/identity-access/application/change-role.ts";
 import type { ChangeUsername } from "../../contexts/identity-access/application/change-username.ts";
+import type { GrantToolToMembers } from "../../contexts/identity-access/application/grant-tool-to-members.ts";
 import type { ListMembers, MemberView } from "../../contexts/identity-access/application/list-members.ts";
 import type { LockAccount, UnlockAccount } from "../../contexts/identity-access/application/lock-account.ts";
 import type { ResetMemberPassword } from "../../contexts/identity-access/application/reset-member-password.ts";
@@ -19,6 +20,8 @@ export interface MemberApiDeps {
   readonly resetMemberPassword: ResetMemberPassword;
   readonly changeUsername: ChangeUsername;
   readonly changeRole: ChangeRole;
+  /** (131) Cấp thêm quyền cho nhiều member. */
+  readonly grantToolToMembers: GrantToolToMembers;
   /** In một dòng `[auth]`. */
   readonly log: (line: string) => void;
 }
@@ -27,6 +30,14 @@ const emptySchema = z.object({}).strict();
 const accessSchema = z.object({ tools: z.array(z.object({ tool: z.string(), projects: z.array(z.string()).optional() }).strict()) }).strict();
 const roleSchema = z.object({ role: z.enum(["admin", "member"]) }).strict();
 const usernameSchema = z.object({ username: z.string() }).strict();
+/** (131, D-4) Cấp thêm: một tool, board (tool theo board), 1–200 id nguyên dương. */
+const bulkGrantSchema = z
+  .object({
+    tool: z.string(),
+    projects: z.array(z.string()).optional(),
+    userIds: z.array(z.number().int().positive().max(Number.MAX_SAFE_INTEGER)).min(1).max(200),
+  })
+  .strict();
 
 /** `MemberDto` = hàng của `ListMembers`: không hash, không token; thời gian ISO UTC. */
 const memberDto = (m: MemberView) => ({
@@ -76,6 +87,19 @@ export function registerMemberApi(api: ApiRouter, deps: MemberApiDeps): void {
     const user = currentUserOf(c);
     if (!user) return c.json({ error: "unauthenticated" }, 401);
     return c.json({ members: deps.listMembers.list(user.userId).map(memberDto) });
+  });
+
+  api.route("POST", "/api/admin/members/grants", { tool: "admin", access: "write" }, async (c) => {
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    const body = await readBody(c, bulkGrantSchema);
+    if (!body) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.grantToolToMembers.grant(user.userId, body.projects ? { tool: body.tool, projects: body.projects } : { tool: body.tool }, body.userIds);
+    if (!result.ok) return failure(c, result.error);
+    for (const r of result.results) {
+      if (r.outcome === "granted") deps.log(authLine.memberAccessAdded(r.userId, user.userId, result.grant.tool, r.projectsAdded));
+    }
+    return c.json({ results: result.results.map((r) => ({ userId: r.userId, outcome: r.outcome })) });
   });
 
   api.route("PUT", "/api/admin/members/:id/access", { tool: "admin", access: "write" }, async (c) => {

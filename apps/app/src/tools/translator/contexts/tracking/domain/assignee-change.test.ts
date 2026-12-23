@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assigneeChange, currentAssignees, removedAssignees, sameAssigneeSet } from "./assignee-change.ts";
+import { assigneeChange, currentAssignees, isUnassigned, knownAssignees, removedAssignees, sameAssigneeSet } from "./assignee-change.ts";
 
 const set = (logins: string[], total = logins.length) => ({ logins, total });
 const twenty = Array.from({ length: 20 }, (_, i) => `u${i}`);
@@ -28,5 +28,22 @@ describe("105 AC-3 assigneeChange", () => {
     expect(currentAssignees(set(["dn-github"]), ["fake-user"])).toEqual(["dn-github"]);
     expect(currentAssignees(null, ["fake-user"])).toEqual(["fake-user"]);
     expect(currentAssignees(undefined, null)).toEqual([]);
+  });
+});
+
+describe("134 AC-7 knownAssignees, isUnassigned", () => {
+  it("tập quan sát thắng pha chi tiết; không có cả hai → không biết", () => {
+    expect(knownAssignees(set(["alice"]), [])).toEqual(["alice"]);
+    expect(knownAssignees(null, ["bob"])).toEqual(["bob"]);
+    expect(knownAssignees(undefined, [])).toEqual([]);
+    expect(knownAssignees(undefined, null)).toBeNull();
+  });
+  it("chưa assign: tập quan sát rỗng total 0, hoặc pha chi tiết rỗng; tập bị cắt hay không biết thì không", () => {
+    expect(isUnassigned(set([]), null)).toBe(true);
+    expect(isUnassigned(set([], 3), null)).toBe(false);
+    expect(isUnassigned(set(["a"]), [])).toBe(false);
+    expect(isUnassigned(null, [])).toBe(true);
+    expect(isUnassigned(null, ["a"])).toBe(false);
+    expect(isUnassigned(undefined, null)).toBe(false);
   });
 });

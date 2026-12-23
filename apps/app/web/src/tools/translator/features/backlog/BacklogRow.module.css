@@ -9,6 +9,7 @@ a.titleLink:hover .line:first-child { text-decoration: underline; }
 .muted { color: var(--ink-muted); }
 .meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; color: var(--ink-muted); }
 .action { display: flex; justify-content: flex-end; }
+.labels { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 .error { grid-column: 1 / -1; display: flex; gap: var(--space-2); align-items: flex-start; padding-top: var(--space-2); color: var(--status-failed); }
 .error svg { flex: none; margin-top: 3px; }
 .error p { margin: 0; }

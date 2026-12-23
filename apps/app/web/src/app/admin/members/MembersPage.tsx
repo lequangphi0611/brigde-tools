@@ -1,8 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../shared/ui/PageLayout.tsx";
+import type { BulkGrantResultDto } from "./api.ts";
+import { BulkGrantDialog } from "./BulkGrantDialog.tsx";
+import { bulkCandidates, bulkResultLines } from "./bulk-grant-logic.ts";
 import { copy } from "./member-copy.ts";
 import { MemberRow } from "./MemberRow.tsx";
 import { useMembers } from "./use-members.ts";
@@ -14,6 +17,18 @@ export function MembersPage() {
   // Mật khẩu tạm theo id member: sống ở trang (không mất khi danh sách tải lại lúc focus), mất khi rời trang.
   const [temporary, setTemporary] = useState<Readonly<Record<number, string>>>({});
   const [openMenu, setOpenMenu] = useState<number | null>(null);
+  // 131: hộp "Cấp thêm quyền" và câu kết quả (sống ở trang, mất khi rời trang).
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkResult, setBulkResult] = useState<readonly string[] | null>(null);
+  const bulkButton = useRef<HTMLDivElement>(null);
+  const closeBulk = (): void => {
+    setBulkOpen(false);
+    bulkButton.current?.querySelector("button")?.focus();
+  };
+  const bulkDone = (toolName: string, results: readonly BulkGrantResultDto[]): void => {
+    setBulkResult(bulkResultLines(toolName, results));
+    closeBulk();
+  };
   const setMenu = (id: number, open: boolean): void => setOpenMenu((cur) => (open ? id : cur === id ? null : cur));
   const set = (id: number, password: string): void => setTemporary((cur) => ({ ...cur, [id]: password }));
   const done = (id: number): void =>
@@ -34,6 +49,17 @@ export function MembersPage() {
           </Notice>
         ) : (
           <>
+            {bulkCandidates(members.data ?? []).length > 0 ? (
+              <div ref={bulkButton}>
+                <Button data-testid="member-bulk-open" aria-haspopup="dialog" onClick={() => setBulkOpen(true)}>{copy.bulkOpen}</Button>
+              </div>
+            ) : null}
+            {bulkResult !== null ? (
+              <Notice variant="success" role="status" testId="member-bulk-result" flush actions={<Button variant="ghost" data-testid="member-bulk-result-close" onClick={() => setBulkResult(null)}>{copy.bulkResultClose}</Button>}>
+                {bulkResult.map((line) => <p key={line}>{line}</p>)}
+              </Notice>
+            ) : null}
+            {bulkOpen ? <BulkGrantDialog members={members.data ?? []} onClose={closeBulk} onDone={bulkDone} /> : null}
             <table className={styles.table} data-testid="member-list">
               <caption className="sr-only">{copy.tableCaption}</caption>
               <colgroup>

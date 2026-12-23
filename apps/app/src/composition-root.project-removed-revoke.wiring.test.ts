@@ -82,6 +82,7 @@ describe("120a AC-11 wireProjectRemovedRevoke", () => {
     const throwing: UserAccessRepository = {
       grantsOf: (u) => access.grantsOf(u),
       replaceGrants: (u, g, at) => access.replaceGrants(u, g, at),
+      addToolGrant: (u, tool, p, at) => access.addToolGrant(u, tool, p, at),
       addProjectGrant: (u, tool, p) => access.addProjectGrant(u, tool, p),
       removeProjectGrants: (tool, p) => {
         access.removeProjectGrants(tool, p);

@@ -2,7 +2,8 @@ import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { CloseRule } from "../domain/close-rule.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
 import type { IssueRelations } from "../domain/issue-relations.ts";
-import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { AddedBy, IssueBoard, IssueCard, LabelSet, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { SavedBacklogFilter } from "../domain/saved-backlog-filter.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState, ReadMark } from "../domain/read-state.ts";
 import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
@@ -68,7 +69,7 @@ export interface TrackingRepository {
   markProjectRemoved(id: string, at: string): void;
   /**
    * 120a (D-3): xoá hẳn các issue đã cho khỏi Tracking: hàng của issue ở `content`, `issue_card`, `issue_read_mark`,
-   * `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, (054a) `issue_sub_issue` (danh sách con của issue), `issue_relation`,
+   * `issue_assignee_set`, (135) `issue_label_set`, `issue_interest`, `issue_inbox_pin`, (054a) `issue_sub_issue` (danh sách con của issue), `issue_relation`,
    * mọi `project_issue` (mọi project) rồi `issue` (thứ tự theo FK). Danh sách con của issue khác trỏ tới issue bị xoá thì giữ;
    * chia lô 500 id. Id không tồn tại thì bỏ qua. Gọi trong `UnitOfWork`.
    */
@@ -195,4 +196,19 @@ export interface TrackingRepository {
   saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void;
   /** 029: đổi chủ hàng lựa chọn từ `from` sang `to` (giữ `project_id`, `selected_at`) khi `from` có hàng và `to` chưa có. Trả `true` nếu đã đổi. Gọi trong transaction của bên phát event. */
   adoptViewingProject(from: ViewerId, to: ViewerId): boolean;
+  /** Chỉ đọc (134): tập Status "có thể nhận" của người xem cho project, theo thứ tự đã lưu; chưa chọn → `[]`. */
+  getClaimableStatuses(viewer: ViewerId, projectId: string): string[];
+  /** 134: ghi đè tập Status "có thể nhận" (đã chuẩn hoá) của người xem cho project; rỗng → xoá hàng. `projectId` phải có (FK). `at` ISO UTC từ `Clock`. */
+  saveClaimableStatuses(viewer: ViewerId, projectId: string, statuses: readonly string[], at: string): void;
+  /**
+   * 135: tập label quan sát ở lần quét của các issue đã cho; issue chưa quan sát (vắng hàng `issue_label_set`) thì vắng trong map.
+   * Chia lô 500 id mỗi câu truy vấn.
+   */
+  getLabelSets(issueIds: readonly string[]): Map<string, LabelSet>;
+  /** 135: chèn hoặc ghi đè tập label quan sát của issue (issue phải tồn tại, FK); `observedAt` ISO UTC từ `Clock`. Không đụng bảng khác. */
+  saveLabelSet(issueId: string, set: LabelSet, observedAt: string): void;
+  /** Chỉ đọc (135): bộ lọc Backlog đã lưu của người xem cho project; chưa lưu → `null`. */
+  getBacklogFilter(viewer: ViewerId, projectId: string): SavedBacklogFilter | null;
+  /** 135: ghi đè bộ lọc đã lưu (đã chuẩn hoá) của người xem cho project; `null` → xoá hàng. `projectId` phải có (FK). `at` ISO UTC từ `Clock`. */
+  saveBacklogFilter(viewer: ViewerId, projectId: string, filter: SavedBacklogFilter | null, at: string): void;
 }

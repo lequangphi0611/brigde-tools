@@ -47,6 +47,8 @@ const boardIssueSchema = z.object({
   onBoard: z.boolean().optional(),
   /** 054a: node id con theo thứ tự GitHub (`GitHubFixture.subIssues`). */
   subIssues: z.array(z.string()).optional(),
+  /** 135: tên label theo thứ tự GitHub (`GitHubFixture.labels`). */
+  labels: z.array(z.string()).optional(),
 });
 
 const boardSchema = z.object({

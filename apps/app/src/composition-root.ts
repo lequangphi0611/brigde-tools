@@ -149,6 +149,8 @@ import { PollRound } from "./tools/translator/contexts/tracking/application/poll
 import type { HarnessProjects } from "./tools/translator/test-harness/harness-projects.ts";
 import { SyncConfiguredProjects } from "./tools/translator/contexts/tracking/application/sync-configured-projects.ts";
 import { SelectViewingProject } from "./tools/translator/contexts/tracking/application/select-viewing-project.ts";
+import { SaveClaimableStatuses } from "./tools/translator/contexts/tracking/application/save-claimable-statuses.ts";
+import { SaveBacklogFilter } from "./tools/translator/contexts/tracking/application/save-backlog-filter.ts";
 import { AddProject, type AddProjectResult } from "./tools/translator/contexts/tracking/application/add-project.ts";
 import { InspectProject, type InspectProjectResult } from "./tools/translator/contexts/tracking/application/inspect-project.ts";
 import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
@@ -237,6 +239,7 @@ import { LockAccount, UnlockAccount } from "./contexts/identity-access/applicati
 import { ResetMemberPassword } from "./contexts/identity-access/application/reset-member-password.ts";
 import { ResetPassword } from "./contexts/identity-access/application/reset-password.ts";
 import { SetMemberAccess } from "./contexts/identity-access/application/set-member-access.ts";
+import { GrantToolToMembers } from "./contexts/identity-access/application/grant-tool-to-members.ts";
 import { CryptoTemporaryPasswords } from "./contexts/identity-access/infrastructure/crypto-temporary-passwords.ts";
 import type { MemberApiDeps } from "./server/identity/member-api.ts";
 import { CreateInvite, ListGrantableTools, ListInvites, StopInvite } from "./contexts/identity-access/application/invites.ts";
@@ -565,6 +568,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     }),
     changeUsername: new ChangeUsername({ accounts, unitOfWork: w.unitOfWork }),
     changeRole: new ChangeRole({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock }),
+    grantToolToMembers: new GrantToolToMembers({ accounts, access: userAccess, projects: inviteDeps.projects, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS }),
     log: w.log,
   };
   const grantProjectToAdder = new GrantProjectToAdder({ accounts, access: userAccess });
@@ -1467,6 +1471,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST, owners: memberProjectOwners });
     const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, publisher: bus, clock });
     const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
+    const saveClaimableStatusesUseCase = new SaveClaimableStatuses({ repository: trackingRepository, unitOfWork, clock });
+    const saveBacklogFilterUseCase = new SaveBacklogFilter({ repository: trackingRepository, unitOfWork, clock });
     const queue = wireQueueControl({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
     });
@@ -1551,6 +1557,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inspectCloseRule: closeRule.inspectCloseRule,
       changeCloseRule: closeRule.changeCloseRule,
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
+      saveClaimableStatuses: (viewer, seq, statuses, scope) => saveClaimableStatusesUseCase.save(viewer, seq, statuses, scope),
+      saveBacklogFilter: (viewer, seq, filter, scope) => saveBacklogFilterUseCase.save(viewer, seq, filter, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
@@ -1673,6 +1681,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 120b (D-4): quy tắc đóng mới áp ở vòng quét kế tiếp; đánh thức poller ngay khi quy tắc thật sự đổi (như thêm board).
   const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log, wake: () => scheduler.wake() });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
+  const saveClaimableStatusesUseCase = new SaveClaimableStatuses({ repository: trackingRepository, unitOfWork, clock });
+  const saveBacklogFilterUseCase = new SaveBacklogFilter({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
   return {
     identity: wiredIdentity.api,
@@ -1751,6 +1761,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     inspectCloseRule: closeRule.inspectCloseRule,
     changeCloseRule: closeRule.changeCloseRule,
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
+    saveClaimableStatuses: (viewer, seq, statuses, scope) => saveClaimableStatusesUseCase.save(viewer, seq, statuses, scope),
+    saveBacklogFilter: (viewer, seq, filter, scope) => saveBacklogFilterUseCase.save(viewer, seq, filter, scope),
     checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
     translateNow: (issueId, options) => {
       const result = translateNowUseCase.run(issueId, options); // đã commit

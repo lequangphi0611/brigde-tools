@@ -48,4 +48,9 @@ export interface GitHubFixture {
   readonly subIssues?: Readonly<Record<string, readonly string[]>>;
   /** 053: nodeId → nodeId được theo dõi (tracked issues; chỉ `fake-gh.mjs`). */
   readonly trackedIssues?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * 135a/135: nodeId → tên label theo thứ tự GitHub; vắng = không label. `fake-gh.mjs` (query có `labels(`) và `FakeGitHub`
+   * (`scanProject(…, { labels: true })`) đều đọc.
+   */
+  readonly labels?: Readonly<Record<string, readonly string[]>>;
 }

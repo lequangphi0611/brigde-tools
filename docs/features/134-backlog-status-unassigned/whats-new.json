@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn lọc \"Backlog\" theo Status và \"Chưa assign ai\"; nút \"Việc có thể nhận\" hiện việc đang mở, chưa ai nhận, với Status bạn chọn cho từng board."
+    }
+  ]
+}

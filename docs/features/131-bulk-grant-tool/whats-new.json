@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn cấp thêm một tool cho nhiều thành viên cùng lúc bằng nút \"Cấp thêm quyền\" ở màn \"Thành viên\"; quyền đang có của từng người giữ nguyên."
+    }
+  ]
+}

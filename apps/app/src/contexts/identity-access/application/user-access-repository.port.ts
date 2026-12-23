@@ -1,5 +1,5 @@
 import type { UserId } from "../domain/session.ts";
-import type { ToolGrant } from "../domain/tool-access.ts";
+import type { ProjectRef, ToolGrant } from "../domain/tool-access.ts";
 
 /** Port: quyền truy cập tool và project được cấp (030). Đồng bộ (node:sqlite). */
 export interface UserAccessRepository {
@@ -18,6 +18,11 @@ export interface UserAccessRepository {
    * Trả số hàng đã xoá. Gọi trong transaction của bên phát event `ProjectRemoved`.
    */
   removeProjectGrants(tool: string, projectId: string): number;
+  /**
+   * (131) Cộng thêm quyền tool `tool` (thêm hàng tool nếu chưa có, `granted_at = at`) và các board `projects` chưa có; không đụng quyền khác,
+   * không đổi `granted_at` hàng cũ. `null` = tool không theo board. Không kiểm vai trò hay board tồn tại. Idempotent. Gọi trong `UnitOfWork.run`.
+   */
+  addToolGrant(userId: UserId, tool: string, projects: readonly ProjectRef[] | null, at: string): void;
 }
 
 export type AddProjectGrantResult = "added" | "exists" | "no_tool";

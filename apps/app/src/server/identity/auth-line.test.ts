@@ -43,3 +43,9 @@ describe("029 AC-17 dòng [auth]", () => {
     expect(authLine.state(3, 4317)).toBe("[auth] STATE ready accounts=3");
   });
 });
+
+describe("131 dòng [auth] cấp thêm quyền", () => {
+  it("chỉ id người, tool, số board mới", () => {
+    expect(authLine.memberAccessAdded(7, 1, "translator", 2)).toBe("[auth] MEMBER_ACCESS_ADDED user=7 by=1 tool=translator projects=2");
+  });
+});

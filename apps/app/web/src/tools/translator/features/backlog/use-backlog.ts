@@ -3,13 +3,43 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePolledQuery } from "../../../../shared/api/use-polled-query.ts";
 import { issuePanelNav } from "../issue-reader/index.ts";
-import { backlogQueryKey, backlogQueryKeyBase, fetchBacklog, postLoadIssue, type BacklogState, type LoadIssueResult } from "./api.ts";
+import { backlogQueryKey, backlogQueryKeyBase, fetchBacklog, postLoadIssue, putClaimableStatuses, putSavedFilter, type BacklogRequest, type LoadIssueResult, type SavedFilterDto } from "./api.ts";
 
 type LoadFailure = Extract<LoadIssueResult, { kind: "failed" }>;
 
 /** Backlog của một project + bộ lọc + từ khoá, tự cập nhật khi tab hiện. Giữ dữ liệu cũ khi đổi bộ lọc để ô tìm không bị dựng lại. */
-export const useBacklog = (project: number | undefined, state: BacklogState, q: string) =>
-  usePolledQuery(backlogQueryKey(project, state, q), (signal) => fetchBacklog(project, state, q, signal), { keepPrevious: true });
+export const useBacklog = (project: number | undefined, filter: BacklogRequest) =>
+  usePolledQuery(backlogQueryKey(project, filter), (signal) => fetchBacklog(project, filter, signal), { keepPrevious: true });
+
+/** Lưu tập Status "có thể nhận" (134); thành công thì làm mới Backlog. */
+export function useSaveClaimableStatuses() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ project, statuses }: { readonly project: number; readonly statuses: readonly string[] }) => {
+      const result = await putClaimableStatuses(project, statuses);
+      if (!result.ok) throw new Error("save_failed");
+      return result.statuses;
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: backlogQueryKeyBase });
+    },
+  });
+}
+
+/** Lưu (`filter`) hoặc bỏ (`null`) bộ lọc đã lưu của board (135); thành công thì làm mới Backlog (bộ lọc đang xem không đổi). */
+export function useSaveBacklogFilter() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ project, filter }: { readonly project: number; readonly filter: SavedFilterDto | null }) => {
+      const result = await putSavedFilter(project, filter);
+      if (!result.ok) throw new Error("save_failed");
+      return result.filter;
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: backlogQueryKeyBase });
+    },
+  });
+}
 
 /**
  * Tải nội dung một issue chỉ có mốc (023). Thành công: làm mới backlog + Inbox rồi mở issue dạng panel (027).
