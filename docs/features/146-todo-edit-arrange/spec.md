@@ -518,3 +518,15 @@ Dòng 654 của e2e 145 do `e2e-writer` sửa ở lát b, sau khi user đồng �
 | 3 E2e lát a | 2026-12-23 | 37 test ở `e2e/specs/146a-todo-edit-delete.spec.ts`. Orchestrator tự chạy lại: 37 đỏ, đều vì chưa có nút, ô sửa hoặc route. **GATE 3 chờ user duyệt, chưa khoá** (lock check và e2e trên CI đỏ tới khi khoá và làm xong) |
 | Làm rõ AC | 2026-12-23 | Orchestrator: (1) việc bị xoá cùng sticky mà tab 1 đọc lại được bảng thì dòng nằm ở dải mồ côi (AC-9); đã biết việc từng được lưu thì dòng đó thêm câu "Việc này đã được lưu rồi bị xoá." (2) Xoá dòng cuối: focus về ⋯ của dòng trước, không còn dòng nào thì ô ghi nhanh. Cả hai kiểm bằng unit hoặc tay, chưa khoá e2e |
 | GATE 3 lát a | 2026-12-23 | User duyệt 37 test ("Duyệt, khoá e2e rồi code 146a đi"). Đã khoá, chỉ thêm file 146a |
+| 4 Implement lát a | 2026-12-23 | Backend (bước 1–4) và web (bước 5–9). Khôi phục việc khi sticky đã xoá → `409 sticky_deleted`; khôi phục sticky vừa đủ 20 vừa trùng tên → báo `sticky_limit` trước |
+| 5b Dùng thử | 2026-12-23 | Vai member, 6 việc dọn bảng: xong cả, 29 thao tác, không kẹt. 4 điểm nhỏ, xem "Để lại cho 146b" |
+| 6 Review | 2026-12-23 | Vòng 1: 1 must-fix (mất chữ khi dòng đang sửa bị gập), 6 should-fix, đã sửa. Vòng 2: duyệt, còn nit. Advisor (review): không chặn, 0044 đủ cho lát b |
+| 6b Có gì mới | 2026-12-23 | Có note (3 câu, chỉ lát a), agent `whats-new-writer` |
+| 5 Verify lát a | 2026-12-23 | Orchestrator chạy trên bản sao ở b498cab, e2e chia ba shard: typecheck, lock, 7935 unit xanh; e2e 847 xanh, 9 đỏ chỉ vì bản sao đổi cổng mà test ghi cứng 4317; chạy lại bốn file đó ở cổng 4317: 27/27 xanh |
+
+### Để lại cho 146b
+- **Dùng thử, chờ user chọn:** (1) hoàn tác xong thì thông báo của lần xoá trước hiện đúng chỗ vừa bấm, dễ bấm nhầm và không có câu báo đã lấy lại; (2) thanh thông báo nằm lại tới khi đóng, che ⋯ của dòng dưới; (3) tick xong việc rơi khỏi vùng đang thấy của sticky dài; (4) thanh cuộn trang hiện ra làm sticky hẹp lại.
+- **Dời vị trí** phải chạm cả hàng đã xong và đã xoá: phương thức port riêng, không dùng bộ lọc `LIVE_TASK`. Test: xoá B, đổi thứ tự A và C, hoàn tác B.
+- **Sticky có thể vượt 200 việc** sau khôi phục hoặc bỏ tick: số "còn chỗ" (AC-22) chặn dưới ở 0, vẫn sắp xếp và chuyển đi được.
+- **Nit từ review vòng 2:** đổi tên gặp 404 thì gọi `forget(taskId)`; sửa sticky đã bị tab khác xoá cần câu báo (chốt copy); Lưu gặp 404 thì focus về ô ghi nhanh; Lưu khi chưa đổi chữ mà việc đã bị xoá thì nên báo.
+- **Chưa có test tự động:** giữ ô sửa khi dòng bị gập, ở tầng giao diện (chỉ có unit cho hàm thuần).

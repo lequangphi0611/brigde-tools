@@ -11,7 +11,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 145 khung tool, sticky, ghi nhanh | /feature | ✅ | 4f1eb37 |
-| 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | đang làm | |
+| 2a | 146a sửa, xoá, hoàn tác, gập việc xong | /feature | ✅ | b498cab |
 | 2b | 146b sắp xếp, chuyển, dán nhiều dòng, link | /feature | chờ (cần user: re-lock dòng 654 e2e 145) | |
 | 3 | 147 dải Hôm nay | /feature | chờ | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
@@ -30,6 +30,9 @@ Không hẹn, chờ user gọi.
 ## Cần user xác nhận cuối chiến dịch
 - Migration Todo đổi 0041 → 0043 khi merge PR #45 (user đồng ý 2026-12-23, chưa máy nào cài bản cũ); 146 dùng 0044.
 - PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. Chờ user quyết: merge #46 kèm 145 hay để gom thêm story. Merge thì chạy `/whats-new gom` trước; nhánh khởi động lại từ `main` sau khi merge.
+- 146a: merge PR vào `main` **trước** khi cài lên máy thật và kiểm lại số 0043, 0044 ngay trước merge (bộ chạy migration chỉ so số; PR khác chiếm số thì migration bị bỏ qua âm thầm).
+- 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
+- 146a, dùng thử (chờ user chọn, làm ở 146b): xem "Để lại cho 146b" trong Workflow log spec 146.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
 - Đề xuất kéo lên trước khi dùng thật (sau 146a), chờ user: có làm sao lưu `app.db` định kỳ không (rollback qua bản có migration mới làm mất việc gõ tay).
@@ -37,5 +40,6 @@ Không hẹn, chờ user gọi.
 
 ## Việc user phải làm tay
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).
+- 146a: thử Unikey/EVKey trong ô sửa tên việc và tên sticky (Enter, Escape giữa từ).
 - K1, làm được ngay, song song mục 1–3: xem mục K1 trong lộ trình.
 - K2: dùng thật 3 tuần sau 152.
