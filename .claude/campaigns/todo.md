@@ -38,6 +38,7 @@ Không hẹn, chờ user gọi.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); chờ user quyết `/bugfix` (cần re-lock 092).
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
+- Unit Worklog `http-jira-gateway.test.ts` "không tới được (dns)" chập chờn trên CI (dùng DNS thật, hạn 1,5 giây), không do Todo; chờ user quyết `/bugfix`.
 - Sao lưu `app.db` định kỳ: user đồng ý làm trước khi dùng thật (2026-12-23), là mục 2c. Rollback qua bản có migration mới làm mất việc gõ tay.
 - Mục 146b đọc "Để lại cho story sau" trong spec 145 và "Để lại cho 146b" trong spec 146.
 
