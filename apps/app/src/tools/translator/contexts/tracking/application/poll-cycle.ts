@@ -15,7 +15,7 @@ import { contentsOf } from "../domain/diff-contents.ts";
 import { baselineWrite } from "../domain/baseline-write.ts";
 import { sameRelations } from "../domain/issue-relations.ts";
 import { effectiveClosed } from "../domain/effective-closed.ts";
-import { trackedProjectId, type IssueBoard, type StoredIssue } from "../domain/issue.ts";
+import { sameLabelSet, trackedProjectId, type IssueBoard, type StoredIssue } from "../domain/issue.ts";
 import { isAfter, laterTimestamp } from "../domain/timestamps.ts";
 import { needsDetails, trackingDecision, type TrackingDecision } from "../domain/tracking-decision.ts";
 import type { PollFailureCause, PollReport, PollStats, PollWarning } from "./poll-report.ts";
@@ -79,7 +79,7 @@ export class PollCycle {
     const baselined = existing?.baselinedAt != null;
 
     // Pha bất đồng bộ (không ghi gì): quét rồi lấy chi tiết.
-    const scan = await github.scanProject(project, { statusField: scanStatusField(project), assignees: true, relations: true });
+    const scan = await github.scanProject(project, { statusField: scanStatusField(project), assignees: true, relations: true, labels: true });
     const scanIds = scan.issues.map((s) => s.nodeId);
     // 013a: stored và board khác đọc theo lô, trên toàn app (issue có thể do project khác lưu).
     const stored = repository.getIssues(scanIds);
@@ -154,6 +154,8 @@ export class PollCycle {
         recordRelations(repository, scan.issues);
         // 105: chu kỳ lấy mốc chỉ ghi tập assignee (lần quan sát đầu), không phát event.
         recordAssigneeSets(repository, scan.issues, now(), null, new Set());
+        // 135: tập label của lần quét (lần quan sát đầu), không event.
+        recordLabelSets(repository, scan.issues, now());
         repository.markBaselined(projectId, now());
       });
       repository.markPolled(projectId, now());
@@ -229,6 +231,8 @@ export class PollCycle {
       // 105 (D-1/D-2): ghi tập assignee đổi và phát `IssueAssigneesChanged` (handler ghi dấu "vừa được assign" cùng transaction).
       const events: DomainEvent[] = [];
       recordAssigneeSets(repository, scan.issues, now(), events, silentNotLoaded);
+      // 135: tập label đổi thì thay, không event, không đổi mốc hay thẻ.
+      recordLabelSets(repository, scan.issues, now());
       if (events.length > 0) publisher.publish(events);
       repository.markPolled(projectId, now());
     });
@@ -308,6 +312,25 @@ function recordRelations(repository: TrackingRepository, stamps: readonly Projec
     if (stamp.relations === null || !present.has(stamp.nodeId)) continue;
     if (sameRelations(stored.get(stamp.nodeId), stamp.relations)) continue;
     repository.saveRelations(stamp.nodeId, stamp.relations);
+  }
+}
+
+/**
+ * 135 (D-2): ghi tập label của mọi issue trong lần quét đã có hàng `issue` (đọc trong transaction), chỉ khi khác bản đã lưu
+ * (`sameLabelSet`: cùng tên theo cùng thứ tự, cùng `total`). Stamp không có `labels` (không yêu cầu) thì bỏ qua. Không event, không đụng bảng khác.
+ */
+function recordLabelSets(repository: TrackingRepository, stamps: readonly ProjectScan["issues"][number][], observedAt: string): void {
+  const withLabels = stamps.filter((s) => s.labels !== undefined);
+  if (withLabels.length === 0) return;
+  const ids = withLabels.map((s) => s.nodeId);
+  const present = repository.getIssues(ids);
+  const stored = repository.getLabelSets(ids);
+  for (const stamp of withLabels) {
+    if (!stamp.labels || !present.has(stamp.nodeId)) continue;
+    const next = { names: [...stamp.labels.names], total: stamp.labels.total };
+    const previous = stored.get(stamp.nodeId);
+    if (previous && sameLabelSet(previous, next)) continue;
+    repository.saveLabelSet(stamp.nodeId, next, observedAt);
   }
 }
 

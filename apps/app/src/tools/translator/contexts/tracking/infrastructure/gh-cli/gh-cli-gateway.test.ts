@@ -649,10 +649,26 @@ describe("GhCliGateway: label ở lần quét đo (135a, ngoài port)", () => {
     expect(scan.skipped.pullRequest).toBe(1);
   });
 
-  it("AC-1 (adapter): query quét của poller không có labels; GHES không có field labels -> LabelScan process_failed, scanProject vẫn chạy", async () => {
+  it("AC-1 (adapter): query quét không yêu cầu label (labels vắng) không có labels; GHES không có field labels -> LabelScan process_failed, scanProject vẫn chạy", async () => {
     const { gw, calls } = gateway(labelFixture(), "labels-unsupported");
     await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: true });
     expect(JSON.parse(calls()[0]!.stdin).query).toBe(SCAN_QUERY_BEFORE_110.replace("repository { nameWithOwner } } }", `repository { nameWithOwner }${POLLER_TAIL}`));
     await expect(gw.scanProjectWithLabels(CONTRACT_PROJECT, { statusField: "Status" })).rejects.toMatchObject({ name: "GitHubFailure", reason: "process_failed" });
+  });
+
+  it("135 AC-6: scanProject labels true (poller) = đúng query LabelScan đã đo, tên operation ScanProject; stamp có labels; GHES không có labels → process_failed", async () => {
+    const { gw, calls } = gateway(labelFixture());
+    await gw.scanProjectWithLabels(CONTRACT_PROJECT, { statusField: "Status" });
+    const scan = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: true, labels: true });
+    const [measured, poller] = calls().map((c) => JSON.parse(c.stdin) as { operationName: string; query: string; variables: unknown });
+    expect(poller!.operationName).toBe("ScanProject");
+    expect(poller!.query).toBe(measured!.query.replace("query LabelScan(", "query ScanProject("));
+    expect(poller!.variables).toEqual(measured!.variables);
+    expect(scan.issues.map((i) => [i.nodeId, i.labels])).toEqual([
+      ["I_a", { names: ["bug", "ui"], total: 2 }],
+      ["I_b", { names: Array.from({ length: 20 }, (_, k) => `l${k}`), total: 22 }],
+    ]);
+    const unsupported = gateway(labelFixture(), "labels-unsupported").gw;
+    await expect(unsupported.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: true, labels: true })).rejects.toMatchObject({ name: "GitHubFailure", reason: "process_failed" });
   });
 });

@@ -389,11 +389,13 @@ describe("023 AC-6 GET /api/backlog", () => {
       total: 1,
       rows: [{
         id: "I_E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/12", titleSource: "古い課題E", titleTranslation: null,
-        updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true, status: null, assignees: [],
+        updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true, status: null, assignees: [], labels: [],
       }],
-      filter: { q: null, statuses: [], unassigned: false, view: null },
+      filter: { q: null, statuses: [], labels: [], unassigned: false, view: null },
       statusOptions: [],
       claimableStatuses: [],
+      labelOptions: [],
+      savedFilter: null,
     });
     const closed = await (await app.request("/api/backlog?project=1&state=closed")).json();
     expect(closed).toMatchObject({ state: "closed", total: 0, rows: [], counts: { open: 1, closed: 0 } });

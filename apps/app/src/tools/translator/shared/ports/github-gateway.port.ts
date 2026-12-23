@@ -35,6 +35,14 @@ export interface ProjectIssueStamp {
   readonly assignees: ScanAssignees | null;
   /** 054a (ADR-0058): quan hệ cha/con Sub-issues gốc của Issue ở lần quét; `null` khi không yêu cầu (`ScanOptions.relations = false`). */
   readonly relations: ScanRelations | null;
+  /** 135 (ADR-0022 "Bổ sung (135)"): label của Issue ở lần quét; vắng khi không yêu cầu (`ScanOptions.labels` vắng hoặc `false`). */
+  readonly labels?: ScanLabels;
+}
+
+/** 135a/135: label của một Issue ở lần quét: `names` tối đa 20 như GitHub trả (thứ tự GitHub), `total` = `labels.totalCount`. */
+export interface ScanLabels {
+  readonly names: readonly string[];
+  readonly total: number;
 }
 
 /**
@@ -73,6 +81,8 @@ export interface ScanOptions {
   readonly assignees: boolean;
   /** 054a: đọc quan hệ cha/con (poller `true`); `false` giữ đúng query quét như trước 054a, từng byte. */
   readonly relations: boolean;
+  /** 135: đọc label (`labels(first: 20)`, poller `true`); vắng hoặc `false` giữ đúng query quét như trước 135, từng byte. */
+  readonly labels?: boolean;
 }
 
 export interface ProjectScan {

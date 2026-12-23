@@ -80,6 +80,19 @@ export interface OnBoardIssue {
   readonly status: string | null;
   /** 134: tập assignee quan sát ở lần quét (105, `issue_assignee_set`); `null` = chưa quan sát. */
   readonly assigneeSet: AssigneeSet | null;
+  /** 135: tên label quan sát ở lần quét (`issue_label_set`, thứ tự GitHub); `null` = chưa quan sát. */
+  readonly labels: readonly string[] | null;
+}
+
+/** 135: tập label của một Issue ở lần quét: `names` tối đa 20 theo thứ tự GitHub, `total` = `labels.totalCount`. */
+export interface LabelSet {
+  readonly names: readonly string[];
+  readonly total: number;
+}
+
+/** 135: hai tập label giống nhau: cùng tên theo cùng thứ tự và cùng `total`. */
+export function sameLabelSet(a: LabelSet, b: LabelSet): boolean {
+  return a.total === b.total && a.names.length === b.names.length && a.names.every((n, i) => n === b.names[i]);
 }
 
 /** `ProjectIssue` kèm trạng thái của project, để tính đóng hiệu lực và "ai giữ mốc". */

@@ -392,6 +392,48 @@ describe("023 issue_card + listOnBoard", () => {
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM claimable_status").get()).toEqual({ n: 2 });
     expect(() => repo.saveClaimableStatuses("user:1", "khong-co", ["Todo"], at)).toThrow();
   });
+
+  it("135 AC-7 tập label: chưa quan sát → vắng; lưu, ghi đè; listOnBoard trả tên label (vắng → null)", () => {
+    const at = "2026-12-01T00:00:00Z";
+    for (const id of ["A", "B"]) repo.saveIssue(issue({ id }));
+    for (const id of ["A", "B"]) repo.saveProjectIssue({ projectId: pid, issueId: id, closed: false, onBoard: true });
+    expect(repo.getLabelSets(["A", "B"])).toEqual(new Map());
+    repo.saveLabelSet("A", { names: ["bug", "ui"], total: 2 }, at);
+    repo.saveLabelSet("B", { names: [], total: 0 }, at);
+    repo.saveLabelSet("B", { names: ["backend"], total: 1 }, "2026-12-01T01:00:00Z");
+    expect(repo.getLabelSets(["A", "B", "C"])).toEqual(
+      new Map([
+        ["A", { names: ["bug", "ui"], total: 2 }],
+        ["B", { names: ["backend"], total: 1 }],
+      ]),
+    );
+    repo.saveIssue(issue({ id: "C" }));
+    repo.saveProjectIssue({ projectId: pid, issueId: "C", closed: false, onBoard: true });
+    expect(repo.listOnBoard(pid).map((r) => [r.issue.id, r.labels])).toEqual([
+      ["A", ["bug", "ui"]],
+      ["B", ["backend"]],
+      ["C", null],
+    ]);
+    expect(() => repo.saveLabelSet("KHONG_CO", { names: [], total: 0 }, at)).toThrow();
+  });
+
+  it("135 AC-3 bộ lọc đã lưu theo người xem và project: lưu, ghi đè, null xoá hàng", () => {
+    const at = "2026-12-01T00:00:00Z";
+    const f = { state: "all" as const, statuses: ["Todo"], labels: ["bug"], unassigned: true, claimable: false };
+    expect(repo.getBacklogFilter("user:1", pid)).toBeNull();
+    repo.saveBacklogFilter("user:1", pid, f, at);
+    repo.saveBacklogFilter("user:2", pid, { ...f, labels: [] }, at);
+    repo.saveBacklogFilter("user:1", p2.id, { ...f, claimable: true }, at);
+    expect(repo.getBacklogFilter("user:1", pid)).toEqual(f);
+    expect(repo.getBacklogFilter("user:2", pid)).toEqual({ ...f, labels: [] });
+    expect(repo.getBacklogFilter("user:1", p2.id)).toEqual({ ...f, claimable: true });
+    repo.saveBacklogFilter("user:1", pid, { ...f, state: "closed" }, "2026-12-01T01:00:00Z");
+    expect(repo.getBacklogFilter("user:1", pid)).toEqual({ ...f, state: "closed" });
+    repo.saveBacklogFilter("user:1", pid, null, at);
+    expect(repo.getBacklogFilter("user:1", pid)).toBeNull();
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM backlog_filter").get()).toEqual({ n: 2 });
+    expect(() => repo.saveBacklogFilter("user:1", "khong-co", f, at)).toThrow();
+  });
 });
 
 
@@ -571,7 +613,7 @@ describe("120a AC-10 SqliteTrackingRepository: gỡ board (lưu trữ)", () => {
   const P1 = trackedProjectId({ owner: "fake", ownerType: "org", number: 1 });
   const P2 = trackedProjectId({ owner: "fake", ownerType: "org", number: 2 });
   const T = "2026-12-16T05:00:00.000Z";
-  const TRACKING_TABLES = ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_interest", "issue_inbox_pin", "project_issue"] as const;
+  const TRACKING_TABLES = ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_label_set", "issue_interest", "issue_inbox_pin", "project_issue"] as const;
   let db: Database;
   let repo: SqliteTrackingRepository;
   const count = (table: string, issueId: string) =>
@@ -583,6 +625,7 @@ describe("120a AC-10 SqliteTrackingRepository: gỡ board (lưu trữ)", () => {
     repo.saveIssueCard({ issueId: id, repo: "o/r", number: 1, url: "https://x/1", title: "t", ghUpdatedAt: T });
     repo.saveReadMark("user:1", id, { readUpTo: T, unreadSince: null, assignedAt: null });
     repo.saveAssigneeSet(id, { logins: ["a"], total: 1 }, T);
+    repo.saveLabelSet(id, { names: ["bug"], total: 1 }, T);
     repo.saveManualInterest("user:1", id, { state: "on", at: T });
     repo.saveInboxPin("user:1", id, T);
   };
@@ -596,7 +639,7 @@ describe("120a AC-10 SqliteTrackingRepository: gỡ board (lưu trữ)", () => {
     });
   });
 
-  it("purgeIssues xoá hàng của issue ở tám bảng Tracking (thứ tự FK), không đụng issue khác; id lạ bỏ qua", () => {
+  it("purgeIssues xoá hàng của issue ở chín bảng Tracking (thứ tự FK), không đụng issue khác; id lạ bỏ qua", () => {
     seedIssue("I_ONLY", [P2]);
     seedIssue("I_BOTH", [P1, P2]);
     repo.purgeIssues(["I_ONLY", "KHONG_CO"]);

@@ -1361,3 +1361,52 @@ describe("134 AC-8 migration 0041 claimable-status", () => {
     db.close();
   });
 });
+
+describe("135 AC-7 migration 0042 issue-label-and-backlog-filter", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+  const columns = (db: ReturnType<typeof openDatabase>, table: string) => db.raw.prepare(`PRAGMA table_info(${table})`).all().map((c) => (c as { name: string }).name);
+  const fks = (db: ReturnType<typeof openDatabase>, table: string) =>
+    db.raw.prepare(`PRAGMA foreign_key_list(${table})`).all().map((f) => (f as { table: string }).table + "." + (f as { from: string }).from);
+
+  it("tên file 0042-issue-label-and-backlog-filter; hai bảng STRICT, rỗng, FK đúng; dữ liệu cũ giữ nguyên", () => {
+    expect(all.find((m) => m.number === 42)?.name).toBe("0042-issue-label-and-backlog-filter");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(41));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number) VALUES ('org:fake/1', 'fake', 'org', 1)").run();
+    db.raw.prepare("INSERT INTO claimable_status (viewer_id, project_id, statuses, updated_at) VALUES ('user:1', 'org:fake/1', '[\"Todo\"]', '2026-12-01T00:00:00Z')").run();
+    expect(runMigrations(db, upTo(42))).toEqual([42]);
+    for (const table of ["issue_label_set", "backlog_filter"]) {
+      const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(table) as { sql: string }).sql;
+      expect(sql).toMatch(/\)\s*STRICT$/);
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+    }
+    expect(columns(db, "issue_label_set")).toEqual(["issue_id", "labels", "total", "observed_at"]);
+    expect(fks(db, "issue_label_set")).toEqual(["issue.issue_id"]);
+    expect(columns(db, "backlog_filter")).toEqual(["viewer_id", "project_id", "filter", "updated_at"]);
+    expect(fks(db, "backlog_filter")).toEqual(["tracked_project.project_id"]);
+    expect(db.raw.prepare("SELECT viewer_id, statuses FROM claimable_status").all()).toEqual([{ viewer_id: "user:1", statuses: '["Todo"]' }]);
+    db.close();
+  });
+
+  it("khoá issue_id / (viewer_id, project_id); FK bắt buộc; reset làm rỗng", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(42));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number) VALUES ('org:fake/1', 'fake', 'org', 1)").run();
+    db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I_1', 'org:fake/1', '2026-12-01T00:00:00Z', 0, 0)").run();
+    const label = db.raw.prepare("INSERT INTO issue_label_set (issue_id, labels, total, observed_at) VALUES (?, ?, ?, ?)");
+    label.run("I_1", '["bug"]', 1, "2026-12-01T00:00:00Z");
+    expect(() => label.run("I_1", '["ui"]', 1, "2026-12-01T00:00:00Z")).toThrow();
+    expect(() => label.run("I_9", '["ui"]', 1, "2026-12-01T00:00:00Z")).toThrow();
+    const filter = db.raw.prepare("INSERT INTO backlog_filter (viewer_id, project_id, filter, updated_at) VALUES (?, ?, ?, ?)");
+    filter.run("user:1", "org:fake/1", "{}", "2026-12-01T00:00:00Z");
+    filter.run("user:2", "org:fake/1", "{}", "2026-12-01T00:00:00Z");
+    expect(() => filter.run("user:1", "org:fake/1", "{}", "2026-12-01T00:00:00Z")).toThrow();
+    expect(() => filter.run("user:1", "org:fake/9", "{}", "2026-12-01T00:00:00Z")).toThrow();
+    expect(() => filter.run("user:3", "org:fake/1", null, "2026-12-01T00:00:00Z")).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_label_set").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM backlog_filter").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});
