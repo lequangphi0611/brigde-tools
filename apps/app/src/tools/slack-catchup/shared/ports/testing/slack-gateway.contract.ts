@@ -10,6 +10,7 @@ export function contractWorkspace(): FakeSlackWorkspace {
     auth: { url: "https://contract.slack.com/", teamId: "T01CONTRACT", userId: "U01ME", enterpriseId: "E01ORG", isEnterpriseInstall: false },
     scopes: ["channels:read", "groups:read", "channels:history", "groups:history", "users:read"],
     maxPerCall: 2,
+    users: { U02: "Lan", U03: null },
     channels: [
       { id: "C01AAAAAAA", name: "chung", isPrivate: false, isOrgShared: true, isExtShared: false, roots: [{ ts: "100.000100", text: "a" }, { ts: "200.000100", text: "b", replies: [{ ts: "250.000100", text: "r1" }, { ts: "260.000100", text: "r2" }] }, { ts: "300.000100", userId: "U02", text: "c" }] },
       { id: "G01BBBBBBB", name: "rieng", isPrivate: true, isOrgShared: false, isExtShared: false, roots: [] },
@@ -95,6 +96,13 @@ export function slackGatewayContract(name: string, make: (fake: FakeSlackGateway
       if (!r.ok) throw new Error("fail");
       expect(r.value.items.map((m) => m.ts)).toEqual(["200.000100", "250.000100"]);
       expect(r.value.items[1]?.threadTs).toBe("200.000100");
+    });
+
+    it("userInfo trả tên hiển thị; người không tên → null; mã không có → user_not_found (147)", async () => {
+      const { gw } = setup();
+      expect(await gw.userInfo(CONTRACT_TOKEN, "U02", opts)).toEqual({ ok: true, value: { id: "U02", name: "Lan" } });
+      expect(await gw.userInfo(CONTRACT_TOKEN, "U03", opts)).toEqual({ ok: true, value: { id: "U03", name: null } });
+      expect(await gw.userInfo(CONTRACT_TOKEN, "U09", opts)).toEqual({ ok: false, failure: { kind: "slack_error", code: "user_not_found" } });
     });
 
     it("channel không có: slack_error; giới hạn tần suất mang Retry-After", async () => {

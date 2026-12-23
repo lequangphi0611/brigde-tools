@@ -799,7 +799,7 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (145, AC-14; L19)",
   it("L19 port Slack không có thao tác ghi", () => {
     const body = read(PORT);
     const methods = [...body.matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
-    expect(methods).toEqual(["probe", "authTest", "listMyChannels", "history", "replies"]);
+    expect(methods).toEqual(["probe", "authTest", "listMyChannels", "history", "replies", "userInfo"]);
   });
 
   const AI_PORT = `${TOOL}/contexts/catchup/application/catchup-ai.port.ts`;

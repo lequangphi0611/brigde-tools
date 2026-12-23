@@ -10,6 +10,7 @@ import type {
   SlackRepliesQuery,
   SlackResult,
   SlackUnreachableReason,
+  SlackUser,
   SlackUserToken,
 } from "../shared/ports/slack-gateway.port.ts";
 
@@ -35,10 +36,12 @@ export interface FakeSlackWorkspace {
   readonly channels: readonly FakeSlackChannelData[];
   /** Số tin tối đa Slack giả trả mỗi trang (mặc định 1000). */
   readonly maxPerCall?: number;
+  /** Tên hiển thị theo mã người (147, `users.info`); mã không có → `user_not_found`; giá trị `null` = người không có tên. */
+  readonly users?: Readonly<Record<string, string | null>>;
 }
 
 export interface FakeSlackCall {
-  readonly method: "auth.test" | "users.conversations" | "conversations.history" | "conversations.replies";
+  readonly method: "auth.test" | "users.conversations" | "conversations.history" | "conversations.replies" | "users.info";
   readonly withToken: boolean;
   readonly channelId?: string;
 }
@@ -107,6 +110,14 @@ export class FakeSlackGateway implements SlackGateway {
         .map((r) => ({ ts: r.ts, threadTs: root.ts, replyCount: 0, latestReply: null, userId: r.userId ?? null, subtype: null, text: r.text ?? "" })),
     ];
     return { ok: true, value: page(items, query.cursor, this.limitOf(query.limit)) };
+  }
+
+  async userInfo(token: SlackUserToken, userId: string, _opts: SlackCallOptions): Promise<SlackResult<SlackUser>> {
+    const pre = this.before({ method: "users.info", withToken: true }) ?? this.checkToken(token);
+    if (pre) return pre;
+    const users = this.workspace.users ?? {};
+    if (!Object.prototype.hasOwnProperty.call(users, userId)) return { ok: false, failure: { kind: "slack_error", code: "user_not_found" } };
+    return { ok: true, value: { id: userId, name: users[userId] ?? null } };
   }
 
   private limitOf(requested: number): number {

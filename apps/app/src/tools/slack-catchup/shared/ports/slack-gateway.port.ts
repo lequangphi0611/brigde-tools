@@ -57,6 +57,12 @@ export interface SlackMessage {
   readonly text: string;
 }
 
+/** Người dùng Slack theo `users.info` (147): chỉ mã và tên hiển thị (display name, rồi real name, rồi name; rỗng → `null`). */
+export interface SlackUser {
+  readonly id: string;
+  readonly name: string | null;
+}
+
 export interface SlackPage<T> {
   readonly items: readonly T[];
   readonly nextCursor: string | null;
@@ -86,4 +92,6 @@ export interface SlackGateway {
   history(token: SlackUserToken, query: SlackHistoryQuery, opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>>;
   /** `conversations.replies`, một trang (Slack luôn trả tin mở thread trong trang đầu). */
   replies(token: SlackUserToken, query: SlackRepliesQuery, opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>>;
+  /** `users.info` (147): tên hiển thị của một người để AI biết ai viết tin. Không đọc email hay hồ sơ khác. */
+  userInfo(token: SlackUserToken, userId: string, opts: SlackCallOptions): Promise<SlackResult<SlackUser>>;
 }

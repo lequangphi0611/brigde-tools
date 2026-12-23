@@ -9,6 +9,7 @@ import type {
   SlackPage,
   SlackRepliesQuery,
   SlackResult,
+  SlackUser,
   SlackUserToken,
 } from "../../../../shared/ports/slack-gateway.port.ts";
 import type { SlackReadMethod } from "../../domain/slack-read-methods.ts";
@@ -51,6 +52,23 @@ const messageSchema = z.object({
 });
 
 const messagePageSchema = z.object({ messages: z.array(messageSchema), has_more: z.boolean().nullish(), response_metadata: metadataSchema });
+
+const userSchema = z.object({
+  user: z.object({
+    id: z.string(),
+    name: optionalString,
+    real_name: optionalString,
+    profile: z.object({ display_name: optionalString, real_name: optionalString }).nullish(),
+  }),
+});
+
+/** Tên hiển thị: display name, rồi real name (hồ sơ hoặc gốc), rồi name; chỉ chuỗi có chữ. */
+function displayNameOf(u: z.infer<typeof userSchema>["user"]): string | null {
+  for (const c of [u.profile?.display_name, u.profile?.real_name, u.real_name, u.name]) {
+    if (typeof c === "string" && c.trim() !== "") return c.trim();
+  }
+  return null;
+}
 
 function cursorOf(meta: z.infer<typeof metadataSchema>): string | null {
   const c = meta?.next_cursor;
@@ -129,6 +147,14 @@ export class HttpSlackGateway implements SlackGateway {
 
   replies(token: SlackUserToken, query: SlackRepliesQuery, opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
     return this.messages("conversations.replies", token, { channel: query.channelId, ts: query.threadTs }, query, opts);
+  }
+
+  async userInfo(token: SlackUserToken, userId: string, opts: SlackCallOptions): Promise<SlackResult<SlackUser>> {
+    const r = await this.call("users.info", token, { user: userId }, opts);
+    if (!r.ok) return r;
+    const parsed = userSchema.safeParse(r.body);
+    if (!parsed.success) return { ok: false, failure: { kind: "bad_response" } };
+    return { ok: true, value: { id: parsed.data.user.id, name: displayNameOf(parsed.data.user) } };
   }
 
   private async messages(

@@ -168,7 +168,8 @@ function endEarly(o: RunSlackCheckOptions, r: Exclude<ReadResult<unknown>, { kin
   return 1;
 }
 
-async function listChannels(
+/** `users.conversations` mọi trang (145; lệnh chấm thử 147 dùng lại). */
+export async function listChannels(
   gateway: SlackGateway,
   token: SlackUserToken,
   budget: SlackCallBudget,

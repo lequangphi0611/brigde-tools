@@ -223,6 +223,7 @@ describe("slack-check đo (145 AC-10, AC-11, AC-11b)", () => {
       listMyChannels: (t, c, o) => fake.listMyChannels(t, c, o),
       history: async (t, q, o) => (q.channelId === "CMARKERAAA1" ? { ok: false, failure: limited } : fake.history(t, q, o)),
       replies: (t, q, o) => fake.replies(t, q, o),
+      userInfo: (t, u, o) => fake.userInfo(t, u, o),
     };
     const r = await run(MEASURE, { gateway: gw });
     expect(r.code).toBe(1);
@@ -245,6 +246,7 @@ describe("slack-check đo (145 AC-10, AC-11, AC-11b)", () => {
         return { ok: false, failure: { kind: "unreachable", reason: "timeout" } };
       },
       replies: (t, q, o) => fake.replies(t, q, o),
+      userInfo: (t, u, o) => fake.userInfo(t, u, o),
     };
     const r = await run([...MEASURE, "--max-minutes", "1"], { gateway: gw, clock });
     expect(r.code).toBe(1);
@@ -276,6 +278,7 @@ describe("slack-check đo (145 AC-10, AC-11, AC-11b)", () => {
         return fake.history(t, q, o);
       },
       replies: async (t, q, o) => (after++, fake.replies(t, q, o)),
+      userInfo: (t, u, o) => fake.userInfo(t, u, o),
     };
     const r = await run(MEASURE, { gateway: gw, signal: controller.signal });
     expect([r.code, lines(r.out).at(-1)]).toEqual([130, "slack-check ABORTED"]);

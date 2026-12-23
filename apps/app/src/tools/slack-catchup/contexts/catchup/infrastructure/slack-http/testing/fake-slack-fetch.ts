@@ -50,6 +50,10 @@ export function fakeSlackFetch(fake: FakeSlackGateway, recorded: RecordedRequest
         const r = method === "conversations.history" ? await fake.history(token as SlackUserToken, q, opts) : await fake.replies(token as SlackUserToken, { ...q, threadTs: params["ts"] ?? "" }, opts);
         return page(r, "messages", toSlackMessage);
       }
+      case "users.info": {
+        const r = await fake.userInfo(token as SlackUserToken, params["user"] ?? "", opts);
+        return respond(r, (u) => ({ ok: true, user: { id: u.id, name: "", real_name: "", profile: { display_name: u.name ?? "", real_name: "" } } }));
+      }
       default:
         return json({ ok: false, error: "unknown_method" });
     }
