@@ -5,15 +5,13 @@ import { checkStickyName, stickyNamed, withSticky } from "./board-logic.ts";
 import { patchBoard, quickAddQueue } from "./board-stores.ts";
 import { newClientKey } from "./client-key.ts";
 import { todoCopy } from "./copy.ts";
+import { createStickyKey } from "./sticky-key.ts";
 
-/**
- * Tạo sticky từ form. Khoá phía client gắn với đúng cặp (tên, màu): gửi lại sau lỗi dùng khoá cũ (không thành hai sticky, không bị báo
- * trùng tên), đổi tên hay màu thì khoá mới.
- */
+/** Tạo sticky từ form. Luật của khoá phía client ở `sticky-key.ts`. */
 export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (sticky: StickyDto) => void) {
   const client = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const keyRef = useRef<{ readonly signature: string; readonly key: string } | null>(null);
+  const [keys] = useState(() => createStickyKey(newClientKey));
   /** Cờ đồng bộ chống bấm hai lần; `sending` là bản để vẽ (`isPending` trễ một nhịp, "Huỷ" phải khoá ngay). */
   const busyRef = useRef(false);
   const [sending, setSending] = useState(false);
@@ -37,8 +35,7 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
       busyRef.current = false;
       setSending(false);
       const code = result.kind === "http" ? result.code : "";
-      // Sticky của khoá này đã bị xoá: giữ khoá thì lần bấm nào cũng lỗi.
-      if (code === "sticky_deleted") keyRef.current = null;
+      keys.failed(code);
       if (code === "sticky_name_taken") setError(todoCopy.nameTaken(stickyNamed(stickies, body.name)?.name ?? body.name));
       else if (code === "sticky_limit") setError(todoCopy.stickyLimit);
       else setError(todoCopy.stickyFailed);
@@ -52,12 +49,10 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
       setError(name.kind === "empty" ? todoCopy.nameEmpty : todoCopy.nameTooLong(name.length));
       return;
     }
-    const signature = JSON.stringify([name.text, color]);
-    if (keyRef.current?.signature !== signature) keyRef.current = { signature, key: newClientKey() };
     busyRef.current = true;
     setSending(true);
     setError(null);
-    mutation.mutate({ name: name.text, color, clientKey: keyRef.current.key });
+    mutation.mutate({ name: name.text, color, clientKey: keys.take(name.text, color) });
   };
 
   return { submit, error, pending: sending };

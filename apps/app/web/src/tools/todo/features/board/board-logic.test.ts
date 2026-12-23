@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, leastUsedColor, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -79,6 +79,13 @@ describe("vá cache", () => {
     expect(withoutTask(board, 1).stickies[0]!.doneCount).toBe(1);
     expect(withoutTask(board, 99)).toEqual(board);
   });
+
+  it("trả lời tick chỉ vá doneAt: không đè tên, vị trí, sticky mới hơn", () => {
+    const board = { stickies: [{ ...sticky, tasks: [{ ...task(1), title: "Tên mới", position: 7 }, task(2)] }] };
+    const ticked = withTask(board, { ...task(1, DONE_AT), title: "Tên cũ", position: 1, stickyId: 2 });
+    expect(ticked.stickies[0]!.tasks.find((t) => t.id === 1)).toEqual({ ...task(1, DONE_AT), title: "Tên mới", position: 7 });
+    expect(ticked.stickies[0]!.doneCount).toBe(2);
+  });
 });
 
 describe("orphanTasks (146 AC-9)", () => {
@@ -134,5 +141,56 @@ describe("việc đã xong gập lại (146 AC-11)", () => {
   it("từ 3 việc xong trở xuống thì không có nút", () => {
     const few: StickyDto = { ...sticky, doneCount: 3, tasks: [1, 2, 3].map((i) => task(i, doneAt(i))) };
     expect(doneSection(stickyView(few, [], new Map()), false)).toMatchObject({ canToggle: false, older: 0 });
+  });
+});
+
+describe("dòng đang sửa không bị gỡ (146 AC-2)", () => {
+  const doneAt = (i: number) => `2026-01-02T00:00:0${i}.000Z`;
+  const five: StickyDto = { ...sticky, doneCount: 5, tasks: [task(1), ...[2, 3, 4, 5, 6].map((id) => task(id, doneAt(id)))] };
+
+  it("gập lại hay bị đẩy khỏi 3 dòng thì dòng đang sửa vẫn hiện, đúng thứ tự", () => {
+    const view = stickyView(five, [], new Map());
+    const section = doneSection(view, false, new Set(["k2"]));
+    expect(section.rows.map((r) => r.title)).toEqual(["t6", "t5", "t4", "t2"]);
+    expect(doneSection(view, true, new Set(["k2"])).rows).toHaveLength(5);
+    expect(doneSection({ ...view, doneCount: 25 }, true, new Set(["k2"])).older).toBe(20);
+  });
+
+  it("việc đang sửa bị server cắt khỏi 20 việc xong gần nhất: giữ bằng bản chụp lúc mở ô", () => {
+    const view = stickyView(five, [], new Map());
+    const cut = { clientKey: "k99", title: "cũ", taskId: 99, reason: null, state: "done" as const };
+    const held = holdEditing(view, new Map([["k99", cut], ["k2", view.done.at(-1)!]]));
+    expect(held.done.map((r) => r.clientKey)).toEqual(["k6", "k5", "k4", "k3", "k2", "k99"]);
+    expect(doneSection(held, false, new Set(["k99"])).rows.at(-1)).toBe(cut);
+    expect(held.doneCount).toBe(view.doneCount);
+    const open = { ...cut, clientKey: "k98", state: "open" as const };
+    expect(holdEditing(view, new Map([["k98", open]])).open.map((r) => r.clientKey)).toEqual(["k1", "k98"]);
+    expect(holdEditing(view, new Map())).toBe(view);
+  });
+});
+
+describe("thứ tự vừa tick (146 AC-11)", () => {
+  const three: StickyDto = { ...sticky, doneCount: 0, tasks: [task(1), task(2), task(3)] };
+
+  it("việc tick sau cùng đứng đầu, không theo id", () => {
+    const view = stickyView(three, [], new Map([[3, true], [1, true]]), [3, 1]);
+    expect(titles(view.done)).toEqual(["t1", "t3"]);
+  });
+
+  it("việc tick trước còn chờ không nhảy lên trên việc tick sau đã lưu xong", () => {
+    const saved: StickyDto = { ...three, doneCount: 1, tasks: [task(1), task(2), task(3, DONE_AT)] };
+    expect(titles(stickyView(saved, [], new Map([[1, true]]), [1, 3]).done)).toEqual(["t3", "t1"]);
+  });
+});
+
+describe("skipRename (146 AC-2)", () => {
+  it("lần lưu đầu: chữ bằng tên lúc mở hoặc tên đang có thì đóng, không gửi", () => {
+    expect(skipRename("Cũ", "Cũ", "Của tab khác", false)).toBe(true);
+    expect(skipRename("Của tab khác", "Cũ", "Của tab khác", false)).toBe(true);
+    expect(skipRename("Mới", "Cũ", "Cũ", false)).toBe(false);
+  });
+
+  it("đã gửi một lần thì luôn gửi: có thể server đang giữ tên khác", () => {
+    expect(skipRename("Cũ", "Cũ", "Cũ", true)).toBe(false);
   });
 });

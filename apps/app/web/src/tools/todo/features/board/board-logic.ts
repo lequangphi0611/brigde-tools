@@ -77,12 +77,13 @@ export function withNewTask(board: BoardDto, task: TaskDto): BoardDto {
   };
 }
 
+/** Vá trạng thái xong từ câu trả lời tick. Chỉ `doneAt`: tên, vị trí, sticky trong câu trả lời có thể cũ hơn bảng đang có. */
 export function withTask(board: BoardDto, task: TaskDto): BoardDto {
   return {
     stickies: board.stickies.map((s) => {
       const old = s.tasks.find((t) => t.id === task.id);
       if (old === undefined) return s;
-      return { ...s, doneCount: s.doneCount + isDone(task) - isDone(old), tasks: orderTasks(s.tasks.map((t) => (t === old ? task : t))) };
+      return { ...s, doneCount: s.doneCount + isDone(task) - isDone(old), tasks: orderTasks(s.tasks.map((t) => (t === old ? { ...t, doneAt: task.doneAt } : t))) };
     }),
   };
 }
@@ -152,15 +153,25 @@ export interface StickyView {
   readonly waitingCount: number;
 }
 
-/** Mốc xong tạm của việc vừa tick, chưa có câu trả lời: đứng đầu phần "Đã xong". */
-const JUST_DONE = "9999-12-31T23:59:59.999Z";
+/** Mốc xong tạm của việc vừa tick: đứng đầu phần "Đã xong", `rank` lớn hơn đứng trên. */
+const justDone = (rank: number): string => `9999-12-31T23:59:59.${String(rank).padStart(6, "0")}Z`;
 
 /** Các dòng của một sticky: dữ liệu server, ý định tick chưa trả lời, và hàng chờ ghi nhanh (sau việc chưa xong đã lưu). */
-export function stickyView(sticky: StickyDto, pending: readonly PendingTask[], intents: ReadonlyMap<number, boolean>): StickyView {
+export function stickyView(
+  sticky: StickyDto,
+  pending: readonly PendingTask[],
+  intents: ReadonlyMap<number, boolean>,
+  /** Id các việc vừa tick, tick sau cùng ở cuối; còn giữ khi còn lần gửi chưa xong. */
+  recent: readonly number[] = [],
+): StickyView {
   const tasks = orderTasks(
     sticky.tasks.map((task) => {
       const intent = intents.get(task.id);
-      return intent === undefined ? task : { ...task, doneAt: intent ? (task.doneAt ?? JUST_DONE) : null };
+      const done = intent ?? task.doneAt !== null;
+      const rank = done ? recent.indexOf(task.id) : -1;
+      // Mốc tạm theo thứ tự tick, kể cả việc đã lưu xong: giờ của server không được xen vào giữa các việc còn đang gửi.
+      if (rank >= 0) return { ...task, doneAt: justDone(rank) };
+      return intent === undefined ? task : { ...task, doneAt: intent ? (task.doneAt ?? justDone(0)) : null };
     }),
   );
   const doneCount = sticky.tasks.reduce((count, task) => {
@@ -187,7 +198,32 @@ export interface DoneSection {
   readonly older: number;
 }
 
-export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean): DoneSection {
-  const rows = view.done.slice(0, expanded ? DONE_EXPANDED : DONE_COLLAPSED);
+const NONE: ReadonlySet<string> = new Set();
+
+/** `editing`: khoá các dòng đang sửa, không bao giờ bị gập (gỡ dòng là mất chữ đang gõ). */
+export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean, editing: ReadonlySet<string> = NONE): DoneSection {
+  const limit = expanded ? DONE_EXPANDED : DONE_COLLAPSED;
+  const rows = view.done.filter((row, index) => index < limit || editing.has(row.clientKey));
   return { rows, canToggle: view.doneCount > DONE_COLLAPSED, older: expanded ? Math.max(view.doneCount - rows.length, 0) : 0 };
 }
+
+/**
+ * Dòng đang sửa mà bảng không còn trả về (việc xong cũ bị cắt khỏi 20 việc gần nhất, hay bị xoá ở nơi khác): giữ bằng bản chụp lúc mở ô,
+ * để chữ đang gõ không mất im lặng. Bị xoá thật thì lúc lưu server trả 404 và người dùng được báo.
+ */
+export function holdEditing(view: StickyView, editing: ReadonlyMap<string, TaskRowView>): StickyView {
+  const shown = new Set([...view.open, ...view.done].map((r) => r.clientKey));
+  const missing = [...editing.values()].filter((r) => !shown.has(r.clientKey));
+  if (missing.length === 0) return view;
+  return {
+    ...view,
+    open: [...view.open, ...missing.filter((r) => r.state !== "done")],
+    done: [...view.done, ...missing.filter((r) => r.state === "done")],
+  };
+}
+
+/**
+ * Đóng ô sửa mà không gửi: chữ bằng tên lúc mở (tab khác có thể vừa đổi, gửi tên cũ sẽ ghi đè) hoặc tên đang có. Đã gửi một lần
+ * thì luôn gửi: sau kết quả lỗi hay chưa rõ, server có thể đang giữ tên khác.
+ */
+export const skipRename = (text: string, opened: string, current: string, sent: boolean): boolean => !sent && (text === opened || text === current);

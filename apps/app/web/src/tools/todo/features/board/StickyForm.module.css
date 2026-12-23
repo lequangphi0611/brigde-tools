@@ -17,6 +17,7 @@
 .color[data-swatch="4"] { background: var(--sticky-4-strong); }
 .color[data-swatch="5"] { background: var(--sticky-5-strong); }
 .color[data-swatch="6"] { background: var(--sticky-6-strong); }
+.color:disabled { cursor: default; }
 .color:checked { outline: 2px solid var(--ink); outline-offset: 2px; }
 .color:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
 .error { margin: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }

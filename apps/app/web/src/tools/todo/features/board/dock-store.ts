@@ -34,17 +34,24 @@ export function createDockStore() {
   const patch = (next: Partial<DockState>): void => store.set({ ...store.get(), ...next });
   /** Tăng khi bỏ hết (đăng xuất, đổi người): lượt ghi cũ thấy khác thì bỏ kết quả. */
   let epoch = 0;
+  /** Thứ tab này đã gửi lệnh xoá (đang gửi hoặc đã xong), dạng `kind:id`. */
+  const removed = new Set<string>();
   return {
     subscribe: store.subscribe,
     snapshot: store.get,
     epoch: (): number => epoch,
     report: (boardError: string | null): void => patch({ boardError, undoError: null }),
     deleted: (item: Deleted): void => patch({ undo: [...others(store.get().undo, item), item], boardError: null, undoError: null }),
+    removing: (item: Deleted): void => void removed.add(`${item.kind}:${item.id}`),
+    /** Lệnh xoá không thành, hoặc đã hoàn tác. */
+    kept: (item: Pick<Deleted, "kind" | "id">): void => void removed.delete(`${item.kind}:${item.id}`),
+    removedHere: (taskId: number, stickyId: number): boolean => removed.has(`task:${taskId}`) || removed.has(`sticky:${stickyId}`),
     remove: (item: Deleted): void => patch({ undo: others(store.get().undo, item), undoError: null }),
     undoFailed: (undoError: string): void => patch({ undoError, boardError: null }),
     requestFocus: (focus: FocusTarget | null): void => patch({ focus }),
     reset(): void {
       epoch++;
+      removed.clear();
       store.set(EMPTY_DOCK);
     },
   };

@@ -4,6 +4,7 @@ import type { StickyDto } from "./api.ts";
 import { checkStickyName, stickyNamed } from "./board-logic.ts";
 import { editSticky } from "./board-writes.ts";
 import { COLOR_NAMES, todoCopy } from "./copy.ts";
+import { focusStayed } from "./focus.ts";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import formStyles from "./StickyForm.module.css";
 import styles from "./StickyEditForm.module.css";
@@ -25,6 +26,8 @@ export function StickyEditForm({ sticky, others, color, onColor, onClose }: Stic
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
+  const sent = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -35,8 +38,10 @@ export function StickyEditForm({ sticky, others, color, onColor, onClose }: Stic
     if (busy.current) return;
     const checked = checkStickyName(name);
     if (checked.kind !== "ok") return setError(checked.kind === "empty" ? todoCopy.nameEmpty : todoCopy.nameTooLong(checked.length));
-    if (checked.text === opened.name && color === opened.color) return onClose();
+    // Đã gửi một lần thì luôn gửi: sau kết quả lỗi hay chưa rõ, server có thể đang giữ tên, màu khác.
+    if (!sent.current && checked.text === opened.name && color === opened.color) return onClose();
     busy.current = true;
+    sent.current = true;
     setSending(true);
     setError(null);
     const outcome = await editSticky(sticky.id, { name: checked.text, color });
@@ -44,11 +49,12 @@ export function StickyEditForm({ sticky, others, color, onColor, onClose }: Stic
     setSending(false);
     if (outcome.kind !== "failed") return onClose();
     setError(outcome.code === "sticky_name_taken" ? todoCopy.nameTaken(stickyNamed(others, checked.text)?.name ?? checked.text) : todoCopy.stickySaveFailed);
-    nameRef.current?.focus();
+    if (focusStayed(formRef.current)) nameRef.current?.focus();
   };
 
   return (
     <form
+      ref={formRef}
       className={styles.form}
       data-testid="todo-sticky-edit-form"
       noValidate
@@ -82,7 +88,7 @@ export function StickyEditForm({ sticky, others, color, onColor, onClose }: Stic
           }}
         />
       </label>
-      <fieldset className={formStyles.colors}>
+      <fieldset className={formStyles.colors} disabled={sending}>
         <legend className={`${formStyles.legend} t-label`} data-testid="todo-sticky-edit-color-name">
           {todoCopy.colorLabel(color)}
         </legend>

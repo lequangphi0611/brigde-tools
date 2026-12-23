@@ -58,7 +58,10 @@ export const tickQueue = createTickQueue({
   async saved(task) {
     await patchCached((board) => withTask(board, task));
   },
-  gone: taskGone,
+  async gone(taskId, stickyId) {
+    // Chính tab này đang hoặc vừa xoá việc đó (hay sticky của nó): không báo gì.
+    if (!dockStore.removedHere(taskId, stickyId)) await taskGone(taskId);
+  },
   settled: reloadBoard,
 });
 

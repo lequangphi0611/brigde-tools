@@ -1,7 +1,7 @@
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
 import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putTaskDeleted, type BoardDto, type WriteResult } from "./api.ts";
 import { withoutSticky, withoutTask, withStickyEdit, withTitle } from "./board-logic.ts";
-import { dockStore, patchCached, reloadBoard, taskGone } from "./board-stores.ts";
+import { dockStore, patchCached, reloadBoard, taskGone, tickQueue } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted } from "./dock-store.ts";
 
@@ -80,12 +80,14 @@ async function remove(
   try {
     const changed = session();
     dockStore.report(null);
+    dockStore.removing(item);
     const res = await send();
     if (changed()) return false;
     if (res.kind === "http" && res.status === 404) {
       // Đã bị xoá ở nơi khác: việc thì báo cho biết, sticky thì chỉ cần biến mất; không có mục hoàn tác cho lần xoá không phải của mình.
       if (item.kind === "task") await taskGone(item.id);
       else await drop();
+      if (item.kind === "task") tickQueue.forget(item.id);
       reloadBoard();
       return true;
     }
@@ -97,8 +99,12 @@ async function remove(
     }
     if (done) {
       await drop();
+      if (item.kind === "task") tickQueue.forget(item.id);
       dockStore.deleted(item);
-    } else dockStore.report(failed);
+    } else {
+      dockStore.kept(item);
+      dockStore.report(failed);
+    }
     reloadBoard();
     return done;
   } finally {
@@ -123,13 +129,15 @@ function undoMessage(item: Deleted, code: string): string {
   return todoCopy.undoFailed;
 }
 
-let undoing = false;
+/** Đời phiên của lượt hoàn tác đang gửi: đăng xuất hay đổi người là người sau bấm được ngay. */
+let undoing: number | null = null;
 
 /** Lấy lại lần xoá mới nhất. Không được thì mục ở lại, kèm câu nói rõ cách gỡ. */
 export async function undoDelete(): Promise<void> {
   const item = dockStore.snapshot().undo.at(-1);
-  if (item === undefined || undoing) return;
-  undoing = true;
+  const epoch = dockStore.epoch();
+  if (item === undefined || undoing === epoch) return;
+  undoing = epoch;
   try {
     const changed = session();
     const res = await (item.kind === "task" ? putTaskDeleted(item.id, false) : putStickyDeleted(item.id, false));
@@ -141,11 +149,13 @@ export async function undoDelete(): Promise<void> {
       done = board !== null && onBoard(board, item);
     }
     if (done) {
+      dockStore.kept(item);
       dockStore.remove(item);
       dockStore.requestFocus({ kind: item.kind, id: item.id });
-    } else dockStore.undoFailed(undoMessage(item, res.kind === "http" ? res.code : ""));
+      // Khay chỉ nói về mục cuối: mục này đã bị đẩy xuống thì không gán lỗi của nó cho mục khác.
+    } else if (dockStore.snapshot().undo.at(-1) === item) dockStore.undoFailed(undoMessage(item, res.kind === "http" ? res.code : ""));
     reloadBoard();
   } finally {
-    undoing = false;
+    if (undoing === epoch) undoing = null;
   }
 }

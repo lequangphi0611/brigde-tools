@@ -43,7 +43,7 @@ describe("createTickQueue (145 AC-12)", () => {
     answer({ kind: "http", status: 500, code: "internal" });
     await settle();
     expect(q.snapshot().intents.size).toBe(0);
-    expect(q.snapshot().errors.get(1)).toBe("Việc A");
+    expect(q.snapshot().errors.get(1)).toEqual({ taskId: 7, title: "Việc A" });
     q.set({ ...target, taskId: 8 }, true);
     answer({ kind: "ok", data: task(true) });
     await settle();
@@ -85,5 +85,48 @@ describe("createTickQueue (145 AC-12)", () => {
     expect(gone).toEqual([7]);
     expect(q.snapshot().intents.size).toBe(0);
     expect(q.snapshot().errors.size).toBe(0);
+  });
+
+  it("404 dọn câu lỗi tick của chính việc đó, không dọn lỗi của việc khác", async () => {
+    const { q, answer } = ticks();
+    q.set(target, true);
+    answer({ kind: "http", status: 500, code: "internal" });
+    await settle();
+    q.set({ ...target, taskId: 8 }, true);
+    answer({ kind: "http", status: 404, code: "task_not_found" });
+    await settle();
+    expect(q.snapshot().errors.get(1)?.taskId).toBe(7);
+    q.set(target, true);
+    answer({ kind: "http", status: 404, code: "task_not_found" });
+    await settle();
+    expect(q.snapshot().errors.size).toBe(0);
+  });
+
+  it("forget: việc đã xoá thì câu lỗi tick của nó mất, lỗi của việc khác còn", async () => {
+    const { q, answer } = ticks();
+    q.set(target, true);
+    answer({ kind: "http", status: 500, code: "internal" });
+    await settle();
+    q.forget(8);
+    expect(q.snapshot().errors.size).toBe(1);
+    q.forget(7);
+    expect(q.snapshot().errors.size).toBe(0);
+  });
+
+  it("nhớ thứ tự tick khi còn lần gửi chưa xong: tick lại thì lên cuối, bỏ tick thì ra, xong hết thì quên", async () => {
+    const { q, answer } = ticks();
+    const other = { ...target, taskId: 8 };
+    q.set(target, true);
+    q.set(other, true);
+    q.set(target, false);
+    expect(q.snapshot().recent).toEqual([8]);
+    q.set(target, true);
+    expect(q.snapshot().recent).toEqual([8, 7]);
+    answer({ kind: "ok", data: task(true) });
+    await settle();
+    expect(q.snapshot().recent).toEqual([8, 7]);
+    answer({ kind: "ok", data: task(true) });
+    await settle();
+    expect(q.snapshot().recent).toEqual([]);
   });
 });

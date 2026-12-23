@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
-import { bindBoardClient, dockStore, quickAddQueue, switchOwner } from "./board-stores.ts";
+import { bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
 import { deleteSticky, deleteTask, editSticky, renameTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
@@ -236,6 +236,93 @@ describe("hoàn tác (146 AC-5, AC-7)", () => {
     switchOwner("mai");
     expect(items()).toHaveLength(1);
     notifySignOut();
+    expect(items()).toEqual([]);
+  });
+});
+
+describe("tick và xoá trong cùng tab (146 AC-7, AC-14)", () => {
+  const target = { taskId: 1, stickyId: 1, title: "A" };
+
+  it("tick 404 của việc chính tab này đang xoá thì không báo việc không còn", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    tickQueue.set(target, true);
+    const removed = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(404, { error: "task_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBeNull();
+    calls[1]!.answer(200, { ok: true });
+    await removed;
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+
+  it("tick 404 sau khi tab này xoá sticky chứa việc cũng không báo", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const removed = deleteSticky({ stickyId: 1, name: "s", openCount: 1 });
+    calls[0]!.answer(200, { ok: true });
+    await removed;
+    tickQueue.set(target, true);
+    calls[1]!.answer(404, { error: "task_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+
+  it("xoá không thành hoặc đã hoàn tác thì tick 404 sau đó vẫn báo", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const failed = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(500, { error: "internal" });
+    await failed;
+    const removed = deleteTask({ taskId: 1, title: "A" });
+    calls[1]!.answer(200, { ok: true });
+    await removed;
+    const undone = undoDelete();
+    calls[2]!.answer(200, { ok: true });
+    await undone;
+    tickQueue.set(target, true);
+    calls[3]!.answer(404, { error: "task_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBe("Việc này không còn trên bảng.");
+  });
+
+  it("xoá xong một việc thì câu lỗi tick của nó mất", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    tickQueue.set(target, true);
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    const removed = deleteTask({ taskId: 1, title: "A" });
+    calls[1]!.answer(200, { ok: true });
+    await removed;
+    expect(tickQueue.snapshot().errors.size).toBe(0);
+  });
+});
+
+describe("hoàn tác khi ngăn xếp đổi giữa chừng", () => {
+  it("lỗi của mục không còn ở cuối thì không gán cho mục khác", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "sticky", id: 7, name: "S", openCount: 0 });
+    const result = undoDelete();
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    calls[0]!.answer(409, { error: "sticky_limit" });
+    await result;
+    expect(dockStore.snapshot().undoError).toBeNull();
+    expect(items()).toHaveLength(2);
+  });
+
+  it("đăng xuất trong lúc hoàn tác: người vào sau bấm được ngay", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    const old = undoDelete();
+    notifySignOut();
+    switchOwner("an");
+    dockStore.deleted({ kind: "task", id: 2, title: "B" });
+    const next = undoDelete();
+    expect(calls).toHaveLength(2);
+    calls[0]!.answer(200, { ok: true });
+    await old;
+    // Lượt cũ về muộn không được mở khoá cho lượt đang chạy của người sau.
+    void undoDelete();
+    expect(calls).toHaveLength(2);
+    calls[1]!.answer(200, { ok: true });
+    await next;
     expect(items()).toEqual([]);
   });
 });

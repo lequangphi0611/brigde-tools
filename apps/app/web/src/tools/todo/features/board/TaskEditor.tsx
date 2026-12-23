@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { checkTaskTitle } from "./board-logic.ts";
+import { checkTaskTitle, skipRename } from "./board-logic.ts";
 import { renameTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
+import { focusStayed } from "./focus.ts";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import styles from "./TaskEditor.module.css";
 
@@ -10,17 +11,21 @@ interface TaskEditorProps {
   readonly taskId: number;
   /** Tên đang có trên bảng (tab khác có thể đổi trong lúc đang sửa). */
   readonly title: string;
+  /** Phần tử của dòng mang tên việc đang sửa (ô tick), để ô sửa được đọc kèm tên đó. */
+  readonly describedBy: string;
   readonly onClose: () => void;
 }
 
 /** Ô sửa một dòng ngay tại chỗ tên việc. Bấm ra ngoài không đóng, không mất chữ. */
-export function TaskEditor({ taskId, title, onClose }: TaskEditorProps) {
+export function TaskEditor({ taskId, title, describedBy, onClose }: TaskEditorProps) {
   const [opened] = useState(title);
   const [text, setText] = useState(title);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   /** Cờ đồng bộ chống bấm Lưu hai lần liền. */
   const busy = useRef(false);
+  const sent = useRef(false);
+  const editorRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -32,9 +37,9 @@ export function TaskEditor({ taskId, title, onClose }: TaskEditorProps) {
     if (busy.current) return;
     const checked = checkTaskTitle(text);
     if (checked.kind !== "ok") return setError(checked.kind === "empty" ? todoCopy.taskNameEmpty : todoCopy.titleTooLong(checked.length));
-    // Không đổi gì thì không gửi, kể cả khi tab khác vừa đổi tên: gửi tên cũ sẽ ghi đè tên mới.
-    if (checked.text === opened || checked.text === title) return onClose();
+    if (skipRename(checked.text, opened, title, sent.current)) return onClose();
     busy.current = true;
+    sent.current = true;
     setSending(true);
     setError(null);
     const outcome = await renameTask(taskId, checked.text);
@@ -42,11 +47,12 @@ export function TaskEditor({ taskId, title, onClose }: TaskEditorProps) {
     setSending(false);
     if (outcome !== "failed") return onClose();
     setError(todoCopy.renameFailed);
-    inputRef.current?.focus();
+    if (focusStayed(editorRef.current)) inputRef.current?.focus();
   };
 
   return (
     <div
+      ref={editorRef}
       className={styles.editor}
       onKeyDown={(event) => {
         const { key, keyCode, repeat, isComposing } = event.nativeEvent;
@@ -65,6 +71,7 @@ export function TaskEditor({ taskId, title, onClose }: TaskEditorProps) {
         enterKeyHint="done"
         data-testid="todo-task-edit-input"
         aria-label={todoCopy.taskNameLabel}
+        aria-describedby={describedBy}
         value={text}
         readOnly={sending}
         onChange={(event) => {

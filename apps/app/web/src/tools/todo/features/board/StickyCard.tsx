@@ -3,10 +3,11 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import type { StickyDto } from "./api.ts";
-import { checkTaskTitle, doneSection, focusAfterDelete, MAX_OPEN_TASKS, menuKeys, type StickyView } from "./board-logic.ts";
+import { checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { deleteSticky, deleteTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { todoCopy } from "./copy.ts";
+import { focusStayed } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import styles from "./StickyCard.module.css";
@@ -41,7 +42,10 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   const focusMore = useRef(false);
   const sectionRef = useRef<HTMLElement>(null);
   const [doneExpanded, setDoneExpanded] = useState(false);
-  const done = doneSection(view, doneExpanded);
+  /** Dòng đang sửa (khoá phía client → bản chụp lúc mở ô). */
+  const [editing, setEditing] = useState<ReadonlyMap<string, TaskRowView>>(new Map());
+  const held = holdEditing(view, editing);
+  const done = doneSection(held, doneExpanded, new Set(editing.keys()));
   const menuKey = menuKeys.sticky(sticky.id);
   const menuOpen = openMenu === menuKey;
 
@@ -52,8 +56,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   }, [editColor]);
 
   const stopEdit = (): void => {
-    const active = document.activeElement;
-    focusMore.current = active === document.body || sectionRef.current?.contains(active) === true;
+    focusMore.current = focusStayed(sectionRef.current);
     setEditColor(null);
   };
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -96,21 +99,15 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
   };
   const retry = thenFocusQuickAdd(onRetry);
   const discard = thenFocusQuickAdd(onDiscard);
-  /** Hàng nút đang giữ focus biến mất cùng dòng: chỉ dời focus khi người dùng chưa đi chỗ khác. */
-  const focusLeft = (container: Element | null | undefined): boolean => {
-    const active = document.activeElement;
-    return active === document.body || container?.contains(active) === true;
-  };
-
   /** Chỉ đóng nếu vẫn là hàng nút của thứ vừa xoá: người dùng có thể đã mở hàng khác. */
   const closeMenu = (key: string): void => onMenu((open) => (open === key ? null : open));
 
   const removeTask = async (taskId: number, title: string, clientKey: string): Promise<void> => {
-    const next = focusAfterDelete([...view.open, ...done.rows], clientKey);
+    const next = focusAfterDelete([...held.open, ...done.rows], clientKey);
     if (!(await deleteTask({ taskId, title }))) return;
     closeMenu(menuKeys.task(clientKey));
     const section = sectionRef.current;
-    if (!focusLeft(section?.querySelector(`[data-key="${clientKey}"]`))) return;
+    if (!focusStayed(section?.querySelector(`[data-key="${clientKey}"]`))) return;
     const target = next === null ? null : section?.querySelector<HTMLElement>(`[data-key="${next}"] [data-testid="todo-task-actions"]`);
     (target ?? inputRef.current)?.focus();
   };
@@ -123,7 +120,20 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
     if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount }))) return;
     // Nếu không đóng, "Hoàn tác" trả sticky về với hàng nút vẫn mở.
     closeMenu(menuKey);
-    if (focusLeft(section)) neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]')?.focus();
+    if (focusStayed(section)) neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]')?.focus();
+  };
+
+  const setRowEditing = (task: TaskRowView, open: boolean): void => {
+    setEditing((current) => {
+      const next = new Map(current);
+      if (open) next.set(task.clientKey, task);
+      else next.delete(task.clientKey);
+      return next;
+    });
+    if (open) return;
+    // Đóng ô của dòng chỉ còn hiện vì đang sửa: dòng biến mất theo, focus về ô ghi nhanh thay vì rơi về đầu trang.
+    const stays = view.open.some((r) => r.clientKey === task.clientKey) || doneSection(view, doneExpanded).rows.some((r) => r.clientKey === task.clientKey);
+    if (!stays && focusStayed(sectionRef.current?.querySelector(`[data-key="${task.clientKey}"]`))) inputRef.current?.focus({ preventScroll: true });
   };
 
   const reasonId = `todo-sticky-delete-reason-${sticky.id}`;
@@ -136,6 +146,8 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
         menuOpen={openMenu === key}
         onMenu={(open) => onMenu(open ? key : null)}
         onDelete={(taskId, title, clientKey) => void removeTask(taskId, title, clientKey)}
+        editing={editing.has(task.clientKey)}
+        onEditing={(open) => setRowEditing(task, open)}
         onToggle={onToggle}
         onRetry={retry}
         onDiscard={discard}
@@ -143,7 +155,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
     );
   };
   const rows = [
-    ...view.open.map(row),
+    ...held.open.map(row),
     ...(view.doneCount > 0
       ? [
           <li key="done-heading" className={`${styles.doneHeading} t-label`}>
@@ -266,7 +278,7 @@ export function StickyCard({ sticky, others, openMenu, onMenu, view, tickError, 
         ) : null}
       </div>
       <div ref={scrollerRef} className={styles.scroller}>
-        {view.open.length + view.doneCount === 0 ? (
+        {held.open.length + view.doneCount + done.rows.length === 0 ? (
           <p className={`${styles.muted} t-meta`} data-testid="todo-sticky-empty">
             {todoCopy.noTasks}
           </p>

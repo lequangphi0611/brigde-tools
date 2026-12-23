@@ -4,6 +4,7 @@ import { ActionRow } from "./ActionRow.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
+import { focusStayed } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import { isCancelKey } from "./quick-add-keys.ts";
 import { TaskEditor } from "./TaskEditor.tsx";
@@ -18,6 +19,9 @@ interface TaskRowProps {
   readonly menuOpen: boolean;
   readonly onMenu: (open: boolean) => void;
   readonly onDelete: (taskId: number, title: string, clientKey: string) => void;
+  /** Ô sửa của dòng đang mở. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
+  readonly editing: boolean;
+  readonly onEditing: (editing: boolean) => void;
   readonly onToggle: (taskId: number, title: string, done: boolean) => void;
   readonly onRetry: (clientKey: string) => void;
   readonly onDiscard: (clientKey: string) => void;
@@ -33,10 +37,10 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown, không link). */
-export function TaskRow({ task, menuOpen, onMenu, onDelete, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onDelete, editing, onEditing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
-  const [editing, setEditing] = useState(false);
+  const toggleId = `todo-task-toggle-${clientKey}`;
   const rowRef = useRef<HTMLLIElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   /** Ô sửa vừa đóng: trả focus về ⋯ (nút chỉ có lại sau lần vẽ này). */
@@ -50,13 +54,12 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, onToggle, onRetry, o
 
   const startEdit = (): void => {
     onMenu(false);
-    setEditing(true);
+    onEditing(true);
   };
   const stopEdit = (): void => {
     // Đang gõ chỗ khác trong lúc chờ lưu thì không giật focus về.
-    const active = document.activeElement;
-    focusMore.current = active === document.body || rowRef.current?.contains(active) === true;
-    setEditing(false);
+    focusMore.current = focusStayed(rowRef.current);
+    onEditing(false);
   };
 
   return (
@@ -85,6 +88,7 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, onToggle, onRetry, o
             type="checkbox"
             className={styles.toggle}
             data-testid="todo-task-toggle"
+            id={toggleId}
             aria-label={title}
             checked={state === "done"}
             disabled={taskId === null}
@@ -95,7 +99,7 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, onToggle, onRetry, o
         )}
       </span>
       {editing && taskId !== null ? (
-        <TaskEditor taskId={taskId} title={title} onClose={stopEdit} />
+        <TaskEditor taskId={taskId} title={title} describedBy={toggleId} onClose={stopEdit} />
       ) : (
         <span
           className={styles.title}

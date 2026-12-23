@@ -109,8 +109,8 @@ export function TodoBoardPage() {
                 others={stickies.filter((s) => s.id !== sticky.id)}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
-                view={stickyView(sticky, pending, ticks.intents)}
-                tickError={ticks.errors.get(sticky.id) ?? null}
+                view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
+                tickError={ticks.errors.get(sticky.id)?.title ?? null}
                 focusQuickAdd={focusSticky === sticky.id}
                 onQuickAddFocused={() => setFocusSticky(null)}
                 onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}
