@@ -5,7 +5,7 @@
 - Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu)
 
 ## Trách nhiệm
-Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. Chưa có bảng, event hay migration.
+Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. 173: cấu hình của admin (domain, workspace được phép, xác nhận gateway), bảng đầu tiên. Chưa có event.
 
 ## Model (170)
 | Khái niệm | Code | Ghi chú |
@@ -40,6 +40,16 @@
 | Tin nhắc tên | `findReaderMentions`, `ReaderMention` | Code lọc: tag `<@mã>`, tên hoặc cách gọi đứng riêng thành từ; bỏ tin của người đọc và tin bối cảnh |
 | Link tin gốc | `slackMessageLink` | Code dựng từ địa chỉ workspace đã khớp domain, mã channel, `ts`; không lấy link AI viết |
 
+## Model (173, cấu hình của admin)
+| Khái niệm | Code | Ghi chú |
+|---|---|---|
+| Workspace được phép | `AllowedWorkspace`, `addWorkspaceRefusal` | `id` bền, tên, host mà token phải khớp đúng; tối đa 10; host và tên không trùng |
+| Host trong domain | `hostWithinDomain` | Domain thường: chỉ chính nó. Domain tổ chức: chính nó hoặc `<workspace>.slack.com`; 174 còn phải kiểm `enterprise_id` |
+| Xác nhận gateway | `GatewayConfirmation`, `readConfirmedGateway` | Dấu vân, thời điểm, người xác nhận; giá trị hỏng đọc như chưa xác nhận |
+| Trạng thái gateway | `gatewayStatusOf` | `no_gateway` / `not_confirmed` / `changed` / `confirmed`, cùng luật `gatewayLockVerdict` |
+
+Lưu: bảng `catchup_workspace` (migration 0047); `SettingStore` `catchup.slackDomain`, `catchup.gatewayConfirmation`.
+
 ## Port
 - `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`. (172) Thêm `userInfo` (`users.info`): chỉ mã và tên hiển thị.
 
@@ -56,6 +66,10 @@
 - `lookupPeople`: `users.info` cho mỗi mã người qua `SlackCallBudget`; tên làm sạch, cắt 80 ký tự; lỗi một người chỉ thiếu tên người đó.
 - `MergeMemo`: ý của mọi channel (bỏ trùng hẳn) → một lần gọi AI → kiểm mã ý, ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên (`covered` khi một ý được dẫn dựa vào tin đó). Trả `CatchupMemo` (`done` / `skipped` / `too_large` / `failed` / `stopped`). Không log, không lưu (176 lưu).
 - Lệnh chấm thử `slack-memo-trial` (`tools/slack-catchup/cli/slack-memo-trial/`): ghép các bước trên với `SummarizeChannel`; runtime ở composition root (`slackMemoTrialRuntime`: app.db chỉ đọc, key của app, kiểm khoá gateway trước khi đọc Slack).
+
+## Application (173)
+- `SourceSettings`: đọc cấu hình, đặt domain (đổi chỉ khi danh sách workspace trống), thêm/xoá workspace, xác nhận gateway (dấu vân admin đang nhìn phải bằng giá trị hiện tại). Mỗi lần ghi một `UnitOfWork.run`, một dòng `[catchup]` chỉ có mã và id.
+- Port `AllowedWorkspaceRepository` (`SqliteAllowedWorkspaceRepository`), `CurrentAiGateway` (composition root bọc `GetAiSettings`: chỉ dấu vân và dạng che).
 
 ## Luật
 - Không import tool khác, `contexts/` gốc, `@app/ai-core` (L19). Gọi AI chỉ qua port `CatchupAi`; adapter chỉ dựng `AnthropicApiProvider`, tool không nhắc `claude` CLI hay `child_process` (L19, ADR-0071).

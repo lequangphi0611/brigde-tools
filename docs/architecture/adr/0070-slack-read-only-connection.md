@@ -21,6 +21,12 @@ Nhiều lớp độc lập, một lớp hỏng thì các lớp còn lại vẫn 
 8. **Không lộ**: token chỉ dạng kiểu có nhãn `SlackUserToken` (chỉ `xoxp-`, tập ký tự giới hạn); không vào log, output, argv hay file. Output lệnh chỉ mã, số đếm, tên scope đã lọc. Ngoại lệ duy nhất (user đồng ý 2026-12-24): cờ `--show-host` do người chạy tự bật, chỉ khi lệch workspace, in host của `auth.test` kèm câu nhắc không dán vào chat; không bao giờ in token.
 9. Dùng `fetch` của Node, không thêm thư viện Slack hay proxy.
 
+## Bổ sung 173 (2026-12-24): phạm vi do admin khai
+Vẫn Proposed, chờ user duyệt cùng ADR.
+- Admin khai **một** domain và danh sách workspace. Đo ở 170 cho thấy `auth.test` trả host riêng của workspace, không phải host tổ chức, nên lớp 7 so host của token với **host của từng workspace trong danh sách**, vẫn đúng từng ký tự.
+- Domain `<tên>.slack.com` chỉ nhận chính nó. Domain `<tổ chức>.enterprise.slack.com` nhận `<workspace>.slack.com`; host này không chứng minh workspace thuộc tổ chức, nên 174 phải đòi `enterprise_id` có mặt và giống nhau giữa các workspace đã kết nối.
+- Đổi domain chỉ khi danh sách trống, để workspace của tổ chức cũ không nằm lại.
+
 ## Phương án đã loại
 - **Thư viện `@slack/web-api`:** thêm dependency (điều kiện dừng của chiến dịch), có sẵn mọi method ghi; khó chứng minh "không có đường ghi".
 - **Port chung `call(method, params)`:** gọn hơn nhưng mỗi tầng trên đều chạm được method; port theo thao tác giữ lớp 3 rõ ràng.

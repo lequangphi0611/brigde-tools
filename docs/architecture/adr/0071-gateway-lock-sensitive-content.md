@@ -15,6 +15,13 @@ User cho phép gửi nội dung Slack tới **LLM do khách hàng cung cấp**, 
 4. **Tool không thấy key hay base URL.** Port `CatchupAi` của tool chỉ nhận prompt, nội dung, schema; tool không import Kho bí mật AI hay `@app/ai-core` (L19).
 5. **Lỗi khoá là lỗi dừng.** Bước tóm (`SummarizeChannel`) gặp `gateway_*` thì dừng ngay, không gọi thêm.
 
+## Bổ sung 173 (2026-12-24): admin xác nhận
+Vẫn Proposed, chờ user duyệt cùng ADR.
+- Xác nhận lưu ở `SettingStore` (`catchup.gatewayConfirmation`: dấu vân, thời điểm, userId). Vắng hay hỏng là chưa xác nhận.
+- Admin gửi kèm dấu vân đang nhìn; khác dấu vân hiện tại thì từ chối `gateway_changed`, nên không xác nhận nhầm gateway chưa xem.
+- Tool đọc gateway hiện tại qua port `CurrentAiGateway` (dấu vân, dạng che), không thấy base URL. Trạng thái cho admin xem dùng cùng `gatewayLockVerdict` với lúc gọi AI.
+- 176 đưa `readConfirmedGateway` vào `confirmedGateway` của adapter, đọc lại mỗi lần gọi.
+
 ## Phương án đã loại
 - **Tool tự kiểm trước rồi mới gọi port** (port trả dấu vân hiện tại): có khoảng hở giữa lúc đọc dấu vân và lúc adapter giải credential để gọi; adapter vẫn phải kiểm lại.
 - **So nguyên chuỗi base URL**: phải lưu và hiện base URL rõ cho admin xác nhận; dấu vân đã có sẵn trên màn Cài đặt AI.
