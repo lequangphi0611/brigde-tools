@@ -53,6 +53,7 @@ Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy l�
 8. **Dán token qua LAN: mở** (thay điểm 1). User trả lời câu hỏi này: "Do sau này có thể cho thành viên dùng để kết nối slack của họ", cùng "Số người dùng có hạn và an toàn". User xác nhận lại rõ: "Cho phép dán token qua lan. Vì jira và AI đang làm như vậy". Làm ở 174f, theo đúng khuôn dán PAT Jira và key AI: bỏ chặn `connect_local_only`, thêm dòng cảnh báo HTTP không mã hoá, bổ sung ADR-0070. **Chưa** cấp tool cho member: vẫn là M4, sau cổng dùng thật; giao diện `f` viết sao cho member dùng được sau này.
 
 ## Còn chờ user quyết
+- **Có đọc và gửi tới AI chữ trong thẻ của bot (cảnh báo CI, GitHub, monitoring) không?** Hiện chỉ đọc chữ của tin; tin không có chữ chỉ được đếm và báo số (177 AC-22). Mở rộng là đổi thứ gửi tới AI nên chờ user, hỏi ở cổng dùng thật.
 - **Trước khi thêm admin thứ hai hoặc mở cho member:** khoá hoặc hạ quyền một tài khoản thì token Slack và memo đang chạy của người đó xử lý thế nào.
 
 ## Rà lại phần backend 2026-12-24 (user: "Chưa mở, sửa ngay")

@@ -157,6 +157,13 @@ Scenario: AC-21 Workspace đã gỡ, và giữ chỗ đọc
   Then danh sách và trang memo có nhãn "workspace đã gỡ" ở channel đó; nội dung và link tin gốc còn nguyên
   When dữ liệu tự tải lại lúc tôi đang đọc
   Then vị trí cuộn, mục đang mở và focus giữ nguyên; tải lại lỗi thì nội dung đang đọc vẫn còn
+
+Scenario: AC-22 Tin không có chữ
+  Given channel có tin không có chữ trong khoảng ngày (thẻ của bot, tin chỉ có file hay ảnh); tool không đọc được nội dung của chúng và không gửi chúng tới AI
+  Then app đếm các tin này (không tính tin hệ thống vào, rời channel); dòng channel ở phần độ phủ nói "{n} tin không có chữ (thẻ của bot, file, ảnh): Bridge Tools không đọc được nội dung."
+  And đó là thông tin, không tính là chỗ có thể sót, trừ khi channel không có tin nào có chữ mà có tin loại này: lúc đó tính là một chỗ có thể sót
+  And memo không có tin nào có chữ: câu là "Không có tin nào có chữ trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI.", vẫn hiện độ phủ nếu có tin loại này
+  And memo tạo trước khi có số này: không hiện dòng nào, không nói là 0
 ```
 
 | AC | Khoá bằng | File |
@@ -216,7 +223,7 @@ interface MemoDetail {
   mentions: { channel: string; kind: "tag" | "name"; covered: boolean; source: MemoSource | null }[];
   coverage: {
     channel: string;
-    counts: { messages: number; threadsRead: number; threadsSkipped: number; oldThreads: number; lookbackDays: number; lookbackNeededDays: number } | null;
+    counts: { messages: number; threadsRead: number; threadsSkipped: number; oldThreads: number; lookbackDays: number; lookbackNeededDays: number; messagesWithoutText: number | null } | null;
     summary: { status: "done" | "partial" | "stopped"; stopReason: string | null; chunks: number; chunksFailed: number; chunksNotRun: number; truncated: number; messagesUnsummarized: number; messagesUncited: number; discardedPoints: number; threadsUnjudged: MemoSource[]; threadsWithoutPoints: MemoSource[] } | null;
   }[];
 }
@@ -245,7 +252,7 @@ Cho 178b (đã làm, spec 178):
 
 ## Tác động (177f)
 ### Backend
-Không đổi: không route, trường, bảng, event, thuật ngữ hay ADR mới. AC-1 tới AC-7 giữ nguyên. Route memo không có chặn "chỉ máy chạy app"; chỉ thêm unit khoá việc đọc và xoá được từ địa chỉ LAN. `DELETE` đã phát `slack-catchup.memo` tới chủ memo (qua `createRouteSignals`).
+Chỉ thêm trường `counts.messagesWithoutText` (AC-22); không route, bảng, event, thuật ngữ hay ADR mới. AC-1 tới AC-7 giữ nguyên. Route memo không có chặn "chỉ máy chạy app"; chỉ thêm unit khoá việc đọc và xoá được từ địa chỉ LAN. `DELETE` đã phát `slack-catchup.memo` tới chủ memo (qua `createRouteSignals`).
 
 ### Web
 - **Feature mới** `apps/app/web/src/tools/slack-catchup/features/memo-reader/`: `api.ts`, hook, copy, `memo-reader-logic.ts` (thuần, có test), `MemoListPage`, `MemoPage`, hộp xoá.
@@ -432,7 +439,7 @@ Ghép từ `PageLayout`, `Notice`, `StatusBadge`, `Button`, `Dialog`, `PageMessa
 | đọc được, có chỗ sót | Có thể sót {x} chỗ | như trên |
 | z = 0, t > 0 | như trên | {n} tin, {t} thread. Thread nào cũng có ý. (còn thread AI chưa trả lời thì bỏ câu sau) |
 | t = 0 | như trên | {n} tin, không có thread. |
-| không có tin | không | Không có tin nào trong khoảng ngày này. |
+| không có tin | không | Không có tin nào có chữ trong khoảng ngày này. |
 | AI chưa tóm (`summary = null`, có tin) | Có thể sót 1 chỗ | {n} tin, {t} thread. AI chưa tóm channel này. |
 | không đọc được | Không đọc được | câu theo `read` của 176, kèm link **Kết nối Slack** như 176; không số |
 
@@ -603,3 +610,4 @@ advisor (177f): bỏ qua, chỉ thêm giao diện trên API có sẵn, đảo l�
 | 177f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-8 tới AC-21, D-8 tới D-17. Không đổi backend, AC 177b giữ nguyên. E2e khoá phải sửa: mảng nav ở 173, 174, 175. Harness thiếu một route gieo memo. Không có câu hỏi chặn |
 | 177f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-8 tới AC-21, D-8 tới D-17 theo quyền user cấp. Kế: design |
 | 177f-2 Design, GATE 2 | 2026-12-24 | Canvas 18 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 10 chỗ lệch; mục UI thắng khi khác chữ AC. Kế: xong 176f thì viết e2e cùng harness gieo memo |
+| 177f Bổ sung | 2026-12-24 | Thêm AC-22 sau review 176f: tin không có chữ đang bị bỏ qua mà không báo. API thêm `counts.messagesWithoutText` (`null` ở memo cũ), không migration. Không đọc thêm thẻ, file hay ảnh: đổi thứ gửi tới AI là quyết định của user |

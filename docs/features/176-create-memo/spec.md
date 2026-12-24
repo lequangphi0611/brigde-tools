@@ -484,7 +484,7 @@ Chờ Slack: "Slack đang bảo chờ. Bridge Tools tự chạy tiếp, bạn kh
 | Trạng thái | Nhãn | Câu đầy đủ | Câu thu gọn |
 |---|---|---|---|
 | `done` | Đã xong | Memo đã tạo xong và được lưu. | như bên |
-| `done`, `ai.calls = 0` | Không có tin | Không có tin nào trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI. | Không có tin nào trong khoảng ngày này. |
+| `done`, `ai.calls = 0` | Không có tin | Không có tin nào có chữ trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI. | Không có tin nào có chữ trong khoảng ngày này. |
 | `partial` | Thiếu một phần | **Memo này chưa đủ** / các dòng ở dưới | Memo này chưa đủ: không đọc được {k} trên {n} channel. Không thiếu channel: Memo này chưa đủ: AI chưa tóm hết tin. `too_large`: Memo này chưa đủ: chưa ghép được các ý. |
 | `failed` | Không tạo được | **Không có memo** / câu theo `reason` | Không tạo được memo. |
 | `cancelled` | Đã huỷ | Bạn đã huỷ memo này. Không có nội dung nào được giữ lại. | Bạn đã huỷ memo này. |
@@ -684,3 +684,4 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 | 176f-2 Design, GATE 2 | 2026-12-24 | Canvas 18 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 9 chỗ lệch; mục UI thắng khi khác chữ AC. Kế: xong 175f thì viết e2e cùng harness |
 | 176f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/176-slack-create-memo.spec.ts` 67 test, orchestrator tự chạy: đỏ cả 67 vì chưa có giao diện. Khoá theo quyền user cấp. Harness: điều khiển AI giả, treo Slack theo channel, gieo memo gián đoạn, `/reset` dừng memo |
 | 176f-4 Implement | 2026-12-24 | `features/memo-run`, `latest` trả `aiUnavailable`; nhãn dùng chung ở `tools/slack-catchup/shared/`. Mất câu trả lời của `POST` mà đọc lại thấy memo mới đã xong thì coi như đã tạo, để không xui bấm tạo lần nữa |
+| 176f-6 Review | 2026-12-24 | Không must-fix. Sửa: giữ hoặc bấm đúp Enter ở "Gửi" tự cắt request; bốn nit (kẹt "đang tạo", id memo so bằng lớn hơn, câu "người khác đang tạo" sai khi là chính mình, focus khi huỷ lỗi) + unit. Phát hiện ở backend có sẵn: tin không có chữ (thẻ của bot, file, ảnh) bị bỏ qua mà không báo, channel chỉ có loại này hiện "không có tin nào"; câu đổi thành "không có tin nào có chữ", số đếm làm ở 177 AC-22 |
