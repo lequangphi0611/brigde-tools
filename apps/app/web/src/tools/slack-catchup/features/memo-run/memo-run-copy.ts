@@ -50,7 +50,7 @@ export const memoCopy = {
 
 export const confirmCopy = {
   title: { new: "Gửi tin Slack cho AI để tạo memo?", rerun: "Gửi lại tin Slack cho AI để chạy lại memo?" },
-  lead: (n: number) => ({ before: `Tin trong ${n} channel dưới đây sẽ được gửi tới `, strong: "AI của công ty", after: ", ở địa chỉ mà admin đã xác nhận." }),
+  lead: (n: number) => ({ before: `Tin trong ${n} channel dưới đây sẽ được gửi tới `, strong: "AI", after: " ở địa chỉ mà admin đã xác nhận." }),
   rerunNote: "Bridge Tools đọc và gửi lại từ đầu, tốn thêm một lượt dùng AI.",
   replaces: "Lựa chọn đang có trên trang sẽ được thay bằng lựa chọn của memo này.",
   removed: (channels: readonly string[]) => `Bỏ ra vì workspace đã bị gỡ: ${channels.join(", ")}.`,

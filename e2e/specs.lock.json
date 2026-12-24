@@ -93,7 +93,7 @@
   "e2e/specs/173-slack-catchup-settings.spec.ts": "b27c890f4234c1d5df94a9cbaf64a8bdcc8dc00be054c11e889a01fb2f2b458c",
   "e2e/specs/174-slack-connections.spec.ts": "d8223ec1856455d91fba891abeec1e45d3aedb2f4abe419fa6520293e517e6ab",
   "e2e/specs/175-slack-channel-selection.spec.ts": "f9827f948e85157e928f7a24bb10b1435a337ce45e9ada45bbcf1b07e44cbe58",
-  "e2e/specs/176-slack-create-memo.spec.ts": "222c45799125798f5ac18938ca370c770240c15f7fa742ea16e39e370a665782",
+  "e2e/specs/176-slack-create-memo.spec.ts": "35dae1726f8256f0e845816002c7f8f655290871d41fcb9c6eb124c68ecfcb0b",
   "e2e/specs/177-slack-read-memo.spec.ts": "baa01d4e08d31c81d729c70cbb40b6075cfffbfdf893624a831b35bc742d6b7a",
   "e2e/specs/178-slack-remove-workspace.spec.ts": "8322b2b252a942739f11279f4d888d9ca4b5164736a8e4a6ef24c7c5ed0dcfdd",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"

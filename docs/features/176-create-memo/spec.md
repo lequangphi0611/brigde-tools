@@ -118,7 +118,7 @@ Scenario: AC-16 Biết rõ sẽ gửi gì trước khi gửi
   Then câu của 175 hiện ở đúng chỗ đó; không mở hộp, không gửi request nào
   When lựa chọn đủ
   Then hộp xác nhận nêu từng channel kèm workspace và nhãn riêng tư, khoảng ngày, cách gọi đã nhập
-  And nói sẽ gửi tới AI của công ty mà admin đã xác nhận: chữ của tin và trả lời trong khoảng ngày, tin mở đầu của thread cũ có trả lời trong khoảng đó (tìm lùi 30 ngày), tên và mã Slack của người viết, tên, mã Slack và cách gọi của tôi
+  And nói sẽ gửi tới AI ở địa chỉ mà admin đã xác nhận: chữ của tin và trả lời trong khoảng ngày, tin mở đầu của thread cũ có trả lời trong khoảng đó (tìm lùi 30 ngày), tên và mã Slack của người viết, tên, mã Slack và cách gọi của tôi
   And nói Bridge Tools không lưu tin gốc, và lần chạy này dùng key AI của tôi, chưa có thì dùng key chung
   And đóng hộp thì không request nào được gửi, lựa chọn còn nguyên
   And hộp hiện ở mọi lần tạo, kể cả chạy lại; trước khi xác nhận, AI chưa được gọi lần nào
@@ -341,7 +341,7 @@ Canvas (riêng tư): https://claude.ai/artifact/BjRb78hztF89zYiWe7R3Wh. Lệch g
 - **Lần đầu, thiếu cấu hình:** câu báo AI ở đầu trang, trước khi mất công chọn. Chưa có memo thì không có khung memo.
 - **Dễ sai:** tưởng đóng tab là mất; tưởng treo nên bấm lại; tưởng memo thiếu là đủ; nhầm memo cũ với lựa chọn vừa kiểm.
 - **Quay lại được:** đóng hộp xác nhận thì chưa gửi gì. Đã gửi rồi thì huỷ được, nhưng tin đã gửi và token đã dùng không lấy lại được.
-- **Giả định:** (1) mỗi kỳ nghỉ tạo một, hai memo; (2) người dùng hiểu "AI của công ty", "key AI", "token"; (3) đã xem kết quả một lần thì lần sau chỉ cần bản tóm.
+- **Giả định:** (1) mỗi kỳ nghỉ tạo một, hai memo; (2) người dùng hiểu "key AI", "token"; (3) đã xem kết quả một lần thì lần sau chỉ cần bản tóm.
 
 ### Khung trên canvas
 | Khung | Nội dung |
@@ -428,7 +428,7 @@ Dòng cuối của mọi khối: "Bạn vẫn chọn channel và kiểm tra lự
 | Chỗ | Tạo mới | Chạy lại |
 |---|---|---|
 | Tiêu đề | Gửi tin Slack cho AI để tạo memo? | Gửi lại tin Slack cho AI để chạy lại memo? |
-| Câu chính | Tin trong {n} channel dưới đây sẽ được gửi tới **AI của công ty**, ở địa chỉ mà admin đã xác nhận. | như bên |
+| Câu chính | Tin trong {n} channel dưới đây sẽ được gửi tới **AI** ở địa chỉ mà admin đã xác nhận. | như bên |
 | Khối thêm | không | Bridge Tools đọc và gửi lại từ đầu, tốn thêm một lượt dùng AI. |
 | Lựa chọn đang có khác memo cũ | không | Lựa chọn đang có trên trang sẽ được thay bằng lựa chọn của memo này. |
 | Có channel thuộc workspace đã gỡ | không | Bỏ ra vì workspace đã bị gỡ: {channel} · {tên}. (nhiều cái nối bằng ", ") |

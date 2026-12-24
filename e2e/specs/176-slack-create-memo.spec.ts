@@ -52,7 +52,7 @@ const NO_CHANNEL = "Chưa chọn channel nào. Chọn ít nhất một channel t
 const NOT_MEMBER = `Không còn thấy channel này ở “${WS_A.name}”: có thể bạn đã rời channel hoặc channel đã được lưu trữ. Bỏ ra để kiểm tra tiếp.`;
 const CONFIRM_TITLE = "Gửi tin Slack cho AI để tạo memo?";
 const RERUN_TITLE = "Gửi lại tin Slack cho AI để chạy lại memo?";
-const confirmLead = (n: number) => `Tin trong ${n} channel dưới đây sẽ được gửi tới AI của công ty, ở địa chỉ mà admin đã xác nhận.`;
+const confirmLead = (n: number) => `Tin trong ${n} channel dưới đây sẽ được gửi tới AI ở địa chỉ mà admin đã xác nhận.`;
 const CONTENT = [
   "Chữ của mọi tin và trả lời trong khoảng ngày trên.",
   "Tin mở đầu của thread cũ, nếu có người trả lời trong khoảng ngày trên (tìm lùi 30 ngày).",
