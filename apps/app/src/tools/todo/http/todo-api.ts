@@ -73,6 +73,10 @@ const ERROR_STATUS = {
   day_changed: 409,
   today_limit: 409,
   not_topic: 409,
+  subtasks_open: 409,
+  own_branch: 409,
+  parent_deleted: 409,
+  child_sticky_exists: 409,
 } as const;
 
 const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position }: TodoTask) => ({ id, stickyId, title, clientKey, createdAt, doneAt, position });

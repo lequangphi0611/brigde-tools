@@ -2,6 +2,7 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { isClientKey } from "../domain/client-key.ts";
 import { openTaskLimitReached, parseTaskTitle, type TodoTask } from "../domain/todo-task.ts";
+import { reopenAbove } from "./reopen-above.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
 export type AddTaskResult =
@@ -29,7 +30,9 @@ export class AddTask {
       }
       if (!repository.findSticky(userId, stickyId)) return { ok: false, error: "sticky_not_found" };
       if (openTaskLimitReached(repository.countOpenTasks(userId, stickyId))) return { ok: false, error: "task_limit" };
-      return { ok: true, task: repository.createTask(userId, stickyId, { title: title.title, clientKey: command.clientKey, createdAt }) };
+      const task = repository.createTask(userId, stickyId, { title: title.title, clientKey: command.clientKey, createdAt });
+      reopenAbove(repository, userId, stickyId);
+      return { ok: true, task };
     });
   }
 }

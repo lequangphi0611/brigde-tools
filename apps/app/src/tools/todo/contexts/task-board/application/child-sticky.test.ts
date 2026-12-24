@@ -9,6 +9,7 @@ import { AddTask } from "./add-task.ts";
 import { GetBoard } from "./get-board.ts";
 import { OpenChildSticky } from "./open-child-sticky.ts";
 import { PlaceSticky } from "./place-sticky.ts";
+import { PlaceTask } from "./place-task.ts";
 import { SetStickyDeleted } from "./set-sticky-deleted.ts";
 import { SetTaskDeleted } from "./set-task-deleted.ts";
 import { SetTaskDone } from "./set-task-done.ts";
@@ -34,6 +35,7 @@ describe.each([
   let setDone: SetTaskDone;
   let setTaskDeleted: SetTaskDeleted;
   let placeSticky: PlaceSticky;
+  let placeTask: PlaceTask;
   let setStickyDeleted: SetStickyDeleted;
 
   beforeEach(() => {
@@ -47,6 +49,7 @@ describe.each([
     setDone = new SetTaskDone(deps);
     setTaskDeleted = new SetTaskDeleted(deps);
     placeSticky = new PlaceSticky(deps);
+    placeTask = new PlaceTask(deps);
     setStickyDeleted = new SetStickyDeleted(deps);
   });
   afterEach(() => db.close());
@@ -139,5 +142,128 @@ describe.each([
     expect(topic.doneCount).toBe(26);
     expect(topic.tasks.filter((t) => t.doneAt !== null)).toHaveLength(21);
     expect(topic.tasks.map((t) => t.id)).toContain(p);
+  });
+
+  const tasksOf = () => getBoard.get(MAI).stickies.flatMap((x) => x.tasks);
+  const isDone = (id: number) => tasksOf().find((t) => t.id === id)!.doneAt !== null;
+  const tick = (id: number, done = true) => setDone.set(MAI, id, done);
+  /** A → sticky con (B) → sticky con (C), trong sticky chủ đề S. */
+  function chain() {
+    const s = stickyId("S");
+    const a = taskId(s);
+    const childA = childId(a);
+    const b = taskId(childA);
+    const childB = childId(b);
+    const c = taskId(childB);
+    return { s, a, childA, b, childB, c };
+  }
+  const tickAll = (t: { a: number; b: number; c: number }) => [t.c, t.b, t.a].forEach((id) => tick(id));
+  const states = (t: { a: number; b: number; c: number }) => [isDone(t.a), isDone(t.b), isDone(t.c)];
+
+  it("AC-5: còn việc con chưa xong thì không tick được; việc con xong hết hay sticky con trống thì được", () => {
+    const t = chain();
+    expect(tick(t.b)).toEqual({ ok: false, error: "subtasks_open" });
+    expect(tick(t.a)).toEqual({ ok: false, error: "subtasks_open" });
+    tickAll(t);
+    expect(states(t)).toEqual([true, true, true]);
+    expect(tick(t.a)).toMatchObject({ ok: true });
+    expect(order()).toHaveLength(3);
+    const empty = taskId(t.s);
+    childId(empty);
+    expect(tick(empty)).toMatchObject({ ok: true });
+  });
+
+  it("AC-6: bỏ tick, ghi việc, hoàn tác việc, chuyển việc chưa xong vào đều mở lại các việc gốc phía trên", () => {
+    const t = chain();
+    tickAll(t);
+    tick(t.c, false);
+    expect(states(t)).toEqual([false, false, false]);
+
+    tickAll(t);
+    taskId(t.childB);
+    expect(states(t)).toEqual([false, false, true]);
+
+    const extra = taskId(t.childB);
+    setTaskDeleted.set(MAI, extra, true);
+    tasksOf().filter((x) => x.doneAt === null && x.id !== t.a && x.id !== t.b).forEach((x) => tick(x.id));
+    tickAll(t);
+    setTaskDeleted.set(MAI, extra, false);
+    expect(states(t)).toEqual([false, false, true]);
+
+    tick(extra);
+    tickAll(t);
+    const outside = taskId(t.s);
+    expect(placeTask.place(MAI, outside, t.childB, null)).toEqual({ ok: true });
+    expect(states(t)).toEqual([false, false, true]);
+  });
+
+  it("AC-6: việc đã xong đến dưới việc gốc đã xong thì không mở lại; dừng ở việc gốc đang chưa xong; giới hạn 200 không chặn", () => {
+    const t = chain();
+    tickAll(t);
+    const done = taskId(t.s);
+    tick(done);
+    placeTask.place(MAI, done, t.childB, null);
+    setTaskDeleted.set(MAI, done, true);
+    setTaskDeleted.set(MAI, done, false);
+    expect(states(t)).toEqual([true, true, true]);
+    for (let i = 0; i < 200; i++) taskId(t.childA);
+    expect(states(t)).toEqual([false, true, true]);
+    tick(t.c, false);
+    expect(states(t)).toEqual([false, false, false]);
+  });
+
+  it("AC-9, AC-10: xoá và hoàn tác sticky con, cả nhánh đi theo; việc đã xoá riêng vẫn đã xoá", () => {
+    const t = chain();
+    const gone = taskId(t.childA);
+    setTaskDeleted.set(MAI, gone, true);
+    const before = getBoard.get(MAI).stickies;
+    expect(setStickyDeleted.set(MAI, t.childA, true)).toEqual({ ok: true });
+    expect(order()).toEqual([t.s]);
+    // Sticky bên dưới đã khỏi bảng vì tầng trên bị xoá: xoá nó như không tồn tại.
+    expect(setStickyDeleted.set(MAI, t.childB, true)).toEqual({ ok: false, error: "sticky_not_found" });
+    expect(setStickyDeleted.set(MAI, t.childA, true)).toEqual({ ok: true });
+    expect(setStickyDeleted.set(MAI, t.childA, false)).toEqual({ ok: true });
+    expect(getBoard.get(MAI).stickies).toEqual(before);
+  });
+
+  it("AC-6, AC-10: hoàn tác sticky con còn việc chưa xong mở lại việc gốc đã tick trong lúc đó", () => {
+    const t = chain();
+    setStickyDeleted.set(MAI, t.childA, true);
+    expect(tick(t.a)).toMatchObject({ ok: true });
+    setStickyDeleted.set(MAI, t.childA, false);
+    expect(isDone(t.a)).toBe(false);
+  });
+
+  it("AC-10: hoàn tác sticky con khi việc gốc đã xoá, hay đang có sticky con khác, bị từ chối", () => {
+    const t = chain();
+    setStickyDeleted.set(MAI, t.childB, true);
+    setTaskDeleted.set(MAI, t.a, true);
+    expect(setStickyDeleted.set(MAI, t.childB, false)).toEqual({ ok: false, error: "parent_deleted" });
+    setTaskDeleted.set(MAI, t.a, false);
+    const other = childId(t.b);
+    expect(setStickyDeleted.set(MAI, t.childB, false)).toEqual({ ok: false, error: "child_sticky_exists" });
+    expect(order()).toEqual([t.s, t.childA, other]);
+  });
+
+  it("AC-10: khôi phục sticky con không xét trần 20", () => {
+    const s = stickyId("S");
+    const child = childId(taskId(s));
+    setStickyDeleted.set(MAI, child, true);
+    for (let i = 1; i < 20; i++) stickyId(`T${i}`);
+    expect(setStickyDeleted.set(MAI, child, false)).toEqual({ ok: true });
+  });
+
+  it("AC-11: chuyển việc gốc thì nhánh đi theo; vào nhánh của chính nó bị từ chối, kể cả hai lệnh chéo nhau", () => {
+    const t = chain();
+    const other = stickyId("T");
+    expect(placeTask.place(MAI, t.a, t.childA, null)).toEqual({ ok: false, error: "own_branch" });
+    expect(placeTask.place(MAI, t.a, t.childB, null)).toEqual({ ok: false, error: "own_branch" });
+    expect(placeTask.place(MAI, t.a, other, null)).toEqual({ ok: true });
+    expect(order()).toHaveLength(4);
+    const d = taskId(t.s);
+    const childD = childId(d);
+    expect(placeTask.place(MAI, t.a, childD, null)).toEqual({ ok: true });
+    expect(placeTask.place(MAI, d, t.childB, null)).toEqual({ ok: false, error: "own_branch" });
+    expect(order()).toHaveLength(5);
   });
 });
