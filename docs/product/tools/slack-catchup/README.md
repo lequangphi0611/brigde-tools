@@ -1,6 +1,6 @@
 # Hướng dẫn tool: slack-catchup (Slack Catchup, tên tạm)
 
-Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b), API tạo memo (176b), API đọc, xoá memo (177b) và gỡ workspace trọn luồng (178b); màn hình có trang cấu hình của admin (173f), trang Kết nối Slack (174f), trang Chọn channel (175f; tạo, theo dõi, huỷ, chạy lại memo 176f) và danh sách memo, trang đọc, xoá memo (177f), mục "Màn hình". File này ngắn có chủ ý; khi tool có đủ màn hình, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: MVP đủ luồng trên web: cấu hình (admin), kết nối Slack, chọn channel, tạo memo, đọc và xoá memo, gỡ workspace. Hiện chỉ admin dùng được. Chưa chạy với Slack và gateway AI thật qua giao diện: làm theo mục "Cổng dùng thật". Hai lệnh `slack-check` (170) và `slack-memo-trial` (172) để đo và chấm thử trên máy công ty.
 
 ## Tool làm gì
 
@@ -30,6 +30,24 @@ Người vừa nghỉ về chọn 4–5 channel Slack và khoảng ngày nghỉ,
 | `/slack-catchup/admin` (mục sidebar "Cài đặt Slack") | chỉ admin | Ba thẻ theo thứ tự: Domain Slack, Workspace được phép (thêm, xoá có xác nhận), Địa chỉ AI nhận nội dung Slack (xác nhận gateway). Copy và testid: mục "UI (173f)" của spec 173 |
 
 Member không thấy tool; mở thẳng URL gặp trang chưa được cấp quyền của shell. Xoá workspace còn người kết nối hoặc còn memo đang chạy thì hộp xác nhận nói trước hậu quả (mục "Gỡ workspace (178)"). Trang không có chủ đề đẩy: tab khác thấy thay đổi khi quay lại cửa sổ hoặc tải lại.
+
+## Cổng dùng thật
+
+Làm trên máy Windows chạy app. Không dán token, domain hay nội dung memo vào chat.
+
+1. **Dọn file chấm cũ:** ở thư mục bản cài, `pnpm -s slack-memo-trial --delete`. Các file đó có chữ của ý, tên người, tên channel; xoá memo trong app không đụng tới.
+2. **Proxy, nếu máy cần:** app chạy nền không thấy biến đặt trong phiên PowerShell. Đặt ở mức user: `setx NODE_USE_ENV_PROXY 1`, và `HTTPS_PROXY` nếu chưa có. `setx NO_PROXY` phải gồm host LiteLLM, Jira và GitHub nội bộ nếu chúng không đi qua proxy, vì biến này ảnh hưởng cả các tool khác. Đăng xuất rồi đăng nhập lại Windows. Chi tiết: `docs/operations/README.md`.
+3. **Deploy**, giữ lại dòng `[deploy] backup=`. Kiểm dịch và worklog vẫn chạy. Bản này thêm migration: rollback sẽ mất mọi thứ ghi sau lúc deploy, ở mọi tool.
+4. **App nền ra được Slack:** chạy đoạn "Chạy `--reach` trong Task Scheduler" bên dưới, cần thấy `REACH OK`.
+5. **Cài đặt AI:** có Base URL và key, "Kiểm thử" đạt.
+6. **Cài đặt Slack**, từ trên xuống: domain; từng workspace bằng địa chỉ riêng (không biết thì `slack-check --show-host`); so địa chỉ và dấu vân với trang Cài đặt AI rồi xác nhận.
+7. **Kết nối Slack**, cho từng workspace: làm theo hướng dẫn trên trang. Màn xin quyền của Slack chỉ được có quyền xem. Nút nào trên Slack không khớp hướng dẫn thì báo lại.
+8. **Chạy nhỏ trước:** 1–2 channel, vài ngày.
+9. **Chạy thật:** 4–5 channel ở **cả hai** workspace, kỳ nghỉ khác kỳ đã đo. Nên giữ dưới khoảng 1.500 tin: đây là ước lượng, nhiều hơn thì bước ghép có thể lỗi "AI trả lời sai dạng"; khi đó bớt channel hoặc ngày, đừng chạy lại y như cũ. Không restart hay deploy khi memo đang chạy.
+10. **Chấm** theo G1–G3 ở `docs/product/tools/slack-catchup/vision.md`: thời gian tới lúc biết việc đầu tiên cần làm; đọc lại channel gốc, đếm việc chờ mình bị sót; mở link 10 ý, đếm ý sai. Xem thêm "Đã đọc những gì" và "Tin nhắc tên bạn".
+11. **Báo lại** số chấm và dòng `[catchup] MEMO_FINISHED` trong `app.log` (chỉ có mã và số).
+
+Memo dừng vì key bị từ chối mà key vẫn đúng: đã gặp một lần khi đo, chạy lại một lần trước khi đổi key. Nghi lộ token: thu hồi trên Slack trước; nút xoá token chỉ xoá trong app.
 
 ## Thư mục code
 
