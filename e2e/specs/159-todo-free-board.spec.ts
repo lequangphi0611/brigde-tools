@@ -537,6 +537,8 @@ test("AC-2 Dải tên đang là form Đổi tên, màu thì không kéo được
   await page.mouse.up();
   await expectSpot(page, card, { x: 0, y: 0 });
 
+  // Nhấn ở chỗ trống của form làm ô tên mất focus; form 146 chỉ nghe Escape khi focus ở trong form.
+  await page.getByTestId("todo-sticky-edit-name").focus();
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
   await drag(page, card, { x: 200, y: 150 });
