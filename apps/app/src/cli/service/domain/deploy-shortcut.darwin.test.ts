@@ -21,7 +21,7 @@ describe("Deploy Bridge Tools.command (182, AC-3)", () => {
     fs.writeFileSync(file, deployShortcutCommand(root), { mode: 0o755 });
     const r = spawnSync(file, [], { input: "\n", encoding: "utf8", timeout: 10_000 });
     expect(r.stderr).toBe("");
-    expect(r.stdout).toBe("goi: deploy\n\nNhấn Enter để đóng. ");
+    expect(r.stdout).toBe("goi: deploy\n\nNhấn Enter để kết thúc. ");
     expect(r.status).toBe(0);
   });
   it("nhận đúng file của mình, không phân biệt hoa/thường", () => {

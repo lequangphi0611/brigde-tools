@@ -67,7 +67,7 @@ Dòng kết quả và mã thoát như Windows. Khác biệt:
 
 ## Deploy: cập nhật bản mới
 
-1. Tải zip bản mới từ GitHub (nút Code > Download ZIP) vào Downloads, đợi tải xong hẳn. **Dùng Safari thì đọc mục "Safari tự giải nén zip" bên dưới trước.**
+1. Tải zip bản mới từ GitHub (nút Code > Download ZIP) vào Downloads, đợi tải xong hẳn. Zip phải là bản đã có 182 trở đi: bản cũ hơn không có các lệnh cho Mac. **Dùng Safari thì đọc mục "Safari tự giải nén zip" bên dưới trước.**
 2. Bấm đúp **`Deploy Bridge Tools.command`** trên Desktop, hoặc chạy:
 
    ```sh
@@ -97,14 +97,23 @@ Hoặc tải bằng Chrome. Đừng tự nén lại thư mục bằng Finder: zi
 ~/bridge-tools/bridge-tools rollback
 ```
 
-Về bản trước một bước, ngay sau một lần deploy. Khi nào giữ DB, khi nào phải khôi phục bản sao và mất dữ liệu gì: mục "Rollback" của `docs/operations/README.md`. Lệnh in `rollback=failed` hoặc `revert=failed`: mục "Quay lại bằng tay" ở đó, thay Task Scheduler và Task Manager bằng `~/bridge-tools/bridge-tools stop`.
+Về bản trước một bước, ngay sau một lần deploy. Khi nào giữ DB, khi nào phải khôi phục bản sao và mất dữ liệu gì: mục "Rollback" của `docs/operations/README.md`.
 
-**Bản cài từ trước khi có 182** không có hai lệnh này (báo `unsupported_platform`). Cập nhật một lần bằng tay:
+**Quay lại bằng tay** khi lệnh in `rollback=failed` hoặc `revert=failed`, hoặc khi `bridge-tools` của bản mới không chạy được:
+
+1. Mở `~/bridge-tools/releases`, chọn id bản muốn chạy (thư mục có `apps/app/web/dist/index.html`). Sửa `~/bridge-tools/current.txt` thành id đó, chép `releases/<id>/scripts/service/launcher.mjs` đè lên `~/bridge-tools/launcher.mjs`, xoá `~/bridge-tools/deploy.json`. Từ lúc này lệnh `bridge-tools` chạy bằng code của bản đó.
+2. `~/bridge-tools/bridge-tools stop`. Vẫn lỗi thì `launchctl kill SIGKILL gui/$(id -u)/local.bridge-tools`, rồi mở Activity Monitor tắt nốt `node` của app.
+3. Cần khôi phục DB (`service.log` báo `schema_too_new`): làm bước 3 và 4 ở phần A của mục "Khôi phục từ bản sao" trong `docs/operations/README.md`. **Chỉ đụng vào các file `app.db*` khi `http://localhost:4317` không còn trả lời và Activity Monitor không còn `node` của app**, không thì DB có thể hỏng.
+4. `~/bridge-tools/bridge-tools start`, rồi xem `status` và trang `/status`.
+
+### Gỡ rồi cài lại mà giữ dữ liệu
+
+Dùng cho bản cài từ trước khi có 182 (không có `deploy`, `rollback`, báo `unsupported_platform`) và khi gặp `node_missing`:
 
 1. `~/bridge-tools/bridge-tools stop`
 2. Chép cả thư mục `~/.local/share/gh-issue-translator` ra chỗ khác. Chỉ chép `app.db` là thiếu: dữ liệu mới nhất có thể còn nằm ở `app.db-wal`.
 3. `~/bridge-tools/bridge-tools uninstall`
-4. Chép `config/claude-cli.local.json` sang mã nguồn mới, rồi làm lại mục Cài từ đó, với đúng `--dir`, `--port` đã dùng.
+4. Chép `config/claude-cli.local.json` sang mã nguồn mới, rồi làm lại mục Cài từ đó, với đúng `--dir`, `--port` đã dùng. Lần cài đầu có đặt `APP_DATA_DIR` thì `export` lại đúng giá trị đó trước khi cài (xem trong `~/bridge-tools/service.json`), nếu không app sẽ mở thư mục dữ liệu mặc định và trông như mất dữ liệu.
 
 ## Xem log
 
@@ -154,7 +163,7 @@ Dòng lỗi không có trong bảng này: tra bảng ở `docs/operations/README
 | `[deploy] FAIL zip_not_found`, trong Downloads chỉ có thư mục, không có file `.zip` | Safari đã tự giải nén | Mục "Safari tự giải nén zip" |
 | `[deploy] FAIL zip_not_found` hoặc `zip_corrupt` dù file `.zip` có trong Downloads | macOS đang chặn Terminal đọc Downloads (đã bấm từ chối ở hộp thoại lần đầu) | System Settings > Privacy & Security > Files & Folders, bật Downloads cho Terminal, mở Terminal mới rồi chạy lại. Hoặc chuyển zip sang thư mục khác trong home và chỉ đường dẫn |
 | `[deploy] FAIL zip_path_not_absolute` | Đường dẫn zip không bắt đầu bằng `/` | Kéo thả file zip vào cửa sổ Terminal |
-| `[deploy]` hoặc `[rollback] FAIL node_missing` | Đường dẫn node đã ghi lúc cài không còn (vd xoá bản node cũ của nvm, fnm). App đang chạy không bị dừng, nhưng sẽ không lên lại được sau khi dừng | `uninstall` rồi cài lại từ mã nguồn của bản muốn chạy, rồi `deploy` như thường |
+| `[deploy]` hoặc `[rollback] FAIL node_missing` | Đường dẫn node đã ghi lúc cài không còn (vd xoá bản node cũ của nvm, fnm). App đang chạy không bị dừng, nhưng sẽ không lên lại được sau khi dừng | Mục "Gỡ rồi cài lại mà giữ dữ liệu" |
 | `[deploy] FAIL step=pnpm_install exit=127` | Không thấy `pnpm` trong PATH đã ghi lúc cài và PATH của Terminal | Cài lại `pnpm` (mục Chuẩn bị) hoặc thêm thư mục chứa nó vào `env.PATH` trong `service.json`, rồi chạy lại |
 | `[deploy] WARN desktop_shortcut_failed` | macOS chặn Terminal ghi lên Desktop | Vô hại. Muốn có lối tắt: bật Desktop cho Terminal ở Files & Folders như trên; lần deploy sau tự ghi |
 | `/status` báo không tìm thấy `gh` | Cài `gh` sau khi đã cài app, ở thư mục chưa có trong PATH đã chép | Thêm thư mục đó vào `env.PATH` trong `service.json` rồi `restart` |

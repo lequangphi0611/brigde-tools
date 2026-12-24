@@ -559,7 +559,7 @@ Trên macOS, các dòng riêng (`node_missing`, `zip_not_found` do Safari hoặc
 
 | Dòng | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `FAIL unsupported_platform` | Không phải Windows hay macOS, hoặc bản đang cài trên Mac có từ trước 182 | Chạy trên máy đã cài app; bản Mac cũ: mục "Rollback" của `docs/operations/macos.md` |
+| `FAIL unsupported_platform` | Không phải Windows hay macOS, hoặc bản đang cài trên Mac có từ trước 182 | Chạy trên máy đã cài app; bản Mac cũ: mục "Gỡ rồi cài lại mà giữ dữ liệu" của `docs/operations/macos.md` |
 | `FAIL not_installed` | Chưa cài, hoặc `service.json`/task `Bridge Tools` không có | Cài (mục "Cài lần đầu") |
 | `FAIL current_invalid` | `current.txt` thiếu/sai hoặc `releases\<id>` không còn | Xem "Quay lại bằng tay", hoặc gỡ và cài lại |
 | `FAIL deploy_in_progress` | Deploy/rollback khác đang chạy (hoặc cửa sổ trước còn mở) | Đợi cửa sổ kia xong; nếu không còn cửa sổ nào, thử lại sau vài giây |

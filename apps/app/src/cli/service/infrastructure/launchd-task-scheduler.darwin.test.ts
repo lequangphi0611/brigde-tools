@@ -221,6 +221,21 @@ describe("LaunchdTaskScheduler: end và unregister", () => {
     await s.scheduler.end(TASK_NAME);
     expect(s.slept()).toBe(2_000);
   });
+  it("end: kill được mà print hỏng thì không ném, để stop còn dọn process con", async () => {
+    const calls: string[] = [];
+    const scheduler = new LaunchdTaskScheduler({
+      uid: 501,
+      home: "/Users/an",
+      files: new NodeInstallFiles(),
+      sleeper: new FakeSleeper(new ControllableClock()),
+      run: async (_exe, args) => {
+        calls.push(args[0]!);
+        return args[0] === "kill" ? { code: 0, stdout: "", stderr: "" } : { code: null, stdout: "", stderr: "", failure: "timeout" };
+      },
+    });
+    await scheduler.end(TASK_NAME);
+    expect(calls).toEqual(["kill", "print"]);
+  });
   it("end: lỗi mà vẫn chạy -> kill_<n>", async () => {
     await expect(setup({ loaded: true, running: true, fail: { kill: 1 } }).scheduler.end(TASK_NAME)).rejects.toMatchObject({ code: "kill_1" });
   });

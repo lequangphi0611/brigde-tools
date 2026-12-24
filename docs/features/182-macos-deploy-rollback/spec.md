@@ -86,7 +86,7 @@ Script `bridge-tools` trên macOS tự dùng `node` của Terminal khi node đã
 # bridge-tools-deploy-shortcut
 '<installRoot>/bridge-tools' deploy
 echo
-printf 'Nhấn Enter để đóng. '
+printf 'Nhấn Enter để kết thúc. '
 read -r _
 ```
 Ghi sau khi cài xong và sau mỗi lần deploy thành công, như Windows. `uninstall` xoá khi `isOurs`.
@@ -104,7 +104,7 @@ Test có sẵn của **macOS** (179) khẳng định "chưa có lối tắt, ch�
 ### Bảng kiểm trên Mac mini thật
 | # | Làm | Mong đợi |
 |---|---|---|
-| M6 | Deploy zip tải bằng Safari và bằng Chrome, một lần gõ lệnh và một lần bấm đúp lối tắt | AC-1, AC-2, AC-3. Ghi lại mọi hộp thoại hỏi quyền Downloads, Desktop; giờ `downloaded=` có đúng lúc tải không; Safari có tự giải nén không |
+| M6 | Deploy zip tải bằng Safari và bằng Chrome, một lần gõ lệnh và một lần bấm đúp lối tắt | AC-1, AC-2, AC-3. Zip lấy từ nhánh đã có 182. Ghi lại mọi hộp thoại hỏi quyền Downloads, Desktop; giờ `downloaded=` có đúng lúc tải không; Safari có tự giải nén không |
 | M7 | Rollback ngay sau deploy | Về bản trước, dữ liệu còn đủ |
 
 ## Quyết định
@@ -118,7 +118,7 @@ Test có sẵn của **macOS** (179) khẳng định "chưa có lối tắt, ch�
 Deploy từ thư mục đã giải nén, `git pull`, tự tải bản mới. Tự sửa `nodePath` khi node đổi chỗ (cài lại).
 
 ## Tác động domain
-Không aggregate, event, migration. Thuật ngữ và ADR không đổi; ADR-0075 thêm mục "Bổ sung 182".
+Không aggregate, event, migration. Thuật ngữ "Zip phát hành" và "Lối tắt deploy" thêm phần macOS; ADR-0075 thêm mục "Bổ sung 182".
 
 ## Kế hoạch implement
 Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `apps/app/src/cli`, `scripts/service` xanh.

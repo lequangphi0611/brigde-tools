@@ -30,7 +30,7 @@ const macCallLine = (installRoot: string): string => `${shQuote(`${installRoot}/
 
 /** Nội dung `Deploy Bridge Tools.command` (182): bấm đúp thì Terminal chạy file này; chờ Enter để đọc được kết quả. */
 export function deployShortcutCommand(installRoot: string): string {
-  return ["#!/bin/sh", MAC_DEPLOY_SHORTCUT_MARKER, macCallLine(installRoot), "echo", "printf 'Nhấn Enter để đóng. '", "read -r _", ""].join("\n");
+  return ["#!/bin/sh", MAC_DEPLOY_SHORTCUT_MARKER, macCallLine(installRoot), "echo", "printf 'Nhấn Enter để kết thúc. '", "read -r _", ""].join("\n");
 }
 
 /** Như `isOurDeployShortcut` cho file `.command`. APFS mặc định không phân biệt hoa/thường nên so không phân biệt. */

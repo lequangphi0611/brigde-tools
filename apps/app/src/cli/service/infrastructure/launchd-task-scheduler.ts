@@ -152,11 +152,15 @@ export class LaunchdTaskScheduler implements TaskScheduler {
 
   async end(_name: string): Promise<void> {
     const outcome = await this.launchctl("kill", "SIGKILL", this.service);
+    if (outcome.code !== 0) {
+      if (await this.running()) throw this.failure("kill", outcome);
+      return;
+    }
     // Lệnh trả về trước khi launchd ghi nhận job đã dừng: chờ, để `run` ngay sau đó không tưởng job cũ còn chạy.
-    for (let waited = 0; await this.running(); waited += POLL_MS) {
-      if (outcome.code !== 0) throw this.failure("kill", outcome);
-      if (waited >= EXIT_WAIT_MS) return;
-      await this.options.sleeper.sleep(POLL_MS);
+    try {
+      for (let waited = 0; waited < EXIT_WAIT_MS && (await this.running()); waited += POLL_MS) await this.options.sleeper.sleep(POLL_MS);
+    } catch {
+      // đã kill được; không đọc được trạng thái thì thôi chờ, người gọi còn phải dọn process con
     }
   }
 
