@@ -1,0 +1,127 @@
+import path from "node:path";
+import { CLAUDE_SETTINGS_FILE, NETWORK_ENV_NAMES } from "./move-package.ts";
+
+/** Viết lại cấu hình của máy Windows cũ cho máy Mac (180, AC-9, AC-10). Thuần, không I/O. */
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** Đường dẫn Windows (`C:\…`, `C:/…`, `\\máy\…`) đứng đầu giá trị hoặc sau dấu phân cách; URL không tính. */
+const WINDOWS_PATH = /(?:^|[\s;=,"'])(?:[A-Za-z]:[\\/]|\\\\[^\\/\s])/;
+export function hasWindowsPath(value: string): boolean {
+  return WINDOWS_PATH.test(value);
+}
+
+const SECRET_NAME = /TOKEN|SECRET|PASSWORD|API_?KEY/i;
+/** Luôn được máy mới tự đặt lại, nên bỏ mà không cần báo. */
+const REPLACED_ENV = new Set(["GH_HOST", "APP_DATA_DIR", "PATH", "PORT"]);
+
+export interface CarriedEnv {
+  readonly env: Readonly<Record<string, string>>;
+  /** Tên biến bị bỏ, để báo người dùng. */
+  readonly dropped: readonly string[];
+}
+
+/** Biến của `service.json` cũ còn dùng được trên máy mới. Biến chứa token không được chép vào `service.json` (ADR-0075 mục 5). */
+export function carriedServiceEnv(old: Readonly<Record<string, string>>): CarriedEnv {
+  const env: Record<string, string> = {};
+  const dropped: string[] = [];
+  for (const [name, value] of Object.entries(old)) {
+    if (REPLACED_ENV.has(name.toUpperCase())) continue;
+    if (SECRET_NAME.test(name) || hasWindowsPath(value)) dropped.push(name);
+    else env[name] = value;
+  }
+  return { env, dropped };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function parseObject(text: string): Record<string, unknown> | null {
+  try {
+    const raw: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
+    return isObject(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `config.json` cho máy mới: bỏ `claudeCliConfig` (đường dẫn cũ; bản dùng thật nằm trong release), ghi máy chủ GitHub của `service.json` cũ
+ * vào `ghHost` vì biến đó vẫn thắng khoá này trên máy cũ (181). Khoá khác giữ nguyên. Không phải object JSON → null.
+ */
+export function restoredAppConfig(text: string, oldGhHost: string | undefined): string | null {
+  const raw = parseObject(text);
+  if (!raw) return null;
+  const { claudeCliConfig: _dropped, ...rest } = raw;
+  return JSON.stringify({ ...rest, ...(oldGhHost?.trim() ? { ghHost: oldGhHost.trim() } : {}) }, null, 2) + "\n";
+}
+
+export interface ClaudeConfigInput {
+  readonly text: string;
+  /** Đường dẫn tuyệt đối tới `claude` trên máy mới. */
+  readonly claudePath: string;
+  /** File `--settings` đã khôi phục; null = gói không có. */
+  readonly settingsPath: string | null;
+}
+
+export interface RestoredClaudeConfig {
+  readonly text: string;
+  readonly droppedEnv: readonly string[];
+  /** Có chỗ không tự đổi được: người dùng phải xem lại. */
+  readonly needsCheck: boolean;
+}
+
+const baseName = (command: string): string => path.win32.basename(command.trim()).toLowerCase();
+
+/** Thay giá trị của `--settings <x>` và `--settings=<x>`. JSON viết thẳng thì giữ. */
+function replaceSettings(args: readonly string[], settingsPath: string | null): { args: string[]; lost: boolean } {
+  const out: string[] = [];
+  let lost = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    const inline = /^--settings=(.*)$/is.exec(arg);
+    const separate = arg.toLowerCase() === "--settings" && i + 1 < args.length;
+    if (!inline && !separate) {
+      out.push(arg);
+      continue;
+    }
+    const value = inline ? inline[1]! : args[++i]!;
+    if (value.trimStart().startsWith("{")) out.push("--settings", value);
+    else if (settingsPath !== null) out.push("--settings", settingsPath);
+    else lost = true;
+  }
+  return { args: out, lost };
+}
+
+/** Cấu hình cách gọi Claude CLI (ADR-0003) cho máy mới. Không phải object JSON → null. */
+export function restoredClaudeConfig({ text, claudePath, settingsPath }: ClaudeConfigInput): RestoredClaudeConfig | null {
+  const raw = parseObject(text);
+  if (!raw) return null;
+  let args = Array.isArray(raw["args"]) ? raw["args"].filter((a): a is string => typeof a === "string") : [];
+  // Bản npm trên Windows: `node` kèm `cli.js` ở đầu args. Máy mới gọi thẳng `claude`.
+  const viaNode = typeof raw["command"] === "string" && /^node(?:\.exe)?$/.test(baseName(raw["command"]));
+  if (viaNode && args[0] !== undefined && /\.[cm]?js$/i.test(args[0])) args = args.slice(1);
+  const settings = replaceSettings(args, settingsPath);
+
+  const droppedEnv: string[] = [];
+  const env = isObject(raw["env"])
+    ? Object.fromEntries(
+        Object.entries(raw["env"]).filter(([name, value]) => {
+          const keep = typeof value !== "string" || !hasWindowsPath(value);
+          if (!keep) droppedEnv.push(name);
+          return keep;
+        }),
+      )
+    : undefined;
+  const restored = { ...raw, command: claudePath, args: settings.args, ...(env ? { env } : {}) };
+  return { text: JSON.stringify(restored, null, 2) + "\n", droppedEnv, needsCheck: settings.lost || settings.args.some((a) => a !== settingsPath && hasWindowsPath(a)) };
+}
+
+export function claudeSettingsPath(dataDir: string): string {
+  return path.posix.join(dataDir, CLAUDE_SETTINGS_FILE);
+}
+
+/** Tên biến CA/proxy máy cũ có mà cả phiên này lẫn phần mang sang đều không có. */
+export function missingNetworkEnv(old: readonly string[], ...available: readonly Env[]): string[] {
+  const has = new Set(available.flatMap((env) => Object.entries(env).flatMap(([name, value]) => (value ? [name.toUpperCase()] : []))));
+  return NETWORK_ENV_NAMES.filter((name) => old.includes(name) && !has.has(name));
+}
