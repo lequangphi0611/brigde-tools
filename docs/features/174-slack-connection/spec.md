@@ -180,7 +180,7 @@ advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); mẫu
 ## Ngoài phạm vi
 - Màn hình, hướng dẫn tạo app Slack có hình (174f); danh sách channel (175b); gỡ workspace trọn luồng (178b).
 - OAuth, xoay vòng token, thu hồi token qua API Slack, cấp tool cho member.
-- Ba đề xuất kỹ thuật SDK cho 176b (spec 173): user chưa chốt.
+- Ba đề xuất kỹ thuật SDK cho 176b (spec 173): user chốt sau đó, làm ở 176b.
 
 ## Câu hỏi mở
 - [ ] `auth.test` của workspace 2 trả host và `enterprise_id` nào (chưa đo).

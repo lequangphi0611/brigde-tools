@@ -22,6 +22,11 @@ User duyệt cùng ADR 2026-12-24.
 - Tool đọc gateway hiện tại qua port `CurrentAiGateway` (dấu vân, dạng che), không thấy base URL. Trạng thái cho admin xem dùng cùng `gatewayLockVerdict` với lúc gọi AI.
 - 176 đưa `readConfirmedGateway` vào `confirmedGateway` của adapter, đọc lại mỗi lần gọi.
 
+## Bổ sung 176 (2026-12-24): song song và gửi lại
+- `MemoAiCalls` (tool) bọc port `CatchupAi`: chạy tối đa 3 lần gọi cùng lúc và gửi lại một lần khi gateway bảo chờ. Mỗi request vẫn là một lần `call` riêng của adapter, nên mục 2 áp dụng cho từng request: đổi base URL trong lúc đang chờ thì lần gửi lại trả `gateway_changed`, không gửi gì.
+- Lỗi khoá ở một request cắt các request đang chạy song song và chặn mọi request sau.
+- Chỉ channel không chung với tổ chức khác được gửi (user chốt 2026-12-24, tạm thời): phép gửi tới LLM của khách hàng chưa bao gồm tin của người ngoài công ty.
+
 ## Phương án đã loại
 - **Tool tự kiểm trước rồi mới gọi port** (port trả dấu vân hiện tại): có khoảng hở giữa lúc đọc dấu vân và lúc adapter giải credential để gọi; adapter vẫn phải kiểm lại.
 - **So nguyên chuỗi base URL**: phải lưu và hiện base URL rõ cho admin xác nhận; dấu vân đã có sẵn trên màn Cài đặt AI.

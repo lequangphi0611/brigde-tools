@@ -49,6 +49,7 @@ Scenario: AC-5 Số channel và khoảng ngày
 Scenario: AC-6 Đối chiếu channel
   Then mỗi channel phải có trong danh sách của token lúc kiểm; không có: channel_not_member
   And một channel chọn hai lần, kể cả qua hai workspace: channel_duplicate
+  And (thêm ở 176, user chốt 2026-12-24) channel chung với tổ chức khác: channel_external
 
 Scenario: AC-7 Workspace của lựa chọn
   Then chỉ hỏi Slack ở những workspace được chọn
@@ -107,7 +108,7 @@ interface MemoSelectionInput { channels: { workspaceId: number; channelId: strin
 interface MemoSelection { channels: CatchupChannel[]; from: string; to: string }
 type SelectionProblem =
   | { reason: "no_channel" | "too_many_channels" | "bad_date" | "from_after_to" | "range_too_long" | "date_in_future" }
-  | { reason: "channel_not_member" | "channel_duplicate"; workspaceId: number; channelId: string }
+  | { reason: "channel_not_member" | "channel_external" | "channel_duplicate"; workspaceId: number; channelId: string }
   | { reason: "workspace_not_found"; workspaceId: number }
   | { reason: "workspace_unavailable"; workspaceId: number; source: UnavailableChannelSource };
 ```
@@ -115,10 +116,10 @@ type SelectionProblem =
 Cho 175f:
 - Khoá của một dòng là `workspaceId` + `channelId`, không phải tên: tên có thể trùng, và một channel dùng chung có thể mang tên khác ở mỗi workspace.
 - Mỗi `GET` là một lượt gọi Slack: tắt tự tải lại khi quay lại tab, cho nút "Tải lại". Tìm theo tên làm ở trình duyệt trên danh sách đã có.
-- `isExternal`: nên có nhãn, vì channel đó có tin của người ngoài công ty (D-6).
+- `isExternal`: cho thấy nhưng **không cho chọn**, kèm lý do (D-6 đã đổi ở 176): server trả `channel_external`.
 - Hạn mức lấy từ `limits`, không ghi cứng 5 và 60.
-- 175f làm trước 176b nên chưa có nút tạo memo; `selection/check` để màn báo lựa chọn hợp lệ hay sai ở đâu.
-- App fake: hai workspace giả có sẵn channel (`FAKE_SLACK_WORKSPACES`), gồm một channel dùng chung và một channel với tổ chức khác. Chưa có tin và chưa có route `/__test__` điều khiển Slack giả.
+- Thứ tự đã đổi (2026-12-24): 176b xong trước 175f, nên API tạo memo đã có (spec 176). Nút tạo memo vẫn thuộc 176f; `selection/check` để màn báo lựa chọn hợp lệ hay sai ở đâu.
+- App fake: hai workspace giả có sẵn channel (`FAKE_SLACK_WORKSPACES`), gồm một channel dùng chung và một channel với tổ chức khác. Từ 176b `du-an-a`, `du-an-b` có tin ngày 24 và 25/11/2026. Chưa có route `/__test__` điều khiển Slack giả.
 
 Cho 176b:
 - Gọi `CatchupChannels.checkSelection(userId, input)` rồi dùng `selection.channels` đã trả, không dùng mã channel từ trình duyệt. Đọc mỗi channel bằng token của `workspaceId` trong kết quả.
@@ -136,16 +137,16 @@ Cho 176b:
 - **D-3 Không cache**: channel vừa rời khỏi hay token vừa thu hồi thì không chọn được nữa.
 - **D-4 Có route kiểm lựa chọn riêng**, vì 175f làm trước 176b. 176b gọi lại cùng use case.
 - **D-5 Giữ hạn mức của 170**: 5 channel, 60 ngày. Lộ trình chỉ hạ khi chạy quá lâu hoặc bị gateway giới hạn; số đo workspace 1 không rơi vào ca đó. Không cho chọn ngày tương lai; cho chọn hôm nay.
-- **D-6 Channel chung với tổ chức khác vẫn chọn được, có đánh dấu.** Tin của người ngoài công ty khi đó cũng được gửi tới gateway AI đã xác nhận. Hai lệnh 170, 172 đã cho như vậy; user nên xác nhận vì vision chưa nói riêng trường hợp này.
+- **D-6 [thay ở 176, user chốt 2026-12-24: tạm chặn, chưa chọn được để tạo memo]** Channel chung với tổ chức khác vẫn chọn được, có đánh dấu. Tin của người ngoài công ty khi đó cũng được gửi tới gateway AI đã xác nhận. Hai lệnh 170, 172 đã cho như vậy; user nên xác nhận vì vision chưa nói riêng trường hợp này.
 
 advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); không có quyết định khó đảo ngược.
 
 ## Ngoài phạm vi
 - Màn hình (175f); tạo memo, đọc tin (176); nhớ nhóm channel hay dùng (sau MVP).
-- Ba đề xuất kỹ thuật SDK cho 176b (spec 173): user chưa chốt.
+- Ba đề xuất kỹ thuật SDK cho 176b (spec 173): user chốt sau đó, làm ở 176b.
 
 ## Câu hỏi mở
-- [ ] D-6: có được gửi nội dung channel chung với tổ chức khác tới gateway AI không.
+- [x] D-6: có được gửi nội dung channel chung với tổ chức khác tới gateway AI không. User chốt 2026-12-24: tạm chặn (làm ở 176b).
 - [ ] Mã của channel dùng chung có giống nhau ở hai workspace không. Kiểm bằng cách mở màn 175f khi đã kết nối cả hai: channel dùng chung còn một dòng là giống.
 
 ## Kế hoạch implement

@@ -24,6 +24,11 @@ User chọn hướng B (tóm từng channel rồi AI gộp) vì ưu tiên chất
 11. **Tin nhắc tên do code lọc**, không qua AI: tag `<@mã>` của người đọc, tên hoặc cách gọi đứng riêng thành từ; mỗi tin ghi có hay chưa có ý được memo dẫn dựa vào nó.
 12. **Link tin gốc do code dựng** từ địa chỉ workspace đã khớp domain được phép, mã channel và `ts`; không lấy link AI viết.
 
+## Bổ sung 176 (2026-12-24): chạy và lưu
+- Các phần của bước 1 chạy song song (tối đa 3 cho cả memo); mã ý vẫn đánh theo thứ tự phần. Bước gộp vẫn một lần, sau cùng.
+- Lưu ý, phán quyết, độ phủ của từng channel cùng memo gộp, và `ts` của các tin được dẫn để dựng link. Không lưu chữ hay người viết của tin gốc.
+- Mỗi channel xét tin nhắc tên theo mã Slack của người đọc ở workspace đó.
+
 ## Phương án đã loại
 - **Một lần gọi cho cả channel**: không vừa với channel dài; lỗi một lần mất cả channel.
 - **Dùng `ts` của Slack làm mã**: dài, AI dễ chép sai, tốn token.

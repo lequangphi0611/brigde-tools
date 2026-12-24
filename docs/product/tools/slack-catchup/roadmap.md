@@ -3,7 +3,7 @@
 - Trạng thái: approved (GATE 3, 2026-12-23)
 - Ngày: 2026-12-23
 - Vision, phạm vi, phương án: [vision.md](vision.md) (GATE 2: hướng B, hai app Slack, mỗi workspace một token)
-- Số story: **170–178** (ADR **0070–0072**). Lúc lập lộ trình dùng 145–153 (lớn nhất tìm thấy là 144), nhưng PR #46 (tool Todo) cũng dùng 145–153 và 154–156, chiếm ADR-0061, 0062; một phiên sửa lỗi cuộn cũng định dùng 145, 146. Ngày 2026-12-23 đổi sang 170–178 và ADR 0070–0072, chừa 157–169 và 0063–0069 cho các nhánh kia. Bảng đổi: 145→170, 146→171, 147→172, 148→173, 149→174, 150→175, 151→176, 152→177, 153→178; ADR-0061→0070, 0062→0071, 0063→0072. Commit cũ trên nhánh vẫn mang số cũ.
+- Số story: **170–178** (ADR **0070–0073**; 0073 thêm ở 176). Lúc lập lộ trình dùng 145–153 (lớn nhất tìm thấy là 144), nhưng PR #46 (tool Todo) cũng dùng 145–153 và 154–156, chiếm ADR-0061, 0062; một phiên sửa lỗi cuộn cũng định dùng 145, 146. Ngày 2026-12-23 đổi sang 170–178 và ADR 0070–0072, chừa 157–169 và 0063–0069 cho các nhánh kia. Bảng đổi: 145→170, 146→171, 147→172, 148→173, 149→174, 150→175, 151→176, 152→177, 153→178; ADR-0061→0070, 0062→0071, 0063→0072. Commit cũ trên nhánh vẫn mang số cũ.
 
 ## Nhật ký quyết định
 
@@ -19,6 +19,10 @@
 | 2026-12-24 | Duyệt ADR-0070 (kết nối Slack chỉ đọc) và ADR-0071 (khoá gateway) trước khi lưu token thật | user ("Duyệt, mở 174b") |
 | 2026-12-24 | Channel chung với tổ chức khác vẫn chọn được, có đánh dấu; giữ hạn mức 5 channel, 60 ngày | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | Token chỉ dán được trên máy chạy app; từ chối token cài cho cả tổ chức | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
+| 2026-12-24 | **Làm 176b trước 173f, 174f, 175f.** 176b chỉ cần 172b và 175b | user ("Mở 176b như đề nghị") |
+| 2026-12-24 | Ba đề xuất SDK vào 176b: gọi AI song song, gửi lại một lần khi gateway bảo chờ (thay phần "bị giới hạn thì dừng, không gọi lại" của 171), lưu số token | user ("Mở 176b như đề nghị") |
+| 2026-12-24 | Channel chung với tổ chức khác **tạm chặn khi tạo memo** (thay dòng "vẫn chọn được" ở trên) | user ("Mở 176b như đề nghị") |
+| 2026-12-24 | Chạy nền trong process, không hàng đợi, app tắt thì gián đoạn (ADR-0073); ngày cuối là hôm nay thì lấy tin tới lúc đọc | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 
 ## Nguyên tắc sắp xếp
 
@@ -44,8 +48,8 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 
 ```
 Đợt 1:  170b ─▶ 171b ─▶ 172b ══[user chạy hai lệnh trên máy công ty: ĐIỂM DỪNG 1 và 2]
-Đợt 2:  173b ─▶ 174b ─▶ 175b ─▶ 173f ─▶ 174f ─▶ 175f
-Đợt 3:  176b ─▶ 177b ─▶ 178b ─▶ 176f ─▶ 177f ─▶ 178f ══[cổng dùng thật ═▶ MVP xong]
+Đợt 2:  173b ─▶ 174b ─▶ 175b ─▶ 176b ─▶ 173f ─▶ 174f ─▶ 175f
+Đợt 3:  177b ─▶ 178b ─▶ 176f ─▶ 177f ─▶ 178f ══[cổng dùng thật ═▶ MVP xong]
 ```
 
 170b xong là user chạy lệnh đo được ngay; phiên backend không chờ mà làm tiếp 171b, 172b trên dữ liệu giả. Số đo của 170b rơi vào ca "dừng" thì bỏ phần còn lại. **Không bắt đầu 173b trước khi user qua cả hai điểm dừng** (đã qua 2026-12-24, đo ở một workspace).
@@ -63,7 +67,7 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 173f | Tool trên shell, trang cấu hình của admin | S | 173b, 175b |
 | 174f | Màn kết nối, hướng dẫn tạo app Slack, thu hồi token | S | 174b, 173f |
 | 175f | Màn chọn channel và khoảng ngày | S | 175b, 174f |
-| 176b | Chạy nền, lưu ý và memo, tín hiệu tiến độ, huỷ, gián đoạn, API tạo memo | M | 175b, 172b |
+| 176b | ✅ Chạy nền, lưu ý và memo, tín hiệu tiến độ, huỷ, gián đoạn, API tạo memo | M | 175b, 172b |
 | 177b | API đọc, liệt kê, xoá memo; dựng link tin gốc | S | 176b |
 | 178b | Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 174b, 177b |
 | 176f | Nút tạo memo, tiến độ, huỷ, chạy lại | S | 176b, 175f |
@@ -186,7 +190,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 1. **Kết nối Slack chỉ đọc** (170, bổ sung ở 174): danh sách method, kiểm scope, token theo người và workspace, danh sách workspace được phép, không OAuth ở MVP.
 2. **Tạo memo hai bước có đối chiếu** (171, 172): ý có mã tin, phán quyết từng thread, gộp có dẫn mã ý, lưu gì và không lưu gì.
 3. **Khoá gateway cho nội dung nhạy cảm** (171): so dấu vân base URL, nơi đặt luật, quan hệ với ADR-0040 và ADR-0052.
-4. **Chạy nền trong process** (176): vì sao khác hàng đợi bền của ADR-0012, và khi nào phải đổi.
+4. **Chạy nền trong process** (176, đã viết: ADR-0073): vì sao khác hàng đợi bền của ADR-0012, và khi nào phải đổi.
 
 ## Câu hỏi mở theo story (cho analyst, không chặn chiến dịch)
 
@@ -194,7 +198,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 - 171: cỡ mỗi phần, và cách xử lý một thread dài hơn một phần.
 - 172: file chấm thử để ở đâu, tự xoá khi nào; lệnh đọc credential AI đã lưu theo cách của `translate-parity`.
 - 173: tên hiển thị của tool (173f). Khai tool chỉ cho admin: đã chốt ở 173b bằng `ADMIN_ONLY_TOOLS`.
-- 176: ngày cuối kỳ nghỉ là hôm nay thì lấy tin tới lúc nào.
+- 176: ngày cuối kỳ nghỉ là hôm nay thì lấy tin tới lúc nào: đã chốt ở 176b, tới lúc đọc.
 
 ## Còn chờ user
 

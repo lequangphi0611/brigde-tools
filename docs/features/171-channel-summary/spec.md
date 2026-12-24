@@ -67,6 +67,8 @@ Scenario: AC-6 Lỗi AI: dừng hay chỉ hỏng phần đang gọi
        base_url_needs_reentry, shared_key_off, key_rejected, access_denied, rate_limited hoặc aborted
   Then không gọi thêm lần nào, status stopped kèm stopReason, giữ ý đã có
   And phần gặp lỗi dừng ở lần gọi đầu và mọi phần sau nó đếm chunksNotRun
+  And (đổi ở 176, user chốt 2026-12-24) rate_limited kèm Retry-After không quá 120 giây: MemoAiCalls chờ và gửi lại một lần trước;
+       chỉ dừng khi không có Retry-After, chờ quá lâu, hoặc gửi lại vẫn bị từ chối
   When lỗi timeout, unreachable, bad_output hoặc failed
   Then phần đó hỏng (chunksFailed), tóm tiếp phần sau, status partial
   And tin không nằm trong phần nào gọi thành công được đếm messagesUnsummarized
@@ -138,7 +140,7 @@ Story này **không có route HTTP** và không có lệnh. Hợp đồng nội 
 - **D-3 Phán quyết chỉ cho thread** (tin gốc có ít nhất một trả lời trong khoảng), không cho từng tin lẻ, để đầu ra không phình theo số tin.
 - **D-4 Khoá gateway ở adapter, luật ở tool**: composition root giải credential, tính dấu vân base URL của chính credential đó rồi gọi `gatewayLockVerdict` của tool trước `provider.call`; không có khoảng hở giữa lúc kiểm và lúc dùng. Dấu vân = 8 hex như trang Cài đặt AI và `ai-check` (admin đối chiếu được). Dấu vân chỉ phát hiện base URL đổi, không phải lớp chống người có quyền admin.
 - **D-5 Không thêm mã tính năng key chung ở story này**: adapter nhận hàm `credential()` chung; 172 dùng credential của app, 176 thêm mã vào `SHARED_KEY_FEATURES` khi có người dùng web (thêm mã làm đổi màn Cài đặt AI và e2e đã khoá của 115).
-- **D-6 Lỗi dừng vs lỗi tạm**: lỗi không đổi được trong cùng một lần tạo memo (khoá, credential, key bị từ chối, gateway giới hạn, huỷ) thì dừng ngay để không gửi thêm nội dung vô ích; lỗi tạm chỉ làm hỏng phần đó và hiện ở độ phủ.
+- **D-6 Lỗi dừng vs lỗi tạm**: lỗi không đổi được trong cùng một lần tạo memo (khoá, credential, key bị từ chối, gateway giới hạn, huỷ) thì dừng ngay để không gửi thêm nội dung vô ích; lỗi tạm chỉ làm hỏng phần đó và hiện ở độ phủ. **[176, user chốt 2026-12-24: phần "gateway giới hạn thì dừng, không gọi lại" được thay. Gateway có bảo chờ thì chờ và gửi lại đúng một lần (spec 176, AC-6); phần còn lại của D-6 giữ nguyên]**
 - **D-7 Danh tính người đọc nằm trong nội dung, không trong system prompt**: system prompt cố định, không chèn tên hay dữ liệu người dùng (tránh tiêm lệnh qua tên).
 - **D-8 Chưa dùng `users.info`**: nội dung nhận tên tác giả tuỳ chọn (`people`); 172 lấy tên bằng `users.info` (thêm thao tác vào port Slack ở 172).
 

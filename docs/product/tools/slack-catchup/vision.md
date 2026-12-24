@@ -24,6 +24,7 @@
 | 2026-12-23 | GATE 2: gỡ workspace thì xoá token của workspace đó, giữ memo cũ cho chủ tự xoá | user |
 | 2026-12-23 | Thêm lớp kiểm vào hướng B để không mất ý ở bước gộp (mục 9), không đổi hướng user chọn | orchestrator (đã báo user) |
 | 2026-12-24 | Đo M0 ở một workspace là đủ để làm giao diện; giữ hướng B và ngưỡng G1–G3 | user |
+| 2026-12-24 | Channel chung với tổ chức khác (Slack Connect): **tạm chặn khi tạo memo**, tin của người ngoài công ty không được gửi tới LLM | user |
 
 ## 1. Vấn đề
 

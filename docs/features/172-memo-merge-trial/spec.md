@@ -149,7 +149,7 @@ Story này **không có route HTTP**. Hợp đồng nội bộ cho 176 (chạy n
 
 ## Câu hỏi mở
 - [x] (điểm dừng 2) User chốt 2026-12-24: kết quả ổn, một workspace là đủ, làm tiếp. Giữ bước gộp và ngưỡng G1–G3.
-- [ ] (đo) Cỡ phần 40 000 ký tự, trần gộp 150 000 ký tự có hợp model thật của gateway không; gateway có trả `rate_limited` tạm thời không (171 đang coi là lỗi dừng).
+- [ ] (đo) Cỡ phần 40 000 ký tự, trần gộp 150 000 ký tự có hợp model thật của gateway không; gateway có trả `rate_limited` tạm thời không (176: có bảo chờ thì chờ và gửi lại một lần; không thì vẫn là lỗi dừng). Từ 176 lệnh tóm các channel song song (tối đa 3 lần gọi cùng lúc), nên lỗi dừng ở một channel cắt cả channel đang chạy; thêm dòng `AI_STATS` và `STOP channel_external`.
 - [ ] Dạng link tin gốc mở đúng tin không (D-4).
 
 ## Kế hoạch implement

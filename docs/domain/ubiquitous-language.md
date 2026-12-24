@@ -386,6 +386,10 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Channel để chọn | `CatchupChannel`, `mergeChannels` | Catchup | (175) Một dòng trong danh sách gộp mọi workspace đã kết nối; channel dùng chung giữa các workspace chỉ còn một dòng |
 | Nguồn channel | `ChannelSource` | Catchup | (175) Một workspace được phép khi lấy danh sách channel: `ready`, `not_connected`, `needs_reentry` hoặc `failed` kèm lý do |
 | Lựa chọn của memo | `MemoSelection`, `CatchupChannels.checkSelection` | Catchup | (175) 1–5 channel và khoảng ngày (giờ VN) đã đối chiếu với danh sách channel thật của token; đầu vào của việc tạo memo (176) |
+| Channel chung với tổ chức khác | `CatchupChannel.isExternal`, `channel_external` | Catchup | (175, 176) Channel Slack Connect, có tin của người ngoài công ty; thấy trong danh sách nhưng tạm chưa chọn được để tạo memo |
+| Lần tạo memo | `MemoRuns`, `createMemo`, `MemoStatus` | Catchup | (176) Một lần chạy nền từ lựa chọn tới memo; cả app một lần mỗi lúc. `partial` = có ý nhưng thiếu phần, `interrupted` = app tắt giữa chừng |
+| Lần gọi AI của memo | `MemoAiCalls`, `MemoAiCallStat` | Catchup | (176) Một request tới gateway trong lần tạo memo; số đo chỉ có mã, số ký tự, số token và thời gian |
+| Chỗ của tin | `MessageRef` | Catchup | (176) Mã tin và `ts` của tin được memo dẫn, đủ để dựng link tin gốc; không có chữ hay người viết |
 | Lệnh chấm thử | `slack-memo-trial` | Catchup | (172) Lệnh chạy trọn hướng B trên một kỳ nghỉ đã qua, ghi `memo.md`, `points.md`, `scoring.md` để user chấm; màn hình chỉ có số đếm |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |

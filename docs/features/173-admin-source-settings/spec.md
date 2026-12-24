@@ -139,13 +139,13 @@ User nhờ xem xét 2026-12-24 ("batches, streaming, ..."). **173b không gọi 
 | Kỹ thuật | Quyết định | Vì sao, đánh đổi |
 |---|---|---|
 | Đầu ra theo schema (`output_config.format`) | **Đang dùng**, giữ | Chạy qua gateway đã đo. Code vẫn kiểm mã tin, mã ý vì schema không biết mã nào có thật [A1] |
-| Gọi song song các phần | **Đề xuất cho 176b**, 2–3 lần một lúc | Không phải tính năng của API nên không phụ thuộc gateway. Lợi nhất về độ trễ: phần tóm 68 giây có thể còn gần bằng lần gọi chậm nhất (ước tính, chưa đo). Chi phí token không đổi. Giá: dễ chạm giới hạn tần suất hơn, code phải huỷ các lần đang chạy khi gặp lỗi dừng |
-| Chờ rồi gọi lại khi bị giới hạn (429, `retry-after`) | **Đề xuất cho 176b**, một lần | Hiện `rate_limited` dừng cả memo. Chỉ gọi lại khi có `retry-after`: 429 do hết hạn mức chi tiêu không có header này và gọi lại vô ích [A2]. Phải sửa `packages/ai-core` để đưa header ra; gateway có chuyển header không: chưa biết |
+| Gọi song song các phần | **Đã làm ở 176b**, 3 lần một lúc (user chốt 2026-12-24) | Không phải tính năng của API nên không phụ thuộc gateway. Lợi nhất về độ trễ: phần tóm 68 giây có thể còn gần bằng lần gọi chậm nhất (ước tính, chưa đo). Chi phí token không đổi. Giá: dễ chạm giới hạn tần suất hơn, code phải huỷ các lần đang chạy khi gặp lỗi dừng |
+| Chờ rồi gọi lại khi bị giới hạn (429, `retry-after`) | **Đã làm ở 176b**, một lần, cả 503 và 529 (user chốt 2026-12-24) | Trước 176b, `rate_limited` dừng cả memo. Chỉ gọi lại khi có `retry-after`: 429 do hết hạn mức chi tiêu không có header này và gọi lại vô ích [A2]. Phải sửa `packages/ai-core` để đưa header ra; gateway có chuyển header không: chưa biết |
 | Streaming để hiện chữ dần | **Không dùng** | Đầu ra là JSON và memo chỉ được hiện sau khi code kiểm mã, tìm ý bị rơi (ADR-0072). Hiện chữ sớm là cho đọc ý chưa kiểm. 176b hiện tiến độ theo từng phần, đủ cho người đang chờ |
 | Streaming để giữ kết nối (SDK gom lại thành một message) | **Để sau**, xét ở 176b nếu có `timeout` | Anthropic khuyên dùng cho request dài, nhất là trên 10 phút [A3]; lần gọi của ta trung bình khoảng 20 giây. Đổi `AiProvider` dùng chung với dịch và worklog, thêm ca lỗi giữa luồng mà SDK không tự gọi lại [A3]. LiteLLM ghi `/v1/messages` stream được với mọi provider [L1]; bản gateway công ty: chưa biết |
 | Message Batches | **Không dùng cho MVP**; xét lại khi có memo chạy theo lịch (đang để sau MVP) | Rẻ hơn 50% nhưng thường xong trong 1 giờ, tối đa 24 giờ [A4]: trái với mục tiêu biết việc đầu tiên trong 10 phút. Kết quả nằm ở nhà cung cấp 29 ngày [A4], phải hỏi lại phép về dữ liệu Slack. Đường batches của LiteLLM cần key Anthropic ở gateway [L2]; với `gpt-6-luna` thì chưa biết |
 | Prompt caching (`cache_control`) | **Để sau**, xét ở 176b khi có số token | Phần lặp lại giữa các lần gọi chỉ là system prompt khoảng 1 700 ký tự và schema; tin Slack mỗi lần mỗi khác. Mức tối thiểu là 512–4 096 token tuỳ model Claude, ngắn hơn thì không lưu và không báo lỗi [A5]. Tiết kiệm nhỏ; gọi song song còn trượt cache vì cache chỉ có sau khi lần đầu bắt đầu trả lời [A5]. Với model OpenAI, LiteLLM ghi là tự cache từ 1 024 token [L3] |
-| Đếm token trước khi gọi (`count_tokens`) | **Không dùng** | Miễn phí nhưng là ước tính [A6] và thêm một lần gọi mỗi phần. Chia theo ký tự đang chạy tốt. Thay vào đó đề xuất 176b lưu số token `usage` của mỗi lần gọi (chỉ là số) để chỉnh cỡ phần và biết chi phí |
+| Đếm token trước khi gọi (`count_tokens`) | **Không dùng** | Miễn phí nhưng là ước tính [A6] và thêm một lần gọi mỗi phần. Chia theo ký tự đang chạy tốt. Thay vào đó 176b lưu (user chốt 2026-12-24) số token `usage` của mỗi lần gọi (chỉ là số) để chỉnh cỡ phần và biết chi phí |
 | Mức suy nghĩ (`output_config.effort`) | **Để sau**, thử bằng `slack-memo-trial` khi user muốn đổi chất lượng hoặc tốc độ | Kết quả chấm hiện tốt (0 ý sai). Gateway từ chối tham số lạ bằng 400 thì provider lùi sang JSON qua prompt mà không báo, tức mất ép schema: phải sửa chỗ lùi trước khi thử |
 | Citations | **Không dùng** | API trả 400 khi bật cùng `output_config.format` [A1]. Mã tin đã làm việc này và code kiểm được |
 | Một lần gọi cho cả channel nhờ cửa sổ ngữ cảnh lớn | **Không dùng** | Lỗi một lần mất cả channel (ADR-0072); cỡ 40 000 ký tự đã đo ổn |
@@ -174,7 +174,7 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 
 ## Câu hỏi mở
 - [x] ADR-0070 và ADR-0071: user duyệt 2026-12-24.
-- [ ] Ba đề xuất cho 176b: gọi song song, gọi lại một lần theo `retry-after`, lưu số token.
+- [x] Ba đề xuất cho 176b: gọi song song, gọi lại một lần theo `retry-after`, lưu số token. User chốt 2026-12-24, đã làm (spec 176).
 - [ ] Có thêm phần thử gateway vào `litellm-check` không.
 - [ ] Host của workspace 2 (D-2).
 

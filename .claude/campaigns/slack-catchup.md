@@ -23,10 +23,10 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | 5 | 173b cấu hình admin | duet | ✅ | f0efdd27 |
 | 6 | 174b kết nối bằng token | duet | ✅ | f597d906 |
 | 7 | 175b danh sách channel | duet | ✅ | 59f0f34f |
-| 8 | 173f trang cấu hình admin | Claude Code | chờ | |
-| 9 | 174f màn kết nối | Claude Code | chờ | |
-| 10 | 175f màn chọn channel, ngày | Claude Code | chờ | |
-| 11 | 176b tạo memo chạy nền | duet | chờ | |
+| 8 | 176b tạo memo chạy nền (user chốt 2026-12-24: làm trước 173f–175f) | duet | ✅ | e325309 |
+| 9 | 173f trang cấu hình admin | Claude Code | chờ | |
+| 10 | 174f màn kết nối | Claude Code | chờ | |
+| 11 | 175f màn chọn channel, ngày | Claude Code | chờ | |
 | 12 | 177b API đọc, xoá memo | duet | chờ | |
 | 13 | 178b gỡ workspace | duet | chờ | |
 | 14 | 176f tạo memo, tiến độ | Claude Code | chờ | |
@@ -37,7 +37,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-Không hẹn giờ. Mục kế: **mục 8, 173f** (`/feature 173`), rồi mục 9, 10: đều của phiên Claude Code, user gõ `/campaign resume slack-catchup`. Sau đó mục 11 (176b) quay lại phiên duet. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
+Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`), rồi mục 10, 11: đều của phiên Claude Code, user gõ `/campaign resume slack-catchup`. Mục 12 (177b) và 13 (178b) là của phiên duet; 177b chỉ cần 176b nên làm trước cũng được nếu user muốn. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
 ## Cần user xác nhận cuối chiến dịch
 - Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
@@ -45,13 +45,15 @@ Không hẹn giờ. Mục kế: **mục 8, 173f** (`/feature 173`), rồi mục 
 - Ngưỡng đạt G1–G3 trong vision đang tạm dùng.
 - Làm trước Đợt 2 (136–139) và Đợt 3 (140–142).
 - 170b: một context `catchup` cho cả kết nối Slack và tạo memo; scope thừa thì dừng (2026-12-24 user cho phép scope nền `identify` sau khi đo thật, và cờ `--show-host` in host khi lệch workspace); ADR-0070 user duyệt 2026-12-24.
-- 171b: khoá gateway so dấu vân 8 hex (giá trị trang Cài đặt AI hiện); lỗi `rate_limited` của gateway dừng cả channel; cỡ phần 40 000 ký tự tạm; ADR-0071 (khoá gateway) user duyệt 2026-12-24.
+- 171b: khoá gateway so dấu vân 8 hex (giá trị trang Cài đặt AI hiện); lỗi `rate_limited` của gateway dừng cả channel (176b thay: gateway có bảo chờ thì chờ và gửi lại một lần); cỡ phần 40 000 ký tự tạm; ADR-0071 (khoá gateway) user duyệt 2026-12-24.
 - 173b: tool khai trong `ADMIN_ONLY_TOOLS` (chưa cấp được); domain là tổ chức, mỗi workspace một host; đổi domain chỉ khi danh sách trống; có xoá workspace; tối đa 10; xác nhận gateway phải gửi dấu vân đang nhìn; migration 0047.
-- 173b, kỹ thuật SDK (user nhờ xem 2026-12-24, bảng ở spec 173): không thêm gì ở 173b. Đề xuất cho 176b chờ user: gọi song song 2–3 phần, gọi lại một lần theo `retry-after`, lưu số token. Batches và streaming chữ: không dùng ở MVP. Chưa biết gateway hỗ trợ gì; đề xuất thêm phần thử vào `litellm-check`.
+- 173b, kỹ thuật SDK (user nhờ xem 2026-12-24, bảng ở spec 173): không thêm gì ở 173b. Ba đề xuất (gọi song song, gọi lại một lần theo `retry-after`, lưu số token): user chốt 2026-12-24, đã làm ở 176b. Batches và streaming chữ: không dùng ở MVP. Chưa biết gateway hỗ trợ gì; đề xuất thêm phần thử vào `litellm-check`.
 - 174b: chỉ dán token trên máy chạy app; từ chối token cài cho cả tổ chức; thiếu scope cũng không lưu; `enterprise_id` so với kết nối của mọi người; kiểm đạt thì tự hết "cần nhập lại"; không gắn cố định người Slack với tài khoản app; route `self`; không giới hạn số lần thử; migration 0048.
-- 175b: bỏ trùng channel theo mã khi cả hai workspace đánh dấu dùng chung; trần 20 giây, không cache; route kiểm lựa chọn riêng `selection/check`; giữ 5 channel, 60 ngày, không chọn ngày tương lai; **channel chung với tổ chức khác vẫn chọn được, có đánh dấu (hỏi user: tin của người ngoài công ty có được gửi tới gateway AI không)**.
+- 175b: bỏ trùng channel theo mã khi cả hai workspace đánh dấu dùng chung; trần 20 giây, không cache; route kiểm lựa chọn riêng `selection/check`; giữ 5 channel, 60 ngày, không chọn ngày tương lai; channel chung với tổ chức khác: user chốt 2026-12-24 **tạm chặn khi tạo memo**, làm ở 176b.
+- 176b: 3 lần gọi AI cùng lúc, sau lần đầu bị bảo chờ thì chạy từng lần một; chờ tối đa 120 giây, tính cả 503 và 529; đọc lùi 30 ngày, đọc Slack tối đa 30 phút; ngày cuối là hôm nay thì lấy tin tới lúc đọc; key riêng rồi key app, chưa có công tắc ở Cài đặt AI (e2e 115 đang khoá); một memo mỗi lúc cho cả app, app tắt thì gián đoạn, không chạy tiếp; huỷ thì bỏ nội dung, giữ số token; Slack không nói rõ channel có chung với bên ngoài không thì coi là có; `slack-memo-trial` cũng chặn channel đó; ADR-0073 Accepted; migration 0049. Chưa thử với gateway thật: gateway có chuyển `Retry-After` và số token không.
 - 172b: lệnh riêng `slack-memo-trial`; kiểm AI trước, đọc hết Slack rồi mới gọi AI (`--max-minutes` chỉ cho phần Slack); file chấm ở `<dataDir>/catchup-trial/`, không `--out`, không tự xoá, có `--delete`, không chứa chữ tin gốc; dạng link tin gốc chưa đối chiếu tài liệu; dấu vân gateway qua cờ `--gateway`, key của app; tin nhắc tên = tag + tên Slack + `--call-name`; thêm danh sách việc chờ tôi bị gộp sang nhóm khác; chỉ bỏ ý trùng hẳn; gộp một lần, trần 150 000 ký tự; `users.info` tối đa 300 người; màn hình in đường dẫn thư mục file; ADR-0072 Accepted.
 
 ## Việc user phải làm tay
 - Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.
+- Nên làm trước 176f: chạy lại `slack-memo-trial` như lần đo trước, gửi dòng `AI_STATS` và dòng cuối, để biết gateway thật chịu gọi song song ra sao.
 - Mục 17.

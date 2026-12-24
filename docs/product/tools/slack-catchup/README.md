@@ -1,6 +1,6 @@
 # Hướng dẫn tool: slack-catchup (Slack Catchup, tên tạm)
 
-Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b) và API chọn channel (175b); chưa có màn hình (từ 173f). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b) và API tạo memo (176b, chưa có API đọc nội dung memo); chưa có màn hình (từ 173f). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
 
 ## Tool làm gì
 
@@ -21,7 +21,7 @@ Người vừa nghỉ về chọn 4–5 channel Slack và khoảng ngày nghỉ,
 
 ## Thư mục code
 
-`apps/app/src/tools/slack-catchup/`: context `catchup` (`contexts/catchup/{domain,application,infrastructure/slack-http}`), port `shared/ports/slack-gateway.port.ts`, fake `test-harness/fake-slack-gateway.ts`, lệnh `cli/slack-check/`, `cli/slack-memo-trial/`; tóm channel (171): `contexts/catchup/domain/{channel-transcript,summary-chunks,summary-prompt,channel-notes,gateway-lock}.ts`, `contexts/catchup/application/{catchup-ai.port,summarize-channel}.ts`, fake `test-harness/scripted-catchup-ai.ts`, adapter AI `catchupAiOf` / `buildRealCatchupAi` ở `apps/app/src/composition-root.ts`; gộp memo (172): `contexts/catchup/domain/{memo-merge,reader-mentions,slack-message-link}.ts`, `contexts/catchup/application/{read-channel-transcript,lookup-people,merge-memo}.ts`, runtime lệnh chấm thử `slackMemoTrialRuntime` ở composition root. cấu hình của admin (173): `contexts/catchup/domain/{allowed-workspace,gateway-confirmation}.ts`, `contexts/catchup/application/source-settings.ts`, bảng `catchup_workspace`, route `http/slack-catchup-api.ts`; kết nối Slack (174): `contexts/catchup/domain/slack-connection.ts`, `contexts/catchup/application/{slack-credentials,slack-connections}.ts`, bảng `catchup_connection`, route `http/slack-connection-api.ts`; chọn channel (175): `contexts/catchup/domain/{channel-list,memo-selection}.ts`, `contexts/catchup/application/{catchup-channels,list-channels}.ts`, route `http/catchup-channels-api.ts`. Context: `docs/domain/bounded-contexts/catchup.md`. Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu).
+`apps/app/src/tools/slack-catchup/`: context `catchup` (`contexts/catchup/{domain,application,infrastructure/slack-http}`), port `shared/ports/slack-gateway.port.ts`, fake `test-harness/fake-slack-gateway.ts`, lệnh `cli/slack-check/`, `cli/slack-memo-trial/`; tóm channel (171): `contexts/catchup/domain/{channel-transcript,summary-chunks,summary-prompt,channel-notes,gateway-lock}.ts`, `contexts/catchup/application/{catchup-ai.port,summarize-channel}.ts`, fake `test-harness/scripted-catchup-ai.ts`, adapter AI `catchupAiOf` / `buildRealCatchupAi` ở `apps/app/src/composition-root.ts`; gộp memo (172): `contexts/catchup/domain/{memo-merge,reader-mentions,slack-message-link}.ts`, `contexts/catchup/application/{read-channel-transcript,lookup-people,merge-memo}.ts`, runtime lệnh chấm thử `slackMemoTrialRuntime` ở composition root. cấu hình của admin (173): `contexts/catchup/domain/{allowed-workspace,gateway-confirmation}.ts`, `contexts/catchup/application/source-settings.ts`, bảng `catchup_workspace`, route `http/slack-catchup-api.ts`; kết nối Slack (174): `contexts/catchup/domain/slack-connection.ts`, `contexts/catchup/application/{slack-credentials,slack-connections}.ts`, bảng `catchup_connection`, route `http/slack-connection-api.ts`; chọn channel (175): `contexts/catchup/domain/{channel-list,memo-selection}.ts`, `contexts/catchup/application/{catchup-channels,list-channels}.ts`, route `http/catchup-channels-api.ts`; tạo memo (176): `contexts/catchup/domain/memo-run.ts`, `contexts/catchup/application/{memo-runs,create-memo,memo-ai-calls}.ts`, bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call`, route `http/catchup-memos-api.ts`, AI giả `test-harness/fake-catchup-answer.ts`. Context: `docs/domain/bounded-contexts/catchup.md`. Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu), ADR-0073 (chạy nền trong process).
 
 ## Cấu hình của admin (173)
 
@@ -50,7 +50,18 @@ Mỗi người dán một user token cho mỗi workspace admin đã khai, qua `/
 - Một danh sách cho mọi workspace đã kết nối; channel dùng chung giữa hai workspace còn một dòng. Workspace chưa kết nối hay đang lỗi được nêu riêng, không chặn workspace khác.
 - Mỗi lần mở là một lần hỏi Slack (không cache), tối đa 20 giây.
 - Tối đa 5 channel, 60 ngày, tính theo giờ Việt Nam, không chọn ngày tương lai. Channel phải còn trong danh sách của token lúc kiểm.
-- Channel chung với tổ chức khác (Slack Connect) chọn được và có đánh dấu, vì có tin của người ngoài công ty.
+- Channel chung với tổ chức khác (Slack Connect) có trong danh sách nhưng **chưa chọn được để tạo memo** (user chốt 2026-12-24, tạm thời): tin của người ngoài công ty không được gửi tới gateway AI.
+
+## Tạo memo (176)
+
+`GET /api/slack-catchup/memos/latest`, `POST /api/slack-catchup/memos`, `POST /api/slack-catchup/memos/:id/cancel` (hợp đồng: `docs/features/176-create-memo/spec.md`).
+
+- **Một memo mỗi lúc cho cả app**, chạy trong process. Đóng trang không dừng; app tắt thì memo thành gián đoạn và phải chạy lại.
+- Trước khi đọc tin: kiểm key AI, xác nhận gateway, lựa chọn, và quyền của từng token.
+- **Gọi AI:** tối đa 3 lần cùng lúc. Gateway bảo chờ (`Retry-After` tối đa 120 giây) thì chờ và gửi lại một lần, phần còn lại chạy từng lần một; không bảo chờ thì dừng và giữ ý đã có.
+- **Key AI:** key riêng của người dùng, chưa có thì key chung của app.
+- **Lưu:** ý, phán quyết, độ phủ, memo gộp, chỗ của tin được dẫn, số token và thời gian mỗi lần gọi. Không lưu tin gốc. Huỷ thì bỏ nội dung.
+- Đọc lùi 30 ngày để bắt thread cũ có trả lời mới; phần đọc Slack tối đa 30 phút.
 
 ## Lệnh riêng
 
@@ -112,11 +123,12 @@ pnpm -s slack-memo-trial --delete
 | Dòng | Ý nghĩa |
 |---|---|
 | `AI status=ok gateway=match` / `STOP gateway_changed\|gateway_not_confirmed` / `FAIL credential:<lý do>` / `FAIL storage:<lý do>` | Key của app dùng được và base URL AI khớp dấu vân đã đưa; chưa gọi AI |
-| `SCOPES …`, `WORKSPACE status=match`, `CHANNELS selected=… private=…`, `STOP …` | Như `slack-check` |
+| `SCOPES …`, `WORKSPACE status=match`, `CHANNELS selected=… private=…`, `STOP …` | Như `slack-check`; thêm `STOP channel_external index=<n>`: channel thứ n chung với tổ chức khác, tạm không được gửi tới AI |
 | `READ ch<n> status=ok messages=… threads=… truncated=… threadsSkipped=… oldThreads=… lookbackNeededDays=… lookbackDays=… calls=… ms=…` | Đọc Slack thành bản ghi; `threadsSkipped` > 0 thì tăng `--max-threads` |
 | `PEOPLE named=… missing=… calls=… stopped=…` / `RATE …` | Tra tên người viết bằng `users.info`; giới hạn tần suất của Slack |
-| `SUMMARY ch<n> status=<done\|partial\|stopped\|not_run> stopReason=… points=… chunks=… chunksFailed=… chunksNotRun=… aiCalls=… retries=… threadsUnjudged=… messagesUnsummarized=… invalidCodes=… droppedPoints=… ms=…` | AI tóm từng channel (171); `stopReason` khác `none` là lỗi dừng (khoá gateway, key, gateway giới hạn) |
+| `SUMMARY ch<n> status=<done\|partial\|stopped\|not_run> stopReason=… points=… chunks=… chunksFailed=… chunksNotRun=… aiCalls=… retries=… threadsUnjudged=… messagesUnsummarized=… invalidCodes=… droppedPoints=… ms=…` | AI tóm các channel song song (171, 176); `stopReason` khác `none` là lỗi dừng (khoá gateway, key, gateway giới hạn), channel đang chạy cùng lúc cũng dừng theo |
 | `MERGE status=<done\|skipped\|too_large\|failed\|stopped> reason=… items=… points=… dropped=… waitingMoved=… duplicates=… invalidCodes=… droppedItems=… mentions=… mentionsUncovered=… aiCalls=… ms=…` | AI gộp memo; `dropped` = ý bị rơi, `waitingMoved` = việc chờ tôi bị gộp sang nhóm khác, `mentionsUncovered` = tin nhắc tên chưa có ý nào |
+| `AI_STATS calls=… resent=… waits=… waitedMs=… inputTokens=… outputTokens=… slowestMs=…` | (176) Số request tới gateway, gửi lại, số lần và thời gian gateway bảo chờ, số token (`none` = gateway không báo), lần gọi chậm nhất |
 | `FILES count=3 out=<thư mục>` | Ba file chấm: `memo.md`, `points.md`, `scoring.md` |
 | `OK channels=… aiCalls=… points=… dropped=… waitingMoved=… mentionsUncovered=… model=… ms=…` / `PARTIAL … stopReason=…` / `ABORTED` | Kết quả cả lệnh |
 
