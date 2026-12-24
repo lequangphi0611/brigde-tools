@@ -23,8 +23,8 @@ export interface MemoPointView extends Pick<MemoPoint, "code" | "channel" | "gro
 export interface MemoCoverageView {
   /** Nhãn channel; `read` (đọc được không) nằm ở `MemoView.channels`. */
   readonly channel: string;
-  /** Phần đọc Slack; `null` khi không đọc được channel. */
-  readonly counts: MemoChannelNotes["counts"];
+  /** Phần đọc Slack; `null` khi không đọc được channel. `messagesWithoutText` là `null` ở memo cũ: không biết, không phải 0. */
+  readonly counts: (NonNullable<MemoChannelNotes["counts"]> & { readonly messagesWithoutText: number | null }) | null;
   /** Phần AI tóm; `null` khi channel chưa được tóm. */
   readonly summary:
     | (Pick<ChannelSummary, "status" | "stopReason"> &
@@ -72,11 +72,14 @@ export function memoDetailOf(record: Pick<MemoRecord, "channels">, stored: Store
     droppedPoints: content?.droppedPoints ?? [],
     waitingMoved: content?.waitingMoved ?? [],
     mentions: (content?.mentions ?? []).map(({ channel, code, kind, covered }) => ({ channel, kind, covered, source: sourceIn(channel, code) })),
-    coverage: works.map(({ channel, notes, sourceOf }) => ({ channel: channel.label, counts: notes?.counts ?? null, summary: summaryCoverage(notes?.summary ?? null, sourceOf) })),
+    coverage: works.map(({ channel, notes, sourceOf }) => ({ channel: channel.label, counts: countsView(notes?.counts ?? null), summary: summaryCoverage(notes?.summary ?? null, sourceOf) })),
   };
 }
 
 type SourceOf = (code: string) => MemoSource | null;
+
+const countsView = (counts: MemoChannelNotes["counts"]): MemoCoverageView["counts"] =>
+  counts === null ? null : { ...counts, messagesWithoutText: counts.messagesWithoutText ?? null };
 
 function sourcesOf(channel: MemoChannel, messages: readonly MessageRef[]): SourceOf {
   const refs = new Map(messages.map((m) => [m.code, m]));

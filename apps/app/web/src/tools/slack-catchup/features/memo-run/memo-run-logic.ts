@@ -56,6 +56,12 @@ export type StartOutcome =
   | { readonly kind: "selection_invalid"; readonly problem: unknown }
   | { readonly kind: "slack_check_failed"; readonly workspaceId: number; readonly check: SlackCheck };
 
+/** Kết quả một lần gửi sau khi đã đọc lại. `own`: `memo_running` do một yêu cầu khác của chính mình. */
+export type Settled =
+  | Exclude<StartOutcome, { readonly kind: "created" }>
+  | { readonly kind: "created" }
+  | { readonly kind: "memo_running"; readonly own: true };
+
 const STATUSES: readonly string[] = ["running", "done", "partial", "failed", "cancelled", "interrupted"];
 const STEPS: readonly string[] = ["reading", "summarizing", "merging"];
 
@@ -144,6 +150,19 @@ export function mergeWritten(current: Latest | undefined, written: Memo): Latest
   const stale = now !== null && (now.id > written.id || (now.id === written.id && now.status !== "running" && written.status === "running"));
   if (current !== undefined && stale) return current;
   return { memo: written, busy: false, aiUnavailable: current?.aiUnavailable ?? null };
+}
+
+/**
+ * Lần gửi không trả về memo: xét lại theo bản vừa đọc (`null`: không đọc được). Mất câu trả lời, hoặc memo của chính mình chạy từ tab
+ * khác: coi như đã tạo. Id mới lớn hơn bản đọc trước khi gửi là memo đã tạo (có thể đã xong), báo lỗi là xúi bấm tốn tiền lần nữa.
+ * `memo_running` mà không ai khác đang chạy và khung không có memo chạy: yêu cầu kia là của chính mình, chưa thành memo.
+ */
+export function settleRejected(outcome: Exclude<StartOutcome, { readonly kind: "created" }>, read: Latest | null, before: Latest | undefined): Settled {
+  if (read === null || (outcome.kind !== "failed" && outcome.kind !== "memo_running")) return outcome;
+  const memo = read.memo;
+  const isNew = outcome.kind === "failed" && before !== undefined && memo !== null && memo.id > (before.memo?.id ?? 0);
+  if (memo?.status === "running" || isNew) return { kind: "created" };
+  return outcome.kind === "memo_running" && !read.busy ? { kind: "memo_running", own: true } : outcome;
 }
 
 // ---- Cách người khác gọi tôi (AC-15) ----

@@ -4,5 +4,6 @@ export { CreateError, type CreateFailure } from "./CreateError.tsx";
 export { type RerunBlock } from "./MemoCard.tsx";
 export { rejectedCallNames, parseCallNamesInput, rerunDraft, type CallNamesError, type Draft, type Memo } from "./memo-run-logic.ts";
 export { MemoSection } from "./MemoSection.tsx";
-export { useCreateMemo, type Settled } from "./use-create-memo.ts";
+export { useCreateMemo } from "./use-create-memo.ts";
 export { useMemoLatest } from "./use-memo-latest.ts";
+export type { Settled } from "./memo-run-logic.ts";

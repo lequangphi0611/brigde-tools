@@ -28,8 +28,8 @@ export const memoCopy = {
   keepsRunning: "Đóng tab hay sang trang khác thì memo vẫn chạy. Quay lại trang này để xem kết quả.",
 
   done: "Memo đã tạo xong và được lưu.",
-  noMessages: "Không có tin nào trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI.",
-  noMessagesShort: "Không có tin nào trong khoảng ngày này.",
+  noMessages: "Không có tin nào có chữ trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI.",
+  noMessagesShort: "Không có tin nào có chữ trong khoảng ngày này.",
   partialTitle: "Memo này chưa đủ",
   partialMissing: (missing: number, total: number) => `Không đọc được ${missing} trên ${total} channel. Memo không có tin nào của các channel đó.`,
   partialParts: "Đọc được mọi channel, nhưng có vài phần tin AI chưa tóm được.",
@@ -99,6 +99,7 @@ export const createCopy = {
   unreachable: "Bridge Tools chưa gọi được tới Slack. Thử lại sau ít phút; vẫn lỗi thì báo admin.",
   slackError: "Slack trả về lỗi. Chờ ít phút rồi bấm “Tạo memo” lại.",
   otherRunning: "Chưa tạo được: người khác đang tạo memo. Mỗi lúc chỉ chạy được một memo và Bridge Tools không xếp hàng chờ. Bấm lại sau ít phút.",
+  ownPending: "Đang có một yêu cầu tạo memo khác của bạn. Đợi ít phút rồi thử lại.",
   failed: "Không tạo được memo. Lựa chọn của bạn vẫn còn; thử lại, vẫn lỗi thì báo admin.",
   connect: "Kết nối Slack",
 } as const;

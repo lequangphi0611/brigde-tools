@@ -27,6 +27,8 @@ export interface MemoChannelNotes {
     readonly oldThreads: number;
     readonly lookbackDays: number;
     readonly lookbackNeededDays: number;
+    /** Tin không có chữ (177 AC-22). Memo lưu trước khi có số này không có trường. */
+    readonly messagesWithoutText?: number | null;
   } | null;
   readonly summary: ChannelSummary | null;
   readonly messages: readonly MessageRef[];

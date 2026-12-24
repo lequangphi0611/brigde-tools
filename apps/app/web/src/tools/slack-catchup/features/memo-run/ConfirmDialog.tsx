@@ -18,7 +18,7 @@ export function ConfirmDialog({ draft, pending, onSubmit, onClose }: ConfirmDial
   const id = useId();
   const titleId = `${id}-title`;
   const leadId = `${id}-lead`;
-  const actionsRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
   const lead = confirmCopy.lead(draft.channels.length);
   return (
     <Dialog
@@ -72,15 +72,15 @@ export function ConfirmDialog({ draft, pending, onSubmit, onClose }: ConfirmDial
         </ul>
       </div>
       <p className="t-meta" data-testid="catchup-confirm-notes">{confirmCopy.notes}</p>
-      <div ref={actionsRef} className={styles.dialogActions}>
-        <div role="status">{pending ? <p className="t-meta" data-testid="catchup-confirm-pending">{confirmCopy.pending}</p> : null}</div>
+      <div className={styles.dialogActions}>
+        <div ref={statusRef} role="status" tabIndex={-1}>{pending ? <p className="t-meta" data-testid="catchup-confirm-pending">{confirmCopy.pending}</p> : null}</div>
         <div className={styles.actions}>
           <Button
             variant="primary"
             disabled={pending}
             onClick={() => {
-              // Nút sắp khoá: giữ focus trong hộp.
-              actionsRef.current?.querySelector<HTMLElement>('[data-testid="catchup-confirm-close"]')?.focus();
+              // Nút sắp khoá: giữ focus trong hộp, ở chỗ không bấm được, để Enter giữ hay bấm đúp không đóng hộp và cắt request.
+              statusRef.current?.focus();
               onSubmit();
             }}
             data-testid="catchup-confirm-submit"

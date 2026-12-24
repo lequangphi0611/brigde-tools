@@ -41,6 +41,8 @@ export interface ChannelTranscript {
   readonly threads: number;
   /** Số tin bị cắt vì dài hơn `MAX_MESSAGE_CHARS`. */
   readonly truncated: number;
+  /** Số tin không có chữ trong khoảng ngày (thẻ của bot, file, ảnh), trong tin gốc và trả lời đã đọc (177 AC-22). Không gửi AI. */
+  readonly withoutText: number;
 }
 
 export interface TranscriptInput {
@@ -54,7 +56,9 @@ export interface TranscriptInput {
 const seconds = (ts: string): number => Number(ts);
 const isRoot = (m: TranscriptSource): boolean => m.threadTs === null || m.threadTs === m.ts;
 const inPeriod = (ts: string, w: VnDateWindow): boolean => seconds(ts) >= w.rangeStart && seconds(ts) < w.rangeEnd;
-const keep = (m: TranscriptSource): boolean => m.text.trim() !== "" && !(m.subtype !== null && SKIPPED_SUBTYPES.includes(m.subtype));
+const hasText = (m: TranscriptSource): boolean => m.text.trim() !== "";
+const isSystem = (m: TranscriptSource): boolean => m.subtype !== null && SKIPPED_SUBTYPES.includes(m.subtype);
+const keep = (m: TranscriptSource): boolean => hasText(m) && !isSystem(m);
 const byTs = (a: { ts: string }, b: { ts: string }): number => seconds(a.ts) - seconds(b.ts) || (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0);
 
 interface Draft {
@@ -104,7 +108,13 @@ export function buildChannelTranscript(input: TranscriptInput): ChannelTranscrip
     threads++;
     return { kind: "thread", root: toMessage(d.root), replies: d.replies.map(toMessage) };
   });
-  return { items, messages: all.length, threads, truncated };
+  return { items, messages: all.length, threads, truncated, withoutText: countWithoutText(input) };
+}
+
+/** Đếm theo `ts`: một tin có mặt cả trong history lẫn replies vẫn là một. */
+function countWithoutText({ history, replies, window }: TranscriptInput): number {
+  const read = [...history.filter(isRoot), ...[...replies.values()].flat()];
+  return new Set(read.filter((m) => !hasText(m) && !isSystem(m) && inPeriod(m.ts, window)).map((m) => m.ts)).size;
 }
 
 /** Mọi tin của bản ghi theo thời gian (tin gốc trước trả lời của nó). */

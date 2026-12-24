@@ -66,6 +66,29 @@ describe("bản ghi channel (171 AC-1)", () => {
   });
 
   it("bản ghi rỗng khi không có tin trong khoảng", () => {
-    expect(buildChannelTranscript({ history: [], replies: new Map(), window })).toEqual({ items: [], messages: 0, threads: 0, truncated: 0 });
+    expect(buildChannelTranscript({ history: [], replies: new Map(), window })).toEqual({ items: [], messages: 0, threads: 0, truncated: 0, withoutText: 0 });
+  });
+});
+
+describe("tin không có chữ (177 AC-22)", () => {
+  it("đếm tin gốc và trả lời đã đọc trong khoảng ngày; không đếm tin hệ thống, tin ngoài khoảng hay tin trùng", () => {
+    const root = msg(start + 1, " ", { threadTs: ts(start + 1), replyCount: 2 });
+    const oldRoot = msg(start - DAY, "", { threadTs: ts(start - DAY), replyCount: 2 });
+    const silent = reply(start + 1, start + 3, "");
+    const broadcast = msg(start + 3, "", { threadTs: ts(start + 1), subtype: "thread_broadcast" });
+    const history = [root, oldRoot, broadcast, msg(start + 4, "", { subtype: "bot_message" }), msg(start + 4, ""), msg(start + 5, "vào", { subtype: "channel_join" }), msg(start + 6, "", { subtype: "channel_leave" }), msg(start + 8 * DAY, ""), msg(start - 2 * DAY, "")];
+    const replies = new Map([
+      [root.ts, [root, reply(start + 1, start + 2, "có chữ"), silent, silent, reply(start + 1, start + 9 * DAY, "")]],
+      [oldRoot.ts, [reply(start - DAY, start - 100, ""), reply(start - DAY, start + 7, "")]],
+    ]);
+    const t = buildChannelTranscript({ history, replies, window });
+    // Tin gốc trống, một trả lời trống (broadcast là chính nó), một thẻ bot, một trả lời trống của thread cũ.
+    expect(t.withoutText).toBe(4);
+    expect(transcriptMessages(t).map((m) => m.text)).toEqual([" ", "có chữ"]);
+  });
+
+  it("channel không có tin nào có chữ vẫn có số đếm", () => {
+    const t = buildChannelTranscript({ history: [msg(start + 1, ""), msg(start + 2, "")], replies: new Map(), window });
+    expect([t.messages, t.withoutText]).toEqual([0, 2]);
   });
 });

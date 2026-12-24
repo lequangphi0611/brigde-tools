@@ -10,10 +10,12 @@ import {
   parseStart,
   rerunDraft,
   resultView,
+  settleRejected,
   slackCheckView,
   startBody,
   usageLines,
   type CurrentSelection,
+  type Latest,
   type Memo,
   type MemoChannel,
 } from "./memo-run-logic.ts";
@@ -194,5 +196,44 @@ describe("đọc và ghép response", () => {
   it("kỳ và giờ Việt Nam cố định", () => {
     expect(periodLine("2026-11-24", "2026-11-25")).toBe("24/11/2026 – 25/11/2026 (2 ngày)");
     expect(vnDateTime("2026-11-30T17:05:00.000Z")).toEqual({ time: "00:05", date: "01/12/2026" });
+  });
+});
+
+describe("đọc lại sau một lần gửi không tạo được (AC-18)", () => {
+  const failed = { kind: "failed" } as const;
+  const taken = { kind: "memo_running" } as const;
+  const latest = (patch: Partial<Latest> = {}): Latest => ({ memo: null, busy: false, aiUnavailable: null, ...patch });
+  const running = latest({ memo: memo({ status: "running" }) });
+  const done = latest({ memo: memo({ id: 8, status: "done" }) });
+  const before = latest({ memo: memo({ id: 7 }) });
+
+  it("memo của mình còn chạy: coi như đã tạo, kể cả khi chưa có bản đọc trước", () => {
+    expect(settleRejected(failed, running, undefined)).toEqual({ kind: "created" });
+    expect(settleRejected(taken, running, before)).toEqual({ kind: "created" });
+  });
+
+  it("mất câu trả lời mà memo đã xong: id lớn hơn bản trước là đã tạo", () => {
+    expect(settleRejected(failed, done, before)).toEqual({ kind: "created" });
+    expect(settleRejected(failed, done, latest())).toEqual({ kind: "created" });
+  });
+
+  it("chưa có bản đọc trước, id nhỏ hơn hay bằng: vẫn là lỗi", () => {
+    expect(settleRejected(failed, done, undefined)).toEqual(failed);
+    expect(settleRejected(failed, latest({ memo: memo({ id: 6 }) }), before)).toEqual(failed);
+    expect(settleRejected(failed, before, before)).toEqual(failed);
+    expect(settleRejected(failed, latest(), before)).toEqual(failed);
+  });
+
+  it("memo_running: người khác đang chạy thì giữ nguyên; không ai chạy trên khung thì là yêu cầu khác của chính mình", () => {
+    expect(settleRejected(taken, latest({ busy: true }), before)).toEqual(taken);
+    expect(settleRejected(taken, done, before)).toEqual({ kind: "memo_running", own: true });
+    expect(settleRejected(taken, latest(), undefined)).toEqual({ kind: "memo_running", own: true });
+  });
+
+  it("không đọc lại được hay bị từ chối vì lý do khác: giữ nguyên", () => {
+    expect(settleRejected(taken, null, before)).toEqual(taken);
+    expect(settleRejected(failed, null, before)).toEqual(failed);
+    const ai = { kind: "ai_unavailable", reason: "key_not_set" } as const;
+    expect(settleRejected(ai, running, before)).toEqual(ai);
   });
 });

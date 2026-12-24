@@ -92,6 +92,7 @@ function failureOf(outcome: CreateOutcome, list: ChannelList, selection: Selecti
   const { settled } = outcome;
   switch (settled.kind) {
     case "memo_running":
+      return { kind: settled.kind, own: "own" in settled };
     case "failed":
       return { kind: settled.kind };
     case "slack_check_failed": {

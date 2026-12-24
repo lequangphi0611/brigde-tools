@@ -9,7 +9,7 @@ const m = (chars: number): TranscriptMessage => {
 };
 const single = (chars: number): TranscriptItem => ({ kind: "message", message: m(chars) });
 const thread = (rootChars: number, ...replyChars: number[]): TranscriptItem => ({ kind: "thread", root: m(rootChars), replies: replyChars.map(m) });
-const transcriptOf = (...items: TranscriptItem[]): ChannelTranscript => ({ items, messages: 0, threads: 0, truncated: 0 });
+const transcriptOf = (...items: TranscriptItem[]): ChannelTranscript => ({ items, messages: 0, threads: 0, truncated: 0, withoutText: 0 });
 const sizeOf = (c: SummaryChunk): number => c.messages.reduce((s, x) => s + messageCharsOf(x), 0);
 const BUDGET = MIN_CHUNK_CHARS;
 const body = (k: number): number => k - MESSAGE_OVERHEAD_CHARS;

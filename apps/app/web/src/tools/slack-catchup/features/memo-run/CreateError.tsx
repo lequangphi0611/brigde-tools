@@ -6,7 +6,8 @@ import { slackCheckView, type SlackCheck } from "./memo-run-logic.ts";
 import styles from "./MemoRun.module.css";
 
 export type CreateFailure =
-  | { readonly kind: "memo_running" | "failed" }
+  | { readonly kind: "memo_running"; readonly own: boolean }
+  | { readonly kind: "failed" }
   | { readonly kind: "slack_check_failed"; readonly workspaceName: string; readonly check: SlackCheck };
 
 /** Server chưa cho tạo, phần không thuộc channel, ngày hay AI (AC-18). Nằm cuối thân khung lựa chọn. */
@@ -14,7 +15,7 @@ export function CreateError({ failure }: { readonly failure: CreateFailure }) {
   if (failure.kind !== "slack_check_failed") {
     return (
       <p role="alert" className={`${styles.errorText} t-meta`} data-result="" data-testid="catchup-create-error" data-error={failure.kind}>
-        {failure.kind === "memo_running" ? createCopy.otherRunning : createCopy.failed}
+        {failure.kind === "failed" ? createCopy.failed : failure.own ? createCopy.ownPending : createCopy.otherRunning}
       </p>
     );
   }

@@ -1,10 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { fetchLatest, postMemo } from "./api.ts";
-import { startBody, type Draft, type Latest, type StartOutcome } from "./memo-run-logic.ts";
+import { settleRejected, startBody, type Draft, type Latest, type Settled } from "./memo-run-logic.ts";
 import { latestKeyOf, reloadLatest, useApplyMemo } from "./use-memo-latest.ts";
-
-export type Settled = Exclude<StartOutcome, { kind: "created" }> | { readonly kind: "created" };
 
 interface Options {
   readonly username: string | null;
@@ -65,7 +63,7 @@ export function useCreateMemo({ username, beforeSend, onSettled }: Options) {
     const key = latestKeyOf(username);
     const before = client.getQueryData<Latest>(key);
     beforeSend(draft);
-    let outcome = await postMemo(startBody(draft), controller.signal);
+    const outcome = await postMemo(startBody(draft), controller.signal);
     if (controller.signal.aborted) return;
 
     let settled: Settled;
@@ -76,17 +74,11 @@ export function useCreateMemo({ username, beforeSend, onSettled }: Options) {
       // Mất câu trả lời, hoặc memo của chính mình chạy từ tab khác: đọc lại trước khi báo lỗi.
       const read = await fetchLatest(controller.signal);
       if (controller.signal.aborted) return;
-      settled = outcome;
+      settled = settleRejected(outcome, read.kind === "ok" ? read.data : null, before);
       if (read.kind === "ok") {
-        const memo = read.data.memo;
-        // Id mới xuất hiện sau lần gửi bị mất câu trả lời: memo đã tạo (có thể đã xong), báo lỗi là xúi bấm tốn tiền lần nữa.
-        const createdAnyway =
-          memo !== null &&
-          (outcome.kind === "failed" || outcome.kind === "memo_running") &&
-          (memo.status === "running" || (outcome.kind === "failed" && before !== undefined && memo.id !== before.memo?.id));
-        if (createdAnyway) settled = { kind: "created" };
         await client.cancelQueries({ queryKey: key, exact: true });
         client.setQueryData<Latest>(key, read.data);
+        void client.invalidateQueries({ queryKey: key, exact: true });
       } else if (outcome.kind === "ai_unavailable") {
         const reason = outcome.reason;
         client.setQueryData<Latest>(key, (current) => (current === undefined ? current : { ...current, aiUnavailable: reason }));

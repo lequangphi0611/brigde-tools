@@ -55,7 +55,7 @@ let connected: Set<number>;
 let listed: number[];
 let verify: (workspaceId: number) => VerifySlackResult;
 let selection: CheckSelectionResult;
-let unavailable: "gateway_not_confirmed" | "key_not_set" | null;
+let unavailable: "gateway_not_confirmed" | "gateway_changed" | "key_not_set" | null;
 let answer: (request: CatchupAiRequest, signal: AbortSignal | undefined) => Promise<CatchupAiCall>;
 let sent: CatchupAiRequest[];
 let checks: string[];
@@ -181,6 +181,20 @@ describe("176 AC-1, AC-7, AC-10 tạo memo trọn vẹn", () => {
     ]);
     expect(signalled.length).toBeGreaterThan(3);
     expect(signalled.every(([topics, userId]) => topics.length === 1 && topics[0] === CATCHUP_MEMO_TOPIC && userId === PHI)).toBe(true);
+  });
+});
+
+describe("177 AC-22 tin không có chữ", () => {
+  it("đếm vào ghi chú channel, kể cả channel không có tin nào có chữ; không gọi AI cho tin đó", async () => {
+    const bare: readonly FakeSlackRoot[] = [{ ts: ts(10), userId: "U0PEER", text: "" }, { ts: ts(30), userId: "U0PEER", text: "" }];
+    const only = (n: number) => workspace(n, { channels: [{ id: `C${n}1`, name: `kenh-${n}1`, isPrivate: false, isOrgShared: false, isExtShared: false, roots: bare }] });
+    slack = new FakeSlackGateway(only(1), only(2));
+    runs = build();
+    const id = await begin();
+    await finished();
+    expect([latest().status, sent]).toEqual(["done", []]);
+    expect(stored(id).notes.map((n) => [n?.counts?.messages, n?.counts?.messagesWithoutText])).toEqual([[0, 2], [0, 2]]);
+    expect(runs.read(PHI, id)?.detail?.coverage.map((c) => c.counts?.messagesWithoutText)).toEqual([2, 2]);
   });
 });
 

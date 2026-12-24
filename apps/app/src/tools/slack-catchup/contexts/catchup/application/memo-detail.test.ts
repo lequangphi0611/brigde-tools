@@ -16,7 +16,7 @@ const summary = (points: readonly ChannelPoint[], over: Partial<ChannelSummary> 
   model: "m",
   ...over,
 });
-const counts = { messages: 9, threadsRead: 2, threadsSkipped: 1, oldThreads: 1, lookbackDays: 30, lookbackNeededDays: 4 };
+const counts = { messagesWithoutText: 2, messages: 9, threadsRead: 2, threadsSkipped: 1, oldThreads: 1, lookbackDays: 30, lookbackNeededDays: 4 };
 const notes = (points: readonly ChannelPoint[]): MemoChannelNotes => ({
   read: "ok",
   counts,
@@ -75,6 +75,12 @@ describe("177 AC-3 nội dung memo để đọc", () => {
         { channel: "ch2", counts: null, summary: null },
       ],
     });
+  });
+
+  it("177 AC-22 số tin không có chữ; memo lưu trước khi có số này là null, không phải 0", () => {
+    const { messagesWithoutText: _, ...old } = counts;
+    const { coverage } = detail({ content: content(), channels: [notes([]), { ...notes([]), counts: old }] });
+    expect(coverage.map((c) => c.counts?.messagesWithoutText)).toEqual([2, null]);
   });
 
   it("không có kết quả → null; không đọc được channel nào thì vẫn có độ phủ, chưa có bước gộp", () => {

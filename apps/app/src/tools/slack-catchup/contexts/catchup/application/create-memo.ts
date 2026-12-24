@@ -211,6 +211,7 @@ function notesOf({ channel, status, read }: ChannelWork, summary: ChannelSummary
             oldThreads: read.oldThreads,
             lookbackDays: window.lookbackDays,
             lookbackNeededDays: read.lookbackNeededDays,
+            messagesWithoutText: read.transcript.withoutText,
           },
     summary,
     messages: read === null ? [] : citedMessages(read.transcript, channel.label, summary, memo),
