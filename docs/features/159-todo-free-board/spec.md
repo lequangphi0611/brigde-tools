@@ -353,7 +353,7 @@ Canvas đã duyệt (2026-12-24, riêng tư): https://claude.ai/artifact/NyckB9q
 | Nút dời | "Dời trái", "Dời phải", "Dời lên", "Dời xuống" |
 | aria-live, sau khi dời | "{tên}: cách mép trái {x}, cách mép trên {y}" |
 | Khay, dời lỗi | "Chưa dời được “{tên}”. Hãy thử lại." |
-| Khay, nút kiểu bảng ở thanh trên lỗi (chờ user duyệt) | "Chưa đổi được kiểu xếp. Hãy thử lại." |
+| Khay, nút kiểu bảng ở thanh trên lỗi | "Chưa đổi được kiểu xếp. Hãy thử lại." |
 | Khay, bảng đổi ở tab khác | "Bảng vừa đổi ở nơi khác. Hãy thử lại." (câu sẵn có) |
 | Khay, kéo thay cách xếp cũ | "Đã xếp lại từ lưới.", nút "Lấy lại cách xếp cũ" |
 | aria-live, lấy lại xong | "Đã lấy lại cách xếp cũ." |
@@ -445,3 +445,4 @@ Mỗi bước một commit, theo TDD.
 | 4b Implement web chính | 2026-12-24 | Bước 5–8 xong (`7a87922`, `ec20bd6`, `7f99d24`, `2169bbe`). E2e Todo cũ 290 xanh; 159: 42 xanh, 10 chờ bước 9–11, 1 test nghi sai |
 | 4b Khoá lại | 2026-12-24 | AC-2 "Dải tên đang là form Đổi tên, màu": thêm bước đưa focus về ô tên trước Escape (form 146 chỉ nghe Escape khi focus ở trong form). Lỗi kỹ thuật, không đổi câu kiểm |
 | 4b **Chờ user** | 2026-12-24 | (1) AC-9 "Hai tab": hàm `secondTab` đòi ít nhất 2 kết nối đẩy, app dùng chung một kết nối cho mọi tab (SharedWorker) nên chỉ có 1; 146a, 146b, 147 cũng chỉ đòi có kết nối. Đề xuất hạ còn 1; là đổi điều kiện kiểm nên ngoài quyền đã cho, chưa sửa. (2) Câu báo khi nút xếp gọn, về chỗ đã xếp, xếp tự do bị lỗi: spec chưa có; đề xuất "Chưa đổi được kiểu xếp. Hãy thử lại." |
+| 4b User duyệt | 2026-12-24 | Hạ số kết nối ở AC-9 "Hai tab" từ 2 xuống 1, đã khoá lại; duyệt câu báo khi đổi kiểu xếp lỗi |
