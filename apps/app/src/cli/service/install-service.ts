@@ -1,6 +1,7 @@
 import path from "node:path";
-import { loadAppConfig } from "../../shared/infrastructure/app-config.ts";
+import { loadAppConfig, readConfigGhHost } from "../../shared/infrastructure/app-config.ts";
 import { resolveDataDir } from "../../shared/infrastructure/data-dir.ts";
+import { GH_HOST_UNSET_HINT } from "../../shared/infrastructure/gh-host.ts";
 import type { Clock } from "../../shared/ports/clock.port.ts";
 import type { AppProbe } from "./app-probe.port.ts";
 import { bridgeToolsCmd } from "./domain/bridge-tools-cmd.ts";
@@ -78,16 +79,20 @@ export class InstallService {
     // 1. Kiểm trước, theo thứ tự bảng AC-6; dừng ở lỗi đầu tiên, chưa ghi gì.
     if (environment.platform !== "win32") return usage("unsupported_platform");
     if (!pnpmCommand(env["npm_execpath"])) return usage("not_via_pnpm");
-    const ghHost = env["GH_HOST"];
-    if (!ghHost || ghHost.trim() === "") return usage("gh_host_unset");
+    // 181: máy chủ lấy từ biến của phiên cài, không có thì từ `config.json` (khi đó service.json không ghi GH_HOST).
+    const envHost = env["GH_HOST"]?.trim() ? env["GH_HOST"] : undefined;
+    const hostUnset = (): ServiceResult => ({ lines: [formatServiceLine("FAIL", "install", "gh_host_unset"), `[service] ${GH_HOST_UNSET_HINT}`], exitCode: 2 });
 
     let dataDir: string;
     try {
       dataDir = resolveDataDir(env, environment.platform, environment.homedir);
     } catch {
-      return usage("config_invalid", "field=APP_DATA_DIR");
+      return envHost ? usage("config_invalid", "field=APP_DATA_DIR") : hostUnset();
     }
-    const loaded = loadAppConfig({ dataDir, readFile: (p) => files.readText(p), platform: environment.platform });
+    const readFile = (p: string) => files.readText(p);
+    const loaded = loadAppConfig({ dataDir, readFile, platform: environment.platform });
+    const configHasHost = loaded.ok ? loaded.config.ghHost !== undefined : readConfigGhHost(dataDir, readFile).kind !== "absent";
+    if (!envHost && !configHasHost) return hostUnset();
     if (!loaded.ok) return loaded.error.code === "config_missing" ? usage("config_missing") : usage("config_invalid", `field=${loaded.error.field}`);
 
     const dirCheck = validateInstallDir(request.dir ?? DEFAULT_INSTALL_DIR, environment.sourceDir, environment.platform);
@@ -154,7 +159,7 @@ export class InstallService {
             port,
             nodePath: environment.nodePath,
             taskName: TASK_NAME,
-            env: { GH_HOST: ghHost, ...(env["APP_DATA_DIR"] ? { APP_DATA_DIR: env["APP_DATA_DIR"] } : {}) },
+            env: { ...(envHost ? { GH_HOST: envHost } : {}), ...(env["APP_DATA_DIR"] ? { APP_DATA_DIR: env["APP_DATA_DIR"] } : {}) },
             installedAt: nowIso,
           }),
         );
