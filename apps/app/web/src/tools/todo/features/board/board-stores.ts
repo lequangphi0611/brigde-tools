@@ -35,7 +35,9 @@ export type ArrangeCommand =
   | (TaskPlacement & { readonly kind: "task"; readonly move: boolean })
   | (StickyPlacement & { readonly kind: "sticky" })
   | (TodayChoice & { readonly kind: "today-item" })
-  | (TodayPlacement & { readonly kind: "today-place" });
+  | (TodayPlacement & { readonly kind: "today-place" })
+  /** Mở sticky con (157): không vẽ trước, chỉ để các nút báo bận. */
+  | { readonly kind: "child"; readonly taskId: number };
 
 export interface ArrangeState {
   /** Lệnh sắp xếp hay chuyển đang gửi: mỗi lúc một lệnh, không có hàng lệnh. */

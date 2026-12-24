@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
-import { chooseForToday, deleteSticky, deleteTask, editSticky, moveTask, placeTodayItem, renameTask, reorderSticky, reorderTask, undoDelete } from "./board-writes.ts";
+import { chooseForToday, deleteSticky, deleteTask, editSticky, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, doneCount: 0, tasks });
@@ -625,5 +625,54 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
     await result;
     expect(dockStore.snapshot().boardError).toBe(error);
     expect(items()).toEqual(shown);
+  });
+});
+
+describe("openChild (157 AC-7, AC-15)", () => {
+  const childOfOne: StickyDto = { id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 2, doneCount: 0, tasks: [] };
+  const root = sticky(1, "s", [task(1, "A")]);
+
+  it("gửi, đọc lại bảng rồi mới trả sticky con; đang gửi thì lệnh thứ hai bị bỏ qua", async () => {
+    const { calls, cached } = setup(root);
+    const result = openChild(1, "A");
+    expect(await openChild(1, "A")).toBeNull();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/tasks/1/child", body: {} });
+    calls[0]!.answer(200, childOfOne);
+    await settle();
+    expect(cached()!.stickies).toHaveLength(1);
+    calls[1]!.answer(200, boardOf(root, childOfOne));
+    expect(await result).toBe(9);
+    expect(cached()!.stickies.map((s) => s.id)).toEqual([1, 9]);
+    expect(arrangeStore.get().pending).toBeNull();
+  });
+
+  it("mất câu trả lời mà đọc lại thấy sticky con là mở xong; không thấy thì báo lỗi", async () => {
+    const { calls } = setup(root);
+    const lost = openChild(1, "A");
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, boardOf(root, childOfOne));
+    expect(await lost).toBe(9);
+    expect(dockStore.snapshot().boardError).toBeNull();
+
+    const failed = openChild(1, "A");
+    calls[2]!.drop();
+    await settle();
+    calls[3]!.answer(200, boardOf(root));
+    expect(await failed).toBeNull();
+    expect(dockStore.snapshot().boardError).toBe("Chưa mở được sticky con cho “A”. Hãy thử lại.");
+  });
+
+  it.each([
+    [409, "task_done", "Việc này đã xong. Bỏ tick rồi mở sticky con."],
+    [404, "task_not_found", "Việc này không còn trên bảng."],
+    [500, "internal", "Chưa mở được sticky con cho “A”. Hãy thử lại."],
+  ])("%s %s", async (status, code, message) => {
+    const { calls } = setup(root);
+    const result = openChild(1, "A");
+    calls[0]!.answer(status, { error: code });
+    expect(await result).toBeNull();
+    expect(dockStore.snapshot().boardError).toBe(message);
   });
 });

@@ -59,14 +59,22 @@ export function ArrangeButtons({ arrange }: { readonly arrange: RowArrange }) {
   );
 }
 
-/** "Lên trước", "Xuống sau" của một sticky: một hàng riêng dưới các nút khác. */
-export function StickyArrangeButtons({ arrange }: { readonly arrange: Pick<RowArrange, "busy" | "up" | "down"> }) {
-  return (
-    <div className={styles.sticky}>
+/** "Mở sticky con" của một việc (157). */
+export interface RowOpener {
+  /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */
+  readonly busy: boolean;
+  readonly open: () => void;
+}
+
+/** "Lên trước", "Xuống sau" của một sticky: một hàng riêng dưới các nút khác; `inline` (sticky con) thì chung hàng. */
+export function StickyArrangeButtons({ arrange, inline = false }: { readonly arrange: Pick<RowArrange, "busy" | "up" | "down">; readonly inline?: boolean }) {
+  const buttons = (
+    <>
       <ArrangeButton testId="todo-sticky-up" label={todoCopy.stickyUp} busy={arrange.busy} act={arrange.up} />
       <ArrangeButton testId="todo-sticky-down" label={todoCopy.stickyDown} busy={arrange.busy} act={arrange.down} />
-    </div>
+    </>
   );
+  return inline ? buttons : <div className={styles.sticky}>{buttons}</div>;
 }
 
 /** Chọn sticky rồi mới bấm "Chuyển": phím mũi tên trên `<select>` đang đóng đổi giá trị ngay nên không chuyển lúc đổi lựa chọn. */

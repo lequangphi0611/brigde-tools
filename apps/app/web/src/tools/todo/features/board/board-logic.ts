@@ -306,10 +306,10 @@ export interface DoneSection {
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** `editing`: khoá các dòng đang sửa, không bao giờ bị gập (gỡ dòng là mất chữ đang gõ). */
-export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean, editing: ReadonlySet<string> = NONE): DoneSection {
+/** `keep`: khoá các dòng không bao giờ bị gập: đang sửa (gỡ dòng là mất chữ đang gõ), và việc gốc (157, "Từ: …" phải dẫn tới được). */
+export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean, keep: ReadonlySet<string> = NONE): DoneSection {
   const limit = expanded ? DONE_EXPANDED : DONE_COLLAPSED;
-  const rows = view.done.filter((row, index) => index < limit || editing.has(row.clientKey));
+  const rows = view.done.filter((row, index) => index < limit || keep.has(row.clientKey));
   return { rows, canToggle: view.doneCount > DONE_COLLAPSED, older: expanded ? Math.max(view.doneCount - rows.length, 0) : 0 };
 }
 

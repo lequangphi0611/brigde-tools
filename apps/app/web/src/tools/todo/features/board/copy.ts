@@ -109,6 +109,13 @@ export const todoCopy = {
   newDay: "Đã sang ngày mới. Hãy chọn lại.",
   todayFailed: "Chưa cập nhật được Hôm nay. Hãy thử lại.",
   todayLimit: "Hôm nay đã có 20 việc. Bỏ bớt rồi thêm.",
+  openChild: "Mở sticky con",
+  fromParent: (sticky: string): string => `Từ: ${sticky}`,
+  progress: (done: number, total: number): string => (total === 0 ? "Trống" : `${done}/${total}`),
+  goToChild: (name: string, done: number, total: number): string =>
+    total === 0 ? `Tới sticky con ${name}, chưa có việc nào` : `Tới sticky con ${name}, đã xong ${done} trên ${total} việc`,
+  openChildFailed: (title: string): string => `Chưa mở được sticky con cho “${title}”. Hãy thử lại.`,
+  openChildDone: "Việc này đã xong. Bỏ tick rồi mở sticky con.",
 } as const;
 
 /** Lý do ở dòng "Chưa lưu". */

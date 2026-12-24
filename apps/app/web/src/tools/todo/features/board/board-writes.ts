@@ -1,6 +1,6 @@
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
-import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type WriteResult } from "./api.ts";
-import { isPlaced, isStickyPlaced, withoutSticky, withoutTask, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
+import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type WriteResult } from "./api.ts";
+import { isPlaced, isStickyPlaced, withoutSticky, withoutTask, withSticky, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted } from "./dock-store.ts";
@@ -305,4 +305,35 @@ export function placeTodayItem({ day, taskId, beforeId }: TodayPlacement, announ
       todayRefused(code);
     },
   });
+}
+
+/**
+ * Mở sticky con (157). Không vẽ trước (chưa có id và chỗ đứng): gửi rồi đọc lại bảng. Trả id sticky con khi bảng đã có nó, để đưa con trỏ tới;
+ * `null` = không mở được (đã báo lý do), hoặc đang có lệnh khác. Mất câu trả lời mà đọc lại thấy sticky con thì là mở xong.
+ */
+export async function openChild(taskId: number, title: string): Promise<number | null> {
+  if (arrangeStore.get().pending !== null) return null;
+  const changed = session();
+  dockStore.clearError();
+  arrangeStore.set({ pending: { kind: "child", taskId }, announcement: "" });
+  const res = await putTaskChild(taskId);
+  if (changed()) return null;
+  const board = res.kind === "http" ? null : await reread();
+  if (changed()) return null;
+  let opened = res.kind === "ok" ? res.data.id : null;
+  if (board !== null) {
+    await patchCached(() => board);
+    opened ??= board.stickies.find((s) => s.parent?.id === taskId)?.id ?? null;
+  } else if (res.kind === "ok") await patchCached((old) => withSticky(old, res.data));
+  if (opened === null) {
+    const code = res.kind === "http" ? res.code : "";
+    if (code === "task_not_found") {
+      await taskGone(taskId);
+      tickQueue.forget(taskId);
+    } else dockStore.report(code === "task_done" ? todoCopy.openChildDone : todoCopy.openChildFailed(title));
+  }
+  if (changed()) return null;
+  arrangeStore.set(IDLE_ARRANGE);
+  if (board === null) reloadBoard();
+  return opened;
 }

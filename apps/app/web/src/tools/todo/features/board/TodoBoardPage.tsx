@@ -31,6 +31,8 @@ function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
       return withTodayChoice(board, command);
     case "today-place":
       return withPlacedToday(board, command);
+    case "child":
+      return board;
   }
 }
 
@@ -145,6 +147,8 @@ export function TodoBoardPage() {
                 key={sticky.id}
                 sticky={sticky}
                 others={shown.filter((s) => s.id !== sticky.id)}
+                childOf={tree.childOf}
+                onChildOpened={setFocusSticky}
                 order={order}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
