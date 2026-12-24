@@ -147,9 +147,15 @@ describe("slack-check nhập liệu (170 AC-4, AC-5, AC-7)", () => {
 
 describe("slack-check kiểm bảo mật (170 AC-3, AC-5, AC-8)", () => {
   it("scope thừa: STOP, in tên scope đã lọc, chỉ gọi auth.test", async () => {
-    const r = await run(MEASURE, { ws: workspace({ scopes: ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify", "\u001b[2Jx"] }) });
-    expect([r.code, lines(r.out)]).toEqual([3, ["slack-check STOP scope_extra scopes=identify,other"]]);
+    const r = await run(MEASURE, { ws: workspace({ scopes: ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify", "chat:write", "\u001b[2Jx"] }) });
+    expect([r.code, lines(r.out)]).toEqual([3, ["slack-check STOP scope_extra scopes=chat:write,other"]]);
     expect(r.fake.calls.map((c) => c.method)).toEqual(["auth.test"]);
+  });
+
+  it("scope nền identify do Slack tự thêm: SCOPES status=ok, đo tiếp (user đồng ý 2026-12-24)", async () => {
+    const r = await run(MEASURE, { ws: workspace({ scopes: ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify"] }) });
+    expect(r.code).toBe(0);
+    expect(lines(r.out)[0]).toBe("slack-check SCOPES status=ok");
   });
 
   it("không đọc được scope: STOP", async () => {
@@ -308,7 +314,7 @@ describe("slack-check không lộ dữ liệu (170 AC-13)", () => {
     const runs = await Promise.all([
       run(MEASURE),
       run(["--reach"], { isTTY: false }),
-      run(MEASURE, { ws: workspace({ scopes: [...workspace().scopes!, "identify"] }) }),
+      run(MEASURE, { ws: workspace({ scopes: [...workspace().scopes!, "chat:write"] }) }),
       run(MEASURE, { ws: workspace({ auth: { url: "https://markerdomain.enterprise.slack.com/", teamId: "TMARKERTEAM", userId: "UMARKERME", enterpriseId: "EMARKERORG", isEnterpriseInstall: true } }) }),
       run(["--from", "2026-11-03", "--to", "2026-11-09", "--channel", "CMARKERAAA1", "--channel", "CNOTMINE001"]),
       run(MEASURE, { prepare: (f) => f.failNext({ kind: "slack_error", code: "missing_scope" }) }),

@@ -38,7 +38,7 @@ Scenario: AC-3 Kiểm scope thật của token
   Given response của auth.test có header x-oauth-scopes
   When scope gồm đúng năm scope cho phép (channels:read, groups:read, channels:history, groups:history, users:read)
   Then dòng SCOPES status=ok
-  When có scope ngoài danh sách (vd identify, chat:write)
+  When có scope ngoài danh sách (vd chat:write), trừ scope nền được phép (identify, bổ sung 2026-12-24)
   Then dòng STOP scope_extra scopes=<tên các scope thừa>, exit 3, không gọi thêm method nào
   And tên scope chỉ in khi khớp [a-z0-9:._-] dài 1–40, ngoài ra in other
   When không có header scope
@@ -174,7 +174,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 - **D-2 Lệnh nằm trong tool:** `tools/slack-catchup/cli/slack-check/` (như `github-check` của translator), dựng gateway thật qua `buildRealSlackGateway()` của composition root.
 - **D-3 Đo Task Scheduler bằng `--reach`:** gọi `auth.test` không token, Slack trả `not_authed` là đủ chứng minh máy ra được Slack. Không cần đưa token vào task. Không gắn vào `pnpm diagnose` ở story này; hướng dẫn tool ghi đoạn PowerShell (`Register-ScheduledTask`) tạo task một lần, chuyển output ra file, rồi xoá task.
 - **D-4 Domain do người chạy gõ, so khớp đúng host:** người chạy gõ domain lúc chạy (không qua argv, không hiện chữ); host của `url` trong `auth.test` phải đúng bằng `<domain>.slack.com`, hoặc `<tên>.enterprise.slack.com` khi người chạy gõ đủ dạng đó (bổ sung 2026-12-24: user cho biết Slack của mình có chữ enterprise; vẫn so khớp đúng từng ký tự). Không in domain. Kết quả thật (url là domain workspace hay domain tổ chức) chính là điều cần đo; khớp sai thì báo `workspace_mismatch hostKind=…` để user biết gõ lại dạng nào.
-- **D-5 Scope thừa thì dừng:** gồm cả scope nền (vd `identify`) nếu Slack tự thêm. Tên scope được in để user báo lại; thêm vào danh sách cho phép chỉ khi user đồng ý (điểm dừng 1).
+- **D-5 Scope thừa thì dừng:** gồm cả scope nền nếu Slack tự thêm, trừ scope nền đã được user cho phép (bổ sung 2026-12-24: đo thật thấy Slack thêm `identify`; user đồng ý cho phép, `BACKGROUND_SLACK_USER_SCOPES`). Tên scope được in để user báo lại; thêm vào danh sách cho phép chỉ khi user đồng ý (điểm dừng 1).
 - **D-6 Không ghi file, không DB:** lệnh chỉ in. File chấm thử thuộc 172.
 - **D-8 Trần:** thân response 8 MiB; thời gian tổng `--max-minutes` (mặc định 15) vì Slack có thể xếp app vào mức 1 lần gọi/phút.
 - **D-9 Chép thay vì import:** tool không được import `cli/` gốc hay tool khác, nên `readLine` (từ `cli/litellm-check`) và phân loại lỗi mạng (từ worklog) được chép, có ghi chú nguồn.
@@ -207,6 +207,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 | 4 Implement | 2026-12-23 | Orchestrator tự làm theo `.claude/agents/implementer.md` (TDD), 6 commit `feat(catchup)`/`docs(170)` |
 | 5 Verify | 2026-12-23 | Phiên duet: `pnpm typecheck && pnpm test && pnpm e2e:lock:check` xanh (548 file, 7866 test); e2e để CI của PR #47 chạy |
 | Bổ sung | 2026-12-24 | User báo Slack có chữ enterprise, đồng ý sửa: domain nhận thêm dạng `<tên>.enterprise.slack.com` (giữ host đầy đủ, so khớp đúng); link tin gốc của 172 nhận host enterprise. Commit `fix(catchup): … (170)` |
+| Bổ sung | 2026-12-24 | Đo thật ở máy công ty: token từ manifest có thêm scope nền `identify` → `STOP scope_extra`. Tài liệu Slack (scope `identify`): scope legacy Slack thêm ngầm. User đồng ý cho phép; thêm `BACKGROUND_SLACK_USER_SCOPES`. Commit `fix(catchup): … (170)` |
 | 5b Dùng thử | 2026-12-23 | Bỏ qua: không có UI. Chạy thật `pnpm -s slack-check --reach` ở phiên cloud: không `NODE_USE_ENV_PROXY` → `reason=dns`; có → `reason=proxy` (proxy của phiên cloud chặn slack.com). Không có token Slack để đo chế độ đo |
 | 6 Review | 2026-12-23 | reviewer + advisor (review) trong một agent `general-purpose` đọc hai file agent: 1 must-fix (request bị cắt vì hết `--max-minutes` báo `unreachable timeout` thay vì `deadline`), 1 should-fix (test AC-11b chưa khoá `not_read`), 3 nit; đã sửa hết, thêm `notRead=` vào dòng PARTIAL. Advisor: [gợi ý] luật L19 bắt địa chỉ API theo chuỗi, lớp chặn thật là danh sách method (để lại); [story sau] cần đo mức giới hạn của `conversations.history/replies` cho app nội bộ mới ở máy thật (176 phải tính) |
 | 6b Có gì mới | 2026-12-23 | Không có note (lệnh chạy tay, người dùng chưa thấy gì trong app); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` |

@@ -12,7 +12,7 @@ Tool slack-catchup đọc tin Slack của người dùng để tạo memo. User 
 Nhiều lớp độc lập, một lớp hỏng thì các lớp còn lại vẫn chặn:
 
 1. **App Slack chỉ xin 5 user scope đọc** (manifest trong vision). Lớp do Slack chặn.
-2. **Kiểm scope thật của token** (`slackScopeCheck`, header `x-oauth-scopes` của `auth.test`): scope ngoài `ALLOWED_SLACK_USER_SCOPES` (kể cả scope nền Slack tự thêm) hoặc không đọc được header → từ chối. Nới danh sách là quyết định của user.
+2. **Kiểm scope thật của token** (`slackScopeCheck`, header `x-oauth-scopes` của `auth.test`): scope ngoài `ALLOWED_SLACK_USER_SCOPES` và ngoài `BACKGROUND_SLACK_USER_SCOPES` hoặc không đọc được header → từ chối. Nới danh sách là quyết định của user. Bổ sung 2026-12-24: đo thật cho thấy Slack tự thêm scope nền `identify` (tài liệu Slack: scope legacy thêm ngầm khi app chọn user scope, "View information about a user's identity"); user đồng ý cho phép, có hay vắng đều được.
 3. **Port `SlackGateway` chỉ có thao tác đọc** (`probe`, `authTest`, `listMyChannels`, `history`, `replies`); token đi theo từng lời gọi, adapter không giữ token.
 4. **Danh sách method cố định** `SLACK_READ_METHODS` (`auth.test`, `users.conversations`, `conversations.history`, `conversations.replies`, `users.info`, `chat.getPermalink`); lớp vận chuyển (`slack-web-api.ts`) ném lỗi trước khi gửi nếu method khác, kể cả khi ép kiểu.
 5. **Chỉ đọc channel đã chọn**: ID phải nằm trong `users.conversations` của chính token (`selectChannels`) trước mọi lần đọc tin.

@@ -11,7 +11,7 @@
 | Khái niệm | Code | Ghi chú |
 |---|---|---|
 | Method đọc Slack | `SLACK_READ_METHODS`, `isSlackReadMethod` | Danh sách cố định; lớp vận chuyển chặn method khác |
-| Scope cho phép | `ALLOWED_SLACK_USER_SCOPES`, `slackScopeCheck` | `ok` / `missing` / `extra` (từ chối) / `unreadable` (từ chối) |
+| Scope cho phép | `ALLOWED_SLACK_USER_SCOPES`, `BACKGROUND_SLACK_USER_SCOPES` (`identify`), `slackScopeCheck` | `ok` / `missing` / `extra` (từ chối) / `unreadable` (từ chối); scope nền được phép không tính thừa hay thiếu |
 | User token Slack | `SlackUserToken`, `parseSlackUserToken` | Kiểu có nhãn khai ở port; chỉ `xoxp-` |
 | Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Host phải đúng `<tên>.slack.com` hoặc `<tên>.enterprise.slack.com` (bổ sung 2026-12-24); lệch chỉ báo dạng host |
 | Chọn channel | `selectChannels`, `MAX_SELECTED_CHANNELS` (5) | ID phải có trong danh sách channel của token |

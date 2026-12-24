@@ -186,6 +186,12 @@ describe("lệnh chấm thử slack-memo-trial (172 AC-9, AC-10, AC-11)", () => 
     expect(r.fake.calls.map((c) => c.method)).toEqual(["auth.test"]);
   });
 
+  it("scope nền identify do Slack tự thêm: SCOPES status=ok, chạy tiếp (user đồng ý 2026-12-24)", async () => {
+    const r = await run({ ws: workspace({ scopes: ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify"] }) });
+    expect(r.lines[1]).toBe("slack-memo-trial SCOPES status=ok");
+    expect(r.lines.some((l) => l.includes("STOP"))).toBe(false);
+  });
+
   it("lỗi dừng của AI giữa chừng: channel sau không tóm, gộp không gọi AI, vẫn ghi file, PARTIAL exit 1", async () => {
     const r = await run({ steps: [{ fail: "gateway_changed" }] });
     expect(r.code).toBe(1);

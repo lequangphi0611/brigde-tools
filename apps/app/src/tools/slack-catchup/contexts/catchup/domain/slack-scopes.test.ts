@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLOWED_SLACK_USER_SCOPES, parseSlackScopeHeader, printableScope, slackScopeCheck } from "./slack-scopes.ts";
+import { ALLOWED_SLACK_USER_SCOPES, BACKGROUND_SLACK_USER_SCOPES, parseSlackScopeHeader, printableScope, slackScopeCheck } from "./slack-scopes.ts";
 
 describe("kiểm scope (170 AC-3)", () => {
   it("đúng năm scope chỉ đọc", () => {
@@ -7,8 +7,14 @@ describe("kiểm scope (170 AC-3)", () => {
     expect(slackScopeCheck([...ALLOWED_SLACK_USER_SCOPES].reverse())).toEqual({ kind: "ok" });
   });
 
-  it("scope thừa (kể cả scope nền) bị từ chối, liệt kê scope thừa", () => {
-    expect(slackScopeCheck([...ALLOWED_SLACK_USER_SCOPES, "identify", "chat:write", "identify"])).toEqual({ kind: "extra", extra: ["identify", "chat:write"] });
+  it("scope thừa bị từ chối, liệt kê scope thừa (scope nền được phép không tính)", () => {
+    expect(slackScopeCheck([...ALLOWED_SLACK_USER_SCOPES, "identify", "chat:write", "identify", "identity.basic"])).toEqual({ kind: "extra", extra: ["chat:write", "identity.basic"] });
+  });
+
+  it("scope nền identify do Slack tự thêm được phép, có hay vắng đều ok (user đồng ý 2026-12-24)", () => {
+    expect([...BACKGROUND_SLACK_USER_SCOPES]).toEqual(["identify"]);
+    expect(slackScopeCheck([...ALLOWED_SLACK_USER_SCOPES, "identify"])).toEqual({ kind: "ok" });
+    expect(slackScopeCheck(["channels:read", "identify"])).toEqual({ kind: "missing", missing: ["groups:read", "channels:history", "groups:history", "users:read"] });
   });
 
   it("thiếu scope: liệt kê scope thiếu", () => {

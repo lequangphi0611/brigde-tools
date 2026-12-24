@@ -1,8 +1,15 @@
 /**
- * Scope cho phép (170, ADR-0070): đúng năm user scope chỉ đọc của manifest trong vision. Token có scope ngoài danh sách bị từ chối,
- * kể cả scope nền Slack tự thêm (nới danh sách là quyết định bảo mật của user).
+ * Scope cho phép (170, ADR-0070): đúng năm user scope chỉ đọc của manifest trong vision. Token có scope ngoài danh sách và ngoài
+ * danh sách scope nền bị từ chối (nới danh sách là quyết định bảo mật của user).
  */
 export const ALLOWED_SLACK_USER_SCOPES = ["channels:read", "groups:read", "channels:history", "groups:history", "users:read"] as const;
+
+/**
+ * Scope nền được phép (user đồng ý 2026-12-24): Slack tự thêm vào user token khi app chọn user scope; có hay vắng đều được, không
+ * tính là thiếu. `identify`: "View information about a user's identity" (tài liệu Slack, scope legacy thêm ngầm). Thêm mục mới cần
+ * user đồng ý.
+ */
+export const BACKGROUND_SLACK_USER_SCOPES = ["identify"] as const;
 
 export type SlackScopeCheck =
   | { readonly kind: "ok" }
@@ -13,7 +20,7 @@ export type SlackScopeCheck =
 /** Tên scope đọc từ header của Slack, đã tách và bỏ trùng; `null` = không có header. */
 export function slackScopeCheck(granted: readonly string[] | null): SlackScopeCheck {
   if (granted === null) return { kind: "unreadable" };
-  const allowed = new Set<string>(ALLOWED_SLACK_USER_SCOPES);
+  const allowed = new Set<string>([...ALLOWED_SLACK_USER_SCOPES, ...BACKGROUND_SLACK_USER_SCOPES]);
   const have = [...new Set(granted)];
   const extra = have.filter((s) => !allowed.has(s));
   if (extra.length > 0) return { kind: "extra", extra };
