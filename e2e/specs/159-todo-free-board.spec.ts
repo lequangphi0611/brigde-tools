@@ -330,10 +330,11 @@ async function expectLayout(page: Page, layout: "grid" | "free") {
   await expect(board(page)).toHaveAttribute("data-layout", layout, T10);
   await expect(layoutToggle(page)).toHaveText(layout === "free" ? TO_GRID : TO_SAVED, T10);
 }
+/** Tab thứ hai cùng phiên, kênh đẩy đã nối (các tab của một trình duyệt dùng chung một kết nối). */
 async function secondTab(context: BrowserContext, harness: Harness, layout: "grid" | "free"): Promise<Page> {
   const second = await context.newPage();
   await openBoard(second, layout);
-  await expect.poll(async () => (await harness.pushConnections()).filter((c) => c.username === "fake-user").length, T10).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => (await harness.pushConnections()).filter((c) => c.username === "fake-user").length, T10).toBeGreaterThanOrEqual(1);
   return second;
 }
 async function openMenu(sticky: Locator) {
