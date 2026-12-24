@@ -59,6 +59,8 @@ Scenario: AC-5 Kiểm workspace của token theo domain được phép
   When host khác (kể cả gần giống như tencongty2.slack.com hay tencongty.slack.com.evil.io) hoặc không có url
   Then STOP workspace_mismatch hostKind=<slack|enterprise|other> (hoặc workspace_unreadable), exit 3, không đọc channel
   And hostKind chỉ nói host thuộc dạng <tên>.slack.com, <tên>.enterprise.slack.com hay dạng khác, không in tên
+  When người chạy bật --show-host và host lệch (bổ sung 2026-12-24)
+  Then trước dòng STOP có dòng HOST host=<host của auth.test> kèm câu nhắc không dán vào chat; không có cờ thì không in
 
 Scenario: AC-6 Kiểm đường mạng không cần token
   When chạy với --reach
@@ -208,6 +210,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 | 5 Verify | 2026-12-23 | Phiên duet: `pnpm typecheck && pnpm test && pnpm e2e:lock:check` xanh (548 file, 7866 test); e2e để CI của PR #47 chạy |
 | Bổ sung | 2026-12-24 | User báo Slack có chữ enterprise, đồng ý sửa: domain nhận thêm dạng `<tên>.enterprise.slack.com` (giữ host đầy đủ, so khớp đúng); link tin gốc của 172 nhận host enterprise. Commit `fix(catchup): … (170)` |
 | Bổ sung | 2026-12-24 | Đo thật ở máy công ty: token từ manifest có thêm scope nền `identify` → `STOP scope_extra`. Tài liệu Slack (scope `identify`): scope legacy Slack thêm ngầm. User đồng ý cho phép; thêm `BACKGROUND_SLACK_USER_SCOPES`. Commit `fix(catchup): … (170)` |
+| Bổ sung | 2026-12-24 | Đo thật: gõ địa chỉ trong link tin nhắn (cả dạng enterprise lẫn thường) vẫn `workspace_mismatch hostKind=slack`. User đồng ý thêm cờ `--show-host` (cả `slack-memo-trial`): chỉ khi người chạy bật và lệch workspace mới in `HOST host=…` kèm câu nhắc không dán vào chat. Commit `fix(catchup): … (170)` |
 | 5b Dùng thử | 2026-12-23 | Bỏ qua: không có UI. Chạy thật `pnpm -s slack-check --reach` ở phiên cloud: không `NODE_USE_ENV_PROXY` → `reason=dns`; có → `reason=proxy` (proxy của phiên cloud chặn slack.com). Không có token Slack để đo chế độ đo |
 | 6 Review | 2026-12-23 | reviewer + advisor (review) trong một agent `general-purpose` đọc hai file agent: 1 must-fix (request bị cắt vì hết `--max-minutes` báo `unreachable timeout` thay vì `deadline`), 1 should-fix (test AC-11b chưa khoá `not_read`), 3 nit; đã sửa hết, thêm `notRead=` vào dòng PARTIAL. Advisor: [gợi ý] luật L19 bắt địa chỉ API theo chuỗi, lớp chặn thật là danh sách method (để lại); [story sau] cần đo mức giới hạn của `conversations.history/replies` cho app nội bộ mới ở máy thật (176 phải tính) |
 | 6b Có gì mới | 2026-12-23 | Không có note (lệnh chạy tay, người dùng chưa thấy gì trong app); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` |

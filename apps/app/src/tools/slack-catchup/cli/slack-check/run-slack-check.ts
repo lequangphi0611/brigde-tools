@@ -2,7 +2,7 @@ import { selectChannels } from "../../contexts/catchup/domain/channel-selection.
 import { classifyHistory, countRepliesInRange } from "../../contexts/catchup/domain/channel-measure.ts";
 import { printableScope, slackScopeCheck } from "../../contexts/catchup/domain/slack-scopes.ts";
 import { parseSlackUserToken } from "../../contexts/catchup/domain/slack-user-token.ts";
-import { parseSlackAllowedDomain, slackWorkspaceMatch } from "../../contexts/catchup/domain/slack-workspace.ts";
+import { parseSlackAllowedDomain, slackHostForDisplay, slackWorkspaceMatch } from "../../contexts/catchup/domain/slack-workspace.ts";
 import type { VnDateWindow } from "../../contexts/catchup/domain/vn-date-window.ts";
 import { DEFAULT_PAGE_LIMIT, SlackChannelReader, SLACK_CALL_TIMEOUT_MS } from "../../contexts/catchup/application/slack-channel-reader.ts";
 import { SlackCallBudget, type ReadResult, type Wait } from "../../contexts/catchup/application/slack-retry.ts";
@@ -87,6 +87,10 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
     return 3;
   }
   if (ws.kind === "mismatch") {
+    if (args.showHost) {
+      const host = slackHostForDisplay(auth.value.url);
+      o.stdout.write(line("HOST", `host=${host ?? "unprintable"}`, "(chi de ban xem; dong nay co domain, khong dan vao chat)"));
+    }
     o.stdout.write(line("STOP workspace_mismatch", `hostKind=${ws.hostKind}`));
     return 3;
   }

@@ -187,6 +187,20 @@ describe("slack-check kiểm bảo mật (170 AC-3, AC-5, AC-8)", () => {
     expect(lines(short.out)[1]).toBe("slack-check STOP workspace_mismatch hostKind=enterprise");
   });
 
+  it("--show-host: lệch workspace thì in host Slack trả về cho người chạy xem; không cờ hay khớp thì không in (2026-12-24)", async () => {
+    const ws = workspace({ auth: { url: `https://${DOMAIN}-ws.slack.com/`, teamId: "TMARKERTEAM", userId: "UMARKERME", enterpriseId: null, isEnterpriseInstall: false } });
+    const shown = await run([...MEASURE, "--show-host"], { ws });
+    expect([shown.code, lines(shown.out).slice(1)]).toEqual([
+      3,
+      [`slack-check HOST host=${DOMAIN}-ws.slack.com (chi de ban xem; dong nay co domain, khong dan vao chat)`, "slack-check STOP workspace_mismatch hostKind=slack"],
+    ]);
+    const hidden = await run(MEASURE, { ws });
+    expect(hidden.out).not.toContain(DOMAIN);
+    const match = await run([...MEASURE, "--show-host"]);
+    expect(match.code).toBe(0);
+    expect(match.out).not.toContain("HOST");
+  });
+
   it("channel không có trong danh sách của token: STOP, không đọc tin", async () => {
     const r = await run(["--from", "2026-11-03", "--to", "2026-11-09", "--channel", "CMARKERAAA1", "--channel", "CNOTMINE001"]);
     expect([r.code, lines(r.out).at(-1)]).toEqual([3, "slack-check STOP channel_not_member index=2"]);

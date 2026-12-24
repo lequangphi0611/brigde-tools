@@ -13,6 +13,14 @@ describe("đối số slack-memo-trial (172 AC-9)", () => {
     expect([r.window.lookbackDays, r.maxThreads, r.maxMinutes]).toEqual([30, 200, 15]);
   });
 
+  it("--show-host chỉ đi với lần chạy; mặc định tắt (2026-12-24)", () => {
+    const on = parseTrialArgv([...BASE, "--show-host"]);
+    expect(on.kind === "run" && on.showHost).toBe(true);
+    const off = parseTrialArgv(BASE);
+    expect(off.kind === "run" && off.showHost).toBe(false);
+    expect(parseTrialArgv(["--delete", "--show-host"])).toEqual({ kind: "usage" });
+  });
+
   it("dấu vân gõ lại: bỏ khoảng trắng, chữ hoa thành chữ thường; sai dạng là usage", () => {
     const up = parseTrialArgv([...BASE.slice(0, 6), "--gateway", " A1B2C3D4 "]);
     expect(up.kind === "run" && up.gateway).toBe("a1b2c3d4");

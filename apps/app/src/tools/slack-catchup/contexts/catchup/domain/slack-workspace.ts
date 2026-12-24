@@ -38,3 +38,17 @@ export function slackWorkspaceMatch(url: string | null, domain: SlackAllowedDoma
   const hostKind: SlackHostKind = host.endsWith(".enterprise.slack.com") ? "enterprise" : host.endsWith(".slack.com") ? "slack" : "other";
   return { kind: "mismatch", hostKind };
 }
+
+/**
+ * Host trong `url` của `auth.test` để chính người chạy xem khi lệch workspace (cờ `--show-host`, user đồng ý 2026-12-24). Chỉ dùng khi
+ * người chạy tự bật cờ; mặc định không in domain. Chỉ trả host gồm chữ thường, số, dấu chấm, gạch nối (không ký tự điều khiển).
+ */
+export function slackHostForDisplay(url: string | null): string | null {
+  if (url === null) return null;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return /^[a-z0-9.-]{1,253}$/.test(host) ? host : null;
+  } catch {
+    return null;
+  }
+}

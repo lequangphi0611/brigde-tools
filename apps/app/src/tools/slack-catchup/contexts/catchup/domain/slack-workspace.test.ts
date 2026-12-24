@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSlackAllowedDomain, slackWorkspaceMatch, type SlackAllowedDomain } from "./slack-workspace.ts";
+import { parseSlackAllowedDomain, slackHostForDisplay, slackWorkspaceMatch, type SlackAllowedDomain } from "./slack-workspace.ts";
 
 describe("domain Slack được phép (170 AC-5)", () => {
   it("nhận tên, tên.slack.com hoặc tên.enterprise.slack.com, không phân biệt hoa thường; giữ host đầy đủ", () => {
@@ -41,5 +41,14 @@ describe("kiểm workspace của token (170 AC-5)", () => {
   it("không có url hoặc url hỏng thì không đọc được", () => {
     expect(slackWorkspaceMatch(null, domain)).toEqual({ kind: "unreadable" });
     expect(slackWorkspaceMatch("không phải url", domain)).toEqual({ kind: "unreadable" });
+  });
+});
+
+describe("host để người chạy tự xem (--show-host, 2026-12-24)", () => {
+  it("chỉ host, chữ thường; url hỏng hay ký tự lạ thì null", () => {
+    expect(slackHostForDisplay("https://Acme-WS.slack.com/")).toBe("acme-ws.slack.com");
+    expect(slackHostForDisplay(null)).toBeNull();
+    expect(slackHostForDisplay("không phải url")).toBeNull();
+    expect(slackHostForDisplay("https://xn--bcher-kva.example/")).toBe("xn--bcher-kva.example");
   });
 });

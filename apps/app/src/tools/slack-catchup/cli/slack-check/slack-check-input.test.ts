@@ -19,6 +19,15 @@ describe("đọc tham số slack-check (170 AC-7, AC-9)", () => {
     expect(r.maxMinutes).toBe(15);
   });
 
+  it("--show-host chỉ đi với chế độ đo", () => {
+    const r = parseSlackCheckArgv(["--show-host", "--from", "2026-11-03", "--to", "2026-11-09", "--channel", "C01AAAAAAA"]);
+    expect(r.kind === "measure" && r.showHost).toBe(true);
+    const plain = parseSlackCheckArgv(["--from", "2026-11-03", "--to", "2026-11-09", "--channel", "C01AAAAAAA"]);
+    expect(plain.kind === "measure" && plain.showHost).toBe(false);
+    expect(parseSlackCheckArgv(["--reach", "--show-host"])).toEqual({ kind: "usage" });
+    expect(parseSlackCheckArgv(["--show-host", "--show-host", "--from", "2026-11-03", "--to", "2026-11-09", "--channel", "C01AAAAAAA"])).toEqual({ kind: "usage" });
+  });
+
   it("sai cách dùng", () => {
     const base = ["--from", "2026-11-03", "--to", "2026-11-09"];
     const bad: string[][] = [

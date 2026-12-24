@@ -12,6 +12,7 @@ export const USAGE = `Cách dùng:
   --lookback <n>  số ngày đọc lùi trước --from để tìm thread cũ có trả lời mới (mặc định 30)
   --max-threads   số thread đọc trả lời tối đa mỗi channel (mặc định 200)
   --max-minutes   trần thời gian cả lệnh (mặc định 15)
+  --show-host     khi lệch workspace, in thêm địa chỉ Slack trả về cho token để bạn tự xem (dòng đó có domain: không dán vào chat)
   Lệnh hỏi domain Slack được phép và user token (xoxp-…) từ bàn phím; cả hai không hiện chữ.
 `;
 
@@ -25,6 +26,8 @@ export type SlackCheckArgs =
       readonly window: VnDateWindow;
       readonly maxThreads: number;
       readonly maxMinutes: number;
+      /** `--show-host`: in host của `auth.test` khi lệch workspace (chỉ cho người chạy xem). */
+      readonly showHost: boolean;
     };
 
 function intIn(v: string, min: number, max: number): number | undefined {
@@ -34,7 +37,11 @@ function intIn(v: string, min: number, max: number): number | undefined {
 }
 
 export function parseSlackCheckArgv(argv: readonly string[]): SlackCheckArgs {
-  const args = argv.filter((a) => a !== "--");
+  const all = argv.filter((a) => a !== "--");
+  const showHost = all.includes("--show-host");
+  if (all.filter((a) => a === "--show-host").length > 1) return { kind: "usage" };
+  const args = all.filter((a) => a !== "--show-host");
+  if (showHost && (args.length === 1 && (args[0] === "--reach" || args[0] === "--help" || args[0] === "-h"))) return { kind: "usage" };
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return { kind: "help" };
   if (args.length === 1 && args[0] === "--reach") return { kind: "reach" };
   const channels: string[] = [];
@@ -75,7 +82,7 @@ export function parseSlackCheckArgv(argv: readonly string[]): SlackCheckArgs {
   if (from === undefined || to === undefined || channels.length === 0 || channels.length > MAX_SELECTED_CHANNELS) return { kind: "usage" };
   const w = vnDateWindow(from, to, lookback);
   if (!w.ok) return { kind: "usage" };
-  return { kind: "measure", channels, window: w.window, maxThreads, maxMinutes };
+  return { kind: "measure", channels, window: w.window, maxThreads, maxMinutes, showHost };
 }
 
 export interface TtyInput {

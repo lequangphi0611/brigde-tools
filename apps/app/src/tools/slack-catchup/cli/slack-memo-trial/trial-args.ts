@@ -19,6 +19,7 @@ export const TRIAL_USAGE = `Cách dùng:
   --lookback <n>   số ngày đọc lùi trước --from để bắt thread cũ có trả lời mới (mặc định 30)
   --max-threads    số thread đọc trả lời tối đa mỗi channel (mặc định 200)
   --max-minutes    trần thời gian phần đọc Slack (mặc định 15); mỗi lần gọi AI có hạn riêng 180 giây
+  --show-host      khi lệch workspace, in thêm địa chỉ Slack trả về cho token để bạn tự xem (dòng đó có domain: không dán vào chat)
   --delete         xoá cả thư mục <dataDir>/catchup-trial/
   Lệnh hỏi domain Slack được phép và user token (xoxp-…) từ bàn phím; cả hai không hiện chữ. Key AI lấy từ Kho bí mật AI (key của app).
 `;
@@ -35,6 +36,8 @@ export type TrialArgs =
       readonly callNames: readonly string[];
       readonly maxThreads: number;
       readonly maxMinutes: number;
+      /** `--show-host`: in host của `auth.test` khi lệch workspace (chỉ cho người chạy xem). */
+      readonly showHost: boolean;
     };
 
 function intIn(v: string, min: number, max: number): number | undefined {
@@ -44,7 +47,11 @@ function intIn(v: string, min: number, max: number): number | undefined {
 }
 
 export function parseTrialArgv(argv: readonly string[]): TrialArgs {
-  const args = argv.filter((a) => a !== "--");
+  const all = argv.filter((a) => a !== "--");
+  const showHost = all.includes("--show-host");
+  if (all.filter((a) => a === "--show-host").length > 1) return { kind: "usage" };
+  const args = all.filter((a) => a !== "--show-host");
+  if (showHost && args.length === 1 && (args[0] === "--delete" || args[0] === "--help" || args[0] === "-h")) return { kind: "usage" };
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return { kind: "help" };
   if (args.length === 1 && args[0] === "--delete") return { kind: "delete" };
   const channels: string[] = [];
@@ -96,5 +103,5 @@ export function parseTrialArgv(argv: readonly string[]): TrialArgs {
   if (from === undefined || to === undefined || gateway === undefined || channels.length === 0 || channels.length > MAX_SELECTED_CHANNELS) return { kind: "usage" };
   const w = vnDateWindow(from, to, lookback);
   if (!w.ok) return { kind: "usage" };
-  return { kind: "run", channels, window: w.window, gateway, callNames, maxThreads, maxMinutes };
+  return { kind: "run", channels, window: w.window, gateway, callNames, maxThreads, maxMinutes, showHost };
 }

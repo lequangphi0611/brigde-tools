@@ -37,6 +37,7 @@ pnpm -s slack-check --from 2026-11-03 --to 2026-11-09 --channel C0123ABCD --chan
 - `--reach`: gọi `auth.test` không token, Slack trả lời là máy gọi ra được. Không cần bàn phím nên chạy được trong Task Scheduler.
 - Chế độ đo hỏi domain Slack được phép (vd `tencongty`, hoặc gõ đủ `tencongty.enterprise.slack.com` nếu địa chỉ workspace có chữ enterprise) rồi user token `xoxp-…`; cả hai không hiện chữ, không vào lịch sử shell. Token không bao giờ dán vào chat, issue hay file.
 - `--channel`: 1–5 channel ID (mở channel trên Slack, mục About, cuối hộp). Mặc định `--lookback 30`, `--max-threads 200`, `--max-minutes 15`.
+- `--show-host` (user đồng ý 2026-12-24): khi lệnh báo `workspace_mismatch`, in thêm dòng `HOST host=<địa chỉ Slack trả về cho token>` để bạn tự xem rồi gõ lại đúng. Dòng này có domain: không dán vào chat. Không có cờ thì không in domain.
 - Exit: 0 xong, 1 lỗi hoặc một phần (`PARTIAL`), 2 sai cách dùng hoặc đầu vào, 3 dừng vì kiểm bảo mật (`STOP`), 130 Ctrl+C.
 
 | Dòng | Ý nghĩa |
@@ -76,6 +77,7 @@ pnpm -s slack-memo-trial --delete
 - `--gateway`: dấu vân gateway AI (8 hex) ở trang Cài đặt AI hoặc dòng của `pnpm -s ai-check`; chỉ đưa khi đã kiểm gateway đó được nhận nội dung Slack. Lệch hay sai dạng thì lệnh dừng **trước** khi hỏi token.
 - `--call-name`: cách người khác gọi bạn trong tin (tối đa 5); tên Slack của bạn tự thêm. Dùng cho AI và cho danh sách tin nhắc tên.
 - Hỏi domain và token như `slack-check`; `--lookback`, `--max-threads`, `--max-minutes` như `slack-check` (`--max-minutes` chỉ tính phần đọc Slack; mỗi lần gọi AI có hạn 180 giây).
+- `--show-host`: như `slack-check`.
 - Exit: 0 xong, 1 lỗi hoặc một phần (`PARTIAL`), 2 sai cách dùng hoặc đầu vào, 3 dừng vì kiểm bảo mật (`STOP`: scope, workspace, channel, khoá gateway), 130 Ctrl+C (không ghi file).
 
 | Dòng | Ý nghĩa |

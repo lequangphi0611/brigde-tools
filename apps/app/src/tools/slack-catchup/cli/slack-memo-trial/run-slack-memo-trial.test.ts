@@ -192,6 +192,18 @@ describe("lệnh chấm thử slack-memo-trial (172 AC-9, AC-10, AC-11)", () => 
     expect(r.lines.some((l) => l.includes("STOP"))).toBe(false);
   });
 
+  it("--show-host: lệch workspace thì in host cho người chạy xem, rồi STOP; không cờ thì không in (2026-12-24)", async () => {
+    const ws = workspace({ auth: { url: `https://${DOMAIN}-ws.slack.com/`, teamId: "TMARKERTEAM", userId: "UMARKERME", enterpriseId: null, isEnterpriseInstall: false } });
+    const shown = await run({ ws, argv: [...ARGS, "--show-host"] });
+    expect(shown.code).toBe(3);
+    expect(shown.lines.slice(-2)).toEqual([
+      `slack-memo-trial HOST host=${DOMAIN}-ws.slack.com (chi de ban xem; dong nay co domain, khong dan vao chat)`,
+      "slack-memo-trial STOP workspace_mismatch hostKind=slack",
+    ]);
+    const hidden = await run({ ws });
+    expect(hidden.out).not.toContain(DOMAIN);
+  });
+
   it("lỗi dừng của AI giữa chừng: channel sau không tóm, gộp không gọi AI, vẫn ghi file, PARTIAL exit 1", async () => {
     const r = await run({ steps: [{ fail: "gateway_changed" }] });
     expect(r.code).toBe(1);

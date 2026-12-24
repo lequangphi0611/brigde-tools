@@ -13,7 +13,7 @@ import { selectChannels } from "../../contexts/catchup/domain/channel-selection.
 import { transcriptMessages } from "../../contexts/catchup/domain/channel-transcript.ts";
 import { printableScope, slackScopeCheck } from "../../contexts/catchup/domain/slack-scopes.ts";
 import { parseSlackUserToken } from "../../contexts/catchup/domain/slack-user-token.ts";
-import { parseSlackAllowedDomain, slackWorkspaceMatch } from "../../contexts/catchup/domain/slack-workspace.ts";
+import { parseSlackAllowedDomain, slackHostForDisplay, slackWorkspaceMatch } from "../../contexts/catchup/domain/slack-workspace.ts";
 import { parseCatchupReader, periodOf } from "../../contexts/catchup/domain/summary-prompt.ts";
 import { listChannels } from "../slack-check/run-slack-check.ts";
 import { readHiddenLine, type Sink, type TtyInput } from "../slack-check/slack-check-input.ts";
@@ -178,6 +178,10 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
     return 3;
   }
   if (ws.kind === "mismatch") {
+    if (args.showHost) {
+      const host = slackHostForDisplay(auth.value.url);
+      o.stdout.write(line("HOST", `host=${host ?? "unprintable"}`, "(chi de ban xem; dong nay co domain, khong dan vao chat)"));
+    }
     o.stdout.write(line("STOP workspace_mismatch", `hostKind=${ws.hostKind}`));
     return 3;
   }
