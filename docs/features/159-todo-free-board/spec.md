@@ -356,7 +356,7 @@ Canvas đã duyệt (2026-12-24, riêng tư): https://claude.ai/artifact/NyckB9q
 | Khay, bảng đổi ở tab khác | "Bảng vừa đổi ở nơi khác. Hãy thử lại." (câu sẵn có) |
 | Khay, kéo thay cách xếp cũ | "Đã xếp lại từ lưới.", nút "Lấy lại cách xếp cũ" |
 | aria-live, lấy lại xong | "Đã lấy lại cách xếp cũ." |
-| Khay, lấy lại lỗi (**chữ đề xuất, chưa có trong bản duyệt**) | "Chưa lấy lại được cách xếp cũ. Hãy thử lại." |
+| Khay, lấy lại lỗi | "Chưa lấy lại được cách xếp cũ. Hãy thử lại." |
 
 `data-testid` mới: `todo-board-scroll` (vùng cuộn ngang), `todo-board` (kèm `data-layout="grid|free"`), `todo-layout-toggle`, `todo-sticky-move-group`, `todo-sticky-move-left`, `todo-sticky-move-right`, `todo-sticky-move-up`, `todo-sticky-move-down`, `todo-layout-replaced` (câu ở khay), `todo-layout-restore`. Thuộc tính `data-dragging` trên `todo-sticky`. Đã tìm trong code và e2e: không testid nào trùng; `data-layout` có ở hai chỗ khác ngoài Todo, nên luôn tìm qua `todo-board`.
 
@@ -439,3 +439,4 @@ Mỗi bước một commit, theo TDD.
 | 1d Cập nhật AC | 2026-12-24 | 12 AC, không còn câu hỏi mở, ADR-0064 Accepted. Mốc 48px chỉ đúng với dải tên một dòng nên AC-6, AC-7 theo chiều cao dải thật. Orchestrator nhận, báo user ở GATE 3: câu "Chưa lấy lại được cách xếp cũ. Hãy thử lại."; form thêm sticky đứng gần góc trên trái phần đang nhìn và được đè (khác khung form trong canvas) |
 | 1d, user xác nhận | 2026-12-24 | User: "Đồng ý, form thêm sticky được che sticky khác". AC-6 giữ nguyên; khung form trong canvas không còn là chuẩn cho chỗ đứng của form |
 | 3 E2e nháp | 2026-12-24 | 53 test, orchestrator tự chạy: 53 đỏ vì thiếu route `layout` (40) và thiếu `todo-board` (13); phần sau cổng đầu chưa chạy lần nào. Đã commit, **chưa khoá. Chờ user (GATE 3):** duyệt danh sách test, câu "Chưa lấy lại được cách xếp cũ. Hãy thử lại.", và quyền sửa lỗi kỹ thuật của riêng file 159 rồi khoá lại như 157, 158 |
+| GATE 3 | 2026-12-24 | User: "Đồng ý cả ba, khoá e2e rồi code đi". Khoá 53 e2e; duyệt câu "Chưa lấy lại được cách xếp cũ. Hãy thử lại."; được sửa lỗi kỹ thuật của riêng file 159 rồi khoá lại, báo từng chỗ |
