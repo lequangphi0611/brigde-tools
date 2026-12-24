@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { dataDirSource, resolveDataDir, type DataDirSource } from "./shared/infrastructure/data-dir.ts";
-import { loadAppConfig, type AppConfig, type AppConfigError } from "./shared/infrastructure/app-config.ts";
+import { loadAppConfig, readConfigGhHost, type AppConfig, type AppConfigError } from "./shared/infrastructure/app-config.ts";
+import { GH_HOST_UNSET_HINT, resolveGhHost, type ResolvedGhHost } from "./shared/infrastructure/gh-host.ts";
 import { acquireInstanceLock, type InstanceLockResult } from "./shared/infrastructure/instance-lock.ts";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
@@ -19,7 +20,7 @@ export type StartupError =
 export function formatStartupError(error: StartupError): string[] {
   switch (error.code) {
     case "gh_host_unset":
-      return ["[startup] FAIL gh_host_unset"];
+      return ["[startup] FAIL gh_host_unset", `[startup] ${GH_HOST_UNSET_HINT}`];
     case "data_dir_invalid":
       return [`[startup] FAIL data_dir_invalid data=${error.data}`];
     case "config_missing":
@@ -54,25 +55,29 @@ export interface StartupOptions {
 export type HeldInstanceLock = Extract<InstanceLockResult, { ok: true }>;
 
 export type StartupResult =
-  | { readonly ok: true; readonly dataDir: string; readonly config: AppConfig; readonly storage: Database; readonly instanceLock: HeldInstanceLock }
+  | { readonly ok: true; readonly dataDir: string; readonly config: AppConfig; readonly storage: Database; readonly instanceLock: HeldInstanceLock; readonly ghHost: ResolvedGhHost }
   | { readonly ok: false; readonly lines: string[]; readonly exitCode: 1 | 2 };
 
-/** Chuỗi kiểm khởi động nhánh thật (005c): GH_HOST → dataDir → config → khoá một instance (007a) → storage; dừng ở lỗi đầu tiên. */
+/** Chuỗi kiểm khởi động nhánh thật (005c): dataDir → config (kèm máy chủ GitHub, 181) → khoá một instance (007a) → storage; dừng ở lỗi đầu tiên. Không có `GH_HOST` mà config không cho máy chủ thì lỗi là `gh_host_unset`. */
 export function startup(options: StartupOptions): StartupResult {
   const { env, platform, homedir } = options;
   const userError = (error: StartupError): StartupResult => ({ ok: false, lines: formatStartupError(error), exitCode: 2 });
 
-  if (!env["GH_HOST"]) return userError({ code: "gh_host_unset" });
+  const envHost = env["GH_HOST"];
+  const hostUnset = (): StartupResult => userError({ code: "gh_host_unset" });
 
   let dataDir: string;
   try {
     dataDir = resolveDataDir(env, platform, homedir);
   } catch {
-    return userError({ code: "data_dir_invalid", data: dataDirSource(env, platform) });
+    return envHost ? userError({ code: "data_dir_invalid", data: dataDirSource(env, platform) }) : hostUnset();
   }
 
-  const loaded = loadAppConfig({ dataDir, readFile: options.readFile ?? ((p) => readFileSync(p, "utf8")) });
-  if (!loaded.ok) return userError(loaded.error);
+  const readFile = options.readFile ?? ((p: string) => readFileSync(p, "utf8"));
+  const loaded = loadAppConfig({ dataDir, readFile });
+  if (!loaded.ok) return !envHost && readConfigGhHost(dataDir, readFile).kind === "absent" ? hostUnset() : userError(loaded.error);
+  const ghHost = resolveGhHost(envHost, loaded.config.ghHost);
+  if (!ghHost) return hostUnset();
 
   const lock = (options.acquireLock ?? acquireInstanceLock)(dataDir, options.clock ?? systemClock);
   if (!lock.ok) {
@@ -83,7 +88,7 @@ export function startup(options: StartupOptions): StartupResult {
   const dbPath = path.join(dataDir, "app.db");
   try {
     const storage = (options.openStorage ?? openAppStorage)({ path: dbPath });
-    return { ok: true, dataDir, config: loaded.config, storage, instanceLock: lock };
+    return { ok: true, dataDir, config: loaded.config, storage, instanceLock: lock, ghHost };
   } catch (e) {
     lock.release();
     if (e instanceof StorageError) return { ok: false, lines: formatStorageError(e, dbPath), exitCode: 1 };

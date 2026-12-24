@@ -29,7 +29,7 @@ function setup(mode: string | undefined, started?: StartupResult, buildInfo: Bui
   return { result, created, out, written, built };
 }
 
-const okStart = { ok: true, dataDir: "/data", config: {}, storage: {}, instanceLock: { release() {} } } as unknown as StartupResult;
+const okStart = { ok: true, dataDir: "/data", config: {}, storage: {}, instanceLock: { release() {} }, ghHost: { host: "ghes.example", source: "env", mismatch: false } } as unknown as StartupResult;
 
 describe("wireMain [auth] STATE (029 AC-17)", () => {
   it("có tài khoản in ready accounts=<n>; fake không in", () => {
@@ -103,8 +103,8 @@ describe("wireMain (009 AC-25…AC-29)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     result.log("[poll] hi");
-    expect(out).toEqual(["[startup] version=dev commit=none", STATE_LINE, "[poll] hi"]);
-    expect(written).toEqual(["[startup] version=dev commit=none", STATE_LINE, "[poll] hi"]);
+    expect(out).toEqual(["[startup] version=dev commit=none", "[startup] gh_host=env", STATE_LINE, "[poll] hi"]);
+    expect(written).toEqual(["[startup] version=dev commit=none", "[startup] gh_host=env", STATE_LINE, "[poll] hi"]);
     expect((built[0]?.real as { logFile: string }).logFile).toBe("/data/logs/app.log");
     expect(result.lifecycleDeps.checkEnvironment).toBe(checkEnvironment);
     expect(result.lifecycleDeps.instanceLock).toBeDefined();
@@ -122,7 +122,7 @@ describe("wireMain (009 AC-25…AC-29)", () => {
 
   it("013a: StorageError khi lắp nhánh thật (đồng bộ project) → dòng [storage] FAIL, đóng DB, nhả khoá, exit 1", () => {
     const calls: string[] = [];
-    const started = { ok: true, dataDir: "/data", config: {}, storage: { close: () => void calls.push("close") }, instanceLock: { release: () => void calls.push("release") } } as unknown as StartupResult;
+    const started = { ok: true, dataDir: "/data", config: {}, ghHost: { host: "ghes.example", source: "env", mismatch: false }, storage: { close: () => void calls.push("close") }, instanceLock: { release: () => void calls.push("release") } } as unknown as StartupResult;
     const result = wireMain({
       mode: undefined,
       port: 4317,
@@ -141,7 +141,7 @@ describe("wireMain (009 AC-25…AC-29)", () => {
 
   it("013a: lỗi không phải StorageError được ném tiếp (sau khi nhả tài nguyên)", () => {
     const calls: string[] = [];
-    const started = { ok: true, dataDir: "/data", config: {}, storage: { close: () => void calls.push("close") }, instanceLock: { release: () => void calls.push("release") } } as unknown as StartupResult;
+    const started = { ok: true, dataDir: "/data", config: {}, ghHost: { host: "ghes.example", source: "env", mismatch: false }, storage: { close: () => void calls.push("close") }, instanceLock: { release: () => void calls.push("release") } } as unknown as StartupResult;
     expect(() =>
       wireMain({ mode: undefined, port: 1, startup: () => started, createFileLog: (o) => ({ filePath: o.dir, write: () => {} }), clock, buildInfo: { version: "dev", commit: null }, out: () => {}, buildDeps: (() => { throw new Error("boom"); }) as never }),
     ).toThrow("boom");
@@ -164,14 +164,14 @@ describe("wireMain dòng phiên bản (020a AC-2)", () => {
       out: (l) => void out.push(l),
       buildDeps: (() => (order.push("build"), fakeDeps())) as never,
     });
-    expect(out).toEqual(["[startup] version=20261203-101500 commit=abc1234", STATE_LINE]);
+    expect(out).toEqual(["[startup] version=20261203-101500 commit=abc1234", "[startup] gh_host=env", STATE_LINE]);
     expect(written).toEqual(out);
-    expect(order).toEqual(["open-log", "write", "build", "write"]); // dòng version, dựng deps, rồi dòng [auth] STATE
+    expect(order).toEqual(["open-log", "write", "write", "build", "write"]); // version, gh_host (181), rồi build
   });
 
   it("commit null → none", () => {
     const { out } = setup(undefined, okStart, { version: "20261203-101500", commit: null });
-    expect(out).toEqual(["[startup] version=20261203-101500 commit=none", STATE_LINE]);
+    expect(out).toEqual(["[startup] version=20261203-101500 commit=none", "[startup] gh_host=env", STATE_LINE]);
   });
 
   it("startup FAIL: không in dòng version, không mở file log", () => {
@@ -184,5 +184,24 @@ describe("wireMain dòng phiên bản (020a AC-2)", () => {
   it("fake: không in dòng version", () => {
     const { out } = setup("fake");
     expect(out).toEqual([]);
+  });
+});
+
+describe("wireMain máy chủ GitHub (181 AC-1, AC-2)", () => {
+  const wire = (ghHost: { host: string; source: "env" | "config"; mismatch: boolean }) =>
+    setup(undefined, { ...okStart, ghHost } as StartupResult);
+
+  it("nguồn config: một dòng gh_host=config, không in tên máy chủ; giao máy chủ cho buildDeps", () => {
+    const { out, built } = wire({ host: "secret.example", source: "config", mismatch: false });
+    expect(out).toContain("[startup] gh_host=config");
+    expect(out.join("\n")).not.toContain("secret.example");
+    expect(built[0]!.real).toMatchObject({ ghHost: "secret.example" });
+  });
+
+  it("biến khác config: thêm WARN gh_host_mismatch, không in giá trị", () => {
+    const { out } = wire({ host: "secret.example", source: "env", mismatch: true });
+    expect(out).toContain("[startup] gh_host=env");
+    expect(out).toContain("[startup] WARN gh_host_mismatch");
+    expect(out.join("\n")).not.toContain("secret.example");
   });
 });

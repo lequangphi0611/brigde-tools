@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatStartupError, formatStorageError, startup } from "./startup.ts";
+import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
+import { GH_HOST_UNSET_HINT } from "./shared/infrastructure/gh-host.ts";
 import { StorageError, type StorageErrorReason } from "./shared/infrastructure/sqlite/storage-error.ts";
 import type { Database } from "./shared/infrastructure/sqlite/open-database.ts";
 
@@ -9,14 +11,15 @@ const base = { platform: "linux", homedir: "/home/u", acquireLock: () => okLock 
 const enoent = () => {
   throw Object.assign(new Error("x"), { code: "ENOENT" });
 };
-const fakeDb = {} as Database;
+const fakeDb: Database = openAppStorage({ path: ":memory:" });
+const UNSET_LINES = ["[startup] FAIL gh_host_unset", `[startup] ${GH_HOST_UNSET_HINT}`];
 
 describe("startup nhánh thật (AC-2)", () => {
   it("GH_HOST chưa đặt hoặc rỗng: gh_host_unset, exit 2, không mở DB", () => {
     for (const GH_HOST of [undefined, ""]) {
       let opened = false;
       const r = startup({ ...base, env: { GH_HOST, APP_DATA_DIR: "/d" }, readFile: () => validConfig, openStorage: () => ((opened = true), fakeDb) });
-      expect(r).toEqual({ ok: false, lines: ["[startup] FAIL gh_host_unset"], exitCode: 2 });
+      expect(r).toEqual({ ok: false, lines: UNSET_LINES, exitCode: 2 });
       expect(opened).toBe(false);
     }
   });
@@ -85,6 +88,41 @@ describe("startup nhánh thật (AC-2)", () => {
     expect(r.ok).toBe(true);
     expect(r.ok && r.config.projects).toEqual([]);
     expect(seen).toBe("/d/app.db");
+  });
+});
+
+describe("máy chủ GitHub từ config.json (181)", () => {
+  const run = (GH_HOST: string | undefined, content: string | null, extra: Record<string, string> = {}) =>
+    startup({ ...base, env: { GH_HOST, APP_DATA_DIR: "/d", ...extra }, readFile: content === null ? enoent : () => content, openStorage: () => openAppStorage({ path: ":memory:" }) });
+
+  it("AC-1: không có biến: lấy ghHost, nguồn config", () => {
+    const r = run(undefined, '{"ghHost":" ghes.example "}');
+    expect(r.ok && r.ghHost).toEqual({ host: "ghes.example", source: "config", mismatch: false });
+  });
+
+  it("AC-2: biến thắng; khác giá trị thì mismatch", () => {
+    for (const [env, content, mismatch] of [["a.example", "{}", false], ["A.Example", '{"ghHost":"a.example"}', false], ["a.example", '{"ghHost":"b.example"}', true]] as const) {
+      const r = run(env, content);
+      expect(r.ok && r.ghHost).toEqual({ host: env, source: "env", mismatch });
+    }
+  });
+
+  it("AC-3: không biến và config thiếu, hỏng hoặc không có khoá: vẫn gh_host_unset", () => {
+    for (const content of [null, "{nope", "{}", '{"pollIntervalMin":0}']) {
+      expect(run(undefined, content)).toEqual({ ok: false, lines: UNSET_LINES, exitCode: 2 });
+    }
+    expect(run(undefined, "{}", { APP_DATA_DIR: "rel" })).toEqual({ ok: false, lines: UNSET_LINES, exitCode: 2 });
+  });
+
+  it("AC-3: có ghHost mà khoá khác sai: báo khoá sai", () => {
+    expect(run(undefined, '{"ghHost":"a.example","pollIntervalMin":0}')).toEqual({ ok: false, lines: ["[startup] FAIL config_invalid field=pollIntervalMin"], exitCode: 2 });
+  });
+
+  it("AC-4: ghHost sai: config_invalid field=ghHost kể cả khi có biến; giá trị biến không bị kiểm", () => {
+    for (const env of [undefined, "a.example"]) {
+      expect(run(env, '{"ghHost":"https://secret.example"}')).toEqual({ ok: false, lines: ["[startup] FAIL config_invalid field=ghHost"], exitCode: 2 });
+    }
+    expect(run("https://odd/", "{}").ok).toBe(true);
   });
 });
 
