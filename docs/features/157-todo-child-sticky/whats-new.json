@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn mở được một việc thành sticky con: bấm nút ⋯ của việc rồi chọn \"Mở sticky con\" để chia nhỏ việc lớn."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ việc gốc hiện tiến độ như \"2/5\"; bấm tiến độ để xuống sticky con, còn dòng \"Từ: …\" đưa bạn về việc gốc."
+    }
+  ]
+}
