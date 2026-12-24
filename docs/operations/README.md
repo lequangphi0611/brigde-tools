@@ -1,5 +1,7 @@
 # Vận hành Bridge Tools (chạy nền trên Windows)
 
+**Máy Mac:** cài, lệnh vận hành và xử lý sự cố riêng ở `docs/operations/macos.md`. File này viết cho Windows; phần cấu hình trong app dùng chung cho cả hai.
+
 Tài liệu cho người cài và chạy app trên máy Windows (user thường, không cần admin). App chạy nền bằng một task của Task Scheduler tên `Bridge Tools`, tự chạy khi bạn đăng nhập Windows, giao diện ở `http://localhost:4317`. Thiết kế: `docs/architecture/adr/0026-*.md` (chạy nền) và `docs/architecture/adr/0027-*.md` (deploy từ zip), spec: `docs/features/020a-background-service/spec.md`, `docs/features/020b-deploy-from-zip/spec.md`.
 
 ## Chuẩn bị
@@ -337,7 +339,7 @@ Dòng `[service] FAIL …` không chứa đường dẫn hay `GH_HOST`; nếu c�
 
 | Dòng | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `FAIL install unsupported_platform` | Không phải Windows | Chạy trên máy Windows |
+| `FAIL install unsupported_platform` | Không phải Windows hay macOS | Chạy trên Windows, hoặc macOS (`docs/operations/macos.md`) |
 | `FAIL install not_via_pnpm` | Không chạy qua pnpm | Dùng `pnpm -s service install` |
 | `FAIL install gh_host_unset` | Phiên không có `GH_HOST` và `config.json` không có khoá `ghHost` | Thêm `"ghHost": "<host>"` vào `<dataDir>\config.json` (hoặc `$env:GH_HOST = "<host>"`) rồi cài lại |
 | `FAIL install config_missing` | Chưa có `<dataDir>\config.json` | Tạo file (tối thiểu `{}`) |
@@ -557,7 +559,7 @@ Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn;
 
 | Dòng | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `FAIL unsupported_platform` | Không phải Windows | Chạy trên máy Windows |
+| `FAIL unsupported_platform` | Không phải Windows (macOS chưa có `deploy`, `rollback`: story 182) | Chạy trên máy Windows; trên Mac xem cách cập nhật ở `docs/operations/macos.md` |
 | `FAIL not_installed` | Chưa cài, hoặc `service.json`/task `Bridge Tools` không có | Cài (mục "Cài lần đầu") |
 | `FAIL current_invalid` | `current.txt` thiếu/sai hoặc `releases\<id>` không còn | Xem "Quay lại bằng tay", hoặc gỡ và cài lại |
 | `FAIL deploy_in_progress` | Deploy/rollback khác đang chạy (hoặc cửa sổ trước còn mở) | Đợi cửa sổ kia xong; nếu không còn cửa sổ nào, thử lại sau vài giây |

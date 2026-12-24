@@ -33,9 +33,9 @@ Máy chạy app chuyển từ Windows sang Mac mini, Windows vẫn phải dùng 
 ## Hệ quả
 - Mac khởi động lại mà chưa ai đăng nhập thì app chưa chạy. Bật FileVault thì không tự đăng nhập được; đây là đánh đổi user chọn.
 - Sửa logic deploy một lần cho cả hai hệ điều hành, nhưng mọi thay đổi phải giữ test của cả hai.
-- **Quyền Local Network** (macOS 15 trở lên, Apple TN3179): app chạy nền có thể bị chặn kết nối tới máy trong mạng nội bộ dù Terminal vẫn vào được. Ảnh hưởng GHES, Jira, LiteLLM nội bộ. App không tự cấp được quyền này; phải nằm trong hướng dẫn và bảng lỗi.
+- **Quyền Local Network** (macOS 15 trở lên, Apple TN3179, đọc 2026-12-24): LaunchAgent bị chặn kết nối tới địa chỉ cùng mạng với Mac (không qua router) và tên `.local` cho tới khi user cho phép; lệnh trong Terminal, qua SSH và daemon thì được miễn. Ảnh hưởng GHES, Jira, LiteLLM khi nằm cùng mạng. App không tự cấp được quyền này; phải nằm trong hướng dẫn và bảng lỗi.
 - Không có toast trên macOS cho tới khi có story riêng.
 - Node đổi bản lớn qua Homebrew có hiệu lực ở lần chạy sau của app, không qua bước deploy.
 
 ## Cần kiểm chứng
-Chưa đọc được tài liệu gốc của launchd trong phiên phân tích. Bảng M trong spec 179 và 182, trọng tâm: đọc keychain và quyền Local Network khi chạy từ LaunchAgent (M3; TN3179 do cố vấn nêu, chưa tự đọc được), `launchctl` khi job đang chạy, chưa nạp hoặc bị tắt (M1, M5, M5b), `/usr/bin/tar` giải nén zip bỏ một lớp thư mục (M6), đường dẫn node của Homebrew (M9). Không có CI macOS (user chốt 2026-12-24), nên mọi điểm này chỉ kiểm được trên máy của user.
+Chưa đọc được tài liệu gốc của launchd trong phiên phân tích. Bảng M trong spec 179 và 182, trọng tâm: đọc keychain và quyền Local Network khi chạy từ LaunchAgent (M3), `launchctl` khi job đang chạy, chưa nạp hoặc bị tắt (M1, M5, M5b), `/usr/bin/tar` giải nén zip bỏ một lớp thư mục (M6), đường dẫn node của Homebrew (M9). Không có CI macOS (user chốt 2026-12-24), nên mọi điểm này chỉ kiểm được trên máy của user.

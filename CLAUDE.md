@@ -4,14 +4,14 @@ File này chỉ điều hướng và nêu luật bắt buộc; không ghi trạn
 
 ## Dự án
 
-**Bridge Tools**: app localhost (shell nhiều tool, tool registry, ADR-0017) chạy nền trên Windows. Chỉ mục sản phẩm: `docs/product/README.md`. Tool hiện có:
+**Bridge Tools**: app localhost (shell nhiều tool, tool registry, ADR-0017) chạy nền trên Windows hoặc macOS. Chỉ mục sản phẩm: `docs/product/README.md`. Tool hiện có:
 
 - `translator` (GH Issue Translator): theo dõi GitHub Projects v2 tiếng Nhật, dịch issue/comment sang tiếng Việt bằng `claude -p` local, toast Windows, UI đọc ở `localhost`. Hướng dẫn tool: `docs/product/tools/translator/README.md`.
 - `worklog-assistant` (Worklog Assistant): log work hằng ngày lên Jira Server/DC hoặc Cloud bằng thông tin đăng nhập Jira của từng người, AI soạn nháp, người dùng xác nhận. Hướng dẫn tool: `docs/product/tools/worklog-assistant/README.md`.
 - `prompt-coach` (Prompt Coach): review prompt Claude Code, chưa có code. Hướng dẫn tool: `docs/product/tools/prompt-coach/README.md`.
 - `todo` (Todo): bảng việc riêng của từng người, sticky theo chủ đề. Hướng dẫn tool: `docs/product/tools/todo/README.md`.
 
-Vận hành (cài, chạy nền, deploy, rollback, log) trên Windows: `docs/operations/README.md`.
+Vận hành (cài, chạy nền, deploy, rollback, log): Windows `docs/operations/README.md`, macOS `docs/operations/macos.md`.
 
 ## Sửa gì → đọc gì
 
@@ -43,7 +43,7 @@ pnpm tokens                         # sinh apps/app/web/src/styles/tokens.css t�
 pnpm dev                            # chạy app fake (APP_ADAPTERS=fake) dạng watch
 pnpm start                          # nhánh adapter thật (cần <dataDir>/config.json có ghHost, hoặc biến GH_HOST): xem hướng dẫn tool translator, mục "Lệnh riêng"
 pnpm diagnose                       # kiểm các điểm rủi ro trên máy Windows thật: docs/spikes/diagnose.md
-pnpm -s service <install|start|stop|restart|status|uninstall|deploy|rollback|user list|user reset-password>  # chạy nền (Windows): docs/operations/README.md
+pnpm -s service <install|start|stop|restart|status|uninstall|deploy|rollback|user list|user reset-password>  # chạy nền (mục Vận hành)
 ```
 
 Lệnh riêng của translator (`translate-issue`, `translate-parity`, `github-check`, `toast-check`): hướng dẫn tool translator. Chẩn đoán LiteLLM: `pnpm -s litellm-check` (`docs/spikes/litellm-messages-api.md`); kiểm credential đã lưu của app: `pnpm -s ai-check` (cũng chạy trong `pnpm diagnose [--scheduler]`, `scripts/diagnose/README.md`).

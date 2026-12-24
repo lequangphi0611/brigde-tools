@@ -630,6 +630,25 @@ Ghi chú theo review (không sửa code): N4 task mặc định Priority 7 — d
 
 W1 hoặc W3 không đạt: ghi Workflow log trong `docs/features/020a-background-service/spec.md`, báo user (phương án lùi: lối tắt Startup folder hoặc `conhost --headless`, story riêng).
 
+## Kiểm chạy nền trên macOS (179)
+
+Chạy trên Mac mini thật, theo `docs/operations/macos.md`. Không có CI macOS nên các điểm này chỉ kiểm được ở đây. Gõ lại **chỉ** các dòng `[service]`, `[launcher]` và nội dung hộp thoại của macOS; không gửi đường dẫn, tên máy chủ hay login. Thử sớm bằng dữ liệu thử: spec `docs/features/179-macos-background-service/spec.md`, mục "Thử sớm ngay sau story này".
+
+| # | Làm | Mong đợi |
+|---|---|---|
+| M1 | Cài lần đầu, mở `localhost:4317` | AC-1. Ghi lại mọi hộp thoại, và macOS có báo chặn mục chạy nền không (máy công ty có thể bị chính sách chặn) |
+| M2 | Khởi động lại máy, đăng nhập | App lên trong 1 phút, không mở Terminal |
+| M3 | Xem `/status` khi app chạy nền, dịch thử một issue tiếng Nhật | `gh` và cách gọi model đều OK, bản dịch không lỗi chữ. Ghi lại macOS có hỏi quyền Local Network không; từ chối rồi bật lại để biết lỗi trông thế nào |
+| M4 | `stop` lúc đang dịch | Không còn `node`, `claude`, `gh` của app |
+| M5 | Dừng nóng process `main.ts` của app rồi `status`, `start` | `last_result` khác 0, `start` OK |
+| M5b | Tắt app trong System Settings, Login Items | `status` in `task=disabled`. Không phải thì ghi lại dòng `status` và `start` in ra |
+| M8 | Bật LAN, mở từ máy khác | Vào được trang đăng nhập; ghi lại hộp thoại firewall |
+| M9 | Nâng cấp node đúng cách đã cài, rồi `restart` | App vẫn lên; với nvm, fnm: lên tới khi xoá bản node cũ |
+| M10 | Rút điện, cắm lại | Đúng như bảng "sau khi mất điện" |
+| M11 | Để qua đêm không đụng máy | App vẫn trả lời, `[poll]` đều |
+
+Khi M1 hoặc M5b lệch: chạy `launchctl print gui/$(id -u)/local.bridge-tools` và gõ lại các dòng `pid`, `state`, `last exit code`.
+
 ## Kiểm deploy (020b)
 
 Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/operations/README.md` (bản đã có `deploy`). Điều kiện trước: bản cài chạy được (`bridge-tools.cmd status` → `app=up`), có ít nhất một zip bản mới hơn tải về qua trình duyệt. Gõ lại **chỉ** các dòng `[deploy]`, `[rollback]`, `[service]` và kết luận ngắn (không gõ login, host, đường dẫn). Kết quả của các mục "Cần kiểm chứng" trong ADR-0027 (D0, D1, D2, D3, D4, D6, D10) ghi vào ADR-0027 mục "Ghi nhận khi triển khai" rồi đổi trạng thái ADR sang Accepted khi đạt.
