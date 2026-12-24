@@ -136,7 +136,7 @@ test("AC-1 Admin thấy tool trong sidebar và mở trang tool khi chưa đặt 
   const group = sidebar.locator(`li[data-tool="${TOOL}"]`);
   await expect(group).toBeVisible(T10);
   await expect(group).toContainText("Worklog Assistant");
-  await expect.poll(() => toolGroups(page), T10).toEqual(["translator", TOOL, "todo", "admin"]);
+  await expect.poll(() => toolGroups(page), T10).toEqual(["translator", TOOL, "todo", "slack-catchup", "admin"]);
   await expect
     .poll(() => group.locator('[data-testid^="nav-worklog-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-worklog-day", "nav-worklog-home", "nav-worklog-jira-settings"]);
