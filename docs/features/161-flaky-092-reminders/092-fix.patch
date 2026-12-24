@@ -1,0 +1,133 @@
+diff --git a/e2e/specs/092-worklog-short-day-reminders.spec.ts b/e2e/specs/092-worklog-short-day-reminders.spec.ts
+index 7a0e75a..ef32cee 100644
+--- a/e2e/specs/092-worklog-short-day-reminders.spec.ts
++++ b/e2e/specs/092-worklog-short-day-reminders.spec.ts
+@@ -1,6 +1,6 @@
+ // @story: 092
+ import { test, expect, type Harness, type JiraIssueSeed, type JiraWorklogSeed } from "../support/harness";
+-import type { APIRequestContext, APIResponse, Browser, BrowserContext, Page, Request, Response } from "@playwright/test";
++import type { APIRequestContext, APIResponse, Browser, BrowserContext, Page, Request, Response, Route } from "@playwright/test";
+ 
+ /**
+  * Mọi trình duyệt của file này ở múi giờ America/Los_Angeles (như 090, 091): lúc 2026-12-11T03:00:00Z trình duyệt đang ở 19:00
+@@ -330,6 +330,53 @@ function recordReminderRequests(context: BrowserContext): Request[] {
+   return seen;
+ }
+ 
++/**
++ * Ghi thân mọi response `/reminder*` gửi cho trang. Đọc ở phía Node rồi mới giao cho trang (như 089): `response.text()` lỗi hoặc treo
++ * khi trang tải lại hay huỷ request giữa lúc nhận thân. Response không đọc được thì test đỏ, không bỏ qua.
++ */
++async function captureReminder(target: Page | BrowserContext) {
++  const pending: Array<Promise<Body & { method: string }>> = [];
++  const match = (url: URL) => url.pathname.startsWith(REMINDER_API);
++  const handler = async (route: Route) => {
++    const read = (async () => {
++      const response = await route.fetch();
++      return { response, body: { ...(await bodyOf(response)), method: route.request().method() } };
++    })();
++    const body = read.then((r) => r.body);
++    body.catch(() => {}); // lỗi được báo khi đọc kết quả ở dưới
++    pending.push(body);
++    // Trang có thể đã tải lại hoặc huỷ request: khi đó không còn ai nhận, bỏ qua.
++    await read.then(({ response }) => route.fulfill({ response })).catch(() => route.abort().catch(() => {}));
++  };
++  await target.route(match, handler);
++  return { bodies: () => Promise.all(pending), stop: () => target.unroute(match, handler) };
++}
++/** Theo dõi `GET /reminder` của trang từ lúc gọi (gọi trước lần mở trang đầu, để thấy cả request đang bay). */
++function trackReminderGets(page: Page) {
++  let started = 0;
++  const inFlight = new Set<Request>();
++  page.on("request", (r) => {
++    if (!isReminderGetReq(r)) return;
++    started += 1;
++    inFlight.add(r);
++  });
++  page.on("requestfinished", (r) => inFlight.delete(r));
++  page.on("requestfailed", (r) => inFlight.delete(r));
++  return {
++    started: () => started,
++    /** Chờ có lần hỏi mới sau mốc `mark` và mọi lần hỏi đã xong. */
++    async idleAfter(mark: number) {
++      await expect
++        .poll(async () => {
++          const before = started;
++          await settle(page);
++          return before > mark && started === before && inFlight.size === 0;
++        }, T20)
++        .toBe(true);
++    },
++  };
++}
++
+ // ---- Dữ liệu mong đợi ----
+ 
+ const utcDayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+@@ -766,22 +813,18 @@ test("AC-5 Chi phí đọc Jira có trần, không phụ thuộc số tab", asyn
+       new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true });
+     });
+   }
+-  const seen: Array<Promise<unknown>> = [];
+-  const onResponse = (r: Response) => {
+-    if (isReminderGetReq(r.request())) seen.push(r.json().catch(() => null));
+-  };
+-  context.on("response", onResponse);
++  const captured = await captureReminder(context);
+   await harness.setClock("2026-12-11T03:31:00Z");
+   await page3.reload();
+   await waitRefreshes(harness, 2);
+   for (const p of pages) await expectBadge(p, 25);
+   for (const p of pages) await settle(p);
+-  context.off("response", onResponse);
++  await captured.stop();
+   expect(await harness.jiraWorklogReads(), "đúng một lần làm mới (hai khoảng)").toBe(4);
+   for (const p of [page, page2]) {
+     expect(await p.evaluate(() => (window as unknown as { __e2eBadgeSeen: Array<string | null> }).__e2eBadgeSeen), "badge không biến mất, không đổi số").toEqual(["25"]);
+   }
+-  const answers = (await Promise.all(seen)) as Array<ReminderDto | null>;
++  const answers = (await captured.bodies()).filter((b) => b.method === "GET").map((b) => b.json as ReminderDto | undefined);
+   expect(answers.length, "các tab hỏi lại sau khi bản đếm cũ").toBeGreaterThan(0);
+   for (const a of answers) expect(a?.shortDays, "trong lúc làm mới vẫn trả số cũ").toMatchObject({ state: "ok", count: 25 });
+   expect(
+@@ -1071,6 +1114,7 @@ test("AC-9 Banner tới giờ", async ({ page, context, baseURL, browser, harnes
+   await asConnectedMai(harness, page, context, baseURL!, { now: "2026-12-11T00:30:00Z" });
+   expect((await putTimes(page.request, { times: ["09:00", "17:30"] })).status).toBe(200);
+   await page.clock.install();
++  const asks = trackReminderGets(page);
+ 
+   // 07:30 VN: chưa tới mốc nào.
+   await openDay(page);
+@@ -1100,9 +1144,12 @@ test("AC-9 Banner tới giờ", async ({ page, context, baseURL, browser, harnes
+   await expectBanner(page, "09:00", 25);
+ 
+   // 17:31 VN, không tải lại, không có luồng đẩy: poll 60 giây đổi banner sang 17:30.
++  const mark = asks.started();
+   await harness.refusePush(true);
+   await harness.dropPushConnections();
+   await expect.poll(async () => (await harness.pushConnections()).filter((c) => c.username === MAI).length, T20).toBe(0);
++  // Mất luồng đẩy thì trang tải lại một lần: chờ nó xong, nếu không tua đồng hồ làm nó quá hạn 10 giây và lần hỏi kế tới quá muộn.
++  await asks.idleAfter(mark);
+   await harness.setClock("2026-12-11T10:31:00Z");
+   await page.clock.fastForward("01:10");
+   await expectBanner(page, "17:30", 25);
+@@ -1328,17 +1375,14 @@ test("AC-12 Quyền và không lộ dữ liệu", async ({ page, baseURL, browse
+   expect((await putTimes(an.page.request, { times: ["07:45"] })).status).toBe(200);
+ 
+   // Response trang nhận (GET/PUT /reminder) không chứa bí mật, địa chỉ Jira, khoá ticket hay summary.
+-  const seen: Array<Promise<Body>> = [];
+-  mai.page.on("response", (r) => {
+-    if (isReminderReq(r.request())) seen.push(bodyOf(r));
+-  });
++  const captured = await captureReminder(mai.page);
+   await openHome(mai.page);
+   await expectBadge(mai.page, 25, "2026-11-01");
+   const put = await addTime(mai.page, "17:30");
+   expect(put.status, put.text).toBe(200);
+   expectNoSecrets(put.text, `PUT ${TIMES_API}`);
+   await settle(mai.page);
+-  const bodies = await Promise.all(seen);
++  const bodies = await captured.bodies();
+   expect(bodies.length).toBeGreaterThan(1);
+   for (const b of bodies) expectNoSecrets(b.text, "response /reminder của trang");
+   const maiDto = await reminderOf(mai.page.request);
