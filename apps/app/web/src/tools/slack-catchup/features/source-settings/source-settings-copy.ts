@@ -9,7 +9,7 @@ export const copy = {
   domain: {
     title: "Domain Slack",
     states: { not_set: "Chưa đặt", set: "Đã đặt" },
-    description: "Địa chỉ Slack của công ty. Tool chỉ nhận workspace thuộc domain này.",
+    description: "Địa chỉ Slack của công ty. Dùng Slack Enterprise thì mỗi workspace vẫn có địa chỉ riêng, vd. duan-a.slack.com; khi ai đó dán token, tool kiểm token đó thuộc cùng tổ chức.",
     savedLabel: "Domain đang lưu",
     label: { new: "Domain", change: "Domain mới" },
     placeholder: "tencongty",
@@ -43,6 +43,9 @@ export const copy = {
     add: "Thêm workspace",
     adding: "Đang thêm…",
     addedNote: (name: string) => `Đã thêm workspace “${name}”.`,
+    orgHost:
+      "Đây là địa chỉ của cả tổ chức, thường không phải của một workspace nên token sẽ không khớp. Nếu nhầm, xoá rồi thêm lại bằng địa chỉ riêng, vd. duan-a.slack.com.",
+    removed: (name: string) => `Đã xoá workspace “${name}”.`,
     remove: "Xoá",
     removeLabel: (name: string) => `Xoá workspace ${name}`,
     gone: (name: string) => `Workspace “${name}” đã bị xoá trước đó. Danh sách đã được cập nhật.`,

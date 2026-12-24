@@ -4,7 +4,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { CatchupCallError, type SettingsDto, type WorkspaceDto } from "./api.ts";
 import { RemoveWorkspaceConfirm } from "./RemoveWorkspaceConfirm.tsx";
 import { copy } from "./source-settings-copy.ts";
-import { hostHint, hostPlaceholder, visibleWorkspaceError, workspaceErrorView, workspaceStateLabel, workspaceStateOf, type WorkspaceFailure } from "./source-settings-logic.ts";
+import { hostHint, hostPlaceholder, isOrgHost, visibleWorkspaceError, workspaceErrorView, workspaceStateLabel, workspaceStateOf, type WorkspaceFailure } from "./source-settings-logic.ts";
 import { useFocusRequest } from "./use-focus-request.ts";
 import { useAddWorkspace, useReadSettings } from "./use-source-settings.ts";
 import styles from "./SourceSettings.module.css";
@@ -14,7 +14,7 @@ interface WorkspaceBlockProps {
 }
 
 /** Câu báo về lần thao tác gần nhất trên danh sách. */
-type Note = { readonly kind: "added" | "gone"; readonly name: string } | null;
+type Note = { readonly kind: "added" | "removed" | "gone"; readonly name: string } | null;
 
 /** Khối "Workspace được phép": danh sách, form thêm (khi đã có domain) và hộp xác nhận xoá. */
 export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
@@ -99,6 +99,7 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
       </div>
       <p className={`${styles.muted} t-meta`}>{w.description}</p>
       <div role="status">
+        {note?.kind === "removed" ? <p className={`${styles.ok} t-meta`} data-testid="catchup-workspace-removed-note">{w.removed(note.name)}</p> : null}
         {note?.kind === "gone" ? <p className={`${styles.warn} t-meta`} data-testid="catchup-workspace-gone">{w.gone(note.name)}</p> : null}
       </div>
       {state === "needs_domain" ? (
@@ -112,6 +113,9 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
               <span className={styles.rowText}>
                 <span className="t-body-strong" data-testid="catchup-workspace-name">{ws.name}</span>
                 <span className={`${styles.host} t-meta`} data-testid="catchup-workspace-host">{ws.host}</span>
+                {isOrgHost(ws.host, view.domain) ? (
+                  <span className={`${styles.warn} t-meta`} data-testid="catchup-workspace-org-host">{w.orgHost}</span>
+                ) : null}
               </span>
               <Button
                 variant="ghost"
@@ -182,7 +186,7 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
           }}
           onDone={(outcome) => {
             setFailure(null);
-            if (outcome === "workspace_not_found") setNote({ kind: "gone", name: removing.name });
+            setNote({ kind: outcome === "removed" ? "removed" : "gone", name: removing.name });
             setRemoving(null);
             requestFocus(headingRef);
           }}

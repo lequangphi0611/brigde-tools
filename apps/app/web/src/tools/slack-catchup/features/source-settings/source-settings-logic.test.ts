@@ -7,6 +7,7 @@ import {
   gatewayView,
   hostHint,
   hostPlaceholder,
+  isOrgHost,
   parseSettings,
   removeOutcomeOf,
   visibleDomainError,
@@ -84,6 +85,12 @@ describe("phần workspace (AC-14, AC-15)", () => {
     expect(hostPlaceholder(PLAIN)).toBe(PLAIN);
     expect(hostHint(ORG)).toContain(`Không ghi địa chỉ tổ chức ${ORG}`);
     expect(hostHint(PLAIN)).toContain(`Ghi đúng ${PLAIN}:`);
+  });
+  it("dòng mang đúng địa chỉ tổ chức Enterprise thì cảnh báo", () => {
+    expect(isOrgHost(ORG, ORG)).toBe(true);
+    expect(isOrgHost(WS.host, ORG)).toBe(false);
+    expect(isOrgHost(PLAIN, PLAIN)).toBe(false);
+    expect(isOrgHost(ORG, null)).toBe(false);
   });
   it.each([
     ["invalid_workspace_name", "name", "Tên gợi nhớ phải có"],

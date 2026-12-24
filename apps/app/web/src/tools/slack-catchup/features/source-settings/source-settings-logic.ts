@@ -77,6 +77,9 @@ export const workspaceStateLabel = (count: number): string => (count === 0 ? cop
 
 const isEnterprise = (domain: string): boolean => domain.endsWith(".enterprise.slack.com");
 
+/** Dòng workspace mang đúng địa chỉ tổ chức: thường không phải địa chỉ của một workspace nên token sẽ không khớp. */
+export const isOrgHost = (host: string, domain: string | null): boolean => domain !== null && host === domain && isEnterprise(domain);
+
 export const hostPlaceholder = (domain: string): string => (isEnterprise(domain) ? copy.workspace.hostPlaceholderEnterprise : domain);
 
 export const hostHint = (domain: string): string =>

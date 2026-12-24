@@ -1,6 +1,6 @@
 # 173 — Cấu hình Slack Catchup của admin (173b, 173f)
 
-- Trạng thái: in-progress (173b xong; 173f đang làm)
+- Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (kết nối Slack, khoá gateway)
 - Cần UI: có (173f)
@@ -334,7 +334,7 @@ Canvas (riêng tư): https://claude.ai/artifact/M5NE7o87AUJYefNrVt6kT9. Lệch g
 | Chỗ | Copy |
 |---|---|
 | Tiêu đề; nhãn | Domain Slack; Chưa đặt / Đã đặt |
-| Mô tả | Địa chỉ Slack của công ty. Tool chỉ nhận workspace thuộc domain này. |
+| Mô tả | Địa chỉ Slack của công ty. Dùng Slack Enterprise thì mỗi workspace vẫn có địa chỉ riêng, vd. duan-a.slack.com; khi ai đó dán token, tool kiểm token đó thuộc cùng tổ chức. |
 | Dòng đang lưu | Domain đang lưu |
 | Nhãn ô | chưa đặt: Domain; đã đặt: Domain mới |
 | Placeholder | tencongty |
@@ -364,6 +364,8 @@ Canvas (riêng tư): https://claude.ai/artifact/M5NE7o87AUJYefNrVt6kT9. Lệch g
 | Nút | Thêm workspace; đang gửi: Đang thêm… |
 | Thêm xong | Đã thêm workspace “{tên}”. |
 | Nút dòng | Xoá (`aria-label`: Xoá workspace {tên}) |
+| Cảnh báo dưới địa chỉ, khi địa chỉ đúng bằng domain Enterprise đang lưu (cố định, màu warning) | Đây là địa chỉ của cả tổ chức, thường không phải của một workspace nên token sẽ không khớp. Nếu nhầm, xoá rồi thêm lại bằng địa chỉ riêng, vd. duan-a.slack.com. |
+| Xoá xong (vùng `role="status"`, mất ở thao tác kế tiếp cùng phần) | Đã xoá workspace “{tên}”. |
 
 | `data-error` | Vị trí | Câu lỗi |
 |---|---|---|
@@ -415,7 +417,7 @@ Canvas (riêng tư): https://claude.ai/artifact/M5NE7o87AUJYefNrVt6kT9. Lệch g
 ### data-testid và data-*
 - **Trang:** `nav-catchup-settings`, `catchup-settings-page`, `catchup-settings-loading`, `catchup-settings-error`, `catchup-settings-retry`
 - **Domain:** `catchup-domain-block`, `catchup-domain-state` (`data-state` = `not_set` | `set`), `catchup-domain-saved`, `catchup-domain-form`, `catchup-domain-input`, `catchup-domain-save`, `catchup-domain-saved-note`, `catchup-domain-locked`, `catchup-domain-error` (`data-error`)
-- **Workspace:** `catchup-workspace-block` (`data-state` = `needs_domain` | `empty` | `list`), `catchup-workspace-state` (cùng `data-state`), `catchup-workspace-needs-domain`, `catchup-workspace-empty`, `catchup-workspace-list`, `catchup-workspace-row` (`data-workspace-id`), `catchup-workspace-name`, `catchup-workspace-host`, `catchup-workspace-remove`, `catchup-workspace-form`, `catchup-workspace-name-input`, `catchup-workspace-host-input`, `catchup-workspace-host-hint`, `catchup-workspace-add`, `catchup-workspace-added-note`, `catchup-workspace-error` (`data-error`), `catchup-workspace-gone`
+- **Workspace:** `catchup-workspace-block` (`data-state` = `needs_domain` | `empty` | `list`), `catchup-workspace-state` (cùng `data-state`), `catchup-workspace-needs-domain`, `catchup-workspace-empty`, `catchup-workspace-list`, `catchup-workspace-row` (`data-workspace-id`), `catchup-workspace-name`, `catchup-workspace-host`, `catchup-workspace-org-host`, `catchup-workspace-remove`, `catchup-workspace-form`, `catchup-workspace-name-input`, `catchup-workspace-host-input`, `catchup-workspace-host-hint`, `catchup-workspace-add`, `catchup-workspace-added-note`, `catchup-workspace-error` (`data-error`), `catchup-workspace-gone`, `catchup-workspace-removed-note`
 - **Hộp xoá:** `catchup-workspace-remove-dialog`, `catchup-workspace-remove-confirm`, `catchup-workspace-remove-cancel`, `catchup-workspace-remove-error` (`data-error`)
 - **Địa chỉ AI:** `catchup-gateway-block` (`data-status` = mã trạng thái), `catchup-gateway-state` (`data-state` = mã trạng thái), `catchup-gateway-settings-link` (luôn đúng một link), `catchup-gateway-none`, `catchup-gateway-changed`, `catchup-gateway-masked`, `catchup-gateway-fingerprint` (hiện tại), `catchup-gateway-confirmed-fingerprint` (chỉ `changed`), `catchup-gateway-confirmed-at`, `catchup-gateway-confirm`, `catchup-gateway-confirmed-note`, `catchup-gateway-error` (`data-error`)
 - Trừ `catchup-settings-page` và `nav-catchup-settings` (spec đã đặt), các testid trên là đề xuất. Tên mã đứng trong `data-error`, không hiện ra chữ.
@@ -444,6 +446,7 @@ Canvas (riêng tư): https://claude.ai/artifact/M5NE7o87AUJYefNrVt6kT9. Lệch g
 | 7 | `workspace_in_use` chưa nói được cách gỡ vì chưa có màn kết nối hay memo | Nhận cho 173f; 178f thay cả hộp |
 | 8 | Nút dùng "Xoá" theo 173; spec 178 gọi là "Gỡ" | Giữ "Xoá"; 178f đổi một lượt nếu muốn |
 | 9 | 400 `invalid_input` (thân quá 2 KiB) đang rơi vào câu chung "Kiểm tra app…", hơi lệch | Chấp nhận, rất hiếm |
+| 10 | Dùng thử 2026-12-24: cảnh báo ở dòng mang địa chỉ tổ chức Enterprise (backend vẫn nhận vì D-2, workspace 2 chưa đo), mô tả khối Domain nói rõ mỗi workspace có địa chỉ riêng, thêm câu báo đã xoá | Nhận |
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 `ADMIN_ONLY_TOOLS`** trong danh mục nền tảng: tool có thật, chỉ admin, chưa cấp được. Không dùng `SYSTEM_TOOLS` (khu quản trị của nền tảng, không bao giờ cấp được). Khi làm M4 thì chuyển sang `GRANTABLE_TOOLS`; vì vậy route đọc vẫn khai `adminOnly` để chuyển mà quên cũng không lộ.
@@ -507,3 +510,8 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 | 173f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-10 tới AC-20 và D-9 tới D-13 theo quyền user cấp (spec, ADR, design, khoá e2e). advisor: bỏ qua — chỉ là giao diện theo khuôn `jira-settings`, API không đổi. User đồng ý sửa và khoá lại e2e 088, 145 |
 | 173f-2 Design, GATE 2 | 2026-12-24 | Canvas 28 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 9 chỗ lệch, AC không đổi. Kế: e2e |
 | 173f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/173-slack-catchup-settings.spec.ts` 39 test, orchestrator tự chạy: 39 đỏ vì chưa có giao diện. Orchestrator duyệt và khoá theo quyền user cấp; cùng lúc khoá lại 088, 145 (mỗi chỗ thêm `"slack-catchup"`). Trước khi sửa, `pnpm verify` xanh 1124/1124. Lưu ý cho implementer: ô tên không đặt `maxLength`; testid và copy ở mục UI là hợp đồng; đang gửi thì Enter không sinh request thứ hai |
+| 173f-4 Implement | 2026-12-24 | `tools/slack-catchup/features/source-settings`; e2e liên quan 131/131 |
+| 173f-5 Verify | 2026-12-24 | `pnpm verify` xanh, 1163/1163 e2e; sau các sửa bên dưới chạy lại typecheck, unit liên quan và 173 (39/39). Verify đủ lần nữa gộp vào 174f |
+| 173f-6 Review | 2026-12-24 | Không must-fix; sửa S1 (câu lỗi theo domain cũ), S2 (trạng thái gateway sau tải lại), S3 (dùng response khi ghi), N1, N2. Để lại N3, N4 |
+| 173f-5b Dùng thử | 2026-12-24 | Vai admin không rành Slack, làm xong trọn việc. Sửa: cảnh báo khi workspace mang địa chỉ tổ chức (không chặn, D-2 chưa đo), mô tả domain, câu báo đã xoá. Để lại: không có nút sửa workspace; câu lỗi tên trống; chữ "Dấu vân"; link Cài đặt AI mở đầu trang; 176f phải báo khi thiếu key AI |
+| 173f-6b Có gì mới | 2026-12-24 | Có note, agent `whats-new-writer` |
