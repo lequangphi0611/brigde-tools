@@ -1,5 +1,6 @@
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
 import { withoutBranches } from "./board-tree.ts";
+import { todoCopy } from "./copy.ts";
 import type { PendingTask, UnsavedReason } from "./quick-add-queue.ts";
 
 /** Luật của bảng việc ở web (bản sao của domain Task Board để báo sớm và vá cache; server vẫn kiểm lại). Thuần. */
@@ -333,3 +334,13 @@ export function holdEditing(view: StickyView, editing: ReadonlyMap<string, TaskR
  * thì luôn gửi: sau kết quả lỗi hay chưa rõ, server có thể đang giữ tên khác.
  */
 export const skipRename = (text: string, opened: string, current: string, sent: boolean): boolean => !sent && (text === opened || text === current);
+
+/** Số ký tự giữ lại của mỗi tên trong "Chuyển sang…". */
+const TARGET_NAME_MAX = 40;
+
+const cut = (name: string): string => ([...name].length > TARGET_NAME_MAX ? `${[...name].slice(0, TARGET_NAME_MAX).join("")}…` : name);
+
+/** Chữ của một đích trong "Chuyển sang…": sticky con kèm sticky chứa việc gốc, để phân biệt tên trùng (157). */
+export function targetLabel(sticky: { readonly name: string; readonly from: { readonly stickyName: string } | null }): string {
+  return sticky.from === null ? cut(sticky.name) : todoCopy.targetFrom(cut(sticky.name), cut(sticky.from.stickyName));
+}

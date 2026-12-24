@@ -86,7 +86,11 @@ export function Dock() {
           <div className={styles.line} role="status" data-testid="todo-undo">
             {restored ? undoButton : null}
             <p className={styles.text}>
-              {last.kind === "task" ? todoCopy.deletedTask(last.title) : todoCopy.deletedSticky(last.name, last.openCount)}
+              {last.kind === "sticky"
+                ? todoCopy.deletedSticky(last.name, last.openCount)
+                : last.openBelow
+                  ? todoCopy.deletedTree(last.title, last.openBelow)
+                  : todoCopy.deletedTask(last.title)}
               {undo.length > 1 ? (
                 <>
                   {" "}

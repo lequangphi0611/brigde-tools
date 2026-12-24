@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky, targetLabel } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -301,5 +301,12 @@ describe("vá cache giữ Hôm nay (147 AC-11)", () => {
   ])("%s", (_name, next) => {
     expect(next).not.toBe(board);
     expect(next.today).toBe(TODAY);
+  });
+});
+
+describe("targetLabel (157 AC-11, AC-18)", () => {
+  it("sticky con kèm sticky chứa việc gốc; mỗi tên cắt riêng ở 40 ký tự", () => {
+    expect(targetLabel({ name: "Chung", from: null })).toBe("Chung");
+    expect(targetLabel({ name: "😀".repeat(41), from: { stickyName: "y".repeat(40) } })).toBe(`${"😀".repeat(40)}… (từ ${"y".repeat(40)})`);
   });
 });

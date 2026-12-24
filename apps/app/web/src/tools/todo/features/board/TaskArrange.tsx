@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
+import { targetLabel } from "./board-logic.ts";
 import type { ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 import styles from "./TaskArrange.module.css";
@@ -87,7 +88,7 @@ export function MoveControl({ title, arrange }: { readonly title: string; readon
         <option value="">{todoCopy.moveTo}</option>
         {arrange.targets.map((sticky) => (
           <option key={sticky.id} value={sticky.id}>
-            {sticky.name}
+            {targetLabel(sticky)}
           </option>
         ))}
       </select>

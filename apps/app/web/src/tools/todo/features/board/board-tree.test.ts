@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
 import { leastUsedColor, stickyNamed, withoutSticky, withoutTask } from "./board-logic.ts";
-import { boardTree, branchOfTask, openBelow, progressOf, topicsOf } from "./board-tree.ts";
+import { boardTree, branchOfSticky, branchOfTask, progressOf, topicsOf } from "./board-tree.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const task = (id: number, stickyId: number, doneAt: string | null = null): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
@@ -34,10 +34,10 @@ describe("cây sticky (157 AC-4, AC-8)", () => {
   it("tiến độ chỉ đếm việc con trực tiếp; nhánh đếm mọi việc chưa xong bên dưới", () => {
     const tree = boardTree(board);
     expect(progressOf(tree.childOf.get(1)!)).toEqual({ done: 1, total: 2 });
-    expect(branchOfTask(tree, 1)).toEqual({ stickyIds: new Set([3, 4]), taskIds: new Set([3, 4, 5]), open: 2 });
-    expect(branchOfTask(tree, 2)).toEqual({ stickyIds: new Set(), taskIds: new Set(), open: 0 });
-    expect(openBelow(tree, 1)).toBe(2);
-    expect(openBelow(tree, 3)).toBe(1);
+    expect(branchOfTask(tree.childOf, 1)).toEqual({ stickyIds: new Set([3, 4]), taskIds: new Set([3, 4, 5]), open: 2 });
+    expect(branchOfTask(tree.childOf, 2)).toEqual({ stickyIds: new Set(), taskIds: new Set(), open: 0 });
+    expect(branchOfSticky(tree.childOf, tree.stickies[0]!)).toEqual({ stickyIds: new Set([1, 3, 4]), taskIds: new Set([1, 3, 4, 5]), open: 2 });
+    expect(branchOfSticky(tree.childOf, tree.childOf.get(1)!).open).toBe(1);
   });
 
   it("gỡ việc hay sticky thì gỡ luôn nhánh (AC-10)", () => {

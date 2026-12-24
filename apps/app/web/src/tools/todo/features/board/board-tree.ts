@@ -78,26 +78,28 @@ export interface Branch {
   readonly open: number;
 }
 
-export function branchOfTask(tree: BoardTree, taskId: number): Branch {
+/** Nhánh đi từ các sticky con `first` xuống. */
+function branchFrom(childOf: BoardTree["childOf"], first: ReadonlyArray<ShownSticky | undefined>): Branch {
   const stickyIds = new Set<number>();
   const taskIds = new Set<number>();
   let open = 0;
-  const first = tree.childOf.get(taskId);
-  const queue = first === undefined ? [] : [first];
+  const queue = first.filter((s) => s !== undefined);
   for (const sticky of queue) {
     stickyIds.add(sticky.id);
     open += openOf(progressOf(sticky));
     for (const task of sticky.tasks) {
       taskIds.add(task.id);
-      const child = tree.childOf.get(task.id);
+      const child = childOf.get(task.id);
       if (child !== undefined) queue.push(child);
     }
   }
   return { stickyIds, taskIds, open };
 }
 
-/** Số việc chưa xong nằm dưới các việc của một sticky (không tính việc của chính nó). */
-export function openBelow(tree: BoardTree, stickyId: number): number {
-  const sticky = tree.stickies.find((s) => s.id === stickyId);
-  return (sticky?.tasks ?? []).reduce((sum, task) => sum + branchOfTask(tree, task.id).open, 0);
+export const branchOfTask = (childOf: BoardTree["childOf"], taskId: number): Branch => branchFrom(childOf, [childOf.get(taskId)]);
+
+/** Mọi thứ đi cùng khi xoá một sticky: chính nó, việc của nó và các nhánh. `open` chỉ đếm việc bên dưới, không đếm việc của chính nó. */
+export function branchOfSticky(childOf: BoardTree["childOf"], sticky: Pick<ShownSticky, "id" | "tasks">): Branch {
+  const below = branchFrom(childOf, sticky.tasks.map((t) => childOf.get(t.id)));
+  return { stickyIds: new Set([sticky.id, ...below.stickyIds]), taskIds: new Set([...sticky.tasks.map((t) => t.id), ...below.taskIds]), open: below.open };
 }

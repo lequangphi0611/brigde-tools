@@ -1,5 +1,6 @@
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
 import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type WriteResult } from "./api.ts";
+import type { Branch } from "./board-tree.ts";
 import { isPlaced, isStickyPlaced, withoutSticky, withoutTask, withSticky, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
@@ -89,6 +90,7 @@ async function remove(
   send: () => Promise<WriteResult<unknown>>,
   failed: string,
   drop: () => Promise<void>,
+  branch?: Branch,
 ): Promise<boolean> {
   const key = `${item.kind}:${item.id}`;
   if (deleting.has(key)) return false;
@@ -96,7 +98,7 @@ async function remove(
   try {
     const changed = session();
     dockStore.report(null);
-    dockStore.removing(item);
+    dockStore.removing(item, branch);
     const res = await send();
     if (changed()) return false;
     if (res.kind === "http" && res.status === 404) {
@@ -129,20 +131,32 @@ async function remove(
   }
 }
 
-export const deleteTask = ({ taskId, title }: { readonly taskId: number; readonly title: string }): Promise<boolean> =>
-  remove({ kind: "task", id: taskId, title }, () => putTaskDeleted(taskId, true), todoCopy.deleteTaskFailed(title), () =>
-    patchCached((board) => withoutTask(board, taskId)),
+/** `branch`: nhánh đi cùng (157), để khay nói số việc và để không báo lỗi cho lần tick của việc trong đó. */
+export const deleteTask = ({ taskId, title, branch }: { readonly taskId: number; readonly title: string; readonly branch?: Branch }): Promise<boolean> =>
+  remove(
+    { kind: "task", id: taskId, title, ...(branch?.open ? { openBelow: branch.open } : {}) },
+    () => putTaskDeleted(taskId, true),
+    todoCopy.deleteTaskFailed(title),
+    () => patchCached((board) => withoutTask(board, taskId)),
+    branch,
   );
 
-export const deleteSticky = ({ stickyId, name, openCount }: { readonly stickyId: number; readonly name: string; readonly openCount: number }): Promise<boolean> =>
-  remove({ kind: "sticky", id: stickyId, name, openCount }, () => putStickyDeleted(stickyId, true), todoCopy.deleteStickyFailed(name), () =>
-    patchCached((board) => withoutSticky(board, stickyId)),
+/** `openCount`: việc chưa xong của sticky; việc trong các nhánh bên dưới cộng thêm vào. */
+export const deleteSticky = ({ stickyId, name, openCount, branch }: { readonly stickyId: number; readonly name: string; readonly openCount: number; readonly branch?: Branch }): Promise<boolean> =>
+  remove(
+    { kind: "sticky", id: stickyId, name, openCount: openCount + (branch?.open ?? 0) },
+    () => putStickyDeleted(stickyId, true),
+    todoCopy.deleteStickyFailed(name),
+    () => patchCached((board) => withoutSticky(board, stickyId)),
+    branch,
   );
 
 function undoMessage(item: Deleted, code: string): string {
   if (code === "sticky_deleted") return todoCopy.undoStickyGone;
   if (code === "sticky_limit") return todoCopy.undoStickyLimit;
   if (code === "sticky_name_taken" && item.kind === "sticky") return todoCopy.undoNameTaken(item.name);
+  if (code === "parent_deleted") return todoCopy.undoParentGone;
+  if (code === "child_sticky_exists" && item.kind === "sticky") return todoCopy.undoChildExists(item.name);
   return todoCopy.undoFailed;
 }
 
@@ -233,7 +247,7 @@ async function placeTask(command: TaskPlacement & { readonly move: boolean }, an
         gone = true;
         await taskGone(taskId);
         tickQueue.forget(taskId);
-      } else if (code === "place_changed" || code === "sticky_not_found") dockStore.report(todoCopy.placeChanged);
+      } else if (code === "place_changed" || code === "own_branch" || code === "sticky_not_found") dockStore.report(todoCopy.placeChanged);
       else dockStore.report(code === "task_limit" ? messages.full : messages.failed);
     },
   });

@@ -687,3 +687,28 @@ describe("tickTask (157 AC-5)", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("xoá cả nhánh (157 AC-10)", () => {
+  const branch = { stickyIds: new Set([9]), taskIds: new Set([11]), open: 2 };
+
+  it("khay giữ số việc chưa xong trong nhánh; lần tick của việc trong đó không báo gì", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const removed = deleteTask({ taskId: 1, title: "A", branch });
+    expect(dockStore.removedHere(11, 9)).toBe(true);
+    calls[0]!.answer(200, {});
+    await removed;
+    expect(dockStore.snapshot().undo).toEqual([{ kind: "task", id: 1, title: "A", openBelow: 2 }]);
+  });
+
+  it.each([
+    ["parent_deleted", "Việc gốc của sticky này đã bị xoá nên chưa lấy lại được."],
+    ["child_sticky_exists", "“A” đang có sticky con khác nên chưa lấy lại được sticky này."],
+  ])("hoàn tác bị từ chối %s", async (code, message) => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "sticky", id: 9, name: "A", openCount: 0 });
+    const undone = undoDelete();
+    calls[0]!.answer(409, { error: code });
+    await undone;
+    expect(dockStore.snapshot().undoError).toBe(message);
+  });
+});

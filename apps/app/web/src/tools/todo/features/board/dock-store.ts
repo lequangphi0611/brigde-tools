@@ -2,7 +2,8 @@ import { createStore } from "./store.ts";
 
 /** Thứ đã xoá còn lấy lại được từ thanh "Hoàn tác". */
 export type Deleted =
-  | { readonly kind: "task"; readonly id: number; readonly title: string }
+  /** `openBelow`: số việc chưa xong trong nhánh đi cùng (157). */
+  | { readonly kind: "task"; readonly id: number; readonly title: string; readonly openBelow?: number }
   | { readonly kind: "sticky"; readonly id: number; readonly name: string; readonly openCount: number };
 
 /** Thứ vừa lấy lại, chờ bảng có nó rồi đưa focus tới. */
@@ -45,8 +46,8 @@ export function createDockStore() {
   let epoch = 0;
   let seq = 0;
   const noticeOf = (kind: DockNotice["kind"], text: string): DockNotice => ({ kind, text, seq: ++seq, at: Date.now() });
-  /** Thứ tab này đã gửi lệnh xoá (đang gửi hoặc đã xong), dạng `kind:id`. */
-  const removed = new Set<string>();
+  /** Thứ tab này đã gửi lệnh xoá (đang gửi hoặc đã xong), khoá `kind:id` → mọi việc, sticky đi cùng (cả nhánh, 157). */
+  const removed = new Map<string, ReadonlySet<string>>();
   return {
     subscribe: store.subscribe,
     snapshot: store.get,
@@ -66,10 +67,13 @@ export function createDockStore() {
       removed.delete(`${item.kind}:${item.id}`);
       patch({ undo: others(store.get().undo, item), undoError: null, boardError: null, notice: noticeOf("restored", text), focus: { kind: item.kind, id: item.id } });
     },
-    removing: (item: Deleted): void => void removed.add(`${item.kind}:${item.id}`),
+    removing(item: Deleted, branch?: { readonly taskIds: Iterable<number>; readonly stickyIds: Iterable<number> }): void {
+      const covered = [`${item.kind}:${item.id}`, ...[...(branch?.taskIds ?? [])].map((id) => `task:${id}`), ...[...(branch?.stickyIds ?? [])].map((id) => `sticky:${id}`)];
+      removed.set(`${item.kind}:${item.id}`, new Set(covered));
+    },
     /** Lệnh xoá không thành, hoặc đã hoàn tác. */
     kept: (item: Pick<Deleted, "kind" | "id">): void => void removed.delete(`${item.kind}:${item.id}`),
-    removedHere: (taskId: number, stickyId: number): boolean => removed.has(`task:${taskId}`) || removed.has(`sticky:${stickyId}`),
+    removedHere: (taskId: number, stickyId: number): boolean => [...removed.values()].some((c) => c.has(`task:${taskId}`) || c.has(`sticky:${stickyId}`)),
     remove: (item: Deleted): void => patch({ undo: others(store.get().undo, item), undoError: null }),
     undoFailed: (undoError: string): void => patch({ undoError, boardError: null, notice: null }),
     requestFocus: (focus: FocusTarget | null): void => patch({ focus }),

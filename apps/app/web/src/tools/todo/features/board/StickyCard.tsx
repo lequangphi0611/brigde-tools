@@ -6,7 +6,7 @@ import { BottomStrip } from "./BottomStrip.tsx";
 import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { chooseForToday, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
-import { progressOf, type ShownSticky } from "./board-tree.ts";
+import { branchOfSticky, branchOfTask, progressOf, type ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed, goToSticky, inRow } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
@@ -189,7 +189,8 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
       busy: arranging,
       up: up === null ? null : () => step(up, index - 1),
       down: down === null ? null : () => step(down, index + 1),
-      targets: others,
+      // Không chuyển một việc vào nhánh của chính nó (157).
+      targets: others.filter((s) => !branchOfTask(childOf, taskId).stickyIds.has(s.id)),
       move: (target) => void leaveRow(clientKey, () => moveTask({ taskId, stickyId: target.id, title, stickyName: target.name })),
     };
   };
@@ -221,12 +222,21 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
   const removeSticky = async (): Promise<void> => {
     if (view.waitingCount > 0) return;
     const section = sectionRef.current;
-    const sibling = (el: Element | null | undefined): Element | null => (el?.getAttribute("data-testid") === "todo-sticky" ? el : null);
-    const neighbour = sibling(section?.nextElementSibling) ?? sibling(section?.previousElementSibling);
-    if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount }))) return;
+    const branch = branchOfSticky(childOf, sticky);
+    // Sticky con: về ⋯ của việc gốc. Sticky chủ đề: sang sticky kế (không thì trước) không đi cùng lần xoá.
+    let target: HTMLElement | null | undefined;
+    if (from !== null) target = inRow(from.stickyId, from.clientKey, "todo-task-actions");
+    else {
+      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="todo-sticky"]'));
+      const at = section === null ? -1 : cards.indexOf(section);
+      const stays = (card: HTMLElement): boolean => !branch.stickyIds.has(Number(card.dataset.stickyId));
+      const neighbour = cards.slice(at + 1).find(stays) ?? cards.slice(0, Math.max(at, 0)).reverse().find(stays);
+      target = neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]');
+    }
+    if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount, branch }))) return;
     // Nếu không đóng, "Hoàn tác" trả sticky về với hàng nút vẫn mở.
     closeMenu(menuKey);
-    if (focusStayed(section)) neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]')?.focus();
+    if (focusStayed(section)) target?.focus();
   };
 
   const setRowEditing = (task: TaskRowView, open: boolean, gone = false): void => {
@@ -272,7 +282,7 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
         task={task}
         menuOpen={openMenu === key}
         onMenu={(open) => onMenu(open ? key : null)}
-        onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title }))}
+        onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title, branch: branchOfTask(childOf, taskId) }))}
         arrange={arrangeOf(task)}
         today={todayOf(task)}
         child={childLink(task)}
