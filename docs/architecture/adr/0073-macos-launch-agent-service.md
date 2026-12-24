@@ -1,0 +1,41 @@
+# ADR-0073: Chạy nền trên macOS bằng LaunchAgent, dùng chung bố cục cài và use case với Windows
+
+- Trạng thái: Proposed
+- Ngày: 2026-12-24
+- Liên quan: story 179 (`docs/features/179-macos-background-service/spec.md`), 182 (`docs/features/182-macos-deploy-rollback/spec.md`), ADR-0026 (chạy nền trên Windows), ADR-0027 (deploy từ zip), ADR-0008 (`dataDir`)
+
+## Bối cảnh
+Máy chạy app chuyển từ Windows sang Mac mini, Windows vẫn phải dùng được. CLI `service` đã tách port, nhưng use case ghép đường dẫn kiểu Windows và chỉ có adapter PowerShell. `gh` và `claude` có thể lưu đăng nhập trong keychain của user. Môi trường phát triển là Linux, không có máy Mac để thử.
+
+## Các lựa chọn
+**Cách chạy nền**
+1. LaunchAgent trong phiên đồ hoạ của user: không cần admin, có keychain, chỉ chạy sau khi đăng nhập.
+2. LaunchDaemon: chạy trước khi đăng nhập, nhưng cần `sudo` để cài và gỡ, và không có keychain đăng nhập nên `gh`, `claude` có thể mất xác thực.
+3. `pm2`, `brew services`: thêm phụ thuộc, bên dưới vẫn là launchd.
+
+**Cách tổ chức code**
+- (a) Một bộ use case, đường dẫn chọn theo nền tảng, mỗi hệ điều hành một bộ adapter.
+- (b) Script shell riêng cho macOS: nhanh lúc đầu, nhưng deploy, sao lưu DB và tự rollback phải viết và kiểm hai lần.
+
+## Quyết định (đề xuất)
+1. **LaunchAgent (1)** `~/Library/LaunchAgents/local.bridge-tools.plist`, nạp vào `gui/<uid>`. `RunAtLoad` bật, `KeepAlive` tắt: không tự chạy lại, như ADR-0026.
+2. **Code theo (a).** Nền tảng được tiêm vào use case như `environment.platform` hiện có. `main.ts` của CLI là nơi duy nhất chọn bộ adapter. Bố cục `releases`, `current.txt`, `service.json`, `deploy.json` giữ nguyên.
+3. **`installRoot` mặc định `~/bridge-tools`.** Tránh Desktop, Documents, Downloads vì macOS giới hạn quyền đọc của chương trình nền ở đó.
+4. **`dataDir` giữ `~/.local/share/gh-issue-translator`** như code hiện tại. Lệnh cài ghi đường dẫn này vào `service.json`, để app nền không tính ra chỗ khác vì thiếu biến môi trường của Terminal.
+5. **PATH và biến CA/proxy ghi vào `service.json.env`** lúc cài, vì launchd không đọc cấu hình shell. Launcher đã áp `service.env` sẵn. Windows giữ cách `setx` ở mức user.
+6. **Đường dẫn node** lấy từ PATH khi trỏ cùng file với `process.execPath`, để không ghim vào thư mục có số phiên bản của Homebrew.
+7. **Dừng app:** `launchctl kill`, giữ LaunchAgent đang nạp; `bootout` chỉ dùng khi gỡ. Sau đó tìm process theo dòng lệnh bằng `ps` và dừng cả cây con, cùng ý với cách (iii) của ADR-0026.
+8. **Trạng thái job** đọc từ `launchctl print`, chỉ lấy vài trường (đang chạy, mã thoát cuối). Không coi đầu ra lệnh này là giao diện ổn định: không đọc được thì trả "không biết". App sống hay chết vẫn xác định bằng HTTP.
+9. **Trạng thái nạp:** có plist mà chưa nạp là `ready`, lệnh chạy tự nạp trước. Bị tắt trong System Settings là `disabled`. Nạp có thể làm app chạy ngay, nên lệnh chạy phải chấp nhận job đang chạy.
+10. **Không có phiên đồ hoạ** (vd qua SSH khi chưa ai đăng nhập) thì `install` dừng ở `no_gui_session`, kiểm trước khi ghi gì.
+11. **`service.json` có quyền 0600** trên macOS, vì có thể chứa địa chỉ proxy kèm tài khoản. Port ghi file thêm khả năng đặt quyền.
+
+## Hệ quả
+- Mac khởi động lại mà chưa ai đăng nhập thì app chưa chạy. Bật FileVault thì không tự đăng nhập được; đây là đánh đổi user chọn.
+- Sửa logic deploy một lần cho cả hai hệ điều hành, nhưng mọi thay đổi phải giữ test của cả hai.
+- **Quyền Local Network** (macOS 15 trở lên, Apple TN3179): app chạy nền có thể bị chặn kết nối tới máy trong mạng nội bộ dù Terminal vẫn vào được. Ảnh hưởng GHES, Jira, LiteLLM nội bộ. App không tự cấp được quyền này; phải nằm trong hướng dẫn và bảng lỗi.
+- Không có toast trên macOS cho tới khi có story riêng.
+- Node đổi bản lớn qua Homebrew có hiệu lực ở lần chạy sau của app, không qua bước deploy.
+
+## Cần kiểm chứng
+Chưa đọc được tài liệu gốc của launchd trong phiên phân tích. Bảng M trong spec 179 và 182, trọng tâm: đọc keychain và quyền Local Network khi chạy từ LaunchAgent (M3; TN3179 do cố vấn nêu, chưa tự đọc được), `launchctl` khi job đang chạy, chưa nạp hoặc bị tắt (M1, M5, M5b), `/usr/bin/tar` giải nén zip bỏ một lớp thư mục (M6), đường dẫn node của Homebrew (M9), và máy macOS của GitHub Actions có phiên đồ hoạ không.
