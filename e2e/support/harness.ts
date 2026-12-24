@@ -303,6 +303,16 @@ function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string
   }
 }
 
+/**
+ * 156: trạng thái sao lưu khi lần thử gần nhất lỗi. `reason` là mã lỗi (nhận cả mã lạ); `lastGoodAt` là giờ ISO UTC của bản sao
+ * định kỳ tốt gần nhất (`null` = chưa có bản nào); `folder` là đường dẫn đầy đủ của `<dataDir>/backups` (`null` = không có).
+ */
+export interface BackupStatusSeed {
+  reason: string;
+  lastGoodAt: string | null;
+  folder: string | null;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -729,6 +739,14 @@ export class Harness {
       throw new Error("POST /__test__/whats-new/batches sai dạng (harness 125 chưa có?)");
     }
     return body as WhatsNewLoadResult;
+  }
+  /**
+   * 156: đặt trạng thái sao lưu của app fake (fake không sao lưu thật); `null` = không lỗi (mặc định, và sau `reset`).
+   * Không tự phát tín hiệu đẩy: trang đang mở cần tải lại hoặc `signalChange`. Route chưa có hoặc body sai → throw.
+   */
+  async setBackupStatus(status: BackupStatusSeed | null) {
+    const res = await this.api.post("/__test__/backup-status", { headers: { "content-type": "application/json" }, data: JSON.stringify(status) });
+    pushOk(res, "POST /__test__/backup-status");
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

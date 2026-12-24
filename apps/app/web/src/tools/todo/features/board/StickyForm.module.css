@@ -1,0 +1,24 @@
+.form[data-color="1"] { --sticky-bg: var(--sticky-1); --sticky-strong: var(--sticky-1-strong); }
+.form[data-color="2"] { --sticky-bg: var(--sticky-2); --sticky-strong: var(--sticky-2-strong); }
+.form[data-color="3"] { --sticky-bg: var(--sticky-3); --sticky-strong: var(--sticky-3-strong); }
+.form[data-color="4"] { --sticky-bg: var(--sticky-4); --sticky-strong: var(--sticky-4-strong); }
+.form[data-color="5"] { --sticky-bg: var(--sticky-5); --sticky-strong: var(--sticky-5-strong); }
+.form[data-color="6"] { --sticky-bg: var(--sticky-6); --sticky-strong: var(--sticky-6-strong); }
+
+.form { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); background: var(--sticky-bg); border: 1px solid var(--sticky-strong); border-radius: var(--radius-lg); color: var(--ink); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.input { width: 100%; min-height: var(--control-h); padding: 0 var(--space-2); border: 1px solid var(--sticky-control); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+.colors { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; border: 0; }
+.legend { padding: 0 0 var(--space-2); }
+.color { appearance: none; width: 28px; height: 28px; margin: 0; border: 1px solid var(--sticky-control); border-radius: var(--radius-pill); cursor: pointer; }
+.color[data-swatch="1"] { background: var(--sticky-1-strong); }
+.color[data-swatch="2"] { background: var(--sticky-2-strong); }
+.color[data-swatch="3"] { background: var(--sticky-3-strong); }
+.color[data-swatch="4"] { background: var(--sticky-4-strong); }
+.color[data-swatch="5"] { background: var(--sticky-5-strong); }
+.color[data-swatch="6"] { background: var(--sticky-6-strong); }
+.color:disabled { cursor: default; }
+.color:checked { outline: 2px solid var(--ink); outline-offset: 2px; }
+.color:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+.error { margin: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

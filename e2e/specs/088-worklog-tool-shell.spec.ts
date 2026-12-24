@@ -136,7 +136,7 @@ test("AC-1 Admin thấy tool trong sidebar và mở trang tool khi chưa đặt 
   const group = sidebar.locator(`li[data-tool="${TOOL}"]`);
   await expect(group).toBeVisible(T10);
   await expect(group).toContainText("Worklog Assistant");
-  await expect.poll(() => toolGroups(page), T10).toEqual(["translator", TOOL, "admin"]);
+  await expect.poll(() => toolGroups(page), T10).toEqual(["translator", TOOL, "todo", "admin"]);
   await expect
     .poll(() => group.locator('[data-testid^="nav-worklog-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-worklog-day", "nav-worklog-home", "nav-worklog-jira-settings"]);
@@ -270,7 +270,7 @@ test("AC-5 Link mời cấp Worklog Assistant không kèm project", async ({ pag
   await expect(page.getByTestId("invite-form")).toBeVisible(T10);
   await expect
     .poll(() => page.getByTestId("invite-tool").evaluateAll((els) => els.map((e) => e.getAttribute("data-tool"))), T10)
-    .toEqual(["translator", TOOL]);
+    .toEqual(["translator", TOOL, "todo"]);
   const translatorSet = page.locator('[data-testid="invite-tool"][data-tool="translator"]');
   const worklogSet = page.locator(`[data-testid="invite-tool"][data-tool="${TOOL}"]`);
   await expect(translatorSet.getByTestId("invite-project-option").filter({ hasText: TITLE_1 })).toBeVisible();

@@ -40,6 +40,13 @@ export const IconWarn = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
   </svg>
 );
 
+/** Mũi tên đứng lên hoặc xuống: hướng sẽ cuộn (146). */
+export const IconArrow = ({ direction, size = 12, strokeWidth = 1.5 }: IconProps & { readonly direction: "up" | "down" }) => (
+  <svg width={size} height={size} viewBox="0 0 12 12" strokeWidth={strokeWidth} {...base}>
+    <path d={direction === "up" ? "M6 10V2M2.5 5.5L6 2l3.5 3.5" : "M6 2v8M2.5 6.5L6 10l3.5-3.5"} />
+  </svg>
+);
+
 export const IconChevron = ({ size = 12, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 12 12" strokeWidth={strokeWidth} {...base}>
     <path d="M2.5 4.5L6 8l3.5-3.5" />

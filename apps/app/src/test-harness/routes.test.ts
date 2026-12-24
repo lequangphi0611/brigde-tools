@@ -549,3 +549,21 @@ describe("103 /reset xoá read state theo người xem", () => {
     expect((db.prepare("SELECT COUNT(*) AS n FROM issue_assignee_set").get() as { n: number }).n).toBe(0);
   });
 });
+
+describe("156 POST /__test__/backup-status", () => {
+  it("giá trị đi qua queries.status; null và /reset về không lỗi; sai dạng → 400, giữ giá trị cũ", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: string) => (await app.request(`/__test__${path}`, { method: "POST", ...(body !== undefined ? { headers: { "content-type": "application/json" }, body } : {}) })).status;
+    const seed = { reason: "ly_do_la", lastGoodAt: null, folder: "C:\\x\\backups" };
+    expect(await post("/backup-status", JSON.stringify(seed))).toBe(200);
+    expect(deps.queries.status.get().backup).toEqual(seed);
+    for (const bad of ["{", "", JSON.stringify({ reason: "x" }), JSON.stringify({ ...seed, extra: 1 })]) expect(await post("/backup-status", bad)).toBe(400);
+    expect(deps.queries.status.get().backup).toEqual(seed);
+    expect(await post("/backup-status", "null")).toBe(200);
+    expect(deps.queries.status.get().backup).toBeNull();
+    await post("/backup-status", JSON.stringify(seed));
+    await post("/reset");
+    expect(deps.queries.status.get().backup).toBeNull();
+  });
+});

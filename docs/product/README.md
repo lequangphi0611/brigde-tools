@@ -11,6 +11,7 @@ Ai dùng app, trong hoàn cảnh nào, và phản hồi dùng thật: [users.md]
 | `translator` (GH Issue Translator) | [tools/translator/README.md](tools/translator/README.md) | [tools/translator/vision.md](tools/translator/vision.md) | MVP trong [roadmap.md](roadmap.md) | Đang chạy |
 | `prompt-coach` (Prompt Coach) | [tools/prompt-coach/README.md](tools/prompt-coach/README.md) | [tools/prompt-coach/vision.md](tools/prompt-coach/vision.md) | [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md) | Chưa có code |
 | `worklog-assistant` (Worklog Assistant) | [tools/worklog-assistant/README.md](tools/worklog-assistant/README.md) | [tools/worklog-assistant/vision.md](tools/worklog-assistant/vision.md) | [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md) | Đang chạy |
+| `todo` (Todo) | [tools/todo/README.md](tools/todo/README.md) | [tools/todo/vision.md](tools/todo/vision.md) | [tools/todo/roadmap.md](tools/todo/roadmap.md) | Đang làm |
 | `slack-catchup` (Slack Catchup, tên tạm) | [tools/slack-catchup/README.md](tools/slack-catchup/README.md) | [tools/slack-catchup/vision.md](tools/slack-catchup/vision.md) | [tools/slack-catchup/roadmap.md](tools/slack-catchup/roadmap.md) | Chưa có code |
 
 Thêm tool mới: skill `/roadmap` thêm một dòng vào bảng này; định danh `<tool>` dùng chung ở mọi nơi (ADR-0028 mục 1).

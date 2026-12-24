@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { ActionRow } from "./ActionRow.tsx";
+import { IconWarn } from "../../../../shared/ui/Icons.tsx";
+import type { TaskRowView } from "./board-logic.ts";
+import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
+import { focusStayed } from "./focus.ts";
+import { linkParts } from "./link-parts.ts";
+import { MoreButton } from "./MoreButton.tsx";
+import { ArrangeButton, ArrangeButtons, MoveControl, type RowArrange, type RowToday } from "./TaskArrange.tsx";
+import { isCancelKey } from "./quick-add-keys.ts";
+import { TaskEditor } from "./TaskEditor.tsx";
+import styles from "./TaskRow.module.css";
+
+/** "Đang lưu" chỉ hiện khi lần lưu lâu hơn mức này, để mạng nhanh không nháy chữ. */
+const SAVING_LABEL_DELAY_MS = 400;
+
+interface TaskRowProps {
+  readonly task: TaskRowView;
+  /** Hàng nút của dòng này đang mở (cả bảng mỗi lúc một hàng). */
+  readonly menuOpen: boolean;
+  readonly onMenu: (open: boolean) => void;
+  readonly onDelete: (taskId: number, title: string, clientKey: string) => void;
+  /** `null`: dòng không sắp xếp, chuyển được (đã xong, chưa lưu). */
+  readonly arrange: RowArrange | null;
+  /** `null`: không có nút Hôm nay (chưa lưu, hoặc đã xong mà không nằm trong Hôm nay). */
+  readonly today: RowToday | null;
+  /** Ô sửa của dòng đang mở. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
+  readonly editing: boolean;
+  readonly onEditing: (editing: boolean, gone?: boolean) => void;
+  /** Bảng không còn trả dòng này: nó chỉ còn hiện vì đang sửa. */
+  readonly missing: boolean;
+  readonly onToggle: (taskId: number, title: string, done: boolean) => void;
+  readonly onRetry: (clientKey: string) => void;
+  readonly onDiscard: (clientKey: string) => void;
+}
+
+function SavingLabel() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), SAVING_LABEL_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return visible ? <span className={`${styles.saving} t-meta`}>{todoCopy.saving}</span> : null;
+}
+
+/** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
+export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+  const { taskId, title, clientKey, state } = task;
+  const titleId = `todo-task-title-${clientKey}`;
+  const toggleId = `todo-task-toggle-${clientKey}`;
+  const rowRef = useRef<HTMLLIElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  /** Ô sửa vừa đóng: trả focus về ⋯ (nút chỉ có lại sau lần vẽ này). */
+  const focusMore = useRef(false);
+
+  useEffect(() => {
+    if (editing || !focusMore.current) return;
+    focusMore.current = false;
+    moreRef.current?.focus();
+  }, [editing]);
+
+  const startEdit = (): void => {
+    onMenu(false);
+    onEditing(true);
+  };
+  const stopEdit = (gone: boolean): void => {
+    // Đang gõ chỗ khác trong lúc chờ lưu thì không giật focus về.
+    focusMore.current = focusStayed(rowRef.current);
+    onEditing(false, gone);
+  };
+
+  return (
+    <li
+      ref={rowRef}
+      className={`${styles.row} t-body`}
+      data-testid="todo-task"
+      data-state={state}
+      data-key={clientKey}
+      data-editing={editing ? "true" : undefined}
+      data-menu={menuOpen ? "open" : undefined}
+      onKeyDown={(event) => {
+        const { key, keyCode, repeat, isComposing } = event.nativeEvent;
+        if (!menuOpen || !isCancelKey({ key, keyCode, repeat, isComposing })) return;
+        onMenu(false);
+        moreRef.current?.focus();
+      }}
+    >
+      <span className={styles.hit}>
+        {state === "unsaved" ? (
+          <span className={styles.warn}>
+            <IconWarn />
+          </span>
+        ) : (
+          <input
+            type="checkbox"
+            className={styles.toggle}
+            data-testid="todo-task-toggle"
+            id={toggleId}
+            aria-label={title}
+            checked={state === "done"}
+            disabled={taskId === null}
+            onChange={(event) => {
+              if (taskId !== null) onToggle(taskId, title, event.target.checked);
+            }}
+          />
+        )}
+      </span>
+      {editing && taskId !== null ? (
+        <TaskEditor taskId={taskId} title={title} describedBy={toggleId} missing={missing} onClose={stopEdit} />
+      ) : (
+        <span
+          className={styles.title}
+          id={titleId}
+          data-editable={taskId === null ? undefined : "true"}
+          onClick={() => {
+            // Đang bôi đen để chép thì không mở ô sửa.
+            if (taskId !== null && !window.getSelection()?.toString()) startEdit();
+          }}
+        >
+          {linkParts(title).map((part, index) =>
+            part.link ? (
+              // Bấm link chỉ mở link: không lan lên chữ (mở ô sửa). `noreferrer` để địa chỉ nội bộ của app không lộ ra ngoài.
+              <a key={index} href={part.text} target="_blank" rel="noopener noreferrer" data-testid="todo-task-link" onClick={(event) => event.stopPropagation()}>
+                {part.text}
+              </a>
+            ) : (
+              part.text
+            ),
+          )}
+        </span>
+      )}
+      {state === "saving" ? <SavingLabel /> : null}
+      {taskId !== null && !editing ? (
+        <span className={styles.more}>
+          {today === null || today.rank === null ? null : (
+            <span className={`${styles.rank} t-label`} data-testid="todo-task-today-rank" title={todoCopy.todayMark(today.rank)}>
+              <span className="sr-only">{todoCopy.todayMarkPrefix}</span>
+              {today.rank}
+            </span>
+          )}
+          <MoreButton
+            buttonRef={moreRef}
+            size="row"
+            testId="todo-task-actions"
+            label={todoCopy.taskActions(title)}
+            expanded={menuOpen}
+            onToggle={() => onMenu(!menuOpen)}
+          />
+        </span>
+      ) : null}
+      {menuOpen && taskId !== null && !editing ? (
+        <div className={styles.menu}>
+          <ActionRow label={todoCopy.taskActions(title)} testId="todo-task-action-row">
+            {today === null ? null : (
+              <div className={styles.today}>
+                <ArrangeButton
+                  testId="todo-task-today"
+                  label={today.chosen ? todoCopy.removeFromToday : todoCopy.addToToday}
+                  busy={today.busy}
+                  act={() => {
+                    // Chọn xong thì hàng nút đóng, focus ở lại ⋯ của chính việc này.
+                    moreRef.current?.focus();
+                    onMenu(false);
+                    today.toggle();
+                  }}
+                />
+              </div>
+            )}
+            <Button data-testid="todo-task-rename" onClick={startEdit}>
+              {todoCopy.rename}
+            </Button>
+            {arrange === null ? null : <ArrangeButtons arrange={arrange} />}
+            <span className={styles.danger}>
+              <Button data-testid="todo-task-delete" onClick={() => onDelete(taskId, title, clientKey)}>
+                {todoCopy.delete}
+              </Button>
+            </span>
+            {arrange === null || arrange.targets.length === 0 ? null : <MoveControl title={title} arrange={arrange} />}
+          </ActionRow>
+        </div>
+      ) : null}
+      {state === "unsaved" && task.reason !== null ? (
+        <div className={`${styles.problem} t-meta`}>
+          <p className={styles.reason}>
+            {task.reason === "task_deleted" ? null : <strong>{todoCopy.unsaved}</strong>} <span>{UNSAVED_REASONS[task.reason]}</span>
+          </p>
+          {task.reason === "task_deleted" ? null : (
+            <Button data-testid="todo-task-retry" aria-describedby={titleId} onClick={() => onRetry(clientKey)}>
+              {todoCopy.retry}
+            </Button>
+          )}
+          <Button data-testid="todo-task-discard" aria-describedby={titleId} onClick={() => onDiscard(clientKey)}>
+            {todoCopy.discard}
+          </Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}

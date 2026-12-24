@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { createDockStore } from "./dock-store.ts";
+
+describe("dock store (146)", () => {
+  it("lỗi của bảng: câu mới thay câu cũ, đóng thì mất", () => {
+    const dock = createDockStore();
+    dock.report("một");
+    dock.report("hai");
+    expect(dock.snapshot().boardError).toBe("hai");
+    dock.report(null);
+    expect(dock.snapshot().boardError).toBeNull();
+  });
+
+  it("bỏ hết khi đổi người: đời mới, lượt gửi cũ nhận ra", () => {
+    const dock = createDockStore();
+    dock.report("x");
+    const epoch = dock.epoch();
+    dock.reset();
+    expect(dock.snapshot().boardError).toBeNull();
+    expect(dock.epoch()).not.toBe(epoch);
+  });
+
+  it("ngăn xếp hoàn tác: xoá lại cùng thứ thì không thành hai mục; bỏ mục nào chỉ mất mục đó", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    const c = { kind: "task", id: 3, title: "C" } as const;
+    const s = { kind: "sticky", id: 1, name: "S", openCount: 2 } as const;
+    for (const item of [a, c, s, a]) dock.deleted(item);
+    expect(dock.snapshot().undo).toEqual([c, s, a]);
+    dock.remove(s);
+    expect(dock.snapshot().undo).toEqual([c, a]);
+  });
+
+  it("lỗi hoàn tác và lỗi của bảng không đứng cùng lúc; xoá thêm hay đóng mục thì câu cũ mất", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    dock.deleted(a);
+    dock.report("bảng");
+    dock.undoFailed("hoàn tác");
+    expect(dock.snapshot()).toMatchObject({ boardError: null, undoError: "hoàn tác" });
+    dock.report("bảng");
+    expect(dock.snapshot().undoError).toBeNull();
+    dock.undoFailed("hoàn tác");
+    dock.deleted({ kind: "task", id: 2, title: "B" });
+    expect(dock.snapshot().undoError).toBeNull();
+    dock.undoFailed("hoàn tác");
+    dock.remove(a);
+    expect(dock.snapshot().undoError).toBeNull();
+  });
+
+  it("hoàn tác xong: bỏ mục, hiện câu đã lấy lại và xin focus; câu ở lại khi đóng một mục còn lại (AC-25)", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    const c = { kind: "task", id: 3, title: "C" } as const;
+    dock.deleted(a);
+    dock.deleted(c);
+    dock.undoFailed("hoàn tác");
+    dock.restored(c, "Đã lấy lại “C”.");
+    expect(dock.snapshot()).toMatchObject({ undo: [a], undoError: null, boardError: null, notice: { kind: "restored", text: "Đã lấy lại “C”." }, focus: { kind: "task", id: 3 } });
+    dock.remove(a);
+    expect(dock.snapshot().notice?.text).toBe("Đã lấy lại “C”.");
+    dock.closeNotice();
+    expect(dock.snapshot().notice).toBeNull();
+  });
+
+  it("mỗi lần lấy lại là một câu mới để nút phụ khoá lại (AC-26)", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    dock.restored(a, "x");
+    const first = dock.snapshot().notice!.seq;
+    dock.restored(a, "x");
+    expect(dock.snapshot().notice!.seq).toBeGreaterThan(first);
+  });
+
+  it.each([
+    ["xoá thứ khác", (dock: ReturnType<typeof createDockStore>) => dock.deleted({ kind: "task", id: 2, title: "B" })],
+    ["bắt đầu một lệnh xoá", (dock: ReturnType<typeof createDockStore>) => dock.report(null)],
+    ["lỗi của bảng", (dock: ReturnType<typeof createDockStore>) => dock.report("lỗi")],
+    ["lỗi hoàn tác", (dock: ReturnType<typeof createDockStore>) => dock.undoFailed("lỗi")],
+    ["đổi người", (dock: ReturnType<typeof createDockStore>) => dock.reset()],
+  ])("câu đã lấy lại mất khi %s (AC-25)", (_label, act) => {
+    const dock = createDockStore();
+    dock.restored({ kind: "task", id: 1, title: "A" }, "x");
+    act(dock);
+    expect(dock.snapshot().notice).toBeNull();
+  });
+
+  it("thông báo mới thay câu cũ và lỗi; bỏ lỗi cũ không bỏ thông báo", () => {
+    const dock = createDockStore();
+    dock.report("lỗi");
+    dock.moved("Đã chuyển");
+    expect(dock.snapshot()).toMatchObject({ boardError: null, notice: { kind: "moved", text: "Đã chuyển" } });
+    dock.clearError();
+    expect(dock.snapshot().notice?.text).toBe("Đã chuyển");
+    dock.report("lỗi");
+    dock.clearError();
+    expect(dock.snapshot().boardError).toBeNull();
+  });
+});

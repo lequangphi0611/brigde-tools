@@ -1,6 +1,6 @@
 import type { AiProviderName, EnvironmentState } from "./environment-report.ts";
 
-export type StatusProblem = "github" | "claude_cli" | "ai_api" | "poll_failed" | "poll_overdue" | "engine_failed";
+export type StatusProblem = "github" | "claude_cli" | "ai_api" | "poll_failed" | "poll_overdue" | "engine_failed" | "backup_failed";
 
 /** Kiểu input khai báo lại (Operations không import domain Tracking/Translation); read model ánh xạ. */
 export interface StatusProblemsInput {
@@ -16,6 +16,8 @@ export interface StatusProblemsInput {
    * cho key nào.
    */
   readonly lastEngineRun: { readonly outcome: string; readonly keySource?: string } | null;
+  /** (156) Lần thử sao lưu định kỳ gần nhất lỗi. */
+  readonly backupFailed: boolean;
 }
 
 /**
@@ -52,5 +54,6 @@ export function statusProblems(input: StatusProblemsInput): StatusProblem[] {
   if (outcome !== undefined && outcome !== "ok" && outcome !== "input_too_large" && outcome !== "output_too_large" && !isRequesterKeyFailure(run!)) {
     problems.push("engine_failed");
   }
+  if (input.backupFailed) problems.push("backup_failed");
   return problems;
 }

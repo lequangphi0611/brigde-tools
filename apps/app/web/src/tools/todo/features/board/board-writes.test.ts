@@ -1,0 +1,629 @@
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { notifySignOut } from "../../../../shared/api/session-signals.ts";
+import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
+import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
+import { chooseForToday, deleteSticky, deleteTask, editSticky, moveTask, placeTodayItem, renameTask, reorderSticky, reorderTask, undoDelete } from "./board-writes.ts";
+
+const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
+const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, doneCount: 0, tasks });
+const TODAY = { day: "2026-12-07", items: [], previous: null };
+const boardOf = (...stickies: StickyDto[]): BoardDto => ({ today: TODAY, stickies });
+const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: boardOf(...stickies) });
+
+interface Call {
+  readonly method: string;
+  readonly url: string;
+  readonly body: unknown;
+  readonly answer: (status: number, body: unknown) => void;
+  readonly drop: () => void;
+}
+
+function network(): Call[] {
+  const calls: Call[] = [];
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    new Promise<Response>((resolve, reject) => {
+      calls.push({
+        method: init?.method ?? "GET",
+        url,
+        body: init?.body === undefined ? undefined : JSON.parse(init.body as string),
+        answer: (status, body) => resolve(new Response(JSON.stringify(body), { status })),
+        drop: () => reject(new TypeError("offline")),
+      });
+    }),
+  );
+  return calls;
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function setup(...stickies: StickyDto[]) {
+  const calls = network();
+  const client = new QueryClient();
+  client.setQueryData(todoBoardQueryKey, loaded(...stickies));
+  bindBoardClient(client);
+  switchOwner("mai");
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const cached = (): BoardDto | undefined => client.getQueryData<ReturnType<typeof loaded>>(todoBoardQueryKey)?.data;
+  return { calls, client, invalidate, cached };
+}
+
+beforeEach(() => vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined }));
+afterEach(() => {
+  notifySignOut();
+  vi.unstubAllGlobals();
+});
+
+describe("renameTask (146 AC-1, AC-2, AC-14)", () => {
+  it("không vá gì trước câu trả lời; xong thì chỉ vá tên và tải lại", async () => {
+    const { calls, invalidate, cached } = setup(sticky(1, "s", [task(1, "Cũ", "2026-01-02T00:00:00.000Z")]));
+    const result = renameTask(1, "Mới");
+    expect(calls[0]).toMatchObject({ method: "PATCH", url: "/api/todo/tasks/1", body: { title: "Mới" } });
+    expect(cached()!.stickies[0]!.tasks[0]!.title).toBe("Cũ");
+    calls[0]!.answer(200, task(1, "Mới"));
+    expect(await result).toBe("saved");
+    expect(cached()!.stickies[0]!.tasks[0]).toMatchObject({ title: "Mới", doneAt: "2026-01-02T00:00:00.000Z" });
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("server lỗi hoặc mất mạng: báo lỗi, tải lại bảng", async () => {
+    const { calls, invalidate } = setup(sticky(1, "s", [task(1)]));
+    const failed = renameTask(1, "Mới");
+    calls[0]!.answer(500, { error: "internal" });
+    expect(await failed).toBe("failed");
+    const lost = renameTask(1, "Mới");
+    calls[1]!.drop();
+    expect(await lost).toBe("failed");
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it("việc đã bị xoá ở nơi khác: bỏ dòng và báo việc không còn", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1), task(2)]));
+    const result = renameTask(1, "Mới");
+    calls[0]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe("gone");
+    expect(cached()!.stickies[0]!.tasks.map((t) => t.id)).toEqual([2]);
+    expect(dockStore.snapshot().boardError).toBe("Việc này không còn trên bảng.");
+  });
+
+  it("đăng xuất rồi cùng người vào lại trong lúc gửi: bỏ kết quả", async () => {
+    const { calls, invalidate } = setup(sticky(1, "s", [task(1)]));
+    const result = renameTask(1, "Mới");
+    notifySignOut();
+    switchOwner("mai");
+    calls[0]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe("dropped");
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(dockStore.snapshot().boardError).toBeNull();
+    expect(quickAddQueue.snapshot().owner).toBe("mai");
+  });
+});
+
+describe("sửa thứ đã bị xoá (146 AC-29)", () => {
+  it("đổi tên gặp 404 thì bỏ cả câu lỗi tick của việc đó", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    tickQueue.set({ taskId: 1, stickyId: 1, title: "A" }, true);
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    expect(tickQueue.snapshot().errors.size).toBe(1);
+    const result = renameTask(1, "Mới");
+    calls[1]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe("gone");
+    expect(tickQueue.snapshot().errors.size).toBe(0);
+  });
+
+  it("sửa sticky gặp 404: gỡ sticky khỏi bảng, báo sticky không còn", async () => {
+    const { calls, cached } = setup(sticky(1, "s"), sticky(2, "t"));
+    const result = editSticky(1, { name: "Mới", color: 1 });
+    calls[0]!.answer(404, { error: "sticky_not_found" });
+    expect(await result).toEqual({ kind: "gone" });
+    expect(cached()!.stickies.map((x) => x.id)).toEqual([2]);
+    expect(dockStore.snapshot().boardError).toBe("Sticky này không còn trên bảng.");
+  });
+});
+
+describe("editSticky (146 AC-3, AC-4)", () => {
+  it("chỉ vá tên và màu, giữ danh sách việc đang có", async () => {
+    const { calls, cached } = setup(sticky(1, "Cũ", [task(1)]));
+    const result = editSticky(1, { name: "Mới", color: 3 });
+    expect(calls[0]).toMatchObject({ method: "PATCH", url: "/api/todo/stickies/1" });
+    calls[0]!.answer(200, { ...sticky(1, "Mới"), color: 3, tasks: [] });
+    await settle();
+    expect(await result).toEqual({ kind: "saved" });
+    expect(cached()!.stickies[0]).toMatchObject({ name: "Mới", color: 3, tasks: [{ id: 1 }] });
+  });
+
+  it("trùng tên trả mã lỗi để form nói rõ", async () => {
+    const { calls } = setup(sticky(1, "Cũ"));
+    const result = editSticky(1, { name: "Trùng", color: 1 });
+    calls[0]!.answer(409, { error: "sticky_name_taken" });
+    expect(await result).toEqual({ kind: "failed", code: "sticky_name_taken" });
+  });
+});
+
+const titles = (board: BoardDto | undefined) => board!.stickies.flatMap((s) => s.tasks.map((t) => t.title));
+const items = () => dockStore.snapshot().undo;
+
+describe("xoá (146 AC-5, AC-7)", () => {
+  it("dòng chỉ biến mất khi server đã xoá, rồi vào ngăn hoàn tác", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1, "A"), task(2, "B")]));
+    const result = deleteTask({ taskId: 1, title: "A" });
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/tasks/1/deleted", body: { deleted: true } });
+    expect(titles(cached())).toEqual(["A", "B"]);
+    calls[0]!.answer(200, { ok: true });
+    expect(await result).toBe(true);
+    expect(titles(cached())).toEqual(["B"]);
+    expect(items()).toEqual([{ kind: "task", id: 1, title: "A" }]);
+  });
+
+  it("bấm hai lần trong lúc gửi chỉ một request", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1)]));
+    const first = deleteTask({ taskId: 1, title: "A" });
+    expect(await deleteTask({ taskId: 1, title: "A" })).toBe(false);
+    expect(calls).toHaveLength(1);
+    calls[0]!.answer(200, { ok: true });
+    await first;
+  });
+
+  it("server lỗi: còn nguyên, có câu lỗi, không có mục hoàn tác", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1, "A")]));
+    const one = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(500, { error: "internal" });
+    expect(await one).toBe(false);
+    expect(dockStore.snapshot().boardError).toBe("Chưa xoá được “A”. Hãy thử lại.");
+    const two = deleteSticky({ stickyId: 1, name: "s", openCount: 1 });
+    calls[1]!.answer(500, { error: "internal" });
+    expect(await two).toBe(false);
+    expect(dockStore.snapshot().boardError).toBe("Chưa xoá được sticky “s”. Hãy thử lại.");
+    expect(titles(cached())).toEqual(["A"]);
+    expect(items()).toEqual([]);
+  });
+
+  it.each([
+    ["việc không còn trên bảng đọc lại: coi là đã xoá", [sticky(1, "s")], true],
+    ["việc còn: báo lỗi", [sticky(1, "s", [task(1, "A")])], false],
+  ])("mất câu trả lời, %s", async (_label, reread, removed) => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const result = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, boardOf(...reread));
+    expect(await result).toBe(removed);
+    expect(items()).toHaveLength(removed ? 1 : 0);
+  });
+
+  it("mất câu trả lời và không đọc được bảng: báo lỗi", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const result = deleteSticky({ stickyId: 1, name: "s", openCount: 1 });
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.drop();
+    expect(await result).toBe(false);
+    expect(items()).toEqual([]);
+  });
+
+  it("đổi người lúc đang vá cache: mục hoàn tác của người cũ không sang người mới", async () => {
+    const { calls, client } = setup(sticky(1, "s", [task(1, "A")]));
+    vi.spyOn(client, "cancelQueries").mockImplementationOnce(async () => {
+      notifySignOut();
+      switchOwner("an");
+    });
+    const result = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(200, { ok: true });
+    expect(await result).toBe(false);
+    expect(dockStore.snapshot().undo).toEqual([]);
+  });
+
+  it("việc đã bị xoá ở nơi khác: bỏ dòng, báo, không có mục hoàn tác", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1, "A")]));
+    const result = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe(true);
+    expect(titles(cached())).toEqual([]);
+    expect(items()).toEqual([]);
+    expect(dockStore.snapshot().boardError).toBe("Việc này không còn trên bảng.");
+  });
+});
+
+describe("hoàn tác (146 AC-5, AC-7)", () => {
+  it("lùi mục mới nhất trước; xong thì bỏ mục, xin focus, tải lại", async () => {
+    const { calls, invalidate } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    dockStore.deleted({ kind: "sticky", id: 7, name: "S", openCount: 0 });
+    const result = undoDelete();
+    void undoDelete();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/stickies/7/deleted", body: { deleted: false } });
+    calls[0]!.answer(200, { ok: true });
+    await result;
+    expect(items()).toEqual([{ kind: "task", id: 1, title: "A" }]);
+    expect(dockStore.snapshot().focus).toEqual({ kind: "sticky", id: 7 });
+    expect(dockStore.snapshot().notice).toMatchObject({ kind: "restored", text: "Đã lấy lại sticky “S”." });
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it.each([
+    [409, "sticky_name_taken", "Đã có sticky “S”. Đổi tên sticky đó rồi hoàn tác lại."],
+    [409, "sticky_limit", "Đã đủ 20 sticky. Xoá bớt một sticky rồi hoàn tác lại."],
+    [409, "sticky_deleted", "Sticky chứa việc này đã bị xoá nên chưa lấy lại được việc."],
+    [500, "internal", "Chưa hoàn tác được. Hãy thử lại."],
+  ])("%i %s: mục ở lại với câu lỗi", async (status, code, message) => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "sticky", id: 7, name: "S", openCount: 0 });
+    const result = undoDelete();
+    calls[0]!.answer(status, { error: code });
+    await result;
+    expect(items()).toHaveLength(1);
+    expect(dockStore.snapshot().undoError).toBe(message);
+    expect(dockStore.snapshot().notice).toBeNull();
+  });
+
+  it("mất câu trả lời nhưng đọc lại thấy việc: coi là xong", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    const result = undoDelete();
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, boardOf(sticky(1, "s", [task(1, "A")])));
+    await result;
+    expect(items()).toEqual([]);
+    expect(dockStore.snapshot().notice?.text).toBe("Đã lấy lại “A”.");
+  });
+
+  it("đăng xuất thì mất ngăn hoàn tác", () => {
+    setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    switchOwner("mai");
+    expect(items()).toHaveLength(1);
+    notifySignOut();
+    expect(items()).toEqual([]);
+  });
+});
+
+describe("tick và xoá trong cùng tab (146 AC-7, AC-14)", () => {
+  const target = { taskId: 1, stickyId: 1, title: "A" };
+
+  it("tick 404 của việc chính tab này đang xoá thì không báo việc không còn", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    tickQueue.set(target, true);
+    const removed = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(404, { error: "task_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBeNull();
+    calls[1]!.answer(200, { ok: true });
+    await removed;
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+
+  it("tick 404 sau khi tab này xoá sticky chứa việc cũng không báo", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const removed = deleteSticky({ stickyId: 1, name: "s", openCount: 1 });
+    calls[0]!.answer(200, { ok: true });
+    await removed;
+    tickQueue.set(target, true);
+    calls[1]!.answer(404, { error: "task_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+
+  it("xoá không thành hoặc đã hoàn tác thì tick 404 sau đó vẫn báo", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const failed = deleteTask({ taskId: 1, title: "A" });
+    calls[0]!.answer(500, { error: "internal" });
+    await failed;
+    const removed = deleteTask({ taskId: 1, title: "A" });
+    calls[1]!.answer(200, { ok: true });
+    await removed;
+    const undone = undoDelete();
+    calls[2]!.answer(200, { ok: true });
+    await undone;
+    tickQueue.set(target, true);
+    calls[3]!.answer(404, { error: "task_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBe("Việc này không còn trên bảng.");
+  });
+
+  it("xoá xong một việc thì câu lỗi tick của nó mất", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    tickQueue.set(target, true);
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    const removed = deleteTask({ taskId: 1, title: "A" });
+    calls[1]!.answer(200, { ok: true });
+    await removed;
+    expect(tickQueue.snapshot().errors.size).toBe(0);
+  });
+});
+
+describe("hoàn tác khi ngăn xếp đổi giữa chừng", () => {
+  it("lỗi của mục không còn ở cuối thì không gán cho mục khác", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "sticky", id: 7, name: "S", openCount: 0 });
+    const result = undoDelete();
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    calls[0]!.answer(409, { error: "sticky_limit" });
+    await result;
+    expect(dockStore.snapshot().undoError).toBeNull();
+    expect(items()).toHaveLength(2);
+  });
+
+  it("đăng xuất trong lúc hoàn tác: người vào sau bấm được ngay", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted({ kind: "task", id: 1, title: "A" });
+    const old = undoDelete();
+    notifySignOut();
+    switchOwner("an");
+    dockStore.deleted({ kind: "task", id: 2, title: "B" });
+    const next = undoDelete();
+    expect(calls).toHaveLength(2);
+    calls[0]!.answer(200, { ok: true });
+    await old;
+    // Lượt cũ về muộn không được mở khoá cho lượt đang chạy của người sau.
+    void undoDelete();
+    expect(calls).toHaveLength(2);
+    calls[1]!.answer(200, { ok: true });
+    await next;
+    expect(items()).toEqual([]);
+  });
+});
+
+describe("sắp xếp và chuyển việc (146 AC-18, AC-20)", () => {
+  const three = () => sticky(1, "s", [task(1, "A"), task(2, "B"), task(3, "C")]);
+  const down = { taskId: 1, stickyId: 1, beforeId: 3 };
+  const run = () => reorderTask(down, "A: vị trí 2 trên 3");
+
+  it("lệnh đang gửi giữ ở store, chưa vào cache; xong thì vá cache và tải lại", async () => {
+    const { calls, cached, invalidate } = setup(three());
+    const result = run();
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/tasks/1/place", body: { stickyId: 1, beforeId: 3 } });
+    expect(arrangeStore.get()).toMatchObject({ pending: { kind: "task", taskId: 1 }, announcement: "A: vị trí 2 trên 3" });
+    expect(titles(cached())).toEqual(["A", "B", "C"]);
+    calls[0]!.answer(200, { ok: true });
+    await result;
+    expect(arrangeStore.get().pending).toBeNull();
+    expect(titles(cached())).toEqual(["B", "A", "C"]);
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("đang gửi thì bỏ qua lệnh thêm", async () => {
+    const { calls } = setup(three());
+    const first = run();
+    await run();
+    expect(await moveTask({ taskId: 2, stickyId: 2, title: "B", stickyName: "t" })).toBe(false);
+    expect(calls).toHaveLength(1);
+    calls[0]!.answer(200, { ok: true });
+    await first;
+  });
+
+  it.each([
+    [500, "internal", "Chưa đổi được thứ tự. Hãy thử lại."],
+    [409, "place_changed", "Bảng vừa đổi ở nơi khác. Hãy thử lại."],
+    [404, "sticky_not_found", "Bảng vừa đổi ở nơi khác. Hãy thử lại."],
+    [404, "task_not_found", "Việc này không còn trên bảng."],
+  ])("%i %s: giữ thứ tự cũ, có câu lỗi, bỏ câu đọc vị trí", async (status, code, message) => {
+    const { calls, cached } = setup(three());
+    const result = run();
+    calls[0]!.answer(status, { error: code });
+    // `true` = việc không còn trên bảng: dòng mất, sticky phải đưa focus đi.
+    expect(await result).toBe(code === "task_not_found");
+    expect(dockStore.snapshot().boardError).toBe(message);
+    expect(arrangeStore.get()).toEqual({ pending: null, announcement: "" });
+    if (code !== "task_not_found") expect(titles(cached())).toEqual(["A", "B", "C"]);
+  });
+
+  it.each([
+    ["server đã đổi: hiện thứ tự server, không báo lỗi", [task(2, "B"), { ...task(1, "A"), position: 3 }, { ...task(3, "C"), position: 4 }], ["B", "A", "C"], null],
+    ["server chưa đổi: báo lỗi", null, ["A", "B", "C"], "Chưa đổi được thứ tự. Hãy thử lại."],
+  ])("mất câu trả lời, %s", async (_label, after, shown, error) => {
+    const { calls, cached } = setup(three());
+    const result = run();
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, boardOf(after === null ? three() : sticky(1, "s", after)));
+    await result;
+    expect(titles(cached())).toEqual(shown);
+    expect(dockStore.snapshot().boardError).toBe(error);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("chuyển việc đã bị xoá ở nơi khác: việc rời sticky, báo không còn, không báo đã chuyển", async () => {
+    const { calls, cached } = setup(three(), sticky(2, "t"));
+    const result = moveTask({ taskId: 1, stickyId: 2, title: "A", stickyName: "t" });
+    calls[0]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe(true);
+    expect(titles(cached())).toEqual(["B", "C"]);
+    expect(dockStore.snapshot()).toMatchObject({ boardError: "Việc này không còn trên bảng.", notice: null });
+  });
+
+  it("mất câu trả lời mà đọc lại thấy đã đúng chỗ: chỉ dời việc đó, không ghi đè cả bảng bằng ảnh vừa đọc", async () => {
+    const { calls, client, cached } = setup(three());
+    const result = run();
+    calls[0]!.drop();
+    await settle();
+    // Lượt đọc lại chụp trước khi "D" được ghi vào cache.
+    client.setQueryData(todoBoardQueryKey, loaded(sticky(1, "s", [task(1, "A"), task(2, "B"), task(3, "C"), task(4, "D")])));
+    calls[1]!.answer(200, boardOf(sticky(1, "s", [task(2, "B"), { ...task(1, "A"), position: 3 }, { ...task(3, "C"), position: 4 }])));
+    await result;
+    expect(titles(cached())).toEqual(["B", "A", "C", "D"]);
+  });
+
+  it("đổi người lúc đang vá cache: không ghi tên việc người cũ sang người mới", async () => {
+    const { calls, client } = setup(three(), sticky(2, "t"));
+    vi.spyOn(client, "cancelQueries").mockImplementationOnce(async () => {
+      notifySignOut();
+      switchOwner("an");
+    });
+    const result = moveTask({ taskId: 1, stickyId: 2, title: "A", stickyName: "t" });
+    calls[0]!.answer(200, { ok: true });
+    expect(await result).toBe(false);
+    expect(dockStore.snapshot().notice).toBeNull();
+    expect(arrangeStore.get()).toEqual({ pending: null, announcement: "" });
+  });
+
+  it("chuyển xong thì báo; đích đủ 200 hay lỗi khác thì nói rõ, việc ở nguyên", async () => {
+    const { calls, cached } = setup(three(), sticky(2, "t"));
+    const move = () => moveTask({ taskId: 1, stickyId: 2, title: "A", stickyName: "t" });
+    for (const [status, code, message] of [
+      [409, "task_limit", "“t” đã đủ 200 việc chưa xong."],
+      [500, "internal", "Chưa chuyển được “A”. Hãy thử lại."],
+    ] as const) {
+      const failed = move();
+      calls.at(-1)!.answer(status, { error: code });
+      expect(await failed).toBe(false);
+      expect(dockStore.snapshot().boardError).toBe(message);
+    }
+    expect(cached()!.stickies[1]!.tasks).toEqual([]);
+    const done = move();
+    calls.at(-1)!.answer(200, { ok: true });
+    expect(await done).toBe(true);
+    expect(cached()!.stickies[1]!.tasks.map((x) => x.title)).toEqual(["A"]);
+    expect(dockStore.snapshot()).toMatchObject({ boardError: null, notice: { kind: "moved", text: "Đã chuyển “A” sang “t”." } });
+  });
+
+  it("đăng xuất trong lúc gửi: bỏ kết quả, người sau gửi được ngay", async () => {
+    const { calls } = setup(three());
+    const old = run();
+    notifySignOut();
+    switchOwner("an");
+    expect(arrangeStore.get().pending).toBeNull();
+    const next = run();
+    calls[0]!.answer(200, { ok: true });
+    await old;
+    expect(arrangeStore.get().pending).not.toBeNull();
+    calls[1]!.answer(200, { ok: true });
+    await next;
+  });
+});
+
+
+describe("đổi thứ tự sticky (146 AC-19, AC-20)", () => {
+  const three = () => [sticky(1, "S"), sticky(2, "T"), sticky(3, "U")];
+  const names = (board: BoardDto | undefined) => board!.stickies.map((s) => s.name);
+  const up = () => reorderSticky({ stickyId: 3, beforeId: 2 }, "U: vị trí 2 trên 3");
+
+  it("chờ server mới vá cache; đang gửi thì bỏ qua lệnh khác", async () => {
+    const { calls, cached } = setup(...three());
+    const first = up();
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/stickies/3/place", body: { beforeId: 2 } });
+    expect(arrangeStore.get()).toMatchObject({ pending: { kind: "sticky", stickyId: 3 }, announcement: "U: vị trí 2 trên 3" });
+    await up();
+    expect(calls).toHaveLength(1);
+    expect(names(cached())).toEqual(["S", "T", "U"]);
+    calls[0]!.answer(200, { ok: true });
+    await first;
+    expect(names(cached())).toEqual(["S", "U", "T"]);
+    expect(arrangeStore.get().pending).toBeNull();
+  });
+
+  it.each([
+    [500, "internal", "Chưa đổi được thứ tự. Hãy thử lại.", ["S", "T", "U"]],
+    [409, "place_changed", "Bảng vừa đổi ở nơi khác. Hãy thử lại.", ["S", "T", "U"]],
+    [404, "sticky_not_found", "Sticky này không còn trên bảng.", ["S", "T"]],
+  ])("%i %s", async (status, code, message, shown) => {
+    const { calls, cached } = setup(...three());
+    const result = up();
+    calls[0]!.answer(status, { error: code });
+    await result;
+    expect(dockStore.snapshot().boardError).toBe(message);
+    expect(names(cached())).toEqual(shown);
+    expect(arrangeStore.get()).toEqual({ pending: null, announcement: "" });
+  });
+
+  it("mất câu trả lời nhưng server đã đổi: lấy thứ tự của server, không dời thêm", async () => {
+    const { calls, cached } = setup(...three());
+    const result = up();
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, boardOf(sticky(1, "S"), { ...sticky(3, "U"), position: 2 }, { ...sticky(2, "T"), position: 3 }));
+    await result;
+    expect(names(cached())).toEqual(["S", "U", "T"]);
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+});
+
+describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
+  const DAY = TODAY.day;
+  const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
+  const two = () => sticky(1, "s", [task(1, "A"), task(2, "B")]);
+  const withToday = (day: string, ...ids: number[]): BoardDto => ({ stickies: [two()], today: { day, items: refs(...ids), previous: null } });
+  function start(...ids: number[]) {
+    const context = setup(two());
+    context.client.setQueryData(todoBoardQueryKey, { kind: "ok" as const, data: withToday(DAY, ...ids) });
+    const items = () => context.cached()!.today.items.map((i) => i.id);
+    return { ...context, items };
+  }
+
+  it("đưa vào: gửi ngày đang hiện; xong mới vá cache rồi tải lại", async () => {
+    const { calls, items, invalidate } = start(1);
+    const result = chooseForToday({ day: DAY, taskId: 2, chosen: true }, "Đã đưa");
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/today/item", body: { day: DAY, item: { kind: "task", id: 2 }, chosen: true } });
+    expect(arrangeStore.get()).toEqual({ pending: { kind: "today-item", day: DAY, taskId: 2, chosen: true }, announcement: "Đã đưa" });
+    expect(items()).toEqual([1]);
+    calls[0]!.answer(200, { ok: true });
+    await result;
+    expect(items()).toEqual([1, 2]);
+    expect(arrangeStore.get().pending).toBeNull();
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("đổi chỗ: gửi mốc before; xong thì vá cache", async () => {
+    const { calls, items } = start(1, 2);
+    const result = placeTodayItem({ day: DAY, taskId: 2, beforeId: 1 }, "B: vị trí 1 trên 2");
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/today/place", body: { day: DAY, item: { kind: "task", id: 2 }, before: { kind: "task", id: 1 } } });
+    calls[0]!.answer(200, { ok: true });
+    await result;
+    expect(items()).toEqual([2, 1]);
+  });
+
+  it("đang gửi một lệnh sắp xếp thì bỏ qua", async () => {
+    const { calls } = start(1);
+    const first = chooseForToday({ day: DAY, taskId: 2, chosen: true });
+    await chooseForToday({ day: DAY, taskId: 1, chosen: false });
+    await placeTodayItem({ day: DAY, taskId: 1, beforeId: null }, "");
+    await reorderTask({ taskId: 1, stickyId: 1, beforeId: null }, "");
+    expect(calls).toHaveLength(1);
+    calls[0]!.answer(200, { ok: true });
+    await first;
+  });
+
+  it.each([
+    [500, "internal", "Chưa cập nhật được Hôm nay. Hãy thử lại."],
+    [409, "day_changed", "Đã sang ngày mới. Hãy chọn lại."],
+    [409, "today_limit", "Hôm nay đã có 20 việc. Bỏ bớt rồi thêm."],
+    [409, "place_changed", "Bảng vừa đổi ở nơi khác. Hãy thử lại."],
+    [404, "today_item_not_found", "Bảng vừa đổi ở nơi khác. Hãy thử lại."],
+  ])("%i %s: cache giữ nguyên, có câu lỗi, tải lại bảng", async (status, code, message) => {
+    const { calls, items, invalidate } = start(1);
+    const result = chooseForToday({ day: DAY, taskId: 2, chosen: true }, "Đã đưa");
+    calls[0]!.answer(status, { error: code });
+    await result;
+    expect(dockStore.snapshot().boardError).toBe(message);
+    expect(arrangeStore.get()).toEqual({ pending: null, announcement: "" });
+    expect(items()).toEqual([1]);
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("việc đã bị xoá ở nơi khác: gỡ khỏi bảng và báo việc không còn", async () => {
+    const { calls, cached } = start();
+    const result = chooseForToday({ day: DAY, taskId: 2, chosen: true });
+    calls[0]!.answer(404, { error: "task_not_found" });
+    await result;
+    expect(dockStore.snapshot().boardError).toBe("Việc này không còn trên bảng.");
+    expect(cached()!.stickies[0]!.tasks.map((t) => t.id)).toEqual([1]);
+  });
+
+  it.each([
+    ["đã ghi: hiện luôn, không báo lỗi", withToday(DAY, 1, 2), [1, 2], null],
+    ["chưa ghi: báo lỗi", withToday(DAY, 1), [1], "Chưa cập nhật được Hôm nay. Hãy thử lại."],
+    ["đã sang ngày khác: báo ngày mới", withToday("2026-12-08"), [1], "Đã sang ngày mới. Hãy chọn lại."],
+  ])("mất câu trả lời, đọc lại thấy %s", async (_label, reread, shown, error) => {
+    const { calls, items } = start(1);
+    const result = chooseForToday({ day: DAY, taskId: 2, chosen: true });
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, reread);
+    await result;
+    expect(dockStore.snapshot().boardError).toBe(error);
+    expect(items()).toEqual(shown);
+  });
+});

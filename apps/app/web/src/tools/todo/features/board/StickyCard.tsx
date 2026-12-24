@@ -1,0 +1,431 @@
+import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { ActionRow } from "./ActionRow.tsx";
+import { BottomStrip } from "./BottomStrip.tsx";
+import type { StickyDto } from "./api.ts";
+import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
+import { chooseForToday, deleteSticky, deleteTask, moveTask, reorderSticky, reorderTask } from "./board-writes.ts";
+import { newClientKey } from "./client-key.ts";
+import { todoCopy } from "./copy.ts";
+import { focusStayed } from "./focus.ts";
+import { MoreButton } from "./MoreButton.tsx";
+import { checkPaste, pasteRoom, splitPaste, type PasteCheck, type PasteLine } from "./paste-lines.ts";
+import { PasteBox } from "./PasteBox.tsx";
+import { enterAction, isCancelKey } from "./quick-add-keys.ts";
+import styles from "./StickyCard.module.css";
+import { taskTodayOf, type TodayView } from "./today-logic.ts";
+import { StickyEditForm } from "./StickyEditForm.tsx";
+import { TaskRow } from "./TaskRow.tsx";
+import { useStickyScroll, type RevealRows } from "./use-sticky-scroll.ts";
+import { StickyArrangeButtons, type RowArrange, type RowToday } from "./TaskArrange.tsx";
+
+interface StickyCardProps {
+  readonly sticky: StickyDto;
+  readonly others: readonly StickyDto[];
+  /** Id mọi sticky theo thứ tự đang hiện, để tính "Lên trước", "Xuống sau". */
+  readonly order: readonly number[];
+  /** Khoá của hàng nút đang mở trên cả bảng (`menuKeys`). */
+  readonly openMenu: string | null;
+  readonly onMenu: Dispatch<SetStateAction<string | null>>;
+  readonly view: StickyView;
+  /** Dải Hôm nay đang hiện: nút và dấu số của từng dòng suy ra từ đây. */
+  readonly today: TodayView;
+  /** Đang gửi một lệnh sắp xếp, chuyển hay Hôm nay: các nút báo bận. */
+  readonly arranging: boolean;
+  /** Tên việc của lần tick lỗi gần nhất trong sticky này. */
+  readonly tickError: string | null;
+  /** Mở hay đóng form sửa: trang cần biết để báo khi sticky đang sửa biến mất (AC-29). */
+  readonly onStickyEditing: (stickyId: number, editing: boolean) => void;
+  readonly focusQuickAdd: boolean;
+  readonly onQuickAddFocused: () => void;
+  readonly onAdd: (clientKey: string, title: string) => void;
+  readonly onToggle: (taskId: number, title: string, done: boolean) => void;
+  readonly onRetry: (clientKey: string) => void;
+  readonly onRetryAll: (clientKeys: readonly string[]) => void;
+  readonly onDiscard: (clientKey: string) => void;
+}
+
+/** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
+export function StickyCard({ sticky, others, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pasteFailure, setPasteFailure] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  /** Đoạn nhiều dòng vừa dán, đang hỏi trước khi ghi. */
+  const [paste, setPaste] = useState<{ readonly lines: readonly PasteLine[]; readonly titles: readonly string[] } | null>(null);
+  /** Màu đang chọn trong form sửa; `null` = không sửa. */
+  const [editColor, setEditColor] = useState<number | null>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const focusMore = useRef(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [doneExpanded, setDoneExpanded] = useState(false);
+  /** Dòng đang sửa (khoá phía client → bản chụp lúc mở ô). */
+  const [editing, setEditing] = useState<ReadonlyMap<string, TaskRowView>>(new Map());
+  const held = holdEditing(view, editing);
+  const done = doneSection(held, doneExpanded, new Set(editing.keys()));
+  const menuKey = menuKeys.sticky(sticky.id);
+  const menuOpen = openMenu === menuKey;
+
+  useEffect(() => {
+    if (editColor !== null || !focusMore.current) return;
+    focusMore.current = false;
+    moreRef.current?.focus();
+  }, [editColor]);
+
+  const stopEdit = (): void => {
+    focusMore.current = focusStayed(sectionRef.current);
+    setEditColor(null);
+    onStickyEditing(sticky.id, false);
+  };
+  /** Các dòng vừa ghi, vừa dán hay vừa đổi chỗ, cần cuộn tới trong vùng cuộn của sticky. */
+  const revealRows = useRef<RevealRows | null>(null);
+  const { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow } = useStickyScroll(revealRows, order.join(","));
+
+  useEffect(() => {
+    if (!focusQuickAdd) return;
+    inputRef.current?.focus();
+    onQuickAddFocused();
+  }, [focusQuickAdd, onQuickAddFocused]);
+
+  const submit = (raw: string): void => {
+    const title = checkTaskTitle(raw);
+    if (title.kind === "empty") return;
+    if (title.kind === "too_long") return setError(todoCopy.titleTooLong(title.length));
+    if (view.openCount >= MAX_OPEN_TASKS) return setError(todoCopy.taskLimit);
+    const clientKey = newClientKey();
+    revealRows.current = { first: clientKey, last: clientKey };
+    setError(null);
+    setText("");
+    onAdd(clientKey, title.text);
+  };
+
+  const pasteError = (check: Exclude<PasteCheck, { kind: "ok" }>): string => {
+    if (check.kind === "too_long") return todoCopy.pasteLineTooLong(check.line, check.length);
+    return check.room === 0 ? todoCopy.taskLimit : todoCopy.pasteNoRoom(check.room, check.count);
+  };
+  /** Kiểm đoạn dán; không ghi được thì nói lý do và không hỏi. */
+  const checkedPaste = (lines: readonly PasteLine[]): readonly string[] | null => {
+    const check = checkPaste(lines, pasteRoom(view.openCount));
+    if (check.kind === "ok") {
+      setPasteFailure(null);
+      return check.titles;
+    }
+    setPaste(null);
+    setPasteFailure(pasteError(check));
+    inputRef.current?.focus();
+    return null;
+  };
+  const cancelPaste = (): void => {
+    setPaste(null);
+    setPasteFailure(null);
+    inputRef.current?.focus();
+  };
+  const confirmPaste = (): void => {
+    if (paste === null) return;
+    // Số còn chỗ có thể đã đổi trong lúc đang hỏi.
+    const titles = checkedPaste(paste.lines);
+    if (titles === null) return;
+    const keys = titles.map(() => newClientKey());
+    // Cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối.
+    revealRows.current = { first: keys[0]!, last: keys.at(-1)! };
+    titles.forEach((title, i) => onAdd(keys[i]!, title));
+    setPaste(null);
+    inputRef.current?.focus();
+  };
+  const cancelOnEscape = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const { key, keyCode, repeat, isComposing } = event.nativeEvent;
+    if ((paste === null && pasteFailure === null) || !isCancelKey({ key, keyCode, repeat, isComposing })) return;
+    event.preventDefault();
+    cancelPaste();
+  };
+  const retryable = retryableKeys(view);
+
+  /** "Thử lại" / "Bỏ" làm nút biến mất: đưa focus về ô ghi nhanh, không để rơi về đầu trang. */
+  const thenFocusQuickAdd = (act: (clientKey: string) => void) => (clientKey: string) => {
+    act(clientKey);
+    inputRef.current?.focus({ preventScroll: true });
+  };
+  const retry = thenFocusQuickAdd(onRetry);
+  const discard = thenFocusQuickAdd(onDiscard);
+  /** Chỉ đóng nếu vẫn là hàng nút của thứ vừa xoá: người dùng có thể đã mở hàng khác. */
+  const closeMenu = (key: string): void => onMenu((open) => (open === key ? null : open));
+
+  /**
+   * Cho dòng `clientKey` rời sticky (xoá, chuyển đi, hay đổi chỗ mà hoá ra đã bị xoá ở nơi khác): rời thật thì đóng hàng nút và đưa focus tới ⋯ của dòng kế (không còn thì ô ghi
+   * nhanh), trừ khi người dùng đã sang chỗ khác.
+   */
+  const leaveRow = async (clientKey: string, act: () => Promise<boolean>): Promise<void> => {
+    const next = focusAfterDelete([...held.open, ...done.rows], clientKey);
+    if (!(await act())) return;
+    closeMenu(menuKeys.task(sticky.id, clientKey));
+    const section = sectionRef.current;
+    if (!focusStayed(section?.querySelector(`[data-key="${clientKey}"]`))) return;
+    const target = next === null ? null : section?.querySelector<HTMLElement>(`[data-key="${next}"] [data-testid="todo-task-actions"]`);
+    (target ?? inputRef.current)?.focus();
+  };
+
+  const movable = view.open.flatMap((r) => (r.taskId === null ? [] : [r.taskId]));
+  /** Lên, xuống, chuyển của một dòng; chỉ việc chưa xong đã lưu mới có. */
+  const arrangeOf = (task: TaskRowView): RowArrange | null => {
+    const { taskId, title, clientKey } = task;
+    const targets = task.state === "open" && taskId !== null ? arrangeTargets(movable, taskId) : null;
+    if (targets === null || taskId === null) return null;
+    const step = (to: { readonly beforeId: number | null }, index: number): void => {
+      // Dòng vừa đổi chỗ phải còn trong tầm nhìn của vùng cuộn.
+      revealRows.current = { first: clientKey, last: clientKey };
+      // Việc đã bị xoá ở nơi khác thì dòng mất: đưa focus đi như lúc xoá.
+      void leaveRow(clientKey, () => reorderTask({ taskId, stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count)));
+    };
+    const { up, down, index } = targets;
+    return {
+      busy: arranging,
+      up: up === null ? null : () => step(up, index - 1),
+      down: down === null ? null : () => step(down, index + 1),
+      targets: others,
+      move: (target) => void leaveRow(clientKey, () => moveTask({ taskId, stickyId: target.id, title, stickyName: target.name })),
+    };
+  };
+
+  const todayOf = ({ taskId, title, state }: TaskRowView): RowToday | null => {
+    if (taskId === null) return null;
+    const found = taskTodayOf(today, taskId, state === "done");
+    if (found === null) return null;
+    const { chosen, rank, position } = found;
+    return {
+      busy: arranging,
+      chosen,
+      rank,
+      toggle: () => void chooseForToday({ day: today.day, taskId, chosen: !chosen }, chosen ? "" : todoCopy.addedToToday(title, position, position)),
+    };
+  };
+
+  const stickyArrange = (): Pick<RowArrange, "busy" | "up" | "down"> => {
+    const targets = arrangeTargets(order, sticky.id);
+    const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
+      void reorderSticky({ stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(sticky.name, index + 1, order.length));
+    return {
+      busy: arranging,
+      up: targets === null || targets.up === null ? null : step(targets.up, targets.index - 1),
+      down: targets === null || targets.down === null ? null : step(targets.down, targets.index + 1),
+    };
+  };
+
+  const removeSticky = async (): Promise<void> => {
+    if (view.waitingCount > 0) return;
+    const section = sectionRef.current;
+    const sibling = (el: Element | null | undefined): Element | null => (el?.getAttribute("data-testid") === "todo-sticky" ? el : null);
+    const neighbour = sibling(section?.nextElementSibling) ?? sibling(section?.previousElementSibling);
+    if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount }))) return;
+    // Nếu không đóng, "Hoàn tác" trả sticky về với hàng nút vẫn mở.
+    closeMenu(menuKey);
+    if (focusStayed(section)) neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]')?.focus();
+  };
+
+  const setRowEditing = (task: TaskRowView, open: boolean, gone = false): void => {
+    setEditing((current) => {
+      const next = new Map(current);
+      if (open) next.set(task.clientKey, task);
+      else next.delete(task.clientKey);
+      return next;
+    });
+    if (open) return;
+    // Đóng ô của dòng chỉ còn hiện vì đang sửa: dòng biến mất theo, focus về ô ghi nhanh thay vì rơi về đầu trang.
+    const stays = view.open.some((r) => r.clientKey === task.clientKey) || doneSection(view, doneExpanded).rows.some((r) => r.clientKey === task.clientKey);
+    // `gone`: `view` của lần gọi này có thể cũ hơn câu trả lời "không còn việc đó".
+    if ((gone || !stays) && focusStayed(sectionRef.current?.querySelector(`[data-key="${task.clientKey}"]`))) inputRef.current?.focus({ preventScroll: true });
+  };
+
+  const shown = new Set([...view.open, ...view.done].map((r) => r.clientKey));
+  const reasonId = `todo-sticky-delete-reason-${sticky.id}`;
+  const row = (task: StickyView["open"][number]) => {
+    const key = menuKeys.task(sticky.id, task.clientKey);
+    return (
+      <TaskRow
+        key={task.clientKey}
+        task={task}
+        menuOpen={openMenu === key}
+        onMenu={(open) => onMenu(open ? key : null)}
+        onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title }))}
+        arrange={arrangeOf(task)}
+        today={todayOf(task)}
+        editing={editing.has(task.clientKey)}
+        onEditing={(open, gone) => setRowEditing(task, open, gone)}
+        missing={!shown.has(task.clientKey)}
+        onToggle={onToggle}
+        onRetry={retry}
+        onDiscard={discard}
+      />
+    );
+  };
+  const rows = [
+    ...held.open.map(row),
+    ...(view.doneCount > 0
+      ? [
+          <li key="done-heading" className={`${styles.doneHeading} t-label`} data-done-heading>
+            <span>{todoCopy.doneHeading(view.doneCount)}</span>
+            {done.canToggle ? (
+              <Button variant="ghost" data-testid="todo-done-toggle" aria-expanded={doneExpanded} onClick={() => setDoneExpanded((open) => !open)}>
+                {doneExpanded ? todoCopy.collapseDone : todoCopy.showMoreDone}
+              </Button>
+            ) : null}
+          </li>,
+        ]
+      : []),
+    ...done.rows.map(row),
+    ...(done.older > 0
+      ? [
+          <li key="done-older" className={`${styles.older} t-meta`} data-testid="todo-done-older">
+            {todoCopy.olderDone(done.older)}
+          </li>,
+        ]
+      : []),
+  ];
+
+  return (
+    <section ref={sectionRef} className={styles.sticky} data-testid="todo-sticky" data-sticky-id={sticky.id} data-color={editColor ?? sticky.color}>
+      {editColor !== null ? (
+        <StickyEditForm sticky={sticky} others={others} color={editColor} onColor={setEditColor} onClose={stopEdit} />
+      ) : (
+        <div
+          className={styles.head}
+          onKeyDown={(event) => {
+            const { key, keyCode, repeat, isComposing } = event.nativeEvent;
+            if (!menuOpen || !isCancelKey({ key, keyCode, repeat, isComposing })) return;
+            onMenu(null);
+            moreRef.current?.focus();
+          }}
+        >
+          <header className={styles.bar}>
+            <h2 className={`${styles.name} t-title-section`}>{sticky.name}</h2>
+            <div className={`${styles.side} t-label`} data-reserve={todoCopy.unsavedCount(99)}>
+              {view.unsavedCount > 0 ? (
+                <span className={`${styles.unsaved} t-label`} data-testid="todo-sticky-unsaved-count" role="status">
+                  <IconWarn size={12} />
+                  {todoCopy.unsavedCount(view.unsavedCount)}
+                </span>
+              ) : null}
+              <span className={`${styles.count} t-meta`} data-testid="todo-sticky-open-count">
+                {todoCopy.openCount(view.openCount)}
+              </span>
+            </div>
+            <MoreButton
+              buttonRef={moreRef}
+              size="bar"
+              testId="todo-sticky-actions"
+              label={todoCopy.stickyActions(sticky.name)}
+              expanded={menuOpen}
+              onToggle={() => onMenu(menuOpen ? null : menuKey)}
+            />
+          </header>
+          {menuOpen ? (
+            <div className={styles.menu}>
+              <ActionRow label={todoCopy.stickyActions(sticky.name)} testId="todo-sticky-action-row">
+                <Button
+                  data-testid="todo-sticky-edit"
+                  onClick={() => {
+                    onMenu(null);
+                    setEditColor(sticky.color);
+                    onStickyEditing(sticky.id, true);
+                  }}
+                >
+                  {todoCopy.editSticky}
+                </Button>
+                <span className={styles.danger}>
+                  <Button
+                    data-testid="todo-sticky-delete"
+                    aria-disabled={view.waitingCount > 0}
+                    aria-describedby={view.waitingCount > 0 ? reasonId : undefined}
+                    onClick={() => void removeSticky()}
+                  >
+                    {todoCopy.deleteSticky}
+                  </Button>
+                </span>
+                {view.waitingCount > 0 ? (
+                  <p className={`${styles.reason} t-meta`} id={reasonId} data-testid="todo-sticky-delete-reason">
+                    {todoCopy.deleteBlocked(view.waitingCount)}
+                  </p>
+                ) : null}
+                <StickyArrangeButtons arrange={stickyArrange()} />
+              </ActionRow>
+            </div>
+          ) : null}
+        </div>
+      )}
+      <div className={styles.add} onKeyDown={cancelOnEscape}>
+        <input
+          ref={inputRef}
+          className={`${styles.input} t-body`}
+          type="text"
+          autoComplete="off"
+          enterKeyHint="done"
+          data-testid="todo-quick-add"
+          aria-label={todoCopy.quickAddLabel(sticky.name)}
+          placeholder={todoCopy.quickAddPlaceholder}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setError(null);
+            setPasteFailure(null);
+          }}
+          onPaste={(event) => {
+            const lines = splitPaste(event.clipboardData.getData("text/plain"));
+            setPasteFailure(null);
+            if (lines === null) return;
+            // Nhiều dòng: chữ đang gõ giữ nguyên, hỏi trước khi ghi.
+            event.preventDefault();
+            setError(null);
+            const titles = checkedPaste(lines);
+            if (titles !== null) setPaste({ lines, titles });
+          }}
+          onKeyDown={(event) => {
+            const { key, keyCode, repeat } = event.nativeEvent;
+            if (enterAction({ key, keyCode, repeat, isComposing: event.nativeEvent.isComposing }) === "submit") submit(event.currentTarget.value);
+          }}
+        />
+        {error !== null ? (
+          <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-quick-add-error">
+            {error}
+          </p>
+        ) : null}
+        {pasteFailure !== null ? (
+          <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-paste-error">
+            {pasteFailure}
+          </p>
+        ) : null}
+        {paste !== null ? <PasteBox titles={paste.titles} onAdd={confirmPaste} onCancel={cancelPaste} /> : null}
+        {retryable.length >= 2 ? (
+          <div className={styles.retryAll}>
+            <Button
+              data-testid="todo-retry-all"
+              onClick={() => {
+                onRetryAll(retryable);
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {todoCopy.retryAll}
+            </Button>
+          </div>
+        ) : null}
+        {tickError !== null ? (
+          <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-tick-error">
+            {todoCopy.tickFailed(tickError)}
+          </p>
+        ) : null}
+      </div>
+      <div ref={scrollerRef} className={styles.scroller} onScroll={onScroll}>
+        <div ref={contentRef}>
+          {held.open.length + view.doneCount + done.rows.length === 0 ? (
+            <p className={`${styles.muted} t-meta`} data-testid="todo-sticky-empty">
+              {todoCopy.noTasks}
+            </p>
+          ) : (
+            // Một danh sách cho cả hai phần: tick chỉ đổi chỗ phần tử (không dựng lại) nên focus ở lại ô tick.
+            <ul className={styles.list}>{rows}</ul>
+          )}
+        </div>
+      </div>
+      <BottomStrip strip={strip} doneCount={view.doneCount} onDone={jumpToDone} onMore={scrollBelow} />
+    </section>
+  );
+}

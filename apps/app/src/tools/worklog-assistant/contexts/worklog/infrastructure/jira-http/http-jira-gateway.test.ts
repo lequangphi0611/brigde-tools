@@ -16,6 +16,9 @@ import {
 } from "../../../../shared/ports/testing/jira-gateway.contract.ts";
 import { parseJiraBaseUrl } from "../../domain/jira-base-url.ts";
 import { HttpJiraGateway, JIRA_MAX_BODY_BYTES, JIRA_SEARCH_MAX_BODY_BYTES, JIRA_WORKLOG_MAX_BODY_BYTES } from "./http-jira-gateway.ts";
+import { stubUnresolvableHost, UNRESOLVABLE_HOST } from "./testing/unresolvable-host.ts";
+
+const dnsLookups = stubUnresolvableHost();
 
 interface Seen {
   readonly method: string;
@@ -96,7 +99,7 @@ runJiraGatewayContract("HttpJiraGateway (server node:http cục bộ)", {
     const gateway = new HttpJiraGateway();
     if ("unreachable" in scenario) {
       if (scenario.unreachable === "refused") return { gateway, baseUrl: base(`http://127.0.0.1:${await closedPort()}/jira`), calls: () => 0 };
-      if (scenario.unreachable === "dns") return { gateway, baseUrl: base("http://jira.nonexistent.invalid/jira"), calls: () => 0 };
+      if (scenario.unreachable === "dns") return { gateway, baseUrl: base(`http://${UNRESOLVABLE_HOST}/jira`), calls: () => 0 };
       const hang = await listen(() => {}); // timeout: nhận request, không bao giờ trả lời
       return { gateway, baseUrl: base(`http://127.0.0.1:${hang.port}/jira`), calls: () => hang.seen.length };
     }
@@ -169,7 +172,8 @@ describe("HttpJiraGateway (088 AC-15, ADR-0044)", () => {
   it("cổng đóng → refused; tên không phân giải → dns", async () => {
     const g = new HttpJiraGateway();
     expect(await g.checkServer(base(`http://127.0.0.1:${await closedPort()}`), opts)).toEqual({ kind: "unreachable", reason: "refused" });
-    expect(await g.checkServer(base("http://jira.nonexistent.invalid"), opts)).toEqual({ kind: "unreachable", reason: "dns" });
+    expect(await g.checkServer(base(`http://${UNRESOLVABLE_HOST}`), opts)).toEqual({ kind: "unreachable", reason: "dns" });
+    expect(dnsLookups()).toBe(1); // qua lookup giả, không ra DNS của máy
   });
 
   const pad = (n: number) => "x".repeat(n);
@@ -268,7 +272,7 @@ runJiraWhoAmIContract("HttpJiraGateway (server node:http cục bộ)", {
     const gateway = new HttpJiraGateway();
     if ("unreachable" in scenario) {
       if (scenario.unreachable === "refused") return { gateway, baseUrl: base(`http://127.0.0.1:${await closedPort()}/jira`), token: PAT, calls: () => 0 };
-      if (scenario.unreachable === "dns") return { gateway, baseUrl: base("http://jira.nonexistent.invalid/jira"), token: PAT, calls: () => 0 };
+      if (scenario.unreachable === "dns") return { gateway, baseUrl: base(`http://${UNRESOLVABLE_HOST}/jira`), token: PAT, calls: () => 0 };
       const hang = await listen(() => {});
       return { gateway, baseUrl: base(`http://127.0.0.1:${hang.port}/jira`), token: PAT, calls: () => hang.seen.length };
     }
@@ -520,7 +524,7 @@ runJiraWorklogsContract("HttpJiraGateway (server node:http cục bộ)", {
     const gateway = new HttpJiraGateway();
     if ("unreachable" in scenario) {
       if (scenario.unreachable === "refused") return { gateway, baseUrl: base(`http://127.0.0.1:${await closedPort()}/jira`), token: PAT, calls: () => 0 };
-      if (scenario.unreachable === "dns") return { gateway, baseUrl: base("http://jira.nonexistent.invalid/jira"), token: PAT, calls: () => 0 };
+      if (scenario.unreachable === "dns") return { gateway, baseUrl: base(`http://${UNRESOLVABLE_HOST}/jira`), token: PAT, calls: () => 0 };
       const hang = await listen(() => {});
       return { gateway, baseUrl: base(`http://127.0.0.1:${hang.port}/jira`), token: PAT, calls: () => hang.seen.length };
     }
@@ -894,7 +898,7 @@ runJiraLogContract("HttpJiraGateway (server node:http cục bộ)", {
     const received: ContractReceivedWrite[] = [];
     if ("unreachable" in scenario) {
       if (scenario.unreachable === "refused") return { gateway, baseUrl: base(`http://127.0.0.1:${await closedPort()}/jira`), token: PAT, calls: () => 0, received: () => received };
-      if (scenario.unreachable === "dns") return { gateway, baseUrl: base("http://jira.nonexistent.invalid/jira"), token: PAT, calls: () => 0, received: () => received };
+      if (scenario.unreachable === "dns") return { gateway, baseUrl: base(`http://${UNRESOLVABLE_HOST}/jira`), token: PAT, calls: () => 0, received: () => received };
       const hang = await listen(() => {});
       return { gateway, baseUrl: base(`http://127.0.0.1:${hang.port}/jira`), token: PAT, calls: () => hang.seen.length, received: () => received };
     }

@@ -85,6 +85,21 @@ import { IssueSubIssuesQuery } from "./tools/translator/queries/issue-sub-issues
 import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
+import { AddSticky } from "./tools/todo/contexts/task-board/application/add-sticky.ts";
+import { ChooseForToday } from "./tools/todo/contexts/task-board/application/choose-for-today.ts";
+import { PlaceTodayItem } from "./tools/todo/contexts/task-board/application/place-today-item.ts";
+import { EditSticky } from "./tools/todo/contexts/task-board/application/edit-sticky.ts";
+import { RenameTask } from "./tools/todo/contexts/task-board/application/rename-task.ts";
+import { SetStickyDeleted } from "./tools/todo/contexts/task-board/application/set-sticky-deleted.ts";
+import { PlaceSticky } from "./tools/todo/contexts/task-board/application/place-sticky.ts";
+import { PlaceTask } from "./tools/todo/contexts/task-board/application/place-task.ts";
+import { SetTaskDeleted } from "./tools/todo/contexts/task-board/application/set-task-deleted.ts";
+import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.ts";
+import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
+import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
+import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
+import { SqliteTodayRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-today-repository.ts";
+import { TODO_BOARD_TOPIC, TODO_TOOL, type TodoApiDeps } from "./tools/todo/http/todo-api.ts";
 import { WORKLOG_ASSISTANT_TOOL, type WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
 import type { JiraGateway } from "./tools/worklog-assistant/shared/ports/jira-gateway.port.ts";
 import { GetJiraSetup, SetJiraBaseUrl } from "./tools/worklog-assistant/contexts/worklog/application/jira-setup.ts";
@@ -140,6 +155,10 @@ import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/appl
 import { HttpJiraGateway } from "./tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts";
 import { FakeJiraGateway } from "./tools/worklog-assistant/test-harness/fake-jira-gateway.ts";
 import { readBuildInfo, type BuildInfo } from "./shared/infrastructure/build-info.ts";
+import { HarnessBackupStatus } from "./test-harness/harness-backup-status.ts";
+import { PeriodicBackup } from "./shared/infrastructure/backup/periodic-backup.ts";
+import type { BackupStatus } from "./shared/infrastructure/backup/backup-status.ts";
+import { SqliteDatabaseBackup } from "./shared/infrastructure/sqlite/sqlite-database-backup.ts";
 import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./tools/translator/queries/onboarding.ts";
 import { EnvironmentChecks } from "./tools/translator/contexts/operations/application/environment-checks.ts";
@@ -305,6 +324,8 @@ interface QueriesWiring {
   buildInfo: () => BuildInfo;
   /** Số đo luồng đẩy cho `/status` (052). */
   pushMetrics: () => { connections: number; requestsPerSecond: number };
+  /** (156) Lỗi của lần sao lưu định kỳ gần nhất (null = không lỗi); đọc mỗi request. */
+  backupStatus: () => BackupStatus | null;
   /** Provider AI hiện tại cho `/status` (072): setting `ai.provider`, đọc mỗi request, không gọi mạng. */
   aiProvider: () => "claude-cli" | "anthropic-api";
   /** (116, D-5) Tên tài khoản của người yêu cầu job cho Hàng đợi (`translatorAccountNamesOf`). */
@@ -348,6 +369,8 @@ export interface Deps extends TranslatorApiDeps {
   accountAiKey: AccountAiKeyApiDeps;
   /** Worklog Assistant (088): địa chỉ Jira và Kiểm tra máy chủ Jira (`/api/worklog-assistant/*`). */
   worklogAssistant: WorklogAssistantApiDeps;
+  /** 145: use case của Todo (context Task Board). */
+  todo: TodoApiDeps;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
@@ -381,6 +404,8 @@ export interface Deps extends TranslatorApiDeps {
   environmentChecks: EnvironmentChecks;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: { start(): void; stop(): void };
+  /** Bản sao định kỳ của `app.db` (156): chỉ nhánh thật, lifecycle gọi start/stop. */
+  periodicBackup?: PeriodicBackup;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
   translationWorker?: TranslationWorker;
   /** Chỉ có ở nhánh thật (007): người gọi `start()` sau worker, `stop()` (chờ) trước khi đóng DB. Fake giữ trong `harness`. */
@@ -406,6 +431,8 @@ export interface Deps extends TranslatorApiDeps {
     engineCalls: EngineCallLog;
     /** Bộ gửi toast (007): không tự chạy, test gọi `drain()`. */
     toastDispatcher: ToastDispatcher;
+    /** Trạng thái sao lưu giả (156): `POST /__test__/backup-status`; `reset` về không lỗi. */
+    backupStatus: HarnessBackupStatus;
     /** BuildInfo giả (020a): đặt qua `POST /__test__/build-info`; `reset` về `dev`. */
     buildInfo: HarnessBuildInfo;
     /** Admin mặc định, tài khoản, phiên, địa chỉ client giả (029, D-14). */
@@ -443,6 +470,8 @@ export function createPushHub(options: PushHubOptions = {}): PushHub {
     { topic: SESSION_TOPIC, audience: { kind: "target" } },
     // 092 (D-7): nhắc log work (badge, banner, giờ nhắc); bản đếm ngày thiếu phát có đích theo người, route `self` của tool tự phát.
     { topic: WORKLOG_REMINDER_TOPIC, audience: { kind: "tool", tool: "worklog-assistant" } },
+    // 145: bảng việc riêng: route `self` phát có đích tới đúng người ghi.
+    { topic: TODO_BOARD_TOPIC, audience: { kind: "toolTarget", tool: TODO_TOOL } },
   ]);
   return hub;
 }
@@ -752,6 +781,26 @@ export interface SecretKernel {
 
 function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
   return { masterKeys, cipher: new AesGcmSecretCipher(masterKeys) };
+}
+
+function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): TodoApiDeps {
+  const deps = { repository: new SqliteTaskBoardRepository(w.storage), todayRepository: new SqliteTodayRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
+  return {
+    getBoard: new GetBoard(deps),
+    addSticky: new AddSticky(deps),
+    addTask: new AddTask(deps),
+    setTaskDone: new SetTaskDone(deps),
+    renameTask: new RenameTask(deps),
+    editSticky: new EditSticky(deps),
+    setTaskDeleted: new SetTaskDeleted(deps),
+    setStickyDeleted: new SetStickyDeleted(deps),
+    placeTask: new PlaceTask(deps),
+    placeSticky: new PlaceSticky(deps),
+    chooseForToday: new ChooseForToday(deps),
+    placeTodayItem: new PlaceTodayItem(deps),
+    log: w.log,
+    classifyStorageError: classifyStorageFailure,
+  };
 }
 
 /**
@@ -1183,6 +1232,9 @@ export interface RealWiring {
   configFile?: string;
   /** Thông tin bản dựng (020a); bỏ trống thì đọc `build-info.json` ở gốc mã nguồn. */
   buildInfo?: BuildInfo;
+  /** Hẹn giờ và chỗ trống tiêm vào cho bản sao định kỳ (156, test); mặc định `setTimeout` và `statfs`. */
+  backupSchedule?: (fn: () => void, delayMs: number) => () => void;
+  backupFreeBytes?: () => number;
   /** Hẹn giờ tiêm vào cho `TranslationWorker` (test); riêng với `schedule` của poller. */
   translationSchedule?: (fn: () => void, delayMs: number) => () => void;
   /** Cổng HTTP của app, để dựng `http://localhost:<port>` cho toast (mặc định `PORT` hoặc 4317). */
@@ -1402,6 +1454,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   if (mode === "fake") {
     const github = new FakeGitHub();
     const harnessBuildInfo = new HarnessBuildInfo();
+    const harnessBackupStatus = new HarnessBackupStatus();
     const notifier = new RecordingNotifier();
     const clock = new ControllableClock();
     // Fake dùng SQLite thật trong bộ nhớ (ADR-0008), không đụng tới dataDir.
@@ -1532,6 +1585,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       aiSettings: aiSecrets.api,
       accountAiKey: aiSecrets.account,
       worklogAssistant: worklog.api,
+      todo: wireTodo({ storage, unitOfWork, clock, log: () => {} }),
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
@@ -1545,7 +1599,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       storage,
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProjects,
-        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
+        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(), backupStatus: () => harnessBackupStatus.get(),
         accountNames: translatorAccountNamesOf(wiredIdentity.accounts), audience: projectRemoval.audience, seen: projectRemoval.seen,
       }),
       readState,
@@ -1568,7 +1622,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -1689,9 +1743,19 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const saveClaimableStatusesUseCase = new SaveClaimableStatuses({ repository: trackingRepository, unitOfWork, clock });
   const saveBacklogFilterUseCase = new SaveBacklogFilter({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
+  // 156 (ADR-0062): bản sao định kỳ, chỉ nhánh thật (lifecycle start/stop). Lỗi/hết lỗi thì báo `/status` tải lại.
+  const periodicBackup = real.dataDir
+    ? new PeriodicBackup({
+        dataDir: real.dataDir, database: new SqliteDatabaseBackup(), clock, log,
+        onChange: () => pushHub.signal([TRANSLATOR_TOPICS.status]),
+        ...(real.backupSchedule ? { schedule: real.backupSchedule } : {}),
+        ...(real.backupFreeBytes ? { freeBytes: real.backupFreeBytes } : {}),
+      })
+    : undefined;
   return {
     identity: wiredIdentity.api,
     ...push,
+    ...(periodicBackup ? { periodicBackup } : {}),
     networkMode,
     addresses,
     invites: wiredIdentity.invites,
@@ -1700,6 +1764,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     aiSettings: aiSecrets.api,
     accountAiKey: aiSecrets.account,
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
+    todo: wireTodo({ storage, unitOfWork, clock, log }),
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,
@@ -1727,7 +1792,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProjects,
-      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
+      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(), backupStatus: () => periodicBackup?.status() ?? null,
       accountNames: translatorAccountNamesOf(wiredIdentity.accounts), audience: projectRemoval.audience, seen: projectRemoval.seen,
     }),
     readState,
