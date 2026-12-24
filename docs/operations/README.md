@@ -9,7 +9,7 @@ Cần có trước khi cài:
 1. **Node.js ≥ 22.13** và **pnpm** (`corepack enable` hoặc cài pnpm riêng). Kiểm: `node -v`, `pnpm -v`.
 2. **`gh` (GitHub CLI) đã đăng nhập vào máy chủ GitHub của bạn** kèm scope `read:project`:
    `gh auth login --hostname <host>` rồi `gh auth refresh -s read:project --hostname <host>`.
-3. **Biến `GH_HOST`** = hostname GitHub Enterprise (vd `github.example.co.jp`). Đặt trong **phiên PowerShell dùng để cài**: `$env:GH_HOST = "<host>"`. Lệnh cài chép giá trị này vào `service.json` của bản cài, task nền không cần `setx`.
+3. **Máy chủ GitHub** = hostname GitHub Enterprise (vd `github.example.co.jp`, có thể kèm cổng; không `https://`, không `/`). Đặt một lần bằng khoá `ghHost` trong `config.json` (mục 4): `{ "ghHost": "<host>" }`. Cách cũ vẫn chạy: biến `GH_HOST` trong **phiên PowerShell dùng để cài** (`$env:GH_HOST = "<host>"`), lệnh cài chép vào `service.json` của bản cài. **Biến `GH_HOST` thắng `config.json`**; bản cài đã có `GH_HOST` trong `service.json` không phải đổi gì. App ghi nhận máy chủ của dữ liệu: đã có project thì đổi sang máy chủ khác bị từ chối (`gh_host_changed`, mục "Tình huống khác").
 4. **`<dataDir>\config.json`** với `dataDir` mặc định `%LOCALAPPDATA%\gh-issue-translator` (hoặc theo `APP_DATA_DIR` nếu bạn đặt, cũng trong phiên cài). Phải có file (có thể chỉ là `{}`: app chạy không project, thêm project sau bằng trang `/onboarding`). Ví dụ có project:
    ```json
    { "projects": [ { "owner": "<org hoặc user>", "ownerType": "org", "number": 1, "closedStatuses": ["Done"] } ], "pollIntervalMin": 5 }
@@ -27,8 +27,7 @@ Cài lần đầu từ zip tải tay. Các lần cập nhật sau dùng lệnh `
 # 1. Giải nén zip vào một thư mục (tên dạng brigde-tools-<sha> thì commit được ghi vào phiên bản)
 cd <thư mục đã giải nén>
 pnpm install
-# 2. Đặt GH_HOST (và config.json, config/claude-cli.local.json như mục Chuẩn bị), rồi:
-$env:GH_HOST = "<host>"
+# 2. Tạo config.json (có "ghHost") và config/claude-cli.local.json như mục Chuẩn bị, rồi:
 pnpm -s service install
 ```
 
@@ -93,7 +92,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 
 | Tiền tố | Ai in | Ý nghĩa | Mục kiểm trong `diagnose.md` |
 |---|---|---|---|
-| `[startup]` | `startup.ts`, `main-wiring.ts`, `lifecycle.ts` | `version=<…>` phiên bản đang chạy; `network=loopback\|lan bind=<địa chỉ> port=<n> [hosts=<số>]` chế độ mạng (032, không in tên host/IP); `config=`, `FAIL config_missing\|config_invalid\|already_running\|instance_lock` lỗi khởi động | Kiểm chạy nền (020a) |
+| `[startup]` | `startup.ts`, `main-wiring.ts`, `lifecycle.ts` | `version=<…>` phiên bản đang chạy; `network=loopback\|lan bind=<địa chỉ> port=<n> [hosts=<số>]` chế độ mạng (032, không in tên host/IP); `gh_host=env\|config` nguồn của máy chủ GitHub và `WARN gh_host_mismatch` khi biến `GH_HOST` khác `ghHost` trong `config.json` (181, không in tên máy chủ); `FAIL gh_host_unset\|gh_host_changed`; `config=`, `FAIL config_missing\|config_invalid\|already_running\|instance_lock` lỗi khởi động | Kiểm chạy nền (020a) |
 | `[storage]` | `startup.ts` | `db=` mở DB; `FAIL` lỗi lưu trữ (kể cả lúc đồng bộ project từ `config.json`) | Kiểm nhiều project (013a) |
 | `[projects]` | Tracking | `SYNC` đồng bộ `config.json` vào bảng project; `INSPECT`, `ADD` từ wizard thêm project. (118) `ADD project=<seq> reactivated=<0\|1> by=<userId>` (người thêm, admin hoặc member); member: `INSPECT OWNER_NOT_ALLOWED` / `ADD OWNER_NOT_ALLOWED` (owner ngoài danh sách cho phép, không gọi `gh`), `INSPECT NOT_GRANTED project=<seq>` / `ADD NOT_GRANTED project=<seq>` (board đang theo dõi mà người gọi chưa được cấp); `MEMBER_OWNERS count=<n>` khi admin lưu danh sách owner ở `/admin/projects`. (120a) Gỡ board: `REMOVE project=<seq> by=<userId> purged=<n> kept=<n> grants=<n> invites=<n>` (số issue xoá/giữ, số hàng quyền đã xoá, số link mời đã bỏ board), `REMOVE DENIED reason=<config_project\|not_adder\|shared_with_others> project=<seq> by=<userId>`, `REMOVE NOT_FOUND by=<userId>` (không có hoặc ngoài phạm vi). (120b) Sửa quy tắc đóng: `CLOSE_RULE project=<seq> by=<userId> field=<set\|none> closed=<n> changed=<true\|false>` (số cột đóng; `changed=true` thì nhánh thật đánh thức poll, quy tắc áp từ vòng quét kế tiếp), `CLOSE_RULE DENIED reason=<config_project\|not_adder\|shared_with_others> project=<seq> by=<userId>`, `CLOSE_RULE NOT_FOUND by=<userId>`, `CLOSE_RULE INVALID reason=closed_without_field by=<userId>`, `CLOSE_RULE FAIL reason=internal by=<userId>` (lỗi lạ, không ghi gì); mở hộp sửa: `CLOSE_RULE INSPECT OK project=<seq> by=<userId>`, `CLOSE_RULE INSPECT DENIED reason=<…> project=<seq> by=<userId>`, `CLOSE_RULE INSPECT NOT_FOUND by=<userId>`, `CLOSE_RULE INSPECT FAIL reason=<mã lỗi gh\|internal> [project=<seq> ]by=<userId>`. (119) Tự cấp quyền xem và board hạn chế: `INSPECT SELF_GRANTABLE project=<seq>` / `ADD SELF_GRANTABLE project=<seq>` (member kiểm/thêm board đang theo dõi, không hạn chế, chưa được cấp: tự cấp được, không ghi), `SELF_GRANT project=<seq> by=<userId>` (đã cấp), `SELF_GRANT DENIED reason=<owner_not_allowed\|not_tracked\|restricted\|already_granted\|invalid> [project=<seq> ]by=<userId>`, `SELF_GRANT FAIL reason=internal by=<userId>` (lỗi lạ, không ghi gì), `RESTRICTED project=<seq> value=<0\|1> by=<userId>` (admin bật/tắt Hạn chế ở `/admin/projects`), `RESTRICTED NOT_FOUND by=<userId>`. Không in owner, URL, tên board, tên field hay tên cột | Kiểm nhiều project (013a), wizard (013b); member thêm board: bảng kiểm Windows của `docs/features/118-member-add-board/spec.md`; tự cấp, board hạn chế: bảng kiểm Windows của `docs/features/119-member-self-grant-board/spec.md` |
 | `[poll]` | Tracking (`PollRound`) | Mỗi vòng quét: `BASELINE`, kết quả, `project=<seq>`; `IDLE no_project` nằm im khi chưa có project; `FAIL`; (120a) `SKIP project=<seq> reason=removed`: board bị gỡ (kể cả gỡ rồi thêm lại ngay) trong lúc chu kỳ của nó đang chờ `gh`, chu kỳ không ghi gì (không phải lỗi); (054a) `BASELINE`/`OK`/`PARTIAL` có `subPages=<n>` sau `pages=`: số lần gọi `SubIssuePage` (cha hơn 50 con), chỉ số; `ms=` đã gồm phần này (ngưỡng ADR-0022: ≤ 2 lần trước 054a) | Kiểm poller (005b/005c); bảng kiểm Windows 054a |
@@ -340,7 +339,7 @@ Dòng `[service] FAIL …` không chứa đường dẫn hay `GH_HOST`; nếu c�
 |---|---|---|
 | `FAIL install unsupported_platform` | Không phải Windows | Chạy trên máy Windows |
 | `FAIL install not_via_pnpm` | Không chạy qua pnpm | Dùng `pnpm -s service install` |
-| `FAIL install gh_host_unset` | Phiên chưa có `GH_HOST` | `$env:GH_HOST = "<host>"` rồi cài lại |
+| `FAIL install gh_host_unset` | Phiên không có `GH_HOST` và `config.json` không có khoá `ghHost` | Thêm `"ghHost": "<host>"` vào `<dataDir>\config.json` (hoặc `$env:GH_HOST = "<host>"`) rồi cài lại |
 | `FAIL install config_missing` | Chưa có `<dataDir>\config.json` | Tạo file (tối thiểu `{}`) |
 | `FAIL install config_invalid field=<f>` | `config.json` sai tại khoá `<f>` (`APP_DATA_DIR` = đường dẫn dữ liệu không hợp lệ) | Sửa khoá đó (xem `docs/spikes/diagnose.md`) |
 | `FAIL install install_dir_invalid reason=<r>` | `relative` (không tuyệt đối), `unc` (đường dẫn mạng), `inside_source` / `contains_source` (lồng với thư mục nguồn) | Chọn `--dir` khác, ví dụ `C:\tools\bridge-tools` |
@@ -384,7 +383,7 @@ Dòng `[service] FAIL …` không chứa đường dẫn hay `GH_HOST`; nếu c�
 | `release_missing` | Thư mục `releases\<id>` không còn | Gỡ rồi cài lại (đừng xoá tay trong `releases`) |
 | `build_missing` | Thiếu `apps\app\web\dist\index.html` hoặc `main.ts` trong bản cài | Gỡ rồi cài lại |
 
-Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `already_running`, `[storage] FAIL …`) cũng nằm trong `service.log`.
+Lỗi của app (`[startup] FAIL gh_host_unset`, `gh_host_changed`, `config_invalid field=…`, `already_running`, `[storage] FAIL …`) cũng nằm trong `service.log`.
 
 ### `last_result` trong `status`
 
@@ -392,7 +391,7 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `al
 |---|---|---|
 | `0x0:đã chạy xong` | App đã thoát bình thường | `start` nếu cần |
 | `0x1:app thoát mã 1` | `already_running`, `port_in_use`, lỗi lưu trữ hoặc crash | `service.log` |
-| `0x2:lỗi cấu hình` | `[startup] FAIL gh_host_unset / config_missing / config_invalid …` | Sửa theo dòng trong `service.log`, rồi `restart` (đổi `GH_HOST`: sửa `service.json` hoặc gỡ và cài lại) |
+| `0x2:lỗi cấu hình` | `[startup] FAIL gh_host_unset / gh_host_changed / config_missing / config_invalid …` | Sửa theo dòng trong `service.log`, rồi `restart` (máy chủ GitHub: xem "GH_HOST sai / đổi host" bên dưới) |
 | `0x3:launcher không chạy được release` | Xem bảng `[launcher] FAIL` | như trên |
 | `0x41301:vẫn đang chạy` | Task đang chạy | Bình thường khi app đang chạy |
 | `0x41303:chưa chạy lần nào` | Task chưa được khởi động | `start`, hoặc đăng xuất rồi đăng nhập lại |
@@ -404,7 +403,8 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `al
 ### Tình huống khác
 
 - **Cửa sổ chớp lúc đăng nhập:** action chạy PowerShell `-WindowStyle Hidden`, có thể chớp rất ngắn. Nếu khó chịu, báo lại để đổi action (story riêng).
-- **GH_HOST sai / đổi host:** sửa `env.GH_HOST` trong `<installRoot>\service.json` rồi `restart`, hoặc gỡ và cài lại với `GH_HOST` mới.
+- **GH_HOST sai / đổi host:** sửa ở nơi đang đặt rồi `restart`: `env.GH_HOST` trong `<installRoot>\service.json` nếu có (nó thắng), không thì khoá `ghHost` trong `<dataDir>\config.json`.
+- **`[startup] FAIL gh_host_changed`:** DB đang có project của máy chủ khác; app không đổi dữ liệu. Đặt lại máy chủ cũ; nếu máy chủ chỉ đổi tên thì thêm `"ghHostRenamedFrom": "<tên cũ>"` vào `config.json` (xoá được sau lần khởi động thành công). Muốn sang hẳn máy chủ khác thì dùng `dataDir` mới (`APP_DATA_DIR`).
 - **Toast không hiện / không dịch:** xem `/status` (khối `gh`, Claude CLI) và mục "Kiểm chạy nền" trong `docs/spikes/diagnose.md`.
 - **Xoá được thư mục cài không:** được, sau `uninstall`. Nếu Windows báo file đang bị dùng thì còn `node.exe` của app: chạy lại `stop`.
 
@@ -416,7 +416,7 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `al
 C:\tools\bridge-tools\bridge-tools.cmd uninstall
 # giải nén zip mới, cd vào thư mục đó
 pnpm install
-$env:GH_HOST = "<host>"
+# cần "ghHost" trong config.json, hoặc $env:GH_HOST = "<host>"
 pnpm -s service install
 ```
 
