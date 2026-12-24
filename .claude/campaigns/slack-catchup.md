@@ -13,6 +13,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 
 - Đổi số (user đồng ý 2026-12-23): story 145–153 → 170–178, ADR 0061–0063 → 0070–0072 vì trùng PR #46; commit đóng trong bảng là commit cũ, mang số cũ.
 - Đổi số migration (phiên điều phối quyết 2026-12-24, đã báo user): 0047–0049 → **0048–0050** khi gộp `main`, vì PR #49 (Todo 159) merge trước và giữ 0047. Commit cũ mang số cũ. Migration kế tiếp là 0051; `git fetch` rồi kiểm lại số ngay trước merge. `app.db` nào đã chạy nhánh này với số cũ thì bản mới **không mở được** (`migration_failed`, dữ liệu còn nguyên, không bỏ sót âm thầm): khôi phục bản sao lưu lấy trước khi chạy nhánh này (`docs/operations/README.md`), hoặc xoá các bảng `catchup_*` rồi đặt `PRAGMA user_version = 46` khi app đã dừng (đã thử với cả ba số cũ; mất cấu hình, token và memo của tool này).
+- **E2e đỏ có sẵn từ `main`** (thấy 2026-12-24 sau khi gộp): `e2e/specs/159-todo-free-board.spec.ts`, test AC-7 "Mép trên lệch đủ một dải tên…", đỏ cả hai lượt ở CI của PR #49, của `main` và của nhánh này. Thuộc tool Todo, không sửa ở nhánh này. Mục `f` đầu tiên chạy `pnpm verify` mà chỉ đỏ đúng test đó thì không phải do các mục `b`.
 
 ## Thứ tự
 | # | Mục | Phiên | Trạng thái | Commit đóng |
@@ -42,7 +43,7 @@ Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`),
 
 ## User đã duyệt 2026-12-24 ("Duyệt, mở review")
 1. **Dán token:** chỉ dán được trên máy chạy app. Có người dùng qua LAN thì phải đổi.
-2. **ADR-0072 và ADR-0073** giữ Accepted: lấy tên người viết để tạo memo; app tắt thì memo chạy lại từ đầu. **ADR-0072 đang chờ user xác nhận lại:** câu tóm tắt lúc duyệt không nêu đúng nội dung ADR (tạo memo hai bước có đối chiếu, thêm "Bổ sung 2026-12-24").
+2. **ADR-0072 và ADR-0073** giữ Accepted. 0073: app tắt thì memo chạy lại từ đầu. 0072: câu tóm tắt lúc duyệt (lấy tên người viết để tạo memo) không đúng nội dung, nên user duyệt lại cùng ngày ("Duyệt ADR-0072"): AI tóm từng channel rồi gộp, code đối chiếu để không rơi ý, và báo ra thread bị AI bỏ qua.
 3. **Memo:** không mã hoá trong `app.db`, không tự xoá, xoá là mất hẳn.
 4. **Gỡ workspace:** dừng cả memo đang chạy của người khác, và không báo cho người bị xoá token.
 5. **Quyền dùng:** hiện chỉ admin dùng được tool này.

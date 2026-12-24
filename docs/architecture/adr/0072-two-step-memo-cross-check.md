@@ -1,6 +1,6 @@
 # ADR-0072: Tạo memo hai bước có đối chiếu
 
-- Trạng thái: Accepted (2026-12-23, orchestrator đặt khi 172 xong; user duyệt 2026-12-24 theo một câu tóm tắt chỉ nêu việc lấy tên người viết để tạo memo, không nêu nội dung chính của ADR; "Bổ sung 2026-12-24" bên dưới thêm sau lần duyệt đó. **Đang chờ user xác nhận lại**)
+- Trạng thái: Accepted (2026-12-23, orchestrator đặt khi 172 xong; user duyệt lại 2026-12-24 theo nội dung đầy đủ: "Duyệt ADR-0072", gồm cả "Bổ sung 2026-12-24". Lần duyệt trước cùng ngày dựa trên một câu tóm tắt không đúng)
 - Ngày: 2026-12-23
 - Story: 171 (`docs/features/171-channel-summary/spec.md`), 172 (`docs/features/172-memo-merge-trial/spec.md`)
 - Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 9 (hướng B, user chọn); ADR-0046 (AI trả dữ liệu có cấu trúc, code kiểm); ADR-0071 (khoá gateway)
