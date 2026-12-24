@@ -1,9 +1,9 @@
 # Campaign slack-catchup
 - Mục tiêu: xong MVP tool slack-catchup theo `docs/product/tools/slack-catchup/roadmap.md` (170–178).
-- Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho e2e của story trong danh sách. Bảo mật: chỉ trong phạm vi đã chốt ở vision; vượt ra thì hỏi. User nhắc lại 2026-12-24: orchestrator được duyệt spec, ADR, design, khoá e2e vì user không duyệt ngay được. Các mục khác thuộc nhóm "Phải hỏi user" của `/advise` vẫn hỏi.
+- Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho e2e của story trong danh sách. Bảo mật: chỉ trong phạm vi đã chốt ở vision; vượt ra thì hỏi. User nhắc lại 2026-12-24: orchestrator được duyệt spec, ADR, design, khoá e2e vì user không duyệt ngay được. Gồm cả sửa và khoá lại e2e của story ngoài danh sách khi mục `f` buộc phải đổi (user: "Đồng ý. Tôi nhớ tôi giao toàn quyền cho bạn rồi"): tự làm, ghi một dòng ở "Cần user xác nhận", không dừng hỏi. Các mục khác thuộc nhóm "Phải hỏi user" của `/advise` vẫn hỏi.
 - Nhịp: tự động, chạy liền (user 2026-12-24, thay "story `f` do user tự bấm"): chạy tới khi gần hết usage thì commit, push, hẹn giờ lúc usage hồi. Đo usage: `list_events` của chính phiên, kind `rate_limit_event`.
 - Nhánh: các mục `f` làm ở **claude/friendly-cray-olvskd** (phiên Claude Code chỉ được push nhánh này; đã fast-forward từ brave-ptolemy tại 5764b9c). Các mục `b` ở claude/brave-ptolemy-oejcix · PR: #47 (user yêu cầu mở 2026-12-23; user quyết lúc merge)
-- Điều kiện dừng: verify đỏ 3 vòng; đổi hành vi e2e đã khoá của story ngoài danh sách; vượt phạm vi bảo mật; thêm dependency; tới mục "cần user" hoặc mục của phiên kia.
+- Điều kiện dừng: verify đỏ 3 vòng; vượt phạm vi bảo mật; thêm dependency; tới mục "cần user" hoặc mục của phiên kia.
 
 ## Hai phiên (quy ước tạm, chỉ cho chiến dịch này; không chép vào CLAUDE.md, skill hay docs)
 Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằng cách thử mở Chromium của Playwright.
@@ -54,7 +54,6 @@ Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy l�
 
 ## Còn chờ user quyết
 - **Trước khi thêm admin thứ hai hoặc mở cho member:** khoá hoặc hạ quyền một tài khoản thì token Slack và memo đang chạy của người đó xử lý thế nào.
-- **E2e 088 và 145 (ngoài danh sách):** cho thêm `"slack-catchup"` vào danh sách nhóm sidebar rồi khoá lại? Cần trước khi đóng 173f.
 
 ## Rà lại phần backend 2026-12-24 (user: "Chưa mở, sửa ngay")
 Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migration. Tự chốt, chờ user xác nhận:
@@ -78,6 +77,8 @@ Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migratio
 - 177b: thứ tự do phiên điều phối xếp; xoá hẳn, không thùng rác, ghi đè chữ cũ trong `app.db` (bản sao lưu cũ vẫn còn tới khoảng 3 tuần); không tự xoá memo cũ; xoá memo mất luôn số token của nó; admin khác nhận 404; danh sách không phân trang; không ADR, không migration.
 - 178b: thứ tự do phiên điều phối xếp; dừng cả memo dù memo còn channel ở workspace khác; server đòi `confirmed` khi còn người kết nối hoặc còn memo chạy; không báo cho người bị xoá token theo; thêm lại cùng host là workspace mới; sửa lỗi 176b (mất kết nối ngay sau khi đọc mà memo vẫn báo đủ); không ADR mới, không migration.
 - 172b: lệnh riêng `slack-memo-trial`; kiểm AI trước, đọc hết Slack rồi mới gọi AI (`--max-minutes` chỉ cho phần Slack); file chấm ở `<dataDir>/catchup-trial/`, không `--out`, không tự xoá, có `--delete`, không chứa chữ tin gốc; dạng link tin gốc chưa đối chiếu tài liệu; dấu vân gateway qua cờ `--gateway`, key của app; tin nhắc tên = tag + tên Slack + `--call-name`; thêm danh sách việc chờ tôi bị gộp sang nhóm khác; chỉ bỏ ý trùng hẳn; gộp một lần, trần 150 000 ký tự; `users.info` tối đa 300 người; màn hình in đường dẫn thư mục file; ADR-0072 Accepted.
+
+- 173f: thêm `"slack-catchup"` vào danh sách nhóm sidebar ở e2e 088 và 145 rồi khoá lại (user đồng ý 2026-12-24).
 
 ## Việc user phải làm tay
 - Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.

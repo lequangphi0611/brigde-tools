@@ -323,7 +323,7 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 - [x] Ba đề xuất cho 176b: gọi song song, gọi lại một lần theo `retry-after`, lưu số token. User chốt 2026-12-24, đã làm (spec 176).
 - [ ] Có thêm phần thử gateway vào `litellm-check` không.
 - [ ] Host của workspace 2 (D-2).
-- [ ] **(173f, phải hỏi user, chặn bước khoá e2e)** Cho sửa và khoá lại một dòng ở mỗi e2e 088 và 145 (mục "Tác động web")? Hai story này ngoài danh sách chiến dịch nên quyền uỷ `e2e:lock` không gồm chúng. Khuyến nghị: đồng ý; cách khác là không đưa tool vào sidebar.
+- [x] (173f) Sửa và khoá lại một dòng ở mỗi e2e 088 và 145: user đồng ý 2026-12-24.
 - [ ] (173f) Tên hiển thị "Slack Catchup": dùng tạm, user chốt lúc nào cũng được.
 
 ## Kế hoạch implement
@@ -352,4 +352,4 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 | 6 Review | 2026-12-24 | Orchestrator tự đọc lại diff, không có agent review riêng |
 | 6b Có gì mới | 2026-12-24 | Để 173f soạn: người dùng chưa thấy gì, story 173 chưa ✅ |
 | 173f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-10 tới AC-20, tác động web, cách dựng trạng thái e2e. Harness đủ, API không thiếu gì chặn việc. Chờ user: sửa e2e 088, 145 |
-| 173f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-10 tới AC-20 và D-9 tới D-13 theo quyền user cấp (spec, ADR, design, khoá e2e). advisor: bỏ qua — chỉ là giao diện theo khuôn `jira-settings`, API không đổi. Còn chờ user: sửa và khoá lại e2e 088, 145 |
+| 173f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-10 tới AC-20 và D-9 tới D-13 theo quyền user cấp (spec, ADR, design, khoá e2e). advisor: bỏ qua — chỉ là giao diện theo khuôn `jira-settings`, API không đổi. User đồng ý sửa và khoá lại e2e 088, 145 |
