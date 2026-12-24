@@ -297,7 +297,244 @@ E2e không mở Slack thật: kiểm `href`, `target`, `rel`, không bấm link.
 - `apps/app/web/CLAUDE.md` (hai query mới), `docs/architecture/testing-harness.md`.
 
 ## UI (177f)
-Chờ bước design. Cần trả lời: mục dài và nhiều nguồn trình bày sao cho nhóm đang chờ tôi vừa một màn hình đầu; màn 390px; đường nhảy tới độ phủ và quay lại.
+Canvas (riêng tư): https://claude.ai/artifact/XVQ1NQ4NcmEobg5dVqCjpS. Lệch giữa canvas và mục này thì theo mục này. Canvas 175f, 176f giữ nguyên; khung, chữ, testid của 175, 176 dùng lại y nguyên, trừ câu tạm `catchup-memo-no-reader` được thay bằng "Đọc memo".
+
+### Hiểu người dùng
+- **Vai chính:** người vừa nghỉ về, đang vội. Hiện là admin, sau này là member qua LAN, nên không câu nào bảo người xem tự sửa cấu hình app.
+- **Vào từ đâu:** "Đọc memo" ở khung "Memo gần nhất"; hoặc sidebar "Memo" để mở lại memo cũ.
+- **Việc chính:** biết việc nào đang chờ mình. **Đã xong** khi đọc hết khối "Đang chờ bạn" và biết memo có chỗ nào có thể sót. App không đánh dấu hộ.
+- **Lần đầu:** chưa có memo thì danh sách nói memo là gì và dẫn sang "Chọn channel".
+- **Dễ sai:** tin AI là đủ; không thấy việc của mình vì AI xếp sang nhóm khác; tưởng "không thấy việc nào" là chắc chắn không có; xoá nhầm.
+- **Quay lại được:** mở ý gốc, nhảy xuống cuối rồi về đầu trang đều không mất chỗ. Xoá thì không quay lại được, nên hỏi trước.
+- **Giả định:** (1) thường 20–40 mục, nhóm đang chờ 2–8 việc; (2) người dùng hiểu "channel", "thread", "workspace"; (3) giờ gửi kèm mũi tên là đủ để hiểu đó là link, vì đầu trang đã nói một lần.
+
+### Khung trên canvas
+| Khung | Nội dung |
+|---|---|
+| 1 | Mở memo: màn hình đầu, bốn việc đang chờ |
+| 2 | Mở ý gốc của một mục, mục đứng yên |
+| 3 | Cả trang, 30 mục, đủ mọi phần cuối; có một tin không có link |
+| 4 | Không thấy việc nào đang chờ |
+| 5 | AI xếp việc của bạn sang chỗ khác hoặc bỏ ra, theme tối |
+| 6 | Thiếu channel |
+| 7 | Chưa ghép được: đọc thẳng các ý |
+| 8 | Có tin mà AI không rút ra ý nào |
+| 9 | Memo không có nội dung: đang tạo, không có tin, không tạo được, bị dừng giữa chừng, đã huỷ, dừng vì gỡ workspace |
+| 10 | Danh sách, đủ các trạng thái, có workspace đã gỡ |
+| 11, 13 | Hộp hỏi lại khi xoá; đang gửi và lỗi |
+| 12 | Vừa xoá xong, theme tối |
+| 14 | Chưa có memo, không có memo này, không tải được, đang tải |
+| 15 | "Đọc memo" ở bốn dáng của khung "Memo gần nhất" |
+| 16, 17, 18 | Hẹp 390px: màn hình đầu; cuối memo, theme tối; danh sách |
+
+### Trả lời ba điểm
+1. **Nhóm đang chờ vừa một màn hình đầu:** mỗi mục chỉ có câu của AI và **một** dòng nhỏ: channel, giờ gửi (chính là link), nút mở ý gốc. Mọi ý và nguồn còn lại gập trong nút đó. Bốn việc cùng phần đầu trang hết khoảng 600px ở màn 1280px.
+2. **390px:** cùng DOM, một cột, bỏ mục lục; channel và giờ gửi của nó đi thành cặp khi xuống dòng. Sidebar của shell chiếm khoảng 320px trên cùng (có sẵn, ngoài phạm vi), nên khối "Đang chờ bạn" bắt đầu ở khoảng 650px.
+3. **Đường tới độ phủ và quay lại:** link "Xem đã đọc những gì" ở đầu trang nhảy tới phần đó. Mỗi phần cuối có "Về đầu trang", đúng nơi các link nhảy xuất phát. Màn từ 1180px có thêm mục lục đứng yên bên phải.
+
+### Bố cục
+**Trang đọc**
+- `PageLayout`. Thanh trên: link "Danh sách memo" bên trái, nút "Xoá memo" (`secondary`) bên phải.
+- **Lưới:** cột chữ `minmax(0, var(--measure))`, cách 48px, mục lục 200px `position: sticky`. Dưới 1180px chỉ còn cột chữ.
+- **Đầu trang**, từ trên xuống: `h1` khoảng ngày + `StatusBadge`; channel và lúc tạo (`t-meta`); `Notice` nếu memo thiếu; **một câu** về chỗ có thể sót kèm link (`t-body`); câu về AI (`t-meta`, mờ).
+- **"Đang chờ bạn":** khối nền `--ai-soft`, khối màu duy nhất trong phần nội dung. Thứ tự: các mục; khối "Có thể cũng đang chờ bạn" ngăn bằng đường `--border-strong`; câu về tin nhắc tên.
+- **Bốn nhóm còn lại:** tiêu đề `t-title-section` kèm số mục, các mục cách nhau bằng đường `--border-subtle`. Không khung, icon hay màu.
+- **Một mục:** câu `t-body`; dòng `t-meta` có mỗi channel một cặp "channel · workspace, giờ gửi", rồi nút mở ý gốc. Mở ra thì danh sách ý nằm ngay dưới, nền `--surface-1` (trong khối `--ai-soft` là `--bg`).
+- **Phần cuối**, ngăn bằng một đường `--border`: Ý chưa vào memo, Tin nhắc tên bạn, Đã đọc những gì, Mọi ý theo channel (mỗi channel một hàng, mặc định gập). Tin nhắc tên gom theo channel, lưới tự chia cột từ 250px.
+- **Memo chưa ghép được:** cùng bố cục, mỗi mục là một ý kèm **mọi** nguồn, không có nút mở. Bỏ "Ý chưa vào memo" và "Mọi ý theo channel".
+- **AI không rút ra ý nào:** không vẽ nhóm nào. Còn đầu trang, một `Notice` thường, tin nhắc tên, phần đã đọc; chi tiết của channel có thread không có ý nào **mở sẵn**.
+- **Memo không có nội dung:** đầu trang (không câu về chỗ sót, không câu về AI), một `Notice`, danh sách channel không đọc được nếu có. Màu `Notice` theo spec 176.
+
+**Danh sách:** rộng tối đa 880px, mỗi memo một hàng. Cả hàng là link (link giãn bằng `::after`), nút "Xoá" (`ghost`) nằm trên link. Memo không phải "Đã xong" có thêm một câu kết quả.
+
+**Màu, chỉ khi đáng**
+
+| Tình huống | Hiện thế nào |
+|---|---|
+| Memo `partial` | `Notice` `warning` ở đầu trang: chỗ vàng duy nhất trước phần cuối |
+| Memo `done` có chỗ có thể sót | một câu chữ thường ở đầu trang; nhãn `warning` chỉ ở dòng channel phía cuối |
+| Channel không đọc được | chữ `--status-failed` cạnh tên ở đầu trang; nhãn `failed` ở phía cuối |
+| Thread không có ý nào, tin không được dẫn, ý chưa vào memo, tin nhắc tên | không màu |
+
+Ghép từ `PageLayout`, `Notice`, `StatusBadge`, `Button`, `Dialog`, `PageMessage`. Không component `shared/ui` mới, **không thiếu token**. `.sheet177`, `.viewport`, `.stage` trong CSS của canvas chỉ để trình bày, không chép.
+
+### Quy tắc hiện nguồn
+- **Giờ gửi** dạng `dd/MM HH:mm`, giờ Việt Nam; khác năm của ngày cuối memo thì `dd/MM/yyyy HH:mm`.
+- **Mục đang gập:** mỗi channel hiện một nguồn, là tin sớm nhất **có link**; cả channel không có link thì tin sớm nhất. {n} "tin khác" = tổng nguồn của mục trừ số nguồn đang hiện.
+- **Mục đã mở, và mọi chỗ hiện ý riêng lẻ:** đủ mọi nguồn theo thời gian; tin là trả lời thì thêm "trả lời trong thread".
+- **Mục không tìm được ý nào:** chỉ hiện câu, không dòng nguồn, không nút.
+
+### Quy tắc chỗ có thể sót
+**"Chỗ" là một loại**, không phải tổng số tin và thread: phần tin AI lỗi làm tăng cả "tin chưa tóm" lẫn "thread chưa trả lời", nên cộng lại là đếm hai lần. Số trên nhãn luôn bằng số dòng ở mục "Có thể sót" khi mở ra.
+
+### Copy chính xác
+{channel}: tên có `#`; không có tên thì như 175. {tên}: workspace. Tên nhóm: **Đang chờ bạn**, **Quyết định đã chốt**, **Đổi deadline, phạm vi**, **Vấn đề còn mở**, **Nên biết**. Số từ 1.000 có dấu chấm.
+
+#### Đầu trang
+| Chỗ | Copy |
+|---|---|
+| Thanh trên | Danh sách memo / nút Xoá memo |
+| `h1` | Memo {dd/MM/yyyy} – {dd/MM/yyyy} |
+| Channel | {channel} · {tên}, nối bằng ", "; thêm (không đọc được), (workspace đã gỡ) |
+| Dòng phụ | {n} ngày, tạo lúc {HH:mm} ngày {dd/MM/yyyy} (giờ Việt Nam) |
+| Nhãn trạng thái | đúng nhãn của 176 |
+| Câu về AI | AI viết memo này nên có thể sót hoặc sai. Cần chắc thì bấm giờ gửi để mở tin gốc trên Slack. |
+| Link | Xem đã đọc những gì |
+| Mục lục | Trong memo này; tên từng phần kèm số |
+
+**Câu về chỗ có thể sót.** n: số channel; k: số channel không đọc được; c: số channel đọc được mà có chỗ có thể sót; g: có mục bị bỏ lúc ghép (`merge.discardedItems` > 0). Lấy dòng đúng đầu tiên:
+
+| Khi | Câu |
+|---|---|
+| k > 0, c > 0 | Trong {n − k} channel còn lại, {c} channel có chỗ có thể sót. |
+| k > 0, c = 0, g | Trong {n − k} channel còn lại, chỉ có thể sót vài mục lúc ghép memo. |
+| k > 0, c = 0 | {n − k} channel còn lại: không thấy chỗ nào có thể sót. |
+| c > 0 | Có thể sót ở {c} trên {n} channel. |
+| g | Có thể sót vài mục lúc ghép memo. |
+| `partial`, còn lại | Không thấy chỗ nào khác có thể sót. |
+| còn lại | Đã đọc đủ {n} channel, không thấy chỗ nào có thể sót. |
+
+**Memo thiếu:** tiêu đề "Memo này chưa đủ" và đúng các dòng `partial` của 176. Lý do có link "Mở Key AI" thì giữ link đó. Chưa ghép được (`merge.status` là `failed`, `stopped`, `too_large`) thì thêm dòng cuối: "Dưới đây là các ý chưa ghép, nên có thể trùng nhau."
+
+#### Nội dung
+| Chỗ | Copy |
+|---|---|
+| Nút mở mục | Xem ý gốc; còn nguồn khác: Xem ý gốc và {n} tin khác. Chữ không đổi khi mở |
+| Link nguồn | {dd/MM HH:mm} + icon; phần chỉ cho trình đọc màn hình: ", mở tin ở {channel} trên Slack, tab mới" |
+| Nguồn không có link | {dd/MM HH:mm} (không có link) |
+| Có link, không rõ giờ | Mở tin (không rõ giờ gửi) |
+| Không link, không giờ | Không rõ giờ gửi (không có link) |
+| Tin trong thread | trả lời trong thread |
+| Không có mục nào đang chờ, không có ý bị xếp chỗ khác | AI không thấy việc nào đang chờ bạn trong các tin đã đọc. AI có thể sót. |
+| Không có mục, nhưng có ý bị xếp chỗ khác | AI không xếp việc nào vào nhóm này, nhưng có ý cần bạn xem ở dưới. |
+| Khối ý bị xếp chỗ khác | **Có thể cũng đang chờ bạn** / Lúc đọc từng channel, AI thấy các ý này đang chờ bạn. Lúc ghép memo, AI không xếp chúng vào nhóm này. |
+| Trước nguồn của từng ý đó | Đang nằm ở “{tên nhóm}”. / Không có trong memo. |
+| Còn tin nhắc tên chưa có ý | Có {n} tin nhắc tên bạn mà chưa có ý nào trong memo. / link Xem các tin đó |
+
+#### Phần cuối
+| Chỗ | Copy |
+|---|---|
+| Link ở mỗi phần | Về đầu trang |
+| **Ý chưa vào memo** {n} | AI rút ra các ý này từ Slack nhưng không đưa vào memo lúc ghép. (mỗi ý: tên nhóm, rồi nguồn) |
+| **Tin nhắc tên bạn** {tổng} | **{n} tin chưa có ý nào trong memo.** Nên tự mở xem. / memo không có ý: **{n} tin chưa có ý nào.** |
+| Mỗi tin | gắn @ bạn / có tên bạn; thêm ", trả lời trong thread" |
+| Nút tin đã có ý | {n} tin đã có ý trong memo |
+| Mọi tin nhắc tên đều đã có ý | Mọi tin nhắc tên bạn đều đã có ý trong memo. |
+| Không có tin nhắc tên | Không có tin nào nhắc tên bạn trong các tin đã đọc. Tin gắn @channel, @here không được tính. |
+| Có tin nhắc tên, dòng cuối phần (`t-meta`, mờ) | Tin gắn @channel, @here không được tính. |
+| **Mọi ý theo channel** {n} | Các ý AI rút ra từ từng channel, trước khi ghép. / {channel} · {tên} {n} ý |
+
+**Đã đọc những gì**, mỗi channel:
+
+| Khi | Nhãn | Dòng luôn thấy |
+|---|---|---|
+| đọc được, không sót | Không thấy chỗ sót (chữ mờ) | {n} tin, {t} thread. AI không rút ra ý nào từ {z} thread. |
+| đọc được, có chỗ sót | Có thể sót {x} chỗ | như trên |
+| z = 0, t > 0 | như trên | {n} tin, {t} thread. Thread nào cũng có ý. (còn thread AI chưa trả lời thì bỏ câu sau) |
+| t = 0 | như trên | {n} tin, không có thread. |
+| không có tin | không | Không có tin nào trong khoảng ngày này. |
+| AI chưa tóm (`summary = null`, có tin) | Có thể sót 1 chỗ | {n} tin, {t} thread. AI chưa tóm channel này. |
+| không đọc được | Không đọc được | câu theo `read` của 176, kèm link **Kết nối Slack** như 176; không số |
+
+{t} là `threadsRead`. Nút: "Chi tiết", cho trình đọc màn hình thêm " của {channel} · {tên}"; không có gì để mở thì không có nút.
+
+| `data-kind` | Mục | Câu |
+|---|---|---|
+| `threads_skipped` | Có thể sót | {n} thread chưa được đọc phần trả lời vì channel có quá nhiều thread. |
+| `lookback` | Có thể sót | Có thể còn thread bắt đầu sớm hơn mà mới có người trả lời. Bridge Tools chỉ tìm lùi {lookbackDays} ngày. |
+| `truncated` | Có thể sót | {n} tin quá dài, AI chỉ được đọc phần đầu. |
+| `messages_unsummarized` | Có thể sót | {n} tin AI chưa tóm. |
+| `not_summarized` | Có thể sót | AI chưa tóm channel này: cả {n} tin chưa vào memo. |
+| `threads_unjudged` | Có thể sót | {n} thread AI không trả lời là có gì hay không. Nên tự mở xem: / link từng thread |
+| `points_discarded` | Có thể sót | {n} ý bị bỏ vì AI không chỉ ra được tin có thật. |
+| `threads_without_points` | Để tham khảo | {n} thread AI cho là không có gì. AI có thể sai: / link từng thread |
+| `messages_uncited` | Để tham khảo | {n} tin không nằm trong ý nào, thường là chào hỏi hoặc trả lời ngắn. |
+
+Cuối phần, khi `merge.discardedItems` > 0: "Lúc ghép memo, {n} mục AI đưa ra bị bỏ vì không dùng được."
+
+#### Memo không có nội dung
+| Trạng thái | Câu |
+|---|---|
+| `running` | **Memo đang được tạo** / Xong thì nội dung tự hiện ở đây, không cần tải lại trang. Muốn xem đang tới bước nào hoặc huỷ thì mở trang Chọn channel. / dưới khối: Memo đang tạo thì chưa xoá được. Huỷ memo ở trang Chọn channel trước. |
+| `done`, `ai.calls = 0` | đúng câu 176 |
+| có tin, không ý nào | **AI không rút ra ý nào** / AI đã đọc {n} tin mà không thấy ý nào đáng ghi. AI có thể sai, nên xem các tin và thread dưới đây. ({n} = tổng `messages` trừ `messagesUnsummarized`; không có tin nhắc tên hay thread nào để xem thì bỏ từ ", nên xem") |
+| `failed` | **Không có memo** / câu 176 theo `reason` / Tạo lại memo ở trang Chọn channel. |
+| `interrupted` | **Chưa có memo** / câu 176, bản không có nút / Tạo lại memo ở trang Chọn channel. |
+| `cancelled`, kể cả `workspace_removed` | đúng câu 176 |
+
+Mọi khối trong bảng có link "Mở Chọn channel", trừ khối "AI không rút ra ý nào". `partial` mà không có ý nào: `Notice` "Memo này chưa đủ" trước, rồi khối "AI không rút ra ý nào".
+
+#### Danh sách
+| Chỗ | Copy |
+|---|---|
+| Mục nav, tiêu đề | Memo |
+| Mở đầu | Các memo bạn đã tạo, mới nhất ở trên. Tạo memo mới ở trang **Chọn channel**. (link) |
+| Hàng | {từ} – {đến}; nhãn 176; câu thu gọn của 176 (bỏ khi `done` có gọi AI); channel như đầu trang; {n} ngày, tạo lúc {HH:mm} ngày {dd/MM/yyyy} |
+| Hàng đang tạo | Đang tạo nên chưa xoá được. Muốn bỏ thì huỷ ở trang Chọn channel trước. |
+| Nút | Xoá; cho trình đọc màn hình thêm " memo {từ} – {đến}" |
+| Đang tải | Đang tải danh sách memo… |
+| Chưa có memo | **Chưa có memo nào** / Memo tóm lại những gì xảy ra trong các channel Slack lúc bạn nghỉ, việc đang chờ bạn đứng đầu. Chọn channel và khoảng ngày để tạo memo đầu tiên. / link dáng nút Chọn channel (không hiện câu mở đầu) |
+| Lỗi tải | **Không tải được danh sách memo** / Thử lại; vẫn lỗi thì báo admin. / nút Thử lại |
+| Vừa xoá | Đã xoá memo {từ} – {đến}. |
+
+#### Trang không mở được
+| Chỗ | Copy |
+|---|---|
+| Đang tải | Đang tải memo… |
+| 404, id sai dạng | **Không có memo này** / Không có memo này trong các memo của bạn. Có thể memo đã bị xoá. / link Về danh sách memo |
+| Mạng, 500 | **Không tải được memo** / Thử lại; vẫn lỗi thì báo admin. / nút Thử lại |
+
+#### Hộp xoá
+**Xoá hẳn memo này?** / **{từ} – {đến} ({n} ngày)** và các channel / Memo mất hẳn, app không khôi phục được. Tin trên Slack không bị đụng tới. / Bản sao lưu cũ của app còn giữ memo tới khoảng 3 tuần, có thể lâu hơn. / nút **Xoá memo** (đang gửi: Đang xoá…), **Giữ lại**. Lỗi: "Chưa xoá được memo. Thử lại; vẫn lỗi thì báo admin."
+
+409 `memo_running`: cùng hộp, câu lỗi là "Memo đang tạo thì chưa xoá được. Huỷ memo ở trang Chọn channel trước."
+
+#### Khung "Memo gần nhất" (176)
+Link dáng nút `primary` "Đọc memo", đứng đầu hàng nút, có ở cả dạng thu gọn; "Chạy lại" vẫn `secondary`. Chỉ khi `done` có gọi AI, hoặc `partial`.
+
+### data-testid và data-*
+`nav-catchup-memos`, `catchup-memo-read` do spec đặt, còn lại là đề xuất. Khung memo của 176 vẫn giữ `catchup-memo-status` và các tên cũ; trang đọc dùng `catchup-reader-` ở chỗ dễ trùng.
+- **Danh sách:** `catchup-memos-page`, `catchup-memos-list`, `catchup-memos-row` (`data-memo-id`, `data-status`), `catchup-memos-open`, `catchup-memos-status`, `catchup-memos-summary`, `catchup-memos-channels`, `catchup-memos-delete`, `catchup-memos-delete-blocked` (câu ở hàng đang tạo), `catchup-memos-loading`, `catchup-memos-empty`, `catchup-memos-choose`, `catchup-memos-error`, `catchup-memos-retry`, `catchup-memos-deleted`
+- **Trang đọc:** `catchup-memo-page` (`data-memo-id`, `data-status`, `data-merge`), `catchup-memo-back`, `catchup-memo-delete`, `catchup-memo-delete-blocked`, `catchup-reader-title`, `catchup-reader-status`, `catchup-reader-channels`, `catchup-reader-result` (`data-status`, `data-reason`), `catchup-reader-channels-link`, `catchup-reader-unmerged` (câu "chưa ghép"), `catchup-coverage-summary` (`data-gaps` = `true` | `false`), `catchup-coverage-link`, `catchup-ai-caveat`, `catchup-toc`, `catchup-memo-no-points`
+- **Tải trang:** `catchup-memo-page-loading`, `catchup-memo-page-error`, `catchup-memo-page-retry`, `catchup-memo-not-found`
+- **Nội dung:** `catchup-group` (`data-group`), `catchup-item`, `catchup-item-text`, `catchup-item-toggle`, `catchup-point` (`data-group`), `catchup-origin` (`data-linked` = `true` | `false`; là chính thẻ `a` khi có link)
+- **Đang chờ bạn:** `catchup-waiting-none`, `catchup-waiting-unsorted`, `catchup-waiting-mentions`, `catchup-waiting-mentions-link`
+- **Phần cuối:** `catchup-dropped`, `catchup-dropped-point`, `catchup-mentions`, `catchup-mention` (`data-covered`, `data-kind` = `tag` | `name`), `catchup-mentions-covered-toggle`, `catchup-mentions-none`, `catchup-coverage`, `catchup-coverage-channel` (`data-workspace-id`, `data-channel-id`, `data-read`), `catchup-coverage-gaps` (`data-count`), `catchup-coverage-toggle`, `catchup-coverage-detail`, `catchup-coverage-kind` (`data-kind`), `catchup-coverage-merge`, `catchup-points-by-channel`, `catchup-points-toggle`, `catchup-to-top`
+- **Hộp xoá:** `catchup-memo-delete-dialog`, `catchup-memo-delete-target`, `catchup-memo-delete-confirm`, `catchup-memo-delete-close`, `catchup-memo-delete-error`
+
+`catchup-source` là khối workspace của 175 nên nguồn của ý dùng `catchup-origin`. Mã chỉ nằm trong `data-*`.
+
+### Focus và a11y
+- Danh sách: `h1` "Memo" ở thanh trên (`TopbarTitle`); câu "Chưa có memo nào" là `h2`. Trang đọc: `h1` khoảng ngày trong thân trang; mỗi nhóm là `section` có `aria-labelledby`, `h2`; "Có thể cũng đang chờ bạn" là `h3`. Mọi `h1`, `h2` này có `tabIndex={-1}`.
+- **Mở ý gốc:** `button` có `aria-expanded`, `aria-controls`; nội dung chèn **dưới** nút, không cuộn, không chuyển focus, mở được nhiều mục cùng lúc. Trạng thái mở nằm ở state của trang, giữ qua mọi lần tải lại (AC-21).
+- **Link nhảy** ("Xem đã đọc những gì", "Xem các tin đó", mục lục, "Về đầu trang"): cuộn tới và focus tiêu đề của phần đó; không thêm lịch sử trình duyệt, không hoạt ảnh cuộn khi máy đặt giảm chuyển động.
+- **Mục lục** là `nav` có `aria-label` "Trong memo này"; không đánh dấu phần đang đọc.
+- **Link nguồn:** `target="_blank"`, `rel="noopener noreferrer"`. Bấm được cao 24px, dưới 600px là 32px.
+- **Hàng danh sách:** hai điểm Tab: link, rồi "Xoá". Nút xoá không nằm trong link.
+- **Hộp xoá:** focus ban đầu ở "Giữ lại"; Escape bằng "Giữ lại"; đang gửi thì không đóng được. Đóng: focus về nút đã mở hộp. Xoá xong: về danh sách, focus `h1`, câu "Đã xoá" trong `role="status"` và mất khi rời trang. Lỗi: `role="alert"`, focus ở lại "Xoá memo".
+- **Tự cập nhật:** memo đang tạo mà xong thì nội dung thay vào chỗ đó, nhãn trạng thái ở `role="status"`; focus chỉ chuyển về `h1` khi phần tử đang có focus biến mất. Tải lại lỗi khi đang có nội dung: giữ nguyên, không hiện câu lỗi.
+- **Memo bị xoá ở tab khác:** thay cả trang bằng "Không có memo này", focus `h1`; hộp xoá đang mở thì coi như xoá xong.
+- Tiêu đề tab không đổi theo memo (AC-18).
+
+### Cần kiểm khi implement
+- Bề rộng `72ch` và cách xuống dòng với Segoe UI trên Windows: canvas chụp bằng font thay thế, rộng hơn.
+- Chữ rất dài không dấu cách trong ý, tên channel (`overflow-wrap: anywhere`) ở 390px.
+- Thẻ "Có bản mới" (góc dưới bên trái) không che nút khi màn hẹp.
+- Nhóm đang chờ trên 8 việc: vẫn hiện hết, không gập.
+
+### Lệch, làm rõ, thêm ngoài AC
+| # | Nội dung | Khuyến nghị |
+|---|---|---|
+| 1 | "Số chỗ có thể sót" (AC-15) là số **loại**, không phải tổng tin và thread. Số tin, số thread nằm ở từng dòng khi mở "Chi tiết" | Nhận: cộng thì đếm trùng khi AI lỗi một phần, và số lớn làm người đọc sợ sai chỗ |
+| 2 | Câu "có {n} tin nhắc tên bạn mà chưa có ý" hiện trong khối "Đang chờ bạn" **cả khi khối đã có việc**; AC-13 chỉ yêu cầu khi không có việc nào | Nhận: người vội thường dừng ở khối này, mà tin nhắc tên chưa có ý là dấu hiệu sót rõ nhất. Một dòng nhỏ, không màu |
+| 3 | Thêm mục lục bên phải từ 1180px | Nhận: memo 30 mục dài khoảng 4.000px. Bỏ được mà không ảnh hưởng phần còn lại |
+| 4 | Trên màn không có chữ "độ phủ"; phần này tên là "Đã đọc những gì" | Nhận: "độ phủ" là từ của người viết app |
+| 5 | Ý bị xếp chỗ khác nói thêm nó đang nằm ở nhóm nào, hay không có trong memo | Nhận: suy được từ `pointCodes`, giúp hiểu vì sao cùng một việc xuất hiện hai lần |
+| 6 | Mục có nhiều channel hiện mỗi channel một nguồn, nhiều hơn mức tối thiểu của AC-12 | Nhận: nếu không thì không biết giờ gửi thuộc channel nào |
+| 7 | `failed`, `interrupted` thêm "Tạo lại memo ở trang Chọn channel." Câu 176 nói "chạy lại" nhưng trang này không có nút đó (D-15), và memo cũ thì không còn nút ở đâu | Nhận |
+| 8 | Tải lại lỗi khi đang đọc: không hiện câu nào | Nhận: memo đã xong không đổi nữa nên không có gì để báo |
+| 9 | "Đọc memo" là nút `primary`; ở trang Chọn channel sẽ có hai nút `primary` ("Đọc memo", "Tạo memo") | Nhận: hai khung khác nhau, và memo vừa xong thì đọc là việc chính. Phương án khác: `secondary` |
+| 10 | 409 khi xoá có câu riêng thay cho "chưa xoá được, thử lại" | Nhận: thử lại lúc đó chắc chắn lỗi tiếp |
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 Xoá hẳn, không thùng rác.** Khác Todo (xoá mềm): memo chứa nội dung channel riêng tư, người bấm xoá muốn nó biến mất. Đánh đổi: bấm nhầm thì mất, nên 177f phải hỏi lại.
@@ -365,3 +602,4 @@ advisor (177f): bỏ qua, chỉ thêm giao diện trên API có sẵn, đảo l�
 | Bổ sung | 2026-12-24 | Rà lại phần backend, user đồng ý sửa ngay ("Chưa mở, sửa ngay"): AC-6 siết lại và đổi D-2; thêm AC-7, D-7 và hai trường độ phủ `threadsWithoutPoints`, `messagesUncited`. Không migration. Test viết trước, đỏ rồi mới sửa |
 | 177f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-8 tới AC-21, D-8 tới D-17. Không đổi backend, AC 177b giữ nguyên. E2e khoá phải sửa: mảng nav ở 173, 174, 175. Harness thiếu một route gieo memo. Không có câu hỏi chặn |
 | 177f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-8 tới AC-21, D-8 tới D-17 theo quyền user cấp. Kế: design |
+| 177f-2 Design, GATE 2 | 2026-12-24 | Canvas 18 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 10 chỗ lệch; mục UI thắng khi khác chữ AC. Kế: xong 176f thì viết e2e cùng harness gieo memo |
