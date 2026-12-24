@@ -1,4 +1,6 @@
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
+import { withoutBranches, type Progress } from "./board-tree.ts";
+import { todoCopy } from "./copy.ts";
 import type { PendingTask, UnsavedReason } from "./quick-add-queue.ts";
 
 /** Luật của bảng việc ở web (bản sao của domain Task Board để báo sớm và vá cache; server vẫn kiểm lại). Thuần. */
@@ -34,12 +36,12 @@ function check(raw: string, max: number): TextCheck {
 export const checkTaskTitle = (raw: string): TextCheck => check(raw, MAX_TITLE);
 export const checkStickyName = (raw: string): TextCheck => check(raw, MAX_NAME);
 
-/** Sticky đã có trùng tên (không phân biệt hoa thường), để câu lỗi nêu đúng tên đang có. */
-export const stickyNamed = (board: readonly StickyDto[], name: string): StickyDto | undefined =>
-  board.find((s) => normalize(s.name).toLowerCase() === normalize(name).toLowerCase());
+/** Sticky đã có trùng tên (không phân biệt hoa thường), để câu lỗi nêu đúng tên đang có. Sticky con (tên `null`) không tính. */
+export const stickyNamed = <T extends { readonly name: string | null }>(board: readonly T[], name: string): T | undefined =>
+  board.find((s) => s.name !== null && normalize(s.name).toLowerCase() === normalize(name).toLowerCase());
 
 /** Màu ít được dùng nhất; bằng nhau thì số nhỏ trước. */
-export function leastUsedColor(stickies: ReadonlyArray<{ readonly color: number }>): number {
+export function leastUsedColor(stickies: ReadonlyArray<{ readonly color: number | null }>): number {
   const uses = Array.from({ length: COLOR_COUNT }, (_, i) => stickies.filter((s) => s.color === i + 1).length);
   return uses.indexOf(Math.min(...uses)) + 1;
 }
@@ -60,6 +62,16 @@ function orderTasks(tasks: readonly TaskDto[]): TaskDto[] {
 
 export function withSticky(board: BoardDto, sticky: StickyDto): BoardDto {
   return { ...board, stickies: [...board.stickies.filter((s) => s.id !== sticky.id), sticky].sort(byPosition) };
+}
+
+/**
+ * Thêm sticky con vừa mở. Từ bản đọc lại chỉ lấy chỗ đứng của các sticky (`read`): việc của chúng giữ bản đang có, vì bản đọc lại có thể
+ * được trả lời trước một lần ghi đã xong.
+ */
+export function withOpenedChild(board: BoardDto, child: StickyDto, read: readonly StickyDto[]): BoardDto {
+  if (board.stickies.some((s) => s.id === child.id)) return board;
+  const positions = new Map(read.map((s) => [s.id, s.position]));
+  return { ...board, stickies: [...board.stickies.map((s) => ({ ...s, position: positions.get(s.id) ?? s.position })), child].sort(byPosition) };
 }
 
 const isDone = (task: TaskDto): number => (task.doneAt === null ? 0 : 1);
@@ -96,22 +108,23 @@ export function withTitle(board: BoardDto, taskId: number, title: string): Board
 }
 
 /** Chỉ vá tên và màu: danh sách việc trong câu trả lời sửa sticky có thể cũ hơn bảng đang có. */
-export function withStickyEdit(board: BoardDto, stickyId: number, name: string, color: number): BoardDto {
+export function withStickyEdit(board: BoardDto, stickyId: number, name: string | null, color: number | null): BoardDto {
   return { ...board, stickies: board.stickies.map((s) => (s.id === stickyId ? { ...s, name, color } : s)) };
 }
 
+/** Gỡ việc cùng cả nhánh của nó. */
 export function withoutTask(board: BoardDto, taskId: number): BoardDto {
-  return {
+  return withoutBranches({
     ...board,
     stickies: board.stickies.map((s) => {
       const old = s.tasks.find((t) => t.id === taskId);
       return old === undefined ? s : { ...s, doneCount: s.doneCount - isDone(old), tasks: s.tasks.filter((t) => t !== old) };
     }),
-  };
+  });
 }
 
 export function withoutSticky(board: BoardDto, stickyId: number): BoardDto {
-  return { ...board, stickies: board.stickies.filter((s) => s.id !== stickyId) };
+  return withoutBranches({ ...board, stickies: board.stickies.filter((s) => s.id !== stickyId) });
 }
 
 /** Dòng nhận focus sau khi xoá `deletedKey`: dòng kế có ⋯, không có thì dòng trước; `null` = về ô ghi nhanh. */
@@ -194,6 +207,15 @@ export interface ArrangeTargets {
   readonly down: { readonly beforeId: number | null } | null;
 }
 
+/**
+ * Nút "Xong việc gốc" (158): sticky con có việc, mọi việc đã xong theo server, việc gốc chưa xong, và không còn gì chưa lưu: dòng đang lưu
+ * hay chưa lưu (`waitingCount`), lần tick đang gửi (`ticking`), chữ ở ô ghi nhanh, ô sửa tên hay câu hỏi dán (`writing`).
+ */
+export function canFinish(card: { readonly rootDone: boolean; readonly progress: Progress; readonly waitingCount: number; readonly ticking: boolean; readonly writing: boolean }): boolean {
+  const { rootDone, progress, waitingCount, ticking, writing } = card;
+  return !rootDone && progress.total > 0 && progress.done === progress.total && waitingCount === 0 && !ticking && !writing;
+}
+
 /** `ids`: các việc chưa xong đã lưu (hay các sticky) theo thứ tự đang hiện. Lệnh nói đích ("trước M", "cuối") nên gửi lại không dời hai lần. */
 export function arrangeTargets(ids: readonly number[], taskId: number): ArrangeTargets | null {
   const index = ids.indexOf(taskId);
@@ -232,6 +254,12 @@ export const menuKeys = {
   today: (day: string, taskId: number): string => `today:${day}:${taskId}`,
 };
 
+/** Sticky chứa hàng nút đang mở; `null` = không mở, hoặc là hàng nút của dải Hôm nay. */
+export function menuStickyId(key: string | null): number | null {
+  const [kind, id] = key?.split(":") ?? [];
+  return kind === "sticky" || kind === "task" ? Number(id) : null;
+}
+
 export interface TaskRowView {
   readonly clientKey: string;
   readonly title: string;
@@ -258,7 +286,7 @@ const justDone = (rank: number): string => `9999-12-31T23:59:59.${String(rank).p
 
 /** Các dòng của một sticky: dữ liệu server, ý định tick chưa trả lời, và hàng chờ ghi nhanh (sau việc chưa xong đã lưu). */
 export function stickyView(
-  sticky: StickyDto,
+  sticky: Pick<StickyDto, "id" | "tasks" | "doneCount">,
   pending: readonly PendingTask[],
   intents: ReadonlyMap<number, boolean>,
   /** Id các việc vừa tick, tick sau cùng ở cuối; còn giữ khi còn lần gửi chưa xong. */
@@ -304,10 +332,13 @@ export interface DoneSection {
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** `editing`: khoá các dòng đang sửa, không bao giờ bị gập (gỡ dòng là mất chữ đang gõ). */
-export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean, editing: ReadonlySet<string> = NONE): DoneSection {
+/**
+ * `keep`: khoá các dòng không bao giờ bị gập: đang sửa (gỡ dòng là mất chữ đang gõ), và việc gốc có sticky con đang hiện ("Từ: …" phải dẫn
+ * tới được). `keepExpanded`: chỉ giữ khi đã mở "Đã xong": mọi việc gốc, để còn đường lấy lại sticky con đã ẩn (158).
+ */
+export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean, keep: ReadonlySet<string> = NONE, keepExpanded: ReadonlySet<string> = NONE): DoneSection {
   const limit = expanded ? DONE_EXPANDED : DONE_COLLAPSED;
-  const rows = view.done.filter((row, index) => index < limit || editing.has(row.clientKey));
+  const rows = view.done.filter((row, index) => index < limit || keep.has(row.clientKey) || (expanded && keepExpanded.has(row.clientKey)));
   return { rows, canToggle: view.doneCount > DONE_COLLAPSED, older: expanded ? Math.max(view.doneCount - rows.length, 0) : 0 };
 }
 
@@ -331,3 +362,17 @@ export function holdEditing(view: StickyView, editing: ReadonlyMap<string, TaskR
  * thì luôn gửi: sau kết quả lỗi hay chưa rõ, server có thể đang giữ tên khác.
  */
 export const skipRename = (text: string, opened: string, current: string, sent: boolean): boolean => !sent && (text === opened || text === current);
+
+/** Số ký tự giữ lại của mỗi tên trong "Chuyển sang…". */
+const TARGET_NAME_MAX = 40;
+
+/** Số ký tự giữ lại của tên trong các câu của 158 ở khay và cạnh nút; tên đủ ở `title`. */
+export const NOTICE_NAME_MAX = 60;
+
+export const cutName = (name: string, max: number): string => ([...name].length > max ? `${[...name].slice(0, max).join("")}…` : name);
+
+/** Chữ của một đích trong "Chuyển sang…": sticky con kèm sticky chứa việc gốc, để phân biệt tên trùng (157). */
+export function targetLabel(sticky: { readonly name: string; readonly from: { readonly stickyName: string } | null }): string {
+  const cut = (name: string): string => cutName(name, TARGET_NAME_MAX);
+  return sticky.from === null ? cut(sticky.name) : todoCopy.targetFrom(cut(sticky.name), cut(sticky.from.stickyName));
+}

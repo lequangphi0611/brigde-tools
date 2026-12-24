@@ -1,4 +1,5 @@
-import type { BoardDto, StickyDto, TaskDto, TodayRefDto } from "./api.ts";
+import type { BoardDto, TaskDto, TodayRefDto } from "./api.ts";
+import { boardTree, openOf, progressOf, type ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 
 /** Luật của dải "Hôm nay" (147). Thuần: mọi thứ suy ra từ bảng và các lần tick chưa trả lời, không giữ trạng thái riêng. */
@@ -31,6 +32,8 @@ export interface TodayRowView {
   readonly stickyName: string;
   readonly color: number;
   readonly done: boolean;
+  /** Số việc con chưa xong (157): khác 0 thì việc chưa tick được. */
+  readonly openChildren: number;
   /** Số thứ tự trong các việc chưa xong; `null` = đã xong. */
   readonly rank: number | null;
 }
@@ -51,8 +54,9 @@ export interface TodayView {
 }
 
 export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>): TodayView {
-  const tasks = new Map<number, { readonly task: TaskDto; readonly sticky: StickyDto }>(
-    board.stickies.flatMap((sticky) => sticky.tasks.map((task) => [task.id, { task, sticky }] as const)),
+  const tree = boardTree(board);
+  const tasks = new Map<number, { readonly task: TaskDto; readonly sticky: ShownSticky }>(
+    tree.stickies.flatMap((sticky) => sticky.tasks.map((task) => [task.id, { task, sticky }] as const)),
   );
   /** Tham chiếu không còn thấy trên bảng thì bỏ qua. */
   const rowsOf = (refs: readonly TodayRefDto[]): TodayRowView[] =>
@@ -60,7 +64,9 @@ export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>
       const found = tasks.get(id);
       if (found === undefined) return [];
       const { task, sticky } = found;
-      return [{ taskId: id, stickyId: sticky.id, title: task.title, stickyName: sticky.name, color: sticky.color, done: intents.get(id) ?? task.doneAt !== null, rank: null }];
+      const child = tree.childOf.get(id);
+      const openChildren = openOf(child === undefined ? null : progressOf(child));
+      return [{ taskId: id, stickyId: sticky.id, title: task.title, stickyName: sticky.name, color: sticky.color, done: intents.get(id) ?? task.doneAt !== null, openChildren, rank: null }];
     });
   const { day, items: refs, previous } = board.today;
   const chosen = rowsOf(refs);

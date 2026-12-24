@@ -10,9 +10,15 @@ export interface TickState {
   readonly recent: readonly number[];
 }
 
+/** Nơi phát lệnh của một lần tick (158): nút "Xong việc gốc", "Hiện lại", hay ô tick. Lỗi hiện ở đó. */
+export type TickOrigin = "finish" | "show" | "toggle";
+
 export interface TickError {
+  readonly origin: TickOrigin;
   readonly taskId: number;
   readonly title: string;
+  /** Trạng thái lần tick đó muốn đặt. */
+  readonly done: boolean;
 }
 
 export const EMPTY_TICKS: TickState = { intents: new Map(), errors: new Map(), recent: [] };
@@ -23,6 +29,8 @@ export interface TickIo {
   readonly saved: (task: TaskDto) => Promise<void>;
   /** Việc không còn trên server (đã xoá ở nơi khác). */
   readonly gone: (taskId: number, stickyId: number) => Promise<void>;
+  /** Server từ chối vì còn việc con chưa xong (157). */
+  readonly refused: (title: string) => void;
   /** Hết lượt gửi của một việc: tải lại bảng. */
   readonly settled: () => void;
 }
@@ -31,6 +39,8 @@ export interface TickTarget {
   readonly taskId: number;
   readonly stickyId: number;
   readonly title: string;
+  /** Không ghi = ô tick. */
+  readonly origin?: TickOrigin;
 }
 
 const patch = <V>(map: ReadonlyMap<number, V>, key: number, value: V | undefined): ReadonlyMap<number, V> => {
@@ -44,6 +54,8 @@ const patch = <V>(map: ReadonlyMap<number, V>, key: number, value: V | undefined
 export function createTickQueue(io: TickIo) {
   const store = createStore<TickState>(EMPTY_TICKS);
   const running = new Set<number>();
+  /** Nơi phát lệnh của lần bấm sau cùng cho mỗi việc. */
+  const origins = new Map<number, TickOrigin>();
   let epoch = 0;
 
   const intend = (taskId: number, done: boolean | undefined): void => {
@@ -81,7 +93,8 @@ export function createTickQueue(io: TickIo) {
       if (store.get().intents.get(taskId) !== target) continue;
       if (res.kind !== "ok") store.set({ ...store.get(), recent: unrank(taskId) });
       intend(taskId, undefined);
-      if (res.kind !== "ok") fail(stickyId, { taskId, title });
+      if (res.kind === "http" && res.code === "subtasks_open") io.refused(title);
+      else if (res.kind !== "ok") fail(stickyId, { taskId, title, done: target, origin: origins.get(taskId) ?? "toggle" });
       break;
     }
     running.delete(taskId);
@@ -92,6 +105,7 @@ export function createTickQueue(io: TickIo) {
     subscribe: store.subscribe,
     snapshot: store.get,
     set(target: TickTarget, done: boolean): void {
+      origins.set(target.taskId, target.origin ?? "toggle");
       const recent = unrank(target.taskId);
       store.set({ ...store.get(), recent: done ? [...recent, target.taskId] : recent });
       intend(target.taskId, done);
@@ -101,6 +115,7 @@ export function createTickQueue(io: TickIo) {
     reset(): void {
       epoch++;
       running.clear();
+      origins.clear();
       store.set(EMPTY_TICKS);
     },
   };

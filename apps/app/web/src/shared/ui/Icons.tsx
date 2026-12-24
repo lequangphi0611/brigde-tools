@@ -47,6 +47,13 @@ export const IconArrow = ({ direction, size = 12, strokeWidth = 1.5 }: IconProps
   </svg>
 );
 
+/** ↰ về chỗ cha, ↳ xuống chỗ con (157). */
+export const IconTurn = ({ to, size = 12, strokeWidth = 1.5 }: IconProps & { readonly to: "parent" | "child" }) => (
+  <svg width={size} height={size} viewBox="0 0 12 12" strokeWidth={strokeWidth} {...base}>
+    <path d={to === "parent" ? "M9 10V4.5H3M5.5 2L3 4.5 5.5 7" : "M3 2v5.5h6M6.5 5L9 7.5 6.5 10"} />
+  </svg>
+);
+
 export const IconChevron = ({ size = 12, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 12 12" strokeWidth={strokeWidth} {...base}>
     <path d="M2.5 4.5L6 8l3.5-3.5" />

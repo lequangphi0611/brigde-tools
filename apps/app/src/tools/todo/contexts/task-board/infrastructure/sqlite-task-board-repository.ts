@@ -1,32 +1,60 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { TaskBoardRepository } from "../application/task-board-repository.port.ts";
-import type { Sticky, StickyColor } from "../domain/sticky.ts";
+import type { ChildSticky, Sticky, StickyColor, TopicSticky } from "../domain/sticky.ts";
 import type { TodoTask } from "../domain/todo-task.ts";
+import { lineageOf, onBoardTree, pathOnBoard } from "../domain/tree.ts";
 
-type StickyRow = { id: number; name: string; color: number; created_at: string; position: number; deleted_at: string | null };
+type StickyRow = { id: number; name: string; color: number; created_at: string; position: number; deleted_at: string | null; parent_task_id: number | null };
 type TaskRow = { id: number; sticky_id: number; title: string; client_key: string; created_at: string; done_at: string | null; position: number; deleted_at: string | null };
 
-const STICKY_COLUMNS = "id, name, color, created_at, position, deleted_at";
+const STICKY_COLUMNS = "id, name, color, created_at, position, deleted_at, parent_task_id";
 const TASK_COLUMNS = "id, sticky_id, title, client_key, created_at, done_at, position, deleted_at";
-/** Việc còn trên bảng (146): chưa xoá và sticky của nó chưa xoá. */
-const LIVE_TASK = "deleted_at IS NULL AND sticky_id IN (SELECT id FROM todo_sticky WHERE deleted_at IS NULL)";
-
-// `color` đã qua domain lúc ghi.
-const stickyOf = (row: StickyRow): Sticky => ({ id: row.id, name: row.name, color: row.color as StickyColor, createdAt: row.created_at, position: row.position, deletedAt: row.deleted_at });
+// `color` đã qua domain lúc ghi. Sticky con ghi giá trị giữ chỗ `''`, `0` (cột NOT NULL từ 0043): không ra khỏi adapter.
+function stickyOf(row: StickyRow): Sticky {
+  const base = { id: row.id, createdAt: row.created_at, position: row.position, deletedAt: row.deleted_at };
+  return row.parent_task_id === null
+    ? { ...base, parent: null, name: row.name, color: row.color as StickyColor }
+    : { ...base, parent: { kind: "task", id: row.parent_task_id }, name: null, color: null };
+}
 const taskOf = (row: TaskRow): TodoTask => ({ id: row.id, stickyId: row.sticky_id, title: row.title, clientKey: row.client_key, createdAt: row.created_at, doneAt: row.done_at, position: row.position, deletedAt: row.deleted_at });
 
-/** Bảng `todo_sticky`, `todo_task` (migration 0043, 0044). Mọi câu lệnh lọc theo `user_id`. */
+/** Bảng `todo_sticky`, `todo_task` (migration 0043, 0044, 0046). Mọi câu lệnh lọc theo `user_id`. */
 export class SqliteTaskBoardRepository implements TaskBoardRepository {
   constructor(private readonly db: Database) {}
 
   listStickies(userId: number): Sticky[] {
-    const rows = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? AND deleted_at IS NULL ORDER BY position, id`).all(userId) as StickyRow[];
-    return rows.map(stickyOf);
+    return this.readBoard(userId).stickies;
   }
 
   findSticky(userId: number, stickyId: number): Sticky | null {
-    const found = this.findStickyIncludingDeleted(userId, stickyId);
-    return found?.deletedAt === null ? found : null;
+    const path = this.pathOf(userId, stickyId);
+    return path && pathOnBoard(path) ? path.stickies[0]! : null;
+  }
+
+  listTopicStickies(userId: number): TopicSticky[] {
+    const rows = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? AND parent_task_id IS NULL AND deleted_at IS NULL ORDER BY position, id`).all(userId) as StickyRow[];
+    return rows.map(stickyOf) as TopicSticky[];
+  }
+
+  childStickyOf(userId: number, taskId: number): ChildSticky | null {
+    const row = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? AND parent_task_id = ? AND deleted_at IS NULL`).get(userId, taskId) as StickyRow | undefined;
+    return row === undefined ? null : (stickyOf(row) as ChildSticky);
+  }
+
+  createChildSticky(userId: number, taskId: number, createdAt: string): ChildSticky {
+    if (!this.findTask(userId, taskId)) throw new Error("createChildSticky: việc không còn trên bảng");
+    const row = this.db.raw
+      .prepare(
+        `INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position, parent_task_id)
+         VALUES (?, '', 0, lower(hex(randomblob(16))), ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM todo_sticky WHERE user_id = ?), ?)
+         RETURNING ${STICKY_COLUMNS}`,
+      )
+      .get(userId, createdAt, userId, taskId) as StickyRow;
+    return stickyOf(row) as ChildSticky;
+  }
+
+  listAncestorTasks(userId: number, stickyId: number): TodoTask[] {
+    return this.pathOf(userId, stickyId)?.tasks ?? [];
   }
 
   findStickyIncludingDeleted(userId: number, stickyId: number): Sticky | null {
@@ -39,7 +67,7 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
     return row === undefined ? null : stickyOf(row);
   }
 
-  createSticky(userId: number, sticky: { readonly name: string; readonly color: StickyColor; readonly clientKey: string; readonly createdAt: string }): Sticky {
+  createSticky(userId: number, sticky: { readonly name: string; readonly color: StickyColor; readonly clientKey: string; readonly createdAt: string }): TopicSticky {
     const row = this.db.raw
       .prepare(
         `INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position)
@@ -47,11 +75,11 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
          RETURNING ${STICKY_COLUMNS}`,
       )
       .get(userId, sticky.name, sticky.color, sticky.clientKey, sticky.createdAt, userId) as StickyRow;
-    return stickyOf(row);
+    return stickyOf(row) as TopicSticky;
   }
 
   updateSticky(userId: number, stickyId: number, sticky: { readonly name: string; readonly color: StickyColor }): void {
-    this.db.raw.prepare("UPDATE todo_sticky SET name = ?, color = ? WHERE user_id = ? AND id = ? AND deleted_at IS NULL").run(sticky.name, sticky.color, userId, stickyId);
+    this.db.raw.prepare("UPDATE todo_sticky SET name = ?, color = ? WHERE user_id = ? AND id = ? AND parent_task_id IS NULL AND deleted_at IS NULL").run(sticky.name, sticky.color, userId, stickyId);
   }
 
   setStickyDeletedAt(userId: number, stickyId: number, deletedAt: string | null): void {
@@ -59,18 +87,17 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
   }
 
   listTasks(userId: number): TodoTask[] {
-    const rows = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND ${LIVE_TASK} ORDER BY position, id`).all(userId) as TaskRow[];
-    return rows.map(taskOf);
+    return this.readBoard(userId).tasks;
   }
 
   listTasksOfSticky(userId: number, stickyId: number): TodoTask[] {
-    const rows = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND sticky_id = ? AND ${LIVE_TASK} ORDER BY position, id`).all(userId, stickyId) as TaskRow[];
+    const rows = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND sticky_id = ? AND deleted_at IS NULL ORDER BY position, id`).all(userId, stickyId) as TaskRow[];
     return rows.map(taskOf);
   }
 
   findTask(userId: number, taskId: number): TodoTask | null {
-    const row = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND id = ? AND ${LIVE_TASK}`).get(userId, taskId) as TaskRow | undefined;
-    return row === undefined ? null : taskOf(row);
+    const task = this.findTaskIncludingDeleted(userId, taskId);
+    return task && task.deletedAt === null && this.findSticky(userId, task.stickyId) ? task : null;
   }
 
   findTaskIncludingDeleted(userId: number, taskId: number): TodoTask | null {
@@ -84,30 +111,30 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
   }
 
   countOpenTasks(userId: number, stickyId: number): number {
-    const row = this.db.raw.prepare(`SELECT COUNT(*) AS n FROM todo_task WHERE user_id = ? AND sticky_id = ? AND done_at IS NULL AND ${LIVE_TASK}`).get(userId, stickyId) as { n: number };
+    const row = this.db.raw.prepare("SELECT COUNT(*) AS n FROM todo_task WHERE user_id = ? AND sticky_id = ? AND done_at IS NULL AND deleted_at IS NULL").get(userId, stickyId) as { n: number };
     return row.n;
   }
 
   createTask(userId: number, stickyId: number, task: { readonly title: string; readonly clientKey: string; readonly createdAt: string }): TodoTask {
     // Chỉ chèn khi sticky là của người này và còn trên bảng: không có đường ghi việc vào bảng người khác.
+    if (!this.findSticky(userId, stickyId)) throw new Error("createTask: sticky không thuộc người này");
     const row = this.db.raw
       .prepare(
         `INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at, position)
          SELECT user_id, id, ?, ?, ?, (SELECT COALESCE(MAX(t.position), 0) + 1 FROM todo_task t WHERE t.user_id = s.user_id AND t.sticky_id = s.id)
-         FROM todo_sticky s WHERE s.user_id = ? AND s.id = ? AND s.deleted_at IS NULL
+         FROM todo_sticky s WHERE s.user_id = ? AND s.id = ?
          RETURNING ${TASK_COLUMNS}`,
       )
-      .get(task.title, task.clientKey, task.createdAt, userId, stickyId) as TaskRow | undefined;
-    if (row === undefined) throw new Error("createTask: sticky không thuộc người này");
+      .get(task.title, task.clientKey, task.createdAt, userId, stickyId) as TaskRow;
     return taskOf(row);
   }
 
   renameTask(userId: number, taskId: number, title: string): void {
-    this.db.raw.prepare(`UPDATE todo_task SET title = ? WHERE user_id = ? AND id = ? AND ${LIVE_TASK}`).run(title, userId, taskId);
+    if (this.findTask(userId, taskId)) this.db.raw.prepare("UPDATE todo_task SET title = ? WHERE user_id = ? AND id = ?").run(title, userId, taskId);
   }
 
   setTaskDoneAt(userId: number, taskId: number, doneAt: string | null): void {
-    this.db.raw.prepare(`UPDATE todo_task SET done_at = ? WHERE user_id = ? AND id = ? AND ${LIVE_TASK}`).run(doneAt, userId, taskId);
+    if (this.findTask(userId, taskId)) this.db.raw.prepare("UPDATE todo_task SET done_at = ? WHERE user_id = ? AND id = ?").run(doneAt, userId, taskId);
   }
 
   setTaskDeletedAt(userId: number, taskId: number, deletedAt: string | null): void {
@@ -142,5 +169,17 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
       this.db.raw.prepare("UPDATE todo_sticky SET position = position + 1 WHERE user_id = ? AND position >= ?").run(userId, position);
     }
     this.db.raw.prepare("UPDATE todo_sticky SET position = ? WHERE user_id = ? AND id = ?").run(position, userId, stickyId);
+  }
+
+  /** Đọc phẳng hai bảng rồi giữ phần còn trên bảng. */
+  readBoard(userId: number): { stickies: Sticky[]; tasks: TodoTask[] } {
+    const stickies = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? AND deleted_at IS NULL ORDER BY position, id`).all(userId) as StickyRow[];
+    const tasks = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND deleted_at IS NULL ORDER BY position, id`).all(userId) as TaskRow[];
+    return onBoardTree(stickies.map(stickyOf), tasks.map(taskOf));
+  }
+
+  /** Đi ngược theo khoá chính tới sticky chủ đề. */
+  private pathOf(userId: number, stickyId: number) {
+    return lineageOf(stickyId, (id) => this.findStickyIncludingDeleted(userId, id), (id) => this.findTaskIncludingDeleted(userId, id));
   }
 }

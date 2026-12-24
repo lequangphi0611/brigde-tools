@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { ActionRow } from "./ActionRow.tsx";
-import { IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconEyeOff, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
-import { ArrangeButton, ArrangeButtons, MoveControl, type RowArrange, type RowToday } from "./TaskArrange.tsx";
+import { ArrangeButton, ArrangeButtons, MoveControl, type RowArrange, type RowOpener, type RowToday } from "./TaskArrange.tsx";
 import { isCancelKey } from "./quick-add-keys.ts";
 import { TaskEditor } from "./TaskEditor.tsx";
 import styles from "./TaskRow.module.css";
 
 /** "Đang lưu" chỉ hiện khi lần lưu lâu hơn mức này, để mạng nhanh không nháy chữ. */
 const SAVING_LABEL_DELAY_MS = 400;
+
+/** Sticky con của một việc gốc (157): tiến độ và lối đi xuống. `hidden` (158): sticky con đang ẩn, bấm thì nói vì sao. */
+export interface RowChild {
+  readonly name: string;
+  readonly done: number;
+  readonly total: number;
+  readonly hidden: boolean;
+  readonly go: () => void;
+}
 
 interface TaskRowProps {
   readonly task: TaskRowView;
@@ -25,6 +34,10 @@ interface TaskRowProps {
   readonly arrange: RowArrange | null;
   /** `null`: không có nút Hôm nay (chưa lưu, hoặc đã xong mà không nằm trong Hôm nay). */
   readonly today: RowToday | null;
+  /** `null`: việc chưa được mở thành sticky con. */
+  readonly child: RowChild | null;
+  /** `null`: không có nút "Mở sticky con". */
+  readonly opener: RowOpener | null;
   /** Ô sửa của dòng đang mở. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
   readonly editing: boolean;
   readonly onEditing: (editing: boolean, gone?: boolean) => void;
@@ -45,7 +58,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
-export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, child, opener, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -53,6 +66,8 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, edit
   const moreRef = useRef<HTMLButtonElement>(null);
   /** Ô sửa vừa đóng: trả focus về ⋯ (nút chỉ có lại sau lần vẽ này). */
   const focusMore = useRef(false);
+  /** Còn việc con chưa xong (157): ô tick bị khoá nhưng vẫn nhận focus, bấm thì được nói lý do. */
+  const openChildren = state === "open" && child !== null ? child.total - child.done : 0;
 
   useEffect(() => {
     if (editing || !focusMore.current) return;
@@ -100,6 +115,8 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, edit
             aria-label={title}
             checked={state === "done"}
             disabled={taskId === null}
+            aria-disabled={openChildren > 0 || undefined}
+            title={openChildren > 0 ? todoCopy.tickLocked(title, openChildren) : undefined}
             onChange={(event) => {
               if (taskId !== null) onToggle(taskId, title, event.target.checked);
             }}
@@ -139,6 +156,20 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, edit
               {today.rank}
             </span>
           )}
+          {child === null ? null : (
+            <button
+              type="button"
+              className={`${styles.progress} t-label`}
+              data-testid="todo-task-progress"
+              data-hidden={child.hidden || undefined}
+              aria-label={(child.hidden ? todoCopy.hiddenChild : todoCopy.goToChild)(child.name, child.done, child.total)}
+              title={child.hidden ? todoCopy.hiddenChild(child.name, child.done, child.total) : undefined}
+              onClick={child.go}
+            >
+              {child.hidden ? <IconEyeOff /> : <IconTurn to="child" />}
+              {todoCopy.progress(child.done, child.total)}
+            </button>
+          )}
           <MoreButton
             buttonRef={moreRef}
             size="row"
@@ -152,19 +183,22 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, edit
       {menuOpen && taskId !== null && !editing ? (
         <div className={styles.menu}>
           <ActionRow label={todoCopy.taskActions(title)} testId="todo-task-action-row">
-            {today === null ? null : (
-              <div className={styles.today}>
-                <ArrangeButton
-                  testId="todo-task-today"
-                  label={today.chosen ? todoCopy.removeFromToday : todoCopy.addToToday}
-                  busy={today.busy}
-                  act={() => {
-                    // Chọn xong thì hàng nút đóng, focus ở lại ⋯ của chính việc này.
-                    moreRef.current?.focus();
-                    onMenu(false);
-                    today.toggle();
-                  }}
-                />
+            {today === null && opener === null ? null : (
+              <div className={styles.first}>
+                {today === null ? null : (
+                  <ArrangeButton
+                    testId="todo-task-today"
+                    label={today.chosen ? todoCopy.removeFromToday : todoCopy.addToToday}
+                    busy={today.busy}
+                    act={() => {
+                      // Chọn xong thì hàng nút đóng, focus ở lại ⋯ của chính việc này.
+                      moreRef.current?.focus();
+                      onMenu(false);
+                      today.toggle();
+                    }}
+                  />
+                )}
+                {opener === null ? null : <ArrangeButton testId="todo-task-open-child" label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}
               </div>
             )}
             <Button data-testid="todo-task-rename" onClick={startEdit}>

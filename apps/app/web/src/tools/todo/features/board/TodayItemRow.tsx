@@ -28,7 +28,8 @@ interface TodayItemRowProps {
 
 /** Một mục của dải: ô tick, số thứ tự, tên (URL http(s) là link), nhãn chủ đề, ⋯. Sửa tên và xoá làm ở sticky. */
 export function TodayItemRow({ item, menuOpen, onMenu, busy, order, onRemove, tickFailed, onToggle }: TodayItemRowProps) {
-  const { taskId, title, stickyName, color, done, rank } = item;
+  const { taskId, title, stickyName, color, done, openChildren, rank } = item;
+  const locked = !done && openChildren > 0;
   const moreRef = useRef<HTMLButtonElement>(null);
   return (
     <li
@@ -45,7 +46,16 @@ export function TodayItemRow({ item, menuOpen, onMenu, busy, order, onRemove, ti
       }}
     >
       <span className={styles.hit}>
-        <input type="checkbox" className={styles.toggle} data-testid="todo-today-toggle" aria-label={title} checked={done} onChange={(event) => onToggle(event.target.checked)} />
+        <input
+          type="checkbox"
+          className={styles.toggle}
+          data-testid="todo-today-toggle"
+          aria-label={title}
+          checked={done}
+          aria-disabled={locked || undefined}
+          title={locked ? todoCopy.tickLocked(title, openChildren) : undefined}
+          onChange={(event) => onToggle(event.target.checked)}
+        />
       </span>
       {rank === null ? null : (
         <span className={`${styles.rank} t-body-strong`} data-testid="todo-today-rank">
@@ -64,7 +74,7 @@ export function TodayItemRow({ item, menuOpen, onMenu, busy, order, onRemove, ti
           ),
         )}
       </span>
-      <span className={`${styles.topic} t-label`} data-testid="todo-today-topic" data-color={color}>
+      <span className={`${styles.topic} t-label`} data-testid="todo-today-topic" data-color={color} title={stickyName}>
         {stickyName}
       </span>
       <span className={styles.more}>

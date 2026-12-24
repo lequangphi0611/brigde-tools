@@ -3,6 +3,9 @@
 .toggle { appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--sticky-control); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; }
 /* Vùng bấm 24px quanh ô 16px. */
 .toggle::before { content: ""; position: absolute; inset: -6px; }
+/* Còn việc con chưa xong (157): nền trong, một gạch ngang. */
+.toggle[aria-disabled="true"] { background: transparent; cursor: default; }
+.toggle[aria-disabled="true"]::after { content: ""; position: absolute; left: 3px; right: 3px; top: 5.5px; height: 2px; background: var(--sticky-control); }
 .toggle:checked { background: var(--ink); border-color: var(--ink); }
 .toggle:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .toggle:disabled { cursor: default; border-style: dashed; }
@@ -17,7 +20,13 @@
 .more { grid-column: 3; display: flex; justify-content: flex-end; gap: var(--space-1); }
 /* Dấu số thứ tự trong Hôm nay (147). */
 .rank { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin: 2px 0; border: 1px solid var(--sticky-control); border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); }
-.today { flex-basis: 100%; }
+.first { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Tiến độ của việc gốc (157): cao bằng một hàng chữ, dòng không cao thêm. */
+.progress { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 6px 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+.progress[data-hidden="true"] { background: transparent; }
+.progress:hover { text-decoration: underline; }
+/* Viền hiện cả khi tới bằng chuột từ "Từ: …": không có nó thì việc gốc đang trên màn trông như không có gì xảy ra. */
+.progress:focus { outline: 2px solid var(--ai); outline-offset: 2px; }
 .menu { grid-column: 1 / -1; min-width: 0; }
 .row[data-menu="open"], .row[data-editing="true"] { background: var(--sticky-strong); border-radius: var(--radius-md); }
 .row[data-menu="open"][data-state="done"] .title { color: var(--ink); }

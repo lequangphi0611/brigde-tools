@@ -13,6 +13,7 @@
 | 2026-12-22 | GATE 3: duyệt lộ trình 145–153. Nguyên văn: "tôi duyệt lộ trình này, chạy bước tạo campaign và roadmap luôn, không đi vào làm feature ngay". Sau đó cho phép re-lock e2e 088 ở story 145. A1–A3 chưa trả lời, vẫn là giả định | user |
 | 2026-12-22 | Phần kỹ thuật ở mục "Quyết định kỹ thuật đi kèm", cổng `mineOpen` trước story 148, các việc hoãn | orchestrator (theo `solution-advisor`) |
 | 2026-12-23 | Replan: thêm M1b (157–160, sticky con, vị trí tự do, dây nối), đi trước 148. User: "Duyệt 4 story và cả ba khuyến nghị" (merge phần đã xong trước; việc còn việc con thì chưa tick được; sửa danh sách "Hôm qua còn…") | user |
+| 2026-12-24 | Hai luật "chưa tick được" và "các tầng trên mở lại" chuyển từ 158 sang 157: thiếu chúng thì 157 ghi dữ liệu trái luật của 158 | orchestrator (theo `analyst`, `solution-advisor`) |
 
 **Giả định, user chưa trả lời** (làm theo đề xuất, sai thì đổi như cột phải):
 
@@ -75,8 +76,8 @@ M4:                                                                             
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 157 | **Mở một việc thành sticky con**, không giới hạn tầng; sticky con ghi "Từ: …" và bấm về được, việc gốc hiện tiến độ "2/5"; xoá, hoàn tác, chuyển việc trong cây không mất việc và không tạo vòng; bảng vẫn là lưới | `todo` | có | M, sát trần | 146, 147, ADR-0063 |
-| 158 | **Đóng sticky con:** xong hết việc con thì có nút đóng, việc gốc xong theo, mỗi lần một tầng; việc còn việc con mở thì chưa tick được; mở lại một việc thì các tầng trên mở lại | `todo` | có | M | 157 |
+| 157 ✅ | **Mở một việc thành sticky con**, không giới hạn tầng; sticky con ghi "Từ: …" và bấm về được, việc gốc hiện tiến độ "2/5"; việc còn việc con mở thì chưa tick được; mở lại một việc thì các tầng trên mở lại; xoá, hoàn tác, chuyển việc trong cây không mất việc và không tạo vòng; bảng vẫn là lưới | `todo` | có | M, sát trần | 146, 147, ADR-0063 |
+| 158 ✅ | **Đóng sticky con:** xong hết việc con thì có nút đóng, việc gốc xong theo, mỗi lần một tầng; sticky con đã đóng thì ẩn, bỏ tick việc gốc là hiện lại | `todo` | có | M | 157 |
 | 159 | **Kéo sticky tới vị trí bất kỳ**, tải lại vẫn ở đó; làm được bằng bàn phím; có nút xếp gọn về lưới; màn hẹp về một cột, vị trí đã lưu không mất | `todo` | có | M | 146, bản kéo thử, ADR-0064 |
 | 160 | **Dây nối** từ việc gốc tới sticky con, đi theo khi kéo hoặc cuộn | `todo` | có | S–M | 157, 159 |
 
@@ -85,10 +86,10 @@ M4:                                                                             
 **Điều kiện dừng:** bản kéo thử có dây mà rối thì bỏ 160; 157 vượt M sau khi cắt, hoặc phải đổi e2e đã khoá thì hỏi user; dùng thật sau 158 mà không chia tầng việc nào thì xem lại 159, 160.
 
 **Ghi cho analyst** (đề xuất của `solution-advisor` và `strategist`, chốt ở spec và ADR):
-- Liên kết gốc nằm trên `todo_sticky`, dạng `{ kind, id }` như Hôm nay (`parent_kind`, `parent_ref`), chừa chỗ cho issue; mỗi việc tối đa một sticky con còn sống. Đóng sticky con không đóng issue trên GitHub.
+- Liên kết gốc nằm trên `todo_sticky`, cột `parent_task_id`; domain và API dùng `{ kind, id }` như Hôm nay. Mỗi việc tối đa một sticky con chưa xoá. Issue làm việc gốc thì quyết khi làm; đóng sticky con không đóng issue trên GitHub.
 - Tên lấy từ việc gốc, màu lấy từ chủ đề, không chép (tên việc tới 200 ký tự và được trùng; tên sticky 40, không trùng).
 - Trạng thái đóng suy từ việc gốc đã xong, không lưu riêng. Mở lại lan lên trong cùng transaction. Sticky đã đóng thì ẩn: lối mở lại chính là bỏ tick việc gốc.
-- Chống vòng xét cả hàng đã xoá, để hoàn tác không tạo vòng. Không phát hành 157 khi thiếu phần này.
+- Chống vòng bằng đi ngược từ sticky đích lên gốc. Hoàn tác không tạo được vòng vì chỉ chuyển được tới sticky còn trên bảng (ADR-0063). Không phát hành 157 khi thiếu phần này.
 - Trần 20 sticky (e2e 145 AC-10) chỉ đếm sticky chủ đề.
 - 159: toạ độ px trong DB; bảng chưa kéo lần nào vẫn là lưới, để e2e 146b AC-19 giữ nguyên; tự viết bằng Pointer Events và SVG; dưới 900px hiện danh sách. Nút "Lên trước", "Xuống sau" của sticky chỉ còn ở lưới và màn hẹp.
 - Chữ "Đóng" đang dùng cho nút tắt thông báo và cho issue: designer chọn nhãn không nhầm.

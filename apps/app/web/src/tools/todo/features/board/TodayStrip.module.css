@@ -12,13 +12,17 @@
 .toggle { appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; }
 /* Vùng bấm 24px quanh ô 16px. */
 .toggle::before { content: ""; position: absolute; inset: -6px; }
+/* Còn việc con chưa xong (157): nền trong, một gạch ngang. */
+.toggle[aria-disabled="true"] { background: transparent; cursor: default; }
+.toggle[aria-disabled="true"]::after { content: ""; position: absolute; left: 3px; right: 3px; top: 5.5px; height: 2px; background: var(--sticky-control); }
 .toggle:checked { background: var(--ink); border-color: var(--ink); }
 .toggle:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .rank { grid-column: 2; display: inline-flex; align-items: center; justify-content: center; height: 24px; }
 .title { grid-column: 3; min-width: 0; overflow-wrap: anywhere; }
 .title a { color: var(--ai); text-decoration: underline; }
 .item[data-state="done"] .title { text-decoration: line-through; color: var(--ink-muted); }
-.topic { grid-column: 4; min-width: 0; margin: 2px 0; padding: 2px var(--space-2); border-radius: var(--radius-sm); color: var(--ink); overflow-wrap: anywhere; }
+/* Cắt sau 2 dòng ngay trên phần tử: đệm dọc là viền trong suốt, để dòng thứ ba không ló ra trong phần đệm. */
+.topic { grid-column: 4; min-width: 0; margin: 2px 0; padding: 0 var(--space-2); border: solid transparent; border-width: 2px 0; border-radius: var(--radius-sm); color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .topic[data-color="1"] { background: var(--sticky-1-strong); }
 .topic[data-color="2"] { background: var(--sticky-2-strong); }
 .topic[data-color="3"] { background: var(--sticky-3-strong); }

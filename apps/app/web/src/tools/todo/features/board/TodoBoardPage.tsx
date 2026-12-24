@@ -1,14 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
-import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { quickAddQueue, tickQueue, type ArrangeCommand } from "./board-stores.ts";
+import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
+import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
+import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
+import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
+import { finishRoot, showRoot, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
+import type { HiddenRoot } from "./dock-store.ts";
+import { focusRowActions, focusStayed } from "./focus.ts";
+import { hideLock } from "./hide-lock.ts";
+import { useBoardNotices } from "./use-board-notices.ts";
 import { useRestoredFocus } from "./use-restored-focus.ts";
 import { useStickyEditWatch } from "./use-sticky-edit-watch.ts";
 import { Orphans } from "./Orphans.tsx";
@@ -30,6 +37,8 @@ function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
       return withTodayChoice(board, command);
     case "today-place":
       return withPlacedToday(board, command);
+    case "child":
+      return board;
   }
 }
 
@@ -40,7 +49,38 @@ export function TodoBoardPage() {
   const [formFocus, setFormFocus] = useState(0);
   /** Sticky vừa tạo: con trỏ nhảy vào ô ghi nhanh của nó. */
   const [focusSticky, setFocusSticky] = useState<number | null>(null);
+  /** Một sticky con vừa bị gỡ lúc đang giữ focus (xoá, ẩn): đưa con trỏ về dòng việc gốc sau khi bảng vẽ lại. */
+  const [returnTo, setReturnTo] = useState<StickyOrigin | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  /**
+   * Sticky mà thẻ báo là chưa được ẩn (158). Thẻ báo lại ở mọi lần vẽ, nên chỉ `setState` khi tập thật sự đổi: cập nhật thừa từ layout effect
+   * chen trước cập nhật đang chờ làm React vẽ lại mãi.
+   */
+  const keptRef = useRef<ReadonlySet<number>>(new Set());
+  const [kept, setKept] = useState(keptRef.current);
+  const onKeep = useCallback((stickyId: number, keep: boolean): void => {
+    if (keptRef.current.has(stickyId) === keep) return;
+    const next = new Set(keptRef.current);
+    if (keep) next.add(stickyId);
+    else next.delete(stickyId);
+    keptRef.current = next;
+    setKept(next);
+  }, []);
+  /** Việc gốc đang có câu lỗi cạnh nút "Xong việc gốc". */
+  const [footerErrors, setFooterErrors] = useState<ReadonlySet<number>>(new Set());
+  const onFinishError = useCallback((taskId: number, shown: boolean): void => {
+    setFooterErrors((current) => {
+      const next = new Set(current);
+      if (shown) next.add(taskId);
+      else next.delete(taskId);
+      return next;
+    });
+  }, []);
+  const { notice } = useSyncExternalStore(dockStore.subscribe, dockStore.snapshot);
+  /** Sticky có trong lưới ở lần vẽ trước. */
+  const shownRef = useRef<ReadonlySet<number>>(new Set());
+  /** Đang chờ sticky con `stickyId` hiện lại sau "Hiện lại" việc `taskId`. */
+  const [showing, setShowing] = useState<{ readonly taskId: number; readonly stickyId: number } | null>(null);
   const addRef = useRef<HTMLSpanElement>(null);
   const focusAdd = useRef(false);
 
@@ -65,11 +105,64 @@ export function TodoBoardPage() {
   // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ. Chuyển sang sticky khác thì chờ server.
   const placing = arrange.pending;
   const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
-  const shown = shownBoard?.stickies ?? null;
+  const tree = boardTree(shownBoard ?? { stickies: [] });
+  // `tree.stickies` là cây đầy đủ (tiến độ, nhãn Hôm nay, câu đếm khi xoá); `visible` là danh sách đang hiện (lưới, đích chuyển, thứ tự).
+  const held = heldStickies(tree, { kept, pending, ticking: ticks.intents, shown: shownRef.current });
+  const visible = visibleStickies(tree, held);
+  const heldBelow = holdingBelow(tree, held);
+  const closed = closedStickies(tree);
+  const done = doneTaskIds(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
-  const order = (shown ?? []).map((s) => s.id);
-  const full = stickies !== null && stickies.length >= MAX_STICKIES;
+  const order = visible.map((s) => s.id);
+  useBoardNotices(stickies === null ? null : tree, order, ticks.errors);
+  const told = toldElsewhere(notice, ticks.errors, footerErrors);
+  /** Lần tick lỗi còn phải nói ngay tại việc (ở sticky, ở dải). */
+  const tickErrors = new Map([...ticks.errors].filter(([, e]) => !told.has(e.taskId)));
+  useEffect(() => {
+    if (returnTo === null) return;
+    setReturnTo(null);
+    focusRowActions(nearestShownOrigin(returnTo, tree, order));
+  }, [returnTo]);
+  // Sticky ẩn thì hàng nút đang mở trong nó đóng theo, hiện lại không còn mở sẵn.
+  const menuSticky = menuStickyId(openMenu);
+  const menuHidden = menuSticky !== null && !order.includes(menuSticky) && tree.stickies.some((s) => s.id === menuSticky);
+  useLayoutEffect(() => {
+    if (menuHidden) setOpenMenu(null);
+  }, [menuHidden]);
+  useLayoutEffect(() => {
+    shownRef.current = new Set(order);
+  });
+  const rootOf = ({ from }: (typeof visible)[number]) =>
+    from === null
+      ? null
+      : { done: done.has(from.taskId), ticking: ticks.intents.has(from.taskId), failed: finishFailed(ticks.errors, from.taskId) };
+  const finish = (sticky: (typeof visible)[number]): void => {
+    const { from } = sticky;
+    if (from === null || ticks.intents.has(from.taskId) || hideLock.locked()) return;
+    finishRoot({ taskId: from.taskId, stickyId: from.stickyId, title: sticky.name }, openOf(progressOf(sticky)));
+  };
+  /** "Hiện lại" (158): sticky con hiện khi server đã lưu, lúc đó con trỏ vào ô ghi nhanh của nó. */
+  const show = ({ taskId, stickyId, title }: HiddenRoot): void => {
+    if (hideLock.locked() || ticks.intents.has(taskId)) return;
+    const child = tree.childOf.get(taskId);
+    if (child !== undefined) setShowing({ taskId, stickyId: child.id });
+    showRoot({ taskId, stickyId, title });
+  };
+  useEffect(() => {
+    if (showing === null) return;
+    const outcome = showOutcome(showing, { visible: order, intents: ticks.intents, errors: ticks.errors, childOf: tree.childOf });
+    if (outcome === "wait") return;
+    setShowing(null);
+    // Đã sang chỗ khác trong lúc chờ thì không kéo con trỏ.
+    if (outcome === "shown" && focusStayed(document.querySelector('[data-testid="todo-dock"]'))) setFocusSticky(showing.stickyId);
+  });
+  const topics = topicsOf(stickies ?? []);
+  const full = topics.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
+  const tick = (taskId: number, stickyId: number, title: string, done: boolean): void => {
+    const child = tree.childOf.get(taskId);
+    tickTask({ taskId, stickyId, title }, done, openOf(child === undefined ? null : progressOf(child)), child !== undefined);
+  };
   const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
 
   return (
@@ -132,28 +225,38 @@ export function TodoBoardPage() {
               openMenu={openMenu}
               onMenu={setOpenMenu}
               busy={placing !== null}
-              tickErrors={ticks.errors}
-              onToggle={(taskId, stickyId, title, done) => tickQueue.set({ taskId, stickyId, title }, done)}
+              tickErrors={tickErrors}
+              onToggle={tick}
             />
           )}
           <div className={styles.grid}>
-            {(shown ?? stickies).map((sticky) => (
+            {visible.map((sticky) => (
               <StickyCard
                 key={sticky.id}
                 sticky={sticky}
-                others={stickies.filter((s) => s.id !== sticky.id)}
+                others={visible.filter((s) => s.id !== sticky.id)}
+                closed={closed.has(sticky.id)}
+                ticking={sticky.tasks.some((t) => ticks.intents.has(t.id))}
+                heldBelow={heldBelow.has(sticky.id)}
+                onKeep={onKeep}
+                childOf={tree.childOf}
+                onChildOpened={setFocusSticky}
+                onReturnToRoot={setReturnTo}
+                root={rootOf(sticky)}
+                onFinishRoot={() => finish(sticky)}
+                onFinishError={onFinishError}
                 order={order}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
                 view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
                 today={today}
                 arranging={placing !== null}
-                tickError={ticks.errors.get(sticky.id)?.title ?? null}
+                tickError={tickErrors.get(sticky.id)?.title ?? null}
                 onStickyEditing={onStickyEditing}
                 focusQuickAdd={focusSticky === sticky.id}
                 onQuickAddFocused={() => setFocusSticky(null)}
                 onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}
-                onToggle={(taskId, title, done) => tickQueue.set({ taskId, stickyId: sticky.id, title }, done)}
+                onToggle={(taskId, title, done) => tick(taskId, sticky.id, title, done)}
                 onRetry={quickAddQueue.retry}
                 onRetryAll={quickAddQueue.retryAll}
                 onDiscard={quickAddQueue.discard}
@@ -161,7 +264,7 @@ export function TodoBoardPage() {
             ))}
             {formOpen ? (
               <StickyForm
-                stickies={stickies}
+                stickies={topics}
                 focusRequest={formFocus}
                 onCreated={(sticky) => {
                   setFormRequested(false);
@@ -181,7 +284,7 @@ export function TodoBoardPage() {
           <p className="sr-only" aria-live="polite">
             {arrange.announcement}
           </p>
-          <Dock />
+          <Dock onShow={show} />
         </>
       )}
     </PageLayout>

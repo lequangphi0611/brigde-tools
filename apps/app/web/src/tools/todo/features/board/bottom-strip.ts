@@ -18,7 +18,7 @@ export interface StripMetrics {
   readonly viewBottom: number;
   /** `scrollHeight` của vùng cuộn. */
   readonly contentHeight: number;
-  /** Chỗ vùng cuộn có được khi **không** có dải: từ mép trên của nó tới mép dưới bên trong sticky. Không phụ thuộc dải đang hiện hay không. */
+  /** Chỗ vùng cuộn có được khi **không** có dải: từ mép trên của nó tới mép dưới bên trong sticky, trừ hàng ở chân sticky con (158). Không phụ thuộc dải đang hiện hay không. */
   readonly roomHeight: number;
   /** Mép dưới của dòng cuối cùng (không tính đệm cuối vùng cuộn). */
   readonly contentBottom: number;

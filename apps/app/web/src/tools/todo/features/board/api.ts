@@ -11,10 +11,18 @@ export interface TaskDto {
   readonly position: number;
 }
 
+export interface TaskRefDto {
+  readonly kind: "task";
+  readonly id: number;
+}
+
 export interface StickyDto {
   readonly id: number;
-  readonly name: string;
-  readonly color: number;
+  /** `null` ở sticky con (157): tên và màu suy ra từ cây (`board-tree.ts`). */
+  readonly name: string | null;
+  readonly color: number | null;
+  /** Việc gốc của sticky con; `null` = sticky chủ đề. */
+  readonly parent: TaskRefDto | null;
   readonly position: number;
   /** Tổng việc đã xong còn trên bảng; `tasks` chỉ có tối đa 20 việc xong gần nhất. */
   readonly doneCount: number;
@@ -22,10 +30,7 @@ export interface StickyDto {
 }
 
 /** Tham chiếu tới một thứ trong Hôm nay (147); tên và trạng thái lấy từ `stickies`. */
-export interface TodayRefDto {
-  readonly kind: "task";
-  readonly id: number;
-}
+export type TodayRefDto = TaskRefDto;
 
 export interface TodayListDto {
   /** `YYYY-MM-DD` giờ VN, theo đồng hồ của server. */
@@ -99,6 +104,9 @@ export const putTaskDeleted = (taskId: number, deleted: boolean): Promise<WriteR
 
 export const putStickyDeleted = (stickyId: number, deleted: boolean): Promise<WriteResult<unknown>> =>
   write("PUT", `/api/todo/stickies/${stickyId}/deleted`, { deleted });
+
+/** Mở sticky con của một việc (157): trả sticky con, mới hay đang có. */
+export const putTaskChild = (taskId: number): Promise<WriteResult<StickyDto>> => write("PUT", `/api/todo/tasks/${taskId}/child`, {});
 
 /** Đặt chỗ việc (146): vào sticky `stickyId`, ngay trước việc `beforeId`, `null` = cuối. */
 export const putTaskPlace = (taskId: number, body: { readonly stickyId: number; readonly beforeId: number | null }): Promise<WriteResult<unknown>> =>

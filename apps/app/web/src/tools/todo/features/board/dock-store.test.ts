@@ -55,7 +55,7 @@ describe("dock store (146)", () => {
     dock.deleted(a);
     dock.deleted(c);
     dock.undoFailed("hoàn tác");
-    dock.restored(c, "Đã lấy lại “C”.");
+    dock.restored(c, { kind: "restored", text: "Đã lấy lại “C”." });
     expect(dock.snapshot()).toMatchObject({ undo: [a], undoError: null, boardError: null, notice: { kind: "restored", text: "Đã lấy lại “C”." }, focus: { kind: "task", id: 3 } });
     dock.remove(a);
     expect(dock.snapshot().notice?.text).toBe("Đã lấy lại “C”.");
@@ -66,9 +66,9 @@ describe("dock store (146)", () => {
   it("mỗi lần lấy lại là một câu mới để nút phụ khoá lại (AC-26)", () => {
     const dock = createDockStore();
     const a = { kind: "task", id: 1, title: "A" } as const;
-    dock.restored(a, "x");
+    dock.restored(a, { kind: "restored", text: "x" });
     const first = dock.snapshot().notice!.seq;
-    dock.restored(a, "x");
+    dock.restored(a, { kind: "restored", text: "x" });
     expect(dock.snapshot().notice!.seq).toBeGreaterThan(first);
   });
 
@@ -80,7 +80,7 @@ describe("dock store (146)", () => {
     ["đổi người", (dock: ReturnType<typeof createDockStore>) => dock.reset()],
   ])("câu đã lấy lại mất khi %s (AC-25)", (_label, act) => {
     const dock = createDockStore();
-    dock.restored({ kind: "task", id: 1, title: "A" }, "x");
+    dock.restored({ kind: "task", id: 1, title: "A" }, { kind: "restored", text: "x" });
     act(dock);
     expect(dock.snapshot().notice).toBeNull();
   });
@@ -88,12 +88,85 @@ describe("dock store (146)", () => {
   it("thông báo mới thay câu cũ và lỗi; bỏ lỗi cũ không bỏ thông báo", () => {
     const dock = createDockStore();
     dock.report("lỗi");
-    dock.moved("Đã chuyển");
+    dock.inform("Đã chuyển");
     expect(dock.snapshot()).toMatchObject({ boardError: null, notice: { kind: "moved", text: "Đã chuyển" } });
     dock.clearError();
     expect(dock.snapshot().notice?.text).toBe("Đã chuyển");
     dock.report("lỗi");
     dock.clearError();
     expect(dock.snapshot().boardError).toBeNull();
+  });
+
+  it("158: câu kèm Hiện lại thay câu lỗi; dropChild chỉ bỏ câu đó", () => {
+    const dock = createDockStore();
+    const root = { taskId: 3, stickyId: 1, title: "P" };
+    dock.report("lỗi");
+    dock.child(root, "đã ẩn");
+    expect(dock.snapshot()).toMatchObject({ boardError: null, notice: { kind: "child", text: "đã ẩn", root } });
+    dock.dropChild();
+    expect(dock.snapshot().notice).toBeNull();
+    dock.inform("khác");
+    dock.dropChild();
+    expect(dock.snapshot().notice?.text).toBe("khác");
+  });
+
+  it("158 AC-7: việc gốc tự mở lại thay câu báo thường, không thay câu lỗi", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    dock.inform("Đã chuyển");
+    const seen = dock.reopens();
+    dock.reopened("tự mở lại", "A");
+    expect(dock.snapshot().notice).toMatchObject({ kind: "moved", text: "tự mở lại", full: "A" });
+    expect(dock.reopens()).not.toBe(seen);
+    dock.report("lỗi");
+    dock.reopened("tự mở lại", "A");
+    expect(dock.snapshot()).toMatchObject({ boardError: "lỗi", notice: null });
+    dock.report(null);
+    dock.deleted(a);
+    dock.undoFailed("chưa hoàn tác được");
+    dock.reopened("tự mở lại", "A");
+    expect(dock.snapshot()).toMatchObject({ undoError: "chưa hoàn tác được", notice: null });
+  });
+
+  it("158 AC-7: nhịp khoá Hoàn tác còn nguyên khi câu Đã lấy lại bị thay; giữ câu đang có khi không có câu mới", () => {
+    const dock = createDockStore();
+    const a = { kind: "task", id: 1, title: "A" } as const;
+    dock.deleted(a);
+    dock.restored(a, { kind: "restored", text: "Đã lấy lại" });
+    const lock = dock.snapshot().afterUndo;
+    expect(lock).not.toBeNull();
+    dock.reopened("tự mở lại", "A");
+    expect(dock.snapshot().afterUndo).toBe(lock);
+    dock.deleted(a);
+    expect(dock.snapshot().afterUndo).toBeNull();
+    dock.reopened("tự mở lại", "A");
+    dock.restored(a, null);
+    expect(dock.snapshot()).toMatchObject({ notice: { text: "tự mở lại" }, undo: [] });
+    expect(dock.snapshot().afterUndo).not.toBeNull();
+  });
+
+  it("158: câu vừa ẩn không thay câu lỗi đang hiện", () => {
+    const dock = createDockStore();
+    const root = { taskId: 3, stickyId: 1, title: "P" };
+    dock.report("lỗi");
+    dock.hidden(root, "đã ẩn");
+    expect(dock.snapshot()).toMatchObject({ boardError: "lỗi", notice: null });
+    dock.report(null);
+    dock.deleted({ kind: "task", id: 1, title: "A" });
+    dock.undoFailed("chưa hoàn tác được");
+    dock.hidden(root, "đã ẩn");
+    expect(dock.snapshot()).toMatchObject({ undoError: "chưa hoàn tác được", notice: null });
+    dock.clearErrors();
+    expect(dock.snapshot()).toMatchObject({ boardError: null, undoError: null });
+    dock.hidden(root, "đã ẩn");
+    expect(dock.snapshot().notice).toMatchObject({ kind: "child", text: "đã ẩn", root });
+  });
+
+  it("158: câu tự mở lại bị lỗi chặn thì không tính là đã báo", () => {
+    const dock = createDockStore();
+    dock.report("lỗi");
+    const seen = dock.reopens();
+    dock.reopened("tự mở lại", "A");
+    expect(dock.reopens()).toBe(seen);
   });
 });

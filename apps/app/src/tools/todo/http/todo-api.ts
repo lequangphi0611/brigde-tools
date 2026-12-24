@@ -8,6 +8,7 @@ import type { PlaceTodayItem } from "../contexts/task-board/application/place-to
 import type { BoardSticky } from "../contexts/task-board/application/board-views.ts";
 import type { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
 import type { GetBoard } from "../contexts/task-board/application/get-board.ts";
+import type { OpenChildSticky } from "../contexts/task-board/application/open-child-sticky.ts";
 import type { PlaceSticky } from "../contexts/task-board/application/place-sticky.ts";
 import type { PlaceTask } from "../contexts/task-board/application/place-task.ts";
 import type { RenameTask } from "../contexts/task-board/application/rename-task.ts";
@@ -36,6 +37,7 @@ export interface TodoApiDeps {
   readonly placeSticky: PlaceSticky;
   readonly chooseForToday: ChooseForToday;
   readonly placeTodayItem: PlaceTodayItem;
+  readonly openChildSticky: OpenChildSticky;
   readonly log: (line: string) => void;
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
 }
@@ -47,6 +49,8 @@ const doneBodySchema = z.object({ done: z.boolean() }).strict();
 const renameBodySchema = z.object({ title: z.string() }).strict();
 const editStickyBodySchema = z.object({ name: z.string(), color: z.number() }).strict();
 const deletedBodySchema = z.object({ deleted: z.boolean() }).strict();
+/** Route mở sticky con: không thân hoặc `{}`. */
+const emptyBodySchema = z.object({}).strict();
 const rowId = z.number().int().positive().safe();
 const placeTaskBodySchema = z.object({ stickyId: rowId, beforeId: rowId.nullable() }).strict();
 const placeStickyBodySchema = z.object({ beforeId: rowId.nullable() }).strict();
@@ -72,10 +76,17 @@ const ERROR_STATUS = {
   place_changed: 409,
   day_changed: 409,
   today_limit: 409,
+  not_topic: 409,
+  task_done: 409,
+  subtasks_open: 409,
+  own_branch: 409,
+  parent_deleted: 409,
+  child_sticky_exists: 409,
 } as const;
 
 const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position }: TodoTask) => ({ id, stickyId, title, clientKey, createdAt, doneAt, position });
-const stickyDtoOf = ({ id, name, color, position, doneCount, tasks }: BoardSticky) => ({ id, name, color, position, doneCount, tasks: tasks.map(taskDtoOf) });
+/** Sticky con (157): `name`, `color` là `null`, web suy từ việc gốc. */
+const stickyDtoOf = ({ id, name, color, position, parent, doneCount, tasks }: BoardSticky) => ({ id, name, color, position, parent, doneCount, tasks: tasks.map(taskDtoOf) });
 
 /** `:id` không phải số nguyên dương → `0`, không trùng hàng nào: trả cùng 404 với id không tồn tại. */
 const idOf = (c: Context): number => {
@@ -186,5 +197,11 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
     const { day, item, before } = body.data;
     const out = deps.placeTodayItem.place(actorOf(c), { day, ref: item, before });
     return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/tasks/:id/child`, { tool, access: "self", bodyOptional: true }, handle("open-child", async (c) => {
+    if ((await c.req.text()) !== "" && !emptyBodySchema.safeParse(await jsonBodyOf(c)).success) return fail(c, "invalid_input");
+    const out = deps.openChildSticky.open(actorOf(c), idOf(c));
+    return out.ok ? c.json(stickyDtoOf(out.sticky)) : fail(c, out.error);
   }));
 }
