@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
@@ -6,7 +6,7 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
 import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { boardTree, openOf, progressOf, topicsOf, type StickyOrigin } from "./board-tree.ts";
+import { boardTree, closedStickies, heldStickies, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
 import { quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
 import { tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
@@ -48,6 +48,17 @@ export function TodoBoardPage() {
   /** Vừa xoá một sticky con: đưa con trỏ về dòng việc gốc sau khi bảng vẽ lại. */
   const [returnTo, setReturnTo] = useState<StickyOrigin | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  /** Sticky mà thẻ báo là chưa được ẩn (158). */
+  const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
+  const onKeep = useCallback((stickyId: number, keep: boolean): void => {
+    setKept((current) => {
+      if (current.has(stickyId) === keep) return current;
+      const next = new Set(current);
+      if (keep) next.add(stickyId);
+      else next.delete(stickyId);
+      return next;
+    });
+  }, []);
   const addRef = useRef<HTMLSpanElement>(null);
   const focusAdd = useRef(false);
 
@@ -79,9 +90,11 @@ export function TodoBoardPage() {
   const placing = arrange.pending;
   const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
   const tree = boardTree(shownBoard ?? { stickies: [] });
-  const shown = tree.stickies;
+  // `tree.stickies` là cây đầy đủ (tiến độ, nhãn Hôm nay, câu đếm khi xoá); `visible` là danh sách đang hiện (lưới, đích chuyển, thứ tự).
+  const visible = visibleStickies(tree, heldStickies(tree, { kept, pending, ticking: ticks.intents }));
+  const closed = closedStickies(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
-  const order = shown.map((s) => s.id);
+  const order = visible.map((s) => s.id);
   const topics = topicsOf(stickies ?? []);
   const full = topics.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
@@ -156,11 +169,14 @@ export function TodoBoardPage() {
             />
           )}
           <div className={styles.grid}>
-            {shown.map((sticky) => (
+            {visible.map((sticky) => (
               <StickyCard
                 key={sticky.id}
                 sticky={sticky}
-                others={shown.filter((s) => s.id !== sticky.id)}
+                others={visible.filter((s) => s.id !== sticky.id)}
+                closed={closed.has(sticky.id)}
+                ticking={sticky.tasks.some((t) => ticks.intents.has(t.id))}
+                onKeep={onKeep}
                 childOf={tree.childOf}
                 onChildOpened={setFocusSticky}
                 onChildDeleted={setReturnTo}

@@ -40,3 +40,6 @@
 .danger { margin-left: auto; }
 .danger button[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
 .reason { flex-basis: 100%; margin: 0; }
+/* Hàng ở chân sticky con (158): dưới dải đáy, hiện ra thì ô ghi nhanh và các ô tick không đổi chỗ. */
+.footer { flex: none; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--sticky-strong); }
+.footerText { margin: 0; }
