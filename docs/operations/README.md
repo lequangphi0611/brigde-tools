@@ -9,7 +9,7 @@ Cần có trước khi cài:
 1. **Node.js ≥ 22.13** và **pnpm** (`corepack enable` hoặc cài pnpm riêng). Kiểm: `node -v`, `pnpm -v`.
 2. **`gh` (GitHub CLI) đã đăng nhập vào máy chủ GitHub của bạn** kèm scope `read:project`:
    `gh auth login --hostname <host>` rồi `gh auth refresh -s read:project --hostname <host>`.
-3. **Máy chủ GitHub** = hostname GitHub Enterprise (vd `github.example.co.jp`, có thể kèm cổng; không `https://`, không `/`). Đặt một lần bằng khoá `ghHost` trong `config.json` (mục 4): `{ "ghHost": "<host>" }`. Cách cũ vẫn chạy: biến `GH_HOST` trong **phiên PowerShell dùng để cài** (`$env:GH_HOST = "<host>"`), lệnh cài chép vào `service.json` của bản cài. **Biến `GH_HOST` thắng `config.json`**; bản cài đã có `GH_HOST` trong `service.json` không phải đổi gì. App ghi nhận máy chủ của dữ liệu: đã có project thì đổi sang máy chủ khác bị từ chối (`gh_host_changed`, mục "Tình huống khác").
+3. **Máy chủ GitHub** = hostname GitHub Enterprise (vd `github.example.co.jp`, có thể kèm cổng, vd `host:8443`; chỉ chữ, số, `.`, `_`, `-`; không `https://`, không `/`). Đặt một lần bằng khoá `ghHost` trong `config.json` (mục 4): `{ "ghHost": "<host>" }`. Cách cũ vẫn chạy: biến `GH_HOST` trong **phiên PowerShell dùng để cài** (`$env:GH_HOST = "<host>"`), lệnh cài chép vào `service.json` của bản cài. **Biến `GH_HOST` thắng `config.json`**; bản cài đã có `GH_HOST` trong `service.json` không phải đổi gì. App ghi nhận máy chủ của dữ liệu: còn project đang theo dõi hoặc còn issue thì đổi sang máy chủ khác bị từ chối (`gh_host_changed`, mục "Tình huống khác").
 4. **`<dataDir>\config.json`** với `dataDir` mặc định `%LOCALAPPDATA%\gh-issue-translator` (hoặc theo `APP_DATA_DIR` nếu bạn đặt, cũng trong phiên cài). Phải có file (có thể chỉ là `{}`: app chạy không project, thêm project sau bằng trang `/onboarding`). Ví dụ có project:
    ```json
    { "projects": [ { "owner": "<org hoặc user>", "ownerType": "org", "number": 1, "closedStatuses": ["Done"] } ], "pollIntervalMin": 5 }
@@ -404,7 +404,7 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `gh_host_changed`, `config_inva
 
 - **Cửa sổ chớp lúc đăng nhập:** action chạy PowerShell `-WindowStyle Hidden`, có thể chớp rất ngắn. Nếu khó chịu, báo lại để đổi action (story riêng).
 - **GH_HOST sai / đổi host:** sửa ở nơi đang đặt rồi `restart`: `env.GH_HOST` trong `<installRoot>\service.json` nếu có (nó thắng), không thì khoá `ghHost` trong `<dataDir>\config.json`.
-- **`[startup] FAIL gh_host_changed`:** DB đang có project của máy chủ khác; app không đổi dữ liệu. Đặt lại máy chủ cũ; nếu máy chủ chỉ đổi tên thì thêm `"ghHostRenamedFrom": "<tên cũ>"` vào `config.json` (xoá được sau lần khởi động thành công). Muốn sang hẳn máy chủ khác thì dùng `dataDir` mới (`APP_DATA_DIR`).
+- **`[startup] FAIL gh_host_changed`:** DB còn project đang theo dõi hoặc còn issue của máy chủ khác (board bỏ khỏi `config.json` vẫn giữ issue; board gỡ trên trang quản trị thì không); app không đổi project và issue. Đặt lại máy chủ cũ; nếu máy chủ chỉ đổi tên thì thêm `"ghHostRenamedFrom": "<tên cũ>"` vào `config.json` (xoá được sau lần khởi động thành công). **Gõ nhầm tên ở lần chạy đầu** (app đã ghi nhận tên sai): sửa `ghHost` cho đúng rồi điền tên đã gõ nhầm vào `ghHostRenamedFrom`. Muốn sang hẳn máy chủ khác thì dùng `dataDir` mới (`APP_DATA_DIR`).
 - **Toast không hiện / không dịch:** xem `/status` (khối `gh`, Claude CLI) và mục "Kiểm chạy nền" trong `docs/spikes/diagnose.md`.
 - **Xoá được thư mục cài không:** được, sau `uninstall`. Nếu Windows báo file đang bị dùng thì còn `node.exe` của app: chạy lại `stop`.
 
@@ -457,6 +457,8 @@ Về **bản trước một bước** (bản trước deploy gần nhất). Ch�
 
 - `[rollback] INFO from=<mới> to=<cũ> db=keep`: bản mới không thêm migration, bản cũ mở được DB hiện tại: **giữ DB, không mất gì**.
 - `[rollback] INFO … db=restore backup_at=<giờ>` kèm `[rollback] WARN data_loss`: bản mới đã thêm migration nên bản cũ không mở được DB hiện tại (`schema_too_new`); phải khôi phục bản sao lúc deploy. **Mọi thứ ghi sau giờ sao lưu mất**: sticky và việc của Todo (gõ tay, không tạo lại được), bản dịch (tốn quota Claude để dịch lại), trạng thái đã đọc, project thêm từ UI, theo dõi lại/huỷ theo dõi; mốc theo dõi lùi lại nên issue thay đổi sau giờ đó có thể được **dịch lại và báo toast lần hai**. DB hiện tại được sao lưu trước khi khôi phục ("bản sao an toàn", dòng `[rollback] backup=<đường dẫn>` sau `OK`). **Cần lấy lại dữ liệu thì chép file đó ra chỗ khác ngay** (nó bị dọn sau ba lần deploy) rồi làm theo mục "Khôi phục từ bản sao", phần B (vài việc Todo) hoặc C (nhiều). Bản sao định kỳ không thay được bước này: bản lấy sau deploy mang schema mới, bản cũ không mở được.
+
+Rollback về bản trước 181 thì app không kiểm máy chủ và không đọc `ghHost` (chỉ `GH_HOST`). Đừng đổi `GH_HOST` sang máy chủ khác lúc đó: dữ liệu hai máy chủ sẽ trộn mà không có cảnh báo. Deploy lại bản mới, app vẫn so với máy chủ đã ghi nhận trước khi rollback: báo `gh_host_changed` thì làm theo "Tình huống khác".
 
 Các bước: `stop`, (nếu `db=restore`: `backup`, `restore`), `switch`, `start`, `health_check`; thành công in `[rollback] OK release=<cũ> from=<mới> db=<kept|restored>`. Lỗi: quay lại bản đang chạy trước rollback (`revert=ok`, giữ `deploy.json`) hoặc `revert=failed at=<bước>` (làm tiếp theo mục dưới). Thư mục của bản mới không bị xoá (dọn ở lần deploy sau).
 
@@ -521,6 +523,8 @@ Dữ liệu của **mọi người** lùi về giờ của bản sao.
    - So giờ bằng phần `YYYYMMDD-HHmmss`, đừng theo thứ tự tên trong Explorer (`app-` luôn xếp trước `auto-`).
 5. `bridge-tools.cmd start`. Bản sao từ bản app cũ hơn được tự nâng schema. Log báo `[storage] FAIL schema_too_new` nghĩa là bản sao mới hơn app đang chạy: chọn bản cũ hơn hoặc deploy bản app mới.
 6. Kiểm `/status`, mở Todo. Thấy trống hoặc sai thì chưa mất: làm lại từ bước 2 với một bản cũ hơn, lấy từ thư mục đã chép ở bước 1.
+
+Máy chủ GitHub đã ghi nhận cũng lùi theo bản sao: nếu máy chủ đã đổi tên sau giờ sao lưu thì app báo `gh_host_changed`, thêm lại `"ghHostRenamedFrom": "<tên cũ>"` vào `config.json` rồi `start`.
 
 Hệ quả: bản dịch ghi sau giờ sao lưu mất (tốn quota để dịch lại), trạng thái đã đọc và project thêm từ UI lùi lại, issue thay đổi sau giờ đó có thể được dịch lại và báo toast lần hai; tài khoản, quyền và mật khẩu đổi sau giờ sao lưu bị lùi; **sổ worklog đã log cũng lùi, nên xem Jira trước khi log lại các ngày đó** để tránh log trùng.
 

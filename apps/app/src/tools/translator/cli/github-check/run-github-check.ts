@@ -1,7 +1,7 @@
 import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef, type ScanOptions } from "../../shared/ports/github-gateway.port.ts";
 import type { ProjectScanWithAssignees, ProjectScanWithLabels, ProjectScanWithRelations, RelationField, SubIssueSchema, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { ConfigGhHost } from "../../../../shared/infrastructure/app-config.ts";
-import { GH_HOST_UNSET_HINT } from "../../../../shared/infrastructure/gh-host.ts";
+import { GH_HOST_UNSET_HINT, ghHostFromEnv } from "../../../../shared/infrastructure/gh-host.ts";
 import { parseProjectUrl } from "../../contexts/tracking/domain/parse-project-url.ts";
 import { countJapaneseChars } from "../translate-issue/issue-input.ts";
 import {
@@ -441,7 +441,7 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
     return fail(2, "usage");
   }
   if (args.assignProbe && args.project.ownerType !== "user") return fail(2, "probe_needs_user_project");
-  let host = options.env["GH_HOST"];
+  let host = ghHostFromEnv(options.env["GH_HOST"]);
   let ghEnv: { GH_HOST: string } | undefined;
   if (!host) {
     const fromConfig = options.configGhHost?.() ?? { kind: "absent" };

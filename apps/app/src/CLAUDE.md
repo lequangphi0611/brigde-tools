@@ -36,7 +36,7 @@ tools/<tool>/         # code của một tool (hiện có: translator, worklog-a
   cli/<lệnh>/         # lệnh pnpm riêng của tool (main.ts mỏng + run-<lệnh>.ts có test)
   test-harness/       # fake riêng tool (FakeGitHub, ScriptedTranslator…) + routes.ts (<tool>Harness: route /__test__ của tool)
 shared/               # kernel kỹ thuật mọi tool dùng, không mang nghiệp vụ tool nào
-  infrastructure/gh-host.ts  # (181) máy chủ GitHub: resolveGhHost (biến GH_HOST thắng khoá ghHost của config.json), acceptGhHost (cài đặt platform.ghHost, từ chối đổi máy chủ khi DB có project); composition root truyền GH_HOST cho gh
+  infrastructure/gh-host.ts  # (181) máy chủ GitHub: resolveGhHost (biến GH_HOST thắng khoá ghHost của config.json), acceptGhHost (cài đặt platform.ghHost, từ chối đổi máy chủ khi DB còn project đang theo dõi hoặc còn issue); composition root truyền GH_HOST cho gh
   infrastructure/network-mode.ts  # (032, ADR-0038) NetworkMode (loopback|lan) từ khoá `lan` của config.json, isAllowedHost/hostnameOf, bindAddressOf (127.0.0.1|0.0.0.0), AppAddresses (local() cho toast, share() cho link mời); network-line.ts dựng `[startup] network=…` + `listening on …` (không in host/IP)
   project-scope.ts    # ProjectScope (all | only): phạm vi project truyền từ server vào tool (030)
   infrastructure/backup/  # (156, ADR-0062) bản sao định kỳ: luật thuần (`periodic-backup-rules.ts`), lượt + lịch (`periodic-backup.ts`, dòng `[backup]`), `BackupStatus`; adapter `SqliteDatabaseBackup` (`infrastructure/sqlite/`) và port `ports/database-backup.port.ts` dùng chung với CLI `service`; composition root chỉ lắp ở nhánh thật

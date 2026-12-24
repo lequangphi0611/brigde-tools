@@ -402,7 +402,7 @@ describe("diagnose: máy chủ GitHub (181 AC-6, giống app)", () => {
     return content;
   };
 
-  it.each([null, "{nope", "[]", "{}", '{"ghHost":" ghes.example:8443 "}', '{"ghHost":"https://x"}', '{"ghHost":"a b"}', '{"ghHost":""}', '{"ghHost":7}', '\uFEFF{"ghHost":"a.example"}'])(
+  it.each([null, "{nope", "[]", "{}", '{"ghHost":" ghes.example:8443 "}', '{"ghHost":"https://x"}', '{"ghHost":"a b"}', '{"ghHost":""}', '{"ghHost":7}', '{"ghHost":"u@x"}', '{"ghHost":"x:123456"}', '{"ghHost":"-x"}', '{"ghHost":"x?a"}', '\uFEFF{"ghHost":"a.example"}'])(
     "đọc config.json %j như readConfigGhHost của app",
     (content) => {
       const app = readConfigGhHost("/d", read(content));
@@ -416,6 +416,10 @@ describe("diagnose: máy chủ GitHub (181 AC-6, giống app)", () => {
       throw new Error("không được đọc");
     });
     expect(got).toEqual({ host: "a.example", source: "env" });
+  });
+
+  it("GH_HOST toàn khoảng trắng coi như không đặt", () => {
+    expect(c.resolveDiagnoseGhHost({ ...env, GH_HOST: "  " }, "linux", "/h", read('{"ghHost":"a.example"}'))).toEqual({ host: "a.example", source: "config" });
   });
 
   it("APP_DATA_DIR tương đối: absent", () => {

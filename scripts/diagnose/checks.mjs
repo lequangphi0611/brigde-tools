@@ -343,7 +343,7 @@ export function diagnoseDataDir(env, platform, homedir) {
  * Trả `{ host, source }`, hoặc `{ error: "absent" | "invalid" }`. `readFile` đọc UTF-8 và ném khi không đọc được.
  */
 export function resolveDiagnoseGhHost(env, platform, homedir, readFile) {
-  if (env.GH_HOST) return { host: env.GH_HOST, source: "env" };
+  if (env.GH_HOST?.trim()) return { host: env.GH_HOST, source: "env" };
   const loc = diagnoseDataDir(env, platform, homedir);
   if (loc.error) return { error: "absent" };
   let raw;
@@ -354,7 +354,7 @@ export function resolveDiagnoseGhHost(env, platform, homedir, readFile) {
   }
   if (typeof raw !== "object" || raw === null || !("ghHost" in raw)) return { error: "absent" };
   const host = typeof raw.ghHost === "string" ? raw.ghHost.trim() : "";
-  return /^[^\s/]+$/.test(host) ? { host, source: "config" } : { error: "invalid" };
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*(:\d{1,5})?$/.test(host) ? { host, source: "config" } : { error: "invalid" };
 }
 
 const SQLITE_NAMES = {

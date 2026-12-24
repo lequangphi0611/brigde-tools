@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { dataDirSource, resolveDataDir, type DataDirSource } from "./shared/infrastructure/data-dir.ts";
 import { loadAppConfig, readConfigGhHost, type AppConfig, type AppConfigError } from "./shared/infrastructure/app-config.ts";
-import { acceptGhHost, GH_HOST_UNSET_HINT, resolveGhHost, type ResolvedGhHost } from "./shared/infrastructure/gh-host.ts";
+import { acceptGhHost, GH_HOST_UNSET_HINT, ghHostFromEnv, resolveGhHost, type ResolvedGhHost } from "./shared/infrastructure/gh-host.ts";
 import { SqliteSettingStore } from "./shared/infrastructure/sqlite/sqlite-setting-store.ts";
+// Ngoại lệ ở tầng lắp ráp: kiểm đổi máy chủ (181) phải chạy trước composition root và cần biết translator còn dữ liệu không.
 import { SqliteTrackingRepository } from "./tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { acquireInstanceLock, type InstanceLockResult } from "./shared/infrastructure/instance-lock.ts";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
-import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
+import { openAppStorage, toStorageError } from "./shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "./shared/infrastructure/sqlite/open-database.ts";
 import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
 
@@ -27,7 +28,7 @@ export function formatStartupError(error: StartupError): string[] {
     case "gh_host_changed":
       return [
         "[startup] FAIL gh_host_changed",
-        '[startup] đặt lại máy chủ cũ; nếu máy chủ chỉ đổi tên thì thêm khoá "ghHostRenamedFrom" (tên cũ) vào config.json',
+        '[startup] đặt lại máy chủ cũ; nếu máy chủ chỉ đổi tên, hoặc lần chạy đầu gõ nhầm tên, thì thêm khoá "ghHostRenamedFrom" (tên cũ hoặc tên đã gõ nhầm) vào config.json',
       ];
     case "data_dir_invalid":
       return [`[startup] FAIL data_dir_invalid data=${error.data}`];
@@ -71,7 +72,7 @@ export function startup(options: StartupOptions): StartupResult {
   const { env, platform, homedir } = options;
   const userError = (error: StartupError): StartupResult => ({ ok: false, lines: formatStartupError(error), exitCode: 2 });
 
-  const envHost = env["GH_HOST"];
+  const envHost = ghHostFromEnv(env["GH_HOST"]);
   const hostUnset = (): StartupResult => userError({ code: "gh_host_unset" });
 
   let dataDir: string;
@@ -103,7 +104,11 @@ export function startup(options: StartupOptions): StartupResult {
         settings: new SqliteSettingStore(storage),
         host: ghHost.host,
         ...(renamedFrom !== undefined ? { renamedFrom } : {}),
-        hasProjects: () => new SqliteTrackingRepository(storage).listProjects().length > 0,
+        // Board bỏ khỏi config.json chỉ đặt removed_at, issue còn nguyên; gỡ trên UI thì issue đã bị xoá.
+        hasData: () => {
+          const tracking = new SqliteTrackingRepository(storage);
+          return tracking.listProjects().length > 0 || tracking.hasIssues();
+        },
       });
       if (!accepted) {
         storage.close();
@@ -112,7 +117,7 @@ export function startup(options: StartupOptions): StartupResult {
       }
     } catch (e) {
       storage.close();
-      throw e;
+      throw toStorageError(e);
     }
     return { ok: true, dataDir, config: loaded.config, storage, instanceLock: lock, ghHost };
   } catch (e) {

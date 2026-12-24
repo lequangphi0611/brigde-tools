@@ -21,9 +21,15 @@ export function sameGhHost(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** Biến `GH_HOST` (giữ nguyên giá trị, không kiểm định dạng) thắng khoá `ghHost`; không có ở đâu → null. */
+/** Biến `GH_HOST`: rỗng hay toàn khoảng trắng coi như không đặt; ngoài ra giữ nguyên giá trị, không kiểm định dạng. */
+export function ghHostFromEnv(value: string | undefined): string | undefined {
+  return value?.trim() ? value : undefined;
+}
+
+/** Biến `GH_HOST` thắng khoá `ghHost`; không có ở đâu → null. */
 export function resolveGhHost(envValue: string | undefined, configHost: string | undefined): ResolvedGhHost | null {
-  if (envValue) return { host: envValue, source: "env", mismatch: configHost !== undefined && !sameGhHost(envValue, configHost) };
+  const fromEnv = ghHostFromEnv(envValue);
+  if (fromEnv !== undefined) return { host: fromEnv, source: "env", mismatch: configHost !== undefined && !sameGhHost(fromEnv, configHost) };
   if (configHost !== undefined) return { host: configHost, source: "config", mismatch: false };
   return null;
 }
@@ -33,16 +39,17 @@ export interface AcceptGhHostInput {
   readonly host: string;
   /** `ghHostRenamedFrom` của `config.json`: máy chủ chỉ đổi tên. */
   readonly renamedFrom?: string;
-  readonly hasProjects: () => boolean;
+  /** DB còn project đang theo dõi hoặc còn issue. */
+  readonly hasData: () => boolean;
 }
 
-/** Ghi nhận máy chủ đang dùng; false (không ghi gì) khi khác máy chủ đã ghi nhận mà DB đang có project và không phải đổi tên. */
-export function acceptGhHost({ settings, host, renamedFrom, hasProjects }: AcceptGhHostInput): boolean {
+/** Ghi nhận máy chủ đang dùng; false (không ghi gì) khi khác máy chủ đã ghi nhận mà DB đang có dữ liệu và không phải đổi tên. */
+export function acceptGhHost({ settings, host, renamedFrom, hasData }: AcceptGhHostInput): boolean {
   const stored = settings.get(GH_HOST_SETTING_KEY);
   if (stored !== null) {
     if (sameGhHost(stored, host)) return true;
     const renamed = renamedFrom !== undefined && sameGhHost(renamedFrom, stored);
-    if (!renamed && hasProjects()) return false;
+    if (!renamed && hasData()) return false;
   }
   settings.set(GH_HOST_SETTING_KEY, host.trim());
   return true;

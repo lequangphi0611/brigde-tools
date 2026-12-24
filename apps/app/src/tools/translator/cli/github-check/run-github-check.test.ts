@@ -132,6 +132,11 @@ describe("github-check", () => {
     expect(r.out + r.err).not.toContain("ghes.config.test");
   });
 
+  it("181: GH_HOST toàn khoảng trắng coi như không đặt", async () => {
+    const r = await run(BASE, bigFixture(), { env: { GH_HOST: "  " }, configHost: { kind: "set", host: "ghes.config.test" } });
+    expect([...new Set(r.calls().map((c) => c.env["GH_HOST"]))]).toEqual(["ghes.config.test"]);
+  });
+
   it("181 AC-6: GH_HOST của phiên thắng", async () => {
     const r = await run(BASE, bigFixture(), { configHost: { kind: "set", host: "ghes.config.test" } });
     expect([...new Set(r.calls().map((c) => c.env["GH_HOST"]))]).toEqual([HOST]);

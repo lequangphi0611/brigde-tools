@@ -69,12 +69,13 @@ const projectSchema = z.object({
   closedStatuses: z.array(z.string().min(1)).default([]),
 });
 
-// 181: tên máy chủ (có thể kèm cổng), không scheme, không "/", không khoảng trắng ở giữa.
-const ghHostSchema = z.string().trim().regex(/^[^\s/]+$/);
+// 181: tên máy chủ, có thể kèm cổng.
+const ghHostSchema = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*(:\d{1,5})?$/);
 
 const schema = z.object({
   ghHost: ghHostSchema.optional(),
-  ghHostRenamedFrom: ghHostSchema.optional(),
+  // Chỉ để so với máy chủ đã ghi nhận, giá trị đó có thể đến từ biến GH_HOST không được kiểm định dạng.
+  ghHostRenamedFrom: z.string().trim().min(1).optional(),
   project: projectSchema.optional(),
   projects: z.array(projectSchema).optional(),
   pollIntervalMin: z.number().int().min(1).max(60).default(5),

@@ -15,6 +15,10 @@ const fakeDb: Database = openAppStorage({ path: ":memory:" });
 const UNSET_LINES = ["[startup] FAIL gh_host_unset", `[startup] ${GH_HOST_UNSET_HINT}`];
 
 describe("startup nhánh thật (AC-2)", () => {
+  it("181: GH_HOST toàn khoảng trắng coi như không đặt", () => {
+    expect(startup({ ...base, env: { GH_HOST: "  ", APP_DATA_DIR: "/d" }, readFile: () => validConfig, openStorage: () => fakeDb })).toEqual({ ok: false, lines: UNSET_LINES, exitCode: 2 });
+  });
+
   it("GH_HOST chưa đặt hoặc rỗng: gh_host_unset, exit 2, không mở DB", () => {
     for (const GH_HOST of [undefined, ""]) {
       let opened = false;

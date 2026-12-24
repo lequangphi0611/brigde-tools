@@ -200,10 +200,17 @@ describe("AppConfig ghHost (181 AC-4)", () => {
     expect(r.ok && ("ghHost" in r.config || "ghHostRenamedFrom" in r.config)).toBe(false);
   });
 
-  it.each(["https://secret.example", "secret.example/", "secret example", "", "   ", 7, null])("sai %j: field đúng khoá, không lộ giá trị", (value) => {
-    for (const key of ["ghHost", "ghHostRenamedFrom"]) {
-      expect(load(JSON.stringify({ [key]: value }))).toEqual({ ok: false, error: { code: "config_invalid", field: key } });
-    }
+  it.each(["https://secret.example", "secret.example/", "secret example", "", "   ", 7, null, "user@secret.example", "secret.example:", "secret.example:123456", "secret.example:x", "-secret.example", "secret.example?a", "secret\\example", "máy.example"])(
+    "sai %j: field đúng khoá, không lộ giá trị",
+    (value) => {
+      expect(load(JSON.stringify({ ghHost: value }))).toEqual({ ok: false, error: { code: "config_invalid", field: "ghHost" } });
+    },
+  );
+
+  it("ghHostRenamedFrom chỉ cần khác rỗng: giá trị cũ có thể đến từ biến GH_HOST không được kiểm", () => {
+    const r = load(JSON.stringify({ ghHostRenamedFrom: " https://old.example/ " }));
+    expect(r.ok && r.config.ghHostRenamedFrom).toBe("https://old.example/");
+    for (const value of ["", "   ", 7]) expect(load(JSON.stringify({ ghHostRenamedFrom: value }))).toEqual({ ok: false, error: { code: "config_invalid", field: "ghHostRenamedFrom" } });
   });
 });
 

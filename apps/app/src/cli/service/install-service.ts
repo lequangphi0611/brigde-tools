@@ -1,7 +1,7 @@
 import path from "node:path";
 import { loadAppConfig, readConfigGhHost } from "../../shared/infrastructure/app-config.ts";
 import { resolveDataDir } from "../../shared/infrastructure/data-dir.ts";
-import { GH_HOST_UNSET_HINT } from "../../shared/infrastructure/gh-host.ts";
+import { GH_HOST_UNSET_HINT, ghHostFromEnv } from "../../shared/infrastructure/gh-host.ts";
 import type { Clock } from "../../shared/ports/clock.port.ts";
 import type { AppProbe } from "./app-probe.port.ts";
 import { bridgeToolsCmd } from "./domain/bridge-tools-cmd.ts";
@@ -80,7 +80,7 @@ export class InstallService {
     if (environment.platform !== "win32") return usage("unsupported_platform");
     if (!pnpmCommand(env["npm_execpath"])) return usage("not_via_pnpm");
     // 181: máy chủ lấy từ biến của phiên cài, không có thì từ `config.json` (khi đó service.json không ghi GH_HOST).
-    const envHost = env["GH_HOST"]?.trim() ? env["GH_HOST"] : undefined;
+    const envHost = ghHostFromEnv(env["GH_HOST"]);
     const hostUnset = (): ServiceResult => ({ lines: [formatServiceLine("FAIL", "install", "gh_host_unset"), `[service] ${GH_HOST_UNSET_HINT}`], exitCode: 2 });
 
     let dataDir: string;
