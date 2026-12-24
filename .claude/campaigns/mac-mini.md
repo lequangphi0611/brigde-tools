@@ -2,6 +2,7 @@
 - Trạng thái: đang chạy. Mục kế: 182.
 - Mục tiêu: chuyển máy chạy app từ Windows sang Mac mini bằng một lệnh ở mỗi máy (app, DB, bí mật, log), sau đó deploy trên Mac; Windows giữ nguyên. Lộ trình: `docs/product/roadmap.md`, mục "Chuyển sang Mac mini".
 - Quyền uỷ: **toàn bộ** (user chốt 2026-12-24): tự duyệt spec, test, review; commit và push lên nhánh chiến dịch. Không tự tạo hay merge PR. Nhóm "Phải hỏi user" của `/advise` vẫn dừng hỏi, trừ các điểm đã chốt dưới đây.
+- Bổ sung (user 2026-12-24, 23:22 giờ VN): "Cho phép mọi quyền. Tôi k online được nên bạn cứ làm. Cuối chiến dịch báo lại tôi bạn đã chốt phương án nào là được". Tức là: được `pnpm install` theo lockfile, tự chọn trong phạm vi chiến dịch rồi ghi vào "Cần user xác nhận". Merge vào `main`, deploy, xoá dữ liệu, đổi cài đặt repo vẫn chờ user.
 - Quyền khoá e2e (user 2026-12-24): được tự chạy `pnpm e2e:lock` cho e2e mới và khi phải sửa e2e đã khoá để phục vụ story của chiến dịch này; commit khoá riêng, ghi từng chỗ sửa vào "Cần user xác nhận cuối chiến dịch". Chỉ khoá bằng lệnh đó, không sửa tay `e2e/specs.lock.json`. Không gồm e2e 092 (thuộc chiến dịch `todo`, user muốn xem trước khi khoá).
 - Đã chốt (user 2026-12-24): gói mã hoá bằng mật khẩu, có khoá chủ đi cùng DB (ADR-0074); gói không mang token `gh`; `ghHost` trong `config.json`, không UI; đóng gói xong thì app Windows dừng hẳn; đổi máy chủ GitHub khi DB có dữ liệu thì từ chối chạy; **không có CI macOS** (Mac mini là máy công ty).
 - Nhịp: mỗi story một session mới, chạy nối nhau không chờ (user 2026-12-24)
@@ -29,6 +30,7 @@ Không hẹn giờ; xong story thì mở session mới cho story kế.
 - `docs/operations/macos.md` có mục "Cập nhật bản mới (tới khi có 182)": thay khi 182 xong. Hai dòng `unsupported_platform` của deploy ở `docs/operations/README.md` cũng vậy.
 - Thứ tự sau đó: 180 trước 183, để không có lệnh tạo gói mà chưa khôi phục được.
 - 183: thêm kiểm trên Linux "build từ đúng danh sách file trong gói" vì không có CI macOS.
+- **CI đang đỏ sẵn trên `main`** từ lúc merge PR #49 (`549e7438`): `159-todo-free-board.spec.ts` "AC-7 Mép trên lệch đủ một dải tên", đỏ mọi lượt ở `main`, PR #47, #49, #50. Thuộc chiến dịch `todo`, không sửa ở đây. Story ở đây coi là đạt khi e2e chỉ đỏ đúng test này. Phỏng đoán, chưa kiểm: font trên CI làm dải tên cao hơn 48px mà test đặt cứng.
 - E2e 092 "Banner tới giờ" đỏ ngẫu nhiên có sẵn trên `main`; sửa ở mục 3e-1 của `.claude/campaigns/todo.md`, không sửa ở đây.
 - Số story và ADR (kiểm 2026-12-24): 170–178 và ADR-0070 đến 0073, migration 0048–0050 thuộc PR #47. ADR kế ở đây là 0076, migration kế 0051. Kiểm lại trên mọi PR đang mở trước khi thêm.
 
