@@ -70,3 +70,13 @@ export function layoutAction(layout: BoardLayout, spots: ReadonlyArray<Spot | nu
   if (layout === "free") return "tidy";
   return spots.some((spot) => spot !== null) ? "saved" : "first";
 }
+
+/** Di chưa tới chừng này (px) thì là bấm, không phải kéo. */
+const DRAG_THRESHOLD = 4;
+
+export const passedThreshold = (dx: number, dy: number): boolean => Math.hypot(dx, dy) >= DRAG_THRESHOLD;
+
+const clamp = (n: number, max: number): number => Math.round(Math.min(Math.max(0, n), Math.floor(Math.min(max, MAX_SPOT))));
+
+/** Chỗ thả được: không qua mép trái, mép trên, mép phải (`maxX`) của bảng. */
+export const clampSpot = (spot: Spot, maxX: number): Spot => ({ x: clamp(spot.x, maxX), y: clamp(spot.y, MAX_SPOT) });

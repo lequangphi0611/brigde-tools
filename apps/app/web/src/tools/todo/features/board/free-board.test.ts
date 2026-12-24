@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardRight, clearSpot, drawnSpots, layoutAction, stackOrder, TOPIC_CLEARANCE, type Obstacle } from "./free-board.ts";
+import { boardRight, clampSpot, clearSpot, drawnSpots, layoutAction, passedThreshold, stackOrder, TOPIC_CLEARANCE, type Obstacle } from "./free-board.ts";
 
 const at = (x: number, y: number, clearance = 48): Obstacle => ({ spot: { x, y }, clearance });
 
@@ -60,5 +60,25 @@ describe("nút đổi kiểu bảng (159 AC-4, AC-5)", () => {
     expect(layoutAction("grid", [null, null])).toBe("first");
     expect(layoutAction("grid", [null, { x: 0, y: 0 }])).toBe("saved");
     expect(layoutAction("free", [null])).toBe("tidy");
+  });
+});
+
+describe("kéo (159 AC-2, AC-3)", () => {
+  it("dưới 4px là bấm", () => {
+    expect(passedThreshold(2, 2)).toBe(false);
+    expect(passedThreshold(3.9, 0)).toBe(false);
+    expect(passedThreshold(0, -4)).toBe(true);
+    expect(passedThreshold(3, 3)).toBe(true);
+  });
+
+  it("chặn ở mép trái, mép trên, mép phải và trần toạ độ; số nguyên", () => {
+    expect(clampSpot({ x: -20, y: -1 }, 681)).toEqual({ x: 0, y: 0 });
+    expect(clampSpot({ x: 900, y: 100.4 }, 681)).toEqual({ x: 681, y: 100 });
+    expect(clampSpot({ x: 10.6, y: 30_000 }, 681.5)).toEqual({ x: 11, y: 20_000 });
+    expect(clampSpot({ x: 681.5, y: 0 }, 681.5)).toEqual({ x: 681, y: 0 });
+  });
+
+  it("mép phải không vượt trần toạ độ", () => {
+    expect(clampSpot({ x: 30_000, y: 0 }, 25_000).x).toBe(20_000);
   });
 });

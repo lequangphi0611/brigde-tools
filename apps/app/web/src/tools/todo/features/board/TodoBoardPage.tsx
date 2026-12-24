@@ -9,7 +9,7 @@ import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
 import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
 import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
 import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
-import { finishRoot, showRoot, switchLayout, tickTask } from "./board-writes.ts";
+import { finishRoot, moveSticky, showRoot, switchLayout, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
@@ -28,6 +28,7 @@ import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 import { TodayStrip } from "./TodayStrip.tsx";
 import { useBoard } from "./use-board.ts";
 import { useNarrow } from "./use-narrow.ts";
+import { useStickyDrag } from "./use-sticky-drag.ts";
 import { withQueued } from "./spot-logic.ts";
 
 /** Bảng như sẽ thấy khi lệnh đang gửi thành công. */
@@ -175,9 +176,23 @@ export function TodoBoardPage() {
     if (outcome === "shown" && focusStayed(document.querySelector('[data-testid="todo-dock"]'))) setFocusSticky(showing.stickyId);
   });
   // Màn hẹp luôn là lưới, toạ độ đã lưu không đổi.
-  const free = !narrow && shownBoard?.layout === "free";
-  const drawn = free ? drawnSpots(visible.map((s) => ({ id: s.id, spot: s.spot, child: s.from !== null }))) : null;
-  const stack = drawn === null ? null : stackOrder(visible.map((s) => ({ id: s.id, y: drawn.get(s.id)!.y })), touched, null);
+  const saved = !narrow && shownBoard?.layout === "free" ? drawnSpots(visible.map((s) => ({ id: s.id, spot: s.spot, child: s.from !== null }))) : null;
+  const nameOf = (stickyId: number): string => visible.find((s) => s.id === stickyId)?.name ?? "";
+  const { drag, handlers } = useStickyDrag({
+    boardRef,
+    enabled: !narrow,
+    visible: order,
+    drawn: saved,
+    onMove: (stickyId, spot) => moveSticky(stickyId, nameOf(stickyId), spot),
+    onArrange: (spots, stickyId) => void switchLayout({ layout: "free", spots }, { failed: todoCopy.spotFailed(nameOf(stickyId)) }),
+  });
+  // Đang kéo từ lưới thì bảng vẽ tự do ngay, mọi thẻ ở chỗ vừa đo nên không thẻ nào nhảy.
+  const free = !narrow && (saved !== null || Boolean(drag?.frozen));
+  const drawn = !free
+    ? null
+    : new Map(drag?.frozen ? drawnSpots(visible.map((s) => ({ id: s.id, spot: drag.frozen?.get(s.id) ?? null, child: s.from !== null }))) : saved);
+  if (drag !== null) drawn?.set(drag.stickyId, drag.at);
+  const stack = drawn === null ? null : stackOrder(visible.map((s) => ({ id: s.id, y: drawn.get(s.id)!.y })), touched, drag?.stickyId ?? null);
   const placeOf = (stickyId: number): CSSProperties | undefined => {
     const spot = drawn?.get(stickyId);
     return spot === undefined ? undefined : { marginLeft: spot.x, marginTop: spot.y, zIndex: stack?.get(stickyId) };
@@ -283,6 +298,8 @@ export function TodoBoardPage() {
               className={free ? styles.free : styles.grid}
               data-testid="todo-board"
               data-layout={free ? "free" : "grid"}
+              style={drag === null ? undefined : { minWidth: `max(100%, ${drag.keep.width}px)`, minHeight: drag.keep.height }}
+              {...handlers}
               onPointerDownCapture={(event) => setTouched(stickyIdOf(event))}
               onFocus={touch}
               onKeyDownCapture={touch}
@@ -318,6 +335,7 @@ export function TodoBoardPage() {
                   onRetryAll={quickAddQueue.retryAll}
                   onDiscard={quickAddQueue.discard}
                   place={placeOf(sticky.id)}
+                  dragging={drag?.stickyId === sticky.id}
                 />
               ))}
               {formOpen ? (
