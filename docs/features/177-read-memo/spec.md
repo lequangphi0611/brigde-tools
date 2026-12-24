@@ -280,7 +280,7 @@ Chỉ thêm `"nav-catchup-memos"` vào vị trí thứ hai của mảng nav, v�
 - `e2e/specs/174-slack-connections.spec.ts`, test vào màn từ shell
 - `e2e/specs/175-slack-channel-selection.spec.ts`, test AC-10
 
-E2e 176 không phải sửa, với điều kiện đã ghi ở spec 176 "Ranh giới với 177f". Danh sách nhóm ở e2e 088, 145 không đổi. Unit web đổi: `router.test.ts` (hai đường dẫn đang khoá là chưa có), `tool-access.test.ts` (bốn mục nav).
+E2e 176 chỉ đổi một câu ("không có tin nào có chữ", AC-22), còn lại không phải sửa, với điều kiện đã ghi ở spec 176 "Ranh giới với 177f". Danh sách nhóm ở e2e 088, 145 không đổi. Unit web đổi: `router.test.ts` (hai đường dẫn đang khoá là chưa có), `tool-access.test.ts` (bốn mục nav).
 
 ### Dựng trạng thái trong e2e
 Dùng lại của 176f: `holdCatchupAi`, `releaseCatchupAi`, `seedInterruptedMemo`, tài khoản admin thứ hai, gỡ workspace qua API thật, `dropPushConnections`, `page.route` cho 500 và mất mạng. **Ít nhất một test đi hết đường thật**: tạo memo ở "Chọn channel", bấm "Đọc memo", thấy nội dung và link.
@@ -440,6 +440,8 @@ Ghép từ `PageLayout`, `Notice`, `StatusBadge`, `Button`, `Dialog`, `PageMessa
 | z = 0, t > 0 | như trên | {n} tin, {t} thread. Thread nào cũng có ý. (còn thread AI chưa trả lời thì bỏ câu sau) |
 | t = 0 | như trên | {n} tin, không có thread. |
 | không có tin | không | Không có tin nào có chữ trong khoảng ngày này. |
+| chỉ có tin không có chữ (AC-22) | Có thể sót 1 chỗ | Không có tin nào có chữ trong khoảng ngày này. {n} tin không có chữ (thẻ của bot, file, ảnh): Bridge Tools không đọc được nội dung. |
+| có tin có chữ, kèm {n} tin không có chữ (AC-22) | không đổi | nối sau dòng luôn thấy: {n} tin không có chữ (thẻ của bot, file, ảnh): Bridge Tools không đọc được nội dung. |
 | AI chưa tóm (`summary = null`, có tin) | Có thể sót 1 chỗ | {n} tin, {t} thread. AI chưa tóm channel này. |
 | không đọc được | Không đọc được | câu theo `read` của 176, kèm link **Kết nối Slack** như 176; không số |
 
@@ -611,3 +613,4 @@ advisor (177f): bỏ qua, chỉ thêm giao diện trên API có sẵn, đảo l�
 | 177f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-8 tới AC-21, D-8 tới D-17 theo quyền user cấp. Kế: design |
 | 177f-2 Design, GATE 2 | 2026-12-24 | Canvas 18 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 10 chỗ lệch; mục UI thắng khi khác chữ AC. Kế: xong 176f thì viết e2e cùng harness gieo memo |
 | 177f Bổ sung | 2026-12-24 | Thêm AC-22 sau review 176f: tin không có chữ đang bị bỏ qua mà không báo. API thêm `counts.messagesWithoutText` (`null` ở memo cũ), không migration. Không đọc thêm thẻ, file hay ảnh: đổi thứ gửi tới AI là quyết định của user |
+| 177f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/177-slack-read-memo.spec.ts` 63 test, đỏ cả 63 vì màn chưa có. Khoá theo quyền user cấp, kèm mảng nav ở 173, 174, 175 và câu "không có tin nào có chữ" ở 176. Harness `seedMemo`. Backend AC-22 đã có |

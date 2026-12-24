@@ -1,6 +1,6 @@
 # 176 — Tạo memo chạy nền (176b, 176f)
 
-- Trạng thái: in-progress (176b xong; 176f đang làm)
+- Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (tạo memo)
 - Cần UI: có (176f)
@@ -452,6 +452,7 @@ Dòng cuối của mọi khối: "Bạn vẫn chọn channel và kiểm tra lự
 | `slack_error`, mã kiểm lạ | như trên | Slack trả về lỗi. Chờ ít phút rồi bấm “Tạo memo” lại. |
 | `memo_running`, của mình | khung memo | hiện memo đang chạy, không câu lỗi |
 | `memo_running`, của người khác | cuối thân khung | Chưa tạo được: người khác đang tạo memo. Mỗi lúc chỉ chạy được một memo và Bridge Tools không xếp hàng chờ. Bấm lại sau ít phút. |
+| `memo_running`, đọc lại thấy `busy=false` và không có memo của mình đang chạy | cuối thân khung | Đang có một yêu cầu tạo memo khác của bạn. Đợi ít phút rồi thử lại. |
 | `failed` (mạng, 500, `invalid_input`, mã lạ) | cuối thân khung | Không tạo được memo. Lựa chọn của bạn vẫn còn; thử lại, vẫn lỗi thì báo admin. |
 
 Đang hiện câu lỗi `memo_running` thì ẩn câu `busy` ở đáy khung.
@@ -567,10 +568,10 @@ Lỗi `selection_invalid` dùng đúng testid của 175. E2e muốn đọc lý d
 - `h2` "Memo gần nhất" (`tabIndex={-1}`), đứng trước "Channel" trong DOM. Khung là `section` có `aria-labelledby`.
 - **Cách gọi:** ô `input type="text"`; tách theo `,`, `，`, `、`. Đổi lựa chọn hay sửa ô thì câu lỗi mất, như ô ngày. Chạy lại thì điền các cách gọi cũ, nối bằng ", ". Đổi cách gọi **không** xoá kết quả kiểm lựa chọn: bước kiểm không xét cách gọi.
 - **Bấm "Tạo memo" khi còn thiếu:** dùng đúng luật focus của nút kiểm (175); lỗi cách gọi thì về ô cách gọi. Màn hẹp: mở khung trước. Nhiều lỗi cùng lúc: hiện hết, focus chỗ đầu tiên theo thứ tự channel, ngày, cách gọi.
-- **Hộp xác nhận:** focus ban đầu ở "Quay lại"; Escape bằng "Quay lại", kể cả khi đang kiểm (cắt request). Đóng thì focus về nút đã mở hộp. `aria-describedby` trỏ câu chính. Đang kiểm: `aria-busy`, câu chờ trong `role="status"`.
+- **Hộp xác nhận:** focus ban đầu ở "Quay lại"; Escape bằng "Quay lại", kể cả khi đang kiểm (cắt request). Đóng thì focus về nút đã mở hộp. Bấm nút gửi thì focus sang vùng câu chờ (`role="status"`, `tabIndex={-1}`), không sang nút, để Enter giữ hay bấm đúp không đóng hộp. `aria-describedby` trỏ câu chính. Đang kiểm: `aria-busy`, câu chờ trong `role="status"`.
 - **Tạo được:** đóng hộp, màn hẹp thu gọn khung lựa chọn, cuộn tới khung memo, focus `h2` của khung.
 - **Bị từ chối:** đóng hộp, cuộn tới câu lỗi (`role="alert"`). Focus: lỗi lựa chọn theo 175, lỗi cách gọi về ô đó, AI về `catchup-ai-link` (không có link thì tiêu đề khối), còn lại về "Tạo memo". Chạy lại bị từ chối cũng vậy, vì lựa chọn đã đổ vào khung.
-- **Hộp huỷ:** focus ban đầu ở "Để memo chạy tiếp". Đang gửi thì không đóng được. Memo kết thúc khi hộp đang mở: hộp tự đóng, focus `h2` của khung.
+- **Hộp huỷ:** focus ban đầu ở "Để memo chạy tiếp". Đang gửi thì không đóng được; huỷ lỗi thì focus về "Để memo chạy tiếp". Memo kết thúc khi hộp đang mở: hộp tự đóng, focus `h2` của khung.
 - **Đọc tự động:** chỉ tên bước, câu chờ và kết quả cuối nằm trong `role="status"`; số đếm thì không, vì đổi liên tục. Tín hiệu đẩy không bao giờ chuyển focus, trừ khi phần tử đang có focus biến mất (nút "Huỷ memo"): về `h2` của khung.
 - Nút khoá dùng `disabled` và `aria-describedby` tới câu lý do. Nút thu gọn có `aria-expanded`, `aria-controls`.
 
@@ -685,3 +686,5 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 | 176f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/176-slack-create-memo.spec.ts` 67 test, orchestrator tự chạy: đỏ cả 67 vì chưa có giao diện. Khoá theo quyền user cấp. Harness: điều khiển AI giả, treo Slack theo channel, gieo memo gián đoạn, `/reset` dừng memo |
 | 176f-4 Implement | 2026-12-24 | `features/memo-run`, `latest` trả `aiUnavailable`; nhãn dùng chung ở `tools/slack-catchup/shared/`. Mất câu trả lời của `POST` mà đọc lại thấy memo mới đã xong thì coi như đã tạo, để không xui bấm tạo lần nữa |
 | 176f-6 Review | 2026-12-24 | Không must-fix. Sửa: giữ hoặc bấm đúp Enter ở "Gửi" tự cắt request; bốn nit (kẹt "đang tạo", id memo so bằng lớn hơn, câu "người khác đang tạo" sai khi là chính mình, focus khi huỷ lỗi) + unit. Phát hiện ở backend có sẵn: tin không có chữ (thẻ của bot, file, ảnh) bị bỏ qua mà không báo, channel chỉ có loại này hiện "không có tin nào"; câu đổi thành "không có tin nào có chữ", số đếm làm ở 177 AC-22 |
+| 176f-5 Verify | 2026-12-24 | Chạy trên bản sao riêng của commit 176f: 1358/1360 e2e, 9033 unit; typecheck đỏ một chỗ ở test (`memo-runs.test.ts`), đã sửa. Hai ca đỏ ngoài story: 006b AC-A2, 159 AC-2, chạy lại 15/15 xanh mỗi ca; máy lúc đó chạy sáu trình duyệt. Sau sửa review: typecheck xanh, vitest liên quan 2161, e2e 176 67/67. Orchestrator tự thử giữ và bấm đúp Enter trên trình duyệt: một request, không bị cắt |
+| 176f-5b Dùng thử, 6b Có gì mới | 2026-12-24 | Làm chung với 177f: tạo rồi đọc memo là một việc của người dùng, và bản 176f riêng chưa đọc được memo. Orchestrator đã xem ảnh hộp xác nhận, đang chạy, đã xong, màn hẹp tối |

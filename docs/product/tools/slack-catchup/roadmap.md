@@ -46,7 +46,7 @@ Không ghi ngày. Tool chưa có Workflow log nên chưa có số liệu tốc �
 |---|---|---|
 | AI core và Kho bí mật AI (069, 073, 114, 115), đã xong | Gọi LLM qua gateway đã cấu hình | 171 |
 | Kernel niêm phong bí mật (087), đã xong | Lưu token Slack | 174 |
-| SSE tín hiệu thay đổi (052), đã xong | Hiện tiến độ | 176 |
+| SSE tín hiệu thay đổi (052), đã xong | Hiện tiến độ | 176 ✅ |
 | User tạo hai app Slack từ manifest trong vision | Hai token để chạy thử | chạy 170 |
 
 ## Đường găng
@@ -77,7 +77,7 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 176b | ✅ Chạy nền, lưu ý và memo, tín hiệu tiến độ, huỷ, gián đoạn, API tạo memo | M | 175b, 172b |
 | 177b | ✅ API đọc, liệt kê, xoá memo; dựng link tin gốc | S | 176b |
 | 178b | ✅ Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 174b, 177b |
-| 176f | Nút tạo memo, tiến độ, huỷ, chạy lại | S | 176b, 175f |
+| 176f | ✅ Nút tạo memo, tiến độ, huỷ, chạy lại | S | 176b, 175f |
 | 177f | Trang đọc memo, danh sách và xoá memo | M | 177b, 176f |
 | 178f | Hộp xác nhận gỡ workspace, nhãn "workspace đã gỡ" | S | 178b, 177f |
 

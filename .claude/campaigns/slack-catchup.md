@@ -31,15 +31,15 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | 11 | 175f màn chọn channel, ngày | Claude Code | ✅ | commit `docs(175): đóng story` |
 | 12 | 177b API đọc, xoá memo (phiên điều phối xếp trước 173f–175f 2026-12-24; user chưa trả lời riêng) | duet | ✅ | c084d929 |
 | 13 | 178b gỡ workspace (phiên điều phối xếp trước 173f–175f 2026-12-24; user chưa trả lời riêng) | duet | ✅ | de84383e |
-| 14 | 176f tạo memo, tiến độ | Claude Code | đang làm | |
-| 15 | 177f trang đọc memo | Claude Code | chờ | |
+| 14 | 176f tạo memo | Claude Code | ✅ | commit `docs(176): đóng story` |
+| 15 | 177f trang đọc memo | Claude Code | đang làm | |
 | 16 | 178f gỡ workspace | Claude Code | chờ | |
 | 17 | **Cổng dùng thật** | user | chờ | |
 
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-2026-12-25 00:55 UTC (07:55 giờ VN) · trig_015GTwgoUJPACfzKfvCRkKGc · `/campaign resume slack-catchup`. Mục kế trong bảng: **mục 14, 176f** (`/feature resume 176`), rồi mục 15, 16 (spec và design của cả ba đã duyệt): đều của phiên Claude Code. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
+2026-12-25 00:55 UTC (07:55 giờ VN) · trig_015GTwgoUJPACfzKfvCRkKGc · `/campaign resume slack-catchup`. Mục kế trong bảng: **mục 15, 177f** (`/feature resume 177`), rồi mục 16 (spec và design của cả ba đã duyệt): đều của phiên Claude Code. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
 ## User đã duyệt 2026-12-24 ("Duyệt, mở review")
 1. **Dán token:** chỉ dán được trên máy chạy app. Có người dùng qua LAN thì phải đổi.
@@ -85,7 +85,7 @@ Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migratio
 
 - 173f: tên tạm "Slack Catchup", mục "Cài đặt Slack"; workspace mang địa chỉ tổ chức chỉ bị cảnh báo, không chặn; các điểm dùng thử để lại ở Workflow log spec 173. 176f phải báo khi thiếu key AI.
 - 174f: câu chữ và các điểm dùng thử để lại ở Workflow log spec 174; câu "chọn theo workspace của app" chưa đối chiếu với trang Slack thật.
-- 175f: các điểm dùng thử để lại ở Workflow log spec 175 (F5 mất lựa chọn, "đến ngày" mặc định hôm nay). E2e 092 AC-9 (Worklog) đỏ một lần rồi xanh 8/8, chưa rõ nguyên nhân.
+- 175f: các điểm dùng thử để lại ở Workflow log spec 175 (F5 mất lựa chọn, "đến ngày" mặc định hôm nay). E2e ngoài chiến dịch đỏ một lần lúc máy tải nặng rồi xanh khi chạy lại: 092 AC-9 (8/8), 006b AC-A2 (15/15), 159 AC-2 (15/15); chưa rõ nguyên nhân gốc.
 - 176f, 177f, 178f: câu hỏi mở cho cổng dùng thật: báo khi memo xong ở ngoài trang; trần token khi dùng chung key; memo có tự xoá không; tin nhắc tên có quá nhiều không; admin có cần biết ai đang kết nối khi gỡ workspace.
 
 ## Việc user phải làm tay
