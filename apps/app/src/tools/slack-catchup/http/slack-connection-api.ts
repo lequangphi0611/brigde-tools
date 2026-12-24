@@ -1,16 +1,14 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
-import { catchupLine } from "../contexts/catchup/application/catchup-line.ts";
 import type { SlackConnections } from "../contexts/catchup/application/slack-connections.ts";
+import { catchupRouteHandler, type RouteHandlerDeps } from "./route-handler.ts";
 import { MAX_CATCHUP_BODY_BYTES, SLACK_CATCHUP_TOOL, workspaceIdOf } from "./slack-catchup-api.ts";
 
-export interface SlackConnectionApiDeps {
+export interface SlackConnectionApiDeps extends RouteHandlerDeps {
   readonly slackConnections: SlackConnections;
   /** Request tới từ chính máy chạy app (socket loopback). */
   readonly isLocalRequest: (c: Context) => boolean;
-  readonly log: (line: string) => void;
-  readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
 }
 
 const tokenBodySchema = z.object({ token: z.string() }).strict();
@@ -29,15 +27,7 @@ export function registerSlackConnectionApi(api: ApiRouter, deps: SlackConnection
   const self = { tool, access: "self", maxBodyBytes: MAX_CATCHUP_BODY_BYTES } as const;
   const { slackConnections } = deps;
 
-  const handle = (op: string, run: (c: Context) => Response | Promise<Response>) => async (c: Context): Promise<Response> => {
-    c.header("Cache-Control", "no-store");
-    try {
-      return await run(c);
-    } catch (e) {
-      deps.log(catchupLine.fail(op, deps.classifyStorageError(e)?.sqliteCode));
-      return c.json({ error: "internal" }, 500);
-    }
-  };
+  const handle = catchupRouteHandler(deps);
   const view = (c: Context) => ({ canConnectHere: deps.isLocalRequest(c), connections: slackConnections.list(actorOf(c)) });
 
   api.route("GET", base, { tool, access: "read" }, handle("connections", (c) => c.json(view(c))));

@@ -23,6 +23,9 @@ import { SqliteAllowedWorkspaceRepository } from "./tools/slack-catchup/contexts
 import { SqliteSlackConnectionRepository } from "./tools/slack-catchup/contexts/catchup/infrastructure/sqlite-slack-connection-repository.ts";
 import { SlackConnections } from "./tools/slack-catchup/contexts/catchup/application/slack-connections.ts";
 import { SlackCredentials, type SlackConnectionDeps } from "./tools/slack-catchup/contexts/catchup/application/slack-credentials.ts";
+import { CatchupChannels } from "./tools/slack-catchup/contexts/catchup/application/catchup-channels.ts";
+import { abortableWait } from "./tools/slack-catchup/contexts/catchup/infrastructure/abortable-wait.ts";
+import type { CatchupChannelsApiDeps } from "./tools/slack-catchup/http/catchup-channels-api.ts";
 import type { SlackConnectionApiDeps } from "./tools/slack-catchup/http/slack-connection-api.ts";
 import { FAKE_SLACK_WORKSPACES, FakeSlackGateway } from "./tools/slack-catchup/test-harness/fake-slack-gateway.ts";
 import type { SlackCatchupApiDeps } from "./tools/slack-catchup/http/slack-catchup-api.ts";
@@ -381,8 +384,8 @@ export interface Deps extends TranslatorApiDeps {
   worklogAssistant: WorklogAssistantApiDeps;
   /** 145: use case của Todo (context Task Board). */
   todo: TodoApiDeps;
-  /** 173: cấu hình của admin (`/api/slack-catchup/admin/*`); 174: Kết nối Slack của người gọi (`/api/slack-catchup/connections`). */
-  slackCatchup: SlackCatchupApiDeps & SlackConnectionApiDeps;
+  /** 173: cấu hình của admin (`/api/slack-catchup/admin/*`); 174: Kết nối Slack của người gọi (`/api/slack-catchup/connections`); 175: channel của người gọi (`…/channels`, `…/selection/check`). */
+  slackCatchup: SlackCatchupApiDeps & SlackConnectionApiDeps & CatchupChannelsApiDeps;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
@@ -826,7 +829,7 @@ export function currentAiGatewayOf(settings: Pick<GetAiSettings, "read">): Curre
   };
 }
 
-/** (173, 174) Hai nhánh chỉ khác cổng Slack; token Slack niêm phong bằng cùng `SecretCipher` của process (ADR-0043). */
+/** (173, 174, 175) Hai nhánh chỉ khác cổng Slack; token Slack niêm phong bằng cùng `SecretCipher` của process (ADR-0043). */
 function wireSlackCatchup(w: {
   storage: Database;
   settings: SettingStore;
@@ -837,10 +840,11 @@ function wireSlackCatchup(w: {
   cipher: SecretCipher;
   clientAddress: (c: Context) => string;
   log: (line: string) => void;
-}): SlackCatchupApiDeps & SlackConnectionApiDeps {
+}): SlackCatchupApiDeps & SlackConnectionApiDeps & CatchupChannelsApiDeps {
   const workspaces = new SqliteAllowedWorkspaceRepository(w.storage);
   const connections = new SqliteSlackConnectionRepository(w.storage);
   const connectionDeps: SlackConnectionDeps = { connections, workspaces, settings: w.settings, slack: w.slack, cipher: w.cipher, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log };
+  const credentials = new SlackCredentials(connectionDeps);
   return {
     sourceSettings: new SourceSettings({
       settings: w.settings,
@@ -851,7 +855,8 @@ function wireSlackCatchup(w: {
       clock: w.clock,
       log: w.log,
     }),
-    slackConnections: new SlackConnections(connectionDeps, new SlackCredentials(connectionDeps)),
+    slackConnections: new SlackConnections(connectionDeps, credentials),
+    catchupChannels: new CatchupChannels({ credentials, workspaces, slack: w.slack, clock: w.clock, wait: abortableWait, now: () => performance.now(), log: w.log }),
     isLocalRequest: (c) => isLoopbackAddress(w.clientAddress(c)),
     log: w.log,
     classifyStorageError: classifyStorageFailure,

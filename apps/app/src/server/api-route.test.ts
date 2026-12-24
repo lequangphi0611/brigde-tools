@@ -288,7 +288,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(apiTable.filter((r) => r.path.startsWith("/api/admin/invites") && ["PUT", "PATCH", "DELETE"].includes(r.method))).toEqual([]);
   });
 
-  it("173 AC-1 tool của ADMIN_ONLY_TOOLS: route hợp lệ, không cấp được; route cấu hình của Slack Catchup chỉ đọc cho admin hoặc write; (174 AC-12) route kết nối read hoặc self; route ghi có trần thân", () => {
+  it("173 AC-1 tool của ADMIN_ONLY_TOOLS: route hợp lệ, không cấp được; route cấu hình của Slack Catchup chỉ đọc cho admin hoặc write; (174 AC-12, 175 AC-9) route kết nối, channel, lựa chọn read hoặc self; route ghi có trần thân", () => {
     expect(ADMIN_ONLY_TOOLS).toEqual(["slack-catchup"]);
     expect(KNOWN_TOOLS).toContain("slack-catchup");
     expect(GRANTABLE_TOOLS.map((t) => t.id)).not.toContain("slack-catchup");
@@ -296,7 +296,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     const rows = apiTable.filter((r) => r.tool === "slack-catchup");
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
-      const own = r.path.startsWith("/api/slack-catchup/connections");
+      const own = !r.path.startsWith("/api/slack-catchup/admin/");
       const allowed = own ? r.access === "self" || r.access === "read" : r.access === "write" || (r.access === "read" && r.adminOnly === true);
       expect([r.path, allowed]).toEqual([r.path, true]);
       expect([r.path, r.access === "read" || r.maxBodyBytes !== undefined || r.bodyOptional === true]).toEqual([r.path, true]);
@@ -453,6 +453,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/slack-catchup/connections/:workspaceId", "slack-catchup", "self", ""],
       ["POST", "/api/slack-catchup/connections/:workspaceId/check", "slack-catchup", "self", ""],
       ["DELETE", "/api/slack-catchup/connections/:workspaceId", "slack-catchup", "self", ""],
+      ["GET", "/api/slack-catchup/channels", "slack-catchup", "read", ""],
+      ["POST", "/api/slack-catchup/selection/check", "slack-catchup", "self", ""],
     ]);
   });
 

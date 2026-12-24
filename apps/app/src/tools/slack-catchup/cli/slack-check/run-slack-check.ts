@@ -4,9 +4,10 @@ import { printableScope, slackScopeCheck } from "../../contexts/catchup/domain/s
 import { parseSlackUserToken } from "../../contexts/catchup/domain/slack-user-token.ts";
 import { parseSlackAllowedDomain, slackHostForDisplay, slackWorkspaceMatch } from "../../contexts/catchup/domain/slack-workspace.ts";
 import type { VnDateWindow } from "../../contexts/catchup/domain/vn-date-window.ts";
+import { listChannels } from "../../contexts/catchup/application/list-channels.ts";
 import { DEFAULT_PAGE_LIMIT, SlackChannelReader, SLACK_CALL_TIMEOUT_MS } from "../../contexts/catchup/application/slack-channel-reader.ts";
 import { SlackCallBudget, type ReadResult, type Wait } from "../../contexts/catchup/application/slack-retry.ts";
-import type { SlackChannel, SlackGateway, SlackPage, SlackUserToken } from "../../shared/ports/slack-gateway.port.ts";
+import type { SlackChannel, SlackGateway, SlackUserToken } from "../../shared/ports/slack-gateway.port.ts";
 import { envPart, failurePart, line, yesNo } from "./slack-check-line.ts";
 import { parseSlackCheckArgv, readHiddenLine, USAGE, type Sink, type TtyInput } from "./slack-check-input.ts";
 
@@ -28,7 +29,6 @@ export interface RunSlackCheckOptions {
   readonly signal: AbortSignal;
 }
 
-const MAX_CHANNEL_LIST_PAGES = 50;
 const slackTs = (seconds: number): string => `${seconds}.000000`;
 
 export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
@@ -96,7 +96,7 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
   }
   o.stdout.write(line("WORKSPACE status=match", `enterprise=${yesNo(auth.value.enterpriseId !== null)}`, `enterpriseInstall=${yesNo(auth.value.isEnterpriseInstall)}`));
 
-  const listed = await listChannels(gateway, token, budget, o.signal);
+  const listed = await listChannels(gateway, token, budget);
   if (listed.kind !== "ok") return endEarly(o, listed, "channels");
   const selection = selectChannels(args.channels, listed.value.channels);
   if (!selection.ok) {
@@ -170,26 +170,6 @@ function endEarly(o: RunSlackCheckOptions, r: Exclude<ReadResult<unknown>, { kin
   }
   o.stdout.write(line("FAIL", step, failurePart(r.failure)));
   return 1;
-}
-
-/** `users.conversations` mọi trang (170; lệnh chấm thử 172 dùng lại). */
-export async function listChannels(
-  gateway: SlackGateway,
-  token: SlackUserToken,
-  budget: SlackCallBudget,
-  signal: AbortSignal,
-): Promise<ReadResult<{ channels: SlackChannel[]; calls: number }>> {
-  const channels: SlackChannel[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < MAX_CHANNEL_LIST_PAGES; page++) {
-    const at: string | null = cursor;
-    const r: ReadResult<SlackPage<SlackChannel>> = await budget.call(() => gateway.listMyChannels(token, at, { timeoutMs: SLACK_CALL_TIMEOUT_MS, signal }));
-    if (r.kind !== "ok") return r;
-    channels.push(...r.value.items);
-    if (!r.value.hasMore || r.value.nextCursor === null) return { kind: "ok", value: { channels, calls: page + 1 } };
-    cursor = r.value.nextCursor;
-  }
-  return { kind: "stopped", reason: "page_cap" };
 }
 
 interface ChannelOutcome {

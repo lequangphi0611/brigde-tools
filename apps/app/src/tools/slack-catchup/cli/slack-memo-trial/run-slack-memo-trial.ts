@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { dataDirSource, resolveDataDir } from "../../../../shared/infrastructure/data-dir.ts";
 import { CATCHUP_AI_STOP_REASONS, type CatchupAiFailureReason } from "../../contexts/catchup/application/catchup-ai.port.ts";
+import { listChannels } from "../../contexts/catchup/application/list-channels.ts";
 import { lookupPeople } from "../../contexts/catchup/application/lookup-people.ts";
 import { MergeMemo, type MemoChannelInput } from "../../contexts/catchup/application/merge-memo.ts";
 import { readChannelTranscript, type ChannelTranscriptRead } from "../../contexts/catchup/application/read-channel-transcript.ts";
@@ -15,7 +16,6 @@ import { printableScope, slackScopeCheck } from "../../contexts/catchup/domain/s
 import { parseSlackUserToken } from "../../contexts/catchup/domain/slack-user-token.ts";
 import { parseSlackAllowedDomain, slackHostForDisplay, slackWorkspaceMatch } from "../../contexts/catchup/domain/slack-workspace.ts";
 import { parseCatchupReader, periodOf } from "../../contexts/catchup/domain/summary-prompt.ts";
-import { listChannels } from "../slack-check/run-slack-check.ts";
 import { readHiddenLine, type Sink, type TtyInput } from "../slack-check/slack-check-input.ts";
 import { failurePart, yesNo } from "../slack-check/slack-check-line.ts";
 import { parseTrialArgv, TRIAL_USAGE } from "./trial-args.ts";
@@ -192,7 +192,7 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
     o.stdout.write(line("FAIL reader", self.reason));
     return 1;
   }
-  const listed = await listChannels(gateway, token, budget, o.signal);
+  const listed = await listChannels(gateway, token, budget);
   if (listed.kind !== "ok") return endEarly(listed, "channels");
   const selection = selectChannels(args.channels, listed.value.channels);
   if (!selection.ok) {

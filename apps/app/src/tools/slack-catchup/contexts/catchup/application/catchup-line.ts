@@ -1,7 +1,7 @@
 import type { ConnectionRejection } from "../domain/slack-connection.ts";
 
 /**
- * Dòng log `[catchup]` (173, 174). Chỉ mã, userId và id workspace: không domain, host, tên workspace, dấu vân, base URL, token, dạng che, tên
+ * Dòng log `[catchup]` (173, 174, 175). Chỉ mã, userId và id workspace: không domain, host, tên workspace, dấu vân, base URL, token, dạng che, tên
  * scope, mã người hay mã workspace của Slack, nội dung Slack.
  */
 export const catchupLine = {
@@ -14,5 +14,6 @@ export const catchupLine = {
   tokenDeleted: (by: number, id: number): string => `[catchup] TOKEN_DELETED by=${by} workspace=${id}`,
   tokenCheck: (user: number, id: number, result: string): string => `[catchup] TOKEN_CHECK user=${user} workspace=${id} result=${result}`,
   tokenNeedsReentry: (user: number, id: number, cause: ConnectionRejection): string => `[catchup] TOKEN_NEEDS_REENTRY user=${user} workspace=${id} cause=${cause}`,
+  channelsFailed: (user: number, id: number, reason: string): string => `[catchup] CHANNELS_FAILED user=${user} workspace=${id} reason=${reason}`,
   fail: (op: string, sqliteCode: number | undefined): string => `[catchup] FAIL op=${op}${sqliteCode === undefined ? "" : ` sqliteCode=${sqliteCode}`}`,
 };

@@ -50,19 +50,23 @@ const INVALID_AUTH: { readonly ok: false; readonly failure: SlackCallFailure } =
 
 const READ_SCOPES = ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify"];
 
-/** Hai workspace giả của một tổ chức cho app chạy `APP_ADAPTERS=fake` (174). Token giả, không phải token thật. */
+const fakeChannel = (id: string, name: string, over: Partial<SlackChannel> = {}): FakeSlackChannelData => ({ id, name, isPrivate: false, isOrgShared: false, isExtShared: false, ...over, roots: [] });
+/** Channel dùng chung hai workspace giả (175): danh sách gộp phải còn một dòng. */
+const FAKE_SHARED_CHANNEL = fakeChannel("C0FAKEAB01", "thong-bao-chung", { isOrgShared: true });
+
+/** Hai workspace giả của một tổ chức cho app chạy `APP_ADAPTERS=fake` (174; channel từ 175, chưa có tin). Token giả, không phải token thật. */
 export const FAKE_SLACK_WORKSPACES: readonly FakeSlackWorkspace[] = [
   {
     token: "xoxp-fake-workspace-a-0000000000000000AAAA",
     auth: { url: "https://duan-a.slack.com/", teamId: "T0FAKEA", userId: "U0FAKEA", enterpriseId: "E0FAKE", isEnterpriseInstall: false },
     scopes: READ_SCOPES,
-    channels: [],
+    channels: [fakeChannel("C0FAKEA001", "du-an-a"), fakeChannel("G0FAKEA002", "noi-bo-a", { isPrivate: true }), FAKE_SHARED_CHANNEL],
   },
   {
     token: "xoxp-fake-workspace-b-0000000000000000BBBB",
     auth: { url: "https://duan-b.slack.com/", teamId: "T0FAKEB", userId: "U0FAKEB", enterpriseId: "E0FAKE", isEnterpriseInstall: false },
     scopes: READ_SCOPES,
-    channels: [],
+    channels: [fakeChannel("C0FAKEB001", "du-an-b"), FAKE_SHARED_CHANNEL, fakeChannel("C0FAKEB002", "doi-tac", { isExtShared: true })],
   },
 ];
 
