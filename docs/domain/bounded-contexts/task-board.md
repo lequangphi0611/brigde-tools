@@ -47,6 +47,11 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - `GetBoard` luôn trả việc gốc của mọi sticky con còn trên bảng, kể cả việc đã xong ngoài 20 việc gần nhất.
 - Liên kết lưu ở cột `parent_task_id` của `todo_sticky` (migration 0046, không khoá ngoại). Phần "còn trên bảng" do một hàm thuần dựng cây tính, chung cho SQLite và bản trong bộ nhớ.
 
+### Đóng sticky con (158, nháp)
+- Sticky con **đã đóng** khi việc gốc đã xong và nó không còn việc chưa xong. Suy ra, không lưu; mở lại là bỏ tick việc gốc.
+- Việc gốc chỉ xong được khi mọi việc con đã xong, nên dưới một sticky đã đóng thì mọi sticky con cũng đã đóng: mỗi lần đóng chỉ ẩn một tầng.
+- Ẩn là chuyện của giao diện. `GetBoard` vẫn trả sticky đã đóng, vì nhãn ở Hôm nay và tiến độ của việc gốc lấy từ đó. Sticky con đang giữ chữ chưa lưu thì chưa ẩn.
+
 ## Use case
 `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`.
 
