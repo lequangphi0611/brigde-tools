@@ -56,6 +56,25 @@ describe("SqliteDatabaseBackup.consolidate (183, AC-4)", () => {
     expect(() => database.consolidate(file)).toThrow(expect.objectContaining({ code: "busy" }) as Error);
   });
 
+  it("DB hỏng mà còn WAL → corrupt, cả hai file không đổi", () => {
+    crashedDatabase();
+    // Gộp hết vào app.db rồi ghi thêm một hàng: app.db có nội dung để phá, WAL có hàng mới.
+    const db = new DatabaseSync(file);
+    for (let i = 0; i < 500; i++) db.prepare("INSERT INTO t VALUES (?)").run("x".repeat(100));
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA wal_autocheckpoint = 0; INSERT INTO t VALUES ('mới')");
+    fs.copyFileSync(file, `${file}.x`);
+    fs.copyFileSync(`${file}-wal`, `${file}.x-wal`);
+    db.close();
+    const bad = `${file}.x`;
+    const bytes = fs.readFileSync(bad);
+    bytes.fill(0xff, 8192, 12288);
+    fs.writeFileSync(bad, bytes);
+    const before = [bad, `${bad}-wal`].map((f) => fs.readFileSync(f));
+    expect(before[1]!.length).toBeGreaterThan(0);
+    expect(() => database.consolidate(bad)).toThrow(expect.objectContaining({ code: "corrupt" }) as Error);
+    expect([bad, `${bad}-wal`].map((f) => fs.readFileSync(f)).every((b, i) => b.equals(before[i]!))).toBe(true);
+  });
+
   it("DB hỏng → corrupt, file không đổi; không có file → missing, không tạo file", () => {
     const db = new DatabaseSync(file);
     db.exec("CREATE TABLE t (x TEXT)");

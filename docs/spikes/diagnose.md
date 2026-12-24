@@ -662,7 +662,7 @@ Làm theo mục "Chuyển sang máy khác" của `docs/operations/README.md` r�
 | P4 | Chạy lại khi đủ công cụ | `[restore] OK`; đăng nhập bằng tài khoản cũ, mở một issue, xem Todo, gọi AI một lần, xem worklog Jira. Gõ mật khẩu bằng đúng bộ gõ tiếng Việt đang dùng |
 | P5 | Ngắt mạng giữa `pnpm install` rồi chạy lại | Đi tiếp tới khi xong, không phải dọn gì |
 | P6 | Xem `/status` | `gh` và cách gọi model đang dùng đều OK |
-| P7 | Tắt app trên Mac, bật lại Windows theo mục "Quay về Windows" | App Windows chạy với dữ liệu lúc đóng gói |
+| P7 | Theo mục "Quay về Windows": gỡ app trên Mac, bật lại Windows, rồi khởi động lại Mac | App Windows chạy với dữ liệu lúc đóng gói; app Mac không tự lên |
 
 Khi M1 hoặc M5b lệch: chạy `launchctl print gui/$(id -u)/local.bridge-tools` và gõ lại các dòng `pid`, `state`, `last exit code`.
 

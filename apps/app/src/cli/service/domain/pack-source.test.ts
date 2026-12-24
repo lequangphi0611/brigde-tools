@@ -33,6 +33,8 @@ describe("shouldPackSource (183, AC-1b)", () => {
     "apps/app/debug.log.1",
     "apps/app/app.db",
     "apps/app/app.db-wal",
+    "apps/app/app.db3",
+    "apps/app/app.sqlite",
     "apps/app/ai-master.key",
     "apps/app/ai-master.key.invalid-20261224T101500Z",
     "scripts/ca.pem",

@@ -30,6 +30,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
 
 const make = (options: Partial<ConstructorParameters<typeof NodeMovePackageBuilder>[0]> = {}) => new NodeMovePackageBuilder({ tar: "tar", deriveKey: fastKey, ...options });
+const go = () => {};
 const HEADER = { name: NAME, createdAt: "2027-01-02T03:04:05.000Z", appVersion: "20261224-101500", commit: null };
 
 describe.skipIf(process.platform === "win32")("NodeMovePackageBuilder (183)", () => {
@@ -50,7 +51,7 @@ describe.skipIf(process.platform === "win32")("NodeMovePackageBuilder (183)", ()
   it("publish: tar chỉ nhận tên tương đối; file ở Downloads đúng SHA-256, mọi thứ dưới một thư mục cùng tên", async () => {
     const builder = make();
     const dir = builder.copySource(root, NAME, release, ["package.json"]);
-    const published = await builder.publish(dir, downloads);
+    const published = await builder.publish(dir, downloads, go);
     expect(published).toEqual({ file: path.join(downloads, `${NAME}.tar.gz`), size: fs.statSync(published.file).size, sha256: sha256(published.file) });
     expect(fs.readdirSync(downloads)).toEqual([`${NAME}.tar.gz`]);
     const entries = execFileSync("tar", ["-tzf", published.file], { encoding: "utf8" }).trim().split("\n");
@@ -61,19 +62,21 @@ describe.skipIf(process.platform === "win32")("NodeMovePackageBuilder (183)", ()
   });
 
   it("Downloads ở ổ khác: chép rồi kiểm lại; bản chép sai thì không có file mang tên hoàn chỉnh", async () => {
-    const exdev = (then?: () => void) => () => {
+    // Chỉ lần chuyển từ thư mục cài sang Downloads là khác ổ.
+    const exdev = (then?: () => void) => (from: string, to: string) => {
+      if (from.endsWith(".partial")) return fs.renameSync(from, to);
       then?.();
       throw Object.assign(new Error("EXDEV"), { code: "EXDEV" });
     };
     const ok = make({ rename: exdev() });
-    const published = await ok.publish(ok.copySource(root, NAME, release, ["package.json"]), downloads);
+    const published = await ok.publish(ok.copySource(root, NAME, release, ["package.json"]), downloads, go);
     expect(sha256(published.file)).toBe(published.sha256);
     fs.rmSync(published.file);
     ok.removeLeftovers(root, downloads);
 
     const archive = path.join(root, "pack-tmp", `${NAME}.tar.gz`);
     const bad = make({ rename: exdev(() => fs.appendFileSync(archive, "x")) });
-    await expect(bad.publish(bad.copySource(root, NAME, release, ["package.json"]), downloads)).rejects.toMatchObject({ code: "copy_mismatch" });
+    await expect(bad.publish(bad.copySource(root, NAME, release, ["package.json"]), downloads, go)).rejects.toMatchObject({ code: "copy_mismatch" });
     expect(fs.readdirSync(downloads)).toEqual([`${NAME}.tar.gz.partial`]);
   });
 
@@ -85,8 +88,32 @@ describe.skipIf(process.platform === "win32")("NodeMovePackageBuilder (183)", ()
     const run: RunProcess = async (exe, args, options) => (calls.push([exe, args, options?.cwd]), outcome);
     const builder = make({ run });
     const dir = builder.copySource(root, NAME, release, ["package.json"]);
-    await expect(builder.publish(dir, downloads)).rejects.toMatchObject({ code, message: code });
+    await expect(builder.publish(dir, downloads, go)).rejects.toMatchObject({ code, message: code });
     expect(calls).toEqual([["tar", ["-czf", `${NAME}.tar.gz`, NAME], path.join(root, "pack-tmp")]]);
+    expect(fs.readdirSync(downloads)).toEqual([]);
+  });
+
+  it("file vừa tạo bị giữ trong giây lát (EPERM): thử lại rồi xong", async () => {
+    let held = 2;
+    const builder = make({
+      rename: (from, to) => {
+        if (held-- > 0) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+        fs.renameSync(from, to);
+      },
+    });
+    const published = await builder.publish(builder.copySource(root, NAME, release, ["package.json"]), downloads, go);
+    expect(fs.readdirSync(downloads)).toEqual([path.basename(published.file)]);
+  });
+
+  it.each([1, 2])("bị dừng ở điểm kiểm thứ %i: chưa có file mang tên hoàn chỉnh", async (at) => {
+    let n = 0;
+    const builder = make();
+    const stop = () => {
+      if (++n === at) throw new Error("dừng");
+    };
+    await expect(builder.publish(builder.copySource(root, NAME, release, ["package.json"]), downloads, stop)).rejects.toThrow("dừng");
+    expect(fs.readdirSync(downloads).filter((f) => f.endsWith(".tar.gz"))).toEqual([]);
+    builder.removeLeftovers(root, downloads);
     expect(fs.readdirSync(downloads)).toEqual([]);
   });
 

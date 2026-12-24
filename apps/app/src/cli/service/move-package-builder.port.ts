@@ -30,6 +30,9 @@ export interface MovePackageBuilder {
   copySource(installRoot: string, name: string, releaseDir: string, files: readonly string[]): string;
   /** Niêm phong mọi phần rồi ghi bản kê. Trả tên các phần `optional` bị bỏ. */
   seal(request: SealRequest): Promise<readonly string[]>;
-  /** Nén thư mục gói thành `<downloadsDir>/<name>.tar.gz`; tên này chỉ xuất hiện khi file đã đủ. */
-  publish(packageDir: string, downloadsDir: string): Promise<PublishedPackage>;
+  /**
+   * Nén thư mục gói thành `<downloadsDir>/<name>.tar.gz`; tên này chỉ xuất hiện khi file đã đủ.
+   * `checkpoint` được gọi giữa các đoạn dài và ngay trước lúc đặt tên cuối; nó ném thì dừng, chưa có file nào mang tên đó.
+   */
+  publish(packageDir: string, downloadsDir: string, checkpoint: () => void): Promise<PublishedPackage>;
 }

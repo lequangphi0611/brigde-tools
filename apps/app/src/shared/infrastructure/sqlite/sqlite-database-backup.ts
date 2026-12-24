@@ -100,9 +100,14 @@ export class SqliteDatabaseBackup implements DatabaseBackup, DatabaseConsolidati
     let db: DatabaseSync | undefined;
     try {
       try {
-        db = new DatabaseSync(dbFile);
+        // Kiểm bằng kết nối chỉ đọc: kết nối ghi tự gộp WAL lúc đóng, kể cả khi DB hỏng.
+        db = new DatabaseSync(dbFile, { readOnly: true });
         db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
         if (!quickCheckOk(db)) throw new DatabaseBackupError("corrupt");
+        db.close();
+        db = undefined;
+        db = new DatabaseSync(dbFile);
+        db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
       } catch (e) {
         throw classified(e, "open_failed");
       }

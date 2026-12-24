@@ -88,6 +88,12 @@ interface Contents {
   readonly inventory: PackInventory;
 }
 
+/** Điều người dùng đã đồng ý: mật khẩu, và các phần (trừ log) mà danh sách nói là có trong gói. */
+interface Agreed {
+  readonly passphrase: string;
+  readonly parts: readonly string[];
+}
+
 /**
  * `bridge-tools.cmd pack` (183, ADR-0074): đóng gói app, dữ liệu, bí mật và log để chuyển sang máy khác, rồi tắt app trên máy này.
  * Dữ liệu trên máy này không bị đổi. Lỗi ở bất kỳ bước nào trước khi có file gói thì app chạy lại như cũ.
@@ -99,8 +105,7 @@ export class PackService {
     const lock = { current: null as DirLockHandle | null };
     try {
       const plan = await this.preflight(environment, installRoot, lock);
-      const passphrase = await this.askUser(plan);
-      await this.perform(plan, passphrase);
+      await this.perform(plan, await this.askUser(plan));
       return 0;
     } catch (e) {
       if (e instanceof Finish) return e.exitCode;
@@ -203,8 +208,9 @@ export class PackService {
   }
 
   /** Hai danh sách, xác nhận, rồi mật khẩu gõ hai lần (AC-2, AC-3). App vẫn chạy. */
-  private async askUser(plan: Plan): Promise<string> {
-    for (const line of packListing(this.contents(plan).inventory)) this.note(line);
+  private async askUser(plan: Plan): Promise<Agreed> {
+    const { inventory, parts } = this.contents(plan);
+    for (const line of packListing(inventory)) this.note(line);
     this.note("Khi bắt đầu, app trên máy này sẽ dừng; đóng gói xong thì app không tự chạy ở đây nữa. Dữ liệu trên máy này còn nguyên.");
     if (!(await this.deps.confirm.ask("Đóng gói để chuyển máy? (y/N) "))) {
       this.line("CANCEL");
@@ -217,7 +223,7 @@ export class PackService {
         this.line("WARN", "passphrase_too_short");
         continue;
       }
-      if ((await this.askPassphrase("Gõ lại mật khẩu gói: ")).normalize("NFC") === passphrase.normalize("NFC")) return passphrase;
+      if ((await this.askPassphrase("Gõ lại mật khẩu gói: ")).normalize("NFC") === passphrase.normalize("NFC")) return { passphrase, parts: parts.flatMap((part) => ("optional" in part && part.optional ? [] : [part.name])) };
       this.line("WARN", "passphrase_mismatch");
     }
   }
@@ -277,14 +283,18 @@ export class PackService {
     return { parts, inventory };
   }
 
-  private async perform(plan: Plan, passphrase: string): Promise<void> {
-    const { clock, builder, database, interrupts } = this.deps;
+  private async perform(plan: Plan, agreed: Agreed): Promise<void> {
+    const { clock, builder, database, interrupts, scheduler } = this.deps;
     const { installRoot, downloadsDir, dataDir, config, release } = plan;
     const hold = interrupts.hold();
     let dataLock: DirLockHandle | null = null;
     let step = "source";
-    const begin = (next: string): void => {
+    let wasRunning = plan.wasRunning;
+    const checkpoint = (): void => {
       if (hold.interrupted()) throw new StepFailure("interrupted");
+    };
+    const begin = (next: string): void => {
+      checkpoint();
       step = next;
       this.line("STEP", step);
     };
@@ -298,6 +308,8 @@ export class PackService {
         const packageDir = builder.copySource(installRoot, name, release.dir, plan.sourceFiles);
 
         begin("stop");
+        // App có thể vừa lên trong lúc người dùng gõ mật khẩu.
+        wasRunning ||= (await scheduler.query(config.taskName)).state === "running";
         if (!(await stopAndWait(this.switchDeps(), installRoot, config))) throw new StepFailure("stop_timeout");
         const got = await acquireWithRetry(this.deps, dataDir, "instance.lock");
         if (got === "busy") throw new StepFailure("data_dir_busy");
@@ -307,15 +319,17 @@ export class PackService {
         database.consolidate(this.platform.paths.dbFile(dataDir));
         const header = { name, createdAt, appVersion: release.id, commit: release.commit };
         // Gom lại sau khi app đã dừng: khoá chủ hay log có thể vừa được tạo.
-        const skipped = await builder.seal({ packageDir, header, passphrase, parts: this.contents(plan).parts });
+        const { parts } = this.contents(plan);
+        this.requireAgreed(agreed.parts, parts);
+        const skipped = await builder.seal({ packageDir, header, passphrase: agreed.passphrase, parts });
         for (const part of skipped) this.line("WARN", "log_skipped", `name=${part}`);
 
         begin("archive");
-        published = await builder.publish(packageDir, downloadsDir);
+        published = await builder.publish(packageDir, downloadsDir, checkpoint);
       } catch (e) {
         dataLock?.release();
         dataLock = null;
-        return await this.recover(plan, step, hold.interrupted() ? "interrupted" : errorCode(e));
+        return await this.recover(plan, wasRunning, step, hold.interrupted() ? "interrupted" : errorCode(e));
       }
 
       // Từ đây gói đã hoàn chỉnh: không gì ở dưới được làm hỏng kết quả.
@@ -327,6 +341,13 @@ export class PackService {
       dataLock?.release();
       hold.release();
     }
+  }
+
+  /** Thứ đã hứa là có mà giờ không đọc được (vd khoá chủ đang bị chương trình khác giữ): dừng, không giao một gói thiếu mà báo OK. */
+  private requireAgreed(agreed: readonly string[], parts: readonly PackPart[]): void {
+    const missing = agreed.filter((name) => !parts.some((part) => part.name === name));
+    for (const name of missing) this.line("WARN", "part_missing", `name=${name}`);
+    if (missing.length > 0) throw new StepFailure("contents_changed");
   }
 
   private switchDeps() {
@@ -343,10 +364,10 @@ export class PackService {
   }
 
   /** AC-5: xoá phần dở, đưa máy này về như trước khi chạy lệnh. */
-  private async recover(plan: Plan, step: string, reason: string): Promise<never> {
+  private async recover(plan: Plan, wasRunning: boolean, step: string, reason: string): Promise<never> {
     this.cleanUp(plan);
     let restart = "not_needed";
-    if (plan.wasRunning) {
+    if (wasRunning) {
       this.line("STEP", "restart");
       restart = (step === "source" && (await this.isUp(plan))) || (await rerunApp(this.switchDeps(), plan.config)) ? "ok" : "failed";
     }

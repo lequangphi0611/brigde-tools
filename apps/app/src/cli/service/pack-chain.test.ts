@@ -52,7 +52,7 @@ describe.skipIf(process.platform === "win32")("pack rồi restore trên thư m�
     const old = await makeOldMachine(mac.base, cleanups, mac.port);
     // Lúc sắp nén là lúc phần dở nhiều nhất: bị tắt ngang ở đây thì đĩa còn đúng những gì quét được.
     let leftOnDisk: string[] = ["chưa quét"];
-    const { exitCode, lines } = await old.pack((b) => withPublish(b, (dir, downloads) => ((leftOnDisk = leaks(path.dirname(dir))), b.publish(dir, downloads))));
+    const { exitCode, lines } = await old.pack((b) => withPublish(b, (dir, downloads, checkpoint) => ((leftOnDisk = leaks(path.dirname(dir))), b.publish(dir, downloads, checkpoint))));
     expect([exitCode, lines.filter((l) => /WARN|FAIL/.test(l))]).toEqual([0, []]);
     expect(old.scheduler.state).toBe("disabled");
     expect(leftOnDisk).toEqual([]);

@@ -48,6 +48,21 @@ function flush(file: string): void {
   }
 }
 
+const RENAME_TRIES = 10;
+const RENAME_WAIT_MS = 300;
+
+/** Trên Windows, phần mềm diệt virus có thể giữ file vừa tạo trong giây lát: chờ rồi thử lại thay vì bỏ cả gói. */
+async function renameWithRetry(from: string, to: string, rename: (from: string, to: string) => void = fs.renameSync): Promise<void> {
+  for (let left = RENAME_TRIES - 1; ; left--) {
+    try {
+      return rename(from, to);
+    } catch (e) {
+      if (left === 0 || !["EPERM", "EACCES", "EBUSY"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, RENAME_WAIT_MS));
+  }
+}
+
 /** Dựng gói chuyển máy trong `<installRoot>/pack-tmp` (183). */
 export class NodeMovePackageBuilder implements MovePackageBuilder {
   constructor(private readonly options: NodeMovePackageBuilderOptions) {}
@@ -68,7 +83,7 @@ export class NodeMovePackageBuilder implements MovePackageBuilder {
   }
 
   removeLeftovers(installRoot: string, downloadsDir: string): void {
-    fs.rmSync(path.join(installRoot, WORK_DIR), { recursive: true, force: true });
+    fs.rmSync(path.join(installRoot, WORK_DIR), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     let names: string[];
     try {
       names = fs.readdirSync(downloadsDir);
@@ -97,12 +112,13 @@ export class NodeMovePackageBuilder implements MovePackageBuilder {
     return parts.map(({ name }) => name).filter((name) => !manifest.parts.some((sealed) => sealed.name === name));
   }
 
-  async publish(packageDir: string, downloadsDir: string): Promise<PublishedPackage> {
+  async publish(packageDir: string, downloadsDir: string, checkpoint: () => void): Promise<PublishedPackage> {
     const workDir = path.dirname(packageDir);
     const name = path.basename(packageDir);
     // Chỉ đưa tên tương đối cho tar: đường dẫn có chữ ngoài ASCII (tên user) không chắc tới được tar.exe nguyên vẹn.
     const outcome = await (this.options.run ?? runProcess)(this.options.tar, ["-czf", `${name}${ARCHIVE_SUFFIX}`, name], { cwd: workDir, timeoutMs: TAR_TIMEOUT_MS });
     if (outcome.code !== 0) throw new BuildError(`tar_${outcome.failure ?? `exit_${outcome.code}`}`);
+    checkpoint();
 
     const archive = path.join(workDir, `${name}${ARCHIVE_SUFFIX}`);
     flush(archive);
@@ -111,7 +127,7 @@ export class NodeMovePackageBuilder implements MovePackageBuilder {
     const partial = path.join(downloadsDir, `${name}${PARTIAL_SUFFIX}`);
     fs.mkdirSync(downloadsDir, { recursive: true });
     try {
-      (this.options.rename ?? fs.renameSync)(archive, partial);
+      await renameWithRetry(archive, partial, this.options.rename);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
       // Downloads ở ổ khác: chép rồi kiểm lại, vì lệnh cho máy mới so với bản đã nằm ở Downloads.
@@ -120,7 +136,8 @@ export class NodeMovePackageBuilder implements MovePackageBuilder {
       if ((await sha256Of(partial)) !== sha256) throw new BuildError("copy_mismatch");
     }
     const file = path.join(downloadsDir, `${name}${ARCHIVE_SUFFIX}`);
-    fs.renameSync(partial, file);
+    checkpoint();
+    await renameWithRetry(partial, file, this.options.rename);
     return { file, size, sha256 };
   }
 }

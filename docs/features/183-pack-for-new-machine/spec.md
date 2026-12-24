@@ -91,7 +91,8 @@ Scenario: AC-5 Đóng gói lỗi thì máy cũ chạy tiếp
   When lệnh kết thúc
   Then app được chạy lại, tác vụ không bị tắt, in "[pack] FAIL step=<bước> reason=<mã> restart=<ok|failed>"
   And app vốn không chạy từ trước thì để nguyên như thế, in restart=not_needed
-  And bấm Ctrl+C sau khi đã nhập mật khẩu cũng đi đường này với reason=interrupted, không để app nằm im
+  And bấm Ctrl+C sau khi đã nhập mật khẩu, kể cả lúc đang nén, cũng đi đường này với reason=interrupted, không để app nằm im
+  And thứ đã ghi là có trong danh sách (vd khoá chủ) mà lúc niêm phong không đọc được thì dừng với reason=contents_changed, không giao gói thiếu
   And không có file gói mang tên hoàn chỉnh
   And một file log không đọc được chỉ là WARN log_skipped, không làm hỏng việc đóng gói
 
@@ -155,7 +156,7 @@ Hai lớp, cả hai phải qua: thuộc danh sách cho phép ở mục Quyết �
 | `CANCEL` | 0 khi trả lời khác `y`; 2 khi bấm Ctrl+C lúc nhập mật khẩu |
 | `FAIL unsupported_platform`, `run_from_install`, `not_installed`, `current_invalid`, `release_incomplete`, `deploy_in_progress`, `downloads_not_found`, `config_missing`, `config_invalid field=<f>`, `db_missing`, `db_corrupt`, `db_newer_than_release`, `running_outside_task`, `port_in_use`, `no_terminal` | 2 |
 | `FAIL step=<source\|stop\|seal\|archive> reason=<mã> restart=<ok\|failed\|not_needed>` | 1 |
-| `WARN log_skipped name=<file>`, `task_not_disabled`, `leftover` | – |
+| `WARN passphrase_too_short`, `passphrase_mismatch`, `part_missing name=<phần>`, `log_skipped name=<phần>`, `task_not_disabled`, `leftover` | – |
 | `OK release=<id> size=<MB>`, rồi `file=<đường dẫn>` và lệnh cho máy mới | 0 |
 
 Mật khẩu không có trong dòng nào. Dòng `FAIL` không chứa đường dẫn.

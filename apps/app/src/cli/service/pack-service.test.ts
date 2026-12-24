@@ -52,7 +52,7 @@ function setup(options: { service?: Partial<ServiceConfig>; config?: string | nu
     removeLeftovers: (root, downloads) => (expect([root, downloads]).toEqual([ROOT, DOWNLOADS]), op("clean")),
     copySource: (root, name) => (op("copy"), `${root}\\pack-tmp\\${name}`),
     seal: async (request) => (sealed.push(request), op("seal"), state.skipped),
-    publish: async (dir, downloads) => (op("publish"), { file: `${downloads}\\${w.basename(dir)}.tar.gz`, size: 3 * 1024 * 1024, sha256: SHA }),
+    publish: async (dir, downloads, checkpoint) => (op("publish"), checkpoint(), op("named"), { file: `${downloads}\\${w.basename(dir)}.tar.gz`, size: 3 * 1024 * 1024, sha256: SHA }),
   };
   f.confirm.answers = [true];
   const service = new PackService({
@@ -83,6 +83,7 @@ describe("pack: đường thành công (183, AC-1, AC-2, AC-4)", () => {
       `db.consolidate:${DATA}\\app.db`,
       "pack.seal",
       "pack.publish",
+      "pack.named",
       "task.disable:Bridge Tools",
       "pack.clean",
       `lock.release:${DATA}\\instance.lock`,
@@ -328,9 +329,39 @@ describe("pack: lỗi giữa chừng (183, AC-5)", () => {
     expect(t.scheduler.state).toBe("running");
   });
 
-  it("Ctrl+C sau khi file gói đã xong thì không bỏ gói", async () => {
+  it("Ctrl+C lúc đang nén mà tar vẫn chạy xong (tar.exe không nhận Ctrl+C): vẫn dừng, app chạy lại", async () => {
     const t = setup();
     t.state.before = { publish: () => (t.state.interrupted = true) };
+    expect(await t.run()).toBe(1);
+    expect(failed(t)).toBe("[pack] FAIL step=archive reason=interrupted restart=ok");
+    expect(t.log).not.toContain("pack.named");
+    expect(t.scheduler.state).toBe("running");
+  });
+
+  it.each([
+    ["khoá chủ", "ai-master.key", (t: ReturnType<typeof setup>) => void (t.state.key = { ok: false, reason: "invalid" })],
+    ["cấu hình Claude CLI", "claude-cli.json", (t: ReturnType<typeof setup>) => void t.files.files.delete(`${RELEASE}\\config\\claude-cli.local.json`)],
+  ])("%s đã hứa là có mà lúc niêm phong không đọc được: dừng, không giao gói thiếu", async (_name, part, vanish) => {
+    const t = setup();
+    t.state.before = { copy: () => vanish(t) };
+    expect(await t.run()).toBe(1);
+    expect(t.status()).toContain(`[pack] WARN part_missing name=${part}`);
+    expect(failed(t)).toBe("[pack] FAIL step=seal reason=contents_changed restart=ok");
+    expect(t.sealed).toEqual([]);
+  });
+
+  it("app vừa lên trong lúc gõ mật khẩu: lỗi thì vẫn được chạy lại", async () => {
+    const t = setup({ running: false });
+    t.state.before = { copy: () => void ((t.scheduler.state = "running"), t.probe.set("app")) };
+    t.state.fail = "seal";
+    expect(await t.run()).toBe(1);
+    expect(failed(t)).toBe("[pack] FAIL step=seal reason=ENOSPC restart=ok");
+    expect(t.scheduler.state).toBe("running");
+  });
+
+  it("Ctrl+C sau khi file gói đã có tên cuối thì không bỏ gói", async () => {
+    const t = setup();
+    t.state.before = { named: () => (t.state.interrupted = true) };
     expect(await t.run()).toBe(0);
     expect(t.scheduler.state).toBe("disabled");
   });

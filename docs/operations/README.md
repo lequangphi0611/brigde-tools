@@ -214,7 +214,7 @@ Virtual key LiteLLM của app, model của key và base URL https của LiteLLM 
 
 - **Khoá chủ** nằm ở `<dataDir>\secrets\ai-master.key` (Windows: `%LOCALAPPDATA%\gh-issue-translator\secrets\ai-master.key`), **ngoài `app.db` và `backups\`**. Tạo lười ở lần lưu key/base URL đầu tiên; không bao giờ bị ghi đè. Deploy, rollback, gỡ cài đặt không đụng tới thư mục này.
 - **Khoá chủ dùng cho mọi bí mật của app** (087, ADR-0043): tên file có chữ `ai` vì lịch sử, nhưng đây là khoá chủ chung của app: key và base URL AI, và Jira PAT của từng người ở worklog-assistant (089, ngữ cảnh niêm phong `jira`/`pat`/`user:<id>`). Mất, hỏng hay thay file này thì **mọi** bí mật cùng chuyển "cần nhập lại": admin nhập lại key AI và base URL của app, **mọi người** đã lưu key AI cá nhân dán lại key ở trang Key AI (073; model và kiểu header giữ nguyên), **mọi người** dùng Worklog Assistant dán lại token Jira (liên kết định danh Jira giữ nguyên). Bản sao lưu riêng file khoá vì thế giữ quyền mở cả PAT của đồng nghiệp: cất như mật khẩu. Deploy/rollback qua 087 không đổi tên, vị trí, nội dung file (bảng kiểm `docs/spikes/diagnose.md` mục "Kiểm kho bí mật dùng chung (087)").
-- **Sao lưu khoá chủ riêng.** Bản sao lưu `backups\app-*.db` không có khoá chủ. Khôi phục DB trên cùng máy (cùng file khoá) vẫn mở được key; mất file khoá hoặc chuyển sang máy khác thì key và base URL hiện "cần nhập lại" (app vẫn chạy bình thường, `[ai-secrets] STATE … needs_reentry`). Muốn giữ được, chép riêng file `ai-master.key` vào nơi an toàn.
+- **Sao lưu khoá chủ riêng.** Bản sao lưu `backups\app-*.db` không có khoá chủ. Khôi phục DB trên cùng máy (cùng file khoá) vẫn mở được key; mất file khoá, hoặc tự chép DB sang máy khác mà không có file khoá, thì key và base URL hiện "cần nhập lại" (app vẫn chạy bình thường, `[ai-secrets] STATE … needs_reentry`). Muốn giữ được, chép riêng file `ai-master.key` vào nơi an toàn. Chuyển máy bằng lệnh `pack` thì khoá chủ đi cùng gói (mục "Chuyển sang máy khác").
 - **Không gửi kèm thư mục `secrets\`** khi chia sẻ `dataDir` hoặc log để nhờ hỗ trợ.
 - **Mất hoặc hỏng khoá chủ:** admin nhập lại key và base URL qua API. File khoá sai định dạng được dời sang `ai-master.key.invalid-<YYYYMMDDTHHmmssZ>` (không xoá); khôi phục file khoá đúng từ bản sao riêng có hiệu lực ngay, không cần khởi động lại.
 - **Giới hạn (không hứa quá):** server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chạy app (admin máy, process cùng user Windows) về kỹ thuật vẫn lấy được key. "Không lộ" nghĩa là không qua UI/API, `app.db`, bản sao lưu, log. Mã hoá khi lưu không bảo vệ lúc truyền qua HTTP trong LAN (rủi ro HTTP đã chấp nhận).
@@ -563,7 +563,7 @@ Một lệnh ở máy Windows gom app, dữ liệu, bí mật và log thành m�
 4. Lệnh in `[pack] OK`, chỗ để file (`bridge-tools-move-<giờ>.tar.gz` trong Downloads) và **một dòng lệnh cho máy Mac**.
 5. Chép file sang `~/Downloads` của Mac bằng USB hoặc thư mục mạng. **Dòng lệnh và mật khẩu mang bằng đường khác** (vd tin nhắn cho chính mình): dòng lệnh có mã kiểm của file, để chung một chỗ thì ai sửa được file cũng sửa được mã.
 6. Trên Mac: làm tiếp mục "Chuyển từ máy khác sang" của `docs/operations/macos.md`.
-7. **Dọn**, khi Mac đã chạy ổn vài ngày: xoá file gói ở cả hai máy và trên USB, rồi `bridge-tools.cmd uninstall` ở máy Windows. Ai có gói và mật khẩu thì đọc được mọi key và token.
+7. **Dọn**, khi Mac đã chạy ổn vài ngày: xoá file gói ở cả hai máy và trên USB (ai có gói và mật khẩu thì đọc được mọi key và token), rồi `bridge-tools.cmd uninstall` ở máy Windows. **`uninstall` giữ lại dữ liệu**: `%LOCALAPPDATA%\gh-issue-translator` còn nguyên DB, khoá và các bản sao lưu, thư mục cài còn cấu hình Claude CLI có thể kèm token. Trả máy hay giao cho người khác thì xoá tay cả hai thư mục. Xoá rồi thì không quay về Windows được nữa.
 
 | Có trong gói | Dạng |
 |---|---|
@@ -576,17 +576,17 @@ Một lệnh ở máy Windows gom app, dữ liệu, bí mật và log thành m�
 | Không có trong gói | Việc phải làm |
 |---|---|
 | Đăng nhập `gh`, đăng nhập Claude CLI | Đăng nhập trên máy mới |
-| Biến CA/proxy (`NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`…) và file CA | Đặt trên máy mới trước khi chạy lệnh; lệnh `pack` nêu tên các biến đang đặt |
+| Biến CA/proxy (`NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`…) và file CA | Đặt trên máy mới trước khi chạy lệnh; lệnh `pack` nêu tên các biến đang đặt. Máy cũ dùng `NODE_OPTIONS=--use-system-ca` thì lệnh không nêu: trên Mac đặt `NODE_USE_SYSTEM_CA=1` |
 | `backups`, các bản cài cũ | Còn trên máy cũ; muốn giữ thì chép riêng |
 
-**Quay về Windows:** tắt app trên Mac trước (`~/bridge-tools/bridge-tools stop`), rồi trên Windows:
+**Quay về Windows:** gỡ app trên Mac trước: `~/bridge-tools/bridge-tools uninstall` (dữ liệu trên Mac được giữ). Chỉ `stop` thì chưa đủ: app Mac tự chạy lại ở lần đăng nhập sau. Rồi trên Windows:
 
 ```powershell
 Enable-ScheduledTask -TaskName 'Bridge Tools'
 C:\tools\bridge-tools\bridge-tools.cmd start
 ```
 
-App chạy với dữ liệu lúc đóng gói. **Thứ đã ghi trên Mac không theo về**, và đừng để hai máy cùng chạy: cả hai sẽ cùng quét, cùng dịch, và dữ liệu tách làm hai.
+App chạy với dữ liệu lúc đóng gói. **Thứ đã ghi trên Mac không theo về**, và đừng để hai máy cùng chạy: cả hai sẽ cùng quét, cùng dịch, và dữ liệu tách làm hai. Muốn sang Mac lần nữa thì đóng gói lại; trên Mac đổi tên thư mục dữ liệu cũ trước, lệnh khôi phục sẽ nhắc.
 
 **Đóng gói lại** (quên mật khẩu, mất file): chạy lại `pack`, không phải bật lại tác vụ.
 
@@ -603,6 +603,10 @@ Bấm Ctrl+C lúc đang đóng gói thì lệnh dừng ở bước gần nhất 
 | `FAIL no_terminal` | Không gõ được mật khẩu ở cửa sổ này | Chạy trong PowerShell hoặc Windows Terminal |
 | `FAIL step=<bước> reason=<mã> restart=ok` | Hỏng giữa chừng; app đã chạy lại, không có file gói nào | `ENOSPC`, `tar_exit_1`: dọn ổ đĩa (cần trống khoảng ba lần cỡ `app.db`). `corrupt`: DB hỏng. `data_dir_busy`: tắt `pnpm start` đang chạy ở cửa sổ khác. Rồi chạy lại |
 | `… restart=failed` | App chưa chạy lại được | Xem file ở dòng `log=`, chạy `bridge-tools.cmd start` |
+| `… reason=contents_changed`, kèm `WARN part_missing name=<phần>` | Thứ đã có trong danh sách mà lúc đóng gói lại không đọc được (`ai-master.key` là khoá mở key và token) | Thường do chương trình khác đang giữ file: đợi một lát rồi chạy lại |
+| `… reason=stop_timeout` | App không dừng trong 15 giây | `bridge-tools.cmd stop`, rồi chạy lại `pack` |
+| `… reason=interrupted` | Bạn đã bấm Ctrl+C | Chạy lại khi muốn |
+| `FAIL downloads_not_found` | Windows không cho biết thư mục Downloads | Mở Downloads trong File Explorer, xem mục Location trong Properties có trỏ tới thư mục có thật không |
 | `WARN log_skipped name=<file>` | Một file log không đọc được | Gói vẫn dùng được, chỉ thiếu file log đó |
 | `WARN task_not_disabled` | Gói dùng được, nhưng app sẽ tự chạy lại khi đăng nhập Windows | Chạy lệnh `Disable-ScheduledTask` được in ra |
 | `WARN leftover` | Chưa xoá được phần dở (đã mã hoá) | Lần `pack` sau xoá, hoặc xoá tay thư mục `pack-tmp` trong thư mục cài |

@@ -20,7 +20,7 @@ export const PACK_REQUIRED_FILES: readonly string[] = [
 
 const EXCLUDED_NAMES = new Set(["node_modules", "dist", "logs", "coverage", "test-results", "playwright-report"]);
 /** Tên có thể mang bí mật hoặc dữ liệu: `x.local.json`, log, DB, khoá. */
-const EXCLUDED_FILE = /\.local(?:\.|$)|\.(?:log|key|pem|pfx|p12|db)(?:$|[.-])/;
+const EXCLUDED_FILE = /\.local(?:\.|$)|\.(?:log|key|pem|pfx|p12|db3?|sqlite3?)(?:$|[.-])/;
 
 const segmentsOf = (relativePath: string): string[] => relativePath.toLowerCase().split(/[\\/]+/).filter((s) => s !== "");
 

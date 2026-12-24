@@ -33,7 +33,7 @@ export function packListing(i: PackInventory): string[] {
   const masterKey = {
     included: "có",
     absent: ABSENT,
-    invalid: "KHÔNG mang theo vì file khoá trên máy này hỏng; key AI và token Jira phải nhập lại trên máy mới",
+    invalid: "KHÔNG mang theo vì file khoá trên máy này hỏng hoặc không đọc được; key AI và token Jira phải nhập lại trên máy mới",
   }[i.masterKey];
   const settings = { included: "có", missing: "KHÔNG mang theo vì không thấy file mà cấu hình trỏ tới", none: ABSENT }[i.claudeSettings];
   return [

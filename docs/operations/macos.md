@@ -63,6 +63,8 @@ Tạo gói ở máy Windows: mục "Chuyển sang máy khác" của `docs/operat
    Lệnh kiểm file trước khi giải nén. In `FAILED` thì dừng, đừng chạy phần sau: file đã hỏng hoặc bị đổi. **Lấy lệnh này bằng đường khác với file gói** (vd tin nhắn cho chính mình), vì mã trong gói chạy trước khi nhập mật khẩu.
 4. Nhập mật khẩu gói. Chữ không hiện khi gõ.
 5. Xong khi thấy `[restore] OK` và địa chỉ mở app. Đọc các dòng `WARN` và "việc còn lại" ở dưới.
+6. **Thử trước khi dọn máy cũ**, vì `OK` chỉ nói app đã lên: đăng nhập, xem `/status` (`gh` và cách gọi model đều OK), gọi AI một lần, mở worklog Jira. Lỗi mạng, CA, proxy hay quyền Local Network lộ ra ở đây.
+7. Đang mở LAN thì báo địa chỉ mới cho mọi người. Rồi làm mục "Mac làm server: sau khi mất điện".
 
 **Hỏng giữa chừng** (mất mạng, đóng Terminal, build lỗi): chạy lại `sh ~/<tên gói>/setup-mac.sh`. Dữ liệu đã nhận thì được giữ, không phải nhập lại mật khẩu.
 
