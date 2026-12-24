@@ -26,7 +26,7 @@
 | 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | ✅ (user merge 2026-12-23) | 487dee5 |
 | 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
-| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ (cần user: merge PR #48, dùng thật vài ngày) | |
+| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | đang làm | |
 | 3f | 160 dây nối | /feature | chờ (bỏ nếu bản thử cho thấy rối) | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -53,7 +53,8 @@ Không hẹn, chờ user gọi.
 - 157: hai luật "chưa tick được" và "tầng trên mở lại" chuyển từ 158 sang 157. Khoá 49 e2e; sửa rồi khoá lại hai chỗ: AC-3 thêm sticky đệm (lỗi kỹ thuật), AC-5 thứ tự việc đã xong (user đồng ý 2026-12-24).
 - 157: migration **0046**; `git fetch` rồi kiểm lại số ngay trước merge.
 - 158 làm ngay sau 157 (bảng phình khi sticky con đã xong còn nằm lại); đọc mục "158, đọc trước khi viết spec" trong spec 157.
-- 157 và 158 phát hành cùng một PR: **#48** (user nhờ tạo 2026-12-24, để dùng thật trước khi làm 159). Trước merge: kiểm số migration 0046, "Có gì mới" đã gom đợt `2026-12-24-todo-child-sticky` (phát hành, user chọn 2026-12-24). Dùng thật mà không chia tầng việc nào thì xem lại 159, 160.
+- PR **#48** (157, 158) đã merge 2026-12-24, migration 0046. 159 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
+- 159: user đã dùng thật và chốt làm (2026-12-24): "cần cho user tự sắp xếp". Orchestrator hiểu là tự đặt vị trí sticky; kéo việc giữa các sticky vẫn hoãn theo lộ trình.
 - 158: xem lại sticky đã ẩn phải bỏ tick việc gốc, từng tầng một; dùng thử thấy vướng nhất. Chờ user chọn: để tới K2 (orchestrator khuyên) hay thêm story "xem mà không bỏ tick".
 - 158, từ dùng thử, chờ user chọn có làm không: xoá việc gốc có việc con đã xong thì khay nói thêm; ⋯ tự đóng khi bấm ra ngoài (có từ 146).
 - 158: khoá 60 e2e và 8 chỗ sửa của 157 (user duyệt 2026-12-24); không sửa e2e nào sau khi khoá.
