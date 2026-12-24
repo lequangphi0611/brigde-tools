@@ -48,7 +48,7 @@
 | Xác nhận gateway | `GatewayConfirmation`, `readConfirmedGateway` | Dấu vân, thời điểm, người xác nhận; giá trị hỏng đọc như chưa xác nhận |
 | Trạng thái gateway | `gatewayStatusOf` | `no_gateway` / `not_confirmed` / `changed` / `confirmed`, cùng luật `gatewayLockVerdict` |
 
-Lưu: bảng `catchup_workspace` (migration 0047); `SettingStore` `catchup.slackDomain`, `catchup.gatewayConfirmation`.
+Lưu: bảng `catchup_workspace` (migration 0048); `SettingStore` `catchup.slackDomain`, `catchup.gatewayConfirmation`.
 
 ## Model (174, kết nối Slack)
 | Khái niệm | Code | Ghi chú |
@@ -58,7 +58,7 @@ Lưu: bảng `catchup_workspace` (migration 0047); `SettingStore` `catchup.slack
 | Lỗi gọi Slack | `slackCallRefusal` | Chỉ mã nói về chính token mới là `token_rejected`; mã khác không kết luận token hỏng |
 | Trạng thái | `slackConnectionStateOf`, `rejectionOf` | Không mở được niêm phong thắng mọi lý do khác |
 
-Lưu: bảng `catchup_connection` (migration 0048). Bất biến: không kết nối nào thuộc workspace ngoài danh sách (178: gỡ workspace xoá mọi kết nối ở đó trong cùng transaction); mọi kết nối dưới một domain tổ chức có cùng `enterprise_id` lúc lưu.
+Lưu: bảng `catchup_connection` (migration 0049). Bất biến: không kết nối nào thuộc workspace ngoài danh sách (178: gỡ workspace xoá mọi kết nối ở đó trong cùng transaction); mọi kết nối dưới một domain tổ chức có cùng `enterprise_id` lúc lưu.
 
 ## Model (175, chọn nguồn của memo)
 | Khái niệm | Code | Ghi chú |
@@ -73,7 +73,7 @@ Lưu: bảng `catchup_connection` (migration 0048). Bất biến: không kết n
 | Đọc channel ra sao | `ChannelReadStatus` | Khác `ok` thì channel không có trong memo |
 | Chỗ của tin | `MessageRef`, `messageRefs` | Mã tin, `ts`, `threadTs` của tin được dẫn; phần duy nhất của bản ghi channel được lưu |
 
-Lưu: `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 0049). Bất biến: cả app tối đa một memo `running`; không cột nào có chữ hay người viết của tin gốc; tên và host workspace chụp lúc tạo.
+Lưu: `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 0050). Bất biến: cả app tối đa một memo `running`; không cột nào có chữ hay người viết của tin gốc; tên và host workspace chụp lúc tạo.
 
 ## Model (177, đọc memo)
 | Khái niệm | Code | Ghi chú |

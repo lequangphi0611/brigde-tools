@@ -2,6 +2,7 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { deletionDecision } from "../domain/deletion.ts";
 import { isTopic, stickyLimitReached, stickyNameTaken } from "../domain/sticky.ts";
+import { assignMissingSpots } from "./assign-missing-spots.ts";
 import { reopenAbove } from "./reopen-above.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
@@ -37,6 +38,7 @@ export class SetStickyDeleted {
       }
       repository.setStickyDeletedAt(userId, stickyId, next.deletedAt);
       if (!deleted && !isTopic(sticky) && repository.countOpenTasks(userId, stickyId) > 0) reopenAbove(repository, userId, stickyId);
+      if (!deleted) assignMissingSpots(repository, userId);
       return { ok: true };
     });
   }

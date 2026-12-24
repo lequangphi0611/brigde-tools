@@ -1,7 +1,7 @@
 -- 174 (tool Slack Catchup, context Catchup): kết nối Slack, mỗi người mỗi workspace một token.
 -- Token chỉ lưu dạng niêm phong `v1:<keyId>:<iv>:<ct>:<tag>` (kernel SecretCipher, AAD `bt-slack:v1:user_token:user:<id>:workspace:<id>`)
 -- và dạng che. `team_id`, `slack_user_id`, `enterprise_id` theo `auth.test` lúc lưu; không ra trình duyệt hay log.
--- Xoá là xoá hẳn hàng. Không khoá ngoại (như 0020, 0047): application chặn xoá workspace còn kết nối, và id workspace không cấp lại.
+-- Xoá là xoá hẳn hàng. Không khoá ngoại (như 0020, 0048): application chặn xoá workspace còn kết nối, và id workspace không cấp lại.
 CREATE TABLE catchup_connection (
   user_id INTEGER NOT NULL CHECK (user_id > 0),
   workspace_id INTEGER NOT NULL CHECK (workspace_id > 0),

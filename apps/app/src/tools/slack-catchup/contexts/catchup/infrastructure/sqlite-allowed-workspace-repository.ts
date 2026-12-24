@@ -5,7 +5,7 @@ import type { SlackAllowedDomain } from "../domain/slack-workspace.ts";
 
 type Row = { id: number; name: string; host: string; added_at: string };
 
-/** Bảng `catchup_workspace` (migration 0047). `host` đã qua domain lúc ghi. */
+/** Bảng `catchup_workspace` (migration 0048). `host` đã qua domain lúc ghi. */
 export class SqliteAllowedWorkspaceRepository implements AllowedWorkspaceRepository {
   constructor(private readonly db: Database) {}
 

@@ -113,6 +113,8 @@ import { PlaceTask } from "./tools/todo/contexts/task-board/application/place-ta
 import { SetTaskDeleted } from "./tools/todo/contexts/task-board/application/set-task-deleted.ts";
 import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.ts";
 import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
+import { MoveSticky } from "./tools/todo/contexts/task-board/application/move-sticky.ts";
+import { SetBoardLayout } from "./tools/todo/contexts/task-board/application/set-board-layout.ts";
 import { OpenChildSticky } from "./tools/todo/contexts/task-board/application/open-child-sticky.ts";
 import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
 import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
@@ -823,6 +825,8 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     chooseForToday: new ChooseForToday(deps),
     placeTodayItem: new PlaceTodayItem(deps),
     openChildSticky: new OpenChildSticky(deps),
+    moveSticky: new MoveSticky(deps),
+    setBoardLayout: new SetBoardLayout(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };

@@ -1539,15 +1539,41 @@ describe("157 migration 0046 todo-child-sticky", () => {
   });
 });
 
-describe("173 migration 0047 catchup-workspace", () => {
+describe("159 migration 0047 todo-free-board", () => {
   const all = loadMigrations();
   const upTo = (n: number) => all.filter((m) => m.number <= n);
 
-  it("DB ở 0046: thêm bảng rỗng, id không cấp lại, host duy nhất, không khoá ngoại", () => {
-    expect(all.find((m) => m.number === 47)?.name).toBe("0047-catchup-workspace");
+  it("AC-11: DB ở 0046 có sticky (cả sticky con, sticky đã xoá): hàng và thứ tự không đổi, chưa có toạ độ, bảng nào cũng là lưới", () => {
+    expect(all.find((m) => m.number === 47)?.name).toBe("0047-todo-free-board");
     const db = openDatabase(":memory:");
     runMigrations(db, upTo(46));
+    db.raw.exec(
+      "INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position, parent_task_id, deleted_at) VALUES (1, 'Một', 2, 'a', 't0', 2, NULL, NULL), (2, 'Của An', 3, 'a', 't0', 1, NULL, 't9'), (1, '', 0, 'c', 't0', 1, 1, NULL)",
+    );
+    db.raw.exec("INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at, position) VALUES (1, 1, 'A', 'k1', 't1', 1)");
+    const rows = (table: string) => db.raw.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Array<Record<string, unknown>>;
+    const before = { sticky: rows("todo_sticky"), task: rows("todo_task") };
+
     expect(runMigrations(db, upTo(47))).toEqual([47]);
+
+    expect({ sticky: rows("todo_sticky"), task: rows("todo_task") }).toEqual({ ...before, sticky: before.sticky.map((row) => ({ ...row, x: null, y: null })) });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM todo_board").get()).toEqual({ n: 0 });
+    const columns = db.raw.prepare("PRAGMA table_info(todo_board)").all() as Array<{ name: string; pk: number }>;
+    expect(columns.map((c) => [c.name, c.pk])).toEqual([["user_id", 1], ["layout", 0]]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(todo_board)").all()).toEqual([]);
+    db.close();
+  });
+});
+
+describe("173 migration 0048 catchup-workspace", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("DB ở 0047: thêm bảng rỗng, id không cấp lại, host duy nhất, không khoá ngoại", () => {
+    expect(all.find((m) => m.number === 48)?.name).toBe("0048-catchup-workspace");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(47));
+    expect(runMigrations(db, upTo(48))).toEqual([48]);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM catchup_workspace").get()).toEqual({ n: 0 });
     const columns = db.raw.prepare("PRAGMA table_info(catchup_workspace)").all() as Array<{ name: string }>;
     expect(columns.map((c) => c.name)).toEqual(["id", "name", "host", "added_at", "added_by"]);
@@ -1562,16 +1588,16 @@ describe("173 migration 0047 catchup-workspace", () => {
   });
 });
 
-describe("174 migration 0048 catchup-connection", () => {
+describe("174 migration 0049 catchup-connection", () => {
   const all = loadMigrations();
   const upTo = (n: number) => all.filter((m) => m.number <= n);
 
-  it("DB ở 0047: thêm bảng rỗng, mỗi người mỗi workspace một hàng, lý do trong danh sách, không khoá ngoại, giữ workspace đã có", () => {
-    expect(all.find((m) => m.number === 48)?.name).toBe("0048-catchup-connection");
+  it("DB ở 0048: thêm bảng rỗng, mỗi người mỗi workspace một hàng, lý do trong danh sách, không khoá ngoại, giữ workspace đã có", () => {
+    expect(all.find((m) => m.number === 49)?.name).toBe("0049-catchup-connection");
     const db = openDatabase(":memory:");
-    runMigrations(db, upTo(47));
+    runMigrations(db, upTo(48));
     db.raw.exec("INSERT INTO catchup_workspace (name, host, added_at, added_by) VALUES ('A', 'a.slack.com', 't0', 1)");
-    expect(runMigrations(db, upTo(48))).toEqual([48]);
+    expect(runMigrations(db, upTo(49))).toEqual([49]);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM catchup_workspace").get()).toEqual({ n: 1 });
     const columns = db.raw.prepare("PRAGMA table_info(catchup_connection)").all() as Array<{ name: string }>;
     expect(columns.map((c) => c.name)).toEqual(["user_id", "workspace_id", "sealed_token", "token_hint", "team_id", "slack_user_id", "enterprise_id", "rejected_reason", "saved_at", "checked_at"]);

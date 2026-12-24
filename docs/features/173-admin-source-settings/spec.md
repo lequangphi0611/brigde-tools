@@ -124,7 +124,7 @@ Cho 176b: `readConfirmedGateway(settings)` là `confirmedGateway` của `buildRe
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Tool chỉ admin (`ADMIN_ONLY_TOOLS`), Workspace được phép (`AllowedWorkspace`), Xác nhận gateway (`GatewayConfirmation`), Trạng thái gateway (`GatewayStatus`).
 - Context `catchup`: domain `allowed-workspace.ts`, `gateway-confirmation.ts`; application `source-settings.ts`, `catchup-line.ts`, port `allowed-workspace-repository.port.ts`, `current-ai-gateway.port.ts`; infrastructure `sqlite-allowed-workspace-repository.ts`; HTTP `tools/slack-catchup/http/slack-catchup-api.ts`.
-- Bảng `catchup_workspace` (migration 0047). Khoá `SettingStore`: `catchup.slackDomain`, `catchup.gatewayConfirmation`. Không event.
+- Bảng `catchup_workspace` (migration 0048). Khoá `SettingStore`: `catchup.slackDomain`, `catchup.gatewayConfirmation`. Không event.
 - ADR: bổ sung ADR-0070 (domain và danh sách workspace) và ADR-0071 (admin xác nhận). Cả hai Accepted 2026-12-24 (user duyệt sau 173b).
 
 ## Kỹ thuật của Claude API/SDK cho luồng tạo memo
@@ -180,7 +180,7 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 
 ## Kế hoạch implement
 1. Domain: `allowed-workspace.ts`, `gateway-confirmation.ts` (+ test).
-2. Migration 0047, port và repository SQLite (+ test).
+2. Migration 0048, port và repository SQLite (+ test).
 3. Application `source-settings.ts`, `catchup-line.ts` (+ test).
 4. HTTP, danh mục tool, composition root, `server/app.ts` (+ test phân quyền, bảng route, L19).
 5. Docs: hướng dẫn tool, context, thuật ngữ, ADR, lộ trình, vận hành.

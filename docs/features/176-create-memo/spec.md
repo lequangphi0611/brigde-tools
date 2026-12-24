@@ -143,7 +143,7 @@ Cho 178b (đã làm, spec 178): gỡ workspace phải dừng memo đang chạy c
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Lần tạo memo (`MemoRuns`, `MemoStatus`), Lần gọi AI của memo (`MemoAiCalls`, `MemoAiCallStat`), Chỗ của tin (`MessageRef`), Channel chung với tổ chức khác (`channel_external`).
 - Context `catchup`: domain `memo-run.ts`; application `memo-runs.ts`, `create-memo.ts`, `memo-ai-calls.ts`, port `memo-repository.port.ts`, `memo-ai-source.port.ts`; infrastructure `sqlite-memo-repository.ts`; HTTP `http/catchup-memos-api.ts`.
-- Bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 0049). Không event.
+- Bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 0050). Không event.
 - `packages/ai-core`: `AiCallFailure.retryAfterSec`, `AiUsage.inputTokens` (chỉ `anthropic-api`). Provider vẫn không tự gọi lại; dịch và worklog không đổi hành vi.
 - ADR mới: ADR-0073 (chạy nền trong process). Bổ sung ADR-0071, ADR-0072.
 
@@ -187,7 +187,7 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 ## Kế hoạch implement
 1. `packages/ai-core`: số giây chờ, số token vào.
 2. Domain `memo-run.ts`, `memo-selection.ts`; application `memo-ai-calls.ts`, tóm song song (+ test).
-3. Migration 0049, kho memo (+ test).
+3. Migration 0050, kho memo (+ test).
 4. `create-memo.ts`, `memo-runs.ts` (+ test).
 5. HTTP, composition root, vòng đời app, dữ liệu giả (+ test route, phân quyền, kiến trúc).
 6. `slack-memo-trial` dùng `MemoAiCalls`.

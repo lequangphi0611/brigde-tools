@@ -5,11 +5,11 @@ import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, previousTit
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
 const task = (id: number, doneAt: string | null = null, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
-const sticky = (id: number, name: string, tasks: TaskDto[]): StickyDto => ({ id, name, color: id, parent: null, position: id, doneCount: 0, tasks });
+const sticky = (id: number, name: string, tasks: TaskDto[]): StickyDto => ({ id, name, color: id, parent: null, position: id, spot: null, doneCount: 0, tasks });
 const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
 const boardOf = (today: Partial<TodayDto>, ...done: number[]): BoardDto => {
   const t = (id: number, stickyId = 1) => task(id, done.includes(id) ? DONE_AT : null, stickyId);
-  return { stickies: [sticky(1, "Chung", [t(1), t(2), t(3), t(4), t(5)]), sticky(2, "Dự án", [t(6, 2)])], today: { day: DAY, items: [], previous: null, ...today } };
+  return { stickies: [sticky(1, "Chung", [t(1), t(2), t(3), t(4), t(5)]), sticky(2, "Dự án", [t(6, 2)])], layout: "grid", today: { day: DAY, items: [], previous: null, ...today } };
 };
 const view = (board: BoardDto, intents: ReadonlyMap<number, boolean> = new Map()) => todayView(board, intents);
 const shape = (board: BoardDto, intents?: ReadonlyMap<number, boolean>) => view(board, intents).items.map((i) => [i.taskId, i.rank]);
@@ -147,7 +147,7 @@ describe("lệnh Hôm nay áp lên bảng (147 AC-9, AC-12)", () => {
 describe("việc gốc trong dải (157 AC-12)", () => {
   it("việc con mang tên việc gốc và màu sticky chủ đề; việc gốc biết còn mấy việc con", () => {
     const board = boardOf({ items: refs(11, 1) });
-    const child: StickyDto = { id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 9, doneCount: 1, tasks: [task(11, null, 9)] };
+    const child: StickyDto = { id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 9, spot: null, doneCount: 1, tasks: [task(11, null, 9)] };
     expect(view({ ...board, stickies: [...board.stickies, child] }).items.map((i) => [i.stickyName, i.color, i.openChildren])).toEqual([
       ["t1", 1, 0],
       ["Chung", 1, 1],

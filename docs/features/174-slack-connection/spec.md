@@ -162,7 +162,7 @@ Cho 175b (đã làm, spec 175), 176b:
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Kết nối Slack (`SlackConnection`), Trạng thái kết nối Slack (`SlackConnectionState`), Kiểm token Slack (`checkSlackAuth`), Credential Slack (`SlackCredential`). Loại bí mật mới `slack`/`user_token`.
 - Context `catchup`: domain `slack-connection.ts`; application `slack-credentials.ts`, `slack-connections.ts`, port `slack-connection-repository.port.ts`; infrastructure `sqlite-slack-connection-repository.ts`; HTTP `tools/slack-catchup/http/slack-connection-api.ts`.
-- Bảng `catchup_connection` (migration 0048). Không event.
+- Bảng `catchup_connection` (migration 0049). Không event.
 - ADR: ADR-0070 "Bổ sung 174", ADR-0043 "Ghi nhận khi triển khai (174)".
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
@@ -188,7 +188,7 @@ advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); mẫu
 
 ## Kế hoạch implement
 1. Domain `slack-connection.ts` (+ test).
-2. Migration 0048, port và repository SQLite (+ test).
+2. Migration 0049, port và repository SQLite (+ test).
 3. Application `slack-credentials.ts`, `slack-connections.ts`; chặn xoá workspace ở `source-settings.ts` (+ test).
 4. HTTP, Slack giả nhiều workspace, composition root, `server/app.ts` (+ test route, phân quyền, L16, L19).
 5. Docs: hướng dẫn tool, context, thuật ngữ, ADR, lộ trình, vận hành.

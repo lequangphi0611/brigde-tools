@@ -1,7 +1,7 @@
 -- 176 (tool Slack Catchup, context Catchup): memo của từng người, chỉ chủ xem. Không lưu tin gốc: `content` và `notes` là JSON gồm ý do AI
 -- viết, mã, số đếm và `ts` của tin được dẫn; không chữ hay người viết của tin Slack.
 -- `status = 'running'` tối đa một hàng trong cả app: một memo mỗi lúc (ADR-0073).
--- Không khoá ngoại (như 0047, 0048): xoá memo (177) phải xoá cả ba bảng trong một transaction; id không cấp lại.
+-- Không khoá ngoại (như 0048, 0049): xoá memo (177) phải xoá cả ba bảng trong một transaction; id không cấp lại.
 CREATE TABLE catchup_memo (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL CHECK (user_id > 0),

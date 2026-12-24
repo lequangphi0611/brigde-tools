@@ -27,7 +27,7 @@
 | 2026-12-24 | Làm 178b ngay sau 177b, trước 173f, 174f, 175f: 178b chỉ cần 174b và 177b | phiên điều phối (user chưa trả lời riêng) |
 | 2026-12-24 | Gỡ workspace dừng cả memo đang chạy có channel ở đó, và server đòi xác nhận khi còn người kết nối hoặc còn memo chạy | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | Xoá memo là xoá hẳn, không thùng rác; bản sao lưu cũ không bị đụng tới | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
-| 2026-12-24 | Duyệt sáu điểm phiên backend tự chốt, gồm ADR-0072 và ADR-0073; danh sách ở `.claude/campaigns/slack-catchup.md`, mục "User đã duyệt" | user ("Duyệt, mở review") |
+| 2026-12-24 | Duyệt sáu điểm phiên backend tự chốt, gồm ADR-0072 (đang chờ xác nhận lại, xem dòng trạng thái của ADR) và ADR-0073; danh sách ở `.claude/campaigns/slack-catchup.md`, mục "User đã duyệt" | user ("Duyệt, mở review") |
 | 2026-12-24 | Rà lại phần backend rồi sửa trước khi làm giao diện: xoá memo sạch chữ trong `app.db`, chặn channel khi Slack không nói rõ có chung với tổ chức khác, trả ra thread AI cho là không có gì | user ("Chưa mở, sửa ngay") |
 
 ## Nguyên tắc sắp xếp

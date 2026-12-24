@@ -2,6 +2,8 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { isClientKey } from "../domain/client-key.ts";
 import { parseStickyColor, parseStickyName, stickyLimitReached, stickyNameTaken } from "../domain/sticky.ts";
+import { isSpot, type Spot } from "../domain/spot.ts";
+import { assignMissingSpots } from "./assign-missing-spots.ts";
 import { boardStickyOf, type BoardSticky } from "./board-views.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
@@ -12,13 +14,13 @@ export type AddStickyResult =
 /**
  * Tạo sticky (145). `clientKey` của người gọi được tìm TRƯỚC trùng tên và giới hạn: gửi lại trả đúng sticky đã tạo;
  * sticky đó đã xoá thì `sticky_deleted`, không tạo và không dựng lại (146). Không log (tên có thể
- * là dữ liệu công ty).
+ * là dữ liệu công ty). `spot` (159): chỗ của sticky mới trên bảng tự do; bảng lưới hay trả sticky đã có thì bỏ qua.
  */
 export class AddSticky {
   constructor(private readonly deps: { readonly repository: TaskBoardRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
 
-  add(userId: number, command: { readonly name: string; readonly color: number; readonly clientKey: string }): AddStickyResult {
-    if (!isClientKey(command.clientKey)) return { ok: false, error: "invalid_input" };
+  add(userId: number, command: { readonly name: string; readonly color: number; readonly clientKey: string; readonly spot?: Spot | undefined }): AddStickyResult {
+    if (!isClientKey(command.clientKey) || (command.spot && !isSpot(command.spot))) return { ok: false, error: "invalid_input" };
     const name = parseStickyName(command.name);
     if (!name.ok) return { ok: false, error: "invalid_name" };
     const color = parseStickyColor(command.color);
@@ -35,7 +37,9 @@ export class AddSticky {
       if (stickyLimitReached(existing.length)) return { ok: false, error: "sticky_limit" };
       if (stickyNameTaken(name.name, existing)) return { ok: false, error: "sticky_name_taken" };
       const sticky = repository.createSticky(userId, { name: name.name, color: color.color, clientKey: command.clientKey, createdAt });
-      return { ok: true, sticky: boardStickyOf(sticky, []) };
+      if (command.spot && repository.getLayout(userId) === "free") repository.setStickySpot(userId, sticky.id, command.spot);
+      assignMissingSpots(repository, userId);
+      return { ok: true, sticky: boardStickyOf(repository.findSticky(userId, sticky.id)!, []) };
     });
   }
 }

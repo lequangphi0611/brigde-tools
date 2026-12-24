@@ -28,7 +28,7 @@ interface ChannelRow {
 
 const MEMO_COLUMNS = "id, user_id, status, reason, from_date, to_date, call_names, created_at, finished_at";
 
-/** Bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 0049). */
+/** Bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 0050). */
 export class SqliteMemoRepository implements MemoRepository {
   constructor(private readonly db: Database) {}
 

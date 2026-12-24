@@ -40,9 +40,9 @@ export function boardTree(board: Pick<BoardDto, "stickies">): BoardTree {
       const child = waiting.get(task.id);
       if (child === undefined) continue;
       waiting.delete(task.id);
-      const { id, position, doneCount, tasks } = child;
+      const { id, position, spot, doneCount, tasks } = child;
       const from = { taskId: task.id, clientKey: task.clientKey, stickyId: sticky.id, stickyName: sticky.name };
-      const node = { id, position, doneCount, tasks, name: task.title, color: sticky.color, from };
+      const node = { id, position, spot, doneCount, tasks, name: task.title, color: sticky.color, from };
       childOf.set(task.id, node);
       queue.push(node);
     }

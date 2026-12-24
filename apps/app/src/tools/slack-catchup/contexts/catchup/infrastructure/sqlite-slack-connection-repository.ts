@@ -31,7 +31,7 @@ const connectionOf = (r: Row): StoredSlackConnection => ({
   checkedAt: r.checked_at,
 });
 
-/** Bảng `catchup_connection` (migration 0048). Chỉ dạng niêm phong của token tới đây. */
+/** Bảng `catchup_connection` (migration 0049). Chỉ dạng niêm phong của token tới đây. */
 export class SqliteSlackConnectionRepository implements SlackConnectionRepository {
   constructor(private readonly db: Database) {}
 
