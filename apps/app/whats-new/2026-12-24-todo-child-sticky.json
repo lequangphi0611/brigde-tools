@@ -1,0 +1,29 @@
+{
+  "id": "2026-12-24-todo-child-sticky",
+  "date": "2026-12-24",
+  "publish": true,
+  "stories": [
+    "157",
+    "158"
+  ],
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn bấm nút ⋯ của một việc rồi chọn \"Mở sticky con\" để chia việc lớn thành các việc nhỏ."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Việc gốc giờ hiện tiến độ như \"2/5\"; bấm vào đó để xuống sticky con, còn dòng \"Từ: …\" đưa bạn về việc gốc."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn bấm \"Xong việc gốc\" khi xong hết việc con để sticky con tự ẩn; bỏ tick việc gốc hoặc bấm \"Hiện lại\" thì nó hiện lại."
+    }
+  ]
+}

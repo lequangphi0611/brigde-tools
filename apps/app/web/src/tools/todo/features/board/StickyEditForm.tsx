@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import type { StickyDto } from "./api.ts";
 import { checkStickyName, stickyNamed } from "./board-logic.ts";
+import type { ShownSticky } from "./board-tree.ts";
 import { editSticky } from "./board-writes.ts";
 import { COLOR_NAMES, todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
@@ -10,9 +10,9 @@ import formStyles from "./StickyForm.module.css";
 import styles from "./StickyEditForm.module.css";
 
 interface StickyEditFormProps {
-  readonly sticky: StickyDto;
-  /** Các sticky khác, để câu trùng tên nêu đúng tên đang có. */
-  readonly others: readonly StickyDto[];
+  readonly sticky: ShownSticky;
+  /** Các sticky chủ đề khác, để câu trùng tên nêu đúng tên đang có. */
+  readonly others: readonly ShownSticky[];
   /** Màu đang chọn: sticky đổi nền theo ngay. */
   readonly color: number;
   readonly onColor: (color: number) => void;

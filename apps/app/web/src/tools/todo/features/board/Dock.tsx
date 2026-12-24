@@ -2,10 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
-import { dockStore } from "./board-stores.ts";
+import { childFailed } from "./board-changes.ts";
+import { cutName, NOTICE_NAME_MAX } from "./board-logic.ts";
+import { dockStore, tickQueue } from "./board-stores.ts";
 import { undoDelete } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import styles from "./Dock.module.css";
+import type { HiddenRoot } from "./dock-store.ts";
 
 /** Sau mỗi lần lấy lại, "Hoàn tác" khoá một nhịp để cú bấm thứ hai của bấm đúp không lấy lại thêm lần xoá trước (AC-26). */
 const UNDO_LOCK_MS = 500;
@@ -27,6 +30,24 @@ function UndoButton({ secondary, lockedUntil }: { readonly secondary: boolean; r
   );
 }
 
+/** Câu kèm "Hiện lại" (158). "Hiện lại" lỗi thì câu đổi thành lỗi, nút còn đó để bấm lại. */
+function ChildLine({ text, full, root, failed, onShow }: { readonly text: string; readonly full: string | undefined; readonly root: HiddenRoot; readonly failed: boolean; readonly onShow: (root: HiddenRoot) => void }) {
+  return (
+    <div className={styles.line} role={failed ? "alert" : "status"} data-testid="todo-child-hidden">
+      {failed ? <IconWarn /> : null}
+      <p className={styles.text} title={failed ? root.title : (full ?? root.title)}>
+        {failed ? todoCopy.finishFailed(cutName(root.title, NOTICE_NAME_MAX)) : text}
+      </p>
+      <Button data-testid="todo-child-show" onClick={() => onShow(root)}>
+        {todoCopy.showChild}
+      </Button>
+      <IconButton label={todoCopy.close} tooltip={false} data-testid="todo-child-hidden-close" onClick={dockStore.closeNotice}>
+        <IconX />
+      </IconButton>
+    </div>
+  );
+}
+
 /** Chỗ cuối trang phải chừa thêm ngoài chiều cao khay: khoảng khay cách đáy và một nhịp thở. */
 const SPACER_EXTRA = 32;
 
@@ -34,8 +55,9 @@ const SPACER_EXTRA = 32;
  * Khay thông báo cố định ở đáy khung nhìn: không đẩy bảng khi hiện. Tối đa hai dòng, thông báo hay lỗi mới nhất ở trên, "Hoàn tác" ở dưới.
  * Chiếm thêm chỗ cuối trang theo chiều cao khay để dòng cuối không bị che.
  */
-export function Dock() {
-  const { boardError, undo, undoError, notice } = useSyncExternalStore(dockStore.subscribe, dockStore.snapshot);
+export function Dock({ onShow }: { readonly onShow: (root: HiddenRoot) => void }) {
+  const { boardError, undo, undoError, notice, afterUndo } = useSyncExternalStore(dockStore.subscribe, dockStore.snapshot);
+  const { errors } = useSyncExternalStore(tickQueue.subscribe, tickQueue.snapshot);
   const last = undo.at(-1);
   const dockRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
@@ -50,9 +72,9 @@ export function Dock() {
   }, [shown]);
 
   if (!shown) return null;
-  const restored = notice?.kind === "restored";
+  const restored = afterUndo !== null;
   // Sau hoàn tác "Hoàn tác" là nút phụ ở đầu dòng bên trái: tách theo chiều ngang khỏi chỗ vừa bấm.
-  const undoButton = <UndoButton key={restored ? notice.seq : "primary"} secondary={restored} lockedUntil={restored ? notice.at + UNDO_LOCK_MS : 0} />;
+  const undoButton = <UndoButton key={afterUndo?.seq ?? "primary"} secondary={restored} lockedUntil={afterUndo === null ? 0 : afterUndo.at + UNDO_LOCK_MS} />;
   return (
     <>
       <div style={{ height: height + SPACER_EXTRA }} aria-hidden="true" />
@@ -74,19 +96,27 @@ export function Dock() {
             </p>
           </div>
         ) : null}
-        {notice !== null ? (
-          <div className={styles.line} role="status" data-testid={restored ? "todo-restored" : "todo-arrange-status"}>
-            <p className={styles.text}>{notice.text}</p>
-            <IconButton label={todoCopy.close} tooltip={false} data-testid={restored ? "todo-restored-close" : "todo-arrange-status-close"} onClick={dockStore.closeNotice}>
+        {notice === null ? null : notice.kind === "child" ? (
+          <ChildLine text={notice.text} full={notice.full} root={notice.root} failed={childFailed(notice, errors)} onShow={onShow} />
+        ) : (
+          <div className={styles.line} role="status" data-testid={notice.kind === "restored" ? "todo-restored" : "todo-arrange-status"}>
+            <p className={styles.text} title={notice.full}>
+              {notice.text}
+            </p>
+            <IconButton label={todoCopy.close} tooltip={false} data-testid={notice.kind === "restored" ? "todo-restored-close" : "todo-arrange-status-close"} onClick={dockStore.closeNotice}>
               <IconX />
             </IconButton>
           </div>
-        ) : null}
+        )}
         {last !== undefined ? (
           <div className={styles.line} role="status" data-testid="todo-undo">
             {restored ? undoButton : null}
             <p className={styles.text}>
-              {last.kind === "task" ? todoCopy.deletedTask(last.title) : todoCopy.deletedSticky(last.name, last.openCount)}
+              {last.kind === "sticky"
+                ? todoCopy.deletedSticky(last.name, last.openCount)
+                : last.openBelow
+                  ? todoCopy.deletedTree(last.title, last.openBelow)
+                  : todoCopy.deletedTask(last.title)}
               {undo.length > 1 ? (
                 <>
                   {" "}

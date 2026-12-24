@@ -73,7 +73,7 @@ function taskId(userId: number, sticky: number, title: string): number {
 
 describe("145 AddSticky", () => {
   it("chuẩn hoá tên, ghi createdAt từ Clock, trong UnitOfWork", () => {
-    expect(sticky(MAI, "  Việc chung ", 3)).toEqual({ ok: true, sticky: { id: 1, name: "Việc chung", color: 3, createdAt: now.toISOString(), position: 1, deletedAt: null, doneCount: 0, tasks: [] } });
+    expect(sticky(MAI, "  Việc chung ", 3)).toEqual({ ok: true, sticky: { id: 1, name: "Việc chung", color: 3, parent: null, createdAt: now.toISOString(), position: 1, deletedAt: null, doneCount: 0, tasks: [] } });
     expect(runs).toBe(1);
   });
 

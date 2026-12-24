@@ -427,6 +427,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/todo/stickies/:id/place", "todo", "self", ""],
       ["PUT", "/api/todo/today/item", "todo", "self", ""],
       ["PUT", "/api/todo/today/place", "todo", "self", ""],
+      ["PUT", "/api/todo/tasks/:id/child", "todo", "self", ""],
     ]);
   });
 
@@ -496,7 +497,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     ]);
   });
 
-  it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share và DELETE /api/worklog-assistant/edit-examples/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
+  it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share, DELETE /api/worklog-assistant/edit-examples/:id và (157) PUT /api/todo/tasks/:id/child nhận request không thân thiếu Content-Type (bodyOptional)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual([
       "DELETE /api/projects/:seq",
@@ -505,6 +506,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "DELETE /api/worklog-assistant/rule-sets/:id",
       "DELETE /api/worklog-assistant/rule-sets/:id/share",
       "DELETE /api/worklog-assistant/edit-examples/:id",
+      "PUT /api/todo/tasks/:id/child",
     ]);
   });
 

@@ -109,6 +109,33 @@ export const todoCopy = {
   newDay: "Đã sang ngày mới. Hãy chọn lại.",
   todayFailed: "Chưa cập nhật được Hôm nay. Hãy thử lại.",
   todayLimit: "Hôm nay đã có 20 việc. Bỏ bớt rồi thêm.",
+  openChild: "Mở sticky con",
+  targetFrom: (name: string, from: string): string => `${name} (từ ${from})`,
+  deletedTree: (title: string, n: number): string => `Đã xoá “${title}” cùng ${n} việc chưa xong trong sticky con.`,
+  undoParentGone: "Việc gốc của sticky này đã bị xoá nên chưa lấy lại được.",
+  undoChildExists: (title: string): string => `“${title}” đang có sticky con khác nên chưa lấy lại được sticky này.`,
+  tickLocked: (title: string, n: number): string => `Còn ${n} việc chưa xong trong “${title}”.`,
+  tickRefused: (title: string): string => `Còn việc chưa xong trong “${title}”.`,
+  fromParent: (sticky: string): string => `Từ: ${sticky}`,
+  progress: (done: number, total: number): string => (total === 0 ? "Trống" : `${done}/${total}`),
+  goToChild: (name: string, done: number, total: number): string =>
+    total === 0 ? `Tới sticky con ${name}, chưa có việc nào` : `Tới sticky con ${name}, đã xong ${done} trên ${total} việc`,
+  openChildFailed: (title: string): string => `Chưa mở được sticky con cho “${title}”. Hãy thử lại.`,
+  childAllDone: (n: number): string => `Đã xong hết ${n} việc.`,
+  finishRoot: "Xong việc gốc",
+  finishRootLabel: (title: string): string => `Xong việc gốc ${title}`,
+  finishFailed: (title: string): string => `Chưa cập nhật được “${title}”. Hãy thử lại.`,
+  childHeld: "Việc gốc đã xong. Sticky này còn hiện vì có chữ chưa lưu.",
+  childHidden: (title: string): string => `“${title}” đã xong, sticky con đã ẩn.`,
+  showChild: "Hiện lại",
+  reopened: (title: string, others: number): string =>
+    others === 0 ? `“${title}” tự mở lại vì có việc con chưa xong.` : `“${title}” và ${others} việc gốc khác tự mở lại vì có việc con chưa xong.`,
+  whyHidden: (title: string): string => `Sticky con “${title}” đang ẩn vì việc gốc đã xong. Hiện lại sẽ bỏ tick việc gốc.`,
+  hiddenChild: (name: string, done: number, total: number): string =>
+    total === 0 ? `Sticky con ${name} đang ẩn, chưa có việc nào` : `Sticky con ${name} đang ẩn, đã xong ${done} trên ${total} việc`,
+  restoredInHidden: (title: string): string => `Đã lấy lại “${title}”, nằm trong sticky con đang ẩn.`,
+  restoredHidden: (title: string): string => `Đã lấy lại sticky “${title}”, đang ẩn vì việc gốc đã xong.`,
+  openChildDone: "Việc này đã xong. Bỏ tick rồi mở sticky con.",
 } as const;
 
 /** Lý do ở dòng "Chưa lưu". */

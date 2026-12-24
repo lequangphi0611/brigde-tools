@@ -30,7 +30,7 @@ const newSticky = (userId: number, key: string, name = "S") => repository.create
 describe("145 SqliteTaskBoardRepository", () => {
   it("tạo và đọc lại sticky, việc", () => {
     const sticky = newSticky(MAI, KEY(1), "Việc chung");
-    expect(sticky).toEqual({ id: 1, name: "Việc chung", color: 2, createdAt: AT, position: 1, deletedAt: null });
+    expect(sticky).toEqual({ id: 1, name: "Việc chung", color: 2, parent: null, createdAt: AT, position: 1, deletedAt: null });
     const task = repository.createTask(MAI, sticky.id, { title: "<b>日本語</b>", clientKey: KEY(2), createdAt: AT });
     expect(task).toEqual({ id: 1, stickyId: 1, title: "<b>日本語</b>", clientKey: KEY(2), createdAt: AT, doneAt: null, position: 1, deletedAt: null });
     expect(repository.listStickies(MAI)).toEqual([sticky]);
@@ -139,9 +139,10 @@ describe("146 SqliteTaskBoardRepository: vị trí và xoá mềm", () => {
     expect(repository.listStickies(MAI)).toEqual([]);
     expect(repository.findSticky(MAI, s.id)).toBeNull();
     expect(repository.listTasks(MAI)).toEqual([]);
-    expect(repository.listTasksOfSticky(MAI, s.id)).toEqual([]);
+    // 157: hai phương thức theo sticky chỉ lọc việc đã xoá; người gọi đã kiểm sticky còn trên bảng.
+    expect(repository.listTasksOfSticky(MAI, s.id)).toEqual([live]);
     expect(repository.findTask(MAI, live.id)).toBeNull();
-    expect(repository.countOpenTasks(MAI, s.id)).toBe(0);
+    expect(repository.countOpenTasks(MAI, s.id)).toBe(1);
     repository.updateSticky(MAI, s.id, { name: "khác", color: 5 });
     repository.renameTask(MAI, live.id, "khác");
     repository.setTaskDoneAt(MAI, live.id, AT);
@@ -229,5 +230,65 @@ describe("146 AC-24 đặt chỗ trên SQLite", () => {
     const before = repository.listTasks(MAI);
     expect(() => place.place(MAI, c.id, s.id, a.id)).toThrow();
     expect(repository.listTasks(MAI)).toEqual(before);
+  });
+});
+
+describe("157 SqliteTaskBoardRepository: sticky con", () => {
+  const newTask = (stickyId: number, n: number) => repository.createTask(MAI, stickyId, { title: `v${n}`, clientKey: KEY(n), createdAt: AT });
+  /** S(việc A) → con của A (việc B) → con của B (việc C). */
+  const seed = () => {
+    const s = newSticky(MAI, KEY(1), "S");
+    const a = newTask(s.id, 2);
+    const childA = repository.createChildSticky(MAI, a.id, AT);
+    const b = newTask(childA.id, 3);
+    const childB = repository.createChildSticky(MAI, b.id, AT);
+    const c = newTask(childB.id, 4);
+    return { s, a, childA, b, childB, c };
+  };
+  const ids = (rows: ReadonlyArray<{ id: number }>) => rows.map((r) => r.id);
+
+  it("tạo, tìm, đứng cuối bảng; không có tên, màu; không thuộc danh sách chủ đề", () => {
+    const { s, a, childA, childB, b, c } = seed();
+    expect(childA).toEqual({ id: childA.id, parent: { kind: "task", id: a.id }, name: null, color: null, createdAt: AT, position: 2, deletedAt: null });
+    expect(repository.childStickyOf(MAI, a.id)).toEqual(childA);
+    expect(repository.findSticky(MAI, childB.id)).toEqual(childB);
+    expect(repository.listStickies(MAI)).toEqual([s, childA, childB]);
+    expect(repository.listTopicStickies(MAI)).toEqual([s]);
+    expect(ids(repository.listTasks(MAI))).toEqual([a.id, b.id, c.id]);
+    expect(ids(repository.listAncestorTasks(MAI, childB.id))).toEqual([b.id, a.id]);
+    expect(repository.listAncestorTasks(MAI, s.id)).toEqual([]);
+    const keys = db.raw.prepare("SELECT client_key AS k FROM todo_sticky WHERE parent_task_id IS NOT NULL").all() as Array<{ k: string }>;
+    expect(new Set(keys.map((r) => r.k)).size).toBe(2);
+    for (const { k } of keys) expect(k).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it("còn trên bảng đi theo cây: xoá một mắt xích thì cả nhánh không tìm được, bỏ xoá thì trở lại", () => {
+    const { s, a, childA, b, childB, c } = seed();
+    repository.setTaskDeletedAt(MAI, a.id, AT);
+    expect(repository.listStickies(MAI)).toEqual([s]);
+    expect(repository.listTasks(MAI)).toEqual([]);
+    for (const id of [childA.id, childB.id]) expect(repository.findSticky(MAI, id)).toBeNull();
+    expect(repository.findTask(MAI, c.id)).toBeNull();
+    repository.renameTask(MAI, c.id, "khác");
+    repository.setTaskDoneAt(MAI, c.id, AT);
+    expect(() => newTask(childB.id, 9)).toThrow();
+    expect(() => repository.createChildSticky(MAI, c.id, AT)).toThrow();
+    repository.setTaskDeletedAt(MAI, a.id, null);
+    expect(repository.findTask(MAI, c.id)).toEqual(c);
+    repository.setStickyDeletedAt(MAI, childA.id, AT);
+    expect(repository.childStickyOf(MAI, a.id)).toBeNull();
+    expect(repository.findTask(MAI, b.id)).toBeNull();
+    expect(repository.findSticky(MAI, childB.id)).toBeNull();
+    expect(ids(repository.listTasks(MAI))).toEqual([a.id]);
+  });
+
+  it("người khác không thấy, không mở được; updateSticky không chạm sticky con", () => {
+    const { a, childA, childB } = seed();
+    expect(repository.childStickyOf(AN, a.id)).toBeNull();
+    expect(repository.listAncestorTasks(AN, childB.id)).toEqual([]);
+    expect(repository.listStickies(AN)).toEqual([]);
+    expect(() => repository.createChildSticky(AN, a.id, AT)).toThrow();
+    repository.updateSticky(MAI, childA.id, { name: "x", color: 1 });
+    expect(repository.findSticky(MAI, childA.id)).toEqual(childA);
   });
 });

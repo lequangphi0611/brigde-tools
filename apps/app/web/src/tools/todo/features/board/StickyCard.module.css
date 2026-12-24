@@ -18,6 +18,16 @@
 .side::before { content: attr(data-reserve); height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; padding: 0 var(--space-2) 0 var(--space-6); }
 .unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 16px; border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); white-space: nowrap; }
 .count { white-space: nowrap; }
+/* Sticky con (157): hàng 1 "Từ: …", số việc, ⋯; hàng 2 là tên, rộng hết sticky. Dải không tô đậm, chỉ kẻ một đường ở đáy. */
+.sticky[data-parent-task] .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--space-1); padding-bottom: 6px; background: transparent; border-bottom: 1px solid var(--sticky-strong); }
+.sticky[data-parent-task] .name { grid-column: 1 / -1; grid-row: 2; padding: 0 var(--space-1) 0 0; }
+.sticky[data-parent-task] .side { flex-direction: row; align-items: center; gap: var(--space-2); }
+.sticky[data-parent-task] .side::before { display: none; }
+.parent { display: flex; align-items: center; justify-self: start; gap: var(--space-1); max-width: 100%; min-width: 0; min-height: 24px; margin-left: calc(-1 * var(--space-1)); padding: 0 0 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); text-align: left; cursor: pointer; }
+.parent:hover { background: var(--bg); color: var(--ink); }
+.parent svg { flex: none; }
+.parent span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .add { flex: none; padding: var(--space-2) var(--space-3); }
 .input { width: 100%; min-height: var(--control-h); padding: 0 var(--space-2); border: 1px solid var(--sticky-control); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
 .error { margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
@@ -30,3 +40,8 @@
 .danger { margin-left: auto; }
 .danger button[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
 .reason { flex-basis: 100%; margin: 0; }
+/* Hàng ở chân sticky con (158): dưới dải đáy, hiện ra thì ô ghi nhanh và các ô tick không đổi chỗ. */
+.footer { flex: none; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--sticky-strong); }
+.footerText { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.finish { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.finishButton { flex: none; }

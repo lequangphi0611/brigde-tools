@@ -19,12 +19,14 @@ function measure(scroller: HTMLElement, content: HTMLElement): StripState {
   const sectionBox = section.getBoundingClientRect();
   // Mép dưới bên trong của sticky, tính như sticky chưa cuộn (`overflow: hidden` vẫn cuộn được khi phần tử bị cắt nhận focus).
   const innerBottom = sectionBox.bottom - (section.offsetHeight - section.clientTop - section.clientHeight) - section.scrollTop;
+  // Hàng ở chân sticky con (158) nằm sau dải, không phải chỗ của vùng cuộn. Cao bao nhiêu tuỳ chữ trong hàng, không tuỳ dải.
+  const footerHeight = section.querySelector<HTMLElement>(":scope > [data-sticky-footer]")?.offsetHeight ?? 0;
   const open = scroller.querySelectorAll(`${ROW}:not([data-state="done"])`);
   return stripState({
     viewTop: box.top,
     viewBottom: box.bottom,
     contentHeight: scroller.scrollHeight,
-    roomHeight: innerBottom - box.top,
+    roomHeight: innerBottom - box.top - footerHeight,
     contentBottom: content.getBoundingClientRect().bottom,
     heading,
     lastOpenBottom: open[open.length - 1]?.getBoundingClientRect().bottom ?? null,
@@ -71,7 +73,8 @@ export interface StickyScroll {
 
 /**
  * Vùng cuộn của một sticky: trạng thái dải đáy, hai nút của dải, và cuộn tới các dòng `revealRows`. Vùng cuộn phải là con trực tiếp của sticky,
- * sau nó chỉ có dải đáy (chỗ còn lại tính tới mép dưới của sticky).
+ * sau nó chỉ có dải đáy và hàng ở chân (`data-sticky-footer`, 158). Chỗ còn lại tính tới mép dưới của sticky, trừ chiều cao hàng ở chân; thêm
+ * thứ gì dưới vùng cuộn mà không trừ ở đây thì dải bật tắt vô hạn.
  */
 export function useStickyScroll(revealRows: { current: RevealRows | null }, order: string): StickyScroll {
   const scrollerRef = useRef<HTMLDivElement>(null);

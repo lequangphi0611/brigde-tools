@@ -7,6 +7,8 @@
 - Đã cho phép riêng (user 2026-12-23): orchestrator tự khoá e2e của **146b**, gồm dòng 654 ở trên, không cần dừng cho user xem trước. Chỉ cho 146b.
 - Đã cho phép riêng (user 2026-12-23): thêm và khoá **một** e2e mới vào 146b cho ca "dán nhiều dòng vào sticky trống trên màn hình thấp" (review tìm ra lỗi sập bảng). Test phải đỏ trên `d81183d`, xanh sau khi sửa.
 - Đã cho phép riêng (user 2026-12-23): khoá 51 e2e của **147**; lúc implement được sửa **lỗi kỹ thuật** của riêng `e2e/specs/147-todo-today-strip.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
+- Đã cho phép riêng (user 2026-12-24): khoá 49 e2e của **157**; sửa **lỗi kỹ thuật** của riêng `e2e/specs/157-todo-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
+- Đã cho phép riêng (user 2026-12-24): khoá 60 e2e của **158** và 8 chỗ sửa của 157; sửa **lỗi kỹ thuật** của riêng `e2e/specs/158-todo-close-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
@@ -21,10 +23,10 @@
 | 2b-2 | Todo: dán nhiều dòng thì danh sách cuộn xuống cuối, tưởng thiếu việc đầu; cho thấy từ dòng đầu vừa dán. Không phá e2e 146b AC-13, AC-21 | /bugfix | ✅ (story 155) | 2012674 |
 | 2c | 156 sao lưu `app.db` định kỳ | /feature | ✅ | a83cf09 |
 | 3 | 147 dải Hôm nay | /feature | ✅ | 272f341 |
-| 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | đang làm (cần user merge) | |
-| 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | chờ (sau khi merge #46) | |
-| 3d | 158 đóng sticky con, mở lại | /feature | chờ | |
-| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ | |
+| 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | ✅ (user merge 2026-12-23) | 487dee5 |
+| 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
+| 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
+| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ (cần user: merge PR #48, dùng thật vài ngày) | |
 | 3f | 160 dây nối | /feature | chờ (bỏ nếu bản thử cho thấy rối) | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -42,15 +44,20 @@ K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành 
 Không hẹn, chờ user gọi.
 
 ## Cần user xác nhận cuối chiến dịch
-- Migration Todo đổi 0041 → 0043 khi merge PR #45 (user đồng ý 2026-12-23, chưa máy nào cài bản cũ); 146 dùng 0044.
-- PR #46 (mở từ lúc lập lộ trình) nay chứa cả code 145, CI xanh ở 4f1eb37; tiêu đề và mô tả chưa cập nhật. User đổi quyết định 2026-12-23: **merge phần đã xong (145–147, 154–156) trước**, 157 trở đi ở PR mới. Trước khi merge thì chạy `/whats-new gom` trước; cập nhật tiêu đề, mô tả.
-- 146a: merge PR vào `main` **trước** khi cài lên máy thật và kiểm lại số 0043, 0044 ngay trước merge (bộ chạy migration chỉ so số; PR khác chiếm số thì migration bị bỏ qua âm thầm).
+- PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
 - 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; chờ user quyết `/bugfix` (cần re-lock 092; orchestrator khuyên làm).
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
 - 146b, nút "Lên đầu" cho việc: user chốt **bỏ** ở GATE design 147 (2026-12-23), dải Hôm nay thay chỗ đó.
-- 147: migration **0045**; `git fetch` rồi kiểm lại số ngay trước merge, cùng 0043 và 0044.
+- 157: hai luật "chưa tick được" và "tầng trên mở lại" chuyển từ 158 sang 157. Khoá 49 e2e; sửa rồi khoá lại hai chỗ: AC-3 thêm sticky đệm (lỗi kỹ thuật), AC-5 thứ tự việc đã xong (user đồng ý 2026-12-24).
+- 157: migration **0046**; `git fetch` rồi kiểm lại số ngay trước merge.
+- 158 làm ngay sau 157 (bảng phình khi sticky con đã xong còn nằm lại); đọc mục "158, đọc trước khi viết spec" trong spec 157.
+- 157 và 158 phát hành cùng một PR: **#48** (user nhờ tạo 2026-12-24, để dùng thật trước khi làm 159). Trước merge: kiểm số migration 0046, "Có gì mới" đã gom đợt `2026-12-24-todo-child-sticky` (phát hành, user chọn 2026-12-24). Dùng thật mà không chia tầng việc nào thì xem lại 159, 160.
+- 158: xem lại sticky đã ẩn phải bỏ tick việc gốc, từng tầng một; dùng thử thấy vướng nhất. Chờ user chọn: để tới K2 (orchestrator khuyên) hay thêm story "xem mà không bỏ tick".
+- 158, từ dùng thử, chờ user chọn có làm không: xoá việc gốc có việc con đã xong thì khay nói thêm; ⋯ tự đóng khi bấm ra ngoài (có từ 146).
+- 158: khoá 60 e2e và 8 chỗ sửa của 157 (user duyệt 2026-12-24); không sửa e2e nào sau khi khoá.
+- 158: 152 không đếm riêng được "việc gốc xong do đóng sticky" (nút và ô tick là cùng một lệnh), trái ghi chú ở lộ trình; "Hiện lại" rồi đóng lại làm mất `done_at` cũ.
 - 147: khoá 51 e2e mới, rồi khoá lại hai lỗi kỹ thuật của riêng file đó (AC-5 thứ tự thả request, AC-10 chờ nhầm nút); đã báo user 2026-12-23.
 - 147: danh sách "Hôm qua còn…" gập còn một dòng khi dải đủ 3 mục, thay vì ẩn hẳn; user duyệt đổi AC-8 và khoá lại e2e 147 (2026-12-23).
 - 147: cách dùng thật cần xem ở K2: chọn một việc mất hai lần bấm; "Bỏ khỏi Hôm nay" không nói việc còn ở sticky.
@@ -66,5 +73,7 @@ Không hẹn, chờ user gọi.
 - 146b: dán bằng Unikey/EVKey (chế độ gửi chữ qua clipboard không được bật câu hỏi dán); sticky hẹp với số lớn ở dải đáy bằng font Segoe UI.
 - 156: bảng kiểm B1–B4 (`docs/spikes/diagnose.md`) sau khi deploy; nên làm B3 (khôi phục thử) trước khi dùng thật Todo.
 - **K1, đang chặn mục 4 (148)**: xem mục K1 trong lộ trình, ghi kết quả vào `docs/spikes/ghes-assignee-login.md`.
+- 158: xem hàng nút "Xong việc gốc" và khay "Hiện lại" trên Windows bằng font Segoe UI.
+- 157: xem dải tên sticky con ("Từ: …", tên dài) trên Windows bằng font Segoe UI.
 - 147: xem dải trên Windows bằng font Segoe UI (tên dài, nhãn chủ đề).
 - K2: dùng thật 3 tuần sau 152.

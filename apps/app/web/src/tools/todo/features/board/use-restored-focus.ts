@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { BoardDto } from "./api.ts";
 import { dockStore } from "./board-stores.ts";
+import { restoredElement } from "./focus.ts";
 
 /** Sau "Hoàn tác": bảng đọc lại đã có thứ vừa lấy về thì đưa focus tới nút ⋯ của nó, trừ khi người dùng đã sang chỗ khác. */
 export function useRestoredFocus(board: BoardDto | null): void {
@@ -13,9 +14,8 @@ export function useRestoredFocus(board: BoardDto | null): void {
     dockStore.requestFocus(null);
     const active = document.activeElement;
     if (active !== document.body && !active?.closest('[data-testid="todo-dock"]')) return;
-    const card = document.querySelector(`[data-sticky-id="${stickyId}"]`);
     const selector = task === undefined ? '[data-testid="todo-sticky-actions"]' : `[data-key="${task.clientKey}"] [data-testid="todo-task-actions"]`;
     // Việc đã xong có thể đang nằm trong phần gập: về ô ghi nhanh của sticky đó.
-    (card?.querySelector<HTMLElement>(selector) ?? card?.querySelector<HTMLElement>('[data-testid="todo-quick-add"]'))?.focus();
+    restoredElement(document, stickyId, selector)?.focus();
   }, [board, focus]);
 }
