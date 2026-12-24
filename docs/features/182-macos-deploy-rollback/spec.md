@@ -39,7 +39,7 @@ Scenario: AC-4 Windows không đổi
   And Linux vẫn báo unsupported_platform
 ```
 
-AC-1, 3, 4 khoá bằng unit (fake) trong `deploy-service.test.ts`, `rollback-service.test.ts`, `deploy-shortcut.test.ts`; job CI macOS chạy thêm deploy và rollback thật. AC-2 soát ở bước review. Không có e2e.
+AC-1, 3, 4 khoá bằng unit (fake) trong `deploy-service.test.ts`, `rollback-service.test.ts`, `deploy-shortcut.test.ts`; deploy và rollback thật ở bảng M (không có CI macOS). AC-2 soát ở bước review. Không có e2e.
 
 ### Bảng kiểm trên Mac mini thật
 | # | Làm | Mong đợi |

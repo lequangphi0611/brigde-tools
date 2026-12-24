@@ -1,6 +1,6 @@
 # 181 — Đặt máy chủ GitHub (`ghHost`) trong `config.json`
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: platform
 - Context: hạ tầng dùng chung (`startup.ts`, `app-config.ts`), CLI `service`, `github-check`, `scripts/diagnose/index.mjs`; không đổi domain
 - Cần UI: không, chỉ đổi một câu hướng dẫn có sẵn
@@ -108,7 +108,7 @@ Không thêm e2e. Các câu có chữ `GH_HOST` đang bị e2e 009 và 011 khoá
 **Cắt được nếu cần:** phần `diagnose` ở AC-6. Không cắt `ghHostRenamedFrom`: thiếu nó thì máy chủ đổi tên là app kẹt, không có lối ra.
 
 ## Câu hỏi mở
-- [ ] Đồng ý quyết định 3 (từ chối chạy khi đổi máy chủ)? Đây là hành vi mới. **Đề xuất: đồng ý.** Không thì chỉ cảnh báo trong log và chấp nhận khả năng trộn dữ liệu.
+- [x] Quyết định 3 (từ chối chạy khi đổi máy chủ): user đồng ý 2026-12-24.
 
 ## Kế hoạch implement
 1. Khoá `ghHost`, `ghHostRenamedFrom` trong `app-config.ts` và hàm thuần chọn máy chủ theo thứ tự ưu tiên, trả cả nguồn. AC-2, 4.
@@ -123,4 +123,6 @@ Không thêm e2e. Các câu có chữ `GH_HOST` đang bị e2e 009 và 011 khoá
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-24 | Spec draft, 8 AC. User chốt `config.json`, không UI. Còn 1 câu hỏi |
-| 1b Tư vấn | 2026-12-24 | advisor (solution): so host sau khi chuẩn hoá, dòng lỗi nêu lối ra, từ chối thì nhả khoá, không kiểm định dạng GH_HOST; quyết theo khuyến nghị. Chưa qua GATE 1 |
+| 1b Tư vấn | 2026-12-24 | advisor (solution): so host sau khi chuẩn hoá, dòng lỗi nêu lối ra, từ chối thì nhả khoá, không kiểm định dạng GH_HOST; quyết theo khuyến nghị |
+| GATE 1 | 2026-12-24 | User duyệt |
+| 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không màn hình mới, không e2e mới (khoá bằng unit) |

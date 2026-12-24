@@ -1,6 +1,6 @@
 # ADR-0073: Chạy nền trên macOS bằng LaunchAgent, dùng chung bố cục cài và use case với Windows
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-24
 - Liên quan: story 179 (`docs/features/179-macos-background-service/spec.md`), 182 (`docs/features/182-macos-deploy-rollback/spec.md`), ADR-0026 (chạy nền trên Windows), ADR-0027 (deploy từ zip), ADR-0008 (`dataDir`)
 
@@ -38,4 +38,4 @@ Máy chạy app chuyển từ Windows sang Mac mini, Windows vẫn phải dùng 
 - Node đổi bản lớn qua Homebrew có hiệu lực ở lần chạy sau của app, không qua bước deploy.
 
 ## Cần kiểm chứng
-Chưa đọc được tài liệu gốc của launchd trong phiên phân tích. Bảng M trong spec 179 và 182, trọng tâm: đọc keychain và quyền Local Network khi chạy từ LaunchAgent (M3; TN3179 do cố vấn nêu, chưa tự đọc được), `launchctl` khi job đang chạy, chưa nạp hoặc bị tắt (M1, M5, M5b), `/usr/bin/tar` giải nén zip bỏ một lớp thư mục (M6), đường dẫn node của Homebrew (M9), và máy macOS của GitHub Actions có phiên đồ hoạ không.
+Chưa đọc được tài liệu gốc của launchd trong phiên phân tích. Bảng M trong spec 179 và 182, trọng tâm: đọc keychain và quyền Local Network khi chạy từ LaunchAgent (M3; TN3179 do cố vấn nêu, chưa tự đọc được), `launchctl` khi job đang chạy, chưa nạp hoặc bị tắt (M1, M5, M5b), `/usr/bin/tar` giải nén zip bỏ một lớp thư mục (M6), đường dẫn node của Homebrew (M9). Không có CI macOS (user chốt 2026-12-24), nên mọi điểm này chỉ kiểm được trên máy của user.

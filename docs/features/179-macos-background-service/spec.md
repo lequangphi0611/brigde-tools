@@ -96,13 +96,13 @@ Scenario: AC-9 Hướng dẫn cho máy để bàn làm server
 | AC | Khoá bằng |
 |---|---|
 | AC-1, 2b, 3, 4, 8 | unit (fake), `install-service.test.ts` |
-| AC-2 | unit hàm dựng plist và hàm đọc kết quả `launchctl`; `plutil -lint` trên CI macOS |
+| AC-2 | unit hàm dựng plist và hàm đọc kết quả `launchctl`; `plutil -lint` ở bảng M1 |
 | AC-5 | unit (fake), test adapter với `launchctl` và `ps` giả |
 | AC-6 | unit, `pnpm-command.test.ts` |
 | AC-7 | toàn bộ test cũ của CLI service và launcher |
 | AC-9 | soát ở bước review |
 
-Không có e2e: không đổi màn hình nào. AC-1, 2, 5 trên máy thật: job CI macOS và bảng dưới.
+Không có e2e: không đổi màn hình nào. AC-1, 2, 5 trên máy thật: bảng dưới.
 
 ### Bảng kiểm trên Mac mini thật
 | # | Làm | Mong đợi |
@@ -131,7 +131,8 @@ Mục đích: biết sớm macOS có chỗ nào khác dự đoán, trước khi 
 - LaunchAgent, bố cục cài, `dataDir`, PATH, cách dừng: ADR-0073 (`docs/architecture/adr/0073-macos-launch-agent-service.md`, Proposed).
 - App không đổi cài đặt hệ thống. Chống ngủ, tự bật lại sau mất điện, FileVault, firewall, đăng nhập `gh` và `claude` nằm trong hướng dẫn.
 - Đổi trong code giữ mặc định Windows, macOS là nhánh thêm vào, để test cũ không phải sửa. Launcher không bù `APPDATA`/`LOCALAPPDATA` khi chạy trên macOS.
-- Có job CI macOS chỉ chạy khi sửa phần service hoặc bấm tay (nếu user đồng ý): cài thật với máy chủ giả rồi status, stop, start, uninstall. Cần kiểm chứng: runner có phiên đồ hoạ để nạp LaunchAgent không; không có thì job chỉ chạy unit test, `plutil`, `ps`, `tar`.
+- **Không có CI macOS** (user chốt 2026-12-24: Mac mini là máy công ty, không build qua GitHub Actions). macOS chỉ được thử trên máy thật của user bằng bảng M; mục "Thử sớm" vì thế quan trọng hơn.
+- Mac mini là máy công ty: chính sách quản lý thiết bị có thể chặn mục chạy nền, USB, Homebrew hoặc quyền Local Network. Kiểm ở "Thử sớm".
 
 ## Ngoài phạm vi
 - **Thông báo macOS.** App không hiện toast trên Mac; `app.log` có `[toast] FAIL` cho mỗi issue mới. Chuông trong app vẫn đủ. Cần thì làm story riêng: thông báo gửi bằng `osascript` có thể không mở được link khi bấm (Cần kiểm chứng), nên phải chọn công cụ trước.

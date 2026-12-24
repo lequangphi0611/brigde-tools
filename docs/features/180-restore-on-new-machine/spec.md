@@ -107,7 +107,7 @@ Scenario: AC-10 Báo việc phải làm tay
 | AC-7, AC-8 | unit, dừng ở từng bước rồi chạy lại |
 | AC-9, AC-10 | unit hàm thuần |
 
-Không có e2e. Job CI macOS (nếu có) khôi phục một gói tạo từ dữ liệu giả rồi gọi `/api/health`.
+Không có e2e. Không có CI macOS (user chốt 2026-12-24); luồng khôi phục chạy thử trên Linux bằng gói từ dữ liệu giả, `launchctl` giả; phần riêng của macOS ở bảng P.
 
 ### Bảng kiểm trên Mac mini thật
 | # | Làm | Mong đợi |

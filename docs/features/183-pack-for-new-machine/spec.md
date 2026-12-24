@@ -110,7 +110,7 @@ Khoá bằng unit (fake) cho AC-1 đến AC-6; AC-1b quét file gói thật tron
 
 ## Quyết định
 - Theo ADR-0074. Tác vụ bị tắt (disable), không bị gỡ, để quay về chỉ cần bật lại.
-- Danh sách cho phép của phần để rõ: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `apps`, `packages`, `scripts`, `config/claude-cli.example.json`. Trong đó vẫn loại `*.local.json`, `.env*`, `.claude`, `node_modules`, bản build, log và file DB. Thêm thư mục gốc mới mà build cần thì phải thêm vào danh sách; job CI macOS build từ gói sẽ bắt được nếu quên.
+- Danh sách cho phép của phần để rõ: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `apps`, `packages`, `scripts`, `config/claude-cli.example.json`. Trong đó vẫn loại `*.local.json`, `.env*`, `.claude`, `node_modules`, bản build, log và file DB. Thêm thư mục gốc mới mà build cần thì phải thêm vào danh sách; không có CI macOS nên cần một kiểm chạy được trên Linux: dựng cây chỉ gồm danh sách này, `pnpm install --frozen-lockfile` rồi `pnpm build` phải qua.
 - File để ở Downloads, không ở Desktop, vì Desktop trên máy công ty có thể đồng bộ lên OneDrive.
 
 ## Ngoài phạm vi
