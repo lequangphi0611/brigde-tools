@@ -23,6 +23,7 @@
 | 2026-12-23 | GATE 2: địa chỉ AI trong Bridge Tools đúng là LLM của khách hàng; mọi model ở đó được nhận nội dung Slack | user |
 | 2026-12-23 | GATE 2: gỡ workspace thì xoá token của workspace đó, giữ memo cũ cho chủ tự xoá | user |
 | 2026-12-23 | Thêm lớp kiểm vào hướng B để không mất ý ở bước gộp (mục 9), không đổi hướng user chọn | orchestrator (đã báo user) |
+| 2026-12-24 | Đo M0 ở một workspace là đủ để làm giao diện; giữ hướng B và ngưỡng G1–G3 | user |
 
 ## 1. Vấn đề
 

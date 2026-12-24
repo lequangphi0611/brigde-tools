@@ -14,6 +14,8 @@
 | 2026-12-23 | GATE 3: duyệt lộ trình, chạy thành chiến dịch, orchestrator toàn quyền; tách story backend (`NNNb`) và giao diện (`NNNf`) riêng để phiên có Chromium làm phần giao diện và dùng thử | user |
 | 2026-12-23 | Gom phần tách thành ba đợt để ít phải đổi phiên; 178 làm trước cổng dùng thật; sau 170b không chờ số đo mà làm tiếp 171b, 172b; vẫn dừng cứng trước 173b | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-23 | Đổi số story 145–153 → 170–178 và ADR 0061–0063 → 0070–0072 để khỏi trùng PR #46 (tool Todo) và phiên sửa lỗi cuộn | user ("Ok đồng ý") |
+| 2026-12-24 | Điểm dừng 1 và 2: **đo một workspace là đủ**, làm tiếp 173b; giữ bước gộp và ngưỡng G1–G3. Trước đó lộ trình đòi đo cả hai workspace. Cổng dùng thật ở M2 không đổi | user ("1 workspace là đủ rồi") |
+| 2026-12-24 | Mỗi workspace trong danh sách có host riêng; domain là phạm vi tổ chức. Có xoá workspace từ 173b (chưa có token gắn vào), 178 vẫn làm phần gỡ trọn luồng | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 
 ## Nguyên tắc sắp xếp
 
@@ -43,7 +45,7 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 Đợt 3:  176b ─▶ 177b ─▶ 178b ─▶ 176f ─▶ 177f ─▶ 178f ══[cổng dùng thật ═▶ MVP xong]
 ```
 
-170b xong là user chạy lệnh đo được ngay; phiên backend không chờ mà làm tiếp 171b, 172b trên dữ liệu giả. Số đo của 170b rơi vào ca "dừng" thì bỏ phần còn lại. **Không bắt đầu 173b trước khi user qua cả hai điểm dừng.**
+170b xong là user chạy lệnh đo được ngay; phiên backend không chờ mà làm tiếp 171b, 172b trên dữ liệu giả. Số đo của 170b rơi vào ca "dừng" thì bỏ phần còn lại. **Không bắt đầu 173b trước khi user qua cả hai điểm dừng** (đã qua 2026-12-24, đo ở một workspace).
 
 ### Tách b và f
 
@@ -52,7 +54,7 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 170b | Trọn story 170 (lệnh, không có giao diện) | M | – |
 | 171b | Trọn story 171 (không có giao diện) | M | 170b |
 | 172b | Trọn story 172 (lệnh, không có giao diện) | M | 171b |
-| 173b | Khai tool, lưu domain, danh sách workspace và xác nhận gateway, API chỉ admin | S | 172b, qua điểm dừng 2 |
+| 173b | ✅ Khai tool, lưu domain, danh sách workspace và xác nhận gateway, API chỉ admin | S | 172b, qua điểm dừng 2 |
 | 174b | Bảng kết nối, niêm phong token, kiểm scope và workspace, API nối/thay/xoá | M | 173b |
 | 175b | API danh sách channel gộp các workspace, kiểm lựa chọn channel và khoảng ngày | S | 174b |
 | 173f | Tool trên shell, trang cấu hình của admin | S | 173b, 175b |
@@ -106,7 +108,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 | Đủ và memo gộp tốt hơn | Làm M1 |
 | Chạy quá lâu hoặc bị gateway giới hạn | Giảm số channel hoặc khoảng ngày; ghi trần vào 175 |
 
-**Xong khi:** hai lệnh đã chạy trên máy công ty ở cả hai workspace, kết quả ghi vào spec 170–172 dưới dạng số đếm, và user đã quyết ở điểm dừng 2.
+**Xong khi:** hai lệnh đã chạy trên máy công ty, kết quả ghi vào spec 170–172 dưới dạng số đếm, và user đã quyết ở điểm dừng 2. **Đã xong 2026-12-24** với một workspace (user chốt một workspace là đủ); workspace 2 đo được lúc nào thì ghi thêm.
 
 ## M1 — Kết nối và chọn channel
 
@@ -147,7 +149,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 
 ## Checklist nghiệm thu MVP
 
-- [ ] M0 đã chạy ở cả hai workspace; output không có token, tên hay nội dung.
+- [x] M0 đã chạy ở một workspace (user chốt 2026-12-24 là đủ); output không có token, tên hay nội dung.
 - [ ] App không gọi được method Slack nào ngoài danh sách đọc; token có scope thừa bị từ chối.
 - [ ] Token không xuất hiện dạng rõ trong `app.db`, bản sao lưu, log, response hay thông báo lỗi.
 - [ ] Chỉ đọc tin ở channel đã chọn, thuộc workspace trong danh sách.
@@ -188,7 +190,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 - 170: tên context (`catchup` là đề xuất); một hay hai context; dạng link tin gốc khi có nhiều workspace.
 - 171: cỡ mỗi phần, và cách xử lý một thread dài hơn một phần.
 - 172: file chấm thử để ở đâu, tự xoá khi nào; lệnh đọc credential AI đã lưu theo cách của `translate-parity`.
-- 173: tên hiển thị của tool; khai tool thế nào để admin dùng được mà chưa cấp được cho member (hôm nay danh mục chỉ có tool cấp được và tool hệ thống).
+- 173: tên hiển thị của tool (173f). Khai tool chỉ cho admin: đã chốt ở 173b bằng `ADMIN_ONLY_TOOLS`.
 - 176: ngày cuối kỳ nghỉ là hôm nay thì lấy tin tới lúc nào.
 
 ## Còn chờ user

@@ -148,7 +148,7 @@ Story này **không có route HTTP**. Hợp đồng nội bộ cho 176 (chạy n
 - [x] Phiếu chấm lần 2 (workspace 1): (1) việc chờ tôi thiếu ở danh sách ý: 0; (2) ý sai hoặc mờ trong memo: 0 sai, 2 mờ nhẹ; (3) 10 ý mở link so tin gốc: 0 sai, nhóm chờ tôi 0 sai; (4) memo giúp bắt đầu nhanh hơn, danh sách ý giúp tìm thread gốc; (5) 5 phút; (6) link đúng cấu trúc 25/25 (lần 1 user mở link: đúng tin).
 
 ## Câu hỏi mở
-- [ ] (điểm dừng 2) Giữ bước gộp, bỏ nó (hướng A), hay dừng tool; ngưỡng G1–G3 có giữ không.
+- [x] (điểm dừng 2) User chốt 2026-12-24: kết quả ổn, một workspace là đủ, làm tiếp. Giữ bước gộp và ngưỡng G1–G3.
 - [ ] (đo) Cỡ phần 40 000 ký tự, trần gộp 150 000 ký tự có hợp model thật của gateway không; gateway có trả `rate_limited` tạm thời không (171 đang coi là lỗi dừng).
 - [ ] Dạng link tin gốc mở đúng tin không (D-4).
 
