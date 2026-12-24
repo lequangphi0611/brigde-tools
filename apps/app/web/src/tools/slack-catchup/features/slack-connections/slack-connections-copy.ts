@@ -109,6 +109,7 @@ export const copy = {
     title: (name: string) => `Xoá token của “${name}”?`,
     body: (host: string, hint: string) =>
       `Bridge Tools sẽ ngừng đọc Slack ở ${host} và xoá hẳn token ${hint}. Token trên Slack vẫn dùng được cho tới khi bạn tự thu hồi ở đó. Muốn kết nối lại, bạn phải dán token lần nữa.`,
+    leaked: "Nghi token bị lộ thì bấm Huỷ và thu hồi trên Slack trước: token còn lưu ở đây thì “Kiểm tra lại” mới cho biết đã thu hồi xong.",
     confirm: "Xoá token",
     removing: "Đang xoá…",
     cancel: "Huỷ",
@@ -136,7 +137,7 @@ export const copy = {
     revokeSummary: "Cách thu hồi token trên Slack",
     revokeIntro: "Xoá hay thay token trong Bridge Tools không thu hồi token trên Slack: ai đang giữ token cũ vẫn dùng được. Muốn token hết tác dụng, thu hồi trên Slack:",
     revokeOpenBefore: "Mở ",
-    revokeOpenAfter: ", chọn app đã tạo cho workspace đó (tên Catchup Read Only).",
+    revokeOpenAfter: ", chọn app đã tạo cho workspace đó (tên Catchup Read Only). Nhiều app trùng tên thì chọn theo workspace của app.",
     revokeRest: [
       "Thu hồi mọi token ở trang quyền của app (OAuth & Permissions, Revoke All OAuth Tokens). Không dùng app nữa thì xoá hẳn app.",
       "Nếu token còn lưu ở đây, bấm “Kiểm tra lại”: trạng thái thành “Cần nhập lại” nghĩa là đã thu hồi xong.",

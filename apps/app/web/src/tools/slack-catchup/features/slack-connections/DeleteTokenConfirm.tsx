@@ -51,6 +51,7 @@ export function DeleteTokenConfirm({ workspaceId, name, host, tokenHint, onCance
     >
       <h2 id={headingId} className={`${styles.heading} ${styles.wrap} t-title-section`}>{d.title(name)}</h2>
       <p id={bodyId} className={`${styles.wrap} t-body`}>{d.body(host, tokenHint)}</p>
+      <p className={`${styles.wrap} t-body`}>{d.leaked}</p>
       {failed ? (
         <p className={`${styles.error} t-meta`} role="alert" data-testid="catchup-connection-delete-error" data-error="failed">{d.failed}</p>
       ) : null}
