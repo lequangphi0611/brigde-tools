@@ -49,9 +49,11 @@ Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy l�
 5. **Quyền dùng:** hiện chỉ admin dùng được tool này.
 6. **Workspace thứ hai:** không chặn code, nhưng phải thử đủ cả hai trước khi coi là xong.
 
+7. **Memo qua LAN:** đọc được từ máy khác, không giới hạn ở máy chạy app ("Như vậy thì sao người khác dùng được. Cứ cho gửi đi. Vì mạng lan trong công ty nên yên tâm"). Vẫn chỉ chủ memo xem được; quyền dùng tool vẫn chỉ admin. Áp dụng cho 177f.
+
 ## Còn chờ user quyết
 - **Trước khi thêm admin thứ hai hoặc mở cho member:** khoá hoặc hạ quyền một tài khoản thì token Slack và memo đang chạy của người đó xử lý thế nào.
-- **Trước 177f:** app mở qua LAN thì memo đọc được từ máy khác hay chỉ trên máy chạy app.
+- **Dán token qua LAN:** 174b đang chặn (`connect_local_only`). Người ở máy khác muốn tự kết nối thì phải mở; đã hỏi user 2026-12-24, chưa có câu trả lời thì giữ chặn.
 
 ## Rà lại phần backend 2026-12-24 (user: "Chưa mở, sửa ngay")
 Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migration. Tự chốt, chờ user xác nhận:
