@@ -22,8 +22,8 @@ Máy chạy app chuyển từ Windows sang Mac mini, Windows vẫn phải dùng 
 2. **Code theo (a).** Nền tảng được tiêm vào use case như `environment.platform` hiện có. `main.ts` của CLI là nơi duy nhất chọn bộ adapter. Bố cục `releases`, `current.txt`, `service.json`, `deploy.json` giữ nguyên.
 3. **`installRoot` mặc định `~/bridge-tools`.** Tránh Desktop, Documents, Downloads vì macOS giới hạn quyền đọc của chương trình nền ở đó.
 4. **`dataDir` giữ `~/.local/share/gh-issue-translator`** như code hiện tại. Lệnh cài ghi đường dẫn này vào `service.json`, để app nền không tính ra chỗ khác vì thiếu biến môi trường của Terminal.
-5. **PATH và biến CA/proxy ghi vào `service.json.env`** lúc cài, vì launchd không đọc cấu hình shell. Launcher đã áp `service.env` sẵn. Windows giữ cách `setx` ở mức user.
-6. **Đường dẫn node** lấy từ PATH khi trỏ cùng file với `process.execPath`, để không ghim vào thư mục có số phiên bản của Homebrew.
+5. **PATH của phiên cài, biến CA/proxy và biến chỉ chỗ cấu hình của `gh`, `claude` ghi vào `service.json.env`** lúc cài, vì launchd không đọc cấu hình shell. Không dựa vào Homebrew: máy công ty có thể cài công cụ ở chỗ khác. Biến chứa token không được chép. Launcher đã áp `service.env` sẵn. Windows giữ cách `setx` ở mức user.
+6. **Đường dẫn node** lấy từ PATH khi trỏ cùng file với `process.execPath`, để không ghim vào thư mục có số phiên bản (vd của Homebrew). Không khớp mục nào thì dùng `process.execPath`.
 7. **Dừng app:** `launchctl kill`, giữ LaunchAgent đang nạp; `bootout` chỉ dùng khi gỡ. Sau đó tìm process theo dòng lệnh bằng `ps` và dừng cả cây con, cùng ý với cách (iii) của ADR-0026.
 8. **Trạng thái job** đọc từ `launchctl print`, chỉ lấy vài trường (đang chạy, mã thoát cuối). Không coi đầu ra lệnh này là giao diện ổn định: không đọc được thì trả "không biết". App sống hay chết vẫn xác định bằng HTTP.
 9. **Trạng thái nạp:** có plist mà chưa nạp là `ready`, lệnh chạy tự nạp trước. Bị tắt trong System Settings là `disabled`. Nạp có thể làm app chạy ngay, nên lệnh chạy phải chấp nhận job đang chạy.
