@@ -137,6 +137,7 @@ User làm trên máy công ty, song song M1. Chỉ gõ lại mã và số, ghi v
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
+| 162 | **Menu ⋯ gọn:** ⋯ của việc và sticky mở dropdown nổi có icon, không đẩy nội dung; thêm "Lên đầu" cho việc. Làm trước 150a (user 2026-12-24) | `todo` | có | M | 159 |
 | 150a | **Cờ Quan trọng và hạn cho việc gõ tay**, tuỳ chọn; ghi nhanh vẫn chỉ cần tên. Hạn hiện theo ngày VN; quá hạn có chữ, không chỉ màu. Làm trước K1 (user 2026-12-24). Dữ liệu và API phải chừa chỗ cho issue (tham chiếu `{ kind, id }` như Hôm nay) | `todo` | có | M | 146 |
 | 150b | **Cờ Quan trọng và hạn cho issue:** hai giá trị là của riêng user, nói rõ không ghi lên GitHub, và chỉ lưu khi user đặt | `todo` | có | S | 149, 150a |
 | 151 | **Gợi ý cho hôm nay, hai nhóm tách riêng:** "Sắp tới hạn" (quá hạn lên đầu) và "Quan trọng, chưa có hạn" (để lâu nhất lên đầu), cả hai loại việc; mỗi gợi ý có lý do đọc được; một lần bấm đưa vào Hôm nay. Việc hôm trước chưa xong (147) đứng đầu. Quy tắc code, không AI, không điểm tổng. Có câu nhắc khi hơn nửa số việc đang mở bị gắn Quan trọng | `todo` | có | S | 147, 150 |

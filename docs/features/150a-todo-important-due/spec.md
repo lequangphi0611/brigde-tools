@@ -368,3 +368,5 @@ Mỗi bước một commit, theo TDD.
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ "spec+review". Năm câu hỏi mở tạm theo đề xuất, **chờ user xác nhận ở GATE design** |
 | 2 Design | 2026-12-24 | Canvas 17 khung: https://claude.ai/artifact/LkXc5UEK2A5P5XYxkNPA82. Không token mới, thêm `IconFlag` |
 | GATE 2 | 2026-12-24 | User: "duyệt cả hai" (design kèm đề xuất). Đã duyệt: canvas; năm câu hỏi mở (đề xuất trong spec); các chỗ lệch AC: câu "Nhập hạn rồi nhấn Enter" ở ô trống, dòng đọc lại nằm **dưới** ô, đang nhập thì ẩn chữ hạn cũ và không mở được ô sửa tên, "Bỏ hạn" dùng chung "Đang lưu…", mở ⋯ ở dòng thường thì chừa 18px dưới tên, cờ cộng hạn khác năm thì hai dòng chữ. E2e nên kiểm thêm: ở 1280×800, bấm cờ xong chữ "Quan trọng" còn trong tầm nhìn |
+| 3 E2e | 2026-12-24 | `e2e-writer`: 53 test, đỏ hết vì thiếu tính năng. **Chưa khoá**: bản nháp ở `e2e-draft.spec.ts.txt` cùng thư mục |
+| Tạm dừng | 2026-12-24 | User yêu cầu đổi ⋯ sang dropdown (story 162). Làm 162 trước; sau đó chỉnh AC-1, AC-2, bố cục hàng nút và e2e nháp theo menu mới, dời nháp về `e2e/specs/`, khoá, rồi implement |
