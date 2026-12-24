@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
-import { childFailed, closedHolder, reopenedRoots, showOutcome, staleTickErrors, toldElsewhere, topmostHidden } from "./board-changes.ts";
+import { childFailed, closedHolder, finishFailed, reopenedRoots, showOutcome, staleTickErrors, toldElsewhere, topmostHidden } from "./board-changes.ts";
 import { boardTree, doneTaskIds } from "./board-tree.ts";
+import type { TickOrigin } from "./tick-sender.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const task = (id: number, stickyId: number, done: boolean): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt: done ? DONE_AT : null, position: id });
@@ -50,7 +51,7 @@ describe("sticky trên cùng trong các sticky vừa ẩn (158 AC-6)", () => {
 });
 
 describe("câu lỗi tick cũ của việc gốc (158 AC-9)", () => {
-  const error = (taskId: number, done: boolean) => ({ taskId, title: "x", done });
+  const error = (taskId: number, done: boolean) => ({ taskId, title: "x", done, origin: "toggle" as const });
 
   it("bảng đã đúng như lần tick muốn thì câu lỗi sai; chưa đúng thì giữ", () => {
     expect(staleTickErrors([error(1, true)], tree(true, true, true))).toEqual([1]);
@@ -78,20 +79,37 @@ describe("hoàn tác vào chỗ đang ẩn (158 AC-10)", () => {
 });
 
 const childNotice = { kind: "child", text: "đã ẩn", root: { taskId: 1, stickyId: 1, title: "A" } } as const;
-const errorsOf = (...ids: number[]) => new Map(ids.map((taskId) => [taskId, { taskId, title: "x", done: true }]));
+const errorsFrom = (origin: TickOrigin, ...ids: number[]) => new Map(ids.map((taskId) => [taskId, { taskId, title: "x", done: true, origin }]));
+const errorsOf = (...ids: number[]) => errorsFrom("toggle", ...ids);
 
-describe("câu lỗi đã nói ở khay hay cạnh nút thì không lặp ở sticky (158 AC-9)", () => {
-  it("câu Hiện lại đang ghi lỗi: đúng khi việc gốc của nó có lần tick lỗi", () => {
-    expect(childFailed(childNotice, errorsOf(1))).toBe(true);
-    expect(childFailed(childNotice, errorsOf(2))).toBe(false);
-    expect(childFailed({ kind: "moved", text: "x" }, errorsOf(1))).toBe(false);
-    expect(childFailed(null, errorsOf(1))).toBe(false);
+describe("lỗi tick việc gốc hiện ở nơi phát lệnh (158 AC-9)", () => {
+  const places = (origin: TickOrigin, notice: typeof childNotice | null, footer: readonly number[]) => ({
+    footer: finishFailed(errorsFrom(origin, 1), 1),
+    dock: childFailed(notice, errorsFrom(origin, 1)),
+    silencedAtTask: toldElsewhere(notice, errorsFrom(origin, 1), new Set(footer)).has(1),
   });
 
-  it("gồm việc của khay đang ghi lỗi và việc có lỗi cạnh nút; khay đóng, nút mất thì không còn", () => {
-    expect(toldElsewhere(childNotice, errorsOf(1, 3), new Set([3]))).toEqual(new Set([1, 3]));
-    expect(toldElsewhere(null, errorsOf(1, 3), new Set())).toEqual(new Set());
-    expect(toldElsewhere(childNotice, errorsOf(3), new Set())).toEqual(new Set());
+  it("từ nút Xong việc gốc: cạnh nút, khay không ghi, sticky và dải im", () => {
+    expect(places("finish", childNotice, [1])).toEqual({ footer: true, dock: false, silencedAtTask: true });
+  });
+
+  it("từ Hiện lại: ở khay, chân sticky con không ghi, sticky và dải im", () => {
+    expect(places("show", childNotice, [])).toEqual({ footer: false, dock: true, silencedAtTask: true });
+  });
+
+  it("từ ô tick: chỉ ở sticky và dải, kể cả khi khay đang có câu Hiện lại", () => {
+    expect(places("toggle", childNotice, [])).toEqual({ footer: false, dock: false, silencedAtTask: false });
+  });
+
+  it.each(["finish", "show"] as const)("nơi phát lệnh (%s) không còn hiện thì câu ở sticky hiện lại", (origin) => {
+    expect(places(origin, null, []).silencedAtTask).toBe(false);
+  });
+
+  it("chỉ xét đúng việc: lỗi của việc khác không bị im theo", () => {
+    expect(childFailed(childNotice, errorsFrom("show", 2))).toBe(false);
+    expect(childFailed({ kind: "moved", text: "x" }, errorsFrom("show", 1))).toBe(false);
+    expect(finishFailed(errorsFrom("finish", 2), 1)).toBe(false);
+    expect(toldElsewhere(childNotice, errorsFrom("finish", 3), new Set([3, 4]))).toEqual(new Set([3]));
   });
 });
 

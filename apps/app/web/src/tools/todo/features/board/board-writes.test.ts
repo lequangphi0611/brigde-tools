@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
-import { chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, tickTask, undoDelete } from "./board-writes.ts";
+import { chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, doneCount: 0, tasks });
@@ -837,7 +837,7 @@ describe("hoàn tác, chuyển: bỏ câu lỗi cũ lúc bắt đầu (158 AC-7)
 
   it("bỏ cả câu Hiện lại đang ghi lỗi", async () => {
     const { calls } = setup(doneRoot);
-    tickQueue.set({ taskId: 1, stickyId: 1, title: "P" }, false);
+    showRoot({ taskId: 1, stickyId: 1, title: "P" });
     calls[0]!.answer(500, { error: "internal" });
     await settle();
     dockStore.child({ taskId: 1, stickyId: 1, title: "P" }, "đã ẩn");
@@ -905,5 +905,32 @@ describe("mở sticky con khi việc đã đóng ở nơi khác (158 AC-8)", () 
     expect(cached()!.stickies.map((s) => s.id)).toEqual([1]);
     expect(dockStore.snapshot().boardError).toBe("Việc này đã xong. Bỏ tick rồi mở sticky con.");
     expect(arrangeStore.get().pending).toBeNull();
+  });
+});
+
+describe("lần tick lỗi nhớ nơi phát lệnh (158 AC-9)", () => {
+  const target = { taskId: 1, stickyId: 1, title: "P" };
+
+  it.each([
+    ["finish", () => finishRoot(target, 0)],
+    ["show", () => showRoot(target)],
+    ["toggle", () => tickTask(target, true, 0, true)],
+  ])("%s", async (origin, send) => {
+    const { calls } = setup(sticky(1, "s", [task(1, "P")]));
+    send();
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    expect(tickQueue.snapshot().errors.get(1)).toMatchObject({ taskId: 1, origin });
+  });
+
+  it("bấm ô tick khi lệnh từ nút còn đang gửi: lỗi thuộc về lần bấm sau cùng", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "P")]));
+    finishRoot(target, 0);
+    tickTask(target, false, 0);
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    calls[1]!.answer(500, { error: "internal" });
+    await settle();
+    expect(tickQueue.snapshot().errors.get(1)).toMatchObject({ done: false, origin: "toggle" });
   });
 });

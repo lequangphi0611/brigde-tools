@@ -1,6 +1,6 @@
 import { closedStickies, doneTaskIds, type BoardTree, type ShownSticky } from "./board-tree.ts";
 import type { DockMessage } from "./dock-store.ts";
-import type { TickError, TickState } from "./tick-sender.ts";
+import type { TickError, TickOrigin, TickState } from "./tick-sender.ts";
 
 /** Đọc ra từ hai lần bảng đổi (158). Thuần. */
 
@@ -43,17 +43,21 @@ export function closedHolder(tree: Pick<BoardTree, "stickies">, item: { readonly
   return holder !== undefined && closedStickies(tree).has(holder.id) ? holder : null;
 }
 
-const hasError = (errors: TickState["errors"], taskId: number): boolean => [...errors.values()].some((e) => e.taskId === taskId);
+const hasError = (errors: TickState["errors"], taskId: number, origin?: TickOrigin): boolean =>
+  [...errors.values()].some((e) => e.taskId === taskId && (origin === undefined || e.origin === origin));
 
-/** Câu kèm "Hiện lại" đang ghi lỗi: lần tick việc gốc của nó không thành. */
-export const childFailed = (notice: DockMessage | null, errors: TickState["errors"]): boolean => notice?.kind === "child" && hasError(errors, notice.root.taskId);
+/** Lỗi của nút "Xong việc gốc": chỉ lần tick phát từ nút đó, để ghi cạnh nút. */
+export const finishFailed = (errors: TickState["errors"], taskId: number): boolean => hasError(errors, taskId, "finish");
+
+/** Câu ở khay đang ghi lỗi: lần "Hiện lại" việc gốc của nó không thành. */
+export const childFailed = (notice: DockMessage | null, errors: TickState["errors"]): boolean => notice?.kind === "child" && hasError(errors, notice.root.taskId, "show");
 
 /**
- * Việc mà lần tick lỗi đã được nói ở khay hay cạnh nút "Xong việc gốc" (`footer`): sticky và dải Hôm nay không nói thêm "Hãy tick lại", trái
- * với "Hãy thử lại" ở đó.
+ * Việc mà lỗi đang hiện đúng nơi phát lệnh, cạnh nút (`footer`) hay ở khay: sticky và dải Hôm nay không nói thêm "Hãy tick lại". Nơi đó mất thì
+ * không còn trong tập này, câu ở việc hiện lại.
  */
 export function toldElsewhere(notice: DockMessage | null, errors: TickState["errors"], footer: ReadonlySet<number>): ReadonlySet<number> {
-  const told = new Set(footer);
+  const told = new Set([...footer].filter((taskId) => finishFailed(errors, taskId)));
   if (notice?.kind === "child" && childFailed(notice, errors)) told.add(notice.root.taskId);
   return told;
 }

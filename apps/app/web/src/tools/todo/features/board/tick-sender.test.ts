@@ -45,7 +45,7 @@ describe("createTickQueue (145 AC-12)", () => {
     answer({ kind: "http", status: 500, code: "internal" });
     await settle();
     expect(q.snapshot().intents.size).toBe(0);
-    expect(q.snapshot().errors.get(1)).toEqual({ taskId: 7, title: "Việc A", done: true });
+    expect(q.snapshot().errors.get(1)).toEqual({ taskId: 7, title: "Việc A", done: true, origin: "toggle" });
     q.set({ ...target, taskId: 8 }, true);
     answer({ kind: "ok", data: task(true) });
     await settle();

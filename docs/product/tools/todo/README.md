@@ -60,7 +60,7 @@ Không có lệnh riêng.
 - Thẻ sticky báo "đang giữ" ở mọi lần vẽ: trang chỉ được `setState` khi tập thật sự đổi (`onKeep`), nếu không React vẽ lại vô hạn khi nhiều tầng cùng nhả.
 - Điều kiện ẩn đọc trạng thái xong trong cache, không đọc lần tick đang gửi; theo dõi "tự mở lại" nhớ trạng thái xong của mọi việc, không chỉ việc đang có sticky con (hoàn tác sticky con làm tầng trên mở lại).
 - Câu lỗi ở khay chỉ do người dùng bỏ (đóng, hay bắt đầu lệnh mới): "vừa ẩn" và "tự mở lại" có thể đến từ tab khác nên không thay câu lỗi (kể cả "Hiện lại" đang ghi lỗi). Vì vậy lệnh đóng (nút, ô tick việc gốc), "Hiện lại", "Chuyển sang…", "Hoàn tác" phải tự bỏ lỗi cũ lúc bắt đầu (`clearOldErrors`, `board-writes.ts`), không thì thành công mà khay im.
-- Lần tick lỗi đã nói ở khay hay cạnh nút "Xong việc gốc" thì sticky và dải Hôm nay không nói thêm (`toldElsewhere`); chỗ đó mất thì câu ở việc hiện lại, lỗi không bị nuốt.
+- Lần tick lỗi hiện ở nơi phát lệnh (`TickError.origin`): nút "Xong việc gốc" thì cạnh nút, "Hiện lại" thì ở khay, ô tick (sticky hay dải) thì ở việc, không ghi ở chân sticky con hay khay. Nơi phát lệnh không còn hiện (nút mất, khay đóng) thì câu ở việc hiện lại (`toldElsewhere`), lỗi không bị nuốt.
 - Thẻ nhả lúc focus rời phải chờ xong cú bấm đang dở (`pointer-gate.ts`): `blur` xảy ra ở `mousedown`, ẩn ngay thì lưới dồn chỗ và cú bấm trượt.
 - Lệnh đang chạy không được đè câu "tự mở lại" bằng "Đã chuyển…", "Đã lấy lại…" (`dockStore.reopens`); nhịp khoá "Hoàn tác" nằm ở `afterUndo`, không ở câu đang hiện.
 

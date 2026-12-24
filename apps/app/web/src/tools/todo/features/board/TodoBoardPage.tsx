@@ -5,7 +5,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
-import { showOutcome, toldElsewhere } from "./board-changes.ts";
+import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
 import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
 import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
 import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
@@ -135,7 +135,7 @@ export function TodoBoardPage() {
   const rootOf = ({ from }: (typeof visible)[number]) =>
     from === null
       ? null
-      : { done: done.has(from.taskId), ticking: ticks.intents.has(from.taskId), failed: [...ticks.errors.values()].some((e) => e.taskId === from.taskId) };
+      : { done: done.has(from.taskId), ticking: ticks.intents.has(from.taskId), failed: finishFailed(ticks.errors, from.taskId) };
   const finish = (sticky: (typeof visible)[number]): void => {
     const { from } = sticky;
     if (from === null || ticks.intents.has(from.taskId) || hideLock.locked()) return;

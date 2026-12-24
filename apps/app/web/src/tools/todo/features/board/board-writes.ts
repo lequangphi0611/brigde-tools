@@ -40,7 +40,7 @@ export function tickTask(target: TickTarget, done: boolean, openChildren: number
 /** "Xong việc gốc" (158): cùng lệnh với ô tick, nhưng bấm lại thì bỏ câu lỗi cũ của chính việc này trước. */
 export function finishRoot(target: TickTarget, openChildren: number): void {
   tickQueue.forget(target.taskId);
-  tickTask(target, true, openChildren, true);
+  tickTask({ ...target, origin: "finish" }, true, openChildren, true);
 }
 
 /** Bấm tiến độ lúc sticky con đang ẩn (158): nói vì sao, kèm "Hiện lại". Không đổi gì trên bảng. */
@@ -430,5 +430,5 @@ export async function openChild(taskId: number, title: string): Promise<number |
 export function showRoot(target: TickTarget): void {
   tickQueue.forget(target.taskId);
   clearOldErrors();
-  tickTask(target, false, 0);
+  tickTask({ ...target, origin: "show" }, false, 0);
 }
