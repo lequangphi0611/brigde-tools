@@ -540,12 +540,12 @@ test("AC-5 Còn việc con thì chưa tick được", async ({ page, harness }) 
   await expectUnlocked(toggle(page, P));
   await expectUnlocked(itemToggle(page, P));
 
+  await expectTitles(child(page, ids[0]!), ["việc 3", "việc 2", "việc 1"]);
   await toggle(page, P).click();
   await expectState(page, P, "done");
   await expect(item(page, P)).toHaveAttribute("data-state", "done");
   await expect.poll(() => apiDone(page.request, P), T10).toBe(true);
-  await expect(child(page, ids[0]!)).toBeVisible();
-  await expectTitles(child(page, ids[0]!), ["việc 3", "việc 2", "việc 1"]);
+  await expect(child(page, ids[0]!)).toHaveCount(0);
   expect(sub.ids).toHaveLength(3);
 });
 
@@ -558,7 +558,7 @@ test("AC-5 Sticky con trống không khoá việc gốc", async ({ page, harness
   await toggle(page, P).click();
   await expectState(page, P, "done");
   await expect.poll(() => apiDone(page.request, P), T10).toBe(true);
-  await expect(child(page, ids[0]!)).toBeVisible();
+  await expect(child(page, ids[0]!)).toHaveCount(0);
 });
 
 test("AC-5 Dòng đang lưu không khoá việc gốc, lưu xong thì việc gốc mở lại", async ({ page, harness: _harness }) => {
@@ -629,7 +629,7 @@ test("AC-6 Bỏ tick việc dưới cùng thì các việc gốc phía trên m�
   await openBoard(page);
   await expectState(page, "việc A", "done");
 
-  await toggle(page, "việc C").click();
+  await itemToggle(page, "việc C").click();
   await expectState(page, "việc C", "open");
   await expect(item(page, "việc C")).toHaveAttribute("data-state", "open", T10);
   await expectReopened(page);
@@ -641,7 +641,7 @@ test("AC-6 Ghi việc mới vào sticky con thì các việc gốc mở lại", 
   await openBoard(page);
   await expectState(page, "việc A", "done");
 
-  await addIn(child(page, t.b), "việc mới");
+  await apiTask(page.request, t.childB, "việc mới");
   await expectState(page, "việc mới", "open");
   await expectReopened(page);
   await expectState(page, "việc C", "done");
@@ -665,9 +665,9 @@ test("AC-6 Hoàn tác một việc chưa xong đã xoá thì các việc gốc m
 test("AC-6 Chuyển một việc chưa xong vào sticky con thì các việc gốc mở lại", async ({ page, harness }) => {
   const t = await threeDone(page, harness);
   await seed(page.request, ["việc X"], COMMON, 1);
-  await finishAll(page, [t.c, t.b, t.a]);
   await openBoard(page);
-  await expectState(page, "việc A", "done");
+  await blindUntilWrite(page, "PUT");
+  await finishAll(page, [t.c, t.b, t.a]);
 
   await move(page, "việc X", "việc B (từ việc A)");
   await expectTitles(child(page, t.b), ["việc X", "việc C"]);
@@ -699,7 +699,7 @@ test("AC-6 Giới hạn 200 không chặn việc mở lại", async ({ page, har
   await openBoard(page);
   await expectState(page, P, "done");
 
-  await addIn(child(page, topicSticky.ids[0]!), "việc mới");
+  await apiTask(page.request, sub.stickyId, "việc mới");
   await expectState(page, P, "open");
   await expect(topic(page).getByTestId("todo-sticky-open-count")).toHaveText("201 chưa xong", T10);
   await expect.poll(() => apiDone(page.request, P), T10).toBe(false);
@@ -1033,7 +1033,7 @@ test("AC-12 Hôm nay", async ({ page, harness }) => {
   await expect(item(page, P)).toHaveAttribute("data-state", "done", T10);
   await expect(item(page, P).getByTestId("todo-today-rank")).toHaveCount(0);
   await expect.poll(() => apiDone(page.request, P), T10).toBe(true);
-  await toggle(page, "việc X").click();
+  await itemToggle(page, "việc X").click();
   await expect(item(page, P)).toHaveAttribute("data-state", "open", T10);
   await expect(item(page, P).getByTestId("todo-today-rank")).toContainText("2");
 });
@@ -1073,7 +1073,7 @@ test("AC-13 Tab khác vừa tick thì không mở được", async ({ page, harn
   await expect(children(page)).toHaveCount(0);
 });
 
-test("AC-13 Việc gốc đã xong không bị gập", async ({ page, harness }) => {
+test("AC-13 Việc gốc đã xong gập như mọi việc, mở ra thì luôn thấy", async ({ page, harness }) => {
   await harness.setClock("2026-12-01T03:00:00Z");
   const { stickyId, ids } = await seed(page.request, [P]);
   const sub = await seedChild(page.request, ids[0]!, numbered("con", 5));
@@ -1086,10 +1086,11 @@ test("AC-13 Việc gốc đã xong không bị gập", async ({ page, harness })
   await openBoard(page);
   await expect(topic(page)).toContainText("Đã xong (26)");
   await expect(topic(page).getByTestId("todo-done-toggle")).toHaveAttribute("aria-expanded", "false");
+  await expect(task(page, P)).toHaveCount(0);
+  await topic(page).getByTestId("todo-done-toggle").click();
   await expectState(page, P, "done");
-  await parentLink(child(page, ids[0]!)).click();
-  await expect(task(page, P)).toBeInViewport();
-  await expect(progress(page, P)).toBeFocused();
+  await toggle(page, P).click();
+  await expect(child(page, ids[0]!)).toBeVisible(T10);
 
   const section = child(page, ids[0]!);
   await expect(section.getByTestId("todo-task")).toHaveCount(3);
