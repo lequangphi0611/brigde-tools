@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
 import { registerTranslatorApi } from "../tools/translator/http/translator-api.ts";
+import { registerSlackCatchupApi } from "../tools/slack-catchup/http/slack-catchup-api.ts";
 import { registerTodoApi } from "../tools/todo/http/todo-api.ts";
 import { registerWorklogAssistantApi } from "../tools/worklog-assistant/http/worklog-assistant-api.ts";
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
@@ -90,6 +91,8 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   registerWorklogAssistantApi(api, deps.worklogAssistant, currentUserId);
   // 145: Todo (bảng sticky riêng của từng người).
   registerTodoApi(api, deps.todo, currentUserId);
+  // 173: Slack Catchup (cấu hình của admin).
+  registerSlackCatchupApi(api, deps.slackCatchup, currentUserId);
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   // Cũng qua cổng: chưa đăng nhập thì 401 chứ không lộ route nào có hay không.
   app.all("/api/*", async (c) => sessionGate(c, { method: c.req.method, public: false }) ?? c.json({ error: "not_found" }, 404));

@@ -802,6 +802,18 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)",
     expect(methods).toEqual(["probe", "authTest", "listMyChannels", "history", "replies", "userInfo"]);
   });
 
+  it("L19 (173) AllowedWorkspaceRepository, CurrentAiGateway chỉ khai báo ở application của catchup; chỉ SqliteAllowedWorkspaceRepository cài kho và chỉ composition-root.ts dựng nó; ngoài migration và test, chỉ nó nhắc bảng catchup_workspace", () => {
+    const APP = `${TOOL}/contexts/catchup/application`;
+    const SQLITE = `${TOOL}/contexts/catchup/infrastructure/sqlite-allowed-workspace-repository.ts`;
+    const code = codeFiles.map(rel).filter((p) => !isTest(p));
+    const declaring = (name: string) => code.filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+    expect(declaring("AllowedWorkspaceRepository")).toEqual([`${APP}/allowed-workspace-repository.port.ts`]);
+    expect(declaring("CurrentAiGateway")).toEqual([`${APP}/current-ai-gateway.port.ts`]);
+    expect(code.filter((p) => /implements\s+[^{]*\bAllowedWorkspaceRepository\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(code.filter((p) => /new\s+SqliteAllowedWorkspaceRepository\s*\(/.test(read(p)))).toEqual(["composition-root.ts"]);
+    expect(code.filter((p) => /\bcatchup_workspace\b/.test(read(p)))).toEqual([SQLITE]);
+  });
+
   const AI_PORT = `${TOOL}/contexts/catchup/application/catchup-ai.port.ts`;
 
   it("L19 (171) CatchupAi chỉ khai báo ở application của catchup; lớp cài nó (không phải test) chỉ là ScriptedCatchupAi; adapter thật là catchupAiOf ở composition-root.ts", () => {

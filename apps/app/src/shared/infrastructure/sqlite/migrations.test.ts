@@ -1538,3 +1538,26 @@ describe("157 migration 0046 todo-child-sticky", () => {
     db.close();
   });
 });
+
+describe("173 migration 0047 catchup-workspace", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("DB ở 0046: thêm bảng rỗng, id không cấp lại, host duy nhất, không khoá ngoại", () => {
+    expect(all.find((m) => m.number === 47)?.name).toBe("0047-catchup-workspace");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(46));
+    expect(runMigrations(db, upTo(47))).toEqual([47]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM catchup_workspace").get()).toEqual({ n: 0 });
+    const columns = db.raw.prepare("PRAGMA table_info(catchup_workspace)").all() as Array<{ name: string }>;
+    expect(columns.map((c) => c.name)).toEqual(["id", "name", "host", "added_at", "added_by"]);
+    const add = db.raw.prepare("INSERT INTO catchup_workspace (name, host, added_at, added_by) VALUES (?, ?, 't0', ?)");
+    add.run("A", "a.slack.com", 1);
+    expect(() => add.run("B", "a.slack.com", 1)).toThrow();
+    expect(() => add.run("B", "b.slack.com", 0)).toThrow();
+    db.raw.exec("DELETE FROM catchup_workspace");
+    expect(Number(add.run("A", "a.slack.com", 1).lastInsertRowid)).toBe(2);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(catchup_workspace)").all()).toEqual([]);
+    db.close();
+  });
+});

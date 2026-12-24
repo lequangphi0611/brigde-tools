@@ -17,6 +17,10 @@ import { HttpSlackGateway } from "./tools/slack-catchup/contexts/catchup/infrast
 import type { SlackGateway } from "./tools/slack-catchup/shared/ports/slack-gateway.port.ts";
 import type { CatchupAi, CatchupAiFailureReason, CatchupCredentialReason } from "./tools/slack-catchup/contexts/catchup/application/catchup-ai.port.ts";
 import { gatewayLockVerdict } from "./tools/slack-catchup/contexts/catchup/domain/gateway-lock.ts";
+import type { CurrentAiGateway } from "./tools/slack-catchup/contexts/catchup/application/current-ai-gateway.port.ts";
+import { SourceSettings } from "./tools/slack-catchup/contexts/catchup/application/source-settings.ts";
+import { SqliteAllowedWorkspaceRepository } from "./tools/slack-catchup/contexts/catchup/infrastructure/sqlite-allowed-workspace-repository.ts";
+import type { SlackCatchupApiDeps } from "./tools/slack-catchup/http/slack-catchup-api.ts";
 import type { SlackMemoTrialRuntimeFactory, TrialAiCheck, TrialOpenResult } from "./tools/slack-catchup/cli/slack-memo-trial/trial-runtime.ts";
 import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
@@ -372,6 +376,8 @@ export interface Deps extends TranslatorApiDeps {
   worklogAssistant: WorklogAssistantApiDeps;
   /** 145: use case của Todo (context Task Board). */
   todo: TodoApiDeps;
+  /** 173: cấu hình của admin cho Slack Catchup (`/api/slack-catchup/admin/*`). */
+  slackCatchup: SlackCatchupApiDeps;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
@@ -800,6 +806,31 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     chooseForToday: new ChooseForToday(deps),
     placeTodayItem: new PlaceTodayItem(deps),
     openChildSticky: new OpenChildSticky(deps),
+    log: w.log,
+    classifyStorageError: classifyStorageFailure,
+  };
+}
+
+/** (173, ADR-0071) Gateway AI hiện tại cho Slack Catchup: chỉ dấu vân và dạng che mà trang Cài đặt AI đang hiện, không base URL. */
+export function currentAiGatewayOf(settings: Pick<GetAiSettings, "read">): CurrentAiGateway {
+  return {
+    read: () => {
+      const { baseUrl } = settings.read();
+      return baseUrl.state === "set" ? { fingerprint: baseUrl.fingerprint, maskedBaseUrl: baseUrl.masked } : null;
+    },
+  };
+}
+
+function wireSlackCatchup(w: { storage: Database; settings: SettingStore; unitOfWork: UnitOfWork; clock: Clock; aiSettings: Pick<GetAiSettings, "read">; log: (line: string) => void }): SlackCatchupApiDeps {
+  return {
+    sourceSettings: new SourceSettings({
+      settings: w.settings,
+      workspaces: new SqliteAllowedWorkspaceRepository(w.storage),
+      gateway: currentAiGatewayOf(w.aiSettings),
+      unitOfWork: w.unitOfWork,
+      clock: w.clock,
+      log: w.log,
+    }),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
@@ -1588,6 +1619,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       accountAiKey: aiSecrets.account,
       worklogAssistant: worklog.api,
       todo: wireTodo({ storage, unitOfWork, clock, log: () => {} }),
+      slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, log: () => {} }),
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
@@ -1767,6 +1799,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     accountAiKey: aiSecrets.account,
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
     todo: wireTodo({ storage, unitOfWork, clock, log }),
+    // 173: cấu hình của Slack Catchup; gateway đọc từ Cài đặt AI mỗi lần, không giữ lại.
+    slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, log }),
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,

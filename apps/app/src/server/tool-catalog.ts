@@ -17,13 +17,20 @@ export const GRANTABLE_TOOLS: readonly GrantableTool[] = [
 /** Tool hệ thống: chỉ admin, không bao giờ cấp được (058: khu Quản trị `admin`). */
 export const SYSTEM_TOOLS: readonly string[] = ["admin"];
 
+/**
+ * (173) Tool có màn hình riêng nhưng mới chỉ cho admin: không cấp được cho member (không ở `GRANTABLE_TOOLS`), cổng phân quyền chặn member như
+ * tool hệ thống. Khác `SYSTEM_TOOLS`: khi mở cho member thì chuyển tool sang `GRANTABLE_TOOLS`.
+ */
+export const ADMIN_ONLY_TOOLS: readonly string[] = ["slack-catchup"];
+
 /** (116, ADR-0053) Tool được khai route `scoped`: tool cấp được có `scope: "project"` (hôm nay chỉ `translator`). */
 export const SCOPED_TOOLS: readonly string[] = GRANTABLE_TOOLS.filter((t) => t.scope === "project").map((t) => t.id);
 
 /** Mọi `tool` hợp lệ trong metadata route. */
-export const KNOWN_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id), ...SYSTEM_TOOLS];
+export const KNOWN_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id), ...SYSTEM_TOOLS, ...ADMIN_ONLY_TOOLS];
 
-export const isSystemTool = (tool: string): boolean => SYSTEM_TOOLS.includes(tool);
+/** Tool mà member không bao giờ qua được cổng phân quyền: tool hệ thống và tool mới chỉ cho admin (173). */
+export const isAdminOnlyTool = (tool: string): boolean => SYSTEM_TOOLS.includes(tool) || ADMIN_ONLY_TOOLS.includes(tool);
 
 /** (115) Mã tính năng key chung của Worklog Assistant: mọi lần gọi AI của tool (chat 095, câu hỏi 101, học từ sửa 099, Cải thiện instruction 098). */
 export const WORKLOG_AI_FEATURE: SharedKeyFeatureId = "worklog";
