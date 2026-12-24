@@ -1,6 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
+import { ChannelSelectionPage } from "./features/channel-selection/index.ts";
 import { SlackConnectionsPage } from "./features/slack-connections/index.ts";
 import { SourceSettingsPage } from "./features/source-settings/index.ts";
 
@@ -27,4 +28,14 @@ export const catchupConnectionsRoute = createRoute({
   component: SlackConnectionsPage,
 });
 
-export const slackCatchupRoutes = [catchupConnectionsRoute, catchupSettingsRoute];
+/** Chọn channel và khoảng ngày (175f): như Kết nối Slack, chỉ cần quyền dùng tool. */
+export const catchupChannelsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/slack-catchup/channels",
+  beforeLoad: async ({ context }) => {
+    await requireTool("slack-catchup", context);
+  },
+  component: ChannelSelectionPage,
+});
+
+export const slackCatchupRoutes = [catchupChannelsRoute, catchupConnectionsRoute, catchupSettingsRoute];

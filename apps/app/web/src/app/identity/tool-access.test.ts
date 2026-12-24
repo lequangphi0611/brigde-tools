@@ -190,9 +190,9 @@ describe("173f: Slack Catchup trong registry thật chỉ admin thấy", () => {
   it("admin thấy, đứng sau Todo và trước Quản trị", () => {
     expect(ids(admin)).toEqual(["translator", "worklog-assistant", "todo", "slack-catchup", "admin"]);
   });
-  it("174 AC-14, AC-15: \"Kết nối Slack\" đứng trước \"Cài đặt Slack\", không khai chỉ admin", () => {
+  it("175 AC-10, 174 AC-14, AC-15: \"Chọn channel\" rồi \"Kết nối Slack\" đứng trước \"Cài đặt Slack\", không khai chỉ admin", () => {
     const nav = registry.find((t) => t.id === "slack-catchup")?.nav ?? [];
-    expect(nav.map((n) => [n.testId, n.adminOnly ?? false])).toEqual([["nav-catchup-connections", false], ["nav-catchup-settings", true]]);
+    expect(nav.map((n) => [n.testId, n.adminOnly ?? false])).toEqual([["nav-catchup-channels", false], ["nav-catchup-connections", false], ["nav-catchup-settings", true]]);
   });
   it("member không thấy, kể cả khi access có tên tool", () => {
     const claimed: SessionDto = { ...bare, access: { tools: [{ tool: "slack-catchup" }] } } as SessionDto;

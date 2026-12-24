@@ -116,14 +116,6 @@ export function guideOpenOf(connections: readonly ConnectionDto[]): boolean | nu
 
 export const emptyViewOf = (isAdmin: boolean): { readonly settingsLink: boolean } => ({ settingsLink: isAdmin });
 
-/**
- * Thao tác xong chỉ lấy focus khi người dùng chưa chuyển đi nơi khác: focus đang mất (`null`, `body`) hoặc còn trong thẻ (gồm hộp thoại
- * của thẻ). Đang ở thẻ khác mà giật focus thì chữ gõ hay dán tiếp sẽ vào nhầm ô.
- */
-export function mayTakeFocus<T>(active: T | null, body: T, card: { contains(node: T): boolean } | null): boolean {
-  return active === null || active === body || card?.contains(active) === true;
-}
-
 export type GoneWorkspace = Pick<ConnectionDto, "workspaceId" | "name" | "host">;
 
 /** Tên trong câu "không còn trong danh sách"; `null` khi workspace đã có lại (thêm lại thì id mới nên so cả địa chỉ). */

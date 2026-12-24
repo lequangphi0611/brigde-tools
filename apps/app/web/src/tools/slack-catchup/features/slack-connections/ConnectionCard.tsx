@@ -3,9 +3,10 @@ import { formatVnDateTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { mayTakeFocus } from "../../shared/may-take-focus.ts";
 import { DeleteTokenConfirm } from "./DeleteTokenConfirm.tsx";
 import { copy } from "./slack-connections-copy.ts";
-import { badgeTone, cardLayout, checkLineView, mayTakeFocus, saveErrorView, type CheckLine, type ConnectionDto, type SaveFailure } from "./slack-connections-logic.ts";
+import { badgeTone, cardLayout, checkLineView, saveErrorView, type CheckLine, type ConnectionDto, type SaveFailure } from "./slack-connections-logic.ts";
 import { useCheckToken, useReadConnection, useSaveToken } from "./use-slack-connections.ts";
 import styles from "./SlackConnections.module.css";
 

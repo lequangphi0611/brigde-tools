@@ -4,11 +4,12 @@ import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { mayTakeFocus } from "../../shared/may-take-focus.ts";
 import { useFocusRequest } from "../../shared/use-focus-request.ts";
 import { ConnectionCard } from "./ConnectionCard.tsx";
 import { SetupGuide } from "./SetupGuide.tsx";
 import { copy } from "./slack-connections-copy.ts";
-import { emptyViewOf, goneNameOf, guideOpenOf, mayTakeFocus, type ConnectionDto, type GoneWorkspace } from "./slack-connections-logic.ts";
+import { emptyViewOf, goneNameOf, guideOpenOf, type ConnectionDto, type GoneWorkspace } from "./slack-connections-logic.ts";
 import { useSlackConnections } from "./use-slack-connections.ts";
 import styles from "./SlackConnections.module.css";
 

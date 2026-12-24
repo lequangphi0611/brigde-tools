@@ -5,7 +5,6 @@ import {
   emptyViewOf,
   goneNameOf,
   guideOpenOf,
-  mayTakeFocus,
   parseCheck,
   parseView,
   saveErrorView,
@@ -71,16 +70,7 @@ describe("174f trạng thái → phần hiện", () => {
   });
 });
 
-describe("174f focus và câu workspace bị gỡ", () => {
-  it("chỉ lấy focus khi focus đang mất hoặc còn trong thẻ", () => {
-    const card = { contains: (node: string) => node === "trong thẻ" };
-    expect(mayTakeFocus(null, "body", card)).toBe(true);
-    expect(mayTakeFocus("body", "body", null)).toBe(true);
-    expect(mayTakeFocus("trong thẻ", "body", card)).toBe(true);
-    expect(mayTakeFocus("ô token thẻ khác", "body", card)).toBe(false);
-    expect(mayTakeFocus("ô token thẻ khác", "body", null)).toBe(false);
-  });
-
+describe("174f câu workspace bị gỡ", () => {
   it("câu workspace bị gỡ ẩn khi workspace có lại (cùng id, hoặc thêm lại cùng địa chỉ)", () => {
     expect(goneNameOf(null, list)).toBeNull();
     expect(goneNameOf(none, [b])).toBe("A");

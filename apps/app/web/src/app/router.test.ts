@@ -25,9 +25,10 @@ describe("route của Todo (145)", () => {
 });
 
 describe("route của Slack Catchup (173f)", () => {
-  it("/slack-catchup/connections là trang Kết nối Slack, /slack-catchup/admin là Cài đặt Slack (174f); chưa có route nào khác", async () => {
+  it("/slack-catchup/connections là trang Kết nối Slack, /slack-catchup/admin là Cài đặt Slack (174f), /slack-catchup/channels là Chọn channel (175f); chưa có route nào khác", async () => {
     expect((await load("/slack-catchup/connections")).routeId).toBe("/slack-catchup/connections");
     expect((await load("/slack-catchup/admin")).routeId).toBe("/slack-catchup/admin");
+    expect((await load("/slack-catchup/channels")).routeId).toBe("/slack-catchup/channels");
     for (const path of ["/slack-catchup", "/slack-catchup/memos/1"]) {
       expect((await load(path)).routeId).toBeUndefined();
     }
