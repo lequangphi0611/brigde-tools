@@ -1,7 +1,7 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { deletionDecision } from "../domain/deletion.ts";
-import { stickyLimitReached, stickyNameTaken } from "../domain/sticky.ts";
+import { isTopic, stickyLimitReached, stickyNameTaken } from "../domain/sticky.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
 export type SetStickyDeletedResult =
@@ -23,8 +23,8 @@ export class SetStickyDeleted {
       if (!sticky) return { ok: false, error: "sticky_not_found" };
       const next = deletionDecision(sticky.deletedAt, deleted, now);
       if (!next.changed) return { ok: true };
-      if (!deleted) {
-        const live = repository.listStickies(userId);
+      if (!deleted && isTopic(sticky)) {
+        const live = repository.listStickies(userId).filter(isTopic);
         if (stickyLimitReached(live.length)) return { ok: false, error: "sticky_limit" };
         if (stickyNameTaken(sticky.name, live)) return { ok: false, error: "sticky_name_taken" };
       }

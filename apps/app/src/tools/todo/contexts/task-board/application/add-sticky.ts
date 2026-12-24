@@ -1,7 +1,7 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { isClientKey } from "../domain/client-key.ts";
-import { parseStickyColor, parseStickyName, stickyLimitReached, stickyNameTaken } from "../domain/sticky.ts";
+import { isTopic, parseStickyColor, parseStickyName, stickyLimitReached, stickyNameTaken } from "../domain/sticky.ts";
 import { boardStickyOf, type BoardSticky } from "./board-views.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
@@ -31,7 +31,7 @@ export class AddSticky {
         if (sent.deletedAt !== null) return { ok: false, error: "sticky_deleted" };
         return { ok: true, sticky: boardStickyOf(sent, repository.listTasksOfSticky(userId, sent.id)) };
       }
-      const existing = repository.listStickies(userId);
+      const existing = repository.listStickies(userId).filter(isTopic);
       if (stickyLimitReached(existing.length)) return { ok: false, error: "sticky_limit" };
       if (stickyNameTaken(name.name, existing)) return { ok: false, error: "sticky_name_taken" };
       const sticky = repository.createSticky(userId, { name: name.name, color: color.color, clientKey: command.clientKey, createdAt });

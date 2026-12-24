@@ -28,6 +28,9 @@ export function parseTaskTitle(raw: string): { readonly ok: true; readonly title
 
 export const openTaskLimitReached = (openCount: number): boolean => openCount >= MAX_OPEN_TASKS;
 
+/** 157: sticky con còn việc chưa xong thì việc gốc chưa tick được; sticky con trống thì tick được. */
+export const subtasksOpen = (openChildTasks: number): boolean => openChildTasks > 0;
+
 /** Quyết `doneAt` mới: lặp lại "xong" giữ lần đầu; bỏ tick về `null`. `changed: false` thì không cần ghi. */
 export function doneDecision(current: string | null, done: boolean, now: string): { readonly changed: boolean; readonly doneAt: string | null } {
   if (done) return current === null ? { changed: true, doneAt: now } : { changed: false, doneAt: current };

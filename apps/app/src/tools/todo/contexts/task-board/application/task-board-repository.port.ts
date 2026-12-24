@@ -1,4 +1,4 @@
-import type { Sticky, StickyColor } from "../domain/sticky.ts";
+import type { Sticky, StickyColor, TopicSticky } from "../domain/sticky.ts";
 import type { TodoTask } from "../domain/todo-task.ts";
 
 /**
@@ -17,7 +17,7 @@ export interface TaskBoardRepository {
   /** Thấy cả sticky đã xoá (`deletedAt` khác `null`). */
   findStickyByClientKey(userId: number, clientKey: string): Sticky | null;
   /** Đứng cuối bảng: `position` lớn hơn mọi sticky của người này, kể cả sticky đã xoá. */
-  createSticky(userId: number, sticky: { readonly name: string; readonly color: StickyColor; readonly clientKey: string; readonly createdAt: string }): Sticky;
+  createSticky(userId: number, sticky: { readonly name: string; readonly color: StickyColor; readonly clientKey: string; readonly createdAt: string }): TopicSticky;
   updateSticky(userId: number, stickyId: number, sticky: { readonly name: string; readonly color: StickyColor }): void;
   setStickyDeletedAt(userId: number, stickyId: number, deletedAt: string | null): void;
   /** Mọi việc còn trên bảng của người này, theo `(position, id)`. */

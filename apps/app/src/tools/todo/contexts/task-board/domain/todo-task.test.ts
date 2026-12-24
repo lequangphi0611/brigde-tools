@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doneDecision, MAX_OPEN_TASKS, openTaskLimitReached, orderTasks, parseTaskTitle, type TodoTask } from "./todo-task.ts";
+import { doneDecision, MAX_OPEN_TASKS, openTaskLimitReached, orderTasks, parseTaskTitle, subtasksOpen, type TodoTask } from "./todo-task.ts";
 
 describe("145 tên việc (AC-8)", () => {
   it("bỏ khoảng trắng hai đầu, giữ nguyên nội dung", () => {
@@ -52,5 +52,12 @@ describe("145 thứ tự việc", () => {
 
   it("146: việc chưa xong theo position, bằng position thì id nhỏ trước", () => {
     expect(orderTasks([task(1, null, 3), task(3, null, 1), task(2, null, 1)]).map((t) => t.id)).toEqual([2, 3, 1]);
+  });
+});
+
+describe("157 việc gốc", () => {
+  it("AC-5: còn việc con chưa xong thì chưa tick được", () => {
+    expect(subtasksOpen(1)).toBe(true);
+    expect(subtasksOpen(0)).toBe(false);
   });
 });

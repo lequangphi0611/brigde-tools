@@ -72,6 +72,7 @@ const ERROR_STATUS = {
   place_changed: 409,
   day_changed: 409,
   today_limit: 409,
+  not_topic: 409,
 } as const;
 
 const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position }: TodoTask) => ({ id, stickyId, title, clientKey, createdAt, doneAt, position });

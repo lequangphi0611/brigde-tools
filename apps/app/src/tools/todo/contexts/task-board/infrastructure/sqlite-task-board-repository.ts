@@ -1,6 +1,6 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { TaskBoardRepository } from "../application/task-board-repository.port.ts";
-import type { Sticky, StickyColor } from "../domain/sticky.ts";
+import type { Sticky, StickyColor, TopicSticky } from "../domain/sticky.ts";
 import type { TodoTask } from "../domain/todo-task.ts";
 
 type StickyRow = { id: number; name: string; color: number; created_at: string; position: number; deleted_at: string | null };
@@ -12,7 +12,7 @@ const TASK_COLUMNS = "id, sticky_id, title, client_key, created_at, done_at, pos
 const LIVE_TASK = "deleted_at IS NULL AND sticky_id IN (SELECT id FROM todo_sticky WHERE deleted_at IS NULL)";
 
 // `color` đã qua domain lúc ghi.
-const stickyOf = (row: StickyRow): Sticky => ({ id: row.id, name: row.name, color: row.color as StickyColor, createdAt: row.created_at, position: row.position, deletedAt: row.deleted_at });
+const stickyOf = (row: StickyRow): TopicSticky => ({ id: row.id, parent: null, name: row.name, color: row.color as StickyColor, createdAt: row.created_at, position: row.position, deletedAt: row.deleted_at });
 const taskOf = (row: TaskRow): TodoTask => ({ id: row.id, stickyId: row.sticky_id, title: row.title, clientKey: row.client_key, createdAt: row.created_at, doneAt: row.done_at, position: row.position, deletedAt: row.deleted_at });
 
 /** Bảng `todo_sticky`, `todo_task` (migration 0043, 0044). Mọi câu lệnh lọc theo `user_id`. */
@@ -39,7 +39,7 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
     return row === undefined ? null : stickyOf(row);
   }
 
-  createSticky(userId: number, sticky: { readonly name: string; readonly color: StickyColor; readonly clientKey: string; readonly createdAt: string }): Sticky {
+  createSticky(userId: number, sticky: { readonly name: string; readonly color: StickyColor; readonly clientKey: string; readonly createdAt: string }): TopicSticky {
     const row = this.db.raw
       .prepare(
         `INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position)

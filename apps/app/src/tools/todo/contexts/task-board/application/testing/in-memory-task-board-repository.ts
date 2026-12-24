@@ -1,5 +1,5 @@
 import { byPosition } from "../../domain/position.ts";
-import type { Sticky } from "../../domain/sticky.ts";
+import type { Sticky, TopicSticky } from "../../domain/sticky.ts";
 import type { TodoTask } from "../../domain/todo-task.ts";
 import type { TaskBoardRepository } from "../task-board-repository.port.ts";
 
@@ -26,11 +26,11 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     const found = this.stickies.find((s) => s.userId === userId && s.clientKey === clientKey);
     return found ? stickyOf(found) : null;
   }
-  createSticky(userId: number, sticky: Parameters<TaskBoardRepository["createSticky"]>[1]): Sticky {
+  createSticky(userId: number, sticky: Parameters<TaskBoardRepository["createSticky"]>[1]): TopicSticky {
     const position = Math.max(0, ...this.stickies.filter((s) => s.userId === userId).map((s) => s.position)) + 1;
-    const row = { ...sticky, userId, id: this.stickies.length + 1, position, deletedAt: null };
+    const row = { ...sticky, parent: null, userId, id: this.stickies.length + 1, position, deletedAt: null };
     this.stickies.push(row);
-    return stickyOf(row);
+    return stickyOf(row) as TopicSticky;
   }
   updateSticky(userId: number, stickyId: number, sticky: Parameters<TaskBoardRepository["updateSticky"]>[2]): void {
     if (this.findSticky(userId, stickyId)) this.patchSticky(stickyId, sticky);
@@ -106,9 +106,9 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     return position;
   }
 
-  private patchSticky(id: number, patch: Partial<Sticky>): void {
+  private patchSticky(id: number, patch: Partial<Pick<TopicSticky, "name" | "color" | "position" | "deletedAt">>): void {
     const i = this.stickies.findIndex((s) => s.id === id);
-    this.stickies[i] = { ...this.stickies[i]!, ...patch };
+    this.stickies[i] = { ...this.stickies[i]!, ...patch } as (typeof this.stickies)[number];
   }
   private patchTask(id: number, patch: Partial<TodoTask>): void {
     const i = this.tasks.findIndex((t) => t.id === id);
@@ -116,5 +116,5 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
   }
 }
 
-const stickyOf = ({ id, name, color, createdAt, position, deletedAt }: Sticky): Sticky => ({ id, name, color, createdAt, position, deletedAt });
+const stickyOf = ({ id, name, color, parent, createdAt, position, deletedAt }: Sticky): Sticky => ({ id, name, color, parent, createdAt, position, deletedAt }) as Sticky;
 const taskOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position, deletedAt }: TodoTask): TodoTask => ({ id, stickyId, title, clientKey, createdAt, doneAt, position, deletedAt });
