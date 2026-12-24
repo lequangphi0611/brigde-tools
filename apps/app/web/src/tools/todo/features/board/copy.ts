@@ -136,6 +136,22 @@ export const todoCopy = {
   restoredInHidden: (title: string): string => `Đã lấy lại “${title}”, nằm trong sticky con đang ẩn.`,
   restoredHidden: (title: string): string => `Đã lấy lại sticky “${title}”, đang ẩn vì việc gốc đã xong.`,
   openChildDone: "Việc này đã xong. Bỏ tick rồi mở sticky con.",
+  layoutFree: "Xếp tự do",
+  layoutSaved: "Về chỗ đã xếp",
+  layoutGrid: "Xếp gọn về lưới",
+  nowFree: "Đã sang xếp tự do. Nắm dải tên của sticky để kéo.",
+  /** Nút đổi kiểu bảng lỗi (159). */
+  layoutFailed: "Chưa đổi được kiểu xếp. Hãy thử lại.",
+  moveLeft: "Dời trái",
+  moveRight: "Dời phải",
+  moveUp: "Dời lên",
+  moveDown: "Dời xuống",
+  movedTo: (name: string, x: number, y: number): string => `${name}: cách mép trái ${x}, cách mép trên ${y}`,
+  layoutReplaced: "Đã xếp lại từ lưới.",
+  restoreLayout: "Lấy lại cách xếp cũ",
+  layoutRestored: "Đã lấy lại cách xếp cũ.",
+  restoreFailed: "Chưa lấy lại được cách xếp cũ. Hãy thử lại.",
+  spotFailed: (name: string): string => `Chưa dời được “${name}”. Hãy thử lại.`,
 } as const;
 
 /** Lý do ở dòng "Chưa lưu". */

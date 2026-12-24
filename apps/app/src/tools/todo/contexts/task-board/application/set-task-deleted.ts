@@ -1,6 +1,7 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { deletionDecision } from "../domain/deletion.ts";
+import { assignMissingSpots } from "./assign-missing-spots.ts";
 import { reopenAbove } from "./reopen-above.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 
@@ -28,6 +29,7 @@ export class SetTaskDeleted {
       if (next.changed) {
         repository.setTaskDeletedAt(userId, taskId, next.deletedAt);
         if (!deleted && task.doneAt === null) reopenAbove(repository, userId, task.stickyId);
+        if (!deleted) assignMissingSpots(repository, userId);
       }
       return { ok: true };
     });

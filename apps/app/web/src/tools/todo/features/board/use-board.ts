@@ -4,7 +4,7 @@ import { usePolledQuery } from "../../../../shared/api/use-polled-query.ts";
 import { useViewerName } from "../../../../shared/api/viewer-role.ts";
 import { fetchBoard, todoBoardQueryKey } from "./api.ts";
 import { clientKeysOf } from "./board-logic.ts";
-import { arrangeStore, bindBoardClient, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
+import { arrangeStore, bindBoardClient, quickAddQueue, spotQueue, switchOwner, tickQueue } from "./board-stores.ts";
 
 /** Dữ liệu của trang: bảng từ server, hàng chờ ghi nhanh của **người đang đăng nhập**, và các lần tick chưa trả lời. */
 export function useBoard() {
@@ -14,6 +14,8 @@ export function useBoard() {
   const queue = useSyncExternalStore(quickAddQueue.subscribe, quickAddQueue.snapshot);
   const arrange = useSyncExternalStore(arrangeStore.subscribe, arrangeStore.get);
   const ticks = useSyncExternalStore(tickQueue.subscribe, tickQueue.snapshot);
+
+  const spots = useSyncExternalStore(spotQueue.subscribe, spotQueue.snapshot);
 
   useLayoutEffect(() => {
     bindBoardClient(client);
@@ -25,5 +27,5 @@ export function useBoard() {
     if (board !== null) quickAddQueue.reconcile(clientKeysOf(board));
   }, [board]);
 
-  return { value, retry, ticks, arrange, pending: queue.owner === username ? queue.items : [] };
+  return { value, retry, ticks, arrange, spots, pending: queue.owner === username ? queue.items : [] };
 }

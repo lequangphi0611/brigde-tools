@@ -35,7 +35,7 @@ describe("queueReducer (145 AC-4, AC-5, AC-6)", () => {
 });
 
 const task = (clientKey: string): TaskDto => ({ id: 1, stickyId: 1, title: clientKey, clientKey, createdAt: "2026-01-01T00:00:00.000Z", doneAt: null, position: 1 });
-const boardWith = (...keys: string[]): BoardDto => ({ today: { day: "2026-12-07", items: [], previous: null }, stickies: [{ id: 1, name: "s", color: 1, position: 1, parent: null, doneCount: 0, tasks: keys.map(task) }] });
+const boardWith = (...keys: string[]): BoardDto => ({ layout: "grid", today: { day: "2026-12-07", items: [], previous: null }, stickies: [{ id: 1, name: "s", color: 1, position: 1, parent: null, spot: null, doneCount: 0, tasks: keys.map(task) }] });
 
 function queue(over: Partial<QuickAddIo> = {}) {
   const posted: string[] = [];
