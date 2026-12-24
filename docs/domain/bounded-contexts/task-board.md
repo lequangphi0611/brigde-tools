@@ -1,6 +1,6 @@
 # Bounded Context: Task Board (145)
 
-Vị trí: `tools/todo/contexts/task-board` dưới `apps/app/src` (tạo ở 145). Tool: `todo`. Spec: `docs/features/145-todo-sticky-board/spec.md`, `docs/features/146-todo-edit-arrange/spec.md`, `docs/features/147-todo-today-strip/spec.md`. Vision và lộ trình: `docs/product/tools/todo/vision.md`, `docs/product/tools/todo/roadmap.md`.
+Vị trí: `tools/todo/contexts/task-board` dưới `apps/app/src` (tạo ở 145). Tool: `todo`. Spec: `docs/features/145-todo-sticky-board/spec.md`, `docs/features/146-todo-edit-arrange/spec.md`, `docs/features/147-todo-today-strip/spec.md`, `docs/features/157-todo-child-sticky/spec.md` (nháp). Vision và lộ trình: `docs/product/tools/todo/vision.md`, `docs/product/tools/todo/roadmap.md`.
 
 Mục đích: giữ bảng việc riêng của từng người, gồm sticky (chủ đề) và việc gõ tay, ghi nhanh gần bằng sổ giấy.
 
@@ -35,8 +35,20 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - `GetBoard` trả Hôm nay dạng tham chiếu, không chép nội dung; việc đã xong đang ở Hôm nay luôn có trong bảng, kể cả ngoài 20 việc xong gần nhất.
 - Bảng `todo_today_item` không khoá ngoại, `ref_id` là chuỗi (luôn `String(id)`).
 
+### Sticky con (157, nháp; ADR-0063)
+- Hai loại sticky: **chủ đề** (có tên, màu, không gốc) và **sticky con** (`parent: { kind: "task", id }`, mở từ một việc). Sticky con không lưu tên, màu: tên là tên việc gốc, màu là màu sticky chủ đề ở gốc cây. Không giới hạn số tầng.
+- Mỗi việc có tối đa một sticky con chưa bị xoá. Lệnh mở không có khoá phía client: mở lần nữa trả sticky con đang có; việc đã xong thì không mở được (`task_done`).
+- "Còn trên bảng" đi theo cây: sticky con còn khi chính nó chưa bị xoá và việc gốc còn trên bảng. Xoá chỉ đánh dấu thứ bị xoá, cả nhánh khỏi bảng theo và trở lại khi hoàn tác.
+- Việc gốc đã xong thì sticky con còn trên bảng của nó không có việc chưa xong. Tick khi còn việc con bị từ chối (`subtasks_open`); việc chưa xong xuất hiện dưới việc gốc đã xong thì các việc gốc phía trên mở lại, trong cùng transaction, không xét giới hạn 200.
+- Luật trên chỉ áp khi việc gốc là việc gõ tay; issue làm việc gốc thì quyết khi làm.
+- Không có vòng: chuyển một việc vào sticky thuộc nhánh của chính nó bị từ chối (`own_branch`).
+- Khôi phục sticky con bị từ chối khi việc gốc không còn trên bảng (`parent_deleted`) hoặc đang có sticky con khác (`child_sticky_exists`).
+- Giới hạn 20 sticky và luật trùng tên chỉ xét sticky chủ đề. Đổi tên, màu sticky con bị từ chối (`not_topic`).
+- `GetBoard` luôn trả việc gốc của mọi sticky con còn trên bảng, kể cả việc đã xong ngoài 20 việc gần nhất.
+- Liên kết lưu ở cột `parent_task_id` của `todo_sticky` (migration 0046, không khoá ngoại). Phần "còn trên bảng" do một hàm thuần dựng cây tính, chung cho SQLite và bản trong bộ nhớ.
+
 ## Use case
-`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`.
+`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`; 157 (nháp): `OpenChildSticky`.
 
 `GetBoard` trả mỗi sticky đủ việc chưa xong, tối đa 20 việc xong gần nhất cộng việc đã xong đang ở Hôm nay, và `doneCount` là tổng việc xong còn trên bảng.
 
