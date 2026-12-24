@@ -337,7 +337,244 @@ Thân strict, sai thì 400 `invalid_body`; không trả token. `/__test__/reset`
 - Đã sửa ở bước phân tích: ADR-0070, vision mục 6, nhật ký vision và lộ trình.
 
 ## UI (174f)
-Chờ bước design.
+Canvas (riêng tư): https://claude.ai/artifact/2BJajsSL7UnFEWMyRfi1Sk. Lệch giữa canvas và mục này thì theo mục này.
+
+### Hiểu người dùng
+- **Vai chính:** người dùng Slack Catchup. Hiện là admin (`users.md`), sau này là member mở qua LAN. Màn viết cho người chưa biết app và chưa từng tạo app Slack.
+- **Vào từ đâu:** sidebar "Slack Catchup" > "Kết nối Slack". Họ đi lại giữa trang này và trang quản lý app của Slack.
+- **Việc chính:** tạo app Slack từ manifest, lấy token, dán vào đúng workspace. **Đã xong** khi workspace cần đọc hiện "Đã kết nối" kèm 4 ký tự cuối.
+- **Lần đầu:** hướng dẫn mở sẵn, nằm trước ô dán theo đúng thứ tự làm. Admin chưa khai workspace thì trang nói cần chờ admin.
+- **Dễ sai:** lấy token `xoxb-`; dán nhầm workspace (nên nhãn ô ghi tên workspace); lẫn "app Slack" với Bridge Tools (nên câu lỗi gọi đủ tên); tưởng xoá ở đây là đã thu hồi.
+- **Quay lại được:** lưu không đạt không đổi gì; Thay token có Huỷ; xoá rồi dán lại được. Token đã lộ thì chỉ thu hồi trên Slack mới hết tác dụng.
+- **Giả định:** (1) người dùng tự tạo và cài được app Slack, hoặc biết xin duyệt; (2) thường có 1–3 workspace, tối đa 10; (3) chủ yếu dùng màn rộng; (4) hiểu "workspace", "channel", "token", không cần hiểu "scope".
+
+### Khung trên canvas
+| Khung | Nội dung |
+|---|---|
+| 1 | Lần đầu, hướng dẫn mở |
+| 2 | Bốn workspace: vừa kiểm đạt, đã kết nối, chưa kết nối, cần nhập lại kèm tên quyền thừa |
+| 3 | Theme tối: Slack chưa trả lời, đang kiểm tra, `token_not_user`, `slack_rejected` |
+| 4 | Đang thay token; workspace khác đang lưu |
+| 5 | `slack_check_failed`: `workspace_mismatch` khi thay, `scope_extra` khi lưu mới |
+| 6 | Cần nhập lại, đủ bốn lý do |
+| 7, 8 | Hộp xoá; sau xoá và đã mở cách thu hồi |
+| 9, 10, 11 | Chưa có workspace (admin xem); đang tải; lỗi tải |
+| 12 | Không sao chép được manifest |
+| 13, 14, 15 | Hẹp 390px: lần đầu, đủ trạng thái, hộp xoá |
+
+Không có khung riêng: các mã lỗi còn lại, câu "đã lưu", `workspace_not_found`. Chúng dùng đúng chỗ và kiểu mô tả dưới đây.
+
+### Bố cục
+- `PageLayout` + `TopbarTitle`; thân tối đa 880px như 173. Thứ tự: câu mở đầu, dòng HTTP, thẻ "Hướng dẫn", `h2` "Workspace", danh sách thẻ. Đang tải và lỗi tải chỉ có câu mở đầu và khối trạng thái.
+- Chỉ ghép `Button`, `Notice`, `Dialog`, `StatusBadge`, `PageLayout`, `<details>` như Jira. Không component mới, **không thiếu token**.
+- **Dòng HTTP:** `Notice` mặc định, `role="note"`, chữ `t-meta`.
+- **Hướng dẫn:** một thẻ, hai `<details>` ("Cách tạo app Slack và lấy token", "Cách thu hồi token trên Slack"), `summary` `t-ui` màu `--ai`; thân rộng tối đa `--measure`. Manifest là `<pre>` nền `--code-surface`, nằm trong bước 3.
+- **Thẻ workspace:** `li` dùng dáng `.block`. Từ trên xuống: `h3` tên (`t-body-strong`) + nhãn, địa chỉ mono, hộp lý do (nếu cần nhập lại), bảng giá trị, hàng nút, dòng kết quả, form.
+- **Phần hiện theo trạng thái:**
+
+| Trạng thái | Bảng giá trị | Hàng nút | Form |
+|---|---|---|---|
+| Chưa kết nối | không | không | hiện sẵn, `new` |
+| Đã kết nối | có | Kiểm tra lại, Thay token, Xoá token | không |
+| Đã kết nối, đang thay | có | ẩn cả hàng | `replace`, có Huỷ |
+| Cần nhập lại | có, kèm "đang ngừng dùng" | Kiểm tra lại (trừ `secret_unreadable`), Xoá token | hiện sẵn, `reentry` |
+
+- Nút lưu `primary`; Kiểm tra lại, Thay token, Huỷ `secondary`; Xoá token `ghost` như 173.
+- **Màu nhãn:** chưa kết nối `neutral`, đã kết nối `ok`, cần nhập lại `warning`. Hộp lý do và hộp "đã xoá" là `Notice` `warning`.
+- **Màn hẹp:** cùng DOM; bảng giá trị một cột (< 600px), hàng nút tự xuống dòng.
+
+### Copy chính xác
+Quy ước: **app Slack** là app người dùng tạo trên Slack; **Bridge Tools** là app này. {tên} là tên workspace, {host} là địa chỉ.
+
+#### Trang
+| Chỗ | Copy |
+|---|---|
+| Mục nav, tiêu đề | Kết nối Slack |
+| Mở đầu | Dán token Slack chỉ đọc của bạn cho từng workspace cần đọc. Đây là kết nối của riêng bạn: người khác dùng app không thấy và không dùng được token này trong app. |
+| Dòng HTTP | App chạy qua HTTP nên token gửi qua mạng LAN không được mã hoá trên đường đi. Token được mã hoá khi lưu, sau đó trang chỉ hiện 4 ký tự cuối. Bridge Tools phải mở được token để đọc Slack, nên người kiểm soát máy chạy app vẫn lấy được token. |
+| Tiêu đề phần | Hướng dẫn; Workspace |
+| Đang tải | Đang tải kết nối Slack của bạn… |
+| Lỗi tải | **Không tải được kết nối Slack của bạn** / Thử lại sau ít phút. Vẫn lỗi thì báo admin. / nút **Thử lại** |
+| Chưa có workspace | **Chưa có workspace nào được phép** / Admin cần thêm workspace vào danh sách trước, sau đó bạn mới dán được token ở đây. Khi quay lại trang này, danh sách tự cập nhật. / chỉ admin: link **Mở Cài đặt Slack** |
+| Workspace bị gỡ (dưới `h2` Workspace) | Workspace “{tên}” không còn trong danh sách được phép. Nếu bạn từng tạo token cho workspace này, hãy thu hồi token trên Slack. |
+
+#### Thẻ workspace
+| Chỗ | Copy |
+|---|---|
+| Nhãn | Chưa kết nối / Đã kết nối / Cần nhập lại |
+| Tên dòng | Token; Lưu lúc; Kiểm gần nhất (`formatDateTime`, `dd/MM/yyyy HH:mm`) |
+| Sau dạng che, cần nhập lại | · đang ngừng dùng |
+| Nhãn ô | `new`: Token của workspace {tên}; `replace`, `reentry`: Token mới của workspace {tên} |
+| Gợi ý, `new` và `reentry` | Dán token bắt đầu bằng xoxp-. Bridge Tools hỏi Slack một lần để kiểm tra, đạt thì mới lưu. |
+| Gợi ý, `replace` | Bridge Tools kiểm tra token mới với Slack trước. Token đang lưu chỉ bị thay khi token mới đạt. |
+| Nút lưu | Kiểm tra và lưu; `replace`: Kiểm tra và thay token; đang gửi: Đang kiểm tra với Slack… |
+| Nút khác | Kiểm tra lại (đang gửi: Đang kiểm tra…); Thay token; Xoá token; Huỷ |
+| `aria-label` | Kiểm tra lại token của workspace {tên}; Thay token của workspace {tên}; Xoá token của workspace {tên}. Lúc đang gửi thì bỏ `aria-label` |
+| Lưu xong | `new`, `reentry`: Đã kết nối “{tên}”. `replace`: Đã thay token. |
+| Sau xoá | **Đã xoá token khỏi Bridge Tools** / Bridge Tools ngừng đọc Slack ở “{tên}”. Nếu bạn chưa thu hồi trên Slack, ai giữ token này vẫn dùng được. / nút **Xem cách thu hồi** |
+
+#### Cần nhập lại
+| `data-reason` | Tiêu đề | Thân |
+|---|---|---|
+| `slack_rejected` | Slack không còn nhận token này | Token đã bị thu hồi, hoặc app Slack đã bị gỡ. Cài lại app Slack để lấy token mới, rồi dán vào ô bên dưới. |
+| `scope_changed` | Quyền của token đã thay đổi | Token không còn đúng 5 quyền đọc trong manifest nên Bridge Tools ngừng dùng. Sửa app Slack về đúng manifest, cài lại rồi bấm “Kiểm tra lại”. Nếu Slack cấp token mới, dán token đó vào ô bên dưới. |
+| `workspace_changed` | Token không còn khớp với workspace này | Theo Slack, token thuộc workspace hoặc tổ chức khác, hoặc được cài cho cả tổ chức. Dán token của app Slack đã cài riêng ở workspace này. |
+| `secret_unreadable` | Bridge Tools không mở được token đã lưu | Dữ liệu dùng để mở token trên máy chạy app đã mất hoặc đã đổi; đây không phải lỗi của token trên Slack. Dán lại token vào ô bên dưới. Không còn giữ token thì sao chép lại ở trang app Slack. |
+
+#### Lỗi khi lưu
+Câu hiển thị = câu trong bảng + một dấu cách + câu đóng theo trạng thái lúc bấm lưu:
+- chưa kết nối: **Chưa lưu token.**
+- đã kết nối: **Token đang lưu vẫn giữ nguyên.**
+- cần nhập lại: **Chưa lưu token mới.**
+
+`failed` không có câu đóng.
+
+| `data-error` | Câu |
+|---|---|
+| `token_not_user` | Đây không phải user token. Cần token bắt đầu bằng xoxp-; token bắt đầu bằng xoxb- là của bot. Sao chép lại User OAuth Token ở trang app Slack. |
+| `token_invalid` | Token không đúng dạng, có thể sao chép thiếu hoặc dính ký tự lạ. Sao chép lại trọn token bắt đầu bằng xoxp- rồi dán lại. |
+| `secret_store_unavailable` | Bridge Tools chưa cất được token trên máy chạy app. Thử lại sau ít phút; vẫn lỗi thì báo admin. |
+| `failed` (mạng, 500, mã lạ) | Không lưu được token. Thử lại; vẫn lỗi thì báo admin. |
+
+Với `data-error="slack_check_failed"`, câu theo `data-reason`:
+
+| `data-reason` | Câu |
+|---|---|
+| `token_rejected` | Slack không nhận token này: token sai, đã bị thu hồi, hoặc app Slack đã bị gỡ. Sao chép lại token; vẫn không được thì cài lại app Slack để lấy token mới. |
+| `scope_extra` | Token có quyền ngoài danh sách chỉ đọc: {quyền}. Sửa app Slack về đúng manifest, cài lại rồi dán token mới. Vẫn báo thừa thì thu hồi token cũ trước khi cài lại. |
+| `scope_missing` | Token thiếu quyền đọc: {quyền}. Thêm các quyền này vào app Slack theo manifest, cài lại rồi dán token mới. |
+| `scope_unreadable` | Slack không cho biết token có những quyền gì. Bridge Tools chỉ nhận token chắc chắn là chỉ đọc nên không nhận token này. Thử lại; vẫn vậy thì tạo lại app Slack từ manifest. |
+| `org_wide_token` | Token này được cài cho cả tổ chức Slack, đọc được nhiều workspace cùng lúc, nên Bridge Tools không nhận. Tạo app Slack riêng, cài vào đúng “{tên}” rồi lấy token ở đó. |
+| `workspace_mismatch`, id có trong danh sách | Token này thuộc workspace “{tên kia}”, không phải “{tên}”. Dán token này ở phần “{tên kia}”, hoặc lấy token của app Slack đã cài ở “{tên}”. |
+| `workspace_mismatch`, `null` hoặc id lạ | Token này thuộc một workspace không có trong danh sách được phép. Lấy token của app Slack đã cài ở “{tên}” ({host}). |
+| `enterprise_missing` | Token này không thuộc tổ chức Slack đang dùng: Slack không báo “{tên}” nằm trong tổ chức nào. Tạo lại token không sửa được lỗi này, hãy báo admin kiểm tra địa chỉ workspace. |
+| `enterprise_mismatch` | Token này thuộc tổ chức Slack khác với các kết nối đang có trong Bridge Tools. Tạo lại token không sửa được lỗi này, hãy báo admin kiểm tra danh sách workspace. |
+| `slack_rate_limited`, có số | Slack đang giới hạn số lần gọi, chưa kiểm tra được token. Chờ {n} giây rồi thử lại. |
+| `slack_rate_limited`, `null` | Slack đang giới hạn số lần gọi, chưa kiểm tra được token. Chờ một lát rồi thử lại. |
+| `slack_unreachable` | Bridge Tools chưa gọi được tới Slack, nên chưa biết token đúng hay sai. Thử lại sau ít phút; vẫn lỗi thì báo admin kiểm tra mạng của máy chạy app. |
+| `slack_error` | Slack trả về lỗi khác, nên chưa biết token đúng hay sai. Thử lại sau ít phút. |
+
+{quyền}: tên scope nối bằng ", ". Server trả `other` thì hiện "quyền không rõ tên".
+
+#### Kết quả kiểm tra lại
+Một dòng `t-meta` dưới hàng nút.
+- **Đạt** (`data-result="ok"`, màu `ok`): Slack vẫn nhận token này: đúng workspace, đủ quyền và chỉ đọc.
+- **Giữ nguyên** (`kept`, màu `warning`): câu trong bảng + câu đóng. Câu đóng: đã kết nối **Kết nối giữ nguyên.**; cần nhập lại **Trạng thái vẫn là “Cần nhập lại”.**
+
+| `data-reason` | Câu |
+|---|---|
+| `slack_unreachable` | Bridge Tools chưa gọi được tới Slack nên chưa kiểm tra được token. Thử lại sau ít phút. |
+| `slack_rate_limited` | Slack đang giới hạn số lần gọi nên chưa kiểm tra được token. Chờ {n} giây rồi thử lại. (`null`: Chờ một lát rồi thử lại.) |
+| `slack_error` | Slack trả về lỗi khác nên chưa kiểm tra được token. Thử lại sau ít phút. |
+| `scope_unreadable` | Slack không cho biết token có những quyền gì nên chưa kiểm tra xong. Thử lại sau ít phút. |
+
+- **Không đạt** (`rejected`, màu `failed`): thẻ thành "Cần nhập lại", hộp lý do nói cách sửa, dòng này nói chi tiết.
+
+| `data-reason` | Câu |
+|---|---|
+| `token_rejected` | Lần kiểm vừa rồi: Slack không nhận token. |
+| `scope_extra` | Lần kiểm vừa rồi: token có quyền ngoài danh sách chỉ đọc: {quyền}. |
+| `scope_missing` | Lần kiểm vừa rồi: token thiếu quyền đọc: {quyền}. |
+| `org_wide_token` | Lần kiểm vừa rồi: token được cài cho cả tổ chức Slack. |
+| `workspace_mismatch` | Lần kiểm vừa rồi: token thuộc workspace “{tên kia}”. (`null` hoặc id lạ: token thuộc một workspace không có trong danh sách được phép.) |
+| `enterprise_missing` | Lần kiểm vừa rồi: Slack không báo workspace này nằm trong tổ chức nào. Báo admin kiểm tra địa chỉ workspace. |
+| `enterprise_mismatch` | Lần kiểm vừa rồi: token thuộc tổ chức Slack khác với các kết nối đang có. Báo admin kiểm tra danh sách workspace. |
+
+- **Lỗi gọi app** (`failed`, màu `failed`; gồm mạng, 500, mã lạ): Không kiểm tra được token. Thử lại; vẫn lỗi thì báo admin.
+- 409 `not_connected` (`gone`, màu `warning`): Token đã được xoá ở nơi khác. Dán token để kết nối lại.
+- 409 `secret_unreadable`: không có dòng riêng, hộp lý do hiện sau khi tải lại.
+
+#### Hộp xoá
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề | Xoá token của “{tên}”? |
+| Thân | Bridge Tools sẽ ngừng đọc Slack ở {host} và xoá hẳn token {dạng che}. Token trên Slack vẫn dùng được cho tới khi bạn tự thu hồi ở đó. Muốn kết nối lại, bạn phải dán token lần nữa. |
+| Nút | Xoá token (đang gửi: Đang xoá…) / Huỷ |
+| Lỗi trong hộp | Không xoá được token. Thử lại; vẫn lỗi thì báo admin. |
+| `workspace_not_found` | Đóng hộp, hiện câu "Workspace bị gỡ" |
+
+#### Hướng dẫn: Cách tạo app Slack và lấy token
+Mở đầu: Mỗi workspace cần một app Slack riêng và một token riêng. Cần đọc hai workspace thì làm các bước này hai lần. Tên nút trên Slack có thể khác đôi chút.
+1. Mở trang quản lý app của Slack: [api.slack.com/apps]. Đăng nhập bằng tài khoản Slack bạn dùng ở workspace cần đọc.
+2. Tạo app mới, chọn cách tạo từ manifest (Create New App, From a manifest), rồi chọn đúng workspace cần đọc.
+3. Sao chép manifest dưới đây, dán thay toàn bộ nội dung có sẵn ở tab YAML, rồi tạo app.
+4. Cài app vào workspace đó (Install to Workspace). Nếu Slack báo cần duyệt, chờ người quản lý Slack duyệt rồi cài tiếp.
+5. Đọc màn xin quyền của Slack trước khi đồng ý: chỉ được có quyền xem. Thấy quyền gửi, sửa hay xoá thì dừng lại và kiểm tra manifest đã dán.
+6. Mở trang quyền của app (OAuth & Permissions), sao chép User OAuth Token, là token bắt đầu bằng xoxp-. Đừng lấy token bắt đầu bằng xoxb-, đó là token của bot.
+7. Dán token vào đúng workspace ở phần bên dưới, rồi bấm “Kiểm tra và lưu”.
+
+Cuối: Token này đọc được mọi channel bạn thấy trong workspace đó. Không gửi token cho ai, không dán vào chat, issue hay tài liệu.
+
+Manifest nguyên văn như vision mục 6:
+```yaml
+display_information:
+  name: Catchup Read Only
+oauth_config:
+  scopes:
+    user:
+      - channels:read
+      - groups:read
+      - channels:history
+      - groups:history
+      - users:read
+```
+| Chỗ | Copy |
+|---|---|
+| Nút | Sao chép manifest |
+| Đã chép | Đã sao chép manifest. |
+| Không chép được | Trình duyệt không cho sao chép tự động. Manifest đã được chọn sẵn, nhấn Ctrl+C để sao chép. |
+
+#### Hướng dẫn: Cách thu hồi token trên Slack
+Mở đầu: Xoá hay thay token trong Bridge Tools không thu hồi token trên Slack: ai đang giữ token cũ vẫn dùng được. Muốn token hết tác dụng, thu hồi trên Slack:
+1. Mở [api.slack.com/apps], chọn app đã tạo cho workspace đó (tên Catchup Read Only).
+2. Thu hồi mọi token ở trang quyền của app (OAuth & Permissions, Revoke All OAuth Tokens). Không dùng app nữa thì xoá hẳn app.
+3. Nếu token còn lưu ở đây, bấm “Kiểm tra lại”: trạng thái thành “Cần nhập lại” nghĩa là đã thu hồi xong.
+
+Cuối: Nghi token bị lộ thì thu hồi ngay, rồi cài lại app để lấy token mới.
+
+### data-testid và data-*
+`nav-catchup-connections` do spec đặt, còn lại là đề xuất.
+- **Trang:** `catchup-connections-page`, `catchup-connections-http`, `catchup-connections-loading`, `catchup-connections-error`, `catchup-connections-retry`, `catchup-connections` (section danh sách), `catchup-connections-empty`, `catchup-connections-settings-link`, `catchup-connections-gone`
+- **Hướng dẫn:** `catchup-guide`, `catchup-guide-create` và `catchup-guide-revoke` (thẻ `<details>`, đọc `open`), `catchup-guide-slack-link`, `catchup-guide-revoke-link`, `catchup-manifest`, `catchup-manifest-copy`, `catchup-manifest-copied`, `catchup-manifest-copy-hint`
+- **Thẻ:** `catchup-connection-list`, `catchup-connection` (`data-workspace-id`; `data-state` = `not_connected` | `connected` | `needs_reentry`; `data-reason` khi cần nhập lại), `catchup-connection-name`, `catchup-connection-host`, `catchup-connection-state` (`data-state`), `catchup-connection-reentry` (`data-reason`), `catchup-connection-token`, `catchup-connection-saved-at`, `catchup-connection-checked-at`
+- **Thao tác:** `catchup-connection-check`, `catchup-connection-replace`, `catchup-connection-delete`, `catchup-connection-check-result` (`data-result` = `ok` | `kept` | `rejected` | `failed` | `gone`; `data-reason` khi `kept`, `rejected`), `catchup-connection-saved-note`, `catchup-connection-deleted`, `catchup-connection-revoke-help`
+- **Form:** `catchup-connection-form` (`data-mode` = `new` | `replace` | `reentry`), `catchup-connection-token-input`, `catchup-connection-save`, `catchup-connection-replace-cancel`, `catchup-connection-error` (`data-error`; `data-reason` khi `slack_check_failed`)
+- **Hộp xoá:** `catchup-connection-delete-dialog`, `catchup-connection-delete-confirm`, `catchup-connection-delete-cancel`, `catchup-connection-delete-error` (`data-error="failed"`)
+
+Testid trong thẻ lặp lại theo workspace: tìm trong `catchup-connection[data-workspace-id]`. Mã chỉ nằm trong `data-*`, không hiện ra chữ.
+
+### Focus và a11y
+- Tiêu đề: `h1` trang, `h2` Hướng dẫn và Workspace, `h3` từng workspace. `h2` Workspace và `h3` có `tabIndex={-1}`. Mỗi `li` có `aria-labelledby` tới `h3`.
+- Ô token: `type="password"`, `autoComplete="off"`, `spellCheck={false}`, `aria-describedby` tới gợi ý và câu lỗi. Câu lỗi `role="alert"`, nằm dưới ô.
+- Viền đỏ và `aria-invalid` chỉ khi chính token có vấn đề: `token_not_user`, `token_invalid`, `token_rejected`, `scope_extra`, `scope_missing`, `org_wide_token`, `workspace_mismatch`. Các lỗi còn lại không bôi đỏ ô.
+- Mọi lần lưu không đạt: ô giữ token, focus về ô. Câu lỗi giữ tới lần lưu kế tiếp, Huỷ, hoặc xoá.
+- Mỗi thẻ có sẵn vùng `role="status"` cho câu lưu xong, kết quả kiểm và hộp đã xoá. Mỗi lúc một câu; thao tác mới trong thẻ thì xoá câu cũ.
+- **Đang gửi:** nút vừa bấm `disabled` + `aria-busy`; mọi nút ghi khác của thẻ (gồm Huỷ) `disabled`; ô `readOnly`. Thẻ khác vẫn dùng được.
+- **Focus:** mở Thay thì về ô; Huỷ thì về nút Thay token; lưu xong thì về `h3` của thẻ. Kiểm xong thì về nút Kiểm tra lại; nút không còn thì về `h3`.
+- **Hộp xoá:** focus đầu ở Huỷ; Escape = Huỷ (đang gửi thì không đóng); huỷ thì về nút Xoá token; xoá xong thì về `h3`. Workspace bị gỡ (cả ba thao tác) thì về `h2` Workspace, câu báo nằm trong `role="status"`.
+- "Xem cách thu hồi" mở `<details>` thu hồi, cuộn tới và focus `summary` của nó.
+- Không sao chép được: chọn nội dung `<pre>` bằng `useCopy`, thêm viền `--ai` và nền `--ai-soft`. Câu báo nằm trong `role="status"`.
+- Link Slack: `target="_blank"`, `rel="noopener noreferrer"`.
+
+### Cần user tự kiểm
+- Tên nút tiếng Anh, tab YAML và địa chỉ `api.slack.com/apps` viết theo hiểu biết của tôi, **chưa đối chiếu tài liệu Slack**. Kiểm ở lần dán token đầu.
+- Font thật trên Windows (canvas dùng font dự phòng).
+
+### Lệch, làm rõ, thêm ngoài AC
+| # | Nội dung | Quyết (orchestrator nhận hết) |
+|---|---|---|
+| 1 | Dòng HTTP thêm câu "người kiểm soát máy chạy app vẫn lấy được token" (AC-27 không nêu). Trang Key AI đang nói điều này, khối Jira thì không | Nhận: member giao token đọc channel riêng tư nên cần biết trước khi dán |
+| 2 | AC-25 "đã có thì thu gọn": chốt trạng thái mở một lần, khi danh sách có workspace được tải lần đầu. Lưu xong token đầu tiên **không** tự gập | Nhận: tự gập làm trang nhảy và mất hướng dẫn khi đang làm workspace thứ hai. Tải lại thì thu gọn. E2E phải kiểm sau khi tải lại |
+| 3 | "Mở sẵn" chỉ áp cho phần tạo app; phần thu hồi luôn gập cho tới khi bấm | Nhận: lần đầu chưa cần thu hồi |
+| 4 | Chưa có workspace nào thì cả hai phần gập, dù cũng là "chưa có kết nối" | Nhận: chưa biết tạo app cho workspace nào. Vẫn giữ phần thu hồi cho người có workspace vừa bị gỡ |
+| 5 | `enterprise_missing`, `enterprise_mismatch` hướng tới "báo admin" thay vì sửa token | Nhận: code so host trước rồi mới xét tổ chức, nên tới đây token đã đúng workspace. Nguyên nhân có thể nằm ở danh sách workspace hoặc kết nối của người khác |
+| 6 | `scope_extra` thêm "thu hồi token cũ trước khi cài lại" | Nhận: theo tôi biết, Slack cộng dồn quyền khi cài lại nên chỉ sửa manifest có thể chưa đủ. **Chưa kiểm chứng** |
+| 7 | Câu lỗi chung nói "báo admin", khác 173 ("Kiểm tra app còn chạy") | Nhận: member qua LAN không kiểm được app |
+| 8 | Đang thay token thì ẩn cả hàng Kiểm tra lại, Thay token, Xoá token | Nhận: một việc mỗi lúc, bấm Huỷ là có lại. Với AC-28, e2e kiểm nút lưu và Huỷ ở trạng thái này |
+| 9 | Kiểm lại không đạt: tên quyền chỉ có trong dòng "Lần kiểm vừa rồi", tải lại trang thì mất | Nhận: API không trả tên quyền khi xem; bấm kiểm lại là thấy |
+| 10 | Nút dùng "Sao chép" thay cho "chép" trong AC | Nhận: khớp màn Link mời |
+| 11 | Thêm nút "Xem cách thu hồi" sau khi xoá | Nhận: AC-24 đòi "chỉ tới hướng dẫn" |
+| 12 | `not_connected` khi kiểm có thêm một câu giải thích (AC-28 chỉ đòi tải lại danh sách) | Nhận: không có câu này thì token biến mất không rõ lý do |
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 (174f thay bằng D-9) Chỉ nhận token khi mở app trên chính máy chạy app** (`connect_local_only`). App LAN chạy HTTP nên token đi dạng rõ trên mạng; vision để câu "dán token qua LAN có chấp nhận được không" cho M4. Từ chối là lựa chọn an toàn tới khi user trả lời.
@@ -400,3 +637,4 @@ advisor (174b): bỏ qua lượt agent riêng (phiên này không mở subagent)
 | 6b Có gì mới | 2026-12-24 | Để 174f soạn: người dùng chưa thấy gì, story 174 chưa ✅ |
 | 174f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-14 tới AC-28, thay AC-9 theo quyết định dán token qua LAN của user, ADR-0070 "Bổ sung 174f". Thiếu ba route harness cho Slack giả. E2e khoá phải sửa: 173 dòng 193. Không có câu hỏi phải hỏi user |
 | 174f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-9 (thay), AC-14 tới AC-28, D-9 tới D-16 và ADR-0070 "Bổ sung 174f" theo quyền user cấp. Kế: design |
+| 174f-2 Design, GATE 2 | 2026-12-24 | Canvas 15 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 12 chỗ lệch, AC không đổi. Kế: e2e |
