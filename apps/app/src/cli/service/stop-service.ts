@@ -3,7 +3,7 @@ import type { AppProbe } from "./app-probe.port.ts";
 import type { AppProcesses } from "./app-processes.port.ts";
 import { formatServiceLine } from "./domain/format-service-line.ts";
 import { parseServiceConfig, type ServiceConfig } from "./domain/service-config.ts";
-import { servicePaths } from "./domain/service-paths.ts";
+import { WINDOWS_PLATFORM, type ServicePlatform } from "./domain/service-platform.ts";
 import type { InstallFiles } from "./install-files.port.ts";
 import type { ServiceResult } from "./service-result.ts";
 import type { Sleeper } from "./sleeper.port.ts";
@@ -17,6 +17,8 @@ export interface StopDeps {
   readonly files: InstallFiles;
   readonly clock: Clock;
   readonly sleeper: Sleeper;
+  /** (179) Nền tảng của bản cài; mặc định Windows. */
+  readonly platform?: ServicePlatform | undefined;
 }
 
 export type StopOutcome = "stopped" | "already_stopped" | "timeout";
@@ -46,7 +48,8 @@ export class StopService {
   constructor(private readonly deps: StopDeps) {}
 
   async execute(installRoot: string): Promise<ServiceResult> {
-    const config = parseServiceConfig(this.deps.files.readTextOrNull(servicePaths.serviceJson(installRoot)));
+    const { paths } = this.deps.platform ?? WINDOWS_PLATFORM;
+    const config = parseServiceConfig(this.deps.files.readTextOrNull(paths.serviceJson(installRoot)));
     if (!config) return { lines: [formatServiceLine("FAIL", "stop", "not_installed")], exitCode: 2 };
     const task = await this.deps.scheduler.query(config.taskName);
     if (task.state === "missing") return { lines: [formatServiceLine("FAIL", "stop", "not_installed")], exitCode: 2 };

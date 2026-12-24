@@ -1,9 +1,8 @@
 import { formatServiceDetail, formatServiceLine } from "./domain/format-service-line.ts";
 import { DEFAULT_PORT, parseServiceConfig } from "./domain/service-config.ts";
 import { TASK_NAME } from "./domain/task-definition.ts";
-import { servicePaths } from "./domain/service-paths.ts";
-import path from "node:path";
-import { DEPLOY_SHORTCUT_FILE, isOurDeployShortcut } from "./domain/deploy-shortcut.ts";
+import { WINDOWS_PLATFORM } from "./domain/service-platform.ts";
+import { isOurDeployShortcut } from "./domain/deploy-shortcut.ts";
 import type { UserFolders } from "./user-folders.port.ts";
 import type { ServiceResult } from "./service-result.ts";
 import { stopApp, type StopDeps } from "./stop-service.ts";
@@ -15,7 +14,8 @@ export class UninstallService {
 
   async execute(installRoot: string): Promise<ServiceResult> {
     const { scheduler, files } = this.deps;
-    const config = parseServiceConfig(files.readTextOrNull(servicePaths.serviceJson(installRoot)));
+    const { paths } = this.deps.platform ?? WINDOWS_PLATFORM;
+    const config = parseServiceConfig(files.readTextOrNull(paths.serviceJson(installRoot)));
     const taskName = config?.taskName ?? TASK_NAME;
     const task = await scheduler.query(taskName);
     if (task.state === "missing") return { lines: [formatServiceLine("OK", "uninstall", "already_removed")], exitCode: 0 };
@@ -36,10 +36,12 @@ export class UninstallService {
   /** AC-16: xoá `Deploy Bridge Tools.cmd` trên Desktop nếu đúng của mình (dòng đánh dấu + đúng installRoot). false = muốn xoá mà lỗi. */
   private async removeShortcut(installRoot: string): Promise<boolean> {
     const { files, folders } = this.deps;
+    const { path: p, shortcut } = this.deps.platform ?? WINDOWS_PLATFORM;
+    if (!shortcut) return true;
     try {
       const desktop = await folders.desktop();
       if (desktop === null) return true;
-      const file = path.win32.join(desktop, DEPLOY_SHORTCUT_FILE);
+      const file = p.join(desktop, shortcut.fileName);
       const text = files.readTextOrNull(file);
       if (text === null || !isOurDeployShortcut(text, installRoot)) return true;
       files.removeFile(file);
