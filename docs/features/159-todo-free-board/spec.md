@@ -353,6 +353,7 @@ Canvas đã duyệt (2026-12-24, riêng tư): https://claude.ai/artifact/NyckB9q
 | Nút dời | "Dời trái", "Dời phải", "Dời lên", "Dời xuống" |
 | aria-live, sau khi dời | "{tên}: cách mép trái {x}, cách mép trên {y}" |
 | Khay, dời lỗi | "Chưa dời được “{tên}”. Hãy thử lại." |
+| Khay, nút kiểu bảng ở thanh trên lỗi (chờ user duyệt) | "Chưa đổi được kiểu xếp. Hãy thử lại." |
 | Khay, bảng đổi ở tab khác | "Bảng vừa đổi ở nơi khác. Hãy thử lại." (câu sẵn có) |
 | Khay, kéo thay cách xếp cũ | "Đã xếp lại từ lưới.", nút "Lấy lại cách xếp cũ" |
 | aria-live, lấy lại xong | "Đã lấy lại cách xếp cũ." |

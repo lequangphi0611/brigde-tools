@@ -140,6 +140,8 @@ export const todoCopy = {
   layoutSaved: "Về chỗ đã xếp",
   layoutGrid: "Xếp gọn về lưới",
   nowFree: "Đã sang xếp tự do. Nắm dải tên của sticky để kéo.",
+  /** Nút đổi kiểu bảng lỗi. Chờ user duyệt chữ. */
+  layoutFailed: "Chưa đổi được kiểu xếp. Hãy thử lại.",
   spotFailed: (name: string): string => `Chưa dời được “${name}”. Hãy thử lại.`,
 } as const;
 

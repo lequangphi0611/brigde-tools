@@ -205,10 +205,10 @@ export function TodoBoardPage() {
   };
   const action = layoutAction(shownBoard?.layout ?? "grid", tree.stickies.map((s) => s.spot));
   const changeLayout = (): void => {
-    if (action === "tidy") return void switchLayout({ layout: "grid" }, { failed: todoCopy.arrangeFailed });
-    if (action === "saved") return void switchLayout({ layout: "free" }, { failed: todoCopy.arrangeFailed });
+    if (action === "tidy") return void switchLayout({ layout: "grid" }, { failed: todoCopy.layoutFailed });
+    if (action === "saved") return void switchLayout({ layout: "free" }, { failed: todoCopy.layoutFailed });
     if (boardRef.current === null) return;
-    void switchLayout({ layout: "free", spots: measureSpots(boardRef.current) }, { failed: todoCopy.arrangeFailed, done: todoCopy.nowFree });
+    void switchLayout({ layout: "free", spots: measureSpots(boardRef.current) }, { failed: todoCopy.layoutFailed, done: todoCopy.nowFree });
   };
   const touch = (event: SyntheticEvent): void => {
     const stickyId = stickyIdOf(event);
