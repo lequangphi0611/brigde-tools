@@ -7,6 +7,8 @@ import { SqliteTodayRepository } from "../infrastructure/sqlite-today-repository
 import { AddSticky } from "./add-sticky.ts";
 import { AddTask } from "./add-task.ts";
 import { GetBoard } from "./get-board.ts";
+import { MoveSticky } from "./move-sticky.ts";
+import { SetBoardLayout } from "./set-board-layout.ts";
 import { OpenChildSticky } from "./open-child-sticky.ts";
 import { PlaceSticky } from "./place-sticky.ts";
 import { PlaceTask } from "./place-task.ts";
@@ -37,11 +39,15 @@ describe.each([
   let placeSticky: PlaceSticky;
   let placeTask: PlaceTask;
   let setStickyDeleted: SetStickyDeleted;
+  let move: MoveSticky;
+  let setLayout: SetBoardLayout;
+  let repository: TaskBoardRepository;
 
   beforeEach(() => {
     db = openDatabase(":memory:");
     runMigrations(db, loadMigrations());
-    const deps = { repository: makeRepository(), todayRepository: new SqliteTodayRepository(db), unitOfWork: new SqliteUnitOfWork(db), clock: { now: () => new Date(AT) } };
+    repository = makeRepository();
+    const deps = { repository, todayRepository: new SqliteTodayRepository(db), unitOfWork: new SqliteUnitOfWork(db), clock: { now: () => new Date(AT) } };
     getBoard = new GetBoard(deps);
     addSticky = new AddSticky(deps);
     addTask = new AddTask(deps);
@@ -51,6 +57,8 @@ describe.each([
     placeSticky = new PlaceSticky(deps);
     placeTask = new PlaceTask(deps);
     setStickyDeleted = new SetStickyDeleted(deps);
+    move = new MoveSticky(deps);
+    setLayout = new SetBoardLayout(deps);
   });
   afterEach(() => db.close());
 
@@ -276,5 +284,142 @@ describe.each([
     expect(byId.get(t.childA)).toMatchObject({ parent: { kind: "task", id: t.a }, doneCount: 1, tasks: [{ id: t.b }] });
     expect(byId.get(t.childB)).toMatchObject({ parent: { kind: "task", id: t.b }, doneCount: 1, tasks: [{ id: t.c }] });
     expect(tasksOf().map((x) => x.id)).toContain(t.a);
+  });
+
+  describe("159 bảng tự do", () => {
+    const spots = () => Object.fromEntries(getBoard.get(MAI).stickies.map((x) => [x.id, x.spot]));
+    const spotOf = (id: number) => repository.findStickyIncludingDeleted(MAI, id)!.spot;
+    const at = (stickyId: number, x: number, y: number) => ({ stickyId, spot: { x, y } });
+    const free = (...list: Array<ReturnType<typeof at>>) => expect(setLayout.set(MAI, { layout: "free", spots: list })).toEqual({ ok: true });
+    const add = (name: string, spot?: { x: number; y: number }) => {
+      const out = addSticky.add(MAI, { name, color: 1, clientKey: key(), ...(spot ? { spot } : {}) });
+      if (!out.ok) throw new Error(out.error);
+      return out.sticky;
+    };
+    const openAt = (task: number, spot?: { x: number; y: number }) => {
+      const out = open.open(MAI, task, spot);
+      if (!out.ok) throw new Error(out.error);
+      return out.sticky;
+    };
+
+    it("AC-11: lần đầu là lưới, chưa có toạ độ; tạo kèm spot lúc là lưới thì bỏ qua", () => {
+      const s = add("S", { x: 5, y: 5 });
+      expect(s.spot).toBeNull();
+      expect(openAt(taskId(s.id), { x: 9, y: 9 }).spot).toBeNull();
+      expect(getBoard.get(MAI).layout).toBe("grid");
+    });
+
+    it("sang tự do: ghi chỗ gửi lên, cấp chỗ cho sticky không nhắc tới (chủ đề chứa việc gốc trước, sticky con sau), không đổi position", () => {
+      const s = stickyId("S");
+      const child = childId(taskId(s));
+      const t = stickyId("T");
+      const positions = getBoard.get(MAI).stickies.map((x) => [x.id, x.position]);
+      free(at(t, 0, 0));
+      expect(getBoard.get(MAI).layout).toBe("free");
+      expect(spots()).toEqual({ [t]: { x: 0, y: 0 }, [s]: { x: 0, y: 67 }, [child]: { x: 296, y: 115 } });
+      expect(getBoard.get(MAI).stickies.map((x) => [x.id, x.position])).toEqual(positions);
+    });
+
+    it("sticky đã xoá và trong nhánh đã xoá vẫn lưu toạ độ, hoàn tác về đúng chỗ", () => {
+      const s = stickyId("S");
+      const p = taskId(s);
+      const child = childId(p);
+      const t = stickyId("T");
+      setStickyDeleted.set(MAI, t, true);
+      setTaskDeleted.set(MAI, p, true);
+      free(at(s, 0, 0), at(child, 400, 10), at(t, 700, 20));
+      setStickyDeleted.set(MAI, t, false);
+      setTaskDeleted.set(MAI, p, false);
+      expect(spots()).toEqual({ [s]: { x: 0, y: 0 }, [child]: { x: 400, y: 10 }, [t]: { x: 700, y: 20 } });
+    });
+
+    it("sticky không tồn tại hay của người khác → cả lệnh bị từ chối; lặp, toạ độ sai → invalid_input; không ghi gì", () => {
+      const s = stickyId("S");
+      const other = stickyId("Của An", AN);
+      expect(setLayout.set(MAI, { layout: "free", spots: [at(s, 0, 0), at(other, 0, 0)] })).toEqual({ ok: false, error: "sticky_not_found" });
+      expect(setLayout.set(MAI, { layout: "free", spots: [at(s, 0, 0), at(999, 0, 0)] })).toEqual({ ok: false, error: "sticky_not_found" });
+      expect(setLayout.set(MAI, { layout: "free", spots: [at(s, 0, 0), at(s, 1, 1)] })).toEqual({ ok: false, error: "invalid_input" });
+      expect(setLayout.set(MAI, { layout: "free", spots: [at(s, -1, 0)] })).toEqual({ ok: false, error: "invalid_input" });
+      expect([getBoard.get(MAI).layout, spotOf(s), repository.findStickyIncludingDeleted(AN, other)!.spot]).toEqual(["grid", null, null]);
+    });
+
+    it("bảng đang tự do thì không nhận xếp cả bảng (layout_changed); xếp gọn giữ mọi toạ độ, về chỗ cũ; đổi kiểu lặp lại được", () => {
+      const s = stickyId("S");
+      free(at(s, 40, 60));
+      expect(setLayout.set(MAI, { layout: "free", spots: [at(s, 0, 0)] })).toEqual({ ok: false, error: "layout_changed" });
+      expect(spotOf(s)).toEqual({ x: 40, y: 60 });
+      expect(setLayout.set(MAI, { layout: "free" })).toEqual({ ok: true });
+      expect(setLayout.set(MAI, { layout: "grid" })).toEqual({ ok: true });
+      expect(setLayout.set(MAI, { layout: "grid" })).toEqual({ ok: true });
+      expect([getBoard.get(MAI).layout, spotOf(s)]).toEqual(["grid", { x: 40, y: 60 }]);
+      expect(setLayout.set(MAI, { layout: "free" })).toEqual({ ok: true });
+      expect([getBoard.get(MAI).layout, spotOf(s)]).toEqual(["free", { x: 40, y: 60 }]);
+    });
+
+    it("AC-12: sticky tạo lúc đang lưới giữ chỗ được cấp khi về tự do; sticky tạo sau lần xếp cũ giữ chỗ đang đứng", () => {
+      const s = stickyId("S");
+      free(at(s, 0, 0));
+      const t = add("T", { x: 600, y: 8 }).id;
+      setLayout.set(MAI, { layout: "grid" });
+      const u = stickyId("U");
+      expect(spotOf(u)).toBeNull();
+      expect(setLayout.set(MAI, { layout: "free", spots: [at(s, 10, 10)] })).toEqual({ ok: true });
+      expect(spots()).toEqual({ [s]: { x: 10, y: 10 }, [t]: { x: 600, y: 8 }, [u]: { x: 0, y: 77 } });
+    });
+
+    it("đổi kiểu bảng của người này không đổi bảng của người khác", () => {
+      stickyId("S");
+      const other = stickyId("Của An", AN);
+      setLayout.set(MAI, { layout: "free" });
+      expect([getBoard.get(AN).layout, repository.findStickyIncludingDeleted(AN, other)!.spot]).toEqual(["grid", null]);
+    });
+
+    it("dời: chỉ ghi sticky đó; bảng là lưới → layout_changed; của người khác, không tồn tại, đã xoá, trong nhánh đã xoá → sticky_not_found", () => {
+      const s = stickyId("S");
+      const p = taskId(s);
+      const child = childId(p);
+      const t = stickyId("T");
+      expect(move.move(MAI, s, { x: 1, y: 1 })).toEqual({ ok: false, error: "layout_changed" });
+      expect(spotOf(s)).toBeNull();
+      free(at(s, 0, 0), at(child, 300, 0), at(t, 600, 0));
+      expect(move.move(MAI, s, { x: 8, y: 9 })).toEqual({ ok: true });
+      expect(spots()).toEqual({ [s]: { x: 8, y: 9 }, [child]: { x: 300, y: 0 }, [t]: { x: 600, y: 0 } });
+      expect(move.move(MAI, s, { x: 0.5, y: 0 })).toEqual({ ok: false, error: "invalid_input" });
+      setStickyDeleted.set(MAI, t, true);
+      setTaskDeleted.set(MAI, p, true);
+      for (const [user, id] of [[AN, s], [MAI, 999], [MAI, t], [MAI, child]] as const) expect(move.move(user, id, { x: 2, y: 2 })).toEqual({ ok: false, error: "sticky_not_found" });
+      expect([spotOf(s), spotOf(t), spotOf(child)]).toEqual([{ x: 8, y: 9 }, { x: 600, y: 0 }, { x: 300, y: 0 }]);
+    });
+
+    it("AC-6: tạo không kèm chỗ thì server cấp; kèm chỗ thì dùng; trả sticky đã có thì bỏ qua", () => {
+      const s = stickyId("S");
+      const p = taskId(s);
+      free(at(s, 0, 0));
+      expect(add("T").spot).toEqual({ x: 0, y: 67 });
+      expect(openAt(p).spot).toEqual({ x: 296, y: 48 });
+      expect(openAt(p, { x: 1, y: 1 }).spot).toEqual({ x: 296, y: 48 });
+      expect(add("U", { x: 900, y: 3 }).spot).toEqual({ x: 900, y: 3 });
+      expect(openAt(taskId(s), { x: 0, y: 500 }).spot).toEqual({ x: 0, y: 500 });
+      const clientKey = key();
+      addSticky.add(MAI, { name: "V", color: 1, clientKey, spot: { x: 7, y: 700 } });
+      expect(addSticky.add(MAI, { name: "V", color: 1, clientKey, spot: { x: 9, y: 900 } })).toMatchObject({ ok: true, sticky: { spot: { x: 7, y: 700 } } });
+      expect(addSticky.add(MAI, { name: "W", color: 1, clientKey: key(), spot: { x: -1, y: 0 } })).toEqual({ ok: false, error: "invalid_input" });
+      expect(open.open(MAI, p, { x: 0, y: 20001 })).toEqual({ ok: false, error: "invalid_input" });
+    });
+
+    it("AC-10: sticky chưa từng có toạ độ (xoá từ trước lần xếp) được cấp chỗ khi hoàn tác sticky hay hoàn tác việc", () => {
+      const s = stickyId("S");
+      const p = taskId(s);
+      const child = childId(p);
+      const t = stickyId("T");
+      setStickyDeleted.set(MAI, t, true);
+      setTaskDeleted.set(MAI, p, true);
+      free(at(s, 0, 0));
+      expect([spotOf(t), spotOf(child)]).toEqual([null, null]);
+      setStickyDeleted.set(MAI, t, false);
+      expect(spotOf(t)).toEqual({ x: 0, y: 67 });
+      setTaskDeleted.set(MAI, p, false);
+      expect(spotOf(child)).toEqual({ x: 296, y: 48 });
+    });
   });
 });

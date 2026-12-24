@@ -4,6 +4,8 @@ import { openDatabase } from "../../../../../shared/infrastructure/sqlite/open-d
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { AddSticky } from "../application/add-sticky.ts";
 import { AddTask } from "../application/add-task.ts";
+import { MoveSticky } from "../application/move-sticky.ts";
+import { SetBoardLayout } from "../application/set-board-layout.ts";
 import { OpenChildSticky } from "../application/open-child-sticky.ts";
 import { PlaceSticky } from "../application/place-sticky.ts";
 import { PlaceTask } from "../application/place-task.ts";
@@ -26,8 +28,8 @@ function random(seed: number) {
   };
 }
 
-describe("157 AC-11, AC-17: chuỗi thao tác ngẫu nhiên trên SQLite", () => {
-  it.each([1, 2, 3, 4, 5])("hạt giống %i: không vòng; việc gốc đã xong thì sticky con không còn việc chưa xong", (seed) => {
+describe("157 AC-11, AC-17, 159 AC-10, AC-11: chuỗi thao tác ngẫu nhiên trên SQLite", () => {
+  it.each([1, 2, 3, 4, 5])("hạt giống %i: không vòng; việc gốc đã xong thì sticky con không còn việc chưa xong; bảng tự do thì mọi sticky còn trên bảng có toạ độ", (seed) => {
     const db = openDatabase(":memory:");
     runMigrations(db, loadMigrations());
     const repository = new SqliteTaskBoardRepository(db);
@@ -40,6 +42,8 @@ describe("157 AC-11, AC-17: chuỗi thao tác ngẫu nhiên trên SQLite", () =>
     const setStickyDeleted = new SetStickyDeleted(deps);
     const placeTask = new PlaceTask(deps);
     const placeSticky = new PlaceSticky(deps);
+    const move = new MoveSticky(deps);
+    const setLayout = new SetBoardLayout(deps);
     const pick = random(seed);
     let key = 0;
     const nextKey = () => (++key).toString(16).padStart(32, "0");
@@ -64,12 +68,21 @@ describe("157 AC-11, AC-17: chuỗi thao tác ngẫu nhiên trên SQLite", () =>
       return boardId(repository.listTasks(MAI).filter((t) => t.doneAt === null && children.has(t.stickyId)));
     };
 
+    const spot = () => ({ x: pick(1200), y: pick(600) });
+    /** Nửa số lần không kèm chỗ, để server phải cấp. */
+    const maybeSpot = () => (pick(2) === 0 ? undefined : spot());
+
     const operations: Array<[string, () => { ok: boolean }]> = [
-      ["addSticky", () => addSticky.add(MAI, { name: `S${key}`, color: 1, clientKey: nextKey() })],
+      ["addSticky", () => addSticky.add(MAI, { name: `S${key}`, color: 1, clientKey: nextKey(), spot: maybeSpot() })],
       ["addTask", () => addTask.add(MAI, sticky(), { title: "v", clientKey: nextKey() })],
       ["addTask", () => addTask.add(MAI, sticky(), { title: "v", clientKey: nextKey() })],
-      ["open", () => open.open(MAI, task())],
-      ["open", () => open.open(MAI, task())],
+      ["open", () => open.open(MAI, task(), maybeSpot())],
+      ["open", () => open.open(MAI, task(), maybeSpot())],
+      ["grid", () => setLayout.set(MAI, { layout: "grid" })],
+      ["free", () => setLayout.set(MAI, { layout: "free" })],
+      /** Như web: xếp cả bảng từ lưới, chỉ gửi một phần sticky. */
+      ["free", () => setLayout.set(MAI, { layout: "free", spots: repository.listStickies(MAI).filter(() => pick(2) === 0).map((s) => ({ stickyId: s.id, spot: spot() })) })],
+      ["move", () => move.move(MAI, sticky(), spot())],
       ["tick", () => setDone.set(MAI, task(), true)],
       ["tickAll", tickAll],
       ["untick", () => setDone.set(MAI, task(), false)],
@@ -101,6 +114,8 @@ describe("157 AC-11, AC-17: chuỗi thao tác ngẫu nhiên trên SQLite", () =>
       const done = new Set(tasks.filter((t) => t.doneAt !== null).map((t) => t.id));
       const broken = board.filter((s) => s.parent && done.has(s.parent.id) && repository.countOpenTasks(MAI, s.id) > 0);
       expect([step, name, broken]).toEqual([step, name, []]);
+      const unplaced = repository.getLayout(MAI) === "free" ? board.filter((s) => s.spot === null).map((s) => s.id) : [];
+      expect([step, name, unplaced]).toEqual([step, name, []]);
     }
     // Chuỗi đủ đa dạng: mọi loại thao tác đều có lần thành công.
     expect([...succeeded.keys()].sort()).toEqual([...new Set(operations.map(([name]) => name))].sort());

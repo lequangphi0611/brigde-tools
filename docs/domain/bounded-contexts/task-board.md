@@ -59,14 +59,15 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Dời sticky không đổi `position`; đặt chỗ (`PlaceSticky`) không đổi toạ độ. Ẩn, xoá và khôi phục giữ toạ độ.
 - Lệnh không hợp với kiểu bảng hiện tại bị từ chối (`layout_changed`), nên tab cũ không ghi đè cách xếp mới.
 - Sticky được đè nhau. Thứ tự chồng suy từ toạ độ ở giao diện, không lưu.
+- Công thức chọn chỗ (`domain/spot.ts`) được web viết lại; hai nơi cùng chạy bảng ca mẫu `domain/spot-cases.ts`.
 
 ## Use case
-`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`.
+`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`, `MoveSticky`, `SetBoardLayout`.
 
 `GetBoard` trả mỗi sticky đủ việc chưa xong, tối đa 20 việc xong gần nhất cộng việc đã xong đang ở Hôm nay, và `doneCount` là tổng việc xong còn trên bảng.
 
 ## Port
-- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043; cột `position`, `deleted_at` ở migration 0044). Không khoá ngoại sang bảng tài khoản. Phương thức đọc và ghi mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục, tìm `clientKey` và đặt chỗ (`placeTask`, `placeSticky`, dời cả hàng đã xong và đã xoá) có phương thức thấy chúng.
+- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043; cột `position`, `deleted_at` ở migration 0044). Kiểu bảng ở bảng `todo_board`, toạ độ ở cột `x`, `y` của `todo_sticky` (migration 0047). Không khoá ngoại sang bảng tài khoản. Phương thức đọc và ghi mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục, tìm `clientKey` và đặt chỗ (`placeTask`, `placeSticky`, dời cả hàng đã xong và đã xoá) có phương thức thấy chúng.
 
 - `TodayRepository` (đồng bộ, SQLite: bảng `todo_today_item`, migration 0045): mục chưa bỏ ra của một ngày, ngày gần nhất trước đó, đưa vào, bỏ ra, đặt chỗ. Không bản trong bộ nhớ.
 
