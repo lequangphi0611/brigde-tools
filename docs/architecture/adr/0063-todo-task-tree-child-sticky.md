@@ -67,5 +67,5 @@ Với quyết định 3, yêu cầu này tự thoả. Chỉ chuyển được t�
 - (−) Lệnh mở tới trễ sau khi người dùng đã xoá sticky con sẽ tạo một sticky con trống. Chấp nhận: hiếm và xoá được.
 - (−) Vòng đi ngược phải nhớ chỗ đã qua: nếu dữ liệu hỏng có vòng thì báo lỗi, không treo app.
 - (−) Bỏ tick một việc con có thể đổi `done_at` của các việc phía trên. 152 khi đếm phải biết điều này.
-- (−) Khi 158 phát hành, sticky con của các việc gốc đã xong từ 157 sẽ ẩn ngay lần mở đầu. 158 phải báo cho người dùng. *Ghi chú 158 (nháp):* báo bằng một câu ở "Có gì mới", không thông báo trong app, vì 157 và 158 dự kiến ra cùng PR.
+- (−) Khi 158 phát hành, sticky con của các việc gốc đã xong từ 157 sẽ ẩn ngay lần mở đầu. 158 phải báo cho người dùng. *Ghi chú 158:* báo bằng một câu ở "Có gì mới", không thông báo trong app, vì 157 và 158 phát hành cùng một PR.
 - (−) Mở lại lan lên đi ngược cho từng tầng nên chi phí tăng theo bình phương số tầng (đo: 24 ms ở 50 tầng, 1,1 s ở 300, chỉ khi cả chuỗi đã xong). Tối ưu khi có người dùng trên 100 tầng.
