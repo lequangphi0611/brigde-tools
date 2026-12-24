@@ -77,7 +77,7 @@ M4:                                                                             
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 157 ✅ | **Mở một việc thành sticky con**, không giới hạn tầng; sticky con ghi "Từ: …" và bấm về được, việc gốc hiện tiến độ "2/5"; việc còn việc con mở thì chưa tick được; mở lại một việc thì các tầng trên mở lại; xoá, hoàn tác, chuyển việc trong cây không mất việc và không tạo vòng; bảng vẫn là lưới | `todo` | có | M, sát trần | 146, 147, ADR-0063 |
-| 158 | **Đóng sticky con:** xong hết việc con thì có nút đóng, việc gốc xong theo, mỗi lần một tầng; sticky con đã đóng thì ẩn, bỏ tick việc gốc là hiện lại | `todo` | có | M | 157 |
+| 158 ✅ | **Đóng sticky con:** xong hết việc con thì có nút đóng, việc gốc xong theo, mỗi lần một tầng; sticky con đã đóng thì ẩn, bỏ tick việc gốc là hiện lại | `todo` | có | M | 157 |
 | 159 | **Kéo sticky tới vị trí bất kỳ**, tải lại vẫn ở đó; làm được bằng bàn phím; có nút xếp gọn về lưới; màn hẹp về một cột, vị trí đã lưu không mất | `todo` | có | M | 146, bản kéo thử, ADR-0064 |
 | 160 | **Dây nối** từ việc gốc tới sticky con, đi theo khi kéo hoặc cuộn | `todo` | có | S–M | 157, 159 |
 

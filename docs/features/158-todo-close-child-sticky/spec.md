@@ -1,6 +1,6 @@
 # 158 — Đóng sticky con
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`)
 - Cần UI: **có**
@@ -225,6 +225,7 @@ Trang giữ tập sticky đang giữ chữ; `StickyCard` báo lên. `tree` đầ
 
 ## Tương thích story sau
 - **152:** không phân biệt được việc gốc xong do bấm nút hay do ô tick (cùng một lệnh), trái ghi chú "đếm riêng" ở lộ trình. "Hiện lại" rồi đóng lại làm mất `done_at` cũ: tuần nào có xem lại thì số việc xong bị lệch.
+- **Xem lại sticky đã ẩn mà không bỏ tick** (dùng thử 158): chỉ muốn nhìn mà phải bỏ tick việc gốc, làm lại cho từng tầng, xem xong phải đóng lại từng tầng. Ứng viên story sau, chờ user chọn thời điểm.
 - **159:** sticky con ẩn vẫn giữ `position`; toạ độ cũng phải giữ để hiện lại đúng chỗ. "Xếp gọn" phải quyết có dời sticky đang ẩn không.
 - **160:** không vẽ dây tới sticky đang ẩn.
 - **149:** issue làm việc gốc không dùng được nút này; quyết khi làm (ADR-0063, mục 9).
@@ -303,3 +304,9 @@ Mỗi bước một commit, theo TDD.
 | GATE 2 | 2026-12-24 | User duyệt canvas, ba câu sản phẩm và 9 chỗ ngoài AC theo khuyến nghị (nhận 1–8, để nguyên 9). AC-1, 5, 6, 9, 11 và mục UI đã cập nhật |
 | 3 E2e | 2026-12-24 | `e2e/specs/158-todo-close-child-sticky.spec.ts` 60 test; sửa đúng 8 test của 157 theo bảng (3 đỏ, 46 xanh trước implement). `e2e-writer` thử bằng code tạm trên bản sao: 158 và 157 xanh hết, chạy hai lượt. **Chưa khoá, chờ user (GATE 3)**; tới khi khoá thì `pnpm e2e:lock:check` đỏ |
 | GATE 3 | 2026-12-24 | Orchestrator tự chạy 60 test: đỏ cả 60 vì thiếu tính năng. User đồng ý khoá 158 và 8 chỗ sửa của 157; được sửa **lỗi kỹ thuật** của riêng file e2e 158 rồi khoá lại, báo user từng chỗ. "Con trỏ đã rời sticky con" (AC-6) hiểu là focus |
+| 4 Implement | 2026-12-24 | Bước 1–7, chỉ web, không đổi server, API, DB. E2e 158 không phải sửa sau khi khoá |
+| 5 Verify | 2026-12-24 | Orchestrator tự chạy `pnpm verify` ở `a04300b`: 8255 unit, 1071/1071 e2e. Sau khi sửa theo review (`b2ffbd8`, chỉ trong Todo): typecheck, 8292 unit, e2e 145–158 290/290, thêm một lượt 158 60/60; e2e tool khác không chạy lại |
+| 6 Review | 2026-12-24 | reviewer: không must-fix, 2 should-fix (khay im sau hoàn tác; focus về đầu trang), 9 nit. Đã sửa hết trừ N3 (tick việc khác cùng sticky làm mất câu lỗi cạnh nút, nút vẫn bấm được) và N8 ("Hoàn tác" còn ở bên trái dù hết câu). Lỗi tick chỉ ghi ở nơi vừa bấm. N5 (mất cú bấm lúc sticky ẩn) thử bằng chuột thật: đúng, chưa có e2e. advisor: bỏ qua, không đụng điều kiện của `/advise` |
+| 5b Dùng thử | 2026-12-24 | Vai member "Linh", 5/5 việc xong. Vướng nhất: xem lại bước cũ phải bỏ tick việc gốc, từng tầng một (user đã chấp nhận ở GATE 2, xem lại ở K2). Khác: gọn cả nhánh thì không còn chữ của tầng dưới và không có ô tìm; xoá việc gốc không nhắc việc con đã xong; ⋯ mở suốt tới khi bấm lại; biểu tượng mắt phải đoán |
+| 6b Có gì mới | 2026-12-24 | Có note, 1 câu, agent `whats-new-writer` |
+| 7 Đóng | 2026-12-24 | Đóng theo quyền uỷ. Chưa tạo PR; 157 và 158 ra cùng PR |
