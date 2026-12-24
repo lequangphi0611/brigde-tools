@@ -78,8 +78,8 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 177b | ✅ API đọc, liệt kê, xoá memo; dựng link tin gốc | S | 176b |
 | 178b | ✅ Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 174b, 177b |
 | 176f | ✅ Nút tạo memo, tiến độ, huỷ, chạy lại | S | 176b, 175f |
-| 177f | Trang đọc memo, danh sách và xoá memo; nhãn "workspace đã gỡ" | M | 177b, 176f |
-| 178f | Hộp xác nhận gỡ workspace | S | 178b, 177f |
+| 177f | ✅ Trang đọc memo, danh sách và xoá memo; nhãn "workspace đã gỡ" | M | 177b, 176f |
+| 178f | ✅ Hộp xác nhận gỡ workspace | S | 178b, 177f |
 
 Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spec của `b`; `f` đọc từ đó. Khi thiết kế giao diện thấy API thiếu thì `f` được sửa backend trong phạm vi story, có unit test.
 
@@ -139,7 +139,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 176 ✅ | **Tạo memo chạy nền:** một memo mỗi lúc, chạy trong process, hiện tiến độ, huỷ được, chờ đúng thời gian khi Slack giới hạn; một channel lỗi thì memo vẫn ra và ghi thiếu; app khởi động lại thì memo dở thành "gián đoạn", cho chạy lại. Lưu ý của từng channel và memo gộp theo chủ, không lưu tin gốc. Kiểm lại scope và dấu vân gateway trước khi chạy | `catchup` (tạo memo) | có | M | 172, 175 |
-| 177 | **Trang đọc memo:** 5 nhóm, "đang chờ tôi" lên đầu; mỗi ý có workspace, channel, ngày và link tin gốc; ý bị rơi lúc gộp, tin nhắc tên chưa được ý nào dẫn, và dòng độ phủ; mở được danh sách ý của từng channel; danh sách memo cũ, xoá memo | `catchup` | có | M | 176 |
+| 177 ✅ | **Trang đọc memo:** 5 nhóm, "đang chờ tôi" lên đầu; mỗi ý có workspace, channel, ngày và link tin gốc; ý bị rơi lúc gộp, tin nhắc tên chưa được ý nào dẫn, và dòng độ phủ; mở được danh sách ý của từng channel; danh sách memo cũ, xoá memo | `catchup` | có | M | 176 |
 
 **Cổng dùng thật:** user chạy 4–5 channel ở cả hai workspace trên máy thật, sau một kỳ nghỉ thật hoặc một kỳ nghỉ đã qua **khác** với kỳ dùng ở M0. Chấm G1, G2, G3 trong vision. Chưa có kết quả thì không coi là đạt.
 
@@ -149,7 +149,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 178 | **Gỡ workspace:** xác nhận, dừng memo đang chạy có channel ở đó, xoá mọi token của workspace đó, giữ memo cũ với nhãn "workspace đã gỡ"; nhắc rằng token trên Slack vẫn phải tự thu hồi | `catchup` | có | S | 174, 177 |
+| 178 ✅ | **Gỡ workspace:** xác nhận, dừng memo đang chạy có channel ở đó, xoá mọi token của workspace đó, giữ memo cũ với nhãn "workspace đã gỡ"; nhắc rằng token trên Slack vẫn phải tự thu hồi | `catchup` | có | S | 174, 177 |
 
 **Xong khi:** checklist nghiệm thu đạt, gồm cổng dùng thật ở M2 (178 làm trước cổng này).
 

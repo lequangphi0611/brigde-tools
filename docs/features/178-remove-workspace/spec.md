@@ -1,6 +1,6 @@
 # 178 — Gỡ workspace (178b)
 
-- Trạng thái: in-progress (178b xong; 178f đang làm)
+- Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (kết nối Slack, tạo memo)
 - Cần UI: có (178f)
@@ -279,3 +279,6 @@ advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); quy�
 | 178f GATE 1, 2 | 2026-12-24 | Orchestrator duyệt AC-6 tới AC-10, D-6 tới D-9, mục UI (không canvas: sửa hộp có sẵn) và việc đổi e2e 173 AC-17, theo quyền user cấp. Kế: xong 176f, 177f thì viết e2e |
 | 178f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/178-slack-remove-workspace.spec.ts` 16 test đỏ cả 16 (hộp chưa có `data-kind`); 173 AC-17 đổi theo hành vi mới. Khoá theo quyền user cấp |
 | 178f-4 Implement | 2026-12-24 | Hộp hậu quả ở `features/source-settings`; e2e 178 16/16, 173 39/39. Tải lại không được sau 409 thì không hỏi lại bằng số liệu cũ, báo chưa xoá gì |
+| 178f-5 Verify | 2026-12-24 | Commit 97364aa, bản sao riêng: 1440/1440 e2e, 9078 unit, typecheck, lock đều xanh. Sau đó chỉ đổi chữ "AI của công ty" ở hộp xác nhận của 176 (e2e AC-16, AC-24 xanh lại) và tài liệu |
+| 178f-6 Review | 2026-12-24 | Không must-fix. Sửa: gửi lỗi thì trả focus về nút xác nhận (khoá trong e2e); mất mạng thì báo lỗi ngay, không giữ lệnh xoá rồi tự gửi. Để lại: câu báo xong theo số liệu lúc mở hộp |
+| 178f-5b, 6b | 2026-12-24 | Không chạy user-tester riêng (một hộp xác nhận, chỉ admin); orchestrator xem ảnh màn rộng và màn hẹp tối. Có note |

@@ -1,6 +1,6 @@
 # 177 — Đọc và xoá memo (177b, 177f)
 
-- Trạng thái: in-progress (177b xong; 177f đang làm)
+- Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (tạo memo)
 - Cần UI: có (177f)
@@ -617,3 +617,7 @@ advisor (177f): bỏ qua, chỉ thêm giao diện trên API có sẵn, đảo l�
 | 177f Bổ sung | 2026-12-24 | Thêm AC-22 sau review 176f: tin không có chữ đang bị bỏ qua mà không báo. API thêm `counts.messagesWithoutText` (`null` ở memo cũ), không migration. Không đọc thêm thẻ, file hay ảnh: đổi thứ gửi tới AI là quyết định của user |
 | 177f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/177-slack-read-memo.spec.ts` 63 test, đỏ cả 63 vì màn chưa có. Khoá theo quyền user cấp, kèm mảng nav ở 173, 174, 175 và câu "không có tin nào có chữ" ở 176. Harness `seedMemo`. Backend AC-22 đã có |
 | 177f-4 Implement | 2026-12-24 | `features/memo-reader`, e2e 173–177 299/299. Lệch có chủ ý: memo `done` không gọi AI mà có chỗ sót bất kỳ thì vẫn hiện phần độ phủ; `detail = null` ở memo có nội dung báo lỗi tải, không hiện như memo rỗng |
+| 177f-5 Verify | 2026-12-24 | Commit 97364aa, bản sao riêng: 1440/1440 e2e, 9078 unit, typecheck, lock đều xanh. Sau đó chỉ đổi chữ "AI của công ty" ở hộp xác nhận của 176 (e2e AC-16, AC-24 xanh lại) và tài liệu |
+| 177f-6 Review | 2026-12-24 | Hai should-fix về trung thực đã sửa: "Thread nào cũng có ý" khi còn thread chưa đọc; tin nhắc tên của ý bị rơi bị báo là đã có trong memo. Kèm các nit về số chỗ sót, focus, aria |
+| 177f-5b Dùng thử (kèm 176f) | 2026-12-24 | Vai vừa nghỉ về: xong cả bốn việc, nhận đúng chỗ phải tự đọc lại. Sửa: hai câu ở hộp xoá nghe mâu thuẫn. Để lại: thread chưa đọc phần trả lời không có link; "Xem ý gốc" dễ tưởng là tin gốc; "Không thấy chỗ sót" đứng cạnh số tin không có chữ; tên "Memo", "Slack Catchup" chưa nói rõ là bản tóm |
+| 177f-6b Có gì mới | 2026-12-24 | Có note cho 176 và 177 |
