@@ -83,8 +83,8 @@ export interface MemoRepository {
   create(memo: NewMemo): number;
   /** Ghi kết quả, chỉ khi memo còn `running`. `false` = không đổi gì. */
   finish(id: number, result: MemoResult): boolean;
-  /** Kết thúc không kết quả, chỉ khi memo còn `running`. `false` = không đổi gì. */
-  close(id: number, status: "cancelled" | "interrupted", at: string): boolean;
+  /** Kết thúc không kết quả, chỉ khi memo còn `running`; `reason` khi không phải do chủ memo. `false` = không đổi gì. */
+  close(id: number, status: "cancelled" | "interrupted", at: string, reason?: string): boolean;
   /** Mọi memo còn `running` → `interrupted`; trả số memo đã đổi. */
   interruptRunning(at: string): number;
   /** Lưu số đo gọi AI của memo. Memo đã bị xoá thì không ghi gì. */

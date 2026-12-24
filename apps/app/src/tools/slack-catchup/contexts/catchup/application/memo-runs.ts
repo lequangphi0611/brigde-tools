@@ -19,6 +19,8 @@ import type { SlackCredentials } from "./slack-credentials.ts";
 
 /** Chủ đề đẩy (052): memo của người nhận đổi trạng thái hoặc tiến độ. */
 export const CATCHUP_MEMO_TOPIC = "slack-catchup.memo";
+/** `reason` của memo `cancelled` khi admin gỡ workspace (178); chủ memo tự huỷ thì `null`. */
+export const WORKSPACE_REMOVED_REASON = "workspace_removed";
 
 export interface MemoRunsDeps extends CreateMemoDeps {
   readonly channels: Pick<CatchupChannels, "checkSelection">;
@@ -41,6 +43,8 @@ export interface NewMemoInput extends MemoSelectionInput {
 export interface MemoChannelView extends Pick<MemoChannel, "label" | "workspaceId" | "workspaceName" | "channelId" | "name" | "isPrivate"> {
   /** `null` khi chưa có kết quả. */
   readonly read: ChannelReadStatus | null;
+  /** Workspace đã bị admin gỡ (178): memo vẫn đọc được, nhưng không chạy lại được với channel này. */
+  readonly workspaceRemoved: boolean;
 }
 
 export interface MemoView extends Pick<MemoRecord, "id" | "reason" | "from" | "to" | "callNames" | "createdAt" | "finishedAt" | "ai"> {
@@ -65,6 +69,7 @@ export type DeleteMemoResult = { readonly ok: true } | { readonly ok: false; rea
 interface Run {
   readonly userId: number;
   readonly controller: AbortController;
+  readonly workspaceIds: ReadonlySet<number>;
   id: number | null;
   progress: MemoProgress;
 }
@@ -107,7 +112,7 @@ export class MemoRuns {
     const callNames = parseCallNames(input.callNames);
     if (callNames === null) return refused({ error: "invalid_call_names" });
     if (this.current !== null || this.stopped) return refused({ error: "memo_running" });
-    const run: Run = { userId, controller: new AbortController(), id: null, progress: { step: "reading", done: 0, total: input.channels.length, waiting: null } };
+    const run: Run = { userId, controller: new AbortController(), workspaceIds: new Set(input.channels.map((c) => c.workspaceId)), id: null, progress: { step: "reading", done: 0, total: input.channels.length, waiting: null } };
     // Giữ chỗ trước mọi `await`: hai request cùng lúc thì chỉ một được chạy.
     this.current = run;
     try {
@@ -154,6 +159,32 @@ export class MemoRuns {
     return { ok: true, memo: this.requireView(userId, id) };
   }
 
+  /** Có memo đang chạy, của bất kỳ ai, đọc channel ở workspace này không (178). Memo còn ở bước kiểm thì chưa tính. */
+  isRunningIn(workspaceId: number): boolean {
+    const run = this.current;
+    return run !== null && run.id !== null && run.workspaceIds.has(workspaceId);
+  }
+
+  /**
+   * Workspace vừa bị gỡ (178): dừng memo đang chạy có channel ở đó, của bất kỳ ai, như chủ memo tự huỷ nhưng ghi lý do. Memo còn ở bước kiểm
+   * thì `start` tự từ chối vì workspace không còn. Không ném: token đã xoá rồi, DB lỗi ở đây thì hàng đọc ra là gián đoạn.
+   */
+  stopIn(workspaceId: number): void {
+    const run = this.current;
+    if (run === null || run.id === null || !run.workspaceIds.has(workspaceId)) return;
+    const { id, userId } = run;
+    const { memos, unitOfWork, clock, signals, log } = this.deps;
+    this.current = null;
+    run.controller.abort();
+    try {
+      unitOfWork.run(() => memos.close(id, "cancelled", clock.now().toISOString(), WORKSPACE_REMOVED_REASON));
+      log(catchupLine.memoStopped(userId, id, workspaceId));
+    } catch (e) {
+      this.logFailure("memo_stop", e);
+    }
+    signals.signal([CATCHUP_MEMO_TOPIC], { userId });
+  }
+
   /** Memo mới nhất của người gọi, và app có đang bận với memo của người khác không. */
   latest(userId: number): { readonly memo: MemoView | null; readonly busy: boolean } {
     const record = this.deps.memos.latestOf(userId);
@@ -162,7 +193,8 @@ export class MemoRuns {
 
   /** Mọi memo của người gọi, mới nhất trước, không kèm nội dung (177). */
   list(userId: number): readonly MemoView[] {
-    return this.deps.memos.listOf(userId).map((record) => this.viewOf(record));
+    const allowed = this.allowedWorkspaceIds();
+    return this.deps.memos.listOf(userId).map((record) => this.viewOf(record, allowed));
   }
 
   /** Một memo của người gọi kèm nội dung (177); không có, hoặc của người khác → `null`. */
@@ -257,7 +289,11 @@ export class MemoRuns {
     return this.viewOf(record);
   }
 
-  private viewOf(record: MemoRecord): MemoView {
+  private allowedWorkspaceIds(): ReadonlySet<number> {
+    return new Set(this.deps.workspaces.list().map((w) => w.id));
+  }
+
+  private viewOf(record: MemoRecord, allowed = this.allowedWorkspaceIds()): MemoView {
     const running = this.current !== null && this.current.id === record.id ? this.current : null;
     // Hàng ghi `running` mà không ai đang chạy: app đã tắt giữa chừng.
     const status = record.status === "running" && running === null ? "interrupted" : record.status;
@@ -271,7 +307,7 @@ export class MemoRuns {
       callNames,
       createdAt,
       finishedAt,
-      channels: record.channels.map(({ label, workspaceId, workspaceName, channelId, name, isPrivate }, i) => ({ label, workspaceId, workspaceName, channelId, name, isPrivate, read: record.reads[i] ?? null })),
+      channels: record.channels.map(({ label, workspaceId, workspaceName, channelId, name, isPrivate }, i) => ({ label, workspaceId, workspaceName, channelId, name, isPrivate, read: record.reads[i] ?? null, workspaceRemoved: !allowed.has(workspaceId) })),
       progress: status === "running" && running !== null ? running.progress : null,
       ai,
     };

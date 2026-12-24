@@ -51,6 +51,8 @@ let runs: MemoRuns;
 let lines: string[];
 let signalled: Array<readonly [readonly string[], number | undefined]>;
 let connected: Set<number>;
+/** Workspace còn trong danh sách của admin. */
+let listed: number[];
 let verify: (workspaceId: number) => VerifySlackResult;
 let selection: CheckSelectionResult;
 let unavailable: "gateway_not_confirmed" | "key_not_set" | null;
@@ -80,7 +82,7 @@ function build(): MemoRuns {
         if (failure.kind === "slack_error" && failure.code === "token_revoked") connected.delete(c.workspace.id);
       },
     },
-    workspaces: { list: () => [allowed(1), allowed(2)] },
+    workspaces: { list: () => listed.map(allowed) },
     slack,
     ai: {
       unavailableFor: () => (checks.push("ai"), unavailable),
@@ -102,6 +104,7 @@ beforeEach(() => {
   runMigrations(db, loadMigrations());
   slack = new FakeSlackGateway(workspace(1), workspace(2));
   connected = new Set([1, 2]);
+  listed = [1, 2];
   verify = () => ({ kind: "ok" });
   selection = { ok: true, selection: { channels: [picked(1, "C11"), picked(2, "C21")], from: FROM, to: "2026-11-25" } };
   unavailable = null;
@@ -333,6 +336,73 @@ describe("176 AC-11 huỷ", () => {
     expect(latest().status).toBe("running");
     runs.cancel(PHI, id);
     expect(runs.cancel(PHI, id)).toEqual({ ok: false, error: "memo_not_running" });
+  });
+});
+
+describe("178 gỡ workspace", () => {
+  /** Như `SourceSettings.removeWorkspace`: token và workspace mất trước, rồi mới dừng memo. */
+  const removeWorkspace = (id: number) => {
+    connected.delete(id);
+    listed = listed.filter((w) => w !== id);
+    runs.stopIn(id);
+  };
+
+  it("AC-3 dừng memo đang chạy của bất kỳ ai có channel ở đó: cắt AI, bỏ nội dung, giữ số đo, ghi lý do, báo đúng chủ; memo mới tạo được liền", async () => {
+    let calls = 0;
+    answer = async (r, signal) => (calls++ === 0 ? reply(r) : hang(signal));
+    const id = await begin({}, MAI);
+    await until(() => sent.length === 2);
+    expect([1, 2, 3].map((w) => runs.isRunningIn(w))).toEqual([true, true, false]);
+    signalled = [];
+    removeWorkspace(2);
+    expect(signalled).toEqual([[[CATCHUP_MEMO_TOPIC], MAI]]);
+    expect(runs.isRunningIn(1)).toBe(false);
+    expect(runs.latest(MAI)).toMatchObject({ busy: false, memo: { id, status: "cancelled", reason: "workspace_removed", progress: null, finishedAt: expect.any(String), channels: [{ workspaceRemoved: false }, { workspaceRemoved: true }] } });
+    await until(() => (db.raw.prepare("SELECT COUNT(*) AS n FROM catchup_memo_ai_call WHERE memo_id = ?").get(id) as { n: number }).n === 2);
+    expect(stored(id)).toEqual({ content: null, notes: [null, null] });
+    expect(lines.slice(1)).toEqual([`[catchup] MEMO_STOPPED user=8 memo=${id} cause=workspace_removed workspace=2`]);
+    selection = { ok: true, selection: { channels: [picked(1, "C11")], from: FROM, to: FROM } };
+    answer = async (r) => reply(r);
+    await begin({ channels: [{ workspaceId: 1, channelId: "C11" }] });
+    await finished();
+    expect(latest().status).toBe("done");
+  });
+
+  it("AC-3 memo không có channel ở workspace đó thì chạy tiếp", async () => {
+    selection = { ok: true, selection: { channels: [picked(1, "C11")], from: FROM, to: FROM } };
+    await begin({ channels: [{ workspaceId: 1, channelId: "C11" }] });
+    removeWorkspace(2);
+    await finished();
+    expect(latest()).toMatchObject({ status: "done", reason: null });
+  });
+
+  it("AC-3 gỡ trong lúc memo còn ở bước kiểm: không tạo memo, không đọc tin", async () => {
+    verify = () => (removeWorkspace(2), { kind: "ok" });
+    expect(await runs.start(PHI, input())).toEqual({ ok: false, error: "selection_invalid", problem: { reason: "workspace_not_found", workspaceId: 2 } });
+    expect([slack.calls, runs.latest(PHI)]).toEqual([[], { memo: null, busy: false }]);
+  });
+
+  it("AC-3 DB lỗi lúc đánh dấu: vẫn dừng, không ném; đọc ra là gián đoạn", async () => {
+    answer = (_r, signal) => hang(signal);
+    const id = await begin();
+    await until(() => sent.length === 2);
+    db.raw.exec("CREATE TRIGGER hong BEFORE UPDATE ON catchup_memo BEGIN SELECT RAISE(ABORT, 'hong'); END");
+    removeWorkspace(1);
+    expect(lines).toContain("[catchup] FAIL op=memo_stop sqliteCode=1");
+    expect(latest()).toMatchObject({ id, status: "interrupted", progress: null });
+  });
+
+  it("AC-4 memo cũ giữ nguyên nội dung, có nhãn ở channel của workspace đã gỡ; chủ vẫn xoá được", async () => {
+    const id = await begin();
+    await finished();
+    const before = runs.read(PHI, id)!;
+    expect(before.memo.channels.map((c) => c.workspaceRemoved)).toEqual([false, false]);
+    removeWorkspace(1);
+    const after = runs.read(PHI, id)!;
+    expect(after.detail).toEqual(before.detail);
+    expect([after.memo.status, after.memo.channels.map((c) => [c.workspaceName, c.workspaceRemoved])]).toEqual(["done", [["W1", true], ["W2", false]]]);
+    expect(runs.list(PHI)).toEqual([after.memo]);
+    expect(runs.delete(PHI, id)).toEqual({ ok: true });
   });
 });
 

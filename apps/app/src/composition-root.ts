@@ -866,7 +866,7 @@ function buildFakeCatchupAi(w: Pick<CatchupAiWiring, "credential" | "confirmedGa
   return catchupAiOf({ ...w, provider });
 }
 
-/** (173–176) Hai nhánh chỉ khác cổng Slack và provider AI; token Slack niêm phong bằng cùng `SecretCipher` của process (ADR-0043). */
+/** (173–178) Hai nhánh chỉ khác cổng Slack và provider AI; token Slack niêm phong bằng cùng `SecretCipher` của process (ADR-0043). */
 function wireSlackCatchup(w: {
   storage: Database;
   settings: SettingStore;
@@ -886,11 +886,16 @@ function wireSlackCatchup(w: {
   const credentials = new SlackCredentials(connectionDeps);
   const now = (): number => performance.now();
   const catchupChannels = new CatchupChannels({ credentials, workspaces, slack: w.slack, clock: w.clock, wait: abortableWait, now, log: w.log });
+  const memoRuns = new MemoRuns({
+    channels: catchupChannels, credentials, workspaces, slack: w.slack, ai: w.ai, memos: new SqliteMemoRepository(w.storage), unitOfWork: w.unitOfWork,
+    clock: w.clock, wait: abortableWait, now, signals: w.signals, classifyStorageError: classifyStorageFailure, log: w.log,
+  });
   return {
     sourceSettings: new SourceSettings({
       settings: w.settings,
       workspaces,
       connections,
+      memoRuns,
       gateway: currentAiGatewayOf(w.aiSettings),
       unitOfWork: w.unitOfWork,
       clock: w.clock,
@@ -898,10 +903,7 @@ function wireSlackCatchup(w: {
     }),
     slackConnections: new SlackConnections(connectionDeps, credentials),
     catchupChannels,
-    memoRuns: new MemoRuns({
-      channels: catchupChannels, credentials, workspaces, slack: w.slack, ai: w.ai, memos: new SqliteMemoRepository(w.storage), unitOfWork: w.unitOfWork,
-      clock: w.clock, wait: abortableWait, now, signals: w.signals, classifyStorageError: classifyStorageFailure, log: w.log,
-    }),
+    memoRuns,
     isLocalRequest: (c) => isLoopbackAddress(w.clientAddress(c)),
     log: w.log,
     classifyStorageError: classifyStorageFailure,

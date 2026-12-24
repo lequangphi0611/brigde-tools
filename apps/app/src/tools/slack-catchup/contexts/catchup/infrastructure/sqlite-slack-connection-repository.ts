@@ -45,8 +45,8 @@ export class SqliteSlackConnectionRepository implements SlackConnectionRepositor
     return rows.map(connectionOf);
   }
 
-  existsForWorkspace(workspaceId: number): boolean {
-    return this.db.raw.prepare("SELECT 1 FROM catchup_connection WHERE workspace_id = ? LIMIT 1").get(workspaceId) !== undefined;
+  countForWorkspace(workspaceId: number): number {
+    return (this.db.raw.prepare("SELECT COUNT(*) AS n FROM catchup_connection WHERE workspace_id = ?").get(workspaceId) as { n: number }).n;
   }
 
   otherEnterpriseIds(userId: number, workspaceId: number): readonly string[] {
@@ -83,5 +83,9 @@ export class SqliteSlackConnectionRepository implements SlackConnectionRepositor
 
   delete(userId: number, workspaceId: number): boolean {
     return Number(this.db.raw.prepare("DELETE FROM catchup_connection WHERE user_id = ? AND workspace_id = ?").run(userId, workspaceId).changes) > 0;
+  }
+
+  deleteForWorkspace(workspaceId: number): number {
+    return Number(this.db.raw.prepare("DELETE FROM catchup_connection WHERE workspace_id = ?").run(workspaceId).changes);
   }
 }

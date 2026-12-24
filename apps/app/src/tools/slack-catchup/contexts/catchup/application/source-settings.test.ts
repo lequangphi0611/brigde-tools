@@ -16,8 +16,12 @@ let settings: MemorySettingStore;
 let gateway: { fingerprint: string; maskedBaseUrl: string } | null;
 let lines: string[];
 let source: SourceSettings;
-/** Workspace đang có kết nối (174). */
-let connected: Set<number>;
+/** Người đang kết nối ở từng workspace (174). */
+let connected: Map<number, number>;
+/** Workspace mà memo đang chạy có đọc (178). */
+let runningIn: Set<number>;
+let stopped: number[];
+let failRemove: boolean;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
@@ -25,11 +29,23 @@ beforeEach(() => {
   settings = new MemorySettingStore();
   gateway = { fingerprint: "a1b2c3d4", maskedBaseUrl: "https://ai…st" };
   lines = [];
-  connected = new Set();
+  connected = new Map();
+  runningIn = new Set();
+  stopped = [];
+  failRemove = false;
   source = new SourceSettings({
     settings,
     workspaces: new SqliteAllowedWorkspaceRepository(db),
-    connections: { existsForWorkspace: (id) => connected.has(id) },
+    connections: {
+      countForWorkspace: (id) => connected.get(id) ?? 0,
+      deleteForWorkspace: (id) => {
+        if (failRemove) throw new Error("DB hỏng");
+        const n = connected.get(id) ?? 0;
+        connected.delete(id);
+        return n;
+      },
+    },
+    memoRuns: { isRunningIn: (id) => runningIn.has(id), stopIn: (id) => void (stopped.push(id), runningIn.clear()) },
     gateway: { read: () => gateway },
     unitOfWork: new SqliteUnitOfWork(db),
     clock: { now: () => new Date(AT) },
@@ -37,6 +53,8 @@ beforeEach(() => {
   });
 });
 afterEach(() => db.close());
+
+const remove = (id: number, confirmed = false) => source.removeWorkspace(id, ADMIN, { confirmed });
 
 describe("173 cấu hình trống", () => {
   it("chưa có gì", () => {
@@ -65,7 +83,7 @@ describe("173 AC-2 domain", () => {
     expect(source.setDomain("khac.enterprise.slack.com", ADMIN)).toEqual({ ok: false, error: "workspaces_exist" });
     expect(source.view().domain).toBe(ORG);
     expect(source.setDomain(ORG, ADMIN)).toEqual({ ok: true });
-    source.removeWorkspace(1, ADMIN);
+    remove(1);
     expect(source.setDomain("khac.enterprise.slack.com", ADMIN)).toEqual({ ok: true });
   });
 
@@ -81,23 +99,44 @@ describe("173 AC-3, AC-4 workspace", () => {
     expect(source.addWorkspace({ name: " Dự án  A ", host: "Duan-A.slack.com" }, ADMIN)).toEqual({ ok: true });
     expect(source.addWorkspace({ name: "Dự án B", host: "duan-b" }, ADMIN)).toEqual({ ok: true });
     expect(source.view().workspaces).toEqual([
-      { id: 1, name: "Dự án A", host: "duan-a.slack.com", addedAt: AT },
-      { id: 2, name: "Dự án B", host: "duan-b.slack.com", addedAt: AT },
+      { id: 1, name: "Dự án A", host: "duan-a.slack.com", addedAt: AT, connections: 0, memoRunning: false },
+      { id: 2, name: "Dự án B", host: "duan-b.slack.com", addedAt: AT, connections: 0, memoRunning: false },
     ]);
-    expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: true });
-    expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: false, error: "workspace_not_found" });
+    expect(remove(1)).toEqual({ ok: true });
+    expect([remove(1), remove(1, true)]).toEqual([{ ok: false, error: "workspace_not_found" }, { ok: false, error: "workspace_not_found" }]);
     expect(source.view().workspaces.map((w) => w.id)).toEqual([2]);
   });
 
-  it("174 AC-10 workspace còn kết nối: không xoá, không log; hết kết nối thì xoá được", () => {
+  it("178 AC-2 còn người kết nối hoặc còn memo chạy mà chưa xác nhận: không xoá, không dừng memo, không log; view nói trước phần sẽ mất", () => {
     source.setDomain(ORG, ADMIN);
     source.addWorkspace({ name: "A", host: "duan-a" }, ADMIN);
     lines.length = 0;
-    connected.add(1);
-    expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: false, error: "workspace_in_use" });
-    expect([source.view().workspaces.map((w) => w.id), lines]).toEqual([[1], []]);
-    connected.clear();
-    expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: true });
+    for (const [people, memo] of [[2, false], [0, true]] as const) {
+      connected = new Map([[1, people]]);
+      runningIn = new Set(memo ? [1] : []);
+      expect(source.view().workspaces).toMatchObject([{ id: 1, connections: people, memoRunning: memo }]);
+      expect(remove(1)).toEqual({ ok: false, error: "workspace_in_use" });
+      expect([source.view().workspaces.length, connected.get(1), stopped, lines]).toEqual([1, people, [], []]);
+    }
+  });
+
+  it("178 AC-1 đã xác nhận: xoá kết nối của mọi người và workspace, rồi dừng memo; workspace khác giữ nguyên", () => {
+    source.setDomain(ORG, ADMIN);
+    for (const x of ["a", "b"]) source.addWorkspace({ name: x, host: `duan-${x}` }, ADMIN);
+    lines.length = 0;
+    connected = new Map([[1, 2], [2, 1]]);
+    runningIn = new Set([1]);
+    expect(remove(1, true)).toEqual({ ok: true });
+    expect([source.view().workspaces.map((w) => [w.id, w.connections]), stopped]).toEqual([[[2, 1]], [1]]);
+    expect(lines).toEqual(["[catchup] WORKSPACE_REMOVED by=7 workspace=1 connections=2"]);
+  });
+
+  it("178 AC-1 xoá lỗi giữa chừng: workspace còn nguyên, không dừng memo", () => {
+    source.setDomain(ORG, ADMIN);
+    source.addWorkspace({ name: "A", host: "duan-a" }, ADMIN);
+    failRemove = true;
+    expect(() => remove(1, true)).toThrow();
+    expect([source.view().workspaces.length, stopped]).toEqual([1, []]);
   });
 
   it("các ca từ chối không ghi gì", () => {
@@ -157,12 +196,12 @@ describe("173 AC-8 log", () => {
     source.setDomain(ORG, ADMIN);
     source.addWorkspace({ name: "Dự án mật", host: "duan-mat" }, ADMIN);
     source.confirmGateway("a1b2c3d4", ADMIN);
-    source.removeWorkspace(1, ADMIN);
+    remove(1);
     expect(lines).toEqual([
       "[catchup] DOMAIN_SET by=7 kind=enterprise",
       "[catchup] WORKSPACE_ADDED by=7 workspace=1",
       "[catchup] GATEWAY_CONFIRMED by=7",
-      "[catchup] WORKSPACE_REMOVED by=7 workspace=1",
+      "[catchup] WORKSPACE_REMOVED by=7 workspace=1 connections=0",
     ]);
   });
 });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../composition-root.ts";
 import { MAX_CATCHUP_BODY_BYTES } from "../tools/slack-catchup/http/slack-catchup-api.ts";
+import type { SlackGateway } from "../tools/slack-catchup/shared/ports/slack-gateway.port.ts";
 import { FAKE_SLACK_WORKSPACES } from "../tools/slack-catchup/test-harness/fake-slack-gateway.ts";
 import { DEFAULT_SESSION_TOKEN } from "../test-harness/identity.ts";
 import { createApp } from "./app.ts";
@@ -96,8 +97,8 @@ describe("176 memo qua API", () => {
       memo: {
         id: 1, status: "running", reason: null, from: "2026-11-24", to: "2026-11-25", callNames: ["anh Phi"], createdAt: "2026-12-01T02:00:00.000Z", finishedAt: null,
         channels: [
-          { label: "ch1", workspaceId: 1, workspaceName: "A", channelId: "C0FAKEA001", name: "du-an-a", isPrivate: false, read: null },
-          { label: "ch2", workspaceId: 2, workspaceName: "B", channelId: "C0FAKEB001", name: "du-an-b", isPrivate: false, read: null },
+          { label: "ch1", workspaceId: 1, workspaceName: "A", channelId: "C0FAKEA001", name: "du-an-a", isPrivate: false, read: null, workspaceRemoved: false },
+          { label: "ch2", workspaceId: 2, workspaceName: "B", channelId: "C0FAKEB001", name: "du-an-b", isPrivate: false, read: null, workspaceRemoved: false },
         ],
         progress: { step: "reading", done: 0, total: 2, waiting: null },
         ai: { calls: 0, inputTokens: null, outputTokens: null },
@@ -196,5 +197,50 @@ describe("177 đọc và xoá memo qua API", () => {
     const running = (await latest()).memo!;
     expect(running.status).toBe("running");
     expect(await result(await admin("DELETE", `/memos/${running.id}`))).toEqual([409, { error: "memo_running" }]);
+  });
+});
+
+describe("178 gỡ workspace qua API", () => {
+  const workspaces = async () => ((await (await admin("GET", "/admin/settings")).json()) as { workspaces: object[] }).workspaces;
+
+  it("AC-1, AC-2, AC-3 chưa xác nhận thì 409 và không mất gì; xác nhận thì mất token của mọi người, memo đang chạy dừng, workspace kia còn nguyên", async () => {
+    await ready();
+    await post("/accounts", { username: "mai", password: "mat-khau-dong-nghiep", role: "admin" });
+    const { token } = (await (await post("/sessions", { username: "mai" })).json()) as { token: string };
+    const mai = (method: string, path: string, body?: unknown) => send(method, `${API}${path}`, `${deps.identity.cookieName}=${token}`, body);
+    expect((await mai("PUT", "/connections/1", { token: FAKE_SLACK_WORKSPACES[0]!.token })).status).toBe(200);
+    // Giữ memo ở bước đọc Slack cho tới hết test.
+    const { slack } = (deps.catchupMemos as unknown as { deps: { slack: SlackGateway } }).deps;
+    slack.history = () => new Promise(() => {});
+    await admin("POST", "/memos", BOTH);
+    // Admin khác gỡ được dù memo không phải của mình.
+    for (const body of [undefined, {}, { confirmed: false }]) expect(await result(await mai("DELETE", "/admin/workspaces/1", body))).toEqual([409, { error: "workspace_in_use" }]);
+    for (const body of [{ confirmed: "true" }, { confirmed: true, them: 1 }, "{"]) expect(await result(await mai("DELETE", "/admin/workspaces/1", body))).toEqual([400, { error: "invalid_input" }]);
+    expect((await latest()).memo!.status).toBe("running");
+    expect(await workspaces()).toMatchObject([{ id: 1, connections: 2, memoRunning: true }, { id: 2, connections: 1, memoRunning: true }]);
+
+    const removed = await mai("DELETE", "/admin/workspaces/1", { confirmed: true });
+    const text = await removed.text();
+    expect([removed.status, removed.headers.get("cache-control"), JSON.parse(text)]).toMatchObject([200, "no-store", { workspaces: [{ id: 2, connections: 1, memoRunning: false }] }]);
+    expect(text).not.toMatch(/xoxp|T0FAKE|U0FAKE|E0FAKE|AAAA/);
+    expect(await latest()).toMatchObject({ busy: false, memo: { status: "cancelled", reason: "workspace_removed", channels: [{ workspaceRemoved: true }, { workspaceRemoved: false }] } });
+    expect(deps.storage.raw.prepare("SELECT workspace_id FROM catchup_connection").all()).toEqual([{ workspace_id: 2 }]);
+    for (const who of [admin, mai]) expect(((await (await who("GET", "/connections")).json()) as { connections: Array<{ workspaceId: number }> }).connections.map((c) => c.workspaceId)).toEqual([2]);
+    expect(await result(await mai("DELETE", "/admin/workspaces/1", { confirmed: true }))).toEqual([404, { error: "workspace_not_found" }]);
+    expect(await result(await admin("POST", "/memos", BOTH))).toMatchObject([422, { problem: { reason: "workspace_not_found", workspaceId: 1 } }]);
+  });
+
+  it("AC-4 memo cũ vẫn đọc và mở link được; thêm lại đúng host đó thì là workspace mới, nhãn vẫn còn", async () => {
+    await ready();
+    await admin("POST", "/memos", BOTH);
+    const { id } = (await until((m) => m?.status === "done"))!;
+    const read = async () => (await (await admin("GET", `/memos/${id}`)).json()) as { memo: { channels: Array<{ workspaceRemoved: boolean }> }; detail: unknown };
+    const before = await read();
+    expect((await admin("DELETE", "/admin/workspaces/1", { confirmed: true })).status).toBe(200);
+    expect((await admin("POST", "/admin/workspaces", { name: "A", host: "duan-a" })).status).toBe(200);
+    const after = await read();
+    expect(after.detail).toEqual(before.detail);
+    expect(after.memo.channels.map((c) => c.workspaceRemoved)).toEqual([true, false]);
+    expect(await workspaces()).toMatchObject([{ id: 2, connections: 1 }, { id: 3, connections: 0, memoRunning: false }]);
   });
 });

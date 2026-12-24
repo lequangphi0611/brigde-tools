@@ -7,6 +7,7 @@ import { parseGatewayFingerprint } from "../domain/gateway-lock.ts";
 import { parseSlackAllowedDomain, type SlackAllowedDomain } from "../domain/slack-workspace.ts";
 import type { AllowedWorkspaceRepository } from "./allowed-workspace-repository.port.ts";
 import { catchupLine } from "./catchup-line.ts";
+import type { MemoRuns } from "./memo-runs.ts";
 import type { CurrentAiGateway } from "./current-ai-gateway.port.ts";
 import type { SlackConnectionRepository } from "./slack-connection-repository.port.ts";
 
@@ -20,7 +21,8 @@ export const GATEWAY_CONFIRMATION_SETTING_KEY = "catchup.gatewayConfirmation";
 export interface SourceSettingsDeps {
   readonly settings: SettingStore;
   readonly workspaces: AllowedWorkspaceRepository;
-  readonly connections: Pick<SlackConnectionRepository, "existsForWorkspace">;
+  readonly connections: Pick<SlackConnectionRepository, "countForWorkspace" | "deleteForWorkspace">;
+  readonly memoRuns: Pick<MemoRuns, "isRunningIn" | "stopIn">;
   readonly gateway: CurrentAiGateway;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
@@ -39,9 +41,17 @@ export function readConfirmedGateway(settings: SettingStore): string | null {
   return decodeGatewayConfirmation(settings.get(GATEWAY_CONFIRMATION_SETTING_KEY))?.fingerprint ?? null;
 }
 
+/** Workspace kèm phần sẽ mất khi gỡ (178), để hộp xác nhận nói trước. */
+export interface WorkspaceView extends AllowedWorkspace {
+  /** Số người đang có token ở đây. */
+  readonly connections: number;
+  /** Đang có memo chạy (của bất kỳ ai) đọc channel ở đây. */
+  readonly memoRunning: boolean;
+}
+
 export interface SettingsView {
   readonly domain: string | null;
-  readonly workspaces: readonly AllowedWorkspace[];
+  readonly workspaces: readonly WorkspaceView[];
   readonly gateway: {
     readonly status: GatewayStatus;
     readonly current: { readonly fingerprint: string; readonly maskedBaseUrl: string } | null;
@@ -59,12 +69,12 @@ export class SourceSettings {
 
   /** Không log. */
   view(): SettingsView {
-    const { settings, workspaces, gateway } = this.deps;
+    const { settings, workspaces, connections, memoRuns, gateway } = this.deps;
     const current = gateway.read();
     const confirmed = decodeGatewayConfirmation(settings.get(GATEWAY_CONFIRMATION_SETTING_KEY));
     return {
       domain: readSlackDomain(settings),
-      workspaces: workspaces.list(),
+      workspaces: workspaces.list().map((w) => ({ ...w, connections: connections.countForWorkspace(w.id), memoRunning: memoRuns.isRunningIn(w.id) })),
       gateway: {
         status: gatewayStatusOf(confirmed, current?.fingerprint ?? null),
         current,
@@ -110,15 +120,25 @@ export class SourceSettings {
     return DONE;
   }
 
-  /** Còn kết nối của bất kỳ ai thì từ chối (174 AC-10), để không bỏ lại token không ai thấy; 178 làm trọn luồng gỡ. */
-  removeWorkspace(id: number, by: number): Done | Refused<"workspace_not_found" | "workspace_in_use"> {
-    const { workspaces, connections, unitOfWork, log } = this.deps;
+  /**
+   * Gỡ workspace (178): xoá nó và token của **mọi người** ở đó trong một transaction, rồi dừng memo đang chạy có channel ở đó. Memo đã lưu
+   * giữ nguyên. Còn người kết nối hoặc còn memo chạy mà admin chưa xác nhận thì từ chối, không xoá gì. Không gọi Slack: token trên Slack
+   * vẫn sống tới khi chủ thu hồi.
+   */
+  removeWorkspace(id: number, by: number, opts: { readonly confirmed: boolean }): Done | Refused<"workspace_not_found" | "workspace_in_use"> {
+    const { workspaces, connections, memoRuns, unitOfWork, log } = this.deps;
     const outcome = unitOfWork.run(() => {
-      if (connections.existsForWorkspace(id)) return refused("workspace_in_use");
-      return workspaces.remove(id) ? DONE : refused("workspace_not_found");
+      if (!workspaces.list().some((w) => w.id === id)) return refused("workspace_not_found");
+      if (!opts.confirmed && (connections.countForWorkspace(id) > 0 || memoRuns.isRunningIn(id))) return refused("workspace_in_use");
+      const removed = connections.deleteForWorkspace(id);
+      workspaces.remove(id);
+      return { ok: true as const, removed };
     });
-    if (outcome.ok) log(catchupLine.workspaceRemoved(by, id));
-    return outcome;
+    if (!outcome.ok) return outcome;
+    log(catchupLine.workspaceRemoved(by, id, outcome.removed));
+    // Sau khi token đã mất hẳn: gỡ hỏng thì không dừng oan memo của ai.
+    memoRuns.stopIn(id);
+    return DONE;
   }
 
   /** `fingerprint` là dấu vân admin đang nhìn; khác giá trị hiện tại thì từ chối, để không xác nhận nhầm một gateway chưa xem (D-5). */

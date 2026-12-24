@@ -29,13 +29,13 @@ afterEach(() => db.close());
 
 describe("174 SqliteSlackConnectionRepository", () => {
   it("lưu, đọc theo người và workspace", () => {
-    expect([repository.of(1, 1), repository.listOf(1), repository.existsForWorkspace(1)]).toEqual([null, [], false]);
+    expect([repository.of(1, 1), repository.listOf(1), repository.countForWorkspace(1)]).toEqual([null, [], 0]);
     repository.save(row({ workspaceId: 2, enterpriseId: null }));
     repository.save(row());
     repository.save(row({ userId: 2, sealedToken: "v1:c" }));
     expect(repository.of(1, 1)).toEqual(row());
     expect(repository.listOf(1)).toEqual([row(), row({ workspaceId: 2, enterpriseId: null })]);
-    expect([repository.existsForWorkspace(2), repository.existsForWorkspace(3)]).toEqual([true, false]);
+    expect([1, 2, 3].map((id) => repository.countForWorkspace(id))).toEqual([2, 1, 0]);
   });
 
   it("AC-8 lưu lại thay trọn hàng, bỏ đánh dấu; token cũ không còn trong bảng; xoá là xoá hẳn", () => {
@@ -46,6 +46,12 @@ describe("174 SqliteSlackConnectionRepository", () => {
     expect(repository.of(1, 1)).toEqual(next);
     expect([repository.delete(1, 1), repository.delete(1, 1)]).toEqual([true, false]);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM catchup_connection").get()).toEqual({ n: 0 });
+  });
+
+  it("178 AC-1 xoá kết nối của mọi người ở một workspace, workspace khác giữ nguyên", () => {
+    for (const over of [{}, { userId: 2 }, { workspaceId: 2 }]) repository.save(row(over));
+    expect([repository.deleteForWorkspace(1), repository.deleteForWorkspace(1)]).toEqual([2, 0]);
+    expect(db.raw.prepare("SELECT user_id, workspace_id FROM catchup_connection").all()).toEqual([{ user_id: 1, workspace_id: 2 }]);
   });
 
   it("AC-7 đánh dấu và bỏ đánh dấu chỉ khi token chưa bị thay", () => {

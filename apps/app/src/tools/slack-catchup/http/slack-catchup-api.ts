@@ -17,6 +17,7 @@ export interface SlackCatchupApiDeps {
 
 const domainBodySchema = z.object({ domain: z.string() }).strict();
 const workspaceBodySchema = z.object({ name: z.string(), host: z.string() }).strict();
+const removeWorkspaceBodySchema = z.object({ confirmed: z.boolean().optional() }).strict();
 const gatewayBodySchema = z.object({ fingerprint: z.string() }).strict();
 
 const ERROR_STATUS = {
@@ -44,7 +45,7 @@ export const idParamOf = (c: Context, param: string): number => {
 };
 
 /**
- * Route cấu hình của Slack Catchup (173): chỉ admin (tool trong `ADMIN_ONLY_TOOLS`; route đọc vẫn khai `adminOnly` để khi tool được cấp cho
+ * Route cấu hình của Slack Catchup (173; gỡ workspace trọn luồng 178): chỉ admin (tool trong `ADMIN_ONLY_TOOLS`; route đọc vẫn khai `adminOnly` để khi tool được cấp cho
  * member thì cấu hình không lộ). Route ghi 2xx trả cả cấu hình. Lỗi bất ngờ chỉ log tên thao tác + mã SQLite.
  */
 export function registerSlackCatchupApi(api: ApiRouter, deps: SlackCatchupApiDeps, actorOf: (c: Context) => number): void {
@@ -72,6 +73,11 @@ export function registerSlackCatchupApi(api: ApiRouter, deps: SlackCatchupApiDep
   api.route("GET", `${base}/settings`, { tool, access: "read", adminOnly: true }, handle("settings", () => ({ ok: true })));
   api.route("PUT", `${base}/domain`, write, handle("set_domain", withBody(domainBodySchema, (b, by) => sourceSettings.setDomain(b.domain, by))));
   api.route("POST", `${base}/workspaces`, write, handle("add_workspace", withBody(workspaceBodySchema, (b, by) => sourceSettings.addWorkspace(b, by))));
-  api.route("DELETE", `${base}/workspaces/:id`, { tool, access: "write", bodyOptional: true }, handle("remove_workspace", (c) => sourceSettings.removeWorkspace(idParamOf(c, "id"), actorOf(c))));
+  api.route("DELETE", `${base}/workspaces/:id`, { tool, access: "write", bodyOptional: true }, handle("remove_workspace", async (c) => {
+    // Không thân = chưa xác nhận.
+    const body = removeWorkspaceBodySchema.safeParse((await c.req.text()) === "" ? {} : await jsonBodyOf(c));
+    if (!body.success) return { ok: false, error: "invalid_input" };
+    return sourceSettings.removeWorkspace(idParamOf(c, "id"), actorOf(c), { confirmed: body.data.confirmed === true });
+  }));
   api.route("PUT", `${base}/gateway-confirmation`, write, handle("confirm_gateway", withBody(gatewayBodySchema, (b, by) => sourceSettings.confirmGateway(b.fingerprint, by))));
 }

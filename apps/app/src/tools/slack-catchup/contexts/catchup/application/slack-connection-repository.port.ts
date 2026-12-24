@@ -19,8 +19,8 @@ export interface StoredSlackConnection {
 export interface SlackConnectionRepository {
   of(userId: number, workspaceId: number): StoredSlackConnection | null;
   listOf(userId: number): readonly StoredSlackConnection[];
-  /** Còn kết nối của bất kỳ ai ở workspace này không. */
-  existsForWorkspace(workspaceId: number): boolean;
+  /** Số người còn kết nối ở workspace này. */
+  countForWorkspace(workspaceId: number): number;
   /** `enterprise_id` khác nhau của mọi kết nối trừ kết nối (userId, workspaceId). */
   otherEnterpriseIds(userId: number, workspaceId: number): readonly string[];
   /** Thêm, hoặc thay trọn kết nối cũ (kể cả đánh dấu cần nhập lại). */
@@ -31,4 +31,6 @@ export interface SlackConnectionRepository {
   markChecked(userId: number, workspaceId: number, at: string, sealedToken: SealedSecret): boolean;
   /** Xoá hẳn hàng. `false` khi không có. */
   delete(userId: number, workspaceId: number): boolean;
+  /** Xoá hẳn kết nối của **mọi người** ở workspace này (178); trả số hàng đã xoá. */
+  deleteForWorkspace(workspaceId: number): number;
 }

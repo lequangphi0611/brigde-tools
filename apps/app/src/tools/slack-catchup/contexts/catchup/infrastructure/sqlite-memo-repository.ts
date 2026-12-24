@@ -57,8 +57,8 @@ export class SqliteMemoRepository implements MemoRepository {
     return true;
   }
 
-  close(id: number, status: "cancelled" | "interrupted", at: string): boolean {
-    return Number(this.db.raw.prepare("UPDATE catchup_memo SET status = ?, finished_at = ? WHERE id = ? AND status = 'running'").run(status, at, id).changes) > 0;
+  close(id: number, status: "cancelled" | "interrupted", at: string, reason?: string): boolean {
+    return Number(this.db.raw.prepare("UPDATE catchup_memo SET status = ?, reason = ?, finished_at = ? WHERE id = ? AND status = 'running'").run(status, reason ?? null, at, id).changes) > 0;
   }
 
   interruptRunning(at: string): number {
