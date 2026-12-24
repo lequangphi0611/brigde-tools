@@ -49,7 +49,7 @@ Scenario: AC-5 Số channel và khoảng ngày
 Scenario: AC-6 Đối chiếu channel
   Then mỗi channel phải có trong danh sách của token lúc kiểm; không có: channel_not_member
   And một channel chọn hai lần, kể cả qua hai workspace: channel_duplicate
-  And (thêm ở 176, user chốt 2026-12-24) channel chung với tổ chức khác: channel_external
+  And (thêm ở 176, user chốt 2026-12-24) channel chung với tổ chức khác: channel_external; Slack không nói rõ: channel_sharing_unknown
 
 Scenario: AC-7 Workspace của lựa chọn
   Then chỉ hỏi Slack ở những workspace được chọn
@@ -100,7 +100,7 @@ interface CatchupChannel {
   channelId: string;
   name: string;                  // "" khi Slack không trả tên
   isPrivate: boolean;
-  isExternal: boolean;           // chung với tổ chức khác (Slack Connect)
+  isExternal: boolean | null;    // chung với tổ chức khác (Slack Connect); null: Slack không nói rõ. Chỉ false mới chọn được
   alsoInWorkspaceIds: number[];  // workspace khác cũng có channel này
 }
 
@@ -108,7 +108,7 @@ interface MemoSelectionInput { channels: { workspaceId: number; channelId: strin
 interface MemoSelection { channels: CatchupChannel[]; from: string; to: string }
 type SelectionProblem =
   | { reason: "no_channel" | "too_many_channels" | "bad_date" | "from_after_to" | "range_too_long" | "date_in_future" }
-  | { reason: "channel_not_member" | "channel_external" | "channel_duplicate"; workspaceId: number; channelId: string }
+  | { reason: "channel_not_member" | "channel_external" | "channel_sharing_unknown" | "channel_duplicate"; workspaceId: number; channelId: string }
   | { reason: "workspace_not_found"; workspaceId: number }
   | { reason: "workspace_unavailable"; workspaceId: number; source: UnavailableChannelSource };
 ```
@@ -116,7 +116,7 @@ type SelectionProblem =
 Cho 175f:
 - Khoá của một dòng là `workspaceId` + `channelId`, không phải tên: tên có thể trùng, và một channel dùng chung có thể mang tên khác ở mỗi workspace.
 - Mỗi `GET` là một lượt gọi Slack: tắt tự tải lại khi quay lại tab, cho nút "Tải lại". Tìm theo tên làm ở trình duyệt trên danh sách đã có.
-- `isExternal`: cho thấy nhưng **không cho chọn**, kèm lý do (D-6 đã đổi ở 176): server trả `channel_external`.
+- `isExternal` khác `false`: cho thấy nhưng **không cho chọn**, kèm lý do (D-6 đã đổi ở 176): server trả `channel_external` khi `true`, `channel_sharing_unknown` khi `null`. Đừng viết `if (isExternal)`: `null` cũng bị chặn.
 - Hạn mức lấy từ `limits`, không ghi cứng 5 và 60.
 - Thứ tự đã đổi (2026-12-24): 176b xong trước 175f, nên API tạo memo đã có (spec 176). Nút tạo memo vẫn thuộc 176f; `selection/check` để màn báo lựa chọn hợp lệ hay sai ở đâu.
 - App fake: hai workspace giả có sẵn channel (`FAKE_SLACK_WORKSPACES`), gồm một channel dùng chung và một channel với tổ chức khác. Từ 176b `du-an-a`, `du-an-b` có tin ngày 24 và 25/11/2026. Chưa có route `/__test__` điều khiển Slack giả.

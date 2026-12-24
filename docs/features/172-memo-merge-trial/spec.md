@@ -72,6 +72,7 @@ Scenario: AC-9 Lệnh slack-memo-trial: đối số và thứ tự
   And không có cờ nhận token, domain, key hay base URL; cờ lạ, lặp cờ, thiếu cờ bắt buộc → usage, exit 2
   And thứ tự: mở app.db chỉ đọc → kiểm credential và khoá gateway (không gọi AI) → hỏi domain, token (không hiện chữ, cần TTY) → kiểm scope, workspace, channel → đọc Slack mọi channel → users.info → tóm từng channel → gộp → ghi file
   And khoá gateway lệch hoặc chưa xác nhận: STOP trước khi hỏi token hay gọi Slack, exit 3; credential chưa dùng được: FAIL credential:<lý do>, exit 2
+  And token cài cho cả tổ chức: STOP org_wide_token trước khi đọc channel, exit 3 (bổ sung 2026-12-24, như spec 174 D-2)
   And lỗi dừng của AI ở một channel: channel sau không tóm, gộp không gọi AI
   And exit: 0 xong, 1 lỗi hoặc một phần (PARTIAL), 2 sai cách dùng/đầu vào, 3 dừng vì kiểm bảo mật, 130 Ctrl+C (không ghi file)
 
@@ -83,6 +84,7 @@ Scenario: AC-10 Màn hình lệnh không lộ nội dung
 Scenario: AC-11 Ba file chấm, có lệnh xoá
   Then thư mục mới <dataDir>/catchup-trial/<giờ UTC>/ với memo.md (memo theo 5 nhóm có mã ý, ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên, độ phủ), points.md (ý từng channel theo nhóm, mỗi ý kèm link tin gốc, giờ VN, tên người viết), scoring.md (số code đếm và chỗ trống cho số người chấm đếm)
   And file không chứa chữ của tin gốc, token hay domain ngoài link
+  And chữ do AI hay người khác viết chỉ hiện như chữ thường: không thành ảnh, link, mã Markdown hay thẻ HTML; địa chỉ trong chữ bị tách ra (`https: //…`) để khung xem không tự nhận là link (bổ sung 2026-12-24)
   And --delete xoá cả thư mục <dataDir>/catchup-trial/, không đụng file khác; không tự xoá
 
 Scenario: AC-12 Runtime ở composition root

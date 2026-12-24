@@ -43,7 +43,14 @@ Scenario: AC-5 Xoá
   And xoá memo vừa huỷ khi lần gọi AI chưa dừng hẳn: không ghi lại hàng nào
 
 Scenario: AC-6 Chữ đã xoá không nằm lại trong app.db
-  Then các trang chứa memo trong app.db bị ghi đè, không chỉ đánh dấu trống
+  Then sau khi xoá, không chỗ nào trong app.db còn chữ của memo, kể cả bản cũ mà SQLite để lại khi dời hàng lúc ghi
+  And đúng với nhiều memo, nhiều cỡ chữ; memo giữ lại còn nguyên
+
+Scenario: AC-7 Thread không có ý nào (thêm 2026-12-24)
+  Given AI đã đọc một thread mà không ý nào dẫn tới nó: AI nói "không có gì", hoặc nói có ý nhưng không đưa ý dùng được
+  Then chỗ của tin gốc thread được lưu cùng memo, và độ phủ của channel trả thread đó kèm giờ và link
+  And độ phủ có số tin trong khoảng ngày mà AI đã đọc nhưng không ý nào dẫn tới, kể cả tin lẻ
+  And trạng thái memo không đổi vì việc này
 ```
 
 | AC | Khoá bằng | File |
@@ -53,7 +60,8 @@ Scenario: AC-6 Chữ đã xoá không nằm lại trong app.db
 | AC-3 | unit | `…/application/memo-detail.test.ts`, `…/domain/slack-message-link.test.ts`, `apps/app/src/server/catchup-memos-api.test.ts` |
 | AC-4 | unit | `…/infrastructure/sqlite-memo-repository.test.ts`, `…/application/memo-runs.test.ts`, `apps/app/src/server/catchup-memos-api.test.ts` |
 | AC-5 | unit | như AC-4 |
-| AC-6 | unit | `…/infrastructure/sqlite-memo-repository.test.ts` |
+| AC-6 | unit | `…/infrastructure/sqlite-memo-repository.test.ts`, `apps/app/src/shared/infrastructure/sqlite/open-database.test.ts` |
+| AC-7 | unit | `…/application/summarize-channel.test.ts`, `…/application/memo-runs.test.ts`, `…/application/memo-detail.test.ts`, `apps/app/src/server/catchup-memos-api.test.ts` |
 
 `…` = `apps/app/src/tools/slack-catchup/contexts/catchup`.
 
@@ -97,7 +105,7 @@ interface MemoDetail {
   coverage: {
     channel: string;
     counts: { messages: number; threadsRead: number; threadsSkipped: number; oldThreads: number; lookbackDays: number; lookbackNeededDays: number } | null;
-    summary: { status: "done" | "partial" | "stopped"; stopReason: string | null; chunks: number; chunksFailed: number; chunksNotRun: number; truncated: number; messagesUnsummarized: number; discardedPoints: number; threadsUnjudged: MemoSource[] } | null;
+    summary: { status: "done" | "partial" | "stopped"; stopReason: string | null; chunks: number; chunksFailed: number; chunksNotRun: number; truncated: number; messagesUnsummarized: number; messagesUncited: number; discardedPoints: number; threadsUnjudged: MemoSource[]; threadsWithoutPoints: MemoSource[] } | null;
   }[];
 }
 ```
@@ -108,6 +116,8 @@ Cho 177f:
 - `merge.status` là `failed`, `stopped`, `too_large`: `items` rỗng, `droppedPoints` là mọi ý. Hiện danh sách ý làm nội dung chính, kèm lý do, đừng hiện trang trống. `skipped`: không có ý nào.
 - Tin nhắc tên cần nổi bật: `covered = false`.
 - `counts.lookbackNeededDays` bằng `lookbackDays`: có thể còn thread cũ hơn chưa thấy. `threadsSkipped`, `truncated`, `messagesUnsummarized`, `threadsUnjudged` khác 0 hoặc rỗng: phần memo có thể sót.
+- `threadsWithoutPoints` (AC-7): thread AI đã đọc mà không ý nào dẫn tới, nguồn là tin gốc của thread. Hiện "N thread AI cho là không có gì" kèm link từng thread ở phần độ phủ, kể cả khi memo `done`: AI có thể phán sai và đây là chỗ duy nhất người đọc thấy các thread này. Khác `threadsUnjudged` (AI không trả lời về thread đó); một thread chỉ nằm ở một trong hai.
+- `messagesUncited` (AC-7): số tin AI đã đọc mà không ý nào dẫn tới. Số này thường lớn, vì chào hỏi và trả lời ngắn cũng tính; hiện như thông tin, không phải cảnh báo. Không tính tin AI chưa đọc (`messagesUnsummarized`) và tin gốc trước khoảng ngày.
 - Hộp xác nhận xoá nên nói: xoá hẳn, không khôi phục được; bản sao lưu cũ của app còn giữ tới khoảng 3 tuần.
 - Sau `DELETE` 200, app phát `slack-catchup.memo` tới các tab của chính người đó: đọc lại danh sách và `memos/latest`.
 - Memo xong thì không đổi nữa, nên `GET …/memos/:id` giữ được trong bộ nhớ của trang; đừng lưu xuống `localStorage`.
@@ -123,11 +133,12 @@ Cho 178b (đã làm, spec 178):
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 Xoá hẳn, không thùng rác.** Khác Todo (xoá mềm): memo chứa nội dung channel riêng tư, người bấm xoá muốn nó biến mất. Đánh đổi: bấm nhầm thì mất, nên 177f phải hỏi lại.
-- **D-2 Ghi đè chữ cũ trong `app.db` khi xoá** (`PRAGMA secure_delete` bật riêng cho lần xoá này). SQLite mặc định để nguyên chữ trong trang trống. Không đụng tới bản sao lưu.
+- **D-2 Ghi đè chữ cũ trong `app.db`** bằng `PRAGMA secure_delete`, [đổi 2026-12-24] bật cho cả kết nối ngay lúc mở DB (`openDatabase`) thay vì chỉ trong lần xoá: SQLite dời hàng giữa các trang ngay lúc ghi, nên bật lúc xoá thì bản cũ đã nằm lại. Áp cho mọi tool vì chung một file (ADR-0004, "Bổ sung 2026-12-24", có số đo). Phương án đã cân nhắc: chỉ bật quanh từng lần ghi của kho memo. Đo thấy sạch như nhau, nhưng một chỗ ghi mới hay một migration quên bật là chữ lại sót. Không đụng tới bản sao lưu.
 - **D-3 Không tự xoá memo cũ, không giới hạn số memo.** Vision chốt "tới khi chủ xoá".
 - **D-4 Xoá memo thì xoá luôn số token đã dùng của nó.** Muốn thống kê lâu dài thì phải tách ra, chưa ai cần.
 - **D-5 Admin khác nhận 404, không phải 403**, để không lộ là memo có tồn tại.
 - **D-6 Danh sách trả hết, không phân trang**: mỗi kỳ nghỉ một memo. Xem lại khi có người vượt vài trăm memo.
+- **D-7 (2026-12-24) Tính "thread không có ý nào" theo ý thật sự dẫn tới**, không chỉ theo phán quyết `nothing`: AI nói có ý mà ý bị bỏ vì sai mã tin thì thread cũng biến mất như vậy. Số liệu nằm trong độ phủ của `ChannelSummary` nên lưu cùng memo, không đổi bảng.
 
 advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); quyết định khó đảo ngược nhất là D-1, đổi sang xoá mềm về sau không cứu được memo đã xoá.
 
@@ -158,3 +169,4 @@ advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); quy�
 | 5 Verify | 2026-12-24 | Phiên duet không cài package. Tại chỗ: test của tool, route, phân quyền và `architecture.test.ts` chạy bằng Node với vitest tự viết ngoài repo; typecheck bằng `tsc` có sẵn. Cổng chính là CI của PR #47 (typecheck, unit, e2e lock, e2e) |
 | 6 Review | 2026-12-24 | Orchestrator tự đọc lại diff, không có agent review riêng |
 | 6b Có gì mới | 2026-12-24 | Để 177f soạn: người dùng chưa thấy gì, story 177 chưa ✅ |
+| Bổ sung | 2026-12-24 | Rà lại phần backend, user đồng ý sửa ngay ("Chưa mở, sửa ngay"): AC-6 siết lại và đổi D-2; thêm AC-7, D-7 và hai trường độ phủ `threadsWithoutPoints`, `messagesUncited`. Không migration. Test viết trước, đỏ rồi mới sửa |

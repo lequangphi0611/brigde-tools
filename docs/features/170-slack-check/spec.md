@@ -45,6 +45,8 @@ Scenario: AC-3 Kiểm scope thật của token
   Then STOP scope_unreadable, exit 3, không gọi thêm method nào
   When thiếu scope trong danh sách
   Then dòng SCOPES status=missing scopes=<tên> và vẫn đo tiếp
+  When token cài cho cả tổ chức (bổ sung 2026-12-24, như spec 174 D-2)
+  Then sau dòng SCOPES là STOP org_wide_token, exit 3, không gọi thêm method nào
 
 Scenario: AC-4 Chỉ nhận user token
   When token người dùng gõ không bắt đầu bằng xoxp-
@@ -96,7 +98,7 @@ Scenario: AC-10 Số đo mỗi channel
        lookbackNeededDays (số ngày phải lùi để bắt hết oldThreads), latestReplyMissing (tin có trả lời mà thiếu latest_reply),
        threadsSkipped (vượt --max-threads), historyCalls, repliesCalls, maxPerCall (số tin lớn nhất của một trang còn has_more),
        limitRequested (limit đã xin mỗi trang), lookbackDays (số ngày đã đọc lùi), ms
-  And dòng CHANNELS gồm selected, private, orgShared, extShared, listCalls
+  And dòng CHANNELS gồm selected, private, orgShared, extShared, extUnknown (Slack không nói rõ, bổ sung 2026-12-24), listCalls
 
 Scenario: AC-11 Giới hạn tần suất
   When Slack trả 429 (hoặc ok=false ratelimited)

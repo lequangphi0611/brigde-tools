@@ -1,6 +1,6 @@
 # ADR-0072: Tạo memo hai bước có đối chiếu
 
-- Trạng thái: Accepted (2026-12-23, orchestrator đặt khi 172 xong, không đổi hướng; điểm dừng 2 có thể bỏ bước gộp, xem Hệ quả)
+- Trạng thái: Accepted (2026-12-23, orchestrator đặt khi 172 xong; user duyệt 2026-12-24: "Duyệt, mở review". Phần tóm tắt gửi user khi duyệt chỉ nêu việc lấy tên người viết để tạo memo; "Bổ sung 2026-12-24" bên dưới thêm sau lần duyệt đó)
 - Ngày: 2026-12-23
 - Story: 171 (`docs/features/171-channel-summary/spec.md`), 172 (`docs/features/172-memo-merge-trial/spec.md`)
 - Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 9 (hướng B, user chọn); ADR-0046 (AI trả dữ liệu có cấu trúc, code kiểm); ADR-0071 (khoá gateway)
@@ -29,6 +29,13 @@ User chọn hướng B (tóm từng channel rồi AI gộp) vì ưu tiên chất
 - Lưu ý, phán quyết, độ phủ của từng channel cùng memo gộp, và `ts` của các tin được dẫn để dựng link. Không lưu chữ hay người viết của tin gốc.
 - Mỗi channel xét tin nhắc tên theo mã Slack của người đọc ở workspace đó.
 
+## Bổ sung 2026-12-24: thread không có ý nào
+Phán quyết `nothing` cũng là lời của AI: AI có thể phán sai, hoặc nghe theo một câu trong tin nhắn, và cả thread biến mất khỏi memo. Vì vậy độ phủ thêm:
+- **Thread không có ý nào** (`threadsWithoutPoints`): thread đã có phán quyết mà không ý nào dẫn tới, kể cả khi AI nói `has_points`. Lưu `ts` của tin gốc để người đọc mở được thread.
+- **Số tin không được ý nào dẫn tới** (`messagesUncited`), kể cả tin lẻ, vì tin lẻ không có phán quyết.
+
+Không hỏi lại AI và không đổi trạng thái memo: thread không có gì là chuyện thường, chỉ cần người đọc thấy được.
+
 ## Phương án đã loại
 - **Một lần gọi cho cả channel**: không vừa với channel dài; lỗi một lần mất cả channel.
 - **Dùng `ts` của Slack làm mã**: dài, AI dễ chép sai, tốn token.
@@ -39,6 +46,6 @@ User chọn hướng B (tóm từng channel rồi AI gộp) vì ưu tiên chất
 
 ## Hệ quả
 - Ý của từng channel gần như là kết quả của hướng A: nếu bước gộp làm hỏng nội dung, bỏ bước gộp là việc nhỏ (quyết ở điểm dừng 2).
-- Prompt injection vẫn có thể bóp méo chữ của một ý; link tin gốc do code dựng từ mã tin, không lấy link AI viết.
+- Prompt injection vẫn có thể bóp méo chữ của một ý, hoặc khiến AI bỏ qua một thread (thread đó hiện ở độ phủ, xem Bổ sung 2026-12-24); link tin gốc do code dựng từ mã tin, không lấy link AI viết.
 - Cỡ phần (40 000 ký tự), trần tin (4 000 ký tự) và trần gộp (150 000 ký tự) là số tạm, chỉnh theo số đo của lệnh chấm thử `slack-memo-trial` (172) trên máy công ty.
 - Danh sách tin nhắc tên không bắt lời gọi viết khác (vd. bỏ dấu) hay `@channel`/`@here`; dòng độ phủ và danh sách ý bị rơi bù một phần.

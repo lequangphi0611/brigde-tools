@@ -39,6 +39,25 @@ Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy l�
 ## Hẹn kế
 Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`), rồi mục 10, 11: đều của phiên Claude Code, user gõ `/campaign resume slack-catchup`. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
+## User đã duyệt 2026-12-24 ("Duyệt, mở review")
+1. **Dán token:** chỉ dán được trên máy chạy app. Có người dùng qua LAN thì phải đổi.
+2. **ADR-0072 và ADR-0073** giữ Accepted: lấy tên người viết để tạo memo; app tắt thì memo chạy lại từ đầu.
+3. **Memo:** không mã hoá trong `app.db`, không tự xoá, xoá là mất hẳn.
+4. **Gỡ workspace:** dừng cả memo đang chạy của người khác, và không báo cho người bị xoá token.
+5. **Quyền dùng:** hiện chỉ admin dùng được tool này.
+6. **Workspace thứ hai:** không chặn code, nhưng phải thử đủ cả hai trước khi coi là xong.
+
+## Còn chờ user quyết
+- **Trước khi thêm admin thứ hai hoặc mở cho member:** khoá hoặc hạ quyền một tài khoản thì token Slack và memo đang chạy của người đó xử lý thế nào.
+- **Trước 177f:** app mở qua LAN thì memo đọc được từ máy khác hay chỉ trên máy chạy app.
+
+## Rà lại phần backend 2026-12-24 (user: "Chưa mở, sửa ngay")
+Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migration. Tự chốt, chờ user xác nhận:
+- `secure_delete` bật ở nơi mở DB dùng chung cho mọi tool, thay vì chỉ cho kho memo (ADR-0004, "Bổ sung 2026-12-24").
+- Channel Slack không nói rõ có chung với tổ chức khác: `isExternal = null`, lý do `channel_sharing_unknown`. 175f, 176f đọc lại hợp đồng ở spec 175, 176.
+- "Thread không có ý nào" gồm cả thread AI nói có ý nhưng không đưa ý dùng được; thêm `threadsWithoutPoints`, `messagesUncited` cho 177f (spec 177 AC-7).
+- Hai lệnh đo dừng với token cài cho cả tổ chức; file chấm thử không dựng ảnh hay link từ chữ của người khác.
+
 ## Cần user xác nhận cuối chiến dịch
 - Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
 - 171b, 172b làm luôn, không chờ số đo 170b; số đo xấu thì hai mục này có thể bỏ.
@@ -50,12 +69,12 @@ Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`),
 - 173b, kỹ thuật SDK (user nhờ xem 2026-12-24, bảng ở spec 173): không thêm gì ở 173b. Ba đề xuất (gọi song song, gọi lại một lần theo `retry-after`, lưu số token): user chốt 2026-12-24, đã làm ở 176b. Batches và streaming chữ: không dùng ở MVP. Chưa biết gateway hỗ trợ gì; đề xuất thêm phần thử vào `litellm-check`.
 - 174b: chỉ dán token trên máy chạy app; từ chối token cài cho cả tổ chức; thiếu scope cũng không lưu; `enterprise_id` so với kết nối của mọi người; kiểm đạt thì tự hết "cần nhập lại"; không gắn cố định người Slack với tài khoản app; route `self`; không giới hạn số lần thử; migration 0048.
 - 175b: bỏ trùng channel theo mã khi cả hai workspace đánh dấu dùng chung; trần 20 giây, không cache; route kiểm lựa chọn riêng `selection/check`; giữ 5 channel, 60 ngày, không chọn ngày tương lai; channel chung với tổ chức khác: user chốt 2026-12-24 **tạm chặn khi tạo memo**, làm ở 176b.
-- 176b: 3 lần gọi AI cùng lúc, sau lần đầu bị bảo chờ thì chạy từng lần một; chờ tối đa 120 giây, tính cả 503 và 529; đọc lùi 30 ngày, đọc Slack tối đa 30 phút; ngày cuối là hôm nay thì lấy tin tới lúc đọc; key riêng rồi key app, chưa có công tắc ở Cài đặt AI (e2e 115 đang khoá); một memo mỗi lúc cho cả app, app tắt thì gián đoạn, không chạy tiếp; huỷ thì bỏ nội dung, giữ số token; Slack không nói rõ channel có chung với bên ngoài không thì coi là có; `slack-memo-trial` cũng chặn channel đó; ADR-0073 Accepted; migration 0049. Chưa thử với gateway thật: gateway có chuyển `Retry-After` và số token không.
+- 176b: 3 lần gọi AI cùng lúc, sau lần đầu bị bảo chờ thì chạy từng lần một; chờ tối đa 120 giây, tính cả 503 và 529; đọc lùi 30 ngày, đọc Slack tối đa 30 phút; ngày cuối là hôm nay thì lấy tin tới lúc đọc; key riêng rồi key app, chưa có công tắc ở Cài đặt AI (e2e 115 đang khoá); một memo mỗi lúc cho cả app, app tắt thì gián đoạn, không chạy tiếp; huỷ thì bỏ nội dung, giữ số token; Slack không nói rõ channel có chung với bên ngoài không thì chặn; `slack-memo-trial` cũng chặn channel đó; ADR-0073 Accepted; migration 0049. Chưa thử với gateway thật: gateway có chuyển `Retry-After` và số token không.
 - 177b: thứ tự do phiên điều phối xếp; xoá hẳn, không thùng rác, ghi đè chữ cũ trong `app.db` (bản sao lưu cũ vẫn còn tới khoảng 3 tuần); không tự xoá memo cũ; xoá memo mất luôn số token của nó; admin khác nhận 404; danh sách không phân trang; không ADR, không migration.
 - 178b: thứ tự do phiên điều phối xếp; dừng cả memo dù memo còn channel ở workspace khác; server đòi `confirmed` khi còn người kết nối hoặc còn memo chạy; không báo cho người bị xoá token theo; thêm lại cùng host là workspace mới; sửa lỗi 176b (mất kết nối ngay sau khi đọc mà memo vẫn báo đủ); không ADR mới, không migration.
 - 172b: lệnh riêng `slack-memo-trial`; kiểm AI trước, đọc hết Slack rồi mới gọi AI (`--max-minutes` chỉ cho phần Slack); file chấm ở `<dataDir>/catchup-trial/`, không `--out`, không tự xoá, có `--delete`, không chứa chữ tin gốc; dạng link tin gốc chưa đối chiếu tài liệu; dấu vân gateway qua cờ `--gateway`, key của app; tin nhắc tên = tag + tên Slack + `--call-name`; thêm danh sách việc chờ tôi bị gộp sang nhóm khác; chỉ bỏ ý trùng hẳn; gộp một lần, trần 150 000 ký tự; `users.info` tối đa 300 người; màn hình in đường dẫn thư mục file; ADR-0072 Accepted.
 
 ## Việc user phải làm tay
 - Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.
-- Nên làm trước 176f: chạy lại `slack-memo-trial` như lần đo trước, gửi dòng `AI_STATS` và dòng cuối, để biết gateway thật chịu gọi song song ra sao.
+- Nên làm trước 176f: chạy lại `slack-memo-trial` như lần đo trước, gửi dòng `AI_STATS` và dòng cuối, để biết gateway thật chịu gọi song song ra sao. Lệnh báo `STOP channel_sharing_unknown` thì gửi lại dòng đó: Slack ở workspace này không trả đủ cờ và phải quyết lại cách chặn.
 - Mục 17.

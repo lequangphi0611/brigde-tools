@@ -367,7 +367,8 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Ý của channel | `ChannelPoint` (`p<n>`) | Catchup | (171) Một điều người đọc cần biết, có nhóm, chữ và mã tin gốc đã kiểm; đầu vào của bước gộp memo (172) |
 | Nhóm của memo | `NOTE_GROUPS` | Catchup | (171) `waiting_on_me` (việc đang chờ tôi), `decided` (quyết định đã chốt), `deadline_scope_change` (thay đổi deadline, phạm vi), `open_issue` (vấn đề còn mở), `fyi` (nên biết) |
 | Phán quyết thread | `ThreadVerdict` (`has_points` / `nothing`) | Catchup | (171) AI phải nói từng thread có ý hay không có gì; thiếu thì hỏi lại một lần, vẫn thiếu thì ghi vào độ phủ |
-| Độ phủ (của channel) | `ChannelSummaryCoverage` | Catchup | (171) Số đếm cho biết phần nào AI chưa đọc hay chưa phán quyết: phần lỗi, phần chưa chạy, thread chưa phán quyết, tin chưa tóm, mã lạ, ý bị bỏ |
+| Độ phủ (của channel) | `ChannelSummaryCoverage` | Catchup | (171) Số đếm cho biết phần nào AI chưa đọc hay chưa phán quyết: phần lỗi, phần chưa chạy, thread chưa phán quyết, thread không có ý nào, tin chưa tóm, tin không được ý nào dẫn tới, mã lạ, ý bị bỏ |
+| Thread không có ý nào | `threadsWithoutPoints` | Catchup | (177) Thread AI đã đọc và phán quyết mà không ý nào dẫn tới, thường vì AI cho là "không có gì"; luôn hiện kèm link vì AI có thể sai |
 | Dấu vân gateway đã xác nhận | `GatewayFingerprint`, `confirmedGateway` | Catchup | (171) 8 hex đầu sha256 của base URL AI lúc admin xác nhận gateway được nhận nội dung Slack (cùng giá trị trang Cài đặt AI hiện); 173 lưu, 172 nhận từ người chạy lệnh |
 | Khoá gateway | `gatewayLockVerdict`, ADR-0071 | Catchup | (171) Nội dung Slack chỉ gửi khi dấu vân base URL của credential sắp dùng khớp đúng dấu vân admin đã xác nhận; lệch thì dừng (`gateway_changed`), chưa xác nhận (`gateway_not_confirmed`) |
 | Memo gộp | `CatchupMemo`, `MergeMemo` | Catchup | (172) Memo theo 5 nhóm do AI viết từ các ý của mọi channel, mỗi mục dẫn mã ý; kèm ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên |
@@ -386,7 +387,7 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Channel để chọn | `CatchupChannel`, `mergeChannels` | Catchup | (175) Một dòng trong danh sách gộp mọi workspace đã kết nối; channel dùng chung giữa các workspace chỉ còn một dòng |
 | Nguồn channel | `ChannelSource` | Catchup | (175) Một workspace được phép khi lấy danh sách channel: `ready`, `not_connected`, `needs_reentry` hoặc `failed` kèm lý do |
 | Lựa chọn của memo | `MemoSelection`, `CatchupChannels.checkSelection` | Catchup | (175) 1–5 channel và khoảng ngày (giờ VN) đã đối chiếu với danh sách channel thật của token; đầu vào của việc tạo memo (176) |
-| Channel chung với tổ chức khác | `CatchupChannel.isExternal`, `channel_external` | Catchup | (175, 176) Channel Slack Connect, có tin của người ngoài công ty; thấy trong danh sách nhưng tạm chưa chọn được để tạo memo |
+| Channel chung với tổ chức khác | `CatchupChannel.isExternal`, `channel_external`, `channel_sharing_unknown` | Catchup | (175, 176) Channel Slack Connect, có tin của người ngoài công ty; thấy trong danh sách nhưng tạm chưa chọn được để tạo memo. Slack không nói rõ (`isExternal = null`) thì cũng bị chặn, lý do riêng |
 | Lần tạo memo | `MemoRuns`, `createMemo`, `MemoStatus` | Catchup | (176) Một lần chạy nền từ lựa chọn tới memo; cả app một lần mỗi lúc. `partial` = có ý nhưng thiếu phần, `interrupted` = app tắt giữa chừng |
 | Lần gọi AI của memo | `MemoAiCalls`, `MemoAiCallStat` | Catchup | (176) Một request tới gateway trong lần tạo memo; số đo chỉ có mã, số ký tự, số token và thời gian |
 | Chỗ của tin | `MessageRef` | Catchup | (176) Mã tin và `ts` của tin được memo dẫn, đủ để dựng link tin gốc; không có chữ hay người viết |

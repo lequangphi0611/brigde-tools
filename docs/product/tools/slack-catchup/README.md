@@ -50,7 +50,7 @@ Mỗi người dán một user token cho mỗi workspace admin đã khai, qua `/
 - Một danh sách cho mọi workspace đã kết nối; channel dùng chung giữa hai workspace còn một dòng. Workspace chưa kết nối hay đang lỗi được nêu riêng, không chặn workspace khác.
 - Mỗi lần mở là một lần hỏi Slack (không cache), tối đa 20 giây.
 - Tối đa 5 channel, 60 ngày, tính theo giờ Việt Nam, không chọn ngày tương lai. Channel phải còn trong danh sách của token lúc kiểm.
-- Channel chung với tổ chức khác (Slack Connect) có trong danh sách nhưng **chưa chọn được để tạo memo** (user chốt 2026-12-24, tạm thời): tin của người ngoài công ty không được gửi tới gateway AI.
+- Channel chung với tổ chức khác (Slack Connect) có trong danh sách nhưng **chưa chọn được để tạo memo** (user chốt 2026-12-24, tạm thời): tin của người ngoài công ty không được gửi tới gateway AI. Slack không nói rõ channel có chung hay không thì cũng chặn (`channel_sharing_unknown`).
 
 ## Tạo memo (176)
 
@@ -69,7 +69,8 @@ Mỗi người dán một user token cho mỗi workspace admin đã khai, qua `/
 
 - **Ai đọc được:** qua web chỉ người tạo memo, admin khác cũng nhận 404. Memo lưu dạng chữ thường trong `app.db`, nên ai mở được file đó hay bản sao lưu trên máy chạy app thì đọc được.
 - **Link tin gốc** do code dựng từ host workspace, mã channel và `ts` đã lưu; chữ của AI không bao giờ thành link.
-- **Xoá là xoá hẳn**, cả ý, độ phủ và số token của memo đó; không khôi phục được trong app. Memo đang chạy phải huỷ trước.
+- **Thread AI cho là không có gì** vẫn được lưu chỗ và trả ra ở độ phủ kèm link, cùng số tin không ý nào dẫn tới: AI có thể phán sai.
+- **Xoá là xoá hẳn**, cả ý, độ phủ và số token của memo đó; không khôi phục được trong app, và chữ của memo bị ghi đè trong `app.db`. Memo đang chạy phải huỷ trước.
 - **Bản sao lưu lấy trước lúc xoá vẫn còn memo** (bản định kỳ khoảng 3 tuần, bản lúc deploy tới khi được dọn): `docs/operations/README.md`, mục "Sao lưu định kỳ (156)".
 
 ## Gỡ workspace (178)
@@ -104,8 +105,9 @@ pnpm -s slack-check --from 2026-11-03 --to 2026-11-09 --channel C0123ABCD --chan
 | `REACH OK ms=… proxyEnv=… tlsEnv=…` / `REACH FAIL unreachable reason=<dns\|refused\|timeout\|tls\|reset\|proxy\|network>` | Đường mạng tới Slack. `proxyEnv`, `tlsEnv` chỉ là tên biến đang đặt. Máy cần proxy: `fetch` của Node chỉ dùng `HTTPS_PROXY` khi đặt thêm `NODE_USE_ENV_PROXY=1` |
 | `SCOPES status=ok` / `status=missing scopes=…` | Scope thật của token. Thiếu `groups:*` thì không đọc được channel riêng tư |
 | `STOP scope_extra scopes=…` / `STOP scope_unreadable` | Token có quyền ngoài 5 scope đọc (scope nền `identify` mà Slack tự thêm được phép), hoặc Slack không trả danh sách scope: dừng. Báo tên scope cho orchestrator; nới danh sách là quyết định của user |
+| `STOP org_wide_token` | Token cài cho cả tổ chức, đọc được cả workspace ngoài danh sách: app cũng từ chối loại này. Cài app Slack vào từng workspace rồi lấy token ở đó |
 | `WORKSPACE status=match enterprise=… enterpriseInstall=…` / `STOP workspace_mismatch hostKind=<slack\|enterprise\|other>` | Token có thuộc domain đã gõ không. `hostKind=enterprise` nghĩa là Slack trả địa chỉ dạng `<tên>.enterprise.slack.com`: chạy lại và gõ đủ địa chỉ đó; vẫn lệch thì báo lại |
-| `CHANNELS selected=… private=… orgShared=… extShared=… available=… listCalls=…` / `STOP channel_not_member index=<n>` | Channel đã chọn; channel thứ n không có trong danh sách channel của token |
+| `CHANNELS selected=… private=… orgShared=… extShared=… extUnknown=… available=… listCalls=…` / `STOP channel_not_member index=<n>` | Channel đã chọn; `extUnknown` là số channel Slack không nói rõ có chung với tổ chức khác không, app sẽ không cho tạo memo từ các channel này; channel thứ n không có trong danh sách channel của token |
 | `CHANNEL ch<n> status=ok messages=… threads=… replies=… oldThreads=… lookbackNeededDays=… latestReplyMissing=… threadsSkipped=… historyCalls=… repliesCalls=… maxPerCall=… limitRequested=… lookbackDays=… ms=…` | Số đo một channel (điểm dừng 1). `lookbackNeededDays` bằng `lookbackDays` thì có thể còn thread cũ hơn: chạy lại với `--lookback` lớn hơn |
 | `CHANNEL ch<n> status=<rate_limited\|failed\|deadline\|not_read> …` | Channel không đo xong; dòng có mã lỗi của Slack nếu có |
 | `RATE rateLimited=… maxRetryAfterSec=… waitedMs=…` | Bị giới hạn tần suất bao nhiêu lần, chờ bao lâu (`maxRetryAfterSec` gần 60 là dấu hiệu mức 1 lần gọi/phút) |
@@ -142,7 +144,7 @@ pnpm -s slack-memo-trial --delete
 | Dòng | Ý nghĩa |
 |---|---|
 | `AI status=ok gateway=match` / `STOP gateway_changed\|gateway_not_confirmed` / `FAIL credential:<lý do>` / `FAIL storage:<lý do>` | Key của app dùng được và base URL AI khớp dấu vân đã đưa; chưa gọi AI |
-| `SCOPES …`, `WORKSPACE status=match`, `CHANNELS selected=… private=…`, `STOP …` | Như `slack-check`; thêm `STOP channel_external index=<n>`: channel thứ n chung với tổ chức khác, tạm không được gửi tới AI |
+| `SCOPES …`, `WORKSPACE status=match`, `CHANNELS selected=… private=…`, `STOP …` | Như `slack-check`; thêm `STOP channel_external index=<n>`: channel thứ n chung với tổ chức khác, tạm không được gửi tới AI; `STOP channel_sharing_unknown index=<n>`: Slack không nói rõ nên cũng dừng |
 | `READ ch<n> status=ok messages=… threads=… truncated=… threadsSkipped=… oldThreads=… lookbackNeededDays=… lookbackDays=… calls=… ms=…` | Đọc Slack thành bản ghi; `threadsSkipped` > 0 thì tăng `--max-threads` |
 | `PEOPLE named=… missing=… calls=… stopped=…` / `RATE …` | Tra tên người viết bằng `users.info`; giới hạn tần suất của Slack |
 | `SUMMARY ch<n> status=<done\|partial\|stopped\|not_run> stopReason=… points=… chunks=… chunksFailed=… chunksNotRun=… aiCalls=… retries=… threadsUnjudged=… messagesUnsummarized=… invalidCodes=… droppedPoints=… ms=…` | AI tóm các channel song song (171, 176); `stopReason` khác `none` là lỗi dừng (khoá gateway, key, gateway giới hạn), channel đang chạy cùng lúc cũng dừng theo |
@@ -151,7 +153,7 @@ pnpm -s slack-memo-trial --delete
 | `FILES count=3 out=<thư mục>` | Ba file chấm: `memo.md`, `points.md`, `scoring.md` |
 | `OK channels=… aiCalls=… points=… dropped=… waitingMoved=… mentionsUncovered=… model=… ms=…` / `PARTIAL … stopReason=…` / `ABORTED` | Kết quả cả lệnh |
 
-File ở `<dataDir>/catchup-trial/<giờ UTC>/` có chữ của các ý, tên channel và tên người, **không** có chữ của tin gốc (mỗi mã tin là link về Slack). Không gửi file đi, không dán nội dung vào chat; chỉ báo lại số đếm theo `scoring.md`. Chấm xong thì `--delete` (xoá cả thư mục `catchup-trial`).
+File ở `<dataDir>/catchup-trial/<giờ UTC>/` có chữ của các ý, tên channel và tên người, **không** có chữ của tin gốc (mỗi mã tin là link về Slack). Chữ do AI hay người khác viết chỉ hiện như chữ thường, địa chỉ trong chữ bị tách ra (`https: //…`). Không gửi file đi, không dán nội dung vào chat; chỉ báo lại số đếm theo `scoring.md`. Chấm xong thì `--delete` (xoá cả thư mục `catchup-trial`).
 
 Máy cần proxy để ra Slack: đặt `NODE_USE_ENV_PROXY=1` cùng `HTTPS_PROXY`. Biến này làm cả lần gọi AI đi qua proxy; gateway AI nằm trong mạng nội bộ thì thêm host gateway vào `NO_PROXY` (chưa thử trên máy công ty).
 

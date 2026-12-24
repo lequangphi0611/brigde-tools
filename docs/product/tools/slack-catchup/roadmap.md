@@ -27,6 +27,8 @@
 | 2026-12-24 | Làm 178b ngay sau 177b, trước 173f, 174f, 175f: 178b chỉ cần 174b và 177b | phiên điều phối (user chưa trả lời riêng) |
 | 2026-12-24 | Gỡ workspace dừng cả memo đang chạy có channel ở đó, và server đòi xác nhận khi còn người kết nối hoặc còn memo chạy | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | Xoá memo là xoá hẳn, không thùng rác; bản sao lưu cũ không bị đụng tới | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
+| 2026-12-24 | Duyệt sáu điểm phiên backend tự chốt, gồm ADR-0072 và ADR-0073; danh sách ở `.claude/campaigns/slack-catchup.md`, mục "User đã duyệt" | user ("Duyệt, mở review") |
+| 2026-12-24 | Rà lại phần backend rồi sửa trước khi làm giao diện: xoá memo sạch chữ trong `app.db`, chặn channel khi Slack không nói rõ có chung với tổ chức khác, trả ra thread AI cho là không có gì | user ("Chưa mở, sửa ngay") |
 
 ## Nguyên tắc sắp xếp
 
@@ -208,3 +210,5 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 
 - Ngưỡng đạt (0 việc đang chờ tôi bị sót, tối đa 1 ý sai trong 10, dưới 10 phút để biết việc đầu tiên): orchestrator tạm dùng theo quyền uỷ, user xác nhận lúc chấm 172b.
 - Kỳ nghỉ đã qua dùng để chấm: user chọn khi chạy lệnh của 170b.
+- **Trước khi thêm admin thứ hai hoặc mở cho member (M4):** khi khoá hoặc hạ quyền một tài khoản thì xử lý token Slack và memo đang chạy của người đó thế nào.
+- **Trước 177f:** khi app mở qua LAN, memo đọc được từ máy khác hay chỉ trên máy chạy app.

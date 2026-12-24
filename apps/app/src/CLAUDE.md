@@ -88,6 +88,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - Lỗi hệ ngoài được phân loại thành mã (union string, vd. `ToastErrorCode`, `gh-failure.ts`), không để JSON/stdout của hệ ngoài lọt vào domain.
 
 **Lưu trữ (ADR-0004, ADR-0008)**
+- Mở `app.db` qua `openDatabase`: nó bật `secure_delete` cho cả kết nối để chữ đã xoá không nằm lại trong file (177, ADR-0004); không tắt cờ này ở kho nào.
 - Migration: `shared/infrastructure/sqlite/migrations/NNNN-<tên>.sql`, một chuỗi toàn app. **File đã merge thì không sửa**, chỉ thêm file mới.
 - Thời gian lưu dạng ISO UTC lấy từ `Clock`, không dùng `CURRENT_TIMESTAMP`.
 - Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.

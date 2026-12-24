@@ -33,6 +33,7 @@ Scenario: AC-2 Kiểm trước khi đọc tin
 Scenario: AC-3 Channel chung với tổ chức khác
   Then bị từ chối channel_external ở cả selection/check và POST memos; vẫn có trong danh sách channel, isExternal = true
   And lệnh slack-memo-trial dừng với STOP channel_external trước khi đọc tin
+  And (2026-12-24) Slack không nói rõ có chung hay không: cũng từ chối, lý do channel_sharing_unknown, isExternal = null; lệnh dừng với STOP channel_sharing_unknown
 
 Scenario: AC-4 Một memo mỗi lúc
   Given đang có memo chạy, của bất kỳ ai
@@ -75,7 +76,7 @@ Scenario: AC-12 App tắt giữa chừng
 | AC | Khoá bằng | File |
 |---|---|---|
 | AC-1, AC-2, AC-4, AC-11 | unit | `…/application/memo-runs.test.ts`, `apps/app/src/server/catchup-memos-api.test.ts` |
-| AC-3 | unit | `…/domain/memo-selection.test.ts`, `…/application/catchup-channels.test.ts`, `apps/app/src/tools/slack-catchup/cli/slack-memo-trial/run-slack-memo-trial.test.ts` |
+| AC-3 | unit | `…/infrastructure/slack-http/http-slack-gateway.test.ts`, `…/domain/channel-list.test.ts`, `…/domain/memo-selection.test.ts`, `…/application/catchup-channels.test.ts`, `apps/app/src/tools/slack-catchup/cli/slack-memo-trial/run-slack-memo-trial.test.ts` |
 | AC-5, AC-6 | unit | `…/application/memo-ai-calls.test.ts`, `…/application/summarize-channel.test.ts`, `packages/ai-core/src/infrastructure/anthropic-api/anthropic-api-provider.test.ts`, `apps/app/src/composition-root.catchup-ai.wiring.test.ts` |
 | AC-7 | unit | `…/application/merge-memo.test.ts`, `…/application/memo-runs.test.ts` |
 | AC-8 | unit | `…/application/memo-ai-calls.test.ts`, `…/infrastructure/sqlite-memo-repository.test.ts`, `packages/ai-core/…/anthropic-api-provider.test.ts` |
@@ -128,7 +129,7 @@ Cho 176f:
 - **Chạy lại** = `POST /memos` với `from`, `to`, `callNames` và các cặp `workspaceId`, `channelId` của memo cũ. Không có route riêng.
 - `summarizing.total` tăng dần lúc đầu, vì mỗi channel báo số phần của nó khi bắt đầu.
 - `partial` với mã AI (như `key_rejected`): ý đã tóm vẫn giữ, bước gộp có thể chưa chạy.
-- Channel `isExternal` ở `GET …/channels`: cho thấy nhưng không cho chọn, nói lý do "chung với tổ chức khác, tạm chưa cho gửi tới AI".
+- Channel có `isExternal` khác `false` ở `GET …/channels`: cho thấy nhưng không cho chọn. `true`: "chung với tổ chức khác, tạm chưa cho gửi tới AI"; `null`: "Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI".
 - App fake: channel `du-an-a` và `du-an-b` có tin ngày 24 và 25/11/2026; AI giả trả lời theo chính nội dung nhận được. Vẫn phải nhập base URL, key và xác nhận gateway. Chưa có route `/__test__` để làm chậm hay làm lỗi AI giả: 176f thêm nếu e2e cần.
 
 Cho 177b:
@@ -161,7 +162,7 @@ User chốt 2026-12-24 ("Mở 176b như đề nghị").
 - **D-5 Key AI: key riêng của người dùng, chưa có thì key chung của app.** Chưa có công tắc bật tắt ở Cài đặt AI như worklog, vì danh sách công tắc đang khoá bởi e2e 115 và tool mới chỉ admin dùng. Khi cấp cho member (M4) thì chuyển `SLACK_CATCHUP_AI_FEATURE` vào `SHARED_KEY_FEATURES`.
 - **D-6 Không hàng đợi, không chạy tiếp sau khi app tắt** (ADR-0073).
 - **D-7 Huỷ thì bỏ hết nội dung**, chỉ giữ số đo gọi AI.
-- **D-8 Slack không nói rõ channel có chung với bên ngoài hay không** (có `is_shared`, thiếu `is_ext_shared`, không phải dùng chung trong tổ chức) thì coi là có, để không gửi nhầm.
+- **D-8 Slack không nói rõ channel có chung với bên ngoài hay không thì chặn**, lý do riêng `channel_sharing_unknown`. [Siết 2026-12-24] Chỉ `is_ext_shared = false` mới cho qua; thiếu cờ này thì không suy ra từ `is_shared` hay `is_org_shared`. Đánh đổi: Slack bỏ cờ thì tool dừng thay vì gửi nhầm. `slack-check` in `extUnknown` để biết trước workspace nào rơi vào ca này.
 - **D-9 `slack-memo-trial` dùng cùng cách gọi AI** và in dòng `AI_STATS`, để thử gọi song song với gateway thật trước khi có màn hình.
 
 advisor: bỏ qua lượt agent riêng (phiên này không mở subagent). Quyết định khó đảo ngược nhất là dạng bảng memo; chưa có memo thật nào trước 176f.
@@ -202,3 +203,4 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 | 5 Verify | 2026-12-24 | Phiên duet không cài package. Tại chỗ: test của tool, route, phân quyền, vòng đời và `architecture.test.ts` chạy bằng Node với vitest tự viết ngoài repo; typecheck bằng `tsc` có sẵn; test cần `@anthropic-ai/sdk` chỉ chạy ở CI. Cổng chính là CI của PR #47 (typecheck, unit, e2e lock, e2e) |
 | 6 Review | 2026-12-24 | Orchestrator tự đọc lại diff, không có agent review riêng. Test bắt được một lỗi: request đang xếp hàng lọt ra khi gateway vừa bảo chờ; đã sửa |
 | 6b Có gì mới | 2026-12-24 | Để 176f soạn: người dùng chưa thấy gì, story 176 chưa ✅ |
+| Bổ sung | 2026-12-24 | Rà lại phần backend, user đồng ý sửa ngay: AC-3 và D-8 siết lại, thêm `channel_sharing_unknown`. Lưu thêm chỗ của thread không có ý nào (spec 177 AC-7) |

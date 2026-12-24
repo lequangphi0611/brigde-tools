@@ -64,7 +64,7 @@ Lưu: bảng `catchup_connection` (migration 0048). Bất biến: không kết n
 | Khái niệm | Code | Ghi chú |
 |---|---|---|
 | Channel để chọn | `CatchupChannel`, `mergeChannels`, `findChannel` | Bỏ trùng khi cùng mã và cả hai bên đánh dấu dùng chung; thuộc workspace đứng trước |
-| Lựa chọn của memo | `MemoSelection`, `selectionInputProblem`, `resolveSelection` | 1–5 channel, khoảng ngày giờ VN ≤ 60 ngày, không tương lai; channel phải có trong danh sách của token, không trùng, không chung với tổ chức khác (`channel_external`, 176) |
+| Lựa chọn của memo | `MemoSelection`, `selectionInputProblem`, `resolveSelection` | 1–5 channel, khoảng ngày giờ VN ≤ 60 ngày, không tương lai; channel phải có trong danh sách của token, không trùng, và Slack nói rõ là không chung với tổ chức khác (176: có chung thì `channel_external`, không nói rõ thì `channel_sharing_unknown`) |
 
 ## Model (176, lần tạo memo)
 | Khái niệm | Code | Ghi chú |
@@ -80,8 +80,9 @@ Lưu: `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 
 |---|---|---|
 | Nội dung memo | `MemoDetail`, `memoDetailOf` | Mục, ý, ý bị rơi, tin nhắc tên, độ phủ; dựng từ phần đã lưu, không hỏi Slack |
 | Nguồn của ý | `MemoSource`, `slackMessageTime` | Giờ gửi và link của một tin gốc; không có chữ hay người viết |
+| Thread không có ý nào | `ChannelSummaryCoverage.threadsWithoutPoints` | Có phán quyết mà không ý nào dẫn tới; chỗ của tin gốc được lưu để người đọc mở lại. Đi cùng `messagesUncited` |
 
-Bất biến: chỉ chủ memo đọc và xoá được, người khác nhận như không tồn tại; xoá memo xoá cả ba bảng trong một transaction và ghi đè chữ cũ trong `app.db`.
+Bất biến: chỉ chủ memo đọc và xoá được, người khác nhận như không tồn tại; xoá memo xoá cả ba bảng trong một transaction, và chữ của nó không còn trong `app.db` (`secure_delete` bật từ lúc mở DB, ADR-0004); không thread nào AI đã đọc biến mất mà người đọc không thấy.
 
 ## Port
 - `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`. (172) Thêm `userInfo` (`users.info`): chỉ mã và tên hiển thị.

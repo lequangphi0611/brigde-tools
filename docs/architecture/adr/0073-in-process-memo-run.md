@@ -1,6 +1,6 @@
 # ADR-0073: Chạy nền trong process
 
-- Trạng thái: Accepted (2026-12-24, orchestrator đặt theo quyền uỷ khi 176b xong; user xác nhận cuối chiến dịch)
+- Trạng thái: Accepted (2026-12-24, orchestrator đặt theo quyền uỷ khi 176b xong; user duyệt 2026-12-24: "Duyệt, mở review")
 - Ngày: 2026-12-24
 - Story: 176 (`docs/features/176-create-memo/spec.md`)
 - Liên quan: ADR-0012 (hàng đợi dịch bền), ADR-0070 (Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước)
