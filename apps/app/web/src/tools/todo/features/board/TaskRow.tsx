@@ -65,6 +65,8 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, chil
   const moreRef = useRef<HTMLButtonElement>(null);
   /** Ô sửa vừa đóng: trả focus về ⋯ (nút chỉ có lại sau lần vẽ này). */
   const focusMore = useRef(false);
+  /** Còn việc con chưa xong (157): ô tick bị khoá nhưng vẫn nhận focus, bấm thì được nói lý do. */
+  const openChildren = state === "open" && child !== null ? child.total - child.done : 0;
 
   useEffect(() => {
     if (editing || !focusMore.current) return;
@@ -112,6 +114,8 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, chil
             aria-label={title}
             checked={state === "done"}
             disabled={taskId === null}
+            aria-disabled={openChildren > 0 || undefined}
+            title={openChildren > 0 ? todoCopy.tickLocked(title, openChildren) : undefined}
             onChange={(event) => {
               if (taskId !== null) onToggle(taskId, title, event.target.checked);
             }}

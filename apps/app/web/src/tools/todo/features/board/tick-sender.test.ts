@@ -10,6 +10,7 @@ function ticks() {
   const sent: boolean[] = [];
   const answers: Array<(r: WriteResult<TaskDto>) => void> = [];
   const gone: number[] = [];
+  const refused: string[] = [];
   const q = createTickQueue({
     put: (_id, done) => {
       sent.push(done);
@@ -17,9 +18,10 @@ function ticks() {
     },
     saved: () => Promise.resolve(),
     gone: (taskId) => Promise.resolve(void gone.push(taskId)),
+    refused: (title) => void refused.push(title),
     settled: () => undefined,
   });
-  return { q, sent, gone, answer: (r: WriteResult<TaskDto>) => answers.shift()!(r) };
+  return { q, sent, gone, refused, answer: (r: WriteResult<TaskDto>) => answers.shift()!(r) };
 }
 
 describe("createTickQueue (145 AC-12)", () => {
@@ -128,5 +130,17 @@ describe("createTickQueue (145 AC-12)", () => {
     answer({ kind: "ok", data: task(true) });
     await settle();
     expect(q.snapshot().recent).toEqual([]);
+  });
+});
+
+describe("tick bị server từ chối vì còn việc con (157 AC-5)", () => {
+  it("không dùng câu \"Hãy tick lại\", báo riêng và bỏ ý định", async () => {
+    const { q, refused, answer } = ticks();
+    q.set(target, true);
+    answer({ kind: "http", status: 409, code: "subtasks_open" });
+    await settle();
+    expect(refused).toEqual(["Việc A"]);
+    expect(q.snapshot().errors.size).toBe(0);
+    expect(q.snapshot().intents.size).toBe(0);
   });
 });

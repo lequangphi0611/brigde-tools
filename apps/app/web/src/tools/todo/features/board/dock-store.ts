@@ -57,7 +57,8 @@ export function createDockStore() {
     clearError: (): void => {
       if (store.get().boardError !== null) patch({ boardError: null });
     },
-    moved: (text: string): void => patch({ notice: noticeOf("moved", text), boardError: null, undoError: null }),
+    /** Câu báo thường: vừa chuyển việc (146), hay việc chưa tick được (157). */
+    inform: (text: string): void => patch({ notice: noticeOf("moved", text), boardError: null, undoError: null }),
     closeNotice: (): void => patch({ notice: null }),
     deleted: (item: Deleted): void => patch({ undo: [...others(store.get().undo, item), item], boardError: null, undoError: null, notice: null }),
     /** Hoàn tác xong (AC-25): bỏ mục, báo đã lấy lại, xin focus tới thứ vừa lấy. */

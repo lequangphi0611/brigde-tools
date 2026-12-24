@@ -143,3 +143,14 @@ describe("lệnh Hôm nay áp lên bảng (147 AC-9, AC-12)", () => {
     expect(isTodayPlaced(board(), { day: DAY, taskId: 3, beforeId: 1 })).toBe(false);
   });
 });
+
+describe("việc gốc trong dải (157 AC-12)", () => {
+  it("việc con mang tên việc gốc và màu sticky chủ đề; việc gốc biết còn mấy việc con", () => {
+    const board = boardOf({ items: refs(11, 1) });
+    const child: StickyDto = { id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 9, doneCount: 1, tasks: [task(11, null, 9)] };
+    expect(view({ ...board, stickies: [...board.stickies, child] }).items.map((i) => [i.stickyName, i.color, i.openChildren])).toEqual([
+      ["t1", 1, 0],
+      ["Chung", 1, 1],
+    ]);
+  });
+});

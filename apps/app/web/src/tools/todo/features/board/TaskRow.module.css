@@ -3,6 +3,9 @@
 .toggle { appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--sticky-control); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; }
 /* Vùng bấm 24px quanh ô 16px. */
 .toggle::before { content: ""; position: absolute; inset: -6px; }
+/* Còn việc con chưa xong (157): nền trong, một gạch ngang. */
+.toggle[aria-disabled="true"] { background: transparent; cursor: default; }
+.toggle[aria-disabled="true"]::after { content: ""; position: absolute; left: 3px; right: 3px; top: 5.5px; height: 2px; background: var(--sticky-control); }
 .toggle:checked { background: var(--ink); border-color: var(--ink); }
 .toggle:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .toggle:disabled { cursor: default; border-style: dashed; }

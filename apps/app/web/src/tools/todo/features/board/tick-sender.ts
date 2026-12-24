@@ -23,6 +23,8 @@ export interface TickIo {
   readonly saved: (task: TaskDto) => Promise<void>;
   /** Việc không còn trên server (đã xoá ở nơi khác). */
   readonly gone: (taskId: number, stickyId: number) => Promise<void>;
+  /** Server từ chối vì còn việc con chưa xong (157). */
+  readonly refused: (title: string) => void;
   /** Hết lượt gửi của một việc: tải lại bảng. */
   readonly settled: () => void;
 }
@@ -81,7 +83,8 @@ export function createTickQueue(io: TickIo) {
       if (store.get().intents.get(taskId) !== target) continue;
       if (res.kind !== "ok") store.set({ ...store.get(), recent: unrank(taskId) });
       intend(taskId, undefined);
-      if (res.kind !== "ok") fail(stickyId, { taskId, title });
+      if (res.kind === "http" && res.code === "subtasks_open") io.refused(title);
+      else if (res.kind !== "ok") fail(stickyId, { taskId, title });
       break;
     }
     running.delete(taskId);

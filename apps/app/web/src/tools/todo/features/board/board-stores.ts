@@ -81,6 +81,7 @@ export const tickQueue = createTickQueue({
     // Chính tab này đang hoặc vừa xoá việc đó (hay sticky của nó): không báo gì.
     if (!dockStore.removedHere(taskId, stickyId)) await taskGone(taskId);
   },
+  refused: (title) => dockStore.report(todoCopy.tickRefused(title)),
   settled: reloadBoard,
 });
 

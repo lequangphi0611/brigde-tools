@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
-import { chooseForToday, deleteSticky, deleteTask, editSticky, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, undoDelete } from "./board-writes.ts";
+import { chooseForToday, deleteSticky, deleteTask, editSticky, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, tickTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, doneCount: 0, tasks });
@@ -674,5 +674,16 @@ describe("openChild (157 AC-7, AC-15)", () => {
     calls[0]!.answer(status, { error: code });
     expect(await result).toBeNull();
     expect(dockStore.snapshot().boardError).toBe(message);
+  });
+});
+
+describe("tickTask (157 AC-5)", () => {
+  it("còn việc con thì không gửi gì, chỉ báo số việc; hết thì gửi", () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    tickTask({ taskId: 1, stickyId: 1, title: "A" }, true, 3);
+    expect(calls).toHaveLength(0);
+    expect(dockStore.snapshot().notice).toMatchObject({ text: "Còn 3 việc chưa xong trong “A”." });
+    tickTask({ taskId: 1, stickyId: 1, title: "A" }, true, 0);
+    expect(calls).toHaveLength(1);
   });
 });

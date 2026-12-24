@@ -110,6 +110,8 @@ export const todoCopy = {
   todayFailed: "Chưa cập nhật được Hôm nay. Hãy thử lại.",
   todayLimit: "Hôm nay đã có 20 việc. Bỏ bớt rồi thêm.",
   openChild: "Mở sticky con",
+  tickLocked: (title: string, n: number): string => `Còn ${n} việc chưa xong trong “${title}”.`,
+  tickRefused: (title: string): string => `Còn việc chưa xong trong “${title}”.`,
   fromParent: (sticky: string): string => `Từ: ${sticky}`,
   progress: (done: number, total: number): string => (total === 0 ? "Trống" : `${done}/${total}`),
   goToChild: (name: string, done: number, total: number): string =>

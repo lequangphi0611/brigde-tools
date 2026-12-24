@@ -88,7 +88,7 @@ describe("dock store (146)", () => {
   it("thông báo mới thay câu cũ và lỗi; bỏ lỗi cũ không bỏ thông báo", () => {
     const dock = createDockStore();
     dock.report("lỗi");
-    dock.moved("Đã chuyển");
+    dock.inform("Đã chuyển");
     expect(dock.snapshot()).toMatchObject({ boardError: null, notice: { kind: "moved", text: "Đã chuyển" } });
     dock.clearError();
     expect(dock.snapshot().notice?.text).toBe("Đã chuyển");

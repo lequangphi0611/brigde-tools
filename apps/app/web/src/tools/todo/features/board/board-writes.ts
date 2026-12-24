@@ -4,6 +4,7 @@ import { isPlaced, isStickyPlaced, withoutSticky, withoutTask, withSticky, withP
 import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted } from "./dock-store.ts";
+import type { TickTarget } from "./tick-sender.ts";
 import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
 
 /**
@@ -15,6 +16,12 @@ import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type To
 function session(): () => boolean {
   const epoch = dockStore.epoch();
   return () => dockStore.epoch() !== epoch;
+}
+
+/** Tick. Còn việc con chưa xong (theo trạng thái server đã xác nhận) thì không gửi gì, chỉ nói còn mấy việc (157). */
+export function tickTask(target: TickTarget, done: boolean, openChildren: number): void {
+  if (done && openChildren > 0) dockStore.inform(todoCopy.tickLocked(target.title, openChildren));
+  else tickQueue.set(target, done);
 }
 
 export type RenameOutcome = "saved" | "failed" | "gone" | "dropped";
@@ -248,7 +255,7 @@ export async function moveTask(command: { readonly taskId: number; readonly stic
     full: todoCopy.targetFull(stickyName),
   });
   if (changed()) return false;
-  if (outcome === "done") dockStore.moved(todoCopy.moved(title, stickyName));
+  if (outcome === "done") dockStore.inform(todoCopy.moved(title, stickyName));
   return outcome !== "failed";
 }
 

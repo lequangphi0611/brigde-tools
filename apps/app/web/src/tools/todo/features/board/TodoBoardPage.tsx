@@ -6,8 +6,9 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
 import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { boardTree, topicsOf } from "./board-tree.ts";
-import { quickAddQueue, tickQueue, type ArrangeCommand } from "./board-stores.ts";
+import { boardTree, openOf, progressOf, topicsOf } from "./board-tree.ts";
+import { quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
+import { tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import { useRestoredFocus } from "./use-restored-focus.ts";
@@ -75,6 +76,10 @@ export function TodoBoardPage() {
   const topics = topicsOf(stickies ?? []);
   const full = topics.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
+  const tick = (taskId: number, stickyId: number, title: string, done: boolean): void => {
+    const child = tree.childOf.get(taskId);
+    tickTask({ taskId, stickyId, title }, done, openOf(child === undefined ? null : progressOf(child)));
+  };
   const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
 
   return (
@@ -138,7 +143,7 @@ export function TodoBoardPage() {
               onMenu={setOpenMenu}
               busy={placing !== null}
               tickErrors={ticks.errors}
-              onToggle={(taskId, stickyId, title, done) => tickQueue.set({ taskId, stickyId, title }, done)}
+              onToggle={tick}
             />
           )}
           <div className={styles.grid}>
@@ -160,7 +165,7 @@ export function TodoBoardPage() {
                 focusQuickAdd={focusSticky === sticky.id}
                 onQuickAddFocused={() => setFocusSticky(null)}
                 onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}
-                onToggle={(taskId, title, done) => tickQueue.set({ taskId, stickyId: sticky.id, title }, done)}
+                onToggle={(taskId, title, done) => tick(taskId, sticky.id, title, done)}
                 onRetry={quickAddQueue.retry}
                 onRetryAll={quickAddQueue.retryAll}
                 onDiscard={quickAddQueue.discard}
