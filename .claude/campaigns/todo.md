@@ -7,6 +7,7 @@
 - Đã cho phép riêng (user 2026-12-23): orchestrator tự khoá e2e của **146b**, gồm dòng 654 ở trên, không cần dừng cho user xem trước. Chỉ cho 146b.
 - Đã cho phép riêng (user 2026-12-23): thêm và khoá **một** e2e mới vào 146b cho ca "dán nhiều dòng vào sticky trống trên màn hình thấp" (review tìm ra lỗi sập bảng). Test phải đỏ trên `d81183d`, xanh sau khi sửa.
 - Đã cho phép riêng (user 2026-12-23): khoá 51 e2e của **147**; lúc implement được sửa **lỗi kỹ thuật** của riêng `e2e/specs/147-todo-today-strip.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
+- Đã cho phép riêng (user 2026-12-24): khoá 49 e2e của **157**; sửa **lỗi kỹ thuật** của riêng `e2e/specs/157-todo-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
@@ -22,7 +23,7 @@
 | 2c | 156 sao lưu `app.db` định kỳ | /feature | ✅ | a83cf09 |
 | 3 | 147 dải Hôm nay | /feature | ✅ | 272f341 |
 | 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | ✅ (user merge 2026-12-23) | 487dee5 |
-| 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | đang làm (chờ user duyệt 49 e2e để khoá) | |
+| 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | đang làm (e2e đã khoá, đang implement) | |
 | 3d | 158 đóng sticky con, mở lại | /feature | chờ | |
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ | |
 | 3f | 160 dây nối | /feature | chờ (bỏ nếu bản thử cho thấy rối) | |
