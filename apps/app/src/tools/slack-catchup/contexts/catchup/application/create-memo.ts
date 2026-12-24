@@ -77,10 +77,11 @@ export async function createMemo(deps: CreateMemoDeps, input: CreateMemoInput): 
   const progress = progressReporter(input.onProgress, draft.channels.length);
 
   const budget = new SlackCallBudget({ wait: progress.waitingOn("slack", deps.wait), now: deps.now, deadline: deps.now() + MEMO_READ_DEADLINE_MS, signal });
-  const works = await readChannels(deps, userId, draft.channels, window, budget, progress);
+  const readWorks = await readChannels(deps, userId, draft.channels, window, budget, progress);
   if (signal.aborted) return { result: null, aiCalls: [] };
-  const people = await readPeople(deps, userId, works, draft.callNames, budget);
+  const people = await readPeople(deps, userId, readWorks, draft.callNames, budget);
   if (signal.aborted) return { result: null, aiCalls: [] };
+  const works = readWorks.map((w) => (w.read === null || people.has(w.channel.workspaceId) ? w : lostConnection(deps, userId, w.channel)));
 
   const calls = new MemoAiCalls(deps.ai.forUser(userId), { wait: progress.waitingOn("gateway", deps.wait), now: deps.now, signal });
   const summaries = await summarizeAll(calls, works, people, window, signal, progress);
@@ -141,6 +142,12 @@ function failedRead(deps: CreateMemoDeps, credential: SlackCredential, failure: 
   deps.credentials.reportFailure(credential, failure);
   const { reason } = slackCallRefusal(failure);
   return reason === "token_rejected" ? "needs_reentry" : reason;
+}
+
+/** Đọc xong rồi mới mất kết nối (chủ vừa xoá token): không biết ai là người đọc nên không tóm được. Ghi đúng lý do, không để memo tính là đủ. */
+function lostConnection(deps: CreateMemoDeps, userId: number, channel: MemoChannel): ChannelWork {
+  const credential = deps.credentials.forUser(userId, channel.workspaceId);
+  return { channel, status: credential.ok ? "slack_error" : credential.reason, read: null };
 }
 
 interface WorkspacePeople {

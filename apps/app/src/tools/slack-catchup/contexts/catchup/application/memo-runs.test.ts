@@ -226,6 +226,18 @@ describe("176 AC-9 thiếu một phần thì memo vẫn ra", () => {
     expect(stored(latest().id).content?.items.map((i) => i.pointCodes)).toEqual([["ch3-p1"]]);
   });
 
+  it("178 kết nối bị xoá ngay sau khi đọc xong channel của nó: channel đó ghi lý do, memo là partial chứ không done", async () => {
+    const realHistory = slack.history.bind(slack);
+    slack.history = async (...args) => {
+      if (args[1].channelId === "C21") connected.delete(1);
+      return realHistory(...args);
+    };
+    await begin();
+    await finished();
+    expect(latest()).toMatchObject({ status: "partial", channels: [{ read: "needs_reentry" }, { read: "ok" }] });
+    expect(sent.some((r) => r.content.includes("U0PHI1"))).toBe(false);
+  });
+
   it("hết trần thời gian đọc Slack: phần đã đọc vẫn thành memo", async () => {
     const realHistory = slack.history.bind(slack);
     slack.history = async (...args) => {
