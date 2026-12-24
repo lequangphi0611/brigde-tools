@@ -31,9 +31,15 @@ User duyệt cùng ADR 2026-12-24.
 Chi tiết triển khai trong phạm vi user đã duyệt; các điểm đánh dấu (*) do orchestrator tự chốt, chờ user xác nhận (spec 174 D-1 … D-8).
 - Token niêm phong theo người và workspace (ADR-0043, `slack`/`user_token`), bảng `catchup_connection`; chỉ `slack-credentials.ts` mở. Web chỉ thấy dạng che.
 - Lúc lưu và lúc kiểm lại, `checkSlackAuth` đòi: đủ và không thừa scope, host đúng bằng host workspace, và với domain tổ chức thì `enterprise_id` có mặt và giống mọi kết nối khác. (*) Token cài cho cả tổ chức (`is_enterprise_install`) bị từ chối vì đọc được workspace ngoài danh sách.
-- (*) Chỉ nhận token từ chính máy chạy app (socket loopback): app LAN chạy HTTP.
+- (*) Chỉ nhận token từ chính máy chạy app (socket loopback): app LAN chạy HTTP. **Thay bởi "Bổ sung 174f".**
 - Token hỏng, đổi scope hay lệch workspace thì kết nối thành "cần nhập lại" và không giao token ra nữa. 176 gọi `SlackCredentials.verify` trước mỗi lần tạo memo.
 - Xoá là xoá hẳn hàng; app không gọi method thu hồi của Slack, người dùng tự thu hồi. Không xoá được workspace còn kết nối (178 làm trọn luồng gỡ).
+
+## Bổ sung 174f (2026-12-24): dán token qua LAN
+User chốt 2026-12-24: "Cho phép dán token qua lan. Vì jira và AI đang làm như vậy"; mạng LAN công ty, số người dùng có hạn; sau này member tự kết nối Slack của họ.
+- Bỏ giới hạn loopback khi dán token. Route giữ các lớp chung mà Jira PAT và key AI đang dựa vào: `Host` phải được khai (ADR-0038), phiên và quyền tool, cookie `SameSite=Lax`, bắt buộc thân JSON, trần thân, `no-store`.
+- **Rủi ro chấp nhận:** token đi dạng rõ trong LAN (HTTP, cùng rủi ro với mật khẩu và cookie ở ADR-0030). Nghe lén được thì đọc được mọi channel người đó thấy, tới khi token bị thu hồi, vì token không hết hạn. Màn kết nối nói rõ HTTP không mã hoá và chỉ cách thu hồi.
+- Các lớp chỉ đọc, kiểm scope, niêm phong và dạng che không đổi. Tool vẫn chỉ admin; mở cho member là quyết định riêng (M4).
 
 ## Bổ sung 178 (2026-12-24): gỡ workspace
 User đã chốt phần token và memo ở GATE 2 (2026-12-23); điểm đánh dấu (*) do orchestrator tự chốt, chờ user xác nhận (spec 178).

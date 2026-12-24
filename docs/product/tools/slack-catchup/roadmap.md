@@ -18,7 +18,7 @@
 | 2026-12-24 | Mỗi workspace trong danh sách có host riêng; domain là phạm vi tổ chức. Có xoá workspace từ 173b (chưa có token gắn vào), 178 vẫn làm phần gỡ trọn luồng | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | Duyệt ADR-0070 (kết nối Slack chỉ đọc) và ADR-0071 (khoá gateway) trước khi lưu token thật | user ("Duyệt, mở 174b") |
 | 2026-12-24 | Channel chung với tổ chức khác vẫn chọn được, có đánh dấu; giữ hạn mức 5 channel, 60 ngày | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
-| 2026-12-24 | Token chỉ dán được trên máy chạy app; từ chối token cài cho cả tổ chức | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
+| 2026-12-24 | Token chỉ dán được trên máy chạy app (đã thay, xem dòng cuối bảng); từ chối token cài cho cả tổ chức | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | **Làm 176b trước 173f, 174f, 175f.** 176b chỉ cần 172b và 175b | user ("Mở 176b như đề nghị") |
 | 2026-12-24 | Ba đề xuất SDK vào 176b: gọi AI song song, gửi lại một lần khi gateway bảo chờ (thay phần "bị giới hạn thì dừng, không gọi lại" của 171), lưu số token | user ("Mở 176b như đề nghị") |
 | 2026-12-24 | Channel chung với tổ chức khác **tạm chặn khi tạo memo** (thay dòng "vẫn chọn được" ở trên) | user ("Mở 176b như đề nghị") |
@@ -29,6 +29,7 @@
 | 2026-12-24 | Xoá memo là xoá hẳn, không thùng rác; bản sao lưu cũ không bị đụng tới | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | Duyệt sáu điểm phiên backend tự chốt, gồm ADR-0072 (duyệt lại riêng theo nội dung đầy đủ: "Duyệt ADR-0072") và ADR-0073; danh sách ở `.claude/campaigns/slack-catchup.md`, mục "User đã duyệt" | user ("Duyệt, mở review") |
 | 2026-12-24 | Rà lại phần backend rồi sửa trước khi làm giao diện: xoá memo sạch chữ trong `app.db`, chặn channel khi Slack không nói rõ có chung với tổ chức khác, trả ra thread AI cho là không có gì | user ("Chưa mở, sửa ngay") |
+| 2026-12-24 | **Dán token qua LAN được**, làm ở 174f như Jira PAT và key AI; tool vẫn chỉ admin | user ("Cho phép dán token qua lan. Vì jira và AI đang làm như vậy") |
 
 ## Nguyên tắc sắp xếp
 

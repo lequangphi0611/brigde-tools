@@ -25,6 +25,7 @@
 | 2026-12-23 | Thêm lớp kiểm vào hướng B để không mất ý ở bước gộp (mục 9), không đổi hướng user chọn | orchestrator (đã báo user) |
 | 2026-12-24 | Đo M0 ở một workspace là đủ để làm giao diện; giữ hướng B và ngưỡng G1–G3 | user |
 | 2026-12-24 | Channel chung với tổ chức khác (Slack Connect): **tạm chặn khi tạo memo**, tin của người ngoài công ty không được gửi tới LLM | user |
+| 2026-12-24 | **Dán token qua LAN được**, như Jira PAT và key AI. Tool vẫn chỉ admin; sau này có thể cho member tự kết nối Slack | user |
 
 ## 1. Vấn đề
 
@@ -36,7 +37,7 @@
 
 ## 2. Người dùng
 
-- **Bản đầu:** admin, mở app bằng `localhost` trên máy chạy app.
+- **Bản đầu:** admin, mở app trên máy chạy app hoặc qua LAN.
 - **Sau đó:** member được cấp tool, vào qua LAN bằng HTTP. Mỗi người chỉ được thấy nội dung Slack mà chính họ có quyền xem.
 
 Admin biết rõ app bên trong nên không đại diện cho member (`docs/product/users.md`).
@@ -179,7 +180,7 @@ Nội dung Slack chỉ được đi tới LLM do khách hàng cung cấp, qua ga
 
 ### Dữ liệu và bảo mật
 - Memo nằm trong `app.db` và đi vào bản sao lưu khi deploy (ADR-0027). Xoá memo trên web không xoá khỏi bản sao lưu cũ. Người có quyền trên máy chạy app vẫn đọc được file.
-- Qua LAN, app chạy HTTP: token member dán vào đi dạng rõ trên mạng. MVP dùng `localhost` nên chưa gặp.
+- Qua LAN, app chạy HTTP: token dán từ máy khác đi dạng rõ trên mạng. User chấp nhận 2026-12-24 (ADR-0070, "Bổ sung 174f").
 
 ## 7. Dữ kiện / Giả định / Cần kiểm chứng
 
