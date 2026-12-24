@@ -77,7 +77,7 @@ Scenario: AC-7 Không trộn dữ liệu của hai máy chủ
   And dòng kế nói hai lối ra: đặt lại máy chủ cũ, hoặc thêm ghHostRenamedFrom nếu máy chủ chỉ đổi tên
   And DB đã đóng và khoá dataDir đã nhả, nên sửa cấu hình xong là chạy lại được ngay
   And lần đầu chạy bản này app ghi nhận máy chủ đang dùng, không báo lỗi
-  And DB chưa có project nào thì đổi tự do
+  And DB không còn project đang theo dõi và không còn issue nào thì đổi tự do
   And config.json có "ghHostRenamedFrom" bằng máy chủ A thì app coi là cùng máy chủ đổi tên, chạy tiếp và ghi nhận B
 
 Scenario: AC-8 Câu hướng dẫn trên màn thêm project

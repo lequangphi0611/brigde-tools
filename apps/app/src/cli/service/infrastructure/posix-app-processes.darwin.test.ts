@@ -54,6 +54,10 @@ describe("PosixAppProcesses.find", () => {
     expect(await t.processes.find(ROOT)).toEqual([9, 10]);
   });
 
+  it("không phân biệt hoa/thường (APFS)", async () => {
+    expect(await withTable(`10 1 ${app(ROOT.toUpperCase())}`).processes.find(ROOT)).toEqual([10]);
+  });
+
   it("thư mục không còn: vẫn tìm theo đường dẫn gốc", async () => {
     const realpath = () => {
       throw new Error("ENOENT");
@@ -64,6 +68,23 @@ describe("PosixAppProcesses.find", () => {
   it("ps lỗi: mã ngắn", async () => {
     await expect(withTable("", { outcome: { code: 1 } }).processes.find(ROOT)).rejects.toMatchObject({ code: "process_find_1" });
     await expect(withTable("", { outcome: { code: null, failure: "timeout" } }).processes.find(ROOT)).rejects.toMatchObject({ code: "process_find_timeout" });
+  });
+});
+
+describe("PosixAppProcesses.capture", () => {
+  it("dừng process trong cây đã chụp còn sống, kể cả khi đã mồ côi; bỏ qua pid được cấp lại", async () => {
+    const tables = ["10 1 app\n11 10 gh\n12 10 claude\n13 12 con\n20 1 khac", "12 1 claude\n13 1 process khac\n20 1 khac"];
+    const killed: number[] = [];
+    const processes = new PosixAppProcesses({ run: async () => ({ code: 0, stdout: tables.shift()!, stderr: "" }), kill: (pid) => void killed.push(pid) });
+    const killLeftovers = await processes.capture([10]);
+    expect(killed).toEqual([]);
+    await killLeftovers();
+    expect(killed).toEqual([12]);
+  });
+  it("không có app: không gọi ps", async () => {
+    const t = withTable("");
+    await (await t.processes.capture([]))();
+    expect(t.calls).toEqual([]);
   });
 });
 

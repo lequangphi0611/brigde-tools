@@ -60,9 +60,15 @@ Dòng kết quả và mã thoát như Windows. Khác biệt:
 - `status` in `last_run=unknown` khi đã cài, vì launchd không cho biết giờ chạy cuối.
 - `stop` không gỡ LaunchAgent: app nằm im tới lần đăng nhập sau hoặc tới khi `start`.
 - App chết giữa chừng thì không tự chạy lại, như Windows.
+- Muốn gõ ngắn hơn thì đặt alias trong shell; đừng tạo symlink tới file `bridge-tools`, lệnh sẽ báo `current_missing`.
 - `uninstall` giữ nguyên thư mục cài và dữ liệu. Không dùng nữa thì tự xoá `~/bridge-tools`.
 
-**Cập nhật bản mới (tới khi có 182):** `uninstall`, rồi chạy lại mục Cài từ mã nguồn mới. Cách này không tự sao lưu DB và không tự quay về bản cũ: chép `app.db` ra chỗ khác sau khi `stop`.
+**Cập nhật bản mới (tới khi có 182).** Cách này không tự sao lưu và không tự quay về bản cũ, nên làm đủ bước:
+
+1. `~/bridge-tools/bridge-tools stop`
+2. Chép cả thư mục `~/.local/share/gh-issue-translator` ra chỗ khác. Chỉ chép `app.db` là thiếu: dữ liệu mới nhất có thể còn nằm ở `app.db-wal`.
+3. `~/bridge-tools/bridge-tools uninstall`
+4. Chép `config/claude-cli.local.json` sang mã nguồn mới, rồi làm lại mục Cài từ đó, với đúng `--dir`, `--port` đã dùng.
 
 ## Xem log
 
@@ -100,11 +106,13 @@ Dòng lỗi không có trong bảng này: tra bảng ở `docs/operations/README
 | `FAIL install no_gui_session` | Chưa ai đăng nhập vào màn hình Mac (vd đang cài qua SSH) | Đăng nhập vào màn hình Mac rồi cài lại |
 | `FAIL install install_dir_invalid reason=protected` | `--dir` nằm trong Desktop, Documents hoặc Downloads | Bỏ `--dir` hoặc chọn thư mục khác trong home |
 | `FAIL install step=preflight code=<mã>` | Không gọi được `launchctl` | Chạy lại; vẫn lỗi thì gửi mã cho người phát triển |
-| `FAIL install step=register_task code=bootstrap_<n>` | macOS từ chối nạp LaunchAgent; trên máy công ty có thể do chính sách chặn mục chạy nền | Xem System Settings > General > Login Items & Extensions; hỏi IT. Sau đó `~/bridge-tools/bridge-tools uninstall` rồi cài lại |
+| `FAIL install step=register_task code=bootstrap_<n>` | macOS từ chối nạp LaunchAgent; trên máy công ty có thể do chính sách chặn mục chạy nền | Xem System Settings > General > Login Items & Extensions; hỏi IT, rồi cài lại |
+| `FAIL start run_task code=bootstrap_<n>` hoặc `kickstart_<n>` | macOS từ chối chạy app nền, thường do mục chạy nền bị tắt hoặc bị chính sách chặn | Như dòng trên, rồi `start` |
 | `FAIL … code=no_gui_session` ở `start` hoặc `restart` | Như dòng đầu | Đăng nhập vào màn hình Mac rồi `start` |
 | `FAIL start task_disabled`, `status` có `task=disabled` | Mục chạy nền bị tắt | Bật lại ở System Settings > General > Login Items & Extensions, phần cho phép chạy nền, rồi `start`. Không thấy mục nào thì `uninstall` rồi cài lại |
 | `last_result=0x4e:…` | Đường dẫn node đã đổi (vd xoá bản node cũ của nvm, fnm) | `uninstall` rồi cài lại |
-| Sau khi nâng cấp node, app không lên | Như trên | Như trên |
+| Sau khi nâng cấp node, app không lên | Như trên | Như trên. Lệnh `bridge-tools` tự dùng `node` của Terminal khi node cũ không còn |
+| `FAIL node_missing` | Node đã ghi không còn và Terminal cũng không có `node` | Cài Node (mục Chuẩn bị), mở Terminal mới, rồi `uninstall` và cài lại |
 | `gh`, Jira hoặc LiteLLM trong **mạng nội bộ** chạy được ở Terminal mà app nền không kết nối được | macOS 15 trở lên đòi quyền **Local Network** với app nền, còn lệnh gõ trong Terminal thì được miễn. Chỉ ảnh hưởng máy chủ nằm cùng mạng với Mac (không qua router) hoặc tên đuôi `.local` | System Settings > Privacy & Security > **Local Network**, bật cho `node` (và `gh`, `claude` nếu có trong danh sách), rồi `restart`. Mục chỉ hiện sau khi app thử kết nối lần đầu. Không thấy mục nào thì nhờ IT: Apple có cách miễn cho cả dải mạng, cần quyền admin (TN3179) |
 | `gh` chạy được ở Terminal mà app nền báo chưa đăng nhập | Terminal đang dùng biến `GH_TOKEN` hoặc `GH_ENTERPRISE_TOKEN`, app nền không nhận biến này | Trong Terminal: `unset GH_TOKEN GH_ENTERPRISE_TOKEN`, rồi `gh auth login --hostname <host>`, rồi `restart` |
 | `/status` báo không tìm thấy `gh` | Cài `gh` sau khi đã cài app, ở thư mục chưa có trong PATH đã chép | Thêm thư mục đó vào `env.PATH` trong `service.json` rồi `restart` |

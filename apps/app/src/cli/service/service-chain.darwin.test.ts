@@ -30,7 +30,9 @@ const fs = require("node:fs"), path = require("node:path");
 const { spawn } = require("node:child_process");
 const release = path.resolve(process.cwd(), "..", "..");
 const { version } = JSON.parse(fs.readFileSync(path.join(release, "build-info.json"), "utf8"));
-const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+// Như app thật: thoát khi nhận SIGTERM; process con thì lì với SIGTERM.
+process.on("SIGTERM", () => process.exit(0));
+const child = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"], { stdio: "ignore" });
 fs.appendFileSync(path.join(process.env.APP_DATA_DIR, "started.jsonl"), JSON.stringify({ pid: process.pid, child: child.pid, version, env: process.env }) + "\\n");
 require("node:http").createServer((_q, r) => r.end(JSON.stringify({ app: "bridge-tools", build: { version } }))).listen(Number(process.env.PORT), "127.0.0.1");
 `;

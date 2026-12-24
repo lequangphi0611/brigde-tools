@@ -147,8 +147,8 @@ Gọi `/bin/launchctl` không qua shell, có timeout. `D` = `gui/<uid>`, `S` = `
 |---|---|---|
 | `preflight` | `print D` | Khác 0 → `no_gui_session` |
 | `query` | `print S`; nếu không đang chạy thì thêm `print-disabled D` | Bảng trạng thái dưới |
-| `register` | ghi plist; đã nạp thì `bootout S`; `enable S`; `bootstrap D <plist>` | `RunAtLoad` có thể làm app chạy ngay |
-| `run` | `query` trước. Đang chạy → xong. Chưa nạp → `bootstrap D <plist>`. Rồi nếu vẫn chưa chạy → `kickstart S` | Lệnh báo lỗi nhưng `query` thấy đang chạy thì coi là được |
+| `register` | ghi plist; đã nạp thì `bootout S`; `enable S`; `bootstrap D <plist>` | `RunAtLoad` có thể làm app chạy ngay. `bootstrap` lỗi mà job chưa nạp thì ném lỗi, và xoá plist nếu lần này mới ghi, để cài lại được |
+| `run` | `query` trước. Đang chạy → xong. Chưa nạp → `bootstrap D <plist>`. Rồi nếu vẫn chưa chạy → `kickstart S` | Lệnh báo lỗi nhưng job đang chạy thì coi là được; sau `kickstart` chờ pid hiện tối đa 2 giây |
 | `end` | `kill SIGKILL S` | Lỗi mà `query` thấy không chạy thì coi là được |
 | `unregister` | `bootout S`, chờ hết nạp tối đa 5 giây, xoá plist | Chưa nạp thì chỉ xoá plist. Vẫn còn nạp thì ném lỗi và giữ plist |
 
@@ -169,15 +169,16 @@ Trạng thái, xét từ trên xuống:
 - Mẫu đầu ra trong test viết theo hiểu biết hiện có, chưa phải bản chụp từ Mac thật. Đọc không ra thì trả "không biết", không ném.
 
 ### 5. Process của app
-- Tìm bằng `/bin/ps -axww -o pid=,ppid=,command=`. Khớp khi dòng lệnh có `--import tsx <gốc>/releases/` và `/apps/app/src/main.ts`, với `<gốc>` là đường dẫn cài hoặc realpath của nó. Có `--import tsx` để không dừng nhầm trình soạn thảo đang mở file đó.
+- Tìm bằng `/bin/ps -axww -o pid=,ppid=,command=`. Khớp khi dòng lệnh có `--import tsx <gốc>/releases/` và `/apps/app/src/main.ts`, với `<gốc>` là đường dẫn cài hoặc realpath của nó, không phân biệt hoa/thường (APFS). Chạy `ps` với `LC_ALL=en_US.UTF-8` (qua `/usr/bin/env`), vì locale C làm hỏng chữ Việt trong dòng lệnh. Có `--import tsx` để không dừng nhầm trình soạn thảo đang mở file đó.
 - Dừng cây: chụp bảng process một lần, gom con cháu theo `ppid`, SIGKILL từ gốc xuống. Process đã chết thì bỏ qua.
+- launchd tự dừng nhóm process của job khi job chết (launchd.plist(5)), nên app có thể chết trước khi tìm thấy và con của nó thành mồ côi. Vì vậy `stop` chụp cây process **trước** `end` (`AppProcesses.capture`), sau đó dừng cứng những process trong bản chụp còn sống. Windows không cài đặt bước này.
 
 ### 6. PATH, node và biến được chép
 1. `nodePath`: duyệt PATH của phiên, bỏ thư mục bị loại, lấy `<thư mục>/node` đầu tiên có realpath bằng realpath của `process.execPath`; không có thì `process.execPath`.
 2. `PATH` = thư mục của `nodePath`, thư mục của `process.execPath`, các thư mục còn lại trong PATH của phiên theo thứ tự, rồi `/opt/homebrew/bin`, `/usr/local/bin`, `<home>/.local/bin`, `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`.
 3. Loại thư mục: tương đối, rỗng, có đoạn `node_modules` (pnpm tự chèn khi chạy script), nằm trong thư mục mã nguồn, có đoạn `fnm_multishells`, hoặc dưới `/tmp`, `/private/tmp`, `/var/folders`, `/private/var/folders`.
 4. Biến được chép, danh sách cố định:
-   - CA/proxy: `NODE_EXTRA_CA_CERTS`, `NODE_USE_ENV_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` và dạng chữ thường của ba biến proxy;
+   - CA/proxy: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_USE_ENV_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` và dạng chữ thường của ba biến proxy;
    - chỗ cấu hình: `GH_CONFIG_DIR`, `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR`.
 
 Cài thêm công cụ ở thư mục mới sau khi đã cài app: sửa `env.PATH` trong `service.json` rồi `restart`, hoặc cài lại.
@@ -186,6 +187,8 @@ Cài thêm công cụ ở thư mục mới sau khi đã cài app: sửa `env.PAT
 | Dòng | Khi nào | Mã thoát |
 |---|---|---|
 | `FAIL install no_gui_session` | Chưa ai đăng nhập vào màn hình Mac | 2 |
+| `FAIL install step=preflight code=<mã>` | Không gọi được `launchctl` lúc kiểm trước | 1 |
+| `FAIL node_missing` (từ `bridge-tools`) | Node đã ghi lúc cài không còn, và Terminal cũng không có `node` | 2 |
 | `FAIL install install_dir_invalid reason=protected` | `--dir` trong Desktop, Documents, Downloads | 2 |
 | `… step=register_task code=<mã>`, `… run_task code=<mã>` | `launchctl` từ chối. Mã: `no_gui_session`, `launchctl_not_found`, `launchctl_timeout`, `bootstrap_<n>`, `kickstart_<n>`, `kill_<n>`, `bootout_<n>`, `plist_write` | 1 |
 | `last_result=0x4e:…` | launchd không chạy được node (đường dẫn node đã đổi): cài lại. Bảng riêng của macOS, không đổi bảng Windows | – |

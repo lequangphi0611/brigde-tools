@@ -97,7 +97,7 @@ describe("InstallService trên macOS: cài thành công (179, AC-1…AC-4)", () 
     expect(text).not.toContain("bi-mat");
     expect(s.files.modes.get(`${ROOT}/service.json`)).toBe(0o600);
     expect(s.files.modes.get(`${ROOT}/bridge-tools`)).toBe(0o755);
-    expect(s.files.readText(`${ROOT}/bridge-tools`)).toContain("exec '/opt/homebrew/bin/node'");
+    expect(s.files.readText(`${ROOT}/bridge-tools`)).toContain("NODE='/opt/homebrew/bin/node'");
   });
 
   it("dataDir theo XDG_DATA_HOME của phiên cài được ghi lại; ghHost từ config.json thì không ghi GH_HOST", async () => {

@@ -74,6 +74,7 @@ describe("darwinServiceEnv (AC-3)", () => {
     const copied = {
       NODE_EXTRA_CA_CERTS: "/ca.pem",
       NODE_USE_ENV_PROXY: "1",
+      NODE_USE_SYSTEM_CA: "1",
       HTTPS_PROXY: "http://u:p@proxy:1",
       HTTP_PROXY: "http://proxy:2",
       NO_PROXY: "localhost",

@@ -4,6 +4,7 @@ import { durablePathDirs } from "./session-path.ts";
 /** Biến được chép từ phiên cài vào `service.json` trên macOS. Danh sách cố định; biến chứa token không bao giờ có ở đây. */
 const COPIED_ENV = [
   "NODE_EXTRA_CA_CERTS",
+  "NODE_USE_SYSTEM_CA",
   "NODE_USE_ENV_PROXY",
   "HTTPS_PROXY",
   "HTTP_PROXY",

@@ -29,6 +29,7 @@ interface FakeState {
   fail?: Record<string, number>;
   failEffect?: string[];
   lingerPrints?: number;
+  hiddenPrints?: number;
   mode?: string;
   calls?: string[][];
 }
@@ -140,6 +141,15 @@ describe("LaunchdTaskScheduler: register", () => {
     await setup({ fail: { bootstrap: 37 }, failEffect: ["bootstrap"], runAtLoad: true }).scheduler.register(definition);
     await expect(setup({ session: false }).scheduler.register(definition)).rejects.toMatchObject({ code: "no_gui_session" });
   });
+  it("bootstrap lỗi: xoá plist vừa ghi để cài lại được; plist có từ trước thì giữ", async () => {
+    const s = setup({ fail: { bootstrap: 5 } });
+    await expect(s.scheduler.register(definition)).rejects.toMatchObject({ code: "bootstrap_5" });
+    expect(fs.existsSync(s.plist)).toBe(false);
+    expect((await s.scheduler.query(TASK_NAME)).state).toBe("missing");
+    const t = setup({ fail: { bootstrap: 5 } }, { plist: true });
+    await expect(t.scheduler.register(definition)).rejects.toMatchObject({ code: "bootstrap_5" });
+    expect(fs.existsSync(t.plist)).toBe(true);
+  });
   it("không ghi được plist: plist_write; định nghĩa Windows: bad_definition", async () => {
     const s = setup();
     fs.mkdirSync(s.plist, { recursive: true });
@@ -173,6 +183,14 @@ describe("LaunchdTaskScheduler: run", () => {
     const s = setup({ loaded: true, fail: { kickstart: 37 }, failEffect: ["kickstart"] }, { plist: true });
     await s.scheduler.run(TASK_NAME);
     await setup({ fail: { bootstrap: 37 }, failEffect: ["bootstrap"], runAtLoad: true }, { plist: true }).scheduler.run(TASK_NAME);
+  });
+  it("kickstart báo lỗi mà pid hiện chậm: chờ tối đa 2 giây", async () => {
+    const s = setup({ loaded: true, fail: { kickstart: 37 }, failEffect: ["kickstart"], hiddenPrints: 3 }, { plist: true });
+    await s.scheduler.run(TASK_NAME);
+    expect(s.slept()).toBe(400);
+    const t = setup({ loaded: true, fail: { kickstart: 1 } }, { plist: true });
+    await expect(t.scheduler.run(TASK_NAME)).rejects.toMatchObject({ code: "kickstart_1" });
+    expect(t.slept()).toBe(2_000);
   });
   it("lỗi thật: bootstrap_<n>, kickstart_<n>, no_gui_session", async () => {
     await expect(setup({ fail: { bootstrap: 5 } }, { plist: true }).scheduler.run(TASK_NAME)).rejects.toMatchObject({ code: "bootstrap_5" });

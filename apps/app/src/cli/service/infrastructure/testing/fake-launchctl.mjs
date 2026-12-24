@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Thay /bin/launchctl trong test: `node <file này> <lệnh> <đối số…>`, có trạng thái trong file JSON ở FAKE_LAUNCHCTL_STATE:
 // { session, loaded, running, disabled, pid, lastExit, runAtLoad, disabledValue, fail: {<lệnh>: mã}, failEffect: [<lệnh> vẫn có tác dụng dù báo lỗi],
-//   lingerPrints (số lần print còn thấy job sau bootout), mode ("hang"), calls: [[...argv]],
+//   hiddenPrints (số lần print chưa thấy pid), lingerPrints (số lần print còn thấy job sau bootout), mode ("hang"), calls: [[...argv]],
 //   spawn: true = chạy thật ProgramArguments của plist (biến môi trường tối thiểu như launchd), khi đó running/pid theo process thật }.
 import { spawn } from "node:child_process";
 import { existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
@@ -42,6 +42,15 @@ function spawnJob() {
   child.unref();
   return child.pid;
 }
+/** launchd.plist(5): job chết thì launchd dừng nốt process cùng nhóm (SIGTERM). */
+function killJob() {
+  process.kill(state.pid, "SIGKILL");
+  try {
+    process.kill(-state.pid, "SIGTERM");
+  } catch {
+    // nhóm không còn ai
+  }
+}
 /** Zombie tính là đã chết: trong container, process mồ côi có thể không được thu. */
 function alive(pid) {
   try {
@@ -63,10 +72,13 @@ else if (command === "print") {
     state.lingerPrints -= 1;
     if (state.lingerPrints === 0) state.loaded = false;
   }
+  const hidden = state.hiddenPrints > 0;
+  if (hidden) state.hiddenPrints -= 1;
+  const running = state.running && !hidden;
   done(
     0,
-    `${target} = {\n\tactive count = 1\n\ttype = LaunchAgent\n\tstate = ${state.running ? "running" : "not running"}\n\targuments = {\n\t\t/usr/local/bin/node\n\t}\n` +
-      (state.running ? `\tpid = ${state.pid}\n` : "") +
+    `${target} = {\n\tactive count = 1\n\ttype = LaunchAgent\n\tstate = ${running ? "running" : "not running"}\n\targuments = {\n\t\t/usr/local/bin/node\n\t}\n` +
+      (running ? `\tpid = ${state.pid}\n` : "") +
       `\tlast exit code = ${state.lastExit ?? "(never exited)"}\n\tendpoints = {\n\t\tstate = active\n\t\tpid = 1\n\t}\n}\n`,
   );
 } else if (command === "print-disabled") {
@@ -91,7 +103,7 @@ else if (command === "print") {
 } else if (command === "kill") {
   if (!state.loaded || (!state.running && effective)) done(forced ?? 3);
   if (effective) {
-    if (state.spawn) process.kill(state.pid, "SIGKILL");
+    if (state.spawn) killJob();
     state.running = false;
     state.lastExit = 9;
   }
@@ -99,7 +111,7 @@ else if (command === "print") {
 } else if (command === "bootout") {
   if (!state.loaded) done(forced ?? 3);
   if (effective) {
-    if (state.spawn && state.running) process.kill(state.pid, "SIGKILL");
+    if (state.spawn && state.running) killJob();
     state.running = false;
     if (!(state.lingerPrints > 0)) state.loaded = false;
   }

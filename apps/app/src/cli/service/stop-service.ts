@@ -30,6 +30,7 @@ export type StopOutcome = "stopped" | "already_stopped" | "timeout";
 export async function stopApp(deps: StopDeps, installRoot: string, config: Pick<ServiceConfig, "port" | "taskName">, taskRunning: boolean): Promise<StopOutcome> {
   const before = await deps.processes.find(installRoot);
   if (!taskRunning && before.length === 0) return "already_stopped";
+  const killLeftovers = await deps.processes.capture?.(before);
   if (taskRunning) await deps.scheduler.end(config.taskName);
   const after = await deps.processes.find(installRoot);
   for (const pid of after) {
@@ -38,6 +39,11 @@ export async function stopApp(deps: StopDeps, installRoot: string, config: Pick<
     } catch {
       // pid có thể đã chết; việc chờ cổng bên dưới quyết định kết quả
     }
+  }
+  try {
+    await killLeftovers?.();
+  } catch {
+    // như trên
   }
   const gone = await waitForProbe(deps, config.port, (r) => r === "none", STOP_TIMEOUT_MS);
   return gone ? "stopped" : "timeout";

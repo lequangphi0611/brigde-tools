@@ -23,7 +23,8 @@ export interface LaunchdOptions {
 
 const PLIST_MODE = 0o644;
 const UNLOAD_WAIT_MS = 5_000;
-const UNLOAD_POLL_MS = 200;
+const SPAWN_WAIT_MS = 2_000;
+const POLL_MS = 200;
 
 /**
  * LaunchAgent qua `launchctl` (179, ADR-0075), không shell. Chỉ quản một job `local.bridge-tools`,
@@ -55,6 +56,15 @@ export class LaunchdTaskScheduler implements TaskScheduler {
 
   private async running(): Promise<boolean> {
     return ((await this.job())?.pid ?? null) !== null;
+  }
+
+  /** Job đã được yêu cầu chạy nhưng pid có thể hiện chậm hơn mã thoát của lệnh. */
+  private async runningSoon(): Promise<boolean> {
+    for (let waited = 0; ; waited += POLL_MS) {
+      if (await this.running()) return true;
+      if (waited >= SPAWN_WAIT_MS) return false;
+      await this.options.sleeper.sleep(POLL_MS);
+    }
   }
 
   private async hasGuiSession(): Promise<boolean> {
@@ -94,15 +104,16 @@ export class LaunchdTaskScheduler implements TaskScheduler {
   /** `bootout` có thể trả về trước khi job gỡ xong: chờ tối đa 5 giây. Trả false khi vẫn còn nạp. */
   private async bootout(): Promise<{ unloaded: boolean; outcome: ProcessOutcome }> {
     const outcome = await this.launchctl("bootout", this.service);
-    for (let waited = 0; ; waited += UNLOAD_POLL_MS) {
+    for (let waited = 0; ; waited += POLL_MS) {
       if ((await this.job()) === null) return { unloaded: true, outcome };
       if (waited >= UNLOAD_WAIT_MS) return { unloaded: false, outcome };
-      await this.options.sleeper.sleep(UNLOAD_POLL_MS);
+      await this.options.sleeper.sleep(POLL_MS);
     }
   }
 
   async register(definition: TaskDefinition | LaunchAgentDefinition): Promise<void> {
     if (!("kind" in definition)) throw new TaskSchedulerError("bad_definition");
+    const fresh = !this.options.files.exists(this.plist);
     try {
       this.options.files.writeText(this.plist, launchAgentPlist(definition), PLIST_MODE);
     } catch {
@@ -115,7 +126,9 @@ export class LaunchdTaskScheduler implements TaskScheduler {
     // Cài lại là yêu cầu chạy rõ ràng của user; chỉ ở đây mới bật lại. Lỗi (nếu có) sẽ lộ ở bootstrap.
     await this.launchctl("enable", this.service);
     const outcome = await this.bootstrap();
-    if (outcome.code !== 0 && !(await this.running())) {
+    if (outcome.code !== 0 && (await this.job()) === null) {
+      // Không để lại plist mới: lần cài sau sẽ báo already_installed, và launchd sẽ nạp nó ở lần đăng nhập kế.
+      if (fresh) this.removePlist();
       throw (await this.hasGuiSession()) ? this.failure("bootstrap", outcome) : new TaskSchedulerError("no_gui_session");
     }
   }
@@ -133,7 +146,7 @@ export class LaunchdTaskScheduler implements TaskScheduler {
       if (job.pid !== null) return;
     }
     const outcome = await this.launchctl("kickstart", this.service);
-    if (outcome.code !== 0 && !(await this.running())) throw this.failure("kickstart", outcome);
+    if (outcome.code !== 0 && !(await this.runningSoon())) throw this.failure("kickstart", outcome);
   }
 
   async end(_name: string): Promise<void> {
@@ -146,6 +159,10 @@ export class LaunchdTaskScheduler implements TaskScheduler {
       const { unloaded, outcome } = await this.bootout();
       if (!unloaded) throw this.failure("bootout", outcome);
     }
+    this.removePlist();
+  }
+
+  private removePlist(): void {
     try {
       this.options.files.removeFile(this.plist);
     } catch {

@@ -22,7 +22,7 @@ function install(current: string | null, rootName = "cài đặt của An") {
   if (current !== null) fs.writeFileSync(path.join(root, "current.txt"), current);
   const script = path.join(root, "bridge-tools");
   fs.writeFileSync(script, bridgeToolsSh(node), { mode: 0o755 });
-  return { base, root, script };
+  return { base, root, script, node };
 }
 
 describe.skipIf(process.platform === "win32")("bridge-tools (sh) chạy thật bằng /bin/sh", () => {
@@ -52,6 +52,21 @@ describe.skipIf(process.platform === "win32")("bridge-tools (sh) chạy thật b
   it("gọi bằng đường dẫn tương đối", () => {
     const { root } = install("20261203-101500");
     expect(execFileSync("/bin/sh", ["-c", "./bridge-tools status; true"], { cwd: root, encoding: "utf8" })).toContain(root);
+  });
+
+  it("node đã ghi không còn: dùng node trong PATH; không có thì node_missing, mã 2", () => {
+    const { base, script, node } = install("20261203-101500");
+    const bin = path.join(base, "bin");
+    fs.renameSync(path.dirname(node), bin);
+    const run = (PATH: string) => spawnSync("/bin/sh", [script, "uninstall"], { encoding: "utf8", env: { PATH } });
+    const found = run(`${bin}:/usr/bin:/bin`);
+    expect([found.status, found.stdout.trimEnd().split("\n").at(-1)]).toEqual([7, "uninstall"]);
+    // PATH chỉ có dirname (script cần), không có node.
+    const only = path.join(base, "only");
+    fs.mkdirSync(only);
+    fs.symlinkSync(fs.existsSync("/usr/bin/dirname") ? "/usr/bin/dirname" : "/bin/dirname", path.join(only, "dirname"));
+    const missing = run(only);
+    expect([missing.stdout, missing.status]).toEqual(["[service] FAIL node_missing\n", 2]);
   });
 
   it.each([
