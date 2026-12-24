@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { reopenedRoots, staleTickErrors, topmostHidden } from "./board-changes.ts";
+import { childFailed, reopenedRoots, staleTickErrors, topmostHidden } from "./board-changes.ts";
 import { cutName, NOTICE_NAME_MAX } from "./board-logic.ts";
 import { dockStore, tickQueue } from "./board-stores.ts";
 import { doneTaskIds, type BoardTree } from "./board-tree.ts";
@@ -18,7 +18,9 @@ export function useBoardNotices(tree: BoardTree | null, visible: readonly number
     const top = tree === null ? undefined : topmostHidden(hidden, tree);
     if (top === undefined || top.from === null) return;
     const { taskId, stickyId } = top.from;
-    dockStore.child({ taskId, stickyId, title: top.name }, todoCopy.childHidden(cutName(top.name, NOTICE_NAME_MAX)));
+    // Câu "Hiện lại" đang hiện lỗi cũng là câu lỗi: không thay.
+    if (childFailed(dockStore.snapshot().notice, errors)) return;
+    dockStore.hidden({ taskId, stickyId, title: top.name }, todoCopy.childHidden(cutName(top.name, NOTICE_NAME_MAX)));
   });
 
   const doneBefore = useRef<ReadonlySet<number> | null>(null);
@@ -34,8 +36,7 @@ export function useBoardNotices(tree: BoardTree | null, visible: readonly number
     const reopened = before === null ? null : reopenedRoots(before, tree);
     if (reopened === null) return;
     // Câu "Hiện lại" đang hiện lỗi cũng là câu lỗi: không thay.
-    const left = dockStore.snapshot().notice;
-    if (left?.kind === "child" && [...errors.values()].some((e) => e.taskId === left.root.taskId)) return;
+    if (childFailed(dockStore.snapshot().notice, errors)) return;
     dockStore.reopened(todoCopy.reopened(cutName(reopened.title, NOTICE_NAME_MAX), reopened.others), reopened.title);
   });
 }

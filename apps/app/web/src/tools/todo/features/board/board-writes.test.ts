@@ -784,3 +784,126 @@ describe("finishRoot (158 AC-9)", () => {
     expect(calls[1]).toMatchObject({ method: "PUT", url: "/api/todo/tasks/1/done", body: { done: true } });
   });
 });
+
+/** P (việc 1) đã xong, sticky con 9 đã đóng: việc 11 bên trong đã xong. */
+const closedChild = (doneAt: string | null = "2026-12-07T01:00:00.000Z"): StickyDto => ({
+  id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 2, doneCount: 0, tasks: [task(11, "con", doneAt)],
+});
+const doneRoot = sticky(1, "s", [task(1, "P", "2026-12-07T01:00:00.000Z")]);
+
+describe("hoàn tác, chuyển: bỏ câu lỗi cũ lúc bắt đầu (158 AC-7)", () => {
+  const item = { kind: "task", id: 2, title: "B" } as const;
+
+  it("hoàn tác lỗi, bấm lại: việc gốc tự mở lại trước khi xong thì khay ghi được câu đó", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted(item);
+    const first = undoDelete();
+    calls[0]!.answer(500, { error: "internal" });
+    await first;
+    expect(dockStore.snapshot().undoError).not.toBeNull();
+    dockStore.report("lỗi của bảng");
+    dockStore.undoFailed("chưa hoàn tác được");
+
+    const again = undoDelete();
+    expect(dockStore.snapshot()).toMatchObject({ undoError: null, boardError: null });
+    dockStore.reopened("P tự mở lại", "P");
+    calls[1]!.answer(200, {});
+    await again;
+    expect(dockStore.snapshot()).toMatchObject({ undo: [], undoError: null, notice: { text: "P tự mở lại" } });
+  });
+
+  it("lỗi mới đến giữa chừng chặn câu tự mở lại: khay vẫn ghi đã lấy lại", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted(item);
+    const result = undoDelete();
+    dockStore.report("lỗi khác");
+    dockStore.reopened("P tự mở lại", "P");
+    calls[0]!.answer(200, {});
+    await result;
+    expect(dockStore.snapshot()).toMatchObject({ boardError: null, notice: { kind: "restored", text: "Đã lấy lại “B”." } });
+  });
+
+  it("chuyển việc bỏ lỗi hoàn tác cũ, để câu tự mở lại hiện được", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]), sticky(2, "t"));
+    dockStore.deleted(item);
+    dockStore.undoFailed("chưa hoàn tác được");
+    const moved = moveTask({ taskId: 1, stickyId: 2, title: "A", stickyName: "t" });
+    expect(dockStore.snapshot().undoError).toBeNull();
+    dockStore.reopened("P tự mở lại", "P");
+    calls[0]!.answer(200, { ok: true });
+    await moved;
+    expect(dockStore.snapshot().notice?.text).toBe("P tự mở lại");
+  });
+
+  it("bỏ cả câu Hiện lại đang ghi lỗi", async () => {
+    const { calls } = setup(doneRoot);
+    tickQueue.set({ taskId: 1, stickyId: 1, title: "P" }, false);
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    dockStore.child({ taskId: 1, stickyId: 1, title: "P" }, "đã ẩn");
+    dockStore.deleted(item);
+    void undoDelete();
+    expect(dockStore.snapshot().notice).toBeNull();
+  });
+});
+
+describe("tick đóng sticky con thì bỏ câu lỗi cũ (158 AC-2)", () => {
+  it.each([
+    ["tick việc gốc", true, true, null],
+    ["bỏ tick việc gốc", false, true, "lỗi cũ"],
+    ["tick việc thường", true, false, "lỗi cũ"],
+  ])("%s", (_label, done, closes, error) => {
+    setup(sticky(1, "s", [task(1, "A")]));
+    dockStore.report("lỗi cũ");
+    tickTask({ taskId: 1, stickyId: 1, title: "A" }, done, 0, closes);
+    expect(dockStore.snapshot().boardError).toBe(error);
+  });
+});
+
+describe("hoàn tác vào chỗ ẩn (158 AC-10)", () => {
+  const page = (shown: boolean) => vi.stubGlobal("document", { querySelector: () => (shown ? {} : null) });
+
+  async function undo(item: Parameters<typeof dockStore.deleted>[0], reread: BoardDto) {
+    const { calls } = setup(sticky(1, "s"));
+    dockStore.deleted(item);
+    const result = undoDelete();
+    calls[0]!.answer(200, {});
+    await settle();
+    calls[1]!.answer(200, reread);
+    await result;
+    return dockStore.snapshot().notice;
+  }
+
+  const board = boardOf(doneRoot, closedChild());
+  const root = { taskId: 1, stickyId: 1, title: "P" };
+
+  it.each([
+    [{ kind: "task", id: 11, title: "con", inChild: true }, "Đã lấy lại “con”, nằm trong sticky con đang ẩn.", "con"],
+    [{ kind: "sticky", id: 9, name: "P", openCount: 0, inChild: true }, "Đã lấy lại sticky “P”, đang ẩn vì việc gốc đã xong.", "P"],
+  ] as const)("%o: câu kèm Hiện lại", async (item, text, full) => {
+    page(false);
+    expect(await undo(item, board)).toMatchObject({ kind: "child", text, full, root });
+  });
+
+  it.each([
+    ["sticky còn hiện vì đang giữ chữ", true, board],
+    ["việc gốc chưa xong", false, boardOf(sticky(1, "s", [task(1, "P")]), closedChild())],
+  ])("%s: câu đã lấy lại thường", async (_label, shown, reread) => {
+    page(shown);
+    expect(await undo({ kind: "task", id: 11, title: "con", inChild: true }, reread)).toMatchObject({ kind: "restored" });
+  });
+});
+
+describe("mở sticky con khi việc đã đóng ở nơi khác (158 AC-8)", () => {
+  it("báo như task_done, không vá sticky con vào cache", async () => {
+    const { calls, cached } = setup(sticky(1, "s", [task(1, "P")]));
+    const result = openChild(1, "P");
+    calls[0]!.answer(200, closedChild());
+    await settle();
+    calls[1]!.answer(200, boardOf(doneRoot, closedChild()));
+    expect(await result).toBeNull();
+    expect(cached()!.stickies.map((s) => s.id)).toEqual([1]);
+    expect(dockStore.snapshot().boardError).toBe("Việc này đã xong. Bỏ tick rồi mở sticky con.");
+    expect(arrangeStore.get().pending).toBeNull();
+  });
+});

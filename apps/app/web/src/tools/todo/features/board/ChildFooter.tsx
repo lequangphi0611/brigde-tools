@@ -21,6 +21,8 @@ export type ChildFooterState =
       readonly onFinish: () => void;
       /** Nút bị gỡ lúc đang giữ focus. */
       readonly onFocusLost: () => void;
+      /** Câu lỗi cạnh nút vừa hiện; trả hàm gọi khi nó mất. */
+      readonly onErrorShown: () => () => void;
     };
 
 /** Hàng ở chân sticky con (158), dưới vùng cuộn và dải đáy. `data-sticky-footer`: `use-sticky-scroll.ts` trừ chiều cao hàng khỏi chỗ cuộn. */
@@ -38,7 +40,7 @@ export function ChildFooter({ state }: { readonly state: ChildFooterState }) {
   );
 }
 
-function Finish({ doneCount, title, busy, failed, onFinish, onFocusLost }: Extract<ChildFooterState, { kind: "finish" }>) {
+function Finish({ doneCount, title, busy, failed, onFinish, onFocusLost, onErrorShown }: Extract<ChildFooterState, { kind: "finish" }>) {
   const buttonRef = useRef<HTMLSpanElement>(null);
   const [slow, setSlow] = useState(false);
 
@@ -61,6 +63,11 @@ function Finish({ doneCount, title, busy, failed, onFinish, onFocusLost }: Extra
     };
   }, []);
 
+  const erring = failed && !busy;
+  const shownError = useRef(onErrorShown);
+  shownError.current = onErrorShown;
+  useLayoutEffect(() => (erring ? shownError.current() : undefined), [erring]);
+
   return (
     <>
       <div className={styles.finish}>
@@ -71,7 +78,7 @@ function Finish({ doneCount, title, busy, failed, onFinish, onFocusLost }: Extra
           </Button>
         </span>
       </div>
-      {failed && !busy ? (
+      {erring ? (
         <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-child-finish-error" title={title}>
           {todoCopy.finishFailed(cutName(title, NOTICE_NAME_MAX))}
         </p>

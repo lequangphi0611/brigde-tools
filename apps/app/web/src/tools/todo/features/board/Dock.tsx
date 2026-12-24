@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
+import { childFailed } from "./board-changes.ts";
 import { cutName, NOTICE_NAME_MAX } from "./board-logic.ts";
 import { dockStore, tickQueue } from "./board-stores.ts";
 import { undoDelete } from "./board-writes.ts";
@@ -96,7 +97,7 @@ export function Dock({ onShow }: { readonly onShow: (root: HiddenRoot) => void }
           </div>
         ) : null}
         {notice === null ? null : notice.kind === "child" ? (
-          <ChildLine text={notice.text} full={notice.full} root={notice.root} failed={[...errors.values()].some((e) => e.taskId === notice.root.taskId)} onShow={onShow} />
+          <ChildLine text={notice.text} full={notice.full} root={notice.root} failed={childFailed(notice, errors)} onShow={onShow} />
         ) : (
           <div className={styles.line} role="status" data-testid={notice.kind === "restored" ? "todo-restored" : "todo-arrange-status"}>
             <p className={styles.text} title={notice.full}>

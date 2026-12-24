@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
-import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
-import { dockStore, quickAddQueue, tickQueue, type ArrangeCommand } from "./board-stores.ts";
-import { finishRoot, tickTask } from "./board-writes.ts";
+import { showOutcome, toldElsewhere } from "./board-changes.ts";
+import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
+import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
+import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
+import { finishRoot, showRoot, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
@@ -65,6 +66,17 @@ export function TodoBoardPage() {
     keptRef.current = next;
     setKept(next);
   }, []);
+  /** Việc gốc đang có câu lỗi cạnh nút "Xong việc gốc". */
+  const [footerErrors, setFooterErrors] = useState<ReadonlySet<number>>(new Set());
+  const onFinishError = useCallback((taskId: number, shown: boolean): void => {
+    setFooterErrors((current) => {
+      const next = new Set(current);
+      if (shown) next.add(taskId);
+      else next.delete(taskId);
+      return next;
+    });
+  }, []);
+  const { notice } = useSyncExternalStore(dockStore.subscribe, dockStore.snapshot);
   /** Sticky có trong lưới ở lần vẽ trước. */
   const shownRef = useRef<ReadonlySet<number>>(new Set());
   /** Đang chờ sticky con `stickyId` hiện lại sau "Hiện lại" việc `taskId`. */
@@ -73,12 +85,6 @@ export function TodoBoardPage() {
   const focusAdd = useRef(false);
 
   useRestoredFocus(value.state === "ok" ? value.data : null);
-
-  useEffect(() => {
-    if (returnTo === null) return;
-    setReturnTo(null);
-    focusRowActions(returnTo);
-  }, [returnTo]);
 
   const stickies = value.state === "ok" ? value.data.stickies : null;
   const onStickyEditing = useStickyEditWatch(stickies);
@@ -109,6 +115,20 @@ export function TodoBoardPage() {
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
   const order = visible.map((s) => s.id);
   useBoardNotices(stickies === null ? null : tree, order, ticks.errors);
+  const told = toldElsewhere(notice, ticks.errors, footerErrors);
+  /** Lần tick lỗi còn phải nói ngay tại việc (ở sticky, ở dải). */
+  const tickErrors = new Map([...ticks.errors].filter(([, e]) => !told.has(e.taskId)));
+  useEffect(() => {
+    if (returnTo === null) return;
+    setReturnTo(null);
+    focusRowActions(nearestShownOrigin(returnTo, tree, order));
+  }, [returnTo]);
+  // Sticky ẩn thì hàng nút đang mở trong nó đóng theo, hiện lại không còn mở sẵn.
+  const menuSticky = menuStickyId(openMenu);
+  const menuHidden = menuSticky !== null && !order.includes(menuSticky) && tree.stickies.some((s) => s.id === menuSticky);
+  useLayoutEffect(() => {
+    if (menuHidden) setOpenMenu(null);
+  }, [menuHidden]);
   useLayoutEffect(() => {
     shownRef.current = new Set(order);
   });
@@ -121,29 +141,27 @@ export function TodoBoardPage() {
     if (from === null || ticks.intents.has(from.taskId) || hideLock.locked()) return;
     finishRoot({ taskId: from.taskId, stickyId: from.stickyId, title: sticky.name }, openOf(progressOf(sticky)));
   };
-  /** "Hiện lại" (158): bỏ tick việc gốc; sticky con hiện khi server đã lưu, lúc đó con trỏ vào ô ghi nhanh của nó. */
+  /** "Hiện lại" (158): sticky con hiện khi server đã lưu, lúc đó con trỏ vào ô ghi nhanh của nó. */
   const show = ({ taskId, stickyId, title }: HiddenRoot): void => {
     if (hideLock.locked() || ticks.intents.has(taskId)) return;
-    dockStore.clearError();
-    tickQueue.forget(taskId);
     const child = tree.childOf.get(taskId);
     if (child !== undefined) setShowing({ taskId, stickyId: child.id });
-    tickTask({ taskId, stickyId, title }, false, 0);
+    showRoot({ taskId, stickyId, title });
   };
   useEffect(() => {
     if (showing === null) return;
-    if (order.includes(showing.stickyId)) {
-      setShowing(null);
-      // Đã sang chỗ khác trong lúc chờ thì không kéo con trỏ.
-      if (focusStayed(document.querySelector('[data-testid="todo-dock"]'))) setFocusSticky(showing.stickyId);
-    } else if (!ticks.intents.has(showing.taskId) && [...ticks.errors.values()].some((e) => e.taskId === showing.taskId)) setShowing(null);
+    const outcome = showOutcome(showing, { visible: order, intents: ticks.intents, errors: ticks.errors, childOf: tree.childOf });
+    if (outcome === "wait") return;
+    setShowing(null);
+    // Đã sang chỗ khác trong lúc chờ thì không kéo con trỏ.
+    if (outcome === "shown" && focusStayed(document.querySelector('[data-testid="todo-dock"]'))) setFocusSticky(showing.stickyId);
   });
   const topics = topicsOf(stickies ?? []);
   const full = topics.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
   const tick = (taskId: number, stickyId: number, title: string, done: boolean): void => {
     const child = tree.childOf.get(taskId);
-    tickTask({ taskId, stickyId, title }, done, openOf(child === undefined ? null : progressOf(child)));
+    tickTask({ taskId, stickyId, title }, done, openOf(child === undefined ? null : progressOf(child)), child !== undefined);
   };
   const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
 
@@ -207,7 +225,7 @@ export function TodoBoardPage() {
               openMenu={openMenu}
               onMenu={setOpenMenu}
               busy={placing !== null}
-              tickErrors={ticks.errors}
+              tickErrors={tickErrors}
               onToggle={tick}
             />
           )}
@@ -226,13 +244,14 @@ export function TodoBoardPage() {
                 onReturnToRoot={setReturnTo}
                 root={rootOf(sticky)}
                 onFinishRoot={() => finish(sticky)}
+                onFinishError={onFinishError}
                 order={order}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
                 view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
                 today={today}
                 arranging={placing !== null}
-                tickError={ticks.errors.get(sticky.id)?.title ?? null}
+                tickError={tickErrors.get(sticky.id)?.title ?? null}
                 onStickyEditing={onStickyEditing}
                 focusQuickAdd={focusSticky === sticky.id}
                 onQuickAddFocused={() => setFocusSticky(null)}

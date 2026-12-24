@@ -144,4 +144,29 @@ describe("dock store (146)", () => {
     expect(dock.snapshot()).toMatchObject({ notice: { text: "tự mở lại" }, undo: [] });
     expect(dock.snapshot().afterUndo).not.toBeNull();
   });
+
+  it("158: câu vừa ẩn không thay câu lỗi đang hiện", () => {
+    const dock = createDockStore();
+    const root = { taskId: 3, stickyId: 1, title: "P" };
+    dock.report("lỗi");
+    dock.hidden(root, "đã ẩn");
+    expect(dock.snapshot()).toMatchObject({ boardError: "lỗi", notice: null });
+    dock.report(null);
+    dock.deleted({ kind: "task", id: 1, title: "A" });
+    dock.undoFailed("chưa hoàn tác được");
+    dock.hidden(root, "đã ẩn");
+    expect(dock.snapshot()).toMatchObject({ undoError: "chưa hoàn tác được", notice: null });
+    dock.clearErrors();
+    expect(dock.snapshot()).toMatchObject({ boardError: null, undoError: null });
+    dock.hidden(root, "đã ẩn");
+    expect(dock.snapshot().notice).toMatchObject({ kind: "child", text: "đã ẩn", root });
+  });
+
+  it("158: câu tự mở lại bị lỗi chặn thì không tính là đã báo", () => {
+    const dock = createDockStore();
+    dock.report("lỗi");
+    const seen = dock.reopens();
+    dock.reopened("tự mở lại", "A");
+    expect(dock.reopens()).toBe(seen);
+  });
 });

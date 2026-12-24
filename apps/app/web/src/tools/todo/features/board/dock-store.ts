@@ -59,7 +59,7 @@ export function createDockStore() {
   let epoch = 0;
   let seq = 0;
   const noticeOf = (message: DockMessage): DockNotice => ({ ...message, seq: ++seq });
-  /** Tăng mỗi lần có việc gốc tự mở lại: lệnh đang chạy thấy khác thì không đè câu đó bằng "Đã chuyển…", "Đã lấy lại…". */
+  /** Tăng mỗi lần câu việc gốc tự mở lại được hiện: lệnh đang chạy thấy khác thì không đè câu đó bằng "Đã chuyển…", "Đã lấy lại…". */
   let reopens = 0;
   /** Thứ tab này đã gửi lệnh xoá (đang gửi hoặc đã xong), khoá `kind:id` → mọi việc, sticky đi cùng (cả nhánh, 157). */
   const removed = new Map<string, ReadonlySet<string>>();
@@ -73,19 +73,33 @@ export function createDockStore() {
     clearError: (): void => {
       if (store.get().boardError !== null) patch({ boardError: null });
     },
+    /** Bắt đầu một lệnh đóng, chuyển, hoàn tác (158): bỏ mọi câu lỗi cũ, để câu của lần này hiện được. */
+    clearErrors: (): void => {
+      const { boardError, undoError } = store.get();
+      if (boardError !== null || undoError !== null) patch({ boardError: null, undoError: null });
+    },
     /** Câu báo thường: vừa chuyển việc (146), hay việc chưa tick được (157). */
     inform: (text: string): void => patch({ notice: noticeOf({ kind: "moved", text }), boardError: null, undoError: null, afterUndo: null }),
     /** Sticky con đang ẩn (158): câu kèm "Hiện lại". */
     child: (root: HiddenRoot, text: string): void => patch({ notice: noticeOf({ kind: "child", text, root }), boardError: null, undoError: null }),
+    /**
+     * Sticky con vừa ẩn (158). Có thể do tab khác hay do đọc lại bảng, nên không xoá câu lỗi đang hiện; lệnh của người dùng ở tab này đã tự bỏ
+     * lỗi cũ lúc bắt đầu.
+     */
+    hidden(root: HiddenRoot, text: string): void {
+      const { boardError, undoError } = store.get();
+      if (boardError === null && undoError === null) patch({ notice: noticeOf({ kind: "child", text, root }) });
+    },
     /** Câu "Hiện lại" không còn đúng (việc gốc đã mở lại hay rời bảng). */
     dropChild: (): void => {
       if (store.get().notice?.kind === "child") patch({ notice: null });
     },
     /** Việc gốc tự mở lại (158): thay câu báo thường, không thay câu lỗi. */
     reopened(text: string, full: string): void {
-      reopens++;
       const { boardError, undoError } = store.get();
-      if (boardError === null && undoError === null) patch({ notice: noticeOf({ kind: "moved", text, full }) });
+      if (boardError !== null || undoError !== null) return;
+      reopens++;
+      patch({ notice: noticeOf({ kind: "moved", text, full }) });
     },
     reopens: (): number => reopens,
     closeNotice: (): void => patch({ notice: null, afterUndo: null }),

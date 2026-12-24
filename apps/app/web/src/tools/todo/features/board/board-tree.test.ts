@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
 import { leastUsedColor, stickyNamed, withoutSticky, withoutTask } from "./board-logic.ts";
-import { boardTree, branchOfSticky, branchOfTask, closedStickies, heldStickies, holdingBelow, newlyHidden, progressOf, topicsOf, visibleStickies } from "./board-tree.ts";
+import { boardTree, branchOfSticky, branchOfTask, closedStickies, heldStickies, holdingBelow, nearestShownOrigin, newlyHidden, progressOf, topicsOf, visibleStickies } from "./board-tree.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const task = (id: number, stickyId: number, doneAt: string | null = null): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
@@ -114,5 +114,18 @@ describe("sticky vừa ẩn (158 AC-9)", () => {
     expect(newlyHidden([1, 2, 3], [1, 3], tree)).toEqual([2]);
     expect(newlyHidden([1, 2, 4], [1, 2], tree)).toEqual([]);
     expect(newlyHidden([], [1], tree)).toEqual([]);
+  });
+});
+
+describe("việc gốc gần nhất còn hiện (158 AC-2)", () => {
+  const tree = boardTree(board);
+  const from = tree.childOf.get(3)!.from!;
+
+  it("sticky chứa việc gốc còn hiện thì là nó", () => {
+    expect(nearestShownOrigin(from, tree, [1, 2, 3])).toEqual(from);
+  });
+
+  it("nhiều tầng ẩn cùng lúc thì leo tới dòng còn thấy", () => {
+    expect(nearestShownOrigin(from, tree, [1, 2])).toEqual(tree.childOf.get(1)!.from);
   });
 });

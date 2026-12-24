@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
-import { closedHolder, reopenedRoots, staleTickErrors, topmostHidden } from "./board-changes.ts";
+import { childFailed, closedHolder, reopenedRoots, showOutcome, staleTickErrors, toldElsewhere, topmostHidden } from "./board-changes.ts";
 import { boardTree, doneTaskIds } from "./board-tree.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
@@ -74,5 +74,43 @@ describe("hoàn tác vào chỗ đang ẩn (158 AC-10)", () => {
     expect(closedHolder(tree(false, false, true), { kind: "task", id: 3 })).toBeNull();
     expect(closedHolder(tree(true, true, true), { kind: "task", id: 1 })).toBeNull();
     expect(closedHolder(tree(true, true, true), { kind: "sticky", id: 9 })).toBeNull();
+  });
+});
+
+const childNotice = { kind: "child", text: "đã ẩn", root: { taskId: 1, stickyId: 1, title: "A" } } as const;
+const errorsOf = (...ids: number[]) => new Map(ids.map((taskId) => [taskId, { taskId, title: "x", done: true }]));
+
+describe("câu lỗi đã nói ở khay hay cạnh nút thì không lặp ở sticky (158 AC-9)", () => {
+  it("câu Hiện lại đang ghi lỗi: đúng khi việc gốc của nó có lần tick lỗi", () => {
+    expect(childFailed(childNotice, errorsOf(1))).toBe(true);
+    expect(childFailed(childNotice, errorsOf(2))).toBe(false);
+    expect(childFailed({ kind: "moved", text: "x" }, errorsOf(1))).toBe(false);
+    expect(childFailed(null, errorsOf(1))).toBe(false);
+  });
+
+  it("gồm việc của khay đang ghi lỗi và việc có lỗi cạnh nút; khay đóng, nút mất thì không còn", () => {
+    expect(toldElsewhere(childNotice, errorsOf(1, 3), new Set([3]))).toEqual(new Set([1, 3]));
+    expect(toldElsewhere(null, errorsOf(1, 3), new Set())).toEqual(new Set());
+    expect(toldElsewhere(childNotice, errorsOf(3), new Set())).toEqual(new Set());
+  });
+});
+
+describe("chờ sticky con hiện lại sau Hiện lại (158 AC-4)", () => {
+  const showing = { taskId: 1, stickyId: 3 };
+  const at = (over: Partial<Parameters<typeof showOutcome>[1]>) =>
+    showOutcome(showing, { visible: [1], intents: new Map([[1, false]]), errors: new Map(), childOf: new Map([[1, null]]), ...over });
+
+  it("đang gửi, hay gửi xong mà bảng chưa đọc lại: chờ; thấy sticky: xong", () => {
+    expect(at({})).toBe("wait");
+    expect(at({ intents: new Map() })).toBe("wait");
+    expect(at({ visible: [1, 3], intents: new Map() })).toBe("shown");
+  });
+
+  it("lỗi, việc không còn (404), hay bị tick lại thì thôi chờ", () => {
+    expect(at({ intents: new Map(), errors: errorsOf(1) })).toBe("drop");
+    expect(at({ childOf: new Map() })).toBe("drop");
+    expect(at({ intents: new Map([[1, true]]) })).toBe("drop");
+    // Đang gửi lại sau lần lỗi: còn chờ.
+    expect(at({ errors: errorsOf(1) })).toBe("wait");
   });
 });

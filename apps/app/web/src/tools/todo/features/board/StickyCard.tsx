@@ -30,6 +30,8 @@ interface StickyCardProps {
   /** Việc gốc của sticky con (158); `null` = sticky chủ đề. `done` theo server, `ticking`, `failed` là của lần tick việc gốc. */
   readonly root: { readonly done: boolean; readonly ticking: boolean; readonly failed: boolean } | null;
   readonly onFinishRoot: () => void;
+  /** Câu lỗi cạnh nút của việc gốc `taskId` hiện hay mất. */
+  readonly onFinishError: (taskId: number, shown: boolean) => void;
   /** Việc gốc đã xong, không còn việc chưa xong (158): thẻ chỉ còn hiện vì đang được giữ. */
   readonly closed: boolean;
   /** Còn lần tick đang gửi trong sticky này. */
@@ -65,7 +67,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -115,6 +117,10 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
             busy: root.ticking,
             failed: root.failed,
             onFinish: onFinishRoot,
+            onErrorShown: () => {
+              onFinishError(from.taskId, true);
+              return () => onFinishError(from.taskId, false);
+            },
             // Cả thẻ bị gỡ (đã ẩn) thì ô ghi nhanh không còn trong trang: effect bên dưới lo đưa focus đi.
             onFocusLost: () =>
               queueMicrotask(() => {

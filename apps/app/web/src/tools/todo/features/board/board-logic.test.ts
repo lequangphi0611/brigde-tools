@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky, targetLabel, canFinish, cutName } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky, targetLabel, canFinish, cutName, menuKeys, menuStickyId } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -336,5 +336,14 @@ describe("phần Đã xong luôn kèm việc gốc khi mở, nút Xong việc g�
   it("tên dài hơn mức thì cắt kèm …", () => {
     expect(cutName("x".repeat(61), 60)).toBe(`${"x".repeat(60)}…`);
     expect(cutName("x".repeat(60), 60)).toBe("x".repeat(60));
+  });
+});
+
+describe("hàng nút đang mở thuộc sticky nào (158)", () => {
+  it("hàng nút của sticky và của dòng; dải Hôm nay và không mở gì thì không thuộc sticky nào", () => {
+    expect(menuStickyId(menuKeys.sticky(7))).toBe(7);
+    expect(menuStickyId(menuKeys.task(7, "a:b"))).toBe(7);
+    expect(menuStickyId(menuKeys.today("2026-12-07", 7))).toBeNull();
+    expect(menuStickyId(null)).toBeNull();
   });
 });

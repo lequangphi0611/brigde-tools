@@ -1,6 +1,6 @@
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
 import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type WriteResult } from "./api.ts";
-import { closedHolder } from "./board-changes.ts";
+import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
@@ -20,17 +20,27 @@ function session(): () => boolean {
   return () => dockStore.epoch() !== epoch;
 }
 
-/** Tick. Còn việc con chưa xong (theo trạng thái server đã xác nhận) thì không gửi gì, chỉ nói còn mấy việc (157). */
-export function tickTask(target: TickTarget, done: boolean, openChildren: number): void {
-  if (done && openChildren > 0) dockStore.inform(todoCopy.tickLocked(target.title, openChildren));
-  else tickQueue.set(target, done);
+/**
+ * Bắt đầu một lệnh đóng, chuyển, hoàn tác (158): bỏ câu lỗi cũ, kể cả câu "Hiện lại" đang ghi lỗi, để lần này thành công thì khay nói được
+ * và không còn ghi lỗi cũ.
+ */
+function clearOldErrors(): void {
+  dockStore.clearErrors();
+  if (childFailed(dockStore.snapshot().notice, tickQueue.snapshot().errors)) dockStore.dropChild();
 }
 
-/** "Xong việc gốc" (158): cùng lệnh với ô tick, nhưng bấm lại thì bỏ câu lỗi cũ trước, như các lệnh khác. */
+/** Tick. Còn việc con chưa xong (theo trạng thái server đã xác nhận) thì không gửi gì, chỉ nói còn mấy việc (157). */
+export function tickTask(target: TickTarget, done: boolean, openChildren: number, closes = false): void {
+  if (done && openChildren > 0) return dockStore.inform(todoCopy.tickLocked(target.title, openChildren));
+  // `closes`: việc gốc, tick xong thì sticky con ẩn (158).
+  if (done && closes) clearOldErrors();
+  tickQueue.set(target, done);
+}
+
+/** "Xong việc gốc" (158): cùng lệnh với ô tick, nhưng bấm lại thì bỏ câu lỗi cũ của chính việc này trước. */
 export function finishRoot(target: TickTarget, openChildren: number): void {
   tickQueue.forget(target.taskId);
-  dockStore.clearError();
-  tickTask(target, true, openChildren);
+  tickTask(target, true, openChildren, true);
 }
 
 /** Bấm tiến độ lúc sticky con đang ẩn (158): nói vì sao, kèm "Hiện lại". Không đổi gì trên bảng. */
@@ -209,6 +219,7 @@ export async function undoDelete(): Promise<void> {
   if (item === undefined || undoing === epoch) return;
   undoing = epoch;
   try {
+    clearOldErrors();
     const changed = session();
     const reopens = dockStore.reopens();
     const res = await (item.kind === "task" ? putTaskDeleted(item.id, false) : putStickyDeleted(item.id, false));
@@ -312,6 +323,7 @@ export async function reorderTask(command: TaskPlacement, announcement: string):
 export async function moveTask(command: { readonly taskId: number; readonly stickyId: number; readonly title: string; readonly stickyName: string }): Promise<boolean> {
   const { taskId, stickyId, title, stickyName } = command;
   const changed = session();
+  if (arrangeStore.get().pending === null) clearOldErrors();
   const reopens = dockStore.reopens();
   const outcome = await placeTask({ taskId, stickyId, beforeId: null, move: true }, "", {
     failed: todoCopy.moveFailed(title),
@@ -412,4 +424,11 @@ export async function openChild(taskId: number, title: string): Promise<number |
   arrangeStore.set(IDLE_ARRANGE);
   reloadBoard();
   return outcome;
+}
+
+/** "Hiện lại" (158): bỏ tick việc gốc, sau khi bỏ câu lỗi cũ. */
+export function showRoot(target: TickTarget): void {
+  tickQueue.forget(target.taskId);
+  clearOldErrors();
+  tickTask(target, false, 0);
 }

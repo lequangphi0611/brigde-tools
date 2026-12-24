@@ -157,3 +157,15 @@ export function newlyHidden(before: readonly number[], visible: readonly number[
   const kept = new Set(tree.stickies.map((s) => s.id));
   return before.filter((id) => !shown.has(id) && kept.has(id));
 }
+
+/** Việc gốc gần nhất còn thấy, tính từ `from` lên: nhiều tầng ẩn cùng lúc thì sticky chứa `from` cũng không còn (158). */
+export function nearestShownOrigin(from: StickyOrigin, tree: Pick<BoardTree, "stickies">, visible: readonly number[]): StickyOrigin {
+  const byId = new Map(tree.stickies.map((s) => [s.id, s]));
+  let origin = from;
+  while (!visible.includes(origin.stickyId)) {
+    const above = byId.get(origin.stickyId)?.from;
+    if (above === undefined || above === null) break;
+    origin = above;
+  }
+  return origin;
+}

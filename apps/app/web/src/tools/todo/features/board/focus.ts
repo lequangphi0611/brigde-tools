@@ -27,3 +27,13 @@ export function goToSticky(stickyId: number): void {
   sticky?.querySelector<HTMLElement>('[data-testid="todo-quick-add"]')?.focus();
   sticky?.scrollIntoView({ block: "nearest" });
 }
+
+/**
+ * Chỗ focus của thứ vừa lấy lại: nút `selector` trong thẻ sticky, không thấy (đang gập) thì ô ghi nhanh. Không có thẻ vì nằm ở chỗ ẩn (158)
+ * thì nút "Hiện lại" của khay.
+ */
+export function restoredElement(page: ParentNode, stickyId: number, selector: string): HTMLElement | null {
+  const sticky = page.querySelector(`[data-sticky-id="${stickyId}"]`);
+  if (sticky === null) return page.querySelector<HTMLElement>('[data-testid="todo-child-show"]');
+  return sticky.querySelector<HTMLElement>(selector) ?? sticky.querySelector<HTMLElement>('[data-testid="todo-quick-add"]');
+}

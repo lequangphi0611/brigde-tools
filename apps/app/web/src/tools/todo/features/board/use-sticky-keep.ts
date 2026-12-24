@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent, type RefObject } from "react";
+import { pointerGate } from "./pointer-gate.ts";
 import { latchOf, releases } from "./sticky-latch.ts";
 
 export interface StickyKeep {
@@ -19,11 +20,13 @@ export function useStickyKeep(section: RefObject<HTMLElement>, { stickyId, close
   const latched = useRef(false);
   const holding = useRef(holds);
 
-  const release = useCallback((): void => {
+  const releaseNow = useCallback((): void => {
     if (!releases(latched.current, holding.current, section.current?.contains(document.activeElement) === true)) return;
     latched.current = false;
     onKeep(stickyId, false);
   }, [section, stickyId, onKeep]);
+  /** Đang giữa một cú bấm thì chờ bấm xong: nhả ngay là lưới dồn chỗ và cú bấm trượt. */
+  const release = useCallback((): void => pointerGate().after(releaseNow), [releaseNow]);
 
   useLayoutEffect(() => {
     holding.current = holds;

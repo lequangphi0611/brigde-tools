@@ -59,6 +59,9 @@ Không có lệnh riêng.
 - Ẩn là gỡ thẻ khỏi trang: chữ đang gõ nằm ở state của thẻ. Thêm một chỗ gõ mới trong sticky thì phải tính vào `writing` ở `StickyCard`, không thì sticky ẩn và mất chữ.
 - Thẻ sticky báo "đang giữ" ở mọi lần vẽ: trang chỉ được `setState` khi tập thật sự đổi (`onKeep`), nếu không React vẽ lại vô hạn khi nhiều tầng cùng nhả.
 - Điều kiện ẩn đọc trạng thái xong trong cache, không đọc lần tick đang gửi; theo dõi "tự mở lại" nhớ trạng thái xong của mọi việc, không chỉ việc đang có sticky con (hoàn tác sticky con làm tầng trên mở lại).
+- Câu lỗi ở khay chỉ do người dùng bỏ (đóng, hay bắt đầu lệnh mới): "vừa ẩn" và "tự mở lại" có thể đến từ tab khác nên không thay câu lỗi (kể cả "Hiện lại" đang ghi lỗi). Vì vậy lệnh đóng (nút, ô tick việc gốc), "Hiện lại", "Chuyển sang…", "Hoàn tác" phải tự bỏ lỗi cũ lúc bắt đầu (`clearOldErrors`, `board-writes.ts`), không thì thành công mà khay im.
+- Lần tick lỗi đã nói ở khay hay cạnh nút "Xong việc gốc" thì sticky và dải Hôm nay không nói thêm (`toldElsewhere`); chỗ đó mất thì câu ở việc hiện lại, lỗi không bị nuốt.
+- Thẻ nhả lúc focus rời phải chờ xong cú bấm đang dở (`pointer-gate.ts`): `blur` xảy ra ở `mousedown`, ẩn ngay thì lưới dồn chỗ và cú bấm trượt.
 - Lệnh đang chạy không được đè câu "tự mở lại" bằng "Đã chuyển…", "Đã lấy lại…" (`dockStore.reopens`); nhịp khoá "Hoàn tác" nằm ở `afterUndo`, không ở câu đang hiện.
 
 ## Tìm spec của tool

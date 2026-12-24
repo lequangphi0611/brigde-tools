@@ -254,6 +254,12 @@ export const menuKeys = {
   today: (day: string, taskId: number): string => `today:${day}:${taskId}`,
 };
 
+/** Sticky chứa hàng nút đang mở; `null` = không mở, hoặc là hàng nút của dải Hôm nay. */
+export function menuStickyId(key: string | null): number | null {
+  const [kind, id] = key?.split(":") ?? [];
+  return kind === "sticky" || kind === "task" ? Number(id) : null;
+}
+
 export interface TaskRowView {
   readonly clientKey: string;
   readonly title: string;

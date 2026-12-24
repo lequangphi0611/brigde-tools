@@ -1,5 +1,6 @@
 import { closedStickies, doneTaskIds, type BoardTree, type ShownSticky } from "./board-tree.ts";
-import type { TickError } from "./tick-sender.ts";
+import type { DockMessage } from "./dock-store.ts";
+import type { TickError, TickState } from "./tick-sender.ts";
 
 /** Đọc ra từ hai lần bảng đổi (158). Thuần. */
 
@@ -40,4 +41,39 @@ export function staleTickErrors(errors: Iterable<TickError>, tree: BoardTree): n
 export function closedHolder(tree: Pick<BoardTree, "stickies">, item: { readonly kind: "task" | "sticky"; readonly id: number }): ShownSticky | null {
   const holder = tree.stickies.find((s) => (item.kind === "sticky" ? s.id === item.id : s.tasks.some((t) => t.id === item.id)));
   return holder !== undefined && closedStickies(tree).has(holder.id) ? holder : null;
+}
+
+const hasError = (errors: TickState["errors"], taskId: number): boolean => [...errors.values()].some((e) => e.taskId === taskId);
+
+/** Câu kèm "Hiện lại" đang ghi lỗi: lần tick việc gốc của nó không thành. */
+export const childFailed = (notice: DockMessage | null, errors: TickState["errors"]): boolean => notice?.kind === "child" && hasError(errors, notice.root.taskId);
+
+/**
+ * Việc mà lần tick lỗi đã được nói ở khay hay cạnh nút "Xong việc gốc" (`footer`): sticky và dải Hôm nay không nói thêm "Hãy tick lại", trái
+ * với "Hãy thử lại" ở đó.
+ */
+export function toldElsewhere(notice: DockMessage | null, errors: TickState["errors"], footer: ReadonlySet<number>): ReadonlySet<number> {
+  const told = new Set(footer);
+  if (notice?.kind === "child" && childFailed(notice, errors)) told.add(notice.root.taskId);
+  return told;
+}
+
+/**
+ * Đang chờ sticky con hiện lại sau "Hiện lại": `shown` = đã thấy, đưa con trỏ tới; `drop` = lần này không thành (lỗi, việc không còn, bị tick
+ * lại), thôi chờ để sau này không kéo con trỏ.
+ */
+export function showOutcome(
+  showing: { readonly taskId: number; readonly stickyId: number },
+  state: {
+    readonly visible: readonly number[];
+    readonly intents: TickState["intents"];
+    readonly errors: TickState["errors"];
+    readonly childOf: ReadonlyMap<number, unknown>;
+  },
+): "shown" | "drop" | "wait" {
+  const { taskId, stickyId } = showing;
+  if (state.visible.includes(stickyId)) return "shown";
+  const intent = state.intents.get(taskId);
+  if (intent === true || !state.childOf.has(taskId)) return "drop";
+  return intent === undefined && hasError(state.errors, taskId) ? "drop" : "wait";
 }
