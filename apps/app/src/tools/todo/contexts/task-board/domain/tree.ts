@@ -36,3 +36,28 @@ export function onBoardTree<S extends StickyNode, T extends TaskNode>(stickies: 
   }
   return { stickies: stickies.filter((s) => liveStickies.has(s)), tasks: tasks.filter((t) => liveTasks.has(t)) };
 }
+
+/**
+ * Đường từ sticky `stickyId` lên sticky chủ đề: `stickies` gồm nó và các sticky phía trên, `tasks` là các việc gốc (gần trước). Đi theo
+ * liên kết, không lọc hàng đã xoá. Thiếu mắt xích → `null`; gặp lại chỗ đã qua (dữ liệu hỏng) → ném.
+ */
+export function lineageOf<S extends StickyNode, T extends TaskNode>(stickyId: number, findSticky: (id: number) => S | null, findTask: (id: number) => T | null): { stickies: S[]; tasks: T[] } | null {
+  const path: { stickies: S[]; tasks: T[] } = { stickies: [], tasks: [] };
+  const seen = new Set<number>();
+  for (let id = stickyId; ; ) {
+    if (seen.has(id)) throw new Error("cây việc có vòng");
+    seen.add(id);
+    const sticky = findSticky(id);
+    if (!sticky) return null;
+    path.stickies.push(sticky);
+    if (sticky.parent === null) return path;
+    const task = findTask(sticky.parent.id);
+    if (!task) return null;
+    path.tasks.push(task);
+    id = task.stickyId;
+  }
+}
+
+/** Đường đi ngược không qua hàng đã xoá nào, tức sticky đầu đường còn trên bảng. */
+export const pathOnBoard = (path: { readonly stickies: readonly StickyNode[]; readonly tasks: readonly TaskNode[] }): boolean =>
+  path.stickies.every((s) => s.deletedAt === null) && path.tasks.every((t) => t.deletedAt === null);

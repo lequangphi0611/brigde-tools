@@ -1,6 +1,7 @@
 import { byPosition } from "../../domain/position.ts";
-import type { Sticky, TopicSticky } from "../../domain/sticky.ts";
+import type { ChildSticky, Sticky, TopicSticky } from "../../domain/sticky.ts";
 import type { TodoTask } from "../../domain/todo-task.ts";
+import { lineageOf, onBoardTree, pathOnBoard } from "../../domain/tree.ts";
 import type { TaskBoardRepository } from "../task-board-repository.port.ts";
 
 /** Repository trong bộ nhớ cho unit test use case. */
@@ -13,10 +14,28 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
   deletedWrites = 0;
 
   listStickies(userId: number): Sticky[] {
-    return this.stickies.filter((s) => s.userId === userId && s.deletedAt === null).sort(byPosition).map(stickyOf);
+    return this.board(userId).stickies;
   }
   findSticky(userId: number, stickyId: number): Sticky | null {
-    return this.listStickies(userId).find((s) => s.id === stickyId) ?? null;
+    const path = this.pathOf(userId, stickyId);
+    return path && pathOnBoard(path) ? path.stickies[0]! : null;
+  }
+  listTopicStickies(userId: number): TopicSticky[] {
+    return this.stickies.filter((s) => s.userId === userId && s.deletedAt === null && s.parent === null).sort(byPosition).map(stickyOf) as TopicSticky[];
+  }
+  childStickyOf(userId: number, taskId: number): ChildSticky | null {
+    const found = this.stickies.find((s) => s.userId === userId && s.parent?.id === taskId && s.deletedAt === null);
+    return found ? (stickyOf(found) as ChildSticky) : null;
+  }
+  createChildSticky(userId: number, taskId: number, createdAt: string): ChildSticky {
+    if (!this.findTask(userId, taskId) || this.childStickyOf(userId, taskId)) throw new Error("createChildSticky: không mở được");
+    const id = this.stickies.length + 1;
+    const row = { id, userId, clientKey: `child-${id}`, parent: { kind: "task" as const, id: taskId }, name: null, color: null, createdAt, position: this.lastPosition(userId), deletedAt: null };
+    this.stickies.push(row);
+    return stickyOf(row) as ChildSticky;
+  }
+  listAncestorTasks(userId: number, stickyId: number): TodoTask[] {
+    return this.pathOf(userId, stickyId)?.tasks ?? [];
   }
   findStickyIncludingDeleted(userId: number, stickyId: number): Sticky | null {
     const found = this.stickies.find((s) => s.userId === userId && s.id === stickyId);
@@ -27,13 +46,12 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     return found ? stickyOf(found) : null;
   }
   createSticky(userId: number, sticky: Parameters<TaskBoardRepository["createSticky"]>[1]): TopicSticky {
-    const position = Math.max(0, ...this.stickies.filter((s) => s.userId === userId).map((s) => s.position)) + 1;
-    const row = { ...sticky, parent: null, userId, id: this.stickies.length + 1, position, deletedAt: null };
+    const row = { ...sticky, parent: null, userId, id: this.stickies.length + 1, position: this.lastPosition(userId), deletedAt: null };
     this.stickies.push(row);
     return stickyOf(row) as TopicSticky;
   }
   updateSticky(userId: number, stickyId: number, sticky: Parameters<TaskBoardRepository["updateSticky"]>[2]): void {
-    if (this.findSticky(userId, stickyId)) this.patchSticky(stickyId, sticky);
+    if (this.findSticky(userId, stickyId)?.parent === null) this.patchSticky(stickyId, sticky);
   }
   setStickyDeletedAt(userId: number, stickyId: number, deletedAt: string | null): void {
     if (!this.findStickyIncludingDeleted(userId, stickyId)) return;
@@ -41,16 +59,17 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     this.patchSticky(stickyId, { deletedAt });
   }
   listTasks(userId: number): TodoTask[] {
+    return this.board(userId).tasks;
+  }
+  listTasksOfSticky(userId: number, stickyId: number): TodoTask[] {
     return this.tasks
-      .filter((t) => t.userId === userId && t.deletedAt === null && this.findSticky(userId, t.stickyId) !== null)
+      .filter((t) => t.userId === userId && t.stickyId === stickyId && t.deletedAt === null)
       .sort(byPosition)
       .map(taskOf);
   }
-  listTasksOfSticky(userId: number, stickyId: number): TodoTask[] {
-    return this.listTasks(userId).filter((t) => t.stickyId === stickyId);
-  }
   findTask(userId: number, taskId: number): TodoTask | null {
-    return this.listTasks(userId).find((t) => t.id === taskId) ?? null;
+    const task = this.findTaskIncludingDeleted(userId, taskId);
+    return task && task.deletedAt === null && this.findSticky(userId, task.stickyId) ? task : null;
   }
   findTaskIncludingDeleted(userId: number, taskId: number): TodoTask | null {
     const found = this.tasks.find((t) => t.userId === userId && t.id === taskId);
@@ -91,6 +110,17 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     const scope = this.stickies.filter((s) => s.userId === userId);
     const position = this.makeRoom(scope, beforeId);
     if (position !== null) this.patchSticky(stickyId, { position });
+  }
+
+  private board(userId: number): { stickies: Sticky[]; tasks: TodoTask[] } {
+    const stickies = this.stickies.filter((s) => s.userId === userId).sort(byPosition).map(stickyOf);
+    return onBoardTree(stickies, this.tasks.filter((t) => t.userId === userId).sort(byPosition).map(taskOf));
+  }
+  private pathOf(userId: number, stickyId: number) {
+    return lineageOf(stickyId, (id) => this.findStickyIncludingDeleted(userId, id), (id) => this.findTaskIncludingDeleted(userId, id));
+  }
+  private lastPosition(userId: number): number {
+    return Math.max(0, ...this.stickies.filter((s) => s.userId === userId).map((s) => s.position)) + 1;
   }
 
   /** Chỗ trống trước `beforeId` (dời mọi hàng từ đó, kể cả đã xoá), hoặc sau mọi hàng. */

@@ -1510,3 +1510,31 @@ describe("147 migration 0045 todo-today", () => {
     db.close();
   });
 });
+
+describe("157 migration 0046 todo-child-sticky", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("AC-17: DB ở 0045 có sticky, việc, mục Hôm nay: hàng cũ không đổi, mọi sticky cũ là chủ đề; một sticky con chưa xoá mỗi việc", () => {
+    expect(all.find((m) => m.number === 46)?.name).toBe("0046-todo-child-sticky");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(45));
+    db.raw.exec("INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position) VALUES (1, 'Một', 2, 'a', 't0', 1), (2, 'Của An', 3, 'a', 't0', 1)");
+    db.raw.exec("INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at, position) VALUES (1, 1, 'A', 'k1', 't1', 1)");
+    db.raw.exec("INSERT INTO todo_today_item (user_id, day, kind, ref_id, position, chosen_at) VALUES (1, '2026-12-01', 'task', '1', 1, 't2')");
+    const rows = (table: string) => db.raw.prepare(`SELECT * FROM ${table} ORDER BY 1, 2, 3, 4`).all() as Array<Record<string, unknown>>;
+    const before = { sticky: rows("todo_sticky"), task: rows("todo_task"), today: rows("todo_today_item") };
+
+    expect(runMigrations(db, upTo(46))).toEqual([46]);
+
+    expect({ sticky: rows("todo_sticky"), task: rows("todo_task"), today: rows("todo_today_item") }).toEqual({ ...before, sticky: before.sticky.map((row) => ({ ...row, parent_task_id: null })) });
+    const child = db.raw.prepare("INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position, parent_task_id, deleted_at) VALUES (?, '', 0, ?, 't3', 2, ?, ?)");
+    child.run(1, "c1", 1, null);
+    expect(() => child.run(1, "c2", 1, null)).toThrow();
+    child.run(1, "c3", 1, "t4");
+    child.run(2, "c4", 1, null);
+    child.run(1, "c5", 2, null);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(todo_sticky)").all()).toEqual([]);
+    db.close();
+  });
+});

@@ -24,7 +24,7 @@ export class SetStickyDeleted {
       const next = deletionDecision(sticky.deletedAt, deleted, now);
       if (!next.changed) return { ok: true };
       if (!deleted && isTopic(sticky)) {
-        const live = repository.listStickies(userId).filter(isTopic);
+        const live = repository.listTopicStickies(userId);
         if (stickyLimitReached(live.length)) return { ok: false, error: "sticky_limit" };
         if (stickyNameTaken(sticky.name, live)) return { ok: false, error: "sticky_name_taken" };
       }

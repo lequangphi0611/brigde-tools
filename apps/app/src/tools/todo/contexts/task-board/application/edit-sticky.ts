@@ -21,7 +21,7 @@ export class EditSticky {
       const sticky = repository.findSticky(userId, stickyId);
       if (!sticky) return { ok: false, error: "sticky_not_found" };
       if (!isTopic(sticky)) return { ok: false, error: "not_topic" };
-      if (stickyNameTaken(name.name, repository.listStickies(userId).filter(isTopic), stickyId)) return { ok: false, error: "sticky_name_taken" };
+      if (stickyNameTaken(name.name, repository.listTopicStickies(userId), stickyId)) return { ok: false, error: "sticky_name_taken" };
       const next = { name: name.name, color: color.color };
       repository.updateSticky(userId, stickyId, next);
       return { ok: true, sticky: boardStickyOf({ ...sticky, ...next }, repository.listTasksOfSticky(userId, stickyId)) };
