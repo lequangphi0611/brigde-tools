@@ -1,6 +1,6 @@
 # 180 — Khôi phục app trên máy mới từ gói chuyển máy
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform
 - Context: CLI vận hành (`apps/app/src/cli/service/`), ngoài process app
 - Cần UI: không
@@ -167,7 +167,7 @@ Tên lạ, trùng, thiếu phần bắt buộc, file `.sealed` thiếu hoặc sa
 ### 3. Các bước của `service restore`
 `setup-mac.sh` kiểm công cụ, bỏ `GH_HOST`, chạy `pnpm install --frozen-lockfile` trong `source/`, rồi `pnpm -s service restore`. Lệnh không có tham số: gói là thư mục cha của mã nguồn đang chạy, không phải gói thì `not_in_package`.
 
-1. Giữ khoá `restore.lock` trong thư mục gói (`busy` nếu có lần chạy khác). Xoá thư mục tạm của lần trước.
+1. Giữ khoá `restore.lock` trong thư mục gói (`busy` nếu có lần chạy khác). Xoá thư mục tạm và cấu hình Claude CLI còn sót của lần trước. Khoá chỉ chặn trong cùng một thư mục gói: hai gói chạy song song thì lần chạy trước báo lỗi, chấp nhận.
 2. `dataDir` có `restore.json` của đúng gói này: đi tiếp từ bước 6. Có dữ liệu khác: `data_exists`. Đã có bản cài: `already_installed`. Chưa đăng nhập màn hình Mac: `no_gui_session`.
 3. Hỏi mật khẩu, tối đa 3 lần. Mở phần `check`: không mở được là sai mật khẩu, mở được mà lệch là gói hỏng.
 4. Mở mọi phần vào `<dataDir>.restoring-<ngẫu nhiên>` (thư mục 0700, file 0600). Kiểm DB, khoá chủ, cấu hình. Viết lại `config.json`, ghi `restore.json`.
@@ -231,3 +231,9 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 1c Hoàn thiện | 2026-12-24 | Spec đầy đủ sau 179, 182: bố cục gói, thiết kế, 6 bước. Thêm AC-7b (đã có bản cài khác), `no_terminal`, `config_invalid`; nói rõ ca không phân biệt được với sai mật khẩu |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ chiến dịch |
 | 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không đổi màn hình nào |
+| 4 Implement | 2026-12-24 | Bước 1: `d1e2fecf`; bước 2: `e9639281`; bước 3: `671092ea`; bước 4, 5: `896381e0`; bước 6: `400a1ebe`. Không dependency mới, không file test Windows nào bị sửa |
+| 5 Verify | 2026-12-24 | Tại chỗ: typecheck, cả bộ unit, e2e lock check xanh. E2e chạy ở CI của PR #50. Chạy thử trên Linux bằng app thật: dữ liệu giả, `launchctl`, `uname`, `gh` giả; dán đúng lệnh một dòng, sai mật khẩu một lần rồi đúng; đăng nhập được bằng tài khoản cũ, key AI cũ còn "set"; chạy lại, `data_exists`, `no_terminal`, Ctrl+C đúng như spec |
+| 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
+| 6 Review | 2026-12-24 | reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và mất dữ liệu): 2 must-fix, 4 should-fix, 2 nit. Sửa ở `648b6760`: `APP_DATA_DIR` có dấu `/` cuối để lại bản rõ, cấu hình Claude CLI còn sót khi bị ngắt giữa `install`, `restore.json` ghi không nguyên tử, `dataDir` là symlink, thiếu nhắc proxy khi chạy lại, biến của phiên phải thắng, lệnh gỡ khi cài bằng `--dir`. Để lại 1 nit (khoá theo thư mục gói), ghi ở Thiết kế. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0074 |
+| 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
+| GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: P3 đến P6, cần gói do 183 tạo |
