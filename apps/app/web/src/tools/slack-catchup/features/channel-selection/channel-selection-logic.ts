@@ -333,3 +333,19 @@ export function problemView(problem: SelectionProblem, context: ProblemContext):
       return { place: "channel", key: channelKey(problem), problem: channelProblem(problem.reason, nameOf(problem.workspaceId)) };
   }
 }
+
+// ---- Focus sau khi kiểm và sau khi bỏ channel ----
+
+/** `remove`: người dùng tự bấm bỏ một channel. Các loại còn lại là kết quả của lần kiểm, tới lúc người dùng có thể đã sang chỗ khác. */
+export type FocusRequest =
+  | { readonly kind: "from" | "to" | "check" }
+  | { readonly kind: "problem" | "remove"; readonly key: string | null };
+
+export function focusAfterCheck(view: ProblemView | null): FocusRequest {
+  if (view?.place === "range") return { kind: view.invalid.from ? "from" : "to" };
+  if (view?.place === "channel") return { kind: "problem", key: view.key };
+  return { kind: "check" };
+}
+
+/** Chỉ thao tác của chính người dùng được chuyển focus vô điều kiện; kết quả server về thì phải hỏi `mayTakeFocus` (175f). */
+export const movesFocusAlways = (request: FocusRequest): boolean => request.kind === "remove";

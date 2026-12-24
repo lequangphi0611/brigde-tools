@@ -11,10 +11,13 @@ import {
   collapsedRangeLine,
   dayCount,
   failedProblem,
+  focusAfterCheck,
   formatDate,
+  movesFocusAlways,
   problemView,
   selectedViews,
   type ChannelList,
+  type FocusRequest,
   type ProblemView,
   type Selection,
 } from "./channel-selection-logic.ts";
@@ -28,14 +31,12 @@ import styles from "./ChannelSelection.module.css";
 interface SelectionPanelProps {
   readonly list: ChannelList;
   readonly selection: SelectionState;
-  /** Đổi mỗi lần danh sách được tải lại: kết quả kiểm trên danh sách cũ không còn đúng. */
+  /** Đổi mỗi lần danh sách được tải lại: kết quả kiểm đã có trên danh sách cũ không còn đúng. */
   readonly listStamp: number;
   readonly fullId: string;
   /** Bỏ channel cuối làm khung biến mất (không có danh sách): nơi nhận focus thay. */
   readonly onEmptied: () => void;
 }
-
-type FocusRequest = { readonly kind: "from" | "to" | "check" | "result" } | { readonly kind: "remove"; readonly key: string | null };
 
 /** Lỗi của lần kiểm → câu và chỗ hiện. Lỗi channel không khớp mục nào đã gửi thì là câu lỗi chung. */
 function viewOf(result: CheckResult | null, list: ChannelList, selection: SelectionState): ProblemView | null {
@@ -56,7 +57,7 @@ export function SelectionPanel({ list, selection, listStamp, fullId, onEmptied }
   const { selected, from } = selection;
   const to = selection.to ?? list.limits.today;
   const max = list.limits.maxChannels;
-  const check = useSelectionCheck(`${selection.revision}:${listStamp}`);
+  const check = useSelectionCheck(selection.revision, listStamp);
   const [open, setOpen] = useState(false);
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const titleId = useId();
@@ -76,17 +77,28 @@ export function SelectionPanel({ list, selection, listStamp, fullId, onEmptied }
   // Sau khi đã vẽ kết quả (và khung đã mở): cuộn tới kết quả rồi đặt focus.
   useEffect(() => {
     if (focus === null) return;
-    const button = checkRef.current?.querySelector("button") ?? null;
-    if (focus.kind === "remove") {
-      const row = Array.from(panelRef.current?.querySelectorAll<HTMLElement>("[data-key]") ?? []).find((el) => el.dataset.key === focus.key);
-      (row?.querySelector("button") ?? headingRef.current)?.focus();
-    } else {
-      bodyRef.current?.querySelector("[data-result]")?.scrollIntoView({ block: "nearest" });
-      if (mayTakeFocus<Node>(document.activeElement, document.body, checkRef.current)) {
-        const target =
-          focus.kind === "from" ? fromRef.current : focus.kind === "to" ? toRef.current : focus.kind === "check" ? button : null;
-        target?.focus();
+    const removeButtonOf = (key: string | null): HTMLElement | null =>
+      Array.from(panelRef.current?.querySelectorAll<HTMLElement>("[data-key]") ?? [])
+        .find((el) => el.dataset.key === key)
+        ?.querySelector("button") ?? null;
+    const target = (): HTMLElement | null => {
+      switch (focus.kind) {
+        case "from":
+          return fromRef.current;
+        case "to":
+          return toRef.current;
+        case "check":
+          return checkRef.current?.querySelector("button") ?? null;
+        case "problem":
+          return removeButtonOf(focus.key);
+        case "remove":
+          return removeButtonOf(focus.key) ?? headingRef.current;
       }
+    };
+    if (movesFocusAlways(focus)) target()?.focus();
+    else {
+      bodyRef.current?.querySelector("[data-result]")?.scrollIntoView({ block: "nearest" });
+      if (mayTakeFocus<Node>(document.activeElement, document.body, checkRef.current)) target()?.focus();
     }
     setFocus(null);
   }, [focus]);
@@ -95,10 +107,7 @@ export function SelectionPanel({ list, selection, listStamp, fullId, onEmptied }
     const result = await check.send({ channels: selected.map(({ workspaceId, channelId }) => ({ workspaceId, channelId })), from, to });
     if (result === null) return;
     setOpen(true);
-    const view = viewOf(result, list, selection);
-    if (view?.place === "range") setFocus({ kind: view.invalid.from ? "from" : "to" });
-    else if (view?.place === "channel") setFocus({ kind: "remove", key: view.key });
-    else setFocus({ kind: "check" });
+    setFocus(focusAfterCheck(viewOf(result, list, selection)));
   };
 
   const remove = (index: number): void => {

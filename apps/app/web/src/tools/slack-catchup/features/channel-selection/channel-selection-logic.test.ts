@@ -7,6 +7,8 @@ import {
   dayCount,
   filterChannels,
   findRow,
+  focusAfterCheck,
+  movesFocusAlways,
   parseChannelList,
   parseProblem,
   problemView,
@@ -214,5 +216,22 @@ describe("175f AC-18 mọi `reason` → câu và chỗ hiện", () => {
       name: "Dự án B",
       source,
     });
+  });
+});
+
+describe("focus sau khi kiểm", () => {
+  it("server báo sai channel: không giật focus, khác với người dùng tự bỏ channel", () => {
+    const request = focusAfterCheck({ place: "channel", key: "1:C1", problem: channelProblem("channel_not_member", "Dự án A") });
+    expect(request).toEqual({ kind: "problem", key: "1:C1" });
+    expect(movesFocusAlways(request)).toBe(false);
+    expect(movesFocusAlways({ kind: "remove", key: "1:C1" })).toBe(true);
+  });
+
+  it("lỗi ngày về ô sai đầu tiên, còn lại về nút kiểm, đều không giật focus", () => {
+    const range = { place: "range", code: "bad_date", message: "" } as const;
+    expect(focusAfterCheck({ ...range, invalid: { from: true, to: true } })).toEqual({ kind: "from" });
+    expect(focusAfterCheck({ ...range, invalid: { from: false, to: true } })).toEqual({ kind: "to" });
+    expect(focusAfterCheck(null)).toEqual({ kind: "check" });
+    expect(movesFocusAlways({ kind: "check" })).toBe(false);
   });
 });

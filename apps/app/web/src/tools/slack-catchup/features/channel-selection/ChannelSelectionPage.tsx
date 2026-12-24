@@ -16,8 +16,8 @@ import styles from "./ChannelSelection.module.css";
 
 /** `/slack-catchup/channels` (175f): chọn channel và khoảng ngày, kiểm tra với Slack. Không lưu gì ở server. */
 export function ChannelSelectionPage() {
-  const query = useChannelList();
   const username = useViewerName();
+  const query = useChannelList(username);
   const selection = useSelection();
   const list = query.data;
 

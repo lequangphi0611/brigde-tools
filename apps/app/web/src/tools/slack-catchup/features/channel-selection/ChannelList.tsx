@@ -87,6 +87,7 @@ interface ChannelRowProps {
 function ChannelRow({ channel, selected, full, fullId, nameOf }: ChannelRowProps) {
   const id = useId();
   const nameId = `${id}-name`;
+  const privateId = `${id}-private`;
   const workspaceId = `${id}-workspace`;
   const reasonId = `${id}-reason`;
   const blocked = blockReasonOf(channel);
@@ -116,7 +117,7 @@ function ChannelRow({ channel, selected, full, fullId, nameOf }: ChannelRowProps
             if (checked) selectionStore.remove(entries);
             else selectionStore.add({ workspaceId: channel.workspaceId, channelId: channel.channelId, name: channel.name, workspaceName: workspace });
           }}
-          aria-labelledby={`${nameId} ${workspaceId}`}
+          aria-labelledby={[nameId, ...(channel.isPrivate ? [privateId] : []), workspaceId].join(" ")}
           aria-describedby={describedBy}
           data-testid="catchup-channel-checkbox"
         />
@@ -132,7 +133,7 @@ function ChannelRow({ channel, selected, full, fullId, nameOf }: ChannelRowProps
               )}
             </span>
             {channel.isPrivate ? (
-              <span className={`${styles.tag} t-meta`} data-testid="catchup-channel-private">{copy.private}</span>
+              <span id={privateId} className={`${styles.tag} t-meta`} data-testid="catchup-channel-private">{copy.private}</span>
             ) : null}
           </span>
           {blocked !== null ? (
