@@ -4,7 +4,7 @@ import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import type { BoardDto } from "./api.ts";
+import type { BoardDto, Spot } from "./api.ts";
 import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
 import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
 import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
@@ -15,7 +15,7 @@ import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
 import { focusRowActions, focusStayed } from "./focus.ts";
 import { measureSpots } from "./free-board-dom.ts";
-import { drawnSpots, layoutAction, stackOrder, type LayoutAction } from "./free-board.ts";
+import { boardRight, drawnSpots, layoutAction, moveTargets, stackOrder, STICKY_WIDTH, type LayoutAction } from "./free-board.ts";
 import { hideLock } from "./hide-lock.ts";
 import { useBoardNotices } from "./use-board-notices.ts";
 import { useRestoredFocus } from "./use-restored-focus.ts";
@@ -27,6 +27,7 @@ import styles from "./TodoBoardPage.module.css";
 import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 import { TodayStrip } from "./TodayStrip.tsx";
 import { useBoard } from "./use-board.ts";
+import { useBoardWidth } from "./use-board-width.ts";
 import { useNarrow } from "./use-narrow.ts";
 import { useStickyDrag } from "./use-sticky-drag.ts";
 import { withQueued } from "./spot-logic.ts";
@@ -60,6 +61,7 @@ export function TodoBoardPage() {
   const { value, retry, ticks, pending, arrange, spots: queued } = useBoard();
   const narrow = useNarrow();
   const boardRef = useRef<HTMLDivElement>(null);
+  const { ref: scrollRef, width: boardWidth } = useBoardWidth();
   /** Sticky vừa chạm (nhấn, nhận focus, gõ phím): nằm trên cùng ở bảng tự do, chỉ trong tab này. */
   const [touched, setTouched] = useState<number | null>(null);
   const [formRequested, setFormRequested] = useState(false);
@@ -197,6 +199,14 @@ export function TodoBoardPage() {
     const spot = drawn?.get(stickyId);
     return spot === undefined ? undefined : { marginLeft: spot.x, marginTop: spot.y, zIndex: stack?.get(stickyId) };
   };
+  /** Mép phải sticky không đi quá, cho nút dời. */
+  const maxX = drawn === null ? 0 : boardRight(boardWidth, drawn.values()) - STICKY_WIDTH;
+  const freeOf = (stickyId: number) => {
+    const spot = drawn?.get(stickyId);
+    if (spot === undefined) return null;
+    const name = nameOf(stickyId);
+    return { spot, move: { targets: moveTargets(spot, maxX), go: (to: Spot) => moveSticky(stickyId, name, to, todoCopy.movedTo(name, to.x, to.y)) } };
+  };
   /** Form tạo nằm đúng chỗ server sẽ cấp cho sticky mới không kèm chỗ, trên mọi sticky. */
   const formPlace = (): CSSProperties | undefined => {
     if (drawn === null) return undefined;
@@ -292,7 +302,7 @@ export function TodoBoardPage() {
               onToggle={tick}
             />
           )}
-          <div className={free ? styles.freeScroll : undefined} data-testid="todo-board-scroll">
+          <div ref={scrollRef} className={free ? styles.freeScroll : undefined} data-testid="todo-board-scroll">
             <div
               ref={boardRef}
               className={free ? styles.free : styles.grid}
@@ -335,6 +345,7 @@ export function TodoBoardPage() {
                   onRetryAll={quickAddQueue.retryAll}
                   onDiscard={quickAddQueue.discard}
                   place={placeOf(sticky.id)}
+                  free={freeOf(sticky.id)}
                   dragging={drag?.stickyId === sticky.id}
                 />
               ))}

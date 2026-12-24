@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardRight, clampSpot, clearSpot, drawnSpots, layoutAction, passedThreshold, stackOrder, TOPIC_CLEARANCE, type Obstacle } from "./free-board.ts";
+import { boardRight, clampSpot, clearSpot, drawnSpots, layoutAction, moveTargets, passedThreshold, stackOrder, TOPIC_CLEARANCE, type Obstacle } from "./free-board.ts";
 
 const at = (x: number, y: number, clearance = 48): Obstacle => ({ spot: { x, y }, clearance });
 
@@ -80,5 +80,17 @@ describe("kéo (159 AC-2, AC-3)", () => {
 
   it("mép phải không vượt trần toạ độ", () => {
     expect(clampSpot({ x: 30_000, y: 0 }, 25_000).x).toBe(20_000);
+  });
+});
+
+describe("bốn nút dời (159 AC-5)", () => {
+  it("mỗi lần 32px theo một hướng", () => {
+    expect(moveTargets({ x: 96, y: 96 }, 681)).toEqual({ left: { x: 64, y: 96 }, right: { x: 128, y: 96 }, up: { x: 96, y: 64 }, down: { x: 96, y: 128 } });
+  });
+
+  it("gần mép thì dừng ở mép; đang ở mép thì không đi được", () => {
+    expect(moveTargets({ x: 10, y: 20 }, 20)).toEqual({ left: { x: 0, y: 20 }, right: { x: 20, y: 20 }, up: { x: 10, y: 0 }, down: { x: 10, y: 52 } });
+    expect(moveTargets({ x: 0, y: 0 }, 0)).toMatchObject({ left: null, right: null, up: null });
+    expect(moveTargets({ x: 0, y: 20_000 }, 681).down).toBeNull();
   });
 });

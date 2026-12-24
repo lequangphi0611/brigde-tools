@@ -8,3 +8,9 @@ export function measureSpots(board: HTMLElement): StickySpot[] {
     return { stickyId: Number(card.dataset.stickyId), x: Math.max(0, Math.round(box.left - origin.left)), y: Math.max(0, Math.round(box.top - origin.top)) };
   });
 }
+
+/** Bề ngang bảng đang thấy: phần trong của vùng cuộn (cha của bảng), không tính đệm. */
+export function visibleWidth(scroll: HTMLElement): number {
+  const style = getComputedStyle(scroll);
+  return scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+}

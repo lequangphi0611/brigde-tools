@@ -142,6 +142,11 @@ export const todoCopy = {
   nowFree: "Đã sang xếp tự do. Nắm dải tên của sticky để kéo.",
   /** Nút đổi kiểu bảng lỗi. Chờ user duyệt chữ. */
   layoutFailed: "Chưa đổi được kiểu xếp. Hãy thử lại.",
+  moveLeft: "Dời trái",
+  moveRight: "Dời phải",
+  moveUp: "Dời lên",
+  moveDown: "Dời xuống",
+  movedTo: (name: string, x: number, y: number): string => `${name}: cách mép trái ${x}, cách mép trên ${y}`,
   spotFailed: (name: string): string => `Chưa dời được “${name}”. Hãy thử lại.`,
 } as const;
 

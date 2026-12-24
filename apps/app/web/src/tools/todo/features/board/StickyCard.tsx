@@ -11,6 +11,9 @@ import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type Sticky
 import { todoCopy } from "./copy.ts";
 import { focusStayed, goToParentRow, goToSticky, inRow } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
+import { MoveButtons, type StickyMove } from "./MoveButtons.tsx";
+import { useMoveButtonInView } from "./use-move-button-in-view.ts";
+import type { Spot } from "./api.ts";
 import { checkPaste, pasteRoom, splitPaste, type PasteCheck, type PasteLine } from "./paste-lines.ts";
 import { PasteBox } from "./PasteBox.tsx";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
@@ -66,12 +69,14 @@ interface StickyCardProps {
   readonly onDiscard: (clientKey: string) => void;
   /** Chỗ và thứ tự chồng trên bảng tự do (159); không có khi là lưới. */
   readonly place?: CSSProperties | undefined;
+  /** Bảng tự do: chỗ đang vẽ và bốn nút dời, thay "Lên trước", "Xuống sau"; `null` ở lưới. */
+  readonly free?: { readonly spot: Spot; readonly move: StickyMove } | null;
   /** Đang bị kéo (159). */
   readonly dragging?: boolean;
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, dragging = false }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, free = null, dragging = false }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -153,6 +158,8 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
   /** Các dòng vừa ghi, vừa dán hay vừa đổi chỗ, cần cuộn tới trong vùng cuộn của sticky. */
   const revealRows = useRef<RevealRows | null>(null);
   const { scrollerRef, contentRef, strip, onScroll, jumpToDone, scrollBelow } = useStickyScroll(revealRows, order.join(","));
+
+  useMoveButtonInView(sectionRef, sticky.id, free?.spot ?? null);
 
   useEffect(() => {
     if (!focusQuickAdd) return;
@@ -466,9 +473,11 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
                   >
                     {todoCopy.editSticky}
                   </Button>
-                ) : (
+                ) : free === null ? (
                   // Sticky con không đổi tên, màu: "Lên trước", "Xuống sau" đứng trước "Xoá sticky".
                   <StickyArrangeButtons arrange={stickyArrange()} inline />
+                ) : (
+                  <MoveButtons move={free.move} />
                 )}
                 <span className={styles.danger}>
                   <Button
@@ -485,7 +494,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
                     {todoCopy.deleteBlocked(view.waitingCount)}
                   </p>
                 ) : null}
-                {from === null ? <StickyArrangeButtons arrange={stickyArrange()} /> : null}
+                {from !== null ? null : free === null ? <StickyArrangeButtons arrange={stickyArrange()} /> : <MoveButtons move={free.move} />}
               </ActionRow>
             </div>
           ) : null}

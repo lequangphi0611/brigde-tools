@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import type { Spot, StickySpot } from "./api.ts";
-import { measureSpots } from "./free-board-dom.ts";
+import { measureSpots, visibleWidth } from "./free-board-dom.ts";
 import { boardRight, clampSpot, passedThreshold, STICKY_WIDTH } from "./free-board.ts";
 
 /** Lần kéo đang diễn ra (đã qua ngưỡng), để vẽ. */
@@ -78,9 +78,7 @@ export function useStickyDrag(options: StickyDragOptions) {
     const spots = drawn ?? frozen!;
     const origin = spots.get(current.stickyId);
     if (origin === undefined) return false;
-    const padding = getComputedStyle(scroll);
-    const visibleWidth = scroll.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
-    current.maxX = boardRight(visibleWidth, spots.values()) - STICKY_WIDTH;
+    current.maxX = boardRight(visibleWidth(scroll), spots.values()) - STICKY_WIDTH;
     current.origin = origin;
     current.drag = { stickyId: current.stickyId, at: origin, frozen, keep: { width: current.maxX + STICKY_WIDTH, height: board.offsetHeight } };
     return true;

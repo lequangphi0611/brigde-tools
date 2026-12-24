@@ -80,3 +80,17 @@ const clamp = (n: number, max: number): number => Math.round(Math.min(Math.max(0
 
 /** Chỗ thả được: không qua mép trái, mép trên, mép phải (`maxX`) của bảng. */
 export const clampSpot = (spot: Spot, maxX: number): Spot => ({ x: clamp(spot.x, maxX), y: clamp(spot.y, MAX_SPOT) });
+
+/** Mỗi lần bấm nút dời đi chừng này (px). */
+const MOVE_STEP = 32;
+
+export type MoveWay = "left" | "right" | "up" | "down";
+
+/** Chỗ tới của từng nút dời; `null` = đang ở mép đó. */
+export function moveTargets(spot: Spot, maxX: number): Readonly<Record<MoveWay, Spot | null>> {
+  const to = (dx: number, dy: number): Spot | null => {
+    const next = clampSpot({ x: spot.x + dx, y: spot.y + dy }, maxX);
+    return next.x === spot.x && next.y === spot.y ? null : next;
+  };
+  return { left: to(-MOVE_STEP, 0), right: to(MOVE_STEP, 0), up: to(0, -MOVE_STEP), down: to(0, MOVE_STEP) };
+}

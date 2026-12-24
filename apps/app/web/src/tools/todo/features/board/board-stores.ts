@@ -50,6 +50,9 @@ export interface ArrangeState {
 export const IDLE_ARRANGE: ArrangeState = { pending: null, announcement: "" };
 export const arrangeStore = createStore<ArrangeState>(IDLE_ARRANGE);
 
+/** Câu cho vùng `aria-live` của trang, không đụng lệnh đang gửi. */
+export const announce = (announcement: string): void => arrangeStore.set({ ...arrangeStore.get(), announcement });
+
 /** Vá cache của trang đang gắn (không làm gì nếu trang chưa từng mở). */
 export async function patchCached(patch: (board: BoardDto) => BoardDto): Promise<void> {
   if (client !== null) await patchBoard(client, patch);

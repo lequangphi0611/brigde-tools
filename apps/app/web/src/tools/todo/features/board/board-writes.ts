@@ -2,7 +2,7 @@ import { patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild,
 import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
-import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
+import { announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
 import type { TickTarget } from "./tick-sender.ts";
@@ -427,8 +427,9 @@ export function showRoot(target: TickTarget): void {
 }
 
 /** Dời một sticky trên bảng tự do (159): hiện ngay, gửi qua hàng lệnh riêng nên không bị lệnh khác đang gửi chặn. */
-export function moveSticky(stickyId: number, name: string, spot: Spot): void {
+export function moveSticky(stickyId: number, name: string, spot: Spot, announcement = ""): void {
   dockStore.clearError();
+  if (announcement !== "") announce(announcement);
   spotQueue.move({ stickyId, name, spot });
 }
 
