@@ -39,8 +39,8 @@ const KEPT = "Lựa chọn của bạn vẫn còn.";
 const RELOAD_ERROR =
   "Không tải lại được danh sách, đang hiện danh sách lấy trước đó. Bấm “Tải lại” để thử lần nữa; vẫn lỗi thì báo admin.";
 const NONE_SELECTABLE = "Hiện không có channel nào chọn được. Lý do ghi ở từng dòng.";
-const EXTERNAL = "Chung với tổ chức khác nên tạm chưa cho gửi tới AI.";
-const UNKNOWN_SHARING = "Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI.";
+const EXTERNAL = "Chung với tổ chức khác nên không gửi tới AI. Hãy đọc channel này trên Slack.";
+const UNKNOWN_SHARING = "Slack không cho biết channel này có chung với tổ chức khác không, nên không gửi tới AI. Hãy đọc channel này trên Slack.";
 const FULL = "Đã đủ, bỏ bớt một channel thì mới chọn được channel khác.";
 const HINT_DATE = "Tính theo giờ Việt Nam, gồm cả hai ngày.";
 const NO_CHANNEL = "Chưa chọn channel nào. Chọn ít nhất một channel trong danh sách.";
@@ -50,8 +50,8 @@ const count = (n: number, max = 5) => `Đã chọn ${n}/${max} channel.`;
 const nothingChosen = (max: number) => `Chưa chọn channel nào. Chọn trong danh sách, tối đa ${max} channel.`;
 const notMember = (ws: string) =>
   `Không còn thấy channel này ở “${ws}”: có thể bạn đã rời channel hoặc channel đã được lưu trữ. Bỏ ra để kiểm tra tiếp.`;
-const P_EXTERNAL = `${EXTERNAL} Bỏ ra để kiểm tra tiếp.`;
-const P_UNKNOWN = `${UNKNOWN_SHARING} Bỏ ra để kiểm tra tiếp.`;
+const P_EXTERNAL = "Chung với tổ chức khác nên không gửi tới AI. Bỏ ra để kiểm tra tiếp.";
+const P_UNKNOWN = "Slack không cho biết channel này có chung với tổ chức khác không, nên không gửi tới AI. Bỏ ra để kiểm tra tiếp.";
 const P_DUPLICATE = "Channel này trùng với một channel khác bạn đã chọn (một channel có ở hai workspace). Bỏ một trong hai.";
 const unchecked = (ws: string) => `Chưa kiểm được channel này vì chưa đọc được “${ws}”.`;
 

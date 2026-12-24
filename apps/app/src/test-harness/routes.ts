@@ -59,6 +59,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   });
   r.post("/reset", async (c) => {
     deps.clock.reset();
+    await slackCatchup.stopMemos(); // 176f: trước khi xoá bảng, nếu không test sau nhận `memo_running`
     await translator.resetBeforeStorage();
     clearAllTables(deps.storage);
     deps.buildInfo.reset();

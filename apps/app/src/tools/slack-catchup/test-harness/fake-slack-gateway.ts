@@ -103,8 +103,11 @@ export const FAKE_SLACK_WORKSPACES: readonly FakeSlackWorkspace[] = [
 export class FakeSlackGateway implements SlackGateway {
   readonly calls: FakeSlackCall[] = [];
   unreachable: SlackUnreachableReason | null = null;
-  /** `token` = chỉ lời gọi mang token đó nhận lỗi; vắng = lời gọi kế tiếp bất kỳ. */
-  private readonly queued: { readonly failure: SlackCallFailure; readonly token?: string }[] = [];
+  /** `token` = chỉ lời gọi mang token đó nhận lỗi; `channelId` = chỉ lời gọi đọc tin của channel đó; vắng cả hai = lời gọi kế tiếp bất kỳ. */
+  private readonly queued: { readonly failure: SlackCallFailure; readonly token?: string | undefined; readonly channelId?: string | undefined }[] = [];
+  /** Channel đang bị treo đọc (176f) và các lời gọi đang chờ. */
+  private readonly heldChannels = new Set<string>();
+  private readonly waiting = new Set<() => void>();
 
   private workspaces: readonly FakeSlackWorkspace[];
   private readonly initial: readonly FakeSlackWorkspace[];
@@ -114,8 +117,9 @@ export class FakeSlackGateway implements SlackGateway {
     this.initial = workspaces;
   }
 
-  /** Về trạng thái lúc dựng: workspace ban đầu, không lỗi xếp hàng, không `unreachable`, sổ lời gọi rỗng (harness `/reset`). */
+  /** Về trạng thái lúc dựng: workspace ban đầu, không lỗi xếp hàng, không `unreachable`, không treo, sổ lời gọi rỗng (harness `/reset`). */
   reset(): void {
+    this.release();
     this.workspaces = this.initial;
     this.queued.length = 0;
     this.unreachable = null;
@@ -152,6 +156,21 @@ export class FakeSlackGateway implements SlackGateway {
     return true;
   }
 
+  /** Channel theo mã, ở bất kỳ workspace giả nào (176f: gieo memo). */
+  channelOf(channelId: string): FakeSlackChannelData | undefined {
+    return this.workspaces.flatMap((w) => w.channels).find((c) => c.id === channelId);
+  }
+
+  /** Treo `conversations.history` và `conversations.replies` của channel này tới `release` hoặc tới khi `signal` của lời gọi bị huỷ (176f). */
+  holdChannel(channelId: string): void {
+    this.heldChannels.add(channelId);
+  }
+
+  release(): void {
+    this.heldChannels.clear();
+    for (const resume of [...this.waiting]) resume();
+  }
+
   holds(token: string): boolean {
     return this.workspaces.some((w) => w.token === token);
   }
@@ -169,6 +188,11 @@ export class FakeSlackGateway implements SlackGateway {
   /** Như `failNext` nhưng chỉ các lời gọi mang `token` này nhận lỗi (175f: danh sách channel hỏi các workspace song song). */
   failNextFor(token: string, ...failures: SlackCallFailure[]): void {
     this.queued.push(...failures.map((failure) => ({ failure, token })));
+  }
+
+  /** Như `failNext` nhưng chỉ lời gọi đọc tin của channel này nhận lỗi (176f: danh sách channel và `auth.test` không ăn mất). */
+  failNextForChannel(channelId: string, token: string | undefined, ...failures: SlackCallFailure[]): void {
+    this.queued.push(...failures.map((failure) => ({ failure, token, channelId })));
   }
 
   async probe(_opts: SlackCallOptions): Promise<SlackResult<{ readonly reachable: true }>> {
@@ -192,9 +216,11 @@ export class FakeSlackGateway implements SlackGateway {
     return { ok: true, value: page(all, cursor, 2) };
   }
 
-  async history(token: SlackUserToken, query: SlackHistoryQuery, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
+  async history(token: SlackUserToken, query: SlackHistoryQuery, opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
     const pre = this.before({ method: "conversations.history", withToken: true, channelId: query.channelId }, token);
     if (pre) return pre;
+    const cut = await this.gate(query.channelId, opts.signal);
+    if (cut) return cut;
     const ws = this.workspaceOf(token);
     if (!ws) return INVALID_AUTH;
     const channel = ws.channels.find((c) => c.id === query.channelId);
@@ -206,9 +232,11 @@ export class FakeSlackGateway implements SlackGateway {
     return { ok: true, value: page(roots, query.cursor, limitOf(ws, query.limit)) };
   }
 
-  async replies(token: SlackUserToken, query: SlackRepliesQuery, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
+  async replies(token: SlackUserToken, query: SlackRepliesQuery, opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
     const pre = this.before({ method: "conversations.replies", withToken: true, channelId: query.channelId }, token);
     if (pre) return pre;
+    const cut = await this.gate(query.channelId, opts.signal);
+    if (cut) return cut;
     const ws = this.workspaceOf(token);
     if (!ws) return INVALID_AUTH;
     const channel = ws.channels.find((c) => c.id === query.channelId);
@@ -238,10 +266,27 @@ export class FakeSlackGateway implements SlackGateway {
   private before(call: FakeSlackCall, token?: SlackUserToken): { ok: false; failure: SlackCallFailure } | null {
     this.calls.push(call);
     if (this.unreachable) return { ok: false, failure: { kind: "unreachable", reason: this.unreachable } };
-    const at = this.queued.findIndex((q) => q.token === undefined || q.token === token);
+    const reads = call.method === "conversations.history" || call.method === "conversations.replies";
+    const at = this.queued.findIndex((q) => (q.token === undefined || q.token === token) && (q.channelId === undefined || (reads && q.channelId === call.channelId)));
     if (at < 0) return null;
     const [next] = this.queued.splice(at, 1);
     return { ok: false, failure: next!.failure };
+  }
+
+  /** `null` = đọc tiếp; bị huỷ lúc đang treo thì trả lỗi như lời gọi thật bị cắt. */
+  private async gate(channelId: string, signal: AbortSignal | undefined): Promise<{ ok: false; failure: SlackCallFailure } | null> {
+    if (this.heldChannels.has(channelId) && !signal?.aborted) {
+      await new Promise<void>((resolve) => {
+        const resume = (): void => {
+          this.waiting.delete(resume);
+          signal?.removeEventListener("abort", resume);
+          resolve();
+        };
+        this.waiting.add(resume);
+        signal?.addEventListener("abort", resume, { once: true });
+      });
+    }
+    return signal?.aborted ? { ok: false, failure: { kind: "unreachable", reason: "timeout" } } : null;
   }
 
   private workspaceOf(token: SlackUserToken): FakeSlackWorkspace | undefined {

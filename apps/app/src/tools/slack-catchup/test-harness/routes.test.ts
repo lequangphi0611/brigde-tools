@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { SlackCallOptions, SlackUserToken } from "../shared/ports/slack-gateway.port.ts";
 import { FAKE_SLACK_WORKSPACES, FakeSlackGateway } from "./fake-slack-gateway.ts";
+import type { AllowedWorkspace } from "../contexts/catchup/domain/allowed-workspace.ts";
+import type { NewMemo } from "../contexts/catchup/application/memo-repository.port.ts";
+import { FakeCatchupAiControl } from "./fake-catchup-ai.ts";
 import { slackCatchupHarness } from "./routes.ts";
 
 const TOKEN = FAKE_SLACK_WORKSPACES[0]!.token as SlackUserToken;
@@ -9,11 +12,22 @@ const opts: SlackCallOptions = { timeoutMs: 10_000 };
 
 function setup() {
   const slack = new FakeSlackGateway(...FAKE_SLACK_WORKSPACES);
-  const h = slackCatchupHarness({ slack });
+  const ai = new FakeCatchupAiControl();
+  const stopped: number[] = [];
+  const created: NewMemo[] = [];
+  const h = slackCatchupHarness({
+    slack,
+    ai,
+    memoRuns: { stopIn: (id) => void stopped.push(id) },
+    memos: { create: (memo) => created.push(memo) },
+    workspaces: { list: () => [{ id: 1, name: "Dự án A", host: "duan-a.slack.com" }, { id: 2, name: "Dự án B", host: "duan-b.slack.com" }] as unknown as readonly AllowedWorkspace[] },
+    userIdOf: (username) => (username === "fake-user" ? 7 : null),
+    clock: { now: () => new Date("2026-12-01T02:00:00.000Z") },
+  });
   const post = (path: string, body: unknown) =>
     h.routes.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
   const authTests = async () => (await h.routes.request("/slack")).json();
-  return { slack, h, post, authTests };
+  return { slack, h, ai, stopped, created, post, authTests };
 }
 
 describe("harness Slack Catchup (174f, hợp đồng testing-harness.md)", () => {
@@ -96,5 +110,90 @@ describe("harness Slack Catchup (174f, hợp đồng testing-harness.md)", () =>
     const { post } = setup();
     expect((await post("/slack/workspace", { token: "xoxp-la", scopes: [] })).status).toBe(404);
     expect((await post("/slack/channels", { token: "xoxp-la", channels: [] })).status).toBe(404);
+  });
+});
+
+const query = { channelId: "C0FAKEA001", oldest: "0", latest: "9999999999", cursor: null, limit: 100 };
+const settled = async (p: Promise<unknown>): Promise<boolean> => Promise.race([p.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 10))]);
+
+describe("harness Slack Catchup (176f)", () => {
+  it("/slack/fail kèm channelId: chỉ history và replies của channel đó nhận lỗi", async () => {
+    const { slack, post } = setup();
+    const failure = { kind: "slack_error", code: "internal_error" } as const;
+    expect((await post("/slack/fail", { channelId: "C0FAKEA001", failures: [failure] })).status).toBe(200);
+    expect(await slack.authTest(TOKEN, opts)).toMatchObject({ ok: true });
+    expect(await slack.listMyChannels(TOKEN, null, opts)).toMatchObject({ ok: true });
+    expect(await slack.history(TOKEN_B, { ...query, channelId: "C0FAKEB001" }, opts)).toMatchObject({ ok: true });
+    expect(await slack.history(TOKEN, query, opts)).toEqual({ ok: false, failure });
+    expect(await slack.history(TOKEN, query, opts)).toMatchObject({ ok: true });
+  });
+
+  it("/slack/hold treo việc đọc đúng channel tới /slack/release; signal huỷ thì trả lỗi ngay", async () => {
+    const { slack, post } = setup();
+    expect((await post("/slack/hold", { channelId: "C0FAKEA001" })).status).toBe(200);
+    expect(await slack.history(TOKEN_B, { ...query, channelId: "C0FAKEB001" }, opts)).toMatchObject({ ok: true });
+    const held = slack.history(TOKEN, query, opts);
+    expect(await settled(held)).toBe(false);
+    const abort = new AbortController();
+    const cut = slack.history(TOKEN, query, { ...opts, signal: abort.signal });
+    abort.abort();
+    expect(await cut).toMatchObject({ ok: false });
+    await post("/slack/release", {});
+    expect(await held).toMatchObject({ ok: true });
+  });
+
+  it("/ai/hold, /ai/release, /ai/fail và GET /ai", async () => {
+    const { ai, h, post } = setup();
+    const content = JSON.stringify({ reader: { callNames: ["anh Nam"] } });
+    expect((await post("/ai/fail", { failures: [{ reason: "rate_limited", retryAfterSec: 120 }] })).status).toBe(200);
+    await post("/ai/hold", {});
+    expect(await ai.next(content, undefined)).toEqual({ fail: { reason: "rate_limited", retryAfterSec: 120 } });
+    const held = ai.next("{}", undefined);
+    expect(await settled(held)).toBe(false);
+    const abort = new AbortController();
+    const cut = ai.next("{}", abort.signal);
+    abort.abort();
+    expect(await cut).toBe("aborted");
+    await post("/ai/release", {});
+    expect(await held).toBe("ok");
+    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 3, callNames: ["anh Nam"] });
+    h.reset();
+    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 0, callNames: null });
+  });
+
+  it("/memos/interrupted ghi một hàng running; stopMemos dừng theo từng workspace", async () => {
+    const { h, post, created, stopped } = setup();
+    const body = { from: "2026-11-24", to: "2026-11-25", channels: [{ workspaceId: 1, channelId: "C0FAKEA001" }] };
+    expect((await post("/memos/interrupted", body)).status).toBe(200);
+    expect(created).toEqual([
+      {
+        userId: 7,
+        from: "2026-11-24",
+        to: "2026-11-25",
+        callNames: [],
+        createdAt: "2026-12-01T02:00:00.000Z",
+        channels: [{ label: "ch1", workspaceId: 1, workspaceName: "Dự án A", workspaceHost: "duan-a.slack.com", channelId: "C0FAKEA001", name: "du-an-a", isPrivate: false }],
+      },
+    ]);
+    expect((await post("/memos/interrupted", { ...body, username: "la" })).status).toBe(404);
+    expect((await post("/memos/interrupted", { ...body, channels: [{ workspaceId: 9, channelId: "C0FAKEA001" }] })).status).toBe(404);
+    expect((await post("/memos/interrupted", { ...body, channels: [{ workspaceId: 1, channelId: "C0KHONGCO" }] })).status).toBe(404);
+    expect(created).toHaveLength(1);
+    await h.stopMemos();
+    expect(stopped).toEqual([1, 2]);
+  });
+
+  it.each([
+    ["/slack/hold", {}],
+    ["/slack/fail", { channelId: "a b", failures: [{ kind: "redirected" }] }],
+    ["/ai/fail", { failures: [] }],
+    ["/ai/fail", { failures: [{ reason: "la" }] }],
+    ["/memos/interrupted", { from: "2026-11-24", to: "2026-11-25", channels: [] }],
+    ["/memos/interrupted", "{"],
+  ])("%s thân sai → 400 invalid_body", async (path, body) => {
+    const { post } = setup();
+    const res = await post(path, body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_body" });
   });
 });

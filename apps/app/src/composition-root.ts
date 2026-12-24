@@ -33,6 +33,7 @@ import { abortableWait } from "./tools/slack-catchup/contexts/catchup/infrastruc
 import type { CatchupChannelsApiDeps } from "./tools/slack-catchup/http/catchup-channels-api.ts";
 import type { SlackConnectionApiDeps } from "./tools/slack-catchup/http/slack-connection-api.ts";
 import { FAKE_SLACK_WORKSPACES, FakeSlackGateway } from "./tools/slack-catchup/test-harness/fake-slack-gateway.ts";
+import { FakeCatchupAiControl } from "./tools/slack-catchup/test-harness/fake-catchup-ai.ts";
 import type { SlackCatchupHarnessDeps } from "./tools/slack-catchup/test-harness/routes.ts";
 import type { SlackCatchupApiDeps } from "./tools/slack-catchup/http/slack-catchup-api.ts";
 import type { SlackMemoTrialRuntimeFactory, TrialAiCheck, TrialOpenResult } from "./tools/slack-catchup/cli/slack-memo-trial/trial-runtime.ts";
@@ -863,13 +864,22 @@ export function catchupMemoAiOf(w: { credentials: UserAiCredentialSource; settin
   };
 }
 
-/** AI tạo memo của app fake (176): cùng adapter khoá gateway với nhánh thật, provider giả trả lời theo chính nội dung nhận được. */
-function buildFakeCatchupAi(w: Pick<CatchupAiWiring, "credential" | "confirmedGateway">): CatchupAi {
-  const provider = new FakeAiProvider({
+/** AI tạo memo của app fake (176): cùng adapter khoá gateway với nhánh thật, provider giả trả lời theo chính nội dung nhận được; harness treo, làm lỗi và đếm qua `control` (176f). */
+function buildFakeCatchupAi(w: Pick<CatchupAiWiring, "credential" | "confirmedGateway">, control: FakeCatchupAiControl): CatchupAi {
+  const answers = new FakeAiProvider({
     id: "catchup-ai-fake",
     acceptsCredential: true,
     script: (request) => ({ output: fakeCatchupAnswer(request.content), model: request.credential?.model ?? null, usage: { inputTokens: request.content.length, outputTokens: 100 } }),
   });
+  const provider: AiProvider = {
+    id: answers.id,
+    call: async (request, options) => {
+      const gate = await control.next(request.content, options?.signal);
+      if (gate === "aborted") throw new AiCallFailure("aborted");
+      if (gate !== "ok") throw new AiCallFailure(gate.fail.reason, undefined, "", false, gate.fail.retryAfterSec ?? null);
+      return answers.call(request, options);
+    },
+  };
   return catchupAiOf({ ...w, provider });
 }
 
@@ -1690,9 +1700,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
     });
     const fakeSlack = new FakeSlackGateway(...FAKE_SLACK_WORKSPACES);
+    const catchupAi = new FakeCatchupAiControl();
     const slackCatchup = wireSlackCatchup({
       storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: fakeSlack, cipher: secrets.cipher,
-      ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildFakeCatchupAi }), signals: pushHub, log: () => {},
+      ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: (wiring) => buildFakeCatchupAi(wiring, catchupAi) }), signals: pushHub, log: () => {},
     });
     return {
       identity: wiredIdentity.api,
@@ -1744,7 +1755,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");

@@ -255,7 +255,7 @@ Cho 176f:
 - **Chạy lại** = `POST /memos` với `from`, `to`, `callNames` và các cặp `workspaceId`, `channelId` của memo cũ. Không có route riêng.
 - `summarizing.total` tăng dần lúc đầu, vì mỗi channel báo số phần của nó khi bắt đầu.
 - `partial` với mã AI (như `key_rejected`): ý đã tóm vẫn giữ, bước gộp có thể chưa chạy.
-- Channel có `isExternal` khác `false` ở `GET …/channels`: cho thấy nhưng không cho chọn. `true`: "chung với tổ chức khác, tạm chưa cho gửi tới AI"; `null`: "Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI".
+- Channel có `isExternal` khác `false` ở `GET …/channels`: cho thấy nhưng không cho chọn. `true`: "chung với tổ chức khác, không gửi tới AI"; `null`: "Slack không cho biết channel này có chung với tổ chức khác không, nên không gửi tới AI".
 - App fake: channel `du-an-a` và `du-an-b` có tin ngày 24 và 25/11/2026; AI giả trả lời theo chính nội dung nhận được. Vẫn phải nhập base URL, key và xác nhận gateway. Chưa có route `/__test__` để làm chậm hay làm lỗi AI giả: 176f thêm nếu e2e cần.
 
 Cho 177b:
@@ -682,3 +682,4 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 | 176f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-13 tới AC-24, D-10 tới D-21. API thêm một trường `aiUnavailable` ở `latest`; AC 176b không đổi. Không e2e đã khoá nào phải sửa. Harness thiếu: điều khiển AI giả, treo và làm lỗi Slack theo channel, gieo memo gián đoạn, `/reset` dừng memo. Không có câu hỏi chặn |
 | 176f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-13 tới AC-24, D-10 tới D-21 theo quyền user cấp. Kế: design |
 | 176f-2 Design, GATE 2 | 2026-12-24 | Canvas 18 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 9 chỗ lệch; mục UI thắng khi khác chữ AC. Kế: xong 175f thì viết e2e cùng harness |
+| 176f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/176-slack-create-memo.spec.ts` 67 test, orchestrator tự chạy: đỏ cả 67 vì chưa có giao diện. Khoá theo quyền user cấp. Harness: điều khiển AI giả, treo Slack theo channel, gieo memo gián đoạn, `/reset` dừng memo |

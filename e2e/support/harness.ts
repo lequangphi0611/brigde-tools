@@ -322,6 +322,12 @@ export type SlackFailureScript =
   | { kind: "bad_response" }
   | { kind: "unreachable"; reason: "dns" | "refused" | "timeout" | "tls" | "reset" | "proxy" | "network" };
 
+/** 176f: lỗi của một lần gọi AI memo giả (`AiCallFailure`); `retryAfterSec` = gateway bảo chờ. */
+export interface CatchupAiFailureScript {
+  reason: "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "process_failed";
+  retryAfterSec?: number;
+}
+
 /** 175f: một channel của Slack giả; khoá vắng = công khai, không dùng chung; `isExtShared: null` = Slack không nói rõ. */
 export interface SlackChannelSeed {
   id: string;
@@ -774,9 +780,12 @@ export class Harness {
     const res = await this.api.post("/__test__/slack-catchup/slack/workspace", { data: { token, ...changes } });
     pushOk(res, "POST /__test__/slack-catchup/slack/workspace");
   }
-  /** 174f: xếp lỗi cho các lời gọi Slack giả kế tiếp, mỗi lời gọi một lỗi. Có `token` (175f): chỉ lời gọi của workspace đó nhận lỗi. */
-  async failSlack(failures: SlackFailureScript[], token?: string) {
-    const res = await this.api.post("/__test__/slack-catchup/slack/fail", { data: { failures, ...(token === undefined ? {} : { token }) } });
+  /**
+   * 174f: xếp lỗi cho các lời gọi Slack giả kế tiếp, mỗi lời gọi một lỗi. Có `token` (175f): chỉ lời gọi của workspace đó nhận lỗi.
+   * Có `channelId` (176f): chỉ lời gọi đọc tin (`conversations.history`, `conversations.replies`) của channel đó nhận lỗi.
+   */
+  async failSlack(failures: SlackFailureScript[], token?: string, channelId?: string) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/fail", { data: { failures, ...(token === undefined ? {} : { token }), ...(channelId === undefined ? {} : { channelId }) } });
     pushOk(res, "POST /__test__/slack-catchup/slack/fail");
   }
   /** 175f: thay danh sách channel của workspace giả giữ `token`; mã đã có thì giữ tin mẫu. */
@@ -789,6 +798,40 @@ export class Harness {
     const res = await this.api.get("/__test__/slack-catchup/slack");
     pushOk(res, "GET /__test__/slack-catchup/slack");
     return ((await res.json()) as { authTests: number }).authTests;
+  }
+  /** 176f: treo mọi lần gọi AI memo kế tiếp tới `releaseCatchupAi()` hoặc tới khi app cắt (huỷ, gỡ workspace, reset). */
+  async holdCatchupAi() {
+    const res = await this.api.post("/__test__/slack-catchup/ai/hold");
+    pushOk(res, "POST /__test__/slack-catchup/ai/hold");
+  }
+  async releaseCatchupAi() {
+    const res = await this.api.post("/__test__/slack-catchup/ai/release");
+    pushOk(res, "POST /__test__/slack-catchup/ai/release");
+  }
+  /** 176f: xếp lỗi cho các lần gọi AI memo kế tiếp, mỗi lần một lỗi. */
+  async failCatchupAi(failures: CatchupAiFailureScript[]) {
+    const res = await this.api.post("/__test__/slack-catchup/ai/fail", { data: { failures } });
+    pushOk(res, "POST /__test__/slack-catchup/ai/fail");
+  }
+  /** 176f: số lần AI memo được gọi từ lần `reset` gần nhất và cách gọi người đọc ở lần gọi tóm gần nhất. */
+  async catchupAi(): Promise<{ calls: number; callNames: string[] | null }> {
+    const res = await this.api.get("/__test__/slack-catchup/ai");
+    pushOk(res, "GET /__test__/slack-catchup/ai");
+    return res.json();
+  }
+  /** 176f: treo việc đọc tin của một channel tới `releaseSlack()`. */
+  async holdSlackChannel(channelId: string) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/hold", { data: { channelId } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/hold");
+  }
+  async releaseSlack() {
+    const res = await this.api.post("/__test__/slack-catchup/slack/release");
+    pushOk(res, "POST /__test__/slack-catchup/slack/release");
+  }
+  /** 176f: ghi thẳng một memo `running` không ai chạy (app tắt đột ngột): đọc ra là `interrupted`. Mặc định của admin mặc định. */
+  async seedInterruptedMemo(memo: { username?: string; from: string; to: string; channels: Array<{ workspaceId: number; channelId: string }> }) {
+    const res = await this.api.post("/__test__/slack-catchup/memos/interrupted", { data: memo });
+    pushOk(res, "POST /__test__/slack-catchup/memos/interrupted");
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
