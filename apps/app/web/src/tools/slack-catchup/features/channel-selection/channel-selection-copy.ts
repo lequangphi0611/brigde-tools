@@ -31,8 +31,8 @@ export const copy = {
   private: "Riêng tư",
   alsoIn: (names: readonly string[]) => `cũng có ở ${names.join(", ")}`,
   blocked: {
-    channel_external: "Chung với tổ chức khác nên tạm chưa cho gửi tới AI.",
-    channel_sharing_unknown: "Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI.",
+    channel_external: "Chung với tổ chức khác nên không gửi tới AI. Hãy đọc channel này trên Slack.",
+    channel_sharing_unknown: "Slack không cho biết channel này có chung với tổ chức khác không, nên không gửi tới AI. Hãy đọc channel này trên Slack.",
   },
 
   sourceLabel: { not_connected: "Chưa kết nối", needs_reentry: "Cần nhập lại", failed: "Chưa đọc được" },
@@ -86,8 +86,8 @@ export const copy = {
     date_in_future: "Đến ngày đang sau hôm nay. Chọn hôm nay hoặc ngày trước đó.",
     channel_not_member: (workspace: string) =>
       `Không còn thấy channel này ở “${workspace}”: có thể bạn đã rời channel hoặc channel đã được lưu trữ. Bỏ ra để kiểm tra tiếp.`,
-    channel_external: "Chung với tổ chức khác nên tạm chưa cho gửi tới AI. Bỏ ra để kiểm tra tiếp.",
-    channel_sharing_unknown: "Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI. Bỏ ra để kiểm tra tiếp.",
+    channel_external: "Chung với tổ chức khác nên không gửi tới AI. Bỏ ra để kiểm tra tiếp.",
+    channel_sharing_unknown: "Slack không cho biết channel này có chung với tổ chức khác không, nên không gửi tới AI. Bỏ ra để kiểm tra tiếp.",
     channel_duplicate: "Channel này trùng với một channel khác bạn đã chọn (một channel có ở hai workspace). Bỏ một trong hai.",
     source_unavailable: (workspace: string) => `Chưa kiểm được channel này vì chưa đọc được “${workspace}”.`,
     workspace_gone_channel: (workspace: string) => `Workspace “${workspace}” không còn trong danh sách được phép. Bỏ channel này ra để kiểm tra tiếp.`,
