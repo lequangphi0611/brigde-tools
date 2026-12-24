@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database } from "../shared/infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "../shared/testing/clear-storage.ts";
 import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
+import { slackCatchupHarness, type SlackCatchupHarnessDeps } from "../tools/slack-catchup/test-harness/routes.ts";
 import { translatorHarness, type TranslatorHarnessDeps } from "../tools/translator/test-harness/routes.ts";
 import { worklogAssistantHarness, type WorklogAssistantHarnessDeps } from "../tools/worklog-assistant/test-harness/routes.ts";
 import type { HarnessBackupStatus } from "./harness-backup-status.ts";
@@ -38,12 +39,15 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   network: HarnessNetwork;
   /** Đồ giả của Worklog Assistant (088): `/__test__/worklog-assistant/*`; `/reset` về kịch bản mặc định. */
   worklogAssistant: WorklogAssistantHarnessDeps;
+  /** Slack giả của Slack Catchup (174f): `/__test__/slack-catchup/*`; `/reset` về workspace giả ban đầu. */
+  slackCatchup: SlackCatchupHarnessDeps;
   /** Thư mục đợt "Có gì mới" giả (125): `POST /__test__/whats-new/batches`; `/reset` về rỗng (0 đợt). */
   whatsNew: WhatsNewHarness;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
   const worklogAssistant = worklogAssistantHarness(deps.worklogAssistant);
+  const slackCatchup = slackCatchupHarness(deps.slackCatchup);
   // 052 (D-9): route đổi trạng thái NGOÀI luồng ứng dụng mà production có route/tiến trình riêng → phát mọi chủ đề + kiểm lại
   // kết nối sau khi xong. Route chạy luồng nền thật (/poll, /translate…) và route chỉ nạp đồ giả không phát: tín hiệu phải đến từ nối dây thật.
   r.use("*", async (c, next) => {
@@ -65,6 +69,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     deps.network.reset(); // 032: về loopback
     deps.aiSecrets.reset(); // 067: khoá chủ giả rỗng (bảng ai_* đã bị clearAllTables xoá)
     worklogAssistant.reset(); // 088: FakeJiraGateway về mặc định, calls = 0 (worklog.jiraBaseUrl đã bị clearAllTables xoá)
+    slackCatchup.reset(); // 174f: Slack giả về FAKE_SLACK_WORKSPACES, xoá lỗi xếp hàng và sổ lời gọi
     deps.whatsNew.reset(); // 125: thư mục đợt giả rỗng + nạp lại (0 đợt); bảng dấu đã xem đã bị clearAllTables xoá
     return c.json({ ok: true });
   });
@@ -110,6 +115,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   r.route("/push", deps.push.routes);
   r.route("/ai-secrets", deps.aiSecrets.routes);
   r.route("/worklog-assistant", worklogAssistant.routes);
+  r.route("/slack-catchup", slackCatchup.routes);
   r.route("/whats-new", deps.whatsNew.routes);
   r.route("/", networkRoutes(deps.network));
   r.route("/", translator.routes);

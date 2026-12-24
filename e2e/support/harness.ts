@@ -313,6 +313,15 @@ export interface BackupStatusSeed {
   folder: string | null;
 }
 
+/** 174f: lỗi của một lời gọi Slack giả, cùng dạng `SlackCallFailure` của app. */
+export type SlackFailureScript =
+  | { kind: "slack_error"; code: string }
+  | { kind: "rate_limited"; retryAfterSec: number | null }
+  | { kind: "http_status"; status: number }
+  | { kind: "redirected" }
+  | { kind: "bad_response" }
+  | { kind: "unreachable"; reason: "dns" | "refused" | "timeout" | "tls" | "reset" | "proxy" | "network" };
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -747,6 +756,25 @@ export class Harness {
   async setBackupStatus(status: BackupStatusSeed | null) {
     const res = await this.api.post("/__test__/backup-status", { headers: { "content-type": "application/json" }, data: JSON.stringify(status) });
     pushOk(res, "POST /__test__/backup-status");
+  }
+  /**
+   * 174f: đổi câu trả lời `auth.test` của workspace giả giữ `token` (khoá vắng giữ nguyên; `scopes: null` = không đọc được quyền).
+   * Route chưa có, body sai hay token lạ → throw. `reset` đưa Slack giả về ban đầu.
+   */
+  async setSlackWorkspace(token: string, changes: { scopes?: string[] | null; url?: string | null; enterpriseId?: string | null; isEnterpriseInstall?: boolean }) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/workspace", { data: { token, ...changes } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/workspace");
+  }
+  /** 174f: xếp lỗi cho các lời gọi Slack giả kế tiếp, mỗi lời gọi một lỗi. */
+  async failSlack(failures: SlackFailureScript[]) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/fail", { data: { failures } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/fail");
+  }
+  /** 174f: số lần app gọi `auth.test` của Slack giả từ lần `reset` gần nhất. */
+  async slackAuthTests(): Promise<number> {
+    const res = await this.api.get("/__test__/slack-catchup/slack");
+    pushOk(res, "GET /__test__/slack-catchup/slack");
+    return ((await res.json()) as { authTests: number }).authTests;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

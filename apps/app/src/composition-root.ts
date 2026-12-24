@@ -33,6 +33,7 @@ import { abortableWait } from "./tools/slack-catchup/contexts/catchup/infrastruc
 import type { CatchupChannelsApiDeps } from "./tools/slack-catchup/http/catchup-channels-api.ts";
 import type { SlackConnectionApiDeps } from "./tools/slack-catchup/http/slack-connection-api.ts";
 import { FAKE_SLACK_WORKSPACES, FakeSlackGateway } from "./tools/slack-catchup/test-harness/fake-slack-gateway.ts";
+import type { SlackCatchupHarnessDeps } from "./tools/slack-catchup/test-harness/routes.ts";
 import type { SlackCatchupApiDeps } from "./tools/slack-catchup/http/slack-catchup-api.ts";
 import type { SlackMemoTrialRuntimeFactory, TrialAiCheck, TrialOpenResult } from "./tools/slack-catchup/cli/slack-memo-trial/trial-runtime.ts";
 import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
@@ -467,6 +468,8 @@ export interface Deps extends TranslatorApiDeps {
     aiSecrets: AiSecretsHarness;
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
+    /** Slack giả (174f): `/__test__/slack-catchup/slack*`; `/reset` về workspace giả ban đầu. */
+    slackCatchup: SlackCatchupHarnessDeps;
     /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
     worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; editExamples: EditExampleSeedDeps };
     /** Thư mục đợt "Có gì mới" giả (125, D-8): `POST /__test__/whats-new/batches` thay file rồi nạp lại catalog; `/reset` về rỗng. */
@@ -1688,8 +1691,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
       instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
     });
+    const fakeSlack = new FakeSlackGateway(...FAKE_SLACK_WORKSPACES);
     const slackCatchup = wireSlackCatchup({
-      storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: new FakeSlackGateway(...FAKE_SLACK_WORKSPACES), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress,
+      storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: fakeSlack, cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress,
       ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildFakeCatchupAi }), signals: pushHub, log: () => {},
     });
     return {
@@ -1742,7 +1746,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");

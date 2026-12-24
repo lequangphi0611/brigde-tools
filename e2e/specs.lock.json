@@ -90,6 +90,7 @@
   "e2e/specs/157-todo-child-sticky.spec.ts": "f97d30d3df102212c3b75a3eab8d73fc4b5a82bf5184d50ac526d7ec731bff40",
   "e2e/specs/158-todo-close-child-sticky.spec.ts": "294ebb40ad095be5131b37ff92c6fb1f89e974d7a0238c36a0b86d92c09ceb46",
   "e2e/specs/159-todo-free-board.spec.ts": "51b7577e21eab5232b57f05437e8540a4af03348111bc3feb26113cfdb2e740a",
-  "e2e/specs/173-slack-catchup-settings.spec.ts": "4297c15308a5509253d043eaa555eacbebd67349bb086d888273897fb2566ac6",
+  "e2e/specs/173-slack-catchup-settings.spec.ts": "9fea5ab85028b955bc1baf1bb6448866787648e331339d75c7d16eda0a2bf26c",
+  "e2e/specs/174-slack-connections.spec.ts": "076af62534b74d274a7cda6c9dc13e95f6c9e6a6cf169b5ed778c622b4f94f8e",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

@@ -46,6 +46,11 @@ export interface FakeSlackCall {
   readonly channelId?: string;
 }
 
+/** Phần của câu trả lời `auth.test` mà harness đổi được (174f); `scopes: null` = không đọc được quyền. */
+export type FakeSlackAuthChanges = {
+  readonly [K in "url" | "enterpriseId" | "isEnterpriseInstall" | "scopes"]?: SlackAuthInfo[K] | undefined;
+};
+
 const INVALID_AUTH: { readonly ok: false; readonly failure: SlackCallFailure } = { ok: false, failure: { kind: "slack_error", code: "invalid_auth" } };
 
 const READ_SCOPES = ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify"];
@@ -92,9 +97,36 @@ export class FakeSlackGateway implements SlackGateway {
   private readonly queued: SlackCallFailure[] = [];
 
   private workspaces: readonly FakeSlackWorkspace[];
+  private readonly initial: readonly FakeSlackWorkspace[];
 
   constructor(...workspaces: readonly FakeSlackWorkspace[]) {
     this.workspaces = workspaces;
+    this.initial = workspaces;
+  }
+
+  /** Về trạng thái lúc dựng: workspace ban đầu, không lỗi xếp hàng, không `unreachable`, sổ lời gọi rỗng (harness `/reset`). */
+  reset(): void {
+    this.workspaces = this.initial;
+    this.queued.length = 0;
+    this.unreachable = null;
+    this.calls.length = 0;
+  }
+
+  /** Đổi câu trả lời `auth.test` của workspace giữ `token` (khoá vắng thì giữ nguyên); `false` = không workspace nào giữ token đó. */
+  amendAuth(token: string, changes: FakeSlackAuthChanges): boolean {
+    if (!this.workspaces.some((w) => w.token === token)) return false;
+    const { scopes, url, enterpriseId, isEnterpriseInstall } = changes;
+    this.workspaces = this.workspaces.map((w) => {
+      if (w.token !== token) return w;
+      const auth = {
+        ...w.auth,
+        ...(url === undefined ? {} : { url }),
+        ...(enterpriseId === undefined ? {} : { enterpriseId }),
+        ...(isEnterpriseInstall === undefined ? {} : { isEnterpriseInstall }),
+      };
+      return { ...w, scopes: scopes === undefined ? w.scopes : scopes, auth };
+    });
+    return true;
   }
 
   /** Thay toàn bộ workspace giả. */
