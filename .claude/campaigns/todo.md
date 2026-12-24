@@ -29,11 +29,12 @@
 | 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | ✅ | aef4f28 |
-| 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | chờ (làm sau khi PR #49 merge, để không lẫn vào PR đó) | |
+| 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | ✅ (story 161; user duyệt khoá lại 092 ngày 2026-12-24) | d034986 |
+| 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | chờ | |
 | 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
-| 6 | 150 cờ Quan trọng, hạn | /feature | chờ | |
+| 6 | 150b cờ Quan trọng, hạn cho issue | /feature | chờ (sau 149) | |
 | 7 | 151 gợi ý hai nhóm | /feature | chờ | |
 | 8 | 152 lệnh số đo dùng thật | /feature | chờ | |
 | 9 | Replan sau K2 | /roadmap replan todo | chờ (cần user: K2, 3 tuần) | |
@@ -45,7 +46,7 @@ K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành 
 
 ## Hẹn kế
 Không hẹn, chờ user gọi.
-2026-12-24: gọi `next` nhưng chưa mục nào chạy được. 3e-1 chờ PR #49 merge; 148 chờ K1, kéo theo 149–152. Đã đề xuất đưa phần việc gõ tay của 150 lên trước K1, chờ user chọn.
+Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không chờ gì.
 
 ## Cần user xác nhận cuối chiến dịch
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
@@ -57,7 +58,7 @@ Không hẹn, chờ user gọi.
 - 157: hai luật "chưa tick được" và "tầng trên mở lại" chuyển từ 158 sang 157. Khoá 49 e2e; sửa rồi khoá lại hai chỗ: AC-3 thêm sticky đệm (lỗi kỹ thuật), AC-5 thứ tự việc đã xong (user đồng ý 2026-12-24).
 - 157: migration **0046**; `git fetch` rồi kiểm lại số ngay trước merge.
 - 158 làm ngay sau 157 (bảng phình khi sticky con đã xong còn nằm lại); đọc mục "158, đọc trước khi viết spec" trong spec 157.
-- 159: **PR #49** (user nhờ tạo 2026-12-24, **chưa merge, chờ user**), "Có gì mới" đợt `2026-12-24-todo-free-board` (orchestrator chọn phát hành).
+- 159: **PR #49** (đã merge 2026-12-24; từ 161 làm ở nhánh làm lại từ `main`), "Có gì mới" đợt `2026-12-24-todo-free-board` (orchestrator chọn phát hành).
 - 159: migration **0047** trùng số với nhánh PR #47 (0047–0049 của slack-catchup). User 2026-12-24: chưa build bản nào của nhánh đó, nên `app.db` thật chưa chạy 0047. PR merge trước giữ số, PR sau đánh số lại; `git fetch` rồi kiểm lại ngay trước merge.
 - 159: e2e khoá 53 test, khoá lại hai chỗ: AC-2 thêm bước đưa focus về ô tên (lỗi kỹ thuật), AC-9 số kết nối từ 2 xuống 1 (user đồng ý).
 - 159, từ dùng thử, chờ user chọn: giữ cách xếp cũ qua tải lại; dấu hiệu có sticky nằm dưới; chỗ trống cho form, sticky con (user đã chọn "được che"). Orchestrator khuyên để tới khi dùng thật.
