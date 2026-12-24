@@ -187,6 +187,15 @@ describe("177 đọc và xoá memo qua API", () => {
     expect((await admin("GET", `/memos/${id}`)).status).toBe(200);
   });
 
+  it("AC-8 từ máy khác qua LAN: xem danh sách, đọc và xoá được như trên máy chạy app", async () => {
+    await ready();
+    const id = await make();
+    await post("/client-address", { address: "192.168.1.20" });
+    expect((await admin("GET", "/memos")).status).toBe(200);
+    expect((await admin("GET", `/memos/${id}`)).status).toBe(200);
+    expect(await result(await admin("DELETE", `/memos/${id}`))).toEqual([200, { ok: true }]);
+  });
+
   it("AC-5 xoá: hết trong danh sách, đọc lại 404; đang chạy thì 409; id lạ 404", async () => {
     await ready();
     const id = await make();

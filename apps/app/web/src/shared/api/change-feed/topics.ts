@@ -35,7 +35,7 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   // 145: bảng việc của chính người xem (server chỉ phát tới họ).
   "todo.board": [["todo", "board"]],
   // 176f: memo của chính người xem đổi trạng thái hay tiến độ (server chỉ phát tới chủ memo). Danh sách channel (hỏi Slack) không tải lại.
-  "slack-catchup.memo": [["slack-catchup", "memo-latest"]],
+  "slack-catchup.memo": [["slack-catchup", "memo-latest"], ["slack-catchup", "memos"], ["slack-catchup", "memo"]],
   [SESSION_TOPIC]: [["app", "session"]],
 };
 
@@ -52,6 +52,9 @@ const REREAD_AFTER_IN_FLIGHT: readonly QueryKey[] = [
   ["todo", "board"],
   // 176f: tiến độ dồn dập, mất tín hiệu cuối là kẹt ở "đang chạy".
   ["slack-catchup", "memo-latest"],
+  // 177f: danh sách và trang đọc, cùng lý do; 404 sau khi xoá không được mất.
+  ["slack-catchup", "memos"],
+  ["slack-catchup", "memo"],
 ];
 
 /** `queryKey` thuộc nhóm "tải lại thêm một lần sau lần đang chạy" (so tiền tố như `invalidateQueries`). */

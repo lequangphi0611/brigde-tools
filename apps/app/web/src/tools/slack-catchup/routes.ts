@@ -2,6 +2,7 @@ import { createRoute } from "@tanstack/react-router";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
 import { ChannelSelectionPage } from "./features/channel-selection/index.ts";
+import { MemoListPage, MemoPage } from "./features/memo-reader/index.ts";
 import { SlackConnectionsPage } from "./features/slack-connections/index.ts";
 import { SourceSettingsPage } from "./features/source-settings/index.ts";
 
@@ -38,4 +39,23 @@ export const catchupChannelsRoute = createRoute({
   component: ChannelSelectionPage,
 });
 
-export const slackCatchupRoutes = [catchupChannelsRoute, catchupConnectionsRoute, catchupSettingsRoute];
+/** Danh sách memo và trang đọc (177f): chỉ cần quyền dùng tool. */
+export const catchupMemosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/slack-catchup",
+  beforeLoad: async ({ context }) => {
+    await requireTool("slack-catchup", context);
+  },
+  component: MemoListPage,
+});
+
+export const catchupMemoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/slack-catchup/memos/$id",
+  beforeLoad: async ({ context }) => {
+    await requireTool("slack-catchup", context);
+  },
+  component: MemoPage,
+});
+
+export const slackCatchupRoutes = [catchupMemosRoute, catchupMemoRoute, catchupChannelsRoute, catchupConnectionsRoute, catchupSettingsRoute];

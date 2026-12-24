@@ -39,6 +39,8 @@ export function MemoCard({ memo, headingRef, rerunBlock, onRerun, onCancel, onFo
   const rerunnable = canRerun(memo);
   const impossible = rerunnable && memo.channels.every((c) => c.workspaceRemoved);
   const detailed = !compact && memo.channels.some((c) => channelRead(c) !== null);
+  // Chỉ khi có gì để đọc (177 AC-10): `done` có gọi AI, hoặc `partial`.
+  const readable = (memo.status === "done" && memo.ai.calls > 0) || memo.status === "partial";
 
   // Kết quả đã hiện ra lúc trang đang được nhìn thì lần mở sau thu gọn.
   useEffect(() => {
@@ -86,7 +88,7 @@ export function MemoCard({ memo, headingRef, rerunBlock, onRerun, onCancel, onFo
           {result === null ? null : compact ? (
             <p className="t-ui" data-testid="catchup-memo-summary">{result.summary}</p>
           ) : (
-            <Result view={result} noReader={(memo.status === "done" && memo.ai.calls > 0) || memo.status === "partial"} />
+            <Result view={result} />
           )}
         </div>
         <ul className={detailed ? styles.plainList : styles.inlineList}>
@@ -132,20 +134,29 @@ export function MemoCard({ memo, headingRef, rerunBlock, onRerun, onCancel, onFo
         </div>
       ) : null}
       {impossible ? <p className="t-meta" data-testid="catchup-memo-rerun-impossible">{memoCopy.rerunImpossible}</p> : null}
-      {rerunnable && !impossible ? (
+      {readable || (rerunnable && !impossible) ? (
         <div className={styles.actions}>
-          <Button
-            disabled={rerunBlock !== null}
-            aria-describedby={rerunBlock !== null ? blockId : undefined}
-            onClick={(e) => onRerun(e.currentTarget)}
-            data-testid="catchup-memo-rerun"
-          >
-            {memoCopy.rerun}
-          </Button>
-          {rerunBlock !== null ? (
-            <p id={blockId} className={`${styles.muted} t-meta`} data-testid="catchup-memo-rerun-blocked" data-reason={rerunBlock}>
-              {memoCopy.rerunBlocked[rerunBlock]}
-            </p>
+          {readable ? (
+            <Link to="/slack-catchup/memos/$id" params={{ id: String(memo.id) }} className={styles.readLink} data-testid="catchup-memo-read">
+              {memoCopy.read}
+            </Link>
+          ) : null}
+          {rerunnable && !impossible ? (
+            <>
+              <Button
+                disabled={rerunBlock !== null}
+                aria-describedby={rerunBlock !== null ? blockId : undefined}
+                onClick={(e) => onRerun(e.currentTarget)}
+                data-testid="catchup-memo-rerun"
+              >
+                {memoCopy.rerun}
+              </Button>
+              {rerunBlock !== null ? (
+                <p id={blockId} className={`${styles.muted} t-meta`} data-testid="catchup-memo-rerun-blocked" data-reason={rerunBlock}>
+                  {memoCopy.rerunBlocked[rerunBlock]}
+                </p>
+              ) : null}
+            </>
           ) : null}
         </div>
       ) : null}
@@ -204,7 +215,7 @@ function Running({ memo, progress }: { readonly memo: Memo; readonly progress: M
   );
 }
 
-function Result({ view, noReader }: { readonly view: ResultView; readonly noReader: boolean }) {
+function Result({ view }: { readonly view: ResultView }) {
   const lines = view.lines.map((l) => (
     <p key={l.message} className="t-ui">
       {l.message}
@@ -223,7 +234,6 @@ function Result({ view, noReader }: { readonly view: ResultView; readonly noRead
       ) : (
         <Notice variant={view.variant} flush {...(view.title !== null ? { title: view.title } : {})}>{lines}</Notice>
       )}
-      {noReader ? <p className={`${styles.muted} t-meta`} data-testid="catchup-memo-no-reader">{memoCopy.noReader}</p> : null}
     </div>
   );
 }

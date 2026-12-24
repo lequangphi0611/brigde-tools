@@ -1,3 +1,5 @@
+import { resultCopy } from "../../shared/memo-result.ts";
+
 /** Copy của khung memo, câu báo AI, hộp xác nhận, hộp huỷ (mục "UI (176f)"). Câu theo `status`/`reason`/`read` ở `shared/memo-labels.ts`. */
 export const memoCopy = {
   title: "Memo gần nhất",
@@ -15,7 +17,7 @@ export const memoCopy = {
     ai: "Xử lý phần AI ở trên trước.",
   },
   rerunImpossible: "Mọi channel của memo này thuộc workspace đã bị gỡ nên không chạy lại được. Chọn channel khác để tạo memo mới.",
-  noReader: "Bản này chưa mở được memo để đọc.",
+  read: "Đọc memo",
 
   step: { reading: "Bước 1/3: Đọc Slack", summarizing: "Bước 2/3: Tóm tin bằng AI", merging: "Bước 3/3: Ghép thành memo" },
   reading: (channel: string, workspace: string, nth: number, total: number) => `Đang đọc ${channel} · ${workspace}, channel thứ ${nth} trên ${total}.`,
@@ -27,29 +29,8 @@ export const memoCopy = {
   },
   keepsRunning: "Đóng tab hay sang trang khác thì memo vẫn chạy. Quay lại trang này để xem kết quả.",
 
-  done: "Memo đã tạo xong và được lưu.",
-  noMessages: "Không có tin nào có chữ trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI.",
-  noMessagesShort: "Không có tin nào có chữ trong khoảng ngày này.",
-  partialTitle: "Memo này chưa đủ",
-  partialMissing: (missing: number, total: number) => `Không đọc được ${missing} trên ${total} channel. Memo không có tin nào của các channel đó.`,
-  partialParts: "Đọc được mọi channel, nhưng có vài phần tin AI chưa tóm được.",
-  partialShortMissing: (missing: number, total: number) => `Memo này chưa đủ: không đọc được ${missing} trên ${total} channel.`,
-  partialShortParts: "Memo này chưa đủ: AI chưa tóm hết tin.",
-  partialShortTooLarge: "Memo này chưa đủ: chưa ghép được các ý.",
-  failedTitle: "Không có memo",
-  failedShort: "Không tạo được memo.",
-  cancelled: "Bạn đã huỷ memo này. Không có nội dung nào được giữ lại.",
-  cancelledShort: "Bạn đã huỷ memo này.",
-  removed: "Memo dừng vì admin đã gỡ một workspace trong memo này. Không có nội dung nào được giữ lại.",
-  removedShort: "Memo dừng vì admin đã gỡ một workspace.",
-  interruptedTitle: "Chưa có memo",
-  interrupted: (canRerun: boolean) =>
-    `Memo bị dừng giữa chừng, thường vì Bridge Tools tắt hoặc khởi động lại. App không tự chạy lại${canRerun ? "; cần thì bấm “Chạy lại”" : ""}.`,
-  interruptedShort: "Chưa có memo: bị dừng giữa chừng.",
-  keyLink: "Mở Key AI",
+  ...resultCopy,
   readOk: "Đã đọc",
-  readFailed: "Không đọc được",
-  connect: "Kết nối Slack",
 
   usageBoth: (calls: string, input: string, output: string) => `Đã gọi AI ${calls} lần. AI báo đã dùng ${input} token vào và ${output} token ra.`,
   usageNoOutput: (calls: string, input: string) => `Đã gọi AI ${calls} lần. AI báo đã dùng ${input} token vào, không báo số token ra.`,

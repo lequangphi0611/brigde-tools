@@ -78,8 +78,8 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 177b | ✅ API đọc, liệt kê, xoá memo; dựng link tin gốc | S | 176b |
 | 178b | ✅ Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 174b, 177b |
 | 176f | ✅ Nút tạo memo, tiến độ, huỷ, chạy lại | S | 176b, 175f |
-| 177f | Trang đọc memo, danh sách và xoá memo | M | 177b, 176f |
-| 178f | Hộp xác nhận gỡ workspace, nhãn "workspace đã gỡ" | S | 178b, 177f |
+| 177f | Trang đọc memo, danh sách và xoá memo; nhãn "workspace đã gỡ" | M | 177b, 176f |
+| 178f | Hộp xác nhận gỡ workspace | S | 178b, 177f |
 
 Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spec của `b`; `f` đọc từ đó. Khi thiết kế giao diện thấy API thiếu thì `f` được sửa backend trong phạm vi story, có unit test.
 
@@ -212,4 +212,4 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 - Ngưỡng đạt (0 việc đang chờ tôi bị sót, tối đa 1 ý sai trong 10, dưới 10 phút để biết việc đầu tiên): orchestrator tạm dùng theo quyền uỷ, user xác nhận lúc chấm 172b.
 - Kỳ nghỉ đã qua dùng để chấm: user chọn khi chạy lệnh của 170b.
 - **Trước khi thêm admin thứ hai hoặc mở cho member (M4):** khi khoá hoặc hạ quyền một tài khoản thì xử lý token Slack và memo đang chạy của người đó thế nào.
-- **Trước 177f:** khi app mở qua LAN, memo đọc được từ máy khác hay chỉ trên máy chạy app.
+- ~~Trước 177f: memo qua LAN.~~ Đã chốt ở spec 177 (AC-8): đọc và xoá được từ máy khác qua LAN.

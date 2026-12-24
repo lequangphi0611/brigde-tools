@@ -1,43 +1,15 @@
 import { channelTitle, formatCount } from "../../shared/format.ts";
-import { channelReadProblem, memoReason, partialFollowUp, WORKSPACE_REMOVED_REASON, type MemoStatus } from "../../shared/memo-labels.ts";
+import { channelReadProblem } from "../../shared/memo-labels.ts";
+import { numberOrNull, objectOf, parseMemo, stringOrNull, type Memo, type MemoChannel } from "../../shared/memo.ts";
 import { createCopy, memoCopy } from "./memo-run-copy.ts";
 
 /** Logic thuần của memo (176f): đọc JSON của API, cách gọi, memo cũ → lựa chọn, memo → phần hiện trên khung. */
 
-// ---- Hợp đồng API (khai báo lại, web không import server) ----
+// ---- Hợp đồng API (khai báo lại, web không import server; `Memo` ở `shared/memo.ts`) ----
 
-export interface MemoChannel {
-  readonly workspaceId: number;
-  readonly workspaceName: string;
-  readonly channelId: string;
-  readonly name: string;
-  readonly isPrivate: boolean;
-  /** `null` khi chưa có kết quả; mã lạ vẫn giữ để hiện câu mặc định. */
-  readonly read: string | null;
-  readonly workspaceRemoved: boolean;
-}
-
-export type ProgressStep = "reading" | "summarizing" | "merging";
-
-export interface MemoProgress {
-  readonly step: ProgressStep;
-  readonly done: number;
-  readonly total: number;
-  readonly waiting: "slack" | "gateway" | null;
-}
-
-export interface Memo {
-  readonly id: number;
-  readonly status: MemoStatus;
-  readonly reason: string | null;
-  readonly from: string;
-  readonly to: string;
-  readonly callNames: readonly string[];
-  readonly createdAt: string;
-  readonly channels: readonly MemoChannel[];
-  readonly progress: MemoProgress | null;
-  readonly ai: { readonly calls: number; readonly inputTokens: number | null; readonly outputTokens: number | null };
-}
+export { parseMemo };
+export type { Memo, MemoChannel, MemoProgress, ProgressStep } from "../../shared/memo.ts";
+export { resultView, type ResultLine, type ResultView } from "../../shared/memo-result.ts";
 
 export interface Latest {
   readonly memo: Memo | null;
@@ -61,55 +33,6 @@ export type Settled =
   | Exclude<StartOutcome, { readonly kind: "created" }>
   | { readonly kind: "created" }
   | { readonly kind: "memo_running"; readonly own: true };
-
-const STATUSES: readonly string[] = ["running", "done", "partial", "failed", "cancelled", "interrupted"];
-const STEPS: readonly string[] = ["reading", "summarizing", "merging"];
-
-const objectOf = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : null);
-const numberOrNull = (v: unknown): number | null => (typeof v === "number" ? v : null);
-const stringOrNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
-
-function parseChannel(raw: unknown): MemoChannel | null {
-  const o = objectOf(raw);
-  if (o === null || typeof o.workspaceId !== "number" || typeof o.channelId !== "string" || typeof o.name !== "string") return null;
-  if (typeof o.workspaceName !== "string") return null;
-  return {
-    workspaceId: o.workspaceId,
-    workspaceName: o.workspaceName,
-    channelId: o.channelId,
-    name: o.name,
-    isPrivate: o.isPrivate === true,
-    read: stringOrNull(o.read),
-    workspaceRemoved: o.workspaceRemoved === true,
-  };
-}
-
-function parseProgress(raw: unknown): MemoProgress | null {
-  const o = objectOf(raw);
-  if (o === null || typeof o.step !== "string" || !STEPS.includes(o.step) || typeof o.done !== "number" || typeof o.total !== "number") return null;
-  return { step: o.step as ProgressStep, done: o.done, total: o.total, waiting: o.waiting === "slack" || o.waiting === "gateway" ? o.waiting : null };
-}
-
-export function parseMemo(raw: unknown): Memo | null {
-  const o = objectOf(raw);
-  const ai = objectOf(o?.ai);
-  if (o === null || ai === null || typeof o.id !== "number" || typeof o.status !== "string" || !STATUSES.includes(o.status)) return null;
-  if (typeof o.from !== "string" || typeof o.to !== "string" || typeof o.createdAt !== "string" || !Array.isArray(o.callNames) || !Array.isArray(o.channels)) return null;
-  const channels = o.channels.map(parseChannel);
-  if (channels.some((c) => c === null) || typeof ai.calls !== "number") return null;
-  return {
-    id: o.id,
-    status: o.status as MemoStatus,
-    reason: stringOrNull(o.reason),
-    from: o.from,
-    to: o.to,
-    callNames: o.callNames.filter((n): n is string => typeof n === "string"),
-    createdAt: o.createdAt,
-    channels: channels as MemoChannel[],
-    progress: parseProgress(o.progress),
-    ai: { calls: ai.calls, inputTokens: numberOrNull(ai.inputTokens), outputTokens: numberOrNull(ai.outputTokens) },
-  };
-}
 
 /** Sai dạng → `null` (coi như không đọc được). */
 export function parseLatest(json: unknown): Latest | null {
@@ -267,60 +190,6 @@ export function slackCheckView(check: SlackCheck): { readonly kind: "connection"
   if (!TEMPORARY.includes(check.reason) && CONNECTION.test(check.reason)) return { kind: "connection", message: createCopy.connection };
   if (check.reason === "slack_rate_limited") return { kind: "temporary", message: createCopy.rateLimited(check.retryAfterSec) };
   return { kind: "temporary", message: check.reason === "slack_unreachable" ? createCopy.unreachable : createCopy.slackError };
-}
-
-// ---- Kết quả trên khung memo (AC-22, AC-23) ----
-
-export interface ResultLine {
-  readonly message: string;
-  readonly keyLink: boolean;
-}
-
-export interface ResultView {
-  readonly variant: "plain" | "warning" | "error";
-  readonly title: string | null;
-  readonly lines: readonly ResultLine[];
-  /** Câu một dòng của dạng thu gọn. */
-  readonly summary: string;
-}
-
-const line = (message: string, keyLink = false): ResultLine => ({ message, keyLink });
-const missingReads = (memo: Memo): number => memo.channels.filter((c) => c.read !== null && c.read !== "ok").length;
-
-export function resultView(memo: Memo): ResultView | null {
-  const total = memo.channels.length;
-  const plain = (message: string, summary: string): ResultView => ({ variant: "plain", title: null, lines: [line(message)], summary });
-  switch (memo.status) {
-    case "running":
-      return null;
-    case "done":
-      return memo.ai.calls === 0 ? plain(memoCopy.noMessages, memoCopy.noMessagesShort) : plain(memoCopy.done, memoCopy.done);
-    case "partial": {
-      const missing = missingReads(memo);
-      const lines: ResultLine[] = [];
-      if (missing > 0) lines.push(line(memoCopy.partialMissing(missing, total)));
-      if (memo.reason !== null) {
-        const reason = memoReason(memo.reason);
-        lines.push(line(reason.message, reason.link === "ai_key"));
-        const follow = partialFollowUp(memo.reason);
-        if (follow !== null) lines.push(line(follow));
-      }
-      if (lines.length === 0) lines.push(line(memoCopy.partialParts));
-      const summary =
-        missing > 0 ? memoCopy.partialShortMissing(missing, total) : memo.reason === "too_large" ? memoCopy.partialShortTooLarge : memoCopy.partialShortParts;
-      return { variant: "warning", title: memoCopy.partialTitle, lines, summary };
-    }
-    case "failed": {
-      const reason = memoReason(memo.reason);
-      return { variant: "error", title: memoCopy.failedTitle, lines: [line(reason.message, reason.link === "ai_key")], summary: memoCopy.failedShort };
-    }
-    case "cancelled":
-      return memo.reason === WORKSPACE_REMOVED_REASON ? plain(memoCopy.removed, memoCopy.removedShort) : plain(memoCopy.cancelled, memoCopy.cancelledShort);
-    case "interrupted": {
-      const rerunnable = memo.channels.some((c) => !c.workspaceRemoved);
-      return { variant: "warning", title: memoCopy.interruptedTitle, lines: [line(memoCopy.interrupted(rerunnable))], summary: memoCopy.interruptedShort };
-    }
-  }
 }
 
 /** Các câu "đã dùng AI bao nhiêu". Số gateway không báo thì nói không có, không hiện 0. */
