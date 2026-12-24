@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CLAUDE_CLI_CONFIG, loadAppConfig } from "./app-config.ts";
+import { DEFAULT_CLAUDE_CLI_CONFIG, loadAppConfig, readConfigGhHost } from "./app-config.ts";
 
 const load = (content: string | null, dataDir = "/data") =>
   loadAppConfig({
@@ -185,5 +185,42 @@ describe("121 AC-3: khối translator", () => {
   ])("%j → config_invalid field=%s, không lộ giá trị", (translator, field) => {
     const r = load(JSON.stringify({ ...base, translator }));
     expect(r).toEqual({ ok: false, error: { code: "config_invalid", field } });
+  });
+});
+
+describe("AppConfig ghHost (181 AC-4)", () => {
+  it.each(["ghes.example", "ghes.example:8443", "  ghes.example  "])("hợp lệ %j (bỏ khoảng trắng hai đầu)", (value) => {
+    const r = load(JSON.stringify({ ghHost: value, ghHostRenamedFrom: value }));
+    expect(r.ok && r.config.ghHost).toBe(value.trim());
+    expect(r.ok && r.config.ghHostRenamedFrom).toBe(value.trim());
+  });
+
+  it("không có khoá thì không có trường", () => {
+    const r = load("{}");
+    expect(r.ok && ("ghHost" in r.config || "ghHostRenamedFrom" in r.config)).toBe(false);
+  });
+
+  it.each(["https://secret.example", "secret.example/", "secret example", "", "   ", 7, null])("sai %j: field đúng khoá, không lộ giá trị", (value) => {
+    for (const key of ["ghHost", "ghHostRenamedFrom"]) {
+      expect(load(JSON.stringify({ [key]: value }))).toEqual({ ok: false, error: { code: "config_invalid", field: key } });
+    }
+  });
+});
+
+describe("readConfigGhHost (181 AC-3, AC-6)", () => {
+  const read = (content: string | null) =>
+    readConfigGhHost("/data", () => {
+      if (content === null) throw Object.assign(new Error("x"), { code: "ENOENT" });
+      return content;
+    });
+
+  it("đọc riêng khoá ghHost, khoá khác sai cũng được", () => {
+    expect(read('\uFEFF{"ghHost":" ghes.example ","pollIntervalMin":0}')).toEqual({ kind: "set", host: "ghes.example" });
+  });
+  it("thiếu file, JSON hỏng, không phải object, thiếu khoá: absent", () => {
+    for (const c of [null, "{nope", "[]", "null", "{}"]) expect(read(c)).toEqual({ kind: "absent" });
+  });
+  it("khoá sai định dạng: invalid", () => {
+    expect(read('{"ghHost":"https://x"}')).toEqual({ kind: "invalid" });
   });
 });
