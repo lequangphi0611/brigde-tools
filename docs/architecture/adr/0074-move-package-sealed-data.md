@@ -1,6 +1,6 @@
 # ADR-0074: Gói chuyển máy: mã nguồn để rõ, dữ liệu, log và khoá chủ niêm phong bằng mật khẩu người dùng nhập
 
-- Trạng thái: Accepted (nới ADR-0040; user duyệt 2026-12-24)
+- Trạng thái: Accepted (nới ADR-0040; user duyệt 2026-12-24); mục "Điểm bảo mật chốt khi triển khai" Accepted (user duyệt 2026-12-25)
 - Ngày: 2026-12-24
 - Liên quan: story 180 (`docs/features/180-restore-on-new-machine/spec.md`), 183 (`docs/features/183-pack-for-new-machine/spec.md`), ADR-0075, ADR-0027 (khoá `dataDir` khi đụng DB), ADR-0040 và ADR-0043 (khoá chủ), ADR-0015 (khoá một instance)
 
@@ -56,14 +56,21 @@ User muốn gói mang được app, DB, log và cả bí mật, mã hoá bằng 
 - Thư mục tạm có bản rõ được xoá cả khi bấm Ctrl+C hay đóng Terminal. Bị tắt cứng (SIGKILL, mất điện) thì lần chạy sau xoá.
 - `restore.json` trong `dataDir` giữ cấu hình Claude CLI (có thể có token) từ lúc nhận dữ liệu tới khi app chạy, quyền 0600, để chạy lại không phải nhập mật khẩu. Xong thì được rút gọn.
 
-**Bổ sung chưa được user duyệt (Proposed):** biến trong `service.json` cũ có tên là token hay mật khẩu không được mang sang, chỉ báo tên. Lý do: ADR-0075 mục 5 không cho token vào `service.json`. Muốn đổi: `SECRET_NAME` trong `domain/restore-config.ts`.
-
 ## Ghi nhận khi triển khai 183
 - Đúng quyết định 6, 8, 9, 11. Mã gộp WAL: `SqliteDatabaseBackup.consolidate`; danh sách cho phép: `domain/pack-source.ts`.
 - Phần để rõ còn bị lọc lần hai: mọi tên bắt đầu bằng dấu chấm, `*.local.*`, log, file DB, `*.key`, `*.pem`; liên kết không được đi theo. Chặt hơn quyết định 8, không nới.
 - Phần dở nằm ở `<installRoot>\pack-tmp` và file `.partial` trong Downloads, chỉ chứa mã nguồn và dữ liệu đã niêm phong. Lần đóng gói sau xoá.
 - Lệnh kiểm trước thứ mà `restore` sẽ từ chối, bằng cùng hàm kiểm (`restored-config.ts`).
 - `pack` chỉ chạy từ bản cài: mã ghi gói phải là mã nằm trong gói.
+
+## Điểm bảo mật chốt khi triển khai (user duyệt 2026-12-25)
+Các điểm nằm ngoài quyết định 1 đến 13, orchestrator tự chốt khi làm 180 và 183.
+1. **Biến bí mật không được mang sang (180).** Biến trong `service.json` cũ có tên chứa `TOKEN`, `SECRET`, `PASSWORD` hay `API_KEY` bị bỏ, lệnh chỉ báo tên. Lý do: ADR-0075 mục 5 không chép token vào `service.json`. Key AI và token Jira vẫn sang được vì nằm trong `app.db`. Đổi lại: `SECRET_NAME` trong `domain/restore-config.ts`.
+2. **`restore.json` giữ cấu hình Claude CLI (180)**, có thể có token, quyền 0600, từ lúc nhận dữ liệu tới khi app chạy, rồi được rút gọn. Lý do: chạy lại không phải nhập mật khẩu. Sau đó cấu hình nằm trong release, như mọi bản cài. Đổi lại: `domain/restore-state.ts`.
+3. **Khoá chủ hỏng vẫn cho đóng gói (183).** Danh sách in ra nói rõ là không mang theo, trước khi hỏi đồng ý; các key phải nhập lại trên máy mới. Lý do: khoá hỏng thì máy cũ cũng không mở được các key đó. Lưu ý từ code: "các key" gồm cả token Jira của từng người, và file khoá tạm thời không đọc được cũng được báo như hỏng. Đổi lại: `contents()` trong `pack-service.ts`.
+4. **Thiếu thứ đã hứa thì dừng (183).** Phần mà danh sách nói là có, tới lúc niêm phong không còn đọc được, thì lệnh dừng với `contents_changed` và chạy lại app. Log là ngoại lệ, chỉ cảnh báo. Đổi lại: `requireAgreed` trong `pack-service.ts`.
+5. **Phần để rõ lọc hai lớp (183)**, chặt hơn quyết định 8: xem "Ghi nhận khi triển khai 183". Đổi lại: `domain/pack-source.ts`.
+6. **Phần dở chỉ có mã nguồn và dữ liệu đã niêm phong (183)**, ở `<installRoot>\pack-tmp` thay vì thư mục tạm của Windows; lần đóng gói sau xoá. Đổi lại: `WORK_DIR` trong `node-move-package-builder.ts`.
 
 ## Cần kiểm chứng
 - `/usr/bin/tar` của macOS đọc được `.tar.gz` do `tar.exe` của Windows tạo, kể cả đường dẫn dài (P1, P4).

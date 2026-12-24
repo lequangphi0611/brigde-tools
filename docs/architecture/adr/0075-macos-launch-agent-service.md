@@ -1,6 +1,6 @@
 # ADR-0075: Chạy nền trên macOS bằng LaunchAgent, dùng chung bố cục cài và use case với Windows
 
-- Trạng thái: Accepted
+- Trạng thái: Accepted; mục "Điểm bảo mật chốt khi triển khai" Accepted (user duyệt 2026-12-25)
 - Ngày: 2026-12-24
 - Liên quan: story 179 (`docs/features/179-macos-background-service/spec.md`), 182 (`docs/features/182-macos-deploy-rollback/spec.md`), ADR-0026 (chạy nền trên Windows), ADR-0027 (deploy từ zip), ADR-0008 (`dataDir`)
 
@@ -42,6 +42,11 @@ Máy chạy app chuyển từ Windows sang Mac mini, Windows vẫn phải dùng 
 - pnpm chạy qua `/usr/bin/env pnpm`, với biến của phiên phủ bằng `service.json.env`, `PATH` đã ghi đứng trước. Lý do: lối tắt và Terminal mới có thể thiếu PATH, proxy của phiên đã cài. Không ghi sẵn đường dẫn pnpm vì nó thường có số phiên bản.
 - Node đã ghi lúc cài không còn thì cả hai lệnh dừng ở `node_missing` trước khi đụng tới app, vì dừng app xong sẽ không chạy lại được, kể cả bản cũ.
 - Lệnh dừng chờ launchd hết báo pid (tối đa 2 giây), để lệnh chạy ngay sau không tưởng job cũ còn sống.
+
+## Điểm bảo mật chốt khi triển khai (user duyệt 2026-12-25)
+1. **Proxy trong `service.json` (179).** Lệnh cài chép cả biến proxy, nên địa chỉ proxy kèm mật khẩu thì mật khẩu nằm trong file này; quyền 0600 (quyết định 11). Lý do: thiếu proxy thì app nền không ra được mạng. Đổi lại: bỏ các biến proxy khỏi `COPIED_ENV` trong `domain/service-env.ts`.
+2. **`pnpm` lúc deploy nhận các biến đó (182)**, gồm địa chỉ proxy có thể kèm mật khẩu. Lý do: lối tắt và Terminal mới có thể thiếu proxy, CA. Đổi lại: `darwinPackageEnv` trong `domain/service-env.ts`.
+3. **Giữ FileVault (179).** Hướng dẫn khuyên giữ FileVault bật và chấp nhận mở khoá bằng tay sau khi mất điện, thay vì tắt để máy tự đăng nhập. App không tự đổi cài đặt này. Đổi lại: `docs/operations/macos.md`, mục "Mac làm server: sau khi mất điện".
 
 ## Cần kiểm chứng
 Chưa đọc được tài liệu gốc của launchd trong phiên phân tích. Bảng M trong spec 179 và 182, trọng tâm: đọc keychain và quyền Local Network khi chạy từ LaunchAgent (M3), `launchctl` khi job đang chạy, chưa nạp hoặc bị tắt (M1, M5, M5b), `/usr/bin/tar` giải nén zip bỏ một lớp thư mục (M6), đường dẫn node của Homebrew (M9). Không có CI macOS (user chốt 2026-12-24), nên mọi điểm này chỉ kiểm được trên máy của user.

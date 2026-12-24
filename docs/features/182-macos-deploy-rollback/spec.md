@@ -146,3 +146,4 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 6 Review | 2026-12-24 | reviewer: APPROVE, 0 must-fix, 2 should-fix (tài liệu), 4 nit; đã sửa hết ở `7bbe1021`. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0075 |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: M6, M7 |
+| User duyệt | 2026-12-25 | Điểm bảo mật tự chốt: `pnpm` lúc deploy nhận proxy, CA từ `service.json`. Ghi ở ADR-0075, mục "Điểm bảo mật chốt khi triển khai" |

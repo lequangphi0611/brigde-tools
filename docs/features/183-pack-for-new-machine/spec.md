@@ -201,3 +201,4 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 6 Review | 2026-12-24 | reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và dữ liệu đang chạy): không thấy đường lộ bí mật; 1 must-fix (Ctrl+C lúc nén bị bỏ qua vì `tar.exe` không nhận), 1 should-fix (khoá chủ có thể rớt khỏi gói mà vẫn báo OK), 5 nit. Đã sửa hết, có test. advisor (audit cả chiến dịch): không có mục `chặn`; sửa trong lượt này: quay về Windows phải gỡ app trên Mac chứ không chỉ `stop`, dọn dữ liệu còn trên máy cũ, bước thử trên Mac trước khi dọn |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên máy thật: P1, P1b, P2, P7 |
+| User duyệt | 2026-12-25 | Bốn điểm bảo mật tự chốt: khoá chủ hỏng vẫn đóng gói; thiếu thứ đã hứa thì dừng; lọc hai lớp phần để rõ; phần dở ở `pack-tmp`. Ghi ở ADR-0074, mục "Điểm bảo mật chốt khi triển khai" |

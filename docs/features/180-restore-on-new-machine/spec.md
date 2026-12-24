@@ -198,10 +198,11 @@ Tên lạ, trùng, thiếu phần bắt buộc, file `.sealed` thiếu hoặc sa
 Dòng `FAIL` không chứa đường dẫn hay tên máy chủ; các thứ đó ở dòng riêng.
 
 ## Quyết định
-- Cách mã hoá, bootstrap, khôi phục trọn vẹn: ADR-0074 (`docs/architecture/adr/0074-move-package-sealed-data.md`, Proposed).
+- Cách mã hoá, bootstrap, khôi phục trọn vẹn: ADR-0074 (`docs/architecture/adr/0074-move-package-sealed-data.md`, Accepted).
 - Khôi phục dữ liệu trước rồi gọi `install` của 179. Đã cài rồi mà app chưa lên thì `start`.
 - `InstallRequest` thêm `extraEnv` tuỳ chọn, chỉ có tác dụng trên macOS. Windows không truyền.
-- Biến có tên là token hay mật khẩu trong `service.json` cũ không được mang sang, theo ADR-0075 mục 5 (biến chứa token không được chép vào `service.json`). **Ngoài ADR-0074, user chưa duyệt.**
+- Biến có tên là token hay mật khẩu trong `service.json` cũ không được mang sang, theo ADR-0075 mục 5 (biến chứa token không được chép vào `service.json`). User duyệt 2026-12-25.
+- `restore.json` giữ cấu hình Claude CLI tới khi app chạy: ADR-0074, mục "Điểm bảo mật chốt khi triển khai". User duyệt 2026-12-25.
 - Gói thiếu `app.db`, `config.json` hay `service.json` là gói hỏng: 183 chỉ đóng gói từ bản đã cài và đã chạy.
 
 ## Ngoài phạm vi
@@ -237,3 +238,4 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 6 Review | 2026-12-24 | reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và mất dữ liệu): 2 must-fix, 4 should-fix, 2 nit. Sửa ở `648b6760`: `APP_DATA_DIR` có dấu `/` cuối để lại bản rõ, cấu hình Claude CLI còn sót khi bị ngắt giữa `install`, `restore.json` ghi không nguyên tử, `dataDir` là symlink, thiếu nhắc proxy khi chạy lại, biến của phiên phải thắng, lệnh gỡ khi cài bằng `--dir`. Để lại 1 nit (khoá theo thư mục gói), ghi ở Thiết kế. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0074 |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: P3 đến P6, cần gói do 183 tạo |
+| User duyệt | 2026-12-25 | Hai điểm bảo mật tự chốt: không mang biến bí mật của `service.json` cũ; `restore.json` giữ cấu hình Claude CLI tới khi app chạy. Ghi ở ADR-0074, mục "Điểm bảo mật chốt khi triển khai" |

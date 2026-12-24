@@ -290,3 +290,4 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và `pnpm test ap
 | 6 Review | 2026-12-24 | reviewer trên cả 11 bước và `5b58abf8` (181): 0 must-fix, 5 should-fix, 5 nit; 181 không có lỗi logic. Đã sửa hết ở `4a2c7a45`, nặng nhất: `stop` báo OK mà process con còn sống vì launchd dừng app trước (tái hiện được trên Linux, test chuỗi đã khoá). advisor (review): bỏ qua, giải pháp đã được tư vấn ở 1b và diff không lệch ADR-0075 |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: bảng M |
+| User duyệt | 2026-12-25 | Hai điểm bảo mật tự chốt: `service.json` chép biến proxy; giữ FileVault. Ghi ở ADR-0075, mục "Điểm bảo mật chốt khi triển khai" |
