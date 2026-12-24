@@ -1,6 +1,6 @@
 # 157 — Mở một việc thành sticky con
 
-- Trạng thái: approved (GATE 1: orchestrator duyệt theo quyền uỷ, 2026-12-24)
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`)
 - Cần UI: **có**
@@ -290,6 +290,12 @@ Quyết định và phương án loại: ADR-0063. Dưới đây là phần ADR 
 
 ## Tương thích story sau
 - **158** còn lại: nút đóng sticky con (tick việc gốc hộ), ẩn sticky con của việc gốc đã xong, lối mở lại, chữ. Không migration. Sticky con của việc gốc đã xong từ 157 sẽ ẩn ngay khi có 158; spec 158 phải nói cho người dùng biết.
+- **158, đọc trước khi viết spec** (từ review và dùng thử 157; user chốt để 158 làm hai mục đầu):
+  - Các tầng trên tự mở lại mà không có lời báo: thêm một câu ở khay.
+  - "2/2" rồi mà không có gì nhắc tick nốt việc gốc: nút đóng sticky con phải lo.
+  - Việc gốc đã xong đang được miễn gập (`StickyCard.tsx`) và luôn có trong GET (`get-board.ts`). Khi sticky con ẩn thì chỉ miễn gập việc gốc có sticky con đang hiện, và quyết GET có còn trả sticky đã đóng không (nhãn ở Hôm nay lấy tên, màu từ đó).
+  - Dòng "Chưa lưu" không khoá việc gốc: sticky con ẩn đi thì dòng đó hiện ở đâu.
+- **159:** `open-child-sticky.ts` đặt chỗ theo lưới; ADR-0064 nói sticky con mới đứng đâu khi bảng đã kéo tự do.
 - **159, 160:** `parent` trong GET đủ để vẽ dây. Đang ở lưới thì dùng thứ tự của AC-14.
 - **151:** không gợi ý cả việc gốc lẫn việc con. **152:** `done_at` của việc gốc có thể bị xoá do mở lại lan lên.
 
@@ -395,3 +401,5 @@ Mỗi bước một commit, theo TDD.
 | 5b Dùng thử | 2026-12-24 | Vai member "Linh", 6/6 việc xong. Đã xác minh: bấm "Từ: …" bằng chuột khi việc gốc đang trên màn thì không thấy gì đổi (focus không hiện viền). Khác: các tầng trên tự mở lại không có lời báo; "2/2" không nhắc tick nốt; gạch ngang và chữ "Mở sticky con" phải đoán. **Chờ user chọn** |
 | 6 Review | 2026-12-24 | reviewer: 1 must-fix (mở sticky con ghi đè cache bằng bản đọc cũ), 2 should-fix, 4 nit, đã sửa hết; 5 ca focus thử tay trên trình duyệt đều đúng. advisor (review): không chặn; để lại cho 158: chỉ miễn gập việc gốc có sticky con **đang hiện**, quyết GET có trả sticky đã đóng không, dòng "Chưa lưu" trong sticky sắp ẩn hiện ở đâu; cho 159: sticky con mới đứng đâu khi bảng đã kéo tự do |
 | 6b Có gì mới | 2026-12-24 | Có note, 2 câu, agent `whats-new-writer` |
+| E2e sửa 2 | 2026-12-24 | User đồng ý: AC-5 đổi thứ tự mong đợi thành 3, 2, 1, khoá lại riêng file 157 |
+| 7 Đóng | 2026-12-24 | User chọn thêm viền nút tiến độ khi bấm "Từ: …" (làm ở 157), hai mục "tự mở lại không báo" và "2/2 không nhắc" để 158. Typecheck, unit 8227 xanh; e2e 145–147, 155, 157: 230/230 xanh; lock OK. E2e còn lại của repo xanh ở `f44f07c`, sau đó chỉ sửa trong Todo nên không chạy lại. Chưa tạo PR |
