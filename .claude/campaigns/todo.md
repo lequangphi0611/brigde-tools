@@ -30,7 +30,7 @@
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | ✅ | aef4f28 |
 | 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | chờ (làm sau khi PR #49 merge, để không lẫn vào PR đó) | |
-| 3f | 160 dây nối | /feature | chờ (cần user: merge PR #49, dùng thật vài ngày rồi quyết có cần dây; bỏ nếu bản thử cho thấy rối) | |
+| 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150 cờ Quan trọng, hạn | /feature | chờ | |
@@ -45,6 +45,7 @@ K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành 
 
 ## Hẹn kế
 Không hẹn, chờ user gọi.
+2026-12-24: gọi `next` nhưng chưa mục nào chạy được. 3e-1 chờ PR #49 merge; 148 chờ K1, kéo theo 149–152. Đã đề xuất đưa phần việc gõ tay của 150 lên trước K1, chờ user chọn.
 
 ## Cần user xác nhận cuối chiến dịch
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
