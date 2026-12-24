@@ -1,6 +1,6 @@
 # Vận hành Bridge Tools trên macOS (chạy nền)
 
-Tài liệu cho người cài và chạy app trên máy Mac để bàn làm server (user thường). App chạy nền bằng một LaunchAgent tên `local.bridge-tools`, tự chạy khi bạn đăng nhập vào màn hình Mac, giao diện ở `http://localhost:4317`. Thiết kế: `docs/architecture/adr/0075-macos-launch-agent-service.md`, spec: `docs/features/179-macos-background-service/spec.md`, `docs/features/182-macos-deploy-rollback/spec.md`.
+Tài liệu cho người cài và chạy app trên máy Mac để bàn làm server (user thường). App chạy nền bằng một LaunchAgent tên `local.bridge-tools`, tự chạy khi bạn đăng nhập vào màn hình Mac, giao diện ở `http://localhost:4317`. Thiết kế: `docs/architecture/adr/0075-macos-launch-agent-service.md`, spec: `docs/features/179-macos-background-service/spec.md`, `docs/features/182-macos-deploy-rollback/spec.md`, `docs/features/180-restore-on-new-machine/spec.md`.
 
 Phần dùng chung với Windows (tài khoản, link mời, Kho bí mật AI, Worklog Assistant, ý nghĩa từng dòng log) ở `docs/operations/README.md`. Chỗ nào ở đó ghi `bridge-tools.cmd <lệnh>` thì trên Mac gõ `~/bridge-tools/bridge-tools <lệnh>`; `%LOCALAPPDATA%\gh-issue-translator` là `~/.local/share/gh-issue-translator`.
 
@@ -45,6 +45,58 @@ Cờ `--dir`, `--port`, `--commit` như Windows. Thư mục cài mặc định l
 Phải chạy lệnh cài khi đang đăng nhập vào màn hình Mac. Lần đầu, macOS có thể báo có mục chạy nền mới: cho phép.
 
 Lệnh cài ghi vào `<thư mục cài>/service.json`: đường dẫn node, PATH của Terminal, `APP_DATA_DIR`, các biến CA và proxy, biến chỉ chỗ cấu hình của `gh` và `claude`. **Địa chỉ proxy có kèm mật khẩu thì mật khẩu nằm trong file này**; file chỉ user của bạn đọc được (quyền 0600). Đổi proxy, hoặc cài thêm công cụ ở thư mục mới: sửa `env` trong `service.json` rồi `restart`.
+
+## Chuyển từ máy khác sang: khôi phục từ gói
+
+Dùng khi có gói `bridge-tools-move-<giờ>.tar.gz` tạo ở máy cũ. Gói mang theo app, dữ liệu, khoá, cấu hình và log cũ, nên **không cần** làm mục Cài và bước 3, 4 của mục Chuẩn bị.
+
+**Lệnh tạo gói (`pack` trên Windows) chưa có**, đang làm ở story 183.
+
+1. Làm bước 1 và 2 của mục Chuẩn bị (công cụ, `gh` đăng nhập). Mạng công ty cần proxy hay CA riêng thì `export` các biến đó trong Terminal trước.
+2. Chép file gói vào `~/Downloads` bằng USB hoặc thư mục mạng. Đừng tải bằng Safari: Safari có thể tự giải nén.
+3. Đăng nhập vào màn hình Mac, mở Terminal, dán lệnh mà máy cũ đã in. Lệnh có dạng:
+
+   ```sh
+   cd ~/Downloads && echo "<sha256>  <tên gói>.tar.gz" | shasum -a 256 -c && tar -xzf <tên gói>.tar.gz -C ~ && sh ~/<tên gói>/setup-mac.sh
+   ```
+
+   Lệnh kiểm file trước khi giải nén. In `FAILED` thì dừng, đừng chạy phần sau: file đã hỏng hoặc bị đổi. **Lấy lệnh này bằng đường khác với file gói** (vd tin nhắn cho chính mình), vì mã trong gói chạy trước khi nhập mật khẩu.
+4. Nhập mật khẩu gói. Chữ không hiện khi gõ.
+5. Xong khi thấy `[restore] OK` và địa chỉ mở app. Đọc các dòng `WARN` và "việc còn lại" ở dưới.
+
+**Hỏng giữa chừng** (mất mạng, đóng Terminal, build lỗi): chạy lại `sh ~/<tên gói>/setup-mac.sh`. Dữ liệu đã nhận thì được giữ, không phải nhập lại mật khẩu.
+
+Thứ gì nằm ở đâu:
+
+| Thứ | Chỗ trên Mac |
+|---|---|
+| Dữ liệu, khoá chủ, `config.json` | `~/.local/share/gh-issue-translator`, chỉ user của bạn đọc được |
+| Log của máy cũ | `~/.local/share/gh-issue-translator/logs-old/<tên gói>` |
+| File mà `--settings` của Claude CLI trỏ tới | `~/.local/share/gh-issue-translator/claude-settings.json` |
+| Cấu hình Claude CLI | `~/bridge-tools/releases/<id>/config/claude-cli.local.json` |
+
+Đừng để hai máy cùng chạy. Dùng ổn rồi thì xoá file gói và thư mục `~/<tên gói>`: ai có gói và mật khẩu thì đọc được mọi key và token.
+
+| Dòng | Nghĩa | Cách xử lý |
+|---|---|---|
+| `FAIL tools_missing` | Thiếu công cụ hoặc node cũ | Chạy lệnh cài được in ra, mở Terminal mới, chạy lại |
+| `FAIL step=pnpm_install` | Không tải được gói phụ thuộc | Kiểm mạng, proxy, CA; chạy lại |
+| `FAIL data_exists` | Máy này đã có dữ liệu của app, không phải từ gói này | Lệnh không đụng vào dữ liệu đó. Đổi tên thư mục theo dòng được in ra, rồi chạy lại |
+| `FAIL already_installed` | Đã có bản cài khác | Chạy lệnh `uninstall` được in ra, rồi chạy lại |
+| `FAIL no_gui_session` | Chưa ai đăng nhập vào màn hình Mac | Đăng nhập rồi chạy lại |
+| `FAIL no_terminal` | Không chạy từ cửa sổ Terminal | Chạy trong Terminal; mật khẩu không nhận qua đường nào khác |
+| `FAIL passphrase_invalid` | Sai mật khẩu 3 lần | Chạy lại. Chắc chắn đúng mật khẩu thì có thể file gói đã hỏng: chép lại |
+| `FAIL package_corrupt` | Gói hỏng, hoặc dữ liệu trong gói không khớp với mã nguồn đi cùng | Chép lại; vẫn lỗi thì đóng gói lại ở máy cũ |
+| `FAIL config_invalid field=<trường>` | `config.json` hoặc `service.json` của máy cũ có giá trị app không nhận | Sửa ở máy cũ rồi đóng gói lại |
+| `FAIL step=unseal code=ENOSPC` | Ổ đầy | Dọn ổ rồi chạy lại; phần dở đã được xoá |
+| `FAIL step=install`, `FAIL step=start` | Dữ liệu đã nhận, app chưa lên | Xem dòng `[service] FAIL …` ngay trên và mục "Xử lý sự cố", rồi chạy lại |
+| `FAIL busy` | Đang có cửa sổ khác chạy cùng lệnh | Đợi hoặc đóng cửa sổ kia |
+| `WARN env_dropped name=<biến>` | Biến của máy cũ không mang sang được: là đường dẫn Windows, hoặc là token | Còn cần thì thêm vào `env` trong `~/bridge-tools/service.json` rồi `restart` |
+| `WARN env_needed name=<biến>` | Máy cũ có biến CA/proxy này mà Mac chưa có | Như trên |
+| `WARN gh_not_logged_in` | `gh` chưa đăng nhập đúng máy chủ | Chạy lệnh được in ra; không phải cài lại |
+| `WARN lan_hosts_check` | Đang mở LAN bằng tên máy cũ | Sửa `lan.hosts` trong `config.json` thành tên hoặc IP của Mac, rồi `restart` |
+| `WARN claude_missing`, `WARN claude_config_check` | Chưa có `claude`, hoặc cấu hình còn chỗ phải tự sửa | Còn dùng Claude CLI thì cài, đăng nhập, rồi tạo hoặc sửa file cấu hình ở chỗ được in ra |
+| `WARN state_not_cleared` | Không rút gọn được `restore.json` trong thư mục dữ liệu | App vẫn chạy. Chạy lại `setup-mac.sh` để dọn: file đó còn giữ cấu hình Claude CLI |
 
 ## Dừng, chạy, khởi động lại, tình trạng, gỡ
 
@@ -168,4 +220,4 @@ Dòng lỗi không có trong bảng này: tra bảng ở `docs/operations/README
 | `[deploy] WARN desktop_shortcut_failed` | macOS chặn Terminal ghi lên Desktop | Vô hại. Muốn có lối tắt: bật Desktop cho Terminal ở Files & Folders như trên; lần deploy sau tự ghi |
 | `/status` báo không tìm thấy `gh` | Cài `gh` sau khi đã cài app, ở thư mục chưa có trong PATH đã chép | Thêm thư mục đó vào `env.PATH` trong `service.json` rồi `restart` |
 
-Nguồn của phần cài đặt macOS (đọc 2026-12-24): Apple Support `mchlp1168` (Energy), `102316` (tự đăng nhập, FileVault), `mh15189` (Login Items), `ibrw1072` (Safari tự mở file tải về), `mchld5a35146` (Files & Folders), Apple Technote TN3179 (Local Network). Các dòng về LaunchAgent, deploy và rollback chưa được thử trên Mac thật: bảng M ở `docs/spikes/diagnose.md`, mục "Kiểm chạy nền trên macOS (179, 182)".
+Nguồn của phần cài đặt macOS (đọc 2026-12-24): Apple Support `mchlp1168` (Energy), `102316` (tự đăng nhập, FileVault), `mh15189` (Login Items), `ibrw1072` (Safari tự mở file tải về), `mchld5a35146` (Files & Folders), Apple Technote TN3179 (Local Network). Các dòng về LaunchAgent, deploy và rollback chưa được thử trên Mac thật: bảng M ở `docs/spikes/diagnose.md`, mục "Kiểm chạy nền trên macOS (179, 182)". Phần khôi phục từ gói: bảng P ở cùng file đó.

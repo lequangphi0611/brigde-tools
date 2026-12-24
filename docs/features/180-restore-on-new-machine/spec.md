@@ -191,7 +191,7 @@ Tên lạ, trùng, thiếu phần bắt buộc, file `.sealed` thiếu hoặc sa
 |---|---|
 | `FAIL tools_missing`, `unsupported_platform`, `not_in_package`, `busy`, `data_exists`, `already_installed`, `no_gui_session`, `no_terminal`, `passphrase_invalid`, `package_corrupt`, `config_invalid field=<f>` | 2 |
 | `CANCEL` (Ctrl+C lúc nhập mật khẩu) | 2 |
-| `FAIL step=<pnpm_install\|preflight\|unseal\|commit\|claude_config> code=<mã>`, `FAIL unexpected` | 1 |
+| `FAIL step=<pnpm_install\|preflight\|unseal\|commit\|claude_config> code=<mã>`; lỗi không lường trước là `[service] FAIL restore unexpected` | 1 |
 | `FAIL step=install`, `FAIL step=start`: đứng sau dòng `[service] FAIL …` nêu lý do | theo dòng đó |
 | `WARN passphrase_wrong left=<n>`, `claude_missing`, `claude_config_check`, `env_dropped`, `env_needed`, `gh_not_logged_in`, `lan_hosts_check`, `state_not_cleared` | – |
 

@@ -49,6 +49,15 @@ User muốn gói mang được app, DB, log và cả bí mật, mã hoá bằng 
 - App không phục vụ từ lúc đóng gói tới khi máy mới chạy.
 - Định dạng gói có số phiên bản. Gói tự mang mã nguồn đọc được nó nên không cần tương thích giữa các phiên bản.
 
+## Ghi nhận khi triển khai 180
+- Đúng quyết định 1 đến 5, 7, 10, 12, 13. Phần của lệnh đóng gói (6, 8, 9, 11) do 183 làm; phía ghi gói đã có (`writeMovePackage`).
+- Bố cục gói, bảng tên phần, dạng file niêm phong: spec 180, mục Thiết kế. Mã gói là 16 byte ngẫu nhiên, nằm ở bản kê để rõ.
+- Muối, mã gói hoặc phần kiểm bị sửa thì không phân biệt được với sai mật khẩu, nên báo `passphrase_invalid`. Thông báo có nhắc khả năng file hỏng.
+- Thư mục tạm có bản rõ được xoá cả khi bấm Ctrl+C hay đóng Terminal. Bị tắt cứng (SIGKILL, mất điện) thì lần chạy sau xoá.
+- `restore.json` trong `dataDir` giữ cấu hình Claude CLI (có thể có token) từ lúc nhận dữ liệu tới khi app chạy, quyền 0600, để chạy lại không phải nhập mật khẩu. Xong thì được rút gọn.
+
+**Bổ sung chưa được user duyệt (Proposed):** biến trong `service.json` cũ có tên là token hay mật khẩu không được mang sang, chỉ báo tên. Lý do: ADR-0075 mục 5 không cho token vào `service.json`. Muốn đổi: `SECRET_NAME` trong `domain/restore-config.ts`.
+
 ## Cần kiểm chứng
 - `/usr/bin/tar` của macOS đọc được `.tar.gz` do `tar.exe` của Windows tạo, kể cả đường dẫn dài (P1, P4).
 - Safari tự giải nén `.tar.gz` thành `.tar` thì lệnh dừng vì không thấy file; hướng dẫn chép bằng USB hoặc thư mục mạng.
