@@ -332,10 +332,268 @@ Lưu ý khi viết e2e:
 - Spec 175, mục "Chỗ cho 176f": không cần sửa.
 
 ## UI (176f)
-Chờ bước design. Chỗ đặt đã chừa ở spec 175, mục "Chỗ cho 176f": "Tạo memo" là nút chính ở đáy khung lựa chọn, nút kiểm thành nút phụ; cách gọi nằm sau phần ngày; khung memo phía trên hai cột. Điều design phải xem thêm:
-- Màn hẹp: khung lựa chọn thu gọn ở đáy có hai nút.
-- Câu kiểm đạt của 175 "chưa đọc tin nào và chưa có memo" khi phía trên đang có khung memo cũ.
-- Khung memo của memo đã xong từ lâu không được lấn át việc chọn channel cho lần mới.
+Canvas (riêng tư): https://claude.ai/artifact/BjRb78hztF89zYiWe7R3Wh. Lệch giữa canvas và mục này thì theo mục này. Canvas 175f giữ nguyên; khung, chữ, testid của 175f dùng lại y nguyên.
+
+### Hiểu người dùng
+- **Vai chính:** người vừa nghỉ về, đang vội. Hiện là admin, sau này là member qua LAN, nên không câu nào bảo người xem tự sửa cấu hình app, trừ khi họ là admin.
+- **Vào từ đâu:** sidebar "Chọn channel"; hoặc quay lại sau khi đã bấm tạo rồi làm việc khác.
+- **Việc chính:** chọn xong, bấm "Tạo memo", hiểu nhanh gửi gì cho ai, rồi đi làm việc khác. **Đã xong** khi khung "Memo gần nhất" đổi nhãn khỏi "Đang tạo".
+- **Lần đầu, thiếu cấu hình:** câu báo AI ở đầu trang, trước khi mất công chọn. Chưa có memo thì không có khung memo.
+- **Dễ sai:** tưởng đóng tab là mất; tưởng treo nên bấm lại; tưởng memo thiếu là đủ; nhầm memo cũ với lựa chọn vừa kiểm.
+- **Quay lại được:** đóng hộp xác nhận thì chưa gửi gì. Đã gửi rồi thì huỷ được, nhưng tin đã gửi và token đã dùng không lấy lại được.
+- **Giả định:** (1) mỗi kỳ nghỉ tạo một, hai memo; (2) người dùng hiểu "AI của công ty", "key AI", "token"; (3) đã xem kết quả một lần thì lần sau chỉ cần bản tóm.
+
+### Khung trên canvas
+| Khung | Nội dung |
+|---|---|
+| 1 | Lần đầu, chưa có key AI, chưa có memo |
+| 2 | Đã chọn đủ, kiểm đạt, phía trên có memo cũ đã thu gọn |
+| 3, 4 | Hộp xác nhận; đã bấm gửi, đang kiểm |
+| 5, 6 | Đang đọc Slack; đang tóm, đang ghép, Slack bảo chờ, AI bảo chờ |
+| 7 | Hỏi lại khi huỷ, theme tối |
+| 8, 9 | Thiếu một phần: vừa xong; đã xem rồi nên thu gọn, theme tối |
+| 10 | Tám kết quả khác, gồm "Chạy lại" chưa bấm được và không chạy lại được |
+| 11 | Hộp chạy lại, có channel bị bỏ ra |
+| 12 | AI chưa dùng được: sáu dáng, có bản cho người không phải admin |
+| 13 | Chưa tạo được: kết nối Slack, Slack tạm lỗi, người khác đang tạo, lỗi chung, quá 5 cách gọi; memo của mình đang chạy |
+| 14 | Không đọc được memo gần nhất, danh sách channel đang tải |
+| 15, 16, 17, 18 | Hẹp 390px: đang chạy; hai nút ở thanh đáy; hộp xác nhận; khung mở, theme tối |
+
+Các mã còn lại chỉ khác câu, nằm ở bảng copy.
+
+### Trả lời ba điểm
+1. **Hai nút ở màn 390px:** một hàng "Tạo memo" (`primary`) rồi "Kiểm tra lựa chọn" (`secondary`), vừa đủ chỗ nên thanh thu gọn không cao hơn 175f. Lý do khoá nút, nếu có, là một dòng ngay trên hai nút. "Xem và sửa" vẫn ở hàng tiêu đề.
+2. **Câu kiểm đạt khi có memo cũ:** giữ nguyên câu 175. Khi có khung memo thì thêm một dòng ngay dưới, trong cùng khối: "Memo ở đầu trang là của lần tạo trước."
+3. **Memo cũ không lấn việc chọn:** khung memo chỉ nằm trên cột trái nên không đẩy khung lựa chọn và nút "Tạo memo" xuống. Memo đã kết thúc mà người dùng đã xem một lần thì lần mở trang sau tự thu gọn: nhãn, khoảng ngày, lúc bắt đầu, một câu kết quả, các channel. Nhãn "Thiếu một phần" và câu "chưa đủ" **không bao giờ bị ẩn**.
+
+### Bố cục
+- **Lưới trang:** `.layout` đổi từ flex sang grid `minmax(0, 1fr) 340px`, hai hàng `auto 1fr`. Ô trái hàng 1 là `topCol` (câu báo AI, rồi khung memo hoặc lỗi đọc memo), hàng 2 là cột Channel. Khung lựa chọn ở cột phải, `grid-row: 1 / span 2`, `align-self: start`, vẫn `sticky`; công thức chiều cao của 175f giữ nguyên. Không có gì để hiện thì không vẽ `topCol`.
+- **Khi chưa có khung lựa chọn** (đang tải, lỗi tải, không workspace nào): lưới vẫn giữ hai cột, để khung memo không đổi bề rộng lúc danh sách tải xong.
+- **Dưới 1040px:** một cột theo thứ tự memo, Channel, thanh lựa chọn dính đáy. Lưới về flex, thanh đáy phải `align-self: stretch`.
+- **Khung memo, đầy đủ:** viền `--border`, nền `--bg`. Thứ tự: tiêu đề + `StatusBadge` + nút "Thu gọn"; khoảng ngày và lúc bắt đầu; kết quả; channel; số lần gọi AI; hàng nút. Có channel lỗi thì mỗi channel một hàng: "Đã đọc" hoặc "Không đọc được" kèm lý do. Còn lại channel viết liền một dòng.
+- **Khung memo, thu gọn:** nền `--surface-1`, không viền, tiêu đề `t-body-strong`; ẩn lý do từng channel, số lần gọi AI. Nút "Chạy lại" vẫn còn.
+- **Đang chạy:** luôn đầy đủ, không có nút thu gọn. Một bước (chữ đậm) và một dòng số đếm. Không thanh tiến độ, phần trăm, vòng xoay hay thời gian.
+- **Màu:** thiếu, bị dừng: `Notice` `warning`; không tạo được: `error`; đủ: chỉ nhãn `ok`, không khối màu; đã huỷ, không có tin: nhãn `neutral`.
+- **Khung lựa chọn:** phần cách gọi ở thân khung, sau khoảng ngày, một ô chữ. Lỗi khi tạo ở cuối thân khung, đúng chỗ lỗi kiểm của 175f.
+- **Hộp xác nhận:** `Dialog` `wide`. Đọc từ trên xuống theo mức cần: (1) tiêu đề và **một câu** nói gửi tin của mấy channel cho ai; (2) khối `--surface-1`: channel, khoảng ngày, cách gọi; (3) danh sách nội dung được gửi, `t-meta`, **luôn hiện**, không gập; (4) lưu gì, key nào. Hàng nút dính đáy hộp để luôn thấy khi nội dung dài.
+- Ghép từ `Dialog`, `Notice`, `StatusBadge`, `Button`. Không component `shared/ui` mới, **không thiếu token**. `.sheet`, `.panels`, `.viewport`, `.openPhone`, `.stage` trong CSS của canvas chỉ để trình bày, không chép.
+
+**Quy tắc thu gọn:** khung memo đã kết thúc hiện ra lúc trang đang được nhìn thấy thì ghi id memo vào `localStorage` (chỉ một con số, không tên channel). Mở trang mà id trùng thì bắt đầu ở dạng thu gọn. Trong cùng lần mở, khung không tự đổi dạng, chỉ đổi khi bấm nút. Không đọc hay ghi được `localStorage` thì luôn đầy đủ.
+
+**Nút "Tạo memo" và "Chạy lại":**
+
+| Tình huống | Tạo memo | Chạy lại |
+|---|---|---|
+| Bình thường; người khác đang tạo; không đọc được memo gần nhất; `latest` đang tải | bấm được | bấm được (khi có khung memo) |
+| AI chưa dùng được | khoá, có câu | khoá, có câu |
+| Memo của mình đang chạy | khoá, có câu | không có nút |
+| Danh sách channel đang tải hoặc lỗi tải | chưa có khung lựa chọn (175) | khoá, có câu |
+| Memo `done` | bấm được | không có nút |
+| Mọi channel của memo thuộc workspace đã gỡ | bấm được | không có nút, có câu |
+
+### Copy chính xác
+{tên}: tên workspace. {channel}: tên có `#`, không có tên thì như 175. {kỳ}: `dd/MM/yyyy – dd/MM/yyyy ({n} ngày)`. Số có dấu chấm ngăn hàng nghìn. Bỏ câu tạm `catchup-channels-no-memo`.
+
+#### AI chưa dùng được
+Dòng cuối của mọi khối: "Bạn vẫn chọn channel và kiểm tra lựa chọn được."
+
+| `data-reason` | Tiêu đề | Câu | Link |
+|---|---|---|---|
+| `key_not_set` | Cần có key AI để tạo memo | Bạn chưa có key AI, app cũng không có key chung dùng được. Thêm key của bạn, hoặc báo admin nếu bạn không có key. | Mở Key AI |
+| `key_needs_reentry` | Cần nhập lại key AI | Bridge Tools không còn đọc được key AI đã lưu của bạn. Dán lại key để tạo memo. | Mở Key AI |
+| `shared_key_off` | Cần có key AI của riêng bạn | Key chung của app không dùng được để tạo memo. Thêm key của bạn, hoặc báo admin nếu bạn không có key. | Mở Key AI |
+| `base_url_not_set`, `base_url_needs_reentry`, admin | App chưa có địa chỉ AI dùng được | Cần đặt lại địa chỉ AI ở trang Cài đặt AI. | Mở Cài đặt AI |
+| như trên, người khác | như trên | Admin cần đặt lại địa chỉ AI. Hãy báo admin. | không |
+| `gateway_not_confirmed`, admin | Địa chỉ AI chưa được xác nhận | Cần admin xác nhận địa chỉ AI được nhận nội dung Slack. Xác nhận ở trang Cài đặt Slack. | Mở Cài đặt Slack |
+| như trên, người khác | như trên | Admin cần xác nhận địa chỉ AI được nhận nội dung Slack. Hãy báo admin. | không |
+| `gateway_changed`, admin | Địa chỉ AI đã đổi, cần xác nhận lại | Địa chỉ AI đã đổi sau lần admin xác nhận. Xác nhận lại ở trang Cài đặt Slack. | Mở Cài đặt Slack |
+| như trên, người khác | như trên | Địa chỉ AI đã đổi sau lần admin xác nhận. Hãy báo admin xác nhận lại. | không |
+| mã lạ | AI chưa dùng được | Hiện chưa tạo được memo. Hãy báo admin. | không |
+
+#### Khung lựa chọn
+| Chỗ | Copy |
+|---|---|
+| Nhãn ô cách gọi | Người khác hay gọi bạn là gì? |
+| Gợi ý | Không bắt buộc. Tối đa 5 cách, cách nhau bằng dấu phẩy, vd. anh Nam, Nam-san. Tin gắn @ bạn hoặc có tên Slack của bạn thì đã tự nhận ra. |
+| `too_many` | Bạn đang nhập {n} cách. Chỉ dùng được tối đa 5, bỏ bớt rồi thử lại. |
+| `too_long` | “{20 ký tự đầu}…” dài quá 40 ký tự. Rút ngắn rồi thử lại. |
+| `invalid_call_names` từ server | Có cách gọi không dùng được. Nhập tối đa 5 cách, mỗi cách không quá 40 ký tự. |
+| Nút | Tạo memo |
+| Khoá vì AI | Chưa tạo được memo, lý do ở đầu trang. |
+| Khoá vì memo của mình | Đang có một memo chạy. Chờ xong, hoặc huỷ memo đó thì tạo được memo mới. |
+| `busy`, chỉ báo | Người khác đang tạo memo. Mỗi lúc chỉ chạy được một memo. |
+| Thêm vào khối kiểm đạt khi có khung memo | Memo ở đầu trang là của lần tạo trước. |
+
+#### Hộp xác nhận
+| Chỗ | Tạo mới | Chạy lại |
+|---|---|---|
+| Tiêu đề | Gửi tin Slack cho AI để tạo memo? | Gửi lại tin Slack cho AI để chạy lại memo? |
+| Câu chính | Tin trong {n} channel dưới đây sẽ được gửi tới **AI của công ty**, ở địa chỉ mà admin đã xác nhận. | như bên |
+| Khối thêm | không | Bridge Tools đọc và gửi lại từ đầu, tốn thêm một lượt dùng AI. |
+| Lựa chọn đang có khác memo cũ | không | Lựa chọn đang có trên trang sẽ được thay bằng lựa chọn của memo này. |
+| Có channel thuộc workspace đã gỡ | không | Bỏ ra vì workspace đã bị gỡ: {channel} · {tên}. (nhiều cái nối bằng ", ") |
+| Nhãn khối | Channel; Khoảng ngày; Cách gọi bạn (chỉ khi có nhập) | như bên |
+| Dòng channel | {channel} · {tên}, nhãn "Riêng tư" | như bên |
+| Tiêu đề danh sách | Nội dung được gửi | như bên |
+| Danh sách | Chữ của mọi tin và trả lời trong khoảng ngày trên. / Tin mở đầu của thread cũ, nếu có người trả lời trong khoảng ngày trên (tìm lùi 30 ngày). / Tên và mã Slack của người viết. / Tên, mã Slack và cách gọi của bạn. (không nhập cách gọi: Tên và mã Slack của bạn.) | như bên |
+| Cuối | Bridge Tools không lưu tin gốc. Lần chạy này dùng key AI của bạn; bạn chưa có key thì dùng key chung của app. | như bên |
+| Nút | Gửi và tạo memo / Quay lại | Gửi và chạy lại / Quay lại |
+| Đang gửi | nút Đang kiểm tra… / Đang kiểm tra lựa chọn và kết nối Slack, có thể mất tới khoảng 20 giây. Chưa đọc tin nào. | như bên |
+
+#### Chưa tạo được
+| Lý do | Chỗ | Câu |
+|---|---|---|
+| `selection_invalid` | như 175 | đúng câu của 175 |
+| `ai_unavailable` | đầu trang | bảng "AI chưa dùng được" |
+| `slack_check_failed`, `data-kind="connection"` | cuối thân khung | **{tên}**, nhãn "Chưa tạo được memo" / Kết nối Slack ở workspace này không dùng được. Mở trang Kết nối Slack, bấm “Kiểm tra lại” để xem lý do. / link **Kết nối Slack** |
+| `slack_rate_limited`, có số | như trên, `data-kind="temporary"` | Slack đang giới hạn số lần gọi. Chờ {n} giây rồi bấm “Tạo memo” lại. |
+| `slack_rate_limited`, `null` | như trên | Slack đang giới hạn số lần gọi. Chờ một lát rồi bấm “Tạo memo” lại. |
+| `slack_unreachable` | như trên | Bridge Tools chưa gọi được tới Slack. Thử lại sau ít phút; vẫn lỗi thì báo admin. |
+| `slack_error`, mã kiểm lạ | như trên | Slack trả về lỗi. Chờ ít phút rồi bấm “Tạo memo” lại. |
+| `memo_running`, của mình | khung memo | hiện memo đang chạy, không câu lỗi |
+| `memo_running`, của người khác | cuối thân khung | Chưa tạo được: người khác đang tạo memo. Mỗi lúc chỉ chạy được một memo và Bridge Tools không xếp hàng chờ. Bấm lại sau ít phút. |
+| `failed` (mạng, 500, `invalid_input`, mã lạ) | cuối thân khung | Không tạo được memo. Lựa chọn của bạn vẫn còn; thử lại, vẫn lỗi thì báo admin. |
+
+Đang hiện câu lỗi `memo_running` thì ẩn câu `busy` ở đáy khung.
+
+#### Khung memo
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề | Memo gần nhất |
+| Dòng phụ | {kỳ} · Bắt đầu lúc {HH:mm} ngày {dd/MM/yyyy} (giờ Việt Nam) |
+| Nút | Xem chi tiết / Thu gọn; Huỷ memo; Chạy lại |
+| Không đọc được | **Không xem được memo gần nhất** / Bạn vẫn chọn channel được. Thử lại; vẫn lỗi thì báo admin. / nút **Thử lại** |
+| Chạy lại khoá, danh sách đang tải | Chờ tải xong danh sách channel. |
+| Chạy lại khoá, danh sách lỗi | Cần tải được danh sách channel trước. |
+| Chạy lại khoá, AI chưa dùng được | Xử lý phần AI ở trên trước. |
+| Không chạy lại được | Mọi channel của memo này thuộc workspace đã bị gỡ nên không chạy lại được. Chọn channel khác để tạo memo mới. |
+| Câu tạm (177f bỏ, **không khoá e2e**), chỉ khi `done` có gọi AI hoặc `partial` | Bản này chưa mở được memo để đọc. |
+
+**Đang chạy**, nhãn "Đang tạo":
+
+| `data-step` | Bước | Số đếm |
+|---|---|---|
+| `reading` | Bước 1/3: Đọc Slack | Đang đọc {channel} · {tên}, channel thứ {done + 1} trên {total}. |
+| `summarizing` | Bước 2/3: Tóm tin bằng AI | Đã tóm {done} trên {total} phần. Số phần có thể còn tăng. |
+| `merging` | Bước 3/3: Ghép thành memo | Đang ghép các phần đã tóm thành một memo. |
+
+Chờ Slack: "Slack đang bảo chờ. Bridge Tools tự chạy tiếp, bạn không cần làm gì." Chờ AI (`gateway`): "AI đang bận và bảo chờ. Bridge Tools tự chạy tiếp, bạn không cần làm gì." Luôn có: "Đóng tab hay sang trang khác thì memo vẫn chạy. Quay lại trang này để xem kết quả."
+
+**Kết thúc:**
+
+| Trạng thái | Nhãn | Câu đầy đủ | Câu thu gọn |
+|---|---|---|---|
+| `done` | Đã xong | Memo đã tạo xong và được lưu. | như bên |
+| `done`, `ai.calls = 0` | Không có tin | Không có tin nào trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI. | Không có tin nào trong khoảng ngày này. |
+| `partial` | Thiếu một phần | **Memo này chưa đủ** / các dòng ở dưới | Memo này chưa đủ: không đọc được {k} trên {n} channel. Không thiếu channel: Memo này chưa đủ: AI chưa tóm hết tin. `too_large`: Memo này chưa đủ: chưa ghép được các ý. |
+| `failed` | Không tạo được | **Không có memo** / câu theo `reason` | Không tạo được memo. |
+| `cancelled` | Đã huỷ | Bạn đã huỷ memo này. Không có nội dung nào được giữ lại. | Bạn đã huỷ memo này. |
+| `cancelled`, `workspace_removed` | Đã dừng | Memo dừng vì admin đã gỡ một workspace trong memo này. Không có nội dung nào được giữ lại. | Memo dừng vì admin đã gỡ một workspace. |
+| `interrupted` | Bị dừng giữa chừng | **Chưa có memo** / Memo bị dừng giữa chừng, thường vì Bridge Tools tắt hoặc khởi động lại. App không tự chạy lại; cần thì bấm “Chạy lại”. (không có nút thì bỏ "; cần thì bấm “Chạy lại”") | Chưa có memo: bị dừng giữa chừng. |
+
+`partial`, thêm lần lượt những dòng đúng:
+1. Có channel `read` khác `ok`: "Không đọc được {k} trên {n} channel. Memo không có tin nào của các channel đó."
+2. Có `reason`: câu theo `reason`, rồi "Phần tin còn lại chưa được tóm." với mọi mã trừ `too_large` và các mã chỉ xảy ra khi ghép (xem dưới).
+3. Không có cả hai: "Đọc được mọi channel, nhưng có vài phần tin AI chưa tóm được."
+
+API không cho biết `timeout`, `unreachable`, `bad_output`, `failed` xảy ra lúc tóm hay lúc ghép: với bốn mã này dùng "Memo có thể thiếu ý hoặc chưa được ghép gọn." thay cho "Phần tin còn lại chưa được tóm."
+
+**Câu theo `reason`** (`partial`, `failed`):
+
+| `reason` | Câu | Link |
+|---|---|---|
+| `no_channel_read` | Không đọc được channel nào. Bridge Tools chưa gửi gì tới AI. | theo từng channel |
+| `summary_failed` | AI không tóm được phần tin nào. Thử chạy lại; vẫn lỗi thì báo admin. | |
+| `too_large` | Có quá nhiều ý nên chưa ghép được thành một memo gọn. Các ý đã tóm vẫn được lưu. Muốn gọn hơn thì tạo memo mới với ít channel hoặc ít ngày hơn. | |
+| `internal` | Bridge Tools gặp lỗi khi tạo memo. Thử chạy lại; vẫn lỗi thì báo admin. | |
+| `key_rejected` | AI không nhận key: key sai hoặc đã bị thu hồi. Kiểm tra key ở trang Key AI; nếu dùng key chung thì báo admin. | Mở Key AI |
+| `access_denied` | Key AI này không được phép dùng model đang đặt. Kiểm tra ở trang Key AI; nếu dùng key chung thì báo admin. | Mở Key AI |
+| `rate_limited` | AI đang giới hạn số lần gọi, hoặc key đã hết hạn mức. Chờ một lúc rồi chạy lại; vẫn vậy thì báo admin. | |
+| `timeout` | AI trả lời quá lâu nên Bridge Tools đã dừng chờ. Chạy lại sau ít phút. | |
+| `unreachable` | Bridge Tools không gọi được tới AI. Chạy lại sau ít phút; vẫn lỗi thì báo admin. | |
+| `bad_output` | AI trả lời sai dạng nên không dùng được. Thử chạy lại; vẫn lỗi thì báo admin. | |
+| `failed` | AI trả về lỗi. Chạy lại sau ít phút; vẫn lỗi thì báo admin. | |
+| `key_not_set` | Trong lúc tạo memo, Bridge Tools không còn key AI để dùng. | Mở Key AI |
+| `key_needs_reentry` | Trong lúc tạo memo, Bridge Tools không đọc được key AI đã lưu của bạn nữa. | Mở Key AI |
+| `shared_key_off` | Trong lúc tạo memo, key chung của app không còn dùng được cho việc này. | Mở Key AI |
+| `base_url_not_set`, `base_url_needs_reentry` | Trong lúc tạo memo, app không còn địa chỉ AI dùng được. Admin cần đặt lại. | |
+| `gateway_not_confirmed`, `gateway_changed` | Trong lúc tạo memo, địa chỉ AI không còn khớp với địa chỉ admin đã xác nhận, nên Bridge Tools ngừng gửi tin. Admin cần xác nhận lại. | |
+| mã lạ | Không rõ vì sao. Thử chạy lại; vẫn lỗi thì báo admin. | |
+
+**Channel không đọc được:**
+
+| `data-read` | Câu |
+|---|---|
+| `not_connected` | Chưa kết nối Slack ở “{tên}”. + link **Kết nối Slack** |
+| `needs_reentry` | Kết nối Slack ở “{tên}” không còn dùng được, cần dán lại token. + link **Kết nối Slack** |
+| `workspace_not_found` | Workspace “{tên}” không còn trong danh sách được phép. |
+| `slack_unreachable` | Bridge Tools không gọi được tới Slack. |
+| `slack_error` | Slack trả về lỗi khi đọc channel này. |
+| `slack_rate_limited` | Slack giới hạn số lần đọc nên Bridge Tools đã dừng đọc channel này. |
+| `timeout` | Hết thời gian đọc Slack (tối đa 30 phút cho cả memo) nên channel này chưa đọc xong. |
+| `too_many_messages` | Channel có quá nhiều tin trong khoảng ngày này. Chọn khoảng ngày ngắn hơn rồi tạo memo mới. |
+| mã lạ | Không đọc được channel này. |
+
+`read` là `null` (đã huỷ, bị dừng, lỗi `internal`): không ghi "Đã đọc" hay "Không đọc được", chỉ viết tên channel.
+
+**Đã dùng AI bao nhiêu:**
+
+| Khi nào | Câu |
+|---|---|
+| Có cả hai số | Đã gọi AI {n} lần. AI báo đã dùng {vào} token vào và {ra} token ra. |
+| Thiếu một số | Đã gọi AI {n} lần. AI báo đã dùng {vào} token vào, không báo số token ra. (hoặc ngược lại) |
+| Thiếu cả hai | Đã gọi AI {n} lần. AI không báo số token. |
+| Thêm khi trạng thái khác `done` và có ít nhất một số | Lần gọi bị lỗi có thể chưa có trong số này. |
+| `calls = 0`, trạng thái `partial`, `failed` hoặc `cancelled` | Chưa gọi AI lần nào. (bỏ khi câu trên đã nói "chưa gửi gì tới AI") |
+| `interrupted`, `failed` vì `internal` | Có thể đã tốn token AI mà Bridge Tools không ghi lại được. |
+
+#### Hộp huỷ
+**Huỷ memo đang tạo?** / Phần đã làm sẽ bị bỏ. Token AI đã dùng không lấy lại được. Không huỷ thì memo cứ chạy tiếp. / nút **Huỷ memo** (đang gửi: Đang huỷ…), **Để memo chạy tiếp**. Lỗi: "Không huỷ được, memo vẫn đang chạy. Thử lại; vẫn lỗi thì báo admin."
+
+### data-testid và data-*
+Đều là đề xuất, trừ `catchup-memo-no-reader` do spec đặt.
+- **AI:** `catchup-ai-unavailable` (`data-reason`), `catchup-ai-link`
+- **Khung memo:** `catchup-memo` (`data-status`, `data-reason`, `data-compact` = `true` | `false`), `catchup-memo-status`, `catchup-memo-range`, `catchup-memo-started`, `catchup-memo-toggle`, `catchup-memo-summary` (chỉ khi thu gọn), `catchup-memo-result` (chỉ khi đầy đủ), `catchup-memo-channel` (`data-workspace-id`, `data-channel-id`, `data-read` khi khác `null`), `catchup-memo-channel-problem`, `catchup-memo-connect`, `catchup-memo-ai-link`, `catchup-memo-usage`, `catchup-memo-no-reader`
+- **Đang chạy:** `catchup-memo-step` (`data-step`), `catchup-memo-progress`, `catchup-memo-waiting` (`data-waiting` = `slack` | `gateway`), `catchup-memo-keeps-running`, `catchup-memo-cancel`
+- **Chạy lại:** `catchup-memo-rerun`, `catchup-memo-rerun-blocked` (`data-reason` = `channels_loading` | `channels_error` | `ai`), `catchup-memo-rerun-impossible`
+- **Lỗi đọc memo:** `catchup-memo-error`, `catchup-memo-retry`
+- **Khung lựa chọn:** `catchup-call-names`, `catchup-call-names-input`, `catchup-call-names-error` (`data-error` = `too_many` | `too_long` | `invalid_call_names`), `catchup-create`, `catchup-create-blocked` (`data-reason` = `ai` | `running`), `catchup-create-busy`, `catchup-create-error` (`data-error` = `slack_check_failed` | `memo_running` | `failed`; `data-kind`), `catchup-create-connect`, `catchup-check-ok-older-memo`
+- **Hộp xác nhận:** `catchup-confirm` (`data-mode` = `new` | `rerun`), `catchup-confirm-channels`, `catchup-confirm-channel`, `catchup-confirm-range`, `catchup-confirm-call-names`, `catchup-confirm-content`, `catchup-confirm-notes`, `catchup-confirm-rerun`, `catchup-confirm-replaces`, `catchup-confirm-removed`, `catchup-confirm-pending`, `catchup-confirm-submit`, `catchup-confirm-close`
+- **Hộp huỷ:** `catchup-cancel-dialog`, `catchup-cancel-confirm`, `catchup-cancel-close`, `catchup-cancel-error`
+
+Lỗi `selection_invalid` dùng đúng testid của 175. E2e muốn đọc lý do sau khi mở lại trang thì bấm `catchup-memo-toggle` trước. Mã chỉ nằm trong `data-*`.
+
+### Focus và a11y
+- `h2` "Memo gần nhất" (`tabIndex={-1}`), đứng trước "Channel" trong DOM. Khung là `section` có `aria-labelledby`.
+- **Cách gọi:** ô `input type="text"`; tách theo `,`, `，`, `、`. Đổi lựa chọn hay sửa ô thì câu lỗi mất, như ô ngày. Chạy lại thì điền các cách gọi cũ, nối bằng ", ". Đổi cách gọi **không** xoá kết quả kiểm lựa chọn: bước kiểm không xét cách gọi.
+- **Bấm "Tạo memo" khi còn thiếu:** dùng đúng luật focus của nút kiểm (175); lỗi cách gọi thì về ô cách gọi. Màn hẹp: mở khung trước. Nhiều lỗi cùng lúc: hiện hết, focus chỗ đầu tiên theo thứ tự channel, ngày, cách gọi.
+- **Hộp xác nhận:** focus ban đầu ở "Quay lại"; Escape bằng "Quay lại", kể cả khi đang kiểm (cắt request). Đóng thì focus về nút đã mở hộp. `aria-describedby` trỏ câu chính. Đang kiểm: `aria-busy`, câu chờ trong `role="status"`.
+- **Tạo được:** đóng hộp, màn hẹp thu gọn khung lựa chọn, cuộn tới khung memo, focus `h2` của khung.
+- **Bị từ chối:** đóng hộp, cuộn tới câu lỗi (`role="alert"`). Focus: lỗi lựa chọn theo 175, lỗi cách gọi về ô đó, AI về `catchup-ai-link` (không có link thì tiêu đề khối), còn lại về "Tạo memo". Chạy lại bị từ chối cũng vậy, vì lựa chọn đã đổ vào khung.
+- **Hộp huỷ:** focus ban đầu ở "Để memo chạy tiếp". Đang gửi thì không đóng được. Memo kết thúc khi hộp đang mở: hộp tự đóng, focus `h2` của khung.
+- **Đọc tự động:** chỉ tên bước, câu chờ và kết quả cuối nằm trong `role="status"`; số đếm thì không, vì đổi liên tục. Tín hiệu đẩy không bao giờ chuyển focus, trừ khi phần tử đang có focus biến mất (nút "Huỷ memo"): về `h2` của khung.
+- Nút khoá dùng `disabled` và `aria-describedby` tới câu lý do. Nút thu gọn có `aria-expanded`, `aria-controls`.
+
+### Chỗ cho 177f
+Link "Đọc memo" đứng đầu hàng nút của khung memo, **có ở cả dạng thu gọn**, thay câu tạm `catchup-memo-no-reader`. Trong `partial`, link đứng sau câu "Memo này chưa đủ".
+
+### Cần kiểm khi implement
+- Thẻ "Có bản mới" (góc dưới bên trái) không được che hai nút ở thanh đáy, như lưu ý của 175f.
+- Hàng nút dính đáy trong `Dialog` khi màn thấp (chiều cao khoảng 600px, 5 channel).
+- Tương phản và font thật trên Windows; canvas chụp bằng font thay thế và trình duyệt tiếng Anh.
+
+### Lệch, làm rõ, thêm ngoài AC
+| # | Nội dung | Khuyến nghị |
+|---|---|---|
+| 1 | Khung memo và câu báo AI nằm trên **cột trái**, không phải trên cả hai cột như phần đầu mục "Giao diện (176f)" và "Chỗ cho 176f" của 175 | Nhận: trải cả hai cột thì đẩy nút "Tạo memo" xuống dưới mép màn hình laptop. Màn hẹp vẫn nằm trên cùng |
+| 2 | Memo đã xem một lần thì lần mở sau thu gọn: lý do từng channel (AC-22) và số token (AC-23) cần thêm một lần bấm "Xem chi tiết". Lưu id memo đã xem ở `localStorage` | Nhận: đây là cách khung cũ không lấn việc chọn. Lần đầu thấy kết quả luôn hiện đủ. Phương án loại: thu gọn theo số giờ, vì phụ thuộc đồng hồ máy và khó giữ ổn định trong e2e |
+| 3 | Câu kiểm đạt của 175 giữ nguyên, thêm dòng "Memo ở đầu trang là của lần tạo trước." khi có khung memo | Nhận: e2e 175 kiểm bằng chứa chuỗi nên không phải khoá lại |
+| 4 | Cách gọi là **một** ô, cách nhau bằng dấu phẩy, không phải năm ô; "đúng ô" của AC-15 là ô này, câu lỗi nêu cách gọi bị sai | Nhận: nhanh hơn và khung không cao thêm. Đánh đổi: cách gọi không chứa được dấu phẩy |
+| 5 | "Chạy lại" cũng khoá khi AI chưa dùng được | Nhận: AC-14 chỉ nói "Tạo memo", nhưng chạy lại lúc đó chắc chắn bị từ chối |
+| 6 | Hiện "Bước 1/3" cạnh tên bước | Nhận: cho biết còn mấy bước, không phải phần trăm hay thời gian. Code chạy ba bước này lần lượt |
+| 7 | Số token ghi là "AI báo đã dùng", và khi memo không đủ thì thêm "Lần gọi bị lỗi có thể chưa có trong số này" | Nhận: server cộng bỏ qua các lần gọi không có số, nên tổng có thể thấp hơn thật |
+| 8 | Trên màn không có chữ "gateway": AC-19, AC-23 nói gateway thì màn nói "AI" | Nhận. Chữ "token" giữ ở câu số đo và hộp huỷ vì AC-21, AC-23 yêu cầu |
+| 9 | `partial` với `timeout`, `unreachable`, `bad_output`, `failed`: câu nói "có thể thiếu ý hoặc chưa được ghép gọn" | Nhận: API không cho biết lỗi ở lúc tóm hay lúc ghép; nói chắc một bên thì có lúc sai |
 
 ## Đổi so với quyết định cũ
 User chốt 2026-12-24 ("Mở 176b như đề nghị").
@@ -423,3 +681,4 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 | Bổ sung | 2026-12-24 | Rà lại phần backend, user đồng ý sửa ngay: AC-3 và D-8 siết lại, thêm `channel_sharing_unknown`. Lưu thêm chỗ của thread không có ý nào (spec 177 AC-7) |
 | 176f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-13 tới AC-24, D-10 tới D-21. API thêm một trường `aiUnavailable` ở `latest`; AC 176b không đổi. Không e2e đã khoá nào phải sửa. Harness thiếu: điều khiển AI giả, treo và làm lỗi Slack theo channel, gieo memo gián đoạn, `/reset` dừng memo. Không có câu hỏi chặn |
 | 176f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-13 tới AC-24, D-10 tới D-21 theo quyền user cấp. Kế: design |
+| 176f-2 Design, GATE 2 | 2026-12-24 | Canvas 18 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 9 chỗ lệch; mục UI thắng khi khác chữ AC. Kế: xong 175f thì viết e2e cùng harness |
