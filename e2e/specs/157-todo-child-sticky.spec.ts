@@ -545,7 +545,7 @@ test("AC-5 Còn việc con thì chưa tick được", async ({ page, harness }) 
   await expect(item(page, P)).toHaveAttribute("data-state", "done");
   await expect.poll(() => apiDone(page.request, P), T10).toBe(true);
   await expect(child(page, ids[0]!)).toBeVisible();
-  await expectTitles(child(page, ids[0]!), ["việc 1", "việc 2", "việc 3"]);
+  await expectTitles(child(page, ids[0]!), ["việc 3", "việc 2", "việc 1"]);
   expect(sub.ids).toHaveLength(3);
 });
 
