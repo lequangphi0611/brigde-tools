@@ -1,6 +1,6 @@
 # Hướng dẫn tool: slack-catchup (Slack Catchup, tên tạm)
 
-Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b), API tạo memo (176b), API đọc, xoá memo (177b) và gỡ workspace trọn luồng (178b); chưa có màn hình (từ 173f). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b), API tạo memo (176b), API đọc, xoá memo (177b) và gỡ workspace trọn luồng (178b); màn hình mới có một trang cấu hình của admin (173f, mục "Màn hình"). File này ngắn có chủ ý; khi tool có đủ màn hình, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
 
 ## Tool làm gì
 
@@ -19,9 +19,19 @@ Người vừa nghỉ về chọn 4–5 channel Slack và khoảng ngày nghỉ,
 - Nội dung Slack chỉ đi qua gateway AI admin đã xác nhận; base URL đổi thì dừng. Không qua `claude` CLI.
 - Không lưu tin gốc. Token và nội dung không vào log, response hay output của lệnh.
 
+## Màn hình
+
+| Đường dẫn | Ai thấy | Nội dung |
+|---|---|---|
+| `/slack-catchup/admin` (mục sidebar "Cài đặt Slack") | chỉ admin | Ba thẻ theo thứ tự: Domain Slack, Workspace được phép (thêm, xoá có xác nhận), Địa chỉ AI nhận nội dung Slack (xác nhận gateway). Copy và testid: mục "UI (173f)" của spec 173 |
+
+Member không thấy tool; mở thẳng URL gặp trang chưa được cấp quyền của shell. Xoá workspace đang được dùng trên trang này chỉ báo lỗi (web không gửi `confirmed: true`; hộp gỡ trọn luồng là 178f). Trang không có chủ đề đẩy: tab khác thấy thay đổi khi quay lại cửa sổ hoặc tải lại. `/slack-catchup`, `/slack-catchup/connections` và `/slack-catchup/memos/:id` chừa cho các màn sau (174f–177f), chưa có route.
+
 ## Thư mục code
 
 `apps/app/src/tools/slack-catchup/`: context `catchup` (`contexts/catchup/{domain,application,infrastructure/slack-http}`), port `shared/ports/slack-gateway.port.ts`, fake `test-harness/fake-slack-gateway.ts`, lệnh `cli/slack-check/`, `cli/slack-memo-trial/`; tóm channel (171): `contexts/catchup/domain/{channel-transcript,summary-chunks,summary-prompt,channel-notes,gateway-lock}.ts`, `contexts/catchup/application/{catchup-ai.port,summarize-channel}.ts`, fake `test-harness/scripted-catchup-ai.ts`, adapter AI `catchupAiOf` / `buildRealCatchupAi` ở `apps/app/src/composition-root.ts`; gộp memo (172): `contexts/catchup/domain/{memo-merge,reader-mentions,slack-message-link}.ts`, `contexts/catchup/application/{read-channel-transcript,lookup-people,merge-memo}.ts`, runtime lệnh chấm thử `slackMemoTrialRuntime` ở composition root. cấu hình của admin (173): `contexts/catchup/domain/{allowed-workspace,gateway-confirmation}.ts`, `contexts/catchup/application/source-settings.ts`, bảng `catchup_workspace`, route `http/slack-catchup-api.ts`; kết nối Slack (174): `contexts/catchup/domain/slack-connection.ts`, `contexts/catchup/application/{slack-credentials,slack-connections}.ts`, bảng `catchup_connection`, route `http/slack-connection-api.ts`; chọn channel (175): `contexts/catchup/domain/{channel-list,memo-selection}.ts`, `contexts/catchup/application/{catchup-channels,list-channels}.ts`, route `http/catchup-channels-api.ts`; tạo memo (176): `contexts/catchup/domain/memo-run.ts`, `contexts/catchup/application/{memo-runs,create-memo,memo-ai-calls}.ts`, bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call`, route `http/catchup-memos-api.ts`, AI giả `test-harness/fake-catchup-answer.ts`; đọc và xoá memo (177): `contexts/catchup/application/memo-detail.ts`, cùng route. Context: `docs/domain/bounded-contexts/catchup.md`. Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu), ADR-0073 (chạy nền trong process).
+
+Web: `apps/app/web/src/tools/slack-catchup/` gồm `tool.ts` (`system: true`, chỉ admin thấy), `routes.ts`, `features/source-settings/` (`SourceSettingsPage` + `DomainBlock`, `WorkspaceBlock`, `RemoveWorkspaceConfirm`, `GatewayBlock`; `api.ts`; logic thuần `source-settings-logic.ts`; copy `source-settings-copy.ts`; query `["slack-catchup","source-settings"]`).
 
 ## Cấu hình của admin (173)
 

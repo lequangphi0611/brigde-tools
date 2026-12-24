@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import {
+  domainBlockView,
+  domainErrorView,
+  gatewayErrorView,
+  gatewayView,
+  hostHint,
+  hostPlaceholder,
+  parseSettings,
+  removeOutcomeOf,
+  visibleDomainError,
+  workspaceErrorView,
+  workspaceStateLabel,
+  workspaceStateOf,
+} from "./source-settings-logic.ts";
+import type { GatewayDto, SettingsDto } from "./api.ts";
+
+const WS = { id: 1, name: "Dự án A", host: "duan-a.slack.com" };
+const ORG = "tencongty.enterprise.slack.com";
+const PLAIN = "tencongty.slack.com";
+const view = (domain: string | null, workspaces = [] as SettingsDto["workspaces"]): SettingsDto => ({
+  domain,
+  workspaces,
+  gateway: { status: "no_gateway", current: null, confirmed: null },
+});
+const current = { fingerprint: "aaaaaaaa", maskedBaseUrl: "https://l…" };
+const confirmed = { fingerprint: "bbbbbbbb", confirmedAt: "2026-12-10T01:23:00.000Z" };
+
+describe("parseSettings", () => {
+  const body = {
+    domain: PLAIN,
+    workspaces: [{ ...WS, addedAt: "2026-12-10T00:00:00.000Z", connections: 0, memoRunning: false }],
+    gateway: { status: "changed", current, confirmed },
+  };
+  it("đọc SettingsView, chỉ giữ trường trang dùng", () => {
+    expect(parseSettings(body)).toEqual({ domain: PLAIN, workspaces: [WS], gateway: { status: "changed", current, confirmed } });
+  });
+  it.each([
+    null,
+    {},
+    { ...body, domain: 1 },
+    { ...body, workspaces: [{ id: "1" }] },
+    { ...body, gateway: { status: "la", current: null, confirmed: null } },
+    { ...body, gateway: { status: "not_confirmed", current: null, confirmed: null } },
+    { ...body, gateway: { status: "confirmed", current, confirmed: null } },
+  ])("thân sai dạng %j → null", (json) => {
+    expect(parseSettings(json)).toBeNull();
+  });
+});
+
+describe("phần domain (AC-12, AC-13)", () => {
+  it("chưa đặt / đổi được / bị khoá khi còn workspace", () => {
+    expect(domainBlockView(view(null))).toEqual({ state: "not_set", form: "new" });
+    expect(domainBlockView(view(PLAIN))).toEqual({ state: "set", form: "change" });
+    expect(domainBlockView(view(PLAIN, [WS]))).toEqual({ state: "set", form: null });
+  });
+  it("mã lỗi → câu; mã lạ → failed; chỉ invalid_domain là lỗi của ô", () => {
+    expect(domainErrorView("invalid_domain")).toMatchObject({ code: "invalid_domain", field: true });
+    expect(domainErrorView("workspaces_exist")).toMatchObject({ code: "workspaces_exist", field: false });
+    for (const code of ["network", "internal", "ma_la", "invalid_input"]) {
+      expect(domainErrorView(code)).toEqual({ code: "failed", field: false, message: "Không lưu được domain. Kiểm tra app còn chạy rồi thử lại." });
+    }
+  });
+  it("workspaces_exist ẩn khi danh sách trống, lỗi khác giữ", () => {
+    expect(visibleDomainError(domainErrorView("workspaces_exist"), 0)).toBeNull();
+    expect(visibleDomainError(domainErrorView("workspaces_exist"), 1)).not.toBeNull();
+    expect(visibleDomainError(domainErrorView("network"), 0)).not.toBeNull();
+    expect(visibleDomainError(null, 0)).toBeNull();
+  });
+});
+
+describe("phần workspace (AC-14, AC-15)", () => {
+  it("trạng thái và nhãn", () => {
+    expect(workspaceStateOf(view(null))).toBe("needs_domain");
+    expect(workspaceStateOf(view(ORG))).toBe("empty");
+    expect(workspaceStateOf(view(ORG, [WS]))).toBe("list");
+    expect(workspaceStateLabel(0)).toBe("Chưa có");
+    expect(workspaceStateLabel(2)).toBe("2 workspace");
+  });
+  it("placeholder và gợi ý theo loại domain", () => {
+    expect(hostPlaceholder(ORG)).toBe("duan-a.slack.com");
+    expect(hostPlaceholder(PLAIN)).toBe(PLAIN);
+    expect(hostHint(ORG)).toContain(`Không ghi địa chỉ tổ chức ${ORG}`);
+    expect(hostHint(PLAIN)).toContain(`Ghi đúng ${PLAIN}:`);
+  });
+  it.each([
+    ["invalid_workspace_name", "name", "Tên gợi nhớ phải có"],
+    ["workspace_name_taken", "name", "Đã có workspace mang tên này"],
+    ["invalid_workspace_host", "host", "Địa chỉ không hợp lệ"],
+    ["workspace_exists", "host", "Địa chỉ này đã có"],
+    ["workspace_limit", "form", "Đã đủ 10 workspace"],
+    ["domain_not_set", "form", "Chưa thêm được: domain Slack chưa được đặt"],
+  ])("%s → vị trí %s", (code, field, start) => {
+    const e = workspaceErrorView(code, PLAIN);
+    expect(e).toMatchObject({ code, field });
+    expect(e.message.startsWith(start)).toBe(true);
+  });
+  it("host_outside_domain: câu theo loại domain", () => {
+    expect(workspaceErrorView("host_outside_domain", PLAIN)).toMatchObject({ field: "host" });
+    expect(workspaceErrorView("host_outside_domain", PLAIN).message).toContain(`Domain đang lưu là ${PLAIN}`);
+    expect(workspaceErrorView("host_outside_domain", ORG).message).toContain("tổ chức khác");
+  });
+  it("mã lạ, mạng → failed trên nút", () => {
+    for (const code of ["network", "ma_la", "invalid_input"]) {
+      expect(workspaceErrorView(code, PLAIN)).toEqual({ code: "failed", field: "form", message: "Không thêm được workspace. Kiểm tra app còn chạy rồi thử lại." });
+    }
+  });
+});
+
+describe("kết quả xoá (AC-16, AC-17)", () => {
+  it("200 / 409 workspace_in_use / 404 workspace_not_found / còn lại", () => {
+    expect(removeOutcomeOf(200, {})).toBe("removed");
+    expect(removeOutcomeOf(409, { error: "workspace_in_use" })).toBe("workspace_in_use");
+    expect(removeOutcomeOf(404, { error: "workspace_not_found" })).toBe("workspace_not_found");
+    expect(removeOutcomeOf(404, { error: "not_found" })).toBe("failed");
+    expect(removeOutcomeOf(500, { error: "internal" })).toBe("failed");
+    expect(removeOutcomeOf(409, { error: "ma_la" })).toBe("failed");
+  });
+});
+
+describe("phần địa chỉ AI (AC-18)", () => {
+  it.each([
+    ["no_gateway", "Chưa có địa chỉ AI", "neutral", false, false, false],
+    ["not_confirmed", "Chưa xác nhận", "neutral", true, false, false],
+    ["changed", "Đã đổi, cần xác nhận lại", "warning", true, true, true],
+    ["confirmed", "Đã xác nhận", "ok", false, false, true],
+  ] as const)("%s", (status, label, tone, confirm, confirmedFingerprint, confirmedAt) => {
+    expect(gatewayView(status)).toMatchObject({ label, tone, confirm, confirmedFingerprint, confirmedAt });
+  });
+});
+
+describe("lỗi xác nhận (AC-19)", () => {
+  const gw = (status: GatewayDto["status"], fingerprint: string | null): GatewayDto => ({
+    status,
+    current: fingerprint === null ? null : { fingerprint, maskedBaseUrl: "x" },
+    confirmed: null,
+  });
+  it("gateway_changed: nêu dấu vân mới; chưa tải lại được thì câu không có dấu vân", () => {
+    const e = { code: "gateway_changed", sent: "aaaaaaaa" };
+    expect(gatewayErrorView(e, gw("not_confirmed", "cccccccc"))?.message).toContain("Dấu vân mới là cccccccc.");
+    expect(gatewayErrorView(e, gw("not_confirmed", "aaaaaaaa"))?.message).toContain("Không tải được dấu vân mới");
+  });
+  it("gateway_changed ẩn khi đã confirmed", () => {
+    expect(gatewayErrorView({ code: "gateway_changed", sent: "a" }, gw("confirmed", "c"))).toBeNull();
+  });
+  it("no_gateway, mã lạ, không lỗi", () => {
+    expect(gatewayErrorView({ code: "no_gateway", sent: "a" }, gw("no_gateway", null))).toEqual({ code: "no_gateway", message: "Chưa xác nhận: địa chỉ AI vừa không còn dùng được." });
+    expect(gatewayErrorView({ code: "ma_la", sent: "a" }, gw("not_confirmed", "a"))).toEqual({ code: "failed", message: "Không xác nhận được. Kiểm tra app còn chạy rồi thử lại." });
+    expect(gatewayErrorView(null, gw("not_confirmed", "a"))).toBeNull();
+  });
+});

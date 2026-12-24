@@ -1,0 +1,168 @@
+import type { StatusTone } from "../../../../shared/ui/StatusBadge.tsx";
+import type { GatewayDto, GatewayStatus, SettingsDto, WorkspaceDto } from "./api.ts";
+import { copy } from "./source-settings-copy.ts";
+
+const STATUSES: readonly string[] = ["no_gateway", "not_confirmed", "changed", "confirmed"];
+
+const objectOf = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : null);
+
+/** JSON thô → `SettingsDto`; sai dạng → `null` (coi như lỗi tải, không vẽ trạng thái đoán). */
+export function parseSettings(json: unknown): SettingsDto | null {
+  const o = objectOf(json);
+  const g = objectOf(o?.gateway);
+  if (o === null || g === null || (o.domain !== null && typeof o.domain !== "string") || !Array.isArray(o.workspaces)) return null;
+  const workspaces: WorkspaceDto[] = [];
+  for (const raw of o.workspaces) {
+    const w = objectOf(raw);
+    if (w === null || typeof w.id !== "number" || typeof w.name !== "string" || typeof w.host !== "string") return null;
+    workspaces.push({ id: w.id, name: w.name, host: w.host });
+  }
+  if (typeof g.status !== "string" || !STATUSES.includes(g.status)) return null;
+  const status = g.status as GatewayStatus;
+  const cur = objectOf(g.current);
+  const current =
+    cur !== null && typeof cur.fingerprint === "string" && typeof cur.maskedBaseUrl === "string"
+      ? { fingerprint: cur.fingerprint, maskedBaseUrl: cur.maskedBaseUrl }
+      : null;
+  const con = objectOf(g.confirmed);
+  const confirmed =
+    con !== null && typeof con.fingerprint === "string" && typeof con.confirmedAt === "string"
+      ? { fingerprint: con.fingerprint, confirmedAt: con.confirmedAt }
+      : null;
+  if (status !== "no_gateway" && current === null) return null;
+  if ((status === "confirmed" || status === "changed") && confirmed === null) return null;
+  return { domain: o.domain, workspaces, gateway: { status, current, confirmed } };
+}
+
+// ---- Domain ----
+
+export interface DomainBlockView {
+  readonly state: "not_set" | "set";
+  /** `new`: đặt lần đầu; `change`: đổi được; `null`: còn workspace nên không có form. */
+  readonly form: "new" | "change" | null;
+}
+
+export function domainBlockView(view: SettingsDto): DomainBlockView {
+  if (view.domain === null) return { state: "not_set", form: "new" };
+  return { state: "set", form: view.workspaces.length === 0 ? "change" : null };
+}
+
+export interface DomainError {
+  readonly code: "invalid_domain" | "workspaces_exist" | "failed";
+  readonly message: string;
+  /** Lỗi của chính ô nhập: `aria-invalid` + đưa focus về ô. */
+  readonly field: boolean;
+}
+
+export function domainErrorView(code: string): DomainError {
+  const known = code === "invalid_domain" || code === "workspaces_exist" ? code : "failed";
+  return { code: known, message: copy.domain.errors[known], field: known === "invalid_domain" };
+}
+
+/** `workspaces_exist` hết đúng khi danh sách lại trống. */
+export function visibleDomainError(error: DomainError | null, workspaceCount: number): DomainError | null {
+  return error?.code === "workspaces_exist" && workspaceCount === 0 ? null : error;
+}
+
+// ---- Workspace ----
+
+export type WorkspaceState = "needs_domain" | "empty" | "list";
+
+export function workspaceStateOf(view: SettingsDto): WorkspaceState {
+  if (view.workspaces.length > 0) return "list";
+  return view.domain === null ? "needs_domain" : "empty";
+}
+
+export const workspaceStateLabel = (count: number): string => (count === 0 ? copy.workspace.stateNone : copy.workspace.stateCount(count));
+
+const isEnterprise = (domain: string): boolean => domain.endsWith(".enterprise.slack.com");
+
+export const hostPlaceholder = (domain: string): string => (isEnterprise(domain) ? copy.workspace.hostPlaceholderEnterprise : domain);
+
+export const hostHint = (domain: string): string =>
+  isEnterprise(domain) ? copy.workspace.hostHintEnterprise(domain) : copy.workspace.hostHintPlain(domain);
+
+export interface WorkspaceError {
+  readonly code: string;
+  readonly message: string;
+  /** `name` / `host`: lỗi của ô đó; `form`: đặt trên nút, không bôi đỏ ô nào. */
+  readonly field: "name" | "host" | "form";
+}
+
+export function workspaceErrorView(code: string, domain: string | null): WorkspaceError {
+  const e = copy.workspace.errors;
+  switch (code) {
+    case "invalid_workspace_name":
+    case "workspace_name_taken":
+      return { code, message: e[code], field: "name" };
+    case "invalid_workspace_host":
+    case "workspace_exists":
+      return { code, message: e[code], field: "host" };
+    case "host_outside_domain": {
+      const d = domain ?? "";
+      return { code, message: isEnterprise(d) ? e.outsideEnterprise : e.outsidePlain(d), field: "host" };
+    }
+    case "workspace_limit":
+    case "domain_not_set":
+      return { code, message: e[code], field: "form" };
+    default:
+      return { code: "failed", message: e.failed, field: "form" };
+  }
+}
+
+// ---- Xoá workspace ----
+
+export type RemoveOutcome = "removed" | "workspace_in_use" | "workspace_not_found" | "failed";
+
+export function removeOutcomeOf(status: number, json: unknown): RemoveOutcome {
+  if (status === 200) return "removed";
+  const code = objectOf(json)?.error;
+  if (status === 409 && code === "workspace_in_use") return "workspace_in_use";
+  if (status === 404 && code === "workspace_not_found") return "workspace_not_found";
+  return "failed";
+}
+
+// ---- Địa chỉ AI ----
+
+export interface GatewayView {
+  readonly label: string;
+  readonly tone: StatusTone;
+  /** Có nút xác nhận (kèm câu nhắc so và câu hậu quả). */
+  readonly confirm: boolean;
+  readonly compare: string | null;
+  readonly confirmedFingerprint: boolean;
+  readonly confirmedAt: boolean;
+}
+
+export function gatewayView(status: GatewayStatus): GatewayView {
+  const g = copy.gateway;
+  const label = g.states[status];
+  switch (status) {
+    case "no_gateway":
+      return { label, tone: "neutral", confirm: false, compare: null, confirmedFingerprint: false, confirmedAt: false };
+    case "not_confirmed":
+      return { label, tone: "neutral", confirm: true, compare: g.compare.not_confirmed, confirmedFingerprint: false, confirmedAt: false };
+    case "changed":
+      return { label, tone: "warning", confirm: true, compare: g.compare.changed, confirmedFingerprint: true, confirmedAt: true };
+    case "confirmed":
+      return { label, tone: "ok", confirm: false, compare: null, confirmedFingerprint: false, confirmedAt: true };
+  }
+}
+
+/** Lỗi của lần xác nhận gần nhất: mã và dấu vân đã gửi. Câu chữ suy ra từ trạng thái hiện tại lúc vẽ. */
+export interface GatewayFailure {
+  readonly code: string;
+  readonly sent: string;
+}
+
+export function gatewayErrorView(failure: GatewayFailure | null, gateway: GatewayDto): { readonly code: string; readonly message: string } | null {
+  if (failure === null) return null;
+  const e = copy.gateway.errors;
+  if (failure.code === "gateway_changed") {
+    if (gateway.status === "confirmed") return null;
+    const fresh = gateway.current?.fingerprint;
+    return { code: failure.code, message: fresh !== undefined && fresh !== failure.sent ? e.changed(fresh) : e.changedStale };
+  }
+  if (failure.code === "no_gateway") return { code: failure.code, message: e.no_gateway };
+  return { code: "failed", message: e.failed };
+}

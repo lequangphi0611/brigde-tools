@@ -1,0 +1,79 @@
+import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import { parseSettings, removeOutcomeOf, type RemoveOutcome } from "./source-settings-logic.ts";
+
+/** `SettingsView` của `/api/slack-catchup/admin/*` (173b; khai báo lại, web không import server). Chỉ giữ trường trang dùng. */
+export interface WorkspaceDto {
+  readonly id: number;
+  readonly name: string;
+  readonly host: string;
+}
+
+export type GatewayStatus = "no_gateway" | "not_confirmed" | "changed" | "confirmed";
+
+export interface GatewayDto {
+  readonly status: GatewayStatus;
+  /** `null` khi `no_gateway`. */
+  readonly current: { readonly fingerprint: string; readonly maskedBaseUrl: string } | null;
+  readonly confirmed: { readonly fingerprint: string; readonly confirmedAt: string } | null;
+}
+
+export interface SettingsDto {
+  readonly domain: string | null;
+  /** Theo thứ tự thêm. */
+  readonly workspaces: readonly WorkspaceDto[];
+  readonly gateway: GatewayDto;
+}
+
+export const sourceSettingsQueryKey = ["slack-catchup", "source-settings"] as const;
+
+const BASE = "/api/slack-catchup/admin";
+
+export async function fetchSourceSettings(signal?: AbortSignal): Promise<FetchResult<SettingsDto>> {
+  const result = await getJson(`${BASE}/settings`, signal, parseSettings);
+  if (result.kind !== "ok") return result;
+  return result.data === null ? { kind: "error" } : { kind: "ok", data: result.data };
+}
+
+/** Lỗi của lời gọi ghi: `code` là mã `error` của server; `"network"` khi mạng, 5xx hoặc thân hỏng. */
+export class CatchupCallError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(`slack catchup settings ${code}`);
+    this.code = code;
+  }
+}
+
+/** Lời gọi ghi luôn gửi JSON (415 nếu thiếu). */
+const request = (method: "PUT" | "POST" | "DELETE", path: string, body: unknown): Promise<Response> =>
+  fetch(`${BASE}${path}`, { method, headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+
+async function send(method: "PUT" | "POST", path: string, body: unknown): Promise<SettingsDto> {
+  let res: Response;
+  try {
+    res = await request(method, path, body);
+  } catch {
+    throw new CatchupCallError("network");
+  }
+  const json: unknown = await res.json().catch(() => null);
+  if (res.ok) {
+    const view = parseSettings(json);
+    if (view === null) throw new CatchupCallError("network");
+    return view;
+  }
+  const code = typeof json === "object" && json !== null ? (json as { error?: unknown }).error : undefined;
+  throw new CatchupCallError(typeof code === "string" && res.status < 500 ? code : "network");
+}
+
+export const putDomain = (domain: string): Promise<SettingsDto> => send("PUT", "/domain", { domain });
+export const postWorkspace = (name: string, host: string): Promise<SettingsDto> => send("POST", "/workspaces", { name, host });
+export const putGatewayConfirmation = (fingerprint: string): Promise<SettingsDto> => send("PUT", "/gateway-confirmation", { fingerprint });
+
+/** Không bao giờ gửi `confirmed: true`: gỡ workspace đang được dùng là việc của 178f. Không ném. */
+export async function deleteWorkspace(id: number): Promise<RemoveOutcome> {
+  try {
+    const res = await request("DELETE", `/workspaces/${encodeURIComponent(String(id))}`, {});
+    return removeOutcomeOf(res.status, await res.json().catch(() => null));
+  } catch {
+    return "failed";
+  }
+}

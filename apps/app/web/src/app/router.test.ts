@@ -24,6 +24,15 @@ describe("route của Todo (145)", () => {
   });
 });
 
+describe("route của Slack Catchup (173f)", () => {
+  it("/slack-catchup/admin là trang Cài đặt Slack; chưa có route nào khác của tool", async () => {
+    expect((await load("/slack-catchup/admin")).routeId).toBe("/slack-catchup/admin");
+    for (const path of ["/slack-catchup", "/slack-catchup/connections", "/slack-catchup/memos/1"]) {
+      expect((await load(path)).routeId).toBeUndefined();
+    }
+  });
+});
+
 describe("khu Tài khoản (029, 073)", () => {
   it("/account là Thông tin, /account/ai-key là trang Key AI (route cùng cấp, deep link được)", async () => {
     expect((await load("/account")).routeId).toBe("/account");
