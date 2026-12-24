@@ -5,7 +5,7 @@ import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, previousTit
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
 const task = (id: number, doneAt: string | null = null, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
-const sticky = (id: number, name: string, tasks: TaskDto[]): StickyDto => ({ id, name, color: id, position: id, doneCount: 0, tasks });
+const sticky = (id: number, name: string, tasks: TaskDto[]): StickyDto => ({ id, name, color: id, parent: null, position: id, doneCount: 0, tasks });
 const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
 const boardOf = (today: Partial<TodayDto>, ...done: number[]): BoardDto => {
   const t = (id: number, stickyId = 1) => task(id, done.includes(id) ? DONE_AT : null, stickyId);
@@ -17,8 +17,8 @@ const shape = (board: BoardDto, intents?: ReadonlyMap<number, boolean>) => view(
 describe("dải Hôm nay (147 AC-1, AC-5)", () => {
   it("theo thứ tự đã lưu, kèm tên và màu sticky; đánh số 1, 2…", () => {
     expect(view(boardOf({ items: refs(6, 2) })).items).toEqual([
-      { taskId: 6, stickyId: 2, title: "t6", stickyName: "Dự án", color: 2, done: false, rank: 1 },
-      { taskId: 2, stickyId: 1, title: "t2", stickyName: "Chung", color: 1, done: false, rank: 2 },
+      { taskId: 6, stickyId: 2, title: "t6", stickyName: "Dự án", color: 2, done: false, openChildren: 0, rank: 1 },
+      { taskId: 2, stickyId: 1, title: "t2", stickyName: "Chung", color: 1, done: false, openChildren: 0, rank: 2 },
     ]);
   });
 

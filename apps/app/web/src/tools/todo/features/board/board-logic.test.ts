@@ -6,8 +6,8 @@ import type { PendingTask } from "./quick-add-queue.ts";
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const TODAY = { day: "2026-12-07", items: [{ kind: "task" as const, id: 1 }], previous: null };
-const sticky: StickyDto = { id: 1, name: "s", color: 1, position: 1, doneCount: 1, tasks: [task(1), task(2), task(3, DONE_AT)] };
-const other: StickyDto = { id: 2, name: "b", color: 2, position: 2, doneCount: 0, tasks: [] };
+const sticky: StickyDto = { id: 1, name: "s", color: 1, parent: null, position: 1, doneCount: 1, tasks: [task(1), task(2), task(3, DONE_AT)] };
+const other: StickyDto = { id: 2, name: "b", color: 2, parent: null, position: 2, doneCount: 0, tasks: [] };
 const pending = (clientKey: string, status: PendingTask["status"]): PendingTask => ({ clientKey, stickyId: 1, title: clientKey, status, reason: status === "unsaved" ? "server" : null });
 const titles = (rows: ReadonlyArray<{ readonly title: string }>) => rows.map((r) => r.title);
 
@@ -219,8 +219,8 @@ describe("sắp xếp (146 AC-17, AC-18, AC-20)", () => {
     expect(arrangeTargets([1, 2, 3], id)).toEqual(expected);
   });
 
-  const s: StickyDto = { id: 1, name: "s", color: 1, position: 1, doneCount: 1, tasks: [task(1), task(2), task(3), task(4, DONE_AT)] };
-  const t: StickyDto = { id: 2, name: "t", color: 1, position: 2, doneCount: 0, tasks: [task(5, null, 1, 2)] };
+  const s: StickyDto = { id: 1, name: "s", color: 1, parent: null, position: 1, doneCount: 1, tasks: [task(1), task(2), task(3), task(4, DONE_AT)] };
+  const t: StickyDto = { id: 2, name: "t", color: 1, parent: null, position: 2, doneCount: 0, tasks: [task(5, null, 1, 2)] };
   const idsOf = (board: { stickies: readonly StickyDto[] }) => board.stickies.map((x) => x.tasks.map((y) => y.id));
 
   it("đặt trước mốc và cuối, tính lại position để xếp lại không trả về thứ tự cũ; làm lại cho cùng kết quả", () => {

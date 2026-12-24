@@ -6,7 +6,7 @@ import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, t
 import { chooseForToday, deleteSticky, deleteTask, editSticky, moveTask, placeTodayItem, renameTask, reorderSticky, reorderTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
-const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, doneCount: 0, tasks });
+const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, doneCount: 0, tasks });
 const TODAY = { day: "2026-12-07", items: [], previous: null };
 const boardOf = (...stickies: StickyDto[]): BoardDto => ({ today: TODAY, stickies });
 const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: boardOf(...stickies) });

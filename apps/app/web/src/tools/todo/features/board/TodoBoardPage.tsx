@@ -6,6 +6,7 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
 import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
+import { boardTree, topicsOf } from "./board-tree.ts";
 import { quickAddQueue, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
@@ -65,10 +66,12 @@ export function TodoBoardPage() {
   // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ. Chuyển sang sticky khác thì chờ server.
   const placing = arrange.pending;
   const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
-  const shown = shownBoard?.stickies ?? null;
+  const tree = boardTree(shownBoard ?? { stickies: [] });
+  const shown = tree.stickies;
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
-  const order = (shown ?? []).map((s) => s.id);
-  const full = stickies !== null && stickies.length >= MAX_STICKIES;
+  const order = shown.map((s) => s.id);
+  const topics = topicsOf(stickies ?? []);
+  const full = topics.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
   const state = value.state === "loading" ? "loading" : stickies === null ? "error" : empty ? "empty" : "ready";
 
@@ -137,11 +140,11 @@ export function TodoBoardPage() {
             />
           )}
           <div className={styles.grid}>
-            {(shown ?? stickies).map((sticky) => (
+            {shown.map((sticky) => (
               <StickyCard
                 key={sticky.id}
                 sticky={sticky}
-                others={stickies.filter((s) => s.id !== sticky.id)}
+                others={shown.filter((s) => s.id !== sticky.id)}
                 order={order}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
@@ -161,7 +164,7 @@ export function TodoBoardPage() {
             ))}
             {formOpen ? (
               <StickyForm
-                stickies={stickies}
+                stickies={topics}
                 focusRequest={formFocus}
                 onCreated={(sticky) => {
                   setFormRequested(false);

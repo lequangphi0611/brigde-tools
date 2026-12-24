@@ -1,0 +1,103 @@
+import type { BoardDto, StickyDto } from "./api.ts";
+
+/**
+ * Cây việc của bảng (157, ADR-0063). Sticky con không mang tên, màu: tên là tên việc gốc, màu là màu sticky chủ đề ở gốc cây. Mọi chỗ vẽ lấy
+ * từ đây. Thuần.
+ */
+
+/** Chỗ đứng của việc gốc, nhìn từ sticky con của nó. */
+export interface StickyOrigin {
+  readonly taskId: number;
+  readonly clientKey: string;
+  readonly stickyId: number;
+  readonly stickyName: string;
+}
+
+/** Sticky như sẽ vẽ. */
+export interface ShownSticky extends Omit<StickyDto, "name" | "color" | "parent"> {
+  readonly name: string;
+  readonly color: number;
+  /** `null` = sticky chủ đề. */
+  readonly from: StickyOrigin | null;
+}
+
+export interface BoardTree {
+  /** Sticky còn trên bảng (đi được từ một sticky chủ đề), theo thứ tự của bảng. */
+  readonly stickies: readonly ShownSticky[];
+  /** Id việc gốc → sticky con của nó. */
+  readonly childOf: ReadonlyMap<number, ShownSticky>;
+}
+
+export function boardTree(board: Pick<BoardDto, "stickies">): BoardTree {
+  const waiting = new Map(board.stickies.flatMap((s) => (s.parent === null ? [] : [[s.parent.id, s] as const])));
+  const childOf = new Map<number, ShownSticky>();
+  const found = new Map<number, ShownSticky>();
+  const queue = board.stickies.flatMap(({ parent, name, color, ...s }): ShownSticky[] => (parent === null ? [{ ...s, name: name ?? "", color: color ?? 1, from: null }] : []));
+  // Hàng đợi dài thêm trong lúc duyệt: đi từ sticky chủ đề xuống.
+  for (const sticky of queue) {
+    found.set(sticky.id, sticky);
+    for (const task of sticky.tasks) {
+      const child = waiting.get(task.id);
+      if (child === undefined) continue;
+      waiting.delete(task.id);
+      const { id, position, doneCount, tasks } = child;
+      const from = { taskId: task.id, clientKey: task.clientKey, stickyId: sticky.id, stickyName: sticky.name };
+      const node = { id, position, doneCount, tasks, name: task.title, color: sticky.color, from };
+      childOf.set(task.id, node);
+      queue.push(node);
+    }
+  }
+  return { stickies: board.stickies.flatMap((s) => found.get(s.id) ?? []), childOf };
+}
+
+/** Bỏ các sticky con không còn đi tới được, sau khi gỡ một việc hay một sticky khỏi bảng. */
+export function withoutBranches(board: BoardDto): BoardDto {
+  const kept = new Set(boardTree(board).stickies.map((s) => s.id));
+  return { ...board, stickies: board.stickies.filter((s) => kept.has(s.id)) };
+}
+
+export const topicsOf = (stickies: readonly StickyDto[]): StickyDto[] => stickies.filter((s) => s.parent === null);
+
+export interface Progress {
+  readonly done: number;
+  readonly total: number;
+}
+
+/** Việc con trực tiếp, theo trạng thái server đã xác nhận (không tính lần tick đang gửi hay dòng chưa lưu). */
+export function progressOf(child: Pick<StickyDto, "doneCount" | "tasks">): Progress {
+  return { done: child.doneCount, total: child.doneCount + child.tasks.filter((t) => t.doneAt === null).length };
+}
+
+export const openOf = (progress: Progress | null): number => (progress === null ? 0 : progress.total - progress.done);
+
+/** Mọi thứ bên dưới một việc. */
+export interface Branch {
+  readonly stickyIds: ReadonlySet<number>;
+  readonly taskIds: ReadonlySet<number>;
+  /** Số việc chưa xong đã lưu trong nhánh. */
+  readonly open: number;
+}
+
+export function branchOfTask(tree: BoardTree, taskId: number): Branch {
+  const stickyIds = new Set<number>();
+  const taskIds = new Set<number>();
+  let open = 0;
+  const first = tree.childOf.get(taskId);
+  const queue = first === undefined ? [] : [first];
+  for (const sticky of queue) {
+    stickyIds.add(sticky.id);
+    open += openOf(progressOf(sticky));
+    for (const task of sticky.tasks) {
+      taskIds.add(task.id);
+      const child = tree.childOf.get(task.id);
+      if (child !== undefined) queue.push(child);
+    }
+  }
+  return { stickyIds, taskIds, open };
+}
+
+/** Số việc chưa xong nằm dưới các việc của một sticky (không tính việc của chính nó). */
+export function openBelow(tree: BoardTree, stickyId: number): number {
+  const sticky = tree.stickies.find((s) => s.id === stickyId);
+  return (sticky?.tasks ?? []).reduce((sum, task) => sum + branchOfTask(tree, task.id).open, 0);
+}

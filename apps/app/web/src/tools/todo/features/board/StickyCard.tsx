@@ -3,10 +3,10 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
-import type { StickyDto } from "./api.ts";
 import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { chooseForToday, deleteSticky, deleteTask, moveTask, reorderSticky, reorderTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
+import type { ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
@@ -21,8 +21,8 @@ import { useStickyScroll, type RevealRows } from "./use-sticky-scroll.ts";
 import { StickyArrangeButtons, type RowArrange, type RowToday } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
-  readonly sticky: StickyDto;
-  readonly others: readonly StickyDto[];
+  readonly sticky: ShownSticky;
+  readonly others: readonly ShownSticky[];
   /** Id mọi sticky theo thứ tự đang hiện, để tính "Lên trước", "Xuống sau". */
   readonly order: readonly number[];
   /** Khoá của hàng nút đang mở trên cả bảng (`menuKeys`). */

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import type { StickyDto } from "./api.ts";
+import type { ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 import styles from "./TaskArrange.module.css";
 
@@ -12,8 +12,8 @@ export interface RowArrange {
   readonly up: (() => void) | null;
   readonly down: (() => void) | null;
   /** Các sticky khác. */
-  readonly targets: readonly StickyDto[];
-  readonly move: (target: StickyDto) => void;
+  readonly targets: readonly ShownSticky[];
+  readonly move: (target: ShownSticky) => void;
 }
 
 interface ArrangeButtonProps {
