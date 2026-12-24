@@ -1,19 +1,19 @@
 # 159 — Tự đặt chỗ sticky trên bảng
 
-- Trạng thái: approved (AC-6 và 5 câu hỏi mở chốt ở GATE design, sau bản kéo thử)
+- Trạng thái: approved (user chốt design và các câu hỏi mở 2026-12-24, sau bản kéo thử)
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`)
-- Cần UI: **có**, bước design phải có bản kéo thử
+- Cần UI: **có**
 - Cỡ: **M**, nửa trên. Đường cắt ở mục "Cỡ và cách cắt"
 
-> **Nguồn:** `docs/product/tools/todo/roadmap.md` (M1b), `docs/product/tools/todo/vision.md` (quyết định 2026-12-23: "Nhiều lúc tôi muốn kéo sang chỗ dễ thấy"), ADR-0064 nháp (`docs/architecture/adr/0064-todo-free-board.md`).
+> **Nguồn:** `docs/product/tools/todo/roadmap.md` (M1b), `docs/product/tools/todo/vision.md` (quyết định 2026-12-23: "Nhiều lúc tôi muốn kéo sang chỗ dễ thấy"), ADR-0064 (`docs/architecture/adr/0064-todo-free-board.md`).
 
 ## User story
 Là người có nhiều sticky trên bảng, tôi muốn kéo từng sticky tới chỗ mình muốn và nó ở yên đó, để việc cần chú ý nằm ở chỗ dễ thấy.
 
 **Từ dùng trong spec.** *Lưới*: bảng như hiện nay, app tự xếp theo thứ tự. *Bảng tự do*: mỗi sticky nằm ở chỗ người dùng đặt. *Toạ độ*: chỗ của một sticky trên bảng tự do. *Màn hẹp*: cửa sổ dưới 900px.
 
-**Giả định G1, user chưa xác nhận.** User nói ngày 2026-12-24, sau khi dùng 157 và 158: "Tôi đã merge và dùng. Tôi nghĩ cần cho user tự sắp xếp". Orchestrator hiểu là tự đặt vị trí sticky. User chưa nói cụ thể đã vướng gì. Xem câu hỏi mở 1.
+**User chốt** (2026-12-24, sau bản kéo thử): "Chỗ bất kì, người dùng tự kéo ra nếu che". App không tự đẩy sticky nào.
 
 ## Hành trình
 **Vai:** admin (`docs/product/users.md`), người dùng chắc chắn duy nhất lúc này. Chưa biết họ mở trên laptop hay màn hình lớn.
@@ -21,24 +21,24 @@ Là người có nhiều sticky trên bảng, tôi muốn kéo từng sticky t�
 1. **Vào từ đâu:** đang ở `/todo`, bảng dạng lưới, muốn đưa sticky "Dự án" ra chỗ dễ thấy.
 2. **Kéo:** nắm dải tên của sticky, kéo, thả. Các sticky khác đứng yên (AC-1).
 3. **Biết đã xong:** sticky nằm ở chỗ vừa thả, tải lại vẫn ở đó. Thanh trên có nút "Xếp gọn về lưới".
-4. **Không dùng chuột:** bấm "Tự xếp chỗ", rồi ⋯ của sticky, rồi "Dời trái", "Dời lên", "Dời xuống", "Dời phải" (AC-5).
-5. **Dùng tiếp:** sticky mới và sticky con tự có chỗ, thấy được ngay (AC-6; đứng đâu thì chốt sau bản kéo thử).
-6. **Bảng rối:** "Xếp gọn về lưới". Đổi ý thì "Về chỗ đã xếp" (AC-4).
-7. **Lần đầu:** không có màn riêng. Bảng chưa kéo vẫn là lưới, chỉ thêm nút "Tự xếp chỗ".
+4. **Không dùng chuột:** bấm "Xếp tự do", rồi ⋯ của sticky, rồi "Dời trái", "Dời phải", "Dời lên", "Dời xuống" (AC-5).
+5. **Dùng tiếp:** sticky con hiện ngay cạnh sticky chứa việc gốc, sticky mới gần góc trên trái phần đang nhìn. Che sticky khác thì tự kéo ra (AC-6).
+6. **Bảng rối:** "Xếp gọn về lưới". Đổi ý thì "Về chỗ đã xếp" (AC-4). Lỡ kéo lúc đang ở lưới thì "Lấy lại cách xếp cũ" ở khay (AC-12).
+7. **Lần đầu:** không có màn riêng. Bảng chưa kéo vẫn là lưới, chỉ thêm nút "Xếp tự do".
 8. **Khi lỗi:** sticky về chỗ cũ, khay báo lỗi, kéo lại được (AC-9).
 
 ## Trả lời các câu phải chốt
 
 | Câu | Trả lời | Bằng chứng | AC |
 |---|---|---|---|
-| Khi nào từ lưới sang tự do? | Lúc thả sticky đầu tiên, hoặc bấm "Tự xếp chỗ". Các sticky còn lại giữ nguyên chỗ đang thấy. Web đo chỗ rồi gửi cả bảng trong một lệnh, vì server không biết chiều cao thẻ | `.grid` dùng `1fr`, thẻ cao theo nội dung (`StickyCard.module.css`). Đã thử: chỗ đo từ lưới đặt lại thành toạ độ thì mọi thẻ khớp | 1 |
-| Sticky mới, sticky con mới? | **Chờ T2**: chỗ trống gần nhất, hay cạnh sticky chứa việc gốc dù đè. Cách nào thì form tạo cũng đứng đúng chỗ sticky sẽ nằm | Hiện nay cả hai đứng theo `position` (`add-sticky.ts`, `open-child-sticky.ts`) | 6 |
+| Khi nào từ lưới sang tự do? | Lúc thả sticky đầu tiên, hoặc bấm "Xếp tự do". Các sticky còn lại giữ nguyên chỗ đang thấy. Web đo chỗ rồi gửi cả bảng trong một lệnh, vì server không biết chiều cao thẻ | `.grid` dùng `1fr`, thẻ cao theo nội dung (`StickyCard.module.css`). Đã thử: chỗ đo từ lưới đặt lại thành toạ độ thì mọi thẻ khớp | 1 |
+| Sticky mới, sticky con mới? | Sticky con: cạnh sticky chứa việc gốc, bên phải, hết chỗ thì bên trái. Sticky mới: gần góc trên trái phần đang nhìn, đúng chỗ của form. Cả hai được đè sticky khác nhưng chừa dải tên. Công thức ở "Chọn chỗ" | Hiện nay cả hai đứng theo `position` (`add-sticky.ts`, `open-child-sticky.ts`) | 6 |
 | Sticky cao lên đè sticky khác? | Được đè, không đẩy sticky nào. Mỗi sticky có trần chiều cao sẵn, tối đa 480px, nên phần đè có giới hạn | `max-height` ở `StickyCard.module.css` | 7 |
-| Thứ tự chồng? | Sticky vừa chạm ở trên cùng, tới khi chạm sticky khác hoặc bấm chỗ trống của bảng. Còn lại: sticky đặt thấp hơn nằm trên, nên sticky cao hơn luôn ló phần mép trên để bấm. Không lưu | Suy từ toạ độ, xem ADR-0064 | 7 |
+| Thứ tự chồng? | Sticky vừa chạm ở trên cùng, tới khi chạm sticky khác hoặc bấm chỗ trống của bảng. Còn lại: sticky đặt thấp hơn nằm trên, nên sticky cao hơn luôn ló phần mép trên để bấm. Hai mép trên lệch đủ chiều cao dải tên thì thấy trọn cả hai dải. Không lưu | Suy từ toạ độ, xem ADR-0064 | 7 |
 | Cuộn, kéo ra mép? | Dọc: trang cuộn, bảng dài theo sticky thấp nhất. Ngang: chỉ vùng bảng cuộn. Không kéo được qua mép trái, mép trên hay mép phải của bảng. Muốn đi xa hơn màn đang thấy thì lăn chuột lúc đang kéo; không tự cuộn | `.page` rộng tối đa 1440px (`--content-max`) | 3, 8 |
 | Cửa sổ nhỏ hơn lúc lưu? | Từ 900px: giữ toạ độ, cuộn ngang tới. Dưới 900px: dùng lưới có sẵn, toạ độ không đổi | Mốc 899px có sẵn ở `PageLayout.module.css` | 8 |
 | Sticky đang ẩn, đã xoá, hoàn tác? | Đều giữ toạ độ và về đúng chỗ đó, có thể đè lên sticky vừa đặt vào đấy. Chưa từng có toạ độ thì server cấp | Ẩn chỉ là chuyện của web (158); xoá mềm giữ hàng (`set-sticky-deleted.ts`) | 10 |
-| Xếp gọn có hoàn tác? Mất gì? | Có, kể cả sau khi tải lại, vì toạ độ không bị xoá. Chỉ mất khi đang ở lưới mà kéo để xếp lại từ đầu | Trạng thái bảng lưu riêng với toạ độ | 4 |
+| Xếp gọn có hoàn tác? Mất gì? | Có, kể cả sau khi tải lại, vì toạ độ không bị xoá. Đang ở lưới mà kéo thì cách xếp cũ bị thay, lấy lại được ở khay cho tới khi tải lại trang | Trạng thái bảng lưu riêng với toạ độ | 4, 12 |
 | Hai tab, lưu lỗi? | Mỗi lần kéo chỉ ghi toạ độ sticky đó, lần lưu sau thắng. Tab cũ không ghi đè được cả bảng. Lỗi thì về chỗ cũ | Không dùng `place` (`board-writes.ts`): nó bỏ lệnh mới khi đang có lệnh gửi. Theo khuôn `tick-sender.ts` | 9 |
 | Kéo có phá chọn chữ, sửa, bấm? | Không. Chỉ nắm được ở dải tên, ngoài các nút của dải; dưới 4px coi là bấm. Mất một thứ: không bôi đen được tên sticky bằng chuột | Vùng việc không gắn kéo | 2 |
 | Cảm ứng? | Từ 900px: kéo ở dải tên, vuốt chỗ khác vẫn cuộn. Màn hẹp không kéo | `touch-action` chỉ đặt ở dải tên. **Cần thử trên máy thật** | 2 |
@@ -48,7 +48,7 @@ Là người có nhiều sticky trên bảng, tôi muốn kéo từng sticky t�
 
 ## Acceptance criteria
 
-Chữ trong ngoặc kép là đề xuất, designer chốt. Khung nhìn 1280×800 khi không ghi khác. "Chỗ" là góc trên trái so với bảng, sai số 1px. Dữ liệu gieo qua API thật của app fake; lỗi, trễ bằng `page.route`.
+Chữ trong ngoặc kép là chữ chốt, trừ chỗ ghi khác. Khung nhìn 1280×800 khi không ghi khác. "Chỗ" là góc trên trái so với bảng, sai số 1px. Dữ liệu gieo qua API thật của app fake; lỗi, trễ bằng `page.route`.
 
 ```gherkin
 Scenario: AC-1 Kéo lần đầu
@@ -97,40 +97,47 @@ Scenario: AC-4 Xếp gọn và trở lại
   When xếp gọn, rồi "Lên trước" một sticky, rồi "Về chỗ đã xếp"
   Then chỗ đã xếp không đổi; xếp gọn lại thì lưới theo thứ tự mới
   When đang ở lưới sau khi xếp gọn mà kéo một sticky
-  Then bảng thành tự do từ lưới đang thấy như AC-1, chỗ đã xếp trước đó không còn
+  Then bảng thành tự do từ lưới đang thấy như AC-1, cách xếp trước đó bị thay (lấy lại theo AC-12)
 
 Scenario: AC-5 Chỉ bằng bàn phím
   Given bảng là lưới, chưa kéo lần nào
-  When tới "Tự xếp chỗ" bằng Tab rồi Enter
+  When tới "Xếp tự do" bằng Tab rồi Enter
   Then không sticky nào đổi chỗ, nút thành "Xếp gọn về lưới" và giữ focus
+  And khay ghi "Đã sang xếp tự do. Nắm dải tên của sticky để kéo." (role="status"); kéo từ lưới thì không có câu này
   When mở ⋯ của S
-  Then có "Dời trái", "Dời lên", "Dời xuống", "Dời phải" thay cho "Lên trước", "Xuống sau"
+  Then có bốn nút theo thứ tự "Dời trái", "Dời phải", "Dời lên", "Dời xuống", xếp hai hàng, thay cho "Lên trước", "Xuống sau"
   When Enter ở "Dời phải"
-  Then S sang phải 32px, focus ở lại nút, S còn trong khung nhìn, vùng aria-live đọc tên S và chỗ mới; tải lại vẫn đúng
+  Then S sang phải 32px, focus ở lại nút, S còn trong khung nhìn, vùng aria-live ghi "S: cách mép trái {x}, cách mép trên {y}"; tải lại vẫn đúng
   And ở sát mép thì nút hướng đó aria-disabled
   When giữ Enter ở "Dời phải" lúc server trả lời chậm
   Then S đi liên tục, nút không bị khoá, chỗ cuối cùng được lưu
   And dời sticky không đổi thứ tự Tab
 
 Scenario: AC-6 Sticky mới và sticky con mới
-  Given bảng tự do
+  Given bảng vừa chuyển từ lưới, S ở cột một, N ở cột hai cùng hàng, tên N dài hai dòng
+  When mở sticky con từ một việc của S
+  Then sticky con ở ngay bên phải S, thấp hơn mép trên của S ít nhất 48px, được đè lên N
+  And con trỏ ở ô ghi nhanh của nó, không sticky nào đổi chỗ, tải lại vẫn ở đó
+  And dải tên của S và của N thấy trọn
+  When mở thêm hai sticky con từ hai việc khác của S, rồi bấm chỗ trống của bảng
+  Then dải tên của S, của N và của cả ba sticky con đều thấy trọn
+  When sticky chứa việc gốc ở cột cuối, bên phải không đủ 280px
+  Then sticky con ở bên trái nó, cũng thấp hơn ít nhất 48px
   When bấm "Thêm sticky"
-  Then form hiện trong khung nhìn và không đẩy sticky nào
+  Then form hiện trong khung nhìn, gần góc trên trái của phần đang thấy, không đẩy sticky nào, không che dải tên của sticky nào ở phía trên nó
+  And form đứng yên khi bảng cập nhật từ tab khác
   When tạo xong
   Then sticky mới nằm đúng chỗ của form, con trỏ ở ô ghi nhanh; tải lại vẫn ở đó
-  When mở sticky con từ một việc của S
-  Then sticky con nằm trọn bề ngang của bảng, con trỏ ở ô ghi nhanh của nó, không sticky nào đổi chỗ
-  # CHỜ T2, giữ đúng một trong hai dòng dưới:
-  And (phương án trống) sticky con và form ở chỗ trống gần nhất, không đè sticky nào
-  And (phương án cạnh) sticky con ngay cạnh S, được đè sticky khác; form ở góc trên trái phần đang thấy, được đè
   When sticky được tạo mà không kèm chỗ (tab khác đang hiện lưới cũ, gọi API)
-  Then sticky đó vẫn có chỗ, dải tên của nó và của các sticky khác đều thấy được
+  Then sticky đó vẫn có chỗ theo cùng công thức
 
 Scenario: AC-7 Đè nhau
   Given S ở trên T, ghi thêm việc vào S cho tới khi S dài qua mép trên của T
   Then T không đổi chỗ; đang ghi ở S thì S nằm trên T
   When bấm vào T, hoặc Tab vào T
-  Then T nằm trên S, dải tên của cả hai đều thấy
+  Then T nằm trên S
+  And hai mép trên lệch nhau từ chiều cao dải tên của S trở lên thì cả hai dải tên thấy trọn
+      (dải một dòng: từ 48px; tên dài hoặc sticky con thì dải cao hơn)
   When tải lại trang
   Then sticky thấp hơn nằm trên, không cần nhớ lần chạm trước
   Given S đang nằm trên và che kín T, mép trên của T thấp hơn S
@@ -203,14 +210,34 @@ Scenario: AC-11 Luật API và riêng tư
   And thân lệnh xếp cả bảng tối đa 64 KB; các route ghi khác vẫn 4 KB
   And đổi kiểu bảng của người này không đổi bảng của người khác
   And sau migration, mọi bảng đang có là lưới với thứ tự như cũ
+
+Scenario: AC-12 Lấy lại cách xếp cũ
+  Given bảng đã từng xếp tự do rồi "Xếp gọn về lưới"
+  When kéo một sticky từ lưới và server đã lưu
+  Then khay ghi "Đã xếp lại từ lưới." (role="status") kèm nút "Lấy lại cách xếp cũ"
+  When bấm nút đó
+  Then bảng tự do, mọi sticky về đúng chỗ của cách xếp cũ, câu ở khay mất, vùng aria-live ghi "Đã lấy lại cách xếp cũ."
+  And tải lại trang vẫn như vậy
+  And sticky tạo sau lần xếp cũ thì giữ chỗ đang đứng
+  Given bảng chưa từng xếp tự do
+  When kéo một sticky từ lưới
+  Then khay không có câu này
+  When tải lại trang, đổi kiểu bảng bằng nút ở thanh trên, hoặc khay có câu khác thay vào
+  Then câu và nút mất, không còn lối lấy lại
+  When lệnh thứ nhất (về lưới) lỗi
+  Then bảng giữ cách xếp mới; khay báo lỗi, nút còn đó để bấm lại
+  When lệnh thứ hai (sang tự do với chỗ cũ) lỗi
+  Then bảng đang ở lưới; khay báo lỗi, nút còn đó; bấm lại thì về đúng cách xếp cũ
+  When lệnh thứ hai bị từ chối vì tab khác vừa xếp tự do
+  Then khay ghi "Bảng vừa đổi ở nơi khác. Hãy thử lại.", bảng cập nhật theo tab kia, nút mất
 ```
 
 | AC | Khoá bằng | File |
 |---|---|---|
-| AC-1 … AC-10 | e2e | `159-todo-free-board.spec.ts` trong `e2e/specs/` |
+| AC-1 … AC-10, AC-12 | e2e | `159-todo-free-board.spec.ts` trong `e2e/specs/` |
 | AC-6 (chọn chỗ), AC-7 (thứ tự chồng), AC-3 (chặn ở mép) | thêm unit web | test của hàm thuần cạnh `board-logic.ts` |
-| AC-9 (hàng lệnh dời) | thêm unit web | test của hàng lệnh, theo mẫu `tick-sender.test.ts` |
-| AC-6, AC-10 (chỗ do server cấp; mọi sticky còn trên bảng tự do đều có toạ độ) | thêm unit server | `child-sticky.test.ts`, `task-tree.random.test.ts` của `task-board` |
+| AC-9, AC-12 (hàng lệnh dời, hai lệnh lấy lại) | thêm unit web | test của hàng lệnh, theo mẫu `tick-sender.test.ts` |
+| AC-6, AC-10 (chỗ do server cấp, cùng bảng ca mẫu với web; mọi sticky còn trên bảng tự do đều có toạ độ) | thêm unit server | `child-sticky.test.ts`, `task-tree.random.test.ts` của `task-board` |
 | AC-11 | unit server | `todo-api.test.ts`, test repository SQLite |
 
 ## E2e đã khoá
@@ -240,7 +267,41 @@ Lý do và phương án loại ở ADR-0064.
 
 GET bảng thêm `layout`, và `spot` (`{ x, y }` hoặc `null`) ở mỗi sticky. Riêng `PUT /api/todo/layout` có trần thân 64 KB, vì sticky con không có trần số lượng. Lệnh này nhận cả sticky đã xoá của chính người gọi: tab chưa kịp biết lần xoá thì vẫn chuyển được bảng.
 
-**Server cấp chỗ.** Một hàm idempotent chạy cuối transaction của: sang tự do, tạo sticky, mở sticky con, hoàn tác sticky, hoàn tác việc. Bảng tự do thì nó cấp toạ độ cho mọi sticky còn trên bảng đang thiếu, đi từ sticky chủ đề xuống; không thiếu cái nào thì không ghi gì. Luật chỉ dựa vào toạ độ: sticky con lệch 32px phải, 48px xuống so với sticky chứa việc gốc; sticky chủ đề dưới mọi sticky; trúng dải tên của sticky khác thì xuống tiếp 48px.
+**Chọn chỗ.** Web và server dùng **cùng một công thức**, viết hai nơi vì web không import server (như cây việc), khoá bằng cùng bảng ca mẫu dưới đây. Web gửi kết quả qua `spot`; server chỉ tự tính khi thiếu.
+
+Ký hiệu: `W` = 280, `G` = 16. `H(o)` = phần phải chừa trống tính từ mép trên của sticky `o` để thấy trọn dải tên. `R` = mép phải của bảng (AC-3).
+
+1. **Điểm bắt đầu.**
+   - *Sticky con của `S`:* `y = S.y + 48`. `x = S.x + W + G` nếu `x + W ≤ R`; không thì `S.x − W − G` nếu không âm; không thì `max(0, R − W)`.
+   - *Form và sticky mới:* góc trên trái của phần bảng đang thấy. Tính một lần lúc mở form.
+2. **Tránh che dải tên.** Sticky `o` vướng khi `|o.x − x| < W` và một trong hai: `o.y ≤ y < o.y + H(o)`, hoặc `y < o.y < y + H(mới)`. Còn sticky vướng thì đặt `y` = số lớn nhất của `o.y + H(o)` trong các sticky vướng, rồi xét lại. Chỉ đi xuống nên luôn dừng.
+
+| `H` | Web | Server |
+|---|---|---|
+| Sticky đang hiện | `max(48, đáy dải tên đo được + 2)` | chủ đề 67, sticky con 90 |
+| Cái sắp đặt | chủ đề 67, sticky con 90 | như bên trái |
+
+Dải tên đo ở app thật, thẻ rộng 280px (Linux): chủ đề một dòng 43px, hai dòng 65px, bốn dòng 113px; sticky con tên một dòng 64px, hai dòng 88px. Cộng 2px vành. Tên cỡ "Dự án nội bộ của phòng" đã là hai dòng. Font trên Windows có thể xuống dòng khác, nên web phải đo.
+
+Khác nhau ở server: không biết phần đang thấy và chiều cao thật, nên sticky chủ đề bắt đầu từ (0, 0), `R` là số lớn hơn giữa 576 và mép phải xa nhất. Tên chủ đề từ ba dòng trở lên có thể bị che một phần. Sticky không có `spot` không được tính là vướng.
+
+| Ca mẫu (`R` = 961 nếu không ghi) | Kết quả |
+|---|---|
+| Sticky con của S(0,0); N(296,0) dải một dòng, `H` 48 | (296, 48) |
+| Như trên, N dải hai dòng, `H` 67 | (296, 67) |
+| Đã có sticky con (296,48) `H` 66, N `H` 48 | (296, 114) |
+| Như trên, thêm M(296,142) `H` 48 ở hàng dưới | (296, 190) |
+| S ở cột cuối (592,0), N(296,0) `H` 48 | (296, 48) |
+| S(150,0), `R` = 581, hai bên đều không đủ | (301, 48) |
+| Form, phần đang thấy từ (0,0), có S(0,0) `H` 48 | (0, 48) |
+| Như trên, thêm sticky (0,48) và (0,142), `H` 48 | (0, 190) |
+| Form, bảng trống | (0, 0) |
+
+Đã chạy công thức với 20.000 bảng ngẫu nhiên, mỗi bảng đặt 30 sticky: không cặp nào che dải tên của nhau. Điều này đúng khi không có sticky nào vừa được chạm; sticky đang chạm nằm trên cùng và có thể che dải tên của sticky thấp hơn.
+
+**Server cấp chỗ khi thiếu.** Một hàm idempotent chạy cuối transaction của: sang tự do, tạo sticky, mở sticky con, hoàn tác sticky, hoàn tác việc. Bảng tự do thì nó cấp toạ độ cho mọi sticky còn trên bảng đang thiếu, sticky chứa việc gốc trước, sticky con sau; không thiếu cái nào thì không ghi gì.
+
+**Lấy lại cách xếp cũ (web).** Trước lần kéo đầu từ lưới, web giữ lại các `spot` đang có trong bảng; có ít nhất một cái thì hiện câu ở khay. Bấm nút thì gửi lần lượt hai lệnh có sẵn: `{ layout: "grid" }`, rồi `{ layout: "free", spots }` với các chỗ đã giữ. Đi qua cùng hàng với lệnh dời. Lệnh thứ nhất đã xong thì bấm lại chỉ gửi lệnh thứ hai.
 
 **Hàng lệnh dời (web).** Hàng riêng, theo khuôn `tick-sender.ts`:
 - Mỗi sticky giữ toạ độ cuối cùng và có tối đa một `PUT` đang chạy. Các sticky khác nhau gửi song song được.
@@ -268,97 +329,91 @@ GET bảng thêm `layout`, và `spot` (`{ x, y }` hoặc `null`) ở mỗi stick
 - "Chạm" là nhấn chuột, nhận focus hoặc gõ phím trong sticky. Bấm chỗ trống của bảng thì không còn sticky nào vừa chạm.
 - Bốn nút dời phải giữ nút trong khung nhìn. `keepMoveButtonInView` (`use-sticky-scroll.ts`) hiện chỉ chạy khi **thứ tự** sticky đổi và khi `arrangeStore` có lệnh `sticky`; dời không có cả hai, nên phải thêm lối gọi khi toạ độ đổi, không chỉ thêm tên nút.
 - Vùng bảng có `isolation: isolate`, để thứ tự chồng của sticky không vượt khay (`z-index: 5`), và có đệm để viền focus ở mép không bị cắt.
-- `spot: null` ở bảng tự do vẫn vẽ được: sticky đứng dưới mọi sticky khác.
+- `spot: null` ở bảng tự do vẫn vẽ được: dùng công thức chọn chỗ với điểm bắt đầu (0, 0).
 
 ## Tác động domain
-- **Thuật ngữ** (nháp đã thêm vào `docs/domain/ubiquitous-language.md`): Kiểu bảng, Toạ độ. Không gọi toạ độ là "vị trí": từ đó đã là `position`.
-- **Invariant** (nháp ở `docs/domain/bounded-contexts/task-board.md`): bảng tự do thì mọi hàng `todo_sticky` còn trên bảng có toạ độ; kéo không đổi `position`, xếp thứ tự không đổi toạ độ.
+- **Thuật ngữ** (đã thêm vào `docs/domain/ubiquitous-language.md`): Kiểu bảng, Toạ độ. Không gọi toạ độ là "vị trí": từ đó đã là `position`.
+- **Invariant** (ở `docs/domain/bounded-contexts/task-board.md`): bảng tự do thì mọi hàng `todo_sticky` còn trên bảng có toạ độ; kéo không đổi `position`, xếp thứ tự không đổi toạ độ.
 - **Port:** `TaskBoardRepository` thêm đọc, ghi kiểu bảng và toạ độ. Không port mới, không event.
-- **ADR:** 0064 (Proposed).
+- **ADR:** 0064 (Accepted).
 
-## Phải thử bằng tay ở bản kéo thử
-Dùng cây "Setup mac" ba tầng và khoảng 8 sticky dài ngắn khác nhau, ở 1366 và 1920.
+## UI
+Canvas đã duyệt (2026-12-24, riêng tư): https://claude.ai/artifact/NyckB9qjF6vEsZHBAXgJdj. Bản kéo thử: https://claude.ai/artifact/Dn6YifXPiiXkGhqMMDDF4i. Không token mới.
 
-| # | Thử gì | Đề xuất ban đầu |
-|---|---|---|
-| T1 | User muốn đặt chỗ tự do, hay chỉ cần kéo để đổi thứ tự trong lưới? Cho thử cả hai | Tự do |
-| T2 | Sticky con ở chỗ trống gần nhất, hay ngay cạnh sticky chứa việc gốc dù đè sticky khác? | Chỗ trống |
-| T3 | Vừa thả lên sticky khác, chạm chỗ khác thì nó có thể chui xuống dưới: có khó chịu không? | Chấp nhận, đổi lại dải tên luôn thấy |
-| T4 | Sticky dài ra che sticky dưới: có chịu được không? | Đè, không đẩy |
-| T5 | Nắm cả dải tên, hay cần một tay nắm riêng để biết là kéo được? | Cả dải, con trỏ đổi hình |
-| T6 | Có cần hít vào mép sticky bên cạnh cho thẳng hàng? | Chưa làm |
-| T7 | Bước dời bằng nút 32px, giữ Enter thì đi liên tục | 32px |
-| T8 | Bề rộng 280px có quá hẹp ở 1366 và 1440 không? | 280px |
-| T9 | Kéo bằng ngón tay trên màn cảm ứng (nếu user có) | – |
-| T10 | Lăn chuột lúc đang kéo để đưa sticky xuống dưới màn đang thấy. Với **touchpad**: giữ nút và cuộn hai ngón cùng lúc có làm được không? | Không tự cuộn |
-| T11 | Đi bằng Tab khi bảng đã xếp lại: focus nhảy xa có gây lạc không? | Giữ thứ tự của lưới |
+- **Sticky ở bảng tự do:** vành 2px `--bg` quanh thẻ để tách các sticky đè nhau; không đổ bóng. Đang kéo thì viền `--ink`.
+- **Vùng bảng:** đệm 4px, bù bằng lề âm, nên gốc toạ độ trùng góc của lưới và viền focus không bị cắt.
+- **Dải tên:** con trỏ báo kéo được; dưới 900px thì không.
+- **Hàng nút ⋯:** bốn nút dời thành nhóm hai hàng.
+- **Loading, lỗi đọc bảng, bảng trống:** như 145.
+
+| Chỗ | Chữ |
+|---|---|
+| Nút ở thanh trên: lưới chưa có cách xếp / lưới đã có cách xếp / tự do | "Xếp tự do" / "Về chỗ đã xếp" / "Xếp gọn về lưới" |
+| Khay, sau "Xếp tự do" | "Đã sang xếp tự do. Nắm dải tên của sticky để kéo." |
+| Nút dời | "Dời trái", "Dời phải", "Dời lên", "Dời xuống" |
+| aria-live, sau khi dời | "{tên}: cách mép trái {x}, cách mép trên {y}" |
+| Khay, dời lỗi | "Chưa dời được “{tên}”. Hãy thử lại." |
+| Khay, bảng đổi ở tab khác | "Bảng vừa đổi ở nơi khác. Hãy thử lại." (câu sẵn có) |
+| Khay, kéo thay cách xếp cũ | "Đã xếp lại từ lưới.", nút "Lấy lại cách xếp cũ" |
+| aria-live, lấy lại xong | "Đã lấy lại cách xếp cũ." |
+| Khay, lấy lại lỗi (**chữ đề xuất, chưa có trong bản duyệt**) | "Chưa lấy lại được cách xếp cũ. Hãy thử lại." |
+
+`data-testid` mới: `todo-board-scroll` (vùng cuộn ngang), `todo-board` (kèm `data-layout="grid|free"`), `todo-layout-toggle`, `todo-sticky-move-group`, `todo-sticky-move-left`, `todo-sticky-move-right`, `todo-sticky-move-up`, `todo-sticky-move-down`, `todo-layout-replaced` (câu ở khay), `todo-layout-restore`. Thuộc tính `data-dragging` trên `todo-sticky`. Đã tìm trong code và e2e: không testid nào trùng; `data-layout` có ở hai chỗ khác ngoài Todo, nên luôn tìm qua `todo-board`.
+
+Dùng lại: `todo-board-error`, `todo-arrange-status`, `todo-sticky-up`, `todo-sticky-down`, `todo-sticky-form`, `todo-undo`.
+
+## Kiểm tay sau khi có code
+
+| # | Kiểm gì |
+|---|---|
+| T9 | Kéo bằng ngón tay trên màn cảm ứng (nếu user có) |
+| T10 | Lăn chuột lúc đang kéo để đưa sticky xuống dưới màn đang thấy. Với touchpad: giữ nút và cuộn hai ngón cùng lúc có làm được không |
+| T11 | Đi bằng Tab khi bảng đã xếp lại: focus nhảy xa có gây lạc không |
 
 ## Ngoài phạm vi
 - Dây nối (160); kéo việc giữa các sticky; phóng to, thu nhỏ bảng; chọn cỡ, kéo dãn, xoay sticky.
 - Kéo nhiều sticky một lúc, kéo cả nhánh theo việc gốc.
 - Tự cuộn khi kéo sát mép; thứ tự Tab theo chỗ đang thấy.
-- Hoàn tác từng lần kéo (trừ ca ở câu hỏi mở 4); nhiều cách xếp đã lưu; cách xếp riêng cho từng máy.
+- App tự đẩy hay tự tìm chỗ trống cho sticky; hít mép cho thẳng hàng.
+- Hoàn tác từng lần kéo (trừ AC-12); nhiều cách xếp đã lưu; cách xếp riêng cho từng máy.
 
 ## Câu hỏi mở
-User trả lời sau khi dùng bản kéo thử.
+Không còn. **User quyết** (2026-12-24, sau bản kéo thử):
 
-- [ ] **1. Đặt sticky ở chỗ bất kỳ, hay chỉ cần kéo để đổi thứ tự trong lưới?** Đề xuất: chỗ bất kỳ, theo quyết định 2026-12-23. *Đổi thứ tự trong lưới:* không migration, không đè nhau, dùng lại lệnh của 146; nhưng không để được khoảng trống hay đặt xa nhau.
-- [ ] **2. Từ 900px, sticky trong lưới hẹp lại còn 280px, cả với người không kéo?** Đề xuất: đồng ý. *Hệ quả:* số cột không đổi; ở 1440 sticky từ 363px còn 280px, dư 249px bên phải. *Phương án khác:* giữ lưới như cũ và nhớ bề rộng lúc kéo lần đầu → cỡ sticky tuỳ vào cửa sổ hôm đó.
-- [ ] **3. Sticky con hiện ở chỗ trống gần nhất, hay ngay cạnh sticky chứa việc gốc?** Đề xuất: chỗ trống. So sánh ở bảng dưới.
-- [ ] **4. Đang ở lưới mà lỡ kéo thì cách xếp cũ mất hẳn: chấp nhận, hay cần lối lấy lại?** Đề xuất: có lối lấy lại ở khay ngay sau lần kéo đó, mất khi tải lại trang. Chi phí ở dưới.
-- [ ] **5. Từ 640 tới 899px giữ hai cột?** Lộ trình ghi "màn hẹp về một cột". Đề xuất: giữ hai cột như hiện nay, từ khoảng 640px trở xuống mới còn một. Ép một cột ở 720px thì sticky rộng gần 690px.
-
-**Câu 3, hai phương án**
-
-| | Chỗ trống gần nhất | Cạnh sticky chứa việc gốc |
-|---|---|---|
-| User thấy | Không che gì; bảng chật thì có thể xa việc gốc | Luôn sát việc gốc; hay che sticky bên cạnh |
-| Thêm | Hàm tìm chỗ trống từ khung các thẻ đang hiện, kèm unit | Vài dòng chọn bên phải, hết chỗ thì bên trái |
-| Bớt | – | Hàm tìm chỗ trống |
-| Giống nhau | Web gửi `spot` khi tạo sticky và mở sticky con; server vẫn cấp chỗ khi thiếu | như bên trái |
-
-**Câu 4, lối lấy lại.** Chỉ hiện khi lần kéo đó thay một cách xếp đã lưu: khay ghi "Đã xếp lại từ lưới." kèm nút "Lấy lại cách xếp cũ".
-- *Cách làm:* web còn giữ toạ độ cũ từ lần đọc bảng trước, nên gửi hai lệnh có sẵn: về lưới, rồi sang tự do với toạ độ cũ. Không thêm route, cột hay migration.
-- *Chi phí:* một loại câu ở khay theo mẫu "Hiện lại", một hàm gửi hai lệnh, khoảng 3 e2e. Cỡ S nhỏ.
-- *Giới hạn:* mất khi tải lại trang hoặc khi câu khác thay nó ở khay. Lệnh thứ hai lỗi thì bảng đang ở lưới, câu và nút phải còn để bấm lại.
-- User chọn có thì thêm AC-12.
+| Quyết định | Hệ quả |
+|---|---|
+| Đặt sticky ở chỗ bất kỳ; che nhau thì người dùng tự kéo ra | App không đẩy, không tự tìm chỗ trống |
+| Sticky rộng 280px từ 900px, cả ở lưới | Số cột không đổi; ở 1440 sticky từ 363px còn 280px |
+| Sticky con ở cạnh sticky chứa việc gốc, lệch xuống 48px | Thường đè lên sticky bên cạnh; lệch nhiều hơn khi dải tên bên cạnh cao hơn 48px |
+| Lỡ kéo khi đang ở lưới thì có lối lấy lại ở khay | AC-12; mất khi tải lại trang |
+| Từ 640 tới 899px giữ hai cột | Khác chữ "một cột" ở lộ trình |
 
 ## Phản biện và rủi ro
 
 | # | Vấn đề | Xử lý |
 |---|---|---|
-| R1 | Hiểu sai ý user (G1): họ có thể chỉ thấy nút "Lên trước" nằm khuất sau ⋯ | T1 trước khi viết e2e |
-| R2 | Bảng rối hơn thay vì gọn hơn (vision G10; user từng chê bảng rối) | Bản kéo thử; "Xếp gọn về lưới" không mất gì |
+| R2 | Bảng rối hơn thay vì gọn hơn (vision G10; user từng chê bảng rối) | User đã kéo thử và chấp nhận; "Xếp gọn về lưới" không mất gì |
 | R3 | Một cách xếp cho mọi máy: xếp trên màn lớn, mở laptop thì phải cuộn ngang | Chấp nhận, vì chưa biết user có dùng hai màn không. Vướng thật thì xét cách xếp theo máy |
-| R4 | Hai thứ tự (lưới và chỗ đã xếp) có thể gây khó hiểu khi xếp gọn | Lưới về đúng như trước khi kéo; thử ở bản kéo |
+| R4 | Hai thứ tự (lưới và chỗ đã xếp) có thể gây khó hiểu khi xếp gọn | Lưới về đúng như trước khi kéo |
 | R5 | Rollback qua migration 0047 khôi phục DB lúc deploy, mất việc ghi sau đó | Bẫy đã ghi ở `docs/product/tools/todo/README.md` |
-| R6 | Hai sticky có mép trên bằng nhau hoặc chênh vài px, chồng khít lên nhau: cái dưới gần như không còn chỗ bấm, kể cả sau khi bấm chỗ trống | Kéo cái trên ra, hoặc Tab tới cái dưới. Hiếm vì phải thả gần trùng; xem lại ở T3 |
+| R6 | Hai sticky có mép trên bằng nhau hoặc chênh vài px, chồng khít lên nhau: cái dưới gần như không còn chỗ bấm, kể cả sau khi bấm chỗ trống | Kéo cái trên ra, hoặc Tab tới cái dưới. Hiếm vì phải thả gần trùng |
 | R7 | Thứ tự Tab theo lưới nên focus có thể nhảy xa trên bảng đã xếp lại | Focus tự cuộn tới và sticky lên trên cùng, nên vẫn thấy focus ở đâu. Xem lại khi dùng thử bàn phím (T11) |
 | R8 | Lúc đang kéo bằng ngón tay thì không cuộn được trang; touchpad có thể cũng vậy | Kéo nhiều chặng. T9, T10 cho thấy vướng thì làm tự cuộn |
-
-**Về các đề xuất có sẵn:**
-- *Toạ độ px trong DB:* nhận.
-- *Tự viết bằng Pointer Events:* nhận. Chỉ kéo một thẻ, không có đích thả nên thư viện kéo thả không giúp nhiều.
-- *Dưới 900px hiện danh sách:* nhận mốc, nhưng dùng lưới có sẵn thay vì làm danh sách mới (câu 3).
-- *"Lên trước", "Xuống sau" chỉ còn ở lưới và màn hẹp:* nhận. Thiếu một điều: người dùng bàn phím cần lối từ lưới sang tự do, nên có thêm nút "Tự xếp chỗ".
+| R9 | Sticky vừa mở nằm trên cùng nên có thể che dải tên của sticky hàng dưới | Bấm chỗ trống là thấy lại; user chọn đè |
 
 ## Tương thích story sau
 - **160:** dây nối đọc `spot` và đo chiều cao thẻ ở web; không vẽ ở màn hẹp hay ở lưới.
 - **148:** sticky issue không có hàng `todo_sticky`; spec 148 quyết toạ độ của nó lưu ở đâu. Luật "mọi sticky có toạ độ" không áp cho nó; web đã vẽ được sticky có `spot: null`.
 
 ## Cỡ và cách cắt
-**M, nửa trên; làm một lát.** Bỏ thứ tự Tab theo toạ độ và tự cuộn thì nhẹ đi, hàng lệnh dời thì nặng thêm. Còn lại: một migration nhỏ, hai route mới, hai route thêm trường; web có kéo, hàng lệnh, đổi kiểu bảng, bốn nút dời. Ước 35–40 e2e.
+**M, nửa trên; làm một lát.** Một migration nhỏ, hai route mới, hai route thêm trường; web có kéo, hàng lệnh, đổi kiểu bảng, bốn nút dời, chọn chỗ, lối lấy lại. Ước 40–45 e2e.
 
-Vượt M thì cắt theo thứ tự này, báo user trước:
-1. Lối lấy lại ở câu 4.
-2. Tìm chỗ trống: dùng phương án "cạnh sticky chứa việc gốc".
-
-Không cắt: bàn phím, "Về chỗ đã xếp", màn hẹp, hàng lệnh dời, hai tab.
+Vượt M thì cắt AC-12 trước, sau khi hỏi user. Không cắt: bàn phím, "Về chỗ đã xếp", màn hẹp, hàng lệnh dời, hai tab.
 
 ## Kế hoạch implement
 Mỗi bước một commit, theo TDD.
 
-1. **Domain:** kiểu bảng, kiểm toạ độ, hàm cấp chỗ (AC-6, 10, 11).
+1. **Domain:** kiểu bảng, kiểm toạ độ, công thức chọn chỗ theo bảng ca mẫu (AC-6, 10, 11).
 2. **Migration 0047 và repository:** cột, bảng, đọc và ghi; kiểm lại số migration trước khi merge.
 3. **Application:** dời sticky, đổi kiểu bảng, hàm cấp chỗ cuối năm transaction; thêm vào test ngẫu nhiên của cây.
 4. **HTTP:** hai route mới, trần 64 KB cho một route, trường `spot` tuỳ chọn, GET thêm trường (AC-11).
@@ -367,8 +422,9 @@ Mỗi bước một commit, theo TDD.
 7. **Web, bảng tự do:** vẽ theo toạ độ, ba nhãn của nút, màn hẹp, thứ tự chồng, mép phải (AC-4, 7, 8, 10).
 8. **Web, kéo:** ngưỡng, Escape, bị cắt ngang, chặn mép, lăn chuột, lần kéo đầu (AC-1, 2, 3, 9).
 9. **Web, bốn nút dời** (AC-5).
-10. **Web, chỗ của form, sticky mới và sticky con**, theo kết quả T2 (AC-6).
-11. **Docs:** hướng dẫn tool todo, gỡ chữ nháp ở docs domain và ADR.
+10. **Web, chọn chỗ** cho form, sticky mới và sticky con, cùng bảng ca mẫu với server (AC-6).
+11. **Web, lối lấy lại cách xếp cũ** (AC-12).
+12. **Docs:** hướng dẫn tool todo; `docs/architecture/design-tokens.md` thêm một dòng về cách dùng mới của token có sẵn (vành `--bg` quanh sticky ở bảng tự do, viền `--ink` khi đang kéo).
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -379,3 +435,5 @@ Mỗi bước một commit, theo TDD.
 | GATE 1 | 2026-12-24 | Orchestrator duyệt spec theo quyền uỷ của chiến dịch. Chưa có câu trả lời nào của user cho 5 câu hỏi mở. Đang làm bước 2: canvas và bản kéo thử |
 | 2 Design | 2026-12-24 | Bản kéo thử (riêng tư): https://claude.ai/artifact/Dn6YifXPiiXkGhqMMDDF4i. Canvas 20 khung (riêng tư): https://claude.ai/artifact/NyckB9qjF6vEsZHBAXgJdj. **Chờ user (GATE 2):** kéo thử, trả lời 5 câu hỏi mở, duyệt canvas và các chỗ lệch. Orchestrator khuyên: (1) chỗ bất kỳ; (2) 280px; (3) cạnh việc gốc, lệch xuống 48px (đổi so với đề xuất trong spec: chỗ trống lệch tới 736px ngang, 522px dọc); (4) có lối lấy lại, thêm AC-12; (5) giữ hai cột. Chỗ lệch: nút "Tự xếp chỗ" đổi thành "Xếp tự do"; thêm câu ở khay "Đã sang xếp tự do. Nắm dải tên của sticky để kéo."; AC-7 thêm điều kiện mép trên lệch ít nhất 48px. Bản thử không thử được lỗi, server chậm, hai tab |
 | GATE 2 | 2026-12-24 | User duyệt sau bản kéo thử: "Chỗ bất kì, người dùng tự kéo ra nếu che", đồng ý 280px, "Đồng ý hết các câu dưới". Tức là: (1) chỗ bất kỳ, không đẩy sticky; (2) 280px từ 900px; (3) sticky con cạnh việc gốc, lệch xuống 48px; (4) có lối lấy lại; (5) giữ hai cột; duyệt canvas và cả ba chỗ lệch (chữ "Xếp tự do", câu ở khay, AC-7 lệch từ 48px). Kế: cập nhật AC và mục UI, rồi bước 3 |
+| 2b Cập nhật spec | 2026-12-24 | 12 AC, đóng 5 câu hỏi mở, thêm mục UI, ADR-0064 Accepted. Đo dải tên ở app thật: một dòng 43px, cao nhất của sticky con 88px, nên AC-6 và AC-7 theo chiều cao dải thay vì luôn 48px |
+| 1d Cập nhật AC | 2026-12-24 | 12 AC, không còn câu hỏi mở, ADR-0064 Accepted. Mốc 48px chỉ đúng với dải tên một dòng nên AC-6, AC-7 theo chiều cao dải thật. Orchestrator nhận, báo user ở GATE 3: câu "Chưa lấy lại được cách xếp cũ. Hãy thử lại."; form thêm sticky đứng gần góc trên trái phần đang nhìn và được đè (khác khung form trong canvas) |

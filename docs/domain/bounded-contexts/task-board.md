@@ -52,7 +52,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Việc gốc chỉ xong được khi mọi việc con đã xong, nên dưới một sticky đã đóng thì mọi sticky con cũng đã đóng: mỗi lần đóng chỉ ẩn một tầng.
 - Ẩn là chuyện của giao diện. `GetBoard` vẫn trả sticky đã đóng, vì nhãn ở Hôm nay và tiến độ của việc gốc lấy từ đó. Sticky con đang giữ chữ chưa lưu thì chưa ẩn, kéo theo mọi sticky phía trên nó.
 
-### Bảng tự do (159, nháp, ADR-0064)
+### Bảng tự do (159, ADR-0064)
 - Mỗi người có một kiểu bảng: `grid` (mặc định) hoặc `free`. Đổi kiểu không xoá toạ độ hay `position`.
 - Toạ độ `spot { x, y }` là số nguyên từ 0 tới 20000. Bảng `free` thì mọi hàng `todo_sticky` còn trên bảng có toạ độ; sticky còn thiếu (mới tạo, vừa khôi phục, đang ẩn lúc chuyển kiểu) được cấp chỗ ở cuối transaction, sticky chứa việc gốc trước sticky con.
 - Lệnh chuyển sang `free` nhận cả toạ độ của sticky đã xoá của chính người gọi; sticky không tồn tại hay của người khác thì cả lệnh bị từ chối.
