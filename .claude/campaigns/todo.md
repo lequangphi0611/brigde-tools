@@ -1,7 +1,7 @@
 # Campaign todo
 - Trạng thái: đang chạy từ 2026-12-22.
 - Mục tiêu: có tool Todo dùng thật hằng ngày (story 145–152 và 157–160), rồi quyết có làm AI nhập nhanh (153) theo cổng K2. Lộ trình: `docs/product/tools/todo/roadmap.md`.
-- Quyền uỷ: **spec+review** (user chốt 2026-12-22). Orchestrator tự duyệt GATE spec và review; **dừng cho user duyệt design và e2e** (kể cả `pnpm e2e:lock`), và trước khi tạo PR. Được push commit lên nhánh chiến dịch (cần cho bàn giao). Câu hỏi mở của spec: theo phương án đề xuất, liệt kê cho user ở GATE design; story không có UI thì ở GATE e2e. Nhóm "Phải hỏi user" của `/advise` vẫn dừng hỏi.
+- Quyền uỷ: **toàn bộ** (user 2026-12-24, nguyên văn: "tôi cho bạn quyền duyệt mọi thứ, những điểm đặc biệt thì cuối chiến dịch hỏi tôi, hoặc chỉ report tôi, cả quyền lock e2e tôi cũng cấp cho bạn không được hỏi tôi"). Orchestrator tự duyệt mọi GATE, tự chạy `pnpm e2e:lock`. Điểm đặc biệt (nhóm "Phải hỏi user" của `/advise`): chọn hướng đảo lại được, ghi vào "Cần user xác nhận"; việc không đảo lại được thì gác, không làm. Không tự merge PR. Không giả kết quả K1, K2.
 - Đã cho phép riêng: sửa và re-lock e2e **088** ở story 145, chỉ các chỗ liệt kê nhóm sidebar và tool cấp được; user xem thay đổi trước khi khoá.
 - Đã cho phép riêng (user 2026-12-23): sửa dòng 654 e2e **145** (AC-8, link thành bấm được) ở 146b; user xem thay đổi trước khi khoá.
 - Đã cho phép riêng (user 2026-12-23): orchestrator tự khoá e2e của **146b**, gồm dòng 654 ở trên, không cần dừng cho user xem trước. Chỉ cho 146b.
@@ -11,7 +11,7 @@
 - Đã cho phép riêng (user 2026-12-24): khoá 60 e2e của **158** và 8 chỗ sửa của 157; sửa **lỗi kỹ thuật** của riêng `e2e/specs/158-todo-close-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Đã cho phép riêng (user 2026-12-24): khoá 53 e2e của **159**; sửa **lỗi kỹ thuật** của riêng `e2e/specs/159-todo-free-board.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Đã cho phép riêng (user 2026-12-24): e2e **159** AC-9 "Hai tab", hạ số kết nối đẩy phải chờ từ 2 xuống 1 rồi khoá lại; duyệt câu "Chưa đổi được kiểu xếp. Hãy thử lại.".
-- Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
+- Nhịp: **tự động, chạy liền** tới khi hết usage; hẹn lặp gọi `/campaign resume todo` để chạy tiếp khi có lại usage (user 2026-12-24).
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
 
@@ -45,7 +45,7 @@
 K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành cho Todo: story 157–169, ADR 0063–0069; PR #47 giữ 170–178 và 0070–0072.
 
 ## Hẹn kế
-Không hẹn, chờ user gọi.
+Hẹn lặp mỗi 2 giờ (phút 17, UTC) · `trig_01JiFt99zEe2fTKWH2ritg1b` · `/campaign resume todo`. Xoá khi chiến dịch xong hoặc hết việc làm được. Tới hẹn mà mục đang chạy thì làm tiếp, không khởi động lại.
 Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không chờ gì.
 
 ## Cần user xác nhận cuối chiến dịch
