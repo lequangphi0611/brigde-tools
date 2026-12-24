@@ -20,13 +20,19 @@ const SLACK_USER_ID = /^[UW][A-Z0-9]{2,20}$/;
 
 export type CatchupReaderResult = { readonly ok: true; readonly reader: CatchupReader } | { readonly ok: false; readonly reason: "bad_user_id" | "bad_name" | "bad_call_names" };
 
+/** Cách người khác gọi người đọc: ≤ 5, mỗi cách 1–40 ký tự, không ký tự điều khiển, bỏ khoảng trắng hai đầu và bỏ trùng; sai → `null`. */
+export function parseCallNames(raw: readonly string[]): readonly string[] | null {
+  const names = [...new Set(raw.map((c) => c.trim()))];
+  return names.length > MAX_CALL_NAMES || names.some((c) => c === "" || [...c].length > MAX_CALL_NAME || /[\u0000-\u001f\u007f-\u009f]/.test(c)) ? null : names;
+}
+
 /** Kiểm danh tính người đọc: mã Slack dạng `U…`/`W…`; tên ≤ 80 ký tự (rỗng → `null`); ≤ 5 cách gọi, mỗi cách 1–40 ký tự, bỏ trùng. */
 export function parseCatchupReader(input: { slackUserId: string; name?: string | null; callNames?: readonly string[] }): CatchupReaderResult {
   if (!SLACK_USER_ID.test(input.slackUserId)) return { ok: false, reason: "bad_user_id" };
   const name = (input.name ?? "").trim();
   if ([...name].length > MAX_READER_NAME) return { ok: false, reason: "bad_name" };
-  const callNames = [...new Set((input.callNames ?? []).map((c) => c.trim()))];
-  if (callNames.length > MAX_CALL_NAMES || callNames.some((c) => c === "" || [...c].length > MAX_CALL_NAME)) return { ok: false, reason: "bad_call_names" };
+  const callNames = parseCallNames(input.callNames ?? []);
+  if (callNames === null) return { ok: false, reason: "bad_call_names" };
   return { ok: true, reader: { slackUserId: input.slackUserId, name: name === "" ? null : name, callNames } };
 }
 

@@ -80,7 +80,7 @@ describe("172 openSlackMemoTrialRuntime: lắp thật", () => {
     try {
       expect(opened.runtime.checkAi(FP)).toEqual({ ok: true });
       expect(opened.runtime.checkAi("00000000")).toEqual({ ok: false, reason: "gateway_changed" });
-      expect(await opened.runtime.buildAi(FP).call(REQUEST, {})).toEqual({ ok: true, output: { points: [] }, model: "claude-mai" });
+      expect(await opened.runtime.buildAi(FP).call(REQUEST, {})).toEqual({ ok: true, output: { points: [] }, model: "claude-mai", usage: { inputTokens: 1, outputTokens: 1 } });
       expect(api.sent).toHaveLength(1);
       expect(api.sent[0]?.url).toBe(`${CRED.baseUrl}/v1/messages`);
       expect(api.sent[0]?.headers.get("authorization")).toBe(`Bearer ${CRED.token}`);

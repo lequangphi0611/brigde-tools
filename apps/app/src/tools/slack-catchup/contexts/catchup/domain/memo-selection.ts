@@ -25,7 +25,7 @@ export interface MemoSelection {
 /** Sai thấy được mà không cần hỏi Slack. */
 export type SelectionInputProblem = { readonly reason: "no_channel" | "too_many_channels" | "bad_date" | "from_after_to" | "range_too_long" | "date_in_future" };
 /** Sai so với danh sách channel thật. */
-export type SelectionChannelProblem = { readonly reason: "channel_not_member" | "channel_duplicate" } & ChannelRef;
+export type SelectionChannelProblem = { readonly reason: "channel_not_member" | "channel_external" | "channel_duplicate" } & ChannelRef;
 
 /** Số channel và khoảng ngày; `today` là ngày VN hiện tại, được chọn. `null` = đạt. */
 export function selectionInputProblem(input: MemoSelectionInput, today: VnDate): SelectionInputProblem | null {
@@ -38,12 +38,16 @@ export function selectionInputProblem(input: MemoSelectionInput, today: VnDate):
   return input.to > today ? { reason: "date_in_future" } : null;
 }
 
-/** Đối chiếu với danh sách đã gộp: mỗi channel phải có thật và chỉ chọn một lần, kể cả khi được chỉ ra qua hai workspace. */
+/**
+ * Đối chiếu với danh sách đã gộp: mỗi channel phải có thật và chỉ chọn một lần, kể cả khi được chỉ ra qua hai workspace. Channel chung với
+ * tổ chức khác bị chặn (user chốt 2026-12-24, tạm thời): tin của người ngoài công ty không được gửi tới gateway AI.
+ */
 export function resolveSelection(input: MemoSelectionInput, available: readonly CatchupChannel[]): { readonly ok: true; readonly selection: MemoSelection } | { readonly ok: false; readonly problem: SelectionChannelProblem } {
   const chosen: CatchupChannel[] = [];
   for (const { workspaceId, channelId } of input.channels) {
     const channel = findChannel(available, { workspaceId, channelId });
     if (channel === null) return { ok: false, problem: { reason: "channel_not_member", workspaceId, channelId } };
+    if (channel.isExternal) return { ok: false, problem: { reason: "channel_external", workspaceId, channelId } };
     if (chosen.includes(channel)) return { ok: false, problem: { reason: "channel_duplicate", workspaceId, channelId } };
     chosen.push(channel);
   }

@@ -31,7 +31,7 @@ export function cleanPersonName(name: string | null): string | null {
   return chars.length > MAX_PERSON_NAME ? `${chars.slice(0, MAX_PERSON_NAME - 1).join("")}…` : clean;
 }
 
-export async function lookupPeople(gateway: SlackGateway, budget: SlackCallBudget, token: SlackUserToken, userIds: readonly string[]): Promise<PeopleLookup> {
+export async function lookupPeople(gateway: Pick<SlackGateway, "userInfo">, budget: SlackCallBudget, token: SlackUserToken, userIds: readonly string[]): Promise<PeopleLookup> {
   const ids = [...new Set(userIds)].filter((id) => USER_ID.test(id));
   const people = new Map<string, string>();
   const start = budget.stats.calls;

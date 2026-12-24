@@ -22,7 +22,7 @@ export type ChannelReadResult = ReadResult<ChannelRead> & { readonly calls: numb
 
 export class SlackChannelReader {
   constructor(
-    private readonly gateway: SlackGateway,
+    private readonly gateway: Pick<SlackGateway, "history" | "replies">,
     private readonly budget: SlackCallBudget,
     private readonly pageLimit: number = DEFAULT_PAGE_LIMIT,
   ) {}

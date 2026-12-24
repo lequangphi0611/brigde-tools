@@ -839,6 +839,20 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)",
     expect(edges.filter((e) => tool.includes(e.from) && inDir(e.to, "shared/infrastructure/secrets")).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
+  it("L19 (176) MemoRepository chỉ khai ở application, chỉ SqliteMemoRepository cài và nhắc các bảng catchup_memo*; chỉ composition-root.ts dựng kho và MemoRuns; mọi nơi gọi AI của tool đi qua MemoAiCalls", () => {
+    const APP = `${TOOL}/contexts/catchup/application`;
+    const SQLITE = `${TOOL}/contexts/catchup/infrastructure/sqlite-memo-repository.ts`;
+    const code = codeFiles.map(rel).filter((p) => !isTest(p));
+    expect(code.filter((p) => /(^|\n)\s*export\s+interface\s+MemoRepository\b/.test(read(p)))).toEqual([`${APP}/memo-repository.port.ts`]);
+    expect(code.filter((p) => /implements\s+[^{]*\bMemoRepository\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(code.filter((p) => /\bcatchup_memo\w*\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(code.filter((p) => /new\s+(SqliteMemoRepository|MemoRuns)\s*\(/.test(read(p)))).toEqual(["composition-root.ts"]);
+    // Bước tóm và bước gộp chỉ nhận AI đã bọc: trần song song, gọi lại và dừng chung cho cả memo.
+    const built = code.flatMap((p) => [...read(p).matchAll(/new\s+(?:SummarizeChannel|MergeMemo)\s*\(([^\n]*)/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(built).toHaveLength(4);
+    expect(built.filter((b) => !/: (calls\.of\(|ai\))/.test(b))).toEqual([]);
+  });
+
   const AI_PORT = `${TOOL}/contexts/catchup/application/catchup-ai.port.ts`;
 
   it("L19 (171) CatchupAi chỉ khai báo ở application của catchup; lớp cài nó (không phải test) chỉ là ScriptedCatchupAi; adapter thật là catchupAiOf ở composition-root.ts", () => {

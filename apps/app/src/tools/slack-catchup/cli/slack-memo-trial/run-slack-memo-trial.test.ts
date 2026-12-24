@@ -130,8 +130,9 @@ describe("lệnh chấm thử slack-memo-trial (172 AC-9, AC-10, AC-11)", () => 
     expect(r.lines[6]).toBe("slack-memo-trial PEOPLE named=2 missing=0 calls=2 stopped=none");
     expect(r.lines[8]).toMatch(/^slack-memo-trial SUMMARY ch1 status=done stopReason=none points=1 chunks=1 chunksFailed=0 chunksNotRun=0 aiCalls=1 retries=0 threadsUnjudged=0 messagesUnsummarized=0 invalidCodes=0 droppedPoints=0 ms=\d+$/);
     expect(r.lines[10]).toMatch(/^slack-memo-trial MERGE status=done reason=none items=1 points=2 dropped=1 waitingMoved=0 duplicates=0 invalidCodes=0 droppedItems=0 mentions=4 mentionsUncovered=3 aiCalls=1 ms=\d+$/);
-    expect(r.lines[11]).toBe(`slack-memo-trial FILES count=3 out=${path.join(r.dataDir, "catchup-trial", "20261223T130000Z")}`);
-    expect(r.lines[12]).toMatch(/^slack-memo-trial OK channels=2 aiCalls=3 points=2 dropped=1 waitingMoved=0 mentionsUncovered=3 model=claude-test ms=\d+$/);
+    expect(r.lines[11]).toMatch(/^slack-memo-trial AI_STATS calls=3 resent=0 waits=0 waitedMs=0 inputTokens=none outputTokens=none slowestMs=\d+$/);
+    expect(r.lines[12]).toBe(`slack-memo-trial FILES count=3 out=${path.join(r.dataDir, "catchup-trial", "20261223T130000Z")}`);
+    expect(r.lines[13]).toMatch(/^slack-memo-trial OK channels=2 aiCalls=3 points=2 dropped=1 waitingMoved=0 mentionsUncovered=3 model=claude-test ms=\d+$/);
     expectNoMarkers(r);
     expect(r.closed.n).toBe(1);
     // Chỉ đọc channel đã chọn; users.info cho người đọc và người viết tin.
@@ -204,14 +205,30 @@ describe("lệnh chấm thử slack-memo-trial (172 AC-9, AC-10, AC-11)", () => 
     expect(hidden.out).not.toContain(DOMAIN);
   });
 
-  it("lỗi dừng của AI giữa chừng: channel sau không tóm, gộp không gọi AI, vẫn ghi file, PARTIAL exit 1", async () => {
+  it("176 AC-3 channel chung với tổ chức khác: STOP, exit 3, không đọc tin, không gọi AI", async () => {
+    const [first, second] = workspace().channels;
+    const r = await run({ ws: workspace({ channels: [first!, { ...second!, isExtShared: true }] }) });
+    expect([r.code, r.lines.at(-1)]).toEqual([3, "slack-memo-trial STOP channel_external index=2"]);
+    expect(r.fake.calls.filter((c) => c.channelId !== undefined)).toEqual([]);
+    expect(r.ai.requests).toEqual([]);
+  });
+
+  it("176 AC-5, AC-6 gateway bảo chờ: gửi lại đúng một lần; số token cộng cả lần chạy", async () => {
+    const counted = (q: CatchupAiRequest): CatchupAiCall => ({ ...smartAi(q), usage: { inputTokens: 100, outputTokens: 7 } }) as CatchupAiCall;
+    const r = await run({ steps: [() => ({ ok: false, reason: "rate_limited", retryAfterSec: 3 }), counted, counted, counted] });
+    expect(r.code).toBe(0);
+    expect(r.lines.find((l) => l.includes("AI_STATS"))).toMatch(/ calls=4 resent=1 waits=1 waitedMs=\d+ inputTokens=300 outputTokens=21 /);
+    expect(r.lines.at(-1)).toContain("aiCalls=4");
+  });
+
+  it("lỗi dừng của AI giữa chừng: channel đang chạy cũng dừng (176), gộp không gọi AI, vẫn ghi file, PARTIAL exit 1", async () => {
     const r = await run({ steps: [{ fail: "gateway_changed" }] });
     expect(r.code).toBe(1);
     expect(r.lines.find((l) => l.includes("SUMMARY ch1"))).toMatch(/status=stopped stopReason=gateway_changed points=0 /);
-    expect(r.lines.find((l) => l.includes("SUMMARY ch2"))).toBe("slack-memo-trial SUMMARY ch2 status=not_run");
+    expect(r.lines.find((l) => l.includes("SUMMARY ch2"))).toMatch(/status=stopped stopReason=gateway_changed points=0 /);
     expect(r.lines.find((l) => l.includes("MERGE"))).toMatch(/status=stopped reason=gateway_changed .* aiCalls=0 /);
-    expect(r.lines.at(-1)).toMatch(/^slack-memo-trial PARTIAL channels=2 aiCalls=1 points=0 .* stopReason=gateway_changed$/);
-    expect(r.ai.requests).toHaveLength(1);
+    expect(r.lines.at(-1)).toMatch(/^slack-memo-trial PARTIAL channels=2 aiCalls=2 points=0 .* stopReason=gateway_changed$/);
+    expect(r.ai.requests).toHaveLength(2);
     expect(existsSync(path.join(r.dataDir, "catchup-trial", "20261223T130000Z", "memo.md"))).toBe(true);
   });
 

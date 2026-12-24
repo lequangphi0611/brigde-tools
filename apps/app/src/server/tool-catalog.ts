@@ -49,6 +49,13 @@ export const MEMBER_TRANSLATE_AI_FEATURE: SharedKeyFeatureId = "member-translate
 export const SHARED_KEY_FEATURES: readonly SharedKeyFeatureId[] = [WORKLOG_AI_FEATURE, MEMBER_TRANSLATE_AI_FEATURE];
 
 /**
+ * (176) Mã tính năng key chung của Slack Catchup: key riêng của người tạo memo, chưa có thì key chung của app (ADR-0052). **Chưa** nằm trong
+ * `SHARED_KEY_FEATURES` nên Cài đặt AI chưa có công tắc: tool mới chỉ cho admin, và thêm mục sẽ đổi hành vi đã khoá ở e2e 115. Khi cấp tool
+ * cho member thì chuyển mã này vào danh mục.
+ */
+export const SLACK_CATCHUP_AI_FEATURE: SharedKeyFeatureId = "slack-catchup";
+
+/**
  * (122, ADR-0059) Giá trị `tool` hợp lệ của Mục Có gì mới: `app` (chung: khu Tài khoản, khu Quản trị, shell) + id tool cấp được.
  * Không có `admin`: mục về khu Quản trị là `tool: "app"` + đối tượng `admin`. Nền tảng khai, context Có gì mới nhận như dữ liệu.
  */

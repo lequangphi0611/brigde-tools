@@ -79,6 +79,9 @@ describe("175 channel qua API", () => {
     await refused(pick([[1, "C0FAKEA001"]], "2026-01-09", "2026-01-05"), { reason: "from_after_to" });
     await refused(pick([[1, "C0FAKEB001"]]), { reason: "channel_not_member", workspaceId: 1, channelId: "C0FAKEB001" });
     await refused(pick([[2, "C0FAKEB001"]]), { reason: "workspace_unavailable", workspaceId: 2, source: { state: "not_connected" } });
+    await connect(2);
+    // Channel chung với tổ chức khác (176, user chốt 2026-12-24).
+    await refused(pick([[2, "C0FAKEB002"]]), { reason: "channel_external", workspaceId: 2, channelId: "C0FAKEB002" });
     await refused(pick([[9, "C0FAKEB001"]]), { reason: "workspace_not_found", workspaceId: 9 });
     for (const body of [{}, "{", { ...pick([]), userId: 2 }, pick([[0, "C0FAKEA001"]]), { ...pick([]), from: 5 }, { ...pick([]), to: "x".repeat(MAX_CATCHUP_BODY_BYTES) }]) {
       expect(await result(await admin("POST", "/selection/check", body))).toEqual([400, { error: "invalid_input" }]);

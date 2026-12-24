@@ -18,12 +18,17 @@ import type { SlackGateway } from "./tools/slack-catchup/shared/ports/slack-gate
 import type { CatchupAi, CatchupAiFailureReason, CatchupCredentialReason } from "./tools/slack-catchup/contexts/catchup/application/catchup-ai.port.ts";
 import { gatewayLockVerdict } from "./tools/slack-catchup/contexts/catchup/domain/gateway-lock.ts";
 import type { CurrentAiGateway } from "./tools/slack-catchup/contexts/catchup/application/current-ai-gateway.port.ts";
-import { SourceSettings } from "./tools/slack-catchup/contexts/catchup/application/source-settings.ts";
+import { readConfirmedGateway, SourceSettings } from "./tools/slack-catchup/contexts/catchup/application/source-settings.ts";
 import { SqliteAllowedWorkspaceRepository } from "./tools/slack-catchup/contexts/catchup/infrastructure/sqlite-allowed-workspace-repository.ts";
 import { SqliteSlackConnectionRepository } from "./tools/slack-catchup/contexts/catchup/infrastructure/sqlite-slack-connection-repository.ts";
 import { SlackConnections } from "./tools/slack-catchup/contexts/catchup/application/slack-connections.ts";
 import { SlackCredentials, type SlackConnectionDeps } from "./tools/slack-catchup/contexts/catchup/application/slack-credentials.ts";
 import { CatchupChannels } from "./tools/slack-catchup/contexts/catchup/application/catchup-channels.ts";
+import { CATCHUP_MEMO_TOPIC, MemoRuns } from "./tools/slack-catchup/contexts/catchup/application/memo-runs.ts";
+import type { MemoAiSource } from "./tools/slack-catchup/contexts/catchup/application/memo-ai-source.port.ts";
+import { SqliteMemoRepository } from "./tools/slack-catchup/contexts/catchup/infrastructure/sqlite-memo-repository.ts";
+import type { CatchupMemosApiDeps } from "./tools/slack-catchup/http/catchup-memos-api.ts";
+import { fakeCatchupAnswer } from "./tools/slack-catchup/test-harness/fake-catchup-answer.ts";
 import { abortableWait } from "./tools/slack-catchup/contexts/catchup/infrastructure/abortable-wait.ts";
 import type { CatchupChannelsApiDeps } from "./tools/slack-catchup/http/catchup-channels-api.ts";
 import type { SlackConnectionApiDeps } from "./tools/slack-catchup/http/slack-connection-api.ts";
@@ -290,7 +295,7 @@ import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastru
 import { GrantProjectToAdder } from "./contexts/identity-access/application/grant-project-to-adder.ts";
 import { RevokeRemovedProject } from "./contexts/identity-access/application/revoke-removed-project.ts";
 import { ReadProjectAudience } from "./contexts/identity-access/application/read-project-audience.ts";
-import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, WHATS_NEW_TOOLS, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
+import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, SLACK_CATCHUP_AI_FEATURE, WHATS_NEW_TOOLS, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
 import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
@@ -384,8 +389,10 @@ export interface Deps extends TranslatorApiDeps {
   worklogAssistant: WorklogAssistantApiDeps;
   /** 145: use case của Todo (context Task Board). */
   todo: TodoApiDeps;
-  /** 173: cấu hình của admin (`/api/slack-catchup/admin/*`); 174: Kết nối Slack của người gọi (`/api/slack-catchup/connections`); 175: channel của người gọi (`…/channels`, `…/selection/check`). */
-  slackCatchup: SlackCatchupApiDeps & SlackConnectionApiDeps & CatchupChannelsApiDeps;
+  /** 173: cấu hình của admin (`/api/slack-catchup/admin/*`); 174: Kết nối Slack của người gọi (`/api/slack-catchup/connections`); 175: channel của người gọi (`…/channels`, `…/selection/check`); 176: memo của người gọi (`…/memos*`). */
+  slackCatchup: SlackCatchupDeps;
+  /** 176: memo chạy nền; lifecycle gọi `recover()` khi app lên và `stop()` khi tắt. */
+  catchupMemos: MemoRuns;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
@@ -487,6 +494,8 @@ export function createPushHub(options: PushHubOptions = {}): PushHub {
     { topic: WORKLOG_REMINDER_TOPIC, audience: { kind: "tool", tool: "worklog-assistant" } },
     // 145: bảng việc riêng: route `self` phát có đích tới đúng người ghi.
     { topic: TODO_BOARD_TOPIC, audience: { kind: "toolTarget", tool: TODO_TOOL } },
+    // 176: tiến độ và kết quả memo, chỉ tới người tạo memo.
+    { topic: CATCHUP_MEMO_TOPIC, audience: { kind: "toolTarget", tool: "slack-catchup" } },
   ]);
   return hub;
 }
@@ -829,7 +838,35 @@ export function currentAiGatewayOf(settings: Pick<GetAiSettings, "read">): Curre
   };
 }
 
-/** (173, 174, 175) Hai nhánh chỉ khác cổng Slack; token Slack niêm phong bằng cùng `SecretCipher` của process (ADR-0043). */
+type SlackCatchupDeps = SlackCatchupApiDeps & SlackConnectionApiDeps & CatchupChannelsApiDeps & CatchupMemosApiDeps;
+
+/**
+ * (176) AI tạo memo theo người dùng: key riêng, chưa có thì key chung của app (`resolveForUser`, ADR-0052). Kiểm trước và mỗi lần gọi đều so
+ * dấu vân gateway admin đã xác nhận, đọc lại mỗi lần (ADR-0071). `build` chỉ khác nhau ở provider: thật (`buildRealCatchupAi`) hay giả.
+ */
+export function catchupMemoAiOf(w: { credentials: UserAiCredentialSource; settings: SettingStore; build: (wiring: Pick<CatchupAiWiring, "credential" | "confirmedGateway">) => CatchupAi }): MemoAiSource {
+  const credentialOf = (userId: number) => (): CatchupCredential => w.credentials.resolveForUser(userId, SLACK_CATCHUP_AI_FEATURE);
+  const confirmedGateway = (): string | null => readConfirmedGateway(w.settings);
+  return {
+    unavailableFor: (userId) => {
+      const check = catchupAiPreflight(credentialOf(userId)(), confirmedGateway());
+      return check.ok ? null : check.reason;
+    },
+    forUser: (userId) => w.build({ credential: credentialOf(userId), confirmedGateway }),
+  };
+}
+
+/** AI tạo memo của app fake (176): cùng adapter khoá gateway với nhánh thật, provider giả trả lời theo chính nội dung nhận được. */
+function buildFakeCatchupAi(w: Pick<CatchupAiWiring, "credential" | "confirmedGateway">): CatchupAi {
+  const provider = new FakeAiProvider({
+    id: "catchup-ai-fake",
+    acceptsCredential: true,
+    script: (request) => ({ output: fakeCatchupAnswer(request.content), model: request.credential?.model ?? null, usage: { inputTokens: request.content.length, outputTokens: 100 } }),
+  });
+  return catchupAiOf({ ...w, provider });
+}
+
+/** (173–176) Hai nhánh chỉ khác cổng Slack và provider AI; token Slack niêm phong bằng cùng `SecretCipher` của process (ADR-0043). */
 function wireSlackCatchup(w: {
   storage: Database;
   settings: SettingStore;
@@ -839,12 +876,16 @@ function wireSlackCatchup(w: {
   slack: SlackGateway;
   cipher: SecretCipher;
   clientAddress: (c: Context) => string;
+  ai: MemoAiSource;
+  signals: ChangeSignals;
   log: (line: string) => void;
-}): SlackCatchupApiDeps & SlackConnectionApiDeps & CatchupChannelsApiDeps {
+}): SlackCatchupDeps {
   const workspaces = new SqliteAllowedWorkspaceRepository(w.storage);
   const connections = new SqliteSlackConnectionRepository(w.storage);
   const connectionDeps: SlackConnectionDeps = { connections, workspaces, settings: w.settings, slack: w.slack, cipher: w.cipher, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log };
   const credentials = new SlackCredentials(connectionDeps);
+  const now = (): number => performance.now();
+  const catchupChannels = new CatchupChannels({ credentials, workspaces, slack: w.slack, clock: w.clock, wait: abortableWait, now, log: w.log });
   return {
     sourceSettings: new SourceSettings({
       settings: w.settings,
@@ -856,7 +897,11 @@ function wireSlackCatchup(w: {
       log: w.log,
     }),
     slackConnections: new SlackConnections(connectionDeps, credentials),
-    catchupChannels: new CatchupChannels({ credentials, workspaces, slack: w.slack, clock: w.clock, wait: abortableWait, now: () => performance.now(), log: w.log }),
+    catchupChannels,
+    memoRuns: new MemoRuns({
+      channels: catchupChannels, credentials, workspaces, slack: w.slack, ai: w.ai, memos: new SqliteMemoRepository(w.storage), unitOfWork: w.unitOfWork,
+      clock: w.clock, wait: abortableWait, now, signals: w.signals, classifyStorageError: classifyStorageFailure, log: w.log,
+    }),
     isLocalRequest: (c) => isLoopbackAddress(w.clientAddress(c)),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
@@ -1170,6 +1215,8 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
   account: AccountAiKeyApiDeps;
   credentials: AiCredentialSource;
   userCredentials: UserAiCredentialSource;
+  /** (176) Cùng luật key chung, danh mục riêng chỉ có `SLACK_CATCHUP_AI_FEATURE` (chưa có công tắc ở Cài đặt AI). */
+  catchupCredentials: UserAiCredentialSource;
   readState: ReadAiSecretsState;
   provider: AiProviderSetting;
   probe: AiProviderProbe;
@@ -1204,6 +1251,7 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
     },
     credentials,
     userCredentials,
+    catchupCredentials: new ResolveUserAiCredential(deps, new SharedKeyScopeSetting(w.settings, [SLACK_CATCHUP_AI_FEATURE])),
     readState: new ReadAiSecretsState(deps),
     provider,
     // (072) Kiểm môi trường dùng chung `CheckAiConnection` với nút "Kiểm thử" 068 (một dòng `CHECK` mỗi lần, `by=system`).
@@ -1634,6 +1682,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
       instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
     });
+    const slackCatchup = wireSlackCatchup({
+      storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: new FakeSlackGateway(...FAKE_SLACK_WORKSPACES), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress,
+      ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildFakeCatchupAi }), signals: pushHub, log: () => {},
+    });
     return {
       identity: wiredIdentity.api,
       ...push,
@@ -1646,7 +1698,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       accountAiKey: aiSecrets.account,
       worklogAssistant: worklog.api,
       todo: wireTodo({ storage, unitOfWork, clock, log: () => {} }),
-      slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: new FakeSlackGateway(...FAKE_SLACK_WORKSPACES), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress, log: () => {} }),
+      slackCatchup,
+      catchupMemos: slackCatchup.memoRuns,
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
@@ -1813,6 +1866,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         ...(real.backupFreeBytes ? { freeBytes: real.backupFreeBytes } : {}),
       })
     : undefined;
+  // 173: gateway đọc từ Cài đặt AI mỗi lần, không giữ lại. 174: cổng Slack thật chỉ đọc. 176: một `AnthropicApiProvider` mỗi memo, qua khoá gateway.
+  const slackCatchup = wireSlackCatchup({
+    storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: buildRealSlackGateway(), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress,
+    ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildRealCatchupAi }), signals: pushHub, log,
+  });
   return {
     identity: wiredIdentity.api,
     ...push,
@@ -1826,8 +1884,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     accountAiKey: aiSecrets.account,
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
     todo: wireTodo({ storage, unitOfWork, clock, log }),
-    // 173: cấu hình của Slack Catchup; gateway đọc từ Cài đặt AI mỗi lần, không giữ lại. 174: Kết nối Slack, cổng Slack thật chỉ đọc.
-    slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: buildRealSlackGateway(), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress, log }),
+    slackCatchup,
+    catchupMemos: slackCatchup.memoRuns,
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,
@@ -1957,7 +2015,8 @@ export interface CatchupAiWiring {
 /**
  * Adapter `CatchupAi` (171, ADR-0071): mỗi lần gọi giải credential, so dấu vân base URL của CHÍNH credential đó với dấu vân đã xác nhận
  * (`gatewayLockVerdict`), lệch hay chưa xác nhận thì trả lý do và không gọi provider; khớp thì một lần `provider.call` bằng đúng
- * credential đó. Không đường dự phòng, không retry, không log: token và nội dung chỉ đi vào provider.
+ * credential đó. Không đường dự phòng, không retry, không log: token và nội dung chỉ đi vào provider. (176) Trả kèm số token và số giây
+ * gateway bảo chờ; chạy song song và gọi lại là việc của `MemoAiCalls`, mỗi request vẫn qua đủ các bước trên.
  */
 export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
   return {
@@ -1973,9 +2032,11 @@ export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
           { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs: w.timeoutMs ?? CATCHUP_AI_TIMEOUT_MS, credential: { token, baseUrl, model, authHeader } },
           options.signal ? { signal: options.signal } : {},
         );
-        return { ok: true, output: result.output, model: result.model };
+        const usage = result.usage && { inputTokens: result.usage.inputTokens ?? null, outputTokens: result.usage.outputTokens };
+        return { ok: true, output: result.output, model: result.model, ...(usage ? { usage } : {}) };
       } catch (error) {
-        return { ok: false, reason: catchupAiReasonOf(error) };
+        const retryAfterSec = error instanceof AiCallFailure ? error.retryAfterSec : null;
+        return { ok: false, reason: catchupAiReasonOf(error), ...(retryAfterSec !== null ? { retryAfterSec } : {}) };
       }
     },
   };

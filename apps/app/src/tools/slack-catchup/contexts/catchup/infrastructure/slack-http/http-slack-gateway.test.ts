@@ -30,6 +30,14 @@ describe("HttpSlackGateway gửi đúng tham số (170 AC-2)", () => {
     expect(await reply({ name: "x" }).userInfo(CONTRACT_TOKEN, "U1", opts)).toEqual({ ok: false, failure: { kind: "bad_response" } });
   });
 
+  it("176 AC-3 thiếu is_ext_shared: channel dùng chung mà không phải trong tổ chức được coi là chung với bên ngoài", async () => {
+    const flags = [{ is_ext_shared: false, is_shared: true }, { is_shared: true, is_org_shared: true }, { is_shared: true }, {}];
+    const channels = flags.map((f, i) => ({ id: `C${i}`, name: "x", ...f }));
+    const gw = new HttpSlackGateway({ fetch: async () => new Response(JSON.stringify({ ok: true, channels }), { status: 200 }) });
+    const r = await gw.listMyChannels(CONTRACT_TOKEN, null, { timeoutMs: 1000 });
+    expect(r.ok && r.value.items.map((c) => c.isExtShared)).toEqual([false, false, true, false]);
+  });
+
   it("thân sai dạng thì bad_response", async () => {
     const gw = new HttpSlackGateway({ fetch: async () => new Response(JSON.stringify({ ok: true, channels: "x" }), { status: 200 }) });
     expect(await gw.listMyChannels(CONTRACT_TOKEN, null, { timeoutMs: 1000 })).toEqual({ ok: false, failure: { kind: "bad_response" } });

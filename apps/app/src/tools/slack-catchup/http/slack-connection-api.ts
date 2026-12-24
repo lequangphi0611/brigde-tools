@@ -3,7 +3,7 @@ import { z } from "zod";
 import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
 import type { SlackConnections } from "../contexts/catchup/application/slack-connections.ts";
 import { catchupRouteHandler, type RouteHandlerDeps } from "./route-handler.ts";
-import { MAX_CATCHUP_BODY_BYTES, SLACK_CATCHUP_TOOL, workspaceIdOf } from "./slack-catchup-api.ts";
+import { MAX_CATCHUP_BODY_BYTES, SLACK_CATCHUP_TOOL, idParamOf } from "./slack-catchup-api.ts";
 
 export interface SlackConnectionApiDeps extends RouteHandlerDeps {
   readonly slackConnections: SlackConnections;
@@ -36,7 +36,7 @@ export function registerSlackConnectionApi(api: ApiRouter, deps: SlackConnection
     if (!deps.isLocalRequest(c)) return c.json({ error: "connect_local_only" }, 403);
     const body = tokenBodySchema.safeParse(await jsonBodyOf(c));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = await slackConnections.save(actorOf(c), workspaceIdOf(c, "workspaceId"), body.data.token, { signal: c.req.raw.signal });
+    const result = await slackConnections.save(actorOf(c), idParamOf(c, "workspaceId"), body.data.token, { signal: c.req.raw.signal });
     if (result.ok) return c.json(view(c));
     if (result.error === "slack_check_failed") return c.json({ error: result.error, check: result.check }, 422);
     return c.json({ error: result.error }, SAVE_ERROR_STATUS[result.error]);
@@ -44,13 +44,13 @@ export function registerSlackConnectionApi(api: ApiRouter, deps: SlackConnection
 
   api.route("POST", `${base}/:workspaceId/check`, self, handle("check_token", async (c) => {
     if (!emptyBodySchema.safeParse(await jsonBodyOf(c)).success) return c.json({ error: "invalid_input" }, 400);
-    const result = await slackConnections.check(actorOf(c), workspaceIdOf(c, "workspaceId"), { signal: c.req.raw.signal });
+    const result = await slackConnections.check(actorOf(c), idParamOf(c, "workspaceId"), { signal: c.req.raw.signal });
     if (result.kind === "unusable") return c.json({ error: result.reason }, UNUSABLE_STATUS[result.reason]);
     return c.json({ ...view(c), check: result.kind === "ok" ? { ok: true } : { ok: false, ...result.failure } });
   }));
 
   api.route("DELETE", `${base}/:workspaceId`, { tool, access: "self", bodyOptional: true }, handle("delete_token", (c) => {
-    const result = slackConnections.remove(actorOf(c), workspaceIdOf(c, "workspaceId"));
+    const result = slackConnections.remove(actorOf(c), idParamOf(c, "workspaceId"));
     return result.ok ? c.json(view(c)) : c.json({ error: result.error }, 404);
   }));
 }

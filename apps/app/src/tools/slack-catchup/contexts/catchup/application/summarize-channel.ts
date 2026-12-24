@@ -8,7 +8,7 @@ import { CATCHUP_AI_STOP_REASONS, type CatchupAi, type CatchupAiFailureReason } 
 /**
  * Tóm từng channel (171, ADR-0072, bước 1 và 2 của hướng B): chia bản ghi thành phần, mỗi phần một lần gọi AI; code kiểm mã tin và
  * phán quyết thread; thread thiếu phán quyết thì hỏi lại đúng một lần với chỉ các thread đó. Lỗi dừng (`CATCHUP_AI_STOP_REASONS`) thì
- * không gọi thêm; lỗi khác chỉ làm hỏng phần đang gọi. Không log, không lưu: kết quả trả cho người gọi (172 lệnh chấm thử, 176 chạy nền).
+ * không gọi thêm; lỗi khác chỉ làm hỏng phần đang gọi. (176) `concurrency` > 1 thì nhiều phần chạy cùng lúc; mã ý vẫn theo thứ tự phần. Không log, không lưu: kết quả trả cho người gọi (172 lệnh chấm thử, 176 chạy nền).
  */
 
 /** Ý của channel, mã ý `p<n>` theo thứ tự trên cả channel. */
@@ -63,6 +63,10 @@ export interface SummarizeChannelInput {
   readonly signal?: AbortSignal;
   /** Ngân sách ký tự mỗi phần; mặc định `DEFAULT_CHUNK_CHARS`. */
   readonly chunkChars?: number;
+  /** Số phần chạy cùng lúc; mặc định 1. */
+  readonly concurrency?: number;
+  /** Số phần đã xong (kể cả phần lỗi) trên tổng số; gọi một lần lúc bắt đầu với `done = 0`. */
+  readonly onProgress?: (progress: { readonly done: number; readonly total: number }) => void;
 }
 
 type Asked = { readonly ok: true; readonly check: ChunkCheck; readonly model: string | null } | { readonly ok: false; readonly reason: CatchupAiFailureReason };
@@ -72,7 +76,8 @@ export class SummarizeChannel {
 
   async run(input: SummarizeChannelInput): Promise<ChannelSummary> {
     const chunks = planSummaryChunks(input.transcript, input.chunkChars ?? DEFAULT_CHUNK_CHARS);
-    const points: CheckedPoint[] = [];
+    /** Ý theo phần, để mã ý không phụ thuộc phần nào xong trước. */
+    const pointsOf: CheckedPoint[][] = chunks.map(() => []);
     const verdicts = new Map<string, ThreadVerdict>();
     const covered = new Set<string>();
     let stopReason: CatchupAiFailureReason | null = null;
@@ -85,8 +90,8 @@ export class SummarizeChannel {
     let droppedPoints = 0;
     let unknownThreads = 0;
 
-    const absorb = (check: ChunkCheck): void => {
-      points.push(...check.points);
+    const absorb = (index: number, check: ChunkCheck): void => {
+      pointsOf[index]?.push(...check.points);
       for (const [t, v] of check.verdicts) if (verdicts.get(t) !== "has_points") verdicts.set(t, v);
       invalidCodes += check.invalidCodes;
       droppedPoints += check.droppedPoints;
@@ -94,46 +99,61 @@ export class SummarizeChannel {
     };
     const ask = async (chunk: SummaryChunk, task: "summarize_channel" | "judge_missing_threads"): Promise<Asked> => {
       if (input.signal?.aborted) return { ok: false, reason: "aborted" };
-      aiCalls++;
       const content = summaryContent({ chunk, reader: input.reader, window: input.window, task, ...(input.people ? { people: input.people } : {}) });
       const r = await this.ai.call({ systemPrompt: SUMMARY_SYSTEM_PROMPT, content, outputSchema: CHANNEL_NOTES_SCHEMA }, input.signal ? { signal: input.signal } : {});
+      if (r.ok || r.sent !== false) aiCalls++;
       if (!r.ok) return r;
       const parsed = parseChunkOutput(r.output, chunk);
       return parsed.ok ? { ok: true, check: parsed.check, model: r.model } : { ok: false, reason: "bad_output" };
     };
 
-    for (const chunk of chunks) {
-      if (stopReason !== null) break;
+    const stop = (reason: CatchupAiFailureReason): void => {
+      stopReason ??= reason;
+    };
+    /** Thread đang được phần khác hỏi lại: không hỏi hai lần cùng lúc. */
+    const asking = new Set<string>();
+    const runChunk = async (chunk: SummaryChunk, index: number): Promise<void> => {
       const first = await ask(chunk, "summarize_channel");
       if (!first.ok) {
         // Phần gặp lỗi dừng không có kết quả nào: tính là phần chưa chạy.
-        if (CATCHUP_AI_STOP_REASONS.has(first.reason)) stopReason = first.reason;
-        else {
-          chunksRun++;
-          chunksFailed++;
-        }
-        continue;
+        if (CATCHUP_AI_STOP_REASONS.has(first.reason)) return stop(first.reason);
+        chunksRun++;
+        chunksFailed++;
+        return;
       }
       chunksRun++;
       model = first.model ?? model;
-      absorb(first.check);
+      absorb(index, first.check);
       for (const m of chunk.messages) covered.add(m.code);
-      // Thread bị chia nhiều phần đã có phán quyết ở phần trước thì không hỏi lại.
-      const missing = first.check.missingThreads.filter((t) => !verdicts.has(t));
-      if (missing.length === 0) continue;
-      if (input.signal?.aborted) {
-        stopReason = "aborted";
-        break;
-      }
+      // Thread bị chia nhiều phần đã có phán quyết ở phần khác thì không hỏi lại.
+      const missing = first.check.missingThreads.filter((t) => !verdicts.has(t) && !asking.has(t));
+      if (missing.length === 0 || stopReason !== null) return;
+      if (input.signal?.aborted) return stop("aborted");
       retries++;
+      for (const t of missing) asking.add(t);
       const again = await ask(retryChunkOf(chunk, missing), "judge_missing_threads");
+      for (const t of missing) asking.delete(t);
       if (!again.ok) {
-        if (CATCHUP_AI_STOP_REASONS.has(again.reason)) stopReason = again.reason;
-        continue;
+        if (CATCHUP_AI_STOP_REASONS.has(again.reason)) stop(again.reason);
+        return;
       }
       model = again.model ?? model;
-      absorb(again.check);
-    }
+      absorb(index, again.check);
+    };
+
+    let next = 0;
+    let finished = 0;
+    input.onProgress?.({ done: 0, total: chunks.length });
+    const lane = async (): Promise<void> => {
+      while (stopReason === null) {
+        const index = next++;
+        const chunk = chunks[index];
+        if (chunk === undefined) return;
+        await runChunk(chunk, index);
+        input.onProgress?.({ done: ++finished, total: chunks.length });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(input.concurrency ?? 1, chunks.length) }, lane));
 
     const threadOrder = [...new Set(chunks.flatMap((c) => c.threadCodes))];
     const allCodes = new Set(chunks.flatMap((c) => c.messages.map((m) => m.code)));
@@ -141,7 +161,7 @@ export class SummarizeChannel {
     return {
       status: stopReason !== null ? "stopped" : chunksFailed > 0 ? "partial" : "done",
       stopReason,
-      points: points.map((p, i) => ({ code: `p${i + 1}`, group: p.group, text: p.text, messageCodes: p.messageCodes })),
+      points: pointsOf.flat().map((p, i) => ({ code: `p${i + 1}`, group: p.group, text: p.text, messageCodes: p.messageCodes })),
       verdicts: threadOrder.flatMap((t) => {
         const v = verdicts.get(t);
         return v === undefined ? [] : [{ threadCode: t, verdict: v }];

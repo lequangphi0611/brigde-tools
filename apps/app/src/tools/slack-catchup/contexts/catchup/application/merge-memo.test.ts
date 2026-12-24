@@ -42,6 +42,23 @@ function channels(): MemoChannelInput[] {
   ];
 }
 
+describe("176 AC-7 người đọc theo workspace", () => {
+  it("tin nhắc tên của mỗi channel xét theo mã Slack của người đọc ở workspace đó", async () => {
+    const t = (text: string) => buildChannelTranscript({ history: [msg(1, text)], replies: new Map(), window });
+    const other: CatchupReader = { slackUserId: "U0OTHER", name: null, callNames: [] };
+    const memo = await new MergeMemo(new ScriptedCatchupAi()).run({
+      channels: [
+        { label: "ch1", summary: null, transcript: t("<@U0READER> xem"), reader },
+        { label: "ch2", summary: null, transcript: t("<@U0OTHER> xem"), reader: other },
+        { label: "ch3", summary: null, transcript: t("<@U0READER> là mã của người khác ở workspace này"), reader: other },
+      ],
+      reader,
+      window,
+    });
+    expect(memo.mentions.map((m) => m.channel)).toEqual(["ch1", "ch2"]);
+  });
+});
+
 describe("gộp memo (172 AC-3, AC-5, AC-6, AC-8)", () => {
   it("một lần gọi với prompt và schema cố định; mã ý có tiền tố channel; channel chưa tóm có trạng thái not_read", async () => {
     const ai = new ScriptedCatchupAi([{ output: { items: [{ group: "waiting_on_me", text: "Duyệt PR (ch1), gửi báo cáo (ch2)", pointCodes: ["ch1-p1", "ch2-p1"] }, { group: "fyi", text: "Deploy", pointCodes: ["ch2-p2"] }] }, model: "claude-x" }]);

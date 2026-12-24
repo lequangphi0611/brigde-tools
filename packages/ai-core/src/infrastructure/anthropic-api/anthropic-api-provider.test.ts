@@ -74,7 +74,7 @@ describe("AnthropicApiProvider: lần gọi structured (AC-1)", () => {
       messages: [{ role: "user", content: CONTENT }],
       output_config: { format: { type: "json_schema", schema: SCHEMA } },
     });
-    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2", usage: { outputTokens: 1 } });
+    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2", usage: { inputTokens: 1, outputTokens: 1 } });
   });
 
   it("max_tokens mặc định 16 384", async () => {
@@ -474,6 +474,35 @@ describe("AnthropicApiProvider: nạp SDK", () => {
   });
 });
 
+describe("AnthropicApiProvider: số giây phải chờ và token đầu vào (176 AC-6, AC-8)", () => {
+  const refuse = (status: number, type: string, retryAfter?: string) => () =>
+    new Response(JSON.stringify(errorBody(type)), { status, headers: { "content-type": "application/json", ...(retryAfter === undefined ? {} : { "retry-after": retryAfter }) } });
+
+  it.each([
+    [429, "rate_limit_error", "7", 7],
+    [529, "overloaded_error", "12", 12],
+    [503, "api_error", "0", 0],
+    [429, "rate_limit_error", "1.5", 2],
+    [429, "rate_limit_error", undefined, null],
+    [429, "rate_limit_error", "Thu, 24 Dec 2026 13:00:00 GMT", null],
+    [429, "rate_limit_error", "-5", null],
+    [429, "billing_error", "7", null],
+    [500, "api_error", "7", null],
+    [401, "authentication_error", "7", null],
+  ])("%i %s, Retry-After %s → %s; vẫn đúng 1 request", async (status, type, retryAfter, expected) => {
+    const r = recorder(refuse(status, type, retryAfter));
+    expect((await failureOf(provider(r.fetch).call(request()))).retryAfterSec).toBe(expected);
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("inputTokens cộng cả phần đọc và ghi cache; không hợp lệ thì vắng", async () => {
+    const usageOf = async (usage: unknown) => (await provider(recorder(() => text('{"a":1}', { usage })).fetch).call(request())).usage;
+    expect(await usageOf({ input_tokens: 100, cache_read_input_tokens: 20, cache_creation_input_tokens: 3, output_tokens: 9 })).toEqual({ inputTokens: 123, outputTokens: 9 });
+    expect(await usageOf({ input_tokens: 100, cache_read_input_tokens: null, output_tokens: 9 })).toEqual({ inputTokens: 100, outputTokens: 9 });
+    expect(await usageOf({ input_tokens: "100", output_tokens: 9 })).toEqual({ outputTokens: 9 });
+  });
+});
+
 describe("AnthropicApiProvider: không retry trong provider (AC-11)", () => {
   it.each([429, 500, 529])("%i → đúng 1 request", async (status) => {
     const r = recorder(() => json(status, errorBody(status === 429 ? "rate_limit_error" : status === 529 ? "overloaded_error" : "api_error")));
@@ -514,7 +543,7 @@ describe("AnthropicApiProvider: lùi sang JSON qua prompt (AC-4)", () => {
     expect(two.body["model"]).toBe(one.body["model"]);
     expect(two.body["max_tokens"]).toBe(one.body["max_tokens"]);
     expect(two.url).toBe(one.url);
-    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2", usage: { outputTokens: 1 } });
+    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2", usage: { inputTokens: 1, outputTokens: 1 } });
   });
 
   it("không nhớ đã lùi: lần gọi sau vẫn thử structured trước", async () => {

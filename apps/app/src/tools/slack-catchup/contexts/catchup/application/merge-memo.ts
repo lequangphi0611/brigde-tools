@@ -29,6 +29,8 @@ export interface MemoChannelInput {
   /** `null` = channel không đọc được hoặc chưa tóm (vẫn có mặt để memo biết channel thiếu). */
   readonly summary: ChannelSummary | null;
   readonly transcript: ChannelTranscript | null;
+  /** Người đọc ở workspace của channel này (176: mã Slack của một người có thể khác nhau giữa hai workspace); vắng → `MergeMemoInput.reader`. */
+  readonly reader?: CatchupReader;
 }
 
 export interface MemoMention {
@@ -113,7 +115,7 @@ export class MergeMemo {
     if (content.length > MAX_MERGE_CONTENT_CHARS) return finish("too_large", null);
 
     const r = await this.ai.call({ systemPrompt: MERGE_SYSTEM_PROMPT, content, outputSchema: MEMO_SCHEMA }, input.signal ? { signal: input.signal } : {});
-    if (!r.ok) return finish(CATCHUP_AI_STOP_REASONS.has(r.reason) ? "stopped" : "failed", r.reason, {}, 1);
+    if (!r.ok) return finish(CATCHUP_AI_STOP_REASONS.has(r.reason) ? "stopped" : "failed", r.reason, {}, r.sent === false ? 0 : 1);
     const parsed = parseMemoOutput(r.output, new Set(points.map((p) => p.code)));
     if (!parsed.ok) return finish("failed", "bad_output", {}, 1, r.model);
     const cross = memoCrossCheck(points, parsed.check.items);
@@ -131,6 +133,6 @@ export class MergeMemo {
 function mentionsOf(input: MergeMemoInput, points: readonly MemoPoint[], citedPoints: ReadonlySet<string>): MemoMention[] {
   const coveredCodes = new Set(points.filter((p) => citedPoints.has(p.code)).flatMap((p) => p.messageCodes.map((m) => `${p.channel}:${m}`)));
   return input.channels.flatMap((c) =>
-    c.transcript === null ? [] : findReaderMentions(transcriptMessages(c.transcript), input.reader).map((m) => ({ channel: c.label, code: m.code, kind: m.kind, covered: coveredCodes.has(`${c.label}:${m.code}`) })),
+    c.transcript === null ? [] : findReaderMentions(transcriptMessages(c.transcript), c.reader ?? input.reader).map((m) => ({ channel: c.label, code: m.code, kind: m.kind, covered: coveredCodes.has(`${c.label}:${m.code}`) })),
   );
 }

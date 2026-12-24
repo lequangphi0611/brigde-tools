@@ -5,7 +5,7 @@ import { buildChannelTranscript, type TranscriptSource } from "../domain/channel
 import { MIN_CHUNK_CHARS } from "../domain/summary-chunks.ts";
 import { SUMMARY_SYSTEM_PROMPT, type CatchupReader } from "../domain/summary-prompt.ts";
 import type { VnDateWindow } from "../domain/vn-date-window.ts";
-import { CATCHUP_AI_STOP_REASONS, type CatchupAiFailureReason, type CatchupAiRequest } from "./catchup-ai.port.ts";
+import { CATCHUP_AI_STOP_REASONS, type CatchupAiCall, type CatchupAiFailureReason, type CatchupAiRequest } from "./catchup-ai.port.ts";
 import { SummarizeChannel } from "./summarize-channel.ts";
 
 const DAY = 86_400;
@@ -193,6 +193,28 @@ describe("tóm từng channel (171 AC-5, AC-6, AC-7)", () => {
     const s = await new SummarizeChannel(ai).run({ transcript, reader, window, chunkChars: MIN_CHUNK_CHARS });
     expect(ai.requests.map((r) => contentOf(r).task)).toEqual(["summarize_channel", "summarize_channel", "summarize_channel"]);
     expect([s.coverage.retries, s.coverage.threadsUnjudged, s.status]).toEqual([0, [], "done"]);
+  });
+
+  it("176 AC-5 chạy song song: đủ số phần cùng lúc, mã ý theo thứ tự phần dù phần sau xong trước, báo tiến độ", async () => {
+    const pending: Array<(call: CatchupAiCall) => void> = [];
+    const started: string[] = [];
+    const ai = { call: (r: CatchupAiRequest) => new Promise<CatchupAiCall>((resolve) => (started.push(contentOf(r).messages[0]!.code), pending.push(resolve))) };
+    const progress: string[] = [];
+    const running = new SummarizeChannel(ai).run({ transcript: threeChunkTranscript(), reader, window, chunkChars: MIN_CHUNK_CHARS, concurrency: 3, onProgress: (p) => void progress.push(`${p.done}/${p.total}`) });
+    expect(started).toEqual(["m1", "m3", "m5"]);
+    for (const [i, code] of [[2, "m5"], [0, "m1"], [1, "m3"]] as const) {
+      pending[i]!({ ok: true, output: { points: [{ group: "fyi", text: code, messageCodes: [code] }], threads: [] }, model: null });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    const s = await running;
+    expect(s.points.map((p) => [p.code, p.text])).toEqual([["p1", "m1"], ["p2", "m3"], ["p3", "m5"]]);
+    expect([s.status, s.coverage.aiCalls, progress]).toEqual(["done", 3, ["0/3", "1/3", "2/3", "3/3"]]);
+  });
+
+  it("176 AC-5 lỗi dừng khi chạy song song: phần chưa gửi không đếm là một lần gọi AI", async () => {
+    const answers: CatchupAiCall[] = [{ ok: false, reason: "key_rejected" }, { ok: false, reason: "key_rejected" }, { ok: false, reason: "key_rejected", sent: false }];
+    const s = await new SummarizeChannel({ call: async () => answers.shift()! }).run({ transcript: threeChunkTranscript(), reader, window, chunkChars: MIN_CHUNK_CHARS, concurrency: 3 });
+    expect([s.status, s.stopReason, s.coverage.chunksNotRun, s.coverage.chunksFailed, s.coverage.aiCalls]).toEqual(["stopped", "key_rejected", 3, 0, 2]);
   });
 
   it("mã tin lạ, ý bị bỏ, phán quyết lạ được cộng dồn vào độ phủ; bản ghi rỗng không gọi AI", async () => {

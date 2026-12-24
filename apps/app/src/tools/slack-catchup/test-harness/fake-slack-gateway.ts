@@ -50,23 +50,35 @@ const INVALID_AUTH: { readonly ok: false; readonly failure: SlackCallFailure } =
 
 const READ_SCOPES = ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify"];
 
-const fakeChannel = (id: string, name: string, over: Partial<SlackChannel> = {}): FakeSlackChannelData => ({ id, name, isPrivate: false, isOrgShared: false, isExtShared: false, ...over, roots: [] });
+const fakeChannel = (id: string, name: string, over: Partial<FakeSlackChannelData> = {}): FakeSlackChannelData => ({ id, name, isPrivate: false, isOrgShared: false, isExtShared: false, roots: [], ...over });
+
+/** 09:00 ngày 24/11/2026 giờ VN: một tuần trước giờ mặc định của đồng hồ giả. Mọi tin giả nằm trong ngày này và ngày sau. */
+const FAKE_DAY_START = 1_795_485_600;
+const fakeTs = (minute: number): string => `${FAKE_DAY_START + minute * 60}.000100`;
+/** Tin của một channel dự án (176): một thread chờ người đọc, một thread đã chốt, một tin lẻ ngày sau. */
+const fakeRoots = (reader: string, peer: string): readonly FakeSlackRoot[] => [
+  { ts: fakeTs(0), userId: peer, text: `<@${reader}> duyệt giúp bản thiết kế trước thứ Sáu nhé`, replies: [{ ts: fakeTs(12), userId: peer, text: "Bản mới nhất ở trong thư mục chung" }] },
+  { ts: fakeTs(60), userId: peer, text: "Dời ngày phát hành được không?", replies: [{ ts: fakeTs(75), userId: peer, text: "Chốt dời sang ngày 5/12" }] },
+  { ts: fakeTs(1_500), userId: peer, text: "Máy chủ thử nghiệm đã chạy lại" },
+];
 /** Channel dùng chung hai workspace giả (175): danh sách gộp phải còn một dòng. */
 const FAKE_SHARED_CHANNEL = fakeChannel("C0FAKEAB01", "thong-bao-chung", { isOrgShared: true });
 
-/** Hai workspace giả của một tổ chức cho app chạy `APP_ADAPTERS=fake` (174; channel từ 175, chưa có tin). Token giả, không phải token thật. */
+/** Hai workspace giả của một tổ chức cho app chạy `APP_ADAPTERS=fake` (174; channel từ 175, tin ngày 24 và 25/11/2026 từ 176). Token giả, không phải token thật. */
 export const FAKE_SLACK_WORKSPACES: readonly FakeSlackWorkspace[] = [
   {
     token: "xoxp-fake-workspace-a-0000000000000000AAAA",
     auth: { url: "https://duan-a.slack.com/", teamId: "T0FAKEA", userId: "U0FAKEA", enterpriseId: "E0FAKE", isEnterpriseInstall: false },
     scopes: READ_SCOPES,
-    channels: [fakeChannel("C0FAKEA001", "du-an-a"), fakeChannel("G0FAKEA002", "noi-bo-a", { isPrivate: true }), FAKE_SHARED_CHANNEL],
+    channels: [fakeChannel("C0FAKEA001", "du-an-a", { roots: fakeRoots("U0FAKEA", "U0FAKEA2") }), fakeChannel("G0FAKEA002", "noi-bo-a", { isPrivate: true }), FAKE_SHARED_CHANNEL],
+    users: { U0FAKEA: "Phi", U0FAKEA2: "Lan" },
   },
   {
     token: "xoxp-fake-workspace-b-0000000000000000BBBB",
     auth: { url: "https://duan-b.slack.com/", teamId: "T0FAKEB", userId: "U0FAKEB", enterpriseId: "E0FAKE", isEnterpriseInstall: false },
     scopes: READ_SCOPES,
-    channels: [fakeChannel("C0FAKEB001", "du-an-b"), FAKE_SHARED_CHANNEL, fakeChannel("C0FAKEB002", "doi-tac", { isExtShared: true })],
+    channels: [fakeChannel("C0FAKEB001", "du-an-b", { roots: fakeRoots("U0FAKEB", "U0FAKEB2") }), FAKE_SHARED_CHANNEL, fakeChannel("C0FAKEB002", "doi-tac", { isExtShared: true })],
+    users: { U0FAKEB: "Phi", U0FAKEB2: "Mai" },
   },
 ];
 

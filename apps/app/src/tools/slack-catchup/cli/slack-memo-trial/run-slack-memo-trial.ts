@@ -2,9 +2,10 @@ import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { dataDirSource, resolveDataDir } from "../../../../shared/infrastructure/data-dir.ts";
-import { CATCHUP_AI_STOP_REASONS, type CatchupAiFailureReason } from "../../contexts/catchup/application/catchup-ai.port.ts";
+import type { CatchupAiFailureReason } from "../../contexts/catchup/application/catchup-ai.port.ts";
 import { listChannels } from "../../contexts/catchup/application/list-channels.ts";
 import { lookupPeople } from "../../contexts/catchup/application/lookup-people.ts";
+import { MemoAiCalls, MEMO_AI_CONCURRENCY } from "../../contexts/catchup/application/memo-ai-calls.ts";
 import { MergeMemo, type MemoChannelInput } from "../../contexts/catchup/application/merge-memo.ts";
 import { readChannelTranscript, type ChannelTranscriptRead } from "../../contexts/catchup/application/read-channel-transcript.ts";
 import { SlackChannelReader, SLACK_CALL_TIMEOUT_MS } from "../../contexts/catchup/application/slack-channel-reader.ts";
@@ -26,7 +27,7 @@ import type { SlackMemoTrialRuntime, SlackMemoTrialRuntimeFactory } from "./tria
  * Lệnh chấm thử `slack-memo-trial` (172): chạy trọn hướng B trên một kỳ nghỉ đã qua và ghi file để user so memo gộp với danh sách ý.
  * Màn hình chỉ in mã, số đếm, thời gian, số thứ tự channel, tên scope đã lọc và đường dẫn thư mục file (không token, domain, tên channel,
  * tên người hay nội dung tin). Thứ tự: kiểm AI (credential + khoá gateway) → hỏi domain, token → kiểm scope, workspace, channel → đọc
- * Slack → tra tên người → AI tóm từng channel → AI gộp → ghi file.
+ * Slack → tra tên người → AI tóm các channel song song → AI gộp → ghi file. (176) Gọi AI qua `MemoAiCalls` như lúc tạo memo trong app.
  * Exit: 0 xong, 1 lỗi hoặc một phần, 2 sai cách dùng/đầu vào, 3 dừng vì kiểm bảo mật (scope, workspace, channel, khoá gateway), 130 Ctrl+C.
  */
 export const PREFIX = "slack-memo-trial";
@@ -59,6 +60,23 @@ export function printableModel(model: string | null): string {
 
 function stamp(d: Date): string {
   return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+/** Số đo gọi AI của cả lần chạy (176): `none` khi gateway không báo số token. */
+function aiStatsParts({ stats, waits }: MemoAiCalls): string[] {
+  const sum = (key: "inputTokens" | "outputTokens"): string => {
+    const known = stats.flatMap((c) => c[key] ?? []);
+    return known.length === 0 ? "none" : String(known.reduce((a, b) => a + b, 0));
+  };
+  return [
+    `calls=${stats.length}`,
+    `resent=${stats.filter((c) => c.attempt === 2).length}`,
+    `waits=${waits.count}`,
+    `waitedMs=${waits.ms}`,
+    `inputTokens=${sum("inputTokens")}`,
+    `outputTokens=${sum("outputTokens")}`,
+    `slowestMs=${stats.reduce((max, c) => Math.max(max, c.ms), 0)}`,
+  ];
 }
 
 class Aborted extends Error {}
@@ -200,6 +218,12 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
     return 3;
   }
   const sel = selection.channels;
+  // Tin của channel chung với tổ chức khác không được gửi tới gateway (user chốt 2026-12-24, tạm thời).
+  const external = sel.findIndex((c) => c.isExtShared);
+  if (external !== -1) {
+    o.stdout.write(line("STOP channel_external", `index=${external + 1}`));
+    return 3;
+  }
   o.stdout.write(line("CHANNELS", `selected=${sel.length}`, `private=${sel.filter((c) => c.isPrivate).length}`));
 
   // 4. Đọc Slack thành bản ghi, từng channel.
@@ -259,25 +283,28 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
   const readerWithName = parseCatchupReader({ slackUserId: self.reader.slackUserId, name: people.people.get(self.reader.slackUserId) ?? null, callNames: self.reader.callNames });
   const memoReader = readerWithName.ok ? readerWithName.reader : self.reader;
 
-  // 6. AI tóm từng channel; lỗi dừng thì không gọi thêm.
-  const catchupAi = runtime.buildAi(args.gateway);
-  const summarize = new SummarizeChannel(catchupAi);
-  const summaries: Array<ChannelSummary | null> = [];
-  let stopReason: CatchupAiFailureReason | null = null;
-  let model: string | null = null;
-  for (const [i, x] of reads.entries()) {
+  // 6. AI tóm các channel cùng lúc, chung một trần số lần gọi; lỗi dừng thì không gọi thêm.
+  const calls = new MemoAiCalls(runtime.buildAi(args.gateway), { wait: o.wait, now: o.now, signal: o.signal });
+  const summarized = await Promise.all(
+    reads.map(async ({ read }, i) => {
+      if (read === null) return null;
+      const t0 = o.now();
+      const ai = calls.of("summarize", `ch${i + 1}`);
+      const summary = await new SummarizeChannel(ai).run({ transcript: read.transcript, reader: memoReader, window: args.window, people: people.people, signal: o.signal, concurrency: MEMO_AI_CONCURRENCY });
+      return { summary, ms: Math.round(o.now() - t0) };
+    }),
+  );
+  if (o.signal.aborted) throw new Aborted();
+  const summaries: ReadonlyArray<ChannelSummary | null> = summarized.map((x) => x?.summary ?? null);
+  const stopReason: CatchupAiFailureReason | null = summaries.find((x) => x?.stopReason != null)?.stopReason ?? null;
+  let model: string | null = summaries.reduce<string | null>((m, x) => x?.model ?? m, null);
+  for (const [i, x] of summarized.entries()) {
     const label = `ch${i + 1}`;
-    if (x.read === null || stopReason !== null) {
-      summaries.push(null);
+    if (x === null) {
       o.stdout.write(line("SUMMARY", label, "status=not_run"));
       continue;
     }
-    const t0 = o.now();
-    const summary = await summarize.run({ transcript: x.read.transcript, reader: memoReader, window: args.window, people: people.people, signal: o.signal });
-    if (o.signal.aborted) throw new Aborted();
-    summaries.push(summary);
-    model = summary.model ?? model;
-    if (summary.stopReason !== null && CATCHUP_AI_STOP_REASONS.has(summary.stopReason)) stopReason = summary.stopReason;
+    const { summary, ms } = x;
     const c = summary.coverage;
     o.stdout.write(
       line(
@@ -295,7 +322,7 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
         `messagesUnsummarized=${c.messagesUnsummarized}`,
         `invalidCodes=${c.invalidCodes}`,
         `droppedPoints=${c.droppedPoints}`,
-        `ms=${Math.round(o.now() - t0)}`,
+        `ms=${ms}`,
       ),
     );
   }
@@ -303,7 +330,7 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
   // 7. AI gộp memo; code tìm ý bị rơi và tin nhắc tên.
   const t0 = o.now();
   const channels: MemoChannelInput[] = sel.map((_, i) => ({ label: `ch${i + 1}`, summary: summaries[i] ?? null, transcript: reads[i]?.read?.transcript ?? null }));
-  const memo = await new MergeMemo(catchupAi).run({ channels, reader: memoReader, window: args.window, signal: o.signal, stopReason });
+  const memo = await new MergeMemo(calls.of("merge", null)).run({ channels, reader: memoReader, window: args.window, signal: o.signal, stopReason });
   if (o.signal.aborted) throw new Aborted();
   model = memo.model ?? model;
   const uncovered = memo.mentions.filter((m) => !m.covered).length;
@@ -325,6 +352,8 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
       `ms=${Math.round(o.now() - t0)}`,
     ),
   );
+
+  o.stdout.write(line("AI_STATS", ...aiStatsParts(calls)));
 
   // 8. Ba file chấm trong thư mục mới.
   const generatedAt = o.clock();
@@ -352,11 +381,10 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
   }
   o.stdout.write(line("FILES", `count=3`, `out=${outDir}`));
 
-  const aiCalls = summaries.reduce((n, x) => n + (x?.coverage.aiCalls ?? 0), 0) + memo.aiCalls;
   const complete = reads.every((x) => x.status === "ok") && summaries.every((x) => x?.status === "done") && (memo.status === "done" || memo.status === "skipped");
   const totals = [
     `channels=${sel.length}`,
-    `aiCalls=${aiCalls}`,
+    `aiCalls=${calls.stats.length}`,
     `points=${memo.points.length}`,
     `dropped=${memo.droppedPoints.length}`,
     `waitingMoved=${memo.waitingMoved.length}`,

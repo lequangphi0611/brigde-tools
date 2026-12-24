@@ -288,7 +288,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(apiTable.filter((r) => r.path.startsWith("/api/admin/invites") && ["PUT", "PATCH", "DELETE"].includes(r.method))).toEqual([]);
   });
 
-  it("173 AC-1 tool của ADMIN_ONLY_TOOLS: route hợp lệ, không cấp được; route cấu hình của Slack Catchup chỉ đọc cho admin hoặc write; (174 AC-12, 175 AC-9) route kết nối, channel, lựa chọn read hoặc self; route ghi có trần thân", () => {
+  it("173 AC-1 tool của ADMIN_ONLY_TOOLS: route hợp lệ, không cấp được; route cấu hình của Slack Catchup chỉ đọc cho admin hoặc write; (174 AC-12, 175 AC-9, 176 AC-1) route kết nối, channel, lựa chọn, memo read hoặc self; route ghi có trần thân", () => {
     expect(ADMIN_ONLY_TOOLS).toEqual(["slack-catchup"]);
     expect(KNOWN_TOOLS).toContain("slack-catchup");
     expect(GRANTABLE_TOOLS.map((t) => t.id)).not.toContain("slack-catchup");
@@ -455,6 +455,9 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/slack-catchup/connections/:workspaceId", "slack-catchup", "self", ""],
       ["GET", "/api/slack-catchup/channels", "slack-catchup", "read", ""],
       ["POST", "/api/slack-catchup/selection/check", "slack-catchup", "self", ""],
+      ["GET", "/api/slack-catchup/memos/latest", "slack-catchup", "read", ""],
+      ["POST", "/api/slack-catchup/memos", "slack-catchup", "self", ""],
+      ["POST", "/api/slack-catchup/memos/:id/cancel", "slack-catchup", "self", ""],
     ]);
   });
 

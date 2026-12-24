@@ -37,6 +37,7 @@ const channelSchema = z.object({
   is_private: z.boolean().nullish(),
   is_org_shared: z.boolean().nullish(),
   is_ext_shared: z.boolean().nullish(),
+  is_shared: z.boolean().nullish(),
 });
 
 const channelPageSchema = z.object({ channels: z.array(channelSchema), response_metadata: metadataSchema });
@@ -136,7 +137,8 @@ export class HttpSlackGateway implements SlackGateway {
       name: c.name ?? "",
       isPrivate: c.is_private ?? false,
       isOrgShared: c.is_org_shared ?? false,
-      isExtShared: c.is_ext_shared ?? false,
+      // Thiếu cờ mà Slack nói channel dùng chung, không phải trong tổ chức: coi là chung với bên ngoài (176: channel này bị chặn khi tạo memo).
+      isExtShared: c.is_ext_shared ?? (c.is_shared === true && c.is_org_shared !== true),
     }));
     return { ok: true, value: { items, nextCursor: next, hasMore: next !== null } };
   }

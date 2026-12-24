@@ -159,6 +159,13 @@ describe("175 AC-5 … AC-7 kiểm lựa chọn", () => {
     expect([slack.calls, askedFor]).toEqual([[], []]);
   });
 
+  it("176 AC-3 channel chung với tổ chức khác: vẫn có trong danh sách, không chọn được để tạo memo", async () => {
+    slack = new FakeSlackGateway(fakeWorkspace(1, ch("C1", "beta"), ch("C5", "doi-tac", { isExtShared: true })), fakeWorkspace(2));
+    const c = build();
+    expect((await c.list(PHI)).channels.map((x) => [x.channelId, x.isExternal])).toEqual([["C1", false], ["C5", true]]);
+    expect(await c.checkSelection(PHI, input([[1, "C1"], [1, "C5"]]))).toEqual({ ok: false, problem: { reason: "channel_external", workspaceId: 1, channelId: "C5" } });
+  });
+
   it("channel không thuộc token; channel dùng chung chọn hai lần; workspace chưa đọc được", async () => {
     const c = build();
     expect(await c.checkSelection(PHI, input([[1, "C3"]]))).toEqual({ ok: false, problem: { reason: "channel_not_member", workspaceId: 1, channelId: "C3" } });

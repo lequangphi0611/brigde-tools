@@ -37,4 +37,10 @@ describe("175 AC-6 đối chiếu channel", () => {
     expect(resolve(ref(1, "C2"))).toEqual({ ok: false, problem: { reason: "channel_not_member", workspaceId: 1, channelId: "C2" } });
     expect(resolve(ref(1, "C9"), ref(2, "C9"))).toEqual({ ok: false, problem: { reason: "channel_duplicate", workspaceId: 2, channelId: "C9" } });
   });
+
+  it("176 AC-3 channel chung với tổ chức khác: chặn, kể cả khi chọn cùng channel hợp lệ hay chỉ ra qua workspace đã gộp", () => {
+    const external: CatchupChannel = { ...shared, channelId: "C8", isExternal: true };
+    const pick = (...channels: ChannelRef[]) => resolveSelection({ channels, from: "2026-12-01", to: "2026-12-07" }, [own, external]);
+    for (const workspaceId of [1, 2]) expect(pick(ref(2, "C2"), ref(workspaceId, "C8"))).toEqual({ ok: false, problem: { reason: "channel_external", workspaceId, channelId: "C8" } });
+  });
 });

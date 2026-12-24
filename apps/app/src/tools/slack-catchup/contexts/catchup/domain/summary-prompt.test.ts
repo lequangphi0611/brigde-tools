@@ -62,5 +62,6 @@ describe("prompt tóm channel (171 AC-3)", () => {
     expect(parseCatchupReader({ slackUserId: "U0123ABC", name: "n".repeat(81) })).toEqual({ ok: false, reason: "bad_name" });
     expect(parseCatchupReader({ slackUserId: "U0123ABC", callNames: ["a", "b", "c", "d", "e", "f"] })).toEqual({ ok: false, reason: "bad_call_names" });
     expect(parseCatchupReader({ slackUserId: "U0123ABC", callNames: [" "] })).toEqual({ ok: false, reason: "bad_call_names" });
+    expect(parseCatchupReader({ slackUserId: "U0123ABC", callNames: ["a\u0007b"] })).toEqual({ ok: false, reason: "bad_call_names" });
   });
 });
