@@ -726,6 +726,26 @@ test("AC-17 Xác nhận: một request, hộp báo đang kiểm, rồi khung mem
   expect(creates).toHaveLength(1);
 });
 
+test("AC-17 Giữ rồi bấm đúp Enter ở nút gửi: vẫn một request, không tự đóng hộp", async ({ page, harness }) => {
+  const { a } = await seed(page.request);
+  await harness.holdCatchupAi();
+  const creates = watchCreates(page);
+  const held = await holdRequest(page, MEMOS, "POST");
+  await openList(page);
+  await choose(page, [[a, DU_AN_A]]);
+  await openConfirm(page);
+
+  await dialogSubmit(page).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("catchup-confirm-pending")).toContainText(PENDING);
+  held.release();
+
+  await expect(memo(page)).toHaveAttribute("data-status", "running", T10);
+  expect(creates).toHaveLength(1);
+});
+
 for (const reached of [false, true]) {
   test(`AC-17 Đóng hộp trong lúc đang kiểm, ${reached ? "memo đã kịp tạo" : "server chưa nhận"}`, async ({ page, harness }) => {
     const { a } = await seed(page.request);

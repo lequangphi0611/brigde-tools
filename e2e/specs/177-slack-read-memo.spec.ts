@@ -1109,8 +1109,8 @@ for (const from of ["list", "page"] as const) {
     await expect(dialog).toContainText("Xoá hẳn memo này?");
     await expect(page.getByTestId("catchup-memo-delete-target")).toContainText(`${RANGE} (2 ngày)`);
     await expect(dialog).toContainText(`#du-an-a · ${WS_A.name}`);
-    await expect(dialog).toContainText("Memo mất hẳn, app không khôi phục được. Tin trên Slack không bị đụng tới.");
-    await expect(dialog).toContainText("Bản sao lưu cũ của app còn giữ memo tới khoảng 3 tuần, có thể lâu hơn.");
+    await expect(dialog).toContainText("Memo biến khỏi app ngay và bạn không lấy lại được. Tin trên Slack không bị đụng tới.");
+    await expect(dialog).toContainText("Các file sao lưu cũ trên máy chạy app thì còn giữ memo này khoảng 3 tuần, có thể lâu hơn.");
     const keep = page.getByTestId("catchup-memo-delete-close");
     await expect(keep).toHaveText("Giữ lại");
     await expect(keep).toBeFocused();

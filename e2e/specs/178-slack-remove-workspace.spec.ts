@@ -427,6 +427,7 @@ for (const f of SEND_FAILURES) {
     await expect(error).toHaveText(E_FAILED, T10);
     await expect(error).toHaveAttribute("data-error", "failed");
     await expect(error).toHaveAttribute("role", "alert");
+    await expect(confirmButton(page)).toBeFocused();
     await expectLossDialog(page, 1, false);
     await expect(rowHosts(page)).toHaveText([WS_A.host, WS_B.host]);
 

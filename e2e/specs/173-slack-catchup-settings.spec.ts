@@ -43,7 +43,6 @@ const E_OUTSIDE = `Domain đang lưu là ${DOMAIN} nên chỉ thêm được đ�
 const E_EXISTS = "Địa chỉ này đã có trong danh sách.";
 const E_LIMIT = "Đã đủ 10 workspace. Xoá một workspace không dùng nữa rồi thêm lại.";
 const E_ADD_FAILED = "Không thêm được workspace. Kiểm tra app còn chạy rồi thử lại.";
-  "Chưa xoá được: workspace này đang được dùng, còn người kết nối Slack hoặc còn memo đang chạy. Thử lại khi không còn ai dùng.";
 const E_REMOVE_FAILED = "Không xoá được workspace. Kiểm tra app còn chạy rồi thử lại.";
 const E_GW_GONE = "Chưa xác nhận: địa chỉ AI vừa không còn dùng được.";
 const E_GW_FAILED = "Không xác nhận được. Kiểm tra app còn chạy rồi thử lại.";
