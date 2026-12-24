@@ -1,10 +1,10 @@
-# 176 — Tạo memo chạy nền (176b)
+# 176 — Tạo memo chạy nền (176b, 176f)
 
-- Trạng thái: in-progress (176b xong; 176f chờ)
+- Trạng thái: in-progress (176b xong; 176f đang làm)
 - Tool: slack-catchup
 - Context: catchup (tạo memo)
-- Cần UI: không
-- Phần: 176b (backend, API). 176f làm nút tạo memo, tiến độ, huỷ, chạy lại, đọc mục "Hợp đồng API"; lộ trình `docs/product/tools/slack-catchup/roadmap.md`
+- Cần UI: có (176f)
+- Phần: 176b (backend, API): AC-1 tới AC-12. 176f (nút tạo memo, tiến độ, huỷ, chạy lại): AC-13 tới AC-24; lộ trình `docs/product/tools/slack-catchup/roadmap.md`
 
 ## User story
 Là người vừa nghỉ về, tôi muốn bấm tạo memo rồi làm việc khác trong lúc tool đọc Slack và tóm, để lúc quay lại có memo, hoặc biết chỗ nào thiếu và vì sao.
@@ -15,6 +15,14 @@ Là người vừa nghỉ về, tôi muốn bấm tạo memo rồi làm việc k
 3. Memo chạy nền: thấy đang đọc channel nào trên tổng số, đang tóm phần nào trên tổng số, đang gộp, hay đang chờ Slack hoặc gateway. Đóng trang cũng không dừng.
 4. Muốn dừng thì huỷ; memo mới tạo được ngay.
 5. Xong: memo đủ, hoặc thiếu một phần kèm lý do từng channel. App tắt giữa chừng thì memo thành gián đoạn; chạy lại bằng cùng lựa chọn.
+
+**Bổ sung 176f.** Vai: người vừa nghỉ về, đang vội. Hiện là admin, sau này là member qua LAN (`docs/product/users.md` chưa có vai riêng cho tool này), nên màn không giả định người xem sửa được cấu hình của app.
+- **Vào từ đâu:** sidebar "Slack Catchup" > "Chọn channel". Không có mục nav hay trang mới: nút tạo memo ở khung "Lựa chọn của bạn", memo ở **khung memo** phía trên hai cột.
+- **Lần đầu:** mở trang là biết còn thiếu gì về AI, trước khi mất công chọn channel. Bấm "Tạo memo" thì hộp xác nhận nói nội dung nào sẽ gửi đi.
+- **Trong lúc chạy:** thấy bước đang làm và số đếm; đóng tab hay sang tool khác thì memo vẫn chạy.
+- **Biết đã xong:** khung memo đổi sang "xong", "thiếu một phần" hoặc "không tạo được", kèm lý do. Đọc nội dung là việc của 177f.
+- **Khi lỗi:** mỗi lý do một câu và một lối đi; lựa chọn không mất; app không bao giờ tự chạy lại.
+- **Dễ sai:** tưởng đóng tab là mất memo; bấm lại vì tưởng treo; tạo lại mà không biết tốn AI thêm lần nữa; tưởng memo "thiếu một phần" là đủ.
 
 ## Acceptance criteria
 
@@ -73,6 +81,119 @@ Scenario: AC-12 App tắt giữa chừng
   And tắt đột ngột: đọc ra là interrupted ngay, lần khởi động sau ghi lại
 ```
 
+### Giao diện (176f)
+Câu chữ chính xác do bước design chốt. "Câu riêng" = mỗi mã một câu tiếng Việt nói cách xử lý, không hiện mã thô. "Khung lựa chọn" là khung "Lựa chọn của bạn" của 175f; "khung memo" cho thấy memo mới nhất của người xem.
+
+```gherkin
+Scenario: AC-13 Khung memo
+  Given tôi đã có memo, ở bất kỳ trạng thái nào
+  When mở "Chọn channel"
+  Then khung memo hiện trạng thái, khoảng ngày, từng channel kèm workspace và lúc bắt đầu theo giờ Việt Nam
+  And vẫn hiện khi danh sách channel đang tải, tải lỗi, hoặc không workspace nào đọc được
+  And chưa có memo nào thì không có khung này; memo của người khác không bao giờ hiện
+  And không đọc được trạng thái memo: báo lỗi kèm "Thử lại", phần chọn channel vẫn dùng được
+
+Scenario Outline: AC-14 AI chưa dùng được
+  Given AI của tôi ở tình trạng <lý do>
+  When mở "Chọn channel"
+  Then trang nói ngay, chưa cần chọn gì: <câu phải nói> và <lối đi>; "Tạo memo" không bấm được, "Kiểm tra lựa chọn" vẫn dùng được
+  And xử lý xong rồi quay lại trang hay cửa sổ: câu này mất, "Tạo memo" bấm được
+  And link tới trang chỉ admin chỉ hiện với admin; người khác được bảo báo admin
+  Examples:
+    | lý do                                    | câu phải nói                                                       | lối đi                           |
+    | key_not_set                              | chưa có key AI của bạn, app cũng không có key chung dùng được      | link "Key AI", hoặc báo admin    |
+    | key_needs_reentry                        | key AI đã lưu không còn đọc được, cần nhập lại                     | link "Key AI"                    |
+    | shared_key_off                           | key chung không dùng được cho tính năng này, cần key riêng         | link "Key AI", hoặc báo admin    |
+    | base_url_not_set, base_url_needs_reentry | app chưa có địa chỉ AI dùng được, admin cần đặt lại                | admin: link "Cài đặt AI"         |
+    | gateway_not_confirmed                    | admin chưa xác nhận địa chỉ AI được nhận nội dung Slack            | admin: link "Cài đặt Slack"      |
+    | gateway_changed                          | địa chỉ AI đã đổi sau lần xác nhận, admin cần xác nhận lại         | admin: link "Cài đặt Slack"      |
+
+Scenario: AC-15 Cách người khác gọi tôi
+  Then khung lựa chọn có chỗ nhập không bắt buộc, tối đa 5 cách, mỗi cách 1–40 ký tự; nói rõ tin gắn @ và tên Slack của tôi đã tự nhận ra
+  And bỏ khoảng trắng thừa, mục trống và mục trùng; quá 5 hoặc quá 40 ký tự: câu riêng ở đúng ô, không mở hộp xác nhận
+  And được giữ và mất cùng lúc với lựa chọn (175 AC-19)
+
+Scenario: AC-16 Biết rõ sẽ gửi gì trước khi gửi
+  When bấm "Tạo memo" khi còn thiếu channel, thiếu ngày, hoặc ngày sai (175 AC-17)
+  Then câu của 175 hiện ở đúng chỗ đó; không mở hộp, không gửi request nào
+  When lựa chọn đủ
+  Then hộp xác nhận nêu từng channel kèm workspace và nhãn riêng tư, khoảng ngày, cách gọi đã nhập
+  And nói sẽ gửi tới AI của công ty mà admin đã xác nhận: chữ của tin và trả lời trong khoảng ngày, tin mở đầu của thread cũ có trả lời trong khoảng đó (tìm lùi 30 ngày), tên và mã Slack của người viết, tên, mã Slack và cách gọi của tôi
+  And nói Bridge Tools không lưu tin gốc, và lần chạy này dùng key AI của tôi, chưa có thì dùng key chung
+  And đóng hộp thì không request nào được gửi, lựa chọn còn nguyên
+  And hộp hiện ở mọi lần tạo, kể cả chạy lại; trước khi xác nhận, AI chưa được gọi lần nào
+
+Scenario: AC-17 Bắt đầu
+  When xác nhận
+  Then đúng một request tạo memo được gửi; hộp báo đang kiểm và có thể mất tới khoảng 20 giây; bấm liên tiếp không tạo thêm
+  And nhận xong: hộp đóng, khung memo hiện memo đang chạy và nói đóng tab vẫn chạy; kết quả "Kiểm tra lựa chọn" cũ không còn; lựa chọn còn nguyên
+  When đóng hộp trong lúc đang kiểm
+  Then request bị cắt; nếu memo kịp được tạo thì khung memo hiện nó đang chạy, huỷ được
+
+Scenario Outline: AC-18 Server chưa cho tạo
+  When server từ chối vì <lý do>
+  Then hộp đóng, <câu và chỗ hiện>; lựa chọn còn nguyên, bấm lại được khi điều kiện cho phép
+  Examples:
+    | lý do                                         | câu và chỗ hiện                                                                     |
+    | selection_invalid                             | cùng câu, cùng chỗ như khi kiểm lựa chọn (175 AC-18)                                |
+    | ai_unavailable                                | như AC-14                                                                           |
+    | slack_check_failed, kết nối không dùng được   | nêu tên workspace, link "Kết nối Slack"                                              |
+    | slack_check_failed, Slack tạm lỗi             | nêu tên workspace, thử lại sau (nêu số giây nếu có)                                 |
+    | memo_running, memo của tôi ở tab khác         | khung memo hiện memo đang chạy                                                      |
+    | memo_running, memo của người khác             | người khác đang tạo memo, mỗi lúc một memo, không có hàng đợi; không nêu tên ai     |
+    | invalid_call_names                            | câu của AC-15 ở ô cách gọi                                                          |
+    | mất mạng, 500, mã lạ                          | đọc lại memo mới nhất trước: đang chạy thì hiện nó, không báo lỗi; không thì câu lỗi chung |
+
+Scenario: AC-19 Tiến độ
+  Given memo đang chạy
+  Then khung memo nói đúng một bước: đang đọc channel nào (tên, thứ mấy trên tổng số), đang tóm bao nhiêu phần trên tổng số, hoặc đang gộp
+  And tổng số phần tăng dần lúc đầu nên không hiện phần trăm; không hứa thời gian còn lại
+  And đang chờ slack hay gateway: nói bên nào bảo chờ và app tự chạy tiếp, không cần làm gì
+  And tiến độ đổi mà không phải tải lại trang; "Tạo memo" không bấm được, có câu nói vì sao
+
+Scenario: AC-20 Rời đi rồi quay lại
+  Given memo đang chạy
+  When sang trang khác, tải lại trang, hoặc đóng tab rồi mở lại
+  Then khung memo hiện đúng bước đang chạy, hoặc kết quả nếu đã xong; không request tạo memo nào được gửi thêm
+  And mất rồi có lại luồng đẩy: trạng thái được đọc lại
+
+Scenario: AC-21 Huỷ
+  When bấm "Huỷ memo"
+  Then hỏi lại, nói: bỏ phần đã làm, token AI đã dùng không lấy lại được; không huỷ thì memo chạy tiếp
+  When xác nhận huỷ
+  Then khung memo báo đã huỷ, không gọi AI thêm, "Tạo memo" bấm được ngay
+  And memo đã xong trước khi kịp huỷ: hiện kết quả, không báo lỗi; huỷ lỗi: câu lỗi, memo vẫn hiện đang chạy
+
+Scenario Outline: AC-22 Kết thúc
+  Given memo kết thúc ở <kết quả>
+  Then khung memo hiện <phải nói>; không trạng thái nào khác "done" được trình bày như memo đủ
+  Examples:
+    | kết quả                                    | phải nói                                                                                |
+    | done                                       | đã xong, memo đã được lưu                                                               |
+    | done, chưa gọi AI lần nào                  | không có tin nào trong khoảng ngày, chưa gửi gì tới AI                                  |
+    | partial                                    | có memo nhưng thiếu; lý do chung nếu có; từng channel không đọc được kèm câu riêng      |
+    | partial, không lý do, mọi channel đọc được | vài phần tin AI chưa tóm được                                                           |
+    | failed                                     | không tạo được, câu riêng theo lý do; không đọc được channel nào thì nêu từng channel   |
+    | cancelled                                  | bạn đã huỷ, không có nội dung                                                           |
+    | cancelled, workspace_removed               | dừng vì admin gỡ workspace; không nói bạn đã huỷ                                        |
+    | interrupted                                | bị dừng giữa chừng, thường vì Bridge Tools tắt hoặc khởi động lại; chưa có memo; app không tự chạy lại |
+
+Scenario: AC-23 Đã dùng AI bao nhiêu
+  Given memo đã kết thúc và có số đo gọi AI
+  Then hiện số lần gọi và số token vào, ra; số nào gateway không báo thì nói không có số, không hiện 0
+  And interrupted hoặc failed vì internal: nói có thể đã tốn token mà app không ghi được, không nói là 0
+
+Scenario: AC-24 Chạy lại
+  Given memo partial, failed, cancelled hoặc interrupted
+  When bấm "Chạy lại"
+  Then hộp của AC-16 mở với channel, ngày và cách gọi của memo cũ, nói thêm: đọc và gửi lại từ đầu, tốn AI lần nữa; lựa chọn đang có khác thì sẽ bị thay
+  When xác nhận
+  Then lựa chọn được thay bằng của memo cũ rồi tạo memo mới như AC-17; bị từ chối thì theo AC-18 nên sửa được ngay tại khung lựa chọn
+  And memo có channel thuộc workspace đã gỡ: hộp nói bỏ channel nào ra; không còn channel nào thì không có nút, nói cần chọn lại
+  And memo done không có nút này
+  And app khởi động lại, mở trang hay nối lại luồng đẩy: không bao giờ tự gửi request tạo memo
+```
+
 | AC | Khoá bằng | File |
 |---|---|---|
 | AC-1, AC-2, AC-4, AC-11 | unit | `…/application/memo-runs.test.ts`, `apps/app/src/server/catchup-memos-api.test.ts` |
@@ -82,6 +203,11 @@ Scenario: AC-12 App tắt giữa chừng
 | AC-8 | unit | `…/application/memo-ai-calls.test.ts`, `…/infrastructure/sqlite-memo-repository.test.ts`, `packages/ai-core/…/anthropic-api-provider.test.ts` |
 | AC-9, AC-10 | unit | `…/domain/memo-run.test.ts`, `…/application/memo-runs.test.ts`, `…/infrastructure/sqlite-memo-repository.test.ts` |
 | AC-12 | unit | `…/application/memo-runs.test.ts`, `apps/app/src/lifecycle.test.ts` |
+| AC-13, AC-15, AC-16, AC-17, AC-20, AC-21, AC-24 | e2e; unit web: chuẩn hoá cách gọi, dựng lựa chọn từ memo cũ | `e2e/specs/176-slack-create-memo.spec.ts`; `memo-run-logic.test.ts` của feature |
+| AC-14 | e2e: `key_not_set`, `base_url_not_set`, `gateway_not_confirmed`, `gateway_changed`, sửa xong quay lại; unit web: các lý do còn lại, người không phải admin; unit server: `latest` trả đúng lý do, không gọi AI | như trên; `…/application/memo-runs.test.ts`, `apps/app/src/server/catchup-memos-api.test.ts` |
+| AC-18 | e2e: `channel_not_member`, `slack_check_failed` cả hai loại, `memo_running` của người khác, mất mạng; unit web: mọi mã | như trên |
+| AC-19 | e2e: đọc, tóm, chờ slack, chờ gateway; unit web: mọi bước, gồm gộp | như trên; `apps/app/web/src/shared/api/change-feed/topics.test.ts` |
+| AC-22, AC-23 | e2e: đủ, không có tin, thiếu channel, `failed` vì key, đã huỷ, workspace bị gỡ, gián đoạn; unit web: mọi `reason`, mọi `read`, số token `null` | như trên |
 
 `…` = `apps/app/src/tools/slack-catchup/contexts/catchup`.
 
@@ -90,7 +216,7 @@ Tool `slack-catchup`, `Cache-Control: no-store`.
 
 | Route | Mức | Thân | Trả |
 |---|---|---|---|
-| `GET /api/slack-catchup/memos/latest` | `read` | – | 200 `{ memo: MemoView \| null, busy: boolean }`: memo mới nhất của người gọi; `busy` = đang chạy memo của người khác |
+| `GET /api/slack-catchup/memos/latest` | `read` | – | 200 `{ memo: MemoView \| null, busy: boolean, aiUnavailable: AiUnavailableReason \| null }`: memo mới nhất của người gọi; `busy` = đang chạy memo của người khác; `aiUnavailable` (**176f thêm**) = lý do AI của người gọi chưa dùng được, cùng tập mã với `ai_unavailable.reason` |
 | `POST /api/slack-catchup/memos` | `self` | `NewMemoInput`, JSON, tối đa 2 KiB | 202 `{ memo: MemoView }`. Hỏi Slack trước khi trả nên có thể mất tới khoảng 20 giây |
 | `POST /api/slack-catchup/memos/:id/cancel` | `self` | `{}` | 200 `{ memo: MemoView }` |
 
@@ -147,6 +273,70 @@ Cho 178b (đã làm, spec 178): gỡ workspace phải dừng memo đang chạy c
 - `packages/ai-core`: `AiCallFailure.retryAfterSec`, `AiUsage.inputTokens` (chỉ `anthropic-api`). Provider vẫn không tự gọi lại; dịch và worklog không đổi hành vi.
 - ADR mới: ADR-0073 (chạy nền trong process). Bổ sung ADR-0071, ADR-0072.
 
+## Tác động (176f)
+### Backend
+- **`latest` thêm `aiUnavailable`** = `MemoAiSource.unavailableFor(userId)`: chỉ đọc cấu hình, không gọi AI hay Slack, không tốn tiền; không lộ dấu vân hay base URL. Chỉ thêm trường. Ba chỗ `toEqual({ memo, busy })` ở `catchup-memos-api.test.ts` đổi theo.
+- Không route, bảng, event, thuật ngữ hay ADR mới. AC-1 tới AC-12 giữ nguyên.
+
+### Web
+- **Feature mới** `apps/app/web/src/tools/slack-catchup/features/memo-run/`: `api.ts`, hook, copy, `memo-run-logic.ts` (thuần, có test), khung memo, câu báo AI, hộp xác nhận, hộp huỷ. Trang của 175f ghép vào qua `index.ts`.
+- **Dữ liệu:** query `["slack-catchup", "memo-latest"]` **bật** (server chỉ đọc bộ nhớ và DB), tải lại khi quay lại cửa sổ. Thêm `"slack-catchup.memo": [["slack-catchup", "memo-latest"]]` vào `topics.ts`, và khoá này vào `REREAD_AFTER_IN_FLIGHT`: tín hiệu dồn dập, mất tín hiệu cuối là kẹt ở "đang chạy". Dự phòng khi còn `running` hoặc `busy`: `pollIntervalMs`, không tự viết nhịp riêng.
+- **Danh sách channel** vẫn tắt tự tải (175 AC-20): tiến độ memo không làm app hỏi lại Slack.
+- **Store lựa chọn (175f)** thêm cách gọi, và `isPrivate` của từng channel cho hộp xác nhận.
+- **Tạo memo:** `POST` kèm `AbortSignal`, đóng hộp thì cắt. Có kết quả gì cũng tải lại `memo-latest`. Không thử lại tự động.
+- **Kiểm trước ở web** (AC-16) chỉ để khỏi mở hộp vô ích: thiếu channel, ngày, khoảng ngày theo `limits`. Server vẫn là nơi quyết.
+- **`slack_check_failed`** chia hai nhóm: phải xem lại kết nối (`token_rejected`, `scope_*`, `org_wide_token`, `workspace_mismatch`, `enterprise_*`) và tạm lỗi (`slack_unreachable`, `slack_error`, `slack_rate_limited`). Lý do chi tiết đã có ở trang Kết nối Slack, không chép lại.
+- **"Chạy lại" cần danh sách channel đã tải xong**: lúc đang tải hay tải lỗi thì chưa bấm được, vì khung lựa chọn (nơi hiện lỗi) chưa có.
+- **Bỏ** câu tạm `catchup-channels-no-memo` của 175f.
+- `read` của channel là `null` tới khi memo kết thúc: lúc đang chạy chưa nói được channel nào lỗi.
+
+### Ranh giới với 177f
+- **176f kết thúc ở khung memo:** người dùng biết memo đã xong, thiếu hay hỏng, vì sao, và chạy lại được. Riêng 176f đã trả lời "có tạo được memo từ Slack thật không".
+- Memo `done` hoặc `partial` có một câu tạm "chưa đọc được ở bản này, memo đã được lưu", testid riêng `catchup-memo-no-reader`, **không khoá bằng e2e**. 177f thay câu này bằng link "Đọc memo" tới `/slack-catchup/memos/:id`.
+- E2e 176 khoá trạng thái, lý do và nút của mình; **không** khoá "khung chỉ có đúng những nút này". Nhờ vậy 177f thêm link mà không phải khoá lại 176.
+- Danh sách memo cũ, xoá, độ phủ, thread bị bỏ qua, trang và mục nav mới: 177f. Khung memo chỉ biết memo mới nhất. Mục nav mới của 177f sẽ đổi mảng nav ở e2e 173, 174, 175.
+- 178f: khung memo đã nói đúng câu cho `workspace_removed` (AC-22) và đã xử lý `workspaceRemoved` khi chạy lại (AC-24).
+
+### E2E đã khoá phải sửa
+- **Không có.** 176f không thêm mục nav, không đổi chữ hay testid của 173, 174, 175.
+- Điều kiện ở e2e 175 (đang viết): không khoá câu tạm `catchup-channels-no-memo`, thứ tự hay kiểu nút trong khung lựa chọn, và không khẳng định cả trang chỉ có đúng một `alert` hay `status`: trang sẽ có thêm câu báo AI (AC-14) khi e2e 175 chưa đặt key.
+
+### Dựng trạng thái trong e2e
+Có sẵn: domain, workspace, kết nối, base URL, key, xác nhận gateway và gỡ workspace (`{ "confirmed": true }`) qua API thật; `setClock`; `setSlackChannels`, `failSlack` kèm `token` (175f); `dropPushConnections`; tài khoản admin thứ hai; `page.route` cho mất mạng và 500. Khoảng ngày có tin: 24 và 25/11/2026 ở `du-an-a`, `du-an-b`; `noi-bo-a` không có tin (ca "không có tin nào").
+
+**Thiếu, phải thêm trước khi viết e2e** (`tools/slack-catchup/test-harness/routes.ts`, chỉ nhánh fake; ghi vào `docs/architecture/testing-harness.md`):
+
+| Route | Để làm gì |
+|---|---|
+| `POST /__test__/slack-catchup/ai/hold`, `…/ai/release` | Treo mọi lần gọi AI kế tiếp tới khi thả hoặc bị cắt: giữ memo ở bước tóm để thử đóng tab, huỷ, memo của người khác, gỡ workspace |
+| `POST /__test__/slack-catchup/ai/fail` `{ failures: { reason, retryAfterSec? }[] }` | Xếp lỗi cho lần gọi kế tiếp, lý do như `AiCallFailure`: `key_rejected` (failed), `rate_limited` kèm 120 giây (đang chờ gateway) |
+| `GET /__test__/slack-catchup/ai` → `{ calls, callNames: string[] \| null }` | Chưa xác nhận thì `calls = 0`; mở lại trang không gọi thêm; cách gọi tới được AI |
+| `POST /__test__/slack-catchup/slack/fail` thêm `channelId?` | Chỉ `conversations.history`, `conversations.replies` của channel đó nhận lỗi. Không có thì lỗi bị `users.conversations` và `auth.test` của bước kiểm ăn mất. Dùng cho channel lỗi và đang chờ Slack |
+| `POST /__test__/slack-catchup/slack/hold` `{ channelId }`, `…/slack/release` | Treo việc đọc một channel: giữ memo ở "đang đọc channel 2 trên 2" |
+| `POST /__test__/slack-catchup/memos/interrupted` `{ username?, from, to, channels: { workspaceId, channelId }[] }` | Ghi thẳng một hàng `running` không ai chạy, đúng cảnh app tắt đột ngột: đọc ra là `interrupted`. Không phải khởi động lại app fake |
+
+Thân strict, sai thì 400 `invalid_body`. Hai loại hold phải nghe `signal`, nếu không thì huỷ không cắt được.
+
+**`/__test__/reset` phải dừng memo đang chạy**, nếu không test sau nhận `memo_running`: gọi `MemoRuns.stopIn` cho từng workspace **trước** `clearAllTables` (sau đó danh sách workspace đã trống), rồi thả mọi hold, xoá lỗi và bộ đếm AI. Không thêm hàm chỉ dành cho test vào `MemoRuns`.
+
+Hàm ở `e2e/support/harness.ts`: `holdCatchupAi`, `releaseCatchupAi`, `failCatchupAi`, `catchupAi`, `holdSlackChannel`, `releaseSlack`, `seedInterruptedMemo`; `failSlack` thêm `channelId`.
+
+Lưu ý khi viết e2e:
+- Chờ Slack và chờ gateway là chờ thật bằng đồng hồ máy: đặt 120 giây, kiểm câu "đang chờ", rồi huỷ (huỷ cắt được lần chờ). Đừng đợi hết.
+- Kiểm `retryAfterSec` lớn hơn 120 ở unit, không ở e2e.
+- `busy` cần hai tài khoản admin, mỗi người một kết nối Slack và một key dùng được.
+
+### Docs sửa cùng code
+- `docs/product/tools/slack-catchup/README.md`: dòng trạng thái, bảng "Màn hình", "Thư mục code", mục "Tạo memo (176)" (`aiUnavailable`).
+- `apps/app/web/CLAUDE.md` (query `memo-latest`, store thêm cách gọi), `docs/architecture/testing-harness.md`, lộ trình đánh ✅.
+- Spec 175, mục "Chỗ cho 176f": không cần sửa.
+
+## UI (176f)
+Chờ bước design. Chỗ đặt đã chừa ở spec 175, mục "Chỗ cho 176f": "Tạo memo" là nút chính ở đáy khung lựa chọn, nút kiểm thành nút phụ; cách gọi nằm sau phần ngày; khung memo phía trên hai cột. Điều design phải xem thêm:
+- Màn hẹp: khung lựa chọn thu gọn ở đáy có hai nút.
+- Câu kiểm đạt của 175 "chưa đọc tin nào và chưa có memo" khi phía trên đang có khung memo cũ.
+- Khung memo của memo đã xong từ lâu không được lấn át việc chọn channel cho lần mới.
+
 ## Đổi so với quyết định cũ
 User chốt 2026-12-24 ("Mở 176b như đề nghị").
 - **171 D-6 và AC-6, phần `rate_limited`.** Trước: gateway giới hạn tần suất thì dừng channel, không gọi lại. Nay: gateway **có** bảo chờ (tối đa 120 giây) thì chờ và gửi lại một lần. Phần còn nguyên: không bảo chờ, bảo chờ quá lâu, hoặc gửi lại vẫn bị từ chối thì dừng, không gửi thêm. `SummarizeChannel` không đổi luật; phần chờ và gửi lại nằm ở `MemoAiCalls`.
@@ -165,7 +355,22 @@ User chốt 2026-12-24 ("Mở 176b như đề nghị").
 - **D-8 Slack không nói rõ channel có chung với bên ngoài hay không thì chặn**, lý do riêng `channel_sharing_unknown`. [Siết 2026-12-24] Chỉ `is_ext_shared = false` mới cho qua; thiếu cờ này thì không suy ra từ `is_shared` hay `is_org_shared`. Đánh đổi: Slack bỏ cờ thì tool dừng thay vì gửi nhầm. `slack-check` in `extUnknown` để biết trước workspace nào rơi vào ca này.
 - **D-9 `slack-memo-trial` dùng cùng cách gọi AI** và in dòng `AI_STATS`, để thử gọi song song với gateway thật trước khi có màn hình.
 
+176f:
+- **D-10 Không trang mới, không mục nav mới.** Tạo và theo dõi ở cùng trang chọn channel. 177f mới có trang memo.
+- **D-11 176f dừng ở "biết kết quả", 177f mới "đọc được".** Không làm bản đọc tạm: phải bỏ đi, và hiện chữ AI mà thiếu link gốc với độ phủ thì trái cách kiểm của vision. Hai mục cùng một PR nên người dùng không gặp bản chỉ có 176f.
+- **D-12 Báo thiếu AI ngay khi mở trang** bằng `aiUnavailable` ở `latest`, thay vì đợi `POST`: dùng thử 173 thấy không ai nhắc chuyện key. Phương án loại: web tự ghép từ API Key AI và API cấu hình, vì người không phải admin không đọc được API cấu hình.
+- **D-13 Hộp xác nhận ở mọi lần tạo**, không có "đừng hỏi lại": mỗi kỳ nghỉ một lần, và đây là lúc nội dung channel riêng tư rời khỏi Slack. Hộp cũng chặn đổi lựa chọn giữa lúc đang gửi.
+- **D-14 Không tự chạy lại trong mọi trường hợp**, kể cả gián đoạn hay lỗi tạm: mỗi lần chạy là tốn token. Lần gửi lại duy nhất là của từng request khi gateway bảo chờ (176b).
+- **D-15 "Chạy lại" đổ memo cũ vào khung lựa chọn rồi tạo**, không gửi ngầm: bị từ chối vì một channel thì bỏ channel đó và tạo tiếp được. Đánh đổi: mất lựa chọn đang có, nên hộp nói trước.
+- **D-16 Memo `partial` chạy lại là làm lại cả memo**: API không có chạy riêng phần thiếu. Memo cũ vẫn giữ.
+- **D-17 Huỷ phải hỏi lại**: bấm nhầm là mất phần đã tốn tiền.
+- **D-18 `busy` chỉ báo, không khoá nút**: người khác xong thì không có tín hiệu cho mình, khoá theo số cũ sẽ kẹt nút. Memo của chính mình thì khoá, vì có tín hiệu.
+- **D-19 Channel lỗi chỉ báo khi memo kết thúc.** Muốn báo ngay thì phải đổi API tiến độ; memo vẫn ra với các channel còn lại nên chưa cần.
+- **D-20 Hiện số token, không quy ra tiền**: app không biết giá của gateway.
+- **D-21 Không báo ngoài trang khi memo xong** (toast Windows, huy hiệu nav): toast hiện trên máy chạy app, sai người khi dùng qua LAN. Xem lại sau cổng dùng thật.
+
 advisor: bỏ qua lượt agent riêng (phiên này không mở subagent). Quyết định khó đảo ngược nhất là dạng bảng memo; chưa có memo thật nào trước 176f.
+advisor (176f): bỏ qua, chỉ thêm giao diện và một trường đọc, đảo lại được; không gửi dữ liệu tới nơi mới.
 
 ## Chưa kiểm được
 Phiên này không gọi được gateway thật, chỉ gateway giả và Slack giả:
@@ -179,10 +384,13 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 - Màn hình (176f); đọc, liệt kê, xoá memo, link tin gốc (177); gỡ workspace (178).
 - Streaming, batches, prompt caching: giữ quyết định ở spec 173.
 - Cho phép channel chung với tổ chức khác: cần user quyết lại.
+- (176f) Đọc memo, danh sách và xoá memo (177f); hàng đợi; ước lượng thời gian hay chi phí trước khi chạy; báo khi memo xong ở ngoài trang; mở tool cho member (M4).
 
 ## Câu hỏi mở
 - [ ] Channel chung với tổ chức khác: chặn hẳn hay sau này cho phép kèm điều kiện.
 - [ ] Ba điểm ở "Chưa kiểm được".
+- [ ] (176f, không chặn) Memo xong có cần báo ở ngoài trang không, và bằng cách nào khi người dùng vào qua LAN (D-21). Hỏi user ở cổng dùng thật.
+- [ ] (176f, không chặn) Có cần trần số token hay số lần tạo memo khi nhiều người dùng chung key của app không. Hiện chỉ admin dùng; quyết trước khi cấp cho member (M4).
 
 ## Kế hoạch implement
 1. `packages/ai-core`: số giây chờ, số token vào.
@@ -192,6 +400,15 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 5. HTTP, composition root, vòng đời app, dữ liệu giả (+ test route, phân quyền, kiến trúc).
 6. `slack-memo-trial` dùng `MemoAiCalls`.
 7. Docs, ADR-0073.
+
+**176f:** làm sau khi 175f xong. Các phần harness ở "Dựng trạng thái trong e2e" (gồm `/reset` dừng memo) làm trước, cùng bước viết e2e (GATE 3), kèm unit của `routes.test.ts` và `fake-slack-gateway.test.ts`.
+1. Application, HTTP: `latest` trả `aiUnavailable` (AC-14) + unit đổi trước.
+2. `api.ts`, `memo-run-logic.ts`: đọc response, mã → câu và lối đi, trạng thái → phần hiện, cách gọi, memo cũ → lựa chọn (+ test).
+3. Chủ đề đẩy, query `memo-latest`; khung memo chỉ đọc: tiến độ, kết quả, số token (AC-13, AC-19, AC-20, AC-22, AC-23) + unit `topics.test.ts`.
+4. Câu báo AI (AC-14); ô cách gọi, store (AC-15).
+5. Nút "Tạo memo", hộp xác nhận, gửi, các lý do từ chối (AC-16 tới AC-18); bỏ câu tạm của 175f.
+6. Huỷ, chạy lại (AC-21, AC-24).
+7. Docs theo mục "Docs sửa cùng code"; Có gì mới (`audience: "admin"`), gộp với 177f nếu cùng đợt.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -204,3 +421,5 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 | 6 Review | 2026-12-24 | Orchestrator tự đọc lại diff, không có agent review riêng. Test bắt được một lỗi: request đang xếp hàng lọt ra khi gateway vừa bảo chờ; đã sửa |
 | 6b Có gì mới | 2026-12-24 | Để 176f soạn: người dùng chưa thấy gì, story 176 chưa ✅ |
 | Bổ sung | 2026-12-24 | Rà lại phần backend, user đồng ý sửa ngay: AC-3 và D-8 siết lại, thêm `channel_sharing_unknown`. Lưu thêm chỗ của thread không có ý nào (spec 177 AC-7) |
+| 176f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-13 tới AC-24, D-10 tới D-21. API thêm một trường `aiUnavailable` ở `latest`; AC 176b không đổi. Không e2e đã khoá nào phải sửa. Harness thiếu: điều khiển AI giả, treo và làm lỗi Slack theo channel, gieo memo gián đoạn, `/reset` dừng memo. Không có câu hỏi chặn |
+| 176f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-13 tới AC-24, D-10 tới D-21 theo quyền user cấp. Kế: design |
