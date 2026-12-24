@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn bấm \"Xong việc gốc\" khi xong hết việc con để sticky con tự ẩn; bỏ tick việc gốc hoặc bấm \"Hiện lại\" thì nó hiện lại."
+    }
+  ]
+}
