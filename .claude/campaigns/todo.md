@@ -26,7 +26,7 @@
 | 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | ✅ (user merge 2026-12-23) | 487dee5 |
 | 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
-| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ | |
+| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ (cần user: merge PR #48, dùng thật vài ngày) | |
 | 3f | 160 dây nối | /feature | chờ (bỏ nếu bản thử cho thấy rối) | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -53,7 +53,7 @@ Không hẹn, chờ user gọi.
 - 157: hai luật "chưa tick được" và "tầng trên mở lại" chuyển từ 158 sang 157. Khoá 49 e2e; sửa rồi khoá lại hai chỗ: AC-3 thêm sticky đệm (lỗi kỹ thuật), AC-5 thứ tự việc đã xong (user đồng ý 2026-12-24).
 - 157: migration **0046**; `git fetch` rồi kiểm lại số ngay trước merge.
 - 158 làm ngay sau 157 (bảng phình khi sticky con đã xong còn nằm lại); đọc mục "158, đọc trước khi viết spec" trong spec 157.
-- 157 và 158 phát hành cùng một PR (user chốt 2026-12-24).
+- 157 và 158 phát hành cùng một PR: **#48** (user nhờ tạo 2026-12-24, để dùng thật trước khi làm 159). Trước merge: kiểm số migration 0046, chạy `/whats-new gom` (chờ user chọn phát hành hay bỏ qua). Dùng thật mà không chia tầng việc nào thì xem lại 159, 160.
 - 158: xem lại sticky đã ẩn phải bỏ tick việc gốc, từng tầng một; dùng thử thấy vướng nhất. Chờ user chọn: để tới K2 (orchestrator khuyên) hay thêm story "xem mà không bỏ tick".
 - 158, từ dùng thử, chờ user chọn có làm không: xoá việc gốc có việc con đã xong thì khay nói thêm; ⋯ tự đóng khi bấm ra ngoài (có từ 146).
 - 158: khoá 60 e2e và 8 chỗ sửa của 157 (user duyệt 2026-12-24); không sửa e2e nào sau khi khoá.
