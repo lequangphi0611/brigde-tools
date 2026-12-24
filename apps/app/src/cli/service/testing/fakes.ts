@@ -129,7 +129,11 @@ export class FakeInstallFiles implements InstallFiles {
   readonly dirs = new Set<string>();
   readonly mtimes = new Map<string, number>();
   private failing: string[] = [];
-  constructor(private readonly log: OpLog = []) {}
+  /** `pathApi`: mặc định Windows; test macOS truyền `path.posix`. */
+  constructor(
+    private readonly log: OpLog = [],
+    private readonly p: path.PlatformPath = w,
+  ) {}
 
   /** Đặt mtime (ISO) cho file/thư mục dựng sẵn. */
   setMtime(file: string, iso: string): void {
@@ -145,7 +149,7 @@ export class FakeInstallFiles implements InstallFiles {
   /** Dựng sẵn cây nguồn: file (đường dẫn tuyệt đối) và các thư mục cha. */
   seed(file: string, content = ""): void {
     this.files.set(file, content);
-    for (let d = w.dirname(file); d !== w.dirname(d); d = w.dirname(d)) this.dirs.add(d);
+    for (let d = this.p.dirname(file); d !== this.p.dirname(d); d = this.p.dirname(d)) this.dirs.add(d);
   }
   ensureDir(dir: string): void {
     this.guard("mkdir", dir);
@@ -155,10 +159,10 @@ export class FakeInstallFiles implements InstallFiles {
     this.guard("copy", to);
     this.dirs.add(to);
     for (const [file, content] of [...this.files]) {
-      const rel = w.relative(from, file);
-      if (rel === "" || rel.startsWith("..") || w.isAbsolute(rel)) continue;
-      if (!parentsPass(rel, filter)) continue;
-      this.files.set(w.join(to, rel), content);
+      const rel = this.p.relative(from, file);
+      if (rel === "" || rel.startsWith("..") || this.p.isAbsolute(rel)) continue;
+      if (!parentsPass(rel, filter, this.p.sep)) continue;
+      this.files.set(this.p.join(to, rel), content);
     }
   }
   writeText(file: string, content: string): void {
@@ -178,8 +182,8 @@ export class FakeInstallFiles implements InstallFiles {
   }
   listDir(dir: string): readonly string[] {
     const out = new Set<string>();
-    for (const f of this.files.keys()) if (w.dirname(f) === dir) out.add(w.basename(f));
-    for (const d of this.dirs) if (w.dirname(d) === dir) out.add(w.basename(d));
+    for (const f of this.files.keys()) if (this.p.dirname(f) === dir) out.add(this.p.basename(f));
+    for (const d of this.dirs) if (this.p.dirname(d) === dir) out.add(this.p.basename(d));
     return [...out];
   }
   stat(p: string): FileStat | null {
@@ -198,14 +202,14 @@ export class FakeInstallFiles implements InstallFiles {
   }
   removeTree(dir: string): void {
     this.guard("remove", dir);
-    for (const f of [...this.files.keys()]) if (f === dir || f.startsWith(dir + "\\")) this.files.delete(f);
-    for (const d of [...this.dirs]) if (d === dir || d.startsWith(dir + "\\")) this.dirs.delete(d);
+    for (const f of [...this.files.keys()]) if (f === dir || f.startsWith(dir + this.p.sep)) this.files.delete(f);
+    for (const d of [...this.dirs]) if (d === dir || d.startsWith(dir + this.p.sep)) this.dirs.delete(d);
   }
 }
 
-function parentsPass(rel: string, filter: CopyFilter): boolean {
-  const parts = rel.split("\\");
-  for (let i = 1; i <= parts.length; i++) if (!filter(parts.slice(0, i).join("\\"))) return false;
+function parentsPass(rel: string, filter: CopyFilter, sep: string): boolean {
+  const parts = rel.split(sep);
+  for (let i = 1; i <= parts.length; i++) if (!filter(parts.slice(0, i).join(sep))) return false;
   return true;
 }
 
