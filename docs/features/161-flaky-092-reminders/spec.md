@@ -1,6 +1,6 @@
 # 161 — E2e 092 "nhắc giờ Worklog" đỏ ngẫu nhiên ở AC-5, AC-9, AC-12 (bugfix test)
 
-- Trạng thái: approved (chờ user xem bản sửa trước khi khoá lại 092)
+- Trạng thái: approved
 - Tool: worklog-assistant (chỉ test)
 - Context: không (không sửa code ứng dụng)
 - Cần UI: không
@@ -15,7 +15,7 @@
 - **AC-12:** cùng cách đọc. Sau khi lưu giờ nhắc, trang huỷ lần tải đang chạy để tải lại; `response.text()` ném "No data found for resource".
 
 ## Cách sửa
-Bản vá: `092-fix.patch` cùng thư mục (xoá khi đã áp và khoá). Câu chữ và điều kiện kiểm giữ nguyên.
+Câu chữ và điều kiện kiểm giữ nguyên.
 - **AC-9:** chờ lần tải lại do mất luồng xong rồi mới tua đồng hồ.
 - **AC-5, AC-12:** đọc thân ở phía Node qua `route` rồi mới giao cho trang, như 089 (story 143). Response không đọc được thì test đỏ, không bỏ qua.
 
@@ -50,4 +50,4 @@ Không.
 | 0 Chẩn đoán | 2026-12-24 | Tái hiện ở bản gốc, mỗi test đỏ 3/3: AC-9 khi `/reminder` chậm 400 ms; AC-5 khi thân chậm 300 ms và trang tải lại sau tín hiệu 300 ms; AC-12 khi thân chậm 300 ms, PUT chậm 350 ms. Chỉ tăng tải CPU thì AC-5, AC-12 không đỏ (24/24 xanh) |
 | 1 Spec | 2026-12-24 | GATE A: orchestrator tự duyệt theo quyền uỷ chiến dịch todo. Không cần `/advise` |
 | 2 Bản sửa nháp | 2026-12-24 | Cùng điều kiện chậm: mỗi test 3/3 xanh. Tốc độ thường: cả file 18/18 xanh. Bỏ bước tua đồng hồ thì AC-9 đỏ; chèn token vào response thì AC-12 đỏ |
-| GATE B | 2026-12-24 | **Chờ user** xem `092-fix.patch` và cho phép sửa, khoá lại 092. Sau đó: `git apply`, xoá bản vá, `pnpm e2e:lock`, `pnpm verify`, bước 4b |
+| GATE B | 2026-12-24 | User xem bản sửa và đồng ý áp vào 092 rồi khoá lại. Lock chỉ đổi một dòng (092) |
