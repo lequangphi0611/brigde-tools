@@ -1,0 +1,155 @@
+import { LAUNCH_AGENT_LABEL, launchAgentPlist, launchAgentPlistPath, type LaunchAgentDefinition } from "../domain/launch-agent.ts";
+import type { TaskDefinition } from "../domain/task-definition.ts";
+import type { InstallFiles } from "../install-files.port.ts";
+import type { Sleeper } from "../sleeper.port.ts";
+import { TaskSchedulerError, type TaskInfo, type TaskScheduler, type TaskState } from "../task-scheduler.port.ts";
+import { isLabelDisabled, parseLaunchctlPrint, type LaunchctlJob } from "./launchctl-output.ts";
+import { runProcess, type ProcessOutcome, type RunProcess } from "./run-process.ts";
+
+export interface LaunchdOptions {
+  /** uid của user đang chạy: miền `gui/<uid>`. */
+  readonly uid: number;
+  readonly home: string;
+  /** Ghi, kiểm, xoá file plist. */
+  readonly files: InstallFiles;
+  readonly sleeper: Sleeper;
+  /** Mặc định `/bin/launchctl`. */
+  readonly executable?: string;
+  /** Test: đường dẫn fake-launchctl.mjs khi `executable` là node. */
+  readonly prefixArgs?: readonly string[];
+  readonly timeoutMs?: number;
+  readonly run?: RunProcess;
+}
+
+const PLIST_MODE = 0o644;
+const UNLOAD_WAIT_MS = 5_000;
+const UNLOAD_POLL_MS = 200;
+
+/**
+ * LaunchAgent qua `launchctl` (179, ADR-0075), không shell. Chỉ quản một job `local.bridge-tools`,
+ * nên tham số `name` của port không dùng tới. Không đưa stderr ra ngoài mã lỗi.
+ */
+export class LaunchdTaskScheduler implements TaskScheduler {
+  private readonly domain: string;
+  private readonly service: string;
+  private readonly plist: string;
+
+  constructor(private readonly options: LaunchdOptions) {
+    this.domain = `gui/${options.uid}`;
+    this.service = `${this.domain}/${LAUNCH_AGENT_LABEL}`;
+    this.plist = launchAgentPlistPath(options.home);
+  }
+
+  private async launchctl(...args: string[]): Promise<ProcessOutcome> {
+    const run = this.options.run ?? runProcess;
+    const outcome = await run(this.options.executable ?? "/bin/launchctl", [...(this.options.prefixArgs ?? []), ...args], { timeoutMs: this.options.timeoutMs ?? 30_000 });
+    if (outcome.failure) throw new TaskSchedulerError(outcome.failure === "timeout" ? "launchctl_timeout" : "launchctl_not_found");
+    return outcome;
+  }
+
+  /** Job đang nạp trong phiên đồ hoạ, hoặc null. */
+  private async job(): Promise<LaunchctlJob | null> {
+    const outcome = await this.launchctl("print", this.service);
+    return outcome.code === 0 ? parseLaunchctlPrint(outcome.stdout) : null;
+  }
+
+  private async running(): Promise<boolean> {
+    return ((await this.job())?.pid ?? null) !== null;
+  }
+
+  private async hasGuiSession(): Promise<boolean> {
+    return (await this.launchctl("print", this.domain)).code === 0;
+  }
+
+  private failure(command: string, outcome: ProcessOutcome): TaskSchedulerError {
+    return new TaskSchedulerError(`${command}_${outcome.code ?? "none"}`);
+  }
+
+  async preflight(): Promise<string | null> {
+    try {
+      return (await this.hasGuiSession()) ? null : "no_gui_session";
+    } catch (e) {
+      if (e instanceof TaskSchedulerError) return e.code;
+      throw e;
+    }
+  }
+
+  async query(_name: string): Promise<TaskInfo> {
+    const job = await this.job();
+    const state = await this.state(job);
+    return { state, lastRunAt: null, lastResult: job?.lastExitCode ?? null, ...(state === "missing" ? {} : { lastRunUnknown: true }) };
+  }
+
+  private async state(job: LaunchctlJob | null): Promise<TaskState> {
+    if (job && job.pid !== null) return "running";
+    if (!job && !this.options.files.exists(this.plist)) return "missing";
+    const disabled = await this.launchctl("print-disabled", this.domain);
+    return disabled.code === 0 && isLabelDisabled(disabled.stdout, LAUNCH_AGENT_LABEL) ? "disabled" : "ready";
+  }
+
+  private async bootstrap(): Promise<ProcessOutcome> {
+    return this.launchctl("bootstrap", this.domain, this.plist);
+  }
+
+  /** `bootout` có thể trả về trước khi job gỡ xong: chờ tối đa 5 giây. Trả false khi vẫn còn nạp. */
+  private async bootout(): Promise<{ unloaded: boolean; outcome: ProcessOutcome }> {
+    const outcome = await this.launchctl("bootout", this.service);
+    for (let waited = 0; ; waited += UNLOAD_POLL_MS) {
+      if ((await this.job()) === null) return { unloaded: true, outcome };
+      if (waited >= UNLOAD_WAIT_MS) return { unloaded: false, outcome };
+      await this.options.sleeper.sleep(UNLOAD_POLL_MS);
+    }
+  }
+
+  async register(definition: TaskDefinition | LaunchAgentDefinition): Promise<void> {
+    if (!("kind" in definition)) throw new TaskSchedulerError("bad_definition");
+    try {
+      this.options.files.writeText(this.plist, launchAgentPlist(definition), PLIST_MODE);
+    } catch {
+      throw new TaskSchedulerError("plist_write");
+    }
+    if ((await this.job()) !== null) {
+      const { unloaded, outcome } = await this.bootout();
+      if (!unloaded) throw this.failure("bootout", outcome);
+    }
+    // Cài lại là yêu cầu chạy rõ ràng của user; chỉ ở đây mới bật lại. Lỗi (nếu có) sẽ lộ ở bootstrap.
+    await this.launchctl("enable", this.service);
+    const outcome = await this.bootstrap();
+    if (outcome.code !== 0 && !(await this.running())) {
+      throw (await this.hasGuiSession()) ? this.failure("bootstrap", outcome) : new TaskSchedulerError("no_gui_session");
+    }
+  }
+
+  async run(_name: string): Promise<void> {
+    let job = await this.job();
+    if (job && job.pid !== null) return;
+    if (!job) {
+      const outcome = await this.bootstrap();
+      job = await this.job();
+      // RunAtLoad có thể đã chạy app; nạp được (dù báo lỗi) thì đi tiếp.
+      if (job === null) {
+        throw (await this.hasGuiSession()) ? this.failure("bootstrap", outcome) : new TaskSchedulerError("no_gui_session");
+      }
+      if (job.pid !== null) return;
+    }
+    const outcome = await this.launchctl("kickstart", this.service);
+    if (outcome.code !== 0 && !(await this.running())) throw this.failure("kickstart", outcome);
+  }
+
+  async end(_name: string): Promise<void> {
+    const outcome = await this.launchctl("kill", "SIGKILL", this.service);
+    if (outcome.code !== 0 && (await this.running())) throw this.failure("kill", outcome);
+  }
+
+  async unregister(_name: string): Promise<void> {
+    if ((await this.job()) !== null) {
+      const { unloaded, outcome } = await this.bootout();
+      if (!unloaded) throw this.failure("bootout", outcome);
+    }
+    try {
+      this.options.files.removeFile(this.plist);
+    } catch {
+      throw new TaskSchedulerError("plist_write");
+    }
+  }
+}
