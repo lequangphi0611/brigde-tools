@@ -1,10 +1,11 @@
-import { patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type WriteResult } from "./api.ts";
+import { patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type StickySpot, type WriteResult } from "./api.ts";
 import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
+import type { LayoutOutcome } from "./spot-sender.ts";
 import type { TickTarget } from "./tick-sender.ts";
 import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
 
@@ -437,10 +438,59 @@ export function moveSticky(stickyId: number, name: string, spot: Spot, announcem
  * Đổi kiểu bảng (159). Kiểu mới hiện ngay; lỗi thì về như cũ. `failed`: câu báo khi lỗi (bảng đổi ở nơi khác thì dùng câu chung); `done`: câu báo
  * khi server đã lưu.
  */
-export async function switchLayout(command: LayoutCommand, { failed, done }: { readonly failed: string; readonly done?: string }): Promise<void> {
+export async function switchLayout(command: LayoutCommand, { failed, done }: { readonly failed: string; readonly done?: string }): Promise<LayoutOutcome> {
   dockStore.clearError();
   const outcome = await spotQueue.setLayout(command);
   if (outcome === "ok") {
     if (done !== undefined) dockStore.inform(done);
   } else if (outcome !== "dropped") dockStore.report(outcome === "changed" ? todoCopy.placeChanged : failed);
+  return outcome;
+}
+
+/** Lần kéo từ lưới (159). `saved`: cách xếp nó thay; có thì sau khi server lưu khay cho lấy lại. */
+export async function arrangeFromGrid(spots: readonly StickySpot[], saved: readonly StickySpot[], failed: string): Promise<void> {
+  dockStore.clearErrors();
+  dockStore.dropReplaced();
+  const token = dockStore.layoutToken();
+  if ((await switchLayout({ layout: "free", spots }, { failed })) === "ok" && saved.length > 0) dockStore.replaced(todoCopy.layoutReplaced, saved, token);
+}
+
+/** Đời phiên của lượt lấy lại đang gửi: bấm lần nữa thì bỏ qua. */
+let restoring: number | null = null;
+
+/**
+ * "Lấy lại cách xếp cũ": về lưới rồi sang tự do với chỗ đã giữ, hai lệnh vào hàng cùng lúc nên lệnh sau chỉ chạy khi lệnh trước xong, và bảng
+ * không nháy về lưới ở giữa.
+ */
+export async function restoreLayout(): Promise<void> {
+  const notice = dockStore.snapshot().notice;
+  const epoch = dockStore.epoch();
+  if (notice?.kind !== "replaced" || restoring === epoch) return;
+  restoring = epoch;
+  const token = dockStore.layoutToken();
+  const { spots } = notice;
+  dockStore.clearError();
+  let gridDone = notice.gridDone;
+  /** Người dùng chưa đổi kiểu bảng trong lúc chờ thì câu thành lỗi, nút còn đó. */
+  const failed = (): void => {
+    if (token === dockStore.layoutToken()) dockStore.replacedFailed(todoCopy.restoreFailed, spots, gridDone);
+  };
+  try {
+    const grid = gridDone ? null : spotQueue.setLayout({ layout: "grid" });
+    const free = spotQueue.setLayout({ layout: "free", spots });
+    if (grid !== null) {
+      const outcome = await grid;
+      if (outcome === "dropped") return;
+      if (outcome !== "ok") return failed();
+      gridDone = true;
+    }
+    const outcome = await free;
+    if (outcome === "dropped") return;
+    if (outcome === "failed") return failed();
+    if (outcome === "changed") return dockStore.report(todoCopy.placeChanged);
+    if (token === dockStore.layoutToken()) dockStore.dropReplaced();
+    announce(todoCopy.layoutRestored);
+  } finally {
+    if (restoring === epoch) restoring = null;
+  }
 }

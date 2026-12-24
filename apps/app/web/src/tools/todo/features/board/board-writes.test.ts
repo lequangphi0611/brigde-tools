@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
-import { chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete } from "./board-writes.ts";
+import { arrangeFromGrid, restoreLayout, chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, spot: null, doneCount: 0, tasks });
@@ -938,5 +938,82 @@ describe("lần tick lỗi nhớ nơi phát lệnh (158 AC-9)", () => {
     calls[1]!.answer(500, { error: "internal" });
     await settle();
     expect(tickQueue.snapshot().errors.get(1)).toMatchObject({ done: false, origin: "toggle" });
+  });
+});
+
+describe("lấy lại cách xếp cũ (159 AC-12)", () => {
+  const old = [{ stickyId: 1, x: 500, y: 0 }];
+  const layouts = (calls: Call[]) => calls.filter((c) => c.url === "/api/todo/layout").map((c) => c.body);
+  const answerLayout = async (calls: Call[], status: number, error = "internal") => {
+    calls.filter((c) => c.url === "/api/todo/layout").at(-1)!.answer(status, status === 200 ? { ok: true } : { error });
+    await settle();
+  };
+  const notice = () => dockStore.snapshot().notice;
+  async function arranged() {
+    const world = setup(sticky(1, "s"));
+    const done = arrangeFromGrid([{ stickyId: 1, x: 10, y: 20 }], old, "lỗi kéo");
+    await answerLayout(world.calls, 200);
+    await done;
+    world.calls.length = 0;
+    return world;
+  }
+
+  it("server đã lưu lần kéo từ lưới và có chỗ cũ mới hiện câu", async () => {
+    await arranged();
+    expect(notice()).toMatchObject({ kind: "replaced", spots: old });
+  });
+
+  it("chưa từng xếp thì không có câu", async () => {
+    const { calls } = setup(sticky(1, "s"));
+    const done = arrangeFromGrid([{ stickyId: 1, x: 10, y: 20 }], [], "lỗi kéo");
+    await answerLayout(calls, 200);
+    await done;
+    expect(notice()).toBeNull();
+  });
+
+  it("về lưới rồi mới sang tự do với chỗ cũ; xong thì mất câu và đọc cho trình đọc màn hình", async () => {
+    const { calls } = await arranged();
+    const done = restoreLayout();
+    void restoreLayout();
+    expect(layouts(calls)).toEqual([{ layout: "grid" }]);
+    await answerLayout(calls, 200);
+    expect(layouts(calls)).toEqual([{ layout: "grid" }, { layout: "free", spots: old }]);
+    await answerLayout(calls, 200);
+    await done;
+    expect(notice()).toBeNull();
+    expect(arrangeStore.get().announcement).toBe("Đã lấy lại cách xếp cũ.");
+  });
+
+  it("lệnh về lưới lỗi: không gửi lệnh thứ hai, câu thành lỗi, bấm lại gửi cả hai", async () => {
+    const { calls } = await arranged();
+    const done = restoreLayout();
+    await answerLayout(calls, 500);
+    await done;
+    expect(layouts(calls)).toHaveLength(1);
+    expect(notice()).toMatchObject({ kind: "replaced", failed: true, gridDone: false });
+    void restoreLayout();
+    expect(layouts(calls).at(-1)).toEqual({ layout: "grid" });
+  });
+
+  it("lệnh thứ hai lỗi: bấm lại chỉ gửi lệnh thứ hai", async () => {
+    const { calls } = await arranged();
+    const done = restoreLayout();
+    await answerLayout(calls, 200);
+    await answerLayout(calls, 500);
+    await done;
+    expect(notice()).toMatchObject({ kind: "replaced", failed: true, gridDone: true });
+    calls.length = 0;
+    void restoreLayout();
+    expect(layouts(calls)).toEqual([{ layout: "free", spots: old }]);
+  });
+
+  it("tab khác vừa xếp tự do: báo bảng đã đổi, mất nút", async () => {
+    const { calls } = await arranged();
+    const done = restoreLayout();
+    await answerLayout(calls, 200);
+    await answerLayout(calls, 409, "layout_changed");
+    await done;
+    expect(notice()).toBeNull();
+    expect(dockStore.snapshot().boardError).toBe("Bảng vừa đổi ở nơi khác. Hãy thử lại.");
   });
 });

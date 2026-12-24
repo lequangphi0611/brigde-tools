@@ -147,6 +147,10 @@ export const todoCopy = {
   moveUp: "Dời lên",
   moveDown: "Dời xuống",
   movedTo: (name: string, x: number, y: number): string => `${name}: cách mép trái ${x}, cách mép trên ${y}`,
+  layoutReplaced: "Đã xếp lại từ lưới.",
+  restoreLayout: "Lấy lại cách xếp cũ",
+  layoutRestored: "Đã lấy lại cách xếp cũ.",
+  restoreFailed: "Chưa lấy lại được cách xếp cũ. Hãy thử lại.",
   spotFailed: (name: string): string => `Chưa dời được “${name}”. Hãy thử lại.`,
 } as const;
 

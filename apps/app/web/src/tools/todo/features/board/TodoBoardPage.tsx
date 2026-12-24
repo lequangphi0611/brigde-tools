@@ -9,7 +9,7 @@ import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
 import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
 import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
 import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
-import { finishRoot, moveSticky, showRoot, switchLayout, tickTask } from "./board-writes.ts";
+import { arrangeFromGrid, finishRoot, moveSticky, showRoot, switchLayout, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
@@ -187,7 +187,11 @@ export function TodoBoardPage() {
     visible: order,
     drawn: saved,
     onMove: (stickyId, spot) => moveSticky(stickyId, nameOf(stickyId), spot),
-    onArrange: (spots, stickyId) => void switchLayout({ layout: "free", spots }, { failed: todoCopy.spotFailed(nameOf(stickyId)) }),
+    onArrange: (spots, stickyId) => {
+      // Cách xếp đang giữ (kể cả của sticky đang ẩn) sắp bị thay: nhớ lại cho "Lấy lại cách xếp cũ".
+      const old = tree.stickies.flatMap((s) => (s.spot === null ? [] : [{ stickyId: s.id, ...s.spot }]));
+      void arrangeFromGrid(spots, old, todoCopy.spotFailed(nameOf(stickyId)));
+    },
   });
   // Đang kéo từ lưới thì bảng vẽ tự do ngay, mọi thẻ ở chỗ vừa đo nên không thẻ nào nhảy.
   const free = !narrow && (saved !== null || Boolean(drag?.frozen));
@@ -218,6 +222,7 @@ export function TodoBoardPage() {
   };
   const action = layoutAction(shownBoard?.layout ?? "grid", tree.stickies.map((s) => s.spot));
   const changeLayout = (): void => {
+    dockStore.dropReplaced();
     if (action === "tidy") return void switchLayout({ layout: "grid" }, { failed: todoCopy.layoutFailed });
     if (action === "saved") return void switchLayout({ layout: "free" }, { failed: todoCopy.layoutFailed });
     if (boardRef.current === null) return;

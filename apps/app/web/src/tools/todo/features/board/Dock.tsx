@@ -5,7 +5,7 @@ import { IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
 import { childFailed } from "./board-changes.ts";
 import { cutName, NOTICE_NAME_MAX } from "./board-logic.ts";
 import { dockStore, tickQueue } from "./board-stores.ts";
-import { undoDelete } from "./board-writes.ts";
+import { restoreLayout, undoDelete } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import styles from "./Dock.module.css";
 import type { HiddenRoot } from "./dock-store.ts";
@@ -42,6 +42,22 @@ function ChildLine({ text, full, root, failed, onShow }: { readonly text: string
         {todoCopy.showChild}
       </Button>
       <IconButton label={todoCopy.close} tooltip={false} data-testid="todo-child-hidden-close" onClick={dockStore.closeNotice}>
+        <IconX />
+      </IconButton>
+    </div>
+  );
+}
+
+/** Câu kèm "Lấy lại cách xếp cũ" (159). Lấy lại lỗi thì câu đổi thành lỗi, nút còn đó. */
+function ReplacedLine({ text, failed }: { readonly text: string; readonly failed: boolean }) {
+  return (
+    <div className={styles.line} role={failed ? "alert" : "status"} data-testid="todo-layout-replaced">
+      {failed ? <IconWarn /> : null}
+      <p className={styles.text}>{text}</p>
+      <Button data-testid="todo-layout-restore" onClick={() => void restoreLayout()}>
+        {todoCopy.restoreLayout}
+      </Button>
+      <IconButton label={todoCopy.close} tooltip={false} data-testid="todo-layout-replaced-close" onClick={dockStore.closeNotice}>
         <IconX />
       </IconButton>
     </div>
@@ -96,7 +112,9 @@ export function Dock({ onShow }: { readonly onShow: (root: HiddenRoot) => void }
             </p>
           </div>
         ) : null}
-        {notice === null ? null : notice.kind === "child" ? (
+        {notice === null ? null : notice.kind === "replaced" ? (
+          <ReplacedLine text={notice.text} failed={notice.failed} />
+        ) : notice.kind === "child" ? (
           <ChildLine text={notice.text} full={notice.full} root={notice.root} failed={childFailed(notice, errors)} onShow={onShow} />
         ) : (
           <div className={styles.line} role="status" data-testid={notice.kind === "restored" ? "todo-restored" : "todo-arrange-status"}>
