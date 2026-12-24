@@ -1,6 +1,6 @@
 # 159 — Tự đặt chỗ sticky trên bảng
 
-- Trạng thái: approved (user chốt design và các câu hỏi mở 2026-12-24, sau bản kéo thử)
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`)
 - Cần UI: **có**
@@ -451,3 +451,5 @@ Mỗi bước một commit, theo TDD.
 | 5 Verify | 2026-12-24 | Typecheck sạch, unit 8444 xanh, e2e 1124 test chạy đủ (chia ba; file ghi cứng cổng 4317 chạy lại ở cấu hình chuẩn). Mọi e2e Todo xanh. Đỏ ngẫu nhiên: 092 (Worklog), mỗi lần một test; đang so với bản trước 159 |
 | 5b Dùng thử | 2026-12-24 | Vai thành viên ít rành máy: xong cả 5 việc, không kẹt. Vướng, chờ user chọn: (1) ở lưới lỡ kéo rồi tải lại thì mất cách xếp cũ; (2) sticky bị che kín không có dấu hiệu gì; (3) form và sticky con hiện đè dù còn chỗ trống; (4) ⋯ của việc mở trong khung cuộn nhỏ ở cửa sổ thấp (có từ 146) |
 | 6b Có gì mới | 2026-12-24 | Có note, ba mục (agent `whats-new-writer`), test nháp xanh |
+| 5 Verify, 092 | 2026-12-24 | So 8 lượt cùng tải: bản trước 159 đỏ 1/144, bản 159 đỏ 1/144, cùng test AC-5. Lỗi ngẫu nhiên có sẵn, không do 159 |
+| Đóng | 2026-12-24 | Story done theo quyền uỷ. Chưa có PR; còn kiểm tay T9–T11 trên máy thật và 4 chỗ vướng từ dùng thử |
