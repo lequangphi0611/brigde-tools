@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { dataDirSource, resolveDataDir, type DataDirSource } from "./shared/infrastructure/data-dir.ts";
 import { loadAppConfig, readConfigGhHost, type AppConfig, type AppConfigError } from "./shared/infrastructure/app-config.ts";
-import { GH_HOST_UNSET_HINT, resolveGhHost, type ResolvedGhHost } from "./shared/infrastructure/gh-host.ts";
+import { acceptGhHost, GH_HOST_UNSET_HINT, resolveGhHost, type ResolvedGhHost } from "./shared/infrastructure/gh-host.ts";
+import { SqliteSettingStore } from "./shared/infrastructure/sqlite/sqlite-setting-store.ts";
+import { SqliteTrackingRepository } from "./tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { acquireInstanceLock, type InstanceLockResult } from "./shared/infrastructure/instance-lock.ts";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
@@ -11,6 +13,7 @@ import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
 
 export type StartupError =
   | { readonly code: "gh_host_unset" }
+  | { readonly code: "gh_host_changed" }
   | { readonly code: "data_dir_invalid"; readonly data: DataDirSource }
   | AppConfigError
   | { readonly code: "already_running" }
@@ -21,6 +24,11 @@ export function formatStartupError(error: StartupError): string[] {
   switch (error.code) {
     case "gh_host_unset":
       return ["[startup] FAIL gh_host_unset", `[startup] ${GH_HOST_UNSET_HINT}`];
+    case "gh_host_changed":
+      return [
+        "[startup] FAIL gh_host_changed",
+        '[startup] đặt lại máy chủ cũ; nếu máy chủ chỉ đổi tên thì thêm khoá "ghHostRenamedFrom" (tên cũ) vào config.json',
+      ];
     case "data_dir_invalid":
       return [`[startup] FAIL data_dir_invalid data=${error.data}`];
     case "config_missing":
@@ -88,6 +96,24 @@ export function startup(options: StartupOptions): StartupResult {
   const dbPath = path.join(dataDir, "app.db");
   try {
     const storage = (options.openStorage ?? openAppStorage)({ path: dbPath });
+    try {
+      // 181: trước khi đồng bộ project, chặn việc trộn dữ liệu của hai máy chủ.
+      const renamedFrom = loaded.config.ghHostRenamedFrom;
+      const accepted = acceptGhHost({
+        settings: new SqliteSettingStore(storage),
+        host: ghHost.host,
+        ...(renamedFrom !== undefined ? { renamedFrom } : {}),
+        hasProjects: () => new SqliteTrackingRepository(storage).listProjects().length > 0,
+      });
+      if (!accepted) {
+        storage.close();
+        lock.release();
+        return userError({ code: "gh_host_changed" });
+      }
+    } catch (e) {
+      storage.close();
+      throw e;
+    }
     return { ok: true, dataDir, config: loaded.config, storage, instanceLock: lock, ghHost };
   } catch (e) {
     lock.release();
