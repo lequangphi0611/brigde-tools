@@ -178,6 +178,7 @@ export async function undoDelete(): Promise<void> {
   undoing = epoch;
   try {
     const changed = session();
+    const reopens = dockStore.reopens();
     const res = await (item.kind === "task" ? putTaskDeleted(item.id, false) : putStickyDeleted(item.id, false));
     if (changed()) return;
     let done = res.kind === "ok";
@@ -187,7 +188,9 @@ export async function undoDelete(): Promise<void> {
       done = board !== null && onBoard(board, item);
     }
     if (done) {
-      dockStore.restored(item, item.kind === "task" ? todoCopy.restoredTask(item.title) : todoCopy.restoredSticky(item.name));
+      const text = item.kind === "task" ? todoCopy.restoredTask(item.title) : todoCopy.restoredSticky(item.name);
+      // Lấy lại làm việc gốc tự mở lại (158): câu đó thắng "Đã lấy lại…".
+      dockStore.restored(item, dockStore.reopens() === reopens ? { kind: "restored", text } : null);
       // Khay chỉ nói về mục cuối: mục này đã bị đẩy xuống thì không gán lỗi của nó cho mục khác.
     } else if (dockStore.snapshot().undo.at(-1) === item) dockStore.undoFailed(undoMessage(item, res.kind === "http" ? res.code : ""));
     reloadBoard();
@@ -271,12 +274,14 @@ export async function reorderTask(command: TaskPlacement, announcement: string):
 export async function moveTask(command: { readonly taskId: number; readonly stickyId: number; readonly title: string; readonly stickyName: string }): Promise<boolean> {
   const { taskId, stickyId, title, stickyName } = command;
   const changed = session();
+  const reopens = dockStore.reopens();
   const outcome = await placeTask({ taskId, stickyId, beforeId: null, move: true }, "", {
     failed: todoCopy.moveFailed(title),
     full: todoCopy.targetFull(stickyName),
   });
   if (changed()) return false;
-  if (outcome === "done") dockStore.inform(todoCopy.moved(title, stickyName));
+  // Chuyển làm việc gốc tự mở lại (158): câu đó thắng "Đã chuyển…".
+  if (outcome === "done" && dockStore.reopens() === reopens) dockStore.inform(todoCopy.moved(title, stickyName));
   return outcome !== "failed";
 }
 

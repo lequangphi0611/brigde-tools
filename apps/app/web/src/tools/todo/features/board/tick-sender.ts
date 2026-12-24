@@ -13,6 +13,8 @@ export interface TickState {
 export interface TickError {
   readonly taskId: number;
   readonly title: string;
+  /** Trạng thái lần tick đó muốn đặt. */
+  readonly done: boolean;
 }
 
 export const EMPTY_TICKS: TickState = { intents: new Map(), errors: new Map(), recent: [] };
@@ -84,7 +86,7 @@ export function createTickQueue(io: TickIo) {
       if (res.kind !== "ok") store.set({ ...store.get(), recent: unrank(taskId) });
       intend(taskId, undefined);
       if (res.kind === "http" && res.code === "subtasks_open") io.refused(title);
-      else if (res.kind !== "ok") fail(stickyId, { taskId, title });
+      else if (res.kind !== "ok") fail(stickyId, { taskId, title, done: target });
       break;
     }
     running.delete(taskId);

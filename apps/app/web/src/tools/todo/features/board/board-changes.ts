@@ -1,0 +1,37 @@
+import { doneTaskIds, type BoardTree, type ShownSticky } from "./board-tree.ts";
+import type { TickError } from "./tick-sender.ts";
+
+/** Đọc ra từ hai lần bảng đổi (158). Thuần. */
+
+/** Số tầng phía trên một sticky. */
+function depthOf(byId: ReadonlyMap<number, ShownSticky>, sticky: ShownSticky): number {
+  let depth = 0;
+  for (let from = sticky.from; from !== null; from = byId.get(from.stickyId)?.from ?? null) depth++;
+  return depth;
+}
+
+/** Nhiều sticky ẩn cùng lúc thì báo cái trên cùng. */
+export function topmostHidden(hidden: readonly number[], tree: Pick<BoardTree, "stickies">): ShownSticky | undefined {
+  const byId = new Map(tree.stickies.map((s) => [s.id, s]));
+  return hidden.flatMap((id) => byId.get(id) ?? []).sort((a, b) => depthOf(byId, a) - depthOf(byId, b))[0];
+}
+
+/**
+ * Việc gốc tự mở lại: từ đã xong về chưa xong và sticky con của nó có việc chưa xong (tự tay bỏ tick thì sticky con không có việc chưa xong).
+ * `doneBefore`: mọi việc đã xong ở lần đọc trước, kể cả việc lúc đó chưa có sticky con. `title` là việc gốc ở tầng thấp nhất.
+ */
+export function reopenedRoots(doneBefore: ReadonlySet<number>, tree: BoardTree): { readonly title: string; readonly others: number } | null {
+  const done = doneTaskIds(tree);
+  const byId = new Map(tree.stickies.map((s) => [s.id, s]));
+  const children = [...tree.childOf]
+    .flatMap(([taskId, child]) => (doneBefore.has(taskId) && !done.has(taskId) && child.tasks.some((t) => t.doneAt === null) ? [child] : []))
+    .sort((a, b) => depthOf(byId, b) - depthOf(byId, a));
+  const lowest = children[0];
+  return lowest === undefined ? null : { title: lowest.name, others: children.length - 1 };
+}
+
+/** Việc gốc mà câu "Hãy tick lại" nay đã sai: bảng đã đúng như lần tick đó muốn (mất câu trả lời mà server đã lưu, hay đổi ở nơi khác). */
+export function staleTickErrors(errors: Iterable<TickError>, tree: BoardTree): number[] {
+  const done = doneTaskIds(tree);
+  return [...errors].filter((e) => tree.childOf.has(e.taskId) && done.has(e.taskId) === e.done).map((e) => e.taskId);
+}

@@ -360,6 +360,9 @@ export const skipRename = (text: string, opened: string, current: string, sent: 
 /** Số ký tự giữ lại của mỗi tên trong "Chuyển sang…". */
 const TARGET_NAME_MAX = 40;
 
+/** Số ký tự giữ lại của tên trong các câu của 158 ở khay và cạnh nút; tên đủ ở `title`. */
+export const NOTICE_NAME_MAX = 60;
+
 export const cutName = (name: string, max: number): string => ([...name].length > max ? `${[...name].slice(0, max).join("")}…` : name);
 
 /** Chữ của một đích trong "Chuyển sang…": sticky con kèm sticky chứa việc gốc, để phân biệt tên trùng (157). */

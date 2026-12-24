@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
+import { reopenedRoots, staleTickErrors, topmostHidden } from "./board-changes.ts";
+import { boardTree, doneTaskIds } from "./board-tree.ts";
+
+const DONE_AT = "2026-01-02T00:00:00.000Z";
+const task = (id: number, stickyId: number, done: boolean): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt: done ? DONE_AT : null, position: id });
+const topic = (tasks: TaskDto[]): StickyDto => ({ id: 1, name: "s1", color: 1, parent: null, position: 1, doneCount: 0, tasks });
+const child = (id: number, taskId: number, tasks: TaskDto[]): StickyDto => ({ id, name: null, color: null, parent: { kind: "task", id: taskId }, position: id, doneCount: 0, tasks });
+/** Ba tầng: việc 1 (A) → sticky 3 (việc 3 = B) → sticky 4 (việc 5 = C). */
+const board = (a: boolean, b: boolean, c: boolean, extra: TaskDto[] = []): BoardDto => ({
+  today: { day: "2026-12-07", items: [], previous: null },
+  stickies: [topic([task(1, 1, a), ...extra]), child(3, 1, [task(3, 3, b)]), child(4, 3, [task(5, 4, c)])],
+});
+const tree = (a: boolean, b: boolean, c: boolean) => boardTree(board(a, b, c));
+const before = (a: boolean, b: boolean, c: boolean) => doneTaskIds(tree(a, b, c));
+
+describe("việc gốc tự mở lại (158 AC-7)", () => {
+  it("đã xong về chưa xong mà sticky con có việc chưa xong: tên là việc gốc tầng thấp nhất, kèm số việc gốc khác", () => {
+    expect(reopenedRoots(before(true, true, true), tree(false, false, false))).toEqual({ title: "t3", others: 1 });
+    expect(reopenedRoots(before(true, false, false), tree(false, false, false))).toEqual({ title: "t1", others: 0 });
+  });
+
+  it("tự tay bỏ tick (việc con vẫn xong hết) thì không báo chính việc đó", () => {
+    expect(reopenedRoots(before(true, false, false), tree(false, true, true))).toBeNull();
+    // Bỏ tick B ở dải: server mở lại A; chỉ A được báo.
+    expect(reopenedRoots(before(true, true, true), tree(false, false, true))).toEqual({ title: "t1", others: 0 });
+  });
+
+  it("việc thường mở lại, hay việc gốc vốn chưa xong, thì không báo", () => {
+    expect(reopenedRoots(before(true, true, true), tree(true, true, false))).toBeNull();
+    expect(reopenedRoots(before(false, false, false), tree(false, false, false))).toBeNull();
+  });
+
+  it("việc gốc có sticky con vừa hoàn tác: trạng thái xong đã theo dõi từ trước khi có sticky con", () => {
+    const without: BoardDto = { ...board(true, true, true), stickies: [topic([task(1, 1, true)])] };
+    expect(reopenedRoots(doneTaskIds(boardTree(without)), boardTree({ ...board(false, false, false), stickies: board(false, false, false).stickies.slice(0, 2) }))).toEqual({
+      title: "t1",
+      others: 0,
+    });
+  });
+});
+
+describe("sticky trên cùng trong các sticky vừa ẩn (158 AC-6)", () => {
+  it("lấy tầng cao nhất, không theo thứ tự đưa vào", () => {
+    expect(topmostHidden([4, 3], tree(true, true, true))?.id).toBe(3);
+    expect(topmostHidden([4], tree(true, true, true))?.id).toBe(4);
+    expect(topmostHidden([], tree(true, true, true))).toBeUndefined();
+  });
+});
+
+describe("câu lỗi tick cũ của việc gốc (158 AC-9)", () => {
+  const error = (taskId: number, done: boolean) => ({ taskId, title: "x", done });
+
+  it("bảng đã đúng như lần tick muốn thì câu lỗi sai; chưa đúng thì giữ", () => {
+    expect(staleTickErrors([error(1, true)], tree(true, true, true))).toEqual([1]);
+    expect(staleTickErrors([error(1, false)], tree(false, true, true))).toEqual([1]);
+    expect(staleTickErrors([error(1, true)], tree(false, true, true))).toEqual([]);
+    expect(staleTickErrors([error(1, false)], tree(true, true, true))).toEqual([]);
+  });
+
+  it("chỉ xét việc gốc", () => {
+    expect(staleTickErrors([error(5, false)], tree(false, false, false))).toEqual([]);
+  });
+});

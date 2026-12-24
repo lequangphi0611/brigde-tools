@@ -1,13 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { cutName } from "./board-logic.ts";
+import { cutName, NOTICE_NAME_MAX } from "./board-logic.ts";
 import { todoCopy } from "./copy.ts";
 import styles from "./StickyCard.module.css";
 
 /** "Đang lưu…" chỉ thay câu bên trái khi lần gửi lâu hơn mức này. */
 const SAVING_LABEL_DELAY_MS = 400;
-/** Số ký tự giữ lại của tên trong câu lỗi cạnh nút. */
-const NAME_MAX = 60;
 
 export type ChildFooterState =
   /** Việc gốc đã xong mà sticky còn hiện vì đang giữ chữ. */
@@ -75,7 +73,7 @@ function Finish({ doneCount, title, busy, failed, onFinish, onFocusLost }: Extra
       </div>
       {failed && !busy ? (
         <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-child-finish-error" title={title}>
-          {todoCopy.finishFailed(cutName(title, NAME_MAX))}
+          {todoCopy.finishFailed(cutName(title, NOTICE_NAME_MAX))}
         </p>
       ) : null}
     </>

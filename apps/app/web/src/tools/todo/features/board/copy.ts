@@ -126,6 +126,10 @@ export const todoCopy = {
   finishRootLabel: (title: string): string => `Xong việc gốc ${title}`,
   finishFailed: (title: string): string => `Chưa cập nhật được “${title}”. Hãy thử lại.`,
   childHeld: "Việc gốc đã xong. Sticky này còn hiện vì có chữ chưa lưu.",
+  childHidden: (title: string): string => `“${title}” đã xong, sticky con đã ẩn.`,
+  showChild: "Hiện lại",
+  reopened: (title: string, others: number): string =>
+    others === 0 ? `“${title}” tự mở lại vì có việc con chưa xong.` : `“${title}” và ${others} việc gốc khác tự mở lại vì có việc con chưa xong.`,
   openChildDone: "Việc này đã xong. Bỏ tick rồi mở sticky con.",
 } as const;
 
