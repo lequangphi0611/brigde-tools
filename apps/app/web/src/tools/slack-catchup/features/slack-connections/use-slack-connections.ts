@@ -34,6 +34,8 @@ function useConnectionWrite<T extends SaveOutcome | CheckOutcome | DeleteOutcome
   const client = useQueryClient();
   return useMutation<T, never, void>({
     mutationFn: write,
+    // Mất mạng thì báo lỗi ngay; mặc định React Query giữ lệnh lại rồi tự gửi khi có mạng.
+    networkMode: "always",
     onSuccess: (outcome) => applyOutcome(client, workspaceId, outcome),
     onSettled: () => client.invalidateQueries({ queryKey: slackConnectionsQueryKey }),
   });

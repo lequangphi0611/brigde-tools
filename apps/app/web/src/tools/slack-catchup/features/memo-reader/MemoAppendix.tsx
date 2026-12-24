@@ -241,6 +241,7 @@ function Kinds({ title, kinds, channel, memoTo }: { readonly title: string; read
 }
 
 export function ByChannelSection({ channels, memoTo, disclosure }: { readonly channels: Content["byChannel"]; readonly memoTo: string; readonly disclosure: Disclosure }) {
+  const listId = useId();
   return (
     <Section id="memo-by-channel" testId="catchup-points-by-channel" title={readerCopy.byChannelTitle} count={channels.reduce((n, c) => n + c.points.length, 0)}>
       <p className={`${styles.muted} t-meta`}>{readerCopy.byChannelBody}</p>
@@ -250,18 +251,18 @@ export function ByChannelSection({ channels, memoTo, disclosure }: { readonly ch
           const open = disclosure.isOpen(key);
           return (
             <li key={c.label}>
-              <Button variant="ghost" aria-expanded={open} onClick={() => disclosure.toggle(key)} data-testid="catchup-points-toggle">
+              <Button variant="ghost" aria-expanded={open} aria-controls={`${listId}-${c.label}`} onClick={() => disclosure.toggle(key)} data-testid="catchup-points-toggle">
                 <span className={styles.wrap}>{c.place}</span> <span className={styles.muted}>{readerCopy.pointCount(c.points.length)}</span>
               </Button>
-              {open ? (
-                <ul className={styles.detail}>
-                  {c.points.map((point) => (
-                    <li key={point.code} className={styles.point} data-testid="catchup-point" data-group={point.group}>
-                      <Point point={point} note={readerCopy.groups[point.group]} memoTo={memoTo} />
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <ul id={`${listId}-${c.label}`} className={styles.detail} hidden={!open}>
+                {open
+                  ? c.points.map((point) => (
+                      <li key={point.code} className={styles.point} data-testid="catchup-point" data-group={point.group}>
+                        <Point point={point} note={readerCopy.groups[point.group]} memoTo={memoTo} />
+                      </li>
+                    ))
+                  : null}
+              </ul>
             </li>
           );
         })}

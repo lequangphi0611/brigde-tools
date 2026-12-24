@@ -46,7 +46,7 @@ const memo = (over: Partial<Memo> = {}): Memo => ({
 const src = (n: number, over: Partial<MemoSource> = {}): MemoSource => ({ at: `2026-11-24T02:0${n}:00.000Z`, link: `https://a.slack.com/archives/C/p${n}`, inThread: false, ...over });
 const point = (code: string, group: Point["group"], sources: readonly MemoSource[], text = code): Point => ({ code, channel: code.slice(0, 3), group, text, sources });
 const counts = (over: Partial<Counts> = {}): Counts => ({ messages: 10, threadsRead: 2, threadsSkipped: 0, lookbackDays: 30, lookbackNeededDays: 0, messagesWithoutText: 0, ...over });
-const summary = (over: Partial<Summary> = {}): Summary => ({ truncated: 0, messagesUnsummarized: 0, messagesUncited: 0, discardedPoints: 0, threadsUnjudged: [], threadsWithoutPoints: [], ...over });
+const summary = (over: Partial<Summary> = {}): Summary => ({ threads: 2, truncated: 0, messagesUnsummarized: 0, messagesUncited: 0, discardedPoints: 0, threadsUnjudged: [], threadsWithoutPoints: [], ...over });
 const detail = (over: Partial<MemoDetail> = {}): MemoDetail => ({
   merge: { status: "done", discardedItems: 0 },
   items: [],
@@ -83,6 +83,8 @@ describe("link và giờ", () => {
 
 it("nhãn ch đứng riêng thành tên channel, kể cả sát chữ Nhật; nhãn lạ giữ nguyên", () => {
   expect(withChannelNames("ở ch1 (ch2), ch1の件, ch3, arch1, ch12", memo())).toBe("ở #kenh-ch1 (#kenh-ch2), #kenh-ch1の件, ch3, arch1, ch12");
+  // AI tự thêm "#" thì không thành "##tên"; nhãn lạ giữ nguyên cả "#".
+  expect(withChannelNames("#ch1, #ch3, ##", memo())).toBe("#kenh-ch1, #ch3, ##");
 });
 
 describe("xếp phần", () => {
@@ -129,10 +131,11 @@ describe("xếp phần", () => {
     for (const merge of [null, { status: "skipped", discardedItems: 0 }, { status: "done", discardedItems: 0 }]) expect(contentView(memo(), detail({ merge })).mode).toBe("none");
   });
 
-  it("tin nhắc tên tính là đã có ý khi covered, hoặc link trùng nguồn của ý cùng channel", () => {
+  it("ghép chưa xong: tin nhắc tên tính là đã có ý khi covered, hoặc link trùng nguồn của ý cùng channel", () => {
     const view = mentionsView(
       memo(),
       detail({
+        merge: { status: "failed", discardedItems: 0 },
         points,
         mentions: [
           { channel: "ch1", kind: "tag", covered: false, source: src(1) },
@@ -142,6 +145,11 @@ describe("xếp phần", () => {
       }),
     );
     expect([view.total, view.uncoveredCount, view.coveredCount]).toEqual([3, 1, 2]);
+  });
+
+  it("đã ghép thì tin server: link trùng nguồn của ý bị rơi vẫn là chưa có ý trong memo", () => {
+    const view = mentionsView(memo(), detail({ points, droppedPoints: ["ch1-p1"], mentions: [{ channel: "ch1", kind: "tag", covered: false, source: src(1) }] }));
+    expect([view.uncoveredCount, view.coveredCount]).toEqual([1, 0]);
   });
 });
 
@@ -162,6 +170,10 @@ describe("chỗ có thể sót", () => {
     const line = (c: Partial<Counts>, s: Partial<Summary> | null = {}) => one({ channel: "ch1", counts: counts(c), summary: s === null ? null : summary(s) }).line;
     expect(line({})).toBe("10 tin, 2 thread. Thread nào cũng có ý.");
     expect(line({}, { threadsUnjudged: [src(1)] })).toBe("10 tin, 2 thread.");
+    // "Thread nào cũng có ý" chỉ khi mọi thread đã đọc đều được AI xét: còn thread chưa đọc, thread không có trả lời nào có chữ, hay memo thiếu số thì chỉ đếm.
+    expect(line({ threadsSkipped: 1 })).toBe("10 tin, 2 thread.");
+    expect(line({}, { threads: 1 })).toBe("10 tin, 2 thread.");
+    expect(line({}, { threads: null })).toBe("10 tin, 2 thread.");
     expect(line({ threadsRead: 0 })).toBe("10 tin, không có thread.");
     expect(line({}, null)).toBe("10 tin, 2 thread. AI chưa tóm channel này.");
     expect(line({ messages: 0 }, null)).toBe("Không có tin nào có chữ trong khoảng ngày này.");
@@ -174,6 +186,15 @@ describe("chỗ có thể sót", () => {
     expect(one({ channel: "ch1", counts: counts({ messages: 0, messagesWithoutText: 2 }), summary: null }).gapCount).toBe(1);
     expect(one({ channel: "ch1", counts: counts({ messages: 0 }), summary: null })).toMatchObject({ gapCount: 0, clean: false });
     expect(one({ channel: "ch1", counts: counts(), summary: null }).gaps.map((k) => k.kind)).toEqual(["not_summarized"]);
+  });
+
+  it("chỉ có tin không có chữ mà còn chỗ sót khác: số ở nhãn bằng số dòng mở ra", () => {
+    for (const over of [{}, { threadsSkipped: 1 }, { lookbackNeededDays: 30 }]) {
+      const view = one({ channel: "ch1", counts: counts({ messages: 0, messagesWithoutText: 2, ...over }), summary: null });
+      expect(view.gapCount).toBe(view.gaps.length);
+      expect(view.gapCount).toBe(Object.keys(over).length + 1);
+      expect(view.gaps.at(-1)?.kind).toBe("without_text");
+    }
   });
 
   it("không đọc được: chỉ có lý do; không có số liệu: không được coi là đã đọc đủ", () => {

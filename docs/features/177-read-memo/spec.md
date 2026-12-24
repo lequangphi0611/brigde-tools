@@ -104,7 +104,7 @@ Scenario: AC-13 Việc đang chờ tôi không bị chìm
 
 Scenario: AC-14 Ý chưa vào memo, tin nhắc tên
   Then ý bị rơi lúc ghép (trừ ý đã nêu ở AC-13) hiện đủ, kèm nhóm và nguồn; không có thì không có phần này
-  And tin nhắc tên hiện đủ số: tin chưa có ý nào trên trang dẫn tới thì hiện sẵn, tin đã có ý thì gập lại kèm số; mỗi tin nói gắn @ hay chỉ có tên, kèm nguồn
+  And tin nhắc tên hiện đủ số: tin chưa có ý nào trong memo dẫn tới thì hiện sẵn (memo chưa ghép được: chưa có ý nào đang hiện dẫn tới), tin đã có ý thì gập lại kèm số; mỗi tin nói gắn @ hay chỉ có tên, kèm nguồn
   And không có tin nhắc tên nào thì nói vậy, và nói @channel, @here không được tính
 
 Scenario: AC-15 Độ phủ
@@ -224,7 +224,7 @@ interface MemoDetail {
   coverage: {
     channel: string;
     counts: { messages: number; threadsRead: number; threadsSkipped: number; oldThreads: number; lookbackDays: number; lookbackNeededDays: number; messagesWithoutText: number | null } | null;
-    summary: { status: "done" | "partial" | "stopped"; stopReason: string | null; chunks: number; chunksFailed: number; chunksNotRun: number; truncated: number; messagesUnsummarized: number; messagesUncited: number; discardedPoints: number; threadsUnjudged: MemoSource[]; threadsWithoutPoints: MemoSource[] } | null;
+    summary: { status: "done" | "partial" | "stopped"; stopReason: string | null; threads: number | null; chunks: number; chunksFailed: number; chunksNotRun: number; truncated: number; messagesUnsummarized: number; messagesUncited: number; discardedPoints: number; threadsUnjudged: MemoSource[]; threadsWithoutPoints: MemoSource[] } | null;
   }[];
 }
 ```
@@ -236,6 +236,7 @@ Cho 177f:
 - Tin nhắc tên cần nổi bật: `covered = false`.
 - `counts.lookbackNeededDays` bằng `lookbackDays`: có thể còn thread cũ hơn chưa thấy. `threadsSkipped`, `truncated`, `messagesUnsummarized`, `threadsUnjudged` khác 0 hoặc rỗng: phần memo có thể sót.
 - `threadsWithoutPoints` (AC-7): thread AI đã đọc mà không ý nào dẫn tới, nguồn là tin gốc của thread. Hiện "N thread AI cho là không có gì" kèm link từng thread ở phần độ phủ, kể cả khi memo `done`: AI có thể phán sai và đây là chỗ duy nhất người đọc thấy các thread này. Khác `threadsUnjudged` (AI không trả lời về thread đó); một thread chỉ nằm ở một trong hai.
+- `threads`: số thread trong bản ghi đưa cho AI (`ChannelSummaryCoverage.threads` đã lưu); `null` khi dữ liệu lưu thiếu số này. Khác `counts.threadsRead` khi có thread mà không trả lời nào có chữ trong khoảng ngày (tin gốc thành tin lẻ).
 - `messagesUncited` (AC-7): số tin AI đã đọc mà không ý nào dẫn tới. Số này thường lớn, vì chào hỏi và trả lời ngắn cũng tính; hiện như thông tin, không phải cảnh báo. Không tính tin AI chưa đọc (`messagesUnsummarized`) và tin gốc trước khoảng ngày.
 - Hộp xác nhận xoá nên nói: xoá hẳn, không khôi phục được; bản sao lưu cũ của app còn giữ tới khoảng 3 tuần.
 - Sau `DELETE` 200, app phát `slack-catchup.memo` tới các tab của chính người đó: đọc lại danh sách và `memos/latest`.
@@ -268,7 +269,7 @@ Chỉ thêm trường `counts.messagesWithoutText` (AC-22); không route, bảng
 | Nguồn của mục | hợp `sources` của các ý trong `pointCodes`, bỏ trùng theo channel và link, theo thời gian; `at = null` đứng cuối |
 | Khối dưới "đang chờ tôi" | chỉ khi ghép xong: `waitingMoved`, cộng `droppedPoints` có `group = waiting_on_me` |
 | Ý chưa vào memo | chỉ khi ghép xong: `droppedPoints` còn lại |
-| Tin nhắc tên đã có ý | `covered`, hoặc link của tin trùng với một nguồn của `points` ở cùng channel. Lý do: ghép lỗi thì server trả `covered = false` cho mọi tin dù ý đang hiện trên trang |
+| Tin nhắc tên đã có ý trong memo | `covered`. Riêng khi `merge.status` khác `done`: thêm tin có link trùng với một nguồn của `points` ở cùng channel, vì server trả `covered = false` cho mọi tin dù ý đang hiện trên trang. Đã ghép thì tin server: ý bị rơi không tính |
 | Chỗ có thể sót | `read` khác `ok`, `threadsSkipped`, `lookbackNeededDays >= lookbackDays`, `truncated`, `messagesUnsummarized`, `threadsUnjudged`, `discardedPoints`; cộng `merge.discardedItems` cho cả memo. `summary = null` mà `counts` có: đã đọc nhưng AI chưa tóm |
 | Nhãn `ch1`…`ch5` | thay đúng nhãn có trong `memo.channels`, đứng riêng thành từ, bằng tên channel; kết quả vẫn là chữ thường |
 
@@ -437,10 +438,10 @@ Ghép từ `PageLayout`, `Notice`, `StatusBadge`, `Button`, `Dialog`, `PageMessa
 |---|---|---|
 | đọc được, không sót | Không thấy chỗ sót (chữ mờ) | {n} tin, {t} thread. AI không rút ra ý nào từ {z} thread. |
 | đọc được, có chỗ sót | Có thể sót {x} chỗ | như trên |
-| z = 0, t > 0 | như trên | {n} tin, {t} thread. Thread nào cũng có ý. (còn thread AI chưa trả lời thì bỏ câu sau) |
+| z = 0, t > 0 | như trên | {n} tin, {t} thread. Thread nào cũng có ý. Câu sau chỉ nói khi `threadsSkipped = 0`, `summary.threads = threadsRead`, không còn thread AI chưa trả lời và không còn tin chưa tóm; còn lại chỉ "{n} tin, {t} thread." |
 | t = 0 | như trên | {n} tin, không có thread. |
 | không có tin | không | Không có tin nào có chữ trong khoảng ngày này. |
-| chỉ có tin không có chữ (AC-22) | Có thể sót 1 chỗ | Không có tin nào có chữ trong khoảng ngày này. {n} tin không có chữ (thẻ của bot, file, ảnh): Bridge Tools không đọc được nội dung. |
+| chỉ có tin không có chữ (AC-22) | Có thể sót 1 chỗ, cộng các chỗ khác nếu có | Không có tin nào có chữ trong khoảng ngày này. {n} tin không có chữ (thẻ của bot, file, ảnh): Bridge Tools không đọc được nội dung. |
 | có tin có chữ, kèm {n} tin không có chữ (AC-22) | không đổi | nối sau dòng luôn thấy: {n} tin không có chữ (thẻ của bot, file, ảnh): Bridge Tools không đọc được nội dung. |
 | AI chưa tóm (`summary = null`, có tin) | Có thể sót 1 chỗ | {n} tin, {t} thread. AI chưa tóm channel này. |
 | không đọc được | Không đọc được | câu theo `read` của 176, kèm link **Kết nối Slack** như 176; không số |
@@ -449,6 +450,7 @@ Ghép từ `PageLayout`, `Notice`, `StatusBadge`, `Button`, `Dialog`, `PageMessa
 
 | `data-kind` | Mục | Câu |
 |---|---|---|
+| `without_text` (chỉ khi channel không có tin nào có chữ) | Có thể sót | {n} tin không có chữ (thẻ của bot, file, ảnh): Bridge Tools không đọc được nội dung. |
 | `threads_skipped` | Có thể sót | {n} thread chưa được đọc phần trả lời vì channel có quá nhiều thread. |
 | `lookback` | Có thể sót | Có thể còn thread bắt đầu sớm hơn mà mới có người trả lời. Bridge Tools chỉ tìm lùi {lookbackDays} ngày. |
 | `truncated` | Có thể sót | {n} tin quá dài, AI chỉ được đọc phần đầu. |
@@ -494,7 +496,7 @@ Mọi khối trong bảng có link "Mở Chọn channel", trừ khối "AI khôn
 | Mạng, 500 | **Không tải được memo** / Thử lại; vẫn lỗi thì báo admin. / nút Thử lại |
 
 #### Hộp xoá
-**Xoá hẳn memo này?** / **{từ} – {đến} ({n} ngày)** và các channel / Memo mất hẳn, app không khôi phục được. Tin trên Slack không bị đụng tới. / Bản sao lưu cũ của app còn giữ memo tới khoảng 3 tuần, có thể lâu hơn. / nút **Xoá memo** (đang gửi: Đang xoá…), **Giữ lại**. Lỗi: "Chưa xoá được memo. Thử lại; vẫn lỗi thì báo admin."
+**Xoá hẳn memo này?** / **{từ} – {đến} ({n} ngày)** và các channel / Memo biến khỏi app ngay và bạn không lấy lại được. Tin trên Slack không bị đụng tới. / Các file sao lưu cũ trên máy chạy app thì còn giữ memo này khoảng 3 tuần, có thể lâu hơn. / nút **Xoá memo** (đang gửi: Đang xoá…), **Giữ lại**. Lỗi: "Chưa xoá được memo. Thử lại; vẫn lỗi thì báo admin."
 
 409 `memo_running`: cùng hộp, câu lỗi là "Memo đang tạo thì chưa xoá được. Huỷ memo ở trang Chọn channel trước."
 

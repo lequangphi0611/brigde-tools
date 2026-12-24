@@ -10,7 +10,7 @@ import { setDeletedFlash } from "./deleted-flash.ts";
 import { readerCopy } from "./memo-reader-copy.ts";
 import { rangeOf } from "./memo-reader-logic.ts";
 import { MemoView } from "./MemoView.tsx";
-import { ignoreRepeatedKey } from "./page-parts.tsx";
+import { FocusFallback, ignoreRepeatedKey } from "./page-parts.tsx";
 import { useDeleteMemo } from "./use-delete-memo.ts";
 import { useMemoRead } from "./use-memo-queries.ts";
 import styles from "./MemoReader.module.css";
@@ -35,6 +35,7 @@ function Page({ id }: { readonly id: string }) {
   });
   const notFoundRef = useRef<HTMLHeadingElement>(null);
   const hadContent = useRef(false);
+  const backRef = useRef<HTMLAnchorElement>(null);
 
   // Memo biến mất khi đang đọc (xoá ở tab khác): hộp xoá đang mở thì coi như xoá xong, không thì đưa focus tới câu mới.
   useEffect(() => {
@@ -55,7 +56,7 @@ function Page({ id }: { readonly id: string }) {
       {...(merge !== undefined ? { "data-merge": merge } : {})}
       topbar={
         <>
-          <Link to="/slack-catchup" className={`${styles.link} t-ui`} data-testid="catchup-memo-back">{readerCopy.back}</Link>
+          <Link ref={backRef} to="/slack-catchup" className={`${styles.link} t-ui`} data-testid="catchup-memo-back">{readerCopy.back}</Link>
           {read !== null && read.memo.status !== "running" ? (
             <TopbarActions>
               <span onKeyDown={ignoreRepeatedKey}>
@@ -77,7 +78,10 @@ function Page({ id }: { readonly id: string }) {
           <Link to="/slack-catchup" className={styles.link}>{readerCopy.notFoundLink}</Link>
         </div>
       ) : (
-        <LoadError onRetry={retry} />
+        // Khối lỗi mất khi tải lại: nút Thử lại đang giữ focus thì đưa về link luôn còn đó.
+        <FocusFallback onLost={() => queueMicrotask(() => backRef.current?.focus())}>
+          <LoadError onRetry={retry} />
+        </FocusFallback>
       )}
       {remove.state !== null ? <DeleteMemoDialog state={remove.state} onConfirm={() => void remove.confirm()} onClose={remove.close} /> : null}
     </PageLayout>

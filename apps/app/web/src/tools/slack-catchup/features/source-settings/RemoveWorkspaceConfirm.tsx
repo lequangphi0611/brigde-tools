@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Dialog } from "../../../../shared/ui/Dialog.tsx";
 import type { WorkspaceDto } from "./api.ts";
@@ -47,7 +47,13 @@ export function RemoveWorkspaceConfirm({ workspace, changed, onCancel, onAskAgai
   const sending = useRef(false);
   const headingId = useId();
   const bodyId = useId();
+  const actions = useRef<HTMLDivElement>(null);
   const d = copy.removeDialog;
+
+  // Nút mất focus lúc bị khoá khi đang gửi: lỗi thì trả lại để bấm lại được bằng bàn phím.
+  useEffect(() => {
+    if (error !== null && !remove.isPending) actions.current?.querySelector<HTMLElement>('[data-testid="catchup-workspace-remove-confirm"]')?.focus();
+  }, [error, remove.isPending]);
 
   const confirm = (): void => {
     if (sending.current) return;
@@ -91,7 +97,7 @@ export function RemoveWorkspaceConfirm({ workspace, changed, onCancel, onAskAgai
       {error !== null ? (
         <p className={`${styles.error} t-meta`} role="alert" data-testid="catchup-workspace-remove-error" data-error={error}>{d.errors[error]}</p>
       ) : null}
-      <div className={styles.actions}>
+      <div ref={actions} className={styles.actions}>
         <Button
           variant="primary"
           disabled={remove.isPending}

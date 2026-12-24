@@ -46,6 +46,8 @@ function useSettingsWrite<T, V>(write: (vars: V) => Promise<T>, viewOf: (result:
   const client = useQueryClient();
   return useMutation<T, Error, V>({
     mutationFn: write,
+    // Mất mạng thì báo lỗi ngay; mặc định React Query giữ lệnh lại rồi tự gửi khi có mạng.
+    networkMode: "always",
     onSuccess: (result) => {
       const view = viewOf(result);
       if (view !== null) client.setQueryData(sourceSettingsQueryKey, view);

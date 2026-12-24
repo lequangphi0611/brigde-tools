@@ -29,6 +29,8 @@ export interface MemoCoverageView {
   readonly summary:
     | (Pick<ChannelSummary, "status" | "stopReason"> &
         Pick<ChannelSummaryCoverage, "chunks" | "chunksFailed" | "chunksNotRun" | "truncated" | "messagesUnsummarized" | "messagesUncited"> & {
+          /** Số thread trong bản ghi đưa cho AI; `null` ở memo lưu thiếu số này. */
+          readonly threads: number | null;
           /** Ý AI trả về nhưng không dẫn được tin có thật nên bị bỏ. */
           readonly discardedPoints: number;
           /** Thread AI không cho phán quyết: cần tự mở đọc. */
@@ -92,10 +94,11 @@ function sourcesOf(channel: MemoChannel, messages: readonly MessageRef[]): Sourc
 
 function summaryCoverage(summary: ChannelSummary | null, sourceOf: SourceOf): MemoCoverageView["summary"] {
   if (summary === null) return null;
-  const { chunks, chunksFailed, chunksNotRun, truncated, messagesUnsummarized, messagesUncited, droppedPoints, threadsUnjudged, threadsWithoutPoints } = summary.coverage;
+  const { threads, chunks, chunksFailed, chunksNotRun, truncated, messagesUnsummarized, messagesUncited, droppedPoints, threadsUnjudged, threadsWithoutPoints } = summary.coverage;
   return {
     status: summary.status,
     stopReason: summary.stopReason,
+    threads: threads ?? null,
     chunks,
     chunksFailed,
     chunksNotRun,

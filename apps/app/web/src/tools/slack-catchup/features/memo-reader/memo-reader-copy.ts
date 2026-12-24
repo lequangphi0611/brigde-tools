@@ -120,8 +120,8 @@ export const listCopy = {
 
 export const deleteCopy = {
   title: "Xoá hẳn memo này?",
-  body: "Memo mất hẳn, app không khôi phục được. Tin trên Slack không bị đụng tới.",
-  backups: "Bản sao lưu cũ của app còn giữ memo tới khoảng 3 tuần, có thể lâu hơn.",
+  body: "Memo biến khỏi app ngay và bạn không lấy lại được. Tin trên Slack không bị đụng tới.",
+  backups: "Các file sao lưu cũ trên máy chạy app thì còn giữ memo này khoảng 3 tuần, có thể lâu hơn.",
   confirm: "Xoá memo",
   deleting: "Đang xoá…",
   keep: "Giữ lại",

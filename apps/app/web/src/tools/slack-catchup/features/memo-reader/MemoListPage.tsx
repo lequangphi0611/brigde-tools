@@ -53,11 +53,13 @@ export function MemoListPage() {
         {value.state === "loading" ? (
           <p className={`${styles.muted} t-ui`} aria-busy="true" data-testid="catchup-memos-loading">{listCopy.loading}</p>
         ) : value.state !== "ok" ? (
-          <div className={styles.block} role="alert" data-testid="catchup-memos-error">
-            <h2 className={`${styles.plainHeading} t-title-section`}>{listCopy.errorTitle}</h2>
-            <p className="t-body">{readerCopy.errorBody}</p>
-            <Button onClick={retry} data-testid="catchup-memos-retry">{readerCopy.retry}</Button>
-          </div>
+          <FocusFallback onLost={focusTitle}>
+            <div className={styles.block} role="alert" data-testid="catchup-memos-error">
+              <h2 className={`${styles.plainHeading} t-title-section`}>{listCopy.errorTitle}</h2>
+              <p className="t-body">{readerCopy.errorBody}</p>
+              <Button onClick={retry} data-testid="catchup-memos-retry">{readerCopy.retry}</Button>
+            </div>
+          </FocusFallback>
         ) : value.data.length === 0 ? (
           <div className={styles.block} data-testid="catchup-memos-empty">
             <h2 className={`${styles.plainHeading} t-title-section`} tabIndex={-1}>{listCopy.emptyTitle}</h2>

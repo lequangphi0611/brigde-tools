@@ -35,6 +35,8 @@ export interface Counts {
 }
 
 export interface Summary {
+  /** Số thread AI được đưa; `null`: không biết. */
+  readonly threads: number | null;
   readonly truncated: number;
   readonly messagesUnsummarized: number;
   readonly messagesUncited: number;
@@ -96,6 +98,7 @@ const counts = (raw: unknown): Counts => {
 const summary = (raw: unknown): Summary => {
   const o = obj(raw);
   return {
+    threads: typeof o.threads === "number" ? o.threads : null,
     truncated: count(o.truncated),
     messagesUnsummarized: count(o.messagesUnsummarized),
     messagesUncited: count(o.messagesUncited),
@@ -213,12 +216,13 @@ function namesOf(memo: Memo): Names {
   return (label) => byLabel.get(label) ?? { title: readerCopy.unknownChannel, place: readerCopy.unknownChannel };
 }
 
-const LABEL = /(?<![\p{Script=Latin}\p{N}_])ch[1-5](?![\p{Script=Latin}\p{N}_])/gu;
+const LABEL = /#?(?<![\p{Script=Latin}\p{N}_])(ch[1-5])(?![\p{Script=Latin}\p{N}_])/gu;
 
 /** Đổi nhãn `ch1`…`ch5` đứng riêng trong chữ AI thành tên channel có trong memo (D-13). Kết quả vẫn là chữ thường. */
 export function withChannelNames(value: string, memo: Memo): string {
   const titles = new Map(memo.channels.map((c) => [c.label ?? "", channelTitle(c)]));
-  return value.replace(LABEL, (label) => titles.get(label) ?? label);
+  // `#` AI tự thêm trước nhãn đi cùng nhãn: tên channel đã có `#`.
+  return value.replace(LABEL, (found, label: string) => titles.get(label) ?? found);
 }
 
 // ---- Nội dung ----
@@ -328,8 +332,10 @@ export interface MentionsView {
 
 export function mentionsView(memo: Memo, detail: MemoDetail): MentionsView {
   const names = namesOf(memo);
-  // Ghép lỗi thì server trả `covered = false` cho mọi tin dù ý đang hiện trên trang: so thêm link với nguồn của các ý.
-  const cited = new Set(detail.points.flatMap((p) => p.sources.flatMap((s) => (s.link === null ? [] : [`${p.channel} ${s.link}`]))));
+  // Ghép chưa xong thì server trả `covered = false` cho mọi tin dù ý đang hiện trên trang: so thêm link với nguồn của các ý.
+  // Đã ghép thì tin server: ý trên trang có thể là ý bị rơi, không nằm trong memo.
+  const points = detail.merge?.status === "done" ? [] : detail.points;
+  const cited = new Set(points.flatMap((p) => p.sources.flatMap((s) => (s.link === null ? [] : [`${p.channel} ${s.link}`]))));
   const all = detail.mentions.map((m): MentionView => {
     const link = m.source?.link ?? null;
     return { ...m, covered: m.covered || (link !== null && cited.has(`${m.channel} ${link}`)), name: names(m.channel) };
@@ -397,14 +403,13 @@ function channelCoverage(channel: MemoChannel, data: MemoDetail["coverage"][numb
     info.push(kind("threads_without_points", coverageCopy.threadsWithoutPoints(n(summary.threadsWithoutPoints.length)), summary.threadsWithoutPoints));
   if (summary !== null && summary.messagesUncited > 0) info.push(kind("messages_uncited", coverageCopy.uncited(n(summary.messagesUncited))));
 
-  // Chỉ có tin không có chữ: dòng luôn thấy đã nói, tính thêm một chỗ (AC-22).
-  const onlyWithoutText = messages === 0 && withoutText !== null && withoutText > 0;
-  const gapCount = gaps.length + (onlyWithoutText ? 1 : 0);
-  return { ...base, gapCount, clean: gapCount === 0 && messages > 0, line: channelLine(counts, summary), gaps, info };
+  // Chỉ có tin không có chữ cũng là một chỗ, có dòng riêng để số ở nhãn bằng số dòng mở ra (AC-22).
+  if (messages === 0 && withoutText !== null && withoutText > 0) gaps.push(kind("without_text", coverageCopy.withoutText(n(withoutText))));
+  return { ...base, gapCount: gaps.length, clean: gaps.length === 0 && messages > 0, line: channelLine(counts, summary), gaps, info };
 }
 
 function channelLine(counts: Counts, summary: Summary | null): string {
-  const { messages, threadsRead, messagesWithoutText: withoutText } = counts;
+  const { messages, threadsRead, threadsSkipped, messagesWithoutText: withoutText } = counts;
   const m = formatCount(messages);
   const t = formatCount(threadsRead);
   let main: string;
@@ -412,8 +417,12 @@ function channelLine(counts: Counts, summary: Summary | null): string {
   else if (summary === null) main = coverageCopy.lineNotSummarized(m, t);
   else if (threadsRead === 0) main = coverageCopy.lineNoThread(m);
   else if (summary.threadsWithoutPoints.length > 0) main = coverageCopy.lineEmptyThreads(m, t, formatCount(summary.threadsWithoutPoints.length));
-  // Còn thread AI chưa trả lời hay tin chưa tóm thì không khẳng định thread nào cũng có ý.
-  else main = summary.threadsUnjudged.length === 0 && summary.messagesUnsummarized === 0 ? coverageCopy.lineAllThreads(m, t) : coverageCopy.lineCounts(m, t);
+  else {
+    // Chỉ khẳng định khi mọi thread đã đọc đều được AI xét: thread chưa đọc, thread không có trả lời nào có chữ (thành tin lẻ),
+    // thread chưa phán quyết hay tin chưa tóm thì chỉ đếm.
+    const all = threadsSkipped === 0 && summary.threads === threadsRead && summary.threadsUnjudged.length === 0 && summary.messagesUnsummarized === 0;
+    main = all ? coverageCopy.lineAllThreads(m, t) : coverageCopy.lineCounts(m, t);
+  }
   return withoutText !== null && withoutText > 0 ? `${main} ${coverageCopy.withoutText(formatCount(withoutText))}` : main;
 }
 

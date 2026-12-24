@@ -71,10 +71,16 @@ describe("177 AC-3 nội dung memo để đọc", () => {
     expect(detail({ content: content({ droppedItems: 2 }), channels: [notes([]), unread] })).toMatchObject({
       merge: { status: "done", reason: null, model: "m", discardedItems: 2 },
       coverage: [
-        { channel: "ch1", counts, summary: { status: "done", stopReason: null, chunks: 3, chunksFailed: 1, chunksNotRun: 0, truncated: 1, messagesUnsummarized: 5, messagesUncited: 4, discardedPoints: 7, threadsUnjudged: [REPLY], threadsWithoutPoints: [ROOT] } },
+        { channel: "ch1", counts, summary: { status: "done", stopReason: null, chunks: 3, chunksFailed: 1, chunksNotRun: 0, threads: 2, truncated: 1, messagesUnsummarized: 5, messagesUncited: 4, discardedPoints: 7, threadsUnjudged: [REPLY], threadsWithoutPoints: [ROOT] } },
         { channel: "ch2", counts: null, summary: null },
       ],
     });
+  });
+
+  it("số thread AI đã tóm đi theo độ phủ; memo lưu thiếu số này là null", () => {
+    const { threads: _, ...coverage } = summary([]).coverage;
+    const old = { ...notes([]), summary: summary([], { coverage: coverage as ChannelSummary["coverage"] }) };
+    expect(detail({ content: content(), channels: [notes([]), old] }).coverage.map((c) => c.summary?.threads)).toEqual([2, null]);
   });
 
   it("177 AC-22 số tin không có chữ; memo lưu trước khi có số này là null, không phải 0", () => {
