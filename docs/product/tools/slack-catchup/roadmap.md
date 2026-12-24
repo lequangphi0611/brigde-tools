@@ -73,7 +73,7 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 175b | ✅ API danh sách channel gộp các workspace, kiểm lựa chọn channel và khoảng ngày | S | 174b |
 | 173f | ✅ Tool trên shell, trang cấu hình của admin | S | 173b, 175b |
 | 174f | ✅ Màn kết nối, hướng dẫn tạo app Slack, thu hồi token | S | 174b, 173f |
-| 175f | Màn chọn channel và khoảng ngày | S | 175b, 174f |
+| 175f | ✅ Màn chọn channel và khoảng ngày | S | 175b, 174f |
 | 176b | ✅ Chạy nền, lưu ý và memo, tín hiệu tiến độ, huỷ, gián đoạn, API tạo memo | M | 175b, 172b |
 | 177b | ✅ API đọc, liệt kê, xoá memo; dựng link tin gốc | S | 176b |
 | 178b | ✅ Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 174b, 177b |
@@ -130,7 +130,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 |---|---|---|---|---|---|
 | 173 ✅ | **Tool xuất hiện trong app và trang cấu hình của admin:** nhập domain Slack được phép, thêm workspace vào danh sách, xác nhận gateway AI hiện tại được nhận nội dung Slack (lệch dấu vân thì đòi xác nhận lại). Chỉ admin thấy tool; chưa cấp được cho member | `catchup` + shell | có | M | 172 (đã qua điểm dừng 2) |
 | 174 ✅ | **Kết nối Slack bằng token cho từng workspace:** hướng dẫn tạo app từ manifest chỉ đọc, dán token, kiểm scope và workspace trước khi lưu, niêm phong, chỉ hiện dạng che, Thay/Xoá, báo khi token hỏng, cách thu hồi trên Slack | `catchup` (kết nối Slack) | có | M | 173 |
-| 175 | **Màn chọn channel và khoảng ngày:** một danh sách cho mọi workspace đã kết nối, có nhãn workspace, tìm theo tên, bỏ trùng channel dùng chung; chọn tối đa 5 channel, từ ngày đến ngày theo giờ Việt Nam; workspace chưa kết nối hoặc lỗi thì nói rõ | `catchup` | có | M | 174 |
+| 175 ✅ | **Màn chọn channel và khoảng ngày:** một danh sách cho mọi workspace đã kết nối, có nhãn workspace, tìm theo tên, bỏ trùng channel dùng chung; chọn tối đa 5 channel, từ ngày đến ngày theo giờ Việt Nam; workspace chưa kết nối hoặc lỗi thì nói rõ | `catchup` | có | M | 174 |
 
 **Xong khi:** admin kết nối cả hai workspace trên máy thật và thấy channel của cả hai trong một màn; token có quyền ghi hoặc thuộc workspace ngoài danh sách bị từ chối.
 

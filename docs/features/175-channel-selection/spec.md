@@ -1,6 +1,6 @@
 # 175 — Chọn channel và khoảng ngày (175b, 175f)
 
-- Trạng thái: in-progress (175b xong; 175f đang làm)
+- Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (kết nối Slack, chọn nguồn của memo)
 - Cần UI: có (175f)
@@ -113,7 +113,7 @@ Scenario Outline: AC-13 Workspace chưa đọc được
 Scenario: AC-14 Channel không chọn được
   Given channel có isExternal = true, và channel có isExternal = null
   Then cả hai vẫn hiện trong danh sách nhưng không chọn được, lý do bằng chữ ngay ở dòng
-  And true: chung với tổ chức khác nên tạm chưa cho gửi tới AI; null: Slack không cho biết có chung với tổ chức khác không nên tạm chưa cho gửi tới AI
+  And true: chung với tổ chức khác nên không gửi tới AI, hãy đọc trên Slack; null: Slack không cho biết có chung với tổ chức khác không nên không gửi tới AI, hãy đọc trên Slack
 
 Scenario: AC-15 Tìm theo tên
   When gõ một phần tên
@@ -356,8 +356,8 @@ Không có khung riêng: các mã còn lại, câu "không channel nào chọn �
 | Tên | #{tên channel}; không có tên: Channel không có tên {mã channel} (mã dùng `t-code`) |
 | Nhãn riêng tư | Riêng tư |
 | Workspace | {tên}; dùng chung: {tên} · cũng có ở {tên kia} (nhiều cái nối bằng ", ") |
-| `isExternal` = `true` | Chung với tổ chức khác nên tạm chưa cho gửi tới AI. |
-| `isExternal` = `null` | Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI. |
+| `isExternal` = `true` | Chung với tổ chức khác nên không gửi tới AI. Hãy đọc channel này trên Slack. |
+| `isExternal` = `null` | Slack không cho biết channel này có chung với tổ chức khác không, nên không gửi tới AI. Hãy đọc channel này trên Slack. |
 | Có channel nhưng không cái nào chọn được | Hiện không có channel nào chọn được. Lý do ghi ở từng dòng. |
 
 #### Workspace chưa đọc được
@@ -408,8 +408,8 @@ Channel và ngày lấy từ `selection` server trả, không lấy từ store.
 | `range_too_long` | phần ngày | Khoảng ngày dài hơn {ngày max} ngày. Chọn khoảng ngắn hơn. |
 | `date_in_future` | phần ngày | Đến ngày đang sau hôm nay. Chọn hôm nay hoặc ngày trước đó. |
 | `channel_not_member` | đúng channel | Không còn thấy channel này ở “{tên}”: có thể bạn đã rời channel hoặc channel đã được lưu trữ. Bỏ ra để kiểm tra tiếp. |
-| `channel_external` | đúng channel | Chung với tổ chức khác nên tạm chưa cho gửi tới AI. Bỏ ra để kiểm tra tiếp. |
-| `channel_sharing_unknown` | đúng channel | Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI. Bỏ ra để kiểm tra tiếp. |
+| `channel_external` | đúng channel | Chung với tổ chức khác nên không gửi tới AI. Bỏ ra để kiểm tra tiếp. |
+| `channel_sharing_unknown` | đúng channel | Slack không cho biết channel này có chung với tổ chức khác không, nên không gửi tới AI. Bỏ ra để kiểm tra tiếp. |
 | `channel_duplicate` | đúng channel | Channel này trùng với một channel khác bạn đã chọn (một channel có ở hai workspace). Bỏ một trong hai. |
 | `workspace_unavailable` | trên nút kiểm | Khối workspace như ở cột trái: tên, nhãn, câu, lối đi |
 | `workspace_not_found` | trên nút kiểm | Workspace “{tên}” không còn trong danh sách được phép. Bỏ các channel của workspace này, hoặc hỏi admin. |
@@ -535,3 +535,7 @@ advisor (175f): bỏ qua, một hướng rõ theo khuôn 174f, đảo lại đư
 | 175f-2 Design, GATE 2 | 2026-12-24 | Canvas 19 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 12 chỗ lệch; AC-13 (`needs_reentry`), AC-15 (khoảng trắng như "-") sửa chữ theo. Kế: e2e, cùng hai phần harness |
 | 175f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/175-slack-channel-selection.spec.ts` 53 test, orchestrator tự chạy: đỏ cả 53 vì chưa có màn. Khoá theo quyền user cấp, khoá lại 173 AC-10 và 174 AC-14 (thêm một mục nav). Harness thêm `/slack/channels` và `token?` cho `/slack/fail` |
 | 175f-4 Implement | 2026-12-24 | `tools/slack-catchup/features/channel-selection`; `mayTakeFocus` dời xuống `shared/`. E2e AC-20 "luồng đẩy nối lại" sai: đếm `/api/events` qua `page`, mà luồng chạy trong SharedWorker nên luôn 0; orchestrator bỏ bộ đếm, giữ kiểm nối lại phía server, khoá lại theo quyền user cấp |
+| 175f-5 Verify | 2026-12-24 | Mọi bước của `pnpm verify`: 1292/1293 e2e; ca đỏ là 092 AC-9 "Banner tới giờ" (Worklog, không đụng tới), chạy lại 8/8 xanh nên nghi chập chờn, chưa rõ nguyên nhân. Sau các sửa bên dưới: typecheck, unit web, 175 53/53. Verify đủ lần nữa gộp vào 176f |
+| 175f-6 Review | 2026-12-24 | Một must-fix (lỗi kiểm về muộn giật focus sang nút "Bỏ", gõ tiếp là mất channel), một should-fix (tải lại huỷ lần kiểm không báo), hai nit (danh sách theo tài khoản, nhãn "Riêng tư"): đã sửa, hai mục đầu đã dựng lại trên trình duyệt |
+| 175f-5b Dùng thử | 2026-12-24 | Vai vừa nghỉ về: làm được, trừ channel bị chặn (đúng thiết kế). Sửa: câu "tạm chưa cho gửi" gây hiểu là lỗi nhất thời, đổi thành "không gửi tới AI. Hãy đọc channel này trên Slack." và khoá lại e2e. Chuyển sang 176f: lỗi ngày bị cắt khi khung cuộn bên trong. Để lại: F5 mất lựa chọn (D-9); "đến ngày" là hôm nay (D-12); nối xong workspace không có lối quay lại |
+| 175f-6b Có gì mới | 2026-12-24 | Có note, orchestrator viết theo khuôn 174 |
