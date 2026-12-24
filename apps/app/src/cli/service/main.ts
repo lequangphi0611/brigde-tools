@@ -6,16 +6,20 @@ import { systemClock } from "../../shared/ports/clock.port.ts";
 import { DeployService } from "./deploy-service.ts";
 import { HttpAppProbe } from "./infrastructure/http-app-probe.ts";
 import { MacRestoreHost } from "./infrastructure/mac-restore-host.ts";
+import { NodeMovePackageBuilder, windowsTarPath } from "./infrastructure/move-package/node-move-package-builder.ts";
 import { NodeMovePackageReader } from "./infrastructure/move-package/node-move-package-reader.ts";
 import { NodeDirLock } from "./infrastructure/node-dir-lock.ts";
 import { NodeInstallFiles } from "./infrastructure/node-install-files.ts";
 import { NodeRestoreTarget } from "./infrastructure/node-restore-target.ts";
 import { platformAdapters } from "./infrastructure/platform-adapters.ts";
 import { PnpmPackageManager, resolveCmdPath } from "./infrastructure/pnpm-package-manager.ts";
+import { FileMasterKeyStore } from "../../shared/infrastructure/secrets/file-master-key-store.ts";
 import { SqliteDatabaseBackup } from "../../shared/infrastructure/sqlite/sqlite-database-backup.ts";
+import { SignalInterruptGuard } from "./infrastructure/signal-interrupt-guard.ts";
 import { StdinConfirm } from "./infrastructure/stdin-confirm.ts";
 import { TtyPassphrasePrompt } from "./infrastructure/tty-passphrase-prompt.ts";
 import { InstallService, type InstallEnvironment } from "./install-service.ts";
+import { PackService } from "./pack-service.ts";
 import { RollbackService } from "./rollback-service.ts";
 import { RestartService } from "./restart-service.ts";
 import { RestoreService } from "./restore-service.ts";
@@ -93,6 +97,19 @@ const result = await runService(process.argv.slice(2), {
       start: (root) => start.execute(root),
       out,
     }).execute(installEnvironment()),
+  pack: () =>
+    new PackService({
+      ...stopDeps,
+      folders,
+      confirm,
+      database,
+      dirLock,
+      builder: new NodeMovePackageBuilder({ tar: windowsTarPath(env) }),
+      prompt: new TtyPassphrasePrompt(),
+      interrupts: new SignalInterruptGuard(),
+      readMasterKey: (secretsDir) => new FileMasterKeyStore(secretsDir, systemClock).read(),
+      out,
+    }).execute(deployEnvironment, installRoot),
   // Chỉ lệnh `user` nạp module khôi phục (node:sqlite, context Identity); lệnh vận hành khác không đụng tới. L6 giữ nguyên.
   user: async (args) => (await import("../user/main-user.ts")).mainUser(args, installRoot),
   installRoot,
