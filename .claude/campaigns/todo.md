@@ -29,7 +29,7 @@
 | 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | ✅ | aef4f28 |
-| 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | đang làm (story 161; chờ user xem `docs/features/161-flaky-092-reminders/092-fix.patch` và cho khoá lại 092) | |
+| 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | ✅ (story 161; user duyệt khoá lại 092 ngày 2026-12-24) | d034986 |
 | 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | chờ | |
 | 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
@@ -46,7 +46,7 @@ K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành 
 
 ## Hẹn kế
 Không hẹn, chờ user gọi.
-Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a, không chờ gì.
+Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không chờ gì.
 
 ## Cần user xác nhận cuối chiến dịch
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.

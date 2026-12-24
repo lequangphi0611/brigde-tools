@@ -1,6 +1,6 @@
 # 161 — E2e 092 "nhắc giờ Worklog" đỏ ngẫu nhiên ở AC-5, AC-9, AC-12 (bugfix test)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant (chỉ test)
 - Context: không (không sửa code ứng dụng)
 - Cần UI: không
@@ -51,3 +51,5 @@ Không.
 | 1 Spec | 2026-12-24 | GATE A: orchestrator tự duyệt theo quyền uỷ chiến dịch todo. Không cần `/advise` |
 | 2 Bản sửa nháp | 2026-12-24 | Cùng điều kiện chậm: mỗi test 3/3 xanh. Tốc độ thường: cả file 18/18 xanh. Bỏ bước tua đồng hồ thì AC-9 đỏ; chèn token vào response thì AC-12 đỏ |
 | GATE B | 2026-12-24 | User xem bản sửa và đồng ý áp vào 092 rồi khoá lại. Lock chỉ đổi một dòng (092) |
+| 4 Verify | 2026-12-24 | Typecheck sạch, unit 8444 xanh, lock OK, e2e 1124/1124 xanh (chia ba phần song song, không chạy lại khi trượt). Bỏ `reviewer`: chỉ đổi test, không đụng code ứng dụng |
+| 4b Có gì mới | 2026-12-24 | Không có note (agent `whats-new-writer`) |
