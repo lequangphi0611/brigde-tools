@@ -25,6 +25,13 @@ export function tickTask(target: TickTarget, done: boolean, openChildren: number
   else tickQueue.set(target, done);
 }
 
+/** "Xong việc gốc" (158): cùng lệnh với ô tick, nhưng bấm lại thì bỏ câu lỗi cũ trước, như các lệnh khác. */
+export function finishRoot(target: TickTarget, openChildren: number): void {
+  tickQueue.forget(target.taskId);
+  dockStore.clearError();
+  tickTask(target, true, openChildren);
+}
+
 export type RenameOutcome = "saved" | "failed" | "gone" | "dropped";
 
 export async function renameTask(taskId: number, title: string): Promise<RenameOutcome> {

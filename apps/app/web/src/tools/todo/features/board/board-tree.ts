@@ -104,9 +104,13 @@ export function branchOfSticky(childOf: BoardTree["childOf"], sticky: Pick<Shown
   return { stickyIds: new Set([sticky.id, ...below.stickyIds]), taskIds: new Set([...sticky.tasks.map((t) => t.id), ...below.taskIds]), open: below.open };
 }
 
+/** Id mọi việc đã xong, theo bảng đang có (không theo lần tick đang gửi). */
+export const doneTaskIds = (tree: Pick<BoardTree, "stickies">): ReadonlySet<number> =>
+  new Set(tree.stickies.flatMap((s) => s.tasks.flatMap((t) => (t.doneAt === null ? [] : [t.id]))));
+
 /** Sticky con đã đóng (158): việc gốc đã xong và không còn việc chưa xong, theo bảng đang có (không theo lần tick đang gửi). */
 export function closedStickies(tree: Pick<BoardTree, "stickies">): ReadonlySet<number> {
-  const done = new Set(tree.stickies.flatMap((s) => s.tasks.flatMap((t) => (t.doneAt === null ? [] : [t.id]))));
+  const done = doneTaskIds(tree);
   return new Set(tree.stickies.flatMap((s) => (s.from !== null && done.has(s.from.taskId) && s.tasks.every((t) => t.doneAt !== null) ? [s.id] : [])));
 }
 
@@ -129,4 +133,11 @@ export function visibleStickies(tree: Pick<BoardTree, "stickies">, held: Readonl
     for (let sticky = byId.get(id); sticky !== undefined; sticky = sticky.from === null ? undefined : byId.get(sticky.from.stickyId)) hidden.delete(sticky.id);
   }
   return tree.stickies.filter((s) => !hidden.has(s.id));
+}
+
+/** Sticky vừa ẩn (158): lần trước có trong lưới (`before`), lần này không, mà vẫn còn trong cây (không phải bị xoá). */
+export function newlyHidden(before: readonly number[], visible: readonly number[], tree: { readonly stickies: ReadonlyArray<{ readonly id: number }> }): number[] {
+  const shown = new Set(visible);
+  const kept = new Set(tree.stickies.map((s) => s.id));
+  return before.filter((id) => !shown.has(id) && kept.has(id));
 }

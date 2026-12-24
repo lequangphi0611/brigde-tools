@@ -6,12 +6,14 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
 import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { boardTree, closedStickies, heldStickies, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
+import { boardTree, closedStickies, doneTaskIds, heldStickies, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
 import { quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
-import { tickTask } from "./board-writes.ts";
+import { finishRoot, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import { focusRowActions } from "./focus.ts";
+import { hideLock } from "./hide-lock.ts";
+import { useNewlyHidden } from "./use-newly-hidden.ts";
 import { useRestoredFocus } from "./use-restored-focus.ts";
 import { useStickyEditWatch } from "./use-sticky-edit-watch.ts";
 import { Orphans } from "./Orphans.tsx";
@@ -45,7 +47,7 @@ export function TodoBoardPage() {
   const [formFocus, setFormFocus] = useState(0);
   /** Sticky vừa tạo: con trỏ nhảy vào ô ghi nhanh của nó. */
   const [focusSticky, setFocusSticky] = useState<number | null>(null);
-  /** Vừa xoá một sticky con: đưa con trỏ về dòng việc gốc sau khi bảng vẽ lại. */
+  /** Một sticky con vừa bị gỡ lúc đang giữ focus (xoá, ẩn): đưa con trỏ về dòng việc gốc sau khi bảng vẽ lại. */
   const [returnTo, setReturnTo] = useState<StickyOrigin | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   /** Sticky mà thẻ báo là chưa được ẩn (158). */
@@ -93,8 +95,19 @@ export function TodoBoardPage() {
   // `tree.stickies` là cây đầy đủ (tiến độ, nhãn Hôm nay, câu đếm khi xoá); `visible` là danh sách đang hiện (lưới, đích chuyển, thứ tự).
   const visible = visibleStickies(tree, heldStickies(tree, { kept, pending, ticking: ticks.intents }));
   const closed = closedStickies(tree);
+  const done = doneTaskIds(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
   const order = visible.map((s) => s.id);
+  useNewlyHidden(order, tree, hideLock.start);
+  const rootOf = ({ from }: (typeof visible)[number]) =>
+    from === null
+      ? null
+      : { done: done.has(from.taskId), ticking: ticks.intents.has(from.taskId), failed: [...ticks.errors.values()].some((e) => e.taskId === from.taskId) };
+  const finish = (sticky: (typeof visible)[number]): void => {
+    const { from } = sticky;
+    if (from === null || ticks.intents.has(from.taskId) || hideLock.locked()) return;
+    finishRoot({ taskId: from.taskId, stickyId: from.stickyId, title: sticky.name }, openOf(progressOf(sticky)));
+  };
   const topics = topicsOf(stickies ?? []);
   const full = topics.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
@@ -179,7 +192,9 @@ export function TodoBoardPage() {
                 onKeep={onKeep}
                 childOf={tree.childOf}
                 onChildOpened={setFocusSticky}
-                onChildDeleted={setReturnTo}
+                onReturnToRoot={setReturnTo}
+                root={rootOf(sticky)}
+                onFinishRoot={() => finish(sticky)}
                 order={order}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
 import { leastUsedColor, stickyNamed, withoutSticky, withoutTask } from "./board-logic.ts";
-import { boardTree, branchOfSticky, branchOfTask, closedStickies, heldStickies, progressOf, topicsOf, visibleStickies } from "./board-tree.ts";
+import { boardTree, branchOfSticky, branchOfTask, closedStickies, heldStickies, newlyHidden, progressOf, topicsOf, visibleStickies } from "./board-tree.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const task = (id: number, stickyId: number, doneAt: string | null = null): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
@@ -92,5 +92,15 @@ describe("sticky con đã đóng thì ẩn (158 AC-1, 3, 6)", () => {
     expect(heldStickies(tree, { kept: new Set([9]), pending: [], ticking: new Map() })).toEqual(new Set([9]));
     expect(heldStickies(tree, { kept: new Set(), pending: [{ stickyId: 4 }], ticking: new Map() })).toEqual(new Set([4]));
     expect(heldStickies(tree, { kept: new Set(), pending: [], ticking: new Map([[3, false]]) })).toEqual(new Set([3]));
+  });
+});
+
+describe("sticky vừa ẩn (158 AC-9)", () => {
+  const tree = { stickies: [1, 2, 3].map((id) => ({ id })) };
+
+  it("lần trước có trong lưới, lần này không mà vẫn còn trong cây", () => {
+    expect(newlyHidden([1, 2, 3], [1, 3], tree)).toEqual([2]);
+    expect(newlyHidden([1, 2, 4], [1, 2], tree)).toEqual([]);
+    expect(newlyHidden([], [1], tree)).toEqual([]);
   });
 });

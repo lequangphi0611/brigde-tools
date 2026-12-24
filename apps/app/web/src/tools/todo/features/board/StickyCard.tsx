@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
-import { ChildFooter } from "./ChildFooter.tsx";
-import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
+import { ChildFooter, type ChildFooterState } from "./ChildFooter.tsx";
+import { arrangeTargets, canFinish, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { chooseForToday, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
@@ -27,6 +27,9 @@ interface StickyCardProps {
   readonly others: readonly ShownSticky[];
   /** Id các sticky đang hiện theo thứ tự: "Lên trước", "Xuống sau" và việc gốc được miễn gập (158). */
   readonly order: readonly number[];
+  /** Việc gốc của sticky con (158); `null` = sticky chủ đề. `done` theo server, `ticking`, `failed` là của lần tick việc gốc. */
+  readonly root: { readonly done: boolean; readonly ticking: boolean; readonly failed: boolean } | null;
+  readonly onFinishRoot: () => void;
   /** Việc gốc đã xong, không còn việc chưa xong (158): thẻ chỉ còn hiện vì đang được giữ. */
   readonly closed: boolean;
   /** Còn lần tick đang gửi trong sticky này. */
@@ -36,8 +39,8 @@ interface StickyCardProps {
   readonly childOf: ReadonlyMap<number, ShownSticky>;
   /** Vừa mở xong sticky con: trang đưa con trỏ tới đó. */
   readonly onChildOpened: (stickyId: number) => void;
-  /** Vừa xoá sticky con này: thẻ bị gỡ, trang đưa con trỏ về dòng việc gốc sau khi vẽ lại. */
-  readonly onChildDeleted: (from: StickyOrigin) => void;
+  /** Thẻ sticky con này bị gỡ (xoá, hay ẩn) lúc đang giữ focus: trang đưa con trỏ về dòng việc gốc sau khi vẽ lại. */
+  readonly onReturnToRoot: (from: StickyOrigin) => void;
   /** Khoá của hàng nút đang mở trên cả bảng (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
@@ -60,7 +63,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, onKeep, childOf, onChildOpened, onChildDeleted, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -98,6 +101,37 @@ export function StickyCard({ sticky, others, closed, ticking, onKeep, childOf, o
   const writing = text.trim() !== "" || editing.size > 0 || paste !== null;
   const unsavedText = writing || view.waitingCount > 0;
   const releaseOnBlur = useStickyKeep(sectionRef, { stickyId: sticky.id, closed, holds: unsavedText || ticking, onKeep });
+
+  const footer: ChildFooterState | null =
+    closed && unsavedText
+      ? { kind: "held" }
+      : from !== null && root !== null && canFinish({ rootDone: root.done, progress: progressOf(sticky), waitingCount: view.waitingCount, ticking, writing })
+        ? {
+            kind: "finish",
+            doneCount: sticky.doneCount,
+            title: sticky.name,
+            busy: root.ticking,
+            failed: root.failed,
+            onFinish: onFinishRoot,
+            // Cả thẻ bị gỡ (đã ẩn) thì ô ghi nhanh không còn trong trang: effect bên dưới lo đưa focus đi.
+            onFocusLost: () =>
+              queueMicrotask(() => {
+                const input = inputRef.current;
+                if (input?.isConnected && focusStayed(sectionRef.current)) input.focus({ preventScroll: true });
+              }),
+          }
+        : null;
+
+  /** Thẻ sticky con bị gỡ lúc đang giữ focus: về ⋯ của việc gốc, không để focus rơi về đầu trang. */
+  const leaving = useRef({ from, onReturnToRoot });
+  leaving.current = { from, onReturnToRoot };
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    return () => {
+      const { from, onReturnToRoot } = leaving.current;
+      if (from !== null && section?.contains(document.activeElement)) onReturnToRoot(from);
+    };
+  }, []);
 
   const stopEdit = (): void => {
     focusMore.current = focusStayed(sectionRef.current);
@@ -257,7 +291,7 @@ export function StickyCard({ sticky, others, closed, ticking, onKeep, childOf, o
     closeMenu(menuKey);
     if (!focusStayed(section)) return;
     if (from === null) target?.focus();
-    else onChildDeleted(from);
+    else onReturnToRoot(from);
   };
 
   const setRowEditing = (task: TaskRowView, open: boolean, gone = false): void => {
@@ -516,7 +550,7 @@ export function StickyCard({ sticky, others, closed, ticking, onKeep, childOf, o
         </div>
       </div>
       <BottomStrip strip={strip} doneCount={view.doneCount} onDone={jumpToDone} onMore={scrollBelow} />
-      {closed && unsavedText ? <ChildFooter /> : null}
+      {footer === null ? null : <ChildFooter state={footer} />}
     </section>
   );
 }

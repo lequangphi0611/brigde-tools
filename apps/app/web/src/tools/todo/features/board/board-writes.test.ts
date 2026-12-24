@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
-import { chooseForToday, deleteSticky, deleteTask, editSticky, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, tickTask, undoDelete } from "./board-writes.ts";
+import { chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, tickTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, doneCount: 0, tasks });
@@ -766,5 +766,21 @@ describe("xoá cả nhánh (157 AC-10)", () => {
     calls[0]!.answer(409, { error: code });
     await undone;
     expect(dockStore.snapshot().undoError).toBe(message);
+  });
+});
+
+describe("finishRoot (158 AC-9)", () => {
+  it("bấm lại thì bỏ câu lỗi cũ ngay, rồi gửi tick việc gốc", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1, "A")]));
+    const press = () => finishRoot({ taskId: 1, stickyId: 1, title: "A" }, 0);
+    press();
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    dockStore.report("câu lỗi cũ");
+    expect(tickQueue.snapshot().errors.size).toBe(1);
+    press();
+    expect(tickQueue.snapshot().errors.size).toBe(0);
+    expect(dockStore.snapshot().boardError).toBeNull();
+    expect(calls[1]).toMatchObject({ method: "PUT", url: "/api/todo/tasks/1/done", body: { done: true } });
   });
 });
