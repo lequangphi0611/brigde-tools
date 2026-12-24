@@ -8,6 +8,7 @@
 - Đã cho phép riêng (user 2026-12-23): thêm và khoá **một** e2e mới vào 146b cho ca "dán nhiều dòng vào sticky trống trên màn hình thấp" (review tìm ra lỗi sập bảng). Test phải đỏ trên `d81183d`, xanh sau khi sửa.
 - Đã cho phép riêng (user 2026-12-23): khoá 51 e2e của **147**; lúc implement được sửa **lỗi kỹ thuật** của riêng `e2e/specs/147-todo-today-strip.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Đã cho phép riêng (user 2026-12-24): khoá 49 e2e của **157**; sửa **lỗi kỹ thuật** của riêng `e2e/specs/157-todo-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
+- Đã cho phép riêng (user 2026-12-24): khoá 60 e2e của **158** và 8 chỗ sửa của 157; sửa **lỗi kỹ thuật** của riêng `e2e/specs/158-todo-close-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
