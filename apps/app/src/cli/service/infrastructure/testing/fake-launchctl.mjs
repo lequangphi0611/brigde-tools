@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // Thay /bin/launchctl trong test: `node <file này> <lệnh> <đối số…>`, có trạng thái trong file JSON ở FAKE_LAUNCHCTL_STATE:
 // { session, loaded, running, disabled, pid, lastExit, runAtLoad, disabledValue, fail: {<lệnh>: mã}, failEffect: [<lệnh> vẫn có tác dụng dù báo lỗi],
-//   lingerPrints (số lần print còn thấy job sau bootout), mode ("hang"), calls: [[...argv]] }.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+//   lingerPrints (số lần print còn thấy job sau bootout), mode ("hang"), calls: [[...argv]],
+//   spawn: true = chạy thật ProgramArguments của plist (biến môi trường tối thiểu như launchd), khi đó running/pid theo process thật }.
+import { spawn } from "node:child_process";
+import { existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 
 const file = process.env.FAKE_LAUNCHCTL_STATE;
 const state = JSON.parse(readFileSync(file, "utf8"));
 // Test khởi tạo `running: true` không cần tự đặt pid.
 if (state.running) state.pid ??= 100;
+if (state.spawn) state.running = Boolean(state.pid) && alive(state.pid);
 const argv = process.argv.slice(2);
 const [command, ...args] = argv;
 (state.calls ??= []).push(argv);
@@ -22,8 +26,31 @@ const effective = !forced || state.failEffect?.includes(command);
 const exit = (code = 0) => done(forced ?? code);
 const start = () => {
   state.running = true;
-  state.pid = (state.pid ?? 100) + 1;
+  state.pid = state.spawn ? spawnJob() : (state.pid ?? 100) + 1;
 };
+function spawnJob() {
+  const plist = readFileSync(state.plist, "utf8");
+  const text = (v) => v.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  const value = (key) => text(new RegExp(`<key>${key}</key>\\s*<string>(.*?)</string>`).exec(plist)[1]);
+  const program = [.../<key>ProgramArguments<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(plist)[1].matchAll(/<string>(.*?)<\/string>/g)].map((m) => text(m[1]));
+  const child = spawn(program[0], program.slice(1), {
+    cwd: value("WorkingDirectory"),
+    detached: true,
+    env: { HOME: homedir(), PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+    stdio: ["ignore", "ignore", openSync(value("StandardErrorPath"), "a")],
+  });
+  child.unref();
+  return child.pid;
+}
+/** Zombie tính là đã chết: trong container, process mồ côi có thể không được thu. */
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return process.platform !== "linux" || !/^\d+ \(.*\) Z/s.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
+  } catch {
+    return false;
+  }
+}
 
 if (state.mode === "hang") setInterval(() => {}, 1000);
 else if (command === "print") {
@@ -53,6 +80,7 @@ else if (command === "print") {
   if (effective && (state.loaded || state.disabled || !existsSync(args[1]))) done(forced ?? 5);
   if (effective) {
     state.loaded = true;
+    state.plist = args[1];
     if (state.runAtLoad) start();
   }
   exit();
@@ -63,6 +91,7 @@ else if (command === "print") {
 } else if (command === "kill") {
   if (!state.loaded || (!state.running && effective)) done(forced ?? 3);
   if (effective) {
+    if (state.spawn) process.kill(state.pid, "SIGKILL");
     state.running = false;
     state.lastExit = 9;
   }
@@ -70,6 +99,7 @@ else if (command === "print") {
 } else if (command === "bootout") {
   if (!state.loaded) done(forced ?? 3);
   if (effective) {
+    if (state.spawn && state.running) process.kill(state.pid, "SIGKILL");
     state.running = false;
     if (!(state.lingerPrints > 0)) state.loaded = false;
   }
