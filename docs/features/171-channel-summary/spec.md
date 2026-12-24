@@ -147,6 +147,9 @@ Story này **không có route HTTP** và không có lệnh. Hợp đồng nội 
 - Lưu dấu vân admin xác nhận, màn cấu hình (173b/173f). Lưu ý và memo (176).
 - `users.info`, `chat.getPermalink`.
 
+## Kết quả đo
+Ghi ở spec 172 (lệnh `slack-memo-trial` chạy bước tóm của 171).
+
 ## Câu hỏi mở
 - [ ] (172 đo) Cỡ phần và trần tin có hợp model thật của gateway không; số lần hỏi lại thực tế.
 - [ ] (172 chấm) Prompt có bắt đủ "việc đang chờ tôi" với tin tiếng Việt viết tắt không (A3 của vision).

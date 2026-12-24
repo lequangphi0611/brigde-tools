@@ -141,9 +141,11 @@ Story này **không có route HTTP**. Hợp đồng nội bộ cho 176 (chạy n
 - `chat.getPermalink` (link do code dựng), chia nhiều lần gộp khi quá lớn, hỏi lại ở bước gộp.
 
 ## Kết quả đo (user chạy ở mục 4 của chiến dịch, ghi số đếm)
-- [ ] `slack-check` (170) ở hai workspace: REACH (cả Task Scheduler), SCOPES, số tin, thread, `lookbackNeededDays`, RATE.
-- [ ] `slack-memo-trial` ở hai workspace: số lần gọi AI, thời gian, số ý, số ý rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên chưa có ý, `chunks`, `retries`, `threadsUnjudged`.
-- [ ] Phiếu chấm (scoring.md): câu 1–6.
+- [ ] `slack-check` (170) ở hai workspace: workspace 1 xong (số ở spec 170, chưa chạy lượt Task Scheduler); workspace 2 chưa chạy.
+- [ ] `slack-memo-trial` ở hai workspace: workspace 1 xong, workspace 2 chưa chạy. Workspace 1, kỳ nghỉ 2026-12-23 → 2026-12-24, 2 channel riêng tư:
+  - Lần 1 (08:41 UTC): đọc ch1 134 tin, 22 thread; ch2 25 tin, 5 thread; 12 người, 43 lần gọi Slack, không bị giới hạn. ch1 tóm xong (2 phần, 15 ý); lần gọi AI đầu của ch2 bị gateway trả 401 (`key_rejected`) nên dừng cả bước gộp (`PARTIAL`). Cùng key vừa dùng được ở ch1; nguyên nhân phía gateway chưa rõ.
+  - Lần 2 (chạy lại): ch1 13 ý, ch2 3 ý; gộp xong: 16 mục, 16 ý, dropped=0, waitingMoved=0, duplicates=0, invalidCodes=0; tin nhắc tên 25, chưa có ý 16; 4 lần gọi AI, 79 s (gộp 10,5 s, 1 lần gọi); model gateway báo `gpt-6-luna`.
+- [x] Phiếu chấm lần 2 (workspace 1): (1) việc chờ tôi thiếu ở danh sách ý: 0; (2) ý sai hoặc mờ trong memo: 0 sai, 2 mờ nhẹ; (3) 10 ý mở link so tin gốc: 0 sai, nhóm chờ tôi 0 sai; (4) memo giúp bắt đầu nhanh hơn, danh sách ý giúp tìm thread gốc; (5) 5 phút; (6) link đúng cấu trúc 25/25 (lần 1 user mở link: đúng tin).
 
 ## Câu hỏi mở
 - [ ] (điểm dừng 2) Giữ bước gộp, bỏ nó (hướng A), hay dừng tool; ngưỡng G1–G3 có giữ không.

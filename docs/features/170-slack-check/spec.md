@@ -188,7 +188,15 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 - `users.info`, `chat.getPermalink`: có trong danh sách method nhưng chưa dùng.
 - Gắn vào `pnpm diagnose`.
 
+## Kết quả đo (máy công ty, 2026-12-24, workspace 1; workspace 2 chưa chạy)
+- `--reach`: REACH OK ms=459 khi đặt `NODE_USE_ENV_PROXY=1` (`tlsEnv=none`). Chưa chạy lượt Task Scheduler.
+- SCOPES ok sau khi cho phép scope nền `identify` (Slack tự thêm; user đồng ý 2026-12-24). Header scope có mặt.
+- WORKSPACE match, `enterprise=yes enterpriseInstall=no`. `auth.test` trả host dạng `<tên>.slack.com`, khác host `<tên>.enterprise.slack.com` trong link tin nhắn; cần cờ `--show-host` để biết host đúng.
+- 1 channel riêng tư (24 channel đọc được): messages=7 threads=4 replies=18 oldThreads=1 lookbackNeededDays=1 (lookback 30) latestReplyMissing=0 threadsSkipped=0; 8 lần gọi, 4,5 s.
+- RATE: rateLimited=0, không phải chờ.
+
 ## Câu hỏi mở
+- [x] (đo 2026-12-24) `url` của `auth.test` là host `<tên>.slack.com`, không phải host enterprise; `x-oauth-scopes` có, kèm scope nền `identify`; `latest_reply` có (`latestReplyMissing=0`); chạy được qua proxy khi đặt `NODE_USE_ENV_PROXY=1`.
 - [ ] (Cần kiểm chứng ở máy thật) `url` của `auth.test` là domain workspace hay domain tổ chức; header `x-oauth-scopes` có mặt không, có scope nền không; `latest_reply` có trên tin gốc không; Node trên máy công ty có cần `NODE_USE_ENV_PROXY` không. Lệnh in đủ để trả lời các câu này.
 
 ## Kế hoạch implement
