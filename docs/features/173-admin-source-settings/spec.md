@@ -1,10 +1,10 @@
-# 173 — Cấu hình Slack Catchup của admin (173b)
+# 173 — Cấu hình Slack Catchup của admin (173b, 173f)
 
-- Trạng thái: in-progress (173b xong; 173f chờ)
+- Trạng thái: in-progress (173b xong; 173f đang làm)
 - Tool: slack-catchup
 - Context: catchup (kết nối Slack, khoá gateway)
-- Cần UI: không
-- Phần: 173b (backend, API). 173f làm trang cấu hình, đọc mục "Hợp đồng API"; lộ trình `docs/product/tools/slack-catchup/roadmap.md`
+- Cần UI: có (173f)
+- Phần: 173b (backend, API): AC-1 tới AC-9. 173f (giao diện): tool vào shell và trang cấu hình, AC-10 tới AC-20, đọc mục "Hợp đồng API". Các mục có chữ "(173f)" là của phần giao diện; lộ trình `docs/product/tools/slack-catchup/roadmap.md`
 
 ## User story
 Là admin, tôi muốn khai domain Slack được phép, danh sách workspace và xác nhận gateway AI hiện tại được nhận nội dung Slack, để các bước sau (dán token, đọc channel, tạo memo) chỉ chạy trong phạm vi tôi đã cho phép.
@@ -15,6 +15,13 @@ Là admin, tôi muốn khai domain Slack được phép, danh sách workspace v�
 3. Đối chiếu dấu vân gateway với trang Cài đặt AI rồi xác nhận.
 4. Sau này base URL AI đổi: trạng thái gateway thành "đã đổi", tool không gửi nội dung Slack tới khi admin xác nhận lại.
 5. Gõ sai địa chỉ workspace: xoá dòng đó rồi thêm lại.
+
+**Bổ sung 173f.** Vai: admin (`docs/product/users.md`), thường làm một lần trước khi dùng tool.
+- **Vào từ đâu:** nhóm "Slack Catchup" trên sidebar, mục duy nhất "Cài đặt Slack" (`/slack-catchup/admin`).
+- **Lần đầu:** trang nói cần làm gì trước: chưa có domain thì chưa thêm được workspace; chưa có base URL AI thì có link sang Cài đặt AI.
+- **Biết đã xong:** thấy domain, ít nhất một workspace, và gateway "đã xác nhận" kèm thời điểm.
+- **Khi lỗi:** câu lỗi nằm ở đúng phần đang làm, chữ đã gõ còn nguyên, sửa rồi gửi lại.
+- **Member:** không thấy tool; mở thẳng URL thì gặp trang chưa được cấp quyền sẵn có của shell.
 
 ## Acceptance criteria
 
@@ -74,6 +81,102 @@ Scenario: AC-9 Thân request
   Then thân strict: trường thừa, thiếu, JSON hỏng hoặc quá 2 KiB nhận 400 invalid_input
 ```
 
+### Giao diện (173f)
+Câu chữ chính xác do bước design chốt ở mục "UI (173f)". "Câu lỗi riêng" = mỗi mã một câu tiếng Việt, nói cách sửa, không hiện mã thô.
+
+```gherkin
+Scenario: AC-10 Admin thấy tool trên shell
+  Given admin đã đăng nhập
+  Then sidebar có nhóm "Slack Catchup" đứng sau Todo, trước Quản trị, với đúng một mục "Cài đặt Slack"
+  When bấm mục đó
+  Then URL là /slack-catchup/admin, mục được đánh dấu là trang hiện tại, trang có ba phần domain, workspace, gateway
+
+Scenario: AC-11 Member không thấy tool
+  Given member được cấp tool khác (hoặc không được cấp tool nào)
+  Then sidebar không có nhóm "Slack Catchup"
+  When mở thẳng /slack-catchup/admin
+  Then thấy trang chưa được cấp quyền của shell với data-tool = slack-catchup và data-reason = tool (không có tool nào: no-tools); URL giữ nguyên
+  And trang cấu hình không hiện, trình duyệt không gọi /api/slack-catchup/*
+
+Scenario: AC-12 Lần đầu, chưa cấu hình gì
+  Given chưa có domain, workspace hay base URL AI
+  When admin mở trang
+  Then phần domain có ô nhập trống và ví dụ cách ghi
+  And phần workspace nói cần đặt domain trước, chưa có ô thêm workspace
+  And phần gateway ở trạng thái no_gateway, có link tới /admin/ai-settings, không có nút xác nhận
+
+Scenario: AC-13 Đặt và đổi domain
+  When nhập "Tencongty" rồi lưu
+  Then trang hiện "tencongty.slack.com", tải lại vẫn còn, và phần workspace mở ô thêm
+  When nhập giá trị không phải địa chỉ Slack (vd "https://tencongty.slack.com/")
+  Then câu lỗi riêng ở phần domain, chữ đã gõ còn nguyên, domain đang lưu không đổi
+  Given danh sách workspace trống
+  Then lưu được domain khác
+  Given đã có workspace
+  Then không có ô đổi domain; trang nói phải xoá hết workspace trước
+  And workspace vừa được thêm ở tab khác nên lưu bị từ chối (workspaces_exist): câu lỗi riêng, và workspace đó hiện trong danh sách
+
+Scenario: AC-14 Thêm workspace
+  Given domain đã đặt, danh sách trống
+  Then trang nói chưa có workspace nào
+  When nhập tên và địa chỉ rồi thêm
+  Then danh sách có dòng mới với tên và địa chỉ đầy đủ, theo thứ tự thêm; hai ô trống lại; tải lại vẫn còn
+  And tên chứa ký tự như <b> hiện đúng nguyên văn, không thành định dạng
+
+Scenario Outline: AC-15 Không thêm được workspace
+  When thêm workspace mà server trả <mã>
+  Then câu lỗi riêng ở phần workspace, danh sách không đổi, chữ đã gõ còn nguyên; sửa rồi thêm lại được
+  Examples:
+    | mã                      | cách gây ra                                            |
+    | invalid_workspace_name  | tên trống hoặc dài hơn 60 ký tự                        |
+    | invalid_workspace_host  | địa chỉ không phải địa chỉ Slack                       |
+    | host_outside_domain     | domain "tencongty", địa chỉ "khac.slack.com"           |
+    | workspace_exists        | địa chỉ đã có trong danh sách                          |
+    | workspace_name_taken    | tên đã có, khác hoa thường                             |
+    | workspace_limit         | đã đủ 10 workspace                                     |
+
+Scenario: AC-16 Xoá workspace
+  When bấm xoá một workspace
+  Then hộp xác nhận nêu tên và địa chỉ workspace đó; chưa gửi gì
+  When huỷ hoặc bấm Escape
+  Then hộp đóng, danh sách không đổi
+  When xác nhận
+  Then dòng đó mất, các dòng khác giữ nguyên, tải lại vẫn vậy
+
+Scenario: AC-17 Không xoá được workspace
+  Given workspace còn người kết nối Slack hoặc còn memo đang chạy
+  When xác nhận xoá
+  Then câu lỗi nói workspace đang được dùng nên chưa xoá, dòng đó còn nguyên
+  And trang không bao giờ gửi confirmed: true (178f làm phần này)
+  Given workspace đã bị xoá ở tab khác
+  When xác nhận xoá
+  Then trang nói workspace không còn, và danh sách bỏ dòng đó
+
+Scenario: AC-18 Bốn trạng thái gateway
+  Then no_gateway: nói chưa có base URL AI dùng được (chưa đặt hoặc cần nhập lại), link tới Cài đặt AI, không có nút xác nhận
+  And not_confirmed: hiện dạng che và dấu vân hiện tại, trùng với hai giá trị ở trang Cài đặt AI, và nút xác nhận
+  And confirmed: hiện dấu vân và thời điểm xác nhận, không có nút xác nhận
+  And changed: cảnh báo gateway đã đổi và tool không gửi nội dung Slack tới khi xác nhận lại; hiện dấu vân đã xác nhận, dấu vân hiện tại và nút xác nhận
+  And trạng thái luôn có chữ, không chỉ màu; base URL đầy đủ không có trong trang hay response
+
+Scenario: AC-19 Xác nhận gateway
+  Given trạng thái not_confirmed hoặc changed
+  When bấm xác nhận
+  Then trạng thái thành confirmed, tải lại vẫn vậy
+  Given base URL AI vừa bị đổi ở nơi khác sau khi trang đã mở
+  When bấm xác nhận
+  Then không xác nhận gì; trang báo gateway vừa đổi và hiện dấu vân mới; không tự gửi lại
+  When admin bấm xác nhận lần nữa
+  Then trạng thái confirmed với dấu vân mới
+  And base URL không còn dùng được lúc bấm (409 no_gateway): trang chuyển sang trạng thái no_gateway
+
+Scenario: AC-20 Đang tải, lỗi tải, lỗi gửi
+  Then lần tải đầu chưa xong: trang báo đang tải, chưa hiện ba phần
+  And tải lỗi (mạng, 500): khối lỗi có nút "Thử lại"; bấm khi server đã ổn thì hiện ba phần
+  And đang gửi một thao tác: nút của thao tác đó không bấm thêm được, chỉ một request đi
+  And gửi lỗi mạng, 500 hay mã lạ: câu lỗi chung ở phần đang làm, chữ đã gõ và dữ liệu đang hiện còn nguyên, thử lại được
+```
+
 | AC | Khoá bằng | File |
 |---|---|---|
 | AC-1 | unit | `apps/app/src/server/tool-catalog.test.ts`, `apps/app/src/server/api-route.test.ts`, `apps/app/src/server/slack-catchup-access.test.ts` |
@@ -81,6 +184,10 @@ Scenario: AC-9 Thân request
 | AC-4 | unit | `…/infrastructure/sqlite-allowed-workspace-repository.test.ts`, `…/application/source-settings.test.ts` |
 | AC-5, AC-6, AC-7 | unit | `…/application/source-settings.test.ts`, `apps/app/src/server/slack-catchup-access.test.ts` |
 | AC-8, AC-9 | unit | `…/application/source-settings.test.ts`, `apps/app/src/server/slack-catchup-access.test.ts` |
+| AC-10, AC-11 | e2e + unit web | `e2e/specs/173-slack-catchup-settings.spec.ts`; `apps/app/web/src/app/router.test.ts` (route), `apps/app/web/src/app/identity/tool-access.test.ts` (registry thật: member không thấy tool) |
+| AC-12, AC-13, AC-14, AC-16, AC-17, AC-20 | e2e | `e2e/specs/173-slack-catchup-settings.spec.ts` |
+| AC-15 | e2e cả sáu mã; unit web: bảng mã → câu lỗi, gồm `domain_not_set` và mã lạ | như trên; `source-settings-logic.test.ts` của feature |
+| AC-18, AC-19 | e2e; unit web: trạng thái → phần hiện, có nút hay không | như trên |
 
 `…` = `apps/app/src/tools/slack-catchup/contexts/catchup`.
 
@@ -155,6 +262,37 @@ Nguồn, đọc 2026-12-24. **Tài liệu chính thức của Anthropic:** [A1] 
 
 **Muốn hết chỗ "chưa biết":** thêm vào `litellm-check` vài dòng thử stream, `retry-after`, số token cache và batches rồi user chạy trên máy công ty. Việc này ngoài 173b, cần user đồng ý.
 
+## Tác động web (173f)
+- **Tool:** `apps/app/web/src/tools/slack-catchup/` gồm `tool.ts`, `routes.ts`, `features/source-settings/` (theo khuôn `features/jira-settings` của Worklog Assistant: `api.ts`, `use-source-settings.ts`, copy, logic thuần có test, trang và ba khối). Thêm một dòng ở `apps/app/web/src/app/tool-registry.ts` (trước `adminTool`) và nối route ở `apps/app/web/src/app/router.tsx`.
+- **Khai tool:** `id: "slack-catchup"`, `system: true`. Sửa ghi chú của `system` ở `tool-definition.ts`: cũng dùng cho tool đang ở `ADMIN_ONLY_TOOLS`.
+- **Route:** `/slack-catchup/admin`, `beforeLoad` gọi `requireTool` rồi `requireAdminPage`; khi mở tool cho member (M4) và bỏ `system`, trang này vẫn chỉ admin. Mục nav có `adminOnly: true`, testid `nav-catchup-settings`.
+- **Chừa chỗ:** `/slack-catchup` cho màn chính (175f, 176f), `/slack-catchup/connections` cho 174f, `/slack-catchup/memos/$id` cho 177f. 173f không tạo route nào trong số này: mở ra là trang không tìm thấy. Các mục sau đứng trước "Cài đặt Slack".
+- **Dữ liệu:** query `["slack-catchup", "source-settings"]`, tải lại khi quay lại cửa sổ. Mỗi lần ghi xong, kể cả lỗi, thì `invalidateQueries` theo `apps/app/web/CLAUDE.md`. Nút xác nhận gửi dấu vân đang hiện trên màn, không đọc lại trước khi gửi.
+- **Test kiến trúc:** `apps/app/web/src/architecture.test.ts` tự quét thư mục mới (tool không import tool khác hay `app/`, feature qua `index.ts`, không mã màu); không cần sửa. Link tới Cài đặt AI là `Link to="/admin/ai-settings"`, không import `app/admin`.
+- **E2E đã khoá phải sửa:** hai test so đúng cả danh sách nhóm trên sidebar. Mỗi chỗ thêm `"slack-catchup"` trước `"admin"`, không đổi gì khác:
+  - `e2e/specs/088-worklog-tool-shell.spec.ts`, AC-1 (dòng 139)
+  - `e2e/specs/145-todo-sticky-board.spec.ts`, AC-1 (dòng 179)
+- **Backend:** không đổi.
+
+### Dựng trạng thái trong e2e
+Không cần thêm route `/__test__`: `reset` đã xoá mọi bảng, còn lại dùng API thật bằng cookie admin.
+
+| Cần | Cách |
+|---|---|
+| Domain, workspace, đủ 10 workspace | `PUT …/admin/domain`, `POST …/admin/workspaces` |
+| `not_confirmed` | `PUT /api/admin/ai-settings/base-url` |
+| `confirmed`, `changed` | xác nhận trên màn, rồi `PUT` base URL khác |
+| `no_gateway` | sau `reset`; hoặc `harness.setAiMasterKey("lost")` khi đã có base URL (ca cần nhập lại) |
+| 409 `gateway_changed`, `workspaces_exist`, 404 `workspace_not_found` | mở trang trước, rồi đổi bằng API |
+| 409 `workspace_in_use` | domain `<tổ chức>.enterprise.slack.com`, workspace host `duan-a.slack.com`, rồi `PUT /api/slack-catchup/connections/:id` với token giả của workspace A trong `FAKE_SLACK_WORKSPACES`. Ca memo đang chạy: đã khoá bằng unit ở 178b |
+| Đang tải, lỗi mạng, 500 | `page.route` giữ hoặc trả lỗi, như các e2e có sẵn |
+
+## UI (173f)
+Chờ bước design. Cần chốt: bố cục ba phần, câu chữ từng trạng thái và từng mã lỗi, `data-testid`. Ràng buộc:
+- Trang có testid `catchup-settings-page`; phần gateway có thuộc tính `data-status` mang mã trạng thái.
+- Gợi ý ở ô địa chỉ workspace: với Slack Enterprise phải ghi địa chỉ riêng của workspace, không phải địa chỉ tổ chức thấy trong link tin nhắn.
+- Không dùng chữ "gateway" trơ trọi: nói kèm đây là địa chỉ AI (LiteLLM) sẽ nhận nội dung Slack.
+
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 `ADMIN_ONLY_TOOLS`** trong danh mục nền tảng: tool có thật, chỉ admin, chưa cấp được. Không dùng `SYSTEM_TOOLS` (khu quản trị của nền tảng, không bao giờ cấp được). Khi làm M4 thì chuyển sang `GRANTABLE_TOOLS`; vì vậy route đọc vẫn khai `adminOnly` để chuyển mà quên cũng không lộ.
 - **D-2 Domain là tổ chức, workspace là host cụ thể.** Đo ở 170: token trả `<workspace>.slack.com`, khác host `<tổ chức>.enterprise.slack.com`. So một domain duy nhất với token thì hai workspace không cùng khớp được, nên mỗi workspace có host riêng và token phải khớp host trong danh sách. Host của workspace 2 chưa đo; nếu Slack trả cùng một host cho cả hai thì bước thêm sẽ báo `workspace_exists` và phải phân biệt bằng `team_id`.
@@ -165,18 +303,28 @@ Nguồn, đọc 2026-12-24. **Tài liệu chính thức của Anthropic:** [A1] 
 - **D-7 Tối đa 10 workspace, tên 1–60 ký tự**: số tạm.
 - **D-8 Một workspace là đủ cho M0** (user chốt 2026-12-24): giữ bước gộp và ngưỡng G1–G3. Cổng dùng thật cuối M2 vẫn đòi cả hai workspace.
 
+Tạm chốt cho 173f (analyst đề xuất):
+- **D-9 Tên:** tool "Slack Catchup", mục nav "Cài đặt Slack".
+- **D-10 Member** gặp trang chưa được cấp quyền có sẵn. Câu "Liên hệ admin nếu bạn cần dùng" hơi lệch vì tool chưa cấp được, nhưng member không có đường nào dẫn tới URL này; không thêm biến thể mới.
+- **D-11 Đã có workspace thì ẩn ô đổi domain** và nói lý do, thay vì cho gõ rồi báo lỗi.
+- **D-12 `workspace_in_use`** chỉ báo lỗi. Số người kết nối và memo đang chạy để 178f đưa vào hộp xác nhận.
+- **D-13 Không chủ đề đẩy:** tab khác thấy thay đổi khi quay lại cửa sổ hoặc tải lại.
+
 advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orchestrator tự so phương án theo `.claude/agents/solution-advisor.md` (D-1, D-2, D-6 và bảng kỹ thuật).
 
 ## Ngoài phạm vi
 - Token, bảng kết nối, kiểm `enterprise_id` (174b); gỡ workspace trọn luồng (178b); trang cấu hình (173f).
 - Sửa tên hay host của workspace (xoá rồi thêm); rút lại xác nhận gateway; chủ đề đẩy.
 - Mọi thay đổi ở `packages/ai-core`.
+- (173f) Màn kết nối (174f), chọn channel (175f), hộp gỡ workspace trọn luồng (178f), cấp tool cho member (M4).
 
 ## Câu hỏi mở
 - [x] ADR-0070 và ADR-0071: user duyệt 2026-12-24.
 - [x] Ba đề xuất cho 176b: gọi song song, gọi lại một lần theo `retry-after`, lưu số token. User chốt 2026-12-24, đã làm (spec 176).
 - [ ] Có thêm phần thử gateway vào `litellm-check` không.
 - [ ] Host của workspace 2 (D-2).
+- [ ] **(173f, phải hỏi user, chặn bước khoá e2e)** Cho sửa và khoá lại một dòng ở mỗi e2e 088 và 145 (mục "Tác động web")? Hai story này ngoài danh sách chiến dịch nên quyền uỷ `e2e:lock` không gồm chúng. Khuyến nghị: đồng ý; cách khác là không đưa tool vào sidebar.
+- [ ] (173f) Tên hiển thị "Slack Catchup": dùng tạm, user chốt lúc nào cũng được.
 
 ## Kế hoạch implement
 1. Domain: `allowed-workspace.ts`, `gateway-confirmation.ts` (+ test).
@@ -184,6 +332,14 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 3. Application `source-settings.ts`, `catchup-line.ts` (+ test).
 4. HTTP, danh mục tool, composition root, `server/app.ts` (+ test phân quyền, bảng route, L19).
 5. Docs: hướng dẫn tool, context, thuật ngữ, ADR, lộ trình, vận hành.
+
+**173f** (sau design và e2e đỏ):
+1. Khai tool, route, registry, với trang chỉ có tải, lỗi tải (AC-10, AC-11, AC-20) + unit router, `tool-access`.
+2. `api.ts`, logic thuần: mã lỗi → câu, trạng thái gateway → phần hiện (+ test).
+3. Khối domain (AC-12, AC-13).
+4. Khối workspace: thêm, xoá có xác nhận (AC-14 tới AC-17).
+5. Khối gateway (AC-18, AC-19).
+6. Docs: hướng dẫn tool (màn hình, thư mục web), lộ trình; `whats-new.json` với `tool: "app"`, `audience: "admin"`.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -195,3 +351,5 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 | 5 Verify | 2026-12-24 | Phiên duet không cài package: test thuần (domain, application, SQLite, L19, migration) chạy tại chỗ bằng Node với vitest tự viết ngoài repo; test route, typecheck đủ và e2e do CI của PR #47 chạy |
 | 6 Review | 2026-12-24 | Orchestrator tự đọc lại diff, không có agent review riêng |
 | 6b Có gì mới | 2026-12-24 | Để 173f soạn: người dùng chưa thấy gì, story 173 chưa ✅ |
+| 173f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-10 tới AC-20, tác động web, cách dựng trạng thái e2e. Harness đủ, API không thiếu gì chặn việc. Chờ user: sửa e2e 088, 145 |
+| 173f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-10 tới AC-20 và D-9 tới D-13 theo quyền user cấp (spec, ADR, design, khoá e2e). advisor: bỏ qua — chỉ là giao diện theo khuôn `jira-settings`, API không đổi. Còn chờ user: sửa và khoá lại e2e 088, 145 |

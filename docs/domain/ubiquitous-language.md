@@ -377,7 +377,7 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Việc chờ tôi bị gộp sang nhóm khác | `waitingMoved` | Catchup | (172) Ý `waiting_on_me` chỉ được memo dẫn ở nhóm khác; hiện riêng để không bị đọc lướt |
 | Tin nhắc tên | `ReaderMention`, `findReaderMentions` | Catchup | (172) Tin trong kỳ nghỉ gắn @ người đọc hoặc gọi tên/cách gọi của họ; code lọc, không qua AI, luôn hiện đủ |
 | Link tin gốc | `slackMessageLink` | Catchup | (172) Link về tin trên Slack do code dựng từ địa chỉ workspace đã khớp domain, mã channel và `ts` |
-| Tool chỉ admin | `ADMIN_ONLY_TOOLS`, `isAdminOnlyTool` | Nền tảng | (173) Tool có thật nhưng chưa cấp được cho member; cổng phân quyền chặn member như tool hệ thống |
+| Tool chỉ admin | `ADMIN_ONLY_TOOLS`, `isAdminOnlyTool` | Nền tảng | (173) Tool có thật nhưng chưa cấp được cho member; cổng phân quyền chặn member như tool hệ thống. (173f) Web khai bằng `ToolDefinition.system`, nên member không thấy trên sidebar |
 | Workspace được phép | `AllowedWorkspace` | Catchup | (173) Workspace Slack admin cho tool đọc: tên gợi nhớ và host mà token phải khớp đúng |
 | Xác nhận gateway | `GatewayConfirmation`, `GatewayStatus` | Catchup | (173) Admin cho phép gateway AI có dấu vân này nhận nội dung Slack; base URL đổi thì trạng thái thành `changed` và phải xác nhận lại |
 | Kết nối Slack | `StoredSlackConnection`, `SlackConnections` | Catchup | (174) User token Slack của một người ở một workspace được phép, lưu niêm phong; mỗi người mỗi workspace một kết nối |
