@@ -349,3 +349,5 @@ Mỗi bước một commit, theo TDD.
 | 1 Phân tích | 2026-12-24 | Spec draft, 16 AC, cỡ M, 5 câu hỏi mở, không ADR. Đã thử trên bản sao: e2e đã khoá với hai nút mới (343 xanh), với ô ngày trong hàng nút (2 đỏ); cách ô ngày của Chromium nhận phím. Không re-lock e2e nào |
 | 1b Tư vấn | 2026-12-24 | advisor (solution): khuyên bảng `todo_signal` theo tham chiếu, hai route ghi; quyết theo khuyến nghị, nhận cả bốn chỗ sửa spec. Không ADR |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ "spec+review". Năm câu hỏi mở tạm theo đề xuất, **chờ user xác nhận ở GATE design** |
+| 2 Design | 2026-12-24 | Canvas 17 khung: https://claude.ai/artifact/LkXc5UEK2A5P5XYxkNPA82. Không token mới, thêm `IconFlag` |
+| GATE 2 | 2026-12-24 | **Chờ user duyệt:** canvas; năm câu hỏi mở (đề xuất trong spec); các chỗ lệch AC: câu "Nhập hạn rồi nhấn Enter" ở ô trống, dòng đọc lại nằm **dưới** ô, đang nhập thì ẩn chữ hạn cũ và không mở được ô sửa tên, "Bỏ hạn" dùng chung "Đang lưu…", mở ⋯ ở dòng thường thì chừa 18px dưới tên, cờ cộng hạn khác năm thì hai dòng chữ. E2e nên kiểm thêm: ở 1280×800, bấm cờ xong chữ "Quan trọng" còn trong tầm nhìn |
