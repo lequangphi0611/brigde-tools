@@ -1,4 +1,4 @@
-# ADR-0073: Chạy nền trên macOS bằng LaunchAgent, dùng chung bố cục cài và use case với Windows
+# ADR-0075: Chạy nền trên macOS bằng LaunchAgent, dùng chung bố cục cài và use case với Windows
 
 - Trạng thái: Accepted
 - Ngày: 2026-12-24

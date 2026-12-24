@@ -48,7 +48,7 @@ AC-1, 3, 4 khoá bằng unit (fake) trong `deploy-service.test.ts`, `rollback-se
 | M7 | Rollback ngay sau deploy | Về bản trước |
 
 ## Quyết định
-- Theo ADR-0073: dùng lại toàn bộ use case của 020b, chỉ thay adapter. Giải nén bằng `/usr/bin/tar`.
+- Theo ADR-0075: dùng lại toàn bộ use case của 020b, chỉ thay adapter. Giải nén bằng `/usr/bin/tar`.
 - Safari tự giải nén zip tải về là mặc định đã biết của macOS (Cần kiểm chứng: M6). Chỉ ghi hướng dẫn, không thêm code nhận biết.
 
 ## Ngoài phạm vi

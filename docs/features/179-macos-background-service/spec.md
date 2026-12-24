@@ -1,6 +1,6 @@
 # 179 — Cài và chạy nền trên macOS
 
-- Trạng thái: approved
+- Trạng thái: in-progress (bước 1–3 xong, bước 4 dở; đang bàn giao)
 - Tool: platform
 - Context: không có context mới; CLI vận hành (`apps/app/src/cli/service/`) và launcher (`scripts/service/launcher.mjs`), ngoài process app
 - Cần UI: không
@@ -243,7 +243,7 @@ Mục đích: biết sớm macOS có chỗ nào khác dự đoán, trước khi 
 
 ## Tác động domain
 - **Thuật ngữ:** "Tác vụ chạy nền" gồm cả LaunchAgent (đã ghi). Không aggregate, event, migration.
-- **ADR:** `docs/architecture/adr/0073-macos-launch-agent-service.md`.
+- **ADR:** `docs/architecture/adr/0075-macos-launch-agent-service.md`.
 
 ## Ngoài phạm vi
 - **Thông báo macOS.** App không hiện toast trên Mac; `app.log` có `[toast] FAIL` cho mỗi issue mới. Chuông trong app vẫn đủ (user chấp nhận).
@@ -275,8 +275,9 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và `pnpm test ap
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
-| 1 Phân tích | 2026-12-24 | Spec draft, 9 AC, ADR-0073 Proposed |
+| 1 Phân tích | 2026-12-24 | Spec draft, 9 AC, ADR-0075 Proposed |
 | 1b Tư vấn | 2026-12-24 | advisor (solution): quyền Local Network, stop không gỡ LaunchAgent, mã no_gui_session, trạng thái chưa nạp và bị tắt, service.json 0600, cho user thử Mac sớm; quyết theo khuyến nghị. Chưa qua GATE 1 |
 | 1c Hoàn thiện | 2026-12-24 | Spec đầy đủ sau 181: thiết kế, lệnh `launchctl`, 11 bước. Tự chọn: chép cả PATH của phiên cài thay vì dựa vào Homebrew; không chép biến token; chặn thư mục cài trong Desktop/Documents/Downloads; hướng dẫn macOS ở file riêng |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ chiến dịch. Biến proxy có thể chứa mật khẩu proxy: chấp nhận vì `service.json` là 0600; hướng dẫn macOS phải nói rõ |
 | 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không đổi màn hình nào |
+| 4 Implement | 2026-12-24 | Bước 1–3 xong: `13d0bfb0`, `80ed675a`, `f2dda07b`. Bước 4 dở ở `134e5375`, đã gỡ khỏi cây. Việc còn lại và cách lấy bản dở: `.claude/campaigns/mac-mini.md`, mục "TODO bàn giao" |

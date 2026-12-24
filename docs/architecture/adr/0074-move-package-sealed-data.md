@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (nới ADR-0040; user duyệt 2026-12-24)
 - Ngày: 2026-12-24
-- Liên quan: story 180 (`docs/features/180-restore-on-new-machine/spec.md`), 183 (`docs/features/183-pack-for-new-machine/spec.md`), ADR-0073, ADR-0027 (khoá `dataDir` khi đụng DB), ADR-0040 và ADR-0043 (khoá chủ), ADR-0015 (khoá một instance)
+- Liên quan: story 180 (`docs/features/180-restore-on-new-machine/spec.md`), 183 (`docs/features/183-pack-for-new-machine/spec.md`), ADR-0075, ADR-0027 (khoá `dataDir` khi đụng DB), ADR-0040 và ADR-0043 (khoá chủ), ADR-0015 (khoá một instance)
 
 ## Bối cảnh
 User muốn gói mang được app, DB, log và cả bí mật, mã hoá bằng mật khẩu nhập lúc đóng gói. ADR-0040 cố ý để khoá chủ ngoài `app.db` và ngoài bản sao lưu, vì có cả hai là mở được mọi key AI và token Jira. Gói lại đi qua USB hoặc thư mục mạng. `node_modules` và bản build không dùng chéo hệ điều hành được. Máy mới chưa có repo. `instance.lock` chỉ chặn hai app trên cùng `dataDir`, không chặn được hai máy.

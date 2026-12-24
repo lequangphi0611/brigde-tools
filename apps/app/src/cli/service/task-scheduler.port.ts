@@ -24,7 +24,7 @@ export class TaskSchedulerError extends Error {
 }
 
 /**
- * Port: tác vụ chạy nền (Windows: PowerShell `ScheduledTasks`, ADR-0026; macOS: LaunchAgent qua `launchctl`, ADR-0073).
+ * Port: tác vụ chạy nền (Windows: PowerShell `ScheduledTasks`, ADR-0026; macOS: LaunchAgent qua `launchctl`, ADR-0075).
  * `query` không ném khi task không có (trả `state: "missing"`). Các lệnh còn lại ném `TaskSchedulerError` khi bị từ chối.
  * `end` và `unregister` idempotent (task không chạy / không có → không lỗi).
  */

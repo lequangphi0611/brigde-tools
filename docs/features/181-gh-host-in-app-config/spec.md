@@ -1,6 +1,6 @@
 # 181 — Đặt máy chủ GitHub (`ghHost`) trong `config.json`
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform
 - Context: hạ tầng dùng chung (`startup.ts`, `app-config.ts`), CLI `service`, `github-check`, `scripts/diagnose/index.mjs`; không đổi domain
 - Cần UI: không, chỉ đổi một câu hướng dẫn có sẵn
@@ -126,3 +126,6 @@ Không thêm e2e. Các câu có chữ `GH_HOST` đang bị e2e 009 và 011 khoá
 | 1b Tư vấn | 2026-12-24 | advisor (solution): so host sau khi chuẩn hoá, dòng lỗi nêu lối ra, từ chối thì nhả khoá, không kiểm định dạng GH_HOST; quyết theo khuyến nghị |
 | GATE 1 | 2026-12-24 | User duyệt |
 | 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không màn hình mới, không e2e mới (khoá bằng unit) |
+| 4 Implement | 2026-12-24 | 7 bước, `5f910607`…`587bc4c7`. Dòng `gh_host=` in ở `main-wiring.ts` vì file log mở ở đó |
+| 6 Review | 2026-12-24 | 1 must-fix: board bỏ khỏi `config.json` còn issue nên đổi máy chủ lọt kiểm. Sửa ở `5b58abf8` kèm 3 should-fix; "đang có dữ liệu" = còn project theo dõi hoặc còn issue. Orchestrator đọc lại bản sửa, chưa chạy lượt review thứ hai |
+| 6b Có gì mới | 2026-12-24 | Không có note (`whats-new-writer`) |

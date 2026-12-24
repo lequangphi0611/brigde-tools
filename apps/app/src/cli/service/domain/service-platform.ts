@@ -5,7 +5,7 @@ import { DEPLOY_SHORTCUT_FILE, deployShortcutCmd } from "./deploy-shortcut.ts";
 import { DEFAULT_INSTALL_DIR } from "./install-dir.ts";
 import { makeServicePaths, servicePaths, type ServicePaths } from "./service-paths.ts";
 
-/** Phần khác nhau giữa hai hệ điều hành của CLI `service` (179, ADR-0073). Object thuần. */
+/** Phần khác nhau giữa hai hệ điều hành của CLI `service` (179, ADR-0075). Object thuần. */
 export interface ServicePlatform {
   readonly id: "win32" | "darwin";
   readonly path: path.PlatformPath;

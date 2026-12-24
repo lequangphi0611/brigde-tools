@@ -3,7 +3,7 @@ import { TASK_NAME } from "./task-definition.ts";
 
 export const LAUNCH_AGENT_LABEL = "local.bridge-tools";
 
-/** LaunchAgent của macOS (179, ADR-0073). `kind` phân biệt với `TaskDefinition` của Windows. */
+/** LaunchAgent của macOS (179, ADR-0075). `kind` phân biệt với `TaskDefinition` của Windows. */
 export interface LaunchAgentDefinition {
   readonly kind: "launch-agent";
   /** Tên tác vụ dùng chung (`TASK_NAME`); adapter đổi sang `label`. */

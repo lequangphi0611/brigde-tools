@@ -11,7 +11,7 @@ function isAbsoluteFor(platform: string, p: string): boolean {
   return path.posix.isAbsolute(p);
 }
 
-/** macOS chặn app nền đọc ba thư mục này của home (ADR-0073). APFS mặc định không phân biệt hoa/thường. */
+/** macOS chặn app nền đọc ba thư mục này của home (ADR-0075). APFS mặc định không phân biệt hoa/thường. */
 function inMacProtectedDir(dir: string, homedir: string): boolean {
   const d = dir.toLowerCase();
   return ["Desktop", "Documents", "Downloads"].some((name) => {

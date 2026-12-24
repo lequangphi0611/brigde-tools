@@ -338,8 +338,8 @@ Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 181 | **Đặt máy chủ GitHub trong `config.json`** thay cho biến môi trường `GH_HOST`; biến vẫn thắng nên bản đang chạy không đổi. [Spec](../features/181-gh-host-in-app-config/spec.md) | Vận hành | – | S | – |
-| 179 | **Cài và chạy nền trên macOS:** install, start, stop, restart, status, uninstall, user bằng cùng bộ lệnh với Windows; hướng dẫn dùng Mac làm server. [Spec](../features/179-macos-background-service/spec.md), ADR-0073 | Vận hành | – | M | 181 |
+| 181 ✅ | **Đặt máy chủ GitHub trong `config.json`** thay cho biến môi trường `GH_HOST`; biến vẫn thắng nên bản đang chạy không đổi. [Spec](../features/181-gh-host-in-app-config/spec.md) | Vận hành | – | S | – |
+| 179 | **Cài và chạy nền trên macOS:** install, start, stop, restart, status, uninstall, user bằng cùng bộ lệnh với Windows; hướng dẫn dùng Mac làm server. [Spec](../features/179-macos-background-service/spec.md), ADR-0075 | Vận hành | – | M | 181 |
 | 182 | **Deploy và rollback trên macOS** từ zip GitHub, giữ sao lưu DB và tự rollback như Windows. [Spec](../features/182-macos-deploy-rollback/spec.md) | Vận hành | – | S | 179 |
 | 180 | **Khôi phục trên máy mới:** định dạng gói đã mã hoá, và một lệnh trên Mac để build, khôi phục, chạy. [Spec](../features/180-restore-on-new-machine/spec.md), ADR-0074 | Vận hành | – | M | 179, 181 |
 | 183 | **Đóng gói trên Windows** bằng một lệnh: app, DB, bí mật, log, mã hoá bằng mật khẩu; máy cũ dừng hẳn sau khi xong. [Spec](../features/183-pack-for-new-machine/spec.md) | Vận hành | – | M | 180 |
