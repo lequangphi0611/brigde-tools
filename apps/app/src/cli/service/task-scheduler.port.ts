@@ -1,3 +1,4 @@
+import type { LaunchAgentDefinition } from "./domain/launch-agent.ts";
 import type { TaskDefinition } from "./domain/task-definition.ts";
 
 export type TaskState = "missing" | "ready" | "running" | "disabled";
@@ -8,6 +9,8 @@ export interface TaskInfo {
   readonly lastRunAt: string | null;
   /** `LastTaskResult` (có thể âm nếu là HRESULT int32); null = chưa có. */
   readonly lastResult: number | null;
+  /** Đã cài nhưng hệ điều hành không cho biết giờ chạy cuối (launchd, 179). */
+  readonly lastRunUnknown?: boolean;
 }
 
 /** Lỗi Task Scheduler đã phân loại thành mã ngắn (vd `access_denied`, hex HRESULT); không chứa đường dẫn. */
@@ -21,13 +24,16 @@ export class TaskSchedulerError extends Error {
 }
 
 /**
- * Port: Task Scheduler của Windows (adapter thật: PowerShell `ScheduledTasks`, ADR-0026).
+ * Port: tác vụ chạy nền (Windows: PowerShell `ScheduledTasks`, ADR-0026; macOS: LaunchAgent qua `launchctl`, ADR-0073).
  * `query` không ném khi task không có (trả `state: "missing"`). Các lệnh còn lại ném `TaskSchedulerError` khi bị từ chối.
  * `end` và `unregister` idempotent (task không chạy / không có → không lỗi).
  */
 export interface TaskScheduler {
   query(name: string): Promise<TaskInfo>;
-  register(definition: TaskDefinition): Promise<void>;
+  /** Nhận sai loại định nghĩa của nền tảng thì ném `bad_definition`. */
+  register(definition: TaskDefinition | LaunchAgentDefinition): Promise<void>;
+  /** Kiểm trước khi ghi gì (179): mã lỗi hoặc null. Không cài đặt = null. */
+  preflight?(): Promise<string | null>;
   run(name: string): Promise<void>;
   end(name: string): Promise<void>;
   unregister(name: string): Promise<void>;

@@ -1,3 +1,4 @@
+import type { LaunchAgentDefinition } from "../domain/launch-agent.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";
 import { psQuote } from "../domain/task-definition.ts";
 import { TaskSchedulerError, type TaskInfo, type TaskScheduler, type TaskState } from "../task-scheduler.port.ts";
@@ -53,7 +54,8 @@ if ($i.LastRunTime -and $i.LastRunTime.Year -ge 2000) { $last = $i.LastRunTime.T
     };
   }
 
-  async register(d: TaskDefinition): Promise<void> {
+  async register(d: TaskDefinition | LaunchAgentDefinition): Promise<void> {
+    if ("kind" in d) throw new TaskSchedulerError("bad_definition");
     const s = d.settings;
     await this.exec(`$a = New-ScheduledTaskAction -Execute ${psQuote(d.action.execute)} -Argument ${psQuote(d.action.arguments)} -WorkingDirectory ${psQuote(d.action.workingDirectory)}
 $t = New-ScheduledTaskTrigger -AtLogOn -User ${psQuote(d.trigger.user)}

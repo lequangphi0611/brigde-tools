@@ -16,9 +16,20 @@ export class NodeInstallFiles implements InstallFiles {
       },
     });
   }
-  writeText(file: string, content: string): void {
+  writeText(file: string, content: string, mode?: number): void {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, content, "utf8");
+    if (mode === undefined) {
+      fs.writeFileSync(file, content, "utf8");
+      return;
+    }
+    // Mở (cắt rỗng), đặt quyền bằng fchmod (không chịu umask, áp cả file đã có), rồi mới ghi nội dung.
+    const fd = fs.openSync(file, "w", mode);
+    try {
+      fs.fchmodSync(fd, mode);
+      fs.writeFileSync(fd, content, "utf8");
+    } finally {
+      fs.closeSync(fd);
+    }
   }
   readText(file: string): string {
     return fs.readFileSync(file, "utf8");

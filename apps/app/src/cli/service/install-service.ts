@@ -43,6 +43,8 @@ export interface InstallEnvironment {
   readonly nodePath: string;
   /** `DOMAIN\user` hiện tại. */
   readonly user: string;
+  /** (179) để so `node` trong PATH với `nodePath`; ném khi đường dẫn không tồn tại. */
+  readonly realpath?: (p: string) => string;
 }
 
 export interface InstallDeps {

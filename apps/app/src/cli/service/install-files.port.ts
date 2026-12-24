@@ -15,7 +15,8 @@ export interface InstallFiles {
   ensureDir(dir: string): void;
   /** Chép đệ quy `from` vào `to`, bỏ mục mà `filter(relative)` trả false (bỏ cả cây nếu là thư mục). */
   copyTree(from: string, to: string, filter: CopyFilter): void;
-  writeText(file: string, content: string): void;
+  /** `mode` (179): file mang đúng quyền này trước khi có nội dung, kể cả khi file cũ rộng quyền hơn. */
+  writeText(file: string, content: string, mode?: number): void;
   readText(file: string): string;
   readTextOrNull(file: string): string | null;
   exists(path: string): boolean;

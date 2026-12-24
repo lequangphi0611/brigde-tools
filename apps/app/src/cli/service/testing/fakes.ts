@@ -2,6 +2,7 @@ import path from "node:path";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import type { AppProbe, ProbeResult } from "../app-probe.port.ts";
 import type { AppProcesses } from "../app-processes.port.ts";
+import type { LaunchAgentDefinition } from "../domain/launch-agent.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";
 import type { CopyFilter, FileStat, InstallFiles } from "../install-files.port.ts";
 import type { PackageManager, PackageResult } from "../package-manager.port.ts";
@@ -23,6 +24,8 @@ export class FakeTaskScheduler implements TaskScheduler {
   lastRunAt: string | null = null;
   lastResult: number | null = null;
   registered: TaskDefinition | null = null;
+  registeredAgent: LaunchAgentDefinition | null = null;
+  lastRunUnknown: boolean | undefined;
   registerError: string | null = null;
   runError: string | null = null;
   unregisterError: string | null = null;
@@ -34,12 +37,13 @@ export class FakeTaskScheduler implements TaskScheduler {
   constructor(private readonly log: OpLog = []) {}
 
   async query(): Promise<TaskInfo> {
-    return { state: this.state, lastRunAt: this.lastRunAt, lastResult: this.lastResult };
+    return { state: this.state, lastRunAt: this.lastRunAt, lastResult: this.lastResult, ...(this.lastRunUnknown === undefined ? {} : { lastRunUnknown: this.lastRunUnknown }) };
   }
-  async register(definition: TaskDefinition): Promise<void> {
+  async register(definition: TaskDefinition | LaunchAgentDefinition): Promise<void> {
     this.log.push("task.register");
     if (this.registerError) throw new TaskSchedulerError(this.registerError);
-    this.registered = definition;
+    if ("kind" in definition) this.registeredAgent = definition;
+    else this.registered = definition;
     this.state = "ready";
   }
   async run(name: string): Promise<void> {
@@ -58,6 +62,7 @@ export class FakeTaskScheduler implements TaskScheduler {
     if (this.unregisterError) throw new TaskSchedulerError(this.unregisterError);
     this.state = "missing";
     this.registered = null;
+    this.registeredAgent = null;
   }
 }
 
@@ -128,6 +133,8 @@ export class FakeInstallFiles implements InstallFiles {
   readonly files = new Map<string, string>();
   readonly dirs = new Set<string>();
   readonly mtimes = new Map<string, number>();
+  /** Quyền của file được ghi kèm `mode`. */
+  readonly modes = new Map<string, number>();
   private failing: string[] = [];
   /** `pathApi`: mặc định Windows; test macOS truyền `path.posix`. */
   constructor(
@@ -165,8 +172,9 @@ export class FakeInstallFiles implements InstallFiles {
       this.files.set(this.p.join(to, rel), content);
     }
   }
-  writeText(file: string, content: string): void {
+  writeText(file: string, content: string, mode?: number): void {
     this.guard("write", file);
+    if (mode !== undefined) this.modes.set(file, mode);
     this.files.set(file, content);
   }
   readText(file: string): string {
