@@ -54,7 +54,7 @@ export interface InstallDeps {
   readonly files: InstallFiles;
   readonly clock: Clock;
   readonly sleeper: Sleeper;
-  /** Lối tắt `Deploy Bridge Tools.cmd` trên Desktop (020b). */
+  /** Lối tắt deploy trên Desktop (020b; macOS: 182). */
   readonly folders: UserFolders;
 }
 
@@ -205,16 +205,14 @@ export class InstallService {
     const up = await waitForProbe({ probe, clock, sleeper }, port, (r) => r === "app", START_TIMEOUT_MS);
     if (!up) return { lines: [...lines, formatServiceLine("FAIL", "install", "step=start_timeout"), formatServiceDetail("log", paths.serviceLog(installRoot))], exitCode: 1 };
 
-    // AC-16 (020b): lối tắt Desktop ghi sau khi cài xong; lỗi chỉ là WARN. macOS chưa có lối tắt (182).
+    // AC-16 (020b): lối tắt Desktop ghi sau khi cài xong; lỗi chỉ là WARN.
     const shortcut: string[] = [];
-    if (platform.shortcut) {
-      try {
-        const desktop = await folders.desktop();
-        if (desktop === null) throw new Error("no_desktop");
-        files.writeText(p.join(desktop, platform.shortcut.fileName), platform.shortcut.content(installRoot));
-      } catch {
-        shortcut.push(formatServiceLine("WARN", "desktop_shortcut_failed"));
-      }
+    try {
+      const desktop = await folders.desktop();
+      if (desktop === null) throw new Error("no_desktop");
+      files.writeText(p.join(desktop, platform.shortcut.fileName), platform.shortcut.content(installRoot), platform.shortcut.mode);
+    } catch {
+      shortcut.push(formatServiceLine("WARN", "desktop_shortcut_failed"));
     }
 
     return { lines: [...lines, formatServiceLine("OK", "install", `release=${id}`, `port=${port}`), formatServiceDetail("dir", installRoot), ...shortcut], exitCode: 0 };

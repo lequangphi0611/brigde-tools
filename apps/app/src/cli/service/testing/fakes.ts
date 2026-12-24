@@ -5,7 +5,7 @@ import type { AppProcesses } from "../app-processes.port.ts";
 import type { LaunchAgentDefinition } from "../domain/launch-agent.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";
 import type { CopyFilter, FileStat, InstallFiles } from "../install-files.port.ts";
-import type { PackageManager, PackageResult } from "../package-manager.port.ts";
+import type { PackageEnv, PackageManager, PackageResult } from "../package-manager.port.ts";
 import { DatabaseBackupError, type DatabaseBackup } from "../../../shared/ports/database-backup.port.ts";
 import type { Confirm } from "../confirm.port.ts";
 import type { DirLock, DirLockHandle } from "../dir-lock.port.ts";
@@ -114,13 +114,16 @@ export class FakePackageManager implements PackageManager {
   calls: string[] = [];
   constructor(private readonly log: OpLog = []) {}
   logFiles: string[] = [];
-  async install(dir: string, logFile: string): Promise<PackageResult> {
+  envs: Array<PackageEnv | undefined> = [];
+  async install(dir: string, logFile: string, env?: PackageEnv): Promise<PackageResult> {
+    this.envs.push(env);
     this.log.push("pnpm.install");
     this.calls.push(`install:${dir}`);
     this.logFiles.push(logFile);
     return this.failInstall;
   }
-  async build(dir: string, logFile: string): Promise<PackageResult> {
+  async build(dir: string, logFile: string, env?: PackageEnv): Promise<PackageResult> {
+    this.envs.push(env);
     this.log.push("pnpm.build");
     this.calls.push(`build:${dir}`);
     this.logFiles.push(logFile);
@@ -239,6 +242,7 @@ export class FakeZipArchive implements ZipArchive {
   constructor(
     private readonly files: FakeInstallFiles,
     private readonly log: OpLog = [],
+    private readonly p: path.PlatformPath = w,
   ) {}
   async list(zipFile: string): Promise<ZipListResult> {
     this.log.push(`zip.list:${zipFile}`);
@@ -248,7 +252,7 @@ export class FakeZipArchive implements ZipArchive {
     this.log.push(`zip.extract:${toDir}`);
     this.extracted.push({ zip: zipFile, toDir });
     if (!this.extractResult.ok) return this.extractResult;
-    for (const [rel, content] of Object.entries(this.extractFiles.get(zipFile) ?? {})) this.files.seed(w.join(toDir, rel), content);
+    for (const [rel, content] of Object.entries(this.extractFiles.get(zipFile) ?? {})) this.files.seed(this.p.join(toDir, rel), content);
     return { ok: true };
   }
   async sha256(file: string): Promise<string> {
@@ -323,9 +327,12 @@ export class FakeDirLock implements DirLock {
   readonly busy = new Map<string, number>();
   readonly held = new Set<string>();
   acquired: string[] = [];
-  constructor(private readonly log: OpLog = []) {}
+  constructor(
+    private readonly log: OpLog = [],
+    private readonly p: path.PlatformPath = w,
+  ) {}
   acquire(dir: string, fileName: string): DirLockHandle | "busy" {
-    const key = w.join(dir, fileName);
+    const key = this.p.join(dir, fileName);
     const remaining = this.busy.get(key) ?? 0;
     if (remaining > 0 || this.held.has(key)) {
       if (remaining > 0 && remaining !== Infinity) this.busy.set(key, remaining - 1);

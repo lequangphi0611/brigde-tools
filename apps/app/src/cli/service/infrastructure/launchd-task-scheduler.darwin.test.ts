@@ -30,6 +30,7 @@ interface FakeState {
   failEffect?: string[];
   lingerPrints?: number;
   hiddenPrints?: number;
+  exitPrints?: number;
   mode?: string;
   calls?: string[][];
 }
@@ -207,6 +208,18 @@ describe("LaunchdTaskScheduler: end và unregister", () => {
     expect(s.actions()).toEqual([`kill SIGKILL ${S}`, `kill SIGKILL ${S}`]);
     expect(s.state()).toMatchObject({ loaded: true, running: false });
     await setup().scheduler.end(TASK_NAME);
+  });
+  it("end: chờ tới khi launchd hết thấy pid, nên run ngay sau đó thật sự chạy lại (182)", async () => {
+    const s = setup({ loaded: true, running: true, exitPrints: 3 }, { plist: true });
+    await s.scheduler.end(TASK_NAME);
+    expect(s.slept()).toBe(600);
+    await s.scheduler.run(TASK_NAME);
+    expect(s.actions()).toEqual([`kill SIGKILL ${S}`, `kickstart ${S}`]);
+  });
+  it("end: pid không biến mất thì thôi chờ sau 2 giây, không ném", async () => {
+    const s = setup({ loaded: true, running: true, exitPrints: 1000 }, { plist: true });
+    await s.scheduler.end(TASK_NAME);
+    expect(s.slept()).toBe(2_000);
   });
   it("end: lỗi mà vẫn chạy -> kill_<n>", async () => {
     await expect(setup({ loaded: true, running: true, fail: { kill: 1 } }).scheduler.end(TASK_NAME)).rejects.toMatchObject({ code: "kill_1" });

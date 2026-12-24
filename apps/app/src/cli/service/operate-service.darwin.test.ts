@@ -1,5 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { deployShortcutCommand } from "./domain/deploy-shortcut.ts";
 import { serializeServiceConfig } from "./domain/service-config.ts";
 import { servicePlatform } from "./domain/service-platform.ts";
 import { RestartService } from "./restart-service.ts";
@@ -71,18 +72,28 @@ describe("Lệnh vận hành trên macOS (179, AC-5)", () => {
     expect((await s.status.execute("/khong/co")).lines).toEqual(["[service] STATUS task=missing app=down release=none version=unknown port=unknown last_run=never last_result=none"]);
   });
 
-  it("uninstall: gỡ LaunchAgent, giữ thư mục cài, không tìm lối tắt trên Desktop", async () => {
+  it("uninstall: gỡ LaunchAgent, giữ thư mục cài, xoá đúng lối tắt của mình", async () => {
     const s = setup();
-    let asked = 0;
-    s.folders.desktop = async () => {
-      asked++;
-      return "/Users/an/Desktop";
-    };
+    const file = "/Users/an/Desktop/Deploy Bridge Tools.command";
+    s.folders.desktopDir = "/Users/an/Desktop";
+    s.files.seed(file, deployShortcutCommand(ROOT));
     expect(await s.uninstall.execute(ROOT)).toEqual({ lines: ["[service] OK uninstall", `[service] dir=${ROOT}`, "[service] WARN remove_dir_manually"], exitCode: 0 });
-    expect(asked).toBe(0);
+    expect(s.files.exists(file)).toBe(false);
     expect(s.scheduler.state).toBe("missing");
     expect(s.files.exists(`${ROOT}/service.json`)).toBe(true);
     expect(await s.uninstall.execute(ROOT)).toEqual({ lines: ["[service] OK uninstall already_removed"], exitCode: 0 });
+  });
+
+  it.each([
+    ["của thư mục cài khác", deployShortcutCommand("/opt/bt")],
+    ["file lạ cùng tên", "#!/bin/sh\necho hi\n"],
+  ])("uninstall giữ lối tắt %s", async (_n, text) => {
+    const s = setup();
+    const file = "/Users/an/Desktop/Deploy Bridge Tools.command";
+    s.folders.desktopDir = "/Users/an/Desktop";
+    s.files.seed(file, text);
+    expect((await s.uninstall.execute(ROOT)).lines).toHaveLength(3);
+    expect(s.files.readTextOrNull(file)).toBe(text);
   });
 
   it("chưa cài: not_installed, exit 2", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickNodePath } from "./node-path.ts";
-import { darwinServiceEnv } from "./service-env.ts";
+import { darwinPackageEnv, darwinServiceEnv } from "./service-env.ts";
 
 const SOURCE = "/Users/an/src/bt";
 const HOME = "/Users/an";
@@ -90,5 +90,19 @@ describe("darwinServiceEnv (AC-3)", () => {
     expect(Object.keys(out).sort()).toEqual([...Object.keys(copied), "PATH", "APP_DATA_DIR"].sort());
     expect(out).toMatchObject(copied);
     expect(darwinServiceEnv({ ...base, env: { HTTPS_PROXY: "" } })).not.toHaveProperty("HTTPS_PROXY");
+  });
+});
+
+describe("darwinPackageEnv (182)", () => {
+  it("biến của phiên, phủ bằng service.json.env; PATH đã ghi đứng trước PATH của phiên", () => {
+    expect(darwinPackageEnv({ HOME: "/Users/an", PATH: "/usr/bin:/bin", HTTPS_PROXY: "cũ" }, { PATH: "/opt/homebrew/bin", HTTPS_PROXY: "http://proxy" })).toEqual({
+      HOME: "/Users/an",
+      PATH: "/opt/homebrew/bin:/usr/bin:/bin",
+      HTTPS_PROXY: "http://proxy",
+    });
+  });
+  it("thiếu một trong hai PATH: không có mục rỗng (mục rỗng nghĩa là thư mục hiện tại)", () => {
+    expect(darwinPackageEnv({}, { PATH: "/a" })["PATH"]).toBe("/a");
+    expect(darwinPackageEnv({ PATH: "/b" }, {})["PATH"]).toBe("/b");
   });
 });

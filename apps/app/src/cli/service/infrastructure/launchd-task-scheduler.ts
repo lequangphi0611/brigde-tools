@@ -24,6 +24,7 @@ export interface LaunchdOptions {
 const PLIST_MODE = 0o644;
 const UNLOAD_WAIT_MS = 5_000;
 const SPAWN_WAIT_MS = 2_000;
+const EXIT_WAIT_MS = 2_000;
 const POLL_MS = 200;
 
 /**
@@ -151,7 +152,12 @@ export class LaunchdTaskScheduler implements TaskScheduler {
 
   async end(_name: string): Promise<void> {
     const outcome = await this.launchctl("kill", "SIGKILL", this.service);
-    if (outcome.code !== 0 && (await this.running())) throw this.failure("kill", outcome);
+    // Lệnh trả về trước khi launchd ghi nhận job đã dừng: chờ, để `run` ngay sau đó không tưởng job cũ còn chạy.
+    for (let waited = 0; await this.running(); waited += POLL_MS) {
+      if (outcome.code !== 0) throw this.failure("kill", outcome);
+      if (waited >= EXIT_WAIT_MS) return;
+      await this.options.sleeper.sleep(POLL_MS);
+    }
   }
 
   async unregister(_name: string): Promise<void> {

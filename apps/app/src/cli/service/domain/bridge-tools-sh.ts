@@ -1,7 +1,4 @@
-/** Quote chuỗi cho POSIX sh: nháy đơn, nháy đơn bên trong viết thành `'\''`. */
-function shQuote(value: string): string {
-  return `'${value.replaceAll("'", "'\\''")}'`;
-}
+import { shQuote } from "./sh-quote.ts";
 
 const fail = (code: string): string => `{ echo '[service] FAIL ${code}'; exit 2; }`;
 

@@ -11,7 +11,6 @@ import { platformAdapters } from "./infrastructure/platform-adapters.ts";
 import { PnpmPackageManager, resolveCmdPath } from "./infrastructure/pnpm-package-manager.ts";
 import { SqliteDatabaseBackup } from "../../shared/infrastructure/sqlite/sqlite-database-backup.ts";
 import { StdinConfirm } from "./infrastructure/stdin-confirm.ts";
-import { WindowsTarZipArchive } from "./infrastructure/windows-tar-zip-archive.ts";
 import { InstallService } from "./install-service.ts";
 import { RollbackService } from "./rollback-service.ts";
 import { RestartService } from "./restart-service.ts";
@@ -26,8 +25,8 @@ import { UninstallService } from "./uninstall-service.ts";
 const env = process.env;
 const probe = new HttpAppProbe();
 const files = new NodeInstallFiles();
-const { platform, scheduler, processes, folders } = platformAdapters({ platform: process.platform, homedir: homedir(), uid: process.getuid?.() ?? 0, files, sleeper: systemSleeper });
-// Không có npm_execpath (chạy từ bridge-tools.cmd hoặc lối tắt Desktop) → PnpmPackageManager dùng `cmd /c pnpm` (020b, ADR-0027).
+const { platform, scheduler, processes, folders, zip } = platformAdapters({ platform: process.platform, homedir: homedir(), uid: process.getuid?.() ?? 0, files, sleeper: systemSleeper });
+// Không có npm_execpath (chạy từ bridge-tools.cmd hoặc lối tắt Desktop) → PnpmPackageManager dùng `cmd /c pnpm` (020b, ADR-0027), macOS: `env pnpm` (182).
 const packages = new PnpmPackageManager({ nodePath: process.execPath, pnpmPath: env["npm_execpath"] ?? "", cmdPath: resolveCmdPath(env), platform: process.platform });
 const common = { platform, scheduler, probe, files, clock: systemClock, sleeper: systemSleeper };
 const stopDeps = { ...common, processes };
@@ -66,7 +65,7 @@ const result = await runService(process.argv.slice(2), {
     new DeployService({
       ...stopDeps,
       packages,
-      zip: new WindowsTarZipArchive(),
+      zip,
       folders,
       confirm,
       database,

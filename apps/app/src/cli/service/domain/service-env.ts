@@ -56,3 +56,11 @@ export function darwinServiceEnv(input: DarwinServiceEnvInput): Record<string, s
     ...Object.fromEntries(copied),
   };
 }
+
+/**
+ * Biến cho pnpm lúc `deploy` trên macOS (182): biến của phiên, phủ bằng `service.json.env` (lối tắt hoặc Terminal mới có thể
+ * thiếu proxy, CA); `PATH` là PATH đã ghi lúc cài rồi tới PATH của phiên.
+ */
+export function darwinPackageEnv(session: Readonly<Record<string, string | undefined>>, serviceEnv: Readonly<Record<string, string>>): Record<string, string | undefined> {
+  return { ...session, ...serviceEnv, PATH: [serviceEnv["PATH"], session["PATH"]].filter(Boolean).join(":") };
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Thay /bin/launchctl trong test: `node <file này> <lệnh> <đối số…>`, có trạng thái trong file JSON ở FAKE_LAUNCHCTL_STATE:
 // { session, loaded, running, disabled, pid, lastExit, runAtLoad, disabledValue, fail: {<lệnh>: mã}, failEffect: [<lệnh> vẫn có tác dụng dù báo lỗi],
-//   hiddenPrints (số lần print chưa thấy pid), lingerPrints (số lần print còn thấy job sau bootout), mode ("hang"), calls: [[...argv]],
+//   exitPrints (số lần print còn thấy pid sau kill), hiddenPrints (số lần print chưa thấy pid), lingerPrints (số lần print còn thấy job sau bootout), mode ("hang"), calls: [[...argv]],
 //   spawn: true = chạy thật ProgramArguments của plist (biến môi trường tối thiểu như launchd), khi đó running/pid theo process thật }.
 import { spawn } from "node:child_process";
 import { existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
@@ -74,7 +74,9 @@ else if (command === "print") {
   }
   const hidden = state.hiddenPrints > 0;
   if (hidden) state.hiddenPrints -= 1;
-  const running = state.running && !hidden;
+  const exiting = !state.running && state.exiting > 0;
+  if (exiting) state.exiting -= 1;
+  const running = (state.running && !hidden) || exiting;
   done(
     0,
     `${target} = {\n\tactive count = 1\n\ttype = LaunchAgent\n\tstate = ${running ? "running" : "not running"}\n\targuments = {\n\t\t/usr/local/bin/node\n\t}\n` +
@@ -105,6 +107,7 @@ else if (command === "print") {
   if (effective) {
     if (state.spawn) killJob();
     state.running = false;
+    state.exiting = state.exitPrints;
     state.lastExit = 9;
   }
   exit();

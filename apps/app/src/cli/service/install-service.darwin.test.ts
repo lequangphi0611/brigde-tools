@@ -10,6 +10,7 @@ const SOURCE = `${HOME}/Downloads/brigde-tools-main`;
 const DATA_DIR = `${HOME}/.local/share/gh-issue-translator`;
 const ROOT = `${HOME}/bridge-tools`;
 const RELEASE = `${ROOT}/releases/20261203-101500`;
+const SHORTCUT = `${HOME}/Desktop/Deploy Bridge Tools.command`;
 const CELLAR = "/opt/homebrew/Cellar/node/22.13.0/bin/node";
 
 const ENV: InstallEnvironment = {
@@ -39,6 +40,7 @@ function setup(overrides: Partial<InstallEnvironment> = {}) {
   files.seed(`${SOURCE}/scripts/service/launcher.mjs`, "// launcher");
   files.seed(`${SOURCE}/config/claude-cli.local.json`, "{}");
   f.probe.set("none", "app");
+  f.folders.desktopDir = `${HOME}/Desktop`;
   const preflight = { result: null as string | null, calls: 0 };
   const scheduler = Object.assign(f.scheduler, {
     preflight: async () => {
@@ -54,7 +56,7 @@ function setup(overrides: Partial<InstallEnvironment> = {}) {
 }
 
 describe("InstallService trên macOS: cài thành công (179, AC-1…AC-4)", () => {
-  it("dựng release, ghi file, đăng ký LaunchAgent, chạy; không đụng Desktop", async () => {
+  it("dựng release, ghi file, đăng ký LaunchAgent, chạy, ghi lối tắt", async () => {
     const s = setup();
     expect(await s.run()).toEqual({ lines: ["[service] OK install release=20261203-101500 port=4317", `[service] dir=${ROOT}`], exitCode: 0 });
     expect(s.log.filter((l) => l !== "probe")).toEqual([
@@ -70,7 +72,10 @@ describe("InstallService trên macOS: cài thành công (179, AC-1…AC-4)", () 
       `write:${ROOT}/current.txt`,
       "task.register",
       `task.run:${TASK_NAME}`,
+      `write:${SHORTCUT}`,
     ]);
+    expect(s.files.modes.get(SHORTCUT)).toBe(0o755);
+    expect(s.files.readText(SHORTCUT)).toContain(`'${ROOT}/bridge-tools' deploy`);
     expect(s.files.exists(`${RELEASE}/package.json`)).toBe(true);
     expect(s.files.exists(`${RELEASE}/node_modules/x/index.js`)).toBe(false);
     expect(s.packages.logFiles).toEqual([`${ROOT}/logs/install.log`, `${ROOT}/logs/install.log`]);
@@ -98,6 +103,12 @@ describe("InstallService trên macOS: cài thành công (179, AC-1…AC-4)", () 
     expect(s.files.modes.get(`${ROOT}/service.json`)).toBe(0o600);
     expect(s.files.modes.get(`${ROOT}/bridge-tools`)).toBe(0o755);
     expect(s.files.readText(`${ROOT}/bridge-tools`)).toContain("NODE='/opt/homebrew/bin/node'");
+  });
+
+  it("không ghi được lối tắt (macOS chặn Desktop): vẫn OK, chỉ WARN", async () => {
+    const s = setup();
+    s.files.failOn(`write:${SHORTCUT}`);
+    expect(await s.run()).toEqual({ lines: [expect.stringContaining("OK install"), `[service] dir=${ROOT}`, "[service] WARN desktop_shortcut_failed"], exitCode: 0 });
   });
 
   it("dataDir theo XDG_DATA_HOME của phiên cài được ghi lại; ghHost từ config.json thì không ghi GH_HOST", async () => {
