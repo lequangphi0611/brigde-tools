@@ -478,9 +478,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
                 ) : free === null ? (
                   // Sticky con không đổi tên, màu: "Lên trước", "Xuống sau" đứng trước "Xoá sticky".
                   <StickyArrangeButtons arrange={stickyArrange()} inline />
-                ) : (
-                  <MoveButtons move={free.move} />
-                )}
+                ) : null}
                 <span className={styles.danger}>
                   <Button
                     data-testid="todo-sticky-delete"
@@ -496,7 +494,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
                     {todoCopy.deleteBlocked(view.waitingCount)}
                   </p>
                 ) : null}
-                {from !== null ? null : free === null ? <StickyArrangeButtons arrange={stickyArrange()} /> : <MoveButtons move={free.move} />}
+                {free !== null ? <MoveButtons move={free.move} /> : from === null ? <StickyArrangeButtons arrange={stickyArrange()} /> : null}
               </ActionRow>
             </div>
           ) : null}
