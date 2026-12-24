@@ -24,6 +24,8 @@
 /* Tiến độ của việc gốc (157): cao bằng một hàng chữ, dòng không cao thêm. */
 .progress { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 6px 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
 .progress:hover { text-decoration: underline; }
+/* Viền hiện cả khi tới bằng chuột từ "Từ: …": không có nó thì việc gốc đang trên màn trông như không có gì xảy ra. */
+.progress:focus { outline: 2px solid var(--ai); outline-offset: 2px; }
 .menu { grid-column: 1 / -1; min-width: 0; }
 .row[data-menu="open"], .row[data-editing="true"] { background: var(--sticky-strong); border-radius: var(--radius-md); }
 .row[data-menu="open"][data-state="done"] .title { color: var(--ink); }
