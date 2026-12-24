@@ -63,11 +63,11 @@ describe("174 kết nối qua API", () => {
     };
     const connected = { workspaceId: 1, name: "A", host: "duan-a.slack.com", state: "connected", tokenHint: "…AAAA", savedAt: expect.any(String), checkedAt: expect.any(String) };
     const other = { workspaceId: 2, name: "B", host: "duan-b.slack.com", state: "not_connected" };
-    expect(await read(saved)).toEqual([200, "no-store", { canConnectHere: true, connections: [connected, other] }]);
-    expect(await read(await admin("GET", "/connections"))).toEqual([200, "no-store", { canConnectHere: true, connections: [connected, other] }]);
-    expect(await read(await admin("POST", "/connections/1/check", {}))).toEqual([200, "no-store", { canConnectHere: true, connections: [connected, other], check: { ok: true } }]);
+    expect(await read(saved)).toEqual([200, "no-store", { connections: [connected, other] }]);
+    expect(await read(await admin("GET", "/connections"))).toEqual([200, "no-store", { connections: [connected, other] }]);
+    expect(await read(await admin("POST", "/connections/1/check", {}))).toEqual([200, "no-store", { connections: [connected, other], check: { ok: true } }]);
     expect(await read(await admin("DELETE", "/admin/workspaces/1"))).toEqual([409, "no-store", { error: "workspace_in_use" }]);
-    expect(await read(await admin("DELETE", "/connections/1"))).toEqual([200, "no-store", { canConnectHere: true, connections: [{ workspaceId: 1, name: "A", host: "duan-a.slack.com", state: "not_connected" }, other] }]);
+    expect(await read(await admin("DELETE", "/connections/1"))).toEqual([200, "no-store", { connections: [{ workspaceId: 1, name: "A", host: "duan-a.slack.com", state: "not_connected" }, other] }]);
     expect((await admin("DELETE", "/admin/workspaces/1")).status).toBe(200);
     expect(seen.join("\n")).not.toMatch(/xoxp|T0FAKE|U0FAKE|E0FAKE/);
   });
@@ -90,15 +90,25 @@ describe("174 kết nối qua API", () => {
     expect((await admin("PUT", "/connections/1")).status).toBe(415);
   });
 
-  it("AC-9 từ máy khác: không dán được token; xem, kiểm tra, xoá vẫn được", async () => {
-    await admin("PUT", "/connections/1", { token: TOKEN_A });
-    for (const address of ["192.168.1.20", "unknown"]) {
-      await from(address);
-      expect(await result(await admin("PUT", "/connections/2", { token: TOKEN_B }))).toEqual([403, { error: "connect_local_only" }]);
-    }
-    expect(await result(await admin("GET", "/connections"))).toMatchObject([200, { canConnectHere: false, connections: [{ state: "connected" }, { state: "not_connected" }] }]);
+  it("AC-9 từ máy khác (192.168.1.20): dán, xem, kiểm tra, xoá như trên máy chạy app", async () => {
+    await from("192.168.1.20");
+    expect(await result(await admin("PUT", "/connections/1", { token: TOKEN_A }))).toMatchObject([200, { connections: [{ state: "connected" }, { state: "not_connected" }] }]);
+    const seen = await result(await admin("GET", "/connections"));
+    expect(seen).toMatchObject([200, { connections: [{ state: "connected" }, { state: "not_connected" }] }]);
+    expect(seen[1]).not.toHaveProperty("canConnectHere");
     expect(await result(await admin("POST", "/connections/1/check", {}))).toMatchObject([200, { check: { ok: true } }]);
     expect((await admin("DELETE", "/connections/1")).status).toBe(200);
+  });
+
+  it("AC-9 host không khai 403, chưa đăng nhập 401, thiếu Content-Type JSON 415: không gọi Slack, không ghi gì", async () => {
+    await from("192.168.1.20");
+    const calls = async () => ((await (await app.request("/__test__/slack-catchup/slack")).json()) as { authTests: number }).authTests;
+    const put = (headers: Record<string, string>) => app.request(`${API}/connections/1`, { method: "PUT", headers, body: JSON.stringify({ token: TOKEN_A }) });
+    expect(await result(await put({ ...JSON_HEADERS, cookie: adminCookie(), host: "khong-khai.test" }))).toMatchObject([403, { error: "forbidden_host" }]);
+    expect((await put(JSON_HEADERS)).status).toBe(401);
+    expect((await put({ "content-type": "text/plain", cookie: adminCookie() })).status).toBe(415);
+    expect(await calls()).toBe(0);
+    expect(await result(await admin("GET", "/connections"))).toMatchObject([200, { connections: [{ state: "not_connected" }, { state: "not_connected" }] }]);
   });
 
   it("AC-11 lỗi lưu trữ bất ngờ → 500 internal, không lộ chi tiết", async () => {

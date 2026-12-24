@@ -7,7 +7,7 @@ import { copy } from "./invite-copy.ts";
 import { canCreate, createInviteBody, DEFAULT_EXPIRY, expiryLabel, expiryOptions, expiryValue, parseExpiry, toolDisplayName, type Expiry, type Selection } from "./invite-logic.ts";
 import { tools as registry } from "../../tool-registry.ts";
 import { GrantPicker, ToolGrantOption } from "../shared/GrantPicker.tsx";
-import { useCopy } from "./use-copy.ts";
+import { useCopy } from "../../../shared/lib/use-copy.ts";
 import { useCreateInvite, useGrantableTools } from "./use-invites.ts";
 import styles from "./CreateInviteForm.module.css";
 

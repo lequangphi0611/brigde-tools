@@ -259,7 +259,7 @@ import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
 import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
 import { RequestRateMeter } from "./server/push/request-rate-meter.ts";
-import { clientAddressOf, isLoopbackAddress } from "./server/identity/client-address.ts";
+import { clientAddressOf } from "./server/identity/client-address.ts";
 import { sessionCookieName } from "./server/identity/session-cookie.ts";
 import { createServerGitHubLogin } from "./server/identity/server-github-login.ts";
 import { createGitHubUserDirectory } from "./server/identity/github-user-directory.ts";
@@ -882,7 +882,6 @@ function wireSlackCatchup(w: {
   aiSettings: Pick<GetAiSettings, "read">;
   slack: SlackGateway;
   cipher: SecretCipher;
-  clientAddress: (c: Context) => string;
   ai: MemoAiSource;
   signals: ChangeSignals;
   log: (line: string) => void;
@@ -911,7 +910,6 @@ function wireSlackCatchup(w: {
     slackConnections: new SlackConnections(connectionDeps, credentials),
     catchupChannels,
     memoRuns,
-    isLocalRequest: (c) => isLoopbackAddress(w.clientAddress(c)),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
@@ -1693,7 +1691,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     const fakeSlack = new FakeSlackGateway(...FAKE_SLACK_WORKSPACES);
     const slackCatchup = wireSlackCatchup({
-      storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: fakeSlack, cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress,
+      storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: fakeSlack, cipher: secrets.cipher,
       ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildFakeCatchupAi }), signals: pushHub, log: () => {},
     });
     return {
@@ -1878,7 +1876,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     : undefined;
   // 173: gateway đọc từ Cài đặt AI mỗi lần, không giữ lại. 174: cổng Slack thật chỉ đọc. 176: một `AnthropicApiProvider` mỗi memo, qua khoá gateway.
   const slackCatchup = wireSlackCatchup({
-    storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: buildRealSlackGateway(), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress,
+    storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: buildRealSlackGateway(), cipher: secrets.cipher,
     ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildRealCatchupAi }), signals: pushHub, log,
   });
   return {

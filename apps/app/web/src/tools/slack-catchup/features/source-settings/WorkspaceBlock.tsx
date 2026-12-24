@@ -5,7 +5,7 @@ import { CatchupCallError, type SettingsDto, type WorkspaceDto } from "./api.ts"
 import { RemoveWorkspaceConfirm } from "./RemoveWorkspaceConfirm.tsx";
 import { copy } from "./source-settings-copy.ts";
 import { hostHint, hostPlaceholder, isOrgHost, visibleWorkspaceError, workspaceErrorView, workspaceStateLabel, workspaceStateOf, type WorkspaceFailure } from "./source-settings-logic.ts";
-import { useFocusRequest } from "./use-focus-request.ts";
+import { useFocusRequest } from "../../shared/use-focus-request.ts";
 import { useAddWorkspace, useReadSettings } from "./use-source-settings.ts";
 import styles from "./SourceSettings.module.css";
 

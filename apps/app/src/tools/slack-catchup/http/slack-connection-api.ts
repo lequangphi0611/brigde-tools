@@ -7,8 +7,6 @@ import { MAX_CATCHUP_BODY_BYTES, SLACK_CATCHUP_TOOL, idParamOf } from "./slack-c
 
 export interface SlackConnectionApiDeps extends RouteHandlerDeps {
   readonly slackConnections: SlackConnections;
-  /** Request tới từ chính máy chạy app (socket loopback). */
-  readonly isLocalRequest: (c: Context) => boolean;
 }
 
 const tokenBodySchema = z.object({ token: z.string() }).strict();
@@ -19,7 +17,7 @@ const UNUSABLE_STATUS = { workspace_not_found: 404, not_connected: 409, secret_u
 
 /**
  * Route Kết nối Slack (174): chỉ kết nối của chính người gọi (`read`, `self`; userId từ phiên). Token chỉ đi vào ở thân `PUT`, không route
- * nào trả token. Dán token chỉ từ máy chạy app (D-1): app LAN chạy HTTP nên token sẽ đi dạng rõ trên mạng.
+ * nào trả token. Dán token được từ mọi máy mở được app (174 D-9): qua LAN HTTP token đi không mã hoá, user chấp nhận như Jira PAT và key AI.
  */
 export function registerSlackConnectionApi(api: ApiRouter, deps: SlackConnectionApiDeps, actorOf: (c: Context) => number): void {
   const base = `/api/${SLACK_CATCHUP_TOOL}/connections`;
@@ -28,12 +26,11 @@ export function registerSlackConnectionApi(api: ApiRouter, deps: SlackConnection
   const { slackConnections } = deps;
 
   const handle = catchupRouteHandler(deps);
-  const view = (c: Context) => ({ canConnectHere: deps.isLocalRequest(c), connections: slackConnections.list(actorOf(c)) });
+  const view = (c: Context) => ({ connections: slackConnections.list(actorOf(c)) });
 
   api.route("GET", base, { tool, access: "read" }, handle("connections", (c) => c.json(view(c))));
 
   api.route("PUT", `${base}/:workspaceId`, self, handle("save_token", async (c) => {
-    if (!deps.isLocalRequest(c)) return c.json({ error: "connect_local_only" }, 403);
     const body = tokenBodySchema.safeParse(await jsonBodyOf(c));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
     const result = await slackConnections.save(actorOf(c), idParamOf(c, "workspaceId"), body.data.token, { signal: c.req.raw.signal });

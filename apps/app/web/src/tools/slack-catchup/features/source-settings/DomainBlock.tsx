@@ -4,7 +4,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { CatchupCallError, type SettingsDto } from "./api.ts";
 import { copy } from "./source-settings-copy.ts";
 import { domainBlockView, domainErrorView, visibleDomainError, type DomainError } from "./source-settings-logic.ts";
-import { useFocusRequest } from "./use-focus-request.ts";
+import { useFocusRequest } from "../../shared/use-focus-request.ts";
 import { useSaveDomain } from "./use-source-settings.ts";
 import styles from "./SourceSettings.module.css";
 

@@ -1,0 +1,150 @@
+/** Copy của trang Kết nối Slack (mục "UI (174f)" của spec 174). "app Slack" là app tạo trên Slack, "Bridge Tools" là app này. */
+export const copy = {
+  title: "Kết nối Slack",
+  lead: "Dán token Slack chỉ đọc của bạn cho từng workspace cần đọc. Đây là kết nối của riêng bạn: người khác dùng app không thấy và không dùng được token này trong app.",
+  http: "App chạy qua HTTP nên token gửi qua mạng LAN không được mã hoá trên đường đi. Token được mã hoá khi lưu, sau đó trang chỉ hiện 4 ký tự cuối. Bridge Tools phải mở được token để đọc Slack, nên người kiểm soát máy chạy app vẫn lấy được token.",
+  guideTitle: "Hướng dẫn",
+  listTitle: "Workspace",
+  loading: "Đang tải kết nối Slack của bạn…",
+  errorTitle: "Không tải được kết nối Slack của bạn",
+  errorBody: "Thử lại sau ít phút. Vẫn lỗi thì báo admin.",
+  retry: "Thử lại",
+  emptyTitle: "Chưa có workspace nào được phép",
+  emptyBody: "Admin cần thêm workspace vào danh sách trước, sau đó bạn mới dán được token ở đây. Khi quay lại trang này, danh sách tự cập nhật.",
+  openSettings: "Mở Cài đặt Slack",
+  gone: (name: string) => `Workspace “${name}” không còn trong danh sách được phép. Nếu bạn từng tạo token cho workspace này, hãy thu hồi token trên Slack.`,
+
+  states: { not_connected: "Chưa kết nối", connected: "Đã kết nối", needs_reentry: "Cần nhập lại" },
+  facts: { token: "Token", savedAt: "Lưu lúc", checkedAt: "Kiểm gần nhất", unusable: " · đang ngừng dùng" },
+  label: {
+    new: (name: string) => `Token của workspace ${name}`,
+    replace: (name: string) => `Token mới của workspace ${name}`,
+    reentry: (name: string) => `Token mới của workspace ${name}`,
+  },
+  hint: {
+    new: "Dán token bắt đầu bằng xoxp-. Bridge Tools hỏi Slack một lần để kiểm tra, đạt thì mới lưu.",
+    replace: "Bridge Tools kiểm tra token mới với Slack trước. Token đang lưu chỉ bị thay khi token mới đạt.",
+    reentry: "Dán token bắt đầu bằng xoxp-. Bridge Tools hỏi Slack một lần để kiểm tra, đạt thì mới lưu.",
+  },
+  save: { new: "Kiểm tra và lưu", replace: "Kiểm tra và thay token", reentry: "Kiểm tra và lưu" },
+  saving: "Đang kiểm tra với Slack…",
+  check: "Kiểm tra lại",
+  checking: "Đang kiểm tra…",
+  replace: "Thay token",
+  remove: "Xoá token",
+  cancel: "Huỷ",
+  checkLabel: (name: string) => `Kiểm tra lại token của workspace ${name}`,
+  replaceLabel: (name: string) => `Thay token của workspace ${name}`,
+  removeLabel: (name: string) => `Xoá token của workspace ${name}`,
+  savedNew: (name: string) => `Đã kết nối “${name}”.`,
+  savedReplaced: "Đã thay token.",
+  deletedTitle: "Đã xoá token khỏi Bridge Tools",
+  deletedBody: (name: string) => `Bridge Tools ngừng đọc Slack ở “${name}”. Nếu bạn chưa thu hồi trên Slack, ai giữ token này vẫn dùng được.`,
+  revokeHelp: "Xem cách thu hồi",
+
+  reentry: {
+    slack_rejected: {
+      title: "Slack không còn nhận token này",
+      body: "Token đã bị thu hồi, hoặc app Slack đã bị gỡ. Cài lại app Slack để lấy token mới, rồi dán vào ô bên dưới.",
+    },
+    scope_changed: {
+      title: "Quyền của token đã thay đổi",
+      body: "Token không còn đúng 5 quyền đọc trong manifest nên Bridge Tools ngừng dùng. Sửa app Slack về đúng manifest, cài lại rồi bấm “Kiểm tra lại”. Nếu Slack cấp token mới, dán token đó vào ô bên dưới.",
+    },
+    workspace_changed: {
+      title: "Token không còn khớp với workspace này",
+      body: "Theo Slack, token thuộc workspace hoặc tổ chức khác, hoặc được cài cho cả tổ chức. Dán token của app Slack đã cài riêng ở workspace này.",
+    },
+    secret_unreadable: {
+      title: "Bridge Tools không mở được token đã lưu",
+      body: "Dữ liệu dùng để mở token trên máy chạy app đã mất hoặc đã đổi; đây không phải lỗi của token trên Slack. Dán lại token vào ô bên dưới. Không còn giữ token thì sao chép lại ở trang app Slack.",
+    },
+  },
+
+  closing: { not_connected: "Chưa lưu token.", connected: "Token đang lưu vẫn giữ nguyên.", needs_reentry: "Chưa lưu token mới." },
+  saveErrors: {
+    token_not_user: "Đây không phải user token. Cần token bắt đầu bằng xoxp-; token bắt đầu bằng xoxb- là của bot. Sao chép lại User OAuth Token ở trang app Slack.",
+    token_invalid: "Token không đúng dạng, có thể sao chép thiếu hoặc dính ký tự lạ. Sao chép lại trọn token bắt đầu bằng xoxp- rồi dán lại.",
+    secret_store_unavailable: "Bridge Tools chưa cất được token trên máy chạy app. Thử lại sau ít phút; vẫn lỗi thì báo admin.",
+    failed: "Không lưu được token. Thử lại; vẫn lỗi thì báo admin.",
+  },
+  unknownScope: "quyền không rõ tên",
+  saveCheck: {
+    token_rejected: "Slack không nhận token này: token sai, đã bị thu hồi, hoặc app Slack đã bị gỡ. Sao chép lại token; vẫn không được thì cài lại app Slack để lấy token mới.",
+    scope_extra: (scopes: string) => `Token có quyền ngoài danh sách chỉ đọc: ${scopes}. Sửa app Slack về đúng manifest, cài lại rồi dán token mới. Vẫn báo thừa thì thu hồi token cũ trước khi cài lại.`,
+    scope_missing: (scopes: string) => `Token thiếu quyền đọc: ${scopes}. Thêm các quyền này vào app Slack theo manifest, cài lại rồi dán token mới.`,
+    scope_unreadable: "Slack không cho biết token có những quyền gì. Bridge Tools chỉ nhận token chắc chắn là chỉ đọc nên không nhận token này. Thử lại; vẫn vậy thì tạo lại app Slack từ manifest.",
+    org_wide_token: (name: string) => `Token này được cài cho cả tổ chức Slack, đọc được nhiều workspace cùng lúc, nên Bridge Tools không nhận. Tạo app Slack riêng, cài vào đúng “${name}” rồi lấy token ở đó.`,
+    workspace_mismatch: (name: string, other: string) => `Token này thuộc workspace “${other}”, không phải “${name}”. Dán token này ở phần “${other}”, hoặc lấy token của app Slack đã cài ở “${name}”.`,
+    workspace_mismatch_unknown: (name: string, host: string) => `Token này thuộc một workspace không có trong danh sách được phép. Lấy token của app Slack đã cài ở “${name}” (${host}).`,
+    enterprise_missing: (name: string) => `Token này không thuộc tổ chức Slack đang dùng: Slack không báo “${name}” nằm trong tổ chức nào. Tạo lại token không sửa được lỗi này, hãy báo admin kiểm tra địa chỉ workspace.`,
+    enterprise_mismatch: "Token này thuộc tổ chức Slack khác với các kết nối đang có trong Bridge Tools. Tạo lại token không sửa được lỗi này, hãy báo admin kiểm tra danh sách workspace.",
+    slack_rate_limited: (sec: number | null) => `Slack đang giới hạn số lần gọi, chưa kiểm tra được token. ${waitText(sec)}`,
+    slack_unreachable: "Bridge Tools chưa gọi được tới Slack, nên chưa biết token đúng hay sai. Thử lại sau ít phút; vẫn lỗi thì báo admin kiểm tra mạng của máy chạy app.",
+    slack_error: "Slack trả về lỗi khác, nên chưa biết token đúng hay sai. Thử lại sau ít phút.",
+  },
+
+  checkOk: "Slack vẫn nhận token này: đúng workspace, đủ quyền và chỉ đọc.",
+  checkKept: {
+    slack_unreachable: "Bridge Tools chưa gọi được tới Slack nên chưa kiểm tra được token. Thử lại sau ít phút.",
+    slack_rate_limited: (sec: number | null) => `Slack đang giới hạn số lần gọi nên chưa kiểm tra được token. ${waitText(sec)}`,
+    slack_error: "Slack trả về lỗi khác nên chưa kiểm tra được token. Thử lại sau ít phút.",
+    scope_unreadable: "Slack không cho biết token có những quyền gì nên chưa kiểm tra xong. Thử lại sau ít phút.",
+  },
+  keptClosing: { connected: "Kết nối giữ nguyên.", needs_reentry: "Trạng thái vẫn là “Cần nhập lại”." },
+  checkRejected: {
+    token_rejected: "Lần kiểm vừa rồi: Slack không nhận token.",
+    scope_extra: (scopes: string) => `Lần kiểm vừa rồi: token có quyền ngoài danh sách chỉ đọc: ${scopes}.`,
+    scope_missing: (scopes: string) => `Lần kiểm vừa rồi: token thiếu quyền đọc: ${scopes}.`,
+    org_wide_token: "Lần kiểm vừa rồi: token được cài cho cả tổ chức Slack.",
+    workspace_mismatch: (other: string) => `Lần kiểm vừa rồi: token thuộc workspace “${other}”.`,
+    workspace_mismatch_unknown: "Lần kiểm vừa rồi: token thuộc một workspace không có trong danh sách được phép.",
+    enterprise_missing: "Lần kiểm vừa rồi: Slack không báo workspace này nằm trong tổ chức nào. Báo admin kiểm tra địa chỉ workspace.",
+    enterprise_mismatch: "Lần kiểm vừa rồi: token thuộc tổ chức Slack khác với các kết nối đang có. Báo admin kiểm tra danh sách workspace.",
+  },
+  checkFailed: "Không kiểm tra được token. Thử lại; vẫn lỗi thì báo admin.",
+  checkGone: "Token đã được xoá ở nơi khác. Dán token để kết nối lại.",
+
+  dialog: {
+    title: (name: string) => `Xoá token của “${name}”?`,
+    body: (host: string, hint: string) =>
+      `Bridge Tools sẽ ngừng đọc Slack ở ${host} và xoá hẳn token ${hint}. Token trên Slack vẫn dùng được cho tới khi bạn tự thu hồi ở đó. Muốn kết nối lại, bạn phải dán token lần nữa.`,
+    confirm: "Xoá token",
+    removing: "Đang xoá…",
+    cancel: "Huỷ",
+    failed: "Không xoá được token. Thử lại; vẫn lỗi thì báo admin.",
+  },
+
+  guide: {
+    slackApps: { href: "https://api.slack.com/apps", text: "api.slack.com/apps" },
+    createSummary: "Cách tạo app Slack và lấy token",
+    createIntro: "Mỗi workspace cần một app Slack riêng và một token riêng. Cần đọc hai workspace thì làm các bước này hai lần. Tên nút trên Slack có thể khác đôi chút.",
+    openBefore: "Mở trang quản lý app của Slack: ",
+    openAfter: ". Đăng nhập bằng tài khoản Slack bạn dùng ở workspace cần đọc.",
+    newApp: "Tạo app mới, chọn cách tạo từ manifest (Create New App, From a manifest), rồi chọn đúng workspace cần đọc.",
+    paste: "Sao chép manifest dưới đây, dán thay toàn bộ nội dung có sẵn ở tab YAML, rồi tạo app.",
+    createRest: [
+      "Cài app vào workspace đó (Install to Workspace). Nếu Slack báo cần duyệt, chờ người quản lý Slack duyệt rồi cài tiếp.",
+      "Đọc màn xin quyền của Slack trước khi đồng ý: chỉ được có quyền xem. Thấy quyền gửi, sửa hay xoá thì dừng lại và kiểm tra manifest đã dán.",
+      "Mở trang quyền của app (OAuth & Permissions), sao chép User OAuth Token, là token bắt đầu bằng xoxp-. Đừng lấy token bắt đầu bằng xoxb-, đó là token của bot.",
+      "Dán token vào đúng workspace ở phần bên dưới, rồi bấm “Kiểm tra và lưu”.",
+    ],
+    createOutro: "Token này đọc được mọi channel bạn thấy trong workspace đó. Không gửi token cho ai, không dán vào chat, issue hay tài liệu.",
+    copyManifest: "Sao chép manifest",
+    copied: "Đã sao chép manifest.",
+    copyHint: "Trình duyệt không cho sao chép tự động. Manifest đã được chọn sẵn, nhấn Ctrl+C để sao chép.",
+    revokeSummary: "Cách thu hồi token trên Slack",
+    revokeIntro: "Xoá hay thay token trong Bridge Tools không thu hồi token trên Slack: ai đang giữ token cũ vẫn dùng được. Muốn token hết tác dụng, thu hồi trên Slack:",
+    revokeOpenBefore: "Mở ",
+    revokeOpenAfter: ", chọn app đã tạo cho workspace đó (tên Catchup Read Only).",
+    revokeRest: [
+      "Thu hồi mọi token ở trang quyền của app (OAuth & Permissions, Revoke All OAuth Tokens). Không dùng app nữa thì xoá hẳn app.",
+      "Nếu token còn lưu ở đây, bấm “Kiểm tra lại”: trạng thái thành “Cần nhập lại” nghĩa là đã thu hồi xong.",
+    ],
+    revokeOutro: "Nghi token bị lộ thì thu hồi ngay, rồi cài lại app để lấy token mới.",
+  },
+};
+
+function waitText(sec: number | null): string {
+  return sec === null ? "Chờ một lát rồi thử lại." : `Chờ ${sec} giây rồi thử lại.`;
+}

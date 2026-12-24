@@ -7,7 +7,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { CatchupCallError, type GatewayDto } from "./api.ts";
 import { copy } from "./source-settings-copy.ts";
 import { confirmButtonShown, gatewayErrorView, gatewayView, type GatewayFailure } from "./source-settings-logic.ts";
-import { useFocusRequest } from "./use-focus-request.ts";
+import { useFocusRequest } from "../../shared/use-focus-request.ts";
 import { useConfirmGateway, useReadSettings } from "./use-source-settings.ts";
 import styles from "./SourceSettings.module.css";
 
