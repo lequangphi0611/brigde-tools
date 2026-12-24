@@ -39,7 +39,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-2026-12-24 19:55 UTC (2026-12-25 02:55 giờ VN) · trig_0151NwfuxuMDc1Cf1oRdGSkM · `/campaign resume slack-catchup`. Mục kế trong bảng: **mục 11, 175f** (`/feature resume 175`), rồi mục 14–16: đều của phiên Claude Code. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
+2026-12-24 19:55 UTC (2026-12-25 02:55 giờ VN) · trig_0151NwfuxuMDc1Cf1oRdGSkM · `/campaign resume slack-catchup`. Mục kế trong bảng: **mục 11, 175f** (`/feature resume 175`: spec, design đã duyệt; kế là e2e đỏ cùng hai phần harness, sửa mảng nav ở e2e 173, 174, rồi khoá), rồi mục 14–16: đều của phiên Claude Code. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
 ## User đã duyệt 2026-12-24 ("Duyệt, mở review")
 1. **Dán token:** chỉ dán được trên máy chạy app. Có người dùng qua LAN thì phải đổi.
