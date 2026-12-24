@@ -383,6 +383,9 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Trạng thái kết nối Slack | `SlackConnectionState` | Catchup | (174) `not_connected`, `connected`, `needs_reentry` (`slack_rejected`, `scope_changed`, `workspace_changed`, `secret_unreadable`) |
 | Kiểm token Slack | `checkSlackAuth`, `SlackCheckFailure` | Catchup | (174) Đối chiếu câu trả lời của `auth.test` với scope cho phép, host workspace và tổ chức; chạy lúc lưu, lúc bấm kiểm tra và trước mỗi lần tạo memo (176) |
 | Credential Slack | `SlackCredential`, `SlackCredentials` | Catchup | (174) Token bản rõ cho một lần dùng, chỉ khi `connected`; cổng duy nhất mở niêm phong |
+| Channel để chọn | `CatchupChannel`, `mergeChannels` | Catchup | (175) Một dòng trong danh sách gộp mọi workspace đã kết nối; channel dùng chung giữa các workspace chỉ còn một dòng |
+| Nguồn channel | `ChannelSource` | Catchup | (175) Một workspace được phép khi lấy danh sách channel: `ready`, `not_connected`, `needs_reentry` hoặc `failed` kèm lý do |
+| Lựa chọn của memo | `MemoSelection`, `CatchupChannels.checkSelection` | Catchup | (175) 1–5 channel và khoảng ngày (giờ VN) đã đối chiếu với danh sách channel thật của token; đầu vào của việc tạo memo (176) |
 | Lệnh chấm thử | `slack-memo-trial` | Catchup | (172) Lệnh chạy trọn hướng B trên một kỳ nghỉ đã qua, ghi `memo.md`, `points.md`, `scoring.md` để user chấm; màn hình chỉ có số đếm |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |

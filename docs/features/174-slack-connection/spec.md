@@ -153,7 +153,7 @@ Cho 174f:
 - Sau khi Xoá, nhắc tự thu hồi token trên Slack (mục "Vòng đời của token").
 - App fake có sẵn hai workspace giả (`FAKE_SLACK_WORKSPACES`, `apps/app/src/tools/slack-catchup/test-harness/fake-slack-gateway.ts`) để thử; chưa có route `/__test__` điều khiển Slack giả, 174f thêm nếu e2e cần.
 
-Cho 175b, 176b:
+Cho 175b (đã làm, spec 175), 176b:
 - Lấy token bằng `SlackCredentials.forUser(userId, workspaceId)` mỗi lần dùng; không giữ lại, không tự mở niêm phong.
 - Slack trả lỗi giữa chừng: gọi `reportFailure(credential, failure)`; chỉ lỗi "token bị từ chối" mới chuyển sang cần nhập lại.
 - 176b gọi `verify(userId, workspaceId)` trước mỗi lần tạo memo (ADR-0070). `slackUserId` của credential là mã người đọc memo.
