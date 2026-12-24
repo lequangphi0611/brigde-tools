@@ -1,6 +1,6 @@
 # 179 — Cài và chạy nền trên macOS
 
-- Trạng thái: in-progress (bước 1–3 xong, bước 4 dở; đang bàn giao)
+- Trạng thái: done
 - Tool: platform
 - Context: không có context mới; CLI vận hành (`apps/app/src/cli/service/`) và launcher (`scripts/service/launcher.mjs`), ngoài process app
 - Cần UI: không
@@ -283,4 +283,10 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và `pnpm test ap
 | 1c Hoàn thiện | 2026-12-24 | Spec đầy đủ sau 181: thiết kế, lệnh `launchctl`, 11 bước. Tự chọn: chép cả PATH của phiên cài thay vì dựa vào Homebrew; không chép biến token; chặn thư mục cài trong Desktop/Documents/Downloads; hướng dẫn macOS ở file riêng |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ chiến dịch. Biến proxy có thể chứa mật khẩu proxy: chấp nhận vì `service.json` là 0600; hướng dẫn macOS phải nói rõ |
 | 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không đổi màn hình nào |
-| 4 Implement | 2026-12-24 | Bước 1–3 xong: `13d0bfb0`, `80ed675a`, `f2dda07b`. Bước 4 dở ở `134e5375`, đã gỡ khỏi cây. Việc còn lại và cách lấy bản dở: `.claude/campaigns/mac-mini.md`, mục "TODO bàn giao" |
+| 4 Implement | 2026-12-24 | Bước 1–3 xong: `13d0bfb0`, `80ed675a`, `f2dda07b`. Bước 4 dở ở `134e5375`, đã gỡ khỏi cây. Phiên sau lấy lại và làm nốt |
+| 4 Implement (tiếp) | 2026-12-24 | Bước 4–11: `948eb4f9`, `4f438f3e`, `0f2eeb10`, `1ffab5d8`, `a43f5ad3`, `d54a86a8`, `65181ba4`, `c6ec5d19`. Tự chọn: `ps` chạy với locale UTF-8; kiểm trước hỏng vì `launchctl` thì `step=preflight`, mã 1. Đã đọc TN3179 và trang hỗ trợ của Apple cho hướng dẫn |
+| 5 Verify | 2026-12-24 | Chạy ở CI của PR #50 (phiên cloud không cài dependency). AC-7: 179 chỉ thêm file test mới, không file cũ nào đổi |
+| 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
+| 6 Review | 2026-12-24 | reviewer trên cả 11 bước và `5b58abf8` (181): 0 must-fix, 5 should-fix, 5 nit; 181 không có lỗi logic. Đã sửa hết ở `4a2c7a45`, nặng nhất: `stop` báo OK mà process con còn sống vì launchd dừng app trước (tái hiện được trên Linux, test chuỗi đã khoá). advisor (review): bỏ qua, giải pháp đã được tư vấn ở 1b và diff không lệch ADR-0075 |
+| 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
+| GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: bảng M |
