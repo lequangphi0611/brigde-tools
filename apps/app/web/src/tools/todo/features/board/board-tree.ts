@@ -103,3 +103,30 @@ export function branchOfSticky(childOf: BoardTree["childOf"], sticky: Pick<Shown
   const below = branchFrom(childOf, sticky.tasks.map((t) => childOf.get(t.id)));
   return { stickyIds: new Set([sticky.id, ...below.stickyIds]), taskIds: new Set([...sticky.tasks.map((t) => t.id), ...below.taskIds]), open: below.open };
 }
+
+/** Sticky con đã đóng (158): việc gốc đã xong và không còn việc chưa xong, theo bảng đang có (không theo lần tick đang gửi). */
+export function closedStickies(tree: Pick<BoardTree, "stickies">): ReadonlySet<number> {
+  const done = new Set(tree.stickies.flatMap((s) => s.tasks.flatMap((t) => (t.doneAt === null ? [] : [t.id]))));
+  return new Set(tree.stickies.flatMap((s) => (s.from !== null && done.has(s.from.taskId) && s.tasks.every((t) => t.doneAt !== null) ? [s.id] : [])));
+}
+
+/** Sticky đang giữ thứ chưa lưu: thẻ tự báo (`kept`), còn dòng chờ ghi nhanh, hay còn lần tick đang gửi. */
+export function heldStickies(
+  tree: Pick<BoardTree, "stickies">,
+  holds: { readonly kept: ReadonlySet<number>; readonly pending: ReadonlyArray<{ readonly stickyId: number }>; readonly ticking: ReadonlyMap<number, boolean> },
+): ReadonlySet<number> {
+  return new Set([...holds.kept, ...holds.pending.map((p) => p.stickyId), ...tree.stickies.flatMap((s) => (s.tasks.some((t) => holds.ticking.has(t.id)) ? [s.id] : []))]);
+}
+
+/**
+ * Danh sách đang hiện (158): bỏ sticky con đã đóng, trừ cái đang giữ và mọi sticky phía trên nó. Dùng cho lưới, đích chuyển, thứ tự và miễn gập;
+ * tiến độ, nhãn Hôm nay, câu đếm khi xoá vẫn đọc cây đầy đủ.
+ */
+export function visibleStickies(tree: Pick<BoardTree, "stickies">, held: ReadonlySet<number>): readonly ShownSticky[] {
+  const byId = new Map(tree.stickies.map((s) => [s.id, s]));
+  const hidden = new Set(closedStickies(tree));
+  for (const id of held) {
+    for (let sticky = byId.get(id); sticky !== undefined; sticky = sticky.from === null ? undefined : byId.get(sticky.from.stickyId)) hidden.delete(sticky.id);
+  }
+  return tree.stickies.filter((s) => !hidden.has(s.id));
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky, targetLabel } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky, targetLabel, canFinish, cutName } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -308,5 +308,33 @@ describe("targetLabel (157 AC-11, AC-18)", () => {
   it("sticky con kèm sticky chứa việc gốc; mỗi tên cắt riêng ở 40 ký tự", () => {
     expect(targetLabel({ name: "Chung", from: null })).toBe("Chung");
     expect(targetLabel({ name: "😀".repeat(41), from: { stickyName: "y".repeat(40) } })).toBe(`${"😀".repeat(40)}… (từ ${"y".repeat(40)})`);
+  });
+});
+
+describe("phần Đã xong luôn kèm việc gốc khi mở, nút Xong việc gốc (158 AC-1, AC-5)", () => {
+  const row = (n: number) => ({ clientKey: `k${n}`, title: `t${n}`, taskId: n, state: "done" as const, reason: null });
+  const view = { done: Array.from({ length: 21 }, (_, i) => row(i)), doneCount: 26 };
+
+  it("việc gốc đang ẩn sticky con bị gập như mọi việc, mở ra thì luôn thấy và không bị đếm là cũ hơn", () => {
+    const keys = (expanded: boolean) => doneSection(view, expanded, new Set(), new Set(["k20"])).rows.map((r) => r.clientKey);
+    expect(keys(false)).toEqual(["k0", "k1", "k2"]);
+    expect(keys(true)).toHaveLength(21);
+    expect(doneSection(view, true, new Set(), new Set(["k20"])).older).toBe(5);
+  });
+
+  it("chỉ có nút khi việc con đã xong hết, việc gốc chưa xong và không có gì chưa lưu", () => {
+    const ready = { rootDone: false, progress: { done: 2, total: 2 }, waitingCount: 0, ticking: false, writing: false };
+    expect(canFinish(ready)).toBe(true);
+    expect(canFinish({ ...ready, rootDone: true })).toBe(false);
+    expect(canFinish({ ...ready, progress: { done: 0, total: 0 } })).toBe(false);
+    expect(canFinish({ ...ready, progress: { done: 1, total: 2 } })).toBe(false);
+    expect(canFinish({ ...ready, waitingCount: 1 })).toBe(false);
+    expect(canFinish({ ...ready, ticking: true })).toBe(false);
+    expect(canFinish({ ...ready, writing: true })).toBe(false);
+  });
+
+  it("tên dài hơn mức thì cắt kèm …", () => {
+    expect(cutName("x".repeat(61), 60)).toBe(`${"x".repeat(60)}…`);
+    expect(cutName("x".repeat(60), 60)).toBe("x".repeat(60));
   });
 });

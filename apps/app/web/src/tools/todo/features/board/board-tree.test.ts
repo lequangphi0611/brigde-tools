@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
 import { leastUsedColor, stickyNamed, withoutSticky, withoutTask } from "./board-logic.ts";
-import { boardTree, branchOfSticky, branchOfTask, progressOf, topicsOf } from "./board-tree.ts";
+import { boardTree, branchOfSticky, branchOfTask, closedStickies, heldStickies, progressOf, topicsOf, visibleStickies } from "./board-tree.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const task = (id: number, stickyId: number, doneAt: string | null = null): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
@@ -51,5 +51,46 @@ describe("cây sticky (157 AC-4, AC-8)", () => {
     expect(topicsOf(board.stickies).map((s) => s.id)).toEqual([1, 2]);
     expect(stickyNamed(board.stickies, "t1")).toBeUndefined();
     expect(leastUsedColor(topicsOf(board.stickies))).toBe(1);
+  });
+});
+
+describe("sticky con đã đóng thì ẩn (158 AC-1, 3, 6)", () => {
+  // s1: việc 1 (A) → con 3: việc 3 (B) → con 4: việc 5 (C); s2: việc 2.
+  const three = (a: boolean, b: boolean, c: boolean): BoardDto => ({
+    today: TODAY,
+    stickies: [
+      topic(1, 2, [task(1, 1, a ? DONE_AT : null)]),
+      topic(2, 3, [task(2, 2)]),
+      child(3, 1, [task(3, 3, b ? DONE_AT : null)], b ? 1 : 0),
+      child(4, 3, [task(5, 4, c ? DONE_AT : null)], c ? 1 : 0),
+    ],
+  });
+  const shown = (b: BoardDto, held: number[] = []) => visibleStickies(boardTree(b), new Set(held)).map((s) => s.id);
+
+  it("ẩn khi việc gốc đã xong và không còn việc chưa xong; chỉ việc con xong hết thì chưa ẩn", () => {
+    expect(shown(three(false, false, true))).toEqual([1, 2, 3, 4]);
+    expect(shown(three(false, true, true))).toEqual([1, 2, 3]);
+    expect(shown(three(true, true, true))).toEqual([1, 2]);
+    expect(closedStickies(boardTree(three(true, true, true)))).toEqual(new Set([3, 4]));
+  });
+
+  it("còn việc chưa xong trong cache thì không ẩn dù việc gốc đang ghi đã xong", () => {
+    expect(shown(three(false, true, false))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("sticky con trống của việc gốc đã xong cũng ẩn", () => {
+    expect(shown({ today: TODAY, stickies: [topic(1, 1, [task(1, 1, DONE_AT)]), child(3, 1, [])] })).toEqual([1]);
+  });
+
+  it("đang giữ thì không ẩn, kéo theo mọi sticky phía trên; không giữ sticky phía dưới", () => {
+    expect(shown(three(true, true, true), [4])).toEqual([1, 2, 3, 4]);
+    expect(shown(three(true, true, true), [3])).toEqual([1, 2, 3]);
+  });
+
+  it("giữ: thẻ báo, dòng đang chờ ghi, lần tick đang gửi", () => {
+    const tree = boardTree(three(true, true, true));
+    expect(heldStickies(tree, { kept: new Set([9]), pending: [], ticking: new Map() })).toEqual(new Set([9]));
+    expect(heldStickies(tree, { kept: new Set(), pending: [{ stickyId: 4 }], ticking: new Map() })).toEqual(new Set([4]));
+    expect(heldStickies(tree, { kept: new Set(), pending: [], ticking: new Map([[3, false]]) })).toEqual(new Set([3]));
   });
 });

@@ -1,5 +1,5 @@
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
-import { withoutBranches } from "./board-tree.ts";
+import { withoutBranches, type Progress } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 import type { PendingTask, UnsavedReason } from "./quick-add-queue.ts";
 
@@ -207,6 +207,15 @@ export interface ArrangeTargets {
   readonly down: { readonly beforeId: number | null } | null;
 }
 
+/**
+ * Nút "Xong việc gốc" (158): sticky con có việc, mọi việc đã xong theo server, việc gốc chưa xong, và không còn gì chưa lưu: dòng đang lưu
+ * hay chưa lưu (`waitingCount`), lần tick đang gửi (`ticking`), chữ ở ô ghi nhanh, ô sửa tên hay câu hỏi dán (`writing`).
+ */
+export function canFinish(card: { readonly rootDone: boolean; readonly progress: Progress; readonly waitingCount: number; readonly ticking: boolean; readonly writing: boolean }): boolean {
+  const { rootDone, progress, waitingCount, ticking, writing } = card;
+  return !rootDone && progress.total > 0 && progress.done === progress.total && waitingCount === 0 && !ticking && !writing;
+}
+
 /** `ids`: các việc chưa xong đã lưu (hay các sticky) theo thứ tự đang hiện. Lệnh nói đích ("trước M", "cuối") nên gửi lại không dời hai lần. */
 export function arrangeTargets(ids: readonly number[], taskId: number): ArrangeTargets | null {
   const index = ids.indexOf(taskId);
@@ -317,10 +326,13 @@ export interface DoneSection {
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** `keep`: khoá các dòng không bao giờ bị gập: đang sửa (gỡ dòng là mất chữ đang gõ), và việc gốc (157, "Từ: …" phải dẫn tới được). */
-export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean, keep: ReadonlySet<string> = NONE): DoneSection {
+/**
+ * `keep`: khoá các dòng không bao giờ bị gập: đang sửa (gỡ dòng là mất chữ đang gõ), và việc gốc có sticky con đang hiện ("Từ: …" phải dẫn
+ * tới được). `keepExpanded`: chỉ giữ khi đã mở "Đã xong": mọi việc gốc, để còn đường lấy lại sticky con đã ẩn (158).
+ */
+export function doneSection(view: Pick<StickyView, "done" | "doneCount">, expanded: boolean, keep: ReadonlySet<string> = NONE, keepExpanded: ReadonlySet<string> = NONE): DoneSection {
   const limit = expanded ? DONE_EXPANDED : DONE_COLLAPSED;
-  const rows = view.done.filter((row, index) => index < limit || keep.has(row.clientKey));
+  const rows = view.done.filter((row, index) => index < limit || keep.has(row.clientKey) || (expanded && keepExpanded.has(row.clientKey)));
   return { rows, canToggle: view.doneCount > DONE_COLLAPSED, older: expanded ? Math.max(view.doneCount - rows.length, 0) : 0 };
 }
 
@@ -348,9 +360,10 @@ export const skipRename = (text: string, opened: string, current: string, sent: 
 /** Số ký tự giữ lại của mỗi tên trong "Chuyển sang…". */
 const TARGET_NAME_MAX = 40;
 
-const cut = (name: string): string => ([...name].length > TARGET_NAME_MAX ? `${[...name].slice(0, TARGET_NAME_MAX).join("")}…` : name);
+export const cutName = (name: string, max: number): string => ([...name].length > max ? `${[...name].slice(0, max).join("")}…` : name);
 
 /** Chữ của một đích trong "Chuyển sang…": sticky con kèm sticky chứa việc gốc, để phân biệt tên trùng (157). */
 export function targetLabel(sticky: { readonly name: string; readonly from: { readonly stickyName: string } | null }): string {
+  const cut = (name: string): string => cutName(name, TARGET_NAME_MAX);
   return sticky.from === null ? cut(sticky.name) : todoCopy.targetFrom(cut(sticky.name), cut(sticky.from.stickyName));
 }
