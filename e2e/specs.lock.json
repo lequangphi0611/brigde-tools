@@ -90,10 +90,11 @@
   "e2e/specs/157-todo-child-sticky.spec.ts": "f97d30d3df102212c3b75a3eab8d73fc4b5a82bf5184d50ac526d7ec731bff40",
   "e2e/specs/158-todo-close-child-sticky.spec.ts": "294ebb40ad095be5131b37ff92c6fb1f89e974d7a0238c36a0b86d92c09ceb46",
   "e2e/specs/159-todo-free-board.spec.ts": "51b7577e21eab5232b57f05437e8540a4af03348111bc3feb26113cfdb2e740a",
-  "e2e/specs/173-slack-catchup-settings.spec.ts": "8d9bd80e27b26f08477b6798297035d2290ebda0766fde60a9f7a8da8d5b74d2",
+  "e2e/specs/173-slack-catchup-settings.spec.ts": "a1bc05f3556db212c99d8f3e65ecb665d6ed93b2c5c0a29d66f99ae42616cfd7",
   "e2e/specs/174-slack-connections.spec.ts": "d8223ec1856455d91fba891abeec1e45d3aedb2f4abe419fa6520293e517e6ab",
   "e2e/specs/175-slack-channel-selection.spec.ts": "f9827f948e85157e928f7a24bb10b1435a337ce45e9ada45bbcf1b07e44cbe58",
   "e2e/specs/176-slack-create-memo.spec.ts": "b69ff09d6a0fe4219ec07c6dab33a2ec2418839e7b1cf1add3afad2a5f1f726a",
   "e2e/specs/177-slack-read-memo.spec.ts": "69ee2d362be95ff696f4ecc6c00309ca7e8172780842ac890d96b30b219f4c7d",
+  "e2e/specs/178-slack-remove-workspace.spec.ts": "62d9b4727ca997ae69f2440c901539b72534fdac60e54fe54ef616f6283c90b9",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

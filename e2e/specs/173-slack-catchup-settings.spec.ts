@@ -43,7 +43,6 @@ const E_OUTSIDE = `Domain đang lưu là ${DOMAIN} nên chỉ thêm được đ�
 const E_EXISTS = "Địa chỉ này đã có trong danh sách.";
 const E_LIMIT = "Đã đủ 10 workspace. Xoá một workspace không dùng nữa rồi thêm lại.";
 const E_ADD_FAILED = "Không thêm được workspace. Kiểm tra app còn chạy rồi thử lại.";
-const E_IN_USE =
   "Chưa xoá được: workspace này đang được dùng, còn người kết nối Slack hoặc còn memo đang chạy. Thử lại khi không còn ai dùng.";
 const E_REMOVE_FAILED = "Không xoá được workspace. Kiểm tra app còn chạy rồi thử lại.";
 const E_GW_GONE = "Chưa xác nhận: địa chỉ AI vừa không còn dùng được.";
@@ -504,7 +503,7 @@ test("AC-16 Xoá workspace: xác nhận, huỷ, Escape", async ({ page, harness:
   await expect(rowHosts(page)).toHaveText([WS_B.host], T10);
 });
 
-test("AC-17 Không xoá được workspace đang được dùng", async ({ page, harness: _harness }) => {
+test("AC-17 Workspace đang được dùng không bị xoá khi chưa xác nhận", async ({ page, harness: _harness }) => {
   await setDomain(page, ORG);
   const id = await addWorkspace(page, WS_A);
   await connectSlack(page, id, FAKE_TOKEN_A);
@@ -512,15 +511,13 @@ test("AC-17 Không xoá được workspace đang được dùng", async ({ page,
   await openPage(page);
 
   await removeButton(page, WS_A.name).click();
-  await page.getByTestId("catchup-workspace-remove-confirm").click();
-  await expectError(page.getByTestId("catchup-workspace-remove-error"), "workspace_in_use", E_IN_USE);
-  await expect(dialog(page)).toBeVisible();
-  await expect(rowHosts(page)).toHaveText([WS_A.host]);
+  await expect(dialog(page)).toHaveAttribute("data-kind", "loss");
+  expect(sent(seen, "DELETE")).toHaveLength(0);
 
-  // Bấm lại vẫn không bao giờ gửi confirmed: true.
-  await page.getByTestId("catchup-workspace-remove-confirm").click();
-  await expect.poll(() => sent(seen, "DELETE").length, T10).toBe(2);
-  for (const r of sent(seen, "DELETE")) expect(r.postData() ?? "").not.toMatch(/"confirmed"\s*:\s*true/);
+  await page.getByTestId("catchup-workspace-remove-cancel").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(rowHosts(page)).toHaveText([WS_A.host]);
+  expect(sent(seen, "DELETE")).toHaveLength(0);
 
   await page.reload();
   await expect(rowHosts(page)).toHaveText([WS_A.host], T10);

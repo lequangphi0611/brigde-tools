@@ -277,3 +277,4 @@ advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); quy�
 | 6b Có gì mới | 2026-12-24 | Để 178f soạn: người dùng chưa thấy gì, story 178 chưa ✅ |
 | 178f-1 Phân tích, UI | 2026-12-24 | Analyst bổ sung AC-6 tới AC-10, D-6 tới D-9 và mục UI (không cần canvas). Không đổi backend, không thêm harness ngoài phần của 176f. E2e khoá phải sửa: một test AC-17 ở 173. Không có câu hỏi chặn |
 | 178f GATE 1, 2 | 2026-12-24 | Orchestrator duyệt AC-6 tới AC-10, D-6 tới D-9, mục UI (không canvas: sửa hộp có sẵn) và việc đổi e2e 173 AC-17, theo quyền user cấp. Kế: xong 176f, 177f thì viết e2e |
+| 178f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/178-slack-remove-workspace.spec.ts` 16 test đỏ cả 16 (hộp chưa có `data-kind`); 173 AC-17 đổi theo hành vi mới. Khoá theo quyền user cấp |

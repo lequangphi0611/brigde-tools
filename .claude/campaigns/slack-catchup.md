@@ -33,7 +33,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | 13 | 178b gỡ workspace (phiên điều phối xếp trước 173f–175f 2026-12-24; user chưa trả lời riêng) | duet | ✅ | de84383e |
 | 14 | 176f tạo memo | Claude Code | ✅ | commit `docs(176): đóng story` |
 | 15 | 177f trang đọc memo | Claude Code | đang làm | |
-| 16 | 178f gỡ workspace | Claude Code | chờ | |
+| 16 | 178f gỡ workspace | Claude Code | đang làm | |
 | 17 | **Cổng dùng thật** | user | chờ | |
 
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
