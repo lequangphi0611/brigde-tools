@@ -286,7 +286,7 @@ Quyết định và phương án loại: ADR-0063. Dưới đây là phần ADR 
 - **Thuật ngữ:** Sticky chủ đề, Sticky con, Việc gốc, Việc con, Nhánh, Tiến độ, Mở lại lan lên (đã thêm nháp vào `docs/domain/ubiquitous-language.md`).
 - **Invariant:** mục "Sticky con (157, nháp)" ở `docs/domain/bounded-contexts/task-board.md`.
 - **Port:** `TaskBoardRepository` thêm tạo và tìm sticky con; nghĩa "còn trên bảng" đi theo cây. Không port mới, không event.
-- **ADR:** 0063 (Proposed).
+- **ADR:** 0063 (Accepted).
 
 ## Tương thích story sau
 - **158** còn lại: nút đóng sticky con (tick việc gốc hộ), ẩn sticky con của việc gốc đã xong, lối mở lại, chữ. Không migration. Sticky con của việc gốc đã xong từ 157 sẽ ẩn ngay khi có 158; spec 158 phải nói cho người dùng biết.

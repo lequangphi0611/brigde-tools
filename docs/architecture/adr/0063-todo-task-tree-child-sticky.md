@@ -68,3 +68,4 @@ Với quyết định 3, yêu cầu này tự thoả. Chỉ chuyển được t�
 - (−) Vòng đi ngược phải nhớ chỗ đã qua: nếu dữ liệu hỏng có vòng thì báo lỗi, không treo app.
 - (−) Bỏ tick một việc con có thể đổi `done_at` của các việc phía trên. 152 khi đếm phải biết điều này.
 - (−) Khi 158 phát hành, sticky con của các việc gốc đã xong từ 157 sẽ ẩn ngay lần mở đầu. 158 phải báo cho người dùng.
+- (−) Mở lại lan lên đi ngược cho từng tầng nên chi phí tăng theo bình phương số tầng (đo: 24 ms ở 50 tầng, 1,1 s ở 300, chỉ khi cả chuỗi đã xong). Tối ưu khi có người dùng trên 100 tầng.
