@@ -14,7 +14,7 @@
 |---|---|---|---|---|
 | 1 | 181 `ghHost` trong `config.json` | /feature | ✅ | 5b58abf8 |
 | 2 | 179 cài và chạy nền trên macOS | /feature | ✅ | 4a2c7a45 |
-| 3 | 182 deploy, rollback trên macOS | /feature | chờ | |
+| 3 | 182 deploy, rollback trên macOS | /feature | đang làm | |
 | 4 | 180 khôi phục trên máy mới | /feature | chờ | |
 | 5 | 183 đóng gói trên Windows | /feature | chờ | |
 
