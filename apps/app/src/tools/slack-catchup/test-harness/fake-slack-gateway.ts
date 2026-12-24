@@ -29,7 +29,7 @@ export interface FakeSlackChannelData extends SlackChannel {
 }
 
 export interface FakeSlackWorkspace {
-  /** Token duy nhất Slack giả chấp nhận; token khác → `invalid_auth`. */
+  /** Token của workspace này; token không thuộc workspace giả nào → `invalid_auth`. */
   readonly token: string;
   readonly auth: Omit<SlackAuthInfo, "scopes">;
   readonly scopes: readonly string[] | null;
@@ -46,19 +46,44 @@ export interface FakeSlackCall {
   readonly channelId?: string;
 }
 
+const INVALID_AUTH: { readonly ok: false; readonly failure: SlackCallFailure } = { ok: false, failure: { kind: "slack_error", code: "invalid_auth" } };
+
+const READ_SCOPES = ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify"];
+
+/** Hai workspace giả của một tổ chức cho app chạy `APP_ADAPTERS=fake` (174). Token giả, không phải token thật. */
+export const FAKE_SLACK_WORKSPACES: readonly FakeSlackWorkspace[] = [
+  {
+    token: "xoxp-fake-workspace-a-0000000000000000AAAA",
+    auth: { url: "https://duan-a.slack.com/", teamId: "T0FAKEA", userId: "U0FAKEA", enterpriseId: "E0FAKE", isEnterpriseInstall: false },
+    scopes: READ_SCOPES,
+    channels: [],
+  },
+  {
+    token: "xoxp-fake-workspace-b-0000000000000000BBBB",
+    auth: { url: "https://duan-b.slack.com/", teamId: "T0FAKEB", userId: "U0FAKEB", enterpriseId: "E0FAKE", isEnterpriseInstall: false },
+    scopes: READ_SCOPES,
+    channels: [],
+  },
+];
+
 /**
  * Slack giả trong bộ nhớ (170): chỉ đọc như port. Ghi lại mọi lời gọi (method, có token không, channel) để test kiểm "chỉ đọc channel
- * đã chọn". Điều khiển: `unreachable`, `failNext` (xếp hàng lỗi cho các lời gọi kế tiếp, kể cả `rate_limited`).
+ * đã chọn". Nhận một hay nhiều workspace, mỗi workspace một token (174). Điều khiển: `unreachable`, `failNext` (xếp hàng lỗi cho các lời gọi kế tiếp, kể cả `rate_limited`).
  */
 export class FakeSlackGateway implements SlackGateway {
   readonly calls: FakeSlackCall[] = [];
   unreachable: SlackUnreachableReason | null = null;
   private readonly queued: SlackCallFailure[] = [];
 
-  constructor(private workspace: FakeSlackWorkspace) {}
+  private workspaces: readonly FakeSlackWorkspace[];
 
-  setWorkspace(workspace: FakeSlackWorkspace): void {
-    this.workspace = workspace;
+  constructor(...workspaces: readonly FakeSlackWorkspace[]) {
+    this.workspaces = workspaces;
+  }
+
+  /** Thay toàn bộ workspace giả. */
+  setWorkspace(...workspaces: readonly FakeSlackWorkspace[]): void {
+    this.workspaces = workspaces;
   }
 
   /** Các lời gọi kế tiếp (mọi method) lần lượt trả các lỗi này. */
@@ -72,33 +97,41 @@ export class FakeSlackGateway implements SlackGateway {
   }
 
   async authTest(token: SlackUserToken, _opts: SlackCallOptions): Promise<SlackResult<SlackAuthInfo>> {
-    const pre = this.before({ method: "auth.test", withToken: true }) ?? this.checkToken(token);
-    return pre ?? { ok: true, value: { ...this.workspace.auth, scopes: this.workspace.scopes } };
+    const pre = this.before({ method: "auth.test", withToken: true });
+    if (pre) return pre;
+    const ws = this.workspaceOf(token);
+    return ws ? { ok: true, value: { ...ws.auth, scopes: ws.scopes } } : INVALID_AUTH;
   }
 
   async listMyChannels(token: SlackUserToken, cursor: string | null, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackChannel>>> {
-    const pre = this.before({ method: "users.conversations", withToken: true }) ?? this.checkToken(token);
+    const pre = this.before({ method: "users.conversations", withToken: true });
     if (pre) return pre;
-    const all = this.workspace.channels.map(({ id, name, isPrivate, isOrgShared, isExtShared }) => ({ id, name, isPrivate, isOrgShared, isExtShared }));
+    const ws = this.workspaceOf(token);
+    if (!ws) return INVALID_AUTH;
+    const all = ws.channels.map(({ id, name, isPrivate, isOrgShared, isExtShared }) => ({ id, name, isPrivate, isOrgShared, isExtShared }));
     return { ok: true, value: page(all, cursor, 2) };
   }
 
   async history(token: SlackUserToken, query: SlackHistoryQuery, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
-    const pre = this.before({ method: "conversations.history", withToken: true, channelId: query.channelId }) ?? this.checkToken(token);
+    const pre = this.before({ method: "conversations.history", withToken: true, channelId: query.channelId });
     if (pre) return pre;
-    const channel = this.workspace.channels.find((c) => c.id === query.channelId);
+    const ws = this.workspaceOf(token);
+    if (!ws) return INVALID_AUTH;
+    const channel = ws.channels.find((c) => c.id === query.channelId);
     if (!channel) return { ok: false, failure: { kind: "slack_error", code: "channel_not_found" } };
     const roots = channel.roots
       .filter((r) => within(r.ts, query.oldest, query.latest))
       .sort((a, b) => Number(b.ts) - Number(a.ts))
       .map(rootMessage);
-    return { ok: true, value: page(roots, query.cursor, this.limitOf(query.limit)) };
+    return { ok: true, value: page(roots, query.cursor, limitOf(ws, query.limit)) };
   }
 
   async replies(token: SlackUserToken, query: SlackRepliesQuery, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
-    const pre = this.before({ method: "conversations.replies", withToken: true, channelId: query.channelId }) ?? this.checkToken(token);
+    const pre = this.before({ method: "conversations.replies", withToken: true, channelId: query.channelId });
     if (pre) return pre;
-    const channel = this.workspace.channels.find((c) => c.id === query.channelId);
+    const ws = this.workspaceOf(token);
+    if (!ws) return INVALID_AUTH;
+    const channel = ws.channels.find((c) => c.id === query.channelId);
     if (!channel) return { ok: false, failure: { kind: "slack_error", code: "channel_not_found" } };
     const root = channel.roots.find((r) => r.ts === query.threadTs);
     if (!root) return { ok: false, failure: { kind: "slack_error", code: "thread_not_found" } };
@@ -109,19 +142,17 @@ export class FakeSlackGateway implements SlackGateway {
         .sort((a, b) => Number(a.ts) - Number(b.ts))
         .map((r) => ({ ts: r.ts, threadTs: root.ts, replyCount: 0, latestReply: null, userId: r.userId ?? null, subtype: null, text: r.text ?? "" })),
     ];
-    return { ok: true, value: page(items, query.cursor, this.limitOf(query.limit)) };
+    return { ok: true, value: page(items, query.cursor, limitOf(ws, query.limit)) };
   }
 
   async userInfo(token: SlackUserToken, userId: string, _opts: SlackCallOptions): Promise<SlackResult<SlackUser>> {
-    const pre = this.before({ method: "users.info", withToken: true }) ?? this.checkToken(token);
+    const pre = this.before({ method: "users.info", withToken: true });
     if (pre) return pre;
-    const users = this.workspace.users ?? {};
+    const ws = this.workspaceOf(token);
+    if (!ws) return INVALID_AUTH;
+    const users = ws.users ?? {};
     if (!Object.prototype.hasOwnProperty.call(users, userId)) return { ok: false, failure: { kind: "slack_error", code: "user_not_found" } };
     return { ok: true, value: { id: userId, name: users[userId] ?? null } };
-  }
-
-  private limitOf(requested: number): number {
-    return Math.max(1, Math.min(requested, this.workspace.maxPerCall ?? 1000));
   }
 
   private before(call: FakeSlackCall): { ok: false; failure: SlackCallFailure } | null {
@@ -131,9 +162,13 @@ export class FakeSlackGateway implements SlackGateway {
     return next ? { ok: false, failure: next } : null;
   }
 
-  private checkToken(token: SlackUserToken): { ok: false; failure: SlackCallFailure } | null {
-    return token === this.workspace.token ? null : { ok: false, failure: { kind: "slack_error", code: "invalid_auth" } };
+  private workspaceOf(token: SlackUserToken): FakeSlackWorkspace | undefined {
+    return this.workspaces.find((w) => w.token === token);
   }
+}
+
+function limitOf(ws: FakeSlackWorkspace, requested: number): number {
+  return Math.max(1, Math.min(requested, ws.maxPerCall ?? 1000));
 }
 
 function within(ts: string, oldest: string, latest: string): boolean {

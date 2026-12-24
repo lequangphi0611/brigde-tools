@@ -8,6 +8,7 @@ import { parseSlackAllowedDomain, type SlackAllowedDomain } from "../domain/slac
 import type { AllowedWorkspaceRepository } from "./allowed-workspace-repository.port.ts";
 import { catchupLine } from "./catchup-line.ts";
 import type { CurrentAiGateway } from "./current-ai-gateway.port.ts";
+import type { SlackConnectionRepository } from "./slack-connection-repository.port.ts";
 
 /**
  * Cấu hình nguồn của Slack Catchup do admin đặt (173): domain Slack được phép, danh sách workspace, xác nhận gateway AI. Domain và xác
@@ -19,6 +20,7 @@ export const GATEWAY_CONFIRMATION_SETTING_KEY = "catchup.gatewayConfirmation";
 export interface SourceSettingsDeps {
   readonly settings: SettingStore;
   readonly workspaces: AllowedWorkspaceRepository;
+  readonly connections: Pick<SlackConnectionRepository, "existsForWorkspace">;
   readonly gateway: CurrentAiGateway;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
@@ -108,10 +110,15 @@ export class SourceSettings {
     return DONE;
   }
 
-  removeWorkspace(id: number, by: number): Done | Refused<"workspace_not_found"> {
-    if (!this.deps.unitOfWork.run(() => this.deps.workspaces.remove(id))) return refused("workspace_not_found");
-    this.deps.log(catchupLine.workspaceRemoved(by, id));
-    return DONE;
+  /** Còn kết nối của bất kỳ ai thì từ chối (174 AC-10), để không bỏ lại token không ai thấy; 178 làm trọn luồng gỡ. */
+  removeWorkspace(id: number, by: number): Done | Refused<"workspace_not_found" | "workspace_in_use"> {
+    const { workspaces, connections, unitOfWork, log } = this.deps;
+    const outcome = unitOfWork.run(() => {
+      if (connections.existsForWorkspace(id)) return refused("workspace_in_use");
+      return workspaces.remove(id) ? DONE : refused("workspace_not_found");
+    });
+    if (outcome.ok) log(catchupLine.workspaceRemoved(by, id));
+    return outcome;
   }
 
   /** `fingerprint` là dấu vân admin đang nhìn; khác giá trị hiện tại thì từ chối, để không xác nhận nhầm một gateway chưa xem (D-5). */

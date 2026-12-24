@@ -20,6 +20,11 @@ import { gatewayLockVerdict } from "./tools/slack-catchup/contexts/catchup/domai
 import type { CurrentAiGateway } from "./tools/slack-catchup/contexts/catchup/application/current-ai-gateway.port.ts";
 import { SourceSettings } from "./tools/slack-catchup/contexts/catchup/application/source-settings.ts";
 import { SqliteAllowedWorkspaceRepository } from "./tools/slack-catchup/contexts/catchup/infrastructure/sqlite-allowed-workspace-repository.ts";
+import { SqliteSlackConnectionRepository } from "./tools/slack-catchup/contexts/catchup/infrastructure/sqlite-slack-connection-repository.ts";
+import { SlackConnections } from "./tools/slack-catchup/contexts/catchup/application/slack-connections.ts";
+import { SlackCredentials, type SlackConnectionDeps } from "./tools/slack-catchup/contexts/catchup/application/slack-credentials.ts";
+import type { SlackConnectionApiDeps } from "./tools/slack-catchup/http/slack-connection-api.ts";
+import { FAKE_SLACK_WORKSPACES, FakeSlackGateway } from "./tools/slack-catchup/test-harness/fake-slack-gateway.ts";
 import type { SlackCatchupApiDeps } from "./tools/slack-catchup/http/slack-catchup-api.ts";
 import type { SlackMemoTrialRuntimeFactory, TrialAiCheck, TrialOpenResult } from "./tools/slack-catchup/cli/slack-memo-trial/trial-runtime.ts";
 import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
@@ -243,7 +248,7 @@ import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
 import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
 import { RequestRateMeter } from "./server/push/request-rate-meter.ts";
-import { clientAddressOf } from "./server/identity/client-address.ts";
+import { clientAddressOf, isLoopbackAddress } from "./server/identity/client-address.ts";
 import { sessionCookieName } from "./server/identity/session-cookie.ts";
 import { createServerGitHubLogin } from "./server/identity/server-github-login.ts";
 import { createGitHubUserDirectory } from "./server/identity/github-user-directory.ts";
@@ -376,8 +381,8 @@ export interface Deps extends TranslatorApiDeps {
   worklogAssistant: WorklogAssistantApiDeps;
   /** 145: use case của Todo (context Task Board). */
   todo: TodoApiDeps;
-  /** 173: cấu hình của admin cho Slack Catchup (`/api/slack-catchup/admin/*`). */
-  slackCatchup: SlackCatchupApiDeps;
+  /** 173: cấu hình của admin (`/api/slack-catchup/admin/*`); 174: Kết nối Slack của người gọi (`/api/slack-catchup/connections`). */
+  slackCatchup: SlackCatchupApiDeps & SlackConnectionApiDeps;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
@@ -821,16 +826,33 @@ export function currentAiGatewayOf(settings: Pick<GetAiSettings, "read">): Curre
   };
 }
 
-function wireSlackCatchup(w: { storage: Database; settings: SettingStore; unitOfWork: UnitOfWork; clock: Clock; aiSettings: Pick<GetAiSettings, "read">; log: (line: string) => void }): SlackCatchupApiDeps {
+/** (173, 174) Hai nhánh chỉ khác cổng Slack; token Slack niêm phong bằng cùng `SecretCipher` của process (ADR-0043). */
+function wireSlackCatchup(w: {
+  storage: Database;
+  settings: SettingStore;
+  unitOfWork: UnitOfWork;
+  clock: Clock;
+  aiSettings: Pick<GetAiSettings, "read">;
+  slack: SlackGateway;
+  cipher: SecretCipher;
+  clientAddress: (c: Context) => string;
+  log: (line: string) => void;
+}): SlackCatchupApiDeps & SlackConnectionApiDeps {
+  const workspaces = new SqliteAllowedWorkspaceRepository(w.storage);
+  const connections = new SqliteSlackConnectionRepository(w.storage);
+  const connectionDeps: SlackConnectionDeps = { connections, workspaces, settings: w.settings, slack: w.slack, cipher: w.cipher, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log };
   return {
     sourceSettings: new SourceSettings({
       settings: w.settings,
-      workspaces: new SqliteAllowedWorkspaceRepository(w.storage),
+      workspaces,
+      connections,
       gateway: currentAiGatewayOf(w.aiSettings),
       unitOfWork: w.unitOfWork,
       clock: w.clock,
       log: w.log,
     }),
+    slackConnections: new SlackConnections(connectionDeps, new SlackCredentials(connectionDeps)),
+    isLocalRequest: (c) => isLoopbackAddress(w.clientAddress(c)),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
@@ -1619,7 +1641,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       accountAiKey: aiSecrets.account,
       worklogAssistant: worklog.api,
       todo: wireTodo({ storage, unitOfWork, clock, log: () => {} }),
-      slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, log: () => {} }),
+      slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: new FakeSlackGateway(...FAKE_SLACK_WORKSPACES), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress, log: () => {} }),
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
@@ -1799,8 +1821,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     accountAiKey: aiSecrets.account,
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
     todo: wireTodo({ storage, unitOfWork, clock, log }),
-    // 173: cấu hình của Slack Catchup; gateway đọc từ Cài đặt AI mỗi lần, không giữ lại.
-    slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, log }),
+    // 173: cấu hình của Slack Catchup; gateway đọc từ Cài đặt AI mỗi lần, không giữ lại. 174: Kết nối Slack, cổng Slack thật chỉ đọc.
+    slackCatchup: wireSlackCatchup({ storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: buildRealSlackGateway(), cipher: secrets.cipher, clientAddress: wiredIdentity.api.clientAddress, log }),
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,
@@ -1906,7 +1928,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   };
 }
 
-/** Adapter Slack thật (170, ADR-0070): chỉ đọc, `fetch` của Node tới host API cố định. Hôm nay chỉ lệnh `slack-check` dùng. */
+/** Adapter Slack thật (170, ADR-0070): chỉ đọc, `fetch` của Node tới host API cố định. Lệnh `slack-check`, `slack-memo-trial` và (174) Kết nối Slack dùng. */
 export function buildRealSlackGateway(): SlackGateway {
   return new HttpSlackGateway();
 }

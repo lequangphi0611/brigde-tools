@@ -16,6 +16,8 @@ let settings: MemorySettingStore;
 let gateway: { fingerprint: string; maskedBaseUrl: string } | null;
 let lines: string[];
 let source: SourceSettings;
+/** Workspace đang có kết nối (174). */
+let connected: Set<number>;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
@@ -23,9 +25,11 @@ beforeEach(() => {
   settings = new MemorySettingStore();
   gateway = { fingerprint: "a1b2c3d4", maskedBaseUrl: "https://ai…st" };
   lines = [];
+  connected = new Set();
   source = new SourceSettings({
     settings,
     workspaces: new SqliteAllowedWorkspaceRepository(db),
+    connections: { existsForWorkspace: (id) => connected.has(id) },
     gateway: { read: () => gateway },
     unitOfWork: new SqliteUnitOfWork(db),
     clock: { now: () => new Date(AT) },
@@ -83,6 +87,17 @@ describe("173 AC-3, AC-4 workspace", () => {
     expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: true });
     expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: false, error: "workspace_not_found" });
     expect(source.view().workspaces.map((w) => w.id)).toEqual([2]);
+  });
+
+  it("174 AC-10 workspace còn kết nối: không xoá, không log; hết kết nối thì xoá được", () => {
+    source.setDomain(ORG, ADMIN);
+    source.addWorkspace({ name: "A", host: "duan-a" }, ADMIN);
+    lines.length = 0;
+    connected.add(1);
+    expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: false, error: "workspace_in_use" });
+    expect([source.view().workspaces.map((w) => w.id), lines]).toEqual([[1], []]);
+    connected.clear();
+    expect(source.removeWorkspace(1, ADMIN)).toEqual({ ok: true });
   });
 
   it("các ca từ chối không ghi gì", () => {

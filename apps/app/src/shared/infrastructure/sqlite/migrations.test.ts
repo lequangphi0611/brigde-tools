@@ -1561,3 +1561,28 @@ describe("173 migration 0047 catchup-workspace", () => {
     db.close();
   });
 });
+
+describe("174 migration 0048 catchup-connection", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("DB ở 0047: thêm bảng rỗng, mỗi người mỗi workspace một hàng, lý do trong danh sách, không khoá ngoại, giữ workspace đã có", () => {
+    expect(all.find((m) => m.number === 48)?.name).toBe("0048-catchup-connection");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(47));
+    db.raw.exec("INSERT INTO catchup_workspace (name, host, added_at, added_by) VALUES ('A', 'a.slack.com', 't0', 1)");
+    expect(runMigrations(db, upTo(48))).toEqual([48]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM catchup_workspace").get()).toEqual({ n: 1 });
+    const columns = db.raw.prepare("PRAGMA table_info(catchup_connection)").all() as Array<{ name: string }>;
+    expect(columns.map((c) => c.name)).toEqual(["user_id", "workspace_id", "sealed_token", "token_hint", "team_id", "slack_user_id", "enterprise_id", "rejected_reason", "saved_at", "checked_at"]);
+    const add = db.raw.prepare("INSERT INTO catchup_connection (user_id, workspace_id, sealed_token, token_hint, team_id, slack_user_id, rejected_reason, saved_at, checked_at) VALUES (?, ?, 'v1:x', '…', 'T', 'U', ?, 't0', 't0')");
+    add.run(1, 1, null);
+    add.run(1, 2, "slack_rejected");
+    add.run(2, 1, null);
+    expect(() => add.run(1, 1, null)).toThrow();
+    expect(() => add.run(0, 1, null)).toThrow();
+    expect(() => add.run(3, 1, "khac")).toThrow();
+    expect(db.raw.prepare("PRAGMA foreign_key_list(catchup_connection)").all()).toEqual([]);
+    db.close();
+  });
+});

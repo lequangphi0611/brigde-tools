@@ -31,14 +31,15 @@ const ERROR_STATUS = {
   workspace_exists: 409,
   workspace_name_taken: 409,
   workspace_limit: 409,
+  workspace_in_use: 409,
   no_gateway: 409,
   gateway_changed: 409,
 } as const;
 type Outcome = { readonly ok: true } | { readonly ok: false; readonly error: keyof typeof ERROR_STATUS };
 
-/** `:id` không phải số nguyên dương → `0`, không trùng hàng nào: cùng 404 với id không tồn tại. */
-const idOf = (c: Context): number => {
-  const raw = c.req.param("id") ?? "";
+/** Tham số id workspace không phải số nguyên dương → `0`, không trùng hàng nào: cùng 404 với id không tồn tại. */
+export const workspaceIdOf = (c: Context, param: string): number => {
+  const raw = c.req.param(param) ?? "";
   return /^[1-9][0-9]{0,14}$/.test(raw) ? Number(raw) : 0;
 };
 
@@ -71,6 +72,6 @@ export function registerSlackCatchupApi(api: ApiRouter, deps: SlackCatchupApiDep
   api.route("GET", `${base}/settings`, { tool, access: "read", adminOnly: true }, handle("settings", () => ({ ok: true })));
   api.route("PUT", `${base}/domain`, write, handle("set_domain", withBody(domainBodySchema, (b, by) => sourceSettings.setDomain(b.domain, by))));
   api.route("POST", `${base}/workspaces`, write, handle("add_workspace", withBody(workspaceBodySchema, (b, by) => sourceSettings.addWorkspace(b, by))));
-  api.route("DELETE", `${base}/workspaces/:id`, { tool, access: "write", bodyOptional: true }, handle("remove_workspace", (c) => sourceSettings.removeWorkspace(idOf(c), actorOf(c))));
+  api.route("DELETE", `${base}/workspaces/:id`, { tool, access: "write", bodyOptional: true }, handle("remove_workspace", (c) => sourceSettings.removeWorkspace(workspaceIdOf(c, "id"), actorOf(c))));
   api.route("PUT", `${base}/gateway-confirmation`, write, handle("confirm_gateway", withBody(gatewayBodySchema, (b, by) => sourceSettings.confirmGateway(b.fingerprint, by))));
 }
