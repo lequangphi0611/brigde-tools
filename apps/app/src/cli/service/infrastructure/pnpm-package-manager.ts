@@ -13,6 +13,8 @@ export interface PnpmPackageManagerOptions {
   readonly pnpmPath: string;
   /** Đường dẫn tuyệt đối tới cmd.exe (xem `resolveCmdPath`); mặc định `cmd.exe` theo PATH. */
   readonly cmdPath?: string;
+  /** (179) `process.platform`: macOS nhận thêm pnpm standalone không đuôi. Mặc định Windows. */
+  readonly platform?: string;
   readonly run?: RunProcess;
   /** Ghi nối vào file log; mặc định `fs.appendFileSync` (tạo thư mục cha). Lỗi ghi log bị nuốt. */
   readonly appendLog?: (file: string, text: string) => void;
@@ -43,7 +45,7 @@ export class PnpmPackageManager implements PackageManager {
   }
 
   private async exec(dir: string, logFile: string, args: readonly string[]): Promise<PackageResult> {
-    const command = pnpmCommand(this.options.pnpmPath);
+    const command = pnpmCommand(this.options.pnpmPath, this.options.platform);
     // Đối số là hằng của code (không có dữ liệu người dùng) nên đi qua cmd.exe an toàn; pnpm tìm trong PATH của phiên (corepack theo packageManager của zip).
     const exe = !command ? (this.options.cmdPath ?? "cmd.exe") : command.viaNode ? this.options.nodePath : this.options.pnpmPath;
     const exeArgs = !command ? ["/d", "/s", "/c", `pnpm ${args.join(" ")}`] : command.viaNode ? [this.options.pnpmPath, ...args] : [...args];

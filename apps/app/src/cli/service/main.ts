@@ -1,19 +1,16 @@
+import { realpathSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { systemClock } from "../../shared/ports/clock.port.ts";
-import { DEFAULT_INSTALL_DIR } from "./domain/install-dir.ts";
 import { DeployService } from "./deploy-service.ts";
 import { HttpAppProbe } from "./infrastructure/http-app-probe.ts";
 import { NodeDirLock } from "./infrastructure/node-dir-lock.ts";
 import { NodeInstallFiles } from "./infrastructure/node-install-files.ts";
+import { platformAdapters } from "./infrastructure/platform-adapters.ts";
 import { PnpmPackageManager, resolveCmdPath } from "./infrastructure/pnpm-package-manager.ts";
-import { PowerShell } from "./infrastructure/powershell.ts";
-import { PowerShellTaskScheduler } from "./infrastructure/powershell-task-scheduler.ts";
-import { PowerShellUserFolders } from "./infrastructure/powershell-user-folders.ts";
 import { SqliteDatabaseBackup } from "../../shared/infrastructure/sqlite/sqlite-database-backup.ts";
 import { StdinConfirm } from "./infrastructure/stdin-confirm.ts";
-import { WindowsAppProcesses } from "./infrastructure/windows-app-processes.ts";
 import { WindowsTarZipArchive } from "./infrastructure/windows-tar-zip-archive.ts";
 import { InstallService } from "./install-service.ts";
 import { RollbackService } from "./rollback-service.ts";
@@ -25,23 +22,20 @@ import { StatusService } from "./status-service.ts";
 import { StopService } from "./stop-service.ts";
 import { UninstallService } from "./uninstall-service.ts";
 
-// Điểm vào CLI vận hành (020a, ADR-0026): `pnpm -s service <lệnh>` và `<installRoot>\bridge-tools.cmd <lệnh>`.
+// Điểm vào CLI vận hành (020a, ADR-0026): `pnpm -s service <lệnh>` và `<installRoot>\bridge-tools.cmd <lệnh>` (macOS: `<installRoot>/bridge-tools <lệnh>`, 179).
 const env = process.env;
-const powershell = new PowerShell();
-const scheduler = new PowerShellTaskScheduler(powershell);
-const processes = new WindowsAppProcesses(powershell);
 const probe = new HttpAppProbe();
 const files = new NodeInstallFiles();
+const { platform, scheduler, processes, folders } = platformAdapters({ platform: process.platform, homedir: homedir(), uid: process.getuid?.() ?? 0, files, sleeper: systemSleeper });
 // Không có npm_execpath (chạy từ bridge-tools.cmd hoặc lối tắt Desktop) → PnpmPackageManager dùng `cmd /c pnpm` (020b, ADR-0027).
-const packages = new PnpmPackageManager({ nodePath: process.execPath, pnpmPath: env["npm_execpath"] ?? "", cmdPath: resolveCmdPath(env) });
-const common = { scheduler, probe, files, clock: systemClock, sleeper: systemSleeper };
+const packages = new PnpmPackageManager({ nodePath: process.execPath, pnpmPath: env["npm_execpath"] ?? "", cmdPath: resolveCmdPath(env), platform: process.platform });
+const common = { platform, scheduler, probe, files, clock: systemClock, sleeper: systemSleeper };
 const stopDeps = { ...common, processes };
 
-const folders = new PowerShellUserFolders(powershell, homedir());
 const stop = new StopService(stopDeps);
 const start = new StartService(common);
 const bridgeRoot = env["BRIDGE_TOOLS_ROOT"];
-const installRoot = bridgeRoot && bridgeRoot !== "" ? bridgeRoot : DEFAULT_INSTALL_DIR;
+const installRoot = bridgeRoot && bridgeRoot !== "" ? bridgeRoot : platform.defaultInstallDir(homedir());
 
 const out = (line: string): void => console.log(line);
 const deployEnvironment = { platform: process.platform, env, homedir: homedir(), tzOffsetMinutes: -new Date().getTimezoneOffset() };
@@ -58,6 +52,7 @@ const result = await runService(process.argv.slice(2), {
       // apps/app/src/cli/service/main.ts -> gốc repo
       sourceDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", ".."),
       nodePath: process.execPath,
+      realpath: (file) => realpathSync(file),
       user: `${env["USERDOMAIN"] ?? ""}\\${env["USERNAME"] ?? userInfo().username}`.replace(/^\\/, ""),
     }),
   operate: {
