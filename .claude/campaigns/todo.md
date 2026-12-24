@@ -29,7 +29,8 @@
 | 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | ✅ | aef4f28 |
-| 3f | 160 dây nối | /feature | chờ (cần user: merge PR của 159, dùng thật vài ngày rồi quyết có cần dây; bỏ nếu bản thử cho thấy rối) | |
+| 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | chờ (làm sau khi PR #49 merge, để không lẫn vào PR đó) | |
+| 3f | 160 dây nối | /feature | chờ (cần user: merge PR #49, dùng thật vài ngày rồi quyết có cần dây; bỏ nếu bản thử cho thấy rối) | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150 cờ Quan trọng, hạn | /feature | chờ | |
@@ -49,13 +50,14 @@ Không hẹn, chờ user gọi.
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
-- 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; ở 159 thêm AC-5 và AC-12 cũng đỏ ngẫu nhiên (AC-5: 1/8 lượt ở cả bản trước và sau 159, không do 159); chờ user quyết `/bugfix` (cần re-lock 092; orchestrator khuyên làm).
+- 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; ở 159 thêm AC-5 và AC-12 cũng đỏ ngẫu nhiên (AC-5: 1/8 lượt ở cả bản trước và sau 159, không do 159); user đồng ý sửa 2026-12-24, xem mục 3e-1.
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
 - 146b, nút "Lên đầu" cho việc: user chốt **bỏ** ở GATE design 147 (2026-12-23), dải Hôm nay thay chỗ đó.
 - 157: hai luật "chưa tick được" và "tầng trên mở lại" chuyển từ 158 sang 157. Khoá 49 e2e; sửa rồi khoá lại hai chỗ: AC-3 thêm sticky đệm (lỗi kỹ thuật), AC-5 thứ tự việc đã xong (user đồng ý 2026-12-24).
 - 157: migration **0046**; `git fetch` rồi kiểm lại số ngay trước merge.
 - 158 làm ngay sau 157 (bảng phình khi sticky con đã xong còn nằm lại); đọc mục "158, đọc trước khi viết spec" trong spec 157.
-- 159: migration **0047** trùng số với nhánh PR #47 (0047, 0048 của slack-catchup). User 2026-12-24: chưa build bản nào của nhánh đó, nên `app.db` thật chưa chạy 0047. PR merge trước giữ số, PR sau đánh số lại; `git fetch` rồi kiểm lại ngay trước merge.
+- 159: **PR #49** (user nhờ tạo 2026-12-24, **chưa merge, chờ user**), "Có gì mới" đợt `2026-12-24-todo-free-board` (orchestrator chọn phát hành).
+- 159: migration **0047** trùng số với nhánh PR #47 (0047–0049 của slack-catchup). User 2026-12-24: chưa build bản nào của nhánh đó, nên `app.db` thật chưa chạy 0047. PR merge trước giữ số, PR sau đánh số lại; `git fetch` rồi kiểm lại ngay trước merge.
 - 159: e2e khoá 53 test, khoá lại hai chỗ: AC-2 thêm bước đưa focus về ô tên (lỗi kỹ thuật), AC-9 số kết nối từ 2 xuống 1 (user đồng ý).
 - 159, từ dùng thử, chờ user chọn: giữ cách xếp cũ qua tải lại; dấu hiệu có sticky nằm dưới; chỗ trống cho form, sticky con (user đã chọn "được che"). Orchestrator khuyên để tới khi dùng thật.
 - PR **#48** (157, 158) đã merge 2026-12-24, migration 0046. 159 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
