@@ -13,6 +13,7 @@
 | 2026-12-22 | GATE 3: duyệt lộ trình 145–153. Nguyên văn: "tôi duyệt lộ trình này, chạy bước tạo campaign và roadmap luôn, không đi vào làm feature ngay". Sau đó cho phép re-lock e2e 088 ở story 145. A1–A3 chưa trả lời, vẫn là giả định | user |
 | 2026-12-22 | Phần kỹ thuật ở mục "Quyết định kỹ thuật đi kèm", cổng `mineOpen` trước story 148, các việc hoãn | orchestrator (theo `solution-advisor`) |
 | 2026-12-23 | Replan: thêm M1b (157–160, sticky con, vị trí tự do, dây nối), đi trước 148. User: "Duyệt 4 story và cả ba khuyến nghị" (merge phần đã xong trước; việc còn việc con thì chưa tick được; sửa danh sách "Hôm qua còn…") | user |
+| 2026-12-24 | Tách 150: 150a (việc gõ tay) làm ngay sau bugfix 161, không chờ K1; 150b (issue) làm sau 149. Gác 160 (dây nối), có thể không làm | user |
 | 2026-12-24 | Hai luật "chưa tick được" và "các tầng trên mở lại" chuyển từ 158 sang 157: thiếu chúng thì 157 ghi dữ liệu trái luật của 158 | orchestrator (theo `analyst`, `solution-advisor`) |
 
 **Giả định, user chưa trả lời** (làm theo đề xuất, sai thì đổi như cột phải):
@@ -46,7 +47,7 @@ M4:                                                                             
 
 - **Đường găng:** 145 → 147 → 149 → 150 → 151 → K2 → 153, với 148 (chờ 145 và K1) phải xong trước 149.
 - 146 song song với 147; 148 có thể song song với 147 khi K1 xong. 152 chỉ cần 149 và 150, làm song song 151 được.
-- Chạy một người thì theo số: 145, 146, 147, 148, 149, 150, 151, 152, 153.
+- Chạy một người thì theo số: 145, 146, 147, 148, 149, 150, 151, 152, 153. Từ 2026-12-24: 150a chạy trước 148; các chỗ ghi "150" ở mục này là 150b.
 
 ---
 
@@ -136,7 +137,8 @@ User làm trên máy công ty, song song M1. Chỉ gõ lại mã và số, ghi v
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 150 | **Cờ Quan trọng và hạn**, tuỳ chọn, cho cả việc gõ tay lẫn issue; ghi nhanh vẫn chỉ cần tên. Với issue, hai giá trị là của riêng user, nói rõ không ghi lên GitHub, và chỉ lưu khi user đặt. Hạn hiện theo ngày VN; quá hạn có chữ, không chỉ màu | `todo` | có | M | 146, 149 |
+| 150a | **Cờ Quan trọng và hạn cho việc gõ tay**, tuỳ chọn; ghi nhanh vẫn chỉ cần tên. Hạn hiện theo ngày VN; quá hạn có chữ, không chỉ màu. Làm trước K1 (user 2026-12-24). Dữ liệu và API phải chừa chỗ cho issue (tham chiếu `{ kind, id }` như Hôm nay) | `todo` | có | M | 146 |
+| 150b | **Cờ Quan trọng và hạn cho issue:** hai giá trị là của riêng user, nói rõ không ghi lên GitHub, và chỉ lưu khi user đặt | `todo` | có | S | 149, 150a |
 | 151 | **Gợi ý cho hôm nay, hai nhóm tách riêng:** "Sắp tới hạn" (quá hạn lên đầu) và "Quan trọng, chưa có hạn" (để lâu nhất lên đầu), cả hai loại việc; mỗi gợi ý có lý do đọc được; một lần bấm đưa vào Hôm nay. Việc hôm trước chưa xong (147) đứng đầu. Quy tắc code, không AI, không điểm tổng. Có câu nhắc khi hơn nửa số việc đang mở bị gắn Quan trọng | `todo` | có | S | 147, 150 |
 | 152 | **Lệnh số đo dùng thật** cho người chạy server: số ngày có thao tác, số ngày có chọn Hôm nay và có việc xong, số việc quan trọng không hạn đã xong mỗi tuần. Chỉ in số đếm, không in tên việc hay tiêu đề issue | `todo` (CLI) | – | S | 149, 150 |
 
@@ -160,7 +162,7 @@ Ghi thêm: bao nhiêu lần việc tới dưới dạng đoạn văn (chat, mail
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 153 | **Dán đoạn văn thành nhiều việc:** AI đề xuất tên việc, chủ đề trong các sticky đang có, hạn (hiện thành ngày cụ thể, không chắc thì để trống); user sửa/bỏ từng dòng rồi mới lưu. Chỉ gọi khi bấm; chỉ gửi đoạn văn, tên chủ đề, ngày hôm nay; nói rõ trên màn là nội dung đi qua LiteLLM của công ty. Không có key hay lỗi thì chỉ phần này báo lý do. Theo mẫu ADR-0046 và luật key ADR-0052, cần một mã tính năng mới | `todo` + danh mục key chung | có | M | K2, 146, 150 |
+| 153 | **Dán đoạn văn thành nhiều việc:** AI đề xuất tên việc, chủ đề trong các sticky đang có, hạn (hiện thành ngày cụ thể, không chắc thì để trống); user sửa/bỏ từng dòng rồi mới lưu. Chỉ gọi khi bấm; chỉ gửi đoạn văn, tên chủ đề, ngày hôm nay; nói rõ trên màn là nội dung đi qua LiteLLM của công ty. Không có key hay lỗi thì chỉ phần này báo lý do. Theo mẫu ADR-0046 và luật key ADR-0052, cần một mã tính năng mới | `todo` + danh mục key chung | có | M | K2, 146, 150a |
 
 **Xong khi:** không có việc nào được lưu mà user chưa xác nhận; tắt AI thì mọi phần khác của tool không đổi; nội dung không vào log.
 
