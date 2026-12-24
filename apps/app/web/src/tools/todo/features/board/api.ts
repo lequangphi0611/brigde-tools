@@ -16,6 +16,21 @@ export interface TaskRefDto {
   readonly id: number;
 }
 
+export type BoardLayout = "grid" | "free";
+
+/** Toạ độ (159): góc trên trái của sticky trên bảng tự do, px nguyên. */
+export interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface StickySpot extends Spot {
+  readonly stickyId: number;
+}
+
+/** Đổi kiểu bảng. `free` kèm `spots` là từ lưới sang; không kèm là về chỗ đã xếp. */
+export type LayoutCommand = { readonly layout: "grid" } | { readonly layout: "free"; readonly spots?: readonly StickySpot[] };
+
 export interface StickyDto {
   readonly id: number;
   /** `null` ở sticky con (157): tên và màu suy ra từ cây (`board-tree.ts`). */
@@ -24,6 +39,8 @@ export interface StickyDto {
   /** Việc gốc của sticky con; `null` = sticky chủ đề. */
   readonly parent: TaskRefDto | null;
   readonly position: number;
+  /** Có cả khi bảng đang là lưới; `null` = chưa xếp lần nào. */
+  readonly spot: Spot | null;
   /** Tổng việc đã xong còn trên bảng; `tasks` chỉ có tối đa 20 việc xong gần nhất. */
   readonly doneCount: number;
   readonly tasks: readonly TaskDto[];
@@ -44,6 +61,7 @@ export interface TodayDto extends TodayListDto {
 }
 
 export interface BoardDto {
+  readonly layout: BoardLayout;
   readonly stickies: readonly StickyDto[];
   readonly today: TodayDto;
 }
@@ -125,3 +143,7 @@ export const putTodayItem = (body: { readonly day: string; readonly item: TodayR
 /** Đặt chỗ trong Hôm nay (147): ngay trước `before`, `null` = cuối. */
 export const putTodayPlace = (body: { readonly day: string; readonly item: TodayRefDto; readonly before: TodayRefDto | null }): Promise<WriteResult<unknown>> =>
   write("PUT", "/api/todo/today/place", body);
+
+export const putStickySpot = (stickyId: number, spot: Spot): Promise<WriteResult<unknown>> => write("PUT", `/api/todo/stickies/${stickyId}/spot`, spot);
+
+export const putBoardLayout = (command: LayoutCommand): Promise<WriteResult<unknown>> => write("PUT", "/api/todo/layout", command);

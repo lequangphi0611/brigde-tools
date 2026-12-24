@@ -1,9 +1,8 @@
-import { loadWithTimeout } from "../../../../shared/api/polled.ts";
-import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type WriteResult } from "./api.ts";
+import { patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type WriteResult } from "./api.ts";
 import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
-import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
+import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
 import type { TickTarget } from "./tick-sender.ts";
@@ -96,12 +95,6 @@ const hasTask = (board: BoardDto, taskId: number): boolean => board.stickies.som
 const hasSticky = (board: BoardDto, stickyId: number): boolean => board.stickies.some((s) => s.id === stickyId);
 const onBoard = (board: BoardDto, item: Deleted): boolean => (item.kind === "task" ? hasTask(board, item.id) : hasSticky(board, item.id));
 
-/** Đọc lại bảng sau kết quả chưa rõ, không ghi vào cache; `null` = không đọc được. */
-async function reread(): Promise<BoardDto | null> {
-  const result = await loadWithTimeout(fetchBoard, new AbortController().signal);
-  return result.kind === "ok" ? result.data : null;
-}
-
 /** Khoá của lệnh xoá đang gửi: bấm lần nữa thì bỏ qua. */
 const deleting = new Set<string>();
 
@@ -135,7 +128,7 @@ async function remove(
     }
     let done = res.kind === "ok";
     if (res.kind === "unclear") {
-      const board = await reread();
+      const board = await rereadBoard();
       if (changed()) return false;
       done = board !== null && !onBoard(board, item);
     }
@@ -226,7 +219,7 @@ export async function undoDelete(): Promise<void> {
     if (changed()) return;
     let done = res.kind === "ok";
     if (res.kind === "unclear") {
-      const board = await reread();
+      const board = await rereadBoard();
       if (changed()) return;
       done = board !== null && onBoard(board, item);
     }
@@ -234,7 +227,7 @@ export async function undoDelete(): Promise<void> {
       const text = item.kind === "task" ? todoCopy.restoredTask(item.title) : todoCopy.restoredSticky(item.name);
       let message: DockMessage = { kind: "restored", text };
       if (item.inChild) {
-        const board = await reread();
+        const board = await rereadBoard();
         if (changed()) return;
         if (board !== null) message = restoredHiddenMessage(board, item) ?? message;
       }
@@ -275,7 +268,7 @@ async function place(
   let code = res.kind === "http" ? res.code : "";
   if (done) await patchCached(io.apply);
   if (res.kind === "unclear") {
-    const board = await reread();
+    const board = await rereadBoard();
     if (changed()) return false;
     if (board !== null) code = io.stale?.(board) ?? "";
     if (board !== null && code === "" && io.placed(board)) {
@@ -402,7 +395,7 @@ export async function openChild(taskId: number, title: string): Promise<number |
   arrangeStore.set({ pending: { kind: "child", taskId }, announcement: "" });
   const res = await putTaskChild(taskId);
   if (changed()) return null;
-  const read = res.kind === "http" ? null : await reread();
+  const read = res.kind === "http" ? null : await rereadBoard();
   if (changed()) return null;
   const child = read?.stickies.find((s) => s.parent?.id === taskId) ?? (res.kind === "ok" ? res.data : undefined);
   let outcome: number | "gone" | null = child?.id ?? null;
@@ -431,4 +424,22 @@ export function showRoot(target: TickTarget): void {
   tickQueue.forget(target.taskId);
   clearOldErrors();
   tickTask({ ...target, origin: "show" }, false, 0);
+}
+
+/** Dời một sticky trên bảng tự do (159): hiện ngay, gửi qua hàng lệnh riêng nên không bị lệnh khác đang gửi chặn. */
+export function moveSticky(stickyId: number, name: string, spot: Spot): void {
+  dockStore.clearError();
+  spotQueue.move({ stickyId, name, spot });
+}
+
+/**
+ * Đổi kiểu bảng (159). Kiểu mới hiện ngay; lỗi thì về như cũ. `failed`: câu báo khi lỗi (bảng đổi ở nơi khác thì dùng câu chung); `done`: câu báo
+ * khi server đã lưu.
+ */
+export async function switchLayout(command: LayoutCommand, { failed, done }: { readonly failed: string; readonly done?: string }): Promise<void> {
+  dockStore.clearError();
+  const outcome = await spotQueue.setLayout(command);
+  if (outcome === "ok") {
+    if (done !== undefined) dockStore.inform(done);
+  } else if (outcome !== "dropped") dockStore.report(outcome === "changed" ? todoCopy.placeChanged : failed);
 }

@@ -136,6 +136,11 @@ export const todoCopy = {
   restoredInHidden: (title: string): string => `Đã lấy lại “${title}”, nằm trong sticky con đang ẩn.`,
   restoredHidden: (title: string): string => `Đã lấy lại sticky “${title}”, đang ẩn vì việc gốc đã xong.`,
   openChildDone: "Việc này đã xong. Bỏ tick rồi mở sticky con.",
+  layoutFree: "Xếp tự do",
+  layoutSaved: "Về chỗ đã xếp",
+  layoutGrid: "Xếp gọn về lưới",
+  nowFree: "Đã sang xếp tự do. Nắm dải tên của sticky để kéo.",
+  spotFailed: (name: string): string => `Chưa dời được “${name}”. Hãy thử lại.`,
 } as const;
 
 /** Lý do ở dòng "Chưa lưu". */

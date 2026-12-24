@@ -6,9 +6,9 @@ import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, t
 import { chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
-const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, doneCount: 0, tasks });
+const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, spot: null, doneCount: 0, tasks });
 const TODAY = { day: "2026-12-07", items: [], previous: null };
-const boardOf = (...stickies: StickyDto[]): BoardDto => ({ today: TODAY, stickies });
+const boardOf = (...stickies: StickyDto[]): BoardDto => ({ layout: "grid", today: TODAY, stickies });
 const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: boardOf(...stickies) });
 
 interface Call {
@@ -545,7 +545,7 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
   const DAY = TODAY.day;
   const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
   const two = () => sticky(1, "s", [task(1, "A"), task(2, "B")]);
-  const withToday = (day: string, ...ids: number[]): BoardDto => ({ stickies: [two()], today: { day, items: refs(...ids), previous: null } });
+  const withToday = (day: string, ...ids: number[]): BoardDto => ({ layout: "grid", stickies: [two()], today: { day, items: refs(...ids), previous: null } });
   function start(...ids: number[]) {
     const context = setup(two());
     context.client.setQueryData(todoBoardQueryKey, { kind: "ok" as const, data: withToday(DAY, ...ids) });
@@ -629,7 +629,7 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
 });
 
 describe("openChild (157 AC-7, AC-15)", () => {
-  const childOfOne: StickyDto = { id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 2, doneCount: 0, tasks: [] };
+  const childOfOne: StickyDto = { id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 2, spot: null, doneCount: 0, tasks: [] };
   const root = sticky(1, "s", [task(1, "A")]);
 
   it("gửi, đọc lại bảng rồi mới trả sticky con; đang gửi thì lệnh thứ hai bị bỏ qua", async () => {
@@ -787,7 +787,7 @@ describe("finishRoot (158 AC-9)", () => {
 
 /** P (việc 1) đã xong, sticky con 9 đã đóng: việc 11 bên trong đã xong. */
 const closedChild = (doneAt: string | null = "2026-12-07T01:00:00.000Z"): StickyDto => ({
-  id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 2, doneCount: 0, tasks: [task(11, "con", doneAt)],
+  id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 2, spot: null, doneCount: 0, tasks: [task(11, "con", doneAt)],
 });
 const doneRoot = sticky(1, "s", [task(1, "P", "2026-12-07T01:00:00.000Z")]);
 

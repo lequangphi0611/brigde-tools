@@ -1,12 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { loadWithTimeout, type Loaded } from "../../../../shared/api/polled.ts";
 import { onSignIn, onSignOut } from "../../../../shared/api/session-signals.ts";
-import { fetchBoard, postTask, putTaskDone, todoBoardQueryKey, type BoardDto } from "./api.ts";
-import { withNewTask, withoutTask, withTask, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
+import { fetchBoard, postTask, putBoardLayout, putStickySpot, putTaskDone, todoBoardQueryKey, type BoardDto } from "./api.ts";
+import { withNewTask, withoutSticky, withoutTask, withTask, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { todoCopy } from "./copy.ts";
 import { createDockStore } from "./dock-store.ts";
 import { createStore } from "./store.ts";
 import type { TodayChoice, TodayPlacement } from "./today-logic.ts";
+import { withLayout, withSpot } from "./spot-logic.ts";
+import { createSpotQueue } from "./spot-sender.ts";
 import { createQuickAddQueue } from "./quick-add-sender.ts";
 import { createTickQueue } from "./tick-sender.ts";
 
@@ -59,16 +61,19 @@ export async function taskGone(taskId: number): Promise<void> {
   await patchCached((board) => withoutTask(board, taskId));
 }
 
+/** Đọc lại bảng sau kết quả chưa rõ, không ghi vào cache; `null` = không đọc được. */
+export async function rereadBoard(signal: AbortSignal = new AbortController().signal): Promise<BoardDto | null> {
+  const result = await loadWithTimeout(fetchBoard, signal);
+  return result.kind === "ok" ? result.data : null;
+}
+
 export const quickAddQueue = createQuickAddQueue({
   post: (item) => postTask(item.stickyId, { title: item.title, clientKey: item.clientKey }),
   async saved(task) {
     if (client === null) return;
     await patchBoard(client, (board) => withNewTask(board, task));
   },
-  async reread(signal) {
-    const result = await loadWithTimeout(fetchBoard, signal);
-    return result.kind === "ok" ? result.data : null;
-  },
+  reread: rereadBoard,
   reload: reloadBoard,
 });
 
@@ -85,10 +90,27 @@ export const tickQueue = createTickQueue({
   settled: reloadBoard,
 });
 
+/** Dời sticky và đổi kiểu bảng (159). */
+export const spotQueue = createSpotQueue({
+  putSpot: putStickySpot,
+  putLayout: putBoardLayout,
+  savedSpot: (stickyId, spot) => patchCached((board) => withSpot(board, stickyId, spot)),
+  savedLayout: (command) => patchCached((board) => withLayout(board, command)),
+  reread: () => rereadBoard(),
+  async moveFailed({ stickyId, name }, reason) {
+    if (reason === "changed") return dockStore.report(todoCopy.placeChanged);
+    if (reason === "failed") return dockStore.report(todoCopy.spotFailed(name));
+    dockStore.report(todoCopy.stickyGone);
+    await patchCached((board) => withoutSticky(board, stickyId));
+  },
+  settled: reloadBoard,
+});
+
 /** Đổi người sở hữu hàng chờ và tick: cùng người thì giữ, người khác thì bỏ hết. */
 export function switchOwner(username: string): void {
   if (quickAddQueue.snapshot().owner === username) return;
   tickQueue.reset();
+  spotQueue.reset();
   dockStore.reset();
   arrangeStore.set(IDLE_ARRANGE);
   quickAddQueue.setOwner(username);
@@ -98,6 +120,7 @@ onSignIn(switchOwner);
 onSignOut(() => {
   quickAddQueue.signOut();
   tickQueue.reset();
+  spotQueue.reset();
   dockStore.reset();
   arrangeStore.set(IDLE_ARRANGE);
 });
