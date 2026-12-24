@@ -50,10 +50,11 @@ Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy l�
 6. **Workspace thứ hai:** không chặn code, nhưng phải thử đủ cả hai trước khi coi là xong.
 
 7. **Memo qua LAN:** đọc được từ máy khác, không giới hạn ở máy chạy app ("Như vậy thì sao người khác dùng được. Cứ cho gửi đi. Vì mạng lan trong công ty nên yên tâm"). Vẫn chỉ chủ memo xem được; quyền dùng tool vẫn chỉ admin. Áp dụng cho 177f.
+8. **Dán token qua LAN: mở** (thay điểm 1). User trả lời câu hỏi này: "Do sau này có thể cho thành viên dùng để kết nối slack của họ", cùng "Số người dùng có hạn và an toàn". Làm ở 174f: bỏ chặn `connect_local_only`, thêm dòng cảnh báo HTTP không mã hoá, bổ sung ADR-0070. **Chưa** cấp tool cho member: vẫn là M4, sau cổng dùng thật; giao diện `f` viết sao cho member dùng được sau này.
 
 ## Còn chờ user quyết
 - **Trước khi thêm admin thứ hai hoặc mở cho member:** khoá hoặc hạ quyền một tài khoản thì token Slack và memo đang chạy của người đó xử lý thế nào.
-- **Dán token qua LAN:** 174b đang chặn (`connect_local_only`). Người ở máy khác muốn tự kết nối thì phải mở; đã hỏi user 2026-12-24, chưa có câu trả lời thì giữ chặn.
+- **E2e 088 và 145 (ngoài danh sách):** cho thêm `"slack-catchup"` vào danh sách nhóm sidebar rồi khoá lại? Cần trước khi đóng 173f.
 
 ## Rà lại phần backend 2026-12-24 (user: "Chưa mở, sửa ngay")
 Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migration. Tự chốt, chờ user xác nhận:
