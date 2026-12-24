@@ -230,8 +230,8 @@ Scenario: AC-18 Màn hẹp và tên dài
   When khung nhìn rộng 1280, 720 và 375
   Then trang không cuộn ngang; tên, "Từ: …", tiến độ và nút không tràn khỏi sticky
   And tên có link hoặc chữ Nhật hiện nguyên văn ở tên sticky con
-  And tên sticky con cắt sau 2 dòng, "Từ: …" cắt 1 dòng, nhãn chủ đề ở dải Hôm nay cắt sau 2 dòng; cả ba có title là chữ đầy đủ
-  And mỗi tên trong "Chuyển sang…" dài hơn 40 ký tự thì cắt ở 40 ký tự kèm "…"
+  And tên sticky con cắt sau 2 dòng, "Từ: …" cắt 1 dòng, nhãn chủ đề ở dải Hôm nay cắt sau 2 dòng; cả ba có title là chữ đầy đủ (với "Từ: …" thì gồm cả "Từ: ")
+  And trong "Chuyển sang…", tên sticky và tên sau "từ" được cắt riêng: dài hơn 40 ký tự thì còn 40 ký tự kèm "…"
 ```
 
 | AC | Khoá bằng | File |
@@ -386,3 +386,4 @@ Mỗi bước một commit, theo TDD.
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ. 5 câu hỏi mở chốt theo đề xuất; 2 câu còn lại trình user ở bước duyệt design |
 | 2 Design | 2026-12-24 | Canvas (riêng tư): https://claude.ai/artifact/5D9ndVACKzoCxFMPorgPak, 18 khung, không token mới. **Chờ user (GATE 2):** duyệt canvas; câu hỏi mở 1 và 2; 7 chỗ làm rõ, orchestrator khuyên nhận hết: (1) câu khoá tick là thông báo thường ở `todo-arrange-status`, `role="status"`; câu server từ chối ở `todo-board-error`. (2) Ô bị khoá có gạch ngang và `title`. (3) Nhãn chủ đề ở dải Hôm nay cắt sau 2 dòng, có `title`. (4) Tên trong "Chuyển sang…" cắt ở 40 ký tự. (5) ⋯ của sticky con: "Lên trước", "Xuống sau", rồi "Xoá sticky" ở mép phải. (6) "Chưa lưu" ở sticky con nằm ngang cạnh số việc. (7) Tiến độ trống đọc là "Tới sticky con {tên}, chưa có việc nào"; xoá việc gốc mà nhánh không còn việc chưa xong thì "Đã xoá “{tên}”." |
 | GATE 2 | 2026-12-24 | User duyệt canvas, hai câu hỏi mở theo đề xuất và cả 7 chỗ làm rõ. AC-4, 5, 8, 10, 18 và mục UI đã cập nhật |
+| 3 E2e | 2026-12-24 | `e2e/specs/157-todo-child-sticky.spec.ts`, 49 test, orchestrator tự chạy: 49 đỏ (32 vì `PUT …/child` trả 404, 17 vì chưa có nút "Mở sticky con"). **Chưa khoá, chờ user (GATE 3).** Phần lớn test đỏ ngay ở bước gieo dữ liệu nên các bước sau chưa chạy lần nào |
