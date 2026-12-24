@@ -328,6 +328,51 @@ export interface CatchupAiFailureScript {
   retryAfterSec?: number;
 }
 
+type SeedNoteGroup = "waiting_on_me" | "decided" | "deadline_scope_change" | "open_issue" | "fyi";
+/** 177f: một tin trên Slack của memo gieo; `ts` dạng Slack (sai dạng thì không có giờ, không có link). */
+export interface SeedMemoMessage {
+  ts: string;
+  threadTs?: string;
+}
+export interface SeedMemoChannel {
+  workspaceId: number;
+  channelId: string;
+  /** Vắng thì lấy tên trong Slack giả. */
+  name?: string;
+  read: "ok" | "not_connected" | "needs_reentry" | "workspace_not_found" | "slack_unreachable" | "slack_error" | "slack_rate_limited" | "timeout" | "too_many_messages";
+  counts?: { messages?: number; threadsRead?: number; threadsSkipped?: number; oldThreads?: number; lookbackDays?: number; lookbackNeededDays?: number; messagesWithoutText?: number | null };
+  points?: Array<{ group: SeedNoteGroup; text: string; messages: SeedMemoMessage[] }>;
+  /** `null` = AI chưa tóm channel này. */
+  coverage?: {
+    chunks?: number;
+    chunksFailed?: number;
+    chunksNotRun?: number;
+    truncated?: number;
+    messagesUnsummarized?: number;
+    messagesUncited?: number;
+    discardedPoints?: number;
+    threadsUnjudged?: string[];
+    threadsWithoutPoints?: string[];
+  } | null;
+  mentions?: Array<SeedMemoMessage & { kind: "tag" | "name" }>;
+}
+/** 177f: memo đã có kết quả. `pointCodes` dạng `ch<n>-p<m>` (channel thứ n, ý thứ m). Vắng `merge`: mỗi ý một mục. */
+export interface SeedMemo {
+  username?: string;
+  from: string;
+  to: string;
+  status: "done" | "partial" | "failed";
+  reason?: string;
+  aiCalls?: number;
+  channels: SeedMemoChannel[];
+  merge?: {
+    status: "done" | "skipped" | "too_large" | "failed" | "stopped";
+    reason?: string;
+    discardedItems?: number;
+    items?: Array<{ group: SeedNoteGroup; text: string; pointCodes: string[] }>;
+  };
+}
+
 /** 175f: một channel của Slack giả; khoá vắng = công khai, không dùng chung; `isExtShared: null` = Slack không nói rõ. */
 export interface SlackChannelSeed {
   id: string;
@@ -832,6 +877,12 @@ export class Harness {
   async seedInterruptedMemo(memo: { username?: string; from: string; to: string; channels: Array<{ workspaceId: number; channelId: string }> }) {
     const res = await this.api.post("/__test__/slack-catchup/memos/interrupted", { data: memo });
     pushOk(res, "POST /__test__/slack-catchup/memos/interrupted");
+  }
+  /** 177f: ghi thẳng một memo đã có kết quả (giờ tạo theo đồng hồ harness), phát tín hiệu cho chủ memo; trả id. */
+  async seedMemo(memo: SeedMemo): Promise<number> {
+    const res = await this.api.post("/__test__/slack-catchup/memos", { data: memo });
+    pushOk(res, "POST /__test__/slack-catchup/memos");
+    return ((await res.json()) as { id: number }).id;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

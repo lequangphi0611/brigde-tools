@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SlackCallOptions, SlackUserToken } from "../shared/ports/slack-gateway.port.ts";
 import { FAKE_SLACK_WORKSPACES, FakeSlackGateway } from "./fake-slack-gateway.ts";
 import type { AllowedWorkspace } from "../contexts/catchup/domain/allowed-workspace.ts";
-import type { NewMemo } from "../contexts/catchup/application/memo-repository.port.ts";
+import type { MemoResult, NewMemo } from "../contexts/catchup/application/memo-repository.port.ts";
 import { FakeCatchupAiControl } from "./fake-catchup-ai.ts";
 import { slackCatchupHarness } from "./routes.ts";
 
@@ -15,11 +15,15 @@ function setup() {
   const ai = new FakeCatchupAiControl();
   const stopped: number[] = [];
   const created: NewMemo[] = [];
+  const finished: Array<{ id: number; result: MemoResult }> = [];
+  const aiStats: Array<{ id: number; calls: number }> = [];
+  const signals: unknown[] = [];
   const h = slackCatchupHarness({
     slack,
     ai,
     memoRuns: { stopIn: (id) => void stopped.push(id) },
-    memos: { create: (memo) => created.push(memo) },
+    memos: { create: (memo) => created.push(memo), finish: (id, result) => (finished.push({ id, result }), true), addAiCalls: (id, calls) => void aiStats.push({ id, calls: calls.length }) },
+    signals: { signal: (topics, to) => void signals.push({ topics, to }) },
     workspaces: { list: () => [{ id: 1, name: "Dự án A", host: "duan-a.slack.com" }, { id: 2, name: "Dự án B", host: "duan-b.slack.com" }] as unknown as readonly AllowedWorkspace[] },
     userIdOf: (username) => (username === "fake-user" ? 7 : null),
     clock: { now: () => new Date("2026-12-01T02:00:00.000Z") },
@@ -27,7 +31,7 @@ function setup() {
   const post = (path: string, body: unknown) =>
     h.routes.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
   const authTests = async () => (await h.routes.request("/slack")).json();
-  return { slack, h, ai, stopped, created, post, authTests };
+  return { slack, h, ai, stopped, created, finished, aiStats, signals, post, authTests };
 }
 
 describe("harness Slack Catchup (174f, hợp đồng testing-harness.md)", () => {
@@ -195,5 +199,81 @@ describe("harness Slack Catchup (176f)", () => {
     const res = await post(path, body);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "invalid_body" });
+  });
+});
+
+describe("harness Slack Catchup (177f): gieo memo đã có kết quả", () => {
+  const channel = (over: Record<string, unknown> = {}) => ({ workspaceId: 1, channelId: "C0FAKEA001", read: "ok", ...over });
+  const body = (over: Record<string, unknown> = {}) => ({ from: "2026-11-24", to: "2026-11-25", status: "done", channels: [channel()], ...over });
+
+  it("ghi running rồi finish đúng dạng server lưu; ý bị rơi, việc chờ tôi bị gộp chỗ khác và covered do code tính; phát tín hiệu", async () => {
+    const { post, created, finished, aiStats, signals } = setup();
+    const res = await post(
+      "/memos",
+      body({
+        channels: [
+          channel({
+            points: [
+              { group: "waiting_on_me", text: "Duyệt thiết kế", messages: [{ ts: "200.000100", threadTs: "100.000100" }] },
+              { group: "fyi", text: "Ý bị rơi", messages: [{ ts: "300.000100" }] },
+            ],
+            coverage: { threadsWithoutPoints: ["100.000100"] },
+            mentions: [
+              { ts: "200.000100", threadTs: "100.000100", kind: "tag" },
+              { ts: "300.000100", kind: "name" },
+            ],
+          }),
+        ],
+        merge: { status: "done", items: [{ group: "decided", text: "Gộp", pointCodes: ["ch1-p1"] }] },
+      }),
+    );
+    expect(await res.json()).toEqual({ ok: true, id: 1 });
+    expect(created).toMatchObject([{ userId: 7, channels: [{ label: "ch1", name: "du-an-a", workspaceHost: "duan-a.slack.com" }] }]);
+    const { result } = finished[0]!;
+    expect(result).toMatchObject({ status: "done", reason: null, finishedAt: "2026-12-01T02:00:00.000Z" });
+    expect(result.content).toMatchObject({
+      status: "done",
+      droppedPoints: ["ch1-p2"],
+      waitingMoved: ["ch1-p1"],
+      mentions: [
+        { channel: "ch1", code: "m2", kind: "tag", covered: true },
+        { channel: "ch1", code: "m3", kind: "name", covered: false },
+      ],
+    });
+    expect(result.channels[0]).toMatchObject({
+      read: "ok",
+      counts: { messages: 3, lookbackDays: 30 },
+      summary: { status: "done", points: [{ code: "p1", messageCodes: ["m2"] }, { code: "p2", messageCodes: ["m3"] }], coverage: { threadsWithoutPoints: ["m1"] } },
+      messages: [
+        { code: "m1", ts: "100.000100", threadTs: null },
+        { code: "m2", ts: "200.000100", threadTs: "100.000100" },
+        { code: "m3", ts: "300.000100", threadTs: null },
+      ],
+    });
+    expect(aiStats).toEqual([{ id: 1, calls: 1 }]);
+    expect(signals).toEqual([{ topics: ["slack-catchup.memo"], to: { userId: 7 } }]);
+  });
+
+  it("vắng merge: mỗi ý một mục; ghép không done: mọi ý bị rơi; không đọc được channel nào: không có nội dung", async () => {
+    const { post, finished, aiStats } = setup();
+    const points = [{ group: "fyi", text: "A", messages: [{ ts: "1.000100" }] }];
+    await post("/memos", body({ channels: [channel({ points })] }));
+    await post("/memos", body({ status: "partial", channels: [channel({ points })], merge: { status: "failed", reason: "bad_output" } }));
+    await post("/memos", body({ status: "failed", reason: "no_channel_read", channels: [channel({ read: "slack_error" })] }));
+    await post("/memos", body({ channels: [channel()] }));
+    expect(finished[0]!.result.content).toMatchObject({ status: "done", items: [{ pointCodes: ["ch1-p1"] }], droppedPoints: [] });
+    expect(finished[1]!.result.content).toMatchObject({ status: "failed", reason: "bad_output", items: [], droppedPoints: ["ch1-p1"], waitingMoved: [] });
+    expect(finished[2]!.result).toMatchObject({ content: null, channels: [{ read: "slack_error", counts: null, summary: null, messages: [] }] });
+    expect(finished[3]!.result.content).toMatchObject({ status: "skipped" });
+    expect(aiStats.map((s) => s.calls)).toEqual([1, 1, 0, 0]);
+  });
+
+  it("thân sai → 400, người hoặc channel lạ → 404, không ghi gì", async () => {
+    const { post, created } = setup();
+    for (const bad of [body({ channels: [] }), body({ status: "running" }), body({ extra: 1 }), "{"]) expect((await post("/memos", bad)).status).toBe(400);
+    expect((await post("/memos", body({ username: "la" }))).status).toBe(404);
+    expect((await post("/memos", body({ channels: [channel({ channelId: "C0KHONGCO" })] }))).status).toBe(404);
+    expect((await post("/memos", body({ channels: [channel({ workspaceId: 9 })] }))).status).toBe(404);
+    expect(created).toEqual([]);
   });
 });

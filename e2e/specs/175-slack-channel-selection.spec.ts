@@ -231,7 +231,7 @@ test("AC-10 Vào màn từ shell", async ({ page, harness: _harness }) => {
   await expect(group).toBeVisible(T10);
   await expect
     .poll(() => group.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
-    .toEqual(["nav-catchup-channels", "nav-catchup-connections", "nav-catchup-settings"]);
+    .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
 
   const nav = group.getByTestId("nav-catchup-channels");
   await expect(nav).toHaveText(/Chọn channel/);

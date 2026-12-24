@@ -1,11 +1,13 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import type { ChangeSignals } from "../../../shared/ports/change-signals.port.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { AllowedWorkspaceRepository } from "../contexts/catchup/application/allowed-workspace-repository.port.ts";
 import type { MemoRepository } from "../contexts/catchup/application/memo-repository.port.ts";
-import type { MemoRuns } from "../contexts/catchup/application/memo-runs.ts";
+import { CATCHUP_MEMO_TOPIC, type MemoRuns } from "../contexts/catchup/application/memo-runs.ts";
 import { CATCHUP_AI_FAIL_REASONS, type FakeCatchupAiControl } from "./fake-catchup-ai.ts";
 import type { FakeSlackGateway } from "./fake-slack-gateway.ts";
+import { seededAiCalls, seededResult, seedMemoSchema } from "./seed-memo.ts";
 
 /** Đồ giả của Slack Catchup mà harness điều khiển (174f). */
 export interface SlackCatchupHarnessDeps {
@@ -13,8 +15,9 @@ export interface SlackCatchupHarnessDeps {
   /** AI giả của memo (176f). */
   readonly ai: FakeCatchupAiControl;
   readonly memoRuns: Pick<MemoRuns, "stopIn">;
-  /** Chỉ để gieo memo gián đoạn (176f). */
-  readonly memos: Pick<MemoRepository, "create">;
+  /** Chỉ để gieo memo: gián đoạn (176f), đã có kết quả (177f). */
+  readonly memos: Pick<MemoRepository, "create" | "finish" | "addAiCalls">;
+  readonly signals: Pick<ChangeSignals, "signal">;
   readonly workspaces: Pick<AllowedWorkspaceRepository, "list">;
   readonly userIdOf: (username: string) => number | null;
   readonly clock: Clock;
@@ -143,6 +146,35 @@ export function slackCatchupHarness(deps: SlackCatchupHarnessDeps): SlackCatchup
       channels.push({ label: `ch${i + 1}`, workspaceId, workspaceName: workspace.name, workspaceHost: workspace.host, channelId, name: channel.name, isPrivate: channel.isPrivate });
     }
     const id = deps.memos.create({ userId, from, to, callNames: [], channels, createdAt: deps.clock.now().toISOString() });
+    return c.json({ ok: true, id });
+  });
+  r.post("/memos", async (c) => {
+    const body = seedMemoSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    const { username = DEFAULT_USERNAME, from, to, status, reason = null } = body.data;
+    const userId = deps.userIdOf(username);
+    if (userId === null) return c.json({ error: "unknown_user" }, 404);
+    const workspaces = new Map(deps.workspaces.list().map((w) => [w.id, w]));
+    const channels = [];
+    for (const [i, { workspaceId, channelId, name }] of body.data.channels.entries()) {
+      const workspace = workspaces.get(workspaceId);
+      if (workspace === undefined) return c.json({ error: "unknown_workspace" }, 404);
+      const channel = deps.slack.channelOf(channelId);
+      if (channel === undefined && name === undefined) return c.json({ error: "unknown_channel" }, 404);
+      channels.push({ label: `ch${i + 1}`, workspaceId, workspaceName: workspace.name, workspaceHost: workspace.host, channelId, name: name ?? channel!.name, isPrivate: channel?.isPrivate ?? false });
+    }
+    const at = deps.clock.now().toISOString();
+    let id: number;
+    try {
+      id = deps.memos.create({ userId, from, to, callNames: [], channels, createdAt: at });
+    } catch (e) {
+      if (e instanceof Error && e.message.includes("UNIQUE")) return c.json({ error: "memo_running" }, 409);
+      throw e;
+    }
+    const result = seededResult(body.data);
+    deps.memos.finish(id, { status, reason, finishedAt: at, ...result });
+    deps.memos.addAiCalls(id, seededAiCalls(body.data));
+    deps.signals.signal([CATCHUP_MEMO_TOPIC], { userId });
     return c.json({ ok: true, id });
   });
   return {

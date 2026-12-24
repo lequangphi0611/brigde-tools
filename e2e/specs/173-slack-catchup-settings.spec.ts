@@ -190,7 +190,7 @@ test("AC-10 Admin thấy tool trên shell", async ({ page, harness: _harness }) 
     .toEqual(["translator", "worklog-assistant", "todo", TOOL, "admin"]);
   await expect
     .poll(() => group.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
-    .toEqual(["nav-catchup-channels", "nav-catchup-connections", "nav-catchup-settings"]);
+    .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
 
   const nav = group.getByTestId("nav-catchup-settings");
   await expect(nav).toHaveText(/Cài đặt Slack/);

@@ -1103,7 +1103,7 @@ const ENDINGS: Ending[] = [
     end: "noMessage",
     status: "done",
     label: "Không có tin",
-    texts: ["Không có tin nào trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI."],
+    texts: ["Không có tin nào có chữ trong khoảng ngày này. Bridge Tools chưa gửi gì tới AI."],
     reads: ["ok"],
   },
   {
