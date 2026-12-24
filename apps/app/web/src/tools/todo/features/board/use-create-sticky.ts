@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { postSticky, todoBoardQueryKey, type StickyDto } from "./api.ts";
+import { postSticky, todoBoardQueryKey, type Spot, type StickyDto } from "./api.ts";
 import { checkStickyName, stickyNamed, withSticky } from "./board-logic.ts";
 import { patchBoard, quickAddQueue } from "./board-stores.ts";
 import { newClientKey } from "./client-key.ts";
@@ -17,7 +17,7 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
   const [sending, setSending] = useState(false);
 
   const mutation = useMutation({
-    mutationFn: (body: { readonly name: string; readonly color: number; readonly clientKey: string }) => postSticky(body),
+    mutationFn: (body: { readonly name: string; readonly color: number; readonly clientKey: string; readonly spot?: Spot }) => postSticky(body),
     onMutate: () => ({ owner: quickAddQueue.snapshot().owner }),
     async onSuccess(result, body, context) {
       // Đã đăng xuất hay đổi người trong lúc gửi: không đưa gì vào bảng của người sau.
@@ -42,7 +42,7 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
     },
   });
 
-  const submit = (raw: string, color: number): void => {
+  const submit = (raw: string, color: number, spot: Spot | null): void => {
     if (busyRef.current) return;
     const name = checkStickyName(raw);
     if (name.kind !== "ok") {
@@ -52,7 +52,7 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
     busyRef.current = true;
     setSending(true);
     setError(null);
-    mutation.mutate({ name: name.text, color, clientKey: keys.take(name.text, color) });
+    mutation.mutate({ name: name.text, color, clientKey: keys.take(name.text, color), ...(spot === null ? {} : { spot }) });
   };
 
   return { submit, error, pending: sending };

@@ -29,6 +29,7 @@ import { TodayStrip } from "./TodayStrip.tsx";
 import { useBoard } from "./use-board.ts";
 import { useBoardWidth } from "./use-board-width.ts";
 import { useNarrow } from "./use-narrow.ts";
+import { useSpotChoice } from "./use-spot-choice.ts";
 import { useStickyDrag } from "./use-sticky-drag.ts";
 import { withQueued } from "./spot-logic.ts";
 
@@ -207,11 +208,13 @@ export function TodoBoardPage() {
     const name = nameOf(stickyId);
     return { spot, move: { targets: moveTargets(spot, maxX), go: (to: Spot) => moveSticky(stickyId, name, to, todoCopy.movedTo(name, to.x, to.y)) } };
   };
-  /** Form tạo nằm đúng chỗ server sẽ cấp cho sticky mới không kèm chỗ, trên mọi sticky. */
+  // Kéo đang dở không phải lúc chọn chỗ: chỉ theo bảng đã lưu.
+  const { formSpot, openForm, childSpot } = useSpotChoice(boardRef, saved, formOpen);
+  /** Chưa có chỗ đã chọn (vừa sang tự do) thì tạm ở chỗ server sẽ cấp, để không nằm lệch khỏi bảng. */
   const formPlace = (): CSSProperties | undefined => {
     if (drawn === null) return undefined;
-    const spot = drawnSpots([...visible.map((s) => ({ id: s.id, spot: drawn.get(s.id)!, child: s.from !== null })), { id: 0, spot: null, child: false }]).get(0)!;
-    return { marginLeft: spot.x, marginTop: spot.y, zIndex: visible.length + 1 };
+    const { x, y } = formSpot ?? { x: 0, y: 0 };
+    return { marginLeft: x, marginTop: y, zIndex: visible.length + 1 };
   };
   const action = layoutAction(shownBoard?.layout ?? "grid", tree.stickies.map((s) => s.spot));
   const changeLayout = (): void => {
@@ -262,6 +265,7 @@ export function TodoBoardPage() {
                   data-testid="todo-add-sticky"
                   disabled={full}
                   onClick={() => {
+                    openForm();
                     setFormRequested(true);
                     setFormFocus((n) => n + 1);
                   }}
@@ -346,6 +350,7 @@ export function TodoBoardPage() {
                   onDiscard={quickAddQueue.discard}
                   place={placeOf(sticky.id)}
                   free={freeOf(sticky.id)}
+                  childSpot={() => childSpot(sticky.id)}
                   dragging={drag?.stickyId === sticky.id}
                 />
               ))}
@@ -353,6 +358,7 @@ export function TodoBoardPage() {
                 <StickyForm
                   stickies={topics}
                   place={formPlace()}
+                  spot={formSpot}
                   focusRequest={formFocus}
                   onCreated={(sticky) => {
                     setFormRequested(false);

@@ -1,6 +1,7 @@
 /**
- * Bảng ca mẫu "Chọn chỗ" (159, ADR-0064): server và web viết công thức riêng, cùng chạy bảng này. Chỉ là dữ liệu, không import gì,
- * để unit test của web import được. Đổi công thức thì đổi cả hai nơi.
+ * Bảng ca mẫu "Chọn chỗ" (159, ADR-0064): server và web viết công thức riêng, cùng một bảng ca. Web không import được file này
+ * (`architecture.test.ts` cấm import ra ngoài `web/src`), nên bảng được chép ở `apps/app/web/src/tools/todo/features/board/free-board.test.ts`.
+ * Đổi công thức hay ca mẫu thì đổi cả hai nơi.
  *
  * `from`: `child` = sticky con của sticky ở `parent` (điểm bắt đầu theo `parent` và `right`); `view` = form hay sticky mới, bắt đầu từ
  * góc trên trái `corner` của phần bảng đang thấy. `clearance` = phần phải chừa của cái sắp đặt; `others[].clearance` = của sticky đã có.

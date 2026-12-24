@@ -71,12 +71,14 @@ interface StickyCardProps {
   readonly place?: CSSProperties | undefined;
   /** Bảng tự do: chỗ đang vẽ và bốn nút dời, thay "Lên trước", "Xuống sau"; `null` ở lưới. */
   readonly free?: { readonly spot: Spot; readonly move: StickyMove } | null;
+  /** Chỗ cho sticky con sắp mở (159); `undefined` = bảng đang là lưới. */
+  readonly childSpot: () => Spot | undefined;
   /** Đang bị kéo (159). */
   readonly dragging?: boolean;
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, free = null, dragging = false }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, free = null, childSpot, dragging = false }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -343,7 +345,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
       // Việc đã bị xoá ở nơi khác thì dòng mất: đưa focus đi như lúc xoá.
       open: () =>
         void leaveRow(clientKey, async () => {
-          const opened = await openChild(taskId, title);
+          const opened = await openChild(taskId, title, childSpot());
           if (opened === "gone") return true;
           if (opened === null) return false;
           // Đã sang gõ chỗ khác trong lúc chờ thì không kéo con trỏ tới sticky con.

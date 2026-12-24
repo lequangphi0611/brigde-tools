@@ -629,6 +629,12 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
 });
 
 describe("openChild (157 AC-7, AC-15)", () => {
+  it("bảng tự do thì gửi kèm chỗ (159 AC-6), lưới thì thân rỗng", () => {
+    const { calls } = setup(sticky(1, "s", [task(1)]));
+    void openChild(1, "A", { x: 296, y: 48 });
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/tasks/1/child", body: { spot: { x: 296, y: 48 } } });
+  });
+
   const childOfOne: StickyDto = { id: 9, name: null, color: null, parent: { kind: "task", id: 1 }, position: 2, spot: null, doneCount: 0, tasks: [] };
   const root = sticky(1, "s", [task(1, "A")]);
 

@@ -388,12 +388,12 @@ export function placeTodayItem({ day, taskId, beforeId }: TodayPlacement, announ
  * `gone` = việc đã bị xoá ở nơi khác, đã gỡ khỏi bảng; `null` = không mở được (đã báo lý do), hoặc đang có lệnh khác. Mất câu trả lời mà
  * đọc lại thấy sticky con thì là mở xong.
  */
-export async function openChild(taskId: number, title: string): Promise<number | "gone" | null> {
+export async function openChild(taskId: number, title: string, spot?: Spot): Promise<number | "gone" | null> {
   if (arrangeStore.get().pending !== null) return null;
   const changed = session();
   dockStore.clearError();
   arrangeStore.set({ pending: { kind: "child", taskId }, announcement: "" });
-  const res = await putTaskChild(taskId);
+  const res = await putTaskChild(taskId, spot);
   if (changed()) return null;
   const read = res.kind === "http" ? null : await rereadBoard();
   if (changed()) return null;

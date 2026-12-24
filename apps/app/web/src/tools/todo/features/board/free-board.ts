@@ -6,7 +6,12 @@ import type { BoardLayout, Spot } from "./api.ts";
 
 export const MAX_SPOT = 20_000;
 export const STICKY_WIDTH = 280;
-/** Phần phải chừa để thấy trọn dải tên, khi không đo. */
+const STICKY_GAP = 16;
+/** Sticky con thấp hơn sticky chứa việc gốc chừng này. */
+const CHILD_DROP = 48;
+/** Dải tên dù thấp cũng chừa chừng này. */
+const MIN_CLEARANCE = 48;
+/** Phần phải chừa để thấy trọn dải tên, khi không đo (chỗ sắp đặt, hay thẻ chưa đo được). */
 export const TOPIC_CLEARANCE = 67;
 export const CHILD_CLEARANCE = 90;
 /** Dưới bề ngang này bảng luôn là lưới co giãn, không kéo (mốc của `PageLayout`). */
@@ -16,6 +21,17 @@ export interface Obstacle {
   readonly spot: Spot;
   /** Phần phải chừa trống tính từ mép trên để thấy trọn dải tên. */
   readonly clearance: number;
+}
+
+/** Phần phải chừa của một sticky đang hiện: đáy dải tên đo được tính từ mép trên thẻ, thêm 2px vành. */
+export const clearanceOfBar = (barBottom: number, cardTop: number): number => Math.max(MIN_CLEARANCE, Math.ceil(barBottom - cardTop + 2));
+
+/** Điểm bắt đầu của sticky con: bên phải sticky chứa việc gốc, hết chỗ thì bên trái, không nữa thì sát mép phải (`right`). */
+export function childStart(parent: Spot, right: number): Spot {
+  const after = parent.x + STICKY_WIDTH + STICKY_GAP;
+  const before = parent.x - STICKY_WIDTH - STICKY_GAP;
+  const x = after + STICKY_WIDTH <= right ? after : before >= 0 ? before : Math.max(0, right - STICKY_WIDTH);
+  return { x: Math.round(x), y: Math.min(MAX_SPOT, parent.y + CHILD_DROP) };
 }
 
 /** Đi xuống từ `start` tới khi không che dải tên của sticky nào và không bị chúng che dải tên. */

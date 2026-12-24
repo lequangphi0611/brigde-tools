@@ -108,7 +108,8 @@ async function write<T>(method: "POST" | "PUT" | "PATCH", url: string, body: unk
   }
 }
 
-export const postSticky = (body: { readonly name: string; readonly color: number; readonly clientKey: string }): Promise<WriteResult<StickyDto>> =>
+/** `spot` (159): chỗ trên bảng tự do; bảng là lưới hoặc khoá đã tạo sticky thì server bỏ qua. */
+export const postSticky = (body: { readonly name: string; readonly color: number; readonly clientKey: string; readonly spot?: Spot }): Promise<WriteResult<StickyDto>> =>
   write("POST", "/api/todo/stickies", body);
 
 export const postTask = (stickyId: number, body: { readonly title: string; readonly clientKey: string }): Promise<WriteResult<TaskDto>> =>
@@ -124,7 +125,7 @@ export const putStickyDeleted = (stickyId: number, deleted: boolean): Promise<Wr
   write("PUT", `/api/todo/stickies/${stickyId}/deleted`, { deleted });
 
 /** Mở sticky con của một việc (157): trả sticky con, mới hay đang có. */
-export const putTaskChild = (taskId: number): Promise<WriteResult<StickyDto>> => write("PUT", `/api/todo/tasks/${taskId}/child`, {});
+export const putTaskChild = (taskId: number, spot?: Spot): Promise<WriteResult<StickyDto>> => write("PUT", `/api/todo/tasks/${taskId}/child`, spot === undefined ? {} : { spot });
 
 /** Đặt chỗ việc (146): vào sticky `stickyId`, ngay trước việc `beforeId`, `null` = cuối. */
 export const putTaskPlace = (taskId: number, body: { readonly stickyId: number; readonly beforeId: number | null }): Promise<WriteResult<unknown>> =>
