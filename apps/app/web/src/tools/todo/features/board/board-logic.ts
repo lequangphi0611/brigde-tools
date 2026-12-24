@@ -64,6 +64,16 @@ export function withSticky(board: BoardDto, sticky: StickyDto): BoardDto {
   return { ...board, stickies: [...board.stickies.filter((s) => s.id !== sticky.id), sticky].sort(byPosition) };
 }
 
+/**
+ * Thêm sticky con vừa mở. Từ bản đọc lại chỉ lấy chỗ đứng của các sticky (`read`): việc của chúng giữ bản đang có, vì bản đọc lại có thể
+ * được trả lời trước một lần ghi đã xong.
+ */
+export function withOpenedChild(board: BoardDto, child: StickyDto, read: readonly StickyDto[]): BoardDto {
+  if (board.stickies.some((s) => s.id === child.id)) return board;
+  const positions = new Map(read.map((s) => [s.id, s.position]));
+  return { ...board, stickies: [...board.stickies.map((s) => ({ ...s, position: positions.get(s.id) ?? s.position })), child].sort(byPosition) };
+}
+
 const isDone = (task: TaskDto): number => (task.doneAt === null ? 0 : 1);
 
 /**

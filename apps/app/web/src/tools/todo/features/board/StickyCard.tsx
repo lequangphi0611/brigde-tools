@@ -6,9 +6,9 @@ import { BottomStrip } from "./BottomStrip.tsx";
 import { arrangeTargets, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { chooseForToday, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
-import { branchOfSticky, branchOfTask, progressOf, type ShownSticky } from "./board-tree.ts";
+import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
-import { focusStayed, goToSticky, inRow } from "./focus.ts";
+import { focusStayed, goToParentRow, goToSticky, inRow } from "./focus.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import { checkPaste, pasteRoom, splitPaste, type PasteCheck, type PasteLine } from "./paste-lines.ts";
 import { PasteBox } from "./PasteBox.tsx";
@@ -29,6 +29,8 @@ interface StickyCardProps {
   readonly childOf: ReadonlyMap<number, ShownSticky>;
   /** Vừa mở xong sticky con: trang đưa con trỏ tới đó. */
   readonly onChildOpened: (stickyId: number) => void;
+  /** Vừa xoá sticky con này: thẻ bị gỡ, trang đưa con trỏ về dòng việc gốc sau khi vẽ lại. */
+  readonly onChildDeleted: (from: StickyOrigin) => void;
   /** Khoá của hàng nút đang mở trên cả bảng (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
@@ -51,7 +53,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, childOf, onChildOpened, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, childOf, onChildOpened, onChildDeleted, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -174,7 +176,7 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
 
   const movable = view.open.flatMap((r) => (r.taskId === null ? [] : [r.taskId]));
   /** Lên, xuống, chuyển của một dòng; chỉ việc chưa xong đã lưu mới có. */
-  const arrangeOf = (task: TaskRowView): RowArrange | null => {
+  const arrangeOf = (task: TaskRowView, menu: boolean): RowArrange | null => {
     const { taskId, title, clientKey } = task;
     const targets = task.state === "open" && taskId !== null ? arrangeTargets(movable, taskId) : null;
     if (targets === null || taskId === null) return null;
@@ -185,12 +187,13 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
       void leaveRow(clientKey, () => reorderTask({ taskId, stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count)));
     };
     const { up, down, index } = targets;
+    // Không chuyển một việc vào nhánh của chính nó (157). Danh sách đích chỉ cần khi hàng nút đang mở.
+    const branch = menu ? branchOfTask(childOf, taskId) : null;
     return {
       busy: arranging,
       up: up === null ? null : () => step(up, index - 1),
       down: down === null ? null : () => step(down, index + 1),
-      // Không chuyển một việc vào nhánh của chính nó (157).
-      targets: others.filter((s) => !branchOfTask(childOf, taskId).stickyIds.has(s.id)),
+      targets: branch === null ? [] : others.filter((s) => !branch.stickyIds.has(s.id)),
       move: (target) => void leaveRow(clientKey, () => moveTask({ taskId, stickyId: target.id, title, stickyName: target.name })),
     };
   };
@@ -223,10 +226,9 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
     if (view.waitingCount > 0) return;
     const section = sectionRef.current;
     const branch = branchOfSticky(childOf, sticky);
-    // Sticky con: về ⋯ của việc gốc. Sticky chủ đề: sang sticky kế (không thì trước) không đi cùng lần xoá.
+    // Sticky con: về dòng việc gốc (trang lo, vì dòng đó có thể đổi sau lần xoá). Sticky chủ đề: sang sticky kế (không thì trước) không đi cùng lần xoá.
     let target: HTMLElement | null | undefined;
-    if (from !== null) target = inRow(from.stickyId, from.clientKey, "todo-task-actions");
-    else {
+    if (from === null) {
       const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="todo-sticky"]'));
       const at = section === null ? -1 : cards.indexOf(section);
       const stays = (card: HTMLElement): boolean => !branch.stickyIds.has(Number(card.dataset.stickyId));
@@ -236,7 +238,9 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
     if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount, branch }))) return;
     // Nếu không đóng, "Hoàn tác" trả sticky về với hàng nút vẫn mở.
     closeMenu(menuKey);
-    if (focusStayed(section)) target?.focus();
+    if (!focusStayed(section)) return;
+    if (from === null) target?.focus();
+    else onChildDeleted(from);
   };
 
   const setRowEditing = (task: TaskRowView, open: boolean, gone = false): void => {
@@ -263,11 +267,17 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
     if (taskId === null || state !== "open" || childOf.has(taskId)) return null;
     return {
       busy: arranging,
+      // Việc đã bị xoá ở nơi khác thì dòng mất: đưa focus đi như lúc xoá.
       open: () =>
-        void openChild(taskId, title).then((opened) => {
-          if (opened === null) return;
+        void leaveRow(clientKey, async () => {
+          const opened = await openChild(taskId, title);
+          if (opened === "gone") return true;
+          if (opened === null) return false;
+          // Đã sang gõ chỗ khác trong lúc chờ thì không kéo con trỏ tới sticky con.
+          const stayed = focusStayed(sectionRef.current?.querySelector(`[data-key="${clientKey}"]`));
           closeMenu(menuKeys.task(sticky.id, clientKey));
-          onChildOpened(opened);
+          if (stayed) onChildOpened(opened);
+          return false;
         }),
     };
   };
@@ -283,7 +293,7 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
         menuOpen={openMenu === key}
         onMenu={(open) => onMenu(open ? key : null)}
         onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title, branch: branchOfTask(childOf, taskId) }))}
-        arrange={arrangeOf(task)}
+        arrange={arrangeOf(task, openMenu === key)}
         today={todayOf(task)}
         child={childLink(task)}
         opener={openerOf(task)}
@@ -341,7 +351,7 @@ export function StickyCard({ sticky, others, childOf, onChildOpened, order, open
                 className={`${styles.parent} t-meta`}
                 data-testid="todo-sticky-parent"
                 title={todoCopy.fromParent(from.stickyName)}
-                onClick={() => inRow(from.stickyId, from.clientKey, "todo-task-progress")?.focus()}
+                onClick={() => goToParentRow(from)}
               >
                 <IconTurn to="parent" />
                 <span>{todoCopy.fromParent(from.stickyName)}</span>

@@ -10,6 +10,17 @@ const card = (stickyId: number): HTMLElement | null => document.querySelector(`[
 export const inRow = (stickyId: number, clientKey: string, testId: string): HTMLElement | null | undefined =>
   card(stickyId)?.querySelector<HTMLElement>(`[data-key="${clientKey}"] [data-testid="${testId}"]`);
 
+/** ⋯ của một dòng việc; dòng đang gập hay đang sửa thì ô ghi nhanh của sticky chứa nó (157). */
+export function focusRowActions({ stickyId, clientKey }: { readonly stickyId: number; readonly clientKey: string }): void {
+  (inRow(stickyId, clientKey, "todo-task-actions") ?? card(stickyId)?.querySelector<HTMLElement>('[data-testid="todo-quick-add"]'))?.focus();
+}
+
+/** "Từ: …": về dòng việc gốc, ở nút tiến độ; đang mở ô sửa thì ô sửa hoặc ô tick (157). */
+export function goToParentRow({ stickyId, clientKey }: { readonly stickyId: number; readonly clientKey: string }): void {
+  const at = (testId: string): HTMLElement | null | undefined => inRow(stickyId, clientKey, testId);
+  (at("todo-task-progress") ?? at("todo-task-edit-input") ?? at("todo-task-toggle"))?.focus();
+}
+
 /** Nút tiến độ: đưa sticky con vào khung nhìn, con trỏ ở ô ghi nhanh (157). */
 export function goToSticky(stickyId: number): void {
   const sticky = card(stickyId);

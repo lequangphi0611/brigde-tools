@@ -664,9 +664,65 @@ describe("openChild (157 AC-7, AC-15)", () => {
     expect(dockStore.snapshot().boardError).toBe("Chưa mở được sticky con cho “A”. Hãy thử lại.");
   });
 
+  const full = sticky(1, "s", [task(1, "A"), task(2), task(3)]);
+  const next = sticky(2, "t");
+  const written: ReadonlyArray<[string, (calls: Call[]) => Promise<void>, (cached: BoardDto) => void]> = [
+    [
+      "tick",
+      async (calls) => {
+        tickQueue.set({ taskId: 2, stickyId: 1, title: "t2" }, true);
+        calls.at(-1)!.answer(200, task(2, "t2", "2026-12-07T01:00:00.000Z"));
+        await settle();
+      },
+      (board) => expect(board.stickies[0]!.tasks.find((t) => t.id === 2)!.doneAt).not.toBeNull(),
+    ],
+    [
+      "xoá",
+      async (calls) => {
+        const removed = deleteTask({ taskId: 3, title: "t3" });
+        calls.at(-1)!.answer(200, {});
+        await removed;
+      },
+      (board) => expect(board.stickies[0]!.tasks.map((t) => t.id)).toEqual([1, 2]),
+    ],
+    [
+      "ghi nhanh",
+      async (calls) => {
+        quickAddQueue.add("k4", 1, "t4");
+        calls.at(-1)!.answer(200, task(4));
+        await settle();
+      },
+      (board) => expect(board.stickies[0]!.tasks.map((t) => t.id)).toEqual([1, 2, 3, 4]),
+    ],
+  ];
+
+  it.each(written)("%s xong trong lúc đọc lại còn treo: bản đọc cũ không ghi đè", async (_name, write, expected) => {
+    const { calls, invalidate, cached } = setup(full, next);
+    const result = openChild(1, "A");
+    calls[0]!.answer(200, childOfOne);
+    await settle();
+    const read = calls[1]!;
+    await write(calls);
+    invalidate.mockClear();
+    read.answer(200, boardOf(full, childOfOne, { ...next, position: 3 }));
+    expect(await result).toBe(9);
+    expected(cached()!);
+    expect(cached()!.stickies.map((s) => [s.id, s.position])).toEqual([[1, 1], [9, 2], [2, 3]]);
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("việc đã bị xoá ở nơi khác: trả `gone`, gỡ dòng và báo", async () => {
+    const { calls, cached, invalidate } = setup(root);
+    const result = openChild(1, "A");
+    calls[0]!.answer(404, { error: "task_not_found" });
+    expect(await result).toBe("gone");
+    expect(cached()!.stickies[0]!.tasks).toEqual([]);
+    expect(dockStore.snapshot().boardError).toBe("Việc này không còn trên bảng.");
+    expect(invalidate).toHaveBeenCalled();
+  });
+
   it.each([
     [409, "task_done", "Việc này đã xong. Bỏ tick rồi mở sticky con."],
-    [404, "task_not_found", "Việc này không còn trên bảng."],
     [500, "internal", "Chưa mở được sticky con cho “A”. Hãy thử lại."],
   ])("%s %s", async (status, code, message) => {
     const { calls } = setup(root);

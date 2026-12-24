@@ -6,11 +6,12 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
 import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { boardTree, openOf, progressOf, topicsOf } from "./board-tree.ts";
+import { boardTree, openOf, progressOf, topicsOf, type StickyOrigin } from "./board-tree.ts";
 import { quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
 import { tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
+import { focusRowActions } from "./focus.ts";
 import { useRestoredFocus } from "./use-restored-focus.ts";
 import { useStickyEditWatch } from "./use-sticky-edit-watch.ts";
 import { Orphans } from "./Orphans.tsx";
@@ -44,11 +45,19 @@ export function TodoBoardPage() {
   const [formFocus, setFormFocus] = useState(0);
   /** Sticky vừa tạo: con trỏ nhảy vào ô ghi nhanh của nó. */
   const [focusSticky, setFocusSticky] = useState<number | null>(null);
+  /** Vừa xoá một sticky con: đưa con trỏ về dòng việc gốc sau khi bảng vẽ lại. */
+  const [returnTo, setReturnTo] = useState<StickyOrigin | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const addRef = useRef<HTMLSpanElement>(null);
   const focusAdd = useRef(false);
 
   useRestoredFocus(value.state === "ok" ? value.data : null);
+
+  useEffect(() => {
+    if (returnTo === null) return;
+    setReturnTo(null);
+    focusRowActions(returnTo);
+  }, [returnTo]);
 
   const stickies = value.state === "ok" ? value.data.stickies : null;
   const onStickyEditing = useStickyEditWatch(stickies);
@@ -154,6 +163,7 @@ export function TodoBoardPage() {
                 others={shown.filter((s) => s.id !== sticky.id)}
                 childOf={tree.childOf}
                 onChildOpened={setFocusSticky}
+                onChildDeleted={setReturnTo}
                 order={order}
                 openMenu={openMenu}
                 onMenu={setOpenMenu}
