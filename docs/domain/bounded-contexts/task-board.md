@@ -61,6 +61,15 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Sticky được đè nhau. Thứ tự chồng suy từ toạ độ ở giao diện, không lưu.
 - Công thức chọn chỗ (`domain/spot.ts`) được web viết lại; `scripts/todo/spot-rules.test.ts` chạy bảng ca mẫu `domain/spot-cases.ts` và đầu vào ngẫu nhiên có seed qua cả hai bản.
 
+### Cờ Quan trọng và hạn (150a, nháp, chưa có code)
+- `PrioritySignal { ref: { kind, id }, importantAt, due }`: tín hiệu ưu tiên người dùng tự đặt. Mỗi người, mỗi tham chiếu có tối đa một. Cả hai giá trị tuỳ chọn; việc mới không có tín hiệu nào. `kind` là `task`; 150b thêm `issue` (id chuỗi).
+- `importantAt` là mốc đánh dấu (`null` = không quan trọng); đánh dấu lặp lại không đổi, bỏ rồi đánh dấu lại lấy mốc mới. `due` là ngày VN từ 2000-01-01 tới 2099-12-31, được phép đã qua.
+- Hai giá trị đặt bằng hai lệnh riêng, không ghi đè nhau. Không đổi thứ tự việc.
+- Việc đã xong thì từ chối đổi (`task_done`), nên số việc quan trọng đã xong của tuần cũ không đổi theo. Bỏ tick, mở lại lan lên, xoá, khôi phục, chuyển, đổi tên đều giữ nguyên tín hiệu.
+- Việc gốc và việc con có tín hiệu riêng, không thừa kế.
+- Quá hạn suy ra từ ngày của server, không lưu.
+- Bảng `todo_signal` không khoá ngoại, `ref_id` là chuỗi (luôn `String(id)`). Port `SignalRepository`; use case `SetImportant`, `SetDue`; `GetBoard` trả `signals` của các việc có trong câu trả lời.
+
 ## Use case
 `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`, `MoveSticky`, `SetBoardLayout`.
 

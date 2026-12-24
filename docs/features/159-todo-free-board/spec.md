@@ -453,3 +453,4 @@ Mỗi bước một commit, theo TDD.
 | 6b Có gì mới | 2026-12-24 | Có note, ba mục (agent `whats-new-writer`), test nháp xanh |
 | 5 Verify, 092 | 2026-12-24 | So 8 lượt cùng tải: bản trước 159 đỏ 1/144, bản 159 đỏ 1/144, cùng test AC-5. Lỗi ngẫu nhiên có sẵn, không do 159 |
 | Đóng | 2026-12-24 | Story done theo quyền uỷ. Chưa có PR; còn kiểm tay T9–T11 trên máy thật và 4 chỗ vướng từ dùng thử |
+| Sau merge: CI đỏ | 2026-12-24 | AC-7 "Mép trên lệch…" đỏ ở CI: `apiFree` đặt sticky dưới ở y = 48, font rộng (DejaVu Sans) làm dải tên cao hơn 48px. Vá, **chờ user duyệt**: đặt tạm ở (400, 0), mở bảng, `gap = Math.ceil(await clearance(big))`, `apiSpotPut(t, 0, gap)`, tải lại, thay 48 còn lại bằng `gap`. Đã thử trên bản sao với Inter, DejaVu Sans, Liberation Sans: xanh 5/5 mỗi font. Không đổi hành vi hay điều kiện kiểm |
