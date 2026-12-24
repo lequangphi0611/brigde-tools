@@ -49,7 +49,7 @@ export interface NewMemo {
   readonly createdAt: string;
 }
 
-/** Một memo khi chưa đọc nội dung (177 đọc nội dung). */
+/** Một memo, chưa kèm nội dung (`resultOf` đọc nội dung). */
 export interface MemoRecord extends NewMemo {
   readonly id: number;
   readonly status: MemoStatus;
@@ -70,7 +70,14 @@ export interface MemoResult {
   readonly channels: readonly MemoChannelNotes[];
 }
 
-/** Kho memo (176). Đồng bộ; gọi trong `UnitOfWork.run`. Mỗi lúc cả app chỉ có một memo `running`. */
+/** Nội dung đã lưu của một memo (177). Mọi phần `null` khi memo không có kết quả: đang chạy, đã huỷ, gián đoạn. */
+export interface StoredMemoResult {
+  readonly content: MemoContent | null;
+  /** Cùng thứ tự `MemoRecord.channels`. */
+  readonly channels: readonly (MemoChannelNotes | null)[];
+}
+
+/** Kho memo (176, 177). Đồng bộ; gọi trong `UnitOfWork.run`. Mỗi lúc cả app chỉ có một memo `running`. */
 export interface MemoRepository {
   /** Thêm memo `running`, trả id. Ném khi đã có memo `running`. */
   create(memo: NewMemo): number;
@@ -86,4 +93,13 @@ export interface MemoRepository {
   of(userId: number, id: number): MemoRecord | null;
   /** Memo mới nhất của người này, mọi trạng thái. */
   latestOf(userId: number): MemoRecord | null;
+  /** Mọi memo của người này, mới nhất trước. */
+  listOf(userId: number): readonly MemoRecord[];
+  /** Nội dung memo của người này; không có memo, hoặc của người khác → `null`. */
+  resultOf(userId: number, id: number): StoredMemoResult | null;
+  /**
+   * Xoá hẳn memo của người này: nội dung, channel và số đo gọi AI, chữ cũ trong `app.db` bị ghi đè. `false` = không có memo, hoặc của
+   * người khác. Không kiểm memo có đang chạy không: việc của người gọi.
+   */
+  remove(userId: number, id: number): boolean;
 }

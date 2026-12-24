@@ -1,8 +1,11 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadMigrations, runMigrations } from "../../../../../shared/infrastructure/sqlite/migrations.ts";
 import { openDatabase, type Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { MemoAiCallStat } from "../application/memo-ai-calls.ts";
-import type { MemoChannelNotes, NewMemo } from "../application/memo-repository.port.ts";
+import type { MemoChannelNotes, MemoContent, NewMemo } from "../application/memo-repository.port.ts";
 import { SqliteMemoRepository } from "./sqlite-memo-repository.ts";
 
 const PHI = 7;
@@ -61,5 +64,58 @@ describe("176 SqliteMemoRepository", () => {
     expect(repository.of(PHI, id)?.ai).toEqual({ calls: 3, inputTokens: 150, outputTokens: 7 });
     repository.addAiCalls(99, [call()]);
     expect(count("catchup_memo_ai_call")).toBe(3);
+  });
+});
+
+describe("177 SqliteMemoRepository đọc, liệt kê, xoá", () => {
+  const content: MemoContent = { status: "done", reason: null, items: [{ group: "fyi", text: "mục", pointCodes: ["ch1-p1"] }], duplicates: 0, invalidCodes: 0, droppedItems: 0, model: "m", droppedPoints: [], waitingMoved: [], mentions: [] };
+  const finished = (over: Partial<NewMemo> = {}, stored: MemoContent = content) => {
+    const id = repository.create(memo(over));
+    repository.finish(id, { status: "done", reason: null, finishedAt: "t1", content: stored, channels: [notes("ok"), notes("slack_error")] });
+    repository.addAiCalls(id, [call()]);
+    return id;
+  };
+
+  it("AC-2 danh sách mới nhất trước, chỉ memo của người đó", () => {
+    const [first, , last] = [finished(), finished({ userId: 8 }), finished()];
+    expect(repository.listOf(PHI)).toEqual([repository.of(PHI, last!), repository.of(PHI, first!)]);
+    expect(repository.listOf(9)).toEqual([]);
+  });
+
+  it("AC-3, AC-4 nội dung đọc lại nguyên vẹn; người khác → null; chưa có kết quả → mọi phần null", () => {
+    const id = finished();
+    expect(repository.resultOf(PHI, id)).toEqual({ content, channels: [notes("ok"), notes("slack_error")] });
+    expect([repository.resultOf(8, id), repository.resultOf(PHI, 99)]).toEqual([null, null]);
+    expect(repository.resultOf(PHI, repository.create(memo()))).toEqual({ content: null, channels: [null, null] });
+  });
+
+  it("AC-5 xoá cả ba bảng của đúng memo đó; người khác không xoá được; id không cấp lại", () => {
+    const [kept, id] = [finished(), finished()];
+    expect([repository.remove(8, id), repository.remove(PHI, 99), count("catchup_memo")]).toEqual([false, false, 2]);
+    expect([repository.remove(PHI, id), repository.remove(PHI, id)]).toEqual([true, false]);
+    expect([count("catchup_memo"), count("catchup_memo_channel"), count("catchup_memo_ai_call")]).toEqual([1, 2, 1]);
+    expect(repository.resultOf(PHI, kept)?.content).toEqual(content);
+    expect(finished()).toBe(id + 1);
+  });
+
+  it("AC-6 chữ của memo đã xoá bị ghi đè trong file app.db, không chỉ đánh dấu trống", () => {
+    const dir = mkdtempSync(join(tmpdir(), "catchup-memo-"));
+    const file = join(dir, "app.db");
+    const onDisk = openDatabase(file);
+    try {
+      runMigrations(onDisk, loadMigrations());
+      repository = new SqliteMemoRepository(onDisk);
+      const id = finished({}, { ...content, items: [{ group: "fyi", text: "CHU-CUA-MEMO ".repeat(1_000), pointCodes: [] }] });
+      const flush = () => onDisk.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      flush();
+      expect(readFileSync(file).includes("CHU-CUA-MEMO")).toBe(true);
+      expect(onDisk.transaction(() => repository.remove(PHI, id))).toBe(true);
+      flush();
+      expect(readFileSync(file).includes("CHU-CUA-MEMO")).toBe(false);
+      expect(onDisk.raw.prepare("PRAGMA secure_delete").get()).toMatchObject({ secure_delete: 0 });
+    } finally {
+      onDisk.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -9,7 +9,7 @@ interface FinishedMemo {
 }
 
 /**
- * Dòng log `[catchup]` (173–176). Chỉ mã, số đếm, userId, id workspace và id memo: không domain, host, tên workspace, dấu vân, base URL, token, dạng che, tên
+ * Dòng log `[catchup]` (173–177). Chỉ mã, số đếm, userId, id workspace và id memo: không domain, host, tên workspace, dấu vân, base URL, token, dạng che, tên
  * scope, mã người hay mã workspace của Slack, tên hay mã channel, model, nội dung Slack hay nội dung memo.
  */
 export const catchupLine = {
@@ -32,6 +32,7 @@ export const catchupLine = {
     return `[catchup] MEMO_FINISHED user=${user} memo=${id} status=${r.status} reason=${r.reason ?? "none"} aiCalls=${r.aiCalls.length} retried=${r.aiCalls.filter((c) => c.attempt === 2).length} inputTokens=${sum("inputTokens")} outputTokens=${sum("outputTokens")} ms=${r.ms}`;
   },
   memoCancelled: (user: number, id: number): string => `[catchup] MEMO_CANCELLED user=${user} memo=${id}`,
+  memoDeleted: (user: number, id: number): string => `[catchup] MEMO_DELETED user=${user} memo=${id}`,
   memosInterrupted: (count: number): string => `[catchup] MEMOS_INTERRUPTED count=${count}`,
   fail: (op: string, sqliteCode: number | undefined): string => `[catchup] FAIL op=${op}${sqliteCode === undefined ? "" : ` sqliteCode=${sqliteCode}`}`,
 };

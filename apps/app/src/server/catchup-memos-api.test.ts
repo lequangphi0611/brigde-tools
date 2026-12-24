@@ -33,6 +33,9 @@ const ROUTES: ReadonlyArray<readonly [string, string, unknown]> = [
   ["GET", "/memos/latest", undefined],
   ["POST", "/memos", BOTH],
   ["POST", "/memos/1/cancel", {}],
+  ["GET", "/memos", undefined],
+  ["GET", "/memos/1", undefined],
+  ["DELETE", "/memos/1", undefined],
 ];
 
 async function confirmGateway(): Promise<void> {
@@ -67,7 +70,7 @@ beforeEach(async () => {
   }
 });
 
-describe("176 AC-1 quyền", () => {
+describe("176 AC-1, 177 AC-1 quyền", () => {
   it("member → 403; chưa đăng nhập → 401", async () => {
     await post("/accounts", { username: "mai", password: "mat-khau-dong-nghiep", role: "member" });
     const { token } = (await (await post("/sessions", { username: "mai" })).json()) as { token: string };
@@ -83,7 +86,7 @@ describe("176 memo qua API", () => {
     expect(deps.pushHub.topicsOf("slack-catchup")).toEqual(["slack-catchup.memo"]);
   });
 
-  it("AC-1 tạo: 202 ngay, chạy tới done; no-store; không route nào trả nội dung, token hay mã người", async () => {
+  it("AC-1 tạo: 202 ngay, chạy tới done; no-store; trạng thái không kèm nội dung, token hay mã người", async () => {
     await ready();
     expect(await latest()).toEqual({ memo: null, busy: false });
     const res = await admin("POST", "/memos", BOTH);
@@ -137,5 +140,61 @@ describe("176 memo qua API", () => {
     await ready();
     deps.storage.raw.exec("DROP TABLE catchup_memo_ai_call; DROP TABLE catchup_memo_channel; DROP TABLE catchup_memo");
     for (const [method, path, body] of ROUTES) expect([path, ...(await result(await admin(method, path, body)))]).toEqual([path, 500, { error: "internal" }]);
+  });
+});
+
+describe("177 đọc và xoá memo qua API", () => {
+  const LINK_A = "https://duan-a.slack.com/archives/C0FAKEA001/p1795485600000100";
+  const make = async () => {
+    await admin("POST", "/memos", BOTH);
+    return (await until((m) => m?.status === "done"))!.id;
+  };
+
+  it("AC-1, AC-2, AC-3 danh sách không nội dung; đọc có nội dung, giờ và link tin gốc; no-store; không token, mã người hay chữ tin gốc", async () => {
+    await ready();
+    expect(await result(await admin("GET", "/memos"))).toEqual([200, { memos: [] }]);
+    const id = await make();
+    const list = await admin("GET", "/memos");
+    const listed = await list.text();
+    expect([list.headers.get("cache-control"), JSON.parse(listed)]).toEqual(["no-store", { memos: [(await latest()).memo] }]);
+    expect(listed).not.toMatch(/Ý giả|Memo:|archives/);
+    const res = await admin("GET", `/memos/${id}`);
+    const text = await res.text();
+    expect([res.status, res.headers.get("cache-control")]).toEqual([200, "no-store"]);
+    expect(JSON.parse(text)).toMatchObject({
+      memo: { id, status: "done" },
+      detail: {
+        merge: { status: "done", reason: null, discardedItems: 0 },
+        items: [{ group: "waiting_on_me", text: "Memo: Ý giả từ tin m1", pointCodes: ["ch1-p1"] }, { group: "waiting_on_me", pointCodes: ["ch2-p1"] }, { group: "fyi" }, { group: "fyi" }],
+        points: [{ code: "ch1-p1", channel: "ch1", sources: [{ at: "2026-11-24T02:00:00.000Z", link: LINK_A, inThread: false }] }, { code: "ch1-p2" }, { code: "ch2-p1" }, { code: "ch2-p2" }],
+        droppedPoints: [],
+        mentions: [{ channel: "ch1", kind: "tag", covered: true, source: { link: LINK_A } }, { channel: "ch2" }],
+        coverage: [{ channel: "ch1", counts: { messages: 5 }, summary: { status: "done", threadsUnjudged: [] } }, { channel: "ch2" }],
+      },
+    });
+    expect(text).not.toMatch(/xoxp|sk-app|T0FAKE|U0FAKE|E0FAKE|duyệt giúp|Lan|Mai|example\.test/);
+  });
+
+  it("AC-4 admin khác không thấy, không đọc, không xoá được: như không tồn tại", async () => {
+    await ready();
+    const id = await make();
+    await post("/accounts", { username: "mai", password: "mat-khau-dong-nghiep", role: "admin" });
+    const { token } = (await (await post("/sessions", { username: "mai" })).json()) as { token: string };
+    const other = (method: string, path: string) => send(method, `${API}${path}`, `${deps.identity.cookieName}=${token}`);
+    expect(await result(await other("GET", "/memos"))).toEqual([200, { memos: [] }]);
+    for (const method of ["GET", "DELETE"]) expect(await result(await other(method, `/memos/${id}`))).toEqual([404, { error: "memo_not_found" }]);
+    expect((await admin("GET", `/memos/${id}`)).status).toBe(200);
+  });
+
+  it("AC-5 xoá: hết trong danh sách, đọc lại 404; đang chạy thì 409; id lạ 404", async () => {
+    await ready();
+    const id = await make();
+    expect(await result(await admin("DELETE", `/memos/${id}`))).toEqual([200, { ok: true }]);
+    for (const path of [String(id), "0", "abc"]) for (const method of ["GET", "DELETE"]) expect(await result(await admin(method, `/memos/${path}`))).toEqual([404, { error: "memo_not_found" }]);
+    expect(await latest()).toEqual({ memo: null, busy: false });
+    await admin("POST", "/memos", BOTH);
+    const running = (await latest()).memo!;
+    expect(running.status).toBe("running");
+    expect(await result(await admin("DELETE", `/memos/${running.id}`))).toEqual([409, { error: "memo_running" }]);
   });
 });

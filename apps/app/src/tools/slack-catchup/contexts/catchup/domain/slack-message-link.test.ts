@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { slackMessageLink } from "./slack-message-link.ts";
+import { slackMessageLink, slackMessageTime } from "./slack-message-link.ts";
 
 describe("link tin gốc do code dựng (172 AC-7)", () => {
   it("tin lẻ và tin gốc: /archives/<channel>/p<ts bỏ dấu chấm>; trả lời trong thread thêm thread_ts và cid", () => {
@@ -24,5 +24,12 @@ describe("link tin gốc do code dựng (172 AC-7)", () => {
     expect(slackMessageLink("https://acme.slack.com/", "D0123ABCD", "1.2", null)).toBeNull();
     expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1.2&x=1", null)).toBeNull();
     expect(slackMessageLink("https://acme.slack.com/", "C0123ABCD", "1.2", "x")).toBeNull();
+  });
+});
+
+describe("177 giờ gửi tin từ ts", () => {
+  it("giây epoch thành ISO UTC; sai dạng → null", () => {
+    expect(slackMessageTime("1795485600.000100")).toBe("2026-11-24T02:00:00.000Z");
+    for (const ts of ["", "1795485600", "x.1", "1795485600.000100&a=1"]) expect(slackMessageTime(ts)).toBeNull();
   });
 });

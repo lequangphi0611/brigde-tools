@@ -376,3 +376,54 @@ describe("176 AC-12 app tắt giữa chừng", () => {
     expect(lines).toEqual(["[catchup] FAIL op=memo_recover sqliteCode=1"]);
   });
 });
+
+describe("177 đọc, liệt kê, xoá memo", () => {
+  it("AC-2, AC-3 đọc memo đã xong; danh sách mới nhất trước, không kèm nội dung", async () => {
+    const first = await begin();
+    await finished();
+    const second = await begin();
+    await finished();
+    expect(runs.list(PHI).map((m) => [m.id, m.status])).toEqual([[second, "done"], [first, "done"]]);
+    expect(JSON.stringify(runs.list(PHI))).not.toContain("Memo:");
+    expect(runs.read(PHI, first)).toMatchObject({
+      memo: { id: first, status: "done" },
+      detail: { merge: { status: "done" }, items: [{ pointCodes: ["ch1-p1"] }, { pointCodes: ["ch2-p1"] }], points: [{ code: "ch1-p1", sources: [{ inThread: false }] }, { code: "ch2-p1" }], droppedPoints: [] },
+    });
+  });
+
+  it("AC-4 memo của người khác như không tồn tại: không thấy, không đọc, không xoá", async () => {
+    const id = await begin();
+    expect(runs.delete(MAI, id)).toEqual({ ok: false, error: "memo_not_found" });
+    await finished();
+    expect([runs.list(MAI), runs.read(MAI, id), runs.delete(MAI, id)]).toEqual([[], null, { ok: false, error: "memo_not_found" }]);
+    expect(latest().id).toBe(id);
+  });
+
+  it("AC-5 đang chạy thì phải huỷ trước; xoá memo vừa huỷ khi lần gọi AI chưa dừng hẳn thì không để lại hàng nào", async () => {
+    let cut = false;
+    answer = async (_r, signal) => {
+      const r = await hang(signal);
+      cut = true;
+      return r;
+    };
+    const id = await begin();
+    await until(() => sent.length === 2);
+    expect(runs.read(PHI, id)).toMatchObject({ memo: { status: "running" }, detail: null });
+    expect(runs.delete(PHI, id)).toEqual({ ok: false, error: "memo_running" });
+    runs.cancel(PHI, id);
+    expect(runs.read(PHI, id)).toMatchObject({ memo: { status: "cancelled" }, detail: null });
+    expect(runs.delete(PHI, id)).toEqual({ ok: true });
+    await until(() => cut);
+    await new Promise((r) => setTimeout(r, 5));
+    expect([dump(), runs.list(PHI), runs.latest(PHI)]).toEqual(["[[],[],[]]", [], { memo: null, busy: false }]);
+    expect(lines).toContain(`[catchup] MEMO_DELETED user=7 memo=${id}`);
+    expect(lines.filter((l) => l.includes("FAIL"))).toEqual([]);
+  });
+
+  it("AC-5 memo dở của lần chạy trước (hàng còn running) xoá được ngay", async () => {
+    answer = (_r, signal) => hang(signal);
+    const id = await begin();
+    runs = build();
+    expect([runs.delete(PHI, id), runs.delete(PHI, id)]).toEqual([{ ok: true }, { ok: false, error: "memo_not_found" }]);
+  });
+});

@@ -1,6 +1,6 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { MemoAiCallStat } from "../application/memo-ai-calls.ts";
-import type { MemoRecord, MemoRepository, MemoResult, NewMemo } from "../application/memo-repository.port.ts";
+import type { MemoChannelNotes, MemoContent, MemoRecord, MemoRepository, MemoResult, NewMemo, StoredMemoResult } from "../application/memo-repository.port.ts";
 import type { ChannelReadStatus, MemoStatus } from "../domain/memo-run.ts";
 
 interface MemoRow {
@@ -80,6 +80,36 @@ export class SqliteMemoRepository implements MemoRepository {
 
   latestOf(userId: number): MemoRecord | null {
     return this.recordOf(this.db.raw.prepare(`SELECT ${MEMO_COLUMNS} FROM catchup_memo WHERE user_id = ? ORDER BY id DESC LIMIT 1`).get(userId) as MemoRow | undefined);
+  }
+
+  listOf(userId: number): readonly MemoRecord[] {
+    const rows = this.db.raw.prepare(`SELECT ${MEMO_COLUMNS} FROM catchup_memo WHERE user_id = ? ORDER BY id DESC`).all(userId) as unknown as MemoRow[];
+    return rows.flatMap((row) => this.recordOf(row) ?? []);
+  }
+
+  resultOf(userId: number, id: number): StoredMemoResult | null {
+    const { raw } = this.db;
+    const memo = raw.prepare("SELECT content FROM catchup_memo WHERE id = ? AND user_id = ?").get(id, userId) as { content: string | null } | undefined;
+    if (memo === undefined) return null;
+    const channels = raw.prepare("SELECT notes FROM catchup_memo_channel WHERE memo_id = ? ORDER BY position").all(id) as Array<{ notes: string | null }>;
+    return {
+      content: memo.content === null ? null : (JSON.parse(memo.content) as MemoContent),
+      channels: channels.map(({ notes }) => (notes === null ? null : (JSON.parse(notes) as MemoChannelNotes))),
+    };
+  }
+
+  remove(userId: number, id: number): boolean {
+    const { raw } = this.db;
+    // SQLite mặc định chỉ đánh dấu trang trống, chữ của memo vẫn nằm trong file: bật ghi đè cho riêng lần xoá này.
+    raw.exec("PRAGMA secure_delete = ON");
+    try {
+      if (Number(raw.prepare("DELETE FROM catchup_memo WHERE id = ? AND user_id = ?").run(id, userId).changes) === 0) return false;
+      raw.prepare("DELETE FROM catchup_memo_channel WHERE memo_id = ?").run(id);
+      raw.prepare("DELETE FROM catchup_memo_ai_call WHERE memo_id = ?").run(id);
+      return true;
+    } finally {
+      raw.exec("PRAGMA secure_delete = OFF");
+    }
   }
 
   private recordOf(row: MemoRow | undefined): MemoRecord | null {

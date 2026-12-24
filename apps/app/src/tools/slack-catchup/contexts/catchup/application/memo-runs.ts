@@ -13,6 +13,7 @@ import { catchupLine } from "./catchup-line.ts";
 import { createMemo, type CreateMemoDeps, type MemoDraft, type MemoProgress } from "./create-memo.ts";
 import type { MemoAiCallStat } from "./memo-ai-calls.ts";
 import type { MemoAiSource } from "./memo-ai-source.port.ts";
+import { memoDetailOf, type MemoDetail } from "./memo-detail.ts";
 import type { MemoChannel, MemoRecord, MemoRepository, MemoResult } from "./memo-repository.port.ts";
 import type { SlackCredentials } from "./slack-credentials.ts";
 
@@ -57,6 +58,8 @@ export type StartMemoRefusal =
 
 export type StartMemoResult = { readonly ok: true; readonly memo: MemoView } | ({ readonly ok: false } & StartMemoRefusal);
 export type CancelMemoResult = { readonly ok: true; readonly memo: MemoView } | { readonly ok: false; readonly error: "memo_not_found" | "memo_not_running" };
+
+export type DeleteMemoResult = { readonly ok: true } | { readonly ok: false; readonly error: "memo_not_found" | "memo_running" };
 
 /** Lần chạy đang giữ chỗ. `id` có từ khi mọi bước kiểm đạt. */
 interface Run {
@@ -155,6 +158,28 @@ export class MemoRuns {
   latest(userId: number): { readonly memo: MemoView | null; readonly busy: boolean } {
     const record = this.deps.memos.latestOf(userId);
     return { memo: record === null ? null : this.viewOf(record), busy: this.current !== null && this.current.userId !== userId };
+  }
+
+  /** Mọi memo của người gọi, mới nhất trước, không kèm nội dung (177). */
+  list(userId: number): readonly MemoView[] {
+    return this.deps.memos.listOf(userId).map((record) => this.viewOf(record));
+  }
+
+  /** Một memo của người gọi kèm nội dung (177); không có, hoặc của người khác → `null`. */
+  read(userId: number, id: number): { readonly memo: MemoView; readonly detail: MemoDetail | null } | null {
+    const { memos } = this.deps;
+    const record = memos.of(userId, id);
+    const stored = record === null ? null : memos.resultOf(userId, id);
+    return record === null || stored === null ? null : { memo: this.viewOf(record), detail: memoDetailOf(record, stored) };
+  }
+
+  /** Xoá hẳn một memo của người gọi (177). Memo đang chạy phải huỷ trước. */
+  delete(userId: number, id: number): DeleteMemoResult {
+    const { memos, unitOfWork, log } = this.deps;
+    if (this.current !== null && this.current.id === id && this.current.userId === userId) return { ok: false, error: "memo_running" };
+    if (!unitOfWork.run(() => memos.remove(userId, id))) return { ok: false, error: "memo_not_found" };
+    log(catchupLine.memoDeleted(userId, id));
+    return { ok: true };
   }
 
   /** Mọi điều kiện để bắt đầu, từ rẻ tới đắt. Lựa chọn trả về là danh sách thật của token, không phải mã trình duyệt gửi. */

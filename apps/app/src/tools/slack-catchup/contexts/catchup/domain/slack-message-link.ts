@@ -7,6 +7,11 @@
 const CHANNEL_ID = /^[CG][A-Z0-9]{2,20}$/;
 const SLACK_TS = /^\d{1,12}\.\d{1,9}$/;
 
+/** Giờ gửi tin (ISO UTC) từ `ts`: phần trước dấu chấm là giây epoch. Sai dạng → `null`. */
+export function slackMessageTime(ts: string): string | null {
+  return SLACK_TS.test(ts) ? new Date(Number(ts.slice(0, ts.indexOf("."))) * 1_000).toISOString() : null;
+}
+
 /** `workspaceUrl` phải là `https://<tên>.slack.com/…` hoặc (bổ sung 2026-12-24) `https://<tên>.enterprise.slack.com/…`; sai dạng (kể cả mã channel, `ts`) → `null`. */
 export function slackMessageLink(workspaceUrl: string, channelId: string, ts: string, threadTs: string | null): string | null {
   let url: URL;
