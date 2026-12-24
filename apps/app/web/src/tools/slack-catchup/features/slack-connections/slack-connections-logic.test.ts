@@ -3,7 +3,9 @@ import {
   cardLayout,
   checkLineView,
   emptyViewOf,
+  goneNameOf,
   guideOpenOf,
+  mayTakeFocus,
   parseCheck,
   parseView,
   saveErrorView,
@@ -69,6 +71,24 @@ describe("174f trạng thái → phần hiện", () => {
   });
 });
 
+describe("174f focus và câu workspace bị gỡ", () => {
+  it("chỉ lấy focus khi focus đang mất hoặc còn trong thẻ", () => {
+    const card = { contains: (node: string) => node === "trong thẻ" };
+    expect(mayTakeFocus(null, "body", card)).toBe(true);
+    expect(mayTakeFocus("body", "body", null)).toBe(true);
+    expect(mayTakeFocus("trong thẻ", "body", card)).toBe(true);
+    expect(mayTakeFocus("ô token thẻ khác", "body", card)).toBe(false);
+    expect(mayTakeFocus("ô token thẻ khác", "body", null)).toBe(false);
+  });
+
+  it("câu workspace bị gỡ ẩn khi workspace có lại (cùng id, hoặc thêm lại cùng địa chỉ)", () => {
+    expect(goneNameOf(null, list)).toBeNull();
+    expect(goneNameOf(none, [b])).toBe("A");
+    expect(goneNameOf(none, list)).toBeNull();
+    expect(goneNameOf(none, [{ ...none, workspaceId: 9 }, b])).toBeNull();
+  });
+});
+
 describe("174f mã → câu", () => {
   it("câu đóng theo trạng thái lúc bấm lưu; failed không có câu đóng", () => {
     const at = (stateAtSave: ConnectionDto["state"]) => saveErrorView({ code: "token_invalid", stateAtSave }, none, list).message;
@@ -101,5 +121,7 @@ describe("174f mã → câu", () => {
     expect(checked({ reason: "token_rejected" }, connected)).toBeNull();
     expect(checkLineView({ kind: "checked", check: { ok: true } }, reentry("slack_rejected"), list)).toBeNull();
     expect(checked({ reason: "slack_error" }, none)).toBeNull();
+    expect(checkLineView({ kind: "gone" }, none, list)).toMatchObject({ result: "gone" });
+    expect(checkLineView({ kind: "gone" }, connected, list)).toBeNull();
   });
 });

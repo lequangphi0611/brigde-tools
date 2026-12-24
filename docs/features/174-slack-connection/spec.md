@@ -402,7 +402,7 @@ Quy ước: **app Slack** là app người dùng tạo trên Slack; **Bridge Too
 | Chỗ | Copy |
 |---|---|
 | Nhãn | Chưa kết nối / Đã kết nối / Cần nhập lại |
-| Tên dòng | Token; Lưu lúc; Kiểm gần nhất (`formatDateTime`, `dd/MM/yyyy HH:mm`) |
+| Tên dòng | Token; Lưu lúc; Kiểm gần nhất (`formatVnDateTime`, giờ Việt Nam cố định, `dd/MM/yyyy HH:mm`) |
 | Sau dạng che, cần nhập lại | · đang ngừng dùng |
 | Nhãn ô | `new`: Token của workspace {tên}; `replace`, `reentry`: Token mới của workspace {tên} |
 | Gợi ý, `new` và `reentry` | Dán token bắt đầu bằng xoxp-. Bridge Tools hỏi Slack một lần để kiểm tra, đạt thì mới lưu. |
@@ -551,6 +551,7 @@ Testid trong thẻ lặp lại theo workspace: tìm trong `catchup-connection[da
 - Mỗi thẻ có sẵn vùng `role="status"` cho câu lưu xong, kết quả kiểm và hộp đã xoá. Mỗi lúc một câu; thao tác mới trong thẻ thì xoá câu cũ.
 - **Đang gửi:** nút vừa bấm `disabled` + `aria-busy`; mọi nút ghi khác của thẻ (gồm Huỷ) `disabled`; ô `readOnly`. Thẻ khác vẫn dùng được.
 - **Focus:** mở Thay thì về ô; Huỷ thì về nút Thay token; lưu xong thì về `h3` của thẻ. Kiểm xong thì về nút Kiểm tra lại; nút không còn thì về `h3`.
+- **Không giật focus:** thao tác xong chỉ chuyển focus khi focus đang ở `body` hoặc còn trong thẻ đó (gồm hộp xoá của thẻ); người dùng đã sang chỗ khác thì bỏ qua, kể cả khi workspace bị gỡ (để token không dán nhầm ô).
 - **Hộp xoá:** focus đầu ở Huỷ; Escape = Huỷ (đang gửi thì không đóng); huỷ thì về nút Xoá token; xoá xong thì về `h3`. Workspace bị gỡ (cả ba thao tác) thì về `h2` Workspace, câu báo nằm trong `role="status"`.
 - "Xem cách thu hồi" mở `<details>` thu hồi, cuộn tới và focus `summary` của nó.
 - Không sao chép được: chọn nội dung `<pre>` bằng `useCopy`, thêm viền `--ai` và nền `--ai-soft`. Câu báo nằm trong `role="status"`.

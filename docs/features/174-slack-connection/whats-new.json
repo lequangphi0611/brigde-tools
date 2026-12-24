@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn kết nối được Slack của mình bằng token chỉ đọc ở \"Kết nối Slack\" trong nhóm \"Slack Catchup\", kể cả khi mở app từ máy khác; trên màn có sẵn hướng dẫn lấy token."
+    }
+  ]
+}

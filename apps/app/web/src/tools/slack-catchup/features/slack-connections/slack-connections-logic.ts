@@ -116,6 +116,22 @@ export function guideOpenOf(connections: readonly ConnectionDto[]): boolean | nu
 
 export const emptyViewOf = (isAdmin: boolean): { readonly settingsLink: boolean } => ({ settingsLink: isAdmin });
 
+/**
+ * Thao tác xong chỉ lấy focus khi người dùng chưa chuyển đi nơi khác: focus đang mất (`null`, `body`) hoặc còn trong thẻ (gồm hộp thoại
+ * của thẻ). Đang ở thẻ khác mà giật focus thì chữ gõ hay dán tiếp sẽ vào nhầm ô.
+ */
+export function mayTakeFocus<T>(active: T | null, body: T, card: { contains(node: T): boolean } | null): boolean {
+  return active === null || active === body || card?.contains(active) === true;
+}
+
+export type GoneWorkspace = Pick<ConnectionDto, "workspaceId" | "name" | "host">;
+
+/** Tên trong câu "không còn trong danh sách"; `null` khi workspace đã có lại (thêm lại thì id mới nên so cả địa chỉ). */
+export function goneNameOf(gone: GoneWorkspace | null, connections: readonly ConnectionDto[]): string | null {
+  if (gone === null) return null;
+  return connections.some((c) => c.workspaceId === gone.workspaceId || c.host === gone.host) ? null : gone.name;
+}
+
 // ---- Mã → câu ----
 
 const scopeList = (scopes: readonly string[]): string => [...new Set(scopes.map((s) => (s === "other" ? copy.unknownScope : s)))].join(", ");
@@ -184,7 +200,7 @@ export interface CheckLineView {
 /** `null`: kết quả không còn đúng với trạng thái đang hiện (đổi ở nơi khác) nên không vẽ. */
 export function checkLineView(line: CheckLine, at: ConnectionDto, connections: readonly ConnectionDto[]): CheckLineView | null {
   if (line.kind === "failed") return { result: "failed", message: copy.checkFailed };
-  if (line.kind === "gone") return { result: "gone", message: copy.checkGone };
+  if (line.kind === "gone") return at.state === "connected" ? null : { result: "gone", message: copy.checkGone };
   if (line.check.ok) return at.state === "connected" ? { result: "ok", message: copy.checkOk } : null;
   const failure = line.check.failure;
   const { reason } = failure;

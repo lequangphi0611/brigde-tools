@@ -8,7 +8,7 @@ import { useFocusRequest } from "../../shared/use-focus-request.ts";
 import { ConnectionCard } from "./ConnectionCard.tsx";
 import { SetupGuide } from "./SetupGuide.tsx";
 import { copy } from "./slack-connections-copy.ts";
-import { emptyViewOf, guideOpenOf, type ConnectionDto } from "./slack-connections-logic.ts";
+import { emptyViewOf, goneNameOf, guideOpenOf, mayTakeFocus, type ConnectionDto, type GoneWorkspace } from "./slack-connections-logic.ts";
 import { useSlackConnections } from "./use-slack-connections.ts";
 import styles from "./SlackConnections.module.css";
 
@@ -43,7 +43,7 @@ export function SlackConnectionsPage() {
 
 function Connections({ connections }: { readonly connections: readonly ConnectionDto[] }) {
   const isAdmin = useIsAdmin();
-  const [gone, setGone] = useState<string | null>(null);
+  const [gone, setGone] = useState<GoneWorkspace | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const revokeRef = useRef<HTMLDetailsElement>(null);
   const requestFocus = useFocusRequest();
@@ -51,9 +51,9 @@ function Connections({ connections }: { readonly connections: readonly Connectio
   const createOpen = useRef<boolean | null>(null);
   createOpen.current ??= guideOpenOf(connections);
 
-  const onGone = (name: string): void => {
-    setGone(name);
-    requestFocus(headingRef);
+  const onGone = (connection: ConnectionDto, card: HTMLLIElement | null): void => {
+    setGone(connection);
+    if (mayTakeFocus<Node>(document.activeElement, document.body, card)) requestFocus(headingRef);
   };
   const showRevoke = (): void => {
     const details = revokeRef.current;
@@ -64,6 +64,8 @@ function Connections({ connections }: { readonly connections: readonly Connectio
     summary?.focus();
   };
 
+  const goneName = goneNameOf(gone, connections);
+
   return (
     <>
       <Notice role="note" flush testId="catchup-connections-http">
@@ -73,7 +75,7 @@ function Connections({ connections }: { readonly connections: readonly Connectio
       <section className={styles.section} data-testid="catchup-connections">
         <h2 ref={headingRef} tabIndex={-1} className={`${styles.heading} t-title-section`}>{copy.listTitle}</h2>
         <div role="status">
-          {gone !== null ? <p className={`${styles.warn} ${styles.wrap} t-meta`} data-testid="catchup-connections-gone">{copy.gone(gone)}</p> : null}
+          {goneName !== null ? <p className={`${styles.warn} ${styles.wrap} t-meta`} data-testid="catchup-connections-gone">{copy.gone(goneName)}</p> : null}
         </div>
         {connections.length === 0 ? (
           <Notice

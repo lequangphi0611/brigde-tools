@@ -5,7 +5,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { DeleteTokenConfirm } from "./DeleteTokenConfirm.tsx";
 import { copy } from "./slack-connections-copy.ts";
-import { badgeTone, cardLayout, checkLineView, saveErrorView, type CheckLine, type ConnectionDto, type SaveFailure } from "./slack-connections-logic.ts";
+import { badgeTone, cardLayout, checkLineView, mayTakeFocus, saveErrorView, type CheckLine, type ConnectionDto, type SaveFailure } from "./slack-connections-logic.ts";
 import { useCheckToken, useReadConnection, useSaveToken } from "./use-slack-connections.ts";
 import styles from "./SlackConnections.module.css";
 
@@ -13,8 +13,8 @@ interface ConnectionCardProps {
   readonly connection: ConnectionDto;
   /** Cả danh sách: câu `workspace_mismatch` nêu tên workspace khác. */
   readonly connections: readonly ConnectionDto[];
-  /** Server báo workspace không còn; thẻ này sắp (hoặc đã) rời trang. */
-  readonly onGone: (name: string) => void;
+  /** Server báo workspace không còn; thẻ này (`card`) sắp hoặc đã rời trang. */
+  readonly onGone: (connection: ConnectionDto, card: HTMLLIElement | null) => void;
   readonly onShowRevoke: () => void;
 }
 
@@ -38,6 +38,8 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
   const [confirming, setConfirming] = useState(false);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
   const sending = useRef(false);
+  // Không đặt lại `null` khi thẻ rời trang: `onGone` còn cần hỏi focus có nằm trong thẻ vừa gỡ không.
+  const cardRef = useRef<HTMLLIElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const checkSlot = useRef<HTMLSpanElement>(null);
@@ -49,6 +51,8 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
   const errorId = useId();
   const busy = save.isPending || check.isPending;
   const layout = cardLayout(connection, replacing);
+  // Token mất (kể cả do nơi khác xoá) thì hộp xoá đóng hẳn, không tự hiện lại khi kết nối trở lại.
+  if (confirming && state === "not_connected") setConfirming(false);
 
   // Focus sau khi thẻ đã vẽ đúng trạng thái mới nhất trong cache và các nút đã bật lại (nút đang `disabled` không nhận focus).
   useEffect(() => {
@@ -66,7 +70,7 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
             : focusTarget === "remove"
               ? buttonIn(removeSlot.current)
               : null;
-    (target ?? titleRef.current)?.focus();
+    if (mayTakeFocus<Node>(document.activeElement, document.body, cardRef.current)) (target ?? titleRef.current)?.focus();
     setFocusTarget(null);
   }, [focusTarget, busy, connection, readConnection, workspaceId]);
 
@@ -87,12 +91,10 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
     if (outcome.ok) {
       clearForm();
       setReplacing(false);
-      // Hộp xoá bị ẩn vì token mất ở nơi khác thì không tự hiện lại khi kết nối trở lại.
-      setConfirming(false);
       setNote({ kind: "saved", replaced: stateAtSave === "connected" });
       setFocusTarget("title");
     } else if (outcome.code === "workspace_not_found") {
-      onGone(name);
+      onGone(connection, cardRef.current);
     } else {
       setFailure({ code: outcome.code, check: outcome.check, stateAtSave });
       setFocusTarget("input");
@@ -108,9 +110,10 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
     if (outcome.ok) {
       // Ô dán ẩn đi khi kết nối tự về "Đã kết nối": token và câu lỗi cũ không giữ lại.
       if (readConnection(workspaceId)?.state === "connected") clearForm();
+      setReplacing(false);
       setNote({ kind: "check", line: { kind: "checked", check: outcome.check } });
     } else if (outcome.code === "workspace_not_found") {
-      onGone(name);
+      onGone(connection, cardRef.current);
       return;
     } else if (outcome.code !== "secret_unreadable") {
       setNote({ kind: "check", line: { kind: outcome.code === "not_connected" ? "gone" : "failed" } });
@@ -125,6 +128,9 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
 
   return (
     <li
+      ref={(el) => {
+        if (el !== null) cardRef.current = el;
+      }}
       className={styles.block}
       aria-labelledby={titleId}
       data-testid="catchup-connection"
@@ -304,7 +310,7 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
             setNote({ kind: "deleted" });
             setFocusTarget("title");
           }}
-          onGone={() => onGone(name)}
+          onGone={() => onGone(connection, cardRef.current)}
         />
       ) : null}
     </li>
