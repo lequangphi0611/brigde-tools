@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  afterRemove,
   domainBlockView,
   domainErrorView,
   confirmButtonShown,
@@ -9,6 +10,8 @@ import {
   hostPlaceholder,
   isOrgHost,
   parseSettings,
+  removalImpact,
+  removedNote,
   removeOutcomeOf,
   visibleDomainError,
   visibleWorkspaceError,
@@ -18,7 +21,7 @@ import {
 } from "./source-settings-logic.ts";
 import type { GatewayDto, SettingsDto } from "./api.ts";
 
-const WS = { id: 1, name: "Dự án A", host: "duan-a.slack.com" };
+const WS = { id: 1, name: "Dự án A", host: "duan-a.slack.com", connections: 0, memoRunning: false };
 const ORG = "tencongty.enterprise.slack.com";
 const PLAIN = "tencongty.slack.com";
 const view = (domain: string | null, workspaces = [] as SettingsDto["workspaces"]): SettingsDto => ({
@@ -32,7 +35,7 @@ const confirmed = { fingerprint: "bbbbbbbb", confirmedAt: "2026-12-10T01:23:00.0
 describe("parseSettings", () => {
   const body = {
     domain: PLAIN,
-    workspaces: [{ ...WS, addedAt: "2026-12-10T00:00:00.000Z", connections: 0, memoRunning: false }],
+    workspaces: [{ ...WS, addedAt: "2026-12-10T00:00:00.000Z" }],
     gateway: { status: "changed", current, confirmed },
   };
   it("đọc SettingsView, chỉ giữ trường trang dùng", () => {
@@ -43,6 +46,10 @@ describe("parseSettings", () => {
     {},
     { ...body, domain: 1 },
     { ...body, workspaces: [{ id: "1" }] },
+    { ...body, workspaces: [{ ...WS, connections: undefined }] },
+    { ...body, workspaces: [{ ...WS, connections: -1 }] },
+    { ...body, workspaces: [{ ...WS, connections: 1.5 }] },
+    { ...body, workspaces: [{ ...WS, memoRunning: "false" }] },
     { ...body, gateway: { status: "la", current: null, confirmed: null } },
     { ...body, gateway: { status: "not_confirmed", current: null, confirmed: null } },
     { ...body, gateway: { status: "confirmed", current, confirmed: null } },
@@ -137,6 +144,45 @@ describe("kết quả xoá (AC-16, AC-17)", () => {
     expect(removeOutcomeOf(404, { error: "not_found" })).toBe("failed");
     expect(removeOutcomeOf(500, { error: "internal" })).toBe("failed");
     expect(removeOutcomeOf(409, { error: "ma_la" })).toBe("failed");
+  });
+});
+
+describe("gỡ workspace (178: AC-6 tới AC-10)", () => {
+  const used = { ...WS, connections: 2 };
+  const busy = { ...WS, memoRunning: true };
+
+  it("loại hộp theo số người kết nối và memo đang chạy", () => {
+    expect(removalImpact(WS)).toEqual({ kind: "none" });
+    expect(removalImpact(used)).toEqual({ kind: "loss", people: 2, memoRunning: false });
+    expect(removalImpact(busy)).toEqual({ kind: "loss", people: 0, memoRunning: true });
+  });
+
+  it("404, hoặc lỗi mà cấu hình mới không còn workspace → đã bị xoá trước", () => {
+    expect(afterRemove("workspace_not_found", undefined, 1)).toEqual({ kind: "gone" });
+    expect(afterRemove("failed", view(ORG), 1)).toEqual({ kind: "gone" });
+    expect(afterRemove("workspace_in_use", view(ORG), 1)).toEqual({ kind: "gone" });
+  });
+
+  it("409 và cấu hình mới có thứ sẽ mất → hỏi lại với số liệu mới", () => {
+    for (const fresh of [used, busy]) {
+      expect(afterRemove("workspace_in_use", view(ORG, [fresh]), 1)).toEqual({ kind: "ask_again", workspace: fresh });
+    }
+  });
+
+  it("còn lại → báo lỗi tại hộp; không tải lại được thì không đoán", () => {
+    expect(afterRemove("workspace_in_use", view(ORG, [WS]), 1)).toEqual({ kind: "error", error: "workspace_in_use" });
+    expect(afterRemove("workspace_in_use", undefined, 1)).toEqual({ kind: "error", error: "workspace_in_use" });
+    expect(afterRemove("failed", view(ORG, [used]), 1)).toEqual({ kind: "error", error: "failed" });
+    expect(afterRemove("failed", undefined, 1)).toEqual({ kind: "error", error: "failed" });
+  });
+
+  it("câu báo xong theo những gì hộp đã nói", () => {
+    const tokens = "Đã xoá workspace “Dự án A” và token của mọi người ở đó khỏi app. Token trên Slack vẫn dùng được: nhắn họ tự thu hồi.";
+    const memo = " Memo đang đọc workspace này đã dừng.";
+    expect(removedNote("Dự án A", removalImpact(WS))).toBe("Đã xoá workspace “Dự án A”.");
+    expect(removedNote("Dự án A", removalImpact(used))).toBe(tokens);
+    expect(removedNote("Dự án A", removalImpact({ ...used, memoRunning: true }))).toBe(tokens + memo);
+    expect(removedNote("Dự án A", removalImpact(busy))).toBe("Đã xoá workspace “Dự án A”." + memo);
   });
 });
 

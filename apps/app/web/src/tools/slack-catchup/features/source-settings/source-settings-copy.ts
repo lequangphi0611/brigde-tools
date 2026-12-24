@@ -1,4 +1,4 @@
-/** Copy nguyên văn mục "UI (173f)" của spec. */
+/** Copy nguyên văn mục "UI (173f)" của spec; hộp gỡ workspace theo "UI (178f)" của spec 178. */
 export const copy = {
   title: "Cài đặt Slack",
   lead: "Cấu hình chung cho Slack Catchup, làm lần lượt từ trên xuống: đặt domain, thêm workspace, xác nhận địa chỉ AI. Đủ cả ba thì tool mới đọc được Slack và tạo memo. Chỉ admin thấy trang này.",
@@ -46,6 +46,9 @@ export const copy = {
     orgHost:
       "Đây là địa chỉ của cả tổ chức, thường không phải của một workspace nên token sẽ không khớp. Nếu nhầm, xoá rồi thêm lại bằng địa chỉ riêng, vd. duan-a.slack.com.",
     removed: (name: string) => `Đã xoá workspace “${name}”.`,
+    removedWithTokens: (name: string) =>
+      `Đã xoá workspace “${name}” và token của mọi người ở đó khỏi app. Token trên Slack vẫn dùng được: nhắn họ tự thu hồi.`,
+    memoStopped: "Memo đang đọc workspace này đã dừng.",
     remove: "Xoá",
     removeLabel: (name: string) => `Xoá workspace ${name}`,
     gone: (name: string) => `Workspace “${name}” đã bị xoá trước đó. Danh sách đã được cập nhật.`,
@@ -66,11 +69,21 @@ export const copy = {
     title: (name: string) => `Xoá workspace “${name}”?`,
     body: (host: string) =>
       `Địa chỉ: ${host}. Sau khi xoá, không ai đọc được channel của workspace này qua tool nữa. Memo đã tạo vẫn được giữ. Bạn có thể thêm lại workspace sau.`,
+    changed: "Chưa xoá gì: vừa có người kết nối hoặc memo bắt đầu chạy ở workspace này. Đọc lại rồi bấm xoá nếu vẫn muốn.",
+    lead: (host: string) => `Địa chỉ: ${host}. Sau khi xoá, không ai đọc được channel của workspace này qua tool nữa. Ngoài ra:`,
+    tokens: (people: number) => `Token Slack của mọi người ở đây bị xoá khỏi app (đang có ${people} người kết nối).`,
+    noTokens: "Hiện không ai kết nối ở đây. Ai vừa kết nối thì token cũng bị xoá.",
+    slackTokens: "Token trên Slack vẫn dùng được cho tới khi được thu hồi ở đó. App không báo cho ai, bạn cần nhắn họ tự thu hồi.",
+    memoRunning:
+      "Một memo đang đọc workspace này sẽ dừng ngay và mất phần đã làm, kể cả khi là memo của người khác hoặc có cả channel ở workspace khác.",
+    noMemo: "Hiện không có memo nào đang đọc workspace này. Memo vừa bắt đầu thì cũng bị dừng.",
+    kept: "Memo đã tạo xong vẫn được giữ, chủ memo vẫn đọc được.",
+    readd: "Không hoàn tác được: thêm lại workspace thì mọi người phải dán token lại.",
     confirm: "Xoá workspace",
     removing: "Đang xoá…",
     cancel: "Huỷ",
     errors: {
-      workspace_in_use: "Chưa xoá được: workspace này đang được dùng, còn người kết nối Slack hoặc còn memo đang chạy. Thử lại khi không còn ai dùng.",
+      workspace_in_use: "Chưa xoá gì: lúc bấm, workspace còn người kết nối hoặc còn memo đang chạy. Bấm xoá lần nữa để kiểm tra lại.",
       failed: "Không xoá được workspace. Kiểm tra app còn chạy rồi thử lại.",
     },
   },

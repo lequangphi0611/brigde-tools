@@ -2,9 +2,9 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { CatchupCallError, type SettingsDto, type WorkspaceDto } from "./api.ts";
-import { RemoveWorkspaceConfirm } from "./RemoveWorkspaceConfirm.tsx";
+import { blockRepeatEnter, RemoveWorkspaceConfirm } from "./RemoveWorkspaceConfirm.tsx";
 import { copy } from "./source-settings-copy.ts";
-import { hostHint, hostPlaceholder, isOrgHost, visibleWorkspaceError, workspaceErrorView, workspaceStateLabel, workspaceStateOf, type WorkspaceFailure } from "./source-settings-logic.ts";
+import { hostHint, hostPlaceholder, isOrgHost, removalImpact, removedNote, visibleWorkspaceError, workspaceErrorView, workspaceStateLabel, workspaceStateOf, type RemovalImpact, type WorkspaceFailure } from "./source-settings-logic.ts";
 import { useFocusRequest } from "../../shared/use-focus-request.ts";
 import { useAddWorkspace, useReadSettings } from "./use-source-settings.ts";
 import styles from "./SourceSettings.module.css";
@@ -14,7 +14,10 @@ interface WorkspaceBlockProps {
 }
 
 /** Câu báo về lần thao tác gần nhất trên danh sách. */
-type Note = { readonly kind: "added" | "removed" | "gone"; readonly name: string } | null;
+type Note =
+  | { readonly kind: "added" | "gone"; readonly name: string }
+  | { readonly kind: "removed"; readonly name: string; readonly impact: RemovalImpact }
+  | null;
 
 /** Khối "Workspace được phép": danh sách, form thêm (khi đã có domain) và hộp xác nhận xoá. */
 export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
@@ -24,7 +27,8 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
   const [failure, setFailure] = useState<WorkspaceFailure | null>(null);
   const readSettings = useReadSettings();
   const [note, setNote] = useState<Note>(null);
-  const [removing, setRemoving] = useState<WorkspaceDto | null>(null);
+  /** `round` > 0: hộp được hỏi lại sau 409; dùng làm `key` để hộp gắn lại và focus về "Huỷ". */
+  const [removing, setRemoving] = useState<{ readonly workspace: WorkspaceDto; readonly round: number } | null>(null);
   const sending = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -99,7 +103,7 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
       </div>
       <p className={`${styles.muted} t-meta`}>{w.description}</p>
       <div role="status">
-        {note?.kind === "removed" ? <p className={`${styles.ok} t-meta`} data-testid="catchup-workspace-removed-note">{w.removed(note.name)}</p> : null}
+        {note?.kind === "removed" ? <p className={`${styles.ok} t-meta`} data-testid="catchup-workspace-removed-note">{removedNote(note.name, note.impact)}</p> : null}
         {note?.kind === "gone" ? <p className={`${styles.warn} t-meta`} data-testid="catchup-workspace-gone">{w.gone(note.name)}</p> : null}
       </div>
       {state === "needs_domain" ? (
@@ -124,8 +128,9 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
                 onClick={(e) => {
                   removeRef.current = e.currentTarget;
                   setNote(null);
-                  setRemoving(ws);
+                  setRemoving({ workspace: ws, round: 0 });
                 }}
+                onKeyDown={blockRepeatEnter}
               >
                 {w.remove}
               </Button>
@@ -179,14 +184,18 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
       </div>
       {removing !== null ? (
         <RemoveWorkspaceConfirm
-          workspace={removing}
+          key={removing.round}
+          workspace={removing.workspace}
+          changed={removing.round > 0}
+          onAskAgain={(workspace) => setRemoving({ workspace, round: removing.round + 1 })}
           onCancel={() => {
             setRemoving(null);
             requestFocus(removeRef);
           }}
           onDone={(outcome) => {
             setFailure(null);
-            setNote({ kind: outcome === "removed" ? "removed" : "gone", name: removing.name });
+            const { name } = removing.workspace;
+            setNote(outcome === "removed" ? { kind: "removed", name, impact: removalImpact(removing.workspace) } : { kind: "gone", name });
             setRemoving(null);
             requestFocus(headingRef);
           }}

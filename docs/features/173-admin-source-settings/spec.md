@@ -146,8 +146,8 @@ Scenario: AC-16 Xoá workspace
 Scenario: AC-17 Không xoá được workspace
   Given workspace còn người kết nối Slack hoặc còn memo đang chạy
   When xác nhận xoá
-  Then câu lỗi nói workspace đang được dùng nên chưa xoá, dòng đó còn nguyên
-  And trang không bao giờ gửi confirmed: true (178f làm phần này)
+  Then câu lỗi nói workspace đang được dùng nên chưa xoá, dòng đó còn nguyên (178f thay: hộp hậu quả, xác nhận thì xoá; spec 178)
+  And trang không bao giờ gửi confirmed: true (178f làm phần này) (178f thay: chỉ gửi confirmed: true từ hộp hậu quả)
   Given workspace đã bị xoá ở tab khác
   When xác nhận xoá
   Then trang nói workspace không còn, và danh sách bỏ dòng đó

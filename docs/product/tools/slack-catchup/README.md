@@ -29,7 +29,7 @@ Người vừa nghỉ về chọn 4–5 channel Slack và khoảng ngày nghỉ,
 | `/slack-catchup/connections` (mục sidebar "Kết nối Slack") | người được dùng tool (hiện chỉ admin) | Kết nối của riêng người xem: hướng dẫn tạo app Slack từ manifest và thu hồi token; mỗi workspace một thẻ (dán, kiểm tra lại, thay, xoá token). Copy và testid: mục "UI (174f)" của spec 174 |
 | `/slack-catchup/admin` (mục sidebar "Cài đặt Slack") | chỉ admin | Ba thẻ theo thứ tự: Domain Slack, Workspace được phép (thêm, xoá có xác nhận), Địa chỉ AI nhận nội dung Slack (xác nhận gateway). Copy và testid: mục "UI (173f)" của spec 173 |
 
-Member không thấy tool; mở thẳng URL gặp trang chưa được cấp quyền của shell. Xoá workspace đang được dùng trên trang này chỉ báo lỗi (web không gửi `confirmed: true`; hộp gỡ trọn luồng là 178f). Trang không có chủ đề đẩy: tab khác thấy thay đổi khi quay lại cửa sổ hoặc tải lại.
+Member không thấy tool; mở thẳng URL gặp trang chưa được cấp quyền của shell. Xoá workspace còn người kết nối hoặc còn memo đang chạy thì hộp xác nhận nói trước hậu quả (mục "Gỡ workspace (178)"). Trang không có chủ đề đẩy: tab khác thấy thay đổi khi quay lại cửa sổ hoặc tải lại.
 
 ## Thư mục code
 
@@ -96,6 +96,7 @@ Mỗi người dán một user token cho mỗi workspace admin đã khai, qua `/
 - **Mất:** workspace trong danh sách, token của **mọi người** ở đó, và memo đang chạy có channel ở đó (dừng cả memo, giữ số token đã dùng).
 - **Còn:** memo đã xong, chỉ chủ đọc được, channel có nhãn "workspace đã gỡ"; token ở workspace khác.
 - Còn người kết nối hoặc còn memo chạy thì phải gửi `{ "confirmed": true }`, không thì `workspace_in_use`.
+- Trên trang cấu hình: không có gì sẽ mất thì hộp xác nhận ngắn; có thì hộp liệt kê hậu quả và chỉ khi đó mới gửi `confirmed: true`. Server trả 409 thì tải lại rồi hỏi lại, không tự gửi lại.
 - **Token trên Slack vẫn sống.** App không báo cho người bị xoá token: admin nhắn họ tự thu hồi trên Slack.
 - Thêm lại đúng host đó là workspace mới: mọi người dán token lại.
 

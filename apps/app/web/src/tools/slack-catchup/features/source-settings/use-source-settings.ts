@@ -29,6 +29,15 @@ export function useReadSettings(): () => SettingsDto | undefined {
   return () => client.getQueryData<SettingsDto>(sourceSettingsQueryKey);
 }
 
+/** Như trên, nhưng `undefined` khi lần tải lại sau lần ghi không thành công (cache còn là số liệu cũ). */
+export function useReadFreshSettings(): () => SettingsDto | undefined {
+  const client = useQueryClient();
+  return () => {
+    const state = client.getQueryState<SettingsDto>(sourceSettingsQueryKey);
+    return state?.status === "success" && !state.isInvalidated ? state.data : undefined;
+  };
+}
+
 /**
  * Response của lần ghi thành công đặt thẳng vào cache (GET sau đó lỗi thì màn vẫn đúng). Mọi lần ghi xong, kể cả lỗi, tải lại rồi mới gọi callback
  * của nơi dùng. Lúc callback chạy cache đã mới nhưng component có thể chưa vẽ lại: cần trạng thái mới thì đọc bằng `useReadSettings`.
@@ -50,5 +59,5 @@ const whole = (view: SettingsDto): SettingsDto => view;
 export const useSaveDomain = () => useSettingsWrite<SettingsDto, string>(putDomain, whole);
 export const useAddWorkspace = () =>
   useSettingsWrite<SettingsDto, { readonly name: string; readonly host: string }>(({ name, host }) => postWorkspace(name, host), whole);
-export const useRemoveWorkspace = () => useSettingsWrite<RemoveResult, number>(deleteWorkspace, (r) => r.view);
+export const useRemoveWorkspace = () => useSettingsWrite<RemoveResult, Parameters<typeof deleteWorkspace>[0]>(deleteWorkspace, (r) => r.view);
 export const useConfirmGateway = () => useSettingsWrite<SettingsDto, string>(putGatewayConfirmation, whole);

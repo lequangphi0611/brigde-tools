@@ -6,6 +6,10 @@ export interface WorkspaceDto {
   readonly id: number;
   readonly name: string;
   readonly host: string;
+  /** Số người đang có token lưu ở workspace này (178). */
+  readonly connections: number;
+  /** Có memo đang chạy đọc channel ở đây (178). */
+  readonly memoRunning: boolean;
 }
 
 export type GatewayStatus = "no_gateway" | "not_confirmed" | "changed" | "confirmed";
@@ -74,10 +78,10 @@ export interface RemoveResult {
   readonly view: SettingsDto | null;
 }
 
-/** Không bao giờ gửi `confirmed: true`: gỡ workspace đang được dùng là việc của 178f. Không ném. */
-export async function deleteWorkspace(id: number): Promise<RemoveResult> {
+/** `confirmed` chỉ `true` khi người dùng đang xem hộp đã nói có người kết nối hoặc có memo chạy (178). Không ném. */
+export async function deleteWorkspace({ id, confirmed }: { readonly id: number; readonly confirmed: boolean }): Promise<RemoveResult> {
   try {
-    const res = await request("DELETE", `/workspaces/${encodeURIComponent(String(id))}`, {});
+    const res = await request("DELETE", `/workspaces/${encodeURIComponent(String(id))}`, confirmed ? { confirmed: true } : {});
     const json: unknown = await res.json().catch(() => null);
     const outcome = removeOutcomeOf(res.status, json);
     return { outcome, view: outcome === "removed" ? parseSettings(json) : null };

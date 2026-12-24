@@ -15,7 +15,9 @@ export function parseSettings(json: unknown): SettingsDto | null {
   for (const raw of o.workspaces) {
     const w = objectOf(raw);
     if (w === null || typeof w.id !== "number" || typeof w.name !== "string" || typeof w.host !== "string") return null;
-    workspaces.push({ id: w.id, name: w.name, host: w.host });
+    const { connections, memoRunning } = w;
+    if (typeof connections !== "number" || !Number.isInteger(connections) || connections < 0 || typeof memoRunning !== "boolean") return null;
+    workspaces.push({ id: w.id, name: w.name, host: w.host, connections, memoRunning });
   }
   if (typeof g.status !== "string" || !STATUSES.includes(g.status)) return null;
   const status = g.status as GatewayStatus;
@@ -136,6 +138,34 @@ export function removeOutcomeOf(status: number, json: unknown): RemoveOutcome {
   if (status === 409 && code === "workspace_in_use") return "workspace_in_use";
   if (status === 404 && code === "workspace_not_found") return "workspace_not_found";
   return "failed";
+}
+
+/** Gỡ workspace này thì có gì mất (178): quyết định hộp đơn giản hay hộp hậu quả, và câu báo xong. */
+export type RemovalImpact = { readonly kind: "none" } | { readonly kind: "loss"; readonly people: number; readonly memoRunning: boolean };
+
+export function removalImpact({ connections, memoRunning }: WorkspaceDto): RemovalImpact {
+  return connections > 0 || memoRunning ? { kind: "loss", people: connections, memoRunning } : { kind: "none" };
+}
+
+export type AfterRemove =
+  | { readonly kind: "gone" }
+  | { readonly kind: "ask_again"; readonly workspace: WorkspaceDto }
+  | { readonly kind: "error"; readonly error: "workspace_in_use" | "failed" };
+
+/** Bước kế khi lần xoá không thành. `fresh`: cấu hình tải lại sau lần gửi, `undefined` khi không tải lại được. */
+export function afterRemove(outcome: Exclude<RemoveOutcome, "removed">, fresh: SettingsDto | undefined, id: number): AfterRemove {
+  if (outcome === "workspace_not_found") return { kind: "gone" };
+  const workspace = fresh?.workspaces.find((ws) => ws.id === id);
+  if (fresh !== undefined && workspace === undefined) return { kind: "gone" };
+  if (outcome === "workspace_in_use" && workspace !== undefined && removalImpact(workspace).kind === "loss") return { kind: "ask_again", workspace };
+  return { kind: "error", error: outcome };
+}
+
+export function removedNote(name: string, impact: RemovalImpact): string {
+  const w = copy.workspace;
+  if (impact.kind === "none") return w.removed(name);
+  const base = impact.people > 0 ? w.removedWithTokens(name) : w.removed(name);
+  return impact.memoRunning ? `${base} ${w.memoStopped}` : base;
 }
 
 // ---- Địa chỉ AI ----
