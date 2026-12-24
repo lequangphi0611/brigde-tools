@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   domainBlockView,
   domainErrorView,
+  confirmButtonShown,
   gatewayErrorView,
   gatewayView,
   hostHint,
@@ -9,6 +10,7 @@ import {
   parseSettings,
   removeOutcomeOf,
   visibleDomainError,
+  visibleWorkspaceError,
   workspaceErrorView,
   workspaceStateLabel,
   workspaceStateOf,
@@ -107,6 +109,19 @@ describe("phần workspace (AC-14, AC-15)", () => {
   });
 });
 
+describe("lỗi thêm workspace theo domain lúc gửi", () => {
+  it.each(["host_outside_domain", "domain_not_set"])("%s ẩn khi domain đã khác", (code) => {
+    const domain = code === "domain_not_set" ? null : PLAIN;
+    expect(visibleWorkspaceError({ code, domain }, domain)).toMatchObject({ code });
+    expect(visibleWorkspaceError({ code, domain }, ORG)).toBeNull();
+  });
+  it("câu dựng theo domain lúc lỗi; lỗi khác không phụ thuộc domain", () => {
+    expect(visibleWorkspaceError({ code: "host_outside_domain", domain: PLAIN }, PLAIN)?.message).toContain(PLAIN);
+    expect(visibleWorkspaceError({ code: "workspace_exists", domain: PLAIN }, ORG)).toMatchObject({ field: "host" });
+    expect(visibleWorkspaceError(null, PLAIN)).toBeNull();
+  });
+});
+
 describe("kết quả xoá (AC-16, AC-17)", () => {
   it("200 / 409 workspace_in_use / 404 workspace_not_found / còn lại", () => {
     expect(removeOutcomeOf(200, {})).toBe("removed");
@@ -147,5 +162,23 @@ describe("lỗi xác nhận (AC-19)", () => {
     expect(gatewayErrorView({ code: "no_gateway", sent: "a" }, gw("no_gateway", null))).toEqual({ code: "no_gateway", message: "Chưa xác nhận: địa chỉ AI vừa không còn dùng được." });
     expect(gatewayErrorView({ code: "ma_la", sent: "a" }, gw("not_confirmed", "a"))).toEqual({ code: "failed", message: "Không xác nhận được. Kiểm tra app còn chạy rồi thử lại." });
     expect(gatewayErrorView(null, gw("not_confirmed", "a"))).toBeNull();
+  });
+  it("gateway_changed mà trạng thái mới là no_gateway → lỗi no_gateway", () => {
+    expect(gatewayErrorView({ code: "gateway_changed", sent: "a" }, gw("no_gateway", null))).toEqual({
+      code: "no_gateway",
+      message: "Chưa xác nhận: địa chỉ AI vừa không còn dùng được.",
+    });
+  });
+  it("confirmed ẩn mọi lỗi", () => {
+    for (const code of ["gateway_changed", "no_gateway", "network"]) {
+      expect(gatewayErrorView({ code, sent: "a" }, gw("confirmed", "c"))).toBeNull();
+    }
+  });
+  it("gateway_changed: prop còn cũ thì dùng dấu vân mới đọc từ cache", () => {
+    const e = { code: "gateway_changed", sent: "aaaaaaaa", fresh: "cccccccc" };
+    expect(gatewayErrorView(e, gw("not_confirmed", "aaaaaaaa"))?.message).toContain("Dấu vân mới là cccccccc.");
+  });
+  it("nút xác nhận còn hay mất theo trạng thái", () => {
+    expect((["no_gateway", "not_confirmed", "changed", "confirmed"] as const).map(confirmButtonShown)).toEqual([false, true, true, false]);
   });
 });

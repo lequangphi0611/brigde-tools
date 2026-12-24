@@ -6,9 +6,9 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { CatchupCallError, type GatewayDto } from "./api.ts";
 import { copy } from "./source-settings-copy.ts";
-import { gatewayErrorView, gatewayView, type GatewayFailure } from "./source-settings-logic.ts";
+import { confirmButtonShown, gatewayErrorView, gatewayView, type GatewayFailure } from "./source-settings-logic.ts";
 import { useFocusRequest } from "./use-focus-request.ts";
-import { useConfirmGateway } from "./use-source-settings.ts";
+import { useConfirmGateway, useReadSettings } from "./use-source-settings.ts";
 import styles from "./SourceSettings.module.css";
 
 interface GatewayBlockProps {
@@ -18,6 +18,7 @@ interface GatewayBlockProps {
 /** Khối "Địa chỉ AI nhận nội dung Slack". Nút xác nhận gửi đúng dấu vân đang hiện (173 D-5), không đọc lại trước khi gửi. */
 export function GatewayBlock({ gateway }: GatewayBlockProps) {
   const confirm = useConfirmGateway();
+  const readSettings = useReadSettings();
   const [failure, setFailure] = useState<GatewayFailure | null>(null);
   const [confirmedNow, setConfirmedNow] = useState(false);
   const sending = useRef(false);
@@ -41,9 +42,10 @@ export function GatewayBlock({ gateway }: GatewayBlockProps) {
       },
       onError: (err) => {
         const code = err instanceof CatchupCallError ? err.code : "network";
-        setFailure({ code, sent: fingerprint });
-        // Nút xác nhận biến mất khi không còn địa chỉ AI.
-        if (code === "no_gateway") requestFocus(headingRef);
+        const fresh = readSettings()?.gateway;
+        setFailure({ code, sent: fingerprint, fresh: fresh?.current?.fingerprint });
+        // Trạng thái mới không còn nút xác nhận thì focus về tiêu đề.
+        if (fresh !== undefined && !confirmButtonShown(fresh.status)) requestFocus(headingRef);
       },
       onSettled: () => {
         sending.current = false;

@@ -6,9 +6,9 @@ import {
   putDomain,
   putGatewayConfirmation,
   sourceSettingsQueryKey,
+  type RemoveResult,
   type SettingsDto,
 } from "./api.ts";
-import type { RemoveOutcome } from "./source-settings-logic.ts";
 
 /** Cấu hình đang lưu (`GET …/admin/settings`). Chưa có chủ đề đẩy: tab khác thấy thay đổi khi quay lại cửa sổ. */
 export function useSourceSettings() {
@@ -23,17 +23,32 @@ export function useSourceSettings() {
   });
 }
 
-/** Mọi lần ghi xong, kể cả lỗi, tải lại rồi mới gọi callback của nơi dùng (câu lỗi cần trạng thái mới, vd. dấu vân). */
-function useSettingsWrite<T, V>(write: (vars: V) => Promise<T>) {
+/** Đọc cấu hình đang có trong cache, cho callback của lần ghi (prop lúc đó có thể chưa vẽ lại). */
+export function useReadSettings(): () => SettingsDto | undefined {
+  const client = useQueryClient();
+  return () => client.getQueryData<SettingsDto>(sourceSettingsQueryKey);
+}
+
+/**
+ * Response của lần ghi thành công đặt thẳng vào cache (GET sau đó lỗi thì màn vẫn đúng). Mọi lần ghi xong, kể cả lỗi, tải lại rồi mới gọi callback
+ * của nơi dùng. Lúc callback chạy cache đã mới nhưng component có thể chưa vẽ lại: cần trạng thái mới thì đọc bằng `useReadSettings`.
+ */
+function useSettingsWrite<T, V>(write: (vars: V) => Promise<T>, viewOf: (result: T) => SettingsDto | null) {
   const client = useQueryClient();
   return useMutation<T, Error, V>({
     mutationFn: write,
+    onSuccess: (result) => {
+      const view = viewOf(result);
+      if (view !== null) client.setQueryData(sourceSettingsQueryKey, view);
+    },
     onSettled: () => client.invalidateQueries({ queryKey: sourceSettingsQueryKey }),
   });
 }
 
-export const useSaveDomain = () => useSettingsWrite<SettingsDto, string>(putDomain);
+const whole = (view: SettingsDto): SettingsDto => view;
+
+export const useSaveDomain = () => useSettingsWrite<SettingsDto, string>(putDomain, whole);
 export const useAddWorkspace = () =>
-  useSettingsWrite<SettingsDto, { readonly name: string; readonly host: string }>(({ name, host }) => postWorkspace(name, host));
-export const useRemoveWorkspace = () => useSettingsWrite<RemoveOutcome, number>(deleteWorkspace);
-export const useConfirmGateway = () => useSettingsWrite<SettingsDto, string>(putGatewayConfirmation);
+  useSettingsWrite<SettingsDto, { readonly name: string; readonly host: string }>(({ name, host }) => postWorkspace(name, host), whole);
+export const useRemoveWorkspace = () => useSettingsWrite<RemoveResult, number>(deleteWorkspace, (r) => r.view);
+export const useConfirmGateway = () => useSettingsWrite<SettingsDto, string>(putGatewayConfirmation, whole);

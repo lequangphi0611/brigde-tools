@@ -110,6 +110,19 @@ export function workspaceErrorView(code: string, domain: string | null): Workspa
   }
 }
 
+/** Lỗi của lần thêm gần nhất: mã và domain lúc đó (đọc từ cache sau khi tải lại). */
+export interface WorkspaceFailure {
+  readonly code: string;
+  readonly domain: string | null;
+}
+
+/** `host_outside_domain`, `domain_not_set` chỉ đúng với domain lúc lỗi: domain đã khác thì ẩn. */
+export function visibleWorkspaceError(failure: WorkspaceFailure | null, domain: string | null): WorkspaceError | null {
+  if (failure === null) return null;
+  const tiedToDomain = failure.code === "host_outside_domain" || failure.code === "domain_not_set";
+  return tiedToDomain && failure.domain !== domain ? null : workspaceErrorView(failure.code, failure.domain);
+}
+
 // ---- Xoá workspace ----
 
 export type RemoveOutcome = "removed" | "workspace_in_use" | "workspace_not_found" | "failed";
@@ -149,20 +162,25 @@ export function gatewayView(status: GatewayStatus): GatewayView {
   }
 }
 
-/** Lỗi của lần xác nhận gần nhất: mã và dấu vân đã gửi. Câu chữ suy ra từ trạng thái hiện tại lúc vẽ. */
+export const confirmButtonShown = (status: GatewayStatus): boolean => gatewayView(status).confirm;
+
+/** Lỗi của lần xác nhận gần nhất: mã, dấu vân đã gửi và dấu vân trong cache sau khi tải lại. Câu chữ suy ra từ trạng thái hiện tại lúc vẽ. */
 export interface GatewayFailure {
   readonly code: string;
   readonly sent: string;
+  readonly fresh?: string | undefined;
 }
 
 export function gatewayErrorView(failure: GatewayFailure | null, gateway: GatewayDto): { readonly code: string; readonly message: string } | null {
-  if (failure === null) return null;
+  if (failure === null || gateway.status === "confirmed") return null;
   const e = copy.gateway.errors;
-  if (failure.code === "gateway_changed") {
-    if (gateway.status === "confirmed") return null;
-    const fresh = gateway.current?.fingerprint;
-    return { code: failure.code, message: fresh !== undefined && fresh !== failure.sent ? e.changed(fresh) : e.changedStale };
+  const code = failure.code === "gateway_changed" && gateway.status === "no_gateway" ? "no_gateway" : failure.code;
+  if (code === "gateway_changed") {
+    // Prop có thể chậm cache một nhịp vẽ: còn dấu vân đã gửi thì lấy dấu vân đọc từ cache.
+    const shown = gateway.current?.fingerprint;
+    const fresh = shown !== undefined && shown !== failure.sent ? shown : failure.fresh;
+    return { code, message: fresh !== undefined && fresh !== failure.sent ? e.changed(fresh) : e.changedStale };
   }
-  if (failure.code === "no_gateway") return { code: failure.code, message: e.no_gateway };
+  if (code === "no_gateway") return { code, message: e.no_gateway };
   return { code: "failed", message: e.failed };
 }

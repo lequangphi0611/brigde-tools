@@ -428,7 +428,8 @@ Canvas (riêng tư): https://claude.ai/artifact/M5NE7o87AUJYefNrVt6kT9. Lệch g
 - Thêm xong: hai ô trống, focus về "Tên gợi nhớ". Lưu domain xong: ô trống, focus về ô domain.
 - Hộp xoá: focus đầu ở "Huỷ"; Escape = Huỷ; huỷ thì focus về nút "Xoá" của dòng; xoá xong hoặc `workspace_not_found` thì focus về `h2` phần workspace.
 - Nút hay form biến mất (xác nhận xong, `workspaces_exist`, 409 `no_gateway`): focus về `h2` của phần đó.
-- Câu lỗi giữ tới lần gửi kế tiếp cùng phần, trừ: `workspaces_exist` ẩn khi danh sách trống; `gateway_changed` ẩn khi trạng thái thành `confirmed`.
+- Câu lỗi giữ tới lần gửi kế tiếp cùng phần, trừ: `workspaces_exist` ẩn khi danh sách trống; mọi lỗi gateway (kể cả `gateway_changed`) ẩn khi trạng thái thành `confirmed`.
+- Ngoại lệ: `host_outside_domain`, `domain_not_set` (cả viền đỏ, `aria-invalid`) ẩn khi domain đã khác domain lúc lỗi.
 - Câu lỗi đặt sau khi tải lại xong, để `gateway_changed` lấy đúng dấu vân mới.
 
 ### Lệch, làm rõ, thêm ngoài AC

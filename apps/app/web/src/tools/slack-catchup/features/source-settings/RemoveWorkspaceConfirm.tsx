@@ -27,7 +27,7 @@ export function RemoveWorkspaceConfirm({ workspace, onCancel, onDone }: RemoveWo
     sending.current = true;
     setError(null);
     remove.mutate(workspace.id, {
-      onSuccess: (outcome) => {
+      onSuccess: ({ outcome }) => {
         if (outcome === "removed" || outcome === "workspace_not_found") onDone(outcome);
         else setError(outcome);
       },
@@ -37,13 +37,19 @@ export function RemoveWorkspaceConfirm({ workspace, onCancel, onDone }: RemoveWo
     });
   };
 
+  // Đang gửi thì không huỷ được (nút lẫn Escape): kết quả xoá còn phải báo.
+  const cancel = (): void => {
+    if (!sending.current) onCancel();
+  };
+
   return (
     <Dialog
       testId="catchup-workspace-remove-dialog"
       labelledBy={headingId}
       describedBy={bodyId}
       initialFocus={['[data-testid="catchup-workspace-remove-cancel"]']}
-      onDismiss={onCancel}
+      dismissible={!remove.isPending}
+      onDismiss={cancel}
     >
       <h2 id={headingId} className={`${styles.heading} t-title-section`}>{d.title(workspace.name)}</h2>
       <p id={bodyId} className={`${styles.wrap} t-body`}>{d.body(workspace.host)}</p>
@@ -60,7 +66,7 @@ export function RemoveWorkspaceConfirm({ workspace, onCancel, onDone }: RemoveWo
         >
           {remove.isPending ? d.removing : d.confirm}
         </Button>
-        <Button variant="secondary" onClick={onCancel} data-testid="catchup-workspace-remove-cancel">{d.cancel}</Button>
+        <Button variant="secondary" disabled={remove.isPending} onClick={cancel} data-testid="catchup-workspace-remove-cancel">{d.cancel}</Button>
       </div>
     </Dialog>
   );

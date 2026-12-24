@@ -68,12 +68,20 @@ export const putDomain = (domain: string): Promise<SettingsDto> => send("PUT", "
 export const postWorkspace = (name: string, host: string): Promise<SettingsDto> => send("POST", "/workspaces", { name, host });
 export const putGatewayConfirmation = (fingerprint: string): Promise<SettingsDto> => send("PUT", "/gateway-confirmation", { fingerprint });
 
+export interface RemoveResult {
+  readonly outcome: RemoveOutcome;
+  /** Cấu hình sau khi xoá; `null` khi không xoá được hoặc thân hỏng. */
+  readonly view: SettingsDto | null;
+}
+
 /** Không bao giờ gửi `confirmed: true`: gỡ workspace đang được dùng là việc của 178f. Không ném. */
-export async function deleteWorkspace(id: number): Promise<RemoveOutcome> {
+export async function deleteWorkspace(id: number): Promise<RemoveResult> {
   try {
     const res = await request("DELETE", `/workspaces/${encodeURIComponent(String(id))}`, {});
-    return removeOutcomeOf(res.status, await res.json().catch(() => null));
+    const json: unknown = await res.json().catch(() => null);
+    const outcome = removeOutcomeOf(res.status, json);
+    return { outcome, view: outcome === "removed" ? parseSettings(json) : null };
   } catch {
-    return "failed";
+    return { outcome: "failed", view: null };
   }
 }

@@ -4,9 +4,9 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { CatchupCallError, type SettingsDto, type WorkspaceDto } from "./api.ts";
 import { RemoveWorkspaceConfirm } from "./RemoveWorkspaceConfirm.tsx";
 import { copy } from "./source-settings-copy.ts";
-import { hostHint, hostPlaceholder, workspaceErrorView, workspaceStateLabel, workspaceStateOf, type WorkspaceError } from "./source-settings-logic.ts";
+import { hostHint, hostPlaceholder, visibleWorkspaceError, workspaceErrorView, workspaceStateLabel, workspaceStateOf, type WorkspaceFailure } from "./source-settings-logic.ts";
 import { useFocusRequest } from "./use-focus-request.ts";
-import { useAddWorkspace } from "./use-source-settings.ts";
+import { useAddWorkspace, useReadSettings } from "./use-source-settings.ts";
 import styles from "./SourceSettings.module.css";
 
 interface WorkspaceBlockProps {
@@ -21,7 +21,8 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
   const add = useAddWorkspace();
   const [name, setName] = useState("");
   const [host, setHost] = useState("");
-  const [error, setError] = useState<WorkspaceError | null>(null);
+  const [failure, setFailure] = useState<WorkspaceFailure | null>(null);
+  const readSettings = useReadSettings();
   const [note, setNote] = useState<Note>(null);
   const [removing, setRemoving] = useState<WorkspaceDto | null>(null);
   const sending = useRef(false);
@@ -39,12 +40,13 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
   const errorId = useId();
   const w = copy.workspace;
   const state = workspaceStateOf(view);
+  const error = visibleWorkspaceError(failure, view.domain);
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (sending.current) return;
     sending.current = true;
-    setError(null);
+    setFailure(null);
     setNote(null);
     add.mutate(
       { name, host },
@@ -57,8 +59,10 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
           requestFocus(nameRef);
         },
         onError: (err) => {
-          const next = workspaceErrorView(err instanceof CatchupCallError ? err.code : "network", view.domain);
-          setError(next);
+          const code = err instanceof CatchupCallError ? err.code : "network";
+          const domain = readSettings()?.domain ?? null;
+          setFailure({ code, domain });
+          const next = workspaceErrorView(code, domain);
           if (next.field === "name") requestFocus(nameRef);
           else if (next.field === "host") requestFocus(hostRef);
         },
@@ -177,7 +181,7 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
             requestFocus(removeRef);
           }}
           onDone={(outcome) => {
-            setError(null);
+            setFailure(null);
             if (outcome === "workspace_not_found") setNote({ kind: "gone", name: removing.name });
             setRemoving(null);
             requestFocus(headingRef);
