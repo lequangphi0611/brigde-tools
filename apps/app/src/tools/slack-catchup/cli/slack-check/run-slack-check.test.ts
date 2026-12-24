@@ -187,6 +187,18 @@ describe("slack-check kiểm bảo mật (170 AC-3, AC-5, AC-8)", () => {
     expect(lines(short.out)[1]).toBe("slack-check STOP workspace_mismatch hostKind=enterprise");
   });
 
+  it("token cài cho cả tổ chức: STOP trước khi so workspace, không đọc channel (như 174 AC-3)", async () => {
+    const ws = workspace();
+    const r = await run(MEASURE, { ws: { ...ws, auth: { ...ws.auth, isEnterpriseInstall: true } } });
+    expect([r.code, lines(r.out)]).toEqual([3, ["slack-check SCOPES status=ok", "slack-check STOP org_wide_token"]]);
+    expect(r.fake.calls.map((c) => c.method)).toEqual(["auth.test"]);
+  });
+
+  it("đếm riêng channel mà Slack không nói rõ có chung với tổ chức khác không (176 AC-3)", async () => {
+    const r = await run(MEASURE, { ws: workspace({ channels: [channel("CMARKERAAA1", { isExtShared: true }), channel("GMARKERBBB2", { isExtShared: null })] }) });
+    expect(lines(r.out)[2]).toContain(" extShared=1 extUnknown=1 ");
+  });
+
   it("--show-host: lệch workspace thì in host Slack trả về cho người chạy xem; không cờ hay khớp thì không in (2026-12-24)", async () => {
     const ws = workspace({ auth: { url: `https://${DOMAIN}-ws.slack.com/`, teamId: "TMARKERTEAM", userId: "UMARKERME", enterpriseId: null, isEnterpriseInstall: false } });
     const shown = await run([...MEASURE, "--show-host"], { ws });
@@ -220,7 +232,7 @@ describe("slack-check đo (170 AC-10, AC-11, AC-11b)", () => {
     const ls = lines(r.out);
     expect(ls[0]).toBe("slack-check SCOPES status=ok");
     expect(ls[1]).toBe("slack-check WORKSPACE status=match enterprise=yes enterpriseInstall=no");
-    expect(ls[2]).toBe("slack-check CHANNELS selected=2 private=1 orgShared=1 extShared=0 available=3 listCalls=2");
+    expect(ls[2]).toBe("slack-check CHANNELS selected=2 private=1 orgShared=1 extShared=0 extUnknown=0 available=3 listCalls=2");
     expect(ls[3]).toMatch(
       /^slack-check CHANNEL ch1 status=ok messages=2 threads=1 replies=3 oldThreads=1 lookbackNeededDays=5 latestReplyMissing=0 threadsSkipped=0 historyCalls=2 repliesCalls=2 maxPerCall=3 limitRequested=1000 lookbackDays=30 ms=\d+$/,
     );

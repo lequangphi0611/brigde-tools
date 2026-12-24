@@ -80,6 +80,11 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
     return 3;
   }
   o.stdout.write(line("SCOPES", scopes.kind === "ok" ? "status=ok" : `status=missing scopes=${scopes.missing.join(",")}`));
+  // Như lúc lưu token trong app (`checkSlackAuth`): token loại này đọc được cả workspace ngoài danh sách.
+  if (auth.value.isEnterpriseInstall) {
+    o.stdout.write(line("STOP org_wide_token"));
+    return 3;
+  }
 
   const ws = slackWorkspaceMatch(auth.value.url, domain);
   if (ws.kind === "unreadable") {
@@ -110,7 +115,8 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
       `selected=${sel.length}`,
       `private=${sel.filter((c) => c.isPrivate).length}`,
       `orgShared=${sel.filter((c) => c.isOrgShared).length}`,
-      `extShared=${sel.filter((c) => c.isExtShared).length}`,
+      `extShared=${sel.filter((c) => c.isExtShared === true).length}`,
+      `extUnknown=${sel.filter((c) => c.isExtShared === null).length}`,
       `available=${listed.value.channels.length}`,
       `listCalls=${listed.value.calls}`,
     ),

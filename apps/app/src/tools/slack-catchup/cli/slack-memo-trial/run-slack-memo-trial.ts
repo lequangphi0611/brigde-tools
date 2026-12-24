@@ -190,6 +190,11 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
     return 3;
   }
   o.stdout.write(line("SCOPES", scopes.kind === "ok" ? "status=ok" : `status=missing scopes=${scopes.missing.join(",")}`));
+  // Như lúc lưu token trong app (`checkSlackAuth`): token loại này đọc được cả workspace ngoài danh sách.
+  if (auth.value.isEnterpriseInstall) {
+    o.stdout.write(line("STOP org_wide_token"));
+    return 3;
+  }
   const ws = slackWorkspaceMatch(auth.value.url, domain);
   if (ws.kind === "unreadable") {
     o.stdout.write(line("STOP workspace_unreadable"));
@@ -218,10 +223,10 @@ async function runWithRuntime(o: RunSlackMemoTrialOptions, args: RunArgs, runtim
     return 3;
   }
   const sel = selection.channels;
-  // Tin của channel chung với tổ chức khác không được gửi tới gateway (user chốt 2026-12-24, tạm thời).
-  const external = sel.findIndex((c) => c.isExtShared);
-  if (external !== -1) {
-    o.stdout.write(line("STOP channel_external", `index=${external + 1}`));
+  // Tin của channel chung với tổ chức khác không được gửi tới gateway (user chốt 2026-12-24, tạm thời). Slack không nói rõ thì cũng dừng.
+  const blocked = sel.findIndex((c) => c.isExtShared !== false);
+  if (blocked !== -1) {
+    o.stdout.write(line(sel[blocked]?.isExtShared === null ? "STOP channel_sharing_unknown" : "STOP channel_external", `index=${blocked + 1}`));
     return 3;
   }
   o.stdout.write(line("CHANNELS", `selected=${sel.length}`, `private=${sel.filter((c) => c.isPrivate).length}`));

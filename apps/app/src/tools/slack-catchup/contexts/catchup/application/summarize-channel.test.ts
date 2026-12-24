@@ -76,7 +76,9 @@ describe("tóm từng channel (171 AC-5, AC-6, AC-7)", () => {
       aiCalls: 1,
       retries: 0,
       threadsUnjudged: [],
+      threadsWithoutPoints: ["m4"],
       messagesUnsummarized: 0,
+      messagesUncited: 3,
       invalidCodes: 0,
       droppedPoints: 0,
       unknownThreads: 0,
@@ -123,6 +125,28 @@ describe("tóm từng channel (171 AC-5, AC-6, AC-7)", () => {
     expect(s.status).toBe("partial");
     expect(s.points.map((p) => [p.code, p.text])).toEqual([["p1", "một"], ["p2", "ba"]]);
     expect([s.coverage.chunks, s.coverage.chunksFailed, s.coverage.chunksNotRun, s.coverage.messagesUnsummarized, s.coverage.aiCalls]).toEqual([3, 1, 0, 2, 3]);
+  });
+
+  it("177 AC-7 thread không có ý nào: AI nói không có gì, hoặc nói có ý mà không đưa ý dùng được; thread chưa phán quyết thì không tính", async () => {
+    const run = async (output: object, retry?: object) => {
+      const ai = new ScriptedCatchupAi([{ output }, ...(retry ? [{ output: retry }] : [])]);
+      return (await new SummarizeChannel(ai).run({ transcript: smallTranscript(), reader, window })).coverage;
+    };
+    const verdicts = (a: string, b: string) => [{ threadCode: "m2", verdict: a }, { threadCode: "m4", verdict: b }];
+    const lost = { group: "fyi", text: "x", messageCodes: ["m77"] };
+    expect(await run({ points: [lost], threads: verdicts("nothing", "has_points") })).toMatchObject({ threadsWithoutPoints: ["m2", "m4"], messagesUncited: 5, droppedPoints: 1 });
+    expect(await run({ points: [{ ...lost, messageCodes: ["m3"] }, { ...lost, messageCodes: ["m4"] }], threads: verdicts("nothing", "nothing") })).toMatchObject({ threadsWithoutPoints: [], messagesUncited: 3 });
+    expect(await run({ points: [], threads: [{ threadCode: "m2", verdict: "nothing" }] }, { points: [], threads: [] })).toMatchObject({ threadsWithoutPoints: ["m2"], threadsUnjudged: ["m4"] });
+  });
+
+  it("177 AC-7 tin không được dẫn: không tính tin của phần lỗi hay tin bối cảnh trước khoảng ngày", async () => {
+    const ai = new ScriptedCatchupAi([{ output: { points: [], threads: [] } }, { fail: "bad_output" }, { output: { points: [{ group: "fyi", text: "ba", messageCodes: ["m5"] }], threads: [] } }]);
+    const failed = await new SummarizeChannel(ai).run({ transcript: threeChunkTranscript(), reader, window, chunkChars: MIN_CHUNK_CHARS });
+    expect([failed.coverage.messagesUncited, failed.coverage.messagesUnsummarized]).toEqual([2, 2]);
+    const old = msg(start - DAY, "gốc cũ", { threadTs: ts(start - DAY), replyCount: 1 });
+    const transcript = buildChannelTranscript({ history: [old], replies: new Map([[old.ts, [msg(start + 1, "trả lời mới", { threadTs: old.ts })]]]), window });
+    const s = await new SummarizeChannel(new ScriptedCatchupAi([{ output: { points: [], threads: [{ threadCode: "m1", verdict: "nothing" }] } }])).run({ transcript, reader, window });
+    expect([s.coverage.threadsWithoutPoints, s.coverage.messagesUncited]).toEqual([["m1"], 1]);
   });
 
   it("đầu ra sai dạng ở mức gốc tính như bad_output (lỗi tạm)", async () => {

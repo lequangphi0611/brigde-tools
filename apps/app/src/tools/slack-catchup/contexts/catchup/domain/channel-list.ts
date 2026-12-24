@@ -15,13 +15,15 @@ export interface CatchupChannel {
   readonly name: string;
   /** Riêng tư ở ít nhất một workspace đã gộp (Slack cho phép mỗi bên đặt khác nhau). */
   readonly isPrivate: boolean;
-  /** Chung với tổ chức khác (Slack Connect): có tin của người ngoài công ty. */
-  readonly isExternal: boolean;
+  /** Chung với tổ chức khác (Slack Connect): có tin của người ngoài công ty. `null` = Slack không nói rõ. Chỉ `false` mới chọn được. */
+  readonly isExternal: boolean | null;
   /** Các workspace khác cũng có channel này; dòng của chúng đã được gộp vào đây. */
   readonly alsoInWorkspaceIds: readonly number[];
 }
 
-const isShared = (c: SlackChannel): boolean => c.isOrgShared || c.isExtShared;
+const isShared = (c: SlackChannel): boolean => c.isOrgShared || c.isExtShared === true;
+/** Một bên nói có là có; không bên nào nói có mà còn bên không nói rõ thì vẫn là chưa rõ. */
+const eitherExternal = (a: boolean | null, b: boolean | null): boolean | null => (a === true || b === true ? true : a === null || b === null ? null : false);
 
 /**
  * Gộp và bỏ trùng channel dùng chung: cùng mã channel **và** cả hai bên đều được Slack đánh dấu dùng chung thì là một, thuộc workspace đứng
@@ -42,7 +44,7 @@ export function mergeChannels(lists: readonly WorkspaceChannels[]): readonly Cat
         merged[at] = {
           ...first,
           isPrivate: first.isPrivate || c.isPrivate,
-          isExternal: first.isExternal || c.isExtShared,
+          isExternal: eitherExternal(first.isExternal, c.isExtShared),
           alsoInWorkspaceIds: [...first.alsoInWorkspaceIds, workspaceId],
         };
         continue;

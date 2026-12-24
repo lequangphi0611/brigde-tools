@@ -100,16 +100,11 @@ export class SqliteMemoRepository implements MemoRepository {
 
   remove(userId: number, id: number): boolean {
     const { raw } = this.db;
-    // SQLite mặc định chỉ đánh dấu trang trống, chữ của memo vẫn nằm trong file: bật ghi đè cho riêng lần xoá này.
-    raw.exec("PRAGMA secure_delete = ON");
-    try {
-      if (Number(raw.prepare("DELETE FROM catchup_memo WHERE id = ? AND user_id = ?").run(id, userId).changes) === 0) return false;
-      raw.prepare("DELETE FROM catchup_memo_channel WHERE memo_id = ?").run(id);
-      raw.prepare("DELETE FROM catchup_memo_ai_call WHERE memo_id = ?").run(id);
-      return true;
-    } finally {
-      raw.exec("PRAGMA secure_delete = OFF");
-    }
+    // Chữ của memo bị ghi đè trong file nhờ `secure_delete` mà `openDatabase` bật cho cả kết nối.
+    if (Number(raw.prepare("DELETE FROM catchup_memo WHERE id = ? AND user_id = ?").run(id, userId).changes) === 0) return false;
+    raw.prepare("DELETE FROM catchup_memo_channel WHERE memo_id = ?").run(id);
+    raw.prepare("DELETE FROM catchup_memo_ai_call WHERE memo_id = ?").run(id);
+    return true;
   }
 
   private recordOf(row: MemoRow | undefined): MemoRecord | null {

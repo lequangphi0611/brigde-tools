@@ -34,8 +34,15 @@ export interface ChannelSummaryCoverage {
   readonly retries: number;
   /** Mã tin gốc của thread không có phán quyết sau khi hỏi lại (hoặc thuộc phần lỗi, phần chưa gọi). */
   readonly threadsUnjudged: readonly string[];
+  /**
+   * Mã tin gốc của thread đã có phán quyết mà không ý nào dẫn tới: AI nói `nothing`, hoặc nói `has_points` nhưng không đưa ý dùng được. AI có
+   * thể phán sai, hoặc nghe theo một câu trong tin nhắn, nên người đọc phải thấy các thread này.
+   */
+  readonly threadsWithoutPoints: readonly string[];
   /** Số tin không nằm trong phần nào gọi AI thành công. */
   readonly messagesUnsummarized: number;
+  /** Số tin trong khoảng ngày mà AI đã đọc nhưng không ý nào dẫn tới, kể cả tin lẻ (tin lẻ không có phán quyết). */
+  readonly messagesUncited: number;
   readonly invalidCodes: number;
   readonly droppedPoints: number;
   readonly unknownThreads: number;
@@ -156,7 +163,9 @@ export class SummarizeChannel {
     await Promise.all(Array.from({ length: Math.min(input.concurrency ?? 1, chunks.length) }, lane));
 
     const threadOrder = [...new Set(chunks.flatMap((c) => c.threadCodes))];
-    const allCodes = new Set(chunks.flatMap((c) => c.messages.map((m) => m.code)));
+    const messages = new Map(chunks.flatMap((c) => c.messages.map((m) => [m.code, m] as const)));
+    const cited = new Set(pointsOf.flat().flatMap((p) => p.messageCodes));
+    const citedThreads = new Set([...cited].map((code) => messages.get(code)?.threadCode));
     const { transcript } = input;
     return {
       status: stopReason !== null ? "stopped" : chunksFailed > 0 ? "partial" : "done",
@@ -176,7 +185,9 @@ export class SummarizeChannel {
         aiCalls,
         retries,
         threadsUnjudged: threadOrder.filter((t) => !verdicts.has(t)),
-        messagesUnsummarized: [...allCodes].filter((c) => !covered.has(c)).length,
+        threadsWithoutPoints: threadOrder.filter((t) => verdicts.has(t) && !citedThreads.has(t)),
+        messagesUnsummarized: [...messages.keys()].filter((c) => !covered.has(c)).length,
+        messagesUncited: [...messages.values()].filter((m) => covered.has(m.code) && !m.beforePeriod && !cited.has(m.code)).length,
         invalidCodes,
         droppedPoints,
         unknownThreads,

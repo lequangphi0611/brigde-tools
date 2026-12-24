@@ -30,6 +30,12 @@ describe("175 AC-3 bỏ trùng channel dùng chung", () => {
     expect(findChannel(merged, { workspaceId: 1, channelId: "C8" })).toBeNull();
   });
 
+  it("176 AC-3 một bên không nói rõ có chung với tổ chức khác không: dòng gộp là chưa rõ, trừ khi bên kia nói có", () => {
+    const merged = (...flags: Array<boolean | null>) => mergeChannels(flags.map((isExtShared, i) => ({ workspaceId: i + 1, channels: [ch("C9", "chung", { isOrgShared: true, isExtShared })] })));
+    expect([merged(false, null), merged(null, false), merged(null, true, false), merged(false, false)].map((rows) => rows.map((c) => c.isExternal))).toEqual([[null], [null], [true], [false]]);
+    expect(mergeChannels([{ workspaceId: 1, channels: [ch("C8", "x", { isExtShared: null })] }])).toEqual([row(1, "C8", "x", { isExternal: null })]);
+  });
+
   it("cùng mã nhưng một bên không đánh dấu dùng chung: giữ cả hai dòng", () => {
     const merged = mergeChannels([
       { workspaceId: 1, channels: [ch("C9", "a", { isOrgShared: true })] },

@@ -205,11 +205,21 @@ describe("lệnh chấm thử slack-memo-trial (172 AC-9, AC-10, AC-11)", () => 
     expect(hidden.out).not.toContain(DOMAIN);
   });
 
-  it("176 AC-3 channel chung với tổ chức khác: STOP, exit 3, không đọc tin, không gọi AI", async () => {
+  it("176 AC-3 channel chung với tổ chức khác, hoặc Slack không nói rõ: STOP, exit 3, không đọc tin, không gọi AI", async () => {
     const [first, second] = workspace().channels;
-    const r = await run({ ws: workspace({ channels: [first!, { ...second!, isExtShared: true }] }) });
-    expect([r.code, r.lines.at(-1)]).toEqual([3, "slack-memo-trial STOP channel_external index=2"]);
-    expect(r.fake.calls.filter((c) => c.channelId !== undefined)).toEqual([]);
+    for (const [isExtShared, reason] of [[true, "channel_external"], [null, "channel_sharing_unknown"]] as const) {
+      const r = await run({ ws: workspace({ channels: [first!, { ...second!, isExtShared }] }) });
+      expect([r.code, r.lines.at(-1)]).toEqual([3, `slack-memo-trial STOP ${reason} index=2`]);
+      expect(r.fake.calls.filter((c) => c.channelId !== undefined)).toEqual([]);
+      expect(r.ai.requests).toEqual([]);
+    }
+  });
+
+  it("token cài cho cả tổ chức: STOP, exit 3, không đọc channel, không gọi AI (như 174 AC-3)", async () => {
+    const ws = workspace();
+    const r = await run({ ws: { ...ws, auth: { ...ws.auth, isEnterpriseInstall: true } } });
+    expect([r.code, r.lines.at(-1)]).toEqual([3, "slack-memo-trial STOP org_wide_token"]);
+    expect(r.fake.calls.map((c) => c.method)).toEqual(["auth.test"]);
     expect(r.ai.requests).toEqual([]);
   });
 

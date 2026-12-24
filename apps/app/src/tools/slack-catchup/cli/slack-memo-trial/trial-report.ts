@@ -44,12 +44,18 @@ export interface TrialReportInput {
   readonly model: string | null;
 }
 
-/** Một dòng, không ký tự điều khiển, không thẻ HTML (chữ do AI hay người khác viết). */
+/**
+ * Một dòng chữ thường (chữ do AI hay người khác viết): không ký tự điều khiển, không thẻ HTML, không thành ảnh, link hay mã Markdown. Khung
+ * xem Markdown có thể tự tải ảnh ngoài, nên địa chỉ trong chữ cũng bị tách ra để không trình xem nào tự nhận là link.
+ */
 export function oneLine(text: string): string {
   return text
     .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
+    .replace(/[\\`[\]]/g, "\\$&")
+    .replace(/:\/\//g, ": //")
+    .replace(/\bwww\./gi, "www .")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }

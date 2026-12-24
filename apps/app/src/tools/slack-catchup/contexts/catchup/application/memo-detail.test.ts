@@ -12,7 +12,7 @@ const summary = (points: readonly ChannelPoint[], over: Partial<ChannelSummary> 
   stopReason: null,
   points,
   verdicts: [],
-  coverage: { messages: 9, threads: 2, truncated: 1, chunks: 3, chunksFailed: 1, chunksNotRun: 0, aiCalls: 4, retries: 1, threadsUnjudged: ["m2"], messagesUnsummarized: 5, invalidCodes: 6, droppedPoints: 7, unknownThreads: 8 },
+  coverage: { messages: 9, threads: 2, truncated: 1, chunks: 3, chunksFailed: 1, chunksNotRun: 0, aiCalls: 4, retries: 1, threadsUnjudged: ["m2"], threadsWithoutPoints: ["m1"], messagesUnsummarized: 5, messagesUncited: 4, invalidCodes: 6, droppedPoints: 7, unknownThreads: 8 },
   model: "m",
   ...over,
 });
@@ -67,11 +67,11 @@ describe("177 AC-3 nội dung memo để đọc", () => {
     });
   });
 
-  it("độ phủ: phần đã đọc, phần AI bỏ sót, thread chưa phán quyết kèm link; channel không đọc được thì null", () => {
+  it("độ phủ: phần đã đọc, phần AI bỏ sót, thread chưa phán quyết và thread không có ý nào kèm link (AC-7); channel không đọc được thì null", () => {
     expect(detail({ content: content({ droppedItems: 2 }), channels: [notes([]), unread] })).toMatchObject({
       merge: { status: "done", reason: null, model: "m", discardedItems: 2 },
       coverage: [
-        { channel: "ch1", counts, summary: { status: "done", stopReason: null, chunks: 3, chunksFailed: 1, chunksNotRun: 0, truncated: 1, messagesUnsummarized: 5, discardedPoints: 7, threadsUnjudged: [REPLY] } },
+        { channel: "ch1", counts, summary: { status: "done", stopReason: null, chunks: 3, chunksFailed: 1, chunksNotRun: 0, truncated: 1, messagesUnsummarized: 5, messagesUncited: 4, discardedPoints: 7, threadsUnjudged: [REPLY], threadsWithoutPoints: [ROOT] } },
         { channel: "ch2", counts: null, summary: null },
       ],
     });

@@ -170,7 +170,7 @@ describe("177 đọc và xoá memo qua API", () => {
         points: [{ code: "ch1-p1", channel: "ch1", sources: [{ at: "2026-11-24T02:00:00.000Z", link: LINK_A, inThread: false }] }, { code: "ch1-p2" }, { code: "ch2-p1" }, { code: "ch2-p2" }],
         droppedPoints: [],
         mentions: [{ channel: "ch1", kind: "tag", covered: true, source: { link: LINK_A } }, { channel: "ch2" }],
-        coverage: [{ channel: "ch1", counts: { messages: 5 }, summary: { status: "done", threadsUnjudged: [] } }, { channel: "ch2" }],
+        coverage: [{ channel: "ch1", counts: { messages: 5 }, summary: { status: "done", messagesUncited: 3, threadsUnjudged: [], threadsWithoutPoints: [] } }, { channel: "ch2" }],
       },
     });
     expect(text).not.toMatch(/xoxp|sk-app|T0FAKE|U0FAKE|E0FAKE|duyệt giúp|Lan|Mai|example\.test/);

@@ -152,6 +152,17 @@ describe("176 AC-1, AC-7, AC-10 tạo memo trọn vẹn", () => {
     expect(notes[0]).toMatchObject({ read: "ok", counts: { messages: 3, threadsRead: 1, lookbackDays: 30 }, summary: { status: "done", points: [{ code: "p1", messageCodes: ["m1"] }] }, messages: [{ code: "m1", ts: ts(10), threadTs: null }] });
   });
 
+  it("177 AC-7 AI cho thread là không có gì: memo vẫn done, nhưng thread đó còn nguyên chỗ và link trong độ phủ", async () => {
+    // Tin m1 (tin gốc của thread) và m2 không được ý nào dẫn; chỉ tin lẻ m3 có ý.
+    answer = async (r) => (isMerge(r) ? reply(r) : { ok: true, output: { points: [{ group: "fyi", text: "ý", messageCodes: ["m3"] }], threads: [{ threadCode: "m1", verdict: "nothing" }] }, model: "m" });
+    const id = await begin();
+    await until(() => latest().status !== "running");
+    expect(latest().status).toBe("done");
+    expect(stored(id).notes[0]?.messages).toEqual([{ code: "m1", ts: ts(10), threadTs: null }, { code: "m3", ts: ts(30), threadTs: null }]);
+    const link = (n: number) => `https://w${n}.slack.com/archives/C${n}1/p${ts(10).replace(".", "")}`;
+    expect(runs.read(PHI, id)?.detail?.coverage.map((c) => c.summary)).toMatchObject([1, 2].map((n) => ({ status: "done", messagesUncited: 2, threadsUnjudged: [], threadsWithoutPoints: [{ link: link(n), inThread: false }] })));
+  });
+
   it("mỗi channel chỉ đọc bằng token của workspace của nó và chỉ channel đã chọn; AI nhận tên người viết và cách gọi", async () => {
     await begin();
     await finished();

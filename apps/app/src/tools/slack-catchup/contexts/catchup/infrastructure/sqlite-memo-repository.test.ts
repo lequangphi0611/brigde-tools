@@ -98,24 +98,42 @@ describe("177 SqliteMemoRepository đọc, liệt kê, xoá", () => {
     expect(finished()).toBe(id + 1);
   });
 
-  it("AC-6 chữ của memo đã xoá bị ghi đè trong file app.db, không chỉ đánh dấu trống", () => {
-    const dir = mkdtempSync(join(tmpdir(), "catchup-memo-"));
-    const file = join(dir, "app.db");
-    const onDisk = openDatabase(file);
-    try {
-      runMigrations(onDisk, loadMigrations());
-      repository = new SqliteMemoRepository(onDisk);
-      const id = finished({}, { ...content, items: [{ group: "fyi", text: "CHU-CUA-MEMO ".repeat(1_000), pointCodes: [] }] });
-      const flush = () => onDisk.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-      flush();
-      expect(readFileSync(file).includes("CHU-CUA-MEMO")).toBe(true);
-      expect(onDisk.transaction(() => repository.remove(PHI, id))).toBe(true);
-      flush();
-      expect(readFileSync(file).includes("CHU-CUA-MEMO")).toBe(false);
-      expect(onDisk.raw.prepare("PRAGMA secure_delete").get()).toMatchObject({ secure_delete: 0 });
-    } finally {
-      onDisk.close();
-      rmSync(dir, { recursive: true, force: true });
+  /** Nhiều memo, nhiều cỡ chữ: SQLite dời hàng giữa các trang ngay lúc ghi, nên một memo một cỡ không đủ để thấy chữ sót. */
+  it("AC-6 xoá memo thì chữ của nó không còn chỗ nào trong file app.db, memo giữ lại còn nguyên", () => {
+    let seed = 7;
+    const random = (n: number) => (seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff) % n;
+    const leftovers: string[] = [];
+    for (let round = 0; round < 25; round++) {
+      const dir = mkdtempSync(join(tmpdir(), "catchup-memo-"));
+      const file = join(dir, "app.db");
+      const onDisk = openDatabase(file);
+      try {
+        runMigrations(onDisk, loadMigrations());
+        repository = new SqliteMemoRepository(onDisk);
+        const text = (mark: string) => mark.repeat(1 + random([20, 200, 2_000][random(3)]!));
+        const saved = Array.from({ length: 2 + random(6) }, (_, i) => {
+          const mark = `MEMO-${round}-${i}~`;
+          const id = onDisk.transaction(() => repository.create(memo({ callNames: [mark] })));
+          onDisk.transaction(() => {
+            const channels = [notes("ok"), notes("ok")].map((n) => ({ ...n, messages: [{ code: text(mark), ts: "1.0", threadTs: null }] }));
+            repository.finish(id, { status: "done", reason: null, finishedAt: "t1", content: { ...content, items: [{ group: "fyi", text: text(mark), pointCodes: [] }] }, channels });
+            repository.addAiCalls(id, [call()]);
+          });
+          return { id, mark };
+        });
+        const [kept, ...removed] = saved;
+        const bytes = () => (onDisk.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)"), readFileSync(file));
+        const before = bytes();
+        expect(saved.every(({ mark }) => before.includes(mark))).toBe(true);
+        for (const { id } of removed) expect(onDisk.transaction(() => repository.remove(PHI, id))).toBe(true);
+        const after = bytes();
+        leftovers.push(...removed.flatMap(({ mark }) => (after.includes(mark) ? [mark] : [])));
+        expect([after.includes(kept!.mark), repository.resultOf(PHI, kept!.id)?.content?.status]).toEqual([true, "done"]);
+      } finally {
+        onDisk.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
     }
+    expect(leftovers).toEqual([]);
   });
 });

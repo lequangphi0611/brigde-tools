@@ -70,6 +70,18 @@ describe("openDatabase: pragma (AC-7)", () => {
     db.close();
   });
 
+  it("secure_delete bật từ lúc mở, trước lần ghi đầu tiên; mở lại vẫn bật; mở chỉ đọc không lỗi (177 AC-6)", () => {
+    const file = path.join(dir, "app.db");
+    for (let i = 0; i < 2; i++) {
+      const db = openDatabase(file);
+      expect(pragma(db, "secure_delete")).toBe(1);
+      db.close();
+    }
+    const readOnly = openDatabase(file, { readOnly: true });
+    expect(readOnly.schemaVersion()).toBe(0);
+    readOnly.close();
+  });
+
   it(":memory: vẫn foreign_keys = 1, không lỗi", () => {
     const db = openDatabase(":memory:");
     expect(pragma(db, "foreign_keys")).toBe(1);

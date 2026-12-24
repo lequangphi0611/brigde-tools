@@ -20,7 +20,7 @@ function summary(points: ChannelPoint[], status: ChannelSummary["status"] = "don
     points,
     verdicts: [],
     model: "m",
-    coverage: { messages: 0, threads: 0, truncated: 0, chunks: 1, chunksFailed: 0, chunksNotRun: 0, aiCalls: 1, retries: 0, threadsUnjudged: [], messagesUnsummarized: 0, invalidCodes: 0, droppedPoints: 0, unknownThreads: 0 },
+    coverage: { messages: 0, threads: 0, truncated: 0, chunks: 1, chunksFailed: 0, chunksNotRun: 0, aiCalls: 1, retries: 0, threadsUnjudged: [], threadsWithoutPoints: [], messagesUnsummarized: 0, messagesUncited: 0, invalidCodes: 0, droppedPoints: 0, unknownThreads: 0 },
   };
 }
 

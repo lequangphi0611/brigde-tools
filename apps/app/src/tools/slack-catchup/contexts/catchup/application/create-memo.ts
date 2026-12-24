@@ -217,13 +217,14 @@ function notesOf({ channel, status, read }: ChannelWork, summary: ChannelSummary
   };
 }
 
-/** Chỉ giữ chỗ của tin mà màn đọc cần mở: tin của ý, tin nhắc tên, thread chưa được AI phán quyết. */
+/** Chỉ giữ chỗ của tin mà màn đọc cần mở: tin của ý, tin nhắc tên, thread chưa được AI phán quyết, thread không có ý nào. */
 function citedMessages(transcript: ChannelTranscript, label: string, summary: ChannelSummary | null, memo: CatchupMemo | null) {
   return messageRefs(
     transcript,
     new Set([
       ...(summary?.points.flatMap((p) => p.messageCodes) ?? []),
       ...(summary?.coverage.threadsUnjudged ?? []),
+      ...(summary?.coverage.threadsWithoutPoints ?? []),
       ...(memo?.mentions.flatMap((m) => (m.channel === label ? [m.code] : [])) ?? []),
     ]),
   );

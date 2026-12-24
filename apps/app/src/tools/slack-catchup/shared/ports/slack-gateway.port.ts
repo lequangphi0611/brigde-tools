@@ -44,7 +44,8 @@ export interface SlackChannel {
   readonly name: string;
   readonly isPrivate: boolean;
   readonly isOrgShared: boolean;
-  readonly isExtShared: boolean;
+  /** Chung với tổ chức khác (Slack Connect); `null` = Slack không nói, không được coi là "không". */
+  readonly isExtShared: boolean | null;
 }
 
 export interface SlackMessage {

@@ -43,4 +43,9 @@ describe("175 AC-6 đối chiếu channel", () => {
     const pick = (...channels: ChannelRef[]) => resolveSelection({ channels, from: "2026-12-01", to: "2026-12-07" }, [own, external]);
     for (const workspaceId of [1, 2]) expect(pick(ref(2, "C2"), ref(workspaceId, "C8"))).toEqual({ ok: false, problem: { reason: "channel_external", workspaceId, channelId: "C8" } });
   });
+
+  it("176 AC-3 Slack không nói rõ channel có chung với tổ chức khác không: chặn, lý do riêng", () => {
+    const unknown: CatchupChannel = { ...own, isExternal: null };
+    expect(resolveSelection({ channels: [ref(2, "C2")], from: "2026-12-01", to: "2026-12-07" }, [unknown])).toEqual({ ok: false, problem: { reason: "channel_sharing_unknown", workspaceId: 2, channelId: "C2" } });
+  });
 });
