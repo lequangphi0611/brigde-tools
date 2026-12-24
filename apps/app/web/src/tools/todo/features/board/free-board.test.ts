@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { boardRight, clearSpot, drawnSpots, layoutAction, stackOrder, TOPIC_CLEARANCE, type Obstacle } from "./free-board.ts";
+
+const at = (x: number, y: number, clearance = 48): Obstacle => ({ spot: { x, y }, clearance });
+
+/** Các ca "form" của bảng ca mẫu "Chọn chỗ" (159), cùng số với `spot-cases.ts` ở server (web không import server). */
+const VIEW_CASES: ReadonlyArray<{ readonly name: string; readonly others: readonly Obstacle[]; readonly expected: { x: number; y: number } }> = [
+  { name: "có một sticky ở góc", others: [at(0, 0)], expected: { x: 0, y: 48 } },
+  { name: "thêm sticky ở (0,48) và (0,142)", others: [at(0, 0), at(0, 48), at(0, 142)], expected: { x: 0, y: 190 } },
+  { name: "bảng trống", others: [], expected: { x: 0, y: 0 } },
+];
+
+describe("chọn chỗ cho sticky chưa có toạ độ (159)", () => {
+  it.each(VIEW_CASES)("$name", ({ others, expected }) => {
+    expect(clearSpot({ x: 0, y: 0 }, TOPIC_CLEARANCE, others)).toEqual(expected);
+  });
+
+  it("sticky đã có toạ độ giữ nguyên, sticky thiếu không che dải tên của ai", () => {
+    const spots = drawnSpots([
+      { id: 1, spot: null, child: false },
+      { id: 2, spot: { x: 0, y: 0 }, child: false },
+      { id: 3, spot: null, child: true },
+    ]);
+    expect([...spots]).toEqual([
+      [2, { x: 0, y: 0 }],
+      [1, { x: 0, y: 67 }],
+      [3, { x: 0, y: 134 }],
+    ]);
+  });
+});
+
+describe("mép phải của bảng (159 AC-3)", () => {
+  it("số lớn hơn giữa bề ngang đang thấy và mép phải của sticky xa nhất", () => {
+    expect(boardRight(961, [{ x: 0, y: 0 }])).toBe(961);
+    expect(boardRight(961, [{ x: 0, y: 0 }, { x: 1400, y: 0 }])).toBe(1680);
+    expect(boardRight(961, [])).toBe(961);
+  });
+});
+
+describe("thứ tự chồng (159 AC-7)", () => {
+  const items = [
+    { id: 1, y: 100 },
+    { id: 2, y: 0 },
+    { id: 3, y: 100 },
+  ];
+  const top = (z: ReadonlyMap<number, number>) => [...z].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+
+  it("sticky thấp hơn nằm trên; ngang nhau thì cái sau nằm trên", () => {
+    expect(top(stackOrder(items, null, null))).toEqual([2, 1, 3]);
+  });
+
+  it("sticky vừa chạm lên trên cùng, sticky đang kéo trên cả nó", () => {
+    expect(top(stackOrder(items, 2, null))).toEqual([1, 3, 2]);
+    expect(top(stackOrder(items, 2, 1))).toEqual([3, 2, 1]);
+  });
+});
+
+describe("nút đổi kiểu bảng (159 AC-4, AC-5)", () => {
+  it("ba nhãn theo kiểu bảng và việc đã có cách xếp hay chưa", () => {
+    expect(layoutAction("grid", [null, null])).toBe("first");
+    expect(layoutAction("grid", [null, { x: 0, y: 0 }])).toBe("saved");
+    expect(layoutAction("free", [null])).toBe("tidy");
+  });
+});

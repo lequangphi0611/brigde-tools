@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import type { StickyDto } from "./api.ts";
 import { leastUsedColor } from "./board-logic.ts";
@@ -14,10 +14,12 @@ interface StickyFormProps {
   readonly onCreated: (sticky: StickyDto) => void;
   /** Vắng ở lần đầu (bảng trống): không có nút "Huỷ". */
   readonly onCancel?: () => void;
+  /** Chỗ trên bảng tự do (159); không có khi là lưới. */
+  readonly place?: CSSProperties | undefined;
 }
 
-/** Form tạo là một sticky đang thành hình ở cuối lưới, nền theo màu đang chọn. */
-export function StickyForm({ stickies, focusRequest, onCreated, onCancel }: StickyFormProps) {
+/** Form tạo là một sticky đang thành hình (lưới: ở cuối; bảng tự do: ở chỗ được chọn), nền theo màu đang chọn. */
+export function StickyForm({ stickies, focusRequest, onCreated, onCancel, place }: StickyFormProps) {
   const [name, setName] = useState("");
   const [color, setColor] = useState(() => leastUsedColor(stickies));
   const { submit, error, pending } = useCreateSticky(stickies, onCreated);
@@ -33,6 +35,7 @@ export function StickyForm({ stickies, focusRequest, onCreated, onCancel }: Stic
     <form
       ref={formRef}
       className={styles.form}
+      style={place}
       data-color={color}
       data-testid="todo-sticky-form"
       noValidate

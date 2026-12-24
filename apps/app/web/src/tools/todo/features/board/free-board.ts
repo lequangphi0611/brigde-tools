@@ -1,0 +1,72 @@
+/**
+ * Phần tính được của bảng tự do (159, ADR-0064). Công thức chọn chỗ viết lại của `spot.ts` ở server (web không import server): đổi một nơi thì
+ * đổi cả hai.
+ */
+import type { BoardLayout, Spot } from "./api.ts";
+
+export const MAX_SPOT = 20_000;
+export const STICKY_WIDTH = 280;
+/** Phần phải chừa để thấy trọn dải tên, khi không đo. */
+export const TOPIC_CLEARANCE = 67;
+export const CHILD_CLEARANCE = 90;
+/** Dưới bề ngang này bảng luôn là lưới co giãn, không kéo (mốc của `PageLayout`). */
+export const NARROW_QUERY = "(max-width: 899px)";
+
+export interface Obstacle {
+  readonly spot: Spot;
+  /** Phần phải chừa trống tính từ mép trên để thấy trọn dải tên. */
+  readonly clearance: number;
+}
+
+/** Đi xuống từ `start` tới khi không che dải tên của sticky nào và không bị chúng che dải tên. */
+export function clearSpot(start: Spot, clearance: number, others: readonly Obstacle[]): Spot {
+  const { x } = start;
+  let { y } = start;
+  for (;;) {
+    let next = y;
+    for (const { spot, clearance: own } of others) {
+      if (Math.abs(spot.x - x) >= STICKY_WIDTH) continue;
+      if ((spot.y <= y && y < spot.y + own) || (y < spot.y && spot.y < y + clearance)) next = Math.max(next, spot.y + own);
+    }
+    next = Math.min(MAX_SPOT, next);
+    if (next <= y) return { x, y };
+    y = next;
+  }
+}
+
+export interface DrawnSticky {
+  readonly id: number;
+  readonly spot: Spot | null;
+  readonly child: boolean;
+}
+
+/** Chỗ vẽ của từng sticky. Thiếu toạ độ (server chưa kịp cấp) thì chọn từ góc (0, 0), tránh dải tên của sticky đã có chỗ. */
+export function drawnSpots(stickies: readonly DrawnSticky[]): ReadonlyMap<number, Spot> {
+  const clearanceOf = (s: DrawnSticky): number => (s.child ? CHILD_CLEARANCE : TOPIC_CLEARANCE);
+  const spots = new Map<number, Spot>();
+  const taken: Obstacle[] = [];
+  const put = (sticky: DrawnSticky, spot: Spot): void => {
+    spots.set(sticky.id, spot);
+    taken.push({ spot, clearance: clearanceOf(sticky) });
+  };
+  for (const sticky of stickies) if (sticky.spot !== null) put(sticky, sticky.spot);
+  for (const sticky of stickies) if (sticky.spot === null) put(sticky, clearSpot({ x: 0, y: 0 }, clearanceOf(sticky), taken));
+  return spots;
+}
+
+export const boardRight = (visibleWidth: number, spots: Iterable<Spot>): number => [...spots].reduce((right, s) => Math.max(right, s.x + STICKY_WIDTH), visibleWidth);
+
+/** Id → `z-index`: sticky đặt thấp hơn nằm trên; sticky vừa chạm trên cùng; sticky đang kéo trên nữa. */
+export function stackOrder(items: ReadonlyArray<{ readonly id: number; readonly y: number }>, touched: number | null, dragged: number | null): ReadonlyMap<number, number> {
+  const rank = (id: number): number => (id === dragged ? 2 : id === touched ? 1 : 0);
+  const sorted = [...items].sort((a, b) => rank(a.id) - rank(b.id) || a.y - b.y);
+  return new Map(sorted.map((item, index) => [item.id, index + 1]));
+}
+
+/** `first`: chưa xếp lần nào; `saved`: đang lưới, có chỗ đã xếp; `tidy`: đang tự do. */
+export type LayoutAction = "first" | "saved" | "tidy";
+
+export function layoutAction(layout: BoardLayout, spots: ReadonlyArray<Spot | null>): LayoutAction {
+  if (layout === "free") return "tidy";
+  return spots.some((spot) => spot !== null) ? "saved" : "first";
+}

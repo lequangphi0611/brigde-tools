@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
@@ -64,10 +64,12 @@ interface StickyCardProps {
   readonly onRetry: (clientKey: string) => void;
   readonly onRetryAll: (clientKeys: readonly string[]) => void;
   readonly onDiscard: (clientKey: string) => void;
+  /** Chỗ và thứ tự chồng trên bảng tự do (159); không có khi là lưới. */
+  readonly place?: CSSProperties | undefined;
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -393,7 +395,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
   ];
 
   return (
-    <section ref={sectionRef} className={styles.sticky} data-testid="todo-sticky" data-sticky-id={sticky.id} data-color={editColor ?? sticky.color} data-parent-task={from?.taskId} onBlur={releaseOnBlur}>
+    <section ref={sectionRef} className={styles.sticky} data-testid="todo-sticky" data-sticky-id={sticky.id} data-color={editColor ?? sticky.color} data-parent-task={from?.taskId} style={place} onBlur={releaseOnBlur}>
       {editColor !== null ? (
         <StickyEditForm sticky={sticky} others={others.filter((s) => s.from === null)} color={editColor} onColor={setEditColor} onClose={stopEdit} />
       ) : (

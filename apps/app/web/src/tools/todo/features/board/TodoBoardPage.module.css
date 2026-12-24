@@ -4,6 +4,11 @@
 @media (min-width: 900px) {
   .grid { grid-template-columns: repeat(auto-fill, 280px); }
 }
+/* Bảng tự do (159): mọi thẻ chung một ô lưới, dời bằng margin, nên bảng tự dài và rộng theo thẻ xa nhất mà không phải đo. Thẻ vẫn là con
+   trực tiếp của cùng một phần tử như ở lưới: đổi kiểu bảng không dựng lại thẻ. */
+.freeScroll { margin: calc(-1 * var(--space-1)); padding: var(--space-1); overflow-x: auto; }
+.free { display: grid; grid-template-columns: max-content; grid-template-rows: max-content; width: max-content; min-width: 100%; isolation: isolate; }
+.free > * { grid-area: 1 / 1; justify-self: start; align-self: start; position: relative; width: 280px; box-shadow: 0 0 0 2px var(--bg); }
 .intro { max-width: 560px; padding-bottom: var(--space-4); }
 .intro h2, .intro p { margin: 0 0 var(--space-2); }
 .muted { margin: 0; color: var(--ink-muted); }

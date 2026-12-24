@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type SyntheticEvent } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
@@ -9,11 +9,13 @@ import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
 import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
 import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
 import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
-import { finishRoot, showRoot, tickTask } from "./board-writes.ts";
+import { finishRoot, showRoot, switchLayout, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
 import { focusRowActions, focusStayed } from "./focus.ts";
+import { measureSpots } from "./free-board-dom.ts";
+import { drawnSpots, layoutAction, stackOrder, type LayoutAction } from "./free-board.ts";
 import { hideLock } from "./hide-lock.ts";
 import { useBoardNotices } from "./use-board-notices.ts";
 import { useRestoredFocus } from "./use-restored-focus.ts";
@@ -25,6 +27,8 @@ import styles from "./TodoBoardPage.module.css";
 import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 import { TodayStrip } from "./TodayStrip.tsx";
 import { useBoard } from "./use-board.ts";
+import { useNarrow } from "./use-narrow.ts";
+import { withQueued } from "./spot-logic.ts";
 
 /** Bảng như sẽ thấy khi lệnh đang gửi thành công. */
 function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
@@ -42,9 +46,21 @@ function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
   }
 }
 
+const LAYOUT_LABEL: Record<LayoutAction, string> = { first: todoCopy.layoutFree, saved: todoCopy.layoutSaved, tidy: todoCopy.layoutGrid };
+
+/** Id sticky chứa phần tử của sự kiện; `null` = chỗ trống của bảng hay form tạo. */
+const stickyIdOf = (event: SyntheticEvent): number | null => {
+  const id = (event.target as Element).closest<HTMLElement>("[data-sticky-id]")?.dataset.stickyId;
+  return id === undefined ? null : Number(id);
+};
+
 /** Trang `/todo` (145): các sticky của người đang đăng nhập, ghi nhanh và tick tại chỗ. */
 export function TodoBoardPage() {
-  const { value, retry, ticks, pending, arrange } = useBoard();
+  const { value, retry, ticks, pending, arrange, spots: queued } = useBoard();
+  const narrow = useNarrow();
+  const boardRef = useRef<HTMLDivElement>(null);
+  /** Sticky vừa chạm (nhấn, nhận focus, gõ phím): nằm trên cùng ở bảng tự do, chỉ trong tab này. */
+  const [touched, setTouched] = useState<number | null>(null);
   const [formRequested, setFormRequested] = useState(false);
   const [formFocus, setFormFocus] = useState(0);
   /** Sticky vừa tạo: con trỏ nhảy vào ô ghi nhanh của nó. */
@@ -104,7 +120,9 @@ export function TodoBoardPage() {
 
   // Lệnh đổi chỗ đang gửi áp lên lúc vẽ, chưa vào cache: lỗi thì bỏ lệnh là về thứ tự cũ. Chuyển sang sticky khác thì chờ server.
   const placing = arrange.pending;
-  const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
+  // Lệnh dời và đổi kiểu bảng (159) có hàng riêng, áp trước.
+  const queuedBoard = value.state !== "ok" ? null : withQueued(value.data, queued.steps);
+  const shownBoard = queuedBoard === null || placing === null ? queuedBoard : withCommand(queuedBoard, placing);
   const tree = boardTree(shownBoard ?? { stickies: [] });
   // `tree.stickies` là cây đầy đủ (tiến độ, nhãn Hôm nay, câu đếm khi xoá); `visible` là danh sách đang hiện (lưới, đích chuyển, thứ tự).
   const held = heldStickies(tree, { kept, pending, ticking: ticks.intents, shown: shownRef.current });
@@ -156,6 +174,31 @@ export function TodoBoardPage() {
     // Đã sang chỗ khác trong lúc chờ thì không kéo con trỏ.
     if (outcome === "shown" && focusStayed(document.querySelector('[data-testid="todo-dock"]'))) setFocusSticky(showing.stickyId);
   });
+  // Màn hẹp luôn là lưới, toạ độ đã lưu không đổi.
+  const free = !narrow && shownBoard?.layout === "free";
+  const drawn = free ? drawnSpots(visible.map((s) => ({ id: s.id, spot: s.spot, child: s.from !== null }))) : null;
+  const stack = drawn === null ? null : stackOrder(visible.map((s) => ({ id: s.id, y: drawn.get(s.id)!.y })), touched, null);
+  const placeOf = (stickyId: number): CSSProperties | undefined => {
+    const spot = drawn?.get(stickyId);
+    return spot === undefined ? undefined : { marginLeft: spot.x, marginTop: spot.y, zIndex: stack?.get(stickyId) };
+  };
+  /** Form tạo nằm đúng chỗ server sẽ cấp cho sticky mới không kèm chỗ, trên mọi sticky. */
+  const formPlace = (): CSSProperties | undefined => {
+    if (drawn === null) return undefined;
+    const spot = drawnSpots([...visible.map((s) => ({ id: s.id, spot: drawn.get(s.id)!, child: s.from !== null })), { id: 0, spot: null, child: false }]).get(0)!;
+    return { marginLeft: spot.x, marginTop: spot.y, zIndex: visible.length + 1 };
+  };
+  const action = layoutAction(shownBoard?.layout ?? "grid", tree.stickies.map((s) => s.spot));
+  const changeLayout = (): void => {
+    if (action === "tidy") return void switchLayout({ layout: "grid" }, { failed: todoCopy.arrangeFailed });
+    if (action === "saved") return void switchLayout({ layout: "free" }, { failed: todoCopy.arrangeFailed });
+    if (boardRef.current === null) return;
+    void switchLayout({ layout: "free", spots: measureSpots(boardRef.current) }, { failed: todoCopy.arrangeFailed, done: todoCopy.nowFree });
+  };
+  const touch = (event: SyntheticEvent): void => {
+    const stickyId = stickyIdOf(event);
+    if (stickyId !== null) setTouched(stickyId);
+  };
   const topics = topicsOf(stickies ?? []);
   const full = topics.length >= MAX_STICKIES;
   const orphans = value.state === "ok" ? orphanTasks(value.data, pending) : [];
@@ -184,6 +227,11 @@ export function TodoBoardPage() {
                   {todoCopy.stickyLimit}
                 </span>
               ) : null}
+              {narrow ? null : (
+                <Button data-testid="todo-layout-toggle" onClick={changeLayout}>
+                  {LAYOUT_LABEL[action]}
+                </Button>
+              )}
               <span ref={addRef}>
                 <Button
                   data-testid="todo-add-sticky"
@@ -229,57 +277,69 @@ export function TodoBoardPage() {
               onToggle={tick}
             />
           )}
-          <div className={styles.grid}>
-            {visible.map((sticky) => (
-              <StickyCard
-                key={sticky.id}
-                sticky={sticky}
-                others={visible.filter((s) => s.id !== sticky.id)}
-                closed={closed.has(sticky.id)}
-                ticking={sticky.tasks.some((t) => ticks.intents.has(t.id))}
-                heldBelow={heldBelow.has(sticky.id)}
-                onKeep={onKeep}
-                childOf={tree.childOf}
-                onChildOpened={setFocusSticky}
-                onReturnToRoot={setReturnTo}
-                root={rootOf(sticky)}
-                onFinishRoot={() => finish(sticky)}
-                onFinishError={onFinishError}
-                order={order}
-                openMenu={openMenu}
-                onMenu={setOpenMenu}
-                view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
-                today={today}
-                arranging={placing !== null}
-                tickError={tickErrors.get(sticky.id)?.title ?? null}
-                onStickyEditing={onStickyEditing}
-                focusQuickAdd={focusSticky === sticky.id}
-                onQuickAddFocused={() => setFocusSticky(null)}
-                onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}
-                onToggle={(taskId, title, done) => tick(taskId, sticky.id, title, done)}
-                onRetry={quickAddQueue.retry}
-                onRetryAll={quickAddQueue.retryAll}
-                onDiscard={quickAddQueue.discard}
-              />
-            ))}
-            {formOpen ? (
-              <StickyForm
-                stickies={topics}
-                focusRequest={formFocus}
-                onCreated={(sticky) => {
-                  setFormRequested(false);
-                  setFocusSticky(sticky.id);
-                }}
-                {...(empty
-                  ? {}
-                  : {
-                      onCancel: () => {
-                        focusAdd.current = true;
-                        setFormRequested(false);
-                      },
-                    })}
-              />
-            ) : null}
+          <div className={free ? styles.freeScroll : undefined} data-testid="todo-board-scroll">
+            <div
+              ref={boardRef}
+              className={free ? styles.free : styles.grid}
+              data-testid="todo-board"
+              data-layout={free ? "free" : "grid"}
+              onPointerDownCapture={(event) => setTouched(stickyIdOf(event))}
+              onFocus={touch}
+              onKeyDownCapture={touch}
+            >
+              {visible.map((sticky) => (
+                <StickyCard
+                  key={sticky.id}
+                  sticky={sticky}
+                  others={visible.filter((s) => s.id !== sticky.id)}
+                  closed={closed.has(sticky.id)}
+                  ticking={sticky.tasks.some((t) => ticks.intents.has(t.id))}
+                  heldBelow={heldBelow.has(sticky.id)}
+                  onKeep={onKeep}
+                  childOf={tree.childOf}
+                  onChildOpened={setFocusSticky}
+                  onReturnToRoot={setReturnTo}
+                  root={rootOf(sticky)}
+                  onFinishRoot={() => finish(sticky)}
+                  onFinishError={onFinishError}
+                  order={order}
+                  openMenu={openMenu}
+                  onMenu={setOpenMenu}
+                  view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
+                  today={today}
+                  arranging={placing !== null}
+                  tickError={tickErrors.get(sticky.id)?.title ?? null}
+                  onStickyEditing={onStickyEditing}
+                  focusQuickAdd={focusSticky === sticky.id}
+                  onQuickAddFocused={() => setFocusSticky(null)}
+                  onAdd={(clientKey, title) => quickAddQueue.add(clientKey, sticky.id, title)}
+                  onToggle={(taskId, title, done) => tick(taskId, sticky.id, title, done)}
+                  onRetry={quickAddQueue.retry}
+                  onRetryAll={quickAddQueue.retryAll}
+                  onDiscard={quickAddQueue.discard}
+                  place={placeOf(sticky.id)}
+                />
+              ))}
+              {formOpen ? (
+                <StickyForm
+                  stickies={topics}
+                  place={formPlace()}
+                  focusRequest={formFocus}
+                  onCreated={(sticky) => {
+                    setFormRequested(false);
+                    setFocusSticky(sticky.id);
+                  }}
+                  {...(empty
+                    ? {}
+                    : {
+                        onCancel: () => {
+                          focusAdd.current = true;
+                          setFormRequested(false);
+                        },
+                      })}
+                />
+              ) : null}
+            </div>
           </div>
           <p className="sr-only" aria-live="polite">
             {arrange.announcement}
