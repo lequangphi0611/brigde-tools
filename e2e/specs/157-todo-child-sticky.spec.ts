@@ -423,7 +423,7 @@ test("AC-2 Nhiều tầng", async ({ page, harness: _harness }) => {
 
 test("AC-3 Đi lại giữa việc gốc và sticky con", async ({ page, harness: _harness }) => {
   await page.setViewportSize({ width: 375, height: 600 });
-  const fillers = ["Đệm một", "Đệm hai", "Đệm ba"];
+  const fillers = ["Đệm một", "Đệm hai", "Đệm ba", "Đệm bốn"];
   const { ids } = await seed(page.request, [P, ...fillers]);
   const first = await seedChild(page.request, ids[0]!, [DOCKER]);
   for (const id of ids.slice(1)) await apiOpen(page.request, id);
