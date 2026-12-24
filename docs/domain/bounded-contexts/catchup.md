@@ -5,7 +5,7 @@
 - Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu), ADR-0073 (chạy nền trong process)
 
 ## Trách nhiệm
-Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. 173: cấu hình của admin (domain, workspace được phép, xác nhận gateway), bảng đầu tiên. 174: kết nối Slack của từng người. 175: danh sách channel gộp các workspace và kiểm lựa chọn. 176: tạo memo chạy nền và lưu memo. 177: đọc, liệt kê, xoá memo. Chưa có event.
+Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. 173: cấu hình của admin (domain, workspace được phép, xác nhận gateway), bảng đầu tiên. 174: kết nối Slack của từng người. 175: danh sách channel gộp các workspace và kiểm lựa chọn. 176: tạo memo chạy nền và lưu memo. 177: đọc, liệt kê, xoá memo. 178: gỡ workspace trọn luồng. Chưa có event.
 
 ## Model (170)
 | Khái niệm | Code | Ghi chú |
@@ -58,7 +58,7 @@ Lưu: bảng `catchup_workspace` (migration 0047); `SettingStore` `catchup.slack
 | Lỗi gọi Slack | `slackCallRefusal` | Chỉ mã nói về chính token mới là `token_rejected`; mã khác không kết luận token hỏng |
 | Trạng thái | `slackConnectionStateOf`, `rejectionOf` | Không mở được niêm phong thắng mọi lý do khác |
 
-Lưu: bảng `catchup_connection` (migration 0048). Bất biến: workspace còn kết nối thì không xoá được khỏi danh sách; mọi kết nối dưới một domain tổ chức có cùng `enterprise_id` lúc lưu.
+Lưu: bảng `catchup_connection` (migration 0048). Bất biến: không kết nối nào thuộc workspace ngoài danh sách (178: gỡ workspace xoá mọi kết nối ở đó trong cùng transaction); mọi kết nối dưới một domain tổ chức có cùng `enterprise_id` lúc lưu.
 
 ## Model (175, chọn nguồn của memo)
 | Khái niệm | Code | Ghi chú |
@@ -107,7 +107,7 @@ Bất biến: chỉ chủ memo đọc và xoá được, người khác nhận n
 ## Application (174)
 - `SlackCredentials`: file duy nhất mở niêm phong. `forUser` (token chỉ khi `connected`, không gọi Slack), `verify` (`auth.test` một lần, đánh dấu hoặc bỏ đánh dấu cần nhập lại, bỏ qua khi token vừa được thay), `reportFailure` (175, 176 báo lỗi giữa chừng).
 - `SlackConnections`: xem, lưu hoặc thay, kiểm tra, xoá kết nối của chính người gọi. Từ chối thì không ghi gì và không tạo khoá chủ.
-- Port `SlackConnectionRepository` (`SqliteSlackConnectionRepository`). `SourceSettings.removeWorkspace` hỏi `existsForWorkspace`.
+- Port `SlackConnectionRepository` (`SqliteSlackConnectionRepository`). `SourceSettings.removeWorkspace` dùng `countForWorkspace`, `deleteForWorkspace` (178).
 
 ## Application (175)
 - `CatchupChannels`: `list` (channel và trạng thái từng workspace của chính người gọi, hỏi song song, trần 20 giây, không cache), `checkSelection` (176 gọi trước khi tạo memo). Token qua `SlackCredentials.forUser`, lỗi qua `reportFailure`.
@@ -122,6 +122,10 @@ Bất biến: chỉ chủ memo đọc và xoá được, người khác nhận n
 ## Application (177)
 - `MemoRuns.list`, `read`, `delete`: của chính người gọi. Xoá từ chối memo đang chạy (`memo_running`); memo dở của lần app trước xoá được.
 - Port `MemoRepository` thêm `listOf`, `resultOf`, `remove`.
+
+## Application (178)
+- `SourceSettings.removeWorkspace`: còn người kết nối hoặc còn memo chạy thì đòi `confirmed`; xoá kết nối của mọi người và workspace trong một transaction, xong mới gọi `MemoRuns.stopIn`. `view()` kèm số người kết nối và có memo đang chạy hay không.
+- `MemoRuns.isRunningIn`, `stopIn`: memo đang chạy của bất kỳ ai có channel ở workspace đó thành `cancelled`, `reason = workspace_removed`, báo chủ memo. `MemoView.channels[].workspaceRemoved` tính lúc đọc từ danh sách workspace hiện tại; id không cấp lại nên nhãn không bao giờ mất.
 
 ## Luật
 - Không import tool khác, `contexts/` gốc, `@app/ai-core` (L19). Gọi AI chỉ qua port `CatchupAi`; adapter chỉ dựng `AnthropicApiProvider`, tool không nhắc `claude` CLI hay `child_process` (L19, ADR-0071).

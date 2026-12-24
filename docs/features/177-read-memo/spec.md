@@ -112,8 +112,8 @@ Cho 177f:
 - Sau `DELETE` 200, app phát `slack-catchup.memo` tới các tab của chính người đó: đọc lại danh sách và `memos/latest`.
 - Memo xong thì không đổi nữa, nên `GET …/memos/:id` giữ được trong bộ nhớ của trang; đừng lưu xuống `localStorage`.
 
-Cho 178b:
-- Memo cũ đọc được sau khi gỡ workspace mà không cần sửa gì: tên và host đã chụp vào memo. Nhãn "workspace đã gỡ" thì `MemoView.channels` chưa có; 178b thêm.
+Cho 178b (đã làm, spec 178):
+- Memo cũ đọc được sau khi gỡ workspace mà không cần sửa gì: tên và host đã chụp vào memo. Nhãn "workspace đã gỡ" là `MemoView.channels[].workspaceRemoved`, 178b thêm.
 - Dừng memo đang chạy của bất kỳ ai: vẫn như ghi chú ở spec 176.
 
 ## Tác động domain

@@ -1,6 +1,6 @@
 # Hướng dẫn tool: slack-catchup (Slack Catchup, tên tạm)
 
-Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b), API tạo memo (176b) và API đọc, xoá memo (177b); chưa có màn hình (từ 173f). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b), API tạo memo (176b), API đọc, xoá memo (177b) và gỡ workspace trọn luồng (178b); chưa có màn hình (từ 173f). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
 
 ## Tool làm gì
 
@@ -41,7 +41,7 @@ Mỗi người dán một user token cho mỗi workspace admin đã khai, qua `/
 - **Chỉ dán được khi mở app bằng `localhost` trên máy chạy app;** từ máy khác nhận `connect_local_only`.
 - **Cần nhập lại:** Slack từ chối token, quyền đổi, workspace lệch, hoặc mất khoá chủ. Kiểm tra lại đạt thì tự hết.
 - **Xoá** chỉ xoá trong app. Muốn token hết tác dụng: vào trang quản lý app Slack, thu hồi token hoặc gỡ app.
-- Workspace còn kết nối thì admin chưa xoá khỏi danh sách được (`workspace_in_use`).
+- Admin gỡ workspace thì token của mọi người ở đó bị xoá theo (mục "Gỡ workspace").
 
 ## Chọn channel và khoảng ngày (175)
 
@@ -71,6 +71,16 @@ Mỗi người dán một user token cho mỗi workspace admin đã khai, qua `/
 - **Link tin gốc** do code dựng từ host workspace, mã channel và `ts` đã lưu; chữ của AI không bao giờ thành link.
 - **Xoá là xoá hẳn**, cả ý, độ phủ và số token của memo đó; không khôi phục được trong app. Memo đang chạy phải huỷ trước.
 - **Bản sao lưu lấy trước lúc xoá vẫn còn memo** (bản định kỳ khoảng 3 tuần, bản lúc deploy tới khi được dọn): `docs/operations/README.md`, mục "Sao lưu định kỳ (156)".
+
+## Gỡ workspace (178)
+
+`DELETE /api/slack-catchup/admin/workspaces/:id`, chỉ admin (hợp đồng, bảng mất gì còn gì: `docs/features/178-remove-workspace/spec.md`).
+
+- **Mất:** workspace trong danh sách, token của **mọi người** ở đó, và memo đang chạy có channel ở đó (dừng cả memo, giữ số token đã dùng).
+- **Còn:** memo đã xong, chỉ chủ đọc được, channel có nhãn "workspace đã gỡ"; token ở workspace khác.
+- Còn người kết nối hoặc còn memo chạy thì phải gửi `{ "confirmed": true }`, không thì `workspace_in_use`.
+- **Token trên Slack vẫn sống.** App không báo cho người bị xoá token: admin nhắn họ tự thu hồi trên Slack.
+- Thêm lại đúng host đó là workspace mới: mọi người dán token lại.
 
 ## Lệnh riêng
 

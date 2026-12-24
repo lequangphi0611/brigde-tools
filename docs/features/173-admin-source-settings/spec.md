@@ -92,7 +92,7 @@ Mọi route: tool `slack-catchup`, chỉ admin, `Cache-Control: no-store`. Route
 | `GET /api/slack-catchup/admin/settings` | – | – |
 | `PUT /api/slack-catchup/admin/domain` | `{ "domain": string }` | 400 `invalid_domain`; 409 `workspaces_exist` |
 | `POST /api/slack-catchup/admin/workspaces` | `{ "name": string, "host": string }` | 400 `invalid_workspace_name`, `invalid_workspace_host`; 409 `domain_not_set`, `host_outside_domain`, `workspace_exists`, `workspace_name_taken`, `workspace_limit` |
-| `DELETE /api/slack-catchup/admin/workspaces/:id` | không thân hoặc `{}` | 404 `workspace_not_found`; (174) 409 `workspace_in_use` khi còn kết nối Slack của bất kỳ ai |
+| `DELETE /api/slack-catchup/admin/workspaces/:id` | không thân, `{}` hoặc (178) `{ "confirmed": boolean }` | 404 `workspace_not_found`; (174, 178) 409 `workspace_in_use` khi còn kết nối Slack hoặc memo đang chạy của bất kỳ ai mà chưa gửi `confirmed: true` (spec 178) |
 | `PUT /api/slack-catchup/admin/gateway-confirmation` | `{ "fingerprint": "<8 hex>" }` | 409 `no_gateway`, `gateway_changed` |
 
 Lỗi chung: 400 `invalid_input`, 401 `unauthenticated`, 403 `forbidden`, 415 `unsupported_media_type`, 500 `internal`.
@@ -100,7 +100,7 @@ Lỗi chung: 400 `invalid_input`, 401 `unauthenticated`, 403 `forbidden`, 415 `u
 ```ts
 interface SettingsView {
   domain: string | null;            // host đầy đủ, vd "tencongty.enterprise.slack.com"
-  workspaces: { id: number; name: string; host: string; addedAt: string }[]; // theo thứ tự thêm
+  workspaces: { id: number; name: string; host: string; addedAt: string; connections: number; memoRunning: boolean }[]; // theo thứ tự thêm; hai trường cuối từ 178
   gateway: {
     status: "no_gateway" | "not_confirmed" | "changed" | "confirmed";
     current: { fingerprint: string; maskedBaseUrl: string } | null;          // null khi no_gateway
@@ -117,7 +117,7 @@ Cho 173f:
 Cho 174b:
 - Token chỉ được lưu khi host của `auth.test` đúng bằng `host` của một workspace trong danh sách.
 - Domain enterprise: `<workspace>.slack.com` không cho biết thuộc tổ chức nào, nên 174b phải đòi `enterprise_id` có mặt và giống nhau giữa mọi workspace đã kết nối. [Tài liệu `auth.test`](https://docs.slack.dev/reference/methods/auth.test/) nói token của workspace thuộc tổ chức Enterprise có trường này; số đo workspace 1 cũng có (`enterprise=yes`).
-- Xoá workspace đã có kết nối: 174b chặn, 178b làm trọn luồng gỡ.
+- Xoá workspace đã có kết nối: 174b chặn, 178b làm trọn luồng gỡ (đã làm, spec 178).
 
 Cho 176b: `readConfirmedGateway(settings)` là `confirmedGateway` của `buildRealCatchupAi`.
 

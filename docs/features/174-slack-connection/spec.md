@@ -73,7 +73,7 @@ Scenario: AC-9 Chỉ dán token trên máy chạy app
   And xem, kiểm tra, xoá vẫn dùng được từ máy khác
 
 Scenario: AC-10 Gỡ workspace
-  When admin xoá workspace còn kết nối của bất kỳ ai
+  When admin xoá workspace còn kết nối của bất kỳ ai mà chưa xác nhận (178: có xác nhận thì xoá mọi kết nối ở đó)
   Then 409 workspace_in_use, không xoá gì
   When workspace bị xoá trong lúc đang hỏi Slack
   Then 404 workspace_not_found, không lưu
@@ -157,7 +157,7 @@ Cho 175b (đã làm, spec 175), 176b:
 - Lấy token bằng `SlackCredentials.forUser(userId, workspaceId)` mỗi lần dùng; không giữ lại, không tự mở niêm phong.
 - Slack trả lỗi giữa chừng: gọi `reportFailure(credential, failure)`; chỉ lỗi "token bị từ chối" mới chuyển sang cần nhập lại.
 - 176b gọi `verify(userId, workspaceId)` trước mỗi lần tạo memo (ADR-0070). `slackUserId` của credential là mã người đọc memo.
-- 178b: gỡ workspace trọn luồng thay chỗ chặn `workspace_in_use`.
+- 178b: gỡ workspace trọn luồng thay chỗ chặn `workspace_in_use` (đã làm, spec 178).
 
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Kết nối Slack (`SlackConnection`), Trạng thái kết nối Slack (`SlackConnectionState`), Kiểm token Slack (`checkSlackAuth`), Credential Slack (`SlackCredential`). Loại bí mật mới `slack`/`user_token`.

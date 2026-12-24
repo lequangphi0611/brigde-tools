@@ -114,14 +114,14 @@ interface MemoView {
   from: string; to: string;         // YYYY-MM-DD giờ VN
   callNames: string[];
   createdAt: string; finishedAt: string | null; // ISO
-  channels: { label: string; workspaceId: number; workspaceName: string; channelId: string; name: string; isPrivate: boolean; read: ChannelReadStatus | null }[];
+  channels: { label: string; workspaceId: number; workspaceName: string; channelId: string; name: string; isPrivate: boolean; read: ChannelReadStatus | null; workspaceRemoved: boolean }[]; // workspaceRemoved: 178
   progress: { step: "reading" | "summarizing" | "merging"; done: number; total: number; waiting: "slack" | "gateway" | null } | null; // chỉ khi running
   ai: { calls: number; inputTokens: number | null; outputTokens: number | null };
 }
 type ChannelReadStatus = "ok" | "not_connected" | "needs_reentry" | "workspace_not_found" | "slack_unreachable" | "slack_error" | "slack_rate_limited" | "timeout" | "too_many_messages";
 ```
 
-`reason`: `no_channel_read`, `summary_failed`, `too_large` (quá nhiều ý để gộp), `internal`, các mã `ai_unavailable` ở trên, và lỗi gọi AI: `key_rejected`, `access_denied`, `rate_limited`, `timeout`, `unreachable`, `bad_output`, `failed`.
+`reason`: `workspace_removed` (178, đi với `cancelled`), `no_channel_read`, `summary_failed`, `too_large` (quá nhiều ý để gộp), `internal`, các mã `ai_unavailable` ở trên, và lỗi gọi AI: `key_rejected`, `access_denied`, `rate_limited`, `timeout`, `unreachable`, `bad_output`, `failed`.
 
 Cho 176f:
 - Chủ đề đẩy `slack-catchup.memo` (chỉ tới chủ memo): nhận tín hiệu thì đọc lại `memos/latest`. Web phải thêm chủ đề này vào bảng ánh xạ chủ đề. Tiến độ không lưu, mất kết nối đẩy thì hỏi lại theo nhịp khi còn `running`.
@@ -137,7 +137,7 @@ Cho 177b:
 - Xoá memo phải xoá cả ba bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` trong một transaction. Không xoá memo đang `running`: huỷ trước.
 - `cancelled`, `interrupted` không có nội dung.
 
-Cho 178b: gỡ workspace phải dừng memo đang chạy có channel ở đó, của bất kỳ ai; `MemoRuns.cancel` hiện chỉ nhận chủ memo. Tên và host của workspace đã chụp vào memo nên memo cũ vẫn đọc được.
+Cho 178b (đã làm, spec 178): gỡ workspace phải dừng memo đang chạy có channel ở đó, của bất kỳ ai; `MemoRuns.cancel` chỉ nhận chủ memo, nên 178 dùng `MemoRuns.stopIn`. Tên và host của workspace đã chụp vào memo nên memo cũ vẫn đọc được.
 
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Lần tạo memo (`MemoRuns`, `MemoStatus`), Lần gọi AI của memo (`MemoAiCalls`, `MemoAiCallStat`), Chỗ của tin (`MessageRef`), Channel chung với tổ chức khác (`channel_external`).

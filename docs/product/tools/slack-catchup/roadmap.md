@@ -24,6 +24,8 @@
 | 2026-12-24 | Channel chung với tổ chức khác **tạm chặn khi tạo memo** (thay dòng "vẫn chọn được" ở trên) | user ("Mở 176b như đề nghị") |
 | 2026-12-24 | Chạy nền trong process, không hàng đợi, app tắt thì gián đoạn (ADR-0073); ngày cuối là hôm nay thì lấy tin tới lúc đọc | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | Làm 177b ngay sau 176b, trước 173f, 174f, 175f: 177b chỉ cần 176b | phiên điều phối (user chưa trả lời riêng) |
+| 2026-12-24 | Làm 178b ngay sau 177b, trước 173f, 174f, 175f: 178b chỉ cần 174b và 177b | phiên điều phối (user chưa trả lời riêng) |
+| 2026-12-24 | Gỡ workspace dừng cả memo đang chạy có channel ở đó, và server đòi xác nhận khi còn người kết nối hoặc còn memo chạy | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 | 2026-12-24 | Xoá memo là xoá hẳn, không thùng rác; bản sao lưu cũ không bị đụng tới | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 
 ## Nguyên tắc sắp xếp
@@ -50,8 +52,8 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 
 ```
 Đợt 1:  170b ─▶ 171b ─▶ 172b ══[user chạy hai lệnh trên máy công ty: ĐIỂM DỪNG 1 và 2]
-Đợt 2:  173b ─▶ 174b ─▶ 175b ─▶ 176b ─▶ 177b ─▶ 173f ─▶ 174f ─▶ 175f
-Đợt 3:  178b ─▶ 176f ─▶ 177f ─▶ 178f ══[cổng dùng thật ═▶ MVP xong]
+Đợt 2:  173b ─▶ 174b ─▶ 175b ─▶ 176b ─▶ 177b ─▶ 178b ─▶ 173f ─▶ 174f ─▶ 175f
+Đợt 3:  176f ─▶ 177f ─▶ 178f ══[cổng dùng thật ═▶ MVP xong]
 ```
 
 170b xong là user chạy lệnh đo được ngay; phiên backend không chờ mà làm tiếp 171b, 172b trên dữ liệu giả. Số đo của 170b rơi vào ca "dừng" thì bỏ phần còn lại. **Không bắt đầu 173b trước khi user qua cả hai điểm dừng** (đã qua 2026-12-24, đo ở một workspace).
@@ -71,7 +73,7 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 175f | Màn chọn channel và khoảng ngày | S | 175b, 174f |
 | 176b | ✅ Chạy nền, lưu ý và memo, tín hiệu tiến độ, huỷ, gián đoạn, API tạo memo | M | 175b, 172b |
 | 177b | ✅ API đọc, liệt kê, xoá memo; dựng link tin gốc | S | 176b |
-| 178b | Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 174b, 177b |
+| 178b | ✅ Gỡ workspace: dừng memo đang chạy, xoá token, giữ memo; API | S | 174b, 177b |
 | 176f | Nút tạo memo, tiến độ, huỷ, chạy lại | S | 176b, 175f |
 | 177f | Trang đọc memo, danh sách và xoá memo | M | 177b, 176f |
 | 178f | Hộp xác nhận gỡ workspace, nhãn "workspace đã gỡ" | S | 178b, 177f |

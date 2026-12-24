@@ -35,6 +35,12 @@ Chi tiết triển khai trong phạm vi user đã duyệt; các điểm đánh d
 - Token hỏng, đổi scope hay lệch workspace thì kết nối thành "cần nhập lại" và không giao token ra nữa. 176 gọi `SlackCredentials.verify` trước mỗi lần tạo memo.
 - Xoá là xoá hẳn hàng; app không gọi method thu hồi của Slack, người dùng tự thu hồi. Không xoá được workspace còn kết nối (178 làm trọn luồng gỡ).
 
+## Bổ sung 178 (2026-12-24): gỡ workspace
+User đã chốt phần token và memo ở GATE 2 (2026-12-23); điểm đánh dấu (*) do orchestrator tự chốt, chờ user xác nhận (spec 178).
+- Gỡ workspace xoá hẳn token của mọi người ở đó trong cùng transaction với hàng workspace, rồi cắt memo đang chạy có channel ở đó. Memo đã lưu giữ nguyên.
+- (*) Còn người kết nối hoặc còn memo chạy thì server đòi admin gửi xác nhận, không chỉ dựa vào hộp hỏi ở màn hình.
+- Vẫn không gọi method thu hồi của Slack: từng người tự thu hồi token của mình.
+
 ## Phương án đã loại
 - **Thư viện `@slack/web-api`:** thêm dependency (điều kiện dừng của chiến dịch), có sẵn mọi method ghi; khó chứng minh "không có đường ghi".
 - **Port chung `call(method, params)`:** gọn hơn nhưng mỗi tầng trên đều chạm được method; port theo thao tác giữ lớp 3 rõ ràng.
