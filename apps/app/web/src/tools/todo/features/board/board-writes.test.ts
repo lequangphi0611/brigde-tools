@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
-import { arrangeFromGrid, restoreLayout, chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete } from "./board-writes.ts";
+import { arrangeFromGrid, createSticky, moveSticky, restoreLayout, switchLayout, chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, spot: null, doneCount: 0, tasks });
@@ -979,7 +979,8 @@ describe("lấy lại cách xếp cũ (159 AC-12)", () => {
     await answerLayout(calls, 200);
     expect(layouts(calls)).toEqual([{ layout: "grid" }, { layout: "free", spots: old }]);
     await answerLayout(calls, 200);
-    await done;
+    // `true`: nút đã mất, Dock đưa focus đi.
+    expect(await done).toBe(true);
     expect(notice()).toBeNull();
     expect(arrangeStore.get().announcement).toBe("Đã lấy lại cách xếp cũ.");
   });
@@ -988,7 +989,7 @@ describe("lấy lại cách xếp cũ (159 AC-12)", () => {
     const { calls } = await arranged();
     const done = restoreLayout();
     await answerLayout(calls, 500);
-    await done;
+    expect(await done).toBe(false);
     expect(layouts(calls)).toHaveLength(1);
     expect(notice()).toMatchObject({ kind: "replaced", failed: true, gridDone: false });
     void restoreLayout();
@@ -1012,8 +1013,100 @@ describe("lấy lại cách xếp cũ (159 AC-12)", () => {
     const done = restoreLayout();
     await answerLayout(calls, 200);
     await answerLayout(calls, 409, "layout_changed");
-    await done;
+    expect(await done).toBe(true);
     expect(notice()).toBeNull();
     expect(dockStore.snapshot().boardError).toBe("Bảng vừa đổi ở nơi khác. Hãy thử lại.");
+  });
+});
+
+describe("lần dời của thứ vừa xoá (159 AC-9)", () => {
+  const gone = "Sticky này không còn trên bảng.";
+
+  it("chính tab này xoá sticky: lần dời nhận 404 thì im lặng", async () => {
+    const { calls } = setup(sticky(1, "s"), sticky(2, "t"));
+    moveSticky(2, "t", { x: 5, y: 5 });
+    moveSticky(2, "t", { x: 9, y: 9 });
+    void deleteSticky({ stickyId: 2, name: "t", openCount: 0 });
+    calls[0]!.answer(404, { error: "sticky_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+
+  it("chính tab này xoá cả nhánh: sticky con đang dời cũng im lặng", async () => {
+    const { calls } = setup(sticky(1, "s"), sticky(2, "t"));
+    moveSticky(2, "t", { x: 5, y: 5 });
+    void deleteSticky({ stickyId: 1, name: "s", openCount: 0, branch: { taskIds: new Set(), stickyIds: new Set([1, 2]), open: 0 } });
+    calls[0]!.answer(404, { error: "sticky_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+
+  it("xoá ở tab khác thì vẫn báo", async () => {
+    const { calls } = setup(sticky(1, "s"), sticky(2, "t"));
+    moveSticky(2, "t", { x: 5, y: 5 });
+    void deleteSticky({ stickyId: 1, name: "s", openCount: 0 });
+    calls.find((c) => c.url === "/api/todo/stickies/2/spot")!.answer(404, { error: "sticky_not_found" });
+    await settle();
+    expect(dockStore.snapshot().boardError).toBe(gone);
+  });
+});
+
+describe("đổi người lúc lệnh đổi kiểu bảng đang chạy (159)", () => {
+  it("câu trả lời ok tới muộn không vá bảng của người sau", async () => {
+    const { calls, client, cached } = setup(sticky(1, "s"));
+    const done = switchLayout({ layout: "free" }, { failed: "lỗi" });
+    switchOwner("lan");
+    client.setQueryData(todoBoardQueryKey, loaded(sticky(7, "của lan")));
+    calls[0]!.answer(200, { ok: true });
+    expect(await done).toBe("dropped");
+    await settle();
+    expect(cached()).toEqual(boardOf(sticky(7, "của lan")));
+  });
+});
+
+describe("tạo hay mở sticky con lúc lệnh sang tự do chưa xong (159 AC-6)", () => {
+  const spot = { x: 296, y: 48 };
+  const body = { name: "mới", color: 1, clientKey: "k", spot };
+  const posts = (calls: Call[]) => calls.filter((c) => c.method === "POST");
+  const children = (calls: Call[]) => calls.filter((c) => c.url === "/api/todo/tasks/1/child");
+
+  it("không có lệnh nào chờ: gửi ngay, kèm chỗ", () => {
+    const { calls } = setup(sticky(1, "s", [task(1)]));
+    void createSticky(body);
+    expect(calls[0]).toMatchObject({ method: "POST", url: "/api/todo/stickies", body });
+  });
+
+  it("chờ lệnh đổi kiểu rồi mới gửi, giữ spot", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1)]));
+    void switchLayout({ layout: "free" }, { failed: "lỗi" });
+    void createSticky(body);
+    void openChild(1, "A", spot);
+    expect(calls).toHaveLength(1);
+    calls[0]!.answer(200, { ok: true });
+    await settle();
+    expect(posts(calls)[0]!.body).toEqual(body);
+    expect(children(calls)[0]!.body).toEqual({ spot });
+  });
+
+  it("lệnh đổi kiểu lỗi: vẫn tạo được, không kèm chỗ", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1)]));
+    void switchLayout({ layout: "free" }, { failed: "lỗi" });
+    void createSticky(body);
+    void openChild(1, "A", spot);
+    calls[0]!.answer(500, { error: "internal" });
+    await settle();
+    expect(posts(calls)[0]!.body).toEqual({ name: "mới", color: 1, clientKey: "k" });
+    expect(children(calls)[0]!.body).toEqual({});
+  });
+
+  it("đổi người trong lúc chờ: không gửi gì cho người sau", async () => {
+    const { calls } = setup(sticky(1, "s", [task(1)]));
+    void switchLayout({ layout: "free" }, { failed: "lỗi" });
+    const created = createSticky(body);
+    const opened = openChild(1, "A", spot);
+    switchOwner("lan");
+    expect(await created).toEqual({ kind: "unclear" });
+    expect(await opened).toBeNull();
+    expect(calls).toHaveLength(1);
   });
 });

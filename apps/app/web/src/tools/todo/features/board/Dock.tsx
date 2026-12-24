@@ -7,6 +7,7 @@ import { cutName, NOTICE_NAME_MAX } from "./board-logic.ts";
 import { dockStore, tickQueue } from "./board-stores.ts";
 import { restoreLayout, undoDelete } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
+import { focusLayoutToggle } from "./focus.ts";
 import styles from "./Dock.module.css";
 import type { HiddenRoot } from "./dock-store.ts";
 
@@ -54,7 +55,7 @@ function ReplacedLine({ text, failed }: { readonly text: string; readonly failed
     <div className={styles.line} role={failed ? "alert" : "status"} data-testid="todo-layout-replaced">
       {failed ? <IconWarn /> : null}
       <p className={styles.text}>{text}</p>
-      <Button data-testid="todo-layout-restore" onClick={() => void restoreLayout()}>
+      <Button data-testid="todo-layout-restore" onClick={() => void restoreLayout().then((gone) => gone && focusLayoutToggle())}>
         {todoCopy.restoreLayout}
       </Button>
       <IconButton label={todoCopy.close} tooltip={false} data-testid="todo-layout-replaced-close" onClick={dockStore.closeNotice}>

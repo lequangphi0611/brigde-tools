@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { postSticky, todoBoardQueryKey, type Spot, type StickyDto } from "./api.ts";
+import { todoBoardQueryKey, type Spot, type StickyDto } from "./api.ts";
 import { checkStickyName, stickyNamed, withSticky } from "./board-logic.ts";
 import { patchBoard, quickAddQueue } from "./board-stores.ts";
+import { createSticky } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { todoCopy } from "./copy.ts";
 import { createStickyKey } from "./sticky-key.ts";
@@ -17,7 +18,7 @@ export function useCreateSticky(stickies: readonly StickyDto[], onCreated: (stic
   const [sending, setSending] = useState(false);
 
   const mutation = useMutation({
-    mutationFn: (body: { readonly name: string; readonly color: number; readonly clientKey: string; readonly spot?: Spot }) => postSticky(body),
+    mutationFn: createSticky,
     onMutate: () => ({ owner: quickAddQueue.snapshot().owner }),
     async onSuccess(result, body, context) {
       // Đã đăng xuất hay đổi người trong lúc gửi: không đưa gì vào bảng của người sau.

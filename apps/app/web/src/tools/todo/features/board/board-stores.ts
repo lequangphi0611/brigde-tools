@@ -103,6 +103,8 @@ export const spotQueue = createSpotQueue({
   async moveFailed({ stickyId, name }, reason) {
     if (reason === "changed") return dockStore.report(todoCopy.placeChanged);
     if (reason === "failed") return dockStore.report(todoCopy.spotFailed(name));
+    // Chính tab này đang hoặc vừa xoá sticky (hay cả nhánh): không báo, như tick.
+    if (dockStore.removedHere(0, stickyId)) return;
     dockStore.report(todoCopy.stickyGone);
     await patchCached((board) => withoutSticky(board, stickyId));
   },

@@ -51,6 +51,8 @@ export function createSpotQueue(io: SpotIo) {
   /** Tăng mỗi lần bỏ hàng: lượt gửi cũ thấy khác thì không làm gì nữa. */
   let epoch = 0;
   let seq = 0;
+  /** Lệnh đổi kiểu bảng xếp vào hàng sau cùng. */
+  let lastLayout: Promise<LayoutOutcome> | null = null;
 
   const steps = (): readonly QueuedStep[] => store.get().steps;
   const setSteps = (next: readonly QueuedStep[]): void => store.set({ steps: next });
@@ -165,8 +167,14 @@ export function createSpotQueue(io: SpotIo) {
       const id = ++seq;
       const done = new Promise<LayoutOutcome>((resolve) => waiting.set(id, resolve));
       setSteps([...steps(), { kind: "layout", id, command }]);
+      lastLayout = done;
       pump();
       return done;
+    },
+    /** `null` = không còn lệnh đổi kiểu nào chờ. Không thì lời hứa: các lệnh đang chờ có được lưu hết không. */
+    pendingLayout(): Promise<boolean> | null {
+      if (lastLayout === null || !steps().some((step) => step.kind === "layout")) return null;
+      return lastLayout.then((outcome) => outcome === "ok");
     },
     reset: clear,
   };

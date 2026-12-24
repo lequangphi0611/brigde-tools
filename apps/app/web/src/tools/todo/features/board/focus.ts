@@ -37,3 +37,8 @@ export function restoredElement(page: ParentNode, stickyId: number, selector: st
   if (sticky === null) return page.querySelector<HTMLElement>('[data-testid="todo-child-show"]');
   return sticky.querySelector<HTMLElement>(selector) ?? sticky.querySelector<HTMLElement>('[data-testid="todo-quick-add"]');
 }
+
+/** Sau "Lấy lại cách xếp cũ" (159) nút bấm mất theo câu: focus còn ở khay thì về nút đổi kiểu bảng. */
+export function focusLayoutToggle(): void {
+  if (focusStayed(document.querySelector('[data-testid="todo-dock"]'))) document.querySelector<HTMLElement>('[data-testid="todo-layout-toggle"]')?.focus();
+}
