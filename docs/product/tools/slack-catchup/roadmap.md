@@ -46,7 +46,7 @@ Không ghi ngày. Tool chưa có Workflow log nên chưa có số liệu tốc �
 |---|---|---|
 | AI core và Kho bí mật AI (069, 073, 114, 115), đã xong | Gọi LLM qua gateway đã cấu hình | 171 |
 | Kernel niêm phong bí mật (087), đã xong | Lưu token Slack | 174 |
-| SSE tín hiệu thay đổi (052), đã xong | Hiện tiến độ | 176 ✅ |
+| SSE tín hiệu thay đổi (052), đã xong | Hiện tiến độ | 176 |
 | User tạo hai app Slack từ manifest trong vision | Hai token để chạy thử | chạy 170 |
 
 ## Đường găng
@@ -138,7 +138,7 @@ Hợp đồng API (đường dẫn, dạng dữ liệu, mã lỗi) ghi trong spe
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 176 | **Tạo memo chạy nền:** một memo mỗi lúc, chạy trong process, hiện tiến độ, huỷ được, chờ đúng thời gian khi Slack giới hạn; một channel lỗi thì memo vẫn ra và ghi thiếu; app khởi động lại thì memo dở thành "gián đoạn", cho chạy lại. Lưu ý của từng channel và memo gộp theo chủ, không lưu tin gốc. Kiểm lại scope và dấu vân gateway trước khi chạy | `catchup` (tạo memo) | có | M | 172, 175 |
+| 176 ✅ | **Tạo memo chạy nền:** một memo mỗi lúc, chạy trong process, hiện tiến độ, huỷ được, chờ đúng thời gian khi Slack giới hạn; một channel lỗi thì memo vẫn ra và ghi thiếu; app khởi động lại thì memo dở thành "gián đoạn", cho chạy lại. Lưu ý của từng channel và memo gộp theo chủ, không lưu tin gốc. Kiểm lại scope và dấu vân gateway trước khi chạy | `catchup` (tạo memo) | có | M | 172, 175 |
 | 177 | **Trang đọc memo:** 5 nhóm, "đang chờ tôi" lên đầu; mỗi ý có workspace, channel, ngày và link tin gốc; ý bị rơi lúc gộp, tin nhắc tên chưa được ý nào dẫn, và dòng độ phủ; mở được danh sách ý của từng channel; danh sách memo cũ, xoá memo | `catchup` | có | M | 176 |
 
 **Cổng dùng thật:** user chạy 4–5 channel ở cả hai workspace trên máy thật, sau một kỳ nghỉ thật hoặc một kỳ nghỉ đã qua **khác** với kỳ dùng ở M0. Chấm G1, G2, G3 trong vision. Chưa có kết quả thì không coi là đạt.
