@@ -1,6 +1,6 @@
 # ADR-0070: Kết nối Slack chỉ đọc
 
-- Trạng thái: Proposed (170; chuyển Accepted cần user đồng ý vì thuộc nhóm bảo mật, `.claude/skills/advise/SKILL.md`; bổ sung ở 174)
+- Trạng thái: Accepted (2026-12-24, user duyệt trước khi mở 174: "Duyệt, mở 174b"; Proposed 2026-12-23 ở 170; gồm "Bổ sung 173")
 - Ngày: 2026-12-23
 - Story: 170 (`docs/features/170-slack-check/spec.md`)
 - Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 6; ADR-0028 (cấu trúc theo tool), ADR-0043 (niêm phong bí mật, dùng ở 174)
@@ -22,7 +22,7 @@ Nhiều lớp độc lập, một lớp hỏng thì các lớp còn lại vẫn 
 9. Dùng `fetch` của Node, không thêm thư viện Slack hay proxy.
 
 ## Bổ sung 173 (2026-12-24): phạm vi do admin khai
-Vẫn Proposed, chờ user duyệt cùng ADR.
+User duyệt cùng ADR 2026-12-24.
 - Admin khai **một** domain và danh sách workspace. Đo ở 170 cho thấy `auth.test` trả host riêng của workspace, không phải host tổ chức, nên lớp 7 so host của token với **host của từng workspace trong danh sách**, vẫn đúng từng ký tự.
 - Domain `<tên>.slack.com` chỉ nhận chính nó. Domain `<tổ chức>.enterprise.slack.com` nhận `<workspace>.slack.com`; host này không chứng minh workspace thuộc tổ chức, nên 174 phải đòi `enterprise_id` có mặt và giống nhau giữa các workspace đã kết nối.
 - Đổi domain chỉ khi danh sách trống, để workspace của tổ chức cũ không nằm lại.

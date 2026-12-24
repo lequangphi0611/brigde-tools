@@ -125,7 +125,7 @@ Cho 176b: `readConfirmedGateway(settings)` là `confirmedGateway` của `buildRe
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Tool chỉ admin (`ADMIN_ONLY_TOOLS`), Workspace được phép (`AllowedWorkspace`), Xác nhận gateway (`GatewayConfirmation`), Trạng thái gateway (`GatewayStatus`).
 - Context `catchup`: domain `allowed-workspace.ts`, `gateway-confirmation.ts`; application `source-settings.ts`, `catchup-line.ts`, port `allowed-workspace-repository.port.ts`, `current-ai-gateway.port.ts`; infrastructure `sqlite-allowed-workspace-repository.ts`; HTTP `tools/slack-catchup/http/slack-catchup-api.ts`.
 - Bảng `catchup_workspace` (migration 0047). Khoá `SettingStore`: `catchup.slackDomain`, `catchup.gatewayConfirmation`. Không event.
-- ADR: bổ sung ADR-0070 (domain và danh sách workspace) và ADR-0071 (admin xác nhận). **Cả hai giữ Proposed**, chờ user duyệt.
+- ADR: bổ sung ADR-0070 (domain và danh sách workspace) và ADR-0071 (admin xác nhận). Cả hai Accepted 2026-12-24 (user duyệt sau 173b).
 
 ## Kỹ thuật của Claude API/SDK cho luồng tạo memo
 User nhờ xem xét 2026-12-24 ("batches, streaming, ..."). **173b không gọi AI**, nên không kỹ thuật nào được thêm vào code ở story này; bảng dưới là quyết định cho các story có gọi AI. Mục ghi "đề xuất" chờ user đồng ý.
@@ -173,7 +173,7 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 - Mọi thay đổi ở `packages/ai-core`.
 
 ## Câu hỏi mở
-- [ ] ADR-0070 và ADR-0071 chờ user duyệt.
+- [x] ADR-0070 và ADR-0071: user duyệt 2026-12-24.
 - [ ] Ba đề xuất cho 176b: gọi song song, gọi lại một lần theo `retry-after`, lưu số token.
 - [ ] Có thêm phần thử gateway vào `litellm-check` không.
 - [ ] Host của workspace 2 (D-2).

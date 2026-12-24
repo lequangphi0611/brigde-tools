@@ -1,6 +1,6 @@
 # ADR-0071: Khoá gateway cho nội dung nhạy cảm
 
-- Trạng thái: Proposed (171; chuyển Accepted cần user đồng ý vì thuộc nhóm bảo mật, `.claude/skills/advise/SKILL.md`; 173 bổ sung phần admin xác nhận)
+- Trạng thái: Accepted (2026-12-24, user duyệt trước khi mở 174: "Duyệt, mở 174b"; Proposed 2026-12-23 ở 171; gồm "Bổ sung 173")
 - Ngày: 2026-12-23
 - Story: 171 (`docs/features/171-channel-summary/spec.md`)
 - Liên quan: vision `docs/product/tools/slack-catchup/vision.md` mục 6 "Ràng buộc LLM"; ADR-0040 (Kho bí mật AI, base URL một giá trị của app), ADR-0052 (luật key chung), ADR-0039 (AI core), ADR-0070 (kết nối Slack chỉ đọc)
@@ -16,7 +16,7 @@ User cho phép gửi nội dung Slack tới **LLM do khách hàng cung cấp**, 
 5. **Lỗi khoá là lỗi dừng.** Bước tóm (`SummarizeChannel`) gặp `gateway_*` thì dừng ngay, không gọi thêm.
 
 ## Bổ sung 173 (2026-12-24): admin xác nhận
-Vẫn Proposed, chờ user duyệt cùng ADR.
+User duyệt cùng ADR 2026-12-24.
 - Xác nhận lưu ở `SettingStore` (`catchup.gatewayConfirmation`: dấu vân, thời điểm, userId). Vắng hay hỏng là chưa xác nhận.
 - Admin gửi kèm dấu vân đang nhìn; khác dấu vân hiện tại thì từ chối `gateway_changed`, nên không xác nhận nhầm gateway chưa xem.
 - Tool đọc gateway hiện tại qua port `CurrentAiGateway` (dấu vân, dạng che), không thấy base URL. Trạng thái cho admin xem dùng cùng `gatewayLockVerdict` với lúc gọi AI.

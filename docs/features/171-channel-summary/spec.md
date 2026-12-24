@@ -130,7 +130,7 @@ Story này **không có route HTTP** và không có lệnh. Hợp đồng nội 
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Bản ghi channel (`ChannelTranscript`), Mã tin, Phần (tóm channel) (`SummaryChunk`), Ý của channel (`ChannelPoint`), Nhóm của memo (`NOTE_GROUPS`), Phán quyết thread (`ThreadVerdict`), Người đọc memo (`CatchupReader`), Độ phủ của channel, Khoá gateway (`gatewayLockVerdict`), Dấu vân gateway đã xác nhận.
 - Context `catchup` thêm phần tạo memo (domain thuần + use case `SummarizeChannel`); không bảng, không event, không migration.
 - Port mới: `CatchupAi` (application của `catchup`); fake `ScriptedCatchupAi` (`tools/slack-catchup/test-harness/`); adapter `catchupAiOf` / `buildRealCatchupAi` ở composition root (`AnthropicApiProvider`, Kho bí mật AI cấp credential).
-- ADR: `docs/architecture/adr/0071-gateway-lock-sensitive-content.md` (Proposed), `docs/architecture/adr/0072-two-step-memo-cross-check.md` (Proposed, 172 bổ sung bước gộp).
+- ADR: `docs/architecture/adr/0071-gateway-lock-sensitive-content.md` (Accepted 2026-12-24, user duyệt), `docs/architecture/adr/0072-two-step-memo-cross-check.md` (Accepted ở 172, 172 bổ sung bước gộp).
 
 ## Quyết định thiết kế
 - **D-1 Mã tin ngắn `m<n>`** thay cho `ts` của Slack: ngắn, AI ít chép sai; code giữ ánh xạ mã → `ts`. Đánh theo thời gian trên cả channel để các phần và lần hỏi lại dùng chung mã.

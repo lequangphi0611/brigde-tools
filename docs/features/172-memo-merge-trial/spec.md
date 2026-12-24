@@ -121,7 +121,7 @@ Story này **không có route HTTP**. Hợp đồng nội bộ cho 176 (chạy n
 - Context `catchup`: domain `memo-merge.ts`, `reader-mentions.ts`, `slack-message-link.ts`; application `read-channel-transcript.ts`, `lookup-people.ts`, `merge-memo.ts`. Không bảng, không event, không migration.
 - Port `SlackGateway` thêm `userInfo` (chỉ đọc; method `users.info` đã có trong `SLACK_READ_METHODS`).
 - Composition root: `catchupAiPreflight`, `openSlackMemoTrialRuntime`, `slackMemoTrialRuntime`.
-- ADR-0072 Accepted (bước 3 và 4 thêm vào, không đổi hướng). ADR-0071 giữ Proposed.
+- ADR-0072 Accepted (bước 3 và 4 thêm vào, không đổi hướng). ADR-0071 Accepted 2026-12-24 (user duyệt).
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 Lệnh riêng `slack-memo-trial`**, không gộp vào `slack-check`: lệnh này cần app.db, Kho bí mật AI và gọi AI; `slack-check` giữ nguyên là lệnh chỉ đo Slack.

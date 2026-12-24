@@ -169,7 +169,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Kết nối Slack chỉ đọc, Method đọc Slack (`SLACK_READ_METHODS`), Scope cho phép (`ALLOWED_SLACK_USER_SCOPES`), User token Slack (`SlackUserToken`), Domain Slack được phép (`SlackAllowedDomain`), Cửa sổ đọc (`VnDateWindow`), Thread cũ có trả lời mới (`oldThreads`).
 - Context mới: `catchup` của tool slack-catchup (`tools/slack-catchup/contexts/catchup`). Story này chỉ có domain thuần và application đọc Slack; không bảng, không event, không migration.
 - Port mới: `SlackGateway` (hệ ngoài Slack Web API), fake `FakeSlackGateway` ở `tools/slack-catchup/test-harness/`, adapter `HttpSlackGateway` (`fetch` của Node, không thêm dependency).
-- ADR: `docs/architecture/adr/0070-slack-read-only-connection.md` (Proposed), bổ sung ở 174.
+- ADR: `docs/architecture/adr/0070-slack-read-only-connection.md` (Accepted 2026-12-24, user duyệt), bổ sung ở 173, 174.
 
 ## Quyết định thiết kế
 - **D-1 Một context `catchup`** cho cả kết nối Slack và tạo memo (vision gọi là "catchup (kết nối Slack)" và "catchup (tạo memo)"). Tách khi 174 thêm bảng kết nối nếu thấy lớn. Orchestrator tự chốt theo quyền uỷ.
