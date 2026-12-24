@@ -30,6 +30,8 @@ export interface InstallRequest {
   readonly port?: number;
   /** `--commit`. */
   readonly commit?: string;
+  /** (180) Biến mang từ máy cũ, chỉ dùng trên macOS; biến do lệnh cài tự ghi hoặc chép từ phiên thì thắng. */
+  readonly extraEnv?: Readonly<Record<string, string>>;
 }
 
 /** Ngữ cảnh phiên chạy lệnh cài (lấy từ process ở `main.ts`, tiêm vào để test). */
@@ -122,7 +124,7 @@ export class InstallService {
     const mac = platform.id === "darwin";
     const nodePath = mac ? pickNodePath({ execPath: environment.nodePath, pathEnv: env["PATH"], sourceDir: environment.sourceDir, realpath: environment.realpath ?? ((file) => file) }) : environment.nodePath;
     const serviceEnv: Record<string, string> = mac
-      ? darwinServiceEnv({ env, homedir: environment.homedir, sourceDir: environment.sourceDir, nodePath, execPath: environment.nodePath, dataDir, ghHost: envHost })
+      ? { ...request.extraEnv, ...darwinServiceEnv({ env, homedir: environment.homedir, sourceDir: environment.sourceDir, nodePath, execPath: environment.nodePath, dataDir, ghHost: envHost }) }
       : { ...(envHost ? { GH_HOST: envHost } : {}), ...(env["APP_DATA_DIR"] ? { APP_DATA_DIR: env["APP_DATA_DIR"] } : {}) };
 
     // 2. Dựng release (từ đây có ghi file). Lỗi trước khi ghi current.txt thì dọn release dở dang.

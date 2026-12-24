@@ -5,15 +5,20 @@ import { fileURLToPath } from "node:url";
 import { systemClock } from "../../shared/ports/clock.port.ts";
 import { DeployService } from "./deploy-service.ts";
 import { HttpAppProbe } from "./infrastructure/http-app-probe.ts";
+import { MacRestoreHost } from "./infrastructure/mac-restore-host.ts";
+import { NodeMovePackageReader } from "./infrastructure/move-package/node-move-package-reader.ts";
 import { NodeDirLock } from "./infrastructure/node-dir-lock.ts";
 import { NodeInstallFiles } from "./infrastructure/node-install-files.ts";
+import { NodeRestoreTarget } from "./infrastructure/node-restore-target.ts";
 import { platformAdapters } from "./infrastructure/platform-adapters.ts";
 import { PnpmPackageManager, resolveCmdPath } from "./infrastructure/pnpm-package-manager.ts";
 import { SqliteDatabaseBackup } from "../../shared/infrastructure/sqlite/sqlite-database-backup.ts";
 import { StdinConfirm } from "./infrastructure/stdin-confirm.ts";
-import { InstallService } from "./install-service.ts";
+import { TtyPassphrasePrompt } from "./infrastructure/tty-passphrase-prompt.ts";
+import { InstallService, type InstallEnvironment } from "./install-service.ts";
 import { RollbackService } from "./rollback-service.ts";
 import { RestartService } from "./restart-service.ts";
+import { RestoreService } from "./restore-service.ts";
 import { runService } from "./run-service.ts";
 import { systemSleeper } from "./sleeper.port.ts";
 import { StartService } from "./start-service.ts";
@@ -42,18 +47,20 @@ const dirLock = new NodeDirLock(systemClock);
 const confirm = new StdinConfirm();
 const database = new SqliteDatabaseBackup();
 
+const installer = new InstallService({ ...common, packages, folders });
+const installEnvironment = (): InstallEnvironment => ({
+  platform: process.platform,
+  env,
+  homedir: homedir(),
+  // apps/app/src/cli/service/main.ts -> gốc repo
+  sourceDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", ".."),
+  nodePath: process.execPath,
+  realpath: (file) => realpathSync(file),
+  user: `${env["USERDOMAIN"] ?? ""}\\${env["USERNAME"] ?? userInfo().username}`.replace(/^\\/, ""),
+});
+
 const result = await runService(process.argv.slice(2), {
-  install: (request) =>
-    new InstallService({ ...common, packages, folders }).execute(request, {
-      platform: process.platform,
-      env,
-      homedir: homedir(),
-      // apps/app/src/cli/service/main.ts -> gốc repo
-      sourceDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", ".."),
-      nodePath: process.execPath,
-      realpath: (file) => realpathSync(file),
-      user: `${env["USERDOMAIN"] ?? ""}\\${env["USERNAME"] ?? userInfo().username}`.replace(/^\\/, ""),
-    }),
+  install: (request) => installer.execute(request, installEnvironment()),
   operate: {
     start: (root) => start.execute(root),
     stop: (root) => stop.execute(root),
@@ -73,6 +80,19 @@ const result = await runService(process.argv.slice(2), {
       out,
     }).execute(request, deployEnvironment, installRoot),
   rollback: (request) => new RollbackService({ ...stopDeps, confirm, database, dirLock, out }).execute(request, deployEnvironment, installRoot),
+  restore: () =>
+    new RestoreService({
+      reader: new NodeMovePackageReader(),
+      target: new NodeRestoreTarget(),
+      host: new MacRestoreHost(env),
+      prompt: new TtyPassphrasePrompt(),
+      scheduler,
+      files,
+      dirLock,
+      install: (request, environment) => installer.execute(request, environment),
+      start: (root) => start.execute(root),
+      out,
+    }).execute(installEnvironment()),
   // Chỉ lệnh `user` nạp module khôi phục (node:sqlite, context Identity); lệnh vận hành khác không đụng tới. L6 giữ nguyên.
   user: async (args) => (await import("../user/main-user.ts")).mainUser(args, installRoot),
   installRoot,
