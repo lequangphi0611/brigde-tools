@@ -288,10 +288,161 @@ Không cần thêm route `/__test__`: `reset` đã xoá mọi bảng, còn lại
 | Đang tải, lỗi mạng, 500 | `page.route` giữ hoặc trả lỗi, như các e2e có sẵn |
 
 ## UI (173f)
-Chờ bước design. Cần chốt: bố cục ba phần, câu chữ từng trạng thái và từng mã lỗi, `data-testid`. Ràng buộc:
-- Trang có testid `catchup-settings-page`; phần gateway có thuộc tính `data-status` mang mã trạng thái.
-- Gợi ý ở ô địa chỉ workspace: với Slack Enterprise phải ghi địa chỉ riêng của workspace, không phải địa chỉ tổ chức thấy trong link tin nhắn.
-- Không dùng chữ "gateway" trơ trọi: nói kèm đây là địa chỉ AI (LiteLLM) sẽ nhận nội dung Slack.
+Canvas (riêng tư): https://claude.ai/artifact/M5NE7o87AUJYefNrVt6kT9. Lệch giữa canvas và mục này thì theo mục này.
+
+### Hiểu người dùng
+- **Vai chính:** admin (`users.md`), biết rõ app, cấu hình một lần rồi hiếm khi quay lại. Member không thấy màn này.
+- **Vào từ đâu:** sidebar "Slack Catchup" > "Cài đặt Slack"; hoặc quay lại từ Cài đặt AI sau khi đặt base URL.
+- **Việc chính:** khai domain, thêm workspace, đồng ý cho gửi nội dung Slack tới địa chỉ AI. **Đã xong** khi ba nhãn là "Đã đặt", "N workspace", "Đã xác nhận".
+- **Lần đầu:** câu mở đầu nói thứ tự; phần workspace nói đặt domain trước; phần AI có link "Mở Cài đặt AI".
+- **Dễ sai:** ghi địa chỉ tổ chức vào ô workspace; đặt domain thường khi công ty dùng Enterprise; dán cả `https://…`; xác nhận mà không so dấu vân.
+- **Quay lại được:** domain đổi được khi chưa có workspace; workspace xoá rồi thêm lại được. Xác nhận AI **không rút lại được**, nên màn nói rõ trước khi bấm.
+- **Giả định:** (1) admin hiểu "domain", "workspace", "LiteLLM"; (2) người đặt base URL cũng là người xác nhận ở đây; (3) chủ yếu dùng màn rộng.
+
+### Khung trên canvas
+| Khung | Nội dung |
+|---|---|
+| 1–4 | đã đủ; lần đầu trống; có domain chưa workspace; theme tối kèm địa chỉ AI đã đổi |
+| 5–8 | đang tải; lỗi tải; hộp xác nhận xoá; `workspace_in_use` trong hộp |
+| 9–12 | `invalid_domain`; `workspaces_exist`; lỗi chung; đang lưu |
+| 13–19 | sáu mã lỗi thêm workspace; workspace đã mất ở tab khác |
+| 20–25 | bốn trạng thái gateway; gateway vừa đổi; gateway vừa mất |
+| 26–28 | hẹp 390px: đã đủ, lần đầu, hộp xoá |
+
+### Bố cục
+- `PageLayout` + `TopbarTitle`; thân tối đa 880px: câu mở đầu rồi ba thẻ theo thứ tự domain, workspace, địa chỉ AI. Dáng lấy từ `JiraSettings.module.css` (`block`, `head`, `facts`, `form` 560px, `field`, `input`, `actions`).
+- Chỉ ghép `Button`, `Notice`, `Dialog`, `StatusBadge`, `PageLayout`. Không component mới, **không thiếu token**.
+- Mỗi thẻ: `h2` (`t-title-section`) + `StatusBadge`, một câu mô tả (`t-meta`, `--ink-muted`), nội dung.
+- **Domain:** chưa đặt thì form, nút `primary`. Đã đặt, chưa có workspace thì địa chỉ đang lưu và form "Domain mới" (ô trống, nút `secondary`, để nút chính là "Thêm workspace"). Có workspace thì địa chỉ và câu giải thích, không form.
+- **Workspace:** danh sách `ul` (tên `t-body-strong`, địa chỉ mono `--ink-muted`, nút "Xoá" bên phải, kẻ `--border-subtle`), rồi `h3` và form thêm. Chọn danh sách thay bảng để màn hẹp không cuộn ngang.
+- **Địa chỉ AI:** cảnh báo nếu có, bảng giá trị, câu nhắc so dấu vân, câu hậu quả (`t-body`, `--ink`), câu lỗi, nút.
+- **Màn hẹp:** cùng DOM; sidebar thành thanh trên (< 900px); `facts` một cột (< 600px).
+- Icon tool `IconChat`, icon mục nav `IconSliders`.
+- `.input` có sẵn dùng font mono; ô "Tên gợi nhớ" cần thêm lớp dùng `--font-sans`.
+
+### Copy chính xác
+
+#### Chung
+| Chỗ | Copy |
+|---|---|
+| Tên tool / mục nav / tiêu đề | Slack Catchup / Cài đặt Slack / Cài đặt Slack |
+| Mở đầu | Cấu hình chung cho Slack Catchup, làm lần lượt từ trên xuống: đặt domain, thêm workspace, xác nhận địa chỉ AI. Đủ cả ba thì tool mới đọc được Slack và tạo memo. Chỉ admin thấy trang này. |
+| Đang tải | Đang tải cài đặt Slack… |
+| Lỗi tải | **Không tải được cài đặt Slack** / Kiểm tra app còn chạy rồi thử lại. / nút **Thử lại** |
+
+#### Domain
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề; nhãn | Domain Slack; Chưa đặt / Đã đặt |
+| Mô tả | Địa chỉ Slack của công ty. Tool chỉ nhận workspace thuộc domain này. |
+| Dòng đang lưu | Domain đang lưu |
+| Nhãn ô | chưa đặt: Domain; đã đặt: Domain mới |
+| Placeholder | tencongty |
+| Gợi ý | Nhập tên đứng trước .slack.com, vd. tencongty. Công ty dùng Slack Enterprise thì nhập đủ địa chỉ tổ chức, vd. tencongty.enterprise.slack.com. |
+| Nút | chưa đặt: Lưu domain; đã đặt: Đổi domain; đang gửi: Đang lưu… |
+| Lưu xong | Đã lưu domain. |
+| Đang có workspace | Đang có workspace nên chưa đổi được domain. Muốn đổi, xoá hết workspace ở phần bên dưới trước. |
+
+| `data-error` | Câu lỗi |
+|---|---|
+| `invalid_domain` | Domain không hợp lệ. Chỉ nhập tên hoặc địa chỉ Slack, vd. tencongty.slack.com: bỏ https:// ở đầu và mọi thứ sau .slack.com. |
+| `workspaces_exist` | Chưa đổi domain: vừa có workspace được thêm ở nơi khác, xem danh sách bên dưới. |
+| `failed` (mạng, 500, mã lạ) | Không lưu được domain. Kiểm tra app còn chạy rồi thử lại. |
+
+#### Workspace
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề; nhãn | Workspace được phép; Chưa có / {n} workspace |
+| Mô tả | Tool chỉ đọc channel trong các workspace ở danh sách này. Tối đa 10. |
+| Chưa có domain | Đặt domain Slack ở phần bên trên trước, rồi thêm workspace ở đây. |
+| Danh sách trống | Chưa có workspace nào. |
+| Tiêu đề form | Thêm workspace |
+| Ô 1: nhãn, placeholder, gợi ý | Tên gợi nhớ; Dự án A; Tên do bạn đặt để dễ nhận ra, tối đa 60 ký tự. |
+| Ô 2: nhãn, placeholder | Địa chỉ workspace; Enterprise: duan-a.slack.com; domain thường: {domain} |
+| Gợi ý ô 2, Enterprise | Ghi địa chỉ riêng của workspace, vd. duan-a.slack.com. Không ghi địa chỉ tổ chức {domain} thấy trong link tin nhắn. |
+| Gợi ý ô 2, domain thường | Ghi đúng {domain}: domain đang lưu không phải Slack Enterprise nên chỉ có một địa chỉ này. |
+| Nút | Thêm workspace; đang gửi: Đang thêm… |
+| Thêm xong | Đã thêm workspace “{tên}”. |
+| Nút dòng | Xoá (`aria-label`: Xoá workspace {tên}) |
+
+| `data-error` | Vị trí | Câu lỗi |
+|---|---|---|
+| `invalid_workspace_name` | ô tên | Tên gợi nhớ phải có 1 đến 60 ký tự và không chứa ký tự ẩn. |
+| `workspace_name_taken` | ô tên | Đã có workspace mang tên này (không phân biệt hoa thường). Đặt tên khác. |
+| `invalid_workspace_host` | ô địa chỉ | Địa chỉ không hợp lệ. Nhập dạng ten-workspace.slack.com: bỏ https:// ở đầu và mọi thứ sau .slack.com. |
+| `host_outside_domain`, domain thường | ô địa chỉ | Domain đang lưu là {domain} nên chỉ thêm được đúng địa chỉ đó. Nếu công ty dùng Slack Enterprise, đổi domain ở phần bên trên thành địa chỉ tổ chức trước. |
+| `host_outside_domain`, Enterprise (gõ địa chỉ tổ chức khác; không có khung) | ô địa chỉ | Đây là địa chỉ của tổ chức khác. Ghi địa chỉ riêng của workspace, vd. duan-a.slack.com. |
+| `workspace_exists` | ô địa chỉ | Địa chỉ này đã có trong danh sách. |
+| `workspace_limit` | trên nút | Đã đủ 10 workspace. Xoá một workspace không dùng nữa rồi thêm lại. |
+| `domain_not_set` (không có khung) | trên nút; form đã ẩn thì dưới câu "Đặt domain…" | Chưa thêm được: domain Slack chưa được đặt. Đặt domain ở phần bên trên rồi thêm lại. |
+| `failed` (mạng, 500, mã lạ; không có khung) | trên nút | Không thêm được workspace. Kiểm tra app còn chạy rồi thử lại. |
+
+#### Hộp xoá
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề | Xoá workspace “{tên}”? |
+| Thân | Địa chỉ: {địa chỉ}. Sau khi xoá, không ai đọc được channel của workspace này qua tool nữa. Memo đã tạo vẫn được giữ. Bạn có thể thêm lại workspace sau. |
+| Nút | Xoá workspace (đang gửi: Đang xoá…) / Huỷ |
+| `workspace_in_use`, trong hộp | Chưa xoá được: workspace này đang được dùng, còn người kết nối Slack hoặc còn memo đang chạy. Thử lại khi không còn ai dùng. |
+| `failed`, trong hộp (không có khung) | Không xoá được workspace. Kiểm tra app còn chạy rồi thử lại. |
+| `workspace_not_found`: đóng hộp, báo ở phần workspace | Workspace “{tên}” đã bị xoá trước đó. Danh sách đã được cập nhật. |
+
+#### Địa chỉ AI
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề | Địa chỉ AI nhận nội dung Slack |
+| Mô tả | Để tạo memo, tool gửi nội dung tin nhắn Slack tới AI qua gateway LiteLLM ở địa chỉ này. Địa chỉ lấy từ trang [Cài đặt AI]. (`no_gateway`: chữ thường, link nằm trong hộp) |
+| Nhãn | `no_gateway` Chưa có địa chỉ AI (neutral); `not_confirmed` Chưa xác nhận (neutral); `changed` Đã đổi, cần xác nhận lại (warning); `confirmed` Đã xác nhận (ok) |
+| Hộp `no_gateway` | **Chưa có địa chỉ AI dùng được** / Base URL của LiteLLM chưa được đặt hoặc cần nhập lại. Đặt ở trang Cài đặt AI, rồi quay lại đây để xác nhận. / link **Mở Cài đặt AI** |
+| Hộp `changed` | **Địa chỉ AI đã đổi sau lần xác nhận trước** / Tool không gửi nội dung Slack tới AI cho tới khi bạn xác nhận lại. |
+| Tên dòng | Địa chỉ (đã che); Dấu vân; `changed`: Dấu vân hiện tại, Dấu vân đã xác nhận; Xác nhận lúc (`changed`, `confirmed`) |
+| Nhắc so, `not_confirmed` | So hai giá trị này với khối “Base URL của LiteLLM” ở trang Cài đặt AI. Khớp thì xác nhận. |
+| Nhắc so, `changed` | So địa chỉ và dấu vân hiện tại với khối “Base URL của LiteLLM” ở trang Cài đặt AI. Khớp thì xác nhận. |
+| Hậu quả, trước nút | Bấm xác nhận là cho phép tool gửi nội dung tin nhắn Slack tới địa chỉ này. Trang này không có nút rút lại. |
+| Nút | Xác nhận địa chỉ AI này; đang gửi: Đang xác nhận… |
+| Xác nhận xong | Đã xác nhận địa chỉ AI. |
+| Ghi chú `confirmed` | Khi địa chỉ AI đổi, tool dừng gửi nội dung Slack và trang này yêu cầu xác nhận lại. |
+
+| `data-error` | Câu lỗi |
+|---|---|
+| `gateway_changed`, đã có dấu vân mới | Chưa xác nhận: địa chỉ AI vừa đổi sau khi bạn mở trang. Dấu vân mới là {fp}. So lại với trang Cài đặt AI rồi bấm xác nhận lần nữa. |
+| `gateway_changed`, tải lại lỗi nên còn dấu vân cũ (không có khung) | Chưa xác nhận: địa chỉ AI vừa đổi sau khi bạn mở trang. Không tải được dấu vân mới, hãy tải lại trang. |
+| `no_gateway` | Chưa xác nhận: địa chỉ AI vừa không còn dùng được. |
+| `failed` (không có khung) | Không xác nhận được. Kiểm tra app còn chạy rồi thử lại. |
+
+"Xác nhận lúc" dùng `formatDateTime` có sẵn (`dd/MM/yyyy HH:mm`).
+
+### data-testid và data-*
+- **Trang:** `nav-catchup-settings`, `catchup-settings-page`, `catchup-settings-loading`, `catchup-settings-error`, `catchup-settings-retry`
+- **Domain:** `catchup-domain-block`, `catchup-domain-state` (`data-state` = `not_set` | `set`), `catchup-domain-saved`, `catchup-domain-form`, `catchup-domain-input`, `catchup-domain-save`, `catchup-domain-saved-note`, `catchup-domain-locked`, `catchup-domain-error` (`data-error`)
+- **Workspace:** `catchup-workspace-block` (`data-state` = `needs_domain` | `empty` | `list`), `catchup-workspace-state` (cùng `data-state`), `catchup-workspace-needs-domain`, `catchup-workspace-empty`, `catchup-workspace-list`, `catchup-workspace-row` (`data-workspace-id`), `catchup-workspace-name`, `catchup-workspace-host`, `catchup-workspace-remove`, `catchup-workspace-form`, `catchup-workspace-name-input`, `catchup-workspace-host-input`, `catchup-workspace-host-hint`, `catchup-workspace-add`, `catchup-workspace-added-note`, `catchup-workspace-error` (`data-error`), `catchup-workspace-gone`
+- **Hộp xoá:** `catchup-workspace-remove-dialog`, `catchup-workspace-remove-confirm`, `catchup-workspace-remove-cancel`, `catchup-workspace-remove-error` (`data-error`)
+- **Địa chỉ AI:** `catchup-gateway-block` (`data-status` = mã trạng thái), `catchup-gateway-state` (`data-state` = mã trạng thái), `catchup-gateway-settings-link` (luôn đúng một link), `catchup-gateway-none`, `catchup-gateway-changed`, `catchup-gateway-masked`, `catchup-gateway-fingerprint` (hiện tại), `catchup-gateway-confirmed-fingerprint` (chỉ `changed`), `catchup-gateway-confirmed-at`, `catchup-gateway-confirm`, `catchup-gateway-confirmed-note`, `catchup-gateway-error` (`data-error`)
+- Trừ `catchup-settings-page` và `nav-catchup-settings` (spec đã đặt), các testid trên là đề xuất. Tên mã đứng trong `data-error`, không hiện ra chữ.
+
+### Focus và a11y
+- Mỗi thẻ là `section` có `aria-labelledby`; `h2` có `tabIndex={-1}`.
+- Câu lỗi `role="alert"`; câu thành công nằm trong vùng `role="status"`; đang tải `role="status"` + `aria-busy`.
+- Ô nhập có `label`, `aria-describedby` tới gợi ý và câu lỗi. Chỉ lỗi của chính ô mới đặt `aria-invalid` và viền đỏ, rồi đưa focus về ô đó. `workspace_limit`, `domain_not_set`, `failed` không bôi đỏ ô nào.
+- Đang gửi: nút thao tác đó `disabled` + `aria-busy`, ô nhập `readOnly` để không mất chữ gõ thêm; phần khác vẫn dùng được.
+- Thêm xong: hai ô trống, focus về "Tên gợi nhớ". Lưu domain xong: ô trống, focus về ô domain.
+- Hộp xoá: focus đầu ở "Huỷ"; Escape = Huỷ; huỷ thì focus về nút "Xoá" của dòng; xoá xong hoặc `workspace_not_found` thì focus về `h2` phần workspace.
+- Nút hay form biến mất (xác nhận xong, `workspaces_exist`, 409 `no_gateway`): focus về `h2` của phần đó.
+- Câu lỗi giữ tới lần gửi kế tiếp cùng phần, trừ: `workspaces_exist` ẩn khi danh sách trống; `gateway_changed` ẩn khi trạng thái thành `confirmed`.
+- Câu lỗi đặt sau khi tải lại xong, để `gateway_changed` lấy đúng dấu vân mới.
+
+### Lệch, làm rõ, thêm ngoài AC
+| # | Nội dung | Quyết (orchestrator nhận hết) |
+|---|---|---|
+| 1 | Tiêu đề phần gateway là "Địa chỉ AI nhận nội dung Slack"; "gateway LiteLLM" chỉ ở câu mô tả | Nhận: đúng ràng buộc không dùng "gateway" trơ trọi |
+| 2 | Câu hậu quả "không có nút rút lại" trước nút xác nhận (AC không nêu) | Nhận: thao tác không hoàn tác được, liên quan dữ liệu Slack |
+| 3 | Ba câu báo thành công (AC không nêu) | Nhận: nút hoặc chữ vừa gõ biến mất, cần biết đã xong |
+| 4 | Domain thường chỉ thêm được đúng một workspace (luật 173b); gợi ý và lỗi nói rõ, form vẫn hiện để AC-15 thử được | Nhận |
+| 5 | AC-13 không nói ô domain sau khi lưu: chọn để trống, địa chỉ lưu hiện ngay trên | Nhận |
+| 6 | Trạng thái `confirmed` hiện thêm địa chỉ đã che | Nhận |
+| 7 | `workspace_in_use` chưa nói được cách gỡ vì chưa có màn kết nối hay memo | Nhận cho 173f; 178f thay cả hộp |
+| 8 | Nút dùng "Xoá" theo 173; spec 178 gọi là "Gỡ" | Giữ "Xoá"; 178f đổi một lượt nếu muốn |
+| 9 | 400 `invalid_input` (thân quá 2 KiB) đang rơi vào câu chung "Kiểm tra app…", hơi lệch | Chấp nhận, rất hiếm |
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 `ADMIN_ONLY_TOOLS`** trong danh mục nền tảng: tool có thật, chỉ admin, chưa cấp được. Không dùng `SYSTEM_TOOLS` (khu quản trị của nền tảng, không bao giờ cấp được). Khi làm M4 thì chuyển sang `GRANTABLE_TOOLS`; vì vậy route đọc vẫn khai `adminOnly` để chuyển mà quên cũng không lộ.
@@ -353,3 +504,4 @@ advisor: bỏ qua lượt agent riêng; phiên này không mở subagent, orches
 | 6b Có gì mới | 2026-12-24 | Để 173f soạn: người dùng chưa thấy gì, story 173 chưa ✅ |
 | 173f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-10 tới AC-20, tác động web, cách dựng trạng thái e2e. Harness đủ, API không thiếu gì chặn việc. Chờ user: sửa e2e 088, 145 |
 | 173f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-10 tới AC-20 và D-9 tới D-13 theo quyền user cấp (spec, ADR, design, khoá e2e). advisor: bỏ qua — chỉ là giao diện theo khuôn `jira-settings`, API không đổi. User đồng ý sửa và khoá lại e2e 088, 145 |
+| 173f-2 Design, GATE 2 | 2026-12-24 | Canvas 28 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 9 chỗ lệch, AC không đổi. Kế: e2e |
