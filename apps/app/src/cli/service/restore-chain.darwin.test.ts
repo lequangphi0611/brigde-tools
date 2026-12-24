@@ -115,15 +115,20 @@ describe.skipIf(process.platform === "win32")("Khôi phục cả chuỗi trên t
     expect(sha256(path.join(dataDir, "app.db"))).not.toBe("");
   });
 
-  it.each(["SIGINT", "SIGHUP"] as const)("%s khi thư mục tạm đang có bản rõ: xoá rồi mới thoát (AC-5)", { timeout: 20_000 }, async (signal) => {
+  it.each([
+    ["SIGINT", "thư mục tạm", 'const staging = target.createStaging(base + "/data"); writeFileSync(staging + "/app.db", "ban ro");'],
+    ["SIGHUP", "thư mục tạm", 'const staging = target.createStaging(base + "/data"); writeFileSync(staging + "/app.db", "ban ro");'],
+    ["SIGINT", "cấu hình Claude CLI", 'target.guardPlaintext(base + "/c.json"); writeFileSync(base + "/c.json", "ban ro");'],
+  ] as const)("%s khi %s đang có bản rõ: xoá rồi mới thoát (AC-5, AC-8)", { timeout: 20_000 }, async (signal, _what, prepare) => {
     const base = fs.mkdtempSync(path.join(tmpdir(), "bt-tin-hieu-"));
     cleanups.push(() => fs.rmSync(base, { recursive: true, force: true }));
     const module = path.join(path.dirname(fileURLToPath(import.meta.url)), "infrastructure", "node-restore-target.ts");
     const code = `
       const { NodeRestoreTarget } = await import(${JSON.stringify(module)});
       const { writeFileSync } = await import("node:fs");
-      const staging = new NodeRestoreTarget().createStaging(${JSON.stringify(path.join(base, "data"))});
-      writeFileSync(staging + "/app.db", "ban ro");
+      const base = ${JSON.stringify(base)};
+      const target = new NodeRestoreTarget();
+      ${prepare}
       console.log("san-sang");
       setInterval(() => {}, 1000);`;
     const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", "--import", "tsx", "--input-type=module", "-e", code], { stdio: ["ignore", "pipe", "inherit"] });

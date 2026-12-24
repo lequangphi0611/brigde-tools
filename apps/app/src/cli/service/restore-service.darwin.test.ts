@@ -72,17 +72,23 @@ async function setup(options: OldMachineOptions = {}) {
       install: async (request, environment) => {
         const has = fs.existsSync(claudeConfig);
         s.installs.push({ request, env: environment.env, claudeConfig: has ? fs.readFileSync(claudeConfig, "utf8") : null, mode: has ? fs.statSync(claudeConfig).mode & 0o777 : null });
-        return s.installResult;
+        const result = s.installResult;
+        // Như InstallService thật: service.json có biến mang sang và biến CA/proxy của phiên.
+        const env = Object.fromEntries(Object.entries({ ...request.extraEnv, ...environment.env }).filter(([k, v]) => v && (k in (request.extraEnv ?? {}) || /PROXY|CA_CERTS|APP_DATA_DIR/.test(k)))) as Record<string, string>;
+        if (result.exitCode === 0) writeService(env);
+        return result;
       },
       start: async () => (s.starts++, s.startResult),
       out: (line) => void s.lines.push(line),
     });
     return service.execute({ platform, env: s.env, homedir: home, sourceDir: pkg.sourceDir, nodePath: "/usr/bin/node", user: "an" });
   };
+  const writeService = (env: Record<string, string>) =>
+    s.files.writeText(path.join(root, "service.json"), serializeServiceConfig({ port: 4317, nodePath: "/n", taskName: "Bridge Tools", env, installedAt: "2027-01-03T00:00:00.000Z" }));
   /** Như sau khi `install` đã đăng ký tác vụ cho đúng dữ liệu này. */
   const markInstalled = (appDataDir = dataDir) => {
     s.scheduler.state = "ready";
-    s.files.writeText(path.join(root, "service.json"), serializeServiceConfig({ port: 4317, nodePath: "/n", taskName: "Bridge Tools", env: { APP_DATA_DIR: appDataDir }, installedAt: "2027-01-03T00:00:00.000Z" }));
+    writeService({ APP_DATA_DIR: appDataDir });
     s.files.writeText(path.join(root, "current.txt"), "20270103-000000");
   };
   const state = () => JSON.parse(fs.readFileSync(path.join(dataDir, "restore.json"), "utf8")) as Record<string, unknown>;
@@ -288,9 +294,38 @@ describe.skipIf(process.platform === "win32")("RestoreService: không ghi đè (
     expect(sha256(path.join(s.dataDir, "app.db"))).toBe(s.dbSha);
   });
 
+  it("APP_DATA_DIR có dấu / cuối, thư mục đã có hay chưa: khôi phục đúng chỗ, không để lại thư mục tạm", async () => {
+    const s = await setup();
+    for (const exists of [true, false]) {
+      const dir = path.join(base, `du-lieu-${exists}`);
+      if (exists) fs.mkdirSync(dir);
+      s.env["APP_DATA_DIR"] = `${dir}/`;
+      expect(await s.run()).toBe(0);
+      expect(sha256(path.join(dir, "app.db"))).toBe(s.dbSha);
+      expect(s.installs.at(-1)!.env["APP_DATA_DIR"]).toBe(dir);
+      expect(fs.readdirSync(base).concat(fs.readdirSync(dir)).filter((n) => n.includes("restoring"))).toEqual([]);
+    }
+  });
+
+  it("dataDir là symlink: tới thư mục rỗng thì khôi phục vào đó, chạy lại vẫn nhận ra; symlink hỏng thì data_exists", async () => {
+    const s = await setup();
+    const real = path.join(base, "o-ngoai");
+    fs.mkdirSync(real);
+    fs.mkdirSync(s.share, { recursive: true });
+    fs.symlinkSync(real, s.dataDir);
+    expect(await s.run()).toBe(0);
+    expect([sha256(path.join(real, "app.db")), fs.lstatSync(s.dataDir).isSymbolicLink()]).toEqual([s.dbSha, true]);
+    expect([await s.run(), s.lines[0]]).toEqual([0, "[restore] OK already_restored"]);
+    fs.rmSync(s.dataDir);
+    fs.symlinkSync(path.join(base, "khong-co"), s.dataDir);
+    expect([await s.run(), s.lines[0], s.asked]).toEqual([2, "[restore] FAIL data_exists", 1]);
+  });
+
   it("đã có bản cài khác: already_installed kèm lệnh gỡ; có cả dữ liệu thì in cả hai", async () => {
     const s = await setup();
     s.markInstalled("/noi/khac");
+    expect([await s.run(), s.lines]).toEqual([2, ["[restore] FAIL already_installed", expect.stringContaining("--dir")]]);
+    s.files.writeText(path.join(s.root, "bridge-tools"), "");
     expect([await s.run(), s.lines]).toEqual([2, ["[restore] FAIL already_installed", expect.stringContaining(`'${path.join(s.root, "bridge-tools")}' uninstall`)]]);
     s.files.writeText(path.join(s.dataDir, "app.db"), "cũ");
     expect(await s.run()).toBe(2);
@@ -381,6 +416,39 @@ describe.skipIf(process.platform === "win32")("RestoreService: hỏng giữa ch�
     const inRelease = path.join(s.root, "releases", "20270103-000000", "config", "claude-cli.local.json");
     expect(fs.statSync(inRelease).mode & 0o777).toBe(0o600);
     expect(s.state()).toMatchObject({ done: true });
+  });
+
+  it("bị tắt cứng giữa lúc install: lần sau xoá cấu hình Claude CLI còn sót ở mã nguồn, kể cả khi chỉ start hoặc đã xong", async () => {
+    const s = await setup();
+    s.installResult = { lines: [], exitCode: 1 };
+    await s.run();
+    s.markInstalled();
+    for (const line of ["[restore] OK port=4317", "[restore] OK already_restored"]) {
+      s.files.writeText(s.claudeConfig, "token còn sót");
+      expect([await s.run(), s.lines.includes(line), fs.existsSync(s.claudeConfig)]).toEqual([0, true, false]);
+    }
+  });
+
+  it("chạy lại qua start: biến CA/proxy vừa export mà bản cài chưa có thì vẫn nhắc (AC-10)", async () => {
+    const s = await setup();
+    s.installResult = { lines: [], exitCode: 1 };
+    await s.run();
+    s.markInstalled();
+    s.env["HTTPS_PROXY"] = "http://proxy";
+    expect([await s.run(), s.lines.includes("[restore] WARN env_needed name=HTTPS_PROXY")]).toEqual([0, true]);
+  });
+
+  it("không ghi được trạng thái cuối: app vẫn chạy, chỉ WARN; trạng thái cũ còn nguyên nên chạy lại được", async () => {
+    const s = await setup();
+    const real = s.target.replacePrivateText.bind(s.target);
+    s.target.replacePrivateText = () => {
+      throw new Error("ổ đầy");
+    };
+    expect([await s.run(), s.lines.includes("[restore] WARN state_not_cleared"), s.state()["done"]]).toEqual([0, true, false]);
+    s.markInstalled();
+    s.target.replacePrivateText = real;
+    expect([await s.run(), s.state()["done"], fs.statSync(path.join(s.dataDir, "restore.json")).mode & 0o777]).toEqual([0, true, 0o600]);
+    expect(tree(s.dataDir).some((f) => f.endsWith(".tmp"))).toBe(false);
   });
 
   it("dữ liệu của gói đã nhận nhưng tác vụ thuộc bản cài khác: already_installed, không gợi ý đổi tên dữ liệu", async () => {

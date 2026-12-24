@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carriedServiceEnv, hasWindowsPath, missingNetworkEnv, restoredAppConfig, restoredClaudeConfig } from "./restore-config.ts";
+import { carriedServiceEnv, hasWindowsPath, missingNetworkEnv, preferSessionEnv, restoredAppConfig, restoredClaudeConfig } from "./restore-config.ts";
 import { parseRestoreState, serializeRestoreState, type PendingRestore } from "./restore-state.ts";
 
 describe("hasWindowsPath", () => {
@@ -70,8 +70,12 @@ describe("cấu hình Claude CLI (180, AC-9)", () => {
 });
 
 describe("biến CA/proxy còn thiếu (180, AC-10)", () => {
-  it("chỉ nêu biến máy cũ có mà không nguồn nào có; không phân biệt hoa/thường, giá trị rỗng coi như không có", () => {
-    expect(missingNetworkEnv(["HTTPS_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS"], { https_proxy: "http://p", NO_PROXY: "" }, { NODE_EXTRA_CA_CERTS: "/ca" })).toEqual(["NO_PROXY"]);
+  it("chỉ nêu biến máy cũ có mà bản cài không có; không phân biệt hoa/thường, giá trị rỗng coi như không có", () => {
+    expect(missingNetworkEnv(["HTTPS_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS"], { https_proxy: "http://p", NO_PROXY: "", NODE_EXTRA_CA_CERTS: "/ca" })).toEqual(["NO_PROXY"]);
+  });
+
+  it("biến mang sang: phiên có cùng tên thì lấy của phiên, kể cả khác hoa/thường; rỗng thì giữ giá trị cũ", () => {
+    expect(preferSessionEnv({ TZ: "Asia/Ho_Chi_Minh", HTTPS_PROXY: "http://cu", NO_PROXY: "a" }, { TZ: "UTC", https_proxy: "http://moi", NO_PROXY: "", KHAC: "x" })).toEqual({ TZ: "UTC", HTTPS_PROXY: "http://moi", NO_PROXY: "a" });
   });
 });
 

@@ -33,6 +33,12 @@ export function carriedServiceEnv(old: Readonly<Record<string, string>>): Carrie
   return { env, dropped };
 }
 
+/** Biến mang sang mà phiên Terminal cũng có thì lấy của phiên. Tên so không phân biệt hoa/thường (`https_proxy`). */
+export function preferSessionEnv(carried: Readonly<Record<string, string>>, session: Env): Record<string, string> {
+  const bySession = new Map(Object.entries(session).flatMap(([name, value]) => (value ? [[name.toUpperCase(), value] as const] : [])));
+  return Object.fromEntries(Object.entries(carried).map(([name, value]) => [name, session[name] || (bySession.get(name.toUpperCase()) ?? value)]));
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function parseObject(text: string): Record<string, unknown> | null {
@@ -120,8 +126,8 @@ export function claudeSettingsPath(dataDir: string): string {
   return path.posix.join(dataDir, CLAUDE_SETTINGS_FILE);
 }
 
-/** Tên biến CA/proxy máy cũ có mà cả phiên này lẫn phần mang sang đều không có. */
-export function missingNetworkEnv(old: readonly string[], ...available: readonly Env[]): string[] {
-  const has = new Set(available.flatMap((env) => Object.entries(env).flatMap(([name, value]) => (value ? [name.toUpperCase()] : []))));
+/** Tên biến CA/proxy máy cũ có mà app trên máy này không nhận được (`env` của `service.json` đã cài). */
+export function missingNetworkEnv(old: readonly string[], installed: Env): string[] {
+  const has = new Set(Object.entries(installed).flatMap(([name, value]) => (value ? [name.toUpperCase()] : [])));
   return NETWORK_ENV_NAMES.filter((name) => old.includes(name) && !has.has(name));
 }

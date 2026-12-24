@@ -23,17 +23,33 @@ const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 export class NodeRestoreTarget implements RestoreTarget {
   private stopGuarding: (() => void) | null = null;
 
-  /** Ctrl+C hay đóng Terminal khi thư mục tạm đang có bản rõ: xoá nó rồi mới thoát. */
-  private guard(staging: string): void {
+  guardPlaintext(file: string): () => void {
     const onSignal = (): void => {
-      fs.rmSync(staging, { recursive: true, force: true });
+      fs.rmSync(file, { recursive: true, force: true });
       process.exit(130);
     };
     for (const signal of SIGNALS) process.once(signal, onSignal);
-    this.stopGuarding = () => {
+    return () => {
       for (const signal of SIGNALS) process.off(signal, onSignal);
-      this.stopGuarding = null;
     };
+  }
+
+  private stopGuardingStaging(): void {
+    this.stopGuarding?.();
+    this.stopGuarding = null;
+  }
+
+  followLink(dataDir: string): string {
+    const isLink = fs.lstatSync(dataDir, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+    // Symlink hỏng: giữ nguyên, `isFree` trả false.
+    return isLink && fs.existsSync(dataDir) ? fs.realpathSync(dataDir) : dataDir;
+  }
+
+  replacePrivateText(file: string, text: string): void {
+    const temp = `${file}.tmp`;
+    fs.rmSync(temp, { force: true });
+    fs.writeFileSync(temp, text, { flag: "wx", mode: 0o600, flush: true });
+    fs.renameSync(temp, file);
   }
 
   isFree(dataDir: string): boolean {
@@ -55,14 +71,14 @@ export class NodeRestoreTarget implements RestoreTarget {
       return;
     }
     for (const name of names) if (name.startsWith(prefix)) fs.rmSync(path.join(parent, name), { recursive: true, force: true });
-    this.stopGuarding?.();
+    this.stopGuardingStaging();
   }
 
   createStaging(dataDir: string): string {
     fs.mkdirSync(path.dirname(dataDir), { recursive: true });
     // mkdtemp tạo thư mục với quyền 0700.
     const staging = fs.mkdtempSync(dataDir + STAGING_SUFFIX);
-    this.guard(staging);
+    this.stopGuarding = this.guardPlaintext(staging);
     return staging;
   }
 
@@ -75,7 +91,7 @@ export class NodeRestoreTarget implements RestoreTarget {
     fsyncPath(staging);
     // POSIX: đổi tên lên một thư mục rỗng thì được, lên thư mục có dữ liệu thì bị từ chối.
     fs.renameSync(staging, dataDir);
-    this.stopGuarding?.();
+    this.stopGuardingStaging();
     fsyncPath(path.dirname(dataDir));
   }
 

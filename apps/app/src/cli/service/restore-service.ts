@@ -5,7 +5,7 @@ import { formatDeployDetail, formatDeployLine, type DeployDetailKey, type Deploy
 import { maxMigrationInDir } from "./domain/max-migration.ts";
 import { parseOrigin, partTarget } from "./domain/move-package.ts";
 import { parseCurrentRelease } from "./domain/release-id.ts";
-import { carriedServiceEnv, claudeSettingsPath, missingNetworkEnv, restoredAppConfig, restoredClaudeConfig } from "./domain/restore-config.ts";
+import { carriedServiceEnv, claudeSettingsPath, missingNetworkEnv, preferSessionEnv, restoredAppConfig, restoredClaudeConfig } from "./domain/restore-config.ts";
 import { parseRestoreState, RESTORE_STATE_FILE, serializeRestoreState, type PendingRestore } from "./domain/restore-state.ts";
 import { isValidPort, parseServiceConfig } from "./domain/service-config.ts";
 import { servicePlatform, type ServicePlatform } from "./domain/service-platform.ts";
@@ -106,7 +106,8 @@ export class RestoreService {
 
     let dataDir: string;
     try {
-      dataDir = resolveDataDir(environment.env, environment.platform, homedir);
+      // Một dạng duy nhất từ đây trở đi: dấu `/` cuối hay symlink làm sai chỗ đặt thư mục tạm và lúc đổi tên.
+      dataDir = target.followLink(p.resolve(resolveDataDir(environment.env, environment.platform, homedir)));
     } catch {
       return this.fail(2, "config_invalid", "field=APP_DATA_DIR");
     }
@@ -116,6 +117,7 @@ export class RestoreService {
     if (lock === "busy") this.fail(2, "busy");
     try {
       target.removeLeftovers(dataDir);
+      files.removeFile(p.join(sourceDir, ...CLAUDE_CONFIG));
       const state = parseRestoreState(files.readTextOrNull(p.join(dataDir, RESTORE_STATE_FILE)));
       if (state?.packageId === locked.manifest.packageId) {
         if (state.done) {
@@ -158,7 +160,9 @@ export class RestoreService {
   }
 
   private noteUninstall(platform: ServicePlatform, installRoot: string): void {
-    this.note(`máy này đã có một bản cài khác; gỡ trước (dữ liệu của nó được giữ): ${shQuote(platform.path.join(installRoot, platform.command.fileName))} uninstall`);
+    const command = platform.path.join(installRoot, platform.command.fileName);
+    const how = this.deps.files.exists(command) ? `${shQuote(command)} uninstall` : `chạy "${platform.command.fileName} uninstall" trong thư mục cài đã chọn bằng --dir`;
+    this.note(`máy này đã có một bản cài khác; gỡ trước (dữ liệu của nó được giữ): ${how}`);
   }
 
   private async unlock(locked: LockedPackage): Promise<UnlockedPackage> {
@@ -259,7 +263,7 @@ export class RestoreService {
 
   /** Chặng 2: cài (hoặc chỉ chạy, nếu lần trước đã cài), rồi báo việc còn lại. */
   private async bringUp(platform: ServicePlatform, environment: InstallEnvironment, paths: Paths, state: PendingRestore): Promise<void> {
-    const { scheduler, files } = this.deps;
+    const { scheduler, files, target } = this.deps;
     const { path: p, paths: sp } = platform;
     const { sourceDir, dataDir, installRoot } = paths;
     const warnings: string[][] = state.droppedEnv.map((name) => ["env_dropped", `name=${name}`]);
@@ -281,15 +285,16 @@ export class RestoreService {
       step = "install";
       this.line("STEP", step);
       this.note("cài phụ thuộc và build, mất vài phút");
+      const stopGuarding = target.guardPlaintext(configInSource);
       try {
-        files.removeFile(configInSource);
         if (claude.text !== null) writeClaudeConfig(configInSource, claude.text);
         result = await this.deps.install(
-          { port: state.port, extraEnv: state.env, ...(state.commit === null ? {} : { commit: state.commit }) },
-          { ...environment, env: { ...environment.env, GH_HOST: undefined } },
+          { port: state.port, extraEnv: preferSessionEnv(state.env, environment.env), ...(state.commit === null ? {} : { commit: state.commit }) },
+          { ...environment, env: { ...environment.env, GH_HOST: undefined, APP_DATA_DIR: dataDir } },
         );
       } finally {
         files.removeFile(configInSource);
+        stopGuarding();
       }
     } else {
       const installed = parseServiceConfig(files.readTextOrNull(sp.serviceJson(installRoot)));
@@ -314,7 +319,7 @@ export class RestoreService {
     }
 
     try {
-      files.writeText(p.join(dataDir, RESTORE_STATE_FILE), serializeRestoreState({ packageId: state.packageId, name: state.name, port: state.port, done: true }), PRIVATE_FILE);
+      target.replacePrivateText(p.join(dataDir, RESTORE_STATE_FILE), serializeRestoreState({ packageId: state.packageId, name: state.name, port: state.port, done: true }));
     } catch {
       warnings.push(["state_not_cleared"]);
     }
@@ -347,7 +352,7 @@ export class RestoreService {
     if (files.exists(oldLogs)) this.detail("logs_old", oldLogs);
 
     const all = [...warnings];
-    const missing = missingNetworkEnv(state.networkEnv, environment.env, state.env);
+    const missing = missingNetworkEnv(state.networkEnv, parseServiceConfig(files.readTextOrNull(serviceJson))?.env ?? {});
     all.push(...missing.map((name) => ["env_needed", `name=${name}`]));
     for (const parts of all) this.line("WARN", ...parts);
     if (all.some(([code]) => code === "env_dropped" || code === "env_needed")) this.note(`biến nào còn cần thì thêm vào "env" trong ${serviceJson}, rồi chạy: ${shQuote(p.join(installRoot, platform.command.fileName))} restart`);
