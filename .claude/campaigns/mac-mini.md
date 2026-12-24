@@ -16,7 +16,7 @@
 | 2 | 179 cài và chạy nền trên macOS | /feature | ✅ | 4a2c7a45 |
 | 3 | 182 deploy, rollback trên macOS | /feature | ✅ | 7bbe1021 |
 | 4 | 180 khôi phục trên máy mới | /feature | ✅ | 648b6760 |
-| 5 | 183 đóng gói trên Windows | /feature | chờ | |
+| 5 | 183 đóng gói trên Windows | /feature | đang làm | |
 
 ## Hẹn kế
 Không hẹn giờ; xong story thì mở session mới cho story kế.

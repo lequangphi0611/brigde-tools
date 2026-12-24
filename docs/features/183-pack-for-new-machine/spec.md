@@ -1,6 +1,6 @@
 # 183 — Đóng gói app trên Windows để chuyển máy
 
-- Trạng thái: draft (kế hoạch implement viết khi tới lượt)
+- Trạng thái: approved
 - Tool: platform
 - Context: CLI vận hành (`apps/app/src/cli/service/`), ngoài process app
 - Cần UI: không
@@ -59,6 +59,13 @@ Scenario: AC-2 Thấy danh sách trước khi quyết
   And biến CA/proxy đang đặt trên máy cũ được nêu tên, không nêu giá trị
   And trả lời khác "y" thì in "[pack] CANCEL", không ghi gì, app không bị dừng
 
+Scenario: AC-2b Biết ngay thứ mà máy mới sẽ từ chối
+  Given config.json thiếu máy chủ GitHub hoặc có khoá sai, cổng ngoài khoảng cho phép, DB không có, DB hỏng hoặc mới hơn mã nguồn của bản đang chạy
+  When chạy "bridge-tools.cmd pack"
+  Then in "[pack] FAIL <mã>" trước khi hỏi gì, mã thoát 2, app vẫn chạy
+  And khoá chủ hỏng thì không dừng, nhưng danh sách ghi rõ là không mang theo và phải nhập lại key trên máy mới
+  And chạy bằng "pnpm -s service pack" từ thư mục nguồn, hay trên hệ khác Windows, thì bị từ chối
+
 Scenario: AC-3 Mật khẩu gói
   When nhập mật khẩu
   Then chữ không hiện khi gõ; ngắn hơn 12 ký tự hoặc hai lần khác nhau thì hỏi lại, app vẫn chạy
@@ -74,10 +81,17 @@ Scenario: AC-4 Dữ liệu được chốt và máy cũ thôi chạy
   And dữ liệu trên máy cũ còn nguyên
   And không tắt được tác vụ thì gói vẫn dùng được, kèm WARN task_not_disabled và cách tắt tay
 
+Scenario: AC-4b Đóng gói lại
+  Given đã đóng gói một lần (app dừng, tác vụ đang tắt), nhưng quên mật khẩu hoặc mất file
+  When chạy lại "pack"
+  Then tạo được gói mới như lần đầu, không phải bật lại tác vụ
+
 Scenario: AC-5 Đóng gói lỗi thì máy cũ chạy tiếp
   Given một bước sau khi dừng app bị lỗi (DB hỏng, ổ đầy, tạo file gói lỗi)
   When lệnh kết thúc
-  Then app được chạy lại, tác vụ không bị tắt, in "[pack] FAIL step=<bước> restart=<ok|failed>"
+  Then app được chạy lại, tác vụ không bị tắt, in "[pack] FAIL step=<bước> reason=<mã> restart=<ok|failed>"
+  And app vốn không chạy từ trước thì để nguyên như thế, in restart=not_needed
+  And bấm Ctrl+C sau khi đã nhập mật khẩu cũng đi đường này với reason=interrupted, không để app nằm im
   And không có file gói mang tên hoàn chỉnh
   And một file log không đọc được chỉ là WARN log_skipped, không làm hỏng việc đóng gói
 
@@ -98,7 +112,14 @@ Scenario: AC-8 Hướng dẫn chuyển máy
   And có việc dọn: xoá gói, gỡ máy cũ sau khi Mac chạy ổn
 ```
 
-Khoá bằng unit (fake) cho AC-1 đến AC-6; AC-1b quét file gói thật trong integration; cộng integration khứ hồi `pack` rồi `restore` trên thư mục tạm; AC-7, AC-8 bằng bảng kiểm và bước review. Không có e2e.
+| AC | Khoá bằng |
+|---|---|
+| AC-1, 2, 2b, 3, 4, 4b, 5 | unit với fake, đường dẫn Windows |
+| AC-1, 1b, 4, 6 | integration khứ hồi trên thư mục tạm: DB SQLite đang có WAL, khoá chủ, `tar` thật; `pack` rồi `restore` của 180 chạy tới khi app lên; quét gói và mọi file tạm tìm giá trị đã gài |
+| AC-1b (danh sách cho phép) | so với danh sách file của repo; dựng cây chỉ gồm danh sách đó rồi `pnpm install --frozen-lockfile`, `pnpm build` |
+| AC-7, AC-8 | bảng kiểm P và bước review |
+
+Không có e2e: không đổi màn hình nào.
 
 ### Bảng kiểm trên máy thật
 | # | Máy | Làm | Mong đợi |
@@ -108,16 +129,68 @@ Khoá bằng unit (fake) cho AC-1 đến AC-6; AC-1b quét file gói thật tron
 | P4 | Mac | Khôi phục gói vừa tạo | 180, bảng P3 đến P6 |
 | P7 | Cả hai | Tắt app trên Mac, bật lại Windows | AC-7 |
 
+## Thiết kế
+
+### 1. Các bước của `pack`
+Chỉ chạy qua `bridge-tools.cmd` (mã ghi gói phải là mã nằm trong gói). Không có tham số.
+
+1. **Kiểm trước**, chưa ghi gì, giữ `deploy.lock`: đã cài, bản hiện hành hợp lệ và đủ file cần cho máy mới, DB đọc được và không mới hơn mã nguồn, `config.json` sau khi viết lại theo 180 qua được bộ kiểm của app, cổng hợp lệ, tìm được Downloads.
+2. In hai danh sách, hỏi `y/N`, rồi hỏi mật khẩu hai lần.
+3. `STEP source`: xoá phần dở của lần trước, chép mã nguồn vào `<installRoot>\pack-tmp\<tên gói>\source`. App vẫn chạy.
+4. `STEP stop`: dừng app như `deploy`, giữ `instance.lock` của `dataDir`.
+5. `STEP seal`: `quick_check`, gộp WAL, đóng DB; niêm phong từng phần thẳng từ file gốc.
+6. `STEP archive`: `tar.exe` nén trong `pack-tmp`, tính SHA-256, chuyển sang Downloads, đặt tên cuối cùng.
+7. `STEP disable`: tắt tác vụ rồi đọc lại trạng thái. Nhả khoá, xoá `pack-tmp`, in kết quả và lệnh.
+
+Lỗi ở bước 3 đến 6: nhả `instance.lock`, xoá phần dở, chạy lại app nếu trước đó app đang chạy.
+
+### 2. Phần để rõ
+Hai lớp, cả hai phải qua: thuộc danh sách cho phép ở mục Quyết định; và không phải thứ bị loại: tên bắt đầu bằng dấu chấm (`.env`, `.claude`, `.npmrc`…), `*.local.*`, `node_modules`, `dist`, `logs`, `coverage`, `test-results`, `playwright-report`, `*.log`, file DB, `*.key`, `*.pem`. Không phân biệt hoa thường. Liên kết (symlink, junction) không được đi theo và không được chép.
+
+`setup-mac.sh` ở gốc gói luôn xuống dòng kiểu LF: bản cài từ git trên Windows có thể mang CRLF, `sh` không chạy được.
+
+### 3. Dòng kết quả
+| Dòng `[pack]` | Mã thoát |
+|---|---|
+| `CANCEL` | 0 khi trả lời khác `y`; 2 khi bấm Ctrl+C lúc nhập mật khẩu |
+| `FAIL unsupported_platform`, `run_from_install`, `not_installed`, `current_invalid`, `release_incomplete`, `deploy_in_progress`, `downloads_not_found`, `config_missing`, `config_invalid field=<f>`, `db_missing`, `db_corrupt`, `db_newer_than_release`, `running_outside_task`, `port_in_use`, `no_terminal` | 2 |
+| `FAIL step=<source\|stop\|seal\|archive> reason=<mã> restart=<ok\|failed\|not_needed>` | 1 |
+| `WARN log_skipped name=<file>`, `task_not_disabled`, `leftover` | – |
+| `OK release=<id> size=<MB>`, rồi `file=<đường dẫn>` và lệnh cho máy mới | 0 |
+
+Mật khẩu không có trong dòng nào. Dòng `FAIL` không chứa đường dẫn.
+
 ## Quyết định
 - Theo ADR-0074. Tác vụ bị tắt (disable), không bị gỡ, để quay về chỉ cần bật lại.
-- Danh sách cho phép của phần để rõ: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `apps`, `packages`, `scripts`, `config/claude-cli.example.json`. Trong đó vẫn loại `*.local.json`, `.env*`, `.claude`, `node_modules`, bản build, log và file DB. Thêm thư mục gốc mới mà build cần thì phải thêm vào danh sách; không có CI macOS nên cần một kiểm chạy được trên Linux: dựng cây chỉ gồm danh sách này, `pnpm install --frozen-lockfile` rồi `pnpm build` phải qua.
-- File để ở Downloads, không ở Desktop, vì Desktop trên máy công ty có thể đồng bộ lên OneDrive.
+- Danh sách cho phép của phần để rõ: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `apps`, `packages`, `scripts`, `config/claude-cli.example.json`. Thêm thư mục gốc mới mà build cần thì phải thêm vào danh sách; test dựng cây và build ở trên bắt được chỗ thiếu.
+- File gói để ở Downloads, không ở Desktop, vì Desktop trên máy công ty có thể đồng bộ lên OneDrive.
+- Phần dở nằm ở một chỗ cố định `<installRoot>\pack-tmp`: lần sau biết đúng chỗ mà xoá, đường dẫn ngắn, và `tar.exe` chỉ nhận tên file ASCII dù tên user có dấu.
+- Khoá chủ hỏng không chặn đóng gói: trên máy cũ các key đó cũng đã không mở được.
+- Log đọc vào bộ nhớ rồi mới niêm phong, vì log có giới hạn cỡ (xoay vòng) và nhờ vậy lỗi đọc log tách hẳn khỏi lỗi ghi gói (ổ đầy vẫn phải dừng).
+- Ctrl+C sau khi nhập mật khẩu không giết lệnh ngay, vì như thế app nằm im mà không ai biết.
 
 ## Ngoài phạm vi
 - Đóng gói trên macOS, đóng gói thử khi app vẫn chạy, tự chép gói sang Mac, chọn bỏ bớt phần.
+
+## Tác động domain
+Không aggregate, bảng, event hay migration. Port mới của CLI: `MovePackageBuilder`, `InterruptGuard`; `TaskScheduler` thêm `disable` (chỉ Windows), sao lưu DB thêm `DatabaseConsolidation`. Không thuật ngữ mới.
+
+## Kế hoạch implement
+Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `apps/app/src/cli`, `scripts/service` xanh.
+
+1. **Phần thuần:** danh sách cho phép, danh sách in ra, lệnh cho máy mới, file `--settings`, kiểm cấu hình dùng chung với 180. AC-1b, 2.
+2. **Hạ tầng:** `disable`, gộp WAL, dựng và nén gói, bắt Ctrl+C. AC-1, 4, 6.
+3. **Lệnh `pack`:** `PackService`, nối `run-service.ts`, `main.ts`. AC-1 đến 5.
+4. **Khứ hồi và build từ danh sách.** AC-1, 1b, 4, 6.
+5. **Tài liệu:** `docs/operations/README.md`, `macos.md`, bảng P1, P2, P7, ADR-0074, `operations.md`, roadmap. AC-7, 8.
+
+**Cắt được nếu cần:** bắt Ctrl+C.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-24 | Spec draft, 8 AC, tách khỏi 180 |
 | 1b Tư vấn | 2026-12-24 | advisor (solution): phần để rõ theo danh sách cho phép, lệnh in ra có kiểm SHA-256, niêm phong thẳng app.db nên không có bản rõ tạm, giữ hai khoá, tắt tác vụ sau cùng; quyết theo khuyến nghị. Chưa qua GATE 1 |
+| 1c Hoàn thiện | 2026-12-24 | Spec đầy đủ sau 180: các bước, dòng kết quả, hai lớp lọc phần để rõ. Thêm AC-2b (kiểm trước thứ máy mới sẽ từ chối), AC-4b (đóng gói lại khi tác vụ đang tắt), Ctrl+C, `setup-mac.sh` luôn LF |
+| GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ chiến dịch |
+| 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không đổi màn hình nào |
