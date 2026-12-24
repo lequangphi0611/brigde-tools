@@ -978,12 +978,17 @@ test("AC-7 Đang ghi ở S thì S nằm trên; bấm hay Tab vào T thì T nằm
 test("AC-7 Mép trên lệch đủ một dải tên thì thấy cả hai dải; bấm chỗ trống thì sticky thấp hơn nằm trên", async ({ page, harness: _harness }) => {
   const s = await seed(page.request, S, ["a", "b", "c", "d", "e", "f"]);
   const t = await seed(page.request, T);
-  await apiFree(page.request, [[s.id, 0, 0], [t.id, 0, 48]]);
+  await apiFree(page.request, [[s.id, 0, 0], [t.id, 400, 0]]);
   await openBoard(page, "free");
   const big = byId(page, s.id);
   const small = byId(page, t.id);
+  // Dải tên cao theo font của máy: lệch đúng một dải thật, không ghi cứng 48px.
+  const gap = Math.ceil(await clearance(big));
+  await apiSpotPut(page.request, t.id, 0, gap);
+  await page.reload();
+  await expectSpot(page, small, { x: 0, y: gap });
   await expectBarsSeen([big, small]);
-  expect((await boxOf(big)).height).toBeGreaterThan(48 + (await boxOf(small)).height);
+  expect((await boxOf(big)).height).toBeGreaterThan(gap + (await boxOf(small)).height);
 
   await big.getByRole("heading").click();
   await expect.poll(() => hiddenBarPoints(small), T10).toBe(5);
