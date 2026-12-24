@@ -1,6 +1,6 @@
 # 182 — Deploy và rollback trên macOS
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform
 - Context: CLI vận hành (`apps/app/src/cli/service/`), ngoài process app
 - Cần UI: không
@@ -140,3 +140,9 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 1c Hoàn thiện | 2026-12-24 | Spec đầy đủ sau 179: thiết kế, 6 bước. Thêm AC-1b (`node_missing`) vì `bridge-tools` của 179 chạy được cả khi node đã ghi không còn. Chuyển hướng dẫn AC-2 sang `docs/operations/macos.md`, nơi 179 đã đặt hướng dẫn macOS |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ chiến dịch |
 | 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không đổi màn hình nào |
+| 4 Implement | 2026-12-24 | Bước 1, 2, 4: `08e7c16b`; bước 3: `edf39edd`; bước 5: `724d97a3`; bước 6: docs. Test chuỗi có ca bản hỏng đã nâng schema và ghi DB: DB về đúng như trước khi deploy |
+| 5 Verify | 2026-12-24 | Tại chỗ: typecheck, unit, e2e lock check xanh (6 test ngoài CLI `service` quá hạn 5 giây khi chạy ba phần song song, chạy riêng thì xanh). E2e chạy ở CI của PR #50. AC-4: không file test Windows nào bị sửa |
+| 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
+| 6 Review | 2026-12-24 | reviewer: APPROVE, 0 must-fix, 2 should-fix (tài liệu), 4 nit; đã sửa hết ở `7bbe1021`. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0075 |
+| 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
+| GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: M6, M7 |
