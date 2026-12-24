@@ -27,8 +27,8 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | 7 | 175b danh sách channel | duet | ✅ | 59f0f34f |
 | 8 | 176b tạo memo chạy nền (user chốt 2026-12-24: làm trước 173f–175f) | duet | ✅ | e325309 |
 | 9 | 173f trang cấu hình admin | Claude Code | ✅ | commit `docs(173): đóng story` |
-| 10 | 174f màn kết nối | Claude Code | đang làm | |
-| 11 | 175f màn chọn channel, ngày | Claude Code | chờ | |
+| 10 | 174f màn kết nối | Claude Code | ✅ | commit `docs(174): đóng story` |
+| 11 | 175f màn chọn channel, ngày | Claude Code | đang làm | |
 | 12 | 177b API đọc, xoá memo (phiên điều phối xếp trước 173f–175f 2026-12-24; user chưa trả lời riêng) | duet | ✅ | c084d929 |
 | 13 | 178b gỡ workspace (phiên điều phối xếp trước 173f–175f 2026-12-24; user chưa trả lời riêng) | duet | ✅ | de84383e |
 | 14 | 176f tạo memo, tiến độ | Claude Code | chờ | |
@@ -39,7 +39,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-2026-12-24 19:55 UTC (2026-12-25 02:55 giờ VN) · trig_0151NwfuxuMDc1Cf1oRdGSkM · `/campaign resume slack-catchup`. Mục kế trong bảng: **mục 10, 174f** (`/feature resume 174`), rồi mục 11, 14–16: đều của phiên Claude Code. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
+2026-12-24 19:55 UTC (2026-12-25 02:55 giờ VN) · trig_0151NwfuxuMDc1Cf1oRdGSkM · `/campaign resume slack-catchup`. Mục kế trong bảng: **mục 11, 175f** (`/feature resume 175`), rồi mục 14–16: đều của phiên Claude Code. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
 ## User đã duyệt 2026-12-24 ("Duyệt, mở review")
 1. **Dán token:** chỉ dán được trên máy chạy app. Có người dùng qua LAN thì phải đổi.
@@ -83,6 +83,7 @@ Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migratio
 - **Trả lại khi kết thúc chiến dịch:** `.claude/settings.json` tạm bỏ mục `ask` (`Bash(pnpm e2e:lock)`, `Bash(node scripts/e2e-lock.mjs write)`) và thêm `Bash(pnpm e2e:lock)` vào `allow` (user đồng ý 2026-12-24). Phải hoàn nguyên trước khi xoá file này hoặc merge vào `main`.
 
 - 173f: tên tạm "Slack Catchup", mục "Cài đặt Slack"; workspace mang địa chỉ tổ chức chỉ bị cảnh báo, không chặn; các điểm dùng thử để lại ở Workflow log spec 173. 176f phải báo khi thiếu key AI.
+- 174f: câu chữ và các điểm dùng thử để lại ở Workflow log spec 174; câu "chọn theo workspace của app" chưa đối chiếu với trang Slack thật.
 
 ## Việc user phải làm tay
 - 174f: lần đầu dán token, làm theo hướng dẫn trên màn và báo tên nút nào trên trang quản lý app Slack không khớp (chưa đối chiếu được tài liệu Slack).

@@ -1,6 +1,6 @@
 # 174 — Kết nối Slack bằng token cho từng workspace (174b, 174f)
 
-- Trạng thái: in-progress (174b xong; 174f đang làm)
+- Trạng thái: done
 - Tool: slack-catchup
 - Context: catchup (kết nối Slack)
 - Cần UI: có (174f)
@@ -489,6 +489,7 @@ Một dòng `t-meta` dưới hàng nút.
 |---|---|
 | Tiêu đề | Xoá token của “{tên}”? |
 | Thân | Bridge Tools sẽ ngừng đọc Slack ở {host} và xoá hẳn token {dạng che}. Token trên Slack vẫn dùng được cho tới khi bạn tự thu hồi ở đó. Muốn kết nối lại, bạn phải dán token lần nữa. |
+| Đoạn hai (từ dùng thử) | Nghi token bị lộ thì bấm Huỷ và thu hồi trên Slack trước: token còn lưu ở đây thì “Kiểm tra lại” mới cho biết đã thu hồi xong. |
 | Nút | Xoá token (đang gửi: Đang xoá…) / Huỷ |
 | Lỗi trong hộp | Không xoá được token. Thử lại; vẫn lỗi thì báo admin. |
 | `workspace_not_found` | Đóng hộp, hiện câu "Workspace bị gỡ" |
@@ -526,7 +527,7 @@ oauth_config:
 
 #### Hướng dẫn: Cách thu hồi token trên Slack
 Mở đầu: Xoá hay thay token trong Bridge Tools không thu hồi token trên Slack: ai đang giữ token cũ vẫn dùng được. Muốn token hết tác dụng, thu hồi trên Slack:
-1. Mở [api.slack.com/apps], chọn app đã tạo cho workspace đó (tên Catchup Read Only).
+1. Mở [api.slack.com/apps], chọn app đã tạo cho workspace đó (tên Catchup Read Only). Nhiều app trùng tên thì chọn theo workspace của app.
 2. Thu hồi mọi token ở trang quyền của app (OAuth & Permissions, Revoke All OAuth Tokens). Không dùng app nữa thì xoá hẳn app.
 3. Nếu token còn lưu ở đây, bấm “Kiểm tra lại”: trạng thái thành “Cần nhập lại” nghĩa là đã thu hồi xong.
 
@@ -640,3 +641,8 @@ advisor (174b): bỏ qua lượt agent riêng (phiên này không mở subagent)
 | 174f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-9 (thay), AC-14 tới AC-28, D-9 tới D-16 và ADR-0070 "Bổ sung 174f" theo quyền user cấp. Kế: design |
 | 174f-2 Design, GATE 2 | 2026-12-24 | Canvas 15 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 12 chỗ lệch, AC không đổi. Kế: e2e |
 | 174f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/174-slack-connections.spec.ts` 77 test. e2e-writer chạy đủ: đỏ vì thiếu màn (AC-9: vì còn chặn loopback); orchestrator tự chạy 49 test, đỏ cả 49. Khoá theo quyền user cấp, khoá lại 173 AC-10 (hai mục nav). Harness Slack giả đã thêm. Lưu ý implementer: response bỏ `canConnectHere`; `href` link Slack là `https://api.slack.com/apps`; "· đang ngừng dùng" đứng ngay sau dạng che; `aria-invalid` theo mục Focus và a11y |
+| 174f-4 Implement | 2026-12-24 | `tools/slack-catchup/features/slack-connections`; bỏ chặn loopback và `canConnectHere`; thêm `formatVnDateTime` (AC-16 đòi giờ Việt Nam) |
+| 174f-5 Verify | 2026-12-24 | Mọi bước của `pnpm verify` xanh, 1240/1240 e2e (chia ba nhóm cổng). Bắt đầu trên bản trước review, vài sửa review vào cây lúc đang chạy; sau các sửa chạy lại typecheck, unit liên quan, 174 (77/77). Verify đủ lần nữa gộp vào 175f |
+| 174f-6 Review | 2026-12-24 | Không must-fix; không thấy đường token lọt. Sửa: xong thẻ này giật focus khỏi thẻ khác (token có thể dán nhầm ô; đã dựng lại trên trình duyệt, hết), và bốn trạng thái cũ khi đổi ở tab khác |
+| 174f-5b Dùng thử | 2026-12-24 | Vai chưa từng tạo app Slack: làm xong. Sửa: hộp xoá khuyên thu hồi trước, cách chọn khi hai app trùng tên. Để lại: chữ "manifest", "người kiểm soát máy chạy app" hơi khó hiểu; hướng dẫn mở sẵn đẩy ô dán xuống |
+| 174f-6b Có gì mới | 2026-12-24 | Có note (`app`, admin); agent để `noNote` vì tool chưa có trong danh sách id, orchestrator viết theo kế hoạch bước 7 |
