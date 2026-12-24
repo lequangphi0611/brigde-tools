@@ -80,6 +80,8 @@ Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migratio
 
 - 173f: thêm `"slack-catchup"` vào danh sách nhóm sidebar ở e2e 088 và 145 rồi khoá lại (user đồng ý 2026-12-24).
 
+- **Trả lại khi kết thúc chiến dịch:** `.claude/settings.json` tạm bỏ mục `ask` (`Bash(pnpm e2e:lock)`, `Bash(node scripts/e2e-lock.mjs write)`) và thêm `Bash(pnpm e2e:lock)` vào `allow` (user đồng ý 2026-12-24). Phải hoàn nguyên trước khi xoá file này hoặc merge vào `main`.
+
 ## Việc user phải làm tay
 - Tạo hai app Slack từ manifest trong vision, mỗi workspace một app; giữ hai token ngoài chat và ngoài repo.
 - Nên làm trước 176f: chạy lại `slack-memo-trial` như lần đo trước, gửi dòng `AI_STATS` và dòng cuối, để biết gateway thật chịu gọi song song ra sao. Lệnh báo `STOP channel_sharing_unknown` thì gửi lại dòng đó: Slack ở workspace này không trả đủ cờ và phải quyết lại cách chặn.

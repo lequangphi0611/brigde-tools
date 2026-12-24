@@ -8,6 +8,7 @@
       "Bash(pnpm test)",
       "Bash(pnpm e2e)",
       "Bash(pnpm e2e e2e/specs/*)",
+      "Bash(pnpm e2e:lock)",
       "Bash(pnpm e2e:lock:check)",
       "Bash(pnpm verify)",
       "Bash(pnpm build)",
@@ -21,10 +22,6 @@
     "deny": [
       "Edit(e2e/specs.lock.json)",
       "Write(e2e/specs.lock.json)"
-    ],
-    "ask": [
-      "Bash(pnpm e2e:lock)",
-      "Bash(node scripts/e2e-lock.mjs write)"
     ]
   }
 }
