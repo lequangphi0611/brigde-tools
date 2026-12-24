@@ -13,6 +13,12 @@ interface TaskNode {
   readonly deletedAt: string | null;
 }
 
+function push<V>(lists: Map<number, V[]>, key: number, value: V): void {
+  const list = lists.get(key);
+  if (list) list.push(value);
+  else lists.set(key, [value]);
+}
+
 /** Giữ lại phần còn trên bảng, đúng thứ tự đầu vào. Đi từ sticky chủ đề xuống nên dữ liệu hỏng có vòng không làm nó chạy mãi. */
 export function onBoardTree<S extends StickyNode, T extends TaskNode>(stickies: readonly S[], tasks: readonly T[]): { stickies: S[]; tasks: T[] } {
   const childrenOf = new Map<number, S[]>();
@@ -21,9 +27,9 @@ export function onBoardTree<S extends StickyNode, T extends TaskNode>(stickies: 
   for (const sticky of stickies) {
     if (sticky.deletedAt !== null) continue;
     if (sticky.parent === null) queue.push(sticky);
-    else childrenOf.set(sticky.parent.id, [...(childrenOf.get(sticky.parent.id) ?? []), sticky]);
+    else push(childrenOf, sticky.parent.id, sticky);
   }
-  for (const task of tasks) if (task.deletedAt === null) tasksOf.set(task.stickyId, [...(tasksOf.get(task.stickyId) ?? []), task]);
+  for (const task of tasks) if (task.deletedAt === null) push(tasksOf, task.stickyId, task);
   const liveStickies = new Set<S>();
   const liveTasks = new Set<T>();
   // `queue` dài thêm trong lúc duyệt.
