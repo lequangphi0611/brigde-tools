@@ -92,6 +92,6 @@
   "e2e/specs/159-todo-free-board.spec.ts": "51b7577e21eab5232b57f05437e8540a4af03348111bc3feb26113cfdb2e740a",
   "e2e/specs/173-slack-catchup-settings.spec.ts": "b46e334cbd689086d4286e9bd8821c7ad7311b047ad74e667a2f43772f673f09",
   "e2e/specs/174-slack-connections.spec.ts": "a9db8470b6fb537bf5c577010d481b207ef9fb4aa610ef5d65a91f3f84568138",
-  "e2e/specs/175-slack-channel-selection.spec.ts": "88f1431a0c13bff7e180c115b2fe3f17631358503e09a339d1ffc104dd5d0b7f",
+  "e2e/specs/175-slack-channel-selection.spec.ts": "e987f7c0a2b4742785956c146d7277b25413fd24701a0fc1dfa2efaa61ab3ca9",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

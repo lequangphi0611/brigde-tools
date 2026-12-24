@@ -1120,13 +1120,8 @@ test("AC-20 Đang tải lại: danh sách cũ còn, chọn tiếp được; tả
 test("AC-20 Quay lại cửa sổ hay luồng đẩy nối lại không hỏi Slack lại", async ({ page, harness }) => {
   await seedConnected(page);
   const seen = watchRequests(page);
-  let streams = 0;
-  page.on("request", (r) => {
-    if (new URL(r.url()).pathname === "/api/events") streams += 1;
-  });
   await openList(page);
   await expect.poll(async () => (await harness.pushConnections()).length, T10).toBeGreaterThan(0);
-  const opened = streams;
 
   await page.evaluate(() => {
     for (const state of ["hidden", "visible"]) {
@@ -1136,8 +1131,8 @@ test("AC-20 Quay lại cửa sổ hay luồng đẩy nối lại không hỏi Sl
     window.dispatchEvent(new Event("focus"));
   });
   await harness.dropPushConnections();
-  await expect.poll(() => streams, { timeout: 20_000 }).toBeGreaterThan(opened);
-  await expect.poll(async () => (await harness.pushConnections()).length, T10).toBeGreaterThan(0);
+  // `drop` đóng hết ngay, nên có kết nối trở lại nghĩa là đã nối lại (luồng chạy trong SharedWorker, `page` không thấy request).
+  await expect.poll(async () => (await harness.pushConnections()).length, { timeout: 20_000 }).toBeGreaterThan(0);
   await harness.signalChange("all");
   // Đối chứng: một lần tải lại do người dùng bấm là request thứ hai.
   await reload(page);
