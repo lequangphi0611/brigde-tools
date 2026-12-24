@@ -132,7 +132,7 @@ Cho 176f:
 - App fake: channel `du-an-a` và `du-an-b` có tin ngày 24 và 25/11/2026; AI giả trả lời theo chính nội dung nhận được. Vẫn phải nhập base URL, key và xác nhận gateway. Chưa có route `/__test__` để làm chậm hay làm lỗi AI giả: 176f thêm nếu e2e cần.
 
 Cho 177b:
-- Nội dung ở `catchup_memo.content` (`MemoContent`: mục, mã ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên) và `catchup_memo_channel.notes` (`MemoChannelNotes`: ý, phán quyết, độ phủ, chỗ của tin). Kiểu ở `application/memo-repository.port.ts`; port chưa có hàm đọc nội dung, liệt kê hay xoá.
+- Nội dung ở `catchup_memo.content` (`MemoContent`: mục, mã ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên) và `catchup_memo_channel.notes` (`MemoChannelNotes`: ý, phán quyết, độ phủ, chỗ của tin). Kiểu ở `application/memo-repository.port.ts`; port có thêm hàm đọc nội dung, liệt kê, xoá từ 177b.
 - Link tin gốc: `slackMessageLink("https://<workspaceHost>/", channelId, ts, threadTs)`; mã tin có trong `notes.messages`.
 - Xoá memo phải xoá cả ba bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` trong một transaction. Không xoá memo đang `running`: huỷ trước.
 - `cancelled`, `interrupted` không có nội dung.

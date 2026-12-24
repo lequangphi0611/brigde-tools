@@ -1,6 +1,6 @@
 # Hướng dẫn tool: slack-catchup (Slack Catchup, tên tạm)
 
-Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b) và API tạo memo (176b, chưa có API đọc nội dung memo); chưa có màn hình (từ 173f). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: **chỉ có hai lệnh**: lệnh đo `slack-check` (170) và lệnh chấm thử `slack-memo-trial` (172, chạy trọn tạo memo hướng B: tóm từng channel 171, gộp memo 172); API cấu hình của admin (173b), API kết nối Slack (174b), API chọn channel (175b), API tạo memo (176b) và API đọc, xoá memo (177b); chưa có màn hình (từ 173f). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`. Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
 
 ## Tool làm gì
 
@@ -21,7 +21,7 @@ Người vừa nghỉ về chọn 4–5 channel Slack và khoảng ngày nghỉ,
 
 ## Thư mục code
 
-`apps/app/src/tools/slack-catchup/`: context `catchup` (`contexts/catchup/{domain,application,infrastructure/slack-http}`), port `shared/ports/slack-gateway.port.ts`, fake `test-harness/fake-slack-gateway.ts`, lệnh `cli/slack-check/`, `cli/slack-memo-trial/`; tóm channel (171): `contexts/catchup/domain/{channel-transcript,summary-chunks,summary-prompt,channel-notes,gateway-lock}.ts`, `contexts/catchup/application/{catchup-ai.port,summarize-channel}.ts`, fake `test-harness/scripted-catchup-ai.ts`, adapter AI `catchupAiOf` / `buildRealCatchupAi` ở `apps/app/src/composition-root.ts`; gộp memo (172): `contexts/catchup/domain/{memo-merge,reader-mentions,slack-message-link}.ts`, `contexts/catchup/application/{read-channel-transcript,lookup-people,merge-memo}.ts`, runtime lệnh chấm thử `slackMemoTrialRuntime` ở composition root. cấu hình của admin (173): `contexts/catchup/domain/{allowed-workspace,gateway-confirmation}.ts`, `contexts/catchup/application/source-settings.ts`, bảng `catchup_workspace`, route `http/slack-catchup-api.ts`; kết nối Slack (174): `contexts/catchup/domain/slack-connection.ts`, `contexts/catchup/application/{slack-credentials,slack-connections}.ts`, bảng `catchup_connection`, route `http/slack-connection-api.ts`; chọn channel (175): `contexts/catchup/domain/{channel-list,memo-selection}.ts`, `contexts/catchup/application/{catchup-channels,list-channels}.ts`, route `http/catchup-channels-api.ts`; tạo memo (176): `contexts/catchup/domain/memo-run.ts`, `contexts/catchup/application/{memo-runs,create-memo,memo-ai-calls}.ts`, bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call`, route `http/catchup-memos-api.ts`, AI giả `test-harness/fake-catchup-answer.ts`. Context: `docs/domain/bounded-contexts/catchup.md`. Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu), ADR-0073 (chạy nền trong process).
+`apps/app/src/tools/slack-catchup/`: context `catchup` (`contexts/catchup/{domain,application,infrastructure/slack-http}`), port `shared/ports/slack-gateway.port.ts`, fake `test-harness/fake-slack-gateway.ts`, lệnh `cli/slack-check/`, `cli/slack-memo-trial/`; tóm channel (171): `contexts/catchup/domain/{channel-transcript,summary-chunks,summary-prompt,channel-notes,gateway-lock}.ts`, `contexts/catchup/application/{catchup-ai.port,summarize-channel}.ts`, fake `test-harness/scripted-catchup-ai.ts`, adapter AI `catchupAiOf` / `buildRealCatchupAi` ở `apps/app/src/composition-root.ts`; gộp memo (172): `contexts/catchup/domain/{memo-merge,reader-mentions,slack-message-link}.ts`, `contexts/catchup/application/{read-channel-transcript,lookup-people,merge-memo}.ts`, runtime lệnh chấm thử `slackMemoTrialRuntime` ở composition root. cấu hình của admin (173): `contexts/catchup/domain/{allowed-workspace,gateway-confirmation}.ts`, `contexts/catchup/application/source-settings.ts`, bảng `catchup_workspace`, route `http/slack-catchup-api.ts`; kết nối Slack (174): `contexts/catchup/domain/slack-connection.ts`, `contexts/catchup/application/{slack-credentials,slack-connections}.ts`, bảng `catchup_connection`, route `http/slack-connection-api.ts`; chọn channel (175): `contexts/catchup/domain/{channel-list,memo-selection}.ts`, `contexts/catchup/application/{catchup-channels,list-channels}.ts`, route `http/catchup-channels-api.ts`; tạo memo (176): `contexts/catchup/domain/memo-run.ts`, `contexts/catchup/application/{memo-runs,create-memo,memo-ai-calls}.ts`, bảng `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call`, route `http/catchup-memos-api.ts`, AI giả `test-harness/fake-catchup-answer.ts`; đọc và xoá memo (177): `contexts/catchup/application/memo-detail.ts`, cùng route. Context: `docs/domain/bounded-contexts/catchup.md`. Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu), ADR-0073 (chạy nền trong process).
 
 ## Cấu hình của admin (173)
 
@@ -62,6 +62,15 @@ Mỗi người dán một user token cho mỗi workspace admin đã khai, qua `/
 - **Key AI:** key riêng của người dùng, chưa có thì key chung của app.
 - **Lưu:** ý, phán quyết, độ phủ, memo gộp, chỗ của tin được dẫn, số token và thời gian mỗi lần gọi. Không lưu tin gốc. Huỷ thì bỏ nội dung.
 - Đọc lùi 30 ngày để bắt thread cũ có trả lời mới; phần đọc Slack tối đa 30 phút.
+
+## Đọc và xoá memo (177)
+
+`GET /api/slack-catchup/memos`, `GET /api/slack-catchup/memos/:id`, `DELETE /api/slack-catchup/memos/:id` (hợp đồng: `docs/features/177-read-memo/spec.md`).
+
+- **Ai đọc được:** qua web chỉ người tạo memo, admin khác cũng nhận 404. Memo lưu dạng chữ thường trong `app.db`, nên ai mở được file đó hay bản sao lưu trên máy chạy app thì đọc được.
+- **Link tin gốc** do code dựng từ host workspace, mã channel và `ts` đã lưu; chữ của AI không bao giờ thành link.
+- **Xoá là xoá hẳn**, cả ý, độ phủ và số token của memo đó; không khôi phục được trong app. Memo đang chạy phải huỷ trước.
+- **Bản sao lưu lấy trước lúc xoá vẫn còn memo** (bản định kỳ khoảng 3 tuần, bản lúc deploy tới khi được dọn): `docs/operations/README.md`, mục "Sao lưu định kỳ (156)".
 
 ## Lệnh riêng
 

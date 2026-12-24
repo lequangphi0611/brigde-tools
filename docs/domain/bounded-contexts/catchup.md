@@ -5,7 +5,7 @@
 - Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu), ADR-0073 (chạy nền trong process)
 
 ## Trách nhiệm
-Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. 173: cấu hình của admin (domain, workspace được phép, xác nhận gateway), bảng đầu tiên. 174: kết nối Slack của từng người. 175: danh sách channel gộp các workspace và kiểm lựa chọn. 176: tạo memo chạy nền và lưu memo. Chưa có event.
+Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. 173: cấu hình của admin (domain, workspace được phép, xác nhận gateway), bảng đầu tiên. 174: kết nối Slack của từng người. 175: danh sách channel gộp các workspace và kiểm lựa chọn. 176: tạo memo chạy nền và lưu memo. 177: đọc, liệt kê, xoá memo. Chưa có event.
 
 ## Model (170)
 | Khái niệm | Code | Ghi chú |
@@ -75,6 +75,14 @@ Lưu: bảng `catchup_connection` (migration 0048). Bất biến: workspace còn
 
 Lưu: `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 0049). Bất biến: cả app tối đa một memo `running`; không cột nào có chữ hay người viết của tin gốc; tên và host workspace chụp lúc tạo.
 
+## Model (177, đọc memo)
+| Khái niệm | Code | Ghi chú |
+|---|---|---|
+| Nội dung memo | `MemoDetail`, `memoDetailOf` | Mục, ý, ý bị rơi, tin nhắc tên, độ phủ; dựng từ phần đã lưu, không hỏi Slack |
+| Nguồn của ý | `MemoSource`, `slackMessageTime` | Giờ gửi và link của một tin gốc; không có chữ hay người viết |
+
+Bất biến: chỉ chủ memo đọc và xoá được, người khác nhận như không tồn tại; xoá memo xoá cả ba bảng trong một transaction và ghi đè chữ cũ trong `app.db`.
+
 ## Port
 - `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`. (172) Thêm `userInfo` (`users.info`): chỉ mã và tên hiển thị.
 
@@ -110,6 +118,10 @@ Lưu: `catchup_memo`, `catchup_memo_channel`, `catchup_memo_ai_call` (migration 
 - `createMemo`: đọc từng channel → tên người theo workspace → tóm song song → gộp → kết luận. Không ghi DB, không log.
 - `MemoAiCalls`: mọi lần gọi AI của một memo. Tối đa 3 cùng lúc, chờ và gửi lại một lần khi gateway bảo chờ (≤ 120 giây) rồi chạy từng lần một, lỗi dừng cắt tất cả, ghi số đo. `slack-memo-trial` cũng dùng.
 - Port `MemoRepository` (`SqliteMemoRepository`), `MemoAiSource` (`catchupMemoAiOf` ở composition root: key riêng, chưa có thì key app; đọc lại xác nhận gateway mỗi lần gọi).
+
+## Application (177)
+- `MemoRuns.list`, `read`, `delete`: của chính người gọi. Xoá từ chối memo đang chạy (`memo_running`); memo dở của lần app trước xoá được.
+- Port `MemoRepository` thêm `listOf`, `resultOf`, `remove`.
 
 ## Luật
 - Không import tool khác, `contexts/` gốc, `@app/ai-core` (L19). Gọi AI chỉ qua port `CatchupAi`; adapter chỉ dựng `AnthropicApiProvider`, tool không nhắc `claude` CLI hay `child_process` (L19, ADR-0071).

@@ -27,7 +27,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | 9 | 173f trang cấu hình admin | Claude Code | chờ | |
 | 10 | 174f màn kết nối | Claude Code | chờ | |
 | 11 | 175f màn chọn channel, ngày | Claude Code | chờ | |
-| 12 | 177b API đọc, xoá memo | duet | chờ | |
+| 12 | 177b API đọc, xoá memo (phiên điều phối xếp trước 173f–175f 2026-12-24; user chưa trả lời riêng) | duet | ✅ | c084d929 |
 | 13 | 178b gỡ workspace | duet | chờ | |
 | 14 | 176f tạo memo, tiến độ | Claude Code | chờ | |
 | 15 | 177f trang đọc memo | Claude Code | chờ | |
@@ -37,7 +37,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`), rồi mục 10, 11: đều của phiên Claude Code, user gõ `/campaign resume slack-catchup`. Mục 12 (177b) và 13 (178b) là của phiên duet; 177b chỉ cần 176b nên làm trước cũng được nếu user muốn. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
+Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`), rồi mục 10, 11: đều của phiên Claude Code, user gõ `/campaign resume slack-catchup`. Mục 13 (178b) là mục cuối của phiên duet; chỉ cần 174b và 177b nên làm trước 173f–175f cũng được. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
 ## Cần user xác nhận cuối chiến dịch
 - Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
@@ -51,6 +51,7 @@ Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`),
 - 174b: chỉ dán token trên máy chạy app; từ chối token cài cho cả tổ chức; thiếu scope cũng không lưu; `enterprise_id` so với kết nối của mọi người; kiểm đạt thì tự hết "cần nhập lại"; không gắn cố định người Slack với tài khoản app; route `self`; không giới hạn số lần thử; migration 0048.
 - 175b: bỏ trùng channel theo mã khi cả hai workspace đánh dấu dùng chung; trần 20 giây, không cache; route kiểm lựa chọn riêng `selection/check`; giữ 5 channel, 60 ngày, không chọn ngày tương lai; channel chung với tổ chức khác: user chốt 2026-12-24 **tạm chặn khi tạo memo**, làm ở 176b.
 - 176b: 3 lần gọi AI cùng lúc, sau lần đầu bị bảo chờ thì chạy từng lần một; chờ tối đa 120 giây, tính cả 503 và 529; đọc lùi 30 ngày, đọc Slack tối đa 30 phút; ngày cuối là hôm nay thì lấy tin tới lúc đọc; key riêng rồi key app, chưa có công tắc ở Cài đặt AI (e2e 115 đang khoá); một memo mỗi lúc cho cả app, app tắt thì gián đoạn, không chạy tiếp; huỷ thì bỏ nội dung, giữ số token; Slack không nói rõ channel có chung với bên ngoài không thì coi là có; `slack-memo-trial` cũng chặn channel đó; ADR-0073 Accepted; migration 0049. Chưa thử với gateway thật: gateway có chuyển `Retry-After` và số token không.
+- 177b: thứ tự do phiên điều phối xếp; xoá hẳn, không thùng rác, ghi đè chữ cũ trong `app.db` (bản sao lưu cũ vẫn còn tới khoảng 3 tuần); không tự xoá memo cũ; xoá memo mất luôn số token của nó; admin khác nhận 404; danh sách không phân trang; không ADR, không migration.
 - 172b: lệnh riêng `slack-memo-trial`; kiểm AI trước, đọc hết Slack rồi mới gọi AI (`--max-minutes` chỉ cho phần Slack); file chấm ở `<dataDir>/catchup-trial/`, không `--out`, không tự xoá, có `--delete`, không chứa chữ tin gốc; dạng link tin gốc chưa đối chiếu tài liệu; dấu vân gateway qua cờ `--gateway`, key của app; tin nhắc tên = tag + tên Slack + `--call-name`; thêm danh sách việc chờ tôi bị gộp sang nhóm khác; chỉ bỏ ý trùng hẳn; gộp một lần, trần 150 000 ký tự; `users.info` tối đa 300 người; màn hình in đường dẫn thư mục file; ADR-0072 Accepted.
 
 ## Việc user phải làm tay

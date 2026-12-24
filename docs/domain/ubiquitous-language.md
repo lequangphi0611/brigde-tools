@@ -390,6 +390,8 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Lần tạo memo | `MemoRuns`, `createMemo`, `MemoStatus` | Catchup | (176) Một lần chạy nền từ lựa chọn tới memo; cả app một lần mỗi lúc. `partial` = có ý nhưng thiếu phần, `interrupted` = app tắt giữa chừng |
 | Lần gọi AI của memo | `MemoAiCalls`, `MemoAiCallStat` | Catchup | (176) Một request tới gateway trong lần tạo memo; số đo chỉ có mã, số ký tự, số token và thời gian |
 | Chỗ của tin | `MessageRef` | Catchup | (176) Mã tin và `ts` của tin được memo dẫn, đủ để dựng link tin gốc; không có chữ hay người viết |
+| Nội dung memo | `MemoDetail`, `memoDetailOf` | Catchup | (177) Phần đọc của một memo: mục theo nhóm, ý kèm nguồn, ý bị rơi, việc chờ tôi bị gộp sang nhóm khác, tin nhắc tên, độ phủ; chỉ chủ memo đọc được |
+| Nguồn của ý | `MemoSource` | Catchup | (177) Giờ gửi và link của một tin gốc mà ý dựa vào; link do code dựng |
 | Lệnh chấm thử | `slack-memo-trial` | Catchup | (172) Lệnh chạy trọn hướng B trên một kỳ nghỉ đã qua, ghi `memo.md`, `points.md`, `scoring.md` để user chấm; màn hình chỉ có số đếm |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |
