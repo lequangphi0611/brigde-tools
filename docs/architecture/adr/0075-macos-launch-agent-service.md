@@ -37,5 +37,11 @@ Máy chạy app chuyển từ Windows sang Mac mini, Windows vẫn phải dùng 
 - Không có toast trên macOS cho tới khi có story riêng.
 - Node đổi bản lớn qua Homebrew có hiệu lực ở lần chạy sau của app, không qua bước deploy.
 
+## Bổ sung 182: deploy và rollback
+- Hai lệnh dùng nguyên use case của ADR-0027. Khác biệt chỉ nằm ở `ServicePlatform` và adapter: giải nén bằng `/usr/bin/tar`, Downloads và Desktop trong home, lối tắt `.command`.
+- pnpm chạy qua `/usr/bin/env pnpm`, với biến của phiên phủ bằng `service.json.env`, `PATH` đã ghi đứng trước. Lý do: lối tắt và Terminal mới có thể thiếu PATH, proxy của phiên đã cài. Không ghi sẵn đường dẫn pnpm vì nó thường có số phiên bản.
+- Node đã ghi lúc cài không còn thì cả hai lệnh dừng ở `node_missing` trước khi đụng tới app, vì dừng app xong sẽ không chạy lại được, kể cả bản cũ.
+- Lệnh dừng chờ launchd hết báo pid (tối đa 2 giây), để lệnh chạy ngay sau không tưởng job cũ còn sống.
+
 ## Cần kiểm chứng
 Chưa đọc được tài liệu gốc của launchd trong phiên phân tích. Bảng M trong spec 179 và 182, trọng tâm: đọc keychain và quyền Local Network khi chạy từ LaunchAgent (M3), `launchctl` khi job đang chạy, chưa nạp hoặc bị tắt (M1, M5, M5b), `/usr/bin/tar` giải nén zip bỏ một lớp thư mục (M6), đường dẫn node của Homebrew (M9). Không có CI macOS (user chốt 2026-12-24), nên mọi điểm này chỉ kiểm được trên máy của user.

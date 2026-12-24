@@ -555,11 +555,11 @@ Chép ngay file `[rollback] backup=` ra chỗ khác (nó bị dọn sau ba lần
 
 ## Xử lý sự cố: `deploy` và `rollback`
 
-Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn; đường dẫn đi ở dòng riêng (`dir=`, `log=`, `backup=`, `zip=`). Exit code: 0 = OK hoặc CANCEL, 2 = lỗi bạn sửa được (kiểm trước, không ghi gì), 1 = lỗi hệ thống (có `step=`).
+Trên macOS, các dòng riêng (`node_missing`, `zip_not_found` do Safari hoặc do quyền đọc Downloads, `exit=127`) ở `docs/operations/macos.md`. Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn; đường dẫn đi ở dòng riêng (`dir=`, `log=`, `backup=`, `zip=`). Exit code: 0 = OK hoặc CANCEL, 2 = lỗi bạn sửa được (kiểm trước, không ghi gì), 1 = lỗi hệ thống (có `step=`).
 
 | Dòng | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `FAIL unsupported_platform` | Không phải Windows (macOS chưa có `deploy`, `rollback`: story 182) | Chạy trên máy Windows; trên Mac xem cách cập nhật ở `docs/operations/macos.md` |
+| `FAIL unsupported_platform` | Không phải Windows hay macOS, hoặc bản đang cài trên Mac có từ trước 182 | Chạy trên máy đã cài app; bản Mac cũ: mục "Rollback" của `docs/operations/macos.md` |
 | `FAIL not_installed` | Chưa cài, hoặc `service.json`/task `Bridge Tools` không có | Cài (mục "Cài lần đầu") |
 | `FAIL current_invalid` | `current.txt` thiếu/sai hoặc `releases\<id>` không còn | Xem "Quay lại bằng tay", hoặc gỡ và cài lại |
 | `FAIL deploy_in_progress` | Deploy/rollback khác đang chạy (hoặc cửa sổ trước còn mở) | Đợi cửa sổ kia xong; nếu không còn cửa sổ nào, thử lại sau vài giây |

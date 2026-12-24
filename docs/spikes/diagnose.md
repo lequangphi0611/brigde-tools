@@ -630,9 +630,9 @@ Ghi chú theo review (không sửa code): N4 task mặc định Priority 7 — d
 
 W1 hoặc W3 không đạt: ghi Workflow log trong `docs/features/020a-background-service/spec.md`, báo user (phương án lùi: lối tắt Startup folder hoặc `conhost --headless`, story riêng).
 
-## Kiểm chạy nền trên macOS (179)
+## Kiểm chạy nền trên macOS (179, 182)
 
-Chạy trên Mac mini thật, theo `docs/operations/macos.md`. Không có CI macOS nên các điểm này chỉ kiểm được ở đây. Gõ lại **chỉ** các dòng `[service]`, `[launcher]` và nội dung hộp thoại của macOS; không gửi đường dẫn, tên máy chủ hay login. Thử sớm bằng dữ liệu thử: spec `docs/features/179-macos-background-service/spec.md`, mục "Thử sớm ngay sau story này".
+Chạy trên Mac mini thật, theo `docs/operations/macos.md`. Không có CI macOS nên các điểm này chỉ kiểm được ở đây. Gõ lại **chỉ** các dòng `[service]`, `[launcher]`, `[deploy]`, `[rollback]` và nội dung hộp thoại của macOS; không gửi đường dẫn, tên máy chủ hay login. Thử sớm bằng dữ liệu thử: spec `docs/features/179-macos-background-service/spec.md`, mục "Thử sớm ngay sau story này".
 
 | # | Làm | Mong đợi |
 |---|---|---|
@@ -642,6 +642,8 @@ Chạy trên Mac mini thật, theo `docs/operations/macos.md`. Không có CI mac
 | M4 | `stop` lúc đang dịch | Không còn `node`, `claude`, `gh` của app |
 | M5 | Dừng nóng process `main.ts` của app rồi `status`, `start` | `last_result` khác 0, `start` OK |
 | M5b | Tắt app trong System Settings, Login Items | `status` in `task=disabled`. Không phải thì ghi lại dòng `status` và `start` in ra |
+| M6 | Deploy zip tải bằng Safari và bằng Chrome, một lần gõ lệnh và một lần bấm đúp lối tắt | Như mục Deploy của `docs/operations/macos.md`. Ghi lại mọi hộp thoại hỏi quyền Downloads, Desktop; giờ `downloaded=` có đúng lúc tải không; Safari có tự giải nén không |
+| M7 | Rollback ngay sau deploy | Về bản trước, dữ liệu còn đủ |
 | M8 | Bật LAN, mở từ máy khác | Vào được trang đăng nhập; ghi lại hộp thoại firewall |
 | M9 | Nâng cấp node đúng cách đã cài, rồi `restart` | App vẫn lên; với nvm, fnm: lên tới khi xoá bản node cũ |
 | M10 | Rút điện, cắm lại | Đúng như bảng "sau khi mất điện" |

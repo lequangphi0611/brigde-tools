@@ -61,7 +61,7 @@ Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Đã có code: domain
 - **Ngoài process app:** lệnh nền tảng `pnpm -s ai-check` (`apps/app/src/cli/ai-check/`, không thuộc Operations; luật phụ thuộc L15) mở `app.db` chỉ đọc, gọi `GET /v1/models` bằng credential đã lưu dù provider đang chọn là gì, in một dòng trạng thái (mã, số, tên biến CA/proxy, dấu vân). `scripts/diagnose` (Node thuần) chạy lệnh này bằng `node --import tsx` ở terminal và trong task tạm của `--scheduler`; phần AI vì vậy cần `pnpm install` (thiếu → `SKIP needs_pnpm_install`; `--skip-ai` bỏ qua), phần còn lại của `diagnose` vẫn không cần cài.
 
 ## 179, 180, 182, 183 (draft, ADR-0075 và ADR-0074 Proposed): macOS và chuyển máy
-- CLI vận hành chạy trên Windows và macOS với cùng use case; mỗi hệ điều hành một bộ adapter cho `TaskScheduler`, `AppProcesses`, `UserFolders`, `ZipArchive`, `PackageManager`. Không context, bảng hay event mới.
+- CLI vận hành chạy trên Windows và macOS với cùng use case; mỗi hệ điều hành một bộ adapter cho `TaskScheduler`, `AppProcesses`, `UserFolders`, `ZipArchive`; `PackageManager` nhận nền tảng làm tham số. `deploy`, `rollback` có trên cả hai (182). Không context, bảng hay event mới.
 - Lệnh `pack` (Windows, 183) tạo gói chuyển máy, `restore` (macOS, 180) khôi phục. `TaskScheduler` thêm `disable`.
 - Invariant (bổ sung 020b):
   - `pack` chỉ đưa dữ liệu, log và bí mật ra khỏi máy ở dạng niêm phong.
