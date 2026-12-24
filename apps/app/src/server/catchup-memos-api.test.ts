@@ -28,7 +28,7 @@ const admin = (method: string, path: string, body?: unknown) => send(method, `${
 const result = async (res: Response) => [res.status, await res.json()];
 const pick = (channels: Array<[number, string]>, over: object = {}) => ({ channels: channels.map(([workspaceId, channelId]) => ({ workspaceId, channelId })), from: "2026-11-24", to: "2026-11-25", callNames: ["anh Phi"], ...over });
 const BOTH = pick([[1, "C0FAKEA001"], [2, "C0FAKEB001"]]);
-const latest = async () => (await (await admin("GET", "/memos/latest")).json()) as { memo: Memo | null; busy: boolean };
+const latest = async () => (await (await admin("GET", "/memos/latest")).json()) as { memo: Memo | null; busy: boolean; aiUnavailable: string | null };
 
 const ROUTES: ReadonlyArray<readonly [string, string, unknown]> = [
   ["GET", "/memos/latest", undefined],
@@ -89,7 +89,7 @@ describe("176 memo qua API", () => {
 
   it("AC-1 tạo: 202 ngay, chạy tới done; no-store; trạng thái không kèm nội dung, token hay mã người", async () => {
     await ready();
-    expect(await latest()).toEqual({ memo: null, busy: false });
+    expect(await latest()).toEqual({ memo: null, busy: false, aiUnavailable: null });
     const res = await admin("POST", "/memos", BOTH);
     expect([res.status, res.headers.get("cache-control")]).toEqual([202, "no-store"]);
     const started = await res.text();
@@ -123,7 +123,7 @@ describe("176 memo qua API", () => {
     // Gateway đổi sau khi xác nhận.
     await send("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: "https://litellm.hai.example.test" });
     expect((await (await admin("POST", "/memos", BOTH)).json())).toMatchObject({ error: "ai_unavailable" });
-    expect(await latest()).toEqual({ memo: null, busy: false });
+    expect(await latest()).toEqual({ memo: null, busy: false, aiUnavailable: "gateway_changed" });
   });
 
   it("AC-4, AC-11 đang chạy thì memo_running; huỷ có hiệu lực ngay; id lạ hay memo đã xong thì báo rõ", async () => {
@@ -192,7 +192,7 @@ describe("177 đọc và xoá memo qua API", () => {
     const id = await make();
     expect(await result(await admin("DELETE", `/memos/${id}`))).toEqual([200, { ok: true }]);
     for (const path of [String(id), "0", "abc"]) for (const method of ["GET", "DELETE"]) expect(await result(await admin(method, `/memos/${path}`))).toEqual([404, { error: "memo_not_found" }]);
-    expect(await latest()).toEqual({ memo: null, busy: false });
+    expect(await latest()).toEqual({ memo: null, busy: false, aiUnavailable: null });
     await admin("POST", "/memos", BOTH);
     const running = (await latest()).memo!;
     expect(running.status).toBe("running");

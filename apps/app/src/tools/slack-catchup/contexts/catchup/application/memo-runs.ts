@@ -185,10 +185,17 @@ export class MemoRuns {
     signals.signal([CATCHUP_MEMO_TOPIC], { userId });
   }
 
-  /** Memo mới nhất của người gọi, và app có đang bận với memo của người khác không. */
-  latest(userId: number): { readonly memo: MemoView | null; readonly busy: boolean } {
+  /**
+   * Memo mới nhất của người gọi, app có đang bận với memo của người khác không, và AI của người gọi còn thiếu gì (chỉ đọc cấu hình, không gọi
+   * AI hay Slack).
+   */
+  latest(userId: number): { readonly memo: MemoView | null; readonly busy: boolean; readonly aiUnavailable: CatchupCredentialReason | CatchupGatewayReason | null } {
     const record = this.deps.memos.latestOf(userId);
-    return { memo: record === null ? null : this.viewOf(record), busy: this.current !== null && this.current.userId !== userId };
+    return {
+      memo: record === null ? null : this.viewOf(record),
+      busy: this.current !== null && this.current.userId !== userId,
+      aiUnavailable: this.deps.ai.unavailableFor(userId),
+    };
   }
 
   /** Mọi memo của người gọi, mới nhất trước, không kèm nội dung (177). */

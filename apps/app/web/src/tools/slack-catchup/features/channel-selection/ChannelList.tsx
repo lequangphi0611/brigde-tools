@@ -115,7 +115,7 @@ function ChannelRow({ channel, selected, full, fullId, nameOf }: ChannelRowProps
           disabled={disabled}
           onChange={() => {
             if (checked) selectionStore.remove(entries);
-            else selectionStore.add({ workspaceId: channel.workspaceId, channelId: channel.channelId, name: channel.name, workspaceName: workspace });
+            else selectionStore.add({ workspaceId: channel.workspaceId, channelId: channel.channelId, name: channel.name, workspaceName: workspace, isPrivate: channel.isPrivate });
           }}
           aria-labelledby={[nameId, ...(channel.isPrivate ? [privateId] : []), workspaceId].join(" ")}
           aria-describedby={describedBy}

@@ -202,7 +202,7 @@ describe("176 AC-2, AC-3, AC-4 kiểm trước khi chạy", () => {
       expect(await runs.start(PHI, input())).toEqual({ ok: false, ...refusal });
       expect(checks).toEqual(asked);
     }
-    expect([slack.calls, sent, runs.latest(PHI)]).toEqual([[], [], { memo: null, busy: false }]);
+    expect([slack.calls, sent, runs.latest(PHI)]).toEqual([[], [], { memo: null, busy: false, aiUnavailable: null }]);
     verify = () => ({ kind: "ok" });
     await begin();
     await finished();
@@ -215,14 +215,20 @@ describe("176 AC-2, AC-3, AC-4 kiểm trước khi chạy", () => {
     const page = new AbortController();
     verify = () => (page.abort(), { kind: "ok" });
     expect(await runs.start(PHI, input(), { signal: page.signal })).toEqual({ ok: false, error: "request_closed" });
-    expect(runs.latest(PHI)).toEqual({ memo: null, busy: false });
+    expect(runs.latest(PHI)).toEqual({ memo: null, busy: false, aiUnavailable: null });
+  });
+
+  it("176f AC-14 latest nói trước AI của người gọi còn thiếu gì; không hỏi Slack, không gọi AI", () => {
+    unavailable = "gateway_changed";
+    expect(runs.latest(PHI)).toEqual({ memo: null, busy: false, aiUnavailable: "gateway_changed" });
+    expect([slack.calls, sent]).toEqual([[], []]);
   });
 
   it("một memo mỗi lúc cho cả app, kể cả hai request cùng lúc", async () => {
     answer = (_r, signal) => hang(signal);
     const [first, second] = await Promise.all([runs.start(PHI, input()), runs.start(MAI, input())]);
     expect([first.ok, second]).toEqual([true, { ok: false, error: "memo_running" }]);
-    expect([runs.latest(PHI).busy, runs.latest(MAI)]).toEqual([false, { memo: null, busy: true }]);
+    expect([runs.latest(PHI).busy, runs.latest(MAI)]).toEqual([false, { memo: null, busy: true, aiUnavailable: null }]);
   });
 });
 
@@ -402,7 +408,7 @@ describe("178 gỡ workspace", () => {
   it("AC-3 gỡ trong lúc memo còn ở bước kiểm: không tạo memo, không đọc tin", async () => {
     verify = () => (removeWorkspace(2), { kind: "ok" });
     expect(await runs.start(PHI, input())).toEqual({ ok: false, error: "selection_invalid", problem: { reason: "workspace_not_found", workspaceId: 2 } });
-    expect([slack.calls, runs.latest(PHI)]).toEqual([[], { memo: null, busy: false }]);
+    expect([slack.calls, runs.latest(PHI)]).toEqual([[], { memo: null, busy: false, aiUnavailable: null }]);
   });
 
   it("AC-3 DB lỗi lúc đánh dấu: vẫn dừng, không ném; đọc ra là gián đoạn", async () => {
@@ -508,7 +514,7 @@ describe("177 đọc, liệt kê, xoá memo", () => {
     expect(runs.delete(PHI, id)).toEqual({ ok: true });
     await until(() => cut);
     await new Promise((r) => setTimeout(r, 5));
-    expect([dump(), runs.list(PHI), runs.latest(PHI)]).toEqual(["[[],[],[]]", [], { memo: null, busy: false }]);
+    expect([dump(), runs.list(PHI), runs.latest(PHI)]).toEqual(["[[],[],[]]", [], { memo: null, busy: false, aiUnavailable: null }]);
     expect(lines).toContain(`[catchup] MEMO_DELETED user=7 memo=${id}`);
     expect(lines.filter((l) => l.includes("FAIL"))).toEqual([]);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSelectionStore } from "./selection-store.ts";
 
-const entry = { workspaceId: 1, channelId: "C1", name: "du-an-a", workspaceName: "Dự án A" };
+const entry = { workspaceId: 1, channelId: "C1", name: "du-an-a", workspaceName: "Dự án A", isPrivate: false };
 
 describe("175f AC-19 store lựa chọn", () => {
   it("đổi channel hay ngày tăng revision; thêm trùng và bỏ thứ không có thì không", () => {
@@ -36,5 +36,23 @@ describe("175f AC-19 store lựa chọn", () => {
     store.signOut();
     store.claim("binh");
     expect(store.get().selected).toEqual([]);
+  });
+});
+
+describe("cách gọi và chạy lại (176f)", () => {
+  it("AC-15 đổi cách gọi không làm kết quả kiểm cũ đi; mất cùng lúc với lựa chọn", () => {
+    const store = createSelectionStore();
+    store.claim("phi");
+    store.setCallNames("anh Nam");
+    expect(store.get()).toMatchObject({ callNames: "anh Nam", revision: 0 });
+    store.claim("mai");
+    expect(store.get().callNames).toBe("");
+  });
+
+  it("AC-24 chạy lại thay cả lựa chọn", () => {
+    const store = createSelectionStore();
+    store.add(entry);
+    store.replace({ selected: [{ ...entry, channelId: "C9" }], from: "2026-11-24", to: "2026-11-25", callNames: "Nam-san" });
+    expect(store.get()).toMatchObject({ selected: [{ channelId: "C9" }], from: "2026-11-24", to: "2026-11-25", callNames: "Nam-san", revision: 2 });
   });
 });

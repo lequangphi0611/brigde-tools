@@ -53,5 +53,12 @@ export function useSelectionCheck(revision: number, listStamp: number) {
     return result;
   };
 
-  return { pending: current !== null && current.result === null, result: current?.result ?? null, send };
+  /** Bỏ kết quả và lần kiểm đang chạy (176f: bấm tạo memo). */
+  const clear = (): void => {
+    running.current?.abort();
+    running.current = null;
+    setFlight(null);
+  };
+
+  return { clear, pending: current !== null && current.result === null, result: current?.result ?? null, send };
 }

@@ -1,4 +1,7 @@
+import { channelTitle, dayCount, formatDate } from "../../shared/format.ts";
 import { copy } from "./channel-selection-copy.ts";
+
+export { channelTitle, dayCount, formatDate };
 
 /** Logic thuần của màn Chọn channel (175f): đọc JSON, mã → câu và chỗ hiện, tìm theo tên, ghép lựa chọn với danh sách. */
 
@@ -49,6 +52,7 @@ export interface Selection {
 export interface SelectedChannel extends ChannelRef {
   readonly name: string;
   readonly workspaceName: string;
+  readonly isPrivate: boolean;
 }
 
 export type ChannelProblemReason = "channel_not_member" | "channel_external" | "channel_sharing_unknown" | "channel_duplicate";
@@ -170,9 +174,6 @@ export function sourceView(source: UnavailableSource): SourceView {
 
 export const channelKey = (ref: ChannelRef): string => `${ref.workspaceId}:${ref.channelId}`;
 
-export const channelTitle = (channel: { readonly name: string; readonly channelId: string }): string =>
-  channel.name === "" ? `${copy.unnamed} ${channel.channelId}` : `#${channel.name}`;
-
 export type BlockReason = "channel_external" | "channel_sharing_unknown";
 
 /** `null` = chọn được. Đừng rút thành `if (isExternal)`: `null` cũng bị chặn. */
@@ -218,6 +219,8 @@ export interface SelectedProblem {
 export interface SelectedView {
   readonly entry: SelectedChannel;
   readonly title: string;
+  readonly name: string;
+  readonly isPrivate: boolean;
   readonly workspaceName: string;
   readonly problem: SelectedProblem | null;
 }
@@ -244,25 +247,12 @@ export function selectedViews(selected: readonly SelectedChannel[], list: Pick<C
       else if (taken.has(row)) problem = channelProblem("channel_duplicate", workspaceName);
       else taken.add(row);
     }
-    return { entry, title: channelTitle(row ?? entry), workspaceName, problem };
+    const { name, isPrivate } = row ?? entry;
+    return { entry, title: channelTitle(row ?? entry), name, isPrivate, workspaceName, problem };
   });
 }
 
 // ---- Ngày ----
-
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-export function formatDate(date: string): string {
-  const m = DATE.exec(date);
-  return m === null ? date : `${m[3]}/${m[2]}/${m[1]}`;
-}
-
-/** Số ngày gồm cả hai đầu; `null` khi thiếu ngày, sai dạng hay từ ngày sau đến ngày. */
-export function dayCount(from: string, to: string): number | null {
-  if (!DATE.test(from) || !DATE.test(to)) return null;
-  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
-  return Number.isInteger(days) && days > 0 ? days : null;
-}
 
 export function rangeLine(from: string, to: string): string | null {
   const days = dayCount(from, to);
@@ -334,11 +324,27 @@ export function problemView(problem: SelectionProblem, context: ProblemContext):
   }
 }
 
+/**
+ * Kiểm trước khi mở hộp xác nhận (176f AC-16), chỉ để khỏi mở hộp vô ích; server vẫn là nơi quyết. Một lỗi về channel và một lỗi về ngày,
+ * theo thứ tự hiện.
+ */
+export function selectionInputProblems(input: { readonly count: number; readonly from: string; readonly to: string }, limits: Limits): readonly SelectionProblem[] {
+  const { count, from, to } = input;
+  const problems: SelectionProblem[] = [];
+  if (count === 0) problems.push({ reason: "no_channel" });
+  else if (count > limits.maxChannels) problems.push({ reason: "too_many_channels" });
+  const days = dayCount(from, to);
+  if (days === null) problems.push({ reason: from !== "" && to !== "" && from > to ? "from_after_to" : "bad_date" });
+  else if (days > limits.maxRangeDays) problems.push({ reason: "range_too_long" });
+  else if (to > limits.today) problems.push({ reason: "date_in_future" });
+  return problems;
+}
+
 // ---- Focus sau khi kiểm và sau khi bỏ channel ----
 
 /** `remove`: người dùng tự bấm bỏ một channel. Các loại còn lại là kết quả của lần kiểm, tới lúc người dùng có thể đã sang chỗ khác. */
 export type FocusRequest =
-  | { readonly kind: "from" | "to" | "check" }
+  | { readonly kind: "from" | "to" | "check" | "create" | "call_names" }
   | { readonly kind: "problem" | "remove"; readonly key: string | null };
 
 export function focusAfterCheck(view: ProblemView | null): FocusRequest {

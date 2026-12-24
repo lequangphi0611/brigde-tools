@@ -18,6 +18,8 @@ import {
   sourceView,
   type Channel,
   type ChannelSource,
+  selectionInputProblems,
+  type Limits,
   type ProblemContext,
   type SelectedChannel,
   type SelectionProblem,
@@ -32,7 +34,7 @@ const channel = (patch: Partial<Channel> = {}): Channel => ({
   alsoInWorkspaceIds: [],
   ...patch,
 });
-const entry = (patch: Partial<SelectedChannel> = {}): SelectedChannel => ({ workspaceId: 1, channelId: "C1", name: "du-an-a", workspaceName: "Cũ", ...patch });
+const entry = (patch: Partial<SelectedChannel> = {}): SelectedChannel => ({ workspaceId: 1, channelId: "C1", name: "du-an-a", workspaceName: "Cũ", isPrivate: false, ...patch });
 const sources: ChannelSource[] = [
   { workspaceId: 1, name: "Dự án A", state: "ready" },
   { workspaceId: 2, name: "Dự án B", state: "ready" },
@@ -233,5 +235,18 @@ describe("focus sau khi kiểm", () => {
     expect(focusAfterCheck({ ...range, invalid: { from: false, to: true } })).toEqual({ kind: "to" });
     expect(focusAfterCheck(null)).toEqual({ kind: "check" });
     expect(movesFocusAlways({ kind: "check" })).toBe(false);
+  });
+});
+
+describe("176f AC-16 kiểm trước khi mở hộp xác nhận", () => {
+  const max: Limits = { maxChannels: 5, maxRangeDays: 31, today: "2026-12-01" };
+  const reasons = (count: number, from: string, to: string) => selectionInputProblems({ count, from, to }, max).map((p) => p.reason);
+
+  it("đủ thì không lỗi; nhiều lỗi thì channel trước, ngày sau", () => {
+    expect(reasons(1, "2026-11-24", "2026-11-25")).toEqual([]);
+    expect(reasons(0, "", "2026-11-25")).toEqual(["no_channel", "bad_date"]);
+    expect(reasons(6, "2026-11-26", "2026-11-25")).toEqual(["too_many_channels", "from_after_to"]);
+    expect(reasons(1, "2026-10-01", "2026-11-25")).toEqual(["range_too_long"]);
+    expect(reasons(1, "2026-11-24", "2026-12-02")).toEqual(["date_in_future"]);
   });
 });

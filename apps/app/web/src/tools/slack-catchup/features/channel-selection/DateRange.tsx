@@ -48,7 +48,7 @@ export function DateRange({ from, to, today, error, fromRef, toRef }: DateRangeP
       {summary !== null ? <p className="t-meta" data-testid="catchup-range-summary">{summary}</p> : null}
       <p id={hintId} className={`${styles.muted} t-meta`}>{copy.rangeHint}</p>
       {error !== null ? (
-        <p id={errorId} role="alert" className={`${styles.errorText} t-meta`} data-testid="catchup-range-error" data-error={error.code}>
+        <p id={errorId} role="alert" data-result="" className={`${styles.errorText} t-meta`} data-testid="catchup-range-error" data-error={error.code}>
           {error.message}
         </p>
       ) : null}

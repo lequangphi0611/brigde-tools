@@ -2,8 +2,6 @@
 export const copy = {
   title: "Chọn channel",
   lead: "Chọn những channel cần xem lại và khoảng ngày bạn nghỉ. Bridge Tools chỉ đọc channel bạn chọn.",
-  /** Câu tạm: 176f bỏ. */
-  noMemo: "Bản này mới kiểm tra được lựa chọn, chưa tạo được memo.",
   loading: "Đang hỏi Slack danh sách channel của bạn… Có thể mất tới khoảng 20 giây.",
   kept: "Lựa chọn của bạn vẫn còn.",
   errorTitle: "Không lấy được danh sách channel",
@@ -73,6 +71,17 @@ export const copy = {
   okChannel: (channel: string, workspace: string) => `${channel} · ${workspace}`,
   okRange: (from: string, to: string, days: number) => `Từ ${from} đến ${to} (${days} ngày)`,
   okNotRead: "Bridge Tools mới kiểm tra, chưa đọc tin nào và chưa có memo.",
+  olderMemo: "Memo ở đầu trang là của lần tạo trước.",
+
+  callNamesLabel: "Người khác hay gọi bạn là gì?",
+  callNamesHint:
+    "Không bắt buộc. Tối đa 5 cách, cách nhau bằng dấu phẩy, vd. anh Nam, Nam-san. Tin gắn @ bạn hoặc có tên Slack của bạn thì đã tự nhận ra.",
+  create: "Tạo memo",
+  createBlocked: {
+    ai: "Chưa tạo được memo, lý do ở đầu trang.",
+    running: "Đang có một memo chạy. Chờ xong, hoặc huỷ memo đó thì tạo được memo mới.",
+  },
+  createBusy: "Người khác đang tạo memo. Mỗi lúc chỉ chạy được một memo.",
 
   problem: {
     no_channel: "Chưa chọn channel nào. Chọn ít nhất một channel trong danh sách.",

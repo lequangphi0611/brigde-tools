@@ -683,3 +683,4 @@ Cách kiểm: chạy `slack-memo-trial` như lần đo trước, gửi lại dò
 | 176f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-13 tới AC-24, D-10 tới D-21 theo quyền user cấp. Kế: design |
 | 176f-2 Design, GATE 2 | 2026-12-24 | Canvas 18 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 9 chỗ lệch; mục UI thắng khi khác chữ AC. Kế: xong 175f thì viết e2e cùng harness |
 | 176f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/176-slack-create-memo.spec.ts` 67 test, orchestrator tự chạy: đỏ cả 67 vì chưa có giao diện. Khoá theo quyền user cấp. Harness: điều khiển AI giả, treo Slack theo channel, gieo memo gián đoạn, `/reset` dừng memo |
+| 176f-4 Implement | 2026-12-24 | `features/memo-run`, `latest` trả `aiUnavailable`; nhãn dùng chung ở `tools/slack-catchup/shared/`. Mất câu trả lời của `POST` mà đọc lại thấy memo mới đã xong thì coi như đã tạo, để không xui bấm tạo lần nữa |
