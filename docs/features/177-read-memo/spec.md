@@ -132,7 +132,7 @@ Cho 178b:
 advisor: bỏ qua lượt agent riêng (phiên này không mở subagent); quyết định khó đảo ngược nhất là D-1, đổi sang xoá mềm về sau không cứu được memo đã xoá.
 
 ## Chưa kiểm được
-- Dạng link tin gốc chỉ thử với dữ liệu giả; spec 172 đã ghi là chưa đối chiếu tài liệu Slack. Kiểm bằng cách mở vài link trong `points.md` của lệnh `slack-memo-trial`, hoặc ở cổng dùng thật.
+- Link tin gốc ở workspace 2. Ở workspace 1, user đã mở link do cùng hàm này dựng và thấy đúng tin (lần đo 2026-12-24, spec 172). Kiểm workspace 2 ở cổng dùng thật.
 
 ## Ngoài phạm vi
 - Màn hình (177f); gỡ workspace và nhãn "workspace đã gỡ" (178).
