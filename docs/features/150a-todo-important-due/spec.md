@@ -48,15 +48,16 @@ Scenario: AC-1 Đánh dấu và bỏ Quan trọng
   And hàng nút còn mở, focus ở nút đó, nút nay là "Bỏ Quan trọng"
   And vùng aria-live ghi "Đã đánh dấu “B” là Quan trọng"
   And thứ tự A, B, C không đổi; tải lại trang vẫn đúng
+  And hàng nút không đổi chỗ khi chữ hiện ra hay mất đi; ở 1280×800 chữ "Quan trọng" còn trong tầm nhìn sau khi bấm
   When bấm "Bỏ Quan trọng"
   Then chữ mất, dòng B trở lại như dòng thường, vùng aria-live ghi "Đã bỏ Quan trọng của “B”"
 
 Scenario: AC-2 Đặt hạn
   Given việc A chưa có hạn
   When mở ⋯ của A rồi bấm "Đặt hạn"
-  Then hàng nút đóng, ô nhập ngày hiện dưới tên A và nhận focus; có "Lưu", "Huỷ", không có "Bỏ hạn"
+  Then hàng nút đóng, ô nhập ngày hiện dưới tên A và nhận focus; dưới ô có câu "Nhập hạn rồi nhấn Enter"; có "Lưu", "Huỷ", không có "Bỏ hạn"
   When nhập ngày 04/12/2026
-  Then cạnh ô có chữ "Thứ Sáu 04/12/2026"
+  Then dưới ô có chữ "Thứ Sáu 04/12/2026" thay cho câu đó, các nút không đổi chỗ
   When nhấn Enter trong ô, hoặc bấm "Lưu"
   Then ô đóng, dưới tên A có "Hạn Thứ Sáu 04/12", focus ở ⋯ của A, vùng aria-live ghi "Hạn của “A”: Thứ Sáu 04/12/2026"
   And tải lại trang vẫn đúng, thứ tự việc không đổi
@@ -76,10 +77,10 @@ Scenario: AC-4 Ngày không hợp lệ
   When bấm "Lưu" lúc ô trống hoặc ngày mới nhập một phần
   Then không gửi gì, dưới ô ghi "Hãy nhập đủ ngày, tháng, năm." (role="alert"), focus ở ô
   When ngày trước 01/01/2000 hoặc sau 31/12/2099 (ví dụ năm 0026)
-  Then không gửi gì, ghi "Năm phải từ 2000 đến 2099."
+  Then không gửi gì, ghi "Năm phải từ 2000 đến 2099."; dưới ô không có ngày đọc lại
   And đang gõ dở thì chưa báo lỗi; sửa ô thì câu lỗi mất
   When ngày hợp lệ nhưng đã qua, ví dụ 28/11/2026
-  Then cạnh ô ghi "Thứ Bảy 28/11/2026, đã qua 3 ngày"; vẫn lưu được và hiện "Quá hạn 3 ngày"
+  Then dưới ô ghi "Thứ Bảy 28/11/2026, đã qua 3 ngày"; vẫn lưu được và hiện "Quá hạn 3 ngày"
 
 Scenario: AC-5 Đổi hạn và bỏ hạn
   Given A có hạn 04/12
@@ -143,7 +144,7 @@ Scenario: AC-11 Lỗi ghi và server chậm
   When lệnh lỗi (500, mất mạng, quá 15 giây)
   Then cờ về như trước, kể cả khi không tải lại được bảng, khay ghi "Chưa cập nhật được “A”. Hãy thử lại."
   When lưu hạn mà server chậm
-  Then "Lưu" thành "Đang lưu…", bấm thêm không gửi lần hai
+  Then "Lưu" thành "Đang lưu…", bấm thêm không gửi lần hai; bấm "Bỏ hạn" cũng vậy, cả ba nút khoá
   When lưu hoặc bỏ hạn bị lỗi
   Then ô còn mở, ngày vừa nhập còn nguyên, dưới ô ghi "Chưa lưu được hạn. Hãy thử lại." (role="alert")
   And server đã ghi nhưng câu trả lời bị mất: cờ thì đọc lại bảng thấy đúng là xong, không câu lỗi; hạn thì bấm Lưu lần nữa cho đúng kết quả
@@ -165,7 +166,8 @@ Scenario: AC-13 Ô nhập hạn không mất lặng lẽ
   When bấm "Huỷ" rồi rời sticky
   Then sticky con ẩn như luật 158
   And bấm ra chỗ khác, mở ⋯ của dòng khác, hay bảng đọc lại không đóng ô
-  And mỗi dòng mỗi lúc chỉ mở một ô: ô sửa tên hoặc ô nhập hạn
+  And mỗi dòng mỗi lúc chỉ mở một ô: ô sửa tên hoặc ô nhập hạn; bấm tên lúc ô hạn đang mở không mở ô sửa tên
+  And lúc ô hạn đang mở thì chữ hạn cũ tạm ẩn, cờ vẫn hiện
 
 Scenario: AC-14 Màn hẹp, tên dài, tiếng Nhật
   Given việc tên 200 ký tự liền, việc tên tiếng Nhật, việc có URL; cả ba có cờ và quá hạn, cả ba nằm trong dải
@@ -289,10 +291,23 @@ Luật nằm ở use case, nhánh `kind: "task"`; không đặt trong `PriorityS
 - **ADR:** không cần. Dạng tham chiếu đã chốt ở lộ trình và đã dùng ở 147; bảng nhỏ, đổi lại bằng một migration. Số 0065–0069 còn trống trên mọi nhánh.
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc ngoài bảng "E2e đã khoá":
+**Canvas (user duyệt 2026-12-24):** https://claude.ai/artifact/LkXc5UEK2A5P5XYxkNPA82, 17 khung; CSS mới ở `project/todo-150a.css` của canvas, ghi file CSS Module nào nhận khối nào. Không token mới.
+
+**Bố cục**
+- Dòng việc: một dòng chữ `.t-meta` cao 18px dưới tên, thẳng mép tên, màu `--ink`; cờ trước, hạn sau, cách 8px. Cờ: `IconFlag` (thêm vào `Icons.tsx`, path ở khung `KieuDong`), chữ đậm. Quá hạn: `IconClock`, chữ đậm. Hôm nay: chữ đậm. Ngày mai và xa hơn: chữ thường. Không dùng `IconWarn` (đang nghĩa là "Chưa lưu"). Cờ cộng hạn khác năm được xuống hai dòng chữ.
+- Hàng nút ⋯: một hàng riêng gồm hai nút, sau "Đưa vào Hôm nay / Mở sticky con", trước "Sửa tên". Mở ⋯ ở dòng thường thì chừa sẵn 18px dưới tên; đóng ⋯ thì dòng cao như cũ.
+- Ô nhập hạn: đúng chỗ dòng chữ, nền `--sticky-strong` như ô sửa tên. Thứ tự: ô ngày ("Bỏ hạn" bên phải) → dòng câu gợi ý hoặc ngày đọc lại → câu lỗi → "Lưu", "Huỷ". ⋯ ẩn như lúc sửa tên; số thứ tự và tiến độ còn.
+- Dải Hôm nay: chữ dưới tên; dưới 600px thì tên → chữ → nhãn chủ đề. Ba mục đều có chữ: khoảng 178px; dải trống vẫn 52px.
+- `.more` của `TaskRow` cần `grid-row: 1`.
+
+**Copy:** đúng như trong AC. Nút: "Đánh dấu Quan trọng" / "Bỏ Quan trọng"; "Đặt hạn" / "Đổi hạn"; "Lưu", "Đang lưu…", "Huỷ", "Bỏ hạn". `aria-label` của ô ngày: "Hạn của “A”".
+
+**Thuộc tính:** `data-signals` ở dòng và mục dải có cờ hoặc hạn; `data-editing="due"` ở dòng (ô sửa tên giữ `"true"`); `data-overdue="true|false"` ở chữ hạn; `data-today` ở chữ hạn hôm nay. Ô ngày: `type="date"`, `min="2000-01-01"`, `max="2099-12-31"`.
+
+Ràng buộc ngoài bảng "E2e đã khoá":
 - Màu sticky chỉ mang nghĩa chủ đề; vision 5.1 cấm dùng đỏ, vàng, xanh để chỉ mức gấp. Đề xuất phân biệt quá hạn bằng chữ đậm và biểu tượng, chữ `--ink`. Trên nền `-strong` chỉ được dùng `--ink` (`docs/architecture/design-tokens.md`).
 - Dòng có cờ hoặc hạn nên cao thêm tối đa một dòng chữ nhỏ. Dải Hôm nay đủ ba mục đều có tín hiệu nên dưới 200px ở 1280×800.
-- `data-testid` đề nghị: `todo-task-important`, `todo-task-due` (chữ trong dòng, `data-overdue`), `todo-task-set-important`, `todo-task-set-due` (nút), `todo-task-due-input`, `todo-task-due-echo`, `todo-task-due-error`, `todo-task-due-save`, `todo-task-due-cancel`, `todo-task-due-clear`, `todo-today-important`, `todo-today-due`.
+- `data-testid`: `todo-task-important`, `todo-task-due` (chữ trong dòng, `data-overdue`), `todo-task-set-important`, `todo-task-set-due` (nút), `todo-task-due-input`, `todo-task-due-hint` (câu ở ô trống), `todo-task-due-echo` (chỉ khi ngày hợp lệ), `todo-task-due-error`, `todo-task-due-save`, `todo-task-due-cancel`, `todo-task-due-clear`, `todo-today-important`, `todo-today-due`.
 
 ## Ngoài phạm vi
 - Cờ, hạn cho issue (150b); gợi ý và câu nhắc khi quá nửa số việc bị gắn Quan trọng (151); số đo (152).
@@ -302,11 +317,13 @@ Chờ bước design. Ràng buộc ngoài bảng "E2e đã khoá":
 - Đặt cờ, hạn ngay trong dải Hôm nay hoặc danh sách việc hôm trước.
 
 ## Câu hỏi mở
-- [ ] **1. Việc đã xong có hiện cờ và hạn không?** Đề xuất: ẩn cả hai và không cho sửa; bỏ tick thì hiện lại. *Lý do:* phần đã xong gọn như cũ, số đo của 152 không đổi về sau. *Khác:* vẫn hiện, bớt nổi → thấy được việc xong trễ, thêm chữ ít ai đọc.
-- [ ] **2. Dải Hôm nay có hiện cờ và hạn không?** Đề xuất: có, chỉ để đọc. *Lý do:* lúc xếp thứ tự cần biết việc nào hết hạn hôm nay. *Khác:* không hiện → dải thấp hơn khoảng 20px mỗi việc có cờ hoặc hạn, phải nhìn xuống sticky.
-- [ ] **3. Có nút nhanh "Hôm nay", "Ngày mai" cạnh ô ngày không?** Đề xuất: chưa. *Lý do:* gõ ngày rồi Enter đã làm được mọi trường hợp; xem dùng thật rồi thêm, không phải đổi dữ liệu. *Khác:* thêm ngay → đặt hạn gần bớt vài phím, thêm nút trong sticky hẹp.
-- [ ] **4. Có cho đặt hạn đã qua không?** Đề xuất: có, kèm chữ "đã qua n ngày" trước khi lưu. *Lý do:* chép việc trễ từ sổ giấy sang. *Khác:* chặn → tránh gõ nhầm, nhưng việc đang trễ không ghi được.
-- [ ] **5. Quá hạn có dùng màu đỏ không?** Đề xuất: không, dùng chữ đậm và biểu tượng. *Lý do:* vision 5.1; đỏ trên nền sticky Hồng còn dễ nhầm và chưa đo tương phản. *Khác:* thêm màu lỗi cạnh chữ → nổi hơn, phải sửa vision.
+User chốt cả năm **theo đề xuất**, 2026-12-24.
+
+- [x] **1. Việc đã xong có hiện cờ và hạn không?** Đề xuất: ẩn cả hai và không cho sửa; bỏ tick thì hiện lại. *Lý do:* phần đã xong gọn như cũ, số đo của 152 không đổi về sau. *Khác:* vẫn hiện, bớt nổi → thấy được việc xong trễ, thêm chữ ít ai đọc.
+- [x] **2. Dải Hôm nay có hiện cờ và hạn không?** Đề xuất: có, chỉ để đọc. *Lý do:* lúc xếp thứ tự cần biết việc nào hết hạn hôm nay. *Khác:* không hiện → dải thấp hơn khoảng 20px mỗi việc có cờ hoặc hạn, phải nhìn xuống sticky.
+- [x] **3. Có nút nhanh "Hôm nay", "Ngày mai" cạnh ô ngày không?** Đề xuất: chưa. *Lý do:* gõ ngày rồi Enter đã làm được mọi trường hợp; xem dùng thật rồi thêm, không phải đổi dữ liệu. *Khác:* thêm ngay → đặt hạn gần bớt vài phím, thêm nút trong sticky hẹp.
+- [x] **4. Có cho đặt hạn đã qua không?** Đề xuất: có, kèm chữ "đã qua n ngày" trước khi lưu. *Lý do:* chép việc trễ từ sổ giấy sang. *Khác:* chặn → tránh gõ nhầm, nhưng việc đang trễ không ghi được.
+- [x] **5. Quá hạn có dùng màu đỏ không?** Đề xuất: không, dùng chữ đậm và biểu tượng. *Lý do:* vision 5.1; đỏ trên nền sticky Hồng còn dễ nhầm và chưa đo tương phản. *Khác:* thêm màu lỗi cạnh chữ → nổi hơn, phải sửa vision.
 
 ## Phản biện và rủi ro
 
@@ -350,4 +367,4 @@ Mỗi bước một commit, theo TDD.
 | 1b Tư vấn | 2026-12-24 | advisor (solution): khuyên bảng `todo_signal` theo tham chiếu, hai route ghi; quyết theo khuyến nghị, nhận cả bốn chỗ sửa spec. Không ADR |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ "spec+review". Năm câu hỏi mở tạm theo đề xuất, **chờ user xác nhận ở GATE design** |
 | 2 Design | 2026-12-24 | Canvas 17 khung: https://claude.ai/artifact/LkXc5UEK2A5P5XYxkNPA82. Không token mới, thêm `IconFlag` |
-| GATE 2 | 2026-12-24 | **Chờ user duyệt:** canvas; năm câu hỏi mở (đề xuất trong spec); các chỗ lệch AC: câu "Nhập hạn rồi nhấn Enter" ở ô trống, dòng đọc lại nằm **dưới** ô, đang nhập thì ẩn chữ hạn cũ và không mở được ô sửa tên, "Bỏ hạn" dùng chung "Đang lưu…", mở ⋯ ở dòng thường thì chừa 18px dưới tên, cờ cộng hạn khác năm thì hai dòng chữ. E2e nên kiểm thêm: ở 1280×800, bấm cờ xong chữ "Quan trọng" còn trong tầm nhìn |
+| GATE 2 | 2026-12-24 | User: "duyệt cả hai" (design kèm đề xuất). Đã duyệt: canvas; năm câu hỏi mở (đề xuất trong spec); các chỗ lệch AC: câu "Nhập hạn rồi nhấn Enter" ở ô trống, dòng đọc lại nằm **dưới** ô, đang nhập thì ẩn chữ hạn cũ và không mở được ô sửa tên, "Bỏ hạn" dùng chung "Đang lưu…", mở ⋯ ở dòng thường thì chừa 18px dưới tên, cờ cộng hạn khác năm thì hai dòng chữ. E2e nên kiểm thêm: ở 1280×800, bấm cờ xong chữ "Quan trọng" còn trong tầm nhìn |

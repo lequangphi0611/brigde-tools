@@ -49,8 +49,8 @@ Không hẹn, chờ user gọi.
 Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không chờ gì.
 
 ## Cần user xác nhận cuối chiến dịch
-- **159, CI của `main` đỏ ổn định** (từ PR #49): e2e AC-7 "Mép trên lệch…" ghi cứng 48px, font của CI (tái hiện được bằng DejaVu Sans) làm dải tên cao hơn. App đúng, test sai. Đã có bản vá (đo dải tên thật bằng `clearance`), thử xanh 5/5 trên ba font; **chờ user đồng ý sửa và khoá lại**. Chi tiết: Workflow log 159.
-- 150a: năm câu hỏi mở theo đề xuất trong spec, chờ user ở GATE design. Số migration 0048 trùng nhánh PR #47 (nay giữ 0048–0050): PR sau đổi số.
+- **159, CI của `main` đỏ ổn định** (từ PR #49): e2e AC-7 "Mép trên lệch…" ghi cứng 48px, font của CI (tái hiện được bằng DejaVu Sans) làm dải tên cao hơn. App đúng, test sai. Đã có bản vá (đo dải tên thật bằng `clearance`), user duyệt, đã sửa và khoá lại 2026-12-24 (53/53 xanh với Inter và DejaVu Sans); CI của `main` chỉ xanh khi nhánh này được merge. Chi tiết: Workflow log 159.
+- 150a: user duyệt design và năm câu hỏi mở theo đề xuất (2026-12-24). Khi đóng 150a, hỏi user có tách phần gợi ý (151) cho việc gõ tay làm trước K1 không. Số migration 0048 trùng nhánh PR #47 (nay giữ 0048–0050): PR sau đổi số.
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
