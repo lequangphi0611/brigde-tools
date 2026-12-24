@@ -130,6 +130,11 @@ export const todoCopy = {
   showChild: "Hiện lại",
   reopened: (title: string, others: number): string =>
     others === 0 ? `“${title}” tự mở lại vì có việc con chưa xong.` : `“${title}” và ${others} việc gốc khác tự mở lại vì có việc con chưa xong.`,
+  whyHidden: (title: string): string => `Sticky con “${title}” đang ẩn vì việc gốc đã xong. Hiện lại sẽ bỏ tick việc gốc.`,
+  hiddenChild: (name: string, done: number, total: number): string =>
+    total === 0 ? `Sticky con ${name} đang ẩn, chưa có việc nào` : `Sticky con ${name} đang ẩn, đã xong ${done} trên ${total} việc`,
+  restoredInHidden: (title: string): string => `Đã lấy lại “${title}”, nằm trong sticky con đang ẩn.`,
+  restoredHidden: (title: string): string => `Đã lấy lại sticky “${title}”, đang ẩn vì việc gốc đã xong.`,
   openChildDone: "Việc này đã xong. Bỏ tick rồi mở sticky con.",
 } as const;
 

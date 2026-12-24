@@ -1,4 +1,4 @@
-import { doneTaskIds, type BoardTree, type ShownSticky } from "./board-tree.ts";
+import { closedStickies, doneTaskIds, type BoardTree, type ShownSticky } from "./board-tree.ts";
 import type { TickError } from "./tick-sender.ts";
 
 /** Đọc ra từ hai lần bảng đổi (158). Thuần. */
@@ -34,4 +34,10 @@ export function reopenedRoots(doneBefore: ReadonlySet<number>, tree: BoardTree):
 export function staleTickErrors(errors: Iterable<TickError>, tree: BoardTree): number[] {
   const done = doneTaskIds(tree);
   return [...errors].filter((e) => tree.childOf.has(e.taskId) && done.has(e.taskId) === e.done).map((e) => e.taskId);
+}
+
+/** Sticky con đã đóng đang chứa thứ vừa lấy lại (việc), hay chính là nó (sticky); `null` = thứ đó không nằm ở chỗ ẩn. */
+export function closedHolder(tree: Pick<BoardTree, "stickies">, item: { readonly kind: "task" | "sticky"; readonly id: number }): ShownSticky | null {
+  const holder = tree.stickies.find((s) => (item.kind === "sticky" ? s.id === item.id : s.tasks.some((t) => t.id === item.id)));
+  return holder !== undefined && closedStickies(tree).has(holder.id) ? holder : null;
 }

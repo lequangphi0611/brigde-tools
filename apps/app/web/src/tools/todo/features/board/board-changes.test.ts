@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
-import { reopenedRoots, staleTickErrors, topmostHidden } from "./board-changes.ts";
+import { closedHolder, reopenedRoots, staleTickErrors, topmostHidden } from "./board-changes.ts";
 import { boardTree, doneTaskIds } from "./board-tree.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
@@ -61,5 +61,18 @@ describe("câu lỗi tick cũ của việc gốc (158 AC-9)", () => {
 
   it("chỉ xét việc gốc", () => {
     expect(staleTickErrors([error(5, false)], tree(false, false, false))).toEqual([]);
+  });
+});
+
+describe("hoàn tác vào chỗ đang ẩn (158 AC-10)", () => {
+  it("sticky đã đóng chứa thứ vừa lấy lại: việc thì sticky chứa nó, sticky con thì chính nó", () => {
+    expect(closedHolder(tree(true, true, true), { kind: "task", id: 5 })?.id).toBe(4);
+    expect(closedHolder(tree(true, true, true), { kind: "sticky", id: 3 })?.id).toBe(3);
+  });
+
+  it("còn hiện, ở sticky chủ đề, hay không còn trên bảng thì không có gì", () => {
+    expect(closedHolder(tree(false, false, true), { kind: "task", id: 3 })).toBeNull();
+    expect(closedHolder(tree(true, true, true), { kind: "task", id: 1 })).toBeNull();
+    expect(closedHolder(tree(true, true, true), { kind: "sticky", id: 9 })).toBeNull();
   });
 });

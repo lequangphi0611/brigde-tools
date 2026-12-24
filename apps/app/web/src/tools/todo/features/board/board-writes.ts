@@ -1,10 +1,11 @@
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
 import { fetchBoard, patchSticky, patchTask, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type WriteResult } from "./api.ts";
-import type { Branch } from "./board-tree.ts";
-import { isPlaced, isStickyPlaced, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
+import { closedHolder } from "./board-changes.ts";
+import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
+import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
-import type { Deleted } from "./dock-store.ts";
+import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
 import type { TickTarget } from "./tick-sender.ts";
 import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
 
@@ -30,6 +31,12 @@ export function finishRoot(target: TickTarget, openChildren: number): void {
   tickQueue.forget(target.taskId);
   dockStore.clearError();
   tickTask(target, true, openChildren);
+}
+
+/** Bấm tiến độ lúc sticky con đang ẩn (158): nói vì sao, kèm "Hiện lại". Không đổi gì trên bảng. */
+export function whyHidden(root: HiddenRoot): void {
+  tickQueue.forget(root.taskId);
+  dockStore.child(root, todoCopy.whyHidden(cutName(root.title, NOTICE_NAME_MAX)));
 }
 
 export type RenameOutcome = "saved" | "failed" | "gone" | "dropped";
@@ -139,9 +146,9 @@ async function remove(
 }
 
 /** `branch`: nhánh đi cùng (157), để khay nói số việc và để không báo lỗi cho lần tick của việc trong đó. */
-export const deleteTask = ({ taskId, title, branch }: { readonly taskId: number; readonly title: string; readonly branch?: Branch }): Promise<boolean> =>
+export const deleteTask = ({ taskId, title, branch, inChild }: { readonly taskId: number; readonly title: string; readonly branch?: Branch; readonly inChild?: boolean }): Promise<boolean> =>
   remove(
-    { kind: "task", id: taskId, title, ...(branch?.open ? { openBelow: branch.open } : {}) },
+    { kind: "task", id: taskId, title, ...(branch?.open ? { openBelow: branch.open } : {}), ...(inChild ? { inChild } : {}) },
     () => putTaskDeleted(taskId, true),
     todoCopy.deleteTaskFailed(title),
     () => patchCached((board) => withoutTask(board, taskId)),
@@ -149,9 +156,21 @@ export const deleteTask = ({ taskId, title, branch }: { readonly taskId: number;
   );
 
 /** `openCount`: việc chưa xong của sticky; việc trong các nhánh bên dưới cộng thêm vào. */
-export const deleteSticky = ({ stickyId, name, openCount, branch }: { readonly stickyId: number; readonly name: string; readonly openCount: number; readonly branch?: Branch }): Promise<boolean> =>
+export const deleteSticky = ({
+  stickyId,
+  name,
+  openCount,
+  branch,
+  inChild,
+}: {
+  readonly stickyId: number;
+  readonly name: string;
+  readonly openCount: number;
+  readonly branch?: Branch;
+  readonly inChild?: boolean;
+}): Promise<boolean> =>
   remove(
-    { kind: "sticky", id: stickyId, name, openCount: openCount + (branch?.open ?? 0) },
+    { kind: "sticky", id: stickyId, name, openCount: openCount + (branch?.open ?? 0), ...(inChild ? { inChild } : {}) },
     () => putStickyDeleted(stickyId, true),
     todoCopy.deleteStickyFailed(name),
     () => patchCached((board) => withoutSticky(board, stickyId)),
@@ -165,6 +184,19 @@ function undoMessage(item: Deleted, code: string): string {
   if (code === "parent_deleted") return todoCopy.undoParentGone;
   if (code === "child_sticky_exists" && item.kind === "sticky") return todoCopy.undoChildExists(item.name);
   return todoCopy.undoFailed;
+}
+
+/**
+ * Câu cho thứ vừa lấy lại mà rơi vào sticky con đang ẩn (158), đọc từ bảng sau khi lấy; `null` = nó đang thấy được (kể cả sticky đã đóng còn
+ * hiện vì đang giữ chữ).
+ */
+function restoredHiddenMessage(board: BoardDto, item: Deleted): DockMessage | null {
+  const holder = closedHolder(boardTree(board), item);
+  if (holder === null || holder.from === null || document.querySelector(`[data-sticky-id="${holder.id}"]`) !== null) return null;
+  const root = { taskId: holder.from.taskId, stickyId: holder.from.stickyId, title: holder.name };
+  const full = item.kind === "task" ? item.title : holder.name;
+  const cut = cutName(full, NOTICE_NAME_MAX);
+  return { kind: "child", root, full, text: item.kind === "task" ? todoCopy.restoredInHidden(cut) : todoCopy.restoredHidden(cut) };
 }
 
 /** Đời phiên của lượt hoàn tác đang gửi: đăng xuất hay đổi người là người sau bấm được ngay. */
@@ -189,8 +221,14 @@ export async function undoDelete(): Promise<void> {
     }
     if (done) {
       const text = item.kind === "task" ? todoCopy.restoredTask(item.title) : todoCopy.restoredSticky(item.name);
+      let message: DockMessage = { kind: "restored", text };
+      if (item.inChild) {
+        const board = await reread();
+        if (changed()) return;
+        if (board !== null) message = restoredHiddenMessage(board, item) ?? message;
+      }
       // Lấy lại làm việc gốc tự mở lại (158): câu đó thắng "Đã lấy lại…".
-      dockStore.restored(item, dockStore.reopens() === reopens ? { kind: "restored", text } : null);
+      dockStore.restored(item, dockStore.reopens() === reopens ? message : null);
       // Khay chỉ nói về mục cuối: mục này đã bị đẩy xuống thì không gán lỗi của nó cho mục khác.
     } else if (dockStore.snapshot().undo.at(-1) === item) dockStore.undoFailed(undoMessage(item, res.kind === "http" ? res.code : ""));
     reloadBoard();
@@ -356,7 +394,12 @@ export async function openChild(taskId: number, title: string): Promise<number |
   if (changed()) return null;
   const child = read?.stickies.find((s) => s.parent?.id === taskId) ?? (res.kind === "ok" ? res.data : undefined);
   let outcome: number | "gone" | null = child?.id ?? null;
-  if (child !== undefined) await patchCached((board) => withOpenedChild(board, child, read?.stickies ?? []));
+  // Bảng cũ: việc đã đóng ở nơi khác thì server trả sticky con đang có (158). Báo như `task_done`; không vá vào cache còn cũ (sticky con sẽ
+  // hiện rồi ẩn ngay, câu "đã ẩn" đè mất lý do) và không nhớ chỗ đặt con trỏ.
+  if (child !== undefined && read !== null && closedStickies(boardTree(read)).has(child.id)) {
+    outcome = null;
+    dockStore.report(todoCopy.openChildDone);
+  } else if (child !== undefined) await patchCached((board) => withOpenedChild(board, child, read?.stickies ?? []));
   else {
     const code = res.kind === "http" ? res.code : "";
     if (code === "task_not_found") {

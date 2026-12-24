@@ -5,7 +5,7 @@ import { ActionRow } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
 import { ChildFooter, type ChildFooterState } from "./ChildFooter.tsx";
 import { arrangeTargets, canFinish, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
-import { chooseForToday, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask } from "./board-writes.ts";
+import { chooseForToday, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
@@ -288,7 +288,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
       const neighbour = cards.slice(at + 1).find(stays) ?? cards.slice(0, Math.max(at, 0)).reverse().find(stays);
       target = neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]');
     }
-    if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount, branch }))) return;
+    if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount, branch, inChild: from !== null }))) return;
     // Nếu không đóng, "Hoàn tác" trả sticky về với hàng nút vẫn mở.
     closeMenu(menuKey);
     if (!focusStayed(section)) return;
@@ -312,7 +312,10 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
 
   const childLink = ({ taskId }: TaskRowView): RowChild | null => {
     const child = taskId === null ? undefined : childOf.get(taskId);
-    return child === undefined ? null : { name: child.name, ...progressOf(child), go: () => goToSticky(child.id) };
+    if (taskId === null || child === undefined) return null;
+    const hidden = !order.includes(child.id);
+    const go = hidden ? (): void => whyHidden({ taskId, stickyId: sticky.id, title: child.name }) : (): void => goToSticky(child.id);
+    return { name: child.name, ...progressOf(child), hidden, go };
   };
 
   /** "Mở sticky con" (157): chỉ việc chưa xong, đã lưu, chưa có sticky con. */
@@ -345,7 +348,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
         task={task}
         menuOpen={openMenu === key}
         onMenu={(open) => onMenu(open ? key : null)}
-        onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title, branch: branchOfTask(childOf, taskId) }))}
+        onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title, branch: branchOfTask(childOf, taskId), inChild: from !== null }))}
         arrange={arrangeOf(task, openMenu === key)}
         today={todayOf(task)}
         child={childLink(task)}

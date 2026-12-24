@@ -2,9 +2,9 @@ import { createStore } from "./store.ts";
 
 /** Thứ đã xoá còn lấy lại được từ thanh "Hoàn tác". */
 export type Deleted =
-  /** `openBelow`: số việc chưa xong trong nhánh đi cùng (157). */
-  | { readonly kind: "task"; readonly id: number; readonly title: string; readonly openBelow?: number }
-  | { readonly kind: "sticky"; readonly id: number; readonly name: string; readonly openCount: number };
+  /** `openBelow`: số việc chưa xong trong nhánh đi cùng (157). `inChild`: thứ đã xoá là, hay nằm trong, sticky con (158: lấy lại có thể rơi vào chỗ ẩn). */
+  | { readonly kind: "task"; readonly id: number; readonly title: string; readonly openBelow?: number; readonly inChild?: boolean }
+  | { readonly kind: "sticky"; readonly id: number; readonly name: string; readonly openCount: number; readonly inChild?: boolean };
 
 /** Thứ vừa lấy lại, chờ bảng có nó rồi đưa focus tới. */
 export interface FocusTarget {
@@ -23,7 +23,7 @@ export interface HiddenRoot {
 export type DockMessage =
   | { readonly kind: "restored" | "moved"; readonly text: string; readonly full?: string }
   /** Câu có nút "Hiện lại" (158). */
-  | { readonly kind: "child"; readonly text: string; readonly root: HiddenRoot };
+  | { readonly kind: "child"; readonly text: string; readonly root: HiddenRoot; readonly full?: string };
 
 /** Câu báo việc vừa làm xong. */
 export type DockNotice = DockMessage & { readonly seq: number };

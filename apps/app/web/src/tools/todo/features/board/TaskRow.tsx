@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { ActionRow } from "./ActionRow.tsx";
-import { IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconEyeOff, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
@@ -15,11 +15,12 @@ import styles from "./TaskRow.module.css";
 /** "Đang lưu" chỉ hiện khi lần lưu lâu hơn mức này, để mạng nhanh không nháy chữ. */
 const SAVING_LABEL_DELAY_MS = 400;
 
-/** Sticky con của một việc gốc (157): tiến độ và lối đi xuống. */
+/** Sticky con của một việc gốc (157): tiến độ và lối đi xuống. `hidden` (158): sticky con đang ẩn, bấm thì nói vì sao. */
 export interface RowChild {
   readonly name: string;
   readonly done: number;
   readonly total: number;
+  readonly hidden: boolean;
   readonly go: () => void;
 }
 
@@ -160,10 +161,12 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, chil
               type="button"
               className={`${styles.progress} t-label`}
               data-testid="todo-task-progress"
-              aria-label={todoCopy.goToChild(child.name, child.done, child.total)}
+              data-hidden={child.hidden || undefined}
+              aria-label={(child.hidden ? todoCopy.hiddenChild : todoCopy.goToChild)(child.name, child.done, child.total)}
+              title={child.hidden ? todoCopy.hiddenChild(child.name, child.done, child.total) : undefined}
               onClick={child.go}
             >
-              <IconTurn to="child" />
+              {child.hidden ? <IconEyeOff /> : <IconTurn to="child" />}
               {todoCopy.progress(child.done, child.total)}
             </button>
           )}

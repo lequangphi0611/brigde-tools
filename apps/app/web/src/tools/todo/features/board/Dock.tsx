@@ -30,11 +30,11 @@ function UndoButton({ secondary, lockedUntil }: { readonly secondary: boolean; r
 }
 
 /** Câu kèm "Hiện lại" (158). "Hiện lại" lỗi thì câu đổi thành lỗi, nút còn đó để bấm lại. */
-function ChildLine({ text, root, failed, onShow }: { readonly text: string; readonly root: HiddenRoot; readonly failed: boolean; readonly onShow: (root: HiddenRoot) => void }) {
+function ChildLine({ text, full, root, failed, onShow }: { readonly text: string; readonly full: string | undefined; readonly root: HiddenRoot; readonly failed: boolean; readonly onShow: (root: HiddenRoot) => void }) {
   return (
     <div className={styles.line} role={failed ? "alert" : "status"} data-testid="todo-child-hidden">
       {failed ? <IconWarn /> : null}
-      <p className={styles.text} title={root.title}>
+      <p className={styles.text} title={failed ? root.title : (full ?? root.title)}>
         {failed ? todoCopy.finishFailed(cutName(root.title, NOTICE_NAME_MAX)) : text}
       </p>
       <Button data-testid="todo-child-show" onClick={() => onShow(root)}>
@@ -96,7 +96,7 @@ export function Dock({ onShow }: { readonly onShow: (root: HiddenRoot) => void }
           </div>
         ) : null}
         {notice === null ? null : notice.kind === "child" ? (
-          <ChildLine text={notice.text} root={notice.root} failed={[...errors.values()].some((e) => e.taskId === notice.root.taskId)} onShow={onShow} />
+          <ChildLine text={notice.text} full={notice.full} root={notice.root} failed={[...errors.values()].some((e) => e.taskId === notice.root.taskId)} onShow={onShow} />
         ) : (
           <div className={styles.line} role="status" data-testid={notice.kind === "restored" ? "todo-restored" : "todo-arrange-status"}>
             <p className={styles.text} title={notice.full}>
