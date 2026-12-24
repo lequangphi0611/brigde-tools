@@ -1,13 +1,14 @@
 import { loadAppConfig, type AppConfig } from "../../shared/infrastructure/app-config.ts";
 import { resolveDataDir } from "../../shared/infrastructure/data-dir.ts";
 import type { DirLock } from "./dir-lock.port.ts";
+import { errorCode } from "./domain/error-code.ts";
 import { formatDeployDetail, formatDeployLine, type DeployDetailKey, type DeployLevel } from "./domain/format-deploy-line.ts";
 import { maxMigrationInDir } from "./domain/max-migration.ts";
 import { parseOrigin, partTarget } from "./domain/move-package.ts";
 import { parseCurrentRelease } from "./domain/release-id.ts";
-import { carriedServiceEnv, claudeSettingsPath, missingNetworkEnv, preferSessionEnv, restoredAppConfig, restoredClaudeConfig } from "./domain/restore-config.ts";
+import { carriedServiceEnv, claudeSettingsPath, missingNetworkEnv, preferSessionEnv, restoredClaudeConfig } from "./domain/restore-config.ts";
 import { parseRestoreState, RESTORE_STATE_FILE, serializeRestoreState, type PendingRestore } from "./domain/restore-state.ts";
-import { isValidPort, parseServiceConfig } from "./domain/service-config.ts";
+import { parseServiceConfig } from "./domain/service-config.ts";
 import { servicePlatform, type ServicePlatform } from "./domain/service-platform.ts";
 import { durablePathDirs } from "./domain/session-path.ts";
 import { shQuote } from "./domain/sh-quote.ts";
@@ -18,6 +19,7 @@ import { MovePackageCorruptError, type LockedPackage, type MovePackageReader, ty
 import type { PassphrasePrompt } from "./passphrase-prompt.port.ts";
 import type { RestoreHost } from "./restore-host.port.ts";
 import type { RestoreTarget } from "./restore-target.port.ts";
+import { checkRestoredConfig } from "./restored-config.ts";
 import type { ServiceResult } from "./service-result.ts";
 import type { TaskScheduler } from "./task-scheduler.port.ts";
 
@@ -43,12 +45,6 @@ class Finish extends Error {
   constructor(readonly exitCode: 0 | 1 | 2) {
     super("finish");
   }
-}
-
-/** Mã lỗi hệ thống an toàn để in (không thông điệp, không đường dẫn). */
-function errorCode(e: unknown): string {
-  const code = (e as { code?: unknown } | null)?.code;
-  return typeof code === "string" && /^[A-Z0-9_]+$/.test(code) ? code : "unknown";
 }
 
 interface Paths {
@@ -240,13 +236,9 @@ export class RestoreService {
       claudeConfig,
       claudeSettings: has("claude-settings.json"),
     };
-    const config = restoredAppConfig(oldConfig, oldService.env["GH_HOST"]);
-    if (config === null) this.fail(2, "config_invalid", "field=(root)");
-    const loaded = loadAppConfig({ dataDir: staging, readFile: () => config, platform: environment.platform });
-    if (!loaded.ok) return this.fail(2, "config_invalid", `field=${loaded.error.code === "config_invalid" ? loaded.error.field : "(root)"}`);
-    if (loaded.config.ghHost === undefined) this.fail(2, "config_invalid", "field=ghHost");
-    if (!isValidPort(oldService.port)) this.fail(2, "config_invalid", "field=port");
-    files.writeText(p.join(staging, "config.json"), config, PRIVATE_FILE);
+    const config = checkRestoredConfig(oldConfig, oldService);
+    if (!config.ok) return this.fail(2, "config_invalid", `field=${config.field}`);
+    files.writeText(p.join(staging, "config.json"), config.text, PRIVATE_FILE);
     files.writeText(p.join(staging, RESTORE_STATE_FILE), serializeRestoreState(pending), PRIVATE_FILE);
     return pending;
   }

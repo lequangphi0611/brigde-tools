@@ -78,31 +78,48 @@ export interface RestoredClaudeConfig {
 
 const baseName = (command: string): string => path.win32.basename(command.trim()).toLowerCase();
 
-/** Thay giá trị của `--settings <x>` và `--settings=<x>`. JSON viết thẳng thì giữ. */
-function replaceSettings(args: readonly string[], settingsPath: string | null): { args: string[]; lost: boolean } {
-  const out: string[] = [];
-  let lost = false;
+/** Tách `--settings <x>` và `--settings=<x>` khỏi các tham số khác; giữ thứ tự. */
+function splitSettings(args: readonly string[]): { readonly arg: string; readonly isSettings: boolean }[] {
+  const out: { arg: string; isSettings: boolean }[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     const inline = /^--settings=(.*)$/is.exec(arg);
-    const separate = arg.toLowerCase() === "--settings" && i + 1 < args.length;
-    if (!inline && !separate) {
-      out.push(arg);
-      continue;
-    }
-    const value = inline ? inline[1]! : args[++i]!;
-    if (value.trimStart().startsWith("{")) out.push("--settings", value);
+    if (inline) out.push({ arg: inline[1]!, isSettings: true });
+    else if (arg.toLowerCase() === "--settings" && i + 1 < args.length) out.push({ arg: args[++i]!, isSettings: true });
+    else out.push({ arg, isSettings: false });
+  }
+  return out;
+}
+
+/** `--settings` nhận cả JSON viết thẳng, không chỉ đường dẫn. */
+const isInlineJson = (value: string): boolean => value.trimStart().startsWith("{");
+
+/** Thay đường dẫn của `--settings`. JSON viết thẳng thì giữ. */
+function replaceSettings(args: readonly string[], settingsPath: string | null): { args: string[]; lost: boolean } {
+  const out: string[] = [];
+  let lost = false;
+  for (const { arg, isSettings } of splitSettings(args)) {
+    if (!isSettings) out.push(arg);
+    else if (isInlineJson(arg)) out.push("--settings", arg);
     else if (settingsPath !== null) out.push("--settings", settingsPath);
     else lost = true;
   }
   return { args: out, lost };
 }
 
+const stringArgs = (raw: Readonly<Record<string, unknown>>): string[] => (Array.isArray(raw["args"]) ? raw["args"].filter((a): a is string => typeof a === "string") : []);
+
+/** (183) File mà `--settings` của cấu hình Claude CLI trỏ tới (cái cuối thắng); null = không trỏ tới file nào. */
+export function claudeSettingsFile(text: string): string | null {
+  const raw = parseObject(text);
+  return (raw && splitSettings(stringArgs(raw)).filter(({ arg, isSettings }) => isSettings && arg.trim() !== "" && !isInlineJson(arg)).at(-1)?.arg) ?? null;
+}
+
 /** Cấu hình cách gọi Claude CLI (ADR-0003) cho máy mới. Không phải object JSON → null. */
 export function restoredClaudeConfig({ text, claudePath, settingsPath }: ClaudeConfigInput): RestoredClaudeConfig | null {
   const raw = parseObject(text);
   if (!raw) return null;
-  let args = Array.isArray(raw["args"]) ? raw["args"].filter((a): a is string => typeof a === "string") : [];
+  let args = stringArgs(raw);
   // Bản npm trên Windows: `node` kèm `cli.js` ở đầu args. Máy mới gọi thẳng `claude`.
   const viaNode = typeof raw["command"] === "string" && /^node(?:\.exe)?$/.test(baseName(raw["command"]));
   if (viaNode && args[0] !== undefined && /\.[cm]?js$/i.test(args[0])) args = args.slice(1);
@@ -126,8 +143,14 @@ export function claudeSettingsPath(dataDir: string): string {
   return path.posix.join(dataDir, CLAUDE_SETTINGS_FILE);
 }
 
+/** (183) Tên (không giá trị) các biến CA/proxy đang đặt. Tên so không phân biệt hoa/thường. */
+export function presentNetworkEnv(env: Env): string[] {
+  const has = new Set(Object.entries(env).flatMap(([name, value]) => (value ? [name.toUpperCase()] : [])));
+  return NETWORK_ENV_NAMES.filter((name) => has.has(name));
+}
+
 /** Tên biến CA/proxy máy cũ có mà app trên máy này không nhận được (`env` của `service.json` đã cài). */
 export function missingNetworkEnv(old: readonly string[], installed: Env): string[] {
-  const has = new Set(Object.entries(installed).flatMap(([name, value]) => (value ? [name.toUpperCase()] : [])));
-  return NETWORK_ENV_NAMES.filter((name) => old.includes(name) && !has.has(name));
+  const has = presentNetworkEnv(installed);
+  return NETWORK_ENV_NAMES.filter((name) => old.includes(name) && !has.includes(name));
 }
