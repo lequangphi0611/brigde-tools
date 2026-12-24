@@ -14,7 +14,7 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
   deletedWrites = 0;
 
   listStickies(userId: number): Sticky[] {
-    return this.board(userId).stickies;
+    return this.readBoard(userId).stickies;
   }
   findSticky(userId: number, stickyId: number): Sticky | null {
     const path = this.pathOf(userId, stickyId);
@@ -59,7 +59,7 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     this.patchSticky(stickyId, { deletedAt });
   }
   listTasks(userId: number): TodoTask[] {
-    return this.board(userId).tasks;
+    return this.readBoard(userId).tasks;
   }
   listTasksOfSticky(userId: number, stickyId: number): TodoTask[] {
     return this.tasks
@@ -112,7 +112,7 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     if (position !== null) this.patchSticky(stickyId, { position });
   }
 
-  private board(userId: number): { stickies: Sticky[]; tasks: TodoTask[] } {
+  readBoard(userId: number): { stickies: Sticky[]; tasks: TodoTask[] } {
     const stickies = this.stickies.filter((s) => s.userId === userId).sort(byPosition).map(stickyOf);
     return onBoardTree(stickies, this.tasks.filter((t) => t.userId === userId).sort(byPosition).map(taskOf));
   }

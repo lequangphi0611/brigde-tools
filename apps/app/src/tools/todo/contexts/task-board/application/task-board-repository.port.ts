@@ -13,8 +13,8 @@ import type { TodoTask } from "../domain/todo-task.ts";
  * Còn trên bảng (157, ADR-0063) đi theo cây, xem `domain/tree.ts`.
  */
 export interface TaskBoardRepository {
-  /** Mọi sticky còn trên bảng, cả chủ đề lẫn sticky con, theo `(position, id)`. */
-  listStickies(userId: number): Sticky[];
+  /** Mọi thứ còn trên bảng của người này, đọc một lần: sticky (cả chủ đề lẫn sticky con) và việc, đều theo `(position, id)`. */
+  readBoard(userId: number): { readonly stickies: Sticky[]; readonly tasks: TodoTask[] };
   findSticky(userId: number, stickyId: number): Sticky | null;
   /** Sticky chủ đề chưa xoá, theo `(position, id)`. */
   listTopicStickies(userId: number): TopicSticky[];
@@ -32,8 +32,6 @@ export interface TaskBoardRepository {
   /** Chỉ sticky chủ đề còn trên bảng. */
   updateSticky(userId: number, stickyId: number, sticky: { readonly name: string; readonly color: StickyColor }): void;
   setStickyDeletedAt(userId: number, stickyId: number, deletedAt: string | null): void;
-  /** Mọi việc còn trên bảng của người này, theo `(position, id)`. */
-  listTasks(userId: number): TodoTask[];
   /** Việc chưa xoá của sticky. Người gọi đã kiểm sticky còn trên bảng. */
   listTasksOfSticky(userId: number, stickyId: number): TodoTask[];
   findTask(userId: number, taskId: number): TodoTask | null;

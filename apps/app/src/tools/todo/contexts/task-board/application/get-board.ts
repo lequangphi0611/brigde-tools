@@ -29,7 +29,7 @@ export class GetBoard {
     const { repository, todayRepository } = this.deps;
     const day = vnDateOf(this.deps.clock.now());
     return this.deps.unitOfWork.run(() => {
-      const tasks = repository.listTasks(userId);
+      const { stickies, tasks } = repository.readBoard(userId);
       const bySticky = new Map<number, TodoTask[]>();
       for (const task of tasks) {
         const list = bySticky.get(task.stickyId);
@@ -40,7 +40,6 @@ export class GetBoard {
       const refsOf = (items: readonly TodayItem[]) => items.map((i) => i.ref).filter((ref) => onBoard.has(ref.id));
       const items = refsOf(todayRepository.listItems(userId, day));
       const previousDay = todayRepository.latestDayBefore(userId, day);
-      const stickies = repository.listStickies(userId);
       // 157: web lấy tên, màu của sticky con từ việc gốc, nên việc gốc đã xong cũng phải có mặt.
       const kept = new Set([...items.map((ref) => ref.id), ...stickies.flatMap((s) => (s.parent ? [s.parent.id] : []))]);
       return {

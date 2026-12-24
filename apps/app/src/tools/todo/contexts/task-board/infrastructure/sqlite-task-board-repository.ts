@@ -23,7 +23,7 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
   constructor(private readonly db: Database) {}
 
   listStickies(userId: number): Sticky[] {
-    return this.board(userId).stickies;
+    return this.readBoard(userId).stickies;
   }
 
   findSticky(userId: number, stickyId: number): Sticky | null {
@@ -87,7 +87,7 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
   }
 
   listTasks(userId: number): TodoTask[] {
-    return this.board(userId).tasks;
+    return this.readBoard(userId).tasks;
   }
 
   listTasksOfSticky(userId: number, stickyId: number): TodoTask[] {
@@ -172,7 +172,7 @@ export class SqliteTaskBoardRepository implements TaskBoardRepository {
   }
 
   /** Đọc phẳng hai bảng rồi giữ phần còn trên bảng. */
-  private board(userId: number): { stickies: Sticky[]; tasks: TodoTask[] } {
+  readBoard(userId: number): { stickies: Sticky[]; tasks: TodoTask[] } {
     const stickies = this.db.raw.prepare(`SELECT ${STICKY_COLUMNS} FROM todo_sticky WHERE user_id = ? AND deleted_at IS NULL ORDER BY position, id`).all(userId) as StickyRow[];
     const tasks = this.db.raw.prepare(`SELECT ${TASK_COLUMNS} FROM todo_task WHERE user_id = ? AND deleted_at IS NULL ORDER BY position, id`).all(userId) as TaskRow[];
     return onBoardTree(stickies.map(stickyOf), tasks.map(taskOf));

@@ -181,7 +181,7 @@ describe("145 AC-19 route /api/todo", () => {
       await send("PUT", "/tasks/1/deleted", { deleted: true }),
       await send("PUT", "/stickies/1/deleted", { deleted: true }),
     ];
-    build(Object.assign(Object.create(real) as TaskBoardRepository, { listTasks: boom }));
+    build(Object.assign(Object.create(real) as TaskBoardRepository, { readBoard: boom }));
     failures.push(await app.request("/api/todo/board"));
     for (const res of failures) expect(await reply(res)).toEqual([500, { error: "internal" }]);
     expect(lines).toEqual(["[todo] FAIL op=add-sticky sqliteCode=2067", "[todo] FAIL op=add-task sqliteCode=2067", "[todo] FAIL op=set-done sqliteCode=2067", "[todo] FAIL op=rename-task sqliteCode=2067", "[todo] FAIL op=edit-sticky sqliteCode=2067", "[todo] FAIL op=task-deleted sqliteCode=2067", "[todo] FAIL op=sticky-deleted sqliteCode=2067", "[todo] FAIL op=board sqliteCode=2067"]);
