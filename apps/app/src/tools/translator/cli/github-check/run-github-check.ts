@@ -1,5 +1,7 @@
 import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef, type ScanOptions } from "../../shared/ports/github-gateway.port.ts";
 import type { ProjectScanWithAssignees, ProjectScanWithLabels, ProjectScanWithRelations, RelationField, SubIssueSchema, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
+import type { ConfigGhHost } from "../../../../shared/infrastructure/app-config.ts";
+import { GH_HOST_UNSET_HINT } from "../../../../shared/infrastructure/gh-host.ts";
 import { parseProjectUrl } from "../../contexts/tracking/domain/parse-project-url.ts";
 import { countJapaneseChars } from "../translate-issue/issue-input.ts";
 import {
@@ -24,7 +26,7 @@ export const USAGE = `Cách dùng:
   pnpm -s github-check --sub-issues <URL board> [--status-field <tên>] [--repeat <1-5>] [--raw]
   pnpm -s github-check --sub-issue-probe <URL project cá nhân> [--status-field <tên>] [--raw]
 
-  Cần đặt GH_HOST (máy GHES). Chỉ đọc: không ghi DB, không gọi Claude. Các dòng stdout chỉ có mã và số đếm.
+  Máy chủ GitHub: biến GH_HOST, không có thì khoá "ghHost" của config.json trong thư mục dữ liệu. Chỉ đọc: không ghi DB, không gọi Claude. Các dòng stdout chỉ có mã và số đếm.
   --raw          in thêm stderr gốc của gh ra stderr (có thể chứa hostname/owner; tự đọc, không gõ lại)
   --relevance    (110) thêm dòng ASSIGNEES (chi phí quét kèm assignees, số issue có assignee) và dòng LOGIN (tra login)
   --repeat <n>   số lần quét mỗi biến thể cho --relevance hoặc --labels (mặc định 3)
@@ -56,7 +58,9 @@ export interface RunGithubCheckOptions {
   env: Readonly<Record<string, string | undefined>>;
   stdout: Sink;
   stderr: Sink;
-  createGateway: (opts: { onStderr?: (text: string) => void }) => CheckGateway;
+  createGateway: (opts: { onStderr?: (text: string) => void; env?: Readonly<Record<string, string>> }) => CheckGateway;
+  /** (181) Khoá `ghHost` của `config.json`, chỉ đọc khi không có `GH_HOST`. */
+  configGhHost?: () => ConfigGhHost;
   now?: () => Date;
   /** 110 `--assign-probe`: chờ người dùng nhấn Enter; `false` khi stdin đã hết (EOF). Không đặt = coi như hết stdin. */
   waitForUser?: () => Promise<boolean>;
@@ -437,8 +441,18 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
     return fail(2, "usage");
   }
   if (args.assignProbe && args.project.ownerType !== "user") return fail(2, "probe_needs_user_project");
-  const host = options.env["GH_HOST"];
-  if (!host) return fail(2, "gh_host_unset");
+  let host = options.env["GH_HOST"];
+  let ghEnv: { GH_HOST: string } | undefined;
+  if (!host) {
+    const fromConfig = options.configGhHost?.() ?? { kind: "absent" };
+    if (fromConfig.kind === "invalid") return fail(2, "config_invalid field=ghHost");
+    if (fromConfig.kind === "absent") {
+      stderr.write(GH_HOST_UNSET_HINT + "\n");
+      return fail(2, "gh_host_unset");
+    }
+    host = fromConfig.host;
+    ghEnv = { GH_HOST: host };
+  }
   const url = args.subIssuesUrl ?? args.subProbeUrl;
   if (url !== null) {
     const parsed = parseProjectUrl(url, host);
@@ -447,7 +461,10 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
     args.project = parsed.ref;
   }
 
-  const gateway = options.createGateway(args.raw ? { onStderr: (t) => void stderr.write(t.endsWith("\n") ? t : t + "\n") } : {});
+  const gateway = options.createGateway({
+    ...(args.raw ? { onStderr: (t: string) => void stderr.write(t.endsWith("\n") ? t : t + "\n") } : {}),
+    ...(ghEnv ? { env: ghEnv } : {}),
+  });
   const now = (options.now ?? (() => new Date()))();
   if (args.assignProbe) return runAssignProbe(gateway, args, options);
   if (args.subIssuesUrl !== null) return runSubIssues(gateway, args, host, stdout);
