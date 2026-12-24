@@ -39,7 +39,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-Không hẹn. Mục kế là 17, của user: các bước ở `docs/product/tools/slack-catchup/README.md`, mục "Cổng dùng thật". User báo kết quả thì `/campaign resume slack-catchup`: ghi số chấm vào vision, làm Bước 4 của skill (audit đã chạy 2026-12-24; còn `/whats-new gom`, báo cáo, hỏi PR, xoá file này).
+Không hẹn. Mục kế là 17, của user: các bước ở `docs/product/tools/slack-catchup/README.md`, mục "Cổng dùng thật". User báo kết quả thì `/campaign resume slack-catchup`: ghi số chấm vào vision, làm Bước 4 của skill (audit đã chạy 2026-12-24; `/whats-new gom` và PR gộp đã làm 2026-12-25; còn báo cáo cuối và xoá file này).
 
 ## User đã duyệt 2026-12-24 ("Duyệt, mở review")
 1. **Dán token:** chỉ dán được trên máy chạy app. Có người dùng qua LAN thì phải đổi.
@@ -89,6 +89,8 @@ Phiên duet sửa trước 173f, không thêm mục vào bảng. Không migratio
 - 175f: các điểm dùng thử để lại ở Workflow log spec 175 (F5 mất lựa chọn, "đến ngày" mặc định hôm nay). E2e ngoài chiến dịch đỏ một lần lúc máy tải nặng rồi xanh khi chạy lại: 092 AC-9 (8/8), 006b AC-A2 (15/15), 159 AC-2 (15/15); chưa rõ nguyên nhân gốc.
 - 176f, 177f: đổi AC sau khi duyệt spec: 177 AC-22 (đếm và báo tin không có chữ); hộp xác nhận bỏ chữ "của công ty"; mất câu trả lời mà memo đã xong thì coi như đã tạo. Các điểm dùng thử để lại ở Workflow log spec 177.
 - 176f, 177f, 178f: câu hỏi mở cho cổng dùng thật: báo khi memo xong ở ngoài trang; trần token khi dùng chung key; memo có tự xoá không; tin nhắc tên có quá nhiều không; admin có cần biết ai đang kết nối khi gỡ workspace.
+
+- "Có gì mới": orchestrator chọn `phát hành` cho đợt `2026-12-25-slack-catchup` (chỉ admin thấy); muốn hoãn tới sau cổng dùng thật thì đổi `publish` thành `false` trong file đợt trước khi merge.
 
 ## Việc user phải làm tay
 - 174f: lần đầu dán token, làm theo hướng dẫn trên màn và báo tên nút nào trên trang quản lý app Slack không khớp (chưa đối chiếu được tài liệu Slack).
