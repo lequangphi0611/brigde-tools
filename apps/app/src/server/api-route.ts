@@ -67,7 +67,7 @@ export interface ApiRouter {
   readonly table: readonly ApiRouteEntry[];
 }
 
-/** Trần thân của route `bodyOptional` (thân hợp lệ chỉ là rỗng hoặc `{}`). */
+/** Trần thân của route `bodyOptional`: thân rỗng, hoặc JSON nhỏ (vd `{}`, `{ spot }` của `PUT …/tasks/:id/child`). */
 export const BODY_OPTIONAL_MAX_BYTES = 1024;
 
 /**
@@ -158,7 +158,7 @@ export function createApiRouter(
       if (knownTools && !knownTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không có trong danh mục`);
       table.push({ method, path, ...meta });
       const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
-      // bodyOptional: thân hợp lệ chỉ là rỗng hoặc `{}`, nên luôn đọc có trần nhỏ.
+      // bodyOptional: thân rỗng hoặc JSON nhỏ, nên luôn đọc có trần nhỏ.
       const maxBytes = meta.bodyOptional ? BODY_OPTIONAL_MAX_BYTES : meta.maxBodyBytes;
       app.on(method, path, async (c: Context): Promise<Response> => {
         if (guard) {

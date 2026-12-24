@@ -403,8 +403,8 @@ Không còn. **User quyết** (2026-12-24, sau bản kéo thử):
 | R9 | Sticky vừa mở nằm trên cùng nên có thể che dải tên của sticky hàng dưới | Bấm chỗ trống là thấy lại; user chọn đè |
 
 ## Tương thích story sau
-- **160:** dây nối đọc `spot` và đo chiều cao thẻ ở web; không vẽ ở màn hẹp hay ở lưới.
-- **148:** sticky issue không có hàng `todo_sticky`; spec 148 quyết toạ độ của nó lưu ở đâu. Luật "mọi sticky có toạ độ" không áp cho nó; web đã vẽ được sticky có `spot: null`.
+- **160:** dây nối đọc `spot` và đo chiều cao thẻ ở web; không vẽ ở màn hẹp hay ở lưới. Phải đo thời gian vẽ khi kéo: mỗi lần di chuột cả trang vẽ lại.
+- **148:** sticky issue không có hàng `todo_sticky`; spec 148 quyết toạ độ của nó lưu ở đâu. Luật "mọi sticky có toạ độ" không áp cho nó; web đã vẽ được sticky có `spot: null`. 148 phải dùng tham chiếu có loại cho toạ độ (không chỉ một id số), vì `measureSpots` coi mọi `todo-sticky` là hàng `todo_sticky`.
 
 ## Cỡ và cách cắt
 **M, nửa trên; làm một lát.** Một migration nhỏ, hai route mới, hai route thêm trường; web có kéo, hàng lệnh, đổi kiểu bảng, bốn nút dời, chọn chỗ, lối lấy lại. Ước 40–45 e2e.

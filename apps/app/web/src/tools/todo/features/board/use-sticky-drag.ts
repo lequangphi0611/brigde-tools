@@ -97,7 +97,9 @@ export function useStickyDrag(options: StickyDragOptions) {
   };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
-    if (press.current !== null || !latest.current.enabled || event.button !== 0 || !event.isPrimary) return;
+    if (!latest.current.enabled || event.button !== 0 || !event.isPrimary) return;
+    // Lần nhấn cũ còn sót (không nhận được `pointerup` hay mất capture): dọn rồi nhận lần này.
+    end();
     const target = event.target as Element;
     const card = target.closest<HTMLElement>('[data-testid="todo-sticky"]');
     if (card === null || target.closest("header") === null || target.closest(CONTROLS) !== null) return;

@@ -58,7 +58,7 @@ Chọn phương án 1 ở cả mười mục.
 1. **Toạ độ** tính từ góc trên trái của bảng, số nguyên từ 0 tới 20000. Trong code là `spot { x, y }`, không dùng "vị trí" (`position`).
 2. **Hai cách xếp độc lập:** kéo không đổi `position`, đổi thứ tự không đổi toạ độ. Lưới và màn hẹp theo `position`, bảng tự do theo toạ độ.
 3. **Invariant:** bảng tự do thì mọi hàng `todo_sticky` còn trên bảng có toạ độ. Một hàm idempotent cuối transaction cấp chỗ cho sticky còn thiếu, chỉ dựa vào toạ độ các sticky khác. Luật này không áp cho thứ không có hàng `todo_sticky` (sticky issue của 148); web vẽ được sticky không có toạ độ.
-4. **Một công thức chọn chỗ** cho web và server (spec 159, mục "Chọn chỗ"), viết hai nơi và khoá bằng cùng bảng ca mẫu. Web tính bằng chiều cao dải tên đo được rồi gửi kèm; server dùng hằng số khi lệnh không kèm chỗ.
+4. **Một công thức chọn chỗ** cho web và server (spec 159, mục "Chọn chỗ"), viết hai nơi và khoá bằng một test so hai bản (`scripts/todo/spot-rules.test.ts`: bảng ca mẫu, hằng số chung, ca đúng biên và ca ngẫu nhiên có seed). Web tính bằng chiều cao dải tên đo được rồi gửi kèm; server dùng hằng số khi lệnh không kèm chỗ.
 5. **Màn dưới 900px** luôn hiện lưới co giãn, không ghi toạ độ.
 6. **Hai tab:** mỗi lần dời chỉ ghi một sticky, lần lưu sau thắng. Lệnh không hợp với kiểu bảng hiện tại bị từ chối (`layout_changed`).
 7. **Lệnh xếp cả bảng** nhận cả sticky đã xoá của chính người gọi, để tab chưa kịp cập nhật vẫn chuyển được bảng.
@@ -83,4 +83,5 @@ Chọn phương án 1 ở cả mười mục.
 - (−) Sticky vừa thả lên sticky khác có thể xuống dưới khi người dùng chạm chỗ khác.
 - (−) Công thức chọn chỗ viết hai nơi, phải sửa cùng lúc.
 - (−) Sticky mới mở thường đè lên sticky bên cạnh.
+- (−) Tab chưa nhận cập nhật (còn là lưới trong khi bảng đã tự do ở nơi khác) mà kéo để xếp thì đè cách xếp cũ, không có lối lấy lại vì tab đó không giữ chỗ cũ. Chấp nhận.
 - (−) Sticky issue (148) không có hàng `todo_sticky`, nên phải quyết chỗ lưu toạ độ của nó khi làm.

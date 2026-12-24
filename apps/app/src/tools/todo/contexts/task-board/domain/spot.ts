@@ -1,6 +1,6 @@
 /**
  * Kiểu bảng và toạ độ (159, ADR-0064). Toạ độ là góc trên trái của sticky trên bảng tự do, px, tính từ góc trên trái của bảng;
- * khác `position` (thứ tự trong lưới). Công thức chọn chỗ viết lại ở web, hai nơi cùng chạy `spot-cases.ts`.
+ * khác `position` (thứ tự trong lưới). Công thức chọn chỗ viết lại ở web; `scripts/todo/spot-rules.test.ts` so hai bản.
  */
 export type BoardLayout = "grid" | "free";
 
@@ -41,8 +41,8 @@ export interface Obstacle {
 
 /** Đi xuống từ `start` tới khi không che dải tên của sticky nào và không bị chúng che dải tên. */
 export function clearSpot(start: Spot, clearance: number, others: readonly Obstacle[]): Spot {
-  const { x } = start;
-  let { y } = start;
+  const x = Math.min(MAX_SPOT, start.x);
+  let y = Math.min(MAX_SPOT, start.y);
   for (;;) {
     let next = y;
     for (const { spot, clearance: own } of others) {

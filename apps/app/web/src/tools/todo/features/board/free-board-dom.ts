@@ -1,12 +1,14 @@
 import type { Spot, StickySpot } from "./api.ts";
-import { CHILD_CLEARANCE, clearanceOfBar, TOPIC_CLEARANCE, type Obstacle } from "./free-board.ts";
+import { CHILD_CLEARANCE, clearanceOfBar, MAX_SPOT, TOPIC_CLEARANCE, type Obstacle } from "./free-board.ts";
+
+const onBoard = (n: number): number => Math.min(MAX_SPOT, Math.max(0, Math.round(n)));
 
 /** Chỗ đang thấy của mọi sticky trên bảng, tính từ góc trên trái của bảng. Server không biết chiều cao thẻ nên web đo. */
 export function measureSpots(board: HTMLElement): StickySpot[] {
   const origin = board.getBoundingClientRect();
   return Array.from(board.querySelectorAll<HTMLElement>(':scope > [data-testid="todo-sticky"]'), (card) => {
     const box = card.getBoundingClientRect();
-    return { stickyId: Number(card.dataset.stickyId), x: Math.max(0, Math.round(box.left - origin.left)), y: Math.max(0, Math.round(box.top - origin.top)) };
+    return { stickyId: Number(card.dataset.stickyId), x: onBoard(box.left - origin.left), y: onBoard(box.top - origin.top) };
   });
 }
 
@@ -32,5 +34,5 @@ export function visibleCorner(board: HTMLElement): Spot {
   const scroll = board.parentElement!;
   const box = board.getBoundingClientRect();
   const left = scroll.getBoundingClientRect().left + parseFloat(getComputedStyle(scroll).paddingLeft);
-  return { x: Math.max(0, Math.round(left - box.left)), y: Math.max(0, Math.round(-box.top)) };
+  return { x: onBoard(left - box.left), y: onBoard(-box.top) };
 }

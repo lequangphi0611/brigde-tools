@@ -59,7 +59,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Dời sticky không đổi `position`; đặt chỗ (`PlaceSticky`) không đổi toạ độ. Ẩn, xoá và khôi phục giữ toạ độ.
 - Lệnh không hợp với kiểu bảng hiện tại bị từ chối (`layout_changed`), nên tab cũ không ghi đè cách xếp mới.
 - Sticky được đè nhau. Thứ tự chồng suy từ toạ độ ở giao diện, không lưu.
-- Công thức chọn chỗ (`domain/spot.ts`) được web viết lại; hai nơi cùng chạy bảng ca mẫu `domain/spot-cases.ts`.
+- Công thức chọn chỗ (`domain/spot.ts`) được web viết lại; `scripts/todo/spot-rules.test.ts` chạy bảng ca mẫu `domain/spot-cases.ts` và đầu vào ngẫu nhiên có seed qua cả hai bản.
 
 ## Use case
 `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`, `MoveSticky`, `SetBoardLayout`.

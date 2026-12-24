@@ -546,6 +546,8 @@ describe("159 AC-11 route bảng tự do", () => {
     await send("PUT", `/stickies/${gone}/deleted`, { deleted: true });
     await send("PUT", `/tasks/${t}/deleted`, { deleted: true });
     expect(await reply(await layout({ layout: "free", spots: [at(s), at(inBranch, 400, 10), at(gone, 700, 20)] }))).toEqual([200, { ok: true }]);
+    // Sticky không nhắc tới được cấp chỗ ngay trong lệnh này, không phải lúc hoàn tác.
+    expect((await spots())[missing]).toEqual({ x: 0, y: 67 });
     await send("PUT", `/stickies/${gone}/deleted`, { deleted: false });
     await send("PUT", `/tasks/${t}/deleted`, { deleted: false });
     expect(await spots()).toEqual({ [s]: { x: 0, y: 0 }, [inBranch]: { x: 400, y: 10 }, [gone]: { x: 700, y: 20 }, [missing]: { x: 0, y: 67 } });

@@ -1,4 +1,5 @@
 import { normalizeName } from "./name-text.ts";
+import type { Spot } from "./spot.ts";
 
 export const MAX_STICKY_NAME_LENGTH = 40;
 export const MAX_STICKIES = 20;
@@ -6,8 +7,6 @@ export const MAX_STICKIES = 20;
 export const STICKY_COLOR_COUNT = 6;
 
 export type StickyColor = 1 | 2 | 3 | 4 | 5 | 6;
-
-import type { Spot } from "./spot.ts";
 
 interface StickyBase {
   readonly id: number;

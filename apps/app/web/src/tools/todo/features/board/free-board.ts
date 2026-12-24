@@ -1,14 +1,14 @@
 /**
  * Phần tính được của bảng tự do (159, ADR-0064). Công thức chọn chỗ viết lại của `spot.ts` ở server (web không import server): đổi một nơi thì
- * đổi cả hai.
+ * đổi cả hai, `scripts/todo/spot-rules.test.ts` so hai bản.
  */
 import type { BoardLayout, Spot } from "./api.ts";
 
 export const MAX_SPOT = 20_000;
 export const STICKY_WIDTH = 280;
-const STICKY_GAP = 16;
+export const STICKY_GAP = 16;
 /** Sticky con thấp hơn sticky chứa việc gốc chừng này. */
-const CHILD_DROP = 48;
+export const CHILD_DROP = 48;
 /** Dải tên dù thấp cũng chừa chừng này. */
 const MIN_CLEARANCE = 48;
 /** Phần phải chừa để thấy trọn dải tên, khi không đo (chỗ sắp đặt, hay thẻ chưa đo được). */
@@ -36,8 +36,8 @@ export function childStart(parent: Spot, right: number): Spot {
 
 /** Đi xuống từ `start` tới khi không che dải tên của sticky nào và không bị chúng che dải tên. */
 export function clearSpot(start: Spot, clearance: number, others: readonly Obstacle[]): Spot {
-  const { x } = start;
-  let { y } = start;
+  const x = Math.min(MAX_SPOT, start.x);
+  let y = Math.min(MAX_SPOT, start.y);
   for (;;) {
     let next = y;
     for (const { spot, clearance: own } of others) {
