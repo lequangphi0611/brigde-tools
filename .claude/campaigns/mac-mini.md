@@ -1,5 +1,5 @@
 # Campaign mac-mini
-- Trạng thái: đang chạy. Mục kế: 180.
+- Trạng thái: đang chạy, đang làm 180.
 - Mục tiêu: chuyển máy chạy app từ Windows sang Mac mini bằng một lệnh ở mỗi máy (app, DB, bí mật, log), sau đó deploy trên Mac; Windows giữ nguyên. Lộ trình: `docs/product/roadmap.md`, mục "Chuyển sang Mac mini".
 - Quyền uỷ: **toàn bộ** (user chốt 2026-12-24): tự duyệt spec, test, review; commit và push lên nhánh chiến dịch. Không tự tạo hay merge PR. Nhóm "Phải hỏi user" của `/advise` vẫn dừng hỏi, trừ các điểm đã chốt dưới đây.
 - Bổ sung (user 2026-12-24, 23:22 giờ VN): "Cho phép mọi quyền. Tôi k online được nên bạn cứ làm. Cuối chiến dịch báo lại tôi bạn đã chốt phương án nào là được". Tức là: được `pnpm install` theo lockfile, tự chọn trong phạm vi chiến dịch rồi ghi vào "Cần user xác nhận". Merge vào `main`, deploy, xoá dữ liệu, đổi cài đặt repo vẫn chờ user.
