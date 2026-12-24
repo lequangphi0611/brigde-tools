@@ -357,7 +357,7 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Method đọc Slack | `SLACK_READ_METHODS`, `SlackReadMethod` | Catchup | (170) `auth.test`, `users.conversations`, `conversations.history`, `conversations.replies`, `users.info`, `chat.getPermalink`. Method khác bị chặn trước khi gửi |
 | Scope cho phép | `ALLOWED_SLACK_USER_SCOPES`, `slackScopeCheck` | Catchup | (170) `channels:read`, `groups:read`, `channels:history`, `groups:history`, `users:read`. Scope thừa (kể cả scope nền) hoặc không đọc được → từ chối; thiếu → báo |
 | User token Slack | `SlackUserToken`, `parseSlackUserToken` | Catchup | (170) Token người dùng `xoxp-…` đã kiểm dạng; không nhận bot token. Không vào log, output, argv, file |
-| Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Catchup | (170) Tên workspace mà host `url` của `auth.test` phải khớp đúng (`<domain>.slack.com`). 173 do admin cấu hình |
+| Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Catchup | (170) Host workspace mà `url` của `auth.test` phải khớp đúng: `<tên>.slack.com`, hoặc `<tên>.enterprise.slack.com` (bổ sung 2026-12-24); người dùng gõ tên hoặc host đầy đủ. 173 do admin cấu hình |
 | Cửa sổ đọc | `VnDateWindow` | Catchup | (170) Khoảng ngày nghỉ giờ VN (UTC+7) đổi sang mốc giây Slack, cộng số ngày đọc lùi |
 | Thread cũ có trả lời mới | `oldThreads` (`classifyHistory`) | Catchup | (170) Tin gốc trước khoảng ngày có trả lời mới nhất từ đầu khoảng ngày trở đi; chỉ bắt được khi đọc lùi đủ xa |
 | Bản ghi channel | `ChannelTranscript`, `buildChannelTranscript` | Catchup | (171) Tin lẻ và thread của một channel trong kỳ nghỉ, theo thời gian, mỗi tin một mã tin; tin gốc của thread cũ chỉ làm bối cảnh. Không lưu |

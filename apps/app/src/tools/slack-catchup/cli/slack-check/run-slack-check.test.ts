@@ -171,6 +171,16 @@ describe("slack-check kiểm bảo mật (170 AC-3, AC-5, AC-8)", () => {
     expect(lines(none.out)[1]).toBe("slack-check STOP workspace_unreadable");
   });
 
+  it("workspace enterprise: gõ đủ host enterprise thì khớp và đo tiếp (bổ sung 2026-12-24)", async () => {
+    const ws = workspace({ auth: { url: `https://${DOMAIN}.enterprise.slack.com/`, teamId: "TMARKERTEAM", userId: "UMARKERME", enterpriseId: "EMARKERORG", isEnterpriseInstall: false } });
+    const ok = await run(MEASURE, { ws, answers: [`${DOMAIN}.enterprise.slack.com\r`, `${TOKEN}\r`] });
+    expect(ok.code).toBe(0);
+    expect(lines(ok.out)[1]).toBe("slack-check WORKSPACE status=match enterprise=yes enterpriseInstall=no");
+    expectNoMarkers(ok);
+    const short = await run(MEASURE, { ws });
+    expect(lines(short.out)[1]).toBe("slack-check STOP workspace_mismatch hostKind=enterprise");
+  });
+
   it("channel không có trong danh sách của token: STOP, không đọc tin", async () => {
     const r = await run(["--from", "2026-11-03", "--to", "2026-11-09", "--channel", "CMARKERAAA1", "--channel", "CNOTMINE001"]);
     expect([r.code, lines(r.out).at(-1)]).toEqual([3, "slack-check STOP channel_not_member index=2"]);

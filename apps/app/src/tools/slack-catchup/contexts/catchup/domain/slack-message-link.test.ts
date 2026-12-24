@@ -10,6 +10,13 @@ describe("link tin gốc do code dựng (172 AC-7)", () => {
     );
   });
 
+  it("workspace enterprise: link dùng đúng host enterprise (bổ sung 2026-12-24)", () => {
+    expect(slackMessageLink("https://acme.enterprise.slack.com/", "C0123ABCD", "1700000000.000100", null)).toBe("https://acme.enterprise.slack.com/archives/C0123ABCD/p1700000000000100");
+    for (const url of ["https://a.b.enterprise.slack.com/", "https://acme.enterprise.slack.com.evil.example/"]) {
+      expect(slackMessageLink(url, "C0123ABCD", "1.2", null)).toBeNull();
+    }
+  });
+
   it("địa chỉ workspace không phải https://<tên>.slack.com, mã channel hay ts sai dạng → null", () => {
     for (const url of ["http://acme.slack.com/", "https://acme.slack.com.evil.example/", "https://slack.com/", "https://acme.slack.com:8443/", "không phải url"]) {
       expect(slackMessageLink(url, "C0123ABCD", "1.2", null)).toBeNull();

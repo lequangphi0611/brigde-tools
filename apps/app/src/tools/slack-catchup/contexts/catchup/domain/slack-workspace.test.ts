@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { parseSlackAllowedDomain, slackWorkspaceMatch, type SlackAllowedDomain } from "./slack-workspace.ts";
 
 describe("domain Slack được phép (170 AC-5)", () => {
-  it("nhận tên hoặc tên.slack.com, không phân biệt hoa thường", () => {
-    expect(parseSlackAllowedDomain(" TenCongTy ")).toBe("tencongty");
-    expect(parseSlackAllowedDomain("ten-cong-ty.slack.com")).toBe("ten-cong-ty");
+  it("nhận tên, tên.slack.com hoặc tên.enterprise.slack.com, không phân biệt hoa thường; giữ host đầy đủ", () => {
+    expect(parseSlackAllowedDomain(" TenCongTy ")).toBe("tencongty.slack.com");
+    expect(parseSlackAllowedDomain("ten-cong-ty.slack.com")).toBe("ten-cong-ty.slack.com");
+    expect(parseSlackAllowedDomain("TenCongTy.Enterprise.Slack.com")).toBe("tencongty.enterprise.slack.com");
   });
 
   it("từ chối dạng khác", () => {
-    for (const d of ["", "https://a.slack.com", "a.b", "-a", "a-", "a.enterprise.slack.com", "a b", "a/slack.com"]) {
+    for (const d of ["", "https://a.slack.com", "a.b", "-a", "a-", "x.a.enterprise.slack.com", "a.enterprise", ".enterprise.slack.com", "enterprise.slack.com.evil", "a b", "a/slack.com"]) {
       expect(parseSlackAllowedDomain(d)).toBeNull();
     }
   });
@@ -27,6 +28,14 @@ describe("kiểm workspace của token (170 AC-5)", () => {
     expect(slackWorkspaceMatch("https://tencongty.enterprise.slack.com/", domain)).toEqual({ kind: "mismatch", hostKind: "enterprise" });
     expect(slackWorkspaceMatch("https://tencongty.slack.com.evil.io/", domain)).toEqual({ kind: "mismatch", hostKind: "other" });
     expect(slackWorkspaceMatch("http://tencongty.slack.com/", domain)).toEqual({ kind: "mismatch", hostKind: "slack" });
+  });
+
+  it("domain enterprise khớp đúng host enterprise, không khớp host thường hay host gần giống (bổ sung 2026-12-24)", () => {
+    const ent = parseSlackAllowedDomain("tencongty.enterprise.slack.com") as SlackAllowedDomain;
+    expect(slackWorkspaceMatch("https://tencongty.enterprise.slack.com/", ent)).toEqual({ kind: "match" });
+    expect(slackWorkspaceMatch("https://tencongty.slack.com/", ent)).toEqual({ kind: "mismatch", hostKind: "slack" });
+    expect(slackWorkspaceMatch("https://tencongty2.enterprise.slack.com/", ent)).toEqual({ kind: "mismatch", hostKind: "enterprise" });
+    expect(slackWorkspaceMatch("https://tencongty.enterprise.slack.com.evil.io/", ent)).toEqual({ kind: "mismatch", hostKind: "other" });
   });
 
   it("không có url hoặc url hỏng thì không đọc được", () => {

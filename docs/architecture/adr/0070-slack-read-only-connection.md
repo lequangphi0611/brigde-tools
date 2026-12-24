@@ -17,7 +17,7 @@ Nhiều lớp độc lập, một lớp hỏng thì các lớp còn lại vẫn 
 4. **Danh sách method cố định** `SLACK_READ_METHODS` (`auth.test`, `users.conversations`, `conversations.history`, `conversations.replies`, `users.info`, `chat.getPermalink`); lớp vận chuyển (`slack-web-api.ts`) ném lỗi trước khi gửi nếu method khác, kể cả khi ép kiểu.
 5. **Chỉ đọc channel đã chọn**: ID phải nằm trong `users.conversations` của chính token (`selectChannels`) trước mọi lần đọc tin.
 6. **Vận chuyển cố định**: đúng một `POST https://slack.com/api/<method>` mỗi lần gọi, thân form-urlencoded, `redirect: "manual"` (3xx → lỗi, không theo), `credentials: "omit"`, token chỉ ở header `Authorization`, trần thân 8 MiB. Chỉ file vận chuyển biết địa chỉ API (luật L19).
-7. **Workspace và domain**: host `url` của `auth.test` phải đúng bằng `<domain>.slack.com` của domain được phép, không nhận host gần giống.
+7. **Workspace và domain**: host `url` của `auth.test` phải đúng bằng host của domain được phép (`<tên>.slack.com`, hoặc `<tên>.enterprise.slack.com` từ 2026-12-24), không nhận host gần giống.
 8. **Không lộ**: token chỉ dạng kiểu có nhãn `SlackUserToken` (chỉ `xoxp-`, tập ký tự giới hạn); không vào log, output, argv hay file. Output lệnh chỉ mã, số đếm, tên scope đã lọc.
 9. Dùng `fetch` của Node, không thêm thư viện Slack hay proxy.
 

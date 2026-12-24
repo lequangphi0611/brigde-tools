@@ -13,7 +13,7 @@
 | Method đọc Slack | `SLACK_READ_METHODS`, `isSlackReadMethod` | Danh sách cố định; lớp vận chuyển chặn method khác |
 | Scope cho phép | `ALLOWED_SLACK_USER_SCOPES`, `slackScopeCheck` | `ok` / `missing` / `extra` (từ chối) / `unreadable` (từ chối) |
 | User token Slack | `SlackUserToken`, `parseSlackUserToken` | Kiểu có nhãn khai ở port; chỉ `xoxp-` |
-| Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Host phải đúng `<domain>.slack.com`; lệch chỉ báo dạng host |
+| Domain Slack được phép | `SlackAllowedDomain`, `slackWorkspaceMatch` | Host phải đúng `<tên>.slack.com` hoặc `<tên>.enterprise.slack.com` (bổ sung 2026-12-24); lệch chỉ báo dạng host |
 | Chọn channel | `selectChannels`, `MAX_SELECTED_CHANNELS` (5) | ID phải có trong danh sách channel của token |
 | Cửa sổ đọc | `VnDateWindow`, `vnDateWindow` | Khoảng ngày giờ VN (≤ 60 ngày) + số ngày đọc lùi (0–90) |
 | Thread cũ có trả lời mới | `classifyHistory().oldThreads` | Tin gốc trước khoảng ngày có `latest_reply` từ đầu khoảng ngày trở đi |

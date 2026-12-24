@@ -7,7 +7,7 @@
 const CHANNEL_ID = /^[CG][A-Z0-9]{2,20}$/;
 const SLACK_TS = /^\d{1,12}\.\d{1,9}$/;
 
-/** `workspaceUrl` phải là `https://<tên>.slack.com/…`; sai dạng (kể cả mã channel, `ts`) → `null`. */
+/** `workspaceUrl` phải là `https://<tên>.slack.com/…` hoặc (bổ sung 2026-12-24) `https://<tên>.enterprise.slack.com/…`; sai dạng (kể cả mã channel, `ts`) → `null`. */
 export function slackMessageLink(workspaceUrl: string, channelId: string, ts: string, threadTs: string | null): string | null {
   let url: URL;
   try {
@@ -15,7 +15,7 @@ export function slackMessageLink(workspaceUrl: string, channelId: string, ts: st
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" || !/^[a-z0-9][a-z0-9-]*\.slack\.com$/.test(url.hostname) || url.port !== "") return null;
+  if (url.protocol !== "https:" || !/^[a-z0-9][a-z0-9-]*(?:\.enterprise)?\.slack\.com$/.test(url.hostname) || url.port !== "") return null;
   if (!CHANNEL_ID.test(channelId) || !SLACK_TS.test(ts) || (threadTs !== null && !SLACK_TS.test(threadTs))) return null;
   const base = `https://${url.hostname}/archives/${channelId}/p${ts.replace(".", "")}`;
   return threadTs !== null && threadTs !== ts ? `${base}?thread_ts=${threadTs}&cid=${channelId}` : base;

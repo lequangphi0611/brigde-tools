@@ -1,16 +1,21 @@
 /**
- * Domain Slack được phép và kiểm workspace của token (170, ADR-0070). Người dùng gõ "tencongty" hoặc "tencongty.slack.com"; host trong
- * `url` của `auth.test` phải đúng bằng `<domain>.slack.com`, không nhận host gần giống. Kết quả lệch chỉ nói dạng host, không nói tên.
+ * Domain Slack được phép và kiểm workspace của token (170, ADR-0070). Người dùng gõ "tencongty", "tencongty.slack.com" hoặc
+ * (bổ sung 2026-12-24) "tencongty.enterprise.slack.com"; giá trị lưu là host đầy đủ. Host trong `url` của `auth.test` phải đúng bằng
+ * host đó, không nhận host gần giống. Kết quả lệch chỉ nói dạng host, không nói tên.
  */
 declare const allowedDomainBrand: unique symbol;
+/** Host đầy đủ đã kiểm dạng: `<tên>.slack.com` hoặc `<tên>.enterprise.slack.com`. */
 export type SlackAllowedDomain = string & { readonly [allowedDomainBrand]: true };
 
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const SLACK_SUFFIX = ".slack.com";
+const ENTERPRISE_SUFFIX = ".enterprise.slack.com";
 
 export function parseSlackAllowedDomain(raw: string): SlackAllowedDomain | null {
   const value = raw.trim().toLowerCase();
-  const label = value.endsWith(".slack.com") ? value.slice(0, -".slack.com".length) : value;
-  return LABEL.test(label) ? (label as SlackAllowedDomain) : null;
+  const suffix = value.endsWith(ENTERPRISE_SUFFIX) ? ENTERPRISE_SUFFIX : SLACK_SUFFIX;
+  const label = value.endsWith(suffix) ? value.slice(0, -suffix.length) : value;
+  return LABEL.test(label) ? (`${label}${suffix}` as SlackAllowedDomain) : null;
 }
 
 export type SlackHostKind = "slack" | "enterprise" | "other";
@@ -29,7 +34,7 @@ export function slackWorkspaceMatch(url: string | null, domain: SlackAllowedDoma
     return { kind: "unreadable" };
   }
   const host = parsed.hostname.toLowerCase();
-  if (parsed.protocol === "https:" && host === `${domain}.slack.com`) return { kind: "match" };
+  if (parsed.protocol === "https:" && host === domain) return { kind: "match" };
   const hostKind: SlackHostKind = host.endsWith(".enterprise.slack.com") ? "enterprise" : host.endsWith(".slack.com") ? "slack" : "other";
   return { kind: "mismatch", hostKind };
 }

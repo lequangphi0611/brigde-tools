@@ -53,8 +53,8 @@ Scenario: AC-4 Chỉ nhận user token
   Then FAIL token_invalid, exit 2, không gọi Slack
 
 Scenario: AC-5 Kiểm workspace của token theo domain được phép
-  Given người dùng gõ domain được phép dạng "tencongty" hoặc "tencongty.slack.com"
-  When url của auth.test có host đúng bằng tencongty.slack.com
+  Given người dùng gõ domain được phép dạng "tencongty", "tencongty.slack.com" hoặc (bổ sung 2026-12-24) "tencongty.enterprise.slack.com"
+  When url của auth.test có host đúng bằng host đó (tencongty.slack.com, hoặc tencongty.enterprise.slack.com khi gõ dạng enterprise)
   Then dòng WORKSPACE status=match enterprise=<yes|no>, không in domain, team id hay user id
   When host khác (kể cả gần giống như tencongty2.slack.com hay tencongty.slack.com.evil.io) hoặc không có url
   Then STOP workspace_mismatch hostKind=<slack|enterprise|other> (hoặc workspace_unreadable), exit 3, không đọc channel
@@ -173,7 +173,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 - **D-1 Một context `catchup`** cho cả kết nối Slack và tạo memo (vision gọi là "catchup (kết nối Slack)" và "catchup (tạo memo)"). Tách khi 174 thêm bảng kết nối nếu thấy lớn. Orchestrator tự chốt theo quyền uỷ.
 - **D-2 Lệnh nằm trong tool:** `tools/slack-catchup/cli/slack-check/` (như `github-check` của translator), dựng gateway thật qua `buildRealSlackGateway()` của composition root.
 - **D-3 Đo Task Scheduler bằng `--reach`:** gọi `auth.test` không token, Slack trả `not_authed` là đủ chứng minh máy ra được Slack. Không cần đưa token vào task. Không gắn vào `pnpm diagnose` ở story này; hướng dẫn tool ghi đoạn PowerShell (`Register-ScheduledTask`) tạo task một lần, chuyển output ra file, rồi xoá task.
-- **D-4 Domain do người chạy gõ, so khớp đúng host:** người chạy gõ domain lúc chạy (không qua argv, không hiện chữ); host của `url` trong `auth.test` phải đúng bằng `<domain>.slack.com`. Không in domain. Kết quả thật (url là domain workspace hay domain tổ chức) chính là điều cần đo; khớp sai thì báo `workspace_mismatch hostKind=…` để user biết gõ lại dạng nào.
+- **D-4 Domain do người chạy gõ, so khớp đúng host:** người chạy gõ domain lúc chạy (không qua argv, không hiện chữ); host của `url` trong `auth.test` phải đúng bằng `<domain>.slack.com`, hoặc `<tên>.enterprise.slack.com` khi người chạy gõ đủ dạng đó (bổ sung 2026-12-24: user cho biết Slack của mình có chữ enterprise; vẫn so khớp đúng từng ký tự). Không in domain. Kết quả thật (url là domain workspace hay domain tổ chức) chính là điều cần đo; khớp sai thì báo `workspace_mismatch hostKind=…` để user biết gõ lại dạng nào.
 - **D-5 Scope thừa thì dừng:** gồm cả scope nền (vd `identify`) nếu Slack tự thêm. Tên scope được in để user báo lại; thêm vào danh sách cho phép chỉ khi user đồng ý (điểm dừng 1).
 - **D-6 Không ghi file, không DB:** lệnh chỉ in. File chấm thử thuộc 172.
 - **D-8 Trần:** thân response 8 MiB; thời gian tổng `--max-minutes` (mặc định 15) vì Slack có thể xếp app vào mức 1 lần gọi/phút.
@@ -206,6 +206,7 @@ Story này **không có route HTTP** (lệnh CLI). Hợp đồng nội bộ đ�
 | 3 Khoá hành vi | 2026-12-23 | Bỏ qua: không có e2e (lệnh CLI, mọi AC khoá bằng unit) |
 | 4 Implement | 2026-12-23 | Orchestrator tự làm theo `.claude/agents/implementer.md` (TDD), 6 commit `feat(catchup)`/`docs(170)` |
 | 5 Verify | 2026-12-23 | Phiên duet: `pnpm typecheck && pnpm test && pnpm e2e:lock:check` xanh (548 file, 7866 test); e2e để CI của PR #47 chạy |
+| Bổ sung | 2026-12-24 | User báo Slack có chữ enterprise, đồng ý sửa: domain nhận thêm dạng `<tên>.enterprise.slack.com` (giữ host đầy đủ, so khớp đúng); link tin gốc của 172 nhận host enterprise. Commit `fix(catchup): … (170)` |
 | 5b Dùng thử | 2026-12-23 | Bỏ qua: không có UI. Chạy thật `pnpm -s slack-check --reach` ở phiên cloud: không `NODE_USE_ENV_PROXY` → `reason=dns`; có → `reason=proxy` (proxy của phiên cloud chặn slack.com). Không có token Slack để đo chế độ đo |
 | 6 Review | 2026-12-23 | reviewer + advisor (review) trong một agent `general-purpose` đọc hai file agent: 1 must-fix (request bị cắt vì hết `--max-minutes` báo `unreachable timeout` thay vì `deadline`), 1 should-fix (test AC-11b chưa khoá `not_read`), 3 nit; đã sửa hết, thêm `notRead=` vào dòng PARTIAL. Advisor: [gợi ý] luật L19 bắt địa chỉ API theo chuỗi, lớp chặn thật là danh sách method (để lại); [story sau] cần đo mức giới hạn của `conversations.history/replies` cho app nội bộ mới ở máy thật (176 phải tính) |
 | 6b Có gì mới | 2026-12-23 | Không có note (lệnh chạy tay, người dùng chưa thấy gì trong app); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` |

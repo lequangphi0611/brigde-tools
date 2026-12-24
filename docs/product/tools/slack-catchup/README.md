@@ -35,7 +35,7 @@ pnpm -s slack-check --from 2026-11-03 --to 2026-11-09 --channel C0123ABCD --chan
 ```
 
 - `--reach`: gọi `auth.test` không token, Slack trả lời là máy gọi ra được. Không cần bàn phím nên chạy được trong Task Scheduler.
-- Chế độ đo hỏi domain Slack được phép (vd `tencongty`) rồi user token `xoxp-…`; cả hai không hiện chữ, không vào lịch sử shell. Token không bao giờ dán vào chat, issue hay file.
+- Chế độ đo hỏi domain Slack được phép (vd `tencongty`, hoặc gõ đủ `tencongty.enterprise.slack.com` nếu địa chỉ workspace có chữ enterprise) rồi user token `xoxp-…`; cả hai không hiện chữ, không vào lịch sử shell. Token không bao giờ dán vào chat, issue hay file.
 - `--channel`: 1–5 channel ID (mở channel trên Slack, mục About, cuối hộp). Mặc định `--lookback 30`, `--max-threads 200`, `--max-minutes 15`.
 - Exit: 0 xong, 1 lỗi hoặc một phần (`PARTIAL`), 2 sai cách dùng hoặc đầu vào, 3 dừng vì kiểm bảo mật (`STOP`), 130 Ctrl+C.
 
@@ -44,7 +44,7 @@ pnpm -s slack-check --from 2026-11-03 --to 2026-11-09 --channel C0123ABCD --chan
 | `REACH OK ms=… proxyEnv=… tlsEnv=…` / `REACH FAIL unreachable reason=<dns\|refused\|timeout\|tls\|reset\|proxy\|network>` | Đường mạng tới Slack. `proxyEnv`, `tlsEnv` chỉ là tên biến đang đặt. Máy cần proxy: `fetch` của Node chỉ dùng `HTTPS_PROXY` khi đặt thêm `NODE_USE_ENV_PROXY=1` |
 | `SCOPES status=ok` / `status=missing scopes=…` | Scope thật của token. Thiếu `groups:*` thì không đọc được channel riêng tư |
 | `STOP scope_extra scopes=…` / `STOP scope_unreadable` | Token có quyền ngoài 5 scope đọc, hoặc Slack không trả danh sách scope: dừng. Báo tên scope cho orchestrator; nới danh sách là quyết định của user |
-| `WORKSPACE status=match enterprise=… enterpriseInstall=…` / `STOP workspace_mismatch hostKind=<slack\|enterprise\|other>` | Token có thuộc domain đã gõ không. `hostKind=enterprise` nghĩa là Slack trả domain của tổ chức: báo lại |
+| `WORKSPACE status=match enterprise=… enterpriseInstall=…` / `STOP workspace_mismatch hostKind=<slack\|enterprise\|other>` | Token có thuộc domain đã gõ không. `hostKind=enterprise` nghĩa là Slack trả địa chỉ dạng `<tên>.enterprise.slack.com`: chạy lại và gõ đủ địa chỉ đó; vẫn lệch thì báo lại |
 | `CHANNELS selected=… private=… orgShared=… extShared=… available=… listCalls=…` / `STOP channel_not_member index=<n>` | Channel đã chọn; channel thứ n không có trong danh sách channel của token |
 | `CHANNEL ch<n> status=ok messages=… threads=… replies=… oldThreads=… lookbackNeededDays=… latestReplyMissing=… threadsSkipped=… historyCalls=… repliesCalls=… maxPerCall=… limitRequested=… lookbackDays=… ms=…` | Số đo một channel (điểm dừng 1). `lookbackNeededDays` bằng `lookbackDays` thì có thể còn thread cũ hơn: chạy lại với `--lookback` lớn hơn |
 | `CHANNEL ch<n> status=<rate_limited\|failed\|deadline\|not_read> …` | Channel không đo xong; dòng có mã lỗi của Slack nếu có |

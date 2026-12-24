@@ -48,7 +48,7 @@ export async function runSlackCheck(o: RunSlackCheckOptions): Promise<number> {
     o.stdout.write(line("FAIL token_needs_tty"));
     return 2;
   }
-  const domainRaw = await readHiddenLine(o.stdin, o.stdout, "Nhap domain Slack duoc phep (vd tencongty hoac tencongty.slack.com, khong hien chu): ");
+  const domainRaw = await readHiddenLine(o.stdin, o.stdout, "Nhap domain Slack duoc phep (vd tencongty, tencongty.slack.com hoac tencongty.enterprise.slack.com; khong hien chu): ");
   if (domainRaw === null) return aborted(o);
   const domain = parseSlackAllowedDomain(domainRaw);
   if (domain === null) {
