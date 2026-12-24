@@ -13,7 +13,7 @@ Bảng việc riêng của từng người: sticky (một chủ đề có tên v
 
 | URL | Mục sidebar | Việc làm được |
 |---|---|---|
-| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick; sửa tên việc (bấm chữ hoặc ⋯), đổi tên và màu sticky; xoá việc, xoá sticky và "Hoàn tác"; việc đã xong gập còn 3, xem được 20 gần nhất; đổi thứ tự việc ("Lên", "Xuống") và sticky ("Lên trước", "Xuống sau"), chuyển việc sang sticky khác; dán nhiều dòng thành nhiều việc, "Thử lại tất cả"; link `http(s)` trong tên việc; dải đáy "Đã xong (n)" và "Còn việc bên dưới" khi sticky tràn; dải "Hôm nay" (dòng dưới) |
+| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick; sửa tên việc (bấm chữ hoặc ⋯), đổi tên và màu sticky; xoá việc, xoá sticky và "Hoàn tác"; việc đã xong gập còn 3, xem được 20 gần nhất; đổi thứ tự việc ("Lên", "Xuống") và sticky ("Lên trước", "Xuống sau"), chuyển việc sang sticky khác; dán nhiều dòng thành nhiều việc, "Thử lại tất cả"; link `http(s)` trong tên việc; dải đáy "Đã xong (n)" và "Còn việc bên dưới" khi sticky tràn; "Mở sticky con" ở ⋯ của việc để chia việc thành nhiều tầng: "Từ: …" ở sticky con về việc gốc, tiến độ "2/5" ở việc gốc xuống sticky con, còn việc con chưa xong thì chưa tick được việc gốc; dải "Hôm nay" (dòng dưới) |
 | `/todo`, dải "Hôm nay" trên lưới sticky (chỉ khi bảng có sticky) | — | "Đưa vào Hôm nay" / "Bỏ khỏi Hôm nay" ở hàng ⋯ của việc (kèm dấu số thứ tự trong sticky); trong dải: tick (cùng một trạng thái với sticky), "Lên", "Xuống", "Bỏ khỏi Hôm nay"; câu nhắc khi quá 3 việc chưa xong; việc chưa xong của ngày gần nhất có chọn kèm "Chọn lại" (ẩn khi dải đủ 3 mục) |
 
 ## Context và thư mục code
@@ -23,6 +23,7 @@ Bảng việc riêng của từng người: sticky (một chủ đề có tên v
 - Xoá là xoá mềm (`deleted_at`, migration 0044): giữ id và khoá phía client, nên hoàn tác trả đúng việc cũ và lần gửi lại trễ không dựng lại thứ đã xoá. Xoá sticky chỉ đánh dấu sticky, không đánh dấu từng việc.
 - Thứ tự theo `(position, id)`; việc đã xong theo lúc xong. Bảng trả tối đa 20 việc đã xong mỗi sticky, cộng việc đã xong đang ở Hôm nay; tổng thật ở `doneCount`. Đổi chỗ là lệnh "đặt trước M hoặc cuối" (`PUT …/place`), mỗi lúc web chỉ gửi một lệnh.
 - Link, dán nhiều dòng và dải đáy chỉ ở web: server nhận tên nguyên văn, mỗi dòng dán là một lần ghi việc thường.
+- Cây việc (ADR-0063): sticky con nối vào việc gốc bằng `todo_sticky.parent_task_id` (migration 0046), không lưu tên và màu. "Còn trên bảng" suy từ gốc xuống: server ở `domain/tree.ts`, web ở `board-tree.ts`; câu đọc hay chỗ vẽ mới phải đi qua hai chỗ này. Việc chưa xong mới xuất hiện dưới việc gốc đã xong thì server mở lại các việc gốc phía trên, trong cùng transaction.
 - Đẩy: chủ đề `todo.board`, chỉ tới chính người vừa ghi (ADR-0037).
 
 ## Lệnh
@@ -31,7 +32,7 @@ Không có lệnh riêng.
 
 ## E2e
 
-`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập), `e2e/specs/146b-todo-arrange.spec.ts` (link, dải đáy, sắp xếp, chuyển, dán), `e2e/specs/147-todo-today-strip.spec.ts` (Hôm nay, sang ngày mới, riêng tư hai tài khoản), `e2e/specs/155-todo-paste-reveal.spec.ts` (dán xong thấy từ dòng đầu).
+`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập), `e2e/specs/146b-todo-arrange.spec.ts` (link, dải đáy, sắp xếp, chuyển, dán), `e2e/specs/147-todo-today-strip.spec.ts` (Hôm nay, sang ngày mới, riêng tư hai tài khoản), `e2e/specs/155-todo-paste-reveal.spec.ts` (dán xong thấy từ dòng đầu), `e2e/specs/157-todo-child-sticky.spec.ts` (sticky con: mở, tiến độ, khoá tick, xoá và chuyển cả nhánh).
 
 ## Bẫy đã biết
 
@@ -50,6 +51,7 @@ Không có lệnh riêng.
 
 - "Hôm nay" là ngày VN theo `Clock` ở server; web không tính ngày từ đồng hồ trình duyệt và không hẹn giờ nửa đêm (lượt đọc lại sẵn có đủ). Lệnh mang `day` đang hiện: qua nửa đêm mà trang chưa đọc lại thì bị từ chối (`day_changed`), và lệnh của ngày cũ không được áp lên dải của ngày mới (`today-logic.ts`).
 - `ref_id` của `todo_today_item` là `TEXT` (149 dùng id chuỗi của issue): luôn ghi và tìm bằng `String(id)`, đưa thẳng số JS vào thì `node:sqlite` lưu `'12.0'`.
+- Trần 20 sticky và luật trùng tên chỉ xét sticky chủ đề; `name`, `color` của sticky con là `null` ở API, `''` và `0` trong DB.
 - Phần tử trong dải dùng testid `todo-today-*` và nằm ngoài mọi `todo-sticky`; e2e của 145, 146 đếm `todo-task-*` trên cả trang. Dải trống cao hơn khoảng 250px thì các e2e đó có thể đỏ (dòng cần thấy rơi khỏi khung nhìn).
 
 ## Tìm spec của tool

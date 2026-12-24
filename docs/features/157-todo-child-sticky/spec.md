@@ -388,3 +388,6 @@ Mỗi bước một commit, theo TDD.
 | GATE 2 | 2026-12-24 | User duyệt canvas, hai câu hỏi mở theo đề xuất và cả 7 chỗ làm rõ. AC-4, 5, 8, 10, 18 và mục UI đã cập nhật |
 | 3 E2e | 2026-12-24 | `e2e/specs/157-todo-child-sticky.spec.ts`, 49 test, orchestrator tự chạy: 49 đỏ (32 vì `PUT …/child` trả 404, 17 vì chưa có nút "Mở sticky con"). **Chưa khoá, chờ user (GATE 3).** Phần lớn test đỏ ngay ở bước gieo dữ liệu nên các bước sau chưa chạy lần nào |
 | GATE 3 | 2026-12-24 | User đồng ý khoá 49 test; được sửa **lỗi kỹ thuật** của riêng file e2e 157 rồi khoá lại (không đổi hành vi, câu chữ, điều kiện kiểm), báo user từng chỗ |
+| 4 Implement | 2026-12-24 | Server (bước 1–5) và web (bước 6–9), docs (bước 10). ADR-0063 Accepted. Lượt cuối của implementer: unit 8224 xanh; e2e 145–147, 155, 157: 228 xanh, 2 đỏ (AC-3, AC-5 của 157) |
+| E2e sửa 1 | 2026-12-24 | AC-3 thêm sticky đệm thứ tư: khoảng cách thật 546px, test đòi hơn 600px. Điều kiện kiểm giữ nguyên, khoá lại theo quyền ở GATE 3 |
+| E2e sửa 2, **chờ user** | 2026-12-24 | AC-5: tick lần lượt việc 1, 2, 3 rồi đòi thứ tự 1, 2, 3; luật 145 đã khoá là việc xong gần nhất đứng đầu, nên đúng phải là 3, 2, 1. Sửa là đổi điều kiện kiểm nên ngoài quyền ở GATE 3 |

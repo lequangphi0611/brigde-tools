@@ -1,6 +1,6 @@
 # ADR-0063: Cây việc của Todo: sticky con nối vào việc gốc, còn hay mất suy từ nhánh
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (orchestrator, 2026-12-24)
 - Ngày: 2026-12-24
 - Liên quan: story 157 (`docs/features/157-todo-child-sticky/spec.md`), 158 (đóng sticky con); ADR-0008 (migration); `docs/domain/bounded-contexts/task-board.md`
 
