@@ -51,6 +51,15 @@ export type FakeSlackAuthChanges = {
   readonly [K in "url" | "enterpriseId" | "isEnterpriseInstall" | "scopes"]?: SlackAuthInfo[K] | undefined;
 };
 
+/** Một channel mà harness đặt cho workspace giả (175f): khoá vắng = công khai, không dùng chung; `isExtShared: null` = Slack không nói rõ. */
+export interface FakeSlackChannelChange {
+  readonly id: string;
+  readonly name: string;
+  readonly isPrivate?: boolean | undefined;
+  readonly isOrgShared?: boolean | undefined;
+  readonly isExtShared?: boolean | null | undefined;
+}
+
 const INVALID_AUTH: { readonly ok: false; readonly failure: SlackCallFailure } = { ok: false, failure: { kind: "slack_error", code: "invalid_auth" } };
 
 const READ_SCOPES = ["channels:read", "groups:read", "channels:history", "groups:history", "users:read", "identify"];
@@ -94,7 +103,8 @@ export const FAKE_SLACK_WORKSPACES: readonly FakeSlackWorkspace[] = [
 export class FakeSlackGateway implements SlackGateway {
   readonly calls: FakeSlackCall[] = [];
   unreachable: SlackUnreachableReason | null = null;
-  private readonly queued: SlackCallFailure[] = [];
+  /** `token` = chỉ lời gọi mang token đó nhận lỗi; vắng = lời gọi kế tiếp bất kỳ. */
+  private readonly queued: { readonly failure: SlackCallFailure; readonly token?: string }[] = [];
 
   private workspaces: readonly FakeSlackWorkspace[];
   private readonly initial: readonly FakeSlackWorkspace[];
@@ -114,7 +124,7 @@ export class FakeSlackGateway implements SlackGateway {
 
   /** Đổi câu trả lời `auth.test` của workspace giữ `token` (khoá vắng thì giữ nguyên); `false` = không workspace nào giữ token đó. */
   amendAuth(token: string, changes: FakeSlackAuthChanges): boolean {
-    if (!this.workspaces.some((w) => w.token === token)) return false;
+    if (!this.holds(token)) return false;
     const { scopes, url, enterpriseId, isEnterpriseInstall } = changes;
     this.workspaces = this.workspaces.map((w) => {
       if (w.token !== token) return w;
@@ -129,6 +139,23 @@ export class FakeSlackGateway implements SlackGateway {
     return true;
   }
 
+  /** Thay danh sách channel của workspace giữ `token` (175f); mã đã có thì giữ tin mẫu. `false` = không workspace nào giữ token đó. */
+  setChannels(token: string, channels: readonly FakeSlackChannelChange[]): boolean {
+    if (!this.holds(token)) return false;
+    this.workspaces = this.workspaces.map((w) => {
+      if (w.token !== token) return w;
+      const next = channels.map(({ id, name, isPrivate = false, isOrgShared = false, isExtShared = false }) => ({
+        id, name, isPrivate, isOrgShared, isExtShared, roots: w.channels.find((c) => c.id === id)?.roots ?? [],
+      }));
+      return { ...w, channels: next };
+    });
+    return true;
+  }
+
+  holds(token: string): boolean {
+    return this.workspaces.some((w) => w.token === token);
+  }
+
   /** Thay toàn bộ workspace giả. */
   setWorkspace(...workspaces: readonly FakeSlackWorkspace[]): void {
     this.workspaces = workspaces;
@@ -136,7 +163,12 @@ export class FakeSlackGateway implements SlackGateway {
 
   /** Các lời gọi kế tiếp (mọi method) lần lượt trả các lỗi này. */
   failNext(...failures: SlackCallFailure[]): void {
-    this.queued.push(...failures);
+    this.queued.push(...failures.map((failure) => ({ failure })));
+  }
+
+  /** Như `failNext` nhưng chỉ các lời gọi mang `token` này nhận lỗi (175f: danh sách channel hỏi các workspace song song). */
+  failNextFor(token: string, ...failures: SlackCallFailure[]): void {
+    this.queued.push(...failures.map((failure) => ({ failure, token })));
   }
 
   async probe(_opts: SlackCallOptions): Promise<SlackResult<{ readonly reachable: true }>> {
@@ -145,14 +177,14 @@ export class FakeSlackGateway implements SlackGateway {
   }
 
   async authTest(token: SlackUserToken, _opts: SlackCallOptions): Promise<SlackResult<SlackAuthInfo>> {
-    const pre = this.before({ method: "auth.test", withToken: true });
+    const pre = this.before({ method: "auth.test", withToken: true }, token);
     if (pre) return pre;
     const ws = this.workspaceOf(token);
     return ws ? { ok: true, value: { ...ws.auth, scopes: ws.scopes } } : INVALID_AUTH;
   }
 
   async listMyChannels(token: SlackUserToken, cursor: string | null, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackChannel>>> {
-    const pre = this.before({ method: "users.conversations", withToken: true });
+    const pre = this.before({ method: "users.conversations", withToken: true }, token);
     if (pre) return pre;
     const ws = this.workspaceOf(token);
     if (!ws) return INVALID_AUTH;
@@ -161,7 +193,7 @@ export class FakeSlackGateway implements SlackGateway {
   }
 
   async history(token: SlackUserToken, query: SlackHistoryQuery, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
-    const pre = this.before({ method: "conversations.history", withToken: true, channelId: query.channelId });
+    const pre = this.before({ method: "conversations.history", withToken: true, channelId: query.channelId }, token);
     if (pre) return pre;
     const ws = this.workspaceOf(token);
     if (!ws) return INVALID_AUTH;
@@ -175,7 +207,7 @@ export class FakeSlackGateway implements SlackGateway {
   }
 
   async replies(token: SlackUserToken, query: SlackRepliesQuery, _opts: SlackCallOptions): Promise<SlackResult<SlackPage<SlackMessage>>> {
-    const pre = this.before({ method: "conversations.replies", withToken: true, channelId: query.channelId });
+    const pre = this.before({ method: "conversations.replies", withToken: true, channelId: query.channelId }, token);
     if (pre) return pre;
     const ws = this.workspaceOf(token);
     if (!ws) return INVALID_AUTH;
@@ -194,7 +226,7 @@ export class FakeSlackGateway implements SlackGateway {
   }
 
   async userInfo(token: SlackUserToken, userId: string, _opts: SlackCallOptions): Promise<SlackResult<SlackUser>> {
-    const pre = this.before({ method: "users.info", withToken: true });
+    const pre = this.before({ method: "users.info", withToken: true }, token);
     if (pre) return pre;
     const ws = this.workspaceOf(token);
     if (!ws) return INVALID_AUTH;
@@ -203,11 +235,13 @@ export class FakeSlackGateway implements SlackGateway {
     return { ok: true, value: { id: userId, name: users[userId] ?? null } };
   }
 
-  private before(call: FakeSlackCall): { ok: false; failure: SlackCallFailure } | null {
+  private before(call: FakeSlackCall, token?: SlackUserToken): { ok: false; failure: SlackCallFailure } | null {
     this.calls.push(call);
     if (this.unreachable) return { ok: false, failure: { kind: "unreachable", reason: this.unreachable } };
-    const next = this.queued.shift();
-    return next ? { ok: false, failure: next } : null;
+    const at = this.queued.findIndex((q) => q.token === undefined || q.token === token);
+    if (at < 0) return null;
+    const [next] = this.queued.splice(at, 1);
+    return { ok: false, failure: next!.failure };
   }
 
   private workspaceOf(token: SlackUserToken): FakeSlackWorkspace | undefined {

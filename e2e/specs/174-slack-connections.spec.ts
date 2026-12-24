@@ -274,7 +274,7 @@ test("AC-14 Vào màn từ shell", async ({ page, harness: _harness }) => {
   await expect(group).toBeVisible(T10);
   await expect
     .poll(() => group.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
-    .toEqual(["nav-catchup-connections", "nav-catchup-settings"]);
+    .toEqual(["nav-catchup-channels", "nav-catchup-connections", "nav-catchup-settings"]);
 
   const nav = group.getByTestId("nav-catchup-connections");
   await expect(nav).toHaveText(/Kết nối Slack/);

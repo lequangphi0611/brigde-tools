@@ -533,3 +533,4 @@ advisor (175f): bỏ qua, một hướng rõ theo khuôn 174f, đảo lại đư
 | 175f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-10 tới AC-20, D-7 tới D-14. Thiếu hai phần harness cho Slack giả. E2e khoá phải sửa: 173 dòng 193, 174 dòng 277. Không có câu hỏi chặn |
 | 175f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-10 tới AC-20, D-7 tới D-14 theo quyền user cấp; không nhận đề xuất nới e2e 173, 174. Kế: design |
 | 175f-2 Design, GATE 2 | 2026-12-24 | Canvas 19 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 12 chỗ lệch; AC-13 (`needs_reentry`), AC-15 (khoảng trắng như "-") sửa chữ theo. Kế: e2e, cùng hai phần harness |
+| 175f-3 Khoá hành vi, GATE 3 | 2026-12-24 | `e2e/specs/175-slack-channel-selection.spec.ts` 53 test, orchestrator tự chạy: đỏ cả 53 vì chưa có màn. Khoá theo quyền user cấp, khoá lại 173 AC-10 và 174 AC-14 (thêm một mục nav). Harness thêm `/slack/channels` và `token?` cho `/slack/fail` |

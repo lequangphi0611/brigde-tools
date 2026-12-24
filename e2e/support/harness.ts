@@ -322,6 +322,15 @@ export type SlackFailureScript =
   | { kind: "bad_response" }
   | { kind: "unreachable"; reason: "dns" | "refused" | "timeout" | "tls" | "reset" | "proxy" | "network" };
 
+/** 175f: một channel của Slack giả; khoá vắng = công khai, không dùng chung; `isExtShared: null` = Slack không nói rõ. */
+export interface SlackChannelSeed {
+  id: string;
+  name: string;
+  isPrivate?: boolean;
+  isOrgShared?: boolean;
+  isExtShared?: boolean | null;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -765,10 +774,15 @@ export class Harness {
     const res = await this.api.post("/__test__/slack-catchup/slack/workspace", { data: { token, ...changes } });
     pushOk(res, "POST /__test__/slack-catchup/slack/workspace");
   }
-  /** 174f: xếp lỗi cho các lời gọi Slack giả kế tiếp, mỗi lời gọi một lỗi. */
-  async failSlack(failures: SlackFailureScript[]) {
-    const res = await this.api.post("/__test__/slack-catchup/slack/fail", { data: { failures } });
+  /** 174f: xếp lỗi cho các lời gọi Slack giả kế tiếp, mỗi lời gọi một lỗi. Có `token` (175f): chỉ lời gọi của workspace đó nhận lỗi. */
+  async failSlack(failures: SlackFailureScript[], token?: string) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/fail", { data: { failures, ...(token === undefined ? {} : { token }) } });
     pushOk(res, "POST /__test__/slack-catchup/slack/fail");
+  }
+  /** 175f: thay danh sách channel của workspace giả giữ `token`; mã đã có thì giữ tin mẫu. */
+  async setSlackChannels(token: string, channels: SlackChannelSeed[]) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/channels", { data: { token, channels } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/channels");
   }
   /** 174f: số lần app gọi `auth.test` của Slack giả từ lần `reset` gần nhất. */
   async slackAuthTests(): Promise<number> {
