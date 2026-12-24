@@ -103,7 +103,7 @@ Scenario Outline: AC-13 Workspace chưa đọc được
   Examples:
     | trạng thái         | câu phải nói                                     | lối đi                 |
     | not_connected      | chưa kết nối; không cần đọc B thì bỏ qua được     | link "Kết nối Slack"   |
-    | needs_reentry      | Slack không còn nhận kết nối, cần dán lại token   | link "Kết nối Slack"   |
+    | needs_reentry      | kết nối không còn dùng được, cần dán lại token    | link "Kết nối Slack"   |
     | slack_unreachable  | app chưa gọi được tới Slack                      | "Tải lại"              |
     | slack_error        | Slack trả lỗi khác                               | "Tải lại"              |
     | slack_rate_limited | số giây phải chờ nếu có                          | "Tải lại"              |
@@ -117,7 +117,7 @@ Scenario: AC-14 Channel không chọn được
 
 Scenario: AC-15 Tìm theo tên
   When gõ một phần tên
-  Then chỉ còn các dòng có tên chứa phần đó, không phân biệt hoa thường và dấu tiếng Việt, bỏ khoảng trắng hai đầu và dấu # đứng đầu
+  Then chỉ còn các dòng có tên chứa phần đó, không phân biệt hoa thường và dấu tiếng Việt, bỏ khoảng trắng hai đầu và dấu # đứng đầu; khoảng trắng và dấu "-" coi như nhau (gõ "dự án" ra du-an-a)
   And không gọi server; channel đã chọn mà bị lọc khỏi danh sách vẫn nằm ở phần đã chọn
   And không khớp gì: trang nói vậy; xoá chữ tìm thì danh sách đủ trở lại
 
@@ -275,7 +275,204 @@ Lưu ý khi viết e2e:
 - `apps/app/web/CLAUDE.md` (query tắt, store lựa chọn), `docs/architecture/testing-harness.md`, lộ trình đánh ✅, `docs/product/README.md` (đang nói tool chưa có màn).
 
 ## UI (175f)
-Chờ bước design.
+Canvas (riêng tư): https://claude.ai/artifact/DxuAWfrQxVDSPeoDijys2r. Lệch giữa canvas và mục này thì theo mục này.
+
+### Hiểu người dùng
+- **Vai chính:** người vừa nghỉ về. Hiện là admin (`users.md`), sau này là member mở qua LAN. Màn viết cho người chưa biết app.
+- **Vào từ đâu:** sidebar "Slack Catchup" > "Chọn channel", hoặc quay lại từ "Kết nối Slack" sau khi dán token. Họ đang vội, nhiều tin chưa đọc.
+- **Việc chính:** tìm vài channel trong vài chục cái, đặt khoảng ngày nghỉ. **Đã xong** khi trang báo "Lựa chọn này dùng được" kèm channel, workspace và ngày.
+- **Lần đầu, thiếu cấu hình:** chưa có workspace, hoặc chưa đọc được cái nào: trang nói việc cần làm trước, không hiện ô trống.
+- **Dễ sai:** nhầm hai channel trùng tên (nên mọi chỗ đều kèm workspace); không hiểu vì sao có channel không bấm được (lý do nằm ở dòng); tưởng đã có memo; đọc nhầm ngày với tháng (ô ngày hiện theo ngôn ngữ của trình duyệt, nên có thêm dòng ngày kiểu Việt Nam).
+- **Quay lại được:** không có gì ghi lên Slack hay server; bỏ, đổi, kiểm lại bao nhiêu lần cũng được. Tải lại cả trang (F5) thì mất lựa chọn.
+- **Giả định:** (1) thường có 20–60 channel, 1–3 workspace; (2) người dùng nhớ tên channel nên tìm theo tên là đủ; (3) chủ yếu dùng màn rộng; (4) hiểu "workspace", "channel", "token".
+
+### Khung trên canvas
+| Khung | Nội dung |
+|---|---|
+| 1 | Lần đầu, chưa chọn gì; một workspace chưa kết nối |
+| 2 | Cuộn giữa danh sách dài: khung bên phải đứng yên |
+| 3 | Kiểm tra đạt |
+| 4 | Theme tối, đã đủ 5 channel |
+| 5 | Đủ bảy lý do workspace chưa đọc được |
+| 6, 7 | Không workspace nào đọc được; cùng tình huống nhưng đang giữ lựa chọn |
+| 8 | Channel đã chọn: biến mất, bị chặn, chưa kiểm được |
+| 9 | Sáu dáng của khung lựa chọn: `no_channel`, `bad_date`, `range_too_long`, `workspace_unavailable`, `failed`, đang kiểm |
+| 10, 11 | Tìm không thấy và đang tải lại; tải lại lỗi |
+| 12, 13, 14, 15 | Không ở channel nào; chưa có workspace (admin xem); đang tải; lỗi tải |
+| 16, 17, 18 | Hẹp 390px: lần đầu; đang cuộn; khung mở, kiểm đạt, theme tối |
+| 19 | Chỗ cho 176f, **không làm ở 175f** |
+
+Không có khung riêng: các mã còn lại, câu "không channel nào chọn được". Chúng dùng đúng chỗ và kiểu dưới đây.
+
+### Bố cục
+- `PageLayout` + `TopbarTitle`; thân tối đa 1120px (rộng hơn 880px của 173, 174 vì có hai cột). Trên cùng là câu mở đầu, dưới là hai cột cách nhau `--space-6`.
+- **Cột trái, `h2` "Channel":** hàng tiêu đề có nút "Tải lại" ở mép phải; câu lỗi tải lại; các workspace chưa đọc được; ô tìm và số channel; danh sách.
+- **Cột phải, `h2` "Lựa chọn của bạn", rộng 340px:** `position: sticky`, cao tối đa `calc(100vh - var(--topbar-h) - 4 * var(--space-6) - var(--space-1))` để nút kiểm thấy được ngay khi trang chưa cuộn (khung bắt đầu ở khoảng 132px). Ba phần: **đầu** (tiêu đề, số đã chọn, câu "đã đủ"), **thân** tự cuộn (channel đã chọn, khoảng ngày, kết quả kiểm), **đáy** luôn thấy (nút kiểm).
+- **Dưới 1040px:** một cột, khung lựa chọn thành thanh dính đáy màn hình, viền trên `--border-strong`. Mặc định thu gọn: tiêu đề, "Đã chọn 3/5 channel.", khoảng ngày, nút "Kiểm tra lựa chọn", nút "Xem và sửa".
+  - Thu gọn dùng `position: sticky; bottom: 0`. **Mở** thì `position: fixed` neo đáy, cao tối đa `80vh`: sticky không vượt lên trên đầu khối cha nên lúc trang chưa cuộn sẽ bị đẩy ra ngoài màn. Từ 900 tới 1039px, khung mở chừa `--sidebar-width` bên trái.
+  - Bấm kiểm mà có lỗi hay có kết quả thì khung tự mở. Cùng một DOM ở mọi bề rộng, không vẽ hai khung.
+- **Dòng channel:** `label` bọc `input type="checkbox"`, tên, nhãn "Riêng tư", workspace ở cột phải (dưới 600px: xuống dưới tên). Cao tối thiểu 40px. Đang chọn: nền `--ai-soft`. Không chọn được: ô tick `disabled`, tên `--ink-muted`, **lý do nằm ngay dưới tên**.
+- **Workspace chưa đọc được:** mỗi cái một khối nhỏ `t-meta`. `not_connected` nền `--surface-1`; còn lại nền `--status-warning-bg`. Tên `t-body-strong` + nhãn chữ.
+- **Kết quả:** đạt dùng `Notice` `success`; lỗi là dòng chữ `--status-failed`; workspace chưa đọc được dùng lại đúng khối ở cột trái.
+- Ghép từ `Button`, `IconButton` (nút bỏ), `Notice`, `StatusBadge`, `PageLayout`. Icon mục nav: `IconList`. Không component `shared/ui` mới, **không thiếu token**. Khối `.viewport`, `.panels`, `.openPhone` trong CSS của canvas chỉ để trình bày, không chép.
+
+**Phần hiện theo tình huống:**
+
+| Tình huống | Tải lại | Ô tìm, danh sách | Khung lựa chọn |
+|---|---|---|---|
+| Đang tải lần đầu, lỗi tải | không | không | không |
+| Chưa có workspace | có | không | chỉ khi đang giữ channel |
+| Không workspace nào đọc được | có | không | chỉ khi đang giữ channel |
+| Đọc được nhưng không có channel | có | không | chỉ khi đang giữ channel |
+| Có channel | có | có | có |
+
+"Đang giữ channel" là có ít nhất một channel đã chọn; chỉ mới đặt ngày thì không tính.
+
+### Copy chính xác
+{tên} là tên workspace, {channel} là tên có dấu `#`, {max} là `limits.maxChannels`, {ngày max} là `limits.maxRangeDays`. Ngày hiện dạng `dd/MM/yyyy`.
+
+#### Trang
+| Chỗ | Copy |
+|---|---|
+| Mục nav, tiêu đề | Chọn channel |
+| Mở đầu | Chọn những channel cần xem lại và khoảng ngày bạn nghỉ. Bridge Tools chỉ đọc channel bạn chọn. |
+| Mở đầu, câu tạm (**176f bỏ, không khoá e2e**) | Bản này mới kiểm tra được lựa chọn, chưa tạo được memo. |
+| Đang tải | Đang hỏi Slack danh sách channel của bạn… Có thể mất tới khoảng 20 giây. |
+| Lỗi tải | **Không lấy được danh sách channel** / Thử lại sau ít phút. Vẫn lỗi thì báo admin. / nút **Thử lại** |
+| Thêm vào câu đang tải và lỗi tải, khi đang giữ channel | Lựa chọn của bạn vẫn còn. |
+| Chưa có workspace | **Chưa có workspace nào được phép** / Admin cần thêm workspace vào danh sách trước. Sau đó bạn kết nối Slack rồi chọn channel ở đây. / chỉ admin: link **Mở Cài đặt Slack** |
+| Không workspace nào đọc được | **Chưa đọc được workspace nào** / Vì vậy chưa có channel để chọn. Chỉ cần xử lý được một workspace dưới đây là chọn được. |
+| Không ở channel nào | **Không có channel nào để chọn** / Bạn chưa ở channel nào trong các workspace đọc được. Vào channel cần xem trên Slack rồi bấm “Tải lại”. |
+
+#### Danh sách
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề cột | Channel |
+| Nút tải lại | Tải lại (đang tải: Đang tải lại…) |
+| Tải lại lỗi | Không tải lại được danh sách, đang hiện danh sách lấy trước đó. Bấm “Tải lại” để thử lần nữa; vẫn lỗi thì báo admin. |
+| Nhãn ô tìm | Tìm theo tên channel |
+| Số channel | {n} channel; khi có chữ tìm: {k} trên {n} channel |
+| Tìm không thấy | Không có channel nào có tên chứa “{chữ}”. / nút **Xoá chữ tìm** |
+| Tên | #{tên channel}; không có tên: Channel không có tên {mã channel} (mã dùng `t-code`) |
+| Nhãn riêng tư | Riêng tư |
+| Workspace | {tên}; dùng chung: {tên} · cũng có ở {tên kia} (nhiều cái nối bằng ", ") |
+| `isExternal` = `true` | Chung với tổ chức khác nên tạm chưa cho gửi tới AI. |
+| `isExternal` = `null` | Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI. |
+| Có channel nhưng không cái nào chọn được | Hiện không có channel nào chọn được. Lý do ghi ở từng dòng. |
+
+#### Workspace chưa đọc được
+| Trạng thái, `data-reason` | Nhãn | Câu | Lối đi |
+|---|---|---|---|
+| `not_connected` | Chưa kết nối | Channel của workspace này chưa hiện trong danh sách. Không cần đọc workspace này thì cứ bỏ qua. | link **Kết nối Slack** |
+| `needs_reentry` | Cần nhập lại | Kết nối này không còn dùng được, cần dán lại token. Lý do cụ thể có ở trang Kết nối Slack. | link **Kết nối Slack** |
+| `slack_unreachable` | Chưa đọc được | Bridge Tools chưa gọi được tới Slack. Bấm “Tải lại”; vẫn lỗi thì báo admin. | nút Tải lại của cột |
+| `slack_error` | Chưa đọc được | Slack trả về lỗi khác nên chưa lấy được channel. Chờ ít phút rồi bấm “Tải lại”. | như trên |
+| `slack_rate_limited`, có số | Chưa đọc được | Slack đang giới hạn số lần gọi. Chờ {n} giây rồi bấm “Tải lại”. | như trên |
+| `slack_rate_limited`, `null` | Chưa đọc được | Slack đang giới hạn số lần gọi. Chờ một lát rồi bấm “Tải lại”. | như trên |
+| `timeout` | Chưa đọc được | Lấy danh sách channel quá lâu nên đã dừng. Bấm “Tải lại” để thử lần nữa. | như trên |
+| `too_many_channels` | Chưa đọc được | Workspace này có quá nhiều channel nên Bridge Tools chưa đọc được, tải lại cũng vậy. Cần đọc workspace này thì báo admin. | không có |
+| mã lạ (`unknown`) | Chưa đọc được | Chưa lấy được channel của workspace này. Bấm “Tải lại”; vẫn lỗi thì báo admin. | nút Tải lại của cột |
+
+#### Khung "Lựa chọn của bạn"
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề | Lựa chọn của bạn |
+| Số đã chọn | Đã chọn {n}/{max} channel. |
+| Đủ hạn mức | Đã đủ, bỏ bớt một channel thì mới chọn được channel khác. |
+| Chưa chọn gì | Chưa chọn channel nào. Chọn trong danh sách, tối đa {max} channel. |
+| `aria-label` nút bỏ | Bỏ {channel} của {tên} |
+| Tiêu đề phần ngày | Khoảng ngày bạn nghỉ |
+| Nhãn ô | Từ ngày; Đến ngày |
+| Dòng ngày (đủ hai ngày, không có lỗi ngày) | {từ} – {đến} ({n} ngày) |
+| Gợi ý | Tính theo giờ Việt Nam, gồm cả hai ngày. |
+| Nút | Kiểm tra lựa chọn (đang gửi: Đang kiểm tra…) |
+| Dưới nút, đang kiểm | Đang hỏi Slack, có thể mất tới khoảng 20 giây. |
+| Màn hẹp, nút mở/thu | Xem và sửa / Thu gọn |
+| Màn hẹp, dòng ngày khi thu gọn | {từ} – {đến} ({n} ngày); thiếu ngày: Chưa chọn từ ngày / Chưa chọn đến ngày / Chưa chọn ngày (thiếu cả hai) |
+
+#### Kiểm đạt
+**Lựa chọn này dùng được** / mỗi channel một dòng: {channel} · {tên} / Từ {từ} đến {đến} ({n} ngày) / Bridge Tools mới kiểm tra, chưa đọc tin nào và chưa có memo.
+
+Channel và ngày lấy từ `selection` server trả, không lấy từ store.
+
+#### Lỗi khi kiểm
+| `data-error`, `data-problem` | Chỗ hiện | Câu |
+|---|---|---|
+| `no_channel` | thay câu "chưa chọn gì" | Chưa chọn channel nào. Chọn ít nhất một channel trong danh sách. |
+| `too_many_channels` | dưới các channel đã chọn | Chỉ chọn được tối đa {max} channel. Bỏ bớt rồi kiểm tra lại. |
+| `bad_date`, thiếu từ ngày | phần ngày | Chưa chọn từ ngày. |
+| `bad_date`, thiếu đến ngày | phần ngày | Chưa chọn đến ngày. |
+| `bad_date`, thiếu cả hai | phần ngày | Chưa chọn từ ngày và đến ngày. |
+| `bad_date`, còn lại | phần ngày | Ngày không hợp lệ. Chọn lại từ ngày và đến ngày. |
+| `from_after_to` | phần ngày | Từ ngày đang sau đến ngày. Sửa lại một trong hai. |
+| `range_too_long` | phần ngày | Khoảng ngày dài hơn {ngày max} ngày. Chọn khoảng ngắn hơn. |
+| `date_in_future` | phần ngày | Đến ngày đang sau hôm nay. Chọn hôm nay hoặc ngày trước đó. |
+| `channel_not_member` | đúng channel | Không còn thấy channel này ở “{tên}”: có thể bạn đã rời channel hoặc channel đã được lưu trữ. Bỏ ra để kiểm tra tiếp. |
+| `channel_external` | đúng channel | Chung với tổ chức khác nên tạm chưa cho gửi tới AI. Bỏ ra để kiểm tra tiếp. |
+| `channel_sharing_unknown` | đúng channel | Slack không cho biết channel này có chung với tổ chức khác không, nên tạm chưa cho gửi tới AI. Bỏ ra để kiểm tra tiếp. |
+| `channel_duplicate` | đúng channel | Channel này trùng với một channel khác bạn đã chọn (một channel có ở hai workspace). Bỏ một trong hai. |
+| `workspace_unavailable` | trên nút kiểm | Khối workspace như ở cột trái: tên, nhãn, câu, lối đi |
+| `workspace_not_found` | trên nút kiểm | Workspace “{tên}” không còn trong danh sách được phép. Bỏ các channel của workspace này, hoặc hỏi admin. |
+| `failed` (mạng, 500, mã lạ) | trên nút kiểm | Không kiểm tra được. Lựa chọn của bạn vẫn còn; thử lại, vẫn lỗi thì báo admin. |
+
+#### Channel đã chọn sau khi tải lại (AC-19)
+| `data-problem` | Khi nào | Câu |
+|---|---|---|
+| `channel_not_member`, `channel_external`, `channel_sharing_unknown` | mất khỏi danh sách của workspace đọc được, hoặc nay bị chặn | đúng câu ở bảng trên, màu `failed` |
+| `channel_duplicate` | hai mục đã chọn nay gộp vào một dòng: báo ở mục chọn sau | đúng câu ở bảng trên, màu `failed` |
+| `source_unavailable` | workspace nay chưa đọc được | Chưa kiểm được channel này vì chưa đọc được “{tên}”. (màu `warning`) |
+| `workspace_not_found` | workspace không còn trong `sources` | Workspace “{tên}” không còn trong danh sách được phép. Bỏ channel này ra để kiểm tra tiếp. (màu `failed`) |
+
+Câu nào có thì vẫn cho bấm "Kiểm tra lựa chọn": server là nơi quyết.
+
+### data-testid và data-*
+`nav-catchup-channels` do spec đặt, còn lại là đề xuất.
+- **Trang:** `catchup-channels-page`, `catchup-channels-no-memo` (câu tạm), `catchup-channels-loading`, `catchup-channels-error`, `catchup-channels-retry`, `catchup-channels-kept`, `catchup-channels-no-workspace`, `catchup-channels-settings-link`, `catchup-channels-none`, `catchup-channels-empty`
+- **Danh sách:** `catchup-channels` (section), `catchup-channels-reload`, `catchup-channels-reload-error`, `catchup-channel-search`, `catchup-channel-count`, `catchup-search-empty`, `catchup-search-clear`, `catchup-channels-none-selectable`, `catchup-channel-list`
+- **Dòng:** `catchup-channel` (`data-workspace-id`, `data-channel-id`, `data-selectable`, `data-selected` = `true` | `false`), `catchup-channel-checkbox`, `catchup-channel-name`, `catchup-channel-workspace`, `catchup-channel-private`, `catchup-channel-blocked` (`data-reason` = `channel_external` | `channel_sharing_unknown`). `data-selectable` chỉ theo `isExternal`; bị khoá vì đủ hạn mức thì đọc `disabled` của ô tick.
+- **Workspace:** `catchup-sources`, `catchup-source` (`data-workspace-id`; `data-state` = `not_connected` | `needs_reentry` | `failed`; `data-reason` khi `failed`), `catchup-source-name`, `catchup-source-connect`
+- **Khung lựa chọn:** `catchup-selection` (`data-open`), `catchup-selection-toggle`, `catchup-selection-summary` (chỉ thấy khi thu gọn), `catchup-selection-count`, `catchup-selection-full`, `catchup-selected-empty`, `catchup-selected-list`, `catchup-selected` (`data-workspace-id`, `data-channel-id`, `data-problem`), `catchup-selected-problem`, `catchup-selected-remove`
+- **Ngày:** `catchup-range`, `catchup-range-from`, `catchup-range-to`, `catchup-range-summary`, `catchup-range-error` (`data-error`)
+- **Kiểm:** `catchup-selection-check`, `catchup-check-pending`, `catchup-check-ok`, `catchup-check-ok-channel`, `catchup-check-ok-range`, `catchup-check-error` (`data-error`; dùng cho `no_channel`, `too_many_channels`, `workspace_*`, `failed`)
+
+Khối workspace trong `catchup-check-error` cũng mang testid `catchup-source`: tìm trong `catchup-sources` hoặc trong `catchup-check-error`. Mã chỉ nằm trong `data-*`, trừ mã channel không tên.
+
+### Focus và a11y
+- `h1` trang, `h2` Channel và Lựa chọn của bạn (cả hai `tabIndex={-1}`). Hai cột là `section` có `aria-labelledby`. DOM: danh sách trước, khung lựa chọn sau.
+- **Ô tick:** cả dòng là `label` nên bấm đâu cũng được. Dòng không chọn được: `aria-describedby` tới lý do. Bị khoá vì đủ: `aria-describedby` tới câu "Đã đủ". **Dòng đang chọn luôn bỏ được**, kể cả khi nay bị chặn; bỏ xong mới khoá.
+- **Ô ngày:** `input type="date"`, `max` = `limits.today`, trong `fieldset` + `legend`, `aria-describedby` tới gợi ý và câu lỗi. Không để trình duyệt chặn thay server (`noValidate`, nút không phải `submit` của form có ràng buộc). Viền đỏ và `aria-invalid`: `bad_date` ở ô thiếu (không rõ thì cả hai), `from_after_to` và `range_too_long` cả hai ô, `date_in_future` ở ô đến ngày.
+- **"Đến ngày" chưa ai sửa thì theo `limits.today`** của lần tải gần nhất; store chỉ giữ khi người dùng đã đổi.
+- **Thông báo:** số đã chọn, số channel khi tìm, đang kiểm và kiểm đạt nằm trong `role="status"` có sẵn trong DOM; câu lỗi khi kiểm `role="alert"`. Câu ở channel sau khi tải lại không đọc tự động.
+- **Kết quả cũ mất** ngay khi đổi channel hay ngày. Đang kiểm vẫn đổi được: huỷ request, nút trở lại như cũ. Sửa ngày xoá lỗi ngày; bỏ channel xoá lỗi của channel đó.
+- **Sau khi kiểm:** cuộn thân khung tới kết quả (`block: "nearest"`), màn hẹp thì mở khung trước. Focus: lỗi ngày về ô ngày sai đầu tiên; lỗi channel về nút bỏ của channel đó; đạt và các lỗi còn lại về nút kiểm.
+- **Bỏ một channel ở khung:** focus sang nút bỏ kế tiếp, không có thì cái trước, hết thì `h2` của khung. Xoá chữ tìm: về ô tìm. Tải lại xong: về nút Tải lại.
+- **Không giật focus:** chỉ chuyển khi focus đang ở `body` hoặc còn trong cột đó (cùng luật `mayTakeFocus` của 174; hai feature cùng dùng thì đưa hàm này xuống `slack-catchup/shared/`).
+- **Khung ở màn hẹp:** nút mở có `aria-expanded`, `aria-controls`; không phải hộp thoại, không bẫy focus, Escape không làm gì. Dòng danh sách có `scroll-margin-bottom` để focus bằng bàn phím không nằm dưới thanh.
+
+### Chỗ cho 176f
+- Đáy khung là một hàng nút tự xuống dòng: 176f đặt "Tạo memo" (`primary`) trước nút kiểm và đổi nút kiểm sang `secondary`. Chữ "Kiểm tra lựa chọn" và testid giữ nguyên; e2e 175 đừng khoá màu hay thứ tự nút.
+- Cách người khác gọi mình: đặt trong thân khung, sau phần ngày. Tiến độ memo: phía trên hai cột.
+- Câu kiểm đạt "chưa đọc tin nào và chưa có memo" vẫn đúng khi có nút tạo memo. Chỉ bỏ câu tạm `catchup-channels-no-memo`.
+
+### Cần kiểm khi implement
+- Thanh dính đáy ở màn hẹp và thẻ "Có bản mới" (góc dưới bên trái, z-index 43) có thể đè nhau: thẻ không được che nút kiểm.
+- Font và ô ngày thật trên Windows. Canvas vẽ ô ngày kiểu `mm/dd/yyyy` vì trình duyệt chụp dùng tiếng Anh.
+
+### Lệch, làm rõ, thêm ngoài AC
+| # | Nội dung | Khuyến nghị |
+|---|---|---|
+| 1 | `needs_reentry` nói "Kết nối này không còn dùng được", không nói "Slack không còn nhận kết nối" như bảng AC-13 | Nhận: trạng thái này gồm cả quyền đổi và app mất khoá mở token (174), lúc đó Slack vẫn nhận. Câu của AC sai với hai ca này |
+| 2 | "Lối đi: Tải lại" là **một** nút ở đầu cột, câu lỗi nhắc tên nút; không lặp nút ở từng workspace | Nhận: một lần tải lại là hỏi lại mọi workspace |
+| 3 | Thêm dòng khoảng ngày kiểu Việt Nam kèm số ngày | Nhận: trình duyệt tiếng Anh hiện 12/01 cho ngày 1 tháng 12, dễ chọn sai kỳ nghỉ mà không biết |
+| 4 | Khung lựa chọn dính bên phải; dưới 1040px thành thanh đáy thu gọn, có nút "Xem và sửa" | Nhận: ngày và nút kiểm phải thấy được khi danh sách dài |
+| 5 | Thêm số channel cạnh ô tìm và nút "Xoá chữ tìm" khi không khớp | Nhận: cho biết đang lọc |
+| 6 | Dòng đang chọn mà nay bị chặn vẫn bỏ được ở danh sách, bỏ xong mới khoá | Nhận: AC-14 nói không chọn được, không cấm bỏ |
+| 7 | Có channel nhưng không cái nào chọn được: thêm một câu ở đầu danh sách | Nhận: đúng ca ở "Câu hỏi mở" (Slack thiếu cờ cho cả workspace). Không có câu này thì tưởng app hỏng |
+| 8 | Đang tải lần đầu hay lỗi tải mà còn giữ channel: thêm "Lựa chọn của bạn vẫn còn." | Nhận: lúc đó khung lựa chọn chưa hiện, dễ tưởng đã mất |
+| 9 | Câu tạm "chưa tạo được memo" nằm ở mở đầu, thấy trước khi làm | Nhận: người vội không mất công rồi mới biết. 176f bỏ |
+| 10 | Hai mục đã chọn nay gộp một dòng: web báo ngay `channel_duplicate` ở mục chọn sau | Nhận: AC-19 chỉ nói tới một mục. Không báo thì tới lúc kiểm mới lộ |
+| 11 | Workspace của channel đã chọn bị admin gỡ hẳn: có câu riêng ở channel | Nhận: AC-19 chưa nêu; cùng nghĩa `workspace_not_found` |
+| 12 | Đề xuất, **chưa vẽ**: khi tìm, coi khoảng trắng như dấu `-` ("dự án" ra `du-an-a`) | Nên nhận: tên channel Slack không có khoảng trắng, nên theo đúng chữ AC-15 thì gõ "dự án" luôn không ra gì. Cần thêm một ý vào AC-15 |
 
 ## Quyết định thiết kế (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
 - **D-1 Bỏ trùng theo mã channel, và chỉ khi cả hai bên đánh dấu dùng chung.** Tài liệu Slack ([Slack Connect](https://docs.slack.dev/apis/slack-connect/), [conversation object](https://docs.slack.dev/reference/objects/conversation-object/), tài liệu chính thức, đọc 2026-12-24) khuyên dựa vào mã, không dựa vào tên, nhưng **không nói rõ** một channel dùng chung có cùng mã ở mọi workspace. Nếu mã khác nhau thì channel hiện hai dòng: thừa, không sai.
@@ -335,3 +532,4 @@ advisor (175f): bỏ qua, một hướng rõ theo khuôn 174f, đảo lại đư
 | 6b Có gì mới | 2026-12-24 | Để 175f soạn: người dùng chưa thấy gì, story 175 chưa ✅ |
 | 175f-1 Phân tích | 2026-12-24 | Analyst bổ sung AC-10 tới AC-20, D-7 tới D-14. Thiếu hai phần harness cho Slack giả. E2e khoá phải sửa: 173 dòng 193, 174 dòng 277. Không có câu hỏi chặn |
 | 175f GATE 1 | 2026-12-24 | Orchestrator duyệt AC-10 tới AC-20, D-7 tới D-14 theo quyền user cấp; không nhận đề xuất nới e2e 173, 174. Kế: design |
+| 175f-2 Design, GATE 2 | 2026-12-24 | Canvas 19 khung ở mục UI. Orchestrator duyệt theo quyền user cấp, nhận cả 12 chỗ lệch; AC-13 (`needs_reentry`), AC-15 (khoảng trắng như "-") sửa chữ theo. Kế: e2e, cùng hai phần harness |
