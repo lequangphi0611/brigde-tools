@@ -1,8 +1,8 @@
 # Campaign slack-catchup
 - Mục tiêu: xong MVP tool slack-catchup theo `docs/product/tools/slack-catchup/roadmap.md` (170–178).
-- Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho e2e của story trong danh sách. Bảo mật: chỉ trong phạm vi đã chốt ở vision; vượt ra thì hỏi.
-- Khoảng chờ giữa story: 0 ở phiên backend; story `f` do user tự bấm chạy.
-- Nhánh: claude/brave-ptolemy-oejcix (cả hai phiên dùng chung, mỗi lúc một phiên) · PR: #47 (user yêu cầu mở 2026-12-23; user quyết lúc merge)
+- Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho e2e của story trong danh sách. Bảo mật: chỉ trong phạm vi đã chốt ở vision; vượt ra thì hỏi. User nhắc lại 2026-12-24: orchestrator được duyệt spec, ADR, design, khoá e2e vì user không duyệt ngay được. Các mục khác thuộc nhóm "Phải hỏi user" của `/advise` vẫn hỏi.
+- Nhịp: tự động, chạy liền (user 2026-12-24, thay "story `f` do user tự bấm"): chạy tới khi gần hết usage thì commit, push, hẹn giờ lúc usage hồi. Đo usage: `list_events` của chính phiên, kind `rate_limit_event`.
+- Nhánh: các mục `f` làm ở **claude/friendly-cray-olvskd** (phiên Claude Code chỉ được push nhánh này; đã fast-forward từ brave-ptolemy tại 5764b9c). Các mục `b` ở claude/brave-ptolemy-oejcix · PR: #47 (user yêu cầu mở 2026-12-23; user quyết lúc merge)
 - Điều kiện dừng: verify đỏ 3 vòng; đổi hành vi e2e đã khoá của story ngoài danh sách; vượt phạm vi bảo mật; thêm dependency; tới mục "cần user" hoặc mục của phiên kia.
 
 ## Hai phiên (quy ước tạm, chỉ cho chiến dịch này; không chép vào CLAUDE.md, skill hay docs)
@@ -26,7 +26,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | 6 | 174b kết nối bằng token | duet | ✅ | f597d906 |
 | 7 | 175b danh sách channel | duet | ✅ | 59f0f34f |
 | 8 | 176b tạo memo chạy nền (user chốt 2026-12-24: làm trước 173f–175f) | duet | ✅ | e325309 |
-| 9 | 173f trang cấu hình admin | Claude Code | chờ | |
+| 9 | 173f trang cấu hình admin | Claude Code | đang làm | |
 | 10 | 174f màn kết nối | Claude Code | chờ | |
 | 11 | 175f màn chọn channel, ngày | Claude Code | chờ | |
 | 12 | 177b API đọc, xoá memo (phiên điều phối xếp trước 173f–175f 2026-12-24; user chưa trả lời riêng) | duet | ✅ | c084d929 |
@@ -39,7 +39,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-Không hẹn giờ. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`), rồi mục 10, 11: đều của phiên Claude Code, user gõ `/campaign resume slack-catchup`. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
+2026-12-24 19:55 UTC (2026-12-25 02:55 giờ VN) · trig_0151NwfuxuMDc1Cf1oRdGSkM · `/campaign resume slack-catchup`. Mục kế trong bảng: **mục 9, 173f** (`/feature 173`), rồi mục 10, 11: đều của phiên Claude Code. **Phiên duet đã xong mọi mục `b`**; còn lại đều là `f` và cổng dùng thật. Hai phiên không chạy cùng lúc trên nhánh. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
 ## User đã duyệt 2026-12-24 ("Duyệt, mở review")
 1. **Dán token:** chỉ dán được trên máy chạy app. Có người dùng qua LAN thì phải đổi.
