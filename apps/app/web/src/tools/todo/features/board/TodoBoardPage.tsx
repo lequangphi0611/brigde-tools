@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
@@ -6,7 +6,7 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto } from "./api.ts";
 import { MAX_STICKIES, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
-import { boardTree, closedStickies, doneTaskIds, heldStickies, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
+import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
 import { quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
 import { finishRoot, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
@@ -61,6 +61,8 @@ export function TodoBoardPage() {
       return next;
     });
   }, []);
+  /** Sticky có trong lưới ở lần vẽ trước. */
+  const shownRef = useRef<ReadonlySet<number>>(new Set());
   const addRef = useRef<HTMLSpanElement>(null);
   const focusAdd = useRef(false);
 
@@ -93,12 +95,17 @@ export function TodoBoardPage() {
   const shownBoard = value.state !== "ok" ? null : placing === null ? value.data : withCommand(value.data, placing);
   const tree = boardTree(shownBoard ?? { stickies: [] });
   // `tree.stickies` là cây đầy đủ (tiến độ, nhãn Hôm nay, câu đếm khi xoá); `visible` là danh sách đang hiện (lưới, đích chuyển, thứ tự).
-  const visible = visibleStickies(tree, heldStickies(tree, { kept, pending, ticking: ticks.intents }));
+  const held = heldStickies(tree, { kept, pending, ticking: ticks.intents, shown: shownRef.current });
+  const visible = visibleStickies(tree, held);
+  const heldBelow = holdingBelow(tree, held);
   const closed = closedStickies(tree);
   const done = doneTaskIds(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
   const order = visible.map((s) => s.id);
   useNewlyHidden(order, tree, hideLock.start);
+  useLayoutEffect(() => {
+    shownRef.current = new Set(order);
+  });
   const rootOf = ({ from }: (typeof visible)[number]) =>
     from === null
       ? null
@@ -189,6 +196,7 @@ export function TodoBoardPage() {
                 others={visible.filter((s) => s.id !== sticky.id)}
                 closed={closed.has(sticky.id)}
                 ticking={sticky.tasks.some((t) => ticks.intents.has(t.id))}
+                heldBelow={heldBelow.has(sticky.id)}
                 onKeep={onKeep}
                 childOf={tree.childOf}
                 onChildOpened={setFocusSticky}

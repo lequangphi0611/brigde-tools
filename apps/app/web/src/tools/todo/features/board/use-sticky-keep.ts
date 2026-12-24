@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent, type RefObject } from "react";
+import { latchOf, releases } from "./sticky-latch.ts";
 
 export interface StickyKeep {
   readonly stickyId: number;
   /** Việc gốc đã xong và không còn việc chưa xong: không có gì giữ thì sticky ẩn. */
   readonly closed: boolean;
-  /** Đang giữ thứ chưa lưu: chữ ở ô ghi nhanh, ô sửa, câu hỏi dán, dòng chờ ghi, lần tick đang gửi. */
+  /** Đang giữ thứ chưa lưu: chữ ở ô ghi nhanh, ô sửa, câu hỏi dán, dòng chờ ghi, lần tick đang gửi, hay sticky bên dưới đang giữ. */
   readonly holds: boolean;
   readonly onKeep: (stickyId: number, keep: boolean) => void;
 }
@@ -19,15 +20,14 @@ export function useStickyKeep(section: RefObject<HTMLElement>, { stickyId, close
   const holding = useRef(holds);
 
   const release = useCallback((): void => {
-    if (!latched.current || holding.current || section.current?.contains(document.activeElement)) return;
+    if (!releases(latched.current, holding.current, section.current?.contains(document.activeElement) === true)) return;
     latched.current = false;
     onKeep(stickyId, false);
   }, [section, stickyId, onKeep]);
 
   useLayoutEffect(() => {
     holding.current = holds;
-    if (!closed) latched.current = false;
-    else if (holds) latched.current = true;
+    latched.current = latchOf(latched.current, closed, holds);
     onKeep(stickyId, holds || latched.current);
   });
   // Chạy sau các effect trả focus của dòng con (đóng ô sửa đưa focus về ⋯), nên lúc này focus đã ở chỗ mới.

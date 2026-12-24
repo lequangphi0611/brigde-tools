@@ -114,12 +114,31 @@ export function closedStickies(tree: Pick<BoardTree, "stickies">): ReadonlySet<n
   return new Set(tree.stickies.flatMap((s) => (s.from !== null && done.has(s.from.taskId) && s.tasks.every((t) => t.doneAt !== null) ? [s.id] : [])));
 }
 
-/** Sticky đang giữ thứ chưa lưu: thẻ tự báo (`kept`), còn dòng chờ ghi nhanh, hay còn lần tick đang gửi. */
+/**
+ * Sticky đang giữ thứ chưa lưu: thẻ tự báo (`kept`), còn dòng chờ ghi nhanh, hay còn lần tick đang gửi. Lần tick chỉ giữ sticky đang hiện
+ * (`shown`, của lần vẽ trước): sticky đã ẩn chỉ hiện lại khi server đã lưu.
+ */
 export function heldStickies(
   tree: Pick<BoardTree, "stickies">,
-  holds: { readonly kept: ReadonlySet<number>; readonly pending: ReadonlyArray<{ readonly stickyId: number }>; readonly ticking: ReadonlyMap<number, boolean> },
+  holds: {
+    readonly kept: ReadonlySet<number>;
+    readonly pending: ReadonlyArray<{ readonly stickyId: number }>;
+    readonly ticking: ReadonlyMap<number, boolean>;
+    readonly shown: ReadonlySet<number>;
+  },
 ): ReadonlySet<number> {
-  return new Set([...holds.kept, ...holds.pending.map((p) => p.stickyId), ...tree.stickies.flatMap((s) => (s.tasks.some((t) => holds.ticking.has(t.id)) ? [s.id] : []))]);
+  const ticking = tree.stickies.flatMap((s) => (holds.shown.has(s.id) && s.tasks.some((t) => holds.ticking.has(t.id)) ? [s.id] : []));
+  return new Set([...holds.kept, ...holds.pending.map((p) => p.stickyId), ...ticking]);
+}
+
+/** Mọi sticky phía trên một sticky đang giữ: giữ một sticky thì giữ cả các sticky phía trên (158). */
+export function holdingBelow(tree: Pick<BoardTree, "stickies">, held: ReadonlySet<number>): ReadonlySet<number> {
+  const byId = new Map(tree.stickies.map((s) => [s.id, s]));
+  const above = new Set<number>();
+  for (const id of held) {
+    for (let from = byId.get(id)?.from; from !== undefined && from !== null && !above.has(from.stickyId); from = byId.get(from.stickyId)?.from) above.add(from.stickyId);
+  }
+  return above;
 }
 
 /**
@@ -127,12 +146,9 @@ export function heldStickies(
  * tiến độ, nhãn Hôm nay, câu đếm khi xoá vẫn đọc cây đầy đủ.
  */
 export function visibleStickies(tree: Pick<BoardTree, "stickies">, held: ReadonlySet<number>): readonly ShownSticky[] {
-  const byId = new Map(tree.stickies.map((s) => [s.id, s]));
-  const hidden = new Set(closedStickies(tree));
-  for (const id of held) {
-    for (let sticky = byId.get(id); sticky !== undefined; sticky = sticky.from === null ? undefined : byId.get(sticky.from.stickyId)) hidden.delete(sticky.id);
-  }
-  return tree.stickies.filter((s) => !hidden.has(s.id));
+  const closed = closedStickies(tree);
+  const above = holdingBelow(tree, held);
+  return tree.stickies.filter((s) => !closed.has(s.id) || held.has(s.id) || above.has(s.id));
 }
 
 /** Sticky vừa ẩn (158): lần trước có trong lưới (`before`), lần này không, mà vẫn còn trong cây (không phải bị xoá). */

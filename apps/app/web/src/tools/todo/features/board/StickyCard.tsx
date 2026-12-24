@@ -34,6 +34,8 @@ interface StickyCardProps {
   readonly closed: boolean;
   /** Còn lần tick đang gửi trong sticky này. */
   readonly ticking: boolean;
+  /** Một sticky bên dưới đang giữ thứ chưa lưu: thẻ này cũng được giữ (158). */
+  readonly heldBelow: boolean;
   readonly onKeep: (stickyId: number, keep: boolean) => void;
   /** Id việc gốc → sticky con (157), của cây đầy đủ, kể cả sticky con đang ẩn. */
   readonly childOf: ReadonlyMap<number, ShownSticky>;
@@ -63,7 +65,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -100,7 +102,7 @@ export function StickyCard({ sticky, others, closed, ticking, onKeep, childOf, o
   /** Chữ chỉ nằm ở thẻ này hay ở hàng chờ ghi: gỡ thẻ là mất, hoặc không còn thấy (158). */
   const writing = text.trim() !== "" || editing.size > 0 || paste !== null;
   const unsavedText = writing || view.waitingCount > 0;
-  const releaseOnBlur = useStickyKeep(sectionRef, { stickyId: sticky.id, closed, holds: unsavedText || ticking, onKeep });
+  const releaseOnBlur = useStickyKeep(sectionRef, { stickyId: sticky.id, closed, holds: unsavedText || ticking || heldBelow, onKeep });
 
   const footer: ChildFooterState | null =
     closed && unsavedText

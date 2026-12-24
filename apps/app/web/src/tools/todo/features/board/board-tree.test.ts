@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto } from "./api.ts";
 import { leastUsedColor, stickyNamed, withoutSticky, withoutTask } from "./board-logic.ts";
-import { boardTree, branchOfSticky, branchOfTask, closedStickies, heldStickies, newlyHidden, progressOf, topicsOf, visibleStickies } from "./board-tree.ts";
+import { boardTree, branchOfSticky, branchOfTask, closedStickies, heldStickies, holdingBelow, newlyHidden, progressOf, topicsOf, visibleStickies } from "./board-tree.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const task = (id: number, stickyId: number, doneAt: string | null = null): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
@@ -89,9 +89,21 @@ describe("sticky con đã đóng thì ẩn (158 AC-1, 3, 6)", () => {
 
   it("giữ: thẻ báo, dòng đang chờ ghi, lần tick đang gửi", () => {
     const tree = boardTree(three(true, true, true));
-    expect(heldStickies(tree, { kept: new Set([9]), pending: [], ticking: new Map() })).toEqual(new Set([9]));
-    expect(heldStickies(tree, { kept: new Set(), pending: [{ stickyId: 4 }], ticking: new Map() })).toEqual(new Set([4]));
-    expect(heldStickies(tree, { kept: new Set(), pending: [], ticking: new Map([[3, false]]) })).toEqual(new Set([3]));
+    expect(heldStickies(tree, { kept: new Set([9]), pending: [], ticking: new Map(), shown: new Set() })).toEqual(new Set([9]));
+    expect(heldStickies(tree, { kept: new Set(), pending: [{ stickyId: 4 }], ticking: new Map(), shown: new Set() })).toEqual(new Set([4]));
+    expect(heldStickies(tree, { kept: new Set(), pending: [], ticking: new Map([[3, false]]), shown: new Set([3]) })).toEqual(new Set([3]));
+  });
+
+  // "Sticky chỉ ẩn, hiện khi server đã lưu": lần tick đang gửi không làm sticky đang ẩn hiện lại trước.
+  it("lần tick đang gửi chỉ giữ sticky đang hiện", () => {
+    const tree = boardTree(three(true, true, true));
+    expect(heldStickies(tree, { kept: new Set(), pending: [], ticking: new Map([[3, false]]), shown: new Set([1, 2]) })).toEqual(new Set());
+  });
+
+  it("sticky có thứ đang giữ ở bên dưới: mọi tầng phía trên, không gồm chính nó", () => {
+    const tree = boardTree(three(true, true, true));
+    expect(holdingBelow(tree, new Set([4]))).toEqual(new Set([3, 1]));
+    expect(holdingBelow(tree, new Set([1]))).toEqual(new Set());
   });
 });
 
