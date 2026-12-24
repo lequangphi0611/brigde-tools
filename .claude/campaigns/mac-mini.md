@@ -2,10 +2,11 @@
 - Trạng thái: **sẵn sàng chạy, chờ bên nhận** (user giao bên khác làm, 2026-12-24). Bắt đầu: `/campaign resume mac-mini`, mục kế là 179 từ bước 4.
 - Mục tiêu: chuyển máy chạy app từ Windows sang Mac mini bằng một lệnh ở mỗi máy (app, DB, bí mật, log), sau đó deploy trên Mac; Windows giữ nguyên. Lộ trình: `docs/product/roadmap.md`, mục "Chuyển sang Mac mini".
 - Quyền uỷ: **toàn bộ** (user chốt 2026-12-24): tự duyệt spec, test, review; commit và push lên nhánh chiến dịch. Không tự tạo hay merge PR. Nhóm "Phải hỏi user" của `/advise` vẫn dừng hỏi, trừ các điểm đã chốt dưới đây.
+- Quyền khoá e2e (user 2026-12-24): được tự chạy `pnpm e2e:lock` cho e2e mới và khi phải sửa e2e đã khoá để phục vụ story của chiến dịch này; commit khoá riêng, ghi từng chỗ sửa vào "Cần user xác nhận cuối chiến dịch". Chỉ khoá bằng lệnh đó, không sửa tay `e2e/specs.lock.json`. Không gồm e2e 092 (thuộc chiến dịch `todo`, user muốn xem trước khi khoá).
 - Đã chốt (user 2026-12-24): gói mã hoá bằng mật khẩu, có khoá chủ đi cùng DB (ADR-0074); gói không mang token `gh`; `ghHost` trong `config.json`, không UI; đóng gói xong thì app Windows dừng hẳn; đổi máy chủ GitHub khi DB có dữ liệu thì từ chối chạy; **không có CI macOS** (Mac mini là máy công ty).
 - Nhịp: tự động, chờ 0 phút (chạy liền)
 - Nhánh: PR #50 (`claude/clever-johnson-gjotg9`) chưa merge thì làm trên nhánh đó; merge rồi thì tạo nhánh mới từ `main` và ghi tên vào dòng này. PR kế: không tự tạo, hỏi user.
-- Điều kiện dừng: verify đỏ 3 vòng; cần đổi e2e đã khoá hoặc hành vi trên Windows; dependency mới.
+- Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi người dùng đang có (gồm cách chạy trên Windows); dependency mới.
 
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
