@@ -1,3 +1,4 @@
+import type { StickySpot } from "./api.ts";
 import { createStore } from "./store.ts";
 
 /** Thứ đã xoá còn lấy lại được từ thanh "Hoàn tác". */
@@ -23,7 +24,12 @@ export interface HiddenRoot {
 export type DockMessage =
   | { readonly kind: "restored" | "moved"; readonly text: string; readonly full?: string }
   /** Câu có nút "Hiện lại" (158). */
-  | { readonly kind: "child"; readonly text: string; readonly root: HiddenRoot; readonly full?: string };
+  | { readonly kind: "child"; readonly text: string; readonly root: HiddenRoot; readonly full?: string }
+  /**
+   * Lần kéo từ lưới vừa thay cách xếp cũ (159): câu có nút "Lấy lại cách xếp cũ". `gridDone`: lệnh về lưới đã xong, bấm lại chỉ gửi lệnh sang tự
+   * do. `failed`: câu đang là câu lỗi.
+   */
+  | { readonly kind: "replaced"; readonly text: string; readonly spots: readonly StickySpot[]; readonly gridDone: boolean; readonly failed: boolean; readonly full?: string };
 
 /** Câu báo việc vừa làm xong. */
 export type DockNotice = DockMessage & { readonly seq: number };
@@ -63,6 +69,13 @@ export function createDockStore() {
   let reopens = 0;
   /** Thứ tab này đã gửi lệnh xoá (đang gửi hoặc đã xong), khoá `kind:id` → mọi việc, sticky đi cùng (cả nhánh, 157). */
   const removed = new Map<string, ReadonlySet<string>>();
+  /** Tăng mỗi lần lối lấy lại hết hiệu lực (đổi kiểu bảng, lần kéo từ lưới khác): câu tới muộn của lần trước không hiện. */
+  let layoutToken = 0;
+  /** Câu lỗi đang hiện, ở dòng nào cũng vậy: tin tới từ tab khác không được thay. */
+  const failing = (): boolean => {
+    const { boardError, undoError, notice } = store.get();
+    return boardError !== null || undoError !== null || (notice?.kind === "replaced" && notice.failed);
+  };
   return {
     subscribe: store.subscribe,
     snapshot: store.get,
@@ -87,8 +100,7 @@ export function createDockStore() {
      * lỗi cũ lúc bắt đầu.
      */
     hidden(root: HiddenRoot, text: string): void {
-      const { boardError, undoError } = store.get();
-      if (boardError === null && undoError === null) patch({ notice: noticeOf({ kind: "child", text, root }) });
+      if (!failing()) patch({ notice: noticeOf({ kind: "child", text, root }) });
     },
     /** Câu "Hiện lại" không còn đúng (việc gốc đã mở lại hay rời bảng). */
     dropChild: (): void => {
@@ -96,12 +108,21 @@ export function createDockStore() {
     },
     /** Việc gốc tự mở lại (158): thay câu báo thường, không thay câu lỗi. */
     reopened(text: string, full: string): void {
-      const { boardError, undoError } = store.get();
-      if (boardError !== null || undoError !== null) return;
+      if (failing()) return;
       reopens++;
       patch({ notice: noticeOf({ kind: "moved", text, full }) });
     },
     reopens: (): number => reopens,
+    layoutToken: (): number => layoutToken,
+    dropReplaced(): void {
+      layoutToken++;
+      if (store.get().notice?.kind === "replaced") patch({ notice: null });
+    },
+    replaced(text: string, spots: readonly StickySpot[], token: number): void {
+      if (token === layoutToken) patch({ notice: noticeOf({ kind: "replaced", text, spots, gridDone: false, failed: false }), boardError: null, undoError: null, afterUndo: null });
+    },
+    replacedFailed: (text: string, spots: readonly StickySpot[], gridDone: boolean): void =>
+      patch({ notice: noticeOf({ kind: "replaced", text, spots, gridDone, failed: true }), boardError: null, undoError: null, afterUndo: null }),
     closeNotice: (): void => patch({ notice: null, afterUndo: null }),
     deleted: (item: Deleted): void => patch({ undo: [...others(store.get().undo, item), item], boardError: null, undoError: null, notice: null, afterUndo: null }),
     /** Hoàn tác xong (AC-25): bỏ mục, báo đã lấy lại, xin focus tới thứ vừa lấy. `message` `null` = giữ câu đang có. */

@@ -13,18 +13,20 @@ Bảng việc riêng của từng người: sticky (một chủ đề có tên v
 
 | URL | Mục sidebar | Việc làm được |
 |---|---|---|
-| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick; sửa tên việc (bấm chữ hoặc ⋯), đổi tên và màu sticky; xoá việc, xoá sticky và "Hoàn tác"; việc đã xong gập còn 3, xem được 20 gần nhất (mở ra thì luôn có thêm việc gốc của sticky con đang ẩn); đổi thứ tự việc ("Lên", "Xuống") và sticky ("Lên trước", "Xuống sau"), chuyển việc sang sticky khác; dán nhiều dòng thành nhiều việc, "Thử lại tất cả"; link `http(s)` trong tên việc; dải đáy "Đã xong (n)" và "Còn việc bên dưới" khi sticky tràn; "Mở sticky con" ở ⋯ của việc để chia việc thành nhiều tầng: "Từ: …" ở sticky con về việc gốc, tiến độ "2/5" ở việc gốc xuống sticky con, còn việc con chưa xong thì chưa tick được việc gốc; xong hết việc con thì chân sticky có "Xong việc gốc"; việc gốc đã xong thì sticky con ẩn (nút hay ô tick như nhau), khay có "Hiện lại" (bỏ tick việc gốc), tiến độ của việc gốc đổi sang dấu ẩn và bấm vào thì nói vì sao; sticky con đang giữ chữ chưa lưu thì còn hiện; việc gốc tự mở lại thì khay báo; dải "Hôm nay" (dòng dưới) |
+| `/todo` | Bảng việc | Tạo sticky, ghi nhanh, tick xong và bỏ tick; sửa tên việc (bấm chữ hoặc ⋯), đổi tên và màu sticky; xoá việc, xoá sticky và "Hoàn tác"; việc đã xong gập còn 3, xem được 20 gần nhất (mở ra thì luôn có thêm việc gốc của sticky con đang ẩn); đổi thứ tự việc ("Lên", "Xuống") và sticky ở lưới ("Lên trước", "Xuống sau"), chuyển việc sang sticky khác; dán nhiều dòng thành nhiều việc, "Thử lại tất cả"; link `http(s)` trong tên việc; dải đáy "Đã xong (n)" và "Còn việc bên dưới" khi sticky tràn; "Mở sticky con" ở ⋯ của việc để chia việc thành nhiều tầng: "Từ: …" ở sticky con về việc gốc, tiến độ "2/5" ở việc gốc xuống sticky con, còn việc con chưa xong thì chưa tick được việc gốc; xong hết việc con thì chân sticky có "Xong việc gốc"; việc gốc đã xong thì sticky con ẩn (nút hay ô tick như nhau), khay có "Hiện lại" (bỏ tick việc gốc), tiến độ của việc gốc đổi sang dấu ẩn và bấm vào thì nói vì sao; sticky con đang giữ chữ chưa lưu thì còn hiện; việc gốc tự mở lại thì khay báo; dải "Hôm nay" (dòng dưới); bảng tự do (dòng cuối) |
 | `/todo`, dải "Hôm nay" trên lưới sticky (chỉ khi bảng có sticky) | — | "Đưa vào Hôm nay" / "Bỏ khỏi Hôm nay" ở hàng ⋯ của việc (kèm dấu số thứ tự trong sticky); trong dải: tick (cùng một trạng thái với sticky), "Lên", "Xuống", "Bỏ khỏi Hôm nay"; câu nhắc khi quá 3 việc chưa xong; việc chưa xong của ngày gần nhất có chọn kèm "Chọn lại" (ẩn khi dải đủ 3 mục) |
+| `/todo`, bảng tự do (từ 900px) | — | Kéo sticky bằng dải tên tới chỗ bất kỳ (lần kéo đầu chuyển cả bảng từ lưới sang tự do); nút ở thanh trên "Xếp tự do" / "Về chỗ đã xếp" / "Xếp gọn về lưới"; ⋯ của sticky có "Dời trái", "Dời phải", "Dời lên", "Dời xuống" thay cho "Lên trước", "Xuống sau"; form tạo, sticky mới và sticky con được chọn chỗ sao cho không che dải tên; kéo từ lưới mà đã có cách xếp cũ thì khay có "Lấy lại cách xếp cũ". Dưới 900px luôn là lưới, không kéo |
 
 ## Context và thư mục code
 
-- Backend: `apps/app/src/tools/todo/contexts/task-board` (domain, application, infrastructure; bảng `todo_sticky`, `todo_task`, `todo_today_item`), route `/api/todo/*` ở `apps/app/src/tools/todo/http/todo-api.ts`. Không hệ ngoài, không event, không route `/__test__` riêng.
+- Backend: `apps/app/src/tools/todo/contexts/task-board` (domain, application, infrastructure; bảng `todo_sticky`, `todo_task`, `todo_today_item`, `todo_board`), route `/api/todo/*` ở `apps/app/src/tools/todo/http/todo-api.ts`. Không hệ ngoài, không event, không route `/__test__` riêng.
 - Web: `apps/app/web/src/tools/todo` (feature `board`).
 - Xoá là xoá mềm (`deleted_at`, migration 0044): giữ id và khoá phía client, nên hoàn tác trả đúng việc cũ và lần gửi lại trễ không dựng lại thứ đã xoá. Xoá sticky chỉ đánh dấu sticky, không đánh dấu từng việc.
 - Thứ tự theo `(position, id)`; việc đã xong theo lúc xong. Bảng trả tối đa 20 việc đã xong mỗi sticky, cộng việc đã xong đang ở Hôm nay; tổng thật ở `doneCount`. Đổi chỗ là lệnh "đặt trước M hoặc cuối" (`PUT …/place`), mỗi lúc web chỉ gửi một lệnh.
 - Link, dán nhiều dòng và dải đáy chỉ ở web: server nhận tên nguyên văn, mỗi dòng dán là một lần ghi việc thường.
 - Cây việc (ADR-0063): sticky con nối vào việc gốc bằng `todo_sticky.parent_task_id` (migration 0046), không lưu tên và màu. "Còn trên bảng" suy từ gốc xuống: server ở `domain/tree.ts`, web ở `board-tree.ts`; câu đọc hay chỗ vẽ mới phải đi qua hai chỗ này. Việc chưa xong mới xuất hiện dưới việc gốc đã xong thì server mở lại các việc gốc phía trên, trong cùng transaction.
 - Ẩn sticky con (158) chỉ là chuyện của web: server vẫn trả nó đủ việc. Hai câu báo "đã ẩn" và "tự mở lại" suy từ chênh lệch giữa hai lần bảng đổi (`use-board-notices.ts`), không có event hay trường riêng.
+- Bảng tự do (ADR-0064): kiểu bảng ở `todo_board`, toạ độ ở cột `x`, `y` của `todo_sticky` (migration 0047); `PUT /api/todo/stickies/:id/spot`, `PUT /api/todo/layout`. Kéo không đổi `position`, đổi thứ tự không đổi toạ độ. Công thức chọn chỗ viết hai nơi (`domain/spot.ts` ở server, `free-board.ts` ở web): đổi một thì đổi cả hai; `scripts/todo/spot-rules.test.ts` chạy bảng ca `domain/spot-cases.ts` qua cả hai bản. Lệnh dời và đổi kiểu bảng đi qua hàng riêng (`spot-sender.ts`), không qua lệnh đặt chỗ.
 - Đẩy: chủ đề `todo.board`, chỉ tới chính người vừa ghi (ADR-0037).
 
 ## Lệnh
@@ -33,7 +35,7 @@ Không có lệnh riêng.
 
 ## E2e
 
-`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập), `e2e/specs/146b-todo-arrange.spec.ts` (link, dải đáy, sắp xếp, chuyển, dán), `e2e/specs/147-todo-today-strip.spec.ts` (Hôm nay, sang ngày mới, riêng tư hai tài khoản), `e2e/specs/155-todo-paste-reveal.spec.ts` (dán xong thấy từ dòng đầu), `e2e/specs/157-todo-child-sticky.spec.ts` (sticky con: mở, tiến độ, khoá tick, xoá và chuyển cả nhánh), `e2e/specs/158-todo-close-child-sticky.spec.ts` (sticky con đã đóng: nút, ẩn, "Hiện lại", giữ chữ, tự mở lại, hai tab).
+`e2e/specs/145-todo-sticky-board.spec.ts` (tạo, ghi, tick), `e2e/specs/146a-todo-edit-delete.spec.ts` (sửa, xoá, hoàn tác, gập), `e2e/specs/146b-todo-arrange.spec.ts` (link, dải đáy, sắp xếp, chuyển, dán), `e2e/specs/147-todo-today-strip.spec.ts` (Hôm nay, sang ngày mới, riêng tư hai tài khoản), `e2e/specs/155-todo-paste-reveal.spec.ts` (dán xong thấy từ dòng đầu), `e2e/specs/157-todo-child-sticky.spec.ts` (sticky con: mở, tiến độ, khoá tick, xoá và chuyển cả nhánh), `e2e/specs/158-todo-close-child-sticky.spec.ts` (sticky con đã đóng: nút, ẩn, "Hiện lại", giữ chữ, tự mở lại, hai tab), `e2e/specs/159-todo-free-board.spec.ts` (bảng tự do: kéo, nút dời, chọn chỗ, màn hẹp, lỗi và hai tab, lấy lại cách xếp cũ).
 
 ## Bẫy đã biết
 
@@ -41,6 +43,8 @@ Không có lệnh riêng.
 - Hạn 15 giây của lần ghi dùng `setTimeout` + `AbortController`: đồng hồ giả của e2e không điều khiển `AbortSignal.timeout`.
 - Hàng chờ ghi nhanh và tick giữ ở cấp module (`board-stores.ts`) để rời trang vẫn gửi tiếp; gắn theo username, bỏ khi đăng xuất (`apps/app/web/src/shared/api/session-signals.ts`), không lưu `localStorage`.
 - Tên sticky và tên việc nằm dạng rõ trong `app.db` và bản sao lưu, không đưa vào log. Xoá trên màn **không** xoá chữ khỏi DB và chưa có việc dọn hàng đã xoá. Nói rõ hai điều này trước khi cấp tool cho member.
+- Lưới và bảng tự do dùng cùng một phần tử cha, thứ tự thẻ trong DOM theo `position`: đổi phần tử cha hay thứ tự là mất chữ đang gõ và đứt lần kéo. Con trỏ lúc kéo được giữ bởi chính bảng, không phải thẻ (`use-sticky-drag.ts`).
+- Bảng đọc lại giữa chừng không được kéo sticky về chỗ cũ: chỗ đang chờ server được áp lên lúc vẽ (`withQueued`, `spot-logic.ts`); chỗ vẽ mới của bảng phải đi qua đó.
 - Đường lấy lại việc đã xoá chỉ là thanh "Hoàn tác": đóng mục hoặc tải lại trang thì trên màn không còn cách nào.
 - Sticky cắt phần tràn nên hàng nút ⋯ mở tại chỗ, không dùng menu nổi (`MenuButton`).
 - Chromium mới cho `scrollIntoView` trả Promise: trong `useEffect` phải viết thân có ngoặc, nếu không React coi Promise là hàm dọn và trang sập.

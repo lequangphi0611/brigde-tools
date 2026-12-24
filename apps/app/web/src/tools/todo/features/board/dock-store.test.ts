@@ -170,3 +170,42 @@ describe("dock store (146)", () => {
     expect(dock.reopens()).toBe(seen);
   });
 });
+
+describe("dock store: lối lấy lại cách xếp cũ (159 AC-12)", () => {
+  const spots = [{ stickyId: 1, x: 1, y: 2 }];
+  const notice = (dock: ReturnType<typeof createDockStore>) => dock.snapshot().notice;
+
+  it("hiện câu kèm chỗ đã giữ; câu khác thay vào thì mất", () => {
+    const dock = createDockStore();
+    dock.replaced("Đã xếp lại", spots, dock.layoutToken());
+    expect(notice(dock)).toMatchObject({ kind: "replaced", spots, failed: false, gridDone: false });
+    dock.inform("Đã chuyển");
+    expect(notice(dock)!.kind).toBe("moved");
+  });
+
+  it("đã đổi kiểu bảng sau lần kéo thì câu tới muộn không hiện; câu đang hiện mất", () => {
+    const dock = createDockStore();
+    const token = dock.layoutToken();
+    dock.dropReplaced();
+    dock.replaced("Đã xếp lại", spots, token);
+    expect(notice(dock)).toBeNull();
+    dock.replaced("Đã xếp lại", spots, dock.layoutToken());
+    dock.dropReplaced();
+    expect(notice(dock)).toBeNull();
+  });
+
+  it("câu khác loại không bị dropReplaced bỏ", () => {
+    const dock = createDockStore();
+    dock.inform("Đã chuyển");
+    dock.dropReplaced();
+    expect(notice(dock)!.kind).toBe("moved");
+  });
+
+  it("đang là câu lỗi thì sticky ẩn hay việc tự mở lại (có thể từ tab khác) không thay", () => {
+    const dock = createDockStore();
+    dock.replacedFailed("Chưa lấy lại được", spots, true);
+    dock.hidden({ taskId: 1, stickyId: 1, title: "A" }, "đã ẩn");
+    dock.reopened("tự mở lại", "A");
+    expect(notice(dock)).toMatchObject({ kind: "replaced", failed: true, gridDone: true });
+  });
+});

@@ -10,6 +10,11 @@
 .sticky { display: flex; flex-direction: column; min-width: 0; max-height: clamp(300px, calc((100vh - 120px) / 2), 480px); overflow: hidden; background: var(--sticky-bg); border: 1px solid var(--sticky-strong); border-radius: var(--radius-lg); color: var(--ink); }
 .bar { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 42px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); background: var(--sticky-strong); color: var(--ink); }
 .head { flex: none; }
+/* Kéo sticky (159): nắm ở dải tên, từ 900px. `touch-action` chỉ ở dải để vuốt chỗ khác vẫn cuộn. */
+@media (min-width: 900px) {
+  .bar { cursor: grab; touch-action: none; user-select: none; }
+}
+.sticky[data-dragging] { border-color: var(--ink); }
 .menu { padding: 0 var(--space-3); border-bottom: 1px solid var(--sticky-strong); }
 .name { flex: 1; min-width: 0; margin: 0; padding: var(--space-1) 0; overflow-wrap: anywhere; }
 /* Nhãn "chưa lưu" xếp trên số việc, bề ngang và chiều cao giữ sẵn từ đầu (`::before`, `min-height` của dải tên): nhãn hiện ra không làm tên xuống

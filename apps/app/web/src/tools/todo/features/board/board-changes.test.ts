@@ -6,11 +6,11 @@ import type { TickOrigin } from "./tick-sender.ts";
 
 const DONE_AT = "2026-01-02T00:00:00.000Z";
 const task = (id: number, stickyId: number, done: boolean): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt: done ? DONE_AT : null, position: id });
-const topic = (tasks: TaskDto[]): StickyDto => ({ id: 1, name: "s1", color: 1, parent: null, position: 1, doneCount: 0, tasks });
-const child = (id: number, taskId: number, tasks: TaskDto[]): StickyDto => ({ id, name: null, color: null, parent: { kind: "task", id: taskId }, position: id, doneCount: 0, tasks });
+const topic = (tasks: TaskDto[]): StickyDto => ({ id: 1, name: "s1", color: 1, parent: null, position: 1, spot: null, doneCount: 0, tasks });
+const child = (id: number, taskId: number, tasks: TaskDto[]): StickyDto => ({ id, name: null, color: null, parent: { kind: "task", id: taskId }, position: id, spot: null, doneCount: 0, tasks });
 /** Ba tầng: việc 1 (A) → sticky 3 (việc 3 = B) → sticky 4 (việc 5 = C). */
 const board = (a: boolean, b: boolean, c: boolean, extra: TaskDto[] = []): BoardDto => ({
-  today: { day: "2026-12-07", items: [], previous: null },
+  layout: "grid", today: { day: "2026-12-07", items: [], previous: null },
   stickies: [topic([task(1, 1, a), ...extra]), child(3, 1, [task(3, 3, b)]), child(4, 3, [task(5, 4, c)])],
 });
 const tree = (a: boolean, b: boolean, c: boolean) => boardTree(board(a, b, c));

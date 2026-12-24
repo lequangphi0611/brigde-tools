@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn kéo được sticky tới chỗ mình muốn trên bảng Todo, và nó ở yên đó kể cả sau khi tải lại trang."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn bấm \"Xếp gọn về lưới\" để đưa mọi sticky về lưới, rồi \"Về chỗ đã xếp\" để lấy lại chỗ đã kéo."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn có thể dời sticky bằng bàn phím: mở nút ⋯ của sticky rồi bấm \"Dời trái\", \"Dời phải\", \"Dời lên\" hoặc \"Dời xuống\"."
+    }
+  ]
+}

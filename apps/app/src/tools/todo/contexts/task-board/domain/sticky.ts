@@ -1,4 +1,5 @@
 import { normalizeName } from "./name-text.ts";
+import type { Spot } from "./spot.ts";
 
 export const MAX_STICKY_NAME_LENGTH = 40;
 export const MAX_STICKIES = 20;
@@ -14,6 +15,8 @@ interface StickyBase {
   readonly position: number;
   /** Lúc xoá (ISO UTC), `null` = chưa xoá riêng (146). */
   readonly deletedAt: string | null;
+  /** Toạ độ trên bảng tự do (159), `null` = chưa có. */
+  readonly spot: Spot | null;
 }
 
 /** Sticky chủ đề: một chủ đề trên bảng của một người. */

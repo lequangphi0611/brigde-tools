@@ -1,3 +1,4 @@
+import type { BoardLayout, Spot } from "../domain/spot.ts";
 import type { ChildSticky, Sticky, StickyColor, TopicSticky } from "../domain/sticky.ts";
 import type { TodoTask } from "../domain/todo-task.ts";
 
@@ -5,6 +6,7 @@ import type { TodoTask } from "../domain/todo-task.ts";
  * Sticky và việc của từng người (145). Đồng bộ (SQLite). Mọi phương thức nhận `userId` và chỉ thấy, chỉ ghi hàng của người đó: thứ của
  * người khác như không tồn tại. Kiểm trước rồi ghi (khoá client, trùng tên, giới hạn) thì người gọi bọc trong `UnitOfWork.run`.
  * `id` không bao giờ dùng lại.
+ * Kiểu bảng và toạ độ (159): `setStickySpot` cũng ghi được sticky đã xoá.
  *
  * Xoá mềm (146): mọi phương thức đọc và ghi MẶC ĐỊNH chỉ thấy thứ còn trên bảng. Chỉ `…IncludingDeleted`, `…ByClientKey`,
  * `set…DeletedAt`, `listAncestorTasks` và phần dời hàng của `placeTask`, `placeSticky` thấy thứ khác. Ngoại lệ: `listTasksOfSticky`,
@@ -16,6 +18,11 @@ export interface TaskBoardRepository {
   /** Mọi thứ còn trên bảng của người này, đọc một lần: sticky (cả chủ đề lẫn sticky con) và việc, đều theo `(position, id)`. */
   readBoard(userId: number): { readonly stickies: Sticky[]; readonly tasks: TodoTask[] };
   findSticky(userId: number, stickyId: number): Sticky | null;
+  /** Chưa ghi gì → `grid`. */
+  getLayout(userId: number): BoardLayout;
+  setLayout(userId: number, layout: BoardLayout): void;
+  /** Mọi sticky của người này, kể cả đã xoá. Người gọi đã kiểm toạ độ. */
+  setStickySpot(userId: number, stickyId: number, spot: Spot): void;
   /** Sticky chủ đề chưa xoá, theo `(position, id)`. */
   listTopicStickies(userId: number): TopicSticky[];
   /** Sticky con chưa xoá của việc (không xét việc còn trên bảng hay không); mỗi việc có tối đa một. */

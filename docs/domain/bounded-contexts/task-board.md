@@ -52,13 +52,22 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Việc gốc chỉ xong được khi mọi việc con đã xong, nên dưới một sticky đã đóng thì mọi sticky con cũng đã đóng: mỗi lần đóng chỉ ẩn một tầng.
 - Ẩn là chuyện của giao diện. `GetBoard` vẫn trả sticky đã đóng, vì nhãn ở Hôm nay và tiến độ của việc gốc lấy từ đó. Sticky con đang giữ chữ chưa lưu thì chưa ẩn, kéo theo mọi sticky phía trên nó.
 
+### Bảng tự do (159, ADR-0064)
+- Mỗi người có một kiểu bảng: `grid` (mặc định) hoặc `free`. Đổi kiểu không xoá toạ độ hay `position`.
+- Toạ độ `spot { x, y }` là số nguyên từ 0 tới 20000. Bảng `free` thì mọi hàng `todo_sticky` còn trên bảng có toạ độ; sticky còn thiếu (mới tạo, vừa khôi phục, đang ẩn lúc chuyển kiểu) được cấp chỗ ở cuối transaction, sticky chứa việc gốc trước sticky con.
+- Lệnh chuyển sang `free` nhận cả toạ độ của sticky đã xoá của chính người gọi; sticky không tồn tại hay của người khác thì cả lệnh bị từ chối.
+- Dời sticky không đổi `position`; đặt chỗ (`PlaceSticky`) không đổi toạ độ. Ẩn, xoá và khôi phục giữ toạ độ.
+- Lệnh không hợp với kiểu bảng hiện tại bị từ chối (`layout_changed`), nên tab cũ không ghi đè cách xếp mới.
+- Sticky được đè nhau. Thứ tự chồng suy từ toạ độ ở giao diện, không lưu.
+- Công thức chọn chỗ (`domain/spot.ts`) được web viết lại; `scripts/todo/spot-rules.test.ts` chạy bảng ca mẫu `domain/spot-cases.ts` và đầu vào ngẫu nhiên có seed qua cả hai bản.
+
 ## Use case
-`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`.
+`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`, `MoveSticky`, `SetBoardLayout`.
 
 `GetBoard` trả mỗi sticky đủ việc chưa xong, tối đa 20 việc xong gần nhất cộng việc đã xong đang ở Hôm nay, và `doneCount` là tổng việc xong còn trên bảng.
 
 ## Port
-- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043; cột `position`, `deleted_at` ở migration 0044). Không khoá ngoại sang bảng tài khoản. Phương thức đọc và ghi mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục, tìm `clientKey` và đặt chỗ (`placeTask`, `placeSticky`, dời cả hàng đã xong và đã xoá) có phương thức thấy chúng.
+- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0043; cột `position`, `deleted_at` ở migration 0044). Kiểu bảng ở bảng `todo_board`, toạ độ ở cột `x`, `y` của `todo_sticky` (migration 0047). Không khoá ngoại sang bảng tài khoản. Phương thức đọc và ghi mặc định bỏ qua thứ đã xoá, kể cả việc trong sticky đã xoá; chỉ khôi phục, tìm `clientKey` và đặt chỗ (`placeTask`, `placeSticky`, dời cả hàng đã xong và đã xoá) có phương thức thấy chúng.
 
 - `TodayRepository` (đồng bộ, SQLite: bảng `todo_today_item`, migration 0045): mục chưa bỏ ra của một ngày, ngày gần nhất trước đó, đưa vào, bỏ ra, đặt chỗ. Không bản trong bộ nhớ.
 

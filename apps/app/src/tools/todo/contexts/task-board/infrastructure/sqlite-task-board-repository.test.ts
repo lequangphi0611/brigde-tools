@@ -6,6 +6,8 @@ import { AddSticky } from "../application/add-sticky.ts";
 import { AddTask } from "../application/add-task.ts";
 import { GetBoard } from "../application/get-board.ts";
 import { PlaceTask } from "../application/place-task.ts";
+import type { TaskBoardRepository } from "../application/task-board-repository.port.ts";
+import { InMemoryTaskBoardRepository } from "../application/testing/in-memory-task-board-repository.ts";
 import { SetTaskDone } from "../application/set-task-done.ts";
 import { SqliteTaskBoardRepository } from "./sqlite-task-board-repository.ts";
 import { SqliteTodayRepository } from "./sqlite-today-repository.ts";
@@ -30,7 +32,7 @@ const newSticky = (userId: number, key: string, name = "S") => repository.create
 describe("145 SqliteTaskBoardRepository", () => {
   it("tạo và đọc lại sticky, việc", () => {
     const sticky = newSticky(MAI, KEY(1), "Việc chung");
-    expect(sticky).toEqual({ id: 1, name: "Việc chung", color: 2, parent: null, createdAt: AT, position: 1, deletedAt: null });
+    expect(sticky).toEqual({ id: 1, name: "Việc chung", color: 2, parent: null, createdAt: AT, position: 1, deletedAt: null, spot: null });
     const task = repository.createTask(MAI, sticky.id, { title: "<b>日本語</b>", clientKey: KEY(2), createdAt: AT });
     expect(task).toEqual({ id: 1, stickyId: 1, title: "<b>日本語</b>", clientKey: KEY(2), createdAt: AT, doneAt: null, position: 1, deletedAt: null });
     expect(repository.listStickies(MAI)).toEqual([sticky]);
@@ -249,7 +251,7 @@ describe("157 SqliteTaskBoardRepository: sticky con", () => {
 
   it("tạo, tìm, đứng cuối bảng; không có tên, màu; không thuộc danh sách chủ đề", () => {
     const { s, a, childA, childB, b, c } = seed();
-    expect(childA).toEqual({ id: childA.id, parent: { kind: "task", id: a.id }, name: null, color: null, createdAt: AT, position: 2, deletedAt: null });
+    expect(childA).toEqual({ id: childA.id, parent: { kind: "task", id: a.id }, name: null, color: null, createdAt: AT, position: 2, deletedAt: null, spot: null });
     expect(repository.childStickyOf(MAI, a.id)).toEqual(childA);
     expect(repository.findSticky(MAI, childB.id)).toEqual(childB);
     expect(repository.listStickies(MAI)).toEqual([s, childA, childB]);
@@ -290,5 +292,43 @@ describe("157 SqliteTaskBoardRepository: sticky con", () => {
     expect(() => repository.createChildSticky(AN, a.id, AT)).toThrow();
     repository.updateSticky(MAI, childA.id, { name: "x", color: 1 });
     expect(repository.findSticky(MAI, childA.id)).toEqual(childA);
+  });
+});
+
+describe.each([
+  ["SQLite", (): TaskBoardRepository => repository],
+  ["trong bộ nhớ", (): TaskBoardRepository => new InMemoryTaskBoardRepository()],
+])("159 kiểu bảng và toạ độ, repository %s", (_name, make) => {
+  let repo: TaskBoardRepository;
+  beforeEach(() => {
+    repo = make();
+  });
+  const create = (userId: number, key: number) => repo.createSticky(userId, { name: `S${key}`, color: 1, clientKey: KEY(key), createdAt: AT });
+
+  it("chưa ghi gì là lưới; đổi kiểu là của riêng từng người", () => {
+    expect(repo.getLayout(MAI)).toBe("grid");
+    repo.setLayout(MAI, "free");
+    expect([repo.getLayout(MAI), repo.getLayout(AN)]).toEqual(["free", "grid"]);
+    repo.setLayout(MAI, "grid");
+    repo.setLayout(MAI, "grid");
+    expect(repo.getLayout(MAI)).toBe("grid");
+  });
+
+  it("toạ độ đi cùng sticky qua xoá mềm và hoàn tác; không đổi position", () => {
+    const [a, b] = [create(MAI, 1), create(MAI, 2)];
+    expect(a.spot).toBeNull();
+    repo.setStickySpot(MAI, a.id, { x: 296, y: 0 });
+    expect(repo.readBoard(MAI).stickies.map((s) => [s.id, s.position, s.spot])).toEqual([[a.id, a.position, { x: 296, y: 0 }], [b.id, b.position, null]]);
+    repo.setStickyDeletedAt(MAI, a.id, AT);
+    repo.setStickySpot(MAI, a.id, { x: 5, y: 6 });
+    repo.setStickyDeletedAt(MAI, a.id, null);
+    repo.placeSticky(MAI, a.id, null);
+    expect(repo.findSticky(MAI, a.id)?.spot).toEqual({ x: 5, y: 6 });
+  });
+
+  it("không ghi được toạ độ vào sticky của người khác", () => {
+    const a = create(MAI, 1);
+    repo.setStickySpot(AN, a.id, { x: 1, y: 1 });
+    expect(repo.findSticky(MAI, a.id)?.spot).toBeNull();
   });
 });

@@ -9,6 +9,8 @@
 - Đã cho phép riêng (user 2026-12-23): khoá 51 e2e của **147**; lúc implement được sửa **lỗi kỹ thuật** của riêng `e2e/specs/147-todo-today-strip.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Đã cho phép riêng (user 2026-12-24): khoá 49 e2e của **157**; sửa **lỗi kỹ thuật** của riêng `e2e/specs/157-todo-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Đã cho phép riêng (user 2026-12-24): khoá 60 e2e của **158** và 8 chỗ sửa của 157; sửa **lỗi kỹ thuật** của riêng `e2e/specs/158-todo-close-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
+- Đã cho phép riêng (user 2026-12-24): khoá 53 e2e của **159**; sửa **lỗi kỹ thuật** của riêng `e2e/specs/159-todo-free-board.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
+- Đã cho phép riêng (user 2026-12-24): e2e **159** AC-9 "Hai tab", hạ số kết nối đẩy phải chờ từ 2 xuống 1 rồi khoá lại; duyệt câu "Chưa đổi được kiểu xếp. Hãy thử lại.".
 - Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
@@ -26,8 +28,9 @@
 | 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | ✅ (user merge 2026-12-23) | 487dee5 |
 | 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
-| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ (cần user: merge PR #48, dùng thật vài ngày) | |
-| 3f | 160 dây nối | /feature | chờ (bỏ nếu bản thử cho thấy rối) | |
+| 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | ✅ | aef4f28 |
+| 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | chờ (làm sau khi PR #49 merge, để không lẫn vào PR đó) | |
+| 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150 cờ Quan trọng, hạn | /feature | chờ | |
@@ -42,18 +45,24 @@ K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành 
 
 ## Hẹn kế
 Không hẹn, chờ user gọi.
+2026-12-24: gọi `next` nhưng chưa mục nào chạy được. 3e-1 chờ PR #49 merge; 148 chờ K1, kéo theo 149–152. Đã đề xuất đưa phần việc gõ tay của 150 lên trước K1, chờ user chọn.
 
 ## Cần user xác nhận cuối chiến dịch
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
-- 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; chờ user quyết `/bugfix` (cần re-lock 092; orchestrator khuyên làm).
+- 145: test 092 "Banner tới giờ" (Worklog) chập chờn có sẵn, đã tìm ra nguyên nhân (Workflow log 145); đỏ lại một lần ở verify của 156; ở 159 thêm AC-5 và AC-12 cũng đỏ ngẫu nhiên (AC-5: 1/8 lượt ở cả bản trước và sau 159, không do 159); user đồng ý sửa 2026-12-24, xem mục 3e-1.
 - 146b: orchestrator khoá 48 e2e mới và dòng 654 của 145 theo quyền user cấp 2026-12-23.
 - 146b, nút "Lên đầu" cho việc: user chốt **bỏ** ở GATE design 147 (2026-12-23), dải Hôm nay thay chỗ đó.
 - 157: hai luật "chưa tick được" và "tầng trên mở lại" chuyển từ 158 sang 157. Khoá 49 e2e; sửa rồi khoá lại hai chỗ: AC-3 thêm sticky đệm (lỗi kỹ thuật), AC-5 thứ tự việc đã xong (user đồng ý 2026-12-24).
 - 157: migration **0046**; `git fetch` rồi kiểm lại số ngay trước merge.
 - 158 làm ngay sau 157 (bảng phình khi sticky con đã xong còn nằm lại); đọc mục "158, đọc trước khi viết spec" trong spec 157.
-- 157 và 158 phát hành cùng một PR: **#48** (user nhờ tạo 2026-12-24, để dùng thật trước khi làm 159). Trước merge: kiểm số migration 0046, "Có gì mới" đã gom đợt `2026-12-24-todo-child-sticky` (phát hành, user chọn 2026-12-24). Dùng thật mà không chia tầng việc nào thì xem lại 159, 160.
+- 159: **PR #49** (user nhờ tạo 2026-12-24, **chưa merge, chờ user**), "Có gì mới" đợt `2026-12-24-todo-free-board` (orchestrator chọn phát hành).
+- 159: migration **0047** trùng số với nhánh PR #47 (0047–0049 của slack-catchup). User 2026-12-24: chưa build bản nào của nhánh đó, nên `app.db` thật chưa chạy 0047. PR merge trước giữ số, PR sau đánh số lại; `git fetch` rồi kiểm lại ngay trước merge.
+- 159: e2e khoá 53 test, khoá lại hai chỗ: AC-2 thêm bước đưa focus về ô tên (lỗi kỹ thuật), AC-9 số kết nối từ 2 xuống 1 (user đồng ý).
+- 159, từ dùng thử, chờ user chọn: giữ cách xếp cũ qua tải lại; dấu hiệu có sticky nằm dưới; chỗ trống cho form, sticky con (user đã chọn "được che"). Orchestrator khuyên để tới khi dùng thật.
+- PR **#48** (157, 158) đã merge 2026-12-24, migration 0046. 159 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
+- 159: user đã dùng thật và chốt làm (2026-12-24): "cần cho user tự sắp xếp". Orchestrator hiểu là tự đặt vị trí sticky; kéo việc giữa các sticky vẫn hoãn theo lộ trình.
 - 158: xem lại sticky đã ẩn phải bỏ tick việc gốc, từng tầng một; dùng thử thấy vướng nhất. Chờ user chọn: để tới K2 (orchestrator khuyên) hay thêm story "xem mà không bỏ tick".
 - 158, từ dùng thử, chờ user chọn có làm không: xoá việc gốc có việc con đã xong thì khay nói thêm; ⋯ tự đóng khi bấm ra ngoài (có từ 146).
 - 158: khoá 60 e2e và 8 chỗ sửa của 157 (user duyệt 2026-12-24); không sửa e2e nào sau khi khoá.
@@ -68,6 +77,7 @@ Không hẹn, chờ user gọi.
 - 155: khoá thêm 3 e2e mới, user duyệt 2026-12-23; không đổi test nào đã khoá.
 
 ## Việc user phải làm tay
+- 159: kéo bằng touchpad và màn cảm ứng (nếu có), lăn chuột lúc đang kéo, đi bằng Tab trên bảng đã xếp, kéo lúc Unikey/EVKey đang soạn chữ; xem trên Windows bằng font Segoe UI.
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).
 - 146a: thử Unikey/EVKey trong ô sửa tên việc và tên sticky (Enter, Escape giữa từ).
 - 146b: dán bằng Unikey/EVKey (chế độ gửi chữ qua clipboard không được bật câu hỏi dán); sticky hẹp với số lớn ở dải đáy bằng font Segoe UI.
