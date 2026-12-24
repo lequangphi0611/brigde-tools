@@ -266,4 +266,15 @@ describe.each([
     expect(placeTask.place(MAI, d, t.childB, null)).toEqual({ ok: false, error: "own_branch" });
     expect(order()).toHaveLength(5);
   });
+
+  // 158: web tự ẩn sticky con đã đóng, nên GET vẫn trả nó đủ việc và đủ số đã xong (tiến độ, nhãn Hôm nay, "Hiện lại").
+  it("158 AC-5: việc gốc đã xong thì GET vẫn trả sticky con đã đóng của mọi tầng, đủ tiến độ", () => {
+    const t = chain();
+    tickAll(t);
+    for (let i = 0; i < 25; i++) tick(taskId(t.s));
+    const byId = new Map(getBoard.get(MAI).stickies.map((x) => [x.id, x]));
+    expect(byId.get(t.childA)).toMatchObject({ parent: { kind: "task", id: t.a }, doneCount: 1, tasks: [{ id: t.b }] });
+    expect(byId.get(t.childB)).toMatchObject({ parent: { kind: "task", id: t.b }, doneCount: 1, tasks: [{ id: t.c }] });
+    expect(tasksOf().map((x) => x.id)).toContain(t.a);
+  });
 });
