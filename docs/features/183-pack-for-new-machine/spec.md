@@ -1,6 +1,6 @@
 # 183 — Đóng gói app trên Windows để chuyển máy
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform
 - Context: CLI vận hành (`apps/app/src/cli/service/`), ngoài process app
 - Cần UI: không
@@ -195,3 +195,9 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 1c Hoàn thiện | 2026-12-24 | Spec đầy đủ sau 180: các bước, dòng kết quả, hai lớp lọc phần để rõ. Thêm AC-2b (kiểm trước thứ máy mới sẽ từ chối), AC-4b (đóng gói lại khi tác vụ đang tắt), Ctrl+C, `setup-mac.sh` luôn LF |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ chiến dịch |
 | 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không đổi màn hình nào |
+| 4 Implement | 2026-12-24 | Bước 1 đến 5: `git log --grep "(183"`. Không dependency mới, không migration, không file test Windows nào bị sửa |
+| 5 Verify | 2026-12-24 | Tại chỗ: typecheck, cả bộ unit, e2e lock check xanh. E2e chạy ở CI của PR #50. Chạy thử trên Linux qua terminal giả lập với scrypt và `tar` thật: hai danh sách, mật khẩu không hiện, Ctrl+C lúc dừng app thì app chạy lại |
+| 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
+| 6 Review | 2026-12-24 | reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và dữ liệu đang chạy): không thấy đường lộ bí mật; 1 must-fix (Ctrl+C lúc nén bị bỏ qua vì `tar.exe` không nhận), 1 should-fix (khoá chủ có thể rớt khỏi gói mà vẫn báo OK), 5 nit. Đã sửa hết, có test. advisor (audit cả chiến dịch): không có mục `chặn`; sửa trong lượt này: quay về Windows phải gỡ app trên Mac chứ không chỉ `stop`, dọn dữ liệu còn trên máy cũ, bước thử trên Mac trước khi dọn |
+| 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
+| GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên máy thật: P1, P1b, P2, P7 |
