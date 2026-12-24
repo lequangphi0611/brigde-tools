@@ -101,7 +101,7 @@ Spec dùng fixture `harness` trong `e2e/support/harness.ts`, không gọi `/__te
 ```
 pnpm verify        # typecheck → unit → e2e lock check → e2e  (cổng bắt buộc trước PR)
 pnpm test          # unit
-pnpm e2e           # e2e (tự build web + chạy app fake ở :4317)
+pnpm e2e           # e2e (tự build web + chạy app fake ở :4317); Linux: trình duyệt dùng phông ghim ở e2e/support/fonts.conf
 ```
 
 ## CI
