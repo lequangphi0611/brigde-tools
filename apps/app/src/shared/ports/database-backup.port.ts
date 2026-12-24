@@ -19,3 +19,9 @@ export interface DatabaseBackup {
   snapshot(dbFile: string, backupFile: string): { readonly schemaVersion: number };
   restore(backupFile: string, dbFile: string): void;
 }
+
+/** Port (183): làm `app.db` tự đủ để đọc thẳng như một file. Chỉ gọi khi app đã dừng và đang giữ `instance.lock`. */
+export interface DatabaseConsolidation {
+  /** `quick_check`, gộp WAL vào `dbFile` rồi đóng. DB hỏng thì ném trước khi đổi gì. Ném `DatabaseBackupError` (`missing`, `corrupt`, `busy`, `open_failed`, `write_failed`). */
+  consolidate(dbFile: string): void;
+}

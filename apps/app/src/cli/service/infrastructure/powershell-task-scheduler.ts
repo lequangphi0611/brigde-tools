@@ -76,4 +76,8 @@ Register-ScheduledTask -TaskName ${psQuote(d.name)} -Action $a -Trigger $t -Prin
   async unregister(name: string): Promise<void> {
     await this.exec(`Unregister-ScheduledTask -TaskName ${psQuote(name)} -Confirm:$false -ErrorAction SilentlyContinue`);
   }
+
+  async disable(name: string): Promise<void> {
+    await this.exec(`Disable-ScheduledTask -TaskName ${psQuote(name)} | Out-Null`);
+  }
 }

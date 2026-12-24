@@ -37,4 +37,6 @@ export interface TaskScheduler {
   run(name: string): Promise<void>;
   end(name: string): Promise<void>;
   unregister(name: string): Promise<void>;
+  /** (183) Tắt mà không gỡ: không tự chạy lúc đăng nhập, bật lại là dùng được. Chỉ Windows cài đặt. */
+  disable?(name: string): Promise<void>;
 }

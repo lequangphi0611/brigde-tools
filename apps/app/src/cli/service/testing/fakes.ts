@@ -6,7 +6,7 @@ import type { LaunchAgentDefinition } from "../domain/launch-agent.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";
 import type { CopyFilter, FileStat, InstallFiles } from "../install-files.port.ts";
 import type { PackageEnv, PackageManager, PackageResult } from "../package-manager.port.ts";
-import { DatabaseBackupError, type DatabaseBackup } from "../../../shared/ports/database-backup.port.ts";
+import { DatabaseBackupError, type DatabaseBackup, type DatabaseConsolidation } from "../../../shared/ports/database-backup.port.ts";
 import type { Confirm } from "../confirm.port.ts";
 import type { DirLock, DirLockHandle } from "../dir-lock.port.ts";
 import type { UserFolders } from "../user-folders.port.ts";
@@ -63,6 +63,14 @@ export class FakeTaskScheduler implements TaskScheduler {
     this.state = "missing";
     this.registered = null;
     this.registeredAgent = null;
+  }
+  disableError: string | null = null;
+  /** (183) false = lệnh tắt không báo lỗi mà tác vụ vẫn còn bật. */
+  disableWorks = true;
+  async disable(name: string): Promise<void> {
+    this.log.push(`task.disable:${name}`);
+    if (this.disableError) throw new TaskSchedulerError(this.disableError);
+    if (this.disableWorks) this.state = "disabled";
   }
 }
 
@@ -283,7 +291,7 @@ export class FakeConfirm implements Confirm {
   }
 }
 
-export class FakeDatabaseBackup implements DatabaseBackup {
+export class FakeDatabaseBackup implements DatabaseBackup, DatabaseConsolidation {
   /** Đường dẫn DB -> user_version; thiếu = không có file. */
   readonly versions = new Map<string, number>();
   snapshotError: string | null = null;
@@ -319,6 +327,11 @@ export class FakeDatabaseBackup implements DatabaseBackup {
     if (v === undefined) throw new DatabaseBackupError("missing");
     this.restores.push({ backup: backupFile, db: dbFile });
     this.versions.set(dbFile, v);
+  }
+  consolidateError: string | null = null;
+  consolidate(dbFile: string): void {
+    this.log.push(`db.consolidate:${dbFile}`);
+    if (this.consolidateError) throw new DatabaseBackupError(this.consolidateError);
   }
 }
 

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { DatabaseBackupError, type DatabaseBackup } from "../../ports/database-backup.port.ts";
+import { DatabaseBackupError, type DatabaseBackup, type DatabaseConsolidation } from "../../ports/database-backup.port.ts";
 import { isCorruptionCode } from "./open-database.ts";
 import { sqliteErrorInfo } from "./storage-error.ts";
 
@@ -44,7 +44,7 @@ function quickCheckOk(db: DatabaseSync): boolean {
  * `-wal`/`-shm` rồi thay file (để lại `-wal` cũ cạnh file khôi phục làm SQLite áp WAL lạ lên DB). `restore` chỉ gọi khi app đã
  * dừng; `snapshot` còn được bản sao định kỳ gọi khi app đang mở DB (156, ADR-0062).
  */
-export class SqliteDatabaseBackup implements DatabaseBackup {
+export class SqliteDatabaseBackup implements DatabaseBackup, DatabaseConsolidation {
   schemaVersion(dbFile: string): number | null {
     if (!fs.existsSync(dbFile)) return null;
     let db: DatabaseSync | undefined;
@@ -92,6 +92,30 @@ export class SqliteDatabaseBackup implements DatabaseBackup {
     } finally {
       copy?.close();
     }
+  }
+
+  consolidate(dbFile: string): void {
+    // `DatabaseSync` tạo file mới khi không có.
+    if (!fs.existsSync(dbFile)) throw new DatabaseBackupError("missing");
+    let db: DatabaseSync | undefined;
+    try {
+      try {
+        db = new DatabaseSync(dbFile);
+        db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+        if (!quickCheckOk(db)) throw new DatabaseBackupError("corrupt");
+      } catch (e) {
+        throw classified(e, "open_failed");
+      }
+      try {
+        const row = db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get() as { busy: number };
+        if (row.busy !== 0) throw new DatabaseBackupError("busy");
+      } catch (e) {
+        throw classified(e, "write_failed");
+      }
+    } finally {
+      db?.close();
+    }
+    if ((fs.statSync(`${dbFile}-wal`, { throwIfNoEntry: false })?.size ?? 0) > 0) throw new DatabaseBackupError("busy");
   }
 
   restore(backupFile: string, dbFile: string): void {

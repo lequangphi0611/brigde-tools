@@ -4,8 +4,11 @@ import path from "node:path";
 import { CHECK_PART, DATA_DIR, isPartName, MANIFEST_FILE, partAad, SALT_BYTES, serializeManifest, type MoveManifest, type MovePart } from "../../domain/move-package.ts";
 import { deriveMoveKey, sealBytes, sealFile, type DeriveKey } from "./sealed-file.ts";
 
-/** Một phần cần niêm phong: từ file gốc (theo luồng, không có bản rõ tạm) hoặc từ chuỗi trong bộ nhớ. */
-export type MovePartSource = { readonly name: string; readonly file: string } | { readonly name: string; readonly text: string };
+/**
+ * Một phần cần niêm phong: từ file gốc (theo luồng, không có bản rõ tạm) hoặc từ chuỗi trong bộ nhớ.
+ * `optional` (183, cho log): file nhỏ, đọc cả vào bộ nhớ trước khi ghi gì; không đọc được thì bỏ phần đó, bản kê không có tên nó.
+ */
+export type MovePartSource = { readonly name: string; readonly file: string; readonly optional?: boolean } | { readonly name: string; readonly text: string };
 
 export interface WriteMovePackageOptions {
   /** Thư mục gói, phải có sẵn và chưa có bản kê; mã nguồn và `setup-mac.sh` do người gọi chép vào. */
@@ -19,6 +22,14 @@ export interface WriteMovePackageOptions {
 
 export function sealedPartFile(packageDir: string, part: string): string {
   return path.join(packageDir, DATA_DIR, `${part}.sealed`);
+}
+
+function readOrNull(file: string): Buffer | null {
+  try {
+    return fs.readFileSync(file);
+  } catch {
+    return null;
+  }
 }
 
 /** Ghi `data/` rồi `manifest.json` của gói chuyển máy (180; lệnh `pack` của 183 dùng). Chỉ ghi phần đã niêm phong. */
@@ -35,9 +46,10 @@ export async function writeMovePackage(options: WriteMovePackageOptions): Promis
     for (const part of parts) {
       const to = sealedPartFile(packageDir, part.name);
       const aad = partAad(packageId, part.name);
-      if ("file" in part) sealed.push({ name: part.name, size: await sealFile(part.file, to, key, aad) });
+      if ("file" in part && !part.optional) sealed.push({ name: part.name, size: await sealFile(part.file, to, key, aad) });
       else {
-        const plain = Buffer.from(part.text, "utf8");
+        const plain = "text" in part ? Buffer.from(part.text, "utf8") : readOrNull(part.file);
+        if (plain === null) continue;
         fs.writeFileSync(to, sealBytes(plain, key, aad), { flag: "wx", mode: 0o600 });
         sealed.push({ name: part.name, size: plain.length });
       }
