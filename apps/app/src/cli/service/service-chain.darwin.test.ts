@@ -67,6 +67,12 @@ function alive(pid: number): boolean {
   }
 }
 
+/** SIGKILL đã gửi nhưng nhân có thể thu process chậm vài ms: chờ tối đa 5 giây rồi trả các pid còn sống. */
+async function survivors(pids: readonly number[]): Promise<number[]> {
+  for (let i = 0; i < 100 && pids.some(alive); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  return pids.filter(alive);
+}
+
 describe.skipIf(process.platform === "win32")("Chuỗi lệnh macOS trên thư mục tạm (179, AC-1, AC-3, AC-5)", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
@@ -143,7 +149,7 @@ describe.skipIf(process.platform === "win32")("Chuỗi lệnh macOS trên thư m
     // Dừng: launcher, app và process con của app đều chết; LaunchAgent vẫn nạp.
     const launcherPid = jobPid()!;
     expect(await stop.execute(root)).toEqual({ lines: ["[service] OK stop"], exitCode: 0 });
-    expect([launcherPid, first.pid, first.child].filter(alive)).toEqual([]);
+    expect(await survivors([launcherPid, first.pid, first.child])).toEqual([]);
     expect(await status()).toContain("task=ready app=down");
     expect(await stop.execute(root)).toEqual({ lines: ["[service] OK stop already_stopped"], exitCode: 0 });
 
@@ -158,7 +164,7 @@ describe.skipIf(process.platform === "win32")("Chuỗi lệnh macOS trên thư m
     expect(fs.existsSync(path.join(home, "Library", "LaunchAgents", "local.bridge-tools.plist"))).toBe(false);
     expect(fs.existsSync(path.join(root, "service.json"))).toBe(true);
     expect(fs.existsSync(path.join(dataDir, "config.json"))).toBe(true);
-    expect(started().flatMap((s) => [s.pid, s.child]).filter(alive)).toEqual([]);
+    expect(await survivors(started().flatMap((s) => [s.pid, s.child]))).toEqual([]);
     expect(await status()).toContain("task=missing app=down");
     expect(fs.readFileSync(path.join(root, "logs", "launchd.log"), "utf8")).toBe("");
   });
