@@ -57,7 +57,7 @@ Là người có việc lớn gồm nhiều bước, tôi muốn mở một vi�
 
 ## Acceptance criteria
 
-Chữ trong ngoặc kép là đề xuất, designer chốt rồi AC cập nhật theo. Dữ liệu gieo qua API thật của app fake.
+Chữ trong ngoặc kép là chữ chốt (design duyệt 2026-12-24). Dữ liệu gieo qua API thật của app fake.
 
 ```gherkin
 Scenario: AC-1 Mở một việc thành sticky con
@@ -92,20 +92,21 @@ Scenario: AC-4 Tiến độ
   When xoá một việc con chưa xong, rồi ghi thêm hai việc
   Then nút ghi "3/4" rồi "3/6"
   And dòng "Đang lưu", "Chưa lưu" chưa tính vào tiến độ; lưu xong mới tính
-  And sticky con chưa có việc nào thì nút ghi "Trống"
+  And sticky con chưa có việc nào thì nút ghi "Trống", trình đọc màn hình đọc "Tới sticky con {tên}, chưa có việc nào"
 
 Scenario: AC-5 Còn việc con thì chưa tick được
   Given sticky con của P có 3 việc chưa xong
   When tick P ở sticky, hoặc ở dải Hôm nay
   Then P vẫn chưa xong, không request nào được gửi, khay ghi "Còn 3 việc chưa xong trong “P”."
-  And ô tick của P là aria-disabled nhưng vẫn nhận focus
+  And câu đó là thông báo thường (role="status", todo-arrange-status), không phải lỗi
+  And ô tick của P là aria-disabled, có gạch ngang và title cùng câu đó, vẫn nhận focus; giống nhau ở sticky và ở dải
   When cả 3 việc con đã xong
   Then tick P được; P đã xong, sticky con vẫn ở trên bảng
   And sticky con trống cũng tick được P
   And số ở khay và số ở nút tiến độ lấy từ cùng trạng thái server đã xác nhận: việc con vừa tick mà chưa lưu xong vẫn tính là chưa xong, nên P mở khoá ngay sau khi lần lưu đó xong
   And dòng "Đang lưu", "Chưa lưu" không khoá P; dòng đó lưu xong sau khi P đã xong thì P mở lại theo AC-6
   When bảng đang cũ nên P trông như tick được, nhưng tab khác vừa ghi thêm việc con
-  Then P về chưa xong, khay ghi "Còn việc chưa xong trong “P”.", bảng tải lại
+  Then P về chưa xong, khay ghi "Còn việc chưa xong trong “P”." (role="alert", todo-board-error), bảng tải lại
 
 Scenario: AC-6 Có việc mở lại thì các việc gốc phía trên mở lại
   Given ba tầng: A có sticky con chứa B, B có sticky con chứa C; A, B, C đều đã xong
@@ -131,7 +132,7 @@ Scenario: AC-8 Tên và màu theo gốc
   Then tên sticky con của P, dòng "Từ: …" của các sticky con ngay dưới nó và nhãn trong dải Hôm nay đổi theo
   When đổi màu S
   Then mọi sticky con dưới S đổi màu theo
-  And ⋯ của sticky con chỉ có "Xoá sticky", "Lên trước", "Xuống sau"; không có "Đổi tên, màu"
+  And ⋯ của sticky con chỉ có "Lên trước", "Xuống sau", "Xoá sticky" theo thứ tự đó; không có "Đổi tên, màu"
   And tên việc gốc 200 ký tự, hoặc trùng tên một sticky khác, vẫn mở được
   And đặt tên sticky chủ đề trùng tên một sticky con vẫn được
 
@@ -148,6 +149,7 @@ Scenario: AC-10 Xoá việc gốc hoặc sticky cha khi có cả nhánh
   Given sticky S chứa P và Q chưa xong; nhánh của P có 4 việc chưa xong ở hai tầng
   When xoá P
   Then P và cả nhánh khỏi bảng cùng lúc, khay ghi "Đã xoá “P” cùng 4 việc chưa xong trong sticky con."
+  And nhánh không còn việc chưa xong thì chỉ ghi "Đã xoá “P”."
   When "Hoàn tác" một lần
   Then P và cả nhánh trở lại như cũ
   When xoá S
@@ -228,6 +230,8 @@ Scenario: AC-18 Màn hẹp và tên dài
   When khung nhìn rộng 1280, 720 và 375
   Then trang không cuộn ngang; tên, "Từ: …", tiến độ và nút không tràn khỏi sticky
   And tên có link hoặc chữ Nhật hiện nguyên văn ở tên sticky con
+  And tên sticky con cắt sau 2 dòng, "Từ: …" cắt 1 dòng, nhãn chủ đề ở dải Hôm nay cắt sau 2 dòng; cả ba có title là chữ đầy đủ
+  And mỗi tên trong "Chuyển sang…" dài hơn 40 ký tự thì cắt ở 40 ký tự kèm "…"
 ```
 
 | AC | Khoá bằng | File |
@@ -289,12 +293,32 @@ Quyết định và phương án loại: ADR-0063. Dưới đây là phần ADR 
 - **159, 160:** `parent` trong GET đủ để vẽ dây. Đang ở lưới thì dùng thứ tự của AC-14.
 - **151:** không gợi ý cả việc gốc lẫn việc con. **152:** `done_at` của việc gốc có thể bị xoá do mở lại lan lên.
 
-## UI (nếu có)
-Chờ design. Ràng buộc: tối giản, không token mới, không thêm chiều cao cho dòng việc không có sticky con.
+## UI
+Canvas đã duyệt (2026-12-24, riêng tư): https://claude.ai/artifact/5D9ndVACKzoCxFMPorgPak. Khung: `Main`, `MainToi`, `MoMenu`, `VuaMo`, `KhoaTick`, `KhayXoa`, `LoiMo`, `ChuyenSang`, `TienDo`, `TienDoToi`, `MenuCon`, `TenDai`, `TenDaiMo`, `Hep375`, `Hep375Toi`, `Hep375Mo`, `Hep375Khoa`, `Hep375Dai`. Lớp `td-*` trong canvas là đề xuất cho CSS module, `x-*` chỉ để vẽ. Không token mới.
 
-- Cần vẽ: dòng "Từ: …" ở sticky con; nút tiến độ ở việc gốc (đứng cạnh dấu số Hôm nay và ⋯), cả ca "Trống"; ô tick bị khoá ở sticky và ở dải; nút "Mở sticky con" cùng hàng "Đưa vào Hôm nay"; tên sticky con dài 200 ký tự (đề xuất cắt sau 2 dòng, có `title`); ba tầng trên cùng một bảng, sáng và tối, 1280 và 375.
-- `data-testid` đề xuất: `todo-task-open-child`, `todo-task-progress`, `todo-sticky-parent`; `data-parent-task` trên sticky con. Sticky con vẫn là `todo-sticky`.
-- Tránh nhãn "Đóng" (đang dùng cho nút tắt thông báo).
+- **Sticky con:** dải tên hai hàng: "↰ Từ: …" (`--ink-muted`), số việc, ⋯; rồi tên, rộng hết sticky. Dải không tô đậm, chỉ có đường kẻ `--sticky-strong` ở đáy. "Chưa lưu" nằm ngang cạnh số việc.
+- **Dòng việc gốc:** số Hôm nay, nút tiến độ "↳ 2/5", ⋯. Nút cao 24px, nền `--bg`, bo `--radius-sm`, không viền; dòng một hàng chữ vẫn cao 32px. Icon mũi tên `aria-hidden`.
+- **Ô tick bị khoá:** nền trong, gạch ngang `--sticky-control`.
+- **"Mở sticky con":** cùng hàng, ngay sau "Đưa vào Hôm nay". Đang mở: `aria-disabled`, kiểu báo bận sẵn có. Lỗi mở: hàng nút ⋯ vẫn mở để bấm lại.
+- **Trạng thái:** loading và lỗi đọc bảng như 145. Sticky con trống: "Chưa có việc nào." như sticky thường.
+
+| Chỗ | Chữ |
+|---|---|
+| Nút trong ⋯ | "Mở sticky con" |
+| Dải tên sticky con | "Từ: {tên sticky chứa việc gốc}" |
+| Tiến độ | "{xong}/{tổng}", "Trống" |
+| `aria-label` tiến độ | "Tới sticky con {tên}, đã xong {x} trên {n} việc"; "Tới sticky con {tên}, chưa có việc nào" |
+| Tick bị khoá (khay, `title`) | "Còn {n} việc chưa xong trong “{tên}”." |
+| Server từ chối tick | "Còn việc chưa xong trong “{tên}”." |
+| Xoá việc gốc | "Đã xoá “{tên}” cùng {n} việc chưa xong trong sticky con."; n = 0: "Đã xoá “{tên}”." |
+| Xoá sticky con | "Đã xoá sticky “{tên}” cùng {n} việc chưa xong." (câu sẵn có) |
+| Lỗi mở | "Chưa mở được sticky con cho “{tên}”. Hãy thử lại." |
+| Mở việc đã xong | "Việc này đã xong. Bỏ tick rồi mở sticky con." |
+| Hoàn tác, việc gốc đã xoá | "Việc gốc của sticky này đã bị xoá nên chưa lấy lại được." |
+| Hoàn tác, đã có sticky con khác | "“{tên}” đang có sticky con khác nên chưa lấy lại được sticky này." |
+| "Chuyển sang…" | "{tên} (từ {sticky chứa việc gốc})" |
+
+`data-testid` mới: `todo-task-open-child`, `todo-task-progress`, `todo-sticky-parent` (nút "Từ: …"). `data-parent-task` (id việc gốc) trên `todo-sticky` của sticky con. Dùng lại: `todo-task-toggle`, `todo-today-toggle` (thêm `aria-disabled`, `title`), `todo-arrange-status`, `todo-board-error`, `todo-undo`.
 
 ## Ngoài phạm vi
 - Đóng, ẩn, gập sticky con hoặc cả nhánh (158, sau K2); vị trí tự do (159); dây nối (160).
@@ -303,10 +327,11 @@ Chờ design. Ràng buộc: tối giản, không token mới, không thêm chi�
 - Tiến độ trong dải Hôm nay; tiến độ cộng dồn nhiều tầng.
 
 ## Câu hỏi mở
-Làm tiếp theo đề xuất; user xem ở bước duyệt design.
+Không còn.
 
-- [ ] **1. Tick xong việc gốc thì sticky con còn nằm đó tới 158?** **Đề xuất:** còn. *Hệ quả:* bảng có sticky toàn việc đã xong cho tới 158, muốn gọn thì xoá sticky con. *Phương án khác:* phát hành 157 và 158 cùng lúc → không có giai đoạn này, nhưng dùng thật muộn hơn.
-- [ ] **2. Xoá việc gốc có cả nhánh mà không hỏi trước?** **Đề xuất:** không hỏi, khay ghi số việc đi cùng và "Hoàn tác" trả lại hết (như xoá sticky ở 146). *Hệ quả:* tải lại trang thì không còn nút lấy lại. *Phương án khác:* hỏi khi nhánh còn việc chưa xong → chắc hơn, thêm một bước.
+**User quyết** (2026-12-24, ở bước duyệt design):
+- Tick xong việc gốc thì sticky con còn nằm trên bảng tới 158. Bảng phình tạm thời, nên 158 làm ngay sau 157.
+- Xoá việc gốc có cả nhánh thì không hỏi trước; khay ghi số việc và "Hoàn tác" trả lại hết. Tải lại trang thì mất nút lấy lại.
 
 **Đã quyết** (orchestrator duyệt theo quyền uỷ, 2026-12-24):
 
@@ -360,3 +385,4 @@ Mỗi bước một commit, theo TDD.
 | 1b Tư vấn | 2026-12-24 | advisor (solution): khuyên giữ khung, đổi 4, cắt 3; quyết theo hết |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ. 5 câu hỏi mở chốt theo đề xuất; 2 câu còn lại trình user ở bước duyệt design |
 | 2 Design | 2026-12-24 | Canvas (riêng tư): https://claude.ai/artifact/5D9ndVACKzoCxFMPorgPak, 18 khung, không token mới. **Chờ user (GATE 2):** duyệt canvas; câu hỏi mở 1 và 2; 7 chỗ làm rõ, orchestrator khuyên nhận hết: (1) câu khoá tick là thông báo thường ở `todo-arrange-status`, `role="status"`; câu server từ chối ở `todo-board-error`. (2) Ô bị khoá có gạch ngang và `title`. (3) Nhãn chủ đề ở dải Hôm nay cắt sau 2 dòng, có `title`. (4) Tên trong "Chuyển sang…" cắt ở 40 ký tự. (5) ⋯ của sticky con: "Lên trước", "Xuống sau", rồi "Xoá sticky" ở mép phải. (6) "Chưa lưu" ở sticky con nằm ngang cạnh số việc. (7) Tiến độ trống đọc là "Tới sticky con {tên}, chưa có việc nào"; xoá việc gốc mà nhánh không còn việc chưa xong thì "Đã xoá “{tên}”." |
+| GATE 2 | 2026-12-24 | User duyệt canvas, hai câu hỏi mở theo đề xuất và cả 7 chỗ làm rõ. AC-4, 5, 8, 10, 18 và mục UI đã cập nhật |
