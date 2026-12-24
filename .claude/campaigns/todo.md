@@ -23,7 +23,7 @@
 | 2c | 156 sao lưu `app.db` định kỳ | /feature | ✅ | a83cf09 |
 | 3 | 147 dải Hôm nay | /feature | ✅ | 272f341 |
 | 3b | Sửa danh sách "Hôm qua còn…" của 147, rồi merge PR #46 | – | ✅ (user merge 2026-12-23) | 487dee5 |
-| 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | @@ |
+| 3c | 157 mở việc thành sticky con (ADR-0063 trước spec) | /feature | ✅ | be0158d |
 | 3d | 158 đóng sticky con, mở lại | /feature | chờ | |
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | chờ | |
 | 3f | 160 dây nối | /feature | chờ (bỏ nếu bản thử cho thấy rối) | |
