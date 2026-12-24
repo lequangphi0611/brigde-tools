@@ -50,7 +50,7 @@ Lệnh cài ghi vào `<thư mục cài>/service.json`: đường dẫn node, PAT
 
 Dùng khi có gói `bridge-tools-move-<giờ>.tar.gz` tạo ở máy cũ. Gói mang theo app, dữ liệu, khoá, cấu hình và log cũ, nên **không cần** làm mục Cài và bước 3, 4 của mục Chuẩn bị.
 
-**Lệnh tạo gói (`pack` trên Windows) chưa có**, đang làm ở story 183.
+Tạo gói ở máy Windows: mục "Chuyển sang máy khác" của `docs/operations/README.md`.
 
 1. Làm bước 1 và 2 của mục Chuẩn bị (công cụ, `gh` đăng nhập). Mạng công ty cần proxy hay CA riêng thì `export` các biến đó trong Terminal trước.
 2. Chép file gói vào `~/Downloads` bằng USB hoặc thư mục mạng. Đừng tải bằng Safari: Safari có thể tự giải nén.

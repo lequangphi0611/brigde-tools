@@ -109,6 +109,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
+| `[pack]`, `[restore]` | CLI `pack` (Windows, 183), `restore` (macOS, 180) | Đóng gói và khôi phục khi chuyển máy; chỉ in ra cửa sổ lệnh. Không bao giờ có mật khẩu gói, giá trị biến, tên máy chủ | Kiểm chuyển máy (180, 183) |
 | `[backup]` | Bản sao định kỳ (156, `shared/infrastructure/backup/`) | `OK file=<tên file> mb=<n> ms=<n> kept=<n>`, `FAIL reason=<mã>`, `WARN prune_failed`. Không đường dẫn, không message của SQLite, không dữ liệu; lượt chưa đến hạn không in gì. Bảng tra mã ở mục "Sao lưu định kỳ (156)" | Kiểm sao lưu định kỳ (156) |
 | `ai-check` | Lệnh `pnpm -s ai-check` và mục `ai-check` của `pnpm diagnose` (072, ngoài process app, chỉ stdout) | `OK\|WARN\|SKIP\|FAIL provider=<id> api=<mã> … ms=<n> hash=<8 hex> tlsEnv=<tên biến\|none> proxyEnv=<…> systemCa=<yes\|no> data=<nguồn>`; `FAIL storage:<mã>`; `hint <tên biến>` khi `unreachable`; `FAIL bad_args`, `FAIL data_dir_invalid data=<nguồn>` (exit 2), `FAIL internal` (exit 1); phía `diagnose`: `FAIL spawn:<timeout\|mã>`, `FAIL no_output exit=<n>`. Không key, URL, host, model, đường dẫn. Mở `app.db` chỉ đọc khi service không chạy vẫn có thể để lại `app.db-wal`/`app.db-shm` cạnh `app.db` (SQLite không xoá được khi chỉ đọc); `app.db` không đổi, hai file này vô hại. | Kiểm provider dưới Task Scheduler (072) |
 | `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
@@ -546,6 +547,67 @@ Cột `deleted_at` hoặc `sticky_deleted_at` có giá trị nghĩa là việc �
 ### C. Sau rollback mà dữ liệu gõ thêm nhiều
 
 Chép ngay file `[rollback] backup=` ra chỗ khác (nó bị dọn sau ba lần deploy). Khi có bản app đã sửa với schema bằng hoặc mới hơn thì deploy, rồi làm mục A với file đó. Mọi thứ ghi trong thời gian chạy bản cũ sẽ mất; chọn B nếu phần đó đáng giữ hơn.
+
+## Chuyển sang máy khác (183, ADR-0074)
+
+Một lệnh ở máy Windows gom app, dữ liệu, bí mật và log thành một file đã mã hoá; một lệnh ở máy Mac mở ra, cài và chạy. **Đóng gói xong thì app trên máy Windows dừng hẳn**; dữ liệu ở đó còn nguyên nên quay về được.
+
+1. **Trên Mac, trước hết:** cài công cụ và đăng nhập `gh` theo mục "Chuẩn bị" của `docs/operations/macos.md`. Làm trước thì app ngừng phục vụ ít thời gian nhất.
+2. **Trên Windows:** deploy bản mới nhất như mọi lần, rồi chạy trong PowerShell:
+
+   ```powershell
+   C:\tools\bridge-tools\bridge-tools.cmd pack
+   ```
+
+3. Đọc hai danh sách lệnh in ra, trả lời `y`, rồi đặt mật khẩu cho gói (ít nhất 12 ký tự, gõ hai lần, chữ không hiện). Mất mật khẩu thì không mở được gói, chỉ còn cách đóng gói lại.
+4. Lệnh in `[pack] OK`, chỗ để file (`bridge-tools-move-<giờ>.tar.gz` trong Downloads) và **một dòng lệnh cho máy Mac**.
+5. Chép file sang `~/Downloads` của Mac bằng USB hoặc thư mục mạng. **Dòng lệnh và mật khẩu mang bằng đường khác** (vd tin nhắn cho chính mình): dòng lệnh có mã kiểm của file, để chung một chỗ thì ai sửa được file cũng sửa được mã.
+6. Trên Mac: làm tiếp mục "Chuyển từ máy khác sang" của `docs/operations/macos.md`.
+7. **Dọn**, khi Mac đã chạy ổn vài ngày: xoá file gói ở cả hai máy và trên USB, rồi `bridge-tools.cmd uninstall` ở máy Windows. Ai có gói và mật khẩu thì đọc được mọi key và token.
+
+| Có trong gói | Dạng |
+|---|---|
+| Mã nguồn của bản đang chạy | để rõ |
+| `app.db`: tài khoản, bản dịch, Todo, key và token đã lưu; và file khoá mở chúng | mã hoá |
+| `config.json`, cổng, máy chủ GitHub | mã hoá |
+| Cấu hình Claude CLI đang dùng, và file mà `--settings` trỏ tới | mã hoá |
+| Log của app và của bản cài | mã hoá |
+
+| Không có trong gói | Việc phải làm |
+|---|---|
+| Đăng nhập `gh`, đăng nhập Claude CLI | Đăng nhập trên máy mới |
+| Biến CA/proxy (`NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`…) và file CA | Đặt trên máy mới trước khi chạy lệnh; lệnh `pack` nêu tên các biến đang đặt |
+| `backups`, các bản cài cũ | Còn trên máy cũ; muốn giữ thì chép riêng |
+
+**Quay về Windows:** tắt app trên Mac trước (`~/bridge-tools/bridge-tools stop`), rồi trên Windows:
+
+```powershell
+Enable-ScheduledTask -TaskName 'Bridge Tools'
+C:\tools\bridge-tools\bridge-tools.cmd start
+```
+
+App chạy với dữ liệu lúc đóng gói. **Thứ đã ghi trên Mac không theo về**, và đừng để hai máy cùng chạy: cả hai sẽ cùng quét, cùng dịch, và dữ liệu tách làm hai.
+
+**Đóng gói lại** (quên mật khẩu, mất file): chạy lại `pack`, không phải bật lại tác vụ.
+
+Bấm Ctrl+C lúc đang đóng gói thì lệnh dừng ở bước gần nhất và chạy lại app. Đóng hẳn cửa sổ hay mất điện thì app có thể đang nằm im: chạy `bridge-tools.cmd start`. Phần dở còn trên đĩa chỉ là mã nguồn và dữ liệu đã mã hoá, lần `pack` sau xoá nó.
+
+| Dòng `[pack]` | Nghĩa | Cách xử lý |
+|---|---|---|
+| `FAIL run_from_install` | Chạy từ thư mục nguồn | Chạy `bridge-tools.cmd pack` trong thư mục cài |
+| `FAIL release_incomplete` | Bản đang chạy thiếu file mà máy mới cần | Deploy bản mới nhất rồi chạy lại |
+| `FAIL config_missing`, `FAIL config_invalid field=<trường>` | Máy mới sẽ không nhận cấu hình này. `field=ghHost`: không có máy chủ GitHub ở cả `config.json` lẫn `service.json` | Sửa `config.json` rồi chạy lại |
+| `FAIL db_missing`, `FAIL db_corrupt` | Không có `app.db`, hoặc file hỏng | Mục "Khôi phục từ bản sao" |
+| `FAIL db_newer_than_release` | Dữ liệu do bản mới hơn ghi | Deploy bản mới nhất rồi chạy lại |
+| `FAIL deploy_in_progress`, `running_outside_task`, `port_in_use`, `not_installed`, `current_invalid` | Như `deploy` | Mục "Xử lý sự cố: `deploy` và `rollback`" |
+| `FAIL no_terminal` | Không gõ được mật khẩu ở cửa sổ này | Chạy trong PowerShell hoặc Windows Terminal |
+| `FAIL step=<bước> reason=<mã> restart=ok` | Hỏng giữa chừng; app đã chạy lại, không có file gói nào | `ENOSPC`, `tar_exit_1`: dọn ổ đĩa (cần trống khoảng ba lần cỡ `app.db`). `corrupt`: DB hỏng. `data_dir_busy`: tắt `pnpm start` đang chạy ở cửa sổ khác. Rồi chạy lại |
+| `… restart=failed` | App chưa chạy lại được | Xem file ở dòng `log=`, chạy `bridge-tools.cmd start` |
+| `WARN log_skipped name=<file>` | Một file log không đọc được | Gói vẫn dùng được, chỉ thiếu file log đó |
+| `WARN task_not_disabled` | Gói dùng được, nhưng app sẽ tự chạy lại khi đăng nhập Windows | Chạy lệnh `Disable-ScheduledTask` được in ra |
+| `WARN leftover` | Chưa xoá được phần dở (đã mã hoá) | Lần `pack` sau xoá, hoặc xoá tay thư mục `pack-tmp` trong thư mục cài |
+
+Bảng mã `[restore]` ở `docs/operations/macos.md`.
 
 ## Giữ 3 bản và thư mục `backups`
 

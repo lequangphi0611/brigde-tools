@@ -58,6 +58,13 @@ User muốn gói mang được app, DB, log và cả bí mật, mã hoá bằng 
 
 **Bổ sung chưa được user duyệt (Proposed):** biến trong `service.json` cũ có tên là token hay mật khẩu không được mang sang, chỉ báo tên. Lý do: ADR-0075 mục 5 không cho token vào `service.json`. Muốn đổi: `SECRET_NAME` trong `domain/restore-config.ts`.
 
+## Ghi nhận khi triển khai 183
+- Đúng quyết định 6, 8, 9, 11. Mã gộp WAL: `SqliteDatabaseBackup.consolidate`; danh sách cho phép: `domain/pack-source.ts`.
+- Phần để rõ còn bị lọc lần hai: mọi tên bắt đầu bằng dấu chấm, `*.local.*`, log, file DB, `*.key`, `*.pem`; liên kết không được đi theo. Chặt hơn quyết định 8, không nới.
+- Phần dở nằm ở `<installRoot>\pack-tmp` và file `.partial` trong Downloads, chỉ chứa mã nguồn và dữ liệu đã niêm phong. Lần đóng gói sau xoá.
+- Lệnh kiểm trước thứ mà `restore` sẽ từ chối, bằng cùng hàm kiểm (`restored-config.ts`).
+- `pack` chỉ chạy từ bản cài: mã ghi gói phải là mã nằm trong gói.
+
 ## Cần kiểm chứng
 - `/usr/bin/tar` của macOS đọc được `.tar.gz` do `tar.exe` của Windows tạo, kể cả đường dẫn dài (P1, P4).
 - Safari tự giải nén `.tar.gz` thành `.tar` thì lệnh dừng vì không thấy file; hướng dẫn chép bằng USB hoặc thư mục mạng.

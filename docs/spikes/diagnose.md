@@ -649,16 +649,20 @@ Chạy trên Mac mini thật, theo `docs/operations/macos.md`. Không có CI mac
 | M10 | Rút điện, cắm lại | Đúng như bảng "sau khi mất điện" |
 | M11 | Để qua đêm không đụng máy | App vẫn trả lời, `[poll]` đều |
 
-## Kiểm khôi phục trên Mac từ gói chuyển máy (180)
+## Kiểm chuyển máy: đóng gói trên Windows, khôi phục trên Mac (180, 183)
 
-Cần gói do lệnh `pack` tạo trên máy Windows (story 183, chưa có), theo mục "Chuyển từ máy khác sang" của `docs/operations/macos.md`. Đã chạy thử trên Linux bằng app thật với dữ liệu giả và `launchctl` giả (2026-12-24); chưa chạy trên Mac thật. Chỉ gõ lại các dòng `[restore]`, `[service]`.
+Làm theo mục "Chuyển sang máy khác" của `docs/operations/README.md` rồi mục "Chuyển từ máy khác sang" của `docs/operations/macos.md`. Đã chạy cả chuỗi trên Linux với dữ liệu giả (2026-12-24); chưa chạy trên máy thật nào. Chỉ gõ lại các dòng `[pack]`, `[restore]`, `[service]`; không gõ lại lệnh có mã SHA-256 và không gõ mật khẩu.
 
 | # | Làm | Mong đợi |
 |---|---|---|
+| P1 | Windows: `bridge-tools.cmd pack`, lần đầu trả lời `n`, lần sau `y`. Gõ mật khẩu bằng đúng bộ gõ tiếng Việt đang dùng | Lần đầu `CANCEL`, app vẫn chạy. Lần sau đủ hai danh sách, chữ Việt đúng, mật khẩu không hiện; `[pack] OK`. Ghi lại: số giây app dừng, cỡ file, lệnh in ra có chép được nguyên một dòng không |
+| P1b | Windows: chạy lại `pack`, bấm Ctrl+C ở `STEP seal` hoặc `STEP archive` (làm trước P1 để app còn đang chạy) | `FAIL … reason=interrupted restart=ok`, `status` in `app=up` |
+| P2 | Windows: đăng xuất rồi đăng nhập lại | App không tự chạy, `status` in `task=disabled app=down`. Ghi lại nếu P1 in `WARN task_not_disabled` |
 | P3 | Dán lệnh một dòng khi còn thiếu công cụ | `FAIL tools_missing`, liệt kê đủ, đúng lệnh cài. Ghi lại macOS có chặn chạy `setup-mac.sh` vừa giải nén không, `/usr/bin/tar` có đọc được gói do Windows tạo không |
 | P4 | Chạy lại khi đủ công cụ | `[restore] OK`; đăng nhập bằng tài khoản cũ, mở một issue, xem Todo, gọi AI một lần, xem worklog Jira. Gõ mật khẩu bằng đúng bộ gõ tiếng Việt đang dùng |
 | P5 | Ngắt mạng giữa `pnpm install` rồi chạy lại | Đi tiếp tới khi xong, không phải dọn gì |
 | P6 | Xem `/status` | `gh` và cách gọi model đang dùng đều OK |
+| P7 | Tắt app trên Mac, bật lại Windows theo mục "Quay về Windows" | App Windows chạy với dữ liệu lúc đóng gói |
 
 Khi M1 hoặc M5b lệch: chạy `launchctl print gui/$(id -u)/local.bridge-tools` và gõ lại các dòng `pid`, `state`, `last exit code`.
 
