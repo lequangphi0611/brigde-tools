@@ -16,6 +16,8 @@
 | 2026-12-23 | Đổi số story 145–153 → 170–178 và ADR 0061–0063 → 0070–0072 để khỏi trùng PR #46 (tool Todo) và phiên sửa lỗi cuộn | user ("Ok đồng ý") |
 | 2026-12-24 | Điểm dừng 1 và 2: **đo một workspace là đủ**, làm tiếp 173b; giữ bước gộp và ngưỡng G1–G3. Trước đó lộ trình đòi đo cả hai workspace. Cổng dùng thật ở M2 không đổi | user ("1 workspace là đủ rồi") |
 | 2026-12-24 | Mỗi workspace trong danh sách có host riêng; domain là phạm vi tổ chức. Có xoá workspace từ 173b (chưa có token gắn vào), 178 vẫn làm phần gỡ trọn luồng | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
+| 2026-12-24 | Duyệt ADR-0070 (kết nối Slack chỉ đọc) và ADR-0071 (khoá gateway) trước khi lưu token thật | user ("Duyệt, mở 174b") |
+| 2026-12-24 | Token chỉ dán được trên máy chạy app; từ chối token cài cho cả tổ chức | orchestrator (theo quyền uỷ, user xác nhận cuối chiến dịch) |
 
 ## Nguyên tắc sắp xếp
 
@@ -55,7 +57,7 @@ Hậu tố: `b` = backend, CLI, API (không cần trình duyệt); `f` = giao di
 | 171b | Trọn story 171 (không có giao diện) | M | 170b |
 | 172b | Trọn story 172 (lệnh, không có giao diện) | M | 171b |
 | 173b | ✅ Khai tool, lưu domain, danh sách workspace và xác nhận gateway, API chỉ admin | S | 172b, qua điểm dừng 2 |
-| 174b | Bảng kết nối, niêm phong token, kiểm scope và workspace, API nối/thay/xoá | M | 173b |
+| 174b | ✅ Bảng kết nối, niêm phong token, kiểm scope và workspace, API nối/thay/xoá | M | 173b |
 | 175b | API danh sách channel gộp các workspace, kiểm lựa chọn channel và khoảng ngày | S | 174b |
 | 173f | Tool trên shell, trang cấu hình của admin | S | 173b, 175b |
 | 174f | Màn kết nối, hướng dẫn tạo app Slack, thu hồi token | S | 174b, 173f |

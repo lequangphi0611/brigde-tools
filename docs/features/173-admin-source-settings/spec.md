@@ -92,7 +92,7 @@ Mọi route: tool `slack-catchup`, chỉ admin, `Cache-Control: no-store`. Route
 | `GET /api/slack-catchup/admin/settings` | – | – |
 | `PUT /api/slack-catchup/admin/domain` | `{ "domain": string }` | 400 `invalid_domain`; 409 `workspaces_exist` |
 | `POST /api/slack-catchup/admin/workspaces` | `{ "name": string, "host": string }` | 400 `invalid_workspace_name`, `invalid_workspace_host`; 409 `domain_not_set`, `host_outside_domain`, `workspace_exists`, `workspace_name_taken`, `workspace_limit` |
-| `DELETE /api/slack-catchup/admin/workspaces/:id` | không thân hoặc `{}` | 404 `workspace_not_found` |
+| `DELETE /api/slack-catchup/admin/workspaces/:id` | không thân hoặc `{}` | 404 `workspace_not_found`; (174) 409 `workspace_in_use` khi còn kết nối Slack của bất kỳ ai |
 | `PUT /api/slack-catchup/admin/gateway-confirmation` | `{ "fingerprint": "<8 hex>" }` | 409 `no_gateway`, `gateway_changed` |
 
 Lỗi chung: 400 `invalid_input`, 401 `unauthenticated`, 403 `forbidden`, 415 `unsupported_media_type`, 500 `internal`.

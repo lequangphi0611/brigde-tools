@@ -21,7 +21,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 | 3 | 172b gộp memo, lệnh chấm thử | duet | ✅ | d1307a8 |
 | 4 | **User chạy 170b, 172b trên máy công ty** (điểm dừng 1, 2; user chốt 2026-12-24: một workspace là đủ) | user | ✅ | b6e82ec |
 | 5 | 173b cấu hình admin | duet | ✅ | f0efdd27 |
-| 6 | 174b kết nối bằng token | duet | chờ | |
+| 6 | 174b kết nối bằng token | duet | ✅ | f597d906 |
 | 7 | 175b danh sách channel | duet | chờ | |
 | 8 | 173f trang cấu hình admin | Claude Code | chờ | |
 | 9 | 174f màn kết nối | Claude Code | chờ | |
@@ -37,7 +37,7 @@ Trước mỗi mục: `git pull` nhánh trên. Biết mình là phiên nào bằ
 Mọi mục chạy bằng `/feature <số>`. Xong mục 1: nhắc user chạy lệnh đo ngay, nhưng vẫn làm tiếp mục 2, 3. Mục 5 chỉ bắt đầu khi user báo qua cả hai điểm dừng (đã qua 2026-12-24).
 
 ## Hẹn kế
-Không hẹn giờ. Mục kế: **mục 6, 174b** (`/feature 174`, phiên duet). ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
+Không hẹn giờ. Mục kế: **mục 7, 175b** (`/feature 175`, phiên duet); sau đó mục 8–10 là của phiên Claude Code. ADR-0070 và ADR-0071: user duyệt 2026-12-24 ("Duyệt, mở 174b").
 
 ## Cần user xác nhận cuối chiến dịch
 - Gom `b` và `f` theo ba đợt thay vì xen kẽ từng story, để ít phải đổi phiên.
@@ -48,6 +48,7 @@ Không hẹn giờ. Mục kế: **mục 6, 174b** (`/feature 174`, phiên duet).
 - 171b: khoá gateway so dấu vân 8 hex (giá trị trang Cài đặt AI hiện); lỗi `rate_limited` của gateway dừng cả channel; cỡ phần 40 000 ký tự tạm; ADR-0071 (khoá gateway) user duyệt 2026-12-24.
 - 173b: tool khai trong `ADMIN_ONLY_TOOLS` (chưa cấp được); domain là tổ chức, mỗi workspace một host; đổi domain chỉ khi danh sách trống; có xoá workspace; tối đa 10; xác nhận gateway phải gửi dấu vân đang nhìn; migration 0047.
 - 173b, kỹ thuật SDK (user nhờ xem 2026-12-24, bảng ở spec 173): không thêm gì ở 173b. Đề xuất cho 176b chờ user: gọi song song 2–3 phần, gọi lại một lần theo `retry-after`, lưu số token. Batches và streaming chữ: không dùng ở MVP. Chưa biết gateway hỗ trợ gì; đề xuất thêm phần thử vào `litellm-check`.
+- 174b: chỉ dán token trên máy chạy app; từ chối token cài cho cả tổ chức; thiếu scope cũng không lưu; `enterprise_id` so với kết nối của mọi người; kiểm đạt thì tự hết "cần nhập lại"; không gắn cố định người Slack với tài khoản app; route `self`; không giới hạn số lần thử; migration 0048.
 - 172b: lệnh riêng `slack-memo-trial`; kiểm AI trước, đọc hết Slack rồi mới gọi AI (`--max-minutes` chỉ cho phần Slack); file chấm ở `<dataDir>/catchup-trial/`, không `--out`, không tự xoá, có `--delete`, không chứa chữ tin gốc; dạng link tin gốc chưa đối chiếu tài liệu; dấu vân gateway qua cờ `--gateway`, key của app; tin nhắc tên = tag + tên Slack + `--call-name`; thêm danh sách việc chờ tôi bị gộp sang nhóm khác; chỉ bỏ ý trùng hẳn; gộp một lần, trần 150 000 ký tự; `users.info` tối đa 300 người; màn hình in đường dẫn thư mục file; ADR-0072 Accepted.
 
 ## Việc user phải làm tay

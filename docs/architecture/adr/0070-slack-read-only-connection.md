@@ -27,6 +27,14 @@ User duyệt cùng ADR 2026-12-24.
 - Domain `<tên>.slack.com` chỉ nhận chính nó. Domain `<tổ chức>.enterprise.slack.com` nhận `<workspace>.slack.com`; host này không chứng minh workspace thuộc tổ chức, nên 174 phải đòi `enterprise_id` có mặt và giống nhau giữa các workspace đã kết nối.
 - Đổi domain chỉ khi danh sách trống, để workspace của tổ chức cũ không nằm lại.
 
+## Bổ sung 174 (2026-12-24): token lưu trong app
+Chi tiết triển khai trong phạm vi user đã duyệt; các điểm đánh dấu (*) do orchestrator tự chốt, chờ user xác nhận (spec 174 D-1 … D-8).
+- Token niêm phong theo người và workspace (ADR-0043, `slack`/`user_token`), bảng `catchup_connection`; chỉ `slack-credentials.ts` mở. Web chỉ thấy dạng che.
+- Lúc lưu và lúc kiểm lại, `checkSlackAuth` đòi: đủ và không thừa scope, host đúng bằng host workspace, và với domain tổ chức thì `enterprise_id` có mặt và giống mọi kết nối khác. (*) Token cài cho cả tổ chức (`is_enterprise_install`) bị từ chối vì đọc được workspace ngoài danh sách.
+- (*) Chỉ nhận token từ chính máy chạy app (socket loopback): app LAN chạy HTTP.
+- Token hỏng, đổi scope hay lệch workspace thì kết nối thành "cần nhập lại" và không giao token ra nữa. 176 gọi `SlackCredentials.verify` trước mỗi lần tạo memo.
+- Xoá là xoá hẳn hàng; app không gọi method thu hồi của Slack, người dùng tự thu hồi. Không xoá được workspace còn kết nối (178 làm trọn luồng gỡ).
+
 ## Phương án đã loại
 - **Thư viện `@slack/web-api`:** thêm dependency (điều kiện dừng của chiến dịch), có sẵn mọi method ghi; khó chứng minh "không có đường ghi".
 - **Port chung `call(method, params)`:** gọn hơn nhưng mỗi tầng trên đều chạm được method; port theo thao tác giữ lớp 3 rõ ràng.
@@ -36,4 +44,4 @@ User duyệt cùng ADR 2026-12-24.
 - Thêm method (vd `users.info` ở 171/177) là sửa danh sách có test giữ, không chỉ thêm một lời gọi.
 - **Proxy công ty giải mã TLS sẽ thấy token** (và nội dung) đi qua; code không chặn được. Ghi vào hướng dẫn: hỏi bộ phận mạng nếu máy dùng proxy kiểu này.
 - `fetch` của Node chỉ đi qua `HTTPS_PROXY` khi đặt `NODE_USE_ENV_PROXY=1` (đo ở Node 22.24); lệnh `slack-check --reach` in tên biến proxy đang đặt để chẩn đoán.
-- 174 bổ sung: lưu token niêm phong theo người và workspace, danh sách workspace được phép do admin cấu hình, kiểm lại scope trước mỗi lần tạo memo.
+- Token đã lưu nằm trong bản sao lưu của `app.db` ở dạng niêm phong; xoá trong app không xoá khỏi bản sao cũ. Muốn token hết tác dụng thì phải thu hồi trên Slack.

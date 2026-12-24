@@ -5,7 +5,7 @@
 - Quyết định: ADR-0070 (kết nối Slack chỉ đọc), ADR-0071 (khoá gateway), ADR-0072 (tạo memo hai bước có đối chiếu)
 
 ## Trách nhiệm
-Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. 173: cấu hình của admin (domain, workspace được phép, xác nhận gateway), bảng đầu tiên. Chưa có event.
+Đọc Slack trong phạm vi chỉ đọc đã chốt (170) và, từ 171, tạo memo từ tin đã đọc. 170: domain thuần và phần đọc. 171: tóm từng channel (bước 1 và 2 của hướng B). 172: gộp memo (bước 3 và 4), đọc channel thành bản ghi, tên người viết, lệnh chấm thử. 173: cấu hình của admin (domain, workspace được phép, xác nhận gateway), bảng đầu tiên. 174: kết nối Slack của từng người. Chưa có event.
 
 ## Model (170)
 | Khái niệm | Code | Ghi chú |
@@ -50,6 +50,16 @@
 
 Lưu: bảng `catchup_workspace` (migration 0047); `SettingStore` `catchup.slackDomain`, `catchup.gatewayConfirmation`.
 
+## Model (174, kết nối Slack)
+| Khái niệm | Code | Ghi chú |
+|---|---|---|
+| Kết nối Slack | `StoredSlackConnection` | Khoá người + workspace; token niêm phong, dạng che, `team_id`, mã người Slack, `enterprise_id` |
+| Kiểm token | `checkSlackAuth` | Thứ tự: scope, cài cho cả tổ chức, host, định danh, `enterprise_id` |
+| Lỗi gọi Slack | `slackCallRefusal` | Chỉ mã nói về chính token mới là `token_rejected`; mã khác không kết luận token hỏng |
+| Trạng thái | `slackConnectionStateOf`, `rejectionOf` | Không mở được niêm phong thắng mọi lý do khác |
+
+Lưu: bảng `catchup_connection` (migration 0048). Bất biến: workspace còn kết nối thì không xoá được khỏi danh sách; mọi kết nối dưới một domain tổ chức có cùng `enterprise_id` lúc lưu.
+
 ## Port
 - `SlackGateway` (`tools/slack-catchup/shared/ports/slack-gateway.port.ts`): ACL chỉ đọc tới Slack Web API. Fake `FakeSlackGateway` (`tools/slack-catchup/test-harness/`), adapter `HttpSlackGateway` (`infrastructure/slack-http/`, chỉ composition root dựng). Contract test chung: `shared/ports/testing/slack-gateway.contract.ts`. (172) Thêm `userInfo` (`users.info`): chỉ mã và tên hiển thị.
 
@@ -70,6 +80,11 @@ Lưu: bảng `catchup_workspace` (migration 0047); `SettingStore` `catchup.slack
 ## Application (173)
 - `SourceSettings`: đọc cấu hình, đặt domain (đổi chỉ khi danh sách workspace trống), thêm/xoá workspace, xác nhận gateway (dấu vân admin đang nhìn phải bằng giá trị hiện tại). Mỗi lần ghi một `UnitOfWork.run`, một dòng `[catchup]` chỉ có mã và id.
 - Port `AllowedWorkspaceRepository` (`SqliteAllowedWorkspaceRepository`), `CurrentAiGateway` (composition root bọc `GetAiSettings`: chỉ dấu vân và dạng che).
+
+## Application (174)
+- `SlackCredentials`: file duy nhất mở niêm phong. `forUser` (token chỉ khi `connected`, không gọi Slack), `verify` (`auth.test` một lần, đánh dấu hoặc bỏ đánh dấu cần nhập lại, bỏ qua khi token vừa được thay), `reportFailure` (175, 176 báo lỗi giữa chừng).
+- `SlackConnections`: xem, lưu hoặc thay, kiểm tra, xoá kết nối của chính người gọi. Từ chối thì không ghi gì và không tạo khoá chủ.
+- Port `SlackConnectionRepository` (`SqliteSlackConnectionRepository`). `SourceSettings.removeWorkspace` hỏi `existsForWorkspace`.
 
 ## Luật
 - Không import tool khác, `contexts/` gốc, `@app/ai-core` (L19). Gọi AI chỉ qua port `CatchupAi`; adapter chỉ dựng `AnthropicApiProvider`, tool không nhắc `claude` CLI hay `child_process` (L19, ADR-0071).
