@@ -42,7 +42,7 @@ Là người đã chia một việc lớn thành sticky con, tôi muốn làm h�
 
 ## Acceptance criteria
 
-Chữ trong ngoặc kép là chữ đề xuất, chốt ở bước design. Dữ liệu gieo qua API thật của app fake.
+Chữ trong ngoặc kép là chữ chốt (design duyệt 2026-12-24). Trong các câu mới của 158 ở khay và cạnh nút, tên quá 60 ký tự thì còn 60 ký tự kèm "…", tên đủ ở `title`. Dữ liệu gieo qua API thật của app fake.
 
 ```gherkin
 Scenario: AC-1 Xong hết việc con thì có nút
@@ -53,6 +53,8 @@ Scenario: AC-1 Xong hết việc con thì có nút
   And nút không có khi: sticky trống; P đã xong; còn việc chưa xong; lần tick chưa lưu xong;
       có dòng "Đang lưu", "Chưa lưu"; ô ghi nhanh có chữ; đang mở ô sửa tên hay câu hỏi dán
   And sticky chủ đề không bao giờ có nút này
+  And hàng này ở chân sticky, dưới dải đáy; nó hiện ra thì ô ghi nhanh và các ô tick không đổi chỗ
+  And nút tự mất lúc đang giữ focus thì focus về ô ghi nhanh của sticky đó
   And tải lại trang thì nút vẫn còn
 
 Scenario: AC-2 Đóng
@@ -86,13 +88,14 @@ Scenario: AC-5 Tìm lại sticky con đã ẩn sau này
   Then thấy 20 việc gần nhất và cả P; dòng P ghi tiến độ "3/3", việc đã xong thường thì không có tiến độ
   And câu "Còn n việc xong cũ hơn…" không đếm P
   When bấm "3/3" (trình đọc màn hình đọc "Sticky con P đang ẩn, đã xong 3 trên 3 việc")
-  Then khay ghi "Sticky con “P” đang ẩn vì việc gốc đã xong." kèm "Hiện lại"; P vẫn đã xong
+  Then khay ghi "Sticky con “P” đang ẩn vì việc gốc đã xong. Hiện lại sẽ bỏ tick việc gốc." kèm "Hiện lại"; P vẫn đã xong
+  And nút tiến độ lúc ẩn có title cùng chữ với aria-label
 
 Scenario: AC-6 Không mất chữ đang gõ
   Given sticky con của P đang có một trong các thứ: chữ trong ô ghi nhanh; ô sửa tên việc đang mở;
       câu hỏi dán nhiều dòng; dòng "Đang lưu"; dòng "Chưa lưu"
   When P được tick xong, ở tab này hoặc ở tab khác
-  Then sticky con vẫn hiện, chữ còn nguyên, không câu báo đã ẩn; các sticky phía trên nó cũng vẫn hiện
+  Then sticky con vẫn hiện, ghi "Việc gốc đã xong. Sticky này còn hiện vì có chữ chưa lưu.", chữ còn nguyên, không câu báo đã ẩn; các sticky phía trên nó cũng vẫn hiện
   And dòng P không bị gập, "Từ: …" vẫn dẫn tới được
   When Enter để ghi chữ đó, hoặc "Thử lại" dòng "Chưa lưu"
   Then việc được lưu, P mở lại theo AC-7, sticky con ở lại
@@ -123,13 +126,16 @@ Scenario: AC-8 Hai tab
 Scenario: AC-9 Lỗi và server chậm
   Given server trả lời chậm
   When bấm "Xong việc gốc" hai lần
-  Then chỉ một request, nút báo bận, sticky con còn đó tới khi server trả lời
+  Then chỉ một request, nút aria-disabled, sticky con còn đó tới khi server trả lời
+  And quá 400ms thì "Đang lưu…" thay câu "Đã xong hết n việc."
+  When một sticky con vừa ẩn, và trong 500ms bấm "Xong việc gốc" ở sticky khác hoặc bấm "Hiện lại"
+  Then lần bấm đó không có tác dụng; sau 500ms thì bấm được
   When lệnh lỗi (500, mất mạng, quá 15 giây mà đọc lại P vẫn chưa xong)
   Then sticky con còn đó, cạnh nút ghi "Chưa cập nhật được “P”. Hãy thử lại." (role="alert"), bấm lại được
   When server đã lưu nhưng mất câu trả lời, và đọc lại được bảng
   Then như đóng thành công, không còn câu lỗi nào về P
   When "Hiện lại" lỗi
-  Then sticky con vẫn ẩn, câu ở khay đổi thành "Chưa cập nhật được “P”. Hãy thử lại.", "Hiện lại" còn đó để bấm lại
+  Then sticky con vẫn ẩn, câu ở khay đổi thành "Chưa cập nhật được “P”. Hãy thử lại." (role="alert"), "Hiện lại" còn đó để bấm lại
 
 Scenario: AC-10 Xoá, hoàn tác, chuyển khi có sticky con đang ẩn
   Given P đã xong, sticky con đang ẩn có 3 việc đã xong
@@ -146,7 +152,7 @@ Scenario: AC-11 Màn hẹp và tên dài
   Given P tên 200 ký tự liền
   When khung nhìn rộng 1280, 720 và 375
   Then hàng "Đã xong hết…", câu lỗi cạnh nút và khay kèm "Hiện lại" không tràn ngang; nút trong khay luôn thấy
-  And nút "Xong việc gốc" hiện ra không làm ô ghi nhanh đổi chỗ
+  And tên trong các câu đó cắt ở 60 ký tự kèm "…", title là tên đủ
 ```
 
 | AC | Khoá bằng | File |
@@ -224,22 +230,26 @@ Trang giữ tập sticky đang giữ chữ; `StickyCard` báo lên. `tree` đầ
 - **149:** issue làm việc gốc không dùng được nút này; quyết khi làm (ADR-0063, mục 9).
 
 ## UI
-Chờ bước design. Cần có:
-- Hàng "Đã xong hết n việc." và nút trong sticky con. Là nút phụ, không lấn ô ghi nhanh, hiện ra không đẩy ô ghi nhanh.
-- Tiến độ của việc gốc có sticky con đang ẩn, khác vừa đủ với lúc đang hiện.
-- Dòng khay có "Hiện lại", cả khi đứng cùng "Hoàn tác" ở màn 375.
+Canvas đã duyệt (2026-12-24, riêng tư): https://claude.ai/artifact/KTdR5i95wPe623GhkKMWJ5. Khung: `Main`, `MainToi`, `SauKhiDong`, `SauKhiDongToi`, `TrangThaiNut`, `TrangThaiNutToi`, `LenTang`, `TuMoLai`, `KhayHaiDong`, `GiuChuGoiY` (nhận; `GiuChu` chỉ để so), `TienDo`, `TienDoToi`, `BamTienDo`, `MoDaXong`, `TranDay`, `KhayLoi`, `KhayLayLai`, `Hep375`, `Hep375DaiLoi`, `Hep375DaiKhay`, `Hep375DaiKhayToi`. Không token mới.
 
-| Chỗ | Chữ đề xuất |
+- **Hàng nút:** chân sticky, dưới vùng cuộn và dải đáy, cao 49px (`--space-2`/`--space-3`, kẻ trên `--sticky-strong`). Chữ `.t-meta` màu `--ink` bên trái, `Button` secondary bên phải; lỗi nằm dưới nút, kiểu `.error` sẵn có. Sticky đầy chiều cao thì hàng lấy chỗ từ đáy vùng cuộn: `measure()` ở `use-sticky-scroll.ts` phải trừ chiều cao hàng khỏi `roomHeight`.
+- **Tiến độ lúc ẩn:** nền trong, `IconEyeOff` 14px thay mũi tên, cùng cao 24px.
+- **Khay:** dòng "Hiện lại" ở chỗ câu báo thường, "Hoàn tác" ở dưới.
+- **Để nguyên:** "Còn việc bên dưới" có thể đứng ngay trên "Đã xong hết n việc." (chữ của 146 đã khoá).
+
+| Chỗ | Chữ |
 |---|---|
-| Sticky con xong hết | "Đã xong hết {n} việc.", nút "Xong việc gốc" |
+| Sticky con xong hết | "Đã xong hết {n} việc.", nút "Xong việc gốc"; `aria-label` "Xong việc gốc {tên}" |
+| Đang gửi quá 400ms | "Đang lưu…" |
+| Đang giữ chữ | "Việc gốc đã xong. Sticky này còn hiện vì có chữ chưa lưu." |
 | Lỗi cạnh nút, lỗi "Hiện lại" | "Chưa cập nhật được “{tên}”. Hãy thử lại." |
 | Khay, vừa ẩn | "“{tên}” đã xong, sticky con đã ẩn.", nút "Hiện lại" |
-| Khay, bấm tiến độ | "Sticky con “{tên}” đang ẩn vì việc gốc đã xong.", nút "Hiện lại" |
-| `aria-label` tiến độ khi ẩn | "Sticky con {tên} đang ẩn, đã xong {x} trên {n} việc"; "Sticky con {tên} đang ẩn, chưa có việc nào" |
+| Khay, bấm tiến độ | "Sticky con “{tên}” đang ẩn vì việc gốc đã xong. Hiện lại sẽ bỏ tick việc gốc.", nút "Hiện lại" |
+| `aria-label`, `title` tiến độ khi ẩn | "Sticky con {tên} đang ẩn, đã xong {x} trên {n} việc"; "Sticky con {tên} đang ẩn, chưa có việc nào" |
 | Khay, tự mở lại | "“{tên}” tự mở lại vì có việc con chưa xong."; "“{tên}” và {n} việc gốc khác tự mở lại vì có việc con chưa xong." |
 | Khay, hoàn tác vào chỗ ẩn | "Đã lấy lại “{việc}”, nằm trong sticky con đang ẩn."; "Đã lấy lại sticky “{tên}”, đang ẩn vì việc gốc đã xong." |
 
-`data-testid` mới: `todo-child-finish`, `todo-child-finish-error`, `todo-child-hidden` (dòng khay), `todo-child-show`, `todo-child-hidden-close`. Câu tự mở lại dùng `todo-arrange-status`.
+`data-testid` mới: `todo-child-finish`, `todo-child-finish-error`, `todo-child-hidden` (dòng khay), `todo-child-show`, `todo-child-hidden-close`, `todo-child-held` (câu "Việc gốc đã xong…"). Câu tự mở lại dùng `todo-arrange-status`.
 
 ## Ngoài phạm vi
 - Kéo tự do (159), dây (160), gập cả nhánh, đóng nhiều tầng một lần.
@@ -247,10 +257,11 @@ Chờ bước design. Cần có:
 - Việc gốc tự xong khi việc con xong hết.
 
 ## Câu hỏi mở
-1. **Đổi 8 test đã khoá của 157** như bảng trên? *Đề xuất: đồng ý.* Bắt buộc nếu sticky đã đóng thì ẩn.
-2. **Nhãn** "Xong việc gốc", "ẩn", "Hiện lại"? *Đề xuất: đồng ý.* Loại: "Đóng sticky" (trùng nút tắt câu báo), "Hoàn thành" (không nói cái gì xong), "Cất" (người dùng sẽ tìm chỗ cất). Chốt ở canvas.
-3. **Muốn xem lại sticky đã ẩn thì phải bỏ tick việc gốc**, kéo theo mọi tầng phía trên mở lại, xem xong phải đóng lại từng tầng. Chấp nhận? *Đề xuất: chấp nhận*, đúng ý đã chốt; xem ở K2 có hay phải làm vậy không, có thì thêm lối xem mà không bỏ tick.
-4. **Phát hành 157 và 158 cùng PR?** *Đề xuất: có.* Ra riêng thì người dùng quen sticky nằm lại rồi thấy nó ẩn; khi đó câu ở "Có gì mới" là lời báo duy nhất.
+Không còn. **User quyết** (2026-12-24, ở bước duyệt design):
+- Nhãn "Xong việc gốc", "ẩn", "Hiện lại".
+- Muốn xem lại sticky đã ẩn thì phải bỏ tick việc gốc, các tầng trên đã xong mở lại theo. Xem lại ở K2.
+- 157 và 158 phát hành cùng một PR.
+- Đổi 8 test đã khoá của 157: user xem bản sửa trước khi khoá (GATE 3).
 
 ## Phản biện và rủi ro
 
@@ -259,7 +270,7 @@ Chờ bước design. Cần có:
 | R1 | **Nút không thật cần:** ô tick của việc gốc đã làm đúng việc đó. Nhỏ hơn nữa là chỉ ẩn, kèm câu ở khay khi tick việc con cuối | Giữ nút: việc gốc có thể cách xa một màn, còn câu ở khay mất khi tải lại. Nút gọi lại lệnh sẵn có nên rẻ. Phần đắt là giữ chữ và hai câu báo, bỏ nút cũng không bớt được |
 | R2 | Thứ biến mất dễ làm người dùng tưởng mất việc | Câu báo kèm "Hiện lại"; tiến độ còn ở việc gốc; mở "Đã xong" là luôn thấy |
 | R3 | Quên một chỗ dùng cây đầy đủ thay danh sách đang hiện, hay ngược lại | Hai tên biến khác nhau; AC-7 và AC-10 đi qua từng chỗ |
-| R4 | Sticky còn hiện dù việc gốc đã xong (đang giữ chữ) có thể khó hiểu | Chấp nhận: hiếm, và hơn hẳn mất chữ |
+| R4 | Sticky còn hiện dù việc gốc đã xong (đang giữ chữ) có thể khó hiểu | Có câu giải thích ở chân sticky (AC-6) |
 | R5 | Bỏ tick việc con mà lỗi, đúng lúc việc gốc được đóng: câu lỗi nằm trong sticky vừa ẩn | Chấp nhận: rất hiếm, dữ liệu vẫn đúng luật |
 
 ## Cỡ và cách cắt
@@ -289,3 +300,4 @@ Mỗi bước một commit, theo TDD.
 | 1b Tư vấn | 2026-12-24 | advisor: bỏ qua — chỉ web, không migration, port hay API mới, theo đúng ADR-0063, đảo lại dễ |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ spec. Câu hỏi mở theo đề xuất, trình user ở GATE 2; việc đổi 8 e2e của 157 user duyệt trước khi khoá (GATE 3) |
 | 2 Design | 2026-12-24 | Canvas (riêng tư): https://claude.ai/artifact/KTdR5i95wPe623GhkKMWJ5, 22 khung, không token mới. Hàng nút ở **chân sticky**, dưới dải đáy, để không đẩy ô tick và ô ghi nhanh (`use-sticky-scroll.ts` phải trừ chiều cao hàng này khỏi `roomHeight`). **Chờ user (GATE 2):** duyệt canvas; câu hỏi mở 2, 3, 4; 9 chỗ ngoài AC, orchestrator khuyên nhận 1–8, để nguyên 9: (1) bấm tiến độ lúc ẩn: câu ở khay thêm "Hiện lại sẽ bỏ tick việc gốc."; (2) tên quá 60 ký tự cắt "…" trong câu mới của 158, đủ ở `title`; (3) "Đang lưu…" thay câu bên trái khi gửi quá 400ms; (4) sticky còn hiện vì giữ chữ thì ghi "Việc gốc đã xong. Sticky này còn hiện vì có chữ chưa lưu." (`todo-child-held`); (5) khoá 500ms cho "Xong việc gốc" ở mọi sticky và "Hiện lại" sau khi một sticky ẩn; (6) nút tự mất lúc giữ focus thì focus về ô ghi nhanh của sticky đó; (7) `title` cho tiến độ lúc ẩn (icon `IconEyeOff`, nền trong), cùng chữ `aria-label`; (8) lỗi "Hiện lại" là `role="alert"`; (9) "Còn việc bên dưới" có thể đứng ngay trên "Đã xong hết n việc.", chữ thuộc e2e 146 đã khoá |
+| GATE 2 | 2026-12-24 | User duyệt canvas, ba câu sản phẩm và 9 chỗ ngoài AC theo khuyến nghị (nhận 1–8, để nguyên 9). AC-1, 5, 6, 9, 11 và mục UI đã cập nhật |

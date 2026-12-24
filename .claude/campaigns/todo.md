@@ -52,6 +52,7 @@ Không hẹn, chờ user gọi.
 - 157: hai luật "chưa tick được" và "tầng trên mở lại" chuyển từ 158 sang 157. Khoá 49 e2e; sửa rồi khoá lại hai chỗ: AC-3 thêm sticky đệm (lỗi kỹ thuật), AC-5 thứ tự việc đã xong (user đồng ý 2026-12-24).
 - 157: migration **0046**; `git fetch` rồi kiểm lại số ngay trước merge.
 - 158 làm ngay sau 157 (bảng phình khi sticky con đã xong còn nằm lại); đọc mục "158, đọc trước khi viết spec" trong spec 157.
+- 157 và 158 phát hành cùng một PR (user chốt 2026-12-24).
 - 158: 152 không đếm riêng được "việc gốc xong do đóng sticky" (nút và ô tick là cùng một lệnh), trái ghi chú ở lộ trình; "Hiện lại" rồi đóng lại làm mất `done_at` cũ.
 - 147: khoá 51 e2e mới, rồi khoá lại hai lỗi kỹ thuật của riêng file đó (AC-5 thứ tự thả request, AC-10 chờ nhầm nút); đã báo user 2026-12-23.
 - 147: danh sách "Hôm qua còn…" gập còn một dòng khi dải đủ 3 mục, thay vì ẩn hẳn; user duyệt đổi AC-8 và khoá lại e2e 147 (2026-12-23).
