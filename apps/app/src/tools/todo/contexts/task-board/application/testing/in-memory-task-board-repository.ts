@@ -1,4 +1,5 @@
 import { byPosition } from "../../domain/position.ts";
+import type { BoardLayout, Spot } from "../../domain/spot.ts";
 import type { ChildSticky, Sticky, TopicSticky } from "../../domain/sticky.ts";
 import type { TodoTask } from "../../domain/todo-task.ts";
 import { lineageOf, onBoardTree, pathOnBoard } from "../../domain/tree.ts";
@@ -8,6 +9,7 @@ import type { TaskBoardRepository } from "../task-board-repository.port.ts";
 export class InMemoryTaskBoardRepository implements TaskBoardRepository {
   private readonly stickies: Array<Sticky & { userId: number; clientKey: string }> = [];
   private readonly tasks: Array<TodoTask & { userId: number }> = [];
+  private readonly layouts = new Map<number, BoardLayout>();
   /** Số lần ghi `done_at`. */
   doneWrites = 0;
   /** Số lần ghi `deleted_at`. */
@@ -30,7 +32,7 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
   createChildSticky(userId: number, taskId: number, createdAt: string): ChildSticky {
     if (!this.findTask(userId, taskId) || this.childStickyOf(userId, taskId)) throw new Error("createChildSticky: không mở được");
     const id = this.stickies.length + 1;
-    const row = { id, userId, clientKey: `child-${id}`, parent: { kind: "task" as const, id: taskId }, name: null, color: null, createdAt, position: this.lastPosition(userId), deletedAt: null };
+    const row = { id, userId, clientKey: `child-${id}`, parent: { kind: "task" as const, id: taskId }, name: null, color: null, createdAt, position: this.lastPosition(userId), deletedAt: null, spot: null };
     this.stickies.push(row);
     return stickyOf(row) as ChildSticky;
   }
@@ -46,7 +48,7 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     return found ? stickyOf(found) : null;
   }
   createSticky(userId: number, sticky: Parameters<TaskBoardRepository["createSticky"]>[1]): TopicSticky {
-    const row = { ...sticky, parent: null, userId, id: this.stickies.length + 1, position: this.lastPosition(userId), deletedAt: null };
+    const row = { ...sticky, parent: null, userId, id: this.stickies.length + 1, position: this.lastPosition(userId), deletedAt: null, spot: null };
     this.stickies.push(row);
     return stickyOf(row) as TopicSticky;
   }
@@ -112,6 +114,16 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     if (position !== null) this.patchSticky(stickyId, { position });
   }
 
+  getLayout(userId: number): BoardLayout {
+    return this.layouts.get(userId) ?? "grid";
+  }
+  setLayout(userId: number, layout: BoardLayout): void {
+    this.layouts.set(userId, layout);
+  }
+  setStickySpot(userId: number, stickyId: number, spot: Spot): void {
+    if (this.findStickyIncludingDeleted(userId, stickyId)) this.patchSticky(stickyId, { spot });
+  }
+
   readBoard(userId: number): { stickies: Sticky[]; tasks: TodoTask[] } {
     const stickies = this.stickies.filter((s) => s.userId === userId).sort(byPosition).map(stickyOf);
     return onBoardTree(stickies, this.tasks.filter((t) => t.userId === userId).sort(byPosition).map(taskOf));
@@ -136,7 +148,7 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
     return position;
   }
 
-  private patchSticky(id: number, patch: Partial<Pick<TopicSticky, "name" | "color" | "position" | "deletedAt">>): void {
+  private patchSticky(id: number, patch: Partial<Pick<TopicSticky, "name" | "color" | "position" | "deletedAt" | "spot">>): void {
     const i = this.stickies.findIndex((s) => s.id === id);
     this.stickies[i] = { ...this.stickies[i]!, ...patch } as (typeof this.stickies)[number];
   }
@@ -146,5 +158,5 @@ export class InMemoryTaskBoardRepository implements TaskBoardRepository {
   }
 }
 
-const stickyOf = ({ id, name, color, parent, createdAt, position, deletedAt }: Sticky): Sticky => ({ id, name, color, parent, createdAt, position, deletedAt }) as Sticky;
+const stickyOf = ({ id, name, color, parent, createdAt, position, deletedAt, spot }: Sticky): Sticky => ({ id, name, color, parent, createdAt, position, deletedAt, spot }) as Sticky;
 const taskOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position, deletedAt }: TodoTask): TodoTask => ({ id, stickyId, title, clientKey, createdAt, doneAt, position, deletedAt });

@@ -7,6 +7,8 @@ export const STICKY_COLOR_COUNT = 6;
 
 export type StickyColor = 1 | 2 | 3 | 4 | 5 | 6;
 
+import type { Spot } from "./spot.ts";
+
 interface StickyBase {
   readonly id: number;
   readonly createdAt: string;
@@ -14,6 +16,8 @@ interface StickyBase {
   readonly position: number;
   /** Lúc xoá (ISO UTC), `null` = chưa xoá riêng (146). */
   readonly deletedAt: string | null;
+  /** Toạ độ trên bảng tự do (159), `null` = chưa có. */
+  readonly spot: Spot | null;
 }
 
 /** Sticky chủ đề: một chủ đề trên bảng của một người. */
