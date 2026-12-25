@@ -1,9 +1,9 @@
+import type { ItemRef } from "../domain/item-ref.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadMigrations, runMigrations } from "../../../../../shared/infrastructure/sqlite/migrations.ts";
 import { openDatabase, type Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "../../../../../shared/testing/clear-storage.ts";
 import { parseVnDate, type VnDate } from "../../../../../shared/vn-date.ts";
-import type { TodayItemRef } from "../domain/today-item.ts";
 import { SqliteTodayRepository } from "./sqlite-today-repository.ts";
 
 const MAI = 1;
@@ -14,7 +14,7 @@ const day = (raw: string): VnDate => parseVnDate(raw)!;
 const D1 = day("2026-12-01");
 const D2 = day("2026-12-02");
 const D3 = day("2026-12-07");
-const task = (id: number): TodayItemRef => ({ kind: "task", id });
+const task = (id: number): ItemRef => ({ kind: "task", id });
 
 let db: Database;
 let repository: SqliteTodayRepository;

@@ -1,7 +1,7 @@
 # Campaign todo
 - Trạng thái: đang chạy từ 2026-12-22.
 - Mục tiêu: có tool Todo dùng thật hằng ngày (story 145–152 và 157–160), rồi quyết có làm AI nhập nhanh (153) theo cổng K2. Lộ trình: `docs/product/tools/todo/roadmap.md`.
-- Quyền uỷ: **spec+review** (user chốt 2026-12-22). Orchestrator tự duyệt GATE spec và review; **dừng cho user duyệt design và e2e** (kể cả `pnpm e2e:lock`), và trước khi tạo PR. Được push commit lên nhánh chiến dịch (cần cho bàn giao). Câu hỏi mở của spec: theo phương án đề xuất, liệt kê cho user ở GATE design; story không có UI thì ở GATE e2e. Nhóm "Phải hỏi user" của `/advise` vẫn dừng hỏi.
+- Quyền uỷ: **toàn bộ** (user 2026-12-24, nguyên văn: "tôi cho bạn quyền duyệt mọi thứ, những điểm đặc biệt thì cuối chiến dịch hỏi tôi, hoặc chỉ report tôi, cả quyền lock e2e tôi cũng cấp cho bạn không được hỏi tôi"). Orchestrator tự duyệt mọi GATE, tự chạy `pnpm e2e:lock`. Điểm đặc biệt (nhóm "Phải hỏi user" của `/advise`): chọn hướng đảo lại được, ghi vào "Cần user xác nhận"; việc không đảo lại được thì gác, không làm. Không tự merge PR. Không giả kết quả K1, K2.
 - Đã cho phép riêng: sửa và re-lock e2e **088** ở story 145, chỉ các chỗ liệt kê nhóm sidebar và tool cấp được; user xem thay đổi trước khi khoá.
 - Đã cho phép riêng (user 2026-12-23): sửa dòng 654 e2e **145** (AC-8, link thành bấm được) ở 146b; user xem thay đổi trước khi khoá.
 - Đã cho phép riêng (user 2026-12-23): orchestrator tự khoá e2e của **146b**, gồm dòng 654 ở trên, không cần dừng cho user xem trước. Chỉ cho 146b.
@@ -11,7 +11,7 @@
 - Đã cho phép riêng (user 2026-12-24): khoá 60 e2e của **158** và 8 chỗ sửa của 157; sửa **lỗi kỹ thuật** của riêng `e2e/specs/158-todo-close-child-sticky.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Đã cho phép riêng (user 2026-12-24): khoá 53 e2e của **159**; sửa **lỗi kỹ thuật** của riêng `e2e/specs/159-todo-free-board.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ.
 - Đã cho phép riêng (user 2026-12-24): e2e **159** AC-9 "Hai tab", hạ số kết nối đẩy phải chờ từ 2 xuống 1 rồi khoá lại; duyệt câu "Chưa đổi được kiểu xếp. Hãy thử lại.".
-- Nhịp: **user gọi** (xong một mục thì dừng, bàn giao, user clear context rồi gọi mục kế)
+- Nhịp: **tự động, chạy liền** tới khi hết usage; hẹn lặp gọi `/campaign resume todo` để chạy tiếp khi có lại usage (user 2026-12-24).
 - Nhánh: `claude/admiring-heisenberg-398if9` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi hoặc e2e đã khoá ngoài quyền uỷ; tới K1, K2; 145 vượt cỡ M (tách rồi hỏi).
 
@@ -30,12 +30,14 @@
 | 3d | 158 đóng sticky con, mở lại | /feature | ✅ | b2ffbd8 |
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | ✅ | aef4f28 |
 | 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | ✅ (story 161; user duyệt khoá lại 092 ngày 2026-12-24) | d034986 |
-| 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | chờ | |
+| 3e-1b | 162 menu ⋯ thành dropdown có icon, thêm "Lên đầu" (user yêu cầu 2026-12-24; làm trước 150a vì 150a thêm nút vào menu này) | /feature | ✅ | eb0f1cd8 |
+| 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | ✅ | ca06e0ca |
+| 3e-3 | 151a gợi ý hai nhóm cho việc gõ tay (tách từ 151, làm trước K1) | /feature | ✅ | 4382866d |
 | 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150b cờ Quan trọng, hạn cho issue | /feature | chờ (sau 149) | |
-| 7 | 151 gợi ý hai nhóm | /feature | chờ | |
+| 7 | 151b gợi ý: ghép issue, câu nhắc | /feature | chờ | |
 | 8 | 152 lệnh số đo dùng thật | /feature | chờ | |
 | 9 | Replan sau K2 | /roadmap replan todo | chờ (cần user: K2, 3 tuần) | |
 | 10 | 153 AI nhập nhanh | /feature | chờ (K2 đạt; cần user: re-lock e2e 115) | |
@@ -45,10 +47,24 @@
 K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành cho Todo: story 157–169, ADR 0063–0069; PR #47 giữ 170–178 và 0070–0072.
 
 ## Hẹn kế
-Không hẹn, chờ user gọi.
-Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không chờ gì.
+**Đang chờ user** (2026-12-25): mục 4 trở đi chờ K1, mục 9 và 10 chờ K2. Đã xoá hẹn giờ theo yêu cầu của user; không đặt lại khi chưa có K1.
+Có kết quả K1: viết ADR-0061 rồi làm 148; đọc "Để lại cho story sau" ở spec 147, 150a, 151a.
 
 ## Cần user xác nhận cuối chiến dịch
+- **159, CI của `main` đỏ ổn định** (từ PR #49): e2e AC-7 "Mép trên lệch…" ghi cứng 48px, font của CI (tái hiện được bằng DejaVu Sans) làm dải tên cao hơn. App đúng, test sai. Đã có bản vá (đo dải tên thật bằng `clearance`), user duyệt, đã sửa và khoá lại 2026-12-24 (53/53 xanh với Inter và DejaVu Sans); CI của `main` chỉ xanh khi nhánh này được merge. Chi tiết: Workflow log 159.
+- **PR #52** (hai bản sửa e2e 092, 159, gỡ CI đỏ của `main`): đã merge 2026-12-24.
+- 162: menu đứng yên nên "Dời phải" liên tiếp đưa sticky chui dưới menu (bấm ra ngoài là thấy lại); từ dùng thử, chờ user chọn: thêm cách đặt thẳng vào vị trí bất kỳ, câu ở khay của lệnh trước còn nằm lại.
+- 162: canvas https://claude.ai/artifact/MeRFYT4udfyDaXWpjjkgLH, user chưa xem; mục menu có icon kèm chữ (không bỏ chữ); ở màn hẹp bấm "Lên" liên tiếp thì tên việc có thể chui dưới menu.
+- 162: "Lên đầu" cho việc từng bị bỏ ở GATE design 147, nay user yêu cầu lại; có ở cả việc, sticky và dải Hôm nay (orchestrator chọn). Bấm ra ngoài nay đóng menu. Khoá lại 2 chỗ ở e2e 157 theo quyền uỷ. Bỏ "chừa 18px khi mở ⋯" đã duyệt ở 150a, vì menu nổi không cần nữa.
+- E2e ngoài Todo đỏ một lần khi máy bận, chạy lại xanh, chưa sửa: 030 AC-20, 006b AC-A2 (Issue Translator), 092 AC-5 (Worklog, khác lỗi đã sửa ở 161). Đề xuất một `/bugfix`.
+- 159: khoá lại 7 chỗ của e2e 159 (chờ danh sách request bằng `expect.poll`, không đổi điều kiện kiểm); lỗi kỹ thuật của test, app đúng.
+- Có gì mới: đợt `2026-12-25-todo-priority` (150a, 151a, 162), orchestrator chọn phát hành.
+- **PR #54** (162, 150a, 151a), user yêu cầu tạo 2026-12-25, **không tự merge**. Merge xong thì làm lại nhánh từ `main`.
+- 151a: từ dùng thử, chờ user chọn: đặt hạn "hôm nay" bằng một lần bấm; câu trống của dải nhắc nút "Chọn" (đổi e2e 147). Canvas https://claude.ai/artifact/PhEmvd3Ao9Hah8o9U5LTbB, user chưa xem.
+- 151a: "sắp tới" là hôm nay cộng 3 ngày; mỗi nhóm hiện 3 việc kèm "Xem cả n"; việc gốc nhường việc con; tự gập khi dải đủ 3 mục, dưới 900px mặc định gập; việc thôi đủ điều kiện để lại dòng xám tới lần sắp lại.
+- 150a: từ dùng thử, chờ user chọn: thêm "Bỏ hạn" thẳng vào menu; câu giải thích ở menu của việc đã xong; ô hạn khuất nút Lưu ở màn thấp.
+- 150a: khoá lại ba test e2e 162 (AC-2, AC-5, AC-8) vì menu có thêm hai mục của 150a.
+- 150a: user duyệt design và năm câu hỏi mở theo đề xuất (2026-12-24). Tách 151a (gợi ý cho việc gõ tay) làm trước K1: orchestrator tự quyết theo quyền uỷ, báo user. Migration là **0051** (catchup đã vào `main` với 0048–0050).
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
@@ -78,6 +94,8 @@ Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không c
 - 155: khoá thêm 3 e2e mới, user duyệt 2026-12-23; không đổi test nào đã khoá.
 
 ## Việc user phải làm tay
+- 150a: trên Chrome/Edge Windows: thứ tự ngày/tháng trong ô hạn, chọn bằng lịch (lịch có bị cắt không), Escape khi lịch mở, Unikey/EVKey trong ô ngày.
+- 162: trên Chrome/Edge Windows: ô "Chuyển sang…" trong menu (danh sách hiện đủ, chọn xong menu không đóng), cuộn bằng thanh cuộn thì menu đóng, chạm và vuốt nếu có màn cảm ứng.
 - 159: kéo bằng touchpad và màn cảm ứng (nếu có), lăn chuột lúc đang kéo, đi bằng Tab trên bảng đã xếp, kéo lúc Unikey/EVKey đang soạn chữ; xem trên Windows bằng font Segoe UI.
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).
 - 146a: thử Unikey/EVKey trong ô sửa tên việc và tên sticky (Enter, Escape giữa từ).

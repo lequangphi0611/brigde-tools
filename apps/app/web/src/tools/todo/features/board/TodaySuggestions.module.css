@@ -1,0 +1,50 @@
+/* Gợi ý cho hôm nay (151a). Khu nằm ngoài dải, ngay sau nó, trước bảng sticky. Không nền, không khung. */
+/* Lề trên âm: dải để sẵn 24px dưới nó, khu này đứng gần dải hơn bảng (12px trên, 24px dưới). */
+.area { display: grid; grid-template-columns: repeat(2, minmax(0, 480px)); gap: var(--space-3) var(--space-8); align-items: start; margin: calc(-1 * var(--space-3)) 0 var(--space-6); }
+.group { min-width: 0; }
+.head { display: flex; align-items: center; gap: var(--space-2); height: 24px; color: var(--ink-muted); white-space: nowrap; }
+.heading { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.expand { display: inline-flex; margin-left: auto; }
+.list { list-style: none; margin: 0; padding: 0; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: center; height: 38px; }
+.text { min-width: 0; }
+.title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.meta { display: flex; align-items: center; gap: var(--space-2); min-width: 0; height: 18px; color: var(--ink-muted); }
+.item + li, .gone + li { border-top: 1px solid var(--border-subtle); }
+/* Lý do không bao giờ bị cắt; tên chủ đề là phần co lại. */
+.reason { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.part { display: inline-flex; align-items: center; gap: var(--space-1); }
+.part svg { flex: none; }
+/* Quá hạn, hôm nay, Quan trọng: chữ --ink, không đậm, để tên việc vẫn là chữ nổi nhất; không màu nào chỉ mức gấp. */
+.part[data-strong] { color: var(--ink); }
+/* Ô vuông màu sticky chỉ để nhận ra sticky ở dưới; tên chủ đề luôn là chữ. Không nhãn nền màu như ở dải: khu này phải nhẹ hơn. */
+.topic { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topic::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--topic); }
+.topic[data-color="1"] { --topic: var(--sticky-1-strong); }
+.topic[data-color="2"] { --topic: var(--sticky-2-strong); }
+.topic[data-color="3"] { --topic: var(--sticky-3-strong); }
+.topic[data-color="4"] { --topic: var(--sticky-4-strong); }
+.topic[data-color="5"] { --topic: var(--sticky-5-strong); }
+.topic[data-color="6"] { --topic: var(--sticky-6-strong); }
+/* Vùng bấm của "Chọn" cao bằng cả dòng: 38px. */
+.add { display: inline-flex; }
+.add button { position: relative; }
+.add button::before { content: ""; position: absolute; inset: -5px 0; }
+.gone { display: flex; align-items: center; height: 38px; color: var(--ink-muted); }
+/* Đang gửi: chỉ mờ khi chờ lâu, như "Chọn lại". */
+.busy button[aria-disabled="true"] { cursor: default; animation: dim 0s linear 400ms forwards; }
+@keyframes dim { to { color: var(--ink-muted); } }
+@media (max-width: 899px) {
+  .area { grid-template-columns: minmax(0, 1fr); }
+}
+/* 900–1099px: sidebar còn, mỗi nhóm chỉ khoảng 280px. Dòng lý do chạy cả bề ngang dưới nút, để tên chủ đề còn chỗ. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .head { gap: var(--space-1); }
+  .item { align-content: center; row-gap: 0; }
+  .text { display: contents; }
+  .title { grid-column: 1; grid-row: 1; }
+  .meta { grid-column: 1 / -1; grid-row: 2; }
+  .add { grid-column: 2; grid-row: 1; height: 18px; align-items: center; }
+  .add button { min-height: 24px; }
+  .add button::before { inset: 0; }
+}

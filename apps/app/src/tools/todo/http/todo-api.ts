@@ -16,7 +16,10 @@ import type { PlaceTask } from "../contexts/task-board/application/place-task.ts
 import type { RenameTask } from "../contexts/task-board/application/rename-task.ts";
 import type { SetStickyDeleted } from "../contexts/task-board/application/set-sticky-deleted.ts";
 import type { SetTaskDeleted } from "../contexts/task-board/application/set-task-deleted.ts";
+import type { SetDue } from "../contexts/task-board/application/set-due.ts";
+import type { SetImportant } from "../contexts/task-board/application/set-important.ts";
 import type { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
+import type { PrioritySignal } from "../contexts/task-board/domain/priority-signal.ts";
 import type { TodoTask } from "../contexts/task-board/domain/todo-task.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (145, ADR-0028). */
@@ -44,6 +47,8 @@ export interface TodoApiDeps {
   readonly openChildSticky: OpenChildSticky;
   readonly moveSticky: MoveSticky;
   readonly setBoardLayout: SetBoardLayout;
+  readonly setImportant: SetImportant;
+  readonly setDue: SetDue;
   readonly log: (line: string) => void;
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
 }
@@ -66,10 +71,14 @@ const layoutBodySchema = z.union([
   z.object({ layout: z.literal("free"), spots: z.array(z.object({ stickyId: rowId, x: z.number(), y: z.number() }).strict()).optional() }).strict(),
 ]);
 
-const todayRef = z.object({ kind: z.literal("task"), id: rowId }).strict();
+const itemRef = z.object({ kind: z.literal("task"), id: rowId }).strict();
 /** `day` sai dạng do use case trả `invalid_input`. */
-const todayItemBodySchema = z.object({ day: z.string(), item: todayRef, chosen: z.boolean() }).strict();
-const todayPlaceBodySchema = z.object({ day: z.string(), item: todayRef, before: todayRef.nullable() }).strict();
+const todayItemBodySchema = z.object({ day: z.string(), item: itemRef, chosen: z.boolean() }).strict();
+const todayPlaceBodySchema = z.object({ day: z.string(), item: itemRef, before: itemRef.nullable() }).strict();
+
+/** Ngày của `due` do use case kiểm (`invalid_input`). */
+const importantBodySchema = z.object({ item: itemRef, important: z.boolean() }).strict();
+const dueBodySchema = z.object({ item: itemRef, due: z.string().nullable() }).strict();
 
 const ERROR_STATUS = {
   invalid_input: 400,
@@ -100,6 +109,9 @@ const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position
 /** Sticky con (157): `name`, `color` là `null`, web suy từ việc gốc. */
 const stickyDtoOf = ({ id, name, color, position, parent, spot, doneCount, tasks }: BoardSticky) => ({ id, name, color, position, parent, spot, doneCount, tasks: tasks.map(taskDtoOf) });
 
+/** 150a, 151a: `important` luôn bằng `importantAt !== null`. */
+const signalDtoOf = ({ ref, importantAt, due }: PrioritySignal) => ({ item: ref, important: importantAt !== null, importantAt, due });
+
 /** `:id` không phải số nguyên dương → `0`, không trùng hàng nào: trả cùng 404 với id không tồn tại. */
 const idOf = (c: Context): number => {
   const raw = c.req.param("id") ?? "";
@@ -128,8 +140,8 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
   const fail = (c: Context, error: keyof typeof ERROR_STATUS): Response => c.json({ error }, ERROR_STATUS[error]);
 
   api.route("GET", `${base}/board`, { tool, access: "read" }, handle("board", (c) => {
-    const { layout, stickies, today } = deps.getBoard.get(actorOf(c));
-    return c.json({ layout, stickies: stickies.map(stickyDtoOf), today });
+    const { layout, stickies, today, signals } = deps.getBoard.get(actorOf(c));
+    return c.json({ layout, stickies: stickies.map(stickyDtoOf), today, signals: signals.map(signalDtoOf) });
   }));
 
   api.route("POST", `${base}/stickies`, write, handle("add-sticky", async (c) => {
@@ -231,6 +243,20 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
     const data = body.data;
     const command = data.layout === "grid" ? data : { layout: data.layout, spots: data.spots?.map(({ stickyId, x, y }) => ({ stickyId, spot: { x, y } })) };
     const out = deps.setBoardLayout.set(actorOf(c), command);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/signals/important`, write, handle("signal-important", async (c) => {
+    const body = importantBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.setImportant.set(actorOf(c), body.data.item, body.data.important);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/signals/due`, write, handle("signal-due", async (c) => {
+    const body = dueBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.setDue.set(actorOf(c), body.data.item, body.data.due);
     return out.ok ? c.json({ ok: true }) : fail(c, out.error);
   }));
 }

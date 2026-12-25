@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { arrangeTargets, menuKeys } from "./board-logic.ts";
+import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { refocusAfterVanish } from "./ActionRow.tsx";
+import { arrangeTargets, menuKeys, topTarget } from "./board-logic.ts";
 import { chooseForToday, placeTodayItem } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
+import type { TaskSignal } from "./signal-logic.ts";
 import type { TickError } from "./tick-sender.ts";
 import { focusStayed } from "./focus.ts";
 import { dayLabel, focusAfterRechoose, type TodayRowView, type TodayView } from "./today-logic.ts";
@@ -11,7 +13,9 @@ import styles from "./TodayStrip.module.css";
 
 interface TodayStripProps {
   readonly view: TodayView;
-  /** Khoá của hàng nút đang mở trên cả trang (`menuKeys`). */
+  /** Cờ và hạn theo id việc (150a), cùng nguồn với sticky. */
+  readonly signals: ReadonlyMap<number, TaskSignal>;
+  /** Khoá của menu đang mở trên cả trang (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
   /** Đang gửi một lệnh sắp xếp, chuyển hay Hôm nay: các nút báo bận. */
@@ -19,10 +23,12 @@ interface TodayStripProps {
   /** Lỗi tick theo sticky (cùng nguồn với câu lỗi trong sticky). */
   readonly tickErrors: ReadonlyMap<number, TickError>;
   readonly onToggle: (taskId: number, stickyId: number, title: string, done: boolean) => void;
+  /** Đứng ở hàng tiêu đề, sau ngày: nút "Gợi ý (n)" (151a). */
+  readonly headExtra?: ReactNode;
 }
 
 /** Dải "Hôm nay" (147): các việc đã chọn cho hôm nay, đứng trên lưới sticky. */
-export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle }: TodayStripProps) {
+export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, onToggle, headExtra }: TodayStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** Ngày mà người dùng đã mở danh sách hôm trước bị gập; sang ngày mới thì gập lại. */
@@ -75,7 +81,9 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
     if (targets === null) return null;
     const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
       void placeTodayItem({ day: view.day, taskId, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count));
+    const first = topTarget(openIds, taskId);
     return {
+      top: first === null ? null : step(first, 0),
       up: targets.up === null ? null : step(targets.up, targets.index - 1),
       down: targets.down === null ? null : step(targets.down, targets.index + 1),
     };
@@ -91,6 +99,7 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
           <span className={`${styles.date} t-meta`} data-testid="todo-today-date">
             {dayLabel(view.day)}
           </span>
+          {headExtra}
           {view.reminder === null ? null : (
             <span className="t-meta" data-testid="todo-today-reminder">
               {todoCopy.todayReminder(view.reminder)}
@@ -110,8 +119,14 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
                 <TodayItemRow
                   key={row.taskId}
                   item={row}
+                  signal={row.done ? null : (signals.get(row.taskId) ?? null)}
+                  day={view.day}
                   menuOpen={openMenu === key}
-                  onMenu={(open) => onMenu(open ? key : null)}
+                  onMenu={(open) => onMenu((current) => (open ? key : current === key ? null : current))}
+                  onVanished={(held) => {
+                    onMenu((current) => (current === key ? null : current));
+                    refocusAfterVanish(held, headingRef.current);
+                  }}
                   busy={busy}
                   order={orderOf(row)}
                   onRemove={() => remove(row)}
