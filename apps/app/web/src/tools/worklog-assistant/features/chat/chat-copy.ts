@@ -37,7 +37,6 @@ export const copy = {
     loadError: { title: "Không tải được chat", body: "App không phản hồi: kiểm tra app còn chạy rồi thử lại.", retry: "Thử lại" },
   },
   table: {
-    region: "Bảng nháp",
     columns: { date: "Ngày", ticket: "Ticket log", ref: "Tham chiếu", duration: "Giờ", description: "Description", status: "Trạng thái" },
     label: (hm: string) => `Thay đổi nháp lúc ${hm}`,
     statusDraft: "Nháp",
@@ -54,7 +53,6 @@ export const copy = {
   },
   /** Bảng worklog đã log trong tin câu hỏi (101 D-5, UI-1, UI-3). */
   logged: {
-    region: "Worklog đã log",
     columns: { date: "Ngày", start: "Bắt đầu", ticket: "Ticket log", duration: "Giờ", summary: "Tiêu đề ticket", status: "Trạng thái" },
     label: (hm: string) => `Worklog đã log trên Jira, chụp lúc ${hm}`,
     status: "Đã log",
@@ -147,7 +145,7 @@ export const copy = {
       outside: "Ngoài bộ rule",
       missing: "Thiếu giờ",
       ticketPlaceholder: "vd. ABC-123",
-      refPlaceholder: "vd. #12",
+      refPlaceholder: (pattern: string | null) => `vd. ${pattern ?? "#12"}`,
       durationPlaceholder: "vd. 1h30",
       descriptionPlaceholder: "Description",
       ticketLabel: (i: number) => `Ticket log dòng ${i}`,
@@ -232,6 +230,9 @@ export const copy = {
       unavailable: 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
     },
     referenceHelp: "Jira chỉ nhận Description. Ghi tham chiếu đúng mẫu vào Description của dòng này, lưu nháp rồi log lại.",
+    referenceHelpFor: (project: string, patterns: readonly string[]) =>
+      `Jira chỉ nhận Description. Mẫu của dự án ${project}: ${patterns.join(" hoặc ")}. Ghi vào Description của dòng này, lưu nháp rồi log lại.`,
+    rulesLink: "Mở Bộ rule",
     irreversible: "Ghi lên Jira không hoàn tác được trong tool. Jira có thể gửi email cho người theo dõi ticket.",
     confirm: (n: number) => `Log ${n} dòng lên Jira`,
     cancel: "Huỷ",

@@ -5,6 +5,7 @@ import { Dialog } from "../../../../shared/ui/Dialog.tsx";
 import { IconClock, IconExternal, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { patternsForTicket, useActiveRuleRows } from "../rules/index.ts";
 import { copy } from "./chat-copy.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { noticeForFlavor, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
@@ -33,6 +34,7 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
   const resultRef = useRef<HTMLDivElement>(null);
   const b = useLogBatch(dates, onRefresh);
   const flavor = useJiraFlavor();
+  const ruleRows = useActiveRuleRows();
   const { phase } = b;
 
   const preview = b.read?.ok === true ? b.read.preview : null;
@@ -87,7 +89,7 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
           </p>
         ) : null}
 
-        {showSelection ? <SelectionBody view={view} summaryId={summaryId} disabled={logging} onToggle={b.toggle} /> : null}
+        {showSelection ? <SelectionBody view={view} summaryId={summaryId} disabled={logging} onToggle={b.toggle} ruleRows={ruleRows} onNavigate={onClose} /> : null}
 
         {phase === "done" && result !== null ? <ResultBody view={result} summaryId={resultSummaryId} summaryRef={resultRef} onNavigate={onClose} /> : null}
       </div>
@@ -190,9 +192,12 @@ interface SelectionBodyProps {
   readonly summaryId: string;
   readonly disabled: boolean;
   readonly onToggle: (date: string, selected: boolean) => void;
+  /** 191 B1: dòng dự án của bộ rule đang dùng, để câu nhắc tham chiếu nói đúng mẫu. */
+  readonly ruleRows: ReturnType<typeof useActiveRuleRows>;
+  readonly onNavigate: () => void;
 }
 
-function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyProps) {
+function SelectionBody({ view, summaryId, disabled, onToggle, ruleRows, onNavigate }: SelectionBodyProps) {
   const base = useId();
   const ticketsHeadingId = `${base}-tickets`;
   const blocked = view.summary.blocked > 0;
@@ -321,9 +326,7 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
                       </div>
                     ) : null}
                     {l.blocks.some((c) => c.code === "reference_missing") ? (
-                      <p className={`${styles.message} ${styles.muted} t-meta`} data-testid="worklog-log-block-help">
-                        {t.referenceHelp}
-                      </p>
+                      <ReferenceHelp ticket={l.ticket} ruleRows={ruleRows} onNavigate={onNavigate} />
                     ) : null}
                     {l.duplicates.length > 0 ? (
                       <ul className={styles.dups}>
@@ -349,6 +352,21 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
         </section>
       ) : null}
     </>
+  );
+}
+
+/** Câu dưới dòng bị chặn vì tham chiếu (191 B1): nói mẫu của dự án khi chắc dự án nào, kèm lối sang Bộ rule. */
+function ReferenceHelp({ ticket, ruleRows, onNavigate }: { readonly ticket: string; readonly ruleRows: ReturnType<typeof useActiveRuleRows>; readonly onNavigate: () => void }) {
+  const found = patternsForTicket(ticket, ruleRows);
+  return (
+    <div className={`${styles.help} t-meta`}>
+      <p className={styles.muted} data-testid="worklog-log-block-help">
+        {found === null ? t.referenceHelp : t.referenceHelpFor(found.project, found.patterns)}
+      </p>
+      <Link to="/worklog-assistant/rules" className={styles.link} data-testid="worklog-log-rules-link" onClick={onNavigate}>
+        {t.rulesLink}
+      </Link>
+    </div>
   );
 }
 
