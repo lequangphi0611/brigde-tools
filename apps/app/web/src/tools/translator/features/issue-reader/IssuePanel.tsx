@@ -32,7 +32,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   const close = useCloseIssuePanel(list);
   const navigate = useNavigate();
   usePanelFocus(panelRef, issueId, close);
-  const { mode: layout, coverTop } = usePanelLayout();
+  const { mode: layout, coverTop } = usePanelLayout(issueId);
 
   // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` và search lúc mở để đóng panel vẫn lùi đúng.
   const router = useRouter();
