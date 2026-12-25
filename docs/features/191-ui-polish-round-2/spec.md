@@ -239,3 +239,4 @@ Danh sách duy nhất, thay mục cùng tên ở spec 190; xếp theo độ đá
 |---|---|---|
 | Gộp spec | 2026-12-25 | Phần 0: 4, Phần A: 14, Phần B: 13 mục; chỉ đọc code và grep e2e, chưa chạy test. A3 phải đổi cách làm vì vướng 112:588 |
 | Phần 0 | 2026-12-25 | N4, N2, N3, N1 đã làm (N4 chưa áp vào hộp nào, để A8/B12); typecheck xanh, unit 9184 đạt 2 bỏ qua, e2e các spec ghi ở "Khoá" 139/139 và 25 file liên quan 506/506; chưa chạy pnpm verify đủ bộ |
+| Phần A | 2026-12-25 | A1 đến A14 đã làm. Thu nhỏ: A2 giữ hiện dòng "Issue đã tải nội dung, mới cập nhật trước." khi panel nằm cạnh (112 AC-4 bấm vào dòng này, ẩn đi thì đỏ); A8 không thêm câu báo sau khi khoá tài khoản (spec không có câu). A3 đo lệch dòng đầu 1px (112:588, 027:620 xanh). Unit 9184 đạt 2 bỏ qua, sau đó thêm 1 test (web 1753/1753); e2e các spec ở "Khoá" cùng file liên quan xanh (trừ 007, 013a, 032, 058 ghi cứng cổng, chưa chạy ở bước này); chưa chạy pnpm verify đủ bộ |

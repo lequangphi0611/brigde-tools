@@ -15,7 +15,6 @@
 .muted { color: var(--ink-muted); }
 /* Dòng báo đã tự chuyển sang tab Tất cả sau khi tìm (107b). */
 .autoSwitched { margin: 0; color: var(--ink); }
-/* Panel issue nằm cạnh (191 A2): bớt khoảng trên, câu mô tả chỉ còn cho trình đọc màn hình. */
+/* Panel issue nằm cạnh (191 A2): bớt khoảng trên. Câu mô tả giữ nguyên (112 AC-4 bấm vào nó). */
 :global(html[data-issue-panel="side"]) .list { padding-top: var(--space-3); }
 :global(html[data-issue-panel="side"]) .listFirst { padding-top: 0; }
-:global(html[data-issue-panel="side"]) .about { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
