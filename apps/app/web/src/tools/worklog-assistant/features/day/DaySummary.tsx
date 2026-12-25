@@ -54,7 +54,7 @@ export function DaySummary({ day, labelId, refreshing, onRefresh, showEmptyHint 
             {copy.empty}
           </p>
           {showEmptyHint ? (
-            <p className={`${styles.muted} t-body`} data-testid="worklog-day-empty-hint">
+            <p className={`${styles.hint} t-body`} data-testid="worklog-day-empty-hint">
               {copy.emptyHint}
             </p>
           ) : null}

@@ -79,7 +79,7 @@ export function RuleSetDialog(p: RuleSetDialogProps) {
       </div>
       <div className={styles.actions}>
         <Button
-          variant="primary"
+          variant={p.kind === "delete" ? "danger" : "primary"}
           type={withName ? "submit" : "button"}
           data-testid="worklog-rules-set-dialog-confirm"
           disabled={p.pending}

@@ -84,52 +84,66 @@ function Page({ username }: { readonly username: string | null }) {
   const rerunBlock: RerunBlock | null =
     aiReason !== null ? "ai" : list === undefined ? (query.isError ? "channels_error" : "channels_loading") : null;
 
+  // 191 B13: memo đã xong đứng sau danh sách channel; đang chạy hay lỗi thì trước. Chốt khi thấy memo lần đầu, để memo vừa chạy xong
+  // trước mắt người dùng không nhảy chỗ.
+  const [memoPlace, setMemoPlace] = useState<{ readonly id: number; readonly after: boolean } | null>(null);
+  if (memo !== null && memoPlace?.id !== memo.id) setMemoPlace({ id: memo.id, after: memo.status === "done" });
+  const memoAfter = memo !== null && memoPlace?.after === true;
+
+  const memoBlock = (
+    <div key="memo" className={styles.memo} data-after={String(memoAfter)}>
+      <MemoSection
+        username={username}
+        memo={memo}
+        loadFailed={latest.isError}
+        onRetry={() => void latest.refetch()}
+        rerunBlock={rerunBlock}
+        onRerun={rerun}
+        focusStamp={memoFocus}
+      />
+    </div>
+  );
+  const listBlock =
+    list !== undefined ? (
+    <Loaded
+      key="list"
+      list={list}
+      listStamp={query.dataUpdatedAt}
+      reloading={query.isFetching}
+      failed={query.isError}
+      reload={() => query.refetch()}
+      create={{ aiBlocked: aiReason !== null, runningBlocked: running, busy, memoShown: memo !== null, outcome, open: create.open, dismiss: dismissOutcome }}
+    />
+  ) : (
+    <div key="list" className={styles.column}>
+      {query.isError ? (
+        <Notice
+          variant="error"
+          role="alert"
+          flush
+          testId="catchup-channels-error"
+          title={copy.errorTitle}
+          actions={<Button data-testid="catchup-channels-retry" onClick={() => void query.refetch()}>{copy.retry}</Button>}
+        >
+          <p>{copy.errorBody}</p>
+        </Notice>
+      ) : (
+        <p className="t-meta" role="status" aria-busy="true" data-testid="catchup-channels-loading">{copy.loading}</p>
+      )}
+      {selection.selected.length > 0 ? <p className="t-meta" data-testid="catchup-channels-kept">{copy.kept}</p> : null}
+    </div>
+  );
+
   return (
     <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="catchup-channels-page">
       <div className={styles.body}>
         <p className={`${styles.intro} t-meta`}>{copy.lead}</p>
         <div className={styles.columns}>
-          {/* Luôn gắn, rỗng thì CSS ẩn: gỡ rồi gắn lại sẽ làm khung memo mất dạng đang chọn. */}
+          {/* Hai khối này luôn gắn, rỗng thì CSS ẩn: gỡ rồi gắn lại sẽ làm khung memo mất dạng đang chọn. */}
           <div className={styles.top}>
             {aiReason !== null ? <AiNotice reason={aiReason} isAdmin={isAdmin} focusRequested={aiFocus} onFocused={() => setAiFocus(false)} /> : null}
-            <MemoSection
-              username={username}
-              memo={memo}
-              loadFailed={latest.isError}
-              onRetry={() => void latest.refetch()}
-              rerunBlock={rerunBlock}
-              onRerun={rerun}
-              focusStamp={memoFocus}
-            />
           </div>
-          {list !== undefined ? (
-            <Loaded
-              list={list}
-              listStamp={query.dataUpdatedAt}
-              reloading={query.isFetching}
-              failed={query.isError}
-              reload={() => query.refetch()}
-              create={{ aiBlocked: aiReason !== null, runningBlocked: running, busy, memoShown: memo !== null, outcome, open: create.open, dismiss: dismissOutcome }}
-            />
-          ) : (
-            <div className={styles.column}>
-              {query.isError ? (
-                <Notice
-                  variant="error"
-                  role="alert"
-                  flush
-                  testId="catchup-channels-error"
-                  title={copy.errorTitle}
-                  actions={<Button data-testid="catchup-channels-retry" onClick={() => void query.refetch()}>{copy.retry}</Button>}
-                >
-                  <p>{copy.errorBody}</p>
-                </Notice>
-              ) : (
-                <p className="t-meta" role="status" aria-busy="true" data-testid="catchup-channels-loading">{copy.loading}</p>
-              )}
-              {selection.selected.length > 0 ? <p className="t-meta" data-testid="catchup-channels-kept">{copy.kept}</p> : null}
-            </div>
-          )}
+          {memoAfter ? [listBlock, memoBlock] : [memoBlock, listBlock]}
         </div>
       </div>
       {create.draft !== null ? <ConfirmDialog draft={create.draft} pending={create.pending} onSubmit={create.submit} onClose={create.close} /> : null}

@@ -61,7 +61,7 @@ Route web khai báo ở `apps/app/web/src/tools/worklog-assistant/routes.ts`; ba
 Chung cho các màn (190):
 
 - Trang con có đường về một lần bấm trên thanh trên (`worklog-trail-parent`): soạn chat và lịch về "Worklog của tôi", bộ rule về "Kết nối Jira".
-- Bộ rule và bảng nháp chat còn thay đổi chưa lưu thì rời trang (link, back) hiện hộp `worklog-leave-dialog` ("Ở lại" / "Rời trang, bỏ thay đổi"), tải lại thì trình duyệt hỏi; không hỏi khi chỉ đổi `?…` của cùng trang hay khi đích là `/login`, `/setup` (`shared/LeaveGuard.tsx`).
+- Bộ rule và bảng nháp chat còn thay đổi chưa lưu thì rời trang (link, back) hiện hộp `worklog-leave-dialog` ("Ở lại" / "Rời trang, bỏ thay đổi"), tải lại thì trình duyệt hỏi; app tự đổi `?…` của cùng trang (link, replace) thì không hỏi, còn back/forward đổi `?…` thì hỏi (191 B3); đích là `/login`, `/setup` không hỏi (`shared/LeaveGuard.tsx`).
 - Bảng nháp nhắc khi ô Tham chiếu chưa có trong Description (`worklog-board-entry-ref-note`, chỉ nhắc); hộp log giải thích dòng bị chặn vì tham chiếu (`worklog-log-block-help`). Mỗi lúc một nút primary: log được thì "Log ngày này lên Jira", còn thay đổi thì "Lưu nháp".
 - Chưa có key AI: câu `worklog-chat-manual-hint` chỉ đường tự nhập. Ngày trống trên trang ngày: `worklog-day-empty-hint`. Vừa kết nối Jira lần đầu: link `worklog-jira-next-link`.
 

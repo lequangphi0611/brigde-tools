@@ -1,4 +1,5 @@
 import { useId, type RefObject } from "react";
+import { patternsForTicket, useActiveRuleRows } from "../rules/index.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
@@ -52,6 +53,10 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
   const formIssues = state.issues.filter((i) => i.field === "form");
   const count = issueCount(state);
   const full = state.rows.length >= MAX_ENTRIES_PER_DAY;
+  const ruleRows = useActiveRuleRows();
+  // 191 B2: mỗi lúc đúng một nút xanh. Còn thay đổi → Lưu; đã lưu và log được → Log; chưa có dòng nào → Thêm dòng.
+  const primary = dirty ? "save" : log.enabled ? "log" : state.rows.length === 0 ? "add" : "save";
+  const variantOf = (button: typeof primary) => (button === primary ? "primary" : "secondary");
   return (
     <form
       className={styles.block}
@@ -70,25 +75,7 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
         <span className={`${styles.muted} t-meta`} data-testid="worklog-board-draft-count">
           {d.count(state.rows.length)}
         </span>
-        <span className={styles.logAction} ref={logButtonRef}>
-          <Button
-            variant={log.enabled ? "primary" : "secondary"}
-            data-testid="worklog-board-log"
-            disabled={!log.enabled}
-            {...(log.hint !== null ? { "aria-describedby": logHintId } : {})}
-            onClick={() => {
-              if (log.enabled) onLog();
-            }}
-          >
-            {copy.board.log}
-          </Button>
-        </span>
       </div>
-      {log.hint !== null ? (
-        <p id={logHintId} className={`${styles.muted} t-meta`} data-testid="worklog-board-log-hint" data-reason={log.hint}>
-          {copy.board.logHint[log.hint]}
-        </p>
-      ) : null}
       {state.rows.length === 0 ? (
         <p className={`${styles.muted} t-body`} data-testid="worklog-board-draft-empty">
           {d.empty}
@@ -105,12 +92,13 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
               onEdit={onEdit}
               onBlurDuration={onBlurDuration}
               onRemove={onRemove}
+              refPattern={patternsForTicket(row.ticket, ruleRows)?.patterns[0] ?? null}
             />
           ))}
         </>
       )}
       <div className={styles.addLine}>
-        <Button variant="secondary" data-testid="worklog-board-add" disabled={full} onClick={onAdd}>
+        <Button variant={variantOf("add")} data-testid="worklog-board-add" disabled={full} onClick={onAdd}>
           <IconPlus />
           {d.add}
         </Button>
@@ -121,8 +109,7 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
         ) : null}
       </div>
 
-      <div className={styles.saveBar}>
-        <div role="alert" className={styles.live}>
+      <div role="alert" className={styles.live}>
           {state.conflict !== null ? (
             <Notice
               variant="warning"
@@ -140,8 +127,8 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
               <p>{copy.board.conflict.body(state.conflict.version ?? 0)}</p>
             </Notice>
           ) : null}
-        </div>
-        <div className={styles.saveLine}>
+      </div>
+      <div className={styles.saveBar}>
           {dirty ? (
             <span className={`${styles.dirtyBadge} t-meta`} data-testid="worklog-board-dirty">
               {copy.board.dirty}
@@ -183,11 +170,28 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
             <Button variant="secondary" data-testid="worklog-board-discard" disabled={(!dirty && !state.attempted && state.issues.length === 0) || saving} onClick={onDiscard}>
               {copy.board.discard}
             </Button>
-            <Button variant={log.enabled ? "secondary" : "primary"} type="submit" data-testid="worklog-board-save" disabled={saving || state.conflict !== null} {...(saving ? { "aria-busy": true } : {})}>
+            <Button variant={variantOf("save")} type="submit" data-testid="worklog-board-save" disabled={saving || state.conflict !== null} {...(saving ? { "aria-busy": true } : {})}>
               {saving ? copy.board.saving : copy.board.save}
             </Button>
+            <span ref={logButtonRef}>
+              <Button
+                variant={variantOf("log")}
+                data-testid="worklog-board-log"
+                disabled={!log.enabled}
+                {...(log.hint !== null ? { "aria-describedby": logHintId } : {})}
+                onClick={() => {
+                  if (log.enabled) onLog();
+                }}
+              >
+                {copy.board.log}
+              </Button>
+            </span>
           </div>
-        </div>
+          {log.hint !== null ? (
+            <p id={logHintId} className={`${styles.muted} ${styles.logHint} t-meta`} data-testid="worklog-board-log-hint" data-reason={log.hint}>
+              {copy.board.logHint[log.hint]}
+            </p>
+          ) : null}
       </div>
     </form>
   );
@@ -201,9 +205,11 @@ interface EntryRowProps {
   readonly onEdit: (key: string, field: RowField, value: string) => void;
   readonly onBlurDuration: (key: string) => void;
   readonly onRemove: (key: string) => void;
+  /** 191 B4: mẫu tham chiếu đầu của dự án khớp ticket; `null` khi không chắc dự án. */
+  readonly refPattern: string | null;
 }
 
-function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove }: EntryRowProps) {
+function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, refPattern }: EntryRowProps) {
   const base = useId();
   const d = copy.board.draft;
   const titleId = `${base}-title`;
@@ -220,7 +226,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
     return issue === undefined ? null : { text: issueText(issue), path: issue.path, code: issue.code };
   };
   const refNoteId = `${base}-ref-note`;
-  const refNote = refMissingFromDescription(row.ref, row.description);
+  const refNote = refMissingFromDescription(row.ref, row.description, row.ticket);
   const fieldProps = (field: RowField, extra: readonly string[] = []) => {
     const err = errorOf(field);
     const describedBy = [err !== null ? errorId(field) : null, ...extra].filter((x) => x !== null).join(" ");
@@ -290,7 +296,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             className={`${styles.input} ${styles.mono}`}
             type="text"
             aria-label={d.refLabel(index)}
-            placeholder={d.refPlaceholder}
+            placeholder={d.refPlaceholder(refPattern)}
             data-testid="worklog-board-entry-ref"
             value={row.ref}
             autoComplete="off"
@@ -326,7 +332,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
       </div>
       <textarea
         className={styles.textarea}
-        rows={2}
+        rows={1}
         aria-label={d.descriptionLabel(index)}
         placeholder={d.descriptionPlaceholder}
         data-testid="worklog-board-entry-description"
@@ -336,8 +342,9 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
       />
       {errorLine("description", errorOf("description"))}
       {refNote ? (
-        <p id={refNoteId} className={`${styles.muted} t-meta`} data-testid="worklog-board-entry-ref-note">
-          {copy.board.refNotInDescription}
+        <p id={refNoteId} className={`${styles.refNote} t-meta`} data-testid="worklog-board-entry-ref-note">
+          <IconWarn />
+          <span>{copy.board.refNotInDescription}</span>
         </p>
       ) : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}

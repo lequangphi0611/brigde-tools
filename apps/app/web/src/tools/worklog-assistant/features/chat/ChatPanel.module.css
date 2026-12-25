@@ -5,6 +5,7 @@
 .muted { margin: 0; color: var(--ink-muted); }
 .link { color: var(--ai); }
 .warning { color: var(--status-warning); }
+.manual { margin: 0; color: var(--ink); }
 
 .log { display: flex; flex-direction: column; gap: var(--space-4); min-height: 320px; max-height: calc(100vh - 360px); overflow-y: auto; padding: var(--space-1) 0; min-width: 0; }
 .intro { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
@@ -18,7 +19,7 @@
 .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Bảng trong chat */
-.tableBlock { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.tableBlock { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; container-type: inline-size; }
 .tableScroll { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
 .table { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 20px; }
 .table th { text-align: left; padding: var(--space-2); color: var(--ink-muted); font-weight: 500; border-bottom: 1px solid var(--border); }
@@ -32,8 +33,6 @@
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mono { font-family: var(--font-mono); }
 .table td.ref { font-size: 12px; }
-/* Cột trạng thái 64px (190 B9): xuống dòng trước hậu tố, không cắt giữa "· mới". */
-.suffix { white-space: nowrap; }
 .description { min-width: 0; }
 /* 113: ô "Tiêu đề ticket" của bảng worklog đã log — summary rồi description một dòng. */
 .summaryCell { display: flex; flex-direction: column; min-width: 0; }
@@ -44,6 +43,30 @@
 .tableFoot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .tableFoot .link { margin-left: auto; }
 .tableFoot .link[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
+
+.snapshot { margin: 0; }
+
+/*
+ * 191 B5: khung chat hẹp, mỗi hàng là lưới hai dòng: ngày, ticket, tham chiếu, giờ, trạng thái; rồi cột thứ năm (Description / Tiêu đề
+ * ticket) trải hết. Thứ tự DOM giữ sáu cột. Bảng đã log: ngày, bắt đầu, ticket, giờ, trạng thái.
+ */
+@container (max-width: 639px) {
+  .table { display: block; min-width: 0; }
+  .table colgroup { display: none; }
+  .table thead, .table tbody, .table tfoot, .totalRow, .totalRow td { display: block; }
+  .table tr:not(.totalRow) { display: grid; grid-template-columns: 40px 80px minmax(0, 1fr) 60px 68px; column-gap: var(--space-2); row-gap: 2px; align-items: baseline; padding: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+  .loggedTable tr:not(.totalRow) { grid-template-columns: 40px 40px minmax(0, 1fr) 52px 56px; }
+  .table thead tr { border-bottom-color: var(--border); }
+  .table th, .table tr:not(.totalRow) td { padding: 0; border: 0; min-width: 0; }
+  .table tr > :nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
+  .table thead tr > :nth-child(5) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container (max-width: 379px) {
+  .table tr:not(.totalRow) { grid-template-columns: 38px 58px minmax(0, 1fr) 52px 44px; column-gap: 6px; }
+  .loggedTable tr:not(.totalRow) { grid-template-columns: 38px 40px minmax(0, 1fr) 52px 44px; }
+  .table tr:not(.totalRow) td.num:nth-child(4) { white-space: normal; }
+  .badgeGap > * { white-space: normal; }
+}
 
 /* Câu trả lời câu hỏi (101 UI-1): chữ + bảng worklog đã log + một link */
 .answer { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

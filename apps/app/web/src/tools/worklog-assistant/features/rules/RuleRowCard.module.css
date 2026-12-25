@@ -33,3 +33,4 @@
   .label { padding-top: 0; }
   .workTypeHead, .workTypeRow { grid-template-columns: minmax(0, 1fr) 160px var(--control-h); }
 }
+.required { color: var(--ink); font-weight: 600; }

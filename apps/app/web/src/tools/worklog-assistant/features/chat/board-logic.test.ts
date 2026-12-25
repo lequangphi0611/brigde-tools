@@ -164,14 +164,20 @@ describe("thanh ngày của bảng (UI-5 làm rõ 9, 12)", () => {
   });
 });
 
-describe("refMissingFromDescription (190 B1)", () => {
-  it("nhắc khi Description không chứa đúng chữ ở ô Tham chiếu", () => {
-    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục")).toBe(true);
-    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục #101")).toBe(true);
+describe("refMissingFromDescription (190 B1, 191 B4)", () => {
+  it("nhắc khi Description không chứa chữ ở ô Tham chiếu", () => {
+    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục", "WEB-12")).toBe(true);
+    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục #101", "WEB-12")).toBe(true);
   });
 
   it("không nhắc khi Description đã có tham chiếu hoặc ô Tham chiếu trống", () => {
-    expect(refMissingFromDescription(" acme/web#101 ", "Sửa bố cục (acme/web#101)")).toBe(false);
-    expect(refMissingFromDescription("  ", "Sửa bố cục")).toBe(false);
+    expect(refMissingFromDescription(" acme/web#101 ", "Sửa bố cục (acme/web#101)", "")).toBe(false);
+    expect(refMissingFromDescription("  ", "Sửa bố cục", "")).toBe(false);
+  });
+
+  it("không nhắc khi tham chiếu trùng ticket log của dòng; so không phân biệt hoa thường", () => {
+    expect(refMissingFromDescription("abc-1", "Sửa bố cục", " ABC-1 ")).toBe(false);
+    expect(refMissingFromDescription("ACME/Web#101", "Sửa acme/web#101", "")).toBe(false);
+    expect(refMissingFromDescription("ABC-2", "Sửa bố cục", "ABC-1")).toBe(true);
   });
 });
