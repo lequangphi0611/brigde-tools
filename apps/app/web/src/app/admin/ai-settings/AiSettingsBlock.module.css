@@ -1,5 +1,5 @@
-/* Khối của trang Cài đặt AI (068): thẻ viền như StatusSection, form tối đa 560px. Dáng form key dùng chung với 073 ở ai-connection/AiKeyForm.module.css. */
-.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+/* Khối của trang Cài đặt AI (068): khối ngăn bằng đường kẻ (192), như StatusSection, form tối đa 560px. Dáng form key dùng chung với 073 ở ai-connection/AiKeyForm.module.css. */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6) 0 0; border-top: 1px solid var(--border-subtle); min-width: 0; }
 .head { composes: head from "../../ai-connection/AiKeyForm.module.css"; }
 .heading { composes: heading from "../../ai-connection/AiKeyForm.module.css"; }
 .headAction { composes: headAction from "../../ai-connection/AiKeyForm.module.css"; }
@@ -22,7 +22,3 @@
 .radios { composes: radios from "../../ai-connection/AiKeyForm.module.css"; }
 .radio { composes: radio from "../../ai-connection/AiKeyForm.module.css"; }
 .facts { composes: facts from "../../ai-connection/AiKeyForm.module.css"; gap: var(--space-1) var(--space-4); }
-
-@media (max-width: 899px) {
-  .block { padding: var(--space-4); }
-}

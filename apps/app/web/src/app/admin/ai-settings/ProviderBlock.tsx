@@ -23,6 +23,15 @@ function WithCode({ text }: { readonly text: { readonly before: string; readonly
   );
 }
 
+/** Lệnh so bản dịch của hai cách (071), trang đặt trong phần "Bảo mật và kiểm tra nâng cao" (192). */
+export function ParityHint() {
+  return (
+    <p className="t-meta">
+      <WithCode text={copy.provider.parityHint} />
+    </p>
+  );
+}
+
 /**
  * Khối "Cách gọi model khi dịch" (071): chọn radio là gửi ngay một `PUT …/provider` (không xác nhận); badge giữ giá trị server đã lưu;
  * lỗi → về lựa chọn cũ + câu lỗi tại chỗ (giữ tới lần chọn kế tiếp, hoặc tới khi dữ liệu server làm câu lỗi cũ: `keepProviderError`).
@@ -109,11 +118,6 @@ export function ProviderBlock({ view }: ProviderBlockProps) {
       ) : error !== null ? (
         <p id={errorId} className={`${blockStyles.error} t-meta`} role="alert" data-testid="ai-provider-error" data-error={error.error} {...(error.reason !== undefined ? { "data-reason": error.reason } : {})}>
           {error.text}
-        </p>
-      ) : null}
-      {v.showParityHint ? (
-        <p className={`${styles.line} t-meta`}>
-          <WithCode text={copy.provider.parityHint} />
         </p>
       ) : null}
     </section>
