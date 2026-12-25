@@ -42,3 +42,4 @@
 - Khoá lại 006b AC-A2, AC-A3: rời trang issue trước khi bản dịch mới về (đang xem thì app tính là đã đọc, đúng luật; test cũ thua cuộc đua khi máy chậm, tái hiện chắc chắn bằng chờ 2 giây). Điều kiểm tra giữ nguyên.
 - Sau review (ea20de9): unit 9285 xanh; e2e 1608 xanh, 11 đỏ = 9 cổng cứng (riêng 27/27) + 006b AC-A2, AC-A3 đã sửa. Ảnh r4 đã chụp, không trang nào tràn ngang.
 - Còn: tester thử lại (2 người), designer nghiệm thu r4, sửa nốt, kết thúc (Bước 4).
+- Vụn thấy ở r4 390px, đưa vào lượt sửa cuối: "Thiếu giờ" và "Ticket log" gãy dòng ở bảng chat; tên ngày gãy hai dòng cạnh ô ngày ở trang Worklog theo ngày; dấu "·" mồ côi cuối dòng ở đầu panel issue và Tình trạng; "3h 30m" sát mép ô ở Lịch.
