@@ -374,3 +374,4 @@ Mỗi bước một commit, theo TDD.
 | 3 E2e | 2026-12-25 | Test nháp dời về `e2e/specs/150a-todo-important-due.spec.ts`; orchestrator tự chạy: đỏ 53/53 vì chưa có route và mục menu |
 | GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, nhận các chỗ `e2e-writer` tự hiểu (mất câu trả lời khi lưu hạn thì báo lỗi và giữ ô; svg quá hạn nằm trong `todo-task-due`) |
 | 4 Implement | 2026-12-25 | `be256142` tới `83e12a9d`; migration 0051. Ba test của 162 kể menu cũ, đã sửa và khoá lại |
+| 6 Review (advisor) | 2026-12-25 | advisor (review): không mục chặn. Để lại — 149: `ItemRef` thành union theo `kind`, một hàm chuyển hàng chung cho `sqlite-today-repository.ts` và `sqlite-signal-repository.ts` (`Number(ref_id)` hỏng với id issue); 150b: `GetBoard`, `SetImportant`, `SetDue` rẽ nhánh theo `kind`; 151: API trả thêm mốc đánh dấu |

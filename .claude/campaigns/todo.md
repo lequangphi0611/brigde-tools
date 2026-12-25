@@ -32,11 +32,12 @@
 | 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | ✅ (story 161; user duyệt khoá lại 092 ngày 2026-12-24) | d034986 |
 | 3e-1b | 162 menu ⋯ thành dropdown có icon, thêm "Lên đầu" (user yêu cầu 2026-12-24; làm trước 150a vì 150a thêm nút vào menu này) | /feature | ✅ | eb0f1cd8 |
 | 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | đang làm | |
+| 3e-3 | 151a gợi ý hai nhóm cho việc gõ tay (tách từ 151, làm trước K1) | /feature | chờ | |
 | 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
 | 6 | 150b cờ Quan trọng, hạn cho issue | /feature | chờ (sau 149) | |
-| 7 | 151 gợi ý hai nhóm | /feature | chờ | |
+| 7 | 151b gợi ý: ghép issue, câu nhắc | /feature | chờ | |
 | 8 | 152 lệnh số đo dùng thật | /feature | chờ | |
 | 9 | Replan sau K2 | /roadmap replan todo | chờ (cần user: K2, 3 tuần) | |
 | 10 | 153 AI nhập nhanh | /feature | chờ (K2 đạt; cần user: re-lock e2e 115) | |
@@ -57,7 +58,7 @@ Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không c
 - 162: canvas https://claude.ai/artifact/MeRFYT4udfyDaXWpjjkgLH, user chưa xem; mục menu có icon kèm chữ (không bỏ chữ); ở màn hẹp bấm "Lên" liên tiếp thì tên việc có thể chui dưới menu.
 - 162: "Lên đầu" cho việc từng bị bỏ ở GATE design 147, nay user yêu cầu lại; có ở cả việc, sticky và dải Hôm nay (orchestrator chọn). Bấm ra ngoài nay đóng menu. Khoá lại 2 chỗ ở e2e 157 theo quyền uỷ. Bỏ "chừa 18px khi mở ⋯" đã duyệt ở 150a, vì menu nổi không cần nữa.
 - 150a: khoá lại ba test e2e 162 (AC-2, AC-5, AC-8) vì menu có thêm hai mục của 150a.
-- 150a: user duyệt design và năm câu hỏi mở theo đề xuất (2026-12-24). Khi đóng 150a, hỏi user có tách phần gợi ý (151) cho việc gõ tay làm trước K1 không. Migration là **0051** (catchup đã vào `main` với 0048–0050).
+- 150a: user duyệt design và năm câu hỏi mở theo đề xuất (2026-12-24). Tách 151a (gợi ý cho việc gõ tay) làm trước K1: orchestrator tự quyết theo quyền uỷ, báo user. Migration là **0051** (catchup đã vào `main` với 0048–0050).
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
