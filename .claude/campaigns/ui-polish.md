@@ -13,7 +13,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | Vòng 1 (story 190): rà mọi màn, sửa lỗi nặng | vòng UI | ✅ | 17c0fbf |
-| 2 | Vòng 2 (story 191): thử lại, sửa lỗi vừa | vòng UI | đang làm: Phần 0, A, B đã gộp; còn unit, e2e đầy đủ, reviewer, tester | |
+| 2 | Vòng 2 (story 191): thử lại, sửa lỗi vừa | vòng UI | đang làm: đã gộp, sửa theo reviewer, unit và e2e đầy đủ xanh; còn tester thử lại (thêm hai chỗ chống mất dữ liệu chưa có test riêng: link Bộ rule khi đang ghi Jira, AI trả lời khi bảng đang sửa) và designer nghiệm thu | |
 | 3 | Vòng 3 (story 192): designer rà lại mọi màn theo skill `frontend-design`, tester thử lại, sửa; gồm sót 390px: nút ở topbar trang issue gãy hai dòng, "Nháp · mới" trong bảng chat gãy dòng. Đổi bảng màu, font hay nhận diện: dựng mẫu cho user chọn trước, chưa áp | vòng UI | chờ | |
 
 ## Hẹn kế
