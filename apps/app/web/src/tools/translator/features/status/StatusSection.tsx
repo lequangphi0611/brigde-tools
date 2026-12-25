@@ -17,7 +17,7 @@ export function StatusSection({ id, title, testId, badge, children, ...data }: S
   return (
     <section className={styles.section} aria-labelledby={id} data-testid={testId} {...data}>
       <div className={styles.head}>
-        <h2 id={id} className={`${styles.title} t-body-strong`}>
+        <h2 id={id} className={`${styles.title} t-title-section`}>
           {title}
         </h2>
         {badge ? <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge> : null}

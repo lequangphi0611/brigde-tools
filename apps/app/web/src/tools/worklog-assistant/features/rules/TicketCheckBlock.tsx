@@ -43,7 +43,7 @@ export function TicketCheckBlock({ view, idBase, onRun }: TicketCheckBlockProps)
       data-version={view.version}
     >
       <div className={styles.head}>
-        <h2 id={titleId} className={`${styles.title} t-body-strong`}>
+        <h2 id={titleId} className={`${styles.title} t-title-section`}>
           {ticketCheckCopy.title}
         </h2>
         <span className={styles.run}>

@@ -12,7 +12,6 @@
 .chatLink:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }
 .calendarLink { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
 .label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.todayMark { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .pickerField { display: inline-flex; align-items: center; gap: var(--space-2); }
 .picker { composes: compact from "../../../../shared/ui/TextControl.module.css"; }

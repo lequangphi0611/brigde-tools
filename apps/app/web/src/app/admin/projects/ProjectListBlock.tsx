@@ -21,6 +21,7 @@ import {
   type SelfGrantItemView,
 } from "./project-list-logic.ts";
 import { useMarkProjectsSeen, useProjectManage, useProjectRestricted } from "./use-project-manage.ts";
+import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import styles from "./ProjectListBlock.module.css";
 
 type FocusTarget = { readonly to: "heading" } | { readonly to: "remove" | "close-rule"; readonly seq: number };
@@ -179,7 +180,7 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onCl
       <td className={styles.board}>
         <span className={styles.line}>
           <span className="t-body-strong">{name}</span>
-          {isNew ? <span className={`${styles.chip} t-label`} data-testid="admin-project-new">{listCopy.newChip}</span> : null}
+          {isNew ? <StatusBadge tone="accent" data-testid="admin-project-new">{listCopy.newChip}</StatusBadge> : null}
         </span>
         <span className={`${styles.meta} t-meta`}>{sourceLine(row)}</span>
         {selfGrants !== null ? <SelfGrants view={selfGrants} /> : null}

@@ -20,7 +20,7 @@
    dòng khác đi, nên ô ghi nhanh không bị đẩy lúc đang gõ, ở mọi font và bề ngang. */
 .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
 .side::before { content: attr(data-reserve); height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; padding: 0 var(--space-2) 0 var(--space-6); }
-.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 16px; border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); white-space: nowrap; }
+.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 16px; border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); white-space: nowrap; }
 .count { white-space: nowrap; }
 /* Sticky con (157): hàng 1 "Từ: …", số việc, ⋯; hàng 2 là tên, rộng hết sticky. Dải không tô đậm, chỉ kẻ một đường ở đáy. */
 .sticky[data-parent-task] .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--space-1); padding-bottom: 6px; background: transparent; border-bottom: 1px solid var(--sticky-strong); }

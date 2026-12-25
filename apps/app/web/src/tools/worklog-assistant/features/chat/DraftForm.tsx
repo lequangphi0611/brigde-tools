@@ -19,6 +19,7 @@ import {
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftBoard.module.css";
 import type { BoardLogView } from "./log-batch-logic.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 
 interface DraftFormProps {
   readonly state: BoardState;
@@ -250,7 +251,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         <span className={`${styles.entryTitle} t-body-strong`} id={titleId}>
           {d.row(index)}
         </span>
-        {row.fromAi ? <span className={`${styles.aiBadge} t-meta`}>{d.fromAi}</span> : null}
+        {row.fromAi ? <StatusBadge tone="accent">{d.fromAi}</StatusBadge> : null}
         <span className={styles.remove}>
           <IconButton label={d.deleteLabel(index)} data-testid="worklog-board-entry-delete" onClick={() => onRemove(row.key)}>
             <IconX />
@@ -279,9 +280,9 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             onChange={(e) => onEdit(row.key, "ticket", e.target.value)}
           />
           {showOutside(row) ? (
-            <span className={`${styles.badge} t-meta`} data-testid="worklog-board-entry-outside">
+            <StatusBadge tone="warning" data-testid="worklog-board-entry-outside">
               {d.outside}
-            </span>
+            </StatusBadge>
           ) : null}
         </div>
         <div className={styles.cell}>

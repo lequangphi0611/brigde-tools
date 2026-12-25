@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ChatMessageDto, ChatTableDto } from "./api.ts";
 import { copy } from "./chat-copy.ts";
 import { openDraftDate, tableRowView, tableTotalText } from "./chat-logic.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "./ChatPanel.module.css";
 
 interface ChatTableProps {
@@ -58,7 +59,7 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
                   <td className={styles.num}>{v.date}</td>
                   <td>
                     <span className={styles.mono}>{v.ticket}</span>
-                    {v.outside ? <span className={`${styles.badge} t-meta`}>{copy.table.outside}</span> : null}
+                    {v.outside ? <span className={styles.badgeGap}><StatusBadge tone="warning">{copy.table.outside}</StatusBadge></span> : null}
                   </td>
                   <td className={`${styles.mono} ${styles.ref}`}>{v.ref}</td>
                   <td className={`${styles.num} ${styles.right}`}>{v.duration === null ? <span className={styles.warning}>{copy.table.missing}</span> : v.duration}</td>

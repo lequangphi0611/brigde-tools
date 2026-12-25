@@ -39,7 +39,6 @@ a.dayIn:hover .dayNumber { text-decoration: underline; }
 .dayTotal { font-size: 15px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .day[data-status="short"] .dayTotal { color: var(--status-warning); }
 .day[data-status="weekend"] .dayTotal { font-weight: 400; color: var(--ink-muted); }
-.todayMark { display: inline-flex; align-items: center; min-height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 .weekendLabel { color: var(--ink-muted); white-space: nowrap; }
 .dayAct { padding: 0 var(--space-2) var(--space-2); }
 .offBtn { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--border); background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; }

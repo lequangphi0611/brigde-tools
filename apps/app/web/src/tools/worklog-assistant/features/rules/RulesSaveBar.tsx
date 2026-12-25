@@ -5,6 +5,7 @@ import type { VersionStamp } from "./api.ts";
 import { OpenActiveLink } from "./OpenActiveLink.tsx";
 import { copy, reviewCopy, setCopy } from "./rules-copy.ts";
 import { conflictBody, type SaveErrorKind } from "./rules-logic.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "./RulesSaveBar.module.css";
 
 interface RulesSaveBarProps {
@@ -60,9 +61,9 @@ export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, 
       ) : null}
       <div className={styles.line}>
         {dirty ? (
-          <span className={`${styles.badge} t-meta`} data-testid="worklog-rules-dirty">
+          <StatusBadge tone="warning" data-testid="worklog-rules-dirty">
             {copy.dirty}
-          </span>
+          </StatusBadge>
         ) : null}
         <div role="status" className={styles.live}>
           {saved !== null ? (

@@ -26,13 +26,13 @@ interface CalendarSummaryProps {
 
 type LabelKind = Exclude<DayStatus, "future">;
 
-/** Nhãn trạng thái đúng dáng trong ô (dùng cả ở chú giải): Thiếu/Đủ/Nghỉ là `StatusBadge`, Hôm nay là nhãn của 090, Cuối tuần là chữ nhạt. */
+/** Nhãn trạng thái đúng dáng trong ô (dùng cả ở chú giải): Thiếu/Đủ/Nghỉ là `StatusBadge`, Hôm nay là `StatusBadge` `accent`, Cuối tuần là chữ nhạt. */
 function StatusLabel({ status, children, testId }: { readonly status: LabelKind; readonly children: ReactNode; readonly testId?: string }) {
   const t = testId === undefined ? {} : { "data-testid": testId };
   if (status === "short") return <StatusBadge tone="warning" {...t}>{children}</StatusBadge>;
   if (status === "ok") return <StatusBadge tone="ok" {...t}>{children}</StatusBadge>;
   if (status === "day_off") return <StatusBadge tone="neutral" {...t}>{children}</StatusBadge>;
-  if (status === "today") return <span className={styles.todayMark} {...t}>{children}</span>;
+  if (status === "today") return <StatusBadge tone="accent" {...t}>{children}</StatusBadge>;
   return <span className={`${styles.weekendLabel} t-label`} {...t}>{children}</span>;
 }
 

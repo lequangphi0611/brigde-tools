@@ -5,6 +5,7 @@ import { IconCalendar, IconChat, IconChevronLeft, IconChevronRight } from "../..
 import { MIN_DAY } from "./day-logic.ts";
 import { pickedDay, type DayBarView } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "./WorklogDayPage.module.css";
 
 interface DayBarProps {
@@ -31,9 +32,7 @@ export function DayBar({ bar, labelId, onGo }: DayBarProps) {
           {bar.isToday ? (
             <>
               {" "}
-              <span className={styles.todayMark} data-testid="worklog-day-today-mark">
-                {copy.today}
-              </span>
+              <StatusBadge tone="accent" data-testid="worklog-day-today-mark">{copy.today}</StatusBadge>
             </>
           ) : null}
         </h2>

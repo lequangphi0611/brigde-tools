@@ -6,6 +6,7 @@ import { EDIT_EXAMPLE_FIELDS, type EditExampleDto, type ExampleFieldsDto } from 
 import { changedLineOf, exampleCellText, examplesBlockStateOf, focusAfterDelete, worklogDayText } from "./edit-examples-logic.ts";
 import { examplesCopy as copy } from "./rules-copy.ts";
 import { useDeleteEditExample, useEditExamples, useForgetEditExample } from "./use-edit-examples.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "./EditExamplesBlock.module.css";
 
 interface EditExamplesBlockProps {
@@ -189,9 +190,9 @@ function ExampleCard({ example, idBase, onPendingChange, onDeleted }: ExampleCar
           {copy.worklogDay(worklogDayText(example.date))}
         </span>
         {!example.usable ? (
-          <span className={`${styles.badge} t-meta`} data-testid="worklog-example-unusable">
+          <StatusBadge tone="neutral" data-testid="worklog-example-unusable">
             {copy.unusable}
-          </span>
+          </StatusBadge>
         ) : null}
         <span className={styles.deleteSlot}>
           <Button

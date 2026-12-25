@@ -6,7 +6,6 @@
 /* Thanh ngày */
 .bar { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.todayMark { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .hint { margin: 0; color: var(--status-warning); }
 
@@ -49,7 +48,6 @@ input.input { padding: 0 var(--space-2); }
 .mono { composes: mono from "../../../../shared/ui/TextControl.module.css"; }
 .textarea { composes: area from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
 .badge { align-self: flex-start; display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; white-space: nowrap; }
-.aiBadge { display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--ai-soft); color: var(--ai); font-weight: 600; }
 .missing { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--status-warning); }
 .fieldError { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-failed); overflow-wrap: anywhere; }
 .fieldError svg { flex: none; margin-top: 3px; }

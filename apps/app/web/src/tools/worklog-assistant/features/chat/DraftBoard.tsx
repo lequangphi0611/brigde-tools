@@ -7,6 +7,7 @@ import { TruncatedText } from "../../../../shared/ui/TruncatedText.tsx";
 import { dayCopy, errorCopyOf, formatWorklogDuration, type DayRead } from "../day/index.ts";
 import type { BoardNavView, BoardTotalView } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "./DraftBoard.module.css";
 
 interface DraftBoardProps {
@@ -35,9 +36,7 @@ export function DraftBoard({ date, nav, onGo, total, logged, loggedFetching, onL
         <h2 className={`${styles.label} t-title-section`} id={labelId} data-testid="worklog-board-label">
           <span>{nav.label}</span>
           {nav.isToday ? (
-            <span className={styles.todayMark} data-testid="worklog-board-today-mark">
-              {copy.board.today}
-            </span>
+            <StatusBadge tone="accent" data-testid="worklog-board-today-mark">{copy.board.today}</StatusBadge>
           ) : null}
         </h2>
         <div className={styles.controls} role="group" aria-label={copy.board.barGroup}>

@@ -5,7 +5,6 @@
 .label { display: none; color: var(--ink-muted); }
 .name, .cell, .actions { min-width: 0; }
 .line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.chip { padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--ai); background: var(--ai-soft); }
 .meta { color: var(--ink-muted); }
 .access { margin: 0; }
 /* (083) Các dòng meta ở ô Trạng thái, Vào qua, Đăng nhập cuối (dạng bảng): mỗi dòng một hàng chữ, dài quá thì cắt bằng "…" (chữ đủ ở `title`), để font hẹp/rộng khác Segoe không làm hàng vượt 64px (063 AC-4). Dạng thẻ (≤ 1199px) vẫn xuống dòng. */

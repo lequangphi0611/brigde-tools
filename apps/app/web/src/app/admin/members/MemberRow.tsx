@@ -115,7 +115,7 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
       <td className={styles.name}>
         <div className={styles.line}>
           <span id={usernameId} className="t-body-strong" data-testid="member-username">{member.username}</span>
-          {member.isSelf ? <span className={`${styles.chip} t-label`} data-testid="member-self">{copy.you}</span> : null}
+          {member.isSelf ? <StatusBadge tone="accent" data-testid="member-self">{copy.you}</StatusBadge> : null}
         </div>
         <div className={`${styles.meta} t-meta`} data-testid="member-role">{roleLabel(member.role)}</div>
         {rowError !== null ? (

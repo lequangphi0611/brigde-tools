@@ -118,7 +118,7 @@ src/
 | `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác; `side` chọn phía (mặc định như cũ) |
 | `TruncatedText` (+ logic thuần `tooltip-placement.ts`: `tooltipPlacement`, `oneLineOf`) | chữ dài (vd. description worklog, 113) hiện **một dòng** cắt "…" trong một `<button type="button">` (tên truy cập = chữ một dòng, không `aria-describedby`), toàn văn trong tooltip `role="tooltip"` portal vào `body`, `position: fixed` (không bị khung cuộn của bảng cắt), testid `<testId>-tooltip`, chỉ có trong DOM khi mở. Hover mở sau 150 ms, focus mở ngay, rê sang tooltip vẫn mở (đóng sau 100 ms khi chuột rời cả hai), Enter/Space/bấm chỉ mở, Esc đóng giữ focus, mất focus đóng, mỗi lúc một tooltip; dưới trigger 4px, lật lên khi thiếu chỗ, kẹp trong khung nhìn (cao quá thì cuộn bên trong). Khác `Tooltip` (nhãn ngắn của nút icon, CSS `::after`). Dùng ở trang Worklog theo ngày, khối "Đã log trên Jira" và bảng worklog đã log 101 của trang chat |
 | `Switch` | công tắc bật/tắt: `input type="checkbox" role="switch"` vẽ bằng CSS (36×20px, bật nền `--ai`), nhận `checked`/`disabled`/`onChange`/`aria-*`/`data-*`; đặt trong `label` của nơi dùng, dòng trạng thái có chữ do nơi dùng lo. Dùng ở khối Phạm vi key chung (115) và công tắc Hạn chế của `/admin/projects` (119) |
-| `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
+| `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral` / `ok` / `warning` và nhãn đánh dấu `accent` (191: "Bạn", "Từ AI", "Hôm nay"), luôn có chữ; không tự vẽ nhãn |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |
 | `Markdown` | **cách duy nhất** render markdown không tin cậy (sanitize, ADR-0014) |
 | `Icons` | icon nét, `aria-hidden`, có `size` |
