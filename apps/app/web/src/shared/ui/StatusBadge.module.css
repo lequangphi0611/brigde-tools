@@ -2,7 +2,8 @@
 .status svg { flex: none; }
 .translating { color: var(--status-translating); background: var(--status-translating-bg); }
 .failed { color: var(--status-failed); background: var(--status-failed-bg); white-space: normal; }
-.neutral { color: var(--status-paused); background: var(--surface-2); }
+/* Cha đang tô nền (dòng đang chọn) đổi nền nhãn trung tính qua biến này (191 A14). */
+.neutral { color: var(--status-paused); background: var(--badge-neutral-bg, var(--surface-2)); }
 .ok { color: var(--status-ok); background: var(--status-ok-bg); }
 .warning { color: var(--status-warning); background: var(--status-warning-bg); }
 .accent { color: var(--ai); background: var(--ai-soft); }

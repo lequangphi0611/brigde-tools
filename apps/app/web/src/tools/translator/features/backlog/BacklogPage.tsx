@@ -183,8 +183,8 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
             onChange={onFilterChange}
             onQChange={onQChange}
             onEditClaimable={() => setClaimableOpen(true)}
+            saved={<SavedFilterBar seq={project.seq} filter={filter} saved={data.savedFilter} />}
           />
-          <SavedFilterBar seq={project.seq} filter={filter} saved={data.savedFilter} />
           {claimableOpen ? (
             <ClaimableStatusDialog
               seq={project.seq}
@@ -198,43 +198,45 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
               }}
             />
           ) : null}
-          <p className={`${styles.muted} t-meta`}>Issue đang nằm trên board, mới cập nhật trước.</p>
-          {shownClaimable && !claimableUnset ? (
-            <p className={`${styles.muted} t-meta`} data-testid="backlog-claimable-note">{claimableNote(data.claimableStatuses)}</p>
-          ) : null}
-          {data.total > data.rows.length ? (
-            <p role="note" className={`${styles.muted} t-meta`} data-testid="backlog-truncated">{truncatedLine(data.rows.length, data.total)}</p>
-          ) : null}
-          {shownQ !== "" ? <p className="sr-only" role="status">{data.total} issue.</p> : null}
-          {claimableUnset ? (
-            <div className={styles.message} data-testid="backlog-claimable-unset">
-              <IconList size={28} strokeWidth={1.25} />
-              <p className="t-body-strong">Bạn chưa chọn Status có thể nhận cho board này.</p>
-              <p className={`${styles.muted} t-meta`}>Chọn các Status mà việc ở đó có thể nhận (vd việc chưa bắt đầu).</p>
-              <Button variant="primary" data-testid="backlog-claimable-setup" onClick={() => setClaimableOpen(true)}>Chọn Status</Button>
-            </div>
-          ) : data.rows.length === 0 && shownQ !== "" ? (
-            <NoResults
-              q={shownQ}
-              state={shownState}
-              counts={data.counts}
-              filtered={shownFiltered}
-              onShowAll={() => onFilterChange({ ...filter, state: "all" })}
-              onClearFilters={() => onFilterChange(withoutExtraFilters(filter))}
-            />
-          ) : data.rows.length === 0 ? (
-            <div className={styles.message} data-testid="backlog-empty" data-state={shownState} {...(shownFiltered ? { "data-filtered": "true" } : {})}>
-              <IconList size={28} strokeWidth={1.25} />
-              <p className="t-body-strong">{shownFiltered ? FILTERED_EMPTY.title : emptyCopy(shownState)}</p>
-              <p className={`${styles.muted} t-meta`}>{shownFiltered ? FILTERED_EMPTY.detail : "Pull request và draft issue không hiển thị ở đây."}</p>
-            </div>
-          ) : (
-            <ul className={styles.list} data-testid="backlog-list">
-              {data.rows.map((r) => (
-                <BacklogRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
-              ))}
-            </ul>
-          )}
+          <div className={styles.listBlock}>
+            <p className={`${styles.muted} t-meta`}>Issue đang nằm trên board, mới cập nhật trước.</p>
+            {shownClaimable && !claimableUnset ? (
+              <p className={`${styles.muted} t-meta`} data-testid="backlog-claimable-note">{claimableNote(data.claimableStatuses)}</p>
+            ) : null}
+            {data.total > data.rows.length ? (
+              <p role="note" className={`${styles.muted} t-meta`} data-testid="backlog-truncated">{truncatedLine(data.rows.length, data.total)}</p>
+            ) : null}
+            {shownQ !== "" ? <p className="sr-only" role="status">{data.total} issue.</p> : null}
+            {claimableUnset ? (
+              <div className={styles.message} data-testid="backlog-claimable-unset">
+                <IconList size={28} strokeWidth={1.25} />
+                <p className="t-body-strong">Bạn chưa chọn Status có thể nhận cho board này.</p>
+                <p className={`${styles.muted} t-meta`}>Chọn các Status mà việc ở đó có thể nhận (vd việc chưa bắt đầu).</p>
+                <Button variant="primary" data-testid="backlog-claimable-setup" onClick={() => setClaimableOpen(true)}>Chọn Status</Button>
+              </div>
+            ) : data.rows.length === 0 && shownQ !== "" ? (
+              <NoResults
+                q={shownQ}
+                state={shownState}
+                counts={data.counts}
+                filtered={shownFiltered}
+                onShowAll={() => onFilterChange({ ...filter, state: "all" })}
+                onClearFilters={() => onFilterChange(withoutExtraFilters(filter))}
+              />
+            ) : data.rows.length === 0 ? (
+              <div className={styles.message} data-testid="backlog-empty" data-state={shownState} {...(shownFiltered ? { "data-filtered": "true" } : {})}>
+                <IconList size={28} strokeWidth={1.25} />
+                <p className="t-body-strong">{shownFiltered ? FILTERED_EMPTY.title : emptyCopy(shownState)}</p>
+                <p className={`${styles.muted} t-meta`}>{shownFiltered ? FILTERED_EMPTY.detail : "Pull request và draft issue không hiển thị ở đây."}</p>
+              </div>
+            ) : (
+              <ul className={styles.list} data-testid="backlog-list">
+                {data.rows.map((r) => (
+                  <BacklogRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
+                ))}
+              </ul>
+            )}
+          </div>
         </>
       )}
     </div>

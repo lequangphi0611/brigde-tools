@@ -102,20 +102,18 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
             ))}
           </span>
         ) : null}
-        {/* 190 A6: mã, "·" và giờ đi cùng nhau, không dòng nào bắt đầu bằng "·". */}
-        <span className={styles.tail}>
-          {ref !== null ? <span data-testid="backlog-row-ref">{ref}</span> : null}
-          {ref !== null ? <span aria-hidden="true">·</span> : null}
-          <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
-        </span>
-      </div>
-      <div className={styles.action}>
         {!row.contentsLoaded ? (
           <Button variant="secondary" data-testid="backlog-load" aria-describedby={titleId} disabled={busy} {...(pending ? { "aria-busy": "true" as const } : {})} onClick={() => onLoad(row.id)}>
             {pending ? "Đang tải…" : "Tải nội dung"}
           </Button>
         ) : null}
       </div>
+      {/* 190 A6: mã, "·" và giờ đi cùng nhau; 191 A4: cột riêng ở mép phải, luôn ở hàng đầu. */}
+      <span className={`${styles.tail} t-meta`}>
+        {ref !== null ? <span data-testid="backlog-row-ref">{ref}</span> : null}
+        {ref !== null ? <span aria-hidden="true">·</span> : null}
+        <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
+      </span>
       {failure && copy ? (
         <div className={styles.error} role="alert" data-testid="backlog-row-error" data-error-code={failure.code}>
           <IconWarn />

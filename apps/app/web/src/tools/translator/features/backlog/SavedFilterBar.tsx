@@ -20,9 +20,9 @@ export function SavedFilterBar({ seq, filter, saved }: SavedFilterBarProps) {
   const mutation = useSaveBacklogFilter();
   const active = usingSavedFilter(filter, saved);
   return (
-    <div className={styles.bar} data-testid="backlog-saved-filter">
+    <div className={`${styles.bar} ${styles.saved}`} data-testid="backlog-saved-filter">
       <Button
-        variant="ghost"
+        variant="secondary"
         data-testid="backlog-save-filter"
         disabled={mutation.isPending || !canSaveFilter(filter, saved)}
         onClick={() => mutation.mutate({ project: seq, filter: savedFilterOf(filter) })}
@@ -30,7 +30,7 @@ export function SavedFilterBar({ seq, filter, saved }: SavedFilterBarProps) {
         Lưu bộ lọc
       </Button>
       {saved !== null ? (
-        <Button variant="ghost" data-testid="backlog-clear-saved-filter" disabled={mutation.isPending} onClick={() => mutation.mutate({ project: seq, filter: null })}>
+        <Button variant="secondary" data-testid="backlog-clear-saved-filter" disabled={mutation.isPending} onClick={() => mutation.mutate({ project: seq, filter: null })}>
           Bỏ bộ lọc đã lưu
         </Button>
       ) : null}

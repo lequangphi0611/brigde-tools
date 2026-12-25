@@ -176,12 +176,12 @@ function Body({ hasForm, data, sections, now, filters, search, panelIssue, busy,
           {autoSwitched && data.relevantTab && shown.view === "all" ? (
             <p role="status" aria-live="polite" className={`${styles.autoSwitched} t-meta`} data-testid="inbox-auto-switched">{AUTO_SWITCHED_LINE}</p>
           ) : null}
-          <p className={`${styles.sub} t-meta`}>Issue đã tải nội dung, mới cập nhật trước.</p>
+          <p className={`${styles.sub} ${styles.about} t-meta`}>Issue đã tải nội dung, mới cập nhật trước.</p>
           {data.total > data.issues.length ? (
             <p role="note" className={`${styles.sub} t-meta`} data-testid="inbox-truncated">{truncatedLine(data.issues.length, data.total)}</p>
           ) : null}
           {sections.map((section, i) => (
-            <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!}>
+            <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!} matched={data.relevantTab}>
               {section.rows.map((r) => (
                 <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} pinEvents={pinEvents} />
               ))}

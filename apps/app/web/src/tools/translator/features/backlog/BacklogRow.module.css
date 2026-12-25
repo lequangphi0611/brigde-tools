@@ -1,8 +1,8 @@
-.row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%) auto; align-items: center; column-gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); margin: 0 calc(-1 * var(--space-3)); position: relative; border-bottom: 1px solid transparent; border-radius: var(--radius-md); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(40%) auto; align-items: start; column-gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); margin: 0 calc(-1 * var(--space-3)); position: relative; border-bottom: 1px solid transparent; border-radius: var(--radius-md); }
 /* 190 A6: đường kẻ thẳng (không uốn theo bo góc); nền rê chuột nhạt hơn nền nhãn trung tính. */
 .row::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 1px solid var(--border-subtle); }
 .row:hover { background: var(--surface-1); }
-.row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); }
+.row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); --badge-neutral-bg: var(--bg); }
 .title { min-width: 0; }
 .titleLink { display: flex; flex-direction: column; min-width: 0; color: var(--ink); text-decoration: none; }
 a.titleLink:hover .line:first-child { text-decoration: underline; }
@@ -10,25 +10,25 @@ a.titleLink:hover .line:first-child { text-decoration: underline; }
 .line > * + * { margin-left: var(--space-2); }
 .sub { color: var(--ink-muted); }
 .muted { color: var(--ink-muted); }
-.meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; color: var(--ink-muted); }
-.action { display: flex; justify-content: flex-end; }
-.action:empty { display: none; }
-.tail { display: inline-flex; gap: var(--space-2); align-items: center; white-space: nowrap; }
+.meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; min-height: 24px; color: var(--ink-muted); }
+.tail { display: inline-flex; gap: var(--space-2); align-items: center; min-height: 24px; white-space: nowrap; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .untranslated { color: var(--ink-muted); }
 .labels { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 .error { grid-column: 1 / -1; display: flex; gap: var(--space-2); align-items: flex-start; padding-top: var(--space-2); color: var(--status-failed); }
 .error svg { flex: none; margin-top: 3px; }
 .error p { margin: 0; }
 @media (max-width: 720px) {
-  .row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-1); }
-  .title { grid-column: 1 / -1; }
-  .meta { justify-content: flex-start; }
+  /* Hẹp: nhãn, mã và giờ chảy chung một hàng rồi mới xuống dòng, để dòng không cao thêm. */
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .title, .error { flex: 1 0 100%; }
+  .meta { display: contents; }
 }
 /* Cột danh sách hẹp (cạnh panel issue, 112): như cửa sổ hẹp. Container: `.page` của BacklogPage. */
 @container (max-width: 519px) {
-  .row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-1); }
-  .title { grid-column: 1 / -1; }
-  .meta { justify-content: flex-start; }
+  /* Hẹp: nhãn, mã và giờ chảy chung một hàng rồi mới xuống dòng, để dòng không cao thêm. */
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .title, .error { flex: 1 0 100%; }
+  .meta { display: contents; }
 }
 /* 190 A4: panel issue nằm cạnh thì dòng chỉ giữ tiêu đề Việt và hàng thông tin (còn giờ), để thấy được vài dòng quanh dòng đang đọc;
    tiêu đề Nhật có ở panel và ở `title` của link. */

@@ -6,3 +6,4 @@
 .rows { list-style: none; margin: 0; padding: 0; }
 /* Thẳng cột với tiêu đề dòng: chấm 8px + khoảng cách của `IssueRow`. */
 .partial { margin: 0; padding-top: var(--space-2); padding-left: calc(8px + var(--space-3)); color: var(--ink-muted); }
+.note { margin: 0; padding-bottom: var(--space-1); color: var(--ink-muted); }

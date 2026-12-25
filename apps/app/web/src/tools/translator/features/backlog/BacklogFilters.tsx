@@ -1,5 +1,6 @@
 import { IssueSearchBox } from "../../shared/IssueSearchBox.tsx";
 import { Button } from "../../../../shared/ui/Button.tsx";
+import type { ReactNode } from "react";
 import type { BacklogState } from "./api.ts";
 import { STATE_OPTIONS } from "./backlog-labels.ts";
 import { LABEL_ALL_HINT, toggleName, type BacklogFilter } from "./backlog-filter-logic.ts";
@@ -16,6 +17,8 @@ interface BacklogFiltersProps {
   readonly onQChange: (q: string) => void;
   /** 134: mở hộp "Status có thể nhận". */
   readonly onEditClaimable: () => void;
+  /** 135: cụm "Lưu bộ lọc", cùng hàng với hai công tắc lọc (191 A4). */
+  readonly saved: ReactNode;
 }
 
 /**
@@ -23,7 +26,7 @@ interface BacklogFiltersProps {
  * label (nhiều = có đủ), "Chưa assign ai", "Việc có thể nhận" + "Chọn Status". "Việc có thể nhận" bật thì nhóm trạng thái, chip Status,
  * chip label, "Chưa assign ai" bị tắt. Project đang xem nằm ở sidebar (048).
  */
-export function BacklogFilters({ filter, counts, statusOptions, labelOptions, onChange, onQChange, onEditClaimable }: BacklogFiltersProps) {
+export function BacklogFilters({ filter, counts, statusOptions, labelOptions, onChange, onQChange, onEditClaimable, saved }: BacklogFiltersProps) {
   const countOf = (s: BacklogState): number | null => (s === "open" ? counts.open : s === "closed" ? counts.closed : null);
   const locked = filter.claimable;
   return (
@@ -125,6 +128,7 @@ export function BacklogFilters({ filter, counts, statusOptions, labelOptions, on
             Chọn Status
           </Button>
         </div>
+        {saved}
       </div>
     </div>
   );
