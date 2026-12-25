@@ -138,6 +138,7 @@ export function TodoBoardPage() {
   const closed = closedStickies(tree);
   const done = doneTaskIds(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
+  const signals: ReturnType<typeof signalMap> = shownBoard === null ? new Map() : signalMap(shownBoard);
   const order = visible.map((s) => s.id);
   useBoardNotices(stickies === null ? null : tree, order, ticks.errors);
   const told = toldElsewhere(notice, ticks.errors, footerErrors);
@@ -307,6 +308,7 @@ export function TodoBoardPage() {
           {empty ? null : (
             <TodayStrip
               view={today}
+              signals={signals}
               openMenu={openMenu}
               onMenu={setOpenMenu}
               busy={placing !== null}
@@ -346,6 +348,7 @@ export function TodoBoardPage() {
                   onMenu={setOpenMenu}
                   view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
                   today={today}
+                  signals={signals}
                   arranging={placing !== null}
                   tickError={tickErrors.get(sticky.id)?.title ?? null}
                   onStickyEditing={onStickyEditing}

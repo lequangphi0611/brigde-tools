@@ -1,0 +1,7 @@
+/* Dòng chữ cờ, hạn (150a). Cờ cộng hạn khác năm thì xuống hai dòng. */
+.line { display: flex; flex-wrap: wrap; column-gap: var(--space-2); min-width: 0; color: var(--ink); cursor: default; }
+.signal { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.signal svg { flex: none; }
+.important { font-weight: 600; }
+/* Hôm nay, quá hạn: chữ đậm (quá hạn kèm đồng hồ). Màu sticky chỉ mang nghĩa chủ đề, không màu nào chỉ mức gấp. */
+.due[data-today], .due[data-overdue="true"] { font-weight: 600; }

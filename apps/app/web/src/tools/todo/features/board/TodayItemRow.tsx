@@ -4,7 +4,9 @@ import { ActionRow } from "./ActionRow.tsx";
 import { todoCopy } from "./copy.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
+import type { TaskSignal } from "./signal-logic.ts";
 import { MenuItem, OrderItems } from "./TaskArrange.tsx";
+import { TaskSignals } from "./TaskSignals.tsx";
 import type { TodayRowView } from "./today-logic.ts";
 import styles from "./TodayStrip.module.css";
 
@@ -17,6 +19,10 @@ export interface TodayOrder {
 
 interface TodayItemRowProps {
   readonly item: TodayRowView;
+  /** Cờ và hạn (150a), chỉ để đọc; `null` = không có gì, hoặc việc đã xong. */
+  readonly signal: TaskSignal | null;
+  /** Ngày hôm nay theo server. */
+  readonly day: string;
   readonly menuOpen: boolean;
   readonly onMenu: (open: boolean) => void;
   /** Mục rời dải lúc menu đang mở (162). */
@@ -30,7 +36,7 @@ interface TodayItemRowProps {
 }
 
 /** Một mục của dải: ô tick, số thứ tự, tên (URL http(s) là link), nhãn chủ đề, ⋯. Sửa tên và xoá làm ở sticky. */
-export function TodayItemRow({ item, menuOpen, onMenu, onVanished, busy, order, onRemove, tickFailed, onToggle }: TodayItemRowProps) {
+export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, busy, order, onRemove, tickFailed, onToggle }: TodayItemRowProps) {
   const { taskId, title, stickyName, color, done, openChildren, rank } = item;
   const locked = !done && openChildren > 0;
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -40,6 +46,7 @@ export function TodayItemRow({ item, menuOpen, onMenu, onVanished, busy, order, 
       data-testid="todo-today-item"
       data-state={done ? "done" : "open"}
       data-task={taskId}
+      data-signals={signal === null ? undefined : true}
       data-menu={menuOpen ? "open" : undefined}
     >
       <span className={styles.hit}>
@@ -71,6 +78,7 @@ export function TodayItemRow({ item, menuOpen, onMenu, onVanished, busy, order, 
           ),
         )}
       </span>
+      {signal === null ? null : <TaskSignals prefix="todo-today" signal={signal} day={day} className={styles.signals} />}
       <span className={`${styles.topic} t-label`} data-testid="todo-today-topic" data-color={color} title={stickyName}>
         {stickyName}
       </span>

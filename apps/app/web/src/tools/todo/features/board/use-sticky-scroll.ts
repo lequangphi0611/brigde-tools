@@ -118,7 +118,7 @@ export function useStickyScroll(revealRows: { current: RevealRows | null }, orde
       return;
     }
     // Dải vừa hiện có thể che dòng đang mở menu hay ô sửa ở đáy.
-    const opened = appeared ? scroller.querySelector('[data-menu="open"], [data-editing="true"]') : null;
+    const opened = appeared ? scroller.querySelector('[data-menu="open"], [data-editing]') : null;
     if (opened) reveal(scroller, opened);
   });
 

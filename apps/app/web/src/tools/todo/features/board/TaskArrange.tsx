@@ -30,6 +30,13 @@ export interface RowToday {
   readonly toggle: () => void;
 }
 
+/** Cờ Quan trọng và hạn (150a) của một việc chưa xong đã lưu. */
+export interface RowMark {
+  /** Đang gửi một lệnh: mục cờ báo bận, bấm thêm bị bỏ qua. */
+  readonly busy: boolean;
+  readonly toggleImportant: () => void;
+}
+
 /** "Mở sticky con" của một việc (157). */
 export interface RowOpener {
   /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */

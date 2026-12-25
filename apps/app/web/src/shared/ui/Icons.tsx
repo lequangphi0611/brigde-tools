@@ -332,3 +332,11 @@ export const IconMoveInto = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M8.5 3h3.25a1.25 1.25 0 0 1 1.25 1.25v7.5A1.25 1.25 0 0 1 11.75 13H8.5M2 8h7.25M6.5 5.25L9.25 8 6.5 10.75" />
   </svg>
 );
+
+/** Cờ Quan trọng của một việc (150a). */
+export const IconFlag = ({ size = 12, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 12 12" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
+    <path d="M3 1.75h7L8.25 4.25 10 6.75H3z" fill="currentColor" />
+    <path d="M2.5 1v10.5" />
+  </svg>
+);

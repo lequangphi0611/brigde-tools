@@ -18,7 +18,7 @@ export function focusRowActions({ stickyId, clientKey }: { readonly stickyId: nu
 /** "Từ: …": về dòng việc gốc, ở nút tiến độ; đang mở ô sửa thì ô sửa hoặc ô tick (157). */
 export function goToParentRow({ stickyId, clientKey }: { readonly stickyId: number; readonly clientKey: string }): void {
   const at = (testId: string): HTMLElement | null | undefined => inRow(stickyId, clientKey, testId);
-  (at("todo-task-progress") ?? at("todo-task-edit-input") ?? at("todo-task-toggle"))?.focus();
+  (at("todo-task-progress") ?? at("todo-task-edit-input") ?? at("todo-task-due-input") ?? at("todo-task-toggle"))?.focus();
 }
 
 /** Nút tiến độ: đưa sticky con vào khung nhìn, con trỏ ở ô ghi nhanh (157). */

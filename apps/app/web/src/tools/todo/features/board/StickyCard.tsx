@@ -5,7 +5,7 @@ import { ActionRow, refocusAfterVanish } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
 import { ChildFooter, type ChildFooterState } from "./ChildFooter.tsx";
 import { arrangeTargets, canFinish, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, topTarget, type StickyView, type TaskRowView } from "./board-logic.ts";
-import { chooseForToday, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
+import { chooseForToday, chooseImportant, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
@@ -22,10 +22,11 @@ import menuStyles from "./ActionRow.module.css";
 import styles from "./StickyCard.module.css";
 import { taskTodayOf, type TodayView } from "./today-logic.ts";
 import { StickyEditForm } from "./StickyEditForm.tsx";
-import { TaskRow, type RowChild } from "./TaskRow.tsx";
+import type { TaskSignal } from "./signal-logic.ts";
+import { TaskRow, type RowChild, type RowEdit } from "./TaskRow.tsx";
 import { useStickyKeep } from "./use-sticky-keep.ts";
 import { useStickyScroll, type RevealRows } from "./use-sticky-scroll.ts";
-import { MenuItem, MenuSeparator, StickyOrderItems, type RowArrange, type RowOpener, type RowToday } from "./TaskArrange.tsx";
+import { MenuItem, MenuSeparator, StickyOrderItems, type RowArrange, type RowMark, type RowOpener, type RowToday } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
   readonly sticky: ShownSticky;
@@ -56,6 +57,8 @@ interface StickyCardProps {
   readonly view: StickyView;
   /** Dải Hôm nay đang hiện: nút và dấu số của từng dòng suy ra từ đây. */
   readonly today: TodayView;
+  /** Cờ và hạn theo id việc (150a). */
+  readonly signals: ReadonlyMap<number, TaskSignal>;
   /** Đang gửi một lệnh sắp xếp, chuyển hay Hôm nay: các nút báo bận. */
   readonly arranging: boolean;
   /** Tên việc của lần tick lỗi gần nhất trong sticky này. */
@@ -80,7 +83,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, free = null, childSpot, dragging = false }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, signals, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, free = null, childSpot, dragging = false }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -93,8 +96,8 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
   const focusMore = useRef(false);
   const sectionRef = useRef<HTMLElement>(null);
   const [doneExpanded, setDoneExpanded] = useState(false);
-  /** Dòng đang sửa (khoá phía client → bản chụp lúc mở ô). */
-  const [editing, setEditing] = useState<ReadonlyMap<string, TaskRowView>>(new Map());
+  /** Dòng đang sửa tên hay nhập hạn (khoá phía client → bản chụp lúc mở ô, kèm loại ô). Ô nào cũng tính vào `writing`. */
+  const [editing, setEditing] = useState<ReadonlyMap<string, TaskRowView & { readonly edit: RowEdit }>>(new Map());
   const held = holdEditing(view, editing);
   /** Việc gốc đã xong: có sticky con đang hiện thì không bị gập; sticky con đã ẩn thì gập như thường, mở "Đã xong" mới luôn thấy (158). */
   const roots = held.done.flatMap((r) => {
@@ -339,10 +342,26 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
     else onReturnToRoot(from);
   };
 
-  const setRowEditing = (task: TaskRowView, open: boolean, gone = false): void => {
+  const markOf = ({ taskId, title, state, clientKey }: TaskRowView): RowMark | null => {
+    if (taskId === null || state !== "open") return null;
+    return {
+      busy: arranging,
+      toggleImportant: () => {
+        // Dòng cuối của sticky phải cuộn: chữ vừa hiện phải còn trong tầm nhìn.
+        revealRows.current = { first: clientKey, last: clientKey };
+        // Việc đã bị xoá ở nơi khác thì dòng mất lúc menu mở: `onVanished` lo focus.
+        void chooseImportant({ taskId, important: !signals.get(taskId)?.important }, title);
+      },
+    };
+  };
+
+  const setRowEditing = (task: TaskRowView, edit: RowEdit | null, gone = false): void => {
+    const open = edit !== null;
+    // Ô hạn làm dòng cao lên: cuộn cho cả ô và "Lưu" vào tầm nhìn.
+    if (edit === "due") revealRows.current = { first: task.clientKey, last: task.clientKey };
     setEditing((current) => {
       const next = new Map(current);
-      if (open) next.set(task.clientKey, task);
+      if (edit !== null) next.set(task.clientKey, { ...task, edit });
       else next.delete(task.clientKey);
       return next;
     });
@@ -400,8 +419,11 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
         today={todayOf(task)}
         child={childLink(task)}
         opener={openerOf(task)}
-        editing={editing.has(task.clientKey)}
-        onEditing={(open, gone) => setRowEditing(task, open, gone)}
+        signal={task.taskId === null ? null : (signals.get(task.taskId) ?? null)}
+        day={today.day}
+        mark={markOf(task)}
+        editing={editing.get(task.clientKey)?.edit ?? null}
+        onEditing={(edit, gone) => setRowEditing(task, edit, gone)}
         missing={!shown.has(task.clientKey)}
         onToggle={onToggle}
         onRetry={retry}

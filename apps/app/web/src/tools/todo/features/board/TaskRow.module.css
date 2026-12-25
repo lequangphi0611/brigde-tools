@@ -17,7 +17,7 @@
 .problem { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .reason { flex-basis: 100%; margin: 0; }
 .title[data-editable="true"] { cursor: text; }
-.more { grid-column: 3; display: flex; justify-content: flex-end; gap: var(--space-1); }
+.more { grid-column: 3; grid-row: 1; display: flex; justify-content: flex-end; gap: var(--space-1); }
 /* Dấu số thứ tự trong Hôm nay (147). */
 .rank { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin: 2px 0; border: 1px solid var(--sticky-control); border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); }
 /* Tiến độ của việc gốc (157): cao bằng một hàng chữ, dòng không cao thêm. */
@@ -26,5 +26,8 @@
 .progress:hover { text-decoration: underline; }
 /* Viền hiện cả khi tới bằng chuột từ "Từ: …": không có nó thì việc gốc đang trên màn trông như không có gì xảy ra. */
 .progress:focus { outline: 2px solid var(--ai); outline-offset: 2px; }
-.row[data-menu="open"], .row[data-editing="true"] { background: var(--sticky-strong); border-radius: var(--radius-md); }
+.row[data-menu="open"], .row[data-editing] { background: var(--sticky-strong); border-radius: var(--radius-md); }
 .row[data-menu="open"][data-state="done"] .title { color: var(--ink); }
+/* Dòng chữ cờ, hạn (150a) thẳng mép tên. */
+.signals { grid-column: 2 / -1; }
+.row[data-editing="due"] .title { color: var(--ink); }

@@ -29,7 +29,10 @@
 .topic[data-color="4"] { background: var(--sticky-4-strong); }
 .topic[data-color="5"] { background: var(--sticky-5-strong); }
 .topic[data-color="6"] { background: var(--sticky-6-strong); }
-.more { grid-column: 5; display: flex; }
+.more { grid-column: 5; grid-row: 1; display: flex; }
+/* Cờ, hạn (150a) dưới tên; nhãn chủ đề đứng cạnh cả hai dòng. */
+.signals { grid-column: 3; grid-row: 2; }
+.item[data-signals] .topic { grid-row: 1 / span 2; }
 .error { grid-column: 3 / -1; justify-self: start; margin: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--status-failed-bg); color: var(--status-failed); overflow-wrap: anywhere; }
 
 .previous { min-width: 0; }
@@ -51,5 +54,6 @@
 @media (max-width: 599px) {
   .title { grid-column: 3 / 5; }
   .topic { grid-column: 3; grid-row: 2; justify-self: start; }
-  .more { grid-column: 5; grid-row: 1; }
+  .signals { grid-column: 3 / -1; }
+  .item[data-signals] .topic { grid-row: 3; }
 }

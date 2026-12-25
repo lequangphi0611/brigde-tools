@@ -3,6 +3,7 @@ import { refocusAfterVanish } from "./ActionRow.tsx";
 import { arrangeTargets, menuKeys, topTarget } from "./board-logic.ts";
 import { chooseForToday, placeTodayItem } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
+import type { TaskSignal } from "./signal-logic.ts";
 import type { TickError } from "./tick-sender.ts";
 import { focusStayed } from "./focus.ts";
 import { dayLabel, focusAfterRechoose, type TodayRowView, type TodayView } from "./today-logic.ts";
@@ -12,6 +13,8 @@ import styles from "./TodayStrip.module.css";
 
 interface TodayStripProps {
   readonly view: TodayView;
+  /** Cờ và hạn theo id việc (150a), cùng nguồn với sticky. */
+  readonly signals: ReadonlyMap<number, TaskSignal>;
   /** Khoá của menu đang mở trên cả trang (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
@@ -23,7 +26,7 @@ interface TodayStripProps {
 }
 
 /** Dải "Hôm nay" (147): các việc đã chọn cho hôm nay, đứng trên lưới sticky. */
-export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle }: TodayStripProps) {
+export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, onToggle }: TodayStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** Ngày mà người dùng đã mở danh sách hôm trước bị gập; sang ngày mới thì gập lại. */
@@ -113,6 +116,8 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
                 <TodayItemRow
                   key={row.taskId}
                   item={row}
+                  signal={row.done ? null : (signals.get(row.taskId) ?? null)}
+                  day={view.day}
                   menuOpen={openMenu === key}
                   onMenu={(open) => onMenu((current) => (open ? key : current === key ? null : current))}
                   onVanished={(held) => {

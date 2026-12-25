@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { ActionRow } from "./ActionRow.tsx";
-import { IconEyeOff, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
-import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowOpener, type RowToday } from "./TaskArrange.tsx";
+import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowToday } from "./TaskArrange.tsx";
+import { TaskDueEditor } from "./TaskDueEditor.tsx";
 import { TaskEditor } from "./TaskEditor.tsx";
+import { TaskSignals } from "./TaskSignals.tsx";
+import type { TaskSignal } from "./signal-logic.ts";
 import styles from "./TaskRow.module.css";
+
+/** Ô đang mở trong dòng: sửa tên hoặc nhập hạn, mỗi lúc một ô. */
+export type RowEdit = "title" | "due";
 
 /** "Đang lưu" chỉ hiện khi lần lưu lâu hơn mức này, để mạng nhanh không nháy chữ. */
 const SAVING_LABEL_DELAY_MS = 400;
@@ -39,9 +45,15 @@ interface TaskRowProps {
   readonly child: RowChild | null;
   /** `null`: không có nút "Mở sticky con". */
   readonly opener: RowOpener | null;
-  /** Ô sửa của dòng đang mở. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
-  readonly editing: boolean;
-  readonly onEditing: (editing: boolean, gone?: boolean) => void;
+  /** Cờ và hạn đang có (150a); `null` = không có gì. Việc đã xong thì dòng không hiện. */
+  readonly signal: TaskSignal | null;
+  /** Ngày hôm nay theo server. */
+  readonly day: string;
+  /** `null`: không có mục cờ, hạn (đã xong, chưa lưu). */
+  readonly mark: RowMark | null;
+  /** Ô đang mở của dòng. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
+  readonly editing: RowEdit | null;
+  readonly onEditing: (editing: RowEdit | null, gone?: boolean) => void;
   /** Bảng không còn trả dòng này: nó chỉ còn hiện vì đang sửa. */
   readonly missing: boolean;
   readonly onToggle: (taskId: number, title: string, done: boolean) => void;
@@ -59,7 +71,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
-export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange, today, child, opener, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange, today, child, opener, signal, day, mark, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -70,15 +82,21 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
   /** Còn việc con chưa xong (157): ô tick bị khoá nhưng vẫn nhận focus, bấm thì được nói lý do. */
   const openChildren = state === "open" && child !== null ? child.total - child.done : 0;
 
+  /** Việc đã xong không hiện cờ, hạn; đang nhập hạn thì chữ hạn cũ tạm ẩn, cờ vẫn hiện. */
+  const shown = signal === null || state === "done" ? null : editing === "due" ? { important: signal.important, due: null } : signal;
+  const signals = shown !== null && (shown.important || shown.due !== null) ? shown : null;
+
   useEffect(() => {
-    if (editing || !focusMore.current) return;
+    if (editing !== null || !focusMore.current) return;
     focusMore.current = false;
     moreRef.current?.focus();
   }, [editing]);
 
-  const startEdit = (): void => {
+  const startEdit = (edit: RowEdit): void => {
+    // Mỗi dòng mỗi lúc một ô: đang nhập hạn thì bấm tên không mở ô sửa tên.
+    if (editing !== null) return;
     onMenu(false);
-    onEditing(true);
+    onEditing(edit);
   };
   /** Chọn xong thì menu đóng trước khi gửi lệnh, focus ở lại ⋯ của chính việc này. */
   const thenClose = (act: () => void): void => {
@@ -89,7 +107,7 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
   const stopEdit = (gone: boolean): void => {
     // Đang gõ chỗ khác trong lúc chờ lưu thì không giật focus về.
     focusMore.current = focusStayed(rowRef.current);
-    onEditing(false, gone);
+    onEditing(null, gone);
   };
 
   return (
@@ -99,7 +117,8 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
       data-testid="todo-task"
       data-state={state}
       data-key={clientKey}
-      data-editing={editing ? "true" : undefined}
+      data-editing={editing === null ? undefined : editing === "due" ? "due" : "true"}
+      data-signals={signals === null ? undefined : true}
       data-menu={menuOpen ? "open" : undefined}
     >
       <span className={styles.hit}>
@@ -124,16 +143,16 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
           />
         )}
       </span>
-      {editing && taskId !== null ? (
+      {editing === "title" && taskId !== null ? (
         <TaskEditor taskId={taskId} title={title} describedBy={toggleId} missing={missing} onClose={stopEdit} />
       ) : (
         <span
           className={styles.title}
           id={titleId}
-          data-editable={taskId === null ? undefined : "true"}
+          data-editable={taskId === null || editing !== null ? undefined : "true"}
           onClick={() => {
             // Đang bôi đen để chép thì không mở ô sửa.
-            if (taskId !== null && !window.getSelection()?.toString()) startEdit();
+            if (taskId !== null && !window.getSelection()?.toString()) startEdit("title");
           }}
         >
           {linkParts(title).map((part, index) =>
@@ -149,7 +168,9 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
         </span>
       )}
       {state === "saving" ? <SavingLabel /> : null}
-      {taskId !== null && !editing ? (
+      {signals === null || editing === "title" ? null : <TaskSignals prefix="todo-task" signal={signals} day={day} className={styles.signals} />}
+      {editing === "due" && taskId !== null ? <TaskDueEditor taskId={taskId} title={title} due={signal?.due ?? null} day={day} onClose={stopEdit} /> : null}
+      {taskId !== null && editing !== "title" ? (
         <span className={styles.more}>
           {today === null || today.rank === null ? null : (
             <span className={`${styles.rank} t-label`} data-testid="todo-task-today-rank" title={todoCopy.todayMark(today.rank)}>
@@ -171,17 +192,19 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
               {todoCopy.progress(child.done, child.total)}
             </button>
           )}
-          <MoreButton
-            buttonRef={moreRef}
-            size="row"
-            testId="todo-task-actions"
-            label={todoCopy.taskActions(title)}
-            expanded={menuOpen}
-            onToggle={() => onMenu(!menuOpen)}
-          />
+          {editing === null ? (
+            <MoreButton
+              buttonRef={moreRef}
+              size="row"
+              testId="todo-task-actions"
+              label={todoCopy.taskActions(title)}
+              expanded={menuOpen}
+              onToggle={() => onMenu(!menuOpen)}
+            />
+          ) : null}
         </span>
       ) : null}
-      {menuOpen && taskId !== null && !editing ? (
+      {menuOpen && taskId !== null && editing === null ? (
         <ActionRow label={todoCopy.taskActions(title)} testId="todo-task-action-row" anchor={moreRef} onClose={() => onMenu(false)} onVanished={onVanished}>
           {today === null ? null : (
             <MenuItem
@@ -193,8 +216,20 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
             />
           )}
           {opener === null ? null : <MenuItem testId="todo-task-open-child" icon={<IconTurn to="child" {...MENU_ICON_12} />} label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}
-          {/* Chỗ cắm của 150a: nhóm "Quan trọng", "Đặt hạn". */}
-          <MenuItem testId="todo-task-rename" icon={<IconPencil />} label={todoCopy.rename} act={startEdit} />
+          {mark === null || state !== "open" ? null : (
+            <>
+              {/* Menu ở lại và đứng yên khi chọn cờ (150a). */}
+              <MenuItem
+                testId="todo-task-set-important"
+                icon={<IconFlag {...MENU_ICON_12} />}
+                label={signal?.important ? todoCopy.unmarkImportant : todoCopy.markImportant}
+                busy={mark.busy}
+                act={mark.toggleImportant}
+              />
+              <MenuItem testId="todo-task-set-due" icon={<IconCalendar />} label={signal?.due ? todoCopy.changeDue : todoCopy.setDue} act={() => startEdit("due")} />
+            </>
+          )}
+          <MenuItem testId="todo-task-rename" icon={<IconPencil />} label={todoCopy.rename} act={() => startEdit("title")} />
           {arrange === null ? null : (
             <OrderItems prefix="todo-task" busy={arrange.busy} top={arrange.top === null ? null : () => thenClose(arrange.top!)} up={arrange.up} down={arrange.down} />
           )}
