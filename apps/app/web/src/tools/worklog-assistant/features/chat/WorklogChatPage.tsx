@@ -41,6 +41,9 @@ export function WorklogChatPage() {
   const { query: chatQuery, send, startNew } = useChat();
   const board = useDraftBoard(boardDate);
   const logged = useBoardLogged(boardDate);
+  // Đọc lúc câu trả lời về, không phải lúc bấm Gửi: người dùng có thể đã sửa bảng trong khi AI soạn.
+  const boardDirtyRef = useRef(false);
+  boardDirtyRef.current = board.dirty;
 
   const [text, setText] = useState("");
   const [turnError, setTurnError] = useState<TurnErrorView | null>(null);
@@ -78,7 +81,8 @@ export function WorklogChatPage() {
         onSuccess: (outcome) => {
           if (outcome.ok) {
             setText("");
-            if (outcome.focusDate !== null && outcome.focusDate !== boardDate) goTo(outcome.focusDate);
+            // Bảng còn thay đổi chưa lưu thì ở lại ngày đang sửa: chuyển ngày sẽ dựng lại form và mất nháp.
+            if (outcome.focusDate !== null && outcome.focusDate !== boardDate && !boardDirtyRef.current) goTo(outcome.focusDate);
             if (opensLogDialog(outcome.messages)) {
               if (serverToday !== null) setLogDialog({ dates: lastDays(serverToday), from: "chat" });
               else setLogRequested(true);

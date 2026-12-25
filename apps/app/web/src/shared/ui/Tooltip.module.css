@@ -6,3 +6,6 @@
 @container issue-panel (max-width: 559px) {
   .compactOnly::after { display: block; }
 }
+@media (max-width: 599px) {
+  .compactOnly::after { display: block; }
+}

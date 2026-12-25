@@ -151,7 +151,7 @@ describe("071 D-3 query provider là con của [\"admin\", \"ai-settings\"]", ()
 
 describe("191 A7 câu ở khối Phạm vi key chung theo cách dịch", () => {
   it("Claude CLI thì nói job tự dịch không dùng key của app; API thì không có câu", () => {
-    expect(sharedScopeCliNote("claude-cli")).toBe("Đang dịch bằng Claude CLI: job tự dịch và Dịch ngay của admin không dùng key của app.");
+    expect(sharedScopeCliNote("claude-cli")).toBe("Đang dịch bằng Claude CLI: job tự dịch và Dịch ngay của mọi người không dùng key của app.");
     expect(sharedScopeCliNote("anthropic-api")).toBeNull();
   });
 });

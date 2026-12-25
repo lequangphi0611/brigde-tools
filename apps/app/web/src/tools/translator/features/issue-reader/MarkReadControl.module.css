@@ -2,3 +2,7 @@
 @container issue-panel (max-width: 559px) {
   .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+/* Trang issue ở màn hẹp: không đủ chỗ cho chữ cạnh nhóm Hiển thị */
+@media (max-width: 599px) {
+  .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

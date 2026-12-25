@@ -83,7 +83,7 @@ export const copy = {
     title: "Cách gọi model khi dịch",
     badges: { "claude-cli": "Đang dùng Claude CLI", "anthropic-api": "Đang dùng API (LiteLLM)" },
     /** 191 A7: dưới thẻ Claude CLI (`ai-provider-cli-note`). */
-    cliNote: "Dùng tài khoản Claude đã đăng nhập trên máy cài app, theo model trong file cấu hình Claude CLI. Không dùng key của app.",
+    cliNote: "Dùng đăng nhập hoặc key đã cấu hình cho Claude CLI trên máy cài app. Không dùng key của app.",
     lead: "Áp cho job bắt đầu chạy sau khi đổi, kể cả lần thử lại; job đang chạy chạy nốt bằng cách cũ. Không cần khởi động lại app, bản dịch đã có giữ nguyên.",
     names: { "claude-cli": "Claude CLI", "anthropic-api": "API (LiteLLM)" },
     /** Mô tả: phần trước, phần chữ đơn cách (lệnh), phần sau; nối lại đúng nguyên văn mục UI. */
@@ -164,7 +164,7 @@ export const copy = {
   sharedScope: {
     title: "Phạm vi key chung",
     /** 191 A7: đầu khối khi đang dịch bằng Claude CLI (`ai-shared-scope-cli-note`). */
-    cliNote: "Đang dịch bằng Claude CLI: job tự dịch và Dịch ngay của admin không dùng key của app.",
+    cliNote: "Đang dịch bằng Claude CLI: job tự dịch và Dịch ngay của mọi người không dùng key của app.",
     lead1: "Chọn tính năng AI nào được dùng key chung của app cho người dùng chưa lưu key AI riêng. Đổi là lưu ngay, áp cho lần gọi AI kế tiếp.",
     lead2:
       "Tắt một tính năng thì người dùng chưa có key riêng (kể cả admin) không dùng được tính năng đó bằng key chung và được hướng dẫn tới trang Key AI. Người đã có key riêng không bị ảnh hưởng. Job dịch issue của app không thuộc phạm vi này.",

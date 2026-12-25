@@ -326,7 +326,7 @@ function SelectionBody({ view, summaryId, disabled, onToggle, ruleRows, onNaviga
                       </div>
                     ) : null}
                     {l.blocks.some((c) => c.code === "reference_missing") ? (
-                      <ReferenceHelp ticket={l.ticket} ruleRows={ruleRows} onNavigate={onNavigate} />
+                      <ReferenceHelp ticket={l.ticket} ruleRows={ruleRows} linkVisible={!disabled} onNavigate={onNavigate} />
                     ) : null}
                     {l.duplicates.length > 0 ? (
                       <ul className={styles.dups}>
@@ -356,16 +356,19 @@ function SelectionBody({ view, summaryId, disabled, onToggle, ruleRows, onNaviga
 }
 
 /** Câu dưới dòng bị chặn vì tham chiếu (191 B1): nói mẫu của dự án khi chắc dự án nào, kèm lối sang Bộ rule. */
-function ReferenceHelp({ ticket, ruleRows, onNavigate }: { readonly ticket: string; readonly ruleRows: ReturnType<typeof useActiveRuleRows>; readonly onNavigate: () => void }) {
+/** `linkVisible`: đang ghi lên Jira thì không có link, vì rời trang lúc đó làm mất kết quả lô (hộp cũng không đóng được). */
+function ReferenceHelp({ ticket, ruleRows, linkVisible, onNavigate }: { readonly ticket: string; readonly ruleRows: ReturnType<typeof useActiveRuleRows>; readonly linkVisible: boolean; readonly onNavigate: () => void }) {
   const found = patternsForTicket(ticket, ruleRows);
   return (
     <div className={`${styles.help} t-meta`}>
       <p className={styles.muted} data-testid="worklog-log-block-help">
         {found === null ? t.referenceHelp : t.referenceHelpFor(found.project, found.patterns)}
       </p>
-      <Link to="/worklog-assistant/rules" className={styles.link} data-testid="worklog-log-rules-link" onClick={onNavigate}>
-        {t.rulesLink}
-      </Link>
+      {linkVisible ? (
+        <Link to="/worklog-assistant/rules" className={styles.link} data-testid="worklog-log-rules-link" onClick={onNavigate}>
+          {t.rulesLink}
+        </Link>
+      ) : null}
     </div>
   );
 }

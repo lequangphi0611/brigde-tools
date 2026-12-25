@@ -114,7 +114,11 @@ export function AppKeyBlock({ appKey, deleteBlocked, saved, onSavedChange }: App
           <span ref={deleteSlot} className={styles.headAction}>
             <Button
               variant="secondary"
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => {
+                // Xoá xong khối dựng lại và `closeDelete` có thể không chạy: tắt "Đã lưu key." ngay từ đây.
+                onSavedChange(false);
+                setConfirmDelete(true);
+              }}
               disabled={deleteBlocked}
               aria-describedby={deleteBlocked ? deleteBlockedId : undefined}
               data-testid="ai-key-delete"
