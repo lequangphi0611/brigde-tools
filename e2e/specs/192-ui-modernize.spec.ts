@@ -717,6 +717,11 @@ test("AC-12 Đăng xuất xoá câu chat: người khác đăng nhập cùng tab
   await asMai(harness, page, context, baseURL!);
   await openChat(page);
   await chatInput(page).fill(CHAT_TEXT);
+  // Trước hết chữ phải được nhớ thật, không thì phần "không lộ" bên dưới không kiểm gì.
+  await page.getByTestId("nav-worklog-rules").click();
+  await expect(page.getByTestId("worklog-rules")).toBeVisible(T10);
+  await openChat(page);
+  await expect(chatInput(page)).toHaveValue(CHAT_TEXT, T10);
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await logInThroughForm(page, AN);
   await openChat(page);
