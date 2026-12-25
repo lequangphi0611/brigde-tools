@@ -62,7 +62,7 @@
   "e2e/specs/108-inbox-day-groups.spec.ts": "1c4a0836fc78cc16b749ba39af1c3cd68e2a20a3a16c4426649231441eb5dc6c",
   "e2e/specs/109-bell-item-reasons.spec.ts": "16b336480b482e55b3667932687b250c5d5982e11c467c081e9bb8d39953c41f",
   "e2e/specs/111-inbox-pin.spec.ts": "1567c8a24b0c7ffda1f312c2adb0f1cbf09a76eb7956f13aa506013ea053c0f0",
-  "e2e/specs/112-issue-panel-non-modal.spec.ts": "44346fbad7bdf6587fa45c7afc7b5df40a1cf9ea26c7eec919480ed7c01f6943",
+  "e2e/specs/112-issue-panel-non-modal.spec.ts": "4ab768f78d8897d87c5b9b97226e9e1816800b397a7893dd52ae78dfbd281fb6",
   "e2e/specs/113-worklog-description.spec.ts": "0012c7294336f48c20c2d55248b9576cb8b841d13189a5a94166c4a9e6b68e5c",
   "e2e/specs/114-shared-app-key.spec.ts": "0dbf38186e13bb6d4b0d17a0327b4477c07e5f897a971d3835bf72972a83a5f7",
   "e2e/specs/115-shared-key-scope.spec.ts": "ac8d64764c9c454f812db123a3aa9af0f2cb3bc777d77c53474677089b344978",

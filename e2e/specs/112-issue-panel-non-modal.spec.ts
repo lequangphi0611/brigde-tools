@@ -545,6 +545,8 @@ test("AC-11 Cuộn danh sách và cuộn panel độc lập", async ({ page, har
   await page.mouse.move((listRow?.x ?? 0) + (listRow?.width ?? 0) / 2, (listRow?.y ?? 0) + (listRow?.height ?? 0) / 2);
   await page.mouse.wheel(0, 600);
   await expect.poll(() => scrollY(page), T10).toBeGreaterThan(0);
+  // Chờ cú lăn chạy xong (cuộn mượt): đặt về đầu trang lúc còn đang cuộn thì phần còn lại của cú lăn kéo trang xuống lại.
+  await expect.poll(async () => { const y = await scrollY(page); await page.waitForTimeout(150); return (await scrollY(page)) - y; }, T10).toBe(0);
   await expect(panel(page)).toBeVisible();
 
   // Về đầu trang, lăn trên thân panel tới cuối nội dung rồi lăn thêm: cuộn không lan ra trang.
