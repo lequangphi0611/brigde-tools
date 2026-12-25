@@ -10,6 +10,12 @@
 /* 191 A4: cụm lưu bộ lọc dồn phải trên hàng của nó. */
 .saved { margin-left: auto; justify-content: flex-end; gap: var(--space-2); }
 .wrap { display: flex; flex-direction: column; gap: var(--space-3); }
+/* 192: điện thoại thu đệm chip để "Lưu bộ lọc" đứng chung hàng với "Bộ lọc". */
+@media (max-width: 599px) {
+  .wrap > .bar { column-gap: 6px; }
+  .bar .chip { gap: 6px; padding: 0 var(--space-2); }
+  .bar .saved { margin-left: 0; }
+}
 .chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); white-space: nowrap; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
 .chip:hover:not(:disabled) { color: var(--ink); }

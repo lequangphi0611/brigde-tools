@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { InviteCallError, type InviteDto } from "./api.ts";
@@ -124,6 +124,8 @@ export function CreateInviteForm() {
           ) : null}
         </form>
       )}
+      {/* 192: vùng báo có sẵn từ trước để trình đọc màn hình đọc được khi kết quả hiện. */}
+      <p className="sr-only" role="status" data-testid="invite-created-announce">{created?.url ? copy.createdTitle : ""}</p>
       {created?.url ? <CreatedBlock key={created.id} url={created.url} loopback={network === "loopback"} /> : null}
     </section>
   );
@@ -133,8 +135,15 @@ function CreatedBlock({ url, loopback }: { readonly url: string; readonly loopba
   const inputRef = useRef<HTMLInputElement>(null);
   const { state, copy: doCopy } = useCopy(() => inputRef.current);
   const inputId = useId();
+  const blockRef = useRef<HTMLDivElement>(null);
+  // 192: form dài nên kết quả hiện ở mép dưới màn hình: đưa vào tầm nhìn, focus nút sao chép.
+  useEffect(() => {
+    const block = blockRef.current;
+    block?.scrollIntoView({ block: "nearest" });
+    block?.querySelector<HTMLElement>('[data-testid="invite-created-copy"]')?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div className={styles.created} data-testid="invite-created">
+    <div ref={blockRef} className={styles.created} data-testid="invite-created">
       <p className="t-body-strong">{copy.createdTitle}</p>
       <label htmlFor={inputId} className="sr-only">{copy.createdUrlLabel}</label>
       <div className={styles.urlRow}>

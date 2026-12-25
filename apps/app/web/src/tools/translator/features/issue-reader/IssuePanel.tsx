@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
@@ -11,6 +11,7 @@ import { issuePanelNav, type IssuePanelList } from "./issue-panel-nav.ts";
 import { nextIssueId, type SequenceDirection } from "./issue-sequence.ts";
 import { panelKeyAction } from "./panel-keys.ts";
 import { fullPageState, readKeptUnread } from "./reading-handoff.ts";
+import { captureSpot, entryKeyOf, forgetReading, recallReading, rememberReading, restoreListSpot, spotState } from "./reading-return.ts";
 import { useCloseIssuePanel, usePanelFocus } from "./use-issue-panel.ts";
 import { usePanelLayout } from "./use-panel-layout.ts";
 import styles from "./IssuePanel.module.css";
@@ -38,6 +39,22 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
 
   // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` và search lúc mở để đóng panel vẫn lùi đúng.
   const router = useRouter();
+  // 192: quay lại mục này từ trang đầy đủ thì danh sách và ruột panel đứng lại đúng chỗ, "chưa đọc" đang giữ vẫn giữ.
+  const [returned] = useState(() => {
+    const key = entryKeyOf(router.state.location.state);
+    const value = recallReading(key, issueId);
+    return key !== null && value !== null ? { key, ...value } : null;
+  });
+  useEffect(() => {
+    if (returned === null) return;
+    forgetReading(returned.key);
+    restoreListSpot(returned.spot);
+    requestAnimationFrame(() => {
+      const body = panelRef.current?.querySelector<HTMLElement>('[data-testid="issue-page"]');
+      if (body) body.scrollTop = returned.panelTop;
+    });
+  }, [returned]);
+
   const stepRef = useRef<(dir: "next" | "prev") => void>(() => {});
   stepRef.current = (dir) => {
     const target = nextIssueId(sequence, issueId, dir);
@@ -57,7 +74,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   }, []);
 
   const stepButton = (dir: SequenceDirection, label: string, testId: string, icon: ReactNode) => (
-    <IconButton label={label} data-testid={testId} disabled={nextIssueId(sequence, issueId, dir) === null} onClick={() => stepRef.current(dir)}>
+    <IconButton label={label} tooltipSide="below" data-testid={testId} disabled={nextIssueId(sequence, issueId, dir) === null} onClick={() => stepRef.current(dir)}>
       {icon}
     </IconButton>
   );
@@ -65,14 +82,21 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   const openFullPage = (e: React.MouseEvent<HTMLAnchorElement>, keptUnread: boolean): void => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    void navigate({ to: "/issues/$id", params: { id: issueId }, replace: true, state: fullPageState(list, keptUnread) as never });
+    // Thêm một mục lịch sử (192): Back về đúng danh sách với panel này đang mở.
+    const { location } = router.state;
+    const { issue: _drop, ...listSearch } = location.search as Record<string, unknown>;
+    const spot = captureSpot(list, listSearch, issueId);
+    const key = entryKeyOf(location.state);
+    const panelTop = panelRef.current?.querySelector('[data-testid="issue-page"]')?.scrollTop ?? 0;
+    if (key !== null) rememberReading(key, { spot, panelTop, keptUnread });
+    void navigate({ to: "/issues/$id", params: { id: issueId }, state: { ...fullPageState(list, keptUnread), ...spotState(spot) } as never });
   };
 
   return createPortal(
     <IssueReader
       issueId={issueId}
       issueLink={panelIssueLink(list)}
-      initialKeptUnread={keptUnread}
+      initialKeptUnread={returned?.keptUnread ?? keptUnread}
       notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
       frame={({ label, controls, mode, keptUnread, children }) => (
         <div

@@ -3,8 +3,8 @@ import styles from "./Tooltip.module.css";
 
 interface TooltipProps {
   readonly text: string;
-  /** Phía hiện chú thích (098, chỉ-thêm): mặc định `left` như cũ; `right` cho điều khiển ở mép trái khối. */
-  readonly side?: "left" | "right";
+  /** Phía hiện chú thích (098, chỉ-thêm): mặc định `left` như cũ; `right` cho điều khiển ở mép trái khối; `below` (192) khi hai bên đều có chữ, nút. */
+  readonly side?: "left" | "right" | "below";
   /** (191 A1) Chỉ hiện khi ruột panel issue hẹp, lúc nút trong đó thu về chỉ còn hình; rộng hơn thì nút đã có chữ. */
   readonly compactOnly?: boolean;
   readonly children: ReactNode;
@@ -44,7 +44,7 @@ export function Tooltip({ text, side = "left", compactOnly = false, children }: 
     };
   }, []);
 
-  const classes = [styles.wrap, side === "right" && styles.right, compactOnly && styles.compactOnly];
+  const classes = [styles.wrap, side === "right" && styles.right, side === "below" && styles.below, compactOnly && styles.compactOnly];
   return (
     <span
       className={classes.filter(Boolean).join(" ")}

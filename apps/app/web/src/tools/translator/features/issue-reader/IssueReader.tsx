@@ -31,6 +31,7 @@ import { useRelisten } from "./use-relisten.ts";
 import { useTranslateNow } from "./use-translate-now.ts";
 import { registerLeaveState } from "../../../../shared/router/nav-memory.ts";
 import { keptUnreadState } from "./reading-handoff.ts";
+import { noteReadingUnread } from "./reading-return.ts";
 import { useMarkIssueRead, useMarkIssueUnread } from "../unread/index.ts";
 import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
 import { ViewModeSwitch } from "./ViewModeSwitch.tsx";
@@ -186,12 +187,14 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
         onMarkRead={() => {
           setManualUnread(false);
           heldId.current = null;
+          noteReadingUnread(issueId, false);
           markUnread.reset();
           markRead.mutate({ issueId, upTo: read.lastTranslatedAt });
         }}
         onMarkUnread={() => {
           setManualUnread(true);
           heldId.current = issueId;
+          noteReadingUnread(issueId, true);
           markRead.reset();
           markUnread.mutate({ issueId });
         }}

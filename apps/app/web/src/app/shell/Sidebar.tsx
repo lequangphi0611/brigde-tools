@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { NavBadge, ToolDefinition } from "../../shared/router/tool-definition.ts";
 import { IconMenu, IconShield, IconSidebar, IconWrench, IconX } from "../../shared/ui/Icons.tsx";
 import { visibleBell, visibleNavItems, visibleTools } from "../identity/tool-access.ts";
@@ -39,6 +39,25 @@ function useRevealCurrent(changes: readonly unknown[]) {
     else if (item.top < box.top + 8) nav.scrollTop -= box.top - item.top + 40;
   }, [height, ...changes]); // eslint-disable-line react-hooks/exhaustive-deps
   return navRef;
+}
+
+/**
+ * Vừa bấm mở một nhóm: cuộn hộp menu để thấy nhiều mục của nhóm nhất mà tiêu đề nhóm vẫn thấy (192). Chỉ chạy theo lần bấm, không lúc tải trang.
+ */
+function useRevealOpened(navRef: RefObject<HTMLElement | null>) {
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => {
+    if (opened === null) return;
+    setOpened(null);
+    const nav = navRef.current;
+    const group = nav?.querySelector(`[data-testid="nav-group-${opened}"]`)?.closest("li");
+    if (!nav || !group) return;
+    const box = nav.getBoundingClientRect();
+    const rect = group.getBoundingClientRect();
+    const by = Math.min(rect.bottom + 8 - box.bottom, rect.top - box.top);
+    if (by > 0) nav.scrollBy({ top: by, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [opened, navRef]);
+  return setOpened;
 }
 
 /**
@@ -95,6 +114,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
     if (!drawer && dialog.open) dialog.close();
   }, [drawer]);
   const navRef = useRevealCurrent([narrow, pathname, prefs, rail, drawer]);
+  const revealOpened = useRevealOpened(navRef);
 
   const navList = (
     <nav ref={navRef} className={styles.nav} aria-label={navCopy.navLabel}>
@@ -120,6 +140,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
                 onToggle={() => {
                   setDismissed(open ? group.id : null);
                   update((p) => toggleGroup(p, group.id, open));
+                  if (!open) revealOpened(group.id);
                 }}
               />
             );

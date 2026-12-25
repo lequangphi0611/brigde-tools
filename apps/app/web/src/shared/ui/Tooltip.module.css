@@ -1,6 +1,7 @@
 .wrap { position: relative; display: inline-flex; }
 .wrap::after { content: attr(data-tooltip); position: absolute; right: calc(100% + var(--space-1)); top: 50%; transform: translateY(-50%); z-index: 20; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--ink); color: var(--bg); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; visibility: hidden; }
 .right::after { right: auto; left: calc(100% + var(--space-1)); }
+.below::after { right: auto; left: 0; top: calc(100% + var(--space-1)); transform: none; }
 .wrap[data-tooltip-open]::after { visibility: visible; }
 .compactOnly::after { display: none; }
 @container issue-panel (max-width: 559px) {

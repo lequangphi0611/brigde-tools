@@ -1,6 +1,7 @@
 /** Phần chạm trình duyệt và router của menu (192); logic thuần ở `nav-model.ts`. */
 import { useMatchRoute, useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { restoreScroll } from "../../shared/lib/restore-scroll.ts";
 import { readNavFrom } from "../../shared/router/nav-from.ts";
 import { recallVisit, rememberVisit, setVisitOwner, visitState } from "../../shared/router/nav-memory.ts";
 import type { ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
@@ -110,26 +111,6 @@ export function useCurrentItem(): { readonly pathname: string; readonly isCurren
   return { pathname: location.pathname, isCurrent };
 }
 
-/** Cuộn lại `y` khi nội dung đủ cao (dữ liệu về sau); người dùng tự cuộn hay gõ thì thôi. */
-function restoreScroll(y: number): void {
-  const until = performance.now() + 2000;
-  const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-  let stopped = false;
-  const stop = (): void => {
-    stopped = true;
-  };
-  inputs.forEach((type) => window.addEventListener(type, stop, { passive: true, once: true }));
-  const done = (): void => inputs.forEach((type) => window.removeEventListener(type, stop));
-  const step = (): void => {
-    if (stopped) return done();
-    const reachable = document.documentElement.scrollHeight - window.innerHeight >= y;
-    if (!reachable && performance.now() < until) return void requestAnimationFrame(step);
-    window.scrollTo(0, y);
-    done();
-  };
-  requestAnimationFrame(step);
-}
-
 /**
  * AC-6: rời một mục thì nhớ địa chỉ và chỗ cuộn của nó; bấm lại mục đó thì về đúng chỗ. Bấm mục đang mở thì `Link` đưa về địa chỉ gốc.
  * Trả `onClick` cho link của mục.
@@ -160,7 +141,7 @@ export function useVisitMemory(username: string | null, current: { readonly tool
     if (visit.y > 0) {
       const off = router.subscribe("onResolved", ({ toLocation }) => {
         off();
-        if (toLocation.href === visit.href) restoreScroll(visit.y);
+        if (toLocation.href === visit.href) restoreScroll(() => (document.documentElement.scrollHeight - window.innerHeight >= visit.y ? visit.y : null), visit.y);
       });
       pending.current = off;
     }
