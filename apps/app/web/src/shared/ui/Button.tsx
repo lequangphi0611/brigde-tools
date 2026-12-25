@@ -2,7 +2,8 @@ import type { ComponentPropsWithoutRef } from "react";
 import styles from "./Button.module.css";
 
 interface ButtonProps extends Omit<ComponentPropsWithoutRef<"button">, "className" | "style" | "type"> {
-  readonly variant?: "primary" | "secondary" | "ghost";
+  /** `danger` (191 N4): chỉ cho nút xác nhận trong hộp khi hành động xoá dữ liệu hoặc chặn người; nút mở hộp vẫn `secondary`/`ghost`. */
+  readonly variant?: "primary" | "secondary" | "ghost" | "danger";
   readonly type?: "button" | "submit";
   /** Cao 24px, vùng bấm 32px: nút đứng trong một hàng tiêu đề (151a). Dùng với `ghost`. */
   readonly size?: "compact";

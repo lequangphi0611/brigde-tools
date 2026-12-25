@@ -1,6 +1,8 @@
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid transparent; font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; text-decoration: none; }
 .primary { background: var(--ai); color: var(--on-ai); }
 .primary:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }
+.danger { background: var(--status-failed); color: var(--on-ai); }
+.danger:hover { background: color-mix(in srgb, var(--status-failed) 88%, var(--ink)); }
 .secondary { background: var(--surface-2); color: var(--ink); border-color: var(--border-strong); }
 .secondary:hover { border-color: var(--ink-muted); }
 .ghost { min-height: 28px; padding: 0 var(--space-2); background: transparent; color: var(--ai); }
