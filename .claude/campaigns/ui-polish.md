@@ -47,3 +47,4 @@
 - 027 AC-24 đổi: Back từ trang đầy đủ (mở từ panel) về danh sách với panel đang mở, trước đây panel đóng.
 - Hẹn dự phòng: 2026-12-26T01:25Z `trig_01UVGicxzLBuJJtbVrUGbJTk`.
 - Chờ user quyết thêm: (a) giờ bắt đầu app tự đặt có thể chồng worklog đã có, và không hiện trước khi log (đổi server); (b) server trả hết lỗi của một dòng một lần, và cho bảng nháp biết ticket nào cần tham chiếu; (c) "Worklog theo ngày" và "Worklog của tôi" chọn một tên; (d) thứ tự nút trong hộp thoại; (e) sticky 264px; (f) rút chữ trang cài đặt; (g) "Kết nối Jira/Slack" dễ lẫn "Cài đặt Jira/Slack"; (h) gợi ý Todo ghi "Đánh dấu hôm nay" bị đọc thành nút.
+- 092 AC-9 chập chờn hiếm (2 lần, qua khi thử lại). Chạy lặp: bản mới 73/73 và bản trước chiến dịch 73/73 xanh, chưa tái hiện nên chưa rõ nguyên nhân; story 161 từng sửa đúng chỗ này. Không sửa mò.
