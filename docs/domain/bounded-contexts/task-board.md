@@ -70,6 +70,13 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Quá hạn suy ra từ ngày của server, không lưu.
 - Bảng `todo_signal` (migration 0051) không khoá ngoại, `ref_id` là chuỗi (luôn `String(id)`). `ItemRef { kind, id }` (`domain/item-ref.ts`) dùng chung với Hôm nay. Port `SignalRepository`; use case `SetImportant`, `SetDue`; `GetBoard` trả `signals` của các việc có trong câu trả lời.
 
+### Gợi ý cho hôm nay (151a, nháp)
+- Suy ra ở giao diện từ `GetBoard`, không lưu, không event. Chọn một gợi ý là lệnh `ChooseForToday`. `signals` trong GET trả thêm `importantAt`.
+- Hai nhóm tách riêng: "Sắp tới hạn" (`due` không muộn hơn hôm nay cộng 3 ngày, hạn sớm trước) và "Quan trọng, chưa có hạn" (mốc `importantAt` cũ trước). Việc Quan trọng có hạn xa hơn thì chưa gợi ý.
+- Không gợi ý việc đã xong, đã ở Hôm nay, hoặc đang là việc hôm trước.
+- Không gợi ý cả việc gốc lẫn việc con: việc gốc nhường khi trong nhánh còn việc chưa xong đủ điều kiện, đang ở Hôm nay hoặc là việc hôm trước.
+- Quy tắc nhận ứng viên theo tham chiếu `{ kind, id }`, không biết loại việc.
+
 ## Use case
 `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`, `MoveSticky`, `SetBoardLayout`, `SetImportant`, `SetDue`.
 
