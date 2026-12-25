@@ -109,7 +109,7 @@ src/
 | `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`) |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
-| `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"`; `size="compact"` (cao 24px, vùng bấm 32px) cho nút đứng trong hàng tiêu đề |
+| `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"`; `size="compact"` (cao 24px, vùng bấm 32px) cho nút đứng trong hàng tiêu đề; `flush="start"`/`"end"` cho nút `ghost` ở mép khối (chữ thẳng lề nội dung) |
 | `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
 | `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy`; `tooltipSide` (mặc định như cũ) đặt phía tooltip |
 | `MenuButton` (+ `MenuItem`, `MenuSeparator`, `menuItemClass`, logic phím thuần `menu-keys.ts`) | nút ⋯ + menu WAI-ARIA (`role="menu"`, mục `menuitem`), nằm ngay cạnh nút trong DOM, mở bên trái nút (không che nút hàng dưới) và lật lên khi thiếu chỗ; Escape trả focus nút, bấm ra ngoài đóng; trạng thái mở do cha giữ (mỗi lúc một menu). Dùng ở màn Thành viên (063) |
