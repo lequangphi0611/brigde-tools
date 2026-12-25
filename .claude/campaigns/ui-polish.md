@@ -39,3 +39,6 @@
 - E2e đầy đủ sau khi gộp vòng 3 (538430a): 1597 xanh, 10 đỏ = 9 cổng cứng (chạy riêng 27/27 xanh) + 062 AC-18 (đua, đã sửa). Unit 9283 xanh.
 - Sửa theo reviewer đã gộp, 192 thêm ca và khoá lại; còn: chạy lại toàn bộ, chụp r4, designer nghiệm thu, tester thử lại.
 - Đề nghị cập nhật `apps/app/web/CLAUDE.md`: bỏ mô tả ô "Mở issue bằng URL" đã xoá, thêm `section`, `nav-memory`, `leave-question`, `More`, `--frame-gap`/`--bar-h`. Chưa sửa, chờ user.
+- Khoá lại 006b AC-A2, AC-A3: rời trang issue trước khi bản dịch mới về (đang xem thì app tính là đã đọc, đúng luật; test cũ thua cuộc đua khi máy chậm, tái hiện chắc chắn bằng chờ 2 giây). Điều kiểm tra giữ nguyên.
+- Sau review (ea20de9): unit 9285 xanh; e2e 1608 xanh, 11 đỏ = 9 cổng cứng (riêng 27/27) + 006b AC-A2, AC-A3 đã sửa. Ảnh r4 đã chụp, không trang nào tràn ngang.
+- Còn: tester thử lại (2 người), designer nghiệm thu r4, sửa nốt, kết thúc (Bước 4).
