@@ -1227,3 +1227,230 @@ test("Lưu bộ rule có ticket cần xem lại thì nói ngay cạnh nút Lưu"
   await page.getByTestId("worklog-rules-saved-tickets-show").click();
   await expect(page.getByRole("heading", { name: "Kiểm ticket trên Jira" })).toBeFocused();
 });
+
+// ---- tester lượt cuối: đọc issue ----
+
+/** Mép trên của một dòng so với khung nhìn: "chỗ đang đọc" của danh sách. */
+const topOf = async (row: Locator) => Math.round((await boxOf(row)).y);
+const near = (read: () => Promise<number>, want: number) => expect.poll(async () => Math.abs((await read()) - want), T10).toBeLessThanOrEqual(2);
+/** Cuộn để dòng `I_20` nằm giữa màn hình rồi mở panel từ nó. */
+async function openDeepRow(page: Page, row: Locator) {
+  await expect(row).toBeVisible(T10);
+  await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await row.getByRole("link").click();
+  await expect(panel(page).getByTestId("issue-title-ja")).toHaveText("ログイン画面の不具合 20", T10);
+  await settle(page);
+  return topOf(row);
+}
+async function openFull(page: Page) {
+  await panel(page).getByTestId("issue-panel-full-page").click();
+  await expect(panel(page)).toHaveCount(0, T10);
+  await expect(page.getByTestId("issue-title-ja")).toBeVisible(T10);
+}
+
+for (const [name, viewport] of [["1280px", DESKTOP], ["390px", PHONE]] as const) {
+  test(`Back từ trang đầy đủ về panel đang đọc, đúng dòng và chỗ cuộn (${name})`, async ({ page, harness }) => {
+    await page.setViewportSize(viewport);
+    await seedTranslated(harness, manyIssues(30));
+    await page.goto("/");
+    const row = inboxRow(page, "I_20");
+    const top = await openDeepRow(page, row);
+    await openFull(page);
+
+    await page.goBack();
+    await expect(panel(page).getByTestId("issue-title-ja")).toHaveText("ログイン画面の不具合 20", T10);
+    await expect(row).toHaveAttribute("data-panel-current", "true");
+    await near(() => topOf(row), top);
+
+    // Back lần nữa đóng panel như bình thường.
+    await page.goBack();
+    await expect(panel(page)).toHaveCount(0, T10);
+    await expect(page).toHaveURL(/\/$/);
+  });
+}
+
+test("Đóng panel sau khi Back không lùi quá danh sách", async ({ page, harness }) => {
+  await seedTranslated(harness, manyIssues(3));
+  await page.goto("/backlog");
+  await expect(backlogRow(page, "I_1")).toBeVisible(T10);
+  await sidebar(page).getByRole("link", { name: "Inbox" }).click();
+  await inboxRow(page, "I_2").getByRole("link").click();
+  await expect(panel(page)).toBeVisible(T10);
+  await openFull(page);
+  await page.goBack();
+  await expect(panel(page)).toBeVisible(T10);
+
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0, T10);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(inboxRow(page, "I_2")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/backlog$/, T10);
+});
+
+test("Link danh sách ở đường dẫn trang đầy đủ về đúng bộ lọc và dòng, không mở panel", async ({ page, harness }) => {
+  await seedTranslated(harness, manyIssues(30));
+  await page.goto("/backlog?state=all");
+  const row = backlogRow(page, "I_20");
+  const top = await openDeepRow(page, row);
+  await openFull(page);
+
+  await page.getByTestId("issue-page").getByRole("link", { name: "Backlog", exact: true }).click();
+  await expect(page).toHaveURL(/\/backlog\?state=all$/, T10);
+  await expect(panel(page)).toHaveCount(0);
+  await near(() => topOf(row), top);
+});
+
+test("\"Chưa đọc\" vẫn giữ khi Back từ trang đầy đủ về panel", async ({ page, harness }) => {
+  await seedTranslated(harness, manyIssues(3));
+  await page.goto("/");
+  await inboxRow(page, "I_2").getByRole("link").click();
+  await panel(page).getByTestId("issue-mark-unread").click();
+  await expect(inboxRow(page, "I_2").getByTestId("issue-row-unread")).toHaveCount(1, T10);
+  await openFull(page);
+  await page.goBack();
+  await expect(panel(page).getByTestId("issue-mark-read")).toBeVisible(T10);
+  await page.waitForTimeout(500);
+  await expect(inboxRow(page, "I_2").getByTestId("issue-row-unread")).toHaveCount(1);
+
+  // Đổi ý trên trang đầy đủ thì panel theo ý mới nhất.
+  await openFull(page);
+  await page.getByTestId("issue-mark-read").click();
+  await expect(page.getByTestId("issue-mark-unread")).toBeVisible(T10);
+  await page.getByTestId("issue-mark-unread").click();
+  await expect(page.getByTestId("issue-mark-read")).toBeVisible(T10);
+  await page.goBack();
+  await expect(panel(page).getByTestId("issue-mark-read")).toBeVisible(T10);
+  await page.waitForTimeout(500);
+  await expect(inboxRow(page, "I_2").getByTestId("issue-row-unread")).toHaveCount(1);
+});
+
+test("Tạo link mời xong thì kết quả vào tầm nhìn, focus ở nút sao chép và có thông báo", async ({ page }) => {
+  await page.goto("/admin/invites");
+  await page.getByTestId("invite-tool").and(page.locator('[data-tool="todo"]')).getByRole("checkbox").check();
+  await page.getByTestId("invite-create").click();
+  const copyButton = page.getByTestId("invite-created-copy");
+  await expect(copyButton).toBeFocused(T10);
+  await expect(copyButton).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("invite-created").getByText("Đã tạo link mời")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("invite-created-announce")).toHaveText("Đã tạo link mời");
+  await expect(page.getByTestId("invite-created-announce")).toHaveAttribute("role", "status");
+});
+
+test("Bấm mở nhóm cuối menu thì các mục của nhóm hiện ra, tiêu đề vẫn thấy", async ({ browser, baseURL, harness }) => {
+  const { ctx, page } = await freshPage(browser, harness, baseURL!);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/");
+  const head = groupHead(page, "admin");
+  await expect(head).toHaveAttribute("aria-expanded", "false", T10);
+  await head.click();
+  const links = page.locator('[data-nav-group="admin"] a');
+  await expect(links.last()).toBeInViewport({ ratio: 1, ...T10 });
+  await expect(head).toBeInViewport({ ratio: 1 });
+  await ctx.close();
+});
+
+test("Chú thích nút \"Issue sau\" nằm dưới nút, không che mã issue và nút trước", async ({ page, harness }) => {
+  await seedTranslated(harness, manyIssues(3));
+  await page.goto("/");
+  await inboxRow(page, "I_2").getByRole("link").click();
+  const next = panel(page).getByTestId("issue-panel-next");
+  await next.hover();
+  const tip = await next.evaluate((button) => {
+    const style = getComputedStyle(button.parentElement!, "::after");
+    return { visibility: style.visibility, top: parseFloat(style.top), left: parseFloat(style.left), height: button.getBoundingClientRect().height };
+  });
+  expect(tip.visibility).toBe("visible");
+  expect(tip.top).toBeGreaterThanOrEqual(tip.height);
+  expect(tip.left).toBe(0);
+});
+
+test("Ô tìm Backlog đang lọc không cắt chữ gợi ý", async ({ page, harness }) => {
+  await seedTranslated(harness, manyIssues(3).map((i) => ({ ...i, labels: ["backend"] })));
+  await page.goto("/backlog?assignee=none&label=%5B%22backend%22%5D");
+  const input = page.getByTestId("backlog-search-input");
+  await expect(page.getByTestId("backlog-save-filter")).toBeVisible(T10);
+  const cut = await input.evaluate((el: HTMLInputElement) => {
+    const style = getComputedStyle(el);
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.font = style.font;
+    const room = el.getBoundingClientRect().width - [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce((sum, v) => sum + parseFloat(v), 0);
+    return context.measureText(el.placeholder).width - room;
+  });
+  expect(cut).toBeLessThanOrEqual(0);
+});
+
+test("390px: \"Lưu bộ lọc\" không đứng riêng một hàng", async ({ page, harness }) => {
+  await page.setViewportSize(PHONE);
+  await seedTranslated(harness, manyIssues(3).map((i) => ({ ...i, labels: ["backend"] })));
+  await page.goto("/backlog?assignee=none&label=%5B%22backend%22%5D");
+  const save = page.getByTestId("backlog-save-filter");
+  await expect(save).toBeVisible(T10);
+  const [a, b] = [await boxOf(save), await boxOf(page.getByTestId("backlog-more"))];
+  expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(2);
+});
+
+test("390px: viền focus của dòng vừa đọc bao cả dòng", async ({ page, harness }) => {
+  await page.setViewportSize(PHONE);
+  await seedTranslated(harness, manyIssues(3));
+  await page.goto("/");
+  await inboxRow(page, "I_2").getByRole("link").click();
+  await expect(panel(page)).toBeVisible(T10);
+  await page.keyboard.press("Escape");
+  await expect(inboxRow(page, "I_2").getByRole("link")).toBeFocused(T10);
+  const ring = await inboxRow(page, "I_2").evaluate((row) => {
+    const style = getComputedStyle(row);
+    return { style: style.outlineStyle, offset: parseFloat(style.outlineOffset) };
+  });
+  expect(ring.style).toBe("solid");
+  expect(ring.offset).toBeLessThanOrEqual(0);
+});
+
+test("Ghim bằng nút trong panel: danh sách và j/k giữ chỗ, đóng panel mới lên \"Đã ghim\"", async ({ page, harness }) => {
+  await seedTranslated(harness, manyIssues(30));
+  await page.goto("/");
+  const row = inboxRow(page, "I_20");
+  const top = await openDeepRow(page, row);
+  const order = () => page.getByTestId("issue-row").evaluateAll((els) => els.map((el) => el.getAttribute("data-issue-id")));
+  const before = await order();
+  expect(before).toContain("I_20");
+
+  const pinned = page.waitForResponse((r) => r.url().includes("/inbox-pin") && r.request().method() === "PUT");
+  await page.getByTestId("issue-pin").click();
+  await pinned;
+  await expect(page.getByTestId("issue-pin")).toHaveAttribute("aria-pressed", "true", T10);
+  await expect(row.getByRole("button", { name: "Ghim", exact: true })).toHaveAttribute("aria-pressed", "true", T10);
+  await settle(page);
+  expect(await order()).toEqual(before);
+  await near(() => topOf(row), top);
+
+  const next = before[before.indexOf("I_20") + 1]!;
+  await page.keyboard.press("j");
+  await expect(inboxRow(page, next)).toHaveAttribute("data-panel-current", "true", T10);
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0, T10);
+  await expect.poll(async () => (await order())[0], T10).toBe("I_20");
+  await expect(inboxRow(page, next)).toBeInViewport();
+});
+
+test("\"Đánh dấu chưa đọc\" rồi j: issue kế vẫn tự đánh dấu đã đọc, issue trước vẫn chưa đọc", async ({ page, harness }) => {
+  await seedTranslated(harness, manyIssues(3));
+  await page.goto("/");
+  await expect(page.getByTestId("issue-row")).toHaveCount(3, T10);
+  const ids = await page.getByTestId("issue-row").evaluateAll((els) => els.map((el) => el.getAttribute("data-issue-id")!));
+  const unread = (id: string) => inboxRow(page, id).getByTestId("issue-row-unread");
+  await expect(unread(ids[1]!)).toHaveCount(1);
+  await inboxRow(page, ids[0]!).getByRole("link").click();
+  await panel(page).getByTestId("issue-mark-unread").click();
+  await expect(unread(ids[0]!)).toHaveCount(1, T10);
+
+  await page.keyboard.press("j");
+  await expect(inboxRow(page, ids[1]!)).toHaveAttribute("data-panel-current", "true", T10);
+  await expect(unread(ids[1]!)).toHaveCount(0, T10);
+
+  await page.keyboard.press("k");
+  await expect(inboxRow(page, ids[0]!)).toHaveAttribute("data-panel-current", "true", T10);
+  await expect(panel(page).getByTestId("issue-mark-read")).toBeVisible(T10);
+  await page.waitForTimeout(500);
+  await expect(unread(ids[0]!)).toHaveCount(1);
+});

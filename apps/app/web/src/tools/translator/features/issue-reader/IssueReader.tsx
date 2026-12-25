@@ -31,6 +31,7 @@ import { useRelisten } from "./use-relisten.ts";
 import { useTranslateNow } from "./use-translate-now.ts";
 import { registerLeaveState } from "../../../../shared/router/nav-memory.ts";
 import { keptUnreadState } from "./reading-handoff.ts";
+import { noteReadingUnread } from "./reading-return.ts";
 import { useMarkIssueRead, useMarkIssueUnread } from "../unread/index.ts";
 import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
 import { ViewModeSwitch } from "./ViewModeSwitch.tsx";
@@ -59,10 +60,12 @@ interface IssueReaderProps {
   readonly issueLink: IssueLinkComponent;
   /** Mở ra trong lúc issue đang được giữ là chưa đọc (192): không tự đánh dấu đã đọc. */
   readonly initialKeptUnread?: boolean;
+  /** Vừa bấm Ghim / Bỏ ghim trong ruột, kèm trạng thái trước lúc bấm (panel: danh sách phía sau giữ chỗ cho dòng). */
+  readonly onPinToggle?: (issueId: string, wasPinned: boolean) => void;
 }
 
 /** Ruột trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái. Không biết vỏ nào bao quanh. */
-export function IssueReader({ issueId, frame, notFoundAction, issueLink, initialKeptUnread = false }: IssueReaderProps) {
+export function IssueReader({ issueId, frame, notFoundAction, issueLink, initialKeptUnread = false, onPinToggle }: IssueReaderProps) {
   const isAdmin = useIsAdmin();
   const { value, retry } = useIssuePage(issueId);
   // 054b: quan hệ cha/con tải song song với trang (query riêng); chỉ hiện ở `ok` và "chưa tải nội dung".
@@ -72,10 +75,19 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
   const translateNow = useTranslateNow(issueId, translateNowCount);
   const relisten = useRelisten(issueId);
   // "Đánh dấu chưa đọc" trong lượt xem này: không tự đánh dấu lại cho tới khi rời trang / tải lại (reset theo `key` của route).
-  const [manualUnread, setManualUnread] = useState(initialKeptUnread);
-  // Sang mục menu khác rồi quay lại thì vẫn giữ. Nhớ theo issue: j/k trong panel không đem cờ sang issue khác.
-  const heldId = useRef(initialKeptUnread ? issueId : null);
-  useEffect(() => registerLeaveState(() => keptUnreadState(heldId.current === issueId)), [issueId]);
+  // Nhớ theo issue: j/k trong panel không đem cờ sang issue khác (issue đó vẫn tự đánh dấu đã đọc).
+  const [unreadIds, setUnreadIds] = useState<ReadonlySet<string>>(() => new Set(initialKeptUnread ? [issueId] : []));
+  const manualUnread = unreadIds.has(issueId);
+  // Sang mục menu khác rồi quay lại thì vẫn giữ.
+  const heldIds = useRef(unreadIds);
+  const keepUnread = (keep: boolean): void => {
+    const next = new Set(heldIds.current);
+    if (keep) next.add(issueId);
+    else next.delete(issueId);
+    heldIds.current = next;
+    setUnreadIds(next);
+  };
+  useEffect(() => registerLeaveState(() => keptUnreadState(heldIds.current.has(issueId))), [issueId]);
   const markRead = useMarkIssueRead();
   const markUnread = useMarkIssueUnread();
   useAutoMarkRead(issueId, value.state === "ok" ? value.data.read : null, value.state === "ok" && value.data.issue.contentsLoaded, manualUnread);
@@ -178,20 +190,20 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
     <>
       {/* 106: nút Quan tâm đầu thanh (chỉ khi đã khớp GitHub login); lỗi và trạng thái gửi gắn theo issue (`key`). */}
       <InterestControl key={issueId} issueId={issueId} interest={interest} />
-      {issue.number !== null ? <PinControl key={`pin-${issueId}`} issueId={issueId} issueNumber={issue.number} /> : null}
+      {issue.number !== null ? <PinControl key={`pin-${issueId}`} issueId={issueId} issueNumber={issue.number} {...(onPinToggle ? { onToggle: onPinToggle } : {})} /> : null}
       <MarkReadControl
         unread={read.unread}
         pending={markRead.isPending || markUnread.isPending}
         failed={markRead.isError || markUnread.isError}
         onMarkRead={() => {
-          setManualUnread(false);
-          heldId.current = null;
+          keepUnread(false);
+          noteReadingUnread(issueId, false);
           markUnread.reset();
           markRead.mutate({ issueId, upTo: read.lastTranslatedAt });
         }}
         onMarkUnread={() => {
-          setManualUnread(true);
-          heldId.current = issueId;
+          keepUnread(true);
+          noteReadingUnread(issueId, true);
           markRead.reset();
           markUnread.mutate({ issueId });
         }}

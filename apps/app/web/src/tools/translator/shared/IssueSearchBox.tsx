@@ -27,7 +27,7 @@ interface IssueSearchBoxProps {
  * Ô "Tìm issue" dùng chung Inbox và Backlog. Gõ → `onCommit` sau 300 ms không gõ, Enter → ngay,
  * nút xoá → bỏ từ khoá và focus về ô. Không cập nhật giữa chừng khi đang composition (IME tiếng Nhật).
  */
-export function IssueSearchBox({ testIdPrefix, value, onCommit, placeholder = "Số issue (#123) hoặc tiêu đề", link }: IssueSearchBoxProps) {
+export function IssueSearchBox({ testIdPrefix, value, onCommit, placeholder = "Số issue hoặc tiêu đề", link }: IssueSearchBoxProps) {
   const [text, setText] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

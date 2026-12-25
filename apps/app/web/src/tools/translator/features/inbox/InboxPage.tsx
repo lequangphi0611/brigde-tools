@@ -1,4 +1,5 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { useLocalDayTick } from "../../../../shared/lib/use-local-day-tick.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -11,6 +12,7 @@ import { inboxSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.
 import { canOpenByLink } from "./open-issue-visibility.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import type { InboxPinEvents } from "../inbox-pin/index.ts";
+import { applyHeldPins, holdPin, type HeldPin } from "./pin-hold.ts";
 import { usePinFocus } from "./use-pin-focus.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
 import { InboxGroup } from "./InboxGroup.tsx";
@@ -42,11 +44,24 @@ export function InboxPage() {
   const byLink = canOpenByLink({ isAdmin, noBoard: !(value.state === "ok" && value.data.projects.length > 0) });
   useLocalDayTick();
   const now = new Date();
-  const sections =
-    value.state === "ok"
-      ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt, pinned: value.data.pinned ?? [] })
-      : [];
-  const pinEvents = usePinFocus(filters, value.state === "ok" && !stale ? value.data : null, flattenSections(sections).map((r) => r.id));
+  // 192: ghim bằng nút trong panel thì dòng giữ chỗ (danh sách và j/k không nhảy) tới khi đóng panel; đang tìm thì không có khối "Đã ghim".
+  const [held, setHeld] = useState<readonly HeldPin[]>([]);
+  const panelOpen = search.issue !== undefined;
+  useEffect(() => {
+    if (!panelOpen) setHeld([]);
+  }, [panelOpen]);
+  const lists = value.state === "ok" ? { issues: value.data.issues, pinned: value.data.pinned ?? [] } : { issues: [], pinned: [] };
+  const shown = panelOpen && filters.q.trim() === "" ? applyHeldPins(lists, held) : lists;
+  const sections = value.state === "ok" ? groupInboxRows(shown.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt, pinned: shown.pinned }) : [];
+  const focusEvents = usePinFocus(filters, value.state === "ok" && !stale ? value.data : null, flattenSections(sections).map((r) => r.id));
+  // Bấm nút Ghim trên dòng là muốn xếp lại ngay (111).
+  const pinEvents: InboxPinEvents = {
+    ...focusEvents,
+    onStart: (id) => {
+      setHeld((h) => h.filter((x) => x.id !== id));
+      focusEvents.onStart?.(id);
+    },
+  };
 
   // Panel đang mở: đổi lọc/tìm/tab giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
   const go = (next: Filters, replace: boolean): void =>
@@ -94,7 +109,7 @@ export function InboxPage() {
           }}
         />
       ) : null}
-      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} /> : null}
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} onPinToggle={(id, was) => setHeld((h) => holdPin(h, id, was, shown.pinned.map((r) => r.id)))} /> : null}
     </PageLayout>
   );
 }

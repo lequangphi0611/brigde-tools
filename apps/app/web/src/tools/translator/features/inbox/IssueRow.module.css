@@ -4,6 +4,9 @@
 .row:hover { background: var(--surface-1); }
 .row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); --badge-neutral-bg: var(--bg); }
 .link { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 42px; padding: 6px var(--space-3); color: var(--ink); text-decoration: none; }
+/* 192: viền focus bao cả dòng (viền của riêng link bị cụt ở trên và trước hai nút bên phải). */
+.link:focus-visible { outline: none; }
+.row:has(.link:focus-visible) { outline: 2px solid var(--ai); outline-offset: -2px; }
 .dotCell { display: inline-flex; width: 8px; height: 8px; }
 .dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--ai); }
 .title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

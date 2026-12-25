@@ -665,8 +665,9 @@ test("AC-24 Mở trang đầy đủ từ panel", async ({ page, harness }) => {
   await expect(page.getByTestId("issue-panel")).toHaveCount(0);
   await expect(page.getByTestId("issue-row")).toHaveCount(0);
 
+  // Đổi ở 192: Back về đúng danh sách với panel đang đọc (không đóng panel).
   await page.goBack();
-  await expect(page).toHaveURL(/\/\?state=all$/);
+  await urlIs(page, "I_A");
+  await expect(panel(page)).toBeVisible(T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
-  await expect(panel(page)).toHaveCount(0);
 });

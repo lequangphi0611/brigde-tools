@@ -13,7 +13,7 @@
   "e2e/specs/023-board-backlog.spec.ts": "68f607ea6422b83356a074284faa90a3529f28bfc4634226cd9f8db6ed18cdc1",
   "e2e/specs/024-markdown-line-breaks.spec.ts": "8cb6bf157406d2ab962e7f4cc9109d422542aeeb5a445ba6941d5a2c3ca4ee3a",
   "e2e/specs/026-vi-mode-wide-column.spec.ts": "7dcf07e45b4bad277288fa70e2564174bcc192e17e52a52d0e684ab9a23e4efb",
-  "e2e/specs/027-issue-side-panel.spec.ts": "00ed0cb1ea9a674c939ce8ea88118c2bf9d177a5d9ac5cf6c92013886e652c06",
+  "e2e/specs/027-issue-side-panel.spec.ts": "b91240e44d2684360e938f0495e2e1731965a679dfe8add92cfaa1b48abf53c4",
   "e2e/specs/029-accounts-login-sessions.spec.ts": "b317cb4f668c6c0b8dad56def2501215827eda378f63a352ca81fcd1b09b8f23",
   "e2e/specs/030-tool-project-permissions.spec.ts": "b19ba2334dfa259bc6abe61ac5306b557b943992a3ce06d7d944ab99f584d585",
   "e2e/specs/031-translator-member-readonly.spec.ts": "cc85c8b7965311c0320fc9b8d4036ece129986ce5d1050620fbf411c3d74cdf7",
@@ -99,6 +99,6 @@
   "e2e/specs/176-slack-create-memo.spec.ts": "35dae1726f8256f0e845816002c7f8f655290871d41fcb9c6eb124c68ecfcb0b",
   "e2e/specs/177-slack-read-memo.spec.ts": "ab909114760d1e9f313433d4869ab4a999f56a9e59332ecb2714a67d1dd6a91b",
   "e2e/specs/178-slack-remove-workspace.spec.ts": "8322b2b252a942739f11279f4d888d9ca4b5164736a8e4a6ef24c7c5ed0dcfdd",
-  "e2e/specs/192-ui-modernize.spec.ts": "3b0fe529df26a46c90cd156a8b6661ee64c53d1a8330b762152c4ebc7e6c2d8f",
+  "e2e/specs/192-ui-modernize.spec.ts": "47580ca944cea13981a3bf49b908816267375e96accd25a3a43475dc6d96c4a3",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
