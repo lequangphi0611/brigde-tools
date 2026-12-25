@@ -12,7 +12,7 @@
 .error { margin: 0; color: var(--status-failed); }
 .mono { font-family: var(--font-mono); }
 
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }
+.facts { align-items: baseline; display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }
 .facts dt { color: var(--ink-muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 

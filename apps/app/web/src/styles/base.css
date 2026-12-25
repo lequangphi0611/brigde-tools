@@ -19,6 +19,15 @@ a {
   color: var(--ai);
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ai);
+}
+
+legend {
+  padding: 0;
+}
+
 :focus-visible {
   outline: 2px solid var(--ai);
   outline-offset: 2px;

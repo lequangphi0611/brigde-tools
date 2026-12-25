@@ -17,7 +17,7 @@ export const keyFieldsCopy = {
   updated: "Cập nhật",
   tokenLabels: { not_set: "Key", set: "Key mới", needs_reentry: "Nhập lại key" },
   tokenHints: {
-    not_set: "Dán virtual key LiteLLM (thường bắt đầu bằng sk-). Sau khi lưu, ô được xoá trống.",
+    not_set: "Dán key LiteLLM (thường bắt đầu bằng sk-). Sau khi lưu, ô được xoá trống.",
     set: "Để trống để giữ key đang lưu, chỉ đổi model hoặc kiểu header.",
     needs_reentry: "Key đã lưu không giải mã được nữa, cần dán lại key.",
   },

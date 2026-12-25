@@ -16,7 +16,7 @@
   .panel { top: var(--issue-panel-top, 0px); left: var(--sidebar-width); width: auto; }
 }
 .sheet { height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); border-left: 1px solid var(--border); font-family: var(--font-sans); font-size: 15px; line-height: 24px; }
-.topbar { flex: none; min-height: var(--topbar-h); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); background: var(--bg); }
+.topbar { flex: none; min-height: var(--topbar-h); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-6); border-bottom: 1px solid var(--border-subtle); background: var(--bg); }
 .ref { margin: 0; }
 .keys { margin: 0; color: var(--ink-muted); }
 .keys kbd { padding: 0 var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); font-family: var(--font-mono); font-size: 12px; }

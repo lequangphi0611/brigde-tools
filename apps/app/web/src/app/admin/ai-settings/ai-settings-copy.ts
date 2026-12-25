@@ -6,7 +6,7 @@ import { checkSharedCopy, commonCopy, keyErrorsCopy, keyFieldsCopy, modelsShared
  */
 export const copy = {
   title: "Cài đặt AI",
-  intro: "Base URL và key của app dùng để gọi model qua LiteLLM.",
+  intro: "Cách app gọi AI. Dịch issue chạy bằng Claude CLI hoặc qua LiteLLM, chọn ở khối “Cách gọi model khi dịch”. Địa chỉ và key LiteLLM còn dùng cho các tool AI khác.",
   limitationTitle: commonCopy.limitationTitle,
   limitationBody:
     "Key và base URL được mã hoá khi lưu và chỉ hiện lại ở dạng che. Nhưng server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chủ (admin máy chủ, tiến trình chạy cùng user Windows) vẫn lấy được key. Mã hoá khi lưu cũng không bảo vệ key lúc gửi qua HTTP trong mạng LAN.",

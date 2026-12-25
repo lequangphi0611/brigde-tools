@@ -68,7 +68,10 @@ export function ProjectListBlock() {
       <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`${styles.heading} t-title-section`}>{listCopy.heading}</h2>
       <p className={`${styles.muted} t-meta`}>{listCopy.intro}</p>
       {state !== "loading" && state !== "error" ? (
-        <p className={`${styles.muted} t-meta`} data-testid="admin-projects-restricted-help">{`${listCopy.restrictedHelp} ${restrictedDefault}`}</p>
+        <details className={styles.more}>
+          <summary className={`${styles.moreSummary} t-meta`}>{listCopy.restrictedHelpSummary}</summary>
+          <p className={`${styles.muted} t-meta`} data-testid="admin-projects-restricted-help">{`${listCopy.restrictedHelp} ${restrictedDefault}`}</p>
+        </details>
       ) : null}
       {removed !== null ? (
         <p className={`${styles.muted} t-meta`} role="status" data-testid="admin-projects-removed">

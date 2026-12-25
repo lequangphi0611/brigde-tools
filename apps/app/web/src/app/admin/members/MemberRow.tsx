@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { IconLock, IconWarn } from "../../../shared/ui/Icons.tsx";
+import { StatusBadge, type StatusTone } from "../../../shared/ui/StatusBadge.tsx";
 import { MenuButton, MenuItem, MenuSeparator, menuItemClass } from "../../../shared/ui/MenuButton.tsx";
 import { tools as registry } from "../../tool-registry.ts";
 import { toolDisplayName } from "../invites/invite-logic.ts";
@@ -29,7 +30,7 @@ interface MemberRowProps {
   readonly onMenuOpenChange: (id: number, open: boolean) => void;
 }
 
-const statusClass = { active: styles.ok, password_change_required: styles.warning, locked: styles.locked } as const;
+const statusTone = { active: "ok", password_change_required: "warning", locked: "neutral" } as const satisfies Record<MemberDto["status"], StatusTone>;
 const menuLabel: Record<MemberMenuItem, string> = {
   "edit-access": copy.buttons.access,
   "edit-username": copy.buttons.username,
@@ -127,10 +128,10 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
       <td className={styles.cell}>
         {label(copy.columns.status)}
         <div>
-          <span className={`${styles.badge} ${statusClass[member.status]} t-label`} data-testid="member-status">
+          <StatusBadge tone={statusTone[member.status]} data-testid="member-status">
             {member.status === "locked" ? <IconLock size={12} /> : null}
             {memberStatusLabel(member.status)}
-          </span>
+          </StatusBadge>
           {member.lockedAt !== null ? <div className={`${styles.meta} ${styles.oneLine} t-meta`} title={lockedAtLabel(member.lockedAt)} data-testid="member-locked-at">{lockedAtLabel(member.lockedAt)}</div> : null}
         </div>
       </td>

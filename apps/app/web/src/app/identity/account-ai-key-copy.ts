@@ -69,6 +69,7 @@ export const aiKeyCopy = {
   key: keyFieldsCopy,
   introOwn: "Đây là key của riêng bạn; LiteLLM tính chi tiêu vào key này. Không phải key của app.",
   introUse: "Các tool AI của app dùng key này khi bạn gọi AI. Bản dịch của Issue Translator vẫn dùng key của app.",
+  help: "LiteLLM là cổng gọi AI của công ty. Chưa có key? Hỏi admin để được cấp, rồi dán vào ô Key bên dưới.",
   reentryTitle: commonCopy.reentryTitleKey,
   reentryBody:
     "App không giải mã được key đã lưu vì khoá chủ đã mất hoặc không khớp. Dán lại key ở ô bên dưới rồi lưu; model và kiểu header giữ nguyên. Kiểm thử chỉ chạy lại sau khi nhập lại.",

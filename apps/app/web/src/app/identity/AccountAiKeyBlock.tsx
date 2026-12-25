@@ -64,6 +64,7 @@ export function AccountAiKeyBlock() {
       <div className={styles.intro} data-testid="account-ai-key-intro">
         <p className={`${styles.muted} t-meta`}>{aiKeyCopy.introOwn}</p>
         <p className={`${styles.muted} t-meta`}>{aiKeyCopy.introUse}</p>
+        <p className={`${styles.muted} t-meta`} data-testid="account-ai-key-help">{aiKeyCopy.help}</p>
       </div>
       <AccountAiKeyInUse />
       {view === undefined || aiKey === undefined ? (
