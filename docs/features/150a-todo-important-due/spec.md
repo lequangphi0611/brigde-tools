@@ -28,7 +28,7 @@ Là người có nhiều việc trên bảng, tôi muốn đánh dấu việc n�
 
 | Điều | Bằng chứng | Hệ quả cho 150a |
 |---|---|---|
-| Chuỗi migration phải liền số, trùng số thì ném lỗi | `assertContiguous` ở `apps/app/src/shared/infrastructure/sqlite/migration-file-names.ts` | Không "nhảy số" để tránh PR khác được. Số của story là **0048** |
+| Chuỗi migration phải liền số, trùng số thì ném lỗi | `assertContiguous` ở `apps/app/src/shared/infrastructure/sqlite/migration-file-names.ts` | Không "nhảy số" để tránh PR khác được. Số của story là **0051** (lúc phân tích là 0048, đổi sau khi gộp `main`) |
 | Nhánh của PR #47 đã gộp `main` và đổi sang **0048–0050** (không còn 0047–0049) | `git fetch`, `git ls-tree` nhánh `origin/claude/brave-ptolemy-oejcix` | Trùng số 0048. PR merge trước giữ số; xem "Migration" |
 | Mọi route của việc trả thẳng hàng `todo_task` | `apps/app/src/tools/todo/http/todo-api.ts` (`taskDtoOf`) | Để cờ, hạn ngoài việc thì không route cũ nào phải đổi |
 | Hàm vá bảng ở web giữ các trường khác của bảng | `board-logic.ts`, `today-logic.ts` của feature `board` | Thêm một trường cấp bảng không bị mất khi vá |
@@ -269,10 +269,8 @@ Bảng `todo_signal`: `user_id`, `kind`, `ref_id TEXT`, `important_at TEXT` (ISO
 Luật nằm ở use case, nhánh `kind: "task"`; không đặt trong `PrioritySignal`, repository hay DB.
 
 ### Migration
-- File là `0048-todo-signal.sql`, chỉ thêm bảng.
-- **Nhánh PR #47 đang giữ 0048–0050.** Quy tắc đã dùng ở 159: PR merge trước giữ số, PR sau đánh số lại. PR #47 merge trước thì file này thành **0051**.
-- Git không báo xung đột ở file SQL vì tên khác nhau. Nó sẽ báo ở `run-user.test.ts` (186, 190): lúc gỡ phải đổi cả số file, không chỉ con số trong test. Trước merge: `git fetch`, gộp `main`, xem lại thư mục migration, chạy `pnpm test` (trùng số hoặc hở số thì `parseMigrationFileNames` ném). CI của một nhánh chưa gộp `main` mới có thể vẫn xanh.
-- Không chạy bản dựng của hai nhánh trên cùng một `app.db`: DB đã ở phiên bản 48 của nhánh này thì nhánh kia bỏ qua 0048 của nó mà không báo.
+- File là `0051-todo-signal.sql`, chỉ thêm bảng. `main` đã có 0048–0050 của catchup (PR #51, 2026-12-25), nên không còn trùng số.
+- Trước merge vẫn `git fetch` rồi xem lại thư mục migration: nhánh khác có thể lấy 0051 trước. Runner bỏ qua mọi số `<= user_version` mà không so tên file.
 
 ### Web
 - Hàm thuần mới tính chữ của hạn từ `board.today.day` và `due`, dùng lại `dayLabel`; không đọc đồng hồ trình duyệt, không hẹn giờ nửa đêm.

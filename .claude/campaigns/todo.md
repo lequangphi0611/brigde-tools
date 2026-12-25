@@ -56,7 +56,7 @@ Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không c
 - 162: menu đứng yên nên "Dời phải" liên tiếp đưa sticky chui dưới menu (bấm ra ngoài là thấy lại); từ dùng thử, chờ user chọn: thêm cách đặt thẳng vào vị trí bất kỳ, câu ở khay của lệnh trước còn nằm lại.
 - 162: canvas https://claude.ai/artifact/MeRFYT4udfyDaXWpjjkgLH, user chưa xem; mục menu có icon kèm chữ (không bỏ chữ); ở màn hẹp bấm "Lên" liên tiếp thì tên việc có thể chui dưới menu.
 - 162: "Lên đầu" cho việc từng bị bỏ ở GATE design 147, nay user yêu cầu lại; có ở cả việc, sticky và dải Hôm nay (orchestrator chọn). Bấm ra ngoài nay đóng menu. Khoá lại 2 chỗ ở e2e 157 theo quyền uỷ. Bỏ "chừa 18px khi mở ⋯" đã duyệt ở 150a, vì menu nổi không cần nữa.
-- 150a: user duyệt design và năm câu hỏi mở theo đề xuất (2026-12-24). Khi đóng 150a, hỏi user có tách phần gợi ý (151) cho việc gõ tay làm trước K1 không. Số migration 0048 trùng nhánh PR #47 (nay giữ 0048–0050): PR sau đổi số.
+- 150a: user duyệt design và năm câu hỏi mở theo đề xuất (2026-12-24). Khi đóng 150a, hỏi user có tách phần gợi ý (151) cho việc gõ tay làm trước K1 không. Migration là **0051** (catchup đã vào `main` với 0048–0050).
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
 - 146a: chữ đã "Xoá" vẫn nằm trong `app.db` và bản sao lưu. Trước khi cấp Todo cho member, chờ user quyết: tự xoá chữ sau bao nhiêu ngày (advisor đề xuất 30, giữ hàng). Mất hẳn, không khôi phục được.
 - 145: re-lock e2e AC-6 (đảo thứ tự `unroute`/`abort`), user đã đồng ý 2026-12-23.
