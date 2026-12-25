@@ -5,6 +5,8 @@
 
 .intro { display: flex; flex-direction: column; gap: var(--space-3); max-width: var(--measure); }
 .intro p { margin: 0; }
+.summary { color: var(--ai); cursor: pointer; }
+details[open] > .summary { margin-bottom: var(--space-2); }
 .terms { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
 .terms dt { font-weight: 600; }
 .terms dd { margin: 0; min-width: 0; }

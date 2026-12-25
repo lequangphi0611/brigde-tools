@@ -245,7 +245,9 @@ export function RuleRowCard({ row, index, idBase, errors, onField, onKind, onWor
             onChange={(e) => onField("patterns", e.target.value)}
           />
           <FieldErrors errors={patternErrors} idBase={idBase} />
-          <p id={id("patterns-hint")} className={`${styles.muted} t-meta`}>{copy.hint.patterns}</p>
+          <p id={id("patterns-hint")} className={`${styles.muted} t-meta`}>
+            <span className={styles.required}>{copy.patternsRequired}</span> {copy.hint.patterns}
+          </p>
         </div>
       </div>
     </section>

@@ -63,7 +63,7 @@ export function DayBar({ bar, labelId, onGo }: DayBarProps) {
           {...(prev.enabled ? { "aria-label": prev.ariaLabel, onClick: () => onGo(prev.date) } : {})}
         >
           <IconChevronLeft />
-          {copy.prev}
+          <span className={styles.stepText}>{copy.prev}</span>
         </Button>
         <Button
           variant="secondary"
@@ -71,7 +71,7 @@ export function DayBar({ bar, labelId, onGo }: DayBarProps) {
           disabled={!next.enabled}
           {...(next.enabled ? { "aria-label": next.ariaLabel, onClick: () => onGo(next.date) } : {})}
         >
-          {copy.next}
+          <span className={styles.stepText}>{copy.next}</span>
           <IconChevronRight />
         </Button>
         <Button variant="secondary" data-testid="worklog-day-today" disabled={!bar.today.enabled} onClick={() => onGo(null)}>

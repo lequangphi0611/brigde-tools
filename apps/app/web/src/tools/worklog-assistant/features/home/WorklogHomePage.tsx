@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
-import { JiraConnectionBlock } from "../jira-connection/index.ts";
+import { JiraConnectionBlock, useJiraConnection } from "../jira-connection/index.ts";
 import { ReminderSettingsBlock } from "../reminder/index.ts";
 import { RulesHomeLink } from "../rules/index.ts";
 import { copy } from "./home-copy.ts";
@@ -57,12 +58,27 @@ export function WorklogHomePage() {
             <Notice flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
               <p>{readyBodyOf(flavor.data)}</p>
             </Notice>
-            <JiraConnectionBlock onUrlNotSet={() => void setup.refetch()} />
-            <ReminderSettingsBlock />
-            <RulesHomeLink />
+            <ReadyBlocks onUrlNotSet={() => void setup.refetch()} />
           </>
         )}
       </div>
     </PageLayout>
   );
+}
+
+/**
+ * Khối kết nối, nhắc log, bộ rule. Đã kết nối thì việc hằng ngày (bộ rule, nhắc log) đứng trước khối kết nối (191 B10); thứ tự chốt một
+ * lần theo trạng thái lúc mở trang để lưu token xong không đảo khối. Chưa biết trạng thái thì mới chỉ có khối kết nối.
+ */
+function ReadyBlocks({ onUrlNotSet }: { readonly onUrlNotSet: () => void }) {
+  const conn = useJiraConnection();
+  const [connectedAtOpen, setConnectedAtOpen] = useState<boolean | null>(null);
+  if (connectedAtOpen === null) {
+    if (conn.data?.kind === "view") setConnectedAtOpen(conn.data.view.state === "connected");
+    else if (conn.data !== undefined || conn.isError) setConnectedAtOpen(false);
+  }
+  const connection = <JiraConnectionBlock key="connection" onUrlNotSet={onUrlNotSet} />;
+  if (connectedAtOpen === null) return <>{[connection]}</>;
+  const daily = [<RulesHomeLink key="rules" />, <ReminderSettingsBlock key="reminder" />];
+  return <>{connectedAtOpen ? [...daily, connection] : [connection, ...daily.reverse()]}</>;
 }

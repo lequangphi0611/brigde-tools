@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useId, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { formatWorklogDuration } from "../day/index.ts";
 import type { DayStatus, WorklogCalendarDto } from "./api.ts";
@@ -86,6 +86,7 @@ function DayCell({ cell, disabled, busy, onToggle }: { readonly cell: CalendarDa
             data-testid="worklog-calendar-day-off-toggle"
             onClick={() => onToggle(cell.date, !cell.dayOff)}
           >
+            <IconCalendar size={12} />
             {cell.toggle.text}
           </button>
         </div>

@@ -40,11 +40,13 @@ a.dayIn:hover .dayNumber { text-decoration: underline; }
 .day[data-status="short"] .dayTotal { color: var(--status-warning); }
 .day[data-status="weekend"] .dayTotal { font-weight: 400; color: var(--ink-muted); }
 .weekendLabel { color: var(--ink-muted); white-space: nowrap; }
-.dayAct { padding: 0 var(--space-2) var(--space-2); }
-.offBtn { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--border); background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; }
-.offBtn:hover, .day[data-status="short"] .offBtn { border-color: var(--border-strong); }
-.offBtn[data-on="true"] { background: var(--surface-2); color: var(--ink); }
-.offBtn:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; cursor: default; }
+/* 191 B7: "Nghỉ" là việc bấm được, không phải trạng thái: nút chữ có hình lịch, không viền, đứng ở đáy ô. */
+.day { position: relative; }
+.day:has(> .dayAct) > .dayIn { padding-bottom: var(--space-8); }
+.dayAct { position: absolute; left: 0; bottom: 0; padding: 0 var(--space-2) var(--space-1); }
+.offBtn { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--ai); font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.offBtn:hover, .offBtn:focus-visible { text-decoration: underline; }
+.offBtn:disabled { color: var(--ink-muted); text-decoration: none; cursor: default; }
 
 /* Chú giải */
 .legend { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -57,4 +59,5 @@ a.dayIn:hover .dayNumber { text-decoration: underline; }
   .grid td.weekCol { padding: var(--space-2) var(--space-1); font-size: 13px; line-height: 20px; }
   .dayIn { padding: var(--space-1); }
   .dayAct { padding: 0 var(--space-1) var(--space-1); }
+  .offBtn { gap: 2px; }
 }

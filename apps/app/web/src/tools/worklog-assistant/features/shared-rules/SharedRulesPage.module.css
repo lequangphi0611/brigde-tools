@@ -4,6 +4,7 @@
 .num { font-variant-numeric: tabular-nums; }
 .note { display: flex; flex-direction: column; gap: var(--space-1); max-width: var(--measure); color: var(--ink-muted); }
 .note p { margin: 0; }
+.noteText { display: flex; flex-direction: column; gap: var(--space-1); }
 .empty { padding: var(--space-6); border-radius: var(--radius-lg); background: var(--surface-1); }
 .empty p { margin: 0; }
 

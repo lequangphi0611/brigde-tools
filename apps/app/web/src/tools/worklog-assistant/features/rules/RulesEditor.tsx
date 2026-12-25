@@ -374,28 +374,29 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             onOpenActive={onOpenActive}
           />
         ) : null}
-        {/* 100: khối Share của bộ đang xem; ngoài form (không ảnh hưởng dirty, đang lưu không khoá "Tắt share"). */}
-        {state.setId !== null && !gone ? <ShareBlock key={state.setId} setId={state.setId} dirty={dirty} hasVersion={base.version !== null} saving={saving} idBase={idBase} /> : null}
         <p className={`${styles.version} t-meta`} data-testid="worklog-rules-version">{headerText(base)}</p>
         <div className={styles.intro}>
           <p className="t-body">{copy.intro.lead}</p>
-          <dl className={`${styles.terms} t-meta`}>
-            <dt>{copy.intro.kindA}</dt>
-            <dd>{copy.intro.kindABody}</dd>
-            <dt>{copy.intro.kindB}</dt>
-            <dd>{copy.intro.kindBBody}</dd>
-            <dt>{copy.intro.patterns}</dt>
-            <dd>
-              {copy.intro.patternsBefore}
-              {copy.intro.patternsExamples.map((ex, i) => (
-                <span key={ex}>
-                  {i > 0 ? ", " : null}
-                  <code className={styles.mono}>{ex}</code>
-                </span>
-              ))}
-              {copy.intro.patternsAfter}
-            </dd>
-          </dl>
+          <details>
+            <summary className={`${styles.summary} t-ui`}>{copy.intro.summary}</summary>
+            <dl className={`${styles.terms} t-meta`}>
+              <dt>{copy.intro.kindA}</dt>
+              <dd>{copy.intro.kindABody}</dd>
+              <dt>{copy.intro.kindB}</dt>
+              <dd>{copy.intro.kindBBody}</dd>
+              <dt>{copy.intro.patterns}</dt>
+              <dd>
+                {copy.intro.patternsBefore}
+                {copy.intro.patternsExamples.map((ex, i) => (
+                  <span key={ex}>
+                    {i > 0 ? ", " : null}
+                    <code className={styles.mono}>{ex}</code>
+                  </span>
+                ))}
+                {copy.intro.patternsAfter}
+              </dd>
+            </dl>
+          </details>
         </div>
         <form className={styles.form} noValidate onSubmit={submit}>
           <fieldset className={styles.fieldset} disabled={saving}>
@@ -464,6 +465,8 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             />
           </fieldset>
         </form>
+        {/* 100: khối Share của bộ đang xem; ngoài form (không ảnh hưởng dirty, đang lưu không khoá "Tắt share"). */}
+        {state.setId !== null && !gone ? <ShareBlock key={state.setId} setId={state.setId} dirty={dirty} hasVersion={base.version !== null} saving={saving} idBase={idBase} /> : null}
         {/* 093b: kiểm ticket trên Jira của bộ đang xem; ngoài form (không ảnh hưởng dirty), không có ở bộ được share / xem trước share. */}
         {state.setId !== null && !gone ? (
           <TicketCheckBlock
