@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn đặt được domain Slack, thêm và xoá workspace được phép ở \"Cài đặt Slack\" trong nhóm \"Slack Catchup\" trên thanh bên."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn xác nhận địa chỉ AI nhận nội dung Slack bằng nút \"Xác nhận địa chỉ AI này\" sau khi so dấu vân với trang \"Cài đặt AI\"."
+    }
+  ]
+}

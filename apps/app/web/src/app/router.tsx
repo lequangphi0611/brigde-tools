@@ -9,6 +9,7 @@ import { identityRoutes } from "./identity/routes.ts";
 import { translatorRoutes } from "../tools/translator/routes.ts";
 import { worklogAssistantRoutes } from "../tools/worklog-assistant/routes.ts";
 import { todoRoutes } from "../tools/todo/routes.ts";
+import { slackCatchupRoutes } from "../tools/slack-catchup/routes.ts";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { NoAccessPage } from "./NoAccessPage.tsx";
 import { queryClient } from "./query-client.ts";
@@ -37,7 +38,7 @@ function RouteError(props: ErrorComponentProps) {
   return <ErrorComponent {...props} />;
 }
 
-export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...translatorRoutes, ...worklogAssistantRoutes, ...todoRoutes]);
+export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...translatorRoutes, ...worklogAssistantRoutes, ...todoRoutes, ...slackCatchupRoutes]);
 
 export const router = createRouter({
   routeTree,

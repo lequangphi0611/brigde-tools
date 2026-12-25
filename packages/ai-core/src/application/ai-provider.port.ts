@@ -37,9 +37,10 @@ export interface AiCallResult {
   usage?: AiUsage;
 }
 
-/** 121: `outputTokens` là số nguyên >= 0. */
+/** 121: `outputTokens` là số nguyên >= 0. 176: `inputTokens` gồm cả phần đọc và ghi cache; vắng khi provider không báo. */
 export interface AiUsage {
   outputTokens: number;
+  inputTokens?: number;
 }
 
 /** Port "một lần gọi AI có cấu trúc". Không streaming, không tool, không nhiều lượt. */

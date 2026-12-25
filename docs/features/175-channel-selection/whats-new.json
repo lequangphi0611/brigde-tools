@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Trang \"Chọn channel\" trong nhóm \"Slack Catchup\" gom channel của mọi workspace bạn đã kết nối vào một danh sách; chọn channel và khoảng ngày rồi bấm kiểm tra để biết app đọc được không."
+    }
+  ]
+}

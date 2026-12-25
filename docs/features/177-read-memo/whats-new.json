@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Trang \"Memo\" trong nhóm \"Slack Catchup\" cho bạn đọc lại các memo đã tạo: việc đang chờ bạn nằm trên đầu, mỗi ý có link mở tin gốc trên Slack, và memo ghi rõ chỗ nào có thể còn sót."
+    }
+  ]
+}

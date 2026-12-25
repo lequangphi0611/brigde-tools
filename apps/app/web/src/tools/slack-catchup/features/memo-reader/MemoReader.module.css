@@ -1,0 +1,55 @@
+/* Danh sách memo, trang đọc và hộp xoá (177f). */
+.plainHeading { margin: 0; }
+.muted { color: var(--ink-muted); }
+.failed { color: var(--status-failed); }
+.wrap { overflow-wrap: anywhere; }
+.link { color: var(--ai); overflow-wrap: anywhere; }
+.plainList { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.plainList p, .stack p, .block p, .header p, .column p, .listPage p { margin: 0; }
+.stack { display: flex; flex-direction: column; gap: var(--space-3); max-width: var(--measure); min-width: 0; }
+.stackTight { display: flex; flex-direction: column; gap: var(--space-1); }
+.block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); max-width: var(--measure); }
+.buttonLink { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); text-decoration: none; }
+
+.listPage { display: flex; flex-direction: column; gap: var(--space-3); max-width: 880px; min-width: 0; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.row { position: relative; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
+.rowBody { display: flex; align-items: flex-start; gap: var(--space-3); }
+.rowMain { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-width: 0; }
+/* Cả hàng là link; nút xoá nằm trên lớp phủ. */
+.rowLink { color: var(--ink); text-decoration: none; }
+.rowLink::after { content: ""; position: absolute; inset: 0; }
+.rowAction { position: relative; z-index: 1; }
+
+.reader { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.header { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.headAction { margin-left: auto; }
+.grid { display: grid; grid-template-columns: minmax(0, var(--measure)); gap: var(--space-8); align-items: start; }
+.column { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.toc { display: none; }
+@media (min-width: 1180px) {
+  .grid { grid-template-columns: minmax(0, var(--measure)) 200px; column-gap: calc(var(--space-8) + var(--space-4)); }
+  .toc { display: block; position: sticky; top: var(--space-4); }
+}
+
+.waiting { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--ai-soft); min-width: 0; --detail-bg: var(--bg); }
+.group { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.appendix { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); min-width: 0; }
+.items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.items > li { padding: var(--space-2) 0; min-width: 0; }
+.items > li + li { border-top: 1px solid var(--border-subtle); }
+.item { display: flex; flex-direction: column; gap: var(--space-1); }
+.point { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.unsorted { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--border-strong); }
+.detail { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-3); list-style: none; border-radius: var(--radius-md); background: var(--detail-bg, var(--surface-1)); }
+.line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); row-gap: var(--space-1); min-width: 0; }
+.pair { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.origin { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; color: var(--ai); }
+.originPlain { display: inline-flex; align-items: center; min-height: 24px; color: var(--ink-muted); }
+.columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: var(--space-4); }
+.dialogActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+@media (max-width: 599px) {
+  .origin { min-height: 32px; }
+}

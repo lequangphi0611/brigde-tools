@@ -50,7 +50,7 @@ export interface RouteForAccess {
   readonly tool: ToolId;
   readonly access: ApiAccessLevel;
   readonly adminOnly?: boolean;
-  /** Tool hệ thống (chỉ admin, không cấp được). */
+  /** Tool hệ thống, hoặc (173) tool mới chỉ cho admin: chỉ admin, không cấp được. */
   readonly system?: boolean;
 }
 

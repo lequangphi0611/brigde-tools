@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClockTime, formatDateTime, formatTime } from "./format-time.ts";
+import { formatClockTime, formatDateTime, formatVnDateTime, formatTime } from "./format-time.ts";
 
 const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo - 1, d, h, mi);
 const now = local(2026, 12, 1, 10, 0);
@@ -24,5 +24,13 @@ describe("formatClockTime, formatDateTime (108)", () => {
   it("chuỗi không hợp lệ trả nguyên", () => {
     expect(formatClockTime("???")).toBe("???");
     expect(formatDateTime("???")).toBe("???");
+  });
+});
+
+describe("formatVnDateTime (174f)", () => {
+  it("giờ Việt Nam bất kể múi giờ của máy, qua ngày qua năm; chuỗi hỏng trả nguyên", () => {
+    expect(formatVnDateTime("2026-12-10T01:23:00.000Z")).toBe("10/12/2026 08:23");
+    expect(formatVnDateTime("2026-12-31T20:05:00.000Z")).toBe("01/01/2027 03:05");
+    expect(formatVnDateTime("???")).toBe("???");
   });
 });
