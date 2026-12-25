@@ -15,7 +15,7 @@ import styles from "./AccountAiKeyBlock.module.css";
 
 /**
  * Khối "Key AI của bạn" (073) trên `/account/ai-key`: trạng thái key của chính người dùng (dạng che, model, kiểu header), câu phân biệt
- * với key của app, key đang dùng của các tool AI (114, query riêng), Notice cần nhập lại / base URL của app, giới hạn bảo mật, form lưu/thay, xoá có xác nhận, Kiểm thử key đã lưu.
+ * với key của app, key đang dùng của các tool AI (114, query riêng), Notice cần nhập lại / base URL của app, form lưu/thay, xoá có xác nhận, Kiểm thử key đã lưu, cuối cùng là giới hạn bảo mật (191 A5).
  * Query riêng; đang tải và lỗi tải chỉ ở khối này (thanh con vẫn dùng được). Không bao giờ hiện URL, host hay dấu vân của base URL.
  */
 export function AccountAiKeyBlock() {
@@ -23,6 +23,8 @@ export function AccountAiKeyBlock() {
   const view = query.data;
   const k = aiKeyCopy.key;
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Giữ ở khối cha: lưu xong form dựng lại theo `keySignature`.
+  const [saved, setSaved] = useState(false);
   const focusAfterClose = useRef<"heading" | "delete" | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const deleteRef = useRef<HTMLSpanElement>(null);
@@ -40,6 +42,7 @@ export function AccountAiKeyBlock() {
 
   const closeDelete = (deleted: boolean): void => {
     focusAfterClose.current = deleted ? "heading" : "delete";
+    if (deleted) setSaved(false);
     setConfirmDelete(false);
   };
 
@@ -64,7 +67,10 @@ export function AccountAiKeyBlock() {
       <div className={styles.intro} data-testid="account-ai-key-intro">
         <p className={`${styles.muted} t-meta`}>{aiKeyCopy.introOwn}</p>
         <p className={`${styles.muted} t-meta`}>{aiKeyCopy.introUse}</p>
-        <p className={`${styles.muted} t-meta`} data-testid="account-ai-key-help">{aiKeyCopy.help}</p>
+        <p className={`${styles.muted} t-meta`} data-testid="account-ai-key-help">
+          {aiKeyCopy.help}
+          {aiKey?.state === "not_set" ? ` ${aiKeyCopy.helpNoKey}` : ""}
+        </p>
       </div>
       <AccountAiKeyInUse />
       {view === undefined || aiKey === undefined ? (
@@ -111,11 +117,11 @@ export function AccountAiKeyBlock() {
               <dd>{formatTime(aiKey.updatedAt)}</dd>
             </dl>
           ) : null}
+          <AccountAiKeyForm key={keySignature(aiKey)} aiKey={aiKey} fetchBlocked={fetchModelsBlocked(view)} noteId={noteId} saved={saved} onSavedChange={setSaved} />
+          <AccountAiKeyCheck key={checkSignature(view)} view={view} noteId={noteId} />
           <Notice role="note" flush testId="account-ai-key-limitation" title={aiKeyCopy.limitationTitle}>
             <p>{aiKeyCopy.limitationBody}</p>
           </Notice>
-          <AccountAiKeyForm key={keySignature(aiKey)} aiKey={aiKey} fetchBlocked={fetchModelsBlocked(view)} noteId={noteId} />
-          <AccountAiKeyCheck key={checkSignature(view)} view={view} noteId={noteId} />
         </>
       )}
       {confirmDelete ? <AccountAiKeyDeleteConfirm onClose={closeDelete} /> : null}

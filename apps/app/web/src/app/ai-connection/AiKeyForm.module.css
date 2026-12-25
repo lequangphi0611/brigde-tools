@@ -10,6 +10,7 @@
 .warn { color: var(--status-warning); }
 .warnText { margin: 0; color: var(--status-warning); }
 .error { margin: 0; color: var(--status-failed); }
+.saved { color: var(--status-ok); }
 .mono { font-family: var(--font-mono); }
 
 .facts { align-items: baseline; display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }

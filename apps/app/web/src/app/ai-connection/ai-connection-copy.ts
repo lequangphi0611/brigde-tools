@@ -31,6 +31,10 @@ export const keyFieldsCopy = {
   authHeaderOptions: { bearer: "Bearer (Authorization)", "x-api-key": "x-api-key" },
   authHeaderHint: "Mặc định Bearer. Chỉ đổi khi LiteLLM của bạn yêu cầu x-api-key.",
   save: "Lưu key",
+  /** 191 A5/A6: cạnh nút Lưu sau khi lưu xong. */
+  saved: "Đã lưu key.",
+  /** 191 A6: đầu dòng gợi ý của ô Model. */
+  modelRequired: "Bắt buộc.",
   saving: "Đang lưu…",
   delete: "Xoá key",
 } as const;

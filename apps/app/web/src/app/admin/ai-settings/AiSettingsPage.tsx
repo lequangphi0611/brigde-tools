@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../shared/ui/PageLayout.tsx";
@@ -19,6 +20,7 @@ import styles from "./AiSettingsPage.module.css";
  */
 export function AiSettingsPage() {
   const settings = useAiSettings();
+  const [keySaved, setKeySaved] = useState(false);
   const provider = useAiProvider();
   const view = settings.data;
   const providerView = provider.data;
@@ -55,8 +57,8 @@ export function AiSettingsPage() {
             </Notice>
             <ProviderBlock view={providerView} />
             <BaseUrlBlock baseUrl={view.baseUrl} />
-            <AppKeyBlock key={keySignature(view.appKey)} appKey={view.appKey} deleteBlocked={deleteKeyBlocked(providerView)} />
-            <SharedScopeBlock appKey={view.appKey} />
+            <AppKeyBlock key={keySignature(view.appKey)} appKey={view.appKey} deleteBlocked={deleteKeyBlocked(providerView)} saved={keySaved} onSavedChange={setKeySaved} />
+            <SharedScopeBlock appKey={view.appKey} provider={providerView.provider} />
             <ConnectionCheckBlock key={savedSignature(view)} view={view} />
           </>
         )}

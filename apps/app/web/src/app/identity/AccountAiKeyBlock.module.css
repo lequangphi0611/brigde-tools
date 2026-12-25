@@ -8,6 +8,7 @@
 .warn { composes: warn from "../ai-connection/AiKeyForm.module.css"; }
 .warnText { composes: warnText from "../ai-connection/AiKeyForm.module.css"; }
 .error { composes: error from "../ai-connection/AiKeyForm.module.css"; }
+.saved { composes: saved from "../ai-connection/AiKeyForm.module.css"; }
 .mono { composes: mono from "../ai-connection/AiKeyForm.module.css"; }
 .form { composes: form from "../ai-connection/AiKeyForm.module.css"; }
 .field { composes: field from "../ai-connection/AiKeyForm.module.css"; }
