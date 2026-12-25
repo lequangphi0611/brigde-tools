@@ -46,7 +46,8 @@
 K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành cho Todo: story 157–169, ADR 0063–0069; PR #47 giữ 170–178 và 0070–0072.
 
 ## Hẹn kế
-Hẹn lặp mỗi 2 giờ (phút 17, UTC) · `trig_01JiFt99zEe2fTKWH2ritg1b` · `/campaign resume todo`. Xoá khi chiến dịch xong hoặc hết việc làm được. Tới hẹn mà mục đang chạy thì làm tiếp, không khởi động lại.
+Hẹn lặp **mỗi giờ** (phút 17, UTC) · `trig_01JiFt99zEe2fTKWH2ritg1b` · `/campaign resume todo`. User 2026-12-25: hẹn liên tục cho tới khi xong chiến dịch. Chỉ xoá khi xong, hoặc khi mọi mục còn lại đều chờ user.
+Tới hẹn: mục đang chạy (agent còn sống) thì để yên; agent đã chết vì hết usage thì xem `git status` và Workflow log rồi làm tiếp từ phần đã có, không làm lại từ đầu. Mỗi bước xong thì commit và push ngay.
 Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không chờ gì.
 
 ## Cần user xác nhận cuối chiến dịch
