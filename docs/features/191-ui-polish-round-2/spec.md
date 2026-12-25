@@ -238,3 +238,4 @@ Danh sách duy nhất, thay mục cùng tên ở spec 190; xếp theo độ đá
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | Gộp spec | 2026-12-25 | Phần 0: 4, Phần A: 14, Phần B: 13 mục; chỉ đọc code và grep e2e, chưa chạy test. A3 phải đổi cách làm vì vướng 112:588 |
+| Phần 0 | 2026-12-25 | N4, N2, N3, N1 đã làm (N4 chưa áp vào hộp nào, để A8/B12); typecheck xanh, unit 9184 đạt 2 bỏ qua, e2e các spec ghi ở "Khoá" 139/139 và 25 file liên quan 506/506; chưa chạy pnpm verify đủ bộ |

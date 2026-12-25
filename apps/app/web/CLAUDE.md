@@ -106,11 +106,10 @@ src/
 
 | Component | Dùng cho |
 |---|---|
-| `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó. `width="form"` (191): trang cài đặt, tài khoản, danh sách gọn có ruột 880px, không tự đặt `max-width` ở trang. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`) |
+| `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`) |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
-| `TextControl.module.css` | dáng chung của ô nhập (191): `composes` một trong `control` / `compact` / `area`, thêm `mono` / `invalid`; nơi dùng chỉ đặt bề rộng; đè thuộc tính khác thì viết `input.x` / `textarea.x` |
-| `Button` | nút `primary` / `secondary` / `ghost` / `danger` (191: chỉ nút xác nhận xoá dữ liệu hoặc chặn người trong hộp), mặc định `type="button"`; `size="compact"` (cao 24px, vùng bấm 32px) cho nút đứng trong hàng tiêu đề; `flush="start"`/`"end"` cho nút `ghost` ở mép khối (chữ thẳng lề nội dung) |
+| `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"`; `size="compact"` (cao 24px, vùng bấm 32px) cho nút đứng trong hàng tiêu đề; `flush="start"`/`"end"` cho nút `ghost` ở mép khối (chữ thẳng lề nội dung) |
 | `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
 | `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy`; `tooltipSide` (mặc định như cũ) đặt phía tooltip |
 | `MenuButton` (+ `MenuItem`, `MenuSeparator`, `menuItemClass`, logic phím thuần `menu-keys.ts`) | nút ⋯ + menu WAI-ARIA (`role="menu"`, mục `menuitem`), nằm ngay cạnh nút trong DOM, mở bên trái nút (không che nút hàng dưới) và lật lên khi thiếu chỗ; Escape trả focus nút, bấm ra ngoài đóng; trạng thái mở do cha giữ (mỗi lúc một menu). Dùng ở màn Thành viên (063) |
@@ -118,7 +117,7 @@ src/
 | `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác; `side` chọn phía (mặc định như cũ) |
 | `TruncatedText` (+ logic thuần `tooltip-placement.ts`: `tooltipPlacement`, `oneLineOf`) | chữ dài (vd. description worklog, 113) hiện **một dòng** cắt "…" trong một `<button type="button">` (tên truy cập = chữ một dòng, không `aria-describedby`), toàn văn trong tooltip `role="tooltip"` portal vào `body`, `position: fixed` (không bị khung cuộn của bảng cắt), testid `<testId>-tooltip`, chỉ có trong DOM khi mở. Hover mở sau 150 ms, focus mở ngay, rê sang tooltip vẫn mở (đóng sau 100 ms khi chuột rời cả hai), Enter/Space/bấm chỉ mở, Esc đóng giữ focus, mất focus đóng, mỗi lúc một tooltip; dưới trigger 4px, lật lên khi thiếu chỗ, kẹp trong khung nhìn (cao quá thì cuộn bên trong). Khác `Tooltip` (nhãn ngắn của nút icon, CSS `::after`). Dùng ở trang Worklog theo ngày, khối "Đã log trên Jira" và bảng worklog đã log 101 của trang chat |
 | `Switch` | công tắc bật/tắt: `input type="checkbox" role="switch"` vẽ bằng CSS (36×20px, bật nền `--ai`), nhận `checked`/`disabled`/`onChange`/`aria-*`/`data-*`; đặt trong `label` của nơi dùng, dòng trạng thái có chữ do nơi dùng lo. Dùng ở khối Phạm vi key chung (115) và công tắc Hạn chế của `/admin/projects` (119) |
-| `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral` / `ok` / `warning` và nhãn đánh dấu `accent` (191: "Bạn", "Từ AI", "Hôm nay"), luôn có chữ; không tự vẽ nhãn |
+| `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |
 | `Markdown` | **cách duy nhất** render markdown không tin cậy (sanitize, ADR-0014) |
 | `Icons` | icon nét, `aria-hidden`, có `size` |
