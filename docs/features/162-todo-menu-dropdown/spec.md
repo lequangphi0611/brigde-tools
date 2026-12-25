@@ -79,7 +79,7 @@ Scenario: AC-5 Chỉ bằng bàn phím
   Given focus ở ⋯ của A
   When nhấn Enter hoặc Space
   Then menu mở, focus còn ở ⋯, aria-expanded là true; Tab đi vào mục đầu của menu
-  And đi hết các mục bằng Tab, chọn bằng Enter; từ ⋯ tới "Xoá" không quá 8 lần Tab
+  And đi hết các mục bằng Tab, chọn bằng Enter; từ ⋯ tới "Xoá" không quá 9 lần Tab (8 trước khi 150a thêm hai mục)
   When Tab qua mục cuối
   Then menu đóng, focus tới phần tử kế trong trang
 
@@ -285,3 +285,4 @@ Mỗi bước một commit, theo TDD. Không có phần domain, infrastructure, 
 | 5b Dùng thử | 2026-12-25 | Vai thành viên ít rành máy: xong 6/6 việc, không kẹt. Vướng, chờ user chọn: đưa việc vào vị trí thứ hai phải hai lệnh; "Lên đầu" đóng menu còn "Lên", "Xuống" thì không; câu ở khay của lệnh trước còn nằm lại |
 | 6b Có gì mới | 2026-12-25 | Có note, một mục |
 | Đóng | 2026-12-25 | Story done theo quyền uỷ |
+| Khoá lại | 2026-12-25 | AC-2, AC-5, AC-8: thêm hai mục của 150a vào danh sách và số lần Tab (7 thành 9). Theo quyền uỷ |

@@ -91,7 +91,7 @@
   "e2e/specs/157-todo-child-sticky.spec.ts": "e0173280f7f724f5e46f8f44df5bcb6f11e7ec02ef10acbca537c37b189968ce",
   "e2e/specs/158-todo-close-child-sticky.spec.ts": "294ebb40ad095be5131b37ff92c6fb1f89e974d7a0238c36a0b86d92c09ceb46",
   "e2e/specs/159-todo-free-board.spec.ts": "757ac7bcf64c7c0d25ece25377e1dfd6ab2c04b43ecf495903c6f1c40ec66530",
-  "e2e/specs/162-todo-menu-dropdown.spec.ts": "f2df806c4e431c5a4cadd7ad5673e069ee8cb88cf9856e40064e36586ec3d838",
+  "e2e/specs/162-todo-menu-dropdown.spec.ts": "8fbfb309a8b3d3e6c7c440f9dd7f1eb839375bb87e34f445eefd108e0edb94df",
   "e2e/specs/173-slack-catchup-settings.spec.ts": "b27c890f4234c1d5df94a9cbaf64a8bdcc8dc00be054c11e889a01fb2f2b458c",
   "e2e/specs/174-slack-connections.spec.ts": "d8223ec1856455d91fba891abeec1e45d3aedb2f4abe419fa6520293e517e6ab",
   "e2e/specs/175-slack-channel-selection.spec.ts": "f9827f948e85157e928f7a24bb10b1435a337ce45e9ada45bbcf1b07e44cbe58",

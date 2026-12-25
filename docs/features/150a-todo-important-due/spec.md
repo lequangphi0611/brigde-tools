@@ -373,3 +373,4 @@ Mỗi bước một commit, theo TDD.
 | Chỉnh theo 162 | 2026-12-25 | AC-1, AC-2, UI, R4 và e2e nháp theo menu nổi. Bỏ "chừa 18px khi mở ⋯" (user đã duyệt ở GATE 2): menu đứng yên nên không còn cần |
 | 3 E2e | 2026-12-25 | Test nháp dời về `e2e/specs/150a-todo-important-due.spec.ts`; orchestrator tự chạy: đỏ 53/53 vì chưa có route và mục menu |
 | GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, nhận các chỗ `e2e-writer` tự hiểu (mất câu trả lời khi lưu hạn thì báo lỗi và giữ ô; svg quá hạn nằm trong `todo-task-due`) |
+| 4 Implement | 2026-12-25 | `be256142` tới `83e12a9d`; migration 0051. Ba test của 162 kể menu cũ, đã sửa và khoá lại |
