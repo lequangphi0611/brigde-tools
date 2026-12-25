@@ -28,7 +28,7 @@ export function BacklogFilters({ filter, counts, statusOptions, labelOptions, on
   const locked = filter.claimable;
   return (
     <div className={styles.wrap}>
-      <div className={styles.bar}>
+      <div className={`${styles.bar} ${styles.searchBar}`}>
         <IssueSearchBox testIdPrefix="backlog" value={filter.q} onCommit={onQChange} />
         <div className={styles.group}>
           <span className="t-label" id="backlog-state-label">Trạng thái</span>
@@ -55,7 +55,7 @@ export function BacklogFilters({ filter, counts, statusOptions, labelOptions, on
       </div>
       <div className={styles.bar} data-testid="backlog-filters-extra">
         {statusOptions.length > 0 ? (
-          <div className={styles.group}>
+          <div className={`${styles.group} ${styles.chipGroup}`}>
             <span className="t-label" id="backlog-status-label">Status</span>
             <div className={styles.chips} role="group" aria-labelledby="backlog-status-label">
               {statusOptions.map((o) => {
@@ -80,7 +80,7 @@ export function BacklogFilters({ filter, counts, statusOptions, labelOptions, on
           </div>
         ) : null}
         {labelOptions.length > 0 ? (
-          <div className={styles.group}>
+          <div className={`${styles.group} ${styles.chipGroup}`}>
             <span className="t-label" id="backlog-label-label">Label</span>
             <div className={styles.chips} role="group" aria-labelledby="backlog-label-label">
               {labelOptions.map((o) => {

@@ -42,6 +42,8 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
   const copy = failure ? loadErrorCopy(failure.code, failure.reason, hostOfUrl(row.url ?? ""), copyRoleOf(isAdmin)) : null;
   const fullTitle = title.kind === "no-card" ? undefined : title.kind === "link" && title.vi !== null ? `${title.vi}\n${title.ja}` : title.ja;
   const assignees = assigneesLabel(row.assignees);
+  // 190 A18: dòng đã tải mà chỉ có tiêu đề Nhật nói vì sao; dòng chưa tải đã có nhãn "Chỉ có mốc".
+  const untranslated = title.kind === "link" && title.vi === null;
 
   return (
     <li className={styles.row} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} data-assigned={assignedAttr(row.assignees)} {...(row.status !== null ? { "data-status": row.status } : {})} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
@@ -77,6 +79,9 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
         )}
       </div>
       <div className={`${styles.meta} t-meta`}>
+        {untranslated ? (
+          <span className={styles.untranslated} data-testid="backlog-row-untranslated">Chưa dịch</span>
+        ) : null}
         {rowTags(row).map((t) => (
           <StatusBadge key={t.tag} tone="neutral" data-testid="backlog-row-tag" data-tag={t.tag}>
             {t.label}
@@ -97,9 +102,12 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
             ))}
           </span>
         ) : null}
-        {ref !== null ? <span data-testid="backlog-row-ref">{ref}</span> : null}
-        {ref !== null ? <span aria-hidden="true">·</span> : null}
-        <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
+        {/* 190 A6: mã, "·" và giờ đi cùng nhau, không dòng nào bắt đầu bằng "·". */}
+        <span className={styles.tail}>
+          {ref !== null ? <span data-testid="backlog-row-ref">{ref}</span> : null}
+          {ref !== null ? <span aria-hidden="true">·</span> : null}
+          <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
+        </span>
       </div>
       <div className={styles.action}>
         {!row.contentsLoaded ? (

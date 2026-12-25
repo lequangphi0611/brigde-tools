@@ -1,5 +1,7 @@
 /* Container của thanh lọc và dòng: co lại khi panel issue nằm cạnh (112). */
 .page { display: flex; flex-direction: column; gap: var(--space-3); container-type: inline-size; }
+/* 190 A3: tiêu đề, bộ lọc, câu mô tả và danh sách tách nhau 16px. */
+.body { display: flex; flex-direction: column; gap: var(--space-4); }
 .head { min-height: var(--control-h); display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .headText { min-width: 0; }
 .headText h2, .headText p { margin: 0; }

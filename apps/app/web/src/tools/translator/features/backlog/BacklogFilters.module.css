@@ -1,4 +1,5 @@
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.searchBar { align-items: flex-end; }
 .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .group > .t-label, .group > span, .group > label { color: var(--ink-muted); }
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
@@ -12,3 +13,9 @@
 .chip:hover:not(:disabled) { color: var(--ink); }
 .chip[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); border-color: var(--border-strong); }
 .chip:disabled, .segBtn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* 190 A4: panel issue nằm cạnh (cột danh sách hẹp) thì mỗi nhóm chip là một hàng cuộn ngang, không đẩy danh sách ra khỏi màn.
+   Không ẩn chip nào; Tab tới chip bị khuất thì trình duyệt tự cuộn hàng. */
+:global(html[data-issue-panel="side"]) .chipGroup { flex: 1 0 100%; min-width: 0; }
+:global(html[data-issue-panel="side"]) .chips { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
+:global(html[data-issue-panel="side"]) .chip { flex: none; white-space: nowrap; }

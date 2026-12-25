@@ -14,7 +14,7 @@ import { useMemberOwners } from "../../shared/use-member-owners.ts";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import { backlogQueryKeyBase, type BacklogDto, type BacklogState } from "./api.ts";
-import { backlogUrlSearch, claimableNote, hasExtraFilter, type BacklogFilter } from "./backlog-filter-logic.ts";
+import { backlogUrlSearch, claimableNote, hasExtraFilter, withoutExtraFilters, type BacklogFilter } from "./backlog-filter-logic.ts";
 import { ClaimableStatusDialog } from "./ClaimableStatusDialog.tsx";
 import { SavedFilterBar } from "./SavedFilterBar.tsx";
 import { backlogSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
@@ -145,7 +145,7 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
   const claimableUnset = shownClaimable && data.claimableStatuses.length === 0;
   const shownFiltered = hasExtraFilter({ statuses: data.filter.statuses, labels: data.filter.labels, unassigned: data.filter.unassigned, claimable: shownClaimable });
   return (
-    <div aria-busy={busy ? "true" : undefined}>
+    <div className={styles.body} aria-busy={busy ? "true" : undefined}>
       <header className={styles.head}>
         <div className={styles.headText}>
           <h2 className="t-title-section" data-testid="backlog-project-title">{projectName(project)}</h2>
@@ -214,7 +214,14 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
               <Button variant="primary" data-testid="backlog-claimable-setup" onClick={() => setClaimableOpen(true)}>Chọn Status</Button>
             </div>
           ) : data.rows.length === 0 && shownQ !== "" ? (
-            <NoResults q={shownQ} state={shownState} counts={data.counts} onShowAll={() => onFilterChange({ ...filter, state: "all" })} />
+            <NoResults
+              q={shownQ}
+              state={shownState}
+              counts={data.counts}
+              filtered={shownFiltered}
+              onShowAll={() => onFilterChange({ ...filter, state: "all" })}
+              onClearFilters={() => onFilterChange(withoutExtraFilters(filter))}
+            />
           ) : data.rows.length === 0 ? (
             <div className={styles.message} data-testid="backlog-empty" data-state={shownState} {...(shownFiltered ? { "data-filtered": "true" } : {})}>
               <IconList size={28} strokeWidth={1.25} />
@@ -318,10 +325,13 @@ interface NoResultsProps {
   readonly q: string;
   readonly state: BacklogState;
   readonly counts: { readonly open: number; readonly closed: number };
+  /** Đang lọc thêm ngoài trạng thái và từ khoá: nói rõ và cho bỏ (190 A5). */
+  readonly filtered: boolean;
   readonly onShowAll: () => void;
+  readonly onClearFilters: () => void;
 }
 
-function NoResults({ q, state, counts, onShowAll }: NoResultsProps) {
+function NoResults({ q, state, counts, filtered, onShowAll, onClearFilters }: NoResultsProps) {
   const copy = searchNoResultsCopy(q, state, counts);
   return (
     <div className={styles.message} data-testid="backlog-no-results">
@@ -329,6 +339,12 @@ function NoResults({ q, state, counts, onShowAll }: NoResultsProps) {
       <p className="t-body-strong">{copy.title}</p>
       <p className={`${styles.muted} t-meta`}>{copy.detail}</p>
       {copy.showAll ? <Button variant="secondary" data-testid="backlog-no-results-show-all" onClick={onShowAll}>Xem Tất cả</Button> : null}
+      {filtered ? (
+        <>
+          <p className={`${styles.muted} t-meta`} data-testid="backlog-no-results-filtered">Đang lọc thêm theo Status, Label hoặc người nhận, nên có thể còn issue khớp bị ẩn.</p>
+          <Button variant="secondary" data-testid="backlog-no-results-clear" onClick={onClearFilters}>Bỏ các bộ lọc thêm</Button>
+        </>
+      ) : null}
     </div>
   );
 }
