@@ -6,3 +6,7 @@
 .segBtn:hover { color: var(--ink); }
 .segBtn[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--border); }
 .count { font-variant-numeric: tabular-nums; color: var(--ink-muted); font-size: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .segBtn { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}

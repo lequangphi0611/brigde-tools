@@ -1,8 +1,8 @@
 /* Nút ghim ở đầu panel và trang issue (192): cùng hình và màu với nút ghim của dòng Inbox. */
-.btn { display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); cursor: pointer; }
 .btn svg path:first-child { fill: none; }
 .btn:hover { background: var(--surface-2); color: var(--ink); }
-.btn[aria-pressed="true"] { background: var(--ai-soft); border-color: var(--ai); color: var(--ai); }
+.btn[aria-pressed="true"] { background: var(--ai-soft); color: var(--ai); }
 .btn[aria-pressed="true"] svg path:first-child { fill: currentColor; }
 .btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .error { color: var(--status-failed); }

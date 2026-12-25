@@ -33,17 +33,15 @@ function BellItem({ entry, now, onNavigate }: { readonly entry: BellEntry; reado
           </span>
         )}
         <span className={`${styles.itemMeta} t-meta`}>
-          {/* 190 A17: "·" luôn đứng cuối cụm trước, không mở đầu dòng; mã issue đi cùng giờ. */}
+          {/* Các cụm cách nhau bằng khoảng trống để khi xuống dòng không sót dấu "·"; mã issue đi cùng giờ (190 A17). */}
           {entry.reason !== undefined ? (
             <span className={styles.itemSegment}>
               <span className={styles.itemReason} data-testid="bell-item-reason" data-reason={entry.reason.code}>{entry.reason.text}</span>
-              <span aria-hidden="true">·</span>
             </span>
           ) : null}
           {entry.projectTitle !== null ? (
             <span className={styles.itemSegment}>
               <span>{entry.projectTitle}</span>
-              <span aria-hidden="true">·</span>
             </span>
           ) : null}
           <span className={styles.itemTail}>

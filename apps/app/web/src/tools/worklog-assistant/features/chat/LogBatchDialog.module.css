@@ -69,3 +69,14 @@
   .row { grid-template-columns: 80px 56px minmax(0, 1fr); }
   .item { --indent: calc(80px + 56px + 2 * var(--space-2)); }
 }
+
+/* Điện thoại: bảng ticket vừa khung (cột số giờ sắp ghi luôn thấy), dòng không thụt, số liệu của ngày xuống dưới nhãn ngày. */
+@media (max-width: 599px) {
+  .table { min-width: 0; }
+  .cTicket { width: 72px; }
+  .cLines { width: 46px; }
+  .cDuration { width: 64px; }
+  .item { --indent: 0px; }
+  .day { grid-template-columns: 20px minmax(0, 1fr); }
+  .day > :last-child { grid-column: 2; }
+}

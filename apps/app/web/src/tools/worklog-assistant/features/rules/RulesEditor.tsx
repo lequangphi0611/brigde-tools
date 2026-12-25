@@ -37,7 +37,7 @@ import {
 import { RulesSaveBar } from "./RulesSaveBar.tsx";
 import { ShareBlock } from "./ShareBlock.tsx";
 import { TicketCheckBlock } from "./TicketCheckBlock.tsx";
-import { placeRowsOfForm, placeRowsOfMappings, ticketCheckView } from "./ticket-check-logic.ts";
+import { placeRowsOfForm, placeRowsOfMappings, savedTicketWarning, ticketCheckView } from "./ticket-check-logic.ts";
 import { useTicketCheck } from "./use-ticket-check.ts";
 import { useReloadRuleSet, useRuleSetOps, useSaveWorklogRules } from "./use-worklog-rules.ts";
 import styles from "./RulesEditor.module.css";
@@ -453,6 +453,12 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
               conflict={conflict}
               gone={gone}
               saved={savedVisible(state) && !saving ? state.saved : null}
+              ticketWarnings={savedTicketWarning(ticketCheck.state, state.setId, state.saved?.version ?? null)}
+              onShowTickets={() => {
+                const heading = document.getElementById(`${idBase}-ticket-check-title`);
+                heading?.scrollIntoView({ block: "start" });
+                heading?.focus({ preventScroll: true });
+              }}
               errorCount={errors.length}
               reviewBlocked={state.reviewBlocked}
               saveError={state.saveError}

@@ -3,7 +3,7 @@ import { IconCheck, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx"
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import type { VersionStamp } from "./api.ts";
 import { OpenActiveLink } from "./OpenActiveLink.tsx";
-import { copy, reviewCopy, setCopy } from "./rules-copy.ts";
+import { copy, reviewCopy, setCopy, ticketCheckCopy } from "./rules-copy.ts";
 import { conflictBody, type SaveErrorKind } from "./rules-logic.ts";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "./RulesSaveBar.module.css";
@@ -17,6 +17,9 @@ interface RulesSaveBarProps {
   readonly gone: boolean;
   /** Câu sau `200`, `null` khi không hiện (chưa lưu, đang lưu, form có thay đổi trở lại). */
   readonly saved: { readonly version: number; readonly changed: boolean } | null;
+  /** 192: số ticket cần xem lại của phiên bản vừa lưu (lần kiểm tự chạy sau lưu). */
+  readonly ticketWarnings: number;
+  readonly onShowTickets: () => void;
   /** Số lỗi kiểm còn lại (gồm path không ứng ô nào). */
   readonly errorCount: number;
   /** 098: lỗi đến từ lần "Cải thiện instruction bằng AI" bị chặn: câu "AI chưa xem được" thay câu "chưa lưu". */
@@ -34,7 +37,7 @@ interface RulesSaveBarProps {
  * Thanh lưu dính đáy (093 UI): Notice xung đột + "Tải bản mới nhất"; chỉ báo "Có thay đổi chưa lưu" (chữ, ngoài vùng live); vùng `status`
  * (câu đã lưu) và vùng `alert` (tóm tắt lỗi kiểm / dòng lỗi lưu) luôn có trong DOM; "Huỷ thay đổi" và "Lưu" (`type="submit"` của form).
  */
-export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, errorCount, reviewBlocked, saveError, saveId, onDiscard, onReload, onFirstError, onOpenActive }: RulesSaveBarProps) {
+export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, ticketWarnings, onShowTickets, errorCount, reviewBlocked, saveError, saveId, onDiscard, onReload, onFirstError, onOpenActive }: RulesSaveBarProps) {
   return (
     <div className={styles.bar} data-testid="worklog-rules-savebar">
       {gone ? (
@@ -76,6 +79,17 @@ export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, 
               <IconCheck />
               <span>{saved.changed ? copy.saved(saved.version) : copy.unchanged(saved.version)}</span>
             </p>
+          ) : null}
+          {saved !== null && ticketWarnings > 0 ? (
+            <>
+              <p className={`${styles.note} ${styles.warning} t-meta`} data-testid="worklog-rules-saved-tickets" data-count={ticketWarnings}>
+                <IconWarn />
+                <span>{ticketCheckCopy.warnCount(ticketWarnings)}</span>
+              </p>
+              <Button variant="ghost" data-testid="worklog-rules-saved-tickets-show" onClick={onShowTickets}>
+                {ticketCheckCopy.showWarnings}
+              </Button>
+            </>
           ) : null}
         </div>
         <div role="alert" className={styles.live}>

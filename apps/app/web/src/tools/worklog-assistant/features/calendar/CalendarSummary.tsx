@@ -189,7 +189,7 @@ export function CalendarSummary({ calendar, labelId, refreshing, saving, saveErr
         </p>
         <ul className={styles.legendList} aria-label={copy.legendList}>
           {LEGEND.map((s) => (
-            <li key={s}>
+            <li key={s} className={s === "ok" ? styles.legendOk : undefined}>
               <StatusLabel status={s}>{copy.status[s]}</StatusLabel>
               <span className={`${styles.muted} t-meta`}>{copy.legend[s]}</span>
             </li>

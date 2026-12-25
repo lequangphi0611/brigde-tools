@@ -11,6 +11,7 @@ import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
 import { dayCopy } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey, type TurnError } from "./api.ts";
+import { SINGLE_COLUMN_QUERY, takeBoardFocus } from "./board-focus.ts";
 import { boardNav, boardTotalView, chatFocusDate } from "./board-logic.ts";
 import { chatTextStore } from "./chat-text-store.ts";
 import { copy } from "./chat-copy.ts";
@@ -20,6 +21,7 @@ import { DraftBoard } from "./DraftBoard.tsx";
 import { DraftForm } from "./DraftForm.tsx";
 import { boardLogView, lastDays, opensLogDialog } from "./log-batch-logic.ts";
 import { LogBatchDialog, type EditTarget } from "./LogBatchDialog.tsx";
+import { checksAfterPreview, checksAfterResult, NO_CHECKS } from "./line-check.ts";
 import { markLogReopen, readLogReopen, takeLogReopen, type LogDialogRequest } from "./log-reopen.ts";
 import { useChat } from "./use-chat.ts";
 import { useBoardLogged, useDraftBoard } from "./use-draft-board.ts";
@@ -69,6 +71,8 @@ export function WorklogChatPage() {
   const [logDialog, setLogDialog] = useState<LogDialogRequest | null>(() => readLogReopen(window.history.state));
   useEffect(() => takeLogReopen(window.history), []);
   const boardLogRef = useRef<HTMLSpanElement>(null);
+  // 192: lý do của lần kiểm gần nhất, còn trên bảng nháp sau khi đóng hộp (chỉ trong trang này).
+  const [checks, setChecks] = useState(NO_CHECKS);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const client = useQueryClient();
   const serverToday = board.read?.kind === "ok" ? board.read.day.today : (reminder.data?.today ?? null);
@@ -154,6 +158,26 @@ export function WorklogChatPage() {
     field?.focus({ preventScroll: true });
   }, [target, logDialog, boardDate, board.state, board.fetching]);
 
+  // 192: vào bằng "Sửa và log" ở màn một cột thì tới khối Nháp; khối Đã log về sau thì căn lại, trừ khi người dùng đã đi chỗ khác.
+  const [toDraft, setToDraft] = useState(false);
+  useEffect(() => {
+    if (takeBoardFocus(window.history) && window.matchMedia(SINGLE_COLUMN_QUERY).matches) setToDraft(true);
+  }, []);
+  const draftShown = board.state !== null && chat !== null;
+  const loggedShown = logged.read !== undefined && !logged.fetching;
+  const draftFocused = useRef(false);
+  useEffect(() => {
+    if (!toDraft || !draftShown) return;
+    const heading = document.querySelector<HTMLElement>('[data-testid="worklog-board-draft"] h3');
+    if (heading === null) return;
+    if (!draftFocused.current || document.activeElement === heading) {
+      heading.scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+    }
+    draftFocused.current = true;
+    if (loggedShown) setToDraft(false);
+  }, [toDraft, draftShown, loggedShown]);
+
   const refreshAfterBatch = (dates: readonly string[]) => {
     for (const day of dates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });
     logged.retry();
@@ -172,6 +196,7 @@ export function WorklogChatPage() {
       <DraftForm
         state={board.state}
         dirty={board.dirty}
+        checks={checks}
         saving={board.saving}
         reloading={board.reloading}
         onEdit={board.edit}
@@ -279,6 +304,8 @@ export function WorklogChatPage() {
           }}
           onClose={closeLog}
           onRefresh={refreshAfterBatch}
+          onChecked={(preview) => setChecks((previous) => checksAfterPreview(previous, preview))}
+          onLogged={(sent, result) => setChecks((previous) => checksAfterResult(previous, sent, result))}
         />
       ) : null}
     </PageLayout>

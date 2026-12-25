@@ -60,6 +60,8 @@ a.dayIn:hover .dayNumber { text-decoration: underline; }
 .legend { display: flex; flex-direction: column; gap: var(--space-2); }
 .legendList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .legendList li { display: flex; align-items: center; gap: var(--space-2); }
+/* "Đủ" trong chú giải là chữ nhạt như trong ô. */
+.legendOk > span:first-child { padding: 0; background: transparent; color: var(--ink-muted); font-weight: 400; }
 
 /* 720px (UI-3): cột "Tổng tuần" hẹp, khối trong ô và nút Nghỉ padding nhỏ; vẫn đủ chữ, không rút nhãn thành biểu tượng. */
 @media (max-width: 899px) {
@@ -68,4 +70,12 @@ a.dayIn:hover .dayNumber { text-decoration: underline; }
   .dayIn { padding: var(--space-1); }
   .dayAct { padding: 0 var(--space-1) var(--space-1); }
   .offBtn { white-space: normal; text-align: left; }
+  /* Màn cảm ứng: "Đánh dấu nghỉ" xuống hai dòng, ô chừa đủ chỗ để không đè nhãn trạng thái. */
+  .day:has(> .dayAct) > .dayIn { min-height: 124px; padding-bottom: 44px; }
+  .dayTotal { font-size: 15px; }
+  .day[data-status="today"] .status > *, .day[data-status="day_off"] .status > * { padding-inline: var(--space-1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .segBtn { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
 }

@@ -28,7 +28,7 @@
 .cTicket { width: 84px; }
 .cRef { width: 112px; }
 .cDuration { width: 64px; }
-.cStatus { width: 64px; }
+.cStatus { width: 92px; }
 .table th.right, .right { text-align: right; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mono { font-family: var(--font-mono); }
@@ -62,9 +62,10 @@
   .table thead tr > :nth-child(5) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @container (max-width: 379px) {
-  .table tr:not(.totalRow) { grid-template-columns: 38px 58px minmax(0, 1fr) 48px 68px; column-gap: 6px; }
+  .table tr:not(.totalRow) { grid-template-columns: 36px 62px minmax(0, 1fr) 60px 66px; column-gap: 6px; }
   .loggedTable tr:not(.totalRow) { grid-template-columns: 38px 40px minmax(0, 1fr) 52px 44px; }
-  .table tr:not(.totalRow) td.num:nth-child(4) { white-space: normal; }
+  .table tr:not(.totalRow) td.num:nth-child(4) { white-space: nowrap; }
+  .table th { white-space: nowrap; }
   .badgeGap > * { white-space: normal; }
   /* 192: "Nháp · mới" một dòng. */
   .table tr:not(.totalRow) td:nth-child(6) { white-space: nowrap; }

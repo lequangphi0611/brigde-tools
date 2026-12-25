@@ -52,6 +52,8 @@ export const copy = {
   key: {
     ...keyFieldsCopy,
     title: "Key của app",
+    /** 192: lưu không kiểm key với gateway. */
+    saved: "Đã lưu key. Bấm Kiểm thử để chắc key dùng được.",
     description: "Virtual key LiteLLM mà app dùng khi gọi model, kèm model của key.",
     /** 114: luôn hiện, sau câu mô tả, trước câu chặn xoá (`ai-key-shared-note`). */
     sharedNote: "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này.",

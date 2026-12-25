@@ -62,3 +62,7 @@
   .drawer[open] { animation: drawerIn 160ms ease-out; }
 }
 @keyframes drawerIn { from { transform: translateX(-24px); opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .item { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}

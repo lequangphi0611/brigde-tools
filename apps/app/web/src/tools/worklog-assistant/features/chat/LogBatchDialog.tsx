@@ -12,6 +12,7 @@ import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { noticeForFlavor, canEditLine, previewNoticeView, resultView, rulesLinkVisible, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
+import type { LogBatchPreviewDto, LogBatchResultDto } from "./api.ts";
 
 /** Ô của bảng nháp cần sửa (192 AC-14). */
 export interface EditTarget {
@@ -32,6 +33,9 @@ interface LogBatchDialogProps {
   readonly onClose: () => void;
   /** Có response của lô (200, `draft_changed`, `lines_blocked`, không response): làm mới nháp các ngày, Đã log, nhắc. */
   readonly onRefresh: (dates: readonly string[]) => void;
+  /** 192: kết quả lần kiểm / lần log, trang giữ lại để nhắc trên bảng nháp sau khi đóng hộp. */
+  readonly onChecked: (preview: LogBatchPreviewDto) => void;
+  readonly onLogged: (sent: LogBatchPreviewDto, result: LogBatchResultDto) => void;
 }
 
 const t = copy.logBatch;
@@ -40,7 +44,7 @@ const t = copy.logBatch;
  * Hộp xác nhận và kết quả log lên Jira (096 UI-2): `Dialog` `wide`, `data-state` = checking | ready | logging | done | error. Đầu (tiêu đề,
  * focus đầu để Enter không ghi Jira), thân cuộn (vùng alert, tóm tắt, ngày, ticket, dòng; hoặc kết quả theo dòng), chân đứng yên (nút).
  */
-export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpenRules, onClose, onRefresh }: LogBatchDialogProps) {
+export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpenRules, onClose, onRefresh, onChecked, onLogged }: LogBatchDialogProps) {
   const titleId = useId();
   const summaryId = useId();
   const resultSummaryId = useId();
@@ -61,6 +65,14 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpe
   useEffect(() => {
     if (phase === "done") resultRef.current?.focus();
   }, [phase]);
+
+  useEffect(() => {
+    if (preview !== null) onChecked(preview);
+  }, [preview, b.readAt]);
+  const logged = b.batch?.kind === "done" ? b.batch.result : null;
+  useEffect(() => {
+    if (logged !== null && preview !== null) onLogged(preview, logged);
+  }, [logged]);
 
   const describedBy = phase === "done" ? resultSummaryId : phase === "error" ? noticeId : view !== null ? summaryId : undefined;
   const logging = phase === "logging";

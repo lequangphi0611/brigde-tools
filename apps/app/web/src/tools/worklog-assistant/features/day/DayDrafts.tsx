@@ -30,6 +30,8 @@ export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
         <Link
           to="/worklog-assistant/chat"
           search={{ date }}
+          // 192: ở màn hẹp trang soạn đưa thẳng tới khối Nháp (`chat/board-focus.ts`).
+          state={{ worklogBoardFocus: true }}
           className={`${styles.draftsLink} t-ui`}
           data-testid="worklog-day-drafts-link"
         >

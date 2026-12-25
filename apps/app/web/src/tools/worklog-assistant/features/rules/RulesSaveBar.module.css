@@ -7,4 +7,5 @@
 .ok { color: var(--status-ok); }
 .muted { color: var(--ink-muted); }
 .failed { color: var(--status-failed); }
+.warning { color: var(--status-warning); }
 .buttons { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-2); }
