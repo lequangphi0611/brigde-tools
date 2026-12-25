@@ -109,8 +109,8 @@ const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position
 /** Sticky con (157): `name`, `color` là `null`, web suy từ việc gốc. */
 const stickyDtoOf = ({ id, name, color, position, parent, spot, doneCount, tasks }: BoardSticky) => ({ id, name, color, position, parent, spot, doneCount, tasks: tasks.map(taskDtoOf) });
 
-/** 150a: chỉ cam kết `{ item, important, due }`; mốc đánh dấu chưa trả. */
-const signalDtoOf = ({ ref, importantAt, due }: PrioritySignal) => ({ item: ref, important: importantAt !== null, due });
+/** 150a, 151a: `important` luôn bằng `importantAt !== null`. */
+const signalDtoOf = ({ ref, importantAt, due }: PrioritySignal) => ({ item: ref, important: importantAt !== null, importantAt, due });
 
 /** `:id` không phải số nguyên dương → `0`, không trùng hàng nào: trả cùng 404 với id không tồn tại. */
 const idOf = (c: Context): number => {

@@ -608,10 +608,14 @@ describe("150a AC-15 route tín hiệu ưu tiên", () => {
     const id = await seed();
     expect(await reply(await important({ item: item(id), important: true }))).toEqual([200, { ok: true }]);
     expect(await reply(await due({ item: item(id), due: "2026-12-04" }))).toEqual([200, { ok: true }]);
-    expect((await board()).signals).toEqual([{ item: item(id), important: true, due: "2026-12-04" }]);
+    const [signal] = (await board()).signals;
+    expect(signal).toEqual({ item: item(id), important: true, importantAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/), due: "2026-12-04" });
+    // 151a: đánh dấu lại không đổi mốc.
+    await important({ item: item(id), important: true });
+    expect((await board()).signals).toEqual([signal]);
     expect((await board(2)).signals).toEqual([]);
     await important({ item: item(id), important: false });
-    expect((await board()).signals).toEqual([{ item: item(id), important: false, due: "2026-12-04" }]);
+    expect((await board()).signals).toEqual([{ item: item(id), important: false, importantAt: null, due: "2026-12-04" }]);
     await due({ item: item(id), due: null });
     expect((await board()).signals).toEqual([]);
   });
