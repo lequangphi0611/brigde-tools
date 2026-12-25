@@ -71,7 +71,7 @@ Scenario: AC-4 Lệnh lặp được thì menu ở lại và đứng yên
   Given A, B, C, D chưa xong, menu của D đang mở
   When bấm "Lên" hai lần liền ở cùng một điểm trên màn, chờ hết báo bận giữa hai lần
   Then thứ tự là A, D, B, C; menu còn mở, đứng yên, focus ở "Lên"
-  And dòng D được tô để biết menu thuộc về nó, và còn trong tầm nhìn
+  And dòng D được tô để biết menu thuộc về nó, và còn trong khung nhìn (từ 900px menu không che tên của D; dưới 900px tên có thể nằm một phần dưới menu, vì menu phải đứng yên)
   And đúng như vậy với "Xuống"; "Lên", "Xuống" trong dải; "Lên trước", "Xuống sau" và bốn nút dời của sticky
   And các mục khác chọn xong thì menu đóng như trước
 
@@ -203,12 +203,18 @@ Không test nào của 145, 146a, 146b, 147, 155, 158, 159 phải sửa.
 - Hướng dẫn tool todo phải sửa lúc implement: bảng màn hình (hàng ⋯ → menu, thêm "Lên đầu"), mục E2e, và bẫy "Sticky cắt phần tràn nên hàng nút ⋯ mở tại chỗ" thay bằng các bẫy ở trên.
 
 ## UI (nếu có)
-Chờ bước design. Cần chốt: bố cục, biểu tượng từng mục, bề rộng menu, sáng và tối.
+**Canvas (orchestrator duyệt theo quyền uỷ 2026-12-25):** https://claude.ai/artifact/MeRFYT4udfyDaXWpjjkgLH, 17 khung; CSS mới ở `project/todo-162.css`, path biểu tượng ở khung `BieuTuong`. Không token mới.
 
-- Đề xuất: một cột, biểu tượng rồi chữ ngắn; "Lên đầu", "Lên", "Xuống" nằm một hàng để menu thấp; "Xoá" sau một đường kẻ; "Chuyển sang…" cuối cùng.
-- Bản thử với tám mục một cột cao 294px, rộng 260px.
-- Nền và bóng như menu của hàng member (`--bg`, `--shadow-popover`), không theo màu sticky.
-- Testid mới: `todo-task-top`, `todo-today-top`, `todo-sticky-top`.
+- **Bản chọn:** biểu tượng + chữ, ba mục đổi chỗ chung một hàng. Bỏ hẳn chữ không làm menu của việc thấp hơn (cùng 220px).
+- **Menu:** rộng 256px, đệm 4px, `--bg`, viền `--border`, `--radius-md`, `--shadow-popover`; không theo màu sticky. Mục cao `--control-h`, chữ `.t-ui`, hình 16px, cách 8px; rê chuột nền `--surface-2`; focus viền 2px `--ai` nằm trong. Font rộng thì hàng ba mục tự xuống hàng, không cắt chữ.
+- **Việc:** Hôm nay / Mở sticky con / [chỗ cắm 150a] / Sửa tên / hàng (Lên đầu, Lên, Xuống) / kẻ / Xoá / kẻ / ô "Chuyển sang…" (chữ 13px) và nút "Chuyển".
+- **Sticky ở lưới:** Đổi tên, màu / Lên đầu / hàng (Lên trước, Xuống sau) / kẻ / Xoá sticky; sticky con không có dòng đầu. **Bảng tự do:** Đổi tên, màu / lưới 2×2 bốn nút dời / kẻ / Xoá sticky. Lý do bị khoá xoá nằm ngay dưới mục.
+- **Hôm nay:** hàng (Lên đầu, Lên, Xuống) / Bỏ khỏi Hôm nay; mục đã xong chỉ còn "Bỏ khỏi Hôm nay".
+- **Chỗ đặt:** cách ⋯ 4px, cách mép khung nhìn 8px. (1) Bên phải, mép trên ngang ⋯, thiếu chỗ dưới thì đẩy lên; mép trái menu = số lớn hơn giữa mép phải ⋯ của dòng và mép phải ⋯ của dải tên sticky đó (thanh cuộn làm ⋯ của dòng lùi vào; có unit cho ca này). (2) Không đủ chỗ phải: bên trái ⋯, dưới dòng; dưới không đủ mà trên rộng hơn thì lật lên.
+- **Bận và khoá:** ở đầu hoặc cuối thì mờ ngay; đang gửi thì mờ sau 400ms như hiện nay; "Sửa tên", "Xoá" không báo bận.
+- **Biểu tượng:** thêm `IconSun` (có bản `off`), `IconPencil`, `IconArrowTop`, `IconTrash`, `IconMoveInto`; `IconArrow` thêm hướng left, right; dùng lại `IconTurn to="child"`. Hình khung 12 vẽ ở 16px thì `strokeWidth={1.125}`.
+- **Mục:** `<button><svg aria-hidden/><span>chữ</span></button>`; lớp bọc bận/khoá dùng `display: contents`.
+- **Copy mới:** chỉ "Lên đầu". Testid mới: `todo-task-top`, `todo-today-top`, `todo-sticky-top`; mọi testid cũ giữ nguyên.
 - **Chỗ cắm cho 150a:** một nhóm riêng trong menu việc, sau "Mở sticky con", trước "Sửa tên", nhận đúng hai mục "Đánh dấu Quan trọng" / "Bỏ Quan trọng" và "Đặt hạn" / "Đổi hạn". Designer vẽ thêm một khung có hai mục này để chắc còn vừa ở 375×667; 162 không hiện chúng.
 
 ## Điểm 150a cần chỉnh sau story này
@@ -230,9 +236,9 @@ Không sửa file 150a trong story này.
 ## Câu hỏi mở
 Không hỏi user được lúc này; làm theo đề xuất, ghi vào "Cần user xác nhận".
 
-- [ ] **1. "Lên đầu" có ở sticky và dải Hôm nay không, hay chỉ ở việc?** Đề xuất: cả ba. *Lý do:* cùng một lệnh sẵn có, thêm ít code, và chỗ nào có "Lên" thì có "Lên đầu". *Giá:* sửa một dòng e2e (157:783). *Khác:* chỉ ở việc → menu sticky gọn hơn, không phải sửa dòng đó.
-- [ ] **2. Có mục nào chỉ hiện biểu tượng, không chữ không?** Đề xuất: không, mọi mục có chữ ngắn. *Lý do:* "Lên", "Lên đầu", "Lên trước" khó phân biệt chỉ bằng hình. *Khác:* ba mục sắp xếp chỉ có hình → menu thấp hơn, phải đoán nghĩa.
-- [ ] **3. Menu hiện bên cạnh ⋯ thay vì ngay dưới, được không?** Đề xuất: bên cạnh. *Lý do:* không che các dòng dưới, sang ⋯ khác chỉ một cú bấm, sửa 2 thay vì 7 test. *Khác:* ngay dưới ⋯ → giống dropdown quen thuộc hơn, muốn bấm dòng dưới phải đóng menu trước.
+- [x] **1. "Lên đầu" có ở sticky và dải Hôm nay không, hay chỉ ở việc?** Đề xuất: cả ba. *Lý do:* cùng một lệnh sẵn có, thêm ít code, và chỗ nào có "Lên" thì có "Lên đầu". *Giá:* sửa một dòng e2e (157:783). *Khác:* chỉ ở việc → menu sticky gọn hơn, không phải sửa dòng đó.
+- [x] **2. Có mục nào chỉ hiện biểu tượng, không chữ không?** Đề xuất: không, mọi mục có chữ ngắn. *Lý do:* "Lên", "Lên đầu", "Lên trước" khó phân biệt chỉ bằng hình. *Khác:* ba mục sắp xếp chỉ có hình → menu thấp hơn, phải đoán nghĩa.
+- [x] **3. Menu hiện bên cạnh ⋯ thay vì ngay dưới, được không?** Đề xuất: bên cạnh. *Lý do:* không che các dòng dưới, sang ⋯ khác chỉ một cú bấm, sửa 2 thay vì 7 test. *Khác:* ngay dưới ⋯ → giống dropdown quen thuộc hơn, muốn bấm dòng dưới phải đóng menu trước.
 
 ## Phản biện và rủi ro
 
@@ -269,3 +275,5 @@ Mỗi bước một commit, theo TDD. Không có phần domain, infrastructure, 
 | 1 Phân tích | 2026-12-24 | Spec draft, 10 AC, cỡ M, 3 câu hỏi mở, không ADR. Bản thử trên bản sao: 343 e2e đã khoá, 2 chỗ của 157 phải sửa |
 | 1b Tư vấn | 2026-12-25 | advisor: bỏ qua — chỉ web, đảo lại được, ba phương án (Popover, portal, `position: fixed`) đã được thử trên bản chạy thật |
 | GATE 1 | 2026-12-25 | Orchestrator duyệt theo quyền uỷ toàn bộ. Câu 1: "Lên đầu" ở cả việc, sticky, Hôm nay. Câu 2: designer được đề xuất bản gọn hơn cho nhóm đổi chỗ. Câu 3: menu bên cạnh ⋯ |
+| 2 Design | 2026-12-25 | Canvas 17 khung; chọn biểu tượng + chữ, ba mục đổi chỗ chung hàng |
+| GATE 2 | 2026-12-25 | Orchestrator duyệt theo quyền uỷ; làm rõ AC-4 dưới 900px (tên có thể bị menu che một phần khi bấm "Lên" liên tiếp) |
