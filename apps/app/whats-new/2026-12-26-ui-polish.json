@@ -1,0 +1,42 @@
+{
+  "id": "2026-12-26-ui-polish",
+  "date": "2026-12-26",
+  "publish": true,
+  "stories": [
+    "190",
+    "191",
+    "192"
+  ],
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ menu có nhóm bấm để gập hoặc mở, và lần sau vẫn giữ cách bạn bày."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ ghim issue ngay khi đang đọc mà danh sách không nhảy; bấm \"Mở trang đầy đủ\" rồi quay lại vẫn về đúng chỗ đang đọc."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Khi bạn đóng hộp \"Log lên Jira\" mà còn dòng bị chặn, bảng nháp ghi \"Lần kiểm vừa rồi bị chặn:\" kèm lý do ở dòng đó cho tới khi bạn sửa dòng."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ rời trang khi bảng nháp chat hoặc \"Bộ rule\" còn thay đổi chưa lưu, bạn được hỏi trước; chọn \"Ở lại\" thì thay đổi còn nguyên."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Sửa một số lỗi."
+    }
+  ]
+}
