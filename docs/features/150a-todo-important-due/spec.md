@@ -45,17 +45,17 @@ Scenario: AC-1 Đánh dấu và bỏ Quan trọng
   Given sticky có A, B, C chưa xong
   When mở ⋯ của B rồi bấm "Đánh dấu Quan trọng" (chuột, hoặc chỉ bằng bàn phím)
   Then dưới tên B có chữ "Quan trọng", đọc được bằng trình đọc màn hình trong dòng của B
-  And hàng nút còn mở, focus ở nút đó, nút nay là "Bỏ Quan trọng"
+  And menu còn mở, focus ở mục đó, mục nay là "Bỏ Quan trọng"
   And vùng aria-live ghi "Đã đánh dấu “B” là Quan trọng"
   And thứ tự A, B, C không đổi; tải lại trang vẫn đúng
-  And hàng nút không đổi chỗ khi chữ hiện ra hay mất đi; ở 1280×800 chữ "Quan trọng" còn trong tầm nhìn sau khi bấm
+  And menu đứng yên khi chữ hiện ra hay mất đi; ở 1280×800 chữ "Quan trọng" còn trong tầm nhìn sau khi bấm
   When bấm "Bỏ Quan trọng"
   Then chữ mất, dòng B trở lại như dòng thường, vùng aria-live ghi "Đã bỏ Quan trọng của “B”"
 
 Scenario: AC-2 Đặt hạn
   Given việc A chưa có hạn
   When mở ⋯ của A rồi bấm "Đặt hạn"
-  Then hàng nút đóng, ô nhập ngày hiện dưới tên A và nhận focus; dưới ô có câu "Nhập hạn rồi nhấn Enter"; có "Lưu", "Huỷ", không có "Bỏ hạn"
+  Then menu đóng, ô nhập ngày hiện trong dòng việc, dưới tên A, và nhận focus; dưới ô có câu "Nhập hạn rồi nhấn Enter"; có "Lưu", "Huỷ", không có "Bỏ hạn"
   When nhập ngày 04/12/2026
   Then dưới ô có chữ "Thứ Sáu 04/12/2026" thay cho câu đó, các nút không đổi chỗ
   When nhấn Enter trong ô, hoặc bấm "Lưu"
@@ -204,6 +204,8 @@ Scenario: AC-16 Dữ liệu
 
 ## E2e đã khoá: rà và thử
 
+> Số đo dưới đây lấy trên **hàng nút cũ**. Từ 162, ⋯ mở menu nổi: ràng buộc về chỗ của nút đọc theo mục "E2e đã khoá" của spec 162; bằng chứng là `pnpm verify` cuối story.
+
 **Kết luận: không phải re-lock dòng nào**, nếu giữ các ràng buộc dưới. Đã thử trên một bản sao của repo (không đụng cây làm việc), sửa giả giao diện rồi chạy đủ 343 test của 145, 146a, 146b, 147, 155, 157, 158, 159:
 
 | Sửa giả | Kết quả |
@@ -295,7 +297,7 @@ Luật nằm ở use case, nhánh `kind: "task"`; không đặt trong `PriorityS
 
 **Bố cục**
 - Dòng việc: một dòng chữ `.t-meta` cao 18px dưới tên, thẳng mép tên, màu `--ink`; cờ trước, hạn sau, cách 8px. Cờ: `IconFlag` (thêm vào `Icons.tsx`, path ở khung `KieuDong`), chữ đậm. Quá hạn: `IconClock`, chữ đậm. Hôm nay: chữ đậm. Ngày mai và xa hơn: chữ thường. Không dùng `IconWarn` (đang nghĩa là "Chưa lưu"). Cờ cộng hạn khác năm được xuống hai dòng chữ.
-- Hàng nút ⋯: một hàng riêng gồm hai nút, sau "Đưa vào Hôm nay / Mở sticky con", trước "Sửa tên". Mở ⋯ ở dòng thường thì chừa sẵn 18px dưới tên; đóng ⋯ thì dòng cao như cũ.
+- Menu ⋯ (162): nhóm hai mục có biểu tượng và chữ, sau "Mở sticky con", trước "Sửa tên" (chỗ cắm đánh dấu trong `TaskRow.tsx`). Cờ `IconFlag`, hạn `IconCalendar`. Bản vẽ: khung `CacMenu`, `Hep150a` của canvas 162 (https://claude.ai/artifact/MeRFYT4udfyDaXWpjjkgLH), thay các khung có hàng nút của canvas 150a. Không chừa 18px dưới tên khi mở ⋯.
 - Ô nhập hạn: đúng chỗ dòng chữ, nền `--sticky-strong` như ô sửa tên. Thứ tự: ô ngày ("Bỏ hạn" bên phải) → dòng câu gợi ý hoặc ngày đọc lại → câu lỗi → "Lưu", "Huỷ". ⋯ ẩn như lúc sửa tên; số thứ tự và tiến độ còn.
 - Dải Hôm nay: chữ dưới tên; dưới 600px thì tên → chữ → nhãn chủ đề. Ba mục đều có chữ: khoảng 178px; dải trống vẫn 52px.
 - `.more` của `TaskRow` cần `grid-row: 1`.
@@ -332,7 +334,7 @@ User chốt cả năm **theo đề xuất**, 2026-12-24.
 | R1 | Làm trước K2 nên chưa biết user có dùng cờ, hạn không; mỗi việc mất hai tới bốn thao tác | User đã chốt thứ tự. Cả hai tuỳ chọn, ghi nhanh không đổi. Theo dõi ở K2 |
 | R2 | Có cờ, hạn mà chưa có gợi ý (151) thì vẫn phải tự quét mắt mọi sticky | Chấp nhận; 151 nối ngay trên dữ liệu này, nhưng đang chờ 149, 150b. Ở replan nên hỏi: tách phần 151 cho việc gõ tay để làm trước K1 |
 | R3 | Ô ngày hiện tháng trước ngày trên trình duyệt tiếng Anh, dễ lưu nhầm 03/12 thành 12/03 | Viết lại ngày bằng chữ trước khi lưu (AC-2) |
-| R4 | Hàng nút ⋯ thêm một hàng, sticky thấp phải cuộn trong | Tối đa hai nút mới; hàng nút tự cuộn vào tầm nhìn như hiện nay |
+| R4 | Menu ⋯ dài thêm hai mục (khoảng 284px) | Vẫn vừa 375×667 theo canvas 162; từ ⋯ tới "Xoá" là 9 lần Tab, trần 10 |
 | R5 | Trùng số migration với PR #47 | Mục "Migration" |
 | R6 | Cờ bị lạm phát | Câu nhắc thuộc 151; dữ liệu đã đủ để đếm |
 
@@ -370,3 +372,4 @@ Mỗi bước một commit, theo TDD.
 | GATE 2 | 2026-12-24 | User: "duyệt cả hai" (design kèm đề xuất). Đã duyệt: canvas; năm câu hỏi mở (đề xuất trong spec); các chỗ lệch AC: câu "Nhập hạn rồi nhấn Enter" ở ô trống, dòng đọc lại nằm **dưới** ô, đang nhập thì ẩn chữ hạn cũ và không mở được ô sửa tên, "Bỏ hạn" dùng chung "Đang lưu…", mở ⋯ ở dòng thường thì chừa 18px dưới tên, cờ cộng hạn khác năm thì hai dòng chữ. E2e nên kiểm thêm: ở 1280×800, bấm cờ xong chữ "Quan trọng" còn trong tầm nhìn |
 | 3 E2e | 2026-12-24 | `e2e-writer`: 53 test, đỏ hết vì thiếu tính năng. **Chưa khoá**: bản nháp ở `e2e-draft.spec.ts.txt` cùng thư mục |
 | Tạm dừng | 2026-12-24 | User yêu cầu đổi ⋯ sang dropdown (story 162). Làm 162 trước; sau đó chỉnh AC-1, AC-2, bố cục hàng nút và e2e nháp theo menu mới, dời nháp về `e2e/specs/`, khoá, rồi implement |
+| Chỉnh theo 162 | 2026-12-25 | AC-1, AC-2, UI, R4 và e2e nháp theo menu nổi. Bỏ "chừa 18px khi mở ⋯" (user đã duyệt ở GATE 2): menu đứng yên nên không còn cần |

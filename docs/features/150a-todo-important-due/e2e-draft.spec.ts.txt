@@ -327,13 +327,13 @@ async function overflowsOf(area: Locator): Promise<string[]> {
     const root = document.documentElement;
     if (root.scrollWidth > root.clientWidth) out.push(`trang cuộn ngang ${root.scrollWidth} > ${root.clientWidth}`);
     for (const p of [el, ...el.querySelectorAll("*")]) {
-      if (p.closest(".sr-only, input, select")) continue;
+      if (p.closest(".sr-only, input, select, [popover]")) continue;
       if (/(auto|scroll)/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) out.push(`${p.tagName} cuộn ngang`);
     }
     const box = el.getBoundingClientRect();
     if (box.right > root.clientWidth + 1) out.push("khối vượt mép phải");
     for (const n of el.querySelectorAll("*")) {
-      if (n.closest("select option, .sr-only")) continue;
+      if (n.closest("select option, .sr-only, [popover]")) continue;
       const r = n.getBoundingClientRect();
       if (r.width > 1 && (r.right > box.right + 1 || r.left < box.left - 1)) out.push(`${n.tagName} "${(n.textContent ?? "").slice(0, 30)}"`);
     }
@@ -364,7 +364,7 @@ test("AC-1 Đánh dấu và bỏ Quan trọng", async ({ page }) => {
   await expect(markButton(page)).toBeFocused();
   await expect(markButton(page)).toHaveText(UNMARK);
   await expect(live(page, marked(B))).toHaveCount(1);
-  expect(Math.abs((await boxOf(actionRow(page))).y - rowBefore.y), "hàng nút không đổi chỗ khi chữ hiện ra").toBeLessThanOrEqual(1);
+  expect(Math.abs((await boxOf(actionRow(page))).y - rowBefore.y), "menu đứng yên khi chữ hiện ra").toBeLessThanOrEqual(1);
   await expectSeen(flag(task(page, B)));
   await expectTitles(sticky(page), [A, B, C]);
   await expectSaved(page.request, ids[1]!, true, null);
@@ -390,7 +390,7 @@ test("AC-1 Đánh dấu và bỏ Quan trọng", async ({ page }) => {
   await expect(markButton(page)).toHaveText(MARK);
   await expect(markButton(page)).toBeFocused();
   await expect(live(page, unmarked(B))).toHaveCount(1);
-  expect(Math.abs((await boxOf(actionRow(page))).y - rowMarked.y), "hàng nút không đổi chỗ khi chữ mất").toBeLessThanOrEqual(1);
+  expect(Math.abs((await boxOf(actionRow(page))).y - rowMarked.y), "menu đứng yên khi chữ mất").toBeLessThanOrEqual(1);
   await closeMenu(page);
   await expectRow(task(page, B), false, null);
   await expectNoExtra(task(page, B), B);
@@ -1031,7 +1031,7 @@ test("AC-11 Server chậm: cờ hiện ngay, các nút báo bận", async ({ pag
   await expect(flag(task(page, B))).toHaveText(IMPORTANT, T10);
   await expect.poll(() => held.length, T10).toBe(1);
   await expect(markButton(page)).toBeFocused();
-  for (const button of [markButton(page), page.getByTestId("todo-task-up"), page.getByTestId("todo-task-down"), page.getByTestId("todo-task-today")]) {
+  for (const button of [markButton(page), page.getByTestId("todo-task-top"), page.getByTestId("todo-task-up"), page.getByTestId("todo-task-down"), page.getByTestId("todo-task-today")]) {
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await button.focus();
     await page.keyboard.press("Enter");
@@ -1355,6 +1355,7 @@ test("AC-14 Màn hẹp, tên dài, tiếng Nhật", async ({ page, context }) =>
     await noOverflow();
     for (const title of titles) {
       await openMenu(page, title);
+      await expect(actionRow(page), "menu trọn trong khung nhìn").toBeInViewport({ ratio: 0.99 });
       await noOverflow();
       await expect(dueButton(page)).toHaveText(CHANGE_DUE);
       await dueButton(page).click();
