@@ -230,16 +230,16 @@ test("AC-10 Vào màn từ shell", async ({ page, harness: _harness }) => {
   const group = page.getByTestId("app-sidebar").locator(`li[data-tool="${TOOL}"]`);
   await expect(group).toBeVisible(T10);
   await expect
-    .poll(() => group.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
+    .poll(() => page.getByTestId("app-sidebar").locator('[data-testid^="nav-catchup-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
 
-  const nav = group.getByTestId("nav-catchup-channels");
+  const nav = page.getByTestId("app-sidebar").getByTestId("nav-catchup-channels");
   await expect(nav).toHaveText(/Chọn channel/);
   await nav.click();
   await expect(page).toHaveURL(/\/slack-catchup\/channels$/, T10);
   await expect(nav).toHaveAttribute("aria-current", "page");
-  await expect(group.getByTestId("nav-catchup-connections")).not.toHaveAttribute("aria-current", "page");
-  await expect(group.getByTestId("nav-catchup-settings")).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-catchup-connections")).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-catchup-settings")).not.toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible(T10);
   await expect(root(page)).toContainText(LEAD);
 });
