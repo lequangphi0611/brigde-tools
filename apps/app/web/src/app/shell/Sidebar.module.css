@@ -30,8 +30,8 @@
   .brand { flex: none; }
   .header { flex: 1 1 0; min-width: 96px; padding-top: 0; }
   .bell { order: 3; margin-left: auto; }
-  /* Chuông nằm ngoài vùng cuộn của nav. Padding 2px: chừa chỗ cho viền focus trong hộp cuộn. */
-  .nav { order: 5; flex: 1 0 100%; min-width: 0; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+  /* Chuông nằm ngoài vùng cuộn của nav. Padding 4px: chừa chỗ cho viền focus trong hộp cuộn. */
+  .nav { order: 5; flex: 1 0 100%; min-width: 0; overflow-x: auto; padding: 4px; scrollbar-width: thin; }
   .list { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--space-2); width: max-content; }
   .list > li, .sub > li { flex: none; }
   .item { white-space: nowrap; flex: none; }

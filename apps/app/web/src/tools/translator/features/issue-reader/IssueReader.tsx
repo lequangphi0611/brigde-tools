@@ -210,7 +210,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
     label,
     controls,
     <>
-      <header className={styles.head}>
+      <div className={styles.head}>
         <div className={styles.headMain}>
           {parentLine(false)}
           {viTitle !== null ? (
@@ -247,7 +247,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
           <InterestAssignedNote interest={interest} />
         </div>
         <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} />
-      </header>
+      </div>
 
       {notices.error ? (
         <Notice variant="error" role="alert" testId="translate-now-error">
