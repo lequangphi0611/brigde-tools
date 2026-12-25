@@ -1,6 +1,6 @@
 # 162 — Menu ⋯ dạng dropdown có biểu tượng, thêm "Lên đầu"
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board (chỉ phần web; server không đổi)
 - Cần UI: **có**
@@ -279,3 +279,9 @@ Mỗi bước một commit, theo TDD. Không có phần domain, infrastructure, 
 | GATE 2 | 2026-12-25 | Orchestrator duyệt theo quyền uỷ; làm rõ AC-4 dưới 900px (tên có thể bị menu che một phần khi bấm "Lên" liên tiếp) |
 | 3 E2e | 2026-12-25 | 47 test mới, orchestrator tự chạy: đỏ cả 47 vì chưa có menu nổi. Bản thử thô của `e2e-writer`: 46/47 xanh với hai font |
 | GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, gồm hai chỗ sửa ở e2e 157 (`overflowsOf` bỏ qua `[popover]`, danh sách nút thêm "Lên đầu") |
+| 4 Implement | 2026-12-25 | `88705c0b`, `f39b0384`, `aba08a74`; sửa theo review `eb0f1cd8` |
+| 6 Review | 2026-12-25 | Không must-fix; 3 should-fix (tên khuất khi "Dời trái", menu lật tràn đáy, khoá xoá chồng lệnh) và các nit đã sửa. Để lại: luật mờ 400ms lặp ở ba file CSS |
+| 5 Verify | 2026-12-25 | Orchestrator chạy trên `eb0f1cd8`: typecheck, 8458 unit, 1171 e2e xanh |
+| 5b Dùng thử | 2026-12-25 | Vai thành viên ít rành máy: xong 6/6 việc, không kẹt. Vướng, chờ user chọn: đưa việc vào vị trí thứ hai phải hai lệnh; "Lên đầu" đóng menu còn "Lên", "Xuống" thì không; câu ở khay của lệnh trước còn nằm lại |
+| 6b Có gì mới | 2026-12-25 | Có note, một mục |
+| Đóng | 2026-12-25 | Story done theo quyền uỷ |
