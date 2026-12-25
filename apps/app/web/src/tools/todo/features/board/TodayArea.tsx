@@ -21,6 +21,8 @@ interface TodayAreaProps extends Omit<ComponentProps<typeof TodayStrip>, "headEx
 const GROUPS: readonly SuggestionGroup[] = ["soon", "important"];
 const COLLAPSED: Expanded = { soon: false, important: false };
 
+/** Đích lùi khi nút "Gợi ý (n)" cũng không còn. */
+const stripTitle = (): HTMLElement | null => document.getElementById("todo-today-title");
 const toggleButton = (): HTMLElement | null => document.querySelector('[data-testid="todo-suggestions-toggle"]');
 const addButton = (ref: SuggestionRef): HTMLElement | null =>
   document.querySelector(`[data-testid="todo-suggestion"][data-kind="${ref.kind}"][data-id="${ref.id}"] [data-testid="todo-suggestion-add"]`);
@@ -61,11 +63,11 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
 
   const total = found.soon.length + found.important.length;
   const shown = open && slots.soon.length + slots.important.length > 0;
-  const groups = GROUPS.filter((g) => slots[g].length > 0).map((group) => ({ group, view: groupView(slots[group], found[group], expanded[group]), expanded: expanded[group] }));
+  const groups = GROUPS.filter((g) => slots[g].length > 0).map((group) => ({ group, view: groupView(slots, found, group, expanded[group]), expanded: expanded[group] }));
 
   const toggle = (): void => {
     // Gập lúc chỉ còn dòng giữ chỗ thì nút mất theo: focus về tiêu đề dải, như khi dải trống (147).
-    if (shown && total === 0) document.getElementById("todo-today-title")?.focus();
+    if (shown && total === 0) stripTitle()?.focus();
     setChoice({ day, open: !shown });
     // Bấm nút luôn là một lần sắp lại, kể cả khi lựa chọn không đổi giá trị.
     setMemory(null);
@@ -85,7 +87,7 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
     const next = shown ? focusAfterChoose(slots, found, wanted.group, wanted.index) : null;
     const target = next === null ? null : addButton(next);
     if (wanted.chosen === null) {
-      if (focusStayed(null)) (target ?? toggleButton())?.focus({ preventScroll: true });
+      if (focusStayed(null)) (target ?? toggleButton() ?? stripTitle())?.focus({ preventScroll: true });
       return;
     }
     const landed = target ?? todayActions(wanted.chosen);

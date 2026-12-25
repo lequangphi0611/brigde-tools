@@ -39,16 +39,42 @@ describe("151a AC-3, AC-7 một nhóm trên màn", () => {
   const slots: Slots = arrangement(found([1, 2, 3]), none);
 
   it("việc không còn đủ điều kiện giữ chỗ; việc mới đủ điều kiện chưa vào", () => {
-    const view = groupView(slots.soon, list(9, 1, 3), false);
+    const view = groupView(slots, found([9, 1, 3]), "soon", false);
     expect(shape(view)).toEqual([1, "gone task:2", 3]);
   });
 
   it("'a trên b' khi nhóm quá ba việc và chưa hiện hết", () => {
-    expect(groupView(slots.soon, list(1, 2, 3, 4, 5), false)).toMatchObject({ shown: 3, total: 5, partial: true, expandable: true });
-    expect(groupView(slots.soon, list(1, 3, 4, 5), false)).toMatchObject({ shown: 2, total: 4, partial: true });
-    expect(groupView(slots.soon, list(1, 3, 4), false)).toMatchObject({ partial: false, expandable: false });
-    expect(groupView(slots.soon, list(1, 2, 3), false)).toMatchObject({ partial: false, expandable: false });
-    expect(groupView(arrangement(found([1, 2, 3, 4, 5]), { soon: true, important: false }).soon, list(1, 2, 3, 4, 5), true)).toMatchObject({ partial: false, expandable: true });
+    expect(groupView(slots, found([1, 2, 3, 4, 5]), "soon", false)).toMatchObject({ shown: 3, total: 5, partial: true, expandable: true });
+    expect(groupView(slots, found([1, 3, 4, 5]), "soon", false)).toMatchObject({ shown: 2, total: 4, partial: true });
+    expect(groupView(slots, found([1, 3, 4]), "soon", false)).toMatchObject({ partial: false, expandable: false });
+    expect(groupView(slots, found([1, 2, 3]), "soon", false)).toMatchObject({ partial: false, expandable: false });
+    expect(groupView(arrangement(found([1, 2, 3, 4, 5]), { soon: true, important: false }), found([1, 2, 3, 4, 5]), "soon", true)).toMatchObject({ partial: false, expandable: true });
+  });
+});
+
+
+describe("151a AC-7 việc đổi nhóm giữa hai lần sắp", () => {
+  const dated = (id: number): Candidate => ({ ...make(id), due: "2026-12-01" });
+
+  it.each([
+    ["việc có cờ được đặt hạn", "important", "soon", dated(1)],
+    ["việc có cờ và hạn bị bỏ hạn", "soon", "important", make(1)],
+  ] as const)("%s: ở lại chỗ cũ với dữ liệu mới, không tính vào 'a trên b'", (_, from, to, changed) => {
+    const before: Suggestions = { ...found([]), [from]: list(1, 2) };
+    const after: Suggestions = { ...found([]), [from]: list(2), [to]: [changed] };
+    const slots = arrangement(before, none);
+    const view = groupView(slots, after, from, false);
+    expect(view.rows[0]).toEqual({ kind: "item", candidate: changed });
+    expect(view).toMatchObject({ shown: 1, total: 1 });
+    expect(focusAfterChoose(slots, after, from, 0)?.id).toBe(1);
+  });
+
+  it("'Xem cả' sắp lại nhóm mới có việc đó thì chỗ cũ thành dòng giữ chỗ, không hiện hai lần", () => {
+    const after = found([1], [2]);
+    const slots: Slots = { soon: refs(1), important: refs(1, 2) };
+    expect(shape(groupView(slots, after, "important", false))).toEqual(["gone task:1", 2]);
+    expect(shape(groupView(slots, after, "soon", false))).toEqual([1]);
+    expect(focusAfterChoose(slots, after, "important", 0)?.id).toBe(2);
   });
 });
 

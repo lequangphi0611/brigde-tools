@@ -212,6 +212,7 @@ Scenario: AC-11 API
 - Thêm issue là thêm nguồn ứng viên; quy tắc, dòng, nhóm không đổi. `chooseForToday` nhận tham chiếu chung là việc của 149.
 - Issue tới từ endpoint riêng, chậm hơn bảng: theo AC-7 nó chỉ vào danh sách ở lần sắp lại. 151b cần thêm "nguồn issue đã tới lần đầu" vào khoá sắp lại, và chấp nhận một lần đổi chiều cao lúc mở trang.
 - Câu nhắc quá nhiều cờ: đếm từ cùng tập ứng viên.
+- Khoá sắp lại cần thêm "bảng đã đọc lại từ khi vào trang" (`isFetchedAfterMount`; `setQueryData` cũng bật cờ này): rời `/todo` rồi quay lại thì khu đang sắp theo bảng trong cache.
 
 ## UI (nếu có)
 **Canvas:** https://claude.ai/artifact/PhEmvd3Ao9Hah8o9U5LTbB, 20 khung; CSS mới ở `project/todo-151a.css` của canvas, ghi file CSS Module nào nhận khối nào. Không token mới, không biểu tượng mới.

@@ -2,7 +2,8 @@ import { refKey, type Candidate, type SuggestionGroup, type SuggestionRef, type 
 
 /**
  * Khu gợi ý trên màn (151a). Thuần. Danh sách đứng yên giữa hai lần sắp: khu nhớ các tham chiếu của lần sắp gần nhất, chỉ sắp lại khi khoá
- * đổi. Tên và lý do vẫn theo bảng mới nhất; việc thôi đủ điều kiện để lại dòng giữ chỗ nên bảng sticky bên dưới không nhích.
+ * đổi. Tên và lý do vẫn theo bảng mới nhất; việc thôi đủ điều kiện để lại dòng giữ chỗ nên bảng sticky bên dưới không nhích. Việc chỉ đổi nhóm
+ * (được đặt hạn, hay việc có cờ bị bỏ hạn) thì ở lại chỗ cũ tới lần sắp lại.
  */
 
 /** Số việc mỗi nhóm khi chưa bấm "Xem cả n". */
@@ -39,15 +40,20 @@ export interface GroupView {
   readonly expandable: boolean;
 }
 
-/** `eligible`: việc đang đủ điều kiện của chính nhóm này; việc đã sang nhóm kia cũng là "không còn" ở đây. */
-export function groupView(slots: readonly SuggestionRef[], eligible: readonly Candidate[], expanded: boolean): GroupView {
-  const byKey = new Map(eligible.map((c) => [refKey(c.ref), c]));
-  const rows = slots.map((ref): SuggestionRow => {
-    const candidate = byKey.get(refKey(ref));
+const otherOf = (group: SuggestionGroup): SuggestionGroup => (group === "soon" ? "important" : "soon");
+
+/** Việc đã sang nhóm kia vẫn hiện ở chỗ cũ, trừ khi nhóm kia vừa sắp lại ("Xem cả n") và đã nhận nó. */
+export function groupView(slots: Slots, found: Suggestions, group: SuggestionGroup, expanded: boolean): GroupView {
+  const other = otherOf(group);
+  const own = new Map(found[group].map((c) => [refKey(c.ref), c]));
+  const taken = new Set(slots[other].map(refKey));
+  const moved = new Map(found[other].filter((c) => !taken.has(refKey(c.ref))).map((c) => [refKey(c.ref), c]));
+  const rows = slots[group].map((ref): SuggestionRow => {
+    const candidate = own.get(refKey(ref)) ?? moved.get(refKey(ref));
     return candidate === undefined ? { kind: "gone", ref } : { kind: "item", candidate };
   });
-  const shown = rows.filter((r) => r.kind === "item").length;
-  const total = eligible.length;
+  const shown = slots[group].filter((ref) => own.has(refKey(ref))).length;
+  const total = found[group].length;
   const expandable = total > GROUP_SIZE;
   return { rows, shown, total, expandable, partial: expandable && shown < total };
 }
@@ -57,10 +63,9 @@ export function groupView(slots: readonly SuggestionRef[], eligible: readonly Ca
  * trở xuống, không có thì nhóm kia, không còn nữa thì việc phía trên. `null` = hết gợi ý.
  */
 export function focusAfterChoose(slots: Slots, found: Suggestions, group: SuggestionGroup, index: number): SuggestionRef | null {
-  const other: SuggestionGroup = group === "soon" ? "important" : "soon";
-  const present = (of: SuggestionGroup, from = 0): SuggestionRef[] => {
-    const eligible = new Set(found[of].map((c) => refKey(c.ref)));
-    return slots[of].slice(from).filter((ref) => eligible.has(refKey(ref)));
-  };
-  return present(group, index)[0] ?? present(other)[0] ?? present(group).at(-1) ?? null;
+  const present = (of: SuggestionGroup, from = 0): SuggestionRef[] =>
+    groupView(slots, found, of, false)
+      .rows.slice(from)
+      .flatMap((row) => (row.kind === "item" ? [row.candidate.ref] : []));
+  return present(group, index)[0] ?? present(otherOf(group))[0] ?? present(group).at(-1) ?? null;
 }

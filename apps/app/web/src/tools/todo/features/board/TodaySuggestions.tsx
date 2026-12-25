@@ -26,9 +26,11 @@ interface TodaySuggestionsProps {
 
 const TITLES: Record<SuggestionGroup, string> = { soon: todoCopy.suggestSoon, important: todoCopy.suggestImportant };
 
+const titleId = (group: SuggestionGroup): string => `todo-suggestion-title-${group}`;
+
 /** Lý do gợi ý: hạn trước, "Quan trọng" sau; nhóm chưa có hạn thì tuổi của cờ. */
-function Reason({ day, group, candidate }: { readonly day: string; readonly group: SuggestionGroup; readonly candidate: Candidate }) {
-  if (group === "important" || candidate.due === null) {
+function Reason({ day, candidate }: { readonly day: string; readonly candidate: Candidate }) {
+  if (candidate.due === null) {
     const days = daysSinceMarked(day, candidate.importantAt);
     return (
       <span className={styles.reason} data-testid="todo-suggestion-reason">
@@ -81,7 +83,10 @@ export function TodaySuggestions({ day, groups, busy, onAdd, onExpand, onFocusLo
       {groups.map(({ group, view, expanded }) => (
         <div key={group} className={styles.group} data-testid="todo-suggestion-group" data-group={group}>
           <div className={styles.head}>
-            <h3 className={`${styles.heading} t-label`}>{TITLES[group]}</h3>
+            {/* `title`: tên nhóm bị cắt ở cột hẹp. */}
+            <h3 className={`${styles.heading} t-label`} id={titleId(group)} title={TITLES[group]}>
+              {TITLES[group]}
+            </h3>
             {view.partial ? (
               <span className="t-meta" data-testid="todo-suggestion-count">
                 {todoCopy.suggestCount(view.shown, view.total)}
@@ -89,7 +94,7 @@ export function TodaySuggestions({ day, groups, busy, onAdd, onExpand, onFocusLo
             ) : null}
             {view.expandable ? (
               <span className={styles.expand}>
-                <Button variant="ghost" size="compact" data-testid="todo-suggestion-expand" aria-expanded={expanded} onClick={() => onExpand(group)}>
+                <Button variant="ghost" size="compact" data-testid="todo-suggestion-expand" aria-expanded={expanded} aria-describedby={titleId(group)} onClick={() => onExpand(group)}>
                   {expanded ? todoCopy.suggestCollapse : todoCopy.suggestShowAll(view.total)}
                 </Button>
               </span>
@@ -112,7 +117,7 @@ export function TodaySuggestions({ day, groups, busy, onAdd, onExpand, onFocusLo
                       {title}
                     </span>
                     <span className={styles.meta}>
-                      <Reason day={day} group={group} candidate={row.candidate} />
+                      <Reason day={day} candidate={row.candidate} />
                       <span className={styles.topic} data-testid="todo-suggestion-topic" data-color={topic.color} title={topic.name}>
                         {topic.name}
                       </span>
