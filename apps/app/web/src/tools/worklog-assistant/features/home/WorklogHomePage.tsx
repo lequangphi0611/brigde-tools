@@ -17,7 +17,8 @@ import styles from "./WorklogHomePage.module.css";
  * `/worklog-assistant` (088 UI-1): lời dẫn + trạng thái địa chỉ Jira (chưa đặt / đã có). Admin có link tới Cài đặt Jira;
  * member không thấy link và trang không gọi API chỉ admin. Đã có địa chỉ: thêm khối "Kết nối Jira của bạn" (089) cho mọi người dùng,
  * kể cả admin; chưa đặt / đang tải / lỗi thì không có khối, không có ô token. Sau khối đó là khối "Nhắc log work" (092), cùng điều kiện.
- * Khối link "Bộ rule log work" (093) ở `unset` (sau Notice) và `ready` (sau khối Nhắc log work), không ở `loading`/`error`.
+ * Khối link "Bộ rule log work" (093) ở `unset` (sau Notice) và `ready` (sau khối Nhắc log work; đã kết nối thì trước khối kết nối, 191),
+ * không ở `loading`/`error`.
  */
 export function WorklogHomePage() {
   const setup = useWorklogSetup();
@@ -67,8 +68,8 @@ export function WorklogHomePage() {
 }
 
 /**
- * Khối kết nối, nhắc log, bộ rule. Đã kết nối thì việc hằng ngày (bộ rule, nhắc log) đứng trước khối kết nối (191 B10); thứ tự chốt một
- * lần theo trạng thái lúc mở trang để lưu token xong không đảo khối. Chưa biết trạng thái thì mới chỉ có khối kết nối.
+ * Khối kết nối, nhắc log, bộ rule. Đã kết nối thì lối vào bộ rule đứng trước khối kết nối (191 B10; khối nhắc vẫn sau khối kết nối, e2e
+ * 092); thứ tự chốt một lần theo trạng thái lúc mở trang để lưu token xong không đảo khối. Chưa biết trạng thái thì chưa vẽ lối vào này.
  */
 function ReadyBlocks({ onUrlNotSet }: { readonly onUrlNotSet: () => void }) {
   const conn = useJiraConnection();
@@ -77,8 +78,15 @@ function ReadyBlocks({ onUrlNotSet }: { readonly onUrlNotSet: () => void }) {
     if (conn.data?.kind === "view") setConnectedAtOpen(conn.data.view.state === "connected");
     else if (conn.data !== undefined || conn.isError) setConnectedAtOpen(false);
   }
-  const connection = <JiraConnectionBlock key="connection" onUrlNotSet={onUrlNotSet} />;
-  if (connectedAtOpen === null) return <>{[connection]}</>;
-  const daily = [<RulesHomeLink key="rules" />, <ReminderSettingsBlock key="reminder" />];
-  return <>{connectedAtOpen ? [...daily, connection] : [connection, ...daily.reverse()]}</>;
+  const rules = <RulesHomeLink key="rules" />;
+  return (
+    <>
+      {[
+        connectedAtOpen === true ? rules : null,
+        <JiraConnectionBlock key="connection" onUrlNotSet={onUrlNotSet} />,
+        <ReminderSettingsBlock key="reminder" />,
+        connectedAtOpen === false ? rules : null,
+      ]}
+    </>
+  );
 }
