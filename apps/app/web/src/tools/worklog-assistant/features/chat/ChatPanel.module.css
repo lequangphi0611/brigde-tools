@@ -54,7 +54,7 @@
   .table { display: block; min-width: 0; }
   .table colgroup { display: none; }
   .table thead, .table tbody, .table tfoot, .totalRow, .totalRow td { display: block; }
-  .table tr:not(.totalRow) { display: grid; grid-template-columns: 40px 88px minmax(0, 1fr) 52px 68px; column-gap: var(--space-2); row-gap: 2px; align-items: baseline; padding: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+  .table tr:not(.totalRow) { display: grid; grid-template-columns: 40px 80px minmax(0, 1fr) 60px 68px; column-gap: var(--space-2); row-gap: 2px; align-items: baseline; padding: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
   .loggedTable tr:not(.totalRow) { grid-template-columns: 40px 40px minmax(0, 1fr) 52px 56px; }
   .table thead tr { border-bottom-color: var(--border); }
   .table th, .table tr:not(.totalRow) td { padding: 0; border: 0; min-width: 0; }
@@ -62,8 +62,10 @@
   .table thead tr > :nth-child(5) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @container (max-width: 379px) {
-  .table tr:not(.totalRow) { grid-template-columns: 36px 80px minmax(0, 1fr) 48px 48px; column-gap: var(--space-1); }
-  .loggedTable tr:not(.totalRow) { grid-template-columns: 36px 40px minmax(0, 1fr) 52px 48px; }
+  .table tr:not(.totalRow) { grid-template-columns: 38px 58px minmax(0, 1fr) 52px 44px; column-gap: 6px; }
+  .loggedTable tr:not(.totalRow) { grid-template-columns: 38px 40px minmax(0, 1fr) 52px 44px; }
+  .table tr:not(.totalRow) td.num:nth-child(4) { white-space: normal; }
+  .badgeGap > * { white-space: normal; }
 }
 
 /* Câu trả lời câu hỏi (101 UI-1): chữ + bảng worklog đã log + một link */
