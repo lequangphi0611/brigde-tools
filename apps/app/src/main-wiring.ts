@@ -58,9 +58,12 @@ export function wireMain(options: WireMainOptions): WireMainResult {
   const log = createTeeLog({ out: options.out, file: fileLog });
   // 020a: dòng đầu sau khi mở file log (tức sau khi lấy khoá instance); startup FAIL thì không tới đây.
   log(`[startup] version=${options.buildInfo.version} commit=${options.buildInfo.commit?.slice(0, 7) ?? "none"}`);
+  // 181: chỉ in nguồn, không in tên máy chủ.
+  log(`[startup] gh_host=${started.ghHost.source}`);
+  if (started.ghHost.mismatch) log("[startup] WARN gh_host_mismatch");
   let deps: Deps;
   try {
-    deps = build(options.mode, { config: started.config, storage: started.storage, dataDir: started.dataDir, port: options.port, log, logFile: fileLog.filePath, configFile: path.join(started.dataDir, CONFIG_FILE_NAME), buildInfo: options.buildInfo });
+    deps = build(options.mode, { config: started.config, storage: started.storage, dataDir: started.dataDir, ghHost: started.ghHost.host, port: options.port, log, logFile: fileLog.filePath, configFile: path.join(started.dataDir, CONFIG_FILE_NAME), buildInfo: options.buildInfo });
   } catch (e) {
     // Lỗi lưu trữ khi lắp nhánh thật (vd. `SyncConfiguredProjects` ghi DB lúc khởi động, 013a): cùng dạng dòng với lỗi mở DB; nhả khoá + đóng DB.
     try {

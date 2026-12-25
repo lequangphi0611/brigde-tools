@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { issue } from "../../shared/ports/testing/github-gateway.contract.ts";
 import type { GitHubCommentSnapshot } from "../../shared/ports/github-gateway.port.ts";
+import type { ConfigGhHost } from "../../../../shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "../../contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
 import type { FixtureItem, GitHubFixture } from "../../test-harness/github-fixture.ts";
@@ -71,7 +72,7 @@ type Fake = ReturnType<typeof setupFakeGh>;
 function run(
   argv: string[],
   fixture: GitHubFixture,
-  opts: { mode?: string; env?: Record<string, string | undefined>; extra?: Parameters<typeof setupFakeGh>[2]; fakeEnv?: Record<string, string>; wait?: (n: number, fake: Fake) => Promise<boolean> } = {},
+  opts: { mode?: string; configHost?: ConfigGhHost; env?: Record<string, string | undefined>; extra?: Parameters<typeof setupFakeGh>[2]; fakeEnv?: Record<string, string>; wait?: (n: number, fake: Fake) => Promise<boolean> } = {},
 ) {
   const fake = setupFakeGh(fixture, opts.mode ?? "ok", opts.extra ?? {}, { GH_HOST: HOST, ...opts.fakeEnv });
   let waits = 0;
@@ -83,7 +84,8 @@ function run(
     env: opts.env ?? { GH_HOST: HOST },
     stdout: { write: (c) => void out.push(c) },
     stderr: { write: (c) => void err.push(c) },
-    createGateway: ({ onStderr }) => (gateway = new GhCliGateway({ ...fake.config, ...(onStderr ? { onStderr } : {}) })),
+    createGateway: ({ onStderr, env }) => (gateway = new GhCliGateway({ ...fake.config, env: { ...fake.config.env, ...env }, ...(onStderr ? { onStderr } : {}) })),
+    ...(opts.configHost ? { configGhHost: () => opts.configHost! } : {}),
     now: () => NOW,
     ...(opts.wait ? { waitForUser: () => opts.wait!(++waits, fake) } : {}),
   });
@@ -121,6 +123,32 @@ describe("github-check", () => {
     expect(r.out).toContain("statusField=found");
     expect(r.out).toContain("recent=1 details=1");
     expect(JSON.parse(r.calls()[0]!.stdin).query).toMatch(/user\(login/);
+  });
+
+  it("181 AC-6: không có GH_HOST thì dùng ghHost của config.json và gh nhận đúng máy chủ đó", async () => {
+    const r = await run(BASE, bigFixture(), { env: {}, configHost: { kind: "set", host: "ghes.config.test" } });
+    expect(r.code).toBe(0);
+    expect([...new Set(r.calls().map((c) => c.env["GH_HOST"]))]).toEqual(["ghes.config.test"]);
+    expect(r.out + r.err).not.toContain("ghes.config.test");
+  });
+
+  it("181: GH_HOST toàn khoảng trắng coi như không đặt", async () => {
+    const r = await run(BASE, bigFixture(), { env: { GH_HOST: "  " }, configHost: { kind: "set", host: "ghes.config.test" } });
+    expect([...new Set(r.calls().map((c) => c.env["GH_HOST"]))]).toEqual(["ghes.config.test"]);
+  });
+
+  it("181 AC-6: GH_HOST của phiên thắng", async () => {
+    const r = await run(BASE, bigFixture(), { configHost: { kind: "set", host: "ghes.config.test" } });
+    expect([...new Set(r.calls().map((c) => c.env["GH_HOST"]))]).toEqual([HOST]);
+  });
+
+  it("181: không có ở đâu: chỉ khoá ghHost ở stderr; ghHost sai: config_invalid", async () => {
+    const unset = await run(BASE, bigFixture(), { env: {}, configHost: { kind: "absent" } });
+    expect(unset.out).toBe("github-check FAIL gh_host_unset\n");
+    expect(unset.err).toContain('"ghHost"');
+    const bad = await run(BASE, bigFixture(), { env: {}, configHost: { kind: "invalid" } });
+    expect(bad.out).toBe("github-check FAIL config_invalid field=ghHost\n");
+    expect(bad.code).toBe(2);
   });
 
   it.each([

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
@@ -39,6 +39,27 @@ describe.skipIf(process.platform === "win32")("github-check ở mức process", 
     expect(auth.status).toBe(1);
     expect(auth.stdout).toBe("github-check FAIL github:not_authenticated\n");
     for (const r of [ok, auth]) expect(r.stdout + r.stderr).not.toMatch(/ZZ|acme/);
+  });
+
+  it("181 AC-6: không đặt GH_HOST: lệnh đọc ghHost từ config.json trong dataDir", { timeout: 60_000 }, () => {
+    const bin = path.join(root, "bin-config");
+    const dataDir = path.join(root, "data-config");
+    mkdirSync(bin);
+    mkdirSync(dataDir);
+    writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({ ghHost: "ZZconfig.example.test" }));
+    const shim = path.join(bin, "gh");
+    writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "$@"\n`);
+    chmodSync(shim, 0o755);
+    const fixture = path.join(root, "fixture-config.json");
+    writeFileSync(fixture, JSON.stringify(contractFixture()));
+    const record = path.join(root, "record-config.jsonl");
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}${path.delimiter}${process.env["PATH"]}`, APP_DATA_DIR: dataDir, FAKE_GH_FIXTURE: fixture, FAKE_GH_MODE: "ok", FAKE_GH_RECORD: record };
+    delete env["GH_HOST"];
+    const r = spawnSync("pnpm", ["-s", "github-check", "--owner", "ZZOWNER", "--number", "3"], { cwd: REPO, env, encoding: "utf8" });
+    expect(r.status, r.stderr).toBe(0);
+    const hosts = readFileSync(record, "utf8").trim().split("\n").map((l) => (JSON.parse(l) as { env: { GH_HOST?: string } }).env.GH_HOST);
+    expect([...new Set(hosts)]).toEqual(["ZZconfig.example.test"]);
+    expect(r.stdout + r.stderr).not.toMatch(/ZZ/);
   });
 
   it("110 AC-12: --assign-probe, phím Enter đi qua pnpm -s (stdin \"\\n\\n\"), ba dòng PROBE, exit 0", { timeout: 60_000 }, () => {

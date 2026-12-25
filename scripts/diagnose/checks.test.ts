@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { fixedArgs } from "../../packages/ai-core/src/infrastructure/claude-cli/claude-cli-runner.ts";
 import { checkCliConfig, FORBIDDEN_CLI_FLAGS } from "../../packages/ai-core/src/infrastructure/claude-cli/cli-config.ts";
 import { resolveDataDir } from "../../apps/app/src/shared/infrastructure/data-dir.ts";
+import { readConfigGhHost } from "../../apps/app/src/shared/infrastructure/app-config.ts";
 // @ts-expect-error — module .mjs không có khai báo kiểu
 import * as c from "./checks.mjs";
 // @ts-expect-error — module .mjs không có khai báo kiểu
@@ -390,5 +391,38 @@ describe("diagnose ai-check (072)", () => {
       expect(skipped.file.split("\n").filter(Boolean).at(-1)).toBe(c.SCHED_DONE);
       expect(skipped.status).toBe(0);
     }, 90_000);
+  });
+});
+
+describe("diagnose: máy chủ GitHub (181 AC-6, giống app)", () => {
+  const env = { APP_DATA_DIR: "/d" };
+  const read = (content: string | null) => (file: string) => {
+    expect(file.replaceAll("\\", "/")).toBe("/d/config.json");
+    if (content === null) throw Object.assign(new Error("x"), { code: "ENOENT" });
+    return content;
+  };
+
+  it.each([null, "{nope", "[]", "{}", '{"ghHost":" ghes.example:8443 "}', '{"ghHost":"https://x"}', '{"ghHost":"a b"}', '{"ghHost":""}', '{"ghHost":7}', '{"ghHost":"u@x"}', '{"ghHost":"x:123456"}', '{"ghHost":"-x"}', '{"ghHost":"x?a"}', '\uFEFF{"ghHost":"a.example"}'])(
+    "đọc config.json %j như readConfigGhHost của app",
+    (content) => {
+      const app = readConfigGhHost("/d", read(content));
+      const got = c.resolveDiagnoseGhHost(env, "linux", "/h", read(content));
+      expect(got).toEqual(app.kind === "set" ? { host: app.host, source: "config" } : { error: app.kind });
+    },
+  );
+
+  it("GH_HOST của phiên thắng, không đọc file", () => {
+    const got = c.resolveDiagnoseGhHost({ ...env, GH_HOST: "a.example" }, "linux", "/h", () => {
+      throw new Error("không được đọc");
+    });
+    expect(got).toEqual({ host: "a.example", source: "env" });
+  });
+
+  it("GH_HOST toàn khoảng trắng coi như không đặt", () => {
+    expect(c.resolveDiagnoseGhHost({ ...env, GH_HOST: "  " }, "linux", "/h", read('{"ghHost":"a.example"}'))).toEqual({ host: "a.example", source: "config" });
+  });
+
+  it("APP_DATA_DIR tương đối: absent", () => {
+    expect(c.resolveDiagnoseGhHost({ APP_DATA_DIR: "rel" }, "linux", "/h", read("{}"))).toEqual({ error: "absent" });
   });
 });

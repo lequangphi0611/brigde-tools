@@ -3,7 +3,7 @@ import type { AppProbe } from "./app-probe.port.ts";
 import { formatServiceDetail, formatServiceLine } from "./domain/format-service-line.ts";
 import { parseCurrentRelease } from "./domain/release-id.ts";
 import { parseServiceConfig } from "./domain/service-config.ts";
-import { servicePaths } from "./domain/service-paths.ts";
+import { WINDOWS_PLATFORM, type ServicePlatform } from "./domain/service-platform.ts";
 import type { InstallFiles } from "./install-files.port.ts";
 import type { ServiceResult } from "./service-result.ts";
 import type { Sleeper } from "./sleeper.port.ts";
@@ -16,6 +16,8 @@ export interface StartDeps {
   readonly files: InstallFiles;
   readonly clock: Clock;
   readonly sleeper: Sleeper;
+  /** (179) Nền tảng của bản cài; mặc định Windows. */
+  readonly platform?: ServicePlatform | undefined;
 }
 
 /** `bridge-tools.cmd start` (AC-16). */
@@ -24,12 +26,16 @@ export class StartService {
 
   async execute(installRoot: string): Promise<ServiceResult> {
     const { scheduler, probe, files } = this.deps;
+    const { paths, taskDisabledHint } = this.deps.platform ?? WINDOWS_PLATFORM;
     const fail = (exitCode: 1 | 2, ...parts: string[]): ServiceResult => ({ lines: [formatServiceLine("FAIL", "start", ...parts)], exitCode });
-    const config = parseServiceConfig(files.readTextOrNull(servicePaths.serviceJson(installRoot)));
+    const config = parseServiceConfig(files.readTextOrNull(paths.serviceJson(installRoot)));
     if (!config) return fail(2, "not_installed");
     const task = await scheduler.query(config.taskName);
     if (task.state === "missing") return fail(2, "not_installed");
-    if (task.state === "disabled") return fail(2, "task_disabled");
+    if (task.state === "disabled") {
+      const result = fail(2, "task_disabled");
+      return taskDisabledHint === null ? result : { ...result, lines: [...result.lines, `[service] ${taskDisabledHint}`] };
+    }
 
     const before = await probe.responds(config.port, 1_000);
     if (before === "app") {
@@ -46,9 +52,9 @@ export class StartService {
     }
     const up = await waitForProbe(this.deps, config.port, (r) => r === "app", START_TIMEOUT_MS);
     if (!up) {
-      return { lines: [formatServiceLine("FAIL", "start", "start_timeout"), formatServiceDetail("log", servicePaths.serviceLog(installRoot))], exitCode: 1 };
+      return { lines: [formatServiceLine("FAIL", "start", "start_timeout"), formatServiceDetail("log", paths.serviceLog(installRoot))], exitCode: 1 };
     }
-    const current = parseCurrentRelease(files.readTextOrNull(servicePaths.currentTxt(installRoot)));
+    const current = parseCurrentRelease(files.readTextOrNull(paths.currentTxt(installRoot)));
     return { lines: [formatServiceLine("OK", "start", `release=${current.ok ? current.id : "none"}`, `port=${config.port}`)], exitCode: 0 };
   }
 }

@@ -47,10 +47,11 @@ export function makeFakes(options: { installed?: boolean } = {}) {
  * Mô phỏng app theo task: `end` -> cổng hết app; `run` -> nếu release trong current.txt không nằm trong `broken` thì cổng có app
  * và `buildVersion` = id release đó (không thì cổng vẫn trống). Gọi sau khi dựng fake.
  */
-export function simulateApp(f: ReturnType<typeof makeFakes>, options: { broken?: ReadonlySet<string>; running?: boolean } = {}): void {
+export function simulateApp(f: ReturnType<typeof makeFakes>, options: { broken?: ReadonlySet<string>; running?: boolean; currentTxt?: string } = {}): void {
+  const currentTxt = options.currentTxt ?? `${ROOT}\\current.txt`;
   const broken = options.broken ?? new Set<string>();
   if (options.running) {
-    const current = parseCurrentRelease(f.files.readTextOrNull(`${ROOT}\\current.txt`));
+    const current = parseCurrentRelease(f.files.readTextOrNull(currentTxt));
     f.scheduler.state = "running";
     f.probe.set("app");
     f.probe.version = current.ok ? current.id : null;
@@ -60,7 +61,7 @@ export function simulateApp(f: ReturnType<typeof makeFakes>, options: { broken?:
     f.probe.version = null;
   };
   f.scheduler.onRun = () => {
-    const current = parseCurrentRelease(f.files.readTextOrNull(`${ROOT}\\current.txt`));
+    const current = parseCurrentRelease(f.files.readTextOrNull(currentTxt));
     if (!current.ok || broken.has(current.id)) return;
     f.probe.set("app");
     f.probe.version = current.id;

@@ -1,5 +1,7 @@
 # Vận hành Bridge Tools (chạy nền trên Windows)
 
+**Máy Mac:** cài, lệnh vận hành và xử lý sự cố riêng ở `docs/operations/macos.md`. File này viết cho Windows; phần cấu hình trong app dùng chung cho cả hai.
+
 Tài liệu cho người cài và chạy app trên máy Windows (user thường, không cần admin). App chạy nền bằng một task của Task Scheduler tên `Bridge Tools`, tự chạy khi bạn đăng nhập Windows, giao diện ở `http://localhost:4317`. Thiết kế: `docs/architecture/adr/0026-*.md` (chạy nền) và `docs/architecture/adr/0027-*.md` (deploy từ zip), spec: `docs/features/020a-background-service/spec.md`, `docs/features/020b-deploy-from-zip/spec.md`.
 
 ## Chuẩn bị
@@ -9,7 +11,7 @@ Cần có trước khi cài:
 1. **Node.js ≥ 22.13** và **pnpm** (`corepack enable` hoặc cài pnpm riêng). Kiểm: `node -v`, `pnpm -v`.
 2. **`gh` (GitHub CLI) đã đăng nhập vào máy chủ GitHub của bạn** kèm scope `read:project`:
    `gh auth login --hostname <host>` rồi `gh auth refresh -s read:project --hostname <host>`.
-3. **Biến `GH_HOST`** = hostname GitHub Enterprise (vd `github.example.co.jp`). Đặt trong **phiên PowerShell dùng để cài**: `$env:GH_HOST = "<host>"`. Lệnh cài chép giá trị này vào `service.json` của bản cài, task nền không cần `setx`.
+3. **Máy chủ GitHub** = hostname GitHub Enterprise (vd `github.example.co.jp`, có thể kèm cổng, vd `host:8443`; chỉ chữ, số, `.`, `_`, `-`; không `https://`, không `/`). Đặt một lần bằng khoá `ghHost` trong `config.json` (mục 4): `{ "ghHost": "<host>" }`. Cách cũ vẫn chạy: biến `GH_HOST` trong **phiên PowerShell dùng để cài** (`$env:GH_HOST = "<host>"`), lệnh cài chép vào `service.json` của bản cài. **Biến `GH_HOST` thắng `config.json`**; bản cài đã có `GH_HOST` trong `service.json` không phải đổi gì. App ghi nhận máy chủ của dữ liệu: còn project đang theo dõi hoặc còn issue thì đổi sang máy chủ khác bị từ chối (`gh_host_changed`, mục "Tình huống khác").
 4. **`<dataDir>\config.json`** với `dataDir` mặc định `%LOCALAPPDATA%\gh-issue-translator` (hoặc theo `APP_DATA_DIR` nếu bạn đặt, cũng trong phiên cài). Phải có file (có thể chỉ là `{}`: app chạy không project, thêm project sau bằng trang `/onboarding`). Ví dụ có project:
    ```json
    { "projects": [ { "owner": "<org hoặc user>", "ownerType": "org", "number": 1, "closedStatuses": ["Done"] } ], "pollIntervalMin": 5 }
@@ -27,8 +29,7 @@ Cài lần đầu từ zip tải tay. Các lần cập nhật sau dùng lệnh `
 # 1. Giải nén zip vào một thư mục (tên dạng brigde-tools-<sha> thì commit được ghi vào phiên bản)
 cd <thư mục đã giải nén>
 pnpm install
-# 2. Đặt GH_HOST (và config.json, config/claude-cli.local.json như mục Chuẩn bị), rồi:
-$env:GH_HOST = "<host>"
+# 2. Tạo config.json (có "ghHost") và config/claude-cli.local.json như mục Chuẩn bị, rồi:
 pnpm -s service install
 ```
 
@@ -93,7 +94,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 
 | Tiền tố | Ai in | Ý nghĩa | Mục kiểm trong `diagnose.md` |
 |---|---|---|---|
-| `[startup]` | `startup.ts`, `main-wiring.ts`, `lifecycle.ts` | `version=<…>` phiên bản đang chạy; `network=loopback\|lan bind=<địa chỉ> port=<n> [hosts=<số>]` chế độ mạng (032, không in tên host/IP); `config=`, `FAIL config_missing\|config_invalid\|already_running\|instance_lock` lỗi khởi động | Kiểm chạy nền (020a) |
+| `[startup]` | `startup.ts`, `main-wiring.ts`, `lifecycle.ts` | `version=<…>` phiên bản đang chạy; `network=loopback\|lan bind=<địa chỉ> port=<n> [hosts=<số>]` chế độ mạng (032, không in tên host/IP); `gh_host=env\|config` nguồn của máy chủ GitHub và `WARN gh_host_mismatch` khi biến `GH_HOST` khác `ghHost` trong `config.json` (181, không in tên máy chủ); `FAIL gh_host_unset\|gh_host_changed`; `config=`, `FAIL config_missing\|config_invalid\|already_running\|instance_lock` lỗi khởi động | Kiểm chạy nền (020a) |
 | `[storage]` | `startup.ts` | `db=` mở DB; `FAIL` lỗi lưu trữ (kể cả lúc đồng bộ project từ `config.json`) | Kiểm nhiều project (013a) |
 | `[projects]` | Tracking | `SYNC` đồng bộ `config.json` vào bảng project; `INSPECT`, `ADD` từ wizard thêm project. (118) `ADD project=<seq> reactivated=<0\|1> by=<userId>` (người thêm, admin hoặc member); member: `INSPECT OWNER_NOT_ALLOWED` / `ADD OWNER_NOT_ALLOWED` (owner ngoài danh sách cho phép, không gọi `gh`), `INSPECT NOT_GRANTED project=<seq>` / `ADD NOT_GRANTED project=<seq>` (board đang theo dõi mà người gọi chưa được cấp); `MEMBER_OWNERS count=<n>` khi admin lưu danh sách owner ở `/admin/projects`. (120a) Gỡ board: `REMOVE project=<seq> by=<userId> purged=<n> kept=<n> grants=<n> invites=<n>` (số issue xoá/giữ, số hàng quyền đã xoá, số link mời đã bỏ board), `REMOVE DENIED reason=<config_project\|not_adder\|shared_with_others> project=<seq> by=<userId>`, `REMOVE NOT_FOUND by=<userId>` (không có hoặc ngoài phạm vi). (120b) Sửa quy tắc đóng: `CLOSE_RULE project=<seq> by=<userId> field=<set\|none> closed=<n> changed=<true\|false>` (số cột đóng; `changed=true` thì nhánh thật đánh thức poll, quy tắc áp từ vòng quét kế tiếp), `CLOSE_RULE DENIED reason=<config_project\|not_adder\|shared_with_others> project=<seq> by=<userId>`, `CLOSE_RULE NOT_FOUND by=<userId>`, `CLOSE_RULE INVALID reason=closed_without_field by=<userId>`, `CLOSE_RULE FAIL reason=internal by=<userId>` (lỗi lạ, không ghi gì); mở hộp sửa: `CLOSE_RULE INSPECT OK project=<seq> by=<userId>`, `CLOSE_RULE INSPECT DENIED reason=<…> project=<seq> by=<userId>`, `CLOSE_RULE INSPECT NOT_FOUND by=<userId>`, `CLOSE_RULE INSPECT FAIL reason=<mã lỗi gh\|internal> [project=<seq> ]by=<userId>`. (119) Tự cấp quyền xem và board hạn chế: `INSPECT SELF_GRANTABLE project=<seq>` / `ADD SELF_GRANTABLE project=<seq>` (member kiểm/thêm board đang theo dõi, không hạn chế, chưa được cấp: tự cấp được, không ghi), `SELF_GRANT project=<seq> by=<userId>` (đã cấp), `SELF_GRANT DENIED reason=<owner_not_allowed\|not_tracked\|restricted\|already_granted\|invalid> [project=<seq> ]by=<userId>`, `SELF_GRANT FAIL reason=internal by=<userId>` (lỗi lạ, không ghi gì), `RESTRICTED project=<seq> value=<0\|1> by=<userId>` (admin bật/tắt Hạn chế ở `/admin/projects`), `RESTRICTED NOT_FOUND by=<userId>`. Không in owner, URL, tên board, tên field hay tên cột | Kiểm nhiều project (013a), wizard (013b); member thêm board: bảng kiểm Windows của `docs/features/118-member-add-board/spec.md`; tự cấp, board hạn chế: bảng kiểm Windows của `docs/features/119-member-self-grant-board/spec.md` |
 | `[poll]` | Tracking (`PollRound`) | Mỗi vòng quét: `BASELINE`, kết quả, `project=<seq>`; `IDLE no_project` nằm im khi chưa có project; `FAIL`; (120a) `SKIP project=<seq> reason=removed`: board bị gỡ (kể cả gỡ rồi thêm lại ngay) trong lúc chu kỳ của nó đang chờ `gh`, chu kỳ không ghi gì (không phải lỗi); (054a) `BASELINE`/`OK`/`PARTIAL` có `subPages=<n>` sau `pages=`: số lần gọi `SubIssuePage` (cha hơn 50 con), chỉ số; `ms=` đã gồm phần này (ngưỡng ADR-0022: ≤ 2 lần trước 054a) | Kiểm poller (005b/005c); bảng kiểm Windows 054a |
@@ -108,6 +109,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
+| `[pack]`, `[restore]` | CLI `pack` (Windows, 183), `restore` (macOS, 180) | Đóng gói và khôi phục khi chuyển máy; chỉ in ra cửa sổ lệnh. Không bao giờ có mật khẩu gói, giá trị biến, tên máy chủ | Kiểm chuyển máy (180, 183) |
 | `[backup]` | Bản sao định kỳ (156, `shared/infrastructure/backup/`) | `OK file=<tên file> mb=<n> ms=<n> kept=<n>`, `FAIL reason=<mã>`, `WARN prune_failed`. Không đường dẫn, không message của SQLite, không dữ liệu; lượt chưa đến hạn không in gì. Bảng tra mã ở mục "Sao lưu định kỳ (156)" | Kiểm sao lưu định kỳ (156) |
 | `ai-check` | Lệnh `pnpm -s ai-check` và mục `ai-check` của `pnpm diagnose` (072, ngoài process app, chỉ stdout) | `OK\|WARN\|SKIP\|FAIL provider=<id> api=<mã> … ms=<n> hash=<8 hex> tlsEnv=<tên biến\|none> proxyEnv=<…> systemCa=<yes\|no> data=<nguồn>`; `FAIL storage:<mã>`; `hint <tên biến>` khi `unreachable`; `FAIL bad_args`, `FAIL data_dir_invalid data=<nguồn>` (exit 2), `FAIL internal` (exit 1); phía `diagnose`: `FAIL spawn:<timeout\|mã>`, `FAIL no_output exit=<n>`. Không key, URL, host, model, đường dẫn. Mở `app.db` chỉ đọc khi service không chạy vẫn có thể để lại `app.db-wal`/`app.db-shm` cạnh `app.db` (SQLite không xoá được khi chỉ đọc); `app.db` không đổi, hai file này vô hại. | Kiểm provider dưới Task Scheduler (072) |
 | `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
@@ -213,7 +215,7 @@ Virtual key LiteLLM của app, model của key và base URL https của LiteLLM 
 
 - **Khoá chủ** nằm ở `<dataDir>\secrets\ai-master.key` (Windows: `%LOCALAPPDATA%\gh-issue-translator\secrets\ai-master.key`), **ngoài `app.db` và `backups\`**. Tạo lười ở lần lưu key/base URL đầu tiên; không bao giờ bị ghi đè. Deploy, rollback, gỡ cài đặt không đụng tới thư mục này.
 - **Khoá chủ dùng cho mọi bí mật của app** (087, ADR-0043): tên file có chữ `ai` vì lịch sử, nhưng đây là khoá chủ chung của app: key và base URL AI, và Jira PAT của từng người ở worklog-assistant (089, ngữ cảnh niêm phong `jira`/`pat`/`user:<id>`), token Slack của từng người ở slack-catchup (174). Mất, hỏng hay thay file này thì **mọi** bí mật cùng chuyển "cần nhập lại": admin nhập lại key AI và base URL của app, **mọi người** đã lưu key AI cá nhân dán lại key ở trang Key AI (073; model và kiểu header giữ nguyên), **mọi người** dùng Worklog Assistant dán lại token Jira (liên kết định danh Jira giữ nguyên), **mọi người** đã kết nối Slack dán lại token Slack. Bản sao lưu riêng file khoá vì thế giữ quyền mở cả PAT của đồng nghiệp: cất như mật khẩu. Deploy/rollback qua 087 không đổi tên, vị trí, nội dung file (bảng kiểm `docs/spikes/diagnose.md` mục "Kiểm kho bí mật dùng chung (087)").
-- **Sao lưu khoá chủ riêng.** Bản sao lưu `backups\app-*.db` không có khoá chủ. Khôi phục DB trên cùng máy (cùng file khoá) vẫn mở được key; mất file khoá hoặc chuyển sang máy khác thì key và base URL hiện "cần nhập lại" (app vẫn chạy bình thường, `[ai-secrets] STATE … needs_reentry`). Muốn giữ được, chép riêng file `ai-master.key` vào nơi an toàn.
+- **Sao lưu khoá chủ riêng.** Bản sao lưu `backups\app-*.db` không có khoá chủ. Khôi phục DB trên cùng máy (cùng file khoá) vẫn mở được key; mất file khoá, hoặc tự chép DB sang máy khác mà không có file khoá, thì key và base URL hiện "cần nhập lại" (app vẫn chạy bình thường, `[ai-secrets] STATE … needs_reentry`). Muốn giữ được, chép riêng file `ai-master.key` vào nơi an toàn. Chuyển máy bằng lệnh `pack` thì khoá chủ đi cùng gói (mục "Chuyển sang máy khác").
 - **Không gửi kèm thư mục `secrets\`** khi chia sẻ `dataDir` hoặc log để nhờ hỗ trợ.
 - **Mất hoặc hỏng khoá chủ:** admin nhập lại key và base URL qua API. File khoá sai định dạng được dời sang `ai-master.key.invalid-<YYYYMMDDTHHmmssZ>` (không xoá); khôi phục file khoá đúng từ bản sao riêng có hiệu lực ngay, không cần khởi động lại.
 - **Giới hạn (không hứa quá):** server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chạy app (admin máy, process cùng user Windows) về kỹ thuật vẫn lấy được key. "Không lộ" nghĩa là không qua UI/API, `app.db`, bản sao lưu, log. Mã hoá khi lưu không bảo vệ lúc truyền qua HTTP trong LAN (rủi ro HTTP đã chấp nhận).
@@ -339,9 +341,9 @@ Dòng `[service] FAIL …` không chứa đường dẫn hay `GH_HOST`; nếu c�
 
 | Dòng | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `FAIL install unsupported_platform` | Không phải Windows | Chạy trên máy Windows |
+| `FAIL install unsupported_platform` | Không phải Windows hay macOS | Chạy trên Windows, hoặc macOS (`docs/operations/macos.md`) |
 | `FAIL install not_via_pnpm` | Không chạy qua pnpm | Dùng `pnpm -s service install` |
-| `FAIL install gh_host_unset` | Phiên chưa có `GH_HOST` | `$env:GH_HOST = "<host>"` rồi cài lại |
+| `FAIL install gh_host_unset` | Phiên không có `GH_HOST` và `config.json` không có khoá `ghHost` | Thêm `"ghHost": "<host>"` vào `<dataDir>\config.json` (hoặc `$env:GH_HOST = "<host>"`) rồi cài lại |
 | `FAIL install config_missing` | Chưa có `<dataDir>\config.json` | Tạo file (tối thiểu `{}`) |
 | `FAIL install config_invalid field=<f>` | `config.json` sai tại khoá `<f>` (`APP_DATA_DIR` = đường dẫn dữ liệu không hợp lệ) | Sửa khoá đó (xem `docs/spikes/diagnose.md`) |
 | `FAIL install install_dir_invalid reason=<r>` | `relative` (không tuyệt đối), `unc` (đường dẫn mạng), `inside_source` / `contains_source` (lồng với thư mục nguồn) | Chọn `--dir` khác, ví dụ `C:\tools\bridge-tools` |
@@ -385,7 +387,7 @@ Dòng `[service] FAIL …` không chứa đường dẫn hay `GH_HOST`; nếu c�
 | `release_missing` | Thư mục `releases\<id>` không còn | Gỡ rồi cài lại (đừng xoá tay trong `releases`) |
 | `build_missing` | Thiếu `apps\app\web\dist\index.html` hoặc `main.ts` trong bản cài | Gỡ rồi cài lại |
 
-Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `already_running`, `[storage] FAIL …`) cũng nằm trong `service.log`.
+Lỗi của app (`[startup] FAIL gh_host_unset`, `gh_host_changed`, `config_invalid field=…`, `already_running`, `[storage] FAIL …`) cũng nằm trong `service.log`.
 
 ### `last_result` trong `status`
 
@@ -393,7 +395,7 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `al
 |---|---|---|
 | `0x0:đã chạy xong` | App đã thoát bình thường | `start` nếu cần |
 | `0x1:app thoát mã 1` | `already_running`, `port_in_use`, lỗi lưu trữ hoặc crash | `service.log` |
-| `0x2:lỗi cấu hình` | `[startup] FAIL gh_host_unset / config_missing / config_invalid …` | Sửa theo dòng trong `service.log`, rồi `restart` (đổi `GH_HOST`: sửa `service.json` hoặc gỡ và cài lại) |
+| `0x2:lỗi cấu hình` | `[startup] FAIL gh_host_unset / gh_host_changed / config_missing / config_invalid …` | Sửa theo dòng trong `service.log`, rồi `restart` (máy chủ GitHub: xem "GH_HOST sai / đổi host" bên dưới) |
 | `0x3:launcher không chạy được release` | Xem bảng `[launcher] FAIL` | như trên |
 | `0x41301:vẫn đang chạy` | Task đang chạy | Bình thường khi app đang chạy |
 | `0x41303:chưa chạy lần nào` | Task chưa được khởi động | `start`, hoặc đăng xuất rồi đăng nhập lại |
@@ -405,7 +407,8 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `al
 ### Tình huống khác
 
 - **Cửa sổ chớp lúc đăng nhập:** action chạy PowerShell `-WindowStyle Hidden`, có thể chớp rất ngắn. Nếu khó chịu, báo lại để đổi action (story riêng).
-- **GH_HOST sai / đổi host:** sửa `env.GH_HOST` trong `<installRoot>\service.json` rồi `restart`, hoặc gỡ và cài lại với `GH_HOST` mới.
+- **GH_HOST sai / đổi host:** sửa ở nơi đang đặt rồi `restart`: `env.GH_HOST` trong `<installRoot>\service.json` nếu có (nó thắng), không thì khoá `ghHost` trong `<dataDir>\config.json`.
+- **`[startup] FAIL gh_host_changed`:** DB còn project đang theo dõi hoặc còn issue của máy chủ khác (board bỏ khỏi `config.json` vẫn giữ issue; board gỡ trên trang quản trị thì không); app không đổi project và issue. Đặt lại máy chủ cũ; nếu máy chủ chỉ đổi tên thì thêm `"ghHostRenamedFrom": "<tên cũ>"` vào `config.json` (xoá được sau lần khởi động thành công). **Gõ nhầm tên ở lần chạy đầu** (app đã ghi nhận tên sai): sửa `ghHost` cho đúng rồi điền tên đã gõ nhầm vào `ghHostRenamedFrom`. Muốn sang hẳn máy chủ khác thì dùng `dataDir` mới (`APP_DATA_DIR`).
 - **Toast không hiện / không dịch:** xem `/status` (khối `gh`, Claude CLI) và mục "Kiểm chạy nền" trong `docs/spikes/diagnose.md`.
 - **Xoá được thư mục cài không:** được, sau `uninstall`. Nếu Windows báo file đang bị dùng thì còn `node.exe` của app: chạy lại `stop`.
 
@@ -417,7 +420,7 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `al
 C:\tools\bridge-tools\bridge-tools.cmd uninstall
 # giải nén zip mới, cd vào thư mục đó
 pnpm install
-$env:GH_HOST = "<host>"
+# cần "ghHost" trong config.json, hoặc $env:GH_HOST = "<host>"
 pnpm -s service install
 ```
 
@@ -458,6 +461,8 @@ Về **bản trước một bước** (bản trước deploy gần nhất). Ch�
 
 - `[rollback] INFO from=<mới> to=<cũ> db=keep`: bản mới không thêm migration, bản cũ mở được DB hiện tại: **giữ DB, không mất gì**.
 - `[rollback] INFO … db=restore backup_at=<giờ>` kèm `[rollback] WARN data_loss`: bản mới đã thêm migration nên bản cũ không mở được DB hiện tại (`schema_too_new`); phải khôi phục bản sao lúc deploy. **Mọi thứ ghi sau giờ sao lưu mất**: sticky và việc của Todo (gõ tay, không tạo lại được), cấu hình, token và memo của Slack Catchup (tạo lại memo tốn token AI), bản dịch (tốn quota Claude để dịch lại), trạng thái đã đọc, project thêm từ UI, theo dõi lại/huỷ theo dõi; mốc theo dõi lùi lại nên issue thay đổi sau giờ đó có thể được **dịch lại và báo toast lần hai**. DB hiện tại được sao lưu trước khi khôi phục ("bản sao an toàn", dòng `[rollback] backup=<đường dẫn>` sau `OK`). **Cần lấy lại dữ liệu thì chép file đó ra chỗ khác ngay** (nó bị dọn sau ba lần deploy) rồi làm theo mục "Khôi phục từ bản sao", phần B (vài việc Todo) hoặc C (nhiều). Bản sao định kỳ không thay được bước này: bản lấy sau deploy mang schema mới, bản cũ không mở được.
+
+Rollback về bản trước 181 thì app không kiểm máy chủ và không đọc `ghHost` (chỉ `GH_HOST`). Đừng đổi `GH_HOST` sang máy chủ khác lúc đó: dữ liệu hai máy chủ sẽ trộn mà không có cảnh báo. Deploy lại bản mới, app vẫn so với máy chủ đã ghi nhận trước khi rollback: báo `gh_host_changed` thì làm theo "Tình huống khác".
 
 Các bước: `stop`, (nếu `db=restore`: `backup`, `restore`), `switch`, `start`, `health_check`; thành công in `[rollback] OK release=<cũ> from=<mới> db=<kept|restored>`. Lỗi: quay lại bản đang chạy trước rollback (`revert=ok`, giữ `deploy.json`) hoặc `revert=failed at=<bước>` (làm tiếp theo mục dưới). Thư mục của bản mới không bị xoá (dọn ở lần deploy sau).
 
@@ -523,6 +528,8 @@ Dữ liệu của **mọi người** lùi về giờ của bản sao.
 5. `bridge-tools.cmd start`. Bản sao từ bản app cũ hơn được tự nâng schema. Log báo `[storage] FAIL schema_too_new` nghĩa là bản sao mới hơn app đang chạy: chọn bản cũ hơn hoặc deploy bản app mới.
 6. Kiểm `/status`, mở Todo. Thấy trống hoặc sai thì chưa mất: làm lại từ bước 2 với một bản cũ hơn, lấy từ thư mục đã chép ở bước 1.
 
+Máy chủ GitHub đã ghi nhận cũng lùi theo bản sao: nếu máy chủ đã đổi tên sau giờ sao lưu thì app báo `gh_host_changed`, thêm lại `"ghHostRenamedFrom": "<tên cũ>"` vào `config.json` rồi `start`.
+
 Hệ quả: bản dịch ghi sau giờ sao lưu mất (tốn quota để dịch lại), trạng thái đã đọc và project thêm từ UI lùi lại, issue thay đổi sau giờ đó có thể được dịch lại và báo toast lần hai; tài khoản, quyền và mật khẩu đổi sau giờ sao lưu bị lùi; **sổ worklog đã log cũng lùi, nên xem Jira trước khi log lại các ngày đó** để tránh log trùng.
 
 ### B. Chỉ lấy lại vài việc Todo (sau rollback, hoặc lỡ mất vài dòng)
@@ -542,6 +549,71 @@ Cột `deleted_at` hoặc `sticky_deleted_at` có giá trị nghĩa là việc �
 
 Chép ngay file `[rollback] backup=` ra chỗ khác (nó bị dọn sau ba lần deploy). Khi có bản app đã sửa với schema bằng hoặc mới hơn thì deploy, rồi làm mục A với file đó. Mọi thứ ghi trong thời gian chạy bản cũ sẽ mất; chọn B nếu phần đó đáng giữ hơn.
 
+## Chuyển sang máy khác (183, ADR-0074)
+
+Một lệnh ở máy Windows gom app, dữ liệu, bí mật và log thành một file đã mã hoá; một lệnh ở máy Mac mở ra, cài và chạy. **Đóng gói xong thì app trên máy Windows dừng hẳn**; dữ liệu ở đó còn nguyên nên quay về được.
+
+1. **Trên Mac, trước hết:** cài công cụ và đăng nhập `gh` theo mục "Chuẩn bị" của `docs/operations/macos.md`. Làm trước thì app ngừng phục vụ ít thời gian nhất.
+2. **Trên Windows:** deploy bản mới nhất như mọi lần, rồi chạy trong PowerShell:
+
+   ```powershell
+   C:\tools\bridge-tools\bridge-tools.cmd pack
+   ```
+
+3. Đọc hai danh sách lệnh in ra, trả lời `y`, rồi đặt mật khẩu cho gói (ít nhất 12 ký tự, gõ hai lần, chữ không hiện). Mất mật khẩu thì không mở được gói, chỉ còn cách đóng gói lại.
+4. Lệnh in `[pack] OK`, chỗ để file (`bridge-tools-move-<giờ>.tar.gz` trong Downloads) và **một dòng lệnh cho máy Mac**.
+5. Chép file sang `~/Downloads` của Mac bằng USB hoặc thư mục mạng. **Dòng lệnh và mật khẩu mang bằng đường khác** (vd tin nhắn cho chính mình): dòng lệnh có mã kiểm của file, để chung một chỗ thì ai sửa được file cũng sửa được mã.
+6. Trên Mac: làm tiếp mục "Chuyển từ máy khác sang" của `docs/operations/macos.md`.
+7. **Dọn**, khi Mac đã chạy ổn vài ngày: xoá file gói ở cả hai máy và trên USB (ai có gói và mật khẩu thì đọc được mọi key và token), rồi `bridge-tools.cmd uninstall` ở máy Windows. **`uninstall` giữ lại dữ liệu**: `%LOCALAPPDATA%\gh-issue-translator` còn nguyên DB, khoá và các bản sao lưu, thư mục cài còn cấu hình Claude CLI có thể kèm token. Trả máy hay giao cho người khác thì xoá tay cả hai thư mục. Xoá rồi thì không quay về Windows được nữa.
+
+| Có trong gói | Dạng |
+|---|---|
+| Mã nguồn của bản đang chạy | để rõ |
+| `app.db`: tài khoản, bản dịch, Todo, key và token đã lưu; và file khoá mở chúng | mã hoá |
+| `config.json`, cổng, máy chủ GitHub | mã hoá |
+| Cấu hình Claude CLI đang dùng, và file mà `--settings` trỏ tới | mã hoá |
+| Log của app và của bản cài | mã hoá |
+
+| Không có trong gói | Việc phải làm |
+|---|---|
+| Đăng nhập `gh`, đăng nhập Claude CLI | Đăng nhập trên máy mới |
+| Biến CA/proxy (`NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`…) và file CA | Đặt trên máy mới trước khi chạy lệnh; lệnh `pack` nêu tên các biến đang đặt. Máy cũ dùng `NODE_OPTIONS=--use-system-ca` thì lệnh không nêu: trên Mac đặt `NODE_USE_SYSTEM_CA=1` |
+| `backups`, các bản cài cũ | Còn trên máy cũ; muốn giữ thì chép riêng |
+
+**Quay về Windows:** gỡ app trên Mac trước: `~/bridge-tools/bridge-tools uninstall` (dữ liệu trên Mac được giữ). Chỉ `stop` thì chưa đủ: app Mac tự chạy lại ở lần đăng nhập sau. Rồi trên Windows:
+
+```powershell
+Enable-ScheduledTask -TaskName 'Bridge Tools'
+C:\tools\bridge-tools\bridge-tools.cmd start
+```
+
+App chạy với dữ liệu lúc đóng gói. **Thứ đã ghi trên Mac không theo về**, và đừng để hai máy cùng chạy: cả hai sẽ cùng quét, cùng dịch, và dữ liệu tách làm hai. Muốn sang Mac lần nữa thì đóng gói lại; trên Mac đổi tên thư mục dữ liệu cũ trước, lệnh khôi phục sẽ nhắc.
+
+**Đóng gói lại** (quên mật khẩu, mất file): chạy lại `pack`, không phải bật lại tác vụ.
+
+Bấm Ctrl+C lúc đang đóng gói thì lệnh dừng ở bước gần nhất và chạy lại app. Đóng hẳn cửa sổ hay mất điện thì app có thể đang nằm im: chạy `bridge-tools.cmd start`. Phần dở còn trên đĩa chỉ là mã nguồn và dữ liệu đã mã hoá, lần `pack` sau xoá nó.
+
+| Dòng `[pack]` | Nghĩa | Cách xử lý |
+|---|---|---|
+| `FAIL run_from_install` | Chạy từ thư mục nguồn | Chạy `bridge-tools.cmd pack` trong thư mục cài |
+| `FAIL release_incomplete` | Bản đang chạy thiếu file mà máy mới cần | Deploy bản mới nhất rồi chạy lại |
+| `FAIL config_missing`, `FAIL config_invalid field=<trường>` | Máy mới sẽ không nhận cấu hình này. `field=ghHost`: không có máy chủ GitHub ở cả `config.json` lẫn `service.json` | Sửa `config.json` rồi chạy lại |
+| `FAIL db_missing`, `FAIL db_corrupt` | Không có `app.db`, hoặc file hỏng | Mục "Khôi phục từ bản sao" |
+| `FAIL db_newer_than_release` | Dữ liệu do bản mới hơn ghi | Deploy bản mới nhất rồi chạy lại |
+| `FAIL deploy_in_progress`, `running_outside_task`, `port_in_use`, `not_installed`, `current_invalid` | Như `deploy` | Mục "Xử lý sự cố: `deploy` và `rollback`" |
+| `FAIL no_terminal` | Không gõ được mật khẩu ở cửa sổ này | Chạy trong PowerShell hoặc Windows Terminal |
+| `FAIL step=<bước> reason=<mã> restart=ok` | Hỏng giữa chừng; app đã chạy lại, không có file gói nào | `ENOSPC`, `tar_exit_1`: dọn ổ đĩa (cần trống khoảng ba lần cỡ `app.db`). `corrupt`: DB hỏng. `data_dir_busy`: tắt `pnpm start` đang chạy ở cửa sổ khác. Rồi chạy lại |
+| `… restart=failed` | App chưa chạy lại được | Xem file ở dòng `log=`, chạy `bridge-tools.cmd start` |
+| `… reason=contents_changed`, kèm `WARN part_missing name=<phần>` | Thứ đã có trong danh sách mà lúc đóng gói lại không đọc được (`ai-master.key` là khoá mở key và token) | Thường do chương trình khác đang giữ file: đợi một lát rồi chạy lại |
+| `… reason=stop_timeout` | App không dừng trong 15 giây | `bridge-tools.cmd stop`, rồi chạy lại `pack` |
+| `… reason=interrupted` | Bạn đã bấm Ctrl+C | Chạy lại khi muốn |
+| `FAIL downloads_not_found` | Windows không cho biết thư mục Downloads | Mở Downloads trong File Explorer, xem mục Location trong Properties có trỏ tới thư mục có thật không |
+| `WARN log_skipped name=<file>` | Một file log không đọc được | Gói vẫn dùng được, chỉ thiếu file log đó |
+| `WARN task_not_disabled` | Gói dùng được, nhưng app sẽ tự chạy lại khi đăng nhập Windows | Chạy lệnh `Disable-ScheduledTask` được in ra |
+| `WARN leftover` | Chưa xoá được phần dở (đã mã hoá) | Lần `pack` sau xoá, hoặc xoá tay thư mục `pack-tmp` trong thư mục cài |
+
+Bảng mã `[restore]` ở `docs/operations/macos.md`.
+
 ## Giữ 3 bản và thư mục `backups`
 
 - `<installRoot>\releases`: sau mỗi deploy thành công giữ 3 bản mới nhất theo id, **không bao giờ xoá bản đang chạy và bản trước**; thư mục không đúng dạng id không bị đụng. Xoá được thư mục cũ bằng tay (không bị khoá khi app đã dừng).
@@ -550,11 +622,11 @@ Chép ngay file `[rollback] backup=` ra chỗ khác (nó bị dọn sau ba lần
 
 ## Xử lý sự cố: `deploy` và `rollback`
 
-Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn; đường dẫn đi ở dòng riêng (`dir=`, `log=`, `backup=`, `zip=`). Exit code: 0 = OK hoặc CANCEL, 2 = lỗi bạn sửa được (kiểm trước, không ghi gì), 1 = lỗi hệ thống (có `step=`).
+Trên macOS, các dòng riêng (`node_missing`, `zip_not_found` do Safari hoặc do quyền đọc Downloads, `exit=127`) ở `docs/operations/macos.md`. Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn; đường dẫn đi ở dòng riêng (`dir=`, `log=`, `backup=`, `zip=`). Exit code: 0 = OK hoặc CANCEL, 2 = lỗi bạn sửa được (kiểm trước, không ghi gì), 1 = lỗi hệ thống (có `step=`).
 
 | Dòng | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `FAIL unsupported_platform` | Không phải Windows | Chạy trên máy Windows |
+| `FAIL unsupported_platform` | Không phải Windows hay macOS, hoặc bản đang cài trên Mac có từ trước 182 | Chạy trên máy đã cài app; bản Mac cũ: mục "Gỡ rồi cài lại mà giữ dữ liệu" của `docs/operations/macos.md` |
 | `FAIL not_installed` | Chưa cài, hoặc `service.json`/task `Bridge Tools` không có | Cài (mục "Cài lần đầu") |
 | `FAIL current_invalid` | `current.txt` thiếu/sai hoặc `releases\<id>` không còn | Xem "Quay lại bằng tay", hoặc gỡ và cài lại |
 | `FAIL deploy_in_progress` | Deploy/rollback khác đang chạy (hoặc cửa sổ trước còn mở) | Đợi cửa sổ kia xong; nếu không còn cửa sổ nào, thử lại sau vài giây |

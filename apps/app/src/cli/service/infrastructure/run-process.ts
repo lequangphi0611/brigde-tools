@@ -8,7 +8,7 @@ export interface ProcessOutcome {
   readonly failure?: "not_found" | "spawn_failed" | "timeout";
 }
 
-export type RunProcess = (executable: string, args: readonly string[], options?: { readonly cwd?: string; readonly timeoutMs?: number }) => Promise<ProcessOutcome>;
+export type RunProcess = (executable: string, args: readonly string[], options?: { readonly cwd?: string; readonly timeoutMs?: number; readonly env?: Readonly<Record<string, string | undefined>> }) => Promise<ProcessOutcome>;
 
 /** Chạy một process không shell, gom stdout/stderr. Không bao giờ reject. */
 export const runProcess: RunProcess = (executable, args, options = {}) =>
@@ -25,7 +25,7 @@ export const runProcess: RunProcess = (executable, args, options = {}) =>
     };
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(executable, [...args], { shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...(options.cwd ? { cwd: options.cwd } : {}) });
+      child = spawn(executable, [...args], { shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...(options.cwd ? { cwd: options.cwd } : {}), ...(options.env ? { env: options.env } : {}) });
     } catch {
       resolve({ code: null, stdout, stderr, failure: "spawn_failed" });
       return;

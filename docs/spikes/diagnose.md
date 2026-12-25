@@ -119,7 +119,7 @@ Ghi kết quả hai lần chạy (`ms`, `tmpLeft`, `enc`, `jaChars`) vào `docs/
 
 ## Kiểm adapter GitHub (005a)
 
-Kiểm `GhCliGateway` (quét board Projects v2 + chi tiết issue kèm comment qua `gh`) trên máy thật, chạy sau `pnpm diagnose`. Cần `pnpm install`, `GH_HOST` đã đặt (không đặt: `FAIL gh_host_unset`, exit 2). Chỉ đọc: không ghi DB, không gọi Claude.
+Kiểm `GhCliGateway` (quét board Projects v2 + chi tiết issue kèm comment qua `gh`) trên máy thật, chạy sau `pnpm diagnose`. Cần `pnpm install` và máy chủ GitHub: `GH_HOST`, không có thì khoá `ghHost` của `<dataDir>/config.json` (không có ở đâu: `FAIL gh_host_unset`, exit 2). Chỉ đọc: không ghi DB, không gọi Claude.
 
 ```
 pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên, mặc định Status>] [--days <1-30, mặc định 7>] [--max-details <1-200, mặc định 50>]
@@ -240,7 +240,7 @@ Lần quét có label lỗi → `github-check LABELS FAIL github:<reason>`, exit
 
 ## Kiểm poller (005b/005c)
 
-Kiểm `pnpm start` (nhánh adapter thật: `gh` thật, DB thật, `PollScheduler`) trên máy Windows thật. Từ 006c `pnpm start` còn dịch nền (mục dưới); không toast. Cần `pnpm install`, `GH_HOST` đã đặt, và `gh` đã đăng nhập. Nên kiểm trước bằng `pnpm -s github-check --owner <user> --owner-type user --number <n>` (xem mục trên); `FAIL project_not_found` / `scope_missing` thì dừng và báo lại.
+Kiểm `pnpm start` (nhánh adapter thật: `gh` thật, DB thật, `PollScheduler`) trên máy Windows thật. Từ 006c `pnpm start` còn dịch nền (mục dưới); không toast. Cần `pnpm install`, máy chủ GitHub (`GH_HOST` hoặc `ghHost` trong `config.json`), và `gh` đã đăng nhập. Nên kiểm trước bằng `pnpm -s github-check --owner <user> --owner-type user --number <n>` (xem mục trên); `FAIL project_not_found` / `scope_missing` thì dừng và báo lại.
 
 Tạo `%LOCALAPPDATA%\gh-issue-translator\config.json` (app không tự tạo; từ 022 khoá `project` là tuỳ chọn, xem bước 8; thư mục `dataDir` có thể chưa có, tự tạo):
 
@@ -260,7 +260,7 @@ Chạy `pnpm start` (không phải `pnpm dev`, vốn chỉ chạy fake). Dòng c
 | 4 | Sửa body issue đó | `[poll] OK … edited=1 …` |
 | 5 | Comment vào issue đã đóng (hoặc kéo issue có comment mới sang cột close) | `[poll] OK … details=0 … closedChanged=1 newComments=0 …` |
 | 6 | Ctrl+C rồi chạy lại `pnpm start` | dòng `[poll]` đầu là `OK …` (không phải `BASELINE`), `new=0` |
-| 7 | Bỏ `GH_HOST` rồi chạy | `[startup] FAIL gh_host_unset` |
+| 7 | Bỏ `GH_HOST` và khoá `ghHost` trong `config.json` rồi chạy | `[startup] FAIL gh_host_unset` kèm dòng chỉ khoá `ghHost` |
 | 8 | Từ 022: đặt `config.json` = `{}` (không có khoá `project`), chạy `pnpm start`; mở `http://localhost:4317/` | `listening on …`, rồi đúng một dòng `[poll] IDLE no_project`, không `[startup] FAIL`, không dòng `[poll]` nào nữa; dòng IDLE cũng có trong `logs/app.log`. Trình duyệt chuyển sang `/onboarding` ("Chưa có project nào", hiện đường dẫn file); `/status` khối Poll "Chưa có project", không cảnh báo poll. Thêm khối `project`, chạy lại: `/` vào Inbox, `[poll] BASELINE …`. File `config.json` bị thiếu hẳn vẫn là `[startup] FAIL config_missing`; `"project": null` là `config_invalid field=project` |
 
 Từ 013a mỗi dòng `[poll]` có `project=<seq>` ngay sau trạng thái (ví dụ `[poll] BASELINE project=1 issues=…`; số hiệu do app cấp, tra tên project ở `/status`) và trước dòng `[poll]` đầu có đúng một dòng `[projects] SYNC active=<n> added=<a> updated=<u> removed=<r>`; các bảng dưới vẫn đúng với phần còn lại của dòng.
@@ -629,6 +629,42 @@ Chạy trên máy Windows công ty, user thường (không admin), theo `docs/op
 Ghi chú theo review (không sửa code): N4 task mặc định Priority 7 — dịch chậm thì cân nhắc đăng ký với `-Priority 5/6`; N5 `user` lấy từ `USERDOMAIN\USERNAME` có thể sai trên máy Entra ID (so với `whoami` nếu `register_task` lỗi); N8 `stop` đúng lúc launcher vừa khởi động có thể race (chạy lại `status`/`stop`).
 
 W1 hoặc W3 không đạt: ghi Workflow log trong `docs/features/020a-background-service/spec.md`, báo user (phương án lùi: lối tắt Startup folder hoặc `conhost --headless`, story riêng).
+
+## Kiểm chạy nền trên macOS (179, 182)
+
+Chạy trên Mac mini thật, theo `docs/operations/macos.md`. Không có CI macOS nên các điểm này chỉ kiểm được ở đây. Gõ lại **chỉ** các dòng `[service]`, `[launcher]`, `[deploy]`, `[rollback]` và nội dung hộp thoại của macOS; không gửi đường dẫn, tên máy chủ hay login. Thử sớm bằng dữ liệu thử: spec `docs/features/179-macos-background-service/spec.md`, mục "Thử sớm ngay sau story này".
+
+| # | Làm | Mong đợi |
+|---|---|---|
+| M1 | Cài lần đầu, mở `localhost:4317` | AC-1. Ghi lại mọi hộp thoại, và macOS có báo chặn mục chạy nền không (máy công ty có thể bị chính sách chặn) |
+| M2 | Khởi động lại máy, đăng nhập | App lên trong 1 phút, không mở Terminal |
+| M3 | Xem `/status` khi app chạy nền, dịch thử một issue tiếng Nhật | `gh` và cách gọi model đều OK, bản dịch không lỗi chữ. Ghi lại macOS có hỏi quyền Local Network không; từ chối rồi bật lại để biết lỗi trông thế nào |
+| M4 | `stop` lúc đang dịch | Không còn `node`, `claude`, `gh` của app |
+| M5 | Dừng nóng process `main.ts` của app rồi `status`, `start` | `last_result` khác 0, `start` OK |
+| M5b | Tắt app trong System Settings, Login Items | `status` in `task=disabled`. Không phải thì ghi lại dòng `status` và `start` in ra |
+| M6 | Deploy zip tải bằng Safari và bằng Chrome, một lần gõ lệnh và một lần bấm đúp lối tắt | Như mục Deploy của `docs/operations/macos.md`. Ghi lại mọi hộp thoại hỏi quyền Downloads, Desktop; giờ `downloaded=` có đúng lúc tải không; Safari có tự giải nén không |
+| M7 | Rollback ngay sau deploy | Về bản trước, dữ liệu còn đủ |
+| M8 | Bật LAN, mở từ máy khác | Vào được trang đăng nhập; ghi lại hộp thoại firewall |
+| M9 | Nâng cấp node đúng cách đã cài, rồi `restart` | App vẫn lên; với nvm, fnm: lên tới khi xoá bản node cũ |
+| M10 | Rút điện, cắm lại | Đúng như bảng "sau khi mất điện" |
+| M11 | Để qua đêm không đụng máy | App vẫn trả lời, `[poll]` đều |
+
+## Kiểm chuyển máy: đóng gói trên Windows, khôi phục trên Mac (180, 183)
+
+Làm theo mục "Chuyển sang máy khác" của `docs/operations/README.md` rồi mục "Chuyển từ máy khác sang" của `docs/operations/macos.md`. Đã chạy cả chuỗi trên Linux với dữ liệu giả (2026-12-24); chưa chạy trên máy thật nào. Chỉ gõ lại các dòng `[pack]`, `[restore]`, `[service]`; không gõ lại lệnh có mã SHA-256 và không gõ mật khẩu.
+
+| # | Làm | Mong đợi |
+|---|---|---|
+| P1 | Windows: `bridge-tools.cmd pack`, lần đầu trả lời `n`, lần sau `y`. Gõ mật khẩu bằng đúng bộ gõ tiếng Việt đang dùng | Lần đầu `CANCEL`, app vẫn chạy. Lần sau đủ hai danh sách, chữ Việt đúng, mật khẩu không hiện; `[pack] OK`. Ghi lại: số giây app dừng, cỡ file, lệnh in ra có chép được nguyên một dòng không |
+| P1b | Windows: chạy lại `pack`, bấm Ctrl+C ở `STEP seal` hoặc `STEP archive` (làm trước P1 để app còn đang chạy) | `FAIL … reason=interrupted restart=ok`, `status` in `app=up` |
+| P2 | Windows: đăng xuất rồi đăng nhập lại | App không tự chạy, `status` in `task=disabled app=down`. Ghi lại nếu P1 in `WARN task_not_disabled` |
+| P3 | Dán lệnh một dòng khi còn thiếu công cụ | `FAIL tools_missing`, liệt kê đủ, đúng lệnh cài. Ghi lại macOS có chặn chạy `setup-mac.sh` vừa giải nén không, `/usr/bin/tar` có đọc được gói do Windows tạo không |
+| P4 | Chạy lại khi đủ công cụ | `[restore] OK`; đăng nhập bằng tài khoản cũ, mở một issue, xem Todo, gọi AI một lần, xem worklog Jira. Gõ mật khẩu bằng đúng bộ gõ tiếng Việt đang dùng |
+| P5 | Ngắt mạng giữa `pnpm install` rồi chạy lại | Đi tiếp tới khi xong, không phải dọn gì |
+| P6 | Xem `/status` | `gh` và cách gọi model đang dùng đều OK |
+| P7 | Theo mục "Quay về Windows": gỡ app trên Mac, bật lại Windows, rồi khởi động lại Mac | App Windows chạy với dữ liệu lúc đóng gói; app Mac không tự lên |
+
+Khi M1 hoặc M5b lệch: chạy `launchctl print gui/$(id -u)/local.bridge-tools` và gõ lại các dòng `pid`, `state`, `last exit code`.
 
 ## Kiểm deploy (020b)
 

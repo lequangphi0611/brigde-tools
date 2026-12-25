@@ -1,3 +1,5 @@
+import { shQuote } from "./sh-quote.ts";
+
 /** Dòng đánh dấu để `uninstall` nhận ra lối tắt do mình ghi. */
 export const DEPLOY_SHORTCUT_MARKER = "rem bridge-tools-deploy-shortcut";
 export const DEPLOY_SHORTCUT_FILE = "Deploy Bridge Tools.cmd";
@@ -19,4 +21,20 @@ export function isOurDeployShortcut(text: string, installRoot: string): boolean 
   // Windows không phân biệt hoa/thường trong đường dẫn: so không phân biệt.
   const lines = text.replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim().toLowerCase());
   return lines.includes(DEPLOY_SHORTCUT_MARKER) && lines.includes(callLine(installRoot).toLowerCase());
+}
+
+export const MAC_DEPLOY_SHORTCUT_MARKER = "# bridge-tools-deploy-shortcut";
+export const MAC_DEPLOY_SHORTCUT_FILE = "Deploy Bridge Tools.command";
+
+const macCallLine = (installRoot: string): string => `${shQuote(`${installRoot}/bridge-tools`)} deploy`;
+
+/** Nội dung `Deploy Bridge Tools.command` (182): bấm đúp thì Terminal chạy file này; chờ Enter để đọc được kết quả. */
+export function deployShortcutCommand(installRoot: string): string {
+  return ["#!/bin/sh", MAC_DEPLOY_SHORTCUT_MARKER, macCallLine(installRoot), "echo", "printf 'Nhấn Enter để kết thúc. '", "read -r _", ""].join("\n");
+}
+
+/** Như `isOurDeployShortcut` cho file `.command`. APFS mặc định không phân biệt hoa/thường nên so không phân biệt. */
+export function isOurDeployShortcutCommand(text: string, installRoot: string): boolean {
+  const lines = text.split("\n").map((l) => l.trim().toLowerCase());
+  return lines.includes(MAC_DEPLOY_SHORTCUT_MARKER) && lines.includes(macCallLine(installRoot).toLowerCase());
 }

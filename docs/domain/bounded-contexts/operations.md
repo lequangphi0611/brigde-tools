@@ -59,3 +59,14 @@ Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Đã có code: domain
 - **Read model** (`StatusQuery`, `GET /api/status`, `POST /api/status/checks`): `environment` thêm `aiProvider` (hiện tại, hàm `aiProvider()` do composition root cấp), `aiApi` (`AiApiCheck` của lần kiểm cuối nếu lần đó là `anthropic-api`, ngược lại `null`), `aiCheckedProvider` (provider của lần kiểm cuối, `null` khi chưa kiểm); `lastEngineRun` thêm `provider` (`null` với bản ghi trước 072). `GET /api/status/summary` giữ dạng `{ problems }` (có thể chứa `ai_api`).
 - **Dòng `[check]`:** `[check] gh=<…> claude=<…> provider=<claude-cli|anthropic-api>[ api=<OK|OK:model_unlisted|FAIL:not_configured:<reason>|FAIL:<result>:<httpStatus>|FAIL:bad_response|FAIL:unreachable:<network>>]` (`formatCheckLine`). Khi đang dùng API, mỗi lần kiểm (cả lúc service khởi động) có thêm đúng một dòng `[ai-secrets] CHECK by=system source=saved …`.
 - **Ngoài process app:** lệnh nền tảng `pnpm -s ai-check` (`apps/app/src/cli/ai-check/`, không thuộc Operations; luật phụ thuộc L15) mở `app.db` chỉ đọc, gọi `GET /v1/models` bằng credential đã lưu dù provider đang chọn là gì, in một dòng trạng thái (mã, số, tên biến CA/proxy, dấu vân). `scripts/diagnose` (Node thuần) chạy lệnh này bằng `node --import tsx` ở terminal và trong task tạm của `--scheduler`; phần AI vì vậy cần `pnpm install` (thiếu → `SKIP needs_pnpm_install`; `--skip-ai` bỏ qua), phần còn lại của `diagnose` vẫn không cần cài.
+
+## 179, 180, 182, 183 (ADR-0075, ADR-0074): macOS và chuyển máy
+- CLI vận hành chạy trên Windows và macOS với cùng use case; mỗi hệ điều hành một bộ adapter cho `TaskScheduler`, `AppProcesses`, `UserFolders`, `ZipArchive`; `PackageManager` nhận nền tảng làm tham số. `deploy`, `rollback` có trên cả hai (182). Không context, bảng hay event mới.
+- Lệnh `restore` (macOS, 180) khôi phục từ gói chuyển máy; chỉ chạy từ mã nguồn trong gói, qua `setup-mac.sh`. Port: `MovePackageReader`, `RestoreTarget`, `RestoreHost`, `PassphrasePrompt`. Lệnh `pack` (Windows, 183) tạo gói, chỉ chạy từ bản cài. Port: `MovePackageBuilder`, `InterruptGuard`, `DatabaseConsolidation`; `TaskScheduler` thêm `disable`.
+- Invariant (bổ sung 020b):
+  - `pack` chỉ đưa dữ liệu, log và bí mật ra khỏi máy ở dạng niêm phong.
+  - `restore` chỉ ghi `dataDir` khi chưa có dữ liệu ở đó, và ghi trọn vẹn bằng một lần đổi tên.
+  - `pack` giữ `deploy.lock` suốt lệnh và `instance.lock` từ lúc app dừng tới lúc tác vụ đã tắt; trên `dataDir` nó chỉ gộp WAL vào `app.db`.
+  - Phần để rõ của gói theo danh sách cho phép (`domain/pack-source.ts`), không dùng bộ lọc chép của `install`.
+  - `pack` hỏng trước khi có file gói thì app chạy lại và tác vụ không đổi.
+  - `pack` thành công thì tác vụ trên máy cũ bị tắt, để hai máy không cùng chạy.

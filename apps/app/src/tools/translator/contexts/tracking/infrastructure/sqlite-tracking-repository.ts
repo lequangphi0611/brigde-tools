@@ -309,6 +309,11 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .run(viewer, projectId, json, at);
   }
 
+  /** (181) Còn hàng nào trong bảng `issue` không (kể cả của board đã bỏ); chỉ `startup` dùng, ngoài port. */
+  hasIssues(): boolean {
+    return this.db.raw.prepare("SELECT 1 FROM issue LIMIT 1").get() !== undefined;
+  }
+
   removeProject(id: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(at, id);
   }
