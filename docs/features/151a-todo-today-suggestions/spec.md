@@ -291,3 +291,5 @@ Mỗi bước một commit, theo TDD.
 | GATE 1 | 2026-12-25 | Orchestrator duyệt theo quyền uỷ; thêm "Xem cả n" vì ba chỗ có thể bị việc quá hạn lâu chiếm hết, che việc hạn hôm nay |
 | 2 Design | 2026-12-25 | Canvas 20 khung, mục UI; mỗi gợi ý hai dòng chữ (38px) thay vì một dòng. Chờ orchestrator duyệt |
 | GATE 2 | 2026-12-25 | Orchestrator duyệt canvas theo quyền uỷ: mỗi gợi ý hai dòng chữ (38px); "Gợi ý (0)" khi khu đang mở chỉ còn dòng giữ chỗ; cách đếm "a trên b"; "Xem cả n", "Thu gọn" là một lần sắp lại của nhóm; focus rời dòng giữ chỗ |
+| 3 E2e | 2026-12-25 | 40 test, AC-1 tới AC-10; đỏ 40/40 vì chưa có khu gợi ý (orchestrator tự chạy lại) |
+| GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, nhận các chỗ tự hiểu: hôm qua ghi "Đánh dấu 1 ngày trước"; mở trang lúc chưa có gợi ý thì `aria-expanded` là false tới khi bấm nút hoặc sắp lại; tên đủ ở `title` |

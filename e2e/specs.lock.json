@@ -86,6 +86,7 @@
   "e2e/specs/146b-todo-arrange.spec.ts": "4b56032ee932fcb95c6434bf813784d1cb3998cdea91911238f83e16e1cc1ebf",
   "e2e/specs/147-todo-today-strip.spec.ts": "a8f1a705289049bf5c7ab2cc85d8e4da280a47efe385bc311638fd4a9f9e6bc9",
   "e2e/specs/150a-todo-important-due.spec.ts": "dd991a3e0d2fab3cc6c0acf2440656e9a39282fc20b7c11189dc632d8ecc31eb",
+  "e2e/specs/151a-todo-today-suggestions.spec.ts": "2fa96d2ea7d819e2c898b19c3e4cb5d007887c2fe44b3e6ba3b377675233dbfd",
   "e2e/specs/155-todo-paste-reveal.spec.ts": "1eec8e934ece7b25805193c2997d9c41271164d706f4ab8ce4051867d5545ce2",
   "e2e/specs/156-periodic-db-backup.spec.ts": "829ea209206bc8a9e90e58d24751ed3d72d0b6f02ff5c792448081fb2726f982",
   "e2e/specs/157-todo-child-sticky.spec.ts": "e0173280f7f724f5e46f8f44df5bcb6f11e7ec02ef10acbca537c37b189968ce",
