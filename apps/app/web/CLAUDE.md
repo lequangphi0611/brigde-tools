@@ -51,7 +51,7 @@ src/
 
 **Thêm trang cho tool có sẵn:** tạo `features/<x>/`, xuất component route qua `index.ts`, thêm `createRoute` vào `tools/<tool>/routes.ts` (+ mảng `<tool>Routes`), thêm mục `nav` ở `tool.ts` nếu trang có trong sidebar (`activeOn` liệt kê các route làm mục đó sáng).
 
-**Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: `li[data-tool]`, `ul.sub` có `aria-labelledby` trỏ tên tool; dưới 900px `.list` xếp ngang có vạch ngăn giữa các tool.
+**Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: gốc là `header`, `li[data-tool]`, `ul.sub` có `aria-labelledby` trỏ tên tool; dưới 900px (190) hàng trên là thương hiệu, ô đầu sidebar, chuông, người dùng, hàng dưới là nav một hàng cuộn ngang (tự cuộn tới mục `aria-current`, có vạch ngăn giữa các tool); chuông nằm ngoài vùng cuộn, khung chuông `fixed`.
 
 **Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts` và nối `...<id>Routes` trong `app/router.tsx`.
 

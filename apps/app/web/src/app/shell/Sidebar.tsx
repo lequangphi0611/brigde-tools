@@ -1,4 +1,5 @@
-import { Link, useMatchRoute } from "@tanstack/react-router";
+import { Link, useMatchRoute, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { IconPause, IconWarn } from "../../shared/ui/Icons.tsx";
 import { visibleBell, visibleNavItems, visibleTools } from "../identity/tool-access.ts";
@@ -77,8 +78,29 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
   const tools = visibleTools(allTools, session);
   const bell = visibleBell(tools, session) ?? undefined;
   const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
+  const navRef = useRef<HTMLElement>(null);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Cửa sổ hẹp: nav là một hàng cuộn ngang (190 A1). Đổi route thì chỉ cuộn vùng nav (không cuộn trang) để thấy mục đang mở.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const reveal = (): void => {
+      const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!current) return;
+      const box = nav.getBoundingClientRect();
+      const item = current.getBoundingClientRect();
+      if (item.left < box.left) nav.scrollLeft -= box.left - item.left + 8;
+      else if (item.right > box.right) nav.scrollLeft += item.right - box.right + 8;
+    };
+    reveal();
+    // Huy hiệu và chữ về sau làm các mục rộng ra: cuộn lại khi danh sách hoặc vùng nav đổi cỡ.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    Array.from(nav.children).forEach((child) => observer.observe(child));
+    return () => observer.disconnect();
+  }, [pathname, tools.length]);
   return (
-    <div className={styles.sidebar} data-testid="app-sidebar">
+    <header className={styles.sidebar} data-testid="app-sidebar">
       <div className={styles.brand}>
         <span className={styles.mark} aria-hidden="true">B</span>
         <span className={`${styles.brandName} t-ui`}>Bridge Tools</span>
@@ -93,7 +115,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
           <Header />
         </div>
       ) : null}
-      <nav className={styles.nav} aria-label="Điều hướng">
+      <nav ref={navRef} className={styles.nav} aria-label="Điều hướng">
         <p className={`${styles.group} t-label`} id="nav-tools-label">Công cụ</p>
         {tools.length === 0 ? (
           <p className={`${styles.empty} t-meta`} data-testid="sidebar-no-tools">Không có tool</p>
@@ -121,6 +143,6 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
         )}
       </nav>
       <UserBlock pushRight={!bell} />
-    </div>
+    </header>
   );
 }

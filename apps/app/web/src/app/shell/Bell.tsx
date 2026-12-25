@@ -33,17 +33,28 @@ function BellItem({ entry, now, onNavigate }: { readonly entry: BellEntry; reado
           </span>
         )}
         <span className={`${styles.itemMeta} t-meta`}>
+          {/* 190 A17: "·" luôn đứng cuối cụm trước, không mở đầu dòng; mã issue đi cùng giờ. */}
           {entry.reason !== undefined ? (
-            <>
+            <span className={styles.itemSegment}>
               <span className={styles.itemReason} data-testid="bell-item-reason" data-reason={entry.reason.code}>{entry.reason.text}</span>
               <span aria-hidden="true">·</span>
-            </>
+            </span>
           ) : null}
-          {entry.projectTitle !== null ? <span>{entry.projectTitle}</span> : null}
-          {entry.projectTitle !== null && entry.label !== null ? <span aria-hidden="true">·</span> : null}
-          {entry.label !== null ? <span>{entry.label}</span> : null}
-          <span aria-hidden="true">·</span>
-          <time dateTime={entry.at}>{formatTime(entry.at, now)}</time>
+          {entry.projectTitle !== null ? (
+            <span className={styles.itemSegment}>
+              <span>{entry.projectTitle}</span>
+              <span aria-hidden="true">·</span>
+            </span>
+          ) : null}
+          <span className={styles.itemTail}>
+            {entry.label !== null ? (
+              <>
+                <span>{entry.label}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            ) : null}
+            <time dateTime={entry.at}>{formatTime(entry.at, now)}</time>
+          </span>
         </span>
       </Link>
     </li>
