@@ -137,7 +137,7 @@ Viết tắt: `W/` = apps/app/web/src, `T/` = W/tools, `WL/` = T/worklog-assista
 - Khoá: 096:153 và 096:595 khoá nhãn; `expectLine` (096:402) đếm nhãn, nên câu mới không dùng testid `worklog-log-block`.
 
 **B2. Rời trang mất thay đổi chưa lưu** (T2-3)
-- Sửa: một hook trong `T/worklog-assistant/shared`, dùng `useBlocker` của router (`withResolver`, `enableBeforeUnload` theo cờ dirty). Dùng ở `WL/rules` (cờ `dirty`) và `WL/chat/WorklogChatPage.tsx` (cờ `board.dirty`). Chỉ chặn khi đổi pathname; **không** chặn khi đích là `/login` hoặc `/setup` (phiên hết hạn, đăng xuất).
+- Sửa: một hook trong `T/worklog-assistant/shared`, dùng `useBlocker` của router (`withResolver`, `enableBeforeUnload` theo cờ dirty). Dùng ở `WL/rules` (cờ `dirty`) và `WL/chat/WorklogChatPage.tsx` (cờ `board.dirty`). Chặn khi đổi pathname; từ spec 191 B3, Back/Forward chỉ đổi phần `?…` cũng chặn. **Không** chặn khi đích là `/login` hoặc `/setup` (phiên hết hạn, đăng xuất).
 - Hộp (`Dialog`): tiêu đề "Rời trang khi chưa lưu?"; thân "Thay đổi trên trang này chưa được lưu và sẽ mất. Không lấy lại được."; nút "Ở lại" (primary, nhận focus, Esc cũng là nút này) và "Rời trang, bỏ thay đổi" (secondary). Testid `worklog-leave-dialog`, `-stay`, `-confirm`.
 - Nghiệm thu: sửa một ô rồi bấm "Worklog theo ngày": hộp hiện; Ở lại thì chữ còn; lưu xong rời trang không bị hỏi; tải lại khi dirty thì trình duyệt hỏi.
 - Khoá: chạy lại 093–100, 144 (có `page.goto`, `reload` khi dirty). Hộp 094:162 giữ nguyên, không hiện hai hộp cùng lúc.
@@ -238,3 +238,7 @@ Viết tắt: `W/` = apps/app/web/src, `T/` = W/tools, `WL/` = T/worklog-assista
 | Gộp spec | 2026-12-25 | Phần A 18 mục, Phần B 15 mục; mục đụng khoá chuyển sang "Chờ user quyết" |
 | Phần A | 2026-12-25 | A1–A18 đã làm (A7 từ trước). Thu nhỏ: **A8** bỏ ý đổi thứ tự khối ở Tình trạng (chỉ đổi được bằng `order`, lệch thứ tự Tab); **A15** bỏ padding topbar `--space-8` (tiêu đề dời 8px làm đỏ 162 AC-3 "vuốt để cuộn", test chạm cạnh tiêu đề), topbar panel issue vẫn `--space-6`. Lệch: **A1** ô đầu sidebar co `flex: 1 1 0; min-width: 96px`, khung chuông hẹp đổi sang `fixed` neo mép phải; **A4** khi panel nằm cạnh thì ẩn dòng tiêu đề Nhật phụ của hàng đã dịch (không thì chỉ thấy 2 dòng ở 1280×800); **A13** tóm tắt của `<details>` là "Công tắc Hạn chế làm gì?" (spec không cho chữ) |
 | E2e Phần A | 2026-12-25 | 101 file spec trừ 007, 013a, 032, 058 (cổng cứng): xanh sau khi bỏ padding topbar (162 chạy lại 47/47). `pnpm test` 649 file xanh, `typecheck` sạch |
+| Phần B | 2026-12-25 | B1–B15 đã làm ở nhánh tạm rồi gộp; typecheck sạch, unit 9183 pass, 2 skipped |
+| Sau gộp | 2026-12-25 | Toàn bộ e2e: 1571 xanh, 9 đỏ đều ở 007, 013a, 032, 058 (chạy khác cổng 4317 mà spec ghi cứng); chạy lại nhóm đó đúng cổng: 27/27 xanh. Lượt e2e này chạy trước bản sửa R1, R2 |
+| Review | 2026-12-25 | R1 (hai banner), R2 (viền focus nav) đã sửa; R3, R4, R5, R7, R8 chuyển sang spec 191 |
+| Nghiệm thu | 2026-12-25 | Designer: 24/33 mục đạt; B5, B7, B9, A6, A8, A10, A11, A12 làm tiếp ở 191; A15 chấp nhận lệch 8px |

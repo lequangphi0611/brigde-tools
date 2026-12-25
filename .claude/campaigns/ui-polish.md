@@ -11,14 +11,14 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | Vòng 1 (story 190): rà mọi màn, sửa lỗi nặng | vòng UI | đang làm: 2 implementer sửa theo `docs/features/190-ui-polish-round-1/spec.md` (Phần A ở nhánh chính, Phần B ở nhánh tạm `wip-ui-b`); rồi verify, tester thử lại B1 B2 A12, reviewer | |
-| 2 | Vòng 2 (story 191): thử lại, sửa lỗi vừa | vòng UI | chờ | |
+| 1 | Vòng 1 (story 190): rà mọi màn, sửa lỗi nặng | vòng UI | ✅ | 17c0fbf |
+| 2 | Vòng 2 (story 191): thử lại, sửa lỗi vừa | vòng UI | đang làm: Phần 0 trước (một người), rồi A ở nhánh chính, B ở nhánh tạm; sau đó verify, tester, reviewer | |
 | 3 | Vòng 3 (story 192): thử lại, tinh chỉnh | vòng UI | chờ | |
 
 ## Hẹn kế
 2026-12-25 15:24 UTC (22:24 giờ VN), sau khi cửa sổ 5 giờ hồi lúc 15:20 UTC · `/campaign resume ui-polish`
 
 ## Chờ user quyết
-- 10 mục ở "Chờ user quyết" của spec 190, kèm khuyến nghị.
+- 15 mục ở "Chờ user quyết" của spec 191 (đã gộp spec 190), kèm khuyến nghị.
 
 ## Cần user xác nhận cuối chiến dịch
