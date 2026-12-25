@@ -43,3 +43,7 @@
 - Sau review (ea20de9): unit 9285 xanh; e2e 1608 xanh, 11 đỏ = 9 cổng cứng (riêng 27/27) + 006b AC-A2, AC-A3 đã sửa. Ảnh r4 đã chụp, không trang nào tràn ngang.
 - Còn: tester thử lại (2 người), designer nghiệm thu r4, sửa nốt, kết thúc (Bước 4).
 - Vụn thấy ở r4 390px, đưa vào lượt sửa cuối: "Thiếu giờ" và "Ticket log" gãy dòng ở bảng chat; tên ngày gãy hai dòng cạnh ô ngày ở trang Worklog theo ngày; dấu "·" mồ côi cuối dòng ở đầu panel issue và Tình trạng; "3h 30m" sát mép ô ở Lịch.
+- Lượt cuối 25/12 20:45 UTC: 2 tester + designer đã báo. Sửa ở `wip-ui-b3` (danh sách designer P1–P5, N1–N6 + lý do bị chặn giữ trên bảng nháp, "Sửa và log" ở điện thoại, Bộ rule, key AI) và `wip-ui-e2e` (Back từ trang đầy đủ về đúng panel, ghim không xếp lại khi đang đọc, link mời, menu Quản trị). Gộp, chạy toàn bộ, rồi Bước 4.
+- 027 AC-24 đổi: Back từ trang đầy đủ (mở từ panel) về danh sách với panel đang mở, trước đây panel đóng.
+- Hẹn dự phòng: 2026-12-26T01:25Z `trig_01UVGicxzLBuJJtbVrUGbJTk`.
+- Chờ user quyết thêm: (a) giờ bắt đầu app tự đặt có thể chồng worklog đã có, và không hiện trước khi log (đổi server); (b) server trả hết lỗi của một dòng một lần, và cho bảng nháp biết ticket nào cần tham chiếu; (c) "Worklog theo ngày" và "Worklog của tôi" chọn một tên; (d) thứ tự nút trong hộp thoại; (e) sticky 264px; (f) rút chữ trang cài đặt; (g) "Kết nối Jira/Slack" dễ lẫn "Cài đặt Jira/Slack"; (h) gợi ý Todo ghi "Đánh dấu hôm nay" bị đọc thành nút.
