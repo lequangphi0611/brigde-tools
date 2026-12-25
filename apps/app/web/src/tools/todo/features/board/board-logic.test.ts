@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StickyDto, TaskDto } from "./api.ts";
-import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky, targetLabel, canFinish, cutName, menuKeys, menuStickyId } from "./board-logic.ts";
+import { checkStickyName, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, leastUsedColor, skipRename, orphanTasks, stickyView, withNewTask, withoutTask, withSticky, withTask, neighbourOf, arrangeTargets, topTarget, isPlaced, withPlacedTask, retryableKeys, isStickyPlaced, withPlacedSticky, withTitle, withStickyEdit, withoutSticky, targetLabel, canFinish, cutName, menuKeys, menuStickyId } from "./board-logic.ts";
 import type { PendingTask } from "./quick-add-queue.ts";
 
 const task = (id: number, doneAt: string | null = null, position = id, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position });
@@ -345,5 +345,18 @@ describe("hàng nút đang mở thuộc sticky nào (158)", () => {
     expect(menuStickyId(menuKeys.task(7, "a:b"))).toBe(7);
     expect(menuStickyId(menuKeys.today("2026-12-07", 7))).toBeNull();
     expect(menuStickyId(null)).toBeNull();
+  });
+});
+
+describe("topTarget", () => {
+  it("đặt trước việc đầu tiên", () => {
+    expect(topTarget([4, 7, 9], 9)).toEqual({ beforeId: 4 });
+    expect(topTarget([4, 7, 9], 7)).toEqual({ beforeId: 4 });
+  });
+
+  it("đang đứng đầu hay không có trong danh sách thì không đi được", () => {
+    expect(topTarget([4, 7, 9], 4)).toBeNull();
+    expect(topTarget([4, 7, 9], 5)).toBeNull();
+    expect(topTarget([], 5)).toBeNull();
   });
 });
