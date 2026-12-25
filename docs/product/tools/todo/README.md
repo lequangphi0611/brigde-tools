@@ -59,6 +59,7 @@ Không có lệnh riêng.
 - Đổi thứ tự sticky làm React dời thẻ trong DOM, vùng cuộn của thẻ bị dời (có khi là thẻ bên cạnh) về 0: `use-sticky-scroll.ts` nhớ `scrollTop` và trả lại khi thứ tự đổi.
 - Rollback qua một bản có migration mới khôi phục DB lúc deploy: sticky và việc ghi sau đó mất (`docs/operations/README.md`, mục Rollback và "Khôi phục từ bản sao"). App sao lưu `app.db` mỗi ngày khi đang chạy (156); bản sao đó không che ca rollback và nằm cùng ổ với DB.
 - Enter lúc bộ gõ đang ghép chữ không được gửi; Unikey/EVKey thật chỉ kiểm được bằng tay trên Windows.
+- Tick và cờ/hạn đi hai đường gửi: bỏ tick mà server chưa trả lời thì đặt cờ hay hạn có thể nhận 409 `task_done` dù ô đang không tick. Dữ liệu không sai, làm lại là được (150a).
 
 - "Hôm nay" là ngày VN theo `Clock` ở server; web không tính ngày từ đồng hồ trình duyệt và không hẹn giờ nửa đêm (lượt đọc lại sẵn có đủ). Lệnh mang `day` đang hiện: qua nửa đêm mà trang chưa đọc lại thì bị từ chối (`day_changed`), và lệnh của ngày cũ không được áp lên dải của ngày mới (`today-logic.ts`).
 - `ref_id` của `todo_today_item` là `TEXT` (149 dùng id chuỗi của issue): luôn ghi và tìm bằng `String(id)`, đưa thẳng số JS vào thì `node:sqlite` lưu `'12.0'`.
