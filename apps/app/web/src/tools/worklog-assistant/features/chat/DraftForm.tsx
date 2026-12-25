@@ -1,10 +1,12 @@
-import { useId, type RefObject } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { patternsForTicket, useActiveRuleRows } from "../rules/index.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import {
+  descriptionWithRef,
+  hasFieldError,
   issueCount,
   issueText,
   MAX_ENTRIES_PER_DAY,
@@ -33,6 +35,7 @@ interface DraftFormProps {
   readonly onRemove: (key: string) => void;
   readonly onSave: () => void;
   readonly onDiscard: () => void;
+  readonly onUndoDiscard: () => void;
   readonly onReload: () => void;
   /** 096 UI-1: nút "Log ngày này lên Jira" ở hàng tiêu đề khối Nháp. */
   readonly log: BoardLogView;
@@ -42,11 +45,17 @@ interface DraftFormProps {
 }
 
 /**
- * Khối Nháp của bảng ngày (095 UI-1): mỗi dòng một nhóm "Dòng N" (badge "Từ AI", nút xoá; ô Ticket log, Tham chiếu, Giờ; dấu "Ngoài bộ rule",
- * "Thiếu giờ"; Description), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
+ * Khối Nháp của bảng ngày (095 UI-1; 192): mỗi dòng một nhóm lưới "số | Ticket log, Tham chiếu, Giờ, nút xoá", Description ngay dưới (nhãn "AI"
+ * ở cột số; dấu "Ngoài bộ rule", "Thiếu giờ"), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
  * `status`, vùng `alert`, xung đột 409 + "Tải bản mới nhất", "Huỷ thay đổi", "Lưu nháp").
  */
-export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
+export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onUndoDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const toFirstError = () => {
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  };
   const headingId = useId();
   const logHintId = useId();
   const d = copy.board.draft;
@@ -59,6 +68,7 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
   const variantOf = (button: typeof primary) => (button === primary ? "primary" : "secondary");
   return (
     <form
+      ref={formRef}
       className={styles.block}
       aria-labelledby={headingId}
       data-testid="worklog-board-draft"
@@ -135,6 +145,14 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
             </span>
           ) : null}
           <div role="status" className={styles.live}>
+            {state.discarded !== null ? (
+              <p className={`${styles.note} ${styles.muted} t-meta`}>
+                <span>{copy.board.discarded}</span>
+                <Button variant="ghost" data-testid="worklog-board-undo-discard" onClick={onUndoDiscard}>
+                  {copy.board.undoDiscard}
+                </Button>
+              </p>
+            ) : null}
             {state.saved !== null && !dirty ? (
               <p className={`${styles.note} ${state.saved.changed ? styles.ok : styles.muted} t-meta`} data-testid="worklog-board-saved" data-changed={String(state.saved.changed)}>
                 <IconCheck />
@@ -148,6 +166,11 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
                 <IconWarn />
                 <span>{copy.board.issues(count)}</span>
               </p>
+            ) : null}
+            {showIssues(state) && hasFieldError(state) ? (
+              <Button variant="ghost" data-testid="worklog-board-first-error" onClick={toFirstError}>
+                {copy.board.firstError}
+              </Button>
             ) : null}
             {formIssues.map((issue) => (
               <p key={issue.path + issue.code} className={`${styles.note} ${styles.failed} t-meta`} data-testid="worklog-board-form-error" data-code={issue.code}>
@@ -253,17 +276,10 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
       data-from-ai={String(row.fromAi)}
       {...(row.ticketSource !== null ? { "data-ticket-source": row.ticketSource } : {})}
     >
-      <div className={styles.entryHead}>
-        <span className={`${styles.entryTitle} t-body-strong`} id={titleId}>
-          {d.row(index)}
-        </span>
-        {row.fromAi ? <StatusBadge tone="accent">{d.fromAi}</StatusBadge> : null}
-        <span className={styles.remove}>
-          <IconButton label={d.deleteLabel(index)} data-testid="worklog-board-entry-delete" onClick={() => onRemove(row.key)}>
-            <IconX />
-          </IconButton>
-        </span>
-      </div>
+      {/* 192: tên nhóm a11y vẫn đủ "Dòng N, Từ AI"; mắt đọc số dòng và nhãn "AI". */}
+      <span className="sr-only" id={titleId}>
+        {row.fromAi ? `${d.row(index)}, ${d.fromAi}` : d.row(index)}
+      </span>
       {index === 1 ? (
         <div className={`${styles.entryGrid} ${styles.columns} t-meta`} aria-hidden="true">
           <span>{d.columns.ticket}</span>
@@ -271,6 +287,9 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
           <span>{d.columns.duration}</span>
         </div>
       ) : null}
+      <span className={`${styles.entryNo} t-meta`} aria-hidden="true">
+        {index}
+      </span>
       <div className={styles.entryGrid}>
         <div className={styles.cell}>
           <input
@@ -326,10 +345,20 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             </span>
           ) : null}
         </div>
+        <span className={styles.remove}>
+          <IconButton label={d.deleteLabel(index)} data-testid="worklog-board-entry-delete" onClick={() => onRemove(row.key)}>
+            <IconX />
+          </IconButton>
+        </span>
         {errorLine("ticket", errorOf("ticket"))}
         {errorLine("ref", errorOf("ref"))}
         {errorLine("duration", errorOf("duration"))}
       </div>
+      {row.fromAi ? (
+        <span className={`${styles.fromAi} t-label`} aria-hidden="true" title={d.fromAi}>
+          {d.fromAiShort}
+        </span>
+      ) : null}
       <textarea
         className={styles.textarea}
         rows={1}
@@ -345,6 +374,11 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         <p id={refNoteId} className={`${styles.refNote} t-meta`} data-testid="worklog-board-entry-ref-note">
           <IconWarn />
           <span>{copy.board.refNotInDescription}</span>
+          <span className={styles.copyRef}>
+            <Button variant="ghost" data-testid="worklog-board-entry-copy-ref" onClick={() => onEdit(row.key, "description", descriptionWithRef(row.ref, row.description))}>
+              {copy.board.copyRef}
+            </Button>
+          </span>
         </p>
       ) : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}

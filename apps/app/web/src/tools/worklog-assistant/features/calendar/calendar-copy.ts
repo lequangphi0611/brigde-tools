@@ -23,7 +23,7 @@ export const copy = {
   columnsFull: ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"] as readonly string[],
   weekTotal: "Tổng tuần",
   status: { short: "Thiếu", ok: "Đủ", day_off: "Nghỉ", today: "Hôm nay", weekend: "Cuối tuần" },
-  dayOff: "Nghỉ",
+  dayOff: "Đánh dấu nghỉ",
   undoDayOff: "Bỏ nghỉ",
   saveError: {
     mark: (day: string) => `Không lưu được ngày nghỉ ${day}. Bấm lại; nếu vẫn lỗi, kiểm tra app còn chạy.`,

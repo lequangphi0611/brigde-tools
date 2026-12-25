@@ -24,7 +24,7 @@ interface DraftBoardProps {
 }
 
 /**
- * Cột Bảng ngày (095 UI-1): thanh ngày (h2 nhãn ngày + "Hôm nay"; Ngày trước / Ngày sau / Hôm nay, không ô chọn ngày), dòng Tổng live
+ * Cột Bảng ngày (095 UI-1): thanh ngày (mũi tên ngày trước/sau, h2 nhãn ngày, "Hôm nay" khi ở ngày khác; không ô chọn ngày), dòng Tổng live
  * (đã log + nháp, do code tính) + dòng chi tiết, khối Đã log trên Jira (chỉ đọc, câu lỗi của 090), rồi khối Nháp.
  */
 export function DraftBoard({ date, nav, onGo, total, logged, loggedFetching, onLoggedRetry, children }: DraftBoardProps) {
@@ -40,18 +40,20 @@ export function DraftBoard({ date, nav, onGo, total, logged, loggedFetching, onL
           ) : null}
         </h2>
         <div className={styles.controls} role="group" aria-label={copy.board.barGroup}>
-          <Button variant="secondary" data-testid="worklog-board-prev" disabled={!nav.prev.enabled} onClick={() => nav.prev.enabled && onGo(nav.prev.date)}>
-            <IconChevronLeft />
-            {copy.board.prev}
+          <Button variant="ghost" aria-label={copy.board.prev} data-testid="worklog-board-prev" disabled={!nav.prev.enabled} onClick={() => nav.prev.enabled && onGo(nav.prev.date)}>
+            <IconChevronLeft size={16} />
           </Button>
-          <Button variant="secondary" data-testid="worklog-board-next" disabled={!nav.next.enabled} onClick={() => nav.next.enabled && onGo(nav.next.date)}>
-            {copy.board.next}
-            <IconChevronRight />
-          </Button>
-          <Button variant="secondary" data-testid="worklog-board-today" disabled={!nav.today.enabled} onClick={() => nav.today.enabled && onGo(nav.today.date)}>
-            {copy.board.today}
+          <Button variant="ghost" aria-label={copy.board.next} data-testid="worklog-board-next" disabled={!nav.next.enabled} onClick={() => nav.next.enabled && onGo(nav.next.date)}>
+            <IconChevronRight size={16} />
           </Button>
         </div>
+        {nav.isToday ? null : (
+          <span className={styles.todayBtn}>
+            <Button variant="secondary" data-testid="worklog-board-today" disabled={!nav.today.enabled} onClick={() => nav.today.enabled && onGo(nav.today.date)}>
+              {copy.board.today}
+            </Button>
+          </span>
+        )}
         {nav.lockedByDirty ? (
           <p className={`${styles.hint} t-meta`} data-testid="worklog-board-nav-hint">
             {copy.board.navHint}

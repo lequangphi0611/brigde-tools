@@ -1,20 +1,20 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconChat } from "../../../../shared/ui/Icons.tsx";
 import { copy } from "./day-copy.ts";
 import type { DraftBlockView } from "./day-drafts-logic.ts";
 import styles from "./WorklogDayPage.module.css";
 
 interface DayDraftsProps {
   readonly view: Exclude<DraftBlockView, { readonly kind: "hidden" }>;
-  /** Ngày của khối (link "Mở trang soạn"). */
+  /** Ngày của khối (link "Sửa và log"). */
   readonly date: string;
   readonly onRetry: () => void;
 }
 
 /**
- * Khối "Nháp chưa log" (130 mục UI): chỉ xem (D-4: không ô nhập, không nút trong bảng), tổng nháp riêng khỏi "Tổng: …" của Jira, link sang
+ * Khối "Nháp chưa log" (130 mục UI; 192: khối duy nhất có nền): chỉ xem (D-4: không ô nhập, không nút trong bảng), một dòng tổng nháp riêng khỏi giờ
+ * đã log trên Jira, nút "Sửa và log" sang
  * trang soạn của cùng ngày. Đọc lỗi → câu lỗi + "Thử lại" (nút duy nhất có thể có trong khối, chỉ ở trạng thái lỗi).
  */
 export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
@@ -22,7 +22,7 @@ export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
   const listProps =
     view.kind === "list" ? { "data-count": String(view.rows.length), "data-minutes": String(view.minutes) } : { "data-state": "error" };
   return (
-    <section className={styles.block} aria-labelledby={titleId} data-testid="worklog-day-drafts" data-date={date} {...listProps}>
+    <section className={`${styles.block} ${styles.draftsBlock}`} aria-labelledby={titleId} data-testid="worklog-day-drafts" data-date={date} {...listProps}>
       <div className={styles.draftsHead}>
         <h3 className={`${styles.draftsTitle} t-title-section`} id={titleId}>
           {copy.drafts.title}
@@ -33,7 +33,6 @@ export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
           className={`${styles.draftsLink} t-ui`}
           data-testid="worklog-day-drafts-link"
         >
-          <IconChat />
           {copy.drafts.openLink}
         </Link>
       </div>
@@ -48,17 +47,20 @@ export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
         </div>
       ) : (
         <>
-          <p className={styles.draftsTotal} data-testid="worklog-day-drafts-total" data-minutes={String(view.minutes)}>
-            {view.total}
+          <p className={`${styles.draftsLine} t-meta`}>
+            <strong data-testid="worklog-day-drafts-total" data-minutes={String(view.minutes)}>
+              {view.total}
+            </strong>{" "}
+            <span data-testid="worklog-day-drafts-note">{copy.drafts.note}</span>
+            {view.missing > 0 ? (
+              <>
+                {" "}
+                <span className={styles.warn} data-testid="worklog-day-drafts-missing" data-count={String(view.missing)}>
+                  {copy.drafts.missing(view.missing)}
+                </span>
+              </>
+            ) : null}
           </p>
-          <p className={`${styles.muted} t-meta`} data-testid="worklog-day-drafts-note">
-            {copy.drafts.note}
-          </p>
-          {view.missing > 0 ? (
-            <p className={`${styles.muted} t-meta`} data-testid="worklog-day-drafts-missing" data-count={String(view.missing)}>
-              {copy.drafts.missing(view.missing)}
-            </p>
-          ) : null}
           <div className={styles.tableScroll} role="region" aria-label={copy.draftsRegion} tabIndex={0}>
             <table className={`${styles.table} ${styles.draftsTable}`} aria-labelledby={titleId} data-testid="worklog-day-drafts-list">
               <colgroup>

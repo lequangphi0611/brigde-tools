@@ -67,9 +67,8 @@ export function useDraftBoard(date: string | null) {
     blurDuration: (key: string) => dispatch({ type: "blur", key }),
     add: () => dispatch({ type: "add" }),
     remove: (key: string) => dispatch({ type: "remove", key }),
-    discard: () => {
-      if (state.base !== null) dispatch({ type: "reset", day: state.base });
-    },
+    discard: () => dispatch({ type: "discard" }),
+    undoDiscard: () => dispatch({ type: "undo_discard" }),
     submit: () => {
       if (!current || date === null) return;
       const payload = payloadOf(state);
@@ -87,6 +86,7 @@ export function useDraftBoard(date: string | null) {
       }
     },
     retry: () => void query.refetch(),
+    fetching: query.isFetching,
     isError: query.isError,
   };
 }

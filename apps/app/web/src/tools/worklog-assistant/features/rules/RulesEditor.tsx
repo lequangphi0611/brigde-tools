@@ -2,12 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useReducer, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconChevronRight, IconPlus } from "../../../../shared/ui/Icons.tsx";
-import { PageLayout, TopbarActions } from "../../../../shared/ui/PageLayout.tsx";
+import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { copyFlavorOf } from "../../shared/jira-flavor.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
-import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
 import { reviewInstruction, type InstructionReviewOutcome, type RuleSetSummaryDto } from "./api.ts";
 import { EditExamplesBlock } from "./EditExamplesBlock.tsx";
 import { FieldErrors } from "./FieldErrors.tsx";
@@ -340,7 +339,7 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
     <PageLayout
       topbar={
         <>
-          <WorklogTrail parent={copy.parent} to="/worklog-assistant" title={copy.title} />
+          <TopbarTitle>{copy.title}</TopbarTitle>
           {/* 100: lối vào trang "Bộ rule được share" (không mục nav mới, 088); chỉ ở trạng thái ready, không đọc API. */}
           <TopbarActions>
             <Link to="/worklog-assistant/shared-rules" search={{}} className={`${styles.sharedLink} t-ui`} data-testid="worklog-rules-shared-link">

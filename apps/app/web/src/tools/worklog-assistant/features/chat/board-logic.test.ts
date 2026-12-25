@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftDayDto } from "./api.ts";
-import { boardNav, boardReducer, boardTotalView, initialBoard, isDirty, issueCount, issueText, payloadOf, sameDay, showDurationError, showIssues, showOutside, type BoardState, refMissingFromDescription } from "./board-logic.ts";
+import { boardNav, boardReducer, boardTotalView, initialBoard, isDirty, issueCount, issueText, payloadOf, sameDay, showDurationError, showIssues, showOutside, type BoardState, refMissingFromDescription, hasFieldError, chatFocusDate, descriptionWithRef } from "./board-logic.ts";
 
 const TODAY = "2026-12-11";
 const DAY: DraftDayDto = {
@@ -179,5 +179,60 @@ describe("refMissingFromDescription (190 B1, 191 B4)", () => {
     expect(refMissingFromDescription("abc-1", "Sửa bố cục", " ABC-1 ")).toBe(false);
     expect(refMissingFromDescription("ACME/Web#101", "Sửa acme/web#101", "")).toBe(false);
     expect(refMissingFromDescription("ABC-2", "Sửa bố cục", "ABC-1")).toBe(true);
+  });
+});
+
+describe("192 Huỷ thay đổi và Hoàn tác", () => {
+  const edited = (): BoardState => boardReducer(loaded(), { type: "edit", key: "e1", field: "description", value: "đang gõ" });
+  const discarded = (): BoardState => boardReducer(edited(), { type: "discard" });
+
+  it("huỷ trả form về bản đã lưu, hoàn tác lấy lại đúng form trước đó", () => {
+    const s = discarded();
+    expect([isDirty(s), s.discarded !== null]).toEqual([false, true]);
+    const back = boardReducer(s, { type: "undo_discard" });
+    expect(back.rows[0]!.description).toBe("đang gõ");
+    expect([isDirty(back), back.discarded]).toEqual([true, null]);
+  });
+
+  it("form sạch bấm huỷ (chỉ xoá lỗi) thì không có gì để hoàn tác", () => {
+    expect(boardReducer(loaded(), { type: "discard" }).discarded).toBeNull();
+  });
+
+  it("sửa tiếp, thêm, xoá, lưu hay sang ngày khác thì hết hoàn tác", () => {
+    const actions = [
+      { type: "edit", key: "e1", field: "ticket", value: "SM-3" },
+      { type: "add" },
+      { type: "remove", key: "e1" },
+      { type: "saved", changed: false, day: DAY },
+      { type: "reset", day: { ...DAY, date: "2026-12-10" } },
+    ] as const;
+    for (const action of actions) expect(boardReducer(discarded(), action).discarded, action.type).toBeNull();
+  });
+
+  it("server trả bản mới cùng ngày thì còn hoàn tác, và giữ phiên bản gốc cũ để lưu không đè bản mới", () => {
+    const s = boardReducer(discarded(), { type: "reset", day: { ...DAY, version: 2 } });
+    expect(boardReducer(s, { type: "undo_discard" }).base!.version).toBe(1);
+  });
+});
+
+describe("192 bảng khi có lỗi, khi AI trả lời, và chép tham chiếu", () => {
+  it("chỉ có chỗ để tới khi lỗi gắn vào ô", () => {
+    expect(hasFieldError(loaded())).toBe(false);
+    const bad = boardReducer(boardReducer(loaded(), { type: "edit", key: "e1", field: "duration", value: "abc" }), { type: "attempt" });
+    expect(hasFieldError(bad)).toBe(true);
+    expect(hasFieldError(boardReducer(loaded(), { type: "invalid", issues: [{ path: "entries", code: "too_many_entries" }] }))).toBe(false);
+    expect(hasFieldError(boardReducer(loaded(), { type: "invalid", issues: [{ path: "entries.0.logTicket", code: "invalid_ticket" }] }))).toBe(true);
+  });
+
+  it("lượt chat chuyển ngày chỉ khi bảng không còn thay đổi chưa lưu", () => {
+    expect(chatFocusDate("2026-12-10", TODAY, false)).toBe("2026-12-10");
+    expect(chatFocusDate("2026-12-10", TODAY, true)).toBeNull();
+    expect(chatFocusDate(TODAY, TODAY, false)).toBeNull();
+    expect(chatFocusDate(null, TODAY, false)).toBeNull();
+  });
+
+  it("tham chiếu đứng đầu Description, description trống thì chỉ còn tham chiếu", () => {
+    expect(descriptionWithRef(" sao-mai/web#12 ", "Sửa form")).toBe("sao-mai/web#12 Sửa form");
+    expect(descriptionWithRef("#12", "")).toBe("#12");
   });
 });

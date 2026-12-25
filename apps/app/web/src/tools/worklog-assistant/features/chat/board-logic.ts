@@ -51,6 +51,8 @@ export interface BoardState {
   readonly saved: { readonly changed: boolean } | null;
   /** Lỗi lưu không gắn ô: app không phản hồi, hoặc 096 một lô log đang chạy (`batch_in_progress`). */
   readonly saveError: SaveErrorCode | null;
+  /** Form ngay trước "Huỷ thay đổi" (192), để "Hoàn tác". Mất khi sửa tiếp, lưu hay sang ngày khác; rời trang thì mất cùng form. */
+  readonly discarded: BoardState | null;
 }
 
 export type SaveErrorCode = "app_error" | "batch_in_progress";
@@ -61,13 +63,15 @@ export type BoardAction =
   | { readonly type: "blur"; readonly key: string }
   | { readonly type: "add" }
   | { readonly type: "remove"; readonly key: string }
+  | { readonly type: "discard" }
+  | { readonly type: "undo_discard" }
   | { readonly type: "attempt" }
   | { readonly type: "saved"; readonly changed: boolean; readonly day: DraftDayDto }
   | { readonly type: "invalid"; readonly issues: readonly DraftIssue[] }
   | { readonly type: "conflict"; readonly version: number | null }
   | { readonly type: "save_error"; readonly code: SaveErrorCode };
 
-export const initialBoard: BoardState = { date: null, base: null, rows: [], nextKey: 1, attempted: false, issues: [], conflict: null, saved: null, saveError: null };
+export const initialBoard: BoardState = { date: null, base: null, rows: [], nextKey: 1, attempted: false, issues: [], conflict: null, saved: null, saveError: null, discarded: null };
 
 /** Phút → chữ của ô Giờ (cùng dạng hiển thị "1h 30m"); `null` → ô trống. */
 export function durationText(minutes: number | null): string {
@@ -103,8 +107,16 @@ function issuesOf(rows: readonly BoardRow[], issues: readonly DraftIssue[]): Boa
 
 export function boardReducer(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
-    case "reset":
-      return { ...initialBoard, date: action.day.date, base: action.day, rows: rowsOf(action.day), nextKey: state.nextKey };
+    case "reset": {
+      // Bản server mới của cùng ngày không phải người dùng sửa tiếp: vẫn hoàn tác được (lưu khi đó gặp 409, không đè bản mới).
+      const discarded = state.date === action.day.date ? state.discarded : null;
+      return { ...initialBoard, date: action.day.date, base: action.day, rows: rowsOf(action.day), nextKey: state.nextKey, discarded };
+    }
+    case "discard":
+      if (state.base === null) return state;
+      return { ...initialBoard, date: state.date, base: state.base, rows: rowsOf(state.base), nextKey: state.nextKey, discarded: isDirty(state) ? { ...state, discarded: null } : null };
+    case "undo_discard":
+      return state.discarded ?? state;
     case "saved":
       return { ...initialBoard, date: action.day.date, base: action.day, rows: rowsOf(action.day), nextKey: state.nextKey, saved: { changed: action.changed } };
     case "edit":
@@ -114,16 +126,17 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         issues: state.issues.filter((i) => !(i.rowKey === action.key && i.field === action.field)),
         saved: null,
         saveError: null,
+        discarded: null,
       };
     case "blur":
       return { ...state, rows: state.rows.map((r) => (r.key === action.key ? { ...r, durationTouched: true } : r)) };
     case "add": {
       if (state.rows.length >= MAX_ENTRIES_PER_DAY) return state;
       const row: BoardRow = { key: `n${state.nextKey}`, id: null, ticket: "", ref: "", duration: "", description: "", savedTicket: null, ticketSource: null, fromAi: false, durationTouched: false };
-      return { ...state, rows: [...state.rows, row], nextKey: state.nextKey + 1, saved: null, saveError: null };
+      return { ...state, rows: [...state.rows, row], nextKey: state.nextKey + 1, saved: null, saveError: null, discarded: null };
     }
     case "remove":
-      return { ...state, rows: state.rows.filter((r) => r.key !== action.key), issues: state.issues.filter((i) => i.rowKey !== action.key), saved: null, saveError: null };
+      return { ...state, rows: state.rows.filter((r) => r.key !== action.key), issues: state.issues.filter((i) => i.rowKey !== action.key), saved: null, saveError: null, discarded: null };
     case "attempt":
       return { ...state, attempted: true, saved: null, saveError: null };
     case "invalid":
@@ -161,6 +174,23 @@ export function issueCount(state: BoardState): number {
 /** Hiện tóm tắt lỗi: sau khi bấm Lưu còn lỗi client, hoặc còn lỗi server. */
 export function showIssues(state: BoardState): boolean {
   return (state.attempted && state.rows.some(durationInvalid)) || state.issues.length > 0;
+}
+
+/** Có ô nhập nào đang mang lỗi (192: "Tới lỗi đầu tiên" chỉ hiện khi có chỗ để tới). */
+export function hasFieldError(state: BoardState): boolean {
+  return state.rows.some((r) => showDurationError(state, r)) || state.issues.some((i) => i.rowKey !== null && i.field !== "row");
+}
+
+/**
+ * Ngày bảng chuyển tới sau một lượt chat (`null` = ở lại). Bảng còn thay đổi chưa lưu thì không chuyển: dựng lại form là mất nháp.
+ */
+export function chatFocusDate(focusDate: string | null, boardDate: string, boardDirty: boolean): string | null {
+  return focusDate !== null && focusDate !== boardDate && !boardDirty ? focusDate : null;
+}
+
+/** Description sau khi người dùng bấm "Chép vào Description" (192 AC-13): tham chiếu đứng đầu. */
+export function descriptionWithRef(ref: string, description: string): string {
+  return `${ref.trim()} ${description}`.trim();
 }
 
 /** Thân `PUT /drafts/:date` từ form; `null` khi còn ô Giờ sai (không gửi request). Ticket/tham chiếu trống → `null`; server chuẩn hoá. */
