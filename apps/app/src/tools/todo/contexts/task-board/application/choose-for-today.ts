@@ -1,7 +1,8 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { parseVnDate, vnDateOf } from "../../../../../shared/vn-date.ts";
-import { sameRef, todayLimitReached, type TodayItemRef } from "../domain/today-item.ts";
+import { sameRef, type ItemRef } from "../domain/item-ref.ts";
+import { todayLimitReached } from "../domain/today-item.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 import type { TodayRepository } from "./today-repository.port.ts";
 
@@ -14,7 +15,7 @@ export type ChooseForTodayResult = { readonly ok: true } | { readonly ok: false;
 export class ChooseForToday {
   constructor(private readonly deps: { readonly repository: TaskBoardRepository; readonly todayRepository: TodayRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
 
-  choose(userId: number, command: { readonly day: string; readonly ref: TodayItemRef; readonly chosen: boolean }): ChooseForTodayResult {
+  choose(userId: number, command: { readonly day: string; readonly ref: ItemRef; readonly chosen: boolean }): ChooseForTodayResult {
     const day = parseVnDate(command.day);
     if (day === null) return { ok: false, error: "invalid_input" };
     const now = this.deps.clock.now();

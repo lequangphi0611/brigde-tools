@@ -1,9 +1,10 @@
+import type { ItemRef } from "../domain/item-ref.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadMigrations, runMigrations } from "../../../../../shared/infrastructure/sqlite/migrations.ts";
 import { openDatabase, type Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import type { TodayItemRef } from "../domain/today-item.ts";
 import { SqliteTaskBoardRepository } from "../infrastructure/sqlite-task-board-repository.ts";
+import { SqliteSignalRepository } from "../infrastructure/sqlite-signal-repository.ts";
 import { SqliteTodayRepository } from "../infrastructure/sqlite-today-repository.ts";
 import { AddSticky } from "./add-sticky.ts";
 import { AddTask } from "./add-task.ts";
@@ -43,6 +44,7 @@ beforeEach(() => {
   const deps = {
     repository: new SqliteTaskBoardRepository(db),
     todayRepository: new SqliteTodayRepository(db),
+    signalRepository: new SqliteSignalRepository(db),
     unitOfWork: new SqliteUnitOfWork(db),
     clock: { now: () => (clockReads++, now) },
   };
@@ -68,7 +70,7 @@ function taskId(sticky: number, userId = MAI): number {
   return out.task.id;
 }
 const tasks = (n: number, sticky = stickyId()) => Array.from({ length: n }, () => taskId(sticky));
-const ref = (id: number): TodayItemRef => ({ kind: "task", id });
+const ref = (id: number): ItemRef => ({ kind: "task", id });
 const choose = (id: number, chosen = true, day = DAY1, userId = MAI) => chooseForToday.choose(userId, { day, ref: ref(id), chosen });
 const place = (id: number, before: number | null, day = DAY1, userId = MAI) => placeToday.place(userId, { day, ref: ref(id), before: before === null ? null : ref(before) });
 const today = (userId = MAI) => getBoard.get(userId).today;

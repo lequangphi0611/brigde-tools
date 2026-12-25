@@ -1612,3 +1612,32 @@ describe("174 migration 0049 catchup-connection", () => {
     db.close();
   });
 });
+
+describe("150a migration 0051 todo-signal", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("AC-16: DB ở 0050 có sticky, việc, mục Hôm nay: bảng cũ không đổi, bảng tín hiệu rỗng, ref_id nhận chuỗi id của issue", () => {
+    expect(all.find((m) => m.number === 51)?.name).toBe("0051-todo-signal");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(50));
+    db.raw.exec("INSERT INTO todo_sticky (user_id, name, color, client_key, created_at, position) VALUES (1, 'Một', 2, 'a', 't0', 1)");
+    db.raw.exec("INSERT INTO todo_task (user_id, sticky_id, title, client_key, created_at, position) VALUES (1, 1, 'A', 'k1', 't1', 1)");
+    db.raw.exec("INSERT INTO todo_today_item (user_id, day, kind, ref_id, position, chosen_at) VALUES (1, '2026-12-01', 'task', '1', 1, 't2')");
+    const rows = (table: string) => db.raw.prepare(`SELECT * FROM ${table} ORDER BY 1, 2, 3, 4`).all() as Array<Record<string, unknown>>;
+    const before = { sticky: rows("todo_sticky"), task: rows("todo_task"), today: rows("todo_today_item") };
+
+    expect(runMigrations(db, upTo(51))).toEqual([51]);
+
+    expect({ sticky: rows("todo_sticky"), task: rows("todo_task"), today: rows("todo_today_item") }).toEqual(before);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM todo_signal").get()).toEqual({ n: 0 });
+    const columns = db.raw.prepare("PRAGMA table_info(todo_signal)").all() as Array<{ name: string; type: string; pk: number }>;
+    expect(columns.map((c) => [c.name, c.type, c.pk])).toEqual([["user_id", "INTEGER", 1], ["kind", "TEXT", 2], ["ref_id", "TEXT", 3], ["important_at", "TEXT", 0], ["due", "TEXT", 0]]);
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'todo_signal'").get() as { sql: string }).sql;
+    expect(sql).toContain("STRICT, WITHOUT ROWID");
+    expect(db.raw.prepare("PRAGMA foreign_key_list(todo_signal)").all()).toEqual([]);
+    db.raw.exec("INSERT INTO todo_signal (user_id, kind, ref_id) VALUES (1, 'issue', 'I_kwDOabc')");
+    expect(() => db.raw.exec("INSERT INTO todo_signal (user_id, kind, ref_id) VALUES (0, 'task', '1')")).toThrow();
+    db.close();
+  });
+});
