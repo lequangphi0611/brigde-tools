@@ -132,7 +132,7 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
           {back !== null ? (
             <Button data-testid="wizard-back" disabled={add.pending || selfGrant.pending} onClick={() => go(back)}>Quay lại</Button>
           ) : flow === "add" ? (
-            <Link to="/backlog" search={{}} data-testid="wizard-cancel">Huỷ</Link>
+            <Link to="/backlog" search={{}} className={`${styles.cancel} t-ui`} data-testid="wizard-cancel">Huỷ</Link>
           ) : null}
         </div>
         <div className={styles.side}>

@@ -5,3 +5,6 @@
 .segBtn[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--border); }
 .segBtn svg { display: none; color: var(--ai); }
 .segBtn[aria-pressed="true"] svg { display: inline-block; }
+@container issue-panel (max-width: 399px) {
+  .segBtn { padding: 0 var(--space-2); }
+}

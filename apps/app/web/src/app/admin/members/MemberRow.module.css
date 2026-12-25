@@ -21,3 +21,4 @@
   .actions { position: absolute; top: var(--space-2); right: var(--space-2); }
   .oneLine { white-space: normal; overflow: visible; }
 }
+.note { margin-top: var(--space-1); color: var(--status-ok); }

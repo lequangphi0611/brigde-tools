@@ -180,7 +180,7 @@ export function QueueRow({ row, now, panelCurrent, panelOpen, position, confirmi
           <p className="t-body-strong">{copy.title}</p>
           <p className="t-meta">{copy.body}</p>
           <div className={styles.confirmActions}>
-            <Button variant="primary" data-testid="queue-confirm-yes" disabled={confirmPending} aria-busy={confirmPending ? "true" : undefined} onClick={onConfirm}>
+            <Button variant={kind === "cancel" ? "danger" : "primary"} data-testid="queue-confirm-yes" disabled={confirmPending} aria-busy={confirmPending ? "true" : undefined} onClick={onConfirm}>
               {copy.yes}
             </Button>
             <Button variant="ghost" data-testid="queue-confirm-no" onClick={keep}>

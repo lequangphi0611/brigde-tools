@@ -69,18 +69,7 @@ export function StatusPage() {
           ) : null}
           {data.backup !== null ? <BackupProblem backup={data.backup} now={now} /> : null}
           <ProviderLine environment={data.environment} />
-          <div className={styles.grid}>
-            <GithubBlock environment={data.environment} now={now} />
-            {showAiApi(data.environment) ? <AiApiBlock environment={data.environment} now={now} /> : <ClaudeBlock environment={data.environment} now={now} />}
-          </div>
-          <div className={styles.grid}>
-            <PollBlock poll={data.poll} environment={data.environment} now={now} />
-            <QueueBlock queue={data.queue} lastEngineRun={data.lastEngineRun} now={now} />
-          </div>
-          <div className={styles.grid}>
-            {showAiApi(data.environment) ? <ClaudeBlock environment={data.environment} now={now} /> : null}
-            <PushBlock push={data.push} />
-          </div>
+          <Blocks data={data} now={now} />
           {data.logFile !== null ? (
             <p className="t-meta" data-testid="status-log-file">
               File log: <code>{data.logFile}</code>
@@ -90,6 +79,33 @@ export function StatusPage() {
         </div>
       ) : null}
     </PageLayout>
+  );
+}
+
+/** Ba hàng khối. Lần gọi model cuối lỗi hoặc có job lỗi thì hàng Poll / Hàng đợi đứng trước trong DOM (191 A10). */
+function Blocks({ data, now }: { readonly data: StatusDto; readonly now: Date }) {
+  const api = showAiApi(data.environment);
+  const engines = (
+    <div key="engines" className={styles.grid}>
+      <GithubBlock environment={data.environment} now={now} />
+      {api ? <AiApiBlock environment={data.environment} now={now} /> : <ClaudeBlock environment={data.environment} now={now} />}
+    </div>
+  );
+  const work = (
+    <div key="work" className={styles.grid}>
+      <PollBlock poll={data.poll} environment={data.environment} now={now} />
+      <QueueBlock queue={data.queue} lastEngineRun={data.lastEngineRun} now={now} />
+    </div>
+  );
+  const failing = data.queue.failed > 0 || (data.lastEngineRun !== null && data.lastEngineRun.outcome !== "ok");
+  return (
+    <>
+      {failing ? [work, engines] : [engines, work]}
+      <div className={styles.grid}>
+        {api ? <ClaudeBlock environment={data.environment} now={now} /> : null}
+        <PushBlock push={data.push} />
+      </div>
+    </>
   );
 }
 

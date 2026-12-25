@@ -90,7 +90,7 @@ export function InviteRow({ invite }: { readonly invite: InviteDto }) {
           <p className="t-body-strong">{copy.stopTitle}</p>
           <p className="t-meta">{copy.stopBody}</p>
           <div className={styles.confirmActions}>
-            <Button variant="primary" data-testid="invite-stop-confirm" disabled={stop.isPending} aria-busy={stop.isPending ? "true" : undefined} onClick={onConfirm}>
+            <Button variant="danger" data-testid="invite-stop-confirm" disabled={stop.isPending} aria-busy={stop.isPending ? "true" : undefined} onClick={onConfirm}>
               {copy.stopConfirm}
             </Button>
             <Button variant="ghost" data-testid="invite-stop-cancel" onClick={keep}>{copy.stopCancel}</Button>

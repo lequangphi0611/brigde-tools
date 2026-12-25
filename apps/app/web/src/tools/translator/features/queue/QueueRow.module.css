@@ -30,6 +30,8 @@
   .row { grid-template-columns: minmax(0, 1fr) auto; }
   .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .status { grid-row: auto; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  /* 191 A14: cùng cột với gợi ý. */
+  .row[data-numbered="true"] .status { grid-column: 2 / -1; }
 }
 
 /* Cột danh sách hẹp (cạnh panel issue, 112): như cửa sổ hẹp. Container: `.group` của QueuePage. */
@@ -37,4 +39,6 @@
   .row { grid-template-columns: minmax(0, 1fr) auto; }
   .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .status { grid-row: auto; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  /* 191 A14: cùng cột với gợi ý. */
+  .row[data-numbered="true"] .status { grid-column: 2 / -1; }
 }

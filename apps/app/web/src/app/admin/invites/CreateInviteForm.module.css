@@ -14,3 +14,5 @@
 input.urlSelected { border-color: var(--ai); background: var(--ai-soft); }
 .feedback { min-height: 20px; }
 .ok { color: var(--status-ok); }
+/* 191 A14: vùng báo rỗng không để lại khoảng hở (vẫn ở trong cây để trình đọc màn hình nghe). */
+.feedback:empty { min-height: 0; margin-top: calc(-1 * var(--space-2)); }

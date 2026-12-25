@@ -1,5 +1,7 @@
 .body { display: flex; flex-direction: column; gap: var(--space-4); }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+/* 191 A10: thẻ cùng hàng cao bằng nhau; thẻ lẻ cuối trải hết hàng. */
+.grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .body p { margin: 0; }
 .providerLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); color: var(--ink); }
 .providerLabel { color: var(--ink-muted); }

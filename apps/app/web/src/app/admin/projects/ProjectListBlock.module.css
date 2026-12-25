@@ -40,3 +40,4 @@
   .actions { padding-top: var(--space-2); }
   .actionStack { flex-direction: row; flex-wrap: wrap; }
 }
+.count { color: var(--ink); }

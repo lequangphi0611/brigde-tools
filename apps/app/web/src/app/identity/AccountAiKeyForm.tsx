@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../shared/ui/Button.tsx";
 import { fetchModelsBody, keyBody, keyFormDefaults, modelsOutcome, suggestionsOf, type ModelsMessageView } from "../ai-connection/ai-connection-logic.ts";
 import type { AiAuthHeader, AiConnectionCheck, AiKeyView } from "../ai-connection/ai-connection-types.ts";
@@ -73,6 +73,11 @@ export function AccountAiKeyForm({ aiKey, fetchBlocked, noteId, saved, onSavedCh
     });
   };
 
+  // Lưu xong khối dữ kiện đã lưu có thể đẩy nút xuống khỏi khung nhìn: cuộn cho thấy câu báo (191 A5).
+  const savedRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (saved) savedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [saved]);
   // 191 A6: lỗi của ô nào hiện ngay dưới ô đó; lỗi chung ở cạnh nút. Sửa ô thì xoá lỗi của ô.
   const errorField = invalidField(error);
   const errorLine =
@@ -185,7 +190,7 @@ export function AccountAiKeyForm({ aiKey, fetchBlocked, noteId, saved, onSavedCh
         <Button type="submit" variant="primary" disabled={save.isPending} aria-busy={save.isPending ? "true" : undefined} data-testid="account-ai-key-save">
           {save.isPending ? k.saving : k.save}
         </Button>
-        {saved ? <span className={`${styles.saved} t-meta`} role="status" data-testid="account-ai-key-saved">{k.saved}</span> : null}
+        {saved ? <span ref={savedRef} className={`${styles.saved} t-meta`} role="status" data-testid="account-ai-key-saved">{k.saved}</span> : null}
         {errorField === null ? errorLine : null}
       </div>
     </form>

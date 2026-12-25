@@ -30,8 +30,8 @@
   @container (min-width: 560px) {
     [data-view-mode="parallel"] .block { padding-bottom: var(--space-4); }
     [data-view-mode="parallel"] .meta { grid-column: 1; }
-    [data-view-mode="parallel"] .colVi { padding-top: var(--space-2); }
-    [data-view-mode="parallel"] .colJa { position: relative; align-self: stretch; padding-top: var(--space-2); }
+    [data-view-mode="parallel"] .colVi { grid-area: 2 / 1; padding-top: var(--space-2); }
+    [data-view-mode="parallel"] .colJa { grid-area: 2 / 2; position: relative; padding-top: var(--space-2); }
     [data-view-mode="parallel"] .jaTag { position: absolute; left: var(--space-4); bottom: calc(100% + var(--space-3)); }
     [data-view-mode="parallel"] .jaTag > * { margin: 0; }
   }

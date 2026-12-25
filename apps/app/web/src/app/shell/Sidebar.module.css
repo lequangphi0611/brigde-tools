@@ -48,4 +48,6 @@
 @media (min-width: 900px) {
   /* z-index 42: stacking context của sidebar nằm trên nội dung định vị của trang và trên panel issue (41), để khung chuông (fixed) không bị đè (084, 112) */
   .sidebar { position: sticky; top: 0; z-index: 42; height: 100vh; overflow-y: auto; }
+  /* 191 A14: còn mục bên dưới thì mép dưới có bóng nhạt; cuộn tới đáy thì lớp `local` che bóng. */
+  .sidebar { background: linear-gradient(transparent, var(--surface-1) 50%) bottom / 100% 24px no-repeat local, linear-gradient(transparent, var(--border)) bottom / 100% 12px no-repeat scroll, var(--surface-1); }
 }

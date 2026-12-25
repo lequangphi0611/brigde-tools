@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { invalidField } from "../../ai-connection/ai-connection-logic.ts";
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
@@ -83,6 +83,11 @@ export function AppKeyBlock({ appKey, deleteBlocked, saved, onSavedChange }: App
     deleteSlot.current?.querySelector<HTMLButtonElement>("button")?.focus();
   };
 
+  // Lưu xong khối dữ kiện đã lưu có thể đẩy nút xuống khỏi khung nhìn: cuộn cho thấy câu báo (191 A5).
+  const savedRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (saved) savedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [saved]);
   // 191 A6: lỗi của ô nào hiện ngay dưới ô đó; lỗi chung ở cạnh nút. Sửa ô thì xoá lỗi của ô.
   const errorField = invalidField(error);
   const errorLine =
@@ -230,7 +235,7 @@ export function AppKeyBlock({ appKey, deleteBlocked, saved, onSavedChange }: App
           <Button type="submit" variant="primary" disabled={save.isPending} aria-busy={save.isPending ? "true" : undefined} data-testid="ai-key-save">
             {save.isPending ? copy.key.saving : copy.key.save}
           </Button>
-          {saved ? <span className={`${styles.saved} t-meta`} role="status" data-testid="ai-key-saved">{copy.key.saved}</span> : null}
+          {saved ? <span ref={savedRef} className={`${styles.saved} t-meta`} role="status" data-testid="ai-key-saved">{copy.key.saved}</span> : null}
           {errorField === null ? errorLine : null}
         </div>
       </form>

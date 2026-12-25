@@ -97,7 +97,14 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
     const observer = new ResizeObserver(reveal);
     observer.observe(nav);
     Array.from(nav.children).forEach((child) => observer.observe(child));
-    return () => observer.disconnect();
+    // 191 A14: người dùng đã tự cuộn thì thôi kéo về mục đang mở, tới lần đổi route kế.
+    const inputs = ["wheel", "touchstart", "pointerdown"] as const;
+    const stop = (): void => observer.disconnect();
+    inputs.forEach((type) => nav.addEventListener(type, stop, { passive: true }));
+    return () => {
+      observer.disconnect();
+      inputs.forEach((type) => nav.removeEventListener(type, stop));
+    };
   }, [pathname, tools.length]);
   return (
     <header className={styles.sidebar} data-testid="app-sidebar">

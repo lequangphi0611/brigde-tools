@@ -5,3 +5,5 @@
 @media (max-width: 899px) {
   .wizard { padding: var(--space-4); }
 }
+/* 191 A14: "Huỷ" dáng nút secondary, vẫn là link. */
+.cancel { composes: btn secondary from "../../../../shared/ui/Button.module.css"; }

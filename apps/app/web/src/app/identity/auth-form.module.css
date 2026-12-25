@@ -6,3 +6,5 @@
 .submit { width: 100%; }
 .submit > button { width: 100%; }
 .center { align-items: stretch; }
+/* 191 A11: lệnh ở dòng riêng, không ngắt giữa chừng; hẹp thì cuộn trong ô. */
+.forgot code { display: block; white-space: nowrap; overflow-x: auto; }

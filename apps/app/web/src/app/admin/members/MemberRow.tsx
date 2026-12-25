@@ -118,6 +118,8 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
           {member.isSelf ? <StatusBadge tone="accent" data-testid="member-self">{copy.you}</StatusBadge> : null}
         </div>
         <div className={`${styles.meta} t-meta`} data-testid="member-role">{roleLabel(member.role)}</div>
+        {/* 191 A8: câu báo sau thao tác (mở khoá, đổi vai) hiện ngay trong hàng; rỗng thì chỉ còn là vùng báo. */}
+        <div className={unlockedNote === "" ? "sr-only" : `${styles.note} t-meta`} role="status" data-testid="member-actions-status">{unlockedNote}</div>
         {rowError !== null ? (
           <p className={`${styles.error} t-meta`} role="alert" data-testid="member-row-error">
             <IconWarn size={12} />
@@ -181,7 +183,6 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
             </div>
           ))}
         </MenuButton>
-        <span className="sr-only" role="status" data-testid="member-actions-status">{unlockedNote}</span>
         {panel === "access" ? <AccessEditor member={member} onClose={close} onError={fail} /> : null}
         {panel === "lock" ? <LockConfirm member={member} onClose={close} onError={fail} /> : null}
         {panel === "reset" ? <ResetConfirm member={member} onClose={close} onTemporaryPassword={(p) => onTemporaryPassword(member.id, p)} onError={fail} /> : null}

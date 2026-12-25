@@ -37,3 +37,10 @@
 }
 /* Hiện dần từ mép phải bằng clip-path (không dùng transform: toạ độ và scrollWidth của gốc hộp thoại phải đúng ngay khi hiện, e2e đo ngay). */
 @keyframes panelIn { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+
+/* 191 A1: thanh trên tối đa hai hàng (mã issue; rồi các nút) kể cả ở 390px có nút Quan tâm. */
+@media (max-width: 599px) {
+  .topbar { padding: var(--space-2) var(--space-4); }
+  .actions { gap: var(--space-1); }
+  .divider { display: none; }
+}

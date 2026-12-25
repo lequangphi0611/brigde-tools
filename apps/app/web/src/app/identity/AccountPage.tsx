@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PageLayout, TopbarTitle } from "../../shared/ui/PageLayout.tsx";
 import { Button } from "../../shared/ui/Button.tsx";
 import { Notice } from "../../shared/ui/Notice.tsx";
@@ -56,6 +56,11 @@ function PasswordForm({ username }: { readonly username: string }) {
   const [error, setError] = useState<FormError | null>(null);
   const [done, setDone] = useState(false);
   const [pending, setPending] = useState(false);
+  const doneRef = useRef<HTMLDivElement>(null);
+  // 191 A11: khối báo nằm dưới form, cuộn cho thấy trọn.
+  useEffect(() => {
+    if (done) doneRef.current?.scrollIntoView({ block: "nearest" });
+  }, [done]);
   const refs = { current: useRef<HTMLInputElement>(null), password: useRef<HTMLInputElement>(null), confirm: useRef<HTMLInputElement>(null) };
 
   const fail = (e: FormError): void => {
@@ -93,10 +98,12 @@ function PasswordForm({ username }: { readonly username: string }) {
       <TextField label="Nhập lại mật khẩu mới" type="password" value={confirm} onChange={setConfirm} testId="account-new-password-confirm" autoComplete="new-password" inputRef={refs.confirm} />
       {error ? <FormErrorNotice error={error} testId="account-password-error" id="account-password-error" /> : null}
       {done ? (
-        <Notice variant="success" role="status" testId="account-password-done" flush>
-          <p>Đã đổi mật khẩu. Các phiên đăng nhập khác đã bị đăng xuất.</p>
-          <p className="t-meta">Trình duyệt này vẫn đăng nhập. Máy và trình duyệt khác phải đăng nhập lại bằng mật khẩu mới.</p>
-        </Notice>
+        <div ref={doneRef} className={styles.done}>
+          <Notice variant="success" role="status" testId="account-password-done" flush>
+            <p>Đã đổi mật khẩu. Các phiên đăng nhập khác đã bị đăng xuất.</p>
+            <p className="t-meta">Trình duyệt này vẫn đăng nhập. Máy và trình duyệt khác phải đăng nhập lại bằng mật khẩu mới.</p>
+          </Notice>
+        </div>
       ) : null}
       <div>
         <Button variant="primary" type="submit" data-testid="account-password-submit" disabled={pending} aria-busy={pending}>

@@ -109,7 +109,7 @@ export function ProjectListBlock() {
               <th scope="col" className="t-label">{listCopy.colBoard}</th>
               <th scope="col" className="t-label">{listCopy.colAddedBy}</th>
               <th scope="col" className="t-label">{listCopy.colMembers}</th>
-              <th scope="col"><span className="sr-only">{listCopy.colActions}</span></th>
+              <th scope="col" className="t-label">{listCopy.colActions}</th>
             </tr>
           </thead>
           <tbody>
@@ -201,7 +201,7 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onCl
       </td>
       <td className={styles.cell}>
         <span className={`${styles.label} t-label`} aria-hidden="true">{listCopy.colMembers}</span>
-        <span className="t-ui" data-testid="admin-project-members" data-count={String(row.memberCount)}>{row.memberCount}</span>
+        <span className={`${styles.count} t-ui`} data-testid="admin-project-members" data-count={String(row.memberCount)}>{row.memberCount}</span>
       </td>
       <td className={styles.actions}>
         <div className={styles.actionStack}>
