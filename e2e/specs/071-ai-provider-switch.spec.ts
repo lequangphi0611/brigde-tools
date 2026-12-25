@@ -294,7 +294,7 @@ test("AC-3 Chọn API khi đủ cấu hình, có hiệu lực cho job kế tiế
 
     await expectProvider(page, API);
     await expect(block(page).getByText(PENDING)).toHaveCount(0);
-    await expect(block(page)).not.toContainText(PARITY_HINT);
+    await expect(page.getByTestId("ai-settings-advanced")).not.toContainText(PARITY_HINT);
     await expect(page.getByTestId("ai-provider-error")).toHaveCount(0);
     await page.unroute(`**${BASE}/provider`);
 

@@ -35,7 +35,6 @@ const ONLY_P2 = [{ tool: "translator", projects: ["org:fake/2"] }];
 
 // ---- Copy đã chốt (mục UI của spec 117) ----
 
-/** UI-1: câu gợi ý dưới ô URL của member. */
 /** UI-2 `issue_not_on_board` (member). */
 const NOT_ON_BOARD_TITLE = "Issue không nằm trên board bạn được xem.";
 const NOT_ON_BOARD_HINT =
