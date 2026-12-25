@@ -214,12 +214,28 @@ Scenario: AC-11 API
 - Câu nhắc quá nhiều cờ: đếm từ cùng tập ứng viên.
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc ngoài bảng "E2e đã khoá":
-- Từ 900px: hai nhóm cạnh nhau, mỗi gợi ý một dòng cao cố định; cả khu tối đa khoảng 150px kể cả khoảng cách dưới. Dòng giữ chỗ cao đúng bằng dòng thường.
-- Mỗi dòng: tên, lý do, tên chủ đề, "Chọn" (`aria-label` "Chọn “A” cho hôm nay"). Ở 1280 mỗi nhóm rộng khoảng 460px: tên là phần co lại.
-- Quá hạn phân biệt bằng chữ và biểu tượng như 150a, không dùng màu chỉ mức gấp.
-- Khu gợi ý phải trông nhẹ hơn dải: dải là việc đã chọn, đây mới là đề nghị.
-- `data-testid`: `todo-suggestions` (khu), `todo-suggestions-toggle`, `todo-suggestion-group` (`data-group="soon|important"`), `todo-suggestion-count` ("3 trên 5"), `todo-suggestion-expand` ("Xem cả 5" / "Thu gọn"), `todo-suggestion` (`data-kind`, `data-id`), `todo-suggestion-reason`, `todo-suggestion-topic`, `todo-suggestion-add`, `todo-suggestion-gone` (dòng giữ chỗ).
+**Canvas:** https://claude.ai/artifact/PhEmvd3Ao9Hah8o9U5LTbB, 20 khung; CSS mới ở `project/todo-151a.css` của canvas, ghi file CSS Module nào nhận khối nào. Không token mới, không biểu tượng mới.
+
+**Bố cục**
+- **Nút ở tiêu đề dải:** sau ngày, trước câu nhắc. "Gợi ý (n)" kèm `IconChevron` (mở thì quay lên). `Button` `ghost` thêm biến thể `size="compact"`: cao 24px, vùng bấm 32px bằng `::before`; "Xem cả n" và "Thu gọn" dùng chung.
+- **Khu gợi ý:** phần tử riêng, ngay sau `todo-today`, trước bảng (cả bảng tự do). Không nền, không khung. Lề trên -12px, dưới 24px. Đủ ba dòng thì cao 138px, bảng xuống 150px.
+- **Nhóm:** hai cột bằng nhau, tối đa 480px, cách 32px; một nhóm thì vẫn rộng một cột. Tiêu đề `.t-label` cao 24px, "3 trên 5" cạnh tên nhóm, "Xem cả 5" ở mép phải.
+- **Mỗi gợi ý cao 38px, hai dòng chữ:** tên trên (`.t-meta`, `--ink`, cắt "…", `title` là tên đủ); dưới là lý do rồi tên chủ đề (`--ink-muted`), sau ô vuông 8px màu sticky. "Chọn" ở bên phải, vùng bấm cao cả dòng. Vạch `--border-subtle` giữa các dòng. Lý do không bao giờ bị cắt, tên chủ đề co lại.
+- **Lý do:** hạn trước, "Quan trọng" sau. Quá hạn (`IconClock`), hôm nay, Quan trọng (`IconFlag`) màu `--ink`, không đậm, để tên việc và dải nổi hơn.
+- **Dòng giữ chỗ:** cao 38px, chữ `--ink-muted`, không nút.
+- **900–1099px:** dòng lý do chạy cả bề ngang dưới nút (mỗi nhóm chỉ rộng khoảng 280px). **Dưới 900px:** một cột, nhóm cách nhau 12px, đủ ba dòng hai nhóm cao 288px.
+- **Đang gửi:** "Chọn" mờ sang `--ink-muted` sau 0,4 giây, như "Chọn lại".
+
+**Copy:** "Gợi ý (n)", "Sắp tới hạn", "Quan trọng, chưa có hạn", "3 trên 5", "Xem cả 5", "Thu gọn", "Chọn" (`aria-label` "Chọn “A” cho hôm nay"), "Đánh dấu hôm nay", "Đánh dấu 12 ngày trước", "Không còn cần gợi ý". Chữ của hạn dùng `dueView`. `aria-label` của khu: "Gợi ý cho hôm nay".
+
+**Làm rõ thêm (orchestrator duyệt cùng bản vẽ)**
+- Khu đang mở mà mọi gợi ý vừa thành dòng giữ chỗ: nút còn, ghi "Gợi ý (0)", tới lần sắp lại. Khu đang gập thì nút mất ngay khi n về 0.
+- "a trên b" khi có dòng giữ chỗ: a là số việc còn hiện, b là số việc còn đủ điều kiện, như số trong nút.
+- Bấm "Xem cả n" hoặc "Thu gọn" là một lần sắp lại của nhóm đó.
+- "Chọn" đang giữ focus mà dòng của nó thành dòng giữ chỗ: focus sang "Chọn" kế, hết thì nút "Gợi ý (n)".
+
+**Ràng buộc ngoài bảng "E2e đã khoá"**
+- `data-testid`: `todo-suggestions` (khu), `todo-suggestions-toggle`, `todo-suggestion-group` (`data-group="soon|important"`), `todo-suggestion-count` ("3 trên 5"), `todo-suggestion-expand` ("Xem cả 5" / "Thu gọn"), `todo-suggestion` (`data-kind`, `data-id`), `todo-suggestion-reason`, `todo-suggestion-topic` (`data-color`), `todo-suggestion-add`, `todo-suggestion-gone` (dòng giữ chỗ).
 
 ## Ngoài phạm vi
 - Issue trong gợi ý và câu nhắc quá nhiều cờ (151b); số đo (152).
@@ -273,3 +289,5 @@ Mỗi bước một commit, theo TDD.
 |---|---|---|
 | 1 Phân tích | 2026-12-25 | Spec draft, 11 AC, cỡ S sát trần, 10 câu hỏi mở kèm đề xuất, không ADR. Đã thử trên bản sao: 443 e2e Todo đã khoá xanh; tìm ra bẫy `setState` lúc vẽ. Không re-lock e2e nào |
 | GATE 1 | 2026-12-25 | Orchestrator duyệt theo quyền uỷ; thêm "Xem cả n" vì ba chỗ có thể bị việc quá hạn lâu chiếm hết, che việc hạn hôm nay |
+| 2 Design | 2026-12-25 | Canvas 20 khung, mục UI; mỗi gợi ý hai dòng chữ (38px) thay vì một dòng. Chờ orchestrator duyệt |
+| GATE 2 | 2026-12-25 | Orchestrator duyệt canvas theo quyền uỷ: mỗi gợi ý hai dòng chữ (38px); "Gợi ý (0)" khi khu đang mở chỉ còn dòng giữ chỗ; cách đếm "a trên b"; "Xem cả n", "Thu gọn" là một lần sắp lại của nhóm; focus rời dòng giữ chỗ |
