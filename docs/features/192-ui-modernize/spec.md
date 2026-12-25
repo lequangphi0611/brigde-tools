@@ -258,6 +258,23 @@ Chữ "Chép vào Description" không gãy dòng.
 ## Câu hỏi mở
 - Không có câu nào chặn việc làm.
 
+## Chờ user quyết (cuối chiến dịch `ui-polish`)
+Cần đổi server:
+1. Giờ bắt đầu app tự đặt khi log có thể chồng lên worklog đã có, và không hiện trước khi ghi.
+2. Server báo hết lý do bị chặn của một dòng trong một lần, và cho bảng nháp biết ticket nào cần tham chiếu theo mẫu.
+3. Trang ngày ghi còn thiếu bao nhiêu giờ; việc không gắn issue; trang Key AI nói đúng "vẫn dùng key của app"; nút ghim cho issue ngoài project đang xem.
+
+Chỉ giao diện:
+4. Một tên cho "Worklog theo ngày" (menu) và "Worklog của tôi" (tiêu đề trang).
+5. "Kết nối Jira/Slack" dễ lẫn "Cài đặt Jira/Slack".
+6. Gợi ý Todo ghi "Đánh dấu hôm nay" bị đọc thành nút.
+7. Thứ tự nút trong hộp thoại (27 file); sticky 264px; rút chữ các trang cài đặt.
+
+Tài liệu và test:
+8. `apps/app/web/CLAUDE.md`: bỏ mô tả ô "Mở issue bằng URL" và menu hẹp "một hàng cuộn ngang"; thêm `section`, `nav-memory`, `leave-question`, `More`, `restore-scroll`, `--frame-gap`, `--bar-h`, TextControl, Button `danger`, StatusBadge `accent`, PageLayout `width="form"`, ngoại lệ `sessionStorage` của câu chat.
+9. ADR-0025 từ Proposed sang Accepted.
+10. 092 AC-9 chập chờn hiếm (2 lần, qua khi thử lại; chạy lặp 73 lần không tái hiện, ở cả bản trước chiến dịch).
+
 ## Workflow log
 
 | Bước | Thời điểm | Kết quả |
@@ -274,3 +291,4 @@ Chữ "Chép vào Description" không gãy dòng.
 | Sửa test | 2026-12-25 | 027 AC-24 đổi theo AC-17. 062 AC-18: kênh đẩy chạy trong SharedWorker nên phải bỏ SharedWorker ở trang đó mới giữ được trang cũ; kiểm hai chiều. 092 AC-9 chập chờn hiếm, chưa tái hiện, không sửa |
 | advisor (audit) | 2026-12-25 | Không có điểm chặn. Làm ngay: bỏ câu chat và chỗ đọc của người trước khi người khác đăng nhập sau lúc phiên hết hạn; bổ sung ADR-0017, ADR-0025. Story sau: gom cờ "đang giữ chưa đọc" về một nơi; đổi tên trung tính cho dấu panel ở phần dùng chung |
 | 6b Có gì mới | 2026-12-25 | Có note cho 190, 191, 192 (agent `whats-new-writer`) |
+| Verify | 2026-12-26 | `pnpm verify` xanh ở 7d5c181: unit 9308, e2e 1635, khoá e2e khớp |
