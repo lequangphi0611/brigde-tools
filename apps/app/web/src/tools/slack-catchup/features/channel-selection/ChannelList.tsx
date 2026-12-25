@@ -40,7 +40,7 @@ export function ChannelList({ list, selected, fullId }: ChannelListProps) {
           type="search"
           autoComplete="off"
           spellCheck={false}
-          className={`${styles.input} t-ui`}
+          className={styles.searchInput}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           data-testid="catchup-channel-search"

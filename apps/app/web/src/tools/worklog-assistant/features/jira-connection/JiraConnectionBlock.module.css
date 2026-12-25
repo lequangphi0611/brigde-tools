@@ -27,9 +27,9 @@
 .fields { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .field p { margin: 0; }
-.input { height: 36px; min-width: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-mono); box-sizing: border-box; width: 100%; }
-.sans { font-family: var(--font-sans); }
-.inputInvalid { border-color: var(--status-failed); }
+.input { composes: control mono from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
+input.sans { font-family: var(--font-sans); font-size: 15px; }
+.inputInvalid { composes: invalid from "../../../../shared/ui/TextControl.module.css"; }
 .actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .feedback { min-height: 20px; }
 /* 190 B13: chưa có thông báo thì không chừa chỗ (bù gap của khối cha); vẫn ở DOM vì là vùng live. */

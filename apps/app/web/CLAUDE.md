@@ -109,6 +109,7 @@ src/
 | `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`) |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
+| `TextControl.module.css` | dáng chung của ô nhập (191): `composes` một trong `control` / `compact` / `area`, thêm `mono` / `invalid`; nơi dùng chỉ đặt bề rộng; đè thuộc tính khác thì viết `input.x` / `textarea.x` |
 | `Button` | nút `primary` / `secondary` / `ghost` / `danger` (191: chỉ nút xác nhận xoá dữ liệu hoặc chặn người trong hộp), mặc định `type="button"`; `size="compact"` (cao 24px, vùng bấm 32px) cho nút đứng trong hàng tiêu đề; `flush="start"`/`"end"` cho nút `ghost` ở mép khối (chữ thẳng lề nội dung) |
 | `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
 | `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy`; `tooltipSide` (mặc định như cũ) đặt phía tooltip |

@@ -19,6 +19,14 @@ a {
   color: var(--ai);
 }
 
+/* Ô nhập và nút theo chữ của khối chứa (191); lớp của component (`.t-*`, `TextControl`, `Button`) đè lên. */
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
 input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--ai);

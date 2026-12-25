@@ -7,11 +7,11 @@
 /* 190 A9: hộp dài (chọn nhiều người) thì hàng nút dính đáy hộp. Margin âm = padding đáy của Dialog. */
 .stickyActions { position: sticky; z-index: 1; bottom: calc(-1 * var(--space-6)); margin-bottom: calc(-1 * var(--space-6)); padding: var(--space-2) 0 var(--space-6); background: var(--bg); }
 .field { display: flex; flex-direction: column; gap: var(--space-1); }
-.input { height: 36px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); box-sizing: border-box; max-width: 320px; }
-.inputInvalid { border-color: var(--status-failed); }
+.input { composes: control from "../../../shared/ui/TextControl.module.css"; max-width: 320px; }
+.inputInvalid { composes: invalid from "../../../shared/ui/TextControl.module.css"; }
 .urlRow { display: flex; gap: var(--space-2); align-items: center; }
-.secret { flex: 1; min-width: 0; height: 36px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-mono); font-size: 15px; box-sizing: border-box; }
-.secretSelected { border-color: var(--ai); background: var(--ai-soft); }
+.secret { composes: control mono from "../../../shared/ui/TextControl.module.css"; flex: 1; }
+input.secretSelected { border-color: var(--ai); background: var(--ai-soft); }
 .feedback { min-height: 20px; }
 .feedback:empty { display: none; }
 .ok { color: var(--status-ok); }
