@@ -85,6 +85,23 @@ function shouldFallBack(e: unknown, sdk: SdkModule): boolean {
   return !(typeof type === "string" && QUOTA_TYPES.has(type));
 }
 
+/** Status có thể hết sau khi chờ: bị giới hạn tần suất, quá tải. */
+const WAITABLE_STATUSES = new Set([429, 503, 529]);
+
+/** `Retry-After` dạng số giây; dạng ngày, vắng hay sai → `null`. */
+function retryAfterSecOf(headers: unknown): number | null {
+  const raw: unknown = headers instanceof Headers ? headers.get("retry-after") : null;
+  return typeof raw === "string" && /^\d{1,6}(\.\d{1,3})?$/.test(raw.trim()) ? Math.ceil(Number(raw)) : null;
+}
+
+const tokenCount = (n: unknown): number | null => (typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : null);
+
+/** Token đầu vào của cả lần gọi: `input_tokens` của Messages API không gồm phần đọc hay ghi cache nên phải cộng lại. */
+function inputTokensOf(usage: Record<string, unknown>): number | null {
+  const input = tokenCount(usage["input_tokens"]);
+  return input === null ? null : input + (tokenCount(usage["cache_read_input_tokens"]) ?? 0) + (tokenCount(usage["cache_creation_input_tokens"]) ?? 0);
+}
+
 function safeClassName(e: unknown): string {
   const name = typeof e === "object" && e !== null ? (e as { constructor?: { name?: unknown } }).constructor?.name : undefined;
   return typeof name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(name) ? name : "other";
@@ -105,7 +122,8 @@ function failureOf(e: unknown, sdk: SdkModule, mode: Mode, timeoutMs: number, tr
       const code = safeErrorCode(e.errorCode);
       const diagnostic = [`status=${status}`, ...(type !== null ? [`type=${type}`] : []), ...(code !== null ? [`code=${code}`] : []), `mode=${mode}`].join(" ");
       const reason = quota || status === 429 || status === 402 ? "rate_limited" : status === 401 ? "key_rejected" : status === 403 ? "access_denied" : "process_failed";
-      return new AiCallFailure(reason, undefined, diagnostic);
+      const retryAfterSec = !quota && WAITABLE_STATUSES.has(status) ? retryAfterSecOf(e.headers) : null;
+      return new AiCallFailure(reason, undefined, diagnostic, false, retryAfterSec);
     }
     if (e instanceof sdk.APIConnectionTimeoutError) {
       // Đồng hồ hạn của provider chưa nổ (đã kiểm trước) mà runtime báo timeout kết nối (undici UND_ERR_CONNECT_TIMEOUT ~10 s, hay gặp qua proxy).
@@ -249,7 +267,7 @@ export class AnthropicApiProvider implements AiProvider {
     } catch {
       body = null;
     }
-    const m = body as { type?: unknown; content?: unknown; stop_reason?: unknown; model?: unknown; usage?: { output_tokens?: unknown } | null } | null;
+    const m = body as { type?: unknown; content?: unknown; stop_reason?: unknown; model?: unknown; usage?: Record<string, unknown> | null } | null;
     if (m === null || typeof m !== "object" || m.type !== "message" || !Array.isArray(m.content)) {
       throw new AiCallFailure("bad_output", undefined, `body=not_message mode=${mode}`);
     }
@@ -263,8 +281,10 @@ export class AnthropicApiProvider implements AiProvider {
     const json = parsed.ok ? "ok" : "not_json";
     if (stop === "max_tokens" || stop === "refusal" || !parsed.ok) throw new AiCallFailure("bad_output", undefined, `stop=${stop} json=${json} mode=${mode}`, limit);
     const result: AiCallResult = { output: parsed.value, model: reportedModel(m.model) ?? credential.model };
-    const out = typeof m.usage === "object" && m.usage !== null ? m.usage.output_tokens : undefined;
-    if (typeof out === "number" && Number.isInteger(out) && out >= 0) result.usage = { outputTokens: out };
+    const usage = typeof m.usage === "object" && m.usage !== null ? m.usage : {};
+    const out = tokenCount(usage["output_tokens"]);
+    const input = inputTokensOf(usage);
+    if (out !== null) result.usage = { outputTokens: out, ...(input !== null ? { inputTokens: input } : {}) };
     return result;
   }
 }

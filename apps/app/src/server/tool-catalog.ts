@@ -17,13 +17,20 @@ export const GRANTABLE_TOOLS: readonly GrantableTool[] = [
 /** Tool hệ thống: chỉ admin, không bao giờ cấp được (058: khu Quản trị `admin`). */
 export const SYSTEM_TOOLS: readonly string[] = ["admin"];
 
+/**
+ * (173) Tool có màn hình riêng nhưng mới chỉ cho admin: không cấp được cho member (không ở `GRANTABLE_TOOLS`), cổng phân quyền chặn member như
+ * tool hệ thống. Khác `SYSTEM_TOOLS`: khi mở cho member thì chuyển tool sang `GRANTABLE_TOOLS`.
+ */
+export const ADMIN_ONLY_TOOLS: readonly string[] = ["slack-catchup"];
+
 /** (116, ADR-0053) Tool được khai route `scoped`: tool cấp được có `scope: "project"` (hôm nay chỉ `translator`). */
 export const SCOPED_TOOLS: readonly string[] = GRANTABLE_TOOLS.filter((t) => t.scope === "project").map((t) => t.id);
 
 /** Mọi `tool` hợp lệ trong metadata route. */
-export const KNOWN_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id), ...SYSTEM_TOOLS];
+export const KNOWN_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id), ...SYSTEM_TOOLS, ...ADMIN_ONLY_TOOLS];
 
-export const isSystemTool = (tool: string): boolean => SYSTEM_TOOLS.includes(tool);
+/** Tool mà member không bao giờ qua được cổng phân quyền: tool hệ thống và tool mới chỉ cho admin (173). */
+export const isAdminOnlyTool = (tool: string): boolean => SYSTEM_TOOLS.includes(tool) || ADMIN_ONLY_TOOLS.includes(tool);
 
 /** (115) Mã tính năng key chung của Worklog Assistant: mọi lần gọi AI của tool (chat 095, câu hỏi 101, học từ sửa 099, Cải thiện instruction 098). */
 export const WORKLOG_AI_FEATURE: SharedKeyFeatureId = "worklog";
@@ -40,6 +47,13 @@ export const MEMBER_TRANSLATE_AI_FEATURE: SharedKeyFeatureId = "member-translate
  * thuộc danh mục. 116 thêm đúng một mục (dịch do member yêu cầu) + nhãn web; tính năng mới bật mặc định (lưu cái bị tắt).
  */
 export const SHARED_KEY_FEATURES: readonly SharedKeyFeatureId[] = [WORKLOG_AI_FEATURE, MEMBER_TRANSLATE_AI_FEATURE];
+
+/**
+ * (176) Mã tính năng key chung của Slack Catchup: key riêng của người tạo memo, chưa có thì key chung của app (ADR-0052). **Chưa** nằm trong
+ * `SHARED_KEY_FEATURES` nên Cài đặt AI chưa có công tắc: tool mới chỉ cho admin, và thêm mục sẽ đổi hành vi đã khoá ở e2e 115. Khi cấp tool
+ * cho member thì chuyển mã này vào danh mục.
+ */
+export const SLACK_CATCHUP_AI_FEATURE: SharedKeyFeatureId = "slack-catchup";
 
 /**
  * (122, ADR-0059) Giá trị `tool` hợp lệ của Mục Có gì mới: `app` (chung: khu Tài khoản, khu Quản trị, shell) + id tool cấp được.

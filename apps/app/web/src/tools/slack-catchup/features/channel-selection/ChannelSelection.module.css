@@ -1,0 +1,91 @@
+/* Màn Chọn channel (175f): hai cột; dưới 1040px khung lựa chọn thành thanh dính đáy. */
+.body { max-width: 1120px; display: flex; flex-direction: column; gap: var(--space-4); }
+.intro { margin: 0; color: var(--ink-muted); max-width: var(--measure); }
+.heading { margin: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.errorText { margin: 0; color: var(--status-failed); }
+.warnText { margin: 0; color: var(--status-warning); }
+.wrap { overflow-wrap: anywhere; }
+.link { color: var(--ai); overflow-wrap: anywhere; }
+
+/* Cột trái: khung memo (176f) rồi danh sách channel; khung lựa chọn ở cột phải, trải cả hai hàng. */
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: var(--space-6); align-items: start; }
+/* Có khung memo thì giữ hai cột cả khi chưa có khung lựa chọn: khung memo không đổi bề rộng lúc danh sách tải xong. */
+.columns:has(> .panel), .columns:has(> .top:not(:empty)) { grid-template-columns: minmax(0, 1fr) 340px; }
+.columns > .column { grid-column: 1; grid-row: 2; }
+.columns > .panel { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+.top { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; margin-bottom: var(--space-6); }
+.top:empty { display: none; }
+.column { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.columnHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+
+.sources { display: flex; flex-direction: column; gap: var(--space-2); }
+.source { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); min-width: 0; }
+.source p { margin: 0; }
+.sourceWarn { background: var(--status-warning-bg); }
+.sourceHead { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+.search { display: flex; flex-direction: column; gap: var(--space-1); }
+.search p { margin: 0; }
+.input { height: 36px; width: 100%; min-width: 0; box-sizing: border-box; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+.inputInvalid { border-color: var(--status-failed); }
+.searchEmpty { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
+.searchEmpty p { margin: 0; }
+
+.list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.list > li + li { border-top: 1px solid var(--border-subtle); }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; column-gap: var(--space-3); min-height: 40px; padding: var(--space-2) var(--space-3); cursor: pointer; }
+.rowSelected { background: var(--ai-soft); }
+.rowDisabled { cursor: default; }
+.rowDisabled .name { color: var(--ink-muted); }
+.checkbox { margin: 0; width: 16px; height: 16px; accent-color: var(--ai); scroll-margin-bottom: 200px; }
+.rowMain { display: flex; flex-direction: column; min-width: 0; }
+.rowTitle { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.name { overflow-wrap: anywhere; }
+.tag { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink-muted); }
+.rowWorkspace { color: var(--ink-muted); text-align: right; overflow-wrap: anywhere; max-width: 260px; }
+
+.panel { position: sticky; top: var(--space-6); max-height: calc(100vh - var(--topbar-h) - 4 * var(--space-6) - var(--space-1)); display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); }
+.panelHead { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-4) var(--space-2); }
+.panelHead p { margin: 0; }
+.panelTitleRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.callNames { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.callNames p { margin: 0; }
+.panelBody { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; overflow-y: auto; padding: var(--space-2) var(--space-4); }
+/* Phần tử trong thân không co lại: thân cuộn. */
+.panelBody > * { flex: none; }
+.panelFoot { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-4) var(--space-4); }
+.panelFoot p { margin: 0; }
+.actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.summary, .toggle { display: none; }
+
+.selectedList { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.selected { display: flex; align-items: flex-start; gap: var(--space-2); }
+.selectedText { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+
+.range { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.range legend { padding: 0; margin-bottom: var(--space-2); }
+.range p { margin: 0; }
+.dates { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.date { display: flex; flex: 1; flex-direction: column; gap: var(--space-1); min-width: 130px; }
+
+@media (max-width: 1039px) {
+  .columns { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-6); }
+  .columns:has(> .panel) { min-height: 100vh; }
+  .top { margin-bottom: 0; }
+  .columns > .panel { align-self: stretch; }
+  .panel { position: sticky; top: auto; bottom: 0; z-index: 5; max-height: none; margin-top: auto; border-width: 1px 0 0; border-color: var(--border-strong); border-radius: 0; }
+  .panel[data-open="true"] { position: fixed; left: 0; right: 0; max-height: 80vh; }
+  .panel[data-open="false"] .panelBody { display: none; }
+  .panel[data-open="false"] .summary { display: block; }
+  .toggle { display: inline; }
+}
+
+@media (min-width: 900px) and (max-width: 1039px) {
+  .panel[data-open="true"] { left: var(--sidebar-width); }
+}
+
+@media (max-width: 599px) {
+  .row { grid-template-columns: auto minmax(0, 1fr); }
+  .rowWorkspace { grid-column: 2; text-align: left; max-width: none; }
+}

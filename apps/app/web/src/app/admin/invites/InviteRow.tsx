@@ -5,7 +5,7 @@ import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
 import { grantLine, joinedLabel, rowActions, statusLabel, toolDisplayName } from "./invite-logic.ts";
 import { tools as registry } from "../../tool-registry.ts";
-import { useCopy } from "./use-copy.ts";
+import { useCopy } from "../../../shared/lib/use-copy.ts";
 import { useStopInvite } from "./use-invites.ts";
 import styles from "./InviteRow.module.css";
 

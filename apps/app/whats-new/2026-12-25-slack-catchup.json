@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-25-slack-catchup",
+  "date": "2026-12-25",
+  "publish": true,
+  "stories": [
+    "173",
+    "174",
+    "175",
+    "176",
+    "177",
+    "178"
+  ],
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn bấm \"Tạo memo\" ở \"Chọn channel\" để AI tóm tin Slack trong những ngày bạn nghỉ; app nói trước sẽ gửi gì cho AI, và memo chạy tiếp khi đóng tab."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn đọc lại memo ở trang \"Memo\": việc đang chờ nằm đầu, mỗi ý có link mở tin gốc trên Slack, và memo ghi rõ chỗ nào có thể còn sót."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn kết nối Slack bằng token chỉ đọc ở \"Kết nối Slack\", rồi chọn channel của mọi workspace ở \"Chọn channel\" và kiểm tra app đọc được không."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Ở \"Cài đặt Slack\" bạn đặt domain, thêm và xoá workspace, xác nhận địa chỉ AI; xoá workspace có người kết nối thì xem trước được sẽ mất gì."
+    }
+  ]
+}

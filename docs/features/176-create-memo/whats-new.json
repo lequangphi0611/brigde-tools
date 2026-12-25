@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Ở trang \"Chọn channel\" của \"Slack Catchup\" có nút \"Tạo memo\": AI tóm các tin trong khoảng ngày bạn nghỉ. App cho bạn xem sẽ gửi những gì cho AI trước khi gửi, và memo vẫn chạy tiếp khi bạn đóng tab."
+    }
+  ]
+}

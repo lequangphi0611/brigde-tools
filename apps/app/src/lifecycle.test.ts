@@ -104,6 +104,28 @@ describe("lifecycle (006c AC-9)", () => {
     expect(calls).toEqual(["push.closeAll", "server.close", "db.close", "exit 0"]);
   });
 
+  it("176 AC-12: recover memo dở khi app lên; stop memo đang chạy trước khi đóng DB, lỗi của stop không chặn việc tắt", () => {
+    const calls: string[] = [];
+    const lifecycle = createLifecycle({
+      deps: {
+        storage: { close: () => calls.push("db.close") },
+        catchupMemos: {
+          recover: () => calls.push("memos.recover"),
+          stop: () => {
+            calls.push("memos.stop");
+            throw new Error("x");
+          },
+        },
+      },
+      log: () => {},
+      closeServer: () => calls.push("server.close"),
+      exit: (c) => calls.push(`exit ${c}`),
+    });
+    lifecycle.onListening();
+    lifecycle.shutdown();
+    expect(calls).toEqual(["memos.recover", "memos.stop", "server.close", "db.close", "exit 0"]);
+  });
+
   it("onListening sau khi đã shutdown: không làm gì", () => {
     const { lifecycle, calls } = setup();
     lifecycle.shutdown();

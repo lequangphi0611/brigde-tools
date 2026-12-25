@@ -184,3 +184,19 @@ describe("104 AC-9 showsGitHubLogin", () => {
     expect(showsGitHubLogin({ state: "anonymous" })).toBe(false);
   });
 });
+
+describe("173f: Slack Catchup trong registry thật chỉ admin thấy", () => {
+  const ids = (s: SessionDto) => visibleTools(registry, s).map((t) => t.id);
+  it("admin thấy, đứng sau Todo và trước Quản trị", () => {
+    expect(ids(admin)).toEqual(["translator", "worklog-assistant", "todo", "slack-catchup", "admin"]);
+  });
+  it("175 AC-10, 174 AC-14, AC-15: \"Chọn channel\", \"Memo\" (177 AC-8) rồi \"Kết nối Slack\" đứng trước \"Cài đặt Slack\", không khai chỉ admin", () => {
+    const nav = registry.find((t) => t.id === "slack-catchup")?.nav ?? [];
+    expect(nav.map((n) => [n.testId, n.adminOnly ?? false])).toEqual([["nav-catchup-channels", false], ["nav-catchup-memos", false], ["nav-catchup-connections", false], ["nav-catchup-settings", true]]);
+  });
+  it("member không thấy, kể cả khi access có tên tool", () => {
+    const claimed: SessionDto = { ...bare, access: { tools: [{ tool: "slack-catchup" }] } } as SessionDto;
+    expect(ids(claimed)).toEqual([]);
+    expect(toolAccessTarget("slack-catchup", registry, claimed)).toBe("no_access");
+  });
+});

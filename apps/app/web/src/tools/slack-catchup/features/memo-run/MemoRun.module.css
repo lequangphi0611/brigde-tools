@@ -1,0 +1,26 @@
+/* Khung memo, câu báo AI, hộp xác nhận và hộp huỷ (176f). */
+.card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); min-width: 0; }
+.card p { margin: 0; }
+.compact { border-color: transparent; background: var(--surface-1); }
+.cardHead { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.headAction { margin-left: auto; }
+.cardBody { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.result { display: flex; flex-direction: column; gap: var(--space-2); }
+.heading { margin: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.errorText { margin: 0; color: var(--status-failed); }
+.warnText { color: var(--status-warning); }
+.wrap { overflow-wrap: anywhere; }
+.link { color: var(--ai); overflow-wrap: anywhere; }
+.head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.tag { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink-muted); }
+.plainList { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.inlineList { display: flex; flex-wrap: wrap; column-gap: var(--space-4); row-gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.problem { display: block; color: var(--ink-muted); }
+.actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.summaryBlock { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); }
+.summaryBlock p { margin: 0; }
+.bullets { margin: 0; padding-left: var(--space-4); }
+/* Dính đáy hộp: nội dung dài vẫn thấy nút. */
+.dialogActions { position: sticky; bottom: calc(-1 * var(--space-6)); display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: calc(-1 * var(--space-6)); padding: var(--space-2) 0 var(--space-6); background: var(--bg); }
+.readLink { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); font-size: 13px; line-height: 20px; font-weight: 500; text-decoration: none; }

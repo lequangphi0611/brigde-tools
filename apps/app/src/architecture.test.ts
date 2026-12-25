@@ -254,6 +254,17 @@ describe("luật kernel bí mật (087, AC-8; L16)", () => {
     expect(names).toEqual(expect.arrayContaining(["ai-secrets", "identity-access", "translator"]));
     expect(kernelFiles.flatMap((p) => names.filter((n) => read(p).includes(n)).map((n) => `${p}: ${n}`))).toEqual([]);
   });
+
+  it("L16 (174, ADR-0043 Hệ quả) mỗi loại bí mật (namespace, field) khai đúng một lần, ở context chủ của nó", () => {
+    const kinds = nonTest.flatMap((p) => [...read(p).matchAll(/\{\s*namespace:\s*"([^"]+)",\s*field:\s*"([^"]+)"\s*\}/g)].map((m) => `${m[1]}/${m[2]} ${p}`));
+    expect(kinds.sort()).toEqual([
+      "ai/base_url contexts/ai-secrets/application/ai-secrets.ts",
+      "ai/token contexts/ai-secrets/application/ai-secrets.ts",
+      "jira/cloud tools/worklog-assistant/contexts/worklog/application/jira-pat-seal.ts",
+      "jira/pat tools/worklog-assistant/contexts/worklog/application/jira-pat-seal.ts",
+      "slack/user_token tools/slack-catchup/contexts/catchup/application/slack-credentials.ts",
+    ]);
+  });
 });
 
 describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
@@ -756,5 +767,118 @@ describe("script package.json gốc (AC-7)", () => {
     expect(tsxScripts.map(([name]) => name)).toEqual(expect.arrayContaining(["translate-issue", "translate-parity", "github-check", "toast-check", "service"]));
     const missing = tsxScripts.filter(([, cmd]) => !existsSync(path.join(REPO_ROOT, /^tsx\s+(\S+)/.exec(cmd)?.[1] ?? ""))).map(([name]) => name);
     expect(missing).toEqual([]);
+  });
+});
+
+describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)", () => {
+  const TOOL = "tools/slack-catchup";
+  const PORT = `${TOOL}/shared/ports/slack-gateway.port.ts`;
+  const TRANSPORT = `${TOOL}/contexts/catchup/infrastructure/slack-http/slack-web-api.ts`;
+  const files = codeFiles.map(rel).filter((p) => inDir(p, TOOL));
+  const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+
+  it("L19 tools/slack-catchup/ (kể cả test) không import tool khác, contexts/ gốc, test-harness/ gốc, @app/ai-core hay @anthropic-ai/sdk", () => {
+    expect(files.length).toBeGreaterThan(5);
+    const relBad = edges.filter((e) => inDir(e.from, TOOL) && ((inDir(e.to, "tools") && !inDir(e.to, TOOL)) || inDir(e.to, "contexts") || inDir(e.to, "test-harness")));
+    const pkgBad = files.flatMap((p) => extractSpecifiers(read(p)).filter((x) => /^(@app\/ai-core|@anthropic-ai\/sdk)(\/|$)/.test(x)).map((x) => ({ from: p, to: x })));
+    expect([...relBad, ...pkgBad].map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L19 SlackGateway chỉ khai báo ở tools/slack-catchup/shared/ports/; lớp cài nó (không phải test) chỉ là FakeSlackGateway và HttpSlackGateway", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+SlackGateway\b|type\s+SlackGateway\s*=|class\s+SlackGateway\b)/.test(read(p)));
+    expect(declared).toEqual([PORT]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bSlackGateway\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls.sort()).toEqual([
+      `${TOOL}/contexts/catchup/infrastructure/slack-http/http-slack-gateway.ts: HttpSlackGateway`,
+      `${TOOL}/test-harness/fake-slack-gateway.ts: FakeSlackGateway`,
+    ]);
+  });
+
+  it("L19 HttpSlackGateway (không phải test) chỉ được dựng bằng new ở composition-root.ts", () => {
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+HttpSlackGateway\s*\(/.test(read(p)));
+    expect(builders).toEqual(["composition-root.ts"]);
+  });
+
+  it("L19 địa chỉ API của Slack (code không phải test hay đồ test trong testing/, toàn src/) chỉ có ở lớp vận chuyển", () => {
+    const holders = codeFiles.map(rel).filter((p) => !isTest(p) && !(inDir(p, TOOL) && p.includes("/testing/")) && /slack\.com\/api|SLACK_API_ORIGIN\s*=/.test(read(p)));
+    expect(holders).toEqual([TRANSPORT]);
+  });
+
+  it("L19 port Slack không có thao tác ghi", () => {
+    const body = read(PORT);
+    const methods = [...body.matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
+    expect(methods).toEqual(["probe", "authTest", "listMyChannels", "history", "replies", "userInfo"]);
+  });
+
+  it("L19 (173) AllowedWorkspaceRepository, CurrentAiGateway chỉ khai báo ở application của catchup; chỉ SqliteAllowedWorkspaceRepository cài kho và chỉ composition-root.ts dựng nó; ngoài migration và test, chỉ nó nhắc bảng catchup_workspace", () => {
+    const APP = `${TOOL}/contexts/catchup/application`;
+    const SQLITE = `${TOOL}/contexts/catchup/infrastructure/sqlite-allowed-workspace-repository.ts`;
+    const code = codeFiles.map(rel).filter((p) => !isTest(p));
+    const declaring = (name: string) => code.filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+    expect(declaring("AllowedWorkspaceRepository")).toEqual([`${APP}/allowed-workspace-repository.port.ts`]);
+    expect(declaring("CurrentAiGateway")).toEqual([`${APP}/current-ai-gateway.port.ts`]);
+    expect(code.filter((p) => /implements\s+[^{]*\bAllowedWorkspaceRepository\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(code.filter((p) => /new\s+SqliteAllowedWorkspaceRepository\s*\(/.test(read(p)))).toEqual(["composition-root.ts"]);
+    expect(code.filter((p) => /\bcatchup_workspace\b/.test(read(p)))).toEqual([SQLITE]);
+  });
+
+  it("L19 (174) token Slack đã lưu: kho chỉ khai ở application, chỉ SqliteSlackConnectionRepository cài và nhắc bảng catchup_connection; chỉ slack-credentials.ts mở niêm phong, chỉ slack-connections.ts niêm phong; tool không import adapter kernel bí mật", () => {
+    const APP = `${TOOL}/contexts/catchup/application`;
+    const SQLITE = `${TOOL}/contexts/catchup/infrastructure/sqlite-slack-connection-repository.ts`;
+    const code = codeFiles.map(rel).filter((p) => !isTest(p));
+    const tool = code.filter((p) => inDir(p, TOOL));
+    expect(code.filter((p) => /(^|\n)\s*export\s+interface\s+SlackConnectionRepository\b/.test(read(p)))).toEqual([`${APP}/slack-connection-repository.port.ts`]);
+    expect(code.filter((p) => /implements\s+[^{]*\bSlackConnectionRepository\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(code.filter((p) => /new\s+(SqliteSlackConnectionRepository|SlackCredentials)\s*\(/.test(read(p)))).toEqual(["composition-root.ts"]);
+    expect(code.filter((p) => /\bcatchup_connection\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(tool.filter((p) => /cipher\.open\s*\(/.test(read(p)))).toEqual([`${APP}/slack-credentials.ts`]);
+    expect(tool.filter((p) => /cipher\.seal\s*\(/.test(read(p)))).toEqual([`${APP}/slack-connections.ts`]);
+    expect(edges.filter((e) => tool.includes(e.from) && inDir(e.to, "shared/infrastructure/secrets")).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L19 (176) MemoRepository chỉ khai ở application, chỉ SqliteMemoRepository cài và nhắc các bảng catchup_memo*; chỉ composition-root.ts dựng kho và MemoRuns; mọi nơi gọi AI của tool đi qua MemoAiCalls", () => {
+    const APP = `${TOOL}/contexts/catchup/application`;
+    const SQLITE = `${TOOL}/contexts/catchup/infrastructure/sqlite-memo-repository.ts`;
+    const code = codeFiles.map(rel).filter((p) => !isTest(p));
+    expect(code.filter((p) => /(^|\n)\s*export\s+interface\s+MemoRepository\b/.test(read(p)))).toEqual([`${APP}/memo-repository.port.ts`]);
+    expect(code.filter((p) => /implements\s+[^{]*\bMemoRepository\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(code.filter((p) => /\bcatchup_memo\w*\b/.test(read(p)))).toEqual([SQLITE]);
+    expect(code.filter((p) => /new\s+(SqliteMemoRepository|MemoRuns)\s*\(/.test(read(p)))).toEqual(["composition-root.ts"]);
+    // Bước tóm và bước gộp chỉ nhận AI đã bọc: trần song song, gọi lại và dừng chung cho cả memo.
+    const built = code.flatMap((p) => [...read(p).matchAll(/new\s+(?:SummarizeChannel|MergeMemo)\s*\(([^\n]*)/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(built).toHaveLength(4);
+    expect(built.filter((b) => !/: (calls\.of\(|ai\))/.test(b))).toEqual([]);
+  });
+
+  const AI_PORT = `${TOOL}/contexts/catchup/application/catchup-ai.port.ts`;
+
+  it("L19 (171) CatchupAi chỉ khai báo ở application của catchup; lớp cài nó (không phải test) chỉ là ScriptedCatchupAi; adapter thật là catchupAiOf ở composition-root.ts", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+CatchupAi\b|type\s+CatchupAi\s*=|class\s+CatchupAi\b)/.test(read(p)));
+    expect(declared).toEqual([AI_PORT]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bCatchupAi\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/test-harness/scripted-catchup-ai.ts: ScriptedCatchupAi`]);
+    expect(read("composition-root.ts")).toMatch(/export function catchupAiOf\(/);
+    // Ngoài composition root, AI của tool chỉ dựng bằng buildRealCatchupAi (luôn AnthropicApiProvider), không truyền provider tự chọn.
+    const callers = codeFiles.map(rel).filter((p) => !isTest(p) && /\bcatchupAiOf\(/.test(read(p)));
+    expect(callers).toEqual(["composition-root.ts"]);
+  });
+
+  it("L19 (171, ADR-0071) không có đường từ Slack Catchup sang claude CLI: tool không nhắc ClaudeCliProvider, runClaudeCli, child_process; adapter AI thật chỉ dựng AnthropicApiProvider", () => {
+    const bad = files.filter((p) => /ClaudeCliProvider|runClaudeCli|claude-cli|child_process|\bspawn\(/.test(read(p)));
+    expect(bad).toEqual([]);
+    const root = read("composition-root.ts");
+    const start = root.indexOf("export function catchupAiOf(");
+    const end = root.indexOf("/** Adapter GitHub thật", start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const block = root.slice(start, end);
+    expect(block).not.toMatch(/ClaudeCliProvider|runClaudeCli|FakeAiProvider|createApiProvider|translationEngine/);
+    expect([...block.matchAll(/new\s+(\w+Provider)\s*\(/g)].map((m) => m[1])).toEqual(["AnthropicApiProvider"]);
   });
 });

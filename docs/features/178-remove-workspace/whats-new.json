@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Ở trang \"Cài đặt Slack\", xoá một workspace đang có người kết nối thì app cho bạn xem trước sẽ mất gì và giữ lại gì rồi mới hỏi xác nhận."
+    }
+  ]
+}
