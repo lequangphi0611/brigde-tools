@@ -4,7 +4,7 @@
  * Câu của khối Đã log (chưa kết nối, lỗi đọc) dùng lại copy của trang ngày 090 (`dayCopy`).
  */
 export const copy = {
-  title: "Soạn log bằng chat",
+  title: "Soạn log",
   chat: {
     heading: "Chat",
     newChat: "Chat mới",
