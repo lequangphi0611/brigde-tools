@@ -1,0 +1,30 @@
+{
+  "id": "2026-12-25-todo-priority",
+  "date": "2026-12-25",
+  "publish": true,
+  "stories": [
+    "150a",
+    "151a",
+    "162"
+  ],
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đánh dấu \"Quan trọng\" hoặc \"Đặt hạn\" cho từng việc trên bảng Todo qua menu ⋯, rồi thấy chữ đó ngay dưới tên việc."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn thấy gợi ý cho hôm nay ngay dưới dải \"Hôm nay\": việc sắp tới hạn hoặc quan trọng chưa có hạn, bấm \"Chọn\" để đưa vào dải."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn bấm ⋯ trên bảng Todo rồi chọn \"Lên đầu\" để đưa việc hoặc chủ đề đó lên đầu."
+    }
+  ]
+}
