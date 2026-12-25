@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { refocusAfterVanish } from "./ActionRow.tsx";
 import { arrangeTargets, menuKeys, topTarget } from "./board-logic.ts";
 import { chooseForToday, placeTodayItem } from "./board-writes.ts";
@@ -23,10 +23,12 @@ interface TodayStripProps {
   /** Lỗi tick theo sticky (cùng nguồn với câu lỗi trong sticky). */
   readonly tickErrors: ReadonlyMap<number, TickError>;
   readonly onToggle: (taskId: number, stickyId: number, title: string, done: boolean) => void;
+  /** Đứng ở hàng tiêu đề, sau ngày: nút "Gợi ý (n)" (151a). */
+  readonly headExtra?: ReactNode;
 }
 
 /** Dải "Hôm nay" (147): các việc đã chọn cho hôm nay, đứng trên lưới sticky. */
-export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, onToggle }: TodayStripProps) {
+export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, onToggle, headExtra }: TodayStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** Ngày mà người dùng đã mở danh sách hôm trước bị gập; sang ngày mới thì gập lại. */
@@ -97,6 +99,7 @@ export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, 
           <span className={`${styles.date} t-meta`} data-testid="todo-today-date">
             {dayLabel(view.day)}
           </span>
+          {headExtra}
           {view.reminder === null ? null : (
             <span className="t-meta" data-testid="todo-today-reminder">
               {todoCopy.todayReminder(view.reminder)}

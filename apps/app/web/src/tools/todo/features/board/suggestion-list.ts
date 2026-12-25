@@ -53,15 +53,14 @@ export function groupView(slots: readonly SuggestionRef[], eligible: readonly Ca
 }
 
 /**
- * Việc nhận focus ở "Chọn" sau khi chọn việc đứng thứ `index` của `group`, tính trên lần sắp mới: việc vừa dồn lên chỗ đó, không còn thì
- * nhóm kia, không còn nữa thì việc trên nó. `null` = hết gợi ý.
+ * Việc nhận focus ở "Chọn" khi dòng thứ `index` của `group` không còn nút (vừa được chọn, hay thành dòng giữ chỗ): dòng còn việc từ chỗ đó
+ * trở xuống, không có thì nhóm kia, không còn nữa thì việc phía trên. `null` = hết gợi ý.
  */
 export function focusAfterChoose(slots: Slots, found: Suggestions, group: SuggestionGroup, index: number): SuggestionRef | null {
   const other: SuggestionGroup = group === "soon" ? "important" : "soon";
-  const present = (of: SuggestionGroup): SuggestionRef[] => {
+  const present = (of: SuggestionGroup, from = 0): SuggestionRef[] => {
     const eligible = new Set(found[of].map((c) => refKey(c.ref)));
-    return slots[of].filter((ref) => eligible.has(refKey(ref)));
+    return slots[of].slice(from).filter((ref) => eligible.has(refKey(ref)));
   };
-  const same = present(group);
-  return same[index] ?? present(other)[0] ?? same.at(-1) ?? null;
+  return present(group, index)[0] ?? present(other)[0] ?? present(group).at(-1) ?? null;
 }

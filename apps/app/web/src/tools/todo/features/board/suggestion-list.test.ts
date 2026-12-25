@@ -63,4 +63,9 @@ describe("151a AC-5 focus sau khi chọn", () => {
     expect(at(found([1]), "important", 0)).toBe(1);
     expect(at(found([]), "soon", 0)).toBeNull();
   });
+
+  it("dòng giữ chỗ phía trên không làm lệch chỗ: vẫn là việc kế bên dưới", () => {
+    const slots = arrangement(found([1, 2, 3], [4]), none);
+    expect(focusAfterChoose(slots, found([3], [4]), "soon", 1)?.id).toBe(3);
+  });
 });

@@ -26,7 +26,7 @@ import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
 import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
-import { TodayStrip } from "./TodayStrip.tsx";
+import { TodayArea } from "./TodayArea.tsx";
 import { useBoard } from "./use-board.ts";
 import { useBoardWidth } from "./use-board-width.ts";
 import { useNarrow } from "./use-narrow.ts";
@@ -292,7 +292,7 @@ export function TodoBoardPage() {
         <p className={`${styles.muted} t-body`} data-testid="todo-loading" role="status" aria-busy="true">
           {todoCopy.loading}
         </p>
-      ) : stickies === null || today === null ? (
+      ) : stickies === null || shownBoard === null || today === null ? (
         <Notice variant="error" role="alert" title={todoCopy.loadFailedTitle} testId="todo-load-error" actions={<Button data-testid="todo-load-retry" onClick={retry}>{todoCopy.retry}</Button>}>
           <p className="t-body">{todoCopy.loadFailedBody}</p>
         </Notice>
@@ -306,7 +306,9 @@ export function TodoBoardPage() {
             </div>
           ) : null}
           {empty ? null : (
-            <TodayStrip
+            <TodayArea
+              board={shownBoard}
+              intents={ticks.intents}
               view={today}
               signals={signals}
               openMenu={openMenu}
