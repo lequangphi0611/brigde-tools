@@ -92,7 +92,7 @@ export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
                       {r.description}
                     </td>
                     <td
-                      className={`${styles.cell} ${styles.num} ${styles.right} t-body`}
+                      className={`${styles.cell} ${styles.num} ${styles.right} ${r.minutes === null ? styles.warn : ""} t-body`}
                       data-testid="worklog-day-draft-duration"
                       {...(r.minutes === null ? {} : { "data-minutes": String(r.minutes) })}
                     >

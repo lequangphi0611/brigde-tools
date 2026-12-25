@@ -41,7 +41,7 @@ export function WorklogChatPage() {
   const reminder = useWorklogReminder();
   const boardDate = urlDate ?? reminder.data?.today ?? null;
 
-  const { query: chatQuery, send, startNew } = useChat();
+  const { query: chatQuery, send, sending: pending, startNew } = useChat();
   const board = useDraftBoard(boardDate);
   const logged = useBoardLogged(boardDate);
   // Đọc lúc câu trả lời về, không phải lúc bấm Gửi: người dùng có thể đã sửa bảng trong khi AI soạn.
@@ -54,6 +54,14 @@ export function WorklogChatPage() {
   const setText = (value: string) => {
     chatTextStore.write(username, value);
     setTextState(value);
+  };
+  useEffect(() => chatTextStore.onSent((sent) => setTextState((now) => (now === sent ? "" : now))), []);
+  // 192: AI bảo "log đi" lúc bảng còn thay đổi chưa lưu: không mở hộp (sẽ ghi bản cũ lên Jira).
+  const [logBlocked, setLogBlocked] = useState(false);
+  if (logBlocked && !board.dirty) setLogBlocked(false);
+  const openChatLog = (today: string) => {
+    if (boardDirtyRef.current) setLogBlocked(true);
+    else setLogDialog({ dates: lastDays(today), from: "chat" });
   };
   const [turnError, setTurnError] = useState<TurnErrorView | null>(null);
   const [newOpen, setNewOpen] = useState(false);
@@ -69,13 +77,12 @@ export function WorklogChatPage() {
   useEffect(() => {
     if (!logRequested || serverToday === null) return;
     setLogRequested(false);
-    setLogDialog({ dates: lastDays(serverToday), from: "chat" });
+    openChatLog(serverToday);
   }, [logRequested, serverToday]);
 
   const chat = chatQuery.data ?? null;
   const loadState = chat !== null ? "ready" : chatQuery.isError ? "error" : "loading";
   const ai = chat?.ai ?? null;
-  const pending = send.isPending;
 
   const notice: AiNoticeReason | null = ai !== null && ai !== "ready" ? ai : turnError?.kind === "notice" ? turnError.reason : null;
   const errorLine = turnError?.kind === "error" ? turnError : null;
@@ -91,11 +98,10 @@ export function WorklogChatPage() {
       {
         onSuccess: (outcome) => {
           if (outcome.ok) {
-            setText("");
             const focus = chatFocusDate(outcome.focusDate, boardDate, boardDirtyRef.current);
             if (focus !== null) goTo(focus);
             if (opensLogDialog(outcome.messages)) {
-              if (serverToday !== null) setLogDialog({ dates: lastDays(serverToday), from: "chat" });
+              if (serverToday !== null) openChatLog(serverToday);
               else setLogRequested(true);
             }
             return;
@@ -246,6 +252,7 @@ export function WorklogChatPage() {
           sendEnabled={sendEnabled}
           pending={pending}
           boardDirty={board.dirty}
+          logBlocked={logBlocked}
           newDialogOpen={newOpen}
           startingNew={startNew.isPending}
           onTextChange={setText}
@@ -266,7 +273,10 @@ export function WorklogChatPage() {
           boardDate={boardDate}
           boardDirty={board.dirty}
           onEditLine={onEditLine}
-          onOpenRules={() => markLogReopen(window.history, logDialog)}
+          // Bảng bẩn thì link bị hộp "chưa lưu" chặn: đánh dấu lúc đó sẽ còn sót trên mục này.
+          onOpenRules={() => {
+            if (!board.dirty) markLogReopen(window.history, logDialog);
+          }}
           onClose={closeLog}
           onRefresh={refreshAfterBatch}
         />

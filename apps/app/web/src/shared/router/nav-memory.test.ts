@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { forgetVisits, recallVisit, rememberVisit, setVisitOwner, setVisitScope } from "./nav-memory.ts";
+import { forgetVisits, recallVisit, rememberVisit, setVisitOwner, setVisitScope, registerLeaveState, visitState } from "./nav-memory.ts";
 
-const visit = { href: "/backlog?status=Todo", y: 320 };
+const visit = { href: "/backlog?status=Todo", y: 320, state: {} };
 
 describe("địa chỉ nhớ của mục menu (192 AC-6)", () => {
   beforeEach(() => {
@@ -34,7 +34,7 @@ describe("địa chỉ nhớ của mục menu (192 AC-6)", () => {
   it("đổi project đang xem thì quên các mục của tool đó, giữ tool khác", () => {
     setVisitScope("translator", "org:acme/1");
     rememberVisit("translator", "nav-backlog", visit);
-    rememberVisit("todo", "nav-todo-board", { href: "/todo", y: 0 });
+    rememberVisit("todo", "nav-todo-board", { href: "/todo", y: 0, state: {} });
     setVisitScope("translator", "org:acme/1");
     expect(recallVisit("nav-backlog")).toEqual(visit);
     setVisitScope("translator", "org:acme/2");
@@ -46,5 +46,20 @@ describe("địa chỉ nhớ của mục menu (192 AC-6)", () => {
     rememberVisit("translator", "nav-backlog", visit);
     setVisitScope("translator", "org:acme/1");
     expect(recallVisit("nav-backlog")).toEqual(visit);
+  });
+});
+
+describe("state đi theo địa chỉ được nhớ", () => {
+  it("giữ state của app; bỏ khoá nội bộ router và dấu của panel", () => {
+    const entry = { key: "a", __TSR_key: "a", __TSR_index: 3, __tempKey: "t", issuePanel: true, issuePanelFrom: {}, issuePanelDepth: 1, navFrom: "/backlog" };
+    expect(visitState(entry)).toEqual({ navFrom: "/backlog" });
+    expect(visitState(undefined)).toEqual({});
+  });
+
+  it("phần trang đang mở khai thêm đè state của mục; gỡ rồi thì thôi", () => {
+    const off = registerLeaveState(() => ({ keptUnread: false }));
+    expect(visitState({ keptUnread: true })).toEqual({ keptUnread: false });
+    off();
+    expect(visitState({ keptUnread: true })).toEqual({ keptUnread: true });
   });
 });

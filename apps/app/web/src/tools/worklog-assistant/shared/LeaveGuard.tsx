@@ -23,7 +23,12 @@ export function LeaveGuard({ dirty }: { readonly dirty: boolean }) {
     withResolver: true,
   });
   const [askingSignOut, setAskingSignOut] = useState(false);
-  const [asker] = useState(() => createLeaveAsker(setAskingSignOut));
+  const [asker] = useState(() =>
+    createLeaveAsker((open) => {
+      if (open) opener.current = document.activeElement;
+      setAskingSignOut(open);
+    }),
+  );
   useEffect(() => {
     if (!dirty) return;
     const unregister = registerLeaveQuestion(asker.ask);
@@ -32,15 +37,24 @@ export function LeaveGuard({ dirty }: { readonly dirty: boolean }) {
       asker.reply(false);
     };
   }, [dirty, asker]);
-  if (askingSignOut) return <LeaveDialog onStay={() => asker.reply(false)} onLeave={() => asker.reply(true)} />;
-  if (blocker.status !== "blocked") return null;
-  const stay = () => {
-    blocker.reset();
-    // Trả focus sau khi hộp rời DOM.
+  // Trả focus sau khi hộp rời DOM.
+  const refocus = () => {
     const el = opener.current;
     setTimeout(() => {
       if (el instanceof HTMLElement && el.isConnected) el.focus();
     }, 0);
+  };
+  if (askingSignOut) {
+    const staySignedIn = () => {
+      asker.reply(false);
+      refocus();
+    };
+    return <LeaveDialog onStay={staySignedIn} onLeave={() => asker.reply(true)} />;
+  }
+  if (blocker.status !== "blocked") return null;
+  const stay = () => {
+    blocker.reset();
+    refocus();
   };
   return <LeaveDialog onStay={stay} onLeave={blocker.proceed} />;
 }

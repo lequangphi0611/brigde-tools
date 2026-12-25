@@ -135,6 +135,12 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpe
             <span>{t.overLimit}</span>
           </p>
         ) : null}
+        {showSelection && boardDirty ? (
+          <p className={`${styles.footNote} ${styles.warning} t-meta`} data-testid="worklog-log-draft-dirty">
+            <IconWarn />
+            <span>{copy.composer.logBlockedDirty}</span>
+          </p>
+        ) : null}
         {showSelection ? (
           <p className={`${styles.footNote} ${styles.warning} t-meta`} data-testid="worklog-log-irreversible">
             <IconWarn />
@@ -147,10 +153,10 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpe
               <Button
                 variant="primary"
                 data-testid="worklog-log-confirm"
-                disabled={logging || !view.canConfirm}
+                disabled={logging || boardDirty || !view.canConfirm}
                 {...(logging ? { "aria-busy": true } : {})}
                 onClick={() => {
-                  if (!logging && view.payload !== null) b.confirm(view.payload);
+                  if (!logging && !boardDirty && view.payload !== null) b.confirm(view.payload);
                 }}
               >
                 {logging ? t.logging : view.confirmLabel}

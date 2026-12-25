@@ -2,7 +2,7 @@
 import { useMatchRoute, useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { readNavFrom } from "../../shared/router/nav-from.ts";
-import { recallVisit, rememberVisit, setVisitOwner } from "../../shared/router/nav-memory.ts";
+import { recallVisit, rememberVisit, setVisitOwner, visitState } from "../../shared/router/nav-memory.ts";
 import type { ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { DEFAULT_PREFS, isToggleKey, NAV_STORAGE_KEY, parsePrefs, type NavPrefs } from "./nav-model.ts";
 
@@ -145,22 +145,26 @@ export function useVisitMemory(username: string | null, current: { readonly tool
     () =>
       // Ghi ngay trước khi rời: địa chỉ đã vào xong và chỗ cuộn của trang còn nguyên trên màn.
       router.subscribe("onBeforeNavigate", ({ fromLocation }) => {
-        if (live.current !== null && fromLocation !== undefined) rememberVisit(live.current.tool, live.current.itemId, { href: fromLocation.href, y: window.scrollY });
+        if (live.current !== null && fromLocation !== undefined) rememberVisit(live.current.tool, live.current.itemId, { href: fromLocation.href, y: window.scrollY, state: visitState(fromLocation.state) });
       }),
     [router],
   );
+  const pending = useRef<() => void>(() => {});
   return (item, e) => {
+    // Lần bấm trước có thể bị chặn ("Ở lại") nên còn chờ: bỏ, không thì lần chuyển trang sau bị cuộn nhầm.
+    pending.current();
     if (item.testId === live.current?.itemId || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const visit = recallVisit(item.testId);
     if (visit === undefined) return;
     e.preventDefault();
     if (visit.y > 0) {
-      const off = router.subscribe("onResolved", () => {
+      const off = router.subscribe("onResolved", ({ toLocation }) => {
         off();
-        restoreScroll(visit.y);
+        if (toLocation.href === visit.href) restoreScroll(visit.y);
       });
+      pending.current = off;
     }
-    router.history.push(visit.href);
+    router.history.push(visit.href, visit.state as never);
   };
 }
 

@@ -1,6 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { chatTextStore } from "./chat-text-store.ts";
 import { chatQueryKey, draftDayQueryKey, fetchChat, sendChatMessage, startNewChat, type ChatDto, type TurnOutcome } from "./api.ts";
+
+const sendTurnKey = ["worklog-assistant", "chat", "send"] as const;
 
 /**
  * Luồng chat hiện hành (`GET /chat`, `POST /chat/messages`, `POST /chat/new`, 095 D-11). `GET /chat` rẻ (đọc DB + trạng thái key, không gọi
@@ -10,7 +12,10 @@ export function useChat() {
   const client = useQueryClient();
   const query = useQuery<ChatDto>({ queryKey: chatQueryKey, queryFn: ({ signal }) => fetchChat(signal), retry: false });
 
+  // Lượt gửi còn chạy, kể cả lượt do lần mở trang trước gửi (rời trang rồi quay lại).
+  const sending = useIsMutating({ mutationKey: sendTurnKey }) > 0;
   const send = useMutation<TurnOutcome, Error, { readonly text: string; readonly boardDate: string }>({
+    mutationKey: sendTurnKey,
     mutationFn: ({ text, boardDate }) => sendChatMessage(text, boardDate),
     onSuccess: (outcome, { text }) => {
       if (outcome.ok) {
@@ -35,5 +40,5 @@ export function useChat() {
     },
   });
 
-  return { query, send, startNew };
+  return { query, send, sending, startNew };
 }

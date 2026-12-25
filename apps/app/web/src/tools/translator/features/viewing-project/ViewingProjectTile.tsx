@@ -43,10 +43,13 @@ export function ViewingProjectTile() {
       aria-current={onProjects ? "page" : undefined}
       data-status={undefined}
     >
-      <span className={styles.initial} aria-hidden="true">{projectDisplayName(project).slice(0, 1).toUpperCase()}</span>
+      {/* Chữ đầu vẽ bằng CSS: nằm trong DOM thì bị tính là chữ thấy được mà tên truy cập không có. */}
+      <span className={styles.initial} aria-hidden="true" data-initial={projectDisplayName(project).slice(0, 1).toUpperCase()} />
       <span className={styles.text}>
         <span className={`${styles.label} t-label`}>Project đang xem</span>
         <span className={`${styles.name} t-ui`} data-testid="sidebar-project-name">{projectDisplayName(project)}</span>
+        {/* Khoảng trắng tách tên và ref trong chữ thấy được, để khớp tên truy cập. */}
+        {" "}
         {ref !== null ? <span className={`${styles.ref} t-meta`} data-testid="sidebar-project-ref">{ref}</span> : null}
       </span>
       <span className={styles.icon}>

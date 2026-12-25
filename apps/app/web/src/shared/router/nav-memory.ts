@@ -5,6 +5,32 @@
 export interface Visit {
   readonly href: string;
   readonly y: number;
+  /** State của app trên mục lịch sử lúc rời (`visitState`): đẩy lại cùng `href`. */
+  readonly state: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Khoá không đem sang mục lịch sử mới: khoá nội bộ của router (`key`, `__…`) và dấu của panel issue (`issuePanel…`), vì chúng nói về chỗ đứng
+ * của mục trong lịch sử; chép sang thì "Đóng" panel lùi nhầm trang.
+ */
+const tiedToEntry = (key: string): boolean => key === "key" || key.startsWith("__") || key.startsWith("issuePanel");
+
+const leaveStates = new Set<() => object>();
+
+/**
+ * Trang đang giữ thứ chỉ sống trong component (vd. vừa bấm "Đánh dấu chưa đọc") đăng ký để nó đi theo địa chỉ được nhớ. Giá trị đè state của
+ * mục lịch sử. Trả hàm gỡ đăng ký.
+ */
+export function registerLeaveState(read: () => object): () => void {
+  leaveStates.add(read);
+  return () => void leaveStates.delete(read);
+}
+
+/** State cần giữ khi rời trang: phần của app trong `entryState`, rồi tới phần trang đang mở khai thêm. */
+export function visitState(entryState: unknown): Record<string, unknown> {
+  const state = Object.fromEntries(Object.entries((entryState ?? {}) as object).filter(([key]) => !tiedToEntry(key)));
+  for (const read of leaveStates) Object.assign(state, read());
+  return state;
 }
 
 /** `null`: chưa biết ai đang đăng nhập (hoặc vừa đăng xuất), không nhớ gì. */
@@ -40,5 +66,5 @@ export function rememberVisit(tool: string, itemId: string, visit: Visit): void 
 
 export function recallVisit(itemId: string): Visit | undefined {
   const found = visits.get(itemId);
-  return found && { href: found.href, y: found.y };
+  return found && { href: found.href, y: found.y, state: found.state };
 }

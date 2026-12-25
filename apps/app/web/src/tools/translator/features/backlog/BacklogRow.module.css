@@ -1,4 +1,4 @@
-.row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 188px 116px 108px; align-items: start; column-gap: var(--space-4); min-height: 44px; padding: var(--space-2) var(--space-3); margin: 0 calc(-1 * var(--space-3)); position: relative; border-bottom: 1px solid transparent; border-radius: var(--radius-md); }
+.row { scroll-margin-block: calc(var(--frame-gap) + var(--bar-h)) var(--frame-gap); display: grid; grid-template-columns: 76px minmax(0, 1fr) 188px 116px 108px; align-items: start; column-gap: var(--space-4); min-height: 44px; padding: var(--space-2) var(--space-3); margin: 0 calc(-1 * var(--space-3)); position: relative; border-bottom: 1px solid transparent; border-radius: var(--radius-md); }
 /* 190 A6: đường kẻ thẳng (không uốn theo bo góc); nền rê chuột nhạt hơn nền nhãn trung tính. */
 .row::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 1px solid var(--border-subtle); }
 .row:hover { background: var(--surface-1); }

@@ -1,7 +1,7 @@
 import { IssueSearchBox } from "../../shared/IssueSearchBox.tsx";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconChevron, IconSliders, IconX } from "../../../../shared/ui/Icons.tsx";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BacklogState } from "./api.ts";
 import { STATE_OPTIONS } from "./backlog-labels.ts";
 import { LABEL_ALL_HINT, toggleName, type BacklogFilter } from "./backlog-filter-logic.ts";
@@ -42,6 +42,18 @@ export function BacklogFilters({ filter, counts, statusOptions, labelOptions, on
   const active = [...filter.statuses.map((name) => ({ kind: "status" as const, name })), ...filter.labels.map((name) => ({ kind: "label" as const, name }))];
   const toggle = (kind: "status" | "label", name: string, on: boolean): void =>
     onChange(kind === "status" ? { ...filter, statuses: toggleName(filter.statuses, name, on) } : { ...filter, labels: toggleName(filter.labels, name, on) });
+  // Bỏ một thẻ thì nút đang focus biến mất: chuyển sang thẻ đứng vào chỗ đó, hết thì sang "Bộ lọc".
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const refocus = useRef<number | null>(null);
+  useEffect(() => {
+    const at = refocus.current;
+    if (at === null) return;
+    const target = cardsRef.current?.querySelectorAll("button")[at] ?? moreRef.current;
+    if (target === null || target === undefined) return;
+    refocus.current = null;
+    target.focus();
+  });
   const chip = (kind: "status" | "label", option: { readonly name: string; readonly count: number }) => {
     const on = (kind === "status" ? filter.statuses : filter.labels).includes(option.name);
     return (
@@ -113,6 +125,7 @@ export function BacklogFilters({ filter, counts, statusOptions, labelOptions, on
         ) : null}
         {hasOptions ? (
           <button
+            ref={moreRef}
             type="button"
             className={`${styles.chip} ${styles.more}`}
             aria-expanded={open && !locked}
@@ -130,9 +143,18 @@ export function BacklogFilters({ filter, counts, statusOptions, labelOptions, on
         {saved}
       </div>
       {!open && !locked && active.length > 0 ? (
-        <div className={styles.chips} role="group" aria-label="Đang lọc theo" data-testid="backlog-active-filters">
-          {active.map(({ kind, name }) => (
-            <button key={`${kind}-${name}`} type="button" className={styles.active} aria-label={`Bỏ lọc ${name}`} onClick={() => toggle(kind, name, false)}>
+        <div ref={cardsRef} className={styles.chips} role="group" aria-label="Đang lọc theo" data-testid="backlog-active-filters">
+          {active.map(({ kind, name }, at) => (
+            <button
+              key={`${kind}-${name}`}
+              type="button"
+              className={styles.active}
+              aria-label={`Bỏ lọc ${name}`}
+              onClick={() => {
+                refocus.current = at;
+                toggle(kind, name, false);
+              }}
+            >
               {name}
               <IconX size={12} />
             </button>
