@@ -121,8 +121,8 @@ const AC1_TEXT = "sáng sửa form đăng nhập sao-mai/web#12 1h30, chiều re
 
 // ---- Copy chính xác (mục UI của spec, GATE 2) ----
 
-const TOPBAR = "Soạn log bằng chat";
-const DAY_CHAT_LINK = "Soạn bằng chat";
+const TOPBAR = "Soạn log";
+const DAY_CHAT_LINK = "Soạn log";
 const NEW_CHAT = "Chat mới";
 const CHAT_LOG_LABEL = "Tin chat";
 const RULE_LINE = (v: number) => `Theo bộ rule đang dùng, phiên bản ${v}`;
@@ -519,7 +519,7 @@ test("AC-1 Kể việc → AI thêm dòng nháp, bảng ngày và tổng cập n
   await harness.setWorklogAi([OPS_1]);
   const myselfBefore = await harness.jiraMyselfCalls();
 
-  // Trang Worklog theo ngày: link "Soạn bằng chat" trong thanh ngày.
+  // Trang Worklog theo ngày: link "Soạn log" trong thanh ngày.
   await page.goto(DAY_URL);
   await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", "ready", T10);
   const link = page.getByTestId("worklog-day-bar").getByTestId("worklog-day-chat-link");
@@ -536,9 +536,9 @@ test("AC-1 Kể việc → AI thêm dòng nháp, bảng ngày và tổng cập n
   const navIds = () =>
     page
       .getByTestId("app-sidebar")
-      .locator(`li[data-tool="${TOOL}"] [data-testid^="nav-worklog-"]`)
+      .locator('[data-testid^="nav-worklog-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-  await expect.poll(navIds, T10).toEqual(["nav-worklog-day", "nav-worklog-home"]);
+  await expect.poll(navIds, T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
 
   // Dòng bộ rule đang dùng.
   const ruleLine = page.getByTestId("worklog-chat-rule-set");

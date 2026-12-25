@@ -269,7 +269,7 @@ const errorAt = (scope: Locator | Page, path: string) => scope.locator(`[data-te
 async function navIds(page: Page): Promise<Array<string | null>> {
   return page
     .getByTestId("app-sidebar")
-    .locator(`li[data-tool="${TOOL}"] [data-testid^="nav-worklog-"]`)
+    .locator('[data-testid^="nav-worklog-"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
 }
 async function openRules(page: Page) {
@@ -421,10 +421,10 @@ test("AC-1 Lối vào và trạng thái trống, không cần Jira", async ({ pa
   await mai.page.getByTestId("worklog-home-rules-link").click();
   await expect(mai.page).toHaveURL(/\/worklog-assistant\/rules$/, T10);
   await expectEmptyPage(mai.page);
-  // Không mục nav mới; "Kết nối Jira" sáng ở trang rule.
-  await expect(mai.page.getByTestId("nav-worklog-home")).toHaveAttribute("aria-current", "page");
+  // (192) Bộ rule có mục riêng, sáng ở trang rule.
+  await expect(mai.page.getByTestId("nav-worklog-rules")).toHaveAttribute("aria-current", "page");
   await expect(mai.page.getByTestId("nav-worklog-day")).not.toHaveAttribute("aria-current", "page");
-  await expect.poll(() => navIds(mai.page), T10).toEqual(["nav-worklog-day", "nav-worklog-home"]);
+  await expect.poll(() => navIds(mai.page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
 
   const res = await mai.page.request.get(RULES_API);
   expect(res.status()).toBe(200);
@@ -434,21 +434,23 @@ test("AC-1 Lối vào và trạng thái trống, không cần Jira", async ({ pa
   await settle(mai.page);
   expect(await jiraCounters(harness), "trang rule không gọi Jira").toEqual(before);
 
-  // Địa chỉ Jira đã đặt và mai đã kết nối: trang Kết nối Jira ở `ready`, link vẫn có.
+  // Địa chỉ Jira đã đặt và mai đã kết nối: trang Kết nối Jira ở `ready`, vẫn vào được trang rule.
   await seedJiraUrl(page.request);
   await harness.setJiraMyself({ token: T_MAI, user: J_MAI });
   await connectViaApi(mai.page.request, T_MAI);
   await mai.page.goto(HOME_URL);
   await expect(mai.page.getByTestId("worklog-home")).toHaveAttribute("data-state", "ready", T10);
   await expect(mai.page.getByTestId("worklog-jira-connection")).toHaveAttribute("data-state", "connected", T10);
-  await expectHomeLink(mai.page);
+  // (192) Đã kết nối thì lối vào là mục menu, không còn khối link trên trang.
+  await expect(mai.page.getByTestId("worklog-home-rules")).toHaveCount(0);
+  await expect(mai.page.getByTestId("nav-worklog-rules")).toHaveAttribute("href", RULES_URL);
   await settle(mai.page);
   const connected = await jiraCounters(harness);
 
-  await mai.page.getByTestId("worklog-home-rules-link").click();
+  await mai.page.getByTestId("nav-worklog-rules").click();
   await expect(mai.page).toHaveURL(/\/worklog-assistant\/rules$/, T10);
   await expectEmptyPage(mai.page);
-  await expect(mai.page.getByTestId("nav-worklog-home")).toHaveAttribute("aria-current", "page");
+  await expect(mai.page.getByTestId("nav-worklog-rules")).toHaveAttribute("aria-current", "page");
   expect(await ruleSetOf(mai.page.request)).toBeNull();
   await settle(mai.page);
   expect(await jiraCounters(harness), "trang rule không gọi Jira (đã kết nối)").toEqual(connected);
@@ -864,8 +866,8 @@ test("AC-8 Bộ rule là của từng người; quyền", async ({ page, baseURL
   await openRules(page);
   await expectEmptyPage(page);
   await expect(page.getByTestId("worklog-rules")).not.toContainText("Sao Mai");
-  await expect(page.getByTestId("nav-worklog-home")).toHaveAttribute("aria-current", "page");
-  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-home", "nav-worklog-jira-settings"]);
+  await expect(page.getByTestId("nav-worklog-rules")).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules", "nav-worklog-jira-settings"]);
   const adminRead = await getRules(page.request);
   expect(adminRead.status, adminRead.text).toBe(200);
   expect(adminRead.json).toEqual({ ruleSet: null });

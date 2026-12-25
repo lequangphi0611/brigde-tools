@@ -569,7 +569,7 @@ test("AC-1 Log một ngày từ bảng ngày: hộp tóm tắt, ghi đúng, kế
   // Trang Worklog theo ngày (090) thấy worklog vừa ghi.
   await page.goto(`${DAY_URL}?date=${TODAY}`);
   await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", "ready", T10);
-  await expect(page.getByTestId("worklog-day-total")).toHaveText(BOARD_TOTAL("4h 30m"), T10);
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("4h 30m đã log", T10);
   await expect(page.getByTestId("worklog-day-total")).toHaveAttribute("data-seconds", "16200");
 });
 

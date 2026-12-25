@@ -288,8 +288,7 @@ test("AC-13 Hợp đồng cũ của Inbox giữ nguyên", async ({ page, harness
 
   await open(page);
   await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible(T10);
-  await expect(page.getByText("Issue đã tải nội dung, mới cập nhật trước.")).toBeVisible(T10);
-  await expect(page.getByTestId("open-issue-url-input")).toBeVisible();
+  await expect(page.getByTestId("inbox-search-input")).toHaveAttribute("placeholder", /dán link issue/);
 
   await row(page, "I_A").getByRole("link").first().click();
   await expect(page).toHaveURL(/\/issues\/I_A$/);

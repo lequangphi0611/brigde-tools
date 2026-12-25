@@ -429,7 +429,9 @@ test("AC-1 Admin thấy và đổi phạm vi key chung trên Cài đặt AI; m�
   await expectSwitchSaved(page, true);
   await expect(page.getByTestId("ai-shared-scope-no-app-key")).toHaveCount(0);
   const provider = page.getByTestId("ai-provider-block");
-  await expectBefore(page.getByTestId("ai-settings-limitation"), provider, "khối provider nằm sau Notice Giới hạn");
+  // (192) Giới hạn mã hoá xuống cuối trang: sau Kiểm thử kết nối, không còn chắn trước khối provider.
+  await expectBefore(page.getByTestId("ai-check-block"), page.getByTestId("ai-settings-limitation"), "Giới hạn nằm sau Kiểm thử kết nối");
+  await expectBefore(provider, page.getByTestId("ai-check-block"), "khối provider nằm trước Kiểm thử kết nối");
   await expectBefore(provider, page.getByTestId("ai-base-url-block"), "khối provider nằm trước khối Base URL");
   await expectBefore(page.getByTestId("ai-key-block"), block, "khối phạm vi nằm sau khối Key của app");
   await expectBefore(block, page.getByTestId("ai-check-block"), "khối phạm vi nằm trước Kiểm thử kết nối");

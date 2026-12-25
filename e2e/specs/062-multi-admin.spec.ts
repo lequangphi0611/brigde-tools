@@ -122,6 +122,7 @@ test("AC-14 E2E: nâng member lên admin", async ({ page, harness, browser, base
 
   await member.page.reload();
   await expect(member.page).not.toHaveURL(/\/login/);
+  await member.page.getByTestId("nav-group-admin").click();
   await expect(member.page.getByTestId("nav-admin-members")).toBeVisible(T10);
   await member.page.goto("/admin/members");
   await expect(member.page.getByTestId("admin-members-page")).toBeVisible(T10);

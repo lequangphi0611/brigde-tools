@@ -38,10 +38,10 @@ const DATA_MAI: JiraIssueSeed[] = [
 
 // ---- Copy chính xác (mục UI của spec) ----
 const TITLE = "Nháp chưa log";
-const OPEN_LINK = "Mở trang soạn";
-const NOTE = "Chưa log lên Jira, không cộng vào tổng ở trên.";
-const MISSING = (n: number) => `${n} dòng thiếu giờ, chưa tính vào tổng nháp.`;
-const TOTAL = (d: string) => `Tổng nháp: ${d}`;
+const OPEN_LINK = "Sửa và log";
+const NOTE = "chưa lên Jira.";
+const MISSING = (n: number) => `${n} dòng thiếu giờ.`;
+const TOTAL = (d: string) => d;
 
 // ---- Nháp (thân PUT /drafts/:date của 095) ----
 interface DraftLine {
@@ -156,7 +156,7 @@ test("AC-1 Ngày có nháp: khối \"Nháp chưa log\" với tổng riêng", asy
   await expect(page.getByTestId("worklog-day-drafts-note")).toHaveText(NOTE);
   await expect(page.getByTestId("worklog-day-drafts-missing")).toHaveCount(0);
   // Tổng của Jira (090) không cộng nháp.
-  await expect(page.getByTestId("worklog-day-total")).toHaveText("Tổng: 2h");
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("2h đã log");
   // Đọc nháp không gọi Jira: chỉ một lần đọc worklog khi mở trang.
   expect(await harness.jiraWorklogReads()).toBe(readsBefore + 1);
 

@@ -36,7 +36,6 @@ const ONLY_P2 = [{ tool: "translator", projects: ["org:fake/2"] }];
 // ---- Copy đã chốt (mục UI của spec 117) ----
 
 /** UI-1: câu gợi ý dưới ô URL của member. */
-const MEMBER_HINT = "Dán link issue từ board bạn được xem, kể cả issue chưa có trong danh sách. App lấy nội dung mới nhất từ GitHub rồi mở trang issue.";
 /** UI-2 `issue_not_on_board` (member). */
 const NOT_ON_BOARD_TITLE = "Issue không nằm trên board bạn được xem.";
 const NOT_ON_BOARD_HINT =
@@ -222,7 +221,7 @@ async function gotoAt(page: Page, path: string) {
 }
 const openHome = (page: Page) => gotoAt(page, "/");
 async function submitUrl(page: Page, url: string) {
-  await page.getByTestId("open-issue-url-input").fill(url);
+  await page.getByTestId("inbox-search-input").fill(url);
   await page.getByTestId("open-issue-url-submit").click();
 }
 /** Dán URL, bấm "Mở issue" và trả phản hồi của `POST /api/issues/open-by-url` mà trang nhận. */
@@ -266,9 +265,7 @@ test("AC-1 Member mở issue chỉ có mốc bằng URL trên board được xem
 
     await openHome(m);
     await expect(inboxRow(m, "I_Y")).toBeVisible(T10);
-    const form = m.getByTestId("open-issue-url");
-    await expect(form).toBeVisible(T10);
-    await expect(form).toContainText(MEMBER_HINT);
+    await expect(m.getByTestId("inbox-search-input")).toHaveAttribute("placeholder", /dán link issue/, T10);
 
     const res = await submitUrlAndWait(m, urlOf(21));
     expectStatus(res, 200, "POST open-by-url I_Z (mem1)");
@@ -319,7 +316,7 @@ test("AC-2 URL ngoài phạm vi, không trên board, không có trên GitHub: m�
       await expectNoOpsHint(err, url);
       await pathIs(m, "/");
       await expect(panel(m), url).toHaveCount(0);
-      await expect(m.getByTestId("open-issue-url-input"), url).toHaveValue(url);
+      await expect(m.getByTestId("inbox-search-input"), url).toHaveValue(url);
     }
     for (const t of [TITLE_W, TITLE_A, TITLE_X]) await expect(m.getByText(t), t).toHaveCount(0);
     expect(new Set(uiBodies).size, uiBodies.join(" | ")).toBe(1);
@@ -569,13 +566,12 @@ test("AC-8 Member không có board xem được thì không có ô mở URL", as
   await asMember(harness, browser, baseURL, async (m) => {
     await openHome(m);
     await expect(m.getByTestId("translator-no-board")).toBeVisible(T10);
-    await expect(m.getByTestId("open-issue-url")).toHaveCount(0);
+    await expect(m.getByTestId("inbox-search-input")).toHaveCount(0);
 
     // Admin cấp P2 (không tải lại trang): ô URL hiện cùng danh sách.
     await harness.setAccess(MEMBER, ONLY_P2);
     await expect(inboxRow(m, "I_Y")).toBeVisible(T10);
-    await expect(m.getByTestId("open-issue-url")).toBeVisible(T10);
-    await expect(m.getByTestId("open-issue-url")).toContainText(MEMBER_HINT);
+    await expect(m.getByTestId("inbox-search-input")).toHaveAttribute("placeholder", /dán link issue/, T10);
     await expect(m.getByTestId("translator-no-board")).toHaveCount(0);
   });
 });

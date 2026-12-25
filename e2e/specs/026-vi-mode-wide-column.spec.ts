@@ -69,7 +69,8 @@ test("AC-1 Chỉ tiếng Việt: khối chưa mở bản gốc dùng cột Việ
   await page.getByRole("button", { name: "Chỉ tiếng Việt" }).click();
   await expect(page.getByTestId("issue-page")).toHaveAttribute("data-view-mode", "vi");
 
-  for (const kind of ["title", "body", "comment"] as const) {
+  // (192) Đã dịch xong thì không có khối "Tiêu đề".
+  for (const kind of ["body", "comment"] as const) {
     const b = block(page, kind);
     await expect(b).toHaveAttribute("data-ja-open", "false");
     const col = b.getByTestId("content-vi");

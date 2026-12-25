@@ -141,12 +141,11 @@ test("AC-1 Thu gọn và nhớ", async ({ browser, baseURL, harness }) => {
   await page.reload();
   await expectWideMenu(page);
 
-  for (const keys of ["Control+b", "Meta+b"]) {
-    await page.keyboard.press(keys);
-    await expectRail(page);
-    await page.keyboard.press(keys);
-    await expectWideMenu(page);
-  }
+  // Ctrl+B, trên macOS là Cmd+B.
+  await page.keyboard.press("ControlOrMeta+b");
+  await expectRail(page);
+  await page.keyboard.press("ControlOrMeta+b");
+  await expectWideMenu(page);
   await ctx.close();
 });
 
