@@ -25,7 +25,7 @@ export function AccountPage() {
   });
   const user = session.data?.state === "authenticated" ? session.data.user : null;
   return (
-    <PageLayout topbar={<TopbarTitle>Tài khoản</TopbarTitle>} data-testid="account-page">
+    <PageLayout width="form" topbar={<TopbarTitle>Tài khoản</TopbarTitle>} data-testid="account-page">
       <AccountArea>
         <div className={styles.body}>
           <section aria-labelledby="account-info-h" className={styles.section}>

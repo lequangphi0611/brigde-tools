@@ -106,7 +106,7 @@ src/
 
 | Component | Dùng cho |
 |---|---|
-| `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`) |
+| `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó. `width="form"` (191): trang cài đặt, tài khoản, danh sách gọn có ruột 880px, không tự đặt `max-width` ở trang. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`) |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
 | `TextControl.module.css` | dáng chung của ô nhập (191): `composes` một trong `control` / `compact` / `area`, thêm `mono` / `invalid`; nơi dùng chỉ đặt bề rộng; đè thuộc tính khác thì viết `input.x` / `textarea.x` |

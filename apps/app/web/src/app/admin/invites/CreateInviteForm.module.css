@@ -1,13 +1,13 @@
 .section { display: flex; flex-direction: column; gap: var(--space-3); }
 .section h2 { margin: 0; }
-.form { display: flex; flex-direction: column; gap: var(--space-4); max-width: var(--measure); }
+.form { display: flex; flex-direction: column; gap: var(--space-4); }
 .tool { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .tool legend { padding: 0; margin-bottom: var(--space-1); }
 .meta { margin: 0; color: var(--ink-muted); }
 .field { display: flex; flex-direction: column; gap: var(--space-1); }
 .select { composes: control from "../../../shared/ui/TextControl.module.css"; max-width: 240px; }
 .actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.created { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); max-width: var(--measure); }
+.created { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
 .created p { margin: 0; }
 .urlRow { display: flex; gap: var(--space-2); align-items: center; }
 .url { composes: control mono from "../../../shared/ui/TextControl.module.css"; flex: 1; }

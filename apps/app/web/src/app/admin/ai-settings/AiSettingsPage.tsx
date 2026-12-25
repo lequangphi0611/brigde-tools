@@ -25,7 +25,7 @@ export function AiSettingsPage() {
   const reentry = view !== undefined ? reentryTitle(view) : null;
 
   return (
-    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="admin-ai-settings-page">
+    <PageLayout width="form" topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="admin-ai-settings-page">
       <div className={styles.body}>
         <p className={`${styles.muted} t-meta`}>{copy.intro}</p>
         {view === undefined || providerView === undefined ? (

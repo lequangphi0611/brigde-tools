@@ -11,7 +11,7 @@ import styles from "./InvitesPage.module.css";
 export function InvitesPage() {
   const network = useInviteNetwork();
   return (
-    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="admin-invites-page">
+    <PageLayout width="form" topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="admin-invites-page">
       <div className={styles.body}>
         {network === "loopback" ? (
           <Notice testId="invite-lan-hint" variant="warning" role="note" flush>

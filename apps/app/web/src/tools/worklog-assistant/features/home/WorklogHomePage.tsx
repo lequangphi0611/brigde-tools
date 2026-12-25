@@ -29,7 +29,7 @@ export function WorklogHomePage() {
     : {};
 
   return (
-    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="worklog-home" data-state={state}>
+    <PageLayout width="form" topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="worklog-home" data-state={state}>
       <div className={styles.body}>
         <p className={`${styles.lead} t-body`}>{copy.lead}</p>
         {state === "loading" ? (

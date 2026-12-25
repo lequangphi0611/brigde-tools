@@ -18,7 +18,7 @@ export function SlackConnectionsPage() {
   const query = useSlackConnections();
   const view = query.data;
   return (
-    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="catchup-connections-page">
+    <PageLayout width="form" topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="catchup-connections-page">
       <div className={styles.body}>
         <p className={`${styles.intro} t-meta`}>{copy.lead}</p>
         {view !== undefined ? (

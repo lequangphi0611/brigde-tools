@@ -45,7 +45,7 @@ export function MemoListPage() {
   const focusTitle = (): void => queueMicrotask(() => titleRef.current?.focus());
 
   return (
-    <PageLayout data-testid="catchup-memos-page" topbar={<TopbarTitle titleRef={titleRef}>{listCopy.title}</TopbarTitle>}>
+    <PageLayout width="form" data-testid="catchup-memos-page" topbar={<TopbarTitle titleRef={titleRef}>{listCopy.title}</TopbarTitle>}>
       <div className={styles.listPage}>
         <div role="status">
           {deleted !== null ? <p className="t-ui" data-testid="catchup-memos-deleted">{listCopy.deleted(deleted)}</p> : null}
