@@ -1,6 +1,6 @@
 # 151a — Gợi ý cho hôm nay (việc gõ tay)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`); phần lớn ở web
 - Cần UI: **có**
@@ -300,3 +300,9 @@ Mỗi bước một commit, theo TDD.
 | GATE 2 | 2026-12-25 | Orchestrator duyệt canvas theo quyền uỷ: mỗi gợi ý hai dòng chữ (38px); "Gợi ý (0)" khi khu đang mở chỉ còn dòng giữ chỗ; cách đếm "a trên b"; "Xem cả n", "Thu gọn" là một lần sắp lại của nhóm; focus rời dòng giữ chỗ |
 | 3 E2e | 2026-12-25 | 40 test, AC-1 tới AC-10; đỏ 40/40 vì chưa có khu gợi ý (orchestrator tự chạy lại) |
 | GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, nhận các chỗ tự hiểu: hôm qua ghi "Đánh dấu 1 ngày trước"; mở trang lúc chưa có gợi ý thì `aria-expanded` là false tới khi bấm nút hoặc sắp lại; tên đủ ở `title` |
+| 4 Implement | 2026-12-25 | `13dfc6f9` tới `26e65d47`; sửa theo review `bee274bc`, theo dùng thử `4382866d` |
+| 6 Review | 2026-12-25 | Không must-fix; should-fix (việc đổi nhóm bị ghi "Không còn cần gợi ý") và ba nit đã sửa. Để cho 151b: rời trang rồi quay lại thì khu sắp theo cache |
+| 5b Dùng thử | 2026-12-25 | Xong 7/7 việc. Đã sửa: việc hạn hôm nay bị ba việc quá hạn che, "Thu gọn" khi còn thiếu việc, bấm đúp chọn nhầm. Chờ user chọn: đặt hạn "hôm nay" bằng một lần bấm; câu trống của dải chưa nhắc nút "Chọn" |
+| 5 Verify | 2026-12-25 | Trên `4ef688b8` (đã gộp `main`): typecheck, 9176 unit xanh; e2e 1579 xanh, 2 đỏ không do story: 159 AC-9 (test đọc danh sách request quá sớm, app lưu đúng; sửa cách chờ ở 7 chỗ của 159, khoá lại, 53/53) và 092 AC-5 (Worklog, chưa rõ nguyên nhân) |
+| 6b Có gì mới | 2026-12-25 | Có note, một mục |
+| Đóng | 2026-12-25 | Story done theo quyền uỷ |

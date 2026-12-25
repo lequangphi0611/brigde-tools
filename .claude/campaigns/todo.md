@@ -32,7 +32,7 @@
 | 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | ✅ (story 161; user duyệt khoá lại 092 ngày 2026-12-24) | d034986 |
 | 3e-1b | 162 menu ⋯ thành dropdown có icon, thêm "Lên đầu" (user yêu cầu 2026-12-24; làm trước 150a vì 150a thêm nút vào menu này) | /feature | ✅ | eb0f1cd8 |
 | 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | ✅ | ca06e0ca |
-| 3e-3 | 151a gợi ý hai nhóm cho việc gõ tay (tách từ 151, làm trước K1) | /feature | đang làm | |
+| 3e-3 | 151a gợi ý hai nhóm cho việc gõ tay (tách từ 151, làm trước K1) | /feature | ✅ | 4382866d |
 | 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -57,6 +57,9 @@ Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không c
 - 162: menu đứng yên nên "Dời phải" liên tiếp đưa sticky chui dưới menu (bấm ra ngoài là thấy lại); từ dùng thử, chờ user chọn: thêm cách đặt thẳng vào vị trí bất kỳ, câu ở khay của lệnh trước còn nằm lại.
 - 162: canvas https://claude.ai/artifact/MeRFYT4udfyDaXWpjjkgLH, user chưa xem; mục menu có icon kèm chữ (không bỏ chữ); ở màn hẹp bấm "Lên" liên tiếp thì tên việc có thể chui dưới menu.
 - 162: "Lên đầu" cho việc từng bị bỏ ở GATE design 147, nay user yêu cầu lại; có ở cả việc, sticky và dải Hôm nay (orchestrator chọn). Bấm ra ngoài nay đóng menu. Khoá lại 2 chỗ ở e2e 157 theo quyền uỷ. Bỏ "chừa 18px khi mở ⋯" đã duyệt ở 150a, vì menu nổi không cần nữa.
+- E2e ngoài Todo đỏ một lần khi máy bận, chạy lại xanh, chưa sửa: 030 AC-20, 006b AC-A2 (Issue Translator), 092 AC-5 (Worklog, khác lỗi đã sửa ở 161). Đề xuất một `/bugfix`.
+- 159: khoá lại 7 chỗ của e2e 159 (chờ danh sách request bằng `expect.poll`, không đổi điều kiện kiểm); lỗi kỹ thuật của test, app đúng.
+- 151a: từ dùng thử, chờ user chọn: đặt hạn "hôm nay" bằng một lần bấm; câu trống của dải nhắc nút "Chọn" (đổi e2e 147). Canvas https://claude.ai/artifact/PhEmvd3Ao9Hah8o9U5LTbB, user chưa xem.
 - 151a: "sắp tới" là hôm nay cộng 3 ngày; mỗi nhóm hiện 3 việc kèm "Xem cả n"; việc gốc nhường việc con; tự gập khi dải đủ 3 mục, dưới 900px mặc định gập; việc thôi đủ điều kiện để lại dòng xám tới lần sắp lại.
 - 150a: từ dùng thử, chờ user chọn: thêm "Bỏ hạn" thẳng vào menu; câu giải thích ở menu của việc đã xong; ô hạn khuất nút Lưu ở màn thấp.
 - 150a: khoá lại ba test e2e 162 (AC-2, AC-5, AC-8) vì menu có thêm hai mục của 150a.
