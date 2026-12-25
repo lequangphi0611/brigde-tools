@@ -176,7 +176,8 @@ export class HttpSlackGateway implements SlackGateway {
   }
 
   private call(method: SlackReadMethod, token: SlackUserToken | null, params: Record<string, string>, opts: SlackCallOptions) {
-    const timeout = AbortSignal.timeout(opts.timeoutMs);
+    // `AbortSignal.timeout` chỉ nhận số nguyên ms (ném `ERR_OUT_OF_RANGE` với số lẻ); hạn tính từ `performance.now()` thường là số lẻ.
+    const timeout = AbortSignal.timeout(Math.max(1, Math.ceil(opts.timeoutMs)));
     const signal = opts.signal ? AbortSignal.any([timeout, opts.signal]) : timeout;
     return callSlackWebApi(this.fetchImpl, method, token, params, signal);
   }
