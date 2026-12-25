@@ -10,7 +10,6 @@ import styles from "./TodaySuggestions.module.css";
 export interface SuggestionGroupView {
   readonly group: SuggestionGroup;
   readonly view: GroupView;
-  readonly expanded: boolean;
 }
 
 interface TodaySuggestionsProps {
@@ -69,7 +68,8 @@ function AddButton({ title, busy, onAdd, onFocusLost }: { readonly title: string
   return (
     <span ref={ref} className={`${styles.add} ${busy ? styles.busy : ""}`}>
       {/* `aria-disabled` chứ không `disabled`: focus ở lại nút khi đang gửi. */}
-      <Button data-testid="todo-suggestion-add" variant="ghost" aria-label={todoCopy.suggestChooseLabel(title)} aria-disabled={busy} onClick={() => (busy ? undefined : onAdd())}>
+      {/* `detail > 1`: lần bấm sau của bấm đúp, lúc đó danh sách đã dịch và con trỏ nằm trên việc khác. Bàn phím là 0. */}
+      <Button data-testid="todo-suggestion-add" variant="ghost" aria-label={todoCopy.suggestChooseLabel(title)} aria-disabled={busy} onClick={(event) => (busy || event.detail > 1 ? undefined : onAdd())}>
         {todoCopy.suggestChoose}
       </Button>
     </span>
@@ -80,7 +80,7 @@ function AddButton({ title, busy, onAdd, onFocusLost }: { readonly title: string
 export function TodaySuggestions({ day, groups, busy, onAdd, onExpand, onFocusLost }: TodaySuggestionsProps) {
   return (
     <section className={styles.area} data-testid="todo-suggestions" aria-label={todoCopy.suggestAreaLabel}>
-      {groups.map(({ group, view, expanded }) => (
+      {groups.map(({ group, view }) => (
         <div key={group} className={styles.group} data-testid="todo-suggestion-group" data-group={group}>
           <div className={styles.head}>
             {/* `title`: tên nhóm bị cắt ở cột hẹp. */}
@@ -94,8 +94,8 @@ export function TodaySuggestions({ day, groups, busy, onAdd, onExpand, onFocusLo
             ) : null}
             {view.expandable ? (
               <span className={styles.expand}>
-                <Button variant="ghost" size="compact" data-testid="todo-suggestion-expand" aria-expanded={expanded} aria-describedby={titleId(group)} onClick={() => onExpand(group)}>
-                  {expanded ? todoCopy.suggestCollapse : todoCopy.suggestShowAll(view.total)}
+                <Button variant="ghost" size="compact" data-testid="todo-suggestion-expand" aria-expanded={!view.partial} aria-describedby={titleId(group)} onClick={() => onExpand(group)}>
+                  {view.partial ? todoCopy.suggestShowAll(view.total) : todoCopy.suggestCollapse}
                 </Button>
               </span>
             ) : null}

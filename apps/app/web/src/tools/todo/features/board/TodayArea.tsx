@@ -5,7 +5,7 @@ import type { BoardDto } from "./api.ts";
 import { chooseForToday } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
-import { arrangement, arrangementKey, focusAfterChoose, groupView, openByDefault, type Expanded, type Slots } from "./suggestion-list.ts";
+import { arrangement, arrangementKey, expandedAfterClick, focusAfterChoose, GROUP_SIZE, groupView, openByDefault, type Expanded, type Slots } from "./suggestion-list.ts";
 import { refKey, suggest, taskCandidates, type Candidate, type SuggestionGroup, type SuggestionRef, type Suggestions } from "./suggestions.ts";
 import { TodaySuggestions } from "./TodaySuggestions.tsx";
 import { TodayStrip } from "./TodayStrip.tsx";
@@ -56,14 +56,15 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
   const [memory, setMemory] = useState<{ readonly key: string; readonly slots: Slots } | null>(null);
   let slots = memory?.slots;
   if (memory?.key !== key || slots === undefined) {
-    slots = arrangement(found, expanded);
+    slots = arrangement(found, expanded, day);
     // Chỉnh state ngay lúc vẽ (mẫu của React): component này vẽ lại liền, không qua một khung hình sai.
     setMemory({ key, slots });
   }
 
   const total = found.soon.length + found.important.length;
   const shown = open && slots.soon.length + slots.important.length > 0;
-  const groups = GROUPS.filter((g) => slots[g].length > 0).map((group) => ({ group, view: groupView(slots, found, group, expanded[group]), expanded: expanded[group] }));
+  const viewOf = (group: SuggestionGroup) => groupView(slots, found, group, expanded[group]);
+  const groups = GROUPS.filter((g) => slots[g].length > 0).map((group) => ({ group, view: viewOf(group) }));
 
   const toggle = (): void => {
     // Gập lúc chỉ còn dòng giữ chỗ thì nút mất theo: focus về tiêu đề dải, như khi dải trống (147).
@@ -74,12 +75,22 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
   };
 
   const expand = (group: SuggestionGroup): void => {
-    const next = { ...expanded, [group]: !expanded[group] };
+    const view = viewOf(group);
+    const next = { ...expanded, [group]: expandedAfterClick(view) };
+    const sorted = arrangement(found, next, day)[group];
     setExpandedOn({ day, groups: next });
-    setMemory({ key, slots: { ...slots, [group]: arrangement(found, next)[group] } });
+    setMemory({ key, slots: { ...slots, [group]: sorted } });
+    // Không quá ba việc: hiện đủ rồi thì nút mất, focus sang "Chọn" của việc vừa hiện thêm.
+    if (view.partial && view.total <= GROUP_SIZE) revealed.current = sorted.find((ref) => !slots[group].some((old) => refKey(old) === refKey(ref))) ?? sorted[0] ?? null;
   };
 
   const request = useRef<FocusRequest | null>(null);
+  const revealed = useRef<SuggestionRef | null>(null);
+  useLayoutEffect(() => {
+    if (revealed.current === null) return;
+    addButton(revealed.current)?.focus({ preventScroll: true });
+    revealed.current = null;
+  });
   useLayoutEffect(() => {
     const wanted = request.current;
     if (wanted === null) return;

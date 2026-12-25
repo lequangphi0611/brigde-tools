@@ -45,6 +45,8 @@ Một hàm thuần ở web, không đọc đồng hồ, không biết "việc g�
 4. **Quan trọng mà hạn xa hơn 3 ngày:** không gợi ý; tự vào nhóm 2 khi tới gần.
 5. **Việc gốc nhường việc con:** bỏ một việc nếu bất kỳ việc chưa xong nào trong nhánh dưới nó cũng đủ điều kiện, đang ở Hôm nay, hoặc là việc hôm trước. Việc gốc ở Hôm nay thì việc con vẫn được gợi ý.
 6. Mỗi nhóm hiện tối đa 3 việc; nhiều hơn thì có nút "Xem cả n" để hiện hết nhóm đó, để việc quá hạn lâu không che mất việc hạn hôm nay.
+   - Thêm sau dùng thử: nhóm "Sắp tới hạn" đang thu gọn mà ba việc đầu không có việc hạn hôm nay (trong nhóm thì có) thì chỗ thứ ba dành cho việc hạn hôm nay đầu tiên; thứ tự không đổi.
+   - Thêm sau dùng thử: số đang hiện nhỏ hơn tổng của nhóm (kể cả khi tổng không quá ba) thì ghi "a trên b" và nút là "Xem cả b"; bấm thì sắp lại nhóm đó và hiện đủ. "Thu gọn" chỉ có khi đang hiện đủ và tổng trên ba.
 
 ## Acceptance criteria
 
@@ -80,6 +82,9 @@ Scenario: AC-3 Thứ tự và mức tối đa
   Then nhóm hiện đủ năm việc đúng thứ tự, nút thành "Thu gọn" với aria-expanded là true và giữ focus, nhóm kia không đổi
   And chọn một việc thì nhóm vẫn hiện đủ; bấm "Thu gọn" thì về ba việc; tải lại trang thì về ba việc
   And hai việc cùng hạn thì việc có cờ đứng trước
+  And quá hạn 5, 3, 1 ngày, hạn hôm nay, hạn 04/12 thì nhóm thu gọn hiện quá hạn 5, quá hạn 3, hạn hôm nay, ghi "3 trên 5"
+  And nhóm đang "Xem cả" mà có việc mới đủ điều kiện thì ghi "a trên b" và nút thành "Xem cả b", không phải "Thu gọn"
+  And lần bấm thứ hai của bấm đúp vào "Chọn" không chọn việc nào
 
 Scenario: AC-4 Việc không gợi ý
   Given việc quá hạn đã xong; việc quá hạn đang ở Hôm nay; việc quá hạn trong danh sách hôm trước
@@ -120,6 +125,7 @@ Scenario: AC-7 Bảng không nhảy khi thao tác ở bảng
   Then bảng sticky đứng yên
   And A không còn tên hay nút ở khu gợi ý, chỗ của nó giữ nguyên chiều cao với chữ "Không còn cần gợi ý"
   And số trong nút đổi ngay; việc mới đủ điều kiện vào danh sách ở lần sắp lại kế tiếp
+  And nhóm đang có trên màn mà thiếu việc mới thì hiện "a trên b" và "Xem cả b" ở tiêu đề nhóm (tiêu đề không cao thêm, bảng đứng yên)
   When dải Hôm nay đổi mục, khu được mở lại, trang được tải lại hoặc sang ngày mới
   Then khu gợi ý sắp lại đủ, không còn dòng giữ chỗ
   And hoàn tác hoặc bỏ tick A trước lúc đó thì A hiện lại đúng chỗ cũ

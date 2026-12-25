@@ -23,8 +23,17 @@ export type Expanded = Readonly<Record<SuggestionGroup, boolean>>;
 
 const slotsOf = (list: readonly Candidate[], expanded: boolean): SuggestionRef[] => (expanded ? list : list.slice(0, GROUP_SIZE)).map((c) => c.ref);
 
-export const arrangement = (found: Suggestions, expanded: Expanded): Slots => ({
-  soon: slotsOf(found.soon, expanded.soon),
+/** Thu gọn mà ba việc đầu đều quá hạn thì chỗ thứ ba dành cho việc hạn hôm nay, để nó không bị che. `list` xếp theo hạn. */
+function withDueToday(list: readonly Candidate[], expanded: boolean, day: string): SuggestionRef[] {
+  const slots = slotsOf(list, expanded);
+  if (expanded || list.slice(0, GROUP_SIZE).some((c) => c.due === day)) return slots;
+  const today = list.find((c) => c.due === day);
+  return today === undefined ? slots : [...slots.slice(0, GROUP_SIZE - 1), today.ref];
+}
+
+/** Một lần sắp lại. `day`: hôm nay theo server. */
+export const arrangement = (found: Suggestions, expanded: Expanded, day: string): Slots => ({
+  soon: withDueToday(found.soon, expanded.soon, day),
   important: slotsOf(found.important, expanded.important),
 });
 
@@ -35,8 +44,9 @@ export interface GroupView {
   /** "a trên b": a việc còn hiện, b việc đang đủ điều kiện. */
   readonly shown: number;
   readonly total: number;
+  /** Còn việc chưa hiện (quá ba, hay việc mới chờ sắp lại): ghi "a trên b", nút là "Xem cả b". */
   readonly partial: boolean;
-  /** Có nút "Xem cả n" hoặc "Thu gọn". */
+  /** Có nút: "Xem cả n" khi `partial`, không thì "Thu gọn". */
   readonly expandable: boolean;
 }
 
@@ -54,9 +64,12 @@ export function groupView(slots: Slots, found: Suggestions, group: SuggestionGro
   });
   const shown = slots[group].filter((ref) => own.has(refKey(ref))).length;
   const total = found[group].length;
-  const expandable = total > GROUP_SIZE;
-  return { rows, shown, total, expandable, partial: expandable && shown < total };
+  const partial = shown < total;
+  return { rows, shown, total, partial, expandable: partial || (expanded && total > GROUP_SIZE) };
 }
+
+/** Bấm nút của nhóm: còn thiếu thì hiện đủ, đủ rồi thì thu gọn. Không quá ba việc thì sắp lại thường đã đủ, không cần nhớ "Xem cả". */
+export const expandedAfterClick = ({ partial, total }: GroupView): boolean => partial && total > GROUP_SIZE;
 
 /**
  * Việc nhận focus ở "Chọn" khi dòng thứ `index` của `group` không còn nút (vừa được chọn, hay thành dòng giữ chỗ): dòng còn việc từ chỗ đó
