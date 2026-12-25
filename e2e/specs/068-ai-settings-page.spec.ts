@@ -221,7 +221,7 @@ test("AC-5 Lỗi khi lưu key hiện tại chỗ, không lưu", async ({ page, h
   // Model trống không chặn nút Lưu (GATE 2): server trả invalid_model.
   await saveKey(page, { token: TOKEN, model: "" });
   await expect(error).toHaveAttribute("data-error", "invalid_model", T10);
-  await expect(error).toHaveText("Nhập model (1–200 ký tự, không có ký tự điều khiển).");
+  await expect(error).toHaveText("Chọn hoặc gõ tên model (1–200 ký tự).");
   await expect(page.getByTestId("ai-key-state")).toHaveAttribute("data-state", "not_set");
   expect(await appKeyState(page)).toBe("not_set");
 });

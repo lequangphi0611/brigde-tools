@@ -54,7 +54,7 @@ describe("068 AC-3 copy lỗi base URL (đủ 8 lý do)", () => {
 describe("068 AC-5 copy lỗi lưu key", () => {
   it("invalid_token, invalid_model, token_required theo trạng thái, kho bí mật, khác", () => {
     expect(keyErrorMessage("invalid_token", "not_set")).toBe("Key không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng.");
-    expect(keyErrorMessage("invalid_model", "set")).toBe("Chọn hoặc gõ tên model.");
+    expect(keyErrorMessage("invalid_model", "set")).toBe("Chọn hoặc gõ tên model (1–200 ký tự).");
     expect(keyErrorMessage("token_required", "not_set")).toBe("Nhập key để lưu.");
     expect(keyErrorMessage("token_required", "needs_reentry")).toBe("Key cần nhập lại: dán key rồi lưu.");
     expect(keyErrorMessage("secret_store_unavailable", "set")).toBe("Không ghi được kho bí mật (đĩa hoặc quyền thư mục). Xem log [ai-secrets] rồi thử lại.");

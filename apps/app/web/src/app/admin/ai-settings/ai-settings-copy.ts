@@ -57,7 +57,7 @@ export const copy = {
     sharedNote: "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này.",
     errors: {
       invalid_token: keyErrorsCopy.invalid_token,
-      invalid_model: "Chọn hoặc gõ tên model.",
+      invalid_model: "Chọn hoặc gõ tên model (1–200 ký tự).",
       token_required_new: keyErrorsCopy.token_required_new,
       token_required_reentry: keyErrorsCopy.token_required_reentry,
       provider_in_use: "Không xoá được: app đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá.",

@@ -32,7 +32,7 @@
   "e2e/specs/062-multi-admin.spec.ts": "bd67ff25a2b9897d5af6719912e573c9b5fce004a354859d37a3449fe7e9b9f8",
   "e2e/specs/063-members-compact-table.spec.ts": "ce2a16205747a15cf75e616423e0a35da86f09a1d1cc3c62cea3932872ac4b30",
   "e2e/specs/067-ai-secret-store.spec.ts": "a0891b208970139d6f193fbf852b7f8448c69560ae2519c6f6bb792b23b6504a",
-  "e2e/specs/068-ai-settings-page.spec.ts": "6a4a102c3cc377c00bd8633f3bb81b5b3aed638980afcad015c7cf7a3f61bf89",
+  "e2e/specs/068-ai-settings-page.spec.ts": "64178ea6a7b570cdac811c749e3267188b39dd79cb32e9113999634d5add9340",
   "e2e/specs/071-ai-provider-switch.spec.ts": "d6345495b4388aa09a88060274ebc067a3e192a04a6e4c872637226b95887ebb",
   "e2e/specs/072-provider-aware-diagnose.spec.ts": "51b2493876de99fdd6048ff42885d34755879208ef686a939c0c0ff9b516956a",
   "e2e/specs/073-member-ai-key.spec.ts": "eb6f640b6e9b640d8a7034f0bc4cb687170e522b9fbd8c8cc46c541e89bf8282",
