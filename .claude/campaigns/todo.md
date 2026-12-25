@@ -31,8 +31,8 @@
 | 3e | 159 kéo sticky tới vị trí bất kỳ (bản kéo thử ở bước design, ADR-0064) | /feature | ✅ | aef4f28 |
 | 3e-1 | E2e 092 (nhắc giờ Worklog) đỏ ngẫu nhiên: AC-9 "Banner tới giờ" (nguyên nhân ở Workflow log 145), AC-5 và AC-12 (đọc body khi trang đã chuyển đi; chưa chẩn đoán AC-5). User đồng ý thêm mục này 2026-12-24; **cho user xem bản sửa trước khi khoá lại 092** | /bugfix | ✅ (story 161; user duyệt khoá lại 092 ngày 2026-12-24) | d034986 |
 | 3e-1b | 162 menu ⋯ thành dropdown có icon, thêm "Lên đầu" (user yêu cầu 2026-12-24; làm trước 150a vì 150a thêm nút vào menu này) | /feature | ✅ | eb0f1cd8 |
-| 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | đang làm | |
-| 3e-3 | 151a gợi ý hai nhóm cho việc gõ tay (tách từ 151, làm trước K1) | /feature | chờ | |
+| 3e-2 | 150a cờ Quan trọng, hạn cho việc gõ tay (user đồng ý tách 2026-12-24, làm trước K1; chừa chỗ cho issue) | /feature | ✅ | ca06e0ca |
+| 3e-3 | 151a gợi ý hai nhóm cho việc gõ tay (tách từ 151, làm trước K1) | /feature | đang làm | |
 | 3f | 160 dây nối | /feature | **gác** (user 2026-12-24: tạm gác, có thể không làm); `next` bỏ qua mục này, chỉ làm khi user nói; hỏi lại ở replan sau K2 | |
 | 4 | 148 sticky issue của tôi | /feature | chờ (cần user: K1; ADR-0061 trước spec) | |
 | 5 | 149 issue vào Hôm nay | /feature | chờ | |
@@ -57,6 +57,7 @@ Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không c
 - 162: menu đứng yên nên "Dời phải" liên tiếp đưa sticky chui dưới menu (bấm ra ngoài là thấy lại); từ dùng thử, chờ user chọn: thêm cách đặt thẳng vào vị trí bất kỳ, câu ở khay của lệnh trước còn nằm lại.
 - 162: canvas https://claude.ai/artifact/MeRFYT4udfyDaXWpjjkgLH, user chưa xem; mục menu có icon kèm chữ (không bỏ chữ); ở màn hẹp bấm "Lên" liên tiếp thì tên việc có thể chui dưới menu.
 - 162: "Lên đầu" cho việc từng bị bỏ ở GATE design 147, nay user yêu cầu lại; có ở cả việc, sticky và dải Hôm nay (orchestrator chọn). Bấm ra ngoài nay đóng menu. Khoá lại 2 chỗ ở e2e 157 theo quyền uỷ. Bỏ "chừa 18px khi mở ⋯" đã duyệt ở 150a, vì menu nổi không cần nữa.
+- 150a: từ dùng thử, chờ user chọn: thêm "Bỏ hạn" thẳng vào menu; câu giải thích ở menu của việc đã xong; ô hạn khuất nút Lưu ở màn thấp.
 - 150a: khoá lại ba test e2e 162 (AC-2, AC-5, AC-8) vì menu có thêm hai mục của 150a.
 - 150a: user duyệt design và năm câu hỏi mở theo đề xuất (2026-12-24). Tách 151a (gợi ý cho việc gõ tay) làm trước K1: orchestrator tự quyết theo quyền uỷ, báo user. Migration là **0051** (catchup đã vào `main` với 0048–0050).
 - PR #46 (145–147, 154–156) đã merge 2026-12-23, migration 0043–0045 không trùng. 157 trở đi ở PR mới, cùng tên nhánh, làm lại từ `main`; chỉ tạo PR khi user yêu cầu.
@@ -88,6 +89,7 @@ Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không c
 - 155: khoá thêm 3 e2e mới, user duyệt 2026-12-23; không đổi test nào đã khoá.
 
 ## Việc user phải làm tay
+- 150a: trên Chrome/Edge Windows: thứ tự ngày/tháng trong ô hạn, chọn bằng lịch (lịch có bị cắt không), Escape khi lịch mở, Unikey/EVKey trong ô ngày.
 - 162: trên Chrome/Edge Windows: ô "Chuyển sang…" trong menu (danh sách hiện đủ, chọn xong menu không đóng), cuộn bằng thanh cuộn thì menu đóng, chạm và vuốt nếu có màn cảm ứng.
 - 159: kéo bằng touchpad và màn cảm ứng (nếu có), lăn chuột lúc đang kéo, đi bằng Tab trên bảng đã xếp, kéo lúc Unikey/EVKey đang soạn chữ; xem trên Windows bằng font Segoe UI.
 - 145: thử gõ Enter bằng Unikey/EVKey trên Windows (việc không bị gửi nửa chừng hay gửi hai lần).

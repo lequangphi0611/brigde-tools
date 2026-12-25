@@ -1,6 +1,6 @@
 # 150a — Cờ Quan trọng và hạn cho việc gõ tay
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board (`tools/todo/contexts/task-board` dưới `apps/app/src`)
 - Cần UI: **có**
@@ -375,3 +375,8 @@ Mỗi bước một commit, theo TDD.
 | GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, nhận các chỗ `e2e-writer` tự hiểu (mất câu trả lời khi lưu hạn thì báo lỗi và giữ ô; svg quá hạn nằm trong `todo-task-due`) |
 | 4 Implement | 2026-12-25 | `be256142` tới `83e12a9d`; migration 0051. Ba test của 162 kể menu cũ, đã sửa và khoá lại |
 | 6 Review (advisor) | 2026-12-25 | advisor (review): không mục chặn. Để lại — 149: `ItemRef` thành union theo `kind`, một hàm chuyển hàng chung cho `sqlite-today-repository.ts` và `sqlite-signal-repository.ts` (`Number(ref_id)` hỏng với id issue); 150b: `GetBoard`, `SetImportant`, `SetDue` rẽ nhánh theo `kind`; 151: API trả thêm mốc đánh dấu |
+| 6 Review | 2026-12-25 | Đạt, 4 nit: bỏ nhánh focus thừa và bổ sung tài liệu ở `ff4132b3`; 409 khi tick còn đang gửi ghi vào "Bẫy đã biết"; chữ thò khỏi nền dòng tối đa 12px để lại |
+| 5 Verify | 2026-12-25 | E2e 1540 xanh trên `e7cf3985`, sau `ff4132b3` chạy lại 150a (DejaVu Sans) và 157: xanh. Unit: chạy chung với e2e đỏ 3 test vì quá 5 giây; chạy một mình trên mã cuối 9136 xanh. Test chuỗi ngẫu nhiên có giới hạn 20 giây |
+| 5b Dùng thử | 2026-12-25 | Xong 7/7 việc. Vướng, chờ user chọn: ô ngày theo locale trình duyệt (MM/DD ở máy thử) ngược với dòng chữ dưới; "Bỏ hạn" chỉ có trong "Đổi hạn"; menu của việc đã xong không nói vì sao thiếu mục hạn; mở ô hạn ở màn thấp có thể khuất nửa nút Lưu |
+| 6b Có gì mới | 2026-12-25 | Có note, một mục |
+| Đóng | 2026-12-25 | Story done theo quyền uỷ |
