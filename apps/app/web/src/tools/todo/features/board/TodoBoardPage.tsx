@@ -145,7 +145,7 @@ export function TodoBoardPage() {
     setReturnTo(null);
     focusRowActions(nearestShownOrigin(returnTo, tree, order));
   }, [returnTo]);
-  // Sticky ẩn thì hàng nút đang mở trong nó đóng theo, hiện lại không còn mở sẵn.
+  // Sticky ẩn thì menu đang mở trong nó đóng theo, hiện lại không còn mở sẵn.
   const menuSticky = menuStickyId(openMenu);
   const menuHidden = menuSticky !== null && !order.includes(menuSticky) && tree.stickies.some((s) => s.id === menuSticky);
   useLayoutEffect(() => {

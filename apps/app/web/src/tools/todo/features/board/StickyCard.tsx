@@ -237,19 +237,23 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
   const leavingRows = useRef(new Set<string>());
 
   /**
-   * Cho dòng `clientKey` rời sticky (xoá, chuyển đi, hay đổi chỗ mà hoá ra đã bị xoá ở nơi khác): rời thật thì đóng hàng nút và đưa focus tới ⋯ của dòng kế (không còn thì ô ghi
+   * Cho dòng `clientKey` rời sticky (xoá, chuyển đi, hay đổi chỗ mà hoá ra đã bị xoá ở nơi khác): rời thật thì đóng menu và đưa focus tới ⋯ của dòng kế (không còn thì ô ghi
    * nhanh), trừ khi người dùng đã sang chỗ khác.
    */
   const leaveRow = async (clientKey: string, act: () => Promise<boolean>): Promise<void> => {
     const next = focusAfterDelete([...held.open, ...done.rows], clientKey);
     leavingRows.current.add(clientKey);
-    const left = await act().finally(() => leavingRows.current.delete(clientKey));
-    if (!left) return;
-    closeMenu(menuKeys.task(sticky.id, clientKey));
-    const section = sectionRef.current;
-    if (!focusStayed(section?.querySelector(`[data-key="${clientKey}"]`))) return;
-    const target = next === null ? null : section?.querySelector<HTMLElement>(`[data-key="${next}"] [data-testid="todo-task-actions"]`);
-    (target ?? inputRef.current)?.focus();
+    // Giữ khoá tới khi dời focus xong: dòng có thể rời trang giữa chừng, và lúc đó chưa được coi là "mất lúc menu mở".
+    try {
+      if (!(await act())) return;
+      closeMenu(menuKeys.task(sticky.id, clientKey));
+      const section = sectionRef.current;
+      if (!focusStayed(section?.querySelector(`[data-key="${clientKey}"]`))) return;
+      const target = next === null ? null : section?.querySelector<HTMLElement>(`[data-key="${next}"] [data-testid="todo-task-actions"]`);
+      (target ?? inputRef.current)?.focus();
+    } finally {
+      leavingRows.current.delete(clientKey);
+    }
   };
 
   const movable = view.open.flatMap((r) => (r.taskId === null ? [] : [r.taskId]));
@@ -265,7 +269,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
       void leaveRow(clientKey, () => reorderTask({ taskId, stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count)));
     };
     const { up, down, index } = targets;
-    // Không chuyển một việc vào nhánh của chính nó (157). Danh sách đích chỉ cần khi hàng nút đang mở.
+    // Không chuyển một việc vào nhánh của chính nó (157). Danh sách đích chỉ cần khi menu đang mở.
     const branch = menu ? branchOfTask(childOf, taskId) : null;
     const first = topTarget(movable, taskId);
     return {
@@ -327,7 +331,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
       target = neighbour?.querySelector<HTMLElement>('[data-testid="todo-sticky-actions"]');
     }
     if (!(await deleteSticky({ stickyId: sticky.id, name: sticky.name, openCount: view.openCount, branch, inChild: from !== null }))) return;
-    // Nếu không đóng, "Hoàn tác" trả sticky về với hàng nút vẫn mở.
+    // Nếu không đóng, "Hoàn tác" trả sticky về với menu vẫn mở.
     closeMenu(menuKey);
     if (!focusStayed(section)) return;
     if (from === null) target?.focus();

@@ -253,14 +253,14 @@ export const clientKeysOf = (board: BoardDto): ReadonlySet<string> => new Set(bo
 
 /** Khoá của menu ⋯ đang mở: cả bảng mỗi lúc một menu. */
 export const menuKeys = {
-  /** Kèm sticky: việc vừa chuyển đi không mang theo hàng nút đang mở. */
+  /** Kèm sticky: việc vừa chuyển đi không mang theo menu đang mở. */
   task: (stickyId: number, clientKey: string): string => `task:${stickyId}:${clientKey}`,
   sticky: (stickyId: number): string => `sticky:${stickyId}`,
-  /** Kèm ngày: sang ngày mới thì hàng nút của dải cũ không tự mở lại. */
+  /** Kèm ngày: sang ngày mới thì menu của dải cũ không tự mở lại. */
   today: (day: string, taskId: number): string => `today:${day}:${taskId}`,
 };
 
-/** Sticky chứa hàng nút đang mở; `null` = không mở, hoặc là hàng nút của dải Hôm nay. */
+/** Sticky chứa menu đang mở; `null` = không mở, hoặc là menu của dải Hôm nay. */
 export function menuStickyId(key: string | null): number | null {
   const [kind, id] = key?.split(":") ?? [];
   return kind === "sticky" || kind === "task" ? Number(id) : null;

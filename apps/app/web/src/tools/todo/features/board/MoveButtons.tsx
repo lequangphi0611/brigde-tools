@@ -18,7 +18,7 @@ const WAYS: ReadonlyArray<readonly [MoveWay, string]> = [
   ["down", todoCopy.moveDown],
 ];
 
-/** Hai hàng nút. Không bao giờ báo bận: mỗi lần bấm vào hàng lệnh, giữ phím thì đi liên tục. */
+/** Hai hàng mục. Không bao giờ báo bận: mỗi lần bấm vào hàng lệnh, giữ phím thì đi liên tục. */
 export function MoveButtons({ move }: { readonly move: StickyMove }) {
   return (
     <div className={menu.pairs} data-testid="todo-sticky-move-group">
