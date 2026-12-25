@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
+import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
+import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
+import { dayCopy } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey, type TurnError } from "./api.ts";
 import { boardNav, boardTotalView } from "./board-logic.ts";
@@ -191,7 +194,7 @@ export function WorklogChatPage() {
 
   return (
     <PageLayout
-      topbar={<TopbarTitle>{copy.title}</TopbarTitle>}
+      topbar={<WorklogTrail parent={dayCopy.title} to="/worklog-assistant/day" search={boardDate === null ? {} : { date: boardDate }} title={copy.title} />}
       data-testid="worklog-chat"
       data-state={loadState}
       {...(boardDate !== null ? { "data-date": boardDate } : {})}
@@ -222,6 +225,7 @@ export function WorklogChatPage() {
           {draftBlock}
         </DraftBoard>
       </div>
+      <LeaveGuard dirty={board.dirty} />
       {logDialog !== null ? <LogBatchDialog dates={logDialog.dates} onClose={closeLog} onRefresh={refreshAfterBatch} /> : null}
     </PageLayout>
   );

@@ -7,6 +7,7 @@ import {
   issueCount,
   issueText,
   MAX_ENTRIES_PER_DAY,
+  refMissingFromDescription,
   showDurationError,
   showIssues,
   showOutside,
@@ -70,7 +71,7 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
         </span>
         <span className={styles.logAction} ref={logButtonRef}>
           <Button
-            variant="secondary"
+            variant={log.enabled ? "primary" : "secondary"}
             data-testid="worklog-board-log"
             disabled={!log.enabled}
             {...(log.hint !== null ? { "aria-describedby": logHintId } : {})}
@@ -93,11 +94,6 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
         </p>
       ) : (
         <>
-          <div className={`${styles.entryGrid} ${styles.columns} t-meta`} aria-hidden="true">
-            <span>{d.columns.ticket}</span>
-            <span>{d.columns.ref}</span>
-            <span>{d.columns.duration}</span>
-          </div>
           {state.rows.map((row, i) => (
             <EntryRow
               key={row.key}
@@ -186,7 +182,7 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
             <Button variant="secondary" data-testid="worklog-board-discard" disabled={(!dirty && !state.attempted && state.issues.length === 0) || saving} onClick={onDiscard}>
               {copy.board.discard}
             </Button>
-            <Button variant="primary" type="submit" data-testid="worklog-board-save" disabled={saving || state.conflict !== null} {...(saving ? { "aria-busy": true } : {})}>
+            <Button variant={log.enabled ? "secondary" : "primary"} type="submit" data-testid="worklog-board-save" disabled={saving || state.conflict !== null} {...(saving ? { "aria-busy": true } : {})}>
               {saving ? copy.board.saving : copy.board.save}
             </Button>
           </div>
@@ -222,6 +218,8 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
     const issue = issueOf(field);
     return issue === undefined ? null : { text: issueText(issue), path: issue.path, code: issue.code };
   };
+  const refNoteId = `${base}-ref-note`;
+  const refNote = refMissingFromDescription(row.ref, row.description);
   const fieldProps = (field: RowField, extra: readonly string[] = []) => {
     const err = errorOf(field);
     const describedBy = [err !== null ? errorId(field) : null, ...extra].filter((x) => x !== null).join(" ");
@@ -259,12 +257,20 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
           </IconButton>
         </span>
       </div>
+      {index === 1 ? (
+        <div className={`${styles.entryGrid} ${styles.columns} t-meta`} aria-hidden="true">
+          <span>{d.columns.ticket}</span>
+          <span>{d.columns.ref}</span>
+          <span>{d.columns.duration}</span>
+        </div>
+      ) : null}
       <div className={styles.entryGrid}>
         <div className={styles.cell}>
           <input
             className={`${styles.input} ${styles.mono}`}
             type="text"
             aria-label={d.ticketLabel(index)}
+            placeholder={d.ticketPlaceholder}
             data-testid="worklog-board-entry-ticket"
             value={row.ticket}
             autoComplete="off"
@@ -277,13 +283,13 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
               {d.outside}
             </span>
           ) : null}
-          {errorLine("ticket", errorOf("ticket"))}
         </div>
         <div className={styles.cell}>
           <input
             className={`${styles.input} ${styles.mono}`}
             type="text"
             aria-label={d.refLabel(index)}
+            placeholder={d.refPlaceholder}
             data-testid="worklog-board-entry-ref"
             value={row.ref}
             autoComplete="off"
@@ -291,7 +297,6 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             {...fieldProps("ref")}
             onChange={(e) => onEdit(row.key, "ref", e.target.value)}
           />
-          {errorLine("ref", errorOf("ref"))}
         </div>
         <div className={styles.cell}>
           <input
@@ -299,6 +304,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             type="text"
             inputMode="decimal"
             aria-label={d.durationLabel(index)}
+            placeholder={d.durationPlaceholder}
             data-testid="worklog-board-entry-duration"
             value={row.duration}
             autoComplete="off"
@@ -312,8 +318,10 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
               {d.missing}
             </span>
           ) : null}
-          {errorLine("duration", errorOf("duration"))}
         </div>
+        {errorLine("ticket", errorOf("ticket"))}
+        {errorLine("ref", errorOf("ref"))}
+        {errorLine("duration", errorOf("duration"))}
       </div>
       <textarea
         className={styles.textarea}
@@ -322,10 +330,15 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         placeholder={d.descriptionPlaceholder}
         data-testid="worklog-board-entry-description"
         value={row.description}
-        {...fieldProps("description")}
+        {...fieldProps("description", refNote ? [refNoteId] : [])}
         onChange={(e) => onEdit(row.key, "description", e.target.value)}
       />
       {errorLine("description", errorOf("description"))}
+      {refNote ? (
+        <p id={refNoteId} className={`${styles.muted} t-meta`} data-testid="worklog-board-entry-ref-note">
+          {copy.board.refNotInDescription}
+        </p>
+      ) : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}
     </div>
   );

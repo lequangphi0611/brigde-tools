@@ -37,6 +37,7 @@ export const copy = {
     loadError: { title: "Không tải được chat", body: "App không phản hồi: kiểm tra app còn chạy rồi thử lại.", retry: "Thử lại" },
   },
   table: {
+    region: "Bảng nháp",
     columns: { date: "Ngày", ticket: "Ticket log", ref: "Tham chiếu", duration: "Giờ", description: "Description", status: "Trạng thái" },
     label: (hm: string) => `Thay đổi nháp lúc ${hm}`,
     statusDraft: "Nháp",
@@ -53,6 +54,7 @@ export const copy = {
   },
   /** Bảng worklog đã log trong tin câu hỏi (101 D-5, UI-1, UI-3). */
   logged: {
+    region: "Worklog đã log",
     columns: { date: "Ngày", start: "Bắt đầu", ticket: "Ticket log", duration: "Giờ", summary: "Tiêu đề ticket", status: "Trạng thái" },
     label: (hm: string) => `Worklog đã log trên Jira, chụp lúc ${hm}`,
     status: "Đã log",
@@ -82,6 +84,7 @@ export const copy = {
     confirm: "Chat mới",
     cancel: "Huỷ",
   },
+  manualHint: "Không cần key vẫn log được: bấm Thêm dòng ở bảng nháp để tự nhập.",
   aiKeyLink: "Mở trang Key AI",
   aiNotice: {
     key_not_set: {
@@ -143,6 +146,9 @@ export const copy = {
       fromAi: "Từ AI",
       outside: "Ngoài bộ rule",
       missing: "Thiếu giờ",
+      ticketPlaceholder: "vd. ABC-123",
+      refPlaceholder: "vd. #12",
+      durationPlaceholder: "vd. 1h30",
       descriptionPlaceholder: "Description",
       ticketLabel: (i: number) => `Ticket log dòng ${i}`,
       refLabel: (i: number) => `Tham chiếu dòng ${i}`,
@@ -157,6 +163,8 @@ export const copy = {
     save: "Lưu nháp",
     saving: "Đang lưu…",
     dirty: "Có thay đổi chưa lưu",
+    loggedRegion: "Worklog trong ngày",
+    refNotInDescription: "Tham chiếu này chưa có trong Description. Jira chỉ nhận Description.",
     saved: "Đã lưu nháp.",
     unchanged: "Không có thay đổi.",
     issues: (n: number) => `Có ${n} lỗi, chưa lưu.`,
@@ -223,6 +231,7 @@ export const copy = {
       summary: (k: number) => `${k} dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log.`,
       unavailable: 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
     },
+    referenceHelp: "Jira chỉ nhận Description. Ghi tham chiếu đúng mẫu vào Description của dòng này, lưu nháp rồi log lại.",
     irreversible: "Ghi lên Jira không hoàn tác được trong tool. Jira có thể gửi email cho người theo dõi ticket.",
     confirm: (n: number) => `Log ${n} dòng lên Jira`,
     cancel: "Huỷ",

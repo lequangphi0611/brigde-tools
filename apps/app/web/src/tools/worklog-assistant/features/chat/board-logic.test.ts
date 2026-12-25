@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftDayDto } from "./api.ts";
-import { boardNav, boardReducer, boardTotalView, initialBoard, isDirty, issueCount, issueText, payloadOf, sameDay, showDurationError, showIssues, showOutside, type BoardState } from "./board-logic.ts";
+import { boardNav, boardReducer, boardTotalView, initialBoard, isDirty, issueCount, issueText, payloadOf, sameDay, showDurationError, showIssues, showOutside, type BoardState, refMissingFromDescription } from "./board-logic.ts";
 
 const TODAY = "2026-12-11";
 const DAY: DraftDayDto = {
@@ -161,5 +161,17 @@ describe("thanh ngày của bảng (UI-5 làm rõ 9, 12)", () => {
   it("chưa biết today hoặc ngày sai: không bước được", () => {
     expect(boardNav({ date: TODAY, today: null, dirty: false })).toMatchObject({ prev: { enabled: false }, next: { enabled: false }, today: { enabled: false } });
     expect(boardNav({ date: "hom-nay", today: TODAY, dirty: false })).toMatchObject({ label: "Hôm nay", prev: { enabled: false }, today: { enabled: true, date: TODAY } });
+  });
+});
+
+describe("refMissingFromDescription (190 B1)", () => {
+  it("nhắc khi Description không chứa đúng chữ ở ô Tham chiếu", () => {
+    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục")).toBe(true);
+    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục #101")).toBe(true);
+  });
+
+  it("không nhắc khi Description đã có tham chiếu hoặc ô Tham chiếu trống", () => {
+    expect(refMissingFromDescription(" acme/web#101 ", "Sửa bố cục (acme/web#101)")).toBe(false);
+    expect(refMissingFromDescription("  ", "Sửa bố cục")).toBe(false);
   });
 });

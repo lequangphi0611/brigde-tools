@@ -3,7 +3,8 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
+import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
 import type { RuleSetSummaryDto } from "./api.ts";
 import { OpenActiveLink } from "./OpenActiveLink.tsx";
 import { activeSetIdOf, rulesPageStateOf, setParamOf, type RulesPageState } from "./rule-sets-logic.ts";
@@ -153,7 +154,7 @@ interface StatusViewProps {
 /** Trang khi chưa có form: `loading`, `load_error` (Notice + Thử lại, copy 093), `not_found` (094: Notice + "Mở bộ đang dùng"). */
 function StatusView({ state, onRetry, onOpenActive }: StatusViewProps) {
   return (
-    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="worklog-rules" data-state={state} data-dirty="false">
+    <PageLayout topbar={<WorklogTrail parent={copy.parent} to="/worklog-assistant" title={copy.title} />} data-testid="worklog-rules" data-state={state} data-dirty="false">
       <div className={styles.body}>
         {state === "loading" ? (
           <p className={`${styles.muted} t-meta`} role="status" aria-busy="true" data-testid="worklog-rules-loading">

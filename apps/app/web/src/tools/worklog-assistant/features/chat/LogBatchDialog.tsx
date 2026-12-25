@@ -104,6 +104,12 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
             <span>{t.overLimit}</span>
           </p>
         ) : null}
+        {showSelection ? (
+          <p className={`${styles.footNote} ${styles.warning} t-meta`} data-testid="worklog-log-irreversible">
+            <IconWarn />
+            <span>{t.irreversible}</span>
+          </p>
+        ) : null}
         <div className={styles.buttons}>
           {(phase === "ready" || phase === "logging") && view !== null ? (
             <>
@@ -314,6 +320,11 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
                         ))}
                       </div>
                     ) : null}
+                    {l.blocks.some((c) => c.code === "reference_missing") ? (
+                      <p className={`${styles.message} ${styles.muted} t-meta`} data-testid="worklog-log-block-help">
+                        {t.referenceHelp}
+                      </p>
+                    ) : null}
                     {l.duplicates.length > 0 ? (
                       <ul className={styles.dups}>
                         {l.duplicates.map((d) => (
@@ -337,11 +348,6 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
           ))}
         </section>
       ) : null}
-
-      <p className={`${styles.note} ${styles.warning} t-meta`} data-testid="worklog-log-irreversible">
-        <IconWarn />
-        <span>{t.irreversible}</span>
-      </p>
     </>
   );
 }

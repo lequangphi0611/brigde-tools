@@ -1,6 +1,8 @@
 /** Copy trang "Bộ rule log work" và khối link trên trang Kết nối Jira (spec 093, mục UI, nguyên văn). */
 export const copy = {
   title: "Bộ rule log work",
+  /** 190 B11: phần đầu đường dẫn, về trang "Kết nối Jira" (nơi có lối vào bộ rule). */
+  parent: "Kết nối Jira",
   home: {
     link: "Bộ rule log work",
     desc: "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log, dấu hiệu nhận diện và mẫu tham chiếu. Không cần kết nối Jira.",

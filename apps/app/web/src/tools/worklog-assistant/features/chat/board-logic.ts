@@ -241,6 +241,15 @@ const OFF = { enabled: false } as const;
  * Thanh ngày của bảng (UI-1, UI-5 làm rõ 9, 12): không ô chọn ngày; "Ngày sau" vô hiệu ở hôm nay (không chọn được ngày tương lai); mọi nút
  * khoá khi form bẩn hoặc chưa biết `today` của server.
  */
+/**
+ * 190 B1: ô Tham chiếu có chữ mà Description không chứa đúng chữ đó. Jira chỉ nhận Description (096), nên bảng nháp nhắc trước khi log.
+ * Chỉ nhắc, không chặn: có ticket được miễn tham chiếu.
+ */
+export function refMissingFromDescription(ref: string, description: string): boolean {
+  const wanted = ref.trim();
+  return wanted !== "" && !description.includes(wanted);
+}
+
 export function boardNav(input: { readonly date: string | null; readonly today: string | null; readonly dirty: boolean }): BoardNavView {
   const { date, today, dirty } = input;
   const label = date !== null && isCalendarDay(date) ? dayLabel(date) : copy.board.today;
