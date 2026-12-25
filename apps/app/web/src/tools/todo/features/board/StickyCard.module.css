@@ -46,3 +46,5 @@
 .footerText { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .finish { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .finishButton { flex: none; }
+/* 191 A13: còn việc bên dưới thì mép dưới mờ dần, không cắt giữa chữ. Menu nổi ở lớp trên cùng nên không bị che. */
+.scroller[data-more] { mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent); }

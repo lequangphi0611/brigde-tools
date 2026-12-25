@@ -35,7 +35,8 @@ export function TaskDueEditor({ taskId, title, due, day, onClose }: TaskDueEdito
 
   useEffect(() => {
     inputRef.current?.focus();
-    editorRef.current?.scrollIntoView({ block: "nearest" });
+    // Cả hàng việc (tên, ô ngày, Lưu) trong vùng cuộn (191 A13).
+    editorRef.current?.closest("li")?.scrollIntoView({ block: "nearest" });
   }, []);
 
   const send = async (next: string | null): Promise<void> => {
@@ -104,22 +105,25 @@ export function TaskDueEditor({ taskId, title, due, day, onClose }: TaskDueEdito
           </span>
         )}
       </div>
-      {/* Dòng này luôn có chỗ: gõ đủ ngày thì "Lưu", "Huỷ" không nhảy. */}
-      <p className={`${styles.note} t-meta`} id={noteId}>
-        {echo !== null ? <span data-testid="todo-task-due-echo">{echo}</span> : value === "" ? <span data-testid="todo-task-due-hint">{todoCopy.dueHint}</span> : null}
-      </p>
       {error !== null ? (
         <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-task-due-error">
           {error}
         </p>
       ) : null}
-      <div className={styles.actions}>
-        <Button variant="primary" data-testid="todo-task-due-save" disabled={sending} onClick={save}>
-          {sending ? todoCopy.savingAction : todoCopy.save}
-        </Button>
-        <Button data-testid="todo-task-due-cancel" disabled={sending} onClick={() => onClose(false)}>
-          {todoCopy.cancel}
-        </Button>
+      {/* Gợi ý và hai nút chung hàng khi đủ chỗ (191 A13). */}
+      <div className={styles.foot}>
+        {/* Dòng này luôn có chỗ: gõ đủ ngày thì "Lưu", "Huỷ" không nhảy. */}
+        <p className={`${styles.note} t-meta`} id={noteId}>
+          {echo !== null ? <span data-testid="todo-task-due-echo">{echo}</span> : value === "" ? <span data-testid="todo-task-due-hint">{todoCopy.dueHint}</span> : null}
+        </p>
+        <div className={styles.actions}>
+          <Button variant="primary" data-testid="todo-task-due-save" disabled={sending} onClick={save}>
+            {sending ? todoCopy.savingAction : todoCopy.save}
+          </Button>
+          <Button data-testid="todo-task-due-cancel" disabled={sending} onClick={() => onClose(false)}>
+            {todoCopy.cancel}
+          </Button>
+        </div>
       </div>
     </div>
   );

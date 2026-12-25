@@ -596,7 +596,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
           </p>
         ) : null}
       </div>
-      <div ref={scrollerRef} className={styles.scroller} onScroll={onScroll}>
+      <div ref={scrollerRef} className={styles.scroller} onScroll={onScroll} data-more={strip.more || undefined}>
         <div ref={contentRef}>
           {held.open.length + view.doneCount + done.rows.length === 0 ? (
             <p className={`${styles.muted} t-meta`} data-testid="todo-sticky-empty">
