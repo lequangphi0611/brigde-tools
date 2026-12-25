@@ -35,5 +35,6 @@ export function menuPlacement({ trigger, row, barRight }: MenuAnchor, size: Size
   const maxHeight = clamp(down ? below : above, 0, tallest);
   const height = Math.min(size.height, maxHeight);
   const top = clamp(down ? row.bottom + GAP : row.top - GAP - height, MARGIN, Math.max(MARGIN, viewport.height - MARGIN - height));
-  return { left, top, maxHeight };
+  // Lật lên: menu cao thêm lúc đang mở thì cuộn bên trong, không dài xuống che dòng. `top` đứng yên nên trần tính từ nó.
+  return { left, top, maxHeight: down ? maxHeight : clamp(Math.min(row.top - GAP, viewport.height - MARGIN) - top, 0, tallest) };
 }

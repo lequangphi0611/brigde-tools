@@ -10,6 +10,7 @@ import { newClientKey } from "./client-key.ts";
 import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed, goToParentRow, goToSticky, inRow } from "./focus.ts";
+import { heldKeys } from "./held-keys.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import { MoveButtons, type StickyMove } from "./MoveButtons.tsx";
 import { useMoveButtonInView } from "./use-move-button-in-view.ts";
@@ -234,7 +235,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
   const closeMenu = (key: string): void => onMenu((open) => (open === key ? null : open));
 
   /** Các dòng đang rời sticky bằng lệnh của chính tab này: `leaveRow` lo focus, không phải đường "dòng mất lúc menu mở". */
-  const leavingRows = useRef(new Set<string>());
+  const [leavingRows] = useState(heldKeys);
 
   /**
    * Cho dòng `clientKey` rời sticky (xoá, chuyển đi, hay đổi chỗ mà hoá ra đã bị xoá ở nơi khác): rời thật thì đóng menu và đưa focus tới ⋯ của dòng kế (không còn thì ô ghi
@@ -242,7 +243,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
    */
   const leaveRow = async (clientKey: string, act: () => Promise<boolean>): Promise<void> => {
     const next = focusAfterDelete([...held.open, ...done.rows], clientKey);
-    leavingRows.current.add(clientKey);
+    const release = leavingRows.hold(clientKey);
     // Giữ khoá tới khi dời focus xong: dòng có thể rời trang giữa chừng, và lúc đó chưa được coi là "mất lúc menu mở".
     try {
       if (!(await act())) return;
@@ -252,7 +253,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
       const target = next === null ? null : section?.querySelector<HTMLElement>(`[data-key="${next}"] [data-testid="todo-task-actions"]`);
       (target ?? inputRef.current)?.focus();
     } finally {
-      leavingRows.current.delete(clientKey);
+      release();
     }
   };
 
@@ -392,7 +393,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
         onMenu={(open) => (open ? onMenu(key) : closeMenu(key))}
         onVanished={(rowHeld) => {
           closeMenu(key);
-          if (!leavingRows.current.has(task.clientKey)) refocusAfterVanish(rowHeld, inputRef.current);
+          if (!leavingRows.has(task.clientKey)) refocusAfterVanish(rowHeld, inputRef.current);
         }}
         onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title, branch: branchOfTask(childOf, taskId), inChild: from !== null }))}
         arrange={arrangeOf(task, openMenu === key)}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { ActionRow, refocusAfterVanish } from "./ActionRow.tsx";
+import { ActionRow } from "./ActionRow.tsx";
 import { IconEyeOff, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
@@ -25,7 +25,7 @@ export interface RowChild {
 
 interface TaskRowProps {
   readonly task: TaskRowView;
-  /** Hàng nút của dòng này đang mở (cả bảng mỗi lúc một hàng). */
+  /** Menu ⋯ của dòng này đang mở (cả bảng mỗi lúc một menu). */
   readonly menuOpen: boolean;
   readonly onMenu: (open: boolean) => void;
   /** Dòng rời sticky lúc menu đang mở (162); `held`: focus đang ở dòng. */

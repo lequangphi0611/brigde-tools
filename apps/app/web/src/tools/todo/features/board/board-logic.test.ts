@@ -339,8 +339,8 @@ describe("phần Đã xong luôn kèm việc gốc khi mở, nút Xong việc g�
   });
 });
 
-describe("hàng nút đang mở thuộc sticky nào (158)", () => {
-  it("hàng nút của sticky và của dòng; dải Hôm nay và không mở gì thì không thuộc sticky nào", () => {
+describe("menu đang mở thuộc sticky nào (158)", () => {
+  it("menu của sticky và của dòng; dải Hôm nay và không mở gì thì không thuộc sticky nào", () => {
     expect(menuStickyId(menuKeys.sticky(7))).toBe(7);
     expect(menuStickyId(menuKeys.task(7, "a:b"))).toBe(7);
     expect(menuStickyId(menuKeys.today("2026-12-07", 7))).toBeNull();

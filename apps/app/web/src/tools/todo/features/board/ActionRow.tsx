@@ -42,6 +42,8 @@ function place(menu: HTMLElement, trigger: HTMLElement): void {
 export function ActionRow({ label, testId, anchor, onClose, onVanished, children }: ActionRowProps) {
   const ref = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
+  /** Mục của menu nhận focus gần nhất. */
+  const focused = useRef<Element | null>(null);
   const latest = useRef({ onClose, onVanished });
   latest.current = { onClose, onVanished };
 
@@ -52,6 +54,13 @@ export function ActionRow({ label, testId, anchor, onClose, onVanished, children
     if (placed.current || anchor.current === null) return;
     placed.current = true;
     place(menu, anchor.current);
+  });
+
+  // Mục đang giữ focus bị gỡ lúc menu còn mở (bảng đổi ở nơi khác): về ⋯, không để focus rơi về đầu trang.
+  useLayoutEffect(() => {
+    if (focused.current === null || focused.current.isConnected) return;
+    focused.current = null;
+    if (document.activeElement === document.body) anchor.current?.focus({ preventScroll: true });
   });
 
   useLayoutEffect(() => {
@@ -73,8 +82,13 @@ export function ActionRow({ label, testId, anchor, onClose, onVanished, children
     const onOutside = (event: Event): void => {
       if (!inMenu(event.target) && !(event.target instanceof Node && anchor.current?.contains(event.target))) close();
     };
+    /** Đóng vì cuộn: focus đang ở trong menu thì về ⋯, không kéo trang theo. */
+    const closeByScroll = (): void => {
+      if (inMenu(document.activeElement)) anchor.current?.focus({ preventScroll: true });
+      close();
+    };
     const onScrollInput = (event: Event): void => {
-      if (!inMenu(event.target)) close();
+      if (!inMenu(event.target)) closeByScroll();
     };
     const onKey = (event: KeyboardEvent): void => {
       const { key, keyCode, repeat, isComposing } = event;
@@ -87,7 +101,7 @@ export function ActionRow({ label, testId, anchor, onClose, onVanished, children
       if (event.target.closest(key === " " ? "select, input, textarea, button, a" : "select, input, textarea") !== null) return;
       // Màn thấp: menu tự cuộn thì phím là của menu.
       if (inMenu(event.target) && menu.scrollHeight > menu.clientHeight) return;
-      close();
+      closeByScroll();
     };
     let frame = 0;
     const onResize = (): void => {
@@ -121,7 +135,7 @@ export function ActionRow({ label, testId, anchor, onClose, onVanished, children
   };
 
   return (
-    <div ref={ref} className={styles.menu} role="group" aria-label={label} data-testid={testId} onMouseDown={keepFocus} {...POPOVER}>
+    <div ref={ref} className={styles.menu} role="group" aria-label={label} data-testid={testId} onFocus={(event) => (focused.current = event.target)} onMouseDown={keepFocus} {...POPOVER}>
       {children}
     </div>
   );

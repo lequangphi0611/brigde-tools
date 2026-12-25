@@ -28,7 +28,16 @@ describe("menuPlacement", () => {
   });
 
   it("bên trái, dưới không đủ mà trên rộng hơn thì lật lên", () => {
-    expect(menuPlacement(anchor(330, 600), size, phone)).toMatchObject({ left: 70, top: 376, maxHeight: 588 });
+    expect(menuPlacement(anchor(330, 600), size, phone)).toEqual({ left: 70, top: 376, maxHeight: 220 });
+  });
+
+  it("lật lên thì menu cao thêm lúc mở vẫn dừng trên dòng (cuộn bên trong)", () => {
+    const { top, maxHeight } = menuPlacement(anchor(330, 600), size, phone);
+    expect(top + maxHeight).toBe(600 - 4);
+  });
+
+  it("lật lên mà dòng nằm dưới đáy khung nhìn thì menu không tràn đáy", () => {
+    expect(menuPlacement(anchor(330, 700), size, phone)).toEqual({ left: 70, top: 439, maxHeight: 220 });
   });
 
   it("kẹp mép trái khi ⋯ gần mép trái mà bên phải không đủ", () => {
