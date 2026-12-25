@@ -17,7 +17,7 @@
 .mono { font-family: var(--font-mono); }
 .link { color: var(--ai); }
 
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+.facts { align-items: baseline; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
 .facts dt { color: var(--ink-muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 

@@ -152,7 +152,7 @@ function LoggedBody({ read, labelledBy, onRetry }: { readonly read: DayRead | un
     );
   }
   return (
-    <div className={styles.tableScroll}>
+    <div className={styles.tableScroll} role="region" aria-label={copy.board.loggedRegion} tabIndex={0}>
       <span id={newTabId} className="sr-only">
         {dayCopy.newTab}
       </span>

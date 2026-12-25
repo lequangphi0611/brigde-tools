@@ -14,6 +14,8 @@ interface DaySummaryProps {
   /** Đang Làm mới: giữ tổng/bảng cũ, nút "Đang làm mới…" vô hiệu. */
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
+  /** Ngày trống có chỗ soạn (không phải ngày tương lai, chưa có nháp): thêm câu chỉ bước tiếp theo (190 B5). */
+  readonly showEmptyHint: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface DaySummaryProps {
  * Không ngưỡng 7h, không màu đủ/thiếu (091). Link ticket mở tab mới, tên truy cập là khoá; "mở tab mới" qua `aria-describedby`.
  * Ô Ticket (113): dòng 1 link khoá + summary, dòng 2 description một dòng + tooltip (`TruncatedText`, chỉ khi có).
  */
-export function DaySummary({ day, labelId, refreshing, onRefresh }: DaySummaryProps) {
+export function DaySummary({ day, labelId, refreshing, onRefresh, showEmptyHint }: DaySummaryProps) {
   const totalId = useId();
   const newTabId = useId();
   return (
@@ -47,11 +49,18 @@ export function DaySummary({ day, labelId, refreshing, onRefresh }: DaySummaryPr
         </div>
       </div>
       {day.worklogs.length === 0 ? (
-        <p className={`${styles.muted} t-body`} data-testid="worklog-day-empty">
-          {copy.empty}
-        </p>
+        <>
+          <p className={`${styles.muted} t-body`} data-testid="worklog-day-empty">
+            {copy.empty}
+          </p>
+          {showEmptyHint ? (
+            <p className={`${styles.muted} t-body`} data-testid="worklog-day-empty-hint">
+              {copy.emptyHint}
+            </p>
+          ) : null}
+        </>
       ) : (
-        <div className={styles.tableScroll}>
+        <div className={styles.tableScroll} role="region" aria-label={copy.listRegion} tabIndex={0}>
           <span id={newTabId} className="sr-only">
             {copy.newTab}
           </span>

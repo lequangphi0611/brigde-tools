@@ -1,0 +1,4 @@
+/* Hộp hỏi khi rời trang còn thay đổi (190 B2). Chỉ token. */
+.title { margin: 0 0 var(--space-2); }
+.body { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }

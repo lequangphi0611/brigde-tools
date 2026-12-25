@@ -26,7 +26,7 @@ export function LoggedTable({ table, createdTime }: LoggedTableProps) {
       <span id={newTabId} className="sr-only">
         {copy.logged.newTab}
       </span>
-      <div className={styles.tableScroll}>
+      <div className={styles.tableScroll} role="region" aria-label={copy.logged.region} tabIndex={0}>
         <table className={styles.table} aria-label={copy.logged.label(createdTime)} data-testid="worklog-chat-logged-table">
           <colgroup>
             <col className={styles.cDate} />

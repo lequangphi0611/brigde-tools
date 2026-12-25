@@ -24,7 +24,7 @@
 .messageText { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card[data-usable="false"] .messageText { background: var(--surface-2); }
 
-.scroll { overflow-x: auto; min-width: 0; }
+.scroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; }
 .colRow { width: 88px; }
 .colTicket { width: 128px; }

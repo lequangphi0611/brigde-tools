@@ -21,7 +21,7 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
   const date = openDraftDate(message);
   return (
     <div className={styles.tableBlock} data-testid="worklog-chat-table">
-      <div className={styles.tableScroll}>
+      <div className={styles.tableScroll} role="region" aria-label={copy.table.region} tabIndex={0}>
         <table className={styles.table} aria-label={copy.table.label(message.createdTime)}>
           <colgroup>
             <col className={styles.cDate} />
@@ -60,12 +60,12 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
                     <span className={styles.mono}>{v.ticket}</span>
                     {v.outside ? <span className={`${styles.badge} t-meta`}>{copy.table.outside}</span> : null}
                   </td>
-                  <td className={styles.mono}>{v.ref}</td>
+                  <td className={`${styles.mono} ${styles.ref}`}>{v.ref}</td>
                   <td className={`${styles.num} ${styles.right}`}>{v.duration === null ? <span className={styles.warning}>{copy.table.missing}</span> : v.duration}</td>
                   <td className={styles.description}>{v.description}</td>
                   <td>
                     <span data-testid="worklog-chat-table-status">{v.status}</span>
-                    {v.suffix !== null ? <span className={styles.muted}> {v.suffix}</span> : null}
+                    {v.suffix !== null ? <span className={`${styles.muted} ${styles.suffix}`}> {v.suffix}</span> : null}
                   </td>
                 </tr>
               );

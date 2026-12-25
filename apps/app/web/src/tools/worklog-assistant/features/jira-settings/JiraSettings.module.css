@@ -10,7 +10,7 @@
 .ok { margin: 0; color: var(--status-ok); }
 .mono { font-family: var(--font-mono); }
 
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+.facts { display: grid; align-items: baseline; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
 .facts dt { color: var(--ink-muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
@@ -32,6 +32,8 @@
 .choiceText { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .choiceName { color: var(--ink); }
 .feedback { min-height: 20px; }
+/* 190 B13: chưa có thông báo thì không chừa chỗ (bù gap của khối cha); vẫn ở DOM vì là vùng live. */
+.feedback:empty { min-height: 0; margin-top: calc(-1 * var(--space-3)); }
 
 @media (max-width: 599px) {
   .actions { flex-wrap: wrap; }
@@ -39,7 +41,7 @@
 }
 
 /* Khối "Liên kết Jira của thành viên" (089 UI-2): bảng gọn như bảng Thành viên, cuộn ngang trong hộp khi hẹp hơn 560px. */
-.tableScroll { overflow-x: auto; min-width: 0; }
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; }
 .cAccount { width: 20%; }
 .cJira { width: 30%; }

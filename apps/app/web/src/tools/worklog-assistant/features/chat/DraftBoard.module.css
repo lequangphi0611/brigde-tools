@@ -20,7 +20,8 @@
 .blockTitle { margin: 0; }
 .logAction { margin-left: auto; }
 
-.tableScroll { overflow-x: auto; min-width: 0; }
+/* 190 B4: `position` giữ chữ `sr-only` neo trong vùng cuộn, không làm trang tràn ngang. */
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .cStart { width: 72px; }
 .cDuration { width: 96px; }
@@ -36,7 +37,8 @@
 
 /* Dòng nháp */
 .entryGrid { display: grid; grid-template-columns: 120px minmax(0, 1fr) 96px; gap: var(--space-2); align-items: start; }
-.columns { color: var(--ink-muted); }
+.columns { color: var(--ink-muted); margin-bottom: calc(-1 * var(--space-1)); }
+.entryGrid > .fieldError { grid-column: 1 / -1; }
 .entry { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .entryHead { display: flex; align-items: center; gap: var(--space-2); }
 .entryTitle { margin: 0; }
@@ -57,7 +59,7 @@
 .saveBar { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .saveLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .live { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.dirtyBadge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; }
+.dirtyBadge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; }
 .note { margin: 0; display: flex; align-items: center; gap: var(--space-1); }
 .note svg { flex: none; }
 .ok { color: var(--status-ok); }

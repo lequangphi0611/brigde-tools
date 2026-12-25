@@ -159,6 +159,11 @@ export function ChatPanel(p: ChatPanelProps) {
           <p>{p.notice.body}</p>
         </Notice>
       ) : null}
+      {p.notice?.reason === "key_not_set" ? (
+        <p className={`${styles.muted} t-meta`} data-testid="worklog-chat-manual-hint">
+          {copy.manualHint}
+        </p>
+      ) : null}
 
       <form
         className={styles.composer}

@@ -7,7 +7,9 @@
 .bar { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 /* 091 UI-2, 095 UI-4: h2 nhãn ngày + link "Soạn bằng chat" + "Xem lịch" (cùng bên phải: link chat lấy margin-left auto) cùng hàng. */
 .head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); min-width: 0; }
-.chatLink { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
+/* 190 B5: đường log của trang, mang dáng nút primary (vẫn là link). */
+.chatLink { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); text-decoration: none; }
+.chatLink:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }
 .calendarLink { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
 .label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .todayMark { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; }
@@ -23,7 +25,7 @@
 .readAt { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 
 /* Bảng worklog: cuộn ngang trong hộp khi quá hẹp. */
-.tableScroll { overflow-x: auto; min-width: 0; }
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .cStart { width: 88px; }
 .cDuration { width: 112px; }
@@ -50,3 +52,23 @@
 .cDraftRef { width: 180px; }
 .draftTicket { font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oneLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 190 B3: màn hẹp, mỗi dòng nháp thành một thẻ (ticket · tham chiếu · giờ, rồi nội dung), không cuộn ngang; bảng Jira nhường chỗ cho ticket. */
+@media (max-width: 599px) {
+  /* Nhãn ngày một hàng riêng; hai link đứng cạnh nhau ở hàng dưới. */
+  .label { flex-basis: 100%; }
+  .chatLink { margin-left: 0; }
+  .cStart { width: 56px; }
+  .cDuration { width: 72px; }
+  .thead th, .cell { padding-left: var(--space-1); padding-right: var(--space-1); }
+  .ticket { flex-wrap: wrap; row-gap: 0; }
+  .summary { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+  .draftsTable, .draftsTable tbody { display: block; }
+  .draftsTable colgroup { display: none; }
+  .draftsTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .draftsTable .row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); padding: var(--space-2) 0; }
+  .draftsTable .cell { display: block; padding: 0; }
+  .draftsTable .cell:nth-child(3) { order: 1; flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .draftsTable .cell:nth-child(4) { margin-left: auto; }
+}

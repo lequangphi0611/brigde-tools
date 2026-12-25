@@ -7,6 +7,8 @@
 .error svg { flex: none; }
 .ok { margin: 0; color: var(--status-ok); }
 .feedback { min-height: 20px; }
+/* 190 B13: chưa có thông báo thì không chừa chỗ (bù gap của khối cha); vẫn ở DOM vì là vùng live. */
+.feedback:empty { min-height: 0; margin-top: calc(-1 * var(--space-3)); }
 
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip { display: inline-flex; align-items: center; gap: var(--space-1); padding-left: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); }

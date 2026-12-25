@@ -54,7 +54,7 @@ export function WorklogHomePage() {
           </>
         ) : (
           <>
-            <Notice variant="success" flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
+            <Notice flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
               <p>{readyBodyOf(flavor.data)}</p>
             </Notice>
             <JiraConnectionBlock onUrlNotSet={() => void setup.refetch()} />

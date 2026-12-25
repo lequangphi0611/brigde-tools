@@ -19,18 +19,21 @@
 
 /* Bảng trong chat */
 .tableBlock { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.tableScroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
+.tableScroll { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
 .table { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 20px; }
 .table th { text-align: left; padding: var(--space-2); color: var(--ink-muted); font-weight: 500; border-bottom: 1px solid var(--border); }
 .table td { padding: var(--space-2); vertical-align: baseline; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
 .cDate { width: 48px; }
-.cTicket { width: 96px; }
-.cRef { width: 104px; }
+.cTicket { width: 84px; }
+.cRef { width: 112px; }
 .cDuration { width: 64px; }
-.cStatus { width: 84px; }
+.cStatus { width: 64px; }
 .table th.right, .right { text-align: right; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mono { font-family: var(--font-mono); }
+.table td.ref { font-size: 12px; }
+/* Cột trạng thái 64px (190 B9): xuống dòng trước hậu tố, không cắt giữa "· mới". */
+.suffix { white-space: nowrap; }
 .description { min-width: 0; }
 /* 113: ô "Tiêu đề ticket" của bảng worklog đã log — summary rồi description một dòng. */
 .summaryCell { display: flex; flex-direction: column; min-width: 0; }
