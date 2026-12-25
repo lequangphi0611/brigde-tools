@@ -21,6 +21,7 @@
 2026-12-25 15:24 UTC (22:24 giờ VN), sau khi cửa sổ 5 giờ hồi lúc 15:20 UTC · `/campaign resume ui-polish`
 
 ## Chờ user quyết
+- **Hướng hình ảnh** (đã gửi ảnh 2026-12-25, chờ chọn): A "Khung chàm" (khuyến nghị), B "Khung sáng", hoặc giữ như cũ. Mẫu CSS: `.claude/campaigns/ui-polish-mau/` (`chung.css` + `cham.css` hoặc `sang.css`; xoá cùng file này khi xong). Font mẫu Be Vietnam Pro (OFL, gói file font vào app, không gọi mạng) là dependency mới, trái quy ước "font hệ thống" ở design-tokens.md: chỉ thêm khi user đồng ý. Trong lúc chờ: vẫn làm tester thử lại vòng 2, designer rà bố cục không phụ thuộc hướng.
 - 15 mục ở "Chờ user quyết" của spec 191 (đã gộp spec 190), kèm khuyến nghị.
 
 - `apps/app/web/CLAUDE.md`: bảng `shared/ui` nên ghi thêm TextControl (quy tắc `input.x`), Button `danger`, StatusBadge `accent`, PageLayout `width="form"`. Chưa sửa vì là file chỉ dẫn; khuyến nghị thêm.
