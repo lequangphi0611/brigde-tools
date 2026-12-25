@@ -3,7 +3,7 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
-import { dayCopy, errorDataOf } from "../day/index.ts";
+import { errorDataOf } from "../day/index.ts";
 import { urlViewOf } from "./api.ts";
 import { copy } from "./calendar-copy.ts";
 import {

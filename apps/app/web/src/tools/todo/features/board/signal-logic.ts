@@ -33,7 +33,6 @@ export function dueView(today: string, due: string): DueView {
 
 export type DueCheck = { readonly kind: "ok"; readonly due: string } | { readonly kind: "incomplete" } | { readonly kind: "year" };
 
-/** `value`, `badInput` của ô `type="date"`: mới nhập một phần thì `value` rỗng và `badInput`. Chỉ gọi lúc Lưu và để đọc lại ngày. */
 export interface QuickDue {
   readonly when: "today" | "tomorrow";
   readonly due: string;
@@ -46,6 +45,7 @@ export function quickDues(today: string, current: string | null): readonly Quick
   return all.filter((d) => d.due !== current);
 }
 
+/** `value`, `badInput` của ô `type="date"`: mới nhập một phần thì `value` rỗng và `badInput`. Chỉ gọi lúc Lưu và để đọc lại ngày. */
 export function checkDue(value: string, badInput: boolean): DueCheck {
   if (badInput || value === "") return { kind: "incomplete" };
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= DUE_MIN && value <= DUE_MAX ? { kind: "ok", due: value } : { kind: "year" };

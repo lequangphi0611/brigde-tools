@@ -12,3 +12,4 @@
 :global([data-rail="true"]) .tile { display: flex; justify-content: center; width: 36px; min-height: 36px; padding: 0; }
 :global([data-rail="true"]) .tile .text, :global([data-rail="true"]) .tile .icon { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :global([data-rail="true"]) .initial { display: block; font-size: 14px; font-weight: 600; }
+.initial::before { content: attr(data-initial); }

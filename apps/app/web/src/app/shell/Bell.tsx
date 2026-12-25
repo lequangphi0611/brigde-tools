@@ -197,7 +197,8 @@ export function Bell({ bell }: BellProps) {
         ref={buttonRef}
         className={styles.button}
         data-testid="bell"
-        aria-label="Issue chưa đọc"
+        // Tên phải chứa chữ thấy được trên nút (số ở huy hiệu).
+        aria-label={label !== null ? `Issue chưa đọc: ${label}` : "Issue chưa đọc"}
         aria-expanded={open}
         aria-controls="bell-panel"
         {...(count !== null ? { "aria-describedby": "bell-desc" } : {})}

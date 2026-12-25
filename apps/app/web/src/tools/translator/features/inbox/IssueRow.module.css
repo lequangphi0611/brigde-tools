@@ -14,7 +14,7 @@
 .action { display: flex; align-items: center; justify-content: flex-end; width: calc(2 * var(--control-h) + var(--space-2)); padding-right: var(--space-2); }
 /* 192: nút trên dòng nhạt cho tới khi rê chuột hay focus vào dòng; ghim đang bật thì luôn rõ. */
 @media (hover: hover) {
-  .action button:not([aria-pressed="true"]) { opacity: 0.55; }
+  .action button:not([aria-pressed="true"]) { opacity: 0.7; }
   .row:hover .action button, .row:focus-within .action button { opacity: 1; }
 }
 /* Nút Ghim (111): off icon nét --ink-muted; on thân tô đặc, --ai (khác cả hình lẫn màu), không nền. Trạng thái theo thuộc tính ARIA. */
