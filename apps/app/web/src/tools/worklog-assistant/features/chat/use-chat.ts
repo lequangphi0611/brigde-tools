@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { chatTextStore } from "./chat-text-store.ts";
 import { chatQueryKey, draftDayQueryKey, fetchChat, sendChatMessage, startNewChat, type ChatDto, type TurnOutcome } from "./api.ts";
 
 /**
@@ -11,8 +12,10 @@ export function useChat() {
 
   const send = useMutation<TurnOutcome, Error, { readonly text: string; readonly boardDate: string }>({
     mutationFn: ({ text, boardDate }) => sendChatMessage(text, boardDate),
-    onSuccess: (outcome) => {
+    onSuccess: (outcome, { text }) => {
       if (outcome.ok) {
+        // Ở đây chứ không ở trang: callback của hook vẫn chạy khi người dùng đã sang trang khác (192 AC-12).
+        chatTextStore.sent(text);
         client.setQueryData<ChatDto>(chatQueryKey, (old) => (old === undefined ? old : { ...old, messages: [...old.messages, ...outcome.messages] }));
         for (const day of outcome.changedDates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });
         void client.invalidateQueries({ queryKey: chatQueryKey, exact: true });

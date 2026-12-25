@@ -4,7 +4,7 @@
  * Câu của khối Đã log (chưa kết nối, lỗi đọc) dùng lại copy của trang ngày 090 (`dayCopy`).
  */
 export const copy = {
-  title: "Soạn log bằng chat",
+  title: "Soạn log",
   chat: {
     heading: "Chat",
     newChat: "Chat mới",
@@ -142,6 +142,7 @@ export const copy = {
       columns: { ticket: "Ticket log", ref: "Tham chiếu", duration: "Giờ" },
       row: (i: number) => `Dòng ${i}`,
       fromAi: "Từ AI",
+      fromAiShort: "AI",
       outside: "Ngoài bộ rule",
       missing: "Thiếu giờ",
       ticketPlaceholder: "vd. ABC-123",
@@ -163,6 +164,10 @@ export const copy = {
     dirty: "Có thay đổi chưa lưu",
     loggedRegion: "Worklog trong ngày",
     refNotInDescription: "Tham chiếu này chưa có trong Description. Jira chỉ nhận Description.",
+    copyRef: "Chép vào Description",
+    firstError: "Tới lỗi đầu tiên",
+    discarded: "Đã huỷ thay đổi.",
+    undoDiscard: "Hoàn tác",
     saved: "Đã lưu nháp.",
     unchanged: "Không có thay đổi.",
     issues: (n: number) => `Có ${n} lỗi, chưa lưu.`,
@@ -233,6 +238,8 @@ export const copy = {
     referenceHelpFor: (project: string, patterns: readonly string[]) =>
       `Jira chỉ nhận Description. Mẫu của dự án ${project}: ${patterns.join(" hoặc ")}. Ghi vào Description của dòng này, lưu nháp rồi log lại.`,
     rulesLink: "Mở Bộ rule",
+    editLine: "Sửa dòng này",
+    ticketNotFoundHelp: "Kiểm lại khoá ticket (ví dụ WEB-12), hoặc hỏi người quản lý Jira xem bạn có quyền xem ticket này không.",
     irreversible: "Ghi lên Jira không hoàn tác được trong tool. Jira có thể gửi email cho người theo dõi ticket.",
     confirm: (n: number) => `Log ${n} dòng lên Jira`,
     cancel: "Huỷ",

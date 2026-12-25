@@ -1,3 +1,5 @@
 .body { display: flex; flex-direction: column; gap: var(--space-4); }
 .lead { margin: 0; }
+/* 192: khối đầu trang (đã kết nối: khối kết nối) không cần đường kẻ. */
+.body > :first-child { padding-top: 0; border-top: 0; }
 .link { color: var(--ai); }

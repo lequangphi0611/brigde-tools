@@ -1,3 +1,4 @@
+import type { RowField } from "./board-logic.ts";
 import { copyFlavorOf, type JiraFlavor } from "../../shared/jira-flavor.ts";
 import { addDays, dayLabel, formatWorklogDuration } from "../day/index.ts";
 import type {
@@ -78,6 +79,8 @@ export interface LogLineView {
   readonly description: string;
   readonly blocked: boolean;
   readonly blocks: ReadonlyArray<CodeView<LogBlock>>;
+  /** Ô cần sửa của dòng bị chặn (192 "Sửa dòng này"); `null` = dòng không bị chặn. */
+  readonly editField: RowField | null;
   readonly warnings: ReadonlyArray<CodeView<LogWarning>>;
   /** 097 UI-1: một dòng chi tiết mỗi worklog đã có mà dòng có thể trùng (≤ 3, thứ tự server). */
   readonly duplicates: readonly DuplicateView[];
@@ -144,6 +147,24 @@ export interface SelectionView {
   readonly payload: LogBatchPayload | null;
 }
 
+const FIELD_OF_BLOCK: Readonly<Record<LogBlock, RowField>> = {
+  future_date: "ticket",
+  ticket_missing: "ticket",
+  duration_missing: "duration",
+  description_missing: "description",
+  reference_missing: "description",
+  ticket_not_found: "ticket",
+  ticket_forbidden: "ticket",
+};
+
+/** Có hiện "Sửa dòng này" không (192): không khi đang ghi Jira; bảng còn thay đổi thì chỉ dòng của ngày đang sửa, sang ngày khác là mất nháp. */
+export function canEditLine(input: { readonly logging: boolean; readonly lineDate: string; readonly boardDate: string | null; readonly boardDirty: boolean }): boolean {
+  return !input.logging && (!input.boardDirty || input.lineDate === input.boardDate);
+}
+
+/** Link "Mở Bộ rule" ẩn khi đang ghi lên Jira: rời trang lúc đó làm mất kết quả lô (hộp cũng không đóng được). */
+export const rulesLinkVisible = (phase: LogDialogPhase): boolean => phase !== "logging";
+
 function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
   return {
     entryId: line.entryId,
@@ -152,6 +173,7 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     description: line.description,
     blocked: line.blocks.length > 0,
     blocks: line.blocks.map((code) => ({ code, label: t.block[code] })),
+    editField: line.blocks[0] === undefined ? null : FIELD_OF_BLOCK[line.blocks[0]],
     warnings: line.warnings.map((code) => ({ code, label: t.warning[code] })),
     duplicates: line.duplicates.map(duplicateView),
   };
@@ -201,7 +223,7 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
     })),
     tickets,
     groups: chosen
-      .map((d) => ({ date: d.date, label: dayLabel(d.date), listLabel: t.linesLabel(dayLabel(d.date)), lines: lines.filter((l) => l.date === d.date).map(lineView) }))
+      .map((d) => ({ date: d.date, label: dayLabel(d.date), listLabel: t.linesLabel(dayLabel(d.date)), lines: lines.filter((l) => l.date === d.date).map(lineView).sort((a, b) => Number(b.blocked) - Number(a.blocked)) }))
       .filter((g) => g.lines.length > 0),
     confirmLabel: t.confirm(n),
     canConfirm,

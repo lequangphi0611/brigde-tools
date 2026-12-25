@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
@@ -17,8 +17,8 @@ import styles from "./WorklogHomePage.module.css";
  * `/worklog-assistant` (088 UI-1): lời dẫn + trạng thái địa chỉ Jira (chưa đặt / đã có). Admin có link tới Cài đặt Jira;
  * member không thấy link và trang không gọi API chỉ admin. Đã có địa chỉ: thêm khối "Kết nối Jira của bạn" (089) cho mọi người dùng,
  * kể cả admin; chưa đặt / đang tải / lỗi thì không có khối, không có ô token. Sau khối đó là khối "Nhắc log work" (092), cùng điều kiện.
- * Khối link "Bộ rule log work" (093) ở `unset` (sau Notice) và `ready` (sau khối Nhắc log work; đã kết nối thì trước khối kết nối, 191),
- * không ở `loading`/`error`.
+ * Khối link "Bộ rule log work" (093) ở `unset` (sau Notice) và `ready` khi chưa kết nối (sau khối Nhắc log work), không ở `loading`/`error`.
+ * 192: đã kết nối thì bỏ lời dẫn, Notice đã có địa chỉ và khối link (đã ở menu).
  */
 export function WorklogHomePage() {
   const setup = useWorklogSetup();
@@ -30,10 +30,12 @@ export function WorklogHomePage() {
     ? { actions: <Link to="/worklog-assistant/admin" className={`${styles.link} t-ui`} data-testid="worklog-jira-settings-link">{copy.settingsLink}</Link> }
     : {};
 
+  const lead = <p className={`${styles.lead} t-body`}>{copy.lead}</p>;
+
   return (
     <PageLayout width="form" topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="worklog-home" data-state={state}>
       <div className={styles.body}>
-        <p className={`${styles.lead} t-body`}>{copy.lead}</p>
+        {state === "ready" ? null : lead}
         {state === "loading" ? (
           <p className="t-meta" role="status" aria-busy="true" data-testid="worklog-home-loading">{copy.loading}</p>
         ) : state === "error" ? (
@@ -55,12 +57,15 @@ export function WorklogHomePage() {
             <RulesHomeLink />
           </>
         ) : (
-          <>
-            <Notice flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
-              <p>{readyBodyOf(flavor.data)}</p>
-            </Notice>
-            <ReadyBlocks onUrlNotSet={() => void setup.refetch()} />
-          </>
+          <ReadyBlocks
+            onUrlNotSet={() => void setup.refetch()}
+            intro={[
+              <Fragment key="lead">{lead}</Fragment>,
+              <Notice key="ready" flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
+                <p>{readyBodyOf(flavor.data)}</p>
+              </Notice>,
+            ]}
+          />
         )}
       </div>
     </PageLayout>
@@ -68,24 +73,24 @@ export function WorklogHomePage() {
 }
 
 /**
- * Khối kết nối, nhắc log, bộ rule. Đã kết nối thì lối vào bộ rule đứng trước khối kết nối (191 B10; khối nhắc vẫn sau khối kết nối, e2e
- * 092); thứ tự chốt một lần theo trạng thái lúc mở trang để lưu token xong không đảo khối. Chưa biết trạng thái thì chưa vẽ lối vào này.
+ * Khối kết nối, nhắc log, và (chưa kết nối) lời dẫn, trạng thái địa chỉ Jira, lối vào Bộ rule. Đã kết nối thì trang mở đầu bằng khối kết
+ * nối: phần còn lại đã có ở menu (192). Hình dạng chốt một lần theo trạng thái lúc mở trang để lưu token xong không đảo khối; chưa biết
+ * trạng thái thì chưa vẽ phần nào ngoài hai khối.
  */
-function ReadyBlocks({ onUrlNotSet }: { readonly onUrlNotSet: () => void }) {
+function ReadyBlocks({ onUrlNotSet, intro }: { readonly onUrlNotSet: () => void; readonly intro: ReactNode }) {
   const conn = useJiraConnection();
   const [connectedAtOpen, setConnectedAtOpen] = useState<boolean | null>(null);
   if (connectedAtOpen === null) {
     if (conn.data?.kind === "view") setConnectedAtOpen(conn.data.view.state === "connected");
     else if (conn.data !== undefined || conn.isError) setConnectedAtOpen(false);
   }
-  const rules = <RulesHomeLink key="rules" />;
   return (
     <>
       {[
-        connectedAtOpen === true ? rules : null,
+        connectedAtOpen === false ? intro : null,
         <JiraConnectionBlock key="connection" onUrlNotSet={onUrlNotSet} />,
         <ReminderSettingsBlock key="reminder" />,
-        connectedAtOpen === false ? rules : null,
+        connectedAtOpen === false ? <RulesHomeLink key="rules" /> : null,
       ]}
     </>
   );

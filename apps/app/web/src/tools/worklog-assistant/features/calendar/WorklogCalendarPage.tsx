@@ -1,8 +1,7 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
-import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
+import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { dayCopy, errorDataOf } from "../day/index.ts";
 import { urlViewOf } from "./api.ts";
@@ -150,7 +149,7 @@ export function WorklogCalendarPage() {
   const ready = page.state === "ready" && page.calendar !== null ? page.calendar : null;
   return (
     <PageLayout
-      topbar={<WorklogTrail parent={dayCopy.title} to="/worklog-assistant/day" title={copy.title} />}
+      topbar={<TopbarTitle>{copy.title}</TopbarTitle>}
       data-testid="worklog-calendar"
       data-state={page.state}
       data-view={urlView}

@@ -7,6 +7,7 @@ import { checkSharedCopy, commonCopy, keyErrorsCopy, keyFieldsCopy, modelsShared
 export const copy = {
   title: "Cài đặt AI",
   intro: "Cách app gọi AI. Dịch issue chạy bằng Claude CLI hoặc qua LiteLLM, chọn ở khối “Cách gọi model khi dịch”. Địa chỉ và key LiteLLM còn dùng cho các tool AI khác.",
+  advanced: "Bảo mật và kiểm tra nâng cao",
   limitationTitle: commonCopy.limitationTitle,
   limitationBody:
     "Key và base URL được mã hoá khi lưu và chỉ hiện lại ở dạng che. Nhưng server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chủ (admin máy chủ, tiến trình chạy cùng user Windows) vẫn lấy được key. Mã hoá khi lưu cũng không bảo vệ key lúc gửi qua HTTP trong mạng LAN.",
@@ -20,6 +21,7 @@ export const copy = {
   retry: commonCopy.retry,
 
   baseUrl: {
+    change: "Đổi base URL",
     title: "Base URL của LiteLLM",
     states: { not_set: "Chưa đặt", set: "Đã đặt", needs_reentry: "Cần nhập lại" },
     address: "Địa chỉ",
@@ -55,7 +57,7 @@ export const copy = {
     sharedNote: "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này.",
     errors: {
       invalid_token: keyErrorsCopy.invalid_token,
-      invalid_model: keyErrorsCopy.invalid_model,
+      invalid_model: "Chọn hoặc gõ tên model.",
       token_required_new: keyErrorsCopy.token_required_new,
       token_required_reentry: keyErrorsCopy.token_required_reentry,
       provider_in_use: "Không xoá được: app đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá.",

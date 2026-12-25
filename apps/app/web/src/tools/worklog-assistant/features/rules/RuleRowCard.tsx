@@ -230,7 +230,11 @@ export function RuleRowCard({ row, index, idBase, errors, onField, onKind, onWor
       </div>
 
       <div className={styles.field}>
-        <label htmlFor={id("patterns")} className={`${styles.label} t-label`}>{copy.label.patterns}</label>
+        {/* 192: "Bắt buộc" đứng ngay sau tên ô; ngoài `label` để tên a11y của ô không đổi. */}
+        <span className={styles.labelLine}>
+          <label htmlFor={id("patterns")} className={`${styles.label} t-label`}>{copy.label.patterns}</label>
+          <span id={id("patterns-required")} className={`${styles.required} t-meta`}>{copy.patternsRequired}</span>
+        </span>
         <div className={styles.control}>
           <textarea
             id={id("patterns")}
@@ -241,12 +245,12 @@ export function RuleRowCard({ row, index, idBase, errors, onField, onKind, onWor
             spellCheck={false}
             autoCapitalize="off"
             aria-invalid={invalid(patternErrors)}
-            aria-describedby={describedBy([id("patterns-hint"), ...errIds(patternErrors)])}
+            aria-describedby={describedBy([id("patterns-required"), id("patterns-hint"), ...errIds(patternErrors)])}
             onChange={(e) => onField("patterns", e.target.value)}
           />
           <FieldErrors errors={patternErrors} idBase={idBase} />
           <p id={id("patterns-hint")} className={`${styles.muted} t-meta`}>
-            <span className={styles.required}>{copy.patternsRequired}</span> {copy.hint.patterns}
+            {copy.hint.patterns}
           </p>
         </div>
       </div>

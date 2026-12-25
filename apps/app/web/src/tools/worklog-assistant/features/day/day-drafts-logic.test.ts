@@ -42,7 +42,7 @@ describe("130 D-2, D-3, D-6 khối hiện gì", () => {
   });
   it("AC-1 tổng nháp cộng phút, định dạng như 090; ô trống thành —", () => {
     const v = draftBlockView("ready", ok([entry(1, { durationMinutes: 90, workRef: "sao-mai/web#12" }), entry(2, { logTicket: "SM-2" })]));
-    expect(v).toMatchObject({ kind: "list", date: "2026-12-11", minutes: 150, total: "Tổng nháp: 2h 30m", missing: 0 });
+    expect(v).toMatchObject({ kind: "list", date: "2026-12-11", minutes: 150, total: "2h 30m", missing: 0 });
     if (v.kind !== "list") throw new Error("list");
     expect(v.rows.map((r) => [r.id, r.ticket, r.ref, r.duration, r.minutes])).toEqual([
       [1, "SM-1", "sao-mai/web#12", "1h 30m", 90],
@@ -51,12 +51,12 @@ describe("130 D-2, D-3, D-6 khối hiện gì", () => {
   });
   it("AC-3 dòng thiếu giờ: không cộng, đếm, ô Giờ 'Thiếu giờ', ticket trống '—'", () => {
     const v = draftBlockView("ready", ok([entry(1), entry(2, { logTicket: null, durationMinutes: null })]));
-    expect(v).toMatchObject({ kind: "list", minutes: 60, total: "Tổng nháp: 1h", missing: 1 });
+    expect(v).toMatchObject({ kind: "list", minutes: 60, total: "1h", missing: 1 });
     if (v.kind !== "list") throw new Error("list");
     expect(v.rows[1]).toMatchObject({ ticket: "—", duration: "Thiếu giờ", minutes: null });
   });
   it("chỉ toàn dòng thiếu giờ: tổng 0h", () => {
-    expect(draftBlockView("ready", ok([entry(1, { durationMinutes: null })]))).toMatchObject({ total: "Tổng nháp: 0h", missing: 1, minutes: 0 });
+    expect(draftBlockView("ready", ok([entry(1, { durationMinutes: null })]))).toMatchObject({ total: "0h", missing: 1, minutes: 0 });
   });
 });
 

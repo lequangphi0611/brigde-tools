@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
+import { More } from "../../../../shared/ui/More.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { JiraFlavor } from "../../shared/jira-flavor.ts";
@@ -221,93 +222,9 @@ export function JiraConnectionBlock({ onUrlNotSet }: JiraConnectionBlockProps) {
     <p id={commitmentId} className={`${styles.muted} t-meta`} data-testid="worklog-jira-token-commitment">{fc.commitment}</p>
   );
 
-  return (
-    <section
-      className={styles.block}
-      aria-labelledby={headingId}
-      data-testid="worklog-jira-connection"
-      data-state={view.state}
-      {...(reason !== undefined ? { "data-reason": reason } : {})}
-    >
-      <div className={styles.head}>
-        {heading}
-        <StatusBadge tone={badgeTone(view.state)} data-testid="worklog-jira-connection-state" data-state={view.state}>
-          {copy.states[view.state]}
-        </StatusBadge>
-        {view.state !== "not_connected" ? (
-          <span ref={deleteSlot} className={styles.headAction}>
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirmDelete(true)} data-testid="worklog-jira-token-delete">
-              {fc.delete}
-            </Button>
-          </span>
-        ) : null}
-      </div>
-
-      {reason !== undefined && reentry !== null ? (
-        <Notice variant="warning" role="note" flush testId="worklog-jira-token-reentry" data-reason={reason} title={reentry.title}>
-          <p>{reentry.body}</p>
-        </Notice>
-      ) : null}
-
-      {layout.description ? <p className={`${styles.muted} t-meta`}>{fc.description}</p> : null}
-
-      {linkedName !== null || layout.tokenFacts ? (
-        <dl className={`${styles.facts} t-body`}>
-          {linkedName !== null ? (
-            <>
-              <dt className="t-meta">{copy.facts.account}</dt>
-              <dd data-testid="worklog-jira-linked-name" {...(linkedName.empty ? { "data-empty": "true" } : {})}>{linkedName.text}</dd>
-            </>
-          ) : null}
-          {layout.tokenFacts ? (
-            <>
-              <dt className="t-meta">{copy.facts.token}</dt>
-              <dd>
-                <span className={styles.mono} data-testid="worklog-jira-token-masked">{view.masked}</span>
-                {view.state === "needs_reentry" ? <span className={styles.warn}> {copy.facts.tokenUnusable}</span> : null}
-              </dd>
-              {view.updatedAt !== undefined ? (
-                <>
-                  <dt className="t-meta">{copy.facts.updated}</dt>
-                  <dd data-testid="worklog-jira-token-updated">{formatTime(view.updatedAt)}</dd>
-                </>
-              ) : null}
-            </>
-          ) : null}
-          {view.link !== null ? (
-            <>
-              <dt className="t-meta">{copy.facts.linkedAt}</dt>
-              <dd data-testid="worklog-jira-linked-at">{formatTime(view.link.linkedAt)}</dd>
-            </>
-          ) : null}
-        </dl>
-      ) : null}
-
-      {layout.guide === "before_note" ? guide : null}
-      {linkNote}
-      {layout.guide === "after_note" ? guide : null}
-
-      {view.state === "connected" ? (
-        <div className={styles.checkGroup}>
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={runCheck} disabled={busy} aria-busy={check.isPending ? "true" : undefined} data-testid="worklog-jira-token-check">
-              {check.isPending ? copy.checking : copy.check}
-            </Button>
-            {check.isPending ? <span className={`${styles.muted} t-meta`}>{copy.maxWait}</span> : null}
-          </div>
-          <p className={`${styles.muted} t-meta`}>{fc.checkDescription}</p>
-          {result !== null ? (
-            <Notice variant={result.tone} role={result.role} flush testId="worklog-jira-token-check-result" title={result.title} {...result.attrs}>
-              {result.body.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </Notice>
-          ) : null}
-        </div>
-      ) : null}
-
+  const form = (
       <form className={styles.form} noValidate onSubmit={submit} data-testid="worklog-jira-token-form" data-mode={mode} data-flavor={flavor}>
-        {mode === "replace" ? <h3 className={`${styles.subheading} t-label`}>{fc.replaceTitle}</h3> : null}
+        {mode === "replace" && view.state !== "connected" ? <h3 className={`${styles.subheading} t-label`}>{fc.replaceTitle}</h3> : null}
         {flavor === "cloud" && fc.email !== null ? (
           <div className={styles.fields}>
             <div className={styles.field}>
@@ -382,6 +299,102 @@ export function JiraConnectionBlock({ onUrlNotSet }: JiraConnectionBlockProps) {
           </Link>
         ) : null}
       </form>
+  );
+
+  return (
+    <section
+      className={styles.block}
+      aria-labelledby={headingId}
+      data-testid="worklog-jira-connection"
+      data-state={view.state}
+      {...(reason !== undefined ? { "data-reason": reason } : {})}
+    >
+      <div className={styles.head}>
+        {heading}
+        <StatusBadge tone={badgeTone(view.state)} data-testid="worklog-jira-connection-state" data-state={view.state}>
+          {copy.states[view.state]}
+        </StatusBadge>
+        {view.state !== "not_connected" ? (
+          <span ref={deleteSlot} className={styles.headAction}>
+            <Button variant="secondary" disabled={busy} onClick={() => setConfirmDelete(true)} data-testid="worklog-jira-token-delete">
+              {fc.delete}
+            </Button>
+          </span>
+        ) : null}
+      </div>
+
+      {reason !== undefined && reentry !== null ? (
+        <Notice variant="warning" role="note" flush testId="worklog-jira-token-reentry" data-reason={reason} title={reentry.title}>
+          <p>{reentry.body}</p>
+        </Notice>
+      ) : null}
+
+      {layout.description ? <p className={`${styles.muted} t-meta`}>{fc.description}</p> : null}
+
+      {linkedName !== null || layout.tokenFacts ? (
+        <dl className={`${styles.facts} t-body`}>
+          {linkedName !== null ? (
+            <>
+              <dt className="t-meta">{copy.facts.account}</dt>
+              <dd data-testid="worklog-jira-linked-name" {...(linkedName.empty ? { "data-empty": "true" } : {})}>{linkedName.text}</dd>
+            </>
+          ) : null}
+          {layout.tokenFacts ? (
+            <>
+              <dt className="t-meta">{copy.facts.token}</dt>
+              <dd>
+                <span className={styles.mono} data-testid="worklog-jira-token-masked">{view.masked}</span>
+                {view.state === "needs_reentry" ? <span className={styles.warn}> {copy.facts.tokenUnusable}</span> : null}
+              </dd>
+              {view.updatedAt !== undefined ? (
+                <>
+                  <dt className="t-meta">{copy.facts.updated}</dt>
+                  <dd data-testid="worklog-jira-token-updated">{formatTime(view.updatedAt)}</dd>
+                </>
+              ) : null}
+            </>
+          ) : null}
+          {view.link !== null ? (
+            <>
+              <dt className="t-meta">{copy.facts.linkedAt}</dt>
+              <dd data-testid="worklog-jira-linked-at">{formatTime(view.link.linkedAt)}</dd>
+            </>
+          ) : null}
+        </dl>
+      ) : null}
+
+      {layout.guide === "before_note" ? guide : null}
+      {view.state === "connected" ? null : linkNote}
+      {layout.guide === "after_note" ? guide : null}
+
+      {view.state === "connected" ? (
+        <div className={styles.checkGroup}>
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={runCheck} disabled={busy} aria-busy={check.isPending ? "true" : undefined} data-testid="worklog-jira-token-check">
+              {check.isPending ? copy.checking : copy.check}
+            </Button>
+            {check.isPending ? <span className={`${styles.muted} t-meta`}>{copy.maxWait}</span> : null}
+          </div>
+          <p className={`${styles.muted} t-meta`}>{fc.checkDescription}</p>
+          {result !== null ? (
+            <Notice variant={result.tone} role={result.role} flush testId="worklog-jira-token-check-result" title={result.title} {...result.attrs}>
+              {result.body.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </Notice>
+          ) : null}
+        </div>
+      ) : null}
+
+      {view.state === "connected" ? (
+        // 192: đã kết nối thì việc thay thông tin thu lại; có lỗi hay câu vừa lưu thì tự mở.
+        <More summary={fc.replaceTitle} testId="worklog-jira-replace" open={errorView !== null || savedNote !== null}>
+          {linkNote}
+          {form}
+        </More>
+      ) : (
+        form
+      )}
 
       {layout.guide === "after_form" ? guide : null}
 

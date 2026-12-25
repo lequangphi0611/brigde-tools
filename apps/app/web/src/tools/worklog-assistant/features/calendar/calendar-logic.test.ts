@@ -256,7 +256,7 @@ describe("AC-19 ngày nghỉ ở web: dayStatusOf, đếm ngày thiếu, sửa d
 });
 
 describe("AC-19 lưới (calendarRows)", () => {
-  it("tháng 12/2026: 5 hàng theo weeks của DTO, ô ngoài tháng trống, 31 ô ngày, 23 nút Nghỉ", () => {
+  it("tháng 12/2026: 5 hàng theo weeks của DTO, ô ngoài tháng trống, 31 ô ngày, 23 nút Đánh dấu nghỉ", () => {
     const rows = calendarRows(dec());
     expect(rows.map((r) => r.from)).toEqual(["2026-12-01", "2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"]);
     expect(rows[0]!.cells.map((c) => `${c.kind}:${c.date}`)[0]).toBe("out:2026-11-30");
@@ -266,27 +266,27 @@ describe("AC-19 lưới (calendarRows)", () => {
     expect(days.filter((c) => c.kind === "day" && c.toggle !== null)).toHaveLength(23);
     expect(rows.map((r) => r.totalText)).toEqual(["15h 59m", "25h 30m", null, null, null]);
   });
-  it("ô: số ngày, tổng, nhãn, link (chỉ ≤ hôm nay), nút Nghỉ (chỉ T2–T6)", () => {
+  it("ô: số ngày, tổng, nhãn, link (chỉ ≤ hôm nay), nút Đánh dấu nghỉ (chỉ T2–T6)", () => {
     const cells = new Map(calendarRows(dec()).flatMap((r) => r.cells).map((c) => [c.date, c]));
     expect(cells.get("2026-12-02")).toMatchObject({
       dayNumber: "02",
       totalText: "6h 59m",
       statusLabel: "Thiếu",
       link: { date: "2026-12-02", ariaLabel: "Thứ Tư, 02/12/2026, 6h 59m, Thiếu" },
-      toggle: { text: "Nghỉ", ariaLabel: "Nghỉ: Thứ Tư, 02/12/2026" },
+      toggle: { text: "Đánh dấu nghỉ", ariaLabel: "Đánh dấu nghỉ: Thứ Tư, 02/12/2026" },
     });
     expect(cells.get("2026-12-01")).toMatchObject({ dayNumber: "01/12", statusLabel: "Đủ" });
     expect(cells.get("2026-12-05")).toMatchObject({ statusLabel: "Cuối tuần", toggle: null, totalText: "2h" });
     expect(cells.get(TODAY)).toMatchObject({ statusLabel: "Hôm nay", totalText: "3h" });
     expect(cells.get("2026-12-12")).toMatchObject({ status: "weekend", statusLabel: null, link: null, totalText: null, toggle: null });
-    expect(cells.get("2026-12-14")).toMatchObject({ status: "future", statusLabel: null, link: null, totalText: null, toggle: { text: "Nghỉ" } });
+    expect(cells.get("2026-12-14")).toMatchObject({ status: "future", statusLabel: null, link: null, totalText: null, toggle: { text: "Đánh dấu nghỉ" } });
     const off = new Map(calendarRows(withDayOff(withDayOff(dec(), "2026-12-04", true), "2026-12-14", true)).flatMap((r) => r.cells).map((c) => [c.date, c]));
     expect(off.get("2026-12-04")).toMatchObject({ statusLabel: "Nghỉ", link: { ariaLabel: "Thứ Sáu, 04/12/2026, 0h, Nghỉ" }, toggle: { text: "Bỏ nghỉ", ariaLabel: "Bỏ nghỉ: Thứ Sáu, 04/12/2026" } });
     expect(off.get("2026-12-14")).toMatchObject({ statusLabel: "Nghỉ", link: null, totalText: null });
   });
-  it("nút Nghỉ chỉ tới maxDate (sau đó server trả 400)", () => {
+  it("nút Đánh dấu nghỉ chỉ tới maxDate (sau đó server trả 400)", () => {
     const cells = new Map(calendarRows({ ...dec(), maxDate: "2026-12-15" }).flatMap((r) => r.cells).map((c) => [c.date, c]));
-    expect(cells.get("2026-12-15")).toMatchObject({ toggle: { text: "Nghỉ" } });
+    expect(cells.get("2026-12-15")).toMatchObject({ toggle: { text: "Đánh dấu nghỉ" } });
     expect(cells.get("2026-12-16")).toMatchObject({ status: "future", toggle: null });
     expect(cells.get("2026-12-31")).toMatchObject({ toggle: null });
   });

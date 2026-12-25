@@ -11,8 +11,8 @@
 .empty p { margin: 0; }
 
 .list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.card[data-usable="false"] { background: var(--surface-1); }
+.card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.card[data-usable="false"] { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
 .cardHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: var(--control-h); }
 .time { margin: 0; color: var(--ink-muted); }
 .deleteSlot { margin-left: auto; }

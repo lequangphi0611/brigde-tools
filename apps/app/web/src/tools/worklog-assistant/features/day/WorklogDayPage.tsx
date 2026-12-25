@@ -128,6 +128,9 @@ export function WorklogDayPage() {
         <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} />
         {content}
         {draftBlock}
+        <p className={`${styles.muted} t-meta`} data-testid="worklog-day-tz-note">
+          {copy.tzNote}
+        </p>
       </>
     );
   }

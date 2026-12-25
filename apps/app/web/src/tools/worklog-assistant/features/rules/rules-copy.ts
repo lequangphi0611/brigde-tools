@@ -4,7 +4,6 @@ export const rulesTitle = "Bộ rule log work";
 export const copy = {
   title: rulesTitle,
   /** 190 B11: phần đầu đường dẫn, về trang "Kết nối Jira" (nơi có lối vào bộ rule). */
-  parent: "Kết nối Jira",
   home: {
     link: "Bộ rule log work",
     desc: "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log, dấu hiệu nhận diện và mẫu tham chiếu. Không cần kết nối Jira.",
@@ -52,7 +51,7 @@ export const copy = {
     signals: "Giúp nhận ra công việc thuộc dự án này. Mỗi dòng một mục, tối đa 20 mục mỗi ô.",
     patterns: "Mỗi dòng một mẫu, ít nhất 1, tối đa 10. Chỗ trống: {số} là dãy chữ số, {tên} là tên gồm chữ, số, dấu . _ - (gõ {so}, {ten} cũng được).",
   },
-  patternsRequired: "Bắt buộc ít nhất một mẫu.",
+  patternsRequired: "Bắt buộc",
   addWorkType: "Thêm loại việc",
   noWorkTypes: "Chưa có loại việc nào.",
   workTypesFull: "Đã đủ 20 loại việc.",

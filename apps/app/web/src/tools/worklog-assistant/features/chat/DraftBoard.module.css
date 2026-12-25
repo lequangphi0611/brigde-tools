@@ -1,13 +1,14 @@
-/* Cột Bảng ngày (095 UI-1): thanh ngày kiểu 090, Tổng 24/32, khối Đã log (bảng gọn 090), khối Nháp (lưới 120px | 1fr | 96px), thanh lưu kiểu 093. Chỉ token. */
-.board { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+/* Cột Bảng ngày (095 UI-1; 192 không khung): thanh ngày một hàng, Tổng 24/32, khối Đã log (bảng gọn 090), khối Nháp, thanh lưu kiểu 093. Chỉ token. */
+.board { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; container-type: inline-size; }
 .muted { margin: 0; color: var(--ink-muted); }
 .link { color: var(--ai); }
 
 /* Thanh ngày */
-.bar { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; }
 .label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.hint { margin: 0; color: var(--status-warning); }
+.controls { order: -1; display: inline-flex; margin-left: calc(-1 * var(--space-2)); }
+.todayBtn { margin-left: auto; }
+.hint { flex-basis: 100%; margin: 0; color: var(--status-warning); }
 
 /* Tổng */
 .totalBlock { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -33,14 +34,16 @@
 .issue { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--ai); font-family: var(--font-mono); font-size: 14px; line-height: 24px; font-weight: 500; }
 .summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Dòng nháp */
-.entryGrid { display: grid; grid-template-columns: 120px minmax(0, 1fr) 96px; gap: var(--space-2); align-items: start; }
-.columns { color: var(--ink-muted); margin-bottom: calc(-1 * var(--space-1)); }
-.entryGrid > .fieldError { grid-column: 1 / -1; }
-.entry { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
-.entryHead { display: flex; align-items: center; gap: var(--space-2); }
-.entryTitle { margin: 0; }
-.remove { margin-left: auto; }
+/* Dòng nháp (192): số dòng | ticket | tham chiếu | giờ | xoá; Description ngay dưới, thẳng cột với ticket. */
+.entry { display: grid; grid-template-columns: 20px 112px minmax(0, 1fr) 84px 32px; column-gap: var(--space-2); row-gap: 6px; align-items: start; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
+.entryNo { grid-column: 1; line-height: 36px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.fromAi { grid-column: 1; line-height: 36px; color: var(--ai); }
+.entryGrid { display: contents; }
+.columns > * { color: var(--ink-muted); margin-bottom: -4px; }
+.columns > :nth-child(1) { grid-column: 2; }
+.columns > :nth-child(3) { grid-column: 4 / -1; }
+.remove { display: inline-flex; padding-top: 2px; }
+.entry > .textarea, .entry > .fieldError, .entry > .refNote, .entryGrid > .fieldError { grid-column: 2 / -1; }
 .cell { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .input { composes: control from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
 input.input { padding: 0 var(--space-2); }
@@ -48,8 +51,11 @@ input.input { padding: 0 var(--space-2); }
 .textarea { composes: area from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
 /* 191 B2: Description cao một dòng, tự giãn theo nội dung. */
 textarea.textarea { field-sizing: content; min-height: 36px; }
-.refNote { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-warning); }
-.refNote svg { flex: none; margin-top: 3px; }
+.refNote { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); color: var(--status-warning); }
+.refNote svg { flex: none; }
+/* Câu nhắc co lại để biểu tượng, chữ và nút cùng một hàng: mỗi dòng nháp thấp hơn, thấy được hai dòng trên thanh lưu. */
+.refNote > span:not(.copyRef) { flex: 1 1 200px; min-width: 0; }
+.copyRef { margin-left: auto; white-space: nowrap; }
 .badge { align-self: flex-start; display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; white-space: nowrap; }
 .missing { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--status-warning); }
 .fieldError { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-failed); overflow-wrap: anywhere; }
@@ -66,3 +72,14 @@ textarea.textarea { field-sizing: content; min-height: 36px; }
 .ok { color: var(--status-ok); }
 .failed { color: var(--status-failed); }
 .buttons { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* 192: thanh lưu dính đáy không che ô đang focus (bàn phím, "Tới lỗi đầu tiên"). */
+:global(html):has(.saveBar) { scroll-padding-bottom: 180px; }
+
+/* Cột hẹp (điện thoại): Tham chiếu lấy phần còn lại của hàng đầu để không cắt chữ mẫu; Giờ và nút xoá xuống hàng hai. */
+@container (max-width: 439px) {
+  .entry { grid-template-columns: 20px 104px minmax(0, 1fr); }
+  .columns > :nth-child(3) { display: none; }
+  .entryGrid > .cell:nth-child(3) { grid-column: 2; }
+  .remove { grid-column: 3; justify-self: end; }
+}

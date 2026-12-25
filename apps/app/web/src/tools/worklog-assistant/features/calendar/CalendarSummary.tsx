@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useId, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconCalendar, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { formatWorklogDuration } from "../day/index.ts";
 import type { DayStatus, WorklogCalendarDto } from "./api.ts";
@@ -46,9 +46,11 @@ function DayCell({ cell, disabled, busy, onToggle }: { readonly cell: CalendarDa
         </span>
       )}
       {cell.statusLabel === null ? null : (
-        <StatusLabel status={cell.status as LabelKind} testId="worklog-calendar-day-status">
-          {cell.statusLabel}
-        </StatusLabel>
+        <span className={styles.status}>
+          <StatusLabel status={cell.status as LabelKind} testId="worklog-calendar-day-status">
+            {cell.statusLabel}
+          </StatusLabel>
+        </span>
       )}
     </>
   );
@@ -86,7 +88,6 @@ function DayCell({ cell, disabled, busy, onToggle }: { readonly cell: CalendarDa
             data-testid="worklog-calendar-day-off-toggle"
             onClick={() => onToggle(cell.date, !cell.dayOff)}
           >
-            <IconCalendar size={12} />
             {cell.toggle.text}
           </button>
         </div>
@@ -183,7 +184,9 @@ export function CalendarSummary({ calendar, labelId, refreshing, saving, saveErr
         </table>
       </div>
       <div className={styles.legend} data-testid="worklog-calendar-legend">
-        <p className={`${styles.muted} t-meta`}>{copy.legendRule}</p>
+        <p className={`${styles.muted} t-meta`}>
+          {copy.legendRule} <span data-testid="worklog-calendar-tz-note">{copy.tzNote}</span>
+        </p>
         <ul className={styles.legendList} aria-label={copy.legendList}>
           {LEGEND.map((s) => (
             <li key={s}>

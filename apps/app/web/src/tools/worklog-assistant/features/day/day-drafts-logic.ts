@@ -80,5 +80,5 @@ export function draftBlockView(pageState: DayPageState, read: DayDraftsRead | un
     if (e.durationMinutes === null) missing += 1;
     else minutes += e.durationMinutes;
   }
-  return { kind: "list", date, rows: entries.map(rowOf), minutes, total: copy.drafts.total(formatWorklogDuration(minutes * 60)), missing };
+  return { kind: "list", date, rows: entries.map(rowOf), minutes, total: formatWorklogDuration(minutes * 60), missing };
 }

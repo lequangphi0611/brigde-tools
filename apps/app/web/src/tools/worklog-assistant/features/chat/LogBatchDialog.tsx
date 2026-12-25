@@ -6,13 +6,27 @@ import { IconClock, IconExternal, IconRetry, IconWarn } from "../../../../shared
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { patternsForTicket, useActiveRuleRows } from "../rules/index.ts";
+import type { RowField } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
-import { noticeForFlavor, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
+import { noticeForFlavor, canEditLine, previewNoticeView, resultView, rulesLinkVisible, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
 
+/** Ô của bảng nháp cần sửa (192 AC-14). */
+export interface EditTarget {
+  readonly date: string;
+  readonly entryId: number;
+  readonly field: RowField;
+}
+
 interface LogBatchDialogProps {
+  /** Ngày đang mở trên bảng và còn thay đổi chưa lưu không: quyết dòng nào được "Sửa dòng này". */
+  readonly boardDate: string | null;
+  readonly boardDirty: boolean;
+  readonly onEditLine: (target: EditTarget) => void;
+  /** Sắp sang Bộ rule từ hộp này: trang đánh dấu để Back mở lại hộp. */
+  readonly onOpenRules: () => void;
   /** Ngày gửi cho preview: `[ngày đang xem]` từ bảng, 31 ngày tới hôm nay từ "Log đi". */
   readonly dates: readonly string[];
   readonly onClose: () => void;
@@ -26,7 +40,7 @@ const t = copy.logBatch;
  * Hộp xác nhận và kết quả log lên Jira (096 UI-2): `Dialog` `wide`, `data-state` = checking | ready | logging | done | error. Đầu (tiêu đề,
  * focus đầu để Enter không ghi Jira), thân cuộn (vùng alert, tóm tắt, ngày, ticket, dòng; hoặc kết quả theo dòng), chân đứng yên (nút).
  */
-export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProps) {
+export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpenRules, onClose, onRefresh }: LogBatchDialogProps) {
   const titleId = useId();
   const summaryId = useId();
   const resultSummaryId = useId();
@@ -89,7 +103,22 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
           </p>
         ) : null}
 
-        {showSelection ? <SelectionBody view={view} summaryId={summaryId} disabled={logging} onToggle={b.toggle} ruleRows={ruleRows} onNavigate={onClose} /> : null}
+        {showSelection ? (
+          <SelectionBody
+            view={view}
+            summaryId={summaryId}
+            disabled={logging}
+            rulesLink={rulesLinkVisible(phase)}
+            onToggle={b.toggle}
+            ruleRows={ruleRows}
+            onNavigate={() => {
+              onOpenRules();
+              onClose();
+            }}
+            canEdit={(date) => canEditLine({ logging, lineDate: date, boardDate, boardDirty })}
+            onEditLine={onEditLine}
+          />
+        ) : null}
 
         {phase === "done" && result !== null ? <ResultBody view={result} summaryId={resultSummaryId} summaryRef={resultRef} onNavigate={onClose} /> : null}
       </div>
@@ -195,9 +224,12 @@ interface SelectionBodyProps {
   /** 191 B1: dòng dự án của bộ rule đang dùng, để câu nhắc tham chiếu nói đúng mẫu. */
   readonly ruleRows: ReturnType<typeof useActiveRuleRows>;
   readonly onNavigate: () => void;
+  readonly rulesLink: boolean;
+  readonly canEdit: (date: string) => boolean;
+  readonly onEditLine: (target: EditTarget) => void;
 }
 
-function SelectionBody({ view, summaryId, disabled, onToggle, ruleRows, onNavigate }: SelectionBodyProps) {
+function SelectionBody({ view, summaryId, disabled, rulesLink, canEdit, onEditLine, onToggle, ruleRows, onNavigate }: SelectionBodyProps) {
   const base = useId();
   const ticketsHeadingId = `${base}-tickets`;
   const blocked = view.summary.blocked > 0;
@@ -323,10 +355,16 @@ function SelectionBody({ view, summaryId, disabled, onToggle, ruleRows, onNaviga
                             {c.label}
                           </StatusBadge>
                         ))}
+                        {l.editField !== null && canEdit(g.date) ? (
+                          <Button variant="secondary" data-testid="worklog-log-edit-line" onClick={() => onEditLine({ date: g.date, entryId: l.entryId, field: l.editField! })}>
+                            {t.editLine}
+                          </Button>
+                        ) : null}
                       </div>
                     ) : null}
+                    {l.blocks.some((c) => c.code === "ticket_not_found") ? <p className={`${styles.muted} ${styles.ticketHelp} t-meta`}>{t.ticketNotFoundHelp}</p> : null}
                     {l.blocks.some((c) => c.code === "reference_missing") ? (
-                      <ReferenceHelp ticket={l.ticket} ruleRows={ruleRows} linkVisible={!disabled} onNavigate={onNavigate} />
+                      <ReferenceHelp ticket={l.ticket} ruleRows={ruleRows} linkVisible={rulesLink} onNavigate={onNavigate} />
                     ) : null}
                     {l.duplicates.length > 0 ? (
                       <ul className={styles.dups}>

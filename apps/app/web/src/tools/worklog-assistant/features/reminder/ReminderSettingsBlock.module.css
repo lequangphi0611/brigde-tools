@@ -1,5 +1,5 @@
-/* Khối "Nhắc log work" (092 UI): thẻ viền như khối "Kết nối Jira của bạn" (089) ngay trên nó. */
-.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+/* Khối "Nhắc log work" (092 UI): khối ngăn bằng đường kẻ (192), như khối "Kết nối Jira của bạn" (089) ngay trên nó. */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6) 0 0; border-top: 1px solid var(--border-subtle); min-width: 0; }
 .heading { margin: 0; }
 .subheading { margin: 0; }
 .muted { margin: 0; color: var(--ink-muted); }

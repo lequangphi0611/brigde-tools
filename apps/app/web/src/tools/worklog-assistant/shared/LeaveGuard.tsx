@@ -1,13 +1,15 @@
 import { useBlocker } from "@tanstack/react-router";
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { registerLeaveQuestion } from "../../../shared/router/leave-question.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dialog } from "../../../shared/ui/Dialog.tsx";
+import { createLeaveAsker } from "./leave-asker.ts";
 import { shouldBlockLeave } from "./leave-guard-logic.ts";
 import styles from "./LeaveGuard.module.css";
 
 /**
  * Chặn rời trang khi còn thay đổi chưa lưu (190 B2): link và nút back trong app hiện hộp hỏi, tải lại / đóng tab để trình duyệt hỏi.
- * Đặt trong trang giữ thay đổi; `dirty` là cờ của form.
+ * Đặt trong trang giữ thay đổi; `dirty` là cờ của form. Đăng xuất không đi qua router nên đăng ký thêm cùng câu hỏi đó (192 AC-11).
  */
 export function LeaveGuard({ dirty }: { readonly dirty: boolean }) {
   const opener = useRef<Element | null>(null);
@@ -20,6 +22,17 @@ export function LeaveGuard({ dirty }: { readonly dirty: boolean }) {
     enableBeforeUnload: () => dirty,
     withResolver: true,
   });
+  const [askingSignOut, setAskingSignOut] = useState(false);
+  const [asker] = useState(() => createLeaveAsker(setAskingSignOut));
+  useEffect(() => {
+    if (!dirty) return;
+    const unregister = registerLeaveQuestion(asker.ask);
+    return () => {
+      unregister();
+      asker.reply(false);
+    };
+  }, [dirty, asker]);
+  if (askingSignOut) return <LeaveDialog onStay={() => asker.reply(false)} onLeave={() => asker.reply(true)} />;
   if (blocker.status !== "blocked") return null;
   const stay = () => {
     blocker.reset();
