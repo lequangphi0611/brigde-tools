@@ -158,6 +158,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 - **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (replan 2026-12-09: M1 của epic claude-sdk-migration — 066, 069, 067) và đăng nhập (029–031).
 - **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **085–101**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 087 cần 067 merge.
 - **Tool todo** (bảng sticky theo chủ đề, dải Hôm nay có thứ tự, issue GitHub của tôi tự hiện; approved 2026-12-22): story **145–153, 157–160** (replan 2026-12-23: sticky con nhiều tầng, vị trí tự do, dây nối), ở [tools/todo/roadmap.md](tools/todo/roadmap.md). Hai cổng cần user: K1 (số `mineOpen` trên máy thật) trước 148, K2 (dùng thật 3 tuần) trước 153.
+- **Tool slack-catchup** (memo từ channel Slack sau kỳ nghỉ, approved 2026-12-23): story **170–178**, tách `b` (backend) và `f` (giao diện), ở [tools/slack-catchup/roadmap.md](tools/slack-catchup/roadmap.md). Làm trước Đợt 2 và Đợt 3; dừng sau 172b nếu số đo hoặc chất lượng memo không đạt.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|

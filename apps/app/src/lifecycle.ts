@@ -9,6 +9,8 @@ export interface LifecycleDeps {
   readonly scheduler?: { start(): void; stop(): void };
   /** Bản sao định kỳ (156, chỉ nhánh thật): `start` sau poller, `stop` trước khi đóng storage (lượt chép đồng bộ nên không dở dang). */
   readonly periodicBackup?: { start(): void; stop(): void };
+  /** Memo Slack Catchup chạy nền (176): `recover` đánh dấu gián đoạn memo dở của lần chạy trước, `stop` dừng memo đang chạy trước khi đóng DB. */
+  readonly catchupMemos?: { recover(): void; stop(): void };
   /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ. Việc in `[check]` do `checkEnvironment` lo (một chỗ); lifecycle chỉ truyền `shouldLog` để không in sau khi bắt đầu tắt. */
   readonly checkEnvironment?: (options: { shouldLog: () => boolean }) => Promise<unknown>;
   /** Trạm đẩy (052): đóng mọi luồng SSE trước khi đóng server HTTP để `server.close()` không chờ treo. */
@@ -76,6 +78,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
     // Dừng poller ngay (đồng bộ) để không còn chu kỳ nào bị `storage.close()` cắt ngang trong lúc chờ toast.
     swallow(() => deps.scheduler?.stop());
     swallow(() => deps.periodicBackup?.stop());
+    swallow(() => deps.catchupMemos?.stop());
     // Chờ lần gửi toast đang chạy xong (tối đa timeout gửi) trước khi đóng DB; không có bộ gửi thì đi tiếp đồng bộ.
     let stopping: Promise<void> | undefined;
     swallow(() => {
@@ -115,6 +118,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
       deps.toastDispatcher?.start();
       deps.scheduler?.start();
       deps.periodicBackup?.start();
+      deps.catchupMemos?.recover();
       startEnvironmentCheck();
     },
     onServerError(error, port) {

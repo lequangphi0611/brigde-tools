@@ -3,7 +3,8 @@
 .notice {
   position: fixed;
   z-index: 43;
-  bottom: var(--space-4);
+  /* `--page-inset-bottom`: chỗ chừa cho thanh dính đáy của trang (màn Chọn channel ở màn hẹp, 175f); mặc định 0. */
+  bottom: calc(var(--space-4) + var(--page-inset-bottom, 0px));
   left: var(--space-4);
   max-width: calc(100% - 2 * var(--space-4));
   display: flex;
@@ -47,7 +48,7 @@
   .notice,
   .notice[data-layout="sidebar"] {
     left: var(--space-3);
-    bottom: var(--space-3);
+    bottom: calc(var(--space-3) + var(--page-inset-bottom, 0px));
     max-width: calc(100% - 2 * var(--space-3));
   }
 }

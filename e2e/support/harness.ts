@@ -313,6 +313,75 @@ export interface BackupStatusSeed {
   folder: string | null;
 }
 
+/** 174f: lỗi của một lời gọi Slack giả, cùng dạng `SlackCallFailure` của app. */
+export type SlackFailureScript =
+  | { kind: "slack_error"; code: string }
+  | { kind: "rate_limited"; retryAfterSec: number | null }
+  | { kind: "http_status"; status: number }
+  | { kind: "redirected" }
+  | { kind: "bad_response" }
+  | { kind: "unreachable"; reason: "dns" | "refused" | "timeout" | "tls" | "reset" | "proxy" | "network" };
+
+/** 176f: lỗi của một lần gọi AI memo giả (`AiCallFailure`); `retryAfterSec` = gateway bảo chờ. */
+export interface CatchupAiFailureScript {
+  reason: "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "process_failed";
+  retryAfterSec?: number;
+}
+
+type SeedNoteGroup = "waiting_on_me" | "decided" | "deadline_scope_change" | "open_issue" | "fyi";
+/** 177f: một tin trên Slack của memo gieo; `ts` dạng Slack (sai dạng thì không có giờ, không có link). */
+export interface SeedMemoMessage {
+  ts: string;
+  threadTs?: string;
+}
+export interface SeedMemoChannel {
+  workspaceId: number;
+  channelId: string;
+  /** Vắng thì lấy tên trong Slack giả. */
+  name?: string;
+  read: "ok" | "not_connected" | "needs_reentry" | "workspace_not_found" | "slack_unreachable" | "slack_error" | "slack_rate_limited" | "timeout" | "too_many_messages";
+  counts?: { messages?: number; threadsRead?: number; threadsSkipped?: number; oldThreads?: number; lookbackDays?: number; lookbackNeededDays?: number; messagesWithoutText?: number | null };
+  points?: Array<{ group: SeedNoteGroup; text: string; messages: SeedMemoMessage[] }>;
+  /** `null` = AI chưa tóm channel này. */
+  coverage?: {
+    chunks?: number;
+    chunksFailed?: number;
+    chunksNotRun?: number;
+    truncated?: number;
+    messagesUnsummarized?: number;
+    messagesUncited?: number;
+    discardedPoints?: number;
+    threadsUnjudged?: string[];
+    threadsWithoutPoints?: string[];
+  } | null;
+  mentions?: Array<SeedMemoMessage & { kind: "tag" | "name" }>;
+}
+/** 177f: memo đã có kết quả. `pointCodes` dạng `ch<n>-p<m>` (channel thứ n, ý thứ m). Vắng `merge`: mỗi ý một mục. */
+export interface SeedMemo {
+  username?: string;
+  from: string;
+  to: string;
+  status: "done" | "partial" | "failed";
+  reason?: string;
+  aiCalls?: number;
+  channels: SeedMemoChannel[];
+  merge?: {
+    status: "done" | "skipped" | "too_large" | "failed" | "stopped";
+    reason?: string;
+    discardedItems?: number;
+    items?: Array<{ group: SeedNoteGroup; text: string; pointCodes: string[] }>;
+  };
+}
+
+/** 175f: một channel của Slack giả; khoá vắng = công khai, không dùng chung; `isExtShared: null` = Slack không nói rõ. */
+export interface SlackChannelSeed {
+  id: string;
+  name: string;
+  isPrivate?: boolean;
+  isOrgShared?: boolean;
+  isExtShared?: boolean | null;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -747,6 +816,73 @@ export class Harness {
   async setBackupStatus(status: BackupStatusSeed | null) {
     const res = await this.api.post("/__test__/backup-status", { headers: { "content-type": "application/json" }, data: JSON.stringify(status) });
     pushOk(res, "POST /__test__/backup-status");
+  }
+  /**
+   * 174f: đổi câu trả lời `auth.test` của workspace giả giữ `token` (khoá vắng giữ nguyên; `scopes: null` = không đọc được quyền).
+   * Route chưa có, body sai hay token lạ → throw. `reset` đưa Slack giả về ban đầu.
+   */
+  async setSlackWorkspace(token: string, changes: { scopes?: string[] | null; url?: string | null; enterpriseId?: string | null; isEnterpriseInstall?: boolean }) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/workspace", { data: { token, ...changes } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/workspace");
+  }
+  /**
+   * 174f: xếp lỗi cho các lời gọi Slack giả kế tiếp, mỗi lời gọi một lỗi. Có `token` (175f): chỉ lời gọi của workspace đó nhận lỗi.
+   * Có `channelId` (176f): chỉ lời gọi đọc tin (`conversations.history`, `conversations.replies`) của channel đó nhận lỗi.
+   */
+  async failSlack(failures: SlackFailureScript[], token?: string, channelId?: string) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/fail", { data: { failures, ...(token === undefined ? {} : { token }), ...(channelId === undefined ? {} : { channelId }) } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/fail");
+  }
+  /** 175f: thay danh sách channel của workspace giả giữ `token`; mã đã có thì giữ tin mẫu. */
+  async setSlackChannels(token: string, channels: SlackChannelSeed[]) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/channels", { data: { token, channels } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/channels");
+  }
+  /** 174f: số lần app gọi `auth.test` của Slack giả từ lần `reset` gần nhất. */
+  async slackAuthTests(): Promise<number> {
+    const res = await this.api.get("/__test__/slack-catchup/slack");
+    pushOk(res, "GET /__test__/slack-catchup/slack");
+    return ((await res.json()) as { authTests: number }).authTests;
+  }
+  /** 176f: treo mọi lần gọi AI memo kế tiếp tới `releaseCatchupAi()` hoặc tới khi app cắt (huỷ, gỡ workspace, reset). */
+  async holdCatchupAi() {
+    const res = await this.api.post("/__test__/slack-catchup/ai/hold");
+    pushOk(res, "POST /__test__/slack-catchup/ai/hold");
+  }
+  async releaseCatchupAi() {
+    const res = await this.api.post("/__test__/slack-catchup/ai/release");
+    pushOk(res, "POST /__test__/slack-catchup/ai/release");
+  }
+  /** 176f: xếp lỗi cho các lần gọi AI memo kế tiếp, mỗi lần một lỗi. */
+  async failCatchupAi(failures: CatchupAiFailureScript[]) {
+    const res = await this.api.post("/__test__/slack-catchup/ai/fail", { data: { failures } });
+    pushOk(res, "POST /__test__/slack-catchup/ai/fail");
+  }
+  /** 176f: số lần AI memo được gọi từ lần `reset` gần nhất và cách gọi người đọc ở lần gọi tóm gần nhất. */
+  async catchupAi(): Promise<{ calls: number; callNames: string[] | null }> {
+    const res = await this.api.get("/__test__/slack-catchup/ai");
+    pushOk(res, "GET /__test__/slack-catchup/ai");
+    return res.json();
+  }
+  /** 176f: treo việc đọc tin của một channel tới `releaseSlack()`. */
+  async holdSlackChannel(channelId: string) {
+    const res = await this.api.post("/__test__/slack-catchup/slack/hold", { data: { channelId } });
+    pushOk(res, "POST /__test__/slack-catchup/slack/hold");
+  }
+  async releaseSlack() {
+    const res = await this.api.post("/__test__/slack-catchup/slack/release");
+    pushOk(res, "POST /__test__/slack-catchup/slack/release");
+  }
+  /** 176f: ghi thẳng một memo `running` không ai chạy (app tắt đột ngột): đọc ra là `interrupted`. Mặc định của admin mặc định. */
+  async seedInterruptedMemo(memo: { username?: string; from: string; to: string; channels: Array<{ workspaceId: number; channelId: string }> }) {
+    const res = await this.api.post("/__test__/slack-catchup/memos/interrupted", { data: memo });
+    pushOk(res, "POST /__test__/slack-catchup/memos/interrupted");
+  }
+  /** 177f: ghi thẳng một memo đã có kết quả (giờ tạo theo đồng hồ harness), phát tín hiệu cho chủ memo; trả id. */
+  async seedMemo(memo: SeedMemo): Promise<number> {
+    const res = await this.api.post("/__test__/slack-catchup/memos", { data: memo });
+    pushOk(res, "POST /__test__/slack-catchup/memos");
+    return ((await res.json()) as { id: number }).id;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

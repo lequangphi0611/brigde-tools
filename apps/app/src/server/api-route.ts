@@ -67,7 +67,7 @@ export interface ApiRouter {
   readonly table: readonly ApiRouteEntry[];
 }
 
-/** Trần thân của route `bodyOptional`: thân rỗng, hoặc JSON nhỏ (vd `{}`, `{ spot }` của `PUT …/tasks/:id/child`). */
+/** Trần thân của route `bodyOptional`: thân rỗng, hoặc JSON nhỏ (vd `{}`, `{ confirmed }`, `{ spot }` của `PUT …/tasks/:id/child`). */
 export const BODY_OPTIONAL_MAX_BYTES = 1024;
 
 /**

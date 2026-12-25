@@ -29,6 +29,7 @@
 | `ai` | `token` | `app`, `user:<id>` | Kho bí mật AI | 067, 073 |
 | `ai` | `base_url` | `app` | Kho bí mật AI | 067 |
 | `jira` | `pat` | `user:<id>` | worklog-assistant `worklog` (bảng `worklog_jira_pat`) | 089 |
+| `slack` | `user_token` | `user:<id>:workspace:<id>` | slack-catchup `catchup` (bảng `catchup_connection`) | 174 |
 
 ## Ghi nhận khi triển khai (087)
 - Hàm thuần dựng/kiểm AAD đặt thành file kernel `apps/app/src/shared/seal-aad.ts` (`sealAad`, `assertSealContext`, `InvalidSealContextError` với `part: namespace | field | subject`, thông điệp `invalid_seal_context:<part>` không chứa giá trị); kiểu `SealedSecret`, `SecretKind`, `SealContext`, `OpenFailure`, `OpenResult`, `SealOutcome`, `SecretCipher` ở `apps/app/src/shared/ports/secret-cipher.port.ts`; `MasterKeyStore` nguyên nội dung 067 ở `apps/app/src/shared/ports/master-key-store.port.ts`.
@@ -44,11 +45,15 @@
 - Nhận `SecretCipher` qua constructor từ `Deps.secrets.cipher` (cùng khoá chủ với Kho bí mật AI); code không phải test của tool không import `shared/infrastructure/secrets` (L17); chỉ `JiraCredentials` (`jira-credentials.ts`) gọi `open`. Fixture test của tool nhận kernel từ test (L16 cấm dựng adapter kernel ngoài test).
 - Mất/hỏng khoá chủ làm PAT "cần nhập lại" (`secret_unreadable`, tính khi đọc bằng cách thử `open` như 067), liên kết định danh giữ. Từ chối sớm (token sai dạng, liên kết không khớp) không tạo khoá chủ.
 
+## Ghi nhận khi triển khai (174)
+- Người dùng thứ ba của kernel: context `catchup` của slack-catchup niêm phong user token Slack, AAD `bt-slack:v1:user_token:user:<id>:workspace:<id>`, khai ở `apps/app/src/tools/slack-catchup/contexts/catchup/application/slack-credentials.ts`. Chép giá trị sang người hay workspace khác thì không mở được.
+- Có người dùng thứ ba nên thêm test L16: mỗi cặp (namespace, field) khai đúng một lần, ở context chủ.
+
 ## Hệ quả
 - Tool dùng niêm phong qua `shared/ports` (đúng ADR-0028), không import `ai-secrets`; luật L1/L3 sẵn có giữ ranh giới, thêm luật kiểm port/adapter chỉ ở kernel.
 - Tên file `ai-master.key` lệch nghĩa (nay là khoá chủ của mọi bí mật): ghi rõ ở README vận hành. Bản sao lưu riêng file khoá nay giữ cả PAT (từ 089).
 - Mất khoá chủ làm **mọi** bí mật cần nhập lại cùng lúc (key AI của app, key cá nhân, PAT): chấp nhận (đã chốt ở vision).
-- Không có kiểm tự động chống hai context dùng trùng (namespace, field): chấp nhận khi có 2 người dùng; thêm test khi có người dùng thứ ba.
+- Không có kiểm tự động chống hai context dùng trùng (namespace, field): chấp nhận khi có 2 người dùng; 174 đã thêm test (L16).
 
 ## Để mở
 - Đổi tên file khoá chủ (cần bước chuyển, xử lý rollback); xoay khoá chủ; DPAPI (giữ như ADR-0040).

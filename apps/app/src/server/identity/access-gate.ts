@@ -1,6 +1,6 @@
 import type { ApiGuard } from "../api-route.ts";
 import { decideRouteAccess } from "../../contexts/identity-access/domain/tool-access.ts";
-import { isSystemTool } from "../tool-catalog.ts";
+import { isAdminOnlyTool } from "../tool-catalog.ts";
 import { currentUserOf, setUserAccess } from "./current-user.ts";
 import type { IdentityApiDeps } from "./identity-deps.ts";
 import { createSessionGate, PASSWORD_CHANGE_ALLOWED } from "./session-gate.ts";
@@ -23,7 +23,7 @@ export function createAccessGate(identity: IdentityApiDeps): ApiGuard {
       return c.json({ error: "password_change_required" }, 403); // 060: trước `forbidden`, sau 401
     }
     const access = identity.readAccess.of(user);
-    const decision = decideRouteAccess(access, { tool: route.tool, access: route.access, adminOnly: route.adminOnly, system: isSystemTool(route.tool) });
+    const decision = decideRouteAccess(access, { tool: route.tool, access: route.access, adminOnly: route.adminOnly, system: isAdminOnlyTool(route.tool) });
     if (decision === "forbidden") return c.json({ error: "forbidden" }, 403);
     setUserAccess(c, access);
     return null;

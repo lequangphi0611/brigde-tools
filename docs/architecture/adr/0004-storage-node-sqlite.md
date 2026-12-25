@@ -18,9 +18,17 @@ Story 004 cần SQLite local (bảng `setting`, `job`, issue, bản dịch, cach
 Chọn 3: `node:sqlite`, ẩn sau các repository port của từng context (ADR-0002), để có thể đổi sang better-sqlite3 mà không đụng domain hay application.
 
 - Migration tự viết: thư mục file `.sql` đánh số, chạy trong transaction, ghi phiên bản vào `PRAGMA user_version`.
-- Bật `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout`.
+- Bật `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout`, (2026-12-24) `secure_delete`.
 - Tắt `ExperimentalWarning` của SQLite khi khởi động (chỉ cảnh báo đó, không tắt hết warning).
 - Test chạy với file DB tạm hoặc `:memory:`. Fake vẫn dùng được cho e2e.
+
+## Bổ sung 2026-12-24: `secure_delete` bật cho mọi kết nối ghi
+`openDatabase` bật thêm `PRAGMA secure_delete = ON`: SQLite ghi đè chữ đã xoá thay vì chỉ đánh dấu trống. Lý do: memo của Slack Catchup phải biến mất khỏi `app.db` khi chủ xoá (177 AC-6). SQLite dời hàng giữa các trang ngay lúc ghi, nên phải bật từ lúc mở chứ không chỉ lúc xoá.
+
+- **Áp cho mọi tool** vì chung một file. Không đổi kết quả truy vấn, schema hay migration, chỉ thêm việc ghi.
+- **Chi phí đo được** (Linux, Node 22, WAL, mỗi thao tác một transaction): hàng khoảng 200 ký tự chậm thêm khoảng 0,02 ms; sửa hàng 30 KB từ 0,33 lên 0,44 ms; xoá hàng 30 KB từ 0,22 lên 0,29 ms và WAL ghi khoảng gấp ba. Chưa đo trên máy Windows có antivirus.
+- **Không áp ngược:** chữ đã xoá trước khi có dòng này vẫn nằm trong trang trống tới khi trang được dùng lại, hoặc khi chạy `VACUUM`. Bản sao lưu dựng bằng `VACUUM INTO` nên không mang theo phần này.
+- `app.db-wal` vẫn có thể giữ bản cũ tới lần checkpoint sau.
 
 ## Hệ quả
 - Cài đặt trên máy công ty không có bước native nào, giảm hẳn rủi ro do proxy.

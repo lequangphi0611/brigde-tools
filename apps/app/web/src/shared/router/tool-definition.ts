@@ -96,7 +96,7 @@ export interface ToolDefinition {
   readonly name: string;
   readonly icon: ComponentType;
   readonly nav: readonly ToolNavItem[];
-  /** Tool hệ thống (030): chỉ admin thấy, không bao giờ cấp được (058 dùng cho khu Quản trị). */
+  /** Tool chỉ admin thấy (030): tool hệ thống không bao giờ cấp được (058, khu Quản trị), và tool đang ở `ADMIN_ONLY_TOOLS` của backend, chưa cấp được (173f). */
   readonly system?: true;
   /** Tuỳ chọn: chuông chưa đọc trên shell. Chỉ tool hiển thị đầu tiên có trường này được vẽ. */
   readonly bell?: ToolBell;

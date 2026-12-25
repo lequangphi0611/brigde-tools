@@ -58,6 +58,8 @@ export function openDatabase(path: string, opts: { wal?: boolean; readOnly?: boo
     raw = readOnly ? new Sqlite(path, { readOnly: true }) : new Sqlite(path);
     raw.exec("PRAGMA foreign_keys = ON");
     raw.exec("PRAGMA busy_timeout = 5000");
+    // Chữ đã xoá phải biến mất khỏi file (177 AC-6). SQLite dời hàng giữa các trang ngay lúc ghi, nên bật lúc xoá là quá muộn.
+    if (!readOnly) raw.exec("PRAGMA secure_delete = ON");
     const check = raw.prepare("PRAGMA quick_check").all() as Array<Record<string, unknown>>;
     const ok = check.length === 1 && Object.values(check[0] ?? {})[0] === "ok";
     if (!ok) {

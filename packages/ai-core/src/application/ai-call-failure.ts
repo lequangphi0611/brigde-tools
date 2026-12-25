@@ -26,6 +26,8 @@ export class AiCallFailure extends Error {
     readonly diagnostic: string = "",
     /** 121: lần gọi dừng vì chạm trần output token (chỉ `anthropic-api`, `reason` vẫn `bad_output`). */
     readonly outputLimitReached: boolean = false,
+    /** 176: số giây gateway bảo chờ (`Retry-After` của 429, 503, 529; chỉ `anthropic-api`); `null` = không báo. Provider không tự gọi lại. */
+    readonly retryAfterSec: number | null = null,
   ) {
     super(message ?? reason);
     this.name = "AiCallFailure";

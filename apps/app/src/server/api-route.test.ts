@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { BODY_OPTIONAL_MAX_BYTES, createApiRouter, jsonBodyOf } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
-import { GRANTABLE_TOOLS, KNOWN_TOOLS, SCOPED_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
+import { ADMIN_ONLY_TOOLS, GRANTABLE_TOOLS, KNOWN_TOOLS, SCOPED_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
 describe("createApiRouter", () => {
   it("đăng ký route và ghi bảng metadata", async () => {
@@ -233,13 +233,14 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031; 103 bỏ GET /api/unread; 120a thêm GET /api/projects/manage) + địa chỉ Jira (088) + liên kết Jira (089)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031; 103 bỏ GET /api/unread; 120a thêm GET /api/projects/manage) + địa chỉ Jira (088) + liên kết Jira (089) + cấu hình Slack Catchup (173)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
       "GET /api/onboarding translator",
       "GET /api/projects/manage translator",
       "GET /api/queue translator",
+      "GET /api/slack-catchup/admin/settings slack-catchup",
       "GET /api/status translator",
       "GET /api/status/summary translator",
       "GET /api/worklog-assistant/admin/jira worklog-assistant",
@@ -285,6 +286,21 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(KNOWN_TOOLS).toContain("worklog-assistant");
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.path.startsWith("/api/admin/invites") && ["PUT", "PATCH", "DELETE"].includes(r.method))).toEqual([]);
+  });
+
+  it("173 AC-1 tool của ADMIN_ONLY_TOOLS: route hợp lệ, không cấp được; route cấu hình của Slack Catchup chỉ đọc cho admin hoặc write; (174 AC-12, 175 AC-9, 176 AC-1, 177 AC-1) route kết nối, channel, lựa chọn, memo read hoặc self; route ghi có trần thân", () => {
+    expect(ADMIN_ONLY_TOOLS).toEqual(["slack-catchup"]);
+    expect(KNOWN_TOOLS).toContain("slack-catchup");
+    expect(GRANTABLE_TOOLS.map((t) => t.id)).not.toContain("slack-catchup");
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const rows = apiTable.filter((r) => r.tool === "slack-catchup");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      const own = !r.path.startsWith("/api/slack-catchup/admin/");
+      const allowed = own ? r.access === "self" || r.access === "read" : r.access === "write" || (r.access === "read" && r.adminOnly === true);
+      expect([r.path, allowed]).toEqual([r.path, true]);
+      expect([r.path, r.access === "read" || r.maxBodyBytes !== undefined || r.bodyOptional === true]).toEqual([r.path, true]);
+    }
   });
 
   it("bảng hiện tại", () => {
@@ -430,6 +446,23 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/todo/tasks/:id/child", "todo", "self", ""],
       ["PUT", "/api/todo/stickies/:id/spot", "todo", "self", ""],
       ["PUT", "/api/todo/layout", "todo", "self", ""],
+      ["GET", "/api/slack-catchup/admin/settings", "slack-catchup", "read", ""],
+      ["PUT", "/api/slack-catchup/admin/domain", "slack-catchup", "write", ""],
+      ["POST", "/api/slack-catchup/admin/workspaces", "slack-catchup", "write", ""],
+      ["DELETE", "/api/slack-catchup/admin/workspaces/:id", "slack-catchup", "write", ""],
+      ["PUT", "/api/slack-catchup/admin/gateway-confirmation", "slack-catchup", "write", ""],
+      ["GET", "/api/slack-catchup/connections", "slack-catchup", "read", ""],
+      ["PUT", "/api/slack-catchup/connections/:workspaceId", "slack-catchup", "self", ""],
+      ["POST", "/api/slack-catchup/connections/:workspaceId/check", "slack-catchup", "self", ""],
+      ["DELETE", "/api/slack-catchup/connections/:workspaceId", "slack-catchup", "self", ""],
+      ["GET", "/api/slack-catchup/channels", "slack-catchup", "read", ""],
+      ["POST", "/api/slack-catchup/selection/check", "slack-catchup", "self", ""],
+      ["GET", "/api/slack-catchup/memos/latest", "slack-catchup", "read", ""],
+      ["GET", "/api/slack-catchup/memos", "slack-catchup", "read", ""],
+      ["GET", "/api/slack-catchup/memos/:id", "slack-catchup", "read", ""],
+      ["POST", "/api/slack-catchup/memos", "slack-catchup", "self", ""],
+      ["POST", "/api/slack-catchup/memos/:id/cancel", "slack-catchup", "self", ""],
+      ["DELETE", "/api/slack-catchup/memos/:id", "slack-catchup", "self", ""],
     ]);
   });
 
@@ -499,7 +532,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     ]);
   });
 
-  it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share, DELETE /api/worklog-assistant/edit-examples/:id và (157) PUT /api/todo/tasks/:id/child nhận request không thân thiếu Content-Type (bodyOptional)", () => {
+  it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share, DELETE /api/worklog-assistant/edit-examples/:id (157) PUT /api/todo/tasks/:id/child (173) DELETE /api/slack-catchup/admin/workspaces/:id, (174) DELETE /api/slack-catchup/connections/:workspaceId và (177) DELETE /api/slack-catchup/memos/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual([
       "DELETE /api/projects/:seq",
@@ -509,6 +542,9 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "DELETE /api/worklog-assistant/rule-sets/:id/share",
       "DELETE /api/worklog-assistant/edit-examples/:id",
       "PUT /api/todo/tasks/:id/child",
+      "DELETE /api/slack-catchup/admin/workspaces/:id",
+      "DELETE /api/slack-catchup/connections/:workspaceId",
+      "DELETE /api/slack-catchup/memos/:id",
     ]);
   });
 

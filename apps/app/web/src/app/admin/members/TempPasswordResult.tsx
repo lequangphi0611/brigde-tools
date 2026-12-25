@@ -1,7 +1,7 @@
 import { useId, useRef } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dialog } from "../../../shared/ui/Dialog.tsx";
-import { useCopy } from "../invites/use-copy.ts";
+import { useCopy } from "../../../shared/lib/use-copy.ts";
 import { copy } from "./member-copy.ts";
 import styles from "./MemberPanels.module.css";
 
