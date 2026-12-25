@@ -70,7 +70,7 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Quá hạn suy ra từ ngày của server, không lưu.
 - Bảng `todo_signal` (migration 0051) không khoá ngoại, `ref_id` là chuỗi (luôn `String(id)`). `ItemRef { kind, id }` (`domain/item-ref.ts`) dùng chung với Hôm nay. Port `SignalRepository`; use case `SetImportant`, `SetDue`; `GetBoard` trả `signals` của các việc có trong câu trả lời.
 
-### Gợi ý cho hôm nay (151a, nháp)
+### Gợi ý cho hôm nay (151a)
 - Suy ra ở giao diện từ `GetBoard`, không lưu, không event. Chọn một gợi ý là lệnh `ChooseForToday`. `signals` trong GET trả thêm `importantAt`.
 - Hai nhóm tách riêng: "Sắp tới hạn" (`due` không muộn hơn hôm nay cộng 3 ngày, hạn sớm trước) và "Quan trọng, chưa có hạn" (mốc `importantAt` cũ trước). Việc Quan trọng có hạn xa hơn thì chưa gợi ý.
 - Không gợi ý việc đã xong, đã ở Hôm nay, hoặc đang là việc hôm trước.
