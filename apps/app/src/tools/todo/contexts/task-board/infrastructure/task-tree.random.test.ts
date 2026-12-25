@@ -120,5 +120,5 @@ describe("157 AC-11, AC-17, 159 AC-10, AC-11: chuỗi thao tác ngẫu nhiên tr
     // Chuỗi đủ đa dạng: mọi loại thao tác đều có lần thành công.
     expect([...succeeded.keys()].sort()).toEqual([...new Set(operations.map(([name]) => name))].sort());
     db.close();
-  });
+  }, 20_000); // Khoảng 2 giây khi máy rảnh; máy chạy song song e2e vượt mức 5 giây mặc định.
 });
