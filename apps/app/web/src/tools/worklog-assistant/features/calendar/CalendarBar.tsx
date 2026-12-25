@@ -39,20 +39,22 @@ export function CalendarBar({ bar, labelId, onGo }: CalendarBarProps) {
         <Button
           variant="ghost"
           data-testid="worklog-calendar-prev"
-          aria-label={prev.enabled ? prev.ariaLabel : bar.text.prev}
+          aria-label={prev.enabled ? prev.ariaLabel : undefined}
           disabled={!prev.enabled}
           onClick={() => prev.enabled && onGo(prev.search)}
         >
           <IconChevronLeft size={16} />
+          <span className="sr-only">{bar.text.prev}</span>
         </Button>
         <Button
           variant="ghost"
           data-testid="worklog-calendar-next"
-          aria-label={next.enabled ? next.ariaLabel : bar.text.next}
+          aria-label={next.enabled ? next.ariaLabel : undefined}
           disabled={!next.enabled}
           onClick={() => next.enabled && onGo(next.search)}
         >
           <IconChevronRight size={16} />
+          <span className="sr-only">{bar.text.next}</span>
         </Button>
       </div>
       <h2 className={`${styles.label} t-title-section`} id={labelId} data-testid="worklog-calendar-label">

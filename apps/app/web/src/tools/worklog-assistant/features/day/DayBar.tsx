@@ -27,11 +27,13 @@ export function DayBar({ bar, labelId, onGo }: DayBarProps) {
   return (
     <div className={styles.bar} data-testid="worklog-day-bar">
       <div className={styles.controls} role="group" aria-label={copy.barGroup}>
-        <Button variant="ghost" data-testid="worklog-day-prev" aria-label={prev.enabled ? prev.ariaLabel : copy.prev} disabled={!prev.enabled} onClick={() => prev.enabled && onGo(prev.date)}>
+        <Button variant="ghost" data-testid="worklog-day-prev" aria-label={prev.enabled ? prev.ariaLabel : undefined} disabled={!prev.enabled} onClick={() => prev.enabled && onGo(prev.date)}>
           <IconChevronLeft size={16} />
+          <span className="sr-only">{copy.prev}</span>
         </Button>
-        <Button variant="ghost" data-testid="worklog-day-next" aria-label={next.enabled ? next.ariaLabel : copy.next} disabled={!next.enabled} onClick={() => next.enabled && onGo(next.date)}>
+        <Button variant="ghost" data-testid="worklog-day-next" aria-label={next.enabled ? next.ariaLabel : undefined} disabled={!next.enabled} onClick={() => next.enabled && onGo(next.date)}>
           <IconChevronRight size={16} />
+          <span className="sr-only">{copy.next}</span>
         </Button>
       </div>
       <h2 className={`${styles.label} t-title-section`} id={labelId} data-testid="worklog-day-label">
