@@ -1,9 +1,9 @@
 /*
- * Gốc hộp thoại đứng yên ở vị trí cuối (e2e đo toạ độ ngay khi hiện). z-index 41: dưới sidebar (42, gồm khung chuông) để chuông mở luôn ở trên.
+ * Gốc hộp thoại đứng yên ở vị trí cuối (e2e đo toạ độ ngay khi hiện). z-index 40: dưới khung chàm (41) và menu (42, gồm khung chuông) để chuông mở luôn ở trên.
  * Cạnh nhau (≥ 1200px, `side`): neo phải, chừa sidebar + cột danh sách tối thiểu; `main` của trang co lại đúng bằng bề rộng này
  * (`--page-inset-end` bên dưới), nên danh sách nằm trọn bên trái, không chồng.
  */
-.panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 41; width: min(var(--panel-max), calc(100% - var(--sidebar-width) - var(--list-min))); overflow: hidden; outline: none; }
+.panel { position: fixed; top: var(--frame-gap); right: var(--frame-gap); bottom: var(--frame-gap); z-index: 40; width: min(var(--panel-max), calc(100% - var(--sidebar-width) - var(--list-min) - var(--frame-gap))); overflow: hidden; outline: none; }
 
 /* `100%` ở đây tính theo khối chứa của `main` (cột nội dung = khung nhìn − sidebar), nên bằng đúng bề rộng panel ở trên. */
 :global(html[data-issue-panel="side"]) { --page-inset-end: min(var(--panel-max), calc(100% - var(--list-min))); }

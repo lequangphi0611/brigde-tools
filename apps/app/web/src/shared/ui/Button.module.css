@@ -3,8 +3,8 @@
 .primary:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }
 .danger { background: var(--status-failed); color: var(--on-ai); }
 .danger:hover { background: color-mix(in srgb, var(--status-failed) 88%, var(--ink)); }
-.secondary { background: var(--surface-2); color: var(--ink); border-color: var(--border-strong); }
-.secondary:hover { border-color: var(--ink-muted); }
+.secondary { background: var(--bg); color: var(--ink); border-color: var(--border); }
+.secondary:hover { background: var(--surface-1); border-color: var(--border-strong); }
 .ghost { min-height: 28px; padding: 0 var(--space-2); background: transparent; color: var(--ai); }
 .ghost:hover { background: var(--ai-soft); }
 /* Sau `.ghost` để thắng `min-height` của nó. */

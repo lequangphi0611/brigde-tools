@@ -25,7 +25,7 @@ function ToolBanners() {
 }
 
 /**
- * Layout gốc của "Bridge Tools": sidebar trái (dựng từ tool registry) + banner của tool (092, có thể không có) + vùng nội dung của route (`PageLayout`).
+ * Layout gốc của "Bridge Tools": menu trái (dựng từ tool registry) + banner của tool (092, có thể không có) + vùng nội dung của route (`PageLayout`).
  * Modal Có gì mới (126) gắn cùng nhánh có sidebar, ngoài lưới `.shell`: mỗi lần nhánh này gắn với phiên đã đăng nhập thì hỏi một lần.
  * Gợi ý bản mới (129) gắn **một lần** ở vị trí thứ hai của Fragment, chung cho cả hai nhánh: đổi nhánh (đăng nhập, `/login` ↔ trang có sidebar)
  * chỉ thay phần tử thứ nhất, `NewVersionHost` không bị gắn lại (D-8); đứng sau nội dung nên ở cuối thứ tự Tab.
@@ -43,6 +43,7 @@ export function AppShell() {
             <ToolBanners />
             <Outlet />
           </div>
+          <div className={styles.frame} aria-hidden="true" />
           <WhatsNewHost />
         </div>
       ) : (

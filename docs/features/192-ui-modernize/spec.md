@@ -133,7 +133,7 @@ Viết tắt: `W/` = apps/app/web/src, `T/` = W/tools, `WL/` = T/worklog-assista
 - `ToolNavItem` thêm `section?: "setup" | "admin"`. Mục mới "Lịch worklog" (`nav-worklog-calendar`), "Bộ rule log work" (`nav-worklog-rules`). Mỗi mục một hình riêng; hình của nhóm "Thiết lập" khi thu gọn không trùng hình "Kết nối Jira".
 - Testid mới: `nav-toggle`, `nav-open`, `nav-drawer`, `nav-group-<id>`. Giữ mọi `nav-*`, `app-sidebar`, `sidebar-*`, `li[data-tool]`.
 - Rê chuột và đang mở khác nhau: nền `nav-hover` so với `nav-active` kèm chữ `nav-ink`. Phím tắt không dùng phím đơn vì bộ gõ Telex đổi `[` thành chữ.
-- `aria-label="Menu chính"` cho nav; ngăn kéo là `dialog` modal; `prefers-reduced-motion` thì không có chuyển động.
+- `aria-label="Điều hướng"` cho nav (giữ tên cũ); ngăn kéo là `dialog` modal; `prefers-reduced-motion` thì không có chuyển động.
 - Nghiệm thu: 1280×800, member thấy đủ menu không cuộn; admin thấy tới dòng "Quản trị"; mỗi mục cao ít nhất 32px, trong ngăn kéo 44px.
 
 **N3. Dùng chung**
@@ -226,3 +226,4 @@ Chữ "Chép vào Description" không gãy dòng.
 | Thiết kế, mẫu | 2026-12-25 | Dựng thật hai phương án menu và mọi màn ở trên, chụp sáng, tối, 390px. Chọn phương án một cột |
 | Duyệt | 2026-12-25 | Orchestrator duyệt theo quyền uỷ toàn bộ: menu "Một cột"; "Thiết lập" mở sẵn; Todo từ bốn sticky giữ trần cũ; khung chàm ở theme tối hạ sáng |
 | E2e 112 AC-11 | 2026-12-25 | Đỏ 4/4 ở cây chính sau khi máy khởi động lại, đo ra test đặt `scrollY` về 0 khi cú lăn trước còn chạy; thêm bước chờ cuộn đứng yên, xanh 8/8, khoá lại. Không đổi điều kiểm tra |
+| Phần 0 (nền) | 2026-12-25 | Khung chàm, menu một cột, font, token, `More`, `leave-question`, `nav-from`. `router.test.ts` đổi một kỳ vọng (redirect tới `/worklog-assistant/day`) vì `landing` đổi theo N3. `008:351` là trang "Không tìm thấy issue", giữ "Về Inbox" |
