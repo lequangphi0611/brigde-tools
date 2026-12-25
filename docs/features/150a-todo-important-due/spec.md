@@ -373,3 +373,5 @@ Mỗi bước một commit, theo TDD.
 | 3 E2e | 2026-12-24 | `e2e-writer`: 53 test, đỏ hết vì thiếu tính năng. **Chưa khoá**: bản nháp ở `e2e-draft.spec.ts.txt` cùng thư mục |
 | Tạm dừng | 2026-12-24 | User yêu cầu đổi ⋯ sang dropdown (story 162). Làm 162 trước; sau đó chỉnh AC-1, AC-2, bố cục hàng nút và e2e nháp theo menu mới, dời nháp về `e2e/specs/`, khoá, rồi implement |
 | Chỉnh theo 162 | 2026-12-25 | AC-1, AC-2, UI, R4 và e2e nháp theo menu nổi. Bỏ "chừa 18px khi mở ⋯" (user đã duyệt ở GATE 2): menu đứng yên nên không còn cần |
+| 3 E2e | 2026-12-25 | Test nháp dời về `e2e/specs/150a-todo-important-due.spec.ts`; orchestrator tự chạy: đỏ 53/53 vì chưa có route và mục menu |
+| GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, nhận các chỗ `e2e-writer` tự hiểu (mất câu trả lời khi lưu hạn thì báo lỗi và giữ ô; svg quá hạn nằm trong `todo-task-due`) |
