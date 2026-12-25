@@ -247,7 +247,6 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
             ) : (
               <span>{label}</span>
             )}
-            <span aria-hidden="true">·</span>
             <span>
               Cập nhật trên GitHub lúc <time dateTime={issue.ghUpdatedAt}>{formatTime(issue.ghUpdatedAt, now)}</time>
             </span>

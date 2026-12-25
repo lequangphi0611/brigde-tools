@@ -8,3 +8,4 @@
 .center { align-items: stretch; }
 /* 191 A11: lệnh ở dòng riêng, không ngắt giữa chừng; hẹp thì cuộn trong ô. */
 .forgot code { display: block; white-space: nowrap; overflow-x: auto; }
+.grants { margin: 0; }

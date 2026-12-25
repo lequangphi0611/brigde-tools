@@ -35,3 +35,7 @@ a.titleLink:hover .line:first-child { text-decoration: underline; }
 /* 190 A4: panel issue nằm cạnh thì dòng chỉ giữ tiêu đề Việt và hàng thông tin (còn giờ), để thấy được vài dòng quanh dòng đang đọc;
    tiêu đề Nhật có ở panel và ở `title` của link. */
 :global(html[data-issue-panel="side"]) .sub, :global(html[data-issue-panel="side"]) .labels { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .row { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}

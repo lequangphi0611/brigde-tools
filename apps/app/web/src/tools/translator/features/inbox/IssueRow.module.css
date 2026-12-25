@@ -34,3 +34,7 @@
   .title { grid-area: title; }
   .meta { grid-area: meta; justify-content: flex-start; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .row { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}

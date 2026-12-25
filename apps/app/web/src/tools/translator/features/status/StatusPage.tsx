@@ -114,9 +114,6 @@ function ProviderLine({ environment }: { readonly environment: EnvironmentDto })
   return (
     <p className={`${styles.providerLine} t-meta`} data-testid="status-ai-provider" data-value={environment.aiProvider}>
       <span className={styles.providerLabel}>{AI_PROVIDER_LINE_LABEL}</span> <span className="t-body-strong">{aiProviderName(environment.aiProvider)}</span>{" "}
-      <span className={styles.sep} aria-hidden="true">
-        ·
-      </span>{" "}
       <Link to="/admin/ai-settings" data-testid="status-ai-provider-link">
         {AI_SETTINGS_LINK}
       </Link>

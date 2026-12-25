@@ -26,3 +26,11 @@
 .more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 .active { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: var(--ai-soft); color: var(--ai); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
 .active:hover { text-decoration: line-through; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .segBtn { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}
+
+@media (max-width: 899px) {
+  .search { max-width: none; flex-basis: 100%; }
+}

@@ -14,3 +14,8 @@
 .flushStart { margin-inline-start: calc(-1 * var(--space-2) - 1px); }
 .flushEnd { margin-inline-end: calc(-1 * var(--space-2) - 1px); }
 .btn:disabled, .btn:disabled:hover { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; cursor: default; }
+.ghost:disabled, .ghost:disabled:hover { background: transparent; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}
