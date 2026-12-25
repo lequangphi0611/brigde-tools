@@ -277,3 +277,5 @@ Mỗi bước một commit, theo TDD. Không có phần domain, infrastructure, 
 | GATE 1 | 2026-12-25 | Orchestrator duyệt theo quyền uỷ toàn bộ. Câu 1: "Lên đầu" ở cả việc, sticky, Hôm nay. Câu 2: designer được đề xuất bản gọn hơn cho nhóm đổi chỗ. Câu 3: menu bên cạnh ⋯ |
 | 2 Design | 2026-12-25 | Canvas 17 khung; chọn biểu tượng + chữ, ba mục đổi chỗ chung hàng |
 | GATE 2 | 2026-12-25 | Orchestrator duyệt theo quyền uỷ; làm rõ AC-4 dưới 900px (tên có thể bị menu che một phần khi bấm "Lên" liên tiếp) |
+| 3 E2e | 2026-12-25 | 47 test mới, orchestrator tự chạy: đỏ cả 47 vì chưa có menu nổi. Bản thử thô của `e2e-writer`: 46/47 xanh với hai font |
+| GATE 3 | 2026-12-25 | Orchestrator khoá theo quyền uỷ, gồm hai chỗ sửa ở e2e 157 (`overflowsOf` bỏ qua `[popover]`, danh sách nút thêm "Lên đầu") |
