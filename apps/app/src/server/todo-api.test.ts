@@ -52,6 +52,8 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
       ["PUT", "/api/todo/stickies/1/deleted", { deleted: true }],
       ["PUT", "/api/todo/tasks/1/place", { stickyId: 1, beforeId: null }],
       ["PUT", "/api/todo/stickies/1/place", { beforeId: null }],
+      ["PUT", "/api/todo/signals/important", { item: { kind: "task", id: 1 }, important: true }],
+      ["PUT", "/api/todo/signals/due", { item: { kind: "task", id: 1 }, due: null }],
       ["PUT", "/api/todo/today/item", { day: "2026-12-01", item: { kind: "task", id: 1 }, chosen: true }],
       ["PUT", "/api/todo/today/place", { day: "2026-12-01", item: { kind: "task", id: 1 }, before: null }],
       ["PUT", "/api/todo/tasks/1/child", {}],
@@ -65,8 +67,8 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
     const mai = await member("mai", true);
     const an = await member("an", true);
     expect((await call(mai, "POST", "/api/todo/stickies", { name: "S", color: 1, clientKey: KEY })).status).toBe(200);
-    expect(await (await call(an, "GET", "/api/todo/board")).json()).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-01", items: [], previous: null } });
+    expect(await (await call(an, "GET", "/api/todo/board")).json()).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-01", items: [], previous: null }, signals: [] });
     expect((await call(an, "POST", "/api/todo/stickies/1/tasks", { title: "chen", clientKey: KEY })).status).toBe(404);
-    expect(await (await call(mai, "GET", "/api/todo/board")).json()).toEqual({ layout: "grid", stickies: [{ id: 1, name: "S", color: 1, position: 1, parent: null, spot: null, doneCount: 0, tasks: [] }], today: { day: "2026-12-01", items: [], previous: null } });
+    expect(await (await call(mai, "GET", "/api/todo/board")).json()).toEqual({ layout: "grid", stickies: [{ id: 1, name: "S", color: 1, position: 1, parent: null, spot: null, doneCount: 0, tasks: [] }], today: { day: "2026-12-01", items: [], previous: null }, signals: [] });
   });
 });

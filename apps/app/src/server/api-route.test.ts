@@ -446,6 +446,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/todo/tasks/:id/child", "todo", "self", ""],
       ["PUT", "/api/todo/stickies/:id/spot", "todo", "self", ""],
       ["PUT", "/api/todo/layout", "todo", "self", ""],
+      ["PUT", "/api/todo/signals/important", "todo", "self", ""],
+      ["PUT", "/api/todo/signals/due", "todo", "self", ""],
       ["GET", "/api/slack-catchup/admin/settings", "slack-catchup", "read", ""],
       ["PUT", "/api/slack-catchup/admin/domain", "slack-catchup", "write", ""],
       ["POST", "/api/slack-catchup/admin/workspaces", "slack-catchup", "write", ""],

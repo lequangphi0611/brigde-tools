@@ -1,10 +1,13 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { vnDateOf, type VnDate } from "../../../../../shared/vn-date.ts";
+import type { ItemRef } from "../domain/item-ref.ts";
+import type { PrioritySignal } from "../domain/priority-signal.ts";
 import type { BoardLayout } from "../domain/spot.ts";
-import type { TodayItem, TodayItemRef } from "../domain/today-item.ts";
+import type { TodayItem } from "../domain/today-item.ts";
 import type { TodoTask } from "../domain/todo-task.ts";
 import { boardStickyOf, type BoardSticky } from "./board-views.ts";
+import type { SignalRepository } from "./signal-repository.port.ts";
 import type { TaskBoardRepository } from "./task-board-repository.port.ts";
 import type { TodayRepository } from "./today-repository.port.ts";
 
@@ -12,9 +15,9 @@ import type { TodayRepository } from "./today-repository.port.ts";
 export interface Today {
   /** Ngày VN theo đồng hồ server. */
   readonly day: VnDate;
-  readonly items: TodayItemRef[];
+  readonly items: ItemRef[];
   /** Ngày gần nhất trước hôm nay có mục chưa bỏ ra (xét không phụ thuộc việc còn hay đã xoá). */
-  readonly previous: { readonly day: VnDate; readonly items: TodayItemRef[] } | null;
+  readonly previous: { readonly day: VnDate; readonly items: ItemRef[] } | null;
 }
 
 export interface Board {
@@ -22,11 +25,13 @@ export interface Board {
   readonly layout: BoardLayout;
   readonly stickies: BoardSticky[];
   readonly today: Today;
+  /** Tín hiệu ưu tiên (150a) của các việc có trong `stickies`, gồm cả việc đã xong; còn ít nhất một giá trị. */
+  readonly signals: PrioritySignal[];
 }
 
-/** Bảng của chính người gọi (145), kèm Hôm nay (147). */
+/** Bảng của chính người gọi (145), kèm Hôm nay (147) và tín hiệu ưu tiên (150a), đọc trong một transaction. */
 export class GetBoard {
-  constructor(private readonly deps: { readonly repository: TaskBoardRepository; readonly todayRepository: TodayRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
+  constructor(private readonly deps: { readonly repository: TaskBoardRepository; readonly todayRepository: TodayRepository; readonly signalRepository: SignalRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
 
   get(userId: number): Board {
     const { repository, todayRepository } = this.deps;
@@ -45,10 +50,14 @@ export class GetBoard {
       const previousDay = todayRepository.latestDayBefore(userId, day);
       // 157: web lấy tên, màu của sticky con từ việc gốc, nên việc gốc đã xong cũng phải có mặt.
       const kept = new Set([...items.map((ref) => ref.id), ...stickies.flatMap((s) => (s.parent ? [s.parent.id] : []))]);
+      const shownStickies = stickies.map((s) => boardStickyOf(s, bySticky.get(s.id) ?? [], kept));
+      const shown = new Set(shownStickies.flatMap((s) => s.tasks.map((t) => t.id)));
       return {
         layout: repository.getLayout(userId),
-        stickies: stickies.map((s) => boardStickyOf(s, bySticky.get(s.id) ?? [], kept)),
+        stickies: shownStickies,
         today: { day, items, previous: previousDay === null ? null : { day: previousDay, items: refsOf(todayRepository.listItems(userId, previousDay)) } },
+        // 150b: chỉ lọc `task` theo việc trên bảng; `issue` không nằm trong `stickies`.
+        signals: this.deps.signalRepository.list(userId).filter((s) => shown.has(s.ref.id)),
       };
     });
   }

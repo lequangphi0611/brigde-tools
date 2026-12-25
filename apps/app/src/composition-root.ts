@@ -119,7 +119,10 @@ import { MoveSticky } from "./tools/todo/contexts/task-board/application/move-st
 import { SetBoardLayout } from "./tools/todo/contexts/task-board/application/set-board-layout.ts";
 import { OpenChildSticky } from "./tools/todo/contexts/task-board/application/open-child-sticky.ts";
 import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
+import { SetDue } from "./tools/todo/contexts/task-board/application/set-due.ts";
+import { SetImportant } from "./tools/todo/contexts/task-board/application/set-important.ts";
 import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
+import { SqliteSignalRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-signal-repository.ts";
 import { SqliteTodayRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-today-repository.ts";
 import { TODO_BOARD_TOPIC, TODO_TOOL, type TodoApiDeps } from "./tools/todo/http/todo-api.ts";
 import { WORKLOG_ASSISTANT_TOOL, type WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
@@ -814,7 +817,7 @@ function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
 }
 
 function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): TodoApiDeps {
-  const deps = { repository: new SqliteTaskBoardRepository(w.storage), todayRepository: new SqliteTodayRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
+  const deps = { repository: new SqliteTaskBoardRepository(w.storage), todayRepository: new SqliteTodayRepository(w.storage), signalRepository: new SqliteSignalRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
   return {
     getBoard: new GetBoard(deps),
     addSticky: new AddSticky(deps),
@@ -831,6 +834,8 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     openChildSticky: new OpenChildSticky(deps),
     moveSticky: new MoveSticky(deps),
     setBoardLayout: new SetBoardLayout(deps),
+    setImportant: new SetImportant(deps),
+    setDue: new SetDue(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
