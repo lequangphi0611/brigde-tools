@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { todoBoardQueryKey, type BoardDto, type StickyDto, type TaskDto } from "./api.ts";
 import { arrangeStore, bindBoardClient, dockStore, quickAddQueue, switchOwner, tickQueue } from "./board-stores.ts";
-import { arrangeFromGrid, createSticky, moveSticky, restoreLayout, switchLayout, chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete } from "./board-writes.ts";
+import { arrangeFromGrid, createSticky, moveSticky, restoreLayout, switchLayout, chooseForToday, deleteSticky, deleteTask, editSticky, finishRoot, moveTask, openChild, placeTodayItem, renameTask, reorderSticky, reorderTask, showRoot, tickTask, undoDelete, chooseImportant, saveDue } from "./board-writes.ts";
 
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, spot: null, doneCount: 0, tasks });
 const TODAY = { day: "2026-12-07", items: [], previous: null };
-const boardOf = (...stickies: StickyDto[]): BoardDto => ({ layout: "grid", today: TODAY, stickies });
+const boardOf = (...stickies: StickyDto[]): BoardDto => ({ layout: "grid", today: TODAY, signals: [], stickies });
 const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: boardOf(...stickies) });
 
 interface Call {
@@ -545,7 +545,7 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
   const DAY = TODAY.day;
   const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
   const two = () => sticky(1, "s", [task(1, "A"), task(2, "B")]);
-  const withToday = (day: string, ...ids: number[]): BoardDto => ({ layout: "grid", stickies: [two()], today: { day, items: refs(...ids), previous: null } });
+  const withToday = (day: string, ...ids: number[]): BoardDto => ({ layout: "grid", stickies: [two()], today: { day, items: refs(...ids), previous: null }, signals: [] });
   function start(...ids: number[]) {
     const context = setup(two());
     context.client.setQueryData(todoBoardQueryKey, { kind: "ok" as const, data: withToday(DAY, ...ids) });
@@ -1108,5 +1108,80 @@ describe("tạo hay mở sticky con lúc lệnh sang tự do chưa xong (159 AC-
     expect(await created).toEqual({ kind: "unclear" });
     expect(await opened).toBeNull();
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("cờ Quan trọng và hạn (150a AC-11, AC-12)", () => {
+  const two = () => sticky(1, "s", [task(1, "A"), task(2, "B")]);
+  function start(signals: BoardDto["signals"] = []) {
+    const context = setup(two());
+    context.client.setQueryData(todoBoardQueryKey, { kind: "ok" as const, data: { ...boardOf(two()), signals } });
+    const now = () => context.cached()!.signals;
+    return { ...context, now };
+  }
+  const item = { kind: "task" as const, id: 1 };
+
+  it("cờ: lệnh chờ để màn vẽ ngay; xong thì vá cache", async () => {
+    const { calls, now } = start();
+    const result = chooseImportant({ taskId: 1, important: true }, "A");
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/signals/important", body: { item, important: true } });
+    expect(arrangeStore.get()).toEqual({ pending: { kind: "important", taskId: 1, important: true }, announcement: "Đã đánh dấu “A” là Quan trọng" });
+    calls[0]!.answer(200, { ok: true });
+    await result;
+    expect(now()).toEqual([{ item, important: true, due: null }]);
+    expect(arrangeStore.get().pending).toBeNull();
+  });
+
+  it.each([
+    [500, "internal", "Chưa cập nhật được “A”. Hãy thử lại."],
+    [409, "task_done", "Việc này đã xong. Bỏ tick rồi đánh dấu."],
+  ])("cờ %i %s: cache giữ nguyên, có câu lỗi", async (status, code, message) => {
+    const { calls, now } = start();
+    const result = chooseImportant({ taskId: 1, important: true }, "A");
+    calls[0]!.answer(status, { error: code });
+    await result;
+    expect(now()).toEqual([]);
+    expect(dockStore.snapshot().boardError).toBe(message);
+    expect(arrangeStore.get()).toEqual({ pending: null, announcement: "" });
+  });
+
+  it("cờ: mất câu trả lời mà đọc lại thấy đã ghi thì xong, không câu lỗi", async () => {
+    const { calls, now } = start();
+    const result = chooseImportant({ taskId: 1, important: true }, "A");
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, { ...boardOf(two()), signals: [{ item, important: true, due: null }] });
+    await result;
+    expect(now()).toEqual([{ item, important: true, due: null }]);
+    expect(dockStore.snapshot().boardError).toBeNull();
+  });
+
+  it("hạn: không vá gì trước câu trả lời; xong thì chỉ vá hạn", async () => {
+    const { calls, now } = start([{ item, important: true, due: null }]);
+    const result = saveDue(1, "A", "2026-12-04");
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/signals/due", body: { item, due: "2026-12-04" } });
+    expect(now()).toEqual([{ item, important: true, due: null }]);
+    calls[0]!.answer(200, { ok: true });
+    expect(await result).toBe("saved");
+    expect(now()).toEqual([{ item, important: true, due: "2026-12-04" }]);
+    expect(arrangeStore.get().announcement).toBe("Hạn của “A”: Thứ Sáu 04/12/2026");
+  });
+
+  it.each([
+    [500, "internal", "failed"],
+    [409, "task_done", "done"],
+    [404, "task_not_found", "gone"],
+  ] as const)("hạn %i %s → %s", async (status, code, outcome) => {
+    const { calls } = start();
+    const result = saveDue(1, "A", "2026-12-04");
+    calls[0]!.answer(status, { error: code });
+    expect(await result).toBe(outcome);
+  });
+
+  it("hạn: mất câu trả lời thì là chưa lưu", async () => {
+    const { calls } = start();
+    const result = saveDue(1, "A", null);
+    calls[0]!.drop();
+    expect(await result).toBe("failed");
   });
 });

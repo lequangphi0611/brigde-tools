@@ -8,7 +8,7 @@ const KEY = "0".repeat(32);
 const TODAY = { day: "2026-12-07", items: [], previous: null };
 const task = (id: number, clientKey: string, title = `t${id}`): TaskDto => ({ id, stickyId: 1, title, clientKey, createdAt: "2026-01-01T00:00:00.000Z", doneAt: null, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, parent: null, position: id, spot: null, doneCount: 0, tasks });
-const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: { layout: "grid" as const, today: TODAY, stickies } });
+const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: { layout: "grid" as const, today: TODAY, signals: [], stickies } });
 const cached = (client: QueryClient): BoardDto | undefined => client.getQueryData<ReturnType<typeof loaded>>(todoBoardQueryKey)?.data;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -52,10 +52,10 @@ describe("đọc lại bảng sau kết quả chưa rõ (145 AC-5, AC-6)", () =>
     quickAddQueue.setOwner("an");
     client.setQueryData(todoBoardQueryKey, loaded(sticky(2, "Của An")));
     expect(reads[0]!.signal.aborted).toBe(true);
-    reads[0]!.answer({ layout: "grid", today: TODAY, stickies: [sticky(1, "Của Mai", [task(1, KEY)])] });
+    reads[0]!.answer({ layout: "grid", today: TODAY, signals: [], stickies: [sticky(1, "Của Mai", [task(1, KEY)])] });
     await settle();
 
-    expect(cached(client)).toEqual({ layout: "grid", today: TODAY, stickies: [sticky(2, "Của An")] });
+    expect(cached(client)).toEqual({ layout: "grid", today: TODAY, signals: [], stickies: [sticky(2, "Của An")] });
     expect(invalidate).not.toHaveBeenCalled();
   });
 
@@ -66,10 +66,10 @@ describe("đọc lại bảng sau kết quả chưa rõ (145 AC-5, AC-6)", () =>
     await settle();
     // Sticky tạo trong lúc lượt đọc đang chạy.
     client.setQueryData(todoBoardQueryKey, loaded(sticky(1, "Của Mai"), sticky(3, "Mới tạo")));
-    reads[0]!.answer({ layout: "grid", today: TODAY, stickies: [sticky(1, "Của Mai", [task(5, KEY)])] });
+    reads[0]!.answer({ layout: "grid", today: TODAY, signals: [], stickies: [sticky(1, "Của Mai", [task(5, KEY)])] });
     await vi.waitFor(() => expect(quickAddQueue.snapshot().items).toHaveLength(0));
 
-    expect(cached(client)).toEqual({ layout: "grid", today: TODAY, stickies: [sticky(1, "Của Mai", [task(5, KEY)]), sticky(3, "Mới tạo")] });
+    expect(cached(client)).toEqual({ layout: "grid", today: TODAY, signals: [], stickies: [sticky(1, "Của Mai", [task(5, KEY)]), sticky(3, "Mới tạo")] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: todoBoardQueryKey });
   });
 
@@ -81,7 +81,7 @@ describe("đọc lại bảng sau kết quả chưa rõ (145 AC-5, AC-6)", () =>
     reads[0]!.fail();
     await vi.waitFor(() => expect(quickAddQueue.snapshot().items[0]?.reason).toBe("maybe_saved"));
 
-    expect(cached(client)).toEqual({ layout: "grid", today: TODAY, stickies: [sticky(1, "Của Mai")] });
+    expect(cached(client)).toEqual({ layout: "grid", today: TODAY, signals: [], stickies: [sticky(1, "Của Mai")] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: todoBoardQueryKey });
   });
 });

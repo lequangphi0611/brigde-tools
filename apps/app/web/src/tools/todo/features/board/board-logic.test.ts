@@ -45,7 +45,7 @@ describe("stickyView", () => {
 
 describe("vá cache", () => {
   it("thêm sticky và việc không sinh bản đôi, đúng thứ tự", () => {
-    const board = withSticky({ layout: "grid", today: TODAY, stickies: [sticky] }, other);
+    const board = withSticky({ layout: "grid", today: TODAY, signals: [], stickies: [sticky] }, other);
     expect(board.stickies.map((s) => s.id)).toEqual([1, 2]);
     expect(withSticky(board, sticky).stickies).toHaveLength(2);
     const added = withNewTask(withNewTask(board, task(4)), task(4));
@@ -53,25 +53,25 @@ describe("vá cache", () => {
   });
 
   it("sticky và việc chưa xong xếp theo vị trí, bằng nhau thì id (146 AC-1)", () => {
-    const board = withSticky({ layout: "grid", today: TODAY, stickies: [{ ...other, position: 1 }] }, { ...sticky, position: 5 });
+    const board = withSticky({ layout: "grid", today: TODAY, signals: [], stickies: [{ ...other, position: 1 }] }, { ...sticky, position: 5 });
     expect(board.stickies.map((s) => s.id)).toEqual([2, 1]);
     const moved: StickyDto = { ...sticky, tasks: [task(1, null, 9), task(2, null, 3), task(4, null, 3)] };
     expect(titles(stickyView(moved, [], new Map()).open)).toEqual(["t2", "t4", "t1"]);
   });
 
   it("câu trả lời tạo việc về muộn không bỏ tick của việc đã có trên bảng", () => {
-    const board = withNewTask({ layout: "grid", today: TODAY, stickies: [sticky] }, task(3));
+    const board = withNewTask({ layout: "grid", today: TODAY, signals: [], stickies: [sticky] }, task(3));
     expect(board.stickies[0]!.tasks.find((t) => t.id === 3)?.doneAt).toBe(DONE_AT);
   });
 
   it("việc lưu xong đặt theo stickyId của server; đã có ở sticky khác thì giữ nguyên chỗ", () => {
-    const board = { layout: "grid" as const, today: TODAY, stickies: [sticky, other] };
+    const board = { layout: "grid" as const, today: TODAY, signals: [], stickies: [sticky, other] };
     expect(withNewTask(board, task(4, null, 4, 2)).stickies[1]!.tasks.map((t) => t.id)).toEqual([4]);
     expect(withNewTask(board, task(1, null, 1, 2))).toEqual(board);
   });
 
   it("tick và xoá đổi số việc đã xong theo chênh lệch, không đếm hai lần (146 AC-11)", () => {
-    const board = { layout: "grid" as const, today: TODAY, stickies: [sticky] };
+    const board = { layout: "grid" as const, today: TODAY, signals: [], stickies: [sticky] };
     const ticked = withTask(board, task(1, DONE_AT));
     expect(ticked.stickies[0]!.doneCount).toBe(2);
     expect(withTask(ticked, task(1, DONE_AT)).stickies[0]!.doneCount).toBe(2);
@@ -82,7 +82,7 @@ describe("vá cache", () => {
   });
 
   it("trả lời tick chỉ vá doneAt: không đè tên, vị trí, sticky mới hơn", () => {
-    const board = { layout: "grid" as const, today: TODAY, stickies: [{ ...sticky, tasks: [{ ...task(1), title: "Tên mới", position: 7 }, task(2)] }] };
+    const board = { layout: "grid" as const, today: TODAY, signals: [], stickies: [{ ...sticky, tasks: [{ ...task(1), title: "Tên mới", position: 7 }, task(2)] }] };
     const ticked = withTask(board, { ...task(1, DONE_AT), title: "Tên cũ", position: 1, stickyId: 2 });
     expect(ticked.stickies[0]!.tasks.find((t) => t.id === 1)).toEqual({ ...task(1, DONE_AT), title: "Tên mới", position: 7 });
     expect(ticked.stickies[0]!.doneCount).toBe(2);
@@ -92,8 +92,8 @@ describe("vá cache", () => {
 describe("orphanTasks (146 AC-9)", () => {
   it("dòng chờ của sticky không còn trên bảng, theo thứ tự ghi", () => {
     const items = [pending("x", "unsaved"), { ...pending("y", "unsaved"), stickyId: 9 }, { ...pending("z", "queued"), stickyId: 9 }];
-    expect(titles(orphanTasks({ layout: "grid", today: TODAY, stickies: [sticky] }, items))).toEqual(["y", "z"]);
-    expect(titles(orphanTasks({ layout: "grid", today: TODAY, stickies: [] }, items))).toEqual(["x", "y", "z"]);
+    expect(titles(orphanTasks({ layout: "grid", today: TODAY, signals: [], stickies: [sticky] }, items))).toEqual(["y", "z"]);
+    expect(titles(orphanTasks({ layout: "grid", today: TODAY, signals: [], stickies: [] }, items))).toEqual(["x", "y", "z"]);
   });
 });
 
@@ -225,7 +225,7 @@ describe("sắp xếp (146 AC-17, AC-18, AC-20)", () => {
 
   it("đặt trước mốc và cuối, tính lại position để xếp lại không trả về thứ tự cũ; làm lại cho cùng kết quả", () => {
     const command = { taskId: 3, stickyId: 1, beforeId: 1 };
-    const moved = withPlacedTask({ layout: "grid", today: TODAY, stickies: [s, t] }, command);
+    const moved = withPlacedTask({ layout: "grid", today: TODAY, signals: [], stickies: [s, t] }, command);
     expect(idsOf(moved)).toEqual([[3, 1, 2, 4], [5]]);
     expect(idsOf(withPlacedTask(moved, command))).toEqual(idsOf(moved));
     expect(stickyView(moved.stickies[0]!, [], new Map()).open.map((r) => r.taskId)).toEqual([3, 1, 2]);
@@ -233,21 +233,21 @@ describe("sắp xếp (146 AC-17, AC-18, AC-20)", () => {
   });
 
   it("chuyển sticky đổi stickyId và số việc đã xong hai bên", () => {
-    const moved = withPlacedTask({ layout: "grid", today: TODAY, stickies: [s, t] }, { taskId: 4, stickyId: 2, beforeId: null });
+    const moved = withPlacedTask({ layout: "grid", today: TODAY, signals: [], stickies: [s, t] }, { taskId: 4, stickyId: 2, beforeId: null });
     expect(idsOf(moved)).toEqual([[1, 2, 3], [5, 4]]);
     expect(moved.stickies.map((x) => x.doneCount)).toEqual([0, 1]);
     expect(moved.stickies[1]!.tasks[1]!.stickyId).toBe(2);
   });
 
   it("thiếu việc, sticky đích hay mốc thì giữ nguyên bảng", () => {
-    const board = { layout: "grid" as const, today: TODAY, stickies: [s, t] };
+    const board = { layout: "grid" as const, today: TODAY, signals: [], stickies: [s, t] };
     for (const command of [{ taskId: 9, stickyId: 1, beforeId: null }, { taskId: 1, stickyId: 9, beforeId: null }, { taskId: 1, stickyId: 2, beforeId: 2 }]) {
       expect(withPlacedTask(board, command)).toBe(board);
     }
   });
 
   it("isPlaced: đọc lại bảng thấy đúng chỗ đã xin", () => {
-    const board = { layout: "grid" as const, today: TODAY, stickies: [s, t] };
+    const board = { layout: "grid" as const, today: TODAY, signals: [], stickies: [s, t] };
     expect(isPlaced(board, { taskId: 1, stickyId: 1, beforeId: 2 })).toBe(true);
     expect(isPlaced(board, { taskId: 2, stickyId: 1, beforeId: 1 })).toBe(false);
     expect(isPlaced(board, { taskId: 5, stickyId: 2, beforeId: null })).toBe(true);
@@ -266,7 +266,7 @@ describe("Thử lại tất cả (146 AC-23)", () => {
 
 describe("đặt chỗ sticky (146 AC-19)", () => {
   const at = (id: number, position: number): StickyDto => ({ ...other, id, position });
-  const board = { layout: "grid" as const, today: TODAY, stickies: [at(1, 1), at(2, 2), at(3, 5)] };
+  const board = { layout: "grid" as const, today: TODAY, signals: [], stickies: [at(1, 1), at(2, 2), at(3, 5)] };
   const ids = (b: { readonly stickies: readonly StickyDto[] }) => b.stickies.map((s) => s.id);
 
   it("trước mốc hoặc xuống cuối; làm lại cho cùng thứ tự; position tăng dần không trùng", () => {
@@ -287,7 +287,7 @@ describe("đặt chỗ sticky (146 AC-19)", () => {
 });
 
 describe("vá cache giữ Hôm nay (147 AC-11)", () => {
-  const board = { layout: "grid" as const, today: TODAY, stickies: [sticky, other] };
+  const board = { layout: "grid" as const, today: TODAY, signals: [], stickies: [sticky, other] };
   it.each([
     ["withSticky", withSticky(board, other)],
     ["withNewTask", withNewTask(board, task(4))],

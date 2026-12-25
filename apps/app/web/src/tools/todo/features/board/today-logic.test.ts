@@ -9,7 +9,7 @@ const sticky = (id: number, name: string, tasks: TaskDto[]): StickyDto => ({ id,
 const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
 const boardOf = (today: Partial<TodayDto>, ...done: number[]): BoardDto => {
   const t = (id: number, stickyId = 1) => task(id, done.includes(id) ? DONE_AT : null, stickyId);
-  return { stickies: [sticky(1, "Chung", [t(1), t(2), t(3), t(4), t(5)]), sticky(2, "Dự án", [t(6, 2)])], layout: "grid", today: { day: DAY, items: [], previous: null, ...today } };
+  return { stickies: [sticky(1, "Chung", [t(1), t(2), t(3), t(4), t(5)]), sticky(2, "Dự án", [t(6, 2)])], layout: "grid", today: { day: DAY, items: [], previous: null, ...today }, signals: [] };
 };
 const view = (board: BoardDto, intents: ReadonlyMap<number, boolean> = new Map()) => todayView(board, intents);
 const shape = (board: BoardDto, intents?: ReadonlyMap<number, boolean>) => view(board, intents).items.map((i) => [i.taskId, i.rank]);

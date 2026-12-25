@@ -3,7 +3,7 @@ import type { BoardDto, StickyDto } from "./api.ts";
 import { isLayoutApplied, isSpotApplied, withLayout, withQueued, withSpot } from "./spot-logic.ts";
 
 const sticky = (id: number, spot: StickyDto["spot"] = null): StickyDto => ({ id, name: `S${id}`, color: 1, parent: null, position: id, spot, doneCount: 0, tasks: [] });
-const board = (layout: BoardDto["layout"], stickies: StickyDto[]): BoardDto => ({ layout, stickies, today: { day: "2026-01-01", items: [], previous: null } });
+const board = (layout: BoardDto["layout"], stickies: StickyDto[]): BoardDto => ({ layout, stickies, today: { day: "2026-01-01", items: [], previous: null }, signals: [] });
 const spots = (b: BoardDto) => b.stickies.map((s) => s.spot);
 
 describe("toạ độ áp lên bảng (159)", () => {

@@ -11,7 +11,7 @@ const at = (x: number): Spot => ({ x, y: 0 });
 const board = (layout: BoardDto["layout"], spots: Array<[number, Spot]>): BoardDto => ({
   layout,
   stickies: spots.map(([id, spot]) => ({ id, name: `S${id}`, color: 1, parent: null, position: id, spot, doneCount: 0, tasks: [] })),
-  today: { day: "2026-01-01", items: [], previous: null },
+  today: { day: "2026-01-01", items: [], previous: null }, signals: [],
 });
 const free: LayoutCommand = { layout: "free", spots: [{ stickyId: 1, x: 5, y: 0 }] };
 
