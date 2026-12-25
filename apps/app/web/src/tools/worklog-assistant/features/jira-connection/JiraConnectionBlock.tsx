@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -374,6 +375,12 @@ export function JiraConnectionBlock({ onUrlNotSet }: JiraConnectionBlockProps) {
         <div role="status" className={styles.feedback}>
           {savedNote !== null ? <p className={`${styles.ok} t-meta`} data-testid="worklog-jira-token-saved-note">{savedNote}</p> : null}
         </div>
+        {/* 190 B12: kết nối xong (không phải thay token) thì chỉ bước tiếp theo; nằm ngoài vùng live của câu đã lưu. */}
+        {savedNote === copy.saved.first ? (
+          <Link to="/worklog-assistant/day" className={`${styles.link} t-ui`} data-testid="worklog-jira-next-link">
+            {copy.nextLink}
+          </Link>
+        ) : null}
       </form>
 
       {layout.guide === "after_form" ? guide : null}

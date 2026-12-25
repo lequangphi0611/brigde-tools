@@ -59,8 +59,8 @@ export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
               {copy.drafts.missing(view.missing)}
             </p>
           ) : null}
-          <div className={styles.tableScroll}>
-            <table className={styles.table} aria-labelledby={titleId} data-testid="worklog-day-drafts-list">
+          <div className={styles.tableScroll} role="region" aria-label={copy.draftsRegion} tabIndex={0}>
+            <table className={`${styles.table} ${styles.draftsTable}`} aria-labelledby={titleId} data-testid="worklog-day-drafts-list">
               <colgroup>
                 <col className={styles.cDraftTicket} />
                 <col className={styles.cDraftRef} />

@@ -1,6 +1,9 @@
 /** Copy trang "Worklog theo ngày" (spec 090, mục UI, nguyên văn). Không câu nào chứa token, định danh Jira hay địa chỉ Jira. */
 export const copy = {
   title: "Worklog của tôi",
+  emptyHint: "Bấm Soạn bằng chat để kể việc cho AI hoặc tự nhập từng dòng.",
+  listRegion: "Worklog trong ngày",
+  draftsRegion: "Bảng nháp",
   today: "Hôm nay",
   weekdays: ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"] as readonly string[],
   prev: "Ngày trước",

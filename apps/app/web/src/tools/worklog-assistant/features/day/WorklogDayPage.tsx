@@ -111,7 +111,9 @@ export function WorklogDayPage() {
         </Notice>
       );
     } else if (view.day !== null) {
-      content = <DaySummary day={view.day} labelId={LABEL_ID} refreshing={view.refreshing} onRefresh={reread} />;
+      // 190 B5: ngày trống và chưa có nháp thì chỉ chỗ bấm. Ngày tương lai: đọc nháp trả `invalid_date`, không hiện.
+      const noDrafts = drafts.read?.kind === "ok" && drafts.read.drafts.entries.length === 0;
+      content = <DaySummary day={view.day} labelId={LABEL_ID} refreshing={view.refreshing} onRefresh={reread} showEmptyHint={noDrafts} />;
     } else {
       content = (
         <div className={styles.block}>
