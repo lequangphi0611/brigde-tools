@@ -341,6 +341,8 @@ export const ticketCheckCopy = {
   checking: "Đang đọc từng ticket trên Jira, có thể mất tới 30 giây.",
   okCount: (n: number) => `${n} ticket xem được trên Jira.`,
   warnCount: (n: number) => `${n} ticket cần xem lại.`,
+  /** 192: nút cạnh câu đã lưu, đưa tới khối này. */
+  showWarnings: "Xem ticket",
   uncheckedCount: (n: number) => `${n} ticket chưa kiểm.`,
   stoppedPrefix: "Đã dừng kiểm giữa chừng. ",
   stopped: {
