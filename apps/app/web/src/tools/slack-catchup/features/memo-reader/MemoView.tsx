@@ -160,7 +160,7 @@ function Content({ memo, detail, disclosure }: { readonly memo: Memo; readonly d
         <div className={styles.stackTight}>
           <p className="t-body" data-testid="catchup-coverage-summary" data-gaps={sentence.gaps}>{sentence.text}</p>
           <div>
-            <Button variant="ghost" onClick={() => jumpTo("memo-coverage")} data-testid="catchup-coverage-link">{readerCopy.coverageLink}</Button>
+            <Button variant="ghost" flush="start" onClick={() => jumpTo("memo-coverage")} data-testid="catchup-coverage-link">{readerCopy.coverageLink}</Button>
           </div>
           <p className={`${styles.muted} t-meta`} data-testid="catchup-ai-caveat">{readerCopy.caveat}</p>
         </div>
@@ -192,7 +192,7 @@ function Content({ memo, detail, disclosure }: { readonly memo: Memo; readonly d
         <ul className={styles.plainList}>
           {toc.map((entry) => (
             <li key={entry.id}>
-              <Button variant="ghost" onClick={() => jumpTo(entry.id)}>{`${entry.label} ${entry.count}`}</Button>
+              <Button variant="ghost" flush="start" onClick={() => jumpTo(entry.id)}>{`${entry.label} ${entry.count}`}</Button>
             </li>
           ))}
         </ul>

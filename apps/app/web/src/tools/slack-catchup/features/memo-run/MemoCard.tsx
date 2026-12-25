@@ -67,7 +67,7 @@ export function MemoCard({ memo, headingRef, rerunBlock, onRerun, onCancel, onFo
         <StatusBadge tone={status.tone} data-testid="catchup-memo-status">{status.label}</StatusBadge>
         {running ? null : (
           <span className={styles.headAction}>
-            <Button variant="ghost" aria-expanded={!compact} aria-controls={bodyId} onClick={() => setCompact(!compact)} data-testid="catchup-memo-toggle">
+            <Button variant="ghost" flush="end" aria-expanded={!compact} aria-controls={bodyId} onClick={() => setCompact(!compact)} data-testid="catchup-memo-toggle">
               {compact ? memoCopy.expand : memoCopy.collapse}
             </Button>
           </span>
