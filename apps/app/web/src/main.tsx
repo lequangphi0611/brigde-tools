@@ -1,4 +1,5 @@
 // CSS toàn cục nạp trước mọi CSS module để lớp của module (cùng độ ưu tiên) thắng `.t-*`.
+import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import { QueryClientProvider } from "@tanstack/react-query";

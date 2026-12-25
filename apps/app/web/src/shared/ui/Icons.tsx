@@ -340,3 +340,73 @@ export const IconFlag = ({ size = 12, strokeWidth = 1.5 }: IconProps) => (
     <path d="M2.5 1v10.5" />
   </svg>
 );
+
+/** Thu gọn / mở rộng menu (192). */
+export const IconSidebar = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <rect x="2" y="2.75" width="12" height="10.5" rx="2" /><path d="M6.25 2.75v10.5" />
+  </svg>
+);
+
+/** Mở menu ở cửa sổ hẹp (192). */
+export const IconMenu = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+  </svg>
+);
+
+/** Bảng sticky (192). */
+export const IconBoard = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <rect x="2.25" y="2.25" width="5" height="6" rx="1" /><rect x="2.25" y="10.5" width="5" height="3.25" rx="1" /><rect x="9" y="2.25" width="4.75" height="3.25" rx="1" /><rect x="9" y="7.75" width="4.75" height="6" rx="1" />
+  </svg>
+);
+
+/** Channel Slack (192). */
+export const IconHash = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <path d="M6.25 2.5L5 13.5M11 2.5L9.75 13.5M2.75 5.75h10.75M2.25 10.25H13" />
+  </svg>
+);
+
+/** Memo (192). */
+export const IconNote = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <path d="M4 2.25h5.5L12.75 5.5v7.25a1 1 0 01-1 1H4a1 1 0 01-1-1V3.25a1 1 0 011-1zM9.25 2.5v3.25h3.25M5.5 8.5h5M5.5 11h3.25" />
+  </svg>
+);
+
+/** Bộ rule (192). */
+export const IconRules = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <path d="M2.5 4l1.25 1.25L6 2.75M2.5 11l1.25 1.25L6 9.75M8.5 4.25h5M8.5 11.25h5" />
+  </svg>
+);
+
+/** Project (192). */
+export const IconFolder = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <path d="M2.25 4.25a1 1 0 011-1h3l1.5 1.75h5a1 1 0 011 1v5.75a1 1 0 01-1 1h-9.5a1 1 0 01-1-1z" />
+  </svg>
+);
+
+/** Nhóm "Thiết lập" khi menu thu gọn (192). */
+export const IconWrench = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <path d="M13.5 4.5a3.25 3.25 0 01-4.3 3.9l-4.6 4.9a1.3 1.3 0 01-1.9-1.9l4.9-4.6a3.25 3.25 0 013.9-4.3L9.5 4.5l.25 1.75 1.75.25z" />
+  </svg>
+);
+
+/** Kết nối Slack (192), khác hình Kết nối Jira. */
+export const IconBridge = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <circle cx="4.25" cy="8" r="2.25" /><circle cx="11.75" cy="8" r="2.25" /><path d="M6.5 8h3" />
+  </svg>
+);
+
+/** Cài đặt Slack (192), khác hình Cài đặt Jira. */
+export const IconGear = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <circle cx="8" cy="8" r="2" /><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6L5 5M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4" />
+  </svg>
+);

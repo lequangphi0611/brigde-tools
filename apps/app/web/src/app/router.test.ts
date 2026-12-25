@@ -427,14 +427,14 @@ describe("088 route của Worklog Assistant và trang mặc định của / (D-6
     }
   });
 
-  it("AC-7 guard của /: member chỉ có Worklog Assistant → redirect (thay URL) tới /worklog-assistant, không gọi API", async () => {
+  it("AC-7 guard của /: member chỉ có Worklog Assistant → redirect (thay URL) tới /worklog-assistant/day (192), không gọi API", async () => {
     // router.load() không có RouterProvider không đi theo redirect, nên gọi thẳng guard đã đăng ký cho route gốc.
     as("member", [{ tool: "worklog-assistant" }]);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     try {
       const thrown = await landingGuard(queryClient, "/", tools).then(() => null, (e: unknown) => e);
       expect(isRedirect(thrown)).toBe(true);
-      expect((thrown as { options: { to?: string; replace?: boolean } }).options).toMatchObject({ to: "/worklog-assistant", replace: true });
+      expect((thrown as { options: { to?: string; replace?: boolean } }).options).toMatchObject({ to: "/worklog-assistant/day", replace: true });
       await expect(landingGuard(queryClient, "/backlog", tools)).resolves.toBeUndefined();
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {

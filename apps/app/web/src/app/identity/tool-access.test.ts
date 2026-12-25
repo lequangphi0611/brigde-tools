@@ -146,8 +146,8 @@ describe("088 AC-7 defaultLanding (D-6)", () => {
     expect(defaultLanding([translatorNav, noLanding], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant/day");
     expect(defaultLanding([translatorNav, { ...withDay, landing: "/worklog-assistant/admin" }], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant/day");
   });
-  it("090: công cụ thật trong registry giữ trang mặc định /worklog-assistant cho member chỉ có Worklog Assistant", () => {
-    expect(defaultLanding(registry, m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant");
+  it("090: công cụ thật trong registry giữ trang mặc định /worklog-assistant/day cho member chỉ có Worklog Assistant", () => {
+    expect(defaultLanding(registry, m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant/day");
   });
 });
 

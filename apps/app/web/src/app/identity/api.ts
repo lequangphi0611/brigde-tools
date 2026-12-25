@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { reconnectChangeFeed } from "../../shared/api/change-feed/index.ts";
 import { notifySignIn, notifySignOut } from "../../shared/api/session-signals.ts";
+import { forgetVisits } from "../../shared/router/nav-memory.ts";
 import type { AiConnectionCheck, CheckBody, KeyBody } from "../ai-connection/ai-connection-types.ts";
 import type { AccountAiKeyView, AiKeyInUse } from "./account-ai-key-logic.ts";
 import type { GitHubLoginView } from "./account-github-logic.ts";
@@ -102,6 +103,7 @@ export function setAuthenticated(client: QueryClient, signedIn: SignedInDto): vo
 /** Xoá phiên khỏi cache sau khi đăng xuất (về `anonymous`). */
 export function setAnonymous(client: QueryClient): void {
   notifySignOut();
+  forgetVisits();
   client.setQueryData<SessionDto>(sessionQueryKey, { state: "anonymous" });
   reconnectChangeFeed();
 }
