@@ -124,6 +124,9 @@ export const copy = {
     appError: "Không gửi được tin. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
   },
   board: {
+    /** 192: lý do của lần kiểm / lần log gần nhất, hiện trên dòng nháp sau khi đóng hộp log. */
+    checkBlocked: "Lần kiểm vừa rồi bị chặn:",
+    checkFailed: "Lần log vừa rồi:",
     barGroup: "Chọn ngày của bảng",
     today: "Hôm nay",
     prev: "Ngày trước",

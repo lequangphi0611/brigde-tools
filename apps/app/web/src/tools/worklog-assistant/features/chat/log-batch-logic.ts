@@ -147,7 +147,7 @@ export interface SelectionView {
   readonly payload: LogBatchPayload | null;
 }
 
-const FIELD_OF_BLOCK: Readonly<Record<LogBlock, RowField>> = {
+export const FIELD_OF_BLOCK: Readonly<Record<LogBlock, RowField>> = {
   future_date: "ticket",
   ticket_missing: "ticket",
   duration_missing: "duration",

@@ -21,12 +21,15 @@ import {
 } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftBoard.module.css";
+import { lineCheckView, type LineChecks, type LineCheckView } from "./line-check.ts";
 import type { BoardLogView } from "./log-batch-logic.ts";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 
 interface DraftFormProps {
   readonly state: BoardState;
   readonly dirty: boolean;
+  /** 192: lý do của lần kiểm gần nhất ở hộp log. */
+  readonly checks: LineChecks;
   readonly saving: boolean;
   readonly reloading: boolean;
   readonly onEdit: (key: string, field: RowField, value: string) => void;
@@ -49,7 +52,7 @@ interface DraftFormProps {
  * ở cột số; dấu "Ngoài bộ rule", "Thiếu giờ"), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
  * `status`, vùng `alert`, xung đột 409 + "Tải bản mới nhất", "Huỷ thay đổi", "Lưu nháp").
  */
-export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onUndoDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
+export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onUndoDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const toFirstError = () => {
     const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
@@ -79,7 +82,7 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
       }}
     >
       <div className={styles.blockHead}>
-        <h3 className={`${styles.blockTitle} t-body-strong`} id={headingId}>
+        <h3 className={`${styles.blockTitle} ${styles.draftHeading} t-body-strong`} id={headingId} tabIndex={-1}>
           {d.heading}
         </h3>
         <span className={`${styles.muted} t-meta`} data-testid="worklog-board-draft-count">
@@ -103,6 +106,8 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
               onBlurDuration={onBlurDuration}
               onRemove={onRemove}
               refPattern={patternsForTicket(row.ticket, ruleRows)?.patterns[0] ?? null}
+              check={lineCheckView(checks, row)}
+              ruleRows={ruleRows}
             />
           ))}
         </>
@@ -230,9 +235,12 @@ interface EntryRowProps {
   readonly onRemove: (key: string) => void;
   /** 191 B4: mẫu tham chiếu đầu của dự án khớp ticket; `null` khi không chắc dự án. */
   readonly refPattern: string | null;
+  /** 192: lần kiểm gần nhất nói gì về dòng này; `null` = không có, hoặc dòng đã sửa sau đó. */
+  readonly check: LineCheckView | null;
+  readonly ruleRows: ReturnType<typeof useActiveRuleRows>;
 }
 
-function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, refPattern }: EntryRowProps) {
+function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, refPattern, check, ruleRows }: EntryRowProps) {
   const base = useId();
   const d = copy.board.draft;
   const titleId = `${base}-title`;
@@ -250,9 +258,10 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
   };
   const refNoteId = `${base}-ref-note`;
   const refNote = refMissingFromDescription(row.ref, row.description, row.ticket);
+  const checkId = `${base}-check`;
   const fieldProps = (field: RowField, extra: readonly string[] = []) => {
     const err = errorOf(field);
-    const describedBy = [err !== null ? errorId(field) : null, ...extra].filter((x) => x !== null).join(" ");
+    const describedBy = [err !== null ? errorId(field) : null, check?.fields.has(field) ? checkId : null, ...extra].filter((x) => x !== null).join(" ");
     return {
       ...(err !== null ? { "aria-invalid": true as const } : {}),
       ...(describedBy !== "" ? { "aria-describedby": describedBy } : {}),
@@ -291,7 +300,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         {index}
       </span>
       <div className={styles.entryGrid}>
-        <div className={styles.cell}>
+        <div className={styles.cell} data-label={d.columns.ticket}>
           <input
             className={`${styles.input} ${styles.mono}`}
             type="text"
@@ -310,7 +319,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             </StatusBadge>
           ) : null}
         </div>
-        <div className={styles.cell}>
+        <div className={styles.cell} data-label={d.columns.ref}>
           <input
             className={`${styles.input} ${styles.mono}`}
             type="text"
@@ -324,7 +333,7 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             onChange={(e) => onEdit(row.key, "ref", e.target.value)}
           />
         </div>
-        <div className={styles.cell}>
+        <div className={styles.cell} data-label={d.columns.duration}>
           <input
             className={styles.input}
             type="text"
@@ -381,7 +390,42 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
           </span>
         </p>
       ) : null}
+      {check !== null ? <CheckNote id={checkId} check={check} ticket={row.ticket.trim().toUpperCase()} ruleRows={ruleRows} /> : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}
+    </div>
+  );
+}
+
+/** Lý do của lần kiểm vừa rồi, đúng câu của hộp log. */
+function CheckNote({ id, check, ticket, ruleRows }: { readonly id: string; readonly check: LineCheckView; readonly ticket: string; readonly ruleRows: ReturnType<typeof useActiveRuleRows> }) {
+  const t = copy.logBatch;
+  const has = (code: string): boolean => check.blocks.some((b) => b.code === code);
+  const found = has("reference_missing") ? patternsForTicket(ticket, ruleRows) : null;
+  return (
+    <div id={id} className={`${styles.check} t-meta`} data-testid="worklog-board-entry-check">
+      {check.blocks.length > 0 ? (
+        <p className={styles.checkLead}>
+          <span className={styles.failed}>{copy.board.checkBlocked}</span>
+          {check.blocks.map((b) => (
+            <StatusBadge key={b.code} tone="failed" data-code={b.code}>
+              {b.label}
+            </StatusBadge>
+          ))}
+        </p>
+      ) : null}
+      {check.failure !== null ? (
+        <>
+          <p className={styles.checkLead}>
+            <span className={styles.failed}>{copy.board.checkFailed}</span>
+            <StatusBadge tone={check.failure.status === "failed" ? "failed" : "warning"}>{t.status[check.failure.status]}</StatusBadge>
+          </p>
+          {check.failure.lines.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </>
+      ) : null}
+      {has("ticket_not_found") ? <p className={styles.muted}>{t.ticketNotFoundHelp}</p> : null}
+      {has("reference_missing") ? <p className={styles.muted}>{found === null ? t.referenceHelp : t.referenceHelpFor(found.project, found.patterns)}</p> : null}
     </div>
   );
 }
