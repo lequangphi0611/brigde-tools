@@ -1128,7 +1128,7 @@ describe("cờ Quan trọng và hạn (150a AC-11, AC-12)", () => {
     expect(arrangeStore.get()).toEqual({ pending: { kind: "important", taskId: 1, important: true }, announcement: "Đã đánh dấu “A” là Quan trọng" });
     calls[0]!.answer(200, { ok: true });
     await result;
-    expect(now()).toEqual([{ item, important: true, due: null }]);
+    expect(now()).toEqual([{ item, important: true, importantAt: null, due: null }]);
     expect(arrangeStore.get().pending).toBeNull();
   });
 
@@ -1150,20 +1150,20 @@ describe("cờ Quan trọng và hạn (150a AC-11, AC-12)", () => {
     const result = chooseImportant({ taskId: 1, important: true }, "A");
     calls[0]!.drop();
     await settle();
-    calls[1]!.answer(200, { ...boardOf(two()), signals: [{ item, important: true, due: null }] });
+    calls[1]!.answer(200, { ...boardOf(two()), signals: [{ item, important: true, importantAt: null, due: null }] });
     await result;
-    expect(now()).toEqual([{ item, important: true, due: null }]);
+    expect(now()).toEqual([{ item, important: true, importantAt: null, due: null }]);
     expect(dockStore.snapshot().boardError).toBeNull();
   });
 
   it("hạn: không vá gì trước câu trả lời; xong thì chỉ vá hạn", async () => {
-    const { calls, now } = start([{ item, important: true, due: null }]);
+    const { calls, now } = start([{ item, important: true, importantAt: null, due: null }]);
     const result = saveDue(1, "A", "2026-12-04");
     expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/todo/signals/due", body: { item, due: "2026-12-04" } });
-    expect(now()).toEqual([{ item, important: true, due: null }]);
+    expect(now()).toEqual([{ item, important: true, importantAt: null, due: null }]);
     calls[0]!.answer(200, { ok: true });
     expect(await result).toBe("saved");
-    expect(now()).toEqual([{ item, important: true, due: "2026-12-04" }]);
+    expect(now()).toEqual([{ item, important: true, importantAt: null, due: "2026-12-04" }]);
     expect(arrangeStore.get().announcement).toBe("Hạn của “A”: Thứ Sáu 04/12/2026");
   });
 

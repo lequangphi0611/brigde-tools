@@ -54,14 +54,15 @@ export interface TaskSignal {
 export const signalMap = (board: BoardDto): ReadonlyMap<number, TaskSignal> =>
   new Map(board.signals.filter((s) => s.item.kind === "task").map((s) => [s.item.id, { important: s.important, due: s.due }]));
 
-function patched(board: BoardDto, taskId: number, patch: Partial<TaskSignal>): BoardDto {
+function patched(board: BoardDto, taskId: number, patch: Partial<Pick<SignalDto, "important" | "importantAt" | "due">>): BoardDto {
   const old = board.signals.find((s) => s.item.kind === "task" && s.item.id === taskId);
-  const next: SignalDto = { item: { kind: "task", id: taskId }, important: old?.important ?? false, due: old?.due ?? null, ...patch };
+  const next: SignalDto = { item: { kind: "task", id: taskId }, important: old?.important ?? false, importantAt: old?.importantAt ?? null, due: old?.due ?? null, ...patch };
   const rest = board.signals.filter((s) => s !== old);
   return { ...board, signals: next.important || next.due !== null ? [...rest, next] : rest };
 }
 
-export const withImportant = (board: BoardDto, taskId: number, important: boolean): BoardDto => patched(board, taskId, { important });
+/** Đang có cờ thì giữ mốc; vừa đặt thì mốc chưa biết tới lượt đọc sau (151a). */
+export const withImportant = (board: BoardDto, taskId: number, important: boolean): BoardDto => patched(board, taskId, important ? { important } : { important, importantAt: null });
 export const withDue = (board: BoardDto, taskId: number, due: string | null): BoardDto => patched(board, taskId, { due });
 
 /** Một lệnh đánh dấu hay bỏ Quan trọng. */

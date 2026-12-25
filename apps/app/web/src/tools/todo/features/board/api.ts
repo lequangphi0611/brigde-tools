@@ -64,6 +64,8 @@ export interface TodayDto extends TodayListDto {
 export interface SignalDto {
   readonly item: TaskRefDto;
   readonly important: boolean;
+  /** Mốc đánh dấu, ISO UTC (151a); `null` khi không quan trọng, hay vừa đánh dấu ở tab này mà chưa đọc lại bảng. */
+  readonly importantAt: string | null;
   /** `YYYY-MM-DD` giờ VN; `null` = không hạn. */
   readonly due: string | null;
 }

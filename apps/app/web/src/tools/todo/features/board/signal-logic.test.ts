@@ -55,6 +55,15 @@ describe("150a vá tín hiệu trong bảng", () => {
     expect(cleared.today).toBe(board.today);
   });
 
+  it("151a: đang có cờ thì giữ mốc đánh dấu, vừa đặt thì chưa biết mốc, bỏ cờ thì mất mốc", () => {
+    const at = "2026-11-20T00:00:00.000Z";
+    const had: BoardDto = { ...board, signals: [{ item: { kind: "task", id: 1 }, important: true, importantAt: at, due: "2026-12-04" }] };
+    expect(withImportant(had, 1, true).signals[0]!.importantAt).toBe(at);
+    expect(withDue(had, 1, null).signals[0]!.importantAt).toBe(at);
+    expect(withImportant(had, 1, false).signals[0]!.importantAt).toBeNull();
+    expect(withImportant(board, 1, true).signals[0]!.importantAt).toBeNull();
+  });
+
   it("AC-11: đọc lại để biết server đã ghi cờ chưa", () => {
     expect(isImportantSet(withImportant(board, 1, true), { taskId: 1, important: true })).toBe(true);
     expect(isImportantSet(board, { taskId: 1, important: true })).toBe(false);
