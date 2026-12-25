@@ -1,5 +1,6 @@
 # Campaign ui-polish
 - Mục tiêu: rà soát và cải thiện UI của mọi tool qua nhiều vòng: tester dùng thử → designer tổng hợp, quyết sửa gì → implementer sửa → tester thử lại.
+- Mục tiêu bổ sung (user 2026-12-25): "Tôi muốn ui tối ưu và hiện đại hơn nên hãy rà lại. Thời gian k phải vấn đề". Đồng ý kế hoạch vòng 3 có designer dùng `frontend-design`. Hướng hình ảnh mới (màu, font, khung): dựng mẫu trên màn thật, user chọn rồi mới áp.
 - Quyền uỷ (user 2026-12-25: "Team bao nhiêu người bao nhiêu vị trí tuỳ bạn quyết", "mục đích cuối là cải thiện ui"): orchestrator tự chọn đội, tự duyệt thay đổi giao diện. **Không** gồm sửa `e2e/specs/**` hay chạy `pnpm e2e:lock`: thay đổi nào phá e2e đã khoá thì không làm, ghi vào "Chờ user quyết".
 - Phạm vi: chỉ giao diện (bố cục, câu chữ, trạng thái, a11y, theme tối, màn hẹp). Không tính năng mới, API, migration, dependency.
 - Đội: `designer` trưởng (1, giữ xuyên các vòng) · `user-tester` (4, mỗi người một vai) · `implementer` (tối đa 2, vùng file tách nhau) · `reviewer` (1, cuối vòng) · orchestrator tổng hợp, tái hiện lỗi, verify.
