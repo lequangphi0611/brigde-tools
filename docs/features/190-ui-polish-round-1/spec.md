@@ -236,3 +236,5 @@ Viết tắt: `W/` = apps/app/web/src, `T/` = W/tools, `WL/` = T/worklog-assista
 |---|---|---|
 | Rà soát | 2026-12-25 | Designer 25 mục, bốn tester T1–T4; chỉ grep code và e2e, chưa chạy test |
 | Gộp spec | 2026-12-25 | Phần A 18 mục, Phần B 15 mục; mục đụng khoá chuyển sang "Chờ user quyết" |
+| Phần A | 2026-12-25 | A1–A18 đã làm (A7 từ trước). Thu nhỏ: **A8** bỏ ý đổi thứ tự khối ở Tình trạng (chỉ đổi được bằng `order`, lệch thứ tự Tab); **A15** bỏ padding topbar `--space-8` (tiêu đề dời 8px làm đỏ 162 AC-3 "vuốt để cuộn", test chạm cạnh tiêu đề), topbar panel issue vẫn `--space-6`. Lệch: **A1** ô đầu sidebar co `flex: 1 1 0; min-width: 96px`, khung chuông hẹp đổi sang `fixed` neo mép phải; **A4** khi panel nằm cạnh thì ẩn dòng tiêu đề Nhật phụ của hàng đã dịch (không thì chỉ thấy 2 dòng ở 1280×800); **A13** tóm tắt của `<details>` là "Công tắc Hạn chế làm gì?" (spec không cho chữ) |
+| E2e Phần A | 2026-12-25 | 101 file spec trừ 007, 013a, 032, 058 (cổng cứng): xanh sau khi bỏ padding topbar (162 chạy lại 47/47). `pnpm test` 649 file xanh, `typecheck` sạch |
