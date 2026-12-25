@@ -26,15 +26,19 @@
 .head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .headAction { margin-left: auto; }
 .grid { display: grid; grid-template-columns: minmax(0, var(--measure)); gap: var(--space-8); align-items: start; }
-.column { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.column { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .toc { display: none; }
+.toc p { margin: 0 0 var(--space-2); }
 @media (min-width: 1180px) {
   .grid { grid-template-columns: minmax(0, var(--measure)) 200px; column-gap: calc(var(--space-8) + var(--space-4)); }
   .toc { display: block; position: sticky; top: var(--space-4); }
 }
 
-.waiting { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--ai-soft); min-width: 0; --detail-bg: var(--bg); }
-.group { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.waiting { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--ai-soft); min-width: 0; --detail-bg: var(--bg); }
+.group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+/* 191 B13: tiêu đề nhóm cách ý đầu 8px, giữa hai nhóm 24px (không cộng padding của hàng đầu, hàng cuối). */
+.group > .items > li:first-child, .waiting > .items > li:first-child { padding-top: 0; }
+.group > .items:last-child > li:last-child { padding-bottom: 0; }
 .appendix { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); min-width: 0; }
 .items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .items > li { padding: var(--space-2) 0; min-width: 0; }
