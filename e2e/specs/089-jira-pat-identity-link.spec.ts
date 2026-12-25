@@ -232,8 +232,15 @@ async function expectConnected(page: Page, masked: string) {
   await expect(page.getByTestId("worklog-jira-token-check")).toBeVisible();
 }
 
+/** (192) Đã kết nối thì form thay token nằm sau "Thay token": mở ra trước khi gõ, như người dùng. */
+async function openReplace(page: Page) {
+  await expect(tokenInput(page)).toBeAttached(T10);
+  const more = page.getByTestId("worklog-jira-replace");
+  if ((await more.count()) > 0 && (await more.getAttribute("open")) === null) await more.locator("summary").first().click();
+}
 /** Dán token, bấm lưu và trả phản hồi của `PUT /api/worklog-assistant/connection` mà trang gửi. */
 async function saveToken(page: Page, token: string) {
+  await openReplace(page);
   await tokenInput(page).fill(token);
   const resP = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === `${API}/connection`, T10);
   await saveButton(page).click();

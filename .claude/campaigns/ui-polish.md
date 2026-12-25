@@ -33,3 +33,5 @@
 ## Cần user xác nhận cuối chiến dịch
 - Khoá lại 112 AC-11: chỉ thêm bước chờ cuộn đứng yên (test đua với cuộn mượt), không đổi điều kiểm tra.
 - Menu "Một cột" (thu gọn 64px, Ctrl+B, Thiết lập và Quản trị tách riêng) được chọn thay phương án hai cột; khoảng 105 e2e đổi theo giao diện mới, danh sách và lý do ở spec 192 mục "Test phải đổi".
+- 192 khoá lại 37 file e2e + spec mới 192. Điều kiểm tra đổi thật: gợi ý Todo không tự gập khi đủ ba việc và hai nhóm gợi ý xếp dọc (151a); Status/label của Backlog sau nút "Bộ lọc", "Việc có thể nhận" chưa cấu hình thì mở thẳng hộp chọn (134, 135); câu gợi ý dưới ô URL của member thay bằng chữ mời trong ô tìm (117); chữ không phải link là từ khoá tìm (011); đã nối Jira thì vào Bộ rule bằng menu (093); "Inbox" trên trang issue là link (008); nút không dùng được thì ẩn (090, 091). Còn lại chỉ đổi chữ và đường đi.
+- Trạng thái dở 25/12 17:50 UTC: nền và e2e đã ở nhánh chính; phần A sửa ở cây chính, phần B ở worktree nhánh tạm `wip-ui-b3`. Container mất thì làm lại A, B theo spec 192.

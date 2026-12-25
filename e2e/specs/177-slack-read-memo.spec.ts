@@ -385,10 +385,10 @@ test("AC-8 Vào màn từ shell: mục Memo ngay sau Chọn channel, là trang h
   const tool = page.getByTestId("app-sidebar").locator(`li[data-tool="${TOOL}"]`);
   await expect(tool).toBeVisible(T10);
   await expect
-    .poll(() => tool.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
+    .poll(() => page.getByTestId("app-sidebar").locator('[data-testid^="nav-catchup-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
 
-  const nav = tool.getByTestId("nav-catchup-memos");
+  const nav = page.getByTestId("app-sidebar").getByTestId("nav-catchup-memos");
   await expect(nav).toHaveText(/Memo/);
   await nav.click();
   await expect(page).toHaveURL(/\/slack-catchup$/, T10);
@@ -398,7 +398,7 @@ test("AC-8 Vào màn từ shell: mục Memo ngay sau Chọn channel, là trang h
   await listRow(page, id).getByTestId("catchup-memos-open").click();
   await expect(page).toHaveURL(new RegExp(`${memoUrl(id)}$`), T10);
   await expect(nav).toHaveAttribute("aria-current", "page");
-  await expect(tool.getByTestId("nav-catchup-channels")).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-catchup-channels")).not.toHaveAttribute("aria-current", "page");
 });
 
 test("AC-8 Member chưa được cấp tool: trang chưa được cấp quyền, không request memo nào", async ({ page, context, baseURL, harness }) => {

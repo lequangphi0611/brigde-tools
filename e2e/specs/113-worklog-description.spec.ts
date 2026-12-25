@@ -353,7 +353,7 @@ test("AC-1 Trang ngày (Server): mỗi worklog của tôi có description một 
   await givenMai(harness, page, context, baseURL!, { flavor: "server", data: commonData() });
 
   const res = await openDay(page);
-  await expect(page.getByTestId("worklog-day-total")).toHaveText("Tổng: 7h");
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("7h đã log");
   await expect(dayRows(page)).toHaveCount(4);
   const ids = await dayRows(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-worklog-id")));
   expect(ids, "4 dòng theo thứ tự, không có 10005 của an").toEqual(["10001", "10002", "10003", "10004"]);
@@ -545,7 +545,7 @@ test("AC-5 Jira Cloud: comment ADF thành chữ; worklog tool vừa log hiện l
   await givenMai(harness, page, context, baseURL!, { flavor: "cloud", data: CLOUD_DATA });
 
   const res = await openDay(page);
-  await expect(page.getByTestId("worklog-day-total")).toHaveText("Tổng: 4h");
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("4h đã log");
   await expect(dayRows(page)).toHaveCount(4);
   expectWorklogDescriptions(res, [
     ["20001", D_20001],

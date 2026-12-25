@@ -294,7 +294,7 @@ test("AC-3 Đổi issue trên Backlog, Hàng đợi, bằng \"Tải nội dung\"
   await openPanelFromInbox(page, "I_A");
   await urlIs(page, "I_A");
 
-  await page.getByTestId("open-issue-url-input").fill("https://ghes.example/acme/web/issues/13");
+  await page.getByTestId("inbox-search-input").fill("https://ghes.example/acme/web/issues/13");
   await page.getByTestId("open-issue-url-submit").click();
   await urlIs(page, "I_D");
   await expect(panel(page)).toHaveCount(1);
@@ -311,7 +311,7 @@ test("AC-4 Bấm chỗ trống bên ngoài panel không đóng panel", async ({ 
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   await openPanelFromInbox(page, "I_A");
 
-  await page.getByText("Issue đã tải nội dung, mới cập nhật trước.").click();
+  await page.getByRole("heading", { name: "Inbox", exact: true }).click();
   await observe(page);
   await expect(panel(page)).toBeVisible();
   await urlIs(page, "I_A");

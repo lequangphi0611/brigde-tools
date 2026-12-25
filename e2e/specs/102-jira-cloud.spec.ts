@@ -322,9 +322,16 @@ async function expectBlock(page: Page, state: ConnState, reason?: Reason) {
     await expect(page.getByTestId("worklog-jira-token-reentry")).toHaveCount(0);
   }
 }
+/** (192) Đã kết nối thì form thay token nằm sau "Thay token": mở ra trước khi gõ, như người dùng. */
+async function openReplace(page: Page) {
+  await expect(tokenForm(page)).toBeAttached(T10);
+  const more = page.getByTestId("worklog-jira-replace");
+  if ((await more.count()) > 0 && (await more.getAttribute("open")) === null) await more.locator("summary").first().click();
+}
 /** Form Cloud: hai ô (Email, API token), không có ô PAT. */
 async function expectCloudForm(page: Page, mode: "new" | "replace" | "reentry") {
   await expect(tokenForm(page)).toHaveAttribute("data-flavor", "cloud", T10);
+  await openReplace(page);
   await expect(tokenForm(page)).toHaveAttribute("data-mode", mode);
   await expect(emailInput(page)).toBeVisible();
   await expect(apiTokenInput(page)).toBeVisible();
@@ -336,6 +343,7 @@ async function expectCloudForm(page: Page, mode: "new" | "replace" | "reentry") 
 /** Form PAT Server của 089: một ô PAT, không có ô Email/API token. */
 async function expectServerForm(page: Page) {
   await expect(tokenForm(page)).toHaveAttribute("data-flavor", "server", T10);
+  await openReplace(page);
   await expect(patInput(page)).toBeVisible();
   await expect(patInput(page)).toHaveAttribute("type", "password");
   await expect(emailInput(page)).toHaveCount(0);
@@ -349,6 +357,7 @@ async function expectConnected(page: Page, masked: string, name: string) {
 }
 /** Nhập email + API token, bấm lưu; trả response `PUT /connection` mà trang gửi. */
 async function saveCloud(page: Page, email: string, apiToken: string): Promise<Body> {
+  await openReplace(page);
   await emailInput(page).fill(email);
   await apiTokenInput(page).fill(apiToken);
   const resP = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === CONNECTION_API, T10);
@@ -357,6 +366,7 @@ async function saveCloud(page: Page, email: string, apiToken: string): Promise<B
 }
 /** Nhập email + API token và bấm lưu, không chờ request (form có thể chặn giá trị sai dạng trước khi gửi). */
 async function submitCloud(page: Page, email: string, apiToken: string) {
+  await openReplace(page);
   await emailInput(page).fill(email);
   await apiTokenInput(page).fill(apiToken);
   await saveButton(page).click();
@@ -884,7 +894,7 @@ test("AC-6 Worklog theo ngày trên Cloud: chỉ worklog của tôi, tổng đú
   const day = mai.page.getByTestId("worklog-day");
   await expect(day).toHaveAttribute("data-state", "ready", T10);
   await expect(day).toHaveAttribute("data-date", TODAY);
-  await expect(mai.page.getByTestId("worklog-day-total")).toHaveText("Tổng: 2h 30m");
+  await expect(mai.page.getByTestId("worklog-day-total")).toHaveText("2h 30m đã log");
   await expect(mai.page.getByTestId("worklog-day-total")).toHaveAttribute("data-seconds", "9000");
   const rows = mai.page.getByTestId("worklog-day-row");
   await expect(rows).toHaveCount(2);

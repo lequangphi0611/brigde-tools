@@ -67,7 +67,7 @@ test("AC-1 Đọc issue đã dịch, Việt và Nhật cạnh nhau", async ({ pa
   await expect(titleJa).toHaveAttribute("lang", "ja");
 
   const main = page.getByTestId("issue-page");
-  await expect(main.getByText("Tiêu đề", { exact: true })).toBeVisible();
+  await expect(main.getByText("Tiêu đề", { exact: true })).toHaveCount(0);
   await expect(main.getByText("Mô tả", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bình luận (1)" })).toBeVisible();
 
@@ -209,7 +209,7 @@ test("AC-7 Đang dịch", async ({ page, harness }) => {
   }
   await harness.releaseTranslations();
   await harness.runTranslation();
-  await expect(vi(blocks(page, "title"))).toContainText(`[vi] ${TITLE}`, T10);
+  await expect(page.getByTestId("issue-title-vi")).toHaveText(`[vi] ${TITLE}`, T10);
   await expect(vi(blocks(page, "body"))).toContainText(`[vi] ${BODY}`, T10);
   await expect(vi(blocks(page, "comment"))).toContainText(`[vi] ${C1_BODY}`, T10);
   await expect(page.getByTestId("content-status")).toHaveCount(0, T10);
@@ -230,7 +230,7 @@ test("AC-8 Dịch lỗi, sẽ thử lại", async ({ page, harness }) => {
   await harness.setClock("2026-12-01T03:01:00Z");
   await harness.runTranslation();
   await expect(vi(blocks(page, "body"))).toContainText(`[vi] ${BODY}`, T10);
-  await expect(vi(blocks(page, "title"))).toContainText(`[vi] ${TITLE}`, T10);
+  await expect(page.getByTestId("issue-title-vi")).toHaveText(`[vi] ${TITLE}`, T10);
   await expect(vi(blocks(page, "comment"))).toContainText(`[vi] ${C1_BODY}`, T10);
   await expect(page.getByTestId("content-status")).toHaveCount(0, T10);
 });
@@ -320,7 +320,7 @@ test("AC-12 Issue đã đóng", async ({ page, harness }) => {
   const closed = page.getByTestId("issue-closed");
   await expect(closed).toContainText("Đã đóng");
   await expect(closed).toContainText("Issue này đã đóng. App không tự dịch và không báo nội dung mới của issue đã đóng.");
-  await expect(vi(blocks(page, "title"))).toContainText(`[vi] ${TITLE}`);
+  await expect(page.getByTestId("issue-title-vi")).toHaveText(`[vi] ${TITLE}`);
   await expect(vi(blocks(page, "body"))).toContainText(`[vi] ${BODY}`);
   await expect(ja(blocks(page, "body"))).toContainText(BODY);
   await expect(vi(blocks(page, "comment"))).toContainText(`[vi] ${C1_BODY}`);
@@ -425,7 +425,6 @@ test("AC-19 Danh sách tối thiểu ở trang chủ", async ({ page, harness })
   await page.clock.setFixedTime(NOW);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
-  await expect(page.getByText("Issue đã tải nội dung, mới cập nhật trước.")).toBeVisible();
   await expect(page.getByTestId("inbox-empty")).toHaveCount(0);
   const rows = page.getByTestId("issue-row");
   await expect(rows).toHaveCount(2);
@@ -501,14 +500,16 @@ test("AC-27 Chế độ Chỉ tiếng Việt", async ({ page, harness }) => {
   await page.getByRole("button", { name: "Chỉ tiếng Việt" }).click();
   await page.reload();
   await expect(page.getByTestId("issue-page")).toHaveAttribute("data-view-mode", "vi");
-  await expect(page.getByTestId("content")).toHaveCount(5);
+  // (192) Đã dịch xong thì không còn khối "Tiêu đề" lặp: body và 3 comment.
+  await expect(page.getByTestId("content")).toHaveCount(4);
+  await expect(blocks(page, "title")).toHaveCount(0);
 
   await expect(page.getByText("Tiếng Việt", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Bản gốc tiếng Nhật", { exact: true })).toHaveCount(0);
   await expect(page.getByTestId("issue-title-ja")).toBeVisible();
 
   const comments = blocks(page, "comment");
-  const closedBlocks = [blocks(page, "title"), blocks(page, "body"), comments.nth(0)];
+  const closedBlocks = [blocks(page, "body"), comments.nth(0)];
   for (const b of closedBlocks) {
     await expect(b).toHaveAttribute("data-ja-open", "false");
     await expect(ja(b)).toBeHidden();
@@ -586,7 +587,7 @@ test("AC-30 Đường lạ", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto("/khong-co/trang-nay");
   await expect(page.getByText("Không tìm thấy trang")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Về Inbox" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Về trang chính" })).toHaveAttribute("href", "/");
 });
 
 test("AC-31 App shell", async ({ page, harness }) => {
@@ -601,9 +602,9 @@ test("AC-31 App shell", async ({ page, harness }) => {
   await expect(sidebar).toBeVisible();
   await expect(sidebar.getByText("Bridge Tools", { exact: true })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Điều hướng" });
-  const tools = nav.getByRole("list", { name: "Công cụ" });
+  const tools = nav.getByRole("list", { name: "Issue Translator" });
   await expect(tools).toBeVisible();
-  await expect(tools.getByText("Issue Translator", { exact: true })).toBeVisible();
+  await expect(nav.getByText("Issue Translator", { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Issue Translator" })).toHaveCount(0);
   const inbox = tools.getByRole("link", { name: "Inbox", exact: true });
   await expect(inbox).toHaveAttribute("href", "/");
@@ -612,7 +613,8 @@ test("AC-31 App shell", async ({ page, harness }) => {
 
   await openIssue(page, "I_A");
   await expect(trail(/^Inbox\s*\/\s*acme\/web#12$/)).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "Inbox", exact: true })).toHaveCount(0);
+  // (192) "Inbox" trên đường dẫn là link về danh sách.
+  await expect(page.getByRole("main").getByRole("link", { name: "Inbox", exact: true })).toHaveAttribute("href", "/");
   await expect(navInbox).toHaveAttribute("aria-current", "page");
 
   await page.goto("/issues/khong-co-issue-nay");
@@ -633,11 +635,15 @@ test("AC-32 Shell ở cửa sổ hẹp", async ({ page, harness }) => {
   await openIssue(page, "I_A");
   const sidebar = page.getByTestId("app-sidebar");
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.getByText("Bridge Tools", { exact: true })).toBeVisible();
-  await expect(sidebar.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
-  await expect(page.getByText("Công cụ", { exact: true })).toBeHidden();
+  // (192) Cửa sổ hẹp: thanh trên có tên app, menu nằm trong ngăn kéo.
+  await expect(sidebar.getByText("Bridge Tools", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Inbox", exact: true })).toBeHidden();
   await expect(page.getByText("Issue Translator", { exact: true })).toBeHidden();
-  const title = blocks(page, "title");
+  await page.getByRole("button", { name: "Mở menu" }).click();
+  await expect(page.getByTestId("nav-drawer").getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("nav-drawer")).toBeHidden();
+  const title = page.getByTestId("issue-title-vi");
   await expect(title).toBeVisible();
   const sb = await sidebar.boundingBox();
   const tb = await title.boundingBox();
