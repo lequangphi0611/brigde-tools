@@ -8,6 +8,7 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import { SqliteDatabaseBackup } from "../../../shared/infrastructure/sqlite/sqlite-database-backup.ts";
 import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { systemClock } from "../../../shared/ports/clock.port.ts";
+import type { SealContext } from "../../../shared/ports/secret-cipher.port.ts";
 import { PACK_SOURCE_ROOTS } from "../domain/pack-source.ts";
 import { serializeServiceConfig } from "../domain/service-config.ts";
 import { servicePlatform } from "../domain/service-platform.ts";
@@ -17,7 +18,7 @@ import { NodeInstallFiles } from "../infrastructure/node-install-files.ts";
 import type { MovePackageBuilder } from "../move-package-builder.port.ts";
 import { PackService } from "../pack-service.ts";
 import { FakeAppProbe, FakeAppProcesses, FakeTaskScheduler } from "./fakes.ts";
-import { AI_KEY, fastKey, OLD_HOST, PASSPHRASE, SECRET_CONTEXT } from "./move-package-fixture.ts";
+import { AI_KEY, fastKey, OLD_HOST, PASSPHRASE } from "./move-package-fixture.ts";
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const REPO = path.resolve(SRC, "../../..");
@@ -41,7 +42,7 @@ setInterval(() => { db.prepare("INSERT INTO viec_thu VALUES (?)").run(++n); cons
  * Máy "Windows cũ" trên thư mục tạm, để chạy `pack` thật trên Linux (183): release là mã nguồn thật của repo kèm vài file mang token,
  * SQLite và khoá chủ thật, app là một process thật đang ghi DB, `tar` thật. Giả: Task Scheduler, bàn phím.
  */
-export async function makeOldMachine(base: string, cleanups: Array<() => void>, port: number) {
+export async function makeOldMachine(base: string, secretContext: SealContext, cleanups: Array<() => void>, port: number) {
   const root = path.join(base, "bridge-tools-cu");
   const release = path.join(root, "releases", OLD_RELEASE);
   const dataDir = path.join(base, "du-lieu-cu");
@@ -72,7 +73,7 @@ export async function makeOldMachine(base: string, cleanups: Array<() => void>, 
 
   const masterKeys = new FileMasterKeyStore(path.join(dataDir, "secrets"), systemClock);
   const db = openAppStorage({ path: path.join(dataDir, "app.db") });
-  new SqliteSettingStore(db).set("thu.key", new AesGcmSecretCipher(masterKeys).seal(AI_KEY, SECRET_CONTEXT).sealed);
+  new SqliteSettingStore(db).set("thu.key", new AesGcmSecretCipher(masterKeys).seal(AI_KEY, secretContext).sealed);
   new SqliteSettingStore(db).set("thu.project", "Dự án Bí Mật");
   db.close();
 

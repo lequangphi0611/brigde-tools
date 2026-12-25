@@ -7,6 +7,7 @@ import { FileMasterKeyStore } from "../../shared/infrastructure/secrets/file-mas
 import { openAppStorage } from "../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteSettingStore } from "../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { systemClock } from "../../shared/ports/clock.port.ts";
+import type { SealContext } from "../../shared/ports/secret-cipher.port.ts";
 import { NodeMovePackageReader } from "./infrastructure/move-package/node-move-package-reader.ts";
 import { NodeDirLock } from "./infrastructure/node-dir-lock.ts";
 import { NodeRestoreTarget } from "./infrastructure/node-restore-target.ts";
@@ -15,10 +16,12 @@ import { InstallService } from "./install-service.ts";
 import type { MovePackageBuilder } from "./move-package-builder.port.ts";
 import { RestoreService } from "./restore-service.ts";
 import { makeMac } from "./testing/fake-mac.ts";
-import { AI_KEY, fastKey, OLD_HOST, PASSPHRASE, PLANTED, SECRET_CONTEXT, tree } from "./testing/move-package-fixture.ts";
+import { AI_KEY, fastKey, OLD_HOST, PASSPHRASE, PLANTED, tree } from "./testing/move-package-fixture.ts";
 import { makeOldMachine, OLD_RELEASE, RELEASE_TOKENS, REPO } from "./testing/old-machine.ts";
 
 // Khứ hồi (183 bước 4): `pack` thật trên máy cũ giả, dán đúng lệnh đã in, rồi `restore` của 180 chạy tới khi app lên.
+/** Loại bí mật khai ở test, không ở fixture dùng chung: L16 (`architecture.test.ts`). */
+const SECRET_CONTEXT: SealContext = { kind: { namespace: "ai", field: "token" }, subject: "app" };
 const SECRETS = [...PLANTED, ...RELEASE_TOKENS, PASSPHRASE, "mat-khau-proxy"];
 
 /** File mã nguồn phải y hệt file cùng chỗ trong repo (không có thì là đồ gài lọt vào); mọi file khác không được chứa giá trị gài. */
@@ -49,7 +52,7 @@ describe.skipIf(process.platform === "win32")("pack rồi restore trên thư m�
 
   it("app đang ghi DB → pack → dán lệnh đã in → restore → app chạy với đủ dữ liệu", { timeout: 120_000 }, async () => {
     const mac = await makeMac(cleanups);
-    const old = await makeOldMachine(mac.base, cleanups, mac.port);
+    const old = await makeOldMachine(mac.base, SECRET_CONTEXT, cleanups, mac.port);
     // Lúc sắp nén là lúc phần dở nhiều nhất: bị tắt ngang ở đây thì đĩa còn đúng những gì quét được.
     let leftOnDisk: string[] = ["chưa quét"];
     const { exitCode, lines } = await old.pack((b) => withPublish(b, (dir, downloads, checkpoint) => ((leftOnDisk = leaks(path.dirname(dir))), b.publish(dir, downloads, checkpoint))));
@@ -122,7 +125,7 @@ describe.skipIf(process.platform === "win32")("pack rồi restore trên thư m�
 
   it("không nén được: app chạy lại, không còn phần dở, không có file gói; pack lại thì được (AC-5)", { timeout: 60_000 }, async () => {
     const mac = await makeMac(cleanups);
-    const old = await makeOldMachine(mac.base, cleanups, mac.port);
+    const old = await makeOldMachine(mac.base, SECRET_CONTEXT, cleanups, mac.port);
     const broken = await old.pack((b) =>
       withPublish(b, async () => {
         throw Object.assign(new Error("đầy"), { code: "ENOSPC" });

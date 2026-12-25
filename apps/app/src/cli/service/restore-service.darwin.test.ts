@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SealContext } from "../../shared/ports/secret-cipher.port.ts";
 import { serializeServiceConfig } from "./domain/service-config.ts";
 import { NodeMovePackageReader } from "./infrastructure/move-package/node-move-package-reader.ts";
 import { sealedPartFile } from "./infrastructure/move-package/move-package-writer.ts";
@@ -16,6 +17,8 @@ import type { ServiceResult } from "./service-result.ts";
 import { FakeTaskScheduler } from "./testing/fakes.ts";
 import { fastKey, makeMovePackage, OLD_HOST, PACKAGE_NAME, PASSPHRASE, PLANTED, sha256, tree, type OldMachineOptions } from "./testing/move-package-fixture.ts";
 
+/** Loại bí mật khai ở test, không ở fixture dùng chung: L16 (`architecture.test.ts`). */
+const SECRET_CONTEXT: SealContext = { kind: { namespace: "ai", field: "token" }, subject: "app" };
 const clock = { now: () => new Date("2027-01-03T00:00:00.000Z") };
 const text = (t: string): PassphraseAnswer => ({ kind: "text", text: t });
 const OK: ServiceResult = { lines: ["[service] OK"], exitCode: 0 };
@@ -26,7 +29,7 @@ afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
 
 /** Gói thật, file thật; giả: bàn phím, launchd, và lệnh install/start (chuỗi thật ở `restore-chain.darwin.test.ts`). */
 async function setup(options: OldMachineOptions = {}) {
-  const pkg = await makeMovePackage(base, options);
+  const pkg = await makeMovePackage(base, SECRET_CONTEXT, options);
   const home = path.join(base, "home");
   const share = path.join(home, ".local", "share");
   const dataDir = path.join(share, "gh-issue-translator");

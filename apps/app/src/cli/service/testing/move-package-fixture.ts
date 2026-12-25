@@ -18,7 +18,6 @@ export const fastKey: DeriveKey = async (passphrase, salt) => createHash("sha256
 export const PASSPHRASE = "mật khẩu gói thử nghiệm";
 export const PACKAGE_NAME = "bridge-tools-move-20270102-030405";
 export const OLD_HOST = "ghes.congty.example";
-export const SECRET_CONTEXT: SealContext = { kind: { namespace: "ai", field: "token" }, subject: "app" };
 export const AI_KEY = "sk-key-ai-gai-san-0123456789";
 
 const REAL_MIGRATIONS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "shared", "infrastructure", "sqlite", "migrations");
@@ -39,9 +38,9 @@ export interface OldMachineOptions {
 
 /**
  * Gói chuyển máy đã giải nén ở `<parent>/<PACKAGE_NAME>`, tạo từ một "máy Windows cũ" có DB SQLite thật (mọi migration) và một key đã niêm phong
- * bằng khoá chủ thật. Mã nguồn trong gói là tối thiểu, có đủ tên file migration.
+ * bằng khoá chủ thật. Mã nguồn trong gói là tối thiểu, có đủ tên file migration. `secretContext` do test đưa vào: loại bí mật chỉ khai ở context chủ (L16).
  */
-export async function makeMovePackage(parent: string, options: OldMachineOptions = {}) {
+export async function makeMovePackage(parent: string, secretContext: SealContext, options: OldMachineOptions = {}) {
   const old = path.join(parent, "may-cu");
   const packageDir = path.join(parent, PACKAGE_NAME);
   const write = (file: string, text: string) => {
@@ -51,7 +50,7 @@ export async function makeMovePackage(parent: string, options: OldMachineOptions
   const dbFile = path.join(old, "app.db");
   const masterKeys = new FileMasterKeyStore(path.join(old, "secrets"), systemClock);
   const db = openAppStorage({ path: dbFile });
-  const sealed = new AesGcmSecretCipher(masterKeys).seal(AI_KEY, SECRET_CONTEXT);
+  const sealed = new AesGcmSecretCipher(masterKeys).seal(AI_KEY, secretContext);
   new SqliteSettingStore(db).set("thu.key", sealed.sealed);
   new SqliteSettingStore(db).set("thu.project", "Dự án Bí Mật");
   db.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");

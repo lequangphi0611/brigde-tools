@@ -9,6 +9,7 @@ import { FileMasterKeyStore } from "../../shared/infrastructure/secrets/file-mas
 import { openAppStorage } from "../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteSettingStore } from "../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { systemClock } from "../../shared/ports/clock.port.ts";
+import type { SealContext } from "../../shared/ports/secret-cipher.port.ts";
 import { NodeMovePackageReader } from "./infrastructure/move-package/node-move-package-reader.ts";
 import { NodeDirLock } from "./infrastructure/node-dir-lock.ts";
 import { NodeRestoreTarget } from "./infrastructure/node-restore-target.ts";
@@ -16,8 +17,11 @@ import { PnpmPackageManager } from "./infrastructure/pnpm-package-manager.ts";
 import { InstallService } from "./install-service.ts";
 import { RestoreService } from "./restore-service.ts";
 import { makeMac, survivors } from "./testing/fake-mac.ts";
-import { AI_KEY, fastKey, makeMovePackage, OLD_HOST, PACKAGE_NAME, PASSPHRASE, PLANTED, SECRET_CONTEXT, sha256, tree } from "./testing/move-package-fixture.ts";
+import { AI_KEY, fastKey, makeMovePackage, OLD_HOST, PACKAGE_NAME, PASSPHRASE, PLANTED, sha256, tree } from "./testing/move-package-fixture.ts";
 import { UninstallService } from "./uninstall-service.ts";
+
+/** Loại bí mật khai ở test, không ở fixture dùng chung: L16 (`architecture.test.ts`). */
+const SECRET_CONTEXT: SealContext = { kind: { namespace: "ai", field: "token" }, subject: "app" };
 
 // Khứ hồi trên Linux (180 bước 5): gói thật từ SQLite và khoá chủ thật, InstallService, launcher, HTTP thật; giả: launchctl, pnpm, app, bàn phím.
 describe.skipIf(process.platform === "win32")("Khôi phục cả chuỗi trên thư mục tạm (180, AC-2, AC-3, AC-4, AC-8)", () => {
@@ -29,7 +33,7 @@ describe.skipIf(process.platform === "win32")("Khôi phục cả chuỗi trên t
   it("phần để rõ của gói không có giá trị nhạy cảm nào (AC-4)", async () => {
     const base = fs.mkdtempSync(path.join(tmpdir(), "bt-goi-"));
     cleanups.push(() => fs.rmSync(base, { recursive: true, force: true }));
-    const { packageDir } = await makeMovePackage(base);
+    const { packageDir } = await makeMovePackage(base, SECRET_CONTEXT);
     const files = tree(packageDir);
     expect(files.length).toBeGreaterThan(40);
     for (const file of files) {
@@ -41,7 +45,7 @@ describe.skipIf(process.platform === "win32")("Khôi phục cả chuỗi trên t
   it("pnpm build lỗi → chạy lại → app chạy với dữ liệu, key và cổng cũ → gỡ", { timeout: 60_000 }, async () => {
     const mac = await makeMac(cleanups);
     const dataDir = path.join(mac.home, ".local", "share", "gh-issue-translator");
-    const pkg = await makeMovePackage(mac.home, { port: mac.port });
+    const pkg = await makeMovePackage(mac.home, SECRET_CONTEXT, { port: mac.port });
     mac.write(path.join(pkg.sourceDir, "scripts", "service", "launcher.mjs"), mac.launcher);
     const brokenPnpm = path.join(mac.base, "pnpm-hong.cjs");
     mac.write(brokenPnpm, 'process.exit(process.argv[2] === "build" ? 1 : 0)');
