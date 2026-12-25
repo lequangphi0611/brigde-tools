@@ -1,3 +1,4 @@
+import { onSignIn, onSignOut } from "../../../../shared/api/session-signals.ts";
 import { restoreScroll } from "../../../../shared/lib/restore-scroll.ts";
 import type { IssuePanelList } from "./issue-panel-nav.ts";
 import { rowLinkOf } from "./panel-focus.ts";
@@ -23,8 +24,10 @@ export interface ReadingReturn {
   readonly keptUnread: boolean;
 }
 
-/** Theo khoá của mục lịch sử chứa panel; chỉ ở bộ nhớ (tải lại trang là quên). */
+/** Theo khoá của mục lịch sử chứa panel; chỉ ở bộ nhớ (tải lại trang là quên), bỏ khi đăng xuất hay đăng nhập. */
 const returns = new Map<string, ReadingReturn>();
+onSignOut(() => returns.clear());
+onSignIn(() => returns.clear());
 
 export function entryKeyOf(state: unknown): string | null {
   const s = state as { readonly __TSR_key?: unknown; readonly key?: unknown } | null | undefined;

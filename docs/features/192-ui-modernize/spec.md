@@ -1,6 +1,6 @@
 # 192 — Menu và bố cục mới
 
-- Trạng thái: approved (theo quyền uỷ của chiến dịch `ui-polish`; user chưa duyệt từng mục)
+- Trạng thái: done (theo quyền uỷ của chiến dịch `ui-polish`; user chưa duyệt từng mục)
 - Tool: platform
 - Context: không đổi context nào; chỉ `apps/app/web/src`, `docs/architecture/design-tokens.md`, hướng dẫn các tool
 - Cần UI: có
@@ -105,6 +105,45 @@ Scenario: AC-16 Chọn đủ ba việc không làm bảng nhảy
   Given cửa sổ từ 900px, Gợi ý đang mở
   When chọn việc thứ ba
   Then Gợi ý vẫn mở; chỉ gập khi người dùng bấm
+
+# Thêm sau nghiệm thu của designer và hai tester (vòng 3)
+
+Scenario: AC-17 Back từ trang đầy đủ về đúng chỗ đang đọc
+  Given panel issue đang mở trên Inbox hoặc Backlog
+  When bấm "Mở trang đầy đủ" rồi Back
+  Then danh sách hiện lại với panel issue đó đang mở, dòng và chỗ cuộn như lúc rời
+  And link "Inbox" / "Backlog" ở đường dẫn về danh sách đúng bộ lọc và dòng, không mở panel
+  # đổi 027 AC-24: trước đây Back về danh sách với panel đóng
+
+Scenario: AC-18 Ghim trong lúc đang đọc
+  When bấm nút ghim trong panel
+  Then nút đổi trạng thái, danh sách và thứ tự j/k đứng yên
+  When đóng panel
+  Then issue nằm ở khối "Đã ghim"
+  # nút ghim trên dòng vẫn xếp lại ngay (111 AC-13)
+
+Scenario: AC-19 "Đánh dấu chưa đọc" chỉ cho issue đó
+  When đánh dấu chưa đọc trong panel rồi bấm j
+  Then issue kế vẫn tự đánh dấu đã đọc, issue trước vẫn chưa đọc
+
+Scenario: AC-20 Lý do bị chặn còn trên bảng nháp
+  Given hộp "Log lên Jira" báo dòng bị chặn
+  When đóng hộp
+  Then dòng nháp ghi "Lần kiểm vừa rồi bị chặn:" kèm lý do; sửa dòng thì câu này mất
+
+Scenario: AC-21 "Sửa và log" ở màn hẹp
+  When bấm "Sửa và log" ở trang ngày
+  Then tới thẳng khối "Nháp"; "Soạn log" vẫn vào khung chat
+
+Scenario: AC-22 Bộ rule có ticket cần xem lại
+  When lưu bộ rule mà có ticket không tìm thấy trên Jira
+  Then cạnh nút Lưu ghi số ticket cần xem lại, bấm "Xem ticket" thì tới danh sách đó
+
+Scenario: AC-23 Tạo link mời xong, mở nhóm menu
+  When tạo link mời
+  Then link vừa tạo vào tầm nhìn, focus ở nút "Sao chép"
+  When mở một nhóm menu nằm sát mép dưới
+  Then menu cuộn để thấy các mục của nhóm
 ```
 
 Trạng thái giao diện chỉ lưu ở trình duyệt: `localStorage["bridge-tools.nav"]` = `{rail, open}`, `localStorage["bridge-tools.backlog-filters"]`, `sessionStorage["bridge-tools.worklog-chat-text"]`. Không lưu được thì mọi thứ vẫn chạy, chỉ không nhớ. `worklog-chat-text` phải xoá khi đăng xuất (máy dùng chung) và gắn với người dùng.
@@ -198,7 +237,7 @@ Chữ "Chép vào Description" không gãy dòng.
 
 **Unit đổi theo chữ và cấu trúc:** test của `tool-access` (trang mặc định), `calendar-logic` ("Đánh dấu nghỉ"), `day-drafts-logic` (tổng nháp). `router.test.ts` và `architecture.test.ts` đỏ là lỗi của mẫu, code thật phải xanh mà không sửa test: feature chỉ import nhau qua `index.ts`, menu không import file feature.
 
-**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-16; AC-1, AC-3 dùng context không đặt sẵn localStorage.
+**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-23; AC-1, AC-3 dùng context không đặt sẵn localStorage.
 
 ## Dòng "Chờ user quyết" của spec 191
 - **Làm ở đây:** 1 (A5), 2 (AC-13, người dùng bấm chứ app không tự chép), 5 (N2), 8 (N3), 9 (B2), 10 (B7), 11 (B7), 12 (B5), 13 (N3), 14 (N3), 15 (B1, B3).
@@ -231,3 +270,7 @@ Chữ "Chép vào Description" không gãy dòng.
 | Phần A | 2026-12-25 | A1 đến A5 xong. Đo ở 1280: dòng đầu Inbox y=164, danh sách 432px, panel 776px, Backlog thấy 10 dòng. Nút ghim ẩn với issue ngoài project đang xem (không có API trạng thái ghim). E2e translator, todo, 192: 899 xanh, 9 đỏ đều của phần B |
 | Phần B | 2026-12-25 | B1 đến B7 xong, gộp. Chưa làm: câu "vẫn dùng key của app" ở trang Key AI (API cho member không nói đang dịch bằng cách nào); báo sớm "thiếu tham chiếu theo mẫu" trên bảng nháp (bộ khớp mẫu ở server, client đoán có thể sai). "Sửa dòng này" ẩn với dòng của ngày khác khi bảng còn thay đổi chưa lưu. Lỗi model: "Chọn hoặc gõ tên model (1–200 ký tự)." (068 khoá lại) |
 | Review | 2026-12-25 | 1 phải sửa, 5 nên sửa; sửa hết trừ tài liệu `apps/app/web/CLAUDE.md` (chờ user). Menu nhớ cả state của app; ô chat khoá khi lượt gửi còn chạy; "log đi" không mở hộp log khi bảng chưa lưu; `k` không đưa dòng vào dưới nhãn ngày. 192 thêm ca cho từng lỗi, khoá lại |
+| Nghiệm thu, tester | 2026-12-25 | Designer: desktop đạt, 390px và trang đăng nhập phải sửa. Tester đọc issue xong 7/7 việc; tester log work log đủ 4/4 dòng, không mất chữ. Sửa thành AC-17 đến AC-23. Log 8 giờ vẫn khoảng 17 lần bấm vì server báo từng lý do chặn một (chờ user) |
+| Sửa test | 2026-12-25 | 027 AC-24 đổi theo AC-17. 062 AC-18: kênh đẩy chạy trong SharedWorker nên phải bỏ SharedWorker ở trang đó mới giữ được trang cũ; kiểm hai chiều. 092 AC-9 chập chờn hiếm, chưa tái hiện, không sửa |
+| advisor (audit) | 2026-12-25 | Không có điểm chặn. Làm ngay: bỏ câu chat và chỗ đọc của người trước khi người khác đăng nhập sau lúc phiên hết hạn; bổ sung ADR-0017, ADR-0025. Story sau: gom cờ "đang giữ chưa đọc" về một nơi; đổi tên trung tính cho dấu panel ở phần dùng chung |
+| 6b Có gì mới | 2026-12-25 | Có note cho 190, 191, 192 (agent `whats-new-writer`) |

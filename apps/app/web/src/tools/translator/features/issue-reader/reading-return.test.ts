@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { notifySignIn, notifySignOut } from "../../../../shared/api/session-signals.ts";
 import { entryKeyOf, forgetReading, noteReadingUnread, readingSpotOf, recallReading, rememberReading, spotState, type ReadingSpot } from "./reading-return.ts";
 
 const spot: ReadingSpot = { list: "/backlog", search: { state: "all" }, issueId: "I_1", y: 400, rowTop: 250 };
@@ -28,6 +29,14 @@ describe("chỗ đang đọc khi mở trang đầy đủ (192)", () => {
     noteReadingUnread("I_1", false);
     expect(recallReading("k3", "I_1")?.keptUnread).toBe(false);
     forgetReading("k3");
+  });
+
+  it("đăng xuất, hay đăng nhập sau khi phiên hết hạn, thì quên hết", () => {
+    for (const signal of [notifySignOut, () => notifySignIn("an")]) {
+      rememberReading("k4", { spot, panelTop: 0, keptUnread: false });
+      signal();
+      expect(recallReading("k4", "I_1")).toBeNull();
+    }
   });
 
   it("đọc chỗ đang đọc từ state của trang đầy đủ", () => {

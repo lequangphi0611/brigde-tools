@@ -69,3 +69,8 @@ Story 054b (spec `docs/features/054b-sub-issue-panel/spec.md`, GATE 1 Câu 1 = a
 - Đường `replace` sau khi lùi (`backFirst > 0`) phải chờ history báo đã về mục mở panel (subscriber một lần trên `router.history`, dự phòng 1 giây) rồi mới `navigate({ replace: true })`, để `replaceState` thay đúng mục mở panel; search danh sách được đọc **trước** khi lùi. Trong khoảnh khắc giữa hai bước router có thể bắt đầu tải mục mở panel (bộ lọc cũ) rồi bị lần `navigate` thay ngay; chưa đo bằng mắt (bảng kiểm Windows bước 2 của 054b).
 - Phần tử của khối quan hệ không mang `data-issue-id` (dùng `data-sub-issue-id`): `rowLinkOf` và `usePanelFocus` tìm dòng danh sách bằng thuộc tính đó. Đổi issue bằng link trong panel gỡ link vừa bấm (thân panel dựng lại theo `key`), focus rơi về `body` nên `focusPanelOnIssueChange` đưa focus vào gốc panel.
 - Nâng phiên bản router/history phải chạy lại e2e 054b AC-2, AC-3 (Back qua nhiều mục mặt nạ, Esc ở độ sâu 2, đóng sau khi đổi lọc) cùng 027 AC-8/AC-10.
+
+## Sửa đổi 192: Back từ trang đầy đủ (2026-12-25)
+- "Mở trang đầy đủ" trong panel **thêm** một mục lịch sử (trước: `replace`). Back về mục panel, panel mở lại với issue đó, danh sách và ruột panel ở đúng chỗ cuộn, "chưa đọc" đang giữ vẫn giữ. Đóng panel sau đó vẫn theo `closeStrategy` ở trên. Đổi 027 AC-24.
+- Chỗ đọc nhớ trong bộ nhớ của tab (`features/issue-reader/reading-return.ts`), theo khoá mục lịch sử `__TSR_key` của TanStack, bỏ khi đăng xuất hay đăng nhập. Đây là khoá nội bộ: nâng router phải chạy lại các ca Back của `e2e/specs/192-ui-modernize.spec.ts`. Tải lại trang thì panel vẫn mở nhưng không đặt lại chỗ cuộn.
+- Link Inbox / Backlog ở đường dẫn của trang đầy đủ là link thường: về danh sách đúng bộ lọc và dòng, không mở panel.

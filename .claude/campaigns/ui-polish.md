@@ -50,3 +50,4 @@
 - 092 AC-9 chập chờn hiếm (2 lần, qua khi thử lại). Chạy lặp: bản mới 73/73 và bản trước chiến dịch 73/73 xanh, chưa tái hiện nên chưa rõ nguyên nhân; story 161 từng sửa đúng chỗ này. Không sửa mò.
 - Ghim: bấm nút trong panel thì dòng giữ chỗ tới khi đóng panel; nút ghim trên dòng vẫn xếp lại ngay (111 AC-13 giữ nguyên).
 - Lỗi thật tìm thấy lúc gộp: "Đánh dấu chưa đọc" rồi j/k làm các issue sau không tự đánh dấu đã đọc; đã sửa, có ca 192.
+- Audit không có điểm chặn. Chờ user: ADR-0025 còn ghi Proposed dù đã dùng từ 027, xin chuyển Accepted; `apps/app/web/CLAUDE.md` dòng 54 vẫn tả menu hẹp là "một hàng cuộn ngang" (nay là ngăn kéo).

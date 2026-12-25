@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bấm link sang trang khác khi bảng nháp chat hoặc Bộ rule còn thay đổi chưa lưu, bạn được hỏi trước; chọn \"Ở lại\" thì thay đổi còn nguyên."
+    }
+  ]
+}

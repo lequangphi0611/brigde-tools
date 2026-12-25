@@ -1,8 +1,8 @@
-import { onSignOut } from "../../../../shared/api/session-signals.ts";
+import { onSignIn, onSignOut } from "../../../../shared/api/session-signals.ts";
 
 /**
  * Câu chat đang gõ mà chưa gửi (192 AC-12): sống trong phiên của tab để sang trang khác rồi quay lại vẫn còn. Máy dùng chung: lưu kèm tên
- * người gõ (người khác đăng nhập cùng tab không thấy) và xoá khi đăng xuất. Storage hỏng hay bị chặn thì chỉ là không nhớ.
+ * người gõ (người khác đăng nhập cùng tab không thấy) và xoá khi đăng xuất hoặc khi người khác đăng nhập. Storage hỏng hay bị chặn thì chỉ là không nhớ.
  */
 const KEY = "bridge-tools.worklog-chat-text";
 
@@ -43,10 +43,16 @@ export function createChatTextStore(storageOf: () => TextStorage) {
       sentListeners.add(listener);
       return () => void sentListeners.delete(listener);
     },
+    /** `user` vừa đăng nhập (phiên trước có thể đã hết hạn, không qua đăng xuất): chữ của người khác thì bỏ hẳn. */
+    claim(user: string): void {
+      const value = saved();
+      if (value !== null && value.user !== user) clear();
+    },
     clear,
   };
 }
 
 export const chatTextStore = createChatTextStore(() => window.sessionStorage);
 
+onSignIn((username) => chatTextStore.claim(username));
 onSignOut(() => chatTextStore.clear());

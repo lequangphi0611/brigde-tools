@@ -1,6 +1,6 @@
 # 190 — Rà soát và đánh bóng UI, vòng 1
 
-- Trạng thái: approved (theo quyền uỷ của chiến dịch `ui-polish`; user chưa duyệt từng mục, xem "Chờ user quyết")
+- Trạng thái: done (theo quyền uỷ của chiến dịch `ui-polish`; user chưa duyệt từng mục, xem "Chờ user quyết")
 - Tool: platform
 - Context: không đổi context nào; chỉ `apps/app/web/src`
 - Cần UI: có

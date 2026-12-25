@@ -40,6 +40,16 @@ describe("192 AC-12 câu chat đang gõ", () => {
     expect(m.data.has(KEY)).toBe(false);
   });
 
+  it("người khác đăng nhập (phiên trước hết hạn) thì bỏ hẳn, chính người đó thì giữ", () => {
+    const m = memory();
+    const store = createChatTextStore(() => m.storage);
+    store.write("mai", "đang gõ dở");
+    store.claim("mai");
+    expect(store.read("mai")).toBe("đang gõ dở");
+    store.claim("an");
+    expect(m.data.has(KEY)).toBe(false);
+  });
+
   it("chưa biết người dùng thì không lưu", () => {
     const m = memory();
     createChatTextStore(() => m.storage).write(null, "a");
