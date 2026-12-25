@@ -1,43 +1,23 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
+import { IconArrow, IconArrowTop, IconMoveInto } from "../../../../shared/ui/Icons.tsx";
 import { targetLabel } from "./board-logic.ts";
 import type { ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
+import menu from "./ActionRow.module.css";
 import styles from "./TaskArrange.module.css";
 
 /** Sắp xếp và chuyển một việc (146), do sticky tính từ danh sách đang hiện. */
 export interface RowArrange {
   /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */
   readonly busy: boolean;
-  /** `null` = đang ở đầu (cuối). */
+  /** `null` = đang ở đầu (cuối). `top` là "Lên đầu" (162). */
+  readonly top: (() => void) | null;
   readonly up: (() => void) | null;
   readonly down: (() => void) | null;
   /** Các sticky khác. */
   readonly targets: readonly ShownSticky[];
   readonly move: (target: ShownSticky) => void;
-}
-
-interface ArrangeButtonProps {
-  readonly testId: string;
-  readonly label: string;
-  /** Đang gửi một lệnh sắp xếp hay chuyển. */
-  readonly busy: boolean;
-  /** `null` = không đi được nữa. */
-  readonly act: (() => void) | null;
-  readonly variant?: "secondary" | "ghost";
-  /** Tên cho trình đọc màn hình khi chữ trên nút lặp lại ở nhiều dòng. */
-  readonly ariaLabel?: string;
-}
-
-/** Nút sắp xếp: `aria-disabled` chứ không `disabled`, để focus ở lại nút khi đang gửi hay đã tới đầu, cuối. */
-export function ArrangeButton({ testId, label, busy, act, variant = "secondary", ariaLabel }: ArrangeButtonProps) {
-  return (
-    <span className={busy ? styles.busy : act === null ? styles.limit : undefined}>
-      <Button data-testid={testId} variant={variant} aria-label={ariaLabel} aria-disabled={busy || act === null} onClick={() => (busy ? undefined : act?.())}>
-        {label}
-      </Button>
-    </span>
-  );
 }
 
 /** "Đưa vào Hôm nay" / "Bỏ khỏi Hôm nay" của một việc trong sticky (147). */
@@ -50,16 +30,6 @@ export interface RowToday {
   readonly toggle: () => void;
 }
 
-/** "Lên", "Xuống" của một việc. */
-export function ArrangeButtons({ arrange }: { readonly arrange: RowArrange }) {
-  return (
-    <>
-      <ArrangeButton testId="todo-task-up" label={todoCopy.up} busy={arrange.busy} act={arrange.up} />
-      <ArrangeButton testId="todo-task-down" label={todoCopy.down} busy={arrange.busy} act={arrange.down} />
-    </>
-  );
-}
-
 /** "Mở sticky con" của một việc (157). */
 export interface RowOpener {
   /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */
@@ -67,15 +37,63 @@ export interface RowOpener {
   readonly open: () => void;
 }
 
-/** "Lên trước", "Xuống sau" của một sticky: một hàng riêng dưới các nút khác; `inline` (sticky con) thì chung hàng. */
-export function StickyArrangeButtons({ arrange, inline = false }: { readonly arrange: Pick<RowArrange, "busy" | "up" | "down">; readonly inline?: boolean }) {
-  const buttons = (
+interface MenuItemProps {
+  readonly testId: string;
+  readonly icon: ReactNode;
+  readonly label: string;
+  /** Có giá trị ở mục báo bận được: đang gửi một lệnh sắp xếp, chuyển hay Hôm nay. */
+  readonly busy?: boolean;
+  /** `null` = không làm được (đầu, cuối, bị khoá). */
+  readonly act: (() => void) | null;
+  readonly describedBy?: string | undefined;
+}
+
+/** Một mục của menu ⋯: biểu tượng và chữ. `aria-disabled` chứ không `disabled`, để focus ở lại mục khi đang gửi hay đã tới đầu, cuối. */
+export function MenuItem({ testId, icon, label, busy, act, describedBy }: MenuItemProps) {
+  return (
+    <span className={busy ? menu.busy : act === null ? menu.limit : undefined}>
+      <button
+        type="button"
+        className={`${menu.item} t-ui`}
+        data-testid={testId}
+        aria-disabled={busy === true || act === null || undefined}
+        aria-describedby={describedBy}
+        onClick={() => (busy ? undefined : act?.())}
+      >
+        {icon}
+        <span>{label}</span>
+      </button>
+    </span>
+  );
+}
+
+export const MenuSeparator = () => <div className={menu.separator} />;
+
+/** Biểu tượng 12 vẽ ở cỡ 16 của menu, nét giữ 1,5px. */
+export const MENU_ICON_12 = { size: 16, strokeWidth: 1.125 } as const;
+
+/** "Lên đầu", "Lên", "Xuống" chung một hàng (việc và mục trong dải). */
+export function OrderItems({ prefix, busy, top, up, down }: { readonly prefix: "todo-task" | "todo-today"; readonly busy: boolean } & Pick<RowArrange, "top" | "up" | "down">) {
+  return (
+    <div className={menu.order}>
+      <MenuItem testId={`${prefix}-top`} icon={<IconArrowTop />} label={todoCopy.top} busy={busy} act={top} />
+      <MenuItem testId={`${prefix}-up`} icon={<IconArrow direction="up" {...MENU_ICON_12} />} label={todoCopy.up} busy={busy} act={up} />
+      <MenuItem testId={`${prefix}-down`} icon={<IconArrow direction="down" {...MENU_ICON_12} />} label={todoCopy.down} busy={busy} act={down} />
+    </div>
+  );
+}
+
+/** "Lên đầu", rồi "Lên trước", "Xuống sau" của một sticky ở lưới. */
+export function StickyOrderItems({ arrange }: { readonly arrange: Pick<RowArrange, "busy" | "top" | "up" | "down"> }) {
+  return (
     <>
-      <ArrangeButton testId="todo-sticky-up" label={todoCopy.stickyUp} busy={arrange.busy} act={arrange.up} />
-      <ArrangeButton testId="todo-sticky-down" label={todoCopy.stickyDown} busy={arrange.busy} act={arrange.down} />
+      <MenuItem testId="todo-sticky-top" icon={<IconArrowTop />} label={todoCopy.top} busy={arrange.busy} act={arrange.top} />
+      <div className={menu.pairs}>
+        <MenuItem testId="todo-sticky-up" icon={<IconArrow direction="up" {...MENU_ICON_12} />} label={todoCopy.stickyUp} busy={arrange.busy} act={arrange.up} />
+        <MenuItem testId="todo-sticky-down" icon={<IconArrow direction="down" {...MENU_ICON_12} />} label={todoCopy.stickyDown} busy={arrange.busy} act={arrange.down} />
+      </div>
     </>
   );
-  return inline ? buttons : <div className={styles.sticky}>{buttons}</div>;
 }
 
 /** Chọn sticky rồi mới bấm "Chuyển": phím mũi tên trên `<select>` đang đóng đổi giá trị ngay nên không chuyển lúc đổi lựa chọn. */
@@ -83,8 +101,9 @@ export function MoveControl({ title, arrange }: { readonly title: string; readon
   const [chosen, setChosen] = useState("");
   const target = arrange.targets.find((s) => String(s.id) === chosen);
   return (
-    <div className={styles.move}>
-      <select className={`${styles.select} t-body`} data-testid="todo-task-move-target" aria-label={todoCopy.moveSelectLabel(title)} value={target ? chosen : ""} onChange={(event) => setChosen(event.target.value)}>
+    <div className={menu.move}>
+      <IconMoveInto />
+      <select className={`${menu.select} t-ui`} data-testid="todo-task-move-target" aria-label={todoCopy.moveSelectLabel(title)} value={target ? chosen : ""} onChange={(event) => setChosen(event.target.value)}>
         <option value="">{todoCopy.moveTo}</option>
         {arrange.targets.map((sticky) => (
           <option key={sticky.id} value={sticky.id}>

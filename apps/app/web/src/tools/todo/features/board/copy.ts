@@ -52,6 +52,7 @@ export const todoCopy = {
   restoredTask: (title: string): string => `Đã lấy lại “${title}”.`,
   restoredSticky: (name: string): string => `Đã lấy lại sticky “${name}”.`,
   stickyGone: "Sticky này không còn trên bảng.",
+  top: "Lên đầu",
   up: "Lên",
   down: "Xuống",
   stickyUp: "Lên trước",

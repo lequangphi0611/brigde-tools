@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { arrangeTargets, menuKeys } from "./board-logic.ts";
+import { refocusAfterVanish } from "./ActionRow.tsx";
+import { arrangeTargets, menuKeys, topTarget } from "./board-logic.ts";
 import { chooseForToday, placeTodayItem } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import type { TickError } from "./tick-sender.ts";
@@ -11,7 +12,7 @@ import styles from "./TodayStrip.module.css";
 
 interface TodayStripProps {
   readonly view: TodayView;
-  /** Khoá của hàng nút đang mở trên cả trang (`menuKeys`). */
+  /** Khoá của menu đang mở trên cả trang (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
   /** Đang gửi một lệnh sắp xếp, chuyển hay Hôm nay: các nút báo bận. */
@@ -75,7 +76,9 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
     if (targets === null) return null;
     const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
       void placeTodayItem({ day: view.day, taskId, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count));
+    const first = topTarget(openIds, taskId);
     return {
+      top: first === null ? null : step(first, 0),
       up: targets.up === null ? null : step(targets.up, targets.index - 1),
       down: targets.down === null ? null : step(targets.down, targets.index + 1),
     };
@@ -111,7 +114,11 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
                   key={row.taskId}
                   item={row}
                   menuOpen={openMenu === key}
-                  onMenu={(open) => onMenu(open ? key : null)}
+                  onMenu={(open) => onMenu((current) => (open ? key : current === key ? null : current))}
+                  onVanished={(held) => {
+                    onMenu((current) => (current === key ? null : current));
+                    refocusAfterVanish(held, headingRef.current);
+                  }}
                   busy={busy}
                   order={orderOf(row)}
                   onRemove={() => remove(row)}

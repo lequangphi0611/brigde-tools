@@ -40,10 +40,17 @@ export const IconWarn = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
   </svg>
 );
 
-/** Mũi tên đứng lên hoặc xuống: hướng sẽ cuộn (146). */
-export const IconArrow = ({ direction, size = 12, strokeWidth = 1.5 }: IconProps & { readonly direction: "up" | "down" }) => (
+const ARROWS = {
+  up: "M6 10V2M2.5 5.5L6 2l3.5 3.5",
+  down: "M6 2v8M2.5 6.5L6 10l3.5-3.5",
+  left: "M10 6H2M5.5 2.5L2 6l3.5 3.5",
+  right: "M2 6h8M6.5 2.5L10 6l-3.5 3.5",
+} as const;
+
+/** Mũi tên: hướng sẽ cuộn (146), hướng đổi chỗ trong menu ⋯ (162). */
+export const IconArrow = ({ direction, size = 12, strokeWidth = 1.5 }: IconProps & { readonly direction: keyof typeof ARROWS }) => (
   <svg width={size} height={size} viewBox="0 0 12 12" strokeWidth={strokeWidth} {...base}>
-    <path d={direction === "up" ? "M6 10V2M2.5 5.5L6 2l3.5 3.5" : "M6 2v8M2.5 6.5L6 10l3.5-3.5"} />
+    <path d={ARROWS[direction]} />
   </svg>
 );
 
@@ -280,5 +287,48 @@ export const IconPin = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
     <path d="M9.5 2.5l4 4-1.25.5-2.5 2.5-.25 3-6-6 3-.25 2.5-2.5z" />
     <path d="M6.5 9.5l-4 4" />
+  </svg>
+);
+
+/** Mặt trời: "Đưa vào Hôm nay"; `off` có gạch chéo: "Bỏ khỏi Hôm nay" (162). */
+export const IconSun = ({ size = 16, strokeWidth = 1.5, off = false }: IconProps & { readonly off?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <circle cx="8" cy="8" r="2.75" />
+    {off ? (
+      <>
+        <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5" />
+        <path d="M3 13L13 3" />
+      </>
+    ) : (
+      <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" />
+    )}
+  </svg>
+);
+
+export const IconPencil = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
+    <path d="M3 13l.6-2.8 7-7a1.27 1.27 0 0 1 1.8 0l.4.4a1.27 1.27 0 0 1 0 1.8l-7 7z" />
+    <path d="M9.4 4.4l2.2 2.2" />
+  </svg>
+);
+
+/** Mũi tên chạm vạch trên: "Lên đầu" (162). */
+export const IconArrowTop = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 2.75h9M8 13.5V6M4.75 9.25L8 6l3.25 3.25" />
+  </svg>
+);
+
+export const IconTrash = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.75 4.5h10.5M6.25 4.5V3.25a.75.75 0 0 1 .75-.75h2a.75.75 0 0 1 .75.75V4.5" />
+    <path d="M4.25 4.5l.55 8a1 1 0 0 0 1 .95h4.4a1 1 0 0 0 1-.95l.55-8M6.75 7v3.75M9.25 7v3.75" />
+  </svg>
+);
+
+/** Mũi tên đi vào khung: "Chuyển sang…" (162). */
+export const IconMoveInto = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M8.5 3h3.25a1.25 1.25 0 0 1 1.25 1.25v7.5A1.25 1.25 0 0 1 11.75 13H8.5M2 8h7.25M6.5 5.25L9.25 8 6.5 10.75" />
   </svg>
 );

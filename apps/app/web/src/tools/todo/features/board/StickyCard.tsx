@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
-import { ActionRow } from "./ActionRow.tsx";
+import { IconPencil, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { ActionRow, refocusAfterVanish } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
 import { ChildFooter, type ChildFooterState } from "./ChildFooter.tsx";
-import { arrangeTargets, canFinish, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, type StickyView, type TaskRowView } from "./board-logic.ts";
+import { arrangeTargets, canFinish, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, topTarget, type StickyView, type TaskRowView } from "./board-logic.ts";
 import { chooseForToday, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
@@ -17,13 +17,14 @@ import type { Spot } from "./api.ts";
 import { checkPaste, pasteRoom, splitPaste, type PasteCheck, type PasteLine } from "./paste-lines.ts";
 import { PasteBox } from "./PasteBox.tsx";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
+import menuStyles from "./ActionRow.module.css";
 import styles from "./StickyCard.module.css";
 import { taskTodayOf, type TodayView } from "./today-logic.ts";
 import { StickyEditForm } from "./StickyEditForm.tsx";
 import { TaskRow, type RowChild } from "./TaskRow.tsx";
 import { useStickyKeep } from "./use-sticky-keep.ts";
 import { useStickyScroll, type RevealRows } from "./use-sticky-scroll.ts";
-import { StickyArrangeButtons, type RowArrange, type RowOpener, type RowToday } from "./TaskArrange.tsx";
+import { MenuItem, MenuSeparator, StickyOrderItems, type RowArrange, type RowOpener, type RowToday } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
   readonly sticky: ShownSticky;
@@ -48,7 +49,7 @@ interface StickyCardProps {
   readonly onChildOpened: (stickyId: number) => void;
   /** Thẻ sticky con này bị gỡ (xoá, hay ẩn) lúc đang giữ focus: trang đưa con trỏ về dòng việc gốc sau khi vẽ lại. */
   readonly onReturnToRoot: (from: StickyOrigin) => void;
-  /** Khoá của hàng nút đang mở trên cả bảng (`menuKeys`). */
+  /** Khoá của menu đang mở trên cả bảng (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
   readonly view: StickyView;
@@ -229,8 +230,11 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
   };
   const retry = thenFocusQuickAdd(onRetry);
   const discard = thenFocusQuickAdd(onDiscard);
-  /** Chỉ đóng nếu vẫn là hàng nút của thứ vừa xoá: người dùng có thể đã mở hàng khác. */
+  /** Chỉ đóng nếu vẫn là menu của thứ này: người dùng có thể đã mở menu khác. */
   const closeMenu = (key: string): void => onMenu((open) => (open === key ? null : open));
+
+  /** Các dòng đang rời sticky bằng lệnh của chính tab này: `leaveRow` lo focus, không phải đường "dòng mất lúc menu mở". */
+  const leavingRows = useRef(new Set<string>());
 
   /**
    * Cho dòng `clientKey` rời sticky (xoá, chuyển đi, hay đổi chỗ mà hoá ra đã bị xoá ở nơi khác): rời thật thì đóng hàng nút và đưa focus tới ⋯ của dòng kế (không còn thì ô ghi
@@ -238,7 +242,9 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
    */
   const leaveRow = async (clientKey: string, act: () => Promise<boolean>): Promise<void> => {
     const next = focusAfterDelete([...held.open, ...done.rows], clientKey);
-    if (!(await act())) return;
+    leavingRows.current.add(clientKey);
+    const left = await act().finally(() => leavingRows.current.delete(clientKey));
+    if (!left) return;
     closeMenu(menuKeys.task(sticky.id, clientKey));
     const section = sectionRef.current;
     if (!focusStayed(section?.querySelector(`[data-key="${clientKey}"]`))) return;
@@ -261,8 +267,10 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
     const { up, down, index } = targets;
     // Không chuyển một việc vào nhánh của chính nó (157). Danh sách đích chỉ cần khi hàng nút đang mở.
     const branch = menu ? branchOfTask(childOf, taskId) : null;
+    const first = topTarget(movable, taskId);
     return {
       busy: arranging,
+      top: first === null ? null : () => step(first, 0),
       up: up === null ? null : () => step(up, index - 1),
       down: down === null ? null : () => step(down, index + 1),
       targets: branch === null ? [] : others.filter((s) => !branch.stickyIds.has(s.id)),
@@ -283,12 +291,23 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
     };
   };
 
-  const stickyArrange = (): Pick<RowArrange, "busy" | "up" | "down"> => {
+  const stickyArrange = (): Pick<RowArrange, "busy" | "top" | "up" | "down"> => {
     const targets = arrangeTargets(order, sticky.id);
     const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
       void reorderSticky({ stickyId: sticky.id, beforeId: to.beforeId }, todoCopy.position(sticky.name, index + 1, order.length));
+    const first = topTarget(order, sticky.id);
+    const top = first === null ? null : step(first, 0);
     return {
       busy: arranging,
+      top:
+        top === null
+          ? null
+          : () => {
+              // "Lên đầu" đóng menu trước khi gửi lệnh, focus ở ⋯ của sticky.
+              moreRef.current?.focus();
+              closeMenu(menuKey);
+              top();
+            },
       up: targets === null || targets.up === null ? null : step(targets.up, targets.index - 1),
       down: targets === null || targets.down === null ? null : step(targets.down, targets.index + 1),
     };
@@ -366,7 +385,11 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
         key={task.clientKey}
         task={task}
         menuOpen={openMenu === key}
-        onMenu={(open) => onMenu(open ? key : null)}
+        onMenu={(open) => (open ? onMenu(key) : closeMenu(key))}
+        onVanished={(rowHeld) => {
+          closeMenu(key);
+          if (!leavingRows.current.has(task.clientKey)) refocusAfterVanish(rowHeld, inputRef.current);
+        }}
         onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title, branch: branchOfTask(childOf, taskId), inChild: from !== null }))}
         arrange={arrangeOf(task, openMenu === key)}
         today={todayOf(task)}
@@ -410,15 +433,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
       {editColor !== null ? (
         <StickyEditForm sticky={sticky} others={others.filter((s) => s.from === null)} color={editColor} onColor={setEditColor} onClose={stopEdit} />
       ) : (
-        <div
-          className={styles.head}
-          onKeyDown={(event) => {
-            const { key, keyCode, repeat, isComposing } = event.nativeEvent;
-            if (!menuOpen || !isCancelKey({ key, keyCode, repeat, isComposing })) return;
-            onMenu(null);
-            moreRef.current?.focus();
-          }}
-        >
+        <div className={styles.head}>
           <header className={styles.bar}>
             {from === null ? null : (
               <button
@@ -462,41 +477,34 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
             />
           </header>
           {menuOpen ? (
-            <div className={styles.menu}>
-              <ActionRow label={todoCopy.stickyActions(sticky.name)} testId="todo-sticky-action-row">
-                {from === null ? (
-                  <Button
-                    data-testid="todo-sticky-edit"
-                    onClick={() => {
-                      onMenu(null);
-                      setEditColor(sticky.color);
-                      onStickyEditing(sticky.id, true);
-                    }}
-                  >
-                    {todoCopy.editSticky}
-                  </Button>
-                ) : free === null ? (
-                  // Sticky con không đổi tên, màu: "Lên trước", "Xuống sau" đứng trước "Xoá sticky".
-                  <StickyArrangeButtons arrange={stickyArrange()} inline />
-                ) : null}
-                <span className={styles.danger}>
-                  <Button
-                    data-testid="todo-sticky-delete"
-                    aria-disabled={view.waitingCount > 0}
-                    aria-describedby={view.waitingCount > 0 ? reasonId : undefined}
-                    onClick={() => void removeSticky()}
-                  >
-                    {todoCopy.deleteSticky}
-                  </Button>
-                </span>
-                {view.waitingCount > 0 ? (
-                  <p className={`${styles.reason} t-meta`} id={reasonId} data-testid="todo-sticky-delete-reason">
-                    {todoCopy.deleteBlocked(view.waitingCount)}
-                  </p>
-                ) : null}
-                {free !== null ? <MoveButtons move={free.move} /> : from === null ? <StickyArrangeButtons arrange={stickyArrange()} /> : null}
-              </ActionRow>
-            </div>
+            <ActionRow label={todoCopy.stickyActions(sticky.name)} testId="todo-sticky-action-row" anchor={moreRef} onClose={() => closeMenu(menuKey)} onVanished={() => closeMenu(menuKey)}>
+              {from === null ? (
+                <MenuItem
+                  testId="todo-sticky-edit"
+                  icon={<IconPencil />}
+                  label={todoCopy.editSticky}
+                  act={() => {
+                    onMenu(null);
+                    setEditColor(sticky.color);
+                    onStickyEditing(sticky.id, true);
+                  }}
+                />
+              ) : null}
+              {free === null ? <StickyOrderItems arrange={stickyArrange()} /> : <MoveButtons move={free.move} />}
+              <MenuSeparator />
+              <MenuItem
+                testId="todo-sticky-delete"
+                icon={<IconTrash />}
+                label={todoCopy.deleteSticky}
+                describedBy={view.waitingCount > 0 ? reasonId : undefined}
+                act={view.waitingCount > 0 ? null : () => void removeSticky()}
+              />
+              {view.waitingCount > 0 ? (
+                <p className={`${menuStyles.reason} t-meta`} id={reasonId} data-testid="todo-sticky-delete-reason">
+                  {todoCopy.deleteBlocked(view.waitingCount)}
+                </p>
+              ) : null}
+            </ActionRow>
           ) : null}
         </div>
       )}

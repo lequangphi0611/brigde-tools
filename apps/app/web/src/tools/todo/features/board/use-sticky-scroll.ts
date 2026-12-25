@@ -33,16 +33,14 @@ function measure(scroller: HTMLElement, content: HTMLElement): StripState {
   });
 }
 
-const STICKY_MOVE = '[data-testid="todo-sticky-up"], [data-testid="todo-sticky-down"]';
-
 /**
- * Đổi thứ tự sticky có thể đưa thẻ ra ngoài khung nhìn: nút "Lên trước", "Xuống sau" đang giữ focus phải còn thấy. Chỉ khi chính tab này vừa
- * bấm (lệnh đang gửi): thứ tự đổi từ tab khác thì không kéo trang khỏi chỗ đang đọc.
+ * Đổi thứ tự sticky có thể đưa thẻ ra ngoài khung nhìn: ⋯ của thẻ vừa đổi phải còn thấy (menu nổi đứng yên nên không tự kéo trang). Chỉ khi
+ * chính tab này vừa bấm (lệnh đang gửi): thứ tự đổi từ tab khác thì không kéo trang khỏi chỗ đang đọc.
  */
-function keepMoveButtonInView(sticky: HTMLElement): void {
-  if (arrangeStore.get().pending?.kind !== "sticky") return;
-  const active = document.activeElement;
-  if (active && sticky.contains(active) && active.matches(STICKY_MOVE)) active.scrollIntoView({ block: "nearest" });
+function keepStickyInView(sticky: HTMLElement): void {
+  const { pending } = arrangeStore.get();
+  if (pending?.kind !== "sticky" || String(pending.stickyId) !== sticky.dataset.stickyId) return;
+  if (sticky.contains(document.activeElement)) sticky.querySelector('[data-testid="todo-sticky-actions"]')?.scrollIntoView({ block: "nearest" });
 }
 
 /** Dòng cuối cùng hiện trọn trong vùng cuộn nhận focus, khi nút vừa bấm sắp biến mất. */
@@ -101,7 +99,7 @@ export function useStickyScroll(revealRows: { current: RevealRows | null }, orde
     if (lastOrder.current !== order) {
       lastOrder.current = order;
       scroller.scrollTop = scrollTop.current;
-      keepMoveButtonInView(scroller.parentElement!);
+      keepStickyInView(scroller.parentElement!);
     }
     const next = measure(scroller, content);
     if (!sameStrip(next, strip)) setStrip(next);
@@ -119,8 +117,8 @@ export function useStickyScroll(revealRows: { current: RevealRows | null }, orde
       refresh();
       return;
     }
-    // Dải vừa hiện có thể che hàng nút hay ô sửa đang mở ở đáy.
-    const opened = appeared ? scroller.querySelector('[role="group"], [data-editing="true"]') : null;
+    // Dải vừa hiện có thể che dòng đang mở menu hay ô sửa ở đáy.
+    const opened = appeared ? scroller.querySelector('[data-menu="open"], [data-editing="true"]') : null;
     if (opened) reveal(scroller, opened);
   });
 

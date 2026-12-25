@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { ActionRow } from "./ActionRow.tsx";
-import { IconEyeOff, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { ActionRow, refocusAfterVanish } from "./ActionRow.tsx";
+import { IconEyeOff, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
-import { ArrangeButton, ArrangeButtons, MoveControl, type RowArrange, type RowOpener, type RowToday } from "./TaskArrange.tsx";
-import { isCancelKey } from "./quick-add-keys.ts";
+import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowOpener, type RowToday } from "./TaskArrange.tsx";
 import { TaskEditor } from "./TaskEditor.tsx";
 import styles from "./TaskRow.module.css";
 
@@ -29,6 +28,8 @@ interface TaskRowProps {
   /** Hàng nút của dòng này đang mở (cả bảng mỗi lúc một hàng). */
   readonly menuOpen: boolean;
   readonly onMenu: (open: boolean) => void;
+  /** Dòng rời sticky lúc menu đang mở (162); `held`: focus đang ở dòng. */
+  readonly onVanished: (held: boolean) => void;
   readonly onDelete: (taskId: number, title: string, clientKey: string) => void;
   /** `null`: dòng không sắp xếp, chuyển được (đã xong, chưa lưu). */
   readonly arrange: RowArrange | null;
@@ -58,7 +59,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
-export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, child, opener, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange, today, child, opener, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -79,6 +80,12 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, chil
     onMenu(false);
     onEditing(true);
   };
+  /** Chọn xong thì menu đóng trước khi gửi lệnh, focus ở lại ⋯ của chính việc này. */
+  const thenClose = (act: () => void): void => {
+    moreRef.current?.focus();
+    onMenu(false);
+    act();
+  };
   const stopEdit = (gone: boolean): void => {
     // Đang gõ chỗ khác trong lúc chờ lưu thì không giật focus về.
     focusMore.current = focusStayed(rowRef.current);
@@ -94,12 +101,6 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, chil
       data-key={clientKey}
       data-editing={editing ? "true" : undefined}
       data-menu={menuOpen ? "open" : undefined}
-      onKeyDown={(event) => {
-        const { key, keyCode, repeat, isComposing } = event.nativeEvent;
-        if (!menuOpen || !isCancelKey({ key, keyCode, repeat, isComposing })) return;
-        onMenu(false);
-        moreRef.current?.focus();
-      }}
     >
       <span className={styles.hit}>
         {state === "unsaved" ? (
@@ -181,38 +182,31 @@ export function TaskRow({ task, menuOpen, onMenu, onDelete, arrange, today, chil
         </span>
       ) : null}
       {menuOpen && taskId !== null && !editing ? (
-        <div className={styles.menu}>
-          <ActionRow label={todoCopy.taskActions(title)} testId="todo-task-action-row">
-            {today === null && opener === null ? null : (
-              <div className={styles.first}>
-                {today === null ? null : (
-                  <ArrangeButton
-                    testId="todo-task-today"
-                    label={today.chosen ? todoCopy.removeFromToday : todoCopy.addToToday}
-                    busy={today.busy}
-                    act={() => {
-                      // Chọn xong thì hàng nút đóng, focus ở lại ⋯ của chính việc này.
-                      moreRef.current?.focus();
-                      onMenu(false);
-                      today.toggle();
-                    }}
-                  />
-                )}
-                {opener === null ? null : <ArrangeButton testId="todo-task-open-child" label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}
-              </div>
-            )}
-            <Button data-testid="todo-task-rename" onClick={startEdit}>
-              {todoCopy.rename}
-            </Button>
-            {arrange === null ? null : <ArrangeButtons arrange={arrange} />}
-            <span className={styles.danger}>
-              <Button data-testid="todo-task-delete" onClick={() => onDelete(taskId, title, clientKey)}>
-                {todoCopy.delete}
-              </Button>
-            </span>
-            {arrange === null || arrange.targets.length === 0 ? null : <MoveControl title={title} arrange={arrange} />}
-          </ActionRow>
-        </div>
+        <ActionRow label={todoCopy.taskActions(title)} testId="todo-task-action-row" anchor={moreRef} onClose={() => onMenu(false)} onVanished={onVanished}>
+          {today === null ? null : (
+            <MenuItem
+              testId="todo-task-today"
+              icon={<IconSun off={today.chosen} />}
+              label={today.chosen ? todoCopy.removeFromToday : todoCopy.addToToday}
+              busy={today.busy}
+              act={() => thenClose(today.toggle)}
+            />
+          )}
+          {opener === null ? null : <MenuItem testId="todo-task-open-child" icon={<IconTurn to="child" {...MENU_ICON_12} />} label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}
+          {/* Chỗ cắm của 150a: nhóm "Quan trọng", "Đặt hạn". */}
+          <MenuItem testId="todo-task-rename" icon={<IconPencil />} label={todoCopy.rename} act={startEdit} />
+          {arrange === null ? null : (
+            <OrderItems prefix="todo-task" busy={arrange.busy} top={arrange.top === null ? null : () => thenClose(arrange.top!)} up={arrange.up} down={arrange.down} />
+          )}
+          <MenuSeparator />
+          <MenuItem testId="todo-task-delete" icon={<IconTrash />} label={todoCopy.delete} act={() => onDelete(taskId, title, clientKey)} />
+          {arrange === null || arrange.targets.length === 0 ? null : (
+            <>
+              <MenuSeparator />
+              <MoveControl title={title} arrange={arrange} />
+            </>
+          )}
+        </ActionRow>
       ) : null}
       {state === "unsaved" && task.reason !== null ? (
         <div className={`${styles.problem} t-meta`}>

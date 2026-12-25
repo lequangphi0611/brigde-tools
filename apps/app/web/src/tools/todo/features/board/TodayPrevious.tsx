@@ -1,7 +1,6 @@
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { todoCopy } from "./copy.ts";
 import { linkParts } from "./link-parts.ts";
-import { ArrangeButton } from "./TaskArrange.tsx";
 import { previousTitle, type TodayRowView, type TodayView } from "./today-logic.ts";
 import styles from "./TodayStrip.module.css";
 
@@ -44,7 +43,12 @@ export function TodayPrevious({ today, previous, opened, onToggle, busy, onRecho
                   ),
                 )}
               </span>
-              <ArrangeButton testId="todo-today-rechoose" variant="ghost" ariaLabel={todoCopy.rechooseLabel(item.title)} label={todoCopy.rechoose} busy={busy} act={() => onRechoose(item)} />
+              <span className={busy ? styles.busy : undefined}>
+                {/* `aria-disabled` chứ không `disabled`: focus ở lại nút khi đang gửi. */}
+                <Button data-testid="todo-today-rechoose" variant="ghost" aria-label={todoCopy.rechooseLabel(item.title)} aria-disabled={busy} onClick={() => (busy ? undefined : onRechoose(item))}>
+                  {todoCopy.rechoose}
+                </Button>
+              </span>
             </li>
           ))}
         </ul>
