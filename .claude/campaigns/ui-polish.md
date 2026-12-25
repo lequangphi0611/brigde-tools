@@ -12,7 +12,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | Vòng 1 (story 190): rà mọi màn, sửa lỗi nặng | vòng UI | ✅ | 17c0fbf |
-| 2 | Vòng 2 (story 191): thử lại, sửa lỗi vừa | vòng UI | đang làm: Phần 0 trước (một người), rồi A ở nhánh chính, B ở nhánh tạm; sau đó verify, tester, reviewer | |
+| 2 | Vòng 2 (story 191): thử lại, sửa lỗi vừa | vòng UI | đang làm: Phần 0 xong; A ở nhánh chính, B ở nhánh tạm `wip-ui-b2`; sau đó verify, tester, reviewer | |
 | 3 | Vòng 3 (story 192): thử lại, tinh chỉnh | vòng UI | chờ | |
 
 ## Hẹn kế
@@ -20,5 +20,7 @@
 
 ## Chờ user quyết
 - 15 mục ở "Chờ user quyết" của spec 191 (đã gộp spec 190), kèm khuyến nghị.
+
+- `apps/app/web/CLAUDE.md`: bảng `shared/ui` nên ghi thêm TextControl (quy tắc `input.x`), Button `danger`, StatusBadge `accent`, PageLayout `width="form"`. Chưa sửa vì là file chỉ dẫn; khuyến nghị thêm.
 
 ## Cần user xác nhận cuối chiến dịch
