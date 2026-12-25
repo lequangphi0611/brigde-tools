@@ -4,6 +4,7 @@ import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import type { AiKeyView } from "../../ai-connection/ai-connection-types.ts";
+import { sharedScopeCliNote } from "./ai-provider-logic.ts";
 import { copy } from "./ai-settings-copy.ts";
 import { AiSettingsCallError, type AiProviderId, type SharedKeyScopeView } from "./api.ts";
 import { scopeBlockView, scopeDisplay, scopeErrorView, scopeNoAppKey, type ScopeErrorView } from "./shared-key-scope-logic.ts";
@@ -27,15 +28,14 @@ export function SharedScopeBlock({ appKey, provider }: SharedScopeBlockProps) {
   const display = scopeDisplay(query.data, query.isError);
   const headingId = useId();
   const c = copy.sharedScope;
+  const cliNote = sharedScopeCliNote(provider);
 
   return (
     <section className={blockStyles.block} aria-labelledby={headingId} data-testid="ai-shared-scope-block">
       <div className={blockStyles.head}>
         <h2 id={headingId} className={`${blockStyles.heading} t-title-section`}>{c.title}</h2>
       </div>
-      {provider === "claude-cli" ? (
-        <p className={`${styles.line} t-meta`} data-testid="ai-shared-scope-cli-note">{c.cliNote}</p>
-      ) : null}
+      {cliNote !== null ? <p className={`${styles.line} t-meta`} data-testid="ai-shared-scope-cli-note">{cliNote}</p> : null}
       {display.kind === "loading" ? (
         <p className={`${styles.line} t-meta`} role="status" aria-busy="true" data-testid="ai-shared-scope-loading">{c.loading}</p>
       ) : display.kind === "error" ? (
