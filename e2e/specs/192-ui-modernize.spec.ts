@@ -1160,3 +1160,70 @@ test("AC-14 \"Sửa dòng này\" focus ô Ticket khi Jira không thấy ticket",
   await expect(logDialog(page)).toHaveCount(0, T10);
   await expect(field(entries(page).first(), "ticket")).toBeFocused(T10);
 });
+
+// ---- Sau nghiệm thu: lý do của lần kiểm trên bảng nháp, "Sửa và log" ở màn hẹp, ticket cần xem lại cạnh nút Lưu ----
+
+const checkNote = (entry: Locator) => entry.getByTestId("worklog-board-entry-check");
+
+test("Lý do bị chặn của lần kiểm còn trên dòng nháp sau khi đóng hộp log, mất khi sửa dòng", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [
+    { logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" },
+    { logTicket: "SM-2", durationMinutes: 30, description: "朝会 sao-mai/web#2" },
+  ]);
+  await openChat(page);
+  const line = entries(page).first();
+  await expect(checkNote(line), "chưa kiểm thì chưa có gì").toHaveCount(0);
+  await page.getByTestId("worklog-board-log").click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+  await page.getByTestId("worklog-log-cancel").click();
+
+  await expect(checkNote(line)).toContainText("Lần kiểm vừa rồi bị chặn:");
+  await expect(checkNote(line)).toContainText("Thiếu tham chiếu đúng mẫu");
+  await expect(checkNote(line)).toContainText("Mẫu của dự án Sao Mai: sao-mai/{tên}#{số}");
+  await expect(checkNote(entries(page).nth(1))).toHaveCount(0);
+  const id = await checkNote(line).getAttribute("id");
+  await expect(field(line, "description")).toHaveAttribute("aria-describedby", new RegExp(id!));
+
+  await field(line, "description").fill("sao-mai/web#12 ログイン画面の修正");
+  await expect(checkNote(line)).toHaveCount(0);
+});
+
+test("Màn hẹp: \"Sửa và log\" tới thẳng khối Nháp, \"Soạn log\" vẫn vào chat; dòng nào cũng có nhãn", async ({ page, context, baseURL, harness }) => {
+  await page.setViewportSize(PHONE);
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [
+    { logTicket: "SM-1", durationMinutes: 60, description: "一" },
+    { logTicket: "SM-2", durationMinutes: 30, description: "二" },
+  ]);
+  await page.goto(`/worklog-assistant/day?date=${TODAY}`);
+  await page.getByTestId("worklog-day-drafts-link").click();
+  const heading = page.getByTestId("worklog-board-draft").getByRole("heading", { name: "Nháp" });
+  await expect(heading).toBeFocused(T10);
+  await expect(heading).toBeInViewport();
+  const second = entries(page).nth(1);
+  for (const [name, label] of [["ticket", "Ticket log"], ["ref", "Tham chiếu"], ["duration", "Giờ"]] as const) {
+    const shown = await field(second, name).evaluate((el) => getComputedStyle(el.parentElement!, "::before").content);
+    expect(shown).toContain(label);
+  }
+
+  await page.goto(`/worklog-assistant/day?date=${TODAY}`);
+  await page.getByTestId("worklog-day-chat-link").click();
+  await expect(page.getByTestId("worklog-board-draft")).toBeVisible(T10);
+  await page.waitForTimeout(500);
+  await expect(heading).not.toBeFocused();
+});
+
+test("Lưu bộ rule có ticket cần xem lại thì nói ngay cạnh nút Lưu", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await page.goto("/worklog-assistant/rules");
+  const project = page.getByTestId("worklog-rules-project").first();
+  await expect(project).toHaveValue("Sao Mai", T10);
+  // Ticket log mặc định không có trên Jira giả.
+  await page.getByRole("textbox", { name: "Ticket log mặc định" }).first().fill("SM-99");
+  await page.getByTestId("worklog-rules-save").click();
+  const warning = page.getByTestId("worklog-rules-saved-tickets");
+  await expect(warning).toHaveText("1 ticket cần xem lại.", T10);
+  await page.getByTestId("worklog-rules-saved-tickets-show").click();
+  await expect(page.getByRole("heading", { name: "Kiểm ticket trên Jira" })).toBeFocused();
+});
