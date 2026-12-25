@@ -222,6 +222,8 @@ test("AC-18 E2E: hai admin hạ nhau, admin bị hạ trước không hạ đư�
   await boss.page.goto("/admin/members");
   await expect(boss.page.getByTestId("admin-members-page")).toBeVisible(T10);
 
+  // Trang của fake-user phải còn cũ khi bấm: chặn kênh đẩy, nếu không tin "bị hạ quyền" có thể tới trước cú bấm và app tự rời trang.
+  await page.route("**/api/events*", (r) => r.abort());
   await page.goto("/admin/members");
   const b = row(page, B_NAME);
   await expect(b.getByTestId("member-role")).toContainText("Admin", T10);
