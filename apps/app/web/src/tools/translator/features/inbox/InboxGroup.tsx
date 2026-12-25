@@ -28,12 +28,12 @@ export function InboxGroup({ section, headingId, matched, children }: InboxGroup
       {...(section.kind === "day" ? { "data-day": section.dayKey } : {})}
     >
       {section.kind === "pinned" ? (
-        <h2 id={headingId} className={`${styles.label} ${styles.pinnedLabel} t-title-section`} data-testid="inbox-group-label">
-          <IconPin size={16} />
+        <h2 id={headingId} className={`${styles.label} ${styles.pinnedLabel} t-ui`} data-testid="inbox-group-label">
+          <IconPin size={14} />
           <span>{inboxSectionLabel(section)}</span>
         </h2>
       ) : (
-        <h2 id={headingId} className={`${styles.label} t-title-section`} data-testid="inbox-group-label">{inboxSectionLabel(section)}</h2>
+        <h2 id={headingId} className={`${styles.label} t-ui`} data-testid="inbox-group-label">{inboxSectionLabel(section)}</h2>
       )}
       {section.kind === "pinned" && matched ? (
         <p className={`${styles.note} t-meta`} data-testid="inbox-pinned-note">{PINNED_NOTE}</p>

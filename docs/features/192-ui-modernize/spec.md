@@ -227,3 +227,5 @@ Chữ "Chép vào Description" không gãy dòng.
 | Duyệt | 2026-12-25 | Orchestrator duyệt theo quyền uỷ toàn bộ: menu "Một cột"; "Thiết lập" mở sẵn; Todo từ bốn sticky giữ trần cũ; khung chàm ở theme tối hạ sáng |
 | E2e 112 AC-11 | 2026-12-25 | Đỏ 4/4 ở cây chính sau khi máy khởi động lại, đo ra test đặt `scrollY` về 0 khi cú lăn trước còn chạy; thêm bước chờ cuộn đứng yên, xanh 8/8, khoá lại. Không đổi điều kiểm tra |
 | Phần 0 (nền) | 2026-12-25 | Khung chàm, menu một cột, font, token, `More`, `leave-question`, `nav-from`. `router.test.ts` đổi một kỳ vọng (redirect tới `/worklog-assistant/day`) vì `landing` đổi theo N3. `008:351` là trang "Không tìm thấy issue", giữ "Về Inbox" |
+| E2e | 2026-12-25 | 37 file đổi theo bảng + `192-ui-modernize.spec.ts`, khoá lại. Bổ sung ngoài bảng: 062 AC-14, 095:541, 008 AC-31, 117 (câu gợi ý member), 145 nhãn "Todo" |
+| Phần A | 2026-12-25 | A1 đến A5 xong. Đo ở 1280: dòng đầu Inbox y=164, danh sách 432px, panel 776px, Backlog thấy 10 dòng. Nút ghim ẩn với issue ngoài project đang xem (không có API trạng thái ghim). E2e translator, todo, 192: 899 xanh, 9 đỏ đều của phần B |

@@ -3,7 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { issuePanelNav } from "../issue-reader/index.ts";
 import { postOpenByUrl, type OpenByUrlResult } from "./api.ts";
 
-/** Mở issue bằng URL (011). Thành công: làm mới danh sách `/` rồi mở issue dạng panel (027). */
+/** Mở issue bằng URL (011; 192: dán vào ô tìm). Thành công: làm mới danh sách `/` rồi mở issue dạng panel (027). */
 export function useOpenIssue() {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -17,5 +17,11 @@ export function useOpenIssue() {
     },
   });
   const failure = mutation.data?.kind === "failed" ? mutation.data : null;
-  return { open: (url: string) => mutation.mutate(url), reset: mutation.reset, pending: mutation.isPending, failure };
+  // Đang gửi thì bỏ qua (Enter ở ô tìm không bị nút `disabled` chặn).
+  const open = (url: string): void => {
+    if (!mutation.isPending) mutation.mutate(url);
+  };
+  return { open, reset: mutation.reset, pending: mutation.isPending, failure };
 }
+
+export type OpenIssue = ReturnType<typeof useOpenIssue>;

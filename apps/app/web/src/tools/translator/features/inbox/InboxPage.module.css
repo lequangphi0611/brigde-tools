@@ -1,8 +1,7 @@
 /* Container của thanh lọc và dòng: co lại khi panel issue nằm cạnh (112). */
-.list { position: relative; display: flex; flex-direction: column; gap: var(--space-3); border-top: 1px solid var(--border-subtle); padding-top: var(--space-6); container-type: inline-size; }
-.listFirst { border-top: 0; padding-top: 0; }
+.list { position: relative; display: flex; flex-direction: column; gap: var(--space-4); container-type: inline-size; }
 /* Nội dung danh sách dưới thanh tab (107): cùng nhịp với .list. */
-.tabpanel { display: flex; flex-direction: column; gap: var(--space-3); }
+.tabpanel { display: flex; flex-direction: column; gap: var(--space-2); }
 .sub { margin: 0; color: var(--ink-muted); }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); padding: 96px var(--space-4); }
 .empty svg { color: var(--ink-muted); margin-bottom: var(--space-2); }
@@ -15,6 +14,3 @@
 .muted { color: var(--ink-muted); }
 /* Dòng báo đã tự chuyển sang tab Tất cả sau khi tìm (107b). */
 .autoSwitched { margin: 0; color: var(--ink); }
-/* Panel issue nằm cạnh (191 A2): bớt khoảng trên. Câu mô tả giữ nguyên (112 AC-4 bấm vào nó). */
-:global(html[data-issue-panel="side"]) .list { padding-top: var(--space-3); }
-:global(html[data-issue-panel="side"]) .listFirst { padding-top: 0; }

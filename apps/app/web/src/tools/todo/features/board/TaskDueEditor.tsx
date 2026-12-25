@@ -4,7 +4,7 @@ import { saveDue } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
-import { checkDue, DUE_MAX, DUE_MIN, dueEcho } from "./signal-logic.ts";
+import { checkDue, DUE_MAX, DUE_MIN, dueEcho, quickDues } from "./signal-logic.ts";
 import styles from "./TaskDueEditor.module.css";
 
 interface TaskDueEditorProps {
@@ -104,6 +104,11 @@ export function TaskDueEditor({ taskId, title, due, day, onClose }: TaskDueEdito
             </Button>
           </span>
         )}
+        {quickDues(day, opened).map(({ when, due: quick }) => (
+          <Button key={when} data-testid={`todo-task-due-${when}`} disabled={sending} onClick={() => void send(quick)}>
+            {todoCopy.quickDue[when]}
+          </Button>
+        ))}
       </div>
       {error !== null ? (
         <p className={`${styles.error} t-meta`} role="alert" data-testid="todo-task-due-error">

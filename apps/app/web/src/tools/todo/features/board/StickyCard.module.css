@@ -8,6 +8,8 @@
 
 /* Phẳng, cao đúng nội dung; quá trần thì vùng việc cuộn bên trong. */
 .sticky { display: flex; flex-direction: column; min-width: 0; max-height: clamp(300px, calc((100vh - 120px) / 2), 480px); overflow: hidden; background: var(--sticky-bg); border: 1px solid var(--sticky-strong); border-radius: var(--radius-lg); color: var(--ink); }
+/* 192: bảng tối đa ba sticky thì mỗi sticky được cao tới gần hết màn; từ bốn giữ trần trên (145 AC-13). */
+[data-few] > .sticky { max-height: clamp(300px, calc(100vh - 320px), 720px); }
 .bar { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 42px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); background: var(--sticky-strong); color: var(--ink); }
 .head { flex: none; }
 /* Kéo sticky (159): nắm ở dải tên, từ 900px. `touch-action` chỉ ở dải để vuốt chỗ khác vẫn cuộn. */

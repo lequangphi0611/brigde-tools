@@ -1,15 +1,16 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
-import { IconExternal, IconX } from "../../../../shared/ui/Icons.tsx";
+import { IconChevronLeft, IconChevronRight, IconExternal, IconX } from "../../../../shared/ui/Icons.tsx";
 import { IconLink } from "../../../../shared/ui/IconLink.tsx";
 import { IssueReader } from "./IssueReader.tsx";
 import { panelIssueLink } from "./issue-links.tsx";
 import { issuePanelNav, type IssuePanelList } from "./issue-panel-nav.ts";
-import { nextIssueId } from "./issue-sequence.ts";
+import { nextIssueId, type SequenceDirection } from "./issue-sequence.ts";
 import { panelKeyAction } from "./panel-keys.ts";
+import { fullPageState } from "./reading-handoff.ts";
 import { useCloseIssuePanel, usePanelFocus } from "./use-issue-panel.ts";
 import { usePanelLayout } from "./use-panel-layout.ts";
 import styles from "./IssuePanel.module.css";
@@ -54,10 +55,16 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const openFullPage = (e: React.MouseEvent<HTMLAnchorElement>): void => {
+  const stepButton = (dir: SequenceDirection, label: string, testId: string, icon: ReactNode) => (
+    <IconButton label={label} data-testid={testId} disabled={nextIssueId(sequence, issueId, dir) === null} onClick={() => stepRef.current(dir)}>
+      {icon}
+    </IconButton>
+  );
+
+  const openFullPage = (e: React.MouseEvent<HTMLAnchorElement>, keptUnread: boolean): void => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    void navigate({ to: "/issues/$id", params: { id: issueId }, replace: true });
+    void navigate({ to: "/issues/$id", params: { id: issueId }, replace: true, state: fullPageState(list, keptUnread) as never });
   };
 
   return createPortal(
@@ -65,7 +72,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
       issueId={issueId}
       issueLink={panelIssueLink(list)}
       notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
-      frame={({ label, controls, mode, children }) => (
+      frame={({ label, controls, mode, keptUnread, children }) => (
         <div
           ref={panelRef}
           className={styles.panel}
@@ -80,13 +87,19 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
           <div className={styles.sheet}>
           <div className={styles.topbar}>
             <p className={`${styles.ref} t-ui`} data-testid="issue-panel-ref">{label}</p>
-            <p id="issue-panel-keys" className={`${styles.keys} t-meta`} data-testid="issue-panel-keys">
-              <kbd>j</kbd>/<kbd>k</kbd>: issue sau / trước · <kbd>Esc</kbd>: đóng
+            {sequence.length > 1 ? (
+              <span className={styles.steps}>
+                {stepButton("prev", "Issue trước (phím k)", "issue-panel-prev", <IconChevronLeft />)}
+                {stepButton("next", "Issue sau (phím j)", "issue-panel-next", <IconChevronRight />)}
+              </span>
+            ) : null}
+            <p id="issue-panel-keys" className="sr-only" data-testid="issue-panel-keys">
+              j/k: issue sau / trước · Esc: đóng
             </p>
             <div className={styles.actions}>
               {controls}
               {controls !== null ? <span className={styles.divider} aria-hidden="true" /> : null}
-              <IconLink label="Mở trang đầy đủ" href={`/issues/${encodeURIComponent(issueId)}`} data-testid="issue-panel-full-page" onClick={openFullPage}>
+              <IconLink label="Mở trang đầy đủ" href={`/issues/${encodeURIComponent(issueId)}`} data-testid="issue-panel-full-page" onClick={(e) => openFullPage(e, keptUnread)}>
                 <IconExternal size={16} />
               </IconLink>
               <IconButton label="Đóng" data-testid="issue-panel-close" onClick={close}>

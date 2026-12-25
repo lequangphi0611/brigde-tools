@@ -2,6 +2,7 @@ import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconList, IconPlus, IconSearch, IconSliders, IconX } from "../../../../shared/ui/Icons.tsx";
@@ -49,6 +50,8 @@ export function BacklogPage() {
   const isAdmin = useIsAdmin();
   const owners = useMemberOwners(!isAdmin);
   const canAdd = isAdmin || canMemberAddProject(owners.owners);
+  // 192: tên board, lần quét và thao tác của board đứng trên thanh tiêu đề trang (portal vào chỗ dưới đây).
+  const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
   const now = new Date();
 
   // Ô tìm dùng replace (không đầy lịch sử); đổi bộ lọc giữ từ khoá và các bộ lọc khác. Project không nằm trên URL (048).
@@ -59,7 +62,14 @@ export function BacklogPage() {
   };
 
   return (
-    <PageLayout topbar={<TopbarTitle>Backlog</TopbarTitle>}>
+    <PageLayout
+      topbar={
+        <>
+          <TopbarTitle>Backlog</TopbarTitle>
+          <div ref={setHeadSlot} className={styles.slot} />
+        </>
+      }
+    >
       <div data-testid="backlog-page" className={styles.page}>
         {value.state === "loading" ? (
           <p className={`${styles.muted} t-meta`} data-testid="backlog-loading" aria-busy="true">Đang tải backlog…</p>
@@ -76,6 +86,7 @@ export function BacklogPage() {
             ) : null}
             <Body
               data={value.data}
+              headSlot={headSlot}
               filter={filter}
               busy={stale}
               requestedSeq={search.project}
@@ -99,6 +110,8 @@ export function BacklogPage() {
 
 interface BodyProps {
   readonly data: BacklogDto;
+  /** Chỗ trên thanh tiêu đề cho tên board và thao tác (192); `null` ở lần vẽ đầu. */
+  readonly headSlot: HTMLElement | null;
   /** Bộ lọc trên URL (control); hiển thị theo `data.filter`/`data.state` (bộ lọc mà dữ liệu thực sự thuộc về). */
   readonly filter: BacklogFilter;
   /** Đang hiện dữ liệu của bộ lọc trước (keepPreviousData): giữ nguyên danh sách, chỉ đánh dấu `aria-busy`. */
@@ -116,7 +129,7 @@ interface BodyProps {
   readonly onQChange: (q: string) => void;
 }
 
-function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, now, pendingId, failureOf, onLoad, onFilterChange, onQChange }: BodyProps) {
+function Body({ data, headSlot, filter, busy, requestedSeq, canAdd, search, panelIssue, now, pendingId, failureOf, onLoad, onFilterChange, onQChange }: BodyProps) {
   const isAdmin = useIsAdmin();
   const [claimableOpen, setClaimableOpen] = useState(false);
   const { project } = data;
@@ -146,26 +159,29 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
   const shownFiltered = hasExtraFilter({ statuses: data.filter.statuses, labels: data.filter.labels, unassigned: data.filter.unassigned, claimable: shownClaimable });
   return (
     <div className={styles.body} aria-busy={busy ? "true" : undefined}>
-      <header className={styles.head}>
-        <div className={styles.headText}>
-          <h2 className="t-title-section" data-testid="backlog-project-title">{projectName(project)}</h2>
-          <p className={`${styles.muted} t-meta`}>
-            {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
-          </p>
-        </div>
-        {canAdd || canEditCloseRule || canRemove ? (
-          <div className={styles.headActions}>
-            {canAdd ? (
-              <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
-                <IconPlus />
-                Thêm project
-              </Link>
-            ) : null}
-            {canEditCloseRule ? <CloseRuleAction seq={project.seq} name={projectName(project)} /> : null}
-            {canRemove ? <RemoveBoardAction seq={project.seq} name={projectName(project)} /> : null}
+      {headSlot === null ? null : createPortal(
+        <header className={styles.head}>
+          <div className={styles.headText}>
+            <h2 className="t-meta" data-testid="backlog-project-title">{projectName(project)}</h2>
+            <p className={`${styles.muted} t-meta`}>
+              {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
+            </p>
           </div>
-        ) : null}
-      </header>
+          {canAdd || canEditCloseRule || canRemove ? (
+            <div className={styles.headActions}>
+              {canAdd ? (
+                <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
+                  <IconPlus />
+                  Thêm project
+                </Link>
+              ) : null}
+              {canEditCloseRule ? <CloseRuleAction seq={project.seq} name={projectName(project)} /> : null}
+              {canRemove ? <RemoveBoardAction seq={project.seq} name={projectName(project)} /> : null}
+            </div>
+          ) : null}
+        </header>,
+        headSlot,
+      )}
       {!scanned ? (
         <div className={styles.message} data-testid="backlog-not-scanned">
           <IconList size={28} strokeWidth={1.25} />
@@ -183,6 +199,7 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
             onChange={onFilterChange}
             onQChange={onQChange}
             onEditClaimable={() => setClaimableOpen(true)}
+            claimableReady={data.claimableStatuses.length > 0}
             saved={<SavedFilterBar seq={project.seq} filter={filter} saved={data.savedFilter} />}
           />
           {claimableOpen ? (
@@ -199,7 +216,6 @@ function Body({ data, filter, busy, requestedSeq, canAdd, search, panelIssue, no
             />
           ) : null}
           <div className={styles.listBlock}>
-            <p className={`${styles.muted} t-meta`}>Issue đang nằm trên board, mới cập nhật trước.</p>
             {shownClaimable && !claimableUnset ? (
               <p className={`${styles.muted} t-meta`} data-testid="backlog-claimable-note">{claimableNote(data.claimableStatuses)}</p>
             ) : null}

@@ -1,4 +1,4 @@
-.bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
 .group { display: flex; flex-direction: column; gap: var(--space-1); }
 .group > .t-label, .group > span, .group > label { color: var(--ink-muted); }
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--radius-md); background: var(--surface-2); }

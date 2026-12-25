@@ -47,6 +47,7 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
 
   return (
     <li className={styles.row} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} data-assigned={assignedAttr(row.assignees)} {...(row.status !== null ? { "data-status": row.status } : {})} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
+      <span className={`${styles.status} t-label`}>{row.status !== null ? <span data-testid="backlog-row-status">{row.status}</span> : null}</span>
       <div className={styles.title} id={titleId}>
         {title.kind === "no-card" ? (
           <span className={`${styles.muted} t-body`} data-testid="backlog-row-no-card">
@@ -87,12 +88,6 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
             {t.label}
           </StatusBadge>
         ))}
-        {row.status !== null ? (
-          <StatusBadge tone="neutral" data-testid="backlog-row-status">
-            {row.status}
-          </StatusBadge>
-        ) : null}
-        {assignees !== null ? <span data-testid="backlog-row-assignees">{assignees}</span> : null}
         {row.labels !== null && row.labels.length > 0 ? (
           <span className={styles.labels} data-testid="backlog-row-labels">
             {row.labels.map((name) => (
@@ -108,10 +103,10 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
           </Button>
         ) : null}
       </div>
-      {/* 190 A6: mã, "·" và giờ đi cùng nhau; 191 A4: cột riêng ở mép phải, luôn ở hàng đầu. */}
+      <span className={`${styles.assignees} t-meta`}>{assignees !== null ? <span data-testid="backlog-row-assignees">{assignees}</span> : null}</span>
+      {/* 190 A6: mã và giờ đi cùng nhau; 191 A4: cột riêng ở mép phải, luôn ở hàng đầu. */}
       <span className={`${styles.tail} t-meta`}>
         {ref !== null ? <span data-testid="backlog-row-ref">{ref}</span> : null}
-        {ref !== null ? <span aria-hidden="true">·</span> : null}
         <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
       </span>
       {failure && copy ? (

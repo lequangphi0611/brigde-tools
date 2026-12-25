@@ -4,10 +4,9 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
 import type { IssueRowDto } from "./api.ts";
 import { useMarkIssueRead } from "../unread/index.ts";
-import { pinErrorText } from "./inbox-pin.ts";
 import { RowMarkReadButton } from "./RowMarkReadButton.tsx";
 import { RowPinButton } from "./RowPinButton.tsx";
-import { useInboxPin, type InboxPinEvents } from "./use-inbox-pin.ts";
+import { pinErrorText, useInboxPin, type InboxPinEvents } from "../inbox-pin/index.ts";
 import styles from "./IssueRow.module.css";
 
 interface IssueRowProps {

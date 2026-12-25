@@ -324,6 +324,7 @@ export function TodoBoardPage() {
               className={free ? styles.free : styles.grid}
               data-testid="todo-board"
               data-layout={free ? "free" : "grid"}
+              data-few={visible.length <= 3 || undefined}
               style={drag === null ? undefined : { minWidth: `max(100%, ${drag.keep.width}px)`, minHeight: drag.keep.height }}
               {...handlers}
               onPointerDownCapture={(event) => setTouched(stickyIdOf(event))}

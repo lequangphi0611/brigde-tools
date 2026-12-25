@@ -83,7 +83,7 @@ export function emptyCopy(state: BacklogState): string {
   return state === "open" ? "Không có issue đang mở trên board." : state === "closed" ? "Không có issue đã đóng trên board." : "Board chưa có issue nào.";
 }
 
-/** 134: danh sách rỗng khi có bộ lọc Status / Chưa assign ai / Việc có thể nhận (không tìm chữ). */
+/** 134: danh sách rỗng khi có bộ lọc Status / Chưa ai nhận / Việc có thể nhận (không tìm chữ). */
 export const FILTERED_EMPTY = { title: "Không có issue khớp bộ lọc.", detail: "Bỏ bớt bộ lọc để xem thêm." } as const;
 
 export const projectRefLabel = (p: { readonly owner: string; readonly number: number }): string => `${p.owner}/${p.number}`;
