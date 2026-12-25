@@ -1,4 +1,4 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -10,7 +10,7 @@ import { panelIssueLink } from "./issue-links.tsx";
 import { issuePanelNav, type IssuePanelList } from "./issue-panel-nav.ts";
 import { nextIssueId, type SequenceDirection } from "./issue-sequence.ts";
 import { panelKeyAction } from "./panel-keys.ts";
-import { fullPageState } from "./reading-handoff.ts";
+import { fullPageState, readKeptUnread } from "./reading-handoff.ts";
 import { useCloseIssuePanel, usePanelFocus } from "./use-issue-panel.ts";
 import { usePanelLayout } from "./use-panel-layout.ts";
 import styles from "./IssuePanel.module.css";
@@ -34,6 +34,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   const navigate = useNavigate();
   usePanelFocus(panelRef, issueId, close);
   const { mode: layout, coverTop } = usePanelLayout(issueId);
+  const keptUnread = useRouterState({ select: (s) => readKeptUnread(s.location.state) });
 
   // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` và search lúc mở để đóng panel vẫn lùi đúng.
   const router = useRouter();
@@ -71,6 +72,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
     <IssueReader
       issueId={issueId}
       issueLink={panelIssueLink(list)}
+      initialKeptUnread={keptUnread}
       notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
       frame={({ label, controls, mode, keptUnread, children }) => (
         <div

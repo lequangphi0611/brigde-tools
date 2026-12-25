@@ -8,8 +8,11 @@ const KEPT_UNREAD = "keptUnread";
  * và menu sáng đúng mục.
  */
 export function fullPageState(list: IssuePanelList, keptUnread: boolean): object {
-  return { ...(list === "/backlog" ? navFromState(list) : {}), ...(keptUnread ? { [KEPT_UNREAD]: true } : {}) };
+  return { ...(list === "/backlog" ? navFromState(list) : {}), ...(keptUnread ? keptUnreadState(true) : {}) };
 }
 
-/** Trang đầy đủ được mở khi issue đang được giữ là chưa đọc. */
+/** Phần state "đang giữ chưa đọc"; `false` phải đè được cờ cũ còn trên mục lịch sử. */
+export const keptUnreadState = (kept: boolean): object => ({ [KEPT_UNREAD]: kept });
+
+/** Trang đầy đủ hay panel được mở khi issue đang được giữ là chưa đọc. */
 export const readKeptUnread = (state: unknown): boolean => (state as { readonly [KEPT_UNREAD]?: unknown } | null | undefined)?.[KEPT_UNREAD] === true;

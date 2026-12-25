@@ -26,6 +26,8 @@ interface ChatPanelProps {
   readonly sendEnabled: boolean;
   readonly pending: boolean;
   readonly boardDirty: boolean;
+  /** AI vừa bảo log nhưng bảng còn thay đổi chưa lưu (192). */
+  readonly logBlocked: boolean;
   readonly newDialogOpen: boolean;
   readonly startingNew: boolean;
   readonly onTextChange: (text: string) => void;
@@ -211,6 +213,11 @@ export function ChatPanel(p: ChatPanelProps) {
             </p>
           ) : null}
         </div>
+        {p.logBlocked ? (
+          <p className={`${styles.blocked} t-meta`} role="status" data-testid="worklog-chat-log-blocked">
+            {copy.composer.logBlockedDirty}
+          </p>
+        ) : null}
         {p.boardDirty ? (
           <p id={blockedId} className={`${styles.blocked} t-meta`} data-testid="worklog-chat-blocked" data-reason="draft_dirty">
             {copy.composer.blockedDirty}

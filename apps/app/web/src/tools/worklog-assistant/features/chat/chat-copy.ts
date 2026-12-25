@@ -75,6 +75,7 @@ export const copy = {
     send: "Gửi",
     sending: "Đang gửi…",
     blockedDirty: "Lưu hoặc huỷ thay đổi nháp trước khi chat.",
+    logBlockedDirty: "Lưu hoặc huỷ thay đổi nháp trước khi log.",
   },
   newDialog: {
     title: "Bắt đầu chat mới?",

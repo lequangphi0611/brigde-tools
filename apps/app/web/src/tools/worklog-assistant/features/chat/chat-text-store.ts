@@ -22,6 +22,7 @@ export function createChatTextStore(storageOf: () => TextStorage) {
       return typeof value?.user === "string" && typeof value.text === "string" ? { user: value.user, text: value.text } : null;
     }, null);
   const clear = (): void => attempt((storage) => storage.removeItem(KEY), undefined);
+  const sentListeners = new Set<(text: string) => void>();
 
   return {
     read(user: string | null): string {
@@ -35,6 +36,12 @@ export function createChatTextStore(storageOf: () => TextStorage) {
     /** Lượt gửi `text` đã xong, kể cả khi trang không còn mở: bỏ chữ đã lưu nếu vẫn là câu đó. */
     sent(text: string): void {
       if (saved()?.text === text) clear();
+      sentListeners.forEach((listener) => listener(text));
+    },
+    /** Trang đang mở (kể cả trang mở lại giữa lượt) nghe để xoá chữ trong ô. Trả hàm gỡ. */
+    onSent(listener: (text: string) => void): () => void {
+      sentListeners.add(listener);
+      return () => void sentListeners.delete(listener);
     },
     clear,
   };

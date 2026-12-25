@@ -959,3 +959,204 @@ test("AC-16 Chọn đủ ba việc không làm bảng nhảy", async ({ page, ha
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(area).toBeHidden();
 });
+
+// ---- Sau review: quay lại mục cũ, chat đang chạy, "log đi" khi bảng bẩn, phím k ----
+
+test("AC-6 Trang đầy đủ mở từ Backlog: quay lại vẫn ghi Backlog, bấm lần nữa về danh sách", async ({ page, harness }) => {
+  await seedTranslated(harness, [issue("I_A", 12, "ログイン画面が崩れる", { status: "Todo" })]);
+  await page.goto("/backlog");
+  await backlogRow(page, "I_A").getByTestId("backlog-row-title").click();
+  await page.getByTestId("issue-panel-full-page").click();
+  await expect(panel(page)).toHaveCount(0, T10);
+  await expect(page.getByTestId("issue-page")).toBeVisible(T10);
+  await page.getByTestId("nav-todo-board").click();
+  await expect(page.getByTestId("todo-page")).toBeVisible(T10);
+
+  await page.getByTestId("nav-backlog").click();
+  await expect(page).toHaveURL(/\/issues\/I_A/);
+  await expect(page.getByTestId("nav-backlog")).toHaveAttribute("aria-current", "page", T10);
+  await expect(page.getByTestId("nav-inbox")).not.toHaveAttribute("aria-current", "page");
+  await page.getByTestId("nav-backlog").click();
+  await expect(page).toHaveURL(/\/backlog$/);
+});
+
+for (const where of ["panel", "trang đầy đủ"] as const) {
+  test(`AC-9 "Đánh dấu chưa đọc" ở ${where} còn nguyên khi sang mục khác rồi quay lại`, async ({ page, harness }) => {
+    await seedTranslated(harness, [issue("I_A", 12, "ログイン画面が崩れる")]);
+    await page.goto("/");
+    await inboxRow(page, "I_A").locator("a").first().click();
+    await expect(panel(page)).toBeVisible(T10);
+    // Đợi app tự đánh dấu đã đọc xong rồi mới bấm "chưa đọc".
+    await expect(inboxRow(page, "I_A").getByTestId("issue-row-unread")).toHaveCount(0, T10);
+    if (where === "trang đầy đủ") {
+      await page.getByTestId("issue-panel-full-page").click();
+      await expect(panel(page)).toHaveCount(0, T10);
+    }
+    const reader = where === "panel" ? panel(page) : page.getByTestId("issue-page");
+    const markRead = reader.getByRole("button", { name: "Đánh dấu đã đọc" });
+    await reader.getByRole("button", { name: "Đánh dấu chưa đọc" }).click();
+    await expect(markRead).toBeVisible(T10);
+    await page.getByTestId("nav-todo-board").click();
+    await expect(page.getByTestId("todo-page")).toBeVisible(T10);
+
+    await page.getByTestId("nav-inbox").click();
+    await expect(page).toHaveURL(/issues\/I_A|issue=I_A/);
+    await expect(markRead).toBeVisible(T10);
+    // Việc tự đánh dấu đã đọc (nếu có) xảy ra ngay khi dữ liệu trang về: chờ một nhịp rồi nhìn lại.
+    await page.waitForTimeout(1500);
+    await expect(markRead).toBeVisible();
+    if (where === "trang đầy đủ") await page.getByTestId("nav-inbox").click();
+    await expect(inboxRow(page, "I_A").getByTestId("issue-row-unread")).toBeVisible(T10);
+  });
+}
+
+test("AC-6 Bấm mục cũ rồi \"Ở lại\": lần chuyển trang sau không bị cuộn theo chỗ cũ", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await page.setViewportSize({ width: 1280, height: 240 });
+  await page.goto("/worklog-assistant/calendar");
+  await expect(page.getByTestId("nav-worklog-calendar")).toHaveAttribute("aria-current", "page", T10);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), T10).toBeGreaterThan(300);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(200);
+
+  await page.getByTestId("nav-worklog-rules").click();
+  const project = page.getByTestId("worklog-rules-project").first();
+  await expect(project).toHaveValue("Sao Mai", T10);
+  await project.fill("Sao Hôm");
+  await page.getByTestId("nav-worklog-calendar").click();
+  await leaveDialog(page).getByRole("button", { name: "Ở lại" }).click();
+  await page.getByTestId("worklog-rules-save").click();
+  await expect(page.getByTestId("worklog-rules-saved")).toBeVisible(T10);
+
+  await page.getByTestId("nav-worklog-day").click();
+  await expect(page.getByTestId("nav-worklog-day")).toHaveAttribute("aria-current", "page", T10);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), T10).toBeGreaterThan(40);
+  // Việc trả chỗ cuộn (nếu còn treo) chờ nội dung đủ cao tối đa 2 giây rồi mới cuộn.
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(0);
+});
+
+/** Giữ câu trả lời của lượt chat ở trình duyệt tới khi gọi hàm trả về. */
+async function holdTurn(page: Page, status?: number) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**${API}/chat/messages`, async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill(status === undefined ? { response } : { status, json: { error: "app_error" } });
+  });
+  return () => release();
+}
+
+for (const fails of [false, true]) {
+  test(`AC-12 Quay lại khi lượt gửi còn chạy thì ô khoá; gửi ${fails ? "lỗi thì chữ còn" : "xong thì hết chữ"}`, async ({ page, context, baseURL, harness }) => {
+    await asMai(harness, page, context, baseURL!);
+    await openChat(page);
+    await harness.setWorklogAi([{ output: { kind: "off_topic", message: "Mình chỉ giúp soạn log work.", operations: [] } }]);
+    const release = await holdTurn(page, fails ? 500 : undefined);
+    await chatInput(page).fill(CHAT_TEXT);
+    await page.getByTestId("worklog-chat-send").click();
+    await page.getByTestId("nav-worklog-rules").click();
+    await expect(page.getByTestId("worklog-rules")).toBeVisible(T10);
+    // Mục "Log work ngày" nhớ trang soạn vừa rời.
+    await page.getByTestId("nav-worklog-day").click();
+
+    await expect(chatInput(page)).toHaveValue(CHAT_TEXT, T10);
+    await expect(chatInput(page)).toBeDisabled();
+    await expect(page.getByTestId("worklog-chat-send")).toBeDisabled();
+    release();
+    await expect(chatInput(page)).toBeEnabled(T10);
+    await expect(chatInput(page)).toHaveValue(fails ? CHAT_TEXT : "");
+  });
+}
+
+test("AC-14 \"log đi\" lúc bảng nháp chưa lưu thì không mở hộp log", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" }]);
+  await openChat(page);
+  await harness.setWorklogAi([{ output: { kind: "log_request", message: "Mình mở hộp xác nhận.", operations: [] } }]);
+  const release = await holdTurn(page);
+  await chatInput(page).fill("log đi");
+  await page.getByTestId("worklog-chat-send").click();
+  await field(entries(page).first(), "description").fill("ログイン画面の修正 (追記)");
+  release();
+
+  await expect(page.getByText("Lưu hoặc huỷ thay đổi nháp trước khi log.")).toBeVisible(T10);
+  await expect(logDialog(page)).toHaveCount(0);
+  await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正 (追記)");
+});
+
+for (const list of [
+  { name: "Inbox", url: "/", rows: "issue-row", row: inboxRow, link: (row: Locator) => row.locator("a").first() },
+  { name: "Backlog", url: "/backlog", rows: "backlog-row", row: backlogRow, link: (row: Locator) => row.getByTestId("backlog-row-title") },
+] as const) {
+  test(`AC-7 Phím k ở ${list.name}: dòng đang mở không bị nhãn dính hay khung che`, async ({ page, harness }) => {
+    await seedTranslated(harness, manyIssues(40));
+    await page.goto(list.url);
+    await expect(page.getByTestId(list.rows)).toHaveCount(40, T10);
+    await list.link(list.row(page, "I_20")).click();
+    await expect(panel(page)).toBeVisible(T10);
+    await expectRail(page);
+    // Đưa dòng đang mở lên sát đỉnh khung, rồi đi lên một dòng.
+    await list.row(page, "I_20").evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 40));
+    await settle(page);
+    await page.keyboard.press("k");
+    await expect(page).toHaveURL(/\/issues\/I_19/);
+    await settle(page);
+    // Phần trên của dòng phải nằm dưới mép khung và dưới nhãn ngày dính đỉnh (chỉ Inbox có nhãn).
+    const hiddenPx = () =>
+      list.row(page, "I_19").evaluate((row) => {
+        const frame = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--frame-gap"));
+        const label = row.closest("section")?.querySelector("h2, h3")?.getBoundingClientRect();
+        const limit = label && label.top <= frame + 1 ? label.bottom : frame;
+        return Math.max(0, Math.round(limit - row.getBoundingClientRect().top));
+      });
+    await expect.poll(hiddenPx, T10).toBeLessThanOrEqual(1);
+  });
+}
+
+test("AC-11 Đăng xuất khi chưa lưu, chọn rời trang: đăng xuất xong, không hỏi lần hai", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await openChat(page);
+  await addLine(page, "ログイン画面の修正");
+  const sent = logoutRequests(page);
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await leaveDialog(page).getByRole("button", { name: "Ở lại" }).click();
+  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeFocused();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await leaveDialog(page).getByRole("button", { name: "Rời trang, bỏ thay đổi" }).click();
+  await expect(page.getByTestId("login-page")).toBeVisible(T10);
+  await expect(leaveDialog(page)).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+});
+
+test("AC-5 Tab không thoát khỏi ngăn kéo, đóng thì focus về \"Mở menu\"", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/todo");
+  const open = page.getByRole("button", { name: "Mở menu" });
+  await open.click();
+  const drawer = page.getByTestId("nav-drawer");
+  await expect(drawer).toBeVisible(T10);
+  const count = await drawer.locator("a, button").count();
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let i = 0; i < count + 2; i++) {
+      await page.keyboard.press(key);
+      // `dialog` modal: focus ở trong ngăn, hoặc ra ngoài tài liệu (thanh của trình duyệt), không bao giờ vào trang phía sau.
+      expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement?.closest('[data-testid="nav-drawer"]') != null)).toBe(true);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
+test("AC-14 \"Sửa dòng này\" focus ô Ticket khi Jira không thấy ticket", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-404", durationMinutes: 30, description: "朝会" }]);
+  await openChat(page);
+  await page.getByTestId("worklog-board-log").click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+  await logDialog(page).getByRole("button", { name: "Sửa dòng này" }).click();
+  await expect(logDialog(page)).toHaveCount(0, T10);
+  await expect(field(entries(page).first(), "ticket")).toBeFocused(T10);
+});
