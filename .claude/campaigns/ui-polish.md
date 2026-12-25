@@ -1,6 +1,7 @@
 # Campaign ui-polish
 - Mục tiêu: rà soát và cải thiện UI của mọi tool qua nhiều vòng: tester dùng thử → designer tổng hợp, quyết sửa gì → implementer sửa → tester thử lại.
 - Mục tiêu bổ sung (user 2026-12-25): "Tôi muốn ui tối ưu và hiện đại hơn nên hãy rà lại. Thời gian k phải vấn đề". Đồng ý kế hoạch vòng 3 có designer dùng `frontend-design`. Hướng hình ảnh mới (màu, font, khung): dựng mẫu trên màn thật, user chọn rồi mới áp.
+- **Yêu cầu của user cho vòng 3** (2026-12-25, sau khi xem mẫu A/B): "Đồng ý nhưng đó đổi ít. Trong detail thì sao. Ngoài màu ra còn cách bố trí, độ tiện dụng, ví dụ menu nên có collapse hoặc cách tổ chức menu hiện đại hơn, khi mở pannel thì issue bị scroll lên đầu gây khó". Orchestrator hiểu: áp hướng A (khuyến nghị) và font Be Vietnam Pro đóng gói trong app; mẫu CSS ở `.claude/campaigns/ui-polish-mau/`. Trọng tâm là bố cục từng màn, menu thu gọn/tổ chức lại, sửa cuộn khi mở panel.
 - Quyền uỷ (user 2026-12-25: "Team bao nhiêu người bao nhiêu vị trí tuỳ bạn quyết", "mục đích cuối là cải thiện ui"): orchestrator tự chọn đội, tự duyệt thay đổi giao diện. **Không** gồm sửa `e2e/specs/**` hay chạy `pnpm e2e:lock`: thay đổi nào phá e2e đã khoá thì không làm, ghi vào "Chờ user quyết".
 - Phạm vi: chỉ giao diện (bố cục, câu chữ, trạng thái, a11y, theme tối, màn hẹp). Không tính năng mới, API, migration, dependency.
 - Đội: `designer` trưởng (1, giữ xuyên các vòng) · `user-tester` (4, mỗi người một vai) · `implementer` (tối đa 2, vùng file tách nhau) · `reviewer` (1, cuối vòng) · orchestrator tổng hợp, tái hiện lỗi, verify.
@@ -21,7 +22,7 @@
 2026-12-25 15:24 UTC (22:24 giờ VN), sau khi cửa sổ 5 giờ hồi lúc 15:20 UTC · `/campaign resume ui-polish`
 
 ## Chờ user quyết
-- **Hướng hình ảnh** (đã gửi ảnh 2026-12-25, chờ chọn): A "Khung chàm" (khuyến nghị), B "Khung sáng", hoặc giữ như cũ. Mẫu CSS: `.claude/campaigns/ui-polish-mau/` (`chung.css` + `cham.css` hoặc `sang.css`; xoá cùng file này khi xong). Font mẫu Be Vietnam Pro (OFL, gói file font vào app, không gọi mạng) là dependency mới, trái quy ước "font hệ thống" ở design-tokens.md: chỉ thêm khi user đồng ý. Trong lúc chờ: vẫn làm tester thử lại vòng 2, designer rà bố cục không phụ thuộc hướng.
+- Hướng hình ảnh: ĐÃ CHỌN, xem "Yêu cầu của user cho vòng 3".
 - 15 mục ở "Chờ user quyết" của spec 191 (đã gộp spec 190), kèm khuyến nghị.
 
 - `apps/app/web/CLAUDE.md`: bảng `shared/ui` nên ghi thêm TextControl (quy tắc `input.x`), Button `danger`, StatusBadge `accent`, PageLayout `width="form"`. Chưa sửa vì là file chỉ dẫn; khuyến nghị thêm.
