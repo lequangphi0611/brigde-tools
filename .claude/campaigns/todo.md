@@ -47,9 +47,8 @@
 K1 xong sớm thì chèn mục 4, 5 ngay sau 3d (replan 2026-12-23). Số dành cho Todo: story 157–169, ADR 0063–0069; PR #47 giữ 170–178 và 0070–0072.
 
 ## Hẹn kế
-Hẹn lặp **mỗi giờ** (phút 17, UTC) · `trig_01JiFt99zEe2fTKWH2ritg1b` · `/campaign resume todo`. User 2026-12-25: hẹn liên tục cho tới khi xong chiến dịch. Chỉ xoá khi xong, hoặc khi mọi mục còn lại đều chờ user.
-Tới hẹn: mục đang chạy (agent còn sống) thì để yên; agent đã chết vì hết usage thì xem `git status` và Workflow log rồi làm tiếp từ phần đã có, không làm lại từ đầu. Mỗi bước xong thì commit và push ngay.
-Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không chờ gì.
+**Đang chờ user** (2026-12-25): mục 4 trở đi chờ K1, mục 9 và 10 chờ K2. Hẹn lặp mỗi giờ `trig_01JiFt99zEe2fTKWH2ritg1b` cần xoá nhưng hệ thống chặn, chờ user cho phép. Hẹn còn chạy mà K1 chưa có kết quả: không làm gì thêm, báo một câu rồi dừng.
+Có kết quả K1: viết ADR-0061 rồi làm 148; đọc "Để lại cho story sau" ở spec 147, 150a, 151a.
 
 ## Cần user xác nhận cuối chiến dịch
 - **159, CI của `main` đỏ ổn định** (từ PR #49): e2e AC-7 "Mép trên lệch…" ghi cứng 48px, font của CI (tái hiện được bằng DejaVu Sans) làm dải tên cao hơn. App đúng, test sai. Đã có bản vá (đo dải tên thật bằng `clearance`), user duyệt, đã sửa và khoá lại 2026-12-24 (53/53 xanh với Inter và DejaVu Sans); CI của `main` chỉ xanh khi nhánh này được merge. Chi tiết: Workflow log 159.
@@ -59,6 +58,8 @@ Sau 161: 148 chờ K1, kéo theo 149–152. Mục kế là 150a (3e-2), không c
 - 162: "Lên đầu" cho việc từng bị bỏ ở GATE design 147, nay user yêu cầu lại; có ở cả việc, sticky và dải Hôm nay (orchestrator chọn). Bấm ra ngoài nay đóng menu. Khoá lại 2 chỗ ở e2e 157 theo quyền uỷ. Bỏ "chừa 18px khi mở ⋯" đã duyệt ở 150a, vì menu nổi không cần nữa.
 - E2e ngoài Todo đỏ một lần khi máy bận, chạy lại xanh, chưa sửa: 030 AC-20, 006b AC-A2 (Issue Translator), 092 AC-5 (Worklog, khác lỗi đã sửa ở 161). Đề xuất một `/bugfix`.
 - 159: khoá lại 7 chỗ của e2e 159 (chờ danh sách request bằng `expect.poll`, không đổi điều kiện kiểm); lỗi kỹ thuật của test, app đúng.
+- Có gì mới: đợt `2026-12-25-todo-priority` (150a, 151a, 162), orchestrator chọn phát hành.
+- PR cho 150a, 151a, 162: chưa tạo, hỏi user.
 - 151a: từ dùng thử, chờ user chọn: đặt hạn "hôm nay" bằng một lần bấm; câu trống của dải nhắc nút "Chọn" (đổi e2e 147). Canvas https://claude.ai/artifact/PhEmvd3Ao9Hah8o9U5LTbB, user chưa xem.
 - 151a: "sắp tới" là hôm nay cộng 3 ngày; mỗi nhóm hiện 3 việc kèm "Xem cả n"; việc gốc nhường việc con; tự gập khi dải đủ 3 mục, dưới 900px mặc định gập; việc thôi đủ điều kiện để lại dòng xám tới lần sắp lại.
 - 150a: từ dùng thử, chờ user chọn: thêm "Bỏ hạn" thẳng vào menu; câu giải thích ở menu của việc đã xong; ô hạn khuất nút Lưu ở màn thấp.
