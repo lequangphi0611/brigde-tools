@@ -12,8 +12,8 @@ import styles from "./LeaveGuard.module.css";
 export function LeaveGuard({ dirty }: { readonly dirty: boolean }) {
   const opener = useRef<Element | null>(null);
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => {
-      const block = shouldBlockLeave({ dirty, from: current.pathname, to: next.pathname });
+    shouldBlockFn: ({ current, next, action }) => {
+      const block = shouldBlockLeave({ dirty, action, from: current, to: next });
       if (block) opener.current = document.activeElement;
       return block;
     },
