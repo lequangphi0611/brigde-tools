@@ -37,5 +37,5 @@
 - Trạng thái dở 25/12 17:50 UTC: nền và e2e đã ở nhánh chính; phần A sửa ở cây chính, phần B ở worktree nhánh tạm `wip-ui-b3`. Container mất thì làm lại A, B theo spec 192.
 - Khoá lại 068 (câu lỗi model "Chọn hoặc gõ tên model (1–200 ký tự).") và 062 AC-18 (chặn kênh đẩy ở trang của admin bị hạ để tình huống "trang còn cũ" không phụ thuộc tốc độ máy; điều kiểm tra giữ nguyên).
 - E2e đầy đủ sau khi gộp vòng 3 (538430a): 1597 xanh, 10 đỏ = 9 cổng cứng (chạy riêng 27/27 xanh) + 062 AC-18 (đua, đã sửa). Unit 9283 xanh.
-- Sửa theo reviewer đang ở nhánh tạm `wip-ui-b3`; gộp xong thì chạy lại toàn bộ, chụp r4, designer nghiệm thu, tester thử lại.
+- Sửa theo reviewer đã gộp, 192 thêm ca và khoá lại; còn: chạy lại toàn bộ, chụp r4, designer nghiệm thu, tester thử lại.
 - Đề nghị cập nhật `apps/app/web/CLAUDE.md`: bỏ mô tả ô "Mở issue bằng URL" đã xoá, thêm `section`, `nav-memory`, `leave-question`, `More`, `--frame-gap`/`--bar-h`. Chưa sửa, chờ user.

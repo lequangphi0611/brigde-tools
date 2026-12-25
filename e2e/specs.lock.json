@@ -99,6 +99,6 @@
   "e2e/specs/176-slack-create-memo.spec.ts": "35dae1726f8256f0e845816002c7f8f655290871d41fcb9c6eb124c68ecfcb0b",
   "e2e/specs/177-slack-read-memo.spec.ts": "ab909114760d1e9f313433d4869ab4a999f56a9e59332ecb2714a67d1dd6a91b",
   "e2e/specs/178-slack-remove-workspace.spec.ts": "8322b2b252a942739f11279f4d888d9ca4b5164736a8e4a6ef24c7c5ed0dcfdd",
-  "e2e/specs/192-ui-modernize.spec.ts": "eb3e1affaea9fcd5ad9f9d94dd825d9b1f605750a63573d7e038d5a77203a151",
+  "e2e/specs/192-ui-modernize.spec.ts": "b41c21abf46b42084902d0f7946263cb90dd17a7999d184e451f204bb94ee306",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
