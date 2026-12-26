@@ -623,8 +623,8 @@ interface Line {
   durationMinutes: number | null;
   description: string;
 }
-const seedDraft = (api: APIRequestContext, date: string, lines: Line[]) =>
-  ok(api, "PUT", `${API}/drafts/${date}`, { baseVersion: 0, entries: lines.map((l) => ({ id: null, workRef: null, ...l })) });
+const seedDraft = (api: APIRequestContext, date: string, lines: Line[], baseVersion = 0) =>
+  ok(api, "PUT", `${API}/drafts/${date}`, { baseVersion, entries: lines.map((l) => ({ id: null, workRef: null, ...l })) });
 
 const chatInput = (page: Page) => page.getByTestId("worklog-chat-input");
 const board = (page: Page) => page.getByTestId("worklog-board");
@@ -777,6 +777,66 @@ test("AC-29 Description không có tham chiếu vẫn log được", async ({ pa
   await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
   await expect(logLines(page).first()).toHaveAttribute("data-blocked", "false");
   await expect(logDialog(page).getByTestId("worklog-log-confirm")).toBeEnabled();
+});
+
+// ---- AC-30, AC-31, AC-32: giờ bắt đầu, mọi lý do một lần, nháp nhiều ngày ----
+
+test("AC-30 Giờ bắt đầu né worklog đã có, thấy trước khi log và ghi đúng giờ đó", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", durationMinutes: 90, description: "一" }]);
+  await openChat(page);
+  const logOnce = async (start: string) => {
+    await page.getByTestId("worklog-board-log").click();
+    await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+    await expect(logDialog(page).getByTestId("worklog-log-start")).toHaveText([start]);
+    await page.getByTestId("worklog-log-confirm").click();
+    await expect(logDialog(page)).toHaveAttribute("data-state", "done", T10);
+    await page.getByTestId("worklog-log-close").click();
+  };
+  await logOnce("từ 09:00");
+  // Lô thứ hai trong ngày: trước đây lại bắt đầu 09:00 và chồng lên lô đầu.
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-2", durationMinutes: 30, description: "二" }], 2);
+  await page.reload();
+  await expect(entries(page)).toHaveCount(1, T10);
+  await logOnce("từ 10:30");
+  expect((await harness.jiraWrites()).map((w) => (w.body as { started: string }).started)).toEqual(["2026-12-11T09:00:00.000+0700", "2026-12-11T10:30:00.000+0700"]);
+});
+
+test("AC-31 Dòng thiếu giờ mà ticket cũng sai thì báo cả hai lý do một lần", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-404", durationMinutes: null, description: "一" }]);
+  await openChat(page);
+  await page.getByTestId("worklog-board-log").click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+  await expect(logDialog(page).getByTestId("worklog-log-block")).toHaveText(["Thiếu giờ", "Jira không thấy ticket"]);
+});
+
+test("AC-32 Còn nháp ở nhiều ngày thì cả trang ngày và trang soạn đều báo, log một lần được mọi ngày", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "一" }]);
+  const bar = page.getByTestId("worklog-pending-drafts");
+  await page.goto(dayUrl(TODAY));
+  await expect(page.getByTestId("worklog-day-drafts")).toBeVisible(T10);
+  await expect(bar, "một ngày thì đã có nút log riêng").toHaveCount(0);
+
+  await seedDraft(page.request, YESTERDAY, [{ logTicket: "SM-2", durationMinutes: 30, description: "二" }]);
+  await openChat(page);
+  await expect(bar).toContainText("Còn nháp chưa log ở 2 ngày, tổng 1h 30m", T10);
+  await bar.getByRole("link", { name: "Thứ Năm, 10/12/2026" }).click();
+  await expect(board(page)).toHaveAttribute("data-date", YESTERDAY, T10);
+
+  await page.goto(dayUrl(TODAY));
+  await bar.getByRole("button", { name: "Log cả 2 ngày…" }).click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+  await expect(logLines(page)).toHaveCount(2);
+  expect(await harness.jiraWrites(), "mở hộp chưa ghi gì").toEqual([]);
+  await page.getByTestId("worklog-log-cancel").click();
+  await expect(page.getByTestId("worklog-pending-log")).toBeFocused();
+  await page.getByTestId("worklog-pending-log").click();
+  await page.getByTestId("worklog-log-confirm").click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "done", T10);
+  await expect(bar, "log hết thì hết nhắc").toHaveCount(0, T10);
+  expect(await harness.jiraWrites()).toHaveLength(2);
 });
 
 // ---- AC-14: từ hộp log về đúng ô ----

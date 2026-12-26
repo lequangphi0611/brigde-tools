@@ -94,7 +94,7 @@ const WARN_LABEL = { outside_rules: "Ngoài bộ rule", possible_duplicate: "Có
 const DUP_DETAIL = (hhmm: string, dur: string, source: "tool" | "jira", sameDescription = false) =>
   `Đã có trên Jira: ${hhmm} · ${dur} · ${source === "tool" ? "tool đã log" : "log ngoài tool"}${sameDescription ? " · cùng description" : ""}`;
 const DUP_SUMMARY = (k: number) => `${k} dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log.`;
-const DUP_UNAVAILABLE = 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.';
+const DUP_UNAVAILABLE = 'Không kiểm được log trùng và chồng giờ lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.';
 const CONNECT_LINK = "Mở trang Kết nối Jira";
 
 // ---- Dựng trạng thái "Given" (như 096) ----
@@ -340,7 +340,7 @@ test("AC-1 Trùng theo ticket + ngày + giờ gần bằng: cảnh báo, không 
   // Cảnh báo không chặn: cả 4 dòng được ghi.
   const { body: res, sent } = await clickConfirm(page);
   expectStatus(res, 200, "POST /log-batch");
-  expect(sent).toEqual({ days: [{ date: TODAY, version: 1 }], entryIds: [1, 2, 3, 4] });
+  expect(sent).toEqual({ days: [{ date: TODAY, version: 1 }], entryIds: [1, 2, 3, 4], starts: [{ entryId: 1, startTime: "10:30" }, { entryId: 2, startTime: "12:00" }, { entryId: 3, startTime: "13:00" }, { entryId: 4, startTime: "14:00" }] });
   await expectDialogState(page, "done");
   await expect(dialog(page).getByTestId("worklog-log-result")).toHaveCount(4);
   await expectLogged(page, 1, "SM-1");
@@ -348,10 +348,10 @@ test("AC-1 Trùng theo ticket + ngày + giờ gần bằng: cảnh báo, không 
   await expectLogged(page, 3, "SM-2");
   await expectLogged(page, 4, "SM-1");
   expect(await harness.jiraWrites()).toEqual([
-    write("SM-1", started(TODAY, "09:00"), 90, AC1[0]!.description),
-    write("SM-1", started(TODAY, "10:30"), 60, AC1[1]!.description),
-    write("SM-2", started(TODAY, "11:30"), 60, AC1[2]!.description),
-    write("SM-1", started(TODAY, "12:30"), 75, AC1[3]!.description),
+    write("SM-1", started(TODAY, "10:30"), 90, AC1[0]!.description),
+    write("SM-1", started(TODAY, "12:00"), 60, AC1[1]!.description),
+    write("SM-2", started(TODAY, "13:00"), 60, AC1[2]!.description),
+    write("SM-1", started(TODAY, "14:00"), 75, AC1[3]!.description),
   ]);
   expect(await harness.jiraWorklogWrites()).toBe(4);
 });
@@ -360,7 +360,7 @@ test("AC-2 Trùng description với worklog do tool đã log, dù giờ khác", 
   const SENT_COMMENT = "Sửa form sao-mai/web#12";
   await readyMai(harness, page, context, baseURL!, [line("SM-1", 90, SENT_COMMENT)]);
 
-  // mai log dòng này qua hộp: worklog 700001, SM-1 11/12 09:00 1h 30m.
+  // mai log dòng này qua hộp: worklog 700001, SM-1 11/12 11:00 1h 30m.
   await openChat(page, TODAY);
   const first = await openLogFromBoard(page);
   expectStatus(first, 200, "GET /log-batch/preview (lần 1)");
@@ -370,7 +370,7 @@ test("AC-2 Trùng description với worklog do tool đã log, dù giờ khác", 
   expectStatus(res, 200, "POST /log-batch");
   await expectDialogState(page, "done");
   await expect(resultRow(page, 1).getByTestId("worklog-log-result-id")).toHaveText("Worklog #700001");
-  expect(await harness.jiraWrites()).toEqual([write("SM-1", started(TODAY, "09:00"), 90, SENT_COMMENT)]);
+  expect(await harness.jiraWrites()).toEqual([write("SM-1", started(TODAY, "11:00"), 90, SENT_COMMENT)]);
   await closeDialog(page);
 
   // Nháp 11/12 mới (phiên bản 2 → 3): entryId 2, 3.
@@ -386,7 +386,7 @@ test("AC-2 Trùng description với worklog do tool đã log, dù giờ khác", 
 
   await expectLine(page, 2, {
     warnings: ["possible_duplicate"],
-    duplicates: [{ worklogId: "700001", source: "tool", match: "description", text: DUP_DETAIL("09:00", "1h 30m", "tool", true) }],
+    duplicates: [{ worklogId: "700001", source: "tool", match: "description", text: DUP_DETAIL("11:00", "1h 30m", "tool", true) }],
   });
   await expectLine(page, 3, { warnings: [], duplicates: [] });
   await expect(dupSummary(page)).toHaveAttribute("data-count", "1");
@@ -396,7 +396,7 @@ test("AC-2 Trùng description với worklog do tool đã log, dù giờ khác", 
   expect((preview.json as PreviewDto).duplicateCheck).toBe("checked");
   expect(previewLine(preview, 2)).toMatchObject({
     warnings: ["possible_duplicate"],
-    duplicates: [{ worklogId: "700001", startTime: "09:00", timeSpentSeconds: 5400, source: "tool", match: ["description"] }],
+    duplicates: [{ worklogId: "700001", startTime: "11:00", timeSpentSeconds: 5400, source: "tool", match: ["description"] }],
   });
   expect(previewLine(preview, 3)).toMatchObject({ warnings: [], duplicates: [] });
   // Comment đã gửi chỉ dùng để so, không ra HTTP.
