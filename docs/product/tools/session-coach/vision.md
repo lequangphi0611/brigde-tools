@@ -1,6 +1,6 @@
 # Vision: Session Coach (tool trong Bridge Tools)
 
-- Trạng thái: phương án đã duyệt (GATE 2, 2026-12-26); lộ trình ở [roadmap.md](roadmap.md) chờ GATE 3
+- Trạng thái: phương án đã duyệt (GATE 2, 2026-12-26); lộ trình ở [roadmap.md](roadmap.md) đã duyệt (GATE 3, 2026-12-26)
 - Ngày: 2026-12-26
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug `session-coach`. Phần đầu tiên là **chuyên gia harness**; chuyên gia prompt ở giai đoạn sau
 

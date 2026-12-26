@@ -155,10 +155,11 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 ## Sau MVP — epic platform và tool prompt-coach (approved 2026-12-05)
 
 - **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member vào qua link mời và xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035, 058–061**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng (replan 2026-12-08, GATE 4): 028b → 029 → 030 → 058 → 059 (hoặc 033) → 032; 032 cần thêm 031, 033, 052, 059, 060, 061 và bảng kiểm Windows gom của 029, 030, 058, 059, 060 (replan 2026-12-09); còn lại (2026-12-09): 061 → 033 → 031 → 052 → 032; 034 song song sau 028b; 035 sau 034 + 029. (replan 2026-12-09) 034/035 chuyển sang [epic claude-sdk-migration](epics/claude-sdk-migration.md).
-- **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (replan 2026-12-09: M1 của epic claude-sdk-migration — 066, 069, 067) và đăng nhập (029–031).
+- **Tool prompt-coach, tạm dừng (user, 2026-12-26; thay bằng Session Coach)** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) không phụ thuộc platform; M1 trở đi cần AI core (replan 2026-12-09: M1 của epic claude-sdk-migration — 066, 069, 067) và đăng nhập (029–031).
 - **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **085–101**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 087 cần 067 merge.
 - **Tool todo** (bảng sticky theo chủ đề, dải Hôm nay có thứ tự, issue GitHub của tôi tự hiện; approved 2026-12-22): story **145–153, 157–160** (replan 2026-12-23: sticky con nhiều tầng, vị trí tự do, dây nối), ở [tools/todo/roadmap.md](tools/todo/roadmap.md). Hai cổng cần user: K1 (số `mineOpen` trên máy thật) trước 148, K2 (dùng thật 3 tuần) trước 153.
 - **Tool slack-catchup** (memo từ channel Slack sau kỳ nghỉ, approved 2026-12-23): story **170–178**, tách `b` (backend) và `f` (giao diện), ở [tools/slack-catchup/roadmap.md](tools/slack-catchup/roadmap.md). Làm trước Đợt 2 và Đợt 3; dừng sau 172b nếu số đo hoặc chất lượng memo không đạt.
+- **Tool session-coach** (bot chạy nền đọc session Claude Code, tìm chỗ vướng lặp lại và đề xuất sửa cấu hình harness; approved 2026-12-26): story **200–210**, tách `b` (backend) và `f` (giao diện), ở [tools/session-coach/roadmap.md](tools/session-coach/roadmap.md). Hai điểm dừng cần user: sau 201b (số lỗi lặp trên máy thật) và sau 203b (chấm 10 đề xuất), đều trước mọi story giao diện.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
@@ -178,7 +179,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 | 062 ✅ | (tách từ 033, 2026-12-09) Nhiều admin trên màn Thành viên: nâng/hạ admin, khoá và đặt lại mật khẩu cho admin khác, không hạ/khoá admin cuối chưa khoá, không tự hạ/khoá mình, log `ROLE_CHANGED`; làm trước 032 | Identity & Access | có | S–M | 033, 063 |
 | ~~034~~ | (replan 2026-12-09, GATE 4 claude-sdk-migration) **Thay bằng 064 + 066 + 069** của [epic claude-sdk-migration](epics/claude-sdk-migration.md): AI core trên Messages API (`@anthropic-ai/sdk`) qua LiteLLM (replan 2026-12-10; trước đó: Claude Agent SDK) | AI | – | – | – |
 | ~~035~~ | (replan 2026-12-09, GATE 4 claude-sdk-migration) **Tách sang** 067/068 (kho key mã hoá + base URL https của app, admin) và 073 (key member) của [epic claude-sdk-migration](epics/claude-sdk-migration.md); bỏ "URL riêng của người dùng" | AI + Identity & Access | – | – | – |
-| 036–047 | Prompt-coach, xem roadmap của tool (member dùng cần thêm 059 và 032) | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, (replan 2026-12-09) 066, 069, 067 (member dùng: thêm 073) |
+| 036–047 | **Tạm dừng (user, 2026-12-26)**, giữ số. Prompt-coach, xem roadmap của tool (member dùng cần thêm 059 và 032) | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, (replan 2026-12-09) 066, 069, 067 (member dùng: thêm 073) |
 
 
 ## Epic claude-sdk-migration — AI core trên Messages API (`@anthropic-ai/sdk`) qua LiteLLM (approved 2026-12-09, replan 2026-12-10)
@@ -310,9 +311,9 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 161 ✅ | (Bugfix, 2026-12-24) E2e 092 "nhắc giờ Worklog" đỏ ngẫu nhiên ở AC-5, AC-9, AC-12; chỉ sửa cách test chờ và đọc response | Test | – | S | 092 |
 | 193 ✅ | (Bugfix, 2026-12-26) E2e 102 "Jira Cloud" đỏ ngẫu nhiên ở AC-2; chỉ sửa cách test đọc response | Test | – | S | 102, 161 |
 
-### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
+### Đợt 4 — Cải thiện flow AI: tool Session Coach
 
-Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Coach](tools/prompt-coach/roadmap.md) trước. Việc dùng số liệu không chứa nội dung từ 137 (vd. loại chờ duyệt hay gặp) để gợi ý sửa cấu hình harness: xét khi `/roadmap replan prompt-coach`, chưa có số story. Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi theo vision đã duyệt.
+(replan 2026-12-26, user) Mở tool riêng, story 200–210 ở [roadmap Session Coach](tools/session-coach/roadmap.md); Prompt Coach (036–047) tạm dừng. App đọc transcript của admin tại chỗ, trên máy chạy app, là trong phạm vi; gửi mọi prompt lên server vẫn ngoài phạm vi. Số liệu trạng thái session từ 137 vẫn là việc riêng của Đợt 2.
 
 ---
 

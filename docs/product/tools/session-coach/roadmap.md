@@ -1,6 +1,6 @@
 # Lộ trình: Session Coach
 
-- Trạng thái: draft, chờ GATE 3
+- Trạng thái: approved (GATE 3, 2026-12-26)
 - Ngày: 2026-12-26
 - Vision, phạm vi, phương án: [vision.md](vision.md) (GATE 2: phương án B, hai vai AI)
 - Số story: **200–210**. ADR: **0080–0083**.
@@ -13,6 +13,7 @@
 | 2026-12-26 | GATE 1, GATE 2: xem Nhật ký trong [vision.md](vision.md) | user |
 | 2026-12-26 | App đọc theo đường dẫn trên chính máy chạy app; chuyển sang Mac mini thì admin nhập lại đường dẫn. Không làm bộ thu đẩy về app trong MVP | user |
 | 2026-12-26 | Chia story thành **backend (`b`) và frontend (`f`)**. Frontend do Claude Code làm vì có Chromium. Backend mặc định do Claude Duet làm vì phiên đó không có Chromium; user bảo thì Claude Code cũng làm backend | user |
+| 2026-12-26 | GATE 3: duyệt lộ trình, hai điểm dừng, cách chia đợt và các thay đổi docs ở mục cuối | user |
 
 ## Nguyên tắc sắp xếp
 
@@ -256,14 +257,13 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 
 ## Còn chờ user
 
-1. Duyệt lộ trình và thứ tự, gồm hai điểm dừng và cách chia đợt.
-2. **Dự án nào không được phân tích?** Cần trước khi chạy 203, không chặn M0a.
-3. Đồng ý chuyển phép thử caching của 139 sang Session Coach không?
-4. Còn là đề xuất: ngưỡng G1–G5, trần 6 lần gọi mỗi ngày, chỉ sửa đường dẫn ở máy server.
+1. **Dự án nào không được phân tích?** Cần trước khi chạy 203, không chặn M0a.
+2. Đồng ý chuyển phép thử caching của 139 sang Session Coach không?
+3. Còn là đề xuất: ngưỡng G1–G5, trần 6 lần gọi mỗi ngày, chỉ sửa đường dẫn ở máy server.
 
 ## Thay đổi cần làm ở docs đang có (GATE 4)
 
-Orchestrator làm sau khi user duyệt. Nhánh Mac mini cũng sửa `docs/product/roadmap.md`, nên ai merge sau phải rebase.
+Đã làm 2026-12-26, trừ hàng 139 (chờ user) và ADR-0074 (xử lý khi merge). Nhánh Mac mini cũng sửa `docs/product/roadmap.md`, nên ai merge sau phải rebase.
 
 | File | Chỗ | Đổi thành |
 |---|---|---|

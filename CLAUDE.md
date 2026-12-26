@@ -9,6 +9,7 @@ File này chỉ điều hướng và nêu luật bắt buộc; không ghi trạn
 - `translator` (GH Issue Translator): theo dõi GitHub Projects v2 tiếng Nhật, dịch issue/comment sang tiếng Việt bằng `claude -p` local, toast Windows, UI đọc ở `localhost`. Hướng dẫn tool: `docs/product/tools/translator/README.md`.
 - `worklog-assistant` (Worklog Assistant): log work hằng ngày lên Jira Server/DC hoặc Cloud bằng thông tin đăng nhập Jira của từng người, AI soạn nháp, người dùng xác nhận. Hướng dẫn tool: `docs/product/tools/worklog-assistant/README.md`.
 - `prompt-coach` (Prompt Coach): review prompt Claude Code, chưa có code. Hướng dẫn tool: `docs/product/tools/prompt-coach/README.md`.
+- `session-coach` (Session Coach): bot đọc session Claude Code, tìm chỗ vướng lặp lại, đề xuất sửa cấu hình harness. Hướng dẫn tool: `docs/product/tools/session-coach/README.md`.
 - `todo` (Todo): bảng việc riêng của từng người, sticky theo chủ đề. Hướng dẫn tool: `docs/product/tools/todo/README.md`.
 
 Vận hành (cài, chạy nền, deploy, rollback, log) trên Windows: `docs/operations/README.md`.
