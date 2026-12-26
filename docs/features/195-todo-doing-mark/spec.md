@@ -1,6 +1,6 @@
 # 195 — Đánh dấu "Đang làm"
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board
 - Cần UI: có
@@ -256,3 +256,5 @@ Mỗi bước một commit, theo TDD.
 | 5c Soát màn thật | 2026-12-26 | Designer soát: đạt; hai `nên sửa` về khoảng cách đã sửa. Cột tên hẹp ở việc gốc đủ dấu: story sau (phải đổi 197 AC-6) |
 | 6 Review | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE. Should-fix (AC-11 chưa nói ngoại lệ 900–1099px) đã ghi vào AC; nit chú thích và `export` đã sửa |
 | 6b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: một note |
+| 5 Verify | 2026-12-26 | Orchestrator tự chạy: e2e toàn bộ 1761/1761 xanh; sau hai sửa CSS nhỏ chạy lại 195, 197, 194, 162, 147, 150a, 151a: 290/290; typecheck, unit, lock, bundle xanh |
+| 7 Đóng | 2026-12-26 | PR để cuối chiến dịch todo-plan |
