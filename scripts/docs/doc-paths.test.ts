@@ -64,6 +64,8 @@ function livingDocs(): string[] {
     "docs/features/README.md",
     "docs/architecture/overview.md",
     "docs/architecture/testing-harness.md",
+    "docs/architecture/backend-reference.md",
+    "docs/architecture/web-reference.md",
     "docs/domain/context-map.md",
     "docs/domain/ubiquitous-language.md",
   ];
@@ -107,5 +109,17 @@ describe("CLAUDE.md gốc (AC-1)", () => {
     expect(lines.length).toBeLessThanOrEqual(100);
     expect(claudeMd.length).toBeLessThanOrEqual(8000);
     expect(lines.filter((l) => l.length > 400)).toEqual([]);
+  });
+});
+
+describe("CLAUDE.md con chỉ giữ luật (ADR-0074)", () => {
+  // Vượt trần → chuyển chi tiết sang docs/architecture/{backend,web}-reference.md hoặc hướng dẫn tool, không nới trần.
+  it.each([
+    ["apps/app/src/CLAUDE.md", 14_000],
+    ["apps/app/web/CLAUDE.md", 19_000],
+  ])("%s tối đa %i ký tự, mỗi dòng không quá 700 ký tự", (file, max) => {
+    const md = readFileSync(join(REPO, file), "utf8");
+    expect(md.length).toBeLessThanOrEqual(max);
+    expect(md.split("\n").filter((l) => l.length > 700)).toEqual([]);
   });
 });
