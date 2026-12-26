@@ -9,4 +9,10 @@ Orchestrator dựng tình huống, `user-tester` đóng vai người dùng. Ngư
 5. **Dọn:** `node scripts/user-test/browser.mjs stop`, rồi tắt app.
 6. **Đối chiếu trước khi báo user:** tái hiện từng vấn đề, loại thứ do app giả gây ra.
 
+## Chụp màn để soát UI
+
+`node scripts/user-test/browser.mjs shots <tên>` chụp đúng màn đang mở (giữ cả hộp thoại, chữ đang gõ) thành bốn ảnh: rộng 1280 và hẹp 480, theme sáng và tối. In đường dẫn từng ảnh và dòng `TRÀN NGANG …` khi trang rộng hơn khung. Dùng ở bước 5c của `/feature` (`designer` chế độ `soát`); không đưa ảnh này cho `user-tester`. Đưa app về từng state bằng bước 2 rồi chụp lại. Ảnh chụp cả trang dài, nên thanh bên hoặc thanh dính bị cụt ở giữa ảnh là do cách chụp, không phải lỗi.
+
+## Giới hạn
+
 AI đóng vai bắt được chỗ khó dùng rõ ràng. Nó không chứng minh người thật cần hay thích tính năng: bằng chứng đó là "Phản hồi dùng thật" trong `docs/product/users.md`.

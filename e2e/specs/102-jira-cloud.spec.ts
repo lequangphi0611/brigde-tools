@@ -408,19 +408,26 @@ async function expectNoSecretsInUrlAndStorage(page: Page, label: string) {
 }
 
 /**
- * Ghi thân mọi response `/api/worklog-assistant/*` mà trang nhận (đọc ngay khi tới). Bỏ qua 204 và 3xx (không có thân) và
- * luồng sự kiện.
+ * Ghi thân mọi response `/api/worklog-assistant/*` gửi cho trang. Đọc ở phía Node rồi mới giao cho trang (như 089): `response.text()`
+ * lỗi khi trang tải lại giữa lúc nhận thân. Response nào không đọc được thì test đỏ, không bỏ qua.
  */
-function captureApi(page: Page) {
+async function captureApi(page: Page) {
   const pending: Array<Promise<{ path: string; text: string }>> = [];
-  page.on("response", (res) => {
-    const path = new URL(res.url()).pathname;
-    if (!(path === API || path.startsWith(`${API}/`))) return;
-    if (res.status() === 204 || (res.status() >= 300 && res.status() < 400)) return;
-    if ((res.headers()["content-type"] ?? "").includes("text/event-stream")) return;
-    pending.push(res.text().then((text) => ({ path, text })));
-  });
-  return async () => (await Promise.allSettled(pending)).flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  await page.route(
+    (url) => url.pathname === API || url.pathname.startsWith(`${API}/`),
+    async (route) => {
+      const read = (async () => {
+        const response = await route.fetch();
+        return { response, seen: { path: new URL(route.request().url()).pathname, text: await response.text() } };
+      })();
+      const seen = read.then((r) => r.seen);
+      seen.catch(() => {}); // lỗi được báo khi đọc kết quả ở dưới
+      pending.push(seen);
+      // Trang có thể đã tải lại hoặc đóng: khi đó không còn ai nhận, bỏ qua.
+      await read.then(({ response }) => route.fulfill({ response })).catch(() => route.abort().catch(() => {}));
+    },
+  );
+  return () => Promise.all(pending);
 }
 /** Ghi mọi request trang gửi tới app (URL + thân). */
 function recordRequests(page: Page): Request[] {
@@ -538,7 +545,7 @@ test("AC-2 Member kết nối Jira Cloud bằng email + API token và thấy tê
   await standard(harness);
   await seedJira(page.request, "cloud");
   const mai = await pageAs(browser, harness, baseURL!, MAI);
-  const seen = captureApi(mai.page);
+  const seen = await captureApi(mai.page);
   const requests = recordRequests(mai.page);
 
   await expectFlavor(mai.page.request, "cloud", "mai");
@@ -771,7 +778,7 @@ test("AC-5 Đổi loại Jira: thông tin cũ thành \"cần nhập lại\", kh�
   await expectFlavor(page.request, "server", "mặc định");
   await harness.setJiraMyself({ token: PAT_MAI, user: J_SRV_MAI });
   const mai = await pageAs(browser, harness, baseURL!, MAI);
-  const seen = captureApi(mai.page);
+  const seen = await captureApi(mai.page);
   await connectViaApi(mai.page.request, { token: PAT_MAI });
   const linkedAt = await linkedAtOf(mai.page.request);
   await openHome(mai.page);
