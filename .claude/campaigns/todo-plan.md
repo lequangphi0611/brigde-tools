@@ -12,8 +12,8 @@
 |---|---|---|---|---|
 | 1 | 194 kế hoạch ngày mai | /feature | ✅ | cf256d1e |
 | 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | ✅ | 271416f1 |
-| 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | đang làm (spec duyệt; đang viết e2e) | |
-| 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | chờ (spec đã duyệt) | |
+| 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | đang làm (code xong, đang review vòng 2) | |
+| 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | đang làm (e2e đã khoá, đang implement) | |
 | 5 | 196 số việc Hôm nay ở sidebar | /feature | chờ (spec đã duyệt) | |
 | 6 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
 
