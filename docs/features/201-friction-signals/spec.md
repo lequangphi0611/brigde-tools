@@ -87,7 +87,7 @@ Scenario: AC-10 File 20 mẫu
   When có --samples
   Then ghi .session-coach/samples-<môi trường>-<mã đường dẫn nguồn>.md trong thư mục người dùng, ngoài repo, chỉ chủ file đọc được (Mac, Linux, WSL)
   And tối đa 20 mẫu mỗi nguồn: chia đều lỗi shell và prompt, thiếu bên nào lấy bên kia; nhiều session trước; mẫu dưới 3 session ghi rõ là chưa đủ lặp
-  And mỗi mẫu có loại, nhãn lệnh hoặc trích đoạn đã che, số lần, số session, số dự án, khoảng ngày, tối đa 3 lần gần nhất (giờ, id session, id lời gọi tool) để mở lại, và ô đánh dấu
+  And mỗi mẫu có loại, nhãn lệnh hoặc trích đoạn đã che, số lần, số session, số dự án, khoảng ngày, tối đa 3 lần gần nhất ở 3 session khác nhau (giờ, id session, id lời gọi tool) để mở lại, và ô đánh dấu
   And không có session nào đọc được thì không ghi, giữ file của lần chạy trước
   And đầu file ghi số session, khoảng ngày, và nói rõ khi lần đọc không trọn
   And cuối file có nhóm chưa phân loại (kèm lần gần nhất để mở lại) và phần bộ lọc đã bỏ qua, theo nhãn lệnh

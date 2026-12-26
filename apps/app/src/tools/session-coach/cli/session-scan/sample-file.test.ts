@@ -32,6 +32,12 @@ describe("file mẫu (201 AC-10)", () => {
     expect(text).toContain("- `ls`: 4 lần (dò file)");
   });
 
+  it("lần gần nhất: tối đa 3, mỗi session một lần", () => {
+    const at = (session: string) => ({ ...base, session, command: "node", exitCode: 1 });
+    const p: FrictionPattern = { ...shell(1, 4), signals: ["a", "a", "b", "c", "d"].map(at) } as FrictionPattern;
+    expect(render([p]).text.match(/session `\w`/g)).toEqual(["session `a`", "session `b`", "session `c`"]);
+  });
+
   it("chữ trong trích đoạn không thành định dạng Markdown", () => {
     expect(render([prompt(1, 3, "a ` <script> ` b")]).text).toContain("- Nội dung: `a ' <script> ' b`");
   });
