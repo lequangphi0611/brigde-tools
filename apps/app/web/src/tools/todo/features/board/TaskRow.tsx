@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { ActionRow } from "./ActionRow.tsx";
-import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconSunrise, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
@@ -175,6 +175,13 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
       {editing === "due" && taskId !== null ? <TaskDueEditor taskId={taskId} title={title} due={signal?.due ?? null} day={day} onClose={stopEdit} /> : null}
       {taskId !== null && editing !== "title" ? (
         <span className={styles.more}>
+          {/* Dấu kế hoạch (197): đứng trước số Hôm nay để số, tiến độ, ⋯ không dịch chỗ. */}
+          {plan?.chosen ? (
+            <span className={styles.planMark} data-testid="todo-task-plan-mark" title={todoCopy.planMark(plan.day)}>
+              <span className="sr-only">{todoCopy.planMark(plan.day)}</span>
+              <IconSunrise />
+            </span>
+          ) : null}
           {today === null || today.rank === null ? null : (
             <span className={`${styles.rank} t-label`} data-testid="todo-task-today-rank" title={todoCopy.todayMark(today.rank)}>
               <span className="sr-only">{todoCopy.todayMarkPrefix}</span>
