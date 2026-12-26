@@ -66,7 +66,6 @@ describe("bảng trong chat (ảnh chụp)", () => {
       date: "11/12",
       ticket: "XY-9",
       outside: false,
-      ref: "—",
       duration: null,
       description: "Review PR",
       status: "Nháp",

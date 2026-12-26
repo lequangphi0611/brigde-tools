@@ -49,7 +49,7 @@ export const copy = {
     log: "Log lên Jira",
     note: "chưa lên Jira.",
     missing: (n: number) => `${n} dòng thiếu giờ.`,
-    columns: { ticket: "Ticket", ref: "Tham chiếu", description: "Mô tả", duration: "Giờ" },
+    columns: { ticket: "Ticket", description: "Mô tả", duration: "Giờ" },
     none: "—",
     missingDuration: "Thiếu giờ",
     error: "Không đọc được nháp của ngày này.",

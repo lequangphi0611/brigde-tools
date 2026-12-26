@@ -167,6 +167,11 @@ Scenario: AC-27 Chọn channel Slack
   When bấm "3 ngày", "1 tuần" hoặc "2 tuần"
   Then từ ngày được tính lùi từ đến ngày, gồm cả hai đầu
   And workspace chỉ chưa kết nối thì đứng sau danh sách channel; workspace đọc lỗi vẫn đứng trước
+
+Scenario: AC-28 Bỏ ô Tham chiếu
+  Then bảng nháp, bảng trong chat và khối nháp ở trang ngày không còn ô hay cột "Tham chiếu"
+  Given AI ghi một tham chiếu mà Description chưa có
+  Then dòng nháp nhắc "Description chưa có <tham chiếu>." với "Chép vào Description" và "Bỏ"
 ```
 
 Trạng thái giao diện chỉ lưu ở trình duyệt: `localStorage["bridge-tools.nav"]` = `{rail, open}`, `localStorage["bridge-tools.backlog-filters"]`, `sessionStorage["bridge-tools.worklog-chat-text"]`. Không lưu được thì mọi thứ vẫn chạy, chỉ không nhớ. `worklog-chat-text` phải xoá khi đăng xuất (máy dùng chung) và gắn với người dùng.
@@ -260,7 +265,7 @@ Chữ "Chép vào Description" không gãy dòng.
 
 **Unit đổi theo chữ và cấu trúc:** test của `tool-access` (trang mặc định), `calendar-logic` ("Đánh dấu nghỉ"), `day-drafts-logic` (tổng nháp). `router.test.ts` và `architecture.test.ts` đỏ là lỗi của mẫu, code thật phải xanh mà không sửa test: feature chỉ import nhau qua `index.ts`, menu không import file feature.
 
-**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-25 (AC-26 ở 177, AC-27 ở 175); AC-1, AC-3 dùng context không đặt sẵn localStorage.
+**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-25, AC-28 (AC-26 ở 177, AC-27 ở 175); AC-1, AC-3 dùng context không đặt sẵn localStorage.
 
 ## Dòng "Chờ user quyết" của spec 191
 - **Làm ở đây:** 1 (A5), 2 (AC-13, người dùng bấm chứ app không tự chép), 5 (N2), 8 (N3), 9 (B2), 10 (B7), 11 (B7), 12 (B5), 13 (N3), 14 (N3), 15 (B1, B3).
@@ -317,3 +322,5 @@ Tài liệu và test:
 | Verify | 2026-12-26 | `pnpm verify` xanh ở 7d5c181: unit 9308, e2e 1635, khoá e2e khớp |
 | Góp ý sau chiến dịch | 2026-12-26 | User: số issue lên đầu dòng, log nháp ngay ở trang ngày, làm lại các màn Slack → AC-24 đến AC-27. Giữ hộp xác nhận khi log vì ghi Jira không hoàn tác được. Kết nối Slack: workspace lên trước hướng dẫn khi đã có kết nối. Test đổi có chủ ý, khoá lại: 008 AC-19, 010 AC-7 và AC-10, 023 AC-9 và AC-14 (số và repo tách chỗ), 130 ("Sửa nháp", có một nút log) |
 | Plugin cho designer | 2026-12-26 | User yêu cầu: khai báo `frontend-design` ở `.claude/settings.json`, agent `designer` nạp sẵn skill này |
+| Verify | 2026-12-26 | Bản 30c9a72: unit 9310, khoá e2e khớp, e2e xanh hết (nhóm ghi cứng cổng 4317 chạy riêng, 27/27) |
+| Bỏ ô Tham chiếu | 2026-12-26 | User: không bao giờ dùng → AC-28. API, `workRef` trong DB và prompt AI giữ nguyên. "Mẫu tham chiếu" ở Bộ rule (luật chặn theo Description) và cột Tham chiếu ở "Ví dụ AI học" (ví dụ cũ) giữ nguyên. Đổi test: 095, 099, 130, 192 |

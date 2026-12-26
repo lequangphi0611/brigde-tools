@@ -73,14 +73,12 @@ export function DayDrafts({ view, date, onRetry, onLog }: DayDraftsProps) {
             <table className={`${styles.table} ${styles.draftsTable}`} aria-labelledby={titleId} data-testid="worklog-day-drafts-list">
               <colgroup>
                 <col className={styles.cDraftTicket} />
-                <col className={styles.cDraftRef} />
                 <col />
                 <col className={styles.cDuration} />
               </colgroup>
               <thead className={styles.thead}>
                 <tr>
                   <th scope="col">{copy.drafts.columns.ticket}</th>
-                  <th scope="col">{copy.drafts.columns.ref}</th>
                   <th scope="col">{copy.drafts.columns.description}</th>
                   <th scope="col" className={styles.right}>
                     {copy.drafts.columns.duration}
@@ -92,9 +90,6 @@ export function DayDrafts({ view, date, onRetry, onLog }: DayDraftsProps) {
                   <tr key={r.id} className={styles.row} data-testid="worklog-day-draft-row" data-entry-id={String(r.id)}>
                     <td className={`${styles.cell} ${styles.draftTicket} t-body`} data-testid="worklog-day-draft-ticket">
                       {r.ticket}
-                    </td>
-                    <td className={`${styles.cell} ${styles.oneLine} t-body`} title={r.ref} data-testid="worklog-day-draft-ref">
-                      {r.ref}
                     </td>
                     <td className={`${styles.cell} ${styles.oneLine} t-body`} title={r.description} data-testid="worklog-day-draft-description">
                       {r.description}

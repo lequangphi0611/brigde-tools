@@ -48,7 +48,7 @@ interface DraftFormProps {
 }
 
 /**
- * Khối Nháp của bảng ngày (095 UI-1; 192): mỗi dòng một nhóm lưới "số | Ticket log, Tham chiếu, Giờ, nút xoá", Description ngay dưới (nhãn "AI"
+ * Khối Nháp của bảng ngày (095 UI-1; 192): mỗi dòng một nhóm lưới "số | Ticket log, Giờ, nút xoá", Description ngay dưới (nhãn "AI"
  * ở cột số; dấu "Ngoài bộ rule", "Thiếu giờ"), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
  * `status`, vùng `alert`, xung đột 409 + "Tải bản mới nhất", "Huỷ thay đổi", "Lưu nháp").
  */
@@ -105,7 +105,6 @@ export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onB
               onEdit={onEdit}
               onBlurDuration={onBlurDuration}
               onRemove={onRemove}
-              refPattern={patternsForTicket(row.ticket, ruleRows)?.patterns[0] ?? null}
               check={lineCheckView(checks, row)}
               ruleRows={ruleRows}
             />
@@ -233,14 +232,12 @@ interface EntryRowProps {
   readonly onEdit: (key: string, field: RowField, value: string) => void;
   readonly onBlurDuration: (key: string) => void;
   readonly onRemove: (key: string) => void;
-  /** 191 B4: mẫu tham chiếu đầu của dự án khớp ticket; `null` khi không chắc dự án. */
-  readonly refPattern: string | null;
   /** 192: lần kiểm gần nhất nói gì về dòng này; `null` = không có, hoặc dòng đã sửa sau đó. */
   readonly check: LineCheckView | null;
   readonly ruleRows: ReturnType<typeof useActiveRuleRows>;
 }
 
-function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, refPattern, check, ruleRows }: EntryRowProps) {
+function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, check, ruleRows }: EntryRowProps) {
   const base = useId();
   const d = copy.board.draft;
   const titleId = `${base}-title`;
@@ -292,7 +289,6 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
       {index === 1 ? (
         <div className={`${styles.entryGrid} ${styles.columns} t-meta`} aria-hidden="true">
           <span>{d.columns.ticket}</span>
-          <span>{d.columns.ref}</span>
           <span>{d.columns.duration}</span>
         </div>
       ) : null}
@@ -318,20 +314,6 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
               {d.outside}
             </StatusBadge>
           ) : null}
-        </div>
-        <div className={styles.cell} data-label={d.columns.ref}>
-          <input
-            className={`${styles.input} ${styles.mono}`}
-            type="text"
-            aria-label={d.refLabel(index)}
-            placeholder={d.refPlaceholder(refPattern)}
-            data-testid="worklog-board-entry-ref"
-            value={row.ref}
-            autoComplete="off"
-            spellCheck={false}
-            {...fieldProps("ref")}
-            onChange={(e) => onEdit(row.key, "ref", e.target.value)}
-          />
         </div>
         <div className={styles.cell} data-label={d.columns.duration}>
           <input
@@ -382,10 +364,14 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
       {refNote ? (
         <p id={refNoteId} className={`${styles.refNote} t-meta`} data-testid="worklog-board-entry-ref-note">
           <IconWarn />
-          <span>{copy.board.refNotInDescription}</span>
+          <span>{copy.board.refNotInDescription(row.ref.trim())}</span>
           <span className={styles.copyRef}>
             <Button variant="ghost" data-testid="worklog-board-entry-copy-ref" onClick={() => onEdit(row.key, "description", descriptionWithRef(row.ref, row.description))}>
               {copy.board.copyRef}
+            </Button>
+            <Button variant="ghost" data-testid="worklog-board-entry-drop-ref" onClick={() => onEdit(row.key, "ref", "")}>
+              {copy.board.dropRef}
+              <span className="sr-only">{copy.board.dropRefName(row.ref.trim())}</span>
             </Button>
           </span>
         </p>

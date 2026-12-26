@@ -15,7 +15,7 @@ interface ChatTableProps {
 }
 
 /**
- * Bảng trong chat (095 D-8 bước 7, UI-1): ảnh chụp lúc AI trả lời, không cập nhật về sau. Sáu cột; dòng thêm/sửa tô sáng, dòng đã xoá chữ
+ * Bảng trong chat (095 D-8 bước 7, UI-1): ảnh chụp lúc AI trả lời, không cập nhật về sau. Năm cột; dòng thêm/sửa tô sáng, dòng đã xoá chữ
  * muted; mỗi ngày bị chạm một dòng Tổng ở `tfoot` (ô gộp, không phải tiêu đề cột). Dưới bảng: giờ chụp + link "Xem nháp hiện tại".
  */
 export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
@@ -30,7 +30,6 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
           <colgroup>
             <col className={styles.cDate} />
             <col className={styles.cTicket} />
-            <col className={styles.cRef} />
             <col className={styles.cDuration} />
             <col />
             <col className={styles.cStatus} />
@@ -39,7 +38,6 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
             <tr role="row">
               <th scope="col" role="columnheader">{c.date}</th>
               <th scope="col" role="columnheader">{c.ticket}</th>
-              <th scope="col" role="columnheader">{c.ref}</th>
               <th scope="col" role="columnheader" className={styles.right}>
                 {c.duration}
               </th>
@@ -65,7 +63,6 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
                     <span className={styles.mono}>{v.ticket}</span>
                     {v.outside ? <span className={styles.badgeGap}><StatusBadge tone="warning">{copy.table.outside}</StatusBadge></span> : null}
                   </td>
-                  <td role="cell" className={`${styles.mono} ${styles.ref}`}>{v.ref}</td>
                   <td role="cell" className={`${styles.num} ${styles.right}`}>{v.duration === null ? <span className={styles.warning}>{copy.table.missing}</span> : v.duration}</td>
                   <td role="cell" className={styles.description}>{v.description}</td>
                   <td role="cell">
@@ -88,7 +85,7 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
                 data-draft-minutes={String(t.draftMinutes)}
                 {...(t.loggedSeconds !== null ? { "data-logged-seconds": String(t.loggedSeconds) } : {})}
               >
-                <td role="cell" colSpan={6}>{tableTotalText(t)}</td>
+                <td role="cell" colSpan={5}>{tableTotalText(t)}</td>
               </tr>
             ))}
           </tfoot>

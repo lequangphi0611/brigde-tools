@@ -44,9 +44,9 @@ describe("130 D-2, D-3, D-6 khối hiện gì", () => {
     const v = draftBlockView("ready", ok([entry(1, { durationMinutes: 90, workRef: "sao-mai/web#12" }), entry(2, { logTicket: "SM-2" })]));
     expect(v).toMatchObject({ kind: "list", date: "2026-12-11", minutes: 150, total: "2h 30m", missing: 0 });
     if (v.kind !== "list") throw new Error("list");
-    expect(v.rows.map((r) => [r.id, r.ticket, r.ref, r.duration, r.minutes])).toEqual([
-      [1, "SM-1", "sao-mai/web#12", "1h 30m", 90],
-      [2, "SM-2", "—", "1h", 60],
+    expect(v.rows.map((r) => [r.id, r.ticket, r.duration, r.minutes])).toEqual([
+      [1, "SM-1", "1h 30m", 90],
+      [2, "SM-2", "1h", 60],
     ]);
   });
   it("AC-3 dòng thiếu giờ: không cộng, đếm, ô Giờ 'Thiếu giờ', ticket trống '—'", () => {

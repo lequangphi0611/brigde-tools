@@ -55,11 +55,10 @@ input.picker { color: var(--ink-muted); }
 .draftsError { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .draftsError p { margin: 0; }
 .cDraftTicket { width: 120px; }
-.cDraftRef { width: 180px; }
 .draftTicket { font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oneLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* 190 B3: màn hẹp, mỗi dòng nháp thành một thẻ (ticket · tham chiếu · giờ, rồi nội dung), không cuộn ngang; bảng Jira nhường chỗ cho ticket. */
+/* 190 B3: màn hẹp, mỗi dòng nháp thành một thẻ (ticket · giờ, rồi nội dung), không cuộn ngang; bảng Jira nhường chỗ cho ticket. */
 @media (max-width: 599px) {
   /* 192: nhãn ngày chiếm chỗ còn lại của hàng mũi tên; ô ngày, "Hôm nay" và hai link xuống dưới. */
   .bar { row-gap: var(--space-3); }
@@ -80,6 +79,6 @@ input.picker { color: var(--ink-muted); }
   .draftsTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .draftsTable .row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); padding: var(--space-2) 0; }
   .draftsTable .cell { display: block; padding: 0; }
-  .draftsTable .cell:nth-child(3) { order: 1; flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
-  .draftsTable .cell:nth-child(4) { margin-left: auto; }
+  .draftsTable .cell:nth-child(2) { order: 1; flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .draftsTable .cell:nth-child(3) { margin-left: auto; }
 }
