@@ -1,0 +1,15 @@
+/*
+ * Dáng chung của ô nhập, ô chọn, textarea (191 N2). Nơi dùng `composes: <lớp> from ".../shared/ui/TextControl.module.css"` rồi chỉ
+ * thêm phần riêng (bề rộng, flex, min-height; trong form: `width: 100%; max-width: 560px`).
+ * - Chọn đúng một dáng gốc: `control` (36px, 15px), `compact` (32px, 13px: ô tìm, ô ngày trên thanh công cụ) hoặc `area` (textarea).
+ * - Thêm khi cần: `mono` (14px), `invalid` (viền lỗi; `aria-invalid="true"` đã tự có viền này).
+ * Muốn đè một thuộc tính mà file này đặt (padding, viền, chữ…) thì viết `input.x` / `textarea.x`: thứ tự CSS giữa file này và
+ * file nơi dùng không bảo đảm sau khi build. Viền focus là `:focus-visible` chung của base.css.
+ */
+.control { min-width: 0; height: 36px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 24px; }
+.control[aria-invalid="true"] { border-color: var(--status-failed); }
+.control:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; }
+.compact { composes: control; height: var(--control-h); padding: 0 var(--space-2); font-size: 13px; line-height: 20px; }
+.area { composes: control; height: auto; padding: var(--space-2) var(--space-3); resize: vertical; }
+.mono { font-family: var(--font-mono); font-size: 14px; }
+.invalid { border-color: var(--status-failed); }

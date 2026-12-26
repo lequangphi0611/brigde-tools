@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto } from "./api.ts";
-import { checkDue, dueEcho, dueView, fullDay, isImportantSet, signalMap, withDue, withImportant } from "./signal-logic.ts";
+import { checkDue, dueEcho, dueView, fullDay, isImportantSet, quickDues, signalMap, withDue, withImportant } from "./signal-logic.ts";
 
 const TODAY = "2026-12-01";
 
@@ -68,5 +68,17 @@ describe("150a vá tín hiệu trong bảng", () => {
     expect(isImportantSet(withImportant(board, 1, true), { taskId: 1, important: true })).toBe(true);
     expect(isImportantSet(board, { taskId: 1, important: true })).toBe(false);
     expect(isImportantSet(board, { taskId: 1, important: false })).toBe(true);
+  });
+});
+
+describe("192 AC-15 hạn nhanh theo ngày của server", () => {
+  it("có Hôm nay và Ngày mai, qua tháng và qua năm", () => {
+    expect(quickDues("2027-06-30", null)).toEqual([{ when: "today", due: "2027-06-30" }, { when: "tomorrow", due: "2027-07-01" }]);
+    expect(quickDues("2026-12-31", null)[1]).toEqual({ when: "tomorrow", due: "2027-01-01" });
+  });
+
+  it("đang có đúng hạn đó thì bỏ nút trùng", () => {
+    expect(quickDues("2027-06-30", "2027-06-30").map((d) => d.when)).toEqual(["tomorrow"]);
+    expect(quickDues("2027-06-30", "2027-07-01").map((d) => d.when)).toEqual(["today"]);
   });
 });

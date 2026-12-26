@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { StatusDto } from "./api.ts";
 import { RichText } from "./RichText.tsx";
 import { ENGINE_TITLE, engineBadge, engineLeadFor, engineNoteFor, engineProviderLabel, engineState } from "./status-labels.ts";
@@ -38,9 +39,9 @@ export function EngineLast({ run, now }: EngineLastProps) {
       data-provider={provider ?? undefined}
     >
       <div className={styles.head}>
-        <h4 id="status-engine-title" className="t-body-strong">
+        <h3 id="status-engine-title" className="t-body-strong">
           {ENGINE_TITLE}
-        </h4>
+        </h3>
         <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
       </div>
       {run === null ? <p className="t-meta">Chưa gọi lần nào</p> : null}
@@ -66,6 +67,11 @@ export function EngineLast({ run, now }: EngineLastProps) {
             <RichText text={engineNoteFor(provider, run.outcome)} />
           </p>
         </>
+      ) : null}
+      {run !== null && run.outcome !== "ok" ? (
+        <Link to="/queue" className={`${styles.queueLink} t-ui`} data-testid="status-engine-queue-link">
+          Mở Hàng đợi
+        </Link>
       ) : null}
     </div>
   );

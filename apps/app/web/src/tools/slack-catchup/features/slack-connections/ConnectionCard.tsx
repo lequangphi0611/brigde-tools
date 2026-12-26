@@ -142,8 +142,56 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
       <div className={styles.head}>
         <h3 id={titleId} ref={titleRef} tabIndex={-1} className={`${styles.heading} ${styles.wrap} t-body-strong`} data-testid="catchup-connection-name">{name}</h3>
         <StatusBadge tone={badgeTone(state)} data-testid="catchup-connection-state" data-state={state}>{copy.states[state]}</StatusBadge>
+        <p className={`${styles.host} t-meta`} data-testid="catchup-connection-host">{host}</p>
+        {layout.actions !== null ? (
+          <div className={`${styles.actions} ${styles.headActions}`}>
+            {layout.actions.check ? (
+              <span ref={checkSlot}>
+                <Button
+                  disabled={busy}
+                  aria-busy={check.isPending ? "true" : undefined}
+                  aria-label={check.isPending ? undefined : copy.checkLabel(name)}
+                  onClick={() => void runCheck()}
+                  data-testid="catchup-connection-check"
+                >
+                  {check.isPending ? copy.checking : copy.check}
+                </Button>
+              </span>
+            ) : null}
+            {layout.actions.replace ? (
+              <span ref={replaceSlot}>
+                <Button
+                  disabled={busy}
+                  aria-label={copy.replaceLabel(name)}
+                  onClick={() => {
+                    clearForm();
+                    setNote(null);
+                    setReplacing(true);
+                    setFocusTarget("input");
+                  }}
+                  data-testid="catchup-connection-replace"
+                >
+                  {copy.replace}
+                </Button>
+              </span>
+            ) : null}
+            <span ref={removeSlot}>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                aria-label={copy.removeLabel(name)}
+                onClick={() => {
+                  setNote(null);
+                  setConfirming(true);
+                }}
+                data-testid="catchup-connection-delete"
+              >
+                {copy.remove}
+              </Button>
+            </span>
+          </div>
+        ) : null}
       </div>
-      <p className={`${styles.host} t-meta`} data-testid="catchup-connection-host">{host}</p>
 
       {reason !== undefined ? (
         <Notice variant="warning" role="note" flush testId="catchup-connection-reentry" data-reason={reason} title={copy.reentry[reason].title}>
@@ -153,65 +201,22 @@ export function ConnectionCard({ connection, connections, onGone, onShowRevoke }
 
       {connection.state !== "not_connected" ? (
         <dl className={`${styles.facts} t-body`}>
-          <dt className="t-meta">{copy.facts.token}</dt>
-          <dd data-testid="catchup-connection-token">
-            <span className={styles.mono}>{connection.tokenHint}</span>
-            {connection.state === "needs_reentry" ? <span className={styles.warn}>{copy.facts.unusable}</span> : null}
-          </dd>
-          <dt className="t-meta">{copy.facts.savedAt}</dt>
-          <dd data-testid="catchup-connection-saved-at">{formatVnDateTime(connection.savedAt)}</dd>
-          <dt className="t-meta">{copy.facts.checkedAt}</dt>
-          <dd data-testid="catchup-connection-checked-at">{formatVnDateTime(connection.checkedAt)}</dd>
+          <div>
+            <dt className="t-meta">{copy.facts.token}</dt>
+            <dd data-testid="catchup-connection-token">
+              <span className={styles.mono}>{connection.tokenHint}</span>
+              {connection.state === "needs_reentry" ? <span className={styles.warn}>{copy.facts.unusable}</span> : null}
+            </dd>
+          </div>
+          <div>
+            <dt className="t-meta">{copy.facts.savedAt}</dt>
+            <dd data-testid="catchup-connection-saved-at">{formatVnDateTime(connection.savedAt)}</dd>
+          </div>
+          <div>
+            <dt className="t-meta">{copy.facts.checkedAt}</dt>
+            <dd data-testid="catchup-connection-checked-at">{formatVnDateTime(connection.checkedAt)}</dd>
+          </div>
         </dl>
-      ) : null}
-
-      {layout.actions !== null ? (
-        <div className={styles.actions}>
-          {layout.actions.check ? (
-            <span ref={checkSlot}>
-              <Button
-                disabled={busy}
-                aria-busy={check.isPending ? "true" : undefined}
-                aria-label={check.isPending ? undefined : copy.checkLabel(name)}
-                onClick={() => void runCheck()}
-                data-testid="catchup-connection-check"
-              >
-                {check.isPending ? copy.checking : copy.check}
-              </Button>
-            </span>
-          ) : null}
-          {layout.actions.replace ? (
-            <span ref={replaceSlot}>
-              <Button
-                disabled={busy}
-                aria-label={copy.replaceLabel(name)}
-                onClick={() => {
-                  clearForm();
-                  setNote(null);
-                  setReplacing(true);
-                  setFocusTarget("input");
-                }}
-                data-testid="catchup-connection-replace"
-              >
-                {copy.replace}
-              </Button>
-            </span>
-          ) : null}
-          <span ref={removeSlot}>
-            <Button
-              variant="ghost"
-              disabled={busy}
-              aria-label={copy.removeLabel(name)}
-              onClick={() => {
-                setNote(null);
-                setConfirming(true);
-              }}
-              data-testid="catchup-connection-delete"
-            >
-              {copy.remove}
-            </Button>
-          </span>
-        </div>
       ) : null}
 
       <div role="status">

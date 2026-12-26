@@ -126,7 +126,10 @@ test("AC-3 Bấm link title dòng Hàng đợi mở panel", async ({ page, harne
   await urlIs(page, "I_A");
   await expect(panel(page)).toBeVisible(T10);
   await expect(page.getByTestId("queue-page")).toBeAttached();
+  await page.getByTestId("nav-group-admin").click();
   await expect(page.getByTestId("nav-queue")).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeVisible();
 });
 
 test("AC-4 Link dòng vẫn trỏ tới trang issue (mở tab mới)", async ({ page, harness }) => {
@@ -440,7 +443,7 @@ test("AC-17 \"Mở issue bằng URL\" trên Inbox mở panel", async ({ page, ha
   await seedTranslated(harness, [issueA()]);
   await open(page);
   await expect(inboxRow(page, "I_A")).toBeVisible(T10);
-  await page.getByTestId("open-issue-url-input").fill("https://ghes.example/acme/web/issues/12");
+  await page.getByTestId("inbox-search-input").fill("https://ghes.example/acme/web/issues/12");
   await page.getByTestId("open-issue-url-submit").click();
 
   await urlIs(page, "I_A");
@@ -662,8 +665,9 @@ test("AC-24 Mở trang đầy đủ từ panel", async ({ page, harness }) => {
   await expect(page.getByTestId("issue-panel")).toHaveCount(0);
   await expect(page.getByTestId("issue-row")).toHaveCount(0);
 
+  // Đổi ở 192: Back về đúng danh sách với panel đang đọc (không đóng panel).
   await page.goBack();
-  await expect(page).toHaveURL(/\/\?state=all$/);
+  await urlIs(page, "I_A");
+  await expect(panel(page)).toBeVisible(T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
-  await expect(panel(page)).toHaveCount(0);
 });

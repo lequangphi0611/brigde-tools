@@ -1,11 +1,12 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
-import { vnDateOf } from "../domain/vn-date.ts";
+import { addVnDays, vnDateOf, type VnDate } from "../domain/vn-date.ts";
 import { draftDateOf, replaceDraftDay, ruleTicketsOf, type ManualDraftEntryInput, type ManualDraftIssue } from "../domain/worklog-draft.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
 import { draftEntryViewOf, type DraftDayView } from "./draft-views.ts";
 import type { LogBatchGate } from "./log-batch-gate.ts";
+import { MAX_BATCH_DAYS } from "./preview-log-batch.ts";
 
 export interface DraftDayDeps {
   readonly drafts: DraftRepository;
@@ -32,6 +33,23 @@ export class GetDraftDay {
       return { ok: true, date, today, version, entries };
     });
   }
+
+  /** 192 AC-32: các ngày còn nháp trong 31 ngày tới hôm nay (cùng khoảng với "Log đi"), mới nhất trước. Dòng thiếu giờ tính vào `lines`, không vào `minutes`. */
+  pending(userId: number): PendingDraftsView {
+    const today = vnDateOf(this.deps.clock.now());
+    const byDay = new Map<VnDate, { lines: number; minutes: number }>();
+    for (const e of this.deps.drafts.entriesBetween(userId, addVnDays(today, 1 - MAX_BATCH_DAYS), today)) {
+      const day = byDay.get(e.date) ?? { lines: 0, minutes: 0 };
+      byDay.set(e.date, { lines: day.lines + 1, minutes: day.minutes + (e.durationMinutes ?? 0) });
+    }
+    return { today, days: [...byDay].map(([date, d]) => ({ date, ...d })).sort((a, b) => (a.date < b.date ? 1 : -1)) };
+  }
+}
+
+/** Response `GET /drafts/pending`. */
+export interface PendingDraftsView {
+  readonly today: VnDate;
+  readonly days: readonly { readonly date: VnDate; readonly lines: number; readonly minutes: number }[];
 }
 
 export interface SaveDraftDayCommand {

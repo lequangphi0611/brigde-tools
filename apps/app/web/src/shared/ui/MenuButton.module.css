@@ -6,3 +6,7 @@
 .item:hover, .item:focus-visible { background: var(--surface-2); outline: none; }
 .item:focus-visible { border-color: var(--ai); }
 .separator { height: 1px; margin: var(--space-1) 0; background: var(--border-subtle); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .item { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}

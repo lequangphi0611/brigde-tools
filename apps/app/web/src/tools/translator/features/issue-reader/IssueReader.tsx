@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -9,8 +9,9 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageMessage, PageMessageMuted } from "../../../../shared/ui/PageMessage.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { ContentDto } from "./api.ts";
+import { PinControl } from "../inbox-pin/index.ts";
 import { ContentBlock } from "./ContentBlock.tsx";
-import { defaultJaOpen } from "./content-block.ts";
+import { defaultJaOpen, repeatsHeader } from "./content-block.ts";
 import { issueLabel } from "./issue-label.ts";
 import type { IssueLinkComponent } from "./issue-links.tsx";
 import { showSubIssues } from "./issue-relations.ts";
@@ -28,6 +29,9 @@ import { useIssuePage } from "./use-issue-page.ts";
 import { useIssueRelations } from "./use-issue-relations.ts";
 import { useRelisten } from "./use-relisten.ts";
 import { useTranslateNow } from "./use-translate-now.ts";
+import { registerLeaveState } from "../../../../shared/router/nav-memory.ts";
+import { keptUnreadState } from "./reading-handoff.ts";
+import { noteReadingUnread } from "./reading-return.ts";
 import { useMarkIssueRead, useMarkIssueUnread } from "../unread/index.ts";
 import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
 import { ViewModeSwitch } from "./ViewModeSwitch.tsx";
@@ -40,6 +44,8 @@ export interface IssueFrameParts {
   /** Quan tâm (106, khi đã khớp) + đánh dấu đã đọc/chưa đọc + chế độ hiển thị; null khi chưa có dữ liệu (loading, lỗi, không tìm thấy, chưa tải). */
   readonly controls: ReactNode;
   readonly mode: ViewMode;
+  /** Người xem vừa bấm "Đánh dấu chưa đọc" trong lượt này: vỏ chuyển tiếp sang trang đầy đủ (192). */
+  readonly keptUnread: boolean;
   /** Thân trang, đã bọc gốc ruột (`container-type: inline-size`). */
   readonly children: ReactNode;
 }
@@ -52,10 +58,14 @@ interface IssueReaderProps {
   readonly notFoundAction?: ReactNode;
   /** Link tới issue khác trong khối quan hệ (054b D-3): trang đầy đủ `Link` tới `/issues/$id`, panel `issuePanelNav(..., { push: true })`. */
   readonly issueLink: IssueLinkComponent;
+  /** Mở ra trong lúc issue đang được giữ là chưa đọc (192): không tự đánh dấu đã đọc. */
+  readonly initialKeptUnread?: boolean;
+  /** Vừa bấm Ghim / Bỏ ghim trong ruột, kèm trạng thái trước lúc bấm (panel: danh sách phía sau giữ chỗ cho dòng). */
+  readonly onPinToggle?: (issueId: string, wasPinned: boolean) => void;
 }
 
 /** Ruột trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái. Không biết vỏ nào bao quanh. */
-export function IssueReader({ issueId, frame, notFoundAction, issueLink }: IssueReaderProps) {
+export function IssueReader({ issueId, frame, notFoundAction, issueLink, initialKeptUnread = false, onPinToggle }: IssueReaderProps) {
   const isAdmin = useIsAdmin();
   const { value, retry } = useIssuePage(issueId);
   // 054b: quan hệ cha/con tải song song với trang (query riêng); chỉ hiện ở `ok` và "chưa tải nội dung".
@@ -65,7 +75,19 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
   const translateNow = useTranslateNow(issueId, translateNowCount);
   const relisten = useRelisten(issueId);
   // "Đánh dấu chưa đọc" trong lượt xem này: không tự đánh dấu lại cho tới khi rời trang / tải lại (reset theo `key` của route).
-  const [manualUnread, setManualUnread] = useState(false);
+  // Nhớ theo issue: j/k trong panel không đem cờ sang issue khác (issue đó vẫn tự đánh dấu đã đọc).
+  const [unreadIds, setUnreadIds] = useState<ReadonlySet<string>>(() => new Set(initialKeptUnread ? [issueId] : []));
+  const manualUnread = unreadIds.has(issueId);
+  // Sang mục menu khác rồi quay lại thì vẫn giữ.
+  const heldIds = useRef(unreadIds);
+  const keepUnread = (keep: boolean): void => {
+    const next = new Set(heldIds.current);
+    if (keep) next.add(issueId);
+    else next.delete(issueId);
+    heldIds.current = next;
+    setUnreadIds(next);
+  };
+  useEffect(() => registerLeaveState(() => keptUnreadState(heldIds.current.has(issueId))), [issueId]);
   const markRead = useMarkIssueRead();
   const markUnread = useMarkIssueUnread();
   useAutoMarkRead(issueId, value.state === "ok" ? value.data.read : null, value.state === "ok" && value.data.issue.contentsLoaded, manualUnread);
@@ -82,6 +104,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
       label,
       controls,
       mode,
+      keptUnread: manualUnread,
       children: (
         <div ref={rootRef} className={styles.reader}>
           {children}
@@ -167,17 +190,20 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
     <>
       {/* 106: nút Quan tâm đầu thanh (chỉ khi đã khớp GitHub login); lỗi và trạng thái gửi gắn theo issue (`key`). */}
       <InterestControl key={issueId} issueId={issueId} interest={interest} />
+      {issue.number !== null ? <PinControl key={`pin-${issueId}`} issueId={issueId} issueNumber={issue.number} {...(onPinToggle ? { onToggle: onPinToggle } : {})} /> : null}
       <MarkReadControl
         unread={read.unread}
         pending={markRead.isPending || markUnread.isPending}
         failed={markRead.isError || markUnread.isError}
         onMarkRead={() => {
-          setManualUnread(false);
+          keepUnread(false);
+          noteReadingUnread(issueId, false);
           markUnread.reset();
           markRead.mutate({ issueId, upTo: read.lastTranslatedAt });
         }}
         onMarkUnread={() => {
-          setManualUnread(true);
+          keepUnread(true);
+          noteReadingUnread(issueId, true);
           markRead.reset();
           markUnread.mutate({ issueId });
         }}
@@ -210,7 +236,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
     label,
     controls,
     <>
-      <header className={styles.head}>
+      <div className={styles.head}>
         <div className={styles.headMain}>
           {parentLine(false)}
           {viTitle !== null ? (
@@ -233,7 +259,6 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
             ) : (
               <span>{label}</span>
             )}
-            <span aria-hidden="true">·</span>
             <span>
               Cập nhật trên GitHub lúc <time dateTime={issue.ghUpdatedAt}>{formatTime(issue.ghUpdatedAt, now)}</time>
             </span>
@@ -247,7 +272,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
           <InterestAssignedNote interest={interest} />
         </div>
         <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} />
-      </header>
+      </div>
 
       {notices.error ? (
         <Notice variant="error" role="alert" testId="translate-now-error">
@@ -332,7 +357,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink }: Issue
         </div>
       ) : null}
 
-      {contents.filter((c) => c.kind !== "comment").map(renderBlock)}
+      {contents.filter((c) => c.kind !== "comment" && !repeatsHeader(c)).map(renderBlock)}
       {subIssueBlock(false)}
       {comments.length > 0 ? <h2 className={`${styles.sectionTitle} t-title-section`}>Bình luận ({comments.length})</h2> : null}
       {comments.map(renderBlock)}

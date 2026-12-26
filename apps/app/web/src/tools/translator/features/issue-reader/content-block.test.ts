@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ContentDto } from "./api.ts";
-import { blockLayout, contentEmptyText, defaultJaOpen } from "./content-block.ts";
+import { blockLayout, contentEmptyText, defaultJaOpen, repeatsHeader } from "./content-block.ts";
 
 const content = (over: Partial<ContentDto> = {}): ContentDto => ({
   id: "c1",
@@ -44,5 +44,25 @@ describe("blockLayout", () => {
     expect(blockLayout(content({ translation: tr(true) }), "parallel", false).stale).toBe(true);
     expect(blockLayout(content({ translation: tr(false) }), "parallel", false).stale).toBe(false);
     expect(blockLayout(content({ source: " ", translation: tr(true) }), "parallel", false).stale).toBe(false);
+  });
+});
+
+describe("192 A2: tiêu đề đã có ở đầu trang thì không lặp lại thành khối", () => {
+  const translation = { text: "Tiêu đề", stale: false, translatedAt: "2026-12-01T00:00:00Z" };
+  const title = { id: "t", kind: "title", author: null, ghCreatedAt: null, ghUpdatedAt: "2026-12-01T00:00:00Z", source: "題", translation, job: null } as unknown as ContentDto;
+
+  it("dịch xong, không còn việc gì → ẩn", () => {
+    expect(repeatsHeader(title)).toBe(true);
+  });
+
+  it("chưa dịch, bản cũ, đang dịch hay lỗi → vẫn hiện khối", () => {
+    expect(repeatsHeader({ ...title, translation: null })).toBe(false);
+    expect(repeatsHeader({ ...title, translation: { ...translation, stale: true } })).toBe(false);
+    expect(repeatsHeader({ ...title, job: { state: "running" } as unknown as ContentDto["job"] })).toBe(false);
+  });
+
+  it("mô tả và comment không bao giờ ẩn", () => {
+    expect(repeatsHeader({ ...title, kind: "body" })).toBe(false);
+    expect(repeatsHeader({ ...title, kind: "comment" })).toBe(false);
   });
 });

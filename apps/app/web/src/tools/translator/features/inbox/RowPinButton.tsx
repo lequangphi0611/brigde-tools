@@ -1,6 +1,6 @@
 import { IconPin } from "../../../../shared/ui/Icons.tsx";
 import { Tooltip } from "../../../../shared/ui/Tooltip.tsx";
-import { PIN_NAME, pinButtonView } from "./inbox-pin.ts";
+import { PIN_NAME, pinButtonView } from "../inbox-pin/index.ts";
 import styles from "./IssueRow.module.css";
 
 interface RowPinButtonProps {

@@ -10,13 +10,11 @@ const none = { soon: false, important: false };
 const DAY = "2026-12-01";
 const shape = (view: ReturnType<typeof groupView>) => view.rows.map((r) => (r.kind === "item" ? r.candidate.ref.id : `gone ${refKey(r.ref)}`));
 
-describe("151a AC-6 mặc định mở hay gập", () => {
-  it.each([
-    [0, false, true],
-    [2, false, true],
-    [3, false, false],
-    [0, true, false],
-  ])("%i mục trong Hôm nay, màn hẹp %s → mở %s", (count, narrow, open) => expect(openByDefault(count, narrow)).toBe(open));
+describe("192 AC-16 khu gợi ý mặc định mở hay gập", () => {
+  it("cửa sổ rộng: mở, chọn đủ ba việc cũng không tự gập; màn hẹp: gập", () => {
+    expect(openByDefault(false)).toBe(true);
+    expect(openByDefault(true)).toBe(false);
+  });
 });
 
 describe("151a AC-7 khi nào sắp lại", () => {

@@ -1,6 +1,5 @@
-/* Gợi ý cho hôm nay (151a). Khu nằm ngoài dải, ngay sau nó, trước bảng sticky. Không nền, không khung. */
-/* Lề trên âm: dải để sẵn 24px dưới nó, khu này đứng gần dải hơn bảng (12px trên, 24px dưới). */
-.area { display: grid; grid-template-columns: repeat(2, minmax(0, 480px)); gap: var(--space-3) var(--space-8); align-items: start; margin: calc(-1 * var(--space-3)) 0 var(--space-6); }
+/* Gợi ý cho hôm nay (151a). Khu nằm ngoài dải, ngay sau nó trong DOM; vị trí trong khu Hôm nay ở `TodayStrip.module.css` (192). */
+.area { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; min-width: 0; }
 .group { min-width: 0; }
 .head { display: flex; align-items: center; gap: var(--space-2); height: 24px; color: var(--ink-muted); white-space: nowrap; }
 .heading { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -34,9 +33,6 @@
 /* Đang gửi: chỉ mờ khi chờ lâu, như "Chọn lại". */
 .busy button[aria-disabled="true"] { cursor: default; animation: dim 0s linear 400ms forwards; }
 @keyframes dim { to { color: var(--ink-muted); } }
-@media (max-width: 899px) {
-  .area { grid-template-columns: minmax(0, 1fr); }
-}
 /* 900–1099px: sidebar còn, mỗi nhóm chỉ khoảng 280px. Dòng lý do chạy cả bề ngang dưới nút, để tên chủ đề còn chỗ. */
 @media (min-width: 900px) and (max-width: 1099px) {
   .head { gap: var(--space-1); }

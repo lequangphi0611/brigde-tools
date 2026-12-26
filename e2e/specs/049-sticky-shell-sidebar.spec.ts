@@ -55,7 +55,7 @@ test("AC-1 Cửa sổ rộng: cuộn nội dung dài thì sidebar đứng yên",
   await expect(page.getByTestId("nav-inbox")).toBeInViewport();
 });
 
-test("AC-2 Cửa sổ hẹp giữ thanh ngang trên cùng, cuộn theo trang (chặn hồi quy)", async ({ page, harness }) => {
+test("AC-2 Cửa sổ hẹp giữ thanh ngang trên cùng, dính đỉnh khi cuộn (chặn hồi quy)", async ({ page, harness }) => {
   await page.setViewportSize({ width: 720, height: 900 });
   await seedTranslated(harness);
   await openLongIssue(page);
@@ -64,11 +64,14 @@ test("AC-2 Cửa sổ hẹp giữ thanh ngang trên cùng, cuộn theo trang (ch
   const before = await sidebar.boundingBox();
   expect(before).not.toBeNull();
   expect(before!.y).toBeLessThanOrEqual(1);
-  expect(before!.height).toBeLessThan(450);
+  expect(before!.height).toBeLessThanOrEqual(52.5);
+  expect(before!.width).toBeGreaterThanOrEqual(719);
 
   await scrollToBottom(page);
 
+  // (192) Thanh trên dính đỉnh, vẫn chỉ là một thanh mỏng.
   const after = await sidebar.boundingBox();
   expect(after).not.toBeNull();
-  expect(after!.y).toBeLessThan(-before!.height);
+  expect(Math.abs(after!.y)).toBeLessThanOrEqual(1);
+  expect(after!.height).toBeLessThanOrEqual(52.5);
 });

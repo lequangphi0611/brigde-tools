@@ -21,6 +21,7 @@ import {
   type SelfGrantItemView,
 } from "./project-list-logic.ts";
 import { useMarkProjectsSeen, useProjectManage, useProjectRestricted } from "./use-project-manage.ts";
+import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import styles from "./ProjectListBlock.module.css";
 
 type FocusTarget = { readonly to: "heading" } | { readonly to: "remove" | "close-rule"; readonly seq: number };
@@ -68,7 +69,10 @@ export function ProjectListBlock() {
       <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`${styles.heading} t-title-section`}>{listCopy.heading}</h2>
       <p className={`${styles.muted} t-meta`}>{listCopy.intro}</p>
       {state !== "loading" && state !== "error" ? (
-        <p className={`${styles.muted} t-meta`} data-testid="admin-projects-restricted-help">{`${listCopy.restrictedHelp} ${restrictedDefault}`}</p>
+        <details className={styles.more}>
+          <summary className={`${styles.moreSummary} t-meta`}>{listCopy.restrictedHelpSummary}</summary>
+          <p className={`${styles.muted} t-meta`} data-testid="admin-projects-restricted-help">{`${listCopy.restrictedHelp} ${restrictedDefault}`}</p>
+        </details>
       ) : null}
       {removed !== null ? (
         <p className={`${styles.muted} t-meta`} role="status" data-testid="admin-projects-removed">
@@ -105,7 +109,7 @@ export function ProjectListBlock() {
               <th scope="col" className="t-label">{listCopy.colBoard}</th>
               <th scope="col" className="t-label">{listCopy.colAddedBy}</th>
               <th scope="col" className="t-label">{listCopy.colMembers}</th>
-              <th scope="col"><span className="sr-only">{listCopy.colActions}</span></th>
+              <th scope="col" className="t-label">{listCopy.colActions}</th>
             </tr>
           </thead>
           <tbody>
@@ -176,7 +180,7 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onCl
       <td className={styles.board}>
         <span className={styles.line}>
           <span className="t-body-strong">{name}</span>
-          {isNew ? <span className={`${styles.chip} t-label`} data-testid="admin-project-new">{listCopy.newChip}</span> : null}
+          {isNew ? <StatusBadge tone="accent" data-testid="admin-project-new">{listCopy.newChip}</StatusBadge> : null}
         </span>
         <span className={`${styles.meta} t-meta`}>{sourceLine(row)}</span>
         {selfGrants !== null ? <SelfGrants view={selfGrants} /> : null}
@@ -197,7 +201,7 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onCl
       </td>
       <td className={styles.cell}>
         <span className={`${styles.label} t-label`} aria-hidden="true">{listCopy.colMembers}</span>
-        <span className="t-ui" data-testid="admin-project-members" data-count={String(row.memberCount)}>{row.memberCount}</span>
+        <span className={`${styles.count} t-ui`} data-testid="admin-project-members" data-count={String(row.memberCount)}>{row.memberCount}</span>
       </td>
       <td className={styles.actions}>
         <div className={styles.actionStack}>

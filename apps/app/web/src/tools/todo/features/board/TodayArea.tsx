@@ -49,7 +49,7 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
   const [choice, setChoice] = useState<{ readonly day: string; readonly open: boolean } | null>(null);
   const [expandedOn, setExpandedOn] = useState<{ readonly day: string; readonly groups: Expanded } | null>(null);
   const expanded = expandedOn?.day === day ? expandedOn.groups : COLLAPSED;
-  const open = choice?.day === day ? choice.open : openByDefault(view.items.length, narrow);
+  const open = choice?.day === day ? choice.open : openByDefault(narrow);
 
   const found: Suggestions = suggest(day, taskCandidates(board, intents), [...board.today.items, ...(board.today.previous?.items ?? [])]);
   const key = arrangementKey(day, board.today.items, open);
@@ -127,7 +127,7 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
   };
 
   return (
-    <>
+    <div className={styles.zone}>
       <TodayStrip
         {...strip}
         headExtra={
@@ -141,7 +141,11 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
           ) : null
         }
       />
-      {shown ? <TodaySuggestions day={day} groups={groups} busy={busy} onAdd={add} onExpand={expand} onFocusLost={focusLost} /> : null}
-    </>
+      {shown ? (
+        <div className={styles.aside}>
+          <TodaySuggestions day={day} groups={groups} busy={busy} onAdd={add} onExpand={expand} onFocusLost={focusLost} />
+        </div>
+      ) : null}
+    </div>
   );
 }

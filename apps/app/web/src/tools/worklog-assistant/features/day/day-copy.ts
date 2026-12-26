@@ -1,6 +1,9 @@
 /** Copy trang "Worklog theo ngày" (spec 090, mục UI, nguyên văn). Không câu nào chứa token, định danh Jira hay địa chỉ Jira. */
 export const copy = {
   title: "Worklog của tôi",
+  emptyHint: "Bấm Soạn log để kể việc cho AI hoặc tự nhập từng dòng.",
+  listRegion: "Worklog trong ngày",
+  draftsRegion: "Bảng nháp",
   today: "Hôm nay",
   weekdays: ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"] as readonly string[],
   prev: "Ngày trước",
@@ -13,8 +16,8 @@ export const copy = {
   /** Link tới trang Lịch worklog (091 UI-2). */
   calendarLink: "Xem lịch",
   /** Link tới trang Soạn log bằng chat (095 UI-3). */
-  chatLink: "Soạn bằng chat",
-  total: (duration: string) => `Tổng: ${duration}`,
+  chatLink: "Soạn log",
+  total: (duration: string) => `${duration} đã log`,
   readAt: (hm: string) => `Cập nhật lúc ${hm}`,
   refresh: "Làm mới",
   refreshing: "Đang làm mới…",
@@ -41,14 +44,22 @@ export const copy = {
   /** Khối "Nháp chưa log" (130, mục UI). */
   drafts: {
     title: "Nháp chưa log",
-    openLink: "Mở trang soạn",
-    total: (duration: string) => `Tổng nháp: ${duration}`,
-    note: "Chưa log lên Jira, không cộng vào tổng ở trên.",
-    missing: (n: number) => `${n} dòng thiếu giờ, chưa tính vào tổng nháp.`,
-    columns: { ticket: "Ticket", ref: "Tham chiếu", description: "Mô tả", duration: "Giờ" },
+    openLink: "Sửa nháp",
+    /** Mở hộp kiểm và xác nhận ngay ở trang ngày (192 AC-25). */
+    log: "Log lên Jira",
+    note: "chưa lên Jira.",
+    missing: (n: number) => `${n} dòng thiếu giờ.`,
+    columns: { ticket: "Ticket", description: "Mô tả", duration: "Giờ" },
     none: "—",
     missingDuration: "Thiếu giờ",
     error: "Không đọc được nháp của ngày này.",
+  },
+  /** 192 AC-32: còn nháp ở nhiều ngày (trang ngày và trang soạn). */
+  pending: {
+    region: "Nháp chưa log ở nhiều ngày",
+    text: (days: number, duration: string) => `Còn nháp chưa log ở ${days} ngày, tổng ${duration}`,
+    more: (n: number) => `và ${n} ngày khác`,
+    log: (days: number) => `Log cả ${days} ngày…`,
   },
   noTotal: "Chưa có tổng giờ của ngày này: app chỉ tính tổng khi đọc đủ worklog từ Jira.",
   retry: "Thử lại",

@@ -22,6 +22,8 @@ export interface ToolNavItem {
   readonly testId: string;
   /** Mục được đánh dấu `aria-current="page"` khi URL khớp **chính xác** một trong các route này. */
   readonly activeOn: ReadonlyArray<NonNullable<LinkProps["to"]>>;
+  /** Nơi mục đứng trong menu (192): vắng = việc hằng ngày, trong nhóm của tool; `setup` = nhóm "Thiết lập" của từng người; `admin` = nhóm "Quản trị". */
+  readonly section?: "setup" | "admin";
   /** Hook do tool cung cấp (ADR-0017): `null` = không huy hiệu. Sidebar gọi nó ở mục có trường này. */
   readonly useBadge?: () => NavBadge | null;
   /** Trang chỉ admin (061): sidebar bỏ mục với member (hook huy hiệu không mount, không poll); route tương ứng gọi `requireAdminPage`. */

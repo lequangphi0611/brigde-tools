@@ -8,10 +8,8 @@ import { refKey, type Candidate, type SuggestionGroup, type SuggestionRef, type 
 
 /** Số việc mỗi nhóm khi chưa bấm "Xem cả n". */
 export const GROUP_SIZE = 3;
-/** Dải đủ chừng này mục (kể cả đã xong) thì khu mặc định gập, như danh sách việc hôm trước (147). */
-const FOLDS_AT = 3;
-
-export const openByDefault = (todayCount: number, narrow: boolean): boolean => !narrow && todayCount < FOLDS_AT;
+/** Cửa sổ rộng: khu đứng ở cột phải nên mặc định mở và chỉ gập khi người dùng bấm (192 AC-16). Màn hẹp: gập, để bảng lên cao. */
+export const openByDefault = (narrow: boolean): boolean => !narrow;
 
 /** Khoá sắp lại: ngày, các mục Hôm nay (không kể thứ tự) và mở hay gập. */
 export const arrangementKey = (day: string, todayItems: readonly SuggestionRef[], open: boolean): string =>

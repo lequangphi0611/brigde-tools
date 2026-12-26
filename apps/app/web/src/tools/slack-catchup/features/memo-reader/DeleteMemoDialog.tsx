@@ -49,7 +49,7 @@ export function DeleteMemoDialog({ state, onConfirm, onClose }: DeleteMemoDialog
         </p>
       ) : null}
       <div ref={actions} className={styles.dialogActions} onKeyDown={ignoreRepeatedKey}>
-        <Button variant="primary" disabled={pending} onClick={onConfirm} data-testid="catchup-memo-delete-confirm">
+        <Button variant="danger" disabled={pending} onClick={onConfirm} data-testid="catchup-memo-delete-confirm">
           {pending ? deleteCopy.deleting : deleteCopy.confirm}
         </Button>
         <Button disabled={pending} onClick={onClose} data-testid="catchup-memo-delete-close">{deleteCopy.keep}</Button>

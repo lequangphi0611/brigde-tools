@@ -28,7 +28,6 @@ const V1: RuleSetDto = {
       defaultLogTicket: null,
       workTypeTickets: [],
       signals: { jiraPrefixes: [], repos: [], keywords: [] },
-      referencePatterns: ["OPS-{số}"],
     },
   ],
 };

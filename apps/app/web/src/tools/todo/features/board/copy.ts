@@ -34,6 +34,7 @@ export const todoCopy = {
   setDue: "Đặt hạn",
   changeDue: "Đổi hạn",
   clearDue: "Bỏ hạn",
+  quickDue: { today: "Hôm nay", tomorrow: "Ngày mai" },
   dueToday: "Hạn hôm nay",
   dueTomorrow: "Hạn ngày mai",
   dueOn: (day: string): string => `Hạn ${day}`,

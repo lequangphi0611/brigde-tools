@@ -118,7 +118,6 @@ const SAO_MAI_RULES = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["sao-mai/{tên}#{số}"],
   },
 ];
 
@@ -150,7 +149,6 @@ const EMPTY_ALL_BLOCKED = "Mọi dòng đều bị chặn: sửa ở bảng nhá
 const BLOCK_LABEL = {
   ticket_missing: "Thiếu ticket log",
   duration_missing: "Thiếu giờ",
-  reference_missing: "Thiếu tham chiếu đúng mẫu",
   ticket_not_found: "Jira không thấy ticket",
 } as const;
 const WARN_OUTSIDE = "Ngoài bộ rule";
@@ -517,7 +515,7 @@ test("AC-1 Log một ngày từ bảng ngày: hộp tóm tắt, ghi đúng, kế
   // Xác nhận.
   const { body: res, sent } = await clickConfirm(page);
   expectStatus(res, 200, "POST /log-batch");
-  expect(sent).toEqual({ days: [{ date: TODAY, version: 1 }], entryIds: [1, 2] });
+  expect(sent).toEqual({ days: [{ date: TODAY, version: 1 }], entryIds: [1, 2], starts: [{ entryId: 1, startTime: "11:00" }, { entryId: 2, startTime: "12:30" }] });
   await expectDialogState(page, "done");
   await expect(dialog(page).getByTestId("worklog-log-title")).toHaveText(TITLE_DONE);
   await expectResultSummary(page, 2, 2);
@@ -528,8 +526,8 @@ test("AC-1 Log một ngày từ bảng ngày: hộp tóm tắt, ghi đúng, kế
   await expect(dialog(page).getByTestId("worklog-log-line")).toHaveCount(0);
 
   expect(await harness.jiraWrites()).toEqual([
-    write("SM-1", "2026-12-11T09:00:00.000+0700", 90, "Sửa form đăng nhập sao-mai/web#12"),
-    write("SM-2", "2026-12-11T10:30:00.000+0700", 60, "Họp daily"),
+    write("SM-1", "2026-12-11T11:00:00.000+0700", 90, "Sửa form đăng nhập sao-mai/web#12"),
+    write("SM-2", "2026-12-11T12:30:00.000+0700", 60, "Họp daily"),
   ]);
   expect(await harness.jiraWorklogWrites()).toBe(2);
   expect(await harness.jiraMyselfCalls()).toBe(myselfBefore + 1);
@@ -550,8 +548,8 @@ test("AC-1 Log một ngày từ bảng ngày: hộp tóm tắt, ghi đúng, kế
   await expect(logged).toHaveCount(3, T10);
   for (const r of [
     { key: "SM-7", start: "09:00", dur: "2h" },
-    { key: "SM-1", start: "09:00", dur: "1h 30m" },
-    { key: "SM-2", start: "10:30", dur: "1h" },
+    { key: "SM-1", start: "11:00", dur: "1h 30m" },
+    { key: "SM-2", start: "12:30", dur: "1h" },
   ]) {
     const row = logged.filter({ hasText: r.key });
     await expect(row, `Đã log ${r.key}`).toHaveCount(1);
@@ -569,7 +567,7 @@ test("AC-1 Log một ngày từ bảng ngày: hộp tóm tắt, ghi đúng, kế
   // Trang Worklog theo ngày (090) thấy worklog vừa ghi.
   await page.goto(`${DAY_URL}?date=${TODAY}`);
   await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", "ready", T10);
-  await expect(page.getByTestId("worklog-day-total")).toHaveText(BOARD_TOTAL("4h 30m"), T10);
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("4h 30m đã log", T10);
   await expect(page.getByTestId("worklog-day-total")).toHaveAttribute("data-seconds", "16200");
 });
 
@@ -577,10 +575,10 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await standard(harness, page);
   const AC2: DraftLine[] = [
     line("SM-1", 60, "Sửa form sao-mai/web#12"), // 1
-    line("SM-1", 30, "Sửa form"), // 2: không tham chiếu
+    line("SM-1", 30, ""), // 2: không description
     line("SM-1", null, "sao-mai/web#13"), // 3: không giờ
     line(null, 30, "Review"), // 4: không ticket
-    line("SM-2", 30, "Họp khách"), // 5: ticket theo loại việc, miễn tham chiếu
+    line("SM-2", 30, "Họp khách"), // 5: ticket theo loại việc
     line("QQ-5", 45, "Việc ngoài"), // 6: ngoài bộ rule, có trên Jira giả
     line("SM-404", 15, "sao-mai/web#14"), // 7: Jira giả trả 404
   ];
@@ -592,7 +590,7 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await expectDialogState(page, "ready");
   await expect(dialog(page).getByTestId("worklog-log-line")).toHaveCount(7);
   await expectLine(page, 1, { blocks: [], warnings: [] });
-  await expectLine(page, 2, { blocks: ["reference_missing"], warnings: [] });
+  await expectLine(page, 2, { blocks: ["description_missing"], warnings: [] });
   await expectLine(page, 3, { blocks: ["duration_missing"], warnings: [] });
   await expectLine(page, 4, { blocks: ["ticket_missing"] });
   await expectLine(page, 5, { blocks: [], warnings: [] });
@@ -619,9 +617,9 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await expectLogged(page, 5, "SM-2", "700002");
   await expectLogged(page, 6, "QQ-5", "700003");
   expect(await harness.jiraWrites()).toEqual([
-    write("SM-1", "2026-12-11T09:00:00.000+0700", 60, "Sửa form sao-mai/web#12"),
-    write("SM-2", "2026-12-11T10:00:00.000+0700", 30, "Họp khách"),
-    write("QQ-5", "2026-12-11T10:30:00.000+0700", 45, "Việc ngoài"),
+    write("SM-1", "2026-12-11T11:00:00.000+0700", 60, "Sửa form sao-mai/web#12"),
+    write("SM-2", "2026-12-11T12:00:00.000+0700", 30, "Họp khách"),
+    write("QQ-5", "2026-12-11T12:30:00.000+0700", 45, "Việc ngoài"),
   ]);
 
   // Bảng Nháp còn đúng dòng 2, 3, 4, 7, nội dung không đổi.
@@ -631,7 +629,7 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await expect(entries(page).nth(3)).toHaveAttribute("data-entry-id", "7");
   const remaining = await draftsOf(page.request, TODAY);
   expect(remaining.entries.map((e) => [e.id, e.logTicket, e.durationMinutes, e.description])).toEqual([
-    [2, "SM-1", 30, "Sửa form"],
+    [2, "SM-1", 30, ""],
     [3, "SM-1", null, "sao-mai/web#13"],
     [4, null, 30, "Review"],
     [7, "SM-404", 15, "sao-mai/web#14"],
@@ -651,7 +649,7 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   expect(blocked.json).toEqual({ error: "lines_blocked", entryIds: [2] });
   expect(await harness.jiraWorklogWrites()).toBe(3);
   await expectDraft(page.request, TODAY, remaining.version, [
-    [2, "SM-1", 30, "Sửa form"],
+    [2, "SM-1", 30, ""],
     [3, "SM-1", null, "sao-mai/web#13"],
     [4, null, 30, "Review"],
     [7, "SM-404", 15, "sao-mai/web#14"],
@@ -714,7 +712,7 @@ test("AC-3 Lỗi Jira theo dòng: dòng lỗi ở lại nháp, sửa rồi log l
   await expectSummary(page, { loggable: 2, blocked: 0, text: SUMMARY(2, "1h"), sub: SUMMARY_NONE_BLOCKED });
   const again = await clickConfirm(page);
   expectStatus(again.body, 200, "POST /log-batch (log lại)");
-  expect(again.sent).toEqual({ days: [{ date: TODAY, version: 2 }], entryIds: [2, 3] });
+  expect(again.sent).toEqual({ days: [{ date: TODAY, version: 2 }], entryIds: [2, 3], starts: [{ entryId: 2, startTime: "12:00" }, { entryId: 3, startTime: "12:30" }] });
   await expectDialogState(page, "done");
   await expectResultSummary(page, 2, 2);
   await expectLogged(page, 2, "SM-1", "700002");
@@ -722,8 +720,8 @@ test("AC-3 Lỗi Jira theo dòng: dòng lỗi ở lại nháp, sửa rồi log l
   const writes = await harness.jiraWrites();
   expect(writes).toHaveLength(5);
   expect(writes.slice(3)).toEqual([
-    write("SM-1", "2026-12-11T09:00:00.000+0700", 30, "b sao-mai/web#2"),
-    write("SM-2", "2026-12-11T09:30:00.000+0700", 30, "Họp"),
+    write("SM-1", "2026-12-11T12:00:00.000+0700", 30, "b sao-mai/web#2"),
+    write("SM-2", "2026-12-11T12:30:00.000+0700", 30, "Họp"),
   ]);
   expect((await draftsOf(page.request, TODAY)).entries).toEqual([]);
 });
@@ -850,7 +848,7 @@ test("AC-6 Chống bấm hai lần và lô dựa trên nháp cũ", async ({ page
   await tabA.bringToFront();
   const recheck = tabA.waitForResponse(isApi("GET", PREVIEW_API), T10);
   const stale = await clickConfirm(tabA);
-  expect(stale.sent).toEqual({ days: [{ date: TODAY, version: 1 }], entryIds: [1, 2] });
+  expect(stale.sent).toEqual({ days: [{ date: TODAY, version: 1 }], entryIds: [1, 2], starts: [{ entryId: 1, startTime: "11:00" }, { entryId: 2, startTime: "12:30" }] });
   expectStatus(stale.body, 409, "POST /log-batch (nháp cũ)");
   expect(stale.body.json).toEqual({ error: "draft_changed", dates: [TODAY] });
   expect((await recheck).status()).toBe(200);
@@ -873,15 +871,15 @@ test("AC-6 Chống bấm hai lần và lô dựa trên nháp cũ", async ({ page
   const posts = recordLogPosts(tabA);
   const twice = await waitFor(tabA, "POST", LOG_API, () => confirmBtn(tabA).dblclick());
   expectStatus(twice.body, 200, "POST /log-batch (bấm hai lần)");
-  expect(twice.sent).toEqual({ days: [{ date: TODAY, version: 2 }], entryIds: [1, 2] });
+  expect(twice.sent).toEqual({ days: [{ date: TODAY, version: 2 }], entryIds: [1, 2], starts: [{ entryId: 1, startTime: "11:00" }, { entryId: 2, startTime: "12:30" }] });
   await expectDialogState(tabA, "done");
   await expect(dialog(tabA).getByTestId("worklog-log-result-summary")).toHaveCount(1);
   await expect(dialog(tabA).getByTestId("worklog-log-result")).toHaveCount(2);
   await expectResultSummary(tabA, 2, 2);
   expect(posts, "một POST /log-batch").toHaveLength(1);
   expect(await harness.jiraWrites()).toEqual([
-    write("SM-1", "2026-12-11T09:00:00.000+0700", 90, "Sửa form đăng nhập sao-mai/web#12"),
-    write("SM-2", "2026-12-11T10:30:00.000+0700", 45, "Họp daily"),
+    write("SM-1", "2026-12-11T11:00:00.000+0700", 90, "Sửa form đăng nhập sao-mai/web#12"),
+    write("SM-2", "2026-12-11T12:30:00.000+0700", 45, "Họp daily"),
   ]);
 
   // Gửi lại đúng thân của lô vừa thành công: 409 draft_changed, không ghi gì.
@@ -994,8 +992,8 @@ test("AC-8 Đọc lại response của lần ghi: lệch ngày hoặc tác giả
   });
   // Thân gửi đi vẫn đúng giờ VN của dòng; response lệch chỉ sinh cảnh báo.
   expect(await harness.jiraWrites()).toEqual([
-    write("SM-1", "2026-12-11T09:00:00.000+0700", 90, "Sửa form đăng nhập sao-mai/web#12"),
-    write("SM-2", "2026-12-11T10:30:00.000+0700", 60, "Họp daily"),
+    write("SM-1", "2026-12-11T11:00:00.000+0700", 90, "Sửa form đăng nhập sao-mai/web#12"),
+    write("SM-2", "2026-12-11T12:30:00.000+0700", 60, "Họp daily"),
   ]);
   // Jira đã tạo: không log lại, nháp trống.
   expect((await draftsOf(page.request, TODAY)).entries).toEqual([]);

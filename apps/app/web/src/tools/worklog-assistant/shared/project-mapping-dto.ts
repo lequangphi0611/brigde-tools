@@ -15,7 +15,6 @@ export interface ProjectMappingDto {
   readonly defaultLogTicket: string | null;
   readonly workTypeTickets: readonly WorkTypeTicketDto[];
   readonly signals: { readonly jiraPrefixes: readonly string[]; readonly repos: readonly string[]; readonly keywords: readonly string[] };
-  readonly referencePatterns: readonly string[];
 }
 
 export const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -34,14 +33,12 @@ export function parseProjectMapping(json: unknown): ProjectMappingDto | null {
   }
   const s = json.signals;
   if (!isObject(s) || !isStringList(s.jiraPrefixes) || !isStringList(s.repos) || !isStringList(s.keywords)) return null;
-  if (!isStringList(json.referencePatterns)) return null;
   return {
     project: json.project,
     kind: json.kind,
     defaultLogTicket: json.defaultLogTicket,
     workTypeTickets,
     signals: { jiraPrefixes: [...s.jiraPrefixes], repos: [...s.repos], keywords: [...s.keywords] },
-    referencePatterns: [...json.referencePatterns],
   };
 }
 

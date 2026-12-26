@@ -34,7 +34,7 @@ export function LockConfirm({ member, onClose, onError }: LockConfirmProps) {
       ) : null}
       <div className={styles.actions}>
         <Button
-          variant="primary"
+          variant="danger"
           data-testid="member-lock-confirm"
           disabled={lock.isPending}
           aria-busy={lock.isPending ? "true" : undefined}

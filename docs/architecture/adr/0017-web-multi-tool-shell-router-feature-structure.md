@@ -114,6 +114,12 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-8,
 - Worklog Assistant: `WorklogReminderBanner` (`tools/worklog-assistant/features/reminder/`) là chỗ duy nhất poll query nhắc (60 giây, kể cả khi tab ẩn, bằng `refetchInterval` của TanStack Query); nó cũng chạy hiệu ứng tiêu đề tab (đọc tiêu đề gốc trong hiệu ứng lúc mount, trả lại khi unmount) và Web Notification. Nhịp 1,5 giây của tiêu đề khi tab ẩn là `setInterval` của hiệu ứng UI, không phải poll dữ liệu.
 - Đóng banner nhớ ở `localStorage` (`worklog-reminder-dismissed`), đồng bộ các tab bằng sự kiện `storage` (`useSyncExternalStore`); đây là trạng thái hiển thị, đúng luật "`localStorage` chỉ cho tuỳ chọn hiển thị". Khoá chống trùng thông báo `worklog-reminder-notified` cũng vậy.
 
+## Bổ sung 192: menu theo nhóm và nhớ chỗ (2026-12-25)
+- Menu một cột, nhóm gập được. Mặc định mỗi tool một nhóm; `ToolNavItem.section` (`shared/router/tool-definition.ts`) đưa mục của tool vào nhóm chung "Thiết lập" hoặc "Quản trị". Trạng thái gập, thu gọn ở `localStorage["bridge-tools.nav"]`, chỉ là tuỳ chọn hiển thị.
+- **Nhớ chỗ:** menu nhớ địa chỉ cuối của từng mục trong bộ nhớ (`shared/router/nav-memory.ts`), bỏ khi đăng xuất hoặc người khác vào. Trang muốn gửi thêm state khi rời thì `registerLeaveState`.
+- **Hỏi trước khi rời:** trang còn thay đổi chưa lưu đăng ký qua `shared/router/leave-question.ts`; shell không biết nội dung của tool. Hiện chỉ Worklog dùng; có nơi dùng thứ hai thì chuyển `LeaveGuard` sang `shared/`.
+- Nội dung người dùng gõ không vào `localStorage`. Ngoại lệ có tên: câu chat worklog đang gõ ở `sessionStorage`, gắn tên người gõ, bỏ khi đăng xuất hoặc người khác đăng nhập.
+
 ## Để mở (quyết định khi làm auth, không chặn ADR này)
 - Mở ra LAN nghĩa là bind ngoài `127.0.0.1`: cần đối chiếu chính sách dữ liệu công ty (ADR-0014). Cũng cần chọn có HTTPS trên LAN hay không (cookie phiên qua HTTP trong LAN có thể bị nghe lén), mở rộng allowlist `Host` **cùng lúc** với auth, và chống CSRF cho route `write`.
 - Lưu người dùng, phiên, quyền theo tool và theo project ở đâu và theo mô hình nào (Identity/Access context, migration mới).

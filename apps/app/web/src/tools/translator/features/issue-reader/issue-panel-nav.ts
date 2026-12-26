@@ -51,6 +51,8 @@ export function issuePanelNav<S extends object>(list: IssuePanelList, search: S,
     // `unmaskOnReload` phải nằm trong mask: router chỉ đọc nó từ vị trí đã che khi ghi `__tempKey` vào history (kiểm chứng e2e AC-10).
     mask: { to: "/issues/$id" as const, params: { id }, unmaskOnReload: true },
     unmaskOnReload: true,
+    // Vẫn ở danh sách đó: router không được cuộn trang về đầu (mặc định mỗi lần điều hướng). Vị trí cuộn do `usePanelLayout` giữ (192).
+    resetScroll: false as const,
     ...(panelOpen && !deeper ? { replace: true as const } : {}),
     // Kiểu `HistoryState` của TanStack không mở rộng được từ đây (gói history không resolve được); ép kiểu ở một chỗ này.
     // Panel đang mở: giữ nguyên state của mục hiện tại. Không thêm cờ vào mục không có cờ (panel mở bằng URL gõ `/?issue=X`, 031 AC-11),

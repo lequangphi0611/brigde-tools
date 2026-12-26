@@ -105,7 +105,7 @@ export function BulkGrantDialog({ members, onClose, onDone }: BulkGrantDialogPro
         </>
       )}
       {failed ? <p className={`${styles.error} t-meta`} role="alert" data-testid="member-bulk-error">{copy.bulkFailed}</p> : null}
-      <div className={styles.actions}>
+      <div className={`${styles.actions} ${styles.stickyActions}`}>
         <Button variant="primary" data-testid="member-bulk-save" disabled={busy || !canBulkGrant(sel, tools)} aria-busy={busy ? "true" : undefined} onClick={submit}>{copy.bulkSave}</Button>
         <Button variant="secondary" data-testid="member-bulk-cancel" onClick={onClose}>{copy.cancel}</Button>
       </div>

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
+import { IconChevron } from "../../../../shared/ui/Icons.tsx";
 import type { Disclosure } from "./MemoAppendix.tsx";
 import { readerCopy } from "./memo-reader-copy.ts";
 import type { ItemView, NoteGroup, PointView, UnsortedPoint } from "./memo-reader-logic.ts";
@@ -52,7 +53,7 @@ export function GroupSection({ group, items, unsorted, uncoveredMentions, memoTo
       {uncoveredMentions > 0 ? (
         <div className={styles.line} data-testid="catchup-waiting-mentions">
           <span className="t-meta">{readerCopy.waitingMentions(uncoveredMentions)}</span>
-          <Button variant="ghost" onClick={() => jumpTo("memo-mentions")} data-testid="catchup-waiting-mentions-link">{readerCopy.waitingMentionsLink}</Button>
+          <Button variant="ghost" flush="start" onClick={() => jumpTo("memo-mentions")} data-testid="catchup-waiting-mentions-link">{readerCopy.waitingMentionsLink}</Button>
         </div>
       ) : null}
     </section>
@@ -79,9 +80,10 @@ function Item({ item, memoTo, disclosure }: { readonly item: ItemView; readonly 
             </span>
           ))}
           {plainPoint ? null : (
-            <Button variant="ghost" aria-expanded={open} aria-controls={detailId} onClick={() => disclosure.toggle(key)} data-testid="catchup-item-toggle">
+            <button type="button" className={styles.more} aria-expanded={open} aria-controls={detailId} onClick={() => disclosure.toggle(key)} data-testid="catchup-item-toggle">
               {readerCopy.openItem(item.more)}
-            </Button>
+              <IconChevron size={14} />
+            </button>
           )}
         </div>
       ) : null}

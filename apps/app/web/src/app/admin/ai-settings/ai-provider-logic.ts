@@ -71,3 +71,6 @@ export function keepProviderError(prev: AiProviderView, next: AiProviderView): b
 
 /** "Xoá key" bị chặn khi provider đã lưu là `anthropic-api` (071 D-5, AC-10); chưa tải được provider thì không chặn (server vẫn chặn). */
 export const deleteKeyBlocked = (view: AiProviderView | undefined): boolean => view?.provider === "anthropic-api";
+
+/** 191 A7: đang dịch bằng Claude CLI thì khối Phạm vi key chung nói job tự dịch và Dịch ngay của mọi người không dùng key của app. */
+export const sharedScopeCliNote = (provider: AiProviderId): string | null => (provider === "claude-cli" ? copy.sharedScope.cliNote : null);

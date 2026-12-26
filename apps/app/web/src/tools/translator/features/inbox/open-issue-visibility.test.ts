@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { showOpenIssueForm } from "./open-issue-visibility.ts";
+import { canOpenByLink } from "./open-issue-visibility.ts";
 
-describe("117 AC-13 showOpenIssueForm", () => {
+describe("117 AC-13 canOpenByLink", () => {
   it("admin luôn hiện; member chỉ khi đã biết có board", () => {
-    expect(showOpenIssueForm({ isAdmin: true, noBoard: false })).toBe(true);
-    expect(showOpenIssueForm({ isAdmin: true, noBoard: true })).toBe(true);
-    expect(showOpenIssueForm({ isAdmin: false, noBoard: false })).toBe(true);
-    expect(showOpenIssueForm({ isAdmin: false, noBoard: true })).toBe(false);
+    expect(canOpenByLink({ isAdmin: true, noBoard: false })).toBe(true);
+    expect(canOpenByLink({ isAdmin: true, noBoard: true })).toBe(true);
+    expect(canOpenByLink({ isAdmin: false, noBoard: false })).toBe(true);
+    expect(canOpenByLink({ isAdmin: false, noBoard: true })).toBe(false);
   });
 });

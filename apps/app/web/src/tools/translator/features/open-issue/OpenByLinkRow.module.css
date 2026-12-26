@@ -1,0 +1,7 @@
+/* Hàng "Mở issue" dưới ô tìm khi ô đang là link (192 AC-8) và lỗi của lần mở. */
+.byLink { display: flex; flex-direction: column; gap: var(--space-2); max-width: 640px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-md); background: var(--ai-soft); }
+.row p { margin: 0; overflow-wrap: anywhere; }
+.errorTitle { display: flex; align-items: center; gap: var(--space-2); color: var(--status-failed); }
+.errorHint { color: var(--ink); }
+.errorHint code { font-family: var(--font-mono); }

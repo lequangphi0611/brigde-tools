@@ -351,7 +351,7 @@ async function expectCell(page: Page, date: string, want: CellWant) {
   const toggle = c.getByTestId("worklog-calendar-day-off-toggle");
   if (isWeekend(date)) await expect(toggle, date).toHaveCount(0);
   else {
-    const text = dayOff ? "Bỏ nghỉ" : "Nghỉ";
+    const text = dayOff ? "Bỏ nghỉ" : "Đánh dấu nghỉ";
     await expect(toggle, date).toHaveText(text);
     await expect(toggle, date).toHaveAttribute("aria-label", `${text}: ${dayName(date)}`);
     await expect(link.getByTestId("worklog-calendar-day-off-toggle"), date).toHaveCount(0);
@@ -413,7 +413,9 @@ async function expectAllTogglesDisabled(page: Page, disabled: boolean) {
     .toBe(true);
 }
 async function expectBarDisabled(page: Page) {
-  for (const id of ["view-month", "view-week", "prev", "next", "current"]) await expect(page.getByTestId(`worklog-calendar-${id}`), id).toBeDisabled();
+  for (const id of ["view-month", "view-week", "prev", "next"]) await expect(page.getByTestId(`worklog-calendar-${id}`), id).toBeDisabled();
+  // (192) Nút về kỳ hiện tại chỉ hiện khi bấm được.
+  await expect(page.getByTestId("worklog-calendar-current")).toHaveCount(0);
 }
 /** Bấm nút Nghỉ / Bỏ nghỉ của ô và trả response PUT/DELETE. */
 async function toggleDayOff(page: Page, date: string): Promise<Body> {
@@ -473,22 +475,22 @@ test("AC-1 Mở lịch tháng từ trang ngày", async ({ page, context, baseURL
   await expect(prev).toHaveText(/Tháng trước/);
   await expect(prev).toHaveAttribute("aria-label", "Tháng trước: Tháng 11/2026");
   await expect(page.getByTestId("worklog-calendar-next")).toHaveAttribute("aria-label", "Tháng sau: Tháng 1/2027");
-  await expect(page.getByTestId("worklog-calendar-current")).toHaveText("Tháng này");
-  await expect(page.getByTestId("worklog-calendar-current")).toBeDisabled();
+  await expect(page.getByTestId("worklog-calendar-current")).toHaveCount(0);
 
-  // Nav: không mục mới; "Worklog theo ngày" sáng ở trang lịch.
-  await expect(page.getByTestId("nav-worklog-day")).toHaveAttribute("aria-current", "page");
+  // (192) Nav: lịch có mục riêng và sáng ở trang lịch.
+  await expect(page.getByTestId("nav-worklog-calendar")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("nav-worklog-day")).not.toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("nav-worklog-home")).not.toHaveAttribute("aria-current", "page");
   await expect
     .poll(
       () =>
         page
           .getByTestId("app-sidebar")
-          .locator(`li[data-tool="${TOOL}"] [data-testid^="nav-worklog-"]`)
+          .locator('[data-testid^="nav-worklog-"]')
           .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))),
       T10,
     )
-    .toEqual(["nav-worklog-day", "nav-worklog-home"]);
+    .toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
 
   // Lưới: 5 hàng tuần (cắt theo tháng), 31 ô ngày; 30/11 và 01–03/01 không phải ô ngày.
   const grid = page.getByTestId("worklog-calendar-grid");
@@ -505,7 +507,7 @@ test("AC-1 Mở lịch tháng từ trang ngày", async ({ page, context, baseURL
   for (const date of DEC_DATES) await expectCell(page, date, decWant(date));
   await expect(allToggles(page)).toHaveCount(23);
   await expect(page.getByRole("link", { name: "Thứ Tư, 02/12/2026, 6h 59m, Thiếu", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Nghỉ: Thứ Năm, 03/12/2026", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đánh dấu nghỉ: Thứ Năm, 03/12/2026", exact: true })).toBeVisible();
 
   // Tổng tuần: chỉ hai tuần đầu có tổng.
   const w1 = weeks.nth(0).getByTestId("worklog-calendar-week-total");
@@ -722,7 +724,7 @@ test("AC-5 Bấm một ngày mở trang ngày của 090", async ({ page, context
   await expect(page).toHaveURL(/\/worklog-assistant\/day\?date=2026-12-07$/, T10);
   await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", "ready", T10);
   await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-date", "2026-12-07");
-  await expect(page.getByTestId("worklog-day-total")).toHaveText("Tổng: 8h");
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("8h đã log");
   const rows = page.getByTestId("worklog-day-row");
   await expect(rows).toHaveCount(2);
   expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-worklog-id")))).toEqual(["50005", "50006"]);
@@ -792,7 +794,7 @@ test("AC-6 Chuyển tháng, tháng tương lai, đánh dấu nghỉ trước", a
   await expect(page).toHaveURL(/\/worklog-assistant\/calendar$/, T10);
   await expectReady(page, "month", "2026-12-01", "2026-12-31");
   await expectLabel(page, "Tháng 12/2026");
-  await expect(page.getByTestId("worklog-calendar-current")).toBeDisabled();
+  await expect(page.getByTestId("worklog-calendar-current")).toHaveCount(0);
   expect(await harness.jiraWorklogReads()).toBe(4);
 
   // Tháng chứa maxDate xem được; Tháng sau vô hiệu ở đó.
@@ -823,8 +825,7 @@ test("AC-7 Xem theo tuần", async ({ page, context, baseURL, harness }) => {
   await expect(page.getByTestId("worklog-calendar-prev")).toHaveText(/Tuần trước/);
   await expect(page.getByTestId("worklog-calendar-prev")).toHaveAttribute("aria-label", "Tuần trước: 30/11 – 06/12/2026");
   await expect(page.getByTestId("worklog-calendar-next")).toHaveAttribute("aria-label", "Tuần sau: 14/12 – 20/12/2026");
-  await expect(page.getByTestId("worklog-calendar-current")).toHaveText("Tuần này");
-  await expect(page.getByTestId("worklog-calendar-current")).toBeDisabled();
+  await expect(page.getByTestId("worklog-calendar-current")).toHaveCount(0);
   await expect(page.getByTestId("worklog-calendar-week")).toHaveCount(1);
   await expect(page.getByTestId("worklog-calendar-day")).toHaveCount(7);
   for (const date of ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]) await expectCell(page, date, decWant(date));
@@ -1157,7 +1158,7 @@ test("AC-12 Đọc Jira đúng một lần mỗi lần cần", async ({ page, co
   await t03.click();
   await expect(t03).toBeDisabled();
   await expect(t03).toHaveAttribute("aria-busy", "true");
-  await expect(t03).toHaveText("Nghỉ");
+  await expect(t03).toHaveText("Đánh dấu nghỉ");
   await expect(cellOf(page, "2026-12-04").getByTestId("worklog-calendar-day-off-toggle")).toBeEnabled();
   seenSaving();
   await saveP;
@@ -1191,7 +1192,7 @@ test("AC-13 \"Hôm nay\" và tháng hiện tại theo giờ VN của server", as
   await expect(page).toHaveURL(/\/worklog-assistant\/calendar$/);
   await expectReady(page, "month", "2026-12-01", "2026-12-31");
   await expectLabel(page, "Tháng 12/2026");
-  await expect(page.getByTestId("worklog-calendar-current")).toBeDisabled();
+  await expect(page.getByTestId("worklog-calendar-current")).toHaveCount(0);
   await expectCell(page, "2026-12-01", { status: "today", seconds: 25200 });
   await expect(cellOf(page, "2026-12-01").getByTestId("worklog-calendar-day-status")).toHaveText("Hôm nay");
   for (const date of DEC_DATES.slice(1)) await expectCell(page, date, { status: isWeekend(date) ? "weekend" : "future", seconds: null });
@@ -1262,7 +1263,7 @@ test("AC-14 Quyền và không lộ dữ liệu", async ({ page, baseURL, browse
   });
   const adminRes = calendarDto(await openCal(page));
   await expectReady(page, "month", "2026-12-01", "2026-12-31");
-  await expect(page.getByTestId("nav-worklog-day")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("nav-worklog-calendar")).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("nav-worklog-jira-settings")).toBeVisible();
   await expectCell(page, "2026-12-03", { status: "short", seconds: 0 });
   await expectCell(page, "2026-12-01", { status: "short", seconds: 0 });
