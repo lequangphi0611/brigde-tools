@@ -1,0 +1,10 @@
+/*
+ * Dòng nhỏ treo ở mép trên vùng nội dung (199): `fixed` nên không đẩy bố cục, cao 20px nằm gọn trong đệm trên của thanh trang nên
+ * không che nút, và không nhận chuột. Trên panel issue (41), sidebar (42) và gợi ý bản mới (43).
+ */
+.line { position: fixed; z-index: 44; top: 0; left: 50%; transform: translateX(-50%); width: max-content; pointer-events: none; }
+.line:not(:empty) { padding: 0 var(--space-3); border-radius: 0 0 var(--radius-md) var(--radius-md); background: var(--nav-bg); color: var(--nav-ink); font-size: 12px; line-height: 20px; }
+.line[data-layout="sidebar"] { top: var(--bar-h); }
+@media (min-width: 900px) {
+  .line[data-layout="sidebar"] { left: calc((100% + var(--sidebar-width)) / 2); }
+}

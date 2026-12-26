@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "@tanstack/react-router";
 import { tools } from "../tool-registry.ts";
 import { bannerTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
+import { PageLoading } from "./PageLoading.tsx";
 import { hasSidebar } from "./shell-layout.ts";
 import { Sidebar } from "./Sidebar.tsx";
 import { WhatsNewHost } from "../whats-new/index.ts";
@@ -29,6 +30,7 @@ function ToolBanners() {
  * Modal Có gì mới (126) gắn cùng nhánh có sidebar, ngoài lưới `.shell`: mỗi lần nhánh này gắn với phiên đã đăng nhập thì hỏi một lần.
  * Gợi ý bản mới (129) gắn **một lần** ở vị trí thứ hai của Fragment, chung cho cả hai nhánh: đổi nhánh (đăng nhập, `/login` ↔ trang có sidebar)
  * chỉ thay phần tử thứ nhất, `NewVersionHost` không bị gắn lại (D-8); đứng sau nội dung nên ở cuối thứ tự Tab.
+ * Dòng "Đang tải trang…" (199) đứng sau cùng, cũng chung cho cả hai nhánh.
  */
 export function AppShell() {
   const { pathname } = useLocation();
@@ -50,6 +52,7 @@ export function AppShell() {
         <Outlet />
       )}
       <NewVersionHost layout={sidebar ? "sidebar" : "plain"} />
+      <PageLoading layout={sidebar ? "sidebar" : "plain"} />
     </>
   );
 }
