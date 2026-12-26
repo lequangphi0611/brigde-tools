@@ -153,7 +153,7 @@ describe("093 parseProjectMappings: lỗi (D-2, AC-9)", () => {
   });
 
   it("tối đa 100 lỗi", () => {
-    const issues = issuesOf(range(51, () => input({ project: "" })));
+    const issues = issuesOf(range(51, () => input({ project: "", defaultLogTicket: "SM 1" })));
     expect(issues).toHaveLength(RULE_SET_LIMITS.issues);
     expect(issues[0]).toEqual({ path: "rows", code: "too_many" });
     expect(issues[1]).toEqual({ path: "rows.0.project", code: "required" });

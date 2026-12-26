@@ -25,7 +25,7 @@ const LB = {
   YESTERDAY: "2026-12-10" as VnDate,
 } as const;
 
-/** Bộ rule của mai như 095: Sao Mai kiểu B, SM-1, họp → SM-2, mẫu `sao-mai/{tên}#{số}`. */
+/** Bộ rule của mai như 095: Sao Mai kiểu B, SM-1, họp → SM-2. */
 const LB_RULES: DraftRuleSet = {
   ruleSetId: 3,
   version: 2,
@@ -163,7 +163,7 @@ describe("096 LogDraftBatch: kiểm trước khi ghi (D-9, AC-12)", () => {
   it("phiên bản lệch → draft_changed { dates } (trước kiểm entryId); entryId lạ / của người khác / ngày khác → invalid_input; dòng bị chặn → lines_blocked; không gọi Jira", async () => {
     const s = setup();
     await s.connect();
-    const [a, b] = s.seed(LB.TODAY, [{}, { description: "Sửa form" }]);
+    const [a, b] = s.seed(LB.TODAY, [{}, { durationMinutes: null }]);
     const [y] = s.seed(LB.YESTERDAY, [{}], 2);
     const [other] = s.seed(LB.TODAY, [{}], 1, LB.AN);
     const day = (version = 1) => [{ date: "2026-12-11", version }];

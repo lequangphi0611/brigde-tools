@@ -35,6 +35,12 @@
     {
       "tool": "worklog-assistant",
       "audience": "everyone",
+      "kind": "feature",
+      "text": "\"Bộ rule\" không còn ô \"Mẫu tham chiếu\", và dòng nháp không bị chặn vì Description thiếu tham chiếu nữa."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
       "kind": "fix",
       "text": "Sửa một số lỗi."
     }

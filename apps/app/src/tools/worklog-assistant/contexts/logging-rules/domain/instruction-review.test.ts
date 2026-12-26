@@ -172,7 +172,7 @@ describe("098 AC-8 instructionReviewPromptOf", () => {
       "rewriting ONLY the prose",
       "Keep EVERY rule the user wrote: do not drop a rule and do not add a new rule.",
       "Keep the language of the original.",
-      "Never create a ticket, a reference pattern or a project that does not appear in the instruction or the table.",
+      "Never create a ticket or a project that does not appear in the instruction or the table.",
       "Problems of the table go ONLY into `findings` with kind `table_gap`; never put table changes into `rewrite`.",
       "`missing`:",
       "`contradiction`:",

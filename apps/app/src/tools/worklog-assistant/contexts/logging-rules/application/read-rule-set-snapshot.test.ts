@@ -10,7 +10,7 @@ import { SaveRuleSet } from "./save-rule-set.ts";
 
 const T0 = "2026-12-11T03:00:00.000Z";
 const T1 = "2026-12-11T04:30:00.000Z";
-const row = (project: string, pattern: string): ProjectMappingInput => ({
+const row = (project: string): ProjectMappingInput => ({
   project, kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] },
 });
 
@@ -40,9 +40,9 @@ describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
   });
 
   it("current trả phiên bản lớn nhất; of(owner, id, v) trả đúng phiên bản cũ sau khi đã có phiên bản mới (bất biến)", () => {
-    const v1 = save.save(2, { baseVersion: null, rows: [row("Core", "CORE-{so}")] });
+    const v1 = save.save(2, { baseVersion: null, rows: [row("Core")] });
     clock.set(T1);
-    save.save(2, { baseVersion: 1, rows: [row("Core", "CORE-{số}"), row("Ops", "OPS-{số}")] });
+    save.save(2, { baseVersion: 1, rows: [row("Core"), row("Ops")] });
     const id = v1.ok ? v1.ruleSet.ruleSetId : -1;
     expect(read.current(2)).toEqual({ ruleSetId: id, version: 2, savedAt: T1, rows: [expect.objectContaining({ project: "Core" }), expect.objectContaining({ project: "Ops" })], instruction: "" });
     expect(read.of(2, id, 1)).toEqual({ ok: true, snapshot: { ruleSetId: id, version: 1, savedAt: T0, rows: [expect.objectContaining({ project: "Core" })], instruction: "" } });
@@ -50,7 +50,7 @@ describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
   });
 
   it("bộ của người khác hoặc phiên bản không có → not_found", () => {
-    const mai = save.save(2, { baseVersion: null, rows: [row("Core", "CORE-{số}")] });
+    const mai = save.save(2, { baseVersion: null, rows: [row("Core")] });
     save.save(3, { baseVersion: null, rows: [] });
     const id = mai.ok ? mai.ruleSet.ruleSetId : -1;
     expect(read.of(3, id, 1)).toEqual({ ok: false, error: "not_found" });
@@ -65,7 +65,7 @@ describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
   });
 
   it("094: current = phiên bản hiện hành của bộ đang dùng (đổi bộ đang dùng thì current đổi; bộ đang dùng chưa có phiên bản → null)", () => {
-    const a = save.save(2, { baseVersion: null, rows: [row("Core", "CORE-{số}")], instruction: "A" });
+    const a = save.save(2, { baseVersion: null, rows: [row("Core")], instruction: "A" });
     const made = create.create(2, { name: "B" });
     const idB = made.ok ? made.ruleSet.id : -1;
     expect(read.current(2)).toMatchObject({ ruleSetId: a.ok ? a.ruleSet.ruleSetId : -1, instruction: "A" });
@@ -79,7 +79,7 @@ describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
     save.save(2, { baseVersion: null, rows: [] });
     const made = create.create(2, { name: "B" });
     const idB = made.ok ? made.ruleSet.id : -1;
-    save.save(2, { ruleSetId: idB, baseVersion: null, rows: [row("Ops", "OPS-{số}")], instruction: "v1" });
+    save.save(2, { ruleSetId: idB, baseVersion: null, rows: [row("Ops")], instruction: "v1" });
     clock.set(T1);
     save.save(2, { ruleSetId: idB, baseVersion: 1, rows: [], instruction: "v2" });
     expect(remove.delete(2, idB)).toEqual({ ok: true });
@@ -90,10 +90,10 @@ describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
   });
 
   it("099 AC-11: latest = phiên bản lớn nhất của bộ, dù không đang dùng; người khác, không có, đã xoá → not_found; chưa có phiên bản → snapshot null", () => {
-    const a = save.save(2, { baseVersion: null, rows: [row("Core", "CORE-{số}")] });
+    const a = save.save(2, { baseVersion: null, rows: [row("Core")] });
     const idA = a.ok ? a.ruleSet.ruleSetId : -1;
     clock.set(T1);
-    save.save(2, { baseVersion: 1, rows: [row("Core", "CORE-{số}")], instruction: "v2" });
+    save.save(2, { baseVersion: 1, rows: [row("Core")], instruction: "v2" });
     const made = create.create(2, { name: "B" });
     const idB = made.ok ? made.ruleSet.id : -1;
     expect(read.latest(2, idB)).toEqual({ ok: true, snapshot: null });

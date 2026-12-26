@@ -29,6 +29,12 @@ import styles from "./WorklogChatPage.module.css";
 
 const route = getRouteApi("/worklog-assistant/chat");
 
+/** Hộp log đang mở: ngày gửi cho preview, và mở từ đâu để trả focus khi đóng. */
+interface LogDialogRequest {
+  readonly dates: readonly string[];
+  readonly from: "board" | "chat";
+}
+
 /**
  * `/worklog-assistant/chat?date=` (095 D-12, UI-1): cột Chat + cột Bảng ngày (Đã log + Nháp). `?date=` giữ nguyên văn (server quyết), vắng
  * = hôm nay của server (`today` của query nhắc 092, cùng query với banner của shell: không thêm request). Trang không dùng đồng hồ hay múi
@@ -67,7 +73,6 @@ export function WorklogChatPage() {
   };
   const [turnError, setTurnError] = useState<TurnErrorView | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  // 192 AC-14: Back từ Bộ rule về đúng mục lịch sử này thì hộp mở lại và kiểm lại từ đầu.
   const [logDialog, setLogDialog] = useState<LogDialogRequest | null>(null);
   const boardLogRef = useRef<HTMLSpanElement>(null);
   // 192: lý do của lần kiểm gần nhất, còn trên bảng nháp sau khi đóng hộp (chỉ trong trang này).

@@ -24,7 +24,7 @@ const LB = {
   YESTERDAY: "2026-12-10" as VnDate,
 } as const;
 
-/** Bộ rule của mai như 095: Sao Mai kiểu B, SM-1, họp → SM-2, mẫu `sao-mai/{tên}#{số}`. */
+/** Bộ rule của mai như 095: Sao Mai kiểu B, SM-1, họp → SM-2. */
 const LB_RULES: DraftRuleSet = {
   ruleSetId: 3,
   version: 2,
@@ -151,14 +151,14 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     ]);
     expect(r.preview).toMatchObject({
       today: "2026-12-11",
-      days: [{ date: "2026-12-11", version: 1, loggableMinutes: 195, loggableLines: 3, blockedLines: 4 }],
+      days: [{ date: "2026-12-11", version: 1, loggableMinutes: 225, loggableLines: 4, blockedLines: 3 }],
       tickets: [
-        { ticket: "SM-1", summary: "Sao Mai dev", lines: 1, minutes: 90 },
+        { ticket: "SM-1", summary: "Sao Mai dev", lines: 2, minutes: 120 },
         { ticket: "SM-2", summary: "Sao Mai họp", lines: 1, minutes: 60 },
         { ticket: "QQ-5", summary: "Việc ngoài", lines: 1, minutes: 45 },
       ],
-      loggableLines: 3,
-      blockedLines: 4,
+      loggableLines: 4,
+      blockedLines: 3,
       maxLines: 30,
     });
     expect(r.preview.lines[0]).toEqual({ entryId: ids[0], date: "2026-12-11", logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form sao-mai/web#12", ticketSource: "rules", issueSummary: "Sao Mai dev", blocks: [], warnings: [], duplicates: [] });
@@ -471,9 +471,10 @@ describe("097 PreviewLogBatch: cảnh báo log trùng (D-2, AC-6)", () => {
     const s = setup();
     await s.connect();
     s.fake.setWorklogs(LB.T_MAI, jiraOf([jw("1", "2026-12-11", "09:00", 60)]));
-    s.seed(LB.TODAY, [{ logTicket: "SM-404", durationMinutes: 60, description: "Sửa form" }]);
+    s.fake.setIssueRead(LB.T_MAI, { key: "SM-1", status: 403 });
+    s.seed(LB.TODAY, [{ durationMinutes: 60, description: "Sửa form" }]);
     const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
-    expect(r).toMatchObject({ ok: true, preview: { loggableLines: 0, blockedLines: 1, lines: [{ blocks: ["ticket_not_found"], warnings: ["possible_duplicate"], duplicates: [{ worklogId: "1" }] }] } });
+    expect(r).toMatchObject({ ok: true, preview: { loggableLines: 0, blockedLines: 1, lines: [{ blocks: ["ticket_forbidden"], warnings: ["possible_duplicate"], duplicates: [{ worklogId: "1" }] }] } });
   });
 });
 

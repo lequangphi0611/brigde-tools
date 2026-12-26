@@ -68,13 +68,13 @@ describe("changedFieldsOf (099 AC-8)", () => {
 
 describe("ruleMappingsCompatible (099 AC-8)", () => {
   const reorder = (r: DraftRuleRow): DraftRuleRow => ({ ...r, workTypeTickets: [...r.workTypeTickets].reverse().reverse() });
-  it("đổi thứ tự hàng / ticket / mẫu → true", () => {
+  it("đổi thứ tự hàng / ticket → true", () => {
     expect(ruleMappingsCompatible(ROWS, [reorder(CORE), reorder(SAO_MAI)])).toBe(true);
   });
   it("đổi signals, kind (instruction không thuộc rows) → true", () => {
     expect(ruleMappingsCompatible(ROWS, [{ ...SAO_MAI, kind: "B", signals: { jiraPrefixes: [], repos: [], keywords: ["khác"] } }, CORE])).toBe(true);
   });
-  it("đổi/thêm/bỏ ticket mặc định, ticket loại việc, mẫu; đổi tên dự án → false", () => {
+  it("đổi/thêm/bỏ ticket mặc định, ticket loại việc; đổi tên dự án → false", () => {
     const variants: DraftRuleRow[][] = [
       [{ ...SAO_MAI, defaultLogTicket: "SM-9" }, CORE],
       [{ ...SAO_MAI, defaultLogTicket: null }, CORE],
@@ -83,9 +83,6 @@ describe("ruleMappingsCompatible (099 AC-8)", () => {
       [{ ...SAO_MAI, workTypeTickets: [{ workType: "Meeting", ticket: "SM-2" }, SAO_MAI.workTypeTickets[1]!] }, CORE],
       [{ ...SAO_MAI, workTypeTickets: [SAO_MAI.workTypeTickets[0]!] }, CORE],
       [{ ...SAO_MAI, workTypeTickets: [...SAO_MAI.workTypeTickets, { workType: "QA", ticket: "SM-4" }] }, CORE],
-      [{ ...SAO_MAI }, CORE],
-      [{ ...SAO_MAI }, CORE],
-      [{ ...SAO_MAI }, CORE],
       [{ ...SAO_MAI, project: "Sao Mai 2" }, CORE],
       [SAO_MAI],
     ];

@@ -36,7 +36,7 @@ describe("093b ruleTicketCheckPlan (D-2, AC-17)", () => {
     expect(ruleTicketCheckPlan(RULES_T)).toEqual({ keys: ["SMLOG-1", "SMLOG-2", "ADM-7"], toRead: ["SMLOG-1", "SMLOG-2", "ADM-7"], skipped: [], invalid: [] });
   });
 
-  it("mẫu tham chiếu (kể cả dạng khoá Jira), tiền tố, repo, từ khoá không bao giờ vào toRead", () => {
+  it("tiền tố, repo, từ khoá không bao giờ vào toRead", () => {
     const only = set([
       row({
         project: "Core API",

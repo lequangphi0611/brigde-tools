@@ -225,7 +225,7 @@ describe("101 rule (AC-9)", () => {
     expect(ruleReplyOf({ ...RULES, version: 3, rows: [] }, null, TODAY).text).toBe("Bộ rule đang dùng (phiên bản 3) chưa có dự án nào.");
   });
 
-  it("chi tiết: đủ bốn dòng, nhóm rỗng bỏ, instruction cắt 1000 + '…'", () => {
+  it("chi tiết: đủ ba dòng, nhóm rỗng bỏ, instruction cắt 1000 + '…'", () => {
     const r = ruleReplyOf(RULES, "sao mai", TODAY);
     expect(r.answer).toEqual({ type: "rule", status: "answered", link: "rules", range: null, logged: null });
     expect(r.text).toBe(
@@ -233,7 +233,6 @@ describe("101 rule (AC-9)", () => {
         "Dự án Sao Mai (kiểu B), bộ rule phiên bản 1:",
         "- Ticket log mặc định: SM-1",
         "- Ticket theo loại việc: họp → SM-2",
-        "- Mẫu tham chiếu: sao-mai/web#{số}",
         "- Nhận diện: tiền tố SM",
         "Instruction của bộ rule (áp cho mọi dự án):",
         "Description bắt đầu bằng động từ.",
@@ -241,11 +240,11 @@ describe("101 rule (AC-9)", () => {
     );
     const bare: DraftRuleRow = { project: "Rỗng", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } };
     expect(ruleReplyOf({ ...RULES, rows: [bare], instruction: "" }, "Rỗng", TODAY).text).toBe(
-      ["Dự án Rỗng (kiểu A), bộ rule phiên bản 1:", "- Ticket log mặc định: chưa đặt", "- Ticket theo loại việc: không có", "- Mẫu tham chiếu: không có", "- Nhận diện: không có"].join("\n"),
+      ["Dự án Rỗng (kiểu A), bộ rule phiên bản 1:", "- Ticket log mặc định: chưa đặt", "- Ticket theo loại việc: không có", "- Nhận diện: không có"].join("\n"),
     );
     const full: DraftRuleRow = { ...SAO_MAI, workTypeTickets: [{ workType: "họp", ticket: "SM-2" }, { workType: "review", ticket: "SM-3" }], signals: { jiraPrefixes: ["SM", "SMM"], repos: ["sao-mai/web"], keywords: ["sao mai"] } };
     const long = ruleReplyOf({ ...RULES, rows: [full], instruction: "é".repeat(1500) }, "Sao Mai", TODAY).text.split("\n");
-    expect(long.slice(2, 5)).toEqual(["- Ticket theo loại việc: họp → SM-2; review → SM-3", "- Mẫu tham chiếu: a#{số}; b#{số}", "- Nhận diện: tiền tố SM, SMM; repo sao-mai/web; từ khoá sao mai"]);
+    expect(long.slice(2, 4)).toEqual(["- Ticket theo loại việc: họp → SM-2; review → SM-3", "- Nhận diện: tiền tố SM, SMM; repo sao-mai/web; từ khoá sao mai"]);
     expect(long.at(-1)).toBe(`${"é".repeat(1000)}…`);
   });
 
