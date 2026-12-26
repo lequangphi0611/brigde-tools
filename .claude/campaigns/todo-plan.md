@@ -11,8 +11,8 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 194 kế hoạch ngày mai | /feature | ✅ | cf256d1e |
-| 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | đang làm (e2e đã khoá, đang implement) | |
-| 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | đang làm (spec duyệt; viết e2e và code sau khi 197 xong) | |
+| 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | ✅ | 271416f1 |
+| 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | đang làm (spec duyệt; đang viết e2e) | |
 | 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | chờ (spec đã duyệt) | |
 | 5 | 196 số việc Hôm nay ở sidebar | /feature | chờ (spec đã duyệt) | |
 | 6 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
@@ -26,6 +26,8 @@ Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCAS
 - 195: khoá lại 146a (10 thành 11 lần Tab tới "Xoá"), 162, 197; không tự gỡ nhãn khi quên; bỏ canvas.
 - 196: màn hẹp phải mở menu mới thấy số; bỏ canvas.
 - 199: tách mức tool, kèm nén và cache ở server; sau deploy, tab cũ mở tool chưa từng mở thì phải bấm "Tải lại" một lần (không tự tải lại); một file CSS chung; bỏ canvas.
+- 197: để hẳn một việc sang ngày kế tiếp vẫn phải mở menu hai lần (do chọn giữ cả hai nơi); có thể thêm mục "Chuyển hẳn" sau.
+- E2e 092 AC-9 đỏ một lần trong lượt đầy đủ (hàm chờ mạng yên của test); đỏ lại thì sửa bằng /bugfix.
 
 ## Việc user phải làm tay
 - 194: xem khu "Ngày mai" trên Windows bằng font Segoe UI.
