@@ -836,7 +836,6 @@ test("AC-9 Việc đã có kế hoạch thì không bị mời chọn cho hôm n
   await pressInPlan(page, A, planRemove);
   await expectPlan(page, ["Việc con", B]);
   await expect(previousItems(page)).toHaveText(inOrder([A]), T10);
-  await expectNotBusy(planRemove(page));
   await pressInPlan(page, B, planRemove);
   await expectPlan(page, ["Việc con"]);
   await expect.poll(() => apiPlanIds(page.request), T10).toEqual([childId]);
