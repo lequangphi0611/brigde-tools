@@ -1,0 +1,26 @@
+# Campaign todo-plan
+- Mục tiêu: hoàn thành nhóm M3b của Todo (194–198): kế hoạch ngày mai, "Đang làm", số việc ở sidebar và hai việc phát sinh. Lộ trình: `docs/product/tools/todo/roadmap.md`, mục M3b.
+- Quyền uỷ: **toàn bộ** (user 2026-12-26, nguyên văn: "Bạn cứ làm đi. Tôi giao toàn quyền cho bạn bao gồm cả lock e2e. Bạn tự canh usage, hẹn giờ khi có lại usage mục tiêu là hoàn thành hết công việc"). Tự duyệt mọi GATE, tự khoá và khoá lại e2e. Không bỏ review độc lập. Nhóm "Phải hỏi user" của `/advise`: chọn hướng đảo lại được rồi ghi vào "Cần user xác nhận"; việc không đảo lại được thì gác. Không tự merge PR.
+- User đã chốt: số ở sidebar là việc chưa xong của **Hôm nay**; **nhiều việc "Đang làm"** cùng lúc; "ngày mai" là ngày làm việc kế tiếp.
+- Nhịp: tự động, chạy liền; hẹn lặp 2 giờ một lần để chạy tiếp khi có lại usage.
+- Nhánh: `claude/sleepy-thompson-ywobag` · PR: không tự tạo; cuối chiến dịch hỏi gộp/tách
+- Điều kiện dừng: verify đỏ 3 vòng; việc không đảo lại được.
+- Chạy e2e: cổng 4317 chỉ một lượt mỗi lúc; đừng chạy app hay build song song với e2e.
+
+## Thứ tự
+| # | Mục | Skill | Trạng thái | Commit đóng |
+|---|---|---|---|---|
+| 1 | 194 kế hoạch ngày mai | /feature | đang làm (đã review; chờ e2e toàn bộ lần cuối rồi đóng) | |
+| 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | chờ | |
+| 3 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | chờ | |
+| 4 | 196 số việc Hôm nay ở sidebar | /feature | chờ | |
+| 5 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
+
+## Hẹn kế
+Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCASYjrbYP` · `/campaign resume todo-plan`
+
+## Cần user xác nhận cuối chiến dịch
+- 194: bảng sticky bị đẩy xuống 76–158px khi có 3 việc ngày mai (bản vẽ ghi 0px); đã báo user.
+
+## Việc user phải làm tay
+- 194: xem khu "Ngày mai" trên Windows bằng font Segoe UI.
