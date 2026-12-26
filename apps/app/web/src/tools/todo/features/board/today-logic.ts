@@ -1,4 +1,4 @@
-import type { BoardDto, TaskDto, TodayRefDto } from "./api.ts";
+import type { BoardDto, TaskDto, TodayListDto, TodayRefDto } from "./api.ts";
 import { boardTree, openOf, progressOf, type ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 
@@ -11,6 +11,8 @@ const PREVIOUS_FOLDS_AT = 3;
 
 const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"] as const;
 
+const DAY_MS = 86_400_000;
+
 /** Mốc UTC của chuỗi ngày server: thứ và ngày không phụ thuộc múi giờ trình duyệt. */
 const utcOf = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 
@@ -21,7 +23,7 @@ export function dayLabel(day: string): string {
 }
 
 export function previousTitle(today: string, previous: string, count: number): string {
-  const yesterday = utcOf(today) - utcOf(previous) === 24 * 60 * 60 * 1000;
+  const yesterday = utcOf(today) - utcOf(previous) === DAY_MS;
   return yesterday ? todoCopy.yesterdayLeft(count) : todoCopy.dayLeft(dayLabel(previous), count);
 }
 
@@ -53,13 +55,13 @@ export interface TodayView {
   } | null;
 }
 
-export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>): TodayView {
+/** Đổi tham chiếu thành dòng để vẽ (chưa đánh số). Tham chiếu không còn thấy trên bảng thì bỏ qua. */
+function rowReader(board: BoardDto, intents: ReadonlyMap<number, boolean>): (refs: readonly TodayRefDto[]) => TodayRowView[] {
   const tree = boardTree(board);
   const tasks = new Map<number, { readonly task: TaskDto; readonly sticky: ShownSticky }>(
     tree.stickies.flatMap((sticky) => sticky.tasks.map((task) => [task.id, { task, sticky }] as const)),
   );
-  /** Tham chiếu không còn thấy trên bảng thì bỏ qua. */
-  const rowsOf = (refs: readonly TodayRefDto[]): TodayRowView[] =>
+  return (refs) =>
     refs.flatMap(({ id }) => {
       const found = tasks.get(id);
       if (found === undefined) return [];
@@ -68,17 +70,43 @@ export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>
       const openChildren = openOf(child === undefined ? null : progressOf(child));
       return [{ taskId: id, stickyId: sticky.id, title: task.title, stickyName: sticky.name, color: sticky.color, done: intents.get(id) ?? task.doneAt !== null, openChildren, rank: null }];
     });
+}
+
+/** Việc chưa xong, đánh số 1, 2… */
+const rankedOpen = (rows: readonly TodayRowView[]): TodayRowView[] => rows.filter((r) => !r.done).map((r, i) => ({ ...r, rank: i + 1 }));
+
+export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>): TodayView {
+  const rowsOf = rowReader(board, intents);
   const { day, items: refs, previous } = board.today;
   const chosen = rowsOf(refs);
-  const open = chosen.filter((r) => !r.done).map((r, i) => ({ ...r, rank: i + 1 }));
-  const inToday = new Set(chosen.map((r) => r.taskId));
-  const left = previous === null ? [] : rowsOf(previous.items).filter((r) => !r.done && !inToday.has(r.taskId));
+  const open = rankedOpen(chosen);
+  // Đã ở hôm nay, hay đã có trong kế hoạch ngày mai (194), thì không mời chọn lại.
+  const taken = new Set([...chosen.map((r) => r.taskId), ...board.plan.items.map((i) => i.id)]);
+  const left = previous === null ? [] : rowsOf(previous.items).filter((r) => !r.done && !taken.has(r.taskId));
   return {
     day,
     items: [...open, ...chosen.filter((r) => r.done)],
     reminder: open.length > REMINDER_ABOVE ? open.length : null,
     previous: previous === null || left.length === 0 ? null : { day: previous.day, rows: left, foldable: chosen.length >= PREVIOUS_FOLDS_AT },
   };
+}
+
+export interface PlanView {
+  /** Ngày kế hoạch; lệnh của khu gửi đúng ngày này. */
+  readonly day: string;
+  /** Ngày kế hoạch là ngày lịch kế tiếp (tiêu đề "Ngày mai"); thứ Sáu, thứ Bảy thì không. */
+  readonly tomorrow: boolean;
+  /** Chỉ việc chưa xong (kể cả lần tick đang gửi), theo thứ tự đã lưu; rỗng thì không vẽ khu. */
+  readonly items: readonly TodayRowView[];
+  /** Số việc khi quá ba; `null` = không nhắc. */
+  readonly reminder: number | null;
+}
+
+/** Khu "Ngày mai" (194). */
+export function planView(board: BoardDto, intents: ReadonlyMap<number, boolean>): PlanView {
+  const { day, items: refs } = board.plan;
+  const items = rankedOpen(rowReader(board, intents)(refs));
+  return { day, tomorrow: utcOf(day) - utcOf(board.today.day) === DAY_MS, items, reminder: items.length > REMINDER_ABOVE ? items.length : null };
 }
 
 export interface TaskTodayView {
@@ -124,29 +152,40 @@ export interface TodayPlacement {
   readonly beforeId: number | null;
 }
 
-const withItems = (board: BoardDto, items: readonly TodayRefDto[]): BoardDto => ({ ...board, today: { ...board.today, items } });
-const itemIds = (board: BoardDto): number[] => board.today.items.map((i) => i.id);
+/** Danh sách của ngày `day`: Hôm nay hoặc Kế hoạch ngày mai (194); `null` = bảng không còn ngày đó. */
+export const listOf = (board: BoardDto, day: string): TodayListDto | null => (board.today.day === day ? board.today : board.plan.day === day ? board.plan : null);
 
-/** Bảng đã sang ngày khác thì trả nguyên: lệnh của ngày cũ không được đổi dải của ngày mới. */
+const withItems = (board: BoardDto, day: string, items: readonly TodayRefDto[]): BoardDto =>
+  board.today.day === day ? { ...board, today: { ...board.today, items } } : { ...board, plan: { ...board.plan, items } };
+const itemIds = (list: TodayListDto): number[] => list.items.map((i) => i.id);
+
+/** Bảng không còn ngày của lệnh thì trả nguyên: lệnh của ngày cũ không được đổi danh sách của ngày mới. */
 export function withTodayChoice(board: BoardDto, { day, taskId, chosen }: TodayChoice): BoardDto {
-  if (board.today.day !== day || itemIds(board).includes(taskId) === chosen) return board;
-  return withItems(board, chosen ? [...board.today.items, { kind: "task", id: taskId }] : board.today.items.filter((i) => i.id !== taskId));
+  const list = listOf(board, day);
+  if (list === null || itemIds(list).includes(taskId) === chosen) return board;
+  return withItems(board, day, chosen ? [...list.items, { kind: "task", id: taskId }] : list.items.filter((i) => i.id !== taskId));
 }
 
 export function withPlacedToday(board: BoardDto, { day, taskId, beforeId }: TodayPlacement): BoardDto {
-  if (board.today.day !== day) return board;
-  const item = board.today.items.find((i) => i.id === taskId);
-  const rest = board.today.items.filter((i) => i.id !== taskId);
+  const list = listOf(board, day);
+  if (list === null) return board;
+  const item = list.items.find((i) => i.id === taskId);
+  const rest = list.items.filter((i) => i.id !== taskId);
   const at = beforeId === null ? rest.length : rest.findIndex((i) => i.id === beforeId);
   if (item === undefined || at < 0) return board;
-  return withItems(board, [...rest.slice(0, at), item, ...rest.slice(at)]);
+  return withItems(board, day, [...rest.slice(0, at), item, ...rest.slice(at)]);
 }
 
-/** Bảng đọc lại đã đúng điều vừa xin chưa (dùng khi mất câu trả lời; người gọi đã kiểm cùng ngày). */
-export const isTodayChosen = (board: BoardDto, { taskId, chosen }: TodayChoice): boolean => itemIds(board).includes(taskId) === chosen;
+/** Bảng đọc lại đã đúng điều vừa xin chưa (dùng khi mất câu trả lời). */
+export function isTodayChosen(board: BoardDto, { day, taskId, chosen }: TodayChoice): boolean {
+  const list = listOf(board, day);
+  return list !== null && itemIds(list).includes(taskId) === chosen;
+}
 
-export function isTodayPlaced(board: BoardDto, { taskId, beforeId }: TodayPlacement): boolean {
-  const ids = itemIds(board);
+export function isTodayPlaced(board: BoardDto, { day, taskId, beforeId }: TodayPlacement): boolean {
+  const list = listOf(board, day);
+  if (list === null) return false;
+  const ids = itemIds(list);
   const at = ids.indexOf(taskId);
   if (at < 0) return false;
   return beforeId === null ? at === ids.length - 1 : ids[at + 1] === beforeId;

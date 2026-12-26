@@ -146,6 +146,9 @@ export const todoCopy = {
   suggestGone: "Không còn cần gợi ý",
   todayFailed: "Chưa cập nhật được Hôm nay. Hãy thử lại.",
   todayLimit: "Hôm nay đã có 20 việc. Bỏ bớt rồi thêm.",
+  /** Kế hoạch ngày mai (194): `day` là "Thứ Tư 02/12". */
+  planFailed: (day: string): string => `Chưa cập nhật được ${day}. Hãy thử lại.`,
+  planLimit: (day: string): string => `${day} đã có 20 việc. Bỏ bớt rồi thêm.`,
   openChild: "Mở sticky con",
   targetFrom: (name: string, from: string): string => `${name} (từ ${from})`,
   deletedTree: (title: string, n: number): string => `Đã xoá “${title}” cùng ${n} việc chưa xong trong sticky con.`,

@@ -29,6 +29,12 @@ export async function patchBoard(queryClient: QueryClient, patch: (board: BoardD
   queryClient.setQueryData<Loaded<BoardDto>>(todoBoardQueryKey, (old) => (old?.kind === "ok" ? { kind: "ok", data: patch(old.data) } : old));
 }
 
+/** Bảng đang có trong cache; `null` = chưa đọc được. */
+export function cachedBoard(): BoardDto | null {
+  const loaded = client?.getQueryData<Loaded<BoardDto>>(todoBoardQueryKey);
+  return loaded?.kind === "ok" ? loaded.data : null;
+}
+
 export const reloadBoard = (): void => void client?.invalidateQueries({ queryKey: todoBoardQueryKey });
 
 export const dockStore = createDockStore();

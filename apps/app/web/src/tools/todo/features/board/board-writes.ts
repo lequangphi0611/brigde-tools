@@ -2,13 +2,13 @@ import { patchSticky, patchTask, postSticky, putDue, putImportant, putStickyDele
 import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
-import { announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
+import { cachedBoard, announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
 import { fullDay, isImportantSet, withDue, withImportant, type ImportantChoice } from "./signal-logic.ts";
 import type { LayoutOutcome } from "./spot-sender.ts";
 import type { TickTarget } from "./tick-sender.ts";
-import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
+import { dayLabel, isTodayChosen, isTodayPlaced, listOf, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
 
 /**
  * Các lệnh sửa, xoá, hoàn tác của bảng việc (146). Không hiện gì trước khi server trả lời; xong thì vá cache rồi tải lại. Đổi người giữa chừng thì bỏ
@@ -346,41 +346,53 @@ export async function reorderSticky(command: StickyPlacement, announcement: stri
   });
 }
 
-const staleDay = (day: string) => (board: BoardDto): string => (board.today.day === day ? "" : "day_changed");
+const staleDay = (day: string) => (board: BoardDto): string => (listOf(board, day) === null ? "day_changed" : "");
 
-function todayRefused(code: string): void {
-  if (code === "day_changed") dockStore.report(todoCopy.newDay);
-  else if (code === "today_limit") dockStore.report(todoCopy.todayLimit);
-  else if (code === "today_item_not_found" || code === "place_changed") dockStore.report(todoCopy.placeChanged);
-  else dockStore.report(todoCopy.todayFailed);
+/**
+ * Câu lỗi nói đúng chỗ người dùng vừa bấm: "Hôm nay", hay thứ và ngày của kế hoạch (194). Gọi lúc phát lệnh: sau đó bảng có thể đã sang
+ * ngày, mà nút đã bấm thì vẫn ghi ngày cũ.
+ */
+function todayMessages(day: string): { readonly failed: string; readonly limit: string } {
+  if (cachedBoard()?.plan.day !== day) return { failed: todoCopy.todayFailed, limit: todoCopy.todayLimit };
+  const label = dayLabel(day);
+  return { failed: todoCopy.planFailed(label), limit: todoCopy.planLimit(label) };
 }
 
-/** Đưa vào hoặc bỏ khỏi Hôm nay (147): dải đổi ngay, lỗi thì về như cũ. `false` = chưa làm được (hoặc đang có lệnh khác). */
+function todayRefused(code: string, messages: ReturnType<typeof todayMessages>): void {
+  if (code === "day_changed") dockStore.report(todoCopy.newDay);
+  else if (code === "today_limit") dockStore.report(messages.limit);
+  else if (code === "today_item_not_found" || code === "place_changed") dockStore.report(todoCopy.placeChanged);
+  else dockStore.report(messages.failed);
+}
+
+/** Đưa vào hoặc bỏ khỏi Hôm nay (147) hay Kế hoạch ngày mai (194), theo `day`: màn đổi ngay, lỗi thì về như cũ. `false` = chưa làm được (hoặc đang có lệnh khác). */
 export function chooseForToday({ day, taskId, chosen }: TodayChoice, announcement = ""): Promise<boolean> {
   const command = { day, taskId, chosen };
+  const messages = todayMessages(day);
   return place({ ...command, kind: "today-item" }, announcement, {
     send: () => putTodayItem({ day, item: { kind: "task", id: taskId }, chosen }),
     apply: (board) => withTodayChoice(board, command),
     placed: (board) => isTodayChosen(board, command),
     stale: staleDay(day),
     async refused(code) {
-      if (code !== "task_not_found") return todayRefused(code);
+      if (code !== "task_not_found") return todayRefused(code, messages);
       await taskGone(taskId);
       tickQueue.forget(taskId);
     },
   });
 }
 
-/** "Lên", "Xuống" trong dải (147). */
+/** "Lên", "Xuống" trong dải (147) và khu Ngày mai (194). */
 export function placeTodayItem({ day, taskId, beforeId }: TodayPlacement, announcement: string): Promise<boolean> {
   const command = { day, taskId, beforeId };
+  const messages = todayMessages(day);
   return place({ ...command, kind: "today-place" }, announcement, {
     send: () => putTodayPlace({ day, item: { kind: "task", id: taskId }, before: beforeId === null ? null : { kind: "task", id: beforeId } }),
     apply: (board) => withPlacedToday(board, command),
     placed: (board) => isTodayPlaced(board, command),
     stale: staleDay(day),
     async refused(code) {
-      todayRefused(code);
+      todayRefused(code, messages);
     },
   });
 }

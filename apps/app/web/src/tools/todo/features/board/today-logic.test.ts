@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto, TodayDto } from "./api.ts";
-import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, previousTitle, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, listOf, planView, previousTitle, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
 const task = (id: number, doneAt: string | null = null, stickyId = 1): TaskDto => ({ id, stickyId, title: `t${id}`, clientKey: `k${id}`, createdAt: DONE_AT, doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[]): StickyDto => ({ id, name, color: id, parent: null, position: id, spot: null, doneCount: 0, tasks });
 const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
+const PLAN_DAY = "2026-12-08";
 const boardOf = (today: Partial<TodayDto>, ...done: number[]): BoardDto => {
   const t = (id: number, stickyId = 1) => task(id, done.includes(id) ? DONE_AT : null, stickyId);
-  return { stickies: [sticky(1, "Chung", [t(1), t(2), t(3), t(4), t(5)]), sticky(2, "Dự án", [t(6, 2)])], layout: "grid", today: { day: DAY, items: [], previous: null, ...today }, signals: [] };
+  return { stickies: [sticky(1, "Chung", [t(1), t(2), t(3), t(4), t(5)]), sticky(2, "Dự án", [t(6, 2)])], layout: "grid", today: { day: DAY, items: [], previous: null, ...today }, plan: { day: PLAN_DAY, items: [] }, signals: [] };
 };
 const view = (board: BoardDto, intents: ReadonlyMap<number, boolean> = new Map()) => todayView(board, intents);
 const shape = (board: BoardDto, intents?: ReadonlyMap<number, boolean>) => view(board, intents).items.map((i) => [i.taskId, i.rank]);
@@ -152,5 +153,68 @@ describe("việc gốc trong dải (157 AC-12)", () => {
       ["t1", 1, 0],
       ["Chung", 1, 1],
     ]);
+  });
+});
+
+describe("kế hoạch ngày mai (194)", () => {
+  const withPlan = (board: BoardDto, items: number[], day = PLAN_DAY): BoardDto => ({ ...board, plan: { day, items: refs(...items) } });
+  const planIds = (board: BoardDto) => board.plan.items.map((i) => i.id);
+  const todayIds = (board: BoardDto) => board.today.items.map((i) => i.id);
+
+  it("AC-1: theo thứ tự đã lưu, đánh số, kèm chủ đề", () => {
+    const view = planView(withPlan(boardOf({}), [6, 2]), new Map());
+    expect(view.items).toEqual([
+      { taskId: 6, stickyId: 2, title: "t6", stickyName: "Dự án", color: 2, done: false, openChildren: 0, rank: 1 },
+      { taskId: 2, stickyId: 1, title: "t2", stickyName: "Chung", color: 1, done: false, openChildren: 0, rank: 2 },
+    ]);
+    expect([view.day, view.reminder]).toEqual([PLAN_DAY, null]);
+  });
+
+  it("AC-3: chỉ cách một ngày mới là “Ngày mai”", () => {
+    expect(planView(boardOf({}), new Map()).tomorrow).toBe(true);
+    expect(planView(withPlan(boardOf({ day: "2026-12-04" }), [], "2026-12-07"), new Map()).tomorrow).toBe(false);
+  });
+
+  it("AC-8: ẩn việc đang tick và đã xong, hiện lại khi đang bỏ tick; số đánh lại", () => {
+    const board = withPlan(boardOf({}, 3), [1, 2, 3, 99]);
+    const shown = (intents: ReadonlyMap<number, boolean>) => planView(board, intents).items.map((i) => [i.taskId, i.rank]);
+    expect(shown(new Map())).toEqual([[1, 1], [2, 2]]);
+    expect(shown(new Map([[1, true]]))).toEqual([[2, 1]]);
+    expect(shown(new Map([[3, false]]))).toEqual([[1, 1], [2, 2], [3, 3]]);
+  });
+
+  it("AC-10: nhắc khi hơn ba", () => {
+    expect(planView(withPlan(boardOf({}), [1, 2, 3]), new Map()).reminder).toBeNull();
+    expect(planView(withPlan(boardOf({}), [1, 2, 3, 4]), new Map()).reminder).toBe(4);
+  });
+
+  it("AC-9: việc đã có kế hoạch rời danh sách việc hôm trước, bỏ kế hoạch thì trở lại", () => {
+    const previous = { day: "2026-12-04", items: refs(1, 2) };
+    const rows = (board: BoardDto) => view(board).previous?.rows.map((r) => r.taskId) ?? null;
+    expect(rows(withPlan(boardOf({ previous }), [1]))).toEqual([2]);
+    expect(rows(withPlan(boardOf({ previous }), [1, 2]))).toBeNull();
+    expect(rows(boardOf({ previous }))).toEqual([1, 2]);
+  });
+
+  it("AC-11: lệnh vá đúng danh sách có ngày trùng lệnh, không đụng danh sách kia", () => {
+    const board = withPlan(boardOf({ items: refs(1) }), [1, 2]);
+    expect(listOf(board, DAY)).toBe(board.today);
+    expect(listOf(board, PLAN_DAY)).toBe(board.plan);
+    expect(listOf(board, "2026-12-09")).toBeNull();
+
+    const added = withTodayChoice(board, { day: PLAN_DAY, taskId: 3, chosen: true });
+    expect([todayIds(added), planIds(added)]).toEqual([[1], [1, 2, 3]]);
+    const removed = withTodayChoice(board, { day: PLAN_DAY, taskId: 1, chosen: false });
+    expect([todayIds(removed), planIds(removed)]).toEqual([[1], [2]]);
+    const placed = withPlacedToday(board, { day: PLAN_DAY, taskId: 2, beforeId: 1 });
+    expect([todayIds(placed), planIds(placed)]).toEqual([[1], [2, 1]]);
+    expect(planIds(withTodayChoice(board, { day: DAY, taskId: 3, chosen: true }))).toEqual([1, 2]);
+    expect(withTodayChoice(board, { day: "2026-12-09", taskId: 3, chosen: true })).toBe(board);
+    expect(withPlacedToday(board, { day: "2026-12-09", taskId: 2, beforeId: 1 })).toBe(board);
+
+    expect(isTodayChosen(added, { day: PLAN_DAY, taskId: 3, chosen: true })).toBe(true);
+    expect(isTodayChosen(added, { day: DAY, taskId: 3, chosen: true })).toBe(false);
+    expect(isTodayPlaced(placed, { day: PLAN_DAY, taskId: 2, beforeId: 1 })).toBe(true);
+    expect(isTodayPlaced(placed, { day: "2026-12-09", taskId: 2, beforeId: 1 })).toBe(false);
   });
 });

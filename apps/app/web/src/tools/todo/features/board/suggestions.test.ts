@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, SignalDto, StickyDto, TaskDto } from "./api.ts";
-import { daysSinceMarked, refKey, suggest, taskCandidates, type Candidate, type SuggestionRef } from "./suggestions.ts";
+import { daysSinceMarked, refKey, suggest, takenRefs, taskCandidates, type Candidate, type SuggestionRef } from "./suggestions.ts";
 
 const DAY = "2026-12-01";
 
@@ -107,6 +107,14 @@ describe("151a AC-2 số ngày đã đánh dấu theo ngày VN", () => {
   ])("%s → %s ngày", (at, days) => expect(daysSinceMarked(DAY, at)).toBe(days));
 });
 
+describe("194 AC-9 việc đã được lấy", () => {
+  it("gồm mục hôm nay, việc hôm trước và kế hoạch ngày mai", () => {
+    const item = (id: number) => ({ kind: "task" as const, id });
+    const board: BoardDto = { layout: "grid", stickies: [], signals: [], today: { day: DAY, items: [item(1)], previous: { day: "2026-11-30", items: [item(2)] } }, plan: { day: "2099-01-01", items: [item(3)] } };
+    expect(takenRefs(board)).toEqual([item(1), item(2), item(3)]);
+  });
+});
+
 describe("151a ứng viên từ bảng", () => {
   const task = (id: number, stickyId: number, extra: Partial<TaskDto> = {}): TaskDto => ({ id, stickyId, title: `T${id}`, clientKey: `k${id}`, createdAt: "", doneAt: null, position: id, ...extra });
   const sticky = (id: number, tasks: TaskDto[], extra: Partial<StickyDto> = {}): StickyDto => ({ id, name: `S${id}`, color: 2, parent: null, position: id, spot: null, doneCount: 0, tasks, ...extra });
@@ -114,6 +122,7 @@ describe("151a ứng viên từ bảng", () => {
   const board: BoardDto = {
     layout: "grid",
     today: { day: DAY, items: [], previous: null },
+    plan: { day: "2099-01-01", items: [] },
     signals: [signal],
     stickies: [sticky(1, [task(1, 1), task(3, 1, { doneAt: "x" })]), sticky(2, [task(2, 2)], { name: null, color: null, parent: { kind: "task", id: 1 } })],
   };

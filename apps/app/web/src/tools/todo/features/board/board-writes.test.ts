@@ -8,7 +8,8 @@ import { arrangeFromGrid, createSticky, moveSticky, restoreLayout, switchLayout,
 const task = (id: number, title = `t${id}`, doneAt: string | null = null): TaskDto => ({ id, stickyId: 1, title, clientKey: `k${id}`, createdAt: "2026-01-01T00:00:00.000Z", doneAt, position: id });
 const sticky = (id: number, name: string, tasks: TaskDto[] = []): StickyDto => ({ id, name, color: 1, position: id, parent: null, spot: null, doneCount: 0, tasks });
 const TODAY = { day: "2026-12-07", items: [], previous: null };
-const boardOf = (...stickies: StickyDto[]): BoardDto => ({ layout: "grid", today: TODAY, signals: [], stickies });
+const PLAN = { day: "2026-12-08", items: [] };
+const boardOf = (...stickies: StickyDto[]): BoardDto => ({ layout: "grid", today: TODAY, plan: PLAN, signals: [], stickies });
 const loaded = (...stickies: StickyDto[]) => ({ kind: "ok" as const, data: boardOf(...stickies) });
 
 interface Call {
@@ -545,7 +546,7 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
   const DAY = TODAY.day;
   const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
   const two = () => sticky(1, "s", [task(1, "A"), task(2, "B")]);
-  const withToday = (day: string, ...ids: number[]): BoardDto => ({ layout: "grid", stickies: [two()], today: { day, items: refs(...ids), previous: null }, signals: [] });
+  const withToday = (day: string, ...ids: number[]): BoardDto => ({ layout: "grid", stickies: [two()], today: { day, items: refs(...ids), previous: null }, plan: PLAN, signals: [] });
   function start(...ids: number[]) {
     const context = setup(two());
     context.client.setQueryData(todoBoardQueryKey, { kind: "ok" as const, data: withToday(DAY, ...ids) });
@@ -615,7 +616,7 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
   it.each([
     ["đã ghi: hiện luôn, không báo lỗi", withToday(DAY, 1, 2), [1, 2], null],
     ["chưa ghi: báo lỗi", withToday(DAY, 1), [1], "Chưa cập nhật được Hôm nay. Hãy thử lại."],
-    ["đã sang ngày khác: báo ngày mới", withToday("2026-12-08"), [1], "Đã sang ngày mới. Hãy chọn lại."],
+    ["đã sang ngày khác: báo ngày mới", { ...withToday("2026-12-09"), plan: { day: "2026-12-10", items: [] } }, [1], "Đã sang ngày mới. Hãy chọn lại."],
   ])("mất câu trả lời, đọc lại thấy %s", async (_label, reread, shown, error) => {
     const { calls, items } = start(1);
     const result = chooseForToday({ day: DAY, taskId: 2, chosen: true });
@@ -625,6 +626,82 @@ describe("lệnh Hôm nay (147 AC-9, AC-12, AC-13)", () => {
     await result;
     expect(dockStore.snapshot().boardError).toBe(error);
     expect(items()).toEqual(shown);
+  });
+});
+
+describe("lệnh Kế hoạch ngày mai (194 AC-11, AC-13)", () => {
+  const DAY = TODAY.day;
+  const NEXT = PLAN.day;
+  const refs = (...ids: number[]) => ids.map((id) => ({ kind: "task" as const, id }));
+  const two = () => sticky(1, "s", [task(1, "A"), task(2, "B")]);
+  const planned = (today: string, plan: string, ...ids: number[]): BoardDto => ({ layout: "grid", stickies: [two()], today: { day: today, items: [], previous: null }, plan: { day: plan, items: refs(...ids) }, signals: [] });
+  function start(...ids: number[]) {
+    const context = setup(two());
+    context.client.setQueryData(todoBoardQueryKey, { kind: "ok" as const, data: planned(DAY, NEXT, ...ids) });
+    const items = () => context.cached()!.plan.items.map((i) => i.id);
+    return { ...context, items };
+  }
+
+  it("đưa vào, đổi chỗ: gửi đúng ngày của khu và chỉ vá khu", async () => {
+    const { calls, items, cached } = start(1);
+    const added = chooseForToday({ day: NEXT, taskId: 2, chosen: true }, "Đã đưa");
+    expect(calls[0]).toMatchObject({ url: "/api/todo/today/item", body: { day: NEXT, item: { kind: "task", id: 2 }, chosen: true } });
+    calls[0]!.answer(200, { ok: true });
+    expect(await added).toBe(true);
+    expect([items(), cached()!.today.items]).toEqual([[1, 2], []]);
+    const sent = calls.length;
+    const moved = placeTodayItem({ day: NEXT, taskId: 2, beforeId: 1 }, "");
+    calls[sent]!.answer(200, { ok: true });
+    await moved;
+    expect(items()).toEqual([2, 1]);
+  });
+
+  it.each([
+    [500, "internal", "Chưa cập nhật được Thứ Ba 08/12. Hãy thử lại."],
+    [409, "today_limit", "Thứ Ba 08/12 đã có 20 việc. Bỏ bớt rồi thêm."],
+    [409, "day_changed", "Đã sang ngày mới. Hãy chọn lại."],
+    [409, "place_changed", "Bảng vừa đổi ở nơi khác. Hãy thử lại."],
+    [404, "task_not_found", "Việc này không còn trên bảng."],
+  ])("%i %s: khu giữ như trước, câu lỗi nói đúng ngày", async (status, code, message) => {
+    const { calls, items } = start(1);
+    const result = chooseForToday({ day: NEXT, taskId: 2, chosen: true }, "Đã đưa");
+    calls[0]!.answer(status, { error: code });
+    expect(await result).toBe(false);
+    expect(dockStore.snapshot().boardError).toBe(message);
+    expect(items()).toEqual([1]);
+  });
+
+  it("lỗi đổi chỗ trong khu cũng nói ngày của khu", async () => {
+    const { calls } = start(1, 2);
+    const result = placeTodayItem({ day: NEXT, taskId: 2, beforeId: 1 }, "");
+    calls[0]!.answer(500, { error: "internal" });
+    await result;
+    expect(dockStore.snapshot().boardError).toBe("Chưa cập nhật được Thứ Ba 08/12. Hãy thử lại.");
+  });
+
+  it.each([
+    ["đã ghi: hiện luôn, không báo lỗi", planned(DAY, NEXT, 1, 2), [1, 2], null],
+    ["chưa ghi: báo lỗi của ngày kế hoạch", planned(DAY, NEXT, 1), [1], "Chưa cập nhật được Thứ Ba 08/12. Hãy thử lại."],
+    ["đã qua quá ngày đó: báo ngày mới", planned("2026-12-09", "2026-12-10"), [1], "Đã sang ngày mới. Hãy chọn lại."],
+  ])("mất câu trả lời, đọc lại thấy %s", async (_label, reread, shown, error) => {
+    const { calls, items } = start(1);
+    const result = chooseForToday({ day: NEXT, taskId: 2, chosen: true });
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, reread);
+    await result;
+    expect(dockStore.snapshot().boardError).toBe(error);
+    expect(items()).toEqual(shown);
+  });
+
+  it("mất câu trả lời, qua nửa đêm ngày kế hoạch đã là hôm nay và mục đã ở đó: không báo lỗi", async () => {
+    const { calls } = start();
+    const result = chooseForToday({ day: NEXT, taskId: 2, chosen: true });
+    calls[0]!.drop();
+    await settle();
+    calls[1]!.answer(200, { ...planned(NEXT, "2026-12-09"), today: { day: NEXT, items: refs(2), previous: null } });
+    expect(await result).toBe(true);
+    expect(dockStore.snapshot().boardError).toBeNull();
   });
 });
 

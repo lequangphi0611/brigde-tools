@@ -6,7 +6,7 @@ import { chooseForToday } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { arrangement, arrangementKey, expandedAfterClick, focusAfterChoose, GROUP_SIZE, groupView, openByDefault, type Expanded, type Slots } from "./suggestion-list.ts";
-import { refKey, suggest, taskCandidates, type Candidate, type SuggestionGroup, type SuggestionRef, type Suggestions } from "./suggestions.ts";
+import { refKey, suggest, takenRefs, taskCandidates, type Candidate, type SuggestionGroup, type SuggestionRef, type Suggestions } from "./suggestions.ts";
 import { TodaySuggestions } from "./TodaySuggestions.tsx";
 import { TodayStrip } from "./TodayStrip.tsx";
 import styles from "./TodayStrip.module.css";
@@ -51,7 +51,7 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
   const expanded = expandedOn?.day === day ? expandedOn.groups : COLLAPSED;
   const open = choice?.day === day ? choice.open : openByDefault(narrow);
 
-  const found: Suggestions = suggest(day, taskCandidates(board, intents), [...board.today.items, ...(board.today.previous?.items ?? [])]);
+  const found: Suggestions = suggest(day, taskCandidates(board, intents), takenRefs(board));
   const key = arrangementKey(day, board.today.items, open);
   const [memory, setMemory] = useState<{ readonly key: string; readonly slots: Slots } | null>(null);
   let slots = memory?.slots;

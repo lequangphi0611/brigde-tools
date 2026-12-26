@@ -39,7 +39,7 @@ describe("150a AC-4 kiểm ngày lúc Lưu", () => {
 });
 
 describe("150a vá tín hiệu trong bảng", () => {
-  const board: BoardDto = { layout: "grid", stickies: [], today: { day: TODAY, items: [], previous: null }, signals: [] };
+  const board: BoardDto = { layout: "grid", stickies: [], today: { day: TODAY, items: [], previous: null }, plan: { day: "2099-01-01", items: [] }, signals: [] };
 
   it("AC-12: vá một giá trị không đụng giá trị kia", () => {
     const marked = withImportant(board, 1, true);
