@@ -1,6 +1,6 @@
 # ADR-0025: Mở issue dạng panel từ danh sách bằng route masking của TanStack Router
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (user duyệt 2026-12-26)
 - Ngày: 2026-12-03
 - Liên quan: story 027 (spec `docs/features/027-issue-side-panel/spec.md`), story 112 (spec `docs/features/112-issue-panel-non-modal/spec.md`, sửa mục Quyết định 5, xem "Sửa đổi 112"), story 054b (spec `docs/features/054b-sub-issue-panel/spec.md`, bổ sung mục Quyết định 4, xem "Sửa đổi 054b"), ADR-0017 (shell, TanStack Router + Query), ADR-0005/ADR-0016 (toast mở `/issues/<id>`), 006b (mở trang issue là đã đọc)
 

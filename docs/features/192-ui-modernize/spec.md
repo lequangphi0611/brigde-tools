@@ -176,6 +176,20 @@ Scenario: AC-29 Bỏ mẫu tham chiếu khỏi Bộ rule
   And lưu dự án không cần khai mẫu; ticket và dấu hiệu nhận diện giữ nguyên
   Given bộ rule cũ đã khai mẫu
   Then dòng nháp có Description không khớp mẫu vẫn log được, và bộ rule cũ vẫn mở được
+
+Scenario: AC-30 Giờ bắt đầu không chồng worklog đã có
+  Then hộp log hiện giờ bắt đầu của từng dòng: chỗ trống đầu tiên từ 09:00, né worklog đã có trên Jira
+  And bấm xác nhận thì ghi đúng giờ đang hiện
+  And ngày không còn chỗ bắt đầu tới 16:00 thì xếp 16:00 và cảnh báo "Chồng giờ với worklog khác", không chặn
+
+Scenario: AC-31 Báo hết lý do bị chặn một lần
+  Given dòng thiếu giờ hoặc thiếu Description mà ticket cũng sai
+  Then hộp log nêu mọi lý do ngay lần kiểm đầu
+
+Scenario: AC-32 Biết còn nháp ở nhiều ngày
+  Given có nháp ở từ hai ngày trở lên trong 31 ngày tới hôm nay
+  Then trang ngày và trang soạn hiện "Còn nháp chưa log ở N ngày", link tới từng ngày và nút "Log cả N ngày…"
+  And nút mở hộp log của mọi ngày đó, vẫn phải xem lại và xác nhận; chưa kết nối Jira thì trang ngày không có nút
 ```
 
 Trạng thái giao diện chỉ lưu ở trình duyệt: `localStorage["bridge-tools.nav"]` = `{rail, open}`, `localStorage["bridge-tools.backlog-filters"]`, `sessionStorage["bridge-tools.worklog-chat-text"]`. Không lưu được thì mọi thứ vẫn chạy, chỉ không nhớ. `worklog-chat-text` phải xoá khi đăng xuất (máy dùng chung) và gắn với người dùng.
@@ -269,7 +283,7 @@ Chữ "Chép vào Description" không gãy dòng.
 
 **Unit đổi theo chữ và cấu trúc:** test của `tool-access` (trang mặc định), `calendar-logic` ("Đánh dấu nghỉ"), `day-drafts-logic` (tổng nháp). `router.test.ts` và `architecture.test.ts` đỏ là lỗi của mẫu, code thật phải xanh mà không sửa test: feature chỉ import nhau qua `index.ts`, menu không import file feature.
 
-**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-25, AC-28, AC-29 (AC-26 ở 177, AC-27 ở 175); AC-1, AC-3 dùng context không đặt sẵn localStorage.
+**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-25, AC-28 đến AC-32 (AC-26 ở 177, AC-27 ở 175); AC-1, AC-3 dùng context không đặt sẵn localStorage.
 
 ## Dòng "Chờ user quyết" của spec 191
 - **Làm ở đây:** 1 (A5), 2 (AC-13, người dùng bấm chứ app không tự chép), 5 (N2), 8 (N3), 9 (B2), 10 (B7), 11 (B7), 12 (B5), 13 (N3), 14 (N3), 15 (B1, B3).
@@ -292,8 +306,8 @@ Chữ "Chép vào Description" không gãy dòng.
 
 ## Chờ user quyết (cuối chiến dịch `ui-polish`)
 Cần đổi server:
-1. Giờ bắt đầu app tự đặt khi log có thể chồng lên worklog đã có, và không hiện trước khi ghi.
-2. Server báo hết lý do bị chặn của một dòng trong một lần, và cho bảng nháp biết ticket nào cần tham chiếu theo mẫu.
+1. ~~Giờ bắt đầu khi log chồng worklog đã có~~ (xong, AC-30).
+2. ~~Báo hết lý do bị chặn trong một lần~~ (xong, AC-31).
 3. Trang ngày ghi còn thiếu bao nhiêu giờ; việc không gắn issue; trang Key AI nói đúng "vẫn dùng key của app"; nút ghim cho issue ngoài project đang xem.
 
 Chỉ giao diện:
@@ -303,8 +317,8 @@ Chỉ giao diện:
 7. Thứ tự nút trong hộp thoại (27 file); sticky 264px; rút chữ các trang cài đặt.
 
 Tài liệu và test:
-8. `apps/app/web/CLAUDE.md`: bỏ mô tả ô "Mở issue bằng URL" và menu hẹp "một hàng cuộn ngang"; thêm `section`, `nav-memory`, `leave-question`, `More`, `restore-scroll`, `--frame-gap`, `--bar-h`, TextControl, Button `danger`, StatusBadge `accent`, PageLayout `width="form"`, ngoại lệ `sessionStorage` của câu chat.
-9. ADR-0025 từ Proposed sang Accepted.
+8. (xong 2026-12-26) `apps/app/web/CLAUDE.md`: bỏ mô tả ô "Mở issue bằng URL" và menu hẹp "một hàng cuộn ngang"; thêm `section`, `nav-memory`, `leave-question`, `More`, `restore-scroll`, `--frame-gap`, `--bar-h`, TextControl, Button `danger`, StatusBadge `accent`, PageLayout `width="form"`, ngoại lệ `sessionStorage` của câu chat.
+9. (xong 2026-12-26) ADR-0025 từ Proposed sang Accepted.
 10. 092 AC-9 chập chờn hiếm (2 lần, qua khi thử lại; chạy lặp 73 lần không tái hiện, ở cả bản trước chiến dịch).
 
 ## Workflow log
@@ -329,3 +343,4 @@ Tài liệu và test:
 | Verify | 2026-12-26 | Bản 30c9a72: unit 9310, khoá e2e khớp, e2e xanh hết (nhóm ghi cứng cổng 4317 chạy riêng, 27/27) |
 | Bỏ ô Tham chiếu | 2026-12-26 | User: không bao giờ dùng → AC-28. API, `workRef` trong DB và prompt AI giữ nguyên. "Mẫu tham chiếu" ở Bộ rule (luật chặn theo Description) và cột Tham chiếu ở "Ví dụ AI học" (ví dụ cũ) giữ nguyên. Đổi test: 095, 099, 130, 192 |
 | Bỏ mẫu tham chiếu | 2026-12-26 | User: không biết cấu hình nên khai bừa; đã xác nhận đúng ô "Mẫu tham chiếu" → AC-29, gồm luật chặn `reference_missing`. Link "Mở Bộ rule" trong hộp log và việc Back mở lại hộp bỏ theo (chỉ dùng cho lý do này). Đổi test: 092 đến 102, 113 đến 115, 192. Không migration |
+| Giờ log, nháp nhiều ngày | 2026-12-26 | User đồng ý sửa giờ bắt đầu và báo hết lý do → AC-30, AC-31; user hỏi cách biết còn nháp nhiều ngày, chọn hiện ở trang ngày và trang soạn → AC-32. API: `startTime` trong preview, `starts` tuỳ chọn trong `POST /log-batch`, `GET /drafts/pending` chỉ đọc; không migration. Cách viết Description do instruction của người dùng quyết, không sửa prompt. Đổi 096, 097 (kỳ vọng cũ ghi chồng lên worklog có sẵn) |
