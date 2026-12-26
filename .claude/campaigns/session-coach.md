@@ -1,9 +1,9 @@
 # Campaign session-coach
 - Mục tiêu: xong MVP tool session-coach theo `docs/product/tools/session-coach/roadmap.md` (200–210).
-- Trạng thái: **sẵn sàng, chưa chạy.** Bắt đầu mục 1 ở phiên Duet sau khi PR kế hoạch (#57) merge.
-- Quyền uỷ: toàn bộ (user 2026-12-26: "Tôi cho orchestrator toàn quyền") — tự duyệt mọi GATE của skill con, gồm spec, ADR, design, `pnpm e2e:lock`, và khoá lại e2e 088, 145 khi 204f buộc phải đổi danh sách sidebar; ghi một dòng ở "Cần user xác nhận". Theo đề nghị user đã đồng ý, vẫn hỏi: bảo mật vượt vision, thêm dependency, đổi phạm vi, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
-- Nhịp: tự động, chạy liền (0 phút) tới điểm dừng (user 2026-12-26: "Chạy cho tới điểm dừng"). Điểm dừng là mục của user hoặc của phiên kia; tới đó thì commit, push, báo user, không hẹn giờ.
-- Nhánh: PR kế hoạch từ `claude/great-pasteur-kgrnv5` (chỉ docs) nên merge vào `main` trước. Nhánh code: ghi vào đây khi bắt đầu mục 1 · PR code: hỏi user trước khi mở; cần mở sớm để CI chạy e2e cho các mục `b`.
+- Trạng thái: **đang chạy** từ 2026-12-26, tới điểm dừng 1.
+- Quyền uỷ: toàn bộ (user 2026-12-26: "Tôi cho orchestrator toàn quyền") — tự duyệt mọi GATE của skill con, gồm spec, ADR, design, `pnpm e2e:lock`, và khoá lại e2e 088, 145 khi 204f buộc phải đổi danh sách sidebar; ghi một dòng ở "Cần user xác nhận". Theo đề nghị user đã đồng ý, vẫn hỏi: bảo mật vượt vision, thêm dependency, đổi phạm vi, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review. Nhắc lại 2026-12-26 khi bắt đầu chạy: "từ giờ tới điểm dừng tôi không can thiệp … không cần tôi approved gì, orchestrator toàn quyền kể cả lock e2e", và muốn thấy các quyết định đã tự chốt khi quay lại.
+- Nhịp: tự động, chạy liền (0 phút) tới điểm dừng (user 2026-12-26: "Chạy cho tới điểm dừng"). Điểm dừng là mục của user hoặc của phiên kia; tới đó thì commit, push, báo user, không hẹn giờ. Mỗi story một phiên Duet mới (user 2026-12-26): xong một mục thì bàn giao, phiên điều phối mở phiên kế.
+- Nhánh: `claude/great-pasteur-kgrnv5` · PR: #57, dùng chung cho cả kế hoạch và code (user 2026-12-26: "chạy /campaign resume session-coach PR 57"), CI của PR chạy e2e. User tự merge.
 - Điều kiện dừng: hai điểm dừng và cổng dùng thật bên dưới; verify đỏ 3 vòng; vượt phạm vi bảo mật ở vision; thêm dependency; tới mục của user hoặc của phiên kia.
 
 ## Hai phiên
@@ -17,7 +17,7 @@ Mọi mục code chạy bằng `/feature <số>`.
 
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 200b đọc session, lệnh `session-scan` | duet | chờ | |
+| 1 | 200b đọc session, lệnh `session-scan` | duet | đang làm | |
 | 2 | 201b rút tín hiệu, che, gom nhóm | duet | chờ | |
 | 3 | **Điểm dừng 1:** chạy lệnh trên máy thật, xem 20 mẫu | user | chờ | |
 | 4 | 202b kiến thức harness, cấu hình đang có | duet | chờ (3) | |
@@ -39,10 +39,9 @@ Mọi mục code chạy bằng `/feature <số>`.
 | 20 | **Cổng dùng thật 2:** khoảng một tháng | user | chờ | |
 
 ## Hẹn kế
-Không hẹn. Mục kế là 1, ở phiên Duet: user gõ `/campaign resume session-coach`.
+Không hẹn. Phiên điều phối mở phiên Duet kế sau mỗi mục.
 
 ## Cần user trả lời
-- Trước mục 1: có cho mở PR nháp cho nhánh code ngay từ 200b không, để CI chạy e2e.
 - Trước mục 6: dự án nào không được phân tích.
 - Không chặn: chuyển phép thử cache của story 139 sang sau 203 không.
 
