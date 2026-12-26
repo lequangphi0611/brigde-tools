@@ -1,6 +1,6 @@
 # 196 — Số việc Hôm nay ở sidebar
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board
 - Cần UI: có (nhỏ: dùng lại huy hiệu sẵn có của sidebar, không màn mới)
@@ -210,3 +210,5 @@ User đã uỷ toàn quyền (2026-12-26); các điểm dưới đã tự quyế
 | 5c Soát màn thật | 2026-12-26 | Designer soát: đạt; hai `nên sửa` (viên số chìm ở mục đang mở, chú thích sai) đã sửa |
 | 6 Review | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE. Đã sửa: luồng đẩy treo ở `connecting` (hạn nối 10 giây), tick việc đã bị xoá đưa số về giá trị cũ; thêm test đường tick |
 | 6b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: một note |
+| 5 Verify | 2026-12-27 | Orchestrator tự chạy: 1795/1795 trước các sửa theo review; e2e toàn bộ lượt cuối 1804/1805. Test đỏ (008 AC-27) do orchestrator mở app thứ hai, dựng lại `web/dist` giữa lượt chạy (đã tái hiện); chạy riêng xanh 40/40. Typecheck, 9422 unit, lock, migration, bundle xanh |
+| 7 Đóng | 2026-12-27 | PR để user quyết khi kết thúc chiến dịch todo-plan |

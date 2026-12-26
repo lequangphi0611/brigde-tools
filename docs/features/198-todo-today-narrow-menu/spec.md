@@ -1,6 +1,6 @@
 # 198 — Dưới 900px, nút ⋯ của dải Hôm nay không sát mép phải (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: todo
 - Context: task-board (chỉ web)
 - Cần UI: không
@@ -53,3 +53,5 @@ Không. Không ADR.
 | 2 Test tái hiện, GATE B | 2026-12-26 | AC-1 đỏ 8/8 (⋯ cách mép phải 100–630px), AC-2 xanh sẵn (chặn hồi quy); orchestrator duyệt và khoá theo quyền uỷ của user |
 | 3 Sửa | 2026-12-26 | Một dòng CSS; e2e 198 xanh 10/10; xem ảnh 375, 720, 900, 1280 sáng và tối: đúng |
 | 4b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: một note |
+| 4 Verify + review | 2026-12-27 | Bỏ review: một dòng CSS trong một media query, có e2e hai phía và ảnh màn thật; e2e toàn bộ lượt cuối 1804/1805. Test đỏ (008 AC-27) do orchestrator mở app thứ hai, dựng lại `web/dist` giữa lượt chạy (đã tái hiện); chạy riêng xanh 40/40. Typecheck, 9422 unit, lock, migration, bundle xanh |
+| 7 Đóng | 2026-12-27 | PR để user quyết khi kết thúc chiến dịch todo-plan |
