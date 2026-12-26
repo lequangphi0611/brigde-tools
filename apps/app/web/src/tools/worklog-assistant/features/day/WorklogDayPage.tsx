@@ -1,9 +1,11 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState, type ComponentType } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { dayBar, dayParamOf } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
+import { readLogReopen, takeLogReopen } from "../../shared/log-reopen.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { useWorklogReminder } from "../reminder/index.ts";
 import { DayDrafts } from "./DayDrafts.tsx";
@@ -20,12 +22,17 @@ const route = getRouteApi("/worklog-assistant/day");
 /** `id` của h2 nhãn ngày (đặt tên bảng). Mỗi trang chỉ có một thanh ngày. */
 const LABEL_ID = "worklog-day-label";
 
+interface WorklogDayPageProps {
+  /** Hộp log lên Jira (của feature `chat`), route đưa vào. */
+  readonly LogDialog: ComponentType<{ readonly date: string; readonly onClose: () => void; readonly onRefresh: () => void }>;
+}
+
 /**
  * `/worklog-assistant/day` (090 UI-1): thanh ngày + tổng giờ + danh sách worklog của chính người dùng cho một ngày VN. Ngày, giờ và
  * "hôm nay" do server quyết; trang không dùng đồng hồ hay múi giờ của trình duyệt. Mỗi lần mở trang, đổi ngày, Làm mới, Thử lại đọc Jira
- * đúng một lần (`useWorklogDay`).
+ * đúng một lần (`useWorklogDay`). Log xong một lô thì đọc lại một lần.
  */
-export function WorklogDayPage() {
+export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
   const date = dayParamOf(route.useSearch().date);
   const navigate = useNavigate();
   const { read, fetching, reread } = useWorklogDay(date);
@@ -37,8 +44,30 @@ export function WorklogDayPage() {
   const draftDate = draftDateOf({ urlDate: date, readDate: read?.kind === "ok" ? read.day.date : null, reminderToday: reminder.data?.today ?? null });
   const drafts = useDayDrafts(draftDate);
   const draftView = draftBlockView(view.state, drafts.read);
+  const connected = view.state !== "unset" && view.state !== "not_connected" && view.state !== "needs_reentry";
+  // Hộp ở mức trang, không trong khối nháp: log xong khối nháp mất mà kết quả vẫn phải còn. Back từ Bộ rule thì mở lại.
+  const [logDate, setLogDate] = useState<string | null>(() => {
+    const reopen = readLogReopen(window.history.state);
+    return reopen?.from === "day" ? (reopen.dates[0] ?? null) : null;
+  });
+  useEffect(() => takeLogReopen(window.history), []);
   const draftBlock =
-    draftView.kind === "hidden" || draftDate === null ? null : <DayDrafts view={draftView} date={draftView.kind === "list" ? draftView.date : draftDate} onRetry={drafts.reread} />;
+    draftView.kind === "hidden" || draftDate === null ? null : (
+      <DayDrafts
+        view={draftView}
+        date={draftView.kind === "list" ? draftView.date : draftDate}
+        onRetry={drafts.reread}
+        {...(connected && draftView.kind === "list" ? { onLog: () => setLogDate(draftView.date) } : {})}
+      />
+    );
+  const closeLog = (): void => {
+    setLogDate(null);
+    // Log hết thì khối nháp không còn: trả focus về "Soạn log".
+    setTimeout(() => {
+      const back = document.querySelector<HTMLElement>('[data-testid="worklog-day-drafts-log"]') ?? document.querySelector<HTMLElement>('[data-testid="worklog-day-chat-link"]');
+      back?.focus();
+    }, 0);
+  };
 
   const goTo = (day: string | null) =>
     void navigate({ to: "/worklog-assistant/day", search: day === null ? {} : { date: day } });
@@ -125,7 +154,7 @@ export function WorklogDayPage() {
     }
     body = (
       <>
-        <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} />
+        <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} hasDrafts={draftView.kind === "list"} />
         {content}
         {draftBlock}
         <p className={`${styles.muted} t-meta`} data-testid="worklog-day-tz-note">
@@ -143,6 +172,7 @@ export function WorklogDayPage() {
       {...(pageDate === undefined ? {} : { "data-date": pageDate })}
     >
       <div className={styles.body}>{body}</div>
+      {logDate !== null ? <LogDialog date={logDate} onClose={closeLog} onRefresh={() => { reread(); drafts.reread(); }} /> : null}
     </PageLayout>
   );
 }

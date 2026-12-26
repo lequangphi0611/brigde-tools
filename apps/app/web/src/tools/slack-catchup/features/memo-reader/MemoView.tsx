@@ -23,6 +23,7 @@ import {
 } from "./memo-reader-logic.ts";
 import { FocusFallback, jumpTo } from "./page-parts.tsx";
 import type { Memo } from "../../shared/memo.ts";
+import { useActiveSection } from "./use-active-section.ts";
 import styles from "./MemoReader.module.css";
 
 const TITLE_ID = "memo-title";
@@ -153,13 +154,27 @@ function Content({ memo, detail, disclosure }: { readonly memo: Memo; readonly d
     ...(content.byChannel.length > 0 ? [{ id: "memo-by-channel", label: readerCopy.byChannelTitle, count: content.byChannel.reduce((n, c) => n + c.points.length, 0) }] : []),
   ];
 
+  const active = useActiveSection(toc.map((entry) => entry.id));
+
   return (
     <div className={styles.grid}>
+      <nav className={styles.toc} aria-label={readerCopy.toc} data-testid="catchup-toc">
+        <p className={`${styles.muted} t-meta`}>{readerCopy.toc}</p>
+        <ul className={styles.tocList}>
+          {toc.map((entry) => (
+            <li key={entry.id}>
+              <button type="button" className={`${styles.tocItem} t-ui`} aria-current={active === entry.id ? "true" : undefined} onClick={() => jumpTo(entry.id)}>
+                <span>{entry.label}</span> <span className={styles.tocCount}>{entry.count}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <div className={styles.column}>
         {memo.status === "partial" ? <ResultNotice memo={memo}>{unmergedLine}</ResultNotice> : unmergedLine}
-        <div className={styles.stackTight}>
-          <p className="t-body" data-testid="catchup-coverage-summary" data-gaps={sentence.gaps}>{sentence.text}</p>
-          <div>
+        <div className={styles.coverage} data-gaps={sentence.gaps}>
+          <div className={styles.coverageLine}>
+            <p className="t-body-strong" data-testid="catchup-coverage-summary" data-gaps={sentence.gaps}>{sentence.text}</p>
             <Button variant="ghost" flush="start" onClick={() => jumpTo("memo-coverage")} data-testid="catchup-coverage-link">{readerCopy.coverageLink}</Button>
           </div>
           <p className={`${styles.muted} t-meta`} data-testid="catchup-ai-caveat">{readerCopy.caveat}</p>
@@ -187,16 +202,6 @@ function Content({ memo, detail, disclosure }: { readonly memo: Memo; readonly d
         <CoverageSection channels={coverage} mergeDiscarded={detail.merge?.discardedItems ?? 0} disclosure={disclosure} openEmptyThreads={none} memoTo={memo.to} />
         {content.byChannel.length > 0 ? <ByChannelSection channels={content.byChannel} memoTo={memo.to} disclosure={disclosure} /> : null}
       </div>
-      <nav className={styles.toc} aria-label={readerCopy.toc} data-testid="catchup-toc">
-        <p className="t-meta">{readerCopy.toc}</p>
-        <ul className={styles.plainList}>
-          {toc.map((entry) => (
-            <li key={entry.id}>
-              <Button variant="ghost" flush="start" onClick={() => jumpTo(entry.id)}>{`${entry.label} ${entry.count}`}</Button>
-            </li>
-          ))}
-        </ul>
-      </nav>
     </div>
   );
 }

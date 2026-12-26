@@ -44,7 +44,9 @@ export const copy = {
   /** Khối "Nháp chưa log" (130, mục UI). */
   drafts: {
     title: "Nháp chưa log",
-    openLink: "Sửa và log",
+    openLink: "Sửa nháp",
+    /** Mở hộp kiểm và xác nhận ngay ở trang ngày (192 AC-25). */
+    log: "Log lên Jira",
     note: "chưa lên Jira.",
     missing: (n: number) => `${n} dòng thiếu giờ.`,
     columns: { ticket: "Ticket", ref: "Tham chiếu", description: "Mô tả", duration: "Giờ" },

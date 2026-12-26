@@ -196,6 +196,17 @@ function Loaded({ list, listStamp, reloading, failed, reload, create }: LoadedPr
   const hasList = list.channels.length > 0 && !noneReadable && !noWorkspace;
   const showPanel = hasList || selection.selected.length > 0;
 
+  // Chỉ là chưa kết nối (không bắt buộc) thì nhường chỗ cho danh sách; có gì hỏng thì báo trước danh sách.
+  const sourcesAfter = hasList && unreadable.every((s) => s.state === "not_connected");
+  const sources =
+    unreadable.length > 0 ? (
+      <div className={styles.sources} data-testid="catchup-sources">
+        {unreadable.map((s) => (
+          <SourceBlock key={s.workspaceId} workspaceId={s.workspaceId} name={s.name} source={s} />
+        ))}
+      </div>
+    ) : null;
+
   return (
     <>
       <section className={styles.column} aria-labelledby={titleId} data-testid="catchup-channels">
@@ -229,19 +240,14 @@ function Loaded({ list, listStamp, reloading, failed, reload, create }: LoadedPr
             <p>{copy.noneBody}</p>
           </Notice>
         ) : null}
-        {unreadable.length > 0 ? (
-          <div className={styles.sources} data-testid="catchup-sources">
-            {unreadable.map((s) => (
-              <SourceBlock key={s.workspaceId} workspaceId={s.workspaceId} name={s.name} source={s} />
-            ))}
-          </div>
-        ) : null}
+        {sourcesAfter ? null : sources}
         {!noWorkspace && !noneReadable && list.channels.length === 0 ? (
           <Notice flush testId="catchup-channels-empty" title={copy.emptyTitle}>
             <p>{copy.emptyBody}</p>
           </Notice>
         ) : null}
         {hasList ? <ChannelList list={list} selected={selection.selected} fullId={fullId} /> : null}
+        {sourcesAfter ? sources : null}
       </section>
       {showPanel ? (
         <SelectionPanel list={list} selection={selection} listStamp={listStamp} fullId={fullId} create={create} onEmptied={() => { if (!hasList) headingRef.current?.focus(); }} />

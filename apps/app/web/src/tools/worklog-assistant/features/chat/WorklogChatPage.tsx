@@ -7,6 +7,7 @@ import { IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
+import { markLogReopen, readLogReopen, takeLogReopen, type LogDialogRequest } from "../../shared/log-reopen.ts";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
 import { dayCopy } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
@@ -19,10 +20,10 @@ import { aiNoticeView, canSend, composerLocked, countView, turnErrorView, type A
 import { ChatPanel } from "./ChatPanel.tsx";
 import { DraftBoard } from "./DraftBoard.tsx";
 import { DraftForm } from "./DraftForm.tsx";
+import { dropEditRequest, readEditRequest, type EditTarget } from "./edit-request.ts";
 import { boardLogView, lastDays, opensLogDialog } from "./log-batch-logic.ts";
-import { LogBatchDialog, type EditTarget } from "./LogBatchDialog.tsx";
-import { checksAfterPreview, checksAfterResult, NO_CHECKS } from "./line-check.ts";
-import { markLogReopen, readLogReopen, takeLogReopen, type LogDialogRequest } from "./log-reopen.ts";
+import { LogBatchDialog } from "./LogBatchDialog.tsx";
+import { checksAfterPreview, checksAfterResult, NO_CHECKS, type LineChecks } from "./line-check.ts";
 import { useChat } from "./use-chat.ts";
 import { useBoardLogged, useDraftBoard } from "./use-draft-board.ts";
 import styles from "./WorklogChatPage.module.css";
@@ -72,7 +73,10 @@ export function WorklogChatPage() {
   useEffect(() => takeLogReopen(window.history), []);
   const boardLogRef = useRef<HTMLSpanElement>(null);
   // 192: lý do của lần kiểm gần nhất, còn trên bảng nháp sau khi đóng hộp (chỉ trong trang này).
-  const [checks, setChecks] = useState(NO_CHECKS);
+  // "Sửa dòng này" từ hộp log của trang ngày: mang theo ô cần sửa và lý do.
+  const [editRequest] = useState(() => readEditRequest(window.history.state));
+  useEffect(() => dropEditRequest(window.history), []);
+  const [checks, setChecks] = useState<LineChecks>(() => (editRequest === null ? NO_CHECKS : new Map(editRequest.checks)));
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const client = useQueryClient();
   const serverToday = board.read?.kind === "ok" ? board.read.day.today : (reminder.data?.today ?? null);
@@ -141,7 +145,7 @@ export function WorklogChatPage() {
   };
 
   // 192: "Sửa dòng này" ở hộp log: đóng hộp, về đúng ngày, rồi focus đúng ô khi dòng đã hiện.
-  const [target, setTarget] = useState<EditTarget | null>(null);
+  const [target, setTarget] = useState<EditTarget | null>(editRequest?.target ?? null);
   const onEditLine = (next: EditTarget) => {
     setLogDialog(null);
     setTarget(next);
@@ -158,7 +162,7 @@ export function WorklogChatPage() {
     field?.focus({ preventScroll: true });
   }, [target, logDialog, boardDate, board.state, board.fetching]);
 
-  // 192: vào bằng "Sửa và log" ở màn một cột thì tới khối Nháp; khối Đã log về sau thì căn lại, trừ khi người dùng đã đi chỗ khác.
+  // 192: vào bằng "Sửa nháp" ở màn một cột thì tới khối Nháp; khối Đã log về sau thì căn lại, trừ khi người dùng đã đi chỗ khác.
   const [toDraft, setToDraft] = useState(false);
   useEffect(() => {
     if (takeBoardFocus(window.history) && window.matchMedia(SINGLE_COLUMN_QUERY).matches) setToDraft(true);

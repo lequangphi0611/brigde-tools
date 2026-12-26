@@ -1,5 +1,5 @@
 /**
- * "Sửa và log" ở trang ngày (192): ở màn hẹp đưa thẳng tới khối Nháp thay vì khung chat đứng trên nó. Dấu nằm trên mục lịch sử mở trang,
+ * "Sửa nháp" ở trang ngày (192): ở màn hẹp đưa thẳng tới khối Nháp thay vì khung chat đứng trên nó. Dấu nằm trên mục lịch sử mở trang,
  * dùng một lần; URL không đổi.
  */
 declare module "@tanstack/react-router" {

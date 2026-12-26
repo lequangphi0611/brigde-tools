@@ -27,6 +27,9 @@
 .host { font-family: var(--font-mono); color: var(--ink-muted); }
 
 .form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 560px; }
+.formWide { max-width: none; }
+/* Tên và địa chỉ là một cặp: đứng cạnh nhau khi đủ chỗ. */
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .field p { margin: 0; }
 .input { composes: control mono from "../../../../shared/ui/TextControl.module.css"; width: 100%; }

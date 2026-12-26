@@ -3,12 +3,15 @@
 .row::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 1px solid var(--border-subtle); }
 .row:hover { background: var(--surface-1); }
 .row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); --badge-neutral-bg: var(--bg); }
-.link { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 42px; padding: 6px var(--space-3); color: var(--ink); text-decoration: none; }
+.link { display: grid; grid-template-columns: 8px minmax(48px, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 42px; padding: 6px var(--space-3); color: var(--ink); text-decoration: none; }
 /* 192: viền focus bao cả dòng (viền của riêng link bị cụt ở trên và trước hai nút bên phải). */
 .link:focus-visible { outline: none; }
 .row:has(.link:focus-visible) { outline: 2px solid var(--ai); outline-offset: -2px; }
 .dotCell { display: inline-flex; width: 8px; height: 8px; }
 .dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--ai); }
+/* Số issue đứng đầu, thẳng cột: người dùng dò theo số. */
+.number { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.repo { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title > * + * { margin-left: var(--space-2); }
 .meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; color: var(--ink-muted); }
@@ -32,7 +35,8 @@
 
 /* Cột danh sách hẹp (191 A2: cửa sổ hẹp hay panel issue nằm cạnh): tiêu đề một hàng, mã và giờ hàng dưới. Container: `.list` của InboxPage. */
 @container (max-width: 519px) {
-  .link { grid-template-columns: 8px minmax(0, 1fr); grid-template-areas: "dot title" ". meta"; row-gap: 2px; }
+  .link { grid-template-columns: 8px minmax(48px, auto) minmax(0, 1fr); grid-template-areas: "dot number title" ". . meta"; row-gap: 2px; }
+  .number { grid-area: number; }
   .dotCell { grid-area: dot; }
   .title { grid-area: title; }
   .meta { grid-area: meta; justify-content: flex-start; }

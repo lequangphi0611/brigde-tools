@@ -14,6 +14,8 @@ interface DayBarProps {
   readonly labelId: string;
   /** Đi tới ngày (`?date=`), hoặc `null` = hôm nay (bỏ `date`). */
   readonly onGo: (day: string | null) => void;
+  /** Ngày đang có nháp log được: việc chính là "Log lên Jira" ở khối nháp, "Soạn log" thành nút phụ. */
+  readonly hasDrafts: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface DayBarProps {
  * là "Xem lịch" (tháng của ngày đang xem) và việc chính "Soạn log" (trang soạn của ngày đang xem). Hai link luôn bật, kể cả lúc đang đọc.
  * Luật bật/tắt: `dayBar`.
  */
-export function DayBar({ bar, labelId, onGo }: DayBarProps) {
+export function DayBar({ bar, labelId, onGo, hasDrafts }: DayBarProps) {
   const pickerId = useId();
   const { prev, next } = bar;
   return (
@@ -80,7 +82,7 @@ export function DayBar({ bar, labelId, onGo }: DayBarProps) {
         <Link
           to="/worklog-assistant/chat"
           search={bar.chatDate === undefined ? {} : { date: bar.chatDate }}
-          className={`${styles.chatLink} t-ui`}
+          className={`${styles.chatLink} ${hasDrafts ? styles.chatLinkQuiet : ""} t-ui`}
           data-testid="worklog-day-chat-link"
         >
           <IconPlus />

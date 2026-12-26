@@ -16,6 +16,9 @@ input.picker { color: var(--ink-muted); }
 /* 190 B5: đường log của trang, mang dáng nút primary (vẫn là link). */
 .chatLink { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); text-decoration: none; }
 .chatLink:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }
+/* Ngày có nháp: nút chính là "Log lên Jira" ở khối nháp. */
+.chatLinkQuiet, .chatLinkQuiet:hover { border: 1px solid var(--border); background: var(--bg); color: var(--ink); }
+.chatLinkQuiet:hover { border-color: var(--border-strong); }
 
 /* Khối tổng */
 .block { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
@@ -63,6 +66,8 @@ input.picker { color: var(--ink-muted); }
   .label { flex: 1 1 calc(100% - 96px); min-width: 0; }
   .links { flex-basis: 100%; margin-left: 0; }
   .chatLink { flex: 1; justify-content: center; }
+  .draftsTitle { flex: 1 1 100%; }
+  .draftsLink { margin-left: 0; }
   .cStart { width: 56px; }
   .cDuration { width: 88px; }
   .thead th { white-space: nowrap; }

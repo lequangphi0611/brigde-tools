@@ -16,11 +16,12 @@
 .host { margin: 0; font-family: var(--font-mono); color: var(--ink-muted); overflow-wrap: anywhere; }
 .link { color: var(--ai); overflow-wrap: anywhere; }
 
-.facts { align-items: baseline; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 0; }
+.facts > div { min-width: 0; }
 .facts dt { color: var(--ink-muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
-.list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.list { display: flex; flex-direction: column; gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
 
 .summary { color: var(--ai); cursor: pointer; }
 .guideBody { display: flex; flex-direction: column; gap: var(--space-2); max-width: var(--measure); padding-top: var(--space-2); min-width: 0; }
@@ -34,8 +35,12 @@
 .field p { margin: 0; }
 .input { composes: control mono from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
 .inputInvalid { composes: invalid from "../../../../shared/ui/TextControl.module.css"; }
+.headActions { margin-left: auto; }
 .actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 
+/* Workspace đầu nằm ngay dưới tiêu đề khối: không thêm đường kẻ. */
+.list > .block:first-child { padding-top: 0; border-top: 0; }
+
 @media (max-width: 599px) {
-  .facts { grid-template-columns: minmax(0, 1fr); }
+  .headActions { width: 100%; margin-left: 0; }
 }

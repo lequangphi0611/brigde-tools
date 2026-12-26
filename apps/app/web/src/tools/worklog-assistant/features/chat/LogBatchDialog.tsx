@@ -6,20 +6,13 @@ import { IconClock, IconExternal, IconRetry, IconWarn } from "../../../../shared
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { patternsForTicket, useActiveRuleRows } from "../rules/index.ts";
-import type { RowField } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
+import type { EditTarget } from "./edit-request.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { noticeForFlavor, canEditLine, previewNoticeView, resultView, rulesLinkVisible, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
 import type { LogBatchPreviewDto, LogBatchResultDto } from "./api.ts";
-
-/** Ô của bảng nháp cần sửa (192 AC-14). */
-export interface EditTarget {
-  readonly date: string;
-  readonly entryId: number;
-  readonly field: RowField;
-}
 
 interface LogBatchDialogProps {
   /** Ngày đang mở trên bảng và còn thay đổi chưa lưu không: quyết dòng nào được "Sửa dòng này". */

@@ -66,13 +66,16 @@ function Connections({ connections }: { readonly connections: readonly Connectio
   };
 
   const goneName = goneNameOf(gone, connections);
+  // Chưa kết nối gì thì đọc hướng dẫn trước; đã có kết nối thì workspace lên trước, hướng dẫn để tra lại.
+  const guideFirst = createOpen.current ?? false;
+  const guide = <SetupGuide key="guide" createOpen={guideFirst} revokeRef={revokeRef} />;
 
   return (
     <>
       <Notice role="note" flush testId="catchup-connections-http">
         <span className="t-meta">{copy.http}</span>
       </Notice>
-      <SetupGuide createOpen={createOpen.current ?? false} revokeRef={revokeRef} />
+      {guideFirst ? guide : null}
       <section className={styles.section} data-testid="catchup-connections">
         <h2 ref={headingRef} tabIndex={-1} className={`${styles.heading} t-title-section`}>{copy.listTitle}</h2>
         <div role="status">
@@ -99,6 +102,7 @@ function Connections({ connections }: { readonly connections: readonly Connectio
           </ul>
         )}
       </section>
+      {guideFirst ? null : guide}
     </>
   );
 }

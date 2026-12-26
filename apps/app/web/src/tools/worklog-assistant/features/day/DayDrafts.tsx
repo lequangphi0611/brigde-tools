@@ -7,17 +7,18 @@ import styles from "./WorklogDayPage.module.css";
 
 interface DayDraftsProps {
   readonly view: Exclude<DraftBlockView, { readonly kind: "hidden" }>;
-  /** Ngày của khối (link "Sửa và log"). */
+  /** Ngày của khối (link "Sửa nháp"). */
   readonly date: string;
   readonly onRetry: () => void;
+  /** Mở hộp log của ngày này; vắng (chưa kết nối Jira) thì không có nút. */
+  readonly onLog?: () => void;
 }
 
 /**
  * Khối "Nháp chưa log" (130 mục UI; 192: khối duy nhất có nền): chỉ xem (D-4: không ô nhập, không nút trong bảng), một dòng tổng nháp riêng khỏi giờ
- * đã log trên Jira, nút "Sửa và log" sang
- * trang soạn của cùng ngày. Đọc lỗi → câu lỗi + "Thử lại" (nút duy nhất có thể có trong khối, chỉ ở trạng thái lỗi).
+ * đã log trên Jira, "Sửa nháp" sang trang soạn của cùng ngày, "Log lên Jira" mở hộp kiểm và xác nhận tại chỗ. Đọc lỗi → câu lỗi + "Thử lại" (nút duy nhất có thể có trong khối, chỉ ở trạng thái lỗi).
  */
-export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
+export function DayDrafts({ view, date, onRetry, onLog }: DayDraftsProps) {
   const titleId = useId();
   const listProps =
     view.kind === "list" ? { "data-count": String(view.rows.length), "data-minutes": String(view.minutes) } : { "data-state": "error" };
@@ -37,6 +38,11 @@ export function DayDrafts({ view, date, onRetry }: DayDraftsProps) {
         >
           {copy.drafts.openLink}
         </Link>
+        {view.kind === "list" && onLog !== undefined ? (
+          <Button variant="primary" data-testid="worklog-day-drafts-log" onClick={onLog}>
+            {copy.drafts.log}
+          </Button>
+        ) : null}
       </div>
       {view.kind === "error" ? (
         <div className={styles.draftsError}>

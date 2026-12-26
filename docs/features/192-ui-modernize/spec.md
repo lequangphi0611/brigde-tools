@@ -131,8 +131,8 @@ Scenario: AC-20 Lý do bị chặn còn trên bảng nháp
   When đóng hộp
   Then dòng nháp ghi "Lần kiểm vừa rồi bị chặn:" kèm lý do; sửa dòng thì câu này mất
 
-Scenario: AC-21 "Sửa và log" ở màn hẹp
-  When bấm "Sửa và log" ở trang ngày
+Scenario: AC-21 "Sửa nháp" ở màn hẹp
+  When bấm "Sửa nháp" ở trang ngày
   Then tới thẳng khối "Nháp"; "Soạn log" vẫn vào khung chat
 
 Scenario: AC-22 Bộ rule có ticket cần xem lại
@@ -144,6 +144,29 @@ Scenario: AC-23 Tạo link mời xong, mở nhóm menu
   Then link vừa tạo vào tầm nhìn, focus ở nút "Sao chép"
   When mở một nhóm menu nằm sát mép dưới
   Then menu cuộn để thấy các mục của nhóm
+
+# AC-24 đến AC-27: góp ý của user ngày 2026-12-26
+Scenario: AC-24 Số issue đứng đầu dòng
+  When mở Inbox hoặc Backlog
+  Then số issue (#101) đứng đầu dòng, trước tiêu đề, thẳng một cột; tên repo xuống cuối dòng
+
+Scenario: AC-25 Log nháp ngay ở trang ngày
+  Given ngày đang xem có nháp và đã kết nối Jira
+  When bấm "Log lên Jira" ở khối "Nháp chưa log"
+  Then hộp "Log lên Jira" mở ngay tại trang; chưa ghi gì lên Jira tới khi bấm xác nhận trong hộp
+  And log xong thì giờ đã log và khối nháp được đọc lại, hộp kết quả vẫn còn
+  And "Sửa dòng này" sang trang soạn đúng ngày, đúng ô, kèm lý do bị chặn
+  Given không có nháp hoặc chưa kết nối Jira
+  Then không có nút
+
+Scenario: AC-26 Danh sách và trang đọc memo Slack
+  Then danh sách có nút "Tạo memo"; mỗi memo một hàng: kỳ, channel, tình trạng, xoá
+  And mục lục của memo tô mục đang đọc, và có cả ở màn hẹp
+
+Scenario: AC-27 Chọn channel Slack
+  When bấm "3 ngày", "1 tuần" hoặc "2 tuần"
+  Then từ ngày được tính lùi từ đến ngày, gồm cả hai đầu
+  And workspace chỉ chưa kết nối thì đứng sau danh sách channel; workspace đọc lỗi vẫn đứng trước
 ```
 
 Trạng thái giao diện chỉ lưu ở trình duyệt: `localStorage["bridge-tools.nav"]` = `{rail, open}`, `localStorage["bridge-tools.backlog-filters"]`, `sessionStorage["bridge-tools.worklog-chat-text"]`. Không lưu được thì mọi thứ vẫn chạy, chỉ không nhớ. `worklog-chat-text` phải xoá khi đăng xuất (máy dùng chung) và gắn với người dùng.
@@ -237,7 +260,7 @@ Chữ "Chép vào Description" không gãy dòng.
 
 **Unit đổi theo chữ và cấu trúc:** test của `tool-access` (trang mặc định), `calendar-logic` ("Đánh dấu nghỉ"), `day-drafts-logic` (tổng nháp). `router.test.ts` và `architecture.test.ts` đỏ là lỗi của mẫu, code thật phải xanh mà không sửa test: feature chỉ import nhau qua `index.ts`, menu không import file feature.
 
-**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-23; AC-1, AC-3 dùng context không đặt sẵn localStorage.
+**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-25 (AC-26 ở 177, AC-27 ở 175); AC-1, AC-3 dùng context không đặt sẵn localStorage.
 
 ## Dòng "Chờ user quyết" của spec 191
 - **Làm ở đây:** 1 (A5), 2 (AC-13, người dùng bấm chứ app không tự chép), 5 (N2), 8 (N3), 9 (B2), 10 (B7), 11 (B7), 12 (B5), 13 (N3), 14 (N3), 15 (B1, B3).
@@ -292,3 +315,5 @@ Tài liệu và test:
 | advisor (audit) | 2026-12-25 | Không có điểm chặn. Làm ngay: bỏ câu chat và chỗ đọc của người trước khi người khác đăng nhập sau lúc phiên hết hạn; bổ sung ADR-0017, ADR-0025. Story sau: gom cờ "đang giữ chưa đọc" về một nơi; đổi tên trung tính cho dấu panel ở phần dùng chung |
 | 6b Có gì mới | 2026-12-25 | Có note cho 190, 191, 192 (agent `whats-new-writer`) |
 | Verify | 2026-12-26 | `pnpm verify` xanh ở 7d5c181: unit 9308, e2e 1635, khoá e2e khớp |
+| Góp ý sau chiến dịch | 2026-12-26 | User: số issue lên đầu dòng, log nháp ngay ở trang ngày, làm lại các màn Slack → AC-24 đến AC-27. Giữ hộp xác nhận khi log vì ghi Jira không hoàn tác được. Kết nối Slack: workspace lên trước hướng dẫn khi đã có kết nối. Test đổi có chủ ý, khoá lại: 008 AC-19, 010 AC-7 và AC-10, 023 AC-9 và AC-14 (số và repo tách chỗ), 130 ("Sửa nháp", có một nút log) |
+| Plugin cho designer | 2026-12-26 | User yêu cầu: khai báo `frontend-design` ở `.claude/settings.json`, agent `designer` nạp sẵn skill này |

@@ -139,35 +139,37 @@ export function WorkspaceBlock({ view }: WorkspaceBlockProps) {
         </ul>
       )}
       {view.domain !== null ? (
-        <form className={styles.form} noValidate onSubmit={submit} aria-labelledby={formHeadingId} data-testid="catchup-workspace-form">
+        <form className={`${styles.form} ${styles.formWide}`} noValidate onSubmit={submit} aria-labelledby={formHeadingId} data-testid="catchup-workspace-form">
           <h3 id={formHeadingId} className={`${styles.heading} t-body-strong`}>{w.formTitle}</h3>
-          <div className={styles.field}>
-            <label htmlFor={nameId} className="t-label">{w.nameLabel}</label>
-            <input
-              id={nameId}
-              ref={nameRef}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={w.namePlaceholder}
-              data-testid="catchup-workspace-name-input"
-              {...field("name", nameHintId)}
-            />
-            <p id={nameHintId} className={`${styles.muted} t-meta`}>{w.nameHint}</p>
-            {error?.field === "name" ? errorLine : null}
-          </div>
-          <div className={styles.field}>
-            <label htmlFor={hostId} className="t-label">{w.hostLabel}</label>
-            <input
-              id={hostId}
-              ref={hostRef}
-              value={host}
-              onChange={(e) => setHost(e.target.value)}
-              placeholder={hostPlaceholder(view.domain)}
-              data-testid="catchup-workspace-host-input"
-              {...field("host", hostHintId)}
-            />
-            <p id={hostHintId} className={`${styles.muted} t-meta`} data-testid="catchup-workspace-host-hint">{hostHint(view.domain)}</p>
-            {error?.field === "host" ? errorLine : null}
+          <div className={styles.pair}>
+            <div className={styles.field}>
+              <label htmlFor={nameId} className="t-label">{w.nameLabel}</label>
+              <input
+                id={nameId}
+                ref={nameRef}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={w.namePlaceholder}
+                data-testid="catchup-workspace-name-input"
+                {...field("name", nameHintId)}
+              />
+              <p id={nameHintId} className={`${styles.muted} t-meta`}>{w.nameHint}</p>
+              {error?.field === "name" ? errorLine : null}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor={hostId} className="t-label">{w.hostLabel}</label>
+              <input
+                id={hostId}
+                ref={hostRef}
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                placeholder={hostPlaceholder(view.domain)}
+                data-testid="catchup-workspace-host-input"
+                {...field("host", hostHintId)}
+              />
+              <p id={hostHintId} className={`${styles.muted} t-meta`} data-testid="catchup-workspace-host-hint">{hostHint(view.domain)}</p>
+              {error?.field === "host" ? errorLine : null}
+            </div>
           </div>
           {error?.field === "form" ? errorLine : null}
           <div className={styles.actions}>

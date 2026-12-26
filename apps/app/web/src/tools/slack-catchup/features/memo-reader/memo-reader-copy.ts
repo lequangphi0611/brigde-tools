@@ -106,10 +106,10 @@ export const coverageCopy = {
 
 export const listCopy = {
   title: "Memo",
-  intro: { before: "Các memo bạn đã tạo, mới nhất ở trên. Tạo memo mới ở trang ", link: "Chọn channel", after: "." },
+  intro: "Các memo bạn đã tạo, mới nhất ở trên.",
+  create: "Tạo memo",
   running: "Đang tạo nên chưa xoá được. Muốn bỏ thì huỷ ở trang Chọn channel trước.",
-  delete: "Xoá",
-  deleteName: (range: string) => ` memo ${range}`,
+  deleteName: (range: string) => `Xoá memo ${range}`,
   loading: "Đang tải danh sách memo…",
   emptyTitle: "Chưa có memo nào",
   emptyBody: "Memo tóm lại những gì xảy ra trong các channel Slack lúc bạn nghỉ, việc đang chờ bạn đứng đầu. Chọn channel và khoảng ngày để tạo memo đầu tiên.",

@@ -1,5 +1,5 @@
 /**
- * Hộp log mở lại khi Back từ Bộ rule (192 AC-14). Dấu nằm trên **mục lịch sử** của trang soạn lúc rời đi, nên chỉ quay lại đúng mục đó mới
+ * Hộp log mở lại khi Back từ Bộ rule (192 AC-14). Dấu nằm trên **mục lịch sử** của trang soạn hay trang ngày lúc rời đi, nên chỉ quay lại đúng mục đó mới
  * thấy: vào trang bằng menu hay link là mục mới, không mở gì. Chỉ nhớ ngày, không nhớ kết quả: hộp mở lại kiểm từ đầu và chỉ ghi Jira khi
  * người dùng bấm xác nhận.
  */
@@ -9,7 +9,7 @@ export interface LogDialogRequest {
   /** Ngày gửi cho preview. */
   readonly dates: readonly string[];
   /** Mở từ đâu: để trả focus khi đóng. */
-  readonly from: "board" | "chat";
+  readonly from: "board" | "chat" | "day";
 }
 
 interface HistoryEntry {
@@ -22,7 +22,7 @@ const fieldsOf = (state: unknown): Record<string, unknown> => (typeof state === 
 export function readLogReopen(state: unknown): LogDialogRequest | null {
   const { dates, from } = fieldsOf(fieldsOf(state)[FIELD]);
   if (!Array.isArray(dates) || dates.length === 0 || !dates.every((d) => typeof d === "string")) return null;
-  return from === "board" || from === "chat" ? { dates, from } : null;
+  return from === "board" || from === "chat" || from === "day" ? { dates, from } : null;
 }
 
 export function markLogReopen(history: HistoryEntry, request: LogDialogRequest): void {

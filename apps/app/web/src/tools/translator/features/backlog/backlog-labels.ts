@@ -63,8 +63,6 @@ export function rowTitle(row: BacklogRowDto): RowTitle {
   return { kind: "plain", ja: row.titleSource };
 }
 
-export const rowRef = (row: Pick<BacklogRowDto, "repo" | "number">): string | null => (row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null);
-
 export interface RowTag {
   readonly tag: "closed" | "unlisten" | "baseline";
   readonly label: string;

@@ -8,7 +8,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { copyRoleOf, hostOfUrl } from "../../shared/github-hint.ts";
 import { issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
 import type { BacklogRowDto } from "./api.ts";
-import { loadErrorCopy, rowRef, rowTags, rowTitle, type LoadErrorCode } from "./backlog-labels.ts";
+import { loadErrorCopy, rowTags, rowTitle, type LoadErrorCode } from "./backlog-labels.ts";
 import { assignedAttr, assigneesLabel } from "./backlog-filter-logic.ts";
 import styles from "./BacklogRow.module.css";
 
@@ -30,7 +30,7 @@ interface BacklogRowProps {
 }
 
 /**
- * Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, (134) Status và người được assign, (135) label, thời điểm cập nhật, nút "Tải nội
+ * Một dòng backlog (023): số issue đứng đầu + title (link khi đã tải nội dung), nhãn, (134) Status và người được assign, (135) label, thời điểm cập nhật, nút "Tải nội
  * dung" khi chỉ có mốc. 117: dòng của
  * member giống admin (nút "Tải nội dung" mức `scoped`); chỉ câu lỗi theo vai trò.
  */
@@ -38,7 +38,6 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
   const isAdmin = useIsAdmin();
   const titleId = useId();
   const title = rowTitle(row);
-  const ref = rowRef(row);
   const copy = failure ? loadErrorCopy(failure.code, failure.reason, hostOfUrl(row.url ?? ""), copyRoleOf(isAdmin)) : null;
   const fullTitle = title.kind === "no-card" ? undefined : title.kind === "link" && title.vi !== null ? `${title.vi}\n${title.ja}` : title.ja;
   const assignees = assigneesLabel(row.assignees);
@@ -47,6 +46,7 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
 
   return (
     <li className={styles.row} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} data-assigned={assignedAttr(row.assignees)} {...(row.status !== null ? { "data-status": row.status } : {})} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
+      <span className={`${styles.number} t-ui`}>{row.number !== null ? <span data-testid="backlog-row-number">{`#${row.number}`}</span> : null}</span>
       <span className={`${styles.status} t-label`}>{row.status !== null ? <span data-testid="backlog-row-status">{row.status}</span> : null}</span>
       <div className={styles.title} id={titleId}>
         {title.kind === "no-card" ? (
@@ -104,9 +104,9 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
         ) : null}
       </div>
       <span className={`${styles.assignees} t-meta`}>{assignees !== null ? <span data-testid="backlog-row-assignees">{assignees}</span> : null}</span>
-      {/* 190 A6: mã và giờ đi cùng nhau; 191 A4: cột riêng ở mép phải, luôn ở hàng đầu. */}
+      {/* 190 A6: repo và giờ đi cùng nhau; 191 A4: cột riêng ở mép phải, luôn ở hàng đầu. */}
       <span className={`${styles.tail} t-meta`}>
-        {ref !== null ? <span data-testid="backlog-row-ref">{ref}</span> : null}
+        {row.repo !== null ? <span className={styles.repo} title={row.repo} data-testid="backlog-row-repo">{row.repo}</span> : null}
         <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
       </span>
       {failure && copy ? (

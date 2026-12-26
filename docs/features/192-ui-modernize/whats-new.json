@@ -16,7 +16,7 @@
       "tool": "worklog-assistant",
       "audience": "everyone",
       "kind": "feature",
-      "text": "Đóng hộp \"Log lên Jira\" khi còn dòng bị chặn, bảng nháp ghi \"Lần kiểm vừa rồi bị chặn:\" kèm lý do ở dòng đó, đến khi bạn sửa dòng."
+      "text": "Trang \"Worklog theo ngày\" có nháp thì bấm \"Log lên Jira\" ngay tại đó, xem lại rồi xác nhận, không phải sang trang soạn."
     }
   ]
 }
