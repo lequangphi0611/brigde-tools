@@ -32,7 +32,7 @@ export function PageLoadFailedPage() {
       </div>
       <div className={styles.actions}>
         <Button variant="primary" data-testid="page-load-reload" disabled={checking} onClick={() => void reload()}>
-          {COPY.reload}
+          {checking ? COPY.checking : COPY.reload}
         </Button>
         <p className={`${styles.noReply} t-body`} role="status" data-testid="page-load-no-reply">
           {noReply ? COPY.noReply : ""}

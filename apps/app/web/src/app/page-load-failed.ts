@@ -3,6 +3,7 @@ export const PAGE_LOAD_FAILED_COPY = {
   title: "Không tải được trang",
   body: "Có thể Bridge Tools vừa có bản mới, đang tắt hoặc mất mạng.",
   reload: "Tải lại",
+  checking: "Đang kiểm tra…",
   noReply: "Bridge Tools chưa trả lời. Hãy thử lại sau ít phút.",
 } as const;
 

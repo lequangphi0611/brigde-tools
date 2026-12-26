@@ -193,8 +193,8 @@ Một file CSS thì thứ tự luật cố định, nhưng **khác bản trướ
 ## UI
 Bỏ canvas: dùng lại `PageLayout`, `PageMessage`, `Button`; designer soát trên màn thật.
 
-- **Đang tải trang:** một dòng nhỏ nổi ở mép trên vùng nội dung, không đẩy bố cục, không che nút của trang cũ. Màn hẹp: ngay dưới thanh trên. Chữ "Đang tải trang…". testid `page-loading`. Hiện cho mọi lần chuyển sang **địa chỉ trang khác** kéo dài quá 400 ms; đổi search trên cùng trang thì không.
-- **Không tải được trang:** `PageLayout` với `PageMessage`, `role="alert"`, chữ như AC-4, nút "Tải lại". Câu báo của AC-6 nằm dưới nút, trong vùng `role="status"`. testid `page-load-failed`, `page-load-reload`, `page-load-no-reply`.
+- **Đang tải trang:** một dòng nhỏ nổi ở mép trên vùng nội dung, không đẩy bố cục, không che nút của trang cũ. Màn hẹp: trong thanh trên, bên trái chuông. Chữ "Đang tải trang…". testid `page-loading`. Hiện cho mọi lần chuyển sang **địa chỉ trang khác** kéo dài quá 400 ms; đổi search trên cùng trang thì không.
+- **Không tải được trang:** `PageLayout` với `PageMessage`, `role="alert"`, chữ như AC-4, nút "Tải lại" (lúc đang hỏi server ghi "Đang kiểm tra…"). Câu báo của AC-6 nằm dưới nút, trong vùng `role="status"`. testid `page-load-failed`, `page-load-reload`, `page-load-no-reply`.
 - **Focus:** ở lại mục menu vừa bấm, như hiện nay. Sau khi trình duyệt tải lại thì về đầu trang, như mọi lần tải lại.
 
 ## Hiệu năng

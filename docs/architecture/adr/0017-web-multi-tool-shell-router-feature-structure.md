@@ -121,7 +121,7 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-8,
 - Nội dung người dùng gõ không vào `localStorage`. Ngoại lệ có tên: câu chat worklog đang gõ ở `sessionStorage`, gắn tên người gõ, bỏ khi đăng xuất hoặc người khác đăng nhập.
 
 ## Bổ sung 199: tải sau theo tool (2026-12-26)
-Một file JS 552 kB nén cho mọi trang lớn dần theo mỗi tool. Sau khi tách, lần tải đầu là 152 kB phần chung cộng phần của tool đang mở (196 đến 321 kB).
+Một file JS 552 kB nén cho mọi trang lớn dần theo mỗi tool. Sau khi tách, lần tải đầu là 152 kB phần chung cộng phần của tool đang mở (tổng 170 đến 321 kB).
 
 - **D-1. Tách ở mức tool, không ở mức trang.** Trong một tool không bao giờ phải chờ, không hỏng giữa chừng vì deploy. Đổi lại một số trang tải nhiều hơn mức cần.
 - **D-2. `index.ts` và `tool.ts` giữ nguyên.** Mỗi tool có `pages.ts`, chỉ được tải bằng `import()`; `features/*/index.ts` được khai không có tác dụng phụ với bộ dựng. Test kiến trúc giữ hai điều này.
@@ -130,7 +130,7 @@ Một file JS 552 kB nén cho mọi trang lớn dần theo mỗi tool. Sau khi t
 - **D-5. Không tự tải lại.** File của tool không tải được thì hiện trang lỗi; "Tải lại" hỏi `/api/health` trước.
 - **D-6. Trang lỗi thay hẳn trang cũ,** nên trình duyệt không hỏi lần hai về thay đổi chưa lưu khi tải lại.
 - **D-7. Một file CSS cho cả app.** Tách CSS thì thứ tự luật phụ thuộc thứ tự người dùng mở tool.
-- **D-8. Server nén `/assets/*`** (không nén `/api/*`, có luồng SSE) và trả 404 cho file không còn.
+- **D-8. Server nén `/assets/*`** (không nén `/api/*`, có luồng SSE) cho trình duyệt giữ một năm (`immutable`), và trả 404 cho file không còn. Vì vậy mọi file dưới `/assets/` phải có mã băm trong tên: file tên cố định sẽ bị trình duyệt giữ bản cũ qua cả deploy lẫn rollback.
 
 ## Để mở (quyết định khi làm auth, không chặn ADR này)
 - Mở ra LAN nghĩa là bind ngoài `127.0.0.1`: cần đối chiếu chính sách dữ liệu công ty (ADR-0014). Cũng cần chọn có HTTPS trên LAN hay không (cookie phiên qua HTTP trong LAN có thể bị nghe lén), mở rộng allowlist `Host` **cùng lúc** với auth, và chống CSRF cho route `write`.

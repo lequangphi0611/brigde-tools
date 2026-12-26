@@ -440,7 +440,7 @@ Cài xong có lối tắt `Deploy Bridge Tools.cmd` trên Desktop; từ lần sa
    - **Tự rollback** nếu từ `switch` trở đi bản mới không lên: dừng, khôi phục bản sao DB, trỏ lại bản cũ, chạy lại, xoá bản mới (`revert_stop`, `revert_restore`, `revert_switch`, `revert_start`, `revert_health_check`). Kết thúc `[deploy] FAIL step=<bước> … rollback=ok`.
    - Lỗi ở `stop`/`backup` (trước khi đổi gì, kể cả lỗi bất ngờ như không giữ được khoá hay không đọc được DB, báo `reason=unexpected`) và lỗi ghi `deploy.json` ở `switch`: chạy lại bản cũ, DB không đổi, `rollback=ok|failed`.
 5. Thành công in `[deploy] OK release=<id mới> previous=<id cũ>` rồi `[deploy] backup=<đường dẫn bản sao>`; `/status` hiện phiên bản mới. Lệnh cũng dọn bản cũ và ghi lại lối tắt Desktop.
-   Tab trình duyệt đang mở app từ trước deploy (kể cả trang đăng nhập) hiện thẻ "Có bản mới của Bridge Tools." kèm nút **Tải lại** ở góc dưới-trái (129, ADR-0059 mục 19–21): app không tự tải lại, người dùng bấm lúc tiện; sau `rollback` về đúng bản của tab thì thẻ tự ẩn.
+   Tab trình duyệt đang mở app từ trước deploy (kể cả trang đăng nhập) hiện thẻ "Có bản mới của Bridge Tools." kèm nút **Tải lại** ở góc dưới-trái (129, ADR-0059 mục 19–21): app không tự tải lại, người dùng bấm lúc tiện; sau `rollback` về đúng bản của tab thì thẻ tự ẩn. Tab đó bấm sang tool chưa từng mở thì có thể thấy "Không tải được trang" (199), sau `deploy` hay `rollback` đều vậy: không phải deploy hỏng, bấm **Tải lại** là vào đúng trang.
 
 **Đừng đóng cửa sổ hay Ctrl+C khi đang deploy.** Lỡ đóng: chạy `bridge-tools.cmd status`, rồi `start` (app đang nằm im) hoặc `rollback`; nếu trạng thái lạ, xem "Quay lại bằng tay". Không chạy `start`/`stop` song song với deploy. Hai deploy cùng lúc: cửa sổ sau in `FAIL deploy_in_progress`.
 
