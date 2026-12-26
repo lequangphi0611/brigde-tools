@@ -62,8 +62,8 @@ Chung cho các màn (190):
 
 - Trang con có đường về một lần bấm trên thanh trên (`worklog-trail-parent`): soạn log và "Bộ rule được share" (192: lịch và bộ rule đã là mục menu nên bỏ đường dẫn).
 - Bộ rule và bảng nháp chat còn thay đổi chưa lưu thì rời trang (link, back) hiện hộp `worklog-leave-dialog` ("Ở lại" / "Rời trang, bỏ thay đổi"), tải lại thì trình duyệt hỏi; app tự đổi `?…` của cùng trang (link, replace) thì không hỏi, còn back/forward đổi `?…` thì hỏi (191 B3); đích là `/login`, `/setup` không hỏi (`shared/LeaveGuard.tsx`).
-- Bảng nháp nhắc khi ô Tham chiếu chưa có trong Description (`worklog-board-entry-ref-note`, chỉ nhắc). Mỗi lúc một nút primary: log được thì "Log ngày này lên Jira", còn thay đổi thì "Lưu nháp".
-- 192: bảng nháp có "Tới lỗi đầu tiên" (`worklog-board-first-error`) và "Hoàn tác" sau "Huỷ thay đổi" (`worklog-board-undo-discard`); "Chép vào Description" (`worklog-board-entry-copy-ref`, chỉ khi người dùng bấm); hộp log có "Sửa dòng này" (`worklog-log-edit-line`), từ hộp sang Bộ rule rồi Back thì hộp mở lại và kiểm lại từ đầu. Câu chat đang gõ giữ theo người dùng tới khi gửi hoặc đăng xuất; đăng xuất khi chưa lưu cũng hỏi trước.
+- Bảng nháp mỗi lúc một nút primary: log được thì "Log ngày này lên Jira", còn thay đổi thì "Lưu nháp".
+- 192: bảng nháp có "Tới lỗi đầu tiên" (`worklog-board-first-error`) và "Hoàn tác" sau "Huỷ thay đổi" (`worklog-board-undo-discard`); hộp log có "Sửa dòng này" (`worklog-log-edit-line`). Câu chat đang gõ giữ theo người dùng tới khi gửi hoặc đăng xuất; đăng xuất khi chưa lưu cũng hỏi trước.
 - 192: đóng hộp log (hay "Sửa dòng này") thì dòng nháp còn lý do của lần kiểm/lần log gần nhất (`worklog-board-entry-check`, nối `aria-describedby`), mất khi dòng được sửa và không giữ khi rời trang. "Sửa nháp" ở trang ngày, màn một cột, đưa thẳng tới khối Nháp. Lưu bộ rule mà lần kiểm ticket tự chạy thấy ticket cần xem lại thì nói cạnh nút Lưu (`worklog-rules-saved-tickets` + "Xem ticket").
 - Chưa có key AI: câu `worklog-chat-manual-hint` chỉ đường tự nhập. Ngày trống trên trang ngày: `worklog-day-empty-hint`. Vừa kết nối Jira lần đầu: link `worklog-jira-next-link`.
 
@@ -126,7 +126,7 @@ CA nội bộ qua `NODE_EXTRA_CA_CERTS` (như mọi lời gọi khác của app)
 
 Spike ghi thử 086 chưa chạy, nên lần log thật đầu tiên là phép thử (spec 096, mục "Cần kiểm chứng trên Jira thật", K1–K11). Trên máy công ty, PAT thật:
 
-1. Chọn **một ngày nhỏ** chưa đủ giờ (vd hôm qua), nháp **một dòng** 15–30 phút trên một ticket chắc chắn được log, description có tham chiếu đúng mẫu.
+1. Chọn **một ngày nhỏ** chưa đủ giờ (vd hôm qua), nháp **một dòng** 15–30 phút trên một ticket chắc chắn được log.
 2. Trang chat ngày đó → "Log ngày này lên Jira" → đọc hộp (1 dòng, giờ, ticket + summary đúng) → xác nhận.
 3. Kết quả là "Đã log", có "Worklog #<số>", **không** có cảnh báo "Kiểm tra lại trên Jira".
 4. "Mở trên Jira": worklog có trên ticket, tác giả là bạn, đúng ngày, giờ bắt đầu đúng như hộp xác nhận đã hiện, thời lượng và comment đúng; ghi lại Remaining Estimate đổi thế nào.

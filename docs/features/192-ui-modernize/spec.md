@@ -85,9 +85,7 @@ Scenario: AC-12 Câu chat đang gõ
   When sang trang khác rồi quay lại trong cùng tab
   Then chữ còn nguyên; gửi xong hoặc đăng xuất thì hết
 
-Scenario: AC-13 Tham chiếu chưa có trong Description
-  When bấm "Chép vào Description" ở dòng cảnh báo
-  Then tham chiếu được thêm vào đầu Description, người dùng thấy và sửa được, bảng thành chưa lưu; app không tự chép
+# AC-13 (nhắc tham chiếu chưa có trong Description, nút "Chép vào Description") đã bỏ ngày 2026-12-26 theo yêu cầu của user; xem AC-28
 
 Scenario: AC-14 Từ hộp log về đúng ô
   Given hộp "Log lên Jira" có dòng bị chặn
@@ -169,7 +167,7 @@ Scenario: AC-27 Chọn channel Slack
 Scenario: AC-28 Bỏ ô Tham chiếu
   Then bảng nháp, bảng trong chat và khối nháp ở trang ngày không còn ô hay cột "Tham chiếu"
   Given AI ghi một tham chiếu mà Description chưa có
-  Then dòng nháp nhắc "Description chưa có <tham chiếu>." với "Chép vào Description" và "Bỏ"
+  Then dòng nháp không nhắc gì; Description viết thế nào do instruction của người dùng quyết
 
 Scenario: AC-29 Bỏ mẫu tham chiếu khỏi Bộ rule
   Then trang Bộ rule, bộ rule được share và câu trả lời trong chat không còn "Mẫu tham chiếu"
@@ -250,9 +248,7 @@ Viết tắt: `W/` = apps/app/web/src, `T/` = W/tools, `WL/` = T/worklog-assista
 
 **B3. Soạn log** (AC-12, AC-13): bỏ hai khung, chat và bảng ngăn bằng một đường kẻ; chat đứng yên khi bảng dài. Dòng nháp là lưới số, Ticket, Tham chiếu, Giờ, xoá, Description ngay dưới; "AI" thay nhãn "Từ AI" (tên a11y của nhóm: "Dòng 1, Từ AI"). Có lỗi thì thanh lưu có "Tới lỗi đầu tiên" (`worklog-board-first-error`) và ô đang focus không bị thanh lưu che (`scroll-padding-bottom`). "Huỷ thay đổi" xong hiện "Đã huỷ thay đổi." kèm "Hoàn tác" (`worklog-board-undo-discard`) tới khi sửa tiếp, lưu hoặc rời trang (chưa có trong mẫu). Nghiệm thu: 1280×800 thấy ít nhất 2 dòng nháp và thanh lưu.
 
-Chữ "Chép vào Description" không gãy dòng.
-
-**B4. Hộp log** (AC-14): "Jira không thấy ticket" kèm câu "Kiểm lại khoá ticket (ví dụ WEB-12), hoặc hỏi người quản lý Jira xem bạn có quyền xem ticket này không." Testid mới `worklog-log-edit-line`, `worklog-board-entry-copy-ref`.
+**B4. Hộp log** (AC-14): "Jira không thấy ticket" kèm câu "Kiểm lại khoá ticket (ví dụ WEB-12), hoặc hỏi người quản lý Jira xem bạn có quyền xem ticket này không." Testid mới `worklog-log-edit-line`.
 
 **B5. Kết nối Jira:** đã kết nối thì trang mở đầu bằng khối kết nối; bỏ câu dẫn, băng "Đã có địa chỉ Jira" và khối link Bộ rule (đã ở menu); "Thay token" thu lại. Chưa kết nối thì giữ như cũ.
 
@@ -283,7 +279,7 @@ Chữ "Chép vào Description" không gãy dòng.
 
 **Unit đổi theo chữ và cấu trúc:** test của `tool-access` (trang mặc định), `calendar-logic` ("Đánh dấu nghỉ"), `day-drafts-logic` (tổng nháp). `router.test.ts` và `architecture.test.ts` đỏ là lỗi của mẫu, code thật phải xanh mà không sửa test: feature chỉ import nhau qua `index.ts`, menu không import file feature.
 
-**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-25, AC-28 đến AC-32 (AC-26 ở 177, AC-27 ở 175); AC-1, AC-3 dùng context không đặt sẵn localStorage.
+**E2e mới:** `192-ui-modernize.spec.ts` cho AC-1 đến AC-12, AC-14 đến AC-25, AC-28 đến AC-32 (AC-26 ở 177, AC-27 ở 175); AC-1, AC-3 dùng context không đặt sẵn localStorage.
 
 ## Dòng "Chờ user quyết" của spec 191
 - **Làm ở đây:** 1 (A5), 2 (AC-13, người dùng bấm chứ app không tự chép), 5 (N2), 8 (N3), 9 (B2), 10 (B7), 11 (B7), 12 (B5), 13 (N3), 14 (N3), 15 (B1, B3).
@@ -345,3 +341,4 @@ Tài liệu và test:
 | Bỏ mẫu tham chiếu | 2026-12-26 | User: không biết cấu hình nên khai bừa; đã xác nhận đúng ô "Mẫu tham chiếu" → AC-29, gồm luật chặn `reference_missing`. Link "Mở Bộ rule" trong hộp log và việc Back mở lại hộp bỏ theo (chỉ dùng cho lý do này). Đổi test: 092 đến 102, 113 đến 115, 192. Không migration |
 | Giờ log, nháp nhiều ngày | 2026-12-26 | User đồng ý sửa giờ bắt đầu và báo hết lý do → AC-30, AC-31; user hỏi cách biết còn nháp nhiều ngày, chọn hiện ở trang ngày và trang soạn → AC-32. API: `startTime` trong preview, `starts` tuỳ chọn trong `POST /log-batch`, `GET /drafts/pending` chỉ đọc; không migration. Cách viết Description do instruction của người dùng quyết, không sửa prompt. Đổi 096, 097 (kỳ vọng cũ ghi chồng lên worklog có sẵn) |
 | advisor | 2026-12-26 | bỏ qua cho AC-30 đến AC-32: hành vi do user chốt, theo khuôn sẵn có của 096/130, không hệ ngoài, migration hay quyền mới; lý do và đánh đổi ghi ở ADR-0044 "Bổ sung 192" |
+| Bỏ nhắc tham chiếu | 2026-12-26 | User: bỏ câu nhắc "Description chưa có …" vì Description do instruction quyết → bỏ AC-13, sửa AC-28; gỡ cả "Chép vào Description" và "Bỏ". `workRef` của AI vẫn lưu, không hiện ở bảng nháp. Đổi 095, khoá lại |
