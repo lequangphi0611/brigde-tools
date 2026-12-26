@@ -7,8 +7,10 @@ import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { arrangement, arrangementKey, expandedAfterClick, focusAfterChoose, GROUP_SIZE, groupView, openByDefault, type Expanded, type Slots } from "./suggestion-list.ts";
 import { refKey, suggest, takenRefs, taskCandidates, type Candidate, type SuggestionGroup, type SuggestionRef, type Suggestions } from "./suggestions.ts";
+import { PlanStrip } from "./PlanStrip.tsx";
 import { TodaySuggestions } from "./TodaySuggestions.tsx";
 import { TodayStrip } from "./TodayStrip.tsx";
+import type { PlanView } from "./today-logic.ts";
 import styles from "./TodayStrip.module.css";
 import { useNarrow } from "./use-narrow.ts";
 
@@ -16,6 +18,8 @@ interface TodayAreaProps extends Omit<ComponentProps<typeof TodayStrip>, "headEx
   /** Bảng như đang vẽ (đã áp lệnh đang gửi). */
   readonly board: BoardDto;
   readonly intents: ReadonlyMap<number, boolean>;
+  /** Khu Ngày mai (194). */
+  readonly plan: PlanView;
 }
 
 const GROUPS: readonly SuggestionGroup[] = ["soon", "important"];
@@ -41,8 +45,8 @@ interface FocusRequest {
  * Dải Hôm nay và khu gợi ý (151a). Trạng thái nhớ (danh sách của lần sắp gần nhất, mở hay gập, "Xem cả") đặt ở đây, không ở trang: trang mà
  * `setState` lúc vẽ thì không vẽ lại khi một lệnh Hôm nay bị từ chối (147 AC-14).
  */
-export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
-  const { view, busy } = strip;
+export function TodayArea({ board, intents, plan, ...strip }: TodayAreaProps) {
+  const { view, busy, signals, openMenu, onMenu } = strip;
   const day = view.day;
   const narrow = useNarrow();
   /** Lựa chọn mở, gập và "Xem cả" của người dùng chỉ sống trong ngày đó. */
@@ -146,6 +150,12 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
           <TodaySuggestions day={day} groups={groups} busy={busy} onAdd={add} onExpand={expand} onFocusLost={focusLost} />
         </div>
       ) : null}
+      {/* Không có kế hoạch thì không vẽ gì, bố cục như cũ. */}
+      {plan.items.length === 0 ? null : (
+        <div className={styles.plan}>
+          <PlanStrip plan={plan} today={day} signals={signals} openMenu={openMenu} onMenu={onMenu} busy={busy} />
+        </div>
+      )}
     </div>
   );
 }

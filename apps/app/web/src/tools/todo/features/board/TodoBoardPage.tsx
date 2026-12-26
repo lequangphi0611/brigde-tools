@@ -310,6 +310,7 @@ export function TodoBoardPage() {
             <TodayArea
               board={shownBoard}
               intents={ticks.intents}
+              plan={plan}
               view={today}
               signals={signals}
               openMenu={openMenu}

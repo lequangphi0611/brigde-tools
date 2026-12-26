@@ -2,20 +2,14 @@ import { useRef } from "react";
 import { IconSun } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import { todoCopy } from "./copy.ts";
-import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import type { TaskSignal } from "./signal-logic.ts";
 import { MenuItem, OrderItems } from "./TaskArrange.tsx";
 import { TaskSignals } from "./TaskSignals.tsx";
+import { TitleText } from "./TitleText.tsx";
 import type { TodayRowView } from "./today-logic.ts";
+import type { TodayOrder } from "./today-order.ts";
 import styles from "./TodayStrip.module.css";
-
-/** `null` = đang ở đầu (cuối). */
-export interface TodayOrder {
-  readonly top: (() => void) | null;
-  readonly up: (() => void) | null;
-  readonly down: (() => void) | null;
-}
 
 interface TodayItemRowProps {
   readonly item: TodayRowView;
@@ -68,15 +62,7 @@ export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, 
         </span>
       )}
       <span className={styles.title}>
-        {linkParts(title).map((part, index) =>
-          part.link ? (
-            <a key={index} href={part.text} target="_blank" rel="noopener noreferrer" data-testid="todo-today-link">
-              {part.text}
-            </a>
-          ) : (
-            part.text
-          ),
-        )}
+        <TitleText title={title} linkTestId="todo-today-link" />
       </span>
       {signal === null ? null : <TaskSignals prefix="todo-today" signal={signal} day={day} className={styles.signals} />}
       <span className={`${styles.topic} t-label`} data-testid="todo-today-topic" data-color={color} title={stickyName}>

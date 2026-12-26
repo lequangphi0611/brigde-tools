@@ -1,4 +1,5 @@
 import type { BoardDto, TaskDto, TodayListDto, TodayRefDto } from "./api.ts";
+import { arrangeTargets, topTarget } from "./board-logic.ts";
 import { boardTree, openOf, progressOf, type ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
 
@@ -140,6 +141,40 @@ export function taskTodayOf(view: TodayView, taskId: number, done: boolean): Tas
   if (item === undefined && done) return null;
   const openCount = view.items.filter((i) => !i.done).length;
   return { chosen: item !== undefined, rank: item?.rank ?? null, position: item?.rank ?? openCount + 1 };
+}
+
+/** Mục nhận focus khi `taskId` được bỏ khỏi danh sách: mục kế, không còn thì mục trên; `null` = hết mục. */
+export function neighbourAfterRemove(ids: readonly number[], taskId: number): number | null {
+  const at = ids.indexOf(taskId);
+  return ids[at + 1] ?? ids[at - 1] ?? null;
+}
+
+/** Đặt trước mục của `beforeId` (`null` = cuối); `rank`: số thứ tự sẽ nhận. */
+export interface OrderMove {
+  readonly beforeId: number | null;
+  readonly rank: number;
+}
+
+export interface OrderMoves {
+  readonly count: number;
+  /** `null` = đang ở đầu (cuối). */
+  readonly top: OrderMove | null;
+  readonly up: OrderMove | null;
+  readonly down: OrderMove | null;
+}
+
+/** "Lên đầu", "Lên", "Xuống" trong dải và khu: mốc là việc chưa xong kề bên; `null` = việc không xếp được (đã xong). */
+export function orderMoves(openIds: readonly number[], taskId: number): OrderMoves | null {
+  const targets = arrangeTargets(openIds, taskId);
+  if (targets === null) return null;
+  const first = topTarget(openIds, taskId);
+  const { index, count, up, down } = targets;
+  return {
+    count,
+    top: first === null ? null : { beforeId: first.beforeId, rank: 1 },
+    up: up === null ? null : { beforeId: up.beforeId, rank: index },
+    down: down === null ? null : { beforeId: down.beforeId, rank: index + 2 },
+  };
 }
 
 /** Chỗ nhận focus sau "Chọn lại": nút của dòng còn lại trong danh sách, hay ⋯ của mục vừa vào dải. */

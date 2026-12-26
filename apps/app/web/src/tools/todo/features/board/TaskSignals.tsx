@@ -4,8 +4,8 @@ import { dueView, type TaskSignal } from "./signal-logic.ts";
 import styles from "./TaskSignals.module.css";
 
 interface TaskSignalsProps {
-  /** Tiền tố testid: dòng việc hay mục trong dải. */
-  readonly prefix: "todo-task" | "todo-today";
+  /** Tiền tố testid: dòng việc, mục trong dải hay trong khu Ngày mai. */
+  readonly prefix: "todo-task" | "todo-today" | "todo-plan";
   readonly signal: TaskSignal;
   /** Ngày hôm nay theo server. */
   readonly day: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto, TodayDto } from "./api.ts";
-import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, listOf, planTitleOf, planView, previousTitle, taskPlanOf, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, listOf, neighbourAfterRemove, orderMoves, planTitleOf, planView, previousTitle, taskPlanOf, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
@@ -228,5 +228,19 @@ describe("kế hoạch ngày mai (194)", () => {
     expect(isTodayChosen(added, { day: DAY, taskId: 3, chosen: true })).toBe(false);
     expect(isTodayPlaced(placed, { day: PLAN_DAY, taskId: 2, beforeId: 1 })).toBe(true);
     expect(isTodayPlaced(placed, { day: "2026-12-09", taskId: 2, beforeId: 1 })).toBe(false);
+  });
+});
+
+describe("xếp và bỏ ra, chung cho dải và khu (147, 194 AC-6)", () => {
+  it("bỏ ra: mục kế, không còn thì mục trên, hết mục thì không có", () => {
+    expect(neighbourAfterRemove([1, 2, 3], 2)).toBe(3);
+    expect(neighbourAfterRemove([1, 2, 3], 3)).toBe(2);
+    expect(neighbourAfterRemove([1], 1)).toBeNull();
+  });
+
+  it("“Lên đầu”, “Lên”, “Xuống” kèm số thứ tự sẽ nhận; đầu, cuối thì không có", () => {
+    expect(orderMoves([1, 2, 3], 3)).toEqual({ count: 3, top: { beforeId: 1, rank: 1 }, up: { beforeId: 2, rank: 2 }, down: null });
+    expect(orderMoves([1, 2, 3], 1)).toEqual({ count: 3, top: null, up: null, down: { beforeId: 3, rank: 2 } });
+    expect(orderMoves([1, 2], 9)).toBeNull();
   });
 });

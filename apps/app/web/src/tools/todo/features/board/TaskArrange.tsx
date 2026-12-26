@@ -89,8 +89,8 @@ export const MenuSeparator = () => <div className={menu.separator} />;
 /** Biểu tượng 12 vẽ ở cỡ 16 của menu, nét giữ 1,5px. */
 export const MENU_ICON_12 = { size: 16, strokeWidth: 1.125 } as const;
 
-/** "Lên đầu", "Lên", "Xuống" chung một hàng (việc và mục trong dải). */
-export function OrderItems({ prefix, busy, top, up, down }: { readonly prefix: "todo-task" | "todo-today"; readonly busy: boolean } & Pick<RowArrange, "top" | "up" | "down">) {
+/** "Lên đầu", "Lên", "Xuống" chung một hàng (việc, mục trong dải và mục trong khu Ngày mai). */
+export function OrderItems({ prefix, busy, top, up, down }: { readonly prefix: "todo-task" | "todo-today" | "todo-plan"; readonly busy: boolean } & Pick<RowArrange, "top" | "up" | "down">) {
   return (
     <div className={menu.order}>
       <MenuItem testId={`${prefix}-top`} icon={<IconArrowTop />} label={todoCopy.top} busy={busy} act={top} />

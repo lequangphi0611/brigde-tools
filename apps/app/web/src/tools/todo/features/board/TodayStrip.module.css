@@ -60,11 +60,25 @@
 /* Đang gửi: chỉ mờ khi chờ lâu, để mạng nhanh không nháy. */
 .busy button[aria-disabled="true"] { cursor: default; animation: dim 0s linear 400ms forwards; }
 @keyframes dim { to { color: var(--ink-muted); } }
+/*
+ * Khu Ngày mai (194): từ 900px ở cột trái, ngay dưới dải; khu gợi ý và việc hôm trước vẫn ở cột phải. Mọi luật nằm trong `:has(> .plan)`:
+ * chưa có kế hoạch thì bố cục không đổi.
+ */
+.plan { grid-area: 2 / 1 / span 2; min-width: 0; margin-top: var(--space-2); }
+.zone:has(> .plan) { grid-template-rows: auto 1fr auto; }
+.zone:has(> .plan) > .aside { grid-row: 1 / span 3; }
+.zone:has(> .plan) > .today:has(> .previous) { grid-row: 1 / span 3; }
+.zone:has(> .plan) > .today:has(> .previous) > .main { grid-row: 1; }
+.zone:has(> .plan) > .today:has(> .previous) > .previous { grid-row: 3; }
+.zone:has(> .plan) > .today:has(> .previous) + .aside { grid-row: 1 / span 2; }
+/* Không có gợi ý thì việc hôm trước vẫn ở đầu cột phải, không tụt xuống dưới khu. */
+.zone:has(> .plan):not(:has(> .aside)) > .today:has(> .previous) > .previous { grid-row: 1 / span 3; }
 
 @media (max-width: 899px) {
   .zone { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
   .today, .today:has(> .previous) { display: flex; flex-direction: column; gap: var(--space-3); }
   .aside { margin: 0; padding: 0; border: 0; }
+  .plan { margin-top: 0; }
 }
 /* Hẹp: nhãn chủ đề xuống dưới tên. */
 @media (max-width: 599px) {

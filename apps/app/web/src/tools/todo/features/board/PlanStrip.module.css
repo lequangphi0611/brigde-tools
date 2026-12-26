@@ -1,0 +1,31 @@
+/* Khu Ngày mai (194): một ô trong nền của khu Hôm nay. Chỗ đứng do `.plan` của TodayStrip.module.css đặt. */
+.plan { padding: var(--space-2) var(--space-3) var(--space-1); outline: 1px solid var(--border); outline-offset: -1px; border-radius: var(--radius-md); background: var(--bg); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
+.heading { margin: 0; }
+.muted { color: var(--ink-muted); }
+.list { list-style: none; margin: 0; padding: 0; }
+.item { display: grid; grid-template-columns: 20px minmax(0, 1fr) fit-content(200px) 28px; column-gap: var(--space-2); align-items: start; padding: var(--space-1) 0; }
+.item[data-menu="open"] { background: var(--surface-2); border-radius: var(--radius-md); }
+.rank { grid-column: 1; display: inline-flex; align-items: center; justify-content: center; height: 24px; color: var(--ink-muted); }
+.title { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.title a { color: var(--ai); text-decoration: underline; }
+/* Chủ đề là ô vuông màu kèm chữ mờ, một dòng, cắt "…" (toàn văn ở `title`). */
+.topic { grid-column: 3; min-width: 0; padding-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); }
+.topic::before { content: ""; display: inline-block; width: var(--space-2); height: var(--space-2); margin-right: 6px; border-radius: 2px; background: var(--topic); }
+.topic[data-color="1"] { --topic: var(--sticky-1-strong); }
+.topic[data-color="2"] { --topic: var(--sticky-2-strong); }
+.topic[data-color="3"] { --topic: var(--sticky-3-strong); }
+.topic[data-color="4"] { --topic: var(--sticky-4-strong); }
+.topic[data-color="5"] { --topic: var(--sticky-5-strong); }
+.topic[data-color="6"] { --topic: var(--sticky-6-strong); }
+.more { grid-column: 4; grid-row: 1; display: flex; }
+.signals { grid-column: 2; grid-row: 2; }
+.item[data-signals] .topic { grid-row: 1 / span 2; }
+
+/* Cột hẹp (900–1099px) và màn hẹp: chủ đề xuống dưới tên. */
+@media (max-width: 599px), (min-width: 900px) and (max-width: 1099px) {
+  .title { grid-column: 2 / 4; }
+  .topic { grid-column: 2 / -1; grid-row: 2; padding-top: 0; }
+  .signals { grid-column: 2 / -1; }
+  .item[data-signals] .topic { grid-row: 3; }
+}
