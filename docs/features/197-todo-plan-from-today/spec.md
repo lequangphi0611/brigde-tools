@@ -1,6 +1,6 @@
 # 197 — Lên kế hoạch từ dải Hôm nay
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board
 - Cần UI: có
@@ -186,3 +186,10 @@ Domain, application, infrastructure, HTTP: không đổi. Mỗi bước một co
 | GATE 1 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user (chiến dịch todo-plan), gồm đổi một khẳng định của 162 |
 | 2 Design | 2026-12-26 | Bỏ qua canvas: mục menu, dòng nhắc và biểu tượng theo khuôn 194 |
 | 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 19 test đỏ vì thiếu tính năng, 162 đổi một khẳng định. GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |
+| 4 Implement | 2026-12-26 | Agent `implementer`: đủ bốn bước. Cột tên ở dòng đủ các dấu 87,6px |
+| 5 Verify | 2026-12-26 | typecheck, 9343 unit, lock, migration, bundle xanh; e2e 1708 xanh, 1 đỏ ở 092 AC-9 (hàm chờ mạng yên của test, chạy lặp riêng 8/8 xanh, không thuộc vùng sửa). Sau hai chỗ sửa nhỏ: 197, 194, 162, 147 xanh 163/163; bộ e2e đầy đủ chạy lại cùng 199 |
+| 5b Dùng thử | 2026-12-26 | `user-tester` vai Lan: xong cả bốn việc, tìm thấy mục ngay ở dải. Để hẳn sang ngày kế tiếp vẫn phải mở menu hai lần (hệ quả của 2A, R1); "Bỏ khỏi Hôm nay" chưa nói việc còn ở ngày kế tiếp |
+| 5c Soát màn thật | 2026-12-26 | Designer soát: đạt; một `nên sửa` (mực của dấu khi dòng mở menu) đã sửa |
+| 6 Review | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE, hai nit: gom bước đóng menu đã sửa; bỏ khỏi kế hoạch không có câu đọc màn hình (có từ 194) để lại |
+| 6b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: hai note |
+| 7 Đóng | 2026-12-26 | PR để cuối chiến dịch todo-plan |
