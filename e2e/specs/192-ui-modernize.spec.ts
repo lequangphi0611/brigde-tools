@@ -1161,7 +1161,7 @@ test("AC-14 \"Sửa dòng này\" focus ô Ticket khi Jira không thấy ticket",
   await expect(field(entries(page).first(), "ticket")).toBeFocused(T10);
 });
 
-// ---- Sau nghiệm thu: lý do của lần kiểm trên bảng nháp, "Sửa và log" ở màn hẹp, ticket cần xem lại cạnh nút Lưu ----
+// ---- Sau nghiệm thu: lý do của lần kiểm trên bảng nháp, "Sửa nháp" ở màn hẹp, ticket cần xem lại cạnh nút Lưu ----
 
 const checkNote = (entry: Locator) => entry.getByTestId("worklog-board-entry-check");
 
@@ -1189,7 +1189,7 @@ test("Lý do bị chặn của lần kiểm còn trên dòng nháp sau khi đón
   await expect(checkNote(line)).toHaveCount(0);
 });
 
-test("Màn hẹp: \"Sửa và log\" tới thẳng khối Nháp, \"Soạn log\" vẫn vào chat; dòng nào cũng có nhãn", async ({ page, context, baseURL, harness }) => {
+test("Màn hẹp: \"Sửa nháp\" tới thẳng khối Nháp, \"Soạn log\" vẫn vào chat; dòng nào cũng có nhãn", async ({ page, context, baseURL, harness }) => {
   await page.setViewportSize(PHONE);
   await asMai(harness, page, context, baseURL!);
   await seedDraft(page.request, TODAY, [
@@ -1453,4 +1453,85 @@ test("\"Đánh dấu chưa đọc\" rồi j: issue kế vẫn tự đánh dấu 
   await expect(panel(page).getByTestId("issue-mark-read")).toBeVisible(T10);
   await page.waitForTimeout(500);
   await expect(unread(ids[0]!)).toHaveCount(1);
+});
+
+// ---- Số issue đứng đầu dòng ----
+
+test("AC-24 Số issue đứng đầu dòng, thẳng cột ở Inbox và Backlog", async ({ page, harness }) => {
+  await seedTranslated(harness, [issue("I_A", 7, "課題A", { status: "Todo" }), issue("I_B", 1234, "課題B", { status: "Todo" })]);
+  for (const [path, testId] of [["/", "issue-row"], ["/backlog", "backlog-row"]] as const) {
+    await page.goto(path);
+    const row = page.getByTestId(testId);
+    await expect(row, path).toHaveCount(2, T10);
+    const numbers = row.getByTestId(`${testId}-number`);
+    expect((await numbers.allTextContents()).sort(), path).toEqual(["#1234", "#7"]);
+    const lefts = await numbers.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(lefts[0], `${path}: các số thẳng một cột`).toBe(lefts[1]);
+    const title = await row.first().getByText(/課題/).first().evaluate((e) => e.getBoundingClientRect().left);
+    expect(lefts[0], `${path}: số đứng trước tiêu đề`).toBeLessThan(title);
+  }
+});
+
+// ---- Log nháp ngay ở trang ngày ----
+
+const dayUrl = (date: string) => `/worklog-assistant/day?date=${date}`;
+const logDraft = (page: Page) => page.getByTestId("worklog-day-drafts-log");
+
+test("AC-25 Có nháp thì log ngay ở trang ngày, vẫn qua bước xác nhận", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-2", durationMinutes: 30, description: "朝会 sao-mai/web#2" }]);
+  const writes: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && new URL(r.url()).pathname === `${API}/log-batch` && writes.push(r.url()));
+  await page.goto(dayUrl(TODAY));
+  await logDraft(page).click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+  await expect(logLines(page)).toHaveCount(1);
+  await expect(page).toHaveURL(new RegExp("/worklog-assistant/day"));
+  expect(writes, "mở hộp chưa ghi gì lên Jira").toEqual([]);
+
+  await page.getByTestId("worklog-log-cancel").click();
+  await expect(logDialog(page)).toHaveCount(0);
+  await expect(logDraft(page)).toBeFocused();
+
+  await logDraft(page).click();
+  await page.getByTestId("worklog-log-confirm").click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "done", T10);
+  expect(writes).toHaveLength(1);
+  await expect(page.getByTestId("worklog-day-drafts"), "nháp đã log rời khối nháp, hộp kết quả vẫn còn").toHaveCount(0, T10);
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("30m đã log", T10);
+  await page.getByTestId("worklog-log-close").click();
+  await expect(page.getByTestId("worklog-day-chat-link")).toBeFocused();
+});
+
+test("AC-25 Không có nháp, hoặc chưa kết nối Jira thì không có nút log", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await page.goto(dayUrl(TODAY));
+  await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", /ready|empty/, T10);
+  await expect(logDraft(page)).toHaveCount(0);
+
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-2", durationMinutes: 30, description: "朝会" }]);
+  await ok(page.request, "DELETE", `${API}/connection`, {});
+  await page.goto(dayUrl(TODAY));
+  await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", "not_connected", T10);
+  await expect(page.getByTestId("worklog-day-drafts-link")).toBeVisible();
+  await expect(logDraft(page)).toHaveCount(0);
+});
+
+test("AC-25 \"Sửa dòng này\" ở trang ngày sang trang soạn đúng ô, còn lý do bị chặn; Back từ Bộ rule mở lại hộp", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, YESTERDAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" }]);
+  await page.goto(dayUrl(YESTERDAY));
+  await logDraft(page).click();
+  await logDialog(page).getByTestId("worklog-log-rules-link").click();
+  await expect(page.getByTestId("worklog-rules")).toBeVisible(T10);
+  await page.goBack();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+
+  await logDialog(page).getByRole("button", { name: "Sửa dòng này" }).click();
+  await expect(board(page)).toHaveAttribute("data-date", YESTERDAY, T10);
+  await expect(entries(page).first().locator(":focus")).toHaveCount(1, T10);
+  await expect(checkNote(entries(page).first())).toContainText("Lần kiểm vừa rồi bị chặn:");
+  await page.reload();
+  await expect(entries(page).first()).toBeVisible(T10);
+  await expect(checkNote(entries(page).first()), "tải lại trang thì không nhảy lại").toHaveCount(0);
 });

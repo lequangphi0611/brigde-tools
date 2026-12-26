@@ -1306,3 +1306,25 @@ test("AC-21 Dữ liệu tự tải lại, kể cả khi lỗi: giữ vị trí c
   expect(await state()).toEqual(before);
   await expect(toggle).toBeFocused();
 });
+
+// ---- 192: danh sách và mục lục ----
+
+test("192 AC-26 Danh sách có nút Tạo memo; mục lục tô mục đang đọc và có cả ở màn hẹp", async ({ page, harness }) => {
+  const ids = await seed(page.request);
+  const id = await seedAt(harness, page.request, richMemo(ids));
+  await openList(page);
+  await expect(page.getByTestId("catchup-memos-create")).toHaveAttribute("href", "/slack-catchup/channels");
+
+  await openMemo(page, id);
+  const toc = page.getByTestId("catchup-toc");
+  const coverage = toc.getByRole("button", { name: /Đã đọc những gì/ });
+  await expect(toc.getByRole("button", { name: /Đang chờ bạn/ })).toHaveAttribute("aria-current", "true", T10);
+  await coverage.click();
+  await expect(page.getByRole("heading", { level: 2, name: /Đã đọc những gì/ })).toBeFocused();
+  await expect(toc.getByRole("button", { name: /Đang chờ bạn/ })).not.toHaveAttribute("aria-current", "true");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(toc.getByRole("button", { name: /Đang chờ bạn/ })).toBeVisible(T10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

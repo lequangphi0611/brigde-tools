@@ -1185,3 +1185,25 @@ for (const f of CHECK_FAILURES) {
     await expect(checkError(page)).toHaveCount(0);
   });
 }
+
+// ---- 192: chọn nhanh khoảng ngày ----
+
+test("192 AC-27 Chọn nhanh khoảng ngày tính lùi từ đến ngày; workspace chưa kết nối đứng sau danh sách", async ({ page, harness }) => {
+  await harness.setClock("2026-12-11T02:00:00.000Z");
+  const ids = await seedTwo(page);
+  await connectSlack(page, ids.a, TOKEN_A);
+  await openList(page);
+  const quick = (days: number) => page.locator(`[data-testid="catchup-range-quick"][data-days="${days}"]`);
+  await quick(7).click();
+  await expect(from(page)).toHaveValue("2026-12-05");
+  await expect(to(page)).toHaveValue("2026-12-11");
+  await expect(quick(7)).toHaveAttribute("aria-pressed", "true");
+  await to(page).fill("2026-12-08");
+  await expect(quick(7)).toHaveAttribute("aria-pressed", "false");
+  await quick(3).click();
+  await expect(from(page)).toHaveValue("2026-12-06");
+  await expect(to(page)).toHaveValue("2026-12-08");
+
+  const top = (id: string) => page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().top);
+  expect(await top("catchup-sources")).toBeGreaterThan(await top("catchup-channel-list"));
+});

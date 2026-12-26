@@ -80,12 +80,14 @@ test("AC-9 Backlog liệt kê mọi issue đang mở trên board, kể cả issu
   expect(await rowIds(page)).toEqual(["I_A", "I_D", "I_E"]);
 
   await expect(row(page, "I_A")).toContainText("[vi] ログイン画面が崩れる");
-  await expect(row(page, "I_A")).toContainText("acme/web#12");
+  await expect(row(page, "I_A").getByTestId("backlog-row-number")).toHaveText("#12");
+  await expect(row(page, "I_A")).toContainText("acme/web");
   await expect(row(page, "I_A")).toHaveAttribute("data-loaded", "true");
   await expect(row(page, "I_D")).toContainText("別の課題D");
   await expect(row(page, "I_D")).toHaveAttribute("data-loaded", "true");
   await expect(row(page, "I_E")).toContainText("古い課題E");
-  await expect(row(page, "I_E")).toContainText("acme/web#5");
+  await expect(row(page, "I_E").getByTestId("backlog-row-number")).toHaveText("#5");
+  await expect(row(page, "I_E")).toContainText("acme/web");
   await expect(row(page, "I_E")).toHaveAttribute("data-loaded", "false");
   await expect(row(page, "I_E")).toContainText("Chỉ có mốc");
   await expect(row(page, "I_E").getByTestId("backlog-load")).toBeVisible();
@@ -227,7 +229,8 @@ test("AC-14 Nhiều project: issue trên hai board, đóng theo board", async ({
   await expect(page.getByTestId("backlog-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_Y"]);
   await expect(row(page, "I_Y")).toContainText("二枚目の課題Y");
-  await expect(row(page, "I_Y")).toContainText("acme/web#20");
+  await expect(row(page, "I_Y").getByTestId("backlog-row-number")).toHaveText("#20");
+  await expect(row(page, "I_Y")).toContainText("acme/web");
 
   await harness.seedBoard({ project: P2, title: TITLE_2, issues: [issueA()] });
   await harness.runPoll();

@@ -38,7 +38,7 @@ const DATA_MAI: JiraIssueSeed[] = [
 
 // ---- Copy chính xác (mục UI của spec) ----
 const TITLE = "Nháp chưa log";
-const OPEN_LINK = "Sửa và log";
+const OPEN_LINK = "Sửa nháp";
 const NOTE = "chưa lên Jira.";
 const MISSING = (n: number) => `${n} dòng thiếu giờ.`;
 const TOTAL = (d: string) => d;
@@ -235,7 +235,9 @@ test("AC-5 Chỉ xem, chỉ nháp của chính mình", async ({ page, context, b
   await expectBlockHead(page, TODAY);
   await expectRows(page, [{ ticket: "SM-1", ref: "—", description: "Việc của mai", duration: "1h" }]);
   await expect(block(page)).not.toContainText("Việc của an");
-  await expect(block(page).locator("input, textarea, select, button")).toHaveCount(0);
+  // 192 AC-25: nút duy nhất là "Log lên Jira" (mở hộp xác nhận); không có ô nào để sửa nháp tại chỗ.
+  await expect(block(page).locator("input, textarea, select")).toHaveCount(0);
+  await expect(block(page).getByRole("button")).toHaveText(["Log lên Jira"]);
   await expect(block(page).locator("a")).toHaveCount(1);
   expect(writes, "mở trang không ghi nháp").toEqual([]);
 });

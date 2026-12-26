@@ -430,7 +430,8 @@ test("AC-19 Danh sách tối thiểu ở trang chủ", async ({ page, harness })
   await expect(rows).toHaveCount(2);
   expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-issue-id")))).toEqual(["I_A", "I_D"]);
   await expect(rows.nth(0)).toContainText(`[vi] ${TITLE}`);
-  await expect(rows.nth(0)).toContainText("acme/web#12");
+  await expect(rows.nth(0).getByTestId("issue-row-number")).toHaveText("#12");
+  await expect(rows.nth(0)).toContainText("acme/web");
   await expect(rows.nth(1)).toContainText("別の課題D");
   await rows.nth(0).click();
   await expect(page).toHaveURL(/\/issues\/I_A$/);
