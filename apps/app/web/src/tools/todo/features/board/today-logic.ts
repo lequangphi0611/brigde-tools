@@ -92,6 +92,16 @@ export function todayView(board: BoardDto, intents: ReadonlyMap<number, boolean>
   };
 }
 
+/** Số việc còn lại của Hôm nay (196): đúng số việc được đánh số trong dải, nên số ở menu và dải không lệch nhau. */
+export const openTodayCount = (board: BoardDto, intents: ReadonlyMap<number, boolean>): number => todayView(board, intents).items.filter((i) => !i.done).length;
+
+/**
+ * Nguồn của số ở menu (196): trang đang mở, hay còn tick, lệnh sắp xếp đang gửi, thì suy từ bảng (server chưa biết hết); còn lại hỏi
+ * route đếm.
+ */
+export const countSource = ({ pageOpen, ticking, arranging }: { readonly pageOpen: boolean; readonly ticking: boolean; readonly arranging: boolean }): "board" | "server" =>
+  pageOpen || ticking || arranging ? "board" : "server";
+
 export interface PlanView {
   /** Ngày kế hoạch; lệnh của khu gửi đúng ngày này. */
   readonly day: string;

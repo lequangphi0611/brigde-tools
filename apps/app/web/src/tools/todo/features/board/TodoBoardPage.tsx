@@ -6,12 +6,13 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto, Spot } from "./api.ts";
 import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
-import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
+import { withCommand } from "./board-command.ts";
+import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView } from "./board-logic.ts";
 import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
-import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
+import { dockStore, quickAddQueue } from "./board-stores.ts";
 import { arrangeFromGrid, finishRoot, moveSticky, showRoot, switchLayout, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
-import { signalMap, withDoing, withImportant } from "./signal-logic.ts";
+import { signalMap } from "./signal-logic.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
 import { focusRowActions, focusStayed } from "./focus.ts";
@@ -25,7 +26,7 @@ import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
-import { planView, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { planView, todayView } from "./today-logic.ts";
 import { TodayArea } from "./TodayArea.tsx";
 import { useBoard } from "./use-board.ts";
 import { useBoardWidth } from "./use-board-width.ts";
@@ -33,26 +34,6 @@ import { useNarrow } from "./use-narrow.ts";
 import { useSpotChoice } from "./use-spot-choice.ts";
 import { useStickyDrag } from "./use-sticky-drag.ts";
 import { withQueued } from "./spot-logic.ts";
-
-/** Bảng như sẽ thấy khi lệnh đang gửi thành công. */
-function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
-  switch (command.kind) {
-    case "sticky":
-      return withPlacedSticky(board, command);
-    case "task":
-      return command.move ? board : withPlacedTask(board, command);
-    case "today-item":
-      return withTodayChoice(board, command);
-    case "today-place":
-      return withPlacedToday(board, command);
-    case "important":
-      return withImportant(board, command.taskId, command.important);
-    case "doing":
-      return withDoing(board, command.taskId, command.doing);
-    case "child":
-      return board;
-  }
-}
 
 const LAYOUT_LABEL: Record<LayoutAction, string> = { first: todoCopy.layoutFree, saved: todoCopy.layoutSaved, tidy: todoCopy.layoutGrid };
 

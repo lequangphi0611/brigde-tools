@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto, TodayDto } from "./api.ts";
-import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, listOf, neighbourAfterRemove, orderMoves, planTitleOf, planView, previousTitle, taskPlanOf, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { withCommand } from "./board-command.ts";
+import { countSource, dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, listOf, neighbourAfterRemove, openTodayCount, orderMoves, planTitleOf, planView, previousTitle, taskPlanOf, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
@@ -252,5 +253,37 @@ describe("xếp và bỏ ra, chung cho dải và khu (147, 194 AC-6)", () => {
     expect(orderMoves([1, 2, 3], 3)).toEqual({ count: 3, top: { beforeId: 1, rank: 1 }, up: { beforeId: 2, rank: 2 }, down: null });
     expect(orderMoves([1, 2, 3], 1)).toEqual({ count: 3, top: null, up: null, down: { beforeId: 3, rank: 2 } });
     expect(orderMoves([1, 2], 9)).toBeNull();
+  });
+});
+
+describe("số việc còn lại của Hôm nay ở menu (196 AC-2, AC-3, AC-4)", () => {
+  it("bằng số việc được đánh số trong dải: bỏ việc đã xong và tham chiếu không còn trên bảng", () => {
+    expect(openTodayCount(boardOf({}), new Map())).toBe(0);
+    expect(openTodayCount(boardOf({ items: refs(1, 99, 2, 3) }, 1), new Map())).toBe(2);
+    expect(openTodayCount(boardOf({ items: refs(1) }, 1), new Map())).toBe(0);
+  });
+
+  it("tính cả lần tick đang gửi", () => {
+    const board = boardOf({ items: refs(1, 2, 3) }, 3);
+    expect(openTodayCount(board, new Map([[1, true]]))).toBe(1);
+    expect(openTodayCount(board, new Map([[3, false]]))).toBe(3);
+  });
+
+  it("tính cả lệnh đang gửi: đưa vào, bỏ ra; kế hoạch ngày mai và đổi chỗ không đổi số", () => {
+    const board = boardOf({ items: refs(1, 2) });
+    const count = (command: Parameters<typeof withCommand>[1]) => openTodayCount(withCommand(board, command), new Map());
+    expect(count({ kind: "today-item", day: DAY, taskId: 3, chosen: true })).toBe(3);
+    expect(count({ kind: "today-item", day: DAY, taskId: 2, chosen: false })).toBe(1);
+    expect(count({ kind: "today-item", day: PLAN_DAY, taskId: 3, chosen: true })).toBe(2);
+    expect(count({ kind: "today-place", day: DAY, taskId: 2, beforeId: 1 })).toBe(2);
+    expect(count({ kind: "child", taskId: 1 })).toBe(2);
+  });
+
+  it("lấy từ bảng khi trang đang mở hoặc còn tick, lệnh đang gửi; còn lại hỏi server", () => {
+    const idle = { pageOpen: false, ticking: false, arranging: false };
+    expect(countSource(idle)).toBe("server");
+    expect(countSource({ ...idle, pageOpen: true })).toBe("board");
+    expect(countSource({ ...idle, ticking: true })).toBe("board");
+    expect(countSource({ ...idle, arranging: true })).toBe("board");
   });
 });
