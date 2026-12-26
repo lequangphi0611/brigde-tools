@@ -58,7 +58,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 | # | Phần | Cỡ | Người làm (mặc định) | Phụ thuộc |
 |---|---|---|---|---|
 | 200b | ✅ Trọn story 200 (lệnh, không có giao diện) | M | Claude Duet | – |
-| 201b | Trọn story 201 (lệnh, không có giao diện) | M | Claude Duet | 200b |
+| 201b | ✅ Trọn story 201 (lệnh, không có giao diện) | M | Claude Duet | 200b |
 | 202b | Trọn story 202 (không có giao diện) | M | Claude Duet | 201b, điểm dừng 1 |
 | 203b | Trọn story 203 (lệnh, không có giao diện) | M | Claude Duet | 202b |
 | 204b | Khai tool chỉ cho admin; lưu nguồn, kiểm đường dẫn theo hệ điều hành, nhận ra nguồn của máy cũ, dự án loại trừ, xoá dữ liệu nguồn; API | M | Claude Duet | 203b, điểm dừng 2 |
@@ -247,7 +247,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 ## Câu hỏi mở theo story (cho analyst)
 
 - 200: đã trả lời (ADR-0080): lõi đọc là context riêng `session-reading` trong tool; chuyên gia harness từ 202 là `coaching`.
-- 201: lệnh nào lỗi là bình thường (test đỏ khi làm TDD); độ giống nhau để coi là cùng một prompt; che theo danh sách cho phép hay quét mẫu.
+- 201: đã trả lời (spec 201, ADR-0081): test, lint, build đỏ, tìm không thấy và dò file là bình thường; prompt giống nhau từ 0,8 (tạm); lỗi shell theo danh sách cho phép, prompt quét mẫu rồi cắt.
 - 202: ai kiểm lại gói kiến thức khi Claude Code ra bản mới, bao lâu một lần.
 - 203: gói kiến thức dài, mà prompt hệ thống đang truyền qua tham số dòng lệnh của Claude CLI, thì gửi bằng cách nào.
 - 204: nhận ra "đã sang máy khác" bằng cách nào, để đường dẫn trùng tên trên hai máy không bị coi là một nguồn; có chỉ cho sửa đường dẫn ở máy server không.

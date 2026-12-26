@@ -1,6 +1,6 @@
 # 201 — Rút tín hiệu, che và gom nhóm (201b)
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: session-coach
 - Context: session-reading (đọc session)
 - Cần UI: không
@@ -193,3 +193,5 @@ Câu lỗi trong test là tự dựng theo tài liệu và quan sát. Test xanh 
 | 6 Review vòng 2 | 2026-12-26 | Độc lập: agent `general-purpose` đọc `reviewer.md` — CHANGES_REQUESTED: 4 must-fix do bản sửa vòng 1 gây ra (từ `pass` nghĩa là đạt làm lọt giá trị theo sau, build mất câu "DATABASE_URL is not set", `Where-Object { }` cắt đôi chuỗi pipe, một biểu thức chậm theo luỹ thừa trên dòng toàn dấu cách), 3 should-fix. Sửa hết, có test cho từng ca và test thời gian |
 | 6 Review vòng 3 | 2026-12-26 | Độc lập: agent `general-purpose` đọc `reviewer.md` — CHANGES_REQUESTED: 1 must-fix (cặp `admin, <mật khẩu>` lọt lại khi bớt giữ nhầm), 5 should-fix, 3 nit. Sửa hết, mỗi câu lọt thành một mẫu trong bộ bí mật giả |
 | 6 Review vòng 4 | 2026-12-26 | Độc lập: agent `general-purpose` đọc `reviewer.md` — xác nhận các sửa vòng 3, thêm 1 must-fix một dòng (`dbmk:` lọt lại), 1 should-fix. Đã sửa |
+| 6 Review vòng 5 | 2026-12-26 | Độc lập: agent `general-purpose` đọc `reviewer.md` — so 11 220 câu sinh tự động với hai bản trước, không câu nào lọt lại; 1 must-fix (thiếu một ký tự làm một test đỏ), ngoài ra không còn ý kiến. Đã sửa, bộ test xanh |
+| 6b Có gì mới | 2026-12-26 | Không có note (lệnh chạy tay, chưa có trong app); orchestrator tự soạn |

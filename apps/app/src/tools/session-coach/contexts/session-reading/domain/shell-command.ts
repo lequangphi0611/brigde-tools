@@ -236,7 +236,7 @@ function summarize(tokens: readonly ParsedToken[], depth = 0): Summary {
   const head = tokens[i];
   if (head === undefined) return wrapper === null ? SKIP : plain(wrapper === "npx" || wrapper === "env" || wrapper === "xargs" ? wrapper : OTHER);
   // PowerShell: gán biến, gọi thuộc tính, ép kiểu, hoặc chỉ in một chuỗi (`{ "$_" }`).
-  if ((head.text.startsWith("$") && !head.quoted) || /^\[\w.]+\]/.test(head.text) || (head.quoted && head.text === "" && i === tokens.length - 1)) return SKIP;
+  if ((head.text.startsWith("$") && !head.quoted) || /^\[[\w.]+\]/.test(head.text) || (head.quoted && head.text === "" && i === tokens.length - 1)) return SKIP;
   const program = programOf(head);
   if (SETUP.has(program)) return { label: KNOWN_PROGRAMS.has(program) ? program : OTHER, role: "normal", setup: true };
   if (!KNOWN_PROGRAMS.has(program)) return plain(wrapper === "npx" ? "npx" : OTHER);
