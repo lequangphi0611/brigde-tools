@@ -263,3 +263,5 @@ Domain, application: không đổi. Mỗi bước một commit, app chạy đư�
 | 1c Sửa spec | 2026-12-26 | Agent `analyst`: còn 9 AC; dựng lại đúng cấu hình đã chốt, số JS như trước, 1889 unit web xanh trên bản thử |
 | GATE 1, 2 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user; bỏ canvas, soát trên màn thật |
 | 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 16 test đỏ vì thiếu tính năng, không đổi file khoá nào. GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |
+| 4 Implement | 2026-12-26 | Đủ 7 bước. Trần đặt đúng bảng "Hiệu năng" (đo lại: phần chung 152,3; `admin` 200,3; `identity` 169,6; `slack-catchup` 205,6; `todo` 196,2; `translator` 320,6; `worklog-assistant` 252,5; CSS 32,0 kB nén) |
+| 4b So CSS | 2026-12-26 | Kiểu đã tính của mọi phần tử (và `::before`/`::after`), bản trước và sau, cùng dữ liệu, 1280 và 800px, sáng và tối, 37 trạng thái trang (gồm menu dòng việc, menu sticky, sửa sticky): 34.030 phần tử, 0 khác biệt. Kiểm tĩnh các cặp luật bị đảo thứ tự: không cặp nào mà hai lớp chủ thể nằm chung được một phần tử (79 chuỗi `composes`, 5 cặp nối trong JSX); không phần tử nào đã mở khớp cả hai luật của một cặp. Không sửa CSS cũ |

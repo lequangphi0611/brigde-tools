@@ -18,6 +18,7 @@ src/
   tools/<tool-id>/
     tool.ts               # ToolDefinition: id, name, icon, nav, system?, bell?, sidebarHeader?, landing?, banner?
     routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
+    pages.ts              # component route, tải sau (199); app/admin, app/identity cũng có
     features/<feature>/
       index.ts            # public API: chỉ thứ routes.ts / feature khác cần
       <Feature>Page.tsx   # component của route: nối hook dữ liệu với component trình bày
@@ -42,7 +43,7 @@ src/
 
 **Feature** = một màn hình hoặc một cụm hành động người dùng nhìn thấy (inbox, issue-reader, queue, status, onboarding…), đặt tên theo `docs/domain/ubiquitous-language.md`. Không tạo feature theo loại kỹ thuật (`forms/`, `modals/`).
 
-**Thêm trang cho tool có sẵn:** tạo `features/<x>/`, xuất component route qua `index.ts`, thêm `createRoute` vào `tools/<tool>/routes.ts` (+ mảng `<tool>Routes`), thêm mục `nav` ở `tool.ts` nếu trang có trong sidebar (`activeOn` liệt kê các route làm mục đó sáng).
+**Thêm trang cho tool có sẵn:** tạo `features/<x>/`, xuất component route qua `index.ts` và `pages.ts`, thêm `createRoute` (`component: page("<Tên>")`) vào `tools/<tool>/routes.ts` (+ mảng `<tool>Routes`), thêm mục `nav` ở `tool.ts` nếu trang có trong sidebar (`activeOn` liệt kê các route làm mục đó sáng).
 
 **Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: xem "Menu" ngay dưới.
 
@@ -51,7 +52,9 @@ src/
 **Hỏi trước khi rời (192).** Trang có thay đổi chưa lưu: `useBlocker` chặn điều hướng, và đăng ký thêm `registerLeaveQuestion` cho đăng xuất. Worklog dùng sẵn `LeaveGuard`, không viết hộp hỏi thứ hai.
 Chi tiết ba mục trên: tài liệu tra cứu, mục "Menu, nhớ chỗ, hỏi trước khi rời".
 
-**Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts` và nối `...<id>Routes` trong `app/router.tsx`.
+**Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,pages.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts`, nối `...<id>Routes` trong `app/router.tsx`, đặt trần ở `scripts/bundle/bundle-size.ts`.
+
+**Tải sau (199).** `pages.ts` chỉ tới bằng `import()` qua `lazyPages` trong `routes.ts` cùng thư mục. `features/*/index.ts` chỉ gồm `export … from`. `tool.ts`, `routes.ts`, shell thuộc phần chung: kéo gì vào đó, mọi trang phải tải.
 
 ## Router (TanStack Router, code-based)
 - Không dùng plugin file-based, không có file sinh tự động.

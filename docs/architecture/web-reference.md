@@ -16,7 +16,7 @@ chỉ phần lắp ráp shell
 
 ### `app/router.tsx`
 
-nối route của từng tool vào rootRoute, gắn AppShell + NotFoundPage, Register type
+nối route của từng tool vào rootRoute, gắn AppShell + NotFoundPage, Register type. `RouteError` vẽ `NoAccessPage` cho lỗi quyền và `PageLoadFailedPage` cho `PageLoadError` (199)
 
 ### `app/router.test.ts`
 
@@ -32,7 +32,7 @@ mặc định TanStack Query (retry: false…)
 
 ### `app/shell/`
 
-AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng; 192: `nav-model.ts` logic thuần, `use-nav.ts` phần chạm trình duyệt và router, `NavGroupItem`, `NavLink`), `ToolBanners` (banner của các tool, hàng trên của cột nội dung, 092)
+AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng; 192: `nav-model.ts` logic thuần, `use-nav.ts` phần chạm trình duyệt và router, `NavGroupItem`, `NavLink`), `ToolBanners` (banner của các tool, hàng trên của cột nội dung, 092), `PageLoading` (dòng "Đang tải trang…", 199, mục "Tải sau theo tool")
 
 ### `app/identity/`
 
@@ -59,7 +59,7 @@ Modal Có gì mới (126, ADR-0059 "Quyết định (126)"): `WhatsNewHost` (qua
 
 ### `app/new-version/`
 
-Gợi ý bản mới (129, ADR-0059 "Quyết định (129)"): `NewVersionHost` (qua `index.ts`) gắn **một lần** ở vị trí thứ hai của Fragment trong `AppShell`, chung cho nhánh có và không có sidebar (đổi nhánh không gắn lại), ở mọi trang kể cả `/login`, `/setup`, `/change-password`, `/invite/*`; `GET /api/health` (`api.ts`, `build.version`, `parseServerVersion`: sai hình = lần kiểm hỏng) qua query bật `["app","server-version"]` (`use-new-version.ts`); mốc của tab = phiên bản lần kiểm thành công đầu tiên, giữ ở store cấp module `version-store.ts` (không ở cache: `queryClient.clear()` không đặt lại mốc); khác mốc → `NewVersionNotice` (`role="status"`, "Có bản mới của Bridge Tools." + nút "Tải lại" = `location.reload()`, `data-layout` sidebar|plain chọn chỗ đặt, `position: fixed` góc dưới-trái, z-index 43); trả đúng mốc (rollback) → ẩn; lần kiểm hỏng không đổi gì, không báo lỗi; **không bao giờ tự tải lại**, không nút đóng. Logic thuần `new-version-logic.ts`, copy `new-version-copy.ts`
+Gợi ý bản mới (129, ADR-0059 "Quyết định (129)"; `index.ts` còn xuất `fetchServerVersion` cho trang lỗi của 199): `NewVersionHost` (qua `index.ts`) gắn **một lần** ở vị trí thứ hai của Fragment trong `AppShell`, chung cho nhánh có và không có sidebar (đổi nhánh không gắn lại), ở mọi trang kể cả `/login`, `/setup`, `/change-password`, `/invite/*`; `GET /api/health` (`api.ts`, `build.version`, `parseServerVersion`: sai hình = lần kiểm hỏng) qua query bật `["app","server-version"]` (`use-new-version.ts`); mốc của tab = phiên bản lần kiểm thành công đầu tiên, giữ ở store cấp module `version-store.ts` (không ở cache: `queryClient.clear()` không đặt lại mốc); khác mốc → `NewVersionNotice` (`role="status"`, "Có bản mới của Bridge Tools." + nút "Tải lại" = `location.reload()`, `data-layout` sidebar|plain chọn chỗ đặt, `position: fixed` góc dưới-trái, z-index 43); trả đúng mốc (rollback) → ẩn; lần kiểm hỏng không đổi gì, không báo lỗi; **không bao giờ tự tải lại**, không nút đóng. Logic thuần `new-version-logic.ts`, copy `new-version-copy.ts`
 
 ### `app/NotFoundPage.tsx`
 
@@ -75,7 +75,11 @@ ToolDefinition: id, name, icon, nav, system? (030), bell? (chuông của tool hi
 
 ### `tools/<tool-id>/routes.ts`
 
-createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
+createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool; `component` là `page("<Tên>")` (tải sau), còn `validateSearch`, `beforeLoad` và mọi guard ở phần chung
+
+### `tools/<tool-id>/pages.ts`, `app/admin/pages.ts`, `app/identity/pages.ts`
+
+Component route của tool, một file JS `tool-<thư mục>-…` mỗi tool (199). Xem mục "Tải sau theo tool"
 
 ### `tools/<tool-id>/features/<feature>/`
 
@@ -282,3 +286,15 @@ nhãn "JA" cho bản gốc tiếng Nhật
 ### `Icons`
 
 icon nét, `aria-hidden`, có `size`
+
+## Tải sau theo tool (199)
+
+Quyết định và lý do: ADR-0017 "Bổ sung 199".
+
+- **`shared/router/lazy-pages.ts`:** `lazyPages(() => import("./pages.ts"))` trả `page("<Tên>")`, bọc `lazyRouteComponent`. Mọi lỗi của `import()` đổi thành `PageLoadError`: câu lỗi gốc của trình duyệt khiến `lazyRouteComponent` tự tải lại trang. Lỗi nằm lại trong component tới lần router `preload` sau (lần điều hướng kế tiếp thì thử lại).
+- **`app/PageLoadFailedPage.tsx`** (+ `page-load-failed.ts`): thay trang cũ, menu còn nguyên; testid `page-load-failed`, `page-load-reload`, `page-load-no-reply`. "Tải lại" hỏi `GET /api/health` (`fetchServerVersion` của `app/new-version`, hạn 10 giây) rồi mới `location.reload()`; không trả lời thì đứng yên. Không tự tải lại, không `sessionStorage`.
+- **`app/shell/PageLoading.tsx`** (+ `page-loading.ts`): "Đang tải trang…" (testid `page-loading`, `role="status"`) khi `location.pathname` khác `resolvedLocation.pathname` quá 400 ms; đổi search trên cùng trang không tính. Vùng `role="status"` luôn có trong DOM, rỗng khi không chờ. `position: fixed`, z-index 44, không nhận chuột. Lần tải đầu không có (màn trắng như trước).
+- **`vite.config.ts`:** `moduleSideEffects` trả `false` cho `features/*/index.ts` (thiếu là phần chung phình từ 152 lên 303 kB); `cssCodeSplit: false` (một file CSS, thứ tự luật không theo thứ tự mở tool); tên chunk `tool-<thư mục>-` từ `pages.ts`.
+- **CSS:** thứ tự luật giữa các module đi theo cách Vite ghép file JS, không theo thứ tự import mong muốn. Hai lớp của hai module trên cùng một phần tử phải phân thắng thua bằng độ ưu tiên, không bằng thứ tự.
+- **Cảnh báo lúc dựng** `CloseRuleDialog … reexported through module … both modules are dependencies of each other`: vòng import giữa barrel của các feature translator; các file ra không có vòng.
+- **Trần:** `scripts/bundle/` (`pnpm bundle:check`) dựng bản riêng có manifest ra thư mục tạm; số của tool = phần chung cộng mọi file `pages.ts` kéo theo, kể cả `import()`. Hoãn tải một thư viện trong tool bằng `import()` không làm số này giảm: muốn giảm thì sửa cách đo công khai, kèm lý do.

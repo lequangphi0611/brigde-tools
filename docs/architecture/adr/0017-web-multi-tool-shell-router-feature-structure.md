@@ -120,6 +120,18 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-8,
 - **Hỏi trước khi rời:** trang còn thay đổi chưa lưu đăng ký qua `shared/router/leave-question.ts`; shell không biết nội dung của tool. Hiện chỉ Worklog dùng; có nơi dùng thứ hai thì chuyển `LeaveGuard` sang `shared/`.
 - Nội dung người dùng gõ không vào `localStorage`. Ngoại lệ có tên: câu chat worklog đang gõ ở `sessionStorage`, gắn tên người gõ, bỏ khi đăng xuất hoặc người khác đăng nhập.
 
+## Bổ sung 199: tải sau theo tool (2026-12-26)
+Một file JS 552 kB nén cho mọi trang lớn dần theo mỗi tool. Sau khi tách, lần tải đầu là 152 kB phần chung cộng phần của tool đang mở (196 đến 321 kB).
+
+- **D-1. Tách ở mức tool, không ở mức trang.** Trong một tool không bao giờ phải chờ, không hỏng giữa chừng vì deploy. Đổi lại một số trang tải nhiều hơn mức cần.
+- **D-2. `index.ts` và `tool.ts` giữ nguyên.** Mỗi tool có `pages.ts`, chỉ được tải bằng `import()`; `features/*/index.ts` được khai không có tác dụng phụ với bộ dựng. Test kiến trúc giữ hai điều này.
+- **D-3. Route vẫn khai tĩnh:** chỉ `component` tải sau; kiểu của link, param, search và mọi guard không đổi.
+- **D-4. Không tải trước, không bật `preload` của router:** `preload` chạy cả `beforeLoad`, trong đó link project đổi project đang xem.
+- **D-5. Không tự tải lại.** File của tool không tải được thì hiện trang lỗi; "Tải lại" hỏi `/api/health` trước.
+- **D-6. Trang lỗi thay hẳn trang cũ,** nên trình duyệt không hỏi lần hai về thay đổi chưa lưu khi tải lại.
+- **D-7. Một file CSS cho cả app.** Tách CSS thì thứ tự luật phụ thuộc thứ tự người dùng mở tool.
+- **D-8. Server nén `/assets/*`** (không nén `/api/*`, có luồng SSE) và trả 404 cho file không còn.
+
 ## Để mở (quyết định khi làm auth, không chặn ADR này)
 - Mở ra LAN nghĩa là bind ngoài `127.0.0.1`: cần đối chiếu chính sách dữ liệu công ty (ADR-0014). Cũng cần chọn có HTTPS trên LAN hay không (cookie phiên qua HTTP trong LAN có thể bị nghe lén), mở rộng allowlist `Host` **cùng lúc** với auth, và chống CSRF cho route `write`.
 - Lưu người dùng, phiên, quyền theo tool và theo project ở đâu và theo mô hình nào (Identity/Access context, migration mới).
