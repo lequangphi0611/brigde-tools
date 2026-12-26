@@ -10,16 +10,16 @@ const SCAN_CHARS = 8_000;
 /** Từ khoá, so trên chữ đã bỏ dấu và viết thường: người dùng gõ có dấu, không dấu, dạng tổ hợp, có gạch nối. */
 const SUSPICIOUS: readonly RegExp[] = [
   /\bmat[\s_-]*(?:khau|ma)(?![a-z])|\bkhoa\s*(?:bi mat|api|rieng|truy cap|ma hoa)|\bma\s*(?:bao mat|truy cap|xac thuc|xac nhan|xac minh|otp|pin)|\bbi mat\b|thong tin dang nhap|khoi phuc:/,
-  /(?<![a-z0-9])(?:mk|[a-z0-9]{0,12}pwd?)\d?(?![a-z0-9])|[_-](?:pwd?|mk)\d?(?![a-z0-9])|(?<![a-z0-9])(?:pin|otp|cvv|cccd|cmnd)(?![a-z0-9])|passw|pasword|pass(?:phrase|code)|(?<!by|com|sur|tres|under|over)pass\d?(?![a-z])/,
+  /(?<![a-z0-9])[a-z0-9]{0,12}(?:mk|pwd?)\d?(?![a-z0-9])|[_-](?:pwd?|mk)\d?(?![a-z0-9])|(?<![a-z0-9])(?:pin|otp|cvv|cccd|cmnd)(?![a-z0-9])|passw|pasword|pass(?:phrase|code)|(?<!by|com|sur|tres|under|over)pass\d?(?![a-z])/,
   /secret|token|credential|bearer|authorization|cookie|seed phrase|recovery (?:code|phrase|key)|(?:api|access|private|license|encryption|signing)[\s_-]*key|\blicen[sc]e\s*:|-----begin|private-lines|ssh-(?:rsa|ed25519|dss)/,
-  /\b(?:admin|root|postgres|sa)\s*[:|/]\s*\S|(?:dang nhap|log ?in|tai khoan|\bacc\b|account|\buser(?:name)?\b|\bbang\b|ログイン|ユーザー).{0,60}\b(?:admin|root|postgres|sa)\s*(?:,|va\b|and\b|と)\s*\S|\b(?:admin|root|postgres|sa)\s*(?:,|va\b|and\b|と)\s*\S.{0,60}(?:dang nhap|log ?in|ログイン)|wi-?fi[^:\n]{0,30}:/,
+  /\b(?:admin|root|postgres|sa)\s*[:|/]\s*\S|(?:dang nhap|log ?in|tai khoan|\bacc\b|account|\buser(?:name)?\b|\bbang\b|ログイン|ユーザー).{0,60}\b(?:admin|root|postgres|sa)\s*(?:[,、]|va\b|and\b|と)\s*\S|\b(?:admin|root|postgres|sa)\s*(?:[,、]|va\b|and\b|と)\s*\S.{0,60}(?:dang nhap|log ?in|ログイン)|wi-?fi[^:\n]{0,30}:/,
   /パスワード|パスは(?!\s*\S*(?:[/\\]|\.[a-z0-9]))|パスコード|暗証|暗号鍵|秘密|トークン|認証(?:情報|コード|キー|番号)|シークレット|鍵は|(?<!主)キーは|(?:api|アクセス)\s*キー/,
 ];
 /**
  * "chạy test tới khi pass hết": từ `pass` nghĩa là đạt khi trước nó nói tới test hay điều kiện, sau nó là hết câu hoặc một từ quen, và cả câu
  * không nói gì tới đăng nhập. Chữ bất kỳ khác đứng sau `pass` có thể là mật khẩu.
  */
-const PASS_AS_OK = /(?<=\b(?:tests?|ci|e2e|build|lint|verify|khi|neu|deu|da|phai|cho)[\s,]{1,3}(?:\w{1,10}\s)?)pass(?:ed)?(?=\s*(?:$|[.,;!?)]\s|[.!?)]$)|\s+(?:het|roi|thi|truoc|khi|xong|nhe)\b)/g;
+const PASS_AS_OK = /(?<=\b(?:tests?|ci|e2e|build|lint|typecheck|verify|khi|neu|deu|da|phai|cho)[\s,]{1,3}(?:\w{1,10}\s)?)pass(?:ed)?(?=\s*(?:$|[.,;!?)]\s|[.!?)]$)|\s+(?:het|roi|thi|truoc|khi|xong|nhe)\b)/g;
 const LOGIN = /\bacc\b|account|\busers?\b|tai khoan|dang nhap|log ?in|server|may chu|\bmay\b|\bdb\b|staging|\broot\b|\badmin\b/;
 
 const unaccent = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replaceAll("đ", "d");
