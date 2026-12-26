@@ -65,7 +65,7 @@
  * chưa có kế hoạch thì bố cục không đổi.
  */
 .plan { grid-area: 2 / 1 / span 2; min-width: 0; margin-top: var(--space-2); }
-/* Phần cao dư của khu Ngày mai dồn vào hàng cuối, để việc hôm trước đứng ngay dưới gợi ý. */
+/* Phần cao dư của khu Ngày mai dồn vào hàng cuối, để việc hôm trước đứng ngay dưới gợi ý (hoặc ngang đáy danh sách Hôm nay, nếu nó dài hơn gợi ý). */
 .zone:has(> .plan) { grid-template-rows: auto auto 1fr; }
 .zone:has(> .plan) > .aside { grid-row: 1 / span 3; }
 .zone:has(> .plan) > .today:has(> .previous) { grid-row: 1 / span 3; }

@@ -165,7 +165,7 @@ Scenario: AC-14 Hai tab
 Scenario: AC-15 Màn hẹp, tên dài
   Given khu có việc tên 200 ký tự liền, việc tên tiếng Nhật, việc có URL; chủ đề tên 40 ký tự
   When khung nhìn rộng 1280, 720 và 375
-  Then trang và khu không cuộn ngang, tên, số và ⋯ không tràn khỏi khu
+  Then trang và khu không cuộn ngang, tên, số và ⋯ không tràn khỏi khu; menu ⋯ đang mở được ra ngoài khu nhưng nằm trọn trong cửa sổ
   And URL http(s) là link mở tab mới; chữ còn lại hiện nguyên văn
 
 Scenario: AC-16 Phân biệt với hạn
@@ -343,3 +343,4 @@ Mỗi bước một commit, theo TDD.
 | 5c Soát màn thật | 2026-12-26 | Designer soát: đạt, không `phải sửa`; hai `nên sửa` (việc hôm trước rơi xuống đáy cột phải; dưới 900px ⋯ của dải Hôm nay không sát mép phải, có từ 192), chờ user. Chưa chụp: trạng thái bận, khay đủ 20, tên dài, viền focus |
 | GATE 4, vòng 1 | 2026-12-26 | User đồng ý: sửa e2e AC-15 (không tính menu nổi khi đo khung, thêm kiểm menu nằm trọn trong cửa sổ ở 1280, 720, 375) rồi khoá lại; sửa CSS để việc hôm trước đứng ngay dưới gợi ý; thêm story 197 (lên kế hoạch từ dải Hôm nay) và bugfix 198 vào lộ trình. 194: 46/46 xanh |
 | 6b Có gì mới | 2026-12-26 | Có note (hai điểm), agent `whats-new-writer`; test file nháp xanh |
+| 6 Review vòng 2 | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE, không must-fix hay should-fix; hai nit (chú thích CSS, chữ của AC-15) đã sửa |
