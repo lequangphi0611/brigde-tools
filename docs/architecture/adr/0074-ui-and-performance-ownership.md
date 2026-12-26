@@ -6,7 +6,7 @@
 ## Bối cảnh
 Khảo sát quy trình `/feature` ngày 2026-12-26 thấy ba khoảng trống:
 - `designer` chỉ làm trước khi có code. Không ai đối chiếu màn đã code với thiết kế ở theme tối, màn hẹp hay trạng thái lỗi.
-- Không agent, skill hay mẫu spec nào nhắc hiệu năng. Web tải một file JS 531 kB gzip cho mọi trang mà không có gì chặn nó phình thêm.
+- Không agent, skill hay mẫu spec nào nhắc hiệu năng. Web tải một file JS khoảng 550 kB gzip cho mọi trang mà không có gì chặn nó phình thêm.
 - Một số story ghi "không mở subagent" rồi để orchestrator tự review code của chính phiên mình, sau đó vẫn đóng.
 
 Hai file `apps/app/src/CLAUDE.md` và `apps/app/web/CLAUDE.md` dài 43 và 47 nghìn ký tự, luật lẫn với lịch sử story, nên agent nào cũng phải nạp phần lớn thứ không liên quan.

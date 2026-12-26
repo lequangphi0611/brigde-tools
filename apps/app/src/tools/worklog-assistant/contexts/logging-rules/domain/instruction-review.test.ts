@@ -16,9 +16,8 @@ const RULES_INPUT: ProjectMappingInput[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: ["https://ghes.e2e.test/sao-mai/{ten}/issues/{so}", "sao-mai/{tên}#{số}"],
   },
-  { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
 ];
 const parsedRows = parseProjectMappings(RULES_INPUT);
 if (!parsedRows.ok) throw new Error("bảng mẫu sai");
@@ -159,9 +158,8 @@ describe("098 AC-8 instructionReviewPromptOf", () => {
           defaultLogTicket: "SMLOG-1",
           workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
           signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-          referencePatterns: ["https://ghes.e2e.test/sao-mai/{tên}/issues/{số}", "sao-mai/{tên}#{số}"],
         },
-        { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+        { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
       ],
     });
   });
@@ -174,7 +172,7 @@ describe("098 AC-8 instructionReviewPromptOf", () => {
       "rewriting ONLY the prose",
       "Keep EVERY rule the user wrote: do not drop a rule and do not add a new rule.",
       "Keep the language of the original.",
-      "Never create a ticket, a reference pattern or a project that does not appear in the instruction or the table.",
+      "Never create a ticket or a project that does not appear in the instruction or the table.",
       "Problems of the table go ONLY into `findings` with kind `table_gap`; never put table changes into `rewrite`.",
       "`missing`:",
       "`contradiction`:",

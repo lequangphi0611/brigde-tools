@@ -1,9 +1,21 @@
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid transparent; font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; text-decoration: none; }
 .primary { background: var(--ai); color: var(--on-ai); }
-.secondary { background: var(--surface-2); color: var(--ink); border-color: var(--border-strong); }
+.primary:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }
+.danger { background: var(--status-failed); color: var(--on-ai); }
+.danger:hover { background: color-mix(in srgb, var(--status-failed) 88%, var(--ink)); }
+.secondary { background: var(--bg); color: var(--ink); border-color: var(--border); }
+.secondary:hover { background: var(--surface-1); border-color: var(--border-strong); }
 .ghost { min-height: 28px; padding: 0 var(--space-2); background: transparent; color: var(--ai); }
 .ghost:hover { background: var(--ai-soft); }
 /* Sau `.ghost` để thắng `min-height` của nó. */
 .compact { position: relative; min-height: 24px; gap: var(--space-1); }
 .compact::before { content: ""; position: absolute; inset: -4px 0; }
-.btn:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; cursor: default; }
+/* Margin âm = padding ngang của `.ghost` + viền 1px. */
+.flushStart { margin-inline-start: calc(-1 * var(--space-2) - 1px); }
+.flushEnd { margin-inline-end: calc(-1 * var(--space-2) - 1px); }
+.btn:disabled, .btn:disabled:hover { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; cursor: default; }
+.ghost:disabled, .ghost:disabled:hover { background: transparent; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}

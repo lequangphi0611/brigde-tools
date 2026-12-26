@@ -68,7 +68,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: WorkTypeTicket[];
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 function mapping(p: {
   project: string;
@@ -77,7 +76,6 @@ function mapping(p: {
   workTypeTickets?: WorkTypeTicket[];
   jiraPrefixes?: string[];
   keywords?: string[];
-  referencePatterns: string[];
 }): ProjectMapping {
   return {
     project: p.project,
@@ -85,7 +83,6 @@ function mapping(p: {
     defaultLogTicket: p.defaultLogTicket ?? null,
     workTypeTickets: p.workTypeTickets ?? [],
     signals: { jiraPrefixes: p.jiraPrefixes ?? [], repos: [], keywords: p.keywords ?? [] },
-    referencePatterns: p.referencePatterns,
   };
 }
 
@@ -100,13 +97,12 @@ const RULES_T: ProjectMapping[] = [
       { workType: "review", ticket: "SMLOG-1" },
     ],
     jiraPrefixes: ["SM"],
-    referencePatterns: ["sao-mai/{tên}#{số}"],
   }),
-  mapping({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], jiraPrefixes: ["CORE"], referencePatterns: ["CORE-{số}"] }),
-  mapping({ project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7", referencePatterns: ["ADM-{số}"] }),
+  mapping({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], jiraPrefixes: ["CORE"] }),
+  mapping({ project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7" }),
 ];
 /** AC-4: bộ không có ticket log nào (mẫu dạng khoá Jira và tiền tố không phải ticket). */
-const RULES_NO_TICKET: ProjectMapping[] = [mapping({ project: "Core API", kind: "A", jiraPrefixes: ["CORE"], referencePatterns: ["CORE-{số}"] })];
+const RULES_NO_TICKET: ProjectMapping[] = [mapping({ project: "Core API", kind: "A", jiraPrefixes: ["CORE"] })];
 
 /**
  * AC-9: ba dòng kiểu B, tổng 53 khoá khác nhau T-1 … T-53 theo thứ tự bảng: dòng 1 = T-1 (mặc định) + T-2…T-21 (20 loại việc),
@@ -120,7 +116,6 @@ function bigRow(project: string, first: number, workTypes: number): ProjectMappi
     kind: "B",
     defaultLogTicket: T(first),
     workTypeTickets: Array.from({ length: workTypes }, (_, j) => ({ workType: `việc ${j + 1}`, ticket: T(first + 1 + j) })),
-    referencePatterns: [`${project.replace(/\s/g, "-").toLowerCase()}#{số}`],
   });
 }
 const BIG_FULL: ProjectMapping[] = [bigRow("Dự án A", 1, 20), bigRow("Dự án B", 22, 20), bigRow("Dự án C", 43, 10)];
@@ -285,7 +280,6 @@ async function addRow(page: Page, index: number, m: ProjectMapping) {
   await r.getByTestId("worklog-rules-prefixes").fill(m.signals.jiraPrefixes.join("\n"));
   await r.getByTestId("worklog-rules-repos").fill(m.signals.repos.join("\n"));
   await r.getByTestId("worklog-rules-keywords").fill(m.signals.keywords.join("\n"));
-  await r.getByTestId("worklog-rules-patterns").fill(m.referencePatterns.join("\n"));
 }
 async function addWorkType(row: Locator, j: number, wt: WorkTypeTicket) {
   await row.getByTestId("worklog-rules-add-work-type").click();
@@ -481,7 +475,7 @@ test("AC-3 Ticket trùng chỉ đọc một lần, cảnh báo nêu mọi nơi x
   await mai.ctx.close();
 });
 
-test("AC-4 Mẫu tham chiếu, tiền tố không bị đọc; bộ không có ticket thì không cần Jira", async ({ page, browser, baseURL, harness }) => {
+test("AC-4 Tiền tố không bị đọc; bộ không có ticket thì không cần Jira", async ({ page, browser, baseURL, harness }) => {
   await standard(harness);
   const mai = await pageAs(browser, harness, baseURL!, MAI);
   // Địa chỉ Jira đã đặt nhưng mai chưa kết nối: nếu app đọc credentials, kết quả sẽ là "chưa kết nối".

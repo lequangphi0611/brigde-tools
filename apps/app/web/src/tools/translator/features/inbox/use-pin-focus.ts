@@ -2,8 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Loaded } from "../../../../shared/api/polled.ts";
 import { issueListQueryKey, type InboxFilters, type IssueListDto } from "./api.ts";
-import { pinFocusTarget, type PinFocusTarget } from "./inbox-pin.ts";
-import type { InboxPinEvents } from "./use-inbox-pin.ts";
+import { pinFocusTarget, type InboxPinEvents, type PinFocusTarget } from "../inbox-pin/index.ts";
 
 interface PendingPinFocus {
   readonly issueId: string;

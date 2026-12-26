@@ -236,7 +236,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     const api = (method: string, path: string, body?: unknown) =>
       app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     const count = (table: string) => (deps.storage.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
-    const rows = [{ project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["core"], repos: [], keywords: [] }, referencePatterns: ["CORE-{so}"] }];
+    const rows = [{ project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["core"], repos: [], keywords: [] } }];
     const signal = vi.spyOn(deps.pushHub, "signal");
 
     expect((await app.request("/__test__/clock", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ now: "2026-12-11T03:00:00Z" }) })).status).toBe(200);
@@ -248,7 +248,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
       200,
       {
         changed: true,
-        ruleSet: { id: 1, version: 1, savedAt: "2026-12-11T03:00:00.000Z", rows: [{ project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] }] },
+        ruleSet: { id: 1, version: 1, savedAt: "2026-12-11T03:00:00.000Z", rows: [{ project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } }] },
       },
     ]);
     expect(signal).toHaveBeenCalledWith(["worklog-assistant.reminder"], { userId: 1 });
@@ -351,7 +351,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     const aiStats = async () => (await app.request("/__test__/worklog-assistant/ai")).json();
     const count = (table: string) => (deps.storage.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
     const PATH = "/api/worklog-assistant/rules/instruction-review";
-    const rows = [{ project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] }];
+    const rows = [{ project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } }];
 
     // Chưa có key: 409, provider không được gọi.
     const noKey = await api("POST", PATH, { instruction: "Họp log vào ticket họp", rows });
@@ -399,7 +399,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     // Chưa có bộ rule: 409 no_rule_set, không ghi gì.
     const none = await harness("/worklog-assistant/edit-examples", { username: DEFAULT_USERNAME, examples: [EX] });
     expect([none.status, await none.json()]).toEqual([409, { error: "no_rule_set" }]);
-    const rows = [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "Họp", ticket: "SM-2" }], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] }, referencePatterns: ["SM-{số}"] }];
+    const rows = [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "Họp", ticket: "SM-2" }], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] } }];
     const saved = await api("PUT", "/api/worklog-assistant/rules", { baseVersion: null, rows });
     const savedBody = (await saved.json()) as { ruleSet: { id: number } };
     expect(saved.status, JSON.stringify(savedBody)).toBe(200);

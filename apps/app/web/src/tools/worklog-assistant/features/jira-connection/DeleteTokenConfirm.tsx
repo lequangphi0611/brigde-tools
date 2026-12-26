@@ -34,7 +34,7 @@ export function DeleteTokenConfirm({ onClose, texts }: DeleteTokenConfirmProps) 
       ) : null}
       <div className={styles.actions}>
         <Button
-          variant="primary"
+          variant="danger"
           data-testid="worklog-jira-token-delete-confirm"
           disabled={remove.isPending}
           aria-busy={remove.isPending ? "true" : undefined}

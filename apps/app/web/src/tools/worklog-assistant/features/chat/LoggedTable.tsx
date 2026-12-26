@@ -4,6 +4,7 @@ import type { LoggedTableDto } from "./api.ts";
 import { copy } from "./chat-copy.ts";
 import { loggedRowView, loggedTotalText, loggedTruncatedText } from "./chat-logic.ts";
 import styles from "./ChatPanel.module.css";
+import { useScrollable } from "./use-scrollable.ts";
 
 interface LoggedTableProps {
   readonly table: LoggedTableDto;
@@ -21,13 +22,14 @@ export function LoggedTable({ table, createdTime }: LoggedTableProps) {
   const newTabId = useId();
   const c = copy.logged.columns;
   const truncated = loggedTruncatedText(table);
+  const scroll = useScrollable();
   return (
     <div className={styles.tableBlock}>
       <span id={newTabId} className="sr-only">
         {copy.logged.newTab}
       </span>
-      <div className={styles.tableScroll}>
-        <table className={styles.table} aria-label={copy.logged.label(createdTime)} data-testid="worklog-chat-logged-table">
+      <div className={styles.tableScroll} role="group" aria-label={copy.logged.label(createdTime)} {...scroll}>
+        <table className={`${styles.table} ${styles.loggedTable}`} role="table" aria-label={copy.logged.label(createdTime)} data-testid="worklog-chat-logged-table">
           <colgroup>
             <col className={styles.cDate} />
             <col className={styles.cStart} />
@@ -36,52 +38,52 @@ export function LoggedTable({ table, createdTime }: LoggedTableProps) {
             <col />
             <col className={styles.cLoggedStatus} />
           </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">{c.date}</th>
-              <th scope="col">{c.start}</th>
-              <th scope="col">{c.ticket}</th>
-              <th scope="col" className={styles.right}>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">{c.date}</th>
+              <th scope="col" role="columnheader">{c.start}</th>
+              <th scope="col" role="columnheader">{c.ticket}</th>
+              <th scope="col" role="columnheader" className={styles.right}>
                 {c.duration}
               </th>
-              <th scope="col">{c.summary}</th>
-              <th scope="col">{c.status}</th>
+              <th scope="col" role="columnheader">{c.summary}</th>
+              <th scope="col" role="columnheader">{c.status}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {table.rows.map((row, i) => {
               const v = loggedRowView(row);
               return (
-                <tr key={`${i}-${row.issueKey}`} data-testid="worklog-chat-logged-row" data-date={row.date} data-issue-key={row.issueKey} data-seconds={String(row.seconds)}>
-                  <td className={styles.num}>{v.date}</td>
-                  <td className={styles.num}>{v.start}</td>
-                  <td>
+                <tr key={`${i}-${row.issueKey}`} role="row" data-testid="worklog-chat-logged-row" data-date={row.date} data-issue-key={row.issueKey} data-seconds={String(row.seconds)}>
+                  <td role="cell" className={styles.num}>{v.date}</td>
+                  <td role="cell" className={styles.num}>{v.start}</td>
+                  <td role="cell">
                     <a className={`${styles.link} ${styles.mono}`} href={row.issueUrl} target="_blank" rel="noopener noreferrer" aria-describedby={newTabId}>
                       {v.ticket}
                     </a>
                   </td>
-                  <td className={`${styles.num} ${styles.right}`}>{v.duration}</td>
-                  <td className={styles.description}>
+                  <td role="cell" className={`${styles.num} ${styles.right}`}>{v.duration}</td>
+                  <td role="cell" className={styles.description}>
                     <div className={styles.summaryCell}>
                       <span>{v.summary}</span>
                       {v.description === null ? null : <TruncatedText text={v.description} testId="worklog-chat-logged-description" />}
                     </div>
                   </td>
-                  <td>
+                  <td role="cell">
                     <span data-testid="worklog-chat-logged-status">{v.status}</span>
                   </td>
                 </tr>
               );
             })}
           </tbody>
-          <tfoot>
-            <tr className={styles.totalRow} data-testid="worklog-chat-logged-total" data-total-seconds={String(table.totalSeconds)} data-count={String(table.count)}>
-              <td colSpan={6}>{loggedTotalText(table)}</td>
+          <tfoot role="rowgroup">
+            <tr role="row" className={styles.totalRow} data-testid="worklog-chat-logged-total" data-total-seconds={String(table.totalSeconds)} data-count={String(table.count)}>
+              <td role="cell" colSpan={6}>{loggedTotalText(table)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-      <p className={`${styles.muted} t-meta`}>
+      <p className={`${styles.snapshot} t-meta`}>
         {truncated !== null ? (
           <span data-testid="worklog-chat-logged-truncated" data-shown={String(table.shown)} data-count={String(table.count)}>
             {truncated}{" "}

@@ -33,3 +33,13 @@ export function pinFocusTarget(issueId: string, order: readonly string[], presen
   const first = [...present][0];
   return first !== undefined ? { kind: "link", issueId: first } : { kind: "empty" };
 }
+
+interface PinRow {
+  readonly id: string;
+  readonly pinned: boolean;
+}
+
+/** Cờ ghim của một issue trong kết quả `GET /api/issues`; không có dòng của nó thì `null` (chưa biết, 192). */
+export function pinStateOf(data: { readonly pinned: readonly PinRow[]; readonly issues: readonly PinRow[] }, issueId: string): boolean | null {
+  return [...data.pinned, ...data.issues].find((row) => row.id === issueId)?.pinned ?? null;
+}

@@ -249,12 +249,14 @@ async function expectStill(page: Page, before: Array<{ x: number; y: number }>) 
     expect(Math.abs(spot.y - before[i]!.y), `phần tử ${i} đứng yên theo dọc`).toBeLessThanOrEqual(1);
   }
 }
-/** Khoảng từ đáy dải tới sticky đầu trừ lề dưới của dải: 0 khi không có gì chen giữa. */
+/** Khoảng từ đáy dải tới sticky đầu trừ đệm và lề của khu Hôm nay (192) bọc dải: 0 khi không có gì chen giữa. */
 const extraGap = (page: Page) =>
   page.evaluate(() => {
     const today = document.querySelector('[data-testid="todo-today"]')!;
     const first = document.querySelector('[data-testid="todo-sticky"]')!;
-    return first.getBoundingClientRect().top - today.getBoundingClientRect().bottom - parseFloat(getComputedStyle(today).marginBottom);
+    const zone = getComputedStyle(today.parentElement!);
+    const reserved = parseFloat(getComputedStyle(today).marginBottom) + parseFloat(zone.paddingBottom) + parseFloat(zone.marginBottom);
+    return first.getBoundingClientRect().top - today.getBoundingClientRect().bottom - reserved;
   });
 const expectNoGap = (page: Page) => expect.poll(async () => Math.abs(await extraGap(page)), T10).toBeLessThanOrEqual(1);
 /** `true` khi điểm giữa của `target` không bị thứ khác che. */
@@ -324,8 +326,8 @@ test("AC-1 Hai nhóm gợi ý", async ({ page, harness }) => {
   await expectIds(group(page, "important"), [d]);
   for (const id of [e, f, g, old.ids[0]!]) await expect(row(page, id)).toHaveCount(0);
 
-  const [today, suggestions, board] = [await boxOf(strip(page)), await boxOf(area(page)), await boxOf(stickies(page).first())];
-  expect(suggestions.y, "khu gợi ý dưới dải").toBeGreaterThanOrEqual(today.y + today.height - 1);
+  const [empty, suggestions, board] = [await boxOf(page.getByTestId("todo-today-empty")), await boxOf(area(page)), await boxOf(stickies(page).first())];
+  expect(suggestions.x, "khu gợi ý bên phải cột việc đã chọn").toBeGreaterThanOrEqual(empty.x + empty.width - 1);
   expect(board.y, "bảng sticky dưới khu gợi ý").toBeGreaterThanOrEqual(suggestions.y + suggestions.height - 1);
 
   await expect(page.getByTestId("todo-today-empty")).toHaveText(EMPTY_TEXT);
@@ -522,11 +524,9 @@ test("AC-4 Việc không gợi ý", async ({ page, harness }) => {
   await apiSetDone(page.request, done);
   for (const id of [chosen, t2, t3]) await apiChoose(page.request, DAY1, id);
   await openBoard(page);
-  // Dải đủ 3 mục: danh sách hôm trước gập, khu gợi ý gập.
+  // Dải đủ 3 mục: danh sách hôm trước gập; khu gợi ý vẫn mở (192 AC-16, chỉ gập khi người dùng bấm).
   await expect(previous(page)).toBeVisible();
   await expect(previousItems(page)).toHaveCount(0);
-  await expectClosed(page, 1);
-  await toggle(page).click();
   await expectOpen(page, 1);
   await expectIds(page, [left]);
 
@@ -644,9 +644,13 @@ test("AC-6 Gập và mở", async ({ page, harness }) => {
 
   await add(page, "Việc 3").click();
   await expect(items(page)).toHaveCount(3);
-  await expectClosed(page, 5);
-  await expect(itemMore(page, "Việc 3")).toBeFocused(T10);
+  // (192) Đủ ba việc không tự gập.
+  await expectOpen(page, 5);
+  // Khu còn mở nên focus sang "Chọn" của gợi ý kế tiếp, như khi chọn hai việc đầu.
+  await expect(add(page, "Việc 4")).toBeFocused(T10);
 
+  await toggle(page).click();
+  await expectClosed(page, 5);
   await toggle(page).click();
   await expectOpen(page, 5);
   await expect(toggle(page)).toBeFocused();
@@ -675,17 +679,17 @@ test("AC-6 Gập và mở", async ({ page, harness }) => {
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "true", T10);
   await expect(area(page)).toBeVisible();
 
-  // Tải lại thì lựa chọn mở mất.
+  // Tải lại thì lựa chọn gập mất: về mặc định mở, kể cả khi dải đủ ba việc (192).
   for (const id of ids.slice(2, 5)) await apiChoose(page.request, DAY2, id);
   await page.reload();
   await expect(items(page)).toHaveCount(3);
-  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
   await toggle(page).click();
-  await expect(area(page)).toBeVisible();
+  await expect(area(page)).toBeHidden();
   await page.reload();
   await expect(items(page)).toHaveCount(3);
-  await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(area(page)).toBeHidden();
+  await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(area(page)).toBeVisible();
 });
 
 test("AC-6 Khung nhìn dưới 900px thì mặc định gập", async ({ page }) => {
@@ -988,8 +992,7 @@ test("AC-8 Dải đã có 20 mục thì báo trần, dải và số trong nút v
   const left = await seed(page.request, [{ title: "Việc A", due: DAY1 }], OTHER, 2);
   await openBoard(page);
   await expect(items(page)).toHaveCount(20, T10);
-  await expectClosed(page, 1);
-  await toggle(page).click();
+  await expectOpen(page, 1);
 
   await add(page, "Việc A").click();
   await expect(boardError(page)).toContainText(ERR_LIMIT, T10);
@@ -1123,12 +1126,7 @@ test("AC-10 Màn hẹp, tên dài", async ({ page }) => {
     }
 
     const [soon, important] = [await boxOf(group(page, "soon")), await boxOf(group(page, "important"))];
-    if (width >= 900) {
-      expect(important.x, `hai nhóm cạnh nhau ở ${width}`).toBeGreaterThanOrEqual(soon.x + soon.width - 1);
-      expect(Math.abs(important.y - soon.y)).toBeLessThanOrEqual(1);
-    } else {
-      expect(important.y, `"Sắp tới hạn" ở trên ở ${width}`).toBeGreaterThanOrEqual(soon.y + soon.height - 1);
-    }
+    expect(important.y, `"Sắp tới hạn" ở trên ở ${width}`).toBeGreaterThanOrEqual(soon.y + soon.height - 1);
   }
 });
 

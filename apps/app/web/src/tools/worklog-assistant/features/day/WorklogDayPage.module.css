@@ -1,29 +1,33 @@
-/* Trang "Worklog theo ngày" (090 UI-1/UI-2): cột thanh ngày + khối tổng, thẻ viền như khối 088/089. Chỉ token. */
+/* Trang "Worklog theo ngày" (090 UI-1/UI-2): cột thanh ngày + khối tổng nằm thẳng trên trang (192). Chỉ token. */
 .body { display: flex; flex-direction: column; gap: var(--space-6); max-width: var(--content-max); min-width: 0; }
 .muted { margin: 0; color: var(--ink-muted); }
 .link { color: var(--ai); }
+.hint { margin: 0; color: var(--ink); }
 
-/* Thanh ngày */
-.bar { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-/* 091 UI-2, 095 UI-4: h2 nhãn ngày + link "Soạn bằng chat" + "Xem lịch" (cùng bên phải: link chat lấy margin-left auto) cùng hàng. */
-.head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); min-width: 0; }
-.chatLink { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
-.calendarLink { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
-.label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.todayMark { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; }
-.controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.pickerField { display: inline-flex; align-items: center; gap: var(--space-2); }
-.picker { height: var(--control-h); padding: 0 var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 13px; line-height: 20px; }
-.picker:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; }
+/* Thanh ngày (192): một hàng. */
+.bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; }
+.controls { display: inline-flex; margin-left: calc(-1 * var(--space-2)); }
+.label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: 18px; }
+.picker { composes: compact from "../../../../shared/ui/TextControl.module.css"; }
+input.picker { color: var(--ink-muted); }
+.links { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.calendarLink { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-2); border-radius: var(--radius-md); color: var(--ai); text-decoration: none; }
+.calendarLink:hover { background: var(--ai-soft); }
+/* 190 B5: đường log của trang, mang dáng nút primary (vẫn là link). */
+.chatLink { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); text-decoration: none; }
+.chatLink:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }
+/* Ngày có nháp: nút chính là "Log lên Jira" ở khối nháp. */
+.chatLinkQuiet, .chatLinkQuiet:hover { border: 1px solid var(--border); background: var(--bg); color: var(--ink); }
+.chatLinkQuiet:hover { border-color: var(--border-strong); }
 
 /* Khối tổng */
-.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.block { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .totalRow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
-.total { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.total { margin: 0; font-size: 30px; line-height: 40px; letter-spacing: -0.02em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .readAt { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 
 /* Bảng worklog: cuộn ngang trong hộp khi quá hẹp. */
-.tableScroll { overflow-x: auto; min-width: 0; }
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .cStart { width: 88px; }
 .cDuration { width: 112px; }
@@ -39,14 +43,42 @@
 .issue { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--ai); font-family: var(--font-mono); font-size: 14px; line-height: 24px; font-weight: 500; }
 .summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 130: khối "Nháp chưa log" — cùng thẻ `.block` và bảng của khối tổng; tổng nháp nhỏ hơn "Tổng: …" của Jira để không lẫn hai tổng. */
+/* 130, 192: nháp là phần duy nhất có nền trên trang ngày: chưa lên Jira, còn việc phải làm. */
+.draftsBlock { gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
 .draftsHead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); min-width: 0; }
 .draftsTitle { margin: 0; }
-.draftsLink { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
-.draftsTotal { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.draftsLink { margin-left: auto; display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); text-decoration: none; }
+.draftsLink:hover { border-color: var(--border-strong); }
+.draftsLine { margin: 0; color: var(--ink-muted); }
+.draftsLine strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.draftsLine .warn, .draftsTable .cell.warn { color: var(--status-warning); font-weight: 500; }
 .draftsError { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .draftsError p { margin: 0; }
 .cDraftTicket { width: 120px; }
-.cDraftRef { width: 180px; }
 .draftTicket { font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oneLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 190 B3: màn hẹp, mỗi dòng nháp thành một thẻ (ticket · giờ, rồi nội dung), không cuộn ngang; bảng Jira nhường chỗ cho ticket. */
+@media (max-width: 599px) {
+  /* 192: nhãn ngày chiếm chỗ còn lại của hàng mũi tên; ô ngày, "Hôm nay" và hai link xuống dưới. */
+  .bar { row-gap: var(--space-3); }
+  .label { flex: 1 1 calc(100% - 96px); min-width: 0; }
+  .links { flex-basis: 100%; margin-left: 0; }
+  .chatLink { flex: 1; justify-content: center; }
+  .draftsTitle { flex: 1 1 100%; }
+  .draftsLink { margin-left: 0; }
+  .cStart { width: 56px; }
+  .cDuration { width: 88px; }
+  .thead th { white-space: nowrap; }
+  .thead th, .cell { padding-left: var(--space-1); padding-right: var(--space-1); }
+  .ticket { flex-wrap: wrap; row-gap: 0; }
+  .summary { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+  .draftsTable, .draftsTable tbody { display: block; }
+  .draftsTable colgroup { display: none; }
+  .draftsTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .draftsTable .row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); padding: var(--space-2) 0; }
+  .draftsTable .cell { display: block; padding: 0; }
+  .draftsTable .cell:nth-child(2) { order: 1; flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .draftsTable .cell:nth-child(3) { margin-left: auto; }
+}

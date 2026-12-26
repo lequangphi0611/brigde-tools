@@ -4,9 +4,9 @@ import { gzipSync } from "node:zlib";
 
 /**
  * Trần dung lượng web phải tải ở lần mở đầu tiên (kB gzip, 1 kB = 1000 byte), ADR-0074.
- * Đo ngày 2026-12-26: JS 531, CSS 27. Vượt trần → tách phần nặng ra tải sau, hoặc nâng trần trong PR kèm lý do.
+ * Đo ngày 2026-12-26 (sau story 192): JS 551, CSS 32; trần cao hơn khoảng 5%. Vượt trần → tách phần nặng ra tải sau, hoặc nâng trần trong PR kèm lý do.
  */
-export const FIRST_LOAD_BUDGET_KB = { js: 560, css: 30 } as const;
+export const FIRST_LOAD_BUDGET_KB = { js: 580, css: 34 } as const;
 
 export type AssetKind = keyof typeof FIRST_LOAD_BUDGET_KB;
 

@@ -33,6 +33,18 @@ export function dueView(today: string, due: string): DueView {
 
 export type DueCheck = { readonly kind: "ok"; readonly due: string } | { readonly kind: "incomplete" } | { readonly kind: "year" };
 
+export interface QuickDue {
+  readonly when: "today" | "tomorrow";
+  readonly due: string;
+}
+
+/** Hạn đặt bằng một lần bấm (192 AC-15), tính từ ngày hôm nay của server; bỏ hạn trùng với hạn đang có. */
+export function quickDues(today: string, current: string | null): readonly QuickDue[] {
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const all: readonly QuickDue[] = [{ when: "today", due: today }, { when: "tomorrow", due: tomorrow }];
+  return all.filter((d) => d.due !== current);
+}
+
 /** `value`, `badInput` của ô `type="date"`: mới nhập một phần thì `value` rỗng và `badInput`. Chỉ gọi lúc Lưu và để đọc lại ngày. */
 export function checkDue(value: string, badInput: boolean): DueCheck {
   if (badInput || value === "") return { kind: "incomplete" };

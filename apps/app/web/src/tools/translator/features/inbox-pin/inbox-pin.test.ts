@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pinButtonView, pinErrorText, pinFocusTarget } from "./inbox-pin.ts";
+import { pinButtonView, pinErrorText, pinFocusTarget, pinStateOf } from "./inbox-pin.ts";
 
 describe("111 AC-6 nút Ghim", () => {
   it("pinButtonView theo trạng thái server", () => {
@@ -24,5 +24,20 @@ describe("111 trả focus sau khi ghim / bỏ ghim (pinFocusTarget)", () => {
   });
   it("không còn dòng nào → empty", () => {
     expect(pinFocusTarget("B", order, new Set())).toEqual({ kind: "empty" });
+  });
+});
+
+describe("192 AC-9: trạng thái ghim khi đang đọc, từ kết quả tìm theo số issue", () => {
+  const data = { pinned: [{ id: "I_A", pinned: true }], issues: [{ id: "I_B", pinned: false }, { id: "I_C", pinned: true }] };
+
+  it("thấy dòng ở khối ghim hay danh sách → đúng cờ của dòng", () => {
+    expect(pinStateOf(data, "I_A")).toBe(true);
+    expect(pinStateOf(data, "I_B")).toBe(false);
+    expect(pinStateOf(data, "I_C")).toBe(true);
+  });
+
+  it("không thấy dòng (issue của project khác) → null: không đoán, không hiện nút", () => {
+    expect(pinStateOf(data, "I_X")).toBeNull();
+    expect(pinStateOf({ pinned: [], issues: [] }, "I_A")).toBeNull();
   });
 });

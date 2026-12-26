@@ -246,6 +246,8 @@ Scenario: AC-24 Mở trang đầy đủ từ panel
   Then URL là `/?state=all`, không có panel
 ```
 
+AC-24, đổi ở 192: Back về đúng danh sách với panel I_A đang mở (URL `/issues/I_A`); "Mở trang đầy đủ" thêm một mục lịch sử thay vì `replace`.
+
 | AC | Khoá bằng | File |
 |---|---|---|
 | AC-1..AC-24 | e2e | e2e/specs/027-issue-side-panel.spec.ts |

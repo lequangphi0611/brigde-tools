@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { IconLock, IconWarn } from "../../../shared/ui/Icons.tsx";
+import { StatusBadge, type StatusTone } from "../../../shared/ui/StatusBadge.tsx";
 import { MenuButton, MenuItem, MenuSeparator, menuItemClass } from "../../../shared/ui/MenuButton.tsx";
 import { tools as registry } from "../../tool-registry.ts";
 import { toolDisplayName } from "../invites/invite-logic.ts";
@@ -29,7 +30,7 @@ interface MemberRowProps {
   readonly onMenuOpenChange: (id: number, open: boolean) => void;
 }
 
-const statusClass = { active: styles.ok, password_change_required: styles.warning, locked: styles.locked } as const;
+const statusTone = { active: "ok", password_change_required: "warning", locked: "neutral" } as const satisfies Record<MemberDto["status"], StatusTone>;
 const menuLabel: Record<MemberMenuItem, string> = {
   "edit-access": copy.buttons.access,
   "edit-username": copy.buttons.username,
@@ -114,9 +115,11 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
       <td className={styles.name}>
         <div className={styles.line}>
           <span id={usernameId} className="t-body-strong" data-testid="member-username">{member.username}</span>
-          {member.isSelf ? <span className={`${styles.chip} t-label`} data-testid="member-self">{copy.you}</span> : null}
+          {member.isSelf ? <StatusBadge tone="accent" data-testid="member-self">{copy.you}</StatusBadge> : null}
         </div>
         <div className={`${styles.meta} t-meta`} data-testid="member-role">{roleLabel(member.role)}</div>
+        {/* 191 A8: câu báo sau thao tác (mở khoá, đổi vai) hiện ngay trong hàng; rỗng thì chỉ còn là vùng báo. */}
+        <div className={unlockedNote === "" ? "sr-only" : `${styles.note} t-meta`} role="status" data-testid="member-actions-status">{unlockedNote}</div>
         {rowError !== null ? (
           <p className={`${styles.error} t-meta`} role="alert" data-testid="member-row-error">
             <IconWarn size={12} />
@@ -127,10 +130,10 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
       <td className={styles.cell}>
         {label(copy.columns.status)}
         <div>
-          <span className={`${styles.badge} ${statusClass[member.status]} t-label`} data-testid="member-status">
+          <StatusBadge tone={statusTone[member.status]} data-testid="member-status">
             {member.status === "locked" ? <IconLock size={12} /> : null}
             {memberStatusLabel(member.status)}
-          </span>
+          </StatusBadge>
           {member.lockedAt !== null ? <div className={`${styles.meta} ${styles.oneLine} t-meta`} title={lockedAtLabel(member.lockedAt)} data-testid="member-locked-at">{lockedAtLabel(member.lockedAt)}</div> : null}
         </div>
       </td>
@@ -180,7 +183,6 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
             </div>
           ))}
         </MenuButton>
-        <span className="sr-only" role="status" data-testid="member-actions-status">{unlockedNote}</span>
         {panel === "access" ? <AccessEditor member={member} onClose={close} onError={fail} /> : null}
         {panel === "lock" ? <LockConfirm member={member} onClose={close} onError={fail} /> : null}
         {panel === "reset" ? <ResetConfirm member={member} onClose={close} onTemporaryPassword={(p) => onTemporaryPassword(member.id, p)} onError={fail} /> : null}

@@ -4,7 +4,7 @@
   position: fixed;
   z-index: 43;
   /* `--page-inset-bottom`: chỗ chừa cho thanh dính đáy của trang (màn Chọn channel ở màn hẹp, 175f); mặc định 0. */
-  bottom: calc(var(--space-4) + var(--page-inset-bottom, 0px));
+  bottom: calc(var(--space-4) + var(--frame-gap) + var(--page-inset-bottom, 0px));
   left: var(--space-4);
   max-width: calc(100% - 2 * var(--space-4));
   display: flex;

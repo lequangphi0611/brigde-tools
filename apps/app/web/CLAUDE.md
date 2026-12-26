@@ -44,7 +44,12 @@ src/
 
 **Thêm trang cho tool có sẵn:** tạo `features/<x>/`, xuất component route qua `index.ts`, thêm `createRoute` vào `tools/<tool>/routes.ts` (+ mảng `<tool>Routes`), thêm mục `nav` ở `tool.ts` nếu trang có trong sidebar (`activeOn` liệt kê các route làm mục đó sáng).
 
-**Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: `li[data-tool]`, `ul.sub` có `aria-labelledby` trỏ tên tool; dưới 900px `.list` xếp ngang có vạch ngăn giữa các tool.
+**Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: xem "Menu" ngay dưới.
+
+**Menu (192).** Mục mới phải chọn đúng nhóm qua `ToolNavItem.section`: vắng = việc hằng ngày của tool; `"setup"` = "Thiết lập" của từng người; `"admin"` = "Quản trị". Dưới 900px là thanh trên cao `--bar-h` với nút mở menu.
+**Nhớ chỗ (192).** Bấm lại một mục menu thì về đúng địa chỉ và chỗ cuộn lúc rời (`shared/router/nav-memory.ts`). State chỉ sống trong component mà cần đi theo thì `registerLeaveState`. Cuộn lại bằng `shared/lib/restore-scroll.ts`, không tự gọi `scrollTo` theo giờ.
+**Hỏi trước khi rời (192).** Trang có thay đổi chưa lưu: `useBlocker` chặn điều hướng, và đăng ký thêm `registerLeaveQuestion` cho đăng xuất. Worklog dùng sẵn `LeaveGuard`, không viết hộp hỏi thứ hai.
+Chi tiết ba mục trên: tài liệu tra cứu, mục "Menu, nhớ chỗ, hỏi trước khi rời".
 
 **Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts` và nối `...<id>Routes` trong `app/router.tsx`.
 
@@ -77,7 +82,7 @@ src/
 - **Store cấp module** (`useSyncExternalStore`) chỉ cho thứ server chưa xác nhận hoặc lựa chọn cần còn khi sang trang khác; phải bỏ khi đăng xuất hoặc đổi người (`shared/api/session-signals.ts`).
 - **Ngoại lệ có tên** (chi tiết và lý do ở `docs/architecture/web-reference.md`; sửa file nào trong đây thì đọc mục đó trước): Có gì mới `use-whats-new.ts`; phiên bản server `use-new-version.ts`; Quan tâm `use-interest.ts`; worklog `use-worklog-calendar.ts`, `use-worklog-reminder.ts`, `use-log-batch.ts`, `use-ticket-check.ts`, `use-edit-examples.ts`, `use-rule-set-share.ts`, `shared-rule-set-query.ts`, `board-logic.ts`; Slack Catchup `use-channel-list.ts`, `selection-store.ts`, `use-memo-latest.ts`, `use-memo-queries.ts`; Todo `board-stores.ts`, `dock-store.ts`, `spot-sender.ts`, `board-tree.ts`. Thêm ngoại lệ → ghi ở đó và thêm tên vào dòng này.
 - Thanh dính đáy của trang ở màn hẹp đặt `--page-inset-bottom` ở `html` (`use-bottom-inset.ts`) để thẻ "Có bản mới" nằm phía trên, không che nút.
-- `localStorage` chỉ cho tuỳ chọn hiển thị (mẫu `view-mode.ts`) và dấu "đã xem/đã đóng" không mang nội dung, luôn có giá trị mặc định khi đọc lỗi.
+- `localStorage` chỉ cho tuỳ chọn hiển thị (mẫu `view-mode.ts`) và dấu "đã xem/đã đóng" không mang nội dung, luôn có giá trị mặc định khi đọc lỗi. Ngoại lệ `sessionStorage`: chữ đang gõ ở ô chat Soạn log (`chat-text-store.ts`).
 
 ## Viết component
 
@@ -100,17 +105,19 @@ Hành vi chi tiết (phím, vị trí, thời gian mở): tài liệu tra cứu,
 
 | Component | Dùng cho |
 |---|---|
-| `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó |
+| `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó; `width="form"` cho trang biểu mẫu; phần tử dính hay nổi chừa `--frame-gap` |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
-| `Button` | nút `primary` / `secondary` / `ghost`; `size="compact"` cho nút trong hàng tiêu đề |
+| `Button` | nút `primary` / `secondary` / `ghost`; `danger` cho việc xoá hoặc không lùi được; `size="compact"` cho nút trong hàng tiêu đề; `flush` cho nút `ghost` ở mép khối |
 | `IconButton`, `IconLink` | nút / link vuông chỉ có icon, `label` là tên truy cập + tooltip; `busy` |
 | `MenuButton` (+ `MenuItem`, `MenuSeparator`) | nút ⋯ + menu WAI-ARIA; trạng thái mở do cha giữ, mỗi lúc một menu |
 | `Dialog` | hộp thoại modal (`<dialog>`): có trong DOM = đang mở, bấm nền không đóng; cha tự trả focus khi đóng; `size`, `busy`, `dismissible` |
 | `Tooltip` | nhãn ngắn của một phần tử tương tác, hiện khi hover và focus |
 | `TruncatedText` | chữ dài hiện một dòng cắt "…", toàn văn trong tooltip |
 | `Switch` | công tắc bật/tắt (`role="switch"`), đặt trong `label`; dòng trạng thái có chữ do nơi dùng lo |
-| `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
+| `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral` / `accent`, luôn có chữ |
+| `More` | phần thu lại (`<details>`) cho việc ít dùng hoặc lời giải thích dài |
+| `TextControl.module.css` | dáng chung của ô nhập, ô chọn, textarea: `composes` `control` / `compact` / `area`, chỉ thêm phần riêng |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |
 | `Markdown` | **cách duy nhất** render markdown không tin cậy (sanitize, ADR-0014) |
 | `Icons` | icon nét, `aria-hidden`, có `size` |

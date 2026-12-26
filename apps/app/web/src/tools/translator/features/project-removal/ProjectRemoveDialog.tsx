@@ -87,7 +87,7 @@ export function ProjectRemoveDialog({ seq, name, role, onClose, onRemoved }: Pro
       <div className={styles.actions}>
         {view.canSubmit ? (
           <Button
-            variant="primary"
+            variant="danger"
             data-testid="project-remove-submit"
             disabled={removal.removing}
             aria-busy={removal.removing ? "true" : undefined}

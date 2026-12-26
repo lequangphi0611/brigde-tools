@@ -32,7 +32,7 @@ mặc định TanStack Query (retry: false…)
 
 ### `app/shell/`
 
-AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng), `ToolBanners` (banner của các tool, hàng trên của cột nội dung, 092)
+AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng; 192: `nav-model.ts` logic thuần, `use-nav.ts` phần chạm trình duyệt và router, `NavGroupItem`, `NavLink`), `ToolBanners` (banner của các tool, hàng trên của cột nội dung, 092)
 
 ### `app/identity/`
 
@@ -127,10 +127,19 @@ hàm thuần không thuộc tool nào (format-time, gồm `formatVnDateTime` gi�
 
 tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
 
+## Menu, nhớ chỗ, hỏi trước khi rời
+
+**Menu (192).** `navGroups` chia mục theo `ToolNavItem.section`: vắng = việc hằng ngày trong nhóm của tool; `"setup"` = nhóm "Thiết lập" của từng người; `"admin"` = nhóm "Quản trị". Mục mới phải chọn đúng nhóm. Nhóm gập/mở và menu thu thành cột hình (nút hoặc Ctrl/Cmd+B) nhớ ở `localStorage` khoá `bridge-tools.nav`; nhóm chứa trang đang mở luôn hiện mở mà không ghi vào lựa chọn; nhóm gập hiện số gộp (`rollUp`). Cửa sổ 1200 đến 1599px có panel issue nằm cạnh thì menu tạm thu (`railState`), `<html data-nav>` đổi `--sidebar-width`. Dưới 900px là thanh trên cao `--bar-h` với nút mở menu, không còn hàng nav cuộn ngang.
+
+**Nhớ chỗ theo mục menu (192).** `shared/router/nav-memory.ts` (bộ nhớ của tab, quên khi đăng xuất, đổi người hay đổi project): bấm lại một mục thì về đúng địa chỉ và chỗ cuộn lúc rời. State chỉ sống trong component mà cần đi theo thì `registerLeaveState`. Cuộn lại bằng `shared/lib/restore-scroll.ts` (chờ trang đủ cao), không tự gọi `scrollTo` theo giờ.
+
+**Hỏi trước khi rời (192).** Trang có thay đổi chưa lưu: điều hướng do `useBlocker` chặn; đăng xuất không qua router nên trang đăng ký thêm `registerLeaveQuestion` (`shared/router/leave-question.ts`). Worklog dùng sẵn `LeaveGuard` (`tools/worklog-assistant/shared/`), không viết hộp hỏi thứ hai.
+
 ## Panel issue
 
-- Mở issue từ danh sách (Inbox, Backlog, Hàng đợi, "Tải nội dung", "Mở issue bằng URL") dùng `issuePanelNav(list, search, id)` (`features/issue-reader`, có `mask` `/issues/$id` + `unmaskOnReload` đặt trong mask), không tự viết `Link to="/issues/$id"` trong danh sách; `IssuePanel` + testid `issue-panel*` là hợp đồng (027, ADR-0025). Panel **không modal** (112): portal, không lớp phủ, không `aria-modal`, không bẫy focus, không `inert` trên `#root`; focus vào gốc panel khi mở, Esc đóng qua `panelEscapeAction` (bỏ qua khi đang gõ hoặc khi phím đã bị xử lý). Panel đang mở thì bấm dòng khác / đổi bộ lọc dùng `issuePanelNav(list, search, id, { panelOpen: true })` (thay mục lịch sử, `replace`); dòng danh sách dùng `PanelRowLink` (`aria-current="true"` trên link của dòng đang xem); đóng theo `closeStrategy` (lùi lịch sử chỉ khi search danh sách chưa đổi).
-- (054b) Link cha / dòng sub-issue của khối quan hệ trong ruột: vỏ truyền `issueLink` cho `IssueReader` (`issue-links.tsx`): panel `panelIssueLink(list)` = `issuePanelNav(..., { panelOpen: true, push: true })` (`push`, độ sâu `issuePanelDepth` + 1, Back về issue trước), trang đầy đủ `PageIssueLink` (`Link` tới `/issues/$id`); Esc / nút Đóng lùi `độ sâu + 1` mục (`history.go`), đóng hẳn về danh sách. Phần tử trong panel không mang `data-issue-id`. Bố cục `side` (≥1200px, `panel-layout.ts`) / `cover`: `data-layout` trên gốc panel, `data-issue-panel` trên `<html>`, `--page-inset-end` chừa chỗ cho danh sách và hàng banner của tool (092); `main` chỉ `inert` ở `cover`, panel `cover` bắt đầu từ mép trên của `main` (dưới banner; < 900px thanh trên của shell `sticky` trong lúc panel mở). Gốc `issue-panel` không được dịch chuyển bằng transform (e2e đo ngay khi hiện).
+- Mở issue từ danh sách (Inbox, Backlog, Hàng đợi, "Tải nội dung", dán URL issue vào ô tìm của Inbox) dùng `issuePanelNav(list, search, id)` (`features/issue-reader`, có `mask` `/issues/$id` + `unmaskOnReload` đặt trong mask), không tự viết `Link to="/issues/$id"` trong danh sách; `IssuePanel` + testid `issue-panel*` là hợp đồng (027, ADR-0025). Panel **không modal** (112): portal, không lớp phủ, không `aria-modal`, không bẫy focus, không `inert` trên `#root`; focus vào gốc panel khi mở, Esc đóng qua `panelEscapeAction` (bỏ qua khi đang gõ hoặc khi phím đã bị xử lý). Panel đang mở thì bấm dòng khác / đổi bộ lọc dùng `issuePanelNav(list, search, id, { panelOpen: true })` (thay mục lịch sử, `replace`); dòng danh sách dùng `PanelRowLink` (`aria-current="true"` trên link của dòng đang xem); đóng theo `closeStrategy` (lùi lịch sử chỉ khi search danh sách chưa đổi).
+- (054b) Link cha / dòng sub-issue của khối quan hệ trong ruột: vỏ truyền `issueLink` cho `IssueReader` (`issue-links.tsx`): panel `panelIssueLink(list)` = `issuePanelNav(..., { panelOpen: true, push: true })` (`push`, độ sâu `issuePanelDepth` + 1, Back về issue trước), trang đầy đủ `PageIssueLink` (`Link` tới `/issues/$id`); Esc / nút Đóng lùi `độ sâu + 1` mục (`history.go`), đóng hẳn về danh sách. Phần tử trong panel không mang `data-issue-id`. Bố cục `side` (≥1200px, `panel-layout.ts`) / `cover`: `data-layout` trên gốc panel, `data-issue-panel` trên `<html>`, `--page-inset-end` chừa chỗ cho danh sách và hàng banner của tool (092); `main` chỉ `inert` ở `cover`, panel `cover` bắt đầu từ mép trên của `main` (dưới banner; < 900px thanh trên của shell `sticky` trong lúc panel mở).
+- (192) Đang đọc trong panel mà sang trang đầy đủ rồi quay lại: `reading-return.ts` trả danh sách và panel về đúng chỗ cuộn, `reading-handoff.ts` mang theo "Đánh dấu chưa đọc" và danh sách gốc. Gốc `issue-panel` không được dịch chuyển bằng transform (e2e đo ngay khi hiện).
 
 ## Quyền theo tool và trang mặc định
 
@@ -139,7 +148,7 @@ tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
 ## Trang chỉ admin và thao tác của member
 
 - **Trang chỉ admin trong tool được cấp (061).** `ToolNavItem.adminOnly: true` → `visibleNavItems` bỏ mục với member (hook huy hiệu không mount, không poll); route gọi `requireAdminPage(toolId, context)` (`shared/router/tool-guard.ts`) SAU `requireTool`, member bị ném `AdminOnlyDenied` → `NoAccessPage` biến thể `data-reason="admin"`. Phiên chưa biết → fail open. Component của tool ẩn link tới trang chỉ admin và không gọi API `adminOnly` khi không phải admin bằng `useIsAdmin()` (`shared/api/viewer-role.ts`, đọc cache phiên, không fetch). Thao tác ghi mức `scoped` (116, ADR-0053: ghi trong phạm vi board được cấp) **không** phải `adminOnly` và không ẩn bằng `useIsAdmin()`: trang issue/panel của member hiện Dịch ngay và gọi `POST /api/issues/:id/translate-now`;
-- (117) Inbox của member có board xem được hiện ô "Mở issue bằng URL" (`showOpenIssueForm`: member chỉ khi danh sách đã tải và có ≥ 1 board) và Backlog của member có nút "Tải nội dung" (dòng chỉ có mốc giống admin) (031 AC-10 vẫn đúng: member không gọi route `adminOnly` nào). Câu lỗi của hai thao tác này chọn biến thể theo `useIsAdmin()` (`copyRoleOf`: chưa biết phiên → member): copy member không có lệnh vận hành (`gh …`, `pnpm …`), biến môi trường, tên máy chủ hay đoạn `code` (`githubReasonHintMember` ở `tools/translator/shared/github-hint.ts`); copy admin giữ nguyên. Hook `use-translate-now` (`features/issue-reader`) phân biệt `409 { error: "ai_unavailable", reason }` (lý do đã biết → `aiReason`, Notice `translate-now-ai-notice`, không tải lại trang) với lỗi mạng/5xx/phản hồi hỏng (`failed`, `translate-now-error`); 409 khác hình hoặc lý do lạ tính là lỗi.
+- (117) Inbox của member có board xem được dán URL issue vào ô tìm để mở (`OpenByLinkRow`: member chỉ khi danh sách đã tải và có ≥ 1 board) và Backlog của member có nút "Tải nội dung" (dòng chỉ có mốc giống admin) (031 AC-10 vẫn đúng: member không gọi route `adminOnly` nào). Câu lỗi của hai thao tác này chọn biến thể theo `useIsAdmin()` (`copyRoleOf`: chưa biết phiên → member): copy member không có lệnh vận hành (`gh …`, `pnpm …`), biến môi trường, tên máy chủ hay đoạn `code` (`githubReasonHintMember` ở `tools/translator/shared/github-hint.ts`); copy admin giữ nguyên. Hook `use-translate-now` (`features/issue-reader`) phân biệt `409 { error: "ai_unavailable", reason }` (lý do đã biết → `aiReason`, Notice `translate-now-ai-notice`, không tải lại trang) với lỗi mạng/5xx/phản hồi hỏng (`failed`, `translate-now-error`); 409 khác hình hoặc lý do lạ tính là lỗi.
 - (118, ADR-0055) Member **được Thêm project** khi admin đã cho phép ít nhất một owner: query chung `["translator","member-owners"]` (`GET /api/projects/member-owners`, `tools/translator/shared/member-owners.ts` + `use-member-owners.ts`, tải lại theo chủ đề `translator.projects`), lối vào `backlog-add-project`, `project-switch-add`, `translator-no-board-add` theo hàm thuần `canMemberAddProject` (chưa tải / lỗi / rỗng → ẩn; admin không chờ query); guard `/projects/new` (`requireProjectAdder` ở `routes.ts`, quyết định thuần `newProjectAccess`): admin vào, member rỗng → `AdminOnlyDenied`, có owner hoặc lỗi đọc → vào; wizard luồng `add` chọn copy bằng `copyRoleOf(useIsAdmin())` (`inspectErrorCopy(error, ctx, role)`, `addErrorCopy(error, role)`), `useAddProject` chỉ invalidate khoá `onboarding`/`status` khi admin (trang member không phát `GET /api/onboarding`, `/api/status*`); `/onboarding` vẫn chỉ admin.
 - (120a, ADR-0056) Member là người thêm board (`project.addedByMe` của `GET /api/backlog`) có nút `backlog-remove-project` ở đầu Backlog (`canRemoveFromBacklog`; admin gỡ ở `/admin/projects`), mở hộp `project-remove-confirm` của feature `project-removal` (dùng chung với admin; mỗi lần mở đọc mới `GET /api/projects/:seq/removal` bằng query tắt có khoá riêng mỗi lần mở; biến thể theo `copyRoleOf`, copy member không có `config.json`, số member, link mời có board), route `scoped` `DELETE /api/projects/:seq`; đóng hộp trả focus về nút, gỡ xong về `/`.
 - (120b) Cùng điều kiện (`canEditCloseRuleFromBacklog`, không phụ thuộc người xem khác), nút `backlog-close-rule` giữa `backlog-add-project` và `backlog-remove-project` mở hộp `close-rule-dialog` của feature `close-rule` (dùng chung với admin): mỗi lần mở gọi `POST /api/projects/:seq/close-rule/inspect` (thân `{}`) bằng query tắt có khoá riêng mỗi lần mở (tín hiệu đẩy, focus không tải lại, form không dựng lại khi Backlog/danh sách làm mới); form ban đầu = quy tắc đang lưu (`initialEditRules`, tên lạ → `close-rule-stale`), phần chọn field/cột là `RulesPicker` của `add-project` (qua `index.ts`, tiền tố testid `wizard-rules` | `close-rule`; DOM wizard không đổi); lưu `PUT /api/projects/:seq/close-rule` (route `scoped`), chống bấm hai lần bằng cờ đồng bộ; copy theo `copyRoleOf`.
@@ -164,6 +173,7 @@ Memo mới nhất của Slack Catchup `["slack-catchup","memo-latest",username]`
 Danh sách memo `["slack-catchup","memos",username]` và trang đọc `["slack-catchup","memo",id,username]` (177f, `features/memo-reader/use-memo-queries.ts`) là query **bật**, `gcTime: 0` (nội dung không nằm lại sau khi rời trang), chủ đề `slack-catchup.memo` và nằm trong `REREAD_AFTER_IN_FLIGHT`; poll dự phòng chỉ khi có memo đang chạy. 404 thay nội dung đang có (memo vừa bị xoá), lỗi khác thì giữ. Xoá xong huỷ lượt đọc danh sách đang bay, bỏ hàng bằng `setQueryData` rồi đọc lại; trang đọc `replace` về danh sách rồi `removeQueries`. Nội dung memo không vào URL, tiêu đề tab hay `localStorage`.
 
 - Ngoại lệ có tên (175f): lựa chọn channel và khoảng ngày của Slack Catchup là store trong bộ nhớ của tab (`features/channel-selection/selection-store.ts`, `useSyncExternalStore`), để còn khi sang trang khác; bỏ khi đăng xuất hoặc người khác đăng nhập; không URL, không `localStorage` / `sessionStorage`.
+- (192) Chữ đang gõ ở ô chat Soạn log là ngoại lệ dùng `sessionStorage` (`features/chat/chat-text-store.ts`), để không mất khi rời trang hay tải lại.
 - 176f: store giữ thêm chữ của ô "cách gọi" (đổi không làm kết quả kiểm cũ đi) và `isPrivate` của từng channel; "Chạy lại" thay cả lựa chọn bằng của memo cũ (`replace`). Mỗi channel giữ cả tên và tên workspace lần thấy cuối (chép dữ liệu server có chủ ý) để còn gọi tên được khi channel biến mất.
 
 ## Query: Có gì mới, phiên bản server
@@ -207,7 +217,7 @@ Huy hiệu sidebar (`NavBadge`): mặc định là cảnh báo có số; `tone: 
 
 ### `PageLayout` (+ `TopbarTitle`, `TopbarActions`)
 
-`main` = thanh trên + trang; mọi trang đều bọc bằng nó. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`)
+`main` = thanh trên + trang; mọi trang đều bọc bằng nó. `padding-right: var(--page-inset-end)` (112: panel issue cạnh nhau đặt biến này trên `<html>`); (192) `width="form"` cho trang là biểu mẫu; phần tử dính hay nổi chừa `--frame-gap` (`base.css`)
 
 ### `PageMessage` (+ `PageMessageMuted`)
 
@@ -219,7 +229,7 @@ hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có
 
 ### `Button`
 
-nút `primary` / `secondary` / `ghost`, mặc định `type="button"`; `size="compact"` (cao 24px, vùng bấm 32px) cho nút đứng trong hàng tiêu đề
+nút `primary` / `secondary` / `ghost`, mặc định `type="button"`; `size="compact"` (cao 24px, vùng bấm 32px) cho nút đứng trong hàng tiêu đề; `flush="start"`/`"end"` cho nút `ghost` ở mép khối (chữ thẳng lề nội dung); (192) `danger` cho việc xoá hoặc không lùi được
 
 ### `IconLink`
 
@@ -251,7 +261,15 @@ công tắc bật/tắt: `input type="checkbox" role="switch"` vẽ bằng CSS (
 
 ### `StatusBadge`
 
-nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ
+nhãn trạng thái `translating` / `failed` / `neutral` / `accent` (192), luôn có chữ
+
+### `More`
+
+(192) phần thu lại bằng `<details>` cho việc ít dùng hoặc lời giải thích dài; `open` chuyển `true` thì tự mở (vd. ô bên trong có lỗi)
+
+### `TextControl.module.css`
+
+(191) dáng chung của ô nhập, ô chọn, textarea: `composes` `control` / `compact` / `area`, chỉ thêm phần riêng
 
 ### `JaTag`
 

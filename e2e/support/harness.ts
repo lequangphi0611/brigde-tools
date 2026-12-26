@@ -889,7 +889,27 @@ export class Harness {
   }
 }
 
+/**
+ * 192 (N4): menu mặc định gập nhóm "Quản trị"; spec không nói về menu dùng menu mở sẵn mọi nhóm. Mặc định thật kiểm ở
+ * `192-ui-modernize.spec.ts` bằng context tự tạo (`browser.newContext`, không qua fixture này).
+ */
+const NAV_ALL_OPEN = JSON.stringify({
+  rail: false,
+  open: { translator: true, "worklog-assistant": true, "slack-catchup": true, todo: true, setup: true, admin: true },
+});
+
 export const test = base.extend<{ harness: Harness; defaultSession: void }>({
+  /** Chỉ đặt khi chưa có giá trị: tải lại trang không ghi đè lựa chọn người dùng vừa đổi trong test. */
+  context: async ({ context }, use) => {
+    await context.addInitScript((value) => {
+      try {
+        if (window.localStorage.getItem("bridge-tools.nav") === null) window.localStorage.setItem("bridge-tools.nav", value);
+      } catch {
+        // trang không có localStorage (about:blank)
+      }
+    }, NAV_ALL_OPEN);
+    await use(context);
+  },
   harness: async ({ request }, use) => {
     const h = new Harness(request);
     await h.reset();

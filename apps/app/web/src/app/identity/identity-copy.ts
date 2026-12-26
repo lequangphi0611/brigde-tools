@@ -82,7 +82,9 @@ export function passwordChangeServerError(code: string, retryAfterSec: number | 
 }
 
 /** Dòng `login-forgot` (060): trỏ tới CLI khôi phục trên máy chạy app. */
-export const FORGOT_PASSWORD_COPY = 'Quên mật khẩu: nhờ người quản trị chạy "bridge-tools.cmd user reset-password <username>" trên máy chạy app để nhận mật khẩu tạm.';
+export const FORGOT_PASSWORD_COPY = "Quên mật khẩu? Nhờ admin cấp mật khẩu tạm.";
+/** Dòng phụ dành cho admin (190 A11): lệnh nằm riêng để dòng đầu đủ nghĩa với member. */
+export const FORGOT_PASSWORD_ADMIN_HINT = { lead: "Admin chạy trên máy cài app: ", command: "bridge-tools.cmd user reset-password <username>" } as const;
 
 /** Lỗi trang buộc đổi mật khẩu: nhắc lại không khớp dùng chữ riêng ("Mật khẩu nhập lại không khớp."). */
 export function validateForcedChange(current: string, next: string, confirm: string): FormError | null {

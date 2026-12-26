@@ -35,7 +35,7 @@ export function QueueBlock({ queue, lastEngineRun, now }: QueueBlockProps) {
       </div>
       {rows.length > 0 ? (
         <div className={styles.reasons}>
-          <h4 className="t-meta">Job lỗi theo nguyên nhân</h4>
+          <h3 className="t-meta">Job lỗi theo nguyên nhân</h3>
           <ul className={styles.list}>
             {rows.map((r) => (
               <li key={r.code} className={styles.row} data-testid="status-queue-reason" data-reason={r.code}>

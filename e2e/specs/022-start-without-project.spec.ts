@@ -16,7 +16,7 @@ async function gotoPath(page: Page, path: string) {
 
 async function expectInbox(page: Page) {
   await expect(page).toHaveURL(/\/$/, T10);
-  await expect(tid(page, "open-issue-url-input")).toBeVisible(T10);
+  await expect(tid(page, "inbox-search-input")).toHaveAttribute("placeholder", /dán link issue/, T10);
   await expect(tid(page, "inbox-empty")).toBeVisible(T10);
 }
 
@@ -35,7 +35,7 @@ test("AC-9 Chưa có project: \"/\" chuyển sang màn onboarding", async ({ pag
   await expect(sample).toContainText('"number"');
   await expect(tid(page, "onboarding-restart-hint")).toBeVisible();
   await expect(tid(page, "onboarding-restart-hint")).toContainText("pnpm start");
-  await expect(tid(page, "open-issue-url-input")).toHaveCount(0);
+  await expect(tid(page, "inbox-search-input")).toHaveCount(0);
   await expect(tid(page, "inbox-empty")).toHaveCount(0);
   await expect(tid(page, "nav-inbox")).toHaveAttribute("aria-current", "page");
 });

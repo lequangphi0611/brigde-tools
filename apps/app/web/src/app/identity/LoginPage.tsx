@@ -5,7 +5,7 @@ import { Button } from "../../shared/ui/Button.tsx";
 import { postLogin, setAuthenticated } from "./api.ts";
 import { AuthPage } from "./AuthPage.tsx";
 import { FormErrorNotice } from "./FormError.tsx";
-import { FORGOT_PASSWORD_COPY, loginServerError, validateLogin, type FormError } from "./identity-copy.ts";
+import { FORGOT_PASSWORD_ADMIN_HINT, FORGOT_PASSWORD_COPY, loginServerError, validateLogin, type FormError } from "./identity-copy.ts";
 import { safeRedirect } from "./safe-redirect.ts";
 import { TextField } from "./TextField.tsx";
 import styles from "./auth-form.module.css";
@@ -57,9 +57,13 @@ export function LoginPage() {
       width="login"
       title="Đăng nhập"
       below={
-        <p className={`${styles.meta} t-meta`} data-testid="login-forgot">
-          {FORGOT_PASSWORD_COPY}
-        </p>
+        <div className={styles.forgot} data-testid="login-forgot">
+          <p className="t-meta">{FORGOT_PASSWORD_COPY}</p>
+          <p className={`${styles.meta} t-meta`}>
+            {FORGOT_PASSWORD_ADMIN_HINT.lead}
+            <code>{FORGOT_PASSWORD_ADMIN_HINT.command}</code>
+          </p>
+        </div>
       }
     >
       <form className={styles.form} noValidate onSubmit={(e) => void submit(e)}>

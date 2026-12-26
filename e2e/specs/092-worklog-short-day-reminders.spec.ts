@@ -408,7 +408,7 @@ async function expectNoBadge(page: Page) {
 async function navIds(page: Page): Promise<Array<string | null>> {
   return page
     .getByTestId("app-sidebar")
-    .locator(`li[data-tool="${TOOL}"] [data-testid^="nav-worklog-"]`)
+    .locator('[data-testid^="nav-worklog-"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
 }
 async function openDay(page: Page, query = "") {
@@ -579,7 +579,7 @@ test("AC-1 Badge đếm ngày thiếu từ đầu tháng trước", async ({ pag
   await expectBadge(page, 25, "2026-11-01");
   await expect(navDay(page)).toHaveText(/Worklog theo ngày/);
   // Testid badge không bắt đầu bằng `nav-worklog-`: danh sách mục nav của 088–091 không đổi.
-  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-home"]);
+  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
 
   // Một lần đọc của trang ngày + hai lần đếm (khoảng tháng 11, khoảng 01–10/12); một lần làm mới.
   await waitRefreshes(harness, 1);
@@ -603,7 +603,7 @@ test("AC-1 Badge đếm ngày thiếu từ đầu tháng trước", async ({ pag
   await page.getByTestId("nav-worklog-home").click();
   await expect(page).toHaveURL(/\/worklog-assistant$/, T10);
   await expectBadge(page, 25, "2026-11-01");
-  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-home"]);
+  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
   // Lịch đọc Jira một lần cho chính nó; đếm không đọc thêm.
   await settle(page);
   expect(await harness.jiraWorklogReads()).toBe(4);
@@ -700,7 +700,7 @@ test("AC-3 Badge khớp lịch và cập nhật ngay khi đánh dấu ngày ngh�
 
   // Trang 1 bấm Nghỉ 04/12: badge cả hai trang thành 24, trang 2 không tải lại.
   const marked = page.waitForResponse(isDayOffWrite, T10);
-  await page.getByRole("button", { name: "Nghỉ: Thứ Sáu, 04/12/2026", exact: true }).click();
+  await page.getByRole("button", { name: "Đánh dấu nghỉ: Thứ Sáu, 04/12/2026", exact: true }).click();
   expect((await marked).status()).toBe(200);
   await expectBadge(page, 24);
   await expectBadge(page2, 24);
@@ -734,7 +734,7 @@ test("AC-4 Làm mới trang ngày hay lịch sau khi log tay trên Jira cập nh
   await harness.setJiraWorklogs({ token: T_MAI, issues: [...DATA_CAL, CAL_9] });
   await openDay(page, "?date=2026-12-09");
   await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", "ready", T10);
-  await expect(page.getByTestId("worklog-day-total")).toHaveText("Tổng: 8h");
+  await expect(page.getByTestId("worklog-day-total")).toHaveText("8h đã log");
   await expectBadge(page, 24);
   await settle(page);
   expect(await harness.jiraWorklogReads(), "chỉ lần đọc của trang ngày").toBe(4);

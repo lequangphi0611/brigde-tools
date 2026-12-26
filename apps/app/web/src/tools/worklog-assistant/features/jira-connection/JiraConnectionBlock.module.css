@@ -1,5 +1,5 @@
-/* Khối "Kết nối Jira của bạn" (089 UI-1): thẻ viền như khối 068/088, form tối đa 560px. */
-.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+/* Khối "Kết nối Jira của bạn" (089 UI-1): khối ngăn bằng đường kẻ (192), như khối 068/088, form tối đa 560px. */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6) 0 0; border-top: 1px solid var(--border-subtle); min-width: 0; }
 .head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .heading { margin: 0; }
 .subheading { margin: 0; }
@@ -10,7 +10,7 @@
 .ok { margin: 0; color: var(--status-ok); }
 .mono { font-family: var(--font-mono); }
 
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+.facts { display: grid; align-items: baseline; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
 .facts dt { color: var(--ink-muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .facts dd[data-empty="true"] { color: var(--ink-muted); }
@@ -27,11 +27,13 @@
 .fields { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .field p { margin: 0; }
-.input { height: 36px; min-width: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-mono); box-sizing: border-box; width: 100%; }
-.sans { font-family: var(--font-sans); }
-.inputInvalid { border-color: var(--status-failed); }
+.input { composes: control mono from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
+input.sans { font-family: var(--font-sans); font-size: 15px; }
+.inputInvalid { composes: invalid from "../../../../shared/ui/TextControl.module.css"; }
 .actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .feedback { min-height: 20px; }
+/* 190 B13: chưa có thông báo thì không chừa chỗ (bù gap của khối cha); vẫn ở DOM vì là vùng live. */
+.feedback:empty { min-height: 0; margin-top: calc(-1 * var(--space-4)); }
 
 @media (max-width: 599px) {
   .facts { grid-template-columns: minmax(0, 1fr); }

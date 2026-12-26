@@ -315,6 +315,14 @@ Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Co
 
 ---
 
+## Rà soát và cải thiện giao diện (user yêu cầu 2026-12-25, chiến dịch `ui-polish`)
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 190 ✅ | Rà soát và đánh bóng UI, vòng 1 | shell web + mọi tool | có | M | – |
+| 191 ✅ | Rà soát và đánh bóng UI, vòng 2 | shell web + mọi tool | có | M | 190 |
+| 192 ✅ | Menu và bố cục mới: menu một cột thu gọn được, giữ chỗ khi đọc issue, bảng nháp log work chỉ rõ dòng bị chặn | shell web + mọi tool | có | L | 191 |
+
 ## Có gì mới sau mỗi lần deploy — epic release-notes (approved 2026-12-16)
 
 Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/release-notes.md). Nền tảng dùng chung mọi tool: mỗi story có Mục nháp (agent haiku soạn theo góc người dùng, không từ kỹ thuật); xong campaign / trước merge gom thành Đợt phát hành (owner quyết phát hành hay bỏ qua); người dùng thấy modal "Có gì mới" một lần, lọc theo quyền tool + đối tượng, tài khoản mới không thấy đợt cũ. Không đo sử dụng, không trang lịch sử. Thứ tự (GATE 3): 122 → 123 → 125 → 124 → 126 → dừng (deploy, chờ một story người dùng đi hết vòng: M1) → 127 → 128 → 129. Story người dùng tới PR trước khi 123 merge → orchestrator soạn nháp bù.

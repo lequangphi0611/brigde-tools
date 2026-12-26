@@ -26,13 +26,13 @@ interface CalendarSummaryProps {
 
 type LabelKind = Exclude<DayStatus, "future">;
 
-/** Nhãn trạng thái đúng dáng trong ô (dùng cả ở chú giải): Thiếu/Đủ/Nghỉ là `StatusBadge`, Hôm nay là nhãn của 090, Cuối tuần là chữ nhạt. */
+/** Nhãn trạng thái đúng dáng trong ô (dùng cả ở chú giải): Thiếu/Đủ/Nghỉ là `StatusBadge`, Hôm nay là `StatusBadge` `accent`, Cuối tuần là chữ nhạt. */
 function StatusLabel({ status, children, testId }: { readonly status: LabelKind; readonly children: ReactNode; readonly testId?: string }) {
   const t = testId === undefined ? {} : { "data-testid": testId };
   if (status === "short") return <StatusBadge tone="warning" {...t}>{children}</StatusBadge>;
   if (status === "ok") return <StatusBadge tone="ok" {...t}>{children}</StatusBadge>;
   if (status === "day_off") return <StatusBadge tone="neutral" {...t}>{children}</StatusBadge>;
-  if (status === "today") return <span className={styles.todayMark} {...t}>{children}</span>;
+  if (status === "today") return <StatusBadge tone="accent" {...t}>{children}</StatusBadge>;
   return <span className={`${styles.weekendLabel} t-label`} {...t}>{children}</span>;
 }
 
@@ -46,9 +46,11 @@ function DayCell({ cell, disabled, busy, onToggle }: { readonly cell: CalendarDa
         </span>
       )}
       {cell.statusLabel === null ? null : (
-        <StatusLabel status={cell.status as LabelKind} testId="worklog-calendar-day-status">
-          {cell.statusLabel}
-        </StatusLabel>
+        <span className={styles.status}>
+          <StatusLabel status={cell.status as LabelKind} testId="worklog-calendar-day-status">
+            {cell.statusLabel}
+          </StatusLabel>
+        </span>
       )}
     </>
   );
@@ -182,10 +184,12 @@ export function CalendarSummary({ calendar, labelId, refreshing, saving, saveErr
         </table>
       </div>
       <div className={styles.legend} data-testid="worklog-calendar-legend">
-        <p className={`${styles.muted} t-meta`}>{copy.legendRule}</p>
+        <p className={`${styles.muted} t-meta`}>
+          {copy.legendRule} <span data-testid="worklog-calendar-tz-note">{copy.tzNote}</span>
+        </p>
         <ul className={styles.legendList} aria-label={copy.legendList}>
           {LEGEND.map((s) => (
-            <li key={s}>
+            <li key={s} className={s === "ok" ? styles.legendOk : undefined}>
               <StatusLabel status={s}>{copy.status[s]}</StatusLabel>
               <span className={`${styles.muted} t-meta`}>{copy.legend[s]}</span>
             </li>

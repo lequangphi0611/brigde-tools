@@ -1,14 +1,16 @@
-/* Hộp xem trước bản share (100 mục UI): `shared/ui/Dialog` cỡ xl (960px); cột gap --space-3; chỉ token. */
-.box { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.title { margin: 0; }
+/* Hộp xem trước bản share (100 mục UI): `shared/ui/Dialog` cỡ xl (960px); đầu, thân cuộn, chân đứng yên (191 B8); chỉ token. */
+.body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.body > * { flex: none; }
+.foot { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); }
+.title { flex: none; margin: 0; }
 .muted { margin: 0; color: var(--ink-muted); }
-.region { max-height: 440px; overflow: auto; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
+.region { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
 .excluded { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); color: var(--ink-muted); }
 .excludedTitle { margin: 0; color: var(--ink); }
 .bullets { margin: 0; padding-left: var(--space-6); }
 .error { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-failed); }
 .error svg { flex: none; margin-top: 3px; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-top: var(--space-1); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 @media (max-width: 720px) {
   .region { padding: var(--space-3); }
 }

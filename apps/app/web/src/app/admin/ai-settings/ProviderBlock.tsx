@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { copy } from "./ai-settings-copy.ts";
@@ -23,6 +23,15 @@ function WithCode({ text }: { readonly text: { readonly before: string; readonly
   );
 }
 
+/** Lệnh so bản dịch của hai cách (071), trang đặt trong phần "Bảo mật và kiểm tra nâng cao" (192). */
+export function ParityHint() {
+  return (
+    <p className="t-meta">
+      <WithCode text={copy.provider.parityHint} />
+    </p>
+  );
+}
+
 /**
  * Khối "Cách gọi model khi dịch" (071): chọn radio là gửi ngay một `PUT …/provider` (không xác nhận); badge giữ giá trị server đã lưu;
  * lỗi → về lựa chọn cũ + câu lỗi tại chỗ (giữ tới lần chọn kế tiếp, hoặc tới khi dữ liệu server làm câu lỗi cũ: `keepProviderError`).
@@ -41,6 +50,7 @@ export function ProviderBlock({ view }: ProviderBlockProps) {
   const errorId = useId();
   const unavailableId = useId();
   const descId = useId();
+  const cliNoteId = useId();
 
   const pending = select.isPending ? (select.variables ?? null) : null;
   const v = providerBlockView(view, pending);
@@ -70,31 +80,36 @@ export function ProviderBlock({ view }: ProviderBlockProps) {
         <legend className="sr-only">{copy.provider.title}</legend>
         {PROVIDER_IDS.map((id) => {
           const unavailable = id === "anthropic-api" ? v.unavailable : null;
-          const describedBy = [`${descId}-${id}`, unavailable !== null ? unavailableId : null].filter((x) => x !== null).join(" ");
+          const describedBy = [`${descId}-${id}`, id === "claude-cli" ? cliNoteId : null, unavailable !== null ? unavailableId : null].filter((x) => x !== null).join(" ");
           return (
-            <label key={id} className={styles.choice} data-selected={v.checked === id ? "true" : "false"} data-disabled={v.disabled[id] ? "true" : "false"}>
-              <input
-                type="radio"
-                name="ai-provider"
-                value={id}
-                checked={v.checked === id}
-                disabled={v.disabled[id]}
-                onChange={() => choose(id)}
-                aria-describedby={describedBy}
-                data-testid={`ai-provider-option-${id}`}
-              />
-              <span className={styles.text}>
-                <span className={`${styles.name} t-body-strong`}>{copy.provider.names[id]}</span>
-                <span id={`${descId}-${id}`} className={`${styles.desc} t-meta`}>
-                  <WithCode text={copy.provider.descriptions[id]} />
-                </span>
-                {unavailable !== null ? (
-                  <span id={unavailableId} className={`${styles.desc} t-meta`} data-testid="ai-provider-unavailable" data-reason={unavailable.reason}>
-                    {unavailable.text}
+            <Fragment key={id}>
+              <label className={styles.choice} data-selected={v.checked === id ? "true" : "false"} data-disabled={v.disabled[id] ? "true" : "false"}>
+                <input
+                  type="radio"
+                  name="ai-provider"
+                  value={id}
+                  checked={v.checked === id}
+                  disabled={v.disabled[id]}
+                  onChange={() => choose(id)}
+                  aria-describedby={describedBy}
+                  data-testid={`ai-provider-option-${id}`}
+                />
+                <span className={styles.text}>
+                  <span className={`${styles.name} t-body-strong`}>{copy.provider.names[id]}</span>
+                  <span id={`${descId}-${id}`} className={`${styles.desc} t-meta`}>
+                    <WithCode text={copy.provider.descriptions[id]} />
                   </span>
-                ) : null}
-              </span>
-            </label>
+                  {unavailable !== null ? (
+                    <span id={unavailableId} className={`${styles.desc} t-meta`} data-testid="ai-provider-unavailable" data-reason={unavailable.reason}>
+                      {unavailable.text}
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+              {id === "claude-cli" ? (
+                <p id={cliNoteId} className={`${styles.note} t-meta`} data-testid="ai-provider-cli-note">{copy.provider.cliNote}</p>
+              ) : null}
+            </Fragment>
           );
         })}
       </fieldset>
@@ -103,11 +118,6 @@ export function ProviderBlock({ view }: ProviderBlockProps) {
       ) : error !== null ? (
         <p id={errorId} className={`${blockStyles.error} t-meta`} role="alert" data-testid="ai-provider-error" data-error={error.error} {...(error.reason !== undefined ? { "data-reason": error.reason } : {})}>
           {error.text}
-        </p>
-      ) : null}
-      {v.showParityHint ? (
-        <p className={`${styles.line} t-meta`}>
-          <WithCode text={copy.provider.parityHint} />
         </p>
       ) : null}
     </section>
