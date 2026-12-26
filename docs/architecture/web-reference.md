@@ -222,7 +222,7 @@ Ngoại lệ có tên (145, `tools/todo/features/board`): hàng chờ ghi nhanh 
 
 ## Huy hiệu sidebar (`NavBadge`)
 
-Huy hiệu sidebar (`NavBadge`): mặc định là cảnh báo có số; `tone: "neutral"` + `testId` là dấu trạng thái không số (vd. `nav-queue-paused`); (120a) `tone: "info"` là số thông tin, không phải cảnh báo: chỉ số trên `--ai-soft`, không icon (vd. `admin-projects-new-badge` của mục "Project", testid không mang tiền tố `nav-admin-` vì e2e 068 AC-1 so mảng testid có tiền tố đó; `todo-nav-count` của mục "Todo", testid không mang tiền tố `nav-todo-` vì e2e 145 AC-1 đếm nó).
+Huy hiệu sidebar (`NavBadge`): mặc định là cảnh báo có số; `tone: "neutral"` + `testId` là dấu trạng thái không số (vd. `nav-queue-paused`); (120a) `tone: "info"` là số thông tin, không phải cảnh báo: chỉ số trên `--nav-border` (mục đang mở: `--nav-bg`), không icon (vd. `admin-projects-new-badge` của mục "Project", testid không mang tiền tố `nav-admin-` vì e2e 068 AC-1 so mảng testid có tiền tố đó; `todo-nav-count` của mục "Todo", testid không mang tiền tố `nav-todo-` vì e2e 145 AC-1 đếm nó).
 
 ## `shared/ui`: chi tiết component
 
