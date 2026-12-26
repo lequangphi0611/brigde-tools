@@ -1,0 +1,51 @@
+{
+  "id": "2026-12-27-todo-plan",
+  "date": "2026-12-27",
+  "publish": true,
+  "stories": [
+    "194",
+    "195",
+    "196",
+    "197",
+    "198",
+    "199"
+  ],
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn xếp việc sang ngày kế tiếp bằng \"Đưa vào\" trong menu ⋯, hoặc đưa việc dở của \"Hôm nay\" sang đó; khu \"Ngày mai\" ghi số việc đã xếp."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đánh dấu việc đang làm bằng \"Đánh dấu Đang làm\" trong menu ⋯; nhãn \"Đang làm\" hiện dưới tên việc."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn thấy số việc chưa xong của \"Hôm nay\" ở mục \"Todo\" trên menu từ mọi trang; hết việc thì số mất."
+    },
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ mở trang nhanh hơn vì app chỉ tải phần cần cho trang đó; trang chậm có dòng \"Đang tải trang…\" ở mép trên."
+    },
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Nếu tab mở từ trước bản cập nhật, khi bấm sang trang mới bạn sẽ thấy \"Không tải được trang\"; bấm \"Tải lại\" để vào đúng trang đó."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Sửa một số lỗi."
+    }
+  ]
+}
