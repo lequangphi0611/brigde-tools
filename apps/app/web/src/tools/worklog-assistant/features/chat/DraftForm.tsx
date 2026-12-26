@@ -1,5 +1,4 @@
 import { useId, useRef, type RefObject } from "react";
-import { patternsForTicket, useActiveRuleRows } from "../rules/index.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
@@ -65,7 +64,6 @@ export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onB
   const formIssues = state.issues.filter((i) => i.field === "form");
   const count = issueCount(state);
   const full = state.rows.length >= MAX_ENTRIES_PER_DAY;
-  const ruleRows = useActiveRuleRows();
   // 191 B2: mỗi lúc đúng một nút xanh. Còn thay đổi → Lưu; đã lưu và log được → Log; chưa có dòng nào → Thêm dòng.
   const primary = dirty ? "save" : log.enabled ? "log" : state.rows.length === 0 ? "add" : "save";
   const variantOf = (button: typeof primary) => (button === primary ? "primary" : "secondary");
@@ -106,7 +104,6 @@ export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onB
               onBlurDuration={onBlurDuration}
               onRemove={onRemove}
               check={lineCheckView(checks, row)}
-              ruleRows={ruleRows}
             />
           ))}
         </>
@@ -234,10 +231,9 @@ interface EntryRowProps {
   readonly onRemove: (key: string) => void;
   /** 192: lần kiểm gần nhất nói gì về dòng này; `null` = không có, hoặc dòng đã sửa sau đó. */
   readonly check: LineCheckView | null;
-  readonly ruleRows: ReturnType<typeof useActiveRuleRows>;
 }
 
-function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, check, ruleRows }: EntryRowProps) {
+function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, check }: EntryRowProps) {
   const base = useId();
   const d = copy.board.draft;
   const titleId = `${base}-title`;
@@ -376,17 +372,16 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
           </span>
         </p>
       ) : null}
-      {check !== null ? <CheckNote id={checkId} check={check} ticket={row.ticket.trim().toUpperCase()} ruleRows={ruleRows} /> : null}
+      {check !== null ? <CheckNote id={checkId} check={check} /> : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}
     </div>
   );
 }
 
 /** Lý do của lần kiểm vừa rồi, đúng câu của hộp log. */
-function CheckNote({ id, check, ticket, ruleRows }: { readonly id: string; readonly check: LineCheckView; readonly ticket: string; readonly ruleRows: ReturnType<typeof useActiveRuleRows> }) {
+function CheckNote({ id, check }: { readonly id: string; readonly check: LineCheckView }) {
   const t = copy.logBatch;
   const has = (code: string): boolean => check.blocks.some((b) => b.code === code);
-  const found = has("reference_missing") ? patternsForTicket(ticket, ruleRows) : null;
   return (
     <div id={id} className={`${styles.check} t-meta`} data-testid="worklog-board-entry-check">
       {check.blocks.length > 0 ? (
@@ -411,7 +406,6 @@ function CheckNote({ id, check, ticket, ruleRows }: { readonly id: string; reado
         </>
       ) : null}
       {has("ticket_not_found") ? <p className={styles.muted}>{t.ticketNotFoundHelp}</p> : null}
-      {has("reference_missing") ? <p className={styles.muted}>{found === null ? t.referenceHelp : t.referenceHelpFor(found.project, found.patterns)}</p> : null}
     </div>
   );
 }

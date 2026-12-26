@@ -57,7 +57,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: WorkTypeTicket[];
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 interface RuleSetDto {
   id: number;
@@ -78,7 +77,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: [GHES_PATTERN_ALIAS, ORG_PATTERN],
   },
   {
     project: "Core API",
@@ -86,7 +84,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 /** RULES_V1 của spec 093 (dạng chuẩn của RULES_INPUT). */
@@ -97,7 +94,6 @@ const RULES_V1: ProjectMapping[] = [
     defaultLogTicket: "SMLOG-1",
     workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: [GHES_PATTERN, ORG_PATTERN],
   },
   {
     project: "Core API",
@@ -105,7 +101,6 @@ const RULES_V1: ProjectMapping[] = [
     defaultLogTicket: null,
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 

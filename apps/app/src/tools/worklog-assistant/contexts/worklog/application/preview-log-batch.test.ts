@@ -36,7 +36,6 @@ const LB_RULES: DraftRuleSet = {
       defaultLogTicket: "SM-1",
       workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
       signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-      referencePatterns: ["sao-mai/{tên}#{số}"],
     },
   ],
 };
@@ -143,7 +142,7 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     expect(s.fake.stats().myselfCalls).toBe(myself0);
     expect(r.preview.lines.map((l) => [l.entryId, l.blocks, l.warnings, l.issueSummary])).toEqual([
       [ids[0], [], [], "Sao Mai dev"],
-      [ids[1], ["reference_missing"], [], "Sao Mai dev"],
+      [ids[1], [], [], "Sao Mai dev"],
       [ids[2], ["ticket_missing"], [], null],
       [ids[3], [], [], "Sao Mai họp"],
       [ids[4], ["duration_missing"], [], "Sao Mai dev"],
@@ -472,9 +471,9 @@ describe("097 PreviewLogBatch: cảnh báo log trùng (D-2, AC-6)", () => {
     const s = setup();
     await s.connect();
     s.fake.setWorklogs(LB.T_MAI, jiraOf([jw("1", "2026-12-11", "09:00", 60)]));
-    s.seed(LB.TODAY, [{ description: "Sửa form" }]);
+    s.seed(LB.TODAY, [{ logTicket: "SM-404", durationMinutes: 60, description: "Sửa form" }]);
     const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
-    expect(r).toMatchObject({ ok: true, preview: { loggableLines: 0, blockedLines: 1, lines: [{ blocks: ["reference_missing"], warnings: ["possible_duplicate"], duplicates: [{ worklogId: "1" }] }] } });
+    expect(r).toMatchObject({ ok: true, preview: { loggableLines: 0, blockedLines: 1, lines: [{ blocks: ["ticket_not_found"], warnings: ["possible_duplicate"], duplicates: [{ worklogId: "1" }] }] } });
   });
 });
 

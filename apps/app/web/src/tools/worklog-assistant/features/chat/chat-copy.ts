@@ -227,7 +227,6 @@ export const copy = {
       ticket_missing: "Thiếu ticket log",
       duration_missing: "Thiếu giờ",
       description_missing: "Thiếu description",
-      reference_missing: "Thiếu tham chiếu đúng mẫu",
       ticket_not_found: "Jira không thấy ticket",
       ticket_forbidden: "Không xem được ticket trên Jira",
     },
@@ -239,10 +238,6 @@ export const copy = {
       summary: (k: number) => `${k} dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log.`,
       unavailable: 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
     },
-    referenceHelp: "Jira chỉ nhận Description. Ghi tham chiếu đúng mẫu vào Description của dòng này, lưu nháp rồi log lại.",
-    referenceHelpFor: (project: string, patterns: readonly string[]) =>
-      `Jira chỉ nhận Description. Mẫu của dự án ${project}: ${patterns.join(" hoặc ")}. Ghi vào Description của dòng này, lưu nháp rồi log lại.`,
-    rulesLink: "Mở Bộ rule",
     editLine: "Sửa dòng này",
     ticketNotFoundHelp: "Kiểm lại khoá ticket (ví dụ WEB-12), hoặc hỏi người quản lý Jira xem bạn có quyền xem ticket này không.",
     irreversible: "Ghi lên Jira không hoàn tác được trong tool. Jira có thể gửi email cho người theo dõi ticket.",

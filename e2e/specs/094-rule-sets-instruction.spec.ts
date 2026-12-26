@@ -53,7 +53,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: WorkTypeTicket[];
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 interface RuleSetDto {
   id: number;
@@ -77,7 +76,6 @@ function mapping(p: {
   jiraPrefixes?: string[];
   repos?: string[];
   keywords?: string[];
-  referencePatterns: string[];
 }): ProjectMapping {
   return {
     project: p.project,
@@ -85,7 +83,6 @@ function mapping(p: {
     defaultLogTicket: p.defaultLogTicket ?? null,
     workTypeTickets: p.workTypeTickets ?? [],
     signals: { jiraPrefixes: p.jiraPrefixes ?? [], repos: p.repos ?? [], keywords: p.keywords ?? [] },
-    referencePatterns: p.referencePatterns,
   };
 }
 
@@ -101,7 +98,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: [GHES_PATTERN_ALIAS, ORG_PATTERN],
   },
   {
     project: "Core API",
@@ -109,7 +105,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 /** RULES_V1 của spec 093 (dạng chuẩn của RULES_INPUT). */
@@ -122,12 +117,11 @@ const RULES_V1: ProjectMapping[] = [
     jiraPrefixes: ["SM"],
     repos: ["sao-mai/web"],
     keywords: ["sao mai"],
-    referencePatterns: [GHES_PATTERN, ORG_PATTERN],
   }),
-  mapping({ project: "Core API", kind: "A", defaultLogTicket: null, jiraPrefixes: ["CORE"], referencePatterns: ["CORE-{số}"] }),
+  mapping({ project: "Core API", kind: "A", defaultLogTicket: null, jiraPrefixes: ["CORE"] }),
 ];
 /** Dự án "Ops" của AC-2 (kiểu A, mẫu "OPS-{số}"), đã ở dạng chuẩn. */
-const OPS = mapping({ project: "Ops", kind: "A", referencePatterns: ["OPS-{số}"] });
+const OPS = mapping({ project: "Ops", kind: "A" });
 
 /** INSTR_INPUT (gõ / gửi nguyên văn) và dạng chuẩn INSTR_V. */
 const INSTR_INPUT = "  Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút  \n";
@@ -680,7 +674,7 @@ test("AC-3 Chọn bộ đang dùng", async ({ page, context, baseURL, harness })
   await expect(instruction(page)).toHaveValue("");
 
   // Thân 093 không ruleSetId: lưu vào bộ đang dùng.
-  const ops2 = mapping({ project: "Ops 2", kind: "A", referencePatterns: ["OPS2-{số}"] });
+  const ops2 = mapping({ project: "Ops 2", kind: "A" });
   const legacy = await putRules(api, { baseVersion: 1, rows: [OPS, ops2] });
   expectError(legacy, 200, { changed: true, ruleSet: { id: id2, version: 2, savedAt: NOW_ISO, rows: [OPS, ops2] } }, "PUT /rules thân 093");
   await expectSetsApi(api, [summary(id1, SET1, false, 2, NOW_ISO), summary(id2, SET2, true, 2, NOW_ISO)]);
@@ -800,7 +794,7 @@ test("AC-5 Xoá bộ", async ({ page, context, baseURL, harness }) => {
   await expectSetsApi(api, []);
 
   // Lưu lại: bộ mới "Bộ rule 1", đang dùng, ID mới; trang gửi thân không ruleSetId.
-  const fresh = mapping({ project: "Dự án mới", kind: "A", referencePatterns: ["NEW-{số}"] });
+  const fresh = mapping({ project: "Dự án mới", kind: "A" });
   await addRow(page, 0, fresh);
   const save = await clickSave(page);
   expect(save.body.status, save.body.text).toBe(200);
@@ -825,7 +819,7 @@ test("AC-6 Bộ của từng người, bộ bị xoá ở tab khác, quyền, gi
   const { id1, id2 } = await seedTwoSets(maiApi);
   const an = await pageAs(browser, harness, baseURL!, AN);
   const anApi = an.page.request;
-  const anRow = mapping({ project: "Dự án của An", kind: "A", referencePatterns: ["AN-{số}"] });
+  const anRow = mapping({ project: "Dự án của An", kind: "A" });
   const anSet = await seedRules(anApi, { baseVersion: null, rows: [anRow] });
   const jiraBefore = await jiraCounters(harness);
   const maiSets = [summary(id1, SET1, true, 2, NOW_ISO), summary(id2, SET2, false, 1, NOW_ISO)];

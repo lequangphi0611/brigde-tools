@@ -11,7 +11,7 @@ import { SaveRuleSet } from "./save-rule-set.ts";
 const T0 = "2026-12-11T03:00:00.000Z";
 const T1 = "2026-12-11T04:30:00.000Z";
 const row = (project: string, pattern: string): ProjectMappingInput => ({
-  project, kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: [pattern],
+  project, kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] },
 });
 
 describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
@@ -45,7 +45,7 @@ describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
     save.save(2, { baseVersion: 1, rows: [row("Core", "CORE-{số}"), row("Ops", "OPS-{số}")] });
     const id = v1.ok ? v1.ruleSet.ruleSetId : -1;
     expect(read.current(2)).toEqual({ ruleSetId: id, version: 2, savedAt: T1, rows: [expect.objectContaining({ project: "Core" }), expect.objectContaining({ project: "Ops" })], instruction: "" });
-    expect(read.of(2, id, 1)).toEqual({ ok: true, snapshot: { ruleSetId: id, version: 1, savedAt: T0, rows: [expect.objectContaining({ project: "Core", referencePatterns: ["CORE-{số}"] })], instruction: "" } });
+    expect(read.of(2, id, 1)).toEqual({ ok: true, snapshot: { ruleSetId: id, version: 1, savedAt: T0, rows: [expect.objectContaining({ project: "Core" })], instruction: "" } });
     expect(read.of(2, id, 2)).toMatchObject({ ok: true, snapshot: { version: 2 } });
   });
 

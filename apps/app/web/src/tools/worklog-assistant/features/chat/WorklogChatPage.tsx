@@ -7,7 +7,6 @@ import { IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
-import { markLogReopen, readLogReopen, takeLogReopen, type LogDialogRequest } from "../../shared/log-reopen.ts";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
 import { dayCopy } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
@@ -69,8 +68,7 @@ export function WorklogChatPage() {
   const [turnError, setTurnError] = useState<TurnErrorView | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   // 192 AC-14: Back từ Bộ rule về đúng mục lịch sử này thì hộp mở lại và kiểm lại từ đầu.
-  const [logDialog, setLogDialog] = useState<LogDialogRequest | null>(() => readLogReopen(window.history.state));
-  useEffect(() => takeLogReopen(window.history), []);
+  const [logDialog, setLogDialog] = useState<LogDialogRequest | null>(null);
   const boardLogRef = useRef<HTMLSpanElement>(null);
   // 192: lý do của lần kiểm gần nhất, còn trên bảng nháp sau khi đóng hộp (chỉ trong trang này).
   // "Sửa dòng này" từ hộp log của trang ngày: mang theo ô cần sửa và lý do.
@@ -302,10 +300,6 @@ export function WorklogChatPage() {
           boardDate={boardDate}
           boardDirty={board.dirty}
           onEditLine={onEditLine}
-          // Bảng bẩn thì link bị hộp "chưa lưu" chặn: đánh dấu lúc đó sẽ còn sót trên mục này.
-          onOpenRules={() => {
-            if (!board.dirty) markLogReopen(window.history, logDialog);
-          }}
           onClose={closeLog}
           onRefresh={refreshAfterBatch}
           onChecked={(preview) => setChecks((previous) => checksAfterPreview(previous, preview))}

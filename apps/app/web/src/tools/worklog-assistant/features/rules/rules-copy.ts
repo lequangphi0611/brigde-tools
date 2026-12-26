@@ -6,23 +6,18 @@ export const copy = {
   /** 190 B11: phần đầu đường dẫn, về trang "Kết nối Jira" (nơi có lối vào bộ rule). */
   home: {
     link: "Bộ rule log work",
-    desc: "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log, dấu hiệu nhận diện và mẫu tham chiếu. Không cần kết nối Jira.",
+    desc: "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log và dấu hiệu nhận diện. Không cần kết nối Jira.",
   },
   neverSaved: "Chưa lưu lần nào",
   header: (version: number, at: string) => `Phiên bản ${version} · Lưu lúc ${at} (giờ VN)`,
   intro: {
-    /** 191 B9: nhãn phần gập của giải nghĩa Kiểu A/B và Mẫu. */
-    summary: "Kiểu A, Kiểu B và mẫu tham chiếu là gì?",
+    /** 191 B9: nhãn phần gập của giải nghĩa Kiểu A/B. */
+    summary: "Kiểu A và Kiểu B là gì?",
     lead: "Khai báo các dự án bạn làm để Worklog Assistant biết log work vào đâu. Mỗi lần lưu có thay đổi là một phiên bản mới của bộ rule.",
     kindA: "Kiểu A",
     kindABody: "Log trên chính ticket Jira đang làm.",
     kindB: "Kiểu B",
     kindBBody: "Làm ở chỗ khác (vd issue GHES), log vào ticket Jira cố định của dự án.",
-    patterns: "Mẫu tham chiếu",
-    /** Thân "Mẫu tham chiếu" tách thành đoạn chữ và ví dụ (ví dụ chữ mono). */
-    patternsBefore: "Cách dự án ghi tham chiếu công việc, với chỗ trống {số} và {tên}. Vd ",
-    patternsExamples: ["ABC-{số}", "sao-mai/{tên}#{số}", "https://ghes.example/sao-mai/{tên}/issues/{số}"],
-    patternsAfter: ". Không phải regex: dấu . ? * ( là ký tự thường. Khớp một mẫu là đủ.",
   },
   rowTitle: (k: number, name: string) => (name === "" ? `Dự án ${k}` : `Dự án ${k} · ${name}`),
   removeRow: "Xoá dự án",
@@ -38,7 +33,6 @@ export const copy = {
     prefixes: "Tiền tố Jira",
     repos: "Repo",
     keywords: "Từ khoá",
-    patterns: "Mẫu tham chiếu",
   },
   kindA: { strong: "A", rest: " — log trên chính ticket đang làm" },
   kindB: { strong: "B", rest: " — log vào ticket cố định của dự án" },
@@ -49,9 +43,7 @@ export const copy = {
     defaultTicket: "Bắt buộc với kiểu B, tuỳ chọn với kiểu A. Vd SMLOG-1.",
     workTypes: "Loại việc (vd dev, họp) và ticket log riêng cho loại đó. Tối đa 20.",
     signals: "Giúp nhận ra công việc thuộc dự án này. Mỗi dòng một mục, tối đa 20 mục mỗi ô.",
-    patterns: "Mỗi dòng một mẫu, ít nhất 1, tối đa 10. Chỗ trống: {số} là dãy chữ số, {tên} là tên gồm chữ, số, dấu . _ - (gõ {so}, {ten} cũng được).",
   },
-  patternsRequired: "Bắt buộc",
   addWorkType: "Thêm loại việc",
   noWorkTypes: "Chưa có loại việc nào.",
   workTypesFull: "Đã đủ 20 loại việc.",
@@ -93,18 +85,12 @@ export const codeCopy: Readonly<Record<string, string>> = {
   duplicate_project: "Trùng tên với một dự án phía trên.",
   duplicate_work_type: "Trùng với một loại việc phía trên của dự án này.",
   log_ticket_required: "Dự án kiểu B cần ticket log mặc định.",
-  patterns_required: "Cần ít nhất một mẫu tham chiếu.",
-  pattern_whitespace: "Mẫu không được có khoảng trắng.",
-  pattern_unknown_placeholder: "Chỉ dùng chỗ trống {số} hoặc {tên}, dấu { } phải đủ cặp.",
-  pattern_no_placeholder: "Mẫu cần ít nhất một chỗ trống {số} hoặc {tên}.",
-  pattern_adjacent_placeholders: "Hai chỗ trống không được đứng liền nhau.",
-  pattern_no_literal: "Mẫu cần có ký tự cố định ngoài chỗ trống, vd ABC-{số}.",
 };
 
 export const unknownCodeCopy = "Giá trị không hợp lệ.";
 export const requiredCopy = { project: "Nhập tên dự án.", workType: "Nhập loại việc.", ticket: "Nhập ticket cho loại việc này.", other: "Không được để trống." } as const;
 export const tooLongCopy = (n: number) => `Dài quá ${n} ký tự.`;
-export const tooManyCopy = { rows: "Tối đa 50 dự án.", workTypes: "Tối đa 20 loại việc.", signals: "Tối đa 20 dòng.", patterns: "Tối đa 10 mẫu." } as const;
+export const tooManyCopy = { rows: "Tối đa 50 dự án.", workTypes: "Tối đa 20 loại việc.", signals: "Tối đa 20 dòng." } as const;
 
 /** Copy 094 (spec 094, mục UI, "Copy chính xác", nguyên văn): thanh chọn bộ, instruction, hộp thoại bộ, không tìm thấy, bộ bị xoá khi lưu. */
 export const setCopy = {
@@ -262,7 +248,7 @@ export const examplesCopy = {
   listLabel: "Ví dụ học từ lần sửa",
   loggedAt: (time: string) => `Log lúc ${time}`,
   worklogDay: (ddmmyyyy: string) => `Worklog ngày ${ddmmyyyy}`,
-  unusable: "Không dùng: bộ rule đã đổi ticket hoặc mẫu tham chiếu",
+  unusable: "Không dùng: bộ rule đã đổi ticket",
   youWrote: "Bạn viết",
   caption: (time: string) => `So sánh bản AI soạn và bản đã log, ví dụ log lúc ${time}`,
   column: { logTicket: "Ticket log", workRef: "Tham chiếu", durationMinutes: "Giờ", description: "Description" },

@@ -8,6 +8,3 @@ export { setCopy } from "./rules-copy.ts";
 export { rulesTitle } from "./rules-copy.ts";
 export { vnTimeLabel } from "./rules-logic.ts";
 export { useRuleSets } from "./use-worklog-rules.ts";
-// 191 B1/B4: hộp log và bảng nháp nói đúng mẫu tham chiếu của dự án.
-export { patternsForTicket, type TicketPatterns } from "./line-project.ts";
-export { useActiveRuleRows } from "./use-active-rule-rows.ts";

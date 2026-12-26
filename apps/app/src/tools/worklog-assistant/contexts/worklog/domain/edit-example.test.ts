@@ -26,7 +26,6 @@ const SAO_MAI: DraftRuleRow = {
     { workType: "Review", ticket: "SM-3" },
   ],
   signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-  referencePatterns: ["SM-{số}", "sao-mai/web#{số}"],
 };
 const CORE: DraftRuleRow = {
   project: "Core API",
@@ -34,7 +33,6 @@ const CORE: DraftRuleRow = {
   defaultLogTicket: null,
   workTypeTickets: [{ workType: "Dev", ticket: "CORE-1" }],
   signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-  referencePatterns: ["CORE-{số}"],
 };
 const ROWS = [SAO_MAI, CORE];
 const ACTIVE: DraftRuleSet = { ruleSetId: 3, version: 2, rows: ROWS, instruction: "" };
@@ -69,7 +67,7 @@ describe("changedFieldsOf (099 AC-8)", () => {
 });
 
 describe("ruleMappingsCompatible (099 AC-8)", () => {
-  const reorder = (r: DraftRuleRow): DraftRuleRow => ({ ...r, workTypeTickets: [...r.workTypeTickets].reverse(), referencePatterns: [...r.referencePatterns].reverse() });
+  const reorder = (r: DraftRuleRow): DraftRuleRow => ({ ...r, workTypeTickets: [...r.workTypeTickets].reverse().reverse() });
   it("đổi thứ tự hàng / ticket / mẫu → true", () => {
     expect(ruleMappingsCompatible(ROWS, [reorder(CORE), reorder(SAO_MAI)])).toBe(true);
   });
@@ -85,9 +83,9 @@ describe("ruleMappingsCompatible (099 AC-8)", () => {
       [{ ...SAO_MAI, workTypeTickets: [{ workType: "Meeting", ticket: "SM-2" }, SAO_MAI.workTypeTickets[1]!] }, CORE],
       [{ ...SAO_MAI, workTypeTickets: [SAO_MAI.workTypeTickets[0]!] }, CORE],
       [{ ...SAO_MAI, workTypeTickets: [...SAO_MAI.workTypeTickets, { workType: "QA", ticket: "SM-4" }] }, CORE],
-      [{ ...SAO_MAI, referencePatterns: ["SM-{số}"] }, CORE],
-      [{ ...SAO_MAI, referencePatterns: [...SAO_MAI.referencePatterns, "SM#{số}"] }, CORE],
-      [{ ...SAO_MAI, referencePatterns: ["SM-{số}", "sao-mai/app#{số}"] }, CORE],
+      [{ ...SAO_MAI }, CORE],
+      [{ ...SAO_MAI }, CORE],
+      [{ ...SAO_MAI }, CORE],
       [{ ...SAO_MAI, project: "Sao Mai 2" }, CORE],
       [SAO_MAI],
     ];

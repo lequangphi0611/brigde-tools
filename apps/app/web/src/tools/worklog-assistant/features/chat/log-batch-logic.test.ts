@@ -26,7 +26,6 @@ import {
   selectionView,
   duplicateView,
   canEditLine,
-  rulesLinkVisible,
 } from "./log-batch-logic.ts";
 
 const line = (entryId: number, date: string, logTicket: string | null, minutes: number | null, description: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
@@ -105,7 +104,7 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
         ...PREVIEW,
         lines: [
           line(9, "2026-12-11", "SM-9", null, "", {
-            blocks: ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"],
+            blocks: ["future_date", "ticket_missing", "duration_missing", "description_missing", "ticket_not_found", "ticket_forbidden"],
           }),
         ],
       },
@@ -116,7 +115,6 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
       "Thiếu ticket log",
       "Thiếu giờ",
       "Thiếu description",
-      "Thiếu tham chiếu đúng mẫu",
       "Jira không thấy ticket",
       "Không xem được ticket trên Jira",
     ]);
@@ -335,7 +333,7 @@ describe("097 cảnh báo log trùng (AC-7, UI-1…UI-5)", () => {
       line(3, "2026-12-10", "SM-1", 30, "c sao-mai/web#3", { warnings: ["possible_duplicate"], duplicates: [dupJira] }),
       line(1, "2026-12-11", "SM-1", 90, "a", { warnings: ["possible_duplicate"], duplicates: [dupJira, dupTool] }),
       line(2, "2026-12-11", "SM-2", 60, "Họp daily", { warnings: ["outside_rules", "possible_duplicate"], duplicates: [dupJira] }),
-      line(4, "2026-12-11", "SM-1", 30, "Review", { blocks: ["reference_missing"], warnings: ["possible_duplicate"], duplicates: [dupJira] }),
+      line(4, "2026-12-11", "SM-1", 30, "Review", { blocks: ["ticket_not_found"], warnings: ["possible_duplicate"], duplicates: [dupJira] }),
     ],
   };
 
@@ -407,7 +405,6 @@ describe("192 từ hộp log về đúng ô", () => {
     expect(fieldOf([])).toBeNull();
     expect(fieldOf(["duration_missing"])).toBe("duration");
     expect(fieldOf(["description_missing"])).toBe("description");
-    expect(fieldOf(["reference_missing"])).toBe("description");
     expect(fieldOf(["ticket_not_found"])).toBe("ticket");
     expect(fieldOf(["ticket_missing", "duration_missing"])).toBe("ticket");
   });
@@ -418,10 +415,5 @@ describe("192 từ hộp log về đúng ô", () => {
     expect(canEditLine({ ...base, logging: true })).toBe(false);
     expect(canEditLine({ ...base, boardDirty: true })).toBe(false);
     expect(canEditLine({ ...base, boardDirty: true, lineDate: "2026-12-11" })).toBe(true);
-  });
-
-  it('link "Mở Bộ rule" ẩn khi đang ghi lên Jira', () => {
-    expect(rulesLinkVisible("ready")).toBe(true);
-    expect(rulesLinkVisible("logging")).toBe(false);
   });
 });

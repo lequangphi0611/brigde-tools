@@ -152,7 +152,6 @@ export const FIELD_OF_BLOCK: Readonly<Record<LogBlock, RowField>> = {
   ticket_missing: "ticket",
   duration_missing: "duration",
   description_missing: "description",
-  reference_missing: "description",
   ticket_not_found: "ticket",
   ticket_forbidden: "ticket",
 };
@@ -161,9 +160,6 @@ export const FIELD_OF_BLOCK: Readonly<Record<LogBlock, RowField>> = {
 export function canEditLine(input: { readonly logging: boolean; readonly lineDate: string; readonly boardDate: string | null; readonly boardDirty: boolean }): boolean {
   return !input.logging && (!input.boardDirty || input.lineDate === input.boardDate);
 }
-
-/** Link "Mở Bộ rule" ẩn khi đang ghi lên Jira: rời trang lúc đó làm mất kết quả lô (hộp cũng không đóng được). */
-export const rulesLinkVisible = (phase: LogDialogPhase): boolean => phase !== "logging";
 
 function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
   return {

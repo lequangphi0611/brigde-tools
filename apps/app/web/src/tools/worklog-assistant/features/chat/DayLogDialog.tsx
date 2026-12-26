@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
-import { markLogReopen } from "../../shared/log-reopen.ts";
 import { worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey } from "./api.ts";
 import { editRequestOf } from "./edit-request.ts";
@@ -29,7 +28,6 @@ export function DayLogDialog({ date, onClose, onRefresh }: DayLogDialogProps) {
       boardDate={date}
       boardDirty={false}
       onEditLine={(target) => void navigate({ to: "/worklog-assistant/chat", search: { date: target.date }, state: { worklogEditRequest: editRequestOf(target, checks.current) } })}
-      onOpenRules={() => markLogReopen(window.history, { dates: [date], from: "day" })}
       onClose={onClose}
       onRefresh={(dates) => {
         for (const day of dates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });

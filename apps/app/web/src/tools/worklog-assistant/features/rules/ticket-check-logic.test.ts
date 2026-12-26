@@ -15,14 +15,13 @@ import {
   type TicketCheckTarget,
 } from "./ticket-check-logic.ts";
 
-function mapping(p: { project: string; kind: "A" | "B"; defaultLogTicket?: string | null; workTypeTickets?: Array<{ workType: string; ticket: string }>; jiraPrefixes?: string[]; patterns: string[] }): ProjectMappingDto {
+function mapping(p: { project: string; kind: "A" | "B"; defaultLogTicket?: string | null; workTypeTickets?: Array<{ workType: string; ticket: string }>; jiraPrefixes?: string[] }): ProjectMappingDto {
   return {
     project: p.project,
     kind: p.kind,
     defaultLogTicket: p.defaultLogTicket ?? null,
     workTypeTickets: p.workTypeTickets ?? [],
     signals: { jiraPrefixes: p.jiraPrefixes ?? [], repos: [], keywords: [] },
-    referencePatterns: p.patterns,
   };
 }
 
@@ -37,10 +36,9 @@ const RULES_T: ProjectMappingDto[] = [
       { workType: "review", ticket: "SMLOG-1" },
     ],
     jiraPrefixes: ["SM"],
-    patterns: ["sao-mai/{tên}#{số}"],
   }),
-  mapping({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], jiraPrefixes: ["CORE"], patterns: ["CORE-{số}"] }),
-  mapping({ project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7", patterns: ["ADM-{số}"] }),
+  mapping({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], jiraPrefixes: ["CORE"] }),
+  mapping({ project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7" }),
 ];
 
 const target = (ruleSetId: number, version: number, rows = RULES_T): TicketCheckTarget => ({ ruleSetId, version, rows: placeRowsOfMappings(rows) });

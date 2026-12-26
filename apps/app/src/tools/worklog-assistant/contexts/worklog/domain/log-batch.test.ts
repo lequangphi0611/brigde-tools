@@ -19,7 +19,7 @@ describe("batchSummaryOf (096 D-5, AC-11)", () => {
       versions: new Map([[D11, 3], [D10, 1]]),
       lines: [
         checked(1, D11, "SM-1", 60),
-        checked(2, D11, "SM-1", 30, ["reference_missing"]),
+        checked(2, D11, "SM-1", 30, ["description_missing"]),
         checked(3, D11, null, 30, ["ticket_missing"]),
         checked(4, D11, "SM-2", 30),
         checked(5, D11, "QQ-5", 45),

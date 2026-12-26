@@ -383,17 +383,6 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
               <dd>{copy.intro.kindABody}</dd>
               <dt>{copy.intro.kindB}</dt>
               <dd>{copy.intro.kindBBody}</dd>
-              <dt>{copy.intro.patterns}</dt>
-              <dd>
-                {copy.intro.patternsBefore}
-                {copy.intro.patternsExamples.map((ex, i) => (
-                  <span key={ex}>
-                    {i > 0 ? ", " : null}
-                    <code className={styles.mono}>{ex}</code>
-                  </span>
-                ))}
-                {copy.intro.patternsAfter}
-              </dd>
             </dl>
           </details>
         </div>

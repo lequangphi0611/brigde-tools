@@ -43,12 +43,12 @@ const row = (patch: Partial<BoardRow> = {}): BoardRow => ({
   ...patch,
 });
 
-const blocked = checksAfterPreview(NO_CHECKS, preview(["2026-12-11"], [line(1, "2026-12-11", { blocks: ["reference_missing", "ticket_not_found"] }), line(2, "2026-12-11")]));
+const blocked = checksAfterPreview(NO_CHECKS, preview(["2026-12-11"], [line(1, "2026-12-11", { blocks: ["description_missing", "ticket_not_found"] }), line(2, "2026-12-11")]));
 
 describe("lý do của lần kiểm trên dòng nháp", () => {
   it("chỉ dòng bị chặn có lý do, đúng câu của hộp log, gắn vào đúng ô", () => {
     const v = lineCheckView(blocked, row());
-    expect(v?.blocks.map((b) => b.label)).toEqual(["Thiếu tham chiếu đúng mẫu", "Jira không thấy ticket"]);
+    expect(v?.blocks.map((b) => b.label)).toEqual(["Thiếu description", "Jira không thấy ticket"]);
     expect([...(v?.fields ?? [])]).toEqual(["description", "ticket"]);
     expect(lineCheckView(blocked, row({ id: 2 }))).toBeNull();
     expect(lineCheckView(blocked, row({ id: null }))).toBeNull();
@@ -76,7 +76,7 @@ describe("lý do của lần kiểm trên dòng nháp", () => {
   });
 
   it("log xong: dòng đã ghi bỏ lý do, dòng lỗi mang câu lỗi của kết quả, dòng không gửi giữ lý do", () => {
-    const sent = preview(["2026-12-11"], [line(1, "2026-12-11", { blocks: ["reference_missing"] }), line(2, "2026-12-11"), line(3, "2026-12-11")]);
+    const sent = preview(["2026-12-11"], [line(1, "2026-12-11", { blocks: ["description_missing"] }), line(2, "2026-12-11"), line(3, "2026-12-11")]);
     const result: LogBatchResultDto = {
       results: [
         { entryId: 2, date: "2026-12-11", logTicket: "WEB-12", status: "logged" },

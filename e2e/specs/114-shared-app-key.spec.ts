@@ -64,7 +64,6 @@ const RULES = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["sao-mai/{tên}#{số}"],
   },
 ];
 const INSTRUCTION = "Họp: log vào ticket họp, làm tròn 15 phút";

@@ -32,9 +32,8 @@ const SAO_MAI: DraftRuleRow = {
   defaultLogTicket: "SM-1",
   workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
   signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-  referencePatterns: ["sao-mai/web#{số}"],
 };
-const HAI_AU: DraftRuleRow = { project: "Hải Âu", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["HA"], repos: [], keywords: [] }, referencePatterns: ["HA-{số}"] };
+const HAI_AU: DraftRuleRow = { project: "Hải Âu", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["HA"], repos: [], keywords: [] } };
 const RULES: DraftRuleSet = { ruleSetId: 1, version: 1, rows: [SAO_MAI, HAI_AU], instruction: "Description bắt đầu bằng động từ." };
 
 const wl = (date: string, hm: string, key: string, seconds: number, summary: string | null = `tiêu đề ${key}`, description: string | null = null): AnswerWorklog => ({
@@ -240,11 +239,11 @@ describe("101 rule (AC-9)", () => {
         "Description bắt đầu bằng động từ.",
       ].join("\n"),
     );
-    const bare: DraftRuleRow = { project: "Rỗng", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: [] };
+    const bare: DraftRuleRow = { project: "Rỗng", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } };
     expect(ruleReplyOf({ ...RULES, rows: [bare], instruction: "" }, "Rỗng", TODAY).text).toBe(
       ["Dự án Rỗng (kiểu A), bộ rule phiên bản 1:", "- Ticket log mặc định: chưa đặt", "- Ticket theo loại việc: không có", "- Mẫu tham chiếu: không có", "- Nhận diện: không có"].join("\n"),
     );
-    const full: DraftRuleRow = { ...SAO_MAI, workTypeTickets: [{ workType: "họp", ticket: "SM-2" }, { workType: "review", ticket: "SM-3" }], referencePatterns: ["a#{số}", "b#{số}"], signals: { jiraPrefixes: ["SM", "SMM"], repos: ["sao-mai/web"], keywords: ["sao mai"] } };
+    const full: DraftRuleRow = { ...SAO_MAI, workTypeTickets: [{ workType: "họp", ticket: "SM-2" }, { workType: "review", ticket: "SM-3" }], signals: { jiraPrefixes: ["SM", "SMM"], repos: ["sao-mai/web"], keywords: ["sao mai"] } };
     const long = ruleReplyOf({ ...RULES, rows: [full], instruction: "é".repeat(1500) }, "Sao Mai", TODAY).text.split("\n");
     expect(long.slice(2, 5)).toEqual(["- Ticket theo loại việc: họp → SM-2; review → SM-3", "- Mẫu tham chiếu: a#{số}; b#{số}", "- Nhận diện: tiền tố SM, SMM; repo sao-mai/web; từ khoá sao mai"]);
     expect(long.at(-1)).toBe(`${"é".repeat(1000)}…`);
@@ -264,7 +263,7 @@ describe("101 câu cố định, lỗi tham số, Jira (AC-9)", () => {
   it("other_person, unsupported", () => {
     expect(fixedReplyOf("other_person", TODAY)).toEqual({ answer: { type: "other_person", status: "answered", link: null, range: null, logged: null }, text: ANSWER_COPY.otherPerson });
     expect(fixedReplyOf("unsupported", TODAY).text).toBe(
-      "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào, mẫu tham chiếu và instruction của bộ rule.",
+      "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào và instruction của bộ rule.",
     );
   });
 
@@ -297,7 +296,7 @@ describe("101 câu cố định, lỗi tham số, Jira (AC-9)", () => {
   });
 
   it("chữ không quá 4000 code point", () => {
-    const huge: DraftRuleRow = { ...SAO_MAI, referencePatterns: Array.from({ length: 200 }, (_, i) => `pattern-rat-dai-${i}-${"x".repeat(30)}`) };
+    const huge: DraftRuleRow = { ...SAO_MAI, signals: { ...SAO_MAI.signals, keywords: Array.from({ length: 200 }, (_, i) => `tu-khoa-rat-dai-${i}-${"x".repeat(30)}`) } };
     const text = ruleReplyOf({ ...RULES, rows: [huge] }, "Sao Mai", TODAY).text;
     expect([...text].length).toBeLessThanOrEqual(MAX_ANSWER_TEXT_LENGTH);
     expect(text.endsWith("…")).toBe(true);

@@ -15,8 +15,8 @@ const T0 = "2026-12-11T03:00:00.000Z";
 const T1 = "2026-12-11T04:30:00.000Z";
 const MAI = 2;
 const AN = 3;
-const ops: ProjectMappingInput = { project: "Ops", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["OPS-{số}"] };
-const core: ProjectMappingInput = { ...ops, project: "Core API", referencePatterns: ["CORE-{số}"] };
+const ops: ProjectMappingInput = { project: "Ops", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } };
+const core: ProjectMappingInput = { ...ops, project: "Core API" };
 
 /** Người share đủ điều kiện: map giả (tài khoản, khoá, quyền tool do adapter thật ở composition root quyết). */
 class FakeOwners implements ShareOwnerDirectory {

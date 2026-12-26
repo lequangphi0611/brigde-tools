@@ -405,7 +405,7 @@ export async function saveDraftDay(date: string, payload: DraftDayPayload): Prom
 
 // ---- 096: xem trước và log lô lên Jira (`GET /log-batch/preview`, `POST /log-batch`, D-12) ----
 
-export type LogBlock = "future_date" | "ticket_missing" | "duration_missing" | "description_missing" | "reference_missing" | "ticket_not_found" | "ticket_forbidden";
+export type LogBlock = "future_date" | "ticket_missing" | "duration_missing" | "description_missing" | "ticket_not_found" | "ticket_forbidden";
 export type LogWarning = "outside_rules" | "ticket_from_ai_outside" | "possible_duplicate";
 /** 097 D-4: tiêu chí khớp và nguồn của worklog đã có mà dòng có thể trùng. */
 export type DuplicateMatch = "duration" | "description";
@@ -518,7 +518,7 @@ export type BatchOutcome = { readonly ok: true; readonly result: LogBatchResultD
 
 export const logBatchPreviewQueryKey = (dates: readonly string[]) => ["worklog-assistant", "log-batch-preview", dates.join(",")] as const;
 
-const BLOCKS: readonly string[] = ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"];
+const BLOCKS: readonly string[] = ["future_date", "ticket_missing", "duration_missing", "description_missing", "ticket_not_found", "ticket_forbidden"];
 const WARNINGS: readonly string[] = ["outside_rules", "ticket_from_ai_outside", "possible_duplicate"];
 const DUPLICATE_MATCHES: readonly string[] = ["duration", "description"];
 const DUPLICATE_SOURCES: readonly string[] = ["tool", "jira"];

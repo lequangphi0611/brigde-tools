@@ -1080,7 +1080,6 @@ function draftRuleSetOf(s: RuleSetSnapshot): DraftRuleSet {
       defaultLogTicket: r.defaultLogTicket,
       workTypeTickets: r.workTypeTickets.map((t) => ({ workType: t.workType, ticket: t.ticket })),
       signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
-      referencePatterns: [...r.referencePatterns],
     })),
   };
 }

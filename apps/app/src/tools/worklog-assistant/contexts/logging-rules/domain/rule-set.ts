@@ -65,15 +65,18 @@ export interface RuleSetDetail extends RuleSetSummary {
 /**
  * Dạng JSON chuẩn của nội dung: khoá theo thứ tự cố định, nên hai nội dung bằng nhau ⇔ hai chuỗi bằng nhau. 094: khoá `instruction` chỉ có
  * khi khác rỗng, nên mọi phiên bản 093 (`{"rows":[...]}`) đã ở dạng chuẩn (đọc ra `instruction: ""`). Thuần.
+ *
+ * 192 AC-29: mẫu tham chiếu đã bỏ. Khoá `referencePatterns` vẫn ghi `[]` để bản app cũ đọc được sau `service rollback`; `storedPatterns`
+ * (theo thứ tự dòng) chỉ để repository dựng lại đúng chuỗi của phiên bản cũ còn mẫu.
  */
-export function ruleSetContentJson(content: RuleSetContent): string {
-  const rows = content.rows.map((r) => ({
+export function ruleSetContentJson(content: RuleSetContent, storedPatterns: ReadonlyArray<readonly string[]> = []): string {
+  const rows = content.rows.map((r, i) => ({
     project: r.project,
     kind: r.kind,
     defaultLogTicket: r.defaultLogTicket,
     workTypeTickets: r.workTypeTickets.map((w) => ({ workType: w.workType, ticket: w.ticket })),
     signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
-    referencePatterns: [...r.referencePatterns],
+    referencePatterns: [...(storedPatterns[i] ?? [])],
   }));
   return JSON.stringify(content.instruction === "" ? { rows } : { rows, instruction: content.instruction });
 }

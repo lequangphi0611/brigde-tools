@@ -55,7 +55,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: WorkTypeTicket[];
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 interface RuleSetDto {
   id: number;
@@ -72,7 +71,6 @@ function mapping(p: {
   jiraPrefixes?: string[];
   repos?: string[];
   keywords?: string[];
-  referencePatterns: string[];
 }): ProjectMapping {
   return {
     project: p.project,
@@ -80,7 +78,6 @@ function mapping(p: {
     defaultLogTicket: p.defaultLogTicket ?? null,
     workTypeTickets: p.workTypeTickets ?? [],
     signals: { jiraPrefixes: p.jiraPrefixes ?? [], repos: p.repos ?? [], keywords: p.keywords ?? [] },
-    referencePatterns: p.referencePatterns,
   };
 }
 
@@ -96,7 +93,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: [GHES_PATTERN_ALIAS, ORG_PATTERN],
   },
   {
     project: "Core API",
@@ -104,7 +100,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 /** Dạng chuẩn của RULES_INPUT. */
@@ -117,14 +112,13 @@ const RULES_V1: ProjectMapping[] = [
     jiraPrefixes: ["SM"],
     repos: ["sao-mai/web"],
     keywords: ["sao mai"],
-    referencePatterns: [GHES_PATTERN, ORG_PATTERN],
   }),
-  mapping({ project: "Core API", kind: "A", defaultLogTicket: null, jiraPrefixes: ["CORE"], referencePatterns: ["CORE-{số}"] }),
+  mapping({ project: "Core API", kind: "A", defaultLogTicket: null, jiraPrefixes: ["CORE"] }),
 ];
 /** AC-3: thêm mẫu "SM-{số}" cho Sao Mai. */
 const SM_PATTERN = "SM-{số}";
 function withSaoMaiPatterns(rows: ProjectMapping[], extra: string): ProjectMapping[] {
-  return rows.map((r, i) => (i === 0 ? { ...r, referencePatterns: [...r.referencePatterns, extra] } : r));
+  return rows.map((r, i) => (i === 0 ? { ...r } : r));
 }
 const RULES_V2_AC3 = withSaoMaiPatterns(RULES_V1, SM_PATTERN);
 
@@ -556,7 +550,7 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   await wtRowOf(sm, 1).getByTestId("worklog-rules-work-type").fill("Họp");
   await wtRowOf(sm, 1).getByTestId("worklog-rules-work-type-ticket").fill("SMLOG-3");
   // Thêm dự án thứ ba kiểu A tên "sao mai" (trùng, khác hoa thường) với mẫu "X-{số}".
-  await addRow(page, 2, mapping({ project: "sao mai", kind: "A", referencePatterns: ["X-{số}"] }));
+  await addRow(page, 2, mapping({ project: "sao mai", kind: "A" }));
 
   const { body } = await clickSave(page);
   expect(body.status, body.text).toBe(400);
@@ -625,7 +619,7 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   const v2: ProjectMapping[] = [
     { ...RULES_V1[0]!, workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }, { workType: "review", ticket: "SMLOG-3" }] },
     RULES_V1[1]!,
-    mapping({ project: "Sao Mai 2", kind: "A", referencePatterns: ["X-{số}"] }),
+    mapping({ project: "Sao Mai 2", kind: "A" }),
   ];
   await expectRuleSet(page.request, 2, NOW_ISO, v2);
   await expectRows(page, v2);
@@ -646,7 +640,7 @@ test("AC-5 Mẫu tham chiếu: cú pháp hợp lệ và các lỗi", async ({ pa
   await actAs(harness, context, baseURL!, MAI);
   await openRules(page);
   await expectEmptyPage(page);
-  await addRow(page, 0, mapping({ project: "Core API", kind: "A", referencePatterns: [] }));
+  await addRow(page, 0, mapping({ project: "Core API", kind: "A" }));
   const row = rowOf(page, 0);
   const patterns = row.getByTestId("worklog-rules-patterns");
 
@@ -691,7 +685,7 @@ test("AC-5 Mẫu tham chiếu: cú pháp hợp lệ và các lỗi", async ({ pa
   const ok = await clickSave(page);
   expect(ok.body.status, ok.body.text).toBe(200);
   await expectSaved(page, 1, true);
-  const want = mapping({ project: "Core API", kind: "A", referencePatterns: ["CORE-{số}", "org/{tên}#{số}", URL_PATTERN] });
+  const want = mapping({ project: "Core API", kind: "A" });
   await expect(patterns).toHaveValue(want.referencePatterns.join("\n"));
   await expectRows(page, [want]);
   await expectRuleSet(page.request, 1, NOW_ISO, [want]);
@@ -701,7 +695,7 @@ test("AC-6 Giới hạn và thân request (API)", async ({ page, context, baseUR
   await standard(harness);
   await actAs(harness, context, baseURL!, MAI);
   const api = page.request;
-  const ok = (project: string, extra: Partial<Parameters<typeof mapping>[0]> = {}) => mapping({ project, referencePatterns: ["X-{số}"], ...extra });
+  const ok = (project: string, extra: Partial<Parameters<typeof mapping>[0]> = {}) => mapping({ project, ...extra });
   const range = <T>(n: number, f: (k: number) => T): T[] => Array.from({ length: n }, (_, k) => f(k));
   const expectRuleSetError = async (rows: unknown[], issues: Array<{ path: string; code: string }>) => {
     const body = await putRules(api, { baseVersion: null, rows });
@@ -774,7 +768,7 @@ test("AC-7 Hai tab: không ghi đè im lặng", async ({ page, context, baseURL,
   await expectRows(tabB, RULES_V1);
 
   // Tab A thêm "Ops" và lưu.
-  const ops = mapping({ project: "Ops", kind: "A", referencePatterns: ["OPS-{số}"] });
+  const ops = mapping({ project: "Ops", kind: "A" });
   await addRow(tabA, 2, ops);
   const a = await clickSave(tabA);
   expect(a.body.status, a.body.text).toBe(200);
@@ -848,7 +842,7 @@ test("AC-8 Bộ rule là của từng người; quyền", async ({ page, baseURL
   expect(anEmpty.json).toEqual({ ruleSet: null });
 
   // an lưu bộ của mình qua UI: phiên bản của an bắt đầu từ 1; bộ của mai không đổi.
-  const anRow = mapping({ project: "Dự án của An", kind: "A", referencePatterns: ["AN-{số}"] });
+  const anRow = mapping({ project: "Dự án của An", kind: "A" });
   await addRow(an.page, 0, anRow);
   const anSave = await clickSave(an.page);
   expect(anSave.body.status, anSave.body.text).toBe(200);

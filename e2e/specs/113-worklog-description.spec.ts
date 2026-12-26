@@ -94,7 +94,6 @@ const SERVER_RULES = [
     defaultLogTicket: "ABC-1",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["ABC", "OPS"], repos: ["sao-mai/web"], keywords: [] },
-    referencePatterns: ["sao-mai/{tên}#{số}"],
   },
 ];
 /** Bộ rule của mai (Cloud, AC-5), như 102 AC-7. */
@@ -105,7 +104,6 @@ const CLOUD_RULES = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["sao-mai/{tên}#{số}"],
   },
 ];
 

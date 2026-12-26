@@ -1,4 +1,3 @@
-import { referenceMatches } from "./reference-match.ts";
 import type { VnDate } from "./vn-date.ts";
 import type { DraftEntry, DraftRuleRow, DraftRuleSet } from "./worklog-draft.ts";
 
@@ -12,7 +11,7 @@ export const MAX_BATCH_LINES = 30;
 export const MAX_PREVIEW_TICKETS = 30;
 
 /** Mã chặn theo thứ tự cố định (096 D-4): dòng có ít nhất một mã không được log, ở lại nháp. */
-export const LOG_BLOCKS = ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"] as const;
+export const LOG_BLOCKS = ["future_date", "ticket_missing", "duration_missing", "description_missing", "ticket_not_found", "ticket_forbidden"] as const;
 export type LogBlock = (typeof LOG_BLOCKS)[number];
 /** Cảnh báo (không chặn), theo thứ tự cố định. `possible_duplicate` (097) chỉ thêm lúc xem trước, bởi `withDuplicateWarning`, không bởi `checkDraftLine`. */
 export const LOG_WARNINGS = ["outside_rules", "ticket_from_ai_outside", "possible_duplicate"] as const;
@@ -44,19 +43,6 @@ export function projectsOfLine(logTicket: string | null, ruleSet: DraftRuleSet |
   return ruleSet.rows.filter((row) => row.kind === "A" && row.signals.jiraPrefixes.some((p) => p.toUpperCase() === prefix)).map((row) => ({ row, via: "jira_prefix" as const }));
 }
 
-/**
- * Dòng có tham chiếu cho một dự án ứng viên (096 D-4, Câu hỏi 1): dòng log vào ticket theo loại việc của dự án được miễn; dự án kiểu A thì
- * chính ticket log khớp một mẫu cũng tính; còn lại description phải chứa đoạn khớp một mẫu của dự án ("khớp một là đủ"). Dự án không có mẫu
- * nào → không có gì để kiểm (qua). `workRef` không xét (Câu hỏi 2).
- */
-function hasReference(project: LineProject, logTicket: string, description: string): boolean {
-  if (project.via === "work_type_ticket") return true;
-  const patterns = project.row.referencePatterns;
-  if (patterns.length === 0) return true;
-  if (project.row.kind === "A" && patterns.some((p) => referenceMatches(p, logTicket))) return true;
-  return patterns.some((p) => referenceMatches(p, description));
-}
-
 /** Kết quả đọc ticket lúc xem trước (chỉ hai ca chặn; ticket đọc được hay chưa đọc → không có mục). */
 export type IssueCheck = "not_found" | "forbidden";
 
@@ -68,8 +54,8 @@ export interface DraftLineCheck {
 
 /**
  * Kiểm một dòng nháp (096 D-4). `issueChecks`: kết quả `readIssue` theo khoá ticket (chỉ khi xem trước; khi log thì rỗng, không đọc Jira).
- * Mã chặn theo thứ tự `LOG_BLOCKS`; `reference_missing` chỉ xét khi dòng có ticket và description (thiếu một trong hai đã bị chặn bằng mã
- * riêng). Cảnh báo `outside_rules` khi dòng có ticket mà không dự án nào (gồm cả khi chưa có bộ rule); `ticket_from_ai_outside` khi
+ * Mã chặn theo thứ tự `LOG_BLOCKS`. Mẫu tham chiếu không còn được kiểm (192 AC-29).
+ * Cảnh báo `outside_rules` khi dòng có ticket mà không dự án nào (gồm cả khi chưa có bộ rule); `ticket_from_ai_outside` khi
  * `ticketSource = outside`. Thuần.
  */
 export function checkDraftLine(
@@ -84,9 +70,6 @@ export function checkDraftLine(
   if (entry.durationMinutes === null) blocks.push("duration_missing");
   if (description === "") blocks.push("description_missing");
   const projects = projectsOfLine(entry.logTicket, ctx.ruleSet);
-  if (entry.logTicket !== null && description !== "" && projects.length > 0 && !projects.some((p) => hasReference(p, entry.logTicket ?? "", description))) {
-    blocks.push("reference_missing");
-  }
   const issue = entry.logTicket === null ? undefined : ctx.issueChecks?.get(entry.logTicket);
   if (issue === "not_found") blocks.push("ticket_not_found");
   if (issue === "forbidden") blocks.push("ticket_forbidden");

@@ -80,7 +80,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: Array<{ workType: string; ticket: string }>;
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 /** Bộ "Chính" phiên bản 1 (xem chú thích đầu file về mẫu `SM-{số}`). */
 const SAO_MAI_RULES: ProjectMapping[] = [
@@ -90,7 +89,6 @@ const SAO_MAI_RULES: ProjectMapping[] = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "Họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["SM-{số}"],
   },
 ];
 /** Bộ "Phụ" của mai (AC-6) và bộ riêng của lan. */
@@ -101,7 +99,6 @@ const CORE_RULES: ProjectMapping[] = [
     defaultLogTicket: "CORE-1",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 const SET_MAIN = "Chính";

@@ -21,7 +21,6 @@ import type { RuleSetShare, SharedRuleSet, SharedRuleSetSummary } from "../conte
 import type { RuleSetDetail, RuleSetSnapshot, RuleSetSummary } from "../contexts/logging-rules/domain/rule-set.ts";
 import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruction.ts";
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
-import { MAX_REFERENCE_PATTERN_LENGTH } from "../contexts/logging-rules/domain/reference-pattern.ts";
 import type { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
@@ -109,7 +108,7 @@ const reminderTimesSchema = z.object({ times: z.array(z.unknown()) }).strict();
  */
 const MAX_BODY_ARRAY = 1000;
 /**
- * Trần độ dài một chuỗi thô (đơn vị UTF-16, trước trim/NFC). Gấp nhiều lần chuỗi hợp lệ dài nhất (mẫu 300 code point ≤ 600 đơn vị kể cả
+ * Trần độ dài một chuỗi thô (đơn vị UTF-16, trước trim/NFC). Gấp nhiều lần chuỗi hợp lệ dài nhất (khoá ticket, repo ≤ 300 code point ≤ 600 đơn vị kể cả
  * ký tự ngoài BMP; dạng NFD tiếng Việt ≤ 3 code point/ký tự = 900), nên chuỗi hợp lệ hay chỉ hơi quá giới hạn vẫn tới domain và nhận đúng
  * `too_long`; chỉ chuỗi vô lý mới bị chặn ở đây.
  */
@@ -123,7 +122,6 @@ const projectMappingInputSchema = z
     defaultLogTicket: rawString.nullable(),
     workTypeTickets: z.array(z.object({ workType: rawString, ticket: rawString }).strict()).max(MAX_BODY_ARRAY),
     signals: z.object({ jiraPrefixes: rawStrings, repos: rawStrings, keywords: rawStrings }).strict(),
-    referencePatterns: rawStrings,
   })
   .strict();
 /**
@@ -176,8 +174,7 @@ export function maxValidRuleSetBodyBytes(): number {
     str(L.projectLength) +
     str(MAX_LOG_TICKET_LENGTH) +
     L.workTypeTickets * (30 + str(L.workTypeLength) + str(MAX_LOG_TICKET_LENGTH)) +
-    L.signalItems * (str(MAX_JIRA_PREFIX_LENGTH) + str(L.repoLength) + str(L.keywordLength)) +
-    L.referencePatterns * str(MAX_REFERENCE_PATTERN_LENGTH);
+    L.signalItems * (str(MAX_JIRA_PREFIX_LENGTH) + str(L.repoLength) + str(L.keywordLength));
   // 094: `ruleSetId` (số) + `instruction` hợp lệ dài nhất (`\n`/`\t` escape 2 byte, mọi ký tự khác ≤ 4 byte).
   const extra094 = 40 + 20 + str(MAX_INSTRUCTION_LENGTH);
   return 100 + L.rows * row + extra094;

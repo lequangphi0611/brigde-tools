@@ -17,6 +17,7 @@ const contentSchema = z
           defaultLogTicket: z.string().nullable(),
           workTypeTickets: z.array(z.object({ workType: z.string(), ticket: z.string() }).strict()),
           signals: z.object({ jiraPrefixes: strings, repos: strings, keywords: strings }).strict(),
+          // 192 AC-29: phiên bản cũ còn mẫu tham chiếu; đọc để kiểm dạng chuẩn rồi bỏ.
           referencePatterns: strings,
         })
         .strict(),
@@ -43,10 +44,12 @@ function contentOf(raw: string): RuleSetContent {
   }
   const shaped = contentSchema.safeParse(json);
   if (!shaped.success) throw new StorageError("corrupt", "logging_rule_set_version.content sai schema");
-  // Giá trị đã qua kiểm khi lưu (bất biến): mang brand `LogTicket` / `ReferencePattern` mà không kiểm lại; instruction không kiểm lại luật
+  // Giá trị đã qua kiểm khi lưu (bất biến): mang brand `LogTicket` mà không kiểm lại; instruction không kiểm lại luật
   // (độ dài, ký tự) mà chỉ hình dạng. `"instruction":""` không phải dạng chuẩn → corrupt ở bước dưới.
-  const content = { rows: shaped.data.rows, instruction: shaped.data.instruction ?? "" } as unknown as RuleSetContent;
-  if (ruleSetContentJson(content) !== raw) throw new StorageError("corrupt", "logging_rule_set_version.content không ở dạng chuẩn");
+  const rows = shaped.data.rows.map(({ referencePatterns: _dropped, ...row }) => row);
+  const content = { rows, instruction: shaped.data.instruction ?? "" } as unknown as RuleSetContent;
+  const storedPatterns = shaped.data.rows.map((r) => r.referencePatterns);
+  if (ruleSetContentJson(content, storedPatterns) !== raw) throw new StorageError("corrupt", "logging_rule_set_version.content không ở dạng chuẩn");
   return content;
 }
 

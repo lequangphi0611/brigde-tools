@@ -5,7 +5,6 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { dayBar, dayParamOf } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
-import { readLogReopen, takeLogReopen } from "../../shared/log-reopen.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { useWorklogReminder } from "../reminder/index.ts";
 import { DayDrafts } from "./DayDrafts.tsx";
@@ -45,12 +44,8 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
   const drafts = useDayDrafts(draftDate);
   const draftView = draftBlockView(view.state, drafts.read);
   const connected = view.state !== "unset" && view.state !== "not_connected" && view.state !== "needs_reentry";
-  // Hộp ở mức trang, không trong khối nháp: log xong khối nháp mất mà kết quả vẫn phải còn. Back từ Bộ rule thì mở lại.
-  const [logDate, setLogDate] = useState<string | null>(() => {
-    const reopen = readLogReopen(window.history.state);
-    return reopen?.from === "day" ? (reopen.dates[0] ?? null) : null;
-  });
-  useEffect(() => takeLogReopen(window.history), []);
+  // Hộp ở mức trang, không trong khối nháp: log xong khối nháp mất mà kết quả vẫn phải còn.
+  const [logDate, setLogDate] = useState<string | null>(null);
   const draftBlock =
     draftView.kind === "hidden" || draftDate === null ? null : (
       <DayDrafts

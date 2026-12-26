@@ -5,11 +5,10 @@ import { Dialog } from "../../../../shared/ui/Dialog.tsx";
 import { IconClock, IconExternal, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { patternsForTicket, useActiveRuleRows } from "../rules/index.ts";
 import { copy } from "./chat-copy.ts";
 import type { EditTarget } from "./edit-request.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
-import { noticeForFlavor, canEditLine, previewNoticeView, resultView, rulesLinkVisible, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
+import { noticeForFlavor, canEditLine, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
 import type { LogBatchPreviewDto, LogBatchResultDto } from "./api.ts";
@@ -19,8 +18,6 @@ interface LogBatchDialogProps {
   readonly boardDate: string | null;
   readonly boardDirty: boolean;
   readonly onEditLine: (target: EditTarget) => void;
-  /** Sắp sang Bộ rule từ hộp này: trang đánh dấu để Back mở lại hộp. */
-  readonly onOpenRules: () => void;
   /** Ngày gửi cho preview: `[ngày đang xem]` từ bảng, 31 ngày tới hôm nay từ "Log đi". */
   readonly dates: readonly string[];
   readonly onClose: () => void;
@@ -37,7 +34,7 @@ const t = copy.logBatch;
  * Hộp xác nhận và kết quả log lên Jira (096 UI-2): `Dialog` `wide`, `data-state` = checking | ready | logging | done | error. Đầu (tiêu đề,
  * focus đầu để Enter không ghi Jira), thân cuộn (vùng alert, tóm tắt, ngày, ticket, dòng; hoặc kết quả theo dòng), chân đứng yên (nút).
  */
-export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpenRules, onClose, onRefresh, onChecked, onLogged }: LogBatchDialogProps) {
+export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onClose, onRefresh, onChecked, onLogged }: LogBatchDialogProps) {
   const titleId = useId();
   const summaryId = useId();
   const resultSummaryId = useId();
@@ -45,7 +42,6 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpe
   const resultRef = useRef<HTMLDivElement>(null);
   const b = useLogBatch(dates, onRefresh);
   const flavor = useJiraFlavor();
-  const ruleRows = useActiveRuleRows();
   const { phase } = b;
 
   const preview = b.read?.ok === true ? b.read.preview : null;
@@ -113,13 +109,7 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onOpe
             view={view}
             summaryId={summaryId}
             disabled={logging}
-            rulesLink={rulesLinkVisible(phase)}
             onToggle={b.toggle}
-            ruleRows={ruleRows}
-            onNavigate={() => {
-              onOpenRules();
-              onClose();
-            }}
             canEdit={(date) => canEditLine({ logging, lineDate: date, boardDate, boardDirty })}
             onEditLine={onEditLine}
           />
@@ -232,15 +222,11 @@ interface SelectionBodyProps {
   readonly summaryId: string;
   readonly disabled: boolean;
   readonly onToggle: (date: string, selected: boolean) => void;
-  /** 191 B1: dòng dự án của bộ rule đang dùng, để câu nhắc tham chiếu nói đúng mẫu. */
-  readonly ruleRows: ReturnType<typeof useActiveRuleRows>;
-  readonly onNavigate: () => void;
-  readonly rulesLink: boolean;
   readonly canEdit: (date: string) => boolean;
   readonly onEditLine: (target: EditTarget) => void;
 }
 
-function SelectionBody({ view, summaryId, disabled, rulesLink, canEdit, onEditLine, onToggle, ruleRows, onNavigate }: SelectionBodyProps) {
+function SelectionBody({ view, summaryId, disabled, canEdit, onEditLine, onToggle }: SelectionBodyProps) {
   const base = useId();
   const ticketsHeadingId = `${base}-tickets`;
   const blocked = view.summary.blocked > 0;
@@ -374,9 +360,6 @@ function SelectionBody({ view, summaryId, disabled, rulesLink, canEdit, onEditLi
                       </div>
                     ) : null}
                     {l.blocks.some((c) => c.code === "ticket_not_found") ? <p className={`${styles.muted} ${styles.ticketHelp} t-meta`}>{t.ticketNotFoundHelp}</p> : null}
-                    {l.blocks.some((c) => c.code === "reference_missing") ? (
-                      <ReferenceHelp ticket={l.ticket} ruleRows={ruleRows} linkVisible={rulesLink} onNavigate={onNavigate} />
-                    ) : null}
                     {l.duplicates.length > 0 ? (
                       <ul className={styles.dups}>
                         {l.duplicates.map((d) => (
@@ -401,24 +384,6 @@ function SelectionBody({ view, summaryId, disabled, rulesLink, canEdit, onEditLi
         </section>
       ) : null}
     </>
-  );
-}
-
-/** Câu dưới dòng bị chặn vì tham chiếu (191 B1): nói mẫu của dự án khi chắc dự án nào, kèm lối sang Bộ rule. */
-/** `linkVisible`: đang ghi lên Jira thì không có link, vì rời trang lúc đó làm mất kết quả lô (hộp cũng không đóng được). */
-function ReferenceHelp({ ticket, ruleRows, linkVisible, onNavigate }: { readonly ticket: string; readonly ruleRows: ReturnType<typeof useActiveRuleRows>; readonly linkVisible: boolean; readonly onNavigate: () => void }) {
-  const found = patternsForTicket(ticket, ruleRows);
-  return (
-    <div className={`${styles.help} t-meta`}>
-      <p className={styles.muted} data-testid="worklog-log-block-help">
-        {found === null ? t.referenceHelp : t.referenceHelpFor(found.project, found.patterns)}
-      </p>
-      {linkVisible ? (
-        <Link to="/worklog-assistant/rules" className={styles.link} data-testid="worklog-log-rules-link" onClick={onNavigate}>
-          {t.rulesLink}
-        </Link>
-      ) : null}
-    </div>
   );
 }
 

@@ -55,7 +55,6 @@ export function RuleRowCard({ row, index, idBase, errors, onField, onKind, onWor
   const projectErrors = errorsOf("project");
   const ticketErrors = errorsOf("defaultLogTicket");
   const workTypeListErrors = errorsOf("workTypes");
-  const patternErrors = errorsOf("patterns");
   const full = row.workTypes.length >= MAX_WORK_TYPES;
 
   const signal = (field: "prefixes" | "repos" | "keywords", label: string, sans: boolean) => {
@@ -226,32 +225,6 @@ export function RuleRowCard({ row, index, idBase, errors, onField, onKind, onWor
             {signal("repos", copy.label.repos, false)}
             {signal("keywords", copy.label.keywords, true)}
           </div>
-        </div>
-      </div>
-
-      <div className={styles.field}>
-        {/* 192: "Bắt buộc" đứng ngay sau tên ô; ngoài `label` để tên a11y của ô không đổi. */}
-        <span className={styles.labelLine}>
-          <label htmlFor={id("patterns")} className={`${styles.label} t-label`}>{copy.label.patterns}</label>
-          <span id={id("patterns-required")} className={`${styles.required} t-meta`}>{copy.patternsRequired}</span>
-        </span>
-        <div className={styles.control}>
-          <textarea
-            id={id("patterns")}
-            className={styles.textarea}
-            data-testid="worklog-rules-patterns"
-            value={row.patterns}
-            rows={textareaRows(row.patterns)}
-            spellCheck={false}
-            autoCapitalize="off"
-            aria-invalid={invalid(patternErrors)}
-            aria-describedby={describedBy([id("patterns-required"), id("patterns-hint"), ...errIds(patternErrors)])}
-            onChange={(e) => onField("patterns", e.target.value)}
-          />
-          <FieldErrors errors={patternErrors} idBase={idBase} />
-          <p id={id("patterns-hint")} className={`${styles.muted} t-meta`}>
-            {copy.hint.patterns}
-          </p>
         </div>
       </div>
     </section>

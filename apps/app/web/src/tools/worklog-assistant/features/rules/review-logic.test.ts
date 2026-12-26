@@ -13,7 +13,6 @@ const ROWS: RuleSetDetailDto["rows"] = [
     defaultLogTicket: null,
     workTypeTickets: [],
     signals: { jiraPrefixes: [], repos: [], keywords: [] },
-    referencePatterns: ["OPS-{số}"],
   },
 ];
 const INSTR_V = "Comment: [{ticket}] mô tả ngắn";

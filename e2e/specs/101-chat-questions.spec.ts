@@ -95,7 +95,6 @@ const MAI_RULES = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-    referencePatterns: ["sao-mai/web#{số}"],
   },
   {
     project: "Hải Âu",
@@ -103,7 +102,6 @@ const MAI_RULES = [
     defaultLogTicket: null,
     workTypeTickets: [],
     signals: { jiraPrefixes: ["HA"], repos: [], keywords: [] },
-    referencePatterns: ["HA-{số}"],
   },
 ];
 const INSTRUCTION = "Description bắt đầu bằng động từ.";
