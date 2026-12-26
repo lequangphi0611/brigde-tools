@@ -124,7 +124,7 @@ Scenario: AC-11 Bảng không nhảy
   Then dòng việc không cao thêm
   When đánh dấu một việc chưa có cờ và hạn
   Then dòng cao thêm đúng bằng khi đánh dấu Quan trọng, không hơn
-  And không việc, sticky hay mục nào đổi thứ tự; việc không có nhãn cao đúng như trước story này
+  And không việc, sticky hay mục nào đổi thứ tự; việc không có nhãn cao đúng như trước story này (trừ dải Hôm nay ở 900–1099px và dưới 600px: mục có cờ hoặc hạn cao thêm vì nhãn chủ đề xuống dưới và cách ra 4px)
 
 Scenario: AC-12 Luật API, dữ liệu, riêng tư
   Then PUT "/api/todo/signals/doing" nhận { item: { kind: "task", id }, doing: boolean }, trả { ok: true }; gửi lại cùng giá trị vẫn thành công
@@ -251,3 +251,8 @@ Mỗi bước một commit, theo TDD.
 | GATE 1, 2 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user, gồm khoá lại 146a (10 thành 11 lần Tab), 162 và 197; bỏ canvas vì theo khuôn cờ Quan trọng, soát trên màn thật |
 | Ghi chú cho implementer | 2026-12-26 | Từ lượt soát 197: ở 900–1099px cột tên của dải chỉ khoảng 95px, `.signals` nên trải `grid-column: 3 / -1` và đẩy `.topic` xuống hàng 3 như `PlanStrip.module.css` (không phá 147, 150a); giữ viền và biểu tượng của nhãn; chụp thêm bề rộng 900 và một dòng đủ mọi dấu |
 | 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 34 test đỏ vì thiếu tính năng. Đổi 146a (trần 11 lần Tab), 162 (thêm mục, trần 11), 197 (hai danh sách mục; `inSticky` spec bỏ sót). GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |
+| 4 Implement | 2026-12-26 | Migration 0052, `SetDoing`, route, nhãn và mục menu; luật cờ và nhãn gom vào `set-mark.ts` |
+| 5b Dùng thử | 2026-12-26 | Agent `user-tester` (Lan): làm được cả năm việc, không đoán sai lần nào. Góp ý: việc Đang làm nằm ngoài Hôm nay chỉ thấy ở sticky, dải không nhắc |
+| 5c Soát màn thật | 2026-12-26 | Designer soát: đạt; hai `nên sửa` về khoảng cách đã sửa. Cột tên hẹp ở việc gốc đủ dấu: story sau (phải đổi 197 AC-6) |
+| 6 Review | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE. Should-fix (AC-11 chưa nói ngoại lệ 900–1099px) đã ghi vào AC; nit chú thích và `export` đã sửa |
+| 6b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: một note |

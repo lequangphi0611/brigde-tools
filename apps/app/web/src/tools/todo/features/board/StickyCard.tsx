@@ -352,7 +352,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
     /** Dòng cuối của sticky phải cuộn: chữ vừa hiện phải còn trong tầm nhìn. */
     const revealThen = (send: () => Promise<boolean>): void => {
       revealRows.current = { first: clientKey, last: clientKey };
-      // Việc đã bị xoá ở nơi khác thì dòng mất lúc menu mở: `onVanished` lo focus.
+      // Cờ Quan trọng để menu mở: việc đã bị xoá ở nơi khác thì `onVanished` lo focus.
       void send();
     };
     return {

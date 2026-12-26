@@ -15,7 +15,7 @@ export interface SetMarkDeps {
 }
 
 /** Một dấu có mốc: đọc mốc đang có và ghi mốc mới. */
-export interface Mark {
+interface Mark {
   readonly read: (signal: PrioritySignal) => string | null;
   readonly write: (repository: SignalRepository, userId: number, ref: ItemRef, at: string | null) => void;
 }
