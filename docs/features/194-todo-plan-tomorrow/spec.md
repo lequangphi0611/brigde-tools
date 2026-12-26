@@ -1,6 +1,6 @@
 # 194 — Kế hoạch ngày mai
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: todo
 - Context: Task Board
 - Cần UI: có
@@ -8,7 +8,7 @@
 
 > **Nguồn:** `docs/product/tools/todo/roadmap.md` (mục M3b, dòng 194), `docs/features/147-todo-today-strip/spec.md`, `docs/features/151a-todo-today-suggestions/spec.md`, `docs/domain/bounded-contexts/task-board.md`. Yêu cầu của user (2026-12-26): "ở todo có thể lên kế hoạch cho ngày mai, badge riêng ở todo để biết có bao nhiêu việc". "Đang làm" là 195, số ở sidebar là 196.
 
-**User đã chốt:** "ngày mai" là ngày làm việc kế tiếp (bỏ thứ Bảy, Chủ nhật, chưa tính ngày lễ), nút ghi rõ thứ và ngày; số việc nằm ở tiêu đề khu "Ngày mai (n)"; tới ngày thì việc tự ở trong Hôm nay; khu nằm cạnh dải Hôm nay và xếp thứ tự được; chữ khác hẳn nút "Ngày mai" của "Đặt hạn".
+**User đã chốt:** "ngày mai" là ngày làm việc kế tiếp (bỏ thứ Bảy, Chủ nhật, chưa tính ngày lễ), nút ghi rõ thứ và ngày; số việc nằm ở tiêu đề khu: "Ngày mai (n)" kèm thứ và ngày, riêng Thứ Sáu và Thứ Bảy ghi "Thứ Hai 28/12 (n)"; tới ngày thì việc tự ở trong Hôm nay; khu nằm cạnh dải Hôm nay và xếp thứ tự được; chữ khác hẳn nút "Ngày mai" của "Đặt hạn".
 
 ## User story
 Là người có việc rải ở nhiều sticky, tôi muốn cuối ngày xếp sẵn việc cho ngày làm việc kế tiếp, để sáng hôm đó mở bảng là có ngay danh sách mà không phải chọn lại từ đầu.
@@ -18,7 +18,7 @@ Là người có việc rải ở nhiều sticky, tôi muốn cuối ngày xếp
 
 1. **Vào từ đâu:** cuối giờ chiều, đang ở `/todo` tick nốt việc trong ngày.
 2. **Lần đầu:** chưa có kế hoạch thì không có khu nào thêm. Lối vào là ⋯ của việc, ngay dưới "Đưa vào Hôm nay" (AC-1, AC-2).
-3. **Chọn:** ⋯ → "Đưa vào Thứ Hai 28/12". Biết đã xong: khu "Ngày mai (1)" hiện ra với việc đó (AC-1).
+3. **Chọn:** ⋯ → "Đưa vào Thứ Hai 28/12". Biết đã xong: khu "Ngày mai (1)" (Thứ Sáu, Thứ Bảy: "Thứ Hai 28/12 (1)") hiện ra với việc đó (AC-1, AC-3).
 4. **Xếp, đổi ý:** ⋯ của mục trong khu (AC-6).
 5. **Sáng hôm đó:** việc đã ở trong Hôm nay, đúng thứ tự; khu "Ngày mai" trống nên không hiện (AC-4).
 6. **Khi lỗi:** khu về như trước lần bấm, khay báo lý do (AC-13).
@@ -66,6 +66,7 @@ Scenario: AC-3 Ngày kế hoạch bỏ qua cuối tuần
   When mở ⋯ của một việc vào Thứ Năm 03/12, Thứ Sáu 04/12, Thứ Bảy 05/12, Chủ nhật 06/12
   Then mục lần lượt ghi "Đưa vào Thứ Sáu 04/12", rồi ba lần "Đưa vào Thứ Hai 07/12"
   And Thứ Năm 31/12/2026 thì ghi "Đưa vào Thứ Sáu 01/01" (ngày lễ chưa được bỏ qua)
+  And tiêu đề khu Thứ Sáu 04/12 và Thứ Bảy 05/12 là "Thứ Hai 07/12 (n)", không có chữ "Ngày mai"; Thứ Năm và Chủ nhật là "Ngày mai (n)" kèm thứ và ngày
   And đúng theo ngày của server dù trình duyệt đặt múi giờ hay đồng hồ khác
 
 Scenario: AC-4 Tới ngày thì việc ở trong Hôm nay
@@ -189,7 +190,7 @@ Scenario: AC-17 Luật API và riêng tư
 
 ## E2e đã khoá: rà bằng đọc file, chưa chạy
 
-**Kết luận: buộc phải đổi ba test của 162**, vì chúng khoá nguyên văn danh sách mục và số lần Tab của menu ⋯ ở việc. Mọi file khác giữ nguyên nếu theo ràng buộc dưới. Cần user đồng ý trước khi khoá lại (câu hỏi 1).
+**Kết luận: buộc phải đổi ba test của 162**, vì chúng khoá nguyên văn danh sách mục và số lần Tab của menu ⋯ ở việc. Mọi file khác giữ nguyên nếu theo ràng buộc dưới. User đã đồng ý khoá lại (2026-12-26, câu hỏi 1).
 
 | Test của 162 | Chỗ đổi khi mục mới đứng ngay sau "Đưa vào Hôm nay" |
 |---|---|
@@ -246,7 +247,7 @@ Menu cao thêm một hàng: phải chạy lại cả 162 (nhất là AC-1, AC-10
 ## UI (nếu có)
 Chờ bước design. Điều designer cần giữ:
 - Khu cạnh dải Hôm nay, ngoài phần tử `todo-today`; nhìn là biết không phải việc của hôm nay.
-- Tiêu đề "Ngày mai (n)" kèm thứ và ngày; n là số việc đang hiện trong khu.
+- Tiêu đề "Ngày mai (n)" kèm thứ và ngày; khi ngày kế hoạch không phải hôm sau (Thứ Sáu, Thứ Bảy) thì "Thứ Hai 28/12 (n)"; n là số việc đang hiện trong khu.
 - Đưa việc đầu tiên vào thì khu xuất hiện và đẩy bảng xuống: chọn chỗ đặt để đẩy ít nhất, đo ở 1280×800 với 3 việc Hôm nay, 3 việc ngày mai, gợi ý đang mở.
 - Dưới 900px: đứng sau dải, trước hay sau gợi ý do designer quyết.
 - Mục menu mới không vượt bề rộng 256px của menu ("Đưa vào Thứ Hai 28/12").
@@ -269,7 +270,7 @@ Chờ bước design. Điều designer cần giữ:
 | # | Vấn đề | Xử lý |
 |---|---|---|
 | R1 | Trái chữ của vision 5.4 mục 6 ("Sang ngày mới: Hôm nay trống lại, không tự nhảy vào") | Không trái ý: việc vào vì người dùng đã chọn cho đúng ngày đó, không phải việc tồn tự dồn. Việc chưa xong vẫn phải chọn lại (AC-4). Cần sửa câu đó trong `docs/product/tools/todo/vision.md` khi đóng story |
-| R2 | Thứ Sáu, tiêu đề "Ngày mai" đứng cạnh "Thứ Hai", trong khi chữ hạn "Hạn ngày mai" ở cùng khu nghĩa là Thứ Bảy | Luôn kèm thứ và ngày; câu hỏi 3 |
+| R2 | Thứ Sáu, tiêu đề "Ngày mai" đứng cạnh "Thứ Hai", trong khi chữ hạn "Hạn ngày mai" ở cùng khu nghĩa là Thứ Bảy | Hai ngày Thứ Sáu, Thứ Bảy tiêu đề ghi thẳng thứ và ngày (AC-3) |
 | R3 | Lên kế hoạch mà cả ngày đó không mở app: "việc hôm trước" lấy ngày kế hoạch, không còn nhắc việc của ngày trước nữa | Chấp nhận, đúng luật "ngày gần nhất có mục" của 147. Việc vẫn ở sticky |
 | R4 | Khu xuất hiện làm bảng tụt xuống dưới con trỏ | Chỉ ở lần đưa vào; menu đóng, focus ở lại dòng vừa bấm. Designer chọn chỗ đẩy ít nhất |
 | R5 | Kế hoạch từ 3 việc thì sáng hôm sau "việc hôm trước" gập sẵn (147 AC-8) | Giữ: đã đủ việc thì không mời thêm; còn dòng tiêu đề và nút "Xem" |
@@ -277,9 +278,11 @@ Chờ bước design. Điều designer cần giữ:
 | R7 | 152 đếm "ngày có chọn" theo hàng trong bảng: kế hoạch cũng tính là chọn | Ghi cho 152: `chosen_at` trước ngày của mục là chọn từ kế hoạch, tách được nếu cần |
 
 ## Câu hỏi mở
-- [ ] **1. Cho phép đổi và khoá lại ba test của 162 (danh sách mục và số lần Tab của menu ⋯)?** Đề xuất: có. Không test nào bị bỏ, chỉ thêm mục mới. *Phương án khác:* đặt lối vào ở khu "Ngày mai" (nút "Thêm việc" mở danh sách) → không đụng 162, nhưng khu phải luôn hiện, nhiều bước hơn và vượt cỡ M.
-- [ ] **2. Việc đang ở Hôm nay mà đưa vào ngày mai thì giữ ở cả hai hay chuyển hẳn?** Đề xuất: giữ cả hai (AC-7). *Lý do:* chiều nay còn có thể làm tiếp, và một lần bấm chỉ đổi một chỗ. *Hệ quả:* muốn "để mai" hẳn thì phải bấm thêm "Bỏ khỏi Hôm nay"; chưa bỏ thì số ở sidebar (196) vẫn đếm nó. *Phương án khác:* chuyển hẳn → một lần bấm là xong, nhưng dải mất mục mà người dùng có thể không để ý.
-- [ ] **3. Thứ Sáu và Thứ Bảy, tiêu đề khu có vẫn ghi "Ngày mai (n)"?** Spec đang theo điều đã chốt: luôn "Ngày mai (n)" kèm "Thứ Hai 28/12". Đề xuất đổi: hai ngày đó ghi "Thứ Hai 28/12 (n)", các ngày khác giữ "Ngày mai (n)". *Lý do:* tránh đọc nhầm là Thứ Bảy, nhất là khi cạnh đó có chữ "Hạn ngày mai".
+User chốt 2026-12-26: 1 có, 2 giữ cả hai, 3 đổi tiêu đề hai ngày Thứ Sáu và Thứ Bảy.
+
+- [x] **1. Cho phép đổi và khoá lại ba test của 162 (danh sách mục và số lần Tab của menu ⋯)?** Đề xuất: có. Không test nào bị bỏ, chỉ thêm mục mới. *Phương án khác:* đặt lối vào ở khu "Ngày mai" (nút "Thêm việc" mở danh sách) → không đụng 162, nhưng khu phải luôn hiện, nhiều bước hơn và vượt cỡ M.
+- [x] **2. Việc đang ở Hôm nay mà đưa vào ngày mai thì giữ ở cả hai hay chuyển hẳn?** Đề xuất: giữ cả hai (AC-7). *Lý do:* chiều nay còn có thể làm tiếp, và một lần bấm chỉ đổi một chỗ. *Hệ quả:* muốn "để mai" hẳn thì phải bấm thêm "Bỏ khỏi Hôm nay"; chưa bỏ thì số ở sidebar (196) vẫn đếm nó. *Phương án khác:* chuyển hẳn → một lần bấm là xong, nhưng dải mất mục mà người dùng có thể không để ý.
+- [x] **3. Thứ Sáu và Thứ Bảy, tiêu đề khu có vẫn ghi "Ngày mai (n)"?** Đề xuất đổi (đã nhận): hai ngày đó ghi "Thứ Hai 28/12 (n)", các ngày khác giữ "Ngày mai (n)". *Lý do:* tránh đọc nhầm là Thứ Bảy, nhất là khi cạnh đó có chữ "Hạn ngày mai".
 
 Tự quyết theo đề xuất, user đổi được ở GATE 1: việc xong trước ngày thì không hiện (AC-8); việc đã có kế hoạch thì thôi gợi ý (AC-9); nhắc quá ba và trần 20 áp cho từng ngày (AC-10); không có kế hoạch thì không có khu (AC-2).
 
@@ -304,3 +307,4 @@ Mỗi bước một commit, theo TDD.
 |---|---|---|
 | 1 Phân tích | 2026-12-26 | Spec draft, 17 AC, cỡ M, không migration, không ADR. Buộc đổi ba test của 162, cần user đồng ý. Rà e2e bằng đọc file, chưa chạy. 3 câu hỏi mở |
 | 1b Tư vấn | 2026-12-26 | advisor: bỏ qua — không migration, port, hệ ngoài hay ADR; dùng lại bảng và route của 147. Orchestrator đã đối chiếu các chỗ của 162 và 146a mà spec dẫn: đúng |
+| GATE 1 | 2026-12-26 | User duyệt spec và cả ba khuyến nghị; cho đổi và khoá lại ba test của 162 (AC-2, AC-5, AC-8), chỉ để thêm mục mới, không bỏ test |
