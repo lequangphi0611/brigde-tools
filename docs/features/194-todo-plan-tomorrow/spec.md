@@ -51,7 +51,7 @@ Chữ trong ngoặc kép là đề xuất, designer chốt rồi AC cập nhật
 Scenario: AC-1 Đưa việc vào kế hoạch
   Given Thứ Ba 01/12, sticky "Việc chung" có A, B; sticky "Dự án" có C; chưa có kế hoạch
   When mở ⋯ của B rồi bấm "Đưa vào Thứ Tư 02/12" (chuột, hoặc chỉ bằng bàn phím), sau đó làm vậy với C
-  Then có khu "Ngày mai (2)" kèm "Thứ Tư 02/12", gồm B rồi C, đánh số 1 và 2, mỗi mục có tên chủ đề, cờ và hạn (nếu có) như ở dải
+  Then có khu "Ngày mai (2)" kèm "Thứ Tư 02/12", gồm B rồi C, đánh số 1 và 2, mỗi mục có tên chủ đề (ô vuông màu kèm chữ), cờ và hạn (nếu có) cùng chữ như ở dải, không có ô tick
   And menu đóng, focus ở ⋯ của việc vừa chọn; vùng aria-live ghi "Đã đưa “C” vào Thứ Tư 02/12, vị trí 2 trên 2"
   And dải, dấu số thứ tự và thứ tự việc trong sticky không đổi
   And mở lại ⋯ của B thì mục là "Bỏ khỏi Thứ Tư 02/12"; tải lại trang vẫn đúng
@@ -245,13 +245,37 @@ Menu cao thêm một hàng: phải chạy lại cả 162 (nhất là AC-1, AC-10
 - ADR cần viết: không. Không đổi dữ liệu hay hợp đồng cũ, quay lại được.
 
 ## UI (nếu có)
-Chờ bước design. Điều designer cần giữ:
-- Khu cạnh dải Hôm nay, ngoài phần tử `todo-today`; nhìn là biết không phải việc của hôm nay.
-- Tiêu đề "Ngày mai (n)" kèm thứ và ngày; khi ngày kế hoạch không phải hôm sau (Thứ Sáu, Thứ Bảy) thì "Thứ Hai 28/12 (n)"; n là số việc đang hiện trong khu.
-- Đưa việc đầu tiên vào thì khu xuất hiện và đẩy bảng xuống: chọn chỗ đặt để đẩy ít nhất, đo ở 1280×800 với 3 việc Hôm nay, 3 việc ngày mai, gợi ý đang mở.
-- Dưới 900px: đứng sau dải, trước hay sau gợi ý do designer quyết.
-- Mục menu mới không vượt bề rộng 256px của menu ("Đưa vào Thứ Hai 28/12").
-- testid đề xuất: `todo-task-plan` (mục trong ⋯ của việc), `todo-plan`, `todo-plan-count`, `todo-plan-date`, `todo-plan-reminder`, `todo-plan-item`, `todo-plan-rank`, `todo-plan-topic`, `todo-plan-actions`, `todo-plan-action-row`, `todo-plan-top`, `todo-plan-up`, `todo-plan-down`, `todo-plan-remove`.
+Duyệt 2026-12-26 (GATE 2). Canvas: https://claude.ai/artifact/5BgBiHVw9UGRTZbs3yusYL, CSS mẫu ở `plan.css` trên canvas.
+
+**Bố cục**
+- Từ 900px: khu ở cột trái, ngay dưới dải, cạnh khu gợi ý. Dưới 900px: dải → gợi ý → Ngày mai → bảng.
+- Thứ tự DOM trong vùng Hôm nay: `todo-today`, khu gợi ý, `todo-plan`. `todo-plan` nằm ngoài `todo-today`. Luật CSS mới chỉ áp khi có khu, nên chưa có kế hoạch thì bố cục không đổi.
+- Khu là ô nền `--bg` viền `--border` (vẽ bằng `outline`), tiêu đề `.t-body-strong`, số thứ tự `--ink-muted`, chủ đề là ô vuông màu 8px kèm chữ mờ, không có ô tick. 900–1099px và dưới 600px: chủ đề xuống dưới tên. Tên chủ đề dài bị cắt bằng "…", `title` có đủ.
+- Biểu tượng mới `IconSunrise` cho mục menu mới; có gạch chéo khi "Bỏ khỏi".
+- Số đo của designer ở 1280×800, 3 việc Hôm nay, 3 việc ngày mai: bảng bị đẩy 0px khi gợi ý mở đủ hai nhóm, khoảng 150px khi một nhóm, 158px khi không có gợi ý.
+
+**State:** chưa có kế hoạch (không vẽ gì), có dữ liệu, quá 3 việc, Thứ Sáu và Thứ Bảy, lỗi ở khay, tên dài. Đang gửi: mờ sau 400ms như dải. Không có state tải riêng (cùng GET bảng).
+
+**Copy**
+
+| Chỗ | Chữ |
+|---|---|
+| Tiêu đề Chủ nhật đến Thứ Năm | `Ngày mai (3)`, cạnh đó `Thứ Tư 02/12` |
+| Tiêu đề Thứ Sáu, Thứ Bảy | `Thứ Hai 28/12 (3)`, không có ngày bên cạnh |
+| Quá 3 việc | `Nên giữ khoảng 3 việc.` |
+| ⋯ của việc, ngay sau mục Hôm nay | `Đưa vào Thứ Tư 02/12` / `Bỏ khỏi Thứ Tư 02/12` |
+| ⋯ của mục trong khu | `Lên đầu`, `Lên`, `Xuống`, `Bỏ khỏi Thứ Tư 02/12` |
+| Nhãn đọc màn của ⋯ và menu trong khu | `Thao tác trong Thứ Tư 02/12 cho {tên việc}` |
+| Tiền tố đọc màn của số thứ tự | `Thứ ` |
+| aria-live khi đưa vào, khi đổi chỗ | `Đã đưa “C” vào Thứ Tư 02/12, vị trí 2 trên 2`; `{tên}: vị trí 1 trên 3` |
+| Khay | `Chưa cập nhật được Thứ Tư 02/12. Hãy thử lại.`; `Thứ Tư 02/12 đã có 20 việc. Bỏ bớt rồi thêm.`; `Đã sang ngày mới. Hãy chọn lại.`; `Việc này không còn trên bảng.`; `Bảng vừa đổi ở nơi khác. Hãy thử lại.` |
+
+**testid**
+- `todo-task-plan` (mục trong ⋯ của việc); `todo-plan` (`section`, `aria-labelledby="todo-plan-title"`); `todo-plan-count` (trong `h2`, nội dung `(3)` kể cả ngoặc); `todo-plan-date` (không có ở Thứ Sáu, Thứ Bảy); `todo-plan-reminder`.
+- `todo-plan-item` (`data-task`, `data-signals`, `data-menu="open"`), `todo-plan-rank`, `todo-plan-topic` (`data-color`, `title`), `todo-plan-link`, `todo-plan-important`, `todo-plan-due`.
+- `todo-plan-actions`, `todo-plan-action-row`, `todo-plan-top`, `todo-plan-up`, `todo-plan-down`, `todo-plan-remove`.
+
+**Phải kiểm trên màn thật (bản vẽ là phần tử chèn thử):** focus và bàn phím, trạng thái bận, 900–1099px, chỗ đặt menu ở 375×667 và 1280×220, Hôm nay trống mà có kế hoạch.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần (số hàng, số mục, độ dài nội dung): kế hoạch tối đa 20 mục mỗi người (AC-10), GET bảng thêm dưới 1 KB vì chỉ trả tham chiếu. Số việc thật của user chưa đo.
@@ -309,3 +333,4 @@ Mỗi bước một commit, theo TDD.
 | 1b Tư vấn | 2026-12-26 | advisor: bỏ qua — không migration, port, hệ ngoài hay ADR; dùng lại bảng và route của 147. Orchestrator đã đối chiếu các chỗ của 162 và 146a mà spec dẫn: đúng |
 | GATE 1 | 2026-12-26 | User duyệt spec và cả ba khuyến nghị; cho đổi và khoá lại ba test của 162 (AC-2, AC-5, AC-8), chỉ để thêm mục mới, không bỏ test |
 | 2 Design | 2026-12-26 | Canvas https://claude.ai/artifact/5BgBiHVw9UGRTZbs3yusYL (16 artboard), chờ user duyệt GATE 2. Khu ở cột trái dưới dải Hôm nay: bảng bị đẩy 0px khi gợi ý mở đủ hai nhóm, khoảng 150px khi gợi ý một nhóm hoặc trống. Khu là phần tử chèn thử: chưa kiểm focus, bàn phím, 900–1099px sau khi sửa CSS |
+| GATE 2 | 2026-12-26 | User duyệt canvas, nhận chủ đề dạng ô vuông màu kèm chữ và biểu tượng mặt trời mọc |
