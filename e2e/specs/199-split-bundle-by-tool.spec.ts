@@ -571,3 +571,45 @@ test("AC-7 Quyền và phần chạy ở mọi trang: chuông, project, số ng�
   await assets.idle();
   expect(assets.toolFiles("translator")).toHaveLength(1);
 });
+
+// ---------------------------------------------------------------------------
+// Hồi quy từ review
+// ---------------------------------------------------------------------------
+
+test("AC-3 Đăng nhập khi file của tool về chậm: form còn nguyên tới lúc trang mới hiện, menu không hiện trước", async ({ page, context, harness }) => {
+  await harness.createAccount({ username: "nhan-vien", password: "mat-khau-nhan-vien-1", role: "admin" });
+  await context.clearCookies();
+  const translator = await hold(page, toolGlob("translator"));
+  await page.goto("/login");
+  await page.getByTestId("login-username").fill("nhan-vien");
+  await page.getByTestId("login-password").fill("mat-khau-nhan-vien-1");
+  await page.getByTestId("login-submit").click();
+  await translator.requested("file tool-translator");
+
+  await expectLoadingLine(page);
+  await expect(page.getByTestId("login-username")).toHaveValue("nhan-vien");
+  await expect(page.getByTestId("app-sidebar")).toHaveCount(0);
+
+  await translator.release();
+  await expect(page.getByTestId("app-sidebar")).toBeVisible(T10);
+  await expect(page.getByTestId("login-username")).toHaveCount(0);
+});
+
+test("AC-6 Rời trang lỗi trong lúc chờ server trả lời thì trang mới không bị tải lại", async ({ page }) => {
+  await page.goto("/todo");
+  await todoReady(page);
+  await removeToolFile(page, "worklog-assistant");
+  await nav(page, "nav-worklog-calendar").click();
+  await expectFailedPage(page);
+  await markDocument(page);
+
+  const health = await hold(page, (u) => u.pathname === "/api/health");
+  await reloadButton(page).click();
+  await health.requested("GET /api/health");
+  await nav(page, "nav-todo-board").click();
+  await todoReady(page);
+  await health.release();
+  await pause(page, 1_000);
+  expect(await documentKept(page), "trang đang dùng không bị tải lại").toBe(true);
+  await expect(page.getByTestId("todo-page")).toBeVisible();
+});
