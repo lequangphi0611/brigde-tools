@@ -323,6 +323,7 @@ Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Co
 | 190 ✅ | Rà soát và đánh bóng UI, vòng 1 | shell web + mọi tool | có | M | – |
 | 191 ✅ | Rà soát và đánh bóng UI, vòng 2 | shell web + mọi tool | có | M | 190 |
 | 192 ✅ | Menu và bố cục mới: menu một cột thu gọn được, giữ chỗ khi đọc issue, bảng nháp log work chỉ rõ dòng bị chặn | shell web + mọi tool | có | L | 191 |
+| 199 | **Tách phần tải lần đầu theo từng tool:** mở trang nào chỉ tải phần chung và tool của trang đó, thay vì mọi tool (hiện khoảng 552 kB JS nén); hạ trần `pnpm bundle:check` theo mức mới (user yêu cầu 2026-12-26, ADR-0074) | shell web + mọi tool | – | M | 192 |
 
 ## Có gì mới sau mỗi lần deploy — epic release-notes (approved 2026-12-16)
 

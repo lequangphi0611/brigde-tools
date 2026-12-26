@@ -1,5 +1,5 @@
 # Campaign todo-plan
-- Mục tiêu: hoàn thành nhóm M3b của Todo (194–198): kế hoạch ngày mai, "Đang làm", số việc ở sidebar và hai việc phát sinh. Lộ trình: `docs/product/tools/todo/roadmap.md`, mục M3b.
+- Mục tiêu: hoàn thành nhóm M3b của Todo (194–198): kế hoạch ngày mai, "Đang làm", số việc ở sidebar và hai việc phát sinh; thêm 199 tách phần tải lần đầu theo tool (user thêm 2026-12-26). Lộ trình: `docs/product/tools/todo/roadmap.md`, mục M3b.
 - Quyền uỷ: **toàn bộ** (user 2026-12-26, nguyên văn: "Bạn cứ làm đi. Tôi giao toàn quyền cho bạn bao gồm cả lock e2e. Bạn tự canh usage, hẹn giờ khi có lại usage mục tiêu là hoàn thành hết công việc"). Tự duyệt mọi GATE, tự khoá và khoá lại e2e. Không bỏ review độc lập. Nhóm "Phải hỏi user" của `/advise`: chọn hướng đảo lại được rồi ghi vào "Cần user xác nhận"; việc không đảo lại được thì gác. Không tự merge PR.
 - User đã chốt: số ở sidebar là việc chưa xong của **Hôm nay**; **nhiều việc "Đang làm"** cùng lúc; "ngày mai" là ngày làm việc kế tiếp.
 - Nhịp: tự động, chạy liền; hẹn lặp 2 giờ một lần để chạy tiếp khi có lại usage.
@@ -12,9 +12,10 @@
 |---|---|---|---|---|
 | 1 | 194 kế hoạch ngày mai | /feature | ✅ | cf256d1e |
 | 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | đang làm (spec duyệt, tới bước 3 e2e) | |
-| 3 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | chờ | |
-| 4 | 196 số việc Hôm nay ở sidebar | /feature | chờ | |
-| 5 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
+| 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | đang làm (phân tích, song song với 197) | |
+| 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | chờ (spec đã duyệt) | |
+| 5 | 196 số việc Hôm nay ở sidebar | /feature | chờ (spec đã duyệt) | |
+| 6 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
 
 ## Hẹn kế
 Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCASYjrbYP` · `/campaign resume todo-plan`
@@ -22,6 +23,8 @@ Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCAS
 ## Cần user xác nhận cuối chiến dịch
 - 194: bảng sticky bị đẩy xuống 76–158px khi có 3 việc ngày mai (bản vẽ ghi 0px); đã báo user.
 - 197: không vẽ canvas (theo khuôn 194); đổi một khẳng định của e2e 162 AC-2; menu có dòng "Vẫn giữ ở Hôm nay"; dấu ở sticky là biểu tượng, không chữ.
+- 195: khoá lại 146a (10 thành 11 lần Tab tới "Xoá"), 162, 197; không tự gỡ nhãn khi quên; bỏ canvas.
+- 196: màn hẹp phải mở menu mới thấy số; bỏ canvas.
 
 ## Việc user phải làm tay
 - 194: xem khu "Ngày mai" trên Windows bằng font Segoe UI.
