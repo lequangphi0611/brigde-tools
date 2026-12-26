@@ -71,11 +71,13 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
 - `phải sửa` → implementer sửa → quay bước 5 rồi chụp lại màn đó, tối đa 2 vòng. Cách sửa đổi hành vi đã khoá thì hỏi user. `nên sửa` → liệt kê ở GATE 4.
 - Agent `designer` chưa đăng ký → giao `general-purpose` đọc `.claude/agents/designer.md`. Không có subagent → orchestrator tự xem ảnh theo cùng bảng kiểm, ghi "tự soát" vào Workflow log và báo ở GATE 4.
 - Chỉ đổi copy → bỏ qua, ghi lý do. Đổi CSS dù nhỏ vẫn soát màn bị đổi.
+- Dòng log `5c Soát màn thật`: cột kết quả bắt đầu bằng `Designer soát: …`, `Tự soát: …` hoặc `Bỏ qua: <lý do>` (cùng test ở Bước 6).
 
 ## Bước 6 — Review (agent `reviewer`)
 - Diff đụng điều kiện của `/advise` → gọi song song `solution-advisor` chế độ `review`; `chặn` xử lý như `must-fix`, `story sau` đề xuất cho user chứ không gộp vào diff.
 - `must-fix` → implementer sửa → quay bước 5. Tối đa 2 vòng review.
 - `should-fix`/`nit` → liệt kê cho user chọn sửa hay để lại.
+- Dòng log `6 Review`: cột kết quả bắt đầu bằng `Độc lập: <agent nào> — <kết quả>` hoặc `User cho bỏ qua: <lý do>`; chưa có thì ghi `chưa review độc lập`. Chỉ ghi `Độc lập:` khi thật sự có agent khác review. Test `scripts/docs/story-log.test.ts` đỏ khi story `done` mà thiếu.
 - **Review độc lập (ADR-0074):** người review phải ở ngữ cảnh khác với bên viết code. User gọi skill này là đã đồng ý dùng các subagent nêu trong bảng bước. Agent `reviewer` chưa đăng ký trong phiên → giao subagent `general-purpose`, dặn đọc `.claude/agents/reviewer.md` và làm đúng theo đó. Không mở được subagent nào → tự rà diff, ghi "chưa review độc lập" vào Workflow log và báo ở GATE 4: spec giữ `in-progress`, chưa đánh ✅, cho tới khi có review độc lập hoặc **user** nói rõ là bỏ qua. Quyền uỷ không thay được câu trả lời này.
 
 ## Bước 6b — Mục nháp Có gì mới (agent `whats-new-writer`)

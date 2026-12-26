@@ -23,8 +23,11 @@ Hai file `apps/app/src/CLAUDE.md` và `apps/app/web/CLAUDE.md` dài 43 và 47 ng
 4. `pnpm bundle:check` (trong `pnpm verify` và CI) chặn dung lượng tải đầu. Trần ở `scripts/bundle/bundle-size.ts`, nâng được nhưng phải nêu lý do trong PR.
 5. Review phải do một ngữ cảnh khác với bên viết code. Không có subagent thì ghi "chưa review độc lập" và chưa đóng story; chỉ user được bỏ qua, quyền uỷ của `/campaign` không bao gồm việc này.
 6. Hai `CLAUDE.md` con chỉ giữ luật, có giới hạn độ dài trong `scripts/docs/doc-paths.test.ts`. Chi tiết chuyển sang `docs/architecture/backend-reference.md` và `docs/architecture/web-reference.md`.
+7. Luật kiểm được bằng máy thì kiểm bằng máy, chốt ở `pnpm verify` và CI: `scripts/docs/story-log.test.ts` (story đóng phải ghi review độc lập, bước 5c, mục "Hiệu năng"; story đóng trước 2026-12-26 được miễn) và `pnpm migrations:check`.
+8. Hook `.claude/hooks/guard-edit.mjs` chỉ để chặn sớm khi agent dùng Edit/Write: `implementer` không sửa e2e, không ai sửa migration đã merge hay `tokens.css`. Không dùng hook để chạy typecheck, test hay `verify`: chậm, và code đang dở thường đỏ.
 
 ## Hệ quả
+- Test chỉ thấy Workflow log có ghi, không chứng minh được review đã diễn ra. Hook không thấy sửa file qua Bash và không nhận ra `general-purpose` đang đóng vai `implementer`; phần đó do e2e lock và CI giữ.
 - Story có UI tốn thêm một lượt opus và vài phút chụp màn. Story không có UI không đổi.
 - `pnpm verify` thêm một lần build web, khoảng 6 giây.
 - Agent phải tự tra file chi tiết khi sửa vùng có ngoại lệ; quên tra là rủi ro mới. Giảm bằng dòng liệt kê file ngoại lệ trong `CLAUDE.md` và bằng test kiến trúc sẵn có.

@@ -48,7 +48,7 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
 
 ## Bước 4 — Verify + review
 - Tự chạy `pnpm verify`; không tin báo cáo của agent. Đỏ → sửa, tối đa 3 vòng rồi báo user.
-- `reviewer` **bắt buộc** khi diff đụng: render nội dung không tin cậy / bảo mật (ADR-0014, CSP, kiểm Host), gọi Claude CLI (ADR-0003), migration/SQLite, hàng đợi dịch, toast, hoặc do `implementer` viết. Còn lại: orchestrator tự rà diff và ghi "bỏ review: <lý do>" vào Workflow log.
+- `reviewer` **bắt buộc** khi diff đụng: render nội dung không tin cậy / bảo mật (ADR-0014, CSP, kiểm Host), gọi Claude CLI (ADR-0003), migration/SQLite, hàng đợi dịch, toast, hoặc do `implementer` viết. Còn lại: orchestrator tự rà diff và ghi "Bỏ review: <lý do>" vào Workflow log. Dòng log `4 Verify + review`: cột kết quả bắt đầu bằng `Độc lập: …`, `Bỏ review: <lý do>` hoặc `User cho bỏ qua: <lý do>`; test `scripts/docs/story-log.test.ts` đỏ khi story `done` mà thiếu.
 - **Review độc lập (ADR-0074):** người review phải ở ngữ cảnh khác với bên viết code. User gọi skill này là đã đồng ý dùng các subagent nêu trong bảng bước. Agent `reviewer` chưa đăng ký trong phiên → giao subagent `general-purpose`, dặn đọc `.claude/agents/reviewer.md` và làm đúng theo đó. Không mở được subagent nào → tự rà diff, ghi "chưa review độc lập" vào Workflow log và chưa đóng story (chưa `done`, chưa ✅) khi review là bắt buộc, trừ khi user nói rõ là bỏ qua.
 - Diff đụng CSS hoặc cách hiện của một màn → chụp màn đó bằng `node scripts/user-test/browser.mjs shots <tên>` (`scripts/user-test/README.md`), tự xem đủ bốn ảnh, gửi user ở bước PR.
 - Diff đụng điều kiện của `/advise` → gọi thêm `solution-advisor` chế độ `review`, song song `reviewer`.

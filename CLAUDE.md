@@ -32,7 +32,7 @@ Spec story: `docs/features/NNN-slug/spec.md` (số `NNN` chung toàn repo, dòng
 
 ```bash
 pnpm install
-pnpm verify                         # cổng bắt buộc trước PR: typecheck → unit → e2e lock → bundle → e2e
+pnpm verify                         # cổng bắt buộc trước PR: typecheck, unit, lock, migration, bundle, e2e
 pnpm typecheck                      # tsc từng workspace (server + web riêng)
 pnpm test                           # Vitest, mọi *.test.ts (kể cả kiểm đường dẫn trong docs: scripts/docs)
 pnpm test path/to/file.test.ts      # một file unit
