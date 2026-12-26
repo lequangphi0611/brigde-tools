@@ -4,6 +4,8 @@ import type { FeedStatus } from "./types.ts";
 
 /** Server gửi ping mỗi 25 giây; im lặng quá mức này coi như luồng chết và nối lại. */
 export const IDLE_TIMEOUT_MS = 70_000;
+/** Chờ server trả header tối đa bấy lâu; quá thì thành `closed` để các query tự đọc lại, không kẹt ở `connecting` (196). */
+export const CONNECT_TIMEOUT_MS = 10_000;
 export const EVENTS_URL = "/api/events";
 
 export interface FeedCoreDeps {
@@ -46,14 +48,15 @@ export function createFeedCore(deps: FeedCoreDeps): FeedCore {
     controller = ctl;
     let idle: unknown;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-    const arm = (): void => {
+    const arm = (ms = IDLE_TIMEOUT_MS): void => {
       if (idle !== undefined) deps.clearTimeout(idle);
       idle = deps.setTimeout(() => {
         ctl.abort();
         void reader?.cancel().catch(() => {});
-      }, IDLE_TIMEOUT_MS);
+      }, ms);
     };
     try {
+      arm(CONNECT_TIMEOUT_MS);
       const res = await deps.fetch(EVENTS_URL, { signal: ctl.signal, headers: { accept: "text/event-stream" }, cache: "no-store", credentials: "same-origin" });
       if (mine !== generation) return;
       if (res.status === 401 || res.status === 403) {

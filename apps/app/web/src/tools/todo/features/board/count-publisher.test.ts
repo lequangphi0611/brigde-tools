@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boardBusy, todayCountQueryKey } from "../today-count/index.ts";
 import { todoBoardQueryKey, type BoardDto } from "./api.ts";
-import { arrangeStore, bindBoardClient, IDLE_ARRANGE, quickAddQueue } from "./board-stores.ts";
+import { arrangeStore, bindBoardClient, IDLE_ARRANGE, quickAddQueue, tickQueue } from "./board-stores.ts";
 import { openCountSource } from "./count-publisher.ts";
 
 const DAY = "2026-12-01";
@@ -67,5 +67,33 @@ describe("196 AC-3, AC-4: số suy từ bảng khi trang đang mở hay còn l�
     // Lệnh lỗi: bỏ lệnh, bảng không đổi, số về như trước.
     arrangeStore.set(IDLE_ARRANGE);
     expect([count(), boardBusy()]).toEqual([2, false]);
+  });
+
+  const saved = { id: 1, stickyId: 1, title: "t1", clientKey: "k1", createdAt: DAY, doneAt: "2026-12-01T03:00:00.000Z", position: 1 };
+  it.each([
+    ["ghi được", 200, saved, 2],
+    ["lỗi", 500, { error: "internal" }, 3],
+    ["việc đã bị xoá ở tab khác", 404, { error: "task_not_found" }, 2],
+  ])("tick rồi rời trang ngay, %s: số cuối đúng, không thoáng về số khác", async (_name, status, body, last) => {
+    const { client, board, count } = setup();
+    board(boardOf(1, 2, 3));
+    let answer!: (res: Response) => void;
+    vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => (answer = resolve)));
+    const close = openCountSource(client);
+    const seen: (number | undefined)[] = [];
+    client.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.query.queryKey.join() === todayCountQueryKey("mai").join()) seen.push(count());
+    });
+    tickQueue.set({ taskId: 1, stickyId: 1, title: "t1" }, true);
+    close();
+    expect([count(), boardBusy()]).toEqual([2, true]);
+    await flush();
+    seen.length = 0;
+    answer(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+    await vi.waitFor(() => expect(boardBusy()).toBe(false));
+    await flush();
+    expect(count()).toBe(last);
+    expect(seen.filter((n) => n !== 2 && n !== last)).toEqual([]);
+    expect(seen.at(-1)).toBe(last);
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFeedCore } from "./feed-core.ts";
+import { CONNECT_TIMEOUT_MS, createFeedCore } from "./feed-core.ts";
 import type { FeedStatus } from "./types.ts";
 
 function streamOf(): { body: ReadableStream<Uint8Array>; push: (s: string) => void; end: () => void } {
@@ -22,7 +22,8 @@ describe("createFeedCore (D-7)", () => {
     const changes: string[][] = [];
     const fetchMock = vi.fn((..._a: Parameters<typeof fetch>) => {
       const next = responses.shift();
-      if (!next) return new Promise<Response>(() => {});
+      // Hết câu trả lời: treo tới khi bị huỷ, như `fetch` thật.
+      if (!next) return new Promise<Response>((_, reject) => _a[1]?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
       return Promise.resolve(next());
     });
     const core = createFeedCore({
@@ -68,6 +69,23 @@ describe("createFeedCore (D-7)", () => {
     }
     // không nháy connecting mỗi lần thử lại
     expect(statuses).toEqual(["open", "closed"]);
+  });
+
+  it("server không trả lời lúc nối: quá hạn thì closed rồi nối lại; reconnect bị treo cũng vậy (196)", async () => {
+    const { core, statuses, fetchMock } = make([]);
+    core.start();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS - 1);
+    expect(core.status()).toBe("connecting");
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
+    expect(statuses).toEqual(["closed"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    core.reconnect();
+    await flush();
+    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS);
+    await flush();
+    expect(statuses).toEqual(["closed", "connecting", "closed"]);
   });
 
   it("401/403: unauthenticated và dừng; reconnect nối lại với cookie mới", async () => {
