@@ -372,7 +372,7 @@ describe("147 route Hôm nay", () => {
 
   it("day_changed xét trước luật; 404 và 409 của mục; việc của người khác giống việc không tồn tại", async () => {
     await seedTasks(["A", "B"]);
-    for (const res of [await item(999, true, "2026-12-21"), await item(999, false, "2026-12-23"), await place(1, null, "2026-12-21")]) {
+    for (const res of [await item(999, true, "2026-12-21"), await item(999, false, "2026-12-24"), await place(1, null, "2026-12-21")]) {
       expect(await reply(res)).toEqual([409, { error: "day_changed" }]);
     }
     const foreign = await reply(await item(1, true, DAY, 2));

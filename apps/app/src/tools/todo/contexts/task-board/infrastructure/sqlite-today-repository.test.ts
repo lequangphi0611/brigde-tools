@@ -108,3 +108,18 @@ describe("147 SqliteTodayRepository", () => {
     expect(rows()).toEqual([]);
   });
 });
+
+describe("194 ngày tương lai (không migration)", () => {
+  it("mục của ngày chưa tới đọc, xếp theo ngày của nó và không lẫn vào ngày trước", () => {
+    repository.choose(MAI, D1, task(1), AT);
+    repository.choose(MAI, D3, task(2), AT);
+    repository.choose(MAI, D3, task(1), AT);
+    repository.place(MAI, D3, task(1), task(2));
+    expect(ids(MAI, D3)).toEqual([1, 2]);
+    expect(ids()).toEqual([1]);
+    expect(repository.latestDayBefore(MAI, D2)).toBe(D1);
+    expect(repository.latestDayBefore(MAI, D1)).toBeNull();
+    repository.remove(MAI, D3, task(1), LATER);
+    expect([ids(MAI, D3), ids()]).toEqual([[2], [1]]);
+  });
+});

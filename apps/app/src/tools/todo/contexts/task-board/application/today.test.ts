@@ -128,7 +128,7 @@ describe("147 ChooseForToday", () => {
   it("AC-9, AC-16: ngày sai dạng → invalid_input; khác ngày của server → day_changed, không ghi ngày nào, xét trước luật khác", () => {
     const [a] = tasks(1) as [number];
     expect(choose(a, true, "2026-12-32")).toEqual({ ok: false, error: "invalid_input" });
-    expect(choose(a, true, DAY2)).toEqual({ ok: false, error: "day_changed" });
+    expect(choose(a, true, "2026-12-03")).toEqual({ ok: false, error: "day_changed" });
     at(DAY2, "00:00");
     expect(choose(a)).toEqual({ ok: false, error: "day_changed" });
     expect(choose(999)).toEqual({ ok: false, error: "day_changed" });
@@ -183,9 +183,9 @@ describe("147 PlaceTodayItem", () => {
     const [a, b, c] = tasks(3) as [number, number, number];
     choose(a);
     choose(b);
-    expect(place(a, a, DAY2)).toEqual({ ok: false, error: "invalid_input" });
+    expect(place(a, a, "2026-12-03")).toEqual({ ok: false, error: "invalid_input" });
     expect(place(a, null, "01/12")).toEqual({ ok: false, error: "invalid_input" });
-    expect(place(c, null, DAY2)).toEqual({ ok: false, error: "day_changed" });
+    expect(place(c, null, "2026-12-03")).toEqual({ ok: false, error: "day_changed" });
     expect(place(c, a)).toEqual({ ok: false, error: "today_item_not_found" });
     expect(place(a, c)).toEqual({ ok: false, error: "place_changed" });
     expect(place(a, null, DAY1, AN)).toEqual({ ok: false, error: "today_item_not_found" });
@@ -277,5 +277,123 @@ describe("147 GetBoard Hôm nay", () => {
     choose(all[0]!);
     at(DAY2);
     expect(sticky().tasks).toHaveLength(20);
+  });
+});
+
+describe("194 Kế hoạch ngày mai", () => {
+  const FRI = "2026-12-04";
+  const SAT = "2026-12-05";
+  const SUN = "2026-12-06";
+  const MON = "2026-12-07";
+  const plan = (userId = MAI) => getBoard.get(userId).plan;
+  const planIds = () => plan().items.map((r) => r.id);
+  const limit = { ok: false, error: "today_limit" };
+  const changed = { ok: false, error: "day_changed" };
+
+  it("AC-1, AC-6, AC-7: chọn cho ngày kế hoạch, xếp và bỏ ra; dải không đổi; một việc ở được cả hai", () => {
+    const [a, b, c] = tasks(3) as [number, number, number];
+    expect(plan()).toEqual({ day: DAY2, items: [] });
+    choose(a);
+    expect(choose(b, true, DAY2)).toEqual({ ok: true });
+    choose(a, true, DAY2);
+    choose(c, true, DAY2);
+    expect(place(c, b, DAY2)).toEqual({ ok: true });
+    expect(planIds()).toEqual([c, b, a]);
+    expect(ids()).toEqual([a]);
+    expect(today().previous).toBeNull();
+    choose(a, false);
+    expect(planIds()).toEqual([c, b, a]);
+    choose(a);
+    expect(choose(b, false, DAY2)).toEqual({ ok: true });
+    expect(planIds()).toEqual([c, a]);
+    expect(ids()).toEqual([a]);
+  });
+
+  it("AC-4: tới ngày thì mục ở trong Hôm nay đúng thứ tự, kế hoạch trống", () => {
+    const [a, b, c] = tasks(3) as [number, number, number];
+    at(FRI);
+    for (const id of [c, a, b]) expect(choose(id, true, MON)).toEqual({ ok: true });
+    at(MON, "00:00");
+    expect(today()).toEqual({ day: MON, items: [ref(c), ref(a), ref(b)], previous: null });
+    expect(plan()).toEqual({ day: "2026-12-08", items: [] });
+  });
+
+  it("AC-5: làm việc cuối tuần không đụng kế hoạch thứ Hai", () => {
+    const [a, b, c, d] = tasks(4) as [number, number, number, number];
+    at(FRI);
+    choose(a, true, MON);
+    choose(b, true, MON);
+    at(SAT);
+    expect(choose(c, true, SAT)).toEqual({ ok: true });
+    expect(choose(d, true, MON)).toEqual({ ok: true });
+    expect([ids(), planIds()]).toEqual([[c], [a, b, d]]);
+    at(SUN);
+    expect([ids(), planIds()]).toEqual([[], [a, b, d]]);
+    at(MON);
+    expect(today()).toEqual({ day: MON, items: [ref(a), ref(b), ref(d)], previous: { day: SAT, items: [ref(c)] } });
+  });
+
+  it("AC-11, AC-17: chỉ nhận hôm nay và ngày kế hoạch; ngày khác không ghi gì", () => {
+    const [a] = tasks(1) as [number];
+    at(FRI);
+    for (const day of ["2026-12-03", SAT, SUN, "2026-12-08"]) {
+      expect(choose(a, true, day)).toEqual(changed);
+      expect(place(a, null, day)).toEqual(changed);
+    }
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM todo_today_item").get()).toEqual({ n: 0 });
+    expect(choose(a, true, MON)).toEqual({ ok: true });
+    at(SAT, "00:00");
+    expect(choose(a, false, MON)).toEqual({ ok: true });
+    expect(choose(a, true, FRI)).toEqual(changed);
+  });
+
+  it("AC-8: xong trước ngày kế hoạch thì không hiện ở khu lẫn dải; bỏ tick thì về đúng chỗ", () => {
+    const [a, b, c] = tasks(3) as [number, number, number];
+    for (const id of [a, b, c]) choose(id, true, DAY2);
+    setDone.set(MAI, a, true);
+    expect(planIds()).toEqual([b, c]);
+    setDone.set(MAI, a, false);
+    expect(planIds()).toEqual([a, b, c]);
+    setDone.set(MAI, a, true);
+    at(DAY2, "00:00");
+    expect(ids()).toEqual([b, c]);
+    setDone.set(MAI, a, false);
+    expect(ids()).toEqual([a, b, c]);
+    setDone.set(MAI, a, true);
+    expect(ids()).toEqual([a, b, c]);
+  });
+
+  it("AC-8: mục xong trước ngày không tính vào trần của ngày đó", () => {
+    const all = tasks(22);
+    for (const id of all.slice(0, 20)) choose(id, true, DAY2);
+    setDone.set(MAI, all[0]!, true);
+    expect(choose(all[20]!, true, DAY2)).toEqual({ ok: true });
+    at(DAY2);
+    expect(ids()).toHaveLength(20);
+    expect(choose(all[21]!, true, DAY2)).toEqual(limit);
+  });
+
+  it("AC-10: trần 20 tính riêng từng ngày", () => {
+    const all = tasks(21);
+    for (const id of all.slice(0, 20)) expect(choose(id, true, DAY2)).toEqual({ ok: true });
+    expect(choose(all[20]!, true, DAY2)).toEqual(limit);
+    expect(choose(all[20]!)).toEqual({ ok: true });
+    for (const id of all.slice(0, 19)) expect(choose(id)).toEqual({ ok: true });
+    expect(choose(all[19]!)).toEqual(limit);
+    expect(choose(all[0]!, false, DAY2)).toEqual({ ok: true });
+    expect(choose(all[20]!, true, DAY2)).toEqual({ ok: true });
+  });
+
+  it("AC-12, AC-17: chỉ việc của người gọi và còn trên bảng; xoá rồi hoàn tác về đúng chỗ", () => {
+    const [a, b] = tasks(2) as [number, number];
+    choose(a, true, DAY2);
+    choose(b, true, DAY2);
+    expect(choose(a, true, DAY2, AN)).toEqual({ ok: false, error: "task_not_found" });
+    expect(place(a, null, DAY2, AN)).toEqual({ ok: false, error: "today_item_not_found" });
+    expect(plan(AN)).toEqual({ day: DAY2, items: [] });
+    setTaskDeleted.set(MAI, a, true);
+    expect(planIds()).toEqual([b]);
+    setTaskDeleted.set(MAI, a, false);
+    expect(planIds()).toEqual([a, b]);
   });
 });
