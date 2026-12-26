@@ -193,11 +193,21 @@ describe("kế hoạch ngày mai (194)", () => {
     expect(planTitleOf(planView(withPlan(boardOf({ day: "2026-12-04" }), [], "2026-12-07"), new Map()))).toEqual({ title: "Thứ Hai 07/12", date: null });
   });
 
-  it("AC-1: mục kế hoạch của một việc trong sticky; việc đã xong không có", () => {
-    const view = planView(withPlan(boardOf({}), [6, 2]), new Map());
-    expect(taskPlanOf(view, 2, false)).toEqual({ chosen: true, position: 2 });
-    expect(taskPlanOf(view, 1, false)).toEqual({ chosen: false, position: 3 });
-    expect(taskPlanOf(view, 1, true)).toBeNull();
+  it("AC-1: mục kế hoạch của một việc; việc đã xong không có", () => {
+    const board = withPlan(boardOf({}), [6, 2]);
+    const of = (taskId: number, done = false) => taskPlanOf(planView(board, new Map()), view(board), taskId, done);
+    expect(of(2)).toEqual({ chosen: true, position: 2, keepsToday: false });
+    expect(of(1)).toEqual({ chosen: false, position: 3, keepsToday: false });
+    expect(of(1, true)).toBeNull();
+  });
+
+  it("197 AC-3, AC-5: dòng nhắc khi việc ở Hôm nay mà chưa có kế hoạch; dấu theo `chosen`", () => {
+    const board = withPlan(boardOf({ items: refs(1, 2) }), [2, 3]);
+    const of = (taskId: number) => taskPlanOf(planView(board, new Map()), view(board), taskId, false);
+    expect(of(1)).toMatchObject({ chosen: false, keepsToday: true });
+    expect(of(2)).toMatchObject({ chosen: true, keepsToday: false });
+    expect(of(3)).toMatchObject({ chosen: true, keepsToday: false });
+    expect(of(4)).toMatchObject({ chosen: false, keepsToday: false });
   });
 
   it("AC-9: việc đã có kế hoạch rời danh sách việc hôm trước, bỏ kế hoạch thì trở lại", () => {

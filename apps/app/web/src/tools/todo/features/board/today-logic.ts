@@ -119,13 +119,16 @@ export interface TaskPlanView {
   readonly chosen: boolean;
   /** Số thứ tự của việc trong khu: số đang có, hoặc số sẽ nhận khi đưa vào. */
   readonly position: number;
+  /** Đưa vào kế hoạch thì việc vẫn ở Hôm nay (197): nút có dòng nhắc. */
+  readonly keepsToday: boolean;
 }
 
-/** Phần kế hoạch của một việc trong sticky; `null` = không có nút (việc đã xong). */
-export function taskPlanOf(view: PlanView, taskId: number, done: boolean): TaskPlanView | null {
+/** Phần kế hoạch của một việc; `null` = không có nút (việc đã xong). */
+export function taskPlanOf(view: PlanView, today: TodayView, taskId: number, done: boolean): TaskPlanView | null {
   if (done) return null;
   const item = view.items.find((i) => i.taskId === taskId);
-  return { chosen: item !== undefined, position: item?.rank ?? view.items.length + 1 };
+  const chosen = item !== undefined;
+  return { chosen, position: item?.rank ?? view.items.length + 1, keepsToday: !chosen && today.items.some((i) => i.taskId === taskId) };
 }
 
 export interface TaskTodayView {

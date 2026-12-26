@@ -303,7 +303,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
 
   const planOf = ({ taskId, title, state }: TaskRowView): RowPlan | null => {
     if (taskId === null) return null;
-    const found = taskPlanOf(plan, taskId, state === "done");
+    const found = taskPlanOf(plan, today, taskId, state === "done");
     if (found === null) return null;
     const { chosen, position } = found;
     const day = dayLabel(plan.day);
