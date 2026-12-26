@@ -1,6 +1,6 @@
 # 200 — Lõi đọc session và lệnh `session-scan` (200b)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: session-coach
 - Context: session-reading (đọc session)
 - Cần UI: không
@@ -75,7 +75,7 @@ Scenario: AC-7 File đang ghi dở và dòng quá dài
   Then bỏ qua, đếm ở tooLong, không giữ cả dòng trong bộ nhớ, dòng sau vẫn đọc bình thường
 
 Scenario: AC-8 Mỗi nguồn báo đúng lý do, nguồn khác vẫn chạy
-  Then status của nguồn là một trong: ok, partial (có file không đọc được), empty (không có file transcript nào trong khoảng ngày), unrecognized (có dòng lạ mà không nhận ra dòng hội thoại nào, kể cả dòng cũ; đứng trên partial),
+  Then status của nguồn là một trong: ok, partial (có file không đọc được), empty (không có file transcript nào trong khoảng ngày), unrecognized (có dòng lạ mà không nhận ra dòng hội thoại nào; hoặc trong khoảng ngày không có dòng hội thoại nào còn dòng lạ thì sai dạng hay chiếm đa số; đứng trên partial),
        not_found, no_access, timeout (một thao tác quá 60 giây), io_error, deadline, not_read
   And file không đọc được đếm ở failed theo mã; hết giờ ở một file thì dừng nguồn đó
 
@@ -199,4 +199,5 @@ Transcript mẫu trong test là tự dựng theo quan sát, vì phiên cloud kh�
 | 5 Verify | 2026-12-26 | Phiên Duet: `pnpm typecheck`, `pnpm test` (677 file, 9465 test), `pnpm e2e:lock:check`, `pnpm migrations:check` xanh trước review; e2e do CI của PR #57 chạy |
 | 5b Dùng thử | 2026-12-26 | Bỏ qua: không có UI. Chạy thật lệnh ở phiên cloud trên dữ liệu tự dựng (183 MiB) |
 | 6 Review | 2026-12-26 | Độc lập: hai agent `general-purpose` đọc `reviewer.md` và `solution-advisor.md` — 1 must-fix (`status=ok` khi định dạng đổi hẳn mà có dòng cũ), 6 should-fix, 5 nit, 5 góp ý giải pháp; không mục `chặn`. Sửa hết phần thuộc 200; phần đọc tăng dần để 205 |
+| 6 Review vòng 2 | 2026-12-26 | Độc lập: agent `general-purpose` đọc `reviewer.md` — APPROVE, không must-fix; 1 should-fix (session cũ đọc được che định dạng mới lạ), 2 nit, đã sửa hết |
 | 6b Có gì mới | 2026-12-26 | Không có note (lệnh chạy tay, chưa có trong app); orchestrator tự soạn |

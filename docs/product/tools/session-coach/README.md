@@ -50,7 +50,7 @@ pnpm -s session-scan --path "C:/Users/ten/.claude/projects"
 | `PATH_REJECTED index=<n> reason=…` | Đường dẫn thứ n không hợp lệ, chưa đọc gì. `network_path`: máy khác, không bao giờ được đọc; `wrong_platform`: dạng của hệ điều hành khác |
 | `PATH s1 env=… status=… projects=…` | Kết quả `--check-path` |
 | `DISTRO s1 state=<running\|stopped\|not_installed\|unknown>` | Trạng thái distro **trước** khi đọc. `stopped` mà đọc được: việc đọc đã đánh thức distro |
-| `SOURCE s1 env=… status=…` | `ok`; `partial`: có file không đọc được; `empty`: không có session trong khoảng ngày; `unrecognized`: có dữ liệu nhưng không hiểu định dạng; `not_found`, `no_access`, `timeout`, `io_error`; `deadline`: hết `--max-minutes`; `not_read`: chưa tới lượt |
+| `SOURCE s1 env=… status=…` | `ok`; `partial`: có file không đọc được; `empty`: không có session trong khoảng ngày (nếu `other` ở dòng `FILES` lớn hơn 0 thì có thể Claude Code đã đổi tên file); `unrecognized`: có dữ liệu nhưng không hiểu định dạng; `not_found`, `no_access`, `timeout`, `io_error`; `deadline`: hết `--max-minutes`; `not_read`: chưa tới lượt |
 | `TIME`, `FILES` | Thời gian liệt kê và đọc, dung lượng; số file session, subagent, cũ, bị gạt ra, liên kết bị bỏ qua, hỏng theo mã. `other` là file `.jsonl` không phải transcript, không mở |
 | `SESSIONS s1 sessions=… from=… to=… activeDays=… forkedFiles=…` | Số session, khoảng ngày (UTC). `forkedFiles` lớn hơn 0 mà `copied=0`: cách lọc trùng không còn đúng |
 | `ENTRYPOINTS` | Session mở bằng gì; `sdk-cli` là `claude -p` |
@@ -79,4 +79,4 @@ Get-Content $out
 Unregister-ScheduledTask -TaskName 'bridge-tools-session-scan' -Confirm:$false
 ```
 
-Dòng cuối của file phải là `OK` hoặc `PARTIAL`; không có thì gửi lại cả file. Vòng chờ kéo dài quá 20 phút thì bấm Ctrl+C, xem `Get-Content $out`, rồi chạy dòng `Unregister-ScheduledTask`.
+Dòng cuối của file phải là `OK` hoặc `PARTIAL`; không có thì xem lỗi trong file; lỗi của Node có thể chứa đường dẫn, che đi trước khi gửi. Vòng chờ kéo dài quá 20 phút thì bấm Ctrl+C, xem `Get-Content $out`, rồi chạy dòng `Unregister-ScheduledTask`.

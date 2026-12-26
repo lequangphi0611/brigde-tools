@@ -48,7 +48,10 @@ export interface TallyReport {
     readonly tooLong: number;
     readonly partialTails: number;
   };
-  /** Có dòng lạ mà không nhận ra dòng hội thoại nào, kể cả dòng cũ hay dòng chép: định dạng đã đổi. */
+  /**
+   * Định dạng đã đổi: có dòng lạ mà cả nguồn không có dòng hội thoại nào (kể cả dòng cũ, dòng chép), hoặc trong khoảng ngày không có dòng
+   * hội thoại nào còn dòng lạ thì sai dạng hay chiếm đa số.
+   */
   readonly unrecognized: boolean;
   readonly versions: readonly VersionCounts[];
   readonly unknownTypes: readonly CountedCode[];
@@ -220,6 +223,7 @@ export class SourceTally {
       }
     }
     const days = [...this.days].sort();
+    const { messages, metadata, unknownType, badShape, badJson } = this.n;
     return {
       sessions: this.sessions,
       forkedFiles: this.forkedFiles,
@@ -230,7 +234,7 @@ export class SourceTally {
       prompts: { ...this.prompts },
       tools: { ...this.toolUses, results: this.results.length, unlinked, repeatedIds: this.repeatedIds, shellErrors, shellErrorsWithExitCode: withExitCode },
       lines: { ...this.n },
-      unrecognized: this.sawStrange && !this.sawConversation,
+      unrecognized: this.sawStrange && (!this.sawConversation || (messages === 0 && (badShape > 0 || unknownType + badJson > metadata))),
       versions: [...this.versions].map(([version, v]) => ({ version, ...v })).sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true })),
       unknownTypes: codes(this.unknownTypes),
       badShapes: codes(this.badShapes),

@@ -57,7 +57,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 
 | # | Phần | Cỡ | Người làm (mặc định) | Phụ thuộc |
 |---|---|---|---|---|
-| 200b | Trọn story 200 (lệnh, không có giao diện) | M | Claude Duet | – |
+| 200b | ✅ Trọn story 200 (lệnh, không có giao diện) | M | Claude Duet | – |
 | 201b | Trọn story 201 (lệnh, không có giao diện) | M | Claude Duet | 200b |
 | 202b | Trọn story 202 (không có giao diện) | M | Claude Duet | 201b, điểm dừng 1 |
 | 203b | Trọn story 203 (lệnh, không có giao diện) | M | Claude Duet | 202b |

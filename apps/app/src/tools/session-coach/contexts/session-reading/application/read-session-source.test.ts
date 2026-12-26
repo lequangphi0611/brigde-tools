@@ -112,8 +112,13 @@ describe("trạng thái nguồn (200 AC-8, AC-10)", () => {
     expect((await run(files, { sinceMs: Date.parse("2026-12-01") })).status).toBe("unrecognized");
   });
 
-  it("dòng cũ nhận ra được thì không phải unrecognized", async () => {
-    const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", jsonl(prompt("cũ", { timestamp: "2026-01-01T00:00:00Z" }), metadata("moi")));
+  it.each([metadata("human"), JSON.stringify({ type: "user" })])("session cũ đọc được nhưng mọi dòng mới đều lạ: unrecognized (%s)", async (odd) => {
+    const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", jsonl(prompt("cũ", { timestamp: "2026-01-01T00:00:00Z" }), odd, odd));
+    expect((await run(files, { sinceMs: Date.parse("2026-12-01") })).status).toBe("unrecognized");
+  });
+
+  it("dòng cũ nhận ra được, một dòng phụ lạ lẫn trong dòng phụ đã biết thì không phải unrecognized", async () => {
+    const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", jsonl(prompt("cũ", { timestamp: "2026-01-01T00:00:00Z" }), metadata("summary"), metadata("moi")));
     expect((await run(files, { sinceMs: Date.parse("2026-12-01") })).status).toBe("ok");
   });
 

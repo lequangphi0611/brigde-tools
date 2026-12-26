@@ -17,7 +17,7 @@ Mọi mục code chạy bằng `/feature <số>`.
 
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 200b đọc session, lệnh `session-scan` | duet | đang làm | |
+| 1 | 200b đọc session, lệnh `session-scan` | duet | ✅ | commit `docs(200): đóng story` |
 | 2 | 201b rút tín hiệu, che, gom nhóm | duet | chờ | |
 | 3 | **Điểm dừng 1:** chạy lệnh trên máy thật, xem 20 mẫu | user | chờ | |
 | 4 | 202b kiến thức harness, cấu hình đang có | duet | chờ (3) | |
@@ -41,12 +41,26 @@ Mọi mục code chạy bằng `/feature <số>`.
 ## Hẹn kế
 Không hẹn. Phiên điều phối mở phiên Duet kế sau mỗi mục.
 
+## Cho mục 2 (201b), từ review 200b
+- Nối vào `ReadSessionSource` qua `onEvent`. Sự kiện không theo thứ tự thời gian giữa các file, `tool_result` có thể tới trước `tool_use`: nối sau khi đọc hết nguồn. Chỉ giữ chữ của Bash, PowerShell; bỏ ngay `input`, `text` của tool khác.
+- `isError` gộp lỗi thật, từ chối quyền và bị ngắt: chỉ nhận lỗi có `Exit code N`, còn lại đếm riêng.
+- Prompt qua SDK (`entrypoint` bắt đầu bằng `sdk`) in số riêng, không tính vào G1. Cùng chữ, cùng giờ ở hai session thì coi là một.
+- Kiểu tín hiệu ở `tools/session-coach/shared/`, không có trường chữ thô, mang mã dự án để 203 loại trừ được. Che theo danh sách cho phép với lỗi shell.
+- File 20 mẫu là lần ghi đĩa đầu tiên: luật L20 đang cấm mọi hàm ghi, chỉ mở một ngoại lệ ở `cli/`; ghi bản đã che, ngoài repo, có lệnh xoá. ADR-0081 viết cùng story.
+
 ## Cần user trả lời
 - Trước mục 6: dự án nào không được phân tích.
 - Không chặn: chuyển phép thử cache của story 139 sang sau 203 không.
 
 ## Cần user xác nhận cuối chiến dịch
-(chưa có)
+- 200b: code đi chung PR #57 thay vì merge kế hoạch trước rồi mở nhánh mới.
+- 200b: cài gói của repo ở phiên cloud (`pnpm install --frozen-lockfile`), không thêm dependency.
+- 200b: lõi đọc là context riêng `session-reading`, không gộp vào `coaching` như lộ trình đề xuất. ADR-0080 tự đặt Accepted.
+- 200b: UNC tới máy khác bị từ chối ngay ở lệnh đo, không đợi 204; ổ mạng đã gán chữ cái thì chưa chặn được.
+- 200b: lệnh in thêm tên loại dòng lạ và entrypoint (giá trị biết trước), ngoài số đếm, thời gian và phiên bản mà lộ trình cho phép.
+- 200b: chỉ tính 30 ngày gần đây (`--days`); chỉ nhận file tên là id session; lọc dòng chép theo `uuid` là giả định, lệnh in số để thấy khi nó sai.
+- 200b: lệnh vẫn đọc khi distro tắt, có thể làm distro chạy lên; bot nền (205) thì bỏ lượt.
+- 200b: chưa có transcript thật để đối chiếu và chưa chạy trên Windows; lần chạy ở mục 3 là lần kiểm đầu tiên.
 
 ## Việc user phải làm tay
 - Mục 3, 6, 14, 20.
