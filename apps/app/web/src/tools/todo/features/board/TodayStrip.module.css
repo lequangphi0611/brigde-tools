@@ -84,7 +84,7 @@
 /* Cột tên của dải chỉ khoảng 95px (195): dòng chữ trải sang cột chủ đề, chủ đề xuống hàng 3. */
 @media (min-width: 900px) and (max-width: 1099px) {
   .signals { grid-column: 3 / -1; }
-  .item[data-signals] .topic { grid-row: 3; }
+  .item[data-signals] .topic { grid-column: 3 / -1; grid-row: 3; justify-self: start; }
 }
 /* Hẹp: nhãn chủ đề xuống dưới tên. */
 @media (max-width: 599px) {
