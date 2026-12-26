@@ -77,6 +77,15 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Không gợi ý cả việc gốc lẫn việc con: việc gốc nhường khi trong nhánh còn việc chưa xong đủ điều kiện, đang ở Hôm nay hoặc là việc hôm trước.
 - Quy tắc nhận ứng viên theo tham chiếu `{ kind, id }`, không biết loại việc.
 
+### Kế hoạch ngày mai (194, draft)
+- Kế hoạch là các `TodayItem` có `day` là **ngày kế hoạch**: ngày làm việc kế tiếp sau hôm nay (`nextWorkingDay`, bỏ thứ Bảy, Chủ nhật). Không bảng, không cột mới; tới ngày thì mục tự ở trong Hôm nay.
+- Từ lúc chọn tới hết ngày trước ngày kế hoạch, ngày kế hoạch không đổi, nên không mục nào bị bỏ rơi và làm việc cuối tuần không đụng tới kế hoạch thứ Hai.
+- Đưa vào, bỏ ra, đặt chỗ nhận `day` là hôm nay hoặc ngày kế hoạch; ngày khác bị từ chối (`day_changed`). Thay luật "chỉ hôm nay" của 147.
+- Mục chỉ hiện ở ngày D khi việc chưa xong, hoặc xong từ 00:00 ngày D. Việc xong trước ngày thì mục ẩn (không xoá hàng), không tính vào trần; bỏ tick thì hiện lại đúng chỗ.
+- Trần 20 mục tính riêng từng ngày. Một việc được ở cả Hôm nay lẫn kế hoạch; thứ tự hai ngày độc lập.
+- Việc đang có trong kế hoạch thì giao diện không gợi ý (151a) và không nhắc ở việc hôm trước.
+- `GetBoard` trả `plan { day, items }` dạng tham chiếu.
+
 ## Use case
 `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`, `RenameTask`, `EditSticky`, `SetTaskDeleted`, `SetStickyDeleted`, `PlaceTask`, `PlaceSticky`, `ChooseForToday`, `PlaceTodayItem`, `OpenChildSticky`, `MoveSticky`, `SetBoardLayout`, `SetImportant`, `SetDue`.
 
