@@ -252,7 +252,7 @@ Duyệt 2026-12-26 (GATE 2). Canvas: https://claude.ai/artifact/5BgBiHVw9UGRTZbs
 - Thứ tự DOM trong vùng Hôm nay: `todo-today`, khu gợi ý, `todo-plan`. `todo-plan` nằm ngoài `todo-today`. Luật CSS mới chỉ áp khi có khu, nên chưa có kế hoạch thì bố cục không đổi.
 - Khu là ô nền `--bg` viền `--border` (vẽ bằng `outline`), tiêu đề `.t-body-strong`, số thứ tự `--ink-muted`, chủ đề là ô vuông màu 8px kèm chữ mờ, không có ô tick. 900–1099px và dưới 600px: chủ đề xuống dưới tên. Tên chủ đề dài bị cắt bằng "…", `title` có đủ.
 - Biểu tượng mới `IconSunrise` cho mục menu mới; có gạch chéo khi "Bỏ khỏi".
-- Số đo của designer ở 1280×800, 3 việc Hôm nay, 3 việc ngày mai: bảng bị đẩy 0px khi gợi ý mở đủ hai nhóm, khoảng 150px khi một nhóm, 158px khi không có gợi ý.
+- Số đo của designer ở 1280×800, 3 việc Hôm nay, 3 việc ngày mai: bảng bị đẩy 0px khi gợi ý mở đủ hai nhóm, khoảng 150px khi một nhóm, 158px khi không có gợi ý. **Đo trên màn thật sau khi code:** 76px khi gợi ý hai nhóm có 2 việc mỗi nhóm, 158px khi một nhóm hoặc không có gợi ý; 0px chỉ đạt khi khu gợi ý đầy.
 
 **State:** chưa có kế hoạch (không vẽ gì), có dữ liệu, quá 3 việc, Thứ Sáu và Thứ Bảy, lỗi ở khay, tên dài. Đang gửi: mờ sau 400ms như dải. Không có state tải riêng (cùng GET bảng).
 
@@ -339,3 +339,5 @@ Mỗi bước một commit, theo TDD.
 | 4 Implement | 2026-12-26 | Hai lượt implementer, xong bước 1–7. Sửa lỗi kỹ thuật của e2e 194 AC-9 (bỏ một dòng chờ nút của menu đã đóng; `pressInPlan` ngay sau đã chờ đúng điều đó) và khoá lại theo quyền ở GATE 3. **AC-15 còn đỏ, chờ user:** test đòi menu ⋯ đang mở nằm trong khung khu, còn menu nổi theo 162 mở ra ngoài khu ở 1280; sửa là đổi điều kiện kiểm nên chưa làm |
 | 5 Verify | 2026-12-26 | Orchestrator chạy `pnpm verify`: typecheck, 9342 unit, lock, migration, bundle xanh; e2e 1689 xanh, 1 đỏ (194 AC-15, chờ user) |
 | 6 Review | 2026-12-26 | Độc lập: agent `reviewer` — không lỗi ở code sản phẩm; một must-fix là test AC-15 (test sai, UI đúng theo 162), chờ user; một nit chú thích ở `place-today-item.ts` |
+| 5b Dùng thử | 2026-12-26 | `user-tester` vai member, thứ Sáu: làm được cả ba việc. Chờ user chọn: ⋯ ở dải Hôm nay không có "Đưa vào Thứ Hai"; không báo trước là việc sẽ ở cả hai nơi; sticky không có dấu "đã có kế hoạch"; tiêu đề Hôm nay không có số |
+| 5c Soát màn thật | 2026-12-26 | Designer soát: đạt, không `phải sửa`; hai `nên sửa` (việc hôm trước rơi xuống đáy cột phải; dưới 900px ⋯ của dải Hôm nay không sát mép phải, có từ 192), chờ user. Chưa chụp: trạng thái bận, khay đủ 20, tên dài, viền focus |
