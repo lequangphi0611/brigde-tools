@@ -54,6 +54,13 @@ export const copy = {
     missingDuration: "Thiếu giờ",
     error: "Không đọc được nháp của ngày này.",
   },
+  /** 192 AC-32: còn nháp ở nhiều ngày (trang ngày và trang soạn). */
+  pending: {
+    region: "Nháp chưa log ở nhiều ngày",
+    text: (days: number, duration: string) => `Còn nháp chưa log ở ${days} ngày, tổng ${duration}`,
+    more: (n: number) => `và ${n} ngày khác`,
+    log: (days: number) => `Log cả ${days} ngày…`,
+  },
   noTotal: "Chưa có tổng giờ của ngày này: app chỉ tính tổng khi đọc đủ worklog từ Jira.",
   retry: "Thử lại",
   errors: {

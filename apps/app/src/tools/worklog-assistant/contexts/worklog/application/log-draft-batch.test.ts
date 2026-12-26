@@ -177,6 +177,23 @@ describe("096 LogDraftBatch: kiểm trước khi ghi (D-9, AC-12)", () => {
     expect(s.batchLine()).toEqual([]);
   });
 
+  it("192 AC-30: ghi đúng giờ hộp xác nhận đã hiện; thiếu, thừa, trùng dòng hay giờ ngoài khoảng → invalid_input, không ghi", async () => {
+    const s = setup();
+    await s.connect();
+    const [a, b] = s.seed(LB.TODAY, [{ durationMinutes: 60 }, { durationMinutes: 30 }]) as [number, number];
+    const cmd = (starts: { entryId: number; startTime: string }[]) => ({ days: [{ date: "2026-12-11", version: 1 }], entryIds: [a, b], starts });
+    for (const starts of [
+      [],
+      [{ entryId: a, startTime: "10:30" }],
+      [{ entryId: a, startTime: "10:30" }, { entryId: a, startTime: "11:30" }],
+      [{ entryId: a, startTime: "10:30" }, { entryId: 999, startTime: "11:30" }],
+      [{ entryId: a, startTime: "10:30" }, { entryId: b, startTime: "23:30" }],
+    ]) expect(await s.useCase.log(LB.MAI, cmd(starts)), JSON.stringify(starts)).toEqual({ ok: false, error: "invalid_input" });
+    expect(s.stats().worklogWrites).toBe(0);
+    expect(await s.useCase.log(LB.MAI, cmd([{ entryId: b, startTime: "14:15" }, { entryId: a, startTime: "10:30" }]))).toMatchObject({ ok: true, result: { stopped: null } });
+    expect(s.fake.writes().map((w) => (w.body as { started: string }).started)).toEqual(["2026-12-11T10:30:00.000+0700", "2026-12-11T14:15:00.000+0700"]);
+  });
+
   it("whoAmI đúng một lần trước lần ghi đầu: khác key → reportIdentity changed + needs_reentry identity_changed; 401 → needs_reentry; lỗi khác → identity_check_failed; không ghi", async () => {
     const changed = setup();
     await changed.connect();

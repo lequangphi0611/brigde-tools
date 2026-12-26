@@ -1,4 +1,5 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { pendingDraftsQueryKey } from "../day/index.ts";
 import { chatTextStore } from "./chat-text-store.ts";
 import { chatQueryKey, draftDayQueryKey, fetchChat, sendChatMessage, startNewChat, type ChatDto, type TurnOutcome } from "./api.ts";
 
@@ -23,6 +24,7 @@ export function useChat() {
         chatTextStore.sent(text);
         client.setQueryData<ChatDto>(chatQueryKey, (old) => (old === undefined ? old : { ...old, messages: [...old.messages, ...outcome.messages] }));
         for (const day of outcome.changedDates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });
+        void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
         void client.invalidateQueries({ queryKey: chatQueryKey, exact: true });
       } else if (outcome.failure.error === "ai_unavailable") {
         const reason = outcome.failure.reason;

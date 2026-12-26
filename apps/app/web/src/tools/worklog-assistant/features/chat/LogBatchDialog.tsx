@@ -326,6 +326,11 @@ function SelectionBody({ view, summaryId, disabled, canEdit, onEditLine, onToggl
       {view.groups.length > 0 ? (
         <section className={styles.section}>
           <h3 className={styles.h3}>{t.linesHeading}</h3>
+          {view.summary.loggable > 0 ? (
+            <p className={`${styles.startsNote} ${styles.muted} t-meta`} data-testid="worklog-log-starts-note">
+              {t.startsNote}
+            </p>
+          ) : null}
           {view.groups.map((g) => (
             <div key={g.date} className={styles.group}>
               <p className={`${styles.muted} t-label`}>{g.label}</p>
@@ -334,7 +339,17 @@ function SelectionBody({ view, summaryId, disabled, canEdit, onEditLine, onToggl
                   <li key={l.entryId} className={styles.item} data-testid="worklog-log-line" data-entry-id={String(l.entryId)} data-blocked={String(l.blocked)}>
                     <div className={styles.row}>
                       <span className={styles.mono}>{l.ticket}</span>
-                      <span className={`${styles.num} ${styles.right}`}>{l.duration}</span>
+                      <span className={`${styles.num} ${styles.right}`}>
+                        {l.duration}
+                        {l.startTime !== null ? (
+                          <>
+                            {" "}
+                            <span className={`${styles.start} ${styles.muted} t-meta`} data-testid="worklog-log-start">
+                              {t.startsAt(l.startTime)}
+                            </span>
+                          </>
+                        ) : null}
+                      </span>
                       <span className={styles.description} title={l.description}>
                         {l.description}
                       </span>

@@ -264,6 +264,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "POST", path: "/api/worklog-assistant/chat/messages", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_CHAT_MESSAGE_BODY_BYTES },
       { method: "POST", path: "/api/worklog-assistant/chat/new", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/drafts", tool: "worklog-assistant", access: "read" },
+      { method: "GET", path: "/api/worklog-assistant/drafts/pending", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/drafts/:date", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/log-batch/preview", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/log-batch", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_LOG_BATCH_BODY_BYTES },
@@ -1810,6 +1811,14 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(await reply(await call("GET", `/drafts?date=${today()}&date=${today()}`))).toEqual([400, { error: "invalid_input" }]);
     expect(await reply(await call("GET", "/drafts?date=2099-01-01"))).toEqual([400, { error: "invalid_date" }]);
     expect(await reply(await call("GET", `/drafts?date=${today()}`))).toEqual([200, { date: today(), today: today(), version: 0, entries: [] }]);
+  });
+
+  it("192 AC-32 GET /drafts/pending: ngày còn nháp trong 31 ngày, mới nhất trước, chỉ của người gọi; tham số lạ → invalid_input", async () => {
+    const back = (n: number) => new Date(Date.parse(`${today()}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+    expect(await reply(await call("GET", "/drafts/pending"))).toEqual([200, { today: today(), days: [] }]);
+    for (const [n, entries] of [[0, [entry({ durationMinutes: 60 }), entry({ durationMinutes: null })]], [30, [entry({ durationMinutes: 30 })]], [31, [entry()]]] as const) await call("PUT", `/drafts/${back(n)}`, { baseVersion: 0, entries });
+    expect(await reply(await call("GET", "/drafts/pending"))).toEqual([200, { today: today(), days: [{ date: today(), lines: 2, minutes: 60 }, { date: back(30), lines: 1, minutes: 30 }] }]);
+    expect(await reply(await call("GET", "/drafts/pending?x=1"))).toEqual([400, { error: "invalid_input" }]);
   });
 
   it("PUT /drafts/:date: 200 { changed, date, today, version, entries }; version_conflict; invalid_draft; invalid_date; thân sai → invalid_input", async () => {

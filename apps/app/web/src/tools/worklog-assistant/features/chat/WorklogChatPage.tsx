@@ -8,7 +8,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
-import { dayCopy } from "../day/index.ts";
+import { dayCopy, PendingDraftsBar, pendingDraftsQueryKey } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey, type TurnError } from "./api.ts";
 import { SINGLE_COLUMN_QUERY, takeBoardFocus } from "./board-focus.ts";
@@ -32,7 +32,7 @@ const route = getRouteApi("/worklog-assistant/chat");
 /** Hộp log đang mở: ngày gửi cho preview, và mở từ đâu để trả focus khi đóng. */
 interface LogDialogRequest {
   readonly dates: readonly string[];
-  readonly from: "board" | "chat";
+  readonly from: "board" | "chat" | "pending";
 }
 
 /**
@@ -142,7 +142,9 @@ export function WorklogChatPage() {
     setLogDialog(null);
     // Trả focus sau khi hộp rời DOM: về nút log (bảng) hoặc ô soạn (chat).
     setTimeout(() => {
-      if (from === "board") boardLogRef.current?.querySelector("button")?.focus();
+      const pendingLog = from === "pending" ? document.querySelector<HTMLElement>('[data-testid="worklog-pending-log"]') : null;
+      if (pendingLog !== null) pendingLog.focus();
+      else if (from === "board" || from === "pending") boardLogRef.current?.querySelector("button")?.focus();
       else if (from === "chat") chatInputRef.current?.focus();
     }, 0);
   };
@@ -188,6 +190,7 @@ export function WorklogChatPage() {
   const refreshAfterBatch = (dates: readonly string[]) => {
     for (const day of dates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });
     logged.retry();
+    void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
     void client.invalidateQueries({ queryKey: worklogReminderQueryKey, exact: true });
   };
 
@@ -295,6 +298,7 @@ export function WorklogChatPage() {
           inputRef={chatInputRef}
         />
         <DraftBoard date={boardDate} nav={nav} onGo={goTo} total={total} logged={logged.read} loggedFetching={logged.fetching} onLoggedRetry={logged.retry}>
+          <PendingDraftsBar page="/worklog-assistant/chat" currentDate={boardDate} disabled={board.dirty || pending} onLog={(dates) => setLogDialog({ dates, from: "pending" })} />
           {draftBlock}
         </DraftBoard>
       </div>

@@ -12,6 +12,7 @@ const line = (entryId: number, date: string, patch: Partial<LogLineCheckDto> = {
   description: "Sửa form",
   ticketSource: "rules",
   issueSummary: null,
+  startTime: null,
   blocks: [],
   warnings: [],
   duplicates: [],

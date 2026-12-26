@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useState } from "react";
-import { fetchWorklogDay, type DayRead } from "../day/index.ts";
+import { fetchWorklogDay, pendingDraftsQueryKey, type DayRead } from "../day/index.ts";
 import { draftDayQueryKey, fetchDraftDay, saveDraftDay, type DraftDayPayload, type DraftDayRead, type SaveDraftOutcome } from "./api.ts";
 import { boardReducer, initialBoard, isDirty, payloadOf, sameDay } from "./board-logic.ts";
 
@@ -37,6 +37,7 @@ export function useDraftBoard(date: string | null) {
           // Response của PUT là bản mới nhất: đặt vào query trước để lần so `sameDay` không dựng lại form.
           const fresh: DraftDayRead = { kind: "ok", day: outcome.day };
           client.setQueryData<DraftDayRead>(draftDayQueryKey(day), fresh);
+          void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
           dispatch({ type: "saved", changed: outcome.changed, day: outcome.day });
           break;
         }

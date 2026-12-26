@@ -76,6 +76,8 @@ export interface LogLineView {
   readonly entryId: number;
   readonly ticket: string;
   readonly duration: string;
+  /** Giờ bắt đầu sẽ ghi; dòng bị chặn thì không có. */
+  readonly startTime: string | null;
   readonly description: string;
   readonly blocked: boolean;
   readonly blocks: ReadonlyArray<CodeView<LogBlock>>;
@@ -166,6 +168,7 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     entryId: line.entryId,
     ticket: line.logTicket ?? t.empty,
     duration: line.durationMinutes === null ? t.empty : minutesText(line.durationMinutes),
+    startTime: line.startTime,
     description: line.description,
     blocked: line.blocks.length > 0,
     blocks: line.blocks.map((code) => ({ code, label: t.block[code] })),
@@ -225,7 +228,7 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
     canConfirm,
     empty,
     overLimit,
-    payload: canConfirm ? { days: loggableDays.map((d) => ({ date: d.date, version: d.version })), entryIds: loggable.map((l) => l.entryId) } : null,
+    payload: canConfirm ? { days: loggableDays.map((d) => ({ date: d.date, version: d.version })), entryIds: loggable.map((l) => l.entryId), starts: loggable.flatMap((l) => (l.startTime === null ? [] : [{ entryId: l.entryId, startTime: l.startTime }])) } : null,
   };
 }
 

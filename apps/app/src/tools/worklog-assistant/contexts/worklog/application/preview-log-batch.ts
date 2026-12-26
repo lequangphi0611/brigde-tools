@@ -2,7 +2,7 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import type { JiraGateway, JiraIssueRead } from "../../../shared/ports/jira-gateway.port.ts";
 import { duplicatesOf, isSameTicketAndDay, withDuplicateWarning, type PossibleDuplicate } from "../domain/duplicate-check.ts";
-import { batchSummaryOf, type BatchSummary } from "../domain/log-batch.ts";
+import { batchSummaryOf, busySlotOf, placeStarts, startTimeOf, type BatchSummary, type BusySlot } from "../domain/log-batch.ts";
 import { checkDraftLine, MAX_BATCH_LINES, MAX_PREVIEW_TICKETS, type IssueCheck, type LogBlock, type LogWarning } from "../domain/log-check.ts";
 import { parseVnDate, vnDateOf, type VnDate } from "../domain/vn-date.ts";
 import type { DraftEntry, TicketSource } from "../domain/worklog-draft.ts";
@@ -30,6 +30,8 @@ export interface LogLineCheckDto {
   readonly description: string;
   readonly ticketSource: TicketSource | null;
   readonly issueSummary: string | null;
+  /** 192 AC-30: giờ bắt đầu app sẽ ghi, `HH:mm` giờ VN; dòng bị chặn → `null`. Trình duyệt gửi lại lúc xác nhận. */
+  readonly startTime: string | null;
   readonly blocks: readonly LogBlock[];
   readonly warnings: readonly LogWarning[];
   /** Luôn có; tối đa 3 mục (097 D-1). */
@@ -74,6 +76,8 @@ export interface PreviewLogBatchDeps {
   readonly elapsedMs?: () => number;
 }
 
+const startTimeOrNull = (start: number | undefined): string | null => (start === undefined ? null : startTimeOf(start));
+
 /**
  * Ngày của một lần xem trước hay một lô (096 D-9): 1–31 ngày khác nhau, mỗi ngày đúng dạng và không sau hôm nay (giờ VN). Sai → `null`.
  * Trả theo thứ tự tăng dần.
@@ -93,7 +97,7 @@ export function batchDatesOf(raw: readonly string[], today: VnDate): VnDate[] | 
 /**
  * Xem trước một lô log (096 D-9 `PreviewLogBatch`, `GET /log-batch/preview`): (1) kiểm ngày; (2) PAT qua `JiraCredentials.forUser` (không
  * gọi Jira nếu chưa kết nối); (3) đọc nháp các ngày và bộ rule đang dùng, kiểm từng dòng bằng code; (4) ticket khác nhau của các dòng chưa bị
- * chặn: > 30 → `too_many_tickets`, còn lại `readIssue` tuần tự (hạn tổng 30 giây): 404/403 → mã chặn, 401 → `reportUnauthorized` +
+ * chặn (rồi của dòng đã bị chặn, 192 AC-31): > 30 → `too_many_tickets`, còn lại `readIssue` tuần tự (hạn tổng 30 giây): 404/403 → mã chặn, 401 → `reportUnauthorized` +
  * `needs_reentry`, lỗi khác → `jira_check_failed` (không kết quả một phần); (5) 097 D-2: đọc worklog đã có qua `ReadMyWorklogs.range` trên
  * khoảng ngày của các dòng có ticket, cảnh báo `possible_duplicate` (không chặn); 401 → `needs_reentry`, lỗi khác → `duplicateCheck =
  * unavailable`; (6) trả dòng + tóm tắt. Không ghi gì, không gọi `whoAmI`. Một dòng `[jira] ISSUE_CHECK` khi có đọc ticket (và một
@@ -112,16 +116,22 @@ export class PreviewLogBatch {
     const ruleSet = this.deps.rules.current(userId);
     const { versions, entries } = this.deps.unitOfWork.run(() => ({ versions: this.deps.drafts.versionsOf(userId, dates), entries: this.deps.drafts.entriesOfDates(userId, dates) }));
     const codeChecks = entries.map((e) => checkDraftLine(e, { today, ruleSet }));
-    const tickets = [...new Set(entries.flatMap((e, i) => (e.logTicket !== null && codeChecks[i]?.blocks.length === 0 ? [e.logTicket] : [])))];
-    if (tickets.length > MAX_PREVIEW_TICKETS) return { ok: false, error: "too_many_tickets", max: MAX_PREVIEW_TICKETS };
+    const ticketsOf = (blocked: boolean) => entries.flatMap((e, i) => (e.logTicket !== null && (codeChecks[i]?.blocks.length ?? 0) > 0 === blocked ? [e.logTicket] : []));
+    const required = [...new Set(ticketsOf(false))];
+    if (required.length > MAX_PREVIEW_TICKETS) return { ok: false, error: "too_many_tickets", max: MAX_PREVIEW_TICKETS };
+    // 192 AC-31: dòng đã bị chặn cũng kiểm ticket để báo hết lý do một lần, trong phần còn lại của trần.
+    const extra = [...new Set(ticketsOf(true))].filter((t) => !required.includes(t)).slice(0, MAX_PREVIEW_TICKETS - required.length);
 
-    const read = await this.readTickets(credential, tickets, opts.signal);
+    const read = await this.readTickets(credential, required, extra, opts.signal);
     if (!read.ok) return read;
 
     const dup = await this.checkDuplicates(userId, entries, opts.signal);
     if (dup.kind === "needs_reentry") return { ok: false, error: "needs_reentry" };
 
     const checks = entries.map((e) => checkDraftLine(e, { today, ruleSet, issueChecks: read.issueChecks }));
+    const loggable = entries.flatMap((e, i) => (checks[i]?.blocks.length === 0 && e.durationMinutes !== null ? [{ id: e.id, date: e.date, durationMinutes: e.durationMinutes }] : []));
+    const placed = placeStarts(loggable, dup.busy);
+    const startOf = new Map(loggable.map((l, i) => [l.id, placed[i]] as const));
     const summary = batchSummaryOf({ versions, lines: entries.map((entry, i) => ({ entry, check: checks[i] ?? { blocks: [], warnings: [] } })), summaries: read.summaries });
     const lines = entries.map((e, i): LogLineCheckDto => ({
       entryId: e.id,
@@ -132,8 +142,9 @@ export class PreviewLogBatch {
       description: e.description,
       ticketSource: e.ticketSource,
       issueSummary: e.logTicket === null ? null : (read.summaries.get(e.logTicket) ?? null),
+      startTime: startTimeOrNull(startOf.get(e.id)?.start),
       blocks: checks[i]?.blocks ?? [],
-      warnings: withDuplicateWarning(checks[i]?.warnings ?? [], dup.byEntry.get(e.id) ?? []),
+      warnings: [...withDuplicateWarning(checks[i]?.warnings ?? [], dup.byEntry.get(e.id) ?? []), ...(startOf.get(e.id)?.overlaps === true ? (["time_overlap"] as const) : [])],
       duplicates: dup.byEntry.get(e.id) ?? [],
     }));
     return {
@@ -151,9 +162,9 @@ export class PreviewLogBatch {
     userId: number,
     entries: readonly DraftEntry[],
     signal: AbortSignal | undefined,
-  ): Promise<{ readonly kind: DuplicateCheck; readonly byEntry: ReadonlyMap<number, readonly PossibleDuplicate[]> } | { readonly kind: "needs_reentry" }> {
+  ): Promise<{ readonly kind: DuplicateCheck; readonly byEntry: ReadonlyMap<number, readonly PossibleDuplicate[]>; readonly busy: readonly BusySlot[] } | { readonly kind: "needs_reentry" }> {
     const ticketed = entries.filter((e) => e.logTicket !== null);
-    if (ticketed.length === 0) return { kind: "checked", byEntry: new Map() };
+    if (ticketed.length === 0) return { kind: "checked", byEntry: new Map(), busy: [] };
     const dates = ticketed.map((e) => e.date).sort();
     const from = dates[0]!;
     const to = dates[dates.length - 1]!;
@@ -163,11 +174,11 @@ export class PreviewLogBatch {
     try {
       read = await this.deps.myWorklogs.range(userId, from, to, signal ? { signal } : {});
     } catch {
-      return { kind: "unavailable", byEntry: new Map() };
+      return { kind: "unavailable", byEntry: new Map(), busy: [] };
     }
     if (!read.ok) {
       if (read.error === "jira_read_failed" && read.read.kind === "unauthorized") return { kind: "needs_reentry" };
-      return { kind: "unavailable", byEntry: new Map() };
+      return { kind: "unavailable", byEntry: new Map(), busy: [] };
     }
     const worklogs = read.days.flatMap((d) => d.worklogs);
     const ids = worklogs.filter((w) => ticketed.some((e) => isSameTicketAndDay(e, w))).map((w) => w.id);
@@ -175,15 +186,19 @@ export class PreviewLogBatch {
     try {
       comments = ids.length === 0 ? new Map<string, string>() : this.deps.logged.commentsOf(userId, ids);
     } catch {
-      return { kind: "unavailable", byEntry: new Map() };
+      return { kind: "unavailable", byEntry: new Map(), busy: [] };
     }
-    return { kind: "checked", byEntry: new Map(ticketed.map((e) => [e.id, duplicatesOf(e, worklogs, comments)])) };
+    return { kind: "checked", byEntry: new Map(ticketed.map((e) => [e.id, duplicatesOf(e, worklogs, comments)])), busy: worklogs.map(busySlotOf) };
   }
 
-  /** Đọc tuần tự từng ticket (một request đang chạy tại một thời điểm); dừng ở lỗi đầu tiên không phải 404/403. */
+  /**
+   * Đọc tuần tự từng ticket (một request đang chạy tại một thời điểm); dừng ở lỗi đầu tiên không phải 404/403. `extra` là ticket của dòng đã bị
+   * chặn: lỗi khác 401 ở đó chỉ bỏ phần còn lại, không làm hỏng lần xem trước.
+   */
   private async readTickets(
     credential: JiraCredential,
-    tickets: readonly string[],
+    required: readonly string[],
+    extra: readonly string[],
     signal: AbortSignal | undefined,
   ): Promise<
     | { readonly ok: true; readonly issueChecks: Map<string, IssueCheck>; readonly summaries: Map<string, string | null> }
@@ -192,18 +207,19 @@ export class PreviewLogBatch {
   > {
     const issueChecks = new Map<string, IssueCheck>();
     const summaries = new Map<string, string | null>();
+    const tickets = [...required, ...extra];
     if (tickets.length === 0) return { ok: true, issueChecks, summaries };
     const elapsed = this.deps.elapsedMs ?? (() => performance.now());
     const started = elapsed();
     const deadline = AbortSignal.timeout(ISSUE_CHECK_TIMEOUT_MS);
     const overall = signal ? AbortSignal.any([deadline, signal]) : deadline;
     let failure: JiraIssueRead | null = null;
-    for (const ticket of tickets) {
+    for (const [i, ticket] of tickets.entries()) {
       const r: JiraIssueRead = overall.aborted ? { kind: "unreachable", reason: "timeout" } : await this.readIssue(credential, ticket, overall);
       if (r.kind === "ok") summaries.set(ticket, r.summary);
       else if (r.kind === "not_found" || r.kind === "forbidden") issueChecks.set(ticket, r.kind);
       else {
-        failure = r;
+        if (i < required.length || r.kind === "unauthorized") failure = r;
         break;
       }
     }

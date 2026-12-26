@@ -224,10 +224,12 @@ const logBatchBodySchema = z
   .object({
     days: z.array(z.object({ date: z.string().max(100), version: z.number() }).strict()).max(MAX_RAW_LOG_BATCH_DAYS),
     entryIds: z.array(z.number()).max(MAX_RAW_LOG_BATCH_ENTRY_IDS),
+    // 192 AC-30: giờ bắt đầu hộp xác nhận đã hiện; vắng với tab mở từ bản cũ.
+    starts: z.array(z.object({ entryId: z.number(), startTime: z.string().max(10) }).strict()).max(MAX_RAW_LOG_BATCH_ENTRY_IDS).optional(),
   })
   .strict();
-/** Trần byte của thân `POST /log-batch`: 100 ngày × ~150 byte + 1000 id × ~25 byte + dư. */
-export const MAX_LOG_BATCH_BODY_BYTES = 1024 + MAX_RAW_LOG_BATCH_DAYS * 150 + MAX_RAW_LOG_BATCH_ENTRY_IDS * 25;
+/** Trần byte của thân `POST /log-batch`: 100 ngày × ~150 byte + 1000 id × ~25 byte + 1000 giờ × ~70 byte + dư. */
+export const MAX_LOG_BATCH_BODY_BYTES = 1024 + MAX_RAW_LOG_BATCH_DAYS * 150 + MAX_RAW_LOG_BATCH_ENTRY_IDS * 95;
 
 /** (113 D-4) Worklog trong DTO `GET /worklogs`: khoá `description` chỉ có khi khác `null`; các khoá khác như 090 D-6. */
 function myWorklogDtoOf({ description, ...worklog }: MyWorklog) {
@@ -749,6 +751,13 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     const outcome = deps.getDraftDay.read(actorOf(c), date);
     if (!outcome.ok) return c.json({ error: outcome.error }, 400);
     return c.json({ date: outcome.date, today: outcome.today, version: outcome.version, entries: outcome.entries });
+  });
+
+  // 192 AC-32: ngày còn nháp trong 31 ngày tới hôm nay. Chỉ đọc DB của app, không gọi Jira.
+  api.route("GET", `${base}/drafts/pending`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (Object.keys(c.req.queries()).length > 0) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.getDraftDay.pending(actorOf(c)));
   });
 
   api.route("PUT", `${base}/drafts/:date`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES }, async (c: Context) => {

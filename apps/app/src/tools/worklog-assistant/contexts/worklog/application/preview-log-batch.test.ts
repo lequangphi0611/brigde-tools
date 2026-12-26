@@ -161,7 +161,8 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
       blockedLines: 3,
       maxLines: 30,
     });
-    expect(r.preview.lines[0]).toEqual({ entryId: ids[0], date: "2026-12-11", logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form sao-mai/web#12", ticketSource: "rules", issueSummary: "Sao Mai dev", blocks: [], warnings: [], duplicates: [] });
+    expect(r.preview.lines[0]).toEqual({ entryId: ids[0], date: "2026-12-11", logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form sao-mai/web#12", ticketSource: "rules", issueSummary: "Sao Mai dev", startTime: "09:00", blocks: [], warnings: [], duplicates: [] });
+    expect(r.preview.lines.map((l) => l.startTime)).toEqual(["09:00", "10:30", null, "11:00", null, "12:00", null]);
     expect(s.lines).toEqual(["[jira] ISSUE_CHECK by=7 tickets=4 result=ok ms=0"]);
   });
 
@@ -179,7 +180,7 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     for (const secret of ["aiOrigin", "bí mật", LB.T_MAI, "mai.k", "mai.jira-zq", "Mai Nguyen", "jira.e2e.test"]) expect(text).not.toContain(secret);
   });
 
-  it("403 → ticket_forbidden; mọi dòng bị chặn → không đọc Jira, không dòng log", async () => {
+  it("403 → ticket_forbidden; dòng thiếu giờ vẫn kiểm ticket (192 AC-31)", async () => {
     const s = setup();
     await s.connect();
     s.fake.setIssueRead(LB.T_MAI, { key: "SM-2", status: 403 });
@@ -190,8 +191,31 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     s.lines.length = 0;
     const before = s.reads();
     expect(await s.preview.preview(LB.MAI, ["2026-12-11"])).toMatchObject({ ok: true, preview: { loggableLines: 0, blockedLines: 1 } });
-    expect(s.reads()).toBe(before);
-    expect(s.lines).toEqual([]);
+    expect(s.reads()).toBe(before + 1);
+    expect(s.lines).toHaveLength(1);
+  });
+
+  it("192 AC-31: báo hết lý do một lần, kể cả ticket của dòng đã thiếu giờ; Jira lỗi ở ticket đó không làm hỏng hộp, 401 thì vẫn báo", async () => {
+    const s = setup();
+    await s.connect();
+    s.seed(LB.TODAY, [{}, { logTicket: "SM-404", durationMinutes: null, description: "" }]);
+    expect(await s.preview.preview(LB.MAI, ["2026-12-11"])).toMatchObject({ ok: true, preview: { lines: [{ blocks: [] }, { blocks: ["duration_missing", "description_missing", "ticket_not_found"] }] } });
+    s.fake.setIssueRead(LB.T_MAI, { key: "SM-404", status: 500 });
+    expect(await s.preview.preview(LB.MAI, ["2026-12-11"])).toMatchObject({ ok: true, preview: { loggableLines: 1, lines: [{}, { blocks: ["duration_missing", "description_missing"] }] } });
+    s.fake.setIssueRead(LB.T_MAI, { key: "SM-404", status: 401 });
+    expect(await s.preview.preview(LB.MAI, ["2026-12-11"])).toEqual({ ok: false, error: "needs_reentry" });
+  });
+
+  it("192 AC-30: giờ bắt đầu né worklog đã có của ngày; hết chỗ → 16:00 kèm time_overlap", async () => {
+    const s = setup();
+    await s.connect();
+    s.fake.setWorklogs(LB.T_MAI, jiraOf([jw("1", "2026-12-11", "09:00", 90)]));
+    s.seed(LB.TODAY, [{ durationMinutes: 300 }, { durationMinutes: 60, logTicket: "SM-2" }]);
+    const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    expect(r.preview.lines.map((l) => [l.startTime, l.warnings])).toEqual([["10:30", []], ["15:30", []]]);
+    s.fake.setWorklogs(LB.T_MAI, jiraOf([jw("1", "2026-12-11", "09:00", 480)]));
+    expect(await s.preview.preview(LB.MAI, ["2026-12-11"])).toMatchObject({ ok: true, preview: { lines: [{ startTime: "16:00", warnings: ["time_overlap"] }, { startTime: "16:00", warnings: ["time_overlap"] }] } });
   });
 
   it("401 → reportUnauthorized + needs_reentry, dừng đọc ngay", async () => {

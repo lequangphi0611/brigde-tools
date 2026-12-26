@@ -12,6 +12,7 @@ import { draftBlockView, draftDateOf } from "./day-drafts-logic.ts";
 import { useDayDrafts } from "./use-day-drafts.ts";
 import { connectionNoticeOf, dayPageDate, dayView, errorCopyOf, errorDataOf } from "./day-logic.ts";
 import { DayBar } from "./DayBar.tsx";
+import { PendingDraftsBar } from "./PendingDraftsBar.tsx";
 import { DaySummary } from "./DaySummary.tsx";
 import { useWorklogDay } from "./use-worklog-day.ts";
 import styles from "./WorklogDayPage.module.css";
@@ -23,7 +24,7 @@ const LABEL_ID = "worklog-day-label";
 
 interface WorklogDayPageProps {
   /** Hộp log lên Jira (của feature `chat`), route đưa vào. */
-  readonly LogDialog: ComponentType<{ readonly date: string; readonly onClose: () => void; readonly onRefresh: () => void }>;
+  readonly LogDialog: ComponentType<{ readonly dates: readonly string[]; readonly onClose: () => void; readonly onRefresh: () => void }>;
 }
 
 /**
@@ -45,21 +46,23 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
   const draftView = draftBlockView(view.state, drafts.read);
   const connected = view.state !== "unset" && view.state !== "not_connected" && view.state !== "needs_reentry";
   // Hộp ở mức trang, không trong khối nháp: log xong khối nháp mất mà kết quả vẫn phải còn.
-  const [logDate, setLogDate] = useState<string | null>(null);
+  const [logDates, setLogDates] = useState<readonly string[] | null>(null);
+  const pendingBar = <PendingDraftsBar page="/worklog-assistant/day" currentDate={draftDate} onLog={connected ? setLogDates : undefined} />;
   const draftBlock =
     draftView.kind === "hidden" || draftDate === null ? null : (
       <DayDrafts
         view={draftView}
         date={draftView.kind === "list" ? draftView.date : draftDate}
         onRetry={drafts.reread}
-        {...(connected && draftView.kind === "list" ? { onLog: () => setLogDate(draftView.date) } : {})}
+        {...(connected && draftView.kind === "list" ? { onLog: () => setLogDates([draftView.date]) } : {})}
       />
     );
   const closeLog = (): void => {
-    setLogDate(null);
-    // Log hết thì khối nháp không còn: trả focus về "Soạn log".
+    const many = (logDates?.length ?? 0) > 1;
+    setLogDates(null);
+    // Về nút đã mở hộp; log hết thì nút không còn: trả focus về "Soạn log".
     setTimeout(() => {
-      const back = document.querySelector<HTMLElement>('[data-testid="worklog-day-drafts-log"]') ?? document.querySelector<HTMLElement>('[data-testid="worklog-day-chat-link"]');
+      const back = (many ? document.querySelector<HTMLElement>('[data-testid="worklog-pending-log"]') : null) ?? document.querySelector<HTMLElement>('[data-testid="worklog-day-drafts-log"]') ?? document.querySelector<HTMLElement>('[data-testid="worklog-day-chat-link"]');
       back?.focus();
     }, 0);
   };
@@ -90,6 +93,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
     body = (
       <>
         {connectionNotice}
+        {pendingBar}
         {draftBlock}
       </>
     );
@@ -150,6 +154,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
     body = (
       <>
         <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} hasDrafts={draftView.kind === "list"} />
+        {pendingBar}
         {content}
         {draftBlock}
         <p className={`${styles.muted} t-meta`} data-testid="worklog-day-tz-note">
@@ -167,7 +172,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
       {...(pageDate === undefined ? {} : { "data-date": pageDate })}
     >
       <div className={styles.body}>{body}</div>
-      {logDate !== null ? <LogDialog date={logDate} onClose={closeLog} onRefresh={() => { reread(); drafts.reread(); }} /> : null}
+      {logDates !== null ? <LogDialog dates={logDates} onClose={closeLog} onRefresh={() => { reread(); drafts.reread(); }} /> : null}
     </PageLayout>
   );
 }

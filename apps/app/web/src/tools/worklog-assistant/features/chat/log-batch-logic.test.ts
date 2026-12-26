@@ -37,6 +37,7 @@ const line = (entryId: number, date: string, logTicket: string | null, minutes: 
   description,
   ticketSource: "rules",
   issueSummary: null,
+  startTime: (patch.blocks ?? []).length > 0 ? null : "09:00",
   blocks: [],
   warnings: [],
   duplicates: [],
@@ -53,7 +54,7 @@ const PREVIEW: LogBatchPreviewDto = {
   lines: [
     line(3, "2026-12-10", "SM-1", 30, "c sao-mai/web#3", { issueSummary: "Sao Mai dev" }),
     line(1, "2026-12-11", "SM-1", 90, "Sửa form đăng nhập sao-mai/web#12", { issueSummary: "Sao Mai dev" }),
-    line(2, "2026-12-11", "SM-2", 60, "Họp daily", { issueSummary: "Sao Mai họp", warnings: ["ticket_from_ai_outside"] }),
+    line(2, "2026-12-11", "SM-2", 60, "Họp daily", { issueSummary: "Sao Mai họp", startTime: "10:30", warnings: ["ticket_from_ai_outside"] }),
     line(4, "2026-12-11", null, 30, "Review", { ticketSource: null, blocks: ["ticket_missing"], warnings: ["outside_rules"] }),
   ],
   tickets: [],
@@ -81,7 +82,7 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
     ]);
     expect(v.confirmLabel).toBe("Log 3 dòng lên Jira");
     expect(v.canConfirm).toBe(true);
-    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }, { date: "2026-12-11", version: 3 }], entryIds: [3, 1, 2] });
+    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }, { date: "2026-12-11", version: 3 }], entryIds: [3, 1, 2], starts: [{ entryId: 3, startTime: "09:00" }, { entryId: 1, startTime: "09:00" }, { entryId: 2, startTime: "10:30" }] });
   });
 
   it("bỏ chọn 11/12: 1 dòng, 30m, chỉ ticket và dòng của 10/12; chọn lại thì về như cũ", () => {
@@ -90,7 +91,7 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
     expect(v.tickets).toEqual([{ ticket: "SM-1", summary: "Sao Mai dev", lines: 1, minutes: 30, duration: "30m" }]);
     expect(v.groups.map((g) => g.date)).toEqual(["2026-12-10"]);
     expect(v.days[1]!.selected).toBe(false);
-    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }], entryIds: [3] });
+    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }], entryIds: [3], starts: [{ entryId: 3, startTime: "09:00" }] });
     expect(selectionView(PREVIEW, { "2026-12-11": true }).summary.loggable).toBe(3);
   });
 
@@ -302,7 +303,7 @@ describe("kết quả theo dòng (096 AC-15, UI-3)", () => {
 });
 
 describe("sau lô và trạng thái hộp (096 AC-15, UI-2)", () => {
-  const sent = { days: [{ date: "2026-12-10", version: 1 }], entryIds: [3] };
+  const sent = { days: [{ date: "2026-12-10", version: 1 }], entryIds: [3], starts: [{ entryId: 3, startTime: "09:00" }] };
   it("làm mới nháp các ngày sau 200, draft_changed, lines_blocked, không response; không làm mới khi lô bị từ chối trước khi ghi", () => {
     expect(datesToRefresh({ ok: true, result: { results: [], stopped: null, days: [{ date: "2026-12-10", version: 2 }] } }, sent)).toEqual(["2026-12-10"]);
     expect(datesToRefresh({ ok: false, failure: { error: "draft_changed", dates: ["2026-12-11"] } }, sent)).toEqual(["2026-12-11", "2026-12-10"]);
@@ -366,7 +367,7 @@ describe("097 cảnh báo log trùng (AC-7, UI-1…UI-5)", () => {
   });
 
   it("duplicateCheck unavailable → câu không kiểm được, kể cả khi không chọn ngày nào", () => {
-    const text = 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.';
+    const text = 'Không kiểm được log trùng và chồng giờ lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.';
     expect(selectionView({ ...PREVIEW, duplicateCheck: "unavailable" }, {}).duplicateUnavailable).toBe(text);
     expect(selectionView({ ...PREVIEW, duplicateCheck: "unavailable" }, { "2026-12-10": false, "2026-12-11": false }).duplicateUnavailable).toBe(text);
   });

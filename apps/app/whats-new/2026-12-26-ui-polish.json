@@ -24,7 +24,7 @@
       "tool": "worklog-assistant",
       "audience": "everyone",
       "kind": "feature",
-      "text": "Trang \"Worklog theo ngày\" có nháp thì bấm \"Log lên Jira\" ngay tại đó, xem lại rồi xác nhận, không phải sang trang soạn."
+      "text": "Trang \"Worklog theo ngày\" có nháp thì bấm \"Log lên Jira\" ngay tại đó; còn nháp ở nhiều ngày thì có thêm nút log một lần mọi ngày."
     },
     {
       "tool": "worklog-assistant",
@@ -42,7 +42,7 @@
       "tool": "worklog-assistant",
       "audience": "everyone",
       "kind": "fix",
-      "text": "Sửa một số lỗi."
+      "text": "Log lên Jira không còn chồng giờ với worklog đã có; giờ bắt đầu hiện trong hộp xác nhận. Sửa thêm một số lỗi khác."
     }
   ]
 }

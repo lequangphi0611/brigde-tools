@@ -78,7 +78,7 @@ describe("checkDraftLine (096 D-4, AC-11)", () => {
   });
 
   it("097: LOG_WARNINGS theo thứ tự outside_rules, ticket_from_ai_outside, possible_duplicate; checkDraftLine không tự thêm possible_duplicate", () => {
-    expect(LOG_WARNINGS).toEqual(["outside_rules", "ticket_from_ai_outside", "possible_duplicate"]);
+    expect(LOG_WARNINGS).toEqual(["outside_rules", "ticket_from_ai_outside", "possible_duplicate", "time_overlap"]);
     expect(check(line("QQ-5", 45, "Việc", { ticketSource: "outside" })).warnings).not.toContain("possible_duplicate");
   });
 

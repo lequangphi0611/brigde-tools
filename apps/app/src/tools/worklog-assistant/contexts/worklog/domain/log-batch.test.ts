@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JiraWorklogStarted, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
-import { batchMetricsOf, batchSummaryOf, jiraMessagesOf, jiraMessagesOfText, verifyLogged, worklogRequestsOf, worklogWriteBodyOf, writeFailureOf, type CheckedLine } from "./log-batch.ts";
+import { batchMetricsOf, batchSummaryOf, busySlotOf, parseStartTime, placeStarts, startTimeOf, jiraMessagesOf, jiraMessagesOfText, verifyLogged, worklogRequestsOf, worklogWriteBodyOf, writeFailureOf, type CheckedLine } from "./log-batch.ts";
 import type { LogBlock } from "./log-check.ts";
 import type { VnDate } from "./vn-date.ts";
 import type { AiOrigin } from "./worklog-draft.ts";
@@ -51,6 +51,29 @@ describe("batchSummaryOf (096 D-5, AC-11)", () => {
     const lines = Array.from({ length: 31 }, (_, i) => checked(i + 1, D11, "SM-1", 10));
     expect(batchSummaryOf({ versions: new Map(), lines: lines.slice(0, 30), summaries: new Map() }).overLimit).toBe(false);
     expect(batchSummaryOf({ versions: new Map(), lines, summaries: new Map() }).overLimit).toBe(true);
+  });
+});
+
+describe("placeStarts (192 AC-30)", () => {
+  const at = (date: VnDate, hhmm: string, minutes: number) => busySlotOf({ startedAt: new Date(`${date}T${hhmm}:00+07:00`).toISOString(), timeSpentSeconds: minutes * 60 });
+  const place = (minutes: number[], busy: ReturnType<typeof at>[]) => placeStarts(minutes.map((durationMinutes) => ({ date: D11, durationMinutes })), busy).map((p) => `${startTimeOf(p.start)}${p.overlaps ? "!" : ""}`);
+
+  it("đã có worklog từ 09:00 thì xếp sau nó, không chồng; worklog của ngày khác không tính", () => {
+    expect(place([60, 30], [at(D11, "09:00", 90), at(D10, "10:30", 60)])).toEqual(["10:30", "11:30"]);
+  });
+  it("lấp khoảng trống vừa đủ dài, bỏ qua khoảng quá ngắn; worklog chồng nhau hay không theo thứ tự vẫn đúng", () => {
+    expect(place([60, 30], [at(D11, "11:00", 60), at(D11, "09:30", 60), at(D11, "09:30", 15)])).toEqual(["12:00", "09:00"]);
+  });
+  it("worklog bắt đầu trước 09:00 vẫn chắn; giây lẻ làm tròn ra ngoài", () => {
+    expect(place([30], [at(D11, "08:00", 90)])).toEqual(["09:30"]);
+    expect(place([30], [busySlotOf({ startedAt: "2026-12-11T02:00:30.000Z", timeSpentSeconds: 60 })])).toEqual(["09:02"]);
+  });
+  it("ngày hết chỗ bắt đầu tới 16:00 → 16:00 và báo chồng giờ", () => {
+    expect(place([30], [at(D11, "09:00", 480)])).toEqual(["16:00!"]);
+    expect(place([30], [at(D11, "09:00", 420)])).toEqual(["16:00"]);
+  });
+  it("parseStartTime chỉ nhận giờ app có thể xếp", () => {
+    expect(["09:00", "16:00", "08:59", "16:01", "9:00", "10:60", "x"].map(parseStartTime)).toEqual([540, 960, null, null, null, null, null]);
   });
 });
 

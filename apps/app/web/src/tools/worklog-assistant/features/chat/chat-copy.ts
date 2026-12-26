@@ -220,6 +220,8 @@ export const copy = {
     ticketColumns: { ticket: "Ticket", summary: "Tiêu đề ticket", lines: "Dòng", duration: "Giờ" },
     empty: "—",
     linesHeading: "Các dòng nháp",
+    startsNote: "Giờ bắt đầu do app xếp vào chỗ còn trống trong ngày, từ 09:00.",
+    startsAt: (time: string) => `từ ${time}`,
     linesLabel: (day: string) => `Dòng nháp ${day}`,
     blockedLead: "Bị chặn:",
     block: {
@@ -230,13 +232,13 @@ export const copy = {
       ticket_not_found: "Jira không thấy ticket",
       ticket_forbidden: "Không xem được ticket trên Jira",
     },
-    warning: { outside_rules: "Ngoài bộ rule", ticket_from_ai_outside: "Ticket do AI chọn", possible_duplicate: "Có thể trùng worklog đã có" },
+    warning: { outside_rules: "Ngoài bộ rule", ticket_from_ai_outside: "Ticket do AI chọn", possible_duplicate: "Có thể trùng worklog đã có", time_overlap: "Chồng giờ với worklog khác" },
     /** 097 UI-4: cảnh báo log trùng. */
     duplicate: {
       detail: (startTime: string, duration: string, source: "tool" | "jira", sameDescription: boolean) =>
         `Đã có trên Jira: ${startTime} · ${duration} · ${source === "tool" ? "tool đã log" : "log ngoài tool"}${sameDescription ? " · cùng description" : ""}`,
       summary: (k: number) => `${k} dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log.`,
-      unavailable: 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
+      unavailable: 'Không kiểm được log trùng và chồng giờ lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
     },
     editLine: "Sửa dòng này",
     ticketNotFoundHelp: "Kiểm lại khoá ticket (ví dụ WEB-12), hoặc hỏi người quản lý Jira xem bạn có quyền xem ticket này không.",

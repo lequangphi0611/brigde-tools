@@ -406,7 +406,7 @@ export async function saveDraftDay(date: string, payload: DraftDayPayload): Prom
 // ---- 096: xem trước và log lô lên Jira (`GET /log-batch/preview`, `POST /log-batch`, D-12) ----
 
 export type LogBlock = "future_date" | "ticket_missing" | "duration_missing" | "description_missing" | "ticket_not_found" | "ticket_forbidden";
-export type LogWarning = "outside_rules" | "ticket_from_ai_outside" | "possible_duplicate";
+export type LogWarning = "outside_rules" | "ticket_from_ai_outside" | "possible_duplicate" | "time_overlap";
 /** 097 D-4: tiêu chí khớp và nguồn của worklog đã có mà dòng có thể trùng. */
 export type DuplicateMatch = "duration" | "description";
 export type DuplicateSource = "tool" | "jira";
@@ -435,6 +435,8 @@ export interface LogLineCheckDto {
   readonly description: string;
   readonly ticketSource: TicketSource | null;
   readonly issueSummary: string | null;
+  /** 192 AC-30: giờ bắt đầu app sẽ ghi, `HH:mm` giờ VN; dòng bị chặn → `null`. */
+  readonly startTime: string | null;
   readonly blocks: readonly LogBlock[];
   readonly warnings: readonly LogWarning[];
   /** 097: luôn có, tối đa 3 mục, thứ tự server. */
@@ -497,6 +499,8 @@ export interface LogBatchResultDto {
 export interface LogBatchPayload {
   readonly days: ReadonlyArray<{ readonly date: string; readonly version: number }>;
   readonly entryIds: readonly number[];
+  /** Giờ bắt đầu người dùng đã thấy ở hộp: server ghi đúng giờ này. */
+  readonly starts: ReadonlyArray<{ readonly entryId: number; readonly startTime: string }>;
 }
 
 export type PreviewFailure =
@@ -519,7 +523,7 @@ export type BatchOutcome = { readonly ok: true; readonly result: LogBatchResultD
 export const logBatchPreviewQueryKey = (dates: readonly string[]) => ["worklog-assistant", "log-batch-preview", dates.join(",")] as const;
 
 const BLOCKS: readonly string[] = ["future_date", "ticket_missing", "duration_missing", "description_missing", "ticket_not_found", "ticket_forbidden"];
-const WARNINGS: readonly string[] = ["outside_rules", "ticket_from_ai_outside", "possible_duplicate"];
+const WARNINGS: readonly string[] = ["outside_rules", "ticket_from_ai_outside", "possible_duplicate", "time_overlap"];
 const DUPLICATE_MATCHES: readonly string[] = ["duration", "description"];
 const DUPLICATE_SOURCES: readonly string[] = ["tool", "jira"];
 const DUPLICATE_CHECKS: readonly string[] = ["checked", "unavailable"];
@@ -543,14 +547,15 @@ function parseDuplicate(x: unknown): DuplicateDto | null {
 
 function parseCheckLine(x: unknown): LogLineCheckDto | null {
   if (!isObject(x)) return null;
-  const { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary } = x;
+  const { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime } = x;
   if (!isInt(entryId) || !isDay(date) || !isStrOrNull(logTicket) || !isStrOrNull(workRef) || !isIntOrNull(durationMinutes)) return null;
   if (typeof description !== "string" || !isSource(ticketSource) || !isStrOrNull(issueSummary)) return null;
+  if (startTime !== null && (typeof startTime !== "string" || !HH_MM.test(startTime))) return null;
   const blocks = codesOf<LogBlock>(x.blocks, BLOCKS);
   const warnings = codesOf<LogWarning>(x.warnings, WARNINGS);
   const duplicates = parseList(x.duplicates, parseDuplicate);
   if (blocks === null || warnings === null || duplicates === null) return null;
-  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, blocks, warnings, duplicates };
+  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates };
 }
 
 function parsePreviewDay(x: unknown): LogPreviewDayDto | null {
