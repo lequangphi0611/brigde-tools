@@ -25,6 +25,7 @@ const DAY1 = "2026-12-01";
 const ADD_TODAY = "Đưa vào Hôm nay";
 const REMOVE_TODAY = "Bỏ khỏi Hôm nay";
 const ADD_PLAN = "Đưa vào Thứ Tư 02/12";
+const MARK_DOING = "Đánh dấu Đang làm";
 const OPEN_CHILD = "Mở sticky con";
 const MARK_IMPORTANT = "Đánh dấu Quan trọng";
 const SET_DUE = "Đặt hạn";
@@ -42,7 +43,7 @@ const FREE_MOVES = ["Dời trái", "Dời phải", "Dời lên", "Dời xuống"
 const ERR_PLACE_CHANGED = "Bảng vừa đổi ở nơi khác. Hãy thử lại.";
 const atPosition = (name: string, at: number, of: number) => `${name}: vị trí ${at} trên ${of}`;
 /** Thứ tự Tab trong menu ⋯ của việc chưa xong, không ở đầu (testid `todo-task-…`). */
-const TASK_MENU_ORDER = ["today", "plan", "open-child", "set-important", "set-due", "rename", "top", "up", "down", "delete", "move-target"];
+const TASK_MENU_ORDER = ["today", "plan", "set-doing", "open-child", "set-important", "set-due", "rename", "top", "up", "down", "delete", "move-target"];
 /** Số lần Tab từ ⋯ tới mục `id`. */
 const tabsTo = (id: string) => TASK_MENU_ORDER.indexOf(id) + 1;
 
@@ -403,7 +404,7 @@ test("AC-2 Mục có biểu tượng và chữ: việc chưa xong, không ở đ
   await open(page, taskMore(page, B), taskMenu(page));
 
   const menu = taskMenu(page);
-  await expectItems(menu, [ADD_TODAY, ADD_PLAN, OPEN_CHILD, MARK_IMPORTANT, SET_DUE, RENAME, TOP, UP, DOWN, DELETE, MOVE]);
+  await expectItems(menu, [ADD_TODAY, ADD_PLAN, MARK_DOING, OPEN_CHILD, MARK_IMPORTANT, SET_DUE, RENAME, TOP, UP, DOWN, DELETE, MOVE]);
   await expect(menu.getByTestId("todo-task-top")).toHaveText(TOP);
   const select = menu.getByTestId("todo-task-move-target");
   await expect(select).toHaveAccessibleName(`Chuyển “${B}” sang sticky`);
@@ -424,9 +425,9 @@ test("AC-2 Mục có biểu tượng và chữ: việc chưa xong, không ở đ
   await menu.getByTestId("todo-task-today").click();
   await expect(items(page)).toHaveCount(1, T10);
   await open(page, taskMore(page, B), menu);
-  await expectItems(menu, [REMOVE_TODAY, ADD_PLAN, OPEN_CHILD, MARK_IMPORTANT, SET_DUE, RENAME, TOP, UP, DOWN, DELETE, MOVE]);
+  await expectItems(menu, [REMOVE_TODAY, ADD_PLAN, MARK_DOING, OPEN_CHILD, MARK_IMPORTANT, SET_DUE, RENAME, TOP, UP, DOWN, DELETE, MOVE]);
   await open(page, itemMore(page, B), itemMenu(page));
-  await expectItems(itemMenu(page), [TOP, UP, DOWN, REMOVE_TODAY, ADD_PLAN]);
+  await expectItems(itemMenu(page), [TOP, UP, DOWN, MARK_DOING, REMOVE_TODAY, ADD_PLAN]);
   await expect(itemMenu(page).getByTestId("todo-today-top")).toHaveText(TOP);
 });
 
@@ -845,7 +846,7 @@ test("AC-5 Chỉ bằng bàn phím", async ({ page, harness: _harness }) => {
     await expect(menu.getByTestId(`todo-task-${id}`)).toBeFocused();
     if (id === "delete") tabsToDelete = i + 1;
   }
-  expect(tabsToDelete).toBeLessThanOrEqual(10);
+  expect(tabsToDelete).toBeLessThanOrEqual(11);
   await expectMenu(page, menu);
   // Qua mục cuối ("Chuyển" còn khoá): menu đóng, focus tới phần tử kế trong trang.
   await page.keyboard.press("Tab");

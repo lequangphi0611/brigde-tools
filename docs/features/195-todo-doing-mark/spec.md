@@ -1,6 +1,6 @@
 # 195 — Đánh dấu "Đang làm"
 
-- Trạng thái: approved
+- Trạng thái: in-progress
 - Tool: todo
 - Context: Task Board
 - Cần UI: có
@@ -250,3 +250,4 @@ Mỗi bước một commit, theo TDD.
 | 1b Tư vấn | 2026-12-26 | advisor: bỏ qua — thêm một cột theo khuôn cờ Quan trọng của 150a |
 | GATE 1, 2 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user, gồm khoá lại 146a (10 thành 11 lần Tab), 162 và 197; bỏ canvas vì theo khuôn cờ Quan trọng, soát trên màn thật |
 | Ghi chú cho implementer | 2026-12-26 | Từ lượt soát 197: ở 900–1099px cột tên của dải chỉ khoảng 95px, `.signals` nên trải `grid-column: 3 / -1` và đẩy `.topic` xuống hàng 3 như `PlanStrip.module.css` (không phá 147, 150a); giữ viền và biểu tượng của nhãn; chụp thêm bề rộng 900 và một dòng đủ mọi dấu |
+| 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 34 test đỏ vì thiếu tính năng. Đổi 146a (trần 11 lần Tab), 162 (thêm mục, trần 11), 197 (hai danh sách mục; `inSticky` spec bỏ sót). GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |

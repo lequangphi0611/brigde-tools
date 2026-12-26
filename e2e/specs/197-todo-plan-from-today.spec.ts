@@ -33,7 +33,7 @@ const TOP = "Lên đầu";
 const UP = "Lên";
 const DOWN = "Xuống";
 /** Menu ⋯ của việc chưa xong trong dải, đúng thứ tự; số lần Tab từ ⋯ tới mục cuối bằng số mục. */
-const STRIP_MENU = [TOP, UP, DOWN, REMOVE_TODAY, addPlan(WED_LABEL)];
+const STRIP_MENU = [TOP, UP, DOWN, "Đánh dấu Đang làm", REMOVE_TODAY, addPlan(WED_LABEL)];
 
 // ---- Dữ liệu "Given" qua API thật của app fake ----
 
@@ -486,7 +486,7 @@ test("AC-4 Thứ tự mục và bàn phím", async ({ page, harness }) => {
   await page.keyboard.press("Escape");
 
   // Menu của việc trong sticky giữ nguyên mục và số lần Tab.
-  const inSticky = [REMOVE_TODAY, addPlan(WED_LABEL), "Mở sticky con", "Đánh dấu Quan trọng", "Đặt hạn", "Sửa tên", TOP, UP, DOWN, "Xoá"];
+  const inSticky = [REMOVE_TODAY, addPlan(WED_LABEL), "Đánh dấu Đang làm", "Mở sticky con", "Đánh dấu Quan trọng", "Đặt hạn", "Sửa tên", TOP, UP, DOWN, "Xoá"];
   await openByKey(taskMore(page, B));
   await expect(taskRow(page).getByRole("button")).toHaveText(inSticky);
   for (const name of inSticky) {
