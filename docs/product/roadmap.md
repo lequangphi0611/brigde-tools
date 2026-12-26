@@ -308,6 +308,7 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 155 ✅ | (Bugfix, 2026-12-23, từ lượt dùng thử 146b) Todo: dán nhiều dòng thì danh sách cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối | todo, web | – | S | 146 |
 | 156 ✅ | **Sao lưu `app.db` định kỳ** khi app đang chạy, để dữ liệu gõ tay (Todo) không mất khi DB hỏng hoặc xoá nhầm (không gồm rollback qua migration và hỏng ổ); user yêu cầu 2026-12-23, làm trước khi dùng thật Todo | Vận hành | có (nhỏ, `/status` khi lỗi) | S | 004, 020b |
 | 161 ✅ | (Bugfix, 2026-12-24) E2e 092 "nhắc giờ Worklog" đỏ ngẫu nhiên ở AC-5, AC-9, AC-12; chỉ sửa cách test chờ và đọc response | Test | – | S | 092 |
+| 193 ✅ | (Bugfix, 2026-12-26) E2e 102 "Jira Cloud" đỏ ngẫu nhiên ở AC-2; chỉ sửa cách test đọc response | Test | – | S | 102, 161 |
 
 ### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
 

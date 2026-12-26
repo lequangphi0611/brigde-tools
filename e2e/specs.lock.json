@@ -53,7 +53,7 @@
   "e2e/specs/099-learn-from-edits.spec.ts": "0733c240501e7c18d6a72099ce6cbd7c332cdb680fc2f8a7a5bb673862a462ea",
   "e2e/specs/100-share-rule-sets.spec.ts": "b233eff64cf7e10256a81a03899333bdc66491ad75ba4f9fe012836c9f5451af",
   "e2e/specs/101-chat-questions.spec.ts": "7926b1bebdbf1e2d76ad09ff2752df84e3352969682cf6701a8e230058131eda",
-  "e2e/specs/102-jira-cloud.spec.ts": "ad2a7e4f344a5d9f5ec0030b08e5b137bd70825edebb87277120acf129639fd6",
+  "e2e/specs/102-jira-cloud.spec.ts": "d5a2a4f5be7a4c598dc219824e4c2a092aaad6854b2a511591c3388dfc35cea7",
   "e2e/specs/103-per-user-read-state.spec.ts": "e3243339717b49e50277e518bb427a17f10bd1fa6101fda6ed7f3626ad84c05d",
   "e2e/specs/104-my-github-login.spec.ts": "347e9aa01711f04e7c745f2bd77ee5d3a2262041e44c598676246877abcee28a",
   "e2e/specs/105-relevant-to-me-bell.spec.ts": "0cced6d7047b719b2d064ebfe32ae63f4de6bb5014d17e21495ae4f3e5f07fad",
