@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | 1 | 194 kế hoạch ngày mai | /feature | ✅ | cf256d1e |
 | 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | ✅ | 271416f1 |
-| 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | đang làm (code xong, đang review vòng 2) | |
+| 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | ✅ | 291afb68 |
 | 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | đang làm (e2e đã khoá, đang implement) | |
 | 5 | 196 số việc Hôm nay ở sidebar | /feature | chờ (spec đã duyệt) | |
 | 6 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
@@ -28,6 +28,8 @@ Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCAS
 - 199: tách mức tool, kèm nén và cache ở server; sau deploy, tab cũ mở tool chưa từng mở thì phải bấm "Tải lại" một lần (không tự tải lại); một file CSS chung; bỏ canvas.
 - 197: để hẳn một việc sang ngày kế tiếp vẫn phải mở menu hai lần (do chọn giữ cả hai nơi); có thể thêm mục "Chuyển hẳn" sau.
 - E2e 092 AC-9 đỏ một lần trong lượt đầy đủ (hàm chờ mạng yên của test); đỏ lại thì sửa bằng /bugfix.
+- 199: đề xuất story sau: chỉ tải bộ đọc markdown khi mở issue (translator khoảng 320 xuống 215 kB).
 
 ## Việc user phải làm tay
+- 199: sau lần deploy kế, giữ một tab cũ rồi bấm sang tool chưa mở, bấm "Tải lại" phải vào đúng trang; ở Edge, tab Network, file `tool-….js` có `content-encoding: gzip`.
 - 194: xem khu "Ngày mai" trên Windows bằng font Segoe UI.
