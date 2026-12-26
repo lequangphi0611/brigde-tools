@@ -1,6 +1,6 @@
 # 199 — Tách phần tải lần đầu theo từng tool
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (shell web, mọi tool)
 - Context: không đụng bounded context nào
 - Cần UI: có (hai trạng thái nhỏ: đang tải trang, không tải được trang)
@@ -265,3 +265,10 @@ Domain, application: không đổi. Mỗi bước một commit, app chạy đư�
 | 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 16 test đỏ vì thiếu tính năng, không đổi file khoá nào. GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |
 | 4 Implement | 2026-12-26 | Đủ 7 bước. Trần đặt đúng bảng "Hiệu năng" (đo lại: phần chung 152,3; `admin` 200,3; `identity` 169,6; `slack-catchup` 205,6; `todo` 196,2; `translator` 320,6; `worklog-assistant` 252,5; CSS 32,0 kB nén) |
 | 4b So CSS | 2026-12-26 | Kiểu đã tính của mọi phần tử (và `::before`/`::after`), bản trước và sau, cùng dữ liệu, 1280 và 800px, sáng và tối, 37 trạng thái trang (gồm menu dòng việc, menu sticky, sửa sticky): 34.030 phần tử, 0 khác biệt. Kiểm tĩnh các cặp luật bị đảo thứ tự: không cặp nào mà hai lớp chủ thể nằm chung được một phần tử (79 chuỗi `composes`, 5 cặp nối trong JSX); không phần tử nào đã mở khớp cả hai luật của một cặp. Không sửa CSS cũ |
+| 5 Verify | 2026-12-26 | Orchestrator chạy lại: typecheck, 9370 unit, lock, migration, bundle xanh; e2e toàn bộ 1725/1725 (implementer chạy). Sau phần sửa theo review: 199, 129, 029 xanh 37/37; bộ e2e đầy đủ chạy lại cùng 195 |
+| 5b Dùng thử | 2026-12-26 | Bỏ qua: không có việc mới cho người dùng, chỉ một dòng chờ và một trang lỗi, đã có e2e và soát màn |
+| 5c Soát màn thật | 2026-12-26 | Designer soát: một `phải sửa` (dòng đang tải che banner ở màn hẹp), một `nên sửa` (nút lúc đang hỏi); đã sửa, orchestrator chụp lại 375 và 320: không còn che |
+| 6 Review | 2026-12-26 | Độc lập: agent `reviewer` — một must-fix (tải lại nhầm trang khi đã rời trang lỗi), một should-fix (khung đổi trước trang mới). advisor (review): không điểm chặn, ba gợi ý docs đã làm |
+| 6 Review vòng 2 | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE; hai test hồi quy đã thêm vào file 199 và khoá lại theo quyền uỷ |
+| 6b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: hai note |
+| 7 Đóng | 2026-12-26 | PR để cuối chiến dịch todo-plan |
