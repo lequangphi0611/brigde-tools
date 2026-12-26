@@ -65,9 +65,6 @@ interface RuleSetDto {
   rows: ProjectMapping[];
 }
 
-const GHES_PATTERN_ALIAS = "https://ghes.e2e.test/sao-mai/{ten}/issues/{so}";
-const GHES_PATTERN = "https://ghes.e2e.test/sao-mai/{tên}/issues/{số}";
-const ORG_PATTERN = "sao-mai/{tên}#{số}";
 
 /** RULES_INPUT của spec 093 (chưa chuẩn hoá). */
 const RULES_INPUT: ProjectMapping[] = [

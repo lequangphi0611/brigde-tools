@@ -280,7 +280,6 @@ async function addRow(page: Page, index: number, m: ProjectMapping) {
   await r.getByTestId("worklog-rules-prefixes").fill(m.signals.jiraPrefixes.join("\n"));
   await r.getByTestId("worklog-rules-repos").fill(m.signals.repos.join("\n"));
   await r.getByTestId("worklog-rules-keywords").fill(m.signals.keywords.join("\n"));
-  await r.getByTestId("worklog-rules-patterns").fill(m.referencePatterns.join("\n"));
 }
 async function addWorkType(row: Locator, j: number, wt: WorkTypeTicket) {
   await row.getByTestId("worklog-rules-add-work-type").click();
@@ -476,7 +475,7 @@ test("AC-3 Ticket trùng chỉ đọc một lần, cảnh báo nêu mọi nơi x
   await mai.ctx.close();
 });
 
-test("AC-4 Mẫu tham chiếu, tiền tố không bị đọc; bộ không có ticket thì không cần Jira", async ({ page, browser, baseURL, harness }) => {
+test("AC-4 Tiền tố không bị đọc; bộ không có ticket thì không cần Jira", async ({ page, browser, baseURL, harness }) => {
   await standard(harness);
   const mai = await pageAs(browser, harness, baseURL!, MAI);
   // Địa chỉ Jira đã đặt nhưng mai chưa kết nối: nếu app đọc credentials, kết quả sẽ là "chưa kết nối".

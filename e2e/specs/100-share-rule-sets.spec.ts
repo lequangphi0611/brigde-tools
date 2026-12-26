@@ -98,8 +98,6 @@ interface SharedRuleSetDto extends SharedRuleSetSummaryDto {
   instruction: string;
 }
 
-const GHES_PATTERN = "https://ghes.e2e.test/sao-mai/{tên}/issues/{số}";
-const ORG_PATTERN = "sao-mai/{tên}#{số}";
 /** RULES_V1 của spec 093/094 (dạng chuẩn), gửi nguyên văn. */
 const RULES_V1: ProjectMapping[] = [
   {
@@ -514,12 +512,11 @@ async function expectHeader(page: Page, version: number, at: string) {
   await expect(page.getByTestId("worklog-rules-version")).toHaveText(HEADER(version, at), T10);
   await expect(rulesMain(page)).toHaveAttribute("data-version", String(version));
 }
-/** Các thẻ dự án của form hiện đúng tên dự án và mẫu tham chiếu (chi tiết từng ô đã khoá ở 093). */
+/** Các thẻ dự án của form hiện đúng tên dự án (chi tiết từng ô đã khoá ở 093). */
 async function expectFormRows(page: Page, rows: ProjectMapping[]) {
   await expect(page.getByTestId("worklog-rules-row")).toHaveCount(rows.length, T10);
   for (const [i, m] of rows.entries()) {
     await expect(rowOf(page, i).getByTestId("worklog-rules-project")).toHaveValue(m.project);
-    await expect(rowOf(page, i).getByTestId("worklog-rules-patterns")).toHaveValue(m.referencePatterns.join("\n"));
   }
 }
 /** Khối Share ở trạng thái `state`; câu ghi chú (gồm câu cố định) có ở mọi trạng thái. */
@@ -541,7 +538,7 @@ async function expectSharedLink(page: Page) {
 
 /**
  * Nội dung chỉ đọc (`SharedRuleSetView`) trong `scope`, testid tiền tố `prefix`: "Phiên bản N", instruction đúng từng ký tự,
- * "Bảng dự án (N dự án)", từng dự án với kiểu, ticket, loại việc, dấu hiệu, mẫu tham chiếu.
+ * "Bảng dự án (N dự án)", từng dự án với kiểu, ticket, loại việc, dấu hiệu.
  */
 async function expectView(scope: Locator, prefix: "worklog-share-preview" | "worklog-shared-detail", version: number, rows: ProjectMapping[], instruction: string) {
   await expect(scope).toContainText(VERSION(version), T10);
@@ -557,7 +554,6 @@ async function expectView(scope: Locator, prefix: "worklog-share-preview" | "wor
     if (m.signals.jiraPrefixes.length > 0) await expect(row).toContainText(`Tiền tố Jira: ${m.signals.jiraPrefixes[0]}`);
     if (m.signals.repos.length > 0) await expect(row).toContainText(`Repo: ${m.signals.repos[0]}`);
     if (m.signals.keywords.length > 0) await expect(row).toContainText(`Từ khoá: ${m.signals.keywords[0]}`);
-    for (const p of m.referencePatterns) await expect(row).toContainText(p);
   }
 }
 /** Hộp xem trước đã tải bản xem trước của bộ `name` phiên bản `version`. */

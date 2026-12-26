@@ -769,6 +769,16 @@ test("AC-28 Bỏ tham chiếu AI đưa ra: hết nhắc, lưu xong tải lại c
   await expect(page.getByTestId("worklog-board-entry-ref-note")).toHaveCount(0);
 });
 
+test("AC-29 Description không có tham chiếu vẫn log được", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" }]);
+  await openChat(page);
+  await page.getByTestId("worklog-board-log").click();
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+  await expect(logLines(page).first()).toHaveAttribute("data-blocked", "false");
+  await expect(logDialog(page).getByTestId("worklog-log-confirm")).toBeEnabled();
+});
+
 // ---- AC-14: từ hộp log về đúng ô ----
 
 const logDialog = (page: Page) => page.getByTestId("worklog-log-dialog");
@@ -778,7 +788,7 @@ test("AC-14 Từ hộp log về đúng ô", async ({ page, context, baseURL, har
   await asMai(harness, page, context, baseURL!);
   await seedDraft(page.request, TODAY, [
     { logTicket: "SM-2", durationMinutes: 30, description: "朝会" },
-    { logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" },
+    { logTicket: "SM-1", durationMinutes: 60, description: "" },
   ]);
   await openChat(page);
   await page.getByTestId("worklog-board-log").click();
@@ -788,14 +798,6 @@ test("AC-14 Từ hộp log về đúng ô", async ({ page, context, baseURL, har
   await expect(logLines(page).nth(1)).toHaveAttribute("data-blocked", "false");
   await expect(logLines(page).nth(0).getByRole("button", { name: "Sửa dòng này" })).toBeVisible();
   await expect(logLines(page).nth(1).getByRole("button", { name: "Sửa dòng này" })).toHaveCount(0);
-
-  await logDialog(page).getByTestId("worklog-log-rules-link").click();
-  await expect(page.getByTestId("worklog-rules")).toBeVisible(T10);
-  const rechecked = page.waitForResponse((r) => new URL(r.url()).pathname === `${API}/log-batch/preview`, T10);
-  await page.goBack();
-  await rechecked;
-  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
-  await expect(logLines(page)).toHaveCount(2);
 });
 
 test("AC-14 \"Sửa dòng này\" đóng hộp, về đúng ngày và focus đúng ô", async ({ page, context, baseURL, harness }) => {
@@ -866,19 +868,6 @@ test("B3 \"Huỷ thay đổi\" xong hoàn tác được", async ({ page, context
   await expect(page.getByTestId("worklog-board-undo-discard")).toBeVisible();
   await page.getByTestId("worklog-board-add").click();
   await expect(page.getByTestId("worklog-board-undo-discard")).toHaveCount(0);
-});
-
-test("B6 \"Bắt buộc\" đứng ngay sau tên ô ở Bộ rule", async ({ page, context, baseURL, harness }) => {
-  await asMai(harness, page, context, baseURL!);
-  await page.goto("/worklog-assistant/rules");
-  const card = page.getByTestId("worklog-rules-row").first();
-  const input = card.getByTestId("worklog-rules-patterns");
-  await expect(input).toBeVisible(T10);
-  const required = card.getByText(/Bắt buộc ít nhất một mẫu|^Bắt buộc$/).first();
-  await expect(required).toBeVisible();
-  const mark = await boxOf(required);
-  const box = await boxOf(input);
-  expect(mark.y + mark.height, "không nằm dưới ô").toBeLessThanOrEqual(box.y + box.height / 2);
 });
 
 // ---- AC-15, AC-16: Todo ----
@@ -1181,7 +1170,7 @@ const checkNote = (entry: Locator) => entry.getByTestId("worklog-board-entry-che
 test("Lý do bị chặn của lần kiểm còn trên dòng nháp sau khi đóng hộp log, mất khi sửa dòng", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
   await seedDraft(page.request, TODAY, [
-    { logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" },
+    { logTicket: "SM-1", durationMinutes: 60, description: "" },
     { logTicket: "SM-2", durationMinutes: 30, description: "朝会 sao-mai/web#2" },
   ]);
   await openChat(page);
@@ -1192,8 +1181,7 @@ test("Lý do bị chặn của lần kiểm còn trên dòng nháp sau khi đón
   await page.getByTestId("worklog-log-cancel").click();
 
   await expect(checkNote(line)).toContainText("Lần kiểm vừa rồi bị chặn:");
-  await expect(checkNote(line)).toContainText("Thiếu tham chiếu đúng mẫu");
-  await expect(checkNote(line)).toContainText("Mẫu của dự án Sao Mai: sao-mai/{tên}#{số}");
+  await expect(checkNote(line)).toContainText("Thiếu description");
   await expect(checkNote(entries(page).nth(1))).toHaveCount(0);
   const id = await checkNote(line).getAttribute("id");
   await expect(field(line, "description")).toHaveAttribute("aria-describedby", new RegExp(id!));
@@ -1530,14 +1518,11 @@ test("AC-25 Không có nháp, hoặc chưa kết nối Jira thì không có nút
   await expect(logDraft(page)).toHaveCount(0);
 });
 
-test("AC-25 \"Sửa dòng này\" ở trang ngày sang trang soạn đúng ô, còn lý do bị chặn; Back từ Bộ rule mở lại hộp", async ({ page, context, baseURL, harness }) => {
+test("AC-25 \"Sửa dòng này\" ở trang ngày sang trang soạn đúng ô, còn lý do bị chặn", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
-  await seedDraft(page.request, YESTERDAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" }]);
+  await seedDraft(page.request, YESTERDAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "" }]);
   await page.goto(dayUrl(YESTERDAY));
   await logDraft(page).click();
-  await logDialog(page).getByTestId("worklog-log-rules-link").click();
-  await expect(page.getByTestId("worklog-rules")).toBeVisible(T10);
-  await page.goBack();
   await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
 
   await logDialog(page).getByRole("button", { name: "Sửa dòng này" }).click();

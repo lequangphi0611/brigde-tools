@@ -81,9 +81,6 @@ function mapping(p: {
   };
 }
 
-const GHES_PATTERN_ALIAS = "https://ghes.e2e.test/sao-mai/{ten}/issues/{so}";
-const GHES_PATTERN = "https://ghes.e2e.test/sao-mai/{tên}/issues/{số}";
-const ORG_PATTERN = "sao-mai/{tên}#{số}";
 
 /** RULES_INPUT (chưa chuẩn hoá): gửi qua UI hoặc API. */
 const RULES_INPUT: ProjectMapping[] = [
@@ -115,19 +112,19 @@ const RULES_V1: ProjectMapping[] = [
   }),
   mapping({ project: "Core API", kind: "A", defaultLogTicket: null, jiraPrefixes: ["CORE"] }),
 ];
-/** AC-3: thêm mẫu "SM-{số}" cho Sao Mai. */
-const SM_PATTERN = "SM-{số}";
-function withSaoMaiPatterns(rows: ProjectMapping[], extra: string): ProjectMapping[] {
-  return rows.map((r, i) => (i === 0 ? { ...r } : r));
+/** AC-3: thêm từ khoá "SM web" cho Sao Mai. */
+const SM_KEYWORD = "SM web";
+function withSaoMaiKeyword(rows: ProjectMapping[], extra: string): ProjectMapping[] {
+  return rows.map((r, i) => (i === 0 ? { ...r, signals: { ...r.signals, keywords: [...r.signals.keywords, extra] } } : r));
 }
-const RULES_V2_AC3 = withSaoMaiPatterns(RULES_V1, SM_PATTERN);
+const RULES_V2_AC3 = withSaoMaiKeyword(RULES_V1, SM_KEYWORD);
 
 // ---- Copy chính xác (mục UI của spec, GATE 2) ----
 
 const TITLE = "Bộ rule log work";
 const HOME_LINK = "Bộ rule log work";
 const HOME_LINK_DESC =
-  "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log, dấu hiệu nhận diện và mẫu tham chiếu. Không cần kết nối Jira.";
+  "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log và dấu hiệu nhận diện. Không cần kết nối Jira.";
 const NEVER_SAVED = "Chưa lưu lần nào";
 const HEADER = (v: number, at: string) => `Phiên bản ${v} · Lưu lúc ${at} (giờ VN)`;
 const EMPTY = "Chưa có dự án nào. Thêm dự án đầu tiên để khai báo cách log work của bạn.";
@@ -147,12 +144,6 @@ const ERR = {
   invalid_ticket: "Ticket không đúng dạng khoá Jira, vd ABC-123.",
   duplicate_work_type: "Trùng với một loại việc phía trên của dự án này.",
   duplicate_project: "Trùng tên với một dự án phía trên.",
-  patterns_required: "Cần ít nhất một mẫu tham chiếu.",
-  pattern_whitespace: "Mẫu không được có khoảng trắng.",
-  pattern_unknown_placeholder: "Chỉ dùng chỗ trống {số} hoặc {tên}, dấu { } phải đủ cặp.",
-  pattern_no_placeholder: "Mẫu cần ít nhất một chỗ trống {số} hoặc {tên}.",
-  pattern_adjacent_placeholders: "Hai chỗ trống không được đứng liền nhau.",
-  pattern_no_literal: "Mẫu cần có ký tự cố định ngoài chỗ trống, vd ABC-{số}.",
 } as const;
 
 // ---- Dựng trạng thái "Given" (như 090–092) ----
@@ -342,7 +333,6 @@ async function addRow(page: Page, index: number, m: ProjectMapping) {
   await r.getByTestId("worklog-rules-prefixes").fill(m.signals.jiraPrefixes.join("\n"));
   await r.getByTestId("worklog-rules-repos").fill(m.signals.repos.join("\n"));
   await r.getByTestId("worklog-rules-keywords").fill(m.signals.keywords.join("\n"));
-  await r.getByTestId("worklog-rules-patterns").fill(m.referencePatterns.join("\n"));
 }
 /** Thẻ dự án `i` hiện đúng `m` (dạng chuẩn). */
 async function expectRow(page: Page, i: number, m: ProjectMapping) {
@@ -361,7 +351,6 @@ async function expectRow(page: Page, i: number, m: ProjectMapping) {
   await expect(r.getByTestId("worklog-rules-prefixes")).toHaveValue(m.signals.jiraPrefixes.join("\n"));
   await expect(r.getByTestId("worklog-rules-repos")).toHaveValue(m.signals.repos.join("\n"));
   await expect(r.getByTestId("worklog-rules-keywords")).toHaveValue(m.signals.keywords.join("\n"));
-  await expect(r.getByTestId("worklog-rules-patterns")).toHaveValue(m.referencePatterns.join("\n"));
 }
 async function expectRows(page: Page, rows: ProjectMapping[]) {
   await expect(page.getByTestId("worklog-rules-row")).toHaveCount(rows.length, T10);
@@ -494,9 +483,9 @@ test("AC-3 Mỗi lần lưu có thay đổi là một phiên bản; không đổ
   await expectHeader(page, 1, "10:00 11/12/2026");
   await expectRows(page, RULES_V1);
 
-  // Thêm mẫu "SM-{số}" cho Sao Mai, lưu lúc 11:30 giờ VN.
+  // Thêm từ khoá "SM web" cho Sao Mai, lưu lúc 11:30 giờ VN.
   await harness.setClock(LATER);
-  await rowOf(page, 0).getByTestId("worklog-rules-patterns").fill(RULES_V2_AC3[0]!.referencePatterns.join("\n"));
+  await rowOf(page, 0).getByTestId("worklog-rules-keywords").fill(RULES_V2_AC3[0]!.signals.keywords.join("\n"));
   await expectDirty(page);
   const first = await clickSave(page);
   expect(first.body.status, first.body.text).toBe(200);
@@ -515,7 +504,7 @@ test("AC-3 Mỗi lần lưu có thay đổi là một phiên bản; không đổ
   await expectRuleSet(page.request, 2, LATER_ISO, RULES_V2_AC3);
 
   // Khác dạng gõ nhưng cùng dạng chuẩn: changed false.
-  const raw = await putRules(page.request, { baseVersion: 2, rows: withSaoMaiPatterns(RULES_INPUT, SM_PATTERN) });
+  const raw = await putRules(page.request, { baseVersion: 2, rows: withSaoMaiKeyword(RULES_INPUT, SM_KEYWORD) });
   expect(raw.status, raw.text).toBe(200);
   expect(raw.json).toEqual({ changed: false, ruleSet: { id: expect.any(Number), version: 2, savedAt: LATER_ISO, rows: RULES_V2_AC3 } });
 
@@ -598,7 +587,6 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   await expect(wtRowOf(sm, 1).getByTestId("worklog-rules-work-type-ticket")).toHaveValue("SMLOG-3");
   await expect(third.getByTestId("worklog-rules-project")).toHaveValue("sao mai");
   await expect(third.getByTestId("worklog-rules-kind-a")).toBeChecked();
-  await expect(third.getByTestId("worklog-rules-patterns")).toHaveValue("X-{số}");
 
   // Sửa một ô: lỗi của ô đó mất, tóm tắt đếm lỗi còn lại.
   await sm.getByTestId("worklog-rules-default-ticket").fill("SMLOG-1");
@@ -635,59 +623,17 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   await expectRow(page, 0, v3[0]!);
 });
 
-test("AC-5 Mẫu tham chiếu: cú pháp hợp lệ và các lỗi", async ({ page, context, baseURL, harness }) => {
+test("192 AC-29 Bộ rule không còn mẫu tham chiếu: dự án lưu được mà không cần khai mẫu", async ({ page, context, baseURL, harness }) => {
   await standard(harness);
   await actAs(harness, context, baseURL!, MAI);
   await openRules(page);
   await expectEmptyPage(page);
-  await addRow(page, 0, mapping({ project: "Core API", kind: "A" }));
-  const row = rowOf(page, 0);
-  const patterns = row.getByTestId("worklog-rules-patterns");
-
-  // Mỗi dòng của ô mẫu một ca sai; "Dòng k" = dòng thứ k của ô.
-  const bad: Array<[string, keyof typeof ERR]> = [
-    ["CORE-123", "pattern_no_placeholder"],
-    ["CORE-{số} x", "pattern_whitespace"],
-    ["CORE-{id}", "pattern_unknown_placeholder"],
-    ["CORE-{số", "pattern_unknown_placeholder"],
-    ["{tên}{số}", "pattern_adjacent_placeholders"],
-    ["{số}", "pattern_no_literal"],
-  ];
-  await patterns.fill(bad.map(([p]) => p).join("\n"));
-  const first = await clickSave(page);
-  expect(first.body.status, first.body.text).toBe(400);
-  expect(first.body.json).toEqual({
-    error: "invalid_rule_set",
-    issues: bad.map(([, code], k) => ({ path: `rows.0.referencePatterns.${k}`, code })),
-  });
-  await expectIssues(page, bad.length);
-  await expect.poll(() => fieldErrors(row), T10).toEqual(
-    bad.map(([, code], k) => ({ path: `rows.0.referencePatterns.${k}`, code, text: LINE(k + 1, ERR[code]) })),
-  );
-  await expect(patterns).toHaveAttribute("aria-invalid", "true");
-  await expect(patterns).toHaveAccessibleDescription(new RegExp(escapeRe(LINE(1, ERR.pattern_no_placeholder))));
-  await expect(page.getByTestId("worklog-rules-version")).toHaveText(NEVER_SAVED);
-  expect(await ruleSetOf(page.request), "không phiên bản nào được tạo").toBeNull();
-
-  // Ô mẫu trống: lỗi cả ô (không có "Dòng k").
-  await patterns.fill("");
-  const empty = await clickSave(page);
-  expect(empty.body.status, empty.body.text).toBe(400);
-  expect(empty.body.json).toEqual({ error: "invalid_rule_set", issues: [{ path: "rows.0.referencePatterns", code: "patterns_required" }] });
-  await expectIssues(page, 1);
-  await expect.poll(() => fieldErrors(row), T10).toEqual([{ path: "rows.0.referencePatterns", code: "patterns_required", text: ERR.patterns_required }]);
-  await expect(patterns).toHaveAttribute("aria-invalid", "true");
-  expect(await ruleSetOf(page.request)).toBeNull();
-
-  // Bí danh, ký tự regex là ký tự thường, mục trùng dạng chuẩn được gộp.
-  const URL_PATTERN = "https://ghes.e2e.test/a.b/{tên}/issues/{số}?x=(1)*";
-  await patterns.fill(["CORE-{so}", "org/{ten}#{so}", URL_PATTERN, "CORE-{số}"].join("\n"));
-  const ok = await clickSave(page);
-  expect(ok.body.status, ok.body.text).toBe(200);
-  await expectSaved(page, 1, true);
   const want = mapping({ project: "Core API", kind: "A" });
-  await expect(patterns).toHaveValue(want.referencePatterns.join("\n"));
-  await expectRows(page, [want]);
+  await addRow(page, 0, want);
+  await expect(page.getByTestId("worklog-rules")).not.toContainText(/mẫu tham chiếu/i);
+  const saved = await clickSave(page);
+  expect(saved.body.status, saved.body.text).toBe(200);
+  await expectSaved(page, 1, true);
   await expectRuleSet(page.request, 1, NOW_ISO, [want]);
 });
 
@@ -709,7 +655,6 @@ test("AC-6 Giới hạn và thân request (API)", async ({ page, context, baseUR
   expect((tooMany.json as { error: string }).error).toBe("invalid_rule_set");
   expect((tooMany.json as { issues: unknown[] }).issues).toContainEqual({ path: "rows", code: "too_many" });
 
-  await expectRuleSetError([ok("Core API", { referencePatterns: range(11, (k) => `R${k + 1}-{số}`) })], [{ path: "rows.0.referencePatterns", code: "too_many" }]);
   await expectRuleSetError([ok("Core API", { jiraPrefixes: range(21, (k) => `P${k + 1}`) })], [{ path: "rows.0.signals.jiraPrefixes", code: "too_many" }]);
   await expectRuleSetError([ok("a".repeat(101))], [{ path: "rows.0.project", code: "too_long" }]);
   await expectRuleSetError([ok("Sao\u0007Mai")], [{ path: "rows.0.project", code: "invalid_text" }]);
@@ -746,7 +691,6 @@ test("AC-6 Giới hạn và thân request (API)", async ({ page, context, baseUR
       jiraPrefixes: range(20, (k) => `P${k + 1}`),
       repos: range(20, (k) => `org/repo-${k + 1}`),
       keywords: range(20, (k) => `từ khoá ${k + 1}`),
-      referencePatterns: range(10, (k) => `R${k + 1}-{số}`),
     }),
   );
   const saved = await putRules(api, { baseVersion: null, rows: full });

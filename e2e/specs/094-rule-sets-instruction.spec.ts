@@ -86,9 +86,6 @@ function mapping(p: {
   };
 }
 
-const GHES_PATTERN_ALIAS = "https://ghes.e2e.test/sao-mai/{ten}/issues/{so}";
-const GHES_PATTERN = "https://ghes.e2e.test/sao-mai/{tên}/issues/{số}";
-const ORG_PATTERN = "sao-mai/{tên}#{số}";
 
 /** RULES_INPUT của spec 093 (chưa chuẩn hoá). */
 const RULES_INPUT: ProjectMapping[] = [
@@ -438,14 +435,12 @@ async function addRow(page: Page, index: number, m: ProjectMapping) {
   await r.getByTestId("worklog-rules-prefixes").fill(m.signals.jiraPrefixes.join("\n"));
   await r.getByTestId("worklog-rules-repos").fill(m.signals.repos.join("\n"));
   await r.getByTestId("worklog-rules-keywords").fill(m.signals.keywords.join("\n"));
-  await r.getByTestId("worklog-rules-patterns").fill(m.referencePatterns.join("\n"));
 }
-/** Các thẻ dự án hiện đúng tên dự án và mẫu tham chiếu (chi tiết từng ô đã khoá ở 093). */
+/** Các thẻ dự án hiện đúng tên dự án (chi tiết từng ô đã khoá ở 093). */
 async function expectRows(page: Page, rows: ProjectMapping[]) {
   await expect(page.getByTestId("worklog-rules-row")).toHaveCount(rows.length, T10);
   for (const [i, m] of rows.entries()) {
     await expect(rowOf(page, i).getByTestId("worklog-rules-project")).toHaveValue(m.project);
-    await expect(rowOf(page, i).getByTestId("worklog-rules-patterns")).toHaveValue(m.referencePatterns.join("\n"));
   }
 }
 

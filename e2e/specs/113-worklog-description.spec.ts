@@ -86,7 +86,7 @@ function commonData(c10001: unknown = C_10001): JiraIssueSeed[] {
   ];
 }
 
-/** Bộ rule của mai (Server): một dự án kiểu B, có mẫu tham chiếu (093 bắt buộc). */
+/** Bộ rule của mai (Server): một dự án kiểu B. */
 const SERVER_RULES = [
   {
     project: "Sao Mai",

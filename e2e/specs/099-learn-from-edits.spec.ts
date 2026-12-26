@@ -16,9 +16,7 @@ type Playwright = PlaywrightWorkerArgs["playwright"];
  *
  * Jira giả ở flavor Server (mặc định của `setJiraServer`, như 095–098): Jira Cloud (102) không đổi gì của 099.
  *
- * Bộ rule mẫu (đầu mục AC): bộ "Chính", "Sao Mai" kiểu A, ticket mặc định SM-1, "Họp" → SM-2. Spec ghi "không mẫu tham chiếu", nhưng
- * 093 bắt buộc 1–10 mẫu, nên bộ có đúng một mẫu `SM-{số}`: với kiểu A, chính ticket log khớp mẫu thì qua kiểm `reference_missing` của
- * 096; dòng log vào SM-2 (ticket theo loại việc) được miễn. Mọi dòng log trong file này qua kiểm 096.
+ * Bộ rule mẫu (đầu mục AC): bộ "Chính", "Sao Mai" kiểu A, ticket mặc định SM-1, "Họp" → SM-2.
  *
  * Trình duyệt ở America/Los_Angeles (như 093–098): "Log lúc" (`createdTime`) và ngày worklog theo giờ VN của server.
  * Mọi locator trong thẻ ví dụ đi qua testid hoặc tên truy cập exact (strict mode: hai hàng AI soạn / Đã log có chữ giống nhau).
@@ -196,7 +194,7 @@ const EMPTY =
   "Chưa có ví dụ nào cho bộ này. Ví dụ xuất hiện sau khi bạn sửa nháp của AI (bằng chat hoặc trên bảng) rồi log lên Jira.";
 const LOGGED_AT = (t: string) => `Log lúc ${t}`;
 const WORKLOG_DAY = (ddmmyyyy: string) => `Worklog ngày ${ddmmyyyy}`;
-const UNUSABLE = "Không dùng: bộ rule đã đổi ticket hoặc mẫu tham chiếu";
+const UNUSABLE = "Không dùng: bộ rule đã đổi ticket";
 const YOU_WROTE = "Bạn viết";
 const COLUMN: Record<Field, string> = { logTicket: "Ticket log", workRef: "Tham chiếu", durationMinutes: "Giờ", description: "Description" };
 const CHANGED_LINE = (changed: Field[]) => `Đã sửa: ${changed.map((f) => COLUMN[f]).join(", ")}`;

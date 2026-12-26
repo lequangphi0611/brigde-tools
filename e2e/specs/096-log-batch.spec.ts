@@ -149,7 +149,6 @@ const EMPTY_ALL_BLOCKED = "Mọi dòng đều bị chặn: sửa ở bảng nhá
 const BLOCK_LABEL = {
   ticket_missing: "Thiếu ticket log",
   duration_missing: "Thiếu giờ",
-  reference_missing: "Thiếu tham chiếu đúng mẫu",
   ticket_not_found: "Jira không thấy ticket",
 } as const;
 const WARN_OUTSIDE = "Ngoài bộ rule";
@@ -576,10 +575,10 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await standard(harness, page);
   const AC2: DraftLine[] = [
     line("SM-1", 60, "Sửa form sao-mai/web#12"), // 1
-    line("SM-1", 30, "Sửa form"), // 2: không tham chiếu
+    line("SM-1", 30, ""), // 2: không description
     line("SM-1", null, "sao-mai/web#13"), // 3: không giờ
     line(null, 30, "Review"), // 4: không ticket
-    line("SM-2", 30, "Họp khách"), // 5: ticket theo loại việc, miễn tham chiếu
+    line("SM-2", 30, "Họp khách"), // 5: ticket theo loại việc
     line("QQ-5", 45, "Việc ngoài"), // 6: ngoài bộ rule, có trên Jira giả
     line("SM-404", 15, "sao-mai/web#14"), // 7: Jira giả trả 404
   ];
@@ -591,7 +590,7 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await expectDialogState(page, "ready");
   await expect(dialog(page).getByTestId("worklog-log-line")).toHaveCount(7);
   await expectLine(page, 1, { blocks: [], warnings: [] });
-  await expectLine(page, 2, { blocks: ["reference_missing"], warnings: [] });
+  await expectLine(page, 2, { blocks: ["description_missing"], warnings: [] });
   await expectLine(page, 3, { blocks: ["duration_missing"], warnings: [] });
   await expectLine(page, 4, { blocks: ["ticket_missing"] });
   await expectLine(page, 5, { blocks: [], warnings: [] });
@@ -630,7 +629,7 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await expect(entries(page).nth(3)).toHaveAttribute("data-entry-id", "7");
   const remaining = await draftsOf(page.request, TODAY);
   expect(remaining.entries.map((e) => [e.id, e.logTicket, e.durationMinutes, e.description])).toEqual([
-    [2, "SM-1", 30, "Sửa form"],
+    [2, "SM-1", 30, ""],
     [3, "SM-1", null, "sao-mai/web#13"],
     [4, null, 30, "Review"],
     [7, "SM-404", 15, "sao-mai/web#14"],
@@ -650,7 +649,7 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   expect(blocked.json).toEqual({ error: "lines_blocked", entryIds: [2] });
   expect(await harness.jiraWorklogWrites()).toBe(3);
   await expectDraft(page.request, TODAY, remaining.version, [
-    [2, "SM-1", 30, "Sửa form"],
+    [2, "SM-1", 30, ""],
     [3, "SM-1", null, "sao-mai/web#13"],
     [4, null, 30, "Review"],
     [7, "SM-404", 15, "sao-mai/web#14"],
