@@ -121,7 +121,7 @@ describe("145 AC-19 route /api/todo", () => {
     expect(await reply(await send("PUT", "/tasks/1/done", { done: true }))).toEqual([200, { id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }]);
     const read = await app.request("/api/todo/board", { headers: { "x-user": "1" } });
     expect(read.headers.get("cache-control")).toBe("no-store");
-    expect(await reply(read)).toEqual([200, { layout: "grid", stickies: [{ id: 1, name: "Việc chung", color: 3, position: 1, parent: null, spot: null, doneCount: 1, tasks: [{ id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }] }], today: { day: "2026-12-22", items: [], previous: null }, signals: [] }]);
+    expect(await reply(read)).toEqual([200, { layout: "grid", stickies: [{ id: 1, name: "Việc chung", color: 3, position: 1, parent: null, spot: null, doneCount: 1, tasks: [{ id: 1, stickyId: 1, title: "Họp", clientKey: KEY(2), createdAt: AT, doneAt: AT, position: 1 }] }], today: { day: "2026-12-22", items: [], previous: null }, plan: { day: "2026-12-23", items: [] }, signals: [] }]);
   });
 
   it("mã lỗi của luật", async () => {
@@ -157,7 +157,7 @@ describe("145 AC-19 route /api/todo", () => {
     }
     expect(await reply(await send("POST", "/stickies", { name: "x", color: "1", clientKey: KEY(5) }))).toEqual([400, { error: "invalid_input" }]);
     expect(await reply(await send("POST", "/stickies", { name: "x", color: 1, clientKey: "abc" }))).toEqual([400, { error: "invalid_input" }]);
-    expect(await board()).toEqual({ layout: "grid", stickies: [{ id, name: "S", color: 1, position: 1, parent: null, spot: null, doneCount: 0, tasks: [] }], today: { day: "2026-12-22", items: [], previous: null }, signals: [] });
+    expect(await board()).toEqual({ layout: "grid", stickies: [{ id, name: "S", color: 1, position: 1, parent: null, spot: null, doneCount: 0, tasks: [] }], today: { day: "2026-12-22", items: [], previous: null }, plan: { day: "2026-12-23", items: [] }, signals: [] });
   });
 
   it("tên dài nhất hợp lệ, viết bằng escape JSON, vẫn lọt trần thân", async () => {
@@ -174,7 +174,7 @@ describe("145 AC-19 route /api/todo", () => {
       expect(await reply(await send("POST", `/stickies/${other}/tasks`, { title: "chen", clientKey: KEY(3) }, 2))).toEqual([404, { error: "sticky_not_found" }]);
       expect(await reply(await send("PUT", `/tasks/${other}/done`, { done: true }, 2))).toEqual([404, { error: "task_not_found" }]);
     }
-    expect(await board(2)).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-22", items: [], previous: null }, signals: [] });
+    expect(await board(2)).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-22", items: [], previous: null }, plan: { day: "2026-12-23", items: [] }, signals: [] });
     expect(await board(1)).toMatchObject({ stickies: [{ tasks: [{ title: "T", doneAt: null }] }] });
   });
 
@@ -239,7 +239,7 @@ describe("146 route sửa, xoá, khôi phục", () => {
 
     expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: true }))).toEqual(ok);
     expect(await reply(await send("PUT", `/stickies/${s}/deleted`, { deleted: true }))).toEqual(ok);
-    expect(await board()).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-22", items: [], previous: null }, signals: [] });
+    expect(await board()).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-22", items: [], previous: null }, plan: { day: "2026-12-23", items: [] }, signals: [] });
     expect(await reply(await send("PATCH", `/stickies/${s}`, { name: "x", color: 1 }))).toEqual([404, { error: "sticky_not_found" }]);
     expect(await reply(await send("POST", `/stickies/${s}/tasks`, { title: "v", clientKey: KEY(9) }))).toEqual([404, { error: "sticky_not_found" }]);
     expect(await reply(await send("PUT", `/tasks/${t}/deleted`, { deleted: false }))).toEqual([409, { error: "sticky_deleted" }]);
@@ -384,6 +384,25 @@ describe("147 route Hôm nay", () => {
     expect(await reply(await place(1, 2))).toEqual([409, { error: "place_changed" }]);
   });
 
+  it("194 AC-17: GET có plan; hai route nhận ngày kế hoạch, mọi ngày khác 409; kế hoạch chỉ của người gọi; không log tên việc", async () => {
+    const PLAN = "2026-12-23";
+    const plan = async (user = 1) => ((await board(user)) as { plan: unknown }).plan;
+    await seedTasks([SECRET, "B"]);
+    expect(await plan()).toEqual({ day: PLAN, items: [] });
+    expect(await reply(await item(1, true, PLAN))).toEqual([200, { ok: true }]);
+    await item(2, true, PLAN);
+    expect(await reply(await place(2, 1, PLAN))).toEqual([200, { ok: true }]);
+    expect(await plan()).toEqual({ day: PLAN, items: [ref(2), ref(1)] });
+    expect(await today()).toEqual({ day: DAY, items: [], previous: null });
+    for (const res of [await item(1, true, "2026-12-24"), await place(1, null, "2026-12-21")]) expect(await reply(res)).toEqual([409, { error: "day_changed" }]);
+    expect(await reply(await item(1, true, PLAN, 2))).toEqual([404, { error: "task_not_found" }]);
+    expect(await reply(await place(1, null, PLAN, 2))).toEqual([404, { error: "today_item_not_found" }]);
+    expect(await plan(2)).toEqual({ day: PLAN, items: [] });
+    expect(await reply(await item(2, false, PLAN))).toEqual([200, { ok: true }]);
+    expect(await plan()).toEqual({ day: PLAN, items: [ref(1)] });
+    expect(lines.join("\n")).not.toContain(SECRET);
+  });
+
   it("quá 20 mục → 409 today_limit", async () => {
     await seedTasks(Array.from({ length: 21 }, (_, i) => `v${i}`));
     for (let i = 1; i <= 20; i++) expect((await item(i)).status).toBe(200);
@@ -434,7 +453,7 @@ describe("157 route mở sticky con", () => {
     for (const [id, user] of [[c, 2], [999999, 1], ["abc", 1], [a, 1], [inner, 1]] as const) {
       expect([id, ...(await reply(await open(id, user)))]).toEqual([id, 404, { error: "task_not_found" }]);
     }
-    expect(await board(2)).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-22", items: [], previous: null }, signals: [] });
+    expect(await board(2)).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-22", items: [], previous: null }, plan: { day: "2026-12-23", items: [] }, signals: [] });
   });
 
   it("mã lỗi 409 của luật cây", async () => {

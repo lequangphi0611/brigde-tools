@@ -140,8 +140,8 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
   const fail = (c: Context, error: keyof typeof ERROR_STATUS): Response => c.json({ error }, ERROR_STATUS[error]);
 
   api.route("GET", `${base}/board`, { tool, access: "read" }, handle("board", (c) => {
-    const { layout, stickies, today, signals } = deps.getBoard.get(actorOf(c));
-    return c.json({ layout, stickies: stickies.map(stickyDtoOf), today, signals: signals.map(signalDtoOf) });
+    const { layout, stickies, today, plan, signals } = deps.getBoard.get(actorOf(c));
+    return c.json({ layout, stickies: stickies.map(stickyDtoOf), today, plan, signals: signals.map(signalDtoOf) });
   }));
 
   api.route("POST", `${base}/stickies`, write, handle("add-sticky", async (c) => {
