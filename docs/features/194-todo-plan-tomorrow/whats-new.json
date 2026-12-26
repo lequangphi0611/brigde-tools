@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn xếp việc cho ngày làm việc kế tiếp: chọn mục \"Đưa vào\" kèm thứ và ngày trong menu của việc."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Khu \"Ngày mai\" ghi số việc đã xếp trên tiêu đề, và tới ngày đó việc tự nằm trong \"Hôm nay\"."
+    }
+  ]
+}
