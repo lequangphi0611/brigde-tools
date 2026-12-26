@@ -1,11 +1,11 @@
-import { patchSticky, patchTask, postSticky, putDue, putImportant, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type StickyDto, type StickySpot, type WriteResult } from "./api.ts";
+import { patchSticky, patchTask, postSticky, putDoing, putDue, putImportant, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type StickyDto, type StickySpot, type WriteResult } from "./api.ts";
 import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { cachedBoard, announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
-import { fullDay, isImportantSet, withDue, withImportant, type ImportantChoice } from "./signal-logic.ts";
+import { fullDay, isDoingSet, isImportantSet, withDoing, withDue, withImportant, type DoingChoice, type ImportantChoice } from "./signal-logic.ts";
 import type { LayoutOutcome } from "./spot-sender.ts";
 import type { TickTarget } from "./tick-sender.ts";
 import { dayLabel, isTodayChosen, isTodayPlaced, listOf, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
@@ -529,18 +529,41 @@ export async function restoreLayout(): Promise<boolean> {
   }
 }
 
-/** Đánh dấu hoặc bỏ Quan trọng (150a): chữ hiện ngay, lỗi thì tự về như cũ kể cả khi không tải lại được bảng. */
-export function chooseImportant({ taskId, important }: ImportantChoice, title: string): Promise<boolean> {
-  const command = { taskId, important };
-  return place({ ...command, kind: "important" }, important ? todoCopy.marked(title) : todoCopy.unmarked(title), {
-    send: () => putImportant(taskId, important),
-    apply: (board) => withImportant(board, taskId, important),
-    placed: (board) => isImportantSet(board, command),
+/** Cờ hay nhãn của một việc: chữ hiện ngay, lỗi thì tự về như cũ kể cả khi không tải lại được bảng. */
+function mark(
+  command: Extract<ArrangeCommand, { kind: "important" | "doing" }>,
+  announcement: string,
+  title: string,
+  io: Pick<Parameters<typeof place>[2], "send" | "apply" | "placed">,
+): Promise<boolean> {
+  const { taskId } = command;
+  return place(command, announcement, {
+    ...io,
     async refused(code) {
       if (code !== "task_not_found") return dockStore.report(code === "task_done" ? todoCopy.markTaskDone : todoCopy.markFailed(title));
       await taskGone(taskId);
       tickQueue.forget(taskId);
     },
+  });
+}
+
+/** Đánh dấu hoặc bỏ Quan trọng (150a). */
+export function chooseImportant({ taskId, important }: ImportantChoice, title: string): Promise<boolean> {
+  const command = { taskId, important };
+  return mark({ ...command, kind: "important" }, important ? todoCopy.marked(title) : todoCopy.unmarked(title), title, {
+    send: () => putImportant(taskId, important),
+    apply: (board) => withImportant(board, taskId, important),
+    placed: (board) => isImportantSet(board, command),
+  });
+}
+
+/** Đánh dấu hoặc bỏ Đang làm (195). */
+export function chooseDoing({ taskId, doing }: DoingChoice, title: string): Promise<boolean> {
+  const command = { taskId, doing };
+  return mark({ ...command, kind: "doing" }, doing ? todoCopy.markedDoing(title) : todoCopy.unmarkedDoing(title), title, {
+    send: () => putDoing(taskId, doing),
+    apply: (board) => withDoing(board, taskId, doing),
+    placed: (board) => isDoingSet(board, command),
   });
 }
 

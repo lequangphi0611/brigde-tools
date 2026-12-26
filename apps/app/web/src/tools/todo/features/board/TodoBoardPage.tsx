@@ -11,7 +11,7 @@ import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nea
 import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
 import { arrangeFromGrid, finishRoot, moveSticky, showRoot, switchLayout, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
-import { signalMap, withImportant } from "./signal-logic.ts";
+import { signalMap, withDoing, withImportant } from "./signal-logic.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
 import { focusRowActions, focusStayed } from "./focus.ts";
@@ -47,6 +47,8 @@ function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
       return withPlacedToday(board, command);
     case "important":
       return withImportant(board, command.taskId, command.important);
+    case "doing":
+      return withDoing(board, command.taskId, command.doing);
     case "child":
       return board;
   }

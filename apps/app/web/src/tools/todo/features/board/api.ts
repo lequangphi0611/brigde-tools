@@ -68,6 +68,8 @@ export interface SignalDto {
   readonly importantAt: string | null;
   /** `YYYY-MM-DD` giờ VN; `null` = không hạn. */
   readonly due: string | null;
+  /** Nhãn Đang làm (195). */
+  readonly doing: boolean;
 }
 
 export interface BoardDto {
@@ -162,8 +164,10 @@ export const putStickySpot = (stickyId: number, spot: Spot): Promise<WriteResult
 
 export const putBoardLayout = (command: LayoutCommand): Promise<WriteResult<unknown>> => write("PUT", "/api/todo/layout", command);
 
-/** Hai lệnh, mỗi lệnh một giá trị: hai tab đặt hai thứ khác nhau không ghi đè nhau (150a). */
+/** Mỗi lệnh một giá trị: hai tab đặt hai thứ khác nhau không ghi đè nhau (150a, 195). */
 export const putImportant = (taskId: number, important: boolean): Promise<WriteResult<unknown>> =>
   write("PUT", "/api/todo/signals/important", { item: { kind: "task", id: taskId }, important });
 
 export const putDue = (taskId: number, due: string | null): Promise<WriteResult<unknown>> => write("PUT", "/api/todo/signals/due", { item: { kind: "task", id: taskId }, due });
+
+export const putDoing = (taskId: number, doing: boolean): Promise<WriteResult<unknown>> => write("PUT", "/api/todo/signals/doing", { item: { kind: "task", id: taskId }, doing });

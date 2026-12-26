@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto } from "./api.ts";
-import { checkDue, dueEcho, dueView, fullDay, isImportantSet, quickDues, signalMap, withDue, withImportant } from "./signal-logic.ts";
+import { checkDue, dueEcho, dueView, fullDay, hasSignal, isDoingSet, isImportantSet, quickDues, signalMap, withDoing, withoutDoing, withDue, withImportant } from "./signal-logic.ts";
 
 const TODAY = "2026-12-01";
 
@@ -44,9 +44,9 @@ describe("150a vá tín hiệu trong bảng", () => {
   it("AC-12: vá một giá trị không đụng giá trị kia", () => {
     const marked = withImportant(board, 1, true);
     const both = withDue(marked, 1, "2026-12-04");
-    expect(signalMap(both).get(1)).toEqual({ important: true, due: "2026-12-04" });
-    expect(signalMap(withImportant(both, 1, false)).get(1)).toEqual({ important: false, due: "2026-12-04" });
-    expect(signalMap(withDue(both, 1, null)).get(1)).toEqual({ important: true, due: null });
+    expect(signalMap(both).get(1)).toEqual({ important: true, due: "2026-12-04", doing: false });
+    expect(signalMap(withImportant(both, 1, false)).get(1)).toEqual({ important: false, due: "2026-12-04", doing: false });
+    expect(signalMap(withDue(both, 1, null)).get(1)).toEqual({ important: true, due: null, doing: false });
   });
 
   it("hết cả hai thì không còn phần tử; phần khác của bảng giữ nguyên", () => {
@@ -57,7 +57,7 @@ describe("150a vá tín hiệu trong bảng", () => {
 
   it("151a: đang có cờ thì giữ mốc đánh dấu, vừa đặt thì chưa biết mốc, bỏ cờ thì mất mốc", () => {
     const at = "2026-11-20T00:00:00.000Z";
-    const had: BoardDto = { ...board, signals: [{ item: { kind: "task", id: 1 }, important: true, importantAt: at, due: "2026-12-04" }] };
+    const had: BoardDto = { ...board, signals: [{ item: { kind: "task", id: 1 }, important: true, importantAt: at, due: "2026-12-04", doing: false }] };
     expect(withImportant(had, 1, true).signals[0]!.importantAt).toBe(at);
     expect(withDue(had, 1, null).signals[0]!.importantAt).toBe(at);
     expect(withImportant(had, 1, false).signals[0]!.importantAt).toBeNull();
@@ -80,5 +80,35 @@ describe("192 AC-15 hạn nhanh theo ngày của server", () => {
   it("đang có đúng hạn đó thì bỏ nút trùng", () => {
     expect(quickDues("2027-06-30", "2027-06-30").map((d) => d.when)).toEqual(["tomorrow"]);
     expect(quickDues("2027-06-30", "2027-07-01").map((d) => d.when)).toEqual(["today"]);
+  });
+});
+
+describe("195 vá nhãn Đang làm trong bảng", () => {
+  const board: BoardDto = { layout: "grid", stickies: [], today: { day: TODAY, items: [], previous: null }, plan: { day: "2099-01-01", items: [] }, signals: [] };
+
+  it("AC-6: nhãn đứng một mình vẫn còn phần tử; hết cả ba mới gỡ", () => {
+    const marked = withDoing(board, 1, true);
+    expect(signalMap(marked).get(1)).toEqual({ important: false, due: null, doing: true });
+    expect(withDoing(marked, 1, false).signals).toEqual([]);
+  });
+
+  it("AC-6: bỏ cờ hay hạn không mất nhãn, bỏ nhãn không mất cờ và hạn", () => {
+    const all = withDoing(withDue(withImportant(board, 1, true), 1, "2026-12-04"), 1, true);
+    expect(signalMap(withDue(withImportant(all, 1, false), 1, null)).get(1)).toEqual({ important: false, due: null, doing: true });
+    expect(signalMap(withDoing(all, 1, false)).get(1)).toEqual({ important: true, due: "2026-12-04", doing: false });
+  });
+
+  it("AC-6: khu Ngày mai bỏ nhãn; chỉ có nhãn thì không còn gì để hiện", () => {
+    expect(withoutDoing({ important: false, due: null, doing: true })).toBeNull();
+    expect(withoutDoing({ important: true, due: null, doing: true })).toEqual({ important: true, due: null, doing: false });
+    expect(withoutDoing(null)).toBeNull();
+    expect(hasSignal({ important: false, due: null, doing: true })).toBe(true);
+    expect(hasSignal({ important: false, due: null, doing: false })).toBe(false);
+  });
+
+  it("AC-7: đọc lại để biết server đã ghi nhãn chưa", () => {
+    expect(isDoingSet(withDoing(board, 1, true), { taskId: 1, doing: true })).toBe(true);
+    expect(isDoingSet(board, { taskId: 1, doing: true })).toBe(false);
+    expect(isDoingSet(board, { taskId: 1, doing: false })).toBe(true);
   });
 });

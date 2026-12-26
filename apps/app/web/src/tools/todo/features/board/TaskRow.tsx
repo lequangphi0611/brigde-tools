@@ -12,7 +12,7 @@ import { PlanMenuItem } from "./PlanMenuItem.tsx";
 import { TaskDueEditor } from "./TaskDueEditor.tsx";
 import { TaskEditor } from "./TaskEditor.tsx";
 import { TaskSignals } from "./TaskSignals.tsx";
-import type { TaskSignal } from "./signal-logic.ts";
+import { hasSignal, type TaskSignal } from "./signal-logic.ts";
 import styles from "./TaskRow.module.css";
 
 /** Ô đang mở trong dòng: sửa tên hoặc nhập hạn, mỗi lúc một ô. */
@@ -86,8 +86,8 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
   const openChildren = state === "open" && child !== null ? child.total - child.done : 0;
 
   /** Việc đã xong không hiện cờ, hạn; đang nhập hạn thì chữ hạn cũ tạm ẩn, cờ vẫn hiện. */
-  const shown = signal === null || state === "done" ? null : editing === "due" ? { important: signal.important, due: null } : signal;
-  const signals = shown !== null && (shown.important || shown.due !== null) ? shown : null;
+  const shown = signal === null || state === "done" ? null : editing === "due" ? { ...signal, due: null } : signal;
+  const signals = shown !== null && hasSignal(shown) ? shown : null;
 
   useEffect(() => {
     if (editing !== null || !focusMore.current) return;

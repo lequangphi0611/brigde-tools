@@ -118,7 +118,7 @@ describe("194 AC-9 việc đã được lấy", () => {
 describe("151a ứng viên từ bảng", () => {
   const task = (id: number, stickyId: number, extra: Partial<TaskDto> = {}): TaskDto => ({ id, stickyId, title: `T${id}`, clientKey: `k${id}`, createdAt: "", doneAt: null, position: id, ...extra });
   const sticky = (id: number, tasks: TaskDto[], extra: Partial<StickyDto> = {}): StickyDto => ({ id, name: `S${id}`, color: 2, parent: null, position: id, spot: null, doneCount: 0, tasks, ...extra });
-  const signal: SignalDto = { item: { kind: "task", id: 2 }, important: true, importantAt: "2026-11-20T00:00:00.000Z", due: "2026-12-04" };
+  const signal: SignalDto = { item: { kind: "task", id: 2 }, important: true, importantAt: "2026-11-20T00:00:00.000Z", due: "2026-12-04", doing: false };
   const board: BoardDto = {
     layout: "grid",
     today: { day: DAY, items: [], previous: null },
