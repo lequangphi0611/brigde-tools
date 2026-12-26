@@ -1,0 +1,19 @@
+import { buildRealSessionReading } from "../../../../composition-root.ts";
+import { exitProcess } from "./exit-process.ts";
+import { runSessionScanSafely } from "./run-session-scan.ts";
+
+const reading = buildRealSessionReading();
+const controller = new AbortController();
+process.once("SIGINT", () => controller.abort());
+
+const code = await runSessionScanSafely({
+  argv: process.argv.slice(2),
+  platform: process.platform,
+  stdout: { write: (c) => void process.stdout.write(c) },
+  stderr: { write: (c) => void process.stderr.write(c) },
+  ...reading,
+  now: () => performance.now(),
+  today: () => Date.now(),
+  signal: controller.signal,
+});
+await exitProcess(code, () => reading.files.hasPending());

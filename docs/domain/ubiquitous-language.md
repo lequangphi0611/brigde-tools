@@ -396,6 +396,16 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Gỡ workspace | `SourceSettings.removeWorkspace`, `MemoRuns.stopIn` | Catchup | (178) Admin bỏ một workspace được phép: xoá token của mọi người ở đó, dừng memo đang chạy có channel ở đó, giữ memo đã lưu |
 | Workspace đã gỡ | `workspaceRemoved`, `workspace_removed` | Catchup | (178) Nhãn của channel trong memo cũ khi workspace không còn trong danh sách; mã lý do của memo bị dừng vì gỡ workspace |
 | Lệnh chấm thử | `slack-memo-trial` | Catchup | (172) Lệnh chạy trọn hướng B trên một kỳ nghỉ đã qua, ghi `memo.md`, `points.md`, `scoring.md` để user chấm; màn hình chỉ có số đếm |
+| Session Coach | tool id `session-coach` | Tool / Session Reading | (200) Bot đọc transcript Claude Code của admin, tìm chỗ vướng lặp rồi đề xuất sửa cấu hình harness (vision `docs/product/tools/session-coach/vision.md`). Chưa vào shell |
+| Transcript | file `<session>.jsonl` | Session Reading | (200) Lịch sử một session Claude Code, mỗi dòng một JSON; định dạng là nội bộ của Claude Code, đổi giữa các bản |
+| Nguồn session | `SessionSource` | Session Reading | (200) Một thư mục transcript trên máy chạy app, thuộc một môi trường |
+| Môi trường nguồn | `SourceEnvironment` | Session Reading | (200) `windows`, `wsl` (kèm distro), `mac`, `linux`; số của hai môi trường không gộp |
+| Dòng transcript | `TranscriptLine` | Session Reading | (200) Kết quả phân loại một dòng: hội thoại, phụ, type lạ, sai dạng, không phải JSON |
+| Dòng chép | `copied` | Session Reading | (200) Dòng có `uuid` đã gặp trong cùng nguồn, do `/branch` hay `--fork-session` chép sang file mới; không tính lại |
+| Sự kiện session | `SessionEvent` | Session Reading | (200) Prompt, lệnh `/…`, chữ máy tạo, lời gọi tool, kết quả tool rút từ một dòng; mang chữ thô nên chỉ ở bộ nhớ |
+| Prompt người gõ | `SessionEvent` loại `prompt`, `PromptEvidence` | Session Reading | (200) Chữ vai user do người gõ, không tính tóm tắt compact, lượt hẹn giờ, chữ Claude Code chèn, subagent. Bằng chứng: `marked`, `inferred`, `queued` |
+| Báo cáo nguồn | `SourceReport` | Session Reading | (200) Trạng thái và số đếm của một lần đọc một nguồn |
+| Lệnh đo session | `session-scan` | Session Reading | (200) Lệnh chỉ đọc cho điểm dừng 1; màn hình chỉ có số đếm và mã |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |
 | Sticky | `Sticky { id, name, color, createdAt, position, deletedAt }`, `StickyColor` (1–6), bảng `todo_sticky` | Task Board | (145, draft) Một **chủ đề** có tên và màu, chứa nhiều việc, của đúng một người. Màu chỉ mang nghĩa chủ đề, không chỉ mức gấp hay trạng thái, và luôn đi kèm tên. Tên không trùng trong bảng của một người (không phân biệt hoa thường). Không dùng `Topic` trong code: dễ nhầm với `ChangeTopic` (Chủ đề thay đổi) |

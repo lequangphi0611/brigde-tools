@@ -13,6 +13,10 @@ import {
   type Translator,
 } from "@app/core-translate";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
+import { NodeSessionFiles } from "./tools/session-coach/contexts/session-reading/infrastructure/node-session-files.ts";
+import { WslDistroStatus } from "./tools/session-coach/contexts/session-reading/infrastructure/wsl-distro-status.ts";
+import type { DistroStatus } from "./tools/session-coach/shared/ports/distro-status.port.ts";
+import type { SessionFiles } from "./tools/session-coach/shared/ports/session-files.port.ts";
 import { HttpSlackGateway } from "./tools/slack-catchup/contexts/catchup/infrastructure/slack-http/http-slack-gateway.ts";
 import type { SlackGateway } from "./tools/slack-catchup/shared/ports/slack-gateway.port.ts";
 import type { CatchupAi, CatchupAiFailureReason, CatchupCredentialReason } from "./tools/slack-catchup/contexts/catchup/application/catchup-ai.port.ts";
@@ -2017,6 +2021,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
 /** Adapter Slack thật (170, ADR-0070): chỉ đọc, `fetch` của Node tới host API cố định. Lệnh `slack-check`, `slack-memo-trial` và (174) Kết nối Slack dùng. */
 export function buildRealSlackGateway(): SlackGateway {
   return new HttpSlackGateway();
+}
+
+/** Đọc transcript Claude Code trên chính máy này (200, ADR-0080): chỉ đọc file, và hỏi trạng thái distro WSL. Lệnh `session-scan` dùng. */
+export function buildRealSessionReading(): { readonly files: SessionFiles & { hasPending(): boolean }; readonly distros: DistroStatus } {
+  return { files: new NodeSessionFiles(), distros: new WslDistroStatus() };
 }
 
 /** Hạn một lần gọi AI của Slack Catchup (171): một phần tối đa `DEFAULT_CHUNK_CHARS` ký tự tin nhắn. */

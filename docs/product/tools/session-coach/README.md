@@ -1,6 +1,6 @@
 # Hướng dẫn tool: session-coach (Session Coach)
 
-Trạng thái: **chưa có code** (lộ trình đã duyệt 2026-12-26, story 200–210). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md`.
+Trạng thái: mới có lõi đọc transcript và lệnh đo `session-scan` (200), chưa có trong app. Lộ trình: story 200–210.
 
 ## Tool làm gì
 
@@ -10,6 +10,7 @@ Bot chạy nền đọc transcript Claude Code của admin, tìm chỗ vướng 
 
 - Vision, ràng buộc, phương án: `docs/product/tools/session-coach/vision.md`.
 - Lộ trình, cách tách `b`/`f`, hai điểm dừng: `docs/product/tools/session-coach/roadmap.md`.
+- Nguồn transcript, định dạng, đường dẫn được nhận: ADR-0080. Context đọc session: `docs/domain/bounded-contexts/session-reading.md`.
 - Shell và quyền tool: ADR-0017, ADR-0031. Cấu trúc thư mục: ADR-0028. Gọi AI: ADR-0003, ADR-0039.
 
 ## Luật không được phá
@@ -19,3 +20,58 @@ Bot chạy nền đọc transcript Claude Code của admin, tìm chỗ vướng 
 - Nội dung transcript là dữ liệu không tin cậy: hai vai AI không có tool, code điều phối.
 - App không tự ghi file cấu hình nào; mọi đề xuất chờ người duyệt.
 - Dùng AI đang cấu hình của app. Đổi AI của app thì trích đoạn đi theo nơi mới.
+
+## Thư mục code
+
+`apps/app/src/tools/session-coach/`: context `session-reading` (`contexts/session-reading/{domain,application,infrastructure}`; chỉ `domain/transcript-line.ts` biết định dạng dòng của Claude Code), cổng chỉ đọc `shared/ports/{session-files,distro-status}.port.ts`, đồ giả `test-harness/`, lệnh `cli/session-scan/`. Adapter thật dựng ở `buildRealSessionReading` trong `apps/app/src/composition-root.ts`. Biên lõi đọc có test giữ: luật L20.
+
+## Lệnh riêng
+
+### `session-scan` (200): đọc thử transcript trên máy thật
+
+Chỉ đọc, không lưu gì, không gọi AI, không cần app đang chạy. Màn hình chỉ có mã, số đếm, thời gian, ngày và phiên bản Claude Code nên dán lại được.
+
+```bash
+pnpm -s session-scan --check-path --path "//wsl.localhost/Ubuntu/home/ten/.claude/projects"
+pnpm -s session-scan --path "//wsl.localhost/Ubuntu/home/ten/.claude/projects"
+pnpm -s session-scan --path "C:/Users/ten/.claude/projects"
+```
+
+- Chạy từ thư mục mã nguồn đã `pnpm install`, trong PowerShell hoặc cmd trên Windows. Tên distro: `wsl --list`. Nên gõ dấu `/`.
+- `--check-path`: chỉ thử mở thư mục, xong trong vài giây. Chạy trước.
+- `--path`: tối đa 5, đọc theo thứ tự gõ. Có đặt `CLAUDE_CONFIG_DIR` thì đưa thư mục đó. WSL và Windows nên chạy thành hai lệnh, vì trần thời gian tính chung.
+- `--days` (mặc định 30), `--max-minutes` (mặc định 15).
+- Exit: 0 xong, 1 lỗi hoặc một phần, 2 sai cách dùng hoặc đường dẫn bị từ chối, 130 Ctrl+C.
+- WSL không đọc được từ Windows: vào WSL, chạy cùng lệnh với `/home/ten/.claude/projects` (cần Node và mã nguồn trong WSL). Cách này không trả lời được câu hỏi về Task Scheduler. `.claude` là liên kết thì đưa đường dẫn thật.
+
+| Dòng | Ý nghĩa |
+|---|---|
+| `PATH_REJECTED index=<n> reason=…` | Đường dẫn thứ n không hợp lệ, chưa đọc gì. `network_path`: máy khác, không bao giờ được đọc; `wrong_platform`: dạng của hệ điều hành khác |
+| `PATH s1 env=… status=… projects=…` | Kết quả `--check-path` |
+| `DISTRO s1 state=<running\|stopped\|not_installed\|unknown>` | Trạng thái distro **trước** khi đọc. `stopped` mà đọc được: việc đọc đã đánh thức distro |
+| `SOURCE s1 env=… status=…` | `ok`; `partial`: có file không đọc được; `empty`: không có session trong khoảng ngày; `unrecognized`: có dữ liệu nhưng không hiểu định dạng; `not_found`, `no_access`, `timeout`, `io_error`; `deadline`: hết `--max-minutes`; `not_read`: chưa tới lượt |
+| `TIME`, `FILES` | Thời gian liệt kê và đọc, dung lượng; số file session, subagent, cũ, bị gạt ra, liên kết bị bỏ qua, hỏng theo mã |
+| `SESSIONS s1 sessions=… from=… to=… activeDays=… forkedFiles=…` | Số session, khoảng ngày (UTC). `forkedFiles` lớn hơn 0 mà `copied=0`: cách lọc trùng không còn đúng |
+| `ENTRYPOINTS` | Session mở bằng gì; `sdk-cli` là `claude -p` |
+| `PROMPTS s1 marked=… inferred=… queued=… machine=… slashCommands=… viaSdk=…` | Prompt người gõ: Claude Code ghi rõ, đoán, gõ lúc đang chạy. `machine` không phải người gõ. `viaSdk` nằm trong ba số đầu |
+| `TOOLS s1 bash=… powershell=… … shellErrors=… shellErrorsWithExitCode=…` | Số lệnh shell và số lỗi. Lỗi không có `Exit code` thường là bị từ chối quyền hay bị ngắt |
+| `LINES`, `VERSION` | Mọi dòng theo loại; theo phiên bản Claude Code. `badShape` cao là đáng lo (dòng hội thoại đổi dạng); `unknownType` thường chỉ là loại dòng phụ mới |
+| `UNKNOWN_TYPE`, `BAD_SHAPE` | Loại dòng lạ, lý do sai dạng |
+| `OK` / `PARTIAL` / `ABORTED` / `FAIL internal` | Kết quả cả lệnh |
+
+**Chạy từ Task Scheduler** (chưa chạy thử trên Windows; PowerShell, ở thư mục mã nguồn, cùng tài khoản chạy app). Đo lúc distro **tắt** trước, vì đọc xong thì distro có thể đã chạy: `wsl --terminate <distro>` dừng mọi thứ đang chạy trong distro đó, nên lưu việc trước. Sau đó chạy lại lúc distro đang mở.
+
+```powershell
+$src = '//wsl.localhost/Ubuntu/home/ten/.claude/projects'
+$out = Join-Path $env:TEMP 'session-scan.txt'; Remove-Item $out -ErrorAction SilentlyContinue
+$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c node --import tsx apps\app\src\tools\session-coach\cli\session-scan\main.ts --path `"$src`" > `"$out`" 2>&1" -WorkingDirectory (Get-Location).Path
+$p = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName 'bridge-tools-session-scan' -Action $a -Principal $p -Settings $s -Force | Out-Null
+Start-ScheduledTask -TaskName 'bridge-tools-session-scan'
+while (-not (Select-String -Path $out -Pattern 'session-scan (OK|PARTIAL|FAIL|PATH_REJECTED)' -Quiet -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 3 }
+Get-Content $out
+Unregister-ScheduledTask -TaskName 'bridge-tools-session-scan' -Confirm:$false
+```
+
+Vòng chờ kéo dài quá 20 phút thì bấm Ctrl+C, xem `Get-Content $out`, rồi chạy dòng `Unregister-ScheduledTask`.
