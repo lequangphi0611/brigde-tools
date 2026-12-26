@@ -1124,7 +1124,8 @@ test("AC-14 \"log đi\" lúc bảng nháp chưa lưu thì không mở hộp log"
   await field(entries(page).first(), "description").fill("ログイン画面の修正 (追記)");
   release();
 
-  await expect(page.getByText("Lưu hoặc huỷ thay đổi nháp trước khi log.")).toBeVisible(T10);
+  await expect(page.getByTestId("worklog-board-log-hint")).toHaveAttribute("data-reason", "draft_dirty", T10);
+  await expect(page.getByTestId("worklog-chat-log-blocked")).toHaveText("Lưu hoặc huỷ thay đổi nháp trước khi log.");
   await expect(logDialog(page)).toHaveCount(0);
   await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正 (追記)");
 });
