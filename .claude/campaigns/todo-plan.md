@@ -14,8 +14,8 @@
 | 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | ✅ | 271416f1 |
 | 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | ✅ | 291afb68 |
 | 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | ✅ | 26d742c8 |
-| 5 | 196 số việc Hôm nay ở sidebar | /feature | đang làm (e2e đã khoá, đang implement) | |
-| 6 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
+| 5 | 196 số việc Hôm nay ở sidebar | /feature | đang làm (review đạt, chờ e2e cuối) | |
+| 6 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | đang làm (đã sửa, chờ e2e cuối) | |
 
 ## Hẹn kế
 Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCASYjrbYP` · `/campaign resume todo-plan`
@@ -31,7 +31,11 @@ Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCAS
 - 199: đề xuất story sau: chỉ tải bộ đọc markdown khi mở issue (translator khoảng 320 xuống 215 kB).
 - 195: việc Đang làm mà không nằm ở Hôm nay thì chỉ thấy nhãn ở sticky (người dùng thử nêu); có thể nhắc ở dải sau. Dải ở màn hẹp: mục có cờ hoặc hạn cao thêm một ít.
 - 195/197: việc gốc đủ mọi dấu thì cột tên hẹp, tên dài xuống khoảng 6 hàng; đề xuất story đưa nút tiến độ xuống dòng dưới tên (khoá lại 197 AC-6).
+- 196: ở trang khác, số cạnh Todo không có chữ nào nói là việc của hôm nay (người dùng thử chắc khoảng 60%); có thể thêm chú thích khi rê chuột.
+- 196: kênh đẩy dùng chung nay có hạn nối 10 giây (ADR-0037).
+- Đề xuất story sau từ audit: câu SQL lấy lại dữ liệu Todo chưa có Hôm nay, kế hoạch, cờ, Đang làm; trần CSS chỉ còn khoảng 2 kB khi thêm tool; 149/150b phải phân biệt loại mục khi đếm.
 
 ## Việc user phải làm tay
 - 199: sau lần deploy kế, giữ một tab cũ rồi bấm sang tool chưa mở, bấm "Tải lại" phải vào đúng trang; ở Edge, tab Network, file `tool-….js` có `content-encoding: gzip`.
+- Deploy: bản này nâng dữ liệu lên 0052; rollback tay sẽ mất mọi thứ ghi sau lúc deploy, nên thử kỹ ngay sau deploy.
 - 194: xem khu "Ngày mai" trên Windows bằng font Segoe UI.

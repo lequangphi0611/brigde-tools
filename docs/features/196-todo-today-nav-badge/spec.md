@@ -205,3 +205,8 @@ User đã uỷ toàn quyền (2026-12-26); các điểm dưới đã tự quyế
 | GATE 1, 2 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user; advisor: bỏ qua — cỡ S, một route đọc theo khuôn, không migration; bỏ canvas vì dùng lại huy hiệu `info`, soát trên màn thật |
 | Ghi chú cho implementer | 2026-12-26 | Sau 199: `useBadge` nằm trong phần chung (trần 160 kB, đang 152,3). Đo thử kéo cả store và logic bảng vào thì tăng 12,6 kB, vượt trần: tách phần đếm thành file nhẹ, không kéo `board-stores` hay component; không nâng trần nếu chưa thử tách |
 | 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 34 test đỏ vì thiếu tính năng, không đổi file khoá nào. GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |
+| 4 Implement | 2026-12-26 | `CountOpenToday`, route, feature `today-count`, `board/count-publisher.ts`. Phần chung 152,4 → 152,8 kB. Đo với 20 mục: 0,7 ms bảng phẳng, 2,6 ms việc ở tầng 4 |
+| 5b Dùng thử | 2026-12-26 | Agent `user-tester` (Lan): làm được cả năm việc, số luôn khớp. Góp ý: ở trang khác chỉ chắc khoảng 60% rằng số là việc của hôm nay, vì không có chữ giải thích |
+| 5c Soát màn thật | 2026-12-26 | Designer soát: đạt; hai `nên sửa` (viên số chìm ở mục đang mở, chú thích sai) đã sửa |
+| 6 Review | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE. Đã sửa: luồng đẩy treo ở `connecting` (hạn nối 10 giây), tick việc đã bị xoá đưa số về giá trị cũ; thêm test đường tick |
+| 6b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: một note |

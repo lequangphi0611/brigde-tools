@@ -51,3 +51,5 @@ Không. Không ADR.
 | 0 Chẩn đoán | 2026-12-26 | Nguyên nhân ở trên; `solution-advisor`: không cần, một cách sửa rõ |
 | GATE A | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user |
 | 2 Test tái hiện, GATE B | 2026-12-26 | AC-1 đỏ 8/8 (⋯ cách mép phải 100–630px), AC-2 xanh sẵn (chặn hồi quy); orchestrator duyệt và khoá theo quyền uỷ của user |
+| 3 Sửa | 2026-12-26 | Một dòng CSS; e2e 198 xanh 10/10; xem ảnh 375, 720, 900, 1280 sáng và tối: đúng |
+| 4b Có gì mới | 2026-12-26 | Agent `whats-new-writer`: một note |
