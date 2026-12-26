@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sameRef } from "./item-ref.ts";
-import { importantDecision, parseDue } from "./priority-signal.ts";
+import { markDecision, parseDue } from "./priority-signal.ts";
 
 describe("150a AC-15 hạn là một ngày có thật từ 2000 đến 2099", () => {
   it("nhận hai đầu khoảng và ngày đã qua", () => {
@@ -11,14 +11,14 @@ describe("150a AC-15 hạn là một ngày có thật từ 2000 đến 2099", ()
   });
 });
 
-describe("150a AC-15 mốc đánh dấu Quan trọng", () => {
+describe("150a AC-15, 195 AC-12 mốc đánh dấu (Quan trọng, Đang làm)", () => {
   it("đánh dấu lấy mốc bây giờ; đánh dấu lại giữ mốc cũ", () => {
-    expect(importantDecision(null, true, "t2")).toEqual({ changed: true, importantAt: "t2" });
-    expect(importantDecision("t1", true, "t2")).toEqual({ changed: false, importantAt: "t1" });
+    expect(markDecision(null, true, "t2")).toEqual({ changed: true, at: "t2" });
+    expect(markDecision("t1", true, "t2")).toEqual({ changed: false, at: "t1" });
   });
   it("bỏ cờ xoá mốc; bỏ cờ việc chưa có cờ thì không ghi", () => {
-    expect(importantDecision("t1", false, "t2")).toEqual({ changed: true, importantAt: null });
-    expect(importantDecision(null, false, "t2")).toEqual({ changed: false, importantAt: null });
+    expect(markDecision("t1", false, "t2")).toEqual({ changed: true, at: null });
+    expect(markDecision(null, false, "t2")).toEqual({ changed: false, at: null });
   });
 });
 

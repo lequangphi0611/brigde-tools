@@ -86,7 +86,7 @@ describe("150a SetImportant, SetDue", () => {
     expect(setImportant.set(MAI, task(id), true)).toEqual({ ok: true });
     now = new Date("2026-12-02T03:00:00.000Z");
     expect(setImportant.set(MAI, task(id), true)).toEqual({ ok: true });
-    expect(signals()).toEqual([{ ref: task(id), importantAt: "2026-12-01T03:00:00.000Z", due: null }]);
+    expect(signals()).toEqual([{ ref: task(id), importantAt: "2026-12-01T03:00:00.000Z", due: null, doingAt: null }]);
     setImportant.set(MAI, task(id), false);
     expect(signals()).toEqual([]);
     setImportant.set(MAI, task(id), true);
@@ -97,9 +97,9 @@ describe("150a SetImportant, SetDue", () => {
     const id = taskId(stickyId());
     setImportant.set(MAI, task(id), true);
     expect(setDue.set(MAI, task(id), "2026-11-28")).toEqual({ ok: true });
-    expect(signals()).toEqual([{ ref: task(id), importantAt: "2026-12-01T03:00:00.000Z", due: "2026-11-28" }]);
+    expect(signals()).toEqual([{ ref: task(id), importantAt: "2026-12-01T03:00:00.000Z", due: "2026-11-28", doingAt: null }]);
     setDue.set(MAI, task(id), null);
-    expect(signals()).toEqual([{ ref: task(id), importantAt: "2026-12-01T03:00:00.000Z", due: null }]);
+    expect(signals()).toEqual([{ ref: task(id), importantAt: "2026-12-01T03:00:00.000Z", due: null, doingAt: null }]);
   });
 
   it("AC-15: ngày sai thì invalid_input, không ghi", () => {

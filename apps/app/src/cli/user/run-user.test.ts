@@ -187,7 +187,7 @@ describe("060 AC-9 user list", () => {
     await seed();
     const raw = new DatabaseSync(dbA);
     raw.exec("UPDATE user_account SET locked_at = '2026-12-02T00:00:00.000Z' WHERE username = 'bob'");
-    expect(raw.prepare("PRAGMA user_version").get()).toEqual({ user_version: 51 });
+    expect(raw.prepare("PRAGMA user_version").get()).toEqual({ user_version: 52 });
     raw.close();
     const r = await run(["list"]);
     expect(r.exitCode).toBe(0);
