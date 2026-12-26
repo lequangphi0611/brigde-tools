@@ -183,7 +183,7 @@ describe("060 AC-9 user list", () => {
     for (const l of rows) expect(l).toContain("locked=no");
   });
 
-  it("033 AC-13 tài khoản đã khoá in locked=yes; schema mới nhất (51) vẫn được chấp nhận", async () => {
+  it("033 AC-13 tài khoản đã khoá in locked=yes; schema mới nhất (52) vẫn được chấp nhận", async () => {
     await seed();
     const raw = new DatabaseSync(dbA);
     raw.exec("UPDATE user_account SET locked_at = '2026-12-02T00:00:00.000Z' WHERE username = 'bob'");

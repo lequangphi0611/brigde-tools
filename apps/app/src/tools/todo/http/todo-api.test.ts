@@ -20,6 +20,7 @@ import { OpenChildSticky } from "../contexts/task-board/application/open-child-s
 import { PlaceSticky } from "../contexts/task-board/application/place-sticky.ts";
 import { PlaceTask } from "../contexts/task-board/application/place-task.ts";
 import { SetDue } from "../contexts/task-board/application/set-due.ts";
+import { SetDoing } from "../contexts/task-board/application/set-doing.ts";
 import { SetImportant } from "../contexts/task-board/application/set-important.ts";
 import { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
 import type { TaskBoardRepository } from "../contexts/task-board/application/task-board-repository.port.ts";
@@ -62,6 +63,7 @@ function build(repository: TaskBoardRepository): void {
       setBoardLayout: new SetBoardLayout(deps),
       setImportant: new SetImportant(deps),
       setDue: new SetDue(deps),
+      setDoing: new SetDoing(deps),
       log: (line) => void lines.push(line),
       classifyStorageError: classifyStorageFailure,
     },
@@ -107,6 +109,7 @@ describe("145 AC-19 route /api/todo", () => {
       ["PUT", "/api/todo/layout", "todo", "self", MAX_TODO_LAYOUT_BODY_BYTES],
       ["PUT", "/api/todo/signals/important", "todo", "self", MAX_TODO_BODY_BYTES],
       ["PUT", "/api/todo/signals/due", "todo", "self", MAX_TODO_BODY_BYTES],
+      ["PUT", "/api/todo/signals/doing", "todo", "self", MAX_TODO_BODY_BYTES],
     ]);
     expect(MAX_TODO_BODY_BYTES).toBe(4096);
   });
@@ -628,13 +631,13 @@ describe("150a AC-15 route tín hiệu ưu tiên", () => {
     expect(await reply(await important({ item: item(id), important: true }))).toEqual([200, { ok: true }]);
     expect(await reply(await due({ item: item(id), due: "2026-12-04" }))).toEqual([200, { ok: true }]);
     const [signal] = (await board()).signals;
-    expect(signal).toEqual({ item: item(id), important: true, importantAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/), due: "2026-12-04" });
+    expect(signal).toEqual({ item: item(id), important: true, importantAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/), due: "2026-12-04", doing: false });
     // 151a: đánh dấu lại không đổi mốc.
     await important({ item: item(id), important: true });
     expect((await board()).signals).toEqual([signal]);
     expect((await board(2)).signals).toEqual([]);
     await important({ item: item(id), important: false });
-    expect((await board()).signals).toEqual([{ item: item(id), important: false, importantAt: null, due: "2026-12-04" }]);
+    expect((await board()).signals).toEqual([{ item: item(id), important: false, importantAt: null, due: "2026-12-04", doing: false }]);
     await due({ item: item(id), due: null });
     expect((await board()).signals).toEqual([]);
   });
@@ -684,5 +687,46 @@ describe("150a AC-15 route tín hiệu ưu tiên", () => {
     expect(lines.join("\n")).toContain("op=signal-due");
     expect(lines.join("\n")).not.toContain(SECRET);
     expect(lines.join("\n")).not.toMatch(/2026-12-0/);
+  });
+});
+
+describe("195 AC-12 route Đang làm", () => {
+  const seed = async (user = 1) => {
+    const sticky = await seedSticky(user);
+    return ((await (await send("POST", `/stickies/${sticky}/tasks`, { title: SECRET, clientKey: KEY(user * 100 + 1) }, user)).json()) as { id: number }).id;
+  };
+  const item = (id: number) => ({ kind: "task", id });
+  const doing = (body: unknown, user = 1, headers?: Record<string, string>) => send("PUT", "/signals/doing", body, user, headers);
+
+  it("đánh dấu rồi bỏ; việc chỉ có nhãn cũng có phần tử; gửi lại cùng giá trị vẫn thành công", async () => {
+    const id = await seed();
+    for (let i = 0; i < 2; i++) expect(await reply(await doing({ item: item(id), doing: true }))).toEqual([200, { ok: true }]);
+    expect((await board()).signals).toEqual([{ item: item(id), important: false, importantAt: null, due: null, doing: true }]);
+    expect((await board(2)).signals).toEqual([]);
+    for (let i = 0; i < 2; i++) expect(await reply(await doing({ item: item(id), doing: false }))).toEqual([200, { ok: true }]);
+    expect((await board()).signals).toEqual([]);
+  });
+
+  it("thân sai → 400; thiếu JSON → 415", async () => {
+    const id = await seed();
+    const bad: unknown[] = ["{", {}, { item: item(id) }, { item: item(id), doing: "true" }, { item: item(id), doing: true, userId: 2 }, { item: { kind: "issue", id: "I_1" }, doing: true }, { item: { kind: "task", id: String(id) }, doing: true }];
+    for (const body of bad) expect(await reply(await doing(body))).toEqual([400, { error: "invalid_input" }]);
+    expect((await doing({ item: item(id), doing: true }, 1, {})).status).toBe(415);
+  });
+
+  it("việc của người khác hay không tồn tại → 404; đổi ở việc đã xong → 409", async () => {
+    const id = await seed();
+    for (const [user, target] of [[2, id], [1, 999]] as const) expect(await reply(await doing({ item: item(target), doing: true }, user))).toEqual([404, { error: "task_not_found" }]);
+    await send("PUT", `/tasks/${id}/done`, { done: true });
+    expect(await reply(await doing({ item: item(id), doing: true }))).toEqual([409, { error: "task_done" }]);
+    expect(await reply(await doing({ item: item(id), doing: false }))).toEqual([200, { ok: true }]);
+  });
+
+  it("không dòng log nào chứa tên việc", async () => {
+    const id = await seed();
+    db.raw.exec("DROP TABLE todo_signal");
+    expect((await doing({ item: item(id), doing: true })).status).toBe(500);
+    expect(lines.join("\n")).toContain("op=signal-doing");
+    expect(lines.join("\n")).not.toContain(SECRET);
   });
 });

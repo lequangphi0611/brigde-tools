@@ -54,6 +54,7 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
       ["PUT", "/api/todo/stickies/1/place", { beforeId: null }],
       ["PUT", "/api/todo/signals/important", { item: { kind: "task", id: 1 }, important: true }],
       ["PUT", "/api/todo/signals/due", { item: { kind: "task", id: 1 }, due: null }],
+      ["PUT", "/api/todo/signals/doing", { item: { kind: "task", id: 1 }, doing: true }],
       ["PUT", "/api/todo/today/item", { day: "2026-12-01", item: { kind: "task", id: 1 }, chosen: true }],
       ["PUT", "/api/todo/today/place", { day: "2026-12-01", item: { kind: "task", id: 1 }, before: null }],
       ["PUT", "/api/todo/tasks/1/child", {}],

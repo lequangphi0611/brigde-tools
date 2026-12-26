@@ -16,6 +16,7 @@ import type { PlaceTask } from "../contexts/task-board/application/place-task.ts
 import type { RenameTask } from "../contexts/task-board/application/rename-task.ts";
 import type { SetStickyDeleted } from "../contexts/task-board/application/set-sticky-deleted.ts";
 import type { SetTaskDeleted } from "../contexts/task-board/application/set-task-deleted.ts";
+import type { SetDoing } from "../contexts/task-board/application/set-doing.ts";
 import type { SetDue } from "../contexts/task-board/application/set-due.ts";
 import type { SetImportant } from "../contexts/task-board/application/set-important.ts";
 import type { SetTaskDone } from "../contexts/task-board/application/set-task-done.ts";
@@ -49,6 +50,7 @@ export interface TodoApiDeps {
   readonly setBoardLayout: SetBoardLayout;
   readonly setImportant: SetImportant;
   readonly setDue: SetDue;
+  readonly setDoing: SetDoing;
   readonly log: (line: string) => void;
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
 }
@@ -79,6 +81,7 @@ const todayPlaceBodySchema = z.object({ day: z.string(), item: itemRef, before: 
 /** Ngày của `due` do use case kiểm (`invalid_input`). */
 const importantBodySchema = z.object({ item: itemRef, important: z.boolean() }).strict();
 const dueBodySchema = z.object({ item: itemRef, due: z.string().nullable() }).strict();
+const doingBodySchema = z.object({ item: itemRef, doing: z.boolean() }).strict();
 
 const ERROR_STATUS = {
   invalid_input: 400,
@@ -110,7 +113,7 @@ const taskDtoOf = ({ id, stickyId, title, clientKey, createdAt, doneAt, position
 const stickyDtoOf = ({ id, name, color, position, parent, spot, doneCount, tasks }: BoardSticky) => ({ id, name, color, position, parent, spot, doneCount, tasks: tasks.map(taskDtoOf) });
 
 /** 150a, 151a: `important` luôn bằng `importantAt !== null`. */
-const signalDtoOf = ({ ref, importantAt, due }: PrioritySignal) => ({ item: ref, important: importantAt !== null, importantAt, due });
+const signalDtoOf = ({ ref, importantAt, due, doingAt }: PrioritySignal) => ({ item: ref, important: importantAt !== null, importantAt, due, doing: doingAt !== null });
 
 /** `:id` không phải số nguyên dương → `0`, không trùng hàng nào: trả cùng 404 với id không tồn tại. */
 const idOf = (c: Context): number => {
@@ -257,6 +260,13 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
     const body = dueBodySchema.safeParse(await jsonBodyOf(c));
     if (!body.success) return fail(c, "invalid_input");
     const out = deps.setDue.set(actorOf(c), body.data.item, body.data.due);
+    return out.ok ? c.json({ ok: true }) : fail(c, out.error);
+  }));
+
+  api.route("PUT", `${base}/signals/doing`, write, handle("signal-doing", async (c) => {
+    const body = doingBodySchema.safeParse(await jsonBodyOf(c));
+    if (!body.success) return fail(c, "invalid_input");
+    const out = deps.setDoing.set(actorOf(c), body.data.item, body.data.doing);
     return out.ok ? c.json({ ok: true }) : fail(c, out.error);
   }));
 }

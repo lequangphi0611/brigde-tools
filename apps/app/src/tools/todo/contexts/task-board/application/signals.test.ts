@@ -13,6 +13,7 @@ import { GetBoard } from "./get-board.ts";
 import { OpenChildSticky } from "./open-child-sticky.ts";
 import { PlaceTask } from "./place-task.ts";
 import { RenameTask } from "./rename-task.ts";
+import { SetDoing } from "./set-doing.ts";
 import { SetDue } from "./set-due.ts";
 import { SetImportant } from "./set-important.ts";
 import { SetStickyDeleted } from "./set-sticky-deleted.ts";
@@ -37,6 +38,7 @@ let renameTask: RenameTask;
 let chooseForToday: ChooseForToday;
 let setImportant: SetImportant;
 let setDue: SetDue;
+let setDoing: SetDoing;
 
 let seq = 0;
 const key = () => (++seq).toString(16).padStart(32, "0");
@@ -64,6 +66,7 @@ beforeEach(() => {
   chooseForToday = new ChooseForToday(deps);
   setImportant = new SetImportant(deps);
   setDue = new SetDue(deps);
+  setDoing = new SetDoing(deps);
 });
 afterEach(() => db.close());
 
@@ -201,5 +204,85 @@ describe("150a GetBoard trả signals", () => {
     expect(signals().map((x) => x.ref.id)).toEqual([parent]);
     setDue.set(MAI, task(k), "2026-12-04");
     expect(signals().find((x) => x.ref.id === parent)!.due).toBeNull();
+  });
+});
+
+describe("195 SetDoing", () => {
+  const AT = "2026-12-01T03:00:00.000Z";
+
+  it("AC-12: đánh dấu lại giữ mốc; bỏ rồi đánh dấu lại lấy mốc mới; hàng chỉ có nhãn cũng được trả", () => {
+    const id = taskId(stickyId());
+    expect(setDoing.set(MAI, task(id), false)).toEqual({ ok: true });
+    expect(rows()).toEqual([]);
+    expect(setDoing.set(MAI, task(id), true)).toEqual({ ok: true });
+    now = new Date("2026-12-02T03:00:00.000Z");
+    expect(setDoing.set(MAI, task(id), true)).toEqual({ ok: true });
+    expect(signals()).toEqual([{ ref: task(id), importantAt: null, due: null, doingAt: AT }]);
+    setDoing.set(MAI, task(id), false);
+    expect(signals()).toEqual([]);
+    setDoing.set(MAI, task(id), true);
+    expect(signals()[0]!.doingAt).toBe("2026-12-02T03:00:00.000Z");
+  });
+
+  it("AC-6: nhãn, cờ và hạn không ghi đè nhau", () => {
+    const id = taskId(stickyId());
+    setImportant.set(MAI, task(id), true);
+    setDue.set(MAI, task(id), "2026-12-04");
+    setDoing.set(MAI, task(id), true);
+    expect(signals()).toEqual([{ ref: task(id), importantAt: AT, due: "2026-12-04", doingAt: AT }]);
+    setDoing.set(MAI, task(id), false);
+    expect(signals()).toEqual([{ ref: task(id), importantAt: AT, due: "2026-12-04", doingAt: null }]);
+  });
+
+  it("AC-3: nhiều việc cùng lúc, việc gốc và việc con riêng nhau, không đụng Hôm nay", () => {
+    const s = stickyId();
+    const a = taskId(s);
+    const parent = taskId(s, "P");
+    const child = openChild.open(MAI, parent);
+    if (!child.ok) throw new Error(child.error);
+    const k = taskId(child.sticky.id, "K");
+    setDoing.set(MAI, task(a), true);
+    setDoing.set(MAI, task(k), true);
+    expect(signals().map((x) => x.ref.id)).toEqual([a, k]);
+    expect(getBoard.get(MAI).today.items).toEqual([]);
+  });
+
+  it("AC-8: việc của người khác, không có, đã xoá → task_not_found; việc đã xong → task_done, lệnh trùng giá trị thì xong", () => {
+    const s = stickyId();
+    const id = taskId(s);
+    const deleted = taskId(s, "xoá");
+    setTaskDeleted.set(MAI, deleted, true);
+    for (const [user, target] of [[AN, id], [MAI, 999], [MAI, deleted]] as const) {
+      for (const on of [true, false]) expect(setDoing.set(user, task(target), on)).toEqual({ ok: false, error: "task_not_found" });
+    }
+    expect(rows()).toEqual([]);
+    setDoing.set(MAI, task(id), true);
+    setDone.set(MAI, id, true);
+    const before = rows();
+    expect(setDoing.set(MAI, task(id), false)).toEqual({ ok: false, error: "task_done" });
+    expect(setDoing.set(MAI, task(id), true)).toEqual({ ok: true });
+    expect(rows()).toEqual(before);
+  });
+
+  it("AC-4, AC-5: tick, bỏ tick, mở lại lan lên, xoá rồi hoàn tác, đổi tên, chuyển không đổi hàng tín hiệu", () => {
+    const s = stickyId();
+    const other = stickyId(MAI, "Khác");
+    const parent = taskId(s, "P");
+    const child = openChild.open(MAI, parent);
+    if (!child.ok) throw new Error(child.error);
+    const k = taskId(child.sticky.id, "K");
+    setDoing.set(MAI, task(parent), true);
+    const before = rows();
+    setDone.set(MAI, k, true);
+    setDone.set(MAI, parent, true);
+    setDone.set(MAI, k, false);
+    setTaskDeleted.set(MAI, parent, true);
+    setTaskDeleted.set(MAI, parent, false);
+    setStickyDeleted.set(MAI, s, true);
+    setStickyDeleted.set(MAI, s, false);
+    placeTask.place(MAI, parent, other, null);
+    renameTask.rename(MAI, parent, "Đổi");
+    expect(rows()).toEqual(before);
+    expect(signals()).toEqual([{ ref: task(parent), importantAt: null, due: null, doingAt: AT }]);
   });
 });

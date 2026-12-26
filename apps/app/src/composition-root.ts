@@ -121,6 +121,7 @@ import { OpenChildSticky } from "./tools/todo/contexts/task-board/application/op
 import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
 import { SetDue } from "./tools/todo/contexts/task-board/application/set-due.ts";
 import { SetImportant } from "./tools/todo/contexts/task-board/application/set-important.ts";
+import { SetDoing } from "./tools/todo/contexts/task-board/application/set-doing.ts";
 import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
 import { SqliteSignalRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-signal-repository.ts";
 import { SqliteTodayRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-today-repository.ts";
@@ -836,6 +837,7 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     setBoardLayout: new SetBoardLayout(deps),
     setImportant: new SetImportant(deps),
     setDue: new SetDue(deps),
+    setDoing: new SetDoing(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
