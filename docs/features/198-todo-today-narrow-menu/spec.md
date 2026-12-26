@@ -50,3 +50,4 @@ Không. Không ADR.
 |---|---|---|
 | 0 Chẩn đoán | 2026-12-26 | Nguyên nhân ở trên; `solution-advisor`: không cần, một cách sửa rõ |
 | GATE A | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user |
+| 2 Test tái hiện, GATE B | 2026-12-26 | AC-1 đỏ 8/8 (⋯ cách mép phải 100–630px), AC-2 xanh sẵn (chặn hồi quy); orchestrator duyệt và khoá theo quyền uỷ của user |
