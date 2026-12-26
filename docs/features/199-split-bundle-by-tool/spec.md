@@ -1,6 +1,6 @@
 # 199 — Tách phần tải lần đầu theo từng tool
 
-- Trạng thái: approved
+- Trạng thái: in-progress
 - Tool: platform (shell web, mọi tool)
 - Context: không đụng bounded context nào
 - Cần UI: có (hai trạng thái nhỏ: đang tải trang, không tải được trang)
@@ -262,3 +262,4 @@ Domain, application: không đổi. Mỗi bước một commit, app chạy đư�
 | 1b Tư vấn | 2026-12-26 | advisor (solution): khuyên bản gọn kèm nén; quyết theo |
 | 1c Sửa spec | 2026-12-26 | Agent `analyst`: còn 9 AC; dựng lại đúng cấu hình đã chốt, số JS như trước, 1889 unit web xanh trên bản thử |
 | GATE 1, 2 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user; bỏ canvas, soát trên màn thật |
+| 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 16 test đỏ vì thiếu tính năng, không đổi file khoá nào. GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |
