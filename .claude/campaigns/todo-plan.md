@@ -13,8 +13,8 @@
 | 1 | 194 kế hoạch ngày mai | /feature | ✅ | cf256d1e |
 | 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | ✅ | 271416f1 |
 | 3 | 199 tách phần tải lần đầu theo tool (user khuyên làm trước) | /feature | ✅ | 291afb68 |
-| 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | đang làm (e2e đã khoá, đang implement) | |
-| 5 | 196 số việc Hôm nay ở sidebar | /feature | chờ (spec đã duyệt) | |
+| 4 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | đang làm (review đạt, chờ e2e toàn bộ) | |
+| 5 | 196 số việc Hôm nay ở sidebar | /feature | đang viết e2e | |
 | 6 | 198 ⋯ của dải Hôm nay lệch mép dưới 900px | /bugfix | chờ | |
 
 ## Hẹn kế
@@ -29,6 +29,8 @@ Lặp 2 giờ một lần, phút 17 giờ Việt Nam · `trig_01XQ6uCWSsPwdeVCAS
 - 197: để hẳn một việc sang ngày kế tiếp vẫn phải mở menu hai lần (do chọn giữ cả hai nơi); có thể thêm mục "Chuyển hẳn" sau.
 - E2e 092 AC-9 đỏ một lần trong lượt đầy đủ (hàm chờ mạng yên của test); đỏ lại thì sửa bằng /bugfix.
 - 199: đề xuất story sau: chỉ tải bộ đọc markdown khi mở issue (translator khoảng 320 xuống 215 kB).
+- 195: việc Đang làm mà không nằm ở Hôm nay thì chỉ thấy nhãn ở sticky (người dùng thử nêu); có thể nhắc ở dải sau. Dải ở màn hẹp: mục có cờ hoặc hạn cao thêm một ít.
+- 195/197: việc gốc đủ mọi dấu thì cột tên hẹp, tên dài xuống khoảng 6 hàng; đề xuất story đưa nút tiến độ xuống dòng dưới tên (khoá lại 197 AC-6).
 
 ## Việc user phải làm tay
 - 199: sau lần deploy kế, giữ một tab cũ rồi bấm sang tool chưa mở, bấm "Tải lại" phải vào đúng trang; ở Edge, tab Network, file `tool-….js` có `content-encoding: gzip`.
