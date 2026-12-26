@@ -1,16 +1,22 @@
-import { ReadSessionSource, type SourceReport } from "../../contexts/session-reading/application/read-session-source.ts";
+import { ExtractSignals, type ExtractedSource } from "../../contexts/session-reading/application/extract-signals.ts";
+import { ReadSessionSource } from "../../contexts/session-reading/application/read-session-source.ts";
 import { parseSessionSource, type SessionSource } from "../../contexts/session-reading/domain/session-source.ts";
 import type { DistroStatus } from "../../shared/ports/distro-status.port.ts";
 import { SessionFileError, type SessionFiles } from "../../shared/ports/session-files.port.ts";
-import { parseSessionScanArgv, USAGE } from "./session-scan-input.ts";
+import { codeOf } from "../../shared/signals/friction-signal.ts";
+import { renderSamples, renderSignals } from "./sample-file.ts";
+import type { ScanOutput } from "./scan-output.ts";
+import { parseSessionScanArgv, USAGE, type SessionScanArgs } from "./session-scan-input.ts";
 import { line, reportLines } from "./session-scan-line.ts";
+import { signalLines } from "./signal-line.ts";
 
 export interface Sink {
   write(chunk: string): void;
 }
 
 /**
- * Lệnh đo `session-scan` (200). Thuần theo deps để test: không đọc `process`, không đọc stdin, không ghi file, không lưu gì.
+ * Lệnh đo `session-scan` (200, 201). Thuần theo deps để test: không đọc `process`, không đọc stdin; chỉ ghi file qua `output`, khi người
+ * chạy yêu cầu.
  * Exit: 0 xong, 1 lỗi hoặc một phần, 2 sai cách dùng hoặc đường dẫn bị từ chối, 130 Ctrl+C.
  */
 export interface RunSessionScanOptions {
@@ -21,6 +27,7 @@ export interface RunSessionScanOptions {
   readonly stderr: Sink;
   readonly files: SessionFiles;
   readonly distros: DistroStatus;
+  readonly output: ScanOutput;
   /** Mốc ms đơn điệu. */
   readonly now: () => number;
   /** Giờ thật, epoch ms. */
@@ -41,6 +48,7 @@ export async function runSessionScan(o: RunSessionScanOptions): Promise<number> 
     o.stderr.write(USAGE);
     return 2;
   }
+  if (args.kind === "delete") return deleteSamples(o);
   // Kiểm hết mọi đường dẫn trước khi chạm hệ file cho bất kỳ nguồn nào.
   const sources: SessionSource[] = [];
   let rejected = false;
@@ -57,6 +65,7 @@ export async function runSessionScan(o: RunSessionScanOptions): Promise<number> 
   const started = o.now();
   const deadline = started + args.maxMinutes * 60_000;
   const reader = new ReadSessionSource(o.files, o.now);
+  const extractor = new ExtractSignals(reader);
   let good = 0;
   let stopped = false;
   for (const [i, source] of sources.entries()) {
@@ -74,7 +83,7 @@ export async function runSessionScan(o: RunSessionScanOptions): Promise<number> 
       continue;
     }
     let printedAt = o.now();
-    const r: SourceReport = await reader.run(source, {
+    const x: ExtractedSource = await extractor.run(source, {
       sinceMs: o.today() - args.days * DAY_MS,
       deadline,
       signal: o.signal,
@@ -84,15 +93,55 @@ export async function runSessionScan(o: RunSessionScanOptions): Promise<number> 
         o.stderr.write(line("PROGRESS", label, `files=${done}/${total}`));
       },
     });
-    if (r.status === "aborted") return aborted(o);
+    const r = x.source;
+    if (r.status === "aborted" || o.signal.aborted) return aborted(o);
     o.stdout.write(line("SOURCE", label, `env=${source.environment}`, `status=${r.status}`, `days=${args.days}`));
     for (const l of reportLines(label, r)) o.stdout.write(l);
-    if (r.status === "ok") good++;
+    for (const l of signalLines(label, x, args.days)) o.stdout.write(l);
+    const written = await saveFiles(o, args, source, label, x);
+    if (r.status === "ok" && written) good++;
     if (r.status === "deadline") stopped = true;
   }
   const ms = Math.round(o.now() - started);
   o.stdout.write(line(good === sources.length ? "OK" : "PARTIAL", `sources=${sources.length}`, `good=${good}`, `ms=${ms}`));
   return good === sources.length ? 0 : 1;
+}
+
+/** Tên file theo môi trường và đường dẫn nguồn, để hai distro hay hai lần chạy không đè nhau, còn chạy lại thì đè đúng file cũ. */
+async function saveFiles(o: RunSessionScanOptions, args: Extract<SessionScanArgs, { kind: "run" }>, source: SessionSource, label: string, x: ExtractedSource): Promise<boolean> {
+  const suffix = `${source.environment}-${codeOf(source.path).slice(0, 6)}`;
+  let ok = true;
+  const write = async (code: string, name: string, content: string, ...parts: string[]): Promise<void> => {
+    try {
+      await o.output.write(name, content);
+      o.stdout.write(line(code, label, "written=yes", `file=${name}`, ...parts));
+    } catch {
+      // Thông điệp lỗi có đường dẫn nên không in.
+      ok = false;
+      o.stdout.write(line(code, label, "written=no"));
+    }
+  };
+  // Nguồn không đọc được gì thì giữ file của lần chạy trước: user có thể đã đánh dấu trong đó.
+  if (x.source.sessions === 0) {
+    if (args.samples || args.signals) o.stdout.write(line("SAMPLES", label, "written=no", "reason=no_sessions"));
+    return true;
+  }
+  if (args.samples) {
+    const { text, count } = renderSamples(x, source.environment, args.days);
+    await write("SAMPLES", `samples-${suffix}.md`, text, `count=${count}`);
+  }
+  if (args.signals) await write("SIGNAL_FILE", `signals-${suffix}.json`, renderSignals(x, source.environment, args.days));
+  return ok;
+}
+
+async function deleteSamples(o: RunSessionScanOptions): Promise<number> {
+  try {
+    o.stdout.write(line("DELETED", `files=${await o.output.clear()}`));
+    return 0;
+  } catch {
+    o.stdout.write(line("DELETED", "status=failed"));
+    return 1;
+  }
 }
 
 async function checkPath(o: RunSessionScanOptions, reader: ReadSessionSource, source: SessionSource, label: string): Promise<boolean> {

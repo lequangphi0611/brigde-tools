@@ -2,10 +2,10 @@
 
 - Vị trí code: `apps/app/src/tools/session-coach/contexts/session-reading` (tạo ở 200)
 - Loại: Supporting (của tool); dùng lại được ngoài app
-- Quyết định: ADR-0080 (nguồn transcript)
+- Quyết định: ADR-0080 (nguồn transcript), ADR-0081 (tín hiệu đã che)
 
 ## Trách nhiệm
-Đọc transcript Claude Code trên chính máy chạy app, tách prompt người gõ, lời gọi tool và kết quả, đếm những gì không hiểu. Không biết gì về cấu hình harness, không gọi AI, không lưu. Chưa có bảng, chưa có event.
+Đọc transcript Claude Code trên chính máy chạy app, tách prompt người gõ, lời gọi tool và kết quả, đếm những gì không hiểu; rút tín hiệu (lỗi shell lặp, prompt lặp), che bí mật và gom nhóm. Không biết gì về cấu hình harness, không gọi AI, không lưu. Chưa có bảng, chưa có event.
 
 ## Model
 | Khái niệm | Code | Ghi chú |
@@ -15,11 +15,18 @@
 | Sự kiện session | `SessionEvent` | `prompt`, `slash_command`, `machine_text`, `tool_use`, `tool_result`; mang chữ thô, chỉ ở bộ nhớ |
 | Số đếm của nguồn | `SourceTally`, `TallyReport` | Không giữ chữ nào; lọc dòng chép theo `uuid`, nối kết quả với lời gọi trên cả nguồn |
 | Lần đọc | `ReadSessionSource`, `SourceReport` | Từ đầu tới cuối, có trần thời gian, huỷ được |
+| Tín hiệu, chỗ vướng | `FrictionSignal`, `FrictionPattern`, `SignalReport` | Hợp đồng ra ngoài context, ở `shared/signals/friction-signal.ts` của tool |
+| Bộ thu tín hiệu | `SignalCollector`, `ExtractSignals` | Nối kết quả với lời gọi sau khi đọc hết; loại trừ dự án trước khi gom |
+| Nhãn lệnh, loại lỗi | `summarizeCommand`, `classifyShellError`, `verdictOf` | Danh sách cho phép; lỗi bình thường (test đỏ, tìm không thấy, dò file) không thành tín hiệu |
+| Che, gom prompt | `maskPrompt`, `normalizePrompt`, `groupPrompts` | Bộ bí mật giả ở `domain/testing/secret-samples.ts` |
 
 ## Invariant
 - Mỗi dòng không trống được đếm đúng một lần trong `lines`, hoặc ở `partialTails` khi là đuôi đang ghi dở.
 - Có dữ liệu mà không nhận ra dòng hội thoại nào thì là `unrecognized`, không phải "0 session".
 - Lỗi file chỉ là mã; không đường dẫn nào ra khỏi context.
+- Không chữ thô nào của transcript ra khỏi context; trích đoạn chỉ do `maskPrompt` tạo.
+- Đổi luật phân loại, danh sách chương trình, cách che hay ngưỡng gom thì tăng `RULES_VERSION`.
+- Hai nguồn không bao giờ gộp chung một chỗ vướng.
 - Không theo liên kết bên trong nguồn, không mở UNC nào ngoài WSL.
 
 ## Port

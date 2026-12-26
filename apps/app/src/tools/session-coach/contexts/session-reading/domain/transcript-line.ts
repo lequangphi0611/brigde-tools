@@ -30,6 +30,18 @@ export type SessionEvent =
   | { readonly kind: "tool_use"; readonly toolUseId: string; readonly tool: string; readonly input: Readonly<Record<string, unknown>> }
   | { readonly kind: "tool_result"; readonly toolUseId: string; readonly isError: boolean; readonly text: string };
 
+export interface ShellCall {
+  readonly shell: "bash" | "powershell";
+  /** Chữ thô của lệnh: chỉ ở bộ nhớ. */
+  readonly command: string;
+}
+
+/** Lời gọi hai tool shell của Claude Code; tool khác là `null`. */
+export function shellCallOf(e: Extract<SessionEvent, { kind: "tool_use" }>): ShellCall | null {
+  const shell = e.tool === "Bash" ? "bash" : e.tool === "PowerShell" ? "powershell" : null;
+  return shell === null ? null : { shell, command: typeof e.input.command === "string" ? e.input.command : "" };
+}
+
 export type BadShapeReason = "no_message" | "content_type" | "unknown_blocks" | "tool_use_fields" | "tool_result_fields";
 
 export type TranscriptLine =

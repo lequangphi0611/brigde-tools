@@ -405,7 +405,14 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Sự kiện session | `SessionEvent` | Session Reading | (200) Prompt, lệnh `/…`, chữ máy tạo, lời gọi tool, kết quả tool rút từ một dòng; mang chữ thô nên chỉ ở bộ nhớ |
 | Prompt người gõ | `SessionEvent` loại `prompt`, `PromptEvidence` | Session Reading | (200) Chữ vai user do người gõ, không tính tóm tắt compact, lượt hẹn giờ, chữ Claude Code chèn, subagent. Bằng chứng: `marked`, `inferred`, `queued` |
 | Báo cáo nguồn | `SourceReport` | Session Reading | (200) Trạng thái và số đếm của một lần đọc một nguồn |
-| Lệnh đo session | `session-scan` | Session Reading | (200) Lệnh chỉ đọc cho điểm dừng 1; màn hình chỉ có số đếm và mã |
+| Tín hiệu | `FrictionSignal` | Session Reading | (201) Một lần vướng (lỗi shell hoặc prompt) đã lọc và che, không có AI; không mang chữ thô |
+| Chỗ vướng | `FrictionPattern` | Session Reading | (201) Nhóm tín hiệu cùng mẫu trong một nguồn, đếm theo số session; hai nguồn không gộp |
+| Báo cáo tín hiệu | `SignalReport` | Session Reading | (201) Hợp đồng có `version` và `rulesVersion` giữa bộ thu và phần còn lại của tool (ADR-0081) |
+| Trích đoạn đã che | `MaskedText` | Session Reading | (201) Tối đa 160 ký tự của prompt sau khi che; còn nghi có bí mật thì không có trích đoạn |
+| Mã dự án | `ProjectCode` | Session Reading | (201) Mã băm của tên thư mục dự án, để đếm; không gửi AI, không dùng để loại trừ |
+| Nhãn lệnh | `CommandSummary` | Session Reading | (201) Tên chương trình và lệnh con trong danh sách biết trước (`pnpm install`), `multi`, hoặc `other` |
+| File mẫu | `samples-….md` | Session Reading | (201) Tối đa 20 chỗ vướng để admin xem tay ở điểm dừng 1, trong thư mục `.session-coach` của người dùng |
+| Lệnh đo session | `session-scan` | Session Reading | (200, 201) Lệnh cho điểm dừng 1; màn hình chỉ có số đếm và mã, chỉ ghi file khi được yêu cầu |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |
 | Sticky | `Sticky { id, name, color, createdAt, position, deletedAt }`, `StickyColor` (1–6), bảng `todo_sticky` | Task Board | (145, draft) Một **chủ đề** có tên và màu, chứa nhiều việc, của đúng một người. Màu chỉ mang nghĩa chủ đề, không chỉ mức gấp hay trạng thái, và luôn đi kèm tên. Tên không trùng trong bảng của một người (không phân biệt hoa thường). Không dùng `Topic` trong code: dễ nhầm với `ChangeTopic` (Chủ đề thay đổi) |

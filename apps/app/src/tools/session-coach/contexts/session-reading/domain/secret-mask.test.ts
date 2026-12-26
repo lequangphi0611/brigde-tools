@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { EXCERPT_CHARS, maskPrompt } from "./secret-mask.ts";
+import { SECRET_SAMPLES } from "./testing/secret-samples.ts";
+
+/** Mọi đoạn 5 ký tự của giá trị: che một nửa vẫn là lọt. */
+const pieces = (value: string): string[] => {
+  const v = value.normalize("NFKC").toLowerCase();
+  return Array.from({ length: Math.max(1, v.length - 4) }, (_, i) => v.slice(i, i + 5));
+};
+
+describe("maskPrompt (201 AC-7)", () => {
+  it.each(SECRET_SAMPLES)("không lọt: $name", ({ prompt, value }) => {
+    expect(prompt).toContain(prompt.normalize("NFD") === prompt ? value.normalize("NFD") : value);
+    const out = (maskPrompt(prompt) ?? "").toLowerCase();
+    expect(pieces(value).filter((p) => out.includes(p))).toEqual([]);
+  });
+
+  it.each(["đổi mật khẩu", "MẬT KHẨU", "mat khau", "API key", "api_key", "access token", "khóa bí mật", "client secret", "APIキー", "Authorization: x"])("có từ khoá đáng ngờ thì bỏ cả trích đoạn: %s", (word) => {
+    expect(maskPrompt(`xem lại phần ${word} trong tài liệu giúp mình`)).toBeNull();
+  });
+
+  it("giữ câu thường đọc được, kể cả số story ngắn và lệnh /…", () => {
+    expect(maskPrompt("Chạy test rồi commit, sau đó làm tiếp story 201 với /feature nhé!")).toBe("Chạy test rồi commit, sau đó làm tiếp story 201 với /feature nhé!");
+    expect(maskPrompt("テストを実行してからコミットして")).toBe("テストを実行してからコミットして");
+  });
+
+  it("thay bằng nhãn, không để lại phần còn lại của URL, đường dẫn, tên máy", () => {
+    expect(maskPrompt("mở https://noibo.vn/a?b=c rồi so với C:\\Users\\ten\\x và src/a/b.ts trên may1.noibo.vn")).toBe("mở [url] rồi so với [đường dẫn] và [đường dẫn] trên [tên]");
+  });
+
+  it("che trước rồi mới cắt; một dòng, tối đa 160 ký tự", () => {
+    const out = maskPrompt(`dòng một\n\n\tdòng hai ${"chữ ".repeat(100)}`) ?? "";
+    expect([...out].length).toBeLessThanOrEqual(EXCERPT_CHARS);
+    expect(out).toMatch(/^dòng một dòng hai chữ .*…$/);
+  });
+
+  it("prompt rất dài không làm chậm", () => {
+    const started = performance.now();
+    maskPrompt("a/".repeat(200_000));
+    maskPrompt("a.".repeat(200_000));
+    maskPrompt("a".repeat(400_000));
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});

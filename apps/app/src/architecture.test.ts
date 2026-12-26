@@ -920,11 +920,15 @@ describe("luật Session Coach và lõi đọc session (200, AC-13; L20)", () =>
     expect(code.filter((p) => /new\s+(NodeSessionFiles|WslDistroStatus)\s*\(/.test(read(p)))).toEqual(["composition-root.ts"]);
   });
 
-  it("L20 chỉ đọc: cổng không có thao tác ghi, tool (không phải test) không gọi hàm ghi của node:fs", () => {
+  it("L20 chỉ đọc: cổng không có thao tác ghi; cả tool chỉ một file của lệnh được gọi hàm ghi của node:fs (201)", () => {
     const methods = [...read(`${PORTS}/session-files.port.ts`).matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]).filter((m) => m !== "constructor");
     expect(methods).toEqual(["list", "info", "read"]);
     const writes = /\b(writeFile|appendFile|createWriteStream|unlink|rename|truncate|rmdir|mkdir|copyFile|chmod|utimes)\w*\s*\(|\brm\s*\(/;
-    expect(files.filter((p) => !isTest(p) && writes.test(read(p)))).toEqual([]);
+    expect(files.filter((p) => !isTest(p) && writes.test(read(p)))).toEqual([`${TOOL}/cli/session-scan/scan-output.ts`]);
+  });
+
+  it("L20 kiểu MaskedText chỉ được tạo ở secret-mask.ts; không ép kiểu ở nơi khác (201, ADR-0081)", () => {
+    expect(files.filter((p) => !isTest(p) && /\bas\s+MaskedText\b/.test(read(p)))).toEqual([`${CTX}/domain/secret-mask.ts`]);
   });
 
   it("L20 định dạng dòng transcript chỉ được đọc ở transcript-line.ts", () => {

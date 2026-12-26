@@ -1,6 +1,8 @@
+import { homedir } from "node:os";
 import { buildRealSessionReading } from "../../../../composition-root.ts";
 import { exitProcess } from "./exit-process.ts";
 import { runSessionScanSafely } from "./run-session-scan.ts";
+import { HomeScanOutput } from "./scan-output.ts";
 
 const reading = buildRealSessionReading();
 const controller = new AbortController();
@@ -12,6 +14,7 @@ const code = await runSessionScanSafely({
   stdout: { write: (c) => void process.stdout.write(c) },
   stderr: { write: (c) => void process.stderr.write(c) },
   ...reading,
+  output: new HomeScanOutput(homedir()),
   now: () => performance.now(),
   today: () => Date.now(),
   signal: controller.signal,
