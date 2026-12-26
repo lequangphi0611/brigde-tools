@@ -15,13 +15,13 @@ const SCAN_CHARS = 20_000;
 
 /** Câu đẩy việc: "ok làm tiếp đi nhé", "please continue". Đã bỏ dấu. */
 const FILLERS = new Set(
-  "tiep tuc ok oke okay okie yes no y n di nhe nha nhi a u uh vang da duoc roi the ban toi minh em anh hay lam giup cho voi cai nay luon thoi dung xong chay continue please go ahead do it now sure thanks thank you cam on proceed next".split(" "),
+  "tiep tuc ok oke okay okie yes no y n di nhe nha nhi a u uh vang da duoc roi the ban toi minh em anh hay lam giup cho voi cai nay luon thoi dung xong continue please go ahead do it now sure thanks thank you cam on proceed next".split(" "),
 );
 const JA_FILLERS = /続けて|続き|お願いします|お願い|ください|下さい|はい|了解|進めて/g;
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu;
-const NEGATION = /(?<!\p{L})(?:đừng|không|chưa|chớ|khoan|don'?t|not|never|without)(?!\p{L})|ないで|しない|せず/u;
-const MIN_WORDS = 4;
-const MIN_CHARS = 15;
+const NEGATION = /(?<!\p{L})(?:đừng|không|chưa|chớ|khoan|khong|chua|đung|don'?t|dont|do not|cannot|can'?t|never|without)(?!\p{L})|ないで|しない|せず|不要|禁止|なし/u;
+const MIN_WORDS = 2;
+const MIN_CHARS = 9;
 const MIN_CJK = 6;
 
 /** Bỏ dấu chữ Latinh; dấu đục của kana (U+3099) phải giữ vì đổi nghĩa. */
@@ -33,7 +33,8 @@ export function normalizePrompt(raw: string): NormalizedPrompt | null {
   const stripped = lower
     .replace(/```[\s\S]*?(?:```|$)/g, " ")
     .replace(/\b[a-z][a-z0-9+.-]{1,20}:\/\/\S+/g, " ")
-    .replace(/[^\s"'`(),\\/]*(?:[\\/][^\s\\/"'`]+){2,}[\\/]?/g, " ");
+    // Theo từng từ, để một chuỗi dài không dấu cách không làm biểu thức chạy lùi.
+    .replace(/\S+/g, (w) => ((w.match(/[\\/]/g)?.length ?? 0) >= 2 ? " " : w));
   const text = unaccent(stripped)
     .replace(/\d+/g, "0")
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")

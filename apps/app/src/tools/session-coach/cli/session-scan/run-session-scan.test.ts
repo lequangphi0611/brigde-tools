@@ -93,7 +93,7 @@ describe("session-scan (200)", () => {
       "BAD_SHAPE s1 reason=no_message lines=1",
       "SIGNALS s1 rules=1 shellCommands=1 errors=1 noExitCode=0 probes=0 expected=0 signals=1 unclassified=1 unnamed=0 hidden=0 backgrounded=0",
       "ERROR_KIND s1 kind=unclassified errors=1 sessions=1 patterns=0 candidates=0",
-      "PROMPT_GROUPS s1 typed=2 viaSdk=0 short=2 duplicates=0 overCap=0 withheld=0",
+      "PROMPT_GROUPS s1 typed=2 viaSdk=0 short=1 duplicates=0 overCap=0 withheld=0",
       "REPEATED s1 kind=shell sessions2=0 sessions3to5=0 sessions6to10=0 over10=0",
       "REPEATED s1 kind=prompt sessions2=0 sessions3to5=0 sessions6to10=0 over10=0",
       "REPEATED s1 kind=prompt_sdk sessions2=0 sessions3to5=0 sessions6to10=0 over10=0",
@@ -244,9 +244,12 @@ describe("session-scan (200)", () => {
 
     it("nguồn không có session nào thì không đè file của lần trước", async () => {
       const output = new MemoryOutput();
+      await scan(["--samples", "--path", WIN], { files: repeated(WIN), o: { output } });
+      const before = [...output.files];
       const r = await scan(["--samples", "--path", WIN], { files: new FakeSessionFiles().directory(WIN), o: { output } });
       expect(r.lines).toContain("SAMPLES s1 written=no reason=no_sessions");
-      expect(output.files.size).toBe(0);
+      expect([...output.files]).toEqual(before);
+      expect(before).toHaveLength(1);
     });
 
     it("AC-11 --delete-samples xoá và in số file, không đọc nguồn nào", async () => {

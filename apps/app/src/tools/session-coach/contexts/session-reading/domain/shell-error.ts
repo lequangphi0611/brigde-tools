@@ -9,6 +9,8 @@ export interface ShellErrorClass {
   readonly kind: ShellErrorKind;
   readonly detail: ShellErrorDetail | null;
   readonly subject: string | null;
+  /** Câu chỉ nói `TÊN is not set`, `Missing TÊN`: đủ cho lệnh thường, chưa đủ trong output của test hay lint. */
+  readonly weak?: true;
 }
 
 /** Tên bị giữ lại vì có thể là bí mật hoặc không có trong danh sách. */
@@ -32,7 +34,14 @@ export function safeEnvName(name: string): string {
 const found = (kind: ShellErrorKind, detail: ShellErrorDetail | null = null, subject: string | null = null): ShellErrorClass => ({ kind, detail, subject });
 
 /** Dòng do chính shell in: `/bin/bash: line 1: …`, `sh: 1: …`, `./x.sh: line 3: …`, `(eval):1: …`, `zsh:1: …`. */
-const SHELL_LINE = /^(?:.{0,160}?(?:bash|\bsh|zsh|dash|ksh)(?:\.exe)?:(?: eval:)?(?: line \d+:| ?\d+:)?|\(eval\):\d+:) (.{1,400})$/;
+const SHELL_LINE = new RegExp(
+  [
+    // `pnpm -r` thêm tên gói và tên script vào đầu dòng.
+    String.raw`^(?:[\w@./-]{1,80} [\w:.-]{1,40}: )?`,
+    String.raw`(?:(?:[A-Za-z]:[^\n"']{0,120}[\\/]|[^\s'"]{0,160}[/\\.])?(?:bash|sh|zsh|dash|ksh)(?:\.exe)?:(?: eval:| -c:)?(?: line \d+:| ?\d+:)?|\(eval\):\d+:)`,
+    String.raw` (.{1,400})$`,
+  ].join(""),
+);
 const FOREIGN_TO_BASH = new Set(["dir", "cls", "copy", "del", "move", "ren", "set-location", "findstr"]);
 const FOREIGN_TO_POWERSHELL = new Set(["export", "source", "unset"]);
 
@@ -69,45 +78,65 @@ export function shellOwnError(output: string, shell: ShellName): ShellErrorClass
       if (c !== null) return c;
     }
   }
-  const windows = /The term '([^'\n]{1,120})' is not recognized/.exec(text) ?? /'([^'\n]{1,120})' is not recognized as an internal or external command/.exec(text);
+  // Script có dòng `#!/usr/bin/env node` mà máy thiếu `node`, hoặc xuống dòng kiểu Windows (`bash\r`).
+  const shebang = /^(?:\/usr\/bin\/)?env: ['‘"]?([^'’"\n]{1,60}?)['’"]?: No such file or directory/m.exec(text)?.[1];
+  if (shebang !== undefined) return /\r|\\r/.test(shebang) ? found("shell_syntax", "other") : missingCommand(shebang, shell);
+  const windows =
+    /^[\s|]*(?:[^\n'"]{1,120}?\s*:\s+)?The term '([^'\n]{1,120})' is not recognized/m.exec(text) ??
+    /^(?:[\w@./-]{1,80} [\w:.-]{1,40}: )?'([^'\n]{1,120})' is not recognized as an internal or external command/m.exec(text) ??
+    // Câu chữ đổi theo ngôn ngữ Windows, dòng này thì không.
+    /CategoryInfo\s*:\s*ObjectNotFound: \(([^:()\n]{1,120}):String\)[^\n]*(?:\n[^\n]*)?CommandNotFoundException/.exec(text);
   if (windows !== null) return missingCommand(windows[1] ?? "", shell);
-  if (/TerminatorExpectedAtEndOfString|MissingEndCurlyBrace|MissingEndParenthesis|The string is missing the terminator/.test(text)) return found("shell_syntax", "quoting");
+  if (/TerminatorExpectedAtEndOfString|MissingEndCurlyBrace|MissingEndParenthesis|^[\s|]*(?:The string is missing the terminator|Missing closing )/m.test(text)) return found("shell_syntax", "quoting");
   if (/is not a valid statement separator|InvalidEndOfLine/.test(text)) return found("shell_syntax", "wrong_dialect");
-  if (/FullyQualifiedErrorId\s*:\s*(?:UnexpectedToken|ExpectedExpression|ExpectedValueExpression|MissingExpression)|CategoryInfo\s*:\s*ParserError/.test(text)) return found("shell_syntax", "other");
+  if (/FullyQualifiedErrorId\s*:\s*(?:UnexpectedToken|ExpectedExpression|ExpectedValueExpression|MissingExpression)|CategoryInfo\s*:\s*ParserError|^ParserError:/m.test(text)) return found("shell_syntax", "other");
   // Câu lỗi PowerShell theo ngôn ngữ Windows; mã lỗi thì không.
   if (/FullyQualifiedErrorId\s*:\s*CommandNotFoundException|\bCommandNotFoundException\b/.test(text)) return found("command_not_found", null, WITHHELD);
   return null;
 }
 
-const ENV_REPORTED: readonly RegExp[] = [
-  /\b[Ee]nv(?:ironment)?\s+var(?:iable)?s?(?:\s+not\s+found)?\s*:?\s+["'`$]{0,2}([A-Z][A-Z0-9_]{1,80})\b/,
-  /\b([A-Z][A-Z0-9_]{1,80})["'`]?\s+env(?:ironment)?\s+var(?:iable)?\b/,
-  /\b([A-Z][A-Z0-9]*_[A-Z0-9_]{1,80})["'`]?\s+(?:is|was)\s+(?:not\s+(?:set|defined|configured)|missing|undefined|required)\b/,
-  /\b(?:[Mm]issing|[Uu]nset)\s+["'`$]{0,2}([A-Z][A-Z0-9]*_[A-Z0-9_]{1,80})\b/,
+const ENV_WORD = String.raw`\b[Ee]nv(?:ironment)?\s+var(?:iable)?s?\b`;
+const ENV_NAME = String.raw`["'\x60$]{0,2}([A-Z][A-Z0-9_]{1,80})\b["'\x60]?`;
+const ABSENT = String.raw`(?:(?:is|was|has|does|must|are)\s+)?(?:not\b|missing\b|undefined\b|unset\b|required\b|empty\b|be\s+(?:set|provided|defined)\b)`;
+/** Phải vừa nói "biến môi trường" vừa nói "thiếu": Node và nhiều chương trình nhắc tới biến đã đặt. */
+const ENV_EXPLICIT: readonly RegExp[] = [
+  new RegExp(String.raw`${ENV_WORD}\s+not\s+found\s*:?\s+${ENV_NAME}`),
+  new RegExp(String.raw`\b(?:[Mm]issing|[Rr]equired|[Uu]nset|[Uu]ndefined)\b[^\n]{0,40}?${ENV_WORD}\s*:?\s+${ENV_NAME}`),
+  new RegExp(String.raw`${ENV_WORD}\s*:?\s+${ENV_NAME}\s+${ABSENT}`),
+  new RegExp(String.raw`${ENV_NAME}\s+${ENV_WORD}\s+${ABSENT}`),
 ];
+const ENV_WEAK: readonly RegExp[] = [/\b([A-Z][A-Z0-9]*_[A-Z0-9_]{1,80})["'`]?\s+(?:is|was|must\s+be)\s+(?:not\s+(?:set|configured|provided)|missing|unset|required|set|provided)\b/, /\b[Mm]issing\s+["'`$]{0,2}([A-Z][A-Z0-9]*_[A-Z0-9_]{1,80})\b/];
 
-/** Chương trình báo thiếu biến môi trường. Câu phải nói rõ là biến môi trường, hoặc tên có `_` kèm "not set", "missing"… */
+/** Chương trình báo thiếu biến môi trường. */
 function envReported(text: string): ShellErrorClass | null {
-  for (const re of ENV_REPORTED) {
+  for (const re of ENV_EXPLICIT) {
     const name = re.exec(text)?.[1];
     if (name !== undefined) return found("env_missing", "program_reported", safeEnvName(name));
   }
-  const key = /\bKeyError: '([A-Z][A-Z0-9_]{1,80})'/.exec(text)?.[1];
-  return key !== undefined && /\benviron\b/.test(text) ? found("env_missing", "program_reported", safeEnvName(key)) : null;
+  const key = /^KeyError: '([A-Z][A-Z0-9_]{1,80})'/m.exec(text)?.[1];
+  if (key !== undefined && /\benviron\b/.test(text)) return found("env_missing", "program_reported", safeEnvName(key));
+  for (const re of ENV_WEAK) {
+    const m = re.exec(text);
+    // `X is set` không phải lỗi; `X must be set` thì phải.
+    if (m?.[1] !== undefined && !/\s(?:is|was)\s+(?:set|provided)$/.test(m[0])) return { ...found("env_missing", "program_reported", safeEnvName(m[1])), weak: true };
+  }
+  return null;
 }
 
 const RULES: ReadonlyArray<readonly [ShellErrorKind, RegExp]> = [
   ["module_not_found", /Cannot find (?:module|package) |ERR_MODULE_NOT_FOUND|ModuleNotFoundError|No module named /],
   ["wrong_directory", /not a git repository|No package\.json|ERR_PNPM_NO_(?:IMPORTER_MANIFEST_FOUND|PKG_MANIFEST)|ENOENT[^\n]{0,200}package\.json|Could not find a package\.json/i],
   ["port_in_use", /EADDRINUSE|address already in use/i],
-  ["network", /Could not resolve host|Failed to connect to|Couldn't connect to server|Cannot connect to the Docker daemon|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|Connection refused|Temporary failure in name resolution|certificate verify failed|SSL certificate problem|SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE/i],
-  ["permission_denied", /Permission denied|Access is denied|EACCES|\bEPERM\b|UnauthorizedAccess/i],
-  ["path_not_found", /No such file or directory|cannot access |Cannot find path|cannot find the (?:path|file)|\bENOENT\b|ItemNotFoundException|PathNotFound/i],
+  // Mã lỗi phải đúng hoa thường và trọn từ: `FileNotFoundError` có chứa "eNotFound".
+  ["network", /\b(?:ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|SELF_SIGNED_CERT\w*|UNABLE_TO_VERIFY_LEAF_SIGNATURE)\b|Could not resolve host|[Ff]ailed to connect to |Couldn't connect to server|Cannot connect to the Docker daemon|[Cc]onnection refused|Temporary failure in name resolution|certificate verify failed|SSL certificate problem/],
+  ["permission_denied", /[Pp]ermission denied|Access is denied|\bEACCES\b|\bEPERM\b|UnauthorizedAccess/],
+  ["path_not_found", /[Nn]o such file or directory|cannot access |Cannot find path|cannot find the (?:path|file)|\bENOENT\b|ItemNotFoundException|PathNotFound/],
 ];
 
 export function classifyShellError(output: string, shell: ShellName): ShellErrorClass {
   const text = clip(output);
-  if (/^\s*Command timed out after |\bCommand timed out after \d/m.test(text)) return found("timeout");
+  // Câu của Claude Code đứng ngay sau dòng mã thoát; thư viện test cũng in câu giống vậy ở giữa output.
+  if (/^\s*Command timed out after \d/.test(text)) return found("timeout");
   const own = shellOwnError(text, shell);
   if (own !== null) return own;
   const env = envReported(text);

@@ -10,7 +10,7 @@ const pieces = (value: string): string[] => {
 
 describe("maskPrompt (201 AC-7)", () => {
   it.each(SECRET_SAMPLES)("không lọt: $name", ({ prompt, value }) => {
-    expect(prompt).toContain(prompt.normalize("NFD") === prompt ? value.normalize("NFD") : value);
+    expect(prompt.replaceAll("\u200b", "")).toContain(prompt.normalize("NFD") === prompt ? value.normalize("NFD") : value);
     const out = (maskPrompt(prompt) ?? "").toLowerCase();
     expect(pieces(value).filter((p) => out.includes(p))).toEqual([]);
   });
@@ -24,8 +24,20 @@ describe("maskPrompt (201 AC-7)", () => {
     expect(maskPrompt("テストを実行してからコミットして")).toBe("テストを実行してからコミットして");
   });
 
+  it("che lại nhiều lần thì đứng yên, để 203 che lại khi đọc từ file", () => {
+    for (const { prompt } of SECRET_SAMPLES) {
+      const twice = maskPrompt(maskPrompt(prompt) ?? "") ?? "";
+      expect(maskPrompt(twice)).toBe(twice);
+    }
+  });
+
+  it("từ pass nghĩa là đạt thì không bị giữ lại", () => {
+    expect(maskPrompt("sửa cho đến khi test pass hết nhé")).toBe("sửa cho đến khi test pass hết nhé");
+    expect(maskPrompt("vào máy thử bằng tài khoản chung pass hoahongxanh")).toBeNull();
+  });
+
   it("thay bằng nhãn, không để lại phần còn lại của URL, đường dẫn, tên máy", () => {
-    expect(maskPrompt("mở https://noibo.vn/a?b=c rồi so với C:\\Users\\ten\\x và src/a/b.ts trên may1.noibo.vn")).toBe("mở [url] rồi so với [đường dẫn] và [đường dẫn] trên [tên]");
+    expect(maskPrompt("mở https://noibo.vn/a?b=c rồi so với C:\\Users\\ten\\x và src/a/b.ts trên may1.noibo.vn")).toBe("mở [url] rồi so với [đường-dẫn] và [đường-dẫn] trên [tên]");
   });
 
   it("che trước rồi mới cắt; một dòng, tối đa 160 ký tự", () => {
@@ -39,6 +51,7 @@ describe("maskPrompt (201 AC-7)", () => {
     maskPrompt("a/".repeat(200_000));
     maskPrompt("a.".repeat(200_000));
     maskPrompt("a".repeat(400_000));
+    for (const t of ["= ", "a=", "C:\\a ", "1 ", "ab:", '"a', "[url]", "-p ", "a@"]) maskPrompt(t.repeat(100_000));
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

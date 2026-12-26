@@ -3,7 +3,6 @@ import {
   codeOf,
   projectCode,
   type FrictionSignal,
-  type MaskedText,
   type ProjectCode,
   type PromptSignal,
   type RepeatedPromptPattern,
@@ -30,6 +29,9 @@ export interface SignalSource {
   readonly project: string;
   readonly file: string;
 }
+
+/** Tên thư mục dự án thô, và thư mục làm việc của chính dòng đó: session mở ở thư mục cha vẫn có thể đang làm trong dự án cần loại. */
+export type IsExcluded = (where: { readonly project: string; readonly cwd: string | null }) => boolean;
 
 export interface SkippedErrors {
   readonly reason: "expected" | "probe";
@@ -111,8 +113,9 @@ export function verdictOf(command: CommandSummary, error: ShellErrorClass, own: 
   if (error.kind === "timeout") return "signal";
   if (error.kind === "path_not_found" && (command.role === "probe" || command.role === "search")) return "probe";
   if (own) return "signal";
-  if (command.role === "check") return error.kind === "env_missing" ? "signal" : "expected";
-  if (command.role === "search" && exitCode === 1 && error.kind === "unclassified") return "expected";
+  if (command.role === "check") return error.kind === "env_missing" && error.weak !== true ? "signal" : "expected";
+  // Lệnh ghép có tìm kiếm mà không có câu lỗi nào: mã 1 gần như luôn là "không tìm thấy".
+  if (command.searches && exitCode === 1 && error.kind === "unclassified") return "expected";
   return "signal";
 }
 
@@ -133,16 +136,16 @@ export class SignalCollector {
   private readonly prompts: PromptRecord[] = [];
   private readonly commandCounts = new Map<string, { day: string | null; project: ProjectCode; shell: ShellName; count: number }>();
   private readonly n = { typed: 0, viaSdk: 0, short: 0 };
-  private readonly isExcluded: (project: string) => boolean;
+  private readonly isExcluded: IsExcluded;
 
-  /** `isExcluded` nhận tên thư mục dự án thô: loại trừ ở đây, trước khi gom, thì không dấu vết nào của dự án ra ngoài. */
-  constructor(isExcluded: (project: string) => boolean = () => false) {
+  /** Loại trừ ở đây, trước khi gom, thì không dấu vết nào của dự án ra ngoài. */
+  constructor(isExcluded: IsExcluded = () => false) {
     this.isExcluded = isExcluded;
   }
 
   take(event: SessionEvent, source: SignalSource): void {
     if (event.kind !== "tool_use" && event.kind !== "tool_result" && event.kind !== "prompt") return;
-    if (this.isExcluded(source.project)) return;
+    if (this.isExcluded({ project: source.project, cwd: source.header.cwd })) return;
     const at = source.header.at === null ? null : new Date(source.header.at).toISOString();
     const signal: FrictionSignal = { project: projectCode(source.project), session: sessionOf(source), at };
     if (event.kind === "prompt") return this.takePrompt(event.text, signal, source.header.entrypoint?.startsWith("sdk") === true);
@@ -275,7 +278,9 @@ export class SignalCollector {
       overCap += r.overCap;
       for (const g of r.groups) {
         if (g.length < 2) continue;
-        const signals = g.map((p): PromptSignal & { excerpt: MaskedText | null } => ({ project: p.project, session: p.session, at: p.at, excerpt: p.excerpt }));
+        // Một câu trong nhóm bị giữ lại thì giữ cả nhóm: câu giống nó có thể mang cùng bí mật mà không có từ khoá.
+        const withhold = g.some((p) => p.excerpt === null);
+        const signals = g.map((p): PromptSignal => ({ project: p.project, session: p.session, at: p.at, excerpt: withhold ? null : p.excerpt }));
         patterns.push({ kind: "repeated_prompt", viaSdk, sessions: sessionsIn(signals), signals });
       }
     }

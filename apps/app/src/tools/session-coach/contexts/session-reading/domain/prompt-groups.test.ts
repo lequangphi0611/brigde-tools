@@ -10,7 +10,15 @@ const norm = (s: string): NormalizedPrompt => {
 const group = (...texts: string[]) => groupPrompts(texts.map((t) => ({ prompt: norm(t), item: t }))).groups;
 
 describe("normalizePrompt (201 AC-6)", () => {
-  it.each(["tiếp tục", "ok làm tiếp đi nhé", "Tiếp tục đi bạn nhé, làm luôn", "please continue", "yes go ahead and do it", "続けてください", "はい、お願いします", "   ", "https://a.b/c", "fix lỗi"])("câu đẩy hay quá ngắn: %s", (t) => expect(normalizePrompt(t)).toBeNull());
+  it.each(["tiếp tục", "ok làm tiếp đi nhé", "Tiếp tục đi bạn nhé, làm luôn", "please continue", "yes go ahead and do it", "続けてください", "はい、お願いします", "   ", "https://a.b/c", "fix lỗi", "làm tiếp story 201"])("câu đẩy hay quá ngắn: %s", (t) => expect(normalizePrompt(t)).toBeNull());
+
+  it.each(["commit rồi push", "chạy test rồi commit", "tạo PR cho nhánh này", "deploy lên staging", "review lại PR này giúp mình", "コミットして"])("câu ngắn mà có việc thì giữ: %s", (t) => expect(normalizePrompt(t)).not.toBeNull());
+
+  it("chuỗi dài không dấu cách không làm chậm", () => {
+    const started = performance.now();
+    for (const t of ["QUJD".repeat(50_000), "テストを実行".repeat(50_000), "a/".repeat(100_000), "\\".repeat(200_000)]) normalizePrompt(t);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 
   it("bỏ hoa thường, dấu, số, đường dẫn, URL, khối code; giữ dấu đục tiếng Nhật", () => {
     expect(norm("Chạy TEST ở src/a/b.ts:12 rồi commit story 201 giúp\n```\nx\n```").text).toBe("chay test o roi commit story 0 giup");
@@ -27,6 +35,8 @@ describe("groupPrompts (201 AC-6)", () => {
   it("khác việc hoặc có phủ định thì tách", () => {
     expect(group("chạy test rồi commit và push lên nhánh", "review giúp mình phần xử lý lỗi mạng")).toHaveLength(2);
     expect(group("commit rồi push lên nhánh này luôn cho mình", "commit rồi đừng push lên nhánh này luôn cho mình")).toHaveLength(2);
+    expect(group("chay test roi commit nhung khong push len nhanh chinh", "chay test roi commit nhung push len nhanh chinh")).toHaveLength(2);
+    expect(group("このファイルの更新は不要です", "このファイルの更新は必要です")).toHaveLength(2);
   });
 
   it("log dài chỉ giống phần mở đầu thì tách; cùng cỡ thì gộp", () => {

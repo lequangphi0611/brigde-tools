@@ -56,14 +56,17 @@ function describe(p: FrictionPattern): string[] {
   ];
 }
 
+function pointer(s: FrictionSignal | undefined, toolUseIds: ExtractedSource["toolUseIds"]): string {
+  if (s === undefined) return "không rõ";
+  const id = toolUseIds.get(s);
+  return `${s.at === null ? "không rõ giờ" : `${s.at.slice(0, 16).replace("T", " ")} UTC`}, session ${quoted(s.session)}${id === undefined ? "" : `, mã ${quoted(id)}`}`;
+}
+
 function sample(p: FrictionPattern, i: number, toolUseIds: ExtractedSource["toolUseIds"]): string {
   const [title = "", ...facts] = describe(p);
   const signals: readonly FrictionSignal[] = p.signals;
   const days = signals.flatMap((s) => (s.at === null ? [] : [s.at.slice(0, 10)])).sort();
-  const where = signals.slice(0, SHOWN_SIGNALS).map((s) => {
-    const id = toolUseIds.get(s);
-    return `  - ${s.at === null ? "không rõ giờ" : s.at.slice(0, 16).replace("T", " ")} UTC, session ${quoted(s.session)}${id === undefined ? "" : `, mã ${quoted(id)}`}`;
-  });
+  const where = signals.slice(0, SHOWN_SIGNALS).map((s) => `  - ${pointer(s, toolUseIds)}`);
   return [
     `### ${i + 1}. ${title}`,
     "",
@@ -90,6 +93,8 @@ export function renderSamples(x: ExtractedSource, environment: SourceEnvironment
   const list = (rows: readonly string[]): string[] => (rows.length === 0 ? ["Không có.", ""] : [...rows, ""]);
   const text = [
     `# Session Coach: ${picked.length} mẫu để xem tay (${environment}, ${days} ngày gần đây)`,
+    "",
+    `Đọc được ${x.source.sessions} session, từ ${x.source.from ?? "?"} đến ${x.source.to ?? "?"}.${x.source.status === "ok" ? "" : ` **Lần đọc này không trọn (${x.source.status})**, nên thiếu mẫu chưa có nghĩa là không có chỗ vướng.`}`,
     "",
     "**Đừng gửi file này đi.** Bí mật đã được che theo mẫu, nhưng bộ che không bảo đảm tuyệt đối: tên người, tên khách hàng, mật khẩu là một từ thường vẫn có thể còn. Thấy chữ không nên có thì ghi lại là mẫu số mấy.",
     "",
@@ -118,7 +123,7 @@ export function renderSamples(x: ExtractedSource, environment: SourceEnvironment
     "",
     "Không tính là mẫu. Nhóm nào lớn thì bộ lọc cần học thêm.",
     "",
-    ...list(unclassified.map((p) => `- ${KIND[p.error]}, lệnh ${quoted(p.command ?? "nhiều lệnh")}: ${p.signals.length} lần, ${p.sessions} session`)),
+    ...list(unclassified.map((p) => `- ${KIND[p.error]}, lệnh ${quoted(p.command ?? "nhiều lệnh")}: ${p.signals.length} lần, ${p.sessions} session; gần nhất: ${pointer(p.signals[0], x.toolUseIds)}`)),
     "## Bộ lọc đã bỏ qua",
     "",
     "Coi là bình thường: test, lint, build đỏ; tìm không thấy; dò file. Thấy lệnh nào không nên bỏ thì ghi lại.",

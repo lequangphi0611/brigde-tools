@@ -29,7 +29,7 @@ Scenario: AC-1 Chỉ lỗi shell thật mới thành tín hiệu
   And chữ của tool khác không được giữ lại
 
 Scenario: AC-2 Lỗi bình thường không phải chỗ vướng
-  When lệnh có chạy test, lint, typecheck, build, lỗi không do chính shell báo và không phải thiếu biến môi trường
+  When lệnh có chạy test, lint, typecheck, build, kể cả qua chương trình chạy hộ (uv run, python -m, turbo run, docker compose exec), lỗi không do chính shell báo và output không nói rõ là thiếu biến môi trường
   Then đếm ở expected, tách theo loại đáng lẽ được gán (dòng EXPECTED) để thấy bộ lọc có bỏ nhầm không
   When lệnh tìm kiếm hay so sánh (grep, rg, diff, test, which…) thoát mã 1 mà không có câu lỗi nhận ra được
   Then đếm ở expected
@@ -45,6 +45,7 @@ Scenario: AC-3 Phân loại lỗi
 
 Scenario: AC-4 Tín hiệu lỗi shell không có chữ tự do
   Then lệnh chỉ là nhãn trong danh sách biết trước (vd "pnpm install"), ngoài ra "other"; tên chương trình thiếu cũng vậy
+  And chuỗi pipe lấy nhãn của lệnh cuối (lệnh quyết mã thoát), bỏ qua các lệnh chỉ cắt gọn output như tail, tee
   And lệnh ghép từ nhiều chương trình khác nhau là "multi"; chữ trong nháy và thân heredoc không bao giờ quyết định nhãn
   And tên biến môi trường chỉ giữ khi là chữ hoa có gạch dưới (hoặc trong danh sách quen như PATH) và không giống khoá bí mật, ngoài ra "other"
   And không giữ tham số, đường dẫn, tên gói, câu lỗi
@@ -66,14 +67,15 @@ Scenario: AC-6 Prompt lặp
 Scenario: AC-7 Che bí mật trong trích đoạn prompt
   Then trích đoạn được che trước rồi mới cắt còn 160 ký tự
   And khối code, URL, email, đường dẫn, tên máy, IP, chuỗi giống khoá, số dài, giá trị sau từ khoá bí mật bị thay bằng nhãn
-  And còn nghi ngờ (có từ khoá mật khẩu, token, private key… trong câu) thì không có trích đoạn, chỉ ghi là đã giữ lại
+  And tên và giá trị ("TÊN = …", "tên": "…", cờ -p …) thì giá trị bị che; ký tự vô hình bị bỏ trước khi quét
+  And còn nghi ngờ (có từ khoá mật khẩu, token, private key… trong câu) thì cả nhóm không có trích đoạn, chỉ ghi là đã giữ lại
   And bộ mẫu bí mật giả: 0 giá trị lọt vào màn hình, file mẫu, file tín hiệu
 
 Scenario: AC-8 Hợp đồng tín hiệu có phiên bản
   Then kiểu FrictionSignal, FrictionPattern, SignalReport ở tools/session-coach/shared/signals/, có version = 1 và rulesVersion = 1
   And file ghi chủ sở hữu ("admin"), môi trường, trạng thái đọc; mỗi tín hiệu có mã dự án, session, thời điểm
   And số lệnh shell theo ngày, dự án, loại shell
-  And bộ thu nhận hàm loại trừ theo tên thư mục dự án thô: dự án bị loại không thành tín hiệu và không vào số đếm nào của tín hiệu (cờ của lệnh thuộc 203)
+  And bộ thu nhận hàm loại trừ theo tên thư mục dự án thô và thư mục làm việc của từng dòng: dự án bị loại không thành tín hiệu và không vào số đếm nào của tín hiệu (cờ của lệnh thuộc 203)
   And không có trường nào mang chữ thô; trích đoạn có kiểu riêng, chỉ hàm che tạo được
 
 Scenario: AC-9 Số trên màn hình
@@ -87,7 +89,8 @@ Scenario: AC-10 File 20 mẫu
   And tối đa 20 mẫu mỗi nguồn: chia đều lỗi shell và prompt, thiếu bên nào lấy bên kia; nhiều session trước; mẫu dưới 3 session ghi rõ là chưa đủ lặp
   And mỗi mẫu có loại, nhãn lệnh hoặc trích đoạn đã che, số lần, số session, số dự án, khoảng ngày, tối đa 3 lần gần nhất (giờ, id session, id lời gọi tool) để mở lại, và ô đánh dấu
   And không có session nào đọc được thì không ghi, giữ file của lần chạy trước
-  And cuối file có nhóm chưa phân loại và phần bộ lọc đã bỏ qua, theo nhãn lệnh
+  And đầu file ghi số session, khoảng ngày, và nói rõ khi lần đọc không trọn
+  And cuối file có nhóm chưa phân loại (kèm lần gần nhất để mở lại) và phần bộ lọc đã bỏ qua, theo nhãn lệnh
   When có --signals
   Then ghi thêm signals-<môi trường>-<mã đường dẫn nguồn>.json theo hợp đồng AC-8, chỉ các nhóm từ 2 session
   And ghi đè file cũ cùng tên; tên file có sẵn là liên kết thì gỡ liên kết, không ghi vào đích của nó
@@ -126,8 +129,8 @@ Không có route HTTP. Hợp đồng nội bộ cho 203, 205, ở `apps/app/src/
 - `FrictionPattern` = một nhóm: `{ kind: "shell_error", id, sessions, error, detail, subject, shell, command, countable, signals }` hoặc `{ kind: "repeated_prompt", id, sessions, viaSdk, signals }`.
 - `FrictionSignal` = một lần vướng: `{ project, session, at }`; lỗi shell thêm `command`, `exitCode`; prompt thêm `excerpt`. `project`, `session` không gửi AI.
 - `shellCommands` = `{ day, project, shell, count }`: mẫu số "mỗi 100 lệnh" của 208, sống lâu hơn transcript. `rulesVersion` khác nhau thì không so số trước với số sau.
-- **Loại trừ dự án (203, 204):** truyền `isExcluded` vào `ExtractSignals`. So trên tên thư mục thô, khớp cả tiền tố, vì worktree và thư mục con là thư mục dự án khác; mục loại trừ không khớp dự án nào thì phải báo.
-- **Khi đọc lại từ file (203):** kiểm schema, từ chối `version` lạ, kiểm độ dài và che lại trích đoạn, rồi ghi ra đúng nội dung sắp gửi AI cho user soát. User chỉ xem 20 mẫu ở điểm dừng 1, không phải mọi trích đoạn.
+- **Loại trừ dự án (203, 204):** truyền `isExcluded` vào `ExtractSignals`. Hàm nhận `{ project, cwd }`; khớp một trong hai thì loại. So theo ranh giới đoạn đường dẫn, không phân biệt hoa thường trên Windows, khớp cả tiền tố vì worktree và thư mục con là thư mục dự án khác; mục loại trừ không khớp dự án nào thì phải báo.
+- **Khi đọc lại từ file (203):** kiểm schema, từ chối `version` lạ, kiểm độ dài và che lại trích đoạn, rồi ghi ra đúng nội dung sắp gửi AI cho user soát. User chỉ xem 20 mẫu ở điểm dừng 1, không phải mọi trích đoạn. Mặc định không gửi nhóm `viaSdk`.
 - `id` của mẫu chỉ dùng trong một báo cáo. Khoá bền qua nhiều lần quét: lỗi shell là `(error, detail, subject, shell, command)`; prompt thì 205 phải quyết.
 
 ## Tác động domain
@@ -184,3 +187,6 @@ Câu lỗi trong test là tự dựng theo tài liệu và quan sát. Test xanh 
 | 2 Design | 2026-12-26 | Bỏ qua: Cần UI không |
 | 3 Khoá hành vi | 2026-12-26 | Bỏ qua: không có e2e (lệnh CLI, mọi AC khoá bằng unit) |
 | 4 Implement | 2026-12-26 | Orchestrator tự làm theo `.claude/agents/implementer.md`. Câu lỗi bash đối chiếu với bash thật của phiên cloud; PowerShell thì chưa |
+| 5 Verify | 2026-12-26 | Phiên Duet: `pnpm typecheck`, `pnpm test`, `pnpm e2e:lock:check`, `pnpm migrations:check`, `pnpm bundle:check` xanh trước review; e2e do CI của PR #57 chạy |
+| 5b Dùng thử | 2026-12-26 | Bỏ qua: không có UI |
+| 6 Review | 2026-12-26 | Độc lập: hai agent `general-purpose` đọc `reviewer.md` và `solution-advisor.md` — CHANGES_REQUESTED: 5 must-fix (nhận nhầm `FileNotFoundError` là lỗi mạng, biến code là biến môi trường, khối PowerShell, test chạy qua chương trình khác, bí mật có từ khoá `mk`/`pw`/`DB_PASS` và số viết cách còn lọt), 7 should-fix, 2 nit; che bí mật 80/128 câu thử còn lọt. Sửa hết; còn 5/128, ghi ở ADR-0081 mục 4 |

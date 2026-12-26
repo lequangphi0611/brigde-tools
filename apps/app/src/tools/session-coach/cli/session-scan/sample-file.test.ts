@@ -8,8 +8,8 @@ const base = { project: projectCode("a"), session: "s", at: "2026-12-20T00:00:00
 const shell = (i: number, sessions: number, countable = true): FrictionPattern => ({ kind: "shell_error", id: `e${i}`, error: "env_missing", detail: null, subject: `VAR_${i}`, shell: "bash", command: null, countable, sessions, signals: [{ ...base, command: "node", exitCode: 1 }] });
 const prompt = (i: number, sessions: number, excerpt: string | null = `câu ${i}`, viaSdk = false): FrictionPattern => ({ kind: "repeated_prompt", id: `p${i}`, viaSdk, sessions, signals: [{ ...base, excerpt: excerpt as MaskedText }] });
 const many = (n: number, of: (i: number) => FrictionPattern): FrictionPattern[] => Array.from({ length: n }, (_, i) => of(i));
-const render = (patterns: FrictionPattern[]) =>
-  renderSamples({ report: { version: 1, rulesVersion: 1, owner: "admin", shellCommands: [], patterns }, counts: { skipped: [{ reason: "probe", command: "ls", count: 4 }] }, toolUseIds: new Map() } as unknown as ExtractedSource, "windows", 30);
+const render = (patterns: FrictionPattern[], status = "ok") =>
+  renderSamples({ report: { version: 1, rulesVersion: 1, owner: "admin", shellCommands: [], patterns }, counts: { skipped: [{ reason: "probe", command: "ls", count: 4 }] }, toolUseIds: new Map(), source: { status, sessions: 7, from: "2026-12-01", to: "2026-12-20" } } as unknown as ExtractedSource, "windows", 30);
 
 describe("file mẫu (201 AC-10)", () => {
   it("tối đa 20, chia đều, thiếu bên nào lấy bên kia", () => {
@@ -34,6 +34,13 @@ describe("file mẫu (201 AC-10)", () => {
 
   it("chữ trong trích đoạn không thành định dạng Markdown", () => {
     expect(render([prompt(1, 3, "a ` <script> ` b")]).text).toContain("- Nội dung: `a ' <script> ' b`");
+  });
+
+  it("đọc không trọn thì nói ở đầu file; nhóm chưa gọi được tên có id session để mở lại", () => {
+    expect(render([shell(1, 3)]).text).not.toContain("không trọn");
+    const { text } = render([shell(1, 3, false)], "deadline");
+    expect(text).toContain("Đọc được 7 session, từ 2026-12-01 đến 2026-12-20. **Lần đọc này không trọn (deadline)**");
+    expect(text).toMatch(/3 session; gần nhất: 2026-12-20 00:00 UTC, session `s`/);
   });
 
   it("không có mẫu nào thì nói vậy", () => {

@@ -1,10 +1,10 @@
 import type { SessionSource } from "../domain/session-source.ts";
-import { SignalCollector, type Extraction } from "../domain/signal-collector.ts";
+import { SignalCollector, type Extraction, type IsExcluded } from "../domain/signal-collector.ts";
 import type { ReadOptions, ReadSessionSource, SourceReport } from "./read-session-source.ts";
 
 export interface ExtractOptions extends Omit<ReadOptions, "onEvent"> {
-  /** Nhận tên thư mục dự án; `true` thì không sự kiện nào của dự án thành tín hiệu. */
-  readonly isExcluded?: (project: string) => boolean;
+  /** `true` thì sự kiện đó không thành tín hiệu và không vào số đếm nào của tín hiệu. */
+  readonly isExcluded?: IsExcluded;
 }
 
 export interface ExtractedSource extends Extraction {

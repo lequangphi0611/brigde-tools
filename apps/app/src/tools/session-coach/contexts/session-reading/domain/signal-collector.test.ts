@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SignalCollector, type Extraction } from "./signal-collector.ts";
+import { SignalCollector, type Extraction, type IsExcluded } from "./signal-collector.ts";
 import type { LineHeader, SessionEvent } from "./transcript-line.ts";
 
 const S = (n: number): string => `${String(n).repeat(8)}-0000-4000-8000-000000000000`;
@@ -9,16 +9,17 @@ interface Where {
   readonly at?: string | null;
   readonly entrypoint?: string;
   readonly file?: string;
+  readonly cwd?: string;
 }
 class Feed {
   readonly collector: SignalCollector;
   private n = 0;
-  constructor(isExcluded?: (p: string) => boolean) {
+  constructor(isExcluded?: IsExcluded) {
     this.collector = new SignalCollector(isExcluded);
   }
   add(e: SessionEvent, w: Where = {}): this {
     const at = w.at === undefined ? `2026-12-20T00:00:${String(this.n++ % 60).padStart(2, "0")}Z` : w.at;
-    const header: LineHeader = { uuid: null, at: at === null ? null : Date.parse(at), sessionId: w.session === undefined ? S(1) : w.session, cwd: null, version: null, entrypoint: w.entrypoint ?? "cli", sidechain: false, forked: false };
+    const header: LineHeader = { uuid: null, at: at === null ? null : Date.parse(at), sessionId: w.session === undefined ? S(1) : w.session, cwd: w.cwd ?? null, version: null, entrypoint: w.entrypoint ?? "cli", sidechain: false, forked: false };
     this.collector.take(e, { header, project: w.project ?? "-du-an", file: w.file ?? "/x/f.jsonl" });
     return this;
   }
@@ -66,11 +67,17 @@ describe("SignalCollector: lỗi shell (201)", () => {
       .fail("e", "pnpm build", "Exit code 1\nerror: Environment variable not found: DATABASE_URL.")
       .fail("f", "pnpm test", "Exit code 1\nsh: 1: vitest: not found")
       .fail("g", "grep x y", "Exit code 2\nsomething")
+      .fail("h", "pnpm test", "Exit code 1\nReferenceError: MAX_RETRIES is not defined")
+      .fail("i", "pnpm vitest run", "Exit code 1\nWarning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS insecure")
+      .fail("j", "pnpm vitest run", "Exit code 1\nAssertionError: API_KEY is not set")
+      .fail("k", "ps aux | grep node", "Exit code 1")
+      .fail("l", "[ -f .env ] && cat .env", "Exit code 1")
+      .fail("m", "uv run pytest", "Exit code 1\nModuleNotFoundError: No module named 'x'")
       .done();
-    expect(x.counts.shell).toMatchObject({ errors: 7, expected: 3, probes: 1, signals: 3, unclassified: 1 });
-    expect(x.counts.expectedKinds).toEqual([{ code: "unclassified", count: 2 }, { code: "module_not_found", count: 1 }]);
+    expect(x.counts.shell).toMatchObject({ errors: 13, expected: 9, probes: 1, signals: 3, unclassified: 1 });
+    expect(x.counts.expectedKinds).toEqual([{ code: "unclassified", count: 6 }, { code: "module_not_found", count: 2 }, { code: "env_missing", count: 1 }]);
     expect(x.report.patterns.map((p) => (p.kind === "shell_error" ? [p.error, p.subject, p.countable] : []))).toEqual(expect.arrayContaining([["env_missing", "DATABASE_URL", true], ["command_not_found", "vitest", true], ["unclassified", null, false]]));
-    expect(x.counts.skipped).toContainEqual({ reason: "expected", command: "pnpm test", count: 2 });
+    expect(x.counts.skipped).toContainEqual({ reason: "expected", command: "pnpm test", count: 3 });
   });
 
   it("AC-5 cùng tên thì một mẫu dù lệnh khác; không có tên thì theo lệnh; đếm theo session", () => {
@@ -111,7 +118,7 @@ describe("SignalCollector: lỗi shell (201)", () => {
   });
 
   it("dự án bị loại trừ không để lại dấu vết nào", () => {
-    const x = new Feed((p) => p.startsWith("-khach")).fail("a", "pnpm i", NO_PNPM, { project: "-khach-a" }).say("chạy test rồi commit và push lên", { project: "-khach-b" }).done();
+    const x = new Feed(({ project, cwd }) => project.startsWith("-khach") || cwd?.startsWith("/khach") === true).fail("a", "pnpm i", NO_PNPM, { project: "-khach-a" }).say("chạy test rồi commit và push lên", { project: "-khach-b" }).say("chạy test rồi commit và push lên", { project: "-cha", cwd: "/khach/a" }).done();
     expect(x.report).toMatchObject({ shellCommands: [], patterns: [] });
     expect(x.counts.prompts.typed).toBe(0);
   });
@@ -134,6 +141,11 @@ describe("SignalCollector: prompt lặp (201 AC-6)", () => {
       { id: "p1", kind: "repeated_prompt", viaSdk: false, sessions: 2, signals: [{ session: S(3), excerpt: `${ASK} nhé` }, {}] },
       { id: "p2", viaSdk: true, sessions: 2 },
     ]);
+  });
+
+  it("một câu trong nhóm bị giữ lại thì cả nhóm không có trích đoạn", () => {
+    const x = new Feed().say("vào máy thử nghiệm bằng tài khoản chung, mật khẩu hoahongxanh").say("vào máy thử nghiệm bằng tài khoản chung, mật khâu hoahongxanh", { session: S(2) }).done();
+    expect(x.report.patterns).toMatchObject([{ sessions: 2, signals: [{ excerpt: null }, { excerpt: null }] }]);
   });
 
   it("còn nghi bí mật: vẫn gom, không có trích đoạn", () => {

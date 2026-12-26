@@ -25,6 +25,15 @@ describe("summarizeCommand (201 AC-4, AC-2)", () => {
     ["echo $(npm test)", "other"],
     ["# ghi chú npm test\nls -la", "ls"],
     ["", "other"],
+    ["uv run pytest -q", "pytest"],
+    ["python3 -m pytest", "pytest"],
+    ["pnpm type-check", "pnpm type-check"],
+    ["turbo run test --filter x", "turbo test"],
+    ["docker compose exec BIMAT pnpm test", "pnpm test"],
+    ["docker compose exec BIMAT ./BIMAT.sh", "docker compose"],
+    ["cat a.sql | docker exec -i db psql", "psql"],
+    ["ps aux | grep node | head", "grep"],
+    ["pnpm install | tee log.txt", "pnpm install"],
   ])("%s → %s", (command, expected) => expect(label(command)).toBe(expected));
 
   it("nhiều lệnh khác nhau nối nhau là multi", () => {
@@ -37,8 +46,20 @@ describe("summarizeCommand (201 AC-4, AC-2)", () => {
   });
 
   it("PowerShell: gán biến là chuẩn bị, dấu \\ không phải ký tự thoát", () => {
-    expect(summarizeCommand("$env:X = \"1\"; pnpm build", "powershell")).toEqual({ label: "pnpm build", role: "check" });
-    expect(summarizeCommand("Get-Content C:\\a\\b.txt | Select-Object -First 1", "powershell")).toEqual({ label: "get-content", role: "probe" });
+    expect(summarizeCommand("$env:X = \"1\"; pnpm build", "powershell")).toEqual({ label: "pnpm build", role: "check", searches: false });
+    expect(summarizeCommand("Get-Content C:\\a\\b.txt | Select-Object -First 1", "powershell")).toEqual({ label: "get-content", role: "probe", searches: false });
+  });
+
+  it("PowerShell: khối { } là lệnh riêng, điều kiện của if thì bỏ, here-string không phải lệnh", () => {
+    const ps = (c: string) => summarizeCommand(c, "powershell");
+    expect(ps("pnpm install; if ($?) { pnpm build }")).toMatchObject({ label: "multi", role: "check" });
+    expect(ps("cd app; if ($LASTEXITCODE -eq 0) { pnpm test }")).toMatchObject({ label: "pnpm test", role: "check" });
+    expect(ps("if (Test-Path dist) { Remove-Item -Recurse dist }")).toMatchObject({ label: "remove-item", role: "normal", searches: false });
+    expect(ps("git commit -m @'\nfix: don't crash\nmake test work\n'@")).toMatchObject({ label: "git commit", role: "normal" });
+  });
+
+  it("chạy test qua chương trình khác vẫn là check", () => {
+    for (const c of ["uv run pytest", "python -m mypy .", "python -m unittest", "poetry run pytest", "node --test", "npx tsx --test a.ts", "turbo run build", "deno test", "pnpm type-check", "pnpm run check-types", "docker compose exec app pnpm test", "set -o pipefail; pnpm test | grep x"]) expect([c, bash(c).role]).toEqual([c, "check"]);
   });
 
   it("vai của lệnh", () => {
