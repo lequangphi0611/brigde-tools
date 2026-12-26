@@ -32,8 +32,8 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   "admin.aiSettings": [["admin", "ai-settings"]],
   // 092: chỉ query nhắc (đọc bộ nhớ server). Query trang ngày/lịch (đọc Jira) để tắt nên không bao giờ nằm ở đây.
   "worklog-assistant.reminder": [["worklog-assistant", "reminder"]],
-  // 145: bảng việc của chính người xem (server chỉ phát tới họ).
-  "todo.board": [["todo", "board"]],
+  // 145: bảng việc của chính người xem (server chỉ phát tới họ). 196: và số ở menu (query tắt ở `/todo` nên không sinh request ở đó).
+  "todo.board": [["todo", "board"], ["todo", "today-count"]],
   // 176f: memo của chính người xem đổi trạng thái hay tiến độ (server chỉ phát tới chủ memo). Danh sách channel (hỏi Slack) không tải lại.
   "slack-catchup.memo": [["slack-catchup", "memo-latest"], ["slack-catchup", "memos"], ["slack-catchup", "memo"]],
   [SESSION_TOPIC]: [["app", "session"]],
@@ -50,6 +50,8 @@ const REREAD_AFTER_IN_FLIGHT: readonly QueryKey[] = [
   ["worklog-assistant", "reminder"],
   // 145: hai tab cùng ghi, tín hiệu tới lúc bảng đang tải bị gộp mất việc của tab kia.
   ["todo", "board"],
+  // 196: cùng lý do; câu đếm đang chạy có thể đã được trả lời trước lần ghi của tab kia.
+  ["todo", "today-count"],
   // 176f: tiến độ dồn dập, mất tín hiệu cuối là kẹt ở "đang chạy".
   ["slack-catchup", "memo-latest"],
   // 177f: danh sách và trang đọc, cùng lý do; 404 sau khi xoá không được mất.
