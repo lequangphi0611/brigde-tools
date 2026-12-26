@@ -1,0 +1,171 @@
+# 201 — Rút tín hiệu, che và gom nhóm (201b)
+
+- Trạng thái: in-progress
+- Tool: session-coach
+- Context: session-reading (đọc session)
+- Cần UI: không
+- Phần: 201b (trọn story 201, không có giao diện; lộ trình `docs/product/tools/session-coach/roadmap.md`)
+
+## User story
+Là admin dùng Claude Code hằng ngày, tôi muốn lệnh `session-scan` cho biết lỗi shell và prompt nào lặp qua nhiều session, và ghi 20 mẫu đã che bí mật ra một file trên máy tôi, để ở điểm dừng 1 tôi xem tay mẫu nào là chỗ vướng thật rồi quyết có làm tiếp Session Coach hay không, trước khi gửi gì cho AI.
+
+## Hành trình
+Admin ở máy chạy app, trong thư mục mã nguồn.
+1. Chạy `pnpm -s session-scan --samples --path "<thư mục>"` cho WSL, rồi cho Windows. Màn hình thêm các dòng số đếm tín hiệu, vẫn dán lại được.
+2. Mở file mẫu trong thư mục `.session-coach` ở thư mục người dùng, đánh dấu từng mẫu: đúng, báo nhầm, không rõ. File này **không dán lại**: đã che nhưng vẫn có trích đoạn prompt.
+3. Báo orchestrator: các dòng số đếm, và ba con số đúng / báo nhầm / không rõ.
+4. Xong thì `pnpm -s session-scan --delete-samples`.
+5. Lỗi khi ghi file: dòng `SAMPLES … written=no`, exit 1, số đếm vẫn in đủ.
+
+## Acceptance criteria
+
+```gherkin
+Scenario: AC-1 Chỉ lỗi shell thật mới thành tín hiệu
+  Given kết quả tool có is_error thuộc lời gọi Bash hoặc PowerShell, nối bằng id sau khi đọc hết nguồn (kết quả có thể tới trước lời gọi)
+  When chữ mở đầu bằng "Exit code N"
+  Then xét thành tín hiệu; kết quả lỗi không có "Exit code" chỉ đếm ở noExitCode (từ chối quyền, bị ngắt)
+  And một id kết quả chỉ tính một lần
+  And chữ của tool khác không được giữ lại
+
+Scenario: AC-2 Lỗi bình thường không phải chỗ vướng
+  When lệnh có chạy test, lint, typecheck, build và lỗi không do chính shell báo
+  Then đếm ở expected
+  When lệnh tìm kiếm hay so sánh (grep, rg, diff, test, which…) thoát mã 1 mà không có câu lỗi nhận ra được
+  Then đếm ở expected
+  When lệnh thăm dò file (ls, cat, head, find, Get-Content…) không thấy đường dẫn
+  Then đếm ở probes
+
+Scenario: AC-3 Phân loại lỗi
+  Then mỗi tín hiệu lỗi có đúng một loại: env_missing, shell_syntax, command_not_found, module_not_found, wrong_directory, port_in_use, network, timeout, permission_denied, path_not_found, unclassified
+  And thiếu biến môi trường tách khỏi sai cú pháp shell: "$env:X" hay "export" gõ nhầm shell là shell_syntax, không phải env_missing hay command_not_found
+  And câu lỗi PowerShell nhận theo cả mã lỗi (CommandNotFoundException, ParserError…) vì câu chữ đổi theo ngôn ngữ Windows
+
+Scenario: AC-4 Tín hiệu lỗi shell không có chữ tự do
+  Then lệnh chỉ là nhãn trong danh sách biết trước (vd "pnpm install"), ngoài ra "other"; tên chương trình thiếu cũng vậy
+  And tên biến môi trường chỉ nhận dạng chữ hoa, số, gạch dưới và không giống khoá bí mật
+  And không giữ tham số, đường dẫn, tên gói, câu lỗi
+
+Scenario: AC-5 Gom lỗi bằng khoá chính xác, trong từng nguồn
+  Then khoá là loại lỗi cộng tên biến hoặc tên chương trình thiếu; loại không có tên thì cộng nhãn lệnh; sai cú pháp thì cộng loại shell
+  And hai nguồn (WSL, Windows) không bao giờ gộp
+  And unclassified và nhóm chỉ có nhãn "other" đếm riêng, không tính là mẫu lặp
+
+Scenario: AC-6 Prompt lặp
+  Given prompt người gõ (marked, inferred, queued)
+  Then prompt quá ngắn hay chỉ là câu đẩy ("tiếp tục", "ok làm đi") đếm ở short, không gom
+  And cùng chữ, cùng giờ ở hai session là một (duplicates)
+  And hai prompt giống nhau từ 0,8 trở lên (Dice trên bộ ba ký tự, sau khi bỏ hoa thường, số, đường dẫn, URL, khối code) thì cùng nhóm
+  And prompt qua SDK (entrypoint bắt đầu bằng "sdk") gom riêng, in số riêng, không tính vào G1
+  And chỉ gom tối đa 3000 prompt khác nhau mới nhất, phần bỏ in ở overCap
+
+Scenario: AC-7 Che bí mật trong trích đoạn prompt
+  Then trích đoạn được che trước rồi mới cắt còn 160 ký tự
+  And khối code, URL, email, đường dẫn, tên máy, IP, chuỗi giống khoá, số dài, giá trị sau từ khoá bí mật bị thay bằng nhãn
+  And còn nghi ngờ (có từ khoá mật khẩu, token, private key… trong câu) thì không có trích đoạn, chỉ ghi là đã giữ lại
+  And bộ mẫu bí mật giả: 0 giá trị lọt vào màn hình, file mẫu, file tín hiệu
+
+Scenario: AC-8 Hợp đồng tín hiệu có phiên bản
+  Then kiểu FrictionSignal, FrictionPattern, SignalReport ở tools/session-coach/shared/, có version = 1
+  And mỗi báo cáo ghi chủ sở hữu ("admin"), nguồn, môi trường; mỗi tín hiệu có mã dự án, session, thời điểm
+  And mã dự án là mã băm của tên thư mục dự án: 203 so được với danh sách loại trừ mà file không chứa tên dự án
+  And không có trường nào mang chữ thô; trích đoạn có kiểu riêng, chỉ hàm che tạo được
+
+Scenario: AC-9 Số trên màn hình
+  Then mỗi nguồn in thêm SIGNALS, ERROR_KIND (theo loại), PROMPT_GROUPS, REPEATED (số mẫu theo số session: 2, 3–5, 6–10, trên 10) và G1
+  And G1 đếm mẫu lặp ở từ 3 session, tách shell và prompt; met=yes khi từ 3 mẫu
+  And không in lệnh, tên biến, prompt, đường dẫn hay mã dự án
+
+Scenario: AC-10 File 20 mẫu
+  When có --samples
+  Then ghi .session-coach/samples-<nguồn>-<môi trường>.md trong thư mục người dùng, ngoài repo, chỉ chủ file đọc được (Mac, Linux, WSL)
+  And tối đa 20 mẫu mỗi nguồn: chia đều lỗi shell và prompt, thiếu bên nào lấy bên kia; nhiều session trước; mẫu dưới 3 session ghi rõ là chưa đủ lặp
+  And mỗi mẫu có loại, nhãn lệnh hoặc trích đoạn đã che, số lần, số session, số dự án, khoảng ngày, id session gần nhất để mở lại, và ô đánh dấu
+  And cuối file có nhóm chưa phân loại và phần bộ lọc đã bỏ qua, theo nhãn lệnh
+  When có --signals
+  Then ghi thêm signals-<nguồn>-<môi trường>.json theo hợp đồng AC-8
+  And ghi đè file cũ cùng tên; tên file có sẵn là liên kết thì gỡ liên kết, không ghi vào đích của nó
+  And không có --samples, --signals thì không ghi gì
+
+Scenario: AC-11 Xoá
+  When chạy --delete-samples
+  Then chỉ xoá file do lệnh này đặt tên trong thư mục đó, in số file đã xoá, exit 0 kể cả khi không có gì
+
+Scenario: AC-12 Biên
+  Then luật L20 giữ nguyên, chỉ mở một ngoại lệ ghi file: cli/session-scan/scan-output.ts
+  And lõi đọc vẫn không có gói ngoài, không nhắc tới cấu hình harness
+```
+
+| AC | Khoá bằng | File |
+|---|---|---|
+| AC-1 | unit | `…/domain/signal-collector.test.ts` |
+| AC-2 | unit | `…/domain/shell-error.test.ts` |
+| AC-3 | unit | `…/domain/shell-error.test.ts` |
+| AC-4 | unit | `…/domain/shell-command.test.ts`, `…/domain/shell-error.test.ts` |
+| AC-5 | unit | `…/domain/signal-collector.test.ts` |
+| AC-6 | unit | `…/domain/prompt-groups.test.ts`, `…/domain/signal-collector.test.ts` |
+| AC-7 | unit | `…/domain/secret-mask.test.ts`, `run-session-scan.test.ts` |
+| AC-8 | unit | `…/domain/signal-collector.test.ts`, `apps/app/src/architecture.test.ts` |
+| AC-9 | unit | `run-session-scan.test.ts` |
+| AC-10 | unit | `sample-file.test.ts`, `scan-output.test.ts`, `run-session-scan.test.ts` |
+| AC-11 | unit | `scan-output.test.ts`, `run-session-scan.test.ts` |
+| AC-12 | unit | `apps/app/src/architecture.test.ts` (L20) |
+
+`…` = `apps/app/src/tools/session-coach/contexts/session-reading`; test của lệnh ở `apps/app/src/tools/session-coach/cli/session-scan/`.
+
+## Hợp đồng API
+Không có route HTTP. Hợp đồng nội bộ cho 203, 205, ở `apps/app/src/tools/session-coach/shared/signals/friction-signal.ts`:
+
+- `SignalReport { version, owner, source, environment, days, status, shellCommands, patterns }`; `source` là nhãn trong một lần chạy (`s1`), 205 thay bằng id nguồn đã lưu.
+- `FrictionPattern` = một nhóm: `{ kind: "shell_error", id, error, subject, shell, command, countable, signals }` hoặc `{ kind: "repeated_prompt", id, viaSdk, signals }`.
+- `FrictionSignal` = một lần vướng: `{ project, session, at }`, lỗi shell thêm `command`, `exitCode`, prompt thêm `excerpt`.
+- `projectCode(tên thư mục)`: 203 băm từng mục của danh sách loại trừ rồi bỏ tín hiệu trùng mã **trước khi** tính lại số session và gửi AI. `project`, `session` không gửi AI.
+- `id` của mẫu chỉ dùng trong một báo cáo. Khoá bền qua nhiều lần quét: lỗi shell là `(error, subject, shell, command)`; prompt thì 205 phải quyết.
+
+## Tác động domain
+- Không bảng, không event app, không migration, không port mới trong lõi. Cổng ghi `ScanOutput` thuộc lệnh, không thuộc lõi đọc.
+- Thuật ngữ mới (→ `ubiquitous-language.md`): Tín hiệu (`FrictionSignal`), Chỗ vướng (`FrictionPattern`), Báo cáo tín hiệu (`SignalReport`), Trích đoạn đã che (`MaskedText`), Mã dự án (`ProjectCode`), File mẫu.
+- ADR: `docs/architecture/adr/0081-masked-signal-contract.md`.
+
+## Quyết định thiết kế
+- **D-1 Lỗi shell theo danh sách cho phép, prompt theo quét mẫu.** Lỗi shell không cần chữ tự do để gom, nên không giữ chữ nào. Prompt thì phải có chữ mới xem được, nên che, cắt, và bỏ khi nghi.
+- **D-2 Chương trình ngoài danh sách là `other`, không in tên.** `$TOKEN` chạy nhầm như một lệnh cho ra `<giá trị>: command not found`; tên lạ có thể chính là bí mật. Cái mất: chưa biết tên chương trình lạ, chỉ biết có bao nhiêu.
+- **D-3 Lỗi test, lint, typecheck, build là bình thường**, trừ khi chính shell báo lỗi (thiếu lệnh, sai cú pháp). Đây là vòng làm việc của TDD.
+- **D-4 `ls`, `cat` không thấy file là thăm dò**, không cấu hình nào sửa được.
+- **D-5 Gom theo tên biến hay tên chương trình thiếu, bỏ nhãn lệnh**, vì cách sửa giống nhau dù lệnh nào gọi. Vision 12.9 ghi khoá gồm cả lệnh; nhãn lệnh vẫn nằm ở từng tín hiệu.
+- **D-6 Số lần lặp tính theo session**, không theo số lỗi: Claude thử lại mười lần trong một session là một chỗ vướng.
+- **D-7 Subagent tính vào session cha** (`sessionId` trên dòng).
+- **D-8 Giống nhau là so ký tự, không so nghĩa.** Hai prompt cùng ý khác chữ sẽ không gộp. Ngưỡng 0,8 là tạm, chỉnh sau khi user xem mẫu.
+- **D-9 Mẫu ghi theo từng nguồn**, vì WSL và Windows nên chạy thành hai lệnh và lần sau không được đè lần trước.
+- **D-10 File tín hiệu (`--signals`) có từ story này** vì 203 nhận nó làm đầu vào; điểm dừng 1 không cần tới.
+
+## Hiệu năng
+- Cỡ dữ liệu: như 200. Mỗi lỗi shell giữ một bản ghi nhỏ, không giữ chữ; mỗi prompt giữ tối đa 500 ký tự đã chuẩn hoá tới khi gom xong. Phân loại lỗi chỉ xem 4000 ký tự đầu và 4000 ký tự cuối.
+- Gom prompt: tối đa 3000 prompt khác nhau, so qua chỉ mục bộ ba ký tự; mục tiêu dưới 5 giây, có test đo.
+- Hệ ngoài: không thêm lần gọi nào. Gọi AI: không.
+- Chờ: dòng `PROGRESS` như 200; gom nhóm chạy sau khi đọc xong mỗi nguồn.
+
+## Ngoài phạm vi
+- Gửi AI, kiến thức harness (202, 203). Lưu DB, quét nền (205). Danh sách loại trừ (203 lọc bằng mã dự án).
+- Loại chỗ vướng khác: hook lỗi, từ chối quyền, file đọc lại.
+- Đọc tăng dần và khoá bền cho nhóm prompt (205).
+
+## Câu hỏi mở
+Không câu nào chặn. Trả lời ở điểm dừng 1:
+- [ ] Có đạt G1 không, ở nguồn nào.
+- [ ] Trong 20 mẫu, bao nhiêu là báo nhầm; loại nào sai nhiều nhất.
+- [ ] `unclassified` chiếm bao nhiêu so với lỗi đã phân loại.
+- [ ] Có mẫu nào lộ chữ không nên có không.
+
+Câu lỗi trong test là tự dựng theo tài liệu và quan sát. Test xanh **không** chứng minh bộ lọc đúng trên transcript thật.
+
+## Kế hoạch implement
+1. `shared/signals/friction-signal.ts`; domain `shell-command.ts`, `shell-error.ts` (+ test).
+2. Domain `secret-mask.ts` và bộ mẫu bí mật giả; `prompt-text.ts`, `prompt-groups.ts` (+ test).
+3. Domain `signal-collector.ts`; application `extract-signals.ts` (+ test).
+4. CLI: cờ mới, dòng in, `sample-file.ts`, `scan-output.ts`; mở ngoại lệ L20.
+5. Docs domain, ADR-0081, hướng dẫn tool.
+
+## Workflow log
+| Bước | Thời điểm | Kết quả |
+|---|---|---|
+| 1 Phân tích | 2026-12-26 | Orchestrator (phiên Duet) tự viết spec theo `.claude/agents/analyst.md`; user giao toàn quyền tới điểm dừng 1 nên tự duyệt GATE 1 |
