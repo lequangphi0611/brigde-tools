@@ -433,6 +433,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/log-batch/preview", "worklog-assistant", "read", ""],
       ["POST", "/api/worklog-assistant/log-batch", "worklog-assistant", "self", ""],
       ["GET", "/api/todo/board", "todo", "read", ""],
+      ["GET", "/api/todo/today/open-count", "todo", "read", ""],
       ["POST", "/api/todo/stickies", "todo", "self", ""],
       ["POST", "/api/todo/stickies/:id/tasks", "todo", "self", ""],
       ["PUT", "/api/todo/tasks/:id/done", "todo", "self", ""],

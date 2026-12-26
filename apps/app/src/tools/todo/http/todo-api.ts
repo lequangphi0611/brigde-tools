@@ -4,6 +4,7 @@ import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
 import type { AddSticky } from "../contexts/task-board/application/add-sticky.ts";
 import type { AddTask } from "../contexts/task-board/application/add-task.ts";
 import type { ChooseForToday } from "../contexts/task-board/application/choose-for-today.ts";
+import type { CountOpenToday } from "../contexts/task-board/application/count-open-today.ts";
 import type { PlaceTodayItem } from "../contexts/task-board/application/place-today-item.ts";
 import type { BoardSticky } from "../contexts/task-board/application/board-views.ts";
 import type { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
@@ -34,6 +35,7 @@ export const MAX_TODO_LAYOUT_BODY_BYTES = 64 * 1024;
 
 export interface TodoApiDeps {
   readonly getBoard: GetBoard;
+  readonly countOpenToday: CountOpenToday;
   readonly addSticky: AddSticky;
   readonly addTask: AddTask;
   readonly setTaskDone: SetTaskDone;
@@ -146,6 +148,9 @@ export function registerTodoApi(api: ApiRouter, deps: TodoApiDeps, actorOf: (c: 
     const { layout, stickies, today, plan, signals } = deps.getBoard.get(actorOf(c));
     return c.json({ layout, stickies: stickies.map(stickyDtoOf), today, plan, signals: signals.map(signalDtoOf) });
   }));
+
+  /** 196: số ở sidebar; chỉ một trường, không tên việc. */
+  api.route("GET", `${base}/today/open-count`, { tool, access: "read" }, handle("open-count", (c) => c.json({ openCount: deps.countOpenToday.count(actorOf(c)) })));
 
   api.route("POST", `${base}/stickies`, write, handle("add-sticky", async (c) => {
     const body = stickyBodySchema.safeParse(await jsonBodyOf(c));

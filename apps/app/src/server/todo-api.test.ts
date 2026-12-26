@@ -43,6 +43,7 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
     const an = await member("an", false);
     for (const [method, path, body] of [
       ["GET", "/api/todo/board", undefined],
+      ["GET", "/api/todo/today/open-count", undefined],
       ["POST", "/api/todo/stickies", { name: "x", color: 1, clientKey: KEY }],
       ["POST", "/api/todo/stickies/1/tasks", { title: "x", clientKey: KEY }],
       ["PUT", "/api/todo/tasks/1/done", { done: true }],
@@ -71,5 +72,15 @@ describe("145 AC-15, AC-16 Todo trong app đã lắp", () => {
     expect(await (await call(an, "GET", "/api/todo/board")).json()).toEqual({ layout: "grid", stickies: [], today: { day: "2026-12-01", items: [], previous: null }, plan: { day: "2026-12-02", items: [] }, signals: [] });
     expect((await call(an, "POST", "/api/todo/stickies/1/tasks", { title: "chen", clientKey: KEY })).status).toBe(404);
     expect(await (await call(mai, "GET", "/api/todo/board")).json()).toEqual({ layout: "grid", stickies: [{ id: 1, name: "S", color: 1, position: 1, parent: null, spot: null, doneCount: 0, tasks: [] }], today: { day: "2026-12-01", items: [], previous: null }, plan: { day: "2026-12-02", items: [] }, signals: [] });
+  });
+});
+
+describe("196 AC-8 số việc còn lại của Hôm nay trong app đã lắp", () => {
+  it("chưa đăng nhập → 401; member được cấp đọc số của chính mình", async () => {
+    const anonymous = await app.request("/api/todo/today/open-count", {}, LOOPBACK);
+    expect([anonymous.status, await anonymous.json()]).toEqual([401, { error: "unauthenticated" }]);
+    const mai = await member("mai", true);
+    const res = await call(mai, "GET", "/api/todo/today/open-count");
+    expect([res.status, await res.json()]).toEqual([200, { openCount: 0 }]);
   });
 });

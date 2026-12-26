@@ -9,6 +9,7 @@ import { ChooseForToday } from "../contexts/task-board/application/choose-for-to
 import { PlaceTodayItem } from "../contexts/task-board/application/place-today-item.ts";
 import { AddSticky } from "../contexts/task-board/application/add-sticky.ts";
 import { AddTask } from "../contexts/task-board/application/add-task.ts";
+import { CountOpenToday } from "../contexts/task-board/application/count-open-today.ts";
 import { EditSticky } from "../contexts/task-board/application/edit-sticky.ts";
 import { RenameTask } from "../contexts/task-board/application/rename-task.ts";
 import { SetStickyDeleted } from "../contexts/task-board/application/set-sticky-deleted.ts";
@@ -47,6 +48,7 @@ function build(repository: TaskBoardRepository): void {
     api,
     {
       getBoard: new GetBoard(deps),
+      countOpenToday: new CountOpenToday(deps),
       addSticky: new AddSticky(deps),
       addTask: new AddTask(deps),
       setTaskDone: new SetTaskDone(deps),
@@ -93,6 +95,7 @@ describe("145 AC-19 route /api/todo", () => {
   it("GET là read, mọi route ghi là self, tool todo", () => {
     expect(table.map((r) => [r.method, r.path, r.tool, r.access, r.maxBodyBytes])).toEqual([
       ["GET", "/api/todo/board", "todo", "read", undefined],
+      ["GET", "/api/todo/today/open-count", "todo", "read", undefined],
       ["POST", "/api/todo/stickies", "todo", "self", MAX_TODO_BODY_BYTES],
       ["POST", "/api/todo/stickies/:id/tasks", "todo", "self", MAX_TODO_BODY_BYTES],
       ["PUT", "/api/todo/tasks/:id/done", "todo", "self", MAX_TODO_BODY_BYTES],
@@ -728,5 +731,30 @@ describe("195 AC-12 route Đang làm", () => {
     expect((await doing({ item: item(id), doing: true })).status).toBe(500);
     expect(lines.join("\n")).toContain("op=signal-doing");
     expect(lines.join("\n")).not.toContain(SECRET);
+  });
+});
+
+describe("196 AC-8 GET /api/todo/today/open-count", () => {
+  const count = (user = 1) => app.request("/api/todo/today/open-count", { headers: { "x-user": String(user) } });
+
+  it("thân chỉ có openCount, no-store, chỉ tính việc của chính người gọi", async () => {
+    const sticky = await seedSticky();
+    const task = (await (await send("POST", `/stickies/${sticky}/tasks`, { title: SECRET, clientKey: KEY(7) })).json()) as { id: number };
+    expect((await send("PUT", "/today/item", { day: "2026-12-22", item: { kind: "task", id: task.id }, chosen: true })).status).toBe(200);
+
+    const res = await count();
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await reply(res)).toEqual([200, { openCount: 1 }]);
+    expect(await reply(await count(2))).toEqual([200, { openCount: 0 }]);
+  });
+
+  it("lỗi bất ngờ → 500 internal, log không có tên việc", async () => {
+    const repository = new SqliteTaskBoardRepository(db);
+    vi.spyOn(SqliteTodayRepository.prototype, "listItems").mockImplementation(() => {
+      throw new Error(SECRET);
+    });
+    build(repository);
+    expect(await reply(await count())).toEqual([500, { error: "internal" }]);
+    expect(lines).toEqual(["[todo] FAIL op=open-count"]);
   });
 });
