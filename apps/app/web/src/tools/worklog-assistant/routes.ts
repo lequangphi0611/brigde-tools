@@ -1,14 +1,10 @@
 import { createRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { lazyPages } from "../../shared/router/lazy-pages.ts";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
-import { WorklogCalendarPage } from "./features/calendar/index.ts";
-import { WorklogChatPage } from "./features/chat/index.ts";
-import { WorklogHomePage } from "./features/home/index.ts";
-import { JiraSettingsPage } from "./features/jira-settings/index.ts";
-import { WorklogRulesPage } from "./features/rules/index.ts";
-import { SharedRulesPage } from "./features/shared-rules/index.ts";
-import { WorklogDayRoute } from "./WorklogDayRoute.tsx";
+
+const page = lazyPages(() => import("./pages.ts"));
 
 /** Mọi route của tool gọi `requireTool` đầu `beforeLoad` (030): chưa được cấp quyền thì trang "chưa được cấp quyền", URL giữ nguyên. */
 const requireWorklog = ({ context }: { readonly context: RouterContext }) => requireTool("worklog-assistant", context);
@@ -23,14 +19,14 @@ export const worklogHomeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/worklog-assistant",
   beforeLoad: requireWorklog,
-  component: WorklogHomePage,
+  component: page("WorklogHomePage"),
 });
 
 export const worklogJiraSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/worklog-assistant/admin",
   beforeLoad: requireWorklogAdmin,
-  component: JiraSettingsPage,
+  component: page("JiraSettingsPage"),
 });
 
 /**
@@ -47,7 +43,7 @@ export const worklogDayRoute = createRoute({
   path: "/worklog-assistant/day",
   validateSearch: worklogDaySearch,
   beforeLoad: requireWorklog,
-  component: WorklogDayRoute,
+  component: page("WorklogDayRoute"),
 });
 
 /**
@@ -64,7 +60,7 @@ export const worklogCalendarRoute = createRoute({
   path: "/worklog-assistant/calendar",
   validateSearch: worklogCalendarSearch,
   beforeLoad: requireWorklog,
-  component: WorklogCalendarPage,
+  component: page("WorklogCalendarPage"),
 });
 
 /**
@@ -82,7 +78,7 @@ export const worklogRulesRoute = createRoute({
   path: "/worklog-assistant/rules",
   validateSearch: worklogRulesSearch,
   beforeLoad: requireWorklog,
-  component: WorklogRulesPage,
+  component: page("WorklogRulesPage"),
 });
 
 /**
@@ -94,7 +90,7 @@ export const worklogSharedRulesRoute = createRoute({
   path: "/worklog-assistant/shared-rules",
   validateSearch: worklogRulesSearch,
   beforeLoad: requireWorklog,
-  component: SharedRulesPage,
+  component: page("SharedRulesPage"),
 });
 
 /**
@@ -106,7 +102,7 @@ export const worklogChatRoute = createRoute({
   path: "/worklog-assistant/chat",
   validateSearch: worklogDaySearch,
   beforeLoad: requireWorklog,
-  component: WorklogChatPage,
+  component: page("WorklogChatPage"),
 });
 
 export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute, worklogRulesRoute, worklogSharedRulesRoute, worklogChatRoute];

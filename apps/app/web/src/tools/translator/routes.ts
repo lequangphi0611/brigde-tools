@@ -1,18 +1,15 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
+import { lazyPages } from "../../shared/router/lazy-pages.ts";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { AdminOnlyDenied, requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
-import { AddProjectPage } from "./features/add-project/index.ts";
-import { BacklogPage, fetchSavedFilter, hasFilterInSearch, savedFilterSearch } from "./features/backlog/index.ts";
-import { InboxPage } from "./features/inbox/index.ts";
-import { IssueRoute } from "./features/issue-reader/index.ts";
-import { guardTarget, OnboardingPage, readOnboarding, readOnboardingForAdmin } from "./features/onboarding/index.ts";
-import { ProjectSwitchPage } from "./features/viewing-project/index.ts";
-import { QueuePage } from "./features/queue/index.ts";
-import { StatusPage } from "./features/status/index.ts";
+import { fetchSavedFilter, hasFilterInSearch, savedFilterSearch } from "./features/backlog/index.ts";
+import { guardTarget, readOnboarding, readOnboardingForAdmin } from "./features/onboarding/index.ts";
 import { newProjectAccess, readMemberOwners } from "./shared/member-owners.ts";
 import { issueParam, searchTextParam } from "./shared/search-param.ts";
 import { applyProjectLink } from "./shared/viewing-project.ts";
+
+const page = lazyPages(() => import("./pages.ts"));
 
 /**
  * Route của tool Issue Translator. Giữ nguyên URL `/` và `/issues/<encodeURIComponent(id)>`: toast (ADR-0005) và e2e đã khoá
@@ -50,7 +47,7 @@ export const inboxRoute = createRoute({
     const { project, ...rest } = search;
     if (project !== undefined && (await applyProjectLink(context.queryClient, project)) === "switched") throw redirect({ to: "/", search: rest, replace: true });
   },
-  component: InboxPage,
+  component: page("InboxPage"),
 });
 const wizardSearch = z.object({
   // Bước của wizard thêm project (013b) và URL đã dán; giá trị sai → bỏ (về bước đầu / ô trống).
@@ -66,7 +63,7 @@ export const onboardingRoute = createRoute({
     await requireTranslatorAdmin({ context });
     if (guardTarget("/onboarding", await readOnboarding(context.queryClient)) === "/") throw redirect({ to: "/" });
   },
-  component: OnboardingPage,
+  component: page("OnboardingPage"),
 });
 /**
  * Guard `/projects/new` (118 UI-3): sau guard tool, admin (hoặc chưa biết phiên, như 061) vào như 013b; member đọc danh sách owner
@@ -84,7 +81,7 @@ const requireProjectAdder = async ({ context }: { readonly context: RouterContex
   }
 };
 // Thêm project (013b): admin, và member khi admin đã cho phép ít nhất một owner (118); không guard onboarding, chưa có project vẫn mở được (wizard không có bước Môi trường).
-export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, beforeLoad: requireProjectAdder, component: AddProjectPage });
+export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, beforeLoad: requireProjectAdder, component: page("AddProjectPage") });
 // Màn "Đổi project" (048): project đang xem cho mọi màn. Chưa có project → /onboarding như Inbox.
 export const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -93,12 +90,12 @@ export const projectsRoute = createRoute({
     await requireTranslator({ context });
     if (guardTarget("/projects", await readOnboardingForAdmin(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
   },
-  component: ProjectSwitchPage,
+  component: page("ProjectSwitchPage"),
 });
-export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", beforeLoad: requireTranslator, component: IssueRoute });
-export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", beforeLoad: requireTranslatorAdmin, component: StatusPage });
+export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", beforeLoad: requireTranslator, component: page("IssueRoute") });
+export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", beforeLoad: requireTranslatorAdmin, component: page("StatusPage") });
 
-export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", validateSearch: z.object({ issue: issueParam }), beforeLoad: requireTranslatorAdmin, component: QueuePage });
+export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", validateSearch: z.object({ issue: issueParam }), beforeLoad: requireTranslatorAdmin, component: page("QueuePage") });
 
 const backlogSearch = z.object({
   // Giá trị sai → bỏ (dùng mặc định): state = open|closed|all. `project`: link chuyển project như Inbox (048).
@@ -133,7 +130,7 @@ export const backlogRoute = createRoute({
       }
     }
   },
-  component: BacklogPage,
+  component: page("BacklogPage"),
 });
 
 export const translatorRoutes = [inboxRoute, onboardingRoute, backlogRoute, projectsRoute, projectsNewRoute, issueRoute, queueRoute, statusRoute] as const;
