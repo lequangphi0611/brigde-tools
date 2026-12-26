@@ -314,7 +314,16 @@ async function blindUntilWrite(tab: Page) {
 // ---- Đo trên màn ----
 
 const boxOf = async (target: Locator) => (await target.boundingBox())!;
-/** Những phần tử (và trang) đang tràn ngang; rỗng = không tràn. */
+/** Khối nằm trọn trong cửa sổ. */
+async function expectInWindow(page: Page, target: Locator) {
+  const box = await boxOf(target);
+  const { width, height } = page.viewportSize()!;
+  expect(box.x, "mép trái").toBeGreaterThanOrEqual(0);
+  expect(box.y, "mép trên").toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, "mép phải").toBeLessThanOrEqual(width);
+  expect(box.y + box.height, "mép dưới").toBeLessThanOrEqual(height);
+}
+/** Những phần tử (và trang) đang tràn ngang; rỗng = không tràn. Bỏ qua menu ⋯: nó nổi nên được phép ra ngoài khối (162). */
 async function overflowsOf(area: Locator): Promise<string[]> {
   return area.evaluate((el) => {
     const out: string[] = [];
@@ -326,6 +335,7 @@ async function overflowsOf(area: Locator): Promise<string[]> {
     const box = el.getBoundingClientRect();
     if (box.right > root.clientWidth + 1) out.push("khối vượt mép phải");
     for (const n of el.querySelectorAll("*")) {
+      if (n.closest("[popover]")) continue;
       const r = n.getBoundingClientRect();
       if (r.width > 1 && (r.right > box.right + 1 || r.left < box.left - 1)) out.push(`${n.tagName} "${(n.textContent ?? "").slice(0, 30)}"`);
     }
@@ -1324,6 +1334,7 @@ test("AC-15 Màn hẹp và tên dài không tràn", async ({ page, harness }) =>
     await planItems(page).first().getByTestId("todo-plan-actions").click();
     await expect(planRow(page)).toBeVisible();
     await expect.poll(() => overflowsOf(plan(page)), T10).toEqual([]);
+    await expectInWindow(page, planRow(page));
     await page.keyboard.press("Escape");
     await expect(planRow(page)).toHaveCount(0);
   }
