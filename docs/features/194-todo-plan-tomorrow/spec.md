@@ -1,6 +1,6 @@
 # 194 — Kế hoạch ngày mai
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: todo
 - Context: Task Board
 - Cần UI: có
@@ -344,3 +344,5 @@ Mỗi bước một commit, theo TDD.
 | GATE 4, vòng 1 | 2026-12-26 | User đồng ý: sửa e2e AC-15 (không tính menu nổi khi đo khung, thêm kiểm menu nằm trọn trong cửa sổ ở 1280, 720, 375) rồi khoá lại; sửa CSS để việc hôm trước đứng ngay dưới gợi ý; thêm story 197 (lên kế hoạch từ dải Hôm nay) và bugfix 198 vào lộ trình. 194: 46/46 xanh |
 | 6b Có gì mới | 2026-12-26 | Có note (hai điểm), agent `whats-new-writer`; test file nháp xanh |
 | 6 Review vòng 2 | 2026-12-26 | Độc lập: agent `reviewer` — APPROVE, không must-fix hay should-fix; hai nit (chú thích CSS, chữ của AC-15) đã sửa |
+| 5 Verify vòng 2 | 2026-12-26 | Đủ các phần của `pnpm verify` (chạy tách): typecheck, 9342 unit, lock, migration, bundle, e2e 1690/1690 xanh |
+| 7 Đóng | 2026-12-26 | Story xong; PR để cuối chiến dịch todo-plan |
