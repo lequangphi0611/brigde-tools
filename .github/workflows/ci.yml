@@ -25,6 +25,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm e2e:lock:check
+      - run: pnpm bundle:check
 
   e2e:
     runs-on: ubuntu-latest

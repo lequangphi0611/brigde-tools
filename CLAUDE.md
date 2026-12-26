@@ -32,7 +32,7 @@ Spec story: `docs/features/NNN-slug/spec.md` (số `NNN` chung toàn repo, dòng
 
 ```bash
 pnpm install
-pnpm verify                         # cổng bắt buộc trước PR: typecheck → unit → e2e lock check → e2e
+pnpm verify                         # cổng bắt buộc trước PR: typecheck → unit → e2e lock → bundle → e2e
 pnpm typecheck                      # tsc từng workspace (server + web riêng)
 pnpm test                           # Vitest, mọi *.test.ts (kể cả kiểm đường dẫn trong docs: scripts/docs)
 pnpm test path/to/file.test.ts      # một file unit
@@ -74,7 +74,7 @@ Chi tiết: `docs/architecture/testing-harness.md`.
 
 - Ý tưởng, tool mới hoặc epic lớn: skill `/roadmap <ý tưởng | epic | URL issue>` (`.claude/skills/roadmap/SKILL.md`, agent `strategist`) → `docs/product/tools/<slug>/` hoặc `docs/product/epics/<slug>.md`. Strategist không viết AC hay code. Sau mỗi mốc: `/roadmap replan`.
 - Chọn giải pháp: skill `/advise <vấn đề>` (`.claude/skills/advise/SKILL.md`, agent `solution-advisor`, chỉ khuyên). Orchestrator **tự gọi** trong các workflow dưới đây khi đủ điều kiện ghi trong skill, tự quyết phần kỹ thuật và hỏi user ở nhóm rủi ro (ADR-0060).
-- Tính năng mới: skill `/feature <số story | story | URL issue>` (`.claude/skills/feature/SKILL.md`), có cổng duyệt của user: `analyst` → spec; `designer` → UI; `e2e-writer` → e2e đỏ, user duyệt rồi `pnpm e2e:lock`; `implementer` (TDD); orchestrator chạy `pnpm verify`; `user-tester` dùng thử khi có UI; `reviewer` (chỉ đọc); push + PR theo `.github/pull_request_template.md`.
+- Tính năng mới: skill `/feature <số story | story | URL issue>` (`.claude/skills/feature/SKILL.md`), có cổng duyệt của user: `analyst` → spec; `designer` → UI; `e2e-writer` → e2e đỏ, user duyệt rồi `pnpm e2e:lock`; `implementer` (TDD); `pnpm verify`; có UI: `user-tester` thử, `designer` soát màn thật; `reviewer` (chỉ đọc); push + PR theo `.github/pull_request_template.md`.
 - Sửa lỗi nhỏ (cỡ S, không đổi hành vi đã khoá): `/bugfix <triệu chứng | URL issue>` (`.claude/skills/bugfix/SKILL.md`); commit `fix(<ctx>): … (NNN)`.
 - Chạy liền nhiều story theo một mục tiêu (thứ tự, nhịp chạy, quyền uỷ, user xác nhận trước): `/campaign <mục tiêu>` (`.claude/skills/campaign/SKILL.md`); trạng thái ở `.claude/campaigns/<slug>.md` (xoá khi xong), tiếp tục bằng `/campaign next`.
 - Trước merge PR có story người dùng thấy: `/whats-new gom` (`.claude/skills/whats-new/SKILL.md`).

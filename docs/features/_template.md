@@ -34,6 +34,13 @@ Scenario: <AC-1 tên>
 ## UI (nếu có)
 Kết quả design đã chốt: màn hình, state (loading/empty/error), copy, `data-testid` cần có.
 
+## Hiệu năng
+Không ảnh hưởng thì ghi một dòng "Không ảnh hưởng: <lý do>". Giới hạn người dùng thấy được thì viết thành AC.
+- Cỡ dữ liệu thật và trần (số hàng, số mục, độ dài nội dung):
+- Mở màn hoặc bấm nút phát bao nhiêu request; mấy lần gọi hệ ngoài (GitHub, Jira, Slack):
+- Gọi AI: số lần, cỡ đầu vào/đầu ra, timeout, có dùng lại kết quả không:
+- Chờ quá 1 giây thì người dùng thấy gì, có huỷ hay làm việc khác được không:
+
 ## Ngoài phạm vi
 
 ## Câu hỏi mở

@@ -66,6 +66,27 @@ const actions = {
     await page.screenshot({ path: file });
     console.log(file);
   },
+  /** Bốn ảnh của đúng màn đang mở (giữ hộp thoại, chữ đang gõ): rộng/hẹp × sáng/tối; báo khi trang tràn ngang. Cho designer soát sau khi code. */
+  async shots(name = "man-hinh") {
+    const base = name.replace(/[^\p{L}\p{N}_-]/gu, "-");
+    try {
+      for (const [size, viewport] of Object.entries({ rong: { width: 1280, height: 800 }, hep: { width: 480, height: 800 } })) {
+        await page.setViewportSize(viewport);
+        for (const [theme, colorScheme] of Object.entries({ sang: "light", toi: "dark" })) {
+          await page.emulateMedia({ colorScheme });
+          await settle();
+          const file = join(DIR, `${base}-${size}-${theme}.png`);
+          await page.screenshot({ path: file, fullPage: true });
+          console.log(file);
+        }
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (extra > 0) console.log(`TRÀN NGANG ${extra}px ở bề rộng ${viewport.width}px`);
+      }
+    } finally {
+      await page.emulateMedia({ colorScheme: null });
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
+  },
   click: (role, name, n) => nth(page.getByRole(role, { name }), n).click(),
   async fill(label, text, n) {
     // Chỉ tính ô nhập (nhãn "Key" còn trùng tên nút, link); nhãn khớp đúng cả chữ được ưu tiên.
