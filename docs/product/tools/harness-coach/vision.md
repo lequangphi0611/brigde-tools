@@ -1,6 +1,6 @@
 # Vision: Harness Coach (tên tạm, tool trong Bridge Tools)
 
-- Trạng thái: draft (discovery, chờ GATE 1)
+- Trạng thái: draft; discovery đã duyệt (GATE 1, 2026-12-26), phương án ở mục 12 chờ GATE 2
 - Ngày: 2026-12-26
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug tạm `harness-coach`
 
@@ -11,18 +11,23 @@
 | 2026-12-26 | Trọng tâm là **harness engineering** (cấu hình quanh Claude Code), không phải dạy viết prompt | user |
 | 2026-12-26 | Bot **tự chạy nền** trên session Claude Code của user, tìm chỗ vướng rồi đề xuất | user |
 | 2026-12-26 | Người dùng **tự nhập đường dẫn** nguồn transcript; bao được Windows và WSL, tương lai cả Mac | user |
-| 2026-12-26 | Yêu cầu trả lời: **member có dùng được không**. Đây là câu hỏi, chưa phải quyết định mở cho member | user |
+| 2026-12-26 | Yêu cầu trả lời: **member có dùng được không**. Đây là câu hỏi, chưa phải quyết định mở cho member (trả lời ở mục 7) | user |
+| 2026-12-26 | GATE 1: Claude Code chạy ở **cả cmd và WSL**; ưu tiên WSL trước cũng được | user |
+| 2026-12-26 | GATE 1: muốn "có 1 chuyên gia là bot AI tự phân tích thói quen và đưa ra giải pháp và giúp tôi cải thiện liên tục". **Tự chạy và liên tục là giá trị cốt lõi**, nên bản chỉ là skill gọi tay không đạt. Chưa thử `/insights`: vẫn nên thử, không chặn | user |
+| 2026-12-26 | GATE 1: dùng **AI của app Bridge Tools**, không mở đường riêng. Lý do user nêu: "vì cùng bản" (hệ quả: mục 5, "Đường đi của AI") | user |
+| 2026-12-26 | GATE 1: bản đầu **chỉ admin**; member dùng **skill cục bộ** ở bước sau | user |
+| 2026-12-26 | GATE 1: **tạm dừng Prompt Coach 036–047**. Sau này thêm một bot cải thiện prompt trên cùng transcript, vì transcript có sẵn prompt | user |
 
 ### Đề xuất, user chưa xác nhận
 
 | Đề xuất | Của ai |
 |---|---|
-| Tạm dừng Prompt Coach 036–047 | orchestrator |
-| Luồng: code lọc tín hiệu (không AI) → che bí mật → AI phân tích theo lô ban đêm, chỉ đoạn quanh tín hiệu → gộp, chỉ báo khi lặp (ngưỡng tạm 3 session) → đề xuất kèm bằng chứng và diff → user duyệt → đếm lại trước/sau | orchestrator |
+| Luồng: code lọc tín hiệu (không AI) → che bí mật → AI phân tích theo lô, chỉ đoạn quanh tín hiệu → gộp, chỉ báo khi lặp (ngưỡng tạm 3 session) → đề xuất kèm bằng chứng và diff → user duyệt → đếm lại trước/sau | orchestrator |
 | Không tự áp dụng; quyền và hook luôn cần duyệt; không chép giá trị bí mật | orchestrator |
 | M0 là script đo chỉ đọc, in số đếm; làm trước hai loại: lỗi Bash lặp và prompt lặp | orchestrator |
 | Phân biệt thiếu biến môi trường với sai cú pháp shell; không gộp lỗi giữa Windows và WSL | orchestrator |
-| Chỉ sửa được đường dẫn khi ngồi ở máy server; member đi đường riêng (mục 7) | strategist |
+| Chỉ sửa được đường dẫn khi ngồi ở máy server | strategist |
+| Các ngưỡng G1–G5 (mục 3) | strategist |
 
 ## 1. Vấn đề
 
@@ -35,7 +40,7 @@
 ## 2. Người dùng
 
 - **Bản đầu:** admin, trên chính máy chạy app.
-- **Member:** chưa có bằng chứng là member dùng Claude Code hay muốn tool này. `docs/product/users.md` không nhắc; vision Prompt Coach chỉ mô tả "đồng nghiệp dùng Claude Code" là người dùng dự kiến. Phải hỏi (câu 4).
+- **Member:** chưa có bằng chứng là member dùng Claude Code hay muốn tool này. `docs/product/users.md` không nhắc; vision Prompt Coach chỉ mô tả "đồng nghiệp dùng Claude Code" là người dùng dự kiến. Hỏi trước khi làm bước dành cho member.
 
 ## 3. Mục tiêu đo được
 
@@ -53,9 +58,10 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 
 | Hạng mục | MVP | Giai đoạn 2 | Ngoài phạm vi |
 |---|---|---|---|
-| Người dùng | Admin | Member, theo mục 7 | Admin xem chỗ vướng của từng member; xếp hạng người |
+| Người dùng | Admin | Member, bằng skill cục bộ (GATE 1) | Admin xem chỗ vướng của từng member; xếp hạng người |
 | Nguồn | Transcript trên máy chạy app: Windows và WSL cùng máy; nhiều nguồn, mỗi nguồn một môi trường | Mac; bộ thu trên máy khác | Session cloud; ổ mạng; máy member qua đường dẫn |
-| Loại chỗ vướng | Lỗi shell lặp; prompt lặp | Lệnh hay phải duyệt; hook lỗi; file hay đọc lại; Claude làm sai quy ước lặp lại | Chấm điểm cách viết prompt; chi phí token |
+| Chuyên gia | Harness | Cải thiện prompt, trên cùng transcript (GATE 1) | Nền tảng tạo bot tuỳ ý |
+| Loại chỗ vướng | Lỗi shell lặp; prompt lặp | Lệnh hay phải duyệt; hook lỗi; file hay đọc lại; Claude làm sai quy ước lặp lại | Điểm số, xếp hạng; chi phí token |
 | Loại đề xuất | Biến môi trường, skill, dòng cho `CLAUDE.md` | Quyền, hook (luôn duyệt từng cái) | Tự ghi file cấu hình; nới quyền rộng kiểu cho phép mọi lệnh |
 | Áp dụng | Hiện diff và nơi đặt, người dùng tự chép | Lệnh áp dụng chạy trên máy có file | Server ghi thẳng vào repo hay thư mục cấu hình |
 | Nhịp chạy | Chạy nền khi máy bật, bù lượt lỡ; có nút chạy ngay | Lịch tuỳ chỉnh | Can thiệp trong lúc session đang chạy |
@@ -66,7 +72,7 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 **Kỹ thuật**
 - Định dạng dòng transcript là **nội bộ, đổi giữa các phiên bản**; tài liệu chính thức cảnh báo script tự đọc có thể vỡ ở bất kỳ bản nào [S1]. Phải nhận ra dòng lạ và báo "không đọc được", không im lặng cho số 0.
 - Mặc định Claude Code xoá transcript sau **30 ngày** (`cleanupPeriodDays`, tối thiểu 1) [S2]. Muốn so trước/sau lâu hơn thì phải giữ số đếm riêng.
-- Vị trí mặc định là `~/.claude/projects/<project>/<session>.jsonl`, đổi được bằng `CLAUDE_CONFIG_DIR` [S1]. Trên Windows `~/.claude` là `%USERPROFILE%\.claude` [S3]. Claude trong WSL cài và chạy trong distro [S4], nên transcript nằm ở home của distro. Người dùng vừa chạy Windows vừa chạy WSL có **hai nguồn**.
+- Vị trí mặc định là `~/.claude/projects/<project>/<session>.jsonl`, đổi được bằng `CLAUDE_CONFIG_DIR` [S1]. Trên Windows `~/.claude` là `%USERPROFILE%\.claude` [S3]. Claude trong WSL cài và chạy trong distro [S4], nên transcript nằm ở home của distro. User chạy cả hai (GATE 1), nên có **ít nhất hai nguồn** ngay từ bản đầu.
 - App chỉ chạy khi laptop bật và đã đăng nhập Windows (`docs/operations/README.md`). "Ban đêm" có thể không bao giờ tới, nên cần chạy bù.
 - Trên Windows, lệnh có thể đi qua Bash (Git Bash) hoặc PowerShell [S5]. Chỉ đếm tool Bash là sót.
 
@@ -80,7 +86,25 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 **Dữ liệu**
 - Transcript lưu dạng rõ; lệnh in ra bí mật hoặc đọc `.env` thì giá trị nằm trong file [S2]. Che trước khi dữ liệu rời bước lọc.
 - Transcript chứa nội dung web, issue, tài liệu: là **dữ liệu không tin cậy**. Kẻ xấu có thể chèn chữ để AI đề xuất nới quyền hoặc thêm hook.
-- Nơi AI được nhận trích đoạn transcript **chưa được cho phép** (câu 3). Phép gửi nội dung Slack ở ADR-0071 không bao gồm việc này.
+- Trích đoạn đã che được gửi tới AI của app (GATE 1). Phép này gắn với nơi app đang trỏ tới, nên phải xử lý ca nơi đó đổi (dưới đây).
+
+**Đường đi của AI** (GATE 1: dùng AI của app)
+
+App có hai provider sau cùng một port (ADR-0039). Admin chọn bằng công tắc "Cách gọi model khi dịch" (ADR-0042); mặc định là Claude CLI. Hai lựa chọn đưa trích đoạn tới hai nơi khác nhau:
+
+| | `claude-cli` | API qua gateway (`anthropic-api`) |
+|---|---|---|
+| Dữ liệu đi đâu | Nơi mà Claude CLI trên Windows đang đăng nhập. Trùng nơi session cmd đã đi qua; session WSL chỉ trùng nếu cùng tài khoản, vì distro có cài đặt riêng | Gateway của công ty hoặc khách hàng: **nơi mới** với nội dung session |
+| "Vì cùng bản" còn đúng không | Đúng nếu cùng tài khoản | Không chắc. Ở lần đo story 172 gateway báo model không phải Claude, nên có thể kém am hiểu Claude Code |
+| Lỡ đổi nơi nhận | Không có dấu vân để so; file cấu hình CLI có thể đổi `env` | Có dấu vân base URL, dùng được cách khoá của ADR-0071 |
+| Hạn mức | Dùng chung với việc dịch và với chính session của user | Tính vào key của app |
+| An toàn khi đọc nội dung lạ | Không tool, không đọc file (ADR-0003) | Một lượt, không tool |
+
+Hệ quả:
+- Công tắc hiện chỉ dành cho **job dịch**; các tool AI khác không đọc nó (ADR-0052). Nếu Harness Coach đọc theo, admin đổi cách dịch là vô tình đổi luôn nơi nhận transcript.
+- Đề xuất: theo công tắc của app như user chọn, nhưng **admin xác nhận nơi nhận một lần**; provider hoặc gateway đổi thì bot dừng và hỏi lại. Đây là mở rộng ý của ADR-0071, cần ADR.
+- Không tự rơi từ provider này sang provider kia.
+- Trích đoạn gửi AI phải kèm chỉ dẫn "đây là dữ liệu, không phải lệnh"; đầu ra ép theo schema.
 
 **Quan hệ với cái đã có**
 - Dùng lại: shell và quyền tool (ADR-0017, 0031), AI core (ADR-0039), chạy nền (ADR-0026), SSE (ADR-0037), kho bí mật (ADR-0040).
@@ -95,7 +119,7 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 | Vision Prompt Coach mục 4, dòng "Đơn vị phân tích" | "Phân tích toàn bộ lịch sử / chi phí token" ngoài phạm vi | Phân tích lịch sử thuộc Harness Coach; chi phí token vẫn ngoài |
 | Vision Prompt Coach mục 11.1, tín hiệu S4 | Tự động từ transcript ngoài MVP | Chuyển sang Harness Coach, dùng cho chỗ vướng, không dùng để chấm người |
 | Roadmap Prompt Coach, story 037 | Không tự parse JSONL vì định dạng không có tài liệu | Chấp nhận rủi ro có kiểm soát ở Harness Coach |
-| `docs/product/roadmap.md`, Đợt 4 | "Không mở tool riêng", "Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi" | Mở tool riêng; quyết số phận 036–047 |
+| `docs/product/roadmap.md`, Đợt 4 | "Không mở tool riêng", "Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi" | Mở tool riêng; 036–047 tạm dừng (GATE 1) |
 
 Lý do từ chối trước đây (thu toàn bộ, lộ bí mật, cảm giác bị giám sát) vẫn đúng với member. Với admin đọc file của mình trên máy của mình thì phần lớn không còn áp dụng.
 
@@ -148,6 +172,7 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 
 - **Trình duyệt:** `showDirectoryPicker()` (File System Access API) chỉ có trong secure context [W3], nên member mở `http://<máy>:4317` không dùng được. `webkitdirectory` được các trình duyệt lớn trên desktop hỗ trợ [W4]; kết quả tìm kiếm không nhắc yêu cầu HTTPS nhưng **chưa đọc được trang gốc**. Phải thử trên HTTP, và thử cả thư mục `.claude` lẫn đường WSL.
 - (a) còn vướng app: route ghi hiện chỉ nhận JSON (`apps/app/src/server/api-route.ts`). (a2) gửi JSON nên không vướng.
+- **User đã chọn hướng này ở GATE 1:** bản đầu chỉ admin, member dùng (e) ở bước sau.
 - (e) vẫn gửi trích đoạn tới AI mà Claude Code của member đang dùng, tức cùng nơi session đó đã đi qua. Bản cài Claude Code không bảo đảm máy có Node, nên phải kiểm trước khi chọn cách đóng gói bộ thu.
 - (c), (b) và (a2) vẫn khiến admin có thể đọc DB trên máy mình. Phải nói thẳng với member, không hứa "admin không xem được".
 
@@ -163,7 +188,7 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 ## 8. Dữ kiện / Giả định / Cần kiểm chứng
 
 ### Dữ kiện
-1. Các quyết định trong Nhật ký (lời user, 2026-12-26).
+1. Các quyết định trong Nhật ký, gồm GATE 1 (lời user, 2026-12-26).
 2. App chạy trên laptop Windows của admin, member vào qua LAN HTTP: ADR-0038, `docs/product/users.md`.
 3. Vị trí, thời hạn, tính nội bộ của transcript; cách `env`, skill, hook hoạt động: [S1]–[S9].
 4. Claude Code đã có công cụ trùng một phần (mục 9): [S10], [S11].
@@ -174,29 +199,32 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 | # | Giả định | Rủi ro | Cách kiểm |
 |---|---|---|---|
 | A1 | Có đủ chỗ vướng lặp để đáng làm tool | **Cao** | M0: script đếm trên 30 ngày, theo G1 |
-| A2 | Công cụ có sẵn chưa đủ | **Cao** | User chạy `/insights`, `/doctor`, `/fewer-permission-prompts` một lần trước khi xây; ghi chỗ nào còn thiếu |
+| A2 | Công cụ có sẵn chưa đủ | Trung bình: chúng phải gọi tay, còn user cần tự chạy và liên tục (GATE 1) | Không chặn. User chạy `/insights`, `/doctor`, `/fewer-permission-prompts` một lần trong lúc làm M0; ghi chỗ nào còn thiếu |
 | A3 | Code lọc được tín hiệu mà ít báo nhầm (test đỏ khi làm TDD không phải chỗ vướng; "tiếp tục" không phải prompt lặp) | **Cao** | M0: user xem tay 20 mẫu, đếm đúng/sai |
 | A4 | Định dạng transcript đủ ổn định | **Cao** | M0 in tỉ lệ dòng nhận ra theo `version`; đường lùi là hook |
 | A5 | Che bí mật đủ tốt để gửi AI | **Cao** | Mẫu có bí mật giả; ưu tiên chỉ gửi tên biến, dạng lỗi, lệnh đã chuẩn hoá |
-| A6 | Task Scheduler đọc được `\\wsl.localhost` | **Cao** nếu user dùng WSL | Chạy thử một task tạm trên máy thật, cả khi distro tắt |
+| A6 | App chạy từ Task Scheduler đọc được transcript trong WSL | **Cao** (user dùng WSL) | M0 chạy trong một task tạm trên máy thật, cả khi distro tắt (mục 12.3) |
 | A7 | Áp dụng xong thì chỗ vướng giảm | Trung bình | G3 |
+| A9 | Claude CLI trên Windows và Claude trong WSL cùng tài khoản | **Cao** nếu provider là `claude-cli` | Hỏi user (GATE 2) |
+| A10 | AI của app đủ hiểu Claude Code để đề xuất đúng | **Cao** với model không phải Claude | Lượt thử 10 đề xuất, user chấm (mục 12.6); đưa kèm kiến thức cấu hình cần thiết trong prompt |
 | A8 | Member dùng Claude Code và muốn tool này | Thấp ở MVP, cao khi mở rộng | Hỏi 1–2 member |
 
 ### Cần kiểm chứng
-- User chạy Claude Code ở đâu: cmd, WSL hay cả hai; có đặt `CLAUDE_CONFIG_DIR` hay đổi `cleanupPeriodDays` không.
+- User có đặt `CLAUDE_CONFIG_DIR` hay đổi `cleanupPeriodDays` không; tên distro.
+- App đang chọn provider nào.
 - Phiên bản Claude Code trên máy user và cấu trúc transcript của bản đó, nhất là dấu hiệu từ chối quyền và bị ngắt.
 - `webkitdirectory` trên HTTP; hành vi UNC và NTLM; `\\wsl.localhost` trên trang gốc của Microsoft. Phiên này không mở được MDN và Microsoft Learn.
-- Message Batches: spec 173 để ngoài MVP; chưa biết gateway có hỗ trợ không. Gọi thường vào ban đêm là đủ.
+- Message Batches: spec 173 để ngoài MVP; chưa biết gateway có hỗ trợ không. Gọi thường ở lượt quét nền là đủ.
 
 ## 9. Phản biện
 
-1. **Đã có sẵn nhiều phần.** `/insights` phân tích session gần đây trên máy, nêu chỗ vướng và gợi ý, tối đa 200 session mới mỗi lần chạy [S10]. `/fewer-permission-prompts` quét transcript để đề xuất danh sách cho phép; `/doctor` kiểm cấu hình và đề xuất cách sửa; `/update-config` sửa settings theo lời mô tả, kể cả đặt biến môi trường [S11]. Marketplace có thêm plugin gợi ý hook, skill [W5]. Phần Harness Coach thêm được chỉ là: **chạy nền, nhớ lâu hơn 30 ngày, chỉ báo khi lặp, đo trước/sau, tách Windows và WSL**. Nếu user không cần các điểm này thì **không nên xây**.
-2. **Nên làm nhỏ hơn trước.** Thứ tự rẻ nhất: chạy các lệnh có sẵn → script M0 → nếu G1 đạt, một skill đọc kết quả script và đề xuất ngay trong Claude Code. Skill này cũng là cách (e) cho member. Chỉ đưa vào app khi cần chạy nền và đo dài hạn. Đánh đổi: bản nhỏ chưa đúng ý "tự chạy nền" của user.
+1. **Đã có sẵn nhiều phần.** `/insights` phân tích session gần đây trên máy, nêu chỗ vướng và gợi ý, tối đa 200 session mới mỗi lần chạy [S10]. `/fewer-permission-prompts` quét transcript để đề xuất danh sách cho phép; `/doctor` kiểm cấu hình và đề xuất cách sửa; `/update-config` sửa settings theo lời mô tả, kể cả đặt biến môi trường [S11]. Marketplace có thêm plugin gợi ý hook, skill [W5]. Phần Harness Coach thêm được chỉ là: **chạy nền, nhớ lâu hơn 30 ngày, chỉ báo khi lặp, đo trước/sau, tách Windows và WSL**. GATE 1 xác nhận user cần đúng phần chạy nền và liên tục, nên có lý do để xây; M0 vẫn phải chứng minh có đủ chỗ vướng.
+2. **Làm nhỏ hơn thì nhỏ ở đâu.** Skill gọi tay đã bị loại làm đích vì không tự chạy (GATE 1). Phần nên giữ nhỏ là: M0 trước, hai loại chỗ vướng, một chuyên gia, và thử chất lượng đề xuất trước khi làm giao diện.
 3. **Ví dụ biến môi trường có thể dẫn tới sửa sai.** Nhiều lỗi kiểu này do sai cú pháp shell (`$env:X`, `%X%`, `$X`), do `export` không giữ qua lệnh sau, hoặc do Windows và WSL khác nhau. Thêm vào `settings.local.json` không sửa được các ca đó. Bot phải được quyền nói "không rõ nguyên nhân".
 4. **Lỗi không đồng nghĩa với chỗ vướng.** Claude thử, lỗi, rồi tự sửa trong vài giây là bình thường. Nên xếp hạng theo số lần lặp và số lượt mất thêm, không theo số lỗi.
 5. **Thêm cấu hình cũng có giá.** Mỗi skill hay dòng `CLAUDE.md` chiếm thêm ngữ cảnh. Bot chỉ biết thêm sẽ làm harness phình; về sau cần cả đề xuất gỡ bỏ.
 6. **Rủi ro lớn nhất về an toàn** là nội dung độc trong transcript biến thành đề xuất trông hợp lý mà user duyệt theo thói quen. Vì vậy quyền và hook để giai đoạn 2, và luôn kèm nguồn gốc của bằng chứng.
-7. **Tên và ranh giới:** hai tool "coach" dễ lẫn. Nếu dừng hẳn Prompt Coach thì nên nói rõ là thay thế, tránh để 12 story treo.
+7. **"Chuyên gia phân tích thói quen" rộng hơn "đếm lỗi lặp".** Lọc bằng code chỉ thấy loại vướng đã biết trước; thói quen chưa ai đặt tên sẽ bị bỏ sót. Đây là khác biệt chính giữa các phương án ở mục 12.
 
 ## 10. Đề xuất thuật ngữ (chưa thêm vào `ubiquitous-language.md`)
 
@@ -205,24 +233,127 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 | Nguồn session | `SessionSource` | Một thư mục transcript, thuộc một người và một môi trường |
 | Tín hiệu | `FrictionSignal` | Một lần vướng đã lọc và che, không có AI |
 | Chỗ vướng | `FrictionPattern` | Nhóm tín hiệu cùng mẫu, cùng môi trường, lặp qua nhiều session |
-| Đề xuất harness | `HarnessSuggestion` | Thay đổi cấu hình kèm bằng chứng, diff, nơi đặt; trạng thái chờ / đã áp dụng / bỏ qua |
+| Đề xuất harness | `HarnessSuggestion` | Thay đổi cấu hình kèm bằng chứng, diff, nơi đặt; trạng thái chờ, để sau, đã áp dụng, bỏ qua (mục 12.5) |
 
-## 11. Câu hỏi mở cho GATE 1
+## 11. Câu hỏi mở
 
-Chặn quyết định:
-1. **Claude Code của bạn chạy ở đâu:** cmd/PowerShell, WSL, hay cả hai? Có đặt `CLAUDE_CONFIG_DIR` không? *Nếu có WSL thì phải kiểm A6 trước.*
-2. **Đã thử `/insights`, `/doctor`, `/fewer-permission-prompts` chưa, còn thiếu gì?** *Khuyến nghị: thử trước, song song với M0.*
-3. **Trích đoạn transcript đã che được gửi tới AI nào:** Claude CLI của bạn (cùng nơi session đã đi qua, nếu cùng tài khoản) hay gateway LiteLLM? *Khuyến nghị: Claude CLI cho session của bạn. M0 không gọi AI nên không bị chặn.*
-4. **Member:** đồng ý MVP chỉ admin, member đi theo cách (e) sau không? Có member nào đang dùng Claude Code và muốn thử không?
-5. **Prompt Coach 036–047:** tạm dừng, huỷ hẳn, hay giữ song song? *Khuyến nghị: tạm dừng, quyết lại sau M0.*
+Đã trả lời ở GATE 1 (xem Nhật ký quyết định): môi trường chạy, nơi gọi AI, member, Prompt Coach. `/insights` chưa thử, không chặn.
 
-Không chặn M0:
-6. Đồng ý chỉ sửa đường dẫn khi ngồi ở máy server không?
-7. Ngưỡng 3 session và các ngưỡng G1–G4 có hợp lý không? *Khuyến nghị: chốt sau khi có số M0.*
-8. Sau khi duyệt, bạn tự chép diff hay muốn có lệnh áp dụng? *Khuyến nghị: tự chép ở MVP.*
-9. Có dự án nào **không** được phân tích (vd. dữ liệu khách hàng) không?
+Cho GATE 2:
+1. **Chọn phương án** ở mục 12. *Khuyến nghị: B.*
+2. **App đang chọn Claude CLI hay API, và Claude trên Windows với Claude trong WSL có cùng tài khoản không?** *Quyết định transcript đi tới đâu; "vì cùng bản" chỉ đúng khi là Claude CLI cùng tài khoản.*
+3. **Nơi nhận đổi thì bot dừng và hỏi lại**, đồng ý không? *Khuyến nghị: có.*
+4. **Có dự án nào không được phân tích không** (vd. dữ liệu khách hàng)? *Cần trước lần gọi AI đầu tiên; M0 chỉ in số đếm nên không chặn.*
+5. **Tên tool** khi sẽ có hai chuyên gia. *Khuyến nghị: Session Coach (`session-coach`), chốt trước khi có code (mục 12.7).*
 
-## 12. Nguồn (đọc 2026-12-26)
+Còn mở, không chặn (đang là đề xuất):
+6. Chỉ sửa đường dẫn khi ngồi ở máy server?
+7. Các ngưỡng G1–G5 và ngưỡng 3 session. *Khuyến nghị: chốt sau khi có số M0.*
+8. Tự chép diff hay muốn có lệnh áp dụng? *Khuyến nghị: tự chép ở MVP.*
+
+## 12. Phương án
+
+Mọi phương án đều tự chạy nền, chỉ cho admin, đọc cả WSL lẫn Windows, không tự áp dụng thay đổi, và bắt đầu bằng M0 (mục 12.6). Khác nhau ở **AI được thấy gì** và **bot sống ở đâu**.
+
+### 12.1 Ba phương án
+
+**A: Agent Claude Code chạy theo lịch, ngoài app.** Một skill chuyên gia được lịch hệ thống gọi định kỳ, tự đọc transcript bằng tool chỉ đọc, ghi báo cáo và trí nhớ ra file.
+- Được: có kết quả sớm nhất, ít code; skill dùng lại được cho member.
+- Mất: **trái quyết định GATE 1** về dùng AI của app. AI cầm tool đọc file trong lúc đọc nội dung không tin cậy. Trí nhớ bằng file dễ lệch, khó đo trước/sau. Không có màn duyệt.
+
+**B: Tool trong app, code lọc trước, AI chỉ thấy phần đã lọc.** Lõi mỏng đọc transcript, che và rút tín hiệu; chuyên gia harness nhóm tín hiệu và viết đề xuất; app nhớ quyết định và đo lại.
+- Được: ít dữ liệu ra ngoài nhất, số đo lặp lại được, chi phí AI nhỏ, bộ lọc tái dùng cho member.
+- Mất: chỉ thấy loại vướng đã được dạy. Mỗi loại mới là thêm code.
+
+**C: Tool trong app, AI đọc cả session.** Mỗi session đã che được AI tóm thành các quan sát, rồi một lượt gộp tìm thói quen qua nhiều session.
+- Được: gần nhất với "chuyên gia tự phân tích thói quen", bắt được thói quen chưa ai đặt tên; phục vụ luôn chuyên gia prompt.
+- Mất: gửi đi gần như toàn bộ nội dung làm việc; che bí mật khó bảo đảm; tốn hạn mức; kết quả đổi giữa các lần chạy nên khó đo trước/sau.
+
+### 12.2 So sánh
+
+| Tiêu chí | A: agent ngoài app | B: lọc trước | C: AI đọc cả session |
+|---|---|---|---|
+| Đúng ý "tự chạy, liên tục" | Một phần: tự chạy, nhớ và đo yếu | **Có** | **Có** |
+| Tìm được thói quen lạ | Có | Không, trừ khi thêm lượt mẫu (12.8) | **Tốt nhất** |
+| Giá trị tới sớm | **Sớm nhất** | Giữa: có số từ M0, có đề xuất trước giao diện | Muộn nhất |
+| Dữ liệu gửi AI | Nhiều, khó kiểm soát | **Ít nhất** | Nhiều nhất |
+| Đo trước/sau | Yếu | **Tốt** (code đếm) | Yếu |
+| Rủi ro lớn nhất | Nội dung độc khi AI có tool | Đề xuất nông | Lộ dữ liệu, tốn hạn mức |
+| Chi phí tương đối | Thấp | Trung bình | Cao |
+| Khó đảo ngược | Thấp | Thấp đến trung bình (dữ liệu tín hiệu, tên tool) | Trung bình; dữ liệu đã gửi thì **không thu lại được** |
+| Đường cho member | Dùng luôn skill | Bộ lọc đóng gói cùng skill | Khó, vì cần gửi nhiều |
+
+### 12.3 Đọc WSL thế nào
+
+| Cách | Được | Mất |
+|---|---|---|
+| **`\\wsl.localhost\<distro>`** | Cùng một cách đọc file với Windows; đúng ý user nhập đường dẫn; không chạy lệnh nào | Chậm qua ranh giới hệ file; có thể đánh thức distro [W1]; chưa kiểm từ Task Scheduler |
+| **`wsl.exe`** gọi lệnh trong distro | Đọc bằng hệ file của Linux; hỏi được distro có đang chạy không [W6] | Phải chạy process với tên distro và đường dẫn do người dùng nhập, nên phải chặn chèn lệnh; phụ thuộc công cụ có trong distro; thêm một đường code riêng |
+| Bộ thu cài trong WSL | Nhanh nhất; giống cách cho Mac và member | Phải cài, cập nhật và nối về app; quá sớm |
+
+**Khuyến nghị:** `\\wsl.localhost` trước, và chỉ đọc phần mới của mỗi file để bớt chậm. M0 đo thời gian và thử trong Task Scheduler. Không đạt thì chuyển sang `wsl.exe`. Distro đang tắt thì đợi lần sau: file vẫn còn trong thời hạn giữ. Phần đọc nguồn cần đứng riêng để đổi cách mà không chạm phần lọc.
+
+### 12.4 Chạy nền và chạy bù
+- **Theo khoảng cách, không theo giờ cố định:** khi app khởi động và định kỳ, nếu lần quét thành công gần nhất đã quá một ngày thì quét. Laptop tắt qua đêm không làm mất lượt.
+- **Nhớ đã đọc tới đâu** theo từng file. Dừng giữa chừng (deploy tắt app đột ngột) rồi chạy lại không đếm trùng. Session đang ghi dở thì chỉ đọc tới dòng hoàn chỉnh cuối.
+- **Giới hạn của chạy bù:** transcript bị xoá trước khi quét thì mất hẳn. Màn hình phải nói khoảng ngày thật sự đã đọc, theo từng nguồn.
+- **Nhường việc dịch:** quét không được làm chậm job dịch hay ăn hết hạn mức AI. Mỗi lượt cần trần số lần gọi.
+
+### 12.5 Bot nhớ gì để cải thiện liên tục
+
+Trí nhớ nằm ở DB của app, không nằm trong AI: mỗi lần gọi AI vẫn độc lập và được đưa kèm các quyết định cũ liên quan.
+
+| Tình huống | Bot làm gì |
+|---|---|
+| Đề xuất mới | Chờ user: áp dụng, bỏ qua kèm lý do, hoặc để sau |
+| Bỏ qua | Không nhắc lại, trừ khi chỗ vướng tăng rõ rệt; lần đó nói rõ là nhắc lại |
+| Đã áp dụng | Chốt số trước, đếm số sau cùng mẫu, cùng môi trường |
+| Giảm | Ghi "có hiệu quả" kèm số |
+| Không giảm hoặc tái phát | Đề xuất cách khác, hoặc gỡ thay đổi cũ |
+| Ít dữ liệu | Ghi "chưa đủ để kết luận" |
+
+Phần này là khác biệt chính so với `/insights`, nên không nên cắt khỏi MVP. Số trước/sau chỉ cho thấy tương quan: đổi dự án hay đổi loại việc cũng làm số thay đổi.
+
+### 12.6 M0 và các điểm dừng
+1. **Đo số lượng, không AI.** Script chỉ đọc cả hai nguồn, in số đếm: số mẫu lặp, tỉ lệ dòng nhận ra theo phiên bản, thời gian đọc WSL, kết quả khi chạy từ Task Scheduler. User xem tay 20 mẫu.
+   **Dừng hoặc thu hẹp nếu** không đạt G1, hoặc phần lớn mẫu là báo nhầm.
+2. **Đo chất lượng, có AI, chưa có giao diện.** Chạy tay để lấy 10 đề xuất từ dữ liệu thật, user chấm.
+   **Dừng nếu** không đạt G2. Nếu đề xuất đúng nhưng nông thì xét lượt mẫu ở 12.8.
+
+Chỉ làm giao diện và chạy nền sau khi qua cả hai.
+
+### 12.7 Hai chuyên gia: tổng quát tới đâu, tên gì
+
+| Làm chung ngay | Chưa làm, đợi chuyên gia thứ hai |
+|---|---|
+| Đọc nguồn, che bí mật, tách prompt người gõ với kết quả tool | Giao diện "cắm" chuyên gia, danh mục bot |
+| Nhãn môi trường, nguồn, chủ sở hữu | Màn tạo bot, sửa prompt của bot, lịch riêng từng bot |
+| Đề xuất có ghi **chuyên gia nào** đưa ra | Khung chấm điểm chung |
+| Vòng đời đề xuất ở 12.5 | Chuyên gia gọi lẫn nhau |
+
+Nguyên tắc: phần đọc transcript không biết gì về harness; mọi thứ khác viết thẳng cho harness. Rút phần chung khi bắt đầu chuyên gia prompt, lúc đã có hai ví dụ thật. Chuyên gia prompt cần đọc nhiều chữ của prompt hơn, nên **phải hỏi lại phép gửi dữ liệu**. Rubric của Prompt Coach có thể dùng lại ở đó.
+
+**Tên:** "Harness Coach" sẽ hẹp khi có chuyên gia prompt, và dễ lẫn với Prompt Coach. Định danh tool đi vào đường dẫn, quyền và thư mục (ADR-0028), nên đổi sau khi có code thì đắt. Khuyến nghị **Session Coach** (`session-coach`), với "chuyên gia harness" là phần đầu tiên. Thư mục tài liệu giữ tên hiện tại tới khi user chốt.
+
+### 12.8 Khuyến nghị
+**Chọn B, và để sẵn một cửa hẹp sang C.** Lý do:
+1. B đạt giá trị cốt lõi (tự chạy, nhớ, đo) với ít dữ liệu ra ngoài nhất.
+2. Đo trước/sau chỉ đáng tin khi code đếm; đó là bằng chứng rằng user đang cải thiện.
+3. B dừng sớm được: hai điểm dừng đều nằm trước giao diện.
+
+Điểm yếu là B không thấy thói quen lạ. Nếu lượt chấm 10 đề xuất cho thấy điều này, thêm **lượt mẫu**: AI đọc vài session đã che mỗi tuần, chỉ để gợi ý *loại tín hiệu mới* cho code đếm. Bật lượt này cần user đồng ý riêng. Không chọn C ngay vì dữ liệu gửi đi không thu lại được.
+
+### 12.9 Điểm kỹ thuật cần xét trước khi chốt lộ trình
+1. Đọc WSL: `\\wsl.localhost` hay `wsl.exe`; hành vi khi distro tắt và khi chạy từ Task Scheduler.
+2. Khoá nơi nhận AI cho cả hai provider, nhất là `claude-cli` vốn không có dấu vân; có nên đọc công tắc của job dịch không.
+3. Che bí mật: chỉ cho đi các trường đã biết (dạng lỗi, tên biến, lệnh đã chuẩn hoá) hay quét mẫu rồi thay.
+4. Chuẩn hoá lỗi thành "cùng một mẫu" và so prompt gần giống nhau, tiếng Việt, không cần AI.
+5. Bộ lọc đứng riêng thành package để skill của member dùng lại, hay nằm trong tool rồi tách sau.
+6. Chia hạn mức với hàng đợi dịch.
+
+**ADR cần viết (chưa viết):** nguồn transcript và giới hạn đường dẫn; hợp đồng tín hiệu và che bí mật; nơi nhận AI cho nội dung session.
+
+## 13. Nguồn (đọc 2026-12-26)
 
 **Đã đọc trang chính thức của Claude Code**
 - [S1] [Sessions: where transcripts are stored](https://code.claude.com/docs/en/sessions)
@@ -243,3 +374,4 @@ Không chặn M0:
 - [W3] [MDN: showDirectoryPicker](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker)
 - [W4] [Can I use: webkitdirectory](https://caniuse.com/mdn-api_htmlinputelement_webkitdirectory)
 - [W5] [Claude Code Setup](https://claude.com/plugins/claude-code-setup), [hookify](https://claude.com/marketplace/plugins/hookify)
+- [W6] [Microsoft: Basic commands for WSL](https://learn.microsoft.com/en-us/windows/wsl/basic-commands)
