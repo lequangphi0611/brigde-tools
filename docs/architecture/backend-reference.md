@@ -113,6 +113,7 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 - 176: tạo memo chạy nền `application/memo-runs.ts` (ADR-0073, lifecycle gọi `recover`/`stop`), mọi lần gọi AI qua `application/memo-ai-calls.ts`, bảng `catchup_memo*` migration 0050, chủ đề đẩy `slack-catchup.memo`, route `/api/slack-catchup/memos*`, AI theo người dùng `catchupMemoAiOf` ở composition root;
 - 177: đọc, liệt kê, xoá memo `application/memo-detail.ts`, chỉ chủ memo, người khác 404;
 - 178: gỡ workspace trọn luồng `SourceSettings.removeWorkspace` (đòi `confirmed`, xoá token mọi người, `MemoRuns.stopIn`)). Cấu trúc và luật: ADR-0028; hướng dẫn từng tool ở docs/product/tools/\<tool>/README.md
+- session-coach (200, ADR-0080, luật L20): context `session-reading`, cổng chỉ đọc `SessionFiles` và `DistroStatus`, adapter dựng ở `buildRealSessionReading` của composition root, lệnh `session-scan`; `cli/session-scan/exit-process.ts` tự kết thúc process khi còn thao tác file treo, vì `process.exit` cũng treo theo; (201, ADR-0081) `cli/session-scan/scan-output.ts` là file duy nhất của tool được ghi đĩa, kiểu `MaskedText` chỉ tạo ở `domain/secret-mask.ts`
 
 ### `tools/<tool>/contexts/<ctx>/`
 

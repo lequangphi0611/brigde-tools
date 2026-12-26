@@ -20,6 +20,7 @@
     "github-check": "tsx apps/app/src/tools/translator/cli/github-check/main.ts",
     "toast-check": "tsx apps/app/src/tools/translator/cli/toast-check/main.ts",
     "slack-check": "tsx apps/app/src/tools/slack-catchup/cli/slack-check/main.ts",
+    "session-scan": "tsx apps/app/src/tools/session-coach/cli/session-scan/main.ts",
     "slack-memo-trial": "tsx apps/app/src/tools/slack-catchup/cli/slack-memo-trial/main.ts",
     "service": "tsx apps/app/src/cli/service/main.ts",
     "litellm-check": "tsx apps/app/src/cli/litellm-check/main.ts",

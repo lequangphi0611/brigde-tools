@@ -1,6 +1,6 @@
 # Lộ trình — Prompt Coach
 
-- Trạng thái: approved (GATE 3, 2026-12-05)
+- Trạng thái: **tạm dừng** (user, 2026-12-26), thay bằng [Session Coach](../session-coach/roadmap.md); trước đó approved (GATE 3, 2026-12-05)
 - Ngày: 2026-12-05
 - Vision, phạm vi, phương án: [vision.md](vision.md) (phương án A + C, GATE 2)
 
@@ -11,6 +11,7 @@
 | 2026-12-05 | GATE 2: lộ trình gồm C (spike skill `/coach` cục bộ, song song platform) + A (tool trong app, dán tay); B sang giai đoạn 2 dưới đường cắt, kèm cổng chuyển | user |
 | 2026-12-05 | GATE 2: Q5, Q6, Q7 để mở, gắn vào story (mục "Câu hỏi mở theo story"), không chốt thay user | user |
 | 2026-12-05 | GATE 2: story đánh số từ **036** (028–035 dành cho epic `platform`); phụ thuộc platform ghi bằng **tên mốc** | user |
+| 2026-12-26 | **Tạm dừng 036–047**, giữ số. Trọng tâm chuyển sang cải thiện harness ở Session Coach; chuyên gia prompt xét lại sau MVP của tool đó, dùng lại rubric và danh mục loại sai ở đây | user |
 
 ## Nguyên tắc sắp xếp
 
