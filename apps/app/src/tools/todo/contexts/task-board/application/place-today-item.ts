@@ -8,8 +8,8 @@ import type { TodayRepository } from "./today-repository.port.ts";
 export type PlaceTodayItemResult = { readonly ok: true } | { readonly ok: false; readonly error: "invalid_input" | "day_changed" | "today_item_not_found" | "place_changed" };
 
 /**
- * Đặt chỗ một mục Hôm nay hay kế hoạch ngày mai (147, 194): ngay trước mục `before`, `null` = cuối. Lệnh nói đích nên gửi lại cho cùng thứ tự. Chỉ xét mục đang có
- * trong ngày, không kiểm việc còn trên bảng hay không.
+ * Đặt chỗ một mục Hôm nay hay kế hoạch ngày mai (147, 194): ngay trước mục `before`, `null` = cuối. Lệnh nói đích nên gửi lại cho cùng
+ * thứ tự. Chỉ xét mục đang có trong ngày, không kiểm việc còn trên bảng hay không.
  */
 export class PlaceTodayItem {
   constructor(private readonly deps: { readonly todayRepository: TodayRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
