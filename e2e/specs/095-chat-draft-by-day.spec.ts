@@ -140,7 +140,7 @@ const FIXED = {
   question: "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào, mẫu tham chiếu và instruction của bộ rule.",
   log_request: "Mình mở hộp xác nhận để bạn kiểm rồi log lên Jira.",
 } as const;
-const TABLE_COLUMNS = ["Ngày", "Ticket log", "Tham chiếu", "Giờ", "Description", "Trạng thái"];
+const TABLE_COLUMNS = ["Ngày", "Ticket log", "Giờ", "Description", "Trạng thái"];
 const STATUS_DRAFT = "Nháp";
 const STATUS_DELETED = "Đã xoá";
 const MISSING = "Thiếu giờ";
@@ -470,7 +470,10 @@ async function expectEntry(page: Page, i: number, want: EntryWant) {
   await expect(e).toHaveAttribute("role", "group");
   await expect(e).toHaveAccessibleName(new RegExp(`^Dòng ${i + 1}`));
   await expect(e.getByTestId("worklog-board-entry-ticket")).toHaveValue(want.ticket);
-  await expect(e.getByTestId("worklog-board-entry-ref")).toHaveValue(want.ref);
+  // 192 AC-28: không còn ô Tham chiếu; tham chiếu Description chưa có thì nằm ở câu nhắc.
+  const note = e.getByTestId("worklog-board-entry-ref-note");
+  if (want.ref === "") await expect(note).toHaveCount(0);
+  else await expect(note).toContainText(`Description chưa có ${want.ref}.`);
   await expect(e.getByTestId("worklog-board-entry-duration")).toHaveValue(want.duration);
   await expect(e.getByTestId("worklog-board-entry-description")).toHaveValue(want.description);
   if (want.duration === "") await expect(e.getByTestId("worklog-board-entry-missing-duration")).toHaveText(MISSING);
@@ -597,8 +600,8 @@ test("AC-1 Kể việc → AI thêm dòng nháp, bảng ngày và tổng cập n
   await expect(ai.getByRole("table", { name: TABLE_LABEL("10:00") })).toBeVisible();
   expect((await ai.getByRole("columnheader").allTextContents()).map((t) => t.trim())).toEqual(TABLE_COLUMNS);
   await expect(table.getByTestId("worklog-chat-table-row")).toHaveCount(2);
-  await expectTableRow(table, { change: "added", entryId: 1, ticketSource: "rules", status: STATUS_DRAFT, cells: ["11/12", "SM-1", "sao-mai/web#12", "1h 30m", "Sửa form đăng nhập"] });
-  await expectTableRow(table, { change: "added", entryId: 2, ticketSource: "user", status: STATUS_DRAFT, cells: ["11/12", "XY-9", "—", MISSING, "Review PR"] });
+  await expectTableRow(table, { change: "added", entryId: 1, ticketSource: "rules", status: STATUS_DRAFT, cells: ["11/12", "SM-1", "1h 30m", "Sửa form đăng nhập"] });
+  await expectTableRow(table, { change: "added", entryId: 2, ticketSource: "user", status: STATUS_DRAFT, cells: ["11/12", "XY-9", MISSING, "Review PR"] });
   await expectTableTotal(table, { date: TODAY, draftMinutes: 90, loggedSeconds: 7200, text: TABLE_TOTAL("11/12", "3h 30m", "2h", "1h 30m") });
   await expect(ai).toContainText(SNAPSHOT("10:00"));
   const openDraft = ai.getByTestId("worklog-chat-table-open-draft");

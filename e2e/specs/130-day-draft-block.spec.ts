@@ -114,7 +114,6 @@ async function expectState(page: Page, state: string) {
 }
 interface RowWant {
   ticket: string;
-  ref: string;
   description: string;
   duration: string;
 }
@@ -123,7 +122,6 @@ async function expectRows(page: Page, want: RowWant[]) {
   for (const [i, w] of want.entries()) {
     const row = rows(page).nth(i);
     await expect(row.getByTestId("worklog-day-draft-ticket")).toHaveText(w.ticket);
-    await expect(row.getByTestId("worklog-day-draft-ref")).toHaveText(w.ref);
     await expect(row.getByTestId("worklog-day-draft-description")).toHaveText(w.description);
     await expect(row.getByTestId("worklog-day-draft-duration")).toHaveText(w.duration);
   }
@@ -149,8 +147,8 @@ test("AC-1 Ngày có nháp: khối \"Nháp chưa log\" với tổng riêng", asy
   await expectBlockHead(page, TODAY);
   await expect(block(page)).toHaveAttribute("data-date", TODAY);
   await expectRows(page, [
-    { ticket: "SM-1", ref: "sao-mai/web#12", description: "Sửa form đăng nhập", duration: "1h 30m" },
-    { ticket: "SM-2", ref: "—", description: "Họp daily", duration: "1h" },
+    { ticket: "SM-1", description: "Sửa form đăng nhập", duration: "1h 30m" },
+    { ticket: "SM-2", description: "Họp daily", duration: "1h" },
   ]);
   await expect(page.getByTestId("worklog-day-drafts-total")).toHaveText(TOTAL("2h 30m"));
   await expect(page.getByTestId("worklog-day-drafts-note")).toHaveText(NOTE);
@@ -176,7 +174,7 @@ test("AC-2 Ngày không có nháp thì không có khối; đổi ngày đọc nh
   expect(await draftsReadBy(page, YESTERDAY, () => page.getByTestId("worklog-day-prev").click())).toBe(200);
   await expect(page).toHaveURL(new RegExp(`${DAY_URL}\\?date=${YESTERDAY}$`), T10);
   await expectBlockHead(page, YESTERDAY);
-  await expectRows(page, [{ ticket: "SM-3", ref: "—", description: "Review PR", duration: "2h" }]);
+  await expectRows(page, [{ ticket: "SM-3", description: "Review PR", duration: "2h" }]);
   await expect(page.getByTestId("worklog-day-drafts-total")).toHaveText(TOTAL("2h"));
 });
 
@@ -188,8 +186,8 @@ test("AC-3 Dòng thiếu giờ", async ({ page, context, baseURL, harness }) => 
   await draftsReadBy(page, TODAY, () => page.goto(`${DAY_URL}?date=${TODAY}`));
   await expectBlockHead(page, TODAY);
   await expectRows(page, [
-    { ticket: "SM-1", ref: "—", description: "Sửa form", duration: "1h" },
-    { ticket: "—", ref: "—", description: "Họp với khách", duration: "Thiếu giờ" },
+    { ticket: "SM-1", description: "Sửa form", duration: "1h" },
+    { ticket: "—", description: "Họp với khách", duration: "Thiếu giờ" },
   ]);
   await expect(page.getByTestId("worklog-day-drafts-total")).toHaveText(TOTAL("1h"));
   await expect(page.getByTestId("worklog-day-drafts-missing")).toHaveText(MISSING(1));
@@ -206,7 +204,7 @@ test("AC-4 Jira lỗi hoặc chưa kết nối vẫn hiện nháp", async ({ pag
   await expect(page.getByTestId("worklog-day-error")).toBeVisible();
   await expectBlockHead(page, TODAY);
   await expect(page.getByTestId("worklog-day-drafts-total")).toHaveText(TOTAL("1h 30m"));
-  await expectRows(page, [{ ticket: "SM-1", ref: "—", description: "Sửa form đăng nhập", duration: "1h 30m" }]);
+  await expectRows(page, [{ ticket: "SM-1", description: "Sửa form đăng nhập", duration: "1h 30m" }]);
 
   // an chưa kết nối Jira.
   await actAs(harness, context, baseURL!, AN);
@@ -216,7 +214,7 @@ test("AC-4 Jira lỗi hoặc chưa kết nối vẫn hiện nháp", async ({ pag
   await expect(page.getByTestId("worklog-day-notice")).toBeVisible();
   await expectBlockHead(page, TODAY);
   await expect(page.getByTestId("worklog-day-drafts-total")).toHaveText(TOTAL("30m"));
-  await expectRows(page, [{ ticket: "OPS-7", ref: "—", description: "Trực hệ thống", duration: "30m" }]);
+  await expectRows(page, [{ ticket: "OPS-7", description: "Trực hệ thống", duration: "30m" }]);
 });
 
 test("AC-5 Chỉ xem, chỉ nháp của chính mình", async ({ page, context, baseURL, harness }) => {
@@ -233,7 +231,7 @@ test("AC-5 Chỉ xem, chỉ nháp của chính mình", async ({ page, context, b
   await draftsReadBy(page, TODAY, () => page.goto(`${DAY_URL}?date=${TODAY}`));
   await expectState(page, "ready");
   await expectBlockHead(page, TODAY);
-  await expectRows(page, [{ ticket: "SM-1", ref: "—", description: "Việc của mai", duration: "1h" }]);
+  await expectRows(page, [{ ticket: "SM-1", description: "Việc của mai", duration: "1h" }]);
   await expect(block(page)).not.toContainText("Việc của an");
   // 192 AC-25: nút duy nhất là "Log lên Jira" (mở hộp xác nhận); không có ô nào để sửa nháp tại chỗ.
   await expect(block(page).locator("input, textarea, select")).toHaveCount(0);

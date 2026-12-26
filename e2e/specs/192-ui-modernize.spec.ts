@@ -620,6 +620,7 @@ async function asMai(harness: Harness, page: Page, context: BrowserContext, base
 }
 interface Line {
   logTicket: string;
+  workRef?: string;
   durationMinutes: number | null;
   description: string;
 }
@@ -629,7 +630,7 @@ const seedDraft = (api: APIRequestContext, date: string, lines: Line[]) =>
 const chatInput = (page: Page) => page.getByTestId("worklog-chat-input");
 const board = (page: Page) => page.getByTestId("worklog-board");
 const entries = (page: Page) => page.getByTestId("worklog-board-entry");
-const field = (entry: Locator, name: "ticket" | "ref" | "duration" | "description") => entry.getByTestId(`worklog-board-entry-${name}`);
+const field = (entry: Locator, name: "ticket" | "duration" | "description") => entry.getByTestId(`worklog-board-entry-${name}`);
 const leaveDialog = (page: Page) => page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
 
 async function openChat(page: Page) {
@@ -735,14 +736,13 @@ test("AC-12 Đăng xuất xoá câu chat: người khác đăng nhập cùng tab
 
 // ---- AC-13: tham chiếu chưa có trong Description ----
 
-test("AC-13 Tham chiếu chưa có trong Description", async ({ page, context, baseURL, harness }) => {
+test("AC-13, AC-28 Không còn ô Tham chiếu; tham chiếu chưa có trong Description thì được nhắc", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
-  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" }]);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "ログイン画面の修正" }]);
   await openChat(page);
   const line = entries(page).first();
-  await field(line, "ref").fill("sao-mai/web#12");
-  await page.getByTestId("worklog-board-save").click();
-  await expect(page.getByTestId("worklog-board-saved")).toBeVisible(T10);
+  await expect(line.getByRole("textbox")).toHaveCount(3, T10); // Ticket log, Giờ, Description
+  await expect(line.getByTestId("worklog-board-entry-ref-note")).toContainText("Description chưa có sao-mai/web#12.");
   const copy = line.getByRole("button", { name: "Chép vào Description" });
   await expect(copy).toBeVisible();
   await expect(field(line, "description"), "app không tự chép").toHaveValue("ログイン画面の修正");
@@ -754,6 +754,20 @@ test("AC-13 Tham chiếu chưa có trong Description", async ({ page, context, b
   await expect(copy).toHaveCount(0);
   await field(line, "description").fill("sao-mai/web#12 ログイン画面の修正 (確認済み)");
   await expect(field(line, "description")).toHaveValue("sao-mai/web#12 ログイン画面の修正 (確認済み)");
+});
+
+test("AC-28 Bỏ tham chiếu AI đưa ra: hết nhắc, lưu xong tải lại cũng không nhắc", async ({ page, context, baseURL, harness }) => {
+  await asMai(harness, page, context, baseURL!);
+  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "ログイン画面の修正" }]);
+  await openChat(page);
+  const line = entries(page).first();
+  await line.getByRole("button", { name: "Bỏ tham chiếu sao-mai/web#12" }).click();
+  await expect(line.getByTestId("worklog-board-entry-ref-note")).toHaveCount(0);
+  await page.getByTestId("worklog-board-save").click();
+  await expect(page.getByTestId("worklog-board-saved")).toBeVisible(T10);
+  await page.reload();
+  await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正", T10);
+  await expect(page.getByTestId("worklog-board-entry-ref-note")).toHaveCount(0);
 });
 
 // ---- AC-14: từ hộp log về đúng ô ----
@@ -1202,7 +1216,7 @@ test("Màn hẹp: \"Sửa nháp\" tới thẳng khối Nháp, \"Soạn log\" v�
   await expect(heading).toBeFocused(T10);
   await expect(heading).toBeInViewport();
   const second = entries(page).nth(1);
-  for (const [name, label] of [["ticket", "Ticket log"], ["ref", "Tham chiếu"], ["duration", "Giờ"]] as const) {
+  for (const [name, label] of [["ticket", "Ticket log"], ["duration", "Giờ"]] as const) {
     const shown = await field(second, name).evaluate((el) => getComputedStyle(el.parentElement!, "::before").content);
     expect(shown).toContain(label);
   }

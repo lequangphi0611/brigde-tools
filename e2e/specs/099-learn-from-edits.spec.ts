@@ -464,11 +464,10 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
   // Chưa có ví dụ nào: prompt vẫn có khoá `examples`, rỗng.
   expect(await harness.worklogAiLastExamples(), "lượt đầu: examples rỗng").toEqual([]);
 
-  // Sửa trên bảng: Tham chiếu và Mô tả; Lưu; log lên Jira.
+  // Sửa trên bảng: Description; Lưu; log lên Jira.
   await expect(entries(page)).toHaveCount(1, T10);
   const row = entries(page).nth(0);
   await expect(row).toHaveAttribute("data-from-ai", "true");
-  await row.getByTestId("worklog-board-entry-ref").fill("sao-mai/web#12");
   await row.getByTestId("worklog-board-entry-description").fill("Fix lỗi đăng nhập");
   await saveBoard(page);
   await logToday(page, 1);
@@ -477,7 +476,7 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
   // Lượt chat sau: đúng một ví dụ (câu chat gốc, bản AI soạn, bản đã log), không ngày/id/model.
   await sendChat(page, "chiều họp");
   const expectedPrompt = [
-    promptExample(TEXT, fields("SM-1", null, 120, "Fix lỗi"), fields("SM-1", "sao-mai/web#12", 120, "Fix lỗi đăng nhập")),
+    promptExample(TEXT, fields("SM-1", null, 120, "Fix lỗi"), fields("SM-1", null, 120, "Fix lỗi đăng nhập")),
   ];
   expect(await harness.worklogAiLastExamples(), "lastExamples sau khi log").toEqual(expectedPrompt);
 
@@ -494,8 +493,8 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
         date: TODAY,
         message: TEXT,
         aiDraft: fields("SM-1", null, 120, "Fix lỗi"),
-        logged: fields("SM-1", "sao-mai/web#12", 120, "Fix lỗi đăng nhập"),
-        changed: ["workRef", "description"],
+        logged: fields("SM-1", null, 120, "Fix lỗi đăng nhập"),
+        changed: ["description"],
         usable: true,
       },
     ],
@@ -503,7 +502,7 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
   const exampleId = api.examples[0]!.id;
   expect(Number.isSafeInteger(exampleId) && exampleId > 0, "id nguyên dương").toBe(true);
 
-  // Trang rule (bộ đang dùng): khối ready, đúng 1 thẻ, ô Tham chiếu và Description đã đổi, Ticket log và Giờ không.
+  // Trang rule (bộ đang dùng): khối ready, đúng 1 thẻ, chỉ ô Description đã đổi.
   await openRules(page, RULES_URL, "ready");
   await expectReadyBlock(page, 1);
   await expectCard(cards(page).nth(0), {
@@ -513,8 +512,8 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
     day: "11/12/2026",
     message: TEXT,
     ai: fields("SM-1", null, 120, "Fix lỗi"),
-    logged: fields("SM-1", "sao-mai/web#12", 120, "Fix lỗi đăng nhập"),
-    changed: ["workRef", "description"],
+    logged: fields("SM-1", null, 120, "Fix lỗi đăng nhập"),
+    changed: ["description"],
   });
 });
 
