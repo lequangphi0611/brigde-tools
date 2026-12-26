@@ -10,7 +10,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 194 kế hoạch ngày mai | /feature | đang làm (đã review; chờ e2e toàn bộ lần cuối rồi đóng) | |
+| 1 | 194 kế hoạch ngày mai | /feature | ✅ | cf256d1e |
 | 2 | 197 lên kế hoạch từ dải Hôm nay, dấu ở sticky | /feature | đang làm (spec duyệt, tới bước 3 e2e) | |
 | 3 | 195 đánh dấu "Đang làm" (menu ⋯ đã đủ 10 lần Tab của 146a) | /feature | chờ | |
 | 4 | 196 số việc Hôm nay ở sidebar | /feature | chờ | |
