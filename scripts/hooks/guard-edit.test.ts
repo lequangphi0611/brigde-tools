@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -16,6 +17,7 @@ describe("hook guard-edit (ADR-0074)", () => {
     expect(deny("/repo/e2e/specs/001-x.spec.ts", "implementer")).toContain("e2e/specs");
     expect(deny("/repo/e2e/specs.lock.json", "implementer")).not.toBeNull();
     expect(deny("C:\\repo\\e2e\\specs\\001-x.spec.ts", "implementer")).not.toBeNull();
+    expect(deny("C:\\repo\\E2E\\Specs\\001-x.spec.ts", "implementer")).not.toBeNull();
   });
 
   it("e2e-writer và phiên chính sửa được spec; implementer sửa được harness và code", () => {
@@ -42,6 +44,19 @@ describe("hook guard-edit (ADR-0074)", () => {
     expect(out.status).toBe(0);
     expect(JSON.parse(out.stdout).hookSpecificOutput).toMatchObject({ hookEventName: "PreToolUse", permissionDecision: "deny" });
     for (const bad of ["", "null", "{}", "khong-phai-json"]) expect(run(bad)).toMatchObject({ status: 0, stdout: "" });
+  });
+
+  it("process: vẫn chặn khi dự án được mở qua symlink", () => {
+    const dir = mkdtempSync(join(tmpdir(), "guard-"));
+    try {
+      const link = join(dir, "repo");
+      symlinkSync(REPO, link, "junction");
+      const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: join(link, "apps/app/web/src/styles/tokens.css") } });
+      const out = spawnSync(process.execPath, [join(link, ".claude/hooks/guard-edit.mjs")], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: link } });
+      expect(out.stdout).toContain('"deny"');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("settings.json nối hook cho Edit và Write; file hook tồn tại", () => {

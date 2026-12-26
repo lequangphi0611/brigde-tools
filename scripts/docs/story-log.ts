@@ -27,6 +27,13 @@ function section(md: string, title: string): string[] {
   return lines.slice(start + 1, end < 0 ? lines.length : end);
 }
 
+/** Giá trị dòng đầu spec, chấp nhận in đậm: `- Cần UI: **có** (…)`. */
+const header = (spec: string, name: string): string => new RegExp(`^- ${name}:[\\s*]*(.*)$`, "m").exec(spec)?.[1] ?? "";
+
+/** Tên bước, có thể kèm mã lát (`175f-6 Review`). "Sửa theo review", "5 Verify (sau review)" không phải bước review. */
+const REVIEW_STEP = /^(?:\w+-)?(?:6 Review|4 Verify \+ review)/i;
+const SCREEN_STEP = /^(?:\w+-)?5c\b/i;
+
 /** Cột "Kết quả" của dòng log cuối cùng có tên bước khớp `step`; làm lại thì dòng sau thắng. */
 function lastResult(log: readonly string[], step: RegExp): string | null {
   const rows = log.filter((l) => l.startsWith("|")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
@@ -48,16 +55,18 @@ function performanceProblem(spec: string): string | null {
 
 /** Các điều thiếu của một spec; story chưa đóng thì không kiểm. */
 export function storyLogProblems(spec: string): string[] {
-  if (!/^- Trạng thái:\s*done/m.test(spec)) return [];
-  const bugfix = /^- Loại:\s*bugfix/m.test(spec);
+  if (!header(spec, "Trạng thái").startsWith("done")) return [];
+  const bugfix = header(spec, "Loại").startsWith("bugfix");
   const log = section(spec, "Workflow log");
   const problems: string[] = [];
   const review = bugfix ? BUGFIX_REVIEW_RESULTS : REVIEW_RESULTS;
-  if (!startsWithOne(lastResult(log, /review/i), review)) {
-    problems.push(`Workflow log: dòng "Review" cuối phải bắt đầu bằng ${review.map((p) => `"${p} …"`).join(" hoặc ")}`);
+  if (!startsWithOne(lastResult(log, REVIEW_STEP), review)) {
+    problems.push(`Workflow log: dòng "${bugfix ? "4 Verify + review" : "6 Review"}" cuối phải bắt đầu bằng ${review.map((p) => `"${p} …"`).join(" hoặc ")}`);
   }
   if (bugfix) return problems;
-  if (/^- Cần UI:\s*có/m.test(spec) && !startsWithOne(lastResult(log, /5c/), SCREEN_RESULTS)) {
+  const ui = header(spec, "Cần UI");
+  if (!/^(?:có|không)/.test(ui)) problems.push('dòng "- Cần UI:" phải là "có" hoặc "không"');
+  if (ui.startsWith("có") && !startsWithOne(lastResult(log, SCREEN_STEP), SCREEN_RESULTS)) {
     problems.push(`Workflow log: dòng "5c Soát màn thật" cuối phải bắt đầu bằng ${SCREEN_RESULTS.map((p) => `"${p} …"`).join(" hoặc ")}`);
   }
   const performance = performanceProblem(spec);

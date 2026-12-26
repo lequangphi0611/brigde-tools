@@ -21,7 +21,7 @@ Hai file `apps/app/src/CLAUDE.md` và `apps/app/web/CLAUDE.md` dài 43 và 47 ng
 2. `designer` có chế độ `soát`: nhìn ảnh màn thật sau khi code (bước 5c của `/feature`), ảnh chụp bằng lệnh `shots` của `scripts/user-test/browser.mjs`.
 3. Spec có mục "Hiệu năng"; `analyst` điền, `implementer` làm theo, `reviewer` kiểm.
 4. `pnpm bundle:check` (trong `pnpm verify` và CI) chặn dung lượng tải đầu. Trần ở `scripts/bundle/bundle-size.ts`, nâng được nhưng phải nêu lý do trong PR.
-5. Review phải do một ngữ cảnh khác với bên viết code. Không có subagent thì ghi "chưa review độc lập" và chưa đóng story; chỉ user được bỏ qua, quyền uỷ của `/campaign` không bao gồm việc này.
+5. Review phải do một ngữ cảnh khác với bên viết code. Không có subagent thì ghi "chưa review độc lập" và chưa đóng story; chỉ user được bỏ qua, quyền uỷ của `/campaign` không bao gồm việc này. Ngoại lệ: `/bugfix` có diff nhỏ, không đụng vùng bắt buộc review, orchestrator tự rà và ghi lý do.
 6. Hai `CLAUDE.md` con chỉ giữ luật, có giới hạn độ dài trong `scripts/docs/doc-paths.test.ts`. Chi tiết chuyển sang `docs/architecture/backend-reference.md` và `docs/architecture/web-reference.md`.
 7. Luật kiểm được bằng máy thì kiểm bằng máy, chốt ở `pnpm verify` và CI: `scripts/docs/story-log.test.ts` (story đóng phải ghi review độc lập, bước 5c, mục "Hiệu năng"; story đóng trước 2026-12-26 được miễn) và `pnpm migrations:check`.
 8. Hook `.claude/hooks/guard-edit.mjs` chỉ để chặn sớm khi agent dùng Edit/Write: `implementer` không sửa e2e, không ai sửa migration đã merge hay `tokens.css`. Không dùng hook để chạy typecheck, test hay `verify`: chậm, và code đang dở thường đỏ.

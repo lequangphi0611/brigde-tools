@@ -36,7 +36,7 @@ currentViewer (người xem của request = user:\<id> của người dùng hi�
 
 - danh mục tool: APP_TOOL, GRANTABLE_TOOLS, SYSTEM_TOOLS (030), (173) ADMIN_ONLY_TOOLS (tool có thật nhưng chỉ admin, chưa cấp được: `slack-catchup`; cổng chặn member qua `isAdminOnlyTool`);
 - (122) `WHATS_NEW_TOOLS` = `app` + id tool cấp được (giá trị `tool` hợp lệ của Mục Có gì mới, không có `admin`), truyền vào context Có gì mới như dữ liệu;
-- (115) danh mục tính năng key chung `SHARED_KEY_FEATURES` (hôm nay `[WORKLOG_AI_FEATURE]` = `["worklog"]`, thứ tự = thứ tự hiển thị), composition root truyền vào Kho bí mật AI như dữ liệu; tính năng mới (116) thêm đúng một mục ở đây + một nhãn web;
+- (115) danh mục tính năng key chung `SHARED_KEY_FEATURES` (hôm nay `WORKLOG_AI_FEATURE`, `MEMBER_TRANSLATE_AI_FEATURE`; thứ tự = thứ tự hiển thị), composition root truyền vào Kho bí mật AI như dữ liệu; tính năng mới (116) thêm đúng một mục ở đây + một nhãn web;
 - (176) `SLACK_CATCHUP_AI_FEATURE` khai riêng, chưa vào danh mục này vì tool chỉ admin dùng
 
 ### `server/access.ts`
@@ -250,7 +250,9 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 
 (125) `FakeWhatsNewBatchDir` (thư mục đợt giả dưới thư mục tạm, chỉ tạo khi nạp, khác `WHATS_NEW_BATCH_DIR`) + POST /__test__/whats-new/batches { files: [{ name, content }] } (0–20 file, thay toàn bộ thư mục rồi gọi lại `WhatsNewCatalog.load()`, trả `{ ok, published, skipped, invalid }`; sai → 400 invalid_body); `/reset` về vắng (0 đợt). Không có route đọc dấu đã xem
 
-## Luật import chi tiết (L1-L18)
+## Luật import chi tiết
+
+Danh sách đủ và ngoại lệ của từng luật L1-L19 ở `apps/app/src/architecture.test.ts`; dưới đây là phần giải thích, không đủ mọi luật.
 
 - `shared/` không import `tools/`, `server/`, `test-harness/`, `cli/`, file gốc. `tools/<a>` không import `tools/<b>`. `tools/` chỉ import `server/api-route.ts` (không import `test-harness/` gốc, `cli/` gốc, file gốc); ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`. `cli/service/` không import `tools/`, `contexts/`. `cli/user/` (L11) chỉ import `contexts/identity-access/`, `shared/`, `cli/service/`. `cli/litellm-check/` chỉ import node built-in, `@app/ai-core/anthropic-api`, file cùng thư mục. `cli/ai-check/` (L15) chỉ import node built-in, `@app/ai-core/anthropic-api`, `contexts/ai-secrets/`, `shared/`, file cùng thư mục. `contexts/ai-secrets/` (L13) không import `@app/ai-core` hay `@anthropic-ai/sdk`; riêng file không phải test dưới `infrastructure/` được import `@app/ai-core/anthropic-api`. `tools/worklog-assistant/` (L17, kể cả test) không import `tools/translator`, `contexts/` gốc, `test-harness/` gốc, `@app/ai-core`, `@anthropic-ai/sdk`; `JiraGateway` chỉ khai ở `tools/worklog-assistant/shared/ports/`, `HttpJiraGateway` chỉ dựng ở `composition-root.ts`;
 - (089) file không phải test của tool không import `shared/infrastructure/secrets/` (nhận `SecretCipher` qua constructor), `JiraConnectionRepository`/`AppAccountNames` chỉ khai ở application của Worklog, bản rõ PAT chỉ mở trong `JiraCredentials` và `whoAmI` bằng PAT đã lưu đi qua nó;

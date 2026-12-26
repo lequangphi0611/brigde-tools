@@ -4,7 +4,7 @@
  * Mốc so: `MIGRATION_BASE` (CI đặt `HEAD^1`), không có thì điểm tách khỏi origin/main. So với cây làm việc, kể cả chưa commit.
  */
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const DIR = "apps/app/src/shared/infrastructure/sqlite/migrations";
@@ -17,7 +17,7 @@ export function changedMergedMigrations(cwd, base) {
   return out === "" ? [] : out.split("\n");
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const root = fileURLToPath(new URL("../..", import.meta.url));
   let base = process.env.MIGRATION_BASE;
   try {

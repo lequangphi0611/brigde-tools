@@ -15,7 +15,7 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      # Cần commit cha: `HEAD^1` là main (PR: commit gộp của GitHub; push: main trước đó).
+      # Cần commit cha: ở PR, `HEAD^1` của commit gộp là main.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
@@ -28,9 +28,14 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm e2e:lock:check
+      # Push lên main có thể gồm nhiều commit: so với main trước lần push.
+      - if: github.event_name == 'push'
+        run: git fetch --no-tags --depth=1 origin "$BEFORE"
+        env:
+          BEFORE: ${{ github.event.before }}
       - run: pnpm migrations:check
         env:
-          MIGRATION_BASE: HEAD^1
+          MIGRATION_BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
       - run: pnpm bundle:check
 
   e2e:

@@ -31,7 +31,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - `tools/` chỉ import `server/api-route.ts` từ phần gốc; ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`.
 - `contexts/` gốc không import `tools/`. Mỗi CLI ở `cli/` có danh sách import cho phép riêng (L11, L15, AC-16).
 - `@app/ai-core` và SDK Anthropic: tool và context gọi AI qua port của mình, adapter lắp ở `composition-root.ts`; ngoại lệ có tên: `contexts/ai-secrets/infrastructure/` (L13) và CLI chẩn đoán, so sánh.
-- Repository và cổng hệ ngoài: khai ở port của context sở hữu, một adapter thật cài (ngoài fake), chỉ `composition-root.ts` dựng.
+- Repository khai ở `application/*.port.ts` của context sở hữu; cổng hệ ngoài của tool khai ở `tools/<tool>/shared/ports/`. Mỗi port một adapter thật (ngoài fake), chỉ `composition-root.ts` dựng.
 - Bí mật (key AI, PAT, token Slack): nhận `SecretCipher` qua constructor, không import `shared/infrastructure/secrets/`; bản rõ chỉ mở ở **một** file application của context sở hữu (L16, L17, L19).
 - `domain` → chỉ `domain` của chính context (và kiểu thuần trong `shared/events`, `shared/ports`, `tools/<t>/shared/{ports,events}`; kernel thuần `shared/project-scope.ts` (`ProjectScope`, `inScope`) cũng được import từ domain, vd `issue-scope.ts` của Tracking, 031; `shared/vn-date.ts` cũng vậy, 147). `architecture.test.ts` L7 chỉ cấm domain import `shared/infrastructure`, nên không cần danh sách cho phép riêng.
 - `application` → `domain` của mình + port (`*.port.ts` của mình, `shared/ports`, `tools/<t>/shared/ports`); không import `infrastructure`.
@@ -67,7 +67,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.
 - Test repository chạy trên SQLite `:memory:` thật (`openAppStorage`), không mock DB.
 
-**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[jira]`…). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Chỉ in mã, số đếm, id: không in nội dung issue, bản dịch, mật khẩu, token, host nội bộ. Tiền tố mới → thêm vào bảng "Dòng trạng thái trong log" của `docs/operations/README.md`. Tiền tố hiện có và ai ghi: `docs/architecture/backend-reference.md`.
+**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[jira]`…). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Chỉ in mã, số đếm, id: không in nội dung issue, bản dịch, mật khẩu, token, cookie, hash, username đã gõ khi đăng nhập thất bại, host nội bộ. Tiền tố mới → thêm vào bảng "Dòng trạng thái trong log" của `docs/operations/README.md`. Tiền tố hiện có và ai ghi: `docs/architecture/backend-reference.md`.
 
 ## HTTP API (`tools/<tool>/http/`, `server/app.ts`)
 - Route của tool nằm ở `tools/<tool>/http/<tool>-api.ts`: `register<Tool>Api(api, deps, viewerOf, projectScopeOf)` (mẫu `tools/translator/http/translator-api.ts`); `server/app.ts` chỉ thêm một dòng gọi và truyền `currentViewer`. Tool chỉ import `server/api-route.ts`.
@@ -81,7 +81,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - **Mức truy cập (ADR-0031, ADR-0053):**
   - `read`: luôn `GET`. `adminOnly: true` chỉ đi với `read`.
   - `self`: ghi dữ liệu của chính người gọi. Handler chỉ được ghi dữ liệu gắn với người dùng hiện tại; chủ lấy từ phiên, không từ thân.
-  - `scoped`: ghi dữ liệu dùng chung trong phạm vi project được cấp, chỉ tool trong `SCOPED_TOOLS`. **Handler BẮT BUỘC kiểm phạm vi (`projectScopeOf(c)`) trước khi ghi**, ngoài phạm vi trả đúng như "không tồn tại" của route đó. Router không kiểm được việc này. Translator đăng ký qua helper `scopedRoute`, không gọi `api.route` với `scoped` trực tiếp.
+  - `scoped`: ghi dữ liệu dùng chung trong phạm vi project được cấp, chỉ tool trong `SCOPED_TOOLS`. **Handler BẮT BUỘC kiểm phạm vi (`projectScopeOf(c)`) trước khi ghi**, ngoài phạm vi trả đúng như "không tồn tại" của route đó (ngoại lệ có tên: thêm board và tự cấp quyền trả `409` riêng, ADR-0055, ADR-0057). Router không kiểm được việc này. Translator đăng ký qua helper `scopedRoute`, không gọi `api.route` với `scoped` trực tiếp.
   - `write`: chỉ admin.
   - `public: true`: route không cần phiên, chỉ `tool: "app"`.
 - Thứ tự cổng: `401` (phiên) → `403` (quyền, đọc DB mỗi request) → `415` → handler. Admin có mọi quyền ngầm định.

@@ -42,6 +42,21 @@ describe("storyLogProblems", () => {
     expect(storyLogProblems(spec({ head: "- Trạng thái: done\n- Cần UI: không", log: [REVIEW] }))).toEqual([]);
   });
 
+  it("dòng đầu in đậm vẫn được kiểm; Cần UI không đọc được thì đỏ", () => {
+    const bold = "- Trạng thái: **done**\n- Cần UI: **có** (đổi menu)";
+    expect(storyLogProblems(spec({ head: bold }))).toEqual([]);
+    expect(storyLogProblems(spec({ head: bold, log: [REVIEW] }))[0]).toContain("5c");
+    expect(storyLogProblems(spec({ head: "- Trạng thái: done\n- Cần UI: **không**", log: [REVIEW] }))).toEqual([]);
+    expect(storyLogProblems(spec({ head: "- Trạng thái: done" }))[0]).toContain("Cần UI");
+  });
+
+  it("dòng sửa hay verify sau review không che dòng review; mã lát đứng trước vẫn nhận", () => {
+    const after = ["| Sửa theo review | 2026-12-27 | sửa 2 chỗ |", "| 5 Verify (sau review) | 2026-12-27 | xanh |"];
+    expect(storyLogProblems(spec({ log: [SCREEN, REVIEW, ...after] }))).toEqual([]);
+    expect(storyLogProblems(spec({ log: [SCREEN, ...after] }))).toHaveLength(1);
+    expect(storyLogProblems(spec({ log: [SCREEN.replace("5c", "200b-5c"), REVIEW.replace("6 Review", "200b-6 Review")] }))).toEqual([]);
+  });
+
   it("mục Hiệu năng trống, còn nguyên mẫu, hoặc sót một dòng thì đỏ; trả lời bằng dòng con thì qua", () => {
     const template = readFileSync(join(FEATURES, "_template.md"), "utf8").split("## Hiệu năng\n")[1]?.split("\n## ")[0] ?? "";
     expect(template).not.toBe("");
