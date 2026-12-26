@@ -37,6 +37,12 @@ export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, 
   const { taskId, title, stickyName, color, done, openChildren, rank } = item;
   const locked = !done && openChildren > 0;
   const moreRef = useRef<HTMLButtonElement>(null);
+  /** Chọn xong thì menu đóng trước khi gửi lệnh, focus ở lại ⋯ của mục. */
+  const thenClose = (act: () => void): void => {
+    moreRef.current?.focus();
+    onMenu(false);
+    act();
+  };
   return (
     <li
       className={`${styles.item} t-body`}
@@ -80,33 +86,13 @@ export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, 
             <OrderItems
               prefix="todo-today"
               busy={busy}
-              top={
-                order.top === null
-                  ? null
-                  : () => {
-                      // Đóng menu trước khi gửi lệnh, focus ở lại ⋯ của mục.
-                      moreRef.current?.focus();
-                      onMenu(false);
-                      order.top!();
-                    }
-              }
+              top={order.top === null ? null : () => thenClose(order.top!)}
               up={order.up}
               down={order.down}
             />
           )}
           <MenuItem testId="todo-today-remove" icon={<IconSun off />} label={todoCopy.removeFromToday} busy={busy} act={onRemove} />
-          {plan === null ? null : (
-            <PlanMenuItem
-              testId="todo-today-plan"
-              plan={plan}
-              onChoose={() => {
-                // Đóng menu trước khi gửi lệnh, focus ở lại ⋯ của mục.
-                moreRef.current?.focus();
-                onMenu(false);
-                plan.toggle();
-              }}
-            />
-          )}
+          {plan === null ? null : <PlanMenuItem testId="todo-today-plan" plan={plan} onChoose={() => thenClose(plan.toggle)} />}
         </ActionRow>
       ) : null}
       {tickFailed ? (
