@@ -20,12 +20,13 @@ import { PasteBox } from "./PasteBox.tsx";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import menuStyles from "./ActionRow.module.css";
 import styles from "./StickyCard.module.css";
-import { dayLabel, taskPlanOf, taskTodayOf, type PlanView, type TodayView } from "./today-logic.ts";
+import { taskTodayOf, type PlanView, type TodayView } from "./today-logic.ts";
 import { StickyEditForm } from "./StickyEditForm.tsx";
 import type { TaskSignal } from "./signal-logic.ts";
 import { TaskRow, type RowChild, type RowEdit } from "./TaskRow.tsx";
 import { useStickyKeep } from "./use-sticky-keep.ts";
 import { useStickyScroll, type RevealRows } from "./use-sticky-scroll.ts";
+import { rowPlanOf } from "./row-plan.ts";
 import { MenuItem, MenuSeparator, StickyOrderItems, type RowArrange, type RowMark, type RowOpener, type RowPlan, type RowToday } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
@@ -301,19 +302,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
     };
   };
 
-  const planOf = ({ taskId, title, state }: TaskRowView): RowPlan | null => {
-    if (taskId === null) return null;
-    const found = taskPlanOf(plan, today, taskId, state === "done");
-    if (found === null) return null;
-    const { chosen, position } = found;
-    const day = dayLabel(plan.day);
-    return {
-      busy: arranging,
-      chosen,
-      day,
-      toggle: () => void chooseForToday({ day: plan.day, taskId, chosen: !chosen }, chosen ? "" : todoCopy.addedToPlan(title, day, position, position)),
-    };
-  };
+  const planOf = ({ taskId, title, state }: TaskRowView): RowPlan | null => (taskId === null ? null : rowPlanOf(plan, today, { taskId, title, done: state === "done" }, arranging));
 
   const stickyArrange = (): Pick<RowArrange, "busy" | "top" | "up" | "down"> => {
     const targets = arrangeTargets(order, sticky.id);

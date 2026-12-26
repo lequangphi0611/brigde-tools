@@ -6,7 +6,8 @@ import { todoCopy } from "./copy.ts";
 import type { TaskSignal } from "./signal-logic.ts";
 import type { TickError } from "./tick-sender.ts";
 import { focusStayed } from "./focus.ts";
-import { dayLabel, focusAfterRechoose, neighbourAfterRemove, type TodayRowView, type TodayView } from "./today-logic.ts";
+import { dayLabel, focusAfterRechoose, neighbourAfterRemove, type PlanView, type TodayRowView, type TodayView } from "./today-logic.ts";
+import { rowPlanOf } from "./row-plan.ts";
 import { TodayItemRow } from "./TodayItemRow.tsx";
 import { todayOrderOf } from "./today-order.ts";
 import { TodayPrevious } from "./TodayPrevious.tsx";
@@ -14,6 +15,8 @@ import styles from "./TodayStrip.module.css";
 
 interface TodayStripProps {
   readonly view: TodayView;
+  /** Kế hoạch ngày mai: menu của mục đưa vào, bỏ ra được (197). */
+  readonly plan: PlanView;
   /** Cờ và hạn theo id việc (150a), cùng nguồn với sticky. */
   readonly signals: ReadonlyMap<number, TaskSignal>;
   /** Khoá của menu đang mở trên cả trang (`menuKeys`). */
@@ -29,7 +32,7 @@ interface TodayStripProps {
 }
 
 /** Dải "Hôm nay" (147): các việc đã chọn cho hôm nay, đứng trên lưới sticky. */
-export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, onToggle, headExtra }: TodayStripProps) {
+export function TodayStrip({ view, plan, signals, openMenu, onMenu, busy, tickErrors, onToggle, headExtra }: TodayStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** Ngày mà người dùng đã mở danh sách hôm trước bị gập; sang ngày mới thì gập lại. */
@@ -116,6 +119,7 @@ export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, 
                   busy={busy}
                   order={todayOrderOf(view.day, openIds, row)}
                   onRemove={() => remove(row)}
+                  plan={rowPlanOf(plan, view, row, busy)}
                   tickFailed={failed.has(row.taskId)}
                   onToggle={(done) => onToggle(row.taskId, row.stickyId, row.title, done)}
                 />

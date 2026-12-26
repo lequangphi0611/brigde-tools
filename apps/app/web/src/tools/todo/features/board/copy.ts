@@ -150,6 +150,7 @@ export const todoCopy = {
   planTitle: "Ngày mai",
   addToPlan: (day: string): string => `Đưa vào ${day}`,
   removeFromPlan: (day: string): string => `Bỏ khỏi ${day}`,
+  keepsToday: "Vẫn giữ ở Hôm nay",
   planReminder: "Nên giữ khoảng 3 việc.",
   planActions: (day: string, title: string): string => `Thao tác trong ${day} cho ${title}`,
   addedToPlan: (title: string, day: string, at: number, of: number): string => `Đã đưa “${title}” vào ${day}, vị trí ${at} trên ${of}`,

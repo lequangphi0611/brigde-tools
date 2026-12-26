@@ -35,6 +35,8 @@ export interface RowPlan {
   /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */
   readonly busy: boolean;
   readonly chosen: boolean;
+  /** Việc đang ở Hôm nay và chưa có trong kế hoạch: nút có dòng nhắc (197). */
+  readonly keepsToday: boolean;
   /** Thứ và ngày của kế hoạch. */
   readonly day: string;
   readonly toggle: () => void;

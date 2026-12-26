@@ -10,7 +10,6 @@ import { refKey, suggest, takenRefs, taskCandidates, type Candidate, type Sugges
 import { PlanStrip } from "./PlanStrip.tsx";
 import { TodaySuggestions } from "./TodaySuggestions.tsx";
 import { TodayStrip } from "./TodayStrip.tsx";
-import type { PlanView } from "./today-logic.ts";
 import styles from "./TodayStrip.module.css";
 import { useNarrow } from "./use-narrow.ts";
 
@@ -18,8 +17,6 @@ interface TodayAreaProps extends Omit<ComponentProps<typeof TodayStrip>, "headEx
   /** Bảng như đang vẽ (đã áp lệnh đang gửi). */
   readonly board: BoardDto;
   readonly intents: ReadonlyMap<number, boolean>;
-  /** Khu Ngày mai (194). */
-  readonly plan: PlanView;
 }
 
 const GROUPS: readonly SuggestionGroup[] = ["soon", "important"];
@@ -134,6 +131,7 @@ export function TodayArea({ board, intents, plan, ...strip }: TodayAreaProps) {
     <div className={styles.zone}>
       <TodayStrip
         {...strip}
+        plan={plan}
         headExtra={
           total > 0 || shown ? (
             <span className={styles.suggestions}>

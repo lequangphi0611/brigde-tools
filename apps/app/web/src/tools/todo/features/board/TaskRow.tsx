@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { ActionRow } from "./ActionRow.tsx";
-import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconSunrise, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowPlan, type RowToday } from "./TaskArrange.tsx";
+import { PlanMenuItem } from "./PlanMenuItem.tsx";
 import { TaskDueEditor } from "./TaskDueEditor.tsx";
 import { TaskEditor } from "./TaskEditor.tsx";
 import { TaskSignals } from "./TaskSignals.tsx";
@@ -217,15 +218,7 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
               act={() => thenClose(today.toggle)}
             />
           )}
-          {plan === null ? null : (
-            <MenuItem
-              testId="todo-task-plan"
-              icon={<IconSunrise off={plan.chosen} />}
-              label={(plan.chosen ? todoCopy.removeFromPlan : todoCopy.addToPlan)(plan.day)}
-              busy={plan.busy}
-              act={() => thenClose(plan.toggle)}
-            />
-          )}
+          {plan === null ? null : <PlanMenuItem testId="todo-task-plan" plan={plan} onChoose={() => thenClose(plan.toggle)} />}
           {opener === null ? null : <MenuItem testId="todo-task-open-child" icon={<IconTurn to="child" {...MENU_ICON_12} />} label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}
           {mark === null || state !== "open" ? null : (
             <>
