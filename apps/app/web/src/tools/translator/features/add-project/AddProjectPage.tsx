@@ -20,7 +20,7 @@ export function AddProjectPage() {
   const onNavigate = (to: WizardLocation, options?: { readonly replace: boolean }): void =>
     void navigate({ to: "/projects/new", search: { step: to.step, ...(to.url !== undefined ? { url: to.url } : {}) }, replace: options?.replace ?? false });
   return (
-    <PageLayout topbar={<TopbarTitle>Thêm project</TopbarTitle>} data-testid="add-project-page">
+    <PageLayout width="form" topbar={<TopbarTitle>Thêm project</TopbarTitle>} data-testid="add-project-page">
       <div className={styles.body}>
         <p className="t-body">{isAdmin ? LEAD : `${LEAD} ${MEMBER_LEAD_EXTRA} ${MEMBER_LEAD_SELF_GRANT}`}</p>
         <AddProjectWizard flow="add" step={search.step} url={search.url} onNavigate={onNavigate} />

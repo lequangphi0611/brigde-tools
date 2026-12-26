@@ -28,8 +28,6 @@ export interface DraftRowView {
   readonly id: number;
   /** Ticket hoặc "—". */
   readonly ticket: string;
-  /** Tham chiếu hoặc "—". */
-  readonly ref: string;
   readonly description: string;
   /** "1h 30m" hoặc "Thiếu giờ". */
   readonly duration: string;
@@ -54,11 +52,9 @@ const HIDDEN: DraftBlockView = { kind: "hidden" };
 
 function rowOf(e: DayDraftEntryDto): DraftRowView {
   const ticket = e.logTicket ?? "";
-  const ref = e.workRef ?? "";
   return {
     id: e.id,
     ticket: ticket === "" ? copy.drafts.none : ticket,
-    ref: ref === "" ? copy.drafts.none : ref,
     description: e.description,
     duration: e.durationMinutes === null ? copy.drafts.missingDuration : formatWorklogDuration(e.durationMinutes * 60),
     minutes: e.durationMinutes,
@@ -80,5 +76,5 @@ export function draftBlockView(pageState: DayPageState, read: DayDraftsRead | un
     if (e.durationMinutes === null) missing += 1;
     else minutes += e.durationMinutes;
   }
-  return { kind: "list", date, rows: entries.map(rowOf), minutes, total: copy.drafts.total(formatWorklogDuration(minutes * 60)), missing };
+  return { kind: "list", date, rows: entries.map(rowOf), minutes, total: formatWorklogDuration(minutes * 60), missing };
 }

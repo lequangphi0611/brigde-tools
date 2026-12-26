@@ -3,10 +3,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconChevronLeft } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { PageLayout, TopbarActions } from "../../../../shared/ui/PageLayout.tsx";
 import type { SharedRuleSetDto, SharedRuleSetSummaryDto } from "../../shared/shared-rule-set-dto.ts";
 import { SharedRuleSetView } from "../../shared/SharedRuleSetView.tsx";
-import { setParamOf, useRuleSets, vnTimeLabel } from "../rules/index.ts";
+import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
+import { rulesTitle, setParamOf, useRuleSets, vnTimeLabel } from "../rules/index.ts";
 import { CopySharedDialog, type CopyTarget } from "./CopySharedDialog.tsx";
 import { sharedCopy } from "./shared-rules-copy.ts";
 import { detailViewOf, listStateOf, pageStateOfDetail, type SharedPageState } from "./shared-rules-logic.ts";
@@ -85,7 +86,7 @@ function Layout({ state, dialog, children }: { readonly state: SharedPageState; 
     <PageLayout
       topbar={
         <>
-          <TopbarTitle>{sharedCopy.title}</TopbarTitle>
+          <WorklogTrail parent={rulesTitle} to="/worklog-assistant/rules" title={sharedCopy.title} />
           <TopbarActions>
             <Link to="/worklog-assistant/rules" search={{}} className={`${styles.topLink} t-ui`} data-testid="worklog-shared-mine-link">
               <IconChevronLeft size={14} />
@@ -103,12 +104,16 @@ function Layout({ state, dialog, children }: { readonly state: SharedPageState; 
   );
 }
 
-function Note() {
+/** Phần giới thiệu; ở danh sách nói thêm vì sao không thấy bộ của mình (191 B8). */
+function Note({ list = false }: { readonly list?: boolean }) {
   return (
-    <div className={`${styles.note} t-meta`} data-testid="worklog-shared-note">
-      {sharedCopy.note.map((p) => (
-        <p key={p}>{p}</p>
-      ))}
+    <div className={`${styles.note} t-meta`}>
+      <div className={styles.noteText} data-testid="worklog-shared-note">
+        {sharedCopy.note.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </div>
+      {list ? <p data-testid="worklog-shared-own-note">{sharedCopy.ownNote}</p> : null}
     </div>
   );
 }
@@ -165,7 +170,7 @@ function ListMode({ gone, dialog, onCopy }: ModeProps & { readonly gone: boolean
   const state = listStateOf({ hasData: list.data !== undefined, isError: list.isError });
   return (
     <Layout state={state} dialog={dialog}>
-      <Note />
+      <Note list />
       {gone ? <Gone withLink={false} /> : null}
       {list.data === undefined ? (
         state === "error" ? (

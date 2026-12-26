@@ -126,8 +126,10 @@ test("AC-7 Tìm theo số issue, trùng số giữa hai repo", async ({ page, ha
   await expect(row(page, "I_A")).toBeVisible();
   await expect(row(page, "I_K")).toBeVisible();
   await expect(row(page, "I_D")).toHaveCount(0);
-  await expect(row(page, "I_A")).toContainText("acme/web#12");
-  await expect(row(page, "I_K")).toContainText("acme/api#12");
+  await expect(row(page, "I_A").getByTestId("issue-row-number")).toHaveText("#12");
+  await expect(row(page, "I_A")).toContainText("acme/web");
+  await expect(row(page, "I_K").getByTestId("issue-row-number")).toHaveText("#12");
+  await expect(row(page, "I_K")).toContainText("acme/api");
 
   await input.fill("");
   await input.fill("acme/api#12");
@@ -202,7 +204,8 @@ test("AC-10 Tìm chạy phía server, vượt trần 100 dòng", async ({ page, 
 
   await page.getByTestId("inbox-search-input").fill("最古");
   await expect(page.getByTestId("issue-row")).toHaveCount(1, T10);
-  await expect(row(page, "I_B1")).toContainText("acme/bulk#1");
+  await expect(row(page, "I_B1").getByTestId("issue-row-number")).toHaveText("#1");
+  await expect(row(page, "I_B1")).toContainText("acme/bulk");
   await expect(page.getByTestId("inbox-truncated")).toHaveCount(0);
 });
 
@@ -288,8 +291,7 @@ test("AC-13 Hợp đồng cũ của Inbox giữ nguyên", async ({ page, harness
 
   await open(page);
   await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible(T10);
-  await expect(page.getByText("Issue đã tải nội dung, mới cập nhật trước.")).toBeVisible(T10);
-  await expect(page.getByTestId("open-issue-url-input")).toBeVisible();
+  await expect(page.getByTestId("inbox-search-input")).toHaveAttribute("placeholder", /dán link issue/);
 
   await row(page, "I_A").getByRole("link").first().click();
   await expect(page).toHaveURL(/\/issues\/I_A$/);

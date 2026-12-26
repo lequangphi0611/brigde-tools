@@ -21,7 +21,6 @@ import type { RuleSetShare, SharedRuleSet, SharedRuleSetSummary } from "../conte
 import type { RuleSetDetail, RuleSetSnapshot, RuleSetSummary } from "../contexts/logging-rules/domain/rule-set.ts";
 import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruction.ts";
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
-import { MAX_REFERENCE_PATTERN_LENGTH } from "../contexts/logging-rules/domain/reference-pattern.ts";
 import type { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
@@ -109,7 +108,7 @@ const reminderTimesSchema = z.object({ times: z.array(z.unknown()) }).strict();
  */
 const MAX_BODY_ARRAY = 1000;
 /**
- * Trần độ dài một chuỗi thô (đơn vị UTF-16, trước trim/NFC). Gấp nhiều lần chuỗi hợp lệ dài nhất (mẫu 300 code point ≤ 600 đơn vị kể cả
+ * Trần độ dài một chuỗi thô (đơn vị UTF-16, trước trim/NFC). Gấp nhiều lần chuỗi hợp lệ dài nhất (khoá ticket, repo ≤ 300 code point ≤ 600 đơn vị kể cả
  * ký tự ngoài BMP; dạng NFD tiếng Việt ≤ 3 code point/ký tự = 900), nên chuỗi hợp lệ hay chỉ hơi quá giới hạn vẫn tới domain và nhận đúng
  * `too_long`; chỉ chuỗi vô lý mới bị chặn ở đây.
  */
@@ -123,7 +122,6 @@ const projectMappingInputSchema = z
     defaultLogTicket: rawString.nullable(),
     workTypeTickets: z.array(z.object({ workType: rawString, ticket: rawString }).strict()).max(MAX_BODY_ARRAY),
     signals: z.object({ jiraPrefixes: rawStrings, repos: rawStrings, keywords: rawStrings }).strict(),
-    referencePatterns: rawStrings,
   })
   .strict();
 /**
@@ -176,8 +174,7 @@ export function maxValidRuleSetBodyBytes(): number {
     str(L.projectLength) +
     str(MAX_LOG_TICKET_LENGTH) +
     L.workTypeTickets * (30 + str(L.workTypeLength) + str(MAX_LOG_TICKET_LENGTH)) +
-    L.signalItems * (str(MAX_JIRA_PREFIX_LENGTH) + str(L.repoLength) + str(L.keywordLength)) +
-    L.referencePatterns * str(MAX_REFERENCE_PATTERN_LENGTH);
+    L.signalItems * (str(MAX_JIRA_PREFIX_LENGTH) + str(L.repoLength) + str(L.keywordLength));
   // 094: `ruleSetId` (số) + `instruction` hợp lệ dài nhất (`\n`/`\t` escape 2 byte, mọi ký tự khác ≤ 4 byte).
   const extra094 = 40 + 20 + str(MAX_INSTRUCTION_LENGTH);
   return 100 + L.rows * row + extra094;
@@ -227,10 +224,12 @@ const logBatchBodySchema = z
   .object({
     days: z.array(z.object({ date: z.string().max(100), version: z.number() }).strict()).max(MAX_RAW_LOG_BATCH_DAYS),
     entryIds: z.array(z.number()).max(MAX_RAW_LOG_BATCH_ENTRY_IDS),
+    // 192 AC-30: giờ bắt đầu hộp xác nhận đã hiện; vắng với tab mở từ bản cũ.
+    starts: z.array(z.object({ entryId: z.number(), startTime: z.string().max(10) }).strict()).max(MAX_RAW_LOG_BATCH_ENTRY_IDS).optional(),
   })
   .strict();
-/** Trần byte của thân `POST /log-batch`: 100 ngày × ~150 byte + 1000 id × ~25 byte + dư. */
-export const MAX_LOG_BATCH_BODY_BYTES = 1024 + MAX_RAW_LOG_BATCH_DAYS * 150 + MAX_RAW_LOG_BATCH_ENTRY_IDS * 25;
+/** Trần byte của thân `POST /log-batch`: 100 ngày × ~150 byte + 1000 id × ~25 byte + 1000 giờ × ~70 byte + dư. */
+export const MAX_LOG_BATCH_BODY_BYTES = 1024 + MAX_RAW_LOG_BATCH_DAYS * 150 + MAX_RAW_LOG_BATCH_ENTRY_IDS * 95;
 
 /** (113 D-4) Worklog trong DTO `GET /worklogs`: khoá `description` chỉ có khi khác `null`; các khoá khác như 090 D-6. */
 function myWorklogDtoOf({ description, ...worklog }: MyWorklog) {
@@ -752,6 +751,13 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     const outcome = deps.getDraftDay.read(actorOf(c), date);
     if (!outcome.ok) return c.json({ error: outcome.error }, 400);
     return c.json({ date: outcome.date, today: outcome.today, version: outcome.version, entries: outcome.entries });
+  });
+
+  // 192 AC-32: ngày còn nháp trong 31 ngày tới hôm nay. Chỉ đọc DB của app, không gọi Jira.
+  api.route("GET", `${base}/drafts/pending`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (Object.keys(c.req.queries()).length > 0) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.getDraftDay.pending(actorOf(c)));
   });
 
   api.route("PUT", `${base}/drafts/:date`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES }, async (c: Context) => {

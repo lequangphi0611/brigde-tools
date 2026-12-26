@@ -162,13 +162,19 @@ Hai lớp, cả hai phải qua: thuộc danh sách cho phép ở mục Quyết �
 Mật khẩu không có trong dòng nào. Dòng `FAIL` không chứa đường dẫn.
 
 ## Quyết định
-- Theo ADR-0074. Tác vụ bị tắt (disable), không bị gỡ, để quay về chỉ cần bật lại.
+- Theo ADR-0076. Tác vụ bị tắt (disable), không bị gỡ, để quay về chỉ cần bật lại.
 - Danh sách cho phép của phần để rõ: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `apps`, `packages`, `scripts`, `config/claude-cli.example.json`. Thêm thư mục gốc mới mà build cần thì phải thêm vào danh sách; test dựng cây và build ở trên bắt được chỗ thiếu.
 - File gói để ở Downloads, không ở Desktop, vì Desktop trên máy công ty có thể đồng bộ lên OneDrive.
 - Phần dở nằm ở một chỗ cố định `<installRoot>\pack-tmp`: lần sau biết đúng chỗ mà xoá, đường dẫn ngắn, và `tar.exe` chỉ nhận tên file ASCII dù tên user có dấu.
 - Khoá chủ hỏng không chặn đóng gói: trên máy cũ các key đó cũng đã không mở được.
 - Log đọc vào bộ nhớ rồi mới niêm phong, vì log có giới hạn cỡ (xoay vòng) và nhờ vậy lỗi đọc log tách hẳn khỏi lỗi ghi gói (ổ đầy vẫn phải dừng).
 - Ctrl+C sau khi nhập mật khẩu không giết lệnh ngay, vì như thế app nằm im mà không ai biết.
+
+## Hiệu năng
+- Cỡ dữ liệu thật và trần (số hàng, số mục, độ dài nội dung): cả `app.db`, log và mã nguồn của bản đang chạy; mỗi phần đọc ghi theo luồng, trần 64 GiB mỗi phần. Chưa đo với dữ liệu thật.
+- Mở màn hoặc bấm nút phát bao nhiêu request; mấy lần gọi hệ ngoài (GitHub, Jira, Slack): không.
+- Gọi AI: không.
+- Chờ quá 1 giây thì người dùng thấy gì, có huỷ hay làm việc khác được không: mỗi bước in `[pack] STEP <tên>`; app dừng từ `stop`. Ctrl+C thì huỷ và app chạy lại.
 
 ## Ngoài phạm vi
 - Đóng gói trên macOS, đóng gói thử khi app vẫn chạy, tự chép gói sang Mac, chọn bỏ bớt phần.
@@ -183,7 +189,7 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 2. **Hạ tầng:** `disable`, gộp WAL, dựng và nén gói, bắt Ctrl+C. AC-1, 4, 6.
 3. **Lệnh `pack`:** `PackService`, nối `run-service.ts`, `main.ts`. AC-1 đến 5.
 4. **Khứ hồi và build từ danh sách.** AC-1, 1b, 4, 6.
-5. **Tài liệu:** `docs/operations/README.md`, `macos.md`, bảng P1, P2, P7, ADR-0074, `operations.md`, roadmap. AC-7, 8.
+5. **Tài liệu:** `docs/operations/README.md`, `macos.md`, bảng P1, P2, P7, ADR-0076, `operations.md`, roadmap. AC-7, 8.
 
 **Cắt được nếu cần:** bắt Ctrl+C.
 
@@ -198,7 +204,7 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 4 Implement | 2026-12-24 | Bước 1 đến 5: `git log --grep "(183"`. Không dependency mới, không migration, không file test Windows nào bị sửa |
 | 5 Verify | 2026-12-24 | Tại chỗ: typecheck, cả bộ unit, e2e lock check xanh. E2e chạy ở CI của PR #50. Chạy thử trên Linux qua terminal giả lập với scrypt và `tar` thật: hai danh sách, mật khẩu không hiện, Ctrl+C lúc dừng app thì app chạy lại |
 | 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
-| 6 Review | 2026-12-24 | reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và dữ liệu đang chạy): không thấy đường lộ bí mật; 1 must-fix (Ctrl+C lúc nén bị bỏ qua vì `tar.exe` không nhận), 1 should-fix (khoá chủ có thể rớt khỏi gói mà vẫn báo OK), 5 nit. Đã sửa hết, có test. advisor (audit cả chiến dịch): không có mục `chặn`; sửa trong lượt này: quay về Windows phải gỡ app trên Mac chứ không chỉ `stop`, dọn dữ liệu còn trên máy cũ, bước thử trên Mac trước khi dọn |
+| 6 Review | 2026-12-24 | Độc lập: reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và dữ liệu đang chạy): không thấy đường lộ bí mật; 1 must-fix (Ctrl+C lúc nén bị bỏ qua vì `tar.exe` không nhận), 1 should-fix (khoá chủ có thể rớt khỏi gói mà vẫn báo OK), 5 nit. Đã sửa hết, có test. advisor (audit cả chiến dịch): không có mục `chặn`; sửa trong lượt này: quay về Windows phải gỡ app trên Mac chứ không chỉ `stop`, dọn dữ liệu còn trên máy cũ, bước thử trên Mac trước khi dọn |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên máy thật: P1, P1b, P2, P7 |
-| User duyệt | 2026-12-25 | Bốn điểm bảo mật tự chốt: khoá chủ hỏng vẫn đóng gói; thiếu thứ đã hứa thì dừng; lọc hai lớp phần để rõ; phần dở ở `pack-tmp`. Ghi ở ADR-0074, mục "Điểm bảo mật chốt khi triển khai" |
+| User duyệt | 2026-12-25 | Bốn điểm bảo mật tự chốt: khoá chủ hỏng vẫn đóng gói; thiếu thứ đã hứa thì dừng; lọc hai lớp phần để rõ; phần dở ở `pack-tmp`. Ghi ở ADR-0076, mục "Điểm bảo mật chốt khi triển khai" |

@@ -1,1 +1,2 @@
-export { OpenIssueForm } from "./OpenIssueForm.tsx";
+export { OpenByLinkRow } from "./OpenByLinkRow.tsx";
+export { useOpenIssue } from "./use-open-issue.ts";

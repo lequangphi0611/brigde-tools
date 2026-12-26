@@ -20,14 +20,13 @@ export const viewCopy = {
     prefixes: "Tiền tố Jira",
     repos: "Repo",
     keywords: "Từ khoá",
-    patterns: "Mẫu tham chiếu",
   },
   kind: { A: "A — log trên chính ticket đang làm", B: "B — log vào ticket cố định của dự án" },
   blank: "—",
   blankSr: "không có",
 } as const;
 
-/** Một dự án đã dựng sẵn để hiện chỉ đọc. Ô trống: `null` (ticket, loại việc) hoặc mảng rỗng (dấu hiệu, mẫu). */
+/** Một dự án đã dựng sẵn để hiện chỉ đọc. Ô trống: `null` (ticket, loại việc) hoặc mảng rỗng (dấu hiệu). */
 export interface SharedRowView {
   readonly title: string;
   readonly kind: string;
@@ -36,7 +35,6 @@ export interface SharedRowView {
   readonly workTypes: string | null;
   /** Mỗi nhóm dấu hiệu không rỗng một dòng: "Tiền tố Jira: …", "Repo: …", "Từ khoá: …". */
   readonly signals: readonly string[];
-  readonly patterns: readonly string[];
 }
 
 /** Dự án thứ `index` (từ 0) → dòng hiển thị (thuần). */
@@ -52,6 +50,5 @@ export function sharedRowView(m: ProjectMappingDto, index: number): SharedRowVie
     defaultTicket: m.defaultLogTicket,
     workTypes: m.workTypeTickets.length === 0 ? null : m.workTypeTickets.map((w) => `${w.workType}: ${w.ticket}`).join(", "),
     signals: groups.filter(([, items]) => items.length > 0).map(([label, items]) => `${label}: ${items.join(", ")}`),
-    patterns: m.referencePatterns,
   };
 }

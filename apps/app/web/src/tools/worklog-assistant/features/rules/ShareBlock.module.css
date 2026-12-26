@@ -1,5 +1,5 @@
-/* Khối "Share bộ rule" (100 mục UI): sau thanh chọn bộ, trước dòng phiên bản; viền --border, --radius-lg; cột gap --space-2; chỉ token. */
-.block { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+/* Khối "Share bộ rule" (100 mục UI): sau thanh chọn bộ, trước dòng phiên bản; ngăn bằng đường kẻ (192); cột gap --space-2; chỉ token. */
+.block { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-4) 0 0; border-top: 1px solid var(--border-subtle); }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
 .title { margin: 0; }
 .status { min-width: 0; }

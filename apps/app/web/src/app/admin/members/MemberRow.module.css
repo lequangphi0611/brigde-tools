@@ -5,11 +5,6 @@
 .label { display: none; color: var(--ink-muted); }
 .name, .cell, .actions { min-width: 0; }
 .line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-pill); }
-.ok { color: var(--status-ok); background: var(--status-ok-bg); }
-.warning { color: var(--status-warning); background: var(--status-warning-bg); }
-.locked { color: var(--status-paused); background: var(--surface-2); }
-.chip { padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--ai); background: var(--ai-soft); }
 .meta { color: var(--ink-muted); }
 .access { margin: 0; }
 /* (083) Các dòng meta ở ô Trạng thái, Vào qua, Đăng nhập cuối (dạng bảng): mỗi dòng một hàng chữ, dài quá thì cắt bằng "…" (chữ đủ ở `title`), để font hẹp/rộng khác Segoe không làm hàng vượt 64px (063 AC-4). Dạng thẻ (≤ 1199px) vẫn xuống dòng. */
@@ -26,3 +21,4 @@
   .actions { position: absolute; top: var(--space-2); right: var(--space-2); }
   .oneLine { white-space: normal; overflow: visible; }
 }
+.note { margin-top: var(--space-1); color: var(--status-ok); }

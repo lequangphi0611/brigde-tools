@@ -17,9 +17,8 @@ const INPUT: ProjectMappingInput[] = [
     defaultLogTicket: "SMLOG-1",
     workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["https://ghes.e2e.test/sao-mai/{tên}/issues/{số}", "sao-mai/{tên}#{số}"],
   },
-  { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
 ];
 function contentOf(rows: ProjectMappingInput[]): RuleSetContent {
   const r = parseProjectMappings(rows);
@@ -27,7 +26,7 @@ function contentOf(rows: ProjectMappingInput[]): RuleSetContent {
   return { rows: r.rows, instruction: "" };
 }
 const V1 = contentOf(INPUT);
-const V2 = contentOf([...INPUT, { ...INPUT[1]!, project: "Ops", referencePatterns: ["OPS-{số}"] }]);
+const V2 = contentOf([...INPUT, { ...INPUT[1]!, project: "Ops" }]);
 
 describe("093/094 SqliteRuleSetRepository (093 D-5 AC-12, 094 D-5 AC-10)", () => {
   let db: Database;
@@ -133,6 +132,8 @@ describe("093/094 SqliteRuleSetRepository (093 D-5 AC-12, 094 D-5 AC-10)", () =>
     const raw093 = '{"rows":[{"project":"Core API","kind":"A","defaultLogTicket":null,"workTypeTickets":[],"signals":{"jiraPrefixes":["CORE"],"repos":[],"keywords":[]},"referencePatterns":["CORE-{số}"]}]}';
     db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, 1, ?, ?)").run(set.id, raw093, T0);
     expect(repo.version(set.id, 1)?.content.instruction).toBe("");
+    // 192 AC-29: phiên bản cũ còn mẫu tham chiếu vẫn đọc được, mẫu bị bỏ.
+    expect(repo.version(set.id, 1)?.content.rows).toEqual([V1.rows[1]]);
     const longCtl = JSON.stringify({ rows: [], instruction: `${"x".repeat(5000)}\u0001` });
     db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, 2, ?, ?)").run(set.id, longCtl, T0);
     expect(repo.version(set.id, 2)?.content.instruction).toHaveLength(5001);
@@ -182,12 +183,13 @@ describe("093/094 SqliteRuleSetRepository (093 D-5 AC-12, 094 D-5 AC-10)", () =>
       referencePatterns: ["không-chỗ-trống"],
     });
     const stored = { rows: Array.from({ length: 51 }, (_, i) => row(i)) };
+    const read = { rows: stored.rows.map(({ referencePatterns: _dropped, ...r }) => r), instruction: "" };
     expect(parseProjectMappings(stored.rows).ok, "vi phạm luật hiện hành").toBe(false);
     const set = repo.create(7, "Bộ rule 1", true, T0);
     const raw = JSON.stringify(stored);
     db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, 1, ?, ?)").run(set.id, raw, T0);
-    expect(repo.currentVersion(set.id)).toEqual({ ruleSetId: set.id, version: 1, savedAt: T0, content: { ...stored, instruction: "" } });
-    expect(repo.version(set.id, 1)?.content).toEqual({ ...stored, instruction: "" });
+    expect(repo.currentVersion(set.id)).toEqual({ ruleSetId: set.id, version: 1, savedAt: T0, content: read });
+    expect(repo.version(set.id, 1)?.content).toEqual(read);
   });
 
   it("clearAllTables (POST /__test__/reset) làm rỗng hai bảng (cả bộ đã xoá) và đặt lại ID (093 AC-15, 094 AC-10)", () => {

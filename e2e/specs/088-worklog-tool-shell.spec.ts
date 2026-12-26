@@ -119,7 +119,7 @@ async function runCheck(page: Page): Promise<Locator> {
   return result;
 }
 const toolGroups = (page: Page) =>
-  page.getByTestId("app-sidebar").locator("li[data-tool]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tool")));
+  page.getByTestId("app-sidebar").locator("li[data-tool], li[data-nav-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tool") ?? e.getAttribute("data-nav-group")));
 
 async function login(page: Page, username: string, password: string) {
   await page.goto("/login");
@@ -136,14 +136,14 @@ test("AC-1 Admin thấy tool trong sidebar và mở trang tool khi chưa đặt 
   const group = sidebar.locator(`li[data-tool="${TOOL}"]`);
   await expect(group).toBeVisible(T10);
   await expect(group).toContainText("Worklog Assistant");
-  await expect.poll(() => toolGroups(page), T10).toEqual(["translator", TOOL, "todo", "slack-catchup", "admin"]);
+  await expect.poll(() => toolGroups(page), T10).toEqual(["translator", TOOL, "todo", "slack-catchup", "setup", "admin"]);
   await expect
-    .poll(() => group.locator('[data-testid^="nav-worklog-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
-    .toEqual(["nav-worklog-day", "nav-worklog-home", "nav-worklog-jira-settings"]);
-  await expect(group.getByTestId("nav-worklog-home")).toHaveText(/Kết nối Jira/);
-  await expect(group.getByTestId("nav-worklog-jira-settings")).toHaveText(/Cài đặt Jira/);
+    .poll(() => sidebar.locator('[data-testid^="nav-worklog-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
+    .toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules", "nav-worklog-jira-settings"]);
+  await expect(sidebar.getByTestId("nav-worklog-home")).toHaveText(/Kết nối Jira/);
+  await expect(sidebar.getByTestId("nav-worklog-jira-settings")).toHaveText(/Cài đặt Jira/);
 
-  await group.getByTestId("nav-worklog-home").click();
+  await sidebar.getByTestId("nav-worklog-home").click();
   await expect(page).toHaveURL(/\/worklog-assistant$/, T10);
   const home = page.getByTestId("worklog-home");
   await expect(home).toHaveAttribute("data-state", "unset", T10);
@@ -181,7 +181,7 @@ test("AC-2 Member được cấp tool thấy trang tool, không thấy mục cà
   await page.goto(HOME_URL);
   const home = page.getByTestId("worklog-home");
   await expect(home).toHaveAttribute("data-state", "unset", T10);
-  await expect.poll(() => toolGroups(page), T10).toEqual([TOOL]);
+  await expect.poll(() => toolGroups(page), T10).toEqual([TOOL, "setup"]);
   await expect(page.getByTestId("nav-worklog-home")).toBeVisible();
   await expect(page.getByTestId("nav-worklog-jira-settings")).toHaveCount(0);
   await expect(page.getByTestId("app-sidebar")).not.toContainText("Cài đặt Jira");
@@ -310,9 +310,9 @@ test("AC-5 Link mời cấp Worklog Assistant không kèm project", async ({ pag
   await page.getByTestId("invite-submit").click();
 
   await expect(page.getByTestId("sidebar-user")).toContainText("wl-user", T10);
-  await expect(page).toHaveURL(/\/worklog-assistant$/, T10);
-  await expect(page.getByTestId("worklog-home")).toBeVisible(T10);
-  await expect.poll(() => toolGroups(page), T10).toEqual([TOOL]);
+  await expect(page).toHaveURL(/\/worklog-assistant\/day$/, T10);
+  await expect(page.getByTestId("worklog-day")).toBeVisible(T10);
+  await expect.poll(() => toolGroups(page), T10).toEqual([TOOL, "setup"]);
   await expect(page.getByTestId("no-access-page")).toHaveCount(0);
 
   // Admin chọn cả Worklog Assistant và một project translator.
@@ -396,14 +396,14 @@ test("AC-7 Trang mặc định cho người không thấy translator", async ({ 
 
   // Đăng nhập: về / rồi chuyển tiếp tới trang tool.
   await login(page, MAI, PASSWORD);
-  await expect(page).toHaveURL(/\/worklog-assistant$/, T10);
-  await expect(page.getByTestId("worklog-home")).toBeVisible(T10);
+  await expect(page).toHaveURL(/\/worklog-assistant\/day$/, T10);
+  await expect(page.getByTestId("worklog-day")).toBeVisible(T10);
   await expect(page.getByTestId("no-access-page")).toHaveCount(0);
 
   // Mở thẳng /.
   await page.goto("/");
-  await expect(page).toHaveURL(/\/worklog-assistant$/, T10);
-  await expect(page.getByTestId("worklog-home")).toBeVisible(T10);
+  await expect(page).toHaveURL(/\/worklog-assistant\/day$/, T10);
+  await expect(page.getByTestId("worklog-day")).toBeVisible(T10);
   await expect(page.getByTestId("no-access-page")).toHaveCount(0);
 
   // Hành vi cũ giữ nguyên: member có translator vẫn ở Inbox.

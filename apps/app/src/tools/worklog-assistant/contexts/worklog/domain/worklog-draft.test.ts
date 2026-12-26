@@ -29,7 +29,6 @@ const RULES: DraftRuleSet = {
       defaultLogTicket: "SM-1",
       workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
       signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-      referencePatterns: [],
     },
   ],
 };

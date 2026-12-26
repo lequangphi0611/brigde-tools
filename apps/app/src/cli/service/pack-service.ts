@@ -95,7 +95,7 @@ interface Agreed {
 }
 
 /**
- * `bridge-tools.cmd pack` (183, ADR-0074): đóng gói app, dữ liệu, bí mật và log để chuyển sang máy khác, rồi tắt app trên máy này.
+ * `bridge-tools.cmd pack` (183, ADR-0076): đóng gói app, dữ liệu, bí mật và log để chuyển sang máy khác, rồi tắt app trên máy này.
  * Dữ liệu trên máy này không bị đổi. Lỗi ở bất kỳ bước nào trước khi có file gói thì app chạy lại như cũ.
  */
 export class PackService {

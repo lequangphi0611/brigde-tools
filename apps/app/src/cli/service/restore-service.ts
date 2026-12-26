@@ -55,7 +55,7 @@ interface Paths {
 }
 
 /**
- * `service restore` (180, ADR-0074), chạy từ mã nguồn trong gói chuyển máy. Hai chặng: nhận dữ liệu (trọn vẹn hoặc không gì cả),
+ * `service restore` (180, ADR-0076), chạy từ mã nguồn trong gói chuyển máy. Hai chặng: nhận dữ liệu (trọn vẹn hoặc không gì cả),
  * rồi cài và chạy app. Ngắt ở đâu thì chạy lại cũng làm tiếp được; dữ liệu đã nhận không bao giờ bị ghi đè.
  */
 export class RestoreService {

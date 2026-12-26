@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đánh dấu \"Quan trọng\" hoặc \"Đặt hạn\" cho từng việc trên bảng Todo qua menu của việc, rồi thấy chữ đó ngay dưới tên việc."
+    }
+  ]
+}

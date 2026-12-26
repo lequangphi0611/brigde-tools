@@ -12,24 +12,22 @@ const SAO_MAI: ProjectMappingDto = {
     { workType: "review", ticket: "SMLOG-3" },
   ],
   signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web", "sao-mai/api"], keywords: [] },
-  referencePatterns: ["sao-mai/{tên}#{số}"],
 };
 
 describe("100 sharedRowView", () => {
-  it("tiêu đề, kiểu, ticket, loại việc nối ', ', dấu hiệu theo nhóm (bỏ nhóm rỗng), mẫu", () => {
+  it("tiêu đề, kiểu, ticket, loại việc nối ', ', dấu hiệu theo nhóm (bỏ nhóm rỗng)", () => {
     expect(sharedRowView(SAO_MAI, 0)).toEqual({
       title: "Dự án 1 · Sao Mai",
       kind: "B — log vào ticket cố định của dự án",
       defaultTicket: "SMLOG-1",
       workTypes: "họp: SMLOG-2, review: SMLOG-3",
       signals: ["Tiền tố Jira: SM", "Repo: sao-mai/web, sao-mai/api"],
-      patterns: ["sao-mai/{tên}#{số}"],
     });
   });
 
   it("ô trống → null / []; kiểu A", () => {
-    const core: ProjectMappingDto = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: ["core"] }, referencePatterns: ["CORE-{số}"] };
-    expect(sharedRowView(core, 1)).toEqual({ title: "Dự án 2 · Core API", kind: "A — log trên chính ticket đang làm", defaultTicket: null, workTypes: null, signals: ["Từ khoá: core"], patterns: ["CORE-{số}"] });
+    const core: ProjectMappingDto = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: ["core"] } };
+    expect(sharedRowView(core, 1)).toEqual({ title: "Dự án 2 · Core API", kind: "A — log trên chính ticket đang làm", defaultTicket: null, workTypes: null, signals: ["Từ khoá: core"] });
   });
 
   it("copy cố định", () => {

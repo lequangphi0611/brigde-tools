@@ -308,12 +308,21 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 155 ✅ | (Bugfix, 2026-12-23, từ lượt dùng thử 146b) Todo: dán nhiều dòng thì danh sách cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối | todo, web | – | S | 146 |
 | 156 ✅ | **Sao lưu `app.db` định kỳ** khi app đang chạy, để dữ liệu gõ tay (Todo) không mất khi DB hỏng hoặc xoá nhầm (không gồm rollback qua migration và hỏng ổ); user yêu cầu 2026-12-23, làm trước khi dùng thật Todo | Vận hành | có (nhỏ, `/status` khi lỗi) | S | 004, 020b |
 | 161 ✅ | (Bugfix, 2026-12-24) E2e 092 "nhắc giờ Worklog" đỏ ngẫu nhiên ở AC-5, AC-9, AC-12; chỉ sửa cách test chờ và đọc response | Test | – | S | 092 |
+| 193 ✅ | (Bugfix, 2026-12-26) E2e 102 "Jira Cloud" đỏ ngẫu nhiên ở AC-2; chỉ sửa cách test đọc response | Test | – | S | 102, 161 |
 
 ### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
 
 Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Coach](tools/prompt-coach/roadmap.md) trước. Việc dùng số liệu không chứa nội dung từ 137 (vd. loại chờ duyệt hay gặp) để gợi ý sửa cấu hình harness: xét khi `/roadmap replan prompt-coach`, chưa có số story. Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi theo vision đã duyệt.
 
 ---
+
+## Rà soát và cải thiện giao diện (user yêu cầu 2026-12-25, chiến dịch `ui-polish`)
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 190 ✅ | Rà soát và đánh bóng UI, vòng 1 | shell web + mọi tool | có | M | – |
+| 191 ✅ | Rà soát và đánh bóng UI, vòng 2 | shell web + mọi tool | có | M | 190 |
+| 192 ✅ | Menu và bố cục mới: menu một cột thu gọn được, giữ chỗ khi đọc issue, bảng nháp log work chỉ rõ dòng bị chặn | shell web + mọi tool | có | L | 191 |
 
 ## Có gì mới sau mỗi lần deploy — epic release-notes (approved 2026-12-16)
 
@@ -343,7 +352,7 @@ Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/
 | 181 ✅ | **Đặt máy chủ GitHub trong `config.json`** thay cho biến môi trường `GH_HOST`; biến vẫn thắng nên bản đang chạy không đổi. [Spec](../features/181-gh-host-in-app-config/spec.md) | Vận hành | – | S | – |
 | 179 ✅ | **Cài và chạy nền trên macOS:** install, start, stop, restart, status, uninstall, user bằng cùng bộ lệnh với Windows; hướng dẫn dùng Mac làm server. [Spec](../features/179-macos-background-service/spec.md), ADR-0075 | Vận hành | – | M | 181 |
 | 182 ✅ | **Deploy và rollback trên macOS** từ zip GitHub, giữ sao lưu DB và tự rollback như Windows. [Spec](../features/182-macos-deploy-rollback/spec.md) | Vận hành | – | S | 179 |
-| 180 ✅ | **Khôi phục trên máy mới:** định dạng gói đã mã hoá, và một lệnh trên Mac để build, khôi phục, chạy. [Spec](../features/180-restore-on-new-machine/spec.md), ADR-0074 | Vận hành | – | M | 179, 181 |
+| 180 ✅ | **Khôi phục trên máy mới:** định dạng gói đã mã hoá, và một lệnh trên Mac để build, khôi phục, chạy. [Spec](../features/180-restore-on-new-machine/spec.md), ADR-0076 | Vận hành | – | M | 179, 181 |
 | 183 ✅ | **Đóng gói trên Windows** bằng một lệnh: app, DB, bí mật, log, mã hoá bằng mật khẩu; máy cũ dừng hẳn sau khi xong. [Spec](../features/183-pack-for-new-machine/spec.md) | Vận hành | – | M | 180 |
 
 **Xong khi:** trên Mac mini thật, một lệnh khôi phục được gói tạo từ máy Windows; đăng nhập bằng tài khoản cũ, thấy dữ liệu cũ, key AI và token Jira dùng được ngay; khởi động lại máy và đăng nhập thì app tự chạy; deploy được một zip mới trên Mac; bản Windows vẫn deploy được.

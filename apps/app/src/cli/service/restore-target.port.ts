@@ -1,4 +1,4 @@
-/** Port: `dataDir` của máy mới lúc khôi phục (180, ADR-0074 mục 12). Dữ liệu dựng ở thư mục tạm cạnh đó rồi mới đổi tên một lần. */
+/** Port: `dataDir` của máy mới lúc khôi phục (180, ADR-0076 mục 12). Dữ liệu dựng ở thư mục tạm cạnh đó rồi mới đổi tên một lần. */
 export interface RestoreTarget {
   /** `dataDir` là symlink tới một thư mục thì trả thư mục thật, vì không đổi tên lên symlink được; còn lại giữ nguyên. */
   followLink(dataDir: string): string;

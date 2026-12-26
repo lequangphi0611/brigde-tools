@@ -130,6 +130,7 @@ test("AC-A2 Comment mới được dịch làm issue đã đọc thành chưa đ
   await seedNew(harness, [issueA()]);
   await harness.runTranslation();
   await readByOpening(page, "I_A");
+  await page.goto("about:blank"); // rời trang issue: bản dịch mới tới lúc đang xem thì app tính là đã đọc, đúng luật
 
   await harness.setClock("2026-12-01T03:10:00Z");
   await harness.seedIssues([
@@ -137,7 +138,6 @@ test("AC-A2 Comment mới được dịch làm issue đã đọc thành chưa đ
   ]);
   await harness.runPoll();
   await harness.runTranslation();
-
   await openHome(page);
   await expect(bellCount(page)).toHaveText("1", T10);
   await expect(unreadMark(page, "I_A")).toBeVisible(T10);
@@ -149,12 +149,12 @@ test("AC-A3 Nội dung sửa được dịch lại thì chưa đọc (không có
   const toastsBefore = await harness.toasts();
   expect(toastsBefore).toHaveLength(1);
   await readByOpening(page, "I_A");
+  await page.goto("about:blank"); // rời trang issue: bản dịch mới tới lúc đang xem thì app tính là đã đọc, đúng luật
 
   await harness.setClock("2026-12-01T03:05:00Z");
   await harness.seedIssues([issueA({ body: "修正後の本文", updatedAt: "2026-12-01T03:05:00Z" })]);
   await harness.runPoll();
   await harness.runTranslation();
-
   await openHome(page);
   await expect(bellCount(page)).toHaveText("1", T10);
   expect(await harness.toasts()).toEqual(toastsBefore);

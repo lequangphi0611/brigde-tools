@@ -6,17 +6,26 @@ import { IconClock, IconExternal, IconRetry, IconWarn } from "../../../../shared
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { copy } from "./chat-copy.ts";
+import type { EditTarget } from "./edit-request.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
-import { noticeForFlavor, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
+import { noticeForFlavor, canEditLine, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
+import type { LogBatchPreviewDto, LogBatchResultDto } from "./api.ts";
 
 interface LogBatchDialogProps {
+  /** Ngày đang mở trên bảng và còn thay đổi chưa lưu không: quyết dòng nào được "Sửa dòng này". */
+  readonly boardDate: string | null;
+  readonly boardDirty: boolean;
+  readonly onEditLine: (target: EditTarget) => void;
   /** Ngày gửi cho preview: `[ngày đang xem]` từ bảng, 31 ngày tới hôm nay từ "Log đi". */
   readonly dates: readonly string[];
   readonly onClose: () => void;
   /** Có response của lô (200, `draft_changed`, `lines_blocked`, không response): làm mới nháp các ngày, Đã log, nhắc. */
   readonly onRefresh: (dates: readonly string[]) => void;
+  /** 192: kết quả lần kiểm / lần log, trang giữ lại để nhắc trên bảng nháp sau khi đóng hộp. */
+  readonly onChecked: (preview: LogBatchPreviewDto) => void;
+  readonly onLogged: (sent: LogBatchPreviewDto, result: LogBatchResultDto) => void;
 }
 
 const t = copy.logBatch;
@@ -25,7 +34,7 @@ const t = copy.logBatch;
  * Hộp xác nhận và kết quả log lên Jira (096 UI-2): `Dialog` `wide`, `data-state` = checking | ready | logging | done | error. Đầu (tiêu đề,
  * focus đầu để Enter không ghi Jira), thân cuộn (vùng alert, tóm tắt, ngày, ticket, dòng; hoặc kết quả theo dòng), chân đứng yên (nút).
  */
-export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProps) {
+export function LogBatchDialog({ dates, boardDate, boardDirty, onEditLine, onClose, onRefresh, onChecked, onLogged }: LogBatchDialogProps) {
   const titleId = useId();
   const summaryId = useId();
   const resultSummaryId = useId();
@@ -45,6 +54,14 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
   useEffect(() => {
     if (phase === "done") resultRef.current?.focus();
   }, [phase]);
+
+  useEffect(() => {
+    if (preview !== null) onChecked(preview);
+  }, [preview, b.readAt]);
+  const logged = b.batch?.kind === "done" ? b.batch.result : null;
+  useEffect(() => {
+    if (logged !== null && preview !== null) onLogged(preview, logged);
+  }, [logged]);
 
   const describedBy = phase === "done" ? resultSummaryId : phase === "error" ? noticeId : view !== null ? summaryId : undefined;
   const logging = phase === "logging";
@@ -87,7 +104,16 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
           </p>
         ) : null}
 
-        {showSelection ? <SelectionBody view={view} summaryId={summaryId} disabled={logging} onToggle={b.toggle} /> : null}
+        {showSelection ? (
+          <SelectionBody
+            view={view}
+            summaryId={summaryId}
+            disabled={logging}
+            onToggle={b.toggle}
+            canEdit={(date) => canEditLine({ logging, lineDate: date, boardDate, boardDirty })}
+            onEditLine={onEditLine}
+          />
+        ) : null}
 
         {phase === "done" && result !== null ? <ResultBody view={result} summaryId={resultSummaryId} summaryRef={resultRef} onNavigate={onClose} /> : null}
       </div>
@@ -104,16 +130,28 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
             <span>{t.overLimit}</span>
           </p>
         ) : null}
+        {showSelection && boardDirty ? (
+          <p className={`${styles.footNote} ${styles.warning} t-meta`} data-testid="worklog-log-draft-dirty">
+            <IconWarn />
+            <span>{copy.composer.logBlockedDirty}</span>
+          </p>
+        ) : null}
+        {showSelection ? (
+          <p className={`${styles.footNote} ${styles.warning} t-meta`} data-testid="worklog-log-irreversible">
+            <IconWarn />
+            <span>{t.irreversible}</span>
+          </p>
+        ) : null}
         <div className={styles.buttons}>
           {(phase === "ready" || phase === "logging") && view !== null ? (
             <>
               <Button
                 variant="primary"
                 data-testid="worklog-log-confirm"
-                disabled={logging || !view.canConfirm}
+                disabled={logging || boardDirty || !view.canConfirm}
                 {...(logging ? { "aria-busy": true } : {})}
                 onClick={() => {
-                  if (!logging && view.payload !== null) b.confirm(view.payload);
+                  if (!logging && !boardDirty && view.payload !== null) b.confirm(view.payload);
                 }}
               >
                 {logging ? t.logging : view.confirmLabel}
@@ -184,9 +222,11 @@ interface SelectionBodyProps {
   readonly summaryId: string;
   readonly disabled: boolean;
   readonly onToggle: (date: string, selected: boolean) => void;
+  readonly canEdit: (date: string) => boolean;
+  readonly onEditLine: (target: EditTarget) => void;
 }
 
-function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyProps) {
+function SelectionBody({ view, summaryId, disabled, canEdit, onEditLine, onToggle }: SelectionBodyProps) {
   const base = useId();
   const ticketsHeadingId = `${base}-tickets`;
   const blocked = view.summary.blocked > 0;
@@ -286,6 +326,11 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
       {view.groups.length > 0 ? (
         <section className={styles.section}>
           <h3 className={styles.h3}>{t.linesHeading}</h3>
+          {view.summary.loggable > 0 ? (
+            <p className={`${styles.startsNote} ${styles.muted} t-meta`} data-testid="worklog-log-starts-note">
+              {t.startsNote}
+            </p>
+          ) : null}
           {view.groups.map((g) => (
             <div key={g.date} className={styles.group}>
               <p className={`${styles.muted} t-label`}>{g.label}</p>
@@ -294,7 +339,17 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
                   <li key={l.entryId} className={styles.item} data-testid="worklog-log-line" data-entry-id={String(l.entryId)} data-blocked={String(l.blocked)}>
                     <div className={styles.row}>
                       <span className={styles.mono}>{l.ticket}</span>
-                      <span className={`${styles.num} ${styles.right}`}>{l.duration}</span>
+                      <span className={`${styles.num} ${styles.right}`}>
+                        {l.duration}
+                        {l.startTime !== null ? (
+                          <>
+                            {" "}
+                            <span className={`${styles.start} ${styles.muted} t-meta`} data-testid="worklog-log-start">
+                              {t.startsAt(l.startTime)}
+                            </span>
+                          </>
+                        ) : null}
+                      </span>
                       <span className={styles.description} title={l.description}>
                         {l.description}
                       </span>
@@ -312,8 +367,14 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
                             {c.label}
                           </StatusBadge>
                         ))}
+                        {l.editField !== null && canEdit(g.date) ? (
+                          <Button variant="secondary" data-testid="worklog-log-edit-line" onClick={() => onEditLine({ date: g.date, entryId: l.entryId, field: l.editField! })}>
+                            {t.editLine}
+                          </Button>
+                        ) : null}
                       </div>
                     ) : null}
+                    {l.blocks.some((c) => c.code === "ticket_not_found") ? <p className={`${styles.muted} ${styles.ticketHelp} t-meta`}>{t.ticketNotFoundHelp}</p> : null}
                     {l.duplicates.length > 0 ? (
                       <ul className={styles.dups}>
                         {l.duplicates.map((d) => (
@@ -337,11 +398,6 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
           ))}
         </section>
       ) : null}
-
-      <p className={`${styles.note} ${styles.warning} t-meta`} data-testid="worklog-log-irreversible">
-        <IconWarn />
-        <span>{t.irreversible}</span>
-      </p>
     </>
   );
 }

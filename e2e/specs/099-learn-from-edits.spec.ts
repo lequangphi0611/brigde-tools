@@ -16,9 +16,7 @@ type Playwright = PlaywrightWorkerArgs["playwright"];
  *
  * Jira giả ở flavor Server (mặc định của `setJiraServer`, như 095–098): Jira Cloud (102) không đổi gì của 099.
  *
- * Bộ rule mẫu (đầu mục AC): bộ "Chính", "Sao Mai" kiểu A, ticket mặc định SM-1, "Họp" → SM-2. Spec ghi "không mẫu tham chiếu", nhưng
- * 093 bắt buộc 1–10 mẫu, nên bộ có đúng một mẫu `SM-{số}`: với kiểu A, chính ticket log khớp mẫu thì qua kiểm `reference_missing` của
- * 096; dòng log vào SM-2 (ticket theo loại việc) được miễn. Mọi dòng log trong file này qua kiểm 096.
+ * Bộ rule mẫu (đầu mục AC): bộ "Chính", "Sao Mai" kiểu A, ticket mặc định SM-1, "Họp" → SM-2.
  *
  * Trình duyệt ở America/Los_Angeles (như 093–098): "Log lúc" (`createdTime`) và ngày worklog theo giờ VN của server.
  * Mọi locator trong thẻ ví dụ đi qua testid hoặc tên truy cập exact (strict mode: hai hàng AI soạn / Đã log có chữ giống nhau).
@@ -80,7 +78,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: Array<{ workType: string; ticket: string }>;
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 /** Bộ "Chính" phiên bản 1 (xem chú thích đầu file về mẫu `SM-{số}`). */
 const SAO_MAI_RULES: ProjectMapping[] = [
@@ -90,7 +87,6 @@ const SAO_MAI_RULES: ProjectMapping[] = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "Họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["SM-{số}"],
   },
 ];
 /** Bộ "Phụ" của mai (AC-6) và bộ riêng của lan. */
@@ -101,7 +97,6 @@ const CORE_RULES: ProjectMapping[] = [
     defaultLogTicket: "CORE-1",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 const SET_MAIN = "Chính";
@@ -199,7 +194,7 @@ const EMPTY =
   "Chưa có ví dụ nào cho bộ này. Ví dụ xuất hiện sau khi bạn sửa nháp của AI (bằng chat hoặc trên bảng) rồi log lên Jira.";
 const LOGGED_AT = (t: string) => `Log lúc ${t}`;
 const WORKLOG_DAY = (ddmmyyyy: string) => `Worklog ngày ${ddmmyyyy}`;
-const UNUSABLE = "Không dùng: bộ rule đã đổi ticket hoặc mẫu tham chiếu";
+const UNUSABLE = "Không dùng: bộ rule đã đổi ticket";
 const YOU_WROTE = "Bạn viết";
 const COLUMN: Record<Field, string> = { logTicket: "Ticket log", workRef: "Tham chiếu", durationMinutes: "Giờ", description: "Description" };
 const CHANGED_LINE = (changed: Field[]) => `Đã sửa: ${changed.map((f) => COLUMN[f]).join(", ")}`;
@@ -464,11 +459,10 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
   // Chưa có ví dụ nào: prompt vẫn có khoá `examples`, rỗng.
   expect(await harness.worklogAiLastExamples(), "lượt đầu: examples rỗng").toEqual([]);
 
-  // Sửa trên bảng: Tham chiếu và Mô tả; Lưu; log lên Jira.
+  // Sửa trên bảng: Description; Lưu; log lên Jira.
   await expect(entries(page)).toHaveCount(1, T10);
   const row = entries(page).nth(0);
   await expect(row).toHaveAttribute("data-from-ai", "true");
-  await row.getByTestId("worklog-board-entry-ref").fill("sao-mai/web#12");
   await row.getByTestId("worklog-board-entry-description").fill("Fix lỗi đăng nhập");
   await saveBoard(page);
   await logToday(page, 1);
@@ -477,7 +471,7 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
   // Lượt chat sau: đúng một ví dụ (câu chat gốc, bản AI soạn, bản đã log), không ngày/id/model.
   await sendChat(page, "chiều họp");
   const expectedPrompt = [
-    promptExample(TEXT, fields("SM-1", null, 120, "Fix lỗi"), fields("SM-1", "sao-mai/web#12", 120, "Fix lỗi đăng nhập")),
+    promptExample(TEXT, fields("SM-1", null, 120, "Fix lỗi"), fields("SM-1", null, 120, "Fix lỗi đăng nhập")),
   ];
   expect(await harness.worklogAiLastExamples(), "lastExamples sau khi log").toEqual(expectedPrompt);
 
@@ -494,8 +488,8 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
         date: TODAY,
         message: TEXT,
         aiDraft: fields("SM-1", null, 120, "Fix lỗi"),
-        logged: fields("SM-1", "sao-mai/web#12", 120, "Fix lỗi đăng nhập"),
-        changed: ["workRef", "description"],
+        logged: fields("SM-1", null, 120, "Fix lỗi đăng nhập"),
+        changed: ["description"],
         usable: true,
       },
     ],
@@ -503,7 +497,7 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
   const exampleId = api.examples[0]!.id;
   expect(Number.isSafeInteger(exampleId) && exampleId > 0, "id nguyên dương").toBe(true);
 
-  // Trang rule (bộ đang dùng): khối ready, đúng 1 thẻ, ô Tham chiếu và Description đã đổi, Ticket log và Giờ không.
+  // Trang rule (bộ đang dùng): khối ready, đúng 1 thẻ, chỉ ô Description đã đổi.
   await openRules(page, RULES_URL, "ready");
   await expectReadyBlock(page, 1);
   await expectCard(cards(page).nth(0), {
@@ -513,8 +507,8 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
     day: "11/12/2026",
     message: TEXT,
     ai: fields("SM-1", null, 120, "Fix lỗi"),
-    logged: fields("SM-1", "sao-mai/web#12", 120, "Fix lỗi đăng nhập"),
-    changed: ["workRef", "description"],
+    logged: fields("SM-1", null, 120, "Fix lỗi đăng nhập"),
+    changed: ["description"],
   });
 });
 

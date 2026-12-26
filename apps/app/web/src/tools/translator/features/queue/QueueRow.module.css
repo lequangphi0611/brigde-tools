@@ -1,8 +1,12 @@
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 260px); column-gap: var(--space-4); row-gap: var(--space-2); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px) auto; column-gap: var(--space-4); row-gap: var(--space-2); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
 .row[data-cancelling="true"] { opacity: 0.8; }
 .row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); }
 .pos { color: var(--ink-muted); text-align: right; }
-.row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto minmax(0, 260px); }
+.row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 260px) auto; }
+/* 190 A8: nút của hàng ở cột cuối, trạng thái đứng trước nó (DOM giữ nguyên, trạng thái không có gì để Tab tới). */
+.pos, .main { grid-row: 1; }
+.actions { grid-row: 1; grid-column: -2 / -1; }
+.status { grid-row: 1; grid-column: -3 / -2; }
 .main { min-width: 0; }
 .title { margin: 0; display: flex; gap: var(--space-2); align-items: baseline; min-width: 0; }
 .title a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
@@ -19,16 +23,22 @@
 .hint { grid-column: 1 / -1; margin: 0; max-width: var(--measure); color: var(--ink-muted); }
 .hint code { font-family: var(--font-mono, monospace); }
 .error { grid-column: 1 / -1; margin: 0; color: var(--status-failed); }
+/* 190 A8: hàng có số thứ tự thì gợi ý, lỗi, xác nhận trải từ cột chữ (không bị ép vào cột số 24px). */
+.row[data-numbered="true"] :is(.hint, .error, .confirm) { grid-column: 2 / -1; }
 
 @media (max-width: 899px) {
   .row { grid-template-columns: minmax(0, 1fr) auto; }
   .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .status { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .status { grid-row: auto; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  /* 191 A14: cùng cột với gợi ý. */
+  .row[data-numbered="true"] .status { grid-column: 2 / -1; }
 }
 
 /* Cột danh sách hẹp (cạnh panel issue, 112): như cửa sổ hẹp. Container: `.group` của QueuePage. */
 @container (max-width: 519px) {
   .row { grid-template-columns: minmax(0, 1fr) auto; }
   .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .status { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .status { grid-row: auto; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  /* 191 A14: cùng cột với gợi ý. */
+  .row[data-numbered="true"] .status { grid-column: 2 / -1; }
 }

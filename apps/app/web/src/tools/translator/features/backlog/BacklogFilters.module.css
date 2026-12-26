@@ -1,14 +1,42 @@
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
-.group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.search { display: flex; flex: 1 1 220px; max-width: 340px; min-width: 0; }
+.group { display: flex; flex-direction: column; gap: 6px; }
 .group > .t-label, .group > span, .group > label { color: var(--ink-muted); }
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .segBtn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
 .segBtn:hover { color: var(--ink); }
 .segBtn[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--border); }
 .count { font-variant-numeric: tabular-nums; color: var(--ink-muted); font-size: 12px; }
+/* 191 A4: cụm lưu bộ lọc dồn phải trên hàng của nó. */
+.saved { margin-left: auto; justify-content: flex-end; gap: var(--space-2); }
 .wrap { display: flex; flex-direction: column; gap: var(--space-3); }
+/* 192: điện thoại thu đệm chip để "Lưu bộ lọc" đứng chung hàng với "Bộ lọc". */
+@media (max-width: 599px) {
+  .wrap > .bar { column-gap: 6px; }
+  .bar .chip { gap: 6px; padding: 0 var(--space-2); }
+  .bar .saved { margin-left: 0; }
+}
 .chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
-.chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); white-space: nowrap; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
 .chip:hover:not(:disabled) { color: var(--ink); }
-.chip[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); border-color: var(--border-strong); }
+.chip[aria-pressed="true"] { background: var(--ai-soft); color: var(--ai); border-color: var(--ai); }
 .chip:disabled, .segBtn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* 192: khối Status và label gập được, và dải thẻ bộ lọc đang bật khi khối gập. */
+.panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
+.panel .chip { min-height: 28px; padding: 0 10px; background: var(--bg); }
+.panel .chip[aria-pressed="true"] { background: var(--ai-soft); }
+.badge { min-width: 18px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--ai); color: var(--on-ai); font-size: 11px; line-height: 18px; text-align: center; }
+.chevron { display: inline-flex; }
+.more[aria-expanded="true"] { background: var(--surface-1); color: var(--ink); }
+.more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.active { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: var(--ai-soft); color: var(--ai); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
+.active:hover { text-decoration: line-through; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .segBtn { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+}
+
+@media (max-width: 899px) {
+  .search { max-width: none; flex-basis: 100%; }
+}

@@ -1,10 +1,11 @@
-import { patchSticky, patchTask, postSticky, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type StickyDto, type StickySpot, type WriteResult } from "./api.ts";
+import { patchSticky, patchTask, postSticky, putDue, putImportant, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type StickyDto, type StickySpot, type WriteResult } from "./api.ts";
 import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
 import { announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
+import { fullDay, isImportantSet, withDue, withImportant, type ImportantChoice } from "./signal-logic.ts";
 import type { LayoutOutcome } from "./spot-sender.ts";
 import type { TickTarget } from "./tick-sender.ts";
 import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
@@ -514,4 +515,47 @@ export async function restoreLayout(): Promise<boolean> {
   } finally {
     if (restoring === epoch) restoring = null;
   }
+}
+
+/** Đánh dấu hoặc bỏ Quan trọng (150a): chữ hiện ngay, lỗi thì tự về như cũ kể cả khi không tải lại được bảng. */
+export function chooseImportant({ taskId, important }: ImportantChoice, title: string): Promise<boolean> {
+  const command = { taskId, important };
+  return place({ ...command, kind: "important" }, important ? todoCopy.marked(title) : todoCopy.unmarked(title), {
+    send: () => putImportant(taskId, important),
+    apply: (board) => withImportant(board, taskId, important),
+    placed: (board) => isImportantSet(board, command),
+    async refused(code) {
+      if (code !== "task_not_found") return dockStore.report(code === "task_done" ? todoCopy.markTaskDone : todoCopy.markFailed(title));
+      await taskGone(taskId);
+      tickQueue.forget(taskId);
+    },
+  });
+}
+
+/** `gone`: việc không còn trên bảng, đã gỡ; `done`: việc đã xong ở nơi khác. */
+export type DueOutcome = "saved" | "failed" | "done" | "gone" | "dropped";
+
+/**
+ * Đặt, đổi hoặc bỏ (`null`) hạn (150a), theo mẫu `renameTask`: chờ server rồi ô mới đóng. Mất câu trả lời thì coi là chưa lưu; bấm lại
+ * cho đúng kết quả vì server nhận lại cùng giá trị.
+ */
+export async function saveDue(taskId: number, title: string, due: string | null): Promise<DueOutcome> {
+  const changed = session();
+  dockStore.clearError();
+  const res = await putDue(taskId, due);
+  if (changed()) return "dropped";
+  if (res.kind === "ok") {
+    await patchCached((board) => withDue(board, taskId, due));
+    announce(due === null ? todoCopy.dueCleared(title) : todoCopy.dueSaved(title, fullDay(due)));
+    reloadBoard();
+    return "saved";
+  }
+  if (res.kind === "http" && res.status === 404) {
+    await taskGone(taskId);
+    tickQueue.forget(taskId);
+    reloadBoard();
+    return "gone";
+  }
+  reloadBoard();
+  return res.kind === "http" && res.code === "task_done" ? "done" : "failed";
 }

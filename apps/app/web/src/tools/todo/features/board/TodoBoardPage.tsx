@@ -11,6 +11,7 @@ import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nea
 import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
 import { arrangeFromGrid, finishRoot, moveSticky, showRoot, switchLayout, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
+import { signalMap, withImportant } from "./signal-logic.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
 import { focusRowActions, focusStayed } from "./focus.ts";
@@ -25,7 +26,7 @@ import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
 import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
-import { TodayStrip } from "./TodayStrip.tsx";
+import { TodayArea } from "./TodayArea.tsx";
 import { useBoard } from "./use-board.ts";
 import { useBoardWidth } from "./use-board-width.ts";
 import { useNarrow } from "./use-narrow.ts";
@@ -44,6 +45,8 @@ function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
       return withTodayChoice(board, command);
     case "today-place":
       return withPlacedToday(board, command);
+    case "important":
+      return withImportant(board, command.taskId, command.important);
     case "child":
       return board;
   }
@@ -135,6 +138,7 @@ export function TodoBoardPage() {
   const closed = closedStickies(tree);
   const done = doneTaskIds(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
+  const signals: ReturnType<typeof signalMap> = shownBoard === null ? new Map() : signalMap(shownBoard);
   const order = visible.map((s) => s.id);
   useBoardNotices(stickies === null ? null : tree, order, ticks.errors);
   const told = toldElsewhere(notice, ticks.errors, footerErrors);
@@ -145,7 +149,7 @@ export function TodoBoardPage() {
     setReturnTo(null);
     focusRowActions(nearestShownOrigin(returnTo, tree, order));
   }, [returnTo]);
-  // Sticky ẩn thì hàng nút đang mở trong nó đóng theo, hiện lại không còn mở sẵn.
+  // Sticky ẩn thì menu đang mở trong nó đóng theo, hiện lại không còn mở sẵn.
   const menuSticky = menuStickyId(openMenu);
   const menuHidden = menuSticky !== null && !order.includes(menuSticky) && tree.stickies.some((s) => s.id === menuSticky);
   useLayoutEffect(() => {
@@ -288,7 +292,7 @@ export function TodoBoardPage() {
         <p className={`${styles.muted} t-body`} data-testid="todo-loading" role="status" aria-busy="true">
           {todoCopy.loading}
         </p>
-      ) : stickies === null || today === null ? (
+      ) : stickies === null || shownBoard === null || today === null ? (
         <Notice variant="error" role="alert" title={todoCopy.loadFailedTitle} testId="todo-load-error" actions={<Button data-testid="todo-load-retry" onClick={retry}>{todoCopy.retry}</Button>}>
           <p className="t-body">{todoCopy.loadFailedBody}</p>
         </Notice>
@@ -302,8 +306,11 @@ export function TodoBoardPage() {
             </div>
           ) : null}
           {empty ? null : (
-            <TodayStrip
+            <TodayArea
+              board={shownBoard}
+              intents={ticks.intents}
               view={today}
+              signals={signals}
               openMenu={openMenu}
               onMenu={setOpenMenu}
               busy={placing !== null}
@@ -317,6 +324,7 @@ export function TodoBoardPage() {
               className={free ? styles.free : styles.grid}
               data-testid="todo-board"
               data-layout={free ? "free" : "grid"}
+              data-few={visible.length <= 3 || undefined}
               style={drag === null ? undefined : { minWidth: `max(100%, ${drag.keep.width}px)`, minHeight: drag.keep.height }}
               {...handlers}
               onPointerDownCapture={(event) => setTouched(stickyIdOf(event))}
@@ -343,6 +351,7 @@ export function TodoBoardPage() {
                   onMenu={setOpenMenu}
                   view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
                   today={today}
+                  signals={signals}
                   arranging={placing !== null}
                   tickError={tickErrors.get(sticky.id)?.title ?? null}
                   onStickyEditing={onStickyEditing}

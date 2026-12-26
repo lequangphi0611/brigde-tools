@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
@@ -51,7 +52,9 @@ export function InviteRow({ invite }: { readonly invite: InviteDto }) {
   const summary = invite.tools.map((t) => grantLine(t, (id) => toolDisplayName(registry, id)));
   return (
     <li ref={rootRef} className={styles.row} data-testid="invite-row" data-status={invite.status} data-invite-id={String(invite.id)}>
-      <span className={`${styles.badge} ${invite.status === "active" ? styles.active : styles.inactive} t-meta`}>{statusLabel(invite.status)}</span>
+      <span className={styles.badgeCell}>
+        <StatusBadge tone={invite.status === "active" ? "ok" : "neutral"}>{statusLabel(invite.status)}</StatusBadge>
+      </span>
       <div className={styles.main}>
         {summary.map((line, i) => (
           <p key={invite.tools[i]?.tool ?? i} className="t-body" data-testid="invite-row-tool" data-tool={invite.tools[i]?.tool}>{line}</p>
@@ -87,7 +90,7 @@ export function InviteRow({ invite }: { readonly invite: InviteDto }) {
           <p className="t-body-strong">{copy.stopTitle}</p>
           <p className="t-meta">{copy.stopBody}</p>
           <div className={styles.confirmActions}>
-            <Button variant="primary" data-testid="invite-stop-confirm" disabled={stop.isPending} aria-busy={stop.isPending ? "true" : undefined} onClick={onConfirm}>
+            <Button variant="danger" data-testid="invite-stop-confirm" disabled={stop.isPending} aria-busy={stop.isPending ? "true" : undefined} onClick={onConfirm}>
               {copy.stopConfirm}
             </Button>
             <Button variant="ghost" data-testid="invite-stop-cancel" onClick={keep}>{copy.stopCancel}</Button>

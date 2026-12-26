@@ -114,6 +114,9 @@ Test có sẵn của **macOS** (179) khẳng định "chưa có lối tắt, ch�
 - `<installRoot>/bridge-tools` không được deploy ghi lại, như Windows: đổi mẫu file này thì phải cài lại.
 - Safari tự giải nén zip tải về là mặc định đã biết của macOS (Cần kiểm chứng: M6). Chỉ ghi hướng dẫn, không thêm code nhận biết.
 
+## Hiệu năng
+Không ảnh hưởng: chỉ là lệnh vận hành ngoài process app; app dừng khi đổi bản như trên Windows.
+
 ## Ngoài phạm vi
 Deploy từ thư mục đã giải nén, `git pull`, tự tải bản mới. Tự sửa `nodePath` khi node đổi chỗ (cài lại).
 
@@ -143,7 +146,7 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 4 Implement | 2026-12-24 | Bước 1, 2, 4: `08e7c16b`; bước 3: `edf39edd`; bước 5: `724d97a3`; bước 6: docs. Test chuỗi có ca bản hỏng đã nâng schema và ghi DB: DB về đúng như trước khi deploy |
 | 5 Verify | 2026-12-24 | Tại chỗ: typecheck, unit, e2e lock check xanh (6 test ngoài CLI `service` quá hạn 5 giây khi chạy ba phần song song, chạy riêng thì xanh). E2e chạy ở CI của PR #50. AC-4: không file test Windows nào bị sửa |
 | 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
-| 6 Review | 2026-12-24 | reviewer: APPROVE, 0 must-fix, 2 should-fix (tài liệu), 4 nit; đã sửa hết ở `7bbe1021`. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0075 |
+| 6 Review | 2026-12-24 | Độc lập: reviewer: APPROVE, 0 must-fix, 2 should-fix (tài liệu), 4 nit; đã sửa hết ở `7bbe1021`. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0075 |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: M6, M7 |
 | User duyệt | 2026-12-25 | Điểm bảo mật tự chốt: `pnpm` lúc deploy nhận proxy, CA từ `service.json`. Ghi ở ADR-0075, mục "Điểm bảo mật chốt khi triển khai" |

@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useViewerName } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { IconPlus, IconTrash } from "../../../../shared/ui/Icons.tsx";
+import { IconButton } from "../../../../shared/ui/IconButton.tsx";
+import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { dayCount, vnDateTime } from "../../shared/format.ts";
 import { memoStatusLabel } from "../../shared/memo-labels.ts";
@@ -42,10 +44,27 @@ export function MemoListPage() {
     if (target !== undefined && value.state === "ok" && !value.data.some((m) => m.id === target)) remove.finish();
   });
 
+  // Trống thì lời mời tạo memo đầu tiên nằm giữa trang, không lặp ở đầu.
+  const hasMemos = value.state === "ok" && value.data.length > 0;
   const focusTitle = (): void => queueMicrotask(() => titleRef.current?.focus());
 
   return (
-    <PageLayout data-testid="catchup-memos-page" topbar={<TopbarTitle titleRef={titleRef}>{listCopy.title}</TopbarTitle>}>
+    <PageLayout
+      data-testid="catchup-memos-page"
+      topbar={
+        <>
+          <TopbarTitle titleRef={titleRef}>{listCopy.title}</TopbarTitle>
+          {hasMemos ? (
+            <TopbarActions>
+              <Link to="/slack-catchup/channels" className={`${styles.buttonLink} t-ui`} data-testid="catchup-memos-create">
+                <IconPlus />
+                {listCopy.create}
+              </Link>
+            </TopbarActions>
+          ) : null}
+        </>
+      }
+    >
       <div className={styles.listPage}>
         <div role="status">
           {deleted !== null ? <p className="t-ui" data-testid="catchup-memos-deleted">{listCopy.deleted(deleted)}</p> : null}
@@ -68,11 +87,7 @@ export function MemoListPage() {
           </div>
         ) : (
           <>
-            <p className={`${styles.muted} t-ui`}>
-              {listCopy.intro.before}
-              <Link to="/slack-catchup/channels" className={styles.link}>{listCopy.intro.link}</Link>
-              {listCopy.intro.after}
-            </p>
+            <p className={`${styles.muted} t-ui`}>{listCopy.intro}</p>
             <ul className={styles.rows} data-testid="catchup-memos-list">
               {value.data.map((memo) => (
                 <li key={memo.id} className={styles.row} data-testid="catchup-memos-row" data-memo-id={memo.id} data-status={memo.status}>
@@ -97,26 +112,27 @@ function Row({ memo, onDelete }: { readonly memo: Memo; readonly onDelete: (from
   const range = rangeOf(memo);
   return (
     <div className={styles.rowBody}>
-      <div className={styles.rowMain}>
-        <div className={styles.head}>
-          <Link to="/slack-catchup/memos/$id" params={{ id: String(memo.id) }} className={`${styles.rowLink} t-body-strong`} data-testid="catchup-memos-open">
-            {range}
-          </Link>
-          <StatusBadge tone={status.tone} data-testid="catchup-memos-status">{status.label}</StatusBadge>
-        </div>
-        {summary != null ? <p className="t-ui" data-testid="catchup-memos-summary">{summary}</p> : null}
-        <ChannelLine memo={memo} testId="catchup-memos-channels" />
+      <div className={styles.rowWhen}>
+        <Link to="/slack-catchup/memos/$id" params={{ id: String(memo.id) }} className={`${styles.rowLink} t-body-strong`} data-testid="catchup-memos-open">
+          {range}
+        </Link>
         {created !== null ? <p className={`${styles.muted} t-meta`}>{readerCopy.created(dayCount(memo.from, memo.to), created.time, created.date)}</p> : null}
+      </div>
+      <div className={styles.rowMain}>
+        <ChannelLine memo={memo} testId="catchup-memos-channels" />
+        {summary != null ? <p className={`${styles.muted} t-ui`} data-testid="catchup-memos-summary">{summary}</p> : null}
         {memo.status === "running" ? <p className={`${styles.muted} t-meta`} data-testid="catchup-memos-delete-blocked">{listCopy.running}</p> : null}
       </div>
-      {memo.status !== "running" ? (
-        <div className={styles.rowAction} onKeyDown={ignoreRepeatedKey}>
-          <Button variant="ghost" onClick={(e) => onDelete(e.currentTarget)} data-testid="catchup-memos-delete">
-            {listCopy.delete}
-            <span className="sr-only">{listCopy.deleteName(range)}</span>
-          </Button>
-        </div>
-      ) : null}
+      <span className={styles.rowStatus}>
+        <StatusBadge tone={status.tone} data-testid="catchup-memos-status">{status.label}</StatusBadge>
+      </span>
+      <div className={styles.rowAction} onKeyDown={ignoreRepeatedKey}>
+        {memo.status !== "running" ? (
+          <IconButton label={listCopy.deleteName(range)} onClick={(e) => onDelete(e.currentTarget)} data-testid="catchup-memos-delete">
+            <IconTrash />
+          </IconButton>
+        ) : null}
+      </div>
     </div>
   );
 }

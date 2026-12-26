@@ -1,6 +1,6 @@
 import path from "node:path";
 
-/** Định dạng gói chuyển máy (180, ADR-0074): bản kê để rõ, tên các phần, chỗ ghi ra. Thuần, không I/O. */
+/** Định dạng gói chuyển máy (180, ADR-0076): bản kê để rõ, tên các phần, chỗ ghi ra. Thuần, không I/O. */
 
 export const MOVE_FORMAT = 1;
 export const MOVE_NAME_PATTERN = /^bridge-tools-move-\d{8}-\d{6}$/;
@@ -54,7 +54,7 @@ export function isPartName(name: string): boolean {
 
 /**
  * Chỗ ghi của một phần, tương đối so với `dataDir`; `null` = chỉ đọc vào bộ nhớ, không chép thẳng.
- * Bảng cố định: gói không bao giờ quyết định đường dẫn (ADR-0074 mục 12).
+ * Bảng cố định: gói không bao giờ quyết định đường dẫn (ADR-0076 mục 12).
  */
 export function partTarget(part: string, packageName: string): string | null {
   if (part === "app.db") return "app.db";

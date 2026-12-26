@@ -7,6 +7,7 @@ import { todoCopy } from "./copy.ts";
 import { createDockStore } from "./dock-store.ts";
 import { createStore } from "./store.ts";
 import type { TodayChoice, TodayPlacement } from "./today-logic.ts";
+import type { ImportantChoice } from "./signal-logic.ts";
 import { withLayout, withSpot } from "./spot-logic.ts";
 import { createSpotQueue } from "./spot-sender.ts";
 import { createQuickAddQueue } from "./quick-add-sender.ts";
@@ -38,6 +39,8 @@ export type ArrangeCommand =
   | (StickyPlacement & { readonly kind: "sticky" })
   | (TodayChoice & { readonly kind: "today-item" })
   | (TodayPlacement & { readonly kind: "today-place" })
+  /** Cờ Quan trọng (150a): hiện ngay như lệnh Hôm nay. */
+  | (ImportantChoice & { readonly kind: "important" })
   /** Mở sticky con (157): không vẽ trước, chỉ để các nút báo bận. */
   | { readonly kind: "child"; readonly taskId: number };
 

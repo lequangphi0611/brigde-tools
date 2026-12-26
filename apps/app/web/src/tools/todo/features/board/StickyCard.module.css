@@ -8,6 +8,8 @@
 
 /* Phẳng, cao đúng nội dung; quá trần thì vùng việc cuộn bên trong. */
 .sticky { display: flex; flex-direction: column; min-width: 0; max-height: clamp(300px, calc((100vh - 120px) / 2), 480px); overflow: hidden; background: var(--sticky-bg); border: 1px solid var(--sticky-strong); border-radius: var(--radius-lg); color: var(--ink); }
+/* 192: bảng tối đa ba sticky thì mỗi sticky được cao tới gần hết màn; từ bốn giữ trần trên (145 AC-13). */
+[data-few] > .sticky { max-height: clamp(300px, calc(100vh - 320px), 720px); }
 .bar { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 42px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); background: var(--sticky-strong); color: var(--ink); }
 .head { flex: none; }
 /* Kéo sticky (159): nắm ở dải tên, từ 900px. `touch-action` chỉ ở dải để vuốt chỗ khác vẫn cuộn. */
@@ -15,13 +17,12 @@
   .bar { cursor: grab; touch-action: none; user-select: none; }
 }
 .sticky[data-dragging] { border-color: var(--ink); }
-.menu { padding: 0 var(--space-3); border-bottom: 1px solid var(--sticky-strong); }
 .name { flex: 1; min-width: 0; margin: 0; padding: var(--space-1) 0; overflow-wrap: anywhere; }
 /* Nhãn "chưa lưu" xếp trên số việc, bề ngang và chiều cao giữ sẵn từ đầu (`::before`, `min-height` của dải tên): nhãn hiện ra không làm tên xuống
    dòng khác đi, nên ô ghi nhanh không bị đẩy lúc đang gõ, ở mọi font và bề ngang. */
 .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
 .side::before { content: attr(data-reserve); height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; padding: 0 var(--space-2) 0 var(--space-6); }
-.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 16px; border-radius: var(--radius-pill); background: var(--bg); color: var(--ink); white-space: nowrap; }
+.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); line-height: 16px; border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); white-space: nowrap; }
 .count { white-space: nowrap; }
 /* Sticky con (157): hàng 1 "Từ: …", số việc, ⋯; hàng 2 là tên, rộng hết sticky. Dải không tô đậm, chỉ kẻ một đường ở đáy. */
 .sticky[data-parent-task] .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--space-1); padding-bottom: 6px; background: transparent; border-bottom: 1px solid var(--sticky-strong); }
@@ -42,11 +43,10 @@
 .doneHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-3); color: var(--ink-muted); }
 .older { padding: var(--space-1) 0; color: var(--ink-muted); }
 .muted { margin: 0; padding: var(--space-1) 0; color: var(--ink-muted); }
-.danger { margin-left: auto; }
-.danger button[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
-.reason { flex-basis: 100%; margin: 0; }
 /* Hàng ở chân sticky con (158): dưới dải đáy, hiện ra thì ô ghi nhanh và các ô tick không đổi chỗ. */
 .footer { flex: none; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--sticky-strong); }
 .footerText { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .finish { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .finishButton { flex: none; }
+/* 191 A13: còn việc bên dưới thì mép dưới mờ dần, không cắt giữa chữ. Menu nổi ở lớp trên cùng nên không bị che. */
+.scroller[data-more] { mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent); }

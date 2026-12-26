@@ -221,3 +221,5 @@ M3:  098 (Cải thiện bằng AI) ─▶ 099 (học từ lần sửa) ─▶ 10
 
 1. Badge đếm ngày thiếu từ ngày người dùng kết nối Jira, không lùi quá tháng trước (tháng hiện tại + tháng trước); lịch vẫn xem được mọi tháng.
 2. Cả roadmap bắt đầu sau khi 069 + 073 xong; không chạy M0/M1 trước.
+
+> 192 (2026-12-26): mẫu tham chiếu đã bỏ theo phản hồi dùng thật; các chỗ nhắc ở trên là kế hoạch ban đầu.

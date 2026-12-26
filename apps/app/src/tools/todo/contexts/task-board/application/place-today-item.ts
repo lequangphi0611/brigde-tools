@@ -1,7 +1,7 @@
+import { sameRef, type ItemRef } from "../domain/item-ref.ts";
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { parseVnDate, vnDateOf } from "../../../../../shared/vn-date.ts";
-import { sameRef, type TodayItemRef } from "../domain/today-item.ts";
 import type { TodayRepository } from "./today-repository.port.ts";
 
 export type PlaceTodayItemResult = { readonly ok: true } | { readonly ok: false; readonly error: "invalid_input" | "day_changed" | "today_item_not_found" | "place_changed" };
@@ -13,7 +13,7 @@ export type PlaceTodayItemResult = { readonly ok: true } | { readonly ok: false;
 export class PlaceTodayItem {
   constructor(private readonly deps: { readonly todayRepository: TodayRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
 
-  place(userId: number, command: { readonly day: string; readonly ref: TodayItemRef; readonly before: TodayItemRef | null }): PlaceTodayItemResult {
+  place(userId: number, command: { readonly day: string; readonly ref: ItemRef; readonly before: ItemRef | null }): PlaceTodayItemResult {
     const { ref, before } = command;
     const day = parseVnDate(command.day);
     if (day === null || (before !== null && sameRef(before, ref))) return { ok: false, error: "invalid_input" };

@@ -47,6 +47,9 @@ export const claimableNote = (statuses: readonly string[]): string => `Đang m�
 export const hasExtraFilter = (f: Pick<BacklogFilter, "statuses" | "labels" | "unassigned" | "claimable">): boolean =>
   f.statuses.length > 0 || f.labels.length > 0 || f.unassigned || f.claimable;
 
+/** 190 A5: bỏ Status, label, người nhận và "Việc có thể nhận"; giữ trạng thái và từ khoá. */
+export const withoutExtraFilters = (f: BacklogFilter): BacklogFilter => ({ ...f, statuses: [], labels: [], unassigned: false, claimable: false });
+
 /** 135: câu dưới nhóm chip label khi chọn từ 2 label (nhiều label = có đủ). */
 export const LABEL_ALL_HINT = "Issue có đủ các label đã chọn.";
 

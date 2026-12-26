@@ -549,7 +549,7 @@ Cột `deleted_at` hoặc `sticky_deleted_at` có giá trị nghĩa là việc �
 
 Chép ngay file `[rollback] backup=` ra chỗ khác (nó bị dọn sau ba lần deploy). Khi có bản app đã sửa với schema bằng hoặc mới hơn thì deploy, rồi làm mục A với file đó. Mọi thứ ghi trong thời gian chạy bản cũ sẽ mất; chọn B nếu phần đó đáng giữ hơn.
 
-## Chuyển sang máy khác (183, ADR-0074)
+## Chuyển sang máy khác (183, ADR-0076)
 
 Một lệnh ở máy Windows gom app, dữ liệu, bí mật và log thành một file đã mã hoá; một lệnh ở máy Mac mở ra, cài và chạy. **Đóng gói xong thì app trên máy Windows dừng hẳn**; dữ liệu ở đó còn nguyên nên quay về được.
 

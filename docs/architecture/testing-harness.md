@@ -99,7 +99,9 @@ Spec dùng fixture `harness` trong `e2e/support/harness.ts`, không gọi `/__te
 ## Lệnh
 
 ```
-pnpm verify        # typecheck → unit → e2e lock check → e2e  (cổng bắt buộc trước PR)
+pnpm verify        # typecheck → unit → e2e lock check → migrations check → bundle check → e2e  (cổng bắt buộc trước PR)
+pnpm migrations:check  # migration đã merge không bị sửa, xoá, đổi tên (ADR-0008)
+pnpm bundle:check  # build web, chặn khi lần tải đầu vượt trần (scripts/bundle/bundle-size.ts, ADR-0074)
 pnpm test          # unit
 pnpm e2e           # e2e (tự build web + chạy app fake ở :4317)
 ```

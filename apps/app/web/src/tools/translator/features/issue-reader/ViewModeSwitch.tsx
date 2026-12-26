@@ -16,7 +16,7 @@ const OPTIONS: ReadonlyArray<{ readonly mode: ViewMode; readonly label: string; 
 export function ViewModeSwitch({ mode, onChange }: ViewModeSwitchProps) {
   return (
     <div className={styles.viewbar}>
-      <span className={`${styles.label} t-label`} id="view-mode-label">Hiển thị</span>
+      <span className="sr-only" id="view-mode-label">Hiển thị</span>
       <div className={styles.seg} role="group" aria-labelledby="view-mode-label" data-testid="view-mode">
         {OPTIONS.map((o) => (
           <button key={o.mode} type="button" className={styles.segBtn} aria-pressed={mode === o.mode} data-testid={o.testId} onClick={() => onChange(o.mode)}>

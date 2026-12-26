@@ -1,1 +1,25 @@
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2) 0; }
+/* Menu nổi của ⋯ (162). `top`, `left`, `max-height` do `menuPlacement` đặt. `display` phải viết ở đây: để mặc định `display: none` của popover
+   đóng thì lúc React dời thẻ, focus không trả lại được. */
+.menu { position: fixed; inset: auto; display: flex; flex-direction: column; width: 256px; height: fit-content; max-width: calc(100vw - 2 * var(--space-2)); margin: 0; padding: var(--space-1); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); cursor: default; user-select: none; }
+.item { flex: none; display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--control-h); margin: 0; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer; }
+.item svg { flex: none; }
+.item:hover { background: var(--surface-2); }
+.item:focus-visible { outline: 2px solid var(--ai); outline-offset: -2px; }
+/* "Lên đầu", "Lên", "Xuống" chung một hàng; font rộng quá thì tự xuống hàng, không cắt chữ. */
+.order { flex: none; display: flex; flex-wrap: wrap; }
+.order .item { flex: 1 1 auto; }
+/* Hai cột bằng nhau: "Lên trước", "Xuống sau"; bốn nút dời (hai hàng). */
+.pairs { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.separator { flex: none; height: 1px; margin: var(--space-1) 0; background: var(--border-subtle); }
+.reason { margin: 0; padding: 0 var(--space-2) var(--space-2) var(--space-8); overflow-wrap: anywhere; }
+.move { flex: none; display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding-left: var(--space-2); }
+.move svg { flex: none; }
+.select { flex: 1; min-width: 0; min-height: var(--control-h); padding: 0 var(--space-1); border: 1px solid var(--sticky-control); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
+/* Lớp bọc trạng thái, không phá hàng. */
+.limit, .busy { display: contents; }
+/* Đầu, cuối danh sách, hay bị khoá: mờ ngay, không nền khi rê chuột. */
+.limit .item { color: var(--ink-muted); cursor: default; }
+.limit .item:hover, .busy .item:hover { background: transparent; }
+/* Đang gửi: chỉ mờ khi chờ quá 400ms, để mạng nhanh không nháy. */
+.busy .item { cursor: default; animation: dim 0s linear 400ms forwards; }
+@keyframes dim { to { color: var(--ink-muted); } }

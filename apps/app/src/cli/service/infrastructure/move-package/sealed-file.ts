@@ -5,7 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { MOVE_KDF, SEAL_OVERHEAD_BYTES } from "../../domain/move-package.ts";
 import { MovePackageCorruptError } from "../../move-package.port.ts";
 
-/** File niêm phong của gói chuyển máy (180, ADR-0074): `nonce (12) | bản mã | tag (16)`, AES-256-GCM. */
+/** File niêm phong của gói chuyển máy (180, ADR-0076): `nonce (12) | bản mã | tag (16)`, AES-256-GCM. */
 
 const ALGORITHM = "aes-256-gcm";
 const NONCE_BYTES = 12;

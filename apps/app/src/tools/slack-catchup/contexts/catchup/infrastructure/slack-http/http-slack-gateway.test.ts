@@ -38,6 +38,12 @@ describe("HttpSlackGateway gửi đúng tham số (170 AC-2)", () => {
     expect(r.ok && r.value.items.map((c) => c.isExtShared)).toEqual([false, true, null, null, null, null]);
   });
 
+  it("hạn lời gọi lẻ (thời gian còn lại tính từ performance.now) không làm ném lỗi: Node chỉ nhận số nguyên ms", async () => {
+    const gw = new HttpSlackGateway({ fetch: async () => new Response(JSON.stringify({ ok: true, channels: [] }), { status: 200 }) });
+    expect(await gw.listMyChannels(CONTRACT_TOKEN, null, { timeoutMs: 19_999.53 })).toEqual({ ok: true, value: { items: [], nextCursor: null, hasMore: false } });
+    await expect(gw.authTest(CONTRACT_TOKEN, { timeoutMs: 0.4 })).resolves.toBeDefined();
+  });
+
   it("thân sai dạng thì bad_response", async () => {
     const gw = new HttpSlackGateway({ fetch: async () => new Response(JSON.stringify({ ok: true, channels: "x" }), { status: 200 }) });
     expect(await gw.listMyChannels(CONTRACT_TOKEN, null, { timeoutMs: 1000 })).toEqual({ ok: false, failure: { kind: "bad_response" } });

@@ -248,6 +248,9 @@ Mục đích: biết sớm macOS có chỗ nào khác dự đoán, trước khi 
 - **Thuật ngữ:** "Tác vụ chạy nền" gồm cả LaunchAgent (đã ghi). Không aggregate, event, migration.
 - **ADR:** `docs/architecture/adr/0075-macos-launch-agent-service.md`.
 
+## Hiệu năng
+Không ảnh hưởng: chỉ thêm lệnh vận hành ngoài process app; app chạy nền dùng đúng mã như trên Windows.
+
 ## Ngoài phạm vi
 - **Thông báo macOS.** App không hiện toast trên Mac; `app.log` có `[toast] FAIL` cho mỗi issue mới. Chuông trong app vẫn đủ (user chấp nhận).
 - Tự chạy lại khi app chết (Windows cũng không có), chạy khi chưa đăng nhập, hỗ trợ Linux.
@@ -287,7 +290,7 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và `pnpm test ap
 | 4 Implement (tiếp) | 2026-12-24 | Bước 4–11: `948eb4f9`, `4f438f3e`, `0f2eeb10`, `1ffab5d8`, `a43f5ad3`, `d54a86a8`, `65181ba4`, `c6ec5d19`. Tự chọn: `ps` chạy với locale UTF-8; kiểm trước hỏng vì `launchctl` thì `step=preflight`, mã 1. Đã đọc TN3179 và trang hỗ trợ của Apple cho hướng dẫn |
 | 5 Verify | 2026-12-24 | Chạy ở CI của PR #50 (phiên cloud không cài dependency). AC-7: 179 chỉ thêm file test mới, không file cũ nào đổi |
 | 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
-| 6 Review | 2026-12-24 | reviewer trên cả 11 bước và `5b58abf8` (181): 0 must-fix, 5 should-fix, 5 nit; 181 không có lỗi logic. Đã sửa hết ở `4a2c7a45`, nặng nhất: `stop` báo OK mà process con còn sống vì launchd dừng app trước (tái hiện được trên Linux, test chuỗi đã khoá). advisor (review): bỏ qua, giải pháp đã được tư vấn ở 1b và diff không lệch ADR-0075 |
+| 6 Review | 2026-12-24 | Độc lập: reviewer trên cả 11 bước và `5b58abf8` (181): 0 must-fix, 5 should-fix, 5 nit; 181 không có lỗi logic. Đã sửa hết ở `4a2c7a45`, nặng nhất: `stop` báo OK mà process con còn sống vì launchd dừng app trước (tái hiện được trên Linux, test chuỗi đã khoá). advisor (review): bỏ qua, giải pháp đã được tư vấn ở 1b và diff không lệch ADR-0075 |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: bảng M |
 | User duyệt | 2026-12-25 | Hai điểm bảo mật tự chốt: `service.json` chép biến proxy; giữ FileVault. Ghi ở ADR-0075, mục "Điểm bảo mật chốt khi triển khai" |

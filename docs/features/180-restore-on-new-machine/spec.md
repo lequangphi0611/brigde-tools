@@ -198,12 +198,18 @@ Tên lạ, trùng, thiếu phần bắt buộc, file `.sealed` thiếu hoặc sa
 Dòng `FAIL` không chứa đường dẫn hay tên máy chủ; các thứ đó ở dòng riêng.
 
 ## Quyết định
-- Cách mã hoá, bootstrap, khôi phục trọn vẹn: ADR-0074 (`docs/architecture/adr/0074-move-package-sealed-data.md`, Accepted).
+- Cách mã hoá, bootstrap, khôi phục trọn vẹn: ADR-0076 (`docs/architecture/adr/0076-move-package-sealed-data.md`, Accepted).
 - Khôi phục dữ liệu trước rồi gọi `install` của 179. Đã cài rồi mà app chưa lên thì `start`.
 - `InstallRequest` thêm `extraEnv` tuỳ chọn, chỉ có tác dụng trên macOS. Windows không truyền.
 - Biến có tên là token hay mật khẩu trong `service.json` cũ không được mang sang, theo ADR-0075 mục 5 (biến chứa token không được chép vào `service.json`). User duyệt 2026-12-25.
-- `restore.json` giữ cấu hình Claude CLI tới khi app chạy: ADR-0074, mục "Điểm bảo mật chốt khi triển khai". User duyệt 2026-12-25.
+- `restore.json` giữ cấu hình Claude CLI tới khi app chạy: ADR-0076, mục "Điểm bảo mật chốt khi triển khai". User duyệt 2026-12-25.
 - Gói thiếu `app.db`, `config.json` hay `service.json` là gói hỏng: 183 chỉ đóng gói từ bản đã cài và đã chạy.
+
+## Hiệu năng
+- Cỡ dữ liệu thật và trần (số hàng, số mục, độ dài nội dung): gói chứa cả `app.db` và log; mỗi phần đọc ghi theo luồng, trần 64 GiB mỗi phần. Chưa đo với gói thật.
+- Mở màn hoặc bấm nút phát bao nhiêu request; mấy lần gọi hệ ngoài (GitHub, Jira, Slack): không có màn. `gh` chỉ để kiểm đăng nhập.
+- Gọi AI: không.
+- Chờ quá 1 giây thì người dùng thấy gì, có huỷ hay làm việc khác được không: mỗi bước in `[restore] STEP <tên>`; ngắt giữa chừng thì xoá bản rõ tạm rồi thoát, chạy lại được.
 
 ## Ngoài phạm vi
 - Mang đăng nhập `gh`: user chốt đăng nhập sẵn trên máy mới.
@@ -220,14 +226,14 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 3. **Lệnh `restore`.** Port, `RestoreService`, adapter thư mục tạm, bàn phím, `gh`/`claude`; nối `run-service.ts`, `main.ts`. AC-5, 6b, 7, 8, 10.
 4. **`setup-mac.sh`.** AC-1.
 5. **Khứ hồi trên Linux.** Gói từ dữ liệu giả, SQLite thật, launchd và pnpm giả. AC-2, 3, 8.
-6. **Tài liệu.** `docs/operations/macos.md`, bảng P3 đến P6 trong `docs/spikes/diagnose.md`, ADR-0074, `operations.md`, `ubiquitous-language.md`.
+6. **Tài liệu.** `docs/operations/macos.md`, bảng P3 đến P6 trong `docs/spikes/diagnose.md`, ADR-0076, `operations.md`, `ubiquitous-language.md`.
 
 **Cắt được nếu cần:** mang theo file `--settings`.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
-| 1 Phân tích | 2026-12-24 | Spec draft, 10 AC, ADR-0074 Proposed. User chốt: gói mang bí mật, app, log, DB; mã hoá bằng mật khẩu tự nhập |
+| 1 Phân tích | 2026-12-24 | Spec draft, 10 AC, ADR-0076 Proposed. User chốt: gói mang bí mật, app, log, DB; mã hoá bằng mật khẩu tự nhập |
 | 1b Tư vấn | 2026-12-24 | advisor (solution): kiểm SHA-256 trước khi giải nén, .tar.gz, tham số scrypt cố định, bảng tên phần cố định, kiểm DB và khoá chủ trước khi đổi tên; quyết theo khuyến nghị; khoá chủ so với mã khoá ghi lúc đóng gói, không so với giá trị trong DB. Chưa qua GATE 1 |
 | 1c Hoàn thiện | 2026-12-24 | Spec đầy đủ sau 179, 182: bố cục gói, thiết kế, 6 bước. Thêm AC-7b (đã có bản cài khác), `no_terminal`, `config_invalid`; nói rõ ca không phân biệt được với sai mật khẩu |
 | GATE 1 | 2026-12-24 | Orchestrator duyệt theo quyền uỷ chiến dịch |
@@ -235,7 +241,7 @@ Mỗi bước một commit; sau mỗi bước `pnpm typecheck` và test của `a
 | 4 Implement | 2026-12-24 | Bước 1: `d1e2fecf`; bước 2: `e9639281`; bước 3: `671092ea`; bước 4, 5: `896381e0`; bước 6: `400a1ebe`. Không dependency mới, không file test Windows nào bị sửa |
 | 5 Verify | 2026-12-24 | Tại chỗ: typecheck, cả bộ unit, e2e lock check xanh. E2e chạy ở CI của PR #50. Chạy thử trên Linux bằng app thật: dữ liệu giả, `launchctl`, `uname`, `gh` giả; dán đúng lệnh một dòng, sai mật khẩu một lần rồi đúng; đăng nhập được bằng tài khoản cũ, key AI cũ còn "set"; chạy lại, `data_exists`, `no_terminal`, Ctrl+C đúng như spec |
 | 5b Dùng thử | 2026-12-24 | Bỏ qua: Cần UI: không |
-| 6 Review | 2026-12-24 | reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và mất dữ liệu): 2 must-fix, 4 should-fix, 2 nit. Sửa ở `648b6760`: `APP_DATA_DIR` có dấu `/` cuối để lại bản rõ, cấu hình Claude CLI còn sót khi bị ngắt giữa `install`, `restore.json` ghi không nguyên tử, `dataDir` là symlink, thiếu nhắc proxy khi chạy lại, biến của phiên phải thắng, lệnh gỡ khi cài bằng `--dir`. Để lại 1 nit (khoá theo thư mục gói), ghi ở Thiết kế. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0074 |
+| 6 Review | 2026-12-24 | Độc lập: reviewer (general-purpose đọc `.claude/agents/reviewer.md`, rà riêng bí mật và mất dữ liệu): 2 must-fix, 4 should-fix, 2 nit. Sửa ở `648b6760`: `APP_DATA_DIR` có dấu `/` cuối để lại bản rõ, cấu hình Claude CLI còn sót khi bị ngắt giữa `install`, `restore.json` ghi không nguyên tử, `dataDir` là symlink, thiếu nhắc proxy khi chạy lại, biến của phiên phải thắng, lệnh gỡ khi cài bằng `--dir`. Để lại 1 nit (khoá theo thư mục gói), ghi ở Thiết kế. advisor (review): bỏ qua, giải pháp đã tư vấn ở 1b và diff không lệch ADR-0076 |
 | 6b Có gì mới | 2026-12-24 | Không có note; orchestrator tự soạn theo file agent |
 | GATE 4 | 2026-12-24 | Đóng theo quyền uỷ chiến dịch. Chưa thử trên Mac thật: P3 đến P6, cần gói do 183 tạo |
-| User duyệt | 2026-12-25 | Hai điểm bảo mật tự chốt: không mang biến bí mật của `service.json` cũ; `restore.json` giữ cấu hình Claude CLI tới khi app chạy. Ghi ở ADR-0074, mục "Điểm bảo mật chốt khi triển khai" |
+| User duyệt | 2026-12-25 | Hai điểm bảo mật tự chốt: không mang biến bí mật của `service.json` cũ; `restore.json` giữ cấu hình Claude CLI tới khi app chạy. Ghi ở ADR-0076, mục "Điểm bảo mật chốt khi triển khai" |

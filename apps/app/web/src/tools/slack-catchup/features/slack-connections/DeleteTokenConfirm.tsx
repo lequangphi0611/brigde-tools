@@ -57,7 +57,7 @@ export function DeleteTokenConfirm({ workspaceId, name, host, tokenHint, onCance
       ) : null}
       <div className={styles.actions}>
         <Button
-          variant="primary"
+          variant="danger"
           disabled={remove.isPending}
           aria-busy={remove.isPending ? "true" : undefined}
           onClick={() => void confirm()}

@@ -16,7 +16,7 @@ export interface WriteMovePackageOptions {
   readonly header: Pick<MoveManifest, "name" | "createdAt" | "appVersion" | "commit">;
   readonly passphrase: string;
   readonly parts: readonly MovePartSource[];
-  /** Test tiêm hàm nhanh; mặc định scrypt của ADR-0074. */
+  /** Test tiêm hàm nhanh; mặc định scrypt của ADR-0076. */
   readonly deriveKey?: DeriveKey;
 }
 

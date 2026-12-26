@@ -26,6 +26,13 @@ export function keyErrorMessage(code: string, keyState: SecretState, c: KeyError
   }
 }
 
+/** Mã lỗi lưu key thuộc ô nào (`null` = lỗi chung). */
+export function invalidField(code: string | null): "token" | "model" | null {
+  if (code === "invalid_token" || code === "token_required") return "token";
+  if (code === "invalid_model") return "model";
+  return null;
+}
+
 /** Giá trị mặc định của form key: model đang lưu (giữ token khi chỉ đổi model) và kiểu header đang lưu, không thì Bearer. */
 export function keyFormDefaults(key: AiKeyView): { readonly model: string; readonly authHeader: AiAuthHeader } {
   return key.state === "not_set" ? { model: "", authHeader: "bearer" } : { model: key.model, authHeader: key.authHeader };

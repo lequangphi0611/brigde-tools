@@ -101,6 +101,9 @@ Không thêm e2e. Các câu có chữ `GH_HOST` đang bị e2e 009 và 011 khoá
 - **Migration:** không; máy chủ đã ghi nhận lưu bằng `SettingStore` có sẵn.
 - **Port, ADR:** không.
 
+## Hiệu năng
+Không ảnh hưởng: đọc thêm một khoá cấu hình và kiểm dữ liệu một lần lúc khởi động.
+
 ## Ngoài phạm vi
 - Màn hình nhập máy chủ, tạo `config.json` hộ người dùng, nhiều máy chủ cùng lúc.
 - Tự chuyển `GH_HOST` từ `service.json` sang `config.json` trên bản Windows đang chạy.
@@ -127,5 +130,5 @@ Không thêm e2e. Các câu có chữ `GH_HOST` đang bị e2e 009 và 011 khoá
 | GATE 1 | 2026-12-24 | User duyệt |
 | 2, 3 Design, e2e | 2026-12-24 | Bỏ qua: không màn hình mới, không e2e mới (khoá bằng unit) |
 | 4 Implement | 2026-12-24 | 7 bước, `5f910607`…`587bc4c7`. Dòng `gh_host=` in ở `main-wiring.ts` vì file log mở ở đó |
-| 6 Review | 2026-12-24 | 1 must-fix: board bỏ khỏi `config.json` còn issue nên đổi máy chủ lọt kiểm. Sửa ở `5b58abf8` kèm 3 should-fix; "đang có dữ liệu" = còn project theo dõi hoặc còn issue. Orchestrator đọc lại bản sửa, chưa chạy lượt review thứ hai |
+| 6 Review | 2026-12-24 | Độc lập: 1 must-fix: board bỏ khỏi `config.json` còn issue nên đổi máy chủ lọt kiểm. Sửa ở `5b58abf8` kèm 3 should-fix; "đang có dữ liệu" = còn project theo dõi hoặc còn issue. Orchestrator đọc lại bản sửa, chưa chạy lượt review thứ hai |
 | 6b Có gì mới | 2026-12-24 | Không có note (`whats-new-writer`) |

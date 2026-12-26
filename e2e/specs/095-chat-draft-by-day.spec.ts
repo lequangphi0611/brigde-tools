@@ -86,7 +86,6 @@ const SAO_MAI_RULES = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["sao-mai/{tên}#{số}"],
   },
 ];
 
@@ -121,8 +120,8 @@ const AC1_TEXT = "sáng sửa form đăng nhập sao-mai/web#12 1h30, chiều re
 
 // ---- Copy chính xác (mục UI của spec, GATE 2) ----
 
-const TOPBAR = "Soạn log bằng chat";
-const DAY_CHAT_LINK = "Soạn bằng chat";
+const TOPBAR = "Soạn log";
+const DAY_CHAT_LINK = "Soạn log";
 const NEW_CHAT = "Chat mới";
 const CHAT_LOG_LABEL = "Tin chat";
 const RULE_LINE = (v: number) => `Theo bộ rule đang dùng, phiên bản ${v}`;
@@ -137,10 +136,10 @@ const META_USER = (hm: string) => `Bạn · ${hm}`;
 const META_AI = (hm: string) => `Trợ lý AI · ${hm}`;
 const FIXED = {
   off_topic: "Mình chỉ giúp soạn log work từ lời kể của bạn.",
-  question: "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào, mẫu tham chiếu và instruction của bộ rule.",
+  question: "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào và instruction của bộ rule.",
   log_request: "Mình mở hộp xác nhận để bạn kiểm rồi log lên Jira.",
 } as const;
-const TABLE_COLUMNS = ["Ngày", "Ticket log", "Tham chiếu", "Giờ", "Description", "Trạng thái"];
+const TABLE_COLUMNS = ["Ngày", "Ticket log", "Giờ", "Description", "Trạng thái"];
 const STATUS_DRAFT = "Nháp";
 const STATUS_DELETED = "Đã xoá";
 const MISSING = "Thiếu giờ";
@@ -455,7 +454,6 @@ async function expectBoardTotal(page: Page, want: { text: string; loggedSeconds:
 interface EntryWant {
   id: string;
   ticket: string;
-  ref: string;
   duration: string;
   description: string;
   ticketSource: "rules" | "user" | "outside" | null;
@@ -470,7 +468,8 @@ async function expectEntry(page: Page, i: number, want: EntryWant) {
   await expect(e).toHaveAttribute("role", "group");
   await expect(e).toHaveAccessibleName(new RegExp(`^Dòng ${i + 1}`));
   await expect(e.getByTestId("worklog-board-entry-ticket")).toHaveValue(want.ticket);
-  await expect(e.getByTestId("worklog-board-entry-ref")).toHaveValue(want.ref);
+  // 192 AC-28: không còn ô Tham chiếu, cũng không nhắc tham chiếu.
+  await expect(e).not.toContainText("Description chưa có");
   await expect(e.getByTestId("worklog-board-entry-duration")).toHaveValue(want.duration);
   await expect(e.getByTestId("worklog-board-entry-description")).toHaveValue(want.description);
   if (want.duration === "") await expect(e.getByTestId("worklog-board-entry-missing-duration")).toHaveText(MISSING);
@@ -480,8 +479,8 @@ async function expectEntry(page: Page, i: number, want: EntryWant) {
   if (want.fromAi) await expect(e).toContainText(FROM_AI);
 }
 const AC1_BOARD: EntryWant[] = [
-  { id: "1", ticket: "SM-1", ref: "sao-mai/web#12", duration: "1h 30m", description: "Sửa form đăng nhập", ticketSource: "rules", fromAi: true },
-  { id: "2", ticket: "XY-9", ref: "", duration: "", description: "Review PR", ticketSource: "user", fromAi: true },
+  { id: "1", ticket: "SM-1", duration: "1h 30m", description: "Sửa form đăng nhập", ticketSource: "rules", fromAi: true },
+  { id: "2", ticket: "XY-9", duration: "", description: "Review PR", ticketSource: "user", fromAi: true },
 ];
 async function expectBoardEntries(page: Page, want: EntryWant[]) {
   await expect(entries(page)).toHaveCount(want.length, T10);
@@ -519,7 +518,7 @@ test("AC-1 Kể việc → AI thêm dòng nháp, bảng ngày và tổng cập n
   await harness.setWorklogAi([OPS_1]);
   const myselfBefore = await harness.jiraMyselfCalls();
 
-  // Trang Worklog theo ngày: link "Soạn bằng chat" trong thanh ngày.
+  // Trang Worklog theo ngày: link "Soạn log" trong thanh ngày.
   await page.goto(DAY_URL);
   await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-state", "ready", T10);
   const link = page.getByTestId("worklog-day-bar").getByTestId("worklog-day-chat-link");
@@ -536,9 +535,9 @@ test("AC-1 Kể việc → AI thêm dòng nháp, bảng ngày và tổng cập n
   const navIds = () =>
     page
       .getByTestId("app-sidebar")
-      .locator(`li[data-tool="${TOOL}"] [data-testid^="nav-worklog-"]`)
+      .locator('[data-testid^="nav-worklog-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-  await expect.poll(navIds, T10).toEqual(["nav-worklog-day", "nav-worklog-home"]);
+  await expect.poll(navIds, T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
 
   // Dòng bộ rule đang dùng.
   const ruleLine = page.getByTestId("worklog-chat-rule-set");
@@ -597,8 +596,8 @@ test("AC-1 Kể việc → AI thêm dòng nháp, bảng ngày và tổng cập n
   await expect(ai.getByRole("table", { name: TABLE_LABEL("10:00") })).toBeVisible();
   expect((await ai.getByRole("columnheader").allTextContents()).map((t) => t.trim())).toEqual(TABLE_COLUMNS);
   await expect(table.getByTestId("worklog-chat-table-row")).toHaveCount(2);
-  await expectTableRow(table, { change: "added", entryId: 1, ticketSource: "rules", status: STATUS_DRAFT, cells: ["11/12", "SM-1", "sao-mai/web#12", "1h 30m", "Sửa form đăng nhập"] });
-  await expectTableRow(table, { change: "added", entryId: 2, ticketSource: "user", status: STATUS_DRAFT, cells: ["11/12", "XY-9", "—", MISSING, "Review PR"] });
+  await expectTableRow(table, { change: "added", entryId: 1, ticketSource: "rules", status: STATUS_DRAFT, cells: ["11/12", "SM-1", "1h 30m", "Sửa form đăng nhập"] });
+  await expectTableRow(table, { change: "added", entryId: 2, ticketSource: "user", status: STATUS_DRAFT, cells: ["11/12", "XY-9", MISSING, "Review PR"] });
   await expectTableTotal(table, { date: TODAY, draftMinutes: 90, loggedSeconds: 7200, text: TABLE_TOTAL("11/12", "3h 30m", "2h", "1h 30m") });
   await expect(ai).toContainText(SNAPSHOT("10:00"));
   const openDraft = ai.getByTestId("worklog-chat-table-open-draft");
@@ -643,7 +642,7 @@ test("AC-2 Ticket ngoài bộ rule bị đánh dấu; bảng nhảy tới ngày 
   await expect(page).toHaveURL(/\/worklog-assistant\/chat\?date=2026-12-10$/, T10);
   await expect(board(page)).toHaveAttribute("data-date", YESTERDAY, T10);
   await expect(chatMain(page)).toHaveAttribute("data-date", YESTERDAY);
-  await expectBoardEntries(page, [{ id: "3", ticket: "QQ-5", ref: "", duration: "1h", description: "Họp khách hàng", ticketSource: "outside", fromAi: true }]);
+  await expectBoardEntries(page, [{ id: "3", ticket: "QQ-5", duration: "1h", description: "Họp khách hàng", ticketSource: "outside", fromAi: true }]);
   await expect(boardTotal(page)).toHaveAttribute("data-draft-minutes", "60");
 
   // Bảng trong chat của tin AI mới: dòng 10/12 ngoài bộ rule, Tổng 10/12 chưa gồm giờ đã log.
@@ -691,7 +690,7 @@ test("AC-3 Sửa và xoá bằng chat", async ({ page, context, baseURL, harness
   await expectTableTotal(table, { date: TODAY, draftMinutes: 30, loggedSeconds: 7200, text: TABLE_TOTAL("11/12", "2h 30m", "2h", "30m") });
 
   // Bảng Nháp còn 1 dòng XY-9 30 phút; tổng 2h 30m; phiên bản 2.
-  await expectBoardEntries(page, [{ id: "2", ticket: "XY-9", ref: "", duration: "30m", description: "Review PR đăng nhập", ticketSource: "user", fromAi: true }]);
+  await expectBoardEntries(page, [{ id: "2", ticket: "XY-9", duration: "30m", description: "Review PR đăng nhập", ticketSource: "user", fromAi: true }]);
   await expectBoardTotal(page, { text: "2h 30m", loggedSeconds: 7200, draftMinutes: 30, detail: BOARD_DETAIL("2h", "30m") });
   await expectDrafts(page.request, TODAY, 2, [dto(2, TODAY, "XY-9", null, 30, "Review PR đăng nhập", "user", true)]);
   expect((await harness.worklogAiCalls()).calls).toBe(2);
@@ -917,9 +916,9 @@ test("AC-7 Sửa tay nháp trên bảng ngày", async ({ page, context, baseURL,
   await expect(page.getByTestId("worklog-board-saved")).toHaveText(SAVED);
   await expect(page.getByTestId("worklog-board-saved")).toHaveAttribute("data-changed", "true");
   await expectBoardEntries(page, [
-    { id: "1", ticket: "SM-2", ref: "sao-mai/web#12", duration: "1h 30m", description: "Sửa form đăng nhập", ticketSource: "rules", fromAi: true },
-    { id: "2", ticket: "XY-9", ref: "", duration: "1h 30m", description: "Review PR", ticketSource: "user", fromAi: true },
-    { id: "3", ticket: "", ref: "", duration: "45m", description: "Họp daily", ticketSource: null, fromAi: false },
+    { id: "1", ticket: "SM-2", duration: "1h 30m", description: "Sửa form đăng nhập", ticketSource: "rules", fromAi: true },
+    { id: "2", ticket: "XY-9", duration: "1h 30m", description: "Review PR", ticketSource: "user", fromAi: true },
+    { id: "3", ticket: "", duration: "45m", description: "Họp daily", ticketSource: null, fromAi: false },
   ]);
   await expectBoardTotal(page, { text: "5h 45m", loggedSeconds: 7200, draftMinutes: 225, detail: BOARD_DETAIL("2h", "3h 45m") });
   await expectDrafts(page.request, TODAY, 2, AFTER_SAVE);
@@ -1081,8 +1080,8 @@ test("AC-9 Luồng chat liên tục, Chat mới, tự xoá sau 7 ngày", async (
   expect((await chatOf(page.request)).messages).toEqual([]);
   await expectDrafts(page.request, TODAY, 3, DRAFTS_V3);
   await expectBoardEntries(page, [
-    { id: "1", ticket: "SM-1", ref: "sao-mai/web#12", duration: "45m", description: "Sửa form đăng nhập", ticketSource: "rules", fromAi: true },
-    { id: "2", ticket: "XY-9", ref: "", duration: "30m", description: "Review PR", ticketSource: "user", fromAi: true },
+    { id: "1", ticket: "SM-1", duration: "45m", description: "Sửa form đăng nhập", ticketSource: "rules", fromAi: true },
+    { id: "2", ticket: "XY-9", duration: "30m", description: "Review PR", ticketSource: "user", fromAi: true },
   ]);
 
   // Một tin trong luồng mới: đúng 2 tin.
@@ -1154,7 +1153,7 @@ test("AC-10 Quyền, riêng tư, Jira chưa kết nối, chưa có bộ rule", a
   const table = messagesOf(page).nth(1).getByTestId("worklog-chat-table");
   await expectTableRow(table, { change: "added", entryId: 3, ticketSource: "outside", status: STATUS_DRAFT, cells: ["AB-1", OUTSIDE, "1h", "Việc A"] });
   await expectTableTotal(table, { date: TODAY, draftMinutes: 60, loggedSeconds: null, text: TABLE_TOTAL_NO_LOGGED("11/12", "1h") });
-  await expectBoardEntries(page, [{ id: "3", ticket: "AB-1", ref: "", duration: "1h", description: "Việc A", ticketSource: "outside", fromAi: true }]);
+  await expectBoardEntries(page, [{ id: "3", ticket: "AB-1", duration: "1h", description: "Việc A", ticketSource: "outside", fromAi: true }]);
   await expectBoardTotal(page, { text: "1h", loggedSeconds: null, draftMinutes: 60, detail: BOARD_ONLY_DRAFT });
   await expectNoSecretsInHtml(page, "trang chat của an");
 

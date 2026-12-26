@@ -1,6 +1,6 @@
 import { NETWORK_ENV_NAMES } from "./move-package.ts";
 
-/** File trong `dataDir` ghi dữ liệu này tới từ gói nào, và giữ những gì lần chạy lại cần (180, ADR-0074 mục 12). */
+/** File trong `dataDir` ghi dữ liệu này tới từ gói nào, và giữ những gì lần chạy lại cần (180, ADR-0076 mục 12). */
 export const RESTORE_STATE_FILE = "restore.json";
 const FORMAT = 1;
 
