@@ -126,7 +126,7 @@ Hành vi chi tiết (phím, vị trí, thời gian mở): tài liệu tra cứu,
 | `Markdown` | **cách duy nhất** render markdown không tin cậy (sanitize, ADR-0014) |
 | `Icons` | icon nét, `aria-hidden`, có `size` |
 
-Huy hiệu sidebar (`NavBadge`): mặc định là cảnh báo có số; `tone: "neutral"` là dấu trạng thái không số; `tone: "info"` là "có mục mới".
+Huy hiệu sidebar (`NavBadge`): mặc định là cảnh báo có số; `tone: "neutral"` là dấu trạng thái không số; `tone: "info"` là số thông tin.
 
 - Chỉ đưa một component vào `shared/ui` khi **≥ 2 nơi** dùng (quy tắc hai lần). Trước đó để trong feature.
 - Biến thể đặt tên theo design system, chọn bằng prop (`variant`, `tone`). Primitive nhận thuộc tính gốc (`data-*`, `aria-*`, `role`, `onClick`…) nhưng **không nhận `className`/`style`**. Cần dáng mới thì thêm biến thể.
