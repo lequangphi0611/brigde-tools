@@ -249,3 +249,4 @@ Mỗi bước một commit, theo TDD.
 | 1 Phân tích | 2026-12-26 | Spec draft, 12 AC, cỡ S; migration 0052, không ADR. Đổi e2e 146a, 162, 197. Rà e2e bằng đọc file, chưa chạy. Không còn câu hỏi chặn |
 | 1b Tư vấn | 2026-12-26 | advisor: bỏ qua — thêm một cột theo khuôn cờ Quan trọng của 150a |
 | GATE 1, 2 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user, gồm khoá lại 146a (10 thành 11 lần Tab), 162 và 197; bỏ canvas vì theo khuôn cờ Quan trọng, soát trên màn thật |
+| Ghi chú cho implementer | 2026-12-26 | Từ lượt soát 197: ở 900–1099px cột tên của dải chỉ khoảng 95px, `.signals` nên trải `grid-column: 3 / -1` và đẩy `.topic` xuống hàng 3 như `PlanStrip.module.css` (không phá 147, 150a); giữ viền và biểu tượng của nhãn; chụp thêm bề rộng 900 và một dòng đủ mọi dấu |

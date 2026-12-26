@@ -30,6 +30,7 @@
 .progress:focus { outline: 2px solid var(--ai); outline-offset: 2px; }
 .row[data-menu="open"], .row[data-editing] { background: var(--sticky-strong); border-radius: var(--radius-md); }
 .row[data-menu="open"][data-state="done"] .title { color: var(--ink); }
+.row[data-menu="open"] .planMark, .row[data-editing] .planMark { color: var(--ink); }
 /* Dòng chữ cờ, hạn (150a) thẳng mép tên, lấn sang đệm phải của sticky: font rộng (DejaVu Sans) thì "Quan trọng" và hạn trong năm vẫn
    chung một dòng. */
 .signals { grid-column: 2 / -1; margin-right: calc(-1 * var(--space-3)); }
