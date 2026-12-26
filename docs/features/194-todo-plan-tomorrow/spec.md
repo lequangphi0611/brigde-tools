@@ -308,3 +308,4 @@ Mỗi bước một commit, theo TDD.
 | 1 Phân tích | 2026-12-26 | Spec draft, 17 AC, cỡ M, không migration, không ADR. Buộc đổi ba test của 162, cần user đồng ý. Rà e2e bằng đọc file, chưa chạy. 3 câu hỏi mở |
 | 1b Tư vấn | 2026-12-26 | advisor: bỏ qua — không migration, port, hệ ngoài hay ADR; dùng lại bảng và route của 147. Orchestrator đã đối chiếu các chỗ của 162 và 146a mà spec dẫn: đúng |
 | GATE 1 | 2026-12-26 | User duyệt spec và cả ba khuyến nghị; cho đổi và khoá lại ba test của 162 (AC-2, AC-5, AC-8), chỉ để thêm mục mới, không bỏ test |
+| 2 Design | 2026-12-26 | Canvas https://claude.ai/artifact/5BgBiHVw9UGRTZbs3yusYL (16 artboard), chờ user duyệt GATE 2. Khu ở cột trái dưới dải Hôm nay: bảng bị đẩy 0px khi gợi ý mở đủ hai nhóm, khoảng 150px khi gợi ý một nhóm hoặc trống. Khu là phần tử chèn thử: chưa kiểm focus, bàn phím, 900–1099px sau khi sửa CSS |
