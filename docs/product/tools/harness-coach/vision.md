@@ -343,15 +343,32 @@ Nguyên tắc: phần đọc transcript không biết gì về harness; mọi th
 
 Điểm yếu là B không thấy thói quen lạ. Nếu lượt chấm 10 đề xuất cho thấy điều này, thêm **lượt mẫu**: AI đọc vài session đã che mỗi tuần, chỉ để gợi ý *loại tín hiệu mới* cho code đếm. Bật lượt này cần user đồng ý riêng. Không chọn C ngay vì dữ liệu gửi đi không thu lại được.
 
-### 12.9 Điểm kỹ thuật cần xét trước khi chốt lộ trình
-1. Đọc WSL: `\\wsl.localhost` hay `wsl.exe`; hành vi khi distro tắt và khi chạy từ Task Scheduler.
-2. Khoá nơi nhận AI cho cả hai provider, nhất là `claude-cli` vốn không có dấu vân; có nên đọc công tắc của job dịch không.
-3. Che bí mật: chỉ cho đi các trường đã biết (dạng lỗi, tên biến, lệnh đã chuẩn hoá) hay quét mẫu rồi thay.
-4. Chuẩn hoá lỗi thành "cùng một mẫu" và so prompt gần giống nhau, tiếng Việt, không cần AI.
-5. Bộ lọc đứng riêng thành package để skill của member dùng lại, hay nằm trong tool rồi tách sau.
-6. Chia hạn mức với hàng đợi dịch.
+### 12.9 Yêu cầu thêm của user và ý kiến solution-advisor (2026-12-26, chờ GATE 2)
 
-**ADR cần viết (chưa viết):** nguồn transcript và giới hạn đường dẫn; hợp đồng tín hiệu và che bí mật; nơi nhận AI cho nội dung session.
+**User yêu cầu:** dữ liệu lớn nên bot phải có kiến thức về harness (có thể chia nhiều subagent), tận dụng cache, batches, workflow, agents.
+
+**Advisor:** giữ B, thêm quy trình AI cố định do code điều phối. Mọi dòng dưới đây là đề xuất, chưa được user duyệt.
+
+| Điểm | Khuyến nghị |
+|---|---|
+| Quy trình | Code lọc, che, gom cụm → AI **chuyên gia** đề xuất → AI **phản biện** (chỉ giữ, hạ hoặc bỏ) → code kiểm bằng chứng, khoá cấu hình, trùng lặp. Mỗi vai một lượt gọi, không tool. Tách thêm vai khi số đo cho thấy cần |
+| Kiến thức harness | Bộ tài liệu chọn lọc trong repo, có phiên bản, URL chính thức, ngày kiểm, bản Claude Code đã đối chiếu. Mỗi lượt chỉ đưa phần liên quan; lệch phiên bản thì cảnh báo |
+| Cấu hình đang có | Code đọc và so tại chỗ để không đề xuất trùng; chỉ gửi tên (biến, skill, loại hook, MCP), không gửi giá trị. Chỉ đọc dự án admin cho phép |
+| Cache | Đặt phần kiến thức cố định lên đầu. AI core chưa gửi `cache_control`; gateway có hỗ trợ không thì chưa kiểm. Không phải tiền đề |
+| Batches | Bản đầu tự chia lô. Message Batches API lưu dữ liệu tới 29 ngày, runner CLI không có đường này, gateway chưa kiểm |
+| Dữ liệu lớn | Quét tăng dần theo vị trí đã đọc; quét và gọi AI là hai pha; trần tạm 6 lần gọi mỗi ngày, một lần một lúc, nhường việc dịch |
+| Nơi nhận AI | Lựa chọn riêng của tool, không theo công tắc của job dịch. Admin xác nhận nơi nhận; đổi thì dừng. Dấu vân của CLI chỉ là cố gắng tối đa |
+| Che bí mật | Lỗi shell: chỉ gửi trường có cấu trúc trong danh sách cho phép. Prompt: quét mẫu, cắt ngắn, nghi ngờ thì bỏ. Che trước khi ghi DB. G5 nên hiểu là "0 trên bộ mẫu và soát tay" |
+| Gom nhóm | Lỗi: khoá chính xác theo môi trường, lệnh, loại lỗi, tên biến. Prompt: chuẩn hoá rồi so độ giống ký tự |
+| Loại vướng lạ | Code đếm nhóm "chưa phân loại" và hiện tại chỗ, làm trước lượt mẫu ở 12.8 |
+| Đọc WSL | `\\wsl.localhost` trong process con có hạn giờ; distro tắt thì bỏ lượt, không đánh thức; `wsl.exe` là đường lùi |
+| Package | Đặt trong tool, có biên import; tách khi làm skill cho member |
+
+**Bổ sung cho mục 5:** `claude-cli` trên máy công ty có thể đi qua gateway công ty, dùng model custom, và hook `UserPromptSubmit` nhận cả nội dung `-p` (`docs/spikes/claude-cli-windows.md`). Prompt hệ thống hiện truyền qua tham số dòng lệnh, nên gói kiến thức dài cần cách truyền khác.
+
+**Phải xong trước lần gọi AI đầu tiên:** biết nơi nhận thật; danh sách dự án loại trừ; bộ mẫu bí mật giả đạt.
+
+**ADR cần viết (chưa viết):** nguồn transcript, giới hạn đường dẫn và process con; hợp đồng tín hiệu và che bí mật; nơi nhận AI cho nội dung session (mở rộng ADR-0071); chạy nền theo lịch, trần và nhường việc dịch (nối tiếp ADR-0073).
 
 ## 13. Nguồn (đọc 2026-12-26)
 
