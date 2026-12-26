@@ -34,7 +34,7 @@ describe("file mẫu (201 AC-10)", () => {
 
   it("lần gần nhất: tối đa 3, mỗi session một lần", () => {
     const at = (session: string) => ({ ...base, session, command: "node", exitCode: 1 });
-    const p: FrictionPattern = { ...shell(1, 4), signals: ["a", "a", "b", "c", "d"].map(at) } as FrictionPattern;
+    const p: FrictionPattern = { ...shell(1, 4), signals: ["a", "a", "b", "c", "d", "a"].map(at) } as FrictionPattern;
     expect(render([p]).text.match(/session `\w`/g)).toEqual(["session `a`", "session `b`", "session `c`"]);
   });
 

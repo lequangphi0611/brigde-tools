@@ -10,17 +10,17 @@ const SCAN_CHARS = 8_000;
 /** Từ khoá, so trên chữ đã bỏ dấu và viết thường: người dùng gõ có dấu, không dấu, dạng tổ hợp, có gạch nối. */
 const SUSPICIOUS: readonly RegExp[] = [
   /\bmat[\s_-]*(?:khau|ma)(?![a-z])|\bkhoa\s*(?:bi mat|api|rieng|truy cap|ma hoa)|\bma\s*(?:bao mat|truy cap|xac thuc|xac nhan|xac minh|otp|pin)|\bbi mat\b|thong tin dang nhap|khoi phuc:/,
-  /(?<![a-z0-9])(?:root|db|user|sql|admin|my|app)?(?:mk|pw|pwd)\d?(?![a-z0-9])|[_-](?:pwd?|mk)\d?(?![a-z0-9])|(?<![a-z0-9])(?:pin|otp|cvv|cccd|cmnd)(?![a-z0-9])|passw|pasword|pass(?:phrase|code)|(?<!by|com|sur|tres|under|over)pass\d?(?![a-z])/,
+  /(?<![a-z0-9])(?:mk|[a-z0-9]{0,12}pwd?)\d?(?![a-z0-9])|[_-](?:pwd?|mk)\d?(?![a-z0-9])|(?<![a-z0-9])(?:pin|otp|cvv|cccd|cmnd)(?![a-z0-9])|passw|pasword|pass(?:phrase|code)|(?<!by|com|sur|tres|under|over)pass\d?(?![a-z])/,
   /secret|token|credential|bearer|authorization|cookie|seed phrase|recovery (?:code|phrase|key)|(?:api|access|private|license|encryption|signing)[\s_-]*key|\blicen[sc]e\s*:|-----begin|private-lines|ssh-(?:rsa|ed25519|dss)/,
-  /\b(?:admin|root|postgres|sa)\s*[:|/]\s*\S|(?:dang nhap|login|log in|tai khoan|\bacc\b|account|bang|ログイン).{0,40}\b(?:admin|root)\b\s*(?:,|va\b|and\b|と)\s*\S|wi-?fi[^:\n]{0,30}:/,
-  /パスワード|パスは(?!\s*\S*[/\\.])|パスコード|暗証|暗号鍵|秘密|トークン|認証(?:情報|コード|キー|番号)|シークレット|鍵は|(?<!主)キーは|(?:api|アクセス)\s*キー/,
+  /\b(?:admin|root|postgres|sa)\s*[:|/]\s*\S|(?:dang nhap|log ?in|tai khoan|\bacc\b|account|\buser(?:name)?\b|\bbang\b|ログイン|ユーザー).{0,60}\b(?:admin|root|postgres|sa)\s*(?:,|va\b|and\b|と)\s*\S|\b(?:admin|root|postgres|sa)\s*(?:,|va\b|and\b|と)\s*\S.{0,60}(?:dang nhap|log ?in|ログイン)|wi-?fi[^:\n]{0,30}:/,
+  /パスワード|パスは(?!\s*\S*(?:[/\\]|\.[a-z0-9]))|パスコード|暗証|暗号鍵|秘密|トークン|認証(?:情報|コード|キー|番号)|シークレット|鍵は|(?<!主)キーは|(?:api|アクセス)\s*キー/,
 ];
 /**
- * "chạy test tới khi pass hết": từ `pass` nghĩa là đạt, khi sau nó là hết câu hoặc một từ quen, và cả câu không nói gì tới đăng nhập. Chữ
- * bất kỳ đứng sau `pass` có thể là mật khẩu.
+ * "chạy test tới khi pass hết": từ `pass` nghĩa là đạt khi trước nó nói tới test hay điều kiện, sau nó là hết câu hoặc một từ quen, và cả câu
+ * không nói gì tới đăng nhập. Chữ bất kỳ khác đứng sau `pass` có thể là mật khẩu.
  */
-const PASS_AS_OK = /\bpass(?:ed)?(?=\s*(?:$|[.,;!?)]\s|[.!?)]$)|\s+(?:het|roi|thi|truoc|khi|xong|nhe)\b)/g;
-const LOGIN = /\bacc\b|account|\busers?\b|tai khoan|dang nhap|log ?in|server|may chu|\bmay\b/;
+const PASS_AS_OK = /(?<=\b(?:tests?|ci|e2e|build|lint|verify|khi|neu|deu|da|phai|cho)[\s,]{1,3}(?:\w{1,10}\s)?)pass(?:ed)?(?=\s*(?:$|[.,;!?)]\s|[.!?)]$)|\s+(?:het|roi|thi|truoc|khi|xong|nhe)\b)/g;
+const LOGIN = /\bacc\b|account|\busers?\b|tai khoan|dang nhap|log ?in|server|may chu|\bmay\b|\bdb\b|staging|\broot\b|\badmin\b/;
 
 const unaccent = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replaceAll("đ", "d");
 
@@ -39,7 +39,7 @@ const REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   // Dấu hai chấm hay gặp trong câu thường, nên chỉ che khi vế trái giống tên trường.
   [new RegExp(String.raw`(["'][\w.\- ]{1,60}["'])\s*:\s*${RHS}`, "g"), `$1:${VALUE}`],
   [new RegExp(String.raw`(?<![\w])([A-Za-z][A-Za-z0-9]{0,40}_\w{1,60}|[A-Z][A-Z0-9]*-[A-Z0-9-]*|[Xx]-[\w-]{1,40})\s*:\s*${RHS}`, "g"), `$1:${VALUE}`],
-  [new RegExp(String.raw`(?<![\w])([A-Z][A-Z0-9]{0,40}_[A-Z0-9_]{1,60})\s*(?:(?:là|la|is)\s+|は\s*)${RHS}`, "g"), `$1=${VALUE}`],
+  [new RegExp(String.raw`(?<![\w])([A-Za-z][A-Za-z0-9]{0,40}_\w{1,60})\s*(?:(?:là|la|is)\s*:?\s+|は\s*)${RHS}`, "g"), `$1=${VALUE}`],
   [/((?<![\p{L}\d])[\w.-]{0,40}(?:key|salt|auth|sid|session id|hash|signature|user|login|wifi|tk))\s*:\s*[^\n,;]+/giu, `$1:${VALUE}`],
   [new RegExp(String.raw`((?:^|\s)(?:-[pauk]|--(?:key|auth|user|login|salt|pw)))(?:\s+|=)?${RHS}`, "g"), `$1 ${VALUE}`],
   [/\b(basic)\s+(?=\S*[A-Z=])\S{8,}/gi, `$1 ${VALUE}`],
@@ -51,7 +51,7 @@ const REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/[^\s"'`(),\\/]{1,200}[\\/][^\s"'`]*/g, PATH],
   [/\/[^\s/"'`]+\/\S*/g, PATH],
   // Số thẻ, số điện thoại, số giấy tờ viết cách nhóm.
-  [/\+?\d(?:[\s.-]?\d){7,}/g, "[số]"],
+  [/\+?\d(?:[\s.-]{0,3}\d){7,}/g, "[số]"],
   [/(?<![\p{L}\p{N}])[0-9a-f]{2}(?:[\s:-][0-9a-f]{2}){5,}(?![\p{L}\p{N}])/giu, "[mã]"],
   [/[\p{L}\p{N}_-]{1,200}(?:\.[\p{L}\p{N}_-]+)+/gu, "[tên]"],
 ];

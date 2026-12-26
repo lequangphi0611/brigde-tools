@@ -67,7 +67,9 @@ function sample(p: FrictionPattern, i: number, toolUseIds: ExtractedSource["tool
   const signals: readonly FrictionSignal[] = p.signals;
   const days = signals.flatMap((s) => (s.at === null ? [] : [s.at.slice(0, 10)])).sort();
   // Mỗi session một lần: ba lần liền nhau trong cùng session không giúp chấm được gì thêm.
-  const perSession = [...new Map([...signals].reverse().map((s) => [s.session, s])).values()].reverse();
+  const newest = new Map<string, FrictionSignal>();
+  for (const s of signals) if (!newest.has(s.session)) newest.set(s.session, s);
+  const perSession = [...newest.values()];
   const where = perSession.slice(0, SHOWN_SIGNALS).map((s) => `  - ${pointer(s, toolUseIds)}`);
   return [
     `### ${i + 1}. ${title}`,

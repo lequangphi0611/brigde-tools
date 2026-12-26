@@ -59,6 +59,10 @@ describe("summarizeCommand (201 AC-4, AC-2)", () => {
     expect(ps("Get-Process | Where-Object { $_.Name -eq 'a' }").label).toBe("get-process");
     expect(ps("Invoke-RestMethod -Headers @{A='x'} -Uri y").label).toBe("invoke-restmethod");
     expect(ps("git show HEAD@{1}").label).toBe("git show");
+    for (const c of ["1..3 | ForEach-Object { pnpm test }", "& { pnpm test }", "Measure-Command { pnpm test }", "Get-ChildItem | ForEach-Object { pnpm --dir $_ test } | Out-Null", "gci | Where-Object { $_ -match '\\{' }; pnpm test"]) expect([c, ps(c).role]).toEqual([c, "check"]);
+    for (const c of ["gci | ? { $_.Length } | % { $_.Name }", "gci | where { $_.Length }"]) expect(ps(c)).toMatchObject({ label: "gci", role: "probe" });
+    expect(ps("where node").role).toBe("search");
+    expect(summarizeCommand("uv run ".repeat(2_800), "bash").label).toBe("uv run");
     expect(ps("try { pnpm test } catch { exit 1 }")).toMatchObject({ label: "pnpm test", role: "check" });
     expect(ps("git commit -m @'\nfix: don't crash\nmake test work\n'@")).toMatchObject({ label: "git commit", role: "normal" });
   });

@@ -64,13 +64,13 @@ const SUB_CHECKS = words("cargo:build cargo:check cargo:clippy cargo:fmt cargo:t
 const SUB_SEARCHES = words("git:diff git:grep git:merge-base git:ls-files");
 
 /** Lệnh chuẩn bị: không phải thứ người ta muốn chạy, chỉ thành nhãn khi không còn gì khác. */
-const SETUP = words("cd pushd popd export set unset source . echo printf sleep true : umask trap wait alias shopt mkdir for done fi esac case function local return exit catch foreach foreach-object where-object set-location write-output write-host start-sleep }");
+const SETUP = words("cd pushd popd export set unset source . echo printf sleep true : umask trap wait alias shopt mkdir for done fi esac case function local return exit measure-command catch foreach foreach-object where-object set-location write-output write-host start-sleep }");
 const KEYWORDS = words("if elseif try finally then do else elif while until ! { ( & time exec nohup command sudo nice builtin");
 /** Cuối chuỗi pipe chỉ để cắt gọn output: lệnh đáng nói là lệnh đứng trước. */
-const FILTERS = words("tail head cat tee sort uniq cut tr wc less more sed awk nl where-object foreach-object select-object measure-object out-string out-null out-file format-table format-list sort-object convertfrom-json convertto-json");
+const FILTERS = words("tail head cat tee sort uniq cut tr wc less more sed awk nl where-object foreach-object ? % select-object measure-object out-string out-null out-file format-table format-list sort-object convertfrom-json convertto-json");
 const POWERSHELL_CONDITIONS = words("if elseif while foreach switch for");
-/** `{` sau các từ này mở một khối lệnh; ở chỗ khác nó là tham số (`Where-Object { … }`) hoặc hashtable (`@{ … }`). */
-const POWERSHELL_BLOCKS = words("if elseif else while foreach switch for do try catch finally");
+/** `{` sau các lệnh này là biểu thức lọc, không phải khối lệnh; `@{ … }` và `HEAD@{1}` cũng vậy. */
+const POWERSHELL_EXPRESSIONS = words("where-object where ? select-object sort-object group-object measure-object format-table format-list");
 const WRAPPERS = words("npx bunx uvx pipx env timeout xargs");
 
 export interface ParsedToken {
@@ -94,6 +94,21 @@ function withoutHeredocs(command: string, shell: ShellName): string {
     until = /(?<!<)<<-?\s*(["']?)([A-Za-z_]\w*)\1/.exec(l)?.[2] ?? null;
   }
   return out.join("\n");
+}
+
+/** Vị trí `}` khớp với `{` ở `at`, bỏ qua ngoặc nằm trong nháy; không có thì là cuối chuỗi. */
+function closingBrace(s: string, at: number): number {
+  let open = 0;
+  for (let i = at; i < s.length; i++) {
+    const c = s.charAt(i);
+    if (c === "'" || c === '"') {
+      const end = s.indexOf(c, i + 1);
+      if (end < 0) return s.length;
+      i = end;
+    } else if (c === "{") open++;
+    else if (c === "}" && --open === 0) return i;
+  }
+  return s.length;
 }
 
 type Pipeline = ReadonlyArray<readonly ParsedToken[]>;
@@ -169,9 +184,9 @@ export function splitCommands(raw: string, shell: ShellName): readonly Pipeline[
         i++;
       } else endSegment();
     } else if (shell === "powershell" && c === "{") {
-      if (!started && pipeline.length === 0 && (current.length === 0 || POWERSHELL_BLOCKS.has((current[0]?.text ?? "").toLowerCase()))) endCommand();
+      if (!started && !POWERSHELL_EXPRESSIONS.has((current[0]?.text ?? "").toLowerCase())) endCommand();
       else {
-        for (let open = 1; open > 0 && ++i < s.length; ) open += s.charAt(i) === "{" ? 1 : s.charAt(i) === "}" ? -1 : 0;
+        i = closingBrace(s, i);
         started = true;
       }
     } else if (shell === "powershell" && c === "}") endCommand();
@@ -200,7 +215,10 @@ interface Summary {
 const SKIP: Summary = { label: OTHER, role: "normal", setup: true };
 const plain = (label: string, role: CommandRole = "normal"): Summary => ({ label, role, setup: false });
 
-function summarize(tokens: readonly ParsedToken[]): Summary {
+/** `uv run uv run …`: đủ sâu cho lệnh thật, không để lệnh dựng làm tràn ngăn xếp. */
+const MAX_DEPTH = 5;
+
+function summarize(tokens: readonly ParsedToken[], depth = 0): Summary {
   let i = 0;
   let wrapper: string | null = null;
   for (; i < tokens.length; i++) {
@@ -223,8 +241,8 @@ function summarize(tokens: readonly ParsedToken[]): Summary {
   if (SETUP.has(program)) return { label: KNOWN_PROGRAMS.has(program) ? program : OTHER, role: "normal", setup: true };
   if (!KNOWN_PROGRAMS.has(program)) return plain(wrapper === "npx" ? "npx" : OTHER);
   const rest = tokens.slice(i + 1);
-  if (PACKAGE_MANAGERS.has(program)) return packageManager(program, rest);
-  const inner = delegated(program, rest);
+  if (PACKAGE_MANAGERS.has(program)) return packageManager(program, rest, depth);
+  const inner = depth < MAX_DEPTH ? delegated(program, rest, depth) : null;
   if (inner !== null) return inner;
   const sub = rest.find((t) => !t.text.startsWith("-") && !t.quoted)?.text ?? "";
   const known = SUBS[program]?.has(sub) === true;
@@ -237,7 +255,7 @@ const UV_VALUE_FLAGS = words("--with --python -p --extra --group --package --dir
 const DOCKER_VALUE_FLAGS = words("-w --workdir -u --user -e --env --env-file --index");
 
 /** Chương trình chạy hộ chương trình khác: lấy tóm tắt của chương trình bên trong khi biết nó. */
-function delegated(program: string, rest: readonly ParsedToken[]): Summary | null {
+function delegated(program: string, rest: readonly ParsedToken[], depth: number): Summary | null {
   const first = rest.find((t) => !t.text.startsWith("-"))?.text;
   /** Phần sau các cờ đứng ngay từ `from`; cờ thuộc `withValue` nuốt thêm một chữ. */
   const pastFlags = (from: number, withValue: ReadonlySet<string>): readonly ParsedToken[] => {
@@ -246,7 +264,7 @@ function delegated(program: string, rest: readonly ParsedToken[]): Summary | nul
     return rest.slice(i);
   };
   const inside = (tokens: readonly ParsedToken[]): Summary | null => {
-    const s = tokens.length === 0 ? SKIP : summarize(tokens);
+    const s = tokens.length === 0 ? SKIP : summarize(tokens, depth + 1);
     return s.setup || s.label === OTHER ? null : s;
   };
   if ((program === "uv" || program === "poetry") && first === "run") return inside(pastFlags(rest.findIndex((t) => t.text === "run") + 1, UV_VALUE_FLAGS));
@@ -268,7 +286,7 @@ function delegated(program: string, rest: readonly ParsedToken[]): Summary | nul
   return null;
 }
 
-function packageManager(program: string, args: readonly ParsedToken[]): Summary {
+function packageManager(program: string, args: readonly ParsedToken[], depth: number): Summary {
   let i = 0;
   const next = (): number => {
     while (i < args.length && args[i]?.text.startsWith("-") === true) i += PM_VALUE_FLAGS.has((args[i] as ParsedToken).text) ? 2 : 1;
@@ -283,7 +301,7 @@ function packageManager(program: string, args: readonly ParsedToken[]): Summary 
   }
   if (t === undefined) return plain(program);
   const inner = programOf(t);
-  if (KNOWN_PROGRAMS.has(inner) && !PM_SUBS.has(inner)) return { ...summarize(args.slice(i)), setup: false };
+  if (depth < MAX_DEPTH && KNOWN_PROGRAMS.has(inner) && !PM_SUBS.has(inner)) return { ...summarize(args.slice(i), depth + 1), setup: false };
   const check = SCRIPT_CHECK.exec(t.text)?.[1];
   const sub = check ?? t.text.split(":")[0] ?? "";
   if (check === undefined && !PM_SUBS.has(sub)) return plain(ran ? `${program} run` : program);
@@ -292,12 +310,15 @@ function packageManager(program: string, args: readonly ParsedToken[]): Summary 
 
 /** Lệnh cuối của chuỗi pipe quyết mã thoát, trừ các lệnh chỉ cắt gọn output. */
 function summarizePipeline(segments: Pipeline): Summary {
-  const all = segments.map(summarize);
-  const isFilter = (tokens: readonly ParsedToken[]): boolean => tokens[0] !== undefined && FILTERS.has(programOf(tokens[0]));
+  const all = segments.map((tokens) => summarize(tokens));
+  // `where` giữa chuỗi pipe là `Where-Object`; đứng đầu thì là lệnh tìm chương trình.
+  const isFilter = (tokens: readonly ParsedToken[], i: number): boolean => tokens[0] !== undefined && (FILTERS.has(programOf(tokens[0])) || (i > 0 && programOf(tokens[0]) === "where"));
   const last = segments.map(isFilter).lastIndexOf(false);
   const main = all[Math.max(0, last)] ?? SKIP;
   // Test đỏ ở giữa chuỗi vẫn là test đỏ (`pipefail`, hay output được lọc).
   const check = all.find((s) => s.role === "check");
+  // Phần còn lại của chuỗi pipe sau một khối `{ }`: chỉ toàn lệnh cắt gọn output.
+  if (check === undefined && last < 0 && main.label === OTHER) return SKIP;
   return check ?? main;
 }
 

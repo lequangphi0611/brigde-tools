@@ -37,7 +37,7 @@ describe("maskPrompt (201 AC-7)", () => {
     for (const t of ["vào máy thử bằng tài khoản chung pass hoahongxanh", "acc test pass hết hoahongxanh", "test pass hoahongxanh"]) expect(maskPrompt(t)).toBeNull();
   });
 
-  it.each(["sửa trang admin, thêm nút xoá thành viên", "trang admin và trang member dùng chung layout", "cài postgres và redis bằng docker compose", "thêm nút bypass cho bước này", "主キーは id にしてください", "認証画面のデザインを修正"])("câu làm việc thường không bị giữ lại hay che: %s", (t) => expect(maskPrompt(t)).toBe(t));
+  it.each(["sửa trang admin, thêm nút xoá thành viên", "trang admin và trang member dùng chung layout", "sửa trang admin, thêm danh sách user", "khi nào test pass thì commit", "cài postgres và redis bằng docker compose", "thêm nút bypass cho bước này", "主キーは id にしてください", "認証画面のデザインを修正"])("câu làm việc thường không bị giữ lại hay che: %s", (t) => expect(maskPrompt(t)).toBe(t));
 
   it("thay bằng nhãn, không để lại phần còn lại của URL, đường dẫn, tên máy", () => {
     expect(maskPrompt("mở https://noibo.vn/a?b=c rồi so với C:\\Users\\ten\\x và src/a/b.ts trên may1.noibo.vn")).toBe("mở [url] rồi so với [đường-dẫn] và [đường-dẫn] trên [tên]");
