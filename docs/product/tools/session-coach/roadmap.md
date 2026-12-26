@@ -119,8 +119,8 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 200 | **Lõi đọc transcript và lệnh `session-scan`.** Nhận đường dẫn người chạy nhập, chạy WSL trước rồi Windows; hiểu cả đường dẫn Mac. Chỉ đọc; tách prompt người gõ khỏi kết quả tool; dòng lạ được đếm theo phiên bản, không bỏ im. Đo số session, khoảng ngày, thời gian đọc WSL, và kết quả khi chạy từ Task Scheduler, cả lúc distro tắt | `coaching` (đọc session) + CLI tool | – | M | – |
-| 201 | **Rút tín hiệu, che và gom nhóm.** Hai loại: lỗi shell lặp (Bash và PowerShell) và prompt lặp. Tách thiếu biến với sai cú pháp shell, không gộp giữa các môi trường, đếm nhóm "chưa phân loại". Xuất **tín hiệu đã che, có phiên bản**; bộ mẫu bí mật giả. Lệnh in số mẫu lặp theo số session và ghi 20 mẫu cho user xem tay | `coaching` (đọc session) + CLI tool | – | M | 200 |
+| 200 | **Lõi đọc transcript và lệnh `session-scan`.** Nhận đường dẫn người chạy nhập, chạy WSL trước rồi Windows; hiểu cả đường dẫn Mac. Chỉ đọc; tách prompt người gõ khỏi kết quả tool; dòng lạ được đếm theo phiên bản, không bỏ im. Đo số session, khoảng ngày, thời gian đọc WSL, và kết quả khi chạy từ Task Scheduler, cả lúc distro tắt | `session-reading` + CLI tool | – | M | – |
+| 201 | **Rút tín hiệu, che và gom nhóm.** Hai loại: lỗi shell lặp (Bash và PowerShell) và prompt lặp. Tách thiếu biến với sai cú pháp shell, không gộp giữa các môi trường, đếm nhóm "chưa phân loại". Xuất **tín hiệu đã che, có phiên bản**; bộ mẫu bí mật giả. Lệnh in số mẫu lặp theo số session và ghi 20 mẫu cho user xem tay | `session-reading` + CLI tool | – | M | 200 |
 
 **Điểm dừng 1 (sau khi chạy 201 trên máy thật):**
 
@@ -246,7 +246,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 
 ## Câu hỏi mở theo story (cho analyst)
 
-- 200: tên context (`coaching` là đề xuất; Prompt Coach cũng từng dự kiến tên này); lõi đọc đặt ở đâu để chạy được ngoài app.
+- 200: đã trả lời (ADR-0080): lõi đọc là context riêng `session-reading` trong tool; chuyên gia harness từ 202 là `coaching`.
 - 201: lệnh nào lỗi là bình thường (test đỏ khi làm TDD); độ giống nhau để coi là cùng một prompt; che theo danh sách cho phép hay quét mẫu.
 - 202: ai kiểm lại gói kiến thức khi Claude Code ra bản mới, bao lâu một lần.
 - 203: gói kiến thức dài, mà prompt hệ thống đang truyền qua tham số dòng lệnh của Claude CLI, thì gửi bằng cách nào.

@@ -8,8 +8,8 @@ import { parseTranscriptLine, type LineHeader, type SessionEvent } from "../doma
 export const FILE_CALL_TIMEOUT_MS = 60_000;
 
 /**
- * `partial`: có file không đọc được. `empty`: không có file transcript nào trong khoảng ngày. `unrecognized`: có dòng nhưng không nhận ra
- * dòng hội thoại nào (định dạng đổi), không được hiểu là "0 session".
+ * `unrecognized`: có dòng nhưng không nhận ra dòng hội thoại nào (định dạng đổi), không được hiểu là "0 session"; đứng trên `partial`.
+ * `partial`: có file không đọc được. `empty`: không có file transcript nào trong khoảng ngày.
  */
 export type SourceStatus = "ok" | "partial" | "empty" | "unrecognized" | "deadline" | "aborted" | SessionFileErrorCode;
 
@@ -34,6 +34,9 @@ export interface SourceReport extends TallyReport {
 export interface EventContext {
   readonly header: LineHeader;
   readonly subagent: boolean;
+  /** Tên thư mục dự án và đường dẫn file: có tên thư mục làm việc của người dùng, chỉ ở bộ nhớ. */
+  readonly project: string;
+  readonly file: string;
   /** Vị trí byte ngay sau dòng, trong file của nó. */
   readonly endOffset: number;
 }
@@ -59,6 +62,7 @@ class Halt extends Error {
 
 interface FoundFile {
   readonly path: string;
+  readonly project: string;
   readonly subagent: boolean;
 }
 
@@ -100,7 +104,7 @@ export class ReadSessionSource {
           }
           if (file.subagent) count.subagents++;
           else count.sessions++;
-          bytes += await this.readFile(file, o, tally);
+          await this.readFile(file, o, tally, (n) => void (bytes += n));
         } catch (e) {
           if (!(e instanceof SessionFileError)) throw e;
           failed[e.code] = (failed[e.code] ?? 0) + 1;
@@ -114,10 +118,9 @@ export class ReadSessionSource {
       throw e;
     }
     const report = done("ok");
+    if (report.unrecognized) return { ...report, status: "unrecognized" };
     if (Object.keys(failed).length > 0) return { ...report, status: "partial" };
     if (count.sessions + count.subagents === 0) return { ...report, status: "empty" };
-    const { messages, copied, older, unknownType, badShape, badJson } = report.lines;
-    if (messages + copied + older === 0 && unknownType + badShape + badJson > 0) return { ...report, status: "unrecognized" };
     return report;
   }
 
@@ -146,38 +149,41 @@ export class ReadSessionSource {
         return [];
       }
     };
-    const subagents = async (dir: string, depth: number): Promise<void> => {
+    const subagents = async (project: string, dir: string, depth: number): Promise<void> => {
       for (const e of await listed(dir)) {
         const path = childPath(source, dir, e.name);
         if (e.kind === "link") count.links++;
-        else if (e.kind === "directory" && depth < MAX_SUBAGENT_DEPTH) await subagents(path, depth + 1);
+        else if (e.kind === "directory" && depth < MAX_SUBAGENT_DEPTH) await subagents(project, path, depth + 1);
         else if (e.kind === "file" && e.name.endsWith(".jsonl")) {
-          if (e.name.startsWith("agent-")) found.push({ path, subagent: true });
+          if (e.name.startsWith("agent-")) found.push({ path, project, subagent: true });
           else count.other++;
         }
       }
     };
     for (const project of root.projects) {
+      o.onProgress?.(0, found.length);
       const dir = childPath(source, root.dir, project);
       for (const e of await listed(dir)) {
         const path = childPath(source, dir, e.name);
         if (e.kind === "link") count.links++;
         else if (e.kind === "file" && e.name.endsWith(".jsonl")) {
           if (e.name.includes(".orphaned-")) count.orphaned++;
-          else found.push({ path, subagent: e.name.startsWith("agent-") });
+          else if (SESSION_FILE.test(e.name)) found.push({ path, project, subagent: false });
+          else if (e.name.startsWith("agent-")) found.push({ path, project, subagent: true });
+          else count.other++;
         } else if (e.kind === "directory" && SESSION_DIR.test(e.name)) {
           const inner = (await listed(path)).find((x) => x.name === "subagents");
           if (inner?.kind === "link") count.links++;
-          else if (inner?.kind === "directory") await subagents(childPath(source, path, "subagents"), 0);
+          else if (inner?.kind === "directory") await subagents(project, childPath(source, path, "subagents"), 0);
         }
       }
     }
-    return found;
+    // File chính trước: subagent có chép dòng của phiên cha thì dòng ở file chính mới là dòng được tính.
+    return [...found.filter((f) => !f.subagent), ...found.filter((f) => f.subagent)];
   }
 
-  private async readFile(file: FoundFile, o: ReadOptions, tally: SourceTally): Promise<number> {
+  private async readFile(file: FoundFile, o: ReadOptions, tally: SourceTally, onBytes: (n: number) => void): Promise<void> {
     const lines = new LineSplitter(this.maxLineBytes);
-    let bytes = 0;
     tally.beginFile(file.subagent);
     const take = (l: SplitLine): void => {
       if (l.kind === "too_long") return tally.tooLong();
@@ -186,7 +192,7 @@ export class ReadSessionSource {
     };
     try {
       for await (const chunk of this.files.read(file.path, this.call(o))) {
-        bytes += chunk.length;
+        onBytes(chunk.length);
         for (const l of lines.push(chunk)) take(l);
         this.check(o);
       }
@@ -197,13 +203,12 @@ export class ReadSessionSource {
     } finally {
       tally.endFile();
     }
-    return bytes;
   }
 
   private record(text: string, endOffset: number, file: FoundFile, o: ReadOptions, tally: SourceTally): void {
     const r = tally.add(parseTranscriptLine(text, file.subagent));
     if (!r.counted || o.onEvent === undefined) return;
-    for (const e of r.events) o.onEvent(e, { header: r.header, subagent: file.subagent, endOffset });
+    for (const e of r.events) o.onEvent(e, { header: r.header, subagent: file.subagent, project: file.project, file: file.path, endOffset });
   }
 
   private haltStatus(o: Pick<ReadOptions, "deadline" | "signal">): "deadline" | "aborted" | null {
@@ -224,6 +229,8 @@ export class ReadSessionSource {
 const MAX_SUBAGENT_DEPTH = 4;
 /** Thư mục đi kèm một session mang tên là id của session; `memory/` và thư mục khác không chứa transcript. */
 const SESSION_DIR = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+/** Tên file là id của session. File `.jsonl` khác không phải transcript: không mở, chỉ đếm ở `other`. */
+const SESSION_FILE = /^[0-9a-f]{8}-[0-9a-f-]{27}\.jsonl$/i;
 
 function isCompleteJson(text: string): boolean {
   try {

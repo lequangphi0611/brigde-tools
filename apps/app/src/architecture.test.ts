@@ -908,6 +908,10 @@ describe("luật Session Coach và lõi đọc session (200, AC-13; L20)", () =>
     expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
+  it("L20 lõi đọc không nhắc tới cấu hình harness", () => {
+    expect(core.filter((p) => /CLAUDE\.md|settings(\.local)?\.json|SKILL\.md|mcpServers/i.test(read(p)))).toEqual([]);
+  });
+
   it("L20 cổng SessionFiles, DistroStatus chỉ khai ở shared/ports; adapter thật chỉ dựng ở composition-root.ts", () => {
     const code = codeFiles.map(rel).filter((p) => !isTest(p));
     const declaring = (name: string) => code.filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));

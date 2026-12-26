@@ -52,6 +52,10 @@ describe("dòng chép (200 AC-5)", () => {
   });
 });
 
+it("dòng được chép với uuid mới: repeatedIds báo số đếm bị thổi lên (200 AC-5)", () => {
+  expect(tally([{ lines: [toolUse("t1", "Bash", {})] }, { lines: [toolUse("t1", "Bash", {})] }])).toMatchObject({ lines: { copied: 0 }, tools: { bash: 2, repeatedIds: 1 } });
+});
+
 describe("số của prompt và tool (200 AC-3)", () => {
   it("prompt theo bằng chứng, chữ máy tạo, lệnh, prompt qua SDK", () => {
     const r = tally([
@@ -65,7 +69,7 @@ describe("số của prompt và tool (200 AC-3)", () => {
       { lines: [toolResult("t1", "Exit code 2\nhỏng", true), toolResult("lạ", "x", true)] },
       { lines: [toolUse("t1", "Bash", {}), toolUse("t2", "PowerShell", {}), toolResult("t2", "từ chối", true), toolUse("t3", "Read", {}), toolResult("t3", "Exit code 1", true)] },
     ]);
-    expect(r.tools).toEqual({ bash: 1, powershell: 1, other: 1, results: 4, unlinked: 1, shellErrors: 2, shellErrorsWithExitCode: 1 });
+    expect(r.tools).toEqual({ bash: 1, powershell: 1, other: 1, results: 4, unlinked: 1, repeatedIds: 0, shellErrors: 2, shellErrorsWithExitCode: 1 });
   });
 });
 

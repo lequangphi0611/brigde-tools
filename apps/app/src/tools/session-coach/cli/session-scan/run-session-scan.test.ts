@@ -52,7 +52,7 @@ const marked = (at: string) =>
 
 describe("session-scan (200)", () => {
   it("đọc theo thứ tự gõ, mỗi nguồn một nhóm dòng số đếm", async () => {
-    const files = new FakeSessionFiles().file(`${WSL}\\BIMATp\\a.jsonl`, marked("2026-12-21T00:00:00Z")).file(`${WIN}\\BIMATp\\b.jsonl`, jsonl(prompt("a")));
+    const files = new FakeSessionFiles().file(`${WSL}\\BIMATp\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, marked("2026-12-21T00:00:00Z")).file(`${WIN}\\BIMATp\\bbbbbbbb-0000-4000-8000-000000000000.jsonl`, jsonl(prompt("a")));
     const distros = new FakeDistroStatus();
     distros.states.set("BIMATdistro", "stopped");
     const r = await scan(["--path", WSL, "--path", WIN], { files, distros });
@@ -65,7 +65,7 @@ describe("session-scan (200)", () => {
       "SESSIONS s1 sessions=1 from=2026-12-20 to=2026-12-21 activeDays=2 forkedFiles=0",
       "ENTRYPOINTS s1 cli=1",
       "PROMPTS s1 marked=1 inferred=1 queued=0 machine=0 slashCommands=0 viaSdk=0",
-      "TOOLS s1 bash=1 powershell=0 other=1 results=1 unlinked=0 shellErrors=1 shellErrorsWithExitCode=1",
+      "TOOLS s1 bash=1 powershell=0 other=1 results=1 unlinked=0 repeatedIds=0 shellErrors=1 shellErrorsWithExitCode=1",
       "LINES s1 total=9 messages=5 metadata=0 copied=0 older=0 unknownType=2 badShape=1 badJson=1 tooLong=0 partialTails=0",
       "VERSION s1 v=2.1.358 lines=7 unknownType=0 badShape=1 badJson=1",
       "VERSION s1 v=other lines=2 unknownType=2 badShape=0 badJson=0",
@@ -79,7 +79,7 @@ describe("session-scan (200)", () => {
   });
 
   it("một đường dẫn bị từ chối thì không chạm hệ file cho nguồn nào (AC-1)", async () => {
-    const files = new FakeSessionFiles().file(`${WIN}\\p\\a.jsonl`, "x");
+    const files = new FakeSessionFiles().file(`${WIN}\\p\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, "x");
     const distros = new FakeDistroStatus();
     const r = await scan(["--path", WIN, "--path", "\\\\BIMATmay\\share\\x"], { files, distros });
     expect(r).toMatchObject({ code: 2, lines: ["PATH_REJECTED index=2 reason=network_path"] });
@@ -88,7 +88,7 @@ describe("session-scan (200)", () => {
   });
 
   it("nguồn lỗi không chặn nguồn sau; exit 1 (AC-8)", async () => {
-    const files = new FakeSessionFiles().file(`${WIN}\\p\\b.jsonl`, jsonl(prompt("a")));
+    const files = new FakeSessionFiles().file(`${WIN}\\p\\bbbbbbbb-0000-4000-8000-000000000000.jsonl`, jsonl(prompt("a")));
     const r = await scan(["--path", WSL, "--path", WIN], { files });
     expect(r.code).toBe(1);
     expect(r.lines.filter((l) => l.startsWith("SOURCE"))).toEqual(["SOURCE s1 env=wsl status=not_found days=30", "SOURCE s2 env=windows status=ok days=30"]);
@@ -97,7 +97,7 @@ describe("session-scan (200)", () => {
 
   it("hết giờ: nguồn đang đọc là deadline, nguồn sau not_read (AC-10)", async () => {
     let t = 0;
-    const files = new FakeSessionFiles().file(`${WSL}\\p\\a.jsonl`, jsonl(prompt("a"))).file(`${WIN}\\p\\b.jsonl`, jsonl(prompt("a")));
+    const files = new FakeSessionFiles().file(`${WSL}\\p\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, jsonl(prompt("a"))).file(`${WIN}\\p\\bbbbbbbb-0000-4000-8000-000000000000.jsonl`, jsonl(prompt("a")));
     files.beforeChunk = () => void (t = 60_000);
     const r = await scan(["--path", WSL, "--path", WIN, "--max-minutes", "1"], { files, o: { now: () => t } });
     expect(r.code).toBe(1);
@@ -108,7 +108,7 @@ describe("session-scan (200)", () => {
 
   it("Ctrl+C dừng ngay cả khi thao tác file đang treo, không in gì sau đó (AC-10)", async () => {
     const c = new AbortController();
-    const files = new FakeSessionFiles().file(`${WIN}\\p\\a.jsonl`, "x");
+    const files = new FakeSessionFiles().file(`${WIN}\\p\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, "x");
     let release = (): void => {};
     files.info = () => new Promise((resolve) => { release = () => resolve({ size: 1, mtimeMs: TODAY }); setTimeout(() => c.abort(), 5); });
     const r = await scan(["--path", WIN], { files, o: { signal: c.signal } });
@@ -120,21 +120,21 @@ describe("session-scan (200)", () => {
   it("tiến độ ở stderr, mỗi 5 giây", async () => {
     let t = 0;
     const files = new FakeSessionFiles();
-    for (const n of ["a", "b", "c"]) files.file(`${WIN}\\p\\${n}.jsonl`, jsonl(prompt(n)));
+    for (const n of ["a", "b", "c"]) files.file(`${WIN}\\p\\${n.repeat(8)}-0000-4000-8000-000000000000.jsonl`, jsonl(prompt(n)));
     files.chunkBytes = 100_000;
     files.beforeChunk = () => void (t += 3_000);
     expect((await scan(["--path", WIN], { files, o: { now: () => t } })).err).toBe("session-scan PROGRESS s1 files=2/3\n");
   });
 
   it("--check-path chỉ mở thư mục, không đọc file", async () => {
-    const files = new FakeSessionFiles().file(`${WSL}\\p\\a.jsonl`, "x").fail(WIN, "no_access");
+    const files = new FakeSessionFiles().file(`${WSL}\\p\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, "x").fail(WIN, "no_access");
     const r = await scan(["--check-path", "--path", WSL, "--path", WIN], { files });
     expect(r.lines).toEqual(["DISTRO s1 state=unknown", "PATH s1 env=wsl status=ok projects=1 ms=0", "PATH s2 env=windows status=no_access ms=0", "PARTIAL sources=2 good=1 ms=0"]);
     expect(files.calls.filter((c) => !c.startsWith("list "))).toEqual([]);
   });
 
   it("chỉ tính số ngày đã chọn", async () => {
-    const files = new FakeSessionFiles().file(`${WIN}\\p\\a.jsonl`, jsonl(prompt("a", { timestamp: "2026-12-10T00:00:00Z" }), prompt("b", { timestamp: "2026-12-25T00:00:00Z" })));
+    const files = new FakeSessionFiles().file(`${WIN}\\p\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, jsonl(prompt("a", { timestamp: "2026-12-10T00:00:00Z" }), prompt("b", { timestamp: "2026-12-25T00:00:00Z" })));
     expect((await scan(["--path", WIN, "--days", "7"], { files })).lines).toContainEqual(expect.stringContaining("from=2026-12-25 to=2026-12-25"));
   });
 
@@ -144,7 +144,7 @@ describe("session-scan (200)", () => {
   });
 
   it("mọi kết cục đều không lộ chuỗi của người dùng (AC-12)", async () => {
-    const full = () => new FakeSessionFiles().file(`${WSL}\\BIMATp\\a.jsonl`, marked("2026-12-21T00:00:00Z")).file(`${WSL}\\BIMATp\\b.jsonl`, "BIMAT");
+    const full = () => new FakeSessionFiles().file(`${WSL}\\BIMATp\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, marked("2026-12-21T00:00:00Z")).file(`${WSL}\\BIMATp\\bbbbbbbb-0000-4000-8000-000000000000.jsonl`, "BIMAT");
     const boom = full();
     boom.info = () => Promise.reject(new Error("ENOENT BIMAT"));
     const cases: Array<[string[], FakeSessionFiles]> = [
@@ -152,7 +152,7 @@ describe("session-scan (200)", () => {
       [["--check-path", "--path", WSL], full()],
       [["--path", WSL], boom],
       ...(["not_found", "no_access", "timeout", "io_error"] as const).map((c): [string[], FakeSessionFiles] => [["--path", WSL], full().fail(WSL, c)]),
-      [["--path", WSL], full().fail(`${WSL}\\BIMATp\\b.jsonl`, "io_error")],
+      [["--path", WSL], full().fail(`${WSL}\\BIMATp\\bbbbbbbb-0000-4000-8000-000000000000.jsonl`, "io_error")],
       [["--path", "\\\\BIMAT\\x\\y"], full()],
       [["--BIMAT", "x"], full()],
     ];
@@ -168,7 +168,7 @@ describe("session-scan (200)", () => {
     const root = await mkdtemp(path.join(tmpdir(), "session-scan-"));
     try {
       await mkdir(path.join(root, "projects", "p"), { recursive: true });
-      await writeFile(path.join(root, "projects", "p", "a.jsonl"), jsonl(prompt("a", { timestamp: new Date().toISOString() })));
+      await writeFile(path.join(root, "projects", "p", "aaaaaaaa-0000-4000-8000-000000000000.jsonl"), jsonl(prompt("a", { timestamp: new Date().toISOString() })));
       const main = fileURLToPath(new URL("./main.ts", import.meta.url));
       const r = await new Promise<{ code: number; out: string }>((resolve) => {
         const child = execFile(process.execPath, ["--import", "tsx", main, "--path", root], { env: { ...process.env, APP_ADAPTERS: "" } }, (e, out) => resolve({ code: typeof e?.code === "number" ? e.code : 0, out }));

@@ -41,6 +41,7 @@ pnpm -s session-scan --path "C:/Users/ten/.claude/projects"
 - `--check-path`: chỉ thử mở thư mục, xong trong vài giây. Chạy trước.
 - `--path`: tối đa 5, đọc theo thứ tự gõ. Có đặt `CLAUDE_CONFIG_DIR` thì đưa thư mục đó. WSL và Windows nên chạy thành hai lệnh, vì trần thời gian tính chung.
 - `--days` (mặc định 30), `--max-minutes` (mặc định 15).
+- Đầu output có thể có cảnh báo `ExperimentalWarning: SQLite` của Node: bỏ qua, lệnh không mở dữ liệu nào của app.
 - Exit: 0 xong, 1 lỗi hoặc một phần, 2 sai cách dùng hoặc đường dẫn bị từ chối, 130 Ctrl+C.
 - WSL không đọc được từ Windows: vào WSL, chạy cùng lệnh với `/home/ten/.claude/projects` (cần Node và mã nguồn trong WSL). Cách này không trả lời được câu hỏi về Task Scheduler. `.claude` là liên kết thì đưa đường dẫn thật.
 
@@ -50,13 +51,14 @@ pnpm -s session-scan --path "C:/Users/ten/.claude/projects"
 | `PATH s1 env=… status=… projects=…` | Kết quả `--check-path` |
 | `DISTRO s1 state=<running\|stopped\|not_installed\|unknown>` | Trạng thái distro **trước** khi đọc. `stopped` mà đọc được: việc đọc đã đánh thức distro |
 | `SOURCE s1 env=… status=…` | `ok`; `partial`: có file không đọc được; `empty`: không có session trong khoảng ngày; `unrecognized`: có dữ liệu nhưng không hiểu định dạng; `not_found`, `no_access`, `timeout`, `io_error`; `deadline`: hết `--max-minutes`; `not_read`: chưa tới lượt |
-| `TIME`, `FILES` | Thời gian liệt kê và đọc, dung lượng; số file session, subagent, cũ, bị gạt ra, liên kết bị bỏ qua, hỏng theo mã |
+| `TIME`, `FILES` | Thời gian liệt kê và đọc, dung lượng; số file session, subagent, cũ, bị gạt ra, liên kết bị bỏ qua, hỏng theo mã. `other` là file `.jsonl` không phải transcript, không mở |
 | `SESSIONS s1 sessions=… from=… to=… activeDays=… forkedFiles=…` | Số session, khoảng ngày (UTC). `forkedFiles` lớn hơn 0 mà `copied=0`: cách lọc trùng không còn đúng |
 | `ENTRYPOINTS` | Session mở bằng gì; `sdk-cli` là `claude -p` |
 | `PROMPTS s1 marked=… inferred=… queued=… machine=… slashCommands=… viaSdk=…` | Prompt người gõ: Claude Code ghi rõ, đoán, gõ lúc đang chạy. `machine` không phải người gõ. `viaSdk` nằm trong ba số đầu |
-| `TOOLS s1 bash=… powershell=… … shellErrors=… shellErrorsWithExitCode=…` | Số lệnh shell và số lỗi. Lỗi không có `Exit code` thường là bị từ chối quyền hay bị ngắt |
-| `LINES`, `VERSION` | Mọi dòng theo loại; theo phiên bản Claude Code. `badShape` cao là đáng lo (dòng hội thoại đổi dạng); `unknownType` thường chỉ là loại dòng phụ mới |
+| `TOOLS s1 bash=… powershell=… … repeatedIds=… shellErrors=… shellErrorsWithExitCode=…` | Số lệnh shell và số lỗi. `repeatedIds` lớn hơn 0: có dòng bị chép lại mà không lọc được, số đếm đang cao hơn thật. Lỗi không có `Exit code` thường là bị từ chối quyền hay bị ngắt |
+| `LINES`, `VERSION`, `VERSIONS_HIDDEN` | Mọi dòng theo loại; theo phiên bản Claude Code (tối đa 40 bản mới nhất, phần còn lại gộp). `badShape` cao là đáng lo (dòng hội thoại đổi dạng); `unknownType` thường chỉ là loại dòng phụ mới |
 | `UNKNOWN_TYPE`, `BAD_SHAPE` | Loại dòng lạ, lý do sai dạng |
+| `PROGRESS s1 files=<đã đọc>/<tổng>` | Tiến độ mỗi 5 giây; `0/<tổng>` là đang liệt kê |
 | `OK` / `PARTIAL` / `ABORTED` / `FAIL internal` | Kết quả cả lệnh |
 
 **Chạy từ Task Scheduler** (chưa chạy thử trên Windows; PowerShell, ở thư mục mã nguồn, cùng tài khoản chạy app). Đo lúc distro **tắt** trước, vì đọc xong thì distro có thể đã chạy: `wsl --terminate <distro>` dừng mọi thứ đang chạy trong distro đó, nên lưu việc trước. Sau đó chạy lại lúc distro đang mở.
@@ -64,14 +66,17 @@ pnpm -s session-scan --path "C:/Users/ten/.claude/projects"
 ```powershell
 $src = '//wsl.localhost/Ubuntu/home/ten/.claude/projects'
 $out = Join-Path $env:TEMP 'session-scan.txt'; Remove-Item $out -ErrorAction SilentlyContinue
-$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c node --import tsx apps\app\src\tools\session-coach\cli\session-scan\main.ts --path `"$src`" > `"$out`" 2>&1" -WorkingDirectory (Get-Location).Path
+$node = (Get-Command node).Source
+$cmd = "`"$node`" --import tsx apps\app\src\tools\session-coach\cli\session-scan\main.ts --path `"$src`" > `"$out`" 2>&1"
+$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/s /c `"$cmd`"" -WorkingDirectory (Get-Location).Path
 $p = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName 'bridge-tools-session-scan' -Action $a -Principal $p -Settings $s -Force | Out-Null
 Start-ScheduledTask -TaskName 'bridge-tools-session-scan'
-while (-not (Select-String -Path $out -Pattern 'session-scan (OK|PARTIAL|FAIL|PATH_REJECTED)' -Quiet -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 3 }
+Start-Sleep -Seconds 5
+while ((Get-ScheduledTask -TaskName 'bridge-tools-session-scan').State -in 'Running', 'Queued') { Start-Sleep -Seconds 3 }
 Get-Content $out
 Unregister-ScheduledTask -TaskName 'bridge-tools-session-scan' -Confirm:$false
 ```
 
-Vòng chờ kéo dài quá 20 phút thì bấm Ctrl+C, xem `Get-Content $out`, rồi chạy dòng `Unregister-ScheduledTask`.
+Dòng cuối của file phải là `OK` hoặc `PARTIAL`; không có thì gửi lại cả file. Vòng chờ kéo dài quá 20 phút thì bấm Ctrl+C, xem `Get-Content $out`, rồi chạy dòng `Unregister-ScheduledTask`.

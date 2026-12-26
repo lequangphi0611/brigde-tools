@@ -33,7 +33,7 @@ Scenario: AC-1 Đường dẫn được kiểm theo hệ điều hành, trước
 
 Scenario: AC-2 Chỉ đọc, chỉ trong thư mục đã khai
   Then cổng đọc file không có thao tác ghi, đổi tên hay xoá
-  And chỉ mở <dự án>/<session>.jsonl, <dự án>/agent-*.jsonl và <dự án>/<session>/subagents/**/agent-*.jsonl; bản *.orphaned-*.jsonl chỉ đếm; không vào thư mục khác
+  And chỉ mở <dự án>/<session>.jsonl (tên là id session), <dự án>/agent-*.jsonl và <dự án>/<session>/subagents/**/agent-*.jsonl; bản *.orphaned-*.jsonl chỉ đếm; không vào thư mục khác
   And liên kết (symlink, junction) bên trong bị bỏ qua và đếm ở links
   When đường dẫn trỏ tới thư mục cấu hình (có thư mục con "projects")
   Then đọc thư mục "projects" bên trong nó
@@ -59,6 +59,8 @@ Scenario: AC-5 Không đếm trùng dòng được chép
   When một dòng có uuid đã gặp trong cùng nguồn
   Then dòng đó chỉ đếm ở copied, không tính vào số khác
   And số file có dấu tách nhánh in ở forkedFiles: có file nhánh mà copied=0 nghĩa là cách lọc này không còn đúng
+  And lời gọi tool có id đã gặp ở dòng không bị coi là chép thì đếm ở repeatedIds: số đếm đang bị thổi lên
+  And file session chính được đọc trước file subagent, nên dòng trùng được tính ở file chính
 
 Scenario: AC-6 Đếm session và khoảng ngày
   Then sessions là số file session chính có ít nhất một dòng user/assistant không phải dòng chép; file subagent đếm riêng ở subagents
@@ -73,7 +75,7 @@ Scenario: AC-7 File đang ghi dở và dòng quá dài
   Then bỏ qua, đếm ở tooLong, không giữ cả dòng trong bộ nhớ, dòng sau vẫn đọc bình thường
 
 Scenario: AC-8 Mỗi nguồn báo đúng lý do, nguồn khác vẫn chạy
-  Then status của nguồn là một trong: ok, partial (có file không đọc được), empty (không có file transcript nào trong khoảng ngày), unrecognized (có dòng nhưng không nhận ra dòng hội thoại nào),
+  Then status của nguồn là một trong: ok, partial (có file không đọc được), empty (không có file transcript nào trong khoảng ngày), unrecognized (có dòng lạ mà không nhận ra dòng hội thoại nào, kể cả dòng cũ; đứng trên partial),
        not_found, no_access, timeout (một thao tác quá 60 giây), io_error, deadline, not_read
   And file không đọc được đếm ở failed theo mã; hết giờ ở một file thì dừng nguồn đó
 
@@ -134,7 +136,8 @@ Không có route HTTP. Hợp đồng nội bộ cho 201, 202, 205:
 
 - **Cổng `SessionFiles`** (`tools/session-coach/shared/ports/session-files.port.ts`), chỉ đọc: `list`, `info`, `read`. Lỗi là `SessionFileError` chỉ mang mã (`not_found`, `no_access`, `timeout`, `io_error`), không kèm thông điệp của hệ điều hành vì thông điệp đó có đường dẫn.
 - **Cổng `DistroStatus`**: `stateOf(distro)` → `running | stopped | not_installed | unknown`, không đánh thức distro.
-- **`ReadSessionSource.run(source, options)`** (application): đọc một nguồn, trả `SourceReport` (số đếm). `options.onEvent(event, context)` nhận từng sự kiện: `prompt { text, evidence }`, `slash_command { name }`, `machine_text`, `tool_use { toolUseId, tool, input }`, `tool_result { toolUseId, isError, text }`. `context` có đầu dòng (`uuid`, `at`, `sessionId`, `cwd`, `version`, `entrypoint`, `sidechain`, `forked`), cờ `subagent`, và `endOffset` để 205 đọc tiếp. Dòng chép và dòng ngoài khoảng ngày không phát sự kiện. 201 nối bộ rút tín hiệu vào `onEvent`; 200 chỉ dùng số đếm.
+- **`ReadSessionSource.run(source, options)`** (application): đọc một nguồn, trả `SourceReport` (số đếm). `options.onEvent(event, context)` nhận từng sự kiện: `prompt { text, evidence }`, `slash_command { name }`, `machine_text`, `tool_use { toolUseId, tool, input }`, `tool_result { toolUseId, isError, text }`. `context` có đầu dòng (`uuid`, `at`, `sessionId`, `cwd`, `version`, `entrypoint`, `sidechain`, `forked`), cờ `subagent`, `project`, `file`, và `endOffset`. `project` và `file` có tên thư mục của user nên chỉ ở bộ nhớ; 203 cần `project` để loại trừ dự án vì `cwd` có thể trống hoặc đổi giữa session. Dòng chép và dòng ngoài khoảng ngày không phát sự kiện. 201 nối bộ rút tín hiệu vào `onEvent`; 200 chỉ dùng số đếm.
+- **Chưa đủ để đọc tăng dần (205 mở rộng):** `read` chưa nhận vị trí bắt đầu; vị trí cuối file chưa được trả; tập `uuid` và bảng nối lời gọi chỉ sống trong một lần đọc.
 - Sự kiện mang chữ thô của transcript: **chỉ sống trong bộ nhớ**, không log, không lưu, không ra khỏi máy. Che là việc của 201.
 
 ## Tác động domain
@@ -193,3 +196,7 @@ Transcript mẫu trong test là tự dựng theo quan sát, vì phiên cloud kh�
 | 2 Design | 2026-12-26 | Bỏ qua: Cần UI không |
 | 3 Khoá hành vi | 2026-12-26 | Bỏ qua: không có e2e (lệnh CLI, mọi AC khoá bằng unit) |
 | 4 Implement | 2026-12-26 | Orchestrator tự làm theo `.claude/agents/implementer.md`. Thử thao tác file treo thật (FIFO) thì thấy `process.exit` cũng treo, nên thêm `exit-process.ts` (D-7) |
+| 5 Verify | 2026-12-26 | Phiên Duet: `pnpm typecheck`, `pnpm test` (677 file, 9465 test), `pnpm e2e:lock:check`, `pnpm migrations:check` xanh trước review; e2e do CI của PR #57 chạy |
+| 5b Dùng thử | 2026-12-26 | Bỏ qua: không có UI. Chạy thật lệnh ở phiên cloud trên dữ liệu tự dựng (183 MiB) |
+| 6 Review | 2026-12-26 | Độc lập: hai agent `general-purpose` đọc `reviewer.md` và `solution-advisor.md` — 1 must-fix (`status=ok` khi định dạng đổi hẳn mà có dòng cũ), 6 should-fix, 5 nit, 5 góp ý giải pháp; không mục `chặn`. Sửa hết phần thuộc 200; phần đọc tăng dần để 205 |
+| 6b Có gì mới | 2026-12-26 | Không có note (lệnh chạy tay, chưa có trong app); orchestrator tự soạn |

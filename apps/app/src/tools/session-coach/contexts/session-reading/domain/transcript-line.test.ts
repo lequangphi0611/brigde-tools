@@ -31,6 +31,8 @@ describe("prompt người gõ (200 AC-3)", () => {
   it.each([
     "<local-command-stdout>x</local-command-stdout>",
     "<bash-input>ls</bash-input>",
+    "<ide_opened_file>x</ide_opened_file>",
+    '<teammate-message id="a">x</teammate-message>',
     "<task-notification>x</task-notification>",
     "[Request interrupted by user]",
     "This session is being continued from a previous conversation that ran out of context.",
@@ -40,6 +42,13 @@ describe("prompt người gõ (200 AC-3)", () => {
     const text = "<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12</command-args>";
     expect(eventsOf(prompt(text))).toEqual([{ kind: "slash_command", name: "review" }]);
     expect(eventsOf(prompt(text, { isMeta: true }))).toEqual([{ kind: "slash_command", name: "review" }]);
+  });
+
+  it("lệnh /… chạy tại chỗ nằm ở dòng system", () => {
+    const system = (content: unknown, subtype = "local_command") => metadata("system", { subtype, content });
+    expect(eventsOf(system("<command-name>/model</command-name>"))).toEqual([{ kind: "slash_command", name: "model" }]);
+    expect(eventsOf(system("<local-command-stdout>x</local-command-stdout>"))).toEqual([]);
+    expect(eventsOf(system("<command-name>/model</command-name>", "khac"))).toEqual([]);
   });
 
   it("người gõ nhắc tới thẻ giữa câu vẫn là prompt", () => {
@@ -98,13 +107,14 @@ describe("dòng lạ (200 AC-4)", () => {
     [{ type: "user", message: {} }, "content_type"],
     [{ type: "user", message: { content: ["x"] } }, "unknown_blocks"],
     [{ type: "user", message: { content: [{ type: "la" }] } }, "unknown_blocks"],
+    [{ type: "assistant", message: { content: [{ type: "tool_call" }] } }, "unknown_blocks"],
     [{ type: "user", message: { content: [{ type: "tool_result" }] } }, "tool_result_fields"],
     [{ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Bash" }] } }, "tool_use_fields"],
   ])("dòng hội thoại đổi dạng %j: %s", (o, reason) => {
     expect(parseTranscriptLine(JSON.stringify(o), false)).toMatchObject({ kind: "bad_shape", reason });
   });
 
-  it("khối assistant chưa biết không làm hỏng dòng", () => {
+  it("khối assistant chưa biết nằm cạnh khối đã biết không làm hỏng dòng", () => {
     expect(eventsOf(JSON.stringify({ type: "assistant", message: { content: [{ type: "thinking" }, { type: "khoi-moi" }] } }))).toEqual([]);
   });
 });

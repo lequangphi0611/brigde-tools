@@ -31,6 +31,8 @@ export interface TallyReport {
     readonly other: number;
     readonly results: number;
     readonly unlinked: number;
+    /** Lời gọi có id đã gặp mà dòng không phải dòng chép: dòng được chép lại với `uuid` mới, số đếm đang bị thổi lên. */
+    readonly repeatedIds: number;
     readonly shellErrors: number;
     readonly shellErrorsWithExitCode: number;
   };
@@ -46,6 +48,8 @@ export interface TallyReport {
     readonly tooLong: number;
     readonly partialTails: number;
   };
+  /** Có dòng lạ mà không nhận ra dòng hội thoại nào, kể cả dòng cũ hay dòng chép: định dạng đã đổi. */
+  readonly unrecognized: boolean;
   readonly versions: readonly VersionCounts[];
   readonly unknownTypes: readonly CountedCode[];
   readonly badShapes: readonly CountedCode[];
@@ -87,6 +91,9 @@ export class SourceTally {
   private readonly toolUses = { bash: 0, powershell: 0, other: 0 };
   private readonly n = { total: 0, messages: 0, metadata: 0, copied: 0, older: 0, unknownType: 0, badShape: 0, badJson: 0, tooLong: 0, partialTails: 0 };
   private sessions = 0;
+  private repeatedIds = 0;
+  private sawConversation = false;
+  private sawStrange = false;
   private forkedFiles = 0;
   private file: FileState | null = null;
 
@@ -123,6 +130,8 @@ export class SourceTally {
     const f = this.file;
     if (f === null) throw new Error("beginFile chưa được gọi");
     this.n.total++;
+    if (line.kind === "message") this.sawConversation = true;
+    else if (line.kind !== "metadata") this.sawStrange = true;
     if (line.kind === "bad_json") {
       this.n.badJson++;
       this.versionOf(f).badJson++;
@@ -187,6 +196,7 @@ export class SourceTally {
       case "tool_use": {
         const tool = e.tool === "Bash" ? "bash" : e.tool === "PowerShell" ? "powershell" : "other";
         this.toolUses[tool]++;
+        if (this.tools.has(e.toolUseId)) this.repeatedIds++;
         this.tools.set(e.toolUseId, tool);
         return;
       }
@@ -218,8 +228,9 @@ export class SourceTally {
       activeDays: days.length,
       entrypoints: codes(this.entrypoints),
       prompts: { ...this.prompts },
-      tools: { ...this.toolUses, results: this.results.length, unlinked, shellErrors, shellErrorsWithExitCode: withExitCode },
+      tools: { ...this.toolUses, results: this.results.length, unlinked, repeatedIds: this.repeatedIds, shellErrors, shellErrorsWithExitCode: withExitCode },
       lines: { ...this.n },
+      unrecognized: this.sawStrange && !this.sawConversation,
       versions: [...this.versions].map(([version, v]) => ({ version, ...v })).sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true })),
       unknownTypes: codes(this.unknownTypes),
       badShapes: codes(this.badShapes),
