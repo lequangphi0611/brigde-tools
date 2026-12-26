@@ -156,6 +156,8 @@ User làm trên máy công ty, song song M1. Chỉ gõ lại mã và số, ghi v
 | 194 | **Kế hoạch ngày mai:** từ ⋯ của việc đưa vào kế hoạch của ngày làm việc kế tiếp (thứ Sáu, thứ Bảy, Chủ nhật thì là thứ Hai; ghi rõ thứ và ngày); khu "Ngày mai" có số việc, xếp thứ tự, bỏ ra được; tới ngày đó việc tự ở trong Hôm nay. Chữ phải phân biệt với hạn "Ngày mai" (150a) | `todo` | có | M | 147, 150a |
 | 195 | **Đánh dấu "Đang làm":** bật, tắt ở ⋯ của việc chưa xong, nhiều việc cùng lúc được; dấu có chữ, hiện ở sticky và dải Hôm nay; tick xong thì hết dấu | `todo` | có | S | 147 |
 | 196 | **Số việc ở sidebar:** cạnh mục "Bảng việc" là số việc chưa xong của Hôm nay, thấy từ mọi trang; không còn việc thì không có số | `todo`, web | có | S | 147 |
+| 197 | **Lên kế hoạch từ dải Hôm nay** (dùng thử 194, user đồng ý 2026-12-26; làm ngay sau 194): ⋯ của mục trong dải có "Đưa vào Thứ Hai …"; menu cho biết trước việc sẽ ở cả hai nơi; việc đã có kế hoạch có dấu ở sticky. Phải đổi và khoá lại test của 162 | `todo` | có | S | 194 |
+| 198 | (Bugfix, có từ 192) Dưới 900px, ⋯ của dải Hôm nay không sát mép phải vì danh sách co theo chữ (`.today` trong `TodayStrip.module.css`) | `todo` | có | S | 192 |
 
 **Xong khi:** việc xếp hôm thứ Sáu tự có trong Hôm nay sáng thứ Hai, và đứng ở trang khác vẫn biết hôm nay còn mấy việc.
 
