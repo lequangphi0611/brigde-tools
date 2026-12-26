@@ -1,8 +1,8 @@
-# Vision: Harness Coach (tên tạm, tool trong Bridge Tools)
+# Vision: Session Coach (tool trong Bridge Tools)
 
-- Trạng thái: draft; discovery đã duyệt (GATE 1, 2026-12-26), phương án ở mục 12 chờ GATE 2
+- Trạng thái: phương án đã duyệt (GATE 2, 2026-12-26); lộ trình ở [roadmap.md](roadmap.md) chờ GATE 3
 - Ngày: 2026-12-26
-- Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug tạm `harness-coach`
+- Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug `session-coach`. Phần đầu tiên là **chuyên gia harness**; chuyên gia prompt ở giai đoạn sau
 
 ## Nhật ký quyết định
 
@@ -17,6 +17,11 @@
 | 2026-12-26 | GATE 1: dùng **AI của app Bridge Tools**, không mở đường riêng. Lý do user nêu: "vì cùng bản" (hệ quả: mục 5, "Đường đi của AI") | user |
 | 2026-12-26 | GATE 1: bản đầu **chỉ admin**; member dùng **skill cục bộ** ở bước sau | user |
 | 2026-12-26 | GATE 1: **tạm dừng Prompt Coach 036–047**. Sau này thêm một bot cải thiện prompt trên cùng transcript, vì transcript có sẵn prompt | user |
+| 2026-12-26 | Yêu cầu thêm: dữ liệu lớn nên bot phải **có kiến thức về harness** (chia nhiều subagent tuỳ thiết kế), tận dụng cache, batches, workflow, agents (cách đáp ứng: mục 12.9) | user |
+| 2026-12-26 | GATE 2: chọn **phương án B với 2 vai AI** (chuyên gia, phản biện) do code điều phối, không tool | user |
+| 2026-12-26 | GATE 2: **không cần lựa chọn AI riêng, không cần tự dừng khi nơi nhận đổi**. Bot dùng AI đang cấu hình của app; WSL vẫn cùng AI của app. Khác khuyến nghị của advisor | user |
+| 2026-12-26 | GATE 2: đổi tên thành **Session Coach** (`session-coach`) | user |
+| 2026-12-26 | Về việc chuyển app sang Mac mini: "Sau khi chuyển thì phải setting lại path máy (đối với admin)". Tức là **app đọc theo đường dẫn trên chính máy chạy app**; chuyển máy thì admin nhập lại đường dẫn. Không làm bộ thu đẩy về app trong MVP | user |
 
 ### Đề xuất, user chưa xác nhận
 
@@ -28,6 +33,7 @@
 | Phân biệt thiếu biến môi trường với sai cú pháp shell; không gộp lỗi giữa Windows và WSL | orchestrator |
 | Chỉ sửa được đường dẫn khi ngồi ở máy server | strategist |
 | Các ngưỡng G1–G5 (mục 3) | strategist |
+| Trần 6 lần gọi AI mỗi ngày | advisor |
 
 ## 1. Vấn đề
 
@@ -39,7 +45,7 @@
 
 ## 2. Người dùng
 
-- **Bản đầu:** admin, trên chính máy chạy app.
+- **Bản đầu:** admin, với session nằm trên chính máy chạy app (Windows kèm WSL, hoặc Mac).
 - **Member:** chưa có bằng chứng là member dùng Claude Code hay muốn tool này. `docs/product/users.md` không nhắc; vision Prompt Coach chỉ mô tả "đồng nghiệp dùng Claude Code" là người dùng dự kiến. Hỏi trước khi làm bước dành cho member.
 
 ## 3. Mục tiêu đo được
@@ -59,7 +65,7 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 | Hạng mục | MVP | Giai đoạn 2 | Ngoài phạm vi |
 |---|---|---|---|
 | Người dùng | Admin | Member, bằng skill cục bộ (GATE 1) | Admin xem chỗ vướng của từng member; xếp hạng người |
-| Nguồn | Transcript trên máy chạy app: Windows và WSL cùng máy; nhiều nguồn, mỗi nguồn một môi trường | Mac; bộ thu trên máy khác | Session cloud; ổ mạng; máy member qua đường dẫn |
+| Nguồn | Transcript trên máy chạy app: WSL, Windows, Mac; nhiều nguồn, mỗi nguồn một môi trường trên một máy | Bộ thu trên máy khác | Session cloud; ổ mạng; máy member qua đường dẫn |
 | Chuyên gia | Harness | Cải thiện prompt, trên cùng transcript (GATE 1) | Nền tảng tạo bot tuỳ ý |
 | Loại chỗ vướng | Lỗi shell lặp; prompt lặp | Lệnh hay phải duyệt; hook lỗi; file hay đọc lại; Claude làm sai quy ước lặp lại | Điểm số, xếp hạng; chi phí token |
 | Loại đề xuất | Biến môi trường, skill, dòng cho `CLAUDE.md` | Quyền, hook (luôn duyệt từng cái) | Tự ghi file cấu hình; nới quyền rộng kiểu cho phép mọi lệnh |
@@ -73,7 +79,16 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 - Định dạng dòng transcript là **nội bộ, đổi giữa các phiên bản**; tài liệu chính thức cảnh báo script tự đọc có thể vỡ ở bất kỳ bản nào [S1]. Phải nhận ra dòng lạ và báo "không đọc được", không im lặng cho số 0.
 - Mặc định Claude Code xoá transcript sau **30 ngày** (`cleanupPeriodDays`, tối thiểu 1) [S2]. Muốn so trước/sau lâu hơn thì phải giữ số đếm riêng.
 - Vị trí mặc định là `~/.claude/projects/<project>/<session>.jsonl`, đổi được bằng `CLAUDE_CONFIG_DIR` [S1]. Trên Windows `~/.claude` là `%USERPROFILE%\.claude` [S3]. Claude trong WSL cài và chạy trong distro [S4], nên transcript nằm ở home của distro. User chạy cả hai (GATE 1), nên có **ít nhất hai nguồn** ngay từ bản đầu.
-- App chỉ chạy khi laptop bật và đã đăng nhập Windows (`docs/operations/README.md`). "Ban đêm" có thể không bao giờ tới, nên cần chạy bù.
+- App chỉ chạy khi máy bật và đã đăng nhập (`docs/operations/README.md`). "Ban đêm" có thể không bao giờ tới, nên cần chạy bù.
+
+**Chuyển sang Mac mini**
+- Nhánh `claude/clever-johnson-gjotg9` (chưa merge) có mục "Chuyển sang Mac mini (user, 2026-12-24)" trong roadmap chung; story 179–183 đã đánh dấu xong. Vì vậy Mac thuộc **bản đầu**, không phải tương lai xa.
+- App được khôi phục sang máy mới kèm DB, nên đường dẫn cũ đi theo nhưng không còn đúng. Nguồn cũ phải báo rõ **"không tìm thấy trên máy này, nhập lại đường dẫn"**: không báo lỗi chung, không coi là "không có session mới".
+- Đường dẫn nhập lại là **nguồn mới**. Đề xuất, quyết định và số đo cũ giữ nguyên theo nguồn cũ. Không so trước/sau lẫn giữa hai máy hay hai môi trường.
+- **Giới hạn đã biết:** session nằm ở máy khác với app thì không đọc được. Nếu app ở Mac mà vẫn chạy Claude Code trên cmd/WSL của máy Windows thì các session đó bị bỏ ngoài.
+- Trên Mac chưa có thông báo của hệ điều hành (nhánh đó ghi "chưa có story"), nên báo đề xuất mới bằng dấu trong app.
+
+**Kỹ thuật (tiếp)**
 - Trên Windows, lệnh có thể đi qua Bash (Git Bash) hoặc PowerShell [S5]. Chỉ đếm tool Bash là sót.
 
 **Cấu hình Claude Code (ảnh hưởng nội dung đề xuất)**
@@ -86,7 +101,7 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 **Dữ liệu**
 - Transcript lưu dạng rõ; lệnh in ra bí mật hoặc đọc `.env` thì giá trị nằm trong file [S2]. Che trước khi dữ liệu rời bước lọc.
 - Transcript chứa nội dung web, issue, tài liệu: là **dữ liệu không tin cậy**. Kẻ xấu có thể chèn chữ để AI đề xuất nới quyền hoặc thêm hook.
-- Trích đoạn đã che được gửi tới AI của app (GATE 1). Phép này gắn với nơi app đang trỏ tới, nên phải xử lý ca nơi đó đổi (dưới đây).
+- Trích đoạn đã che được gửi tới AI của app (GATE 1). User không cần khoá nơi nhận (GATE 2).
 
 **Đường đi của AI** (GATE 1: dùng AI của app)
 
@@ -94,15 +109,15 @@ App có hai provider sau cùng một port (ADR-0039). Admin chọn bằng công 
 
 | | `claude-cli` | API qua gateway (`anthropic-api`) |
 |---|---|---|
-| Dữ liệu đi đâu | Nơi mà Claude CLI trên Windows đang đăng nhập. Trùng nơi session cmd đã đi qua; session WSL chỉ trùng nếu cùng tài khoản, vì distro có cài đặt riêng | Gateway của công ty hoặc khách hàng: **nơi mới** với nội dung session |
-| "Vì cùng bản" còn đúng không | Đúng nếu cùng tài khoản | Không chắc. Ở lần đo story 172 gateway báo model không phải Claude, nên có thể kém am hiểu Claude Code |
-| Lỡ đổi nơi nhận | Không có dấu vân để so; file cấu hình CLI có thể đổi `env` | Có dấu vân base URL, dùng được cách khoá của ADR-0071 |
-| Hạn mức | Dùng chung với việc dịch và với chính session của user | Tính vào key của app |
+| Dữ liệu đi đâu | Tài khoản mà Claude CLI **trên máy chạy app** đang đăng nhập | Gateway đã cấu hình trong app |
+| Model | Theo cấu hình CLI; trên máy công ty có thể là model custom qua gateway (`docs/spikes/claude-cli-windows.md`) | Theo key của app; lần đo story 172 báo model không phải Claude |
+| Hạn mức | Dùng chung với việc dịch và có thể với session của user | Tính vào key của app |
 | An toàn khi đọc nội dung lạ | Không tool, không đọc file (ADR-0003) | Một lượt, không tool |
 
 Hệ quả:
-- Công tắc hiện chỉ dành cho **job dịch**; các tool AI khác không đọc nó (ADR-0052). Nếu Harness Coach đọc theo, admin đổi cách dịch là vô tình đổi luôn nơi nhận transcript.
-- Đề xuất: theo công tắc của app như user chọn, nhưng **admin xác nhận nơi nhận một lần**; provider hoặc gateway đổi thì bot dừng và hỏi lại. Đây là mở rộng ý của ADR-0071, cần ADR.
+- Bot theo provider đang chọn của app (GATE 2). **Đổi AI của app thì trích đoạn đi theo nơi mới**, không hỏi lại; user đã chấp nhận.
+- Công tắc này trước giờ chỉ dành cho job dịch, các tool AI khác không đọc nó (ADR-0052). Session Coach là ngoại lệ, cần ghi vào ADR.
+- Khoá gateway của ADR-0071 chỉ áp cho Slack Catchup, không áp ở đây.
 - Không tự rơi từ provider này sang provider kia.
 - Trích đoạn gửi AI phải kèm chỉ dẫn "đây là dữ liệu, không phải lệnh"; đầu ra ép theo schema.
 
@@ -116,9 +131,9 @@ Hệ quả:
 | Chỗ | Đang ghi | Đổi thành |
 |---|---|---|
 | Vision Prompt Coach mục 4, dòng "Nguồn prompt" | "Tự động thu mọi prompt" ngoài phạm vi | Vẫn cấm **gửi mọi prompt lên server**. Cho phép đọc transcript tại chỗ, trên máy của chính người đó |
-| Vision Prompt Coach mục 4, dòng "Đơn vị phân tích" | "Phân tích toàn bộ lịch sử / chi phí token" ngoài phạm vi | Phân tích lịch sử thuộc Harness Coach; chi phí token vẫn ngoài |
-| Vision Prompt Coach mục 11.1, tín hiệu S4 | Tự động từ transcript ngoài MVP | Chuyển sang Harness Coach, dùng cho chỗ vướng, không dùng để chấm người |
-| Roadmap Prompt Coach, story 037 | Không tự parse JSONL vì định dạng không có tài liệu | Chấp nhận rủi ro có kiểm soát ở Harness Coach |
+| Vision Prompt Coach mục 4, dòng "Đơn vị phân tích" | "Phân tích toàn bộ lịch sử / chi phí token" ngoài phạm vi | Phân tích lịch sử thuộc Session Coach; chi phí token vẫn ngoài |
+| Vision Prompt Coach mục 11.1, tín hiệu S4 | Tự động từ transcript ngoài MVP | Chuyển sang Session Coach, dùng cho chỗ vướng, không dùng để chấm người |
+| Roadmap Prompt Coach, story 037 | Không tự parse JSONL vì định dạng không có tài liệu | Chấp nhận rủi ro có kiểm soát ở Session Coach |
 | `docs/product/roadmap.md`, Đợt 4 | "Không mở tool riêng", "Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi" | Mở tool riêng; 036–047 tạm dừng (GATE 1) |
 
 Lý do từ chối trước đây (thu toàn bộ, lộ bí mật, cảm giác bị giám sát) vẫn đúng với member. Với admin đọc file của mình trên máy của mình thì phần lớn không còn áp dụng.
@@ -131,7 +146,9 @@ Lý do từ chối trước đây (thu toàn bộ, lộ bí mật, cảm giác b
 |---|---|---|
 | Windows | `C:\Users\<tên>\.claude\projects` | Trường hợp dễ nhất |
 | WSL cùng máy | `\\wsl.localhost\<distro>\home\<tên>\.claude\projects` | Đọc qua ranh giới hai hệ file nên chậm; có thể đánh thức distro đang tắt [W1]. Chạy từ Task Scheduler: chưa kiểm |
-| Mac (tương lai) | `/Users/<tên>/.claude/projects` | App hiện chỉ chạy trên Windows, nên cần bộ thu chạy trên Mac |
+| Mac | `/Users/<tên>/.claude/projects` | Thuộc bản đầu. App chạy nền trên Mac có đọc được thư mục này không: chưa kiểm |
+
+Nếu đặt `CLAUDE_CONFIG_DIR` thì dùng thư mục `projects` bên trong nơi đó. Dạng đường dẫn hợp lệ được kiểm **theo hệ điều hành của máy chạy app**: máy Mac từ chối đường dẫn Windows và WSL, và ngược lại.
 
 **Nguồn khác có tài liệu chính thức:** hook `PostToolUseFailure` nhận tên tool, lệnh, lỗi và cờ bị ngắt [S9]. Bền hơn đọc transcript, và chạy giống nhau trên Windows, WSL, Mac. Nhược điểm: chỉ thấy từ lúc cài, phải cài trên từng môi trường, không có lịch sử. **Khuyến nghị:** M0 đọc transcript vì có ngay 30 ngày dữ liệu; giữ hook làm đường lùi nếu định dạng hay vỡ.
 
@@ -147,7 +164,7 @@ Lý do từ chối trước đây (thu toàn bộ, lộ bí mật, cảm giác b
 **Trả lời ngắn: không, nếu bằng cách nhập đường dẫn trên web. Có, nếu phần đọc transcript chạy trên máy của member.** Khuyến nghị MVP chỉ cho admin, nhưng tách bộ thu khỏi server ngay từ đầu.
 
 ### Vì sao nhập đường dẫn không dùng được cho member
-App chạy trên laptop của admin, nên đường dẫn được mở **trên laptop đó**. Member nhập `C:\Users\<member>\...` hay `\\wsl.localhost\...` thì app tìm trên máy admin: không thấy, hoặc thấy nhầm dữ liệu của admin.
+App chạy trên máy của admin (hiện là laptop Windows, sắp là Mac mini), nên đường dẫn được mở **trên máy đó**. Member nhập `C:\Users\<member>\...` hay `\\wsl.localhost\...` thì app tìm trên máy admin: không thấy, hoặc thấy nhầm dữ liệu của admin.
 
 ### Rủi ro nếu vẫn cho member nhập
 - **Đọc file trên laptop admin:** app chạy bằng user Windows của admin. Đường dẫn tuỳ ý thành cửa đọc transcript và file khác của admin; chỉ thông báo "có / không có" cũng đã lộ cấu trúc thư mục.
@@ -155,7 +172,7 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 
 ### Ai được nhập, giới hạn thế nào (đề xuất)
 1. Chỉ admin, và **chỉ từ chính máy server**, như `/setup` (ADR-0038 mục 5). Lý do: cookie phiên đi dạng rõ trong LAN (ADR-0038, "Hệ quả"); ai lấy được phiên admin cũng không đổi được đường dẫn.
-2. Chỉ nhận ổ đĩa cục bộ và đúng hai host `wsl.localhost`, `wsl$`. Từ chối mọi UNC khác **trước khi chạm hệ file**, vì chỉ kiểm "có tồn tại" cũng đủ gây xác thực.
+2. Trên Windows chỉ nhận ổ đĩa cục bộ và đúng hai host `wsl.localhost`, `wsl$`; trên Mac chỉ nhận đường dẫn tuyệt đối cục bộ. Từ chối mọi UNC khác **trước khi chạm hệ file**, vì chỉ kiểm "có tồn tại" cũng đủ gây xác thực.
 3. Chỉ đọc file `.jsonl` bên trong thư mục đã khai; liên kết trỏ ra ngoài thì bỏ qua.
 4. Không trả nội dung file thô ra web.
 
@@ -184,12 +201,13 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 3. **Che bí mật nằm trong bộ thu**, trước khi dữ liệu rời máy nguồn.
 4. Mỗi tín hiệu mang **chủ sở hữu, nguồn, môi trường** (Windows / WSL kèm distro / Mac) ngay từ dòng đầu tiên. Bản đầu chủ sở hữu luôn là admin.
 5. Đề xuất là **diff kèm nơi đặt**, không giả định server ghi được file.
+6. **Tên cấu hình đang có** (biến, skill, loại hook, MCP) lấy cùng chỗ với transcript. Chỉ tên, không giá trị.
 
 ## 8. Dữ kiện / Giả định / Cần kiểm chứng
 
 ### Dữ kiện
 1. Các quyết định trong Nhật ký, gồm GATE 1 (lời user, 2026-12-26).
-2. App chạy trên laptop Windows của admin, member vào qua LAN HTTP: ADR-0038, `docs/product/users.md`.
+2. App hiện chạy trên laptop Windows của admin, member vào qua LAN HTTP: ADR-0038, `docs/product/users.md`. Kế hoạch chuyển sang Mac mini nằm trên nhánh chưa merge (mục 5).
 3. Vị trí, thời hạn, tính nội bộ của transcript; cách `env`, skill, hook hoạt động: [S1]–[S9].
 4. Claude Code đã có công cụ trùng một phần (mục 9): [S10], [S11].
 5. Lần đo ở story 172, gateway báo model không phải Claude (spec `docs/features/173-admin-source-settings/spec.md`, mục Kỹ thuật).
@@ -203,22 +221,22 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 | A3 | Code lọc được tín hiệu mà ít báo nhầm (test đỏ khi làm TDD không phải chỗ vướng; "tiếp tục" không phải prompt lặp) | **Cao** | M0: user xem tay 20 mẫu, đếm đúng/sai |
 | A4 | Định dạng transcript đủ ổn định | **Cao** | M0 in tỉ lệ dòng nhận ra theo `version`; đường lùi là hook |
 | A5 | Che bí mật đủ tốt để gửi AI | **Cao** | Mẫu có bí mật giả; ưu tiên chỉ gửi tên biến, dạng lỗi, lệnh đã chuẩn hoá |
-| A6 | App chạy từ Task Scheduler đọc được transcript trong WSL | **Cao** (user dùng WSL) | M0 chạy trong một task tạm trên máy thật, cả khi distro tắt (mục 12.3) |
+| A6 | App chạy từ Task Scheduler đọc được transcript trong WSL | **Cao** (user dùng WSL) | M0a chạy trong một task tạm trên máy thật, cả khi distro tắt (mục 12.3) |
+| A11 | App chạy nền trên Mac đọc được `~/.claude/projects` | Trung bình | Thử trên Mac mini ngay khi app chạy ở đó |
 | A7 | Áp dụng xong thì chỗ vướng giảm | Trung bình | G3 |
-| A9 | Claude CLI trên Windows và Claude trong WSL cùng tài khoản | **Cao** nếu provider là `claude-cli` | Hỏi user (GATE 2) |
 | A10 | AI của app đủ hiểu Claude Code để đề xuất đúng | **Cao** với model không phải Claude | Lượt thử 10 đề xuất, user chấm (mục 12.6); đưa kèm kiến thức cấu hình cần thiết trong prompt |
 | A8 | Member dùng Claude Code và muốn tool này | Thấp ở MVP, cao khi mở rộng | Hỏi 1–2 member |
 
 ### Cần kiểm chứng
 - User có đặt `CLAUDE_CONFIG_DIR` hay đổi `cleanupPeriodDays` không; tên distro.
-- App đang chọn provider nào.
+- App đang chọn provider nào (để hiểu chất lượng đề xuất, không chặn).
 - Phiên bản Claude Code trên máy user và cấu trúc transcript của bản đó, nhất là dấu hiệu từ chối quyền và bị ngắt.
 - `webkitdirectory` trên HTTP; hành vi UNC và NTLM; `\\wsl.localhost` trên trang gốc của Microsoft. Phiên này không mở được MDN và Microsoft Learn.
 - Message Batches: spec 173 để ngoài MVP; chưa biết gateway có hỗ trợ không. Gọi thường ở lượt quét nền là đủ.
 
 ## 9. Phản biện
 
-1. **Đã có sẵn nhiều phần.** `/insights` phân tích session gần đây trên máy, nêu chỗ vướng và gợi ý, tối đa 200 session mới mỗi lần chạy [S10]. `/fewer-permission-prompts` quét transcript để đề xuất danh sách cho phép; `/doctor` kiểm cấu hình và đề xuất cách sửa; `/update-config` sửa settings theo lời mô tả, kể cả đặt biến môi trường [S11]. Marketplace có thêm plugin gợi ý hook, skill [W5]. Phần Harness Coach thêm được chỉ là: **chạy nền, nhớ lâu hơn 30 ngày, chỉ báo khi lặp, đo trước/sau, tách Windows và WSL**. GATE 1 xác nhận user cần đúng phần chạy nền và liên tục, nên có lý do để xây; M0 vẫn phải chứng minh có đủ chỗ vướng.
+1. **Đã có sẵn nhiều phần.** `/insights` phân tích session gần đây trên máy, nêu chỗ vướng và gợi ý, tối đa 200 session mới mỗi lần chạy [S10]. `/fewer-permission-prompts` quét transcript để đề xuất danh sách cho phép; `/doctor` kiểm cấu hình và đề xuất cách sửa; `/update-config` sửa settings theo lời mô tả, kể cả đặt biến môi trường [S11]. Marketplace có thêm plugin gợi ý hook, skill [W5]. Phần Session Coach thêm được chỉ là: **chạy nền, nhớ lâu hơn 30 ngày, chỉ báo khi lặp, đo trước/sau, tách Windows và WSL**. GATE 1 xác nhận user cần đúng phần chạy nền và liên tục, nên có lý do để xây; M0 vẫn phải chứng minh có đủ chỗ vướng.
 2. **Làm nhỏ hơn thì nhỏ ở đâu.** Skill gọi tay đã bị loại làm đích vì không tự chạy (GATE 1). Phần nên giữ nhỏ là: M0 trước, hai loại chỗ vướng, một chuyên gia, và thử chất lượng đề xuất trước khi làm giao diện.
 3. **Ví dụ biến môi trường có thể dẫn tới sửa sai.** Nhiều lỗi kiểu này do sai cú pháp shell (`$env:X`, `%X%`, `$X`), do `export` không giữ qua lệnh sau, hoặc do Windows và WSL khác nhau. Thêm vào `settings.local.json` không sửa được các ca đó. Bot phải được quyền nói "không rõ nguyên nhân".
 4. **Lỗi không đồng nghĩa với chỗ vướng.** Claude thử, lỗi, rồi tự sửa trong vài giây là bình thường. Nên xếp hạng theo số lần lặp và số lượt mất thêm, không theo số lỗi.
@@ -239,17 +257,16 @@ App chạy trên laptop của admin, nên đường dẫn được mở **trên 
 
 Đã trả lời ở GATE 1 (xem Nhật ký quyết định): môi trường chạy, nơi gọi AI, member, Prompt Coach. `/insights` chưa thử, không chặn.
 
-Cho GATE 2:
-1. **Chọn phương án** ở mục 12. *Khuyến nghị: B.*
-2. **App đang chọn Claude CLI hay API, và Claude trên Windows với Claude trong WSL có cùng tài khoản không?** *Quyết định transcript đi tới đâu; "vì cùng bản" chỉ đúng khi là Claude CLI cùng tài khoản.*
-3. **Nơi nhận đổi thì bot dừng và hỏi lại**, đồng ý không? *Khuyến nghị: có.*
-4. **Có dự án nào không được phân tích không** (vd. dữ liệu khách hàng)? *Cần trước lần gọi AI đầu tiên; M0 chỉ in số đếm nên không chặn.*
-5. **Tên tool** khi sẽ có hai chuyên gia. *Khuyến nghị: Session Coach (`session-coach`), chốt trước khi có code (mục 12.7).*
+Đã trả lời ở GATE 2 và sau đó: phương án, AI dùng chung với app, không khoá nơi nhận, tên tool, app đọc theo đường dẫn trên máy chạy app.
 
-Còn mở, không chặn (đang là đề xuất):
-6. Chỉ sửa đường dẫn khi ngồi ở máy server?
-7. Các ngưỡng G1–G5 và ngưỡng 3 session. *Khuyến nghị: chốt sau khi có số M0.*
-8. Tự chép diff hay muốn có lệnh áp dụng? *Khuyến nghị: tự chép ở MVP.*
+Còn mở:
+1. **Dự án nào không được phân tích** (vd. dữ liệu khách hàng)? *Cần trước lần gọi AI đầu tiên (M0b), không chặn M0a.*
+
+Đang là đề xuất, không chặn:
+2. Các ngưỡng G1–G5 và ngưỡng 3 session. *Khuyến nghị: chốt sau khi có số M0a.*
+3. Trần 6 lần gọi AI mỗi ngày.
+4. Chỉ sửa đường dẫn khi ngồi ở máy server.
+5. Tự chép diff hay muốn có lệnh áp dụng? *Khuyến nghị: tự chép ở MVP.*
 
 ## 12. Phương án
 
@@ -307,7 +324,8 @@ Trí nhớ nằm ở DB của app, không nằm trong AI: mỗi lần gọi AI v
 |---|---|
 | Đề xuất mới | Chờ user: áp dụng, bỏ qua kèm lý do, hoặc để sau |
 | Bỏ qua | Không nhắc lại, trừ khi chỗ vướng tăng rõ rệt; lần đó nói rõ là nhắc lại |
-| Đã áp dụng | Chốt số trước, đếm số sau cùng mẫu, cùng môi trường |
+| Đã áp dụng | Chốt số trước, đếm số sau cùng mẫu, cùng nguồn |
+| Chuyển máy khi đang đo | Dừng đo ở nguồn cũ, ghi "chưa đủ để kết luận"; nguồn mới đo từ đầu |
 | Giảm | Ghi "có hiệu quả" kèm số |
 | Không giảm hoặc tái phát | Đề xuất cách khác, hoặc gỡ thay đổi cũ |
 | Ít dữ liệu | Ghi "chưa đủ để kết luận" |
@@ -333,9 +351,9 @@ Chỉ làm giao diện và chạy nền sau khi qua cả hai.
 
 Nguyên tắc: phần đọc transcript không biết gì về harness; mọi thứ khác viết thẳng cho harness. Rút phần chung khi bắt đầu chuyên gia prompt, lúc đã có hai ví dụ thật. Chuyên gia prompt cần đọc nhiều chữ của prompt hơn, nên **phải hỏi lại phép gửi dữ liệu**. Rubric của Prompt Coach có thể dùng lại ở đó.
 
-**Tên:** "Harness Coach" sẽ hẹp khi có chuyên gia prompt, và dễ lẫn với Prompt Coach. Định danh tool đi vào đường dẫn, quyền và thư mục (ADR-0028), nên đổi sau khi có code thì đắt. Khuyến nghị **Session Coach** (`session-coach`), với "chuyên gia harness" là phần đầu tiên. Thư mục tài liệu giữ tên hiện tại tới khi user chốt.
+**Tên:** "Harness Coach" (tên tạm trước GATE 2) sẽ hẹp khi có chuyên gia prompt, và dễ lẫn với Prompt Coach. Định danh tool đi vào đường dẫn, quyền và thư mục (ADR-0028), nên đổi sau khi có code thì đắt. User chốt **Session Coach** (`session-coach`) ở GATE 2; "chuyên gia harness" là phần đầu tiên.
 
-### 12.8 Khuyến nghị
+### 12.8 Khuyến nghị (user đã chọn B ở GATE 2)
 **Chọn B, và để sẵn một cửa hẹp sang C.** Lý do:
 1. B đạt giá trị cốt lõi (tự chạy, nhớ, đo) với ít dữ liệu ra ngoài nhất.
 2. Đo trước/sau chỉ đáng tin khi code đếm; đó là bằng chứng rằng user đang cải thiện.
@@ -343,11 +361,11 @@ Nguyên tắc: phần đọc transcript không biết gì về harness; mọi th
 
 Điểm yếu là B không thấy thói quen lạ. Nếu lượt chấm 10 đề xuất cho thấy điều này, thêm **lượt mẫu**: AI đọc vài session đã che mỗi tuần, chỉ để gợi ý *loại tín hiệu mới* cho code đếm. Bật lượt này cần user đồng ý riêng. Không chọn C ngay vì dữ liệu gửi đi không thu lại được.
 
-### 12.9 Yêu cầu thêm của user và ý kiến solution-advisor (2026-12-26, chờ GATE 2)
+### 12.9 Yêu cầu thêm của user và ý kiến solution-advisor (2026-12-26)
 
 **User yêu cầu:** dữ liệu lớn nên bot phải có kiến thức về harness (có thể chia nhiều subagent), tận dụng cache, batches, workflow, agents.
 
-**Advisor:** giữ B, thêm quy trình AI cố định do code điều phối. Mọi dòng dưới đây là đề xuất, chưa được user duyệt.
+**Advisor:** giữ B, thêm quy trình AI cố định do code điều phối. User đã duyệt quy trình hai vai và chốt dòng "Nơi nhận AI" ở GATE 2; các dòng khác là hướng thiết kế, chốt tiếp ở spec và ADR.
 
 | Điểm | Khuyến nghị |
 |---|---|
@@ -357,7 +375,7 @@ Nguyên tắc: phần đọc transcript không biết gì về harness; mọi th
 | Cache | Đặt phần kiến thức cố định lên đầu. AI core chưa gửi `cache_control`; gateway có hỗ trợ không thì chưa kiểm. Không phải tiền đề |
 | Batches | Bản đầu tự chia lô. Message Batches API lưu dữ liệu tới 29 ngày, runner CLI không có đường này, gateway chưa kiểm |
 | Dữ liệu lớn | Quét tăng dần theo vị trí đã đọc; quét và gọi AI là hai pha; trần tạm 6 lần gọi mỗi ngày, một lần một lúc, nhường việc dịch |
-| Nơi nhận AI | Lựa chọn riêng của tool, không theo công tắc của job dịch. Admin xác nhận nơi nhận; đổi thì dừng. Dấu vân của CLI chỉ là cố gắng tối đa |
+| Nơi nhận AI | **User chốt:** dùng AI đang cấu hình của app, không có lựa chọn riêng, không tự dừng khi đổi. Advisor từng khuyên ngược lại |
 | Che bí mật | Lỗi shell: chỉ gửi trường có cấu trúc trong danh sách cho phép. Prompt: quét mẫu, cắt ngắn, nghi ngờ thì bỏ. Che trước khi ghi DB. G5 nên hiểu là "0 trên bộ mẫu và soát tay" |
 | Gom nhóm | Lỗi: khoá chính xác theo môi trường, lệnh, loại lỗi, tên biến. Prompt: chuẩn hoá rồi so độ giống ký tự |
 | Loại vướng lạ | Code đếm nhóm "chưa phân loại" và hiện tại chỗ, làm trước lượt mẫu ở 12.8 |
@@ -366,9 +384,9 @@ Nguyên tắc: phần đọc transcript không biết gì về harness; mọi th
 
 **Bổ sung cho mục 5:** `claude-cli` trên máy công ty có thể đi qua gateway công ty, dùng model custom, và hook `UserPromptSubmit` nhận cả nội dung `-p` (`docs/spikes/claude-cli-windows.md`). Prompt hệ thống hiện truyền qua tham số dòng lệnh, nên gói kiến thức dài cần cách truyền khác.
 
-**Phải xong trước lần gọi AI đầu tiên:** biết nơi nhận thật; danh sách dự án loại trừ; bộ mẫu bí mật giả đạt.
+**Phải xong trước lần gọi AI đầu tiên:** danh sách dự án loại trừ; bộ mẫu bí mật giả đạt.
 
-**ADR cần viết (chưa viết):** nguồn transcript, giới hạn đường dẫn và process con; hợp đồng tín hiệu và che bí mật; nơi nhận AI cho nội dung session (mở rộng ADR-0071); chạy nền theo lịch, trần và nhường việc dịch (nối tiếp ADR-0073).
+**ADR cần viết (chưa viết):** xem [roadmap.md](roadmap.md), mục "ADR cần viết".
 
 ## 13. Nguồn (đọc 2026-12-26)
 
