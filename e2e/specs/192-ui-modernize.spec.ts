@@ -735,38 +735,19 @@ test("AC-12 Đăng xuất xoá câu chat: người khác đăng nhập cùng tab
 
 // ---- AC-13: tham chiếu chưa có trong Description ----
 
-test("AC-13, AC-28 Không còn ô Tham chiếu; tham chiếu chưa có trong Description thì được nhắc", async ({ page, context, baseURL, harness }) => {
+test("AC-28 Không còn ô Tham chiếu, không nhắc tham chiếu; sửa Description thì chỉ có chữ của người dùng", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
   await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "ログイン画面の修正" }]);
   await openChat(page);
   const line = entries(page).first();
   await expect(line.getByRole("textbox")).toHaveCount(3, T10); // Ticket log, Giờ, Description
-  await expect(line.getByTestId("worklog-board-entry-ref-note")).toContainText("Description chưa có sao-mai/web#12.");
-  const copy = line.getByRole("button", { name: "Chép vào Description" });
-  await expect(copy).toBeVisible();
-  await expect(field(line, "description"), "app không tự chép").toHaveValue("ログイン画面の修正");
-  await expect(page.getByTestId("worklog-board-dirty")).toHaveCount(0);
-
-  await copy.click();
-  await expect(field(line, "description")).toHaveValue("sao-mai/web#12 ログイン画面の修正");
-  await expect(page.getByTestId("worklog-board-dirty")).toBeVisible();
-  await expect(copy).toHaveCount(0);
-  await field(line, "description").fill("sao-mai/web#12 ログイン画面の修正 (確認済み)");
-  await expect(field(line, "description")).toHaveValue("sao-mai/web#12 ログイン画面の修正 (確認済み)");
-});
-
-test("AC-28 Bỏ tham chiếu AI đưa ra: hết nhắc, lưu xong tải lại cũng không nhắc", async ({ page, context, baseURL, harness }) => {
-  await asMai(harness, page, context, baseURL!);
-  await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "ログイン画面の修正" }]);
-  await openChat(page);
-  const line = entries(page).first();
-  await line.getByRole("button", { name: "Bỏ tham chiếu sao-mai/web#12" }).click();
-  await expect(line.getByTestId("worklog-board-entry-ref-note")).toHaveCount(0);
+  await expect(line).not.toContainText("sao-mai/web#12");
+  await expect(line).not.toContainText("Description chưa có");
+  await field(line, "description").fill("ログイン画面の修正 (確認済み)");
   await page.getByTestId("worklog-board-save").click();
   await expect(page.getByTestId("worklog-board-saved")).toBeVisible(T10);
   await page.reload();
-  await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正", T10);
-  await expect(page.getByTestId("worklog-board-entry-ref-note")).toHaveCount(0);
+  await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正 (確認済み)", T10);
 });
 
 test("AC-29 Description không có tham chiếu vẫn log được", async ({ page, context, baseURL, harness }) => {

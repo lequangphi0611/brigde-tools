@@ -46,7 +46,7 @@
   "e2e/specs/093-logging-rules-mapping.spec.ts": "1ffde8bcf9e5b9e5d5686709cb48a08531901c960118302a471a976d108d2104",
   "e2e/specs/093b-rule-ticket-check.spec.ts": "34c0e49d3a503b725c2759f474aabd4af55bea827a120dd69c87764710290cdb",
   "e2e/specs/094-rule-sets-instruction.spec.ts": "c563d8f867d6e2d6b752f495adbfda4829246d02268ca6d6b0edf11f0eead615",
-  "e2e/specs/095-chat-draft-by-day.spec.ts": "fc98feabb30cab1b28b7b4df7932519d63c353213f7fd849ac2c85b91faab890",
+  "e2e/specs/095-chat-draft-by-day.spec.ts": "2ef9b2db3c9f19363d6b83e3c03bf41112c6e848b579a860371a409af855dd9c",
   "e2e/specs/096-log-batch.spec.ts": "a3c6c4ac13e7d255ca98ccd38f3b83138f3d786186082c5e14151a033ea14e99",
   "e2e/specs/097-duplicate-warning.spec.ts": "2b5132abf9c522d98f78ee7ad7672fbc8bbe8f1e72c4c025648b5773d8923b12",
   "e2e/specs/098-instruction-ai-improve.spec.ts": "dbebbcb133a6d47e41120e22ab89bd5e5e20284d294195fc5f278076d2b9beb8",
@@ -99,6 +99,6 @@
   "e2e/specs/176-slack-create-memo.spec.ts": "35dae1726f8256f0e845816002c7f8f655290871d41fcb9c6eb124c68ecfcb0b",
   "e2e/specs/177-slack-read-memo.spec.ts": "6769efeca1e90fea54d206e34c59efc9671992e0c92b6c9e750e270e7f8d3c1b",
   "e2e/specs/178-slack-remove-workspace.spec.ts": "8322b2b252a942739f11279f4d888d9ca4b5164736a8e4a6ef24c7c5ed0dcfdd",
-  "e2e/specs/192-ui-modernize.spec.ts": "b5b4e02dcd7d2cf45a322ec7992e288feb0e9b78393d53936562350d6d522472",
+  "e2e/specs/192-ui-modernize.spec.ts": "1fadaaa648df49100e12caf3b68abc9cfcd0ffcaa331753569c377e0bdb186b1",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
