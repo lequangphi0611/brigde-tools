@@ -113,7 +113,7 @@ export function verdictOf(command: CommandSummary, error: ShellErrorClass, own: 
   if (error.kind === "timeout") return "signal";
   if (error.kind === "path_not_found" && (command.role === "probe" || command.role === "search")) return "probe";
   if (own) return "signal";
-  if (command.role === "check") return error.kind === "env_missing" && error.weak !== true ? "signal" : "expected";
+  if (command.role === "check") return error.kind === "env_missing" && (error.weak === undefined || (error.weak === "absent" && command.builds)) ? "signal" : "expected";
   // Lệnh ghép có tìm kiếm mà không có câu lỗi nào: mã 1 gần như luôn là "không tìm thấy".
   if (command.searches && exitCode === 1 && error.kind === "unclassified") return "expected";
   return "signal";

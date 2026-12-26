@@ -65,7 +65,7 @@ describe("classifyShellError (201 AC-3)", () => {
     expect(shellOwnError("jq: command not found", "bash")).toBeNull();
     for (const t of ["- /bin/bash: line 1: jq: command not found", " × x > 'pnpm' is not recognized as an internal or external command", "git push: 1: x: not found"]) expect(shellOwnError(t, "bash")).toBeNull();
     expect(bash("\n FAIL a.test.ts\nError: Command timed out after 5000 milliseconds").kind).toBe("unclassified");
-    expect(bash("Error: JIRA_HOST is not set")).toEqual({ kind: "env_missing", detail: "program_reported", subject: "JIRA_HOST", weak: true });
+    expect(bash("Error: JIRA_HOST is not set")).toEqual({ kind: "env_missing", detail: "program_reported", subject: "JIRA_HOST", weak: "absent" });
     expect(bash("JIRA_HOST is set").kind).toBe("unclassified");
     expect(shellOwnError("ok\n/bin/bash: line 1: jq: command not found\n", "bash")).toMatchObject({ kind: "command_not_found" });
   });
@@ -74,7 +74,13 @@ describe("classifyShellError (201 AC-3)", () => {
     const started = performance.now();
     expect(bash(`${"x".repeat(5_000_000)}\nfatal: not a git repository`).kind).toBe("wrong_directory");
     expect(bash("bash: ".repeat(1_000_000)).kind).toBe("unclassified");
-    expect(performance.now() - started).toBeLessThan(2_000);
+    for (const t of [" ", "|", " |", "\t\n", "a: ", "x : ", "'", "bash: line 1: ", "CategoryInfo : ", "env ", "A_", `${" ".repeat(80)}\n`]) {
+      for (const tail of ["", "x", "is not recognized CommandNotFoundException"]) {
+        classifyShellError(t.repeat(8_000) + tail, "powershell");
+        classifyShellError(t.repeat(8_000) + tail, "bash");
+      }
+    }
+    expect(performance.now() - started).toBeLessThan(3_000);
   });
 
   it("mã thoát và lệnh quá giờ chuyển sang chạy nền (AC-1)", () => {

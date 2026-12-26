@@ -72,10 +72,12 @@ describe("SignalCollector: lỗi shell (201)", () => {
       .fail("j", "pnpm vitest run", "Exit code 1\nAssertionError: API_KEY is not set")
       .fail("k", "ps aux | grep node", "Exit code 1")
       .fail("l", "[ -f .env ] && cat .env", "Exit code 1")
+      .fail("n", "next build", "Exit code 1\nError: DATABASE_URL is not set")
+      .fail("o", "pnpm build", "Exit code 1\nerror: ORDER_ID is required")
       .fail("m", "uv run pytest", "Exit code 1\nModuleNotFoundError: No module named 'x'")
       .done();
-    expect(x.counts.shell).toMatchObject({ errors: 13, expected: 9, probes: 1, signals: 3, unclassified: 1 });
-    expect(x.counts.expectedKinds).toEqual([{ code: "unclassified", count: 6 }, { code: "module_not_found", count: 2 }, { code: "env_missing", count: 1 }]);
+    expect(x.counts.shell).toMatchObject({ errors: 15, expected: 10, probes: 1, signals: 4, unclassified: 1 });
+    expect(x.counts.expectedKinds).toEqual([{ code: "unclassified", count: 6 }, { code: "env_missing", count: 2 }, { code: "module_not_found", count: 2 }]);
     expect(x.report.patterns.map((p) => (p.kind === "shell_error" ? [p.error, p.subject, p.countable] : []))).toEqual(expect.arrayContaining([["env_missing", "DATABASE_URL", true], ["command_not_found", "vitest", true], ["unclassified", null, false]]));
     expect(x.counts.skipped).toContainEqual({ reason: "expected", command: "pnpm test", count: 3 });
   });

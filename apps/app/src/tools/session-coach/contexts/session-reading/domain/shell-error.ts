@@ -9,8 +9,11 @@ export interface ShellErrorClass {
   readonly kind: ShellErrorKind;
   readonly detail: ShellErrorDetail | null;
   readonly subject: string | null;
-  /** Câu chỉ nói `TÊN is not set`, `Missing TÊN`: đủ cho lệnh thường, chưa đủ trong output của test hay lint. */
-  readonly weak?: true;
+  /**
+   * Câu không nhắc tới "biến môi trường". `absent`: `TÊN is not set`, `Missing TÊN`, đủ cho lệnh thường và build, chưa đủ trong output của
+   * test hay lint. `required`: `TÊN is required`, có thể chỉ là kiểm dữ liệu, chỉ đủ cho lệnh thường.
+   */
+  readonly weak?: "absent" | "required";
 }
 
 /** Tên bị giữ lại vì có thể là bí mật hoặc không có trong danh sách. */
@@ -68,6 +71,20 @@ function fromShellLine(body: string, shell: ShellName): ShellErrorClass | null {
   return null;
 }
 
+/** Theo từng dòng và lọc bằng chữ trước: hàm này chạy trên **mọi** kết quả tool, kể cả bảng dài toàn dấu cách. */
+function missingOnWindows(text: string): RegExpExecArray | null {
+  if (text.includes("is not recognized")) {
+    for (const l of text.split(/\r?\n/)) {
+      if (!l.includes("is not recognized")) continue;
+      const line = l.replace(/^[ \t|]+/, "");
+      const m = /^(?:[^'"]{1,120}?: )?The term '([^']{1,120})' is not recognized/.exec(line) ?? /^(?:[\w@./-]{1,80} [\w:.-]{1,40}: )?'([^']{1,120})' is not recognized as an internal or external command/.exec(line);
+      if (m !== null) return m;
+    }
+  }
+  // Câu chữ đổi theo ngôn ngữ Windows, dòng này thì không.
+  return text.includes("CommandNotFoundException") ? /CategoryInfo\s{0,20}:\s{0,20}ObjectNotFound: \(([^:()\n]{1,120}):String\)[^\n]{0,400}(?:\n[^\n]{0,400})?CommandNotFoundException/.exec(text) : null;
+}
+
 /** Lỗi do chính shell báo, không phải chương trình bên trong (201 AC-2). Dùng được cho cả output của lệnh thoát mã 0. */
 export function shellOwnError(output: string, shell: ShellName): ShellErrorClass | null {
   const text = clip(output);
@@ -81,11 +98,7 @@ export function shellOwnError(output: string, shell: ShellName): ShellErrorClass
   // Script có dòng `#!/usr/bin/env node` mà máy thiếu `node`, hoặc xuống dòng kiểu Windows (`bash\r`).
   const shebang = /^(?:\/usr\/bin\/)?env: ['‘"]?([^'’"\n]{1,60}?)['’"]?: No such file or directory/m.exec(text)?.[1];
   if (shebang !== undefined) return /\r|\\r/.test(shebang) ? found("shell_syntax", "other") : missingCommand(shebang, shell);
-  const windows =
-    /^[\s|]*(?:[^\n'"]{1,120}?\s*:\s+)?The term '([^'\n]{1,120})' is not recognized/m.exec(text) ??
-    /^(?:[\w@./-]{1,80} [\w:.-]{1,40}: )?'([^'\n]{1,120})' is not recognized as an internal or external command/m.exec(text) ??
-    // Câu chữ đổi theo ngôn ngữ Windows, dòng này thì không.
-    /CategoryInfo\s*:\s*ObjectNotFound: \(([^:()\n]{1,120}):String\)[^\n]*(?:\n[^\n]*)?CommandNotFoundException/.exec(text);
+  const windows = missingOnWindows(text);
   if (windows !== null) return missingCommand(windows[1] ?? "", shell);
   if (/TerminatorExpectedAtEndOfString|MissingEndCurlyBrace|MissingEndParenthesis|^[\s|]*(?:The string is missing the terminator|Missing closing )/m.test(text)) return found("shell_syntax", "quoting");
   if (/is not a valid statement separator|InvalidEndOfLine/.test(text)) return found("shell_syntax", "wrong_dialect");
@@ -118,7 +131,7 @@ function envReported(text: string): ShellErrorClass | null {
   for (const re of ENV_WEAK) {
     const m = re.exec(text);
     // `X is set` không phải lỗi; `X must be set` thì phải.
-    if (m?.[1] !== undefined && !/\s(?:is|was)\s+(?:set|provided)$/.test(m[0])) return { ...found("env_missing", "program_reported", safeEnvName(m[1])), weak: true };
+    if (m?.[1] !== undefined && !/\s(?:is|was)\s+(?:set|provided)$/.test(m[0])) return { ...found("env_missing", "program_reported", safeEnvName(m[1])), weak: /required$/.test(m[0]) ? "required" : "absent" };
   }
   return null;
 }

@@ -29,7 +29,7 @@ Scenario: AC-1 Chỉ lỗi shell thật mới thành tín hiệu
   And chữ của tool khác không được giữ lại
 
 Scenario: AC-2 Lỗi bình thường không phải chỗ vướng
-  When lệnh có chạy test, lint, typecheck, build, kể cả qua chương trình chạy hộ (uv run, python -m, turbo run, docker compose exec), lỗi không do chính shell báo và output không nói rõ là thiếu biến môi trường
+  When lệnh có chạy test, lint, typecheck, build, kể cả qua chương trình chạy hộ (uv run, python -m, turbo run, docker compose exec), lỗi không do chính shell báo và output không nói rõ là thiếu biến môi trường (riêng build thì câu "TÊN is not set" cũng đủ rõ)
   Then đếm ở expected, tách theo loại đáng lẽ được gán (dòng EXPECTED) để thấy bộ lọc có bỏ nhầm không
   When lệnh tìm kiếm hay so sánh (grep, rg, diff, test, which…) thoát mã 1 mà không có câu lỗi nhận ra được
   Then đếm ở expected
@@ -190,3 +190,4 @@ Câu lỗi trong test là tự dựng theo tài liệu và quan sát. Test xanh 
 | 5 Verify | 2026-12-26 | Phiên Duet: `pnpm typecheck`, `pnpm test`, `pnpm e2e:lock:check`, `pnpm migrations:check`, `pnpm bundle:check` xanh trước review; e2e do CI của PR #57 chạy |
 | 5b Dùng thử | 2026-12-26 | Bỏ qua: không có UI |
 | 6 Review | 2026-12-26 | Độc lập: hai agent `general-purpose` đọc `reviewer.md` và `solution-advisor.md` — CHANGES_REQUESTED: 5 must-fix (nhận nhầm `FileNotFoundError` là lỗi mạng, biến code là biến môi trường, khối PowerShell, test chạy qua chương trình khác, bí mật có từ khoá `mk`/`pw`/`DB_PASS` và số viết cách còn lọt), 7 should-fix, 2 nit; che bí mật 80/128 câu thử còn lọt. Sửa hết; còn 5/128, ghi ở ADR-0081 mục 4 |
+| 6 Review vòng 2 | 2026-12-26 | Độc lập: agent `general-purpose` đọc `reviewer.md` — CHANGES_REQUESTED: 4 must-fix do bản sửa vòng 1 gây ra (từ `pass` nghĩa là đạt làm lọt giá trị theo sau, build mất câu "DATABASE_URL is not set", `Where-Object { }` cắt đôi chuỗi pipe, một biểu thức chậm theo luỹ thừa trên dòng toàn dấu cách), 3 should-fix. Sửa hết, có test cho từng ca và test thời gian |

@@ -46,8 +46,8 @@ describe("summarizeCommand (201 AC-4, AC-2)", () => {
   });
 
   it("PowerShell: gán biến là chuẩn bị, dấu \\ không phải ký tự thoát", () => {
-    expect(summarizeCommand("$env:X = \"1\"; pnpm build", "powershell")).toEqual({ label: "pnpm build", role: "check", searches: false });
-    expect(summarizeCommand("Get-Content C:\\a\\b.txt | Select-Object -First 1", "powershell")).toEqual({ label: "get-content", role: "probe", searches: false });
+    expect(summarizeCommand("$env:X = \"1\"; pnpm build", "powershell")).toEqual({ label: "pnpm build", role: "check", searches: false, builds: true });
+    expect(summarizeCommand("Get-Content C:\\a\\b.txt | Select-Object -First 1", "powershell")).toEqual({ label: "get-content", role: "probe", searches: false, builds: false });
   });
 
   it("PowerShell: khối { } là lệnh riêng, điều kiện của if thì bỏ, here-string không phải lệnh", () => {
@@ -55,11 +55,16 @@ describe("summarizeCommand (201 AC-4, AC-2)", () => {
     expect(ps("pnpm install; if ($?) { pnpm build }")).toMatchObject({ label: "multi", role: "check" });
     expect(ps("cd app; if ($LASTEXITCODE -eq 0) { pnpm test }")).toMatchObject({ label: "pnpm test", role: "check" });
     expect(ps("if (Test-Path dist) { Remove-Item -Recurse dist }")).toMatchObject({ label: "remove-item", role: "normal", searches: false });
+    expect(ps("Get-ChildItem x -Recurse | Where-Object { $_.Length -gt 5 } | Select-Object Name")).toMatchObject({ label: "get-childitem", role: "probe" });
+    expect(ps("Get-Process | Where-Object { $_.Name -eq 'a' }").label).toBe("get-process");
+    expect(ps("Invoke-RestMethod -Headers @{A='x'} -Uri y").label).toBe("invoke-restmethod");
+    expect(ps("git show HEAD@{1}").label).toBe("git show");
+    expect(ps("try { pnpm test } catch { exit 1 }")).toMatchObject({ label: "pnpm test", role: "check" });
     expect(ps("git commit -m @'\nfix: don't crash\nmake test work\n'@")).toMatchObject({ label: "git commit", role: "normal" });
   });
 
   it("chạy test qua chương trình khác vẫn là check", () => {
-    for (const c of ["uv run pytest", "python -m mypy .", "python -m unittest", "poetry run pytest", "node --test", "npx tsx --test a.ts", "turbo run build", "deno test", "pnpm type-check", "pnpm run check-types", "docker compose exec app pnpm test", "set -o pipefail; pnpm test | grep x"]) expect([c, bash(c).role]).toEqual([c, "check"]);
+    for (const c of ["uv run pytest", "python -m mypy .", "python -m unittest", "poetry run pytest", "node --test", "npx tsx --test a.ts", "turbo run build", "deno test", "pnpm type-check", "pnpm run check-types", "docker compose exec app pnpm test", "set -o pipefail; pnpm test | grep x", "uv run python -m pytest", "uv run --with x pytest", "docker compose exec app python -m pytest", "docker compose exec app pnpm --filter web test", "docker compose -f a.yml exec -T app pytest", "docker exec -w /app web pnpm test", "turbo run --filter web test"]) expect([c, bash(c).role]).toEqual([c, "check"]);
   });
 
   it("vai của lệnh", () => {

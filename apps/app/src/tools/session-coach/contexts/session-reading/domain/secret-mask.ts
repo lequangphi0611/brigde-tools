@@ -10,13 +10,17 @@ const SCAN_CHARS = 8_000;
 /** Từ khoá, so trên chữ đã bỏ dấu và viết thường: người dùng gõ có dấu, không dấu, dạng tổ hợp, có gạch nối. */
 const SUSPICIOUS: readonly RegExp[] = [
   /\bmat[\s_-]*(?:khau|ma)(?![a-z])|\bkhoa\s*(?:bi mat|api|rieng|truy cap|ma hoa)|\bma\s*(?:bao mat|truy cap|xac thuc|xac nhan|xac minh|otp|pin)|\bbi mat\b|thong tin dang nhap|khoi phuc:/,
-  /(?<![a-z0-9])(?:mk|pw|pwd|passwd|pin|otp|cvv|cccd|cmnd)(?![a-z0-9])|[_-]pwd|pass(?:w|phrase|code)|[a-z0-9_-]pass(?![a-z])|\bpass(?![a-z])|passwor|pasword/,
+  /(?<![a-z0-9])(?:root|db|user|sql|admin|my|app)?(?:mk|pw|pwd)\d?(?![a-z0-9])|[_-](?:pwd?|mk)\d?(?![a-z0-9])|(?<![a-z0-9])(?:pin|otp|cvv|cccd|cmnd)(?![a-z0-9])|passw|pasword|pass(?:phrase|code)|(?<!by|com|sur|tres|under|over)pass\d?(?![a-z])/,
   /secret|token|credential|bearer|authorization|cookie|seed phrase|recovery (?:code|phrase|key)|(?:api|access|private|license|encryption|signing)[\s_-]*key|\blicen[sc]e\s*:|-----begin|private-lines|ssh-(?:rsa|ed25519|dss)/,
-  /\b(?:admin|root|postgres|sa)\b\s*(?:[:|/,]|va|and|と)\s*\S|wi-?fi[^:\n]{0,30}:/,
-  /パスワード|パスは|パスコード|暗証|暗号鍵|秘密|トークン|認証|シークレット|鍵は|キーは|(?:api|アクセス)\s*キー/,
+  /\b(?:admin|root|postgres|sa)\s*[:|/]\s*\S|(?:dang nhap|login|log in|tai khoan|\bacc\b|account|bang|ログイン).{0,40}\b(?:admin|root)\b\s*(?:,|va\b|and\b|と)\s*\S|wi-?fi[^:\n]{0,30}:/,
+  /パスワード|パスは(?!\s*\S*[/\\.])|パスコード|暗証|暗号鍵|秘密|トークン|認証(?:情報|コード|キー|番号)|シークレット|鍵は|(?<!主)キーは|(?:api|アクセス)\s*キー/,
 ];
-/** "chạy test tới khi pass hết": từ `pass` nghĩa là đạt. Bỏ khỏi phần quét từ khoá, không bỏ khỏi trích đoạn. */
-const PASS_AS_OK = /\b(?:tests?|ci|e2e|lint|build|verify|check|deu|phai|da|chua|khong|khi|se)\s+pass(?:ed)?\b(?!\s*[:=])|\bpass\s+(?:het|roi|all|ci|tests?|xong)\b/g;
+/**
+ * "chạy test tới khi pass hết": từ `pass` nghĩa là đạt, khi sau nó là hết câu hoặc một từ quen, và cả câu không nói gì tới đăng nhập. Chữ
+ * bất kỳ đứng sau `pass` có thể là mật khẩu.
+ */
+const PASS_AS_OK = /\bpass(?:ed)?(?=\s*(?:$|[.,;!?)]\s|[.!?)]$)|\s+(?:het|roi|thi|truoc|khi|xong|nhe)\b)/g;
+const LOGIN = /\bacc\b|account|\busers?\b|tai khoan|dang nhap|log ?in|server|may chu|\bmay\b/;
 
 const unaccent = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replaceAll("đ", "d");
 
@@ -34,7 +38,8 @@ const REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [new RegExp(String.raw`([^\s=]{1,80}?)\s*(?::=|=+>?)\s*${RHS}`, "g"), `$1=${VALUE}`],
   // Dấu hai chấm hay gặp trong câu thường, nên chỉ che khi vế trái giống tên trường.
   [new RegExp(String.raw`(["'][\w.\- ]{1,60}["'])\s*:\s*${RHS}`, "g"), `$1:${VALUE}`],
-  [new RegExp(String.raw`\b([A-Z][A-Z0-9]*[_-][A-Z0-9_-]*|[Xx]-[\w-]{1,40})\s*:\s*${RHS}`, "g"), `$1:${VALUE}`],
+  [new RegExp(String.raw`(?<![\w])([A-Za-z][A-Za-z0-9]{0,40}_\w{1,60}|[A-Z][A-Z0-9]*-[A-Z0-9-]*|[Xx]-[\w-]{1,40})\s*:\s*${RHS}`, "g"), `$1:${VALUE}`],
+  [new RegExp(String.raw`(?<![\w])([A-Z][A-Z0-9]{0,40}_[A-Z0-9_]{1,60})\s*(?:(?:là|la|is)\s+|は\s*)${RHS}`, "g"), `$1=${VALUE}`],
   [/((?<![\p{L}\d])[\w.-]{0,40}(?:key|salt|auth|sid|session id|hash|signature|user|login|wifi|tk))\s*:\s*[^\n,;]+/giu, `$1:${VALUE}`],
   [new RegExp(String.raw`((?:^|\s)(?:-[pauk]|--(?:key|auth|user|login|salt|pw)))(?:\s+|=)?${RHS}`, "g"), `$1 ${VALUE}`],
   [/\b(basic)\s+(?=\S*[A-Z=])\S{8,}/gi, `$1 ${VALUE}`],
@@ -84,9 +89,10 @@ function maskCore(word: string): string {
 export function maskPrompt(raw: string): MaskedText | null {
   // Ký tự vô hình bỏ trước mọi phép so: chèn một cái vào giữa là từ khoá và khoá dài đều không khớp.
   const scanned = raw.normalize("NFKC").replace(/\p{Cf}/gu, "");
-  const keywords = unaccent(scanned).replace(/\s+/g, " ").replace(PASS_AS_OK, " ");
-  if (SUSPICIOUS.some((r) => r.test(keywords))) return null;
-  let text = scanned.slice(0, SCAN_CHARS);
+  const keywords = unaccent(scanned).replace(/\s+/g, " ").trim();
+  const checked = LOGIN.test(keywords) ? keywords : keywords.replace(PASS_AS_OK, " ");
+  if (SUSPICIOUS.some((r) => r.test(checked))) return null;
+  let text = scanned.slice(0, SCAN_CHARS).replace(/[^\S\n]+/g, " ");
   // Cắt giữa một từ thì phần còn lại có thể là nửa khoá mà không mẫu nào nhận ra.
   if (scanned.length > SCAN_CHARS) text = text.replace(/\S+$/, "");
   for (const [re, label] of REPLACEMENTS) text = text.replace(re, label);

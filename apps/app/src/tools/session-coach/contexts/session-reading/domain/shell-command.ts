@@ -12,6 +12,8 @@ export interface CommandSummary {
   readonly role: CommandRole;
   /** Có một lệnh tìm kiếm hay so sánh trong chuỗi: mã 1 có thể chỉ là "không tìm thấy". */
   readonly searches: boolean;
+  /** Có build: thiếu biến môi trường ở đây là lỗi cấu hình thật, không phải dữ liệu của test. */
+  readonly builds: boolean;
 }
 
 export const OTHER = "other";
@@ -65,8 +67,10 @@ const SUB_SEARCHES = words("git:diff git:grep git:merge-base git:ls-files");
 const SETUP = words("cd pushd popd export set unset source . echo printf sleep true : umask trap wait alias shopt mkdir for done fi esac case function local return exit catch foreach foreach-object where-object set-location write-output write-host start-sleep }");
 const KEYWORDS = words("if elseif try finally then do else elif while until ! { ( & time exec nohup command sudo nice builtin");
 /** Cuối chuỗi pipe chỉ để cắt gọn output: lệnh đáng nói là lệnh đứng trước. */
-const FILTERS = words("tail head cat tee sort uniq cut tr wc less more sed awk nl select-object measure-object out-string out-null out-file format-table format-list sort-object convertfrom-json convertto-json");
+const FILTERS = words("tail head cat tee sort uniq cut tr wc less more sed awk nl where-object foreach-object select-object measure-object out-string out-null out-file format-table format-list sort-object convertfrom-json convertto-json");
 const POWERSHELL_CONDITIONS = words("if elseif while foreach switch for");
+/** `{` sau các từ này mở một khối lệnh; ở chỗ khác nó là tham số (`Where-Object { … }`) hoặc hashtable (`@{ … }`). */
+const POWERSHELL_BLOCKS = words("if elseif else while foreach switch for do try catch finally");
 const WRAPPERS = words("npx bunx uvx pipx env timeout xargs");
 
 export interface ParsedToken {
@@ -164,7 +168,13 @@ export function splitCommands(raw: string, shell: ShellName): readonly Pipeline[
         endCommand();
         i++;
       } else endSegment();
-    } else if (shell === "powershell" && (c === "{" || c === "}")) endCommand();
+    } else if (shell === "powershell" && c === "{") {
+      if (!started && pipeline.length === 0 && (current.length === 0 || POWERSHELL_BLOCKS.has((current[0]?.text ?? "").toLowerCase()))) endCommand();
+      else {
+        for (let open = 1; open > 0 && ++i < s.length; ) open += s.charAt(i) === "{" ? 1 : s.charAt(i) === "}" ? -1 : 0;
+        started = true;
+      }
+    } else if (shell === "powershell" && c === "}") endCommand();
     else if (shell === "powershell" && c === "(" && POWERSHELL_CONDITIONS.has((started ? text : (current.at(-1)?.text ?? "")).toLowerCase())) {
       // Điều kiện của `if (…)`: không phải lệnh người ta muốn chạy.
       endToken();
@@ -223,15 +233,23 @@ function summarize(tokens: readonly ParsedToken[]): Summary {
   return plain(known ? `${program} ${sub}` : program, role);
 }
 
+const UV_VALUE_FLAGS = words("--with --python -p --extra --group --package --directory --env-file --project --with-requirements");
+const DOCKER_VALUE_FLAGS = words("-w --workdir -u --user -e --env --env-file --index");
+
 /** Chương trình chạy hộ chương trình khác: lấy tóm tắt của chương trình bên trong khi biết nó. */
 function delegated(program: string, rest: readonly ParsedToken[]): Summary | null {
-  const words = rest.filter((t) => !t.text.startsWith("-"));
-  const first = words[0]?.text;
+  const first = rest.find((t) => !t.text.startsWith("-"))?.text;
+  /** Phần sau các cờ đứng ngay từ `from`; cờ thuộc `withValue` nuốt thêm một chữ. */
+  const pastFlags = (from: number, withValue: ReadonlySet<string>): readonly ParsedToken[] => {
+    let i = from;
+    while (rest[i]?.text.startsWith("-") === true) i += withValue.has((rest[i] as ParsedToken).text) ? 2 : 1;
+    return rest.slice(i);
+  };
   const inside = (tokens: readonly ParsedToken[]): Summary | null => {
     const s = tokens.length === 0 ? SKIP : summarize(tokens);
     return s.setup || s.label === OTHER ? null : s;
   };
-  if ((program === "uv" || program === "poetry") && first === "run") return inside(words.slice(1));
+  if ((program === "uv" || program === "poetry") && first === "run") return inside(pastFlags(rest.findIndex((t) => t.text === "run") + 1, UV_VALUE_FLAGS));
   if (/^py(?:thon3?)?$/.test(program)) {
     const m = rest.findIndex((t) => t.text === "-m");
     if (m < 0) return null;
@@ -239,13 +257,13 @@ function delegated(program: string, rest: readonly ParsedToken[]): Summary | nul
   }
   if ((program === "node" || program === "tsx") && rest.some((t) => t.text === "--test")) return plain(program, "check");
   if ((program === "turbo" || program === "nx") && first === "run") {
-    const task = SCRIPT_CHECK.exec(words[1]?.text ?? "")?.[1];
+    const task = rest.map((t) => SCRIPT_CHECK.exec(t.text)?.[1]).find((x) => x !== undefined);
     return task === undefined ? null : plain(`${program} ${task}`, "check");
   }
   if (program === "docker" || program === "docker-compose") {
-    const at = words.findIndex((t) => t.text === "exec");
+    const at = rest.findIndex((t) => t.text === "exec");
     // `exec <dịch vụ> <lệnh>`; tên dịch vụ là chữ của người dùng nên bỏ qua.
-    return at < 0 || at > 1 ? null : inside(words.slice(at + 2));
+    return at < 0 ? null : inside(pastFlags(at + 1, DOCKER_VALUE_FLAGS).slice(1));
   }
   return null;
 }
@@ -292,5 +310,5 @@ export function summarizeCommand(raw: string, shell: ShellName): CommandSummary 
   const roles = new Set(main.map((s) => s.role));
   const looking = main.length > 0 && !roles.has("normal") && !roles.has("check");
   const role: CommandRole = roles.has("check") ? "check" : looking ? (roles.has("probe") ? "probe" : "search") : "normal";
-  return { label: labels.length === 0 ? OTHER : labels.length === 1 ? (labels[0] ?? OTHER) : MULTI, role, searches: roles.has("search") };
+  return { label: labels.length === 0 ? OTHER : labels.length === 1 ? (labels[0] ?? OTHER) : MULTI, role, searches: roles.has("search"), builds: main.some((s) => s.label.endsWith(" build") && s.role === "check") };
 }
