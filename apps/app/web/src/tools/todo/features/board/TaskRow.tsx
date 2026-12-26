@@ -7,7 +7,7 @@ import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
-import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowPlan, type RowToday } from "./TaskArrange.tsx";
+import { DoingMenuItem, MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowPlan, type RowToday } from "./TaskArrange.tsx";
 import { PlanMenuItem } from "./PlanMenuItem.tsx";
 import { TaskDueEditor } from "./TaskDueEditor.tsx";
 import { TaskEditor } from "./TaskEditor.tsx";
@@ -48,11 +48,11 @@ interface TaskRowProps {
   readonly child: RowChild | null;
   /** `null`: không có nút "Mở sticky con". */
   readonly opener: RowOpener | null;
-  /** Cờ và hạn đang có (150a); `null` = không có gì. Việc đã xong thì dòng không hiện. */
+  /** Cờ, hạn (150a) và nhãn Đang làm (195) đang có; `null` = không có gì. Việc đã xong thì dòng không hiện. */
   readonly signal: TaskSignal | null;
   /** Ngày hôm nay theo server. */
   readonly day: string;
-  /** `null`: không có mục cờ, hạn (đã xong, chưa lưu). */
+  /** `null`: không có mục cờ, hạn, Đang làm (đã xong, chưa lưu). */
   readonly mark: RowMark | null;
   /** Ô đang mở của dòng. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
   readonly editing: RowEdit | null;
@@ -85,7 +85,7 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
   /** Còn việc con chưa xong (157): ô tick bị khoá nhưng vẫn nhận focus, bấm thì được nói lý do. */
   const openChildren = state === "open" && child !== null ? child.total - child.done : 0;
 
-  /** Việc đã xong không hiện cờ, hạn; đang nhập hạn thì chữ hạn cũ tạm ẩn, cờ vẫn hiện. */
+  /** Việc đã xong không hiện cờ, hạn, nhãn; đang nhập hạn thì chữ hạn cũ tạm ẩn, cờ và nhãn vẫn hiện. */
   const shown = signal === null || state === "done" ? null : editing === "due" ? { ...signal, due: null } : signal;
   const signals = shown !== null && hasSignal(shown) ? shown : null;
 
@@ -226,6 +226,9 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
             />
           )}
           {plan === null ? null : <PlanMenuItem testId="todo-task-plan" plan={plan} onChoose={() => thenClose(plan.toggle)} />}
+          {mark === null || state !== "open" ? null : (
+            <DoingMenuItem testId="todo-task-set-doing" doing={signal?.doing ?? false} busy={mark.busy} act={() => thenClose(mark.toggleDoing)} />
+          )}
           {opener === null ? null : <MenuItem testId="todo-task-open-child" icon={<IconTurn to="child" {...MENU_ICON_12} />} label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}
           {mark === null || state !== "open" ? null : (
             <>

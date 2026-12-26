@@ -5,7 +5,7 @@ import { todoCopy } from "./copy.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import type { TaskSignal } from "./signal-logic.ts";
 import { PlanMenuItem } from "./PlanMenuItem.tsx";
-import { MenuItem, OrderItems, type RowPlan } from "./TaskArrange.tsx";
+import { DoingMenuItem, MenuItem, OrderItems, type RowPlan } from "./TaskArrange.tsx";
 import { TaskSignals } from "./TaskSignals.tsx";
 import { TitleText } from "./TitleText.tsx";
 import type { TodayRowView } from "./today-logic.ts";
@@ -14,7 +14,7 @@ import styles from "./TodayStrip.module.css";
 
 interface TodayItemRowProps {
   readonly item: TodayRowView;
-  /** Cờ và hạn (150a), chỉ để đọc; `null` = không có gì, hoặc việc đã xong. */
+  /** Cờ, hạn (150a) và nhãn Đang làm (195), chỉ để đọc; `null` = không có gì, hoặc việc đã xong. */
   readonly signal: TaskSignal | null;
   /** Ngày hôm nay theo server. */
   readonly day: string;
@@ -26,6 +26,8 @@ interface TodayItemRowProps {
   /** `null`: việc đã xong, không có thứ tự. */
   readonly order: TodayOrder | null;
   readonly onRemove: () => void;
+  /** Đánh dấu hay bỏ Đang làm (195); `null`: việc đã xong. */
+  readonly onDoing: (() => void) | null;
   /** Mục kế hoạch ngày mai (197); `null`: việc đã xong. */
   readonly plan: RowPlan | null;
   readonly tickFailed: boolean;
@@ -33,7 +35,7 @@ interface TodayItemRowProps {
 }
 
 /** Một mục của dải: ô tick, số thứ tự, tên (URL http(s) là link), nhãn chủ đề, ⋯. Sửa tên và xoá làm ở sticky. */
-export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, busy, order, onRemove, plan, tickFailed, onToggle }: TodayItemRowProps) {
+export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, busy, order, onRemove, onDoing, plan, tickFailed, onToggle }: TodayItemRowProps) {
   const { taskId, title, stickyName, color, done, openChildren, rank } = item;
   const locked = !done && openChildren > 0;
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -91,6 +93,7 @@ export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, 
               down={order.down}
             />
           )}
+          {onDoing === null ? null : <DoingMenuItem testId="todo-today-set-doing" doing={signal?.doing ?? false} busy={busy} act={() => thenClose(onDoing)} />}
           <MenuItem testId="todo-today-remove" icon={<IconSun off />} label={todoCopy.removeFromToday} busy={busy} act={onRemove} />
           {plan === null ? null : <PlanMenuItem testId="todo-today-plan" plan={plan} onChoose={() => thenClose(plan.toggle)} />}
         </ActionRow>

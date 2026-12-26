@@ -4,7 +4,7 @@ import { menuKeys } from "./board-logic.ts";
 import { chooseForToday } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { PlanItemRow } from "./PlanItemRow.tsx";
-import type { TaskSignal } from "./signal-logic.ts";
+import { withoutDoing, type TaskSignal } from "./signal-logic.ts";
 import { dayLabel, neighbourAfterRemove, planTitleOf, type PlanView } from "./today-logic.ts";
 import { todayOrderOf } from "./today-order.ts";
 import styles from "./PlanStrip.module.css";
@@ -63,7 +63,7 @@ export function PlanStrip({ plan, today, signals, openMenu, onMenu, busy }: Plan
             <PlanItemRow
               key={row.taskId}
               item={row}
-              signal={signals.get(row.taskId) ?? null}
+              signal={withoutDoing(signals.get(row.taskId) ?? null)}
               day={today}
               planDay={planDay}
               menuOpen={openMenu === key}

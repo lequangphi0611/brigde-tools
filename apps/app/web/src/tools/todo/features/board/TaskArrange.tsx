@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconArrow, IconArrowTop, IconMoveInto } from "../../../../shared/ui/Icons.tsx";
+import { IconArrow, IconArrowTop, IconMoveInto, IconPlay } from "../../../../shared/ui/Icons.tsx";
 import { targetLabel } from "./board-logic.ts";
 import type { ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
@@ -42,11 +42,12 @@ export interface RowPlan {
   readonly toggle: () => void;
 }
 
-/** Cờ Quan trọng và hạn (150a) của một việc chưa xong đã lưu. */
+/** Cờ Quan trọng, hạn (150a) và nhãn Đang làm (195) của một việc chưa xong đã lưu. */
 export interface RowMark {
-  /** Đang gửi một lệnh: mục cờ báo bận, bấm thêm bị bỏ qua. */
+  /** Đang gửi một lệnh: mục cờ và Đang làm báo bận, bấm thêm bị bỏ qua. */
   readonly busy: boolean;
   readonly toggleImportant: () => void;
+  readonly toggleDoing: () => void;
 }
 
 /** "Mở sticky con" của một việc (157). */
@@ -84,6 +85,11 @@ export function MenuItem({ testId, icon, label, busy, act, describedBy }: MenuIt
       </button>
     </span>
   );
+}
+
+/** "Đánh dấu Đang làm" / "Bỏ Đang làm" (195), chung cho sticky và dải Hôm nay. */
+export function DoingMenuItem({ testId, doing, busy, act }: { readonly testId: "todo-task-set-doing" | "todo-today-set-doing"; readonly doing: boolean; readonly busy: boolean; readonly act: () => void }) {
+  return <MenuItem testId={testId} icon={<IconPlay size={16} strokeWidth={1.3125} off={doing} />} label={doing ? todoCopy.unmarkDoing : todoCopy.markDoing} busy={busy} act={act} />;
 }
 
 export const MenuSeparator = () => <div className={menu.separator} />;

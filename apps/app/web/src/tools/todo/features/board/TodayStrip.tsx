@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { refocusAfterVanish } from "./ActionRow.tsx";
 import { menuKeys } from "./board-logic.ts";
-import { chooseForToday } from "./board-writes.ts";
+import { chooseDoing, chooseForToday } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import type { TaskSignal } from "./signal-logic.ts";
 import type { TickError } from "./tick-sender.ts";
@@ -119,6 +119,7 @@ export function TodayStrip({ view, plan, signals, openMenu, onMenu, busy, tickEr
                   busy={busy}
                   order={todayOrderOf(view.day, openIds, row)}
                   onRemove={() => remove(row)}
+                  onDoing={row.done ? null : () => void chooseDoing({ taskId: row.taskId, doing: !signals.get(row.taskId)?.doing }, row.title)}
                   plan={rowPlanOf(plan, view, row, busy)}
                   tickFailed={failed.has(row.taskId)}
                   onToggle={(done) => onToggle(row.taskId, row.stickyId, row.title, done)}

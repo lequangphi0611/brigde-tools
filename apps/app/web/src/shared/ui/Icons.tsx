@@ -106,9 +106,10 @@ export const IconPause = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
   </svg>
 );
 
-export const IconPlay = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+export const IconPlay = ({ size = 14, strokeWidth = 1.75, off = false }: IconProps & { readonly off?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
     <path d="M4.5 3l6 4-6 4z" />
+    {off ? <path d="M2.5 11.5l9-9" /> : null}
   </svg>
 );
 

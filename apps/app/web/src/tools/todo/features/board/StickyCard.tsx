@@ -5,7 +5,7 @@ import { ActionRow, refocusAfterVanish } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
 import { ChildFooter, type ChildFooterState } from "./ChildFooter.tsx";
 import { arrangeTargets, canFinish, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, topTarget, type StickyView, type TaskRowView } from "./board-logic.ts";
-import { chooseForToday, chooseImportant, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
+import { chooseDoing, chooseForToday, chooseImportant, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
@@ -349,14 +349,16 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
 
   const markOf = ({ taskId, title, state, clientKey }: TaskRowView): RowMark | null => {
     if (taskId === null || state !== "open") return null;
+    /** Dòng cuối của sticky phải cuộn: chữ vừa hiện phải còn trong tầm nhìn. */
+    const revealThen = (send: () => Promise<boolean>): void => {
+      revealRows.current = { first: clientKey, last: clientKey };
+      // Việc đã bị xoá ở nơi khác thì dòng mất lúc menu mở: `onVanished` lo focus.
+      void send();
+    };
     return {
       busy: arranging,
-      toggleImportant: () => {
-        // Dòng cuối của sticky phải cuộn: chữ vừa hiện phải còn trong tầm nhìn.
-        revealRows.current = { first: clientKey, last: clientKey };
-        // Việc đã bị xoá ở nơi khác thì dòng mất lúc menu mở: `onVanished` lo focus.
-        void chooseImportant({ taskId, important: !signals.get(taskId)?.important }, title);
-      },
+      toggleImportant: () => revealThen(() => chooseImportant({ taskId, important: !signals.get(taskId)?.important }, title)),
+      toggleDoing: () => revealThen(() => chooseDoing({ taskId, doing: !signals.get(taskId)?.doing }, title)),
     };
   };
 

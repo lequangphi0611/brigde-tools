@@ -1,7 +1,9 @@
-/* Dòng chữ cờ, hạn (150a). Cờ cộng hạn khác năm thì xuống hai dòng. */
+/* Dòng chữ nhãn Đang làm (195), cờ, hạn (150a). Không đủ chỗ một dòng thì xuống dòng. */
 .line { display: flex; flex-wrap: wrap; column-gap: var(--space-2); min-width: 0; color: var(--ink); cursor: default; }
 .signal { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .signal svg { flex: none; }
 .important { font-weight: 600; }
+/* Nhãn Đang làm (195): viên thuốc có viền, khác "Quan trọng" mà không dựa vào màu; viền tính trong một hàng chữ 18px. */
+.doing { padding: 0 6px; border: 1px solid var(--sticky-control); border-radius: var(--radius-pill); background: var(--bg); font-weight: 600; line-height: 16px; }
 /* Hôm nay, quá hạn: chữ đậm (quá hạn kèm đồng hồ). Màu sticky chỉ mang nghĩa chủ đề, không màu nào chỉ mức gấp. */
 .due[data-today], .due[data-overdue="true"] { font-weight: 600; }
