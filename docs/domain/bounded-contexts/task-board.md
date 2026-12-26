@@ -77,6 +77,10 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Tick, bỏ tick, mở lại lan lên, xoá, khôi phục, chuyển, đổi tên, sang ngày mới không ghi gì vào mốc.
 - Cột `doing_at` của `todo_signal` (migration 0052); use case `SetDoing`.
 
+### Số việc còn lại của Hôm nay (196)
+- Số việc **chưa xong** đang hiện trong Hôm nay của ngày theo `Clock`, luôn bằng số việc chưa xong trong `today.items` của `GetBoard`. Việc hôm trước, kế hoạch ngày mai, việc đã xong, việc không còn trên bảng không tính; việc gốc và việc con cùng ở Hôm nay tính hai.
+- Use case đọc `CountOpenToday` (không ghi, không event): chỉ đọc mục của ngày rồi từng việc bằng `findTask`, không đọc cả bảng. Route `GET /api/todo/today/open-count` trả `{ openCount }`.
+
 ### Gợi ý cho hôm nay (151a)
 - Suy ra ở giao diện từ `GetBoard`, không lưu, không event. Chọn một gợi ý là lệnh `ChooseForToday`. `signals` trong GET trả thêm `importantAt`.
 - Hai nhóm tách riêng: "Sắp tới hạn" (`due` không muộn hơn hôm nay cộng 3 ngày, hạn sớm trước) và "Quan trọng, chưa có hạn" (mốc `importantAt` cũ trước). Việc Quan trọng có hạn xa hơn thì chưa gợi ý.
