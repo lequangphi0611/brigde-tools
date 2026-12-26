@@ -426,7 +426,7 @@ test("AC-2 Mục có biểu tượng và chữ: việc chưa xong, không ở đ
   await open(page, taskMore(page, B), menu);
   await expectItems(menu, [REMOVE_TODAY, ADD_PLAN, OPEN_CHILD, MARK_IMPORTANT, SET_DUE, RENAME, TOP, UP, DOWN, DELETE, MOVE]);
   await open(page, itemMore(page, B), itemMenu(page));
-  await expectItems(itemMenu(page), [TOP, UP, DOWN, REMOVE_TODAY]);
+  await expectItems(itemMenu(page), [TOP, UP, DOWN, REMOVE_TODAY, ADD_PLAN]);
   await expect(itemMenu(page).getByTestId("todo-today-top")).toHaveText(TOP);
 });
 

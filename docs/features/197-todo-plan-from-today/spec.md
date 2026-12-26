@@ -185,3 +185,4 @@ Domain, application, infrastructure, HTTP: không đổi. Mỗi bước một co
 | 1b Tư vấn | 2026-12-26 | advisor: bỏ qua — cỡ S, chỉ web, theo khuôn 194 |
 | GATE 1 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user (chiến dịch todo-plan), gồm đổi một khẳng định của 162 |
 | 2 Design | 2026-12-26 | Bỏ qua canvas: mục menu, dòng nhắc và biểu tượng theo khuôn 194 |
+| 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 19 test đỏ vì thiếu tính năng, 162 đổi một khẳng định. GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |
