@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { ActionRow } from "./ActionRow.tsx";
-import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconSunrise, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
-import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowToday } from "./TaskArrange.tsx";
+import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowPlan, type RowToday } from "./TaskArrange.tsx";
 import { TaskDueEditor } from "./TaskDueEditor.tsx";
 import { TaskEditor } from "./TaskEditor.tsx";
 import { TaskSignals } from "./TaskSignals.tsx";
@@ -41,6 +41,8 @@ interface TaskRowProps {
   readonly arrange: RowArrange | null;
   /** `null`: không có nút Hôm nay (chưa lưu, hoặc đã xong mà không nằm trong Hôm nay). */
   readonly today: RowToday | null;
+  /** `null`: không có nút kế hoạch ngày mai (chưa lưu, đã xong). */
+  readonly plan: RowPlan | null;
   /** `null`: việc chưa được mở thành sticky con. */
   readonly child: RowChild | null;
   /** `null`: không có nút "Mở sticky con". */
@@ -71,7 +73,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
-export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange, today, child, opener, signal, day, mark, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange, today, plan, child, opener, signal, day, mark, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -213,6 +215,15 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
               label={today.chosen ? todoCopy.removeFromToday : todoCopy.addToToday}
               busy={today.busy}
               act={() => thenClose(today.toggle)}
+            />
+          )}
+          {plan === null ? null : (
+            <MenuItem
+              testId="todo-task-plan"
+              icon={<IconSunrise off={plan.chosen} />}
+              label={(plan.chosen ? todoCopy.removeFromPlan : todoCopy.addToPlan)(plan.day)}
+              busy={plan.busy}
+              act={() => thenClose(plan.toggle)}
             />
           )}
           {opener === null ? null : <MenuItem testId="todo-task-open-child" icon={<IconTurn to="child" {...MENU_ICON_12} />} label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}

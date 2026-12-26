@@ -30,6 +30,16 @@ export interface RowToday {
   readonly toggle: () => void;
 }
 
+/** "Đưa vào Thứ Tư 02/12" / "Bỏ khỏi Thứ Tư 02/12" của một việc chưa xong đã lưu (194). */
+export interface RowPlan {
+  /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */
+  readonly busy: boolean;
+  readonly chosen: boolean;
+  /** Thứ và ngày của kế hoạch. */
+  readonly day: string;
+  readonly toggle: () => void;
+}
+
 /** Cờ Quan trọng và hạn (150a) của một việc chưa xong đã lưu. */
 export interface RowMark {
   /** Đang gửi một lệnh: mục cờ báo bận, bấm thêm bị bỏ qua. */

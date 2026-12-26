@@ -305,6 +305,20 @@ export const IconSun = ({ size = 16, strokeWidth = 1.5, off = false }: IconProps
   </svg>
 );
 
+/** Mặt trời mọc: kế hoạch ngày mai; `off` gạch chéo cho "Bỏ khỏi". */
+export const IconSunrise = ({ size = 16, strokeWidth = 1.5, off = false }: IconProps & { readonly off?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    {off ? (
+      <path d="M1.75 11.5h12.5M4.5 11.5a3.5 3.5 0 0 1 7 0M8 5.5V3.75M2.6 7.2l1.1.8M13.4 7.2l-1.1.8M3.5 14.5L12.5 2.5" />
+    ) : (
+      <>
+        <path d="M1.75 12.5h12.5M4.75 12.5a3.25 3.25 0 0 1 6.5 0" />
+        <path d="M8 7V2.5M5.9 4.5L8 2.4l2.1 2.1M2.9 8.1l.9.7M13.1 8.1l-.9.7" />
+      </>
+    )}
+  </svg>
+);
+
 export const IconPencil = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
     <path d="M3 13l.6-2.8 7-7a1.27 1.27 0 0 1 1.8 0l.4.4a1.27 1.27 0 0 1 0 1.8l-7 7z" />

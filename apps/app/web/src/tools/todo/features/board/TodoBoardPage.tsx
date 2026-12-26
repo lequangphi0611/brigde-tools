@@ -25,7 +25,7 @@ import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
-import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { planView, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 import { TodayArea } from "./TodayArea.tsx";
 import { useBoard } from "./use-board.ts";
 import { useBoardWidth } from "./use-board-width.ts";
@@ -138,6 +138,7 @@ export function TodoBoardPage() {
   const closed = closedStickies(tree);
   const done = doneTaskIds(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
+  const plan = shownBoard === null ? null : planView(shownBoard, ticks.intents);
   const signals: ReturnType<typeof signalMap> = shownBoard === null ? new Map() : signalMap(shownBoard);
   const order = visible.map((s) => s.id);
   useBoardNotices(stickies === null ? null : tree, order, ticks.errors);
@@ -292,7 +293,7 @@ export function TodoBoardPage() {
         <p className={`${styles.muted} t-body`} data-testid="todo-loading" role="status" aria-busy="true">
           {todoCopy.loading}
         </p>
-      ) : stickies === null || shownBoard === null || today === null ? (
+      ) : stickies === null || shownBoard === null || today === null || plan === null ? (
         <Notice variant="error" role="alert" title={todoCopy.loadFailedTitle} testId="todo-load-error" actions={<Button data-testid="todo-load-retry" onClick={retry}>{todoCopy.retry}</Button>}>
           <p className="t-body">{todoCopy.loadFailedBody}</p>
         </Notice>
@@ -351,6 +352,7 @@ export function TodoBoardPage() {
                   onMenu={setOpenMenu}
                   view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
                   today={today}
+                  plan={plan}
                   signals={signals}
                   arranging={placing !== null}
                   tickError={tickErrors.get(sticky.id)?.title ?? null}

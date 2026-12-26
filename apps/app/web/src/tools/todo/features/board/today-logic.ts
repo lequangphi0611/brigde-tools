@@ -109,6 +109,24 @@ export function planView(board: BoardDto, intents: ReadonlyMap<number, boolean>)
   return { day, tomorrow: utcOf(day) - utcOf(board.today.day) === DAY_MS, items, reminder: items.length > REMINDER_ABOVE ? items.length : null };
 }
 
+/** Tiêu đề khu: "Ngày mai" kèm thứ và ngày; thứ Sáu, thứ Bảy thì chính thứ và ngày là tiêu đề. */
+export function planTitleOf({ day, tomorrow }: PlanView): { readonly title: string; readonly date: string | null } {
+  return tomorrow ? { title: todoCopy.planTitle, date: dayLabel(day) } : { title: dayLabel(day), date: null };
+}
+
+export interface TaskPlanView {
+  readonly chosen: boolean;
+  /** Số thứ tự của việc trong khu: số đang có, hoặc số sẽ nhận khi đưa vào. */
+  readonly position: number;
+}
+
+/** Phần kế hoạch của một việc trong sticky; `null` = không có nút (việc đã xong). */
+export function taskPlanOf(view: PlanView, taskId: number, done: boolean): TaskPlanView | null {
+  if (done) return null;
+  const item = view.items.find((i) => i.taskId === taskId);
+  return { chosen: item !== undefined, position: item?.rank ?? view.items.length + 1 };
+}
+
 export interface TaskTodayView {
   readonly chosen: boolean;
   readonly rank: number | null;

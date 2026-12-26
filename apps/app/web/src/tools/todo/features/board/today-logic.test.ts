@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDto, StickyDto, TaskDto, TodayDto } from "./api.ts";
-import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, listOf, planView, previousTitle, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { dayLabel, focusAfterRechoose, isTodayChosen, isTodayPlaced, listOf, planTitleOf, planView, previousTitle, taskPlanOf, taskTodayOf, todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
 
 const DAY = "2026-12-07";
 const DONE_AT = "2026-12-07T01:00:00.000Z";
@@ -186,6 +186,18 @@ describe("kế hoạch ngày mai (194)", () => {
   it("AC-10: nhắc khi hơn ba", () => {
     expect(planView(withPlan(boardOf({}), [1, 2, 3]), new Map()).reminder).toBeNull();
     expect(planView(withPlan(boardOf({}), [1, 2, 3, 4]), new Map()).reminder).toBe(4);
+  });
+
+  it("AC-3: tiêu đề là “Ngày mai” kèm thứ và ngày, hoặc chỉ thứ và ngày", () => {
+    expect(planTitleOf(planView(boardOf({}), new Map()))).toEqual({ title: "Ngày mai", date: "Thứ Ba 08/12" });
+    expect(planTitleOf(planView(withPlan(boardOf({ day: "2026-12-04" }), [], "2026-12-07"), new Map()))).toEqual({ title: "Thứ Hai 07/12", date: null });
+  });
+
+  it("AC-1: mục kế hoạch của một việc trong sticky; việc đã xong không có", () => {
+    const view = planView(withPlan(boardOf({}), [6, 2]), new Map());
+    expect(taskPlanOf(view, 2, false)).toEqual({ chosen: true, position: 2 });
+    expect(taskPlanOf(view, 1, false)).toEqual({ chosen: false, position: 3 });
+    expect(taskPlanOf(view, 1, true)).toBeNull();
   });
 
   it("AC-9: việc đã có kế hoạch rời danh sách việc hôm trước, bỏ kế hoạch thì trở lại", () => {
