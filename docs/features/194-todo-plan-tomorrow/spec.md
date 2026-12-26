@@ -1,6 +1,6 @@
 # 194 — Kế hoạch ngày mai
 
-- Trạng thái: approved
+- Trạng thái: in-progress
 - Tool: todo
 - Context: Task Board
 - Cần UI: có
@@ -335,3 +335,4 @@ Mỗi bước một commit, theo TDD.
 | 2 Design | 2026-12-26 | Canvas https://claude.ai/artifact/5BgBiHVw9UGRTZbs3yusYL (16 artboard), chờ user duyệt GATE 2. Khu ở cột trái dưới dải Hôm nay: bảng bị đẩy 0px khi gợi ý mở đủ hai nhóm, khoảng 150px khi gợi ý một nhóm hoặc trống. Khu là phần tử chèn thử: chưa kiểm focus, bàn phím, 900–1099px sau khi sửa CSS |
 | GATE 2 | 2026-12-26 | User duyệt canvas, nhận chủ đề dạng ô vuông màu kèm chữ và biểu tượng mặt trời mọc |
 | 3 Khoá hành vi | 2026-12-26 | e2e-writer viết 46 test, sửa đúng ba test của 162. Orchestrator tự chạy: 194 có 45 đỏ vì thiếu tính năng, 1 xanh sẵn (AC-2 bảng chưa có sticky); 162 có 3 đỏ, 44 xanh. Chưa khoá, chờ user duyệt GATE 3 |
+| GATE 3 | 2026-12-26 | User duyệt khoá 46 test của 194 và ba test đã sửa của 162. Cho phép sửa **lỗi kỹ thuật** của riêng `e2e/specs/194-todo-plan-tomorrow.spec.ts` rồi khoá lại (không đổi hành vi, câu chữ hay điều kiện kiểm), báo user từng chỗ |
