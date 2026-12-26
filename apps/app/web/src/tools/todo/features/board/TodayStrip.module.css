@@ -77,7 +77,7 @@
 
 @media (max-width: 899px) {
   .zone { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
-  .today, .today:has(> .previous) { display: flex; flex-direction: column; gap: var(--space-3); }
+  .today, .today:has(> .previous) { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
   .aside { margin: 0; padding: 0; border: 0; }
   .plan { margin-top: 0; }
 }
