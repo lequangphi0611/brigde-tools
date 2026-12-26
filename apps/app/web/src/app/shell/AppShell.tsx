@@ -1,4 +1,4 @@
-import { Outlet, useLocation } from "@tanstack/react-router";
+import { Outlet, useRouterState } from "@tanstack/react-router";
 import { tools } from "../tool-registry.ts";
 import { bannerTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
@@ -33,7 +33,8 @@ function ToolBanners() {
  * Dòng "Đang tải trang…" (199) đứng sau cùng, cũng chung cho cả hai nhánh.
  */
 export function AppShell() {
-  const { pathname } = useLocation();
+  // Theo trang đang hiện, không theo địa chỉ đang tới: đổi khung trong lúc chờ là gắn lại trang cũ (mất chữ đang gõ ở form đăng nhập).
+  const pathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? s.location.pathname });
   // /setup, /login, /change-password (060) và /invite/* (059) vẽ không có sidebar (029).
   const sidebar = hasSidebar(pathname);
   return (

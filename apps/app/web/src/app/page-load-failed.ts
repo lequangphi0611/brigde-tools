@@ -7,13 +7,21 @@ export const PAGE_LOAD_FAILED_COPY = {
   noReply: "Bridge Tools chưa trả lời. Hãy thử lại sau ít phút.",
 } as const;
 
-/** Chỉ tải lại khi server trả lời (D-5): tải lại lúc app còn tắt là rơi vào trang lỗi của trình duyệt. `false` = chưa trả lời. */
-export async function reloadWhenServerAnswers(askServer: () => Promise<unknown>, reload: () => void): Promise<boolean> {
+/**
+ * Chỉ tải lại khi server trả lời (D-5): tải lại lúc app còn tắt là rơi vào trang lỗi của trình duyệt. `left`: người dùng đã sang trang
+ * khác trong lúc chờ, không được tải lại trang họ đang dùng.
+ */
+export async function reloadWhenServerAnswers(
+  askServer: (signal: AbortSignal) => Promise<unknown>,
+  reload: () => void,
+  signal: AbortSignal,
+): Promise<"reloading" | "no-reply" | "left"> {
   try {
-    await askServer();
+    await askServer(signal);
   } catch {
-    return false;
+    return signal.aborted ? "left" : "no-reply";
   }
+  if (signal.aborted) return "left";
   reload();
-  return true;
+  return "reloading";
 }
