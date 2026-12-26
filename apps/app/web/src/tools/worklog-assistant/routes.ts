@@ -1,15 +1,14 @@
 import { createRoute } from "@tanstack/react-router";
-import { createElement } from "react";
 import { z } from "zod";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
 import { WorklogCalendarPage } from "./features/calendar/index.ts";
-import { DayLogDialog, WorklogChatPage } from "./features/chat/index.ts";
-import { WorklogDayPage } from "./features/day/index.ts";
+import { WorklogChatPage } from "./features/chat/index.ts";
 import { WorklogHomePage } from "./features/home/index.ts";
 import { JiraSettingsPage } from "./features/jira-settings/index.ts";
 import { WorklogRulesPage } from "./features/rules/index.ts";
 import { SharedRulesPage } from "./features/shared-rules/index.ts";
+import { WorklogDayRoute } from "./WorklogDayRoute.tsx";
 
 /** Mọi route của tool gọi `requireTool` đầu `beforeLoad` (030): chưa được cấp quyền thì trang "chưa được cấp quyền", URL giữ nguyên. */
 const requireWorklog = ({ context }: { readonly context: RouterContext }) => requireTool("worklog-assistant", context);
@@ -48,8 +47,7 @@ export const worklogDayRoute = createRoute({
   path: "/worklog-assistant/day",
   validateSearch: worklogDaySearch,
   beforeLoad: requireWorklog,
-  // Ghép ở route: `chat` dùng `day`, nên `day` không import ngược hộp log của `chat`.
-  component: () => createElement(WorklogDayPage, { LogDialog: DayLogDialog }),
+  component: WorklogDayRoute,
 });
 
 /**
