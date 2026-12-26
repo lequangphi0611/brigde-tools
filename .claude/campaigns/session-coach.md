@@ -1,14 +1,14 @@
 # Campaign session-coach
 - Mục tiêu: xong MVP tool session-coach theo `docs/product/tools/session-coach/roadmap.md` (200–210).
-- Trạng thái: **đã tạo, chưa chạy** (user 2026-12-26: "Tạo chiến dịch luôn"). Chốt "Quyền uỷ" và "Nhịp" trước khi chạy mục 1.
-- Quyền uỷ: **chưa chốt, phải hỏi user.** Đề xuất: toàn bộ, gồm khoá e2e của story trong danh sách; nhóm "Phải hỏi user" của `/advise` vẫn hỏi. Chưa chốt thì coi như không uỷ: dừng ở mọi GATE.
-- Nhịp: **chưa chốt, phải hỏi user.** Đề xuất: user gọi, mỗi lần một mục. Chưa chốt thì chạy theo đề xuất.
+- Trạng thái: **sẵn sàng, chưa chạy.** Bắt đầu mục 1 ở phiên Duet sau khi PR kế hoạch (#57) merge.
+- Quyền uỷ: toàn bộ (user 2026-12-26: "Tôi cho orchestrator toàn quyền") — tự duyệt mọi GATE của skill con, gồm spec, ADR, design, `pnpm e2e:lock`, và khoá lại e2e 088, 145 khi 204f buộc phải đổi danh sách sidebar; ghi một dòng ở "Cần user xác nhận". Theo đề nghị user đã đồng ý, vẫn hỏi: bảo mật vượt vision, thêm dependency, đổi phạm vi, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
+- Nhịp: tự động, chạy liền (0 phút) tới điểm dừng (user 2026-12-26: "Chạy cho tới điểm dừng"). Điểm dừng là mục của user hoặc của phiên kia; tới đó thì commit, push, báo user, không hẹn giờ.
 - Nhánh: PR kế hoạch từ `claude/great-pasteur-kgrnv5` (chỉ docs) nên merge vào `main` trước. Nhánh code: ghi vào đây khi bắt đầu mục 1 · PR code: hỏi user trước khi mở; cần mở sớm để CI chạy e2e cho các mục `b`.
 - Điều kiện dừng: hai điểm dừng và cổng dùng thật bên dưới; verify đỏ 3 vòng; vượt phạm vi bảo mật ở vision; thêm dependency; tới mục của user hoặc của phiên kia.
 
 ## Hai phiên
 Luật bàn giao, chỗ dễ đụng và cách verify: roadmap, mục "Tách b và f". Trước mỗi mục: pull, xem mục đó đã có ai làm chưa. Biết mình là phiên nào bằng cách thử mở Chromium của Playwright.
-- **Mục `b`:** mặc định Claude Duet (không Chromium); user bảo thì Claude Code cũng làm được.
+- **Mục `b`:** Claude Duet (không Chromium), gồm 200b (user 2026-12-26); user bảo thì Claude Code cũng làm được.
 - **Mục `f`:** Claude Code, vì cần Chromium. Mục `f` đầu tiên của mỗi đợt chạy `pnpm verify` trước khi sửa gì.
 - **Gặp mục của phiên kia:** commit, push, dừng, báo user mục kế và phiên nào chạy.
 
@@ -39,13 +39,12 @@ Mọi mục code chạy bằng `/feature <số>`.
 | 20 | **Cổng dùng thật 2:** khoảng một tháng | user | chờ | |
 
 ## Hẹn kế
-Không hẹn, chờ user gọi `/campaign resume session-coach`.
+Không hẹn. Mục kế là 1, ở phiên Duet: user gõ `/campaign resume session-coach`.
 
 ## Cần user trả lời
-- Trước mục 1: quyền uỷ, nhịp.
+- Trước mục 1: có cho mở PR nháp cho nhánh code ngay từ 200b không, để CI chạy e2e.
 - Trước mục 6: dự án nào không được phân tích.
 - Không chặn: chuyển phép thử cache của story 139 sang sau 203 không.
-- Lúc làm 204f: đồng ý sửa và khoá lại e2e 088, 145 (danh sách sidebar) không, nếu quyền uỷ chưa bao gồm.
 
 ## Cần user xác nhận cuối chiến dịch
 (chưa có)
