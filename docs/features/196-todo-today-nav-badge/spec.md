@@ -1,6 +1,6 @@
 # 196 — Số việc Hôm nay ở sidebar
 
-- Trạng thái: approved
+- Trạng thái: in-progress
 - Tool: todo
 - Context: Task Board
 - Cần UI: có (nhỏ: dùng lại huy hiệu sẵn có của sidebar, không màn mới)
@@ -204,3 +204,4 @@ User đã uỷ toàn quyền (2026-12-26); các điểm dưới đã tự quyế
 | 1 Phân tích | 2026-12-26 | Agent `analyst`: 11 AC, cỡ S; không migration, không ADR, không test đã khoá nào phải đổi. Chưa chạy gì |
 | GATE 1, 2 | 2026-12-26 | Orchestrator duyệt theo quyền uỷ toàn bộ của user; advisor: bỏ qua — cỡ S, một route đọc theo khuôn, không migration; bỏ canvas vì dùng lại huy hiệu `info`, soát trên màn thật |
 | Ghi chú cho implementer | 2026-12-26 | Sau 199: `useBadge` nằm trong phần chung (trần 160 kB, đang 152,3). Đo thử kéo cả store và logic bảng vào thì tăng 12,6 kB, vượt trần: tách phần đếm thành file nhẹ, không kéo `board-stores` hay component; không nâng trần nếu chưa thử tách |
+| 3 Khoá hành vi | 2026-12-26 | Agent `e2e-writer`: 34 test đỏ vì thiếu tính năng, không đổi file khoá nào. GATE 3: orchestrator duyệt và khoá theo quyền uỷ của user |

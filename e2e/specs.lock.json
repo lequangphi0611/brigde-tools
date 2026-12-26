@@ -102,6 +102,7 @@
   "e2e/specs/192-ui-modernize.spec.ts": "07508446e78e10fa2f1eb6fee4ac9adba93f3c4a86db4b053eb6f11bf032b144",
   "e2e/specs/194-todo-plan-tomorrow.spec.ts": "c6eefc90313118efe383a7b89597f62fc884d8a714cec97751ca0054308cc6b0",
   "e2e/specs/195-todo-doing-mark.spec.ts": "e2ea9737601c8488958d7089affef436d39b58ff02b48b11ae537f4781d84ab0",
+  "e2e/specs/196-todo-today-nav-badge.spec.ts": "617f185e70d608d110924b72bf733c66bd7378a19c795257bfcf80433290cd0e",
   "e2e/specs/197-todo-plan-from-today.spec.ts": "e1a0769e93f1c3911c4fe90600fb2592c1bf94084d893bd725d81c1ee27114ae",
   "e2e/specs/199-split-bundle-by-tool.spec.ts": "3b1a4482d523a8dd6b8bf8f23514692f95b7475f52df2f28b3caeee6d47da41a",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
