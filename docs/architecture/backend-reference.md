@@ -16,7 +16,7 @@ khởi động (khoá instance, config, DB), dừng có thứ tự
 
 ### `server/app.ts`
 
-Hono: kiểm Host, CSP, /api/health, gọi register\<Tool>Api, /__test__ (chỉ fake), file tĩnh web/dist (index.html `Cache-Control: no-cache`, 129; `createApp(deps, { webRoot })`)
+Hono: kiểm Host, CSP, /api/health, gọi register\<Tool>Api, /__test__ (chỉ fake), file tĩnh web/dist (index.html `Cache-Control: no-cache`, 129; `createApp(deps, { webRoot })`). `/assets/*` (199, AC-8): nén gzip bằng `hono/compress` và `Cache-Control: public, max-age=31536000, immutable`; file không có → 404 `no-store`, không rơi xuống index.html (tab mở từ trước lần deploy xin file cũ). Không nén `/api/*` (luồng SSE, ADR-0037)
 
 ### `server/push/`
 
