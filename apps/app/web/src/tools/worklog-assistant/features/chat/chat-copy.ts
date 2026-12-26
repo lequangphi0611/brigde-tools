@@ -165,11 +165,6 @@ export const copy = {
     saving: "Đang lưu…",
     dirty: "Có thay đổi chưa lưu",
     loggedRegion: "Worklog trong ngày",
-    /** Không còn ô Tham chiếu: câu này là chỗ duy nhất thấy tham chiếu AI tìm ra mà Description chưa có. */
-    refNotInDescription: (ref: string) => `Description chưa có ${ref}. Jira chỉ nhận Description.`,
-    copyRef: "Chép vào Description",
-    dropRef: "Bỏ",
-    dropRefName: (ref: string) => ` tham chiếu ${ref}`,
     firstError: "Tới lỗi đầu tiên",
     discarded: "Đã huỷ thay đổi.",
     undoDiscard: "Hoàn tác",

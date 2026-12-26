@@ -44,7 +44,7 @@
 .columns > :nth-child(1) { grid-column: 2; }
 .columns > :nth-child(2) { grid-column: 3 / -1; }
 .remove { display: inline-flex; padding-top: 2px; }
-.entry > .textarea, .entry > .fieldError, .entry > .refNote, .entry > .check, .entryGrid > .fieldError { grid-column: 2 / -1; }
+.entry > .textarea, .entry > .fieldError, .entry > .check, .entryGrid > .fieldError { grid-column: 2 / -1; }
 .cell { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .input { composes: control from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
 input.input { padding: 0 var(--space-2); }
@@ -52,15 +52,10 @@ input.input { padding: 0 var(--space-2); }
 .textarea { composes: area from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
 /* 191 B2: Description cao một dòng, tự giãn theo nội dung. */
 textarea.textarea { field-sizing: content; min-height: 36px; }
-.refNote { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); color: var(--status-warning); }
-.refNote svg { flex: none; }
 /* 192: lý do của lần kiểm gần nhất ở hộp log. */
 .check { display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
 .check p { margin: 0; }
 .checkLead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
-/* Câu nhắc co lại để biểu tượng, chữ và nút cùng một hàng: mỗi dòng nháp thấp hơn, thấy được hai dòng trên thanh lưu. */
-.refNote > span:not(.copyRef) { flex: 1 1 200px; min-width: 0; }
-.copyRef { margin-left: auto; white-space: nowrap; }
 .badge { align-self: flex-start; display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; white-space: nowrap; }
 .missing { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--status-warning); }
 .fieldError { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-failed); overflow-wrap: anywhere; }

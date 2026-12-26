@@ -4,12 +4,10 @@ import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import {
-  descriptionWithRef,
   hasFieldError,
   issueCount,
   issueText,
   MAX_ENTRIES_PER_DAY,
-  refMissingFromDescription,
   showDurationError,
   showIssues,
   showOutside,
@@ -249,8 +247,6 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
     const issue = issueOf(field);
     return issue === undefined ? null : { text: issueText(issue), path: issue.path, code: issue.code };
   };
-  const refNoteId = `${base}-ref-note`;
-  const refNote = refMissingFromDescription(row.ref, row.description, row.ticket);
   const checkId = `${base}-check`;
   const fieldProps = (field: RowField, extra: readonly string[] = []) => {
     const err = errorOf(field);
@@ -353,25 +349,10 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         placeholder={d.descriptionPlaceholder}
         data-testid="worklog-board-entry-description"
         value={row.description}
-        {...fieldProps("description", refNote ? [refNoteId] : [])}
+        {...fieldProps("description")}
         onChange={(e) => onEdit(row.key, "description", e.target.value)}
       />
       {errorLine("description", errorOf("description"))}
-      {refNote ? (
-        <p id={refNoteId} className={`${styles.refNote} t-meta`} data-testid="worklog-board-entry-ref-note">
-          <IconWarn />
-          <span>{copy.board.refNotInDescription(row.ref.trim())}</span>
-          <span className={styles.copyRef}>
-            <Button variant="ghost" data-testid="worklog-board-entry-copy-ref" onClick={() => onEdit(row.key, "description", descriptionWithRef(row.ref, row.description))}>
-              {copy.board.copyRef}
-            </Button>
-            <Button variant="ghost" data-testid="worklog-board-entry-drop-ref" onClick={() => onEdit(row.key, "ref", "")}>
-              {copy.board.dropRef}
-              <span className="sr-only">{copy.board.dropRefName(row.ref.trim())}</span>
-            </Button>
-          </span>
-        </p>
-      ) : null}
       {check !== null ? <CheckNote id={checkId} check={check} /> : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}
     </div>

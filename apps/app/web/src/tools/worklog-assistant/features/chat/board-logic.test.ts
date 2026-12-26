@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftDayDto } from "./api.ts";
-import { boardNav, boardReducer, boardTotalView, initialBoard, isDirty, issueCount, issueText, payloadOf, sameDay, showDurationError, showIssues, showOutside, type BoardState, refMissingFromDescription, hasFieldError, chatFocusDate, descriptionWithRef } from "./board-logic.ts";
+import { boardNav, boardReducer, boardTotalView, initialBoard, isDirty, issueCount, issueText, payloadOf, sameDay, showDurationError, showIssues, showOutside, type BoardState, hasFieldError, chatFocusDate } from "./board-logic.ts";
 
 const TODAY = "2026-12-11";
 const DAY: DraftDayDto = {
@@ -164,24 +164,6 @@ describe("thanh ngày của bảng (UI-5 làm rõ 9, 12)", () => {
   });
 });
 
-describe("refMissingFromDescription (190 B1, 191 B4)", () => {
-  it("nhắc khi Description không chứa chữ ở ô Tham chiếu", () => {
-    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục", "WEB-12")).toBe(true);
-    expect(refMissingFromDescription("acme/web#101", "Sửa bố cục #101", "WEB-12")).toBe(true);
-  });
-
-  it("không nhắc khi Description đã có tham chiếu hoặc ô Tham chiếu trống", () => {
-    expect(refMissingFromDescription(" acme/web#101 ", "Sửa bố cục (acme/web#101)", "")).toBe(false);
-    expect(refMissingFromDescription("  ", "Sửa bố cục", "")).toBe(false);
-  });
-
-  it("không nhắc khi tham chiếu trùng ticket log của dòng; so không phân biệt hoa thường", () => {
-    expect(refMissingFromDescription("abc-1", "Sửa bố cục", " ABC-1 ")).toBe(false);
-    expect(refMissingFromDescription("ACME/Web#101", "Sửa acme/web#101", "")).toBe(false);
-    expect(refMissingFromDescription("ABC-2", "Sửa bố cục", "ABC-1")).toBe(true);
-  });
-});
-
 describe("192 Huỷ thay đổi và Hoàn tác", () => {
   const edited = (): BoardState => boardReducer(loaded(), { type: "edit", key: "e1", field: "description", value: "đang gõ" });
   const discarded = (): BoardState => boardReducer(edited(), { type: "discard" });
@@ -229,10 +211,5 @@ describe("192 bảng khi có lỗi, khi AI trả lời, và chép tham chiếu",
     expect(chatFocusDate("2026-12-10", TODAY, true)).toBeNull();
     expect(chatFocusDate(TODAY, TODAY, false)).toBeNull();
     expect(chatFocusDate(null, TODAY, false)).toBeNull();
-  });
-
-  it("tham chiếu đứng đầu Description, description trống thì chỉ còn tham chiếu", () => {
-    expect(descriptionWithRef(" sao-mai/web#12 ", "Sửa form")).toBe("sao-mai/web#12 Sửa form");
-    expect(descriptionWithRef("#12", "")).toBe("#12");
   });
 });
