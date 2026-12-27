@@ -22,6 +22,7 @@
 | 2026-12-26 | GATE 2: **không cần lựa chọn AI riêng, không cần tự dừng khi nơi nhận đổi**. Bot dùng AI đang cấu hình của app; WSL vẫn cùng AI của app. Khác khuyến nghị của advisor | user |
 | 2026-12-26 | GATE 2: đổi tên thành **Session Coach** (`session-coach`) | user |
 | 2026-12-26 | Về việc chuyển app sang Mac mini: "Sau khi chuyển thì phải setting lại path máy (đối với admin)". Tức là **app đọc theo đường dẫn trên chính máy chạy app**; chuyển máy thì admin nhập lại đường dẫn. Không làm bộ thu đẩy về app trong MVP | user |
+| 2026-12-27 | Sau lần chạy thật đầu tiên ở WSL: kết quả từ hook chiếm phần lớn lỗi, nên đưa **phần đếm** hook, quyền, sai tham số từ giai đoạn 2 lên; phần đề xuất giữ nguyên ở giai đoạn 2 | user chọn "Mở phiên sửa" theo đề xuất của orchestrator |
 
 ### Đề xuất, user chưa xác nhận
 
@@ -67,7 +68,7 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 | Người dùng | Admin | Member, bằng skill cục bộ (GATE 1) | Admin xem chỗ vướng của từng member; xếp hạng người |
 | Nguồn | Transcript trên máy chạy app: WSL, Windows, Mac; nhiều nguồn, mỗi nguồn một môi trường trên một máy | Bộ thu trên máy khác | Session cloud; ổ mạng; máy member qua đường dẫn |
 | Chuyên gia | Harness | Cải thiện prompt, trên cùng transcript (GATE 1) | Nền tảng tạo bot tuỳ ý |
-| Loại chỗ vướng | Lỗi shell lặp; prompt lặp | Lệnh hay phải duyệt; hook lỗi; file hay đọc lại; Claude làm sai quy ước lặp lại | Điểm số, xếp hạng; chi phí token |
+| Loại chỗ vướng | Lỗi shell lặp; prompt lặp. Lệnh bị hook chặn, cần duyệt quyền, sai tham số: **chỉ đếm** (2026-12-27) | Đề xuất cho lệnh hay phải duyệt, hook chặn hay lỗi; file hay đọc lại; Claude làm sai quy ước lặp lại | Điểm số, xếp hạng; chi phí token |
 | Loại đề xuất | Biến môi trường, skill, dòng cho `CLAUDE.md` | Quyền, hook (luôn duyệt từng cái) | Tự ghi file cấu hình; nới quyền rộng kiểu cho phép mọi lệnh |
 | Áp dụng | Hiện diff và nơi đặt, người dùng tự chép | Lệnh áp dụng chạy trên máy có file | Server ghi thẳng vào repo hay thư mục cấu hình |
 | Nhịp chạy | Chạy nền khi máy bật, bù lượt lỡ; có nút chạy ngay | Lịch tuỳ chỉnh | Can thiệp trong lúc session đang chạy |

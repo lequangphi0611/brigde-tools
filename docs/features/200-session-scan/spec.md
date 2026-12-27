@@ -1,6 +1,6 @@
 # 200 — Lõi đọc session và lệnh `session-scan` (200b)
 
-- Trạng thái: done
+- Trạng thái: done (sửa 2026-12-27 theo lần chạy thật đầu tiên: AC-1b)
 - Tool: session-coach
 - Context: session-reading (đọc session)
 - Cần UI: không
@@ -30,6 +30,15 @@ Scenario: AC-1 Đường dẫn được kiểm theo hệ điều hành, trước
   Given máy là Mac hoặc Linux
   When --path là đường dẫn tuyệt đối dạng "/…"
   Then nhận, môi trường là mac hoặc linux; dạng Windows và UNC bị từ chối (kể cả "//máy/thư mục")
+
+Scenario: AC-1b Gõ gần đúng thì tự sửa phần chắc chắn, còn lại chỉ dẫn (2026-12-27)
+  Given máy là Windows
+  When đường dẫn mất một hoặc cả hai dấu phân cách ở đầu mà máy đúng là wsl.localhost hoặc wsl$
+  Then thêm lại, in PATH_REPAIRED index=<n> reason=leading_separator, rồi kiểm tiếp như đường dẫn đủ
+  And tên máy khác thì không bao giờ đoán, vẫn bị từ chối
+  When đường dẫn bắt đầu bằng ~, %TÊN%, $TÊN, $env:TÊN
+  Then reason=unexpanded
+  And mọi lần từ chối có thêm lời chỉ dẫn ở stderr: sai ở đâu và mẫu đúng cho máy đang chạy; không in lại đường dẫn đã gõ
 
 Scenario: AC-2 Chỉ đọc, chỉ trong thư mục đã khai
   Then cổng đọc file không có thao tác ghi, đổi tên hay xoá
@@ -115,6 +124,7 @@ Scenario: AC-13 Biên của lõi đọc
 | AC | Khoá bằng | File |
 |---|---|---|
 | AC-1 | unit | `…/domain/session-source.test.ts`, `run-session-scan.test.ts` |
+| AC-1b | unit | `…/domain/session-source.test.ts`, `run-session-scan.test.ts` |
 | AC-2 | unit | `…/infrastructure/node-session-files.test.ts`, `…/application/read-session-source.test.ts` |
 | AC-3 | unit | `…/domain/transcript-line.test.ts`, `…/domain/source-tally.test.ts` |
 | AC-4 | unit | `…/domain/transcript-line.test.ts`, `…/domain/source-tally.test.ts` |
@@ -172,11 +182,11 @@ Không có route HTTP. Hợp đồng nội bộ cho 201, 202, 205:
 
 ## Câu hỏi mở
 Không câu nào chặn. Cần kiểm chứng ở máy thật, lệnh in đủ để trả lời:
-- [ ] Bản Claude Code trên máy user có dòng nào không nhận ra không (`unknownType`, `badShape`).
-- [ ] Đọc WSL qua `\\wsl.localhost` mất bao lâu; chạy từ Task Scheduler có đọc được không; distro tắt có bị đánh thức không.
-- [ ] Session do `claude -p` tạo chiếm bao nhiêu (`ENTRYPOINTS`, `viaSdk`).
-- [ ] `uuid` có giữ nguyên khi tách nhánh không (`forkedFiles` so với `copied`).
-- [ ] Dấu hiệu người gõ có ở bản user đang dùng không (`marked` so với `inferred`).
+- [x] Bản Claude Code trên máy user có dòng nào không nhận ra không (`unknownType`, `badShape`). WSL, 2026-12-27: `status=ok`, `badShape=0`, `badJson=0`; `unknownType` chỉ là các loại dòng phụ mới.
+- [ ] Đọc WSL qua `\\wsl.localhost` mất bao lâu (2026-12-27, distro đang chạy: 1,6 GiB, 637 file, 38 giây); chạy từ Task Scheduler có đọc được không; distro tắt có bị đánh thức không.
+- [x] Session do `claude -p` tạo chiếm bao nhiêu (`ENTRYPOINTS`, `viaSdk`). WSL: không có.
+- [ ] `uuid` có giữ nguyên khi tách nhánh không (`forkedFiles` so với `copied`). WSL: `forkedFiles=0` nên chưa trả lời được.
+- [x] Dấu hiệu người gõ có ở bản user đang dùng không (`marked` so với `inferred`). Có: `inferred=0`.
 
 Transcript mẫu trong test là tự dựng theo quan sát, vì phiên cloud không có transcript thật. Test xanh **không** chứng minh đọc đúng định dạng thật; lần chạy trên máy thật mới trả lời.
 
@@ -201,3 +211,4 @@ Transcript mẫu trong test là tự dựng theo quan sát, vì phiên cloud kh�
 | 6 Review | 2026-12-26 | Độc lập: hai agent `general-purpose` đọc `reviewer.md` và `solution-advisor.md` — 1 must-fix (`status=ok` khi định dạng đổi hẳn mà có dòng cũ), 6 should-fix, 5 nit, 5 góp ý giải pháp; không mục `chặn`. Sửa hết phần thuộc 200; phần đọc tăng dần để 205 |
 | 6 Review vòng 2 | 2026-12-26 | Độc lập: agent `general-purpose` đọc `reviewer.md` — APPROVE, không must-fix; 1 should-fix (session cũ đọc được che định dạng mới lạ), 2 nit, đã sửa hết |
 | 6b Có gì mới | 2026-12-26 | Không có note (lệnh chạy tay, chưa có trong app); orchestrator tự soạn |
+| 4 Sửa sau lần chạy thật | 2026-12-27 | User gõ đường dẫn WSL bằng dấu `\` thì bị `not_absolute`, gõ dấu `/` thì được; không biết chính xác chuỗi đã tới lệnh. Thêm AC-1b. Review: xem dòng "6 Review" của vòng sửa bộ lọc ở spec 201 |

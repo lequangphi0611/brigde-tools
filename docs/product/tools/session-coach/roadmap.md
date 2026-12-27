@@ -14,6 +14,8 @@
 | 2026-12-26 | App đọc theo đường dẫn trên chính máy chạy app; chuyển sang Mac mini thì admin nhập lại đường dẫn. Không làm bộ thu đẩy về app trong MVP | user |
 | 2026-12-26 | Chia story thành **backend (`b`) và frontend (`f`)**. Frontend do Claude Code làm vì có Chromium. Backend mặc định do Claude Duet làm vì phiên đó không có Chromium; user bảo thì Claude Code cũng làm backend | user |
 | 2026-12-26 | GATE 3: duyệt lộ trình, hai điểm dừng, cách chia đợt và các thay đổi docs ở mục cuối | user |
+| 2026-12-27 | Điểm dừng 1, lần chạy WSL đầu tiên: đọc được trọn vẹn, nhưng bộ lọc gạt 2055 trên 2520 lỗi shell vì không có mã thoát, phần lớn là kết quả từ hook. Sửa bộ lọc một vòng trước 202b. **Hook, quyền và sai tham số được đếm sớm**, ở 201; đề xuất về hook và quyền vẫn sau MVP | user chọn "Mở phiên sửa" theo đề xuất của orchestrator |
+| 2026-12-27 | "trong app nên tự động reply hay làm sao đó để user nhập đúng path": 204b, 204f có nút **Tìm giúp tôi**, tự sửa đường dẫn, báo lỗi có hướng dẫn. Chi tiết ở mục "Nhập đường dẫn ở 204" | user nêu nhu cầu, orchestrator đề xuất cách làm |
 
 ## Nguyên tắc sắp xếp
 
@@ -61,11 +63,11 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 | 201b | ✅ Trọn story 201 (lệnh, không có giao diện) | M | Claude Duet | 200b |
 | 202b | Trọn story 202 (không có giao diện) | M | Claude Duet | 201b, điểm dừng 1 |
 | 203b | Trọn story 203 (lệnh, không có giao diện) | M | Claude Duet | 202b |
-| 204b | Khai tool chỉ cho admin; lưu nguồn, kiểm đường dẫn theo hệ điều hành, nhận ra nguồn của máy cũ, dự án loại trừ, xoá dữ liệu nguồn; API | M | Claude Duet | 203b, điểm dừng 2 |
+| 204b | Khai tool chỉ cho admin; lưu nguồn, kiểm và tự sửa đường dẫn theo hệ điều hành, tìm sẵn thư mục session (mục "Nhập đường dẫn ở 204"), nhận ra nguồn của máy cũ, dự án loại trừ, xoá dữ liệu nguồn; API | M | Claude Duet | 203b, điểm dừng 2 |
 | 205b | Quét nền, chạy bù, lưu tín hiệu; API tình trạng từng nguồn, đủ bốn ca | M | Claude Duet | 204b |
 | 206b | Trọn story 206: phân tích nền, trần, nhường việc dịch; API tình trạng và chạy ngay. Phần nhìn thấy nằm ở 207f | M | Claude Duet | 205b |
 | 207b | API liệt kê, đọc và quyết định đề xuất; số đề xuất mới | S | Claude Duet | 206b |
-| 204f | Tool trên shell, màn nguồn session, câu báo chuyển máy | M | Claude Code | 204b |
+| 204f | Tool trên shell, màn nguồn session có nút "Tìm giúp tôi", câu báo chuyển máy | M | Claude Code | 204b |
 | 205f | Tình trạng quét trên màn nguồn: lần cuối, khoảng ngày đã đọc, bốn ca | S | Claude Code | 205b, 204f |
 | 207f | Trang đề xuất, copy diff, quyết định, dấu ở sidebar; tình trạng phân tích và nút chạy ngay (của 206) | M | Claude Code | 206b, 207b, 205f |
 | 208b | Chốt số trước, đếm số sau, kết luận, dừng đo khi chuyển máy; API | M | Claude Duet | 207b |
@@ -73,6 +75,18 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 | 210b | API nhóm chưa phân loại, ghi lại loại user chỉ ra | S | Claude Duet | 207b |
 | 208f | Kết quả trước/sau trên đề xuất, nhãn "nhắc lại" (của 209) | S | Claude Code | 208b, 209b, 207f, cổng 1 |
 | 210f | Màn nhóm chưa phân loại | S | Claude Code | 210b, 207f |
+
+### Nhập đường dẫn ở 204
+
+User gõ sai đường dẫn WSL ngay lần đầu dùng lệnh (2026-12-27), nên màn nguồn không được chỉ có một ô trống và câu "không hợp lệ".
+
+1. **Nút "Tìm giúp tôi".** Bấm thì app liệt kê thư mục session có trên máy chạy app, để admin chọn thay vì gõ: thư mục của Windows, và của từng distro WSL. Trên Mac, Linux thì là thư mục của người dùng đang chạy app. Mỗi dòng nói tìm thấy hay không, bao nhiêu dự án.
+   - **Chỉ chạy khi bấm**, không tự chạy lúc mở trang: xem thư mục trong distro đang tắt sẽ làm distro đó chạy lên. Màn nói trước điều này; distro nào đang tắt thì ghi rõ và để admin chọn có mở không.
+   - 204b quyết cách lấy tên người dùng trong distro. Nhiều người dùng trong một distro thì liệt kê hết. Tên distro chỉ lấy từ danh sách của `wsl.exe`, không đưa chữ người dùng gõ vào tham số.
+2. **Tự sửa phần chắc chắn.** Dấu `\` hay `/`, dấu phân cách bị lặp, dấu bị mất ở đầu của host WSL: dùng lại `parseSessionSource` (200 AC-1b). Đã sửa thì **hiện đường dẫn sau khi sửa** cho admin xem trước khi lưu. Tên máy khác WSL thì không bao giờ đoán.
+3. **Báo lỗi có hướng dẫn.** Mỗi mã từ chối có câu nói sai ở đâu và mẫu đúng cho máy đang chạy; lời của lệnh `session-scan` ở `cli/session-scan/path-help.ts`. Đường dẫn đúng dạng mà không thấy thư mục thì gợi ý bấm "Tìm giúp tôi". API trả mã, giao diện giữ câu chữ. Trên màn hình của admin thì được hiện lại đường dẫn, log thì không.
+
+204b giao kèm API liệt kê và dữ liệu giả đủ ca: thấy nhiều nơi, distro đang tắt, không có WSL, không thấy gì, chậm.
 
 ### Bàn giao từ b sang f
 - **Trước khi nhận một phần `b`:** phiên làm phải pull và xem phần đó đã có ai làm hay đang làm chưa (spec, Workflow log, nhánh, PR đang mở), để hai phiên không làm trùng. Nhận rồi thì ghi và push ngay một dòng vào Workflow log.
@@ -191,7 +205,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 |---|---|---|
 | Skill cục bộ cho member (GATE 1) | Cổng 1 đạt và 1–2 member dùng Claude Code muốn thử | Dùng lại lõi đọc và gói kiến thức. Kiểm máy member có Node không |
 | Chuyên gia prompt (GATE 1) | Cổng 2 đạt | Hỏi lại phép gửi vì đọc nhiều chữ của prompt hơn. Dùng lại rubric của Prompt Coach. Lúc này mới rút phần chung giữa hai chuyên gia |
-| Đề xuất về quyền và hook | Cổng 1 đạt | Luôn duyệt từng cái; rủi ro chèn lệnh cao nhất |
+| Đề xuất về quyền và hook | Cổng 1 đạt | Luôn duyệt từng cái; rủi ro chèn lệnh cao nhất. Phần **đếm** đã có từ 201 (`refused_call`), nên lúc mở đã có số để quyết |
 | Lượt mẫu: AI đọc vài session đã che | Đề xuất đúng nhưng nông | Cần user đồng ý riêng |
 | Bộ thu trên máy khác, đẩy tín hiệu về app | Admin hoặc member cần đọc session ở máy khác với app | **Giới hạn đã biết của MVP:** session ở máy khác thì đường dẫn không đọc được. Cần xác thực client theo người |
 | Message Batches | Chi phí gọi AI đáng kể | Chỉ có ở đường API, gateway chưa kiểm, dữ liệu lưu ở nhà cung cấp |
@@ -251,7 +265,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 - 202: ai kiểm lại gói kiến thức khi Claude Code ra bản mới, bao lâu một lần.
 - 203: gói kiến thức dài, mà prompt hệ thống đang truyền qua tham số dòng lệnh của Claude CLI, thì gửi bằng cách nào.
 - 204: nhận ra "đã sang máy khác" bằng cách nào, để đường dẫn trùng tên trên hai máy không bị coi là một nguồn; có chỉ cho sửa đường dẫn ở máy server không.
-- 205: giữ tín hiệu bao lâu.
+- 205: giữ tín hiệu bao lâu; câu đánh dấu "hook chạy hộ" khai ở đâu khi app tự quét (lệnh dùng file `.session-coach/hook-runs.json`).
 - 206: trần 6 lần mỗi ngày có đủ không, theo số token đo ở 203.
 - 209: đề xuất đã bỏ qua ở máy cũ có nên im luôn ở nguồn mới không.
 

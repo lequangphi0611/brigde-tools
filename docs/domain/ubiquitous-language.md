@@ -408,10 +408,13 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Tín hiệu | `FrictionSignal` | Session Reading | (201) Một lần vướng (lỗi shell hoặc prompt) đã lọc và che, không có AI; không mang chữ thô |
 | Chỗ vướng | `FrictionPattern` | Session Reading | (201) Nhóm tín hiệu cùng mẫu trong một nguồn, đếm theo số session; hai nguồn không gộp |
 | Báo cáo tín hiệu | `SignalReport` | Session Reading | (201) Hợp đồng có `version` và `rulesVersion` giữa bộ thu và phần còn lại của tool (ADR-0081) |
-| Trích đoạn đã che | `MaskedText` | Session Reading | (201) Tối đa 160 ký tự của prompt sau khi che; còn nghi có bí mật thì không có trích đoạn |
+| Trích đoạn đã che | `MaskedText` | Session Reading | (201) Tối đa 160 ký tự của prompt, câu của hook hoặc một dòng output sau khi che; còn nghi có bí mật thì không có trích đoạn |
+| Lệnh bị từ chối | `RefusedCallPattern`, `Refusal` | Session Reading | (201, 2026-12-27) Lời gọi shell không chạy theo ý Claude: hook chặn thật, cần duyệt quyền, sai tham số. MVP chỉ đếm, không tính vào G1 |
+| Hook chạy hộ | `HookRunRule`, `HookOutcome` | Session Reading | (201, 2026-12-27) Hook tự chạy lệnh rồi trả kết quả bằng cách từ chối lệnh gốc, nên lệnh xanh cũng bị ghi là lỗi. Nhận ra nhờ câu đánh dấu admin khai ở `.session-coach/hook-runs.json` |
+| Lỗi chưa hiểu | `UnknownGroup` | Session Reading | (201, 2026-12-27) Lỗi `unclassified` gom theo một dòng output đã che, chỉ có trong file mẫu |
 | Mã dự án | `ProjectCode` | Session Reading | (201) Mã băm của tên thư mục dự án, để đếm; không gửi AI, không dùng để loại trừ |
 | Nhãn lệnh | `CommandSummary` | Session Reading | (201) Tên chương trình và lệnh con trong danh sách biết trước (`pnpm install`), `multi`, hoặc `other` |
-| File mẫu | `samples-….md` | Session Reading | (201) Tối đa 20 chỗ vướng để admin xem tay ở điểm dừng 1, trong thư mục `.session-coach` của người dùng |
+| File mẫu | `samples-….md` | Session Reading | (201) Tối đa 20 chỗ vướng để admin xem tay ở điểm dừng 1, thêm tối đa 10 lệnh bị từ chối; mỗi lần chạy một file, trong thư mục `.session-coach` của người dùng |
 | Lệnh đo session | `session-scan` | Session Reading | (200, 201) Lệnh cho điểm dừng 1; màn hình chỉ có số đếm và mã, chỉ ghi file khi được yêu cầu |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |

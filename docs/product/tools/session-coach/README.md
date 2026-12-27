@@ -24,7 +24,7 @@ Bot chạy nền đọc transcript Claude Code của admin, tìm chỗ vướng 
 
 ## Thư mục code
 
-`apps/app/src/tools/session-coach/`: context `session-reading` (`contexts/session-reading/{domain,application,infrastructure}`; chỉ `domain/transcript-line.ts` biết định dạng dòng của Claude Code), cổng chỉ đọc `shared/ports/{session-files,distro-status}.port.ts`, hợp đồng tín hiệu `shared/signals/friction-signal.ts`, đồ giả `test-harness/`, lệnh `cli/session-scan/`. Adapter thật dựng ở `buildRealSessionReading` trong `apps/app/src/composition-root.ts`. Biên lõi đọc có test giữ: luật L20; chỉ `cli/session-scan/scan-output.ts` được ghi đĩa. Lọc nhầm thì sửa ở `domain/{shell-command,shell-error}.ts`, che thiếu thì ở `domain/secret-mask.ts`; sửa xong tăng `RULES_VERSION`.
+`apps/app/src/tools/session-coach/`: context `session-reading` (`contexts/session-reading/{domain,application,infrastructure}`; chỉ `domain/transcript-line.ts` biết định dạng dòng của Claude Code), cổng chỉ đọc `shared/ports/{session-files,distro-status}.port.ts`, hợp đồng tín hiệu `shared/signals/friction-signal.ts`, đồ giả `test-harness/`, lệnh `cli/session-scan/`. Adapter thật dựng ở `buildRealSessionReading` trong `apps/app/src/composition-root.ts`. Biên lõi đọc có test giữ: luật L20; chỉ `cli/session-scan/scan-output.ts` được ghi đĩa. Lọc nhầm thì sửa ở `domain/{shell-command,shell-error}.ts`, che thiếu thì ở `domain/secret-mask.ts`; câu của Claude Code và hook ở `domain/tool-refusal.ts`; sửa xong tăng `RULES_VERSION`. Repo công khai: không đưa câu của hook, tên dự án hay tên gói từ máy thật vào code, test, docs.
 
 ## Lệnh riêng
 
@@ -42,8 +42,9 @@ pnpm -s session-scan --delete-samples
 - Chạy từ thư mục mã nguồn đã `pnpm install`, trong PowerShell hoặc cmd trên Windows. Tên distro: `wsl --list`. Nên gõ dấu `/`.
 - `--check-path`: chỉ thử mở thư mục, xong trong vài giây. Chạy trước.
 - `--path`: tối đa 5, đọc theo thứ tự gõ. Có đặt `CLAUDE_CONFIG_DIR` thì đưa thư mục đó. WSL và Windows nên chạy thành hai lệnh, vì trần thời gian tính chung.
-- `--samples`: ghi tối đa 20 mẫu để xem tay vào `.session-coach/samples-<môi trường>-<mã>.md` trong thư mục người dùng (Windows: `notepad "$env:USERPROFILE\.session-coach\<tên file>"`). **Không gửi file này đi**: đã che theo mẫu nhưng vẫn có trích đoạn prompt. Chạy lại thì ghi đè, kể cả ô đã đánh dấu.
-- `--signals`: ghi thêm `signals-<môi trường>-<mã>.json` cho 203; điểm dừng 1 chưa cần. `--delete-samples`: xoá các file của hai cờ này.
+- `--samples`: ghi mẫu để xem tay vào `.session-coach/samples-<môi trường>-<mã>-<giờ>.md` trong thư mục người dùng (Windows: `notepad "$env:USERPROFILE\.session-coach\<tên file>"`). **Không gửi file này đi**: đã che theo mẫu nhưng vẫn có trích đoạn prompt. Mỗi lần chạy là một file mới (tên có giờ UTC), không đè file đã chấm. Ngoài 20 mẫu còn có tối đa 10 lệnh bị từ chối, và danh sách lỗi chưa hiểu.
+- `--signals`: ghi thêm `signals-<môi trường>-<mã>.json` cho 203; điểm dừng 1 chưa cần. `--delete-samples`: xoá mọi file của hai cờ này, kể cả file đã chấm; giữ `hook-runs.json`.
+- **Hook chạy hộ:** có hook tự chạy lệnh thay cho Claude rồi trả kết quả bằng cách từ chối lệnh gốc thì khai trong `.session-coach/hook-runs.json` ở thư mục người dùng của nơi chạy lệnh: `{ "marker": "[đã chạy hộ]", "passed": ["đạt"], "failed": ["hỏng"] }`. `marker` là chữ hook luôn in ở đầu, `passed` và `failed` là từ đứng sau nó trên cùng dòng; nhiều hook thì đặt nhiều mục trong `[ ]`. Lệnh tự đọc file này; `--check-path` in `HOOK_SETTING status=ok` là file đúng dạng. Đây là chữ của dự án bạn, chỉ để trên máy.
 - `--days` (mặc định 30), `--max-minutes` (mặc định 15).
 - Đầu output có thể có cảnh báo `ExperimentalWarning: SQLite` của Node: bỏ qua, lệnh không mở dữ liệu nào của app.
 - Exit: 0 xong, 1 lỗi hoặc một phần, 2 sai cách dùng hoặc đường dẫn bị từ chối, 130 Ctrl+C.
@@ -51,7 +52,9 @@ pnpm -s session-scan --delete-samples
 
 | Dòng | Ý nghĩa |
 |---|---|
-| `PATH_REJECTED index=<n> reason=…` | Đường dẫn thứ n không hợp lệ, chưa đọc gì. `network_path`: máy khác, không bao giờ được đọc; `wrong_platform`: dạng của hệ điều hành khác |
+| `PATH_REJECTED index=<n> reason=…` | Đường dẫn thứ n không hợp lệ, chưa đọc gì. `network_path`: máy khác, không bao giờ được đọc; `wrong_platform`: dạng của hệ điều hành khác; `unexpanded`: bắt đầu bằng `~`, `%…%`, `$…`. Lời chỉ dẫn kèm mẫu đúng in ngay dưới, ở stderr |
+| `PATH_REPAIRED index=<n> reason=leading_separator` | Đường dẫn WSL mất dấu ở đầu, đã tự thêm lại |
+| `HOOK_SETTING status=<none\|ok\|invalid> rules=…` | Có khai hook chạy hộ không. `invalid`: file sai dạng, chưa đọc gì |
 | `PATH s1 env=… status=… projects=…` | Kết quả `--check-path` |
 | `DISTRO s1 state=<running\|stopped\|not_installed\|unknown>` | Trạng thái distro **trước** khi đọc. `stopped` mà đọc được: việc đọc đã đánh thức distro |
 | `SOURCE s1 env=… status=…` | `ok`; `partial`: có file không đọc được; `empty`: không có session trong khoảng ngày (nếu `other` ở dòng `FILES` lớn hơn 0 thì có thể Claude Code đã đổi tên file); `unrecognized`: có dữ liệu nhưng không hiểu định dạng; `not_found`, `no_access`, `timeout`, `io_error`; `deadline`: hết `--max-minutes`; `not_read`: chưa tới lượt |
@@ -59,16 +62,20 @@ pnpm -s session-scan --delete-samples
 | `SESSIONS s1 sessions=… from=… to=… activeDays=… forkedFiles=…` | Số session, khoảng ngày (UTC). `forkedFiles` lớn hơn 0 mà `copied=0`: cách lọc trùng không còn đúng |
 | `ENTRYPOINTS` | Session mở bằng gì; `sdk-cli` là `claude -p` |
 | `PROMPTS s1 marked=… inferred=… queued=… machine=… slashCommands=… viaSdk=…` | Prompt người gõ: Claude Code ghi rõ, đoán, gõ lúc đang chạy. `machine` không phải người gõ. `viaSdk` nằm trong ba số đầu |
-| `TOOLS s1 bash=… powershell=… … repeatedIds=… shellErrors=… shellErrorsWithExitCode=…` | Số lệnh shell và số lỗi. `repeatedIds` lớn hơn 0: có dòng bị chép lại mà không lọc được, số đếm đang cao hơn thật. Lỗi không có `Exit code` thường là bị từ chối quyền hay bị ngắt |
+| `TOOLS s1 bash=… powershell=… … repeatedIds=… shellErrors=… shellErrorsWithExitCode=…` | Số lệnh shell và số lỗi. `repeatedIds` lớn hơn 0: có dòng bị chép lại mà không lọc được, số đếm đang cao hơn thật. Lỗi không có `Exit code` xem dòng `NO_EXIT_CODE` |
 | `LINES`, `VERSION`, `VERSIONS_HIDDEN` | Mọi dòng theo loại; theo phiên bản Claude Code (tối đa 40 bản mới nhất, phần còn lại gộp). `badShape` cao là đáng lo (dòng hội thoại đổi dạng); `unknownType` thường chỉ là loại dòng phụ mới |
 | `UNKNOWN_TYPE`, `BAD_SHAPE` | Loại dòng lạ, lý do sai dạng |
-| `SIGNALS s1 … errors=… noExitCode=… probes=… expected=… signals=… unclassified=… unnamed=… hidden=… backgrounded=…` | Lỗi của tool shell chia thành: bị từ chối hay ngắt; dò file; bình thường (test đỏ, tìm không thấy); tín hiệu. `unclassified`, `unnamed` nằm trong `signals`: chưa hiểu lỗi, hoặc không biết của lệnh nào. `hidden`: shell báo lỗi nhưng lệnh thoát mã 0 (vd qua `| tail`). `backgrounded`: quá giờ, chuyển sang chạy nền |
+| `SIGNALS s1 … errors=… noExitCode=… probes=… expected=… signals=… unclassified=… unnamed=… hidden=… backgrounded=…` | Lỗi của tool shell chia thành: không có mã thoát; dò file; bình thường (test đỏ, tìm không thấy); tín hiệu. `unclassified`, `unnamed` nằm trong `signals`: chưa hiểu lỗi, hoặc không biết của lệnh nào. `hidden`: shell báo lỗi nhưng lệnh thoát mã 0 (vd qua `| tail`). `backgrounded`: quá giờ, chuyển sang chạy nền |
+| `NO_EXIT_CODE s1 hook=… permission=… invalidInput=… userRefused=… cancelled=… other=…` | Chia nhỏ `noExitCode`. `other` lớn: Claude Code có câu mới mà bộ lọc chưa biết, xem file mẫu |
+| `HOOKS s1 rules=… passed=… failed=… blocked=… unclear=… unsorted=… failedSignals=… ungrouped=…` | Kết quả do hook trả về. `passed`, `failed`: hook chạy hộ; `blocked`: chặn thật; `unclear`: có câu đánh dấu mà không thấy từ báo kết quả, cần khai thêm từ; `unsorted`: chưa khai nên chưa biết. `failedSignals`: trong số `failed`, bao nhiêu là chỗ vướng thật (vd thiếu chương trình); có trong `ERROR_KIND`, không cộng vào `signals`. `ungrouped`: trong số `blocked`, phần bỏ khỏi nhóm vì quá 1000 câu khác nhau |
+| `REFUSED s1 by=<hook\|permission\|invalid_input> calls=… sessions=… patterns=… repeated=…` | Lệnh bị từ chối; `repeated` là số nhóm ở từ 3 session. Không tính vào G1 |
+| `UNCLASSIFIED s1 silent=… multi=… other=… exit1=… exit2=…` | Trong `unclassified`: lệnh không in gì, nhiều lệnh nối nhau, chương trình lạ, mã thoát 1, 2. Các số này chồng nhau |
 | `EXPECTED` | Phần bình thường chia theo loại đáng lẽ được gán; `module_not_found` lớn thì bộ lọc có thể bỏ nhầm |
 | `ERROR_KIND s1 kind=… errors=… sessions=… patterns=… candidates=…` | Tín hiệu theo loại; `candidates` là số mẫu ở từ 3 session |
 | `PROMPT_GROUPS` | Prompt người gõ, qua SDK, quá ngắn, bản chép, vượt trần 3000, không có trích đoạn vì nghi có bí mật |
 | `REPEATED s1 kind=…` | Số mẫu theo số session. `prompt_sdk` là prompt do script gửi, không tính vào G1 |
 | `G1 s1 candidates=… enough=<yes\|no\|unknown>` | Đủ 3 mẫu ứng viên không. **Chưa phải kết luận**: G1 chỉ đạt khi ít nhất 3 mẫu trong file mẫu được chấm đúng. `unknown`: đọc không trọn hoặc `--days` khác 30 |
-| `SAMPLES`, `SIGNAL_FILE`, `DELETED` | Đã ghi file nào, đã xoá mấy file. `no_sessions`: không có gì để ghi, file cũ được giữ |
+| `SAMPLES`, `SIGNAL_FILE`, `DELETED` | Đã ghi file nào, đã xoá mấy file. `no_sessions`: không có gì để ghi |
 | `PROGRESS s1 files=<đã đọc>/<tổng>` | Tiến độ mỗi 5 giây; `0/<tổng>` là đang liệt kê |
 | `OK` / `PARTIAL` / `ABORTED` / `FAIL internal` | Kết quả cả lệnh |
 

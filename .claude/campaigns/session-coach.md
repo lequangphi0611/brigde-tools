@@ -1,6 +1,6 @@
 # Campaign session-coach
 - Mục tiêu: xong MVP tool session-coach theo `docs/product/tools/session-coach/roadmap.md` (200–210).
-- Trạng thái: **dừng ở điểm dừng 1** (2026-12-26), chờ user chạy lệnh trên máy thật.
+- Trạng thái: **vẫn ở điểm dừng 1** (2026-12-27): user đã chạy ở WSL, bộ lọc gạt nhầm nhiều nên sửa một vòng (`rulesVersion` 2). Chờ user chạy lại và chấm.
 - Quyền uỷ: toàn bộ (user 2026-12-26: "Tôi cho orchestrator toàn quyền") — tự duyệt mọi GATE của skill con, gồm spec, ADR, design, `pnpm e2e:lock`, và khoá lại e2e 088, 145 khi 204f buộc phải đổi danh sách sidebar; ghi một dòng ở "Cần user xác nhận". Theo đề nghị user đã đồng ý, vẫn hỏi: bảo mật vượt vision, thêm dependency, đổi phạm vi, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review. Nhắc lại 2026-12-26 khi bắt đầu chạy: "từ giờ tới điểm dừng tôi không can thiệp … không cần tôi approved gì, orchestrator toàn quyền kể cả lock e2e", và muốn thấy các quyết định đã tự chốt khi quay lại.
 - Nhịp: tự động, chạy liền (0 phút) tới điểm dừng (user 2026-12-26: "Chạy cho tới điểm dừng"). Điểm dừng là mục của user hoặc của phiên kia; tới đó thì commit, push, báo user, không hẹn giờ. Mỗi story một phiên Duet mới (user 2026-12-26): xong một mục thì bàn giao, phiên điều phối mở phiên kế.
 - Nhánh: `claude/great-pasteur-kgrnv5` · PR: #57, dùng chung cho cả kế hoạch và code (user 2026-12-26: "chạy /campaign resume session-coach PR 57"), CI của PR chạy e2e. User tự merge.
@@ -19,8 +19,10 @@ Mọi mục code chạy bằng `/feature <số>`.
 |---|---|---|---|---|
 | 1 | 200b đọc session, lệnh `session-scan` | duet | ✅ | commit `docs(200): đóng story` |
 | 2 | 201b rút tín hiệu, che, gom nhóm | duet | ✅ | commit `docs(201): đóng story` |
-| 3 | **Điểm dừng 1:** chạy lệnh trên máy thật, xem 20 mẫu | user | **tới lượt user** | |
-| 4 | 202b kiến thức harness, cấu hình đang có | duet | chờ (3) | |
+| 3 | **Điểm dừng 1:** chạy lệnh trên máy thật, xem 20 mẫu | user | đã chạy WSL 2026-12-27, chưa chấm | |
+| 3a | Vòng sửa bộ lọc 1: tách kết quả hook, đếm quyền và sai tham số, file mẫu cho lỗi chưa hiểu, tự sửa đường dẫn WSL | duet | ✅ | commit `docs(201): vòng sửa bộ lọc 1` |
+| 3b | **Điểm dừng 1, chạy lại:** khai câu của hook, chạy lại WSL, chấm | user | **tới lượt user** | |
+| 4 | 202b kiến thức harness, cấu hình đang có | duet | chờ (3b) | |
 | 5 | 203b hai vai AI, lệnh `session-trial` | duet | chờ | |
 | 6 | **Điểm dừng 2:** chạy lệnh, chấm 10 đề xuất | user | chờ (cần danh sách dự án loại trừ) | |
 | 7 | 204b nguồn session, API | duet | chờ (6) | |
@@ -39,11 +41,12 @@ Mọi mục code chạy bằng `/feature <số>`.
 | 20 | **Cổng dùng thật 2:** khoảng một tháng | user | chờ | |
 
 ## Hẹn kế
-Không hẹn, chờ kết quả mục 3 của user.
+Không hẹn, chờ kết quả mục 3b của user.
 
 ## Cho mục 4, 5 (202b, 203b), từ review 201b
 - Trước khi làm gì: có kết quả điểm dừng 1 của user (dòng số đếm, số mẫu đúng / báo nhầm). Báo nhầm nhiều thì sửa bộ lọc một vòng trước 202b, tăng `RULES_VERSION`.
-- 203 đọc file `--signals`: kiểm schema, từ chối `version` lạ, che lại trích đoạn, ghi ra đúng nội dung sắp gửi AI cho user soát. Mặc định không gửi nhóm `viaSdk`; không gửi `project`, `session`.
+- 203 bỏ qua nhóm `refused_call` (MVP chỉ đếm).
+- 203 đọc file `--signals`: kiểm schema, từ chối `version` lạ (đang là 2), che lại trích đoạn, ghi ra đúng nội dung sắp gửi AI cho user soát. Mặc định không gửi nhóm `viaSdk`; không gửi `project`, `session`.
 - Loại trừ dự án: truyền `isExcluded({ project, cwd })` vào `ExtractSignals`; khớp tiền tố theo đoạn đường dẫn, mục không khớp gì thì báo (spec 201, "Hợp đồng API").
 
 ## Cần user trả lời
@@ -65,6 +68,10 @@ Không hẹn, chờ kết quả mục 3 của user.
 - 201b: `G1 … enough=yes` chỉ là đủ ứng viên; G1 đạt khi user chấm đúng ít nhất 3 mẫu.
 - 201b: lệnh ghi được file (`--samples`, `--signals`) vào `.session-coach` trong thư mục người dùng; mở một ngoại lệ ở luật L20.
 - 201b: thêm `--signals` cho 203 dù điểm dừng 1 chưa cần.
+- Vòng sửa 1: câu đánh dấu "hook chạy hộ" khai ở `.session-coach/hook-runs.json` trên máy user, vì repo công khai. Chưa khai thì chỉ đếm chung.
+- Vòng sửa 1: hook chạy hộ và đỏ xét như lệnh đỏ thường. Lệnh bị từ chối đếm riêng, không tính vào G1.
+- Vòng sửa 1: file mẫu có thêm câu của hook (che như prompt) và một dòng của lỗi chưa hiểu (chỉ giữ từ chung). ADR-0081 sửa mục 3, thêm mục 8.
+- Vòng sửa 1: mỗi lần chạy `--samples` là một file mới. Hợp đồng tín hiệu lên `version` 2.
 
 ## Việc user phải làm tay
 - Mục 3, 6, 14, 20.

@@ -5,7 +5,7 @@
 - Quyết định: ADR-0080 (nguồn transcript), ADR-0081 (tín hiệu đã che)
 
 ## Trách nhiệm
-Đọc transcript Claude Code trên chính máy chạy app, tách prompt người gõ, lời gọi tool và kết quả, đếm những gì không hiểu; rút tín hiệu (lỗi shell lặp, prompt lặp), che bí mật và gom nhóm. Không biết gì về cấu hình harness, không gọi AI, không lưu. Chưa có bảng, chưa có event.
+Đọc transcript Claude Code trên chính máy chạy app, tách prompt người gõ, lời gọi tool và kết quả, đếm những gì không hiểu; rút tín hiệu (lỗi shell lặp, prompt lặp, lệnh bị từ chối), che bí mật và gom nhóm. Không biết gì về cấu hình harness, không gọi AI, không lưu. Chưa có bảng, chưa có event.
 
 ## Model
 | Khái niệm | Code | Ghi chú |
@@ -18,16 +18,20 @@
 | Tín hiệu, chỗ vướng | `FrictionSignal`, `FrictionPattern`, `SignalReport` | Hợp đồng ra ngoài context, ở `shared/signals/friction-signal.ts` của tool |
 | Bộ thu tín hiệu | `SignalCollector`, `ExtractSignals` | Nối kết quả với lời gọi sau khi đọc hết; loại trừ dự án trước khi gom |
 | Nhãn lệnh, loại lỗi | `summarizeCommand`, `classifyShellError`, `verdictOf` | Danh sách cho phép; lỗi bình thường (test đỏ, tìm không thấy, dò file) không thành tín hiệu |
+| Lệnh bị từ chối | `refusalOf`, `hookOutcomeOf`, `HookRunRule` | Kết quả lỗi không có mã thoát: hook, quyền, sai tham số…; hook chạy lệnh hộ tách khỏi hook chặn thật nhờ câu đánh dấu người dùng khai |
+| Lỗi chưa hiểu | `tellingLine`, `maskOutputLine`, `UnknownGroup` | Chỉ cho file mẫu trên máy người dùng; giữ từ theo danh sách `domain/error-words.ts` |
 | Che, gom prompt | `maskPrompt`, `normalizePrompt`, `groupPrompts` | Bộ bí mật giả ở `domain/testing/secret-samples.ts` |
 
 ## Invariant
 - Mỗi dòng không trống được đếm đúng một lần trong `lines`, hoặc ở `partialTails` khi là đuôi đang ghi dở.
 - Có dữ liệu mà không nhận ra dòng hội thoại nào thì là `unrecognized`, không phải "0 session".
 - Lỗi file chỉ là mã; không đường dẫn nào ra khỏi context.
-- Không chữ thô nào của transcript ra khỏi context; trích đoạn chỉ do `maskPrompt` tạo.
+- Không chữ thô nào của transcript ra khỏi context; trích đoạn chỉ do `maskPrompt`, `maskOutputLine` tạo.
+- Câu của hook và dòng output không nằm trong `SignalReport`.
+- Chưa khai câu đánh dấu thì không kết quả nào từ hook được gọi là "bị chặn".
 - Đổi luật phân loại, danh sách chương trình, cách che hay ngưỡng gom thì tăng `RULES_VERSION`.
 - Hai nguồn không bao giờ gộp chung một chỗ vướng.
-- Không theo liên kết bên trong nguồn, không mở UNC nào ngoài WSL.
+- Không theo liên kết bên trong nguồn, không mở UNC nào ngoài WSL; chỉ thêm lại dấu phân cách ở đầu cho host WSL.
 
 ## Port
 | Port | Hệ ngoài | Adapter / fake |
