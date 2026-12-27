@@ -22,10 +22,45 @@ describe("judgeRun (211 AC-3)", () => {
     ["./gradlew test | tail", "BUILD FAILED in 3s", false, "failed"],
     ["pnpm test | grep FAIL", "Exit code 1", true, "unknown"],
     ["pnpm lint; pnpm test", "Tests  3 passed (3)", false, "unknown"],
-    // Nói đỏ mà mã thoát 0 không bị che: hai nguồn tin trái nhau.
-    ["pnpm test", "Tests  1 failed", false, "unknown"],
+    // Mã thoát 0 không bị che thì tin mã thoát: chữ đỏ là của một test đang xanh in ra.
+    ["pnpm test", "error TS2322 trong dữ liệu mẫu\nTests  3 passed (3)", false, "passed"],
     ["pnpm test", "Tests  0 failed | 3 passed", false, "passed"],
   ])("%s · %j · lỗi=%s → %s", (command, text, isError, outcome) => expect(judge(command, text, isError).outcome).toBe(outcome));
+
+  // Vòng review 1: các câu output thật hay gặp làm tool tin nhầm.
+  it.each([
+    ["make verify 2>&1 | grep -E 'passed|failed'", "Tests  20 passed (20)", "unknown"],
+    ["make verify 2>&1 | tail -30", " Test Files  3 passed (3)\nFound 3 errors.", "failed"],
+    ["make verify 2>&1 | head -40", " Test Files  3 passed (3)", "unknown"],
+    ["pytest -q | tail -3", "4 passed, 2 errors in 0.12s", "failed"],
+    ["pnpm vitest run | tail", " Test Files  1 passed (1)\n Tests  3 passed (3)\n Errors  1 error", "failed"],
+    ["pnpm vitest run | tail -4", " Tests  20 passed (20)", "unknown"],
+    ["pnpm vitest run --coverage | tail", " Test Files  3 passed (3)\nERROR: Coverage for lines (70%) does not meet global threshold (80%)", "failed"],
+    ["npx playwright test | tail", "  2 interrupted\n  3 did not run\n  5 passed (3s)", "failed"],
+    ["npx playwright test | tail", "Running 5 tests using 2 workers\n\n  5 passed (3.2s)", "passed"],
+    ["npx playwright test | tail -3", "    [chromium] › a.spec.ts:3:1 › đăng nhập\n  5 passed (3.2s)", "unknown"],
+    ["go test ./... | tail", "ok  \texample.com/b\t0.01s", "unknown"],
+    ["go test ./... | tail", "    --- FAIL: TestA (0.00s)", "failed"],
+    ["cargo test | tail", "test result: ok. 4 passed; 0 failed\nerror: test failed, to rerun pass", "failed"],
+    ["pnpm test; echo EXIT=$?", " Test Files  3 passed (3)\nEXIT=1", "failed"],
+    ["pnpm test | tail -5; echo \"exit: $?\"", "xong\nexit: 0", "unknown"],
+    ["pnpm test | tail", "✓ 2 failed login được chặn (1 ms)\n Test Files  3 passed (3)", "passed"],
+    ["pnpm test | tail", "BUILD FAILED là chữ của một test\n Test Files  3 passed (3)", "unknown"],
+    ["pnpm lint & pnpm test & wait", " Test Files  3 passed (3)", "unknown"],
+    ["! pnpm test", "", "unknown"],
+    ["git push 2>&1 | tail -3", "! [rejected]", "unknown"],
+  ])("%s · %j → %s", (command, text, outcome) => expect(judge(command, text).outcome).toBe(outcome));
+
+  it.each([
+    ["pnpm test && git push", "Exit code 1\n Test Files  9 passed (9)\n ! [rejected]", "unknown"],
+    ["pnpm install && pnpm test", "Exit code 1\nERR_PNPM_OUTDATED_LOCKFILE", "unknown"],
+    ["pnpm install && pnpm test", "Exit code 1\n Tests  2 failed | 3 passed (5)", "failed"],
+    ["pnpm test", "Exit code 143\nCommand timed out after 2m 0.0s", "unknown"],
+    ["pnpm test", "Exit code 127\n/bin/bash: line 1: pnpm: command not found", "unknown"],
+    ["cd nowhere && pnpm test", "Exit code 1\n/bin/bash: line 1: cd: nowhere: No such file or directory", "unknown"],
+    ["pnpm test", "Exit code 137\n[Request interrupted by user for tool use]", "unknown"],
+    ["pnpm typecheck", "Exit code 2\na.ts(1,1): error TS1", "failed"],
+  ])("chuỗi đỏ chưa chắc lệnh kiểm đỏ: %s · %j → %s", (command, text, outcome) => expect(judge(command, text, true).outcome).toBe(outcome));
 
   it("hook chạy hộ: theo câu đánh dấu; chưa khai thì chưa rõ, không gọi là bị chặn", () => {
     expect(judge("make verify", hook("[đã chạy hộ] make verify: đạt"), true)).toEqual({ outcome: "passed", byHook: true });

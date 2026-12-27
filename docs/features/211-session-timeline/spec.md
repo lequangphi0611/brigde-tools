@@ -25,12 +25,19 @@ Scenario: AC-1 Mỗi lúc thuộc đúng một loại
 Scenario: AC-2 Không phân biệt được thì là unknown, kèm lý do
   When lệnh chạy lâu hơn hạn giờ Claude đặt cho nó (ít nhất 10 phút) mà không do hook chạy
   Then phần dư là unknown (over_limit): có thể là chờ duyệt quyền, có thể là chạy lâu thật
-  When đọc hay sửa file mà quá 20 giây, lời gọi không có kết quả, hoặc Claude đã dừng rồi được đánh thức mà không rõ việc gì
-  Then là unknown với lý do slow_file_tool, no_result, background
+  And web, MCP quá 10 phút cũng vậy; agent không nối được file thì quá 30 phút
+  When đọc hay sửa file mà quá 20 giây, hoặc lời gọi không có kết quả
+  Then là unknown với lý do slow_file_tool, no_result
+  When Claude đã dừng rồi được đánh thức mà không rõ việc gì, hoặc chờ một việc nền quá 30 phút, hoặc chờ một server
+  Then là unknown với lý do background
+  When đang chờ agent mà file của agent không có hoạt động (máy ngủ, chờ duyệt)
+  Then phần đó là unknown với lý do agent_silent
   And thời gian một lệnh vẫn gồm lúc chờ duyệt dưới hạn giờ, vì log không ghi riêng: hợp đồng nói rõ điều này
 
 Scenario: AC-3 Kết quả lệnh: xanh, đỏ, bị chặn, bị từ chối, chưa rõ
-  Then lệnh kiểm (test, lint, typecheck, build, make verify…) chỉ là xanh khi mã thoát nói lên điều đó, hoặc khi output có dòng tổng kết quen
+  Then lệnh kiểm (test, lint, typecheck, build, make verify…) chỉ là xanh khi mã thoát nói lên điều đó, hoặc khi output có dòng tổng kết nói về cả lần chạy
+  And lệnh nhiều bước (make verify, build), Go, Cargo và output đã lọc dòng thì một dòng tổng kết không đủ để gọi là xanh
+  And lệnh ghép đỏ chỉ là đỏ khi output nói lệnh kiểm đỏ; quá giờ, bị ngắt, không có chương trình, `cd` hỏng là chưa rõ
   And mã thoát bị che ("pnpm test | tail", "pnpm test; echo xong") mà output không nói gì là chưa rõ
   And hook chạy hộ thì theo câu đánh dấu admin khai (201 AC-13); chưa khai thì chưa rõ, không gọi là bị chặn
   And nhãn lệnh tách "make verify" với "make mutation", và chạy cả bộ với chạy một phần ("[một phần]")
@@ -42,26 +49,31 @@ Scenario: AC-4 Từ nhận task tới PR
   And không biết nhánh thì việc chỉ gồm session đó; cùng gắn một PR thì vẫn nối; hai nhánh khác tên thì không bao giờ nối
   And lúc tạo PR lấy từ lệnh hay tool tạo PR chạy xong (created); không thấy thì từ dòng Claude Code ghi session gắn với PR (linked)
   And chia chặng: understand (tới lần sửa file đầu), change (tới lần chạy lệnh kiểm đầu sau đó), check (tới PR), after_pr
-  And không chia được thì nói lý do: no_edit, pull_request_time_unknown; không thấy PR thì check kéo tới hết
-  And PR có từ trước khi sửa dòng đầu thì không có số "tới lúc tạo PR"
+  And không chia được thì nói lý do: no_edit, pull_request_time_unknown, start_not_read (phần đầu cũ hơn khoảng ngày được đọc); không thấy PR thì check kéo tới hết
+  And lệnh tạo PR hỏng mà mã thoát bị che, PR có sẵn từ trước, PR của repo khác thì không phải `created`
+  And chỉ có số "tới lúc tạo PR" khi thấy lúc tạo, PR tạo sau lần sửa đầu, và phần chưa rõ không quá một phần ba
 
 Scenario: AC-5 Agent và việc chạy nền
-  Then thời gian agent lấy từ file riêng của nó, không từ lời gọi; không nối được file thì là null và file lẻ đếm ở unlinkedAgents
+  Then thời gian agent lấy từ lúc file riêng của nó có hoạt động, không từ lời gọi; không nối được file thì là null và file lẻ đếm ở unlinkedAgents
   And Claude dừng chờ agent nền hay lệnh nền thì tính cho chính việc đó, dựa vào thông báo xong việc
   And lệnh chạy nền không có thời gian chạy và không có kết quả, vì log chỉ ghi lúc khởi động
 
 Scenario: AC-6 Vòng đỏ rồi sửa rồi chạy lại
   Then mỗi lệnh kiểm đỏ mở một vòng, xanh cả bộ thì đóng; chạy một phần mà xanh chỉ đóng vòng chưa từng đỏ cả bộ
   And lệnh ghép xanh đóng vòng của từng lệnh trong nó
+  And mỗi luồng (session chính, từng agent), mỗi thư mục hay gói là một vòng riêng; sang nhánh của việc khác thì vòng cũ dừng ở "chưa xanh"
   And đếm số lần chạy lại mà giữa hai lần không thấy sửa file và không có lệnh nào có thể đổi file
 
 Scenario: AC-7 Mức thường gặp
   Then tính trong từng nguồn, trên session đã xong (không có dòng mới trong một giờ), do người mở, làm việc từ 5 phút
   And có số giữa và mốc 10% cao nhất cho: thời gian làm việc, tỉ lệ từng loại, từng lệnh theo dự án, từng loại agent, từng chặng
+  And lần bị chặn, lần quá hạn giờ và lần chạy chồng không vào thời gian một lần chạy
   And dưới 5 session thì enough là false
 
 Scenario: AC-8 Session đáng soi
   Then mỗi gợi ý có lý do: chờ một lệnh từ 5 phút và 15% thời gian; chờ agent từ 10 phút và 30%; một vòng đỏ từ 3 lần; tới PR lâu trong nhóm 10% và gấp 1,5 lần mức giữa
+  And mức để so (usualMs) lấy từ các session khác, dưới 3 session khác thì null
+  And việc trải nhiều session thì lý do "tới PR lâu" chỉ vào session làm nhiều nhất trước lúc có PR
   And xếp theo số phút đọng, không cộng trùng; quá một phần ba là unknown thì xếp sau
   And không session nào có lý do thì danh sách trống: chỉ chờ user, lệnh chạy nền, hook chạy hộ xanh thì không thành lý do
 
@@ -81,7 +93,7 @@ Scenario: AC-10 Không lộ chữ
 | AC-1, AC-2 | unit | `…/domain/lane-time.test.ts`, `…/application/build-timelines.test.ts` |
 | AC-3 | unit | `…/domain/run-outcome.test.ts`, `…/domain/work-command.test.ts`, `…/application/build-timelines.test.ts` |
 | AC-4, AC-5 | unit | `…/application/build-timelines.test.ts`, `…/domain/transcript-line.test.ts` |
-| AC-6, AC-7, AC-8 | unit | `…/application/build-timelines.test.ts` |
+| AC-6, AC-7, AC-8 | unit | `…/application/build-timelines.test.ts` (gồm nhóm "không nói sai mà tự tin": mỗi lỗi review vòng 1 một test) |
 | AC-9 | unit | `…/domain/hook-run-suggestion.test.ts`, `…/application/build-timelines.test.ts` |
 | AC-10 | unit | `…/application/build-timelines.test.ts`, `apps/app/src/architecture.test.ts` (L20) |
 
@@ -92,12 +104,12 @@ Không có route HTTP. Kiểu ở `apps/app/src/tools/session-coach/shared/timel
 
 - **`BuildTimelines.run(source, { sinceMs, deadline, signal, hookRules, today })`** trả `source` (như 200), `timelines`, `items`, `baseline`, `candidates`, `local`. Đọc dở thì vẫn trả phần đã có: bên gọi phải xem `source.status`.
 - **212:** mốc trong `SessionTimeline` là ms tính từ `startedAt`, dùng để đặt trích đoạn đúng chỗ. Mã `loại#băm` phải đổi thành bí danh trước khi gửi AI: băm ngắn, đoán được tên thì kiểm được. `session`, `project`, `code` của PR, `id` của việc cũng không gửi. 211 **không** lọc dự án được phép; 212 lọc trên `{ project, cwd }` của mọi dòng.
-- **203:** `candidates[0]` là session tool tự chọn; `reasons` là chỗ cho AI nhìn, **không** phải phát hiện. `usualMs` là `null` thì chưa có gì để so. Hiện tên thật bằng `local.names`; hỏi admin xác nhận `local.hookSuggestions` rồi mới ghi vào `.session-coach/hook-runs.json`.
+- **203:** `candidates[0]` là session tool tự chọn; `reasons` là chỗ cho AI nhìn, **không** phải phát hiện. `usualMs` là `null` thì chưa có gì để so. Hiện tên thật bằng `local.names` (khoá là phần `#băm`); hỏi admin xác nhận `local.hookSuggestions` rồi mới ghi vào `.session-coach/hook-runs.json`.
 - **205:** lưu được `timelines` (khoảng vài chục KB mỗi session dài) và `items`. `local` thì không lưu. Việc và mức thường gặp tính lại từ dòng thời gian, nhưng nối theo nhánh cần `BranchMark` (chữ thô), nên lưu thì phải băm tên nhánh trước.
 
 ## Tác động domain
 - Không bảng, không event app, không migration, không port mới, không dependency.
-- `SessionEvent` thêm `pull_request`, `tool_result.launched`, `machine_text.task`; `LineHeader` thêm `branch`; `ReadSessionSource` thêm `onMessage`. Không đổi số của `session-scan`, nên `RULES_VERSION` giữ nguyên.
+- `SessionEvent` thêm `pull_request`, `tool_result.launched`, `machine_text.task`; `LineHeader` thêm `branch`; `ReadSessionSource` thêm `onMessage`, `onOlderMessage`. Không đổi số của `session-scan`, nên `RULES_VERSION` giữ nguyên.
 - Thuật ngữ mới (→ `ubiquitous-language.md`): Dòng thời gian, Việc (session), Chặng, Mức thường gặp, Session đáng soi, Vòng đỏ, Tên riêng.
 - ADR: `docs/architecture/adr/0084-session-timeline.md`.
 
@@ -106,12 +118,15 @@ Không có route HTTP. Kiểu ở `apps/app/src/tools/session-coach/shared/timel
 - **D-2 Thêm loại `tool`** ngoài sáu loại ở vision mục 10: chờ web hay MCP không phải Claude làm, cũng không phải "chưa rõ".
 - **D-3 "Chưa rõ" thay vì đoán chờ duyệt quyền.** Log không ghi lúc duyệt. Chỉ phần vượt hạn giờ mới chắc là có gì khác thường; phần dưới hạn vẫn tính là lệnh. Máy đặt hạn mặc định trên 10 phút mà Claude không ghi hạn trong lời gọi thì lệnh dài thật cũng có phần "chưa rõ".
 - **D-4 Nhãn lệnh riêng, không dùng nhãn của 201.** 201 gộp mọi `make …` và mọi lệnh ghép vào một nhãn, đủ để gom lỗi nhưng vô dụng khi hỏi lệnh nào chậm.
-- **D-5 Mã thoát 0 của lệnh có pipe không phải là xanh.** Claude rất hay gõ `… | tail`. Đọc thêm dòng tổng kết của các chương trình quen; không thấy thì chưa rõ.
+- **D-5 Mã thoát 0 của lệnh có pipe không phải là xanh.** Claude rất hay gõ `… | tail`. Đọc thêm dòng tổng kết của các chương trình quen; không thấy thì chưa rõ. Nhầm đỏ thành xanh tệ hơn nói chưa rõ, nên mẫu "xanh" ngặt hơn mẫu "đỏ".
 - **D-6 Việc nối theo tên nhánh trong cùng dự án,** vì PR gắn với nhánh. Worktree đặt ngoài `.claude/worktrees/` là thư mục khác nên tách thành việc khác, trừ khi cùng gắn một PR.
 - **D-7 Thời gian tới PR là thời gian làm việc,** không gồm lúc nghỉ và khoảng giữa hai session. Hai session chạy song song trên một nhánh thì cộng cả hai.
 - **D-8 Xếp session đáng soi theo phút đọng, không theo độ lệch** như vision 12.4 viết. Chỗ nghẽn có ở mọi session thì không lệch khỏi mức thường gặp, mà lại đáng sửa nhất. Mức thường gặp đi kèm từng lý do để 203 nói "lặp lại" hay "mới thấy".
 - **D-9 Chưa làm: tìm câu có vẻ là lời sửa** (vision 4a xếp ở tầng 1). Phần đó cần chữ của prompt nên thuộc 212. Session song song tranh nhau một lệnh (vision không nêu, bản thử có đo) cũng chưa làm; thêm khi thấy cần.
 - **D-10 Các ngưỡng** (30 phút, 10 phút, 20 giây, 15%, 30%, 3 lần, 1,5 lần) là số tự đặt, chỉnh sau điểm dừng 1.
+
+- **D-11 `linked` không có số tới PR.** Dòng gắn PR cũng xuất hiện khi Claude chỉ mở PR đó ra xem. Đánh đổi: PR tạo bằng script thì mất số.
+- **D-12 Lời gọi song song.** Claude Code có thể chạy chúng nối tiếp, log không nói; lời gọi xong sau thì không có `ms`, thời gian chờ của session vẫn đủ.
 
 ## Hiệu năng
 - Cỡ dữ liệu: như 200 (nguồn thật đã thấy: 1,6 GiB, 637 file). Mỗi dòng hội thoại giữ một mốc nhỏ, mỗi lời gọi một bản ghi; không giữ chữ, trừ tối đa 5000 câu của hook (ba dòng, mỗi dòng 300 ký tự).
@@ -124,10 +139,14 @@ Không có route HTTP. Kiểu ở `apps/app/src/tools/session-coach/shared/timel
 - PR tạo ngoài session (web, script tự viết, phiên cloud) khi Claude Code không ghi dòng gắn PR. PR do script tạo: chỉ biết nhờ dòng đó.
 - Sửa file bằng lệnh shell không tính là "lần sửa đầu", nên chặng change có thể bắt đầu muộn; task chỉ sửa bằng shell là `no_edit`.
 
+- Lệnh nằm trong chuỗi (`bash -c "pnpm test"`, `wsl … "…"`) không được mở ra: nhãn là `bash`, không tính là lệnh kiểm.
+- Giá trị rời của cờ đứng trước tên script (`pnpm --reporter dot test`) bị đọc là tên script, như 201; sửa thì đổi nhãn của 201.
+- Hai session chạy song song trên một máy làm chậm nhau: không đo.
+
 ## Câu hỏi mở
 Không câu nào chặn; trả lời ở điểm dừng 1, từ kết quả của 203:
 - [ ] Phần `unknown` chiếm bao nhiêu trên transcript thật, lý do nào nhiều nhất.
-- [ ] Bao nhiêu việc nối được với PR; `linked` có đúng là lúc tạo PR không hay chỉ là lúc session gắn vào.
+- [ ] Bao nhiêu việc nối được với PR; bao nhiêu chỉ là `linked`.
 - [ ] `toolUseResult.agentId`, `backgroundTaskId`, dòng `pr-link` có đúng tên trường trên bản Claude Code của user không: mới đối chiếu với chuỗi trong bản 2.1.358 và quan sát trước đó, chưa với file thật.
 - [ ] Dòng thời gian của một session user nhớ rõ có khớp trí nhớ không (vision A2).
 
@@ -148,4 +167,6 @@ Transcript trong test là tự dựng. Test xanh **không** chứng minh số đ
 | 2 Design | 2026-12-27 | Bỏ qua: Cần UI không |
 | 3 Khoá hành vi | 2026-12-27 | Bỏ qua: không có e2e (không màn hình, mọi AC khoá bằng unit) |
 | 4 Implement | 2026-12-27 | Orchestrator tự làm theo `.claude/agents/implementer.md`. Bản thử ngoài repo chỉ dùng tham khảo |
+| 5 Verify | 2026-12-27 | typecheck, unit và luật kiến trúc xanh ở máy cloud; CI xanh ở bản đầu (8747e36). Chưa chạy trên transcript thật |
+| 6 Review | 2026-12-27 | Độc lập: reviewer và một lượt thử phá riêng, chỉ đọc — CHANGES_REQUESTED: 7 chỗ tool nói sai mà tự tin (PR hỏng tính là đã tạo, lệnh ghép đỏ đổ cho test, agent chạy cùng lúc tính là chạy lại, việc nền qua đêm tính là chờ lệnh…), 12 chỗ nên sửa. Đã sửa hết, trừ các giới hạn ghi ở "Ngoài phạm vi" |
 | 5b Dùng thử | 2026-12-27 | Bỏ qua: không có UI |

@@ -8,7 +8,7 @@ import { PrivateNames } from "../domain/work-command.ts";
 import { workItems } from "../domain/work-items.ts";
 import type { ReadOptions, ReadSessionSource, SourceReport } from "./read-session-source.ts";
 
-export interface BuildOptions extends Omit<ReadOptions, "onEvent" | "onMessage"> {
+export interface BuildOptions extends Omit<ReadOptions, "onEvent" | "onMessage" | "onOlderMessage"> {
   readonly hookRules?: readonly HookRunRule[];
   /** Giờ thật, epoch ms: để biết session nào đã xong. */
   readonly today: number;
@@ -23,7 +23,7 @@ export interface BuiltTimelines {
   readonly candidates: readonly ReviewCandidate[];
   /** Chữ thô: chỉ hiện trên máy của admin, không lưu, không log, không gửi AI. */
   readonly local: {
-    /** Mã trong nhãn → tên thật. */
+    /** `#băm` trong nhãn → tên thật. */
     readonly names: ReadonlyMap<string, string>;
     readonly hookSuggestions: readonly HookRunSuggestion[];
   };
@@ -44,7 +44,7 @@ export class BuildTimelines {
     const { hookRules, today, ...read } = o;
     const names = new PrivateNames();
     const collector = new TimelineCollector(names, hookRules);
-    const report = await this.reader.run(source, { ...read, onMessage: (from, c) => collector.takeMessage(from, c), onEvent: (e, c) => collector.take(e, c) });
+    const report = await this.reader.run(source, { ...read, onMessage: (from, c) => collector.takeMessage(from, c), onEvent: (e, c) => collector.take(e, c), onOlderMessage: (c) => collector.takeOlder(c) });
     const { timelines, branches, hookTexts } = collector.finish();
     const items = workItems(timelines, branches);
     const baseline = baselineOf(timelines, items, today);

@@ -419,7 +419,7 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Chưa rõ (dòng thời gian) | `unknown`, `UnknownReason` | Session Reading | (211) Khoảng mà transcript không đủ để biết là gì, luôn kèm lý do; là kết quả hợp lệ, không được đoán thay |
 | Việc (session) | `WorkItem` | Session Reading | (211) Các đoạn session cùng dự án và cùng nhánh git, thường kết thúc bằng một PR. Khác **Việc** của Todo |
 | Chặng | `WorkPhase` | Session Reading | (211) Hiểu và lên kế hoạch; sửa; kiểm và sửa tới PR; sau PR |
-| Lúc tạo PR | `PullRequestMark` | Session Reading | (211) `created`: thấy lệnh hay tool tạo PR chạy xong; `linked`: chỉ thấy Claude Code ghi session gắn với PR |
+| Lúc tạo PR | `PullRequestMark` | Session Reading | (211) `created`: thấy lệnh hay tool tạo PR chạy xong; `linked`: chỉ thấy Claude Code ghi session gắn với PR, có thể chỉ là mở ra xem, nên không có số tới lúc tạo PR |
 | Vòng đỏ | `RedLoop` | Session Reading | (211) Một lệnh kiểm (test, lint, build…) đỏ, sửa, chạy lại tới khi xanh |
 | Mức thường gặp | `WorkBaseline`, `Spread` | Session Reading | (211) Số giữa và mốc của nhóm 10% cao nhất, tính trên các session đã xong của cùng nguồn |
 | Session đáng soi | `ReviewCandidate`, `ReviewReason` | Session Reading | (211) Session tool gợi ý cho AI soi, kèm lý do đo được. Không phải phát hiện |

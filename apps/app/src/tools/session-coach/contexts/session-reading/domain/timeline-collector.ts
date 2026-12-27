@@ -1,12 +1,13 @@
 import { codeOf, projectCode, type ShellName } from "../../../shared/signals/friction-signal.ts";
 import { TIMELINE_VERSION, type AgentRun, type CommandRun, type PullRequestMark, type RunOutcome, type SessionTimeline, type TimeSegment } from "../../../shared/timeline/session-timeline.ts";
-import { activeMs, limitOf, splitLane, totalsIn, type BackgroundSpan, type CallKind, type LaneCall, type LaneMark, type Waited } from "./lane-time.ts";
-import { redLoops } from "./red-loops.ts";
+import { FILE_TOOL_LIMIT_MS, limitOf, splitLane, totalsIn, type BackgroundSpan, type CallKind, type LaneCall, type LaneMark, type Waited } from "./lane-time.ts";
+import { redLoops, type EditSpan, type LoopRun } from "./red-loops.ts";
 import { judgeRun } from "./run-outcome.ts";
 import { sessionOf } from "./session-id.ts";
 import { isBackgrounded } from "./shell-error.ts";
 import { firstLines, refusalOf, type HookRunRule } from "./tool-refusal.ts";
 import { shellCallOf, type LineHeader, type MessageSide, type SessionEvent } from "./transcript-line.ts";
+import { taskBranch } from "./task-branch.ts";
 import { workCommandOf, type PrivateNames, type WorkCommand } from "./work-command.ts";
 
 export interface TimelineSource {
@@ -43,12 +44,13 @@ interface Call {
   readonly timeoutMs: number | null;
   readonly shell: ShellName | null;
   readonly command: WorkCommand | null;
-  /** Tool sửa file, không tính file kế hoạch của chế độ lập kế hoạch. */
+  /** Tool sửa file của dự án. */
   readonly edits: boolean;
   /** Tool MCP tạo PR. */
   readonly opensPullRequest: boolean;
   /** Tool chờ một việc nền: id của việc đó. */
   readonly waitsFor: string | null;
+  readonly cwd: string | null;
   taskId: string | null;
 }
 interface Lane {
@@ -63,7 +65,8 @@ interface Session {
   readonly agents: Map<string, Lane>;
   readonly branches: BranchMark[];
   readonly links: Array<{ at: number | null; key: string }>;
-  readonly created: Array<{ at: number; key: string | null }>;
+  readonly created: Array<{ from: number; at: number; key: string | null }>;
+  startCut: boolean;
 }
 
 const FILE_TOOLS: ReadonlySet<string> = new Set(["Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "NotebookRead", "Glob", "Grep", "LS", "TodoWrite", "TodoRead", "ToolSearch", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList", "EnterPlanMode"]);
@@ -72,9 +75,12 @@ const ASK_TOOLS: ReadonlySet<string> = new Set(["AskUserQuestion", "ExitPlanMode
 const WAIT_TOOLS: ReadonlySet<string> = new Set(["TaskOutput", "BashOutput", "AgentOutputTool"]);
 const KNOWN_TOOLS: ReadonlySet<string> = new Set(["WebFetch", "WebSearch", "Skill", "SendMessage", "Monitor", "EnterWorktree", "ExitWorktree", "KillShell", "TaskStop", "Workflow", "LSP"]);
 const KNOWN_AGENTS: ReadonlySet<string> = new Set(["Explore", "Plan", "general-purpose", "claude", "fork", "statusline-setup"]);
-const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/]/;
+/** Kế hoạch, ghi nhớ, nháp ở thư mục tạm: không phải sửa code của dự án. */
+const NOT_PROJECT_FILE = /[\\/]\.claude[\\/](?:plans|projects)[\\/]|^(?:\/private)?\/tmp\/|^\/var\/folders\/|[\\/]AppData[\\/]Local[\\/]Temp[\\/]/i;
 const MCP_PULL_REQUEST = /^mcp__.*create_(?:pull|merge)_request$/;
 const PULL_REQUEST_URL = /https?:\/\/[^\s"'<>]{1,200}?\/([^\s"'<>/]{1,100}\/[^\s"'<>/]{1,100})\/(?:-\/)?(?:pull|merge_requests)\/(\d{1,9})/;
+/** Lệnh tạo PR in địa chỉ trên một dòng riêng; địa chỉ nằm giữa câu khác là PR có sẵn mà lệnh khác nhắc tới. */
+const PULL_REQUEST_LINE = /^[ \t]*(https?:\/\/[^\s"'<>]{1,300}\/(?:pull|merge_requests)\/\d{1,9})[ \t]*$/gm;
 const MAX_HOOK_TEXTS = 5_000;
 const MAX_LINE_CHARS = 300;
 
@@ -113,7 +119,7 @@ export class TimelineCollector {
   private at(s: TimelineSource): { readonly session: Session; readonly lane: Lane } {
     const id = sessionOf(s);
     let session = this.sessions.get(id);
-    if (session === undefined) this.sessions.set(id, (session = { project: projectRoot(s.project), viaSdk: false, main: laneOf(null), agents: new Map(), branches: [], links: [], created: [] }));
+    if (session === undefined) this.sessions.set(id, (session = { project: projectRoot(s.project), viaSdk: false, main: laneOf(null), agents: new Map(), branches: [], links: [], created: [], startCut: false }));
     if (!s.subagent) return { session, lane: session.main };
     let lane = session.agents.get(s.file);
     if (lane === undefined) session.agents.set(s.file, (lane = laneOf(/agent-([^\\/]+)\.jsonl$/.exec(s.file)?.[1] ?? null)));
@@ -137,6 +143,11 @@ export class TimelineCollector {
     if (session.branches.at(-1)?.branch !== s.header.branch) session.branches.push({ at, branch: s.header.branch });
   }
 
+  /** Có dòng cũ hơn khoảng ngày được đọc. */
+  takeOlder(s: TimelineSource): void {
+    if (!s.subagent && !TimelineCollector.foreign(s)) this.at(s).session.startCut = true;
+  }
+
   take(event: SessionEvent, s: TimelineSource): void {
     if (TimelineCollector.foreign(s)) return;
     const { at } = s.header;
@@ -147,7 +158,7 @@ export class TimelineCollector {
       case "tool_use":
         if (at === null || this.calls.has(event.toolUseId)) return;
         if (mark !== undefined) mark.calls = true;
-        this.addCall(event, lane, at);
+        this.addCall(event, lane, at, s.header.cwd);
         return;
       case "tool_result":
         if (mark !== undefined) mark.kind = "result";
@@ -167,7 +178,7 @@ export class TimelineCollector {
     }
   }
 
-  private addCall(e: Extract<SessionEvent, { kind: "tool_use" }>, lane: Lane, start: number): void {
+  private addCall(e: Extract<SessionEvent, { kind: "tool_use" }>, lane: Lane, start: number, cwd: string | null): void {
     const shell = shellCallOf(e);
     const command = shell === null ? null : workCommandOf(shell.command, shell.shell, this.names);
     const agent = e.tool === "Agent" || e.tool === "Task";
@@ -186,9 +197,10 @@ export class TimelineCollector {
       timeoutMs: typeof timeout === "number" && Number.isFinite(timeout) ? timeout : null,
       shell: shell?.shell ?? null,
       command,
-      edits: EDIT_TOOLS.has(e.tool) && !PLAN_FILE.test(inputText(e.input, "file_path", "notebook_path") ?? ""),
+      edits: EDIT_TOOLS.has(e.tool) && !NOT_PROJECT_FILE.test(inputText(e.input, "file_path", "notebook_path") ?? ""),
       opensPullRequest: MCP_PULL_REQUEST.test(e.tool),
       waitsFor: WAIT_TOOLS.has(e.tool) ? inputText(e.input, "task_id", "bash_id", "agentId", "agent_id") : null,
+      cwd,
       taskId: null,
     };
     lane.calls.push(c);
@@ -214,17 +226,21 @@ export class TimelineCollector {
   }
 
   private notePullRequest(c: Call, e: Extract<SessionEvent, { kind: "tool_result" }>, session: Session): void {
-    if (c.end === null || c.background || (!c.opensPullRequest && c.command?.createsPullRequest !== true)) return;
+    const how = c.opensPullRequest ? "sure" : (c.command?.createsPullRequest ?? null);
+    if (c.end === null || c.background || how === null || c.outcome === "failed" || c.outcome === "blocked" || c.outcome === "refused") return;
+    // `cd ../docs && gh pr create`: PR của repo khác.
+    if (c.command !== null && !sameTree(c.cwd, c.command.place.directory)) return;
     // Hook chạy hộ trả kết quả bằng đường lỗi nhưng `outcome` là `passed`.
-    if ((c.outcome !== "passed" && c.outcome !== "unknown") || (e.isError && c.outcome !== "passed") || /already exists/i.test(e.text)) return;
-    const key = PULL_REQUEST_URL.test(e.text) ? pullRequestKey(e.text) : null;
-    if (key === null && (c.outcome !== "passed" || c.command?.exitShown === false)) return;
-    session.created.push({ at: c.end, key });
+    if (e.isError && c.outcome !== "passed") return;
+    const url = c.opensPullRequest ? PULL_REQUEST_URL.exec(e.text)?.[0] : [...e.text.slice(-20_000).matchAll(PULL_REQUEST_LINE)].at(-1)?.[1];
+    if (url === undefined && (how !== "sure" || c.outcome !== "passed" || /already exists|failed|aborted/i.test(e.text))) return;
+    session.created.push({ from: c.start, at: c.end, key: url === undefined ? null : pullRequestKey(url) });
   }
 
   finish(): CollectedTimelines {
     const waited = new Map<string, Waited>();
-    for (const c of this.calls.values()) if (c.taskId !== null && (c.kind === "agent" || c.kind === "command")) waited.set(c.taskId, { kind: c.kind, label: c.label });
+    // Server và lệnh theo dõi file không bao giờ "xong": chúng dừng lúc nào không nói lên Claude đang chờ gì.
+    for (const c of this.calls.values()) if (c.taskId !== null && c.command?.service !== true && (c.kind === "agent" || c.kind === "command")) waited.set(c.taskId, { kind: c.kind, label: c.label });
     const timelines: SessionTimeline[] = [];
     const branches = new Map<string, readonly BranchMark[]>();
     for (const [id, s] of this.sessions) {
@@ -247,28 +263,60 @@ const span = (marks: readonly LaneMark[]): { readonly start: number; readonly en
   return { start, end };
 };
 
-function splitOf(lane: Lane, waited: ReadonlyMap<string, Waited>, background: readonly BackgroundSpan[] = []): readonly TimeSegment[] {
+/** Hai lời gọi cùng luồng chồng nhau: lời gọi xong sau có thể đã phải đợi lời gọi xong trước. */
+const heldUpBy = (c: Call, lane: Lane): readonly Call[] => (c.end === null ? [] : lane.calls.filter((x) => x !== c && x.end !== null && x.end > c.start && x.end < (c.end as number) && x.start < (c.end as number)));
+
+function splitOf(lane: Lane, waited: ReadonlyMap<string, Waited>, working: ReadonlyMap<Call, readonly BackgroundSpan[]>, background: readonly BackgroundSpan[] = []): readonly TimeSegment[] {
   const marks = lane.marks.map((m): LaneMark => {
     const finished = m.taskId === undefined ? undefined : waited.get(m.taskId);
     return finished === undefined ? m : { ...m, finished };
   });
   const calls = lane.calls.map((c): LaneCall => {
     const target = c.waitsFor === null ? undefined : waited.get(c.waitsFor);
-    return target === undefined ? c : { ...c, ...target, byHook: true };
+    if (target !== undefined) return { ...c, ...target };
+    const spans = working.get(c);
+    if (spans !== undefined) return { ...c, working: spans };
+    if (c.kind !== "command" && c.kind !== "tool") return c;
+    // Đi cùng một lần sửa file đang chờ duyệt: lúc đó không phải lệnh đang chạy.
+    const held = heldUpBy(c, lane).filter((x) => x.kind === "ask" || (x.kind === "file" && (x.end as number) - x.start > FILE_TOOL_LIMIT_MS));
+    return held.length === 0 ? c : { ...c, start: Math.max(c.start, ...held.map((x) => x.end as number)) };
   });
   return splitLane(marks, calls, background);
 }
 
-/** Agent chạy nền có thể được gọi tiếp sau một lúc nằm yên: chỉ tính lúc nó làm việc. */
+const JOIN_MS = 60_000;
+
+/** Lúc agent thật sự làm việc: không kể nghỉ và chưa rõ. Khoảng hở dưới một phút (khởi động, trả kết quả) vẫn là đang làm. */
 function workingSpans(segments: readonly TimeSegment[], label: string): readonly BackgroundSpan[] {
   const out: BackgroundSpan[] = [];
   for (const s of segments) {
-    if (s.kind === "idle" || s.why === "background") continue;
+    if (s.kind === "idle" || (s.kind === "unknown" && s.ms > JOIN_MS)) continue;
     const p = out.at(-1);
-    if (p !== undefined && p.end === s.start) out[out.length - 1] = { ...p, end: s.start + s.ms };
+    if (p !== undefined && s.start - p.end <= JOIN_MS) out[out.length - 1] = { ...p, end: s.start + s.ms };
     else out.push({ start: s.start, end: s.start + s.ms, label });
   }
   return out;
+}
+
+const splitPath = (p: string): readonly string[] => p.replaceAll("\\", "/").split("/").filter((x) => x !== "" && x !== ".");
+/** Thư mục sau `cd`; không đoán được (nháy, biến, `~`, `-`) thì `null`. */
+function resolved(cwd: string | null, target: string | null): string | null {
+  if (target === null) return cwd === null ? null : splitPath(cwd).join("/");
+  if (/^[~$%-]/.test(target)) return null;
+  const absolute = /^(?:[\\/]|[A-Za-z]:)/.test(target);
+  if (!absolute && cwd === null) return null;
+  const out: string[] = [];
+  for (const x of absolute ? splitPath(target) : [...splitPath(cwd as string), ...splitPath(target)]) {
+    if (x === "..") out.pop();
+    else out.push(x);
+  }
+  return out.join("/");
+}
+/** `target` vẫn nằm trong hay bao ngoài thư mục đang làm; không biết thì coi là có. */
+function sameTree(cwd: string | null, target: string | null): boolean {
+  if (cwd === null || target === null) return true;
+  const [from, to] = [`${resolved(cwd, null)}/`, resolved(cwd, target)];
+  return to === null || from.startsWith(`${to}/`) || `${to}/`.startsWith(from);
 }
 
 function timelineOf(id: string, s: Session, waited: ReadonlyMap<string, Waited>): SessionTimeline | null {
@@ -279,50 +327,69 @@ function timelineOf(id: string, s: Session, waited: ReadonlyMap<string, Waited>)
   const agentCalls = lanes.flatMap((l) => l.calls.filter((c) => c.kind === "agent")).sort((a, b) => a.start - b.start);
   const linked = new Map<Lane, number>();
   const background: BackgroundSpan[] = [];
+  const working = new Map<Call, readonly BackgroundSpan[]>();
   const agents = agentCalls.map((c, i): AgentRun => {
     const lane = c.taskId === null ? undefined : agentLanes.get(c.taskId);
     const base = { start: c.start - t0, label: c.label, background: c.background, outcome: c.background ? ("unknown" as const) : c.outcome };
     if (lane === undefined || linked.has(lane)) return { ...base, ms: null, totals: null };
     linked.set(lane, i);
-    const segments = splitOf(lane, waited);
-    if (c.background) background.push(...workingSpans(segments, c.label));
-    const totals = totalsIn(segments.filter((x) => x.why !== "background"));
-    return { ...base, ms: activeMs(totals), totals };
+    const segments = splitOf(lane, waited, new Map());
+    const spans = workingSpans(segments, c.label);
+    if (c.background) background.push(...spans);
+    // Lời gọi bắt đầu trước dòng đầu và xong sau dòng cuối của agent một chút.
+    else working.set(c, spans.map((w) => ({ ...w, start: w.start - JOIN_MS, end: w.end + JOIN_MS })));
+    return { ...base, ms: spans.reduce((n, w) => n + w.end - w.start, 0), totals: totalsIn(segments) };
   });
-  const segments = splitOf(s.main, waited, background).map((x) => ({ ...x, start: x.start - t0 }));
-  const runs = lanes.flatMap((lane) =>
-    lane.calls.flatMap((c) => {
+  const segments = splitOf(s.main, waited, working, background).map((x) => ({ ...x, start: x.start - t0 }));
+  const runs = lanes.flatMap((lane, k) =>
+    lane.calls.flatMap((c): LoopRun[] => {
       if (c.command === null) return [];
-      const ms = c.end === null || c.background || c.outcome === "refused" ? null : c.end - c.start;
-      const run: CommandRun = { start: c.start - t0, ms, label: c.label, check: c.command.check, outcome: c.outcome, background: c.background, overLimit: ms !== null && ms > limitOf(c), byHook: c.byHook, agent: linked.get(lane) ?? null, inAgent: lane !== s.main };
-      return [{ run, command: c.command }];
+      const known = c.end !== null && !c.background && c.outcome !== "refused";
+      const ms = known && heldUpBy(c, lane).length === 0 ? (c.end as number) - c.start : null;
+      const run: CommandRun = { start: c.start - t0, ms, label: c.label, check: c.command.check, outcome: c.outcome, background: c.background, overLimit: known && (c.end as number) - c.start > limitOf(c), byHook: c.byHook, agent: linked.get(lane) ?? null, inAgent: lane !== s.main };
+      const { directory, scope } = c.command.place;
+      return [{ run, command: c.command, end: c.end === null ? null : c.end - t0, lane: k, place: `${resolved(c.cwd, directory) ?? directory ?? ""}|${scope}` }];
     }),
   );
   runs.sort((a, b) => a.run.start - b.run.start);
-  const edits = lanes.flatMap((l) => l.calls.flatMap((c) => (c.edits && c.outcome === "passed" && c.end !== null ? [c.end - t0] : []))).sort((a, b) => a - b);
+  const edits = lanes.flatMap((l) => l.calls.flatMap((c): EditSpan[] => (c.edits && c.outcome === "passed" && c.end !== null ? [{ start: c.start - t0, end: c.end - t0 }] : []))).sort((a, b) => a.end - b.end);
   return {
     version: TIMELINE_VERSION,
     session: id,
     project: projectCode(s.project),
     startedAt: new Date(t0).toISOString(),
     endedAt: new Date(t1).toISOString(),
+    startCut: s.startCut,
     viaSdk: s.viaSdk,
     totals: totalsIn(segments),
     segments,
     commands: runs.map((r) => r.run),
     agents,
     unlinkedAgents: s.agents.size - linked.size,
-    loops: redLoops(runs, edits, segments),
+    loops: redLoops(runs, edits, segments, taskStarts(s.branches).map((at) => at - t0)),
     prompts: s.main.marks.flatMap((m) => (m.kind === "typed" ? [m.at - t0] : [])).sort((a, b) => a - b),
-    edits,
-    pullRequests: pullRequestsOf(s, t0),
+    edits: edits.map((e) => e.end),
+    pullRequests: pullRequestsOf(s, t0, t1),
   };
+}
+
+/** Lúc chuyển từ nhánh của một việc sang nhánh của việc khác; ghé nhánh chung rồi quay lại thì không tính. */
+function taskStarts(marks: readonly BranchMark[]): readonly number[] {
+  const out: number[] = [];
+  let current: string | null = null;
+  for (const m of [...marks].sort((a, b) => a.at - b.at)) {
+    const branch = taskBranch(m.branch);
+    if (branch === null || branch === current) continue;
+    if (current !== null) out.push(m.at);
+    current = branch;
+  }
+  return out;
 }
 
 const NEAR_MS = 5 * 60_000;
 
 /** Gộp hai nguồn tin: lệnh tạo PR thấy được, và dòng Claude Code ghi session gắn với PR. Thấy lúc tạo thì tin lúc đó. */
-function pullRequestsOf(s: Session, t0: number): readonly PullRequestMark[] {
+function pullRequestsOf(s: Session, t0: number, t1: number): readonly PullRequestMark[] {
   const links = new Map<string, number | null>();
   for (const l of s.links) {
     const seen = links.get(l.key);
@@ -334,8 +401,12 @@ function pullRequestsOf(s: Session, t0: number): readonly PullRequestMark[] {
     if (key !== null) links.delete(key);
     const code = key === null ? null : codeOf(key);
     if (code !== null && out.some((x) => x.code === code)) continue;
-    out.push({ code, at: c.at - t0, evidence: "created" });
+    out.push({ code, from: c.from - t0, at: c.at - t0, evidence: "created" });
   }
-  for (const [key, at] of links) out.push({ code: codeOf(key), at: at === null ? null : Math.max(0, at - t0), evidence: "linked" });
+  for (const [key, at] of links) {
+    // Dòng này có thể ghi ngay sau dòng hội thoại cuối, hoặc được chép lại từ lần mở trước.
+    const inside = at === null ? null : Math.min(t1, Math.max(t0, at)) - t0;
+    out.push({ code: codeOf(key), from: inside, at: inside, evidence: "linked" });
+  }
   return out.sort((a, b) => (a.at ?? Number.POSITIVE_INFINITY) - (b.at ?? Number.POSITIVE_INFINITY));
 }

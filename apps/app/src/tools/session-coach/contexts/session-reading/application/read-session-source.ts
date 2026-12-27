@@ -51,6 +51,8 @@ export interface ReadOptions {
   readonly onEvent?: (event: SessionEvent, context: EventContext) => void;
   /** Mọi dòng hội thoại được tính, kể cả dòng không có sự kiện nào (Claude nói hoặc nghĩ); gọi trước `onEvent` của dòng đó. */
   readonly onMessage?: (from: MessageSide, context: EventContext) => void;
+  /** Dòng hội thoại cũ hơn `sinceMs`: chỉ để biết file này còn phần trước không đọc. */
+  readonly onOlderMessage?: (context: EventContext) => void;
   readonly onProgress?: (done: number, total: number) => void;
 }
 
@@ -210,7 +212,12 @@ export class ReadSessionSource {
   private record(text: string, endOffset: number, file: FoundFile, o: ReadOptions, tally: SourceTally): void {
     const parsed = parseTranscriptLine(text, file.subagent);
     const r = tally.add(parsed);
-    if (!r.counted || (o.onEvent === undefined && o.onMessage === undefined)) return;
+    if (!r.counted) {
+      if (o.onOlderMessage !== undefined && parsed.kind === "message" && parsed.header.at !== null && parsed.header.at < o.sinceMs) {
+        o.onOlderMessage({ header: parsed.header, subagent: file.subagent, project: file.project, file: file.path, endOffset });
+      }
+      return;
+    }
     const context: EventContext = { header: r.header, subagent: file.subagent, project: file.project, file: file.path, endOffset };
     if (parsed.kind === "message") o.onMessage?.(parsed.from, context);
     for (const e of r.events) o.onEvent?.(e, context);

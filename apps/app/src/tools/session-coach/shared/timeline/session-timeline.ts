@@ -13,10 +13,11 @@ export const TIMELINE_VERSION = 1;
 export type TimeKind = "claude" | "command" | "agent" | "tool" | "user" | "idle" | "unknown";
 
 /**
- * `background`: Claude đã dừng và một việc nền không rõ đánh thức nó; `over_limit`: phần lệnh dài hơn hạn giờ, có thể là chờ duyệt quyền,
- * có thể là chạy lâu thật; `slow_file_tool`: đọc hay sửa file mà lâu bất thường, có thể là chờ duyệt; `no_result`: lời gọi không có kết quả.
+ * `background`: Claude đã dừng và chờ một việc nền không rõ là gì, hoặc chờ quá 30 phút; `over_limit`: phần lời gọi dài hơn hạn giờ, có thể là
+ * chờ duyệt quyền, máy ngủ, hoặc chạy lâu thật; `agent_silent`: đang chờ agent mà file của agent không có hoạt động; `slow_file_tool`: đọc hay
+ * sửa file mà lâu bất thường, có thể là chờ duyệt; `no_result`: lời gọi không có kết quả.
  */
-export type UnknownReason = "background" | "over_limit" | "slow_file_tool" | "no_result";
+export type UnknownReason = "background" | "over_limit" | "agent_silent" | "slow_file_tool" | "no_result";
 
 export type TimeTotals = Readonly<Record<TimeKind, number>>;
 
@@ -36,7 +37,10 @@ export type RunOutcome = "passed" | "failed" | "blocked" | "refused" | "unknown"
 
 export interface CommandRun {
   readonly start: number;
-  /** `null` khi không đo được: chạy nền, hoặc không có kết quả. Gồm cả lúc chờ duyệt quyền, vì log không tách. */
+  /**
+   * `null` khi không đo được: chạy nền, không có kết quả, hoặc chạy chồng với lời gọi khác mà xong sau nó (không biết là chạy lâu hay phải đợi
+   * lượt). Gồm cả lúc chờ duyệt quyền, vì log không tách.
+   */
   readonly ms: number | null;
   readonly label: string;
   /** Test, lint, typecheck, build… */
@@ -56,7 +60,7 @@ export interface AgentRun {
   readonly start: number;
   readonly label: string;
   readonly background: boolean;
-  /** Thời gian theo file riêng của agent; `null` khi không nối được file. */
+  /** Thời gian làm việc theo file riêng của agent, không kể phần chưa rõ; `null` khi không nối được file. */
   readonly ms: number | null;
   /** Agent làm gì trong thời gian đó; `null` khi không nối được file. */
   readonly totals: TimeTotals | null;
@@ -82,6 +86,8 @@ export interface PullRequestMark {
   readonly code: string | null;
   /** `null`: biết có PR mà không biết lúc nào. */
   readonly at: number | null;
+  /** Lúc bắt đầu gọi lệnh tạo: PR thuộc nhánh đang đứng lúc đó. Bằng `at` khi là `linked`. */
+  readonly from: number | null;
   readonly evidence: "created" | "linked";
 }
 
@@ -93,6 +99,8 @@ export interface SessionTimeline {
   /** ISO UTC. */
   readonly startedAt: string;
   readonly endedAt: string;
+  /** Phần đầu session cũ hơn khoảng ngày được đọc, nên không thấy lúc nhận task. */
+  readonly startCut: boolean;
   /** Session do script mở qua SDK hay `claude -p`. */
   readonly viaSdk: boolean;
   readonly totals: TimeTotals;
@@ -126,15 +134,15 @@ export interface WorkItem {
   readonly pullRequest: PullRequestMark["evidence"] | null;
   /** Trống khi `phasesMissing` khác `null`. Không có PR thì `check` kéo tới hết và không có `after_pr`. */
   readonly phases: readonly WorkPhase[];
-  readonly phasesMissing: "no_edit" | "pull_request_time_unknown" | null;
-  /** Thời gian làm việc tới lúc tạo PR; `null` khi không biết lúc tạo. */
+  readonly phasesMissing: "no_edit" | "pull_request_time_unknown" | "start_not_read" | null;
+  /** Thời gian làm việc tới lúc tạo PR. `null` khi không thấy lúc tạo (`linked` không tính), hoặc quá một phần ba là chưa rõ. */
   readonly toPullRequestMs: number | null;
 }
 
 export interface Spread {
   readonly n: number;
   readonly median: number;
-  /** Mốc của nhóm 10% cao nhất. */
+  /** 90% giá trị không vượt mốc này. */
   readonly high: number;
 }
 
@@ -145,7 +153,9 @@ export interface CommandBaseline {
   readonly sessions: number;
   readonly failed: number;
   readonly unclear: number;
-  /** Một lần chạy; `null` khi mọi lần đều không đo được. */
+  /** Không được chạy; không tính vào `runMs`. */
+  readonly blocked: number;
+  /** Một lần chạy đo được, không kể lần quá hạn giờ; `null` khi không có lần nào. */
   readonly runMs: Spread | null;
   /** Session chính chờ lệnh này bao lâu, trong các session có chạy nó. */
   readonly waitMs: Spread | null;
@@ -164,6 +174,7 @@ export interface WorkBaseline {
   readonly sessions: number;
   /** Ít hơn 5 session thì chưa có gì để so. */
   readonly enough: boolean;
+  /** Thời gian làm việc biết rõ, không kể nghỉ và chưa rõ. */
   readonly activeMs: Spread | null;
   readonly shares: Readonly<Record<Exclude<TimeKind, "idle">, Spread | null>>;
   readonly commands: readonly CommandBaseline[];
@@ -180,7 +191,7 @@ export interface ReviewReason {
   readonly ms: number;
   /** Số lần chạy hoặc số lần đỏ; `null` khi không áp dụng. */
   readonly count: number | null;
-  /** Mức giữa ở các session khác; `null` khi chưa đủ để so. */
+  /** Mức giữa ở **các session khác**; `null` khi có dưới 3 session khác để so. */
   readonly usualMs: number | null;
 }
 

@@ -33,9 +33,28 @@ describe("workCommandOf (211 AC-3)", () => {
     expect(labels[3]).toMatch(/^pnpm test#[0-9a-f]{8}$/);
     expect(labels[4]).toMatch(/^script#[0-9a-f]{8}$/);
     expect(labels[4]).toBe(labels[6]);
-    expect(names.all().get(labels[1] ?? "")).toBe("test-acme");
+    expect(names.all().get((labels[1] ?? "").replace("make test", ""))).toBe("test-acme");
     expect(of("make deploy-acme").label).toBe(labels[0]);
     expect(of("make test-acme").check).toBe(true);
+  });
+
+  it.each([
+    ["docker compose run --rm -e A=1 app pytest -q", "pytest", true],
+    ["yarn workspace web test", "yarn test", true],
+    ["make lint test", "make lint test", true],
+    ["make -n verify", "make verify", false],
+    ["tsc --version", "tsc", false],
+    ["npx playwright install chromium", "playwright", false],
+    ["mvn -s settings.xml -P prod package", "mvn package", false],
+    ["pnpm lint & pnpm test & wait", "pnpm lint + pnpm test", true],
+    ["until grep -q xong /tmp/v.log; do sleep 5; done", "sleep", false],
+    ["sleep 300; tail -5 /tmp/v.log", "sleep", false],
+  ])("%s → %s, kiểm = %s", (raw, label, check) => expect(of(raw)).toMatchObject({ label, check }));
+
+  it("chữ không giống tên thì không giữ, không băm", () => {
+    const names = new PrivateNames();
+    for (const c of ["npm run https://bob:hunter2@npm.acme.test/x", "npm run 123456", "./gradlew -PapiKey abc123 publish", "make a1b2c3d4e5f6a7b8c9", "npm run gh" + "p_R4nd0mFakeValue1234567890abcdefGH"]) of(c, names);
+    expect([...names.all().values()].filter((n) => /hunter|\d{3}/.test(n))).toEqual([]);
   });
 
   it("chương trình lạ không có đuôi file là other: có thể là bí mật chạy nhầm", () => {
@@ -57,6 +76,15 @@ describe("workCommandOf (211 AC-3)", () => {
     ["pnpm test > out.txt", false],
     ["go test ./...", false],
     ["pnpm lint src", false],
+    ["pnpm vitest --run", false],
+    ["pnpm test -- --run", false],
+    ["vitest run --config vitest.ci.ts", false],
+    ["pytest tests/", false],
+    ["go test -run TestX ./...", true],
+    ["cargo test -p x", true],
+    ["./gradlew test --tests com.x.Foo", true],
+    ["./mvnw test -Dtest=Foo", true],
+    ["turbo run test --filter=web", true],
   ])("%s: chạy một phần = %s", (raw, partial) => {
     expect(of(raw).partial).toBe(partial);
     expect(of(raw).label.endsWith("[một phần]")).toBe(partial);
@@ -74,12 +102,24 @@ describe("workCommandOf (211 AC-3)", () => {
   ])("%s: mã thoát nói lên kết quả = %s", (raw, shown) => expect(of(raw).exitShown).toBe(shown));
 
   it("nhận lệnh tạo PR; xem, liệt kê, thử thì không", () => {
-    for (const c of ["gh pr create --fill", "git push && gh pr create -t 'a' -b \"$(cat <<'EOF'\nx\nEOF\n)\"", "gh -R a/b pr create", "glab mr create"]) expect([c, of(c).createsPullRequest]).toEqual([c, true]);
-    for (const c of ["gh pr view 3", "gh pr create --help", "gh pr create --dry-run", "echo 'gh pr create'", "gh issue create"]) expect([c, of(c).createsPullRequest]).toEqual([c, false]);
+    for (const c of ["gh pr create --fill", "git push && gh pr create -t 'a' -b \"$(cat <<'EOF'\nx\nEOF\n)\"", "glab mr create"]) expect([c, of(c).createsPullRequest]).toEqual([c, "sure"]);
+    for (const c of ["gh pr create --fill 2>&1 | tail -3", "gh pr create; echo xong"]) expect([c, of(c).createsPullRequest]).toEqual([c, "hidden"]);
+    for (const c of ["gh pr view 3", "gh pr view || gh pr create --fill", "gh pr create -R a/khac", "gh pr create --web", "gh pr create --help", "gh pr create --dry-run", "echo 'gh pr create'", "gh issue create"]) expect([c, of(c).createsPullRequest]).toEqual([c, null]);
+  });
+
+  it("lệnh kiểm có sửa file, và ghi file bằng chuyển hướng, đều là có thể đã sửa", () => {
+    for (const c of ["npx prettier --write .", "pnpm lint --fix", "pnpm run lint:fix", "make generate", "make fmt", "cargo fmt", "echo x > a.ts", "cat a | tee b.ts", "find . -name x -delete"]) expect([c, of(c).mayEdit]).toEqual([c, true]);
+    for (const c of ["pnpm test > /tmp/t.log 2>&1", "make verify", "pnpm lint"]) expect([c, of(c).mayEdit]).toEqual([c, false]);
+  });
+
+  it("server và lệnh theo dõi không bao giờ xong", () => {
+    for (const c of ["pnpm dev", "docker compose up", "docker compose logs -f", "make start", "pnpm run dev:web"]) expect([c, of(c).service]).toEqual([c, true]);
+    for (const c of ["pnpm test", "make verify", "docker build .", "docker compose up -d"]) expect([c, of(c).service]).toEqual([c, false]);
   });
 
   it("chạy tách bằng &, và lệnh có thể đổi file", () => {
-    expect(of("pnpm dev &").detached).toBe(true);
+    for (const c of ["pnpm dev &", "nohup make verify > /tmp/v.log 2>&1 & echo $!"]) expect([c, of(c).detached, of(c).exitShown]).toEqual([c, true, false]);
+    expect(of("pnpm lint & pnpm test & wait")).toMatchObject({ detached: false, exitShown: false });
     expect(of("pnpm lint && pnpm test").detached).toBe(false);
     for (const c of ["sed -i s/a/b/ x.ts", "cat <<'EOF' > x.ts\na\nEOF"]) expect([c, of(c).mayEdit]).toEqual([c, true]);
     for (const c of ["sed -n 1,5p x.ts", "cat x 2>/dev/null", "ls > /dev/null"]) expect([c, of(c).mayEdit]).toEqual([c, false]);

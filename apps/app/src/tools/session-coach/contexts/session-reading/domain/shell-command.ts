@@ -112,10 +112,10 @@ function closingBrace(s: string, at: number): number {
 }
 
 type Pipeline = ReadonlyArray<readonly ParsedToken[]>;
-/** `next`: dấu nối tới chuỗi pipe sau; xuống dòng và khối `{ }` tính như `;`. */
+/** `next`: dấu nối tới chuỗi pipe sau; xuống dòng và khối `{ }` tính như `;`. `&` chỉ tách khi được yêu cầu, vì nhãn của 201 không tách. */
 interface Link {
   readonly pipeline: Pipeline;
-  readonly next: "&&" | "||" | ";";
+  readonly next: "&&" | "||" | ";" | "&";
 }
 
 /** Tách thành các chuỗi pipe nối bằng `&&`, `||`, `;`, xuống dòng, và `{ }` ở PowerShell. Không tách trong nháy hay `$(…)`. */
@@ -123,7 +123,7 @@ export function splitCommands(raw: string, shell: ShellName): readonly Pipeline[
   return splitChain(raw, shell).map((l) => l.pipeline);
 }
 
-function splitChain(raw: string, shell: ShellName): readonly Link[] {
+function splitChain(raw: string, shell: ShellName, splitBackground = false): readonly Link[] {
   const s = withoutHeredocs(raw.slice(0, MAX_COMMAND_CHARS), shell);
   const escape = shell === "bash" ? "\\" : "`";
   const links: Link[] = [];
@@ -187,6 +187,8 @@ function splitChain(raw: string, shell: ShellName): readonly Link[] {
     else if (c === "&" && s.charAt(i + 1) === "&") {
       endCommand("&&");
       i++;
+    } else if (splitBackground && shell === "bash" && c === "&" && !text.endsWith(">") && s.charAt(i + 1) !== ">") {
+      endCommand("&");
     } else if (c === "|") {
       if (s.charAt(i + 1) === "|") {
         endCommand("||");
@@ -291,7 +293,7 @@ function delegated(program: string, rest: readonly ParsedToken[], depth: number)
   if ((program === "node" || program === "tsx") && rest.some((t) => t.text === "--test")) return plain(program, "check");
   if ((program === "turbo" || program === "nx") && first === "run") {
     const task = rest.map((t) => SCRIPT_CHECK.exec(t.text)?.[1]).find((x) => x !== undefined);
-    return task === undefined ? null : plain(`${program} ${task}`, "check");
+    return task === undefined ? null : plain(`${program} ${task}`, "check", { program, args: rest });
   }
   if (program === "docker" || program === "docker-compose") {
     const at = rest.findIndex((t) => t.text === "exec");
@@ -338,28 +340,91 @@ function summarizePipeline(segments: Pipeline): Summary {
   return check ?? main;
 }
 
-/** Một lệnh trong chuỗi, đã bỏ các lệnh chuẩn bị. */
+/** Một lệnh trong chuỗi (211), đã bỏ các lệnh chuẩn bị. */
 export interface CommandPart {
   readonly label: string;
   readonly role: CommandRole;
   readonly own: ProgramCall | null;
-  /** Mã thoát của cả chuỗi có nói lên phần này xanh hay đỏ không; `pnpm test | tail`, `pnpm test; echo xong` thì không. */
+  /** Mã thoát 0 của cả chuỗi có chứng minh phần này xong tốt không; `pnpm test | tail`, `pnpm test; echo xong` thì không. */
   readonly exitShown: boolean;
+  /** Chạy tách bằng `&`: lời gọi trả về trước khi nó xong. */
+  readonly detached: boolean;
+  /** Đứng sau `||`: chỉ chạy khi lệnh trước hỏng, không biết có chạy hay không. */
+  readonly afterOr: boolean;
+  /** Output đi qua lệnh lọc dòng hay chỉ lấy phần đầu: dòng tổng kết còn lại không nói đủ. */
+  readonly filtered: boolean;
+  /** Thư mục của lệnh `cd` gần nhất đứng trước; `null` khi không có hoặc nằm trong nháy. */
+  readonly directory: string | null;
 }
 
-export function commandParts(raw: string, shell: ShellName): readonly CommandPart[] {
-  const links = splitChain(raw, shell);
-  const tokens = links.flatMap((l) => l.pipeline.map((segment) => segment.map((t) => t.text)));
-  const sets = tokens.filter((t) => t[0] === "set");
+export interface CommandChain {
+  readonly parts: readonly CommandPart[];
+  /** Có ghi ra file, hay có lệnh sửa file, ở bất kỳ đâu trong chuỗi. */
+  readonly writes: boolean;
+  /** Vòng chờ: có `sleep` và không có lệnh nào khác ngoài xem, tìm. */
+  readonly polls: boolean;
+  /** `wait`: chờ các lệnh chạy tách. */
+  readonly waits: boolean;
+}
+
+const LINE_FILTERS = words("grep egrep fgrep rg ag ack select-string findstr head awk sed jq");
+const WRITERS = words("tee out-file set-content add-content dd patch");
+const SAFE_TARGET = /^(?:&\d|\/dev\/|\/tmp\/|\$null)/;
+
+function writesFile(tokens: readonly ParsedToken[]): boolean {
+  if (tokens.some((t) => WRITERS.has(programOf(t)))) return true;
+  const program = tokens.map(programOf).find((p) => p === "sed" || p === "perl" || p === "find");
+  if (program !== undefined && tokens.some((t) => (program === "find" ? t.text === "-delete" || t.text.startsWith("-exec") : /^-[a-z]*i/.test(t.text)))) return true;
+  return tokens.some((t, i) => {
+    const m = t.quoted && t.text === "" ? null : /^1?>{1,2}(.*)$/.exec(t.text);
+    return m !== null && !SAFE_TARGET.test(m[1] === "" ? (tokens[i + 1]?.text ?? "") : (m[1] as string));
+  });
+}
+
+/** Tóm tắt phần còn lại của một lệnh chạy hộ mà 201 chưa nhận ra (`docker compose run --rm app pytest`). */
+export function innerCommand(tokens: readonly ParsedToken[]): Pick<CommandPart, "label" | "role" | "own"> {
+  const s = summarize(tokens);
+  return { label: s.label, role: s.role, own: s.own ?? null };
+}
+
+export function commandChain(raw: string, shell: ShellName): CommandChain {
+  const links = splitChain(raw, shell, true);
+  const programs = links.map((l) => l.pipeline.map((segment) => segment.map((t) => t.text)));
+  const sets = programs.flat().filter((t) => t[0] === "set");
   const pipefail = sets.some((t) => t.includes("pipefail"));
   const stops = sets.some((t) => t.some((x) => /^-[a-z]*e[a-z]*$/.test(x)));
-  return links.flatMap(({ pipeline }, i): CommandPart[] => {
+  let directory: string | null = null;
+  const parts = links.flatMap(({ pipeline, next }, i): CommandPart[] => {
+    const first = pipeline[0] ?? [];
+    const program = first[0] === undefined ? "" : programOf(first[0]);
+    if (program === "cd" || program === "pushd" || program === "set-location") directory = first.find((t, k) => k > 0 && !t.text.startsWith("-"))?.text || null;
     const s = summarizePipeline(pipeline);
     if (s.setup) return [];
-    const alone = pipeline.length === 1 || pipefail || pipeline.map((segment) => summarize(segment)).findIndex((x) => x.label === s.label) === pipeline.length - 1;
-    const chained = links.slice(i, -1).every((l) => l.next === "&&" || (l.next === ";" && stops));
-    return [{ label: s.label, role: s.role, own: s.own ?? null, exitShown: alone && chained }];
+    const at = Math.max(0, pipeline.findIndex((segment) => summarize(segment).label === s.label));
+    const alone = at === pipeline.length - 1 || pipefail;
+    // `a && b`: a đỏ thì cả chuỗi đỏ. `a; b` thì mã thoát là của b. PowerShell không có luật này.
+    const chained = links.slice(i, -1).every((l) => l.next === "&&" || (l.next === ";" && stops)) && (shell === "bash" || links.length === 1);
+    const afterOr = links[i - 1]?.next === "||";
+    return [
+      {
+        label: s.label,
+        role: s.role,
+        own: s.own ?? null,
+        exitShown: alone && chained && next !== "&" && !afterOr && first[0]?.text !== "!",
+        detached: next === "&",
+        afterOr,
+        filtered: pipeline.slice(at + 1).some((segment) => segment[0] !== undefined && LINE_FILTERS.has(programOf(segment[0]))),
+        directory,
+      },
+    ];
   });
+  const has = (name: string): boolean => programs.some((p) => p.some((segment) => segment.includes(name)));
+  return {
+    parts,
+    writes: links.some((l) => l.pipeline.some(writesFile)),
+    polls: (has("sleep") || has("start-sleep")) && parts.every((p) => p.role === "search" || p.role === "probe"),
+    waits: programs.some((p) => p[0]?.[0] === "wait"),
+  };
 }
 
 /** Tóm tắt một lệnh. Nhiều lệnh khác nhau nối nhau thì không biết cái nào hỏng: nhãn `multi`. */

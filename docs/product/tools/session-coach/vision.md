@@ -316,11 +316,11 @@ App chạy trên máy của admin (hiện là laptop Windows, sắp là Mac mini
 5. **Kết quả đầu tiên tới sau ba story thay vì hai.** Phần thêm là hồ sơ đã che. Bỏ nó thì AI chỉ thấy nhãn, và sẽ lặp lại đúng lỗi đọc nhầm của lần chạy đầu.
 6. **Nội dung độc biến thành đề xuất trông hợp lý** là rủi ro an toàn lớn nhất. Cách giảm ở mục 5b; hook và quyền để giai đoạn 2.
 
-## 10. Đề xuất thuật ngữ (chưa thêm vào `ubiquitous-language.md`)
+## 10. Đề xuất thuật ngữ (ba dòng đầu đã vào `ubiquitous-language.md` ở 211)
 
 | Thuật ngữ | Code (đề xuất) | Định nghĩa |
 |---|---|---|
-| Dòng thời gian | `SessionTimeline` | Một session chia thành các đoạn, mỗi lúc thuộc đúng một loại: Claude làm, chờ lệnh, chờ agent, chờ user, nghỉ, chưa rõ. Chỉ số và nhãn |
+| Dòng thời gian | `SessionTimeline` | Một session chia thành các đoạn, mỗi lúc thuộc đúng một loại: Claude làm, chờ lệnh, chờ agent, chờ tool khác (web, MCP; thêm ở 211), chờ user, nghỉ, chưa rõ. Chỉ số và nhãn |
 | Chặng | `WorkPhase` | Hiểu và lên kế hoạch; sửa; kiểm và sửa tới PR; sau PR |
 | Mức thường gặp | `WorkBaseline` | Số giữa và số của nhóm chậm nhất, tính trên các session cùng nguồn |
 | Hồ sơ session | `SessionDossier` | Dòng thời gian kèm trích đoạn đã che của một session, thứ duy nhất AI đọc |
@@ -361,7 +361,7 @@ Cần user trả lời:
 - **Nhớ đã đọc tới đâu** theo từng file; chạy lại không đếm trùng; session đang ghi dở thì chưa soi.
 - **Transcript bị xoá trước khi quét thì mất hẳn.** Màn hình nói khoảng ngày thật sự đã đọc.
 - **Nhường việc dịch:** quét và gọi AI là hai pha; AI chạy một lần một lúc. Trần tạm: tự soi 1 session mỗi ngày, tổng 6 lần gọi mỗi ngày kể cả session user chọn.
-- **Tự chọn session nào:** dự án được phép, đã kết thúc, lệch khỏi mức thường gặp nhất, chưa soi. Không có session nào đáng thì không gọi AI.
+- **Tự chọn session nào:** dự án được phép, đã kết thúc, nhiều phút đọng nhất (211, D-8: xếp theo độ lệch thì bỏ sót chỗ nghẽn có ở mọi session), chưa soi. Không có session nào đáng thì không gọi AI.
 
 ### 12.5 Tool nhớ gì để cải thiện liên tục
 

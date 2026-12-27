@@ -4,6 +4,7 @@ import type { SessionTimeline } from "../../../shared/timeline/session-timeline.
 import { parseSessionSource } from "../domain/session-source.ts";
 import { SECRET_SAMPLES } from "../domain/testing/secret-samples.ts";
 import { START, SessionLog } from "../domain/testing/session-log.ts";
+import { toolResult, toolUse } from "../domain/testing/transcript-samples.ts";
 import { BuildTimelines, type BuildOptions, type BuiltTimelines } from "./build-timelines.ts";
 import { ReadSessionSource } from "./read-session-source.ts";
 
@@ -61,7 +62,7 @@ describe("một session từ nhận task tới PR (211)", () => {
     ]);
     expect(t.loops).toEqual([{ label: "pnpm test", start: expect.any(Number), end: expect.any(Number), ms: expect.any(Number), reds: 2, closed: true, withoutEdit: 0 }]);
     expect(Math.round((t.loops[0]?.ms ?? 0) / M)).toBe(13);
-    expect(t.pullRequests).toEqual([{ code: expect.any(String), at: expect.any(Number), evidence: "created" }]);
+    expect(t.pullRequests).toEqual([{ code: expect.any(String), from: expect.any(Number), at: expect.any(Number), evidence: "created" }]);
     expect(b.items).toHaveLength(1);
     const item = b.items[0];
     expect(item).toMatchObject({ joinedBy: "branch", pullRequest: "created", phasesMissing: null });
@@ -236,6 +237,162 @@ describe("nối session với PR (211 AC-4)", () => {
   });
 });
 
+describe("không nói sai mà tự tin (vòng review 1)", () => {
+  const hours = 60;
+
+  it("AC-2: việc nền chờ quá 30 phút là chưa rõ; server bị dừng không phải Claude chờ lệnh", async () => {
+    const bg = (command: string, minutes: number): SessionLog =>
+      new SessionLog(S(1)).user().claude(6).bash(command, 0.1, "x", { extra: { toolUseResult: { backgroundTaskId: "b1" } } }).claude(1).finished("b1", minutes).claude(1);
+    const night = await build([{ log: bg("make verify", 10 * hours) }]);
+    expect(minutes(only(night).totals)).toMatchObject({ unknown: 600 });
+    expect(only(night).segments.find((s) => s.kind === "unknown")).toMatchObject({ why: "background", label: "make verify" });
+    expect(night.candidates).toEqual([]);
+    expect(minutes(only(await build([{ log: bg("pnpm dev", 25) }])).totals)).toMatchObject({ unknown: 25 });
+  });
+
+  it("AC-2: chờ TaskOutput, web, MCP, agent không nối được file cũng có hạn", async () => {
+    const wait = new SessionLog(S(1)).user().bash("make verify", 0.1, "x", { extra: { toolUseResult: { backgroundTaskId: "b1" } } }).call("TaskOutput", { task_id: "b1" }, 600).claude(1);
+    expect(minutes(only(await build([{ log: wait }])).totals)).toMatchObject({ command: 10.1, unknown: 590 });
+    const web = new SessionLog(S(1)).user().call("mcp__x__y", {}, 25).claude(1);
+    expect(minutes(only(await build([{ log: web }])).totals)).toEqual({ tool: 10, unknown: 15, claude: 1 });
+    const agent = new SessionLog(S(1)).user().call("Agent", {}, 490).claude(1);
+    expect(minutes(only(await build([{ log: agent }])).totals)).toEqual({ agent: 30, unknown: 460, claude: 1 });
+  });
+
+  it("AC-5: máy ngủ lúc agent chạy: chỉ tính lúc agent có hoạt động", async () => {
+    const main = new SessionLog(S(1)).user().claude(1).call("Agent", {}, 490, { extra: { toolUseResult: { agentId: "a1" } } }).claude(1);
+    const sub = new SessionLog(S(1), 1).user().claude(2).claude(480).claude(8);
+    const t = only(await build([{ log: main }, { log: sub, agent: "a1" }]));
+    expect(t.agents[0]?.ms).toBe(10 * M);
+    expect(t.totals.agent).toBeLessThan(14 * M);
+    expect(t.segments.find((s) => s.why === "agent_silent")?.ms).toBeGreaterThan(470 * M);
+  });
+
+  it("AC-2: lời gọi mất kết quả rồi Claude hay user đi tiếp vẫn là chưa rõ", async () => {
+    const lost = (then: (l: SessionLog) => SessionLog): SessionLog => then(new SessionLog(S(1)).user().claude(1).call("Bash", { command: "pnpm test" }, 0, null));
+    for (const log of [lost((l) => l.claude(8)), lost((l) => l.user("sao rồi", 8))]) expect(minutes(only(await build([{ log }])).totals)).toMatchObject({ unknown: 8 });
+  });
+
+  it("AC-4: tạo PR hỏng mà mã thoát bị che, hay PR có sẵn, thì không phải vừa tạo", async () => {
+    const attempt = (command: string, out: string): SessionLog => new SessionLog(S(1)).user().claude(5).edit().claude(2).bash(command, 0.1, out).claude(20);
+    for (const [command, out] of [
+      ["gh pr create --fill 2>&1 | tail -3", "pull request create failed: GraphQL: No commits between main and feat/a"],
+      ["gh pr create --fill; echo xong", "aborted: you must first push the current branch\nxong"],
+      ["gh pr view --json url -q .url || gh pr create --fill", "https://github.com/acme/shop/pull/3"],
+      ["git push && gh pr create --fill || true", "remote: View pull request for feat/a: https://github.com/acme/shop/pull/3"],
+      ["cd ../docs && gh pr create --fill", "https://github.com/acme/docs/pull/3"],
+      ["gh pr create -R acme/docs --fill", "https://github.com/acme/docs/pull/3"],
+    ] as const) {
+      const b = await build([{ log: attempt(command, out) }]);
+      expect([command, only(b).pullRequests, b.items[0]?.toPullRequestMs]).toEqual([command, [], null]);
+    }
+    const real = await build([{ log: attempt("gh pr list --json url | cat; gh pr create --fill", "[{\"url\":\"https://github.com/acme/shop/pull/3\"}]\nhttps://github.com/acme/shop/pull/9").pullRequestLink(9) }]);
+    expect(only(real).pullRequests).toMatchObject([{ evidence: "created" }]);
+  });
+
+  it("AC-4: tên PR có chữ 'already exists' vẫn là PR mới", async () => {
+    const log = new SessionLog(S(1)).user().edit().bash("gh pr create --fill", 1, "Creating pull request for feat/a: user already exists\nhttps://github.com/acme/shop/pull/9").claude(1);
+    expect(only(await build([{ log }])).pullRequests).toHaveLength(1);
+  });
+
+  it("AC-4: chỉ thấy session gắn với PR thì không có số tới lúc tạo PR", async () => {
+    const b = await build([{ log: new SessionLog(S(1)).user().claude(5).edit().bash("gh pr view 12", 0.1).pullRequestLink(12).claude(1) }]);
+    expect(b.items[0]).toMatchObject({ pullRequest: "linked", toPullRequestMs: null });
+  });
+
+  it("AC-4: tạo PR rồi đổi nhánh trong cùng lệnh: PR thuộc nhánh cũ; dòng gắn PR ghi sau dòng cuối vẫn được tính", async () => {
+    const log = new SessionLog(S(1)).user().claude(5).edit();
+    log.call("Bash", { command: "gh pr create --fill && git checkout -b feat/b" }, 1, { text: "https://github.com/acme/shop/pull/7", extra: { gitBranch: "feat/b" } });
+    log.branch = "feat/b";
+    log.user("task kế").claude(4).edit().bash("gh pr create --fill", 1, "https://github.com/acme/shop/pull/8").claude(1);
+    const items = (await build([{ log }])).items;
+    expect(items.map((i) => Math.round((i.toPullRequestMs ?? 0) / M)).sort()).toEqual([5, 6]);
+    const tail = await build([{ log: new SessionLog(S(1)).user().edit().claude(5).wait(0.01).pullRequestLink(7) }]);
+    expect(tail.items[0]).toMatchObject({ pullRequest: "linked" });
+  });
+
+  it("AC-4: nối qua chuỗi ba session cùng gắn PR, không phụ thuộc thứ tự", async () => {
+    const a = new SessionLog(S(1)).user().edit().pullRequestLink(7).claude(1);
+    const b = Object.assign(new SessionLog(S(2), 60), { branch: null }).user().pullRequestLink(7).pullRequestLink(8).claude(1);
+    const c = Object.assign(new SessionLog(S(3), 120), { branch: null }).user().pullRequestLink(8).claude(1);
+    for (const order of [[a, b, c], [c, b, a], [b, c, a]]) expect((await build(order.map((log) => ({ log })))).items.map((i) => i.parts.length)).toEqual([3]);
+  });
+
+  it("AC-4: giao task kế khi còn ở nhánh cũ đã có PR thì phần ở main thuộc task kế; quay về main làm chuyện khác thì không thuộc việc cũ", async () => {
+    const log = new SessionLog(S(1)).user().claude(2).edit().bash("gh pr create", 1, "https://github.com/acme/shop/pull/7").claude(1).user("task B", 1);
+    log.branch = "main";
+    log.claude(11).claude(10).claude(10);
+    log.branch = "feat/b";
+    log.edit().bash("gh pr create", 1, "https://github.com/acme/shop/pull/8").claude(1);
+    const items = (await build([{ log }])).items;
+    expect(items.map((i) => Math.round((i.toPullRequestMs ?? 0) / M)).sort((x, y) => x - y)).toEqual([3, 32]);
+    const away = new SessionLog(S(1)).user().claude(2).edit().claude(1);
+    away.branch = "main";
+    away.claude(1).user("chuyện khác").claude(50);
+    expect((await build([{ log: away }])).items[0]?.phases.map((p) => [p.phase, minutes(p.totals)])).toEqual([["understand", { claude: 2 }], ["change", { claude: 2 }]]);
+  });
+
+  it("AC-4: phần đầu session không được đọc thì nói rõ, không cho số", async () => {
+    const log = new SessionLog(S(1)).user().claude(40).edit().bash("gh pr create", 1, "https://github.com/acme/shop/pull/7").claude(1);
+    const b = await build([{ log }], { sinceMs: START + 38 * M });
+    expect(only(b).startCut).toBe(true);
+    expect(b.items[0]).toMatchObject({ phasesMissing: "start_not_read", toPullRequestMs: null });
+  });
+
+  it("AC-4: phần lớn thời gian tới PR là chưa rõ thì không cho số", async () => {
+    const log = new SessionLog(S(1)).user().claude(5).edit().bash("git push", 600).bash("gh pr create", 1, "https://github.com/acme/shop/pull/7").claude(1);
+    expect((await build([{ log }])).items[0]).toMatchObject({ pullRequest: "created", toPullRequestMs: null });
+  });
+
+  it("AC-6: ba agent cùng chạy test không phải chạy lại ba lần; sửa và chạy cùng lượt là có sửa", async () => {
+    const main = new SessionLog(S(1)).user().claude(9);
+    const sub = (n: number): SessionLog => new SessionLog(S(1), n * 0.1).user().red("pnpm test", 2).claude(1);
+    const parallel = await build([{ log: main }, ...[1, 2, 3].map((n) => ({ log: sub(n), agent: `a${n}` }))]);
+    expect(only(parallel).loops.map((l) => [l.reds, l.withoutEdit])).toEqual([[1, 0], [1, 0], [1, 0]]);
+    const log = new SessionLog(S(1)).user().red("pnpm test", 1);
+    const at = (minutes: number): object => ({ sessionId: S(1), gitBranch: "feat/a", timestamp: new Date(START + minutes * M).toISOString() });
+    log.lines.push(toolUse("e1", "Edit", { file_path: "/w/app/a.ts" }, at(2) as Record<string, unknown>), toolUse("b1", "Bash", { command: "pnpm test" }, at(2.001) as Record<string, unknown>));
+    log.lines.push(toolResult("e1", "ok", false, at(2.01) as Record<string, unknown>), toolResult("b1", "Exit code 1\n1 failed", true, at(3) as Record<string, unknown>));
+    expect(only(await build([{ log }])).loops).toMatchObject([{ reds: 2, withoutEdit: 0 }]);
+  });
+
+  it("AC-6: test ở hai gói là hai vòng; `cd` tới đúng chỗ đang đứng thì vẫn là một; sang nhánh khác thì vòng cũ đóng lại", async () => {
+    const two = new SessionLog(S(1), 0, { cwd: "/w/app" }).user().red("cd a && pnpm test", 1).edit().bash("cd b && pnpm test", 1).claude(1);
+    expect(only(await build([{ log: two }])).loops).toMatchObject([{ reds: 1, closed: false }]);
+    const same = new SessionLog(S(1), 0, { cwd: "/w/app" }).user().red("pnpm test", 1).edit().bash("cd /w/app && pnpm test", 1).claude(1);
+    expect(only(await build([{ log: same }])).loops).toMatchObject([{ reds: 1, closed: true }]);
+    const next = new SessionLog(S(1)).user().red("pnpm test", 1);
+    next.branch = "feat/b";
+    next.user("task kế").red("pnpm test", 1).red("pnpm test", 1).bash("pnpm test", 1).claude(1);
+    expect(only(await build([{ log: next }])).loops).toMatchObject([{ reds: 1, closed: false }, { reds: 2, closed: true }]);
+  });
+
+  it("AC-7: lần bị chặn, lần quá hạn giờ, lần chạy chồng không vào thời gian một lần chạy", async () => {
+    const hook = "PreToolUse:Bash hook error: [x]: không được chạy lúc này";
+    const log = new SessionLog(S(1)).user().bash("make verify", 0.02, hook, { error: true }).bash("make verify", 0.02, hook, { error: true }).bash("make verify", 9).bash("make verify", 300).claude(1);
+    const b = await build([{ log }], { hookRules: [{ marker: "[chạy hộ]", passed: ["đạt"], failed: ["hỏng"] }] });
+    expect(b.baseline.commands).toMatchObject([{ label: "make verify", runs: 4, blocked: 2, runMs: { n: 1, median: 9 * M } }]);
+    const both = new SessionLog(S(1)).user();
+    const at = (minutes: number): Record<string, unknown> => ({ sessionId: S(1), gitBranch: "feat/a", timestamp: new Date(START + minutes * M).toISOString() });
+    both.lines.push(toolUse("l1", "Bash", { command: "pnpm lint" }, at(1)), toolUse("t1", "Bash", { command: "pnpm typecheck" }, at(1)), toolResult("l1", "", false, at(5)), toolResult("t1", "", false, at(6)));
+    expect(only(await build([{ log: both }])).commands.map((c) => c.ms)).toEqual([4 * M, null]);
+  });
+
+  it("AC-8: lệnh đi cùng một lần sửa file chờ duyệt không phải là lệnh chậm", async () => {
+    const log = new SessionLog(S(1)).user().claude(10);
+    const at = (minutes: number): Record<string, unknown> => ({ sessionId: S(1), gitBranch: "feat/a", timestamp: new Date(START + minutes * M).toISOString() });
+    log.lines.push(toolUse("e1", "Edit", { file_path: "/w/app/a.ts" }, at(10)), toolUse("g1", "Bash", { command: "git status" }, at(10)), toolResult("e1", "ok", false, at(17)), toolResult("g1", "ok", false, at(17.05)));
+    const b = await build([{ log }]);
+    expect(minutes(only(b).totals)).toMatchObject({ unknown: 7 });
+    expect(b.candidates).toEqual([]);
+  });
+
+  it("AC-4: sửa ghi nhớ hay file nháp ngoài dự án chưa phải là bắt đầu sửa", async () => {
+    const log = new SessionLog(S(1)).user().claude(1).edit("/home/x/.claude/projects/p/memory/a.md").edit("/tmp/nhap.py").claude(30).edit().claude(1);
+    expect(minutes(((await build([{ log }])).items[0]?.phases[0] ?? { totals: { claude: 0, command: 0, agent: 0, tool: 0, user: 0, idle: 0, unknown: 0 } }).totals)).toEqual({ claude: 31 });
+  });
+});
+
 describe("mức thường gặp và session đáng soi (211 AC-7, AC-8)", () => {
   const normal = (n: number, testMinutes = 2): SessionLog => Object.assign(new SessionLog(S(n), n * 1000), { branch: `feat/${n}` }).user().claude(10).edit().bash("pnpm test", testMinutes, "1 passed").bash("gh pr create", 0.5, `https://github.com/acme/shop/pull/${n}`).claude(1);
 
@@ -284,6 +441,27 @@ describe("mức thường gặp và session đáng soi (211 AC-7, AC-8)", () => 
     late.edit().bash("gh pr create", 0.5, "https://github.com/acme/shop/pull/9").claude(1);
     const b = await build([...[1, 2, 3, 4, 5].map((n) => ({ log: normal(n) })), { log: late }]);
     expect(b.candidates).toMatchObject([{ session: S(9), reasons: [{ code: "slow_to_pull_request" }] }]);
+  });
+
+  it("số giữa, tỉ lệ, agent, chặng của các session khác nhau; mức thường gặp không gồm chính session đang xét", async () => {
+    const files = [2, 6, 10, 40].map((m, i) => ({ log: normal(i + 1, m) }));
+    const agents = Object.assign(new SessionLog(S(9), 9000), { branch: "feat/9" }).user().claude(5).call("Agent", { subagent_type: "Explore" }, 5).claude(1);
+    const b = await build([...files, { log: agents }]);
+    expect(b.baseline.commands[0]).toMatchObject({ label: "pnpm test", waitMs: { n: 4, median: 8 * M, high: 10 * M }, runMs: { n: 3, median: 6 * M } });
+    expect(b.baseline.phases.understand).toMatchObject({ n: 3 });
+    expect(b.baseline.agents).toMatchObject([{ label: "Explore", runs: 1, sessions: 1, runMs: null }]);
+    expect(b.baseline.shares.command).toMatchObject({ n: 5 });
+    expect(b.baseline.shares.command?.high).toBeLessThan(0.8);
+    expect(b.candidates.find((c) => c.session === S(2))?.reasons).toMatchObject([{ code: "command_wait", ms: 6 * M, usualMs: 10 * M }]);
+  });
+
+  it("việc trải hai session: chỉ vào session làm nhiều trước lúc có PR, không phải session để mở lâu", async () => {
+    const work = Object.assign(new SessionLog(S(20), 20_000), { branch: "feat/20" }).user();
+    for (let i = 0; i < 8; i++) work.claude(10);
+    work.edit().bash("gh pr create", 0.5, "https://github.com/acme/shop/pull/20").claude(1);
+    const later = Object.assign(new SessionLog(S(21), 30_000), { branch: "feat/20" }).user().claude(6).user("xong chưa", 600).claude(1);
+    const b = await build([...[1, 2, 3, 4, 5].map((n) => ({ log: normal(n) })), { log: work }, { log: later }]);
+    expect(b.candidates.map((c) => c.session)).toEqual([S(20)]);
   });
 
   it("nguồn trống", async () => {

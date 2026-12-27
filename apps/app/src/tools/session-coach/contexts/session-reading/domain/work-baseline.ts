@@ -1,5 +1,6 @@
 import type { AgentBaseline, CommandBaseline, ReviewCandidate, ReviewReason, SessionTimeline, Spread, TimeKind, TimeSegment, WorkBaseline, WorkItem, WorkPhaseName } from "../../../shared/timeline/session-timeline.ts";
-import { activeMs, totalsIn } from "./lane-time.ts";
+import { activeMs, knownMs, totalsIn } from "./lane-time.ts";
+import { MOSTLY_UNKNOWN } from "./work-items.ts";
 
 const MINUTE = 60_000;
 /** Session không có dòng mới trong một giờ thì coi là đã xong. */
@@ -16,17 +17,17 @@ const AGENT_WAIT_MS = 10 * MINUTE;
 const AGENT_SHARE = 0.3;
 const MANY_REDS = 3;
 const SLOW_FACTOR = 1.5;
-const MOSTLY_UNKNOWN = 1 / 3;
 
 export function spreadOf(values: readonly number[]): Spread | null {
   if (values.length === 0) return null;
   const v = [...values].sort((a, b) => a - b);
-  const at = (p: number): number => v[Math.max(0, Math.ceil(p * v.length) - 1)] as number;
-  return { n: v.length, median: at(0.5), high: at(0.9) };
+  const middle = v.length / 2;
+  const median = v.length % 2 === 1 ? (v[Math.floor(middle)] as number) : ((v[middle - 1] as number) + (v[middle] as number)) / 2;
+  return { n: v.length, median, high: v[Math.ceil(0.9 * v.length) - 1] as number };
 }
 
 /** Session đem so được: đã kết thúc, do người mở, và đủ dài để có quy trình mà nói. */
-export const comparable = (t: SessionTimeline, now: number): boolean => !t.viaSdk && now - Date.parse(t.endedAt) >= ENDED_AFTER_MS && activeMs(t.totals) >= MIN_ACTIVE_MS;
+export const comparable = (t: SessionTimeline, now: number): boolean => !t.viaSdk && now - Date.parse(t.endedAt) >= ENDED_AFTER_MS && knownMs(t.totals) >= MIN_ACTIVE_MS;
 
 /** Session chính chờ từng lệnh bao lâu. */
 function waits(t: SessionTimeline): ReadonlyMap<string, number> {
@@ -66,7 +67,8 @@ export function baselineOf(all: readonly SessionTimeline[], items: readonly Work
         sessions: sessions.length,
         failed: rows.filter((r) => r.c.outcome === "failed").length,
         unclear: rows.filter((r) => r.c.outcome === "unknown").length,
-        runMs: spreadOf(numbers(rows.map((r) => r.c.ms))),
+        blocked: rows.filter((r) => r.c.outcome === "blocked").length,
+        runMs: spreadOf(numbers(rows.map((r) => (r.c.outcome === "blocked" || r.c.overLimit ? null : r.c.ms)))),
         waitMs: spreadOf(wait),
         total: wait.reduce((a, b) => a + b, 0),
       };
@@ -83,11 +85,12 @@ export function baselineOf(all: readonly SessionTimeline[], items: readonly Work
     .slice(0, MAX_ROWS);
   // Việc chỉ gồm session quá ngắn hay đang chạy thì không đem so.
   const finished = items.filter((i) => i.toPullRequestMs !== null && i.parts.some((p) => known.has(p.session)));
-  const phaseOf = (phase: WorkPhaseName): Spread | null => spreadOf(finished.flatMap((i) => i.phases.filter((p) => p.phase === phase).map((p) => activeMs(p.totals))));
+  // Việc không có chặng nào đó (tạo PR luôn, không chạy kiểm) thì chặng ấy là 0, không phải bỏ ra ngoài.
+  const phaseOf = (phase: WorkPhaseName): Spread | null => spreadOf(finished.map((i) => i.phases.filter((p) => p.phase === phase).reduce((n, p) => n + activeMs(p.totals), 0)));
   return {
     sessions: timelines.length,
     enough: timelines.length >= ENOUGH_SESSIONS,
-    activeMs: spreadOf(timelines.map((t) => activeMs(t.totals))),
+    activeMs: spreadOf(timelines.map((t) => knownMs(t.totals))),
     shares: { claude: shareOf("claude"), command: shareOf("command"), agent: shareOf("agent"), tool: shareOf("tool"), user: shareOf("user"), unknown: shareOf("unknown") },
     commands,
     agents,
@@ -112,28 +115,44 @@ function covered(segments: readonly TimeSegment[], spans: ReadonlyArray<readonly
  * **mọi** session thì không lệch khỏi mức thường gặp, mà lại đáng sửa nhất.
  */
 export function reviewCandidates(all: readonly SessionTimeline[], items: readonly WorkItem[], baseline: WorkBaseline, now: number): readonly ReviewCandidate[] {
-  const usualWait = new Map(baseline.commands.map((c) => [`${c.project}|${c.label}`, c.waitMs]));
-  const usual = (s: Spread | null | undefined): number | null => (s !== null && s !== undefined && s.n >= ENOUGH_FOR_USUAL ? s.median : null);
+  const sessions = all.filter((t) => comparable(t, now));
+  const waited = new Map<string, Array<{ readonly session: string; readonly ms: number }>>();
+  for (const t of sessions) {
+    const mine = waits(t);
+    for (const label of new Set(t.commands.map((c) => c.label))) {
+      const key = `${t.project}|${label}`;
+      waited.set(key, [...(waited.get(key) ?? []), { session: t.session, ms: mine.get(label) ?? 0 }]);
+    }
+  }
+  const usualWait = (t: SessionTimeline, label: string): number | null => {
+    const others = (waited.get(`${t.project}|${label}`) ?? []).filter((w) => w.session !== t.session).map((w) => w.ms);
+    return others.length >= ENOUGH_FOR_USUAL ? (spreadOf(others)?.median ?? null) : null;
+  };
+  const bySession = new Map(sessions.map((t) => [t.session, t]));
   const pr = baseline.toPullRequestMs;
   const slow = new Map<string, ReviewReason>();
   for (const i of items) {
     if (pr === null || pr.n < ENOUGH_SESSIONS || i.toPullRequestMs === null || i.toPullRequestMs < pr.high || i.toPullRequestMs < SLOW_FACTOR * pr.median) continue;
-    // Việc trải nhiều session: chỉ vào session chiếm phần lớn nhất.
-    const longest = [...i.parts].sort((a, b) => b.to - b.from - (a.to - a.from))[0];
-    if (longest !== undefined) slow.set(longest.session, { code: "slow_to_pull_request", label: null, ms: i.toPullRequestMs, count: null, usualMs: pr.median });
+    // Việc trải nhiều session: chỉ vào session làm nhiều nhất trước lúc có PR.
+    const before = i.parts.map((p) => {
+      const t = bySession.get(p.session);
+      const made = t?.pullRequests.find((m) => m.evidence === "created" && m.from !== null && m.from >= p.from && m.from <= p.to)?.at ?? p.to;
+      return { session: p.session, ms: t === undefined ? 0 : activeMs(totalsIn(t.segments, p.from, Math.min(p.to, made))) };
+    });
+    const longest = before.sort((a, b) => b.ms - a.ms)[0];
+    if (longest !== undefined && longest.ms > 0) slow.set(longest.session, { code: "slow_to_pull_request", label: null, ms: i.toPullRequestMs, count: null, usualMs: pr.median });
   }
   const out: ReviewCandidate[] = [];
-  for (const t of all) {
-    if (!comparable(t, now)) continue;
+  for (const t of sessions) {
     const active = activeMs(t.totals);
     /** Phần chưa rõ không được làm một lệnh chờ lâu trông nhỏ đi. */
-    const clear = active - t.totals.unknown;
+    const clear = knownMs(t.totals);
     const reasons: ReviewReason[] = [];
     const spans: Array<readonly [number, number]> = [];
     const spansOf = (match: (s: TimeSegment) => boolean): void => void spans.push(...t.segments.filter(match).map((s) => [s.start, s.start + s.ms] as const));
     for (const [label, ms] of [...waits(t)].sort((a, b) => b[1] - a[1])) {
       if (ms < WAIT_MS || ms < WAIT_SHARE * clear) continue;
-      reasons.push({ code: "command_wait", label, ms, count: t.commands.filter((c) => c.label === label && !c.inAgent).length, usualMs: usual(usualWait.get(`${t.project}|${label}`)) });
+      reasons.push({ code: "command_wait", label, ms, count: t.commands.filter((c) => c.label === label && !c.inAgent && c.outcome !== "blocked").length, usualMs: usualWait(t, label) });
       spansOf((s) => s.kind === "command" && s.label === label);
     }
     if (t.totals.agent >= AGENT_WAIT_MS && t.totals.agent >= AGENT_SHARE * clear) {
