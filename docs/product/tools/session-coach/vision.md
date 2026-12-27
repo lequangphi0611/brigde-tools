@@ -1,78 +1,128 @@
 # Vision: Session Coach (tool trong Bridge Tools)
 
-- Trạng thái: phương án đã duyệt (GATE 2, 2026-12-26); lộ trình ở [roadmap.md](roadmap.md) đã duyệt (GATE 3, 2026-12-26)
-- Ngày: 2026-12-26
-- Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug `session-coach`. Phần đầu tiên là **chuyên gia harness**; chuyên gia prompt ở giai đoạn sau
+- Trạng thái: **kế hoạch mới, CHỜ USER DUYỆT** (viết lại 2026-12-27). Bản đã duyệt trước đó (GATE 2 và 3, 2026-12-26) nằm ở commit `95a09746`; phần nào của nó còn hiệu lực ghi ở mục 12
+- Ngày: 2026-12-26, viết lại 2026-12-27
+- Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug `session-coach`. Lộ trình: [roadmap.md](roadmap.md)
+
+**Một câu:** một AI chạy nền tự đọc các session Claude Code của admin, tìm chỗ quy trình bị nghẽn từ lúc nhận task tới lúc tạo PR, rồi đề xuất cách sửa cụ thể. Admin chỉ xem và duyệt, hoặc chỉ một session để AI soi kỹ.
+
+Đo thời gian là phương tiện bên trong tool. Admin không phải tự chạy script đo, không phải đọc bảng số.
 
 ## Nhật ký quyết định
 
 | Ngày | Quyết định | Ai chốt |
 |---|---|---|
-| 2026-12-26 | Trọng tâm là **harness engineering** (cấu hình quanh Claude Code), không phải dạy viết prompt | user |
+| 2026-12-26 | Trọng tâm là **harness engineering** (cách làm việc quanh Claude Code), không phải dạy viết prompt | user |
 | 2026-12-26 | Bot **tự chạy nền** trên session Claude Code của user, tìm chỗ vướng rồi đề xuất | user |
 | 2026-12-26 | Người dùng **tự nhập đường dẫn** nguồn transcript; bao được Windows và WSL, tương lai cả Mac | user |
-| 2026-12-26 | Yêu cầu trả lời: **member có dùng được không**. Đây là câu hỏi, chưa phải quyết định mở cho member (trả lời ở mục 7) | user |
 | 2026-12-26 | GATE 1: Claude Code chạy ở **cả cmd và WSL**; ưu tiên WSL trước cũng được | user |
-| 2026-12-26 | GATE 1: muốn "có 1 chuyên gia là bot AI tự phân tích thói quen và đưa ra giải pháp và giúp tôi cải thiện liên tục". **Tự chạy và liên tục là giá trị cốt lõi**, nên bản chỉ là skill gọi tay không đạt. Chưa thử `/insights`: vẫn nên thử, không chặn | user |
-| 2026-12-26 | GATE 1: dùng **AI của app Bridge Tools**, không mở đường riêng. Lý do user nêu: "vì cùng bản" (hệ quả: mục 5, "Đường đi của AI") | user |
+| 2026-12-26 | GATE 1: muốn "có 1 chuyên gia là bot AI tự phân tích thói quen và đưa ra giải pháp và giúp tôi cải thiện liên tục". **Tự chạy và liên tục là giá trị cốt lõi** | user |
+| 2026-12-26 | GATE 1: dùng **AI của app Bridge Tools**, không mở đường riêng ("vì cùng bản") | user |
 | 2026-12-26 | GATE 1: bản đầu **chỉ admin**; member dùng **skill cục bộ** ở bước sau | user |
-| 2026-12-26 | GATE 1: **tạm dừng Prompt Coach 036–047**. Sau này thêm một bot cải thiện prompt trên cùng transcript, vì transcript có sẵn prompt | user |
-| 2026-12-26 | Yêu cầu thêm: dữ liệu lớn nên bot phải **có kiến thức về harness** (chia nhiều subagent tuỳ thiết kế), tận dụng cache, batches, workflow, agents (cách đáp ứng: mục 12.9) | user |
-| 2026-12-26 | GATE 2: chọn **phương án B với 2 vai AI** (chuyên gia, phản biện) do code điều phối, không tool | user |
-| 2026-12-26 | GATE 2: **không cần lựa chọn AI riêng, không cần tự dừng khi nơi nhận đổi**. Bot dùng AI đang cấu hình của app; WSL vẫn cùng AI của app. Khác khuyến nghị của advisor | user |
-| 2026-12-26 | GATE 2: đổi tên thành **Session Coach** (`session-coach`) | user |
-| 2026-12-26 | Về việc chuyển app sang Mac mini: "Sau khi chuyển thì phải setting lại path máy (đối với admin)". Tức là **app đọc theo đường dẫn trên chính máy chạy app**; chuyển máy thì admin nhập lại đường dẫn. Không làm bộ thu đẩy về app trong MVP | user |
-| 2026-12-27 | Sau lần chạy thật đầu tiên ở WSL: kết quả từ hook chiếm phần lớn lỗi, nên đưa **phần đếm** hook, quyền, sai tham số từ giai đoạn 2 lên; phần đề xuất giữ nguyên ở giai đoạn 2 | user chọn "Mở phiên sửa" theo đề xuất của orchestrator |
+| 2026-12-26 | GATE 1: **tạm dừng Prompt Coach 036–047** | user |
+| 2026-12-26 | Dữ liệu lớn nên bot phải có kiến thức về harness, tận dụng cache, batches, workflow, agents (mục 12.9) | user |
+| 2026-12-26 | GATE 2: phương án B với 2 vai AI (chuyên gia, phản biện) do code điều phối, không tool | user |
+| 2026-12-26 | GATE 2: **không cần lựa chọn AI riêng, không cần tự dừng khi nơi nhận đổi** | user |
+| 2026-12-26 | GATE 2: tên **Session Coach** (`session-coach`) | user |
+| 2026-12-26 | App đọc theo đường dẫn trên chính máy chạy app; chuyển sang Mac mini thì admin nhập lại đường dẫn | user |
+| 2026-12-27 | Đếm hook, quyền, sai tham số từ sớm (vòng sửa bộ lọc 1) | user chọn "Mở phiên sửa" |
+| 2026-12-27 | **Đổi hướng:** phân tích toàn diện quy trình ("đo lệnh chạy lâu mau", "flow call agent thế nào, khi nhận task cho tới tạo pr thì đang làm gì có điểm nghẽn gì không") thay vì "phân tích trùng lặp prompt đơn thuần" | user |
+| 2026-12-27 | User chọn được một session để **AI của tool** soi kỹ | user |
+| 2026-12-27 | Xác nhận mục tiêu: AI chạy nền tự đọc, tự tìm điểm nghẽn, tự đề xuất; user chỉ duyệt ("Đúng đó"). Không được lệch thành việc đo cho có số | user |
+| 2026-12-27 | "ngoài đo thời gian ra tôi nghĩ nó nên làm được nhiều hơn"; đồng ý năm loại phát hiện thêm và thứ tự ở mục 4 | user ("Đồng ý") |
 
-### Đề xuất, user chưa xác nhận
+### Đề xuất, user chưa duyệt
 
-| Đề xuất | Của ai |
+| Đề xuất | Đổi gì so với bản đã duyệt |
 |---|---|
-| Luồng: code lọc tín hiệu (không AI) → che bí mật → AI phân tích theo lô, chỉ đoạn quanh tín hiệu → gộp, chỉ báo khi lặp (ngưỡng tạm 3 session) → đề xuất kèm bằng chứng và diff → user duyệt → đếm lại trước/sau | orchestrator |
-| Không tự áp dụng; quyền và hook luôn cần duyệt; không chép giá trị bí mật | orchestrator |
-| M0 là script đo chỉ đọc, in số đếm; làm trước hai loại: lỗi Bash lặp và prompt lặp | orchestrator |
-| Phân biệt thiếu biến môi trường với sai cú pháp shell; không gộp lỗi giữa Windows và WSL | orchestrator |
-| Chỉ sửa được đường dẫn khi ngồi ở máy server | strategist |
-| Các ngưỡng G1–G5 (mục 3) | strategist |
-| Trần 6 lần gọi AI mỗi ngày | advisor |
+| AI đọc **trích đoạn hội thoại đã che** của session được soi (mục 5b) | GATE 2 chọn B vì AI chỉ thấy tín hiệu đã lọc |
+| Danh sách dự án **cho phép** AI đọc, mặc định trống, thay danh sách loại trừ | Bản cũ: đọc hết, trừ dự án bị loại |
+| Hỏi lại khi AI của app đổi nơi nhận | Khác quyết định GATE 2, vì giờ gửi nhiều chữ hơn |
+| Bỏ bước chấm tay 20 mẫu và mốc G1 cũ; điểm dừng 1 mới là user đọc phát hiện thật (mục 12.6) | Điểm dừng 1 và 2 cũ gộp làm một |
+| Các ngưỡng ở mục 3, trần số lần gọi AI | Ngưỡng G1–G5 cũ |
 
 ## 1. Vấn đề
 
-**Lời user:** muốn một con bot "tự động phân tích các session của tôi ở nền, tìm ra điểm gỡ rồi đề xuất". Ví dụ: chạy bash hay lỗi biến môi trường thì cấu hình thêm biến vào `settings.local.json`; một prompt gần giống nhau lặp nhiều lần thì gợi ý làm thành command.
+**Lời user:** "Flow call agent thế nào, khi nhận task cho tới tạo pr thì đang làm gì có điểm nghẽn gì không", và muốn bot tự tìm rồi đề xuất, không chỉ đếm prompt lặp.
 
-- **Của ai:** user (admin), người dùng Claude Code hằng ngày.
-- **Đau ở đâu:** cùng một chỗ vướng lặp lại qua nhiều session. Mỗi lần chỉ mất một chút nên không ai dừng lại sửa tận gốc, và Claude thường tự xoay xở được nên lỗi khó thấy.
-- **Đang xoay xở thế nào, mất bao lâu, lặp bao nhiêu lần:** chưa biết. M0 trả lời.
+- **Của ai:** user (admin), dùng Claude Code hằng ngày.
+- **Đau ở đâu:** thời gian và công sức mất rải rác trong quy trình: chờ lệnh, chờ agent, sửa rồi chạy lại, nhắc Claude cùng một điều. Mỗi chỗ nhìn riêng thì nhỏ, và không ai ngồi đọc lại transcript để thấy nó lặp.
+- **Mất bao nhiêu:** chưa biết. Tool phải trả lời kèm bằng chứng, không đoán trước.
+
+**Bài học từ lần chạy thật đầu tiên (2026-12-27):** kết luận đầu tiên về chỗ vướng đã **sai**. Phần lớn "lệnh bị hook chặn" thật ra là hook chạy lệnh hộ Claude rồi trả kết quả bằng cách từ chối lệnh gốc. Vì vậy kế hoạch này coi việc **đọc nhầm tín hiệu là chuyện sẽ xảy ra**, và mọi phát hiện phải qua kiểm tra ở mục 4b trước khi hiện.
 
 ## 2. Người dùng
 
 - **Bản đầu:** admin, với session nằm trên chính máy chạy app (Windows kèm WSL, hoặc Mac).
-- **Member:** chưa có bằng chứng là member dùng Claude Code hay muốn tool này. `docs/product/users.md` không nhắc; vision Prompt Coach chỉ mô tả "đồng nghiệp dùng Claude Code" là người dùng dự kiến. Hỏi trước khi làm bước dành cho member.
+- **Member:** chưa có bằng chứng là member dùng Claude Code hay muốn tool này. Hỏi trước khi làm bước dành cho member (mục 7).
 
-## 3. Mục tiêu đo được
+## 3. Mục tiêu và cách đo
 
-Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
+Ngưỡng là đề xuất, chỉnh sau điểm dừng 1. Tên MT1–MT6 để không lẫn với `G1` mà lệnh `session-scan` đang in.
 
-| # | Tín hiệu | Cách đo |
+| # | Mục tiêu | Đo bằng gì |
 |---|---|---|
-| G1 | Có đủ chỗ vướng để đáng làm: ít nhất 3 mẫu khác nhau, mỗi mẫu lặp ở từ 3 session trong 30 ngày | Script M0, chỉ in số đếm |
-| G2 | Đề xuất đáng làm: user áp dụng ít nhất 5 trong 10 đề xuất đầu | User đánh dấu áp dụng / bỏ qua kèm lý do |
-| G3 | Chỗ vướng giảm thật: số lần gặp trên mỗi 100 lệnh shell giảm ít nhất một nửa trong 2 tuần sau khi áp dụng | Đếm lại đúng mẫu đó, cùng môi trường. Số nhỏ thì hiện số thô, không kết luận |
-| G4 | Không tốn công: xem và quyết hết đề xuất trong tuần dưới 5 phút | User tự bấm giờ vài lần đầu |
-| G5 | Không lộ bí mật: 0 giá trị bí mật trong đề xuất, log, DB, và dữ liệu gửi AI | Transcript mẫu có bí mật giả, cộng soát tay 10 đề xuất đầu |
+| MT1 | **Phát hiện đúng:** không quá một phần ba bị user bấm "sai" | User chọn đúng / sai / đã biết trên từng phát hiện |
+| MT2 | **Đáng sửa:** ba lượt soi đầu có ít nhất 2 phát hiện user muốn sửa, trong đó ít nhất 1 đã sửa thật | User chọn sẽ sửa / đã sửa / bỏ qua kèm lý do |
+| MT3 | **Tự chạy:** không ai gọi lệnh mà session mới vẫn được xem; tuần nào không có gì đáng nói thì tool nói đúng như vậy | Ngày có session so với ngày đã quét. **Không** đặt chỉ tiêu số phát hiện, vì chỉ tiêu đó ép AI bịa |
+| MT4 | **Giảm thật sau khi sửa:** số đo gắn với phát hiện đó giảm ít nhất một phần ba | Code đếm lại, cùng nguồn, trên ít nhất 10 session so được. Ít hơn thì hiện số thô, không kết luận |
+| MT5 | **Ít công:** dưới 5 phút mỗi tuần, tối đa 3 phát hiện mới mỗi tuần | User tự ước vài lần đầu; code giữ trần |
+| MT6 | **Không lộ:** 0 bí mật giả lọt vào hồ sơ, DB, log; 0 hồ sơ của dự án chưa được cho phép | Bộ bí mật giả trong test; test cho danh sách cho phép; user xem hồ sơ trước lần gửi đầu |
+
+Thời gian từ nhận task tới PR **không** phải mục tiêu: task khó dễ khác nhau nên số này lên xuống vì nhiều lý do. Tool chỉ hiện nó làm bối cảnh.
 
 ## 4. Phạm vi
 
-| Hạng mục | MVP | Giai đoạn 2 | Ngoài phạm vi |
-|---|---|---|---|
-| Người dùng | Admin | Member, bằng skill cục bộ (GATE 1) | Admin xem chỗ vướng của từng member; xếp hạng người |
-| Nguồn | Transcript trên máy chạy app: WSL, Windows, Mac; nhiều nguồn, mỗi nguồn một môi trường trên một máy | Bộ thu trên máy khác | Session cloud; ổ mạng; máy member qua đường dẫn |
-| Chuyên gia | Harness | Cải thiện prompt, trên cùng transcript (GATE 1) | Nền tảng tạo bot tuỳ ý |
-| Loại chỗ vướng | Lỗi shell lặp; prompt lặp. Lệnh bị hook chặn, cần duyệt quyền, sai tham số: **chỉ đếm** (2026-12-27) | Đề xuất cho lệnh hay phải duyệt, hook chặn hay lỗi; file hay đọc lại; Claude làm sai quy ước lặp lại | Điểm số, xếp hạng; chi phí token |
-| Loại đề xuất | Biến môi trường, skill, dòng cho `CLAUDE.md` | Quyền, hook (luôn duyệt từng cái) | Tự ghi file cấu hình; nới quyền rộng kiểu cho phép mọi lệnh |
-| Áp dụng | Hiện diff và nơi đặt, người dùng tự chép | Lệnh áp dụng chạy trên máy có file | Server ghi thẳng vào repo hay thư mục cấu hình |
-| Nhịp chạy | Chạy nền khi máy bật, bù lượt lỡ; có nút chạy ngay | Lịch tuỳ chỉnh | Can thiệp trong lúc session đang chạy |
-| Dữ liệu giữ | Mẫu đã chuẩn hoá, số đếm, trích đoạn ngắn đã che, trạng thái đề xuất | Thời hạn giữ tuỳ chỉnh | Bản sao transcript |
+| Hạng mục | Bản đầu (MVP) | Giai đoạn 2 | Về sau, khó hơn | Ngoài phạm vi |
+|---|---|---|---|---|
+| **Loại phát hiện** | (1) Điểm nghẽn: chặng nào lâu, chờ lệnh, gọi và chờ agent, vòng đỏ rồi sửa rồi chạy lại. (2) Chỗ user phải sửa lời Claude, hoặc nhắc cùng một điều qua nhiều session | (3) Dùng agent kém: giao việc quá nhỏ, hai bên đọc lại cùng thứ, session chính làm lại kết quả. (4) Luật, skill, hook bị bỏ qua hoặc không bao giờ dùng | (5) Task bị hiểu sai từ đầu vì thiếu thông tin. (6) Lỗi chỉ lộ ở review hay CI. Nguyên nhân là suy ra, và log thiếu phần diễn ra ngoài session | Chấm điểm, xếp hạng người; can thiệp lúc session đang chạy |
+| **Đầu vào phụ** | Lỗi shell lặp, lệnh bị từ chối, prompt giống nhau (200, 201): làm dấu chỉ chỗ cho AI xem, **không tự thành phát hiện** | | | |
+| **Dạng cách sửa** | Dòng cho `CLAUDE.md`, skill, sửa lời giao việc cho agent, biến môi trường, đổi cách chạy lệnh, đổi thói quen của user | Hook và quyền, luôn duyệt từng cái; gỡ bớt cấu hình thừa | | Nới quyền rộng; tool tự ghi file |
+| **Áp dụng** | User tự chép và tự sửa | Lệnh áp dụng do user gọi | | Server ghi thẳng vào repo hay thư mục cấu hình |
+| **Người dùng** | Admin | Member, bằng skill cục bộ | | Admin xem session của member |
+| **Nguồn** | Transcript trên máy chạy app: WSL, Windows, Mac | Bộ thu trên máy khác | | Session cloud; ổ mạng |
+| **Nhịp** | Chạy nền khi máy bật, bù lượt lỡ; nút soi một session đã chọn | Lịch tuỳ chỉnh | | |
+
+**Điểm khác với thứ tự user đã đồng ý:** trong loại (1), **"chờ user" chỉ hiện làm bối cảnh, chưa thành phát hiện** ở bản đầu. Transcript không phân biệt được user đang nghĩ, đi ăn, hay không biết Claude đã xong. Lúc chờ duyệt quyền cũng nằm lẫn trong thời gian chạy lệnh. Kết luận trên số đó sẽ sai nhiều. Muốn tách được chờ duyệt quyền thì phải bật OpenTelemetry của Claude Code, vốn ghi riêng khoảng này [S12]; để sau khi thấy cần.
+
+### 4a. Hai tầng
+
+| | Tầng 1: code, không AI | Tầng 2: AI soi một session |
+|---|---|---|
+| Xem gì | **Mọi** session trong nguồn | **Một** session, do user chọn hoặc tool gợi ý |
+| Làm gì | Dựng dòng thời gian, chia chặng, đo lệnh và agent, tìm câu có vẻ là lời sửa; tính mức thường gặp | Đọc dòng thời gian và trích đoạn đã che, kèm các câu có vẻ là lời nhắc ở session khác, tìm nguyên nhân, đề xuất cách sửa |
+| Trả ra | Số, nhãn, danh sách session đáng soi kèm lý do | Tối đa 3 phát hiện, hoặc "không có gì đáng sửa" |
+| Gửi ra ngoài máy | Không gì cả | Hồ sơ đã che của session đó, chỉ dự án được phép |
+
+Một session chậm có thể do ngẫu nhiên. Vì vậy phát hiện của tầng 2 luôn được đem so với số của tầng 1 trên các session khác trước khi gọi là thói quen.
+
+### 4b. Kiểm một phát hiện trước khi hiện
+
+1. **Nhãn "chưa rõ" là một kết quả hợp lệ.** Code không đoán. Các chỗ biết là dễ nhầm có luật riêng: hook chạy hộ, lệnh chạy nền (thời gian gọi không phải thời gian chạy), chờ duyệt quyền nằm trong thời gian lệnh, session bỏ đó qua đêm. Phát hiện dựa chủ yếu vào phần "chưa rõ" thì bị loại.
+2. **AI phải dẫn mã đoạn** trong hồ sơ (`d12`, `d15`). Code kiểm mã có thật và dựng lại bằng chứng. **Mọi con số hiện cho user do code tính**, không lấy số AI viết.
+3. **Vai phản biện** nhận cùng các đoạn đó và tìm cách giải thích khác. Vai này chỉ được giữ, hạ mức hoặc bỏ, không được thêm.
+4. **So với tầng 1.** Code thấy cùng kiểu ở từ 3 session thì ghi "lặp lại". Không thì ghi "mới thấy ở session này" và không đề xuất thay đổi cấu hình lâu dài.
+5. **Tách "thấy" và "suy ra".** Mỗi phát hiện ghi rõ phần nào là số đo, phần nào là nhận định của AI, và cách giải thích khác nếu có.
+6. **User bấm "sai"** thì phát hiện đó thành ca kiểm cho bộ luật và lời nhắc của AI.
+
+### 4c. Một phát hiện trông thế nào
+
+> **VÍ DỤ, số liệu bịa để minh hoạ. Không phải kết quả thật.**
+>
+> **Chạy lại cả bộ test sau mỗi lần sửa một file** · lặp lại · chắc: khá
+>
+> **Thấy:** trong session này, `pnpm test` chạy 6 lần, mỗi lần khoảng 4 phút, chiếm 24 trong 61 phút tới lúc tạo PR. Năm lần đỏ liên tiếp trước khi xanh. 8 trong 14 session có PR gần đây cũng có từ 4 lần trở lên. *(xem 6 đoạn)*
+>
+> **Suy ra:** Claude không biết có cách chạy riêng một file nên mỗi lần sửa nhỏ đều chờ cả bộ. **Cũng có thể:** thay đổi chạm nhiều nơi nên cần chạy hết.
+>
+> **Cách sửa:** thêm vào `CLAUDE.md` của repo *(nút chép)*:
+> `Khi đang sửa, chạy pnpm test <file>. Chạy cả bộ một lần trước khi tạo PR.`
+>
+> **Sẽ kiểm lại bằng:** số phút chờ `pnpm test` mỗi session có PR.
+>
+> [Đúng, sẽ sửa] [Đúng, bỏ qua] [Đã biết] [Sai]
+
+Loại "phải nhắc lại" có cùng khung, bằng chứng là các câu user đã gõ (đã che) ở những session khác nhau.
 
 ## 5. Ràng buộc
 
@@ -87,7 +137,7 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 - App được khôi phục sang máy mới kèm DB, nên đường dẫn cũ đi theo nhưng không còn đúng. Nguồn cũ phải báo rõ **"không tìm thấy trên máy này, nhập lại đường dẫn"**: không báo lỗi chung, không coi là "không có session mới".
 - Đường dẫn nhập lại là **nguồn mới**. Đề xuất, quyết định và số đo cũ giữ nguyên theo nguồn cũ. Không so trước/sau lẫn giữa hai máy hay hai môi trường.
 - **Giới hạn đã biết:** session nằm ở máy khác với app thì không đọc được. Nếu app ở Mac mà vẫn chạy Claude Code trên cmd/WSL của máy Windows thì các session đó bị bỏ ngoài.
-- Trên Mac chưa có thông báo của hệ điều hành (nhánh đó ghi "chưa có story"), nên báo đề xuất mới bằng dấu trong app.
+- Trên Mac chưa có thông báo của hệ điều hành (nhánh đó ghi "chưa có story"), nên báo phát hiện mới bằng dấu trong app.
 
 **Kỹ thuật (tiếp)**
 - Trên Windows, lệnh có thể đi qua Bash (Git Bash) hoặc PowerShell [S5]. Chỉ đếm tool Bash là sót.
@@ -96,13 +146,13 @@ Các ngưỡng là đề xuất, user chưa duyệt; chỉnh lại sau M0.
 - `env` trong settings áp cho mọi process con, giá trị được chép nguyên văn: `~` và `$HOME` **không** được mở rộng [S6]. Vì vậy `PATH` kiểu `$PATH:...` không đặt ở đây được.
 - `settings.local.json` chỉ áp cho mình, trong một dự án [S6]. Biến cần ở mọi dự án phải vào `~/.claude/settings.json`. Một số biến (vd. `CLAUDE_CONFIG_DIR`, `HOME`, `TEMP`) đặt ở mức dự án thì bị bỏ qua [S7].
 - `export` ở một lệnh không còn ở lệnh sau [S5]. Lỗi "thiếu biến" có thể do việc này; cách sửa có thể là `CLAUDE_ENV_FILE` hoặc hook SessionStart, không phải `env`.
-- Custom command **đã gộp vào skill**; file trong thư mục `commands` cũ vẫn chạy [S8]. Đề xuất cho prompt lặp nên là skill.
+- Custom command **đã gộp vào skill**; file trong thư mục `commands` cũ vẫn chạy [S8]. Lời nhắc hay quy trình lặp lại nên thành skill hoặc dòng `CLAUDE.md`.
 - `env` là chữ thường không mã hoá [S7]. Biến là bí mật thì chỉ nêu tên biến và cách nạp, không bao giờ kèm giá trị.
 
 **Dữ liệu**
 - Transcript lưu dạng rõ; lệnh in ra bí mật hoặc đọc `.env` thì giá trị nằm trong file [S2]. Che trước khi dữ liệu rời bước lọc.
 - Transcript chứa nội dung web, issue, tài liệu: là **dữ liệu không tin cậy**. Kẻ xấu có thể chèn chữ để AI đề xuất nới quyền hoặc thêm hook.
-- Trích đoạn đã che được gửi tới AI của app (GATE 1). User không cần khoá nơi nhận (GATE 2).
+- Trích đoạn đã che được gửi tới AI của app (GATE 1). Gửi gì và khi nào: mục 5b.
 
 **Đường đi của AI** (GATE 1: dùng AI của app)
 
@@ -116,7 +166,7 @@ App có hai provider sau cùng một port (ADR-0039). Admin chọn bằng công 
 | An toàn khi đọc nội dung lạ | Không tool, không đọc file (ADR-0003) | Một lượt, không tool |
 
 Hệ quả:
-- Bot theo provider đang chọn của app (GATE 2). **Đổi AI của app thì trích đoạn đi theo nơi mới**, không hỏi lại; user đã chấp nhận.
+- Bot theo provider đang chọn của app (GATE 2). **Đổi AI của app thì hồ sơ đi theo nơi mới**. User đã chấp nhận không hỏi lại, khi đó chỉ có nhãn và trích đoạn ngắn; bản mới đề xuất hỏi lại một lần (mục 5b, chờ user).
 - Công tắc này trước giờ chỉ dành cho job dịch, các tool AI khác không đọc nó (ADR-0052). Session Coach là ngoại lệ, cần ghi vào ADR.
 - Khoá gateway của ADR-0071 chỉ áp cho Slack Catchup, không áp ở đây.
 - Không tự rơi từ provider này sang provider kia.
@@ -127,13 +177,33 @@ Hệ quả:
 - App gọi `claude -p` với `--no-session-persistence` (ADR-0003, dòng 16), nên bot không tự đọc lại lời gọi của chính nó.
 - Đợt 2 (136–138) đọc **trạng thái** session và cam kết không lưu nội dung prompt; tool này đọc **nội dung**. Có thể chung phần tìm session, nhưng phải giữ hai cam kết tách nhau.
 
+### 5b. Riêng tư: AI đọc gì, gửi đi đâu
+
+Đây là thay đổi lớn nhất so với bản đã duyệt: để hiểu vì sao nghẽn và user đã sửa lời Claude điều gì, AI phải đọc chữ của hội thoại, không chỉ nhãn. **Dữ liệu đã gửi thì không thu lại được.**
+
+| Thứ trong transcript | Vào hồ sơ gửi AI? |
+|---|---|
+| Thời gian, chặng, nhãn lệnh trong danh sách biết trước, kết quả xanh / đỏ / chưa rõ | Có |
+| Câu user gõ; câu Claude nói với user; lời giao việc cho agent | Có, đã che và cắt ngắn. Còn nghi có bí mật thì bỏ câu đó, ghi "đã giữ lại" |
+| Câu có vẻ là lời sửa hay lời nhắc ở **session khác** của các dự án được phép, để biết điều gì bị nhắc nhiều lần | Có, đã che, ngắn hơn, có trần số câu |
+| Tên riêng của agent, skill, script, lệnh `make` | Chỉ bí danh (`agent-2`). Tên thật chỉ hiện lại trên máy của admin |
+| Output lệnh, tham số lệnh, nội dung file, diff, phần suy nghĩ của Claude, câu của hook | **Không bao giờ** |
+| Tên dự án, đường dẫn, tên nhánh, id session | **Không bao giờ** |
+
+- **Dự án phải được cho phép.** Danh sách mặc định trống. Dự án chưa cho phép vẫn được code đo ở tầng 1, nhưng không câu chữ nào của nó tới AI. Chọn cách này thay danh sách loại trừ vì quên khai một dự án khách hàng ở danh sách loại trừ là lộ, còn quên khai ở danh sách cho phép thì chỉ thiếu kết quả. Session có lúc làm việc ngoài các dự án được phép thì không được soi.
+- **Che theo mẫu không kín tuyệt đối** (ADR-0081 mục 4), và càng nhiều chữ thì càng nhiều cơ hội lọt: tên người, tên khách hàng, mật khẩu là từ thường. Bù lại bằng ba lớp: danh sách từ riêng cần che, khai trên máy; cắt ngắn; và **user xem đúng nội dung sắp gửi** trước lần gửi đầu của mỗi dự án.
+- **Gửi tới đâu:** AI đang cấu hình của app (bảng "Đường đi của AI" ở mục 5). Nếu app dùng Claude CLI cùng tài khoản với Claude Code thì nội dung không tới nơi mới; nếu app dùng gateway thì có thể là nơi mới đối với một số dự án. Màn hình nói rõ nơi nhận trước khi gửi. **Đề xuất:** AI của app đổi thì dừng và hỏi lại một lần.
+- **Nội dung transcript là dữ liệu không tin cậy.** Câu user dán hay câu Claude viết có thể chứa lệnh lấy từ web, issue. Vì vậy: AI không có tool; hồ sơ được nói rõ là dữ liệu; đầu ra theo schema, dạng cách sửa nằm trong danh sách ở mục 4; phát hiện nói rõ dựa trên câu của ai; cách sửa có link hoặc lệnh tải về rồi chạy thì bị loại.
+- **Lưu gì:** số và nhãn của dòng thời gian, phát hiện, các trích đoạn đã che mà phát hiện dẫn tới. Không lưu hồ sơ đầy đủ, không lưu bản sao transcript. Mỗi lần gửi có một dòng ghi lúc nào, dự án nào, nơi nhận, bao nhiêu ký tự.
+- **Chỉ dùng một chiều:** không gửi gì về member hay ra ngoài app.
+
 ### Quyết định cũ phải thay nếu làm tool này
 
 | Chỗ | Đang ghi | Đổi thành |
 |---|---|---|
 | Vision Prompt Coach mục 4, dòng "Nguồn prompt" | "Tự động thu mọi prompt" ngoài phạm vi | Vẫn cấm **gửi mọi prompt lên server**. Cho phép đọc transcript tại chỗ, trên máy của chính người đó |
 | Vision Prompt Coach mục 4, dòng "Đơn vị phân tích" | "Phân tích toàn bộ lịch sử / chi phí token" ngoài phạm vi | Phân tích lịch sử thuộc Session Coach; chi phí token vẫn ngoài |
-| Vision Prompt Coach mục 11.1, tín hiệu S4 | Tự động từ transcript ngoài MVP | Chuyển sang Session Coach, dùng cho chỗ vướng, không dùng để chấm người |
+| Vision Prompt Coach mục 11.1, tín hiệu S4 | Tự động từ transcript ngoài MVP | Chuyển sang Session Coach, dùng để tìm điểm nghẽn và lời nhắc lặp, không dùng để chấm người |
 | Roadmap Prompt Coach, story 037 | Không tự parse JSONL vì định dạng không có tài liệu | Chấp nhận rủi ro có kiểm soát ở Session Coach |
 | `docs/product/roadmap.md`, Đợt 4 | "Không mở tool riêng", "Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi" | Mở tool riêng; 036–047 tạm dừng (GATE 1) |
 
@@ -151,7 +221,7 @@ Lý do từ chối trước đây (thu toàn bộ, lộ bí mật, cảm giác b
 
 Nếu đặt `CLAUDE_CONFIG_DIR` thì dùng thư mục `projects` bên trong nơi đó. Dạng đường dẫn hợp lệ được kiểm **theo hệ điều hành của máy chạy app**: máy Mac từ chối đường dẫn Windows và WSL, và ngược lại.
 
-**Nguồn khác có tài liệu chính thức:** hook `PostToolUseFailure` nhận tên tool, lệnh, lỗi và cờ bị ngắt [S9]. Bền hơn đọc transcript, và chạy giống nhau trên Windows, WSL, Mac. Nhược điểm: chỉ thấy từ lúc cài, phải cài trên từng môi trường, không có lịch sử. **Khuyến nghị:** M0 đọc transcript vì có ngay 30 ngày dữ liệu; giữ hook làm đường lùi nếu định dạng hay vỡ.
+**Nguồn khác có tài liệu chính thức:** hook `PostToolUseFailure` nhận tên tool, lệnh, lỗi và cờ bị ngắt [S9]. Bền hơn đọc transcript, và chạy giống nhau trên Windows, WSL, Mac. Nhược điểm: chỉ thấy từ lúc cài, phải cài trên từng môi trường, không có lịch sử. **Khuyến nghị:** đọc transcript vì có ngay 30 ngày dữ liệu; giữ hook làm đường lùi nếu định dạng hay vỡ. OpenTelemetry của Claude Code [S12] có sẵn thời gian lệnh và tách riêng lúc chờ duyệt quyền, có tài liệu; nhưng phải bật ở từng môi trường, cần nơi nhận dữ liệu, phần tách chờ quyền còn beta, và không có lịch sử. Xét khi cần kết luận về chờ duyệt quyền.
 
 **Quan sát cấu trúc** (một phiên cloud bản 2.1.358, chỉ xem tên trường; bản CLI trên máy user có thể khác):
 - Kết quả tool nằm ở dòng `user`, khối `tool_result`, có `is_error`; nối với khối `tool_use` của dòng `assistant` để lấy lệnh.
@@ -198,198 +268,159 @@ App chạy trên máy của admin (hiện là laptop Windows, sắp là Mac mini
 
 ### Phải đặt vào kiến trúc từ đầu
 1. **Bộ thu tách khỏi server:** đọc transcript, chuẩn hoá, che bí mật; không cần DB, web hay đăng nhập. Chạy được một mình trên Windows, WSL, Mac.
-2. **Hợp đồng là "tín hiệu đã lọc", có phiên bản**, không phải transcript. Các bước sau không bao giờ cần file gốc.
+2. **Hợp đồng là dữ liệu đã lọc và che, có phiên bản** (tín hiệu, dòng thời gian, hồ sơ session), không phải transcript. Các bước sau không bao giờ cần file gốc.
 3. **Che bí mật nằm trong bộ thu**, trước khi dữ liệu rời máy nguồn.
 4. Mỗi tín hiệu mang **chủ sở hữu, nguồn, môi trường** (Windows / WSL kèm distro / Mac) ngay từ dòng đầu tiên. Bản đầu chủ sở hữu luôn là admin.
-5. Đề xuất là **diff kèm nơi đặt**, không giả định server ghi được file.
+5. Cách sửa là **chữ để chép kèm nơi đặt**, không giả định server ghi được file.
 6. **Tên cấu hình đang có** (biến, skill, loại hook, MCP) lấy cùng chỗ với transcript. Chỉ tên, không giá trị.
 
 ## 8. Dữ kiện / Giả định / Cần kiểm chứng
 
 ### Dữ kiện
-1. Các quyết định trong Nhật ký, gồm GATE 1 (lời user, 2026-12-26).
-2. App hiện chạy trên laptop Windows của admin, member vào qua LAN HTTP: ADR-0038, `docs/product/users.md`. Kế hoạch chuyển sang Mac mini nằm trên nhánh chưa merge (mục 5).
-3. Vị trí, thời hạn, tính nội bộ của transcript; cách `env`, skill, hook hoạt động: [S1]–[S9].
-4. Claude Code đã có công cụ trùng một phần (mục 9): [S10], [S11].
-5. Lần đo ở story 172, gateway báo model không phải Claude (spec `docs/features/173-admin-source-settings/spec.md`, mục Kỹ thuật).
+1. Các quyết định trong Nhật ký (lời user).
+2. Lõi đọc của 200 chạy được trên WSL thật: 1,6 GiB, 637 file, 38 giây, không dòng hội thoại nào sai dạng (spec `docs/features/200-session-scan/spec.md`).
+3. Tín hiệu thô dễ bị đọc nhầm: xem mục 1.
+4. Transcript không ghi riêng lúc chờ duyệt quyền. OpenTelemetry của Claude Code (dạng trace, còn beta) thì ghi: `claude_code.tool` tính cả lúc chờ, `claude_code.tool.blocked_on_user` là riêng lúc chờ [S12].
+5. Agent do Claude gọi mặc định **chạy nền** ở bản Claude Code hiện tại [S13], nên thời gian của lời gọi agent không phải thời gian agent làm việc; phải đọc file riêng của agent.
+6. `/insights` có sẵn trong Claude Code đã phân tích session gần đây, nêu chỗ vướng như hiểu sai yêu cầu và gợi ý cách dùng [S10].
+7. App chạy trên máy Windows của admin (ADR-0038); vị trí, thời hạn, tính nội bộ của transcript: [S1]–[S9].
 
 ### Giả định
 
 | # | Giả định | Rủi ro | Cách kiểm |
 |---|---|---|---|
-| A1 | Có đủ chỗ vướng lặp để đáng làm tool | **Cao** | M0: script đếm trên 30 ngày, theo G1 |
-| A2 | Công cụ có sẵn chưa đủ | Trung bình: chúng phải gọi tay, còn user cần tự chạy và liên tục (GATE 1) | Không chặn. User chạy `/insights`, `/doctor`, `/fewer-permission-prompts` một lần trong lúc làm M0; ghi chỗ nào còn thiếu |
-| A3 | Code lọc được tín hiệu mà ít báo nhầm (test đỏ khi làm TDD không phải chỗ vướng; "tiếp tục" không phải prompt lặp) | **Cao** | M0: user xem tay 20 mẫu, đếm đúng/sai |
-| A4 | Định dạng transcript đủ ổn định | **Cao** | M0 in tỉ lệ dòng nhận ra theo `version`; đường lùi là hook |
-| A5 | Che bí mật đủ tốt để gửi AI | **Cao** | Mẫu có bí mật giả; ưu tiên chỉ gửi tên biến, dạng lỗi, lệnh đã chuẩn hoá |
-| A6 | App chạy từ Task Scheduler đọc được transcript trong WSL | **Cao** (user dùng WSL) | M0a chạy trong một task tạm trên máy thật, cả khi distro tắt (mục 12.3) |
-| A11 | App chạy nền trên Mac đọc được `~/.claude/projects` | Trung bình | Thử trên Mac mini ngay khi app chạy ở đó |
-| A7 | Áp dụng xong thì chỗ vướng giảm | Trung bình | G3 |
-| A10 | AI của app đủ hiểu Claude Code để đề xuất đúng | **Cao** với model không phải Claude | Lượt thử 10 đề xuất, user chấm (mục 12.6); đưa kèm kiến thức cấu hình cần thiết trong prompt |
-| A8 | Member dùng Claude Code và muốn tool này | Thấp ở MVP, cao khi mở rộng | Hỏi 1–2 member |
+| A1 | AI tìm ra điều đúng, user chưa biết, và sửa được | **Cao** | Điểm dừng 1, trước mọi giao diện |
+| A2 | Dựng được dòng thời gian đáng tin từ transcript thật. Bản thử logic mới chạy trên session tự dựng | **Cao** | 211 in phần thời gian "chưa rõ"; user đối chiếu một session mình nhớ |
+| A3 | Biết được session nào thuộc task nào và lúc nào tạo PR. Một task có thể trải nhiều session, một session có thể làm nhiều task | **Cao** | 211 ghép theo nhánh git, đếm bao nhiêu session ghép được. Không ghép được thì vẫn soi, chỉ không chia chặng |
+| A4 | Che đủ tốt với nhiều chữ hơn | **Cao** | Bộ bí mật giả cho cả ba loại chữ; user xem hồ sơ trước lần gửi đầu |
+| A5 | AI của app đủ giỏi cho việc này | **Cao** khi model không phải Claude | Điểm dừng 1 |
+| A6 | Code nhận ra câu có vẻ là lời sửa, tiếng Việt lẫn Anh | Trung bình: sót thì AI chỉ thấy các câu trong session đang soi | Đếm câu AI xác nhận trên câu code đề cử |
+| A7 | Sửa xong thì số giảm, và đo được | Trung bình | MT4. Loại "phải nhắc lại" khó đo hơn loại thời gian, vì phải nhờ AI nhận chủ đề |
+| A8 | Tool làm được điều `/insights` chưa làm | Trung bình | User chạy `/insights` một lần trước điểm dừng 1, so hai kết quả |
+| A9 | App chạy nền đọc được transcript trong WSL (từ Task Scheduler), và trên Mac | **Cao**, nhưng chỉ chặn phần chạy nền | Đo ở 205 |
+| A10 | Member dùng Claude Code và muốn tool này | Thấp ở MVP | Hỏi 1–2 member |
 
 ### Cần kiểm chứng
-- User có đặt `CLAUDE_CONFIG_DIR` hay đổi `cleanupPeriodDays` không; tên distro.
-- App đang chọn provider nào (để hiểu chất lượng đề xuất, không chặn).
-- Phiên bản Claude Code trên máy user và cấu trúc transcript của bản đó, nhất là dấu hiệu từ chối quyền và bị ngắt.
-- `webkitdirectory` trên HTTP; hành vi UNC và NTLM; `\\wsl.localhost` trên trang gốc của Microsoft. Phiên này không mở được MDN và Microsoft Learn.
-- Message Batches: spec 173 để ngoài MVP; chưa biết gateway có hỗ trợ không. Gọi thường ở lượt quét nền là đủ.
+- App đang chọn provider nào, và nơi đó có được phép nhận nội dung của từng dự án không. **Chỉ user trả lời được.**
+- Một hồ sơ dài bao nhiêu, tốn bao nhiêu token: 203 đo.
+- `CLAUDE_CONFIG_DIR`, `cleanupPeriodDays` trên máy user.
+- `webkitdirectory` trên HTTP, hành vi UNC và NTLM (chỉ cần khi làm phần cho member).
 
 ## 9. Phản biện
 
-1. **Đã có sẵn nhiều phần.** `/insights` phân tích session gần đây trên máy, nêu chỗ vướng và gợi ý, tối đa 200 session mới mỗi lần chạy [S10]. `/fewer-permission-prompts` quét transcript để đề xuất danh sách cho phép; `/doctor` kiểm cấu hình và đề xuất cách sửa; `/update-config` sửa settings theo lời mô tả, kể cả đặt biến môi trường [S11]. Marketplace có thêm plugin gợi ý hook, skill [W5]. Phần Session Coach thêm được chỉ là: **chạy nền, nhớ lâu hơn 30 ngày, chỉ báo khi lặp, đo trước/sau, tách Windows và WSL**. GATE 1 xác nhận user cần đúng phần chạy nền và liên tục, nên có lý do để xây; M0 vẫn phải chứng minh có đủ chỗ vướng.
-2. **Làm nhỏ hơn thì nhỏ ở đâu.** Skill gọi tay đã bị loại làm đích vì không tự chạy (GATE 1). Phần nên giữ nhỏ là: M0 trước, hai loại chỗ vướng, một chuyên gia, và thử chất lượng đề xuất trước khi làm giao diện.
-3. **Ví dụ biến môi trường có thể dẫn tới sửa sai.** Nhiều lỗi kiểu này do sai cú pháp shell (`$env:X`, `%X%`, `$X`), do `export` không giữ qua lệnh sau, hoặc do Windows và WSL khác nhau. Thêm vào `settings.local.json` không sửa được các ca đó. Bot phải được quyền nói "không rõ nguyên nhân".
-4. **Lỗi không đồng nghĩa với chỗ vướng.** Claude thử, lỗi, rồi tự sửa trong vài giây là bình thường. Nên xếp hạng theo số lần lặp và số lượt mất thêm, không theo số lỗi.
-5. **Thêm cấu hình cũng có giá.** Mỗi skill hay dòng `CLAUDE.md` chiếm thêm ngữ cảnh. Bot chỉ biết thêm sẽ làm harness phình; về sau cần cả đề xuất gỡ bỏ.
-6. **Rủi ro lớn nhất về an toàn** là nội dung độc trong transcript biến thành đề xuất trông hợp lý mà user duyệt theo thói quen. Vì vậy quyền và hook để giai đoạn 2, và luôn kèm nguồn gốc của bằng chứng.
-7. **"Chuyên gia phân tích thói quen" rộng hơn "đếm lỗi lặp".** Lọc bằng code chỉ thấy loại vướng đã biết trước; thói quen chưa ai đặt tên sẽ bị bỏ sót. Đây là khác biệt chính giữa các phương án ở mục 12.
+1. **`/insights` trùng một phần, và user chưa thử.** Nó đã nêu "hiểu sai yêu cầu", tức gần với loại (2) của bản đầu. `/doctor`, `/fewer-permission-prompts` [S11] và vài plugin [W5] lo phần cấu hình và quyền. Phần Session Coach thêm được: tự chạy nền, chia thời gian theo chặng tới PR, xem cách gọi agent, bằng chứng mở lại được, kiểm lại sau khi sửa. Nếu `/insights` đã đủ hay cho loại (2) thì nên thu hẹp bản đầu còn loại (1).
+2. **"Từ nhận task tới PR" có thể không dựng được cho nhiều session** (A3). Đây là chỗ dễ hứa quá. Bản đầu phải có ích cả khi không chia được chặng.
+3. **Chậm chưa chắc là nghẽn.** Task khó thì lâu. Tool chỉ nên nói về phần lặp lại và phần chờ, không phán session nào "tốt".
+4. **Thêm luật cũng có giá.** Mỗi dòng `CLAUDE.md` chiếm ngữ cảnh ở mọi session. Bot chỉ biết thêm sẽ làm harness phình. Vì vậy trần 3 phát hiện mỗi tuần, và giai đoạn 2 có loại (4) để đề xuất gỡ bớt.
+5. **Kết quả đầu tiên tới sau ba story thay vì hai.** Phần thêm là hồ sơ đã che. Bỏ nó thì AI chỉ thấy nhãn, và sẽ lặp lại đúng lỗi đọc nhầm của lần chạy đầu.
+6. **Nội dung độc biến thành đề xuất trông hợp lý** là rủi ro an toàn lớn nhất. Cách giảm ở mục 5b; hook và quyền để giai đoạn 2.
 
 ## 10. Đề xuất thuật ngữ (chưa thêm vào `ubiquitous-language.md`)
 
 | Thuật ngữ | Code (đề xuất) | Định nghĩa |
 |---|---|---|
-| Nguồn session | `SessionSource` | Một thư mục transcript, thuộc một người và một môi trường |
-| Tín hiệu | `FrictionSignal` | Một lần vướng đã lọc và che, không có AI |
-| Chỗ vướng | `FrictionPattern` | Nhóm tín hiệu cùng mẫu, cùng môi trường, lặp qua nhiều session |
-| Đề xuất harness | `HarnessSuggestion` | Thay đổi cấu hình kèm bằng chứng, diff, nơi đặt; trạng thái chờ, để sau, đã áp dụng, bỏ qua (mục 12.5) |
+| Dòng thời gian | `SessionTimeline` | Một session chia thành các đoạn, mỗi lúc thuộc đúng một loại: Claude làm, chờ lệnh, chờ agent, chờ user, nghỉ, chưa rõ. Chỉ số và nhãn |
+| Chặng | `WorkPhase` | Hiểu và lên kế hoạch; sửa; kiểm và sửa tới PR; sau PR |
+| Mức thường gặp | `WorkBaseline` | Số giữa và số của nhóm chậm nhất, tính trên các session cùng nguồn |
+| Hồ sơ session | `SessionDossier` | Dòng thời gian kèm trích đoạn đã che của một session, thứ duy nhất AI đọc |
+| Phát hiện | `CoachFinding` | Điều thấy được, bằng chứng, phần suy ra, một cách sửa, cách kiểm lại |
+
+Đã có từ 200, 201 và giữ nguyên: Nguồn session, Tín hiệu, Chỗ vướng. `HarnessSuggestion` của bản cũ thay bằng `CoachFinding`.
 
 ## 11. Câu hỏi mở
 
-Đã trả lời ở GATE 1 (xem Nhật ký quyết định): môi trường chạy, nơi gọi AI, member, Prompt Coach. `/insights` chưa thử, không chặn.
+Cần user trả lời:
+1. Duyệt kế hoạch mới này không? *Chặn mọi story kế.*
+2. AI được đọc tới đâu (mục 5b)? *Khuyến nghị: trích đoạn đã che của ba loại câu.* Chặn 212.
+3. Dự án nào cho AI đọc trước? *Khuyến nghị: một hoặc hai dự án của riêng user.* Chặn lần gửi đầu ở điểm dừng 1, không chặn code.
+4. AI của app đổi thì có hỏi lại không? *Khuyến nghị: có.* Chặn 203.
 
-Đã trả lời ở GATE 2 và sau đó: phương án, AI dùng chung với app, không khoá nơi nhận, tên tool, app đọc theo đường dẫn trên máy chạy app.
-
-Còn mở:
-1. **Dự án nào không được phân tích** (vd. dữ liệu khách hàng)? *Cần trước lần gọi AI đầu tiên (M0b), không chặn M0a.*
-
-Đang là đề xuất, không chặn:
-2. Các ngưỡng G1–G5 và ngưỡng 3 session. *Khuyến nghị: chốt sau khi có số M0a.*
-3. Trần 6 lần gọi AI mỗi ngày.
-4. Chỉ sửa đường dẫn khi ngồi ở máy server.
-5. Tự chép diff hay muốn có lệnh áp dụng? *Khuyến nghị: tự chép ở MVP.*
+Đã có câu trả lời, giữ nguyên: user tự áp dụng, chỉ admin, dùng AI của app, cách nhập đường dẫn ở 204.
 
 ## 12. Phương án
 
-Mọi phương án đều tự chạy nền, chỉ cho admin, đọc cả WSL lẫn Windows, không tự áp dụng thay đổi, và bắt đầu bằng M0 (mục 12.6). Khác nhau ở **AI được thấy gì** và **bot sống ở đâu**.
+### 12.1 Hướng mới: B cho mọi session, thêm một phần C cho một session
+Ở GATE 2 user chọn B (AI chỉ thấy tín hiệu đã lọc) thay vì A (agent Claude Code chạy ngoài app) và C (AI đọc cả session). Hướng mới giữ B cho toàn bộ session và lấy một phần của C cho **từng session được soi**. Đây là mở lại GATE 2, nên cần user duyệt.
 
-### 12.1 Ba phương án
+### 12.2 So các cách
 
-**A: Agent Claude Code chạy theo lịch, ngoài app.** Một skill chuyên gia được lịch hệ thống gọi định kỳ, tự đọc transcript bằng tool chỉ đọc, ghi báo cáo và trí nhớ ra file.
-- Được: có kết quả sớm nhất, ít code; skill dùng lại được cho member.
-- Mất: **trái quyết định GATE 1** về dùng AI của app. AI cầm tool đọc file trong lúc đọc nội dung không tin cậy. Trí nhớ bằng file dễ lệch, khó đo trước/sau. Không có màn duyệt.
-
-**B: Tool trong app, code lọc trước, AI chỉ thấy phần đã lọc.** Lõi mỏng đọc transcript, che và rút tín hiệu; chuyên gia harness nhóm tín hiệu và viết đề xuất; app nhớ quyết định và đo lại.
-- Được: ít dữ liệu ra ngoài nhất, số đo lặp lại được, chi phí AI nhỏ, bộ lọc tái dùng cho member.
-- Mất: chỉ thấy loại vướng đã được dạy. Mỗi loại mới là thêm code.
-
-**C: Tool trong app, AI đọc cả session.** Mỗi session đã che được AI tóm thành các quan sát, rồi một lượt gộp tìm thói quen qua nhiều session.
-- Được: gần nhất với "chuyên gia tự phân tích thói quen", bắt được thói quen chưa ai đặt tên; phục vụ luôn chuyên gia prompt.
-- Mất: gửi đi gần như toàn bộ nội dung làm việc; che bí mật khó bảo đảm; tốn hạn mức; kết quả đổi giữa các lần chạy nên khó đo trước/sau.
-
-### 12.2 So sánh
-
-| Tiêu chí | A: agent ngoài app | B: lọc trước | C: AI đọc cả session |
+| | B như đã duyệt | **Hướng mới** | C đầy đủ |
 |---|---|---|---|
-| Đúng ý "tự chạy, liên tục" | Một phần: tự chạy, nhớ và đo yếu | **Có** | **Có** |
-| Tìm được thói quen lạ | Có | Không, trừ khi thêm lượt mẫu (12.8) | **Tốt nhất** |
-| Giá trị tới sớm | **Sớm nhất** | Giữa: có số từ M0, có đề xuất trước giao diện | Muộn nhất |
-| Dữ liệu gửi AI | Nhiều, khó kiểm soát | **Ít nhất** | Nhiều nhất |
-| Đo trước/sau | Yếu | **Tốt** (code đếm) | Yếu |
-| Rủi ro lớn nhất | Nội dung độc khi AI có tool | Đề xuất nông | Lộ dữ liệu, tốn hạn mức |
-| Chi phí tương đối | Thấp | Trung bình | Cao |
-| Khó đảo ngược | Thấp | Thấp đến trung bình (dữ liệu tín hiệu, tên tool) | Trung bình; dữ liệu đã gửi thì **không thu lại được** |
-| Đường cho member | Dùng luôn skill | Bộ lọc đóng gói cùng skill | Khó, vì cần gửi nhiều |
+| AI thấy | Nhãn lỗi, prompt lặp 160 ký tự | Dòng thời gian và trích đoạn của **một** session | Hội thoại đã che của **mọi** session |
+| Trả lời được "nghẽn ở đâu, vì sao" | Không | Có | Có |
+| Thấy user phải sửa Claude | Gần như không | Có | Có, rộng nhất |
+| Dữ liệu ra ngoài | Ít nhất | Vừa, theo từng session, dự án phải được phép | Nhiều nhất, khó kiểm |
+| Đo trước và sau | Tốt | Tốt với thời gian, yếu hơn với lời nhắc | Yếu |
+| Chi phí AI | Thấp | Khoảng hai lần gọi mỗi session được soi | Cao |
+
+**Khuyến nghị: hướng mới.** Nếu user không muốn câu chữ nào tới AI thì vẫn làm được bản chỉ có dòng thời gian: thấy nghẽn ở lệnh và agent, nhưng mất loại "phải nhắc lại" và phần giải thích vì sao sẽ yếu.
 
 ### 12.3 Đọc WSL thế nào
-
-| Cách | Được | Mất |
-|---|---|---|
-| **`\\wsl.localhost\<distro>`** | Cùng một cách đọc file với Windows; đúng ý user nhập đường dẫn; không chạy lệnh nào | Chậm qua ranh giới hệ file; có thể đánh thức distro [W1]; chưa kiểm từ Task Scheduler |
-| **`wsl.exe`** gọi lệnh trong distro | Đọc bằng hệ file của Linux; hỏi được distro có đang chạy không [W6] | Phải chạy process với tên distro và đường dẫn do người dùng nhập, nên phải chặn chèn lệnh; phụ thuộc công cụ có trong distro; thêm một đường code riêng |
-| Bộ thu cài trong WSL | Nhanh nhất; giống cách cho Mac và member | Phải cài, cập nhật và nối về app; quá sớm |
-
-**Khuyến nghị:** `\\wsl.localhost` trước, và chỉ đọc phần mới của mỗi file để bớt chậm. M0 đo thời gian và thử trong Task Scheduler. Không đạt thì chuyển sang `wsl.exe`. Distro đang tắt thì đợi lần sau: file vẫn còn trong thời hạn giữ. Phần đọc nguồn cần đứng riêng để đổi cách mà không chạm phần lọc.
+`\\wsl.localhost` trước (đã chạy được khi distro đang mở, 200). Chưa đọc được từ Task Scheduler thì chuyển sang `wsl.exe` [W6]; bộ thu cài trong distro là đường lùi cuối. Phần đọc nguồn đứng riêng để đổi cách mà không chạm phần sau. App nền gặp distro đang tắt thì bỏ lượt, không đánh thức.
 
 ### 12.4 Chạy nền và chạy bù
-- **Theo khoảng cách, không theo giờ cố định:** khi app khởi động và định kỳ, nếu lần quét thành công gần nhất đã quá một ngày thì quét. Laptop tắt qua đêm không làm mất lượt.
-- **Nhớ đã đọc tới đâu** theo từng file. Dừng giữa chừng (deploy tắt app đột ngột) rồi chạy lại không đếm trùng. Session đang ghi dở thì chỉ đọc tới dòng hoàn chỉnh cuối.
-- **Giới hạn của chạy bù:** transcript bị xoá trước khi quét thì mất hẳn. Màn hình phải nói khoảng ngày thật sự đã đọc, theo từng nguồn.
-- **Nhường việc dịch:** quét không được làm chậm job dịch hay ăn hết hạn mức AI. Mỗi lượt cần trần số lần gọi.
+- **Theo khoảng cách, không theo giờ cố định:** khi app khởi động và định kỳ, lần quét thành công gần nhất đã quá một ngày thì quét. Laptop tắt qua đêm không làm mất lượt.
+- **Nhớ đã đọc tới đâu** theo từng file; chạy lại không đếm trùng; session đang ghi dở thì chưa soi.
+- **Transcript bị xoá trước khi quét thì mất hẳn.** Màn hình nói khoảng ngày thật sự đã đọc.
+- **Nhường việc dịch:** quét và gọi AI là hai pha; AI chạy một lần một lúc. Trần tạm: tự soi 1 session mỗi ngày, tổng 6 lần gọi mỗi ngày kể cả session user chọn.
+- **Tự chọn session nào:** dự án được phép, đã kết thúc, lệch khỏi mức thường gặp nhất, chưa soi. Không có session nào đáng thì không gọi AI.
 
-### 12.5 Bot nhớ gì để cải thiện liên tục
+### 12.5 Tool nhớ gì để cải thiện liên tục
 
-Trí nhớ nằm ở DB của app, không nằm trong AI: mỗi lần gọi AI vẫn độc lập và được đưa kèm các quyết định cũ liên quan.
+Trí nhớ nằm ở DB của app. Mỗi lần gọi AI độc lập và được đưa kèm các phát hiện cũ liên quan.
 
-| Tình huống | Bot làm gì |
+| Tình huống | Tool làm gì |
 |---|---|
-| Đề xuất mới | Chờ user: áp dụng, bỏ qua kèm lý do, hoặc để sau |
-| Bỏ qua | Không nhắc lại, trừ khi chỗ vướng tăng rõ rệt; lần đó nói rõ là nhắc lại |
-| Đã áp dụng | Chốt số trước, đếm số sau cùng mẫu, cùng nguồn |
-| Chuyển máy khi đang đo | Dừng đo ở nguồn cũ, ghi "chưa đủ để kết luận"; nguồn mới đo từ đầu |
-| Giảm | Ghi "có hiệu quả" kèm số |
-| Không giảm hoặc tái phát | Đề xuất cách khác, hoặc gỡ thay đổi cũ |
-| Ít dữ liệu | Ghi "chưa đủ để kết luận" |
+| Phát hiện mới | Chờ user: đúng và sẽ sửa, đúng nhưng bỏ qua, đã biết, sai |
+| Bấm "sai" | Không nhắc lại, ghi lý do làm ca kiểm |
+| Bỏ qua, đã biết | Không nhắc lại, trừ khi tăng rõ rệt; lần đó nói rõ là nhắc lại |
+| User báo đã sửa | Chốt số trước, đếm số sau, cùng nguồn |
+| Giảm | Ghi "có hiệu quả" kèm số thô |
+| Không giảm hoặc quay lại | Đề xuất cách khác, hoặc gỡ thay đổi đã thêm |
+| Ít dữ liệu, hoặc chuyển máy khi đang đo | Ghi "chưa đủ để kết luận" |
 
-Phần này là khác biệt chính so với `/insights`, nên không nên cắt khỏi MVP. Số trước/sau chỉ cho thấy tương quan: đổi dự án hay đổi loại việc cũng làm số thay đổi.
+Số trước và sau chỉ cho thấy tương quan: đổi dự án hay loại việc cũng làm số đổi.
 
-### 12.6 M0 và các điểm dừng
-1. **Đo số lượng, không AI.** Script chỉ đọc cả hai nguồn, in số đếm: số mẫu lặp, tỉ lệ dòng nhận ra theo phiên bản, thời gian đọc WSL, kết quả khi chạy từ Task Scheduler. User xem tay 20 mẫu.
-   **Dừng hoặc thu hẹp nếu** không đạt G1, hoặc phần lớn mẫu là báo nhầm.
-2. **Đo chất lượng, có AI, chưa có giao diện.** Chạy tay để lấy 10 đề xuất từ dữ liệu thật, user chấm.
-   **Dừng nếu** không đạt G2. Nếu đề xuất đúng nhưng nông thì xét lượt mẫu ở 12.8.
+### 12.6 Điểm dừng
+Bản cũ có hai điểm dừng trước giao diện: user chấm tay 20 mẫu tín hiệu, rồi chấm 10 đề xuất. Bản mới bỏ bước chấm mẫu. Lý do: user phải làm việc của bộ lọc, mà chấm xong vẫn chưa biết AI có ích không.
 
-Chỉ làm giao diện và chạy nền sau khi qua cả hai.
+**Điểm dừng 1 mới** nằm sau 203: user chạy **một lệnh**, tool tự chọn session, user xem hồ sơ sắp gửi, gửi, rồi đọc tối đa 3 phát hiện có cách sửa. Làm với ba session. Không đạt MT1, MT2 sau hai vòng sửa thì dừng tool; lúc đó chưa tốn công làm giao diện hay chạy nền.
 
-### 12.7 Hai chuyên gia: tổng quát tới đâu, tên gì
+### 12.7 Tổng quát tới đâu
+Phần đọc transcript không biết gì về harness; mọi thứ khác viết thẳng cho việc này. Không dựng nền tảng bot, không có màn tạo bot. Loại phát hiện mới là thêm luật đo ở tầng 1 và thêm lời nhắc ở tầng 2, dùng chung khung phát hiện. Chuyên gia prompt riêng (GATE 1) không còn cần như một bot thứ hai: phần có ích của nó là loại (2) và (5).
 
-| Làm chung ngay | Chưa làm, đợi chuyên gia thứ hai |
+### 12.8 Phần nào của 200 và 201 còn dùng
+
+| Đã làm | Với hướng mới |
 |---|---|
-| Đọc nguồn, che bí mật, tách prompt người gõ với kết quả tool | Giao diện "cắm" chuyên gia, danh mục bot |
-| Nhãn môi trường, nguồn, chủ sở hữu | Màn tạo bot, sửa prompt của bot, lịch riêng từng bot |
-| Đề xuất có ghi **chuyên gia nào** đưa ra | Khung chấm điểm chung |
-| Vòng đời đề xuất ở 12.5 | Chuyên gia gọi lẫn nhau |
+| Đọc transcript, tách câu user gõ, nối lệnh với kết quả, đếm dòng lạ (200) | **Giữ nguyên**, là nền của dòng thời gian |
+| Kiểm và tự sửa đường dẫn (200) | **Giữ**, dùng ở 204 |
+| Nhãn lệnh, loại lỗi, phân biệt hook chạy hộ, chặn, chờ quyền (201) | **Giữ**, để biết lệnh xanh, đỏ hay chưa rõ |
+| Che bí mật và bộ bí mật giả (201) | **Giữ và mở rộng** cho câu của Claude và lời giao việc |
+| Gom prompt giống nhau (201) | **Giữ một phần**, để tìm lời nhắc lặp lại. Chỉ so mặt chữ nên không đủ một mình |
+| Mốc G1, file 20 mẫu, ô chấm tay | **Không còn dùng để quyết.** Lệnh vẫn chạy được, dùng khi cần tìm lỗi của bộ lọc |
+| File `--signals` làm đầu vào cho AI | **Không còn dùng**, thay bằng hồ sơ session |
+| Đẩy nhỏ nhóm "chưa phân loại" | **Không còn là mục tiêu riêng** |
 
-Nguyên tắc: phần đọc transcript không biết gì về harness; mọi thứ khác viết thẳng cho harness. Rút phần chung khi bắt đầu chuyên gia prompt, lúc đã có hai ví dụ thật. Chuyên gia prompt cần đọc nhiều chữ của prompt hơn, nên **phải hỏi lại phép gửi dữ liệu**. Rubric của Prompt Coach có thể dùng lại ở đó.
+Không xoá code cũ trong đợt này; 205 quyết phần nào bỏ khi đã có cách lưu mới.
 
-**Tên:** "Harness Coach" (tên tạm trước GATE 2) sẽ hẹp khi có chuyên gia prompt, và dễ lẫn với Prompt Coach. Định danh tool đi vào đường dẫn, quyền và thư mục (ADR-0028), nên đổi sau khi có code thì đắt. User chốt **Session Coach** (`session-coach`) ở GATE 2; "chuyên gia harness" là phần đầu tiên.
+### 12.9 Yêu cầu của user về AI, cache, batches, agents (2026-12-26)
 
-### 12.8 Khuyến nghị (user đã chọn B ở GATE 2)
-**Chọn B, và để sẵn một cửa hẹp sang C.** Lý do:
-1. B đạt giá trị cốt lõi (tự chạy, nhớ, đo) với ít dữ liệu ra ngoài nhất.
-2. Đo trước/sau chỉ đáng tin khi code đếm; đó là bằng chứng rằng user đang cải thiện.
-3. B dừng sớm được: hai điểm dừng đều nằm trước giao diện.
-
-Điểm yếu là B không thấy thói quen lạ. Nếu lượt chấm 10 đề xuất cho thấy điều này, thêm **lượt mẫu**: AI đọc vài session đã che mỗi tuần, chỉ để gợi ý *loại tín hiệu mới* cho code đếm. Bật lượt này cần user đồng ý riêng. Không chọn C ngay vì dữ liệu gửi đi không thu lại được.
-
-### 12.9 Yêu cầu thêm của user và ý kiến solution-advisor (2026-12-26)
-
-**User yêu cầu:** dữ liệu lớn nên bot phải có kiến thức về harness (có thể chia nhiều subagent), tận dụng cache, batches, workflow, agents.
-
-**Advisor:** giữ B, thêm quy trình AI cố định do code điều phối. User đã duyệt quy trình hai vai và chốt dòng "Nơi nhận AI" ở GATE 2; các dòng khác là hướng thiết kế, chốt tiếp ở spec và ADR.
-
-| Điểm | Khuyến nghị |
+| Điểm | Hướng |
 |---|---|
-| Quy trình | Code lọc, che, gom cụm → AI **chuyên gia** đề xuất → AI **phản biện** (chỉ giữ, hạ hoặc bỏ) → code kiểm bằng chứng, khoá cấu hình, trùng lặp. Mỗi vai một lượt gọi, không tool. Tách thêm vai khi số đo cho thấy cần |
-| Kiến thức harness | Bộ tài liệu chọn lọc trong repo, có phiên bản, URL chính thức, ngày kiểm, bản Claude Code đã đối chiếu. Mỗi lượt chỉ đưa phần liên quan; lệch phiên bản thì cảnh báo |
-| Cấu hình đang có | Code đọc và so tại chỗ để không đề xuất trùng; chỉ gửi tên (biến, skill, loại hook, MCP), không gửi giá trị. Chỉ đọc dự án admin cho phép |
-| Cache | Đặt phần kiến thức cố định lên đầu. AI core chưa gửi `cache_control`; gateway có hỗ trợ không thì chưa kiểm. Không phải tiền đề |
-| Batches | Bản đầu tự chia lô. Message Batches API lưu dữ liệu tới 29 ngày, runner CLI không có đường này, gateway chưa kiểm |
-| Dữ liệu lớn | Quét tăng dần theo vị trí đã đọc; quét và gọi AI là hai pha; trần tạm 6 lần gọi mỗi ngày, một lần một lúc, nhường việc dịch |
-| Nơi nhận AI | **User chốt:** dùng AI đang cấu hình của app, không có lựa chọn riêng, không tự dừng khi đổi. Advisor từng khuyên ngược lại |
-| Che bí mật | Lỗi shell: chỉ gửi trường có cấu trúc trong danh sách cho phép. Prompt: quét mẫu, cắt ngắn, nghi ngờ thì bỏ. Che trước khi ghi DB. G5 nên hiểu là "0 trên bộ mẫu và soát tay" |
-| Gom nhóm | Lỗi: khoá chính xác theo môi trường, lệnh, loại lỗi, tên biến. Prompt: chuẩn hoá rồi so độ giống ký tự |
-| Loại vướng lạ | Code đếm nhóm "chưa phân loại" và hiện tại chỗ, làm trước lượt mẫu ở 12.8 |
-| Đọc WSL | `\\wsl.localhost` trong process con có hạn giờ; distro tắt thì bỏ lượt, không đánh thức; `wsl.exe` là đường lùi |
+| Quy trình AI | Hai vai cố định do code điều phối, mỗi vai một lượt, không tool: người soi, rồi phản biện. Tách thêm vai khi số đo cho thấy cần |
+| Kiến thức harness | 203 dùng bản ngắn: các dạng cách sửa được phép và giới hạn của từng nơi đặt. 202 làm bản đầy đủ có phiên bản, URL chính thức, ngày kiểm |
+| Cấu hình đang có | Code đọc tại chỗ, chỉ lấy tên, để không đề xuất trùng (202) |
+| Cache | Đặt phần kiến thức cố định lên đầu nội dung gửi. AI core chưa gửi `cache_control`; gateway có hỗ trợ không thì chưa kiểm |
+| Batches | Chưa cần: mỗi ngày một session. Message Batches còn lưu dữ liệu ở nhà cung cấp |
+| Che bí mật | Che trước khi hồ sơ được tạo, trong lõi đọc. "0 bí mật" nghĩa là 0 trên bộ mẫu và soát tay |
 | Package | Đặt trong tool, có biên import; tách khi làm skill cho member |
 
-**Bổ sung cho mục 5:** `claude-cli` trên máy công ty có thể đi qua gateway công ty, dùng model custom, và hook `UserPromptSubmit` nhận cả nội dung `-p` (`docs/spikes/claude-cli-windows.md`). Prompt hệ thống hiện truyền qua tham số dòng lệnh, nên gói kiến thức dài cần cách truyền khác.
+`claude-cli` trên máy công ty có thể đi qua gateway công ty và hook `UserPromptSubmit` nhận cả nội dung `-p` (`docs/spikes/claude-cli-windows.md`). Prompt hệ thống hiện truyền qua tham số dòng lệnh, nên gói kiến thức dài cần cách truyền khác.
 
-**Phải xong trước lần gọi AI đầu tiên:** danh sách dự án loại trừ; bộ mẫu bí mật giả đạt.
+**Phải xong trước lần gọi AI đầu tiên:** danh sách dự án được phép; bộ bí mật giả đạt cho cả ba loại câu; user đã xem hồ sơ sắp gửi.
 
-**ADR cần viết (chưa viết):** xem [roadmap.md](roadmap.md), mục "ADR cần viết".
-
-## 13. Nguồn (đọc 2026-12-26)
+## 13. Nguồn (đọc 2026-12-26; [S10], [S12], [S13] đọc 2026-12-27)
 
 **Đã đọc trang chính thức của Claude Code**
 - [S1] [Sessions: where transcripts are stored](https://code.claude.com/docs/en/sessions)
@@ -403,6 +434,8 @@ Nguyên tắc: phần đọc transcript không biết gì về harness; mọi th
 - [S9] [Hooks: PostToolUseFailure](https://code.claude.com/docs/en/hooks)
 - [S10] [Costs: analyze your usage patterns (`/insights`)](https://code.claude.com/docs/en/costs)
 - [S11] [Commands](https://code.claude.com/docs/en/commands)
+- [S12] [Monitoring: OpenTelemetry, span `claude_code.tool` và `blocked_on_user`](https://code.claude.com/docs/en/monitoring-usage)
+- [S13] [Sub-agents: foreground và background](https://code.claude.com/docs/en/sub-agents)
 
 **Chỉ thấy qua kết quả tìm kiếm, chưa đọc trang gốc**
 - [W1] [Microsoft: WSL interop](https://learn.microsoft.com/en-us/windows/dev-environment/wsl-interop)
