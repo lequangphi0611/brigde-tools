@@ -1,6 +1,6 @@
 # 211 — Dòng thời gian session và mức thường gặp (211b)
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: session-coach
 - Context: session-reading (đọc session)
 - Cần UI: không
@@ -50,7 +50,7 @@ Scenario: AC-4 Từ nhận task tới PR
   And không biết nhánh thì việc chỉ gồm session đó; cùng gắn một PR thì vẫn nối; hai nhánh khác tên thì không bao giờ nối
   And lúc tạo PR lấy từ lệnh hay tool tạo PR chạy xong (created); không thấy thì từ dòng Claude Code ghi session gắn với PR (linked)
   And chia chặng: understand (tới lần sửa file đầu), change (tới lần chạy lệnh kiểm đầu sau đó), check (tới PR), after_pr
-  And không chia được thì nói lý do: no_edit, pull_request_time_unknown, start_not_read (phần đầu của một session cũ hơn khoảng ngày được đọc), start_unclear (chuyển thẳng từ nhánh việc trước sang mà không rõ câu nào giao việc này); không thấy PR thì check kéo tới hết
+  And không chia được thì nói lý do: no_edit, pull_request_time_unknown, start_not_read (phần đầu của một session cũ hơn khoảng ngày được đọc), start_unclear (chuyển thẳng từ nhánh việc trước sang mà không rõ câu nào giao việc này, hoặc sau câu đó vẫn còn sửa việc cũ); không thấy PR thì check kéo tới hết
   And lệnh tạo PR hỏng mà mã thoát bị che, PR có sẵn từ trước, PR của repo khác, của nhánh khác hay của agent ở worktree riêng thì không phải `created`
   And chỉ có số "tới lúc tạo PR" khi thấy lúc tạo, PR tạo sau lần sửa đầu, việc không gồm nhiều PR ở nhánh chung, và phần chưa rõ không quá một phần ba
 
@@ -147,6 +147,8 @@ Không có route HTTP. Kiểu ở `apps/app/src/tools/session-coach/shared/timel
 - Một nhánh dùng cho nhiều PR: chỉ có số tới PR đầu, phần sau nằm ở `after_pr`.
 - Ở nhánh chung, mấy câu hỏi chuyện khác trước khi giao task vẫn tính vào chặng understand.
 - Lệnh lint, typecheck chạy trên một file không có dấu "[một phần]" ở nhãn; vòng đỏ vẫn phân biệt theo file.
+- Một câu "làm A rồi B" mà sau PR của A còn làm việc: B là `start_unclear`, không có số.
+- `PR_URL=$(gh pr create …)` và `gh pr create --repo …` chỉ được `linked`. Lint, typecheck xanh sau `| tail` là chưa rõ kể cả khi lệnh in `PIPESTATUS`.
 - Hai session chạy song song trên một máy làm chậm nhau: không đo.
 
 ## Câu hỏi mở
@@ -173,7 +175,9 @@ Transcript trong test là tự dựng. Test xanh **không** chứng minh số đ
 | 2 Design | 2026-12-27 | Bỏ qua: Cần UI không |
 | 3 Khoá hành vi | 2026-12-27 | Bỏ qua: không có e2e (không màn hình, mọi AC khoá bằng unit) |
 | 4 Implement | 2026-12-27 | Orchestrator tự làm theo `.claude/agents/implementer.md`. Bản thử ngoài repo chỉ dùng tham khảo |
-| 5 Verify | 2026-12-27 | typecheck, unit và luật kiến trúc xanh ở máy cloud; CI xanh ở bản đầu (8747e36). Chưa chạy trên transcript thật |
+| 5 Verify | 2026-12-27 | typecheck, unit và luật kiến trúc xanh ở máy cloud; CI xanh ở từng bản đã đẩy. Chưa chạy trên transcript thật |
 | 6 Review | 2026-12-27 | Độc lập: reviewer và một lượt thử phá riêng, chỉ đọc — CHANGES_REQUESTED: 7 chỗ tool nói sai mà tự tin (PR hỏng tính là đã tạo, lệnh ghép đỏ đổ cho test, agent chạy cùng lúc tính là chạy lại, việc nền qua đêm tính là chờ lệnh…), 12 chỗ nên sửa. Đã sửa hết, trừ các giới hạn ghi ở "Ngoài phạm vi" |
-| 6 Review vòng 2 | 2026-12-27 | Độc lập, kèm 36 đột biến — CHANGES_REQUESTED: 8 chỗ (PR có sẵn, vòng đỏ gộp các file test khác nhau, lệnh bị giết tính là đỏ, sang thẳng nhánh mới hụt thời gian, PR của nhánh khác…). Đã sửa hết và thêm test; chạy lại 46 đột biến, chỉ còn một đột biến tương đương |
+| 6 Review vòng 2 | 2026-12-27 | Độc lập: kèm 36 đột biến — CHANGES_REQUESTED: 8 chỗ (PR có sẵn, vòng đỏ gộp các file test khác nhau, lệnh bị giết tính là đỏ, sang thẳng nhánh mới hụt thời gian, PR của nhánh khác…). Đã sửa hết và thêm test; chạy lại 46 đột biến, chỉ còn một đột biến tương đương |
+| 6 Review vòng 3 | 2026-12-27 | Độc lập: chỉ phần sửa của vòng 2 — CHANGES_REQUESTED: 3 chỗ (việc làm sau PR trước bị tính sang việc sau, câu giao việc ở nhánh chung bị bỏ qua, chuyển hướng tính là phần được chọn). Đã sửa, có test; chạy lại đúng các ca đã báo, không mở vòng 4 |
+| 6b Có gì mới | 2026-12-27 | Không có note: người dùng chưa thấy gì |
 | 5b Dùng thử | 2026-12-27 | Bỏ qua: không có UI |

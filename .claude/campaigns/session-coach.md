@@ -22,8 +22,8 @@ Mọi mục code chạy bằng `/feature <số>`.
 | 2a | Vòng sửa bộ lọc 1 | duet | ✅ | commit `docs(201): vòng sửa bộ lọc 1` |
 | – | Điểm dừng 1 cũ: chạy lại, chấm 20 mẫu | user | **bỏ** (kế hoạch mới) | |
 | 3 | Duyệt kế hoạch mới và mức AI được đọc | user | ✅ 2026-12-27 | |
-| 4 | 211b dòng thời gian, mức thường gặp | duet | đang làm | |
-| 5 | 212b hồ sơ session đã che | duet | chờ (4) | |
+| 4 | 211b dòng thời gian, mức thường gặp | duet | ✅ | commit `docs(211): đóng story` |
+| 5 | 212b hồ sơ session đã che | duet | **kế tiếp** | |
 | 6 | 203b AI soi một session, lệnh `session-review` | duet | chờ (5) | |
 | 7 | **Điểm dừng 1:** chọn dự án, chạy lệnh cho ba session, trả lời từng phát hiện | user | chờ (6) | |
 | 8 | 204b nguồn session, dự án được phép, API | duet | chờ (7) | |
@@ -48,7 +48,8 @@ Mọi mục code chạy bằng `/feature <số>`.
 Không hẹn. Mỗi story một phiên, phiên điều phối mở phiên kế.
 
 ## Cho mục 4, 5, 6 (211b, 212b, 203b)
-- 211b: dùng lại `tool-refusal.ts`, `shell-command.ts`, `shell-error.ts` để biết lệnh xanh, đỏ hay chưa rõ; không chắc thì ghi "chưa rõ", không đoán. Lệnh và agent chạy nền: thời gian của lời gọi không phải thời gian chạy.
+- 211b xong: cửa vào `BuildTimelines.run`, hợp đồng `shared/timeline/session-timeline.ts`, phần dành cho 212, 203, 205 ở mục "Hợp đồng cho story sau" của spec 211. Chưa chạy trên transcript thật lần nào; 203 phải nói rõ khi dựa vào phần `unknown`.
+- 212b: mã `loại#băm`, `session`, `project`, mã PR không được gửi AI, đổi thành bí danh. Chữ Claude nói với user chưa có sự kiện nào trong `transcript-line.ts` (chỉ có `onMessage` không chữ), 212 phải thêm.
 - 212b: dự án được phép kiểm trên `{ project, cwd }` của **mọi dòng** trong session, khớp theo đoạn đường dẫn, mục không khớp gì thì báo. Bộ che của 201 phải mở lại nhiều vòng vì sửa chỗ này hở chỗ khác: mỗi câu lọt thành một ca trong `domain/testing/secret-samples.ts`.
 - 203b: gửi đúng file user đã xem; số hiện cho user do code tính; không đọc file `--signals`.
 - Repo công khai: không đưa câu của hook, tên dự án, câu trong session thật vào code, test, docs, PR.
@@ -73,6 +74,10 @@ Không hẹn. Mỗi story một phiên, phiên điều phối mở phiên kế.
 - Vòng sửa 1: hook chạy hộ và đỏ xét như lệnh đỏ thường. Lệnh bị từ chối đếm riêng, không tính vào G1.
 - Vòng sửa 1: file mẫu có thêm câu của hook (che như prompt) và một dòng của lỗi chưa hiểu (chỉ giữ từ chung). ADR-0081 sửa mục 3, thêm mục 8.
 - Vòng sửa 1: mỗi lần chạy `--samples` là một file mới. Hợp đồng tín hiệu lên `version` 2.
+- 211b: ADR-0084 tự đặt Accepted. Xếp session đáng soi theo phút đọng, không theo độ lệch như vision viết (vision 12.4 đã sửa): chỗ nghẽn có ở mọi session vẫn đứng đầu.
+- 211b: chỗ nào log không nói rõ thì ghi "chưa rõ" hoặc bỏ số. Cái mất: ít việc có số tới lúc tạo PR hơn, ví dụ "làm A rồi B" trong một câu.
+- 211b: các ngưỡng (chờ một lệnh từ 5 phút và 15%, chờ agent từ 10 phút và 30%, đỏ từ 3 lần, nghỉ sau 30 phút) là số tự đặt, chỉnh sau điểm dừng 1.
+- 211b: thêm loại "chờ tool khác" (web, MCP). Chưa tìm câu có vẻ là lời sửa của user, để 212.
 - Replan 2026-12-27: bỏ mốc G1 và file `--signals` làm đầu vào cho AI; code cũ giữ nguyên tới 205.
 
 ## Việc user phải làm tay
