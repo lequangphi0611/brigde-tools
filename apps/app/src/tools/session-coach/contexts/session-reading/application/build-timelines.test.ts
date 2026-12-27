@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeSessionFiles } from "../../../test-harness/fake-session-files.ts";
-import type { SessionTimeline } from "../../../shared/timeline/session-timeline.ts";
+import type { SessionTimeline, TimeTotals } from "../../../shared/timeline/session-timeline.ts";
 import { parseSessionSource } from "../domain/session-source.ts";
 import { SECRET_SAMPLES } from "../domain/testing/secret-samples.ts";
 import { START, SessionLog } from "../domain/testing/session-log.ts";
@@ -415,6 +415,10 @@ describe("không nói sai mà tự tin (vòng review 2)", () => {
       const log = new SessionLog(S(1), 0, { cwd: "/w/app" }).user().claude(5).edit().bash(command, 1, pr(9)).claude(1);
       expect([command, toPr(await build([{ log }]))]).toEqual([command, [6]]);
     }
+    for (const command of ["cd /c/work/app && gh pr create", 'cd "c:\\work\\app" && gh pr create']) {
+      const log = new SessionLog(S(1), 0, { cwd: "C:\\work\\app" }).user().claude(5).edit().bash(command, 1, pr(9)).claude(1);
+      expect([command, toPr(await build([{ log }]))]).toEqual([command, [6]]);
+    }
   });
 
   it("AC-4: tool MCP trả JSON nhắc PR khác thì lấy đúng trường địa chỉ; nhánh khác thì không tính", async () => {
@@ -456,6 +460,16 @@ describe("không nói sai mà tự tin (vòng review 2)", () => {
     expect(later(moved)).toMatchObject({ phasesMissing: "start_unclear" });
     const chat = await build([{ log: next(new SessionLog(S(1)).user("câu hỏi khác").claude(20).user("task B", 1)) }]);
     expect(later(chat)).toMatchObject({ phasesMissing: "start_unclear" });
+    // "Làm A rồi B" trong một câu, sửa CI của A trước khi sang B: đoạn sửa đó là của A.
+    const fixes = await build([{ log: next(first().claude(10).edit().claude(20).edit()) }]);
+    expect(later(fixes)).toMatchObject({ phasesMissing: "start_unclear" });
+    expect(minutes(fixes.items.find((i) => i.parts[0]?.from === 0)?.phases.find((p) => p.phase === "after_pr")?.totals as TimeTotals)).toEqual({ claude: 46, command: 0.1 });
+    expect(later(await build([{ log: next(first().bash("gh pr checks 7 --watch", 9)) }]))).toMatchObject({ phasesMissing: "start_unclear" });
+    expect(later(await build([{ log: next(first().user("CI đỏ, sửa đi", 1).claude(9).edit()) }]))).toMatchObject({ phasesMissing: "start_unclear" });
+    // Hỏi chuyện khác ở nhánh cũ, về main rồi mới giao việc.
+    const back = new SessionLog(S(1)).user("chạy test nhánh này xem").claude(25);
+    back.branch = "main";
+    expect(later(await build([{ log: next(back.claude(1).user("giờ làm B")) }]))).toMatchObject({ phasesMissing: "start_unclear" });
     // PR của nhánh trước nữa không nói gì về nhánh vừa rời.
     const third = first();
     third.branch = "feat/c";
@@ -509,6 +523,8 @@ describe("không nói sai mà tự tin (vòng review 2)", () => {
     expect(await loops(go().red("pnpm test a.test.ts", 1).bash("pnpm test b.test.ts", 1))).toEqual([["pnpm test [một phần]", 1, false, 0]]);
     expect((await loops(go().red("pnpm test a.test.ts", 1).red("pnpm test b.test.ts", 1).red("pnpm test c.test.ts", 1))).map((l) => l[1])).toEqual([1, 1, 1]);
     expect(await loops(go().red("pnpm test", 1).edit().bash("pnpm lint && pnpm test a.test.ts", 1))).toEqual([["pnpm test", 1, false, 0]]);
+    expect(await loops(go().red("pnpm vitest run a.test.ts", 1).edit().red("pnpm vitest run a.test.ts > /tmp/o.log 2>&1", 1).edit().bash("pnpm vitest run a.test.ts --reporter=dot 2>&1 | tail -5", 1, " Test Files  1 passed (1)"))).toEqual([["vitest [một phần]", 2, true, 0]]);
+    expect(await loops(go().red("pytest a.py -k one", 1).edit().bash("pytest a.py -k two", 1))).toEqual([["pytest [một phần]", 1, false, 0]]);
     expect(await loops(go().red("npx eslint src/a.ts", 1).edit().bash("npx eslint src/b.ts", 1))).toEqual([["eslint", 1, false, 0]]);
     expect(await loops(go().red("npx eslint src/a.ts", 1).edit().bash("npx eslint .", 1))).toEqual([["eslint", 1, true, 0]]);
     // Cả bộ đỏ rồi thu hẹp về một file để sửa: vẫn một vòng, và thu hẹp không phải chạy lại vô ích.

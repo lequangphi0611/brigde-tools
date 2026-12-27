@@ -85,6 +85,7 @@ const TEST_SUBS = words("cargo go dotnet deno turbo nx");
 /** Chữ đứng sau tên chương trình test mà không thu hẹp phần được chạy. */
 const TEST_VERBS = words("run test tests unit e2e . ./... :: -- test/ tests/ src/ src");
 const CHECK_VALUE_FLAGS = words("-c --config --ext -p --project -f --format --max-warnings --ignore-path --cache-location --target --filter -F --parser --resolve-plugins-relative-to -o --output-file");
+const DISPLAY_FLAG = /^(?:--|run|--run|--(?:reporters?|silent|verbose|quiet|color|no-color|colors|bail|coverage|no-coverage|tb|watch|watchAll|exitfirst)(?:=.*)?|-[qvsx]{1,3})$/;
 const TEST_VALUE_FLAGS = words("--config -c --reporter --reporters --outputFile --project --workers --maxWorkers --pool --environment --root --dir --retries --timeout --testTimeout --cov --cov-report --tb --maxfail --durations -n -j -o -w --workspace");
 const NARROWING = words("-t -k -g -m -run -p --package --testNamePattern --grep --filter --testPathPattern --tests --lf --last-failed --changed --related --onlyChanged --shard --only");
 const NARROWING_PREFIX = /^(?:--(?:testNamePattern|grep|filter|testPathPattern|tests|changed|shard|package|only)=|-Dtest=|-Dit\.test=|-run=)/;
@@ -214,11 +215,20 @@ function isComposeService({ own }: CommandPart): boolean {
   return (has("up") && !has("-d", "--detach", "--wait")) || (has("logs") && has("-f", "--follow"));
 }
 
+/** Bỏ chuyển hướng và các cờ chỉ đổi cách in, cách dừng. */
+function chosen(args: readonly string[]): string[] {
+  return args.filter((t, i) => {
+    const before = args[i - 1] ?? "";
+    return !/^&?\d*(?:>|<)/.test(t) && !/^&?\d*(?:>{1,2}|<)$/.test(before) && !DISPLAY_FLAG.test(t) && !(/^--(?:reporters?|tb|color)$/.test(before));
+  });
+}
+
 /** Phần được chọn của một lệnh kiểm. Lệnh test chạy cả bộ, và lệnh khác không nêu file nào hay chỉ nêu `.`, thì trống. */
 function selectOf(p: CommandPart, label: string): string {
   if (p.own === null || /^(?:make|gradlew?|mvnw?)$/.test(p.own.program)) return isPartial(p) ? p.raws.join(" ") : "";
   const args = PACKAGE_MANAGERS.has(p.own.program) ? p.own.args.slice(1) : p.own.args;
-  if (isTest(p)) return isPartial(p) ? args.map((t) => t.raw).join(" ") : "";
+  // `pnpm test a.test.ts` và `pnpm test a.test.ts 2>&1 | tail` là cùng một thứ.
+  if (isTest(p)) return isPartial(p) ? chosen(args.map((t) => t.raw)).sort().join(" ") : "";
   const named = new Set(label.split(" "));
   return positionals(args, CHECK_VALUE_FLAGS).map((t) => t.raw).filter((t) => !/^(?:\.\/?|\.\/\.\.\.|--|check)$/.test(t) && !named.has(t)).join(" ");
 }

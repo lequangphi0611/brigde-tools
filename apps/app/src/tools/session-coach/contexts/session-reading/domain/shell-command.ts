@@ -166,7 +166,11 @@ function splitChain(raw: string, shell: ShellName, splitBackground = false): rea
     }
     if (c === '"' || c === "'") {
       for (i++; i < s.length && s.charAt(i) !== c; i++) {
-        if (s.charAt(i) === escape && c === '"') i++;
+        if (s.charAt(i) === escape && c === '"') {
+          i++;
+          // Trong nháy kép, bash chỉ bỏ dấu `\` trước vài ký tự: `"c:\work"` giữ nguyên.
+          if (!/["$`\\\n]/.test(s.charAt(i))) whole += escape;
+        }
         whole += s.charAt(i);
       }
       quoted = true;

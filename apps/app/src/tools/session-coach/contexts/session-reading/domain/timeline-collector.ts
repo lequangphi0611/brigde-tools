@@ -318,7 +318,14 @@ function workingSpans(segments: readonly TimeSegment[], label: string): readonly
   return out;
 }
 
-const splitPath = (p: string): readonly string[] => p.replaceAll("\\", "/").split("/").filter((x) => x !== "" && x !== ".");
+/** Git Bash trên Windows viết `C:\\x` là `/c/x`. */
+const splitPath = (p: string): readonly string[] =>
+  p
+    .replaceAll("\\", "/")
+    .replace(/^\/([A-Za-z])(?=\/|$)/, "$1:")
+    .replace(/^[A-Za-z]:/, (d) => d.toLowerCase())
+    .split("/")
+    .filter((x) => x !== "" && x !== ".");
 /** Thư mục sau `cd`; không đoán được (nháy, biến, `~`, `-`) thì `null`. */
 function resolved(cwd: string | null, target: string | null): string | null {
   if (target === null) return cwd === null ? null : splitPath(cwd).join("/");

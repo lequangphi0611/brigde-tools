@@ -29,21 +29,25 @@ interface Run {
   unclear: boolean;
 }
 
+const SOON_MS = 2 * 60_000;
 /**
  * Từ nhánh của việc trước sang nhánh của việc sau, có hoặc không ghé nhánh chung trong `[gapFrom, gapTo)`: việc sau bắt đầu từ lúc nào.
- * `null`: có nhiều câu có thể là câu giao việc, hoặc không có câu nào. Đoán thì hụt cả đoạn đọc code đầu tiên.
+ * `null`: có nhiều câu có thể là câu giao việc, không có câu nào, hoặc sau câu đó vẫn còn làm việc cũ. Đoán thì hụt hoặc thừa cả một đoạn dài.
  */
 function handOver(t: SessionTimeline, before: Run, gapFrom: number, gapTo: number, firstRun: boolean): number | null {
   const between = (xs: readonly number[], from: number, to: number): readonly number[] => xs.filter((x) => x >= from && x < to);
   // Theo lúc gọi lệnh: `gh pr create && git checkout -b việc-kế` thì PR xong đúng lúc sang nhánh.
-  const shipped = t.pullRequests.filter((p) => p.from !== null && p.from >= before.from && p.from < gapFrom).at(-1)?.at ?? null;
+  const shipped = t.pullRequests.filter((p) => p.evidence === "created" && p.from !== null && p.from >= before.from && p.from < gapFrom).at(-1)?.at ?? null;
   const edited = between(t.edits, before.from, gapFrom).at(-1) ?? null;
   const onOld = between(t.prompts, shipped ?? edited ?? before.from, gapFrom);
   const onShared = between(t.prompts, gapFrom, gapTo);
   // Mở session khi repo còn đứng ở nhánh cũ mà chưa sửa gì ở đó: cả đoạn là của việc sau.
-  if (shipped === null && edited === null && firstRun && onOld.length <= 1) return before.from;
-  if (onOld.length === 0) return onShared[0] ?? shipped;
-  return shipped !== null && onOld.length === 1 && onShared.length === 0 ? (onOld[0] as number) : null;
+  if (shipped === null && edited === null && firstRun && onOld.length <= 1 && onShared.length === 0) return before.from;
+  if (onOld.length === 0 && onShared.length > 0) return onShared[0] as number;
+  if (shipped === null || onOld.length > 1 || onShared.length > 0) return null;
+  // "Làm A rồi B": không có câu nào ở giữa thì khoảng chờ CI, sửa CI của A trông y hệt lúc đọc code cho B.
+  const start = onOld[0] ?? (gapFrom - shipped <= SOON_MS ? shipped : null);
+  return start === null || t.edits.some((e) => e > start && e <= gapFrom) ? null : start;
 }
 
 /**
