@@ -1,6 +1,6 @@
 # Campaign session-coach
 - Mục tiêu: xong MVP tool session-coach theo `docs/product/tools/session-coach/roadmap.md` (kế hoạch mới 2026-12-27: 200–214; 215, 216 sau MVP).
-- Trạng thái: **DỪNG, chờ user duyệt kế hoạch mới** (viết lại 2026-12-27: AI tự tìm điểm nghẽn từ nhận task tới PR). Không chạy mục nào dưới đây trước khi user duyệt. Quyền uỷ bên dưới không thay cho lần duyệt này vì phạm vi và dữ liệu gửi AI đã đổi.
+- Trạng thái: **đang chạy** theo kế hoạch mới (user duyệt 2026-12-27: "Duyệt, mở phiên code"), gồm AI đọc trích đoạn đã che của ba loại câu và hỏi lại một lần khi AI của app đổi nơi nhận.
 - Quyền uỷ: toàn bộ (user 2026-12-26: "Tôi cho orchestrator toàn quyền") — tự duyệt mọi GATE của skill con, gồm spec, ADR, design, `pnpm e2e:lock`, và khoá lại e2e 088, 145 khi 204f buộc phải đổi danh sách sidebar; ghi một dòng ở "Cần user xác nhận". Theo đề nghị user đã đồng ý, vẫn hỏi: bảo mật vượt vision, thêm dependency, đổi phạm vi, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review. Nhắc lại 2026-12-26 khi bắt đầu chạy: "từ giờ tới điểm dừng tôi không can thiệp … không cần tôi approved gì, orchestrator toàn quyền kể cả lock e2e", và muốn thấy các quyết định đã tự chốt khi quay lại.
 - Nhịp: tự động, chạy liền (0 phút) tới điểm dừng (user 2026-12-26: "Chạy cho tới điểm dừng"). Điểm dừng là mục của user hoặc của phiên kia; tới đó thì commit, push, báo user, không hẹn giờ. Mỗi story một phiên Duet mới (user 2026-12-26): xong một mục thì bàn giao, phiên điều phối mở phiên kế.
 - Nhánh: `claude/great-pasteur-kgrnv5` · PR: #57, dùng chung cho cả kế hoạch và code (user 2026-12-26: "chạy /campaign resume session-coach PR 57"), CI của PR chạy e2e. User tự merge.
@@ -21,8 +21,8 @@ Mọi mục code chạy bằng `/feature <số>`.
 | 2 | 201b rút tín hiệu, che, gom nhóm | duet | ✅ | commit `docs(201): đóng story` |
 | 2a | Vòng sửa bộ lọc 1 | duet | ✅ | commit `docs(201): vòng sửa bộ lọc 1` |
 | – | Điểm dừng 1 cũ: chạy lại, chấm 20 mẫu | user | **bỏ** (kế hoạch mới) | |
-| 3 | **Duyệt kế hoạch mới** và mức AI được đọc | user | **tới lượt user** | |
-| 4 | 211b dòng thời gian, mức thường gặp | duet | chờ (3) | |
+| 3 | Duyệt kế hoạch mới và mức AI được đọc | user | ✅ 2026-12-27 | |
+| 4 | 211b dòng thời gian, mức thường gặp | duet | đang làm | |
 | 5 | 212b hồ sơ session đã che | duet | chờ (4) | |
 | 6 | 203b AI soi một session, lệnh `session-review` | duet | chờ (5) | |
 | 7 | **Điểm dừng 1:** chọn dự án, chạy lệnh cho ba session, trả lời từng phát hiện | user | chờ (6) | |
@@ -45,22 +45,20 @@ Mọi mục code chạy bằng `/feature <số>`.
 210 bỏ; 215b, 216b làm sau cổng 1, ngoài MVP.
 
 ## Hẹn kế
-Không hẹn, chờ user duyệt (mục 3).
+Không hẹn. Mỗi story một phiên, phiên điều phối mở phiên kế.
 
 ## Cho mục 4, 5, 6 (211b, 212b, 203b)
-- User duyệt rồi thì trước tiên cập nhật các docs ở cuối roadmap, rồi mới mở 211b.
 - 211b: dùng lại `tool-refusal.ts`, `shell-command.ts`, `shell-error.ts` để biết lệnh xanh, đỏ hay chưa rõ; không chắc thì ghi "chưa rõ", không đoán. Lệnh và agent chạy nền: thời gian của lời gọi không phải thời gian chạy.
 - 212b: dự án được phép kiểm trên `{ project, cwd }` của **mọi dòng** trong session, khớp theo đoạn đường dẫn, mục không khớp gì thì báo. Bộ che của 201 phải mở lại nhiều vòng vì sửa chỗ này hở chỗ khác: mỗi câu lọt thành một ca trong `domain/testing/secret-samples.ts`.
 - 203b: gửi đúng file user đã xem; số hiện cho user do code tính; không đọc file `--signals`.
 - Repo công khai: không đưa câu của hook, tên dự án, câu trong session thật vào code, test, docs, PR.
 
 ## Cần user trả lời
-- Mục 3: duyệt kế hoạch mới; AI được đọc trích đoạn đã che tới đâu; AI của app đổi nơi nhận thì có hỏi lại không.
 - Trước mục 7: dự án nào cho AI đọc trước.
 
 ## Cần user xác nhận cuối chiến dịch
 - 200b: code đi chung PR #57 thay vì merge kế hoạch trước rồi mở nhánh mới.
-- 200b: cài gói của repo ở phiên cloud (`pnpm install --frozen-lockfile`), không thêm dependency.
+- 200b: cài gói của repo ở phiên cloud (`pnpm install --frozen-lockfile`), không thêm dependency. User đã cho phép việc này cho 211, 212, 203 (2026-12-27: "Cho cài").
 - 200b: lõi đọc là context riêng `session-reading`, không gộp vào `coaching` như lộ trình đề xuất. ADR-0080 tự đặt Accepted.
 - 200b: UNC tới máy khác bị từ chối ngay ở lệnh đo, không đợi 204; ổ mạng đã gán chữ cái thì chưa chặn được.
 - 200b: lệnh in thêm tên loại dòng lạ và entrypoint (giá trị biết trước), ngoài số đếm, thời gian và phiên bản mà lộ trình cho phép.
@@ -78,4 +76,4 @@ Không hẹn, chờ user duyệt (mục 3).
 - Replan 2026-12-27: bỏ mốc G1 và file `--signals` làm đầu vào cho AI; code cũ giữ nguyên tới 205.
 
 ## Việc user phải làm tay
-- Mục 3, 7, 18, 22. Nên chạy `/insights` một lần trước mục 7 để so.
+- Mục 7, 18, 22. Nên chạy `/insights` một lần trước mục 7 để so.

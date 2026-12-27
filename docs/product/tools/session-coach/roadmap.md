@@ -1,6 +1,6 @@
 # Lộ trình: Session Coach
 
-- Trạng thái: **kế hoạch mới, CHỜ USER DUYỆT** (replan 2026-12-27). Chưa story nào từ đây trở đi được bắt đầu. Bản đã duyệt ở GATE 3 (2026-12-26) nằm ở commit `95a09746`
+- Trạng thái: **approved** (replan 2026-12-27, user duyệt cùng ngày). Bản duyệt ở GATE 3 (2026-12-26) nằm ở commit `95a09746`
 - Vision, phạm vi, riêng tư, vì sao đổi: [vision.md](vision.md)
 - Số story: **200–216**. ADR: **0080–0085**
 - Cách chọn số: 200–210 giữ nghĩa cũ, số bỏ thì không dùng lại; phần mới lấy 211–216. Lúc lập, `main` dùng tới 199. ADR: nhánh Mac mini dùng tới 0076
@@ -16,9 +16,9 @@
 | 2026-12-27 | Điểm dừng 1 cũ, lần chạy WSL đầu tiên: đọc được trọn vẹn, nhưng bộ lọc gạt 2055 trên 2520 lỗi shell vì không có mã thoát, phần lớn là kết quả từ hook. Sửa bộ lọc một vòng | user chọn "Mở phiên sửa" |
 | 2026-12-27 | "trong app nên tự động reply hay làm sao đó để user nhập đúng path": xem "Nhập đường dẫn ở 204" | user nêu nhu cầu, orchestrator đề xuất cách làm |
 | 2026-12-27 | Đổi hướng sang điểm nghẽn từ nhận task tới PR, AI tự đọc và đề xuất; thêm năm loại phát hiện theo thứ tự ở vision mục 4 | user |
-| 2026-12-27 | Lộ trình mới dưới đây | **chờ user** |
+| 2026-12-27 | Lộ trình mới dưới đây; AI đọc trích đoạn đã che của ba loại câu; AI của app đổi nơi nhận thì hỏi lại một lần | user ("Duyệt, mở phiên code") |
 
-## Thay đổi so với bản đã duyệt
+## Thay đổi so với bản 2026-12-26
 
 | Story | Số phận | Vì sao |
 |---|---|---|
@@ -50,7 +50,6 @@ Không ghi ngày.
 
 | Bên ngoài | Cần gì | Cần trước |
 |---|---|---|
-| User duyệt kế hoạch này và mức AI được đọc | Kế hoạch: 211; mức AI được đọc: 212 | 211 |
 | User chọn dự án được phép | Một hoặc hai dự án là đủ để bắt đầu | chạy điểm dừng 1 |
 | AI core và cấu hình AI của app (069, 071), đã xong | Gọi model theo provider đang chọn | 203 |
 | Nhánh Mac mini (179–183) | Nên merge trước 204 | kiểm 204, 205 trên Mac |
@@ -79,7 +78,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 |---|---|---|---|---|
 | 200b | ✅ Trọn story 200 | M | Claude Duet | – |
 | 201b | ✅ Trọn story 201 | M | Claude Duet | 200b |
-| 211b | Trọn story 211 (không có giao diện) | M | Claude Duet | 201b, user duyệt kế hoạch |
+| 211b | Trọn story 211 (không có giao diện) | M | Claude Duet | 201b |
 | 212b | Trọn story 212 (không có giao diện) | M | Claude Duet | 211b |
 | 203b | Trọn story 203 (lệnh, không có giao diện) | M | Claude Duet | 212b |
 | 204b | Khai tool chỉ cho admin; lưu nguồn, kiểm và tự sửa đường dẫn, tìm sẵn thư mục session, nhận ra nguồn của máy cũ; dự án được phép, từ riêng cần che, câu đánh dấu của hook; xoá dữ liệu nguồn; API | M | Claude Duet | 203b, điểm dừng 1 |
@@ -183,7 +182,7 @@ Bản thử logic đo thời gian đã viết ngoài repo và chỉ chạy trên
 | 204 | **Tool xuất hiện trong app và màn nguồn session.** Chỉ admin. Nhập nhiều đường dẫn theo giới hạn ở vision mục 7. Chọn dự án được phép cho AI đọc, mặc định không dự án nào; khai từ riêng cần che và câu đánh dấu của hook; xoá dữ liệu của một nguồn. **Ca chuyển máy:** nguồn cũ hiện "không tìm thấy trên máy này, nhập lại đường dẫn"; nhập lại là nguồn mới, lịch sử cũ giữ nguyên | `session-reading` + shell | có | M | 203, điểm dừng 1 |
 | 205 | **Quét nền.** Quét khi lần thành công gần nhất đã quá một ngày, chạy bù, nhớ vị trí đã đọc, không đếm trùng; đọc ở process con có hạn giờ, không đánh thức distro. Lưu dòng thời gian và mức thường gặp để sống lâu hơn hạn 30 ngày của transcript. Màn nguồn hiện khoảng ngày thật sự đã đọc, phần "chưa rõ", và phân biệt: không có session mới, distro đang tắt, không tìm thấy đường dẫn, không đọc được định dạng | `session-reading` | ít | M | 204 |
 | 202 | **Gói kiến thức harness và cấu hình đang có.** Tài liệu chọn lọc có phiên bản, URL chính thức, ngày kiểm, bản Claude Code đã đối chiếu. Đọc **tên** skill, agent, loại hook, biến, MCP đang có ở dự án được phép, để không đề xuất trùng; không lấy giá trị | `coaching` | – | M | 203 |
-| 206 | **Soi nền.** Tự chọn session đáng soi (vision 12.4), chạy hai vai AI của 203 với trần số lần gọi, một lần một lúc, nhường việc dịch. App tắt giữa chừng thì chạy lại được. AI chưa cấu hình hoặc lỗi thì báo, không đổi sang provider khác. AI đổi nơi nhận thì dừng tới khi admin xác nhận *(chờ user duyệt)* | `coaching` | ít | M | 205, 202 |
+| 206 | **Soi nền.** Tự chọn session đáng soi (vision 12.4), chạy hai vai AI của 203 với trần số lần gọi, một lần một lúc, nhường việc dịch. App tắt giữa chừng thì chạy lại được. AI chưa cấu hình hoặc lỗi thì báo, không đổi sang provider khác. AI đổi nơi nhận thì dừng tới khi admin xác nhận | `coaching` | ít | M | 205, 202 |
 | 207 | **Trang phát hiện.** Khung như ví dụ ở vision 4c: thấy gì, suy ra gì, bằng chứng, cách sửa có nút chép, cách kiểm lại. Bốn lựa chọn: đúng và sẽ sửa, đúng nhưng bỏ qua, đã biết, sai. Dấu số phát hiện mới ở sidebar | `coaching` | có | M | 206 |
 | 214 | **Chọn session để soi.** Danh sách session đọc được, gọi bằng tên dự án, giờ, độ dài và lý do đáng soi; xem trước hồ sơ; nút "Soi session này". Dự án chưa được phép thì nút tắt kèm lý do | `coaching` | có | S | 206, 207 |
 
@@ -286,16 +285,14 @@ Bản thử logic đo thời gian đã viết ngoài repo và chỉ chạy trên
 
 ## Còn chờ user
 
-1. **Duyệt lộ trình này**, gồm việc AI đọc trích đoạn đã che (vision 5b) và hỏi lại khi AI của app đổi nơi nhận.
-2. **Dự án nào cho AI đọc trước?** Cần trước điểm dừng 1, không chặn code.
-3. Nên làm, không chặn: chạy `/insights` một lần trong Claude Code trước điểm dừng 1 để có cái so.
+1. **Dự án nào cho AI đọc trước?** Cần trước điểm dừng 1, không chặn code.
+2. Nên làm, không chặn: chạy `/insights` một lần trong Claude Code trước điểm dừng 1 để có cái so.
 
-## Thay đổi cần làm ở docs khác, sau khi user duyệt
+## Thay đổi còn phải làm ở docs khác
+
+Roadmap chung, README sản phẩm, hướng dẫn tool đã sửa theo hướng mới sau khi user duyệt (2026-12-27).
 
 | File | Đổi thành |
 |---|---|
-| `docs/product/roadmap.md` | Dòng tool session-coach và mục Đợt 4: story 200–216, một điểm dừng trước giao diện, mô tả theo hướng mới |
-| `docs/product/README.md` | Hàng `session-coach` khi trạng thái đổi |
-| `docs/product/tools/session-coach/README.md` | Mục "Tool làm gì" và "Luật không được phá" theo hướng mới |
 | `docs/domain/ubiquitous-language.md` | Thuật ngữ mới, thêm cùng story tạo ra chúng |
 | ADR-0081 | Ghi phần bị ADR-0085 thay, khi viết 0085 |

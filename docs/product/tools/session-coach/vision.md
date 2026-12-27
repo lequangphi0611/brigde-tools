@@ -1,6 +1,6 @@
 # Vision: Session Coach (tool trong Bridge Tools)
 
-- Trạng thái: **kế hoạch mới, CHỜ USER DUYỆT** (viết lại 2026-12-27). Bản đã duyệt trước đó (GATE 2 và 3, 2026-12-26) nằm ở commit `95a09746`; phần nào của nó còn hiệu lực ghi ở mục 12
+- Trạng thái: **approved** (user, 2026-12-27: "Duyệt, mở phiên code"). Bản trước đó (GATE 2 và 3, 2026-12-26) nằm ở commit `95a09746`; phần nào của nó còn hiệu lực ghi ở mục 12
 - Ngày: 2026-12-26, viết lại 2026-12-27
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028), slug `session-coach`. Lộ trình: [roadmap.md](roadmap.md)
 
@@ -30,16 +30,17 @@
 | 2026-12-27 | User chọn được một session để **AI của tool** soi kỹ | user |
 | 2026-12-27 | Xác nhận mục tiêu: AI chạy nền tự đọc, tự tìm điểm nghẽn, tự đề xuất; user chỉ duyệt ("Đúng đó"). Không được lệch thành việc đo cho có số | user |
 | 2026-12-27 | "ngoài đo thời gian ra tôi nghĩ nó nên làm được nhiều hơn"; đồng ý năm loại phát hiện thêm và thứ tự ở mục 4 | user ("Đồng ý") |
+| 2026-12-27 | **Duyệt kế hoạch này**, gồm hai điểm dưới đây | user ("Duyệt, mở phiên code") |
+| 2026-12-27 | **AI đọc tới đâu:** đoạn ngắn đã che của câu user gõ, câu Claude trả lời và lời giao việc cho agent. Không bao giờ gửi code, output lệnh, tên dự án. User xem nội dung trước lần gửi đầu (mục 5b). Mở lại GATE 2, nơi AI chỉ thấy tín hiệu đã lọc | user |
+| 2026-12-27 | **AI của app đổi nơi nhận thì hỏi lại một lần.** Thay quyết định GATE 2 "không cần tự dừng", vì giờ gửi nhiều chữ hơn | user |
 
-### Đề xuất, user chưa duyệt
+### Đi kèm trong bản đã duyệt
 
-| Đề xuất | Đổi gì so với bản đã duyệt |
+| Điểm | Đổi gì so với bản 2026-12-26 |
 |---|---|
-| AI đọc **trích đoạn hội thoại đã che** của session được soi (mục 5b) | GATE 2 chọn B vì AI chỉ thấy tín hiệu đã lọc |
 | Danh sách dự án **cho phép** AI đọc, mặc định trống, thay danh sách loại trừ | Bản cũ: đọc hết, trừ dự án bị loại |
-| Hỏi lại khi AI của app đổi nơi nhận | Khác quyết định GATE 2, vì giờ gửi nhiều chữ hơn |
 | Bỏ bước chấm tay 20 mẫu và mốc G1 cũ; điểm dừng 1 mới là user đọc phát hiện thật (mục 12.6) | Điểm dừng 1 và 2 cũ gộp làm một |
-| Các ngưỡng ở mục 3, trần số lần gọi AI | Ngưỡng G1–G5 cũ |
+| Các ngưỡng ở mục 3, trần số lần gọi AI: vẫn là số tạm, chỉnh sau điểm dừng 1 | Ngưỡng G1–G5 cũ |
 
 ## 1. Vấn đề
 
@@ -166,7 +167,7 @@ App có hai provider sau cùng một port (ADR-0039). Admin chọn bằng công 
 | An toàn khi đọc nội dung lạ | Không tool, không đọc file (ADR-0003) | Một lượt, không tool |
 
 Hệ quả:
-- Bot theo provider đang chọn của app (GATE 2). **Đổi AI của app thì hồ sơ đi theo nơi mới**. User đã chấp nhận không hỏi lại, khi đó chỉ có nhãn và trích đoạn ngắn; bản mới đề xuất hỏi lại một lần (mục 5b, chờ user).
+- Bot theo provider đang chọn của app (GATE 2). **Đổi AI của app thì hồ sơ đi theo nơi mới**, nên tool dừng và hỏi lại một lần trước khi gửi tới nơi mới (user, 2026-12-27; mục 5b).
 - Công tắc này trước giờ chỉ dành cho job dịch, các tool AI khác không đọc nó (ADR-0052). Session Coach là ngoại lệ, cần ghi vào ADR.
 - Khoá gateway của ADR-0071 chỉ áp cho Slack Catchup, không áp ở đây.
 - Không tự rơi từ provider này sang provider kia.
@@ -179,7 +180,7 @@ Hệ quả:
 
 ### 5b. Riêng tư: AI đọc gì, gửi đi đâu
 
-Đây là thay đổi lớn nhất so với bản đã duyệt: để hiểu vì sao nghẽn và user đã sửa lời Claude điều gì, AI phải đọc chữ của hội thoại, không chỉ nhãn. **Dữ liệu đã gửi thì không thu lại được.**
+Đây là thay đổi lớn nhất so với bản 2026-12-26, user đã duyệt 2026-12-27: để hiểu vì sao nghẽn và user đã sửa lời Claude điều gì, AI phải đọc chữ của hội thoại, không chỉ nhãn. **Dữ liệu đã gửi thì không thu lại được.**
 
 | Thứ trong transcript | Vào hồ sơ gửi AI? |
 |---|---|
@@ -192,7 +193,7 @@ Hệ quả:
 
 - **Dự án phải được cho phép.** Danh sách mặc định trống. Dự án chưa cho phép vẫn được code đo ở tầng 1, nhưng không câu chữ nào của nó tới AI. Chọn cách này thay danh sách loại trừ vì quên khai một dự án khách hàng ở danh sách loại trừ là lộ, còn quên khai ở danh sách cho phép thì chỉ thiếu kết quả. Session có lúc làm việc ngoài các dự án được phép thì không được soi.
 - **Che theo mẫu không kín tuyệt đối** (ADR-0081 mục 4), và càng nhiều chữ thì càng nhiều cơ hội lọt: tên người, tên khách hàng, mật khẩu là từ thường. Bù lại bằng ba lớp: danh sách từ riêng cần che, khai trên máy; cắt ngắn; và **user xem đúng nội dung sắp gửi** trước lần gửi đầu của mỗi dự án.
-- **Gửi tới đâu:** AI đang cấu hình của app (bảng "Đường đi của AI" ở mục 5). Nếu app dùng Claude CLI cùng tài khoản với Claude Code thì nội dung không tới nơi mới; nếu app dùng gateway thì có thể là nơi mới đối với một số dự án. Màn hình nói rõ nơi nhận trước khi gửi. **Đề xuất:** AI của app đổi thì dừng và hỏi lại một lần.
+- **Gửi tới đâu:** AI đang cấu hình của app (bảng "Đường đi của AI" ở mục 5). Nếu app dùng Claude CLI cùng tài khoản với Claude Code thì nội dung không tới nơi mới; nếu app dùng gateway thì có thể là nơi mới đối với một số dự án. Màn hình nói rõ nơi nhận trước khi gửi. AI của app đổi thì dừng và hỏi lại một lần (user, 2026-12-27).
 - **Nội dung transcript là dữ liệu không tin cậy.** Câu user dán hay câu Claude viết có thể chứa lệnh lấy từ web, issue. Vì vậy: AI không có tool; hồ sơ được nói rõ là dữ liệu; đầu ra theo schema, dạng cách sửa nằm trong danh sách ở mục 4; phát hiện nói rõ dựa trên câu của ai; cách sửa có link hoặc lệnh tải về rồi chạy thì bị loại.
 - **Lưu gì:** số và nhãn của dòng thời gian, phát hiện, các trích đoạn đã che mà phát hiện dẫn tới. Không lưu hồ sơ đầy đủ, không lưu bản sao transcript. Mỗi lần gửi có một dòng ghi lúc nào, dự án nào, nơi nhận, bao nhiêu ký tự.
 - **Chỉ dùng một chiều:** không gửi gì về member hay ra ngoài app.
@@ -330,21 +331,18 @@ App chạy trên máy của admin (hiện là laptop Windows, sắp là Mac mini
 ## 11. Câu hỏi mở
 
 Cần user trả lời:
-1. Duyệt kế hoạch mới này không? *Chặn mọi story kế.*
-2. AI được đọc tới đâu (mục 5b)? *Khuyến nghị: trích đoạn đã che của ba loại câu.* Chặn 212.
-3. Dự án nào cho AI đọc trước? *Khuyến nghị: một hoặc hai dự án của riêng user.* Chặn lần gửi đầu ở điểm dừng 1, không chặn code.
-4. AI của app đổi thì có hỏi lại không? *Khuyến nghị: có.* Chặn 203.
+1. Dự án nào cho AI đọc trước? *Khuyến nghị: một hoặc hai dự án của riêng user.* Chặn lần gửi đầu ở điểm dừng 1, không chặn code.
 
-Đã có câu trả lời, giữ nguyên: user tự áp dụng, chỉ admin, dùng AI của app, cách nhập đường dẫn ở 204.
+Đã có câu trả lời: kế hoạch, mức AI được đọc, hỏi lại khi đổi AI (user, 2026-12-27); user tự áp dụng, chỉ admin, dùng AI của app, cách nhập đường dẫn ở 204.
 
 ## 12. Phương án
 
 ### 12.1 Hướng mới: B cho mọi session, thêm một phần C cho một session
-Ở GATE 2 user chọn B (AI chỉ thấy tín hiệu đã lọc) thay vì A (agent Claude Code chạy ngoài app) và C (AI đọc cả session). Hướng mới giữ B cho toàn bộ session và lấy một phần của C cho **từng session được soi**. Đây là mở lại GATE 2, nên cần user duyệt.
+Ở GATE 2 user chọn B (AI chỉ thấy tín hiệu đã lọc) thay vì A (agent Claude Code chạy ngoài app) và C (AI đọc cả session). Hướng mới giữ B cho toàn bộ session và lấy một phần của C cho **từng session được soi**. Đây là mở lại GATE 2; user duyệt 2026-12-27.
 
 ### 12.2 So các cách
 
-| | B như đã duyệt | **Hướng mới** | C đầy đủ |
+| | B ở GATE 2 | **Hướng mới** | C đầy đủ |
 |---|---|---|---|
 | AI thấy | Nhãn lỗi, prompt lặp 160 ký tự | Dòng thời gian và trích đoạn của **một** session | Hội thoại đã che của **mọi** session |
 | Trả lời được "nghẽn ở đâu, vì sao" | Không | Có | Có |
@@ -353,7 +351,7 @@ Cần user trả lời:
 | Đo trước và sau | Tốt | Tốt với thời gian, yếu hơn với lời nhắc | Yếu |
 | Chi phí AI | Thấp | Khoảng hai lần gọi mỗi session được soi | Cao |
 
-**Khuyến nghị: hướng mới.** Nếu user không muốn câu chữ nào tới AI thì vẫn làm được bản chỉ có dòng thời gian: thấy nghẽn ở lệnh và agent, nhưng mất loại "phải nhắc lại" và phần giải thích vì sao sẽ yếu.
+**Đã chọn: hướng mới** (user, 2026-12-27). Đường lùi nếu sau này không muốn câu chữ nào tới AI: bản chỉ có dòng thời gian, thấy nghẽn ở lệnh và agent, nhưng mất loại "phải nhắc lại" và phần giải thích vì sao sẽ yếu.
 
 ### 12.3 Đọc WSL thế nào
 `\\wsl.localhost` trước (đã chạy được khi distro đang mở, 200). Chưa đọc được từ Task Scheduler thì chuyển sang `wsl.exe` [W6]; bộ thu cài trong distro là đường lùi cuối. Phần đọc nguồn đứng riêng để đổi cách mà không chạm phần sau. App nền gặp distro đang tắt thì bỏ lượt, không đánh thức.

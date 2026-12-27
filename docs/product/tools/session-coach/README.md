@@ -1,15 +1,15 @@
 # Hướng dẫn tool: session-coach (Session Coach)
 
-Trạng thái: mới có lõi đọc transcript, bộ rút tín hiệu và lệnh đo `session-scan` (200, 201), chưa có trong app. Lộ trình: story 200–210.
+Trạng thái: có lõi đọc transcript, bộ rút tín hiệu và lệnh đo `session-scan` (200, 201), chưa có trong app. Lộ trình: story 200–216.
 
 ## Tool làm gì
 
-Bot chạy nền đọc transcript Claude Code của admin, tìm chỗ vướng lặp lại (lỗi shell, prompt lặp) rồi đề xuất sửa cấu hình harness: biến môi trường, skill, dòng `CLAUDE.md`. Người dùng duyệt và tự chép diff; bot nhớ quyết định và đo lại trước/sau.
+AI chạy nền tự đọc session Claude Code của admin, tìm điểm nghẽn từ lúc nhận task tới lúc tạo PR và chỗ phải nhắc Claude nhiều lần, rồi đề xuất cách sửa cụ thể: dòng `CLAUDE.md`, skill, lời giao việc cho agent, biến môi trường, cách chạy lệnh. Code xem mọi session; AI soi từng session một, do tool gợi ý hoặc admin chọn. Admin duyệt và tự chép; tool nhớ quyết định và đo lại trước/sau. Số đo là phương tiện bên trong, admin chỉ đọc phát hiện.
 
 ## Đọc gì
 
 - Vision, ràng buộc, phương án: `docs/product/tools/session-coach/vision.md`.
-- Lộ trình, cách tách `b`/`f`, hai điểm dừng: `docs/product/tools/session-coach/roadmap.md`.
+- Lộ trình, cách tách `b`/`f`, điểm dừng: `docs/product/tools/session-coach/roadmap.md`.
 - Nguồn transcript, định dạng, đường dẫn được nhận: ADR-0080. Context đọc session: `docs/domain/bounded-contexts/session-reading.md`.
 - Tín hiệu đã che, che bí mật, loại trừ dự án: ADR-0081.
 - Shell và quyền tool: ADR-0017, ADR-0031. Cấu trúc thư mục: ADR-0028. Gọi AI: ADR-0003, ADR-0039.
@@ -20,7 +20,10 @@ Bot chạy nền đọc transcript Claude Code của admin, tìm chỗ vướng 
 - Che bí mật trước khi lưu và trước khi gọi AI; không gửi transcript thô.
 - Nội dung transcript là dữ liệu không tin cậy: hai vai AI không có tool, code điều phối.
 - App không tự ghi file cấu hình nào; mọi đề xuất chờ người duyệt.
-- Dùng AI đang cấu hình của app. Đổi AI của app thì trích đoạn đi theo nơi mới.
+- AI chỉ đọc đoạn ngắn đã che của ba loại câu: user gõ, Claude nói với user, lời giao việc cho agent. Không code, output lệnh, tên dự án (vision 5b).
+- Chỉ dự án admin cho phép mới tới AI, mặc định không dự án nào; admin xem nội dung trước lần gửi đầu.
+- Không phân biệt được từ log thì ghi "chưa rõ", không đoán. Mọi con số cho admin do code tính.
+- Dùng AI đang cấu hình của app. AI của app đổi nơi nhận thì dừng và hỏi lại một lần.
 
 ## Thư mục code
 

@@ -159,7 +159,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 - **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **085–101**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 087 cần 067 merge.
 - **Tool todo** (bảng sticky theo chủ đề, dải Hôm nay có thứ tự, issue GitHub của tôi tự hiện; approved 2026-12-22): story **145–153, 157–160** (replan 2026-12-23: sticky con nhiều tầng, vị trí tự do, dây nối), ở [tools/todo/roadmap.md](tools/todo/roadmap.md). Hai cổng cần user: K1 (số `mineOpen` trên máy thật) trước 148, K2 (dùng thật 3 tuần) trước 153.
 - **Tool slack-catchup** (memo từ channel Slack sau kỳ nghỉ, approved 2026-12-23): story **170–178**, tách `b` (backend) và `f` (giao diện), ở [tools/slack-catchup/roadmap.md](tools/slack-catchup/roadmap.md). Làm trước Đợt 2 và Đợt 3; dừng sau 172b nếu số đo hoặc chất lượng memo không đạt.
-- **Tool session-coach** (bot chạy nền đọc session Claude Code, tìm chỗ vướng lặp lại và đề xuất sửa cấu hình harness; approved 2026-12-26): story **200–210**, tách `b` (backend) và `f` (giao diện), ở [tools/session-coach/roadmap.md](tools/session-coach/roadmap.md). Hai điểm dừng cần user: sau 201b (số lỗi lặp trên máy thật) và sau 203b (chấm 10 đề xuất), đều trước mọi story giao diện.
+- **Tool session-coach** (AI chạy nền tự đọc session Claude Code, tìm điểm nghẽn từ lúc nhận task tới lúc tạo PR và đề xuất cách sửa; approved 2026-12-26, đổi hướng và duyệt lại 2026-12-27): story **200–216**, tách `b` (backend) và `f` (giao diện), ở [tools/session-coach/roadmap.md](tools/session-coach/roadmap.md). Một điểm dừng cần user trước mọi story giao diện: sau 203b, user đọc phát hiện thật của ba session.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
@@ -313,7 +313,7 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 
 ### Đợt 4 — Cải thiện flow AI: tool Session Coach
 
-(replan 2026-12-26, user) Mở tool riêng, story 200–210 ở [roadmap Session Coach](tools/session-coach/roadmap.md); Prompt Coach (036–047) tạm dừng. App đọc transcript của admin tại chỗ, trên máy chạy app, là trong phạm vi; gửi mọi prompt lên server vẫn ngoài phạm vi. Số liệu trạng thái session từ 137 vẫn là việc riêng của Đợt 2.
+(replan 2026-12-26 và 2026-12-27, user) Mở tool riêng, story 200–216 ở [roadmap Session Coach](tools/session-coach/roadmap.md); Prompt Coach (036–047) tạm dừng. App đọc transcript của admin tại chỗ, trên máy chạy app, là trong phạm vi; gửi mọi prompt lên server vẫn ngoài phạm vi. Số liệu trạng thái session từ 137 vẫn là việc riêng của Đợt 2.
 
 ---
 
