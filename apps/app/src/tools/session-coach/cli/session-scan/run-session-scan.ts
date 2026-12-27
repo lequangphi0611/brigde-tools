@@ -4,6 +4,8 @@ import { parseSessionSource, type SessionSource } from "../../contexts/session-r
 import type { DistroStatus } from "../../shared/ports/distro-status.port.ts";
 import { SessionFileError, type SessionFiles } from "../../shared/ports/session-files.port.ts";
 import { codeOf } from "../../shared/signals/friction-signal.ts";
+import { hookSettingHelp, type HookSetting } from "./hook-setting.ts";
+import { pathHelp } from "./path-help.ts";
 import { renderSamples, renderSignals } from "./sample-file.ts";
 import type { ScanOutput } from "./scan-output.ts";
 import { parseSessionScanArgv, USAGE, type SessionScanArgs } from "./session-scan-input.ts";
@@ -28,6 +30,8 @@ export interface RunSessionScanOptions {
   readonly files: SessionFiles;
   readonly distros: DistroStatus;
   readonly output: ScanOutput;
+  /** Câu nhận biết "hook đã chạy lệnh hộ" mà người dùng khai trên máy mình. */
+  readonly hookSetting: () => Promise<HookSetting>;
   /** Mốc ms đơn điệu. */
   readonly now: () => number;
   /** Giờ thật, epoch ms. */
@@ -54,13 +58,25 @@ export async function runSessionScan(o: RunSessionScanOptions): Promise<number> 
   let rejected = false;
   for (const [i, raw] of args.paths.entries()) {
     const r = parseSessionSource(raw, o.platform);
-    if (r.ok) sources.push(r.source);
-    else {
+    if (r.ok) {
+      sources.push(r.source);
+      if (r.repaired) o.stdout.write(line("PATH_REPAIRED", `index=${i + 1}`, "reason=leading_separator"));
+    } else {
       rejected = true;
       o.stdout.write(line("PATH_REJECTED", `index=${i + 1}`, `reason=${r.reason}`));
+      o.stderr.write(pathHelp(i + 1, r.reason, o.platform));
     }
   }
   if (rejected) return 2;
+  // Đọc một nguồn lớn mất hàng chục giây: file khai sai thì báo ngay, đừng để người chạy nhận số sai rồi mới biết.
+  const setting = await o.hookSetting();
+  if (setting.status === "invalid") {
+    o.stdout.write(line("HOOK_SETTING", "status=invalid", `reason=${setting.reason}`));
+    o.stderr.write(hookSettingHelp(setting.reason));
+    return 2;
+  }
+  const hookRules = setting.status === "ok" ? setting.rules : [];
+  o.stdout.write(line("HOOK_SETTING", `status=${setting.status}`, `rules=${hookRules.length}`));
 
   const started = o.now();
   const deadline = started + args.maxMinutes * 60_000;
@@ -87,6 +103,7 @@ export async function runSessionScan(o: RunSessionScanOptions): Promise<number> 
       sinceMs: o.today() - args.days * DAY_MS,
       deadline,
       signal: o.signal,
+      hookRules,
       onProgress: (done, total) => {
         if (o.now() - printedAt < PROGRESS_EVERY_MS) return;
         printedAt = o.now();
@@ -107,7 +124,10 @@ export async function runSessionScan(o: RunSessionScanOptions): Promise<number> 
   return good === sources.length ? 0 : 1;
 }
 
-/** Tên file theo môi trường và đường dẫn nguồn, để hai distro hay hai lần chạy không đè nhau, còn chạy lại thì đè đúng file cũ. */
+/**
+ * Tên file theo môi trường và đường dẫn nguồn, để hai distro không đè nhau. File mẫu thêm giờ chạy, vì người dùng chấm tay trong đó: chạy
+ * lại không bao giờ đè. File tín hiệu không ai sửa tay nên đè file cũ.
+ */
 async function saveFiles(o: RunSessionScanOptions, args: Extract<SessionScanArgs, { kind: "run" }>, source: SessionSource, label: string, x: ExtractedSource): Promise<boolean> {
   const suffix = `${source.environment}-${codeOf(source.path).slice(0, 6)}`;
   let ok = true;
@@ -121,14 +141,15 @@ async function saveFiles(o: RunSessionScanOptions, args: Extract<SessionScanArgs
       o.stdout.write(line(code, label, "written=no"));
     }
   };
-  // Nguồn không đọc được gì thì giữ file của lần chạy trước: user có thể đã đánh dấu trong đó.
+  // Nguồn không đọc được gì thì file mẫu trống chỉ làm rối; file tín hiệu cũ cũng được giữ.
   if (x.source.sessions === 0) {
     if (args.samples || args.signals) o.stdout.write(line("SAMPLES", label, "written=no", "reason=no_sessions"));
     return true;
   }
   if (args.samples) {
     const { text, count } = renderSamples(x, source.environment, args.days);
-    await write("SAMPLES", `samples-${suffix}.md`, text, `count=${count}`);
+    const stamp = new Date(o.today()).toISOString().slice(0, 19).replace(/[-:]/g, "");
+    await write("SAMPLES", `samples-${suffix}-${stamp}.md`, text, `count=${count}`);
   }
   if (args.signals) await write("SIGNAL_FILE", `signals-${suffix}.json`, renderSignals(x, source.environment, args.days));
   return ok;

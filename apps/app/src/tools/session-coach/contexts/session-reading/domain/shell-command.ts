@@ -61,7 +61,7 @@ const SUBS: Readonly<Record<string, ReadonlySet<string>>> = {
   deno: words("run test lint fmt check task"),
 };
 const SUB_CHECKS = words("cargo:build cargo:check cargo:clippy cargo:fmt cargo:test go:build go:vet go:test dotnet:build dotnet:test dotnet:format next:build next:lint vite:build turbo:build turbo:test turbo:lint turbo:typecheck deno:test deno:lint deno:check deno:fmt");
-const SUB_SEARCHES = words("git:diff git:grep git:merge-base git:ls-files");
+const SUB_SEARCHES = words("git:diff git:grep git:merge-base git:ls-files git:show git:log");
 
 /** Lệnh chuẩn bị: không phải thứ người ta muốn chạy, chỉ thành nhãn khi không còn gì khác. */
 const SETUP = words("cd pushd popd export set unset source . echo printf sleep true : umask trap wait alias shopt mkdir for done fi esac case function local return exit measure-command catch foreach foreach-object where-object set-location write-output write-host start-sleep }");

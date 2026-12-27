@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { buildRealSessionReading } from "../../../../composition-root.ts";
 import { exitProcess } from "./exit-process.ts";
+import { readHookSetting } from "./hook-setting.ts";
 import { runSessionScanSafely } from "./run-session-scan.ts";
 import { HomeScanOutput } from "./scan-output.ts";
 
@@ -15,6 +16,7 @@ const code = await runSessionScanSafely({
   stderr: { write: (c) => void process.stderr.write(c) },
   ...reading,
   output: new HomeScanOutput(homedir()),
+  hookSetting: () => readHookSetting(homedir()),
   now: () => performance.now(),
   today: () => Date.now(),
   signal: controller.signal,

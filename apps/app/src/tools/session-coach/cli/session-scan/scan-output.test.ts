@@ -41,9 +41,10 @@ describe("HomeScanOutput (201 AC-10, AC-11)", () => {
     const o = new HomeScanOutput(home);
     expect(await o.clear()).toBe(0);
     await o.write(NAME, "x");
+    await o.write("samples-wsl-0a1b2c-20261227T031000.md", "x");
     await o.write("signals-windows-0a1b2c.json", "x");
     await writeFile(at("ghi-chu.md"), "của user");
-    expect(await o.clear()).toBe(2);
+    expect(await o.clear()).toBe(3);
     expect(await readdir(at())).toEqual(["ghi-chu.md"]);
     await rm(at("ghi-chu.md"));
     expect(await o.clear()).toBe(0);

@@ -18,13 +18,15 @@ export type SourceRejection =
   | "invalid_char"
   | "dot_segment"
   | "not_absolute"
+  /** `~`, `%USERPROFILE%`, `$HOME`: ký hiệu mà shell chưa đổi thành đường dẫn thật. */
+  | "unexpanded"
   | "wrong_platform"
   | "network_path"
   | "device_path"
   | "distro_invalid"
   | "too_broad";
 
-export type SessionSourceResult = { readonly ok: true; readonly source: SessionSource } | { readonly ok: false; readonly reason: SourceRejection };
+export type SessionSourceResult = { readonly ok: true; readonly source: SessionSource; /** Đã thêm lại dấu phân cách bị mất ở đầu. */ readonly repaired?: true } | { readonly ok: false; readonly reason: SourceRejection };
 
 const MAX_PATH_CHARS = 1024;
 const WSL_HOSTS = ["wsl.localhost", "wsl$"];
@@ -40,6 +42,7 @@ export function parseSessionSource(raw: string, platform: string): SessionSource
   if (text === "") return reject("empty");
   if (text.length > MAX_PATH_CHARS) return reject("too_long");
   if (CONTROL.test(text)) return reject("invalid_char");
+  if (/^(?:~|%\w+%|\$(?:env:)?\w+|\$\{\w+\})(?:[\\/]|$)/i.test(text)) return reject("unexpanded");
   return platform === "win32" ? parseWindows(text) : parsePosix(text, platform === "darwin" ? "mac" : "linux");
 }
 
@@ -56,8 +59,10 @@ function parsePosix(text: string, environment: "mac" | "linux"): SessionSourceRe
 function parseWindows(text: string): SessionSourceResult {
   // pnpm trên Windows nhân đôi mỗi dấu `\` trong tham số, nên dấu phân cách lặp được gộp lại trước mọi phép kiểm.
   const slashed = text.replaceAll("/", "\\");
-  const unc = slashed.startsWith("\\\\");
   const segments = slashed.split("\\").filter((s) => s !== "");
+  // Shell hay nuốt mất một hoặc cả hai dấu `\` ở đầu. Chỉ thêm lại khi máy đúng là WSL; tên máy khác thì không bao giờ đoán (ADR-0080).
+  const repaired = !slashed.startsWith("\\\\") && WSL_HOSTS.includes((segments[0] ?? "").toLowerCase());
+  const unc = repaired || slashed.startsWith("\\\\");
   if (unc) {
     const [host = "", distro = "", ...rest] = segments;
     if (host === "?" || host === ".") return reject("device_path");
@@ -66,7 +71,7 @@ function parseWindows(text: string): SessionSourceResult {
     if (!DISTRO.test(distro)) return reject("distro_invalid");
     if (rest.some((s) => /[<>:"|?*]/.test(s))) return reject("invalid_char");
     if (rest.length === 0) return reject("too_broad");
-    return { ok: true, source: { path: `\\\\${host}\\${[distro, ...rest].join("\\")}`, environment: "wsl", distro, separator: "\\" } };
+    return { ok: true, source: { path: `\\\\${host}\\${[distro, ...rest].join("\\")}`, environment: "wsl", distro, separator: "\\" }, ...(repaired ? { repaired } : {}) };
   }
   if (slashed.startsWith("\\")) return reject(text.startsWith("/") ? "wrong_platform" : "not_absolute");
   const [drive = "", ...rest] = segments;

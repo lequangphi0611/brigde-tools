@@ -100,7 +100,7 @@ export function shellOwnError(output: string, shell: ShellName): ShellErrorClass
   if (shebang !== undefined) return /\r|\\r/.test(shebang) ? found("shell_syntax", "other") : missingCommand(shebang, shell);
   const windows = missingOnWindows(text);
   if (windows !== null) return missingCommand(windows[1] ?? "", shell);
-  if (/TerminatorExpectedAtEndOfString|MissingEndCurlyBrace|MissingEndParenthesis|^[\s|]*(?:The string is missing the terminator|Missing closing )/m.test(text)) return found("shell_syntax", "quoting");
+  if (/TerminatorExpectedAtEndOfString|MissingEndCurlyBrace|MissingEndParenthesis|^[ \t|]*(?:The string is missing the terminator|Missing closing )/m.test(text)) return found("shell_syntax", "quoting");
   if (/is not a valid statement separator|InvalidEndOfLine/.test(text)) return found("shell_syntax", "wrong_dialect");
   if (/FullyQualifiedErrorId\s*:\s*(?:UnexpectedToken|ExpectedExpression|ExpectedValueExpression|MissingExpression)|CategoryInfo\s*:\s*ParserError|^ParserError:/m.test(text)) return found("shell_syntax", "other");
   // Câu lỗi PowerShell theo ngôn ngữ Windows; mã lỗi thì không.
@@ -136,14 +136,23 @@ function envReported(text: string): ShellErrorClass | null {
   return null;
 }
 
+/** Câu của các loại này cũng hay có trong mã nguồn hay log mà lệnh đang in ra, nên lệnh xem và tìm không được dựa vào chúng. */
+export const GENERIC_KINDS: ReadonlySet<ShellErrorKind> = new Set(["git_state", "bad_usage", "http_error", "script_error"]);
+
+/** Thứ tự quyết định: loại có cách sửa rõ đứng trước, loại chung chung (201 AC-14) đứng sau. */
 const RULES: ReadonlyArray<readonly [ShellErrorKind, RegExp]> = [
   ["module_not_found", /Cannot find (?:module|package) |ERR_MODULE_NOT_FOUND|ModuleNotFoundError|No module named /],
   ["wrong_directory", /not a git repository|No package\.json|ERR_PNPM_NO_(?:IMPORTER_MANIFEST_FOUND|PKG_MANIFEST)|ENOENT[^\n]{0,200}package\.json|Could not find a package\.json/i],
   ["port_in_use", /EADDRINUSE|address already in use/i],
   // Mã lỗi phải đúng hoa thường và trọn từ: `FileNotFoundError` có chứa "eNotFound".
-  ["network", /\b(?:ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|SELF_SIGNED_CERT\w*|UNABLE_TO_VERIFY_LEAF_SIGNATURE)\b|Could not resolve host|[Ff]ailed to connect to |Couldn't connect to server|Cannot connect to the Docker daemon|[Cc]onnection refused|Temporary failure in name resolution|certificate verify failed|SSL certificate problem/],
-  ["permission_denied", /[Pp]ermission denied|Access is denied|\bEACCES\b|\bEPERM\b|UnauthorizedAccess/],
+  ["network", /\b(?:ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|SELF_SIGNED_CERT\w*|UNABLE_TO_VERIFY_LEAF_SIGNATURE)\b|Could not resolve host|[Ff]ailed to connect to |Couldn't connect to server|Cannot connect to the Docker daemon|[Cc]onnection refused|Temporary failure in name resolution|certificate verify failed|SSL certificate problem|CONNECT tunnel failed/],
+  ["permission_denied", /[Pp]ermission denied|Operation not permitted|Read-only file system|\bEROFS\b|Access is denied|\bEACCES\b|\bEPERM\b|UnauthorizedAccess/],
   ["path_not_found", /[Nn]o such file or directory|cannot access |Cannot find path|cannot find the (?:path|file)|\bENOENT\b|ItemNotFoundException|PathNotFound/],
+  // `error: failed to push some refs` và bạn bè: git từ chối vì trạng thái repo, không phải vì gõ sai.
+  ["git_state", /\bnothing to commit\b|^CONFLICT \(|Automatic merge failed|failed to push some refs|would be overwritten by (?:merge|checkout)|pathspec '[^\n]{0,200}' did not match|not something we can merge|\.lock': File exists|You have unstaged changes|has no upstream branch|No configured push destination|No stash entries found/m],
+  ["bad_usage", /(?<!EINVAL: )(?<!\] )\b(?:[Uu]nknown|[Uu]nrecogni[sz]ed|[Ii]nvalid|[Ii]llegal|[Uu]nexpected|[Bb]ad) (?:compiler )?(?:option|argument|flag|command|subcommand|switch|shorthand flag)s?\b|\bNo such option\b|: is unknown$|is not a git command|missing (?:destination )?(?:file )?operand|No rule to make target/m],
+  ["http_error", /\(HTTP [45]\d\d\)|\bHTTP(?: Error)? [45]\d\d\b|returned error: [45]\d\d\b/],
+  ["script_error", /^Traceback \(most recent call last\)|^[ \t]*File "<(?:string|stdin)>", line \d|^\[(?:eval|stdin)\]:\d|^(?:Uncaught )?(?:[A-Z][A-Za-z]*)?(?:Syntax|Type|Reference|Range|Name|Key|Value|Attribute|Index|Indentation|ZeroDivision)Error\b|^\w+: parse error\b|unterminated `s' command/m],
 ];
 
 export function classifyShellError(output: string, shell: ShellName): ShellErrorClass {
@@ -169,6 +178,28 @@ const EXIT_CODE = /^\s*(?:Error:\s*)?Exit code (\d{1,10})\b/;
 export function exitCodeOf(output: string): { readonly code: number; readonly rest: string } | null {
   const m = EXIT_CODE.exec(output.slice(0, 200));
   return m === null ? null : { code: Number(m[1]), rest: output.slice(m[0].length) };
+}
+
+/**
+ * Lệnh thoát với mã lỗi: đọc output trước; không hiểu output thì mới xét mã thoát mà shell và `timeout` dùng theo quy ước. `own`: chính shell
+ * báo lỗi.
+ */
+export function classifyRun(exit: { readonly code: number | null; readonly rest: string }, shell: ShellName): ClassifiedRun {
+  const error = classifyShellError(exit.rest, shell);
+  return error.kind === "unclassified" ? classifyExitCode(exit.code) : { error, own: shellOwnError(exit.rest, shell) !== null };
+}
+
+export interface ClassifiedRun {
+  readonly error: ShellErrorClass;
+  readonly own: boolean;
+}
+
+/** Khi output không nói gì dùng được. */
+export function classifyExitCode(code: number | null): ClassifiedRun {
+  if (code === 124) return { error: found("timeout"), own: false };
+  if (code === 126) return { error: found("permission_denied"), own: true };
+  if (code === 127) return { error: found("command_not_found", null, WITHHELD), own: true };
+  return { error: found("unclassified"), own: false };
 }
 
 /** Lệnh quá giờ được chuyển sang chạy nền: không có mã thoát. */

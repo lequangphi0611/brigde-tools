@@ -1,4 +1,6 @@
 import type { MaskedText } from "../../../shared/signals/friction-signal.ts";
+import { ERROR_WORDS } from "./error-words.ts";
+import { KNOWN_PROGRAMS } from "./shell-command.ts";
 
 /**
  * Che trích đoạn prompt (201 AC-7, ADR-0081). Quét theo mẫu nên **không bảo đảm tuyệt đối**; giới hạn đã biết ghi ở ADR-0081 mục 4. Vì vậy
@@ -85,13 +87,46 @@ function maskCore(word: string): string {
   return word;
 }
 
-/** `null`: còn nghi có bí mật, không giữ chữ nào. */
-export function maskPrompt(raw: string): MaskedText | null {
-  // Ký tự vô hình bỏ trước mọi phép so: chèn một cái vào giữa là từ khoá và khoá dài đều không khớp.
-  const scanned = raw.normalize("NFKC").replace(/\p{Cf}/gu, "");
+/** Ký tự vô hình bỏ trước mọi phép so: chèn một cái vào giữa là từ khoá và khoá dài đều không khớp. */
+const visible = (raw: string): string => raw.normalize("NFKC").replace(/\p{Cf}/gu, "");
+
+function suspicious(scanned: string): boolean {
   const keywords = unaccent(scanned).replace(/\s+/g, " ").trim();
   const checked = LOGIN.test(keywords) ? keywords : keywords.replace(PASS_AS_OK, " ");
-  if (SUSPICIOUS.some((r) => r.test(checked))) return null;
+  return SUSPICIOUS.some((r) => r.test(checked));
+}
+
+const HIDDEN = "[…]";
+
+/** Từ nối bằng dấu quen (`read-only`, `non-zero:`) giữ được khi mọi phần đều có trong danh sách; có chữ số thì không. */
+function outputWord(word: string): string {
+  const parts = /^([\p{P}\p{S}]{0,3})(.*?)([\p{P}\p{S}]{0,3})$/u.exec(word);
+  const [, before = "", core = "", after = ""] = parts ?? [];
+  if (core === "") return /^[-=:;,.()[\]{}'"`*>|&!?/]{1,6}$/.test(word) ? word : HIDDEN;
+  if (/^\d+$/.test(core)) return `${before}N${after}`;
+  return core.split(/[-_/:=.,()]+/).every((w) => ERROR_WORDS.has(w.toLowerCase()) || KNOWN_PROGRAMS.has(w.toLowerCase())) ? word : HIDDEN;
+}
+
+/**
+ * Một dòng output của lệnh (201 AC-14). Khác prompt: chỉ giữ từ trong danh sách, chữ khác thành `[…]`, số thành `N`, vì trong output một từ
+ * thường đứng trơ cũng có thể là mật khẩu (`environment variable hoahong is not set`). `around` có từ khoá đáng ngờ thì không giữ gì.
+ */
+export function maskOutputLine({ line, around }: { readonly line: string; readonly around: string }): MaskedText | null {
+  // "Unexpected token" là câu lỗi cú pháp, không nói về khoá.
+  if (suspicious(visible(around).replace(/\b(?:unexpected|invalid|illegal) token\b/gi, " "))) return null;
+  const words = visible(line).replace(/\p{Cc}/gu, " ").split(/\s+/).filter((w) => w !== "").map(outputWord);
+  const text = words.filter((w, i) => w !== HIDDEN || words[i - 1] !== HIDDEN).join(" ");
+  const chars = [...text];
+  return (chars.length > EXCERPT_CHARS ? `${chars.slice(0, EXCERPT_CHARS - 1).join("")}…` : text) as MaskedText;
+}
+
+/** Một dòng câu của hook (201 AC-13): che như prompt; `around` là vài dòng đầu, có từ khoá đáng ngờ thì không giữ gì. */
+export const maskHookLine = ({ line, around }: { readonly line: string; readonly around: string }): MaskedText | null => (suspicious(visible(around)) ? null : maskPrompt(line));
+
+/** `null`: còn nghi có bí mật, không giữ chữ nào. */
+export function maskPrompt(raw: string): MaskedText | null {
+  const scanned = visible(raw);
+  if (suspicious(scanned)) return null;
   let text = scanned.slice(0, SCAN_CHARS).replace(/[^\S\n]+/g, " ");
   // Cắt giữa một từ thì phần còn lại có thể là nửa khoá mà không mẫu nào nhận ra.
   if (scanned.length > SCAN_CHARS) text = text.replace(/\S+$/, "");

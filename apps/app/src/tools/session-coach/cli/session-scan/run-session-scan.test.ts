@@ -47,6 +47,7 @@ async function scan(argv: string[], { files = new FakeSessionFiles(), distros = 
     files,
     distros,
     output: new MemoryOutput(),
+    hookSetting: async () => ({ status: "none" }),
     now: () => 0,
     today: () => TODAY,
     signal: new AbortController().signal,
@@ -77,6 +78,7 @@ describe("session-scan (200)", () => {
     const r = await scan(["--path", WSL, "--path", WIN], { files, distros });
     expect(r.code).toBe(0);
     expect(r.lines).toEqual([
+      "HOOK_SETTING status=none rules=0",
       "DISTRO s1 state=stopped",
       "SOURCE s1 env=wsl status=ok days=30",
       "TIME s1 listMs=0 readMs=0 mib=0.0",
@@ -91,15 +93,17 @@ describe("session-scan (200)", () => {
       "UNKNOWN_TYPE s1 type=loai-moi lines=1",
       "UNKNOWN_TYPE s1 type=other lines=1",
       "BAD_SHAPE s1 reason=no_message lines=1",
-      "SIGNALS s1 rules=1 shellCommands=1 errors=1 noExitCode=0 probes=0 expected=0 signals=1 unclassified=1 unnamed=0 hidden=0 backgrounded=0",
-      "ERROR_KIND s1 kind=unclassified errors=1 sessions=1 patterns=0 candidates=0",
+      "SIGNALS s1 rules=2 shellCommands=1 errors=1 noExitCode=0 probes=0 expected=0 signals=1 unclassified=0 unnamed=1 hidden=0 backgrounded=0",
+      "NO_EXIT_CODE s1 hook=0 permission=0 invalidInput=0 userRefused=0 cancelled=0 other=0",
+      "HOOKS s1 rules=0 passed=0 failed=0 blocked=0 unclear=0 unsorted=0 failedSignals=0 ungrouped=0",
+      "ERROR_KIND s1 kind=command_not_found errors=1 sessions=1 patterns=0 candidates=0",
       "PROMPT_GROUPS s1 typed=2 viaSdk=0 short=1 duplicates=0 overCap=0 withheld=0",
       "REPEATED s1 kind=shell sessions2=0 sessions3to5=0 sessions6to10=0 over10=0",
       "REPEATED s1 kind=prompt sessions2=0 sessions3to5=0 sessions6to10=0 over10=0",
       "REPEATED s1 kind=prompt_sdk sessions2=0 sessions3to5=0 sessions6to10=0 over10=0",
       "G1 s1 candidates=0 shell=0 prompt=0 enough=no",
       expect.stringMatching(/^SOURCE s2 env=windows status=ok/),
-      ...Array.from({ length: 14 }, () => expect.stringMatching(/^[A-Z0-9_]+ s2 /) as string),
+      ...Array.from({ length: 16 }, () => expect.stringMatching(/^[A-Z0-9_]+ s2 /) as string),
       "OK sources=2 good=2 ms=0",
     ]);
   });
@@ -111,6 +115,20 @@ describe("session-scan (200)", () => {
     expect(r).toMatchObject({ code: 2, lines: ["PATH_REJECTED index=2 reason=network_path"] });
     expect(files.calls).toEqual([]);
     expect(distros.asked).toEqual([]);
+  });
+
+  it("đường dẫn bị từ chối: nói sai ở đâu và mẫu đúng, không in lại chữ đã gõ; mất dấu ở đầu thì tự thêm (200 AC-1)", async () => {
+    const cases: Array<[string, string]> = [["~/BIMAT", "win32"], ["BIMAT\\x", "win32"], ["/home/BIMAT/x", "win32"], ["\\\\BIMAT\\x", "win32"], ["\\\\?\\C:\\BIMAT", "win32"], ["C:\\BIMAT\\..\\x", "win32"], ["C:\\BIMAT?", "win32"], ["C:\\", "win32"], ["\\\\wsl.localhost\\BI MAT\\x", "win32"], [" ", "win32"], [`C:\\${"BIMAT".repeat(300)}`, "win32"], ["C:\\BIMAT", "darwin"], ["BIMAT/x", "linux"]];
+    for (const [raw, platform] of cases) {
+      const r = await scan(["--path", raw], { o: { platform } });
+      expect(r).toMatchObject({ code: 2, lines: [expect.stringMatching(/^PATH_REJECTED index=1 reason=[a-z_]+$/)] });
+      expect(r.err).toMatch(/^Đường dẫn thứ 1 \S.*\n {2}Mẫu đúng:\n.*\.claude\/projects"/);
+      expect(r.err).not.toContain("BIMAT");
+    }
+    const files = new FakeSessionFiles().file(`${WSL}\\p\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, "x");
+    const fixed = await scan(["--check-path", "--path", WSL.slice(1)], { files });
+    expect(fixed).toMatchObject({ code: 0, err: "" });
+    expect(fixed.lines.slice(0, 2)).toEqual(["PATH_REPAIRED index=1 reason=leading_separator", "HOOK_SETTING status=none rules=0"]);
   });
 
   it("nguồn lỗi không chặn nguồn sau; exit 1 (AC-8)", async () => {
@@ -140,7 +158,7 @@ describe("session-scan (200)", () => {
     const r = await scan(["--path", WIN], { files, o: { signal: c.signal } });
     release();
     await new Promise((x) => setTimeout(x, 20));
-    expect(r).toMatchObject({ code: 130, out: "session-scan ABORTED\n" });
+    expect(r).toMatchObject({ code: 130, out: "session-scan HOOK_SETTING status=none rules=0\nsession-scan ABORTED\n" });
   });
 
   it("tiến độ ở stderr, mỗi 5 giây", async () => {
@@ -155,7 +173,7 @@ describe("session-scan (200)", () => {
   it("--check-path chỉ mở thư mục, không đọc file", async () => {
     const files = new FakeSessionFiles().file(`${WSL}\\p\\aaaaaaaa-0000-4000-8000-000000000000.jsonl`, "x").fail(WIN, "no_access");
     const r = await scan(["--check-path", "--path", WSL, "--path", WIN], { files });
-    expect(r.lines).toEqual(["DISTRO s1 state=unknown", "PATH s1 env=wsl status=ok projects=1 ms=0", "PATH s2 env=windows status=no_access ms=0", "PARTIAL sources=2 good=1 ms=0"]);
+    expect(r.lines).toEqual(["HOOK_SETTING status=none rules=0", "DISTRO s1 state=unknown", "PATH s1 env=wsl status=ok projects=1 ms=0", "PATH s2 env=windows status=no_access ms=0", "PARTIAL sources=2 good=1 ms=0"]);
     expect(files.calls.filter((c) => !c.startsWith("list "))).toEqual([]);
   });
 
@@ -187,7 +205,7 @@ describe("session-scan (200)", () => {
       expect(r.out + r.err).not.toMatch(/BIMAT/i);
       expect(r.out + r.err).not.toBe("");
     }
-    expect(await scan(["--path", WSL], { files: boom })).toMatchObject({ code: 1, lines: ["DISTRO s1 state=unknown", "FAIL internal"] });
+    expect(await scan(["--path", WSL], { files: boom })).toMatchObject({ code: 1, lines: ["HOOK_SETTING status=none rules=0", "DISTRO s1 state=unknown", "FAIL internal"] });
   });
 
   describe("tín hiệu và file mẫu (201)", () => {
@@ -218,8 +236,8 @@ describe("session-scan (200)", () => {
       expect(output.files.size).toBe(0);
       const r = await scan(["--samples", "--signals", "--path", WSL, "--path", WIN], { files: repeated(WSL, repeated(WIN)), o: { output } });
       expect(r.code).toBe(0);
-      expect([...output.files.keys()].map((n) => n.replace(/[0-9a-f]{6}/, "#"))).toEqual(["samples-wsl-#.md", "signals-wsl-#.json", "samples-windows-#.md", "signals-windows-#.json"]);
-      expect(r.lines).toContainEqual(expect.stringMatching(/^SAMPLES s1 written=yes file=samples-wsl-[0-9a-f]{6}\.md count=3$/));
+      expect([...output.files.keys()].map((n) => n.replace(/[0-9a-f]{6}/, "#"))).toEqual(["samples-wsl-#-20261226T000000.md", "signals-wsl-#.json", "samples-windows-#-20261226T000000.md", "signals-windows-#.json"]);
+      expect(r.lines).toContainEqual(expect.stringMatching(/^SAMPLES s1 written=yes file=samples-wsl-[0-9a-f]{6}-20261226T000000\.md count=3$/));
       const [md = "", json = ""] = [...output.files.values()];
       expect(md).toContain("### 1. Lỗi shell: ");
       expect(md).toContain("- Tên: `APP_PORT`");
@@ -227,7 +245,7 @@ describe("session-scan (200)", () => {
       expect(md).toContain(`2026-12-23 00:00 UTC, session \`${uuid(3)}\`, mã \`a3\``);
       expect(md).not.toContain("- **Chưa đủ lặp**");
       const report = JSON.parse(json) as SignalReport & { source: unknown };
-      expect(report).toMatchObject({ version: 1, rulesVersion: 1, owner: "admin", source: { environment: "wsl", days: 30, status: "ok" } });
+      expect(report).toMatchObject({ version: 2, rulesVersion: 2, owner: "admin", source: { environment: "wsl", days: 30, status: "ok" } });
       expect(report.patterns.map((p) => p.sessions)).toEqual([3, 3, 3]);
       expect(md + json + r.out).not.toMatch(/BIMAT/i);
     });
@@ -240,6 +258,28 @@ describe("session-scan (200)", () => {
       expect(r.lines).toContain("SAMPLES s1 written=no");
       expect(r.lines).toContainEqual(expect.stringMatching(/^G1 s1/));
       expect(await scan(["--delete-samples"], { o: { output } })).toMatchObject({ code: 1, lines: ["DELETED status=failed"], err: "" });
+    });
+
+    it("chạy lại không đè file mẫu đã chấm; file tín hiệu thì đè", async () => {
+      const output = new MemoryOutput();
+      for (const day of [0, 1]) await scan(["--samples", "--signals", "--path", WIN], { files: repeated(WIN), o: { output, today: () => TODAY + day * 86_400_000 } });
+      expect([...output.files.keys()].map((n) => n.split("-")[0])).toEqual(["samples", "signals", "samples"]);
+    });
+
+    it("AC-13 khai câu của hook: file sai thì dừng trước khi đọc, không in lại chữ trong file; đúng thì tách được", async () => {
+      const bad = new FakeSessionFiles();
+      const r = await scan(["--path", WIN], { files: bad, o: { hookSetting: async () => ({ status: "invalid", reason: "json" }) } });
+      expect(r).toMatchObject({ code: 2, lines: ["HOOK_SETTING status=invalid reason=json"], err: expect.stringContaining("hook-runs.json") as string });
+      expect(bad.calls).toEqual([]);
+      const files = new FakeSessionFiles().file(`${WIN}\\p\\${uuid(1)}.jsonl`, jsonl(
+        ...["[BIMAT] make x: đạt", "[BIMAT] make x: hỏng", "BIMAT không cho push"].flatMap((t, i) => [toolUse(`h${i}`, "Bash", { command: "make x" }), toolResult(`h${i}`, `PreToolUse:Bash hook error: [/BIMAT/h.sh]: ${t}`, true)]),
+      ));
+      const ok = await scan(["--path", WIN], { files, o: { hookSetting: async () => ({ status: "ok", rules: [{ marker: "[BIMAT]", passed: ["đạt"], failed: ["hỏng"] }] }) } });
+      expect(ok.lines).toContain("HOOK_SETTING status=ok rules=1");
+      expect(ok.lines).toContain("HOOKS s1 rules=1 passed=1 failed=1 blocked=1 unclear=0 unsorted=0 failedSignals=0 ungrouped=0");
+      expect(ok.lines).toContain("REFUSED s1 by=hook calls=1 sessions=1 patterns=1 repeated=0");
+      expect(ok.lines).toContain("G1 s1 candidates=0 shell=0 prompt=0 enough=no");
+      expect(ok.out + ok.err).not.toContain("BIMAT");
     });
 
     it("nguồn không có session nào thì không đè file của lần trước", async () => {
@@ -267,7 +307,7 @@ describe("session-scan (200)", () => {
         const o = { sessionId: uuid(n), timestamp: `2026-12-2${n}T00:00:00Z` };
         const lines = SECRET_SAMPLES.flatMap(({ prompt: text, value }, i) => {
           const id = `t${n}x${i}`;
-          const bad = ["Exit code 127\n/bin/bash: line 1: V: command not found", "Exit code 1\n/bin/bash: line 1: V: unbound variable", "Exit code 1\nenvironment variable V is not set", "Exit code 1\nKeyError: 'V' environ", "Exit code 1\nCannot find module 'V'"][i % 5] ?? "";
+          const bad = [`Exit code 1\n${text}`, `PreToolUse:Bash hook error: [/w/h.sh]: ${text}`, `Lạ: ${text}`, "Exit code 127\n/bin/bash: line 1: V: command not found", "Exit code 1\n/bin/bash: line 1: V: unbound variable", "Exit code 1\nenvironment variable V is not set", "Exit code 1\nKeyError: 'V' environ", "Exit code 1\nCannot find module 'V'"][(i + n) % 8] ?? "";
           return [typedPrompt(text, { ...o, timestamp: `2026-12-2${n}T00:00:${String(i).padStart(2, "0")}Z` }), toolUse(id, "Bash", { command: `V ${value} && curl -H "x: ${value}"` }, o), toolResult(id, bad.replace("V", value), true, o)];
         });
         files.file(`${WIN}\\p\\${uuid(n)}.jsonl`, jsonl(...lines));

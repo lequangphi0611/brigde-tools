@@ -2,7 +2,8 @@ import { lstat, mkdir, readdir, rm, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export const OUTPUT_DIR = ".session-coach";
-const OWN_FILE = /^(?:samples|signals)-(?:windows|wsl|mac|linux)-[0-9a-f]{6}\.(?:md|json)$/;
+/** File mẫu của bản đầu không có giờ chạy; vẫn nhận để xoá được. */
+const OWN_FILE = /^(?:samples-(?:windows|wsl|mac|linux)-[0-9a-f]{6}(?:-\d{8}T\d{6})?\.md|signals-(?:windows|wsl|mac|linux)-[0-9a-f]{6}\.json)$/;
 
 /** Nơi lệnh ghi file cho người chạy (201 AC-10, AC-11). Lỗi ném ra ngoài; người gọi chỉ in mã, vì thông điệp có đường dẫn. */
 export interface ScanOutput {

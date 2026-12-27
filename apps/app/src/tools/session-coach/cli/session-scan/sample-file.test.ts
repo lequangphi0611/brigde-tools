@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { FrictionPattern, MaskedText } from "../../shared/signals/friction-signal.ts";
 import { projectCode } from "../../shared/signals/friction-signal.ts";
 import type { ExtractedSource } from "../../contexts/session-reading/application/extract-signals.ts";
-import { pickSamples, renderSamples } from "./sample-file.ts";
+import { MAX_REFUSED, pickRefused, pickSamples, renderSamples } from "./sample-file.ts";
 
 const base = { project: projectCode("a"), session: "s", at: "2026-12-20T00:00:00.000Z" };
 const shell = (i: number, sessions: number, countable = true): FrictionPattern => ({ kind: "shell_error", id: `e${i}`, error: "env_missing", detail: null, subject: `VAR_${i}`, shell: "bash", command: null, countable, sessions, signals: [{ ...base, command: "node", exitCode: 1 }] });
 const prompt = (i: number, sessions: number, excerpt: string | null = `câu ${i}`, viaSdk = false): FrictionPattern => ({ kind: "repeated_prompt", id: `p${i}`, viaSdk, sessions, signals: [{ ...base, excerpt: excerpt as MaskedText }] });
 const many = (n: number, of: (i: number) => FrictionPattern): FrictionPattern[] => Array.from({ length: n }, (_, i) => of(i));
-const render = (patterns: FrictionPattern[], status = "ok") =>
-  renderSamples({ report: { version: 1, rulesVersion: 1, owner: "admin", shellCommands: [], patterns }, counts: { skipped: [{ reason: "probe", command: "ls", count: 4 }] }, toolUseIds: new Map(), source: { status, sessions: 7, from: "2026-12-01", to: "2026-12-20" } } as unknown as ExtractedSource, "windows", 30);
+const refused = (i: number, by: "hook" | "permission" | "invalid_input", sessions = 3): FrictionPattern => ({ kind: "refused_call", id: `r${i}`, by, detail: by === "invalid_input" ? "missing" : null, shell: "bash", command: null, countable: true, sessions, signals: [{ ...base, command: "git push" }] });
+const render = (patterns: FrictionPattern[], status = "ok", more: object = {}) =>
+  renderSamples({ report: { version: 2, rulesVersion: 2, owner: "admin", shellCommands: [], patterns }, counts: { skipped: [{ reason: "probe", command: "ls", count: 4 }], hooks: { rules: 0, unsorted: 5, unclear: 0 } }, toolUseIds: new Map(), refusalTexts: new Map([["r1", ["Không push thẳng"]]]), unknown: [], source: { status, sessions: 7, from: "2026-12-01", to: "2026-12-20" }, ...more } as unknown as ExtractedSource, "windows", 30);
 
 describe("file mẫu (201 AC-10)", () => {
   it("tối đa 20, chia đều, thiếu bên nào lấy bên kia", () => {
@@ -47,6 +48,26 @@ describe("file mẫu (201 AC-10)", () => {
     const { text } = render([shell(1, 3, false)], "deadline");
     expect(text).toContain("Đọc được 7 session, từ 2026-12-01 đến 2026-12-20. **Lần đọc này không trọn (deadline)**");
     expect(text).toMatch(/3 session; gần nhất: 2026-12-20 00:00 UTC, session `s`/);
+  });
+
+  it("AC-13 lệnh bị từ chối ở mục riêng, tối đa 10, không chiếm chỗ 20 mẫu", () => {
+    expect(pickSamples([refused(1, "hook"), shell(1, 3)]).map((p) => p.id)).toEqual(["e1"]);
+    expect(pickRefused(many(30, (i) => refused(i, "hook")))).toHaveLength(MAX_REFUSED);
+    const { text, count } = render([shell(1, 3), refused(1, "hook"), refused(2, "hook"), refused(3, "invalid_input", 1)]);
+    expect(count).toBe(1);
+    expect(text).toContain("### T1. Hook chặn lệnh\n\n- Câu của hook: `Không push thẳng`\n- Lệnh: `git push` (Bash)");
+    expect(text).toContain("### T2. Hook chặn lệnh\n\n- Câu của hook: đã giữ lại vì có thể chứa bí mật");
+    expect(text).toMatch(/### T3\. Claude gọi tool sai tham số\n\n- \*\*Chưa đủ lặp\*\*.*\n- Chi tiết: thiếu tham số/);
+    expect(text).not.toContain("## Kết quả từ hook, chưa biết là gì");
+  });
+
+  it("AC-14 câu lỗi chưa hiểu, và kết quả từ hook chưa phân loại kèm cách khai", () => {
+    const row = { count: 4, sessions: 2, commands: [{ code: "multi", count: 4 }], exitCodes: [{ code: "1", count: 4 }], latest: base };
+    const { text } = render([], "ok", { unknown: [{ ...row, from: "exit_code", text: "widget trục trặc" }, { ...row, from: "exit_code", text: "silent" }, { ...row, from: "hook", text: "[đã chạy hộ] make x: đạt", exitCodes: [] }] });
+    expect(text).toContain("- 4 lần, 2 session: `widget trục trặc`. Lệnh `multi` 4 lần; mã thoát `1` 4 lần; gần nhất: 2026-12-20 00:00 UTC, session `s`");
+    expect(text).toContain("*lệnh không in gì*");
+    expect(text).toMatch(/## Kết quả từ hook, chưa biết là gì\n\n5 kết quả do hook trả về.*hook-runs\.json/);
+    expect(text.split("[đã chạy hộ]")).toHaveLength(2);
   });
 
   it("không có mẫu nào thì nói vậy", () => {

@@ -16,9 +16,13 @@ export const USAGE = `Cách dùng:
   --check-path      chỉ thử mở thư mục, xong trong vài giây; nên chạy trước
   --days <n>        chỉ tính n ngày gần đây (mặc định ${DEFAULT_DAYS})
   --max-minutes <n> trần thời gian cả lệnh (mặc định ${DEFAULT_MAX_MINUTES})
-  --samples         ghi tối đa 20 mẫu đã che để xem tay vào thư mục .session-coach trong thư mục người dùng (đừng gửi file này đi)
+  --samples         ghi mẫu đã che để xem tay vào thư mục .session-coach trong thư mục người dùng, mỗi lần chạy một file (đừng gửi file này đi)
   --signals         ghi thêm file tín hiệu đã che cho bước thử AI sau này; điểm dừng 1 chưa cần
-  --delete-samples  xoá các file mà --samples và --signals đã ghi
+  --delete-samples  xoá mọi file mà --samples và --signals đã ghi, kể cả file đã chấm; không xoá hook-runs.json
+
+  Có hook tự chạy lệnh thay cho Claude rồi trả kết quả bằng cách từ chối lệnh gốc thì khai trong .session-coach/hook-runs.json:
+    { "marker": "[đã chạy hộ]", "passed": ["đạt"], "failed": ["hỏng"] }
+  Không khai thì mọi kết quả từ hook chỉ được đếm chung (unsorted ở dòng HOOKS), không gọi là bị chặn.
 `;
 
 export type SessionScanArgs =

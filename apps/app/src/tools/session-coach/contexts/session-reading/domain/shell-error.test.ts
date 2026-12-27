@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyShellError, exitCodeOf, isBackgrounded, safeEnvName, shellOwnError } from "./shell-error.ts";
+import { classifyRun, classifyShellError, exitCodeOf, isBackgrounded, safeEnvName, shellOwnError } from "./shell-error.ts";
 
 const bash = (t: string) => classifyShellError(t, "bash");
 const pwsh = (t: string) => classifyShellError(t, "powershell");
@@ -12,8 +12,8 @@ describe("classifyShellError (201 AC-3)", () => {
     ["Error: the APP_PORT environment variable is required", "env_missing", "program_reported", "APP_PORT"],
     ["FileNotFoundError: [Errno 2] No such file or directory: 'x'", "path_not_found", null, null],
     ["jinja2.exceptions.TemplateNotFound: x.html", "unclassified", null, null],
-    ["ReferenceError: MAX_RETRIES is not defined", "unclassified", null, null],
-    ["NameError: name 'MAX_SIZE' is not defined", "unclassified", null, null],
+    ["ReferenceError: MAX_RETRIES is not defined", "script_error", null, null],
+    ["NameError: name 'MAX_SIZE' is not defined", "script_error", null, null],
     ["(node:1) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0'", "unclassified", null, null],
     ["apps/app typecheck: sh: 1: tsc: not found", "command_not_found", null, "tsc"],
     ["C:\\Program Files\\Git\\bin\\bash.exe: line 1: jq: command not found", "command_not_found", null, "jq"],
@@ -37,6 +37,33 @@ describe("classifyShellError (201 AC-3)", () => {
     ["Command timed out after 2m 0.0s", "timeout", null, null],
     ["/bin/bash: line 1: ./a.sh: Permission denied", "permission_denied", null, null],
     ["ls: cannot access 'x': No such file or directory", "path_not_found", null, null],
+    // Các câu dưới lấy từ chạy thật git, coreutils, curl, gh, node, python (201 AC-14).
+    ["On branch main\nnothing to commit, working tree clean", "git_state", null, null],
+    ["error: pathspec 'x' did not match any file(s) known to git", "git_state", null, null],
+    ["error: failed to push some refs to 'x'", "git_state", null, null],
+    ["CONFLICT (content): Merge conflict in x\nAutomatic merge failed; fix conflicts and then commit the result.", "git_state", null, null],
+    ["error: unknown option `nope'\nusage: git commit [-a]", "bad_usage", null, null],
+    ["git: 'foo' is not a git command. See 'git --help'.", "bad_usage", null, null],
+    ["ls: unrecognized option '--zz'", "bad_usage", null, null],
+    ["unknown flag: --zz\n\nUsage:  gh pr <command> [flags]", "bad_usage", null, null],
+    ["curl: option --zz: is unknown", "bad_usage", null, null],
+    ["cp: missing destination file operand after 'a'", "bad_usage", null, null],
+    ["make: *** No rule to make target 'foo'.  Stop.", "bad_usage", null, null],
+    ["curl: (22) The requested URL returned error: 403", "http_error", null, null],
+    ["gh: Not Found (HTTP 404)", "http_error", null, null],
+    ["Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nTypeError: x", "script_error", null, null],
+    ["  File \"<string>\", line 1\n    x =\n       ^\nSyntaxError: invalid syntax", "script_error", null, null],
+    ["[eval]:1\nfoo.bar\n^\n\nReferenceError: foo is not defined", "script_error", null, null],
+    ["jq: parse error: Invalid numeric literal at line 2, column 0", "script_error", null, null],
+    ["mkdir: cannot create directory '/sys/x': Operation not permitted", "permission_denied", null, null],
+    ["touch: cannot touch '/x': Read-only file system", "permission_denied", null, null],
+    // Loại rõ thắng loại chung chung.
+    ["remote: Permission denied to bot.\nfatal: unable to access 'x': The requested URL returned error: 403", "permission_denied", null, null],
+    ["fatal: Unable to create '/x/.git/index.lock': Permission denied", "permission_denied", null, null],
+    ["fatal: Unable to create '/x/.git/index.lock': File exists.", "git_state", null, null],
+    ["nothing to commit, working tree clean\nls: cannot access 'foo': No such file or directory", "path_not_found", null, null],
+    ["Error: EINVAL: invalid argument, open 'x'", "unclassified", null, null],
+    ["OSError: [Errno 22] Invalid argument: 'x'", "unclassified", null, null],
     ["something else", "unclassified", null, null],
   ])("bash: %s", (text, kind, detail, subject) => expect(bash(text)).toEqual({ kind, detail, subject }));
 
@@ -74,7 +101,7 @@ describe("classifyShellError (201 AC-3)", () => {
     const started = performance.now();
     expect(bash(`${"x".repeat(5_000_000)}\nfatal: not a git repository`).kind).toBe("wrong_directory");
     expect(bash("bash: ".repeat(1_000_000)).kind).toBe("unclassified");
-    for (const t of [" ", "|", " |", "\t\n", "a: ", "x : ", "'", "bash: line 1: ", "CategoryInfo : ", "env ", "A_", `${" ".repeat(80)}\n`]) {
+    for (const t of [" ", "|", " |", "\t\n", "a: ", "x : ", "'", "bash: line 1: ", "CategoryInfo : ", "env ", "A_", "\n", `${" ".repeat(80)}\n`]) {
       for (const tail of ["", "x", "is not recognized CommandNotFoundException"]) {
         classifyShellError(t.repeat(8_000) + tail, "powershell");
         classifyShellError(t.repeat(8_000) + tail, "bash");
@@ -86,6 +113,12 @@ describe("classifyShellError (201 AC-3)", () => {
   it("mã thoát và lệnh quá giờ chuyển sang chạy nền (AC-1)", () => {
     expect(exitCodeOf("Exit code 127\nx")).toEqual({ code: 127, rest: "\nx" });
     expect(exitCodeOf("The user doesn't want to proceed")).toBeNull();
+    const run = (code: number | null, rest = "") => classifyRun({ code, rest }, "bash");
+    expect(run(124)).toMatchObject({ error: { kind: "timeout" }, own: false });
+    expect(run(126)).toMatchObject({ error: { kind: "permission_denied" }, own: true });
+    expect(run(127, "\nBIMAT: command not found")).toEqual({ error: { kind: "command_not_found", detail: null, subject: "other" }, own: true });
+    expect([run(1), run(null)].map((r) => r.error.kind)).toEqual(["unclassified", "unclassified"]);
+    expect(run(127, "\nfatal: not a git repository").error.kind).toBe("wrong_directory");
     expect(isBackgrounded("Command did not complete within its 2m timeout and was moved to the background")).toBe(true);
   });
 });
