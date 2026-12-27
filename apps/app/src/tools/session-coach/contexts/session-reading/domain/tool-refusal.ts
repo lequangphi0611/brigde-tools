@@ -63,6 +63,17 @@ export function refusalOf(output: string): Refusal {
   return tagged ? of("invalid_input", "rejected") : of("other");
 }
 
+/** Lời người dùng viết khi từ chối một lời gọi: Claude Code ghép nó vào sau câu báo từ chối. `null` khi không viết gì. */
+export function refusalWords(output: string): string | null {
+  if (refusalOf(output).reason !== "user_refused") return null;
+  const said = /\b(?:the user said|user provided the following reason[^:\n]{0,60}|reason for the rejection|feedback):\s*\n?/i.exec(output.slice(0, HEAD_CHARS));
+  if (said === null) return null;
+  const words = output.slice(said.index + said[0].length);
+  const note = words.lastIndexOf("\nNote: The user's next message");
+  const text = (note < 0 ? words : words.slice(0, note)).trim().replace(/<\/tool_use_error>$/, "").trim();
+  return text === "" ? null : text;
+}
+
 function inputDetail(body: string): InvalidInputDetail {
   if (/required parameter [^\n]{1,80} is missing/i.test(body)) return "missing";
   if (/unexpected parameter/i.test(body)) return "unexpected";

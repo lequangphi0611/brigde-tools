@@ -1,0 +1,63 @@
+/**
+ * Một dòng lệnh dài đi qua những chỗ nào (212 AC-1). Chỉ tách vừa đủ để biết: đang ở trong nháy hay không, lệnh con nào chạy ở máy khác hay trong
+ * container, đoạn nào là nội dung file viết bằng heredoc. Không phải trình phân tích shell.
+ */
+export interface CommandPart {
+  readonly from: number;
+  readonly to: number;
+  /** `ssh`, `docker`…: đường dẫn trong đó có thể là của máy khác. */
+  readonly remote: boolean;
+  /** Thân heredoc của một lệnh không phải shell: là chữ, không phải lệnh. */
+  readonly text: boolean;
+}
+
+const REMOTE = /^\s*(?:\w+=\S*\s+|sudo\s+|time\s+)*(?:docker(?:-compose)?|podman|kubectl|ssh|scp|rsync|sftp)\s/;
+const HEREDOC = /<<-?[^\S\n]*(["']?)([A-Za-z_]\w*)\1/g;
+
+/** Từng thân heredoc: từ đầu dòng sau `<<X` tới hết dòng `X`. */
+function heredocs(command: string): ReadonlyArray<{ readonly from: number; readonly to: number; readonly shell: boolean }> {
+  const out: Array<{ from: number; to: number; shell: boolean }> = [];
+  for (const m of command.matchAll(HEREDOC)) {
+    if (command[m.index - 1] === "<" || m.index < (out.at(-1)?.to ?? 0)) continue;
+    const line = command.indexOf("\n", m.index);
+    if (line < 0) break;
+    const rest = command.slice(line);
+    const end = new RegExp(String.raw`\n[\t ]*${m[2]}[^\S\n]*(?=\n|$|\))`).exec(rest);
+    const before = command.slice(command.lastIndexOf("\n", m.index) + 1, m.index);
+    out.push({ from: line, to: end === null ? command.length : line + end.index + end[0].length, shell: /(?:^|[\s;&|(/])(?:ba|z|da)?sh(?:\s+-\w+)*\s*$/.test(before) });
+    if (out.length >= 200) break;
+  }
+  return out;
+}
+
+export function commandParts(command: string): readonly CommandPart[] {
+  const bodies = heredocs(command);
+  const parts: CommandPart[] = [];
+  let from = 0;
+  let quote = "";
+  const close = (to: number): void => {
+    if (to > from) parts.push({ from, to, remote: REMOTE.test(command.slice(from, Math.min(to, from + 400))), text: false });
+    from = to + 1;
+  };
+  let next = 0;
+  for (let i = 0; i < command.length; i++) {
+    const body = bodies[next];
+    if (body !== undefined && i >= body.from) {
+      next++;
+      close(i);
+      parts.push({ from: body.from, to: body.to, remote: parts.at(-1)?.remote === true, text: !body.shell });
+      from = body.to;
+      i = Math.max(i, body.to - 1);
+      continue;
+    }
+    const c = command[i] as string;
+    if (quote !== "") {
+      if (c === "\\" && quote === '"') i++;
+      else if (c === quote) quote = "";
+    } else if (c === "\\") i++;
+    else if (c === '"' || c === "'") quote = c;
+    else if (/[;&|\n()]/.test(c)) close(i);
+  }
+  close(command.length);
+  return parts;
+}

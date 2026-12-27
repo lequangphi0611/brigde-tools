@@ -53,7 +53,27 @@ export interface ReadOptions {
   readonly onMessage?: (from: MessageSide, context: EventContext) => void;
   /** Dòng hội thoại cũ hơn `sinceMs`: chỉ để biết file này còn phần trước không đọc. */
   readonly onOlderMessage?: (context: EventContext) => void;
+  /** Mọi dòng của mọi file được mở, kể cả dòng cũ, dòng chép, dòng phụ; `null` khi dòng không đọc được. Để biết session đã ở những dự án nào. */
+  readonly onLine?: (line: SeenLine | null, file: SourceFile) => void;
+  /** File hay thư mục không được đọc: quá cũ, lỗi, là liên kết, bản bị gạt ra. `project` là `null` khi đó là cả một thư mục dự án; `lastWritten` chỉ có khi bỏ vì cũ. */
+  readonly onUnread?: (path: string, project: string | null, lastWritten: number | null) => void;
   readonly onProgress?: (done: number, total: number) => void;
+}
+
+export interface SourceFile {
+  readonly project: string;
+  readonly file: string;
+  readonly subagent: boolean;
+}
+
+export interface SeenLine {
+  readonly header: LineHeader;
+  /** Dòng hội thoại, hoặc dòng phụ mang câu người gõ (prompt xếp hàng, lệnh `/…`). */
+  readonly spoken: boolean;
+  /** Đọc được JSON nhưng không hiểu nội dung. */
+  readonly broken: boolean;
+  readonly events: readonly SessionEvent[];
+  readonly files: readonly string[];
 }
 
 class Halt extends Error {
@@ -104,6 +124,7 @@ export class ReadSessionSource {
           const info = await this.files.info(file.path, this.call(o));
           if (info.mtimeMs < o.sinceMs) {
             count.old++;
+            o.onUnread?.(file.path, file.project, info.mtimeMs);
             continue;
           }
           if (file.subagent) count.subagents++;
@@ -112,6 +133,7 @@ export class ReadSessionSource {
         } catch (e) {
           if (!(e instanceof SessionFileError)) throw e;
           failed[e.code] = (failed[e.code] ?? 0) + 1;
+          o.onUnread?.(file.path, file.project, null);
           // Hệ file không trả lời: các file sau cũng sẽ treo như vậy.
           if (e.code === "timeout") return done(this.haltStatus(o) ?? "timeout");
         }
@@ -129,36 +151,43 @@ export class ReadSessionSource {
   }
 
   /** Thư mục chứa các dự án: chính nguồn, hoặc `projects` bên trong khi người dùng khai thư mục cấu hình. */
-  async projectsDir(source: SessionSource, o: Pick<ReadOptions, "deadline" | "signal">): Promise<{ readonly dir: string; readonly projects: readonly string[]; readonly links: number }> {
+  async projectsDir(source: SessionSource, o: Pick<ReadOptions, "deadline" | "signal">): Promise<{ readonly dir: string; readonly projects: readonly string[]; readonly links: number; readonly linked: readonly string[] }> {
     let dir = source.path;
     let entries = await this.files.list(dir, this.call(o));
     if (entries.some((e) => e.kind === "directory" && e.name === "projects")) {
       dir = childPath(source, dir, "projects");
       entries = await this.files.list(dir, this.call(o));
     }
-    return { dir, projects: entries.filter((e) => e.kind === "directory").map((e) => e.name), links: entries.filter((e) => e.kind === "link").length };
+    const linked = entries.filter((e) => e.kind === "link").map((e) => e.name);
+    return { dir, linked, projects: entries.filter((e) => e.kind === "directory").map((e) => e.name), links: linked.length };
   }
 
   private async find(source: SessionSource, o: ReadOptions, count: { orphaned: number; other: number; links: number }, failed: Partial<Record<SessionFileErrorCode, number>>): Promise<FoundFile[]> {
     const found: FoundFile[] = [];
     const root = await this.projectsDir(source, o);
     count.links += root.links;
+    for (const name of root.linked) o.onUnread?.(childPath(source, root.dir, name), null, null);
     // Thư mục con hỏng chỉ tính cho chính nó; hết giờ thì dừng cả nguồn.
-    const listed = async (dir: string) => {
+    const listed = async (dir: string, project: string | null) => {
       try {
         return await this.files.list(dir, this.call(o));
       } catch (e) {
         if (!(e instanceof SessionFileError) || e.code === "timeout") throw e;
         failed[e.code] = (failed[e.code] ?? 0) + 1;
+        o.onUnread?.(dir, project, null);
         return [];
       }
     };
     const subagents = async (project: string, dir: string, depth: number): Promise<void> => {
-      for (const e of await listed(dir)) {
+      for (const e of await listed(dir, project)) {
         const path = childPath(source, dir, e.name);
-        if (e.kind === "link") count.links++;
-        else if (e.kind === "directory" && depth < MAX_SUBAGENT_DEPTH) await subagents(project, path, depth + 1);
-        else if (e.kind === "file" && e.name.endsWith(".jsonl")) {
+        if (e.kind === "link") {
+          count.links++;
+          o.onUnread?.(path, project, null);
+        } else if (e.kind === "directory") {
+          if (depth < MAX_SUBAGENT_DEPTH) await subagents(project, path, depth + 1);
+          else o.onUnread?.(path, project, null);
+        } else if (e.kind === "file" && e.name.endsWith(".jsonl")) {
           if (e.name.startsWith("agent-")) found.push({ path, project, subagent: true });
           else count.other++;
         }
@@ -167,18 +196,25 @@ export class ReadSessionSource {
     for (const project of root.projects) {
       o.onProgress?.(0, found.length);
       const dir = childPath(source, root.dir, project);
-      for (const e of await listed(dir)) {
+      for (const e of await listed(dir, null)) {
         const path = childPath(source, dir, e.name);
-        if (e.kind === "link") count.links++;
-        else if (e.kind === "file" && e.name.endsWith(".jsonl")) {
-          if (e.name.includes(".orphaned-")) count.orphaned++;
+        if (e.kind === "link") {
+          count.links++;
+          o.onUnread?.(path, project, null);
+        } else if (e.kind === "file" && e.name.endsWith(".jsonl")) {
+          if (e.name.includes(".orphaned-")) {
+            count.orphaned++;
+            o.onUnread?.(path, project, null);
+          }
           else if (SESSION_FILE.test(e.name)) found.push({ path, project, subagent: false });
           else if (e.name.startsWith("agent-")) found.push({ path, project, subagent: true });
           else count.other++;
         } else if (e.kind === "directory" && SESSION_DIR.test(e.name)) {
-          const inner = (await listed(path)).find((x) => x.name === "subagents");
-          if (inner?.kind === "link") count.links++;
-          else if (inner?.kind === "directory") await subagents(project, childPath(source, path, "subagents"), 0);
+          const inner = (await listed(path, project)).find((x) => x.name === "subagents");
+          if (inner?.kind === "link") {
+            count.links++;
+            o.onUnread?.(path, project, null);
+          } else if (inner?.kind === "directory") await subagents(project, childPath(source, path, "subagents"), 0);
         }
       }
     }
@@ -189,8 +225,12 @@ export class ReadSessionSource {
   private async readFile(file: FoundFile, o: ReadOptions, tally: SourceTally, onBytes: (n: number) => void): Promise<void> {
     const lines = new LineSplitter(this.maxLineBytes);
     tally.beginFile(file.subagent);
+    const seen: SourceFile = { project: file.project, file: file.path, subagent: file.subagent };
     const take = (l: SplitLine): void => {
-      if (l.kind === "too_long") return tally.tooLong();
+      if (l.kind === "too_long") {
+        o.onLine?.(null, seen);
+        return tally.tooLong();
+      }
       if (l.text.trim() === "") return;
       this.record(l.text, l.endOffset, file, o, tally);
     };
@@ -202,8 +242,10 @@ export class ReadSessionSource {
       }
       const tail = lines.tail();
       // Session đang ghi dở: dòng cuối chưa trọn thì để lần sau, không phải dòng hỏng.
-      if (tail?.kind === "line" && tail.text.trim() !== "" && !isCompleteJson(tail.text)) tally.partialTail();
-      else if (tail !== null) take(tail);
+      if (tail?.kind === "line" && tail.text.trim() !== "" && !isCompleteJson(tail.text)) {
+        o.onLine?.(null, seen);
+        tally.partialTail();
+      } else if (tail !== null) take(tail);
     } finally {
       tally.endFile();
     }
@@ -211,6 +253,13 @@ export class ReadSessionSource {
 
   private record(text: string, endOffset: number, file: FoundFile, o: ReadOptions, tally: SourceTally): void {
     const parsed = parseTranscriptLine(text, file.subagent);
+    if (o.onLine !== undefined) {
+      const events = parsed.kind === "message" || parsed.kind === "metadata" ? parsed.events : [];
+      // Dòng gắn PR là của Claude Code, không mang câu nào của ai: thiếu thư mục cũng không sao.
+      const spoken = parsed.kind === "message" || parsed.kind === "bad_shape" || events.some((e) => e.kind === "prompt" || e.kind === "slash_command");
+      const files = parsed.kind === "metadata" ? (parsed.files ?? []) : [];
+      o.onLine(parsed.kind === "bad_json" ? null : { header: parsed.header, spoken, broken: parsed.kind === "bad_shape", events, files }, { project: file.project, file: file.path, subagent: file.subagent });
+    }
     const r = tally.add(parsed);
     if (!r.counted) {
       if (o.onOlderMessage !== undefined && parsed.kind === "message" && parsed.header.at !== null && parsed.header.at < o.sinceMs) {

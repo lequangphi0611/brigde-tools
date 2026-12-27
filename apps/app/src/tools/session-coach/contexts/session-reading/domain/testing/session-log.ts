@@ -1,4 +1,4 @@
-import { jsonl, metadata, toolResult, toolUse, typedPrompt } from "./transcript-samples.ts";
+import { jsonl, metadata, prompt, toolResult, toolUse, typedPrompt } from "./transcript-samples.ts";
 
 type Json = Record<string, unknown>;
 export const START = Date.parse("2026-12-20T01:00:00.000Z");
@@ -39,9 +39,24 @@ export class SessionLog {
   }
 
   /** Claude nghĩ và nói trong `minutes` phút. */
-  claude(minutes = 1): this {
+  claude(minutes = 1, text = "được"): this {
     this.at += minutes;
-    this.lines.push(JSON.stringify({ type: "assistant", uuid: `${this.key}-${this.lines.length}`, message: { role: "assistant", content: [{ type: "text", text: "được" }] }, ...this.head() }));
+    this.lines.push(JSON.stringify({ type: "assistant", uuid: `${this.key}-${this.lines.length}`, message: { role: "assistant", content: [{ type: "text", text }] }, ...this.head() }));
+    return this;
+  }
+
+  /** Claude giao việc cho agent và chờ. */
+  agent(type: string, prompt: string, minutes: number): this {
+    return this.call("Agent", { subagent_type: type, description: "việc", prompt }, minutes, { text: "xong" });
+  }
+
+  /** User từ chối một lời gọi và viết lý do. */
+  refuse(tool: string, input: Json, words: string): this {
+    return this.call(tool, input, 0.5, { error: true, text: `The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\n${words}` });
+  }
+
+  interrupt(): this {
+    this.lines.push(prompt("[Request interrupted by user]", this.head()));
     return this;
   }
 

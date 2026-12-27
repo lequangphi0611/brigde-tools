@@ -30,18 +30,23 @@ describe("prompt người gõ (200 AC-3)", () => {
 
   it.each([
     "<local-command-stdout>x</local-command-stdout>",
-    "<bash-input>ls</bash-input>",
+    "<bash-stdout>x</bash-stdout>",
     "<ide_opened_file>x</ide_opened_file>",
     '<teammate-message id="a">x</teammate-message>',
     "<task-notification>x</task-notification>",
-    "[Request interrupted by user]",
     "This session is being continued from a previous conversation that ran out of context.",
   ])("chữ bọc của Claude Code là chữ máy tạo: %s", (text) => expect(eventsOf(prompt(text))).toEqual([{ kind: "machine_text" }]));
 
+  it("lệnh người dùng tự chạy bằng ! là chữ máy tạo, kèm lệnh", () => expect(eventsOf(prompt("<bash-input>ls</bash-input>"))).toEqual([{ kind: "machine_text", command: "ls" }]));
+
+  it("user ngắt Claude (212): có cờ, để câu gõ ngay sau đó được chú ý", () => {
+    for (const t of ["[Request interrupted by user]", "[Request interrupted by user for tool use]"]) expect(eventsOf(prompt(t))).toEqual([{ kind: "machine_text", interrupted: true }]);
+  });
+
   it("lệnh /… là slash_command, kể cả khi dòng có isMeta", () => {
     const text = "<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12</command-args>";
-    expect(eventsOf(prompt(text))).toEqual([{ kind: "slash_command", name: "review" }]);
-    expect(eventsOf(prompt(text, { isMeta: true }))).toEqual([{ kind: "slash_command", name: "review" }]);
+    expect(eventsOf(prompt(text))).toEqual([{ kind: "slash_command", name: "review", args: "12" }]);
+    expect(eventsOf(prompt(text, { isMeta: true }))).toEqual([{ kind: "slash_command", name: "review", args: "12" }]);
   });
 
   it("lệnh /… chạy tại chỗ nằm ở dòng system", () => {
@@ -77,7 +82,7 @@ describe("prompt người gõ (200 AC-3)", () => {
 
 describe("lời gọi và kết quả tool (200 AC-3)", () => {
   it("giữ id, tên, đầu vào; kết quả giữ cờ lỗi và chữ", () => {
-    expect(eventsOf(toolUse("t1", "Bash", { command: "ls" }))).toEqual([{ kind: "tool_use", toolUseId: "t1", tool: "Bash", input: { command: "ls" } }]);
+    expect(eventsOf(toolUse("t1", "Bash", { command: "ls" }))).toEqual([{ kind: "claude_text", text: "ok" }, { kind: "tool_use", toolUseId: "t1", tool: "Bash", input: { command: "ls" } }]);
     expect(eventsOf(toolResult("t1", "Exit code 1\nx", true))).toEqual([{ kind: "tool_result", toolUseId: "t1", isError: true, text: "Exit code 1\nx" }]);
     expect(eventsOf(toolResult("t1", "ok"))).toEqual([{ kind: "tool_result", toolUseId: "t1", isError: false, text: "ok" }]);
   });
@@ -85,6 +90,16 @@ describe("lời gọi và kết quả tool (200 AC-3)", () => {
   it("subagent vẫn có lời gọi và kết quả tool", () => {
     expect(eventsOf(toolUse("t1", "Bash", {}), true)).toHaveLength(1);
     expect(eventsOf(toolResult("t1", "ok"), true)).toHaveLength(1);
+  });
+
+  it("chữ Claude nói với người dùng (212): không gồm phần suy nghĩ, câu báo lỗi do Claude Code viết, chữ trong file agent", () => {
+    const say = (content: unknown, o: object = {}) => toolUse("t", "X", {}, { message: { role: "assistant", content, ...("model" in o ? o : {}) }, ...o });
+    expect(eventsOf(say([{ type: "thinking", thinking: "nghĩ" }, { type: "text", text: "đã sửa" }]))).toEqual([{ kind: "claude_text", text: "đã sửa" }]);
+    expect(eventsOf(say("đã sửa"))).toEqual([{ kind: "claude_text", text: "đã sửa" }]);
+    expect(eventsOf(say([{ type: "text", text: "API Error: 500" }], { isApiErrorMessage: true }))).toEqual([]);
+    expect(eventsOf(say([{ type: "text", text: "No response requested." }], { model: "<synthetic>" }))).toEqual([]);
+    expect(eventsOf(say([{ type: "text", text: "đã sửa" }]), true)).toEqual([]);
+    expect(eventsOf(say([{ type: "text", text: "đã sửa" }], { isSidechain: true }))).toEqual([]);
   });
 
   it("kết quả dạng khối; chữ đi cùng kết quả không phải prompt", () => {

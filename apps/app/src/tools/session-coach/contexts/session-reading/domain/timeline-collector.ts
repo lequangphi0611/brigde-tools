@@ -1,6 +1,7 @@
 import { codeOf, projectCode, type ShellName } from "../../../shared/signals/friction-signal.ts";
 import { TIMELINE_VERSION, type AgentRun, type CommandRun, type PullRequestMark, type RunOutcome, type SessionTimeline, type TimeSegment } from "../../../shared/timeline/session-timeline.ts";
 import { FILE_TOOL_LIMIT_MS, limitOf, splitLane, totalsIn, type BackgroundSpan, type CallKind, type LaneCall, type LaneMark, type Waited } from "./lane-time.ts";
+import { resolved } from "./paths.ts";
 import { redLoops, type EditSpan, type LoopRun } from "./red-loops.ts";
 import { judgeRun } from "./run-outcome.ts";
 import { sessionOf } from "./session-id.ts";
@@ -318,27 +319,6 @@ function workingSpans(segments: readonly TimeSegment[], label: string): readonly
   return out;
 }
 
-/** Git Bash trên Windows viết `C:\\x` là `/c/x`. */
-const splitPath = (p: string): readonly string[] =>
-  p
-    .replaceAll("\\", "/")
-    .replace(/^\/([A-Za-z])(?=\/|$)/, "$1:")
-    .replace(/^[A-Za-z]:/, (d) => d.toLowerCase())
-    .split("/")
-    .filter((x) => x !== "" && x !== ".");
-/** Thư mục sau `cd`; không đoán được (nháy, biến, `~`, `-`) thì `null`. */
-function resolved(cwd: string | null, target: string | null): string | null {
-  if (target === null) return cwd === null ? null : splitPath(cwd).join("/");
-  if (/^[~$%-]/.test(target)) return null;
-  const absolute = /^(?:[\\/]|[A-Za-z]:)/.test(target);
-  if (!absolute && cwd === null) return null;
-  const out: string[] = [];
-  for (const x of absolute ? splitPath(target) : [...splitPath(cwd as string), ...splitPath(target)]) {
-    if (x === "..") out.pop();
-    else out.push(x);
-  }
-  return out.join("/");
-}
 /** `target` vẫn nằm trong hay bao ngoài thư mục đang làm; không đọc được `target` thì coi là không. */
 function sameTree(cwd: string | null, target: string | null): boolean {
   if (target === null || /^\$\(git rev-parse --show-toplevel\)$/.test(target)) return true;

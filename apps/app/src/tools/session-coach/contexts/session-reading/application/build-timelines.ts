@@ -12,6 +12,8 @@ export interface BuildOptions extends Omit<ReadOptions, "onEvent" | "onMessage" 
   readonly hookRules?: readonly HookRunRule[];
   /** Giờ thật, epoch ms: để biết session nào đã xong. */
   readonly today: number;
+  /** Bên khác cùng nghe một lần đọc (hồ sơ session, 212). */
+  readonly alsoEvent?: ReadOptions["onEvent"];
 }
 
 export interface BuiltTimelines {
@@ -41,10 +43,13 @@ export class BuildTimelines {
   }
 
   async run(source: SessionSource, o: BuildOptions): Promise<BuiltTimelines> {
-    const { hookRules, today, ...read } = o;
+    const { hookRules, today, alsoEvent, ...read } = o;
     const names = new PrivateNames();
     const collector = new TimelineCollector(names, hookRules);
-    const report = await this.reader.run(source, { ...read, onMessage: (from, c) => collector.takeMessage(from, c), onEvent: (e, c) => collector.take(e, c), onOlderMessage: (c) => collector.takeOlder(c) });
+    const report = await this.reader.run(source, { ...read, onMessage: (from, c) => collector.takeMessage(from, c), onEvent: (e, c) => {
+        collector.take(e, c);
+        alsoEvent?.(e, c);
+      }, onOlderMessage: (c) => collector.takeOlder(c) });
     const { timelines, branches, hookTexts } = collector.finish();
     const items = workItems(timelines, branches);
     const baseline = baselineOf(timelines, items, today);

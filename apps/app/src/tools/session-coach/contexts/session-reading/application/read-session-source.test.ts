@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FakeSessionFiles } from "../../../test-harness/fake-session-files.ts";
 import { jsonl, metadata, prompt, toolResult, toolUse, typedPrompt } from "../domain/testing/transcript-samples.ts";
 import { parseSessionSource, type SessionSource } from "../domain/session-source.ts";
-import { ReadSessionSource, type EventContext, type ReadOptions } from "./read-session-source.ts";
+import { ReadSessionSource, type EventContext, type ReadOptions, type SeenLine } from "./read-session-source.ts";
 import type { SessionEvent } from "../domain/transcript-line.ts";
 
 const ID = "0ea0bc14-4b3c-41b9-9d69-ccd1c5498598";
@@ -66,7 +66,7 @@ describe("đọc nội dung", () => {
     const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", jsonl(...lines)).file("/r/projects/p1/bbbbbbbb-0000-4000-8000-000000000000.jsonl", jsonl(lines[0] ?? ""));
     const seen: Array<[SessionEvent["kind"], EventContext]> = [];
     const r = await run(files, { onEvent: (e, c) => void seen.push([e.kind, c]) });
-    expect(seen.map(([k]) => k)).toEqual(["prompt", "tool_use", "tool_result"]);
+    expect(seen.map(([k]) => k)).toEqual(["prompt", "claude_text", "tool_use", "tool_result"]);
     expect(seen[0]?.[1]).toMatchObject({ subagent: false, project: "p1", file: "/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", endOffset: Buffer.byteLength(lines[0] ?? "") + 1, header: { sessionId: "s-1", cwd: "/w/app", uuid: "x1" } });
     expect(r.lines.copied).toBe(1);
   });
@@ -76,7 +76,21 @@ describe("đọc nội dung", () => {
     const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", jsonl(typedPrompt("một"), said, said, metadata("summary"), toolUse("t1", "Read", {})));
     const seen: string[] = [];
     await run(files, { onMessage: (from) => void seen.push(from), onEvent: (e) => void seen.push(e.kind) });
-    expect(seen).toEqual(["user", "prompt", "assistant", "assistant", "tool_use"]);
+    expect(seen).toEqual(["user", "prompt", "assistant", "claude_text", "assistant", "claude_text", "tool_use"]);
+  });
+
+  it("onLine: mọi dòng, kể cả dòng cũ, dòng chép, dòng loại lạ; dòng hỏng, quá dài, đuôi ghi dở là null (212)", async () => {
+    const old = typedPrompt("cũ", { timestamp: "2020-01-01T00:00:00.000Z", cwd: "/w/cu" });
+    const twice = typedPrompt("chép", { uuid: "same", cwd: "/w/chep" });
+    const text = `${jsonl(old, twice, twice, metadata("loai-moi", { cwd: "/w/la" }), metadata("summary"), "{hỏng", "x".repeat(5_000), typedPrompt("cuối"))}{"type":"us`;
+    const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", text);
+    const seen: Array<string | null> = [];
+    const source = parseSessionSource("/r/projects", "linux");
+    if (!source.ok) throw new Error(source.reason);
+    const onLine = (l: SeenLine | null): void => void seen.push(l === null ? null : `${l.header.cwd ?? "-"} ${l.spoken}`);
+    const r = await new ReadSessionSource(files, () => 0, 2_000).run(source.source, { sinceMs: Date.parse("2025-01-01T00:00:00Z"), deadline: 1_000, signal: new AbortController().signal, onLine });
+    expect(r.lines).toMatchObject({ tooLong: 1, badJson: 1, partialTails: 1 });
+    expect(seen).toEqual(["/w/cu true", "/w/chep true", "/w/chep true", "/w/la false", "- false", null, null, "/w/app true", null]);
   });
 
   it("dòng cuối đang ghi dở không phải dòng hỏng; trọn vẹn mà thiếu xuống dòng thì vẫn tính (AC-7)", async () => {
