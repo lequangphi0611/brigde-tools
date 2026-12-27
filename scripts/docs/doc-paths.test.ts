@@ -1,8 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { extractDocPaths, stripFencedBlocks } from "./doc-paths.ts";
+import { extractDocPaths, stripFencedBlocks, withParentDirs } from "./doc-paths.ts";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -42,6 +43,18 @@ describe("extractDocPaths", () => {
   });
 });
 
+describe("withParentDirs", () => {
+  it("có file và mọi thư mục cha, không có đường dẫn khác", () => {
+    expect([...withParentDirs(["a/b/c.md", "a/d.md"])].sort()).toEqual(["a", "a/b", "a/b/c.md", "a/d.md"]);
+  });
+});
+
+/** Đường dẫn có trong git của repo này. */
+function trackedPaths(): ReadonlySet<string> {
+  const files = execFileSync("git", ["ls-files", "-z"], { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return withParentDirs(files.split("\0").filter((f) => f !== ""));
+}
+
 function listMd(dir: string, depth = 1): string[] {
   const abs = join(REPO, dir);
   if (!existsSync(abs)) return [];
@@ -77,12 +90,14 @@ function livingDocs(): string[] {
 }
 
 describe("tài liệu hướng dẫn sống (AC-7)", () => {
-  it("mọi đường dẫn được nhắc đều tồn tại", () => {
+  it("mọi đường dẫn được nhắc đều tồn tại và có trong git", () => {
+    const tracked = trackedPaths();
     const missing: string[] = [];
     for (const file of livingDocs()) {
       const md = readFileSync(join(REPO, file), "utf8");
       for (const ref of extractDocPaths(md, file)) {
         if (!existsSync(join(REPO, ref.path))) missing.push(`${file}: ${ref.raw} không tồn tại`);
+        else if (!tracked.has(ref.path.replace(/\/$/, ""))) missing.push(`${file}: ${ref.raw} chưa có trong git (file mới thì git add; file build thì đừng nhắc đường dẫn)`);
       }
     }
     expect(missing).toEqual([]);

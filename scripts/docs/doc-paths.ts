@@ -48,3 +48,12 @@ export function extractDocPaths(markdown: string, filePath: string): DocPathRef[
   }
   return out;
 }
+
+/** File git đang quản lý cùng mọi thư mục cha. Nhờ vậy file chỉ có trên máy (thư mục build, file bị bỏ qua) không được tính, như trên CI. */
+export function withParentDirs(trackedFiles: readonly string[]): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const file of trackedFiles) {
+    for (let path = file; path !== "." && !out.has(path); path = dirname(path)) out.add(path);
+  }
+  return out;
+}
