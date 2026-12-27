@@ -7,7 +7,7 @@ import { todoCopy } from "./copy.ts";
 import { createDockStore } from "./dock-store.ts";
 import { createStore } from "./store.ts";
 import type { TodayChoice, TodayPlacement } from "./today-logic.ts";
-import type { ImportantChoice } from "./signal-logic.ts";
+import type { DoingChoice, ImportantChoice } from "./signal-logic.ts";
 import { withLayout, withSpot } from "./spot-logic.ts";
 import { createSpotQueue } from "./spot-sender.ts";
 import { createQuickAddQueue } from "./quick-add-sender.ts";
@@ -29,6 +29,12 @@ export async function patchBoard(queryClient: QueryClient, patch: (board: BoardD
   queryClient.setQueryData<Loaded<BoardDto>>(todoBoardQueryKey, (old) => (old?.kind === "ok" ? { kind: "ok", data: patch(old.data) } : old));
 }
 
+/** Bảng đang có trong cache; `null` = chưa đọc được. */
+export function cachedBoard(): BoardDto | null {
+  const loaded = client?.getQueryData<Loaded<BoardDto>>(todoBoardQueryKey);
+  return loaded?.kind === "ok" ? loaded.data : null;
+}
+
 export const reloadBoard = (): void => void client?.invalidateQueries({ queryKey: todoBoardQueryKey });
 
 export const dockStore = createDockStore();
@@ -41,6 +47,8 @@ export type ArrangeCommand =
   | (TodayPlacement & { readonly kind: "today-place" })
   /** Cờ Quan trọng (150a): hiện ngay như lệnh Hôm nay. */
   | (ImportantChoice & { readonly kind: "important" })
+  /** Nhãn Đang làm (195): đi như cờ. */
+  | (DoingChoice & { readonly kind: "doing" })
   /** Mở sticky con (157): không vẽ trước, chỉ để các nút báo bận. */
   | { readonly kind: "child"; readonly taskId: number };
 

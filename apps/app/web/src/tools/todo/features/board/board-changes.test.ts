@@ -10,7 +10,7 @@ const topic = (tasks: TaskDto[]): StickyDto => ({ id: 1, name: "s1", color: 1, p
 const child = (id: number, taskId: number, tasks: TaskDto[]): StickyDto => ({ id, name: null, color: null, parent: { kind: "task", id: taskId }, position: id, spot: null, doneCount: 0, tasks });
 /** Ba tầng: việc 1 (A) → sticky 3 (việc 3 = B) → sticky 4 (việc 5 = C). */
 const board = (a: boolean, b: boolean, c: boolean, extra: TaskDto[] = []): BoardDto => ({
-  layout: "grid", today: { day: "2026-12-07", items: [], previous: null }, signals: [],
+  layout: "grid", today: { day: "2026-12-07", items: [], previous: null }, plan: { day: "2026-12-08", items: [] }, signals: [],
   stickies: [topic([task(1, 1, a), ...extra]), child(3, 1, [task(3, 3, b)]), child(4, 3, [task(5, 4, c)])],
 });
 const tree = (a: boolean, b: boolean, c: boolean) => boardTree(board(a, b, c));

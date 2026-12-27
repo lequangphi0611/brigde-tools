@@ -16,7 +16,7 @@ chỉ phần lắp ráp shell
 
 ### `app/router.tsx`
 
-nối route của từng tool vào rootRoute, gắn AppShell + NotFoundPage, Register type
+nối route của từng tool vào rootRoute, gắn AppShell + NotFoundPage, Register type. `RouteError` vẽ `NoAccessPage` cho lỗi quyền và `PageLoadFailedPage` cho `PageLoadError` (199)
 
 ### `app/router.test.ts`
 
@@ -32,7 +32,7 @@ mặc định TanStack Query (retry: false…)
 
 ### `app/shell/`
 
-AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng; 192: `nav-model.ts` logic thuần, `use-nav.ts` phần chạm trình duyệt và router, `NavGroupItem`, `NavLink`), `ToolBanners` (banner của các tool, hàng trên của cột nội dung, 092)
+AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng; 192: `nav-model.ts` logic thuần, `use-nav.ts` phần chạm trình duyệt và router, `NavGroupItem`, `NavLink`), `ToolBanners` (banner của các tool, hàng trên của cột nội dung, 092), `PageLoading` (dòng "Đang tải trang…", 199, mục "Tải sau theo tool")
 
 ### `app/identity/`
 
@@ -59,7 +59,7 @@ Modal Có gì mới (126, ADR-0059 "Quyết định (126)"): `WhatsNewHost` (qua
 
 ### `app/new-version/`
 
-Gợi ý bản mới (129, ADR-0059 "Quyết định (129)"): `NewVersionHost` (qua `index.ts`) gắn **một lần** ở vị trí thứ hai của Fragment trong `AppShell`, chung cho nhánh có và không có sidebar (đổi nhánh không gắn lại), ở mọi trang kể cả `/login`, `/setup`, `/change-password`, `/invite/*`; `GET /api/health` (`api.ts`, `build.version`, `parseServerVersion`: sai hình = lần kiểm hỏng) qua query bật `["app","server-version"]` (`use-new-version.ts`); mốc của tab = phiên bản lần kiểm thành công đầu tiên, giữ ở store cấp module `version-store.ts` (không ở cache: `queryClient.clear()` không đặt lại mốc); khác mốc → `NewVersionNotice` (`role="status"`, "Có bản mới của Bridge Tools." + nút "Tải lại" = `location.reload()`, `data-layout` sidebar|plain chọn chỗ đặt, `position: fixed` góc dưới-trái, z-index 43); trả đúng mốc (rollback) → ẩn; lần kiểm hỏng không đổi gì, không báo lỗi; **không bao giờ tự tải lại**, không nút đóng. Logic thuần `new-version-logic.ts`, copy `new-version-copy.ts`
+Gợi ý bản mới (129, ADR-0059 "Quyết định (129)"; `index.ts` còn xuất `fetchServerVersion` cho trang lỗi của 199): `NewVersionHost` (qua `index.ts`) gắn **một lần** ở vị trí thứ hai của Fragment trong `AppShell`, chung cho nhánh có và không có sidebar (đổi nhánh không gắn lại), ở mọi trang kể cả `/login`, `/setup`, `/change-password`, `/invite/*`; `GET /api/health` (`api.ts`, `build.version`, `parseServerVersion`: sai hình = lần kiểm hỏng) qua query bật `["app","server-version"]` (`use-new-version.ts`); mốc của tab = phiên bản lần kiểm thành công đầu tiên, giữ ở store cấp module `version-store.ts` (không ở cache: `queryClient.clear()` không đặt lại mốc); khác mốc → `NewVersionNotice` (`role="status"`, "Có bản mới của Bridge Tools." + nút "Tải lại" = `location.reload()`, `data-layout` sidebar|plain chọn chỗ đặt, `position: fixed` góc dưới-trái, z-index 43); trả đúng mốc (rollback) → ẩn; lần kiểm hỏng không đổi gì, không báo lỗi; **không bao giờ tự tải lại**, không nút đóng. Logic thuần `new-version-logic.ts`, copy `new-version-copy.ts`
 
 ### `app/NotFoundPage.tsx`
 
@@ -75,7 +75,11 @@ ToolDefinition: id, name, icon, nav, system? (030), bell? (chuông của tool hi
 
 ### `tools/<tool-id>/routes.ts`
 
-createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
+createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool; `component` là `page("<Tên>")` (tải sau), còn `validateSearch`, `beforeLoad` và mọi guard ở phần chung
+
+### `tools/<tool-id>/pages.ts`, `app/admin/pages.ts`, `app/identity/pages.ts`
+
+Component route của tool, một file JS `tool-<thư mục>-…` mỗi tool (199). Xem mục "Tải sau theo tool"
 
 ### `tools/<tool-id>/features/<feature>/`
 
@@ -198,7 +202,7 @@ Không chép dữ liệu server vào `useState`. Không thêm thư viện state 
 
 ## Store cấp module của Todo
 
-Ngoại lệ có tên (145, `tools/todo/features/board`): hàng chờ ghi nhanh và tick là store cấp module (`board-stores.ts`, đọc bằng `useSyncExternalStore`), chỉ chứa thứ server **chưa** xác nhận, để rời trang vẫn gửi tiếp; gắn theo username (`useViewerName`), bỏ khi người dùng chủ động đăng xuất hoặc người khác đăng nhập (`shared/api/session-signals.ts`: `setAnonymous`/`setAuthenticated` báo, store đăng ký `onSignOut`/`onSignIn`), phiên hết hạn thì giữ; còn dòng chờ thì `beforeunload` hỏi. Ghi xong: huỷ lượt đọc bảng đang chạy, vá cache bằng `setQueryData` từ response, rồi vẫn `invalidateQueries` (để tab đang ghi không phụ thuộc tín hiệu đẩy). Cùng khuôn đó cho khay thông báo và ngăn xếp "Hoàn tác" (`dock-store.ts`, 146): cấp module để còn khi sang trang khác, bỏ khi đổi người, không lưu `localStorage`. Lệnh sửa, xoá, hoàn tác (`board-writes.ts`) không hiện kết quả trước khi server trả lời; chưa rõ kết quả thì đọc lại bảng; đổi người giữa chừng thì bỏ kết quả; sửa tên chỉ vá `title`, sửa sticky chỉ vá `name` và `color`. Sắp xếp và Hôm nay (147) dùng chung `arrangeStore`: mỗi lúc một lệnh, không hàng lệnh (lệnh Hôm nay mang `day` đang hiện, bảng đã sang ngày khác thì không áp); lệnh đang gửi áp lên bảng lúc vẽ bằng hàm thuần (chuyển sticky thì chờ server), thành công mới vá cache, lỗi thì bỏ lệnh. Dời sticky và đổi kiểu bảng (159) **không** đi chung `arrangeStore` (nó bỏ lệnh mới khi đang có lệnh gửi) mà qua `spotQueue` (`spot-sender.ts`): mỗi sticky tối đa một `PUT` đang chạy và giữ chỗ cuối, lệnh đổi kiểu bảng chờ các lần dời trước nó, lần dời sau thì chờ nó; chỗ đang chờ áp lên bảng lúc vẽ (`withQueued`); mất câu trả lời thì đọc lại bảng rồi mới báo lỗi; một lệnh đổi kiểu lỗi hay `layout_changed` thì bỏ cả hàng; đổi người thì xoá hàng. Hàng chờ ghi nhanh chỉ vá cache sau mỗi việc và tải lại một lần khi hàng cạn. Cây việc (157): `board-tree.ts` là nơi duy nhất suy tên, màu, "Từ: …", tiến độ và nhánh; không đọc thẳng `name`, `color` của sticky ở chỗ khác (sticky con có `null`).
+Ngoại lệ có tên (145, `tools/todo/features/board`): hàng chờ ghi nhanh và tick là store cấp module (`board-stores.ts`, đọc bằng `useSyncExternalStore`), chỉ chứa thứ server **chưa** xác nhận, để rời trang vẫn gửi tiếp; gắn theo username (`useViewerName`), bỏ khi người dùng chủ động đăng xuất hoặc người khác đăng nhập (`shared/api/session-signals.ts`: `setAnonymous`/`setAuthenticated` báo, store đăng ký `onSignOut`/`onSignIn`), phiên hết hạn thì giữ; còn dòng chờ thì `beforeunload` hỏi. Ghi xong: huỷ lượt đọc bảng đang chạy, vá cache bằng `setQueryData` từ response, rồi vẫn `invalidateQueries` (để tab đang ghi không phụ thuộc tín hiệu đẩy). Cùng khuôn đó cho khay thông báo và ngăn xếp "Hoàn tác" (`dock-store.ts`, 146): cấp module để còn khi sang trang khác, bỏ khi đổi người, không lưu `localStorage`. Lệnh sửa, xoá, hoàn tác (`board-writes.ts`) không hiện kết quả trước khi server trả lời; chưa rõ kết quả thì đọc lại bảng; đổi người giữa chừng thì bỏ kết quả; sửa tên chỉ vá `title`, sửa sticky chỉ vá `name` và `color`. Sắp xếp, Hôm nay (147), cờ Quan trọng (150a) và nhãn Đang làm (195) dùng chung `arrangeStore`: mỗi lúc một lệnh, không hàng lệnh (lệnh Hôm nay mang `day` đang hiện và chỉ áp lên danh sách có đúng ngày đó, `today` hoặc `plan` (194, `listOf`); bảng không còn ngày đó thì không áp; câu lỗi gọi "Hôm nay" hay thứ và ngày kế hoạch theo bảng lúc phát lệnh; khu Ngày mai `PlanStrip.tsx` do `TodayArea` vẽ sau khu gợi ý, ba nút sắp xếp của nó và của dải chung `today-order.ts`; mục "Đưa vào …" của sticky và của dải chung `row-plan.ts` và `PlanMenuItem.tsx` (197), dòng nhắc nằm ngoài nút và nối bằng `aria-describedby` nên tên nút không đổi); lệnh đang gửi áp lên bảng lúc vẽ bằng hàm thuần (chuyển sticky thì chờ server), thành công mới vá cache, lỗi thì bỏ lệnh. Dời sticky và đổi kiểu bảng (159) **không** đi chung `arrangeStore` (nó bỏ lệnh mới khi đang có lệnh gửi) mà qua `spotQueue` (`spot-sender.ts`): mỗi sticky tối đa một `PUT` đang chạy và giữ chỗ cuối, lệnh đổi kiểu bảng chờ các lần dời trước nó, lần dời sau thì chờ nó; chỗ đang chờ áp lên bảng lúc vẽ (`withQueued`); mất câu trả lời thì đọc lại bảng rồi mới báo lỗi; một lệnh đổi kiểu lỗi hay `layout_changed` thì bỏ cả hàng; đổi người thì xoá hàng. Hàng chờ ghi nhanh chỉ vá cache sau mỗi việc và tải lại một lần khi hàng cạn. Cây việc (157): `board-tree.ts` là nơi duy nhất suy tên, màu, "Từ: …", tiến độ và nhánh; không đọc thẳng `name`, `color` của sticky ở chỗ khác (sticky con có `null`).
 
 ## `localStorage`
 
@@ -209,9 +213,16 @@ Ngoại lệ có tên (145, `tools/todo/features/board`): hàng chờ ghi nhanh 
 - **Thiếu key/kết nối cá nhân (073 D-10).** Tính năng của tool cần key hay kết nối **của chính người dùng** (key AI cá nhân, token Jira cá nhân, …) mà người dùng chưa có / cần nhập lại / bị từ chối: màn của tính năng hiện `Notice` `warning` nói thiếu gì bằng lời người dùng, kèm **một nút/link điều hướng thẳng tới trang cài đặt đúng chỗ** (`Link` có kiểu, không chỉ chữ "vào trang Tài khoản"); không mở hộp nhập key ngay trong tool. Key AI cá nhân: đích `/account/ai-key`, lý do lấy từ `reason` của server (`key_not_set`, `key_needs_reentry`); từ 114 (luật key chung, ADR-0052) `key_not_set` nghĩa là "không có key riêng và app không có key chung dùng được", nên câu của Notice nói cả hai và thêm "hoặc báo admin"; lỗi lúc gọi bằng key chung tới web là `failed` ("… báo admin"), không bao giờ Notice dẫn tới trang key;
 - (115, ADR-0052 Bổ sung 115) `shared_key_off` = admin tắt key chung cho tính năng này và người dùng chưa có key riêng: Notice `warning` có nút tới `/account/ai-key` (lối ra là lưu key riêng) và "hoặc báo admin"; tool mới gọi AI theo người dùng thêm `shared_key_off` vào tập lý do Notice của mình (mẫu: `CredentialReason` của `features/chat/api.ts`, `REVIEW_NOTICE_REASONS` của `features/rules/api.ts`); lỗi phía cấu hình app (`base_url_*`) thì nói "báo admin", không dẫn tới trang key. Mẫu đã theo: worklog ngày/lịch khi chưa kết nối Jira ("Mở trang Kết nối Jira", `day-copy.ts`); key AI cá nhân: trang Soạn log bằng chat của worklog-assistant (095, `features/chat/chat-logic.ts` `aiNoticeView`, `worklog-chat-ai-notice` + `worklog-chat-ai-key-link`). Copy và testid do spec của story chốt.
 
+### Số việc còn lại của Hôm nay ở menu (196)
+
+`features/today-count` nằm trong phần chung (199) vì `tool.ts` lấy `useTodayCountBadge` từ đó: **không import gì của feature `board`** (kéo store và logic bảng vào thì phần chung thêm khoảng 12,6 kB). Một chỗ hiện duy nhất là cache của query `["todo","today-count",username]`, khoá nằm ngoài `["todo","board"]` để `patchBoard` không huỷ nó; chủ đề `todo.board` trỏ tới cả hai, cả hai đều ở `REREAD_AFTER_IN_FLIGHT`.
+
+- Query đếm tắt khi địa chỉ là `/todo`, khi `boardBusy` (còn tick hay lệnh sắp xếp đang gửi) và khi luồng đẩy còn `connecting`: hỏi trước khi luồng mở thì `invalidateAll` của lần mở đầu tải lại, thành hai request cho một lần mở trang.
+- Lúc tắt thì số do `features/board/count-publisher.ts` ghi vào cache đó (`publishTodayCount`, huỷ lượt đếm đang chạy trước). Nó ở cấp module như `board-stores.ts`, đọc `cachedBoard()` + `withCommand` (`board-command.ts`) + lần tick đang gửi qua `openTodayCount` (đúng hàm của dải), nên rời trang lúc đang gửi không hiện lại số cũ. Ghi khi trang đang mở, hoặc còn bận, và một lần cuối lúc hết bận; rời trang mà không bận thì không ghi. `useBoard` mở nó sau `switchOwner`.
+
 ## Huy hiệu sidebar (`NavBadge`)
 
-Huy hiệu sidebar (`NavBadge`): mặc định là cảnh báo có số; `tone: "neutral"` + `testId` là dấu trạng thái không số (vd. `nav-queue-paused`); (120a) `tone: "info"` là "có mục mới": chỉ số trên `--ai-soft`, không icon (vd. `admin-projects-new-badge` của mục "Project", testid không mang tiền tố `nav-admin-` vì e2e 068 AC-1 so mảng testid có tiền tố đó).
+Huy hiệu sidebar (`NavBadge`): mặc định là cảnh báo có số; `tone: "neutral"` + `testId` là dấu trạng thái không số (vd. `nav-queue-paused`); (120a) `tone: "info"` là số thông tin, không phải cảnh báo: chỉ số trên `--nav-border` (mục đang mở: `--nav-bg`), không icon (vd. `admin-projects-new-badge` của mục "Project", testid không mang tiền tố `nav-admin-` vì e2e 068 AC-1 so mảng testid có tiền tố đó; `todo-nav-count` của mục "Todo", testid không mang tiền tố `nav-todo-` vì e2e 145 AC-1 đếm nó).
 
 ## `shared/ui`: chi tiết component
 
@@ -282,3 +293,15 @@ nhãn "JA" cho bản gốc tiếng Nhật
 ### `Icons`
 
 icon nét, `aria-hidden`, có `size`
+
+## Tải sau theo tool (199)
+
+Quyết định và lý do: ADR-0017 "Bổ sung 199".
+
+- **`shared/router/lazy-pages.ts`:** `lazyPages(() => import("./pages.ts"))` trả `page("<Tên>")`, bọc `lazyRouteComponent`. Mọi lỗi của `import()` đổi thành `PageLoadError`: câu lỗi gốc của trình duyệt khiến `lazyRouteComponent` tự tải lại trang. Lỗi nằm lại trong component tới lần router `preload` sau (lần điều hướng kế tiếp thì thử lại).
+- **`app/PageLoadFailedPage.tsx`** (+ `page-load-failed.ts`): thay trang cũ, menu còn nguyên; testid `page-load-failed`, `page-load-reload`, `page-load-no-reply`. "Tải lại" hỏi `GET /api/health` (`fetchServerVersion` của `app/new-version`, hạn 10 giây) rồi mới `location.reload()`; không trả lời thì đứng yên. Không tự tải lại, không `sessionStorage`.
+- **`app/shell/PageLoading.tsx`** (+ `page-loading.ts`): "Đang tải trang…" (testid `page-loading`, `role="status"`) khi `location.pathname` khác `resolvedLocation.pathname` quá 400 ms; đổi search trên cùng trang không tính. Vùng `role="status"` luôn có trong DOM, rỗng khi không chờ. `position: fixed`, z-index 44, không nhận chuột. Lần tải đầu không có (màn trắng như trước).
+- **`vite.config.ts`:** `moduleSideEffects` trả `false` cho `features/*/index.ts` (thiếu là phần chung phình từ 152 lên 303 kB); `cssCodeSplit: false` (một file CSS, thứ tự luật không theo thứ tự mở tool); tên chunk `tool-<thư mục>-` từ `pages.ts`.
+- **CSS:** thứ tự luật giữa các module đi theo cách Vite ghép file JS, không theo thứ tự import mong muốn. Hai lớp của hai module trên cùng một phần tử phải phân thắng thua bằng độ ưu tiên, không bằng thứ tự.
+- **Cảnh báo lúc dựng** `CloseRuleDialog … reexported through module … both modules are dependencies of each other`: vòng import giữa barrel của các feature translator; các file ra không có vòng.
+- **Trần:** `scripts/bundle/` (`pnpm bundle:check`) dựng bản riêng có manifest ra thư mục tạm; số của tool = phần chung cộng mọi file `pages.ts` kéo theo, kể cả `import()`. Hoãn tải một thư viện trong tool bằng `import()` không làm số này giảm: muốn giảm thì sửa cách đo công khai, kèm lý do.

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconArrow, IconArrowTop, IconMoveInto } from "../../../../shared/ui/Icons.tsx";
+import { IconArrow, IconArrowTop, IconMoveInto, IconPlay } from "../../../../shared/ui/Icons.tsx";
 import { targetLabel } from "./board-logic.ts";
 import type { ShownSticky } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
@@ -30,11 +30,24 @@ export interface RowToday {
   readonly toggle: () => void;
 }
 
-/** Cờ Quan trọng và hạn (150a) của một việc chưa xong đã lưu. */
+/** "Đưa vào Thứ Tư 02/12" / "Bỏ khỏi Thứ Tư 02/12" của một việc chưa xong đã lưu (194). */
+export interface RowPlan {
+  /** Đang gửi một lệnh: báo bận, bấm thêm bị bỏ qua. */
+  readonly busy: boolean;
+  readonly chosen: boolean;
+  /** Việc đang ở Hôm nay và chưa có trong kế hoạch: nút có dòng nhắc (197). */
+  readonly keepsToday: boolean;
+  /** Thứ và ngày của kế hoạch. */
+  readonly day: string;
+  readonly toggle: () => void;
+}
+
+/** Cờ Quan trọng, hạn (150a) và nhãn Đang làm (195) của một việc chưa xong đã lưu. */
 export interface RowMark {
-  /** Đang gửi một lệnh: mục cờ báo bận, bấm thêm bị bỏ qua. */
+  /** Đang gửi một lệnh: mục cờ và Đang làm báo bận, bấm thêm bị bỏ qua. */
   readonly busy: boolean;
   readonly toggleImportant: () => void;
+  readonly toggleDoing: () => void;
 }
 
 /** "Mở sticky con" của một việc (157). */
@@ -74,13 +87,18 @@ export function MenuItem({ testId, icon, label, busy, act, describedBy }: MenuIt
   );
 }
 
+/** "Đánh dấu Đang làm" / "Bỏ Đang làm" (195), chung cho sticky và dải Hôm nay. */
+export function DoingMenuItem({ testId, doing, busy, act }: { readonly testId: "todo-task-set-doing" | "todo-today-set-doing"; readonly doing: boolean; readonly busy: boolean; readonly act: () => void }) {
+  return <MenuItem testId={testId} icon={<IconPlay size={16} strokeWidth={1.3125} off={doing} />} label={doing ? todoCopy.unmarkDoing : todoCopy.markDoing} busy={busy} act={act} />;
+}
+
 export const MenuSeparator = () => <div className={menu.separator} />;
 
 /** Biểu tượng 12 vẽ ở cỡ 16 của menu, nét giữ 1,5px. */
 export const MENU_ICON_12 = { size: 16, strokeWidth: 1.125 } as const;
 
-/** "Lên đầu", "Lên", "Xuống" chung một hàng (việc và mục trong dải). */
-export function OrderItems({ prefix, busy, top, up, down }: { readonly prefix: "todo-task" | "todo-today"; readonly busy: boolean } & Pick<RowArrange, "top" | "up" | "down">) {
+/** "Lên đầu", "Lên", "Xuống" chung một hàng (việc, mục trong dải và mục trong khu Ngày mai). */
+export function OrderItems({ prefix, busy, top, up, down }: { readonly prefix: "todo-task" | "todo-today" | "todo-plan"; readonly busy: boolean } & Pick<RowArrange, "top" | "up" | "down">) {
   return (
     <div className={menu.order}>
       <MenuItem testId={`${prefix}-top`} icon={<IconArrowTop />} label={todoCopy.top} busy={busy} act={top} />

@@ -106,9 +106,10 @@ export const IconPause = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
   </svg>
 );
 
-export const IconPlay = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+export const IconPlay = ({ size = 14, strokeWidth = 1.75, off = false }: IconProps & { readonly off?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
     <path d="M4.5 3l6 4-6 4z" />
+    {off ? <path d="M2.5 11.5l9-9" /> : null}
   </svg>
 );
 
@@ -301,6 +302,20 @@ export const IconSun = ({ size = 16, strokeWidth = 1.5, off = false }: IconProps
       </>
     ) : (
       <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" />
+    )}
+  </svg>
+);
+
+/** Mặt trời mọc: kế hoạch ngày mai; `off` gạch chéo cho "Bỏ khỏi". */
+export const IconSunrise = ({ size = 16, strokeWidth = 1.5, off = false }: IconProps & { readonly off?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    {off ? (
+      <path d="M1.75 11.5h12.5M4.5 11.5a3.5 3.5 0 0 1 7 0M8 5.5V3.75M2.6 7.2l1.1.8M13.4 7.2l-1.1.8M3.5 14.5L12.5 2.5" />
+    ) : (
+      <>
+        <path d="M1.75 12.5h12.5M4.75 12.5a3.25 3.25 0 0 1 6.5 0" />
+        <path d="M8 7V2.5M5.9 4.5L8 2.4l2.1 2.1M2.9 8.1l.9.7M13.1 8.1l-.9.7" />
+      </>
     )}
   </svg>
 );

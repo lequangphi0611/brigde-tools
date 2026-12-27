@@ -1641,3 +1641,25 @@ describe("150a migration 0051 todo-signal", () => {
     db.close();
   });
 });
+
+describe("195 migration 0052 todo-doing", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("AC-12: DB ở 0051 có tín hiệu: thêm cột doing_at NULL, cờ và hạn giữ nguyên", () => {
+    expect(all.find((m) => m.number === 52)?.name).toBe("0052-todo-doing");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(51));
+    db.raw.exec("INSERT INTO todo_signal (user_id, kind, ref_id, important_at, due) VALUES (1, 'task', '1', 't1', '2026-12-04'), (1, 'task', '2', NULL, NULL)");
+
+    expect(runMigrations(db, upTo(52))).toEqual([52]);
+
+    expect(db.raw.prepare("SELECT * FROM todo_signal ORDER BY ref_id").all()).toEqual([
+      { user_id: 1, kind: "task", ref_id: "1", important_at: "t1", due: "2026-12-04", doing_at: null },
+      { user_id: 1, kind: "task", ref_id: "2", important_at: null, due: null, doing_at: null },
+    ]);
+    const column = (db.raw.prepare("PRAGMA table_info(todo_signal)").all() as Array<{ name: string; type: string; notnull: number; dflt_value: unknown }>).find((c) => c.name === "doing_at");
+    expect(column).toMatchObject({ type: "TEXT", notnull: 0, dflt_value: null });
+    db.close();
+  });
+});

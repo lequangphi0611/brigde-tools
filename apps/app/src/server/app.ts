@@ -1,4 +1,5 @@
 import { Hono, type MiddlewareHandler } from "hono";
+import { compress } from "hono/compress";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
@@ -106,13 +107,21 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   if (deps.harness) app.route("/__test__", testHarnessRoutes(deps.harness));
   const webRoot = options.webRoot ?? DEFAULT_WEB_ROOT;
   // 129 (D-8): response trả `index.html` (đường `/`, `/index.html`, đường dự phòng SPA) không được trình duyệt cache theo heuristic
-  // (không có Last-Modified/ETag), để tab tải lại sau deploy lấy JS mới. Asset có tên băm (`/assets/*`) giữ nguyên.
+  // (không có Last-Modified/ETag), để tab tải lại sau deploy lấy JS mới.
   const htmlNoCache: MiddlewareHandler = async (c, next) => {
     await next();
     if (c.res.headers.get("content-type")?.startsWith("text/html")) c.header("Cache-Control", "no-cache");
   };
   app.use("/*", htmlNoCache);
+  // 199 (D-8, AC-8): chỉ `/assets/*` được nén (`/api/*` có luồng SSE, ADR-0037) và cache lâu dài (tên file mang mã băm).
+  const assetCache: MiddlewareHandler = async (c, next) => {
+    await next();
+    if (c.res.ok) c.header("Cache-Control", "public, max-age=31536000, immutable");
+  };
+  app.use("/assets/*", compress({ encoding: "gzip" }), assetCache);
   app.use("/*", serveStatic({ root: webRoot }));
+  // File đã mất (bản cũ sau deploy) phải là 404, không rơi xuống index.html: trình duyệt sẽ báo sai kiểu nội dung.
+  app.all("/assets/*", (c) => c.text("not found", 404, { "Cache-Control": "no-store" }));
   app.get("*", serveStatic({ path: `${webRoot}/index.html` }));
   return { app, apiTable: api.table };
 }

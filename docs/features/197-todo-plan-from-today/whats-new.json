@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đưa việc còn dở trong dải \"Hôm nay\" sang ngày kế tiếp ngay từ nút ⋯ của việc, và thấy trước việc vẫn giữ ở \"Hôm nay\"."
+    },
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Việc đã xếp sang ngày kế tiếp có dấu riêng trên sticky, rê chuột vào dấu sẽ thấy đúng ngày đó."
+    }
+  ]
+}

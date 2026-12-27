@@ -33,3 +33,12 @@ Hai file `apps/app/src/CLAUDE.md` và `apps/app/web/CLAUDE.md` dài 43 và 47 ng
 - Agent phải tự tra file chi tiết khi sửa vùng có ngoại lệ; quên tra là rủi ro mới. Giảm bằng dòng liệt kê file ngoại lệ trong `CLAUDE.md` và bằng test kiến trúc sẵn có.
 - Trần bundle đặt sát mức hiện tại nên chỉ chặn phình thêm, chưa làm app nhanh hơn. Tách bundle theo tool là việc riêng.
 - `designer` cũng là Claude nên có thể cùng điểm mù với bên code; phản hồi dùng thật vẫn là bằng chứng mạnh nhất.
+
+## Bổ sung 199: trần theo phần chung và từng tool (2026-12-26)
+Sau khi web tách theo tool (ADR-0017 "Bổ sung 199"), một con số "tải đầu" không còn nói được gì. `pnpm bundle:check` dựng bản riêng có manifest ra thư mục tạm và chặn từng dòng:
+
+- JS phần chung: entry cộng mọi import tĩnh và `import()`, trừ đích là `pages.ts`.
+- JS mỗi tool: phần chung cộng mọi file mà `pages.ts` của tool kéo theo, qua cả import tĩnh lẫn `import()`.
+- CSS: mọi file CSS của bản dựng.
+
+Vượt trần, bằng 0, có `pages.ts` mà không có trần hay ngược lại đều đỏ. Trần đặt cao hơn số đo ngày 2026-12-26 khoảng 5%. Không bị tính: worker của luồng đẩy, font, file tải bằng `fetch`.

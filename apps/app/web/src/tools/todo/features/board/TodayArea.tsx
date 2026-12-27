@@ -6,7 +6,8 @@ import { chooseForToday } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { arrangement, arrangementKey, expandedAfterClick, focusAfterChoose, GROUP_SIZE, groupView, openByDefault, type Expanded, type Slots } from "./suggestion-list.ts";
-import { refKey, suggest, taskCandidates, type Candidate, type SuggestionGroup, type SuggestionRef, type Suggestions } from "./suggestions.ts";
+import { refKey, suggest, takenRefs, taskCandidates, type Candidate, type SuggestionGroup, type SuggestionRef, type Suggestions } from "./suggestions.ts";
+import { PlanStrip } from "./PlanStrip.tsx";
 import { TodaySuggestions } from "./TodaySuggestions.tsx";
 import { TodayStrip } from "./TodayStrip.tsx";
 import styles from "./TodayStrip.module.css";
@@ -41,8 +42,8 @@ interface FocusRequest {
  * Dải Hôm nay và khu gợi ý (151a). Trạng thái nhớ (danh sách của lần sắp gần nhất, mở hay gập, "Xem cả") đặt ở đây, không ở trang: trang mà
  * `setState` lúc vẽ thì không vẽ lại khi một lệnh Hôm nay bị từ chối (147 AC-14).
  */
-export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
-  const { view, busy } = strip;
+export function TodayArea({ board, intents, plan, ...strip }: TodayAreaProps) {
+  const { view, busy, signals, openMenu, onMenu } = strip;
   const day = view.day;
   const narrow = useNarrow();
   /** Lựa chọn mở, gập và "Xem cả" của người dùng chỉ sống trong ngày đó. */
@@ -51,7 +52,7 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
   const expanded = expandedOn?.day === day ? expandedOn.groups : COLLAPSED;
   const open = choice?.day === day ? choice.open : openByDefault(narrow);
 
-  const found: Suggestions = suggest(day, taskCandidates(board, intents), [...board.today.items, ...(board.today.previous?.items ?? [])]);
+  const found: Suggestions = suggest(day, taskCandidates(board, intents), takenRefs(board));
   const key = arrangementKey(day, board.today.items, open);
   const [memory, setMemory] = useState<{ readonly key: string; readonly slots: Slots } | null>(null);
   let slots = memory?.slots;
@@ -130,6 +131,7 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
     <div className={styles.zone}>
       <TodayStrip
         {...strip}
+        plan={plan}
         headExtra={
           total > 0 || shown ? (
             <span className={styles.suggestions}>
@@ -146,6 +148,12 @@ export function TodayArea({ board, intents, ...strip }: TodayAreaProps) {
           <TodaySuggestions day={day} groups={groups} busy={busy} onAdd={add} onExpand={expand} onFocusLost={focusLost} />
         </div>
       ) : null}
+      {/* Không có kế hoạch thì không vẽ gì, bố cục như cũ. */}
+      {plan.items.length === 0 ? null : (
+        <div className={styles.plan}>
+          <PlanStrip plan={plan} today={day} signals={signals} openMenu={openMenu} onMenu={onMenu} busy={busy} />
+        </div>
+      )}
     </div>
   );
 }

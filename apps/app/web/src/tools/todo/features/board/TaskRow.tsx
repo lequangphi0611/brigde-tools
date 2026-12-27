@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { ActionRow } from "./ActionRow.tsx";
-import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconEyeOff, IconFlag, IconPencil, IconSun, IconSunrise, IconTrash, IconTurn, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import type { TaskRowView } from "./board-logic.ts";
 import { todoCopy, UNSAVED_REASONS } from "./copy.ts";
 import { focusStayed } from "./focus.ts";
 import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
-import { MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowToday } from "./TaskArrange.tsx";
+import { DoingMenuItem, MENU_ICON_12, MenuItem, MenuSeparator, MoveControl, OrderItems, type RowArrange, type RowMark, type RowOpener, type RowPlan, type RowToday } from "./TaskArrange.tsx";
+import { PlanMenuItem } from "./PlanMenuItem.tsx";
 import { TaskDueEditor } from "./TaskDueEditor.tsx";
 import { TaskEditor } from "./TaskEditor.tsx";
 import { TaskSignals } from "./TaskSignals.tsx";
-import type { TaskSignal } from "./signal-logic.ts";
+import { hasSignal, type TaskSignal } from "./signal-logic.ts";
 import styles from "./TaskRow.module.css";
 
 /** Ô đang mở trong dòng: sửa tên hoặc nhập hạn, mỗi lúc một ô. */
@@ -41,15 +42,17 @@ interface TaskRowProps {
   readonly arrange: RowArrange | null;
   /** `null`: không có nút Hôm nay (chưa lưu, hoặc đã xong mà không nằm trong Hôm nay). */
   readonly today: RowToday | null;
+  /** `null`: không có nút kế hoạch ngày mai (chưa lưu, đã xong). */
+  readonly plan: RowPlan | null;
   /** `null`: việc chưa được mở thành sticky con. */
   readonly child: RowChild | null;
   /** `null`: không có nút "Mở sticky con". */
   readonly opener: RowOpener | null;
-  /** Cờ và hạn đang có (150a); `null` = không có gì. Việc đã xong thì dòng không hiện. */
+  /** Cờ, hạn (150a) và nhãn Đang làm (195) đang có; `null` = không có gì. Việc đã xong thì dòng không hiện. */
   readonly signal: TaskSignal | null;
   /** Ngày hôm nay theo server. */
   readonly day: string;
-  /** `null`: không có mục cờ, hạn (đã xong, chưa lưu). */
+  /** `null`: không có mục cờ, hạn, Đang làm (đã xong, chưa lưu). */
   readonly mark: RowMark | null;
   /** Ô đang mở của dòng. Giữ ở sticky để dòng đang sửa không bị gập hay gỡ. */
   readonly editing: RowEdit | null;
@@ -71,7 +74,7 @@ function SavingLabel() {
 }
 
 /** Một dòng việc. Ô tick đổi trạng thái; bấm chữ (hoặc ⋯ rồi "Sửa tên") mở ô sửa. Tên hiện nguyên văn (không markdown), URL http(s) là link. */
-export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange, today, child, opener, signal, day, mark, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
+export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange, today, plan, child, opener, signal, day, mark, editing, onEditing, missing, onToggle, onRetry, onDiscard }: TaskRowProps) {
   const { taskId, title, clientKey, state } = task;
   const titleId = `todo-task-title-${clientKey}`;
   const toggleId = `todo-task-toggle-${clientKey}`;
@@ -82,9 +85,9 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
   /** Còn việc con chưa xong (157): ô tick bị khoá nhưng vẫn nhận focus, bấm thì được nói lý do. */
   const openChildren = state === "open" && child !== null ? child.total - child.done : 0;
 
-  /** Việc đã xong không hiện cờ, hạn; đang nhập hạn thì chữ hạn cũ tạm ẩn, cờ vẫn hiện. */
-  const shown = signal === null || state === "done" ? null : editing === "due" ? { important: signal.important, due: null } : signal;
-  const signals = shown !== null && (shown.important || shown.due !== null) ? shown : null;
+  /** Việc đã xong không hiện cờ, hạn, nhãn; đang nhập hạn thì chữ hạn cũ tạm ẩn, cờ và nhãn vẫn hiện. */
+  const shown = signal === null || state === "done" ? null : editing === "due" ? { ...signal, due: null } : signal;
+  const signals = shown !== null && hasSignal(shown) ? shown : null;
 
   useEffect(() => {
     if (editing !== null || !focusMore.current) return;
@@ -172,6 +175,13 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
       {editing === "due" && taskId !== null ? <TaskDueEditor taskId={taskId} title={title} due={signal?.due ?? null} day={day} onClose={stopEdit} /> : null}
       {taskId !== null && editing !== "title" ? (
         <span className={styles.more}>
+          {/* Dấu kế hoạch (197): đứng trước số Hôm nay để số, tiến độ, ⋯ không dịch chỗ. */}
+          {plan?.chosen ? (
+            <span className={styles.planMark} data-testid="todo-task-plan-mark" title={todoCopy.planMark(plan.day)}>
+              <span className="sr-only">{todoCopy.planMark(plan.day)}</span>
+              <IconSunrise />
+            </span>
+          ) : null}
           {today === null || today.rank === null ? null : (
             <span className={`${styles.rank} t-label`} data-testid="todo-task-today-rank" title={todoCopy.todayMark(today.rank)}>
               <span className="sr-only">{todoCopy.todayMarkPrefix}</span>
@@ -214,6 +224,10 @@ export function TaskRow({ task, menuOpen, onMenu, onVanished, onDelete, arrange,
               busy={today.busy}
               act={() => thenClose(today.toggle)}
             />
+          )}
+          {plan === null ? null : <PlanMenuItem testId="todo-task-plan" plan={plan} onChoose={() => thenClose(plan.toggle)} />}
+          {mark === null || state !== "open" ? null : (
+            <DoingMenuItem testId="todo-task-set-doing" doing={signal?.doing ?? false} busy={mark.busy} act={() => thenClose(mark.toggleDoing)} />
           )}
           {opener === null ? null : <MenuItem testId="todo-task-open-child" icon={<IconTurn to="child" {...MENU_ICON_12} />} label={todoCopy.openChild} busy={opener.busy} act={opener.open} />}
           {mark === null || state !== "open" ? null : (

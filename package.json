@@ -29,7 +29,7 @@
     "tokens": "node scripts/tokens/tokens-css.mjs",
     "whats-new-unreleased": "tsx scripts/whats-new/unreleased.ts",
     "migrations:check": "node scripts/migrations/check-merged.mjs",
-    "bundle:check": "pnpm --filter @app/app build && tsx scripts/bundle/main.ts",
+    "bundle:check": "tsx scripts/bundle/main.ts",
     "verify": "pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm migrations:check && pnpm bundle:check && pnpm e2e"
   },
   "devDependencies": {

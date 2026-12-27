@@ -5,7 +5,7 @@ import { ActionRow, refocusAfterVanish } from "./ActionRow.tsx";
 import { BottomStrip } from "./BottomStrip.tsx";
 import { ChildFooter, type ChildFooterState } from "./ChildFooter.tsx";
 import { arrangeTargets, canFinish, checkTaskTitle, doneSection, focusAfterDelete, holdEditing, MAX_OPEN_TASKS, menuKeys, retryableKeys, topTarget, type StickyView, type TaskRowView } from "./board-logic.ts";
-import { chooseForToday, chooseImportant, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
+import { chooseDoing, chooseForToday, chooseImportant, deleteSticky, deleteTask, moveTask, openChild, reorderSticky, reorderTask, whyHidden } from "./board-writes.ts";
 import { newClientKey } from "./client-key.ts";
 import { branchOfSticky, branchOfTask, progressOf, type ShownSticky, type StickyOrigin } from "./board-tree.ts";
 import { todoCopy } from "./copy.ts";
@@ -20,13 +20,14 @@ import { PasteBox } from "./PasteBox.tsx";
 import { enterAction, isCancelKey } from "./quick-add-keys.ts";
 import menuStyles from "./ActionRow.module.css";
 import styles from "./StickyCard.module.css";
-import { taskTodayOf, type TodayView } from "./today-logic.ts";
+import { taskTodayOf, type PlanView, type TodayView } from "./today-logic.ts";
 import { StickyEditForm } from "./StickyEditForm.tsx";
 import type { TaskSignal } from "./signal-logic.ts";
 import { TaskRow, type RowChild, type RowEdit } from "./TaskRow.tsx";
 import { useStickyKeep } from "./use-sticky-keep.ts";
 import { useStickyScroll, type RevealRows } from "./use-sticky-scroll.ts";
-import { MenuItem, MenuSeparator, StickyOrderItems, type RowArrange, type RowMark, type RowOpener, type RowToday } from "./TaskArrange.tsx";
+import { rowPlanOf } from "./row-plan.ts";
+import { MenuItem, MenuSeparator, StickyOrderItems, type RowArrange, type RowMark, type RowOpener, type RowPlan, type RowToday } from "./TaskArrange.tsx";
 
 interface StickyCardProps {
   readonly sticky: ShownSticky;
@@ -57,6 +58,8 @@ interface StickyCardProps {
   readonly view: StickyView;
   /** Dải Hôm nay đang hiện: nút và dấu số của từng dòng suy ra từ đây. */
   readonly today: TodayView;
+  /** Kế hoạch ngày mai (194). */
+  readonly plan: PlanView;
   /** Cờ và hạn theo id việc (150a). */
   readonly signals: ReadonlyMap<number, TaskSignal>;
   /** Đang gửi một lệnh sắp xếp, chuyển hay Hôm nay: các nút báo bận. */
@@ -83,7 +86,7 @@ interface StickyCardProps {
 }
 
 /** Một sticky: dải tên, ô ghi nhanh đứng yên, rồi vùng cuộn (việc chưa xong, rồi "Đã xong"). */
-export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, signals, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, free = null, childSpot, dragging = false }: StickyCardProps) {
+export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep, childOf, onChildOpened, onReturnToRoot, root, onFinishRoot, onFinishError, order, openMenu, onMenu, view, today, plan, signals, arranging, tickError, focusQuickAdd, onStickyEditing, onQuickAddFocused, onAdd, onToggle, onRetry, onRetryAll, onDiscard, place, free = null, childSpot, dragging = false }: StickyCardProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pasteFailure, setPasteFailure] = useState<string | null>(null);
@@ -299,6 +302,8 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
     };
   };
 
+  const planOf = ({ taskId, title, state }: TaskRowView): RowPlan | null => (taskId === null ? null : rowPlanOf(plan, today, { taskId, title, done: state === "done" }, arranging));
+
   const stickyArrange = (): Pick<RowArrange, "busy" | "top" | "up" | "down"> => {
     const targets = arrangeTargets(order, sticky.id);
     const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
@@ -344,14 +349,16 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
 
   const markOf = ({ taskId, title, state, clientKey }: TaskRowView): RowMark | null => {
     if (taskId === null || state !== "open") return null;
+    /** Dòng cuối của sticky phải cuộn: chữ vừa hiện phải còn trong tầm nhìn. */
+    const revealThen = (send: () => Promise<boolean>): void => {
+      revealRows.current = { first: clientKey, last: clientKey };
+      // Cờ Quan trọng để menu mở: việc đã bị xoá ở nơi khác thì `onVanished` lo focus.
+      void send();
+    };
     return {
       busy: arranging,
-      toggleImportant: () => {
-        // Dòng cuối của sticky phải cuộn: chữ vừa hiện phải còn trong tầm nhìn.
-        revealRows.current = { first: clientKey, last: clientKey };
-        // Việc đã bị xoá ở nơi khác thì dòng mất lúc menu mở: `onVanished` lo focus.
-        void chooseImportant({ taskId, important: !signals.get(taskId)?.important }, title);
-      },
+      toggleImportant: () => revealThen(() => chooseImportant({ taskId, important: !signals.get(taskId)?.important }, title)),
+      toggleDoing: () => revealThen(() => chooseDoing({ taskId, doing: !signals.get(taskId)?.doing }, title)),
     };
   };
 
@@ -417,6 +424,7 @@ export function StickyCard({ sticky, others, closed, ticking, heldBelow, onKeep,
         onDelete={(taskId, title, clientKey) => void leaveRow(clientKey, () => deleteTask({ taskId, title, branch: branchOfTask(childOf, taskId), inChild: from !== null }))}
         arrange={arrangeOf(task, openMenu === key)}
         today={todayOf(task)}
+        plan={planOf(task)}
         child={childLink(task)}
         opener={openerOf(task)}
         signal={task.taskId === null ? null : (signals.get(task.taskId) ?? null)}

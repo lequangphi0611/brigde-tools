@@ -2,7 +2,7 @@ import type { BoardDto, SignalDto } from "./api.ts";
 import { todoCopy } from "./copy.ts";
 import { dayLabel } from "./today-logic.ts";
 
-/** Cờ Quan trọng và hạn ở web (150a). Thuần: "hôm nay" là `board.today.day` của server, không đọc đồng hồ trình duyệt. */
+/** Cờ Quan trọng, hạn (150a) và nhãn Đang làm (195) ở web. Thuần: "hôm nay" là `board.today.day` của server, không đọc đồng hồ trình duyệt. */
 
 export const DUE_MIN = "2000-01-01";
 export const DUE_MAX = "2099-12-31";
@@ -61,21 +61,33 @@ export function dueEcho(today: string, value: string): string | null {
 export interface TaskSignal {
   readonly important: boolean;
   readonly due: string | null;
+  readonly doing: boolean;
+}
+
+/** Còn gì để hiện hay để giữ phần tử tín hiệu không. */
+export const hasSignal = ({ important, due, doing }: TaskSignal): boolean => important || due !== null || doing;
+
+/** Khu Ngày mai không hiện nhãn Đang làm (195): "đang làm" nói về hiện tại. */
+export function withoutDoing(signal: TaskSignal | null): TaskSignal | null {
+  if (signal === null) return null;
+  const rest = { ...signal, doing: false };
+  return hasSignal(rest) ? rest : null;
 }
 
 export const signalMap = (board: BoardDto): ReadonlyMap<number, TaskSignal> =>
-  new Map(board.signals.filter((s) => s.item.kind === "task").map((s) => [s.item.id, { important: s.important, due: s.due }]));
+  new Map(board.signals.filter((s) => s.item.kind === "task").map((s) => [s.item.id, { important: s.important, due: s.due, doing: s.doing }]));
 
-function patched(board: BoardDto, taskId: number, patch: Partial<Pick<SignalDto, "important" | "importantAt" | "due">>): BoardDto {
+function patched(board: BoardDto, taskId: number, patch: Partial<Pick<SignalDto, "important" | "importantAt" | "due" | "doing">>): BoardDto {
   const old = board.signals.find((s) => s.item.kind === "task" && s.item.id === taskId);
-  const next: SignalDto = { item: { kind: "task", id: taskId }, important: old?.important ?? false, importantAt: old?.importantAt ?? null, due: old?.due ?? null, ...patch };
+  const next: SignalDto = { item: { kind: "task", id: taskId }, important: old?.important ?? false, importantAt: old?.importantAt ?? null, due: old?.due ?? null, doing: old?.doing ?? false, ...patch };
   const rest = board.signals.filter((s) => s !== old);
-  return { ...board, signals: next.important || next.due !== null ? [...rest, next] : rest };
+  return { ...board, signals: hasSignal(next) ? [...rest, next] : rest };
 }
 
 /** Đang có cờ thì giữ mốc; vừa đặt thì mốc chưa biết tới lượt đọc sau (151a). */
 export const withImportant = (board: BoardDto, taskId: number, important: boolean): BoardDto => patched(board, taskId, important ? { important } : { important, importantAt: null });
 export const withDue = (board: BoardDto, taskId: number, due: string | null): BoardDto => patched(board, taskId, { due });
+export const withDoing = (board: BoardDto, taskId: number, doing: boolean): BoardDto => patched(board, taskId, { doing });
 
 /** Một lệnh đánh dấu hay bỏ Quan trọng. */
 export interface ImportantChoice {
@@ -85,3 +97,11 @@ export interface ImportantChoice {
 
 /** Bảng đọc lại đã đúng điều vừa xin chưa (dùng khi mất câu trả lời). */
 export const isImportantSet = (board: BoardDto, { taskId, important }: ImportantChoice): boolean => (signalMap(board).get(taskId)?.important ?? false) === important;
+
+/** Một lệnh đánh dấu hay bỏ Đang làm (195). */
+export interface DoingChoice {
+  readonly taskId: number;
+  readonly doing: boolean;
+}
+
+export const isDoingSet = (board: BoardDto, { taskId, doing }: DoingChoice): boolean => (signalMap(board).get(taskId)?.doing ?? false) === doing;

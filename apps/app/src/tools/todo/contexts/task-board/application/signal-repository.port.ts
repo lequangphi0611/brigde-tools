@@ -8,7 +8,7 @@ import type { PrioritySignal } from "../domain/priority-signal.ts";
  * gọi bọc trong `UnitOfWork.run`.
  */
 export interface SignalRepository {
-  /** Chưa đặt gì → `null`. Đặt rồi bỏ cả hai → tín hiệu với hai giá trị `null`. */
+  /** Chưa đặt gì → `null`. Đặt rồi bỏ hết → tín hiệu với mọi giá trị `null`. */
   find(userId: number, ref: ItemRef): PrioritySignal | null;
   /** Tín hiệu còn ít nhất một giá trị. */
   list(userId: number): PrioritySignal[];
@@ -16,4 +16,6 @@ export interface SignalRepository {
   setImportantAt(userId: number, ref: ItemRef, importantAt: string | null): void;
   /** Chỉ ghi hạn; mốc đánh dấu không đổi. */
   setDue(userId: number, ref: ItemRef, due: VnDate | null): void;
+  /** Chỉ ghi mốc Đang làm (195); cờ và hạn không đổi. */
+  setDoingAt(userId: number, ref: ItemRef, doingAt: string | null): void;
 }

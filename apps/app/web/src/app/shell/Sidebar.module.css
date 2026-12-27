@@ -29,6 +29,8 @@
 .badge { flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--nav-alert); color: var(--nav-alert-ink); font-variant-numeric: tabular-nums; }
 .head .badge { margin-left: 0; }
 .badgeNeutral, .badgeInfo { background: var(--nav-border); color: var(--nav-ink); }
+/* Mục đang mở có nền gần bằng `--nav-border`: đổi nền để viên số không chìm (196). Cột hình đã có viền tách. */
+.sidebar:not([data-rail="true"]) .item[aria-current="page"] .badgeInfo, .drawer .item[aria-current="page"] .badgeInfo { background: var(--nav-bg); }
 /* Nhóm không thuộc tool nào đứng tách khỏi việc hằng ngày. */
 .group[data-nav-group="setup"], .group[data-nav-group="admin"] { padding-top: var(--space-3); border-top: 1px solid var(--nav-border); }
 

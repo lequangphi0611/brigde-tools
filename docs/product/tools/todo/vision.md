@@ -142,7 +142,7 @@ Kết hợp tối giản: danh sách ngắn có thứ tự (Ivy Lee, Top 3) + ha
 3. **Hôm nay:** người dùng tự chọn tối đa 3 việc từ mọi sticky và xếp thứ tự. Việc chưa xong đứng đầu là câu trả lời cho "làm gì tiếp".
 4. **3 là giới hạn mềm:** thêm việc thứ tư thì nhắc, không chặn. Việc vặt cứ tick thẳng trong sticky, không cần vào Hôm nay.
 5. **Gợi ý bằng hai nhóm tách riêng, không trộn thành một điểm:** "Sắp tới hạn" (quá hạn lên đầu) và "Quan trọng, chưa có hạn" (để lâu nhất lên đầu). Mỗi gợi ý kèm lý do đọc được ("quá hạn 2 ngày", "quan trọng, đã 12 ngày"). Trộn thành một danh sách theo hạn thì nhóm thứ hai luôn chìm, đúng cái bẫy ở [15].
-6. **Sang ngày mới:** Hôm nay trống lại; việc chưa xong hiện đầu gợi ý, không tự nhảy vào. Phải chọn lại thì danh sách không thành đống tồn.
+6. **Sang ngày mới:** việc còn lại của ngày cũ không tự sang: phải chọn lại thì danh sách không thành đống tồn. Thứ duy nhất có sẵn trong Hôm nay là việc người dùng đã tự chọn cho đúng ngày đó (Kế hoạch ngày mai, 194).
 
 **Áp cho issue GitHub:** issue chọn vào Hôm nay được như mọi việc khác. Nhưng dữ liệu app lưu không có hạn hay mức ưu tiên của issue (board chỉ được đọc Status), nên issue **không tự vào** hai nhóm gợi ý cho tới khi user gắn cờ hoặc hạn trên bảng. Cờ và hạn đó là của riêng user, không ghi lên GitHub.
 

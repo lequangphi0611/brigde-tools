@@ -16,7 +16,7 @@ khởi động (khoá instance, config, DB), dừng có thứ tự
 
 ### `server/app.ts`
 
-Hono: kiểm Host, CSP, /api/health, gọi register\<Tool>Api, /__test__ (chỉ fake), file tĩnh web/dist (index.html `Cache-Control: no-cache`, 129; `createApp(deps, { webRoot })`)
+Hono: kiểm Host, CSP, /api/health, gọi register\<Tool>Api, /__test__ (chỉ fake), file tĩnh web/dist (index.html `Cache-Control: no-cache`, 129; `createApp(deps, { webRoot })`). `/assets/*` (199, AC-8): nén gzip bằng `hono/compress` và `Cache-Control: public, max-age=31536000, immutable`; file không có → 404 `no-store`, không rơi xuống index.html (tab mở từ trước lần deploy xin file cũ). Không nén `/api/*` (luồng SSE, ADR-0037)
 
 ### `server/push/`
 
@@ -120,8 +120,9 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 - 146: cột `position` và `deleted_at` ở migration 0044, sửa và xoá mềm/khôi phục (`application/rename-task.ts`, `edit-sticky.ts`, `set-task-deleted.ts`, `set-sticky-deleted.ts`), đặt chỗ (`application/place-task.ts`, `place-sticky.ts`; port `placeTask`, `placeSticky` dời cả hàng đã xong và đã xoá), phương thức đọc của repository mặc định bỏ hàng đã xoá và việc trong sticky đã xoá; chủ đề đẩy `todo.board`, tên không vào log;
 - 147: Hôm nay, bảng `todo_today_item` migration 0045 (`domain/today-item.ts`, `application/choose-for-today.ts`, `place-today-item.ts`, port `today-repository.port.ts` không join bảng việc, `infrastructure/sqlite-today-repository.ts`, `ref_id` luôn là `String(id)`;
 - 150a: cờ và hạn, bảng `todo_signal` migration 0051, port `SignalRepository`, route `PUT /api/todo/signals/{important,due}`;
-- 151a: `signals` trong GET kèm mốc `importantAt` cho khu gợi ý (quy tắc ở web); không bản in-memory, unit dùng SQLite `:memory:`; `GetBoard` trả `today` dạng tham chiếu theo ngày VN của `Clock`; route `PUT /api/todo/today/{item,place}`;
-- 157, ADR-0063: sticky con (`application/open-child-sticky.ts`, `reopen-above.ts`), cây thuần `domain/tree.ts` quyết "còn trên bảng" cho cả SQLite lẫn bản trong bộ nhớ, cột `parent_task_id` migration 0046, route `PUT /api/todo/tasks/:id/child`); doc docs/domain/bounded-contexts/task-board.md);
+- 195: nhãn Đang làm, cột `doing_at` migration 0052, `application/set-doing.ts` dùng chung luật mốc `set-mark.ts` với `SetImportant`, route `PUT /api/todo/signals/doing`;
+- 151a: `signals` trong GET kèm mốc `importantAt` cho khu gợi ý (quy tắc ở web); không bản in-memory, unit dùng SQLite `:memory:`; `GetBoard` trả `today` dạng tham chiếu theo ngày VN của `Clock`; route `PUT /api/todo/today/{item,place}`; 194: hai route này nhận thêm ngày kế hoạch và GET trả `plan`, luật ngày ở `domain/plan-day.ts`, không migration;
+- 157, ADR-0063: sticky con (`application/open-child-sticky.ts`, `reopen-above.ts`), cây thuần `domain/tree.ts` quyết "còn trên bảng" cho cả SQLite lẫn bản trong bộ nhớ, cột `parent_task_id` migration 0046, route `PUT /api/todo/tasks/:id/child`; 196: `application/count-open-today.ts`, route `GET /api/todo/today/open-count` trả đúng `{ openCount }`, đọc mục Hôm nay rồi `findTask` từng việc thay vì cả bảng vì web hỏi ở mọi trang); doc docs/domain/bounded-contexts/task-board.md);
 - translator: tracking, translation (116, ADR-0054: `job` thêm người yêu cầu + luật key + nguồn key của lần chạy, migration 0035; port `JobKeyCheck` kiểm key lúc Dịch ngay của member, composition root cài), notification, operations (kiểm môi trường `gh` + Claude CLI + provider AI qua port `AiProviderProbe`, 072; không bảng, không event);
 - worklog-assistant: worklog (088, ADR-0044: địa chỉ Jira trong `SettingStore` khoá `worklog.jiraBaseUrl`, kiểm máy chủ Jira qua port `JiraGateway` ở `tools/worklog-assistant/shared/ports/`, adapter `HttpJiraGateway` ở `infrastructure/jira-http/`;
 - 089: Jira PAT theo người niêm phong qua `SecretCipher` (loại `jira`/`pat`) + liên kết định danh Jira, bảng `worklog_jira_link`/`worklog_jira_pat` (migration 0020), bản rõ PAT chỉ mở trong `application/jira-credentials.ts`, fixture unit test ở `infrastructure/testing/`;

@@ -60,16 +60,36 @@
 /* Đang gửi: chỉ mờ khi chờ lâu, để mạng nhanh không nháy. */
 .busy button[aria-disabled="true"] { cursor: default; animation: dim 0s linear 400ms forwards; }
 @keyframes dim { to { color: var(--ink-muted); } }
+/*
+ * Khu Ngày mai (194): từ 900px ở cột trái, ngay dưới dải; khu gợi ý và việc hôm trước vẫn ở cột phải. Mọi luật nằm trong `:has(> .plan)`:
+ * chưa có kế hoạch thì bố cục không đổi.
+ */
+.plan { grid-area: 2 / 1 / span 2; min-width: 0; margin-top: var(--space-2); }
+/* Phần cao dư của khu Ngày mai dồn vào hàng cuối, để việc hôm trước đứng ngay dưới gợi ý (hoặc ngang đáy danh sách Hôm nay, nếu nó dài hơn gợi ý). */
+.zone:has(> .plan) { grid-template-rows: auto auto 1fr; }
+.zone:has(> .plan) > .aside { grid-row: 1 / span 3; }
+.zone:has(> .plan) > .today:has(> .previous) { grid-row: 1 / span 3; }
+.zone:has(> .plan) > .today:has(> .previous) > .main { grid-row: 1; }
+.zone:has(> .plan) > .today:has(> .previous) > .previous { grid-row: 3; }
+.zone:has(> .plan) > .today:has(> .previous) + .aside { grid-row: 1 / span 2; }
+/* Không có gợi ý thì việc hôm trước vẫn ở đầu cột phải, không tụt xuống dưới khu. */
+.zone:has(> .plan):not(:has(> .aside)) > .today:has(> .previous) > .previous { grid-row: 1 / span 3; }
 
 @media (max-width: 899px) {
   .zone { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
-  .today, .today:has(> .previous) { display: flex; flex-direction: column; gap: var(--space-3); }
+  .today, .today:has(> .previous) { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
   .aside { margin: 0; padding: 0; border: 0; }
+  .plan { margin-top: 0; }
+}
+/* Cột tên của dải chỉ khoảng 95px (195): dòng chữ trải sang cột chủ đề, chủ đề xuống hàng 3. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .signals { grid-column: 3 / -1; }
+  .item[data-signals] .topic { grid-column: 3 / -1; grid-row: 3; justify-self: start; margin-top: var(--space-1); }
 }
 /* Hẹp: nhãn chủ đề xuống dưới tên. */
 @media (max-width: 599px) {
   .title { grid-column: 3 / 5; }
   .topic { grid-column: 3; grid-row: 2; justify-self: start; }
   .signals { grid-column: 3 / -1; }
-  .item[data-signals] .topic { grid-row: 3; }
+  .item[data-signals] .topic { grid-row: 3; margin-top: var(--space-1); }
 }

@@ -258,9 +258,11 @@ export const menuKeys = {
   sticky: (stickyId: number): string => `sticky:${stickyId}`,
   /** Kèm ngày: sang ngày mới thì menu của dải cũ không tự mở lại. */
   today: (day: string, taskId: number): string => `today:${day}:${taskId}`,
+  /** Mục của khu Ngày mai (194), cũng kèm ngày. */
+  plan: (day: string, taskId: number): string => `plan:${day}:${taskId}`,
 };
 
-/** Sticky chứa menu đang mở; `null` = không mở, hoặc là menu của dải Hôm nay. */
+/** Sticky chứa menu đang mở; `null` = không mở, hoặc là menu của dải Hôm nay hay khu Ngày mai. */
 export function menuStickyId(key: string | null): number | null {
   const [kind, id] = key?.split(":") ?? [];
   return kind === "sticky" || kind === "task" ? Number(id) : null;

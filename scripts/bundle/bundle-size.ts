@@ -1,35 +1,102 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 /**
- * Trần dung lượng web phải tải ở lần mở đầu tiên (kB gzip, 1 kB = 1000 byte), ADR-0074.
- * Đo ngày 2026-12-26 (sau story 192): JS 551, CSS 32; trần cao hơn khoảng 5%. Vượt trần → tách phần nặng ra tải sau, hoặc nâng trần trong PR kèm lý do.
+ * Trần dung lượng web phải tải ở lần mở đầu tiên (kB gzip, 1 kB = 1000 byte), ADR-0074 "Bổ sung 199": JS của phần chung, JS của từng
+ * tool (phần chung cộng phần tải sau của tool), và một file CSS cho cả app.
+ * Vượt trần → tách phần nặng ra tải sau, hoặc nâng trần trong PR kèm lý do.
  */
-export const FIRST_LOAD_BUDGET_KB = { js: 580, css: 34 } as const;
-
-export type AssetKind = keyof typeof FIRST_LOAD_BUDGET_KB;
-
-/** File JS/CSS mà `index.html` tải ngay (script, modulepreload, stylesheet); chunk tải sau không tính. */
-export function firstLoadAssets(html: string): string[] {
-  const urls = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map((m) => m[1] ?? "");
-  return [...new Set(urls.filter((u) => /\.(js|css)$/.test(u)).map((u) => u.replace(/^\//, "")))];
+export interface BundleBudget {
+  readonly shared: number;
+  readonly tools: Readonly<Record<string, number>>;
+  readonly css: number;
 }
 
-export function firstLoadKb(distDir: string): Record<AssetKind, number> {
-  const total = { js: 0, css: 0 };
-  for (const file of firstLoadAssets(readFileSync(join(distDir, "index.html"), "utf8"))) {
-    total[file.endsWith(".js") ? "js" : "css"] += gzipSync(readFileSync(join(distDir, file))).length / 1000;
-  }
-  return total;
-}
+export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
+  shared: 160,
+  tools: { admin: 210, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 265 },
+  css: 34,
+};
 
-/** Mỗi loại một dòng; `ok: false` khi vượt trần, hoặc không thấy file nào (index.html đổi dạng thì không được xanh rỗng). */
-export function bundleReport(sizes: Record<AssetKind, number>): { ok: boolean; lines: string[] } {
-  const kinds = Object.keys(FIRST_LOAD_BUDGET_KB) as AssetKind[];
-  const bad = (k: AssetKind) => sizes[k] === 0 || sizes[k] > FIRST_LOAD_BUDGET_KB[k];
-  return {
-    ok: !kinds.some(bad),
-    lines: kinds.map((k) => `[bundle] ${bad(k) ? "FAIL" : "OK"} ${k}=${sizes[k].toFixed(1)}kB gzip, trần ${FIRST_LOAD_BUDGET_KB[k]}kB`),
+export type BundleSizes = BundleBudget;
+
+/** Phần của `.vite/manifest.json` mà phép đo dùng. */
+export type Manifest = Readonly<
+  Record<string, { readonly file: string; readonly isEntry?: boolean; readonly isDynamicEntry?: boolean; readonly imports?: readonly string[]; readonly dynamicImports?: readonly string[] }>
+>;
+
+const PAGES_KEY = /(?:^|\/)(?:tools|app)\/([^/]+)\/pages\.ts$/;
+
+/** File JS kéo theo từ một mục manifest: mọi tầng import tĩnh và `import()`, trừ `import()` trỏ tới `pages.ts` (ranh giới giữa các tool). */
+function closure(manifest: Manifest, root: string): Set<string> {
+  const seen = new Set<string>();
+  const files = new Set<string>();
+  const visit = (key: string): void => {
+    const chunk = manifest[key];
+    if (chunk === undefined || seen.has(key)) return;
+    seen.add(key);
+    if (chunk.file.endsWith(".js")) files.add(chunk.file);
+    for (const next of chunk.imports ?? []) visit(next);
+    for (const next of chunk.dynamicImports ?? []) if (!PAGES_KEY.test(next)) visit(next);
   };
+  visit(root);
+  return files;
+}
+
+const gzipBytes = (content: Buffer): number => gzipSync(content).length;
+
+/** Đo bản build có manifest ở `distDir`. `sizeOf` là cỡ nén của một file (test thay bằng cỡ thật). */
+export function measureDist(distDir: string, sizeOf: (content: Buffer) => number = gzipBytes): BundleSizes {
+  const manifest = JSON.parse(readFileSync(join(distDir, ".vite", "manifest.json"), "utf8")) as Manifest;
+  const kb = (files: Iterable<string>): number => [...files].reduce((sum, file) => sum + sizeOf(readFileSync(join(distDir, file))), 0) / 1000;
+  const shared = closure(manifest, "index.html");
+  const tools = Object.fromEntries(
+    Object.keys(manifest).flatMap((key) => {
+      const tool = PAGES_KEY.exec(key)?.[1];
+      return tool === undefined ? [] : [[tool, kb(new Set([...shared, ...closure(manifest, key)]))]];
+    }),
+  );
+  // Mọi file CSS của bản build, không chỉ file index.html gắn: CSS tải sau (nếu có ngày tách) cũng phải tính.
+  const css = readdirSync(join(distDir, "assets")).filter((f) => f.endsWith(".css")).map((f) => `assets/${f}`);
+  return { shared: kb(shared), tools, css: kb(css) };
+}
+
+/** Tên tool của mọi `tools/<x>/pages.ts` và `app/<x>/pages.ts` trong `web/src`. */
+export function pagesTools(srcDir: string): string[] {
+  return ["tools", "app"]
+    .flatMap((root) => {
+      const dir = join(srcDir, root);
+      return existsSync(dir) ? readdirSync(dir).filter((name) => existsSync(join(dir, name, "pages.ts"))) : [];
+    })
+    .sort();
+}
+
+/**
+ * Một dòng cho phần chung, mỗi tool một dòng, một dòng CSS. `ok: false` khi vượt trần, khi số bằng 0 (build đổi dạng thì không được
+ * xanh rỗng), khi có `pages.ts` mà chưa có trần, hoặc có trần mà không còn `pages.ts`.
+ */
+export function bundleReport(sizes: BundleSizes, pages: readonly string[], budget: BundleBudget = FIRST_LOAD_BUDGET_KB): { ok: boolean; lines: string[] } {
+  let ok = true;
+  const fail = (line: string): string => {
+    ok = false;
+    return `[bundle] FAIL ${line}`;
+  };
+  const row = (label: string, size: number, limit: number): string => {
+    const line = `${label}=${size.toFixed(1)}kB gzip, trần ${limit}kB`;
+    return size === 0 || size > limit ? fail(line) : `[bundle] OK ${line}`;
+  };
+  const tools = [...new Set([...pages, ...Object.keys(budget.tools)])].sort();
+  const lines = [
+    row("js phần chung", sizes.shared, budget.shared),
+    ...tools.map((tool) => {
+      const limit = budget.tools[tool];
+      const size = sizes.tools[tool] ?? 0;
+      if (!pages.includes(tool)) return fail(`js ${tool}: có trần mà không có pages.ts`);
+      if (limit === undefined) return fail(`js ${tool}=${size.toFixed(1)}kB gzip: chưa có trần`);
+      return row(`js ${tool}`, size, limit);
+    }),
+    row("css", sizes.css, budget.css),
+  ];
+  return { ok, lines };
 }

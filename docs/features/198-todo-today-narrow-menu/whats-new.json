@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "todo",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Trên màn hình hẹp, nút ⋯ của mỗi việc ở dải \"Hôm nay\" giờ nằm sát mép phải, không còn nằm giữa màn."
+    }
+  ]
+}

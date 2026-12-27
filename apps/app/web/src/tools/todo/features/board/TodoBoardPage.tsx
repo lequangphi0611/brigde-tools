@@ -6,12 +6,13 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { BoardDto, Spot } from "./api.ts";
 import { finishFailed, showOutcome, toldElsewhere } from "./board-changes.ts";
-import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView, withPlacedSticky, withPlacedTask } from "./board-logic.ts";
+import { withCommand } from "./board-command.ts";
+import { MAX_STICKIES, menuStickyId, orphanTasks, stickyView } from "./board-logic.ts";
 import { boardTree, closedStickies, doneTaskIds, heldStickies, holdingBelow, nearestShownOrigin, openOf, progressOf, topicsOf, visibleStickies, type StickyOrigin } from "./board-tree.ts";
-import { dockStore, quickAddQueue, type ArrangeCommand } from "./board-stores.ts";
+import { dockStore, quickAddQueue } from "./board-stores.ts";
 import { arrangeFromGrid, finishRoot, moveSticky, showRoot, switchLayout, tickTask } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
-import { signalMap, withImportant } from "./signal-logic.ts";
+import { signalMap } from "./signal-logic.ts";
 import { Dock } from "./Dock.tsx";
 import type { HiddenRoot } from "./dock-store.ts";
 import { focusRowActions, focusStayed } from "./focus.ts";
@@ -25,7 +26,7 @@ import { Orphans } from "./Orphans.tsx";
 import { StickyCard } from "./StickyCard.tsx";
 import { StickyForm } from "./StickyForm.tsx";
 import styles from "./TodoBoardPage.module.css";
-import { todayView, withPlacedToday, withTodayChoice } from "./today-logic.ts";
+import { planView, todayView } from "./today-logic.ts";
 import { TodayArea } from "./TodayArea.tsx";
 import { useBoard } from "./use-board.ts";
 import { useBoardWidth } from "./use-board-width.ts";
@@ -33,24 +34,6 @@ import { useNarrow } from "./use-narrow.ts";
 import { useSpotChoice } from "./use-spot-choice.ts";
 import { useStickyDrag } from "./use-sticky-drag.ts";
 import { withQueued } from "./spot-logic.ts";
-
-/** Bảng như sẽ thấy khi lệnh đang gửi thành công. */
-function withCommand(board: BoardDto, command: ArrangeCommand): BoardDto {
-  switch (command.kind) {
-    case "sticky":
-      return withPlacedSticky(board, command);
-    case "task":
-      return command.move ? board : withPlacedTask(board, command);
-    case "today-item":
-      return withTodayChoice(board, command);
-    case "today-place":
-      return withPlacedToday(board, command);
-    case "important":
-      return withImportant(board, command.taskId, command.important);
-    case "child":
-      return board;
-  }
-}
 
 const LAYOUT_LABEL: Record<LayoutAction, string> = { first: todoCopy.layoutFree, saved: todoCopy.layoutSaved, tidy: todoCopy.layoutGrid };
 
@@ -138,6 +121,7 @@ export function TodoBoardPage() {
   const closed = closedStickies(tree);
   const done = doneTaskIds(tree);
   const today = shownBoard === null ? null : todayView(shownBoard, ticks.intents);
+  const plan = shownBoard === null ? null : planView(shownBoard, ticks.intents);
   const signals: ReturnType<typeof signalMap> = shownBoard === null ? new Map() : signalMap(shownBoard);
   const order = visible.map((s) => s.id);
   useBoardNotices(stickies === null ? null : tree, order, ticks.errors);
@@ -292,7 +276,7 @@ export function TodoBoardPage() {
         <p className={`${styles.muted} t-body`} data-testid="todo-loading" role="status" aria-busy="true">
           {todoCopy.loading}
         </p>
-      ) : stickies === null || shownBoard === null || today === null ? (
+      ) : stickies === null || shownBoard === null || today === null || plan === null ? (
         <Notice variant="error" role="alert" title={todoCopy.loadFailedTitle} testId="todo-load-error" actions={<Button data-testid="todo-load-retry" onClick={retry}>{todoCopy.retry}</Button>}>
           <p className="t-body">{todoCopy.loadFailedBody}</p>
         </Notice>
@@ -309,6 +293,7 @@ export function TodoBoardPage() {
             <TodayArea
               board={shownBoard}
               intents={ticks.intents}
+              plan={plan}
               view={today}
               signals={signals}
               openMenu={openMenu}
@@ -351,6 +336,7 @@ export function TodoBoardPage() {
                   onMenu={setOpenMenu}
                   view={stickyView(sticky, pending, ticks.intents, ticks.recent)}
                   today={today}
+                  plan={plan}
                   signals={signals}
                   arranging={placing !== null}
                   tickError={tickErrors.get(sticky.id)?.title ?? null}

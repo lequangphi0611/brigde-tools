@@ -57,8 +57,11 @@ const groupOf = (candidate: Candidate, soonUntil: string): SuggestionGroup | nul
 const markedOrder = ({ importantAt }: Candidate): string => importantAt ?? "\uffff";
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/** Thứ đã được lấy nên không gợi ý: mục Hôm nay, việc hôm trước, và mục của Kế hoạch ngày mai (194). */
+export const takenRefs = ({ today, plan }: BoardDto): readonly SuggestionRef[] => [...today.items, ...(today.previous?.items ?? []), ...plan.items];
+
 /**
- * Hai nhóm gợi ý, đủ mọi việc đủ điều kiện. `candidates` theo thứ tự bảng; `taken`: đã ở Hôm nay hoặc là việc hôm trước. Việc gốc nhường
+ * Hai nhóm gợi ý, đủ mọi việc đủ điều kiện. `candidates` theo thứ tự bảng; `taken`: xem `takenRefs`. Việc gốc nhường
  * khi trong nhánh dưới nó còn việc chưa xong đủ điều kiện hoặc đã được lấy.
  */
 export function suggest(day: string, candidates: readonly Candidate[], taken: readonly SuggestionRef[]): Suggestions {

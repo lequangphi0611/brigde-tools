@@ -2,24 +2,19 @@ import { useRef } from "react";
 import { IconSun } from "../../../../shared/ui/Icons.tsx";
 import { ActionRow } from "./ActionRow.tsx";
 import { todoCopy } from "./copy.ts";
-import { linkParts } from "./link-parts.ts";
 import { MoreButton } from "./MoreButton.tsx";
 import type { TaskSignal } from "./signal-logic.ts";
-import { MenuItem, OrderItems } from "./TaskArrange.tsx";
+import { PlanMenuItem } from "./PlanMenuItem.tsx";
+import { DoingMenuItem, MenuItem, OrderItems, type RowPlan } from "./TaskArrange.tsx";
 import { TaskSignals } from "./TaskSignals.tsx";
+import { TitleText } from "./TitleText.tsx";
 import type { TodayRowView } from "./today-logic.ts";
+import type { TodayOrder } from "./today-order.ts";
 import styles from "./TodayStrip.module.css";
-
-/** `null` = đang ở đầu (cuối). */
-export interface TodayOrder {
-  readonly top: (() => void) | null;
-  readonly up: (() => void) | null;
-  readonly down: (() => void) | null;
-}
 
 interface TodayItemRowProps {
   readonly item: TodayRowView;
-  /** Cờ và hạn (150a), chỉ để đọc; `null` = không có gì, hoặc việc đã xong. */
+  /** Cờ, hạn (150a) và nhãn Đang làm (195), chỉ để đọc; `null` = không có gì, hoặc việc đã xong. */
   readonly signal: TaskSignal | null;
   /** Ngày hôm nay theo server. */
   readonly day: string;
@@ -31,15 +26,25 @@ interface TodayItemRowProps {
   /** `null`: việc đã xong, không có thứ tự. */
   readonly order: TodayOrder | null;
   readonly onRemove: () => void;
+  /** Đánh dấu hay bỏ Đang làm (195); `null`: việc đã xong. */
+  readonly onDoing: (() => void) | null;
+  /** Mục kế hoạch ngày mai (197); `null`: việc đã xong. */
+  readonly plan: RowPlan | null;
   readonly tickFailed: boolean;
   readonly onToggle: (done: boolean) => void;
 }
 
 /** Một mục của dải: ô tick, số thứ tự, tên (URL http(s) là link), nhãn chủ đề, ⋯. Sửa tên và xoá làm ở sticky. */
-export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, busy, order, onRemove, tickFailed, onToggle }: TodayItemRowProps) {
+export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, busy, order, onRemove, onDoing, plan, tickFailed, onToggle }: TodayItemRowProps) {
   const { taskId, title, stickyName, color, done, openChildren, rank } = item;
   const locked = !done && openChildren > 0;
   const moreRef = useRef<HTMLButtonElement>(null);
+  /** Chọn xong thì menu đóng trước khi gửi lệnh, focus ở lại ⋯ của mục. */
+  const thenClose = (act: () => void): void => {
+    moreRef.current?.focus();
+    onMenu(false);
+    act();
+  };
   return (
     <li
       className={`${styles.item} t-body`}
@@ -68,15 +73,7 @@ export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, 
         </span>
       )}
       <span className={styles.title}>
-        {linkParts(title).map((part, index) =>
-          part.link ? (
-            <a key={index} href={part.text} target="_blank" rel="noopener noreferrer" data-testid="todo-today-link">
-              {part.text}
-            </a>
-          ) : (
-            part.text
-          ),
-        )}
+        <TitleText title={title} linkTestId="todo-today-link" />
       </span>
       {signal === null ? null : <TaskSignals prefix="todo-today" signal={signal} day={day} className={styles.signals} />}
       <span className={`${styles.topic} t-label`} data-testid="todo-today-topic" data-color={color} title={stickyName}>
@@ -91,21 +88,14 @@ export function TodayItemRow({ item, signal, day, menuOpen, onMenu, onVanished, 
             <OrderItems
               prefix="todo-today"
               busy={busy}
-              top={
-                order.top === null
-                  ? null
-                  : () => {
-                      // Đóng menu trước khi gửi lệnh, focus ở lại ⋯ của mục.
-                      moreRef.current?.focus();
-                      onMenu(false);
-                      order.top!();
-                    }
-              }
+              top={order.top === null ? null : () => thenClose(order.top!)}
               up={order.up}
               down={order.down}
             />
           )}
+          {onDoing === null ? null : <DoingMenuItem testId="todo-today-set-doing" doing={signal?.doing ?? false} busy={busy} act={() => thenClose(onDoing)} />}
           <MenuItem testId="todo-today-remove" icon={<IconSun off />} label={todoCopy.removeFromToday} busy={busy} act={onRemove} />
+          {plan === null ? null : <PlanMenuItem testId="todo-today-plan" plan={plan} onChoose={() => thenClose(plan.toggle)} />}
         </ActionRow>
       ) : null}
       {tickFailed ? (

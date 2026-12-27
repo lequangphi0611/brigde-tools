@@ -1,18 +1,22 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { refocusAfterVanish } from "./ActionRow.tsx";
-import { arrangeTargets, menuKeys, topTarget } from "./board-logic.ts";
-import { chooseForToday, placeTodayItem } from "./board-writes.ts";
+import { menuKeys } from "./board-logic.ts";
+import { chooseDoing, chooseForToday } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
 import type { TaskSignal } from "./signal-logic.ts";
 import type { TickError } from "./tick-sender.ts";
 import { focusStayed } from "./focus.ts";
-import { dayLabel, focusAfterRechoose, type TodayRowView, type TodayView } from "./today-logic.ts";
-import { TodayItemRow, type TodayOrder } from "./TodayItemRow.tsx";
+import { dayLabel, focusAfterRechoose, neighbourAfterRemove, type PlanView, type TodayRowView, type TodayView } from "./today-logic.ts";
+import { rowPlanOf } from "./row-plan.ts";
+import { TodayItemRow } from "./TodayItemRow.tsx";
+import { todayOrderOf } from "./today-order.ts";
 import { TodayPrevious } from "./TodayPrevious.tsx";
 import styles from "./TodayStrip.module.css";
 
 interface TodayStripProps {
   readonly view: TodayView;
+  /** Kế hoạch ngày mai: menu của mục đưa vào, bỏ ra được (197). */
+  readonly plan: PlanView;
   /** Cờ và hạn theo id việc (150a), cùng nguồn với sticky. */
   readonly signals: ReadonlyMap<number, TaskSignal>;
   /** Khoá của menu đang mở trên cả trang (`menuKeys`). */
@@ -28,7 +32,7 @@ interface TodayStripProps {
 }
 
 /** Dải "Hôm nay" (147): các việc đã chọn cho hôm nay, đứng trên lưới sticky. */
-export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, onToggle, headExtra }: TodayStripProps) {
+export function TodayStrip({ view, plan, signals, openMenu, onMenu, busy, tickErrors, onToggle, headExtra }: TodayStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** Ngày mà người dùng đã mở danh sách hôm trước bị gập; sang ngày mới thì gập lại. */
@@ -39,9 +43,8 @@ export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, 
 
   /** Mục rời dải: focus sang ⋯ của mục kế, không còn thì mục trên, dải trống thì tiêu đề. */
   const remove = ({ taskId }: TodayRowView): void => {
-    const at = view.items.findIndex((r) => r.taskId === taskId);
-    const next = view.items[at + 1] ?? view.items[at - 1];
-    const target = next === undefined ? headingRef.current : sectionRef.current?.querySelector<HTMLElement>(`[data-task="${next.taskId}"] [data-testid="todo-today-actions"]`);
+    const next = neighbourAfterRemove(view.items.map((r) => r.taskId), taskId);
+    const target = next === null ? headingRef.current : sectionRef.current?.querySelector<HTMLElement>(`[data-task="${next}"] [data-testid="todo-today-actions"]`);
     target?.focus();
     onMenu(null);
     void chooseForToday({ day: view.day, taskId, chosen: false });
@@ -73,20 +76,6 @@ export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, 
         if (focusStayed(null)) rechooseButton(taskId)?.focus();
       });
     });
-  };
-
-  /** "Lên", "Xuống": mốc là việc chưa xong kề bên, mục đã xong xen giữa không tính. */
-  const orderOf = ({ taskId, title }: TodayRowView): TodayOrder | null => {
-    const targets = arrangeTargets(openIds, taskId);
-    if (targets === null) return null;
-    const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
-      void placeTodayItem({ day: view.day, taskId, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count));
-    const first = topTarget(openIds, taskId);
-    return {
-      top: first === null ? null : step(first, 0),
-      up: targets.up === null ? null : step(targets.up, targets.index - 1),
-      down: targets.down === null ? null : step(targets.down, targets.index + 1),
-    };
   };
 
   return (
@@ -128,8 +117,10 @@ export function TodayStrip({ view, signals, openMenu, onMenu, busy, tickErrors, 
                     refocusAfterVanish(held, headingRef.current);
                   }}
                   busy={busy}
-                  order={orderOf(row)}
+                  order={todayOrderOf(view.day, openIds, row)}
                   onRemove={() => remove(row)}
+                  onDoing={row.done ? null : () => void chooseDoing({ taskId: row.taskId, doing: !signals.get(row.taskId)?.doing }, row.title)}
+                  plan={rowPlanOf(plan, view, row, busy)}
                   tickFailed={failed.has(row.taskId)}
                   onToggle={(done) => onToggle(row.taskId, row.stickyId, row.title, done)}
                 />

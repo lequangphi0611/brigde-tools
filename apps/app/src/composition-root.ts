@@ -115,12 +115,14 @@ import { PlaceTask } from "./tools/todo/contexts/task-board/application/place-ta
 import { SetTaskDeleted } from "./tools/todo/contexts/task-board/application/set-task-deleted.ts";
 import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.ts";
 import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
+import { CountOpenToday } from "./tools/todo/contexts/task-board/application/count-open-today.ts";
 import { MoveSticky } from "./tools/todo/contexts/task-board/application/move-sticky.ts";
 import { SetBoardLayout } from "./tools/todo/contexts/task-board/application/set-board-layout.ts";
 import { OpenChildSticky } from "./tools/todo/contexts/task-board/application/open-child-sticky.ts";
 import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
 import { SetDue } from "./tools/todo/contexts/task-board/application/set-due.ts";
 import { SetImportant } from "./tools/todo/contexts/task-board/application/set-important.ts";
+import { SetDoing } from "./tools/todo/contexts/task-board/application/set-doing.ts";
 import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
 import { SqliteSignalRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-signal-repository.ts";
 import { SqliteTodayRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-today-repository.ts";
@@ -820,6 +822,7 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
   const deps = { repository: new SqliteTaskBoardRepository(w.storage), todayRepository: new SqliteTodayRepository(w.storage), signalRepository: new SqliteSignalRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
   return {
     getBoard: new GetBoard(deps),
+    countOpenToday: new CountOpenToday(deps),
     addSticky: new AddSticky(deps),
     addTask: new AddTask(deps),
     setTaskDone: new SetTaskDone(deps),
@@ -836,6 +839,7 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     setBoardLayout: new SetBoardLayout(deps),
     setImportant: new SetImportant(deps),
     setDue: new SetDue(deps),
+    setDoing: new SetDoing(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
