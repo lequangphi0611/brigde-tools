@@ -39,7 +39,7 @@ function looksLikeCode(line: string): boolean {
   if (/^[^,\s][^,]*(?:,[^,\s][^,]*){2,}$/.test(t)) return true;
   // Nhãn che của lần trước không phải dấu của code.
   // Ngoặc và nháy quanh từ thường là dấu câu.
-  if (!/[{};=<>\\|&$@^~+_`]/.test(t) && prose(t)) return false;
+  if (!/[{};=<>\\|&$@^~+_`]|\p{L}\(|['"]\s?:/u.test(t) && prose(t)) return false;
   const solid = t.replace(/\[[\p{L}-]{1,12}\]/gu, "xx").replace(/\s/g, "");
   return solid.length >= 8 && (solid.match(/[{}()[\];=<>|&$\\@^~+*/_"'`]/g)?.length ?? 0) / solid.length > 0.15;
 }

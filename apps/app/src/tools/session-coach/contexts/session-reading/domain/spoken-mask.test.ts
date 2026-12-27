@@ -56,12 +56,15 @@ describe("che câu gửi AI (212 AC-2, AC-3)", () => {
     "mk đang làm phần này, mk không hiểu",
     "token hết hạn thì tự đăng xuất",
     "\"ok\", làm đi (không gấp)",
+    "✅ Đã sửa xong lỗi phân trang",
+    "mk bảo là phải hỏi trước mà",
     "様式を変えて、仕様書とお客様向けの画面を確認",
   ])("câu làm việc thường giữ nguyên: %s", (t) => expect(mask(t)).toBe(t));
 
   it("câu trả lời có chữ đậm, gạch đầu dòng không bị coi là code", () => {
     expect(mask("**Đã sửa**\nThêm bộ lọc theo ngày và sửa lỗi phân trang.\n**Còn lại**\nViết thêm test cho phần lưu.")).toBe("Đã sửa Thêm bộ lọc theo ngày và sửa lỗi phân trang. Còn lại Viết thêm test cho phần lưu.");
     expect(mask("- **Đã xong:** bộ lọc\n- **Chưa xong:** phân trang")).toBe("Đã xong: bộ lọc Chưa xong: phân trang");
+    expect(mask("- [x] Sửa lỗi phân trang\n- [ ] Kiểm tra lại phần lưu")).toBe("(x) Sửa lỗi phân trang Kiểm tra lại phần lưu");
   });
 
   it("còn nghi có bí mật thì không giữ chữ nào, kể cả khi từ khoá nằm rất xa phần đầu", () => {

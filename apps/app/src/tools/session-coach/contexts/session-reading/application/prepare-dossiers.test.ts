@@ -350,7 +350,7 @@ describe("hồ sơ đọc được, không lộ (212 AC-7, AC-8, AC-9)", () => {
     expect(r.text).toMatch(/- Session kéo dài 45 phút: chờ lệnh 26 phút, chờ agent 12 phút, Claude làm việc 7 phút/);
     const reds = r.dossier.entries.flatMap((e) => (e.kind === "time" && e.outcome === "failed" ? [e.id] : []));
     expect(reds).toHaveLength(3);
-    expect(r.text).toContain(`Lệnh pnpm test đỏ rồi sửa rồi chạy lại, đỏ 3 lần`);
+    expect(r.text).toContain(`Lệnh pnpm test đỏ rồi phải chạy lại, đỏ 3 lần`);
     expect(r.dossier.reasons.find((x) => x.code === "command_wait" && x.label === "pnpm test")?.entries).toEqual(reds);
     expect([...r.aliases.values()]).toEqual(expect.arrayContaining(["vuon-rau-reviewer", "kiem-tra-het"]));
     const alias = [...r.aliases].find(([, name]) => name === "vuon-rau-reviewer")?.[0];

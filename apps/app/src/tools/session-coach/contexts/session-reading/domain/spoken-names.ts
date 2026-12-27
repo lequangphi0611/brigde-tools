@@ -45,7 +45,7 @@ const JAPANESE: readonly RegExp[] = [
 ];
 
 /** Đầu dòng, sau dấu kết câu, sau tên lệnh `/…`: chữ hoa ở đây là bình thường. */
-const SENTENCE_START = /(?:^|\n|(?:^|\n)\/[\w:-]{1,60}|\[khối-code\]|[.?!…。;])[\s"“'‘(•*>–—-]*$/u;
+const SENTENCE_START = /(?:^|\n|(?:^|\n)\/[\w:-]{1,60}|\[khối-code\]|[.?!…。;])(?:[\s"“'‘(•*>–—\-]|\p{Extended_Pictographic}|\uFE0F|[✓✔✗✘→]|\[[ xX]?\]|\([ xX]?\))*$/u;
 /** Giữa dòng, sau dấu hai chấm, ngoặc, nháy, gạch: vẫn có thể là đầu câu, nhưng hay là tên hơn ("Phụ trách: Tuấn"). */
 const AFTER_MARK = /[:,("“”'‘「『、」』–—•*>]\s*$|\s-\s*$/u;
 

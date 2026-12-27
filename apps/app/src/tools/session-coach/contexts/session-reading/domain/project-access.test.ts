@@ -97,13 +97,14 @@ describe("dự án được phép (212 AC-1)", () => {
       "cd src && cat ../../khach/a.ts", "pushd ../khach; ls; popd", "cd $HOME/work/khach && ls", 'cat "$HOME/work/khach/a.ts"', "git --git-dir=/home/ten/work/khach/.git log", "pnpm --dir ../khach test", "(cd ~/work/khach && make)", "cp a.ts ../khach/", "tar czf /tmp/x.tgz -C /home/ten/work khach", "cat ~/.claude/history.jsonl", "ls ~/.claude/projects/-home-ten-work-khach",
       // Lần review thứ hai
       "grep -rn gia ..", "find ~ -name '*.ts'", "grep -r gia $HOME", "(cd src && pnpm build); cat ../khach/a.ts", "docker compose up -d; cd ~/work/moi && git log", "cat ~/.ssh/config; git -C ~/work/moi log", "docker run -v ~/work/moi:/x img",
-      "cat /mnt/d/work/moi/a.ts", "type D:\\work\\moi\\a.ts", "Set-Location -Path D:\\work\\moi", "cat $PWD/../khach/a.ts", 'cd "$(git rev-parse --show-toplevel)" && cat ../khach/a.ts', "cat '/home/ten/work/app cu/a.ts'", "bash <<'EOF'\ncd ~/work/moi && make\nEOF",
+      "cat /mnt/d/work/moi/a.ts", "type D:\\work\\moi\\a.ts", "Set-Location -Path D:\\work\\moi", "cat $PWD/../khach/a.ts", 'cd "$(git rev-parse --show-toplevel)" && cat ../khach/a.ts', "cat '/home/ten/work/app cu/a.ts'",
+      'cd "$HOME"/work/khach && ls', 'cd "$PWD"/../khach && ls', 'cd "$(git rev-parse --show-toplevel)"/../khach && ls', 'cat "$PWD"/../khach/a.ts', "cd -- ../khach", "cd -P ../khach", "cd 2>/dev/null ../khach", "bash <<'EOF'\ncd ~/work/moi && make\nEOF",
     ])("ra ngoài: %s", (c) => expect(run(c)).toBe("outside_file"));
 
     it.each([
       "cd src && cat ../package.json", "cd src/a && ls ../.. && cd ..", "cd apps/web && node ../../scripts/x.js", "pushd src; popd; ls ..//app/src", 'rg "../khac" src', 'sed -i "s#/api/v1#/api/v2#" a.ts', "docker run -w /srv/x img sh -c 'cd /srv/x && ls'", "ssh may 'cd /srv/kho && ls'", "ls ~/.claude/projects/-home-ten-work-app/memory", "cd - && ls", "cd && ls", "cat ~/.gitconfig /etc/hosts",
       "ssh root@may 'cd /root/shop && docker compose up -d'", "ssh may 'ls /home/ubuntu/app'", "scp x deploy@may:/home/deploy/app/", "docker run -v $(pwd):/home/node/app img", "docker compose exec app ls /home/node/app/dist", 'grep -rn "/users/me/settings" src', "gh api /users/ten/repos/x",
-      "cat > docs/a/spec.md <<'EOF'\nxem [ADR](../../adr/1.md)\nEOF\ncat docs/a/spec.md", "cat > deploy.sh <<'EOF'\ncd /var/www/site\nEOF", 'gh pr create --body "$(cat <<\'EOF\'\ncd /var/www/site && make\nEOF\n)"', "cmd /c npm test", "ls /private/var/folders/x", "~/go/bin/air", "/mnt/c/Windows/System32/clip.exe < a.txt", "(cd src && ls ..) && cat ./a.ts",
+      "cat > docs/a/spec.md <<'EOF'\nxem [ADR](../../adr/1.md)\nEOF\ncat docs/a/spec.md", "cat > deploy.sh <<'EOF'\ncd /var/www/site\nEOF", 'gh pr create --body "$(cat <<\'EOF\'\ncd /var/www/site && make\nEOF\n)"', "cmd /c npm test", "git commit -m 'đổi từ ../lib sang @/lib'", "cd -- src", "ls /private/var/folders/x", "~/go/bin/air", "/mnt/c/Windows/System32/clip.exe < a.txt", "(cd src && ls ..) && cat ./a.ts",
     ])("vẫn ở trong: %s", (c) => expect(run(c)).toBeNull());
   });
 

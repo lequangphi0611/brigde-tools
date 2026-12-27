@@ -21,8 +21,8 @@ export const COMMON_VIETNAMESE: ReadonlySet<string> = new Set(
  * thường, "Trang chưa xong" thì che.
  */
 const PAIRS: Readonly<Record<string, string>> = {
-  trang: "không có chỉ đang bị cần đọc ngày này đó đầu chủ web danh chi giỏ mới cũ nào kia sau trước admin cuối", tiến: "độ hành trình tới", quyết: "định", hoàn: "thành tất thiện tác toàn đổi", đăng: "nhập ký xuất kí tin", hiển: "thị", quy: "trình tắc định ước tụ mô", thông: "báo tin số thường qua điệp", thống: "nhất kê",
-  trường: "hợp này đó dữ mới nào", tính: "năng toán từ lại tới cả theo ra", tình: "trạng huống hình", chi: "tiết phí nhánh", song: "song",
+  trang: "đã vẫn tải hiện lại không có chỉ đang bị cần đọc ngày này đó đầu chủ web danh chi giỏ mới cũ nào kia sau trước admin cuối", tiến: "độ hành trình tới", quyết: "định", hoàn: "thành tất thiện tác toàn đổi", đăng: "nhập ký xuất kí tin", hiển: "thị", quy: "trình tắc định ước tụ mô", thông: "báo tin số thường qua điệp", thống: "nhất kê",
+  trường: "hợp này đó dữ mới nào", tính: "tiền tổng năng toán từ lại tới cả theo ra", tình: "trạng huống hình", chi: "tiết phí nhánh", song: "song",
   đồng: "ý thời bộ hồ nghĩa", chính: "xác sách là vì", yêu: "cầu", phạm: "vi", ví: "dụ", lý: "do", lí: "do", danh: "sách mục", tài: "liệu khoản nguyên", phân: "tích trang loại biệt quyền vân tán chia công", nhiệm: "vụ", đề: "xuất nghị cương bài", tóm: "tắt lại", xác: "nhận định minh", báo: "cáo lỗi lại cho thức giá",
   giao: "diện việc tiếp thức dịch cho", kiến: "trúc nghị thức", hướng: "dẫn đi tới giải", phương: "án pháp thức diện tiện", rủi: "ro", ưu: "tiên điểm", bối: "cảnh", tham: "khảo chiếu số gia", vui: "lòng", dĩ: "nhiên", hạn: "chót chế mức dùng", mặc: "định dù kệ", hệ: "quả thống", khuyến: "nghị cáo", tác: "động vụ giả dụng", phản: "biện hồi ánh",
   thuật: "ngữ toán", bổ: "sung", nghiệm: "thu", liên: "quan kết hệ tục lạc", giới: "hạn thiệu", ràng: "buộc", ngoại: "lệ trừ", nhật: "ký", vị: "trí", bố: "cục trí", phụ: "thuộc trách", gợi: "ý", cấu: "hình trúc", giá: "trị", thiết: "kế lập", hành: "vi trình động", chấp: "nhận", địa: "chỉ điểm phương", chiến: "dịch lược", lộ: "trình", tín: "hiệu", ranh: "giới", huy: "hiệu",
@@ -31,11 +31,11 @@ const PAIRS: Readonly<Record<string, string>> = {
   uỷ: "quyền", ủy: "quyền", toạ: "độ", tọa: "độ", cải: "thiện tiến tạo", chẩn: "đoán", hạ: "tầng xuống", dựa: "vào trên theo", lợi: "ích thế", kỳ: "vọng lạ", suy: "ra nghĩ luận", nền: "tảng", môi: "trường", vận: "hành", tái: "dùng sử hiện cấu", hồ: "sơ", kích: "thước cỡ hoạt", chất: "lượng", duy: "nhất trì", quản: "trị lý", nhân: "vật bản tiện viên", biểu: "tượng đồ mẫu thức", kịch: "bản",
   ứng: "viên dụng xử", bình: "thường luận", nghiên: "cứu", căn: "cứ bản", bàn: "giao phím bạc", quyền: "này truy admin sửa xem của được và theo hạn tool", thanh: "toán trên dưới công cuộn", đáng: "lẽ ra kể", tuyệt: "vời đối", tốt: "lắm hơn", hoá: "đơn ra", hóa: "đơn ra", sẵn: "sàng tiện", đặc: "biệt điểm", cụ: "thể", trung: "bình tâm thực", nội: "dung bộ", dung: "lượng", khởi: "động tạo chạy", triển: "khai", tổ: "chức", trực: "tiếp quan",
   lập: "tức kế trình", lưu: "ý", an: "toàn", từng: "bước", cộng: "đồng thêm", vấn: "đề", văn: "bản phong", đại: "khái loại diện", tạm: "thời dừng", kế: "hoạch tiếp", dự: "án kiến định đoán", đánh: "giá dấu", nguyên: "nhân tắc văn", kết: "quả luận nối", thời: "gian điểm hạn",
-  chế: "độ", hợp: "đồng lý lệ nhất", cửa: "sổ", thành: "công ra phần", ánh: "xạ", tốc: "độ", trình: "duyệt bày tự", niêm: "phong", cú: "pháp", tần: "suất", nghiệp: "vụ", tranh: "chấp", hỗ: "trợ", trách: "nhiệm", hoán: "đổi", băm: "mật", cây: "việc", chiều: "cao rộng", va: "chạm", mật: "khẩu", bí: "mật", kỹ: "thuật",
+  chức: "năng vụ", chế: "độ", hợp: "đồng lý lệ nhất", cửa: "sổ", thành: "công ra phần", ánh: "xạ", tốc: "độ", trình: "duyệt bày tự", niêm: "phong", cú: "pháp", tần: "suất", nghiệp: "vụ", tranh: "chấp", hỗ: "trợ", trách: "nhiệm", hoán: "đổi", băm: "mật", cây: "việc", chiều: "cao rộng", va: "chạm", mật: "khẩu", bí: "mật", kỹ: "thuật",
   thực: "ra tế hiện sự thi",
 };
 /** Chỉ cần ở câu gõ không dấu, khi "tuần", "lần", "thử" trông như "Tuấn", "Lan", "Thu". */
-const BARE_PAIRS: Readonly<Record<string, string>> = { tuan: "sau nay toi truoc roi", lan: "sau nay truoc toi dau nao cuoi", thu: "lai xem voi chay nghiem tu cach", hien: "tai thi dang gio ra chua", duong: "dan nay link nhu", nhan: "xet duoc dien thay vao biet", hoa: "don ra", huong: "dan di toi giai", hang: "loat ngay", nguyen: "nhan tac van", nhat: "ky thiet dinh", dat: "ten lai lich cho", sang: "nay mai trang", dinh: "dang danh nghia", luong: "su", minh: "", khoa: "ngoai chinh lai" };
+const BARE_PAIRS: Readonly<Record<string, string>> = { tuan: "sau nay toi truoc roi", lan: "sau nay truoc toi dau nao cuoi", thu: "lai xem voi chay nghiem tu cach", hien: "tai thi dang gio ra chua", duong: "dan nay link nhu", nhan: "xet duoc dien thay vao biet", tai: "sao lai", hoa: "don ra", huong: "dan di toi giai", hang: "loat ngay", nguyen: "nhan tac van", nhat: "ky thiet dinh", dat: "ten lai lich cho", sang: "nay mai trang", dinh: "dang danh nghia", luong: "su", minh: "", khoa: "ngoai chinh lai" };
 const strip = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("đ", "d");
 const pairsOf = (table: Readonly<Record<string, string>>, f: (s: string) => string): readonly string[] => Object.entries(table).flatMap(([a, bs]) => bs.split(" ").map((b) => f(`${a} ${b}`)));
 export const OPENING_PAIRS: ReadonlySet<string> = new Set(pairsOf(PAIRS, (s) => s));
@@ -47,7 +47,7 @@ export const BARE_NAMES: ReadonlySet<string> = new Set("tuan lan khoa tien thu h
 export const ENGLISH_OPENERS: ReadonlySet<string> = new Set(
   `a add all also an and any are as ask be because before both build but can change check code could create delete deploy did do does done don't each edit either else error every failed file first fix for from get go good had has have here how i i'd i'll i'm i've if in is it it's its just
    keep let let's look make maybe menu merge most move must my need never new next no none not note now of ok on once one only open or our out please push read ready remove rename result review rewrite run save see send set should since skip so some start still stop sure test tests that the
-   their user users web then there these they this those to todo try two update use wait was we what when where which while who why with won't write yes you your`
+   their user users web then there these they this those to todo try two update use wait click submit was we what when where which while who why with won't write yes you your`
     .trim()
     .split(/\s+/),
 );

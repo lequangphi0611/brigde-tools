@@ -174,12 +174,12 @@ function calmed(text: string): string {
     .replace(/\btests? pass(?:es|ed|ing)?\b(?= now|\s*(?:[.,;!?)]|$))/gim, "tests ok")
     .replace(/\bpass(?:ed|ing)? (?=\d{1,4} (?:test|ca|bài)|(?:the|it|them|id|props?|in|through|down|along|null|undefined) )/gi, "give ")
     .replace(/\bpin (?=(?:the |this |a )?(?:\w+ )?(?:version|dependenc|package|phiên bản|nút|cứng))/giu, "fix ")
-    .replace(/\b(?:design|hết|số|tốn|đếm|input|output|context|max|nhiều|ít|\d+k?) tokens?\b|\btokens? (?:count|usage|limit|budget|màu)\b|トークン数/giu, " ")
+    .replace(/\b(?:design|hết|số|tốn|đếm|input|output|context|max|nhiều|ít|\d+k?) tokens?\b(?![^\n]{0,80}(?:\s(?:là|la|is)\s|:))|\btokens? (?:count|usage|limit|budget|màu)\b|トークン数/giu, " ")
     .replace(/\bcookie (?=consent|banner|policy|popup)/gi, " ")
-    // "mk" là "mình" khi làm chủ ngữ của một việc; "mk đã đổi", "mk đang là" thì là mật khẩu.
-    .replace(/\bmk (?=(?:(?:đã|đang|sẽ|có|không|ko|chưa|cũng|vẫn|da|dang|se|co|khong|chua|cung|van) )?(?:bảo|nói|muốn|cần|thấy|nghĩ|làm|hỏi|sửa|chạy|xem|biết|hiểu|commit|push|merge|bao|noi|muon|can|thay|nghi|lam|hoi|sua|chay|biet|hieu)(?:[\s,.?!]|$))/gi, "minh ")
+    // "mk" là "mình" khi làm chủ ngữ của một việc; "mk đã đổi", "mk sửa lại thành", "mk … giờ là" thì là mật khẩu.
+    .replace(/\bmk (?=(?:(?:đã|đang|sẽ|có|không|ko|chưa|cũng|vẫn|da|dang|se|co|khong|chua|cung|van) )?(?:bảo|nói|muốn|cần|thấy|nghĩ|làm|hỏi|sửa|chạy|xem|biết|hiểu|commit|push|merge|bao|noi|muon|can|thay|nghi|lam|hoi|sua|chay|biet|hieu)(?:[\s,.?!]|$))(?![^\n]{0,80}(?:\s(?:thành|thanh|là|la|sang)\s(?!do|vì|đừng|không|phải|chưa|vi |dung |khong|phai|chua)|[:=]))/gi, "minh ")
     .replace(/\b(trang|menu|mục|tab|quyền|vai) admin\s*:(?=\s*(?:bỏ|thêm|sửa|đổi|xoá|xóa|ẩn|cần|không|nút|cột|lỗi|bo|them|sua|doi|xoa|an|can|khong|nut|cot|loi)\s)/gi, "$1 ")
-    .replace(/\btokens? (?=hết hạn|het han|expired?\b|expires\b)/gi, " ")
+    .replace(/\btokens? (?=(?:hết hạn|het han|expired?\b|expires\b)(?![^\n]{0,80}(?:\s(?:là|la|is)\s|:)))/gi, " ")
     .replace(/\ball \d{1,5} (?:tests? )?pass(?:ed)?\b|\bchạy pass(?= rồi)/gi, "ok");
 }
 

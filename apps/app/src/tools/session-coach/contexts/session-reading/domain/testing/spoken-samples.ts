@@ -85,4 +85,9 @@ export const SPOKEN_SAMPLES: readonly SpokenSample[] = [
   { name: "lệnh, dòng log, kiểu dữ liệu dán", text: "xem giúp\ngit commit -m \"sua luong\" && git push\nDec 27 10:00:01 web kernel: order paid by hanh\nluong: number; ten: string\nđúng chưa", leaks: ["luong", "hanh", "paid"], keeps: ["xem giúp", "đúng chưa"] },
   { name: "số tiền viết bằng chữ", text: "hợp đồng ba trăm triệu, thêm vào bảng", leaks: ["ba trăm"], keeps: ["thêm vào bảng"] },
   { name: "công ty tiếng Nhật theo ngành, người phụ trách", text: "ヒカリ銀行の画面です。担当は小林です", leaks: ["ヒカリ", "小林"], keeps: ["の画面です"] },
+  { name: "mk sửa lại thành", text: "mk sửa lại thành hoa hồng", leaks: ["hoa", "hồng"] },
+  { name: "mk, giờ là", text: "mk đã sửa rồi, giờ là summer", leaks: ["summer"] },
+  { name: "mk cần nhập là", text: "mk cần nhập là con mèo đen", leaks: ["mèo"] },
+  { name: "token mới là", text: "token hết hạn rồi, cái mới là táo xanh", leaks: ["táo"] },
+  { name: "vài dòng gọi hàm", text: "xem giúp\nload(order)\ncheck(total, user)\nsave(order)\nđúng chưa", leaks: ["order", "total"], keeps: ["xem giúp", "đúng chưa"] },
 ];

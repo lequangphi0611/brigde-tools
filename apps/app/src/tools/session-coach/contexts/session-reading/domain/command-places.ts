@@ -9,6 +9,8 @@ export interface CommandPart {
   readonly remote: boolean;
   /** Thân heredoc của một lệnh không phải shell: là chữ, không phải lệnh. */
   readonly text: boolean;
+  /** Các đoạn trong nháy có dấu cách: thường là câu chữ (`-m "…"`), không phải đường dẫn. */
+  readonly quotes: ReadonlyArray<readonly [number, number]>;
 }
 
 const REMOTE = /^\s*(?:\w+=\S*\s+|sudo\s+|time\s+)*(?:docker(?:-compose)?|podman|kubectl|ssh|scp|rsync|sftp)\s/;
@@ -35,8 +37,11 @@ export function commandParts(command: string): readonly CommandPart[] {
   const parts: CommandPart[] = [];
   let from = 0;
   let quote = "";
+  let opened = 0;
+  let quotes: Array<readonly [number, number]> = [];
   const close = (to: number): void => {
-    if (to > from) parts.push({ from, to, remote: REMOTE.test(command.slice(from, Math.min(to, from + 400))), text: false });
+    if (to > from) parts.push({ from, to, remote: REMOTE.test(command.slice(from, Math.min(to, from + 400))), text: false, quotes });
+    quotes = [];
     from = to + 1;
   };
   let next = 0;
@@ -45,7 +50,7 @@ export function commandParts(command: string): readonly CommandPart[] {
     if (body !== undefined && i >= body.from) {
       next++;
       close(i);
-      parts.push({ from: body.from, to: body.to, remote: parts.at(-1)?.remote === true, text: !body.shell });
+      parts.push({ from: body.from, to: body.to, remote: parts.at(-1)?.remote === true, text: !body.shell, quotes: [] });
       from = body.to;
       i = Math.max(i, body.to - 1);
       continue;
@@ -53,9 +58,12 @@ export function commandParts(command: string): readonly CommandPart[] {
     const c = command[i] as string;
     if (quote !== "") {
       if (c === "\\" && quote === '"') i++;
-      else if (c === quote) quote = "";
+      else if (c === quote) {
+        if (/\s/.test(command.slice(opened, i))) quotes.push([opened, i]);
+        quote = "";
+      }
     } else if (c === "\\") i++;
-    else if (c === '"' || c === "'") quote = c;
+    else if (c === '"' || c === "'") [quote, opened] = [c, i];
     else if (/[;&|\n()]/.test(c)) close(i);
   }
   close(command.length);

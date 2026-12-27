@@ -74,7 +74,7 @@ function reasonText(r: DossierReason): string {
     case "agent_wait":
       return `Chờ agent ${label} tổng ${duration(r.ms)}${times}${usual}${at}.`.replace("agent  ", "agent ");
     case "red_loop":
-      return `Lệnh ${label} đỏ rồi sửa rồi chạy lại${r.count === null ? "" : `, đỏ ${r.count} lần`}, mất ${duration(r.ms)}${usual}${at}.`;
+      return `Lệnh ${label} đỏ rồi phải chạy lại${r.count === null ? "" : `, đỏ ${r.count} lần`}, mất ${duration(r.ms)}${usual}${at}.`;
     case "slow_to_pull_request":
       return `Tới lúc tạo PR lâu hơn thường lệ: ${duration(r.ms)}${usual}.`;
   }

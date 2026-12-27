@@ -269,6 +269,9 @@ export class ProjectAccess {
       .slice(0, MAX_COMMAND)
       .replace(/\$(?:HOME\b|\{HOME\}|env:USERPROFILE\b)/g, "~")
       .replace(/\$(?:PWD\b|\{PWD\}|\(pwd\)|\(git rev-parse --show-toplevel\))/g, ".")
+      // "$HOME"/x và "$HOME/x" là một; tuỳ chọn và chuyển hướng đứng giữa `cd` và thư mục thì bỏ.
+      .replace(/"(~|\.)"(?=[\\/])/g, "$1")
+      .replace(/\b(cd|pushd)((?:[^\S\n]+(?:--|-[LPe]{1,3}|\d?>&?[^\s;&|]*))+)(?=[^\S\n]+\S)/g, "$1")
       .replace(/(?<![\w./\\])(?:\.[\\/])+(?=\.\.(?:[\\/]|\s|$))/g, "");
     const own = cwd === null ? "" : normal(splitPath(cwd)).slice(0, homeDepth(splitPath(cwd))).join("/");
     const parts = commandParts(command);
@@ -305,7 +308,7 @@ export class ProjectAccess {
         // Chỉ có tên ổ đĩa: `/c` của `cmd /c` trông y như vậy.
         if (path.length === 1 && /^[a-z]:$/.test(path[0] ?? "") && token !== undefined) continue;
         this.mention(path, sessions);
-        if (!isNeutral(path) && this.surely(path, { target, moved: token === undefined, quoted: /["'`]/.test(command[m.index - 1] ?? ""), part, own })) this.refuse(sessions, "outside_file");
+        if (!isNeutral(path) && this.surely(path, { target, moved: token === undefined, quoted: /["'`]/.test(command[m.index - 1] ?? "") || part?.quotes.some(([a, b]) => m.index > a && m.index < b) === true, part, own })) this.refuse(sessions, "outside_file");
       }
       if (go !== undefined && !literal) here = this.follow(here, target, cwd);
     }
