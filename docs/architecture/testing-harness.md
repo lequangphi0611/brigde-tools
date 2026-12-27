@@ -106,7 +106,7 @@ pnpm test          # unit
 pnpm e2e           # e2e (tự build web + chạy app fake ở :4317)
 ```
 
-Đang chạy e2e thì không dựng web ở nơi khác: `start:e2e` và `build` xoá rồi ghi lại `apps/app/web/dist` mà lượt e2e đang phục vụ, test nào tải trang đúng lúc đó sẽ đỏ ngẫu nhiên. Cần app thứ hai thì mở trước khi chạy e2e.
+Đang chạy e2e thì không dựng web ở nơi khác: `start:e2e` và `build` xoá rồi ghi lại thư mục `dist` của web mà lượt e2e đang phục vụ, test nào tải trang đúng lúc đó sẽ đỏ ngẫu nhiên. Cần app thứ hai thì mở trước khi chạy e2e.
 
 ## CI
 `.github/workflows/ci.yml` chạy đúng nội dung `pnpm verify`, tách job `checks` và 3 job `e2e` (`--shard`, mỗi job một app riêng); job `verify` gộp kết quả. Commit mới trên PR huỷ lượt cũ. Test trượt rồi chạy lại qua (flaky) vẫn để lại trace trong artifact `e2e-test-results-<shard>` (7 ngày): xem bằng `pnpm exec playwright show-trace <file>`. Flaky là lỗi cần `/bugfix`, không phải nhiễu.
