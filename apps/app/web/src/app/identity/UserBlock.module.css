@@ -1,19 +1,15 @@
-.user { grid-column: 1 / -1; grid-row: 4; align-self: end; display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
-.who { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-2); min-width: 0; }
-.dot { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ai-soft); color: var(--ai); font-size: 11px; line-height: 1; font-weight: 600; }
-.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-.action { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); text-decoration: none; cursor: pointer; font-family: var(--font-sans); text-align: left; }
-.action:hover { background: var(--surface-2); color: var(--ink); }
-.action[aria-current="page"] { background: var(--surface-2); color: var(--ink); }
-.action:disabled { cursor: default; color: var(--ink-muted); }
-.icon { display: none; }
-
-@media (max-width: 899px) {
-  .user { order: 4; grid-row: auto; flex-direction: row; align-items: center; gap: var(--space-1); padding: 0; border-top: 0; }
-  .pushRight { margin-left: auto; }
-  .who { padding: 0; min-height: 0; }
-  .dot { display: none; }
-  .name, .label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  .action { width: 32px; height: 32px; padding: 0; justify-content: center; }
-  .icon { display: inline-flex; }
-}
+/* Khối người dùng cuối menu (192): một hàng, bấm tên tới Tài khoản, nút hình để đăng xuất. */
+.user { flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--nav-border); }
+.who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 var(--space-2); border-radius: var(--radius-md); color: var(--nav-ink); text-decoration: none; }
+.who:hover, .action:hover { background: var(--nav-hover); color: var(--nav-ink); }
+.who[aria-current="page"] { background: var(--nav-active); }
+.dot { width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--nav-active); color: var(--nav-ink); font-size: 13px; line-height: 1; font-weight: 600; }
+.who[aria-current="page"] .dot { background: var(--nav-bg); }
+.text { min-width: 0; display: flex; flex-direction: column; line-height: 18px; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { font-size: 12px; line-height: 16px; color: var(--nav-ink-muted); }
+.action { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--nav-ink-muted); cursor: pointer; }
+.label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:global([data-rail="true"]) .user { flex-direction: column-reverse; padding: var(--space-2) 14px; }
+:global([data-rail="true"]) .who { flex: none; width: 36px; min-height: 36px; padding: 0; justify-content: center; }
+:global([data-rail="true"]) .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

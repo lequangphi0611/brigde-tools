@@ -37,7 +37,7 @@ export function useCloseIssuePanel(list: IssuePanelList): () => void {
     const replaceWithList = (): void => {
       // Mở khoá sau khi thay: nếu `popstate` tới muộn hơn bản dự phòng và đưa panel trở lại, Esc / Đóng vẫn dùng được.
       closingRef.current = false;
-      void router.navigate({ to: list, search: listSearch as never, replace: true });
+      void router.navigate({ to: list, search: listSearch as never, replace: true, resetScroll: false });
     };
     if (strategy.backFirst === 0) {
       replaceWithList();

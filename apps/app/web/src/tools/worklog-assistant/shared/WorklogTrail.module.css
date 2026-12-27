@@ -1,0 +1,5 @@
+/* Đường dẫn "trang cha / trang này" trên thanh trên (190 B11), dáng như trail trang issue. Chỉ token. */
+.trail { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-2); min-width: 0; }
+.parent { color: var(--ink-muted); }
+.parent:hover { color: var(--ai); }
+.sep { color: var(--ink-muted); }

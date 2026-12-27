@@ -311,7 +311,7 @@ export function SelectionPanel({ list, selection, listStamp, fullId, onEmptied, 
           <CheckError problem={panelProblem} />
         ) : null}
 
-        <DateRange from={from} to={to} today={list.limits.today} error={rangeProblem} fromRef={fromRef} toRef={toRef} />
+        <DateRange from={from} to={to} today={list.limits.today} maxDays={list.limits.maxRangeDays} error={rangeProblem} fromRef={fromRef} toRef={toRef} />
 
         <CallNames value={selection.callNames} problem={callProblem} inputRef={callRef} onChange={() => setCallError(null)} />
 

@@ -385,7 +385,7 @@ test("AC-2 Huy hiệu số board mới trên mục Project của khu Quản tr�
       () =>
         page
           .getByTestId("app-sidebar")
-          .locator('[data-tool="admin"] [data-testid^="nav-admin-"]')
+          .locator('[data-nav-group="admin"] [data-testid^="nav-admin-"]')
           .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))),
       T10,
     )

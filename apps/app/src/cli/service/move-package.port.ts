@@ -28,7 +28,7 @@ export interface LockedPackage {
   unlock(passphrase: string): Promise<UnlockedPackage | null>;
 }
 
-/** Port: đọc gói chuyển máy (180, ADR-0074). */
+/** Port: đọc gói chuyển máy (180, ADR-0076). */
 export interface MovePackageReader {
   /** `null` = thư mục không phải gói. Ném `MovePackageCorruptError` khi bản kê sai dạng, thiếu file hoặc sai cỡ. */
   open(packageDir: string): LockedPackage | null;

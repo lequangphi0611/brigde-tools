@@ -1,9 +1,10 @@
-import { useId, type RefObject } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import {
+  hasFieldError,
   issueCount,
   issueText,
   MAX_ENTRIES_PER_DAY,
@@ -17,11 +18,15 @@ import {
 } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftBoard.module.css";
+import { lineCheckView, type LineChecks, type LineCheckView } from "./line-check.ts";
 import type { BoardLogView } from "./log-batch-logic.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 
 interface DraftFormProps {
   readonly state: BoardState;
   readonly dirty: boolean;
+  /** 192: lý do của lần kiểm gần nhất ở hộp log. */
+  readonly checks: LineChecks;
   readonly saving: boolean;
   readonly reloading: boolean;
   readonly onEdit: (key: string, field: RowField, value: string) => void;
@@ -30,6 +35,7 @@ interface DraftFormProps {
   readonly onRemove: (key: string) => void;
   readonly onSave: () => void;
   readonly onDiscard: () => void;
+  readonly onUndoDiscard: () => void;
   readonly onReload: () => void;
   /** 096 UI-1: nút "Log ngày này lên Jira" ở hàng tiêu đề khối Nháp. */
   readonly log: BoardLogView;
@@ -39,19 +45,29 @@ interface DraftFormProps {
 }
 
 /**
- * Khối Nháp của bảng ngày (095 UI-1): mỗi dòng một nhóm "Dòng N" (badge "Từ AI", nút xoá; ô Ticket log, Tham chiếu, Giờ; dấu "Ngoài bộ rule",
- * "Thiếu giờ"; Description), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
+ * Khối Nháp của bảng ngày (095 UI-1; 192): mỗi dòng một nhóm lưới "số | Ticket log, Giờ, nút xoá", Description ngay dưới (nhãn "AI"
+ * ở cột số; dấu "Ngoài bộ rule", "Thiếu giờ"), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
  * `status`, vùng `alert`, xung đột 409 + "Tải bản mới nhất", "Huỷ thay đổi", "Lưu nháp").
  */
-export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
+export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onUndoDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const toFirstError = () => {
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  };
   const headingId = useId();
   const logHintId = useId();
   const d = copy.board.draft;
   const formIssues = state.issues.filter((i) => i.field === "form");
   const count = issueCount(state);
   const full = state.rows.length >= MAX_ENTRIES_PER_DAY;
+  // 191 B2: mỗi lúc đúng một nút xanh. Còn thay đổi → Lưu; đã lưu và log được → Log; chưa có dòng nào → Thêm dòng.
+  const primary = dirty ? "save" : log.enabled ? "log" : state.rows.length === 0 ? "add" : "save";
+  const variantOf = (button: typeof primary) => (button === primary ? "primary" : "secondary");
   return (
     <form
+      ref={formRef}
       className={styles.block}
       aria-labelledby={headingId}
       data-testid="worklog-board-draft"
@@ -62,42 +78,19 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
       }}
     >
       <div className={styles.blockHead}>
-        <h3 className={`${styles.blockTitle} t-body-strong`} id={headingId}>
+        <h3 className={`${styles.blockTitle} ${styles.draftHeading} t-body-strong`} id={headingId} tabIndex={-1}>
           {d.heading}
         </h3>
         <span className={`${styles.muted} t-meta`} data-testid="worklog-board-draft-count">
           {d.count(state.rows.length)}
         </span>
-        <span className={styles.logAction} ref={logButtonRef}>
-          <Button
-            variant="secondary"
-            data-testid="worklog-board-log"
-            disabled={!log.enabled}
-            {...(log.hint !== null ? { "aria-describedby": logHintId } : {})}
-            onClick={() => {
-              if (log.enabled) onLog();
-            }}
-          >
-            {copy.board.log}
-          </Button>
-        </span>
       </div>
-      {log.hint !== null ? (
-        <p id={logHintId} className={`${styles.muted} t-meta`} data-testid="worklog-board-log-hint" data-reason={log.hint}>
-          {copy.board.logHint[log.hint]}
-        </p>
-      ) : null}
       {state.rows.length === 0 ? (
         <p className={`${styles.muted} t-body`} data-testid="worklog-board-draft-empty">
           {d.empty}
         </p>
       ) : (
         <>
-          <div className={`${styles.entryGrid} ${styles.columns} t-meta`} aria-hidden="true">
-            <span>{d.columns.ticket}</span>
-            <span>{d.columns.ref}</span>
-            <span>{d.columns.duration}</span>
-          </div>
           {state.rows.map((row, i) => (
             <EntryRow
               key={row.key}
@@ -108,12 +101,13 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
               onEdit={onEdit}
               onBlurDuration={onBlurDuration}
               onRemove={onRemove}
+              check={lineCheckView(checks, row)}
             />
           ))}
         </>
       )}
       <div className={styles.addLine}>
-        <Button variant="secondary" data-testid="worklog-board-add" disabled={full} onClick={onAdd}>
+        <Button variant={variantOf("add")} data-testid="worklog-board-add" disabled={full} onClick={onAdd}>
           <IconPlus />
           {d.add}
         </Button>
@@ -124,8 +118,7 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
         ) : null}
       </div>
 
-      <div className={styles.saveBar}>
-        <div role="alert" className={styles.live}>
+      <div role="alert" className={styles.live}>
           {state.conflict !== null ? (
             <Notice
               variant="warning"
@@ -143,14 +136,22 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
               <p>{copy.board.conflict.body(state.conflict.version ?? 0)}</p>
             </Notice>
           ) : null}
-        </div>
-        <div className={styles.saveLine}>
+      </div>
+      <div className={styles.saveBar}>
           {dirty ? (
             <span className={`${styles.dirtyBadge} t-meta`} data-testid="worklog-board-dirty">
               {copy.board.dirty}
             </span>
           ) : null}
           <div role="status" className={styles.live}>
+            {state.discarded !== null ? (
+              <p className={`${styles.note} ${styles.muted} t-meta`}>
+                <span>{copy.board.discarded}</span>
+                <Button variant="ghost" data-testid="worklog-board-undo-discard" onClick={onUndoDiscard}>
+                  {copy.board.undoDiscard}
+                </Button>
+              </p>
+            ) : null}
             {state.saved !== null && !dirty ? (
               <p className={`${styles.note} ${state.saved.changed ? styles.ok : styles.muted} t-meta`} data-testid="worklog-board-saved" data-changed={String(state.saved.changed)}>
                 <IconCheck />
@@ -164,6 +165,11 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
                 <IconWarn />
                 <span>{copy.board.issues(count)}</span>
               </p>
+            ) : null}
+            {showIssues(state) && hasFieldError(state) ? (
+              <Button variant="ghost" data-testid="worklog-board-first-error" onClick={toFirstError}>
+                {copy.board.firstError}
+              </Button>
             ) : null}
             {formIssues.map((issue) => (
               <p key={issue.path + issue.code} className={`${styles.note} ${styles.failed} t-meta`} data-testid="worklog-board-form-error" data-code={issue.code}>
@@ -186,11 +192,28 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
             <Button variant="secondary" data-testid="worklog-board-discard" disabled={(!dirty && !state.attempted && state.issues.length === 0) || saving} onClick={onDiscard}>
               {copy.board.discard}
             </Button>
-            <Button variant="primary" type="submit" data-testid="worklog-board-save" disabled={saving || state.conflict !== null} {...(saving ? { "aria-busy": true } : {})}>
+            <Button variant={variantOf("save")} type="submit" data-testid="worklog-board-save" disabled={saving || state.conflict !== null} {...(saving ? { "aria-busy": true } : {})}>
               {saving ? copy.board.saving : copy.board.save}
             </Button>
+            <span ref={logButtonRef}>
+              <Button
+                variant={variantOf("log")}
+                data-testid="worklog-board-log"
+                disabled={!log.enabled}
+                {...(log.hint !== null ? { "aria-describedby": logHintId } : {})}
+                onClick={() => {
+                  if (log.enabled) onLog();
+                }}
+              >
+                {copy.board.log}
+              </Button>
+            </span>
           </div>
-        </div>
+          {log.hint !== null ? (
+            <p id={logHintId} className={`${styles.muted} ${styles.logHint} t-meta`} data-testid="worklog-board-log-hint" data-reason={log.hint}>
+              {copy.board.logHint[log.hint]}
+            </p>
+          ) : null}
       </div>
     </form>
   );
@@ -204,9 +227,11 @@ interface EntryRowProps {
   readonly onEdit: (key: string, field: RowField, value: string) => void;
   readonly onBlurDuration: (key: string) => void;
   readonly onRemove: (key: string) => void;
+  /** 192: lần kiểm gần nhất nói gì về dòng này; `null` = không có, hoặc dòng đã sửa sau đó. */
+  readonly check: LineCheckView | null;
 }
 
-function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove }: EntryRowProps) {
+function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, check }: EntryRowProps) {
   const base = useId();
   const d = copy.board.draft;
   const titleId = `${base}-title`;
@@ -222,9 +247,10 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
     const issue = issueOf(field);
     return issue === undefined ? null : { text: issueText(issue), path: issue.path, code: issue.code };
   };
+  const checkId = `${base}-check`;
   const fieldProps = (field: RowField, extra: readonly string[] = []) => {
     const err = errorOf(field);
-    const describedBy = [err !== null ? errorId(field) : null, ...extra].filter((x) => x !== null).join(" ");
+    const describedBy = [err !== null ? errorId(field) : null, check?.fields.has(field) ? checkId : null, ...extra].filter((x) => x !== null).join(" ");
     return {
       ...(err !== null ? { "aria-invalid": true as const } : {}),
       ...(describedBy !== "" ? { "aria-describedby": describedBy } : {}),
@@ -248,23 +274,26 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
       data-from-ai={String(row.fromAi)}
       {...(row.ticketSource !== null ? { "data-ticket-source": row.ticketSource } : {})}
     >
-      <div className={styles.entryHead}>
-        <span className={`${styles.entryTitle} t-body-strong`} id={titleId}>
-          {d.row(index)}
-        </span>
-        {row.fromAi ? <span className={`${styles.aiBadge} t-meta`}>{d.fromAi}</span> : null}
-        <span className={styles.remove}>
-          <IconButton label={d.deleteLabel(index)} data-testid="worklog-board-entry-delete" onClick={() => onRemove(row.key)}>
-            <IconX />
-          </IconButton>
-        </span>
-      </div>
+      {/* 192: tên nhóm a11y vẫn đủ "Dòng N, Từ AI"; mắt đọc số dòng và nhãn "AI". */}
+      <span className="sr-only" id={titleId}>
+        {row.fromAi ? `${d.row(index)}, ${d.fromAi}` : d.row(index)}
+      </span>
+      {index === 1 ? (
+        <div className={`${styles.entryGrid} ${styles.columns} t-meta`} aria-hidden="true">
+          <span>{d.columns.ticket}</span>
+          <span>{d.columns.duration}</span>
+        </div>
+      ) : null}
+      <span className={`${styles.entryNo} t-meta`} aria-hidden="true">
+        {index}
+      </span>
       <div className={styles.entryGrid}>
-        <div className={styles.cell}>
+        <div className={styles.cell} data-label={d.columns.ticket}>
           <input
             className={`${styles.input} ${styles.mono}`}
             type="text"
             aria-label={d.ticketLabel(index)}
+            placeholder={d.ticketPlaceholder}
             data-testid="worklog-board-entry-ticket"
             value={row.ticket}
             autoComplete="off"
@@ -273,32 +302,18 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
             onChange={(e) => onEdit(row.key, "ticket", e.target.value)}
           />
           {showOutside(row) ? (
-            <span className={`${styles.badge} t-meta`} data-testid="worklog-board-entry-outside">
+            <StatusBadge tone="warning" data-testid="worklog-board-entry-outside">
               {d.outside}
-            </span>
+            </StatusBadge>
           ) : null}
-          {errorLine("ticket", errorOf("ticket"))}
         </div>
-        <div className={styles.cell}>
-          <input
-            className={`${styles.input} ${styles.mono}`}
-            type="text"
-            aria-label={d.refLabel(index)}
-            data-testid="worklog-board-entry-ref"
-            value={row.ref}
-            autoComplete="off"
-            spellCheck={false}
-            {...fieldProps("ref")}
-            onChange={(e) => onEdit(row.key, "ref", e.target.value)}
-          />
-          {errorLine("ref", errorOf("ref"))}
-        </div>
-        <div className={styles.cell}>
+        <div className={styles.cell} data-label={d.columns.duration}>
           <input
             className={styles.input}
             type="text"
             inputMode="decimal"
             aria-label={d.durationLabel(index)}
+            placeholder={d.durationPlaceholder}
             data-testid="worklog-board-entry-duration"
             value={row.duration}
             autoComplete="off"
@@ -312,12 +327,24 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
               {d.missing}
             </span>
           ) : null}
-          {errorLine("duration", errorOf("duration"))}
         </div>
+        <span className={styles.remove}>
+          <IconButton label={d.deleteLabel(index)} data-testid="worklog-board-entry-delete" onClick={() => onRemove(row.key)}>
+            <IconX />
+          </IconButton>
+        </span>
+        {errorLine("ticket", errorOf("ticket"))}
+        {errorLine("ref", errorOf("ref"))}
+        {errorLine("duration", errorOf("duration"))}
       </div>
+      {row.fromAi ? (
+        <span className={`${styles.fromAi} t-label`} aria-hidden="true" title={d.fromAi}>
+          {d.fromAiShort}
+        </span>
+      ) : null}
       <textarea
         className={styles.textarea}
-        rows={2}
+        rows={1}
         aria-label={d.descriptionLabel(index)}
         placeholder={d.descriptionPlaceholder}
         data-testid="worklog-board-entry-description"
@@ -326,7 +353,40 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         onChange={(e) => onEdit(row.key, "description", e.target.value)}
       />
       {errorLine("description", errorOf("description"))}
+      {check !== null ? <CheckNote id={checkId} check={check} /> : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}
+    </div>
+  );
+}
+
+/** Lý do của lần kiểm vừa rồi, đúng câu của hộp log. */
+function CheckNote({ id, check }: { readonly id: string; readonly check: LineCheckView }) {
+  const t = copy.logBatch;
+  const has = (code: string): boolean => check.blocks.some((b) => b.code === code);
+  return (
+    <div id={id} className={`${styles.check} t-meta`} data-testid="worklog-board-entry-check">
+      {check.blocks.length > 0 ? (
+        <p className={styles.checkLead}>
+          <span className={styles.failed}>{copy.board.checkBlocked}</span>
+          {check.blocks.map((b) => (
+            <StatusBadge key={b.code} tone="failed" data-code={b.code}>
+              {b.label}
+            </StatusBadge>
+          ))}
+        </p>
+      ) : null}
+      {check.failure !== null ? (
+        <>
+          <p className={styles.checkLead}>
+            <span className={styles.failed}>{copy.board.checkFailed}</span>
+            <StatusBadge tone={check.failure.status === "failed" ? "failed" : "warning"}>{t.status[check.failure.status]}</StatusBadge>
+          </p>
+          {check.failure.lines.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </>
+      ) : null}
+      {has("ticket_not_found") ? <p className={styles.muted}>{t.ticketNotFoundHelp}</p> : null}
     </div>
   );
 }

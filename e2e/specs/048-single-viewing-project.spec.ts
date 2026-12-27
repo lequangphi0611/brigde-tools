@@ -421,13 +421,13 @@ test("AC-24 Ô project trên sidebar", async ({ page, harness }) => {
     await expect(sidebarProject(page)).toHaveAttribute("href", "/projects");
   }
 
-  // Ngoài nhóm "Issue Translator", đặt trước nhóm "Công cụ".
+  // Ngoài nhóm "Issue Translator", đặt trước các nhóm tool của menu.
   await open(page);
   await expect(sidebarProject(page)).toBeVisible(T10);
   const sidebar = page.getByTestId("app-sidebar");
   await expect(sidebar.getByRole("navigation", { name: "Điều hướng" }).getByTestId("sidebar-project")).toHaveCount(0);
   const projectBox = await sidebarProject(page).boundingBox();
-  const toolsBox = await sidebar.getByText("Công cụ", { exact: true }).boundingBox();
+  const toolsBox = await sidebar.getByRole("navigation", { name: "Điều hướng" }).boundingBox();
   expect(projectBox).not.toBeNull();
   expect(toolsBox).not.toBeNull();
   expect(projectBox!.y).toBeLessThan(toolsBox!.y);

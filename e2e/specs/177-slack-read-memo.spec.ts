@@ -385,10 +385,10 @@ test("AC-8 Vào màn từ shell: mục Memo ngay sau Chọn channel, là trang h
   const tool = page.getByTestId("app-sidebar").locator(`li[data-tool="${TOOL}"]`);
   await expect(tool).toBeVisible(T10);
   await expect
-    .poll(() => tool.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
+    .poll(() => page.getByTestId("app-sidebar").locator('[data-testid^="nav-catchup-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
 
-  const nav = tool.getByTestId("nav-catchup-memos");
+  const nav = page.getByTestId("app-sidebar").getByTestId("nav-catchup-memos");
   await expect(nav).toHaveText(/Memo/);
   await nav.click();
   await expect(page).toHaveURL(/\/slack-catchup$/, T10);
@@ -398,7 +398,7 @@ test("AC-8 Vào màn từ shell: mục Memo ngay sau Chọn channel, là trang h
   await listRow(page, id).getByTestId("catchup-memos-open").click();
   await expect(page).toHaveURL(new RegExp(`${memoUrl(id)}$`), T10);
   await expect(nav).toHaveAttribute("aria-current", "page");
-  await expect(tool.getByTestId("nav-catchup-channels")).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-catchup-channels")).not.toHaveAttribute("aria-current", "page");
 });
 
 test("AC-8 Member chưa được cấp tool: trang chưa được cấp quyền, không request memo nào", async ({ page, context, baseURL, harness }) => {
@@ -1305,4 +1305,26 @@ test("AC-21 Dữ liệu tự tải lại, kể cả khi lỗi: giữ vị trí c
   await expect(page.getByTestId("catchup-memo-page-error")).toHaveCount(0);
   expect(await state()).toEqual(before);
   await expect(toggle).toBeFocused();
+});
+
+// ---- 192: danh sách và mục lục ----
+
+test("192 AC-26 Danh sách có nút Tạo memo; mục lục tô mục đang đọc và có cả ở màn hẹp", async ({ page, harness }) => {
+  const ids = await seed(page.request);
+  const id = await seedAt(harness, page.request, richMemo(ids));
+  await openList(page);
+  await expect(page.getByTestId("catchup-memos-create")).toHaveAttribute("href", "/slack-catchup/channels");
+
+  await openMemo(page, id);
+  const toc = page.getByTestId("catchup-toc");
+  const coverage = toc.getByRole("button", { name: /Đã đọc những gì/ });
+  await expect(toc.getByRole("button", { name: /Đang chờ bạn/ })).toHaveAttribute("aria-current", "true", T10);
+  await coverage.click();
+  await expect(page.getByRole("heading", { level: 2, name: /Đã đọc những gì/ })).toBeFocused();
+  await expect(toc.getByRole("button", { name: /Đang chờ bạn/ })).not.toHaveAttribute("aria-current", "true");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(toc.getByRole("button", { name: /Đang chờ bạn/ })).toBeVisible(T10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

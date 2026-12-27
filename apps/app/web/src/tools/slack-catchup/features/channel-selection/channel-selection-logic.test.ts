@@ -16,6 +16,7 @@ import {
   selectedInRow,
   selectedViews,
   sourceView,
+  startOfRange,
   type Channel,
   type ChannelSource,
   selectionInputProblems,
@@ -248,5 +249,13 @@ describe("176f AC-16 kiểm trước khi mở hộp xác nhận", () => {
     expect(reasons(6, "2026-11-26", "2026-11-25")).toEqual(["too_many_channels", "from_after_to"]);
     expect(reasons(1, "2026-10-01", "2026-11-25")).toEqual(["range_too_long"]);
     expect(reasons(1, "2026-11-24", "2026-12-02")).toEqual(["date_in_future"]);
+  });
+});
+
+describe("192 AC-27 chọn nhanh khoảng ngày", () => {
+  it("gồm cả hai đầu, qua tháng; ngày sai thì null", () => {
+    expect(startOfRange("2026-12-11", 3)).toBe("2026-12-09");
+    expect(startOfRange("2026-03-02", 7)).toBe("2026-02-24");
+    expect(startOfRange("", 3)).toBeNull();
   });
 });

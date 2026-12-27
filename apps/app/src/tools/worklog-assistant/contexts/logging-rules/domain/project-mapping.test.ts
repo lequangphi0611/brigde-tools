@@ -8,7 +8,6 @@ function input(p: Partial<Omit<ProjectMappingInput, "signals">> & { jiraPrefixes
     defaultLogTicket: p.defaultLogTicket ?? null,
     workTypeTickets: p.workTypeTickets ?? [],
     signals: { jiraPrefixes: p.jiraPrefixes ?? [], repos: p.repos ?? [], keywords: p.keywords ?? [] },
-    referencePatterns: p.referencePatterns ?? ["X-{số}"],
   };
 }
 const range = <T>(n: number, f: (k: number) => T): T[] => Array.from({ length: n }, (_, k) => f(k));
@@ -30,9 +29,8 @@ const RULES_INPUT: ProjectMappingInput[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: ["https://ghes.e2e.test/sao-mai/{ten}/issues/{so}", "sao-mai/{tên}#{số}"],
   },
-  { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
 ];
 
 describe("093 parseLogTicket (D-1)", () => {
@@ -54,9 +52,8 @@ describe("093 parseProjectMappings: chuẩn hoá (D-2, AC-9)", () => {
         defaultLogTicket: "SMLOG-1",
         workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
         signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-        referencePatterns: ["https://ghes.e2e.test/sao-mai/{tên}/issues/{số}", "sao-mai/{tên}#{số}"],
       },
-      { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+      { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
     ]);
   });
 
@@ -67,17 +64,15 @@ describe("093 parseProjectMappings: chuẩn hoá (D-2, AC-9)", () => {
     expect(issuesOf([input({ project: "sao mai ấn" }), input({ project: nfd })])).toEqual([{ path: "rows.1.project", code: "duplicate_project" }]);
   });
 
-  it("gộp trùng sau chuẩn hoá: tiền tố khác hoa thường, mẫu bí danh, giữ lần đầu và thứ tự; repo, từ khoá so phân biệt hoa thường", () => {
+  it("gộp trùng sau chuẩn hoá: tiền tố khác hoa thường, giữ lần đầu và thứ tự; repo, từ khoá so phân biệt hoa thường", () => {
     const [row] = rowsOf([
       input({
         jiraPrefixes: ["b", "A", " a ", "B"],
         repos: ["org/x", "org/X", "org/x"],
         keywords: ["họp", "Họp", " họp "],
-        referencePatterns: ["CORE-{so}", "org/{ten}#{so}", "https://ghes.e2e.test/a.b/{tên}/issues/{số}?x=(1)*", "CORE-{số}"],
       }),
     ]);
     expect(row?.signals).toEqual({ jiraPrefixes: ["B", "A"], repos: ["org/x", "org/X"], keywords: ["họp", "Họp"] });
-    expect(row?.referencePatterns).toEqual(["CORE-{số}", "org/{tên}#{số}", "https://ghes.e2e.test/a.b/{tên}/issues/{số}?x=(1)*"]);
   });
 
   it("bộ rỗng hợp lệ", () => {
@@ -94,7 +89,7 @@ describe("093 parseProjectMappings: lỗi (D-2, AC-9)", () => {
     const rows: ProjectMappingInput[] = [
       { ...RULES_INPUT[0]!, defaultLogTicket: "", workTypeTickets: [{ workType: "họp", ticket: "SM 2" }, { workType: "Họp", ticket: "SMLOG-3" }] },
       RULES_INPUT[1]!,
-      input({ project: "sao mai", referencePatterns: ["X-{số}"] }),
+      input({ project: "sao mai" }),
     ];
     expect(issuesOf(rows)).toEqual([
       { path: "rows.0.defaultLogTicket", code: "log_ticket_required" },
@@ -110,27 +105,10 @@ describe("093 parseProjectMappings: lỗi (D-2, AC-9)", () => {
     expect(issuesOf([input({ kind: "B", defaultLogTicket: "SM 1" })])).toEqual([{ path: "rows.0.defaultLogTicket", code: "invalid_ticket" }]);
   });
 
-  it("AC-5: mọi lỗi mẫu của một dòng trả đủ một lần, chỉ số theo dòng gửi lên", () => {
-    expect(issuesOf([input({ referencePatterns: ["CORE-123", "CORE-{số} x", "CORE-{id}", "CORE-{số", "{tên}{số}", "{số}"] })])).toEqual([
-      { path: "rows.0.referencePatterns.0", code: "pattern_no_placeholder" },
-      { path: "rows.0.referencePatterns.1", code: "pattern_whitespace" },
-      { path: "rows.0.referencePatterns.2", code: "pattern_unknown_placeholder" },
-      { path: "rows.0.referencePatterns.3", code: "pattern_unknown_placeholder" },
-      { path: "rows.0.referencePatterns.4", code: "pattern_adjacent_placeholders" },
-      { path: "rows.0.referencePatterns.5", code: "pattern_no_literal" },
-    ]);
-  });
-
-  it("0 mẫu (rỗng, chỉ dòng trống) → patterns_required ở cả danh sách", () => {
-    expect(issuesOf([input({ referencePatterns: [] })])).toEqual([{ path: "rows.0.referencePatterns", code: "patterns_required" }]);
-    expect(issuesOf([input({ referencePatterns: ["", "  "] })])).toEqual([{ path: "rows.0.referencePatterns", code: "patterns_required" }]);
-  });
-
   it("chỉ số đường dẫn theo danh sách gửi lên (trước khi bỏ rỗng/gộp trùng)", () => {
-    expect(issuesOf([input({ jiraPrefixes: ["", "AB", "AB", "1AB"], repos: ["", "a b"], referencePatterns: ["", "X-{số}", "CORE-1"] })])).toEqual([
+    expect(issuesOf([input({ jiraPrefixes: ["", "AB", "AB", "1AB"], repos: ["", "a b"] })])).toEqual([
       { path: "rows.0.signals.jiraPrefixes.3", code: "invalid_prefix" },
       { path: "rows.0.signals.repos.1", code: "has_whitespace" },
-      { path: "rows.0.referencePatterns.2", code: "pattern_no_placeholder" },
     ]);
   });
 
@@ -161,7 +139,7 @@ describe("093 parseProjectMappings: lỗi (D-2, AC-9)", () => {
   it("nhiều lỗi ở nhiều dòng theo thứ tự đường dẫn: rows trước, rồi từng dòng theo thứ tự trường", () => {
     const rows = [
       ...range(50, (i) => input({ project: `P${i}` })),
-      input({ project: "", kind: "B", workTypeTickets: [{ workType: "x", ticket: "bad" }], jiraPrefixes: ["1"], repos: ["a b"], keywords: ["\u0007"], referencePatterns: ["X"] }),
+      input({ project: "", kind: "B", workTypeTickets: [{ workType: "x", ticket: "bad" }], jiraPrefixes: ["1"], repos: ["a b"], keywords: ["\u0007"] }),
     ];
     expect(issuesOf(rows)).toEqual([
       { path: "rows", code: "too_many" },
@@ -171,12 +149,11 @@ describe("093 parseProjectMappings: lỗi (D-2, AC-9)", () => {
       { path: "rows.50.signals.jiraPrefixes.0", code: "invalid_prefix" },
       { path: "rows.50.signals.repos.0", code: "has_whitespace" },
       { path: "rows.50.signals.keywords.0", code: "invalid_text" },
-      { path: "rows.50.referencePatterns.0", code: "pattern_no_placeholder" },
     ]);
   });
 
   it("tối đa 100 lỗi", () => {
-    const issues = issuesOf(range(51, () => input({ project: "", referencePatterns: [] })));
+    const issues = issuesOf(range(51, () => input({ project: "", defaultLogTicket: "SM 1" })));
     expect(issues).toHaveLength(RULE_SET_LIMITS.issues);
     expect(issues[0]).toEqual({ path: "rows", code: "too_many" });
     expect(issues[1]).toEqual({ path: "rows.0.project", code: "required" });
@@ -202,11 +179,6 @@ describe("093 parseProjectMappings: biên (AC-9)", () => {
     expect(issuesOf([input({ keywords: items(21, (k) => `k${k}`) })])).toEqual([{ path: "rows.0.signals.keywords", code: "too_many" }]);
   });
 
-  it("10/11 mẫu", () => {
-    expect(issuesOf([input({ referencePatterns: range(10, (k) => `R${k}-{số}`) })])).toEqual([]);
-    expect(issuesOf([input({ referencePatterns: range(11, (k) => `R${k}-{số}`) })])).toEqual([{ path: "rows.0.referencePatterns", code: "too_many" }]);
-  });
-
   it("độ dài 100/101 (dự án, loại việc, từ khoá), 200/201 (repo)", () => {
     expect(issuesOf([input({ project: "ấ".repeat(100) })])).toEqual([]);
     expect(issuesOf([input({ project: "a".repeat(101) })])).toEqual([{ path: "rows.0.project", code: "too_long" }]);
@@ -217,13 +189,7 @@ describe("093 parseProjectMappings: biên (AC-9)", () => {
     expect(issuesOf([input({ repos: ["r".repeat(201)] })])).toEqual([{ path: "rows.0.signals.repos.0", code: "too_long" }]);
   });
 
-  it("300/301 (mẫu)", () => {
-    const at300 = `X-{số}${"a".repeat(294)}`;
-    expect(issuesOf([input({ referencePatterns: [at300] })])).toEqual([]);
-    expect(issuesOf([input({ referencePatterns: [`${at300}a`] })])).toEqual([{ path: "rows.0.referencePatterns.0", code: "too_long" }]);
-  });
-
-  it("payload tối đa của e2e AC-6 (50 dòng × 20 loại việc, 20 mục mỗi dấu hiệu, 10 mẫu) giữ nguyên dạng", () => {
+  it("payload tối đa của e2e AC-6 (50 dòng × 20 loại việc, 20 mục mỗi dấu hiệu) giữ nguyên dạng", () => {
     const full = range(50, (i) =>
       input({
         project: `Dự án ${i + 1}`,
@@ -233,7 +199,6 @@ describe("093 parseProjectMappings: biên (AC-9)", () => {
         jiraPrefixes: range(20, (k) => `P${k + 1}`),
         repos: range(20, (k) => `org/repo-${k + 1}`),
         keywords: range(20, (k) => `từ khoá ${k + 1}`),
-        referencePatterns: range(10, (k) => `R${k + 1}-{số}`),
       }),
     );
     expect(rowsOf(full)).toEqual(full);

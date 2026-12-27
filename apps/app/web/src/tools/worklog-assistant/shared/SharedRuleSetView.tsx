@@ -78,18 +78,6 @@ export function SharedRuleSetView({ ruleSet, testIdPrefix, withHeader, headingLe
                       ))
                     )}
                   </dd>
-                  <dt className={styles.term}>{viewCopy.label.patterns}</dt>
-                  <dd className={styles.value}>
-                    {row.patterns.length === 0 ? (
-                      <Blank />
-                    ) : (
-                      row.patterns.map((p, j) => (
-                        <span key={j} className={`${styles.line} ${styles.mono}`}>
-                          {p}
-                        </span>
-                      ))
-                    )}
-                  </dd>
                 </dl>
               </li>
             );

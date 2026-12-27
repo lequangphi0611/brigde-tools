@@ -55,7 +55,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: WorkTypeTicket[];
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 interface RuleSetDto {
   id: number;
@@ -72,7 +71,6 @@ function mapping(p: {
   jiraPrefixes?: string[];
   repos?: string[];
   keywords?: string[];
-  referencePatterns: string[];
 }): ProjectMapping {
   return {
     project: p.project,
@@ -80,13 +78,9 @@ function mapping(p: {
     defaultLogTicket: p.defaultLogTicket ?? null,
     workTypeTickets: p.workTypeTickets ?? [],
     signals: { jiraPrefixes: p.jiraPrefixes ?? [], repos: p.repos ?? [], keywords: p.keywords ?? [] },
-    referencePatterns: p.referencePatterns,
   };
 }
 
-const GHES_PATTERN_ALIAS = "https://ghes.e2e.test/sao-mai/{ten}/issues/{so}";
-const GHES_PATTERN = "https://ghes.e2e.test/sao-mai/{tên}/issues/{số}";
-const ORG_PATTERN = "sao-mai/{tên}#{số}";
 
 /** RULES_INPUT (chưa chuẩn hoá): gửi qua UI hoặc API. */
 const RULES_INPUT: ProjectMapping[] = [
@@ -96,7 +90,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: [GHES_PATTERN_ALIAS, ORG_PATTERN],
   },
   {
     project: "Core API",
@@ -104,7 +97,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 /** Dạng chuẩn của RULES_INPUT. */
@@ -117,23 +109,22 @@ const RULES_V1: ProjectMapping[] = [
     jiraPrefixes: ["SM"],
     repos: ["sao-mai/web"],
     keywords: ["sao mai"],
-    referencePatterns: [GHES_PATTERN, ORG_PATTERN],
   }),
-  mapping({ project: "Core API", kind: "A", defaultLogTicket: null, jiraPrefixes: ["CORE"], referencePatterns: ["CORE-{số}"] }),
+  mapping({ project: "Core API", kind: "A", defaultLogTicket: null, jiraPrefixes: ["CORE"] }),
 ];
-/** AC-3: thêm mẫu "SM-{số}" cho Sao Mai. */
-const SM_PATTERN = "SM-{số}";
-function withSaoMaiPatterns(rows: ProjectMapping[], extra: string): ProjectMapping[] {
-  return rows.map((r, i) => (i === 0 ? { ...r, referencePatterns: [...r.referencePatterns, extra] } : r));
+/** AC-3: thêm từ khoá "SM web" cho Sao Mai. */
+const SM_KEYWORD = "SM web";
+function withSaoMaiKeyword(rows: ProjectMapping[], extra: string): ProjectMapping[] {
+  return rows.map((r, i) => (i === 0 ? { ...r, signals: { ...r.signals, keywords: [...r.signals.keywords, extra] } } : r));
 }
-const RULES_V2_AC3 = withSaoMaiPatterns(RULES_V1, SM_PATTERN);
+const RULES_V2_AC3 = withSaoMaiKeyword(RULES_V1, SM_KEYWORD);
 
 // ---- Copy chính xác (mục UI của spec, GATE 2) ----
 
 const TITLE = "Bộ rule log work";
 const HOME_LINK = "Bộ rule log work";
 const HOME_LINK_DESC =
-  "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log, dấu hiệu nhận diện và mẫu tham chiếu. Không cần kết nối Jira.";
+  "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log và dấu hiệu nhận diện. Không cần kết nối Jira.";
 const NEVER_SAVED = "Chưa lưu lần nào";
 const HEADER = (v: number, at: string) => `Phiên bản ${v} · Lưu lúc ${at} (giờ VN)`;
 const EMPTY = "Chưa có dự án nào. Thêm dự án đầu tiên để khai báo cách log work của bạn.";
@@ -153,12 +144,6 @@ const ERR = {
   invalid_ticket: "Ticket không đúng dạng khoá Jira, vd ABC-123.",
   duplicate_work_type: "Trùng với một loại việc phía trên của dự án này.",
   duplicate_project: "Trùng tên với một dự án phía trên.",
-  patterns_required: "Cần ít nhất một mẫu tham chiếu.",
-  pattern_whitespace: "Mẫu không được có khoảng trắng.",
-  pattern_unknown_placeholder: "Chỉ dùng chỗ trống {số} hoặc {tên}, dấu { } phải đủ cặp.",
-  pattern_no_placeholder: "Mẫu cần ít nhất một chỗ trống {số} hoặc {tên}.",
-  pattern_adjacent_placeholders: "Hai chỗ trống không được đứng liền nhau.",
-  pattern_no_literal: "Mẫu cần có ký tự cố định ngoài chỗ trống, vd ABC-{số}.",
 } as const;
 
 // ---- Dựng trạng thái "Given" (như 090–092) ----
@@ -269,7 +254,7 @@ const errorAt = (scope: Locator | Page, path: string) => scope.locator(`[data-te
 async function navIds(page: Page): Promise<Array<string | null>> {
   return page
     .getByTestId("app-sidebar")
-    .locator(`li[data-tool="${TOOL}"] [data-testid^="nav-worklog-"]`)
+    .locator('[data-testid^="nav-worklog-"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
 }
 async function openRules(page: Page) {
@@ -348,7 +333,6 @@ async function addRow(page: Page, index: number, m: ProjectMapping) {
   await r.getByTestId("worklog-rules-prefixes").fill(m.signals.jiraPrefixes.join("\n"));
   await r.getByTestId("worklog-rules-repos").fill(m.signals.repos.join("\n"));
   await r.getByTestId("worklog-rules-keywords").fill(m.signals.keywords.join("\n"));
-  await r.getByTestId("worklog-rules-patterns").fill(m.referencePatterns.join("\n"));
 }
 /** Thẻ dự án `i` hiện đúng `m` (dạng chuẩn). */
 async function expectRow(page: Page, i: number, m: ProjectMapping) {
@@ -367,7 +351,6 @@ async function expectRow(page: Page, i: number, m: ProjectMapping) {
   await expect(r.getByTestId("worklog-rules-prefixes")).toHaveValue(m.signals.jiraPrefixes.join("\n"));
   await expect(r.getByTestId("worklog-rules-repos")).toHaveValue(m.signals.repos.join("\n"));
   await expect(r.getByTestId("worklog-rules-keywords")).toHaveValue(m.signals.keywords.join("\n"));
-  await expect(r.getByTestId("worklog-rules-patterns")).toHaveValue(m.referencePatterns.join("\n"));
 }
 async function expectRows(page: Page, rows: ProjectMapping[]) {
   await expect(page.getByTestId("worklog-rules-row")).toHaveCount(rows.length, T10);
@@ -421,10 +404,10 @@ test("AC-1 Lối vào và trạng thái trống, không cần Jira", async ({ pa
   await mai.page.getByTestId("worklog-home-rules-link").click();
   await expect(mai.page).toHaveURL(/\/worklog-assistant\/rules$/, T10);
   await expectEmptyPage(mai.page);
-  // Không mục nav mới; "Kết nối Jira" sáng ở trang rule.
-  await expect(mai.page.getByTestId("nav-worklog-home")).toHaveAttribute("aria-current", "page");
+  // (192) Bộ rule có mục riêng, sáng ở trang rule.
+  await expect(mai.page.getByTestId("nav-worklog-rules")).toHaveAttribute("aria-current", "page");
   await expect(mai.page.getByTestId("nav-worklog-day")).not.toHaveAttribute("aria-current", "page");
-  await expect.poll(() => navIds(mai.page), T10).toEqual(["nav-worklog-day", "nav-worklog-home"]);
+  await expect.poll(() => navIds(mai.page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
 
   const res = await mai.page.request.get(RULES_API);
   expect(res.status()).toBe(200);
@@ -434,21 +417,23 @@ test("AC-1 Lối vào và trạng thái trống, không cần Jira", async ({ pa
   await settle(mai.page);
   expect(await jiraCounters(harness), "trang rule không gọi Jira").toEqual(before);
 
-  // Địa chỉ Jira đã đặt và mai đã kết nối: trang Kết nối Jira ở `ready`, link vẫn có.
+  // Địa chỉ Jira đã đặt và mai đã kết nối: trang Kết nối Jira ở `ready`, vẫn vào được trang rule.
   await seedJiraUrl(page.request);
   await harness.setJiraMyself({ token: T_MAI, user: J_MAI });
   await connectViaApi(mai.page.request, T_MAI);
   await mai.page.goto(HOME_URL);
   await expect(mai.page.getByTestId("worklog-home")).toHaveAttribute("data-state", "ready", T10);
   await expect(mai.page.getByTestId("worklog-jira-connection")).toHaveAttribute("data-state", "connected", T10);
-  await expectHomeLink(mai.page);
+  // (192) Đã kết nối thì lối vào là mục menu, không còn khối link trên trang.
+  await expect(mai.page.getByTestId("worklog-home-rules")).toHaveCount(0);
+  await expect(mai.page.getByTestId("nav-worklog-rules")).toHaveAttribute("href", RULES_URL);
   await settle(mai.page);
   const connected = await jiraCounters(harness);
 
-  await mai.page.getByTestId("worklog-home-rules-link").click();
+  await mai.page.getByTestId("nav-worklog-rules").click();
   await expect(mai.page).toHaveURL(/\/worklog-assistant\/rules$/, T10);
   await expectEmptyPage(mai.page);
-  await expect(mai.page.getByTestId("nav-worklog-home")).toHaveAttribute("aria-current", "page");
+  await expect(mai.page.getByTestId("nav-worklog-rules")).toHaveAttribute("aria-current", "page");
   expect(await ruleSetOf(mai.page.request)).toBeNull();
   await settle(mai.page);
   expect(await jiraCounters(harness), "trang rule không gọi Jira (đã kết nối)").toEqual(connected);
@@ -498,9 +483,9 @@ test("AC-3 Mỗi lần lưu có thay đổi là một phiên bản; không đổ
   await expectHeader(page, 1, "10:00 11/12/2026");
   await expectRows(page, RULES_V1);
 
-  // Thêm mẫu "SM-{số}" cho Sao Mai, lưu lúc 11:30 giờ VN.
+  // Thêm từ khoá "SM web" cho Sao Mai, lưu lúc 11:30 giờ VN.
   await harness.setClock(LATER);
-  await rowOf(page, 0).getByTestId("worklog-rules-patterns").fill(RULES_V2_AC3[0]!.referencePatterns.join("\n"));
+  await rowOf(page, 0).getByTestId("worklog-rules-keywords").fill(RULES_V2_AC3[0]!.signals.keywords.join("\n"));
   await expectDirty(page);
   const first = await clickSave(page);
   expect(first.body.status, first.body.text).toBe(200);
@@ -519,7 +504,7 @@ test("AC-3 Mỗi lần lưu có thay đổi là một phiên bản; không đổ
   await expectRuleSet(page.request, 2, LATER_ISO, RULES_V2_AC3);
 
   // Khác dạng gõ nhưng cùng dạng chuẩn: changed false.
-  const raw = await putRules(page.request, { baseVersion: 2, rows: withSaoMaiPatterns(RULES_INPUT, SM_PATTERN) });
+  const raw = await putRules(page.request, { baseVersion: 2, rows: withSaoMaiKeyword(RULES_INPUT, SM_KEYWORD) });
   expect(raw.status, raw.text).toBe(200);
   expect(raw.json).toEqual({ changed: false, ruleSet: { id: expect.any(Number), version: 2, savedAt: LATER_ISO, rows: RULES_V2_AC3 } });
 
@@ -554,7 +539,7 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   await wtRowOf(sm, 1).getByTestId("worklog-rules-work-type").fill("Họp");
   await wtRowOf(sm, 1).getByTestId("worklog-rules-work-type-ticket").fill("SMLOG-3");
   // Thêm dự án thứ ba kiểu A tên "sao mai" (trùng, khác hoa thường) với mẫu "X-{số}".
-  await addRow(page, 2, mapping({ project: "sao mai", kind: "A", referencePatterns: ["X-{số}"] }));
+  await addRow(page, 2, mapping({ project: "sao mai", kind: "A" }));
 
   const { body } = await clickSave(page);
   expect(body.status, body.text).toBe(400);
@@ -602,7 +587,6 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   await expect(wtRowOf(sm, 1).getByTestId("worklog-rules-work-type-ticket")).toHaveValue("SMLOG-3");
   await expect(third.getByTestId("worklog-rules-project")).toHaveValue("sao mai");
   await expect(third.getByTestId("worklog-rules-kind-a")).toBeChecked();
-  await expect(third.getByTestId("worklog-rules-patterns")).toHaveValue("X-{số}");
 
   // Sửa một ô: lỗi của ô đó mất, tóm tắt đếm lỗi còn lại.
   await sm.getByTestId("worklog-rules-default-ticket").fill("SMLOG-1");
@@ -623,7 +607,7 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   const v2: ProjectMapping[] = [
     { ...RULES_V1[0]!, workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }, { workType: "review", ticket: "SMLOG-3" }] },
     RULES_V1[1]!,
-    mapping({ project: "Sao Mai 2", kind: "A", referencePatterns: ["X-{số}"] }),
+    mapping({ project: "Sao Mai 2", kind: "A" }),
   ];
   await expectRuleSet(page.request, 2, NOW_ISO, v2);
   await expectRows(page, v2);
@@ -639,59 +623,17 @@ test("AC-4 Lỗi kiểm dòng ánh xạ hiện đúng ô, không lưu gì", asyn
   await expectRow(page, 0, v3[0]!);
 });
 
-test("AC-5 Mẫu tham chiếu: cú pháp hợp lệ và các lỗi", async ({ page, context, baseURL, harness }) => {
+test("192 AC-29 Bộ rule không còn mẫu tham chiếu: dự án lưu được mà không cần khai mẫu", async ({ page, context, baseURL, harness }) => {
   await standard(harness);
   await actAs(harness, context, baseURL!, MAI);
   await openRules(page);
   await expectEmptyPage(page);
-  await addRow(page, 0, mapping({ project: "Core API", kind: "A", referencePatterns: [] }));
-  const row = rowOf(page, 0);
-  const patterns = row.getByTestId("worklog-rules-patterns");
-
-  // Mỗi dòng của ô mẫu một ca sai; "Dòng k" = dòng thứ k của ô.
-  const bad: Array<[string, keyof typeof ERR]> = [
-    ["CORE-123", "pattern_no_placeholder"],
-    ["CORE-{số} x", "pattern_whitespace"],
-    ["CORE-{id}", "pattern_unknown_placeholder"],
-    ["CORE-{số", "pattern_unknown_placeholder"],
-    ["{tên}{số}", "pattern_adjacent_placeholders"],
-    ["{số}", "pattern_no_literal"],
-  ];
-  await patterns.fill(bad.map(([p]) => p).join("\n"));
-  const first = await clickSave(page);
-  expect(first.body.status, first.body.text).toBe(400);
-  expect(first.body.json).toEqual({
-    error: "invalid_rule_set",
-    issues: bad.map(([, code], k) => ({ path: `rows.0.referencePatterns.${k}`, code })),
-  });
-  await expectIssues(page, bad.length);
-  await expect.poll(() => fieldErrors(row), T10).toEqual(
-    bad.map(([, code], k) => ({ path: `rows.0.referencePatterns.${k}`, code, text: LINE(k + 1, ERR[code]) })),
-  );
-  await expect(patterns).toHaveAttribute("aria-invalid", "true");
-  await expect(patterns).toHaveAccessibleDescription(new RegExp(escapeRe(LINE(1, ERR.pattern_no_placeholder))));
-  await expect(page.getByTestId("worklog-rules-version")).toHaveText(NEVER_SAVED);
-  expect(await ruleSetOf(page.request), "không phiên bản nào được tạo").toBeNull();
-
-  // Ô mẫu trống: lỗi cả ô (không có "Dòng k").
-  await patterns.fill("");
-  const empty = await clickSave(page);
-  expect(empty.body.status, empty.body.text).toBe(400);
-  expect(empty.body.json).toEqual({ error: "invalid_rule_set", issues: [{ path: "rows.0.referencePatterns", code: "patterns_required" }] });
-  await expectIssues(page, 1);
-  await expect.poll(() => fieldErrors(row), T10).toEqual([{ path: "rows.0.referencePatterns", code: "patterns_required", text: ERR.patterns_required }]);
-  await expect(patterns).toHaveAttribute("aria-invalid", "true");
-  expect(await ruleSetOf(page.request)).toBeNull();
-
-  // Bí danh, ký tự regex là ký tự thường, mục trùng dạng chuẩn được gộp.
-  const URL_PATTERN = "https://ghes.e2e.test/a.b/{tên}/issues/{số}?x=(1)*";
-  await patterns.fill(["CORE-{so}", "org/{ten}#{so}", URL_PATTERN, "CORE-{số}"].join("\n"));
-  const ok = await clickSave(page);
-  expect(ok.body.status, ok.body.text).toBe(200);
+  const want = mapping({ project: "Core API", kind: "A" });
+  await addRow(page, 0, want);
+  await expect(page.getByTestId("worklog-rules")).not.toContainText(/mẫu tham chiếu/i);
+  const saved = await clickSave(page);
+  expect(saved.body.status, saved.body.text).toBe(200);
   await expectSaved(page, 1, true);
-  const want = mapping({ project: "Core API", kind: "A", referencePatterns: ["CORE-{số}", "org/{tên}#{số}", URL_PATTERN] });
-  await expect(patterns).toHaveValue(want.referencePatterns.join("\n"));
-  await expectRows(page, [want]);
   await expectRuleSet(page.request, 1, NOW_ISO, [want]);
 });
 
@@ -699,7 +641,7 @@ test("AC-6 Giới hạn và thân request (API)", async ({ page, context, baseUR
   await standard(harness);
   await actAs(harness, context, baseURL!, MAI);
   const api = page.request;
-  const ok = (project: string, extra: Partial<Parameters<typeof mapping>[0]> = {}) => mapping({ project, referencePatterns: ["X-{số}"], ...extra });
+  const ok = (project: string, extra: Partial<Parameters<typeof mapping>[0]> = {}) => mapping({ project, ...extra });
   const range = <T>(n: number, f: (k: number) => T): T[] => Array.from({ length: n }, (_, k) => f(k));
   const expectRuleSetError = async (rows: unknown[], issues: Array<{ path: string; code: string }>) => {
     const body = await putRules(api, { baseVersion: null, rows });
@@ -713,7 +655,6 @@ test("AC-6 Giới hạn và thân request (API)", async ({ page, context, baseUR
   expect((tooMany.json as { error: string }).error).toBe("invalid_rule_set");
   expect((tooMany.json as { issues: unknown[] }).issues).toContainEqual({ path: "rows", code: "too_many" });
 
-  await expectRuleSetError([ok("Core API", { referencePatterns: range(11, (k) => `R${k + 1}-{số}`) })], [{ path: "rows.0.referencePatterns", code: "too_many" }]);
   await expectRuleSetError([ok("Core API", { jiraPrefixes: range(21, (k) => `P${k + 1}`) })], [{ path: "rows.0.signals.jiraPrefixes", code: "too_many" }]);
   await expectRuleSetError([ok("a".repeat(101))], [{ path: "rows.0.project", code: "too_long" }]);
   await expectRuleSetError([ok("Sao\u0007Mai")], [{ path: "rows.0.project", code: "invalid_text" }]);
@@ -750,7 +691,6 @@ test("AC-6 Giới hạn và thân request (API)", async ({ page, context, baseUR
       jiraPrefixes: range(20, (k) => `P${k + 1}`),
       repos: range(20, (k) => `org/repo-${k + 1}`),
       keywords: range(20, (k) => `từ khoá ${k + 1}`),
-      referencePatterns: range(10, (k) => `R${k + 1}-{số}`),
     }),
   );
   const saved = await putRules(api, { baseVersion: null, rows: full });
@@ -772,7 +712,7 @@ test("AC-7 Hai tab: không ghi đè im lặng", async ({ page, context, baseURL,
   await expectRows(tabB, RULES_V1);
 
   // Tab A thêm "Ops" và lưu.
-  const ops = mapping({ project: "Ops", kind: "A", referencePatterns: ["OPS-{số}"] });
+  const ops = mapping({ project: "Ops", kind: "A" });
   await addRow(tabA, 2, ops);
   const a = await clickSave(tabA);
   expect(a.body.status, a.body.text).toBe(200);
@@ -846,7 +786,7 @@ test("AC-8 Bộ rule là của từng người; quyền", async ({ page, baseURL
   expect(anEmpty.json).toEqual({ ruleSet: null });
 
   // an lưu bộ của mình qua UI: phiên bản của an bắt đầu từ 1; bộ của mai không đổi.
-  const anRow = mapping({ project: "Dự án của An", kind: "A", referencePatterns: ["AN-{số}"] });
+  const anRow = mapping({ project: "Dự án của An", kind: "A" });
   await addRow(an.page, 0, anRow);
   const anSave = await clickSave(an.page);
   expect(anSave.body.status, anSave.body.text).toBe(200);
@@ -864,8 +804,8 @@ test("AC-8 Bộ rule là của từng người; quyền", async ({ page, baseURL
   await openRules(page);
   await expectEmptyPage(page);
   await expect(page.getByTestId("worklog-rules")).not.toContainText("Sao Mai");
-  await expect(page.getByTestId("nav-worklog-home")).toHaveAttribute("aria-current", "page");
-  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-home", "nav-worklog-jira-settings"]);
+  await expect(page.getByTestId("nav-worklog-rules")).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules", "nav-worklog-jira-settings"]);
   const adminRead = await getRules(page.request);
   expect(adminRead.status, adminRead.text).toBe(200);
   expect(adminRead.json).toEqual({ ruleSet: null });

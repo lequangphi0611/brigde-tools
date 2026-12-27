@@ -57,7 +57,17 @@ async function openPage(page: Page) {
   await page.goto(PAGE_URL);
   await expect(page.getByTestId("admin-ai-settings-page")).toBeVisible(T10);
 }
+/** (192) Giới hạn mã hoá và lệnh so bản dịch nằm trong "Bảo mật và kiểm tra nâng cao", gập sẵn. */
+async function openAdvanced(page: Page) {
+  const more = page.getByTestId("ai-settings-advanced");
+  await expect(more).toBeAttached(T10);
+  if ((await more.getAttribute("open")) === null) await more.locator("summary").first().click();
+}
 async function saveBaseUrl(page: Page, value: string) {
+  // (192) Base URL đã đặt thì ô nhập nằm sau "Đổi base URL".
+  await expect(page.getByTestId("ai-base-url-input")).toBeAttached(T10);
+  const change = page.getByTestId("ai-base-url-change");
+  if ((await change.count()) > 0 && (await change.getAttribute("open")) === null) await change.locator("summary").first().click();
   await page.getByTestId("ai-base-url-input").fill(value);
   await page.getByTestId("ai-base-url-save").click();
 }
@@ -121,7 +131,7 @@ test("AC-1 Admin mở Cài đặt AI khi chưa cấu hình", async ({ page, harn
   await expect(nav).toHaveText(/Cài đặt AI/);
   // Mục thứ ba của nhóm Quản trị, sau Thành viên.
   await expect
-    .poll(() => sidebar.locator('[data-tool="admin"] [data-testid^="nav-admin-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
+    .poll(() => sidebar.locator('[data-nav-group="admin"] [data-testid^="nav-admin-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-admin-invites", "nav-admin-members", "nav-admin-ai-settings", "nav-admin-projects"]);
 
   await nav.click();
@@ -135,6 +145,7 @@ test("AC-1 Admin mở Cài đặt AI khi chưa cấu hình", async ({ page, harn
   await expect(page.getByTestId("ai-key-state")).toHaveText(/Chưa có/);
 
   const limitation = page.getByTestId("ai-settings-limitation");
+  await openAdvanced(page);
   await expect(limitation).toBeVisible();
   await expect(limitation).toContainText(LIMITATION_TITLE);
   await expect(limitation).toContainText(LIMITATION_BODY);
@@ -210,7 +221,7 @@ test("AC-5 Lỗi khi lưu key hiện tại chỗ, không lưu", async ({ page, h
   // Model trống không chặn nút Lưu (GATE 2): server trả invalid_model.
   await saveKey(page, { token: TOKEN, model: "" });
   await expect(error).toHaveAttribute("data-error", "invalid_model", T10);
-  await expect(error).toHaveText("Nhập model (1–200 ký tự, không có ký tự điều khiển).");
+  await expect(error).toHaveText("Chọn hoặc gõ tên model (1–200 ký tự).");
   await expect(page.getByTestId("ai-key-state")).toHaveAttribute("data-state", "not_set");
   expect(await appKeyState(page)).toBe("not_set");
 });

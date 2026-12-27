@@ -116,7 +116,6 @@ export interface TableRowView {
   readonly date: string;
   readonly ticket: string;
   readonly outside: boolean;
-  readonly ref: string;
   /** `null` = "Thiếu giờ". */
   readonly duration: string | null;
   readonly description: string;
@@ -131,7 +130,6 @@ export function tableRowView(row: ChatTableRowDto): TableRowView {
     date: ddmm(row.date),
     ticket: row.logTicket ?? t.empty,
     outside: row.ticketSource === "outside",
-    ref: row.workRef ?? t.empty,
     duration: row.durationMinutes === null ? null : formatWorklogDuration(row.durationMinutes * 60),
     description: row.description,
     status: row.change === "deleted" ? t.statusDeleted : t.statusDraft,

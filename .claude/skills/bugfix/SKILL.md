@@ -43,12 +43,14 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
 
 ## Bước 3 — Sửa
 - Diff nhỏ (khoảng ≤ 50 dòng code, 1–2 file nguồn, không đổi port/migration): orchestrator tự sửa, TDD (unit đỏ → sửa → xanh). Lớn hơn → giao `implementer` với `NNN-slug`.
-- Tuân thủ CLAUDE.md của vùng code (`apps/app/web/CLAUDE.md`, `apps/app/src/CLAUDE.md`) và hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec). Ghi bổ sung vào ADR liên quan nếu cách sửa thuộc phạm vi một ADR.
+- Tuân thủ CLAUDE.md của vùng code (`apps/app/web/CLAUDE.md`, `apps/app/src/CLAUDE.md`; `grep` tên file sắp sửa ở `docs/architecture/web-reference.md`, `docs/architecture/backend-reference.md` để biết ngoại lệ) và hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec). Ghi bổ sung vào ADR liên quan nếu cách sửa thuộc phạm vi một ADR.
 - Commit `fix(<ctx>): … (NNN)`.
 
 ## Bước 4 — Verify + review
 - Tự chạy `pnpm verify`; không tin báo cáo của agent. Đỏ → sửa, tối đa 3 vòng rồi báo user.
-- `reviewer` **bắt buộc** khi diff đụng: render nội dung không tin cậy / bảo mật (ADR-0014, CSP, kiểm Host), gọi Claude CLI (ADR-0003), migration/SQLite, hàng đợi dịch, toast, hoặc do `implementer` viết. Còn lại: orchestrator tự rà diff và ghi "bỏ review: <lý do>" vào Workflow log.
+- `reviewer` **bắt buộc** khi diff đụng: render nội dung không tin cậy / bảo mật (ADR-0014, CSP, kiểm Host), gọi Claude CLI (ADR-0003), migration/SQLite, hàng đợi dịch, toast, hoặc do `implementer` viết. Còn lại: orchestrator tự rà diff và ghi "Bỏ review: <lý do>" vào Workflow log. Dòng log phải có tên bước `4 Verify + review`: cột kết quả bắt đầu bằng `Độc lập: …`, `Bỏ review: <lý do>` hoặc `User cho bỏ qua: <lý do>`; test `scripts/docs/story-log.test.ts` đỏ khi story `done` mà thiếu.
+- **Review độc lập (ADR-0074):** người review phải ở ngữ cảnh khác với bên viết code. User gọi skill này là đã đồng ý dùng các subagent nêu trong bảng bước. Agent `reviewer` chưa đăng ký trong phiên → giao subagent `general-purpose`, dặn đọc `.claude/agents/reviewer.md` và làm đúng theo đó. Không mở được subagent nào → tự rà diff, ghi "chưa review độc lập" vào Workflow log và chưa đóng story (chưa `done`, chưa ✅) khi review là bắt buộc, trừ khi user nói rõ là bỏ qua.
+- Diff đụng CSS hoặc cách hiện của một màn → chụp màn đó bằng `node scripts/user-test/browser.mjs shots <tên>` (`scripts/user-test/README.md`), tự xem đủ bốn ảnh, gửi user ở bước PR.
 - Diff đụng điều kiện của `/advise` → gọi thêm `solution-advisor` chế độ `review`, song song `reviewer`.
 - `must-fix` (và góp ý `chặn` của advisor) → sửa → quay lại verify (tối đa 2 vòng review). `should-fix`/`nit` → hỏi user.
 
@@ -62,7 +64,7 @@ Chạy sau khi verify xanh và review không còn `must-fix` (hoặc đã ghi "b
 **Dự phòng:** agent `whats-new-writer` chưa được đăng ký trong phiên (agent nạp lúc mở phiên) → giao subagent `general-purpose`, dặn đọc `.claude/agents/whats-new-writer.md` và làm đúng theo đó, chọn model haiku nếu công cụ cho chọn; không có subagent → orchestrator tự soạn theo file agent. Ghi cách đã dùng vào Workflow log. Luật soạn nằm ở file agent, không chép vào đây.
 
 ## Bước 5 — PR
-1. Spec `Trạng thái: done`; ✅ dòng trong roadmap. **Ngoài chiến dịch:** chạy `pnpm -s whats-new-unreleased` (chỉ đọc) để biết story nào sẽ được gom; thoát 1 (`problems` khác rỗng) → nêu các dòng `problems` trong GATE C và sửa repo trước push (chưa gom).
+1. Review đã xong hoặc được bỏ đúng luật ở Bước 4 → spec `Trạng thái: done`; ✅ dòng trong roadmap. **Ngoài chiến dịch:** chạy `pnpm -s whats-new-unreleased` (chỉ đọc) để biết story nào sẽ được gom; thoát 1 (`problems` khác rỗng) → nêu các dòng `problems` trong GATE C và sửa repo trước push (chưa gom).
 2. **GATE C:** tóm tắt commits, kết quả verify, review/finding còn lại, câu nháp Có gì mới (4b) hoặc "không có note: <lý do>"; ngoài chiến dịch và khi `stories` khác rỗng: liệt kê story sẽ gom và hỏi cờ `phát hành` / `bỏ qua` (gợi ý `phát hành`) trong cùng câu xác nhận. Xác nhận trước khi push. `stories` rỗng → không hỏi cờ.
 3. Gom Đợt phát hành (sau GATE C, trước push): **ngoài chiến dịch** → chạy `/whats-new gom <cờ đã chốt>` theo `.claude/skills/whats-new/SKILL.md` (skill tự dừng khi không có nháp chưa phát hành, không tạo đợt); **trong chiến dịch** (bugfix là một mục của `/campaign`) → bỏ mục này, bước kết thúc của `/campaign` gom chung.
 4. `git push -u origin <branch>`; PR theo `.github/pull_request_template.md`, title `fix: <mô tả> (NNN)`, base `main`, body có nguyên nhân, bảng AC → test, mục "Có gì mới" (câu nháp, và dòng `Đợt <id> …` nếu vừa gom), kết quả verify.

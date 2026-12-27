@@ -1,8 +1,3 @@
-/* Đầu, cuối danh sách: mờ ngay. */
-.limit button[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
-/* Đang gửi: chỉ mờ khi chờ lâu, để mạng nhanh không nháy. */
+/* "Chuyển" đang gửi: chỉ mờ khi chờ lâu, để mạng nhanh không nháy. */
 .busy button[aria-disabled="true"] { cursor: default; animation: dim 0s linear 400ms forwards; }
 @keyframes dim { to { color: var(--ink-muted); } }
-.move { flex-basis: 100%; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.select { flex: 1; min-width: 0; min-height: var(--control-h); padding: 0 var(--space-2); border: 1px solid var(--sticky-control); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); }
-.sticky { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--space-2); }

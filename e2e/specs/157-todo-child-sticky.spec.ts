@@ -297,7 +297,7 @@ async function overflowsOf(area: Locator): Promise<string[]> {
     if (box.right > root.clientWidth + 1) out.push("khối vượt mép phải");
     for (const n of el.querySelectorAll("*")) {
       // Chữ trong <option> và chữ chỉ cho trình đọc màn hình không tính.
-      if (n.closest("select option, .sr-only")) continue;
+      if (n.closest("select option, .sr-only, [popover]")) continue;
       const r = n.getBoundingClientRect();
       if (r.width > 1 && (r.right > box.right + 1 || r.left < box.left - 1)) out.push(`${n.tagName} "${(n.textContent ?? "").slice(0, 30)}"`);
     }
@@ -780,7 +780,7 @@ test("AC-8 Tên và màu theo gốc", async ({ page, harness }) => {
   await expect(itemTopic(page, "việc X")).toHaveAttribute("data-color", "4");
 
   await subs[0]!.getByTestId("todo-sticky-actions").click();
-  await expect(stickyRow(page).getByRole("button")).toHaveText(["Lên trước", "Xuống sau", "Xoá sticky"]);
+  await expect(stickyRow(page).getByRole("button")).toHaveText(["Lên đầu", "Lên trước", "Xuống sau", "Xoá sticky"]);
   await expect(stickyRow(page).getByTestId("todo-sticky-edit")).toHaveCount(0);
 });
 

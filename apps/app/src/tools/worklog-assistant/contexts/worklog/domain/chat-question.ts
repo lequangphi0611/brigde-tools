@@ -249,13 +249,12 @@ export const ANSWER_COPY = {
   ruleDetail: (name: string, kind: string, v: number) => `Dự án ${name} (kiểu ${kind}), bộ rule phiên bản ${v}:`,
   ruleDefaultTicket: (t: string | null) => `- Ticket log mặc định: ${t ?? "chưa đặt"}`,
   ruleWorkTypes: (s: string | null) => `- Ticket theo loại việc: ${s ?? "không có"}`,
-  rulePatterns: (s: string | null) => `- Mẫu tham chiếu: ${s ?? "không có"}`,
   ruleSignals: (s: string | null) => `- Nhận diện: ${s ?? "không có"}`,
   ruleInstruction: "Instruction của bộ rule (áp cho mọi dự án):",
   projectNotFound: (names: string) => (names === "" ? "Bộ rule đang dùng không có dự án khớp tên bạn hỏi." : `Bộ rule đang dùng không có dự án khớp tên bạn hỏi. Các dự án: ${names}.`),
   otherPerson: "Mình chỉ trả lời về worklog và bộ rule của chính bạn, không xem được của người khác.",
   unsupported:
-    "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào, mẫu tham chiếu và instruction của bộ rule.",
+    "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào và instruction của bộ rule.",
   rangeInvalid: 'Mình chưa rõ khoảng ngày bạn hỏi. Nói rõ ngày, vd "tuần này" hoặc "từ 01/12 tới 05/12".',
   rangeFuture: "Khoảng ngày bạn hỏi chưa tới nên chưa có worklog.",
   rangeTooLong: "Mỗi câu hỏi xem được tối đa 31 ngày. Hỏi theo tháng hoặc khoảng ngắn hơn.",
@@ -317,7 +316,6 @@ function ruleDetailLines(ruleSet: DraftRuleSet, row: DraftRuleRow): string[] {
     c.ruleDetail(row.project, row.kind, ruleSet.version),
     c.ruleDefaultTicket(row.defaultLogTicket),
     c.ruleWorkTypes(joinOrNull(row.workTypeTickets.map((w) => `${w.workType} → ${w.ticket}`), "; ")),
-    c.rulePatterns(joinOrNull(row.referencePatterns, "; ")),
     c.ruleSignals(joinOrNull(signals, "; ")),
   ];
   if (ruleSet.instruction.trim() !== "") lines.push(c.ruleInstruction, truncate(ruleSet.instruction, ANSWER_INSTRUCTION_LENGTH));

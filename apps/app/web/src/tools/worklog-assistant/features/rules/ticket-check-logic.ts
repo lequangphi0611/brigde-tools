@@ -95,6 +95,12 @@ export function ticketCheckReducer(state: TicketCheckState, action: TicketCheckA
   }
 }
 
+/** Số ticket cần xem lại của đúng phiên bản vừa lưu (192: nói cạnh nút Lưu); 0 = không nói gì. */
+export function savedTicketWarning(state: TicketCheckState, setId: number | null, savedVersion: number | null): number {
+  if (state.phase !== "done" || state.target.ruleSetId !== setId || state.target.version !== savedVersion) return 0;
+  return state.check.tickets.filter((t) => t.status === "not_found" || t.status === "forbidden").length;
+}
+
 // ---- Mô hình hiển thị ----
 
 export type TicketCheckBlockState = "idle" | "checking" | "done" | "not_checked" | "error";

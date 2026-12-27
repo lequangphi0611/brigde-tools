@@ -62,6 +62,7 @@ export function useLogBatch(dates: readonly string[], onRefresh: (dates: readonl
   return {
     phase,
     read,
+    readAt: query.dataUpdatedAt,
     selection,
     notice,
     batch,

@@ -1,0 +1,7 @@
+.more { min-width: 0; }
+.summary { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); color: var(--ai); cursor: pointer; list-style: none; }
+.summary::-webkit-details-marker { display: none; }
+.summary svg { flex: none; transform: rotate(-90deg); }
+.more[open] > .summary svg { transform: none; }
+.body { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-2); min-width: 0; }
+.body p { margin: 0; }

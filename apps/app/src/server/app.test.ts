@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../composition-root.ts";
 import { createApp } from "./app.ts";
@@ -118,6 +119,78 @@ describe("129 AC-12 index.html không cache theo heuristic", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("199 AC-8 server trả file tĩnh", () => {
+  const JS = `console.log(${JSON.stringify("x".repeat(3000))})`;
+  const CSS = `.a{}\n`.repeat(400);
+  const IMMUTABLE = "public, max-age=31536000, immutable";
+  async function withWeb(run: (web: ReturnType<typeof createApp>) => Promise<void>) {
+    const dir = mkdtempSync(path.join(tmpdir(), "bt-web-"));
+    try {
+      mkdirSync(path.join(dir, "assets"));
+      writeFileSync(path.join(dir, "index.html"), "<!doctype html><title>Bridge Tools</title>");
+      writeFileSync(path.join(dir, "assets", "tool-todo-abc123.js"), JS);
+      writeFileSync(path.join(dir, "assets", "index-abc123.css"), CSS);
+      await run(createApp(buildDeps("fake"), { webRoot: path.relative(process.cwd(), dir) }));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const files = [
+    ["/assets/tool-todo-abc123.js", JS],
+    ["/assets/index-abc123.css", CSS],
+  ] as const;
+
+  it("file không có dưới /assets/ → 404 no-store, không phải index.html", async () => {
+    await withWeb(async (web) => {
+      for (const p of ["/assets/tool-todo-cu.js", "/assets/cu.css", "/assets/a/b.js", "/assets/"]) {
+        const res = await web.request(p, { headers: { "accept-encoding": "gzip" } });
+        expect(res.status, p).toBe(404);
+        expect(res.headers.get("cache-control"), p).toBe("no-store");
+        expect(await res.text(), p).not.toContain("Bridge Tools");
+      }
+    });
+  });
+
+  it("file JS/CSS có thật, nhận gzip → nén, immutable; giải nén ra đúng nội dung", async () => {
+    await withWeb(async (web) => {
+      for (const [p, body] of files) {
+        const res = await web.request(p, { headers: { "accept-encoding": "gzip, deflate, br" } });
+        expect(res.status, p).toBe(200);
+        expect(res.headers.get("content-encoding"), p).toBe("gzip");
+        expect(res.headers.get("vary"), p).toBe("Accept-Encoding");
+        expect(res.headers.get("cache-control"), p).toBe(IMMUTABLE);
+        expect(gunzipSync(Buffer.from(await res.arrayBuffer())).toString(), p).toBe(body);
+      }
+    });
+  });
+
+  it("không nhận gzip → bản gốc, cùng Cache-Control", async () => {
+    await withWeb(async (web) => {
+      for (const [p, body] of files) {
+        const res = await web.request(p);
+        expect(res.status, p).toBe(200);
+        expect(res.headers.get("content-encoding"), p).toBeNull();
+        expect(res.headers.get("cache-control"), p).toBe(IMMUTABLE);
+        expect(await res.text(), p).toBe(body);
+      }
+    });
+  });
+
+  it("/api/* (kể cả luồng đẩy) không nén dù nhận gzip", async () => {
+    await withWeb(async (web) => {
+      const signed = withSessionCookie(web, deps.identity.cookieName, DEFAULT_SESSION_TOKEN);
+      const headers = { "accept-encoding": "gzip" };
+      expect((await signed.request("/api/health", { headers })).headers.get("content-encoding")).toBeNull();
+      const abort = new AbortController();
+      const events = await signed.request("/api/events", { headers, signal: abort.signal });
+      expect(events.headers.get("content-type")).toContain("text/event-stream");
+      expect(events.headers.get("content-encoding")).toBeNull();
+      abort.abort();
+      await events.body?.cancel();
+    });
   });
 });
 

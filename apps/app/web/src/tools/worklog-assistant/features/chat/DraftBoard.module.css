@@ -1,14 +1,14 @@
-/* Cột Bảng ngày (095 UI-1): thanh ngày kiểu 090, Tổng 24/32, khối Đã log (bảng gọn 090), khối Nháp (lưới 120px | 1fr | 96px), thanh lưu kiểu 093. Chỉ token. */
-.board { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+/* Cột Bảng ngày (095 UI-1; 192 không khung): thanh ngày một hàng, Tổng 24/32, khối Đã log (bảng gọn 090), khối Nháp, thanh lưu kiểu 093. Chỉ token. */
+.board { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; container-type: inline-size; }
 .muted { margin: 0; color: var(--ink-muted); }
 .link { color: var(--ai); }
 
 /* Thanh ngày */
-.bar { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; }
 .label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.todayMark { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; }
-.controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.hint { margin: 0; color: var(--status-warning); }
+.controls { order: -1; display: inline-flex; margin-left: calc(-1 * var(--space-2)); }
+.todayBtn { margin-left: auto; }
+.hint { flex-basis: 100%; margin: 0; color: var(--status-warning); }
 
 /* Tổng */
 .totalBlock { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -18,9 +18,10 @@
 .block { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); min-width: 0; }
 .blockHead { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
 .blockTitle { margin: 0; }
-.logAction { margin-left: auto; }
+.draftHeading { scroll-margin-top: calc(var(--frame-gap) + var(--bar-h) + var(--space-3)); }
 
-.tableScroll { overflow-x: auto; min-width: 0; }
+/* 190 B4: `position` giữ chữ `sr-only` neo trong vùng cuộn, không làm trang tràn ngang. */
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .cStart { width: 72px; }
 .cDuration { width: 96px; }
@@ -34,32 +35,53 @@
 .issue { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--ai); font-family: var(--font-mono); font-size: 14px; line-height: 24px; font-weight: 500; }
 .summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Dòng nháp */
-.entryGrid { display: grid; grid-template-columns: 120px minmax(0, 1fr) 96px; gap: var(--space-2); align-items: start; }
-.columns { color: var(--ink-muted); }
-.entry { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
-.entryHead { display: flex; align-items: center; gap: var(--space-2); }
-.entryTitle { margin: 0; }
-.remove { margin-left: auto; }
+/* Dòng nháp (192): số dòng | ticket | giờ | xoá; Description ngay dưới, thẳng cột với ticket. */
+.entry { display: grid; grid-template-columns: 20px minmax(0, 1fr) 110px 32px; column-gap: var(--space-2); row-gap: 6px; align-items: start; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
+.entryNo { grid-column: 1; line-height: 36px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.fromAi { grid-column: 1; line-height: 36px; color: var(--ai); }
+.entryGrid { display: contents; }
+.columns > * { color: var(--ink-muted); margin-bottom: -4px; }
+.columns > :nth-child(1) { grid-column: 2; }
+.columns > :nth-child(2) { grid-column: 3 / -1; }
+.remove { display: inline-flex; padding-top: 2px; }
+.entry > .textarea, .entry > .fieldError, .entry > .check, .entryGrid > .fieldError { grid-column: 2 / -1; }
 .cell { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.input { height: 36px; width: 100%; min-width: 0; padding: 0 var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 24px; box-sizing: border-box; }
-.mono { font-family: var(--font-mono); }
-.textarea { width: 100%; min-width: 0; padding: var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 22px; resize: vertical; box-sizing: border-box; }
-.input[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--status-failed); }
+.input { composes: control from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
+input.input { padding: 0 var(--space-2); }
+.mono { composes: mono from "../../../../shared/ui/TextControl.module.css"; }
+.textarea { composes: area from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
+/* 191 B2: Description cao một dòng, tự giãn theo nội dung. */
+textarea.textarea { field-sizing: content; min-height: 36px; }
+/* 192: lý do của lần kiểm gần nhất ở hộp log. */
+.check { display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
+.check p { margin: 0; }
+.checkLead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 .badge { align-self: flex-start; display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; white-space: nowrap; }
-.aiBadge { display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--ai-soft); color: var(--ai); font-weight: 600; }
 .missing { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--status-warning); }
 .fieldError { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-failed); overflow-wrap: anywhere; }
 .fieldError svg { flex: none; margin-top: 3px; }
 .addLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 
-/* Thanh lưu (không dính) */
-.saveBar { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
-.saveLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+/* Thanh lưu + log (191 B2): dính đáy vùng nhìn khi nháp dài. */
+.saveBar { position: sticky; bottom: var(--frame-gap); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--border); background: var(--bg); }
+.logHint { flex-basis: 100%; text-align: right; }
 .live { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.dirtyBadge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; }
+.dirtyBadge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; }
 .note { margin: 0; display: flex; align-items: center; gap: var(--space-1); }
 .note svg { flex: none; }
 .ok { color: var(--status-ok); }
 .failed { color: var(--status-failed); }
 .buttons { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* 192: thanh lưu dính đáy không che ô đang focus (bàn phím, "Tới lỗi đầu tiên"). */
+:global(html):has(.saveBar) { scroll-padding-bottom: 180px; }
+
+/* Cột hẹp (điện thoại): vẫn một hàng, ô Giờ hẹp lại. */
+@container (max-width: 439px) {
+  .entry { grid-template-columns: 20px minmax(0, 1fr) 96px 32px; }
+  /* 192: mỗi dòng mang nhãn của nó (hàng tên cột chỉ đứng ở dòng đầu). */
+  .columns { display: none; }
+  .cell[data-label]::before { content: attr(data-label); color: var(--ink-muted); font-size: 13px; line-height: 20px; }
+  .entryNo, .remove { padding-top: calc(20px + var(--space-1)); }
+  .saveBar .buttons button { padding-inline: var(--space-2); }
+}

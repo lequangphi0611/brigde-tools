@@ -2,6 +2,7 @@
 export const sharedCopy = {
   title: "Bộ rule được share",
   mineLink: "Bộ rule của tôi",
+  ownNote: "Bộ bạn tự share không hiện ở đây; xem trạng thái share ở trang Bộ rule của bạn.",
   note: [
     "Đồng nghiệp share bộ rule ở đây cho mọi người dùng Worklog Assistant. Copy tạo một bộ mới của bạn từ đúng phiên bản đang share.",
     "Bản copy không đổi theo bộ gốc, và vẫn giữ nguyên khi người share tắt share hay xoá bộ. Ví dụ học, nháp và kết nối Jira của người share không đi theo.",

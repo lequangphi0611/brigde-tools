@@ -51,16 +51,14 @@ function Status({ row, now }: { readonly row: QueueRowDto; readonly now: Date })
   if (row.state === "waiting" && !isRetryWaiting(row)) {
     return <span className="t-meta">Xếp hàng lúc <time dateTime={row.createdAt}>{formatTime(row.createdAt, now)}</time></span>;
   }
-  const failedBadge = (
-    <StatusBadge tone="failed">
-      <IconWarn />
-      Dịch lỗi ({errorReasonLabel(row.lastError)})
-    </StatusBadge>
-  );
+  // 192: còn tự thử lại thì là cảnh báo; chỉ job đã dừng hẳn mới là "Dịch lỗi".
   if (row.state === "waiting") {
     return (
       <>
-        {failedBadge}
+        <StatusBadge tone="warning">
+          <IconWarn />
+          Sẽ thử lại ({errorReasonLabel(row.lastError)})
+        </StatusBadge>
         <span className="t-meta" data-testid="queue-row-retry">
           {retryAtText(row, now)} · <code>{row.lastError}</code> · {attemptsText(row)}
         </span>
@@ -69,7 +67,10 @@ function Status({ row, now }: { readonly row: QueueRowDto; readonly now: Date })
   }
   return (
     <>
-      {failedBadge}
+      <StatusBadge tone="failed">
+        <IconWarn />
+        Dịch lỗi ({errorReasonLabel(row.lastError)})
+      </StatusBadge>
       <span className="t-meta">
         <code>{row.lastError ?? "unknown"}</code> · {attemptsText(row)}
       </span>
@@ -180,7 +181,7 @@ export function QueueRow({ row, now, panelCurrent, panelOpen, position, confirmi
           <p className="t-body-strong">{copy.title}</p>
           <p className="t-meta">{copy.body}</p>
           <div className={styles.confirmActions}>
-            <Button variant="primary" data-testid="queue-confirm-yes" disabled={confirmPending} aria-busy={confirmPending ? "true" : undefined} onClick={onConfirm}>
+            <Button variant="danger" data-testid="queue-confirm-yes" disabled={confirmPending} aria-busy={confirmPending ? "true" : undefined} onClick={onConfirm}>
               {copy.yes}
             </Button>
             <Button variant="ghost" data-testid="queue-confirm-no" onClick={keep}>

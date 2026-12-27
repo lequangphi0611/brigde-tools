@@ -1,3 +1,4 @@
+import { invalidField } from "../ai-connection/ai-connection-logic.ts";
 import * as shared from "../ai-connection/ai-connection-logic.ts";
 import type { AiConnectionCheck, AiKeyView, AppCallFailure, CheckOutcome, CredentialUnavailable, SecretState } from "../ai-connection/ai-connection-types.ts";
 import { sharedKeyFeatureLabel } from "../ai-connection/shared-key-features.ts";
@@ -85,9 +86,4 @@ export const checkResultView = (check: AiConnectionCheck | AppCallFailure, keyMo
   shared.checkResultView(check, keyModel, at, aiKeyCopy.check);
 export const modelsMessageView = (outcome: CheckOutcome): shared.ModelsMessageView => shared.modelsMessageView(outcome, aiKeyCopy.models, aiKeyCopy.check);
 
-/** Mã lỗi lưu → ô cần focus và gắn `aria-invalid`. */
-export function invalidField(code: string | null): "token" | "model" | null {
-  if (code === "invalid_token" || code === "token_required") return "token";
-  if (code === "invalid_model") return "model";
-  return null;
-}
+export { invalidField };

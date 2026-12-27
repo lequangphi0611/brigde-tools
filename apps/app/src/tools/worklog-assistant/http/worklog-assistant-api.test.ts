@@ -264,6 +264,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "POST", path: "/api/worklog-assistant/chat/messages", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_CHAT_MESSAGE_BODY_BYTES },
       { method: "POST", path: "/api/worklog-assistant/chat/new", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/drafts", tool: "worklog-assistant", access: "read" },
+      { method: "GET", path: "/api/worklog-assistant/drafts/pending", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/drafts/:date", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/log-batch/preview", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/log-batch", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_LOG_BATCH_BODY_BYTES },
@@ -924,9 +925,8 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
       defaultLogTicket: "smlog-1",
       workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
       signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-      referencePatterns: ["https://ghes.e2e.test/sao-mai/{ten}/issues/{so}", "sao-mai/{tên}#{số}"],
     },
-    { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+    { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
   ];
   const RULES_V1 = [
     {
@@ -935,9 +935,8 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
       defaultLogTicket: "SMLOG-1",
       workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
       signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-      referencePatterns: ["https://ghes.e2e.test/sao-mai/{tên}/issues/{số}", "sao-mai/{tên}#{số}"],
     },
-    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
   ];
   const req = async (method: string, path: string, body?: unknown) => {
     const res = await call(method, path, body);
@@ -965,7 +964,7 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
     const rows = [
       { ...RULES_INPUT[0]!, defaultLogTicket: "", workTypeTickets: [{ workType: "họp", ticket: "SM 2" }, { workType: "Họp", ticket: "SMLOG-3" }] },
       RULES_INPUT[1]!,
-      { ...RULES_INPUT[1]!, project: "sao mai", referencePatterns: ["X-{số}"] },
+      { ...RULES_INPUT[1]!, project: "sao mai" },
     ];
     expect(await req("PUT", "/rules", { baseVersion: null, rows })).toEqual([
       400,
@@ -990,7 +989,7 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
   });
 
   it("thân sai dạng → 400 invalid_input (thiếu baseVersion, khoá lạ ở mọi tầng, kind C, rows không phải mảng, kiểu sai, mảng > 1000, JSON hỏng); không ghi gì", async () => {
-    const valid = { project: "Core", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["X-{số}"] };
+    const valid = { project: "Core", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } };
     const bodies: unknown[] = [
       { rows: [valid] },
       { baseVersion: null },
@@ -1004,8 +1003,7 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
       { baseVersion: null, rows: [{ ...valid, signals: { ...valid.signals, x: [] } }] },
       { baseVersion: null, rows: [{ ...valid, workTypeTickets: [{ workType: "dev", ticket: "A-1", x: 1 }] }] },
       { baseVersion: null, rows: [{ ...valid, defaultLogTicket: 5 }] },
-      { baseVersion: null, rows: [{ ...valid, referencePatterns: [1] }] },
-      { baseVersion: null, rows: [{ ...valid, referencePatterns: Array.from({ length: 1001 }, (_, k) => `R${k}-{số}`) }] },
+      { baseVersion: null, rows: [{ ...valid, signals: { ...valid.signals, repos: Array.from({ length: 1001 }, (_, k) => `o/r${k}`) } }] },
       { baseVersion: null, rows: Array.from({ length: 1001 }, () => valid) },
       '{"baseVersion": null, "rows": [',
       [],
@@ -1022,21 +1020,20 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
       defaultLogTicket: null,
       workTypeTickets: [],
       signals: { jiraPrefixes: [], repos: [], keywords: [] },
-      referencePatterns: ["X-{số}"],
       ...extra,
     });
     const long = "a".repeat(MAX_RAW_RULE_STRING);
     expect(await req("PUT", "/rules", { baseVersion: null, rows: [row(long)] })).toEqual([400, { error: "invalid_rule_set", issues: [{ path: "rows.0.project", code: "too_long" }] }]);
-    expect(await req("PUT", "/rules", { baseVersion: null, rows: [row("Core", { referencePatterns: [`X-{số}${"x".repeat(MAX_RAW_RULE_STRING - 6)}`] })] })).toEqual([
+    expect(await req("PUT", "/rules", { baseVersion: null, rows: [row("Core", { signals: { jiraPrefixes: [], repos: [long], keywords: [] } })] })).toEqual([
       400,
-      { error: "invalid_rule_set", issues: [{ path: "rows.0.referencePatterns.0", code: "too_long" }] },
+      { error: "invalid_rule_set", issues: [{ path: "rows.0.signals.repos.0", code: "too_long" }] },
     ]);
     for (const bad of [
       row(`${long}a`),
       row("Core", { defaultLogTicket: `${long}a` }),
       row("Core", { workTypeTickets: [{ workType: "dev", ticket: `${long}a` }] }),
       row("Core", { signals: { jiraPrefixes: [], repos: [], keywords: [`${long}a`] } }),
-      row("Core", { referencePatterns: [`${long}a`] }),
+      row("Core", { referencePatterns: [] }), // 192 AC-29: khoá đã bỏ
     ])
       expect(await req("PUT", "/rules", { baseVersion: null, rows: [bad] })).toEqual([400, { error: "invalid_input" }]);
     expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
@@ -1060,7 +1057,6 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
         repos: range(20, (k) => fill(200, String(k).padStart(2, "0"))),
         keywords: range(20, (k) => fill(100, String(k).padStart(2, "0"))),
       },
-      referencePatterns: range(10, (k) => fill(300, `${k}{số}`)),
     }));
     const json = JSON.stringify({ baseVersion: null, rows });
     const bytes = new TextEncoder().encode(json).byteLength;
@@ -1069,7 +1065,7 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
     const [status, body] = await req("PUT", "/rules", json);
     expect(status).toBe(200);
     expect(body.ruleSet.rows).toHaveLength(50);
-    expect(body.ruleSet.rows[49].referencePatterns[9]).toBe(rows[49]!.referencePatterns[9]);
+    expect(body.ruleSet.rows[49].signals.repos[19]).toBe(rows[49]!.signals.repos[19]);
   });
 
   it("thân quá MAX_RULES_BODY_BYTES → 400 invalid_input trước khi parse (có Content-Length, hay đọc dần không khai); đúng trần vẫn qua", async () => {
@@ -1116,8 +1112,8 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
 describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)", () => {
   const T0 = "2026-12-11T03:00:00.000Z";
   const T1 = "2026-12-11T04:30:00.000Z";
-  const ROW = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] };
-  const OPS = { ...ROW, project: "Ops", signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["OPS-{số}"] };
+  const ROW = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } };
+  const OPS = { ...ROW, project: "Ops", signals: { jiraPrefixes: [], repos: [], keywords: [] } };
   const INSTR_INPUT = "  Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút  \n";
   const INSTR_V = "Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút";
   const req = async (method: string, path: string, body?: unknown): Promise<[number, any]> => {
@@ -1251,7 +1247,7 @@ describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)",
     for (const b of [{}, { ruleSetId: 0 }, { ruleSetId: String(id2) }, { ruleSetId: null }, { ruleSetId: id2, x: 1 }])
       expect(await req("PUT", "/active-rule-set", b), JSON.stringify(b)).toEqual([400, { error: "invalid_input" }]);
     expect(await req("PUT", "/active-rule-set", { ruleSetId: 999 })).toEqual([404, { error: "not_found" }]);
-    expect(await req("PUT", "/rules", { baseVersion: 1, rows: [OPS, { ...OPS, project: "Ops 2", referencePatterns: ["OPS2-{số}"] }] })).toMatchObject([200, { changed: true, ruleSet: { id: id2, version: 2 } }]);
+    expect(await req("PUT", "/rules", { baseVersion: 1, rows: [OPS, { ...OPS, project: "Ops 2" }] })).toMatchObject([200, { changed: true, ruleSet: { id: id2, version: 2 } }]);
   });
 
   it("DELETE /rule-sets/:id: 204 thân rỗng (không cần Content-Type) hoặc {}; bộ đang dùng còn bộ khác → 409 rule_set_active; 404; thân khác → invalid_input; xoá bộ duy nhất → GET /rules null, lưu lại tạo \"Bộ rule 1\" id mới", async () => {
@@ -1302,7 +1298,6 @@ describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)",
       defaultLogTicket: ticket,
       workTypeTickets: Array.from({ length: 20 }, () => ({ workType: fill(100), ticket })),
       signals: { jiraPrefixes: Array.from({ length: 20 }, () => `P${"X".repeat(49)}`), repos: Array.from({ length: 20 }, () => fill(200)), keywords: Array.from({ length: 20 }, () => fill(100)) },
-      referencePatterns: Array.from({ length: 10 }, () => fill(300)),
     }));
     const json = JSON.stringify({ ruleSetId: Number.MAX_SAFE_INTEGER, baseVersion: Number.MAX_SAFE_INTEGER, rows, instruction: fill(4000) });
     expect(new TextEncoder().encode(json).byteLength).toBeLessThanOrEqual(maxValidRuleSetBodyBytes());
@@ -1315,7 +1310,7 @@ describe("100 D-6 share bộ rule, bộ được share, copy (AC-10)", () => {
   const T1 = "2026-12-11T04:30:00.000Z";
   const MAI = 42;
   const AN = 43;
-  const ROW = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] };
+  const ROW = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } };
   const req = async (method: string, path: string, body?: unknown): Promise<[number, any]> => {
     const res = await call(method, path, body);
     expect(res.headers.get("cache-control"), `${method} ${path}`).toContain("no-store");
@@ -1424,7 +1419,7 @@ describe("100 D-6 share bộ rule, bộ được share, copy (AC-10)", () => {
 
 describe("099 D-7 GET /edit-examples, DELETE /edit-examples/:id (AC-11)", () => {
   const T0 = "2026-12-11T03:00:00.000Z";
-  const ROW = { project: "Core API", kind: "A", defaultLogTicket: "CORE-1", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] };
+  const ROW = { project: "Core API", kind: "A", defaultLogTicket: "CORE-1", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } };
   const req = async (method: string, path: string, body?: unknown): Promise<[number, any]> => {
     const res = await call(method, path, body);
     expect(res.headers.get("cache-control"), `${method} ${path}`).toContain("no-store");
@@ -1508,9 +1503,8 @@ describe("098 D-6 POST /rules/instruction-review (AC-10): không trạng thái, 
       defaultLogTicket: "smlog-1",
       workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
       signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-      referencePatterns: ["https://ghes.e2e.test/sao-mai/{ten}/issues/{so}", "sao-mai/{tên}#{số}"],
     },
-    { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+    { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
   ];
   const INSTR_INPUT = "  Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút  \n";
   const INSTR_V = "Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút";
@@ -1817,6 +1811,14 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(await reply(await call("GET", `/drafts?date=${today()}&date=${today()}`))).toEqual([400, { error: "invalid_input" }]);
     expect(await reply(await call("GET", "/drafts?date=2099-01-01"))).toEqual([400, { error: "invalid_date" }]);
     expect(await reply(await call("GET", `/drafts?date=${today()}`))).toEqual([200, { date: today(), today: today(), version: 0, entries: [] }]);
+  });
+
+  it("192 AC-32 GET /drafts/pending: ngày còn nháp trong 31 ngày, mới nhất trước, chỉ của người gọi; tham số lạ → invalid_input", async () => {
+    const back = (n: number) => new Date(Date.parse(`${today()}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+    expect(await reply(await call("GET", "/drafts/pending"))).toEqual([200, { today: today(), days: [] }]);
+    for (const [n, entries] of [[0, [entry({ durationMinutes: 60 }), entry({ durationMinutes: null })]], [30, [entry({ durationMinutes: 30 })]], [31, [entry()]]] as const) await call("PUT", `/drafts/${back(n)}`, { baseVersion: 0, entries });
+    expect(await reply(await call("GET", "/drafts/pending"))).toEqual([200, { today: today(), days: [{ date: today(), lines: 2, minutes: 60 }, { date: back(30), lines: 1, minutes: 30 }] }]);
+    expect(await reply(await call("GET", "/drafts/pending?x=1"))).toEqual([400, { error: "invalid_input" }]);
   });
 
   it("PUT /drafts/:date: 200 { changed, date, today, version, entries }; version_conflict; invalid_draft; invalid_date; thân sai → invalid_input", async () => {
@@ -2144,10 +2146,9 @@ describe("093b D-8 GET /rule-sets/:id/ticket-check (AC-13, AC-15)", () => {
         { workType: "review", ticket: "SMLOG-1" },
       ],
       signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-      referencePatterns: ["sao-mai/{tên}#{số}"],
     },
-    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
-    { project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["ADM-{số}"] },
+    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
+    { project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } },
   ];
   /** Bộ 1 phiên bản 1 = RULES_T của mai; trả id. */
   const seedRules = async (): Promise<number> => {

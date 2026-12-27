@@ -145,7 +145,7 @@ function ReviewBody({ view, dirty, idBase, onCancel, onClose, onRetry, onUse }: 
           {...(view.keyLink
             ? {
                 actions: (
-                  <Link to="/account/ai-key" className={`${styles.link} t-ui`} data-testid="worklog-rules-review-ai-key-link">
+                  <Link to="/account/ai-key" ignoreBlocker className={`${styles.link} t-ui`} data-testid="worklog-rules-review-ai-key-link">
                     {reviewCopy.keyLink}
                   </Link>
                 ),

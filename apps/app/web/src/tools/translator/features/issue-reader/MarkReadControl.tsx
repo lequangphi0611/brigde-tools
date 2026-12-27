@@ -1,5 +1,6 @@
-import { IconButton } from "../../../../shared/ui/IconButton.tsx";
+import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconCheck, IconUnreadDot } from "../../../../shared/ui/Icons.tsx";
+import { Tooltip } from "../../../../shared/ui/Tooltip.tsx";
 import styles from "./MarkReadControl.module.css";
 
 interface MarkReadControlProps {
@@ -11,21 +12,29 @@ interface MarkReadControlProps {
   readonly onMarkUnread: () => void;
 }
 
-/** Nút icon + tooltip ở thanh trên trang issue. Cùng một `<button>` đổi nhãn và testid (focus không mất). */
+/**
+ * Nút ở thanh trên trang issue: hình và chữ (191 A1); panel hẹp thì chữ ẩn khỏi mắt và chú thích hiện lại.
+ * Cùng một `<button>` đổi nhãn và testid (focus không mất).
+ */
 export function MarkReadControl({ unread, pending, failed, onMarkRead, onMarkUnread }: MarkReadControlProps) {
+  const label = unread ? "Đánh dấu đã đọc" : "Đánh dấu chưa đọc";
   return (
     <>
       {failed && !pending ? (
         <span className={`${styles.error} t-meta`} role="status" data-testid="issue-mark-error">Không đánh dấu được, hãy thử lại.</span>
       ) : null}
-      <IconButton
-        label={unread ? "Đánh dấu đã đọc" : "Đánh dấu chưa đọc"}
-        data-testid={unread ? "issue-mark-read" : "issue-mark-unread"}
-        busy={pending}
-        onClick={unread ? onMarkRead : onMarkUnread}
-      >
-        {unread ? <IconCheck size={16} /> : <IconUnreadDot size={16} />}
-      </IconButton>
+      <Tooltip text={label} compactOnly>
+        <Button
+          variant="ghost"
+          data-testid={unread ? "issue-mark-read" : "issue-mark-unread"}
+          disabled={pending}
+          aria-busy={pending ? "true" : undefined}
+          onClick={unread ? onMarkRead : onMarkUnread}
+        >
+          {unread ? <IconCheck size={16} /> : <IconUnreadDot size={16} />}
+          <span className={styles.text}>{label}</span>
+        </Button>
+      </Tooltip>
     </>
   );
 }

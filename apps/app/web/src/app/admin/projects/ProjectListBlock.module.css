@@ -1,11 +1,11 @@
-/* Khối "Board đang theo dõi" (120a UI-2): thẻ viền như khối owner; bảng theo mẫu màn Thành viên (063), thẻ ở ≤ 899px (cùng DOM). */
-.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+/* Khối "Board đang theo dõi" (120a UI-2): khối ngăn bằng đường kẻ (192), như khối owner; bảng theo mẫu màn Thành viên (063), thẻ ở ≤ 899px (cùng DOM). */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6) 0 0; border-top: 1px solid var(--border-subtle); min-width: 0; }
 .heading { margin: 0; }
 .muted { margin: 0; color: var(--ink-muted); }
 .table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.cAddedBy { width: 176px; }
-.cMembers { width: 128px; }
-.cActions { width: 152px; }
+.cAddedBy { width: 144px; }
+.cMembers { width: 112px; }
+.cActions { width: 208px; }
 .head tr { border-bottom: 1px solid var(--border); }
 .head th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-weight: 500; }
 .row { border-bottom: 1px solid var(--border-subtle); }
@@ -13,7 +13,6 @@
 .row td { padding: var(--space-2) var(--space-3); vertical-align: top; text-align: left; overflow-wrap: break-word; min-width: 0; }
 .board > span { display: block; }
 .line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.chip { padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--ai); background: var(--ai-soft); }
 .meta { color: var(--ink-muted); }
 .stack { display: flex; flex-direction: column; }
 .label { display: none; color: var(--ink-muted); }
@@ -41,3 +40,4 @@
   .actions { padding-top: var(--space-2); }
   .actionStack { flex-direction: row; flex-wrap: wrap; }
 }
+.count { color: var(--ink); }

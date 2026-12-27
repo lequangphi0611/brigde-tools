@@ -8,7 +8,6 @@ const row = (p: Partial<DraftRuleRow> & { project: string }): DraftRuleRow => ({
   defaultLogTicket: null,
   workTypeTickets: [],
   signals: { jiraPrefixes: [], repos: [], keywords: [] },
-  referencePatterns: [],
   ...p,
 });
 const set = (rows: DraftRuleRow[]): DraftRuleSet => ({ ruleSetId: 1, version: 1, instruction: "", rows });
@@ -23,10 +22,9 @@ const RULES_T = set([
       { workType: "review", ticket: "SMLOG-1" },
     ],
     signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-    referencePatterns: ["sao-mai/{tên}#{số}"],
   }),
-  row({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] }),
-  row({ project: "Nội bộ", defaultLogTicket: "ADM-7", referencePatterns: ["ADM-{số}"] }),
+  row({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } }),
+  row({ project: "Nội bộ", defaultLogTicket: "ADM-7" }),
 ]);
 
 const T = (n: number) => `T-${n}`;
@@ -38,13 +36,12 @@ describe("093b ruleTicketCheckPlan (D-2, AC-17)", () => {
     expect(ruleTicketCheckPlan(RULES_T)).toEqual({ keys: ["SMLOG-1", "SMLOG-2", "ADM-7"], toRead: ["SMLOG-1", "SMLOG-2", "ADM-7"], skipped: [], invalid: [] });
   });
 
-  it("mẫu tham chiếu (kể cả dạng khoá Jira), tiền tố, repo, từ khoá không bao giờ vào toRead", () => {
+  it("tiền tố, repo, từ khoá không bao giờ vào toRead", () => {
     const only = set([
       row({
         project: "Core API",
         kind: "A",
         signals: { jiraPrefixes: ["CORE", "ADM"], repos: ["core/api"], keywords: ["CORE-1", "ADM-7"] },
-        referencePatterns: ["CORE-{số}", "ADM-12", "core/api#{số}"],
       }),
     ]);
     expect(ruleTicketCheckPlan(only)).toEqual({ keys: [], toRead: [], skipped: [], invalid: [] });

@@ -1,4 +1,3 @@
-import { parseReferencePattern, type ReferencePattern, type ReferencePatternError } from "./reference-pattern.ts";
 import { caseInsensitiveKey, charLength, hasControlChar, normalizeRuleText } from "./rule-text.ts";
 
 /** Kiểu dự án (093 D-2): A log trên chính ticket Jira đang làm; B làm ở chỗ khác, log vào ticket Jira cố định của dự án. */
@@ -25,7 +24,6 @@ export interface ProjectMapping {
   readonly defaultLogTicket: LogTicket | null;
   readonly workTypeTickets: readonly WorkTypeTicket[];
   readonly signals: ProjectSignals;
-  readonly referencePatterns: readonly ReferencePattern[];
 }
 
 /** Dòng ánh xạ người dùng gửi (cùng khoá, chưa chuẩn hoá; hình dạng đã kiểm ở HTTP). */
@@ -35,7 +33,6 @@ export interface ProjectMappingInput {
   readonly defaultLogTicket: string | null;
   readonly workTypeTickets: ReadonlyArray<{ readonly workType: string; readonly ticket: string }>;
   readonly signals: { readonly jiraPrefixes: readonly string[]; readonly repos: readonly string[]; readonly keywords: readonly string[] };
-  readonly referencePatterns: readonly string[];
 }
 
 /** Giới hạn của bộ rule (093 D-2, Câu hỏi 8). */
@@ -43,7 +40,6 @@ export const RULE_SET_LIMITS = {
   rows: 50,
   workTypeTickets: 20,
   signalItems: 20,
-  referencePatterns: 10,
   projectLength: 100,
   workTypeLength: 100,
   keywordLength: 100,
@@ -61,9 +57,7 @@ export type RuleSetIssueCode =
   | "has_whitespace"
   | "duplicate_project"
   | "duplicate_work_type"
-  | "log_ticket_required"
-  | "patterns_required"
-  | ReferencePatternError;
+  | "log_ticket_required";
 
 /** Một lỗi kiểm: `path` dạng chấm theo chỉ số của danh sách người dùng gửi (trước khi bỏ phần tử rỗng / gộp trùng). */
 export interface RuleSetIssue {
@@ -107,7 +101,7 @@ function parseTicketField(raw: string, requiredWhenEmpty: boolean): { ok: true; 
 }
 
 /**
- * Danh sách chuỗi (tiền tố, repo, từ khoá, mẫu): phần tử rỗng sau trim bị bỏ; phần tử trùng (so sau chuẩn hoá) gộp lại, giữ lần đầu;
+ * Danh sách chuỗi (tiền tố, repo, từ khoá): phần tử rỗng sau trim bị bỏ; phần tử trùng (so sau chuẩn hoá) gộp lại, giữ lần đầu;
  * giữ thứ tự. Đếm (cho `too_many`) theo số mục khác nhau không rỗng, kể cả mục sai. Lỗi cả danh sách đứng trước lỗi từng phần tử.
  */
 function parseList<T>(
@@ -116,7 +110,6 @@ function parseList<T>(
   max: number,
   parse: (text: string) => ItemParse<T>,
   issues: RuleSetIssue[],
-  options: { readonly requireOne?: boolean } = {},
 ): T[] {
   const values: T[] = [];
   const distinct = new Set<string>();
@@ -134,7 +127,6 @@ function parseList<T>(
     distinct.add(parsed.key);
     values.push(parsed.value);
   });
-  if (options.requireOne === true && distinct.size === 0) issues.push({ path, code: "patterns_required" });
   if (distinct.size > max) issues.push({ path, code: "too_many" });
   issues.push(...itemIssues);
   return values;
@@ -157,11 +149,6 @@ const parseKeyword = (text: string): ItemParse<string> => {
   if (hasControlChar(text)) return { ok: false, code: "invalid_text" };
   if (charLength(text) > RULE_SET_LIMITS.keywordLength) return { ok: false, code: "too_long" };
   return { ok: true, value: text, key: text };
-};
-
-const parsePattern = (text: string): ItemParse<ReferencePattern> => {
-  const parsed = parseReferencePattern(text);
-  return parsed.ok ? { ok: true, value: parsed.pattern, key: parsed.pattern } : { ok: false, code: parsed.error };
 };
 
 /** Một dòng; `projectKeys` gom tên dự án (khoá không phân biệt hoa thường) của các dòng phía trên. `null` khi dòng có lỗi. */
@@ -206,10 +193,9 @@ function parseRow(input: ProjectMappingInput, index: number, projectKeys: Set<st
   const jiraPrefixes = parseList(input.signals.jiraPrefixes, `${at}.signals.jiraPrefixes`, max, parsePrefix, issues);
   const repos = parseList(input.signals.repos, `${at}.signals.repos`, max, parseRepo, issues);
   const keywords = parseList(input.signals.keywords, `${at}.signals.keywords`, max, parseKeyword, issues);
-  const referencePatterns = parseList(input.referencePatterns, `${at}.referencePatterns`, RULE_SET_LIMITS.referencePatterns, parsePattern, issues, { requireOne: true });
 
   if (issues.length > before) return null;
-  return { project, kind: input.kind, defaultLogTicket, workTypeTickets, signals: { jiraPrefixes, repos, keywords }, referencePatterns };
+  return { project, kind: input.kind, defaultLogTicket, workTypeTickets, signals: { jiraPrefixes, repos, keywords } };
 }
 
 /**

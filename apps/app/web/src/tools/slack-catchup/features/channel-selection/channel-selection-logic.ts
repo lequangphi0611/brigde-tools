@@ -355,3 +355,9 @@ export function focusAfterCheck(view: ProblemView | null): FocusRequest {
 
 /** Chỉ thao tác của chính người dùng được chuyển focus vô điều kiện; kết quả server về thì phải hỏi `mayTakeFocus` (175f). */
 export const movesFocusAlways = (request: FocusRequest): boolean => request.kind === "remove";
+
+/** Từ ngày của khoảng `days` ngày kết thúc ở `to`, gồm cả hai đầu; `to` sai dạng → `null`. */
+export function startOfRange(to: string, days: number): string | null {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(to) ? Date.parse(`${to}T00:00:00Z`) : Number.NaN;
+  return Number.isNaN(at) ? null : new Date(at - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+}

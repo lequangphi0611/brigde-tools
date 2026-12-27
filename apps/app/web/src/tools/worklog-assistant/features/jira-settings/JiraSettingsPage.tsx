@@ -22,7 +22,7 @@ export function JiraSettingsPage() {
     if (flavor.isError) void flavor.refetch();
   };
   return (
-    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="worklog-jira-settings-page">
+    <PageLayout width="form" topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="worklog-jira-settings-page">
       <div className={styles.body}>
         <p className={`${styles.intro} t-meta`}>{copy.intro}</p>
         {view !== undefined && savedFlavor !== undefined ? (

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Khi còn thay đổi chưa lưu ở bảng nháp chat hoặc Bộ rule, bấm nút quay lại của trình duyệt sẽ được hỏi; chọn \"Ở lại\" thì thay đổi còn nguyên."
+    }
+  ]
+}

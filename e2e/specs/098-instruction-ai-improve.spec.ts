@@ -57,7 +57,6 @@ interface ProjectMapping {
   defaultLogTicket: string | null;
   workTypeTickets: WorkTypeTicket[];
   signals: { jiraPrefixes: string[]; repos: string[]; keywords: string[] };
-  referencePatterns: string[];
 }
 interface RuleSetDto {
   id: number;
@@ -66,9 +65,6 @@ interface RuleSetDto {
   rows: ProjectMapping[];
 }
 
-const GHES_PATTERN_ALIAS = "https://ghes.e2e.test/sao-mai/{ten}/issues/{so}";
-const GHES_PATTERN = "https://ghes.e2e.test/sao-mai/{tên}/issues/{số}";
-const ORG_PATTERN = "sao-mai/{tên}#{số}";
 
 /** RULES_INPUT của spec 093 (chưa chuẩn hoá). */
 const RULES_INPUT: ProjectMapping[] = [
@@ -78,7 +74,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: [GHES_PATTERN_ALIAS, ORG_PATTERN],
   },
   {
     project: "Core API",
@@ -86,7 +81,6 @@ const RULES_INPUT: ProjectMapping[] = [
     defaultLogTicket: "",
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 /** RULES_V1 của spec 093 (dạng chuẩn của RULES_INPUT). */
@@ -97,7 +91,6 @@ const RULES_V1: ProjectMapping[] = [
     defaultLogTicket: "SMLOG-1",
     workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: [GHES_PATTERN, ORG_PATTERN],
   },
   {
     project: "Core API",
@@ -105,7 +98,6 @@ const RULES_V1: ProjectMapping[] = [
     defaultLogTicket: null,
     workTypeTickets: [],
     signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-    referencePatterns: ["CORE-{số}"],
   },
 ];
 

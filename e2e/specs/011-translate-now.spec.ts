@@ -88,7 +88,7 @@ async function openHome(page: Page) {
   await page.goto("/");
 }
 async function submitUrl(page: Page, url: string) {
-  await page.getByTestId("open-issue-url-input").fill(url);
+  await page.getByTestId("inbox-search-input").fill(url);
   await page.getByTestId("open-issue-url-submit").click();
 }
 
@@ -382,7 +382,7 @@ test("AC-16 Các dạng URL hợp lệ", async ({ page, harness }) => {
 test("AC-17 URL không hợp lệ", async ({ page }) => {
   await openHome(page);
   const cases: Array<{ url: string; code: string; title: string; hint: string }> = [
-    { url: "abc", code: "invalid_url", title: "URL không hợp lệ.", hint: "Dán đầy đủ link issue, dạng https://<máy chủ GitHub>/<owner>/<repo>/issues/<số>." },
+    { url: "https://[khong-phai-link", code: "invalid_url", title: "URL không hợp lệ.", hint: "Dán đầy đủ link issue, dạng https://<máy chủ GitHub>/<owner>/<repo>/issues/<số>." },
     {
       url: "https://github.com/acme/web/issues/12",
       code: "wrong_host",
@@ -396,6 +396,12 @@ test("AC-17 URL không hợp lệ", async ({ page }) => {
       hint: "Link pull request hay trang repo không mở được.",
     },
   ];
+  // (192) Chữ không phải link là từ khoá tìm: không có hàng "Mở issue", vẫn ở Inbox.
+  await page.getByTestId("inbox-search-input").fill("abc");
+  await expect(page).toHaveURL(/[?&]q=abc/);
+  await expect(page.getByTestId("open-issue-url")).toHaveCount(0);
+  await page.getByTestId("inbox-search-clear").click();
+  await expect(page).toHaveURL(/\/$/);
   for (const c of cases) {
     await submitUrl(page, c.url);
     const err = page.getByTestId("open-issue-url-error");
@@ -404,7 +410,7 @@ test("AC-17 URL không hợp lệ", async ({ page }) => {
     await expect(err).toContainText(c.title);
     await expect(err).toContainText(c.hint);
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId("open-issue-url-input")).toHaveValue(c.url);
+    await expect(page.getByTestId("inbox-search-input")).toHaveValue(c.url);
   }
 });
 

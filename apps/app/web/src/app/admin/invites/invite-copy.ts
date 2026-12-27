@@ -14,6 +14,7 @@ export const copy = {
   toolOption: (tool: string) => `Cho dùng ${tool}`,
   rule: "Link dùng được nhiều lần: ai có link đều tạo được tài khoản thành viên với quyền trên, tới khi bạn dừng mời hoặc link hết hạn. Link không bao giờ cấp quyền admin và không sửa được sau khi tạo.",
   createdTitle: "Đã tạo link mời",
+  createdLanNote: "Link này chỉ mở được trên máy cài app. Bật truy cập LAN trước khi gửi cho người khác.",
   createdUrlLabel: "Link mời vừa tạo",
   copyButton: "Sao chép",
   createdNote: "Link này cũng nằm trong danh sách bên dưới, sao chép lại được khi còn đang mời.",

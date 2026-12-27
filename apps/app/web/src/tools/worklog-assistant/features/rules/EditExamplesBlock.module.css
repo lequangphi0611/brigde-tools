@@ -11,11 +11,10 @@
 .empty p { margin: 0; }
 
 .list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.card[data-usable="false"] { background: var(--surface-1); }
+.card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.card[data-usable="false"] { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
 .cardHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: var(--control-h); }
 .time { margin: 0; color: var(--ink-muted); }
-.badge { display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--status-paused); }
 .deleteSlot { margin-left: auto; }
 .error { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--status-failed); }
 
@@ -24,7 +23,7 @@
 .messageText { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card[data-usable="false"] .messageText { background: var(--surface-2); }
 
-.scroll { overflow-x: auto; min-width: 0; }
+.scroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; }
 .colRow { width: 88px; }
 .colTicket { width: 128px; }

@@ -1,0 +1,48 @@
+{
+  "id": "2026-12-26-ui-polish",
+  "date": "2026-12-26",
+  "publish": true,
+  "stories": [
+    "190",
+    "191",
+    "192"
+  ],
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ menu có nhóm bấm để gập hoặc mở, và lần sau vẫn giữ cách bạn bày."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ ghim issue ngay khi đang đọc mà danh sách không nhảy; bấm \"Mở trang đầy đủ\" rồi quay lại vẫn về đúng chỗ đang đọc."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Trang \"Worklog theo ngày\" có nháp thì bấm \"Log lên Jira\" ngay tại đó; còn nháp ở nhiều ngày thì có thêm nút log một lần mọi ngày."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ rời trang khi bảng nháp chat hoặc \"Bộ rule\" còn thay đổi chưa lưu, bạn được hỏi trước; chọn \"Ở lại\" thì thay đổi còn nguyên."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "\"Bộ rule\" không còn ô \"Mẫu tham chiếu\", và dòng nháp không bị chặn vì Description thiếu tham chiếu nữa."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Log lên Jira không còn chồng giờ với worklog đã có; giờ bắt đầu hiện trong hộp xác nhận. Sửa thêm một số lỗi khác."
+    }
+  ]
+}

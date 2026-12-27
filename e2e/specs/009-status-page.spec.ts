@@ -339,8 +339,12 @@ test("AC-15 Huy hiệu hiện trên mọi trang, không tính thứ không phả
     await expect(alertBadge(page), `huy hiệu ở ${path}`).toBeVisible(T10);
     await expect(alertBadge(page)).toHaveText("1");
   }
+  // (192) Cửa sổ hẹp: chưa mở menu đã biết có vấn đề, mở ra thấy đúng số.
   await page.setViewportSize({ width: 720, height: 900 });
   await page.goto("/");
+  const open = page.getByRole("button", { name: "Mở menu" });
+  await expect(open).toHaveAccessibleDescription(/vấn đề/, T10);
+  await open.click();
   await expect(alertBadge(page)).toBeVisible(T10);
   await expect(alertBadge(page)).toHaveText("1");
 

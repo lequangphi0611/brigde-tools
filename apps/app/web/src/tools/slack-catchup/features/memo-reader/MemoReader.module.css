@@ -9,35 +9,59 @@
 .stack { display: flex; flex-direction: column; gap: var(--space-3); max-width: var(--measure); min-width: 0; }
 .stackTight { display: flex; flex-direction: column; gap: var(--space-1); }
 .block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); max-width: var(--measure); }
-.buttonLink { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); text-decoration: none; }
+.buttonLink { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); text-decoration: none; }
 
-.listPage { display: flex; flex-direction: column; gap: var(--space-3); max-width: 880px; min-width: 0; }
+.listPage { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .rows { margin: 0; padding: 0; list-style: none; }
-.row { position: relative; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
-.rowBody { display: flex; align-items: flex-start; gap: var(--space-3); }
-.rowMain { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-width: 0; }
+.row { position: relative; margin: 0 calc(-1 * var(--space-3)); padding: var(--space-3); border-radius: var(--radius-md); }
+.row + .row { border-top: 1px solid var(--border-subtle); }
+.row:hover, .row:focus-within { background: var(--surface-1); }
+/* Kỳ, channel, tình trạng, xoá: mỗi thứ một cột thẳng hàng giữa các memo. */
+.rowBody { display: grid; grid-template-columns: minmax(250px, 410px) minmax(0, 1fr) auto var(--control-h); align-items: start; column-gap: var(--space-6); }
+.rowWhen, .rowMain { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.rowStatus { display: inline-flex; align-items: center; min-height: 24px; }
+.channels { display: flex; flex-wrap: wrap; column-gap: var(--space-2); row-gap: var(--space-1); }
 /* Cả hàng là link; nút xoá nằm trên lớp phủ. */
 .rowLink { color: var(--ink); text-decoration: none; }
 .rowLink::after { content: ""; position: absolute; inset: 0; }
-.rowAction { position: relative; z-index: 1; }
+.rowAction { position: relative; z-index: 1; margin-top: calc(-1 * var(--space-1)); color: var(--ink-muted); }
 
 .reader { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .header { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .headAction { margin-left: auto; }
-.grid { display: grid; grid-template-columns: minmax(0, var(--measure)); gap: var(--space-8); align-items: start; }
-.column { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.toc { display: none; }
+.grid { display: grid; grid-template-columns: minmax(0, var(--measure)); gap: var(--space-6); align-items: start; }
+.column { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.coverage { display: flex; flex-direction: column; gap: var(--space-1); padding-left: var(--space-3); border-left: 3px solid var(--border-strong); }
+.coverage[data-gaps="true"] { border-left-color: var(--status-warning); }
+.coverageLine { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: var(--space-4); }
+
+/* Mục lục: màn hẹp là một hàng cuộn ngang trên nội dung, màn rộng là cột dính bên phải, tô mục đang đọc. */
+.toc { min-width: 0; }
+.toc p { display: none; }
+.tocList { display: flex; gap: var(--space-1); margin: 0; padding: 0 0 var(--space-1); overflow-x: auto; list-style: none; }
+.tocItem { display: flex; align-items: baseline; gap: var(--space-2); min-height: 32px; padding: 6px var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--surface-1); color: var(--ink-muted); text-align: left; white-space: nowrap; cursor: pointer; }
+.tocItem:hover { color: var(--ink); }
+.tocCount { font-variant-numeric: tabular-nums; }
 @media (min-width: 1180px) {
-  .grid { grid-template-columns: minmax(0, var(--measure)) 200px; column-gap: calc(var(--space-8) + var(--space-4)); }
-  .toc { display: block; position: sticky; top: var(--space-4); }
+  .grid { grid-template-columns: minmax(0, var(--measure)) 224px; column-gap: calc(var(--space-8) + var(--space-4)); }
+  .toc { grid-column: 2; grid-row: 1; position: sticky; top: var(--space-4); }
+  .toc p { display: block; margin: 0 0 var(--space-2); padding: 0 var(--space-3); }
+  .column { grid-column: 1; grid-row: 1; }
+  .tocList { flex-direction: column; padding: 0; overflow: visible; }
+  .tocItem { width: 100%; justify-content: space-between; background: transparent; white-space: normal; }
+  .tocItem:hover { background: var(--surface-1); }
+  .tocItem[aria-current="true"] { background: var(--ai-soft); color: var(--ink); font-weight: 600; }
 }
 
-.waiting { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--ai-soft); min-width: 0; --detail-bg: var(--bg); }
-.group { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.waiting { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--ai-soft); min-width: 0; --detail-bg: var(--bg); }
+.group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+/* 191 B13: tiêu đề nhóm cách ý đầu 8px, giữa hai nhóm 24px (không cộng padding của hàng đầu, hàng cuối). */
+.group > .items > li:first-child, .waiting > .items > li:first-child { padding-top: 0; }
+.group > .items:last-child > li:last-child { padding-bottom: 0; }
 .appendix { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); min-width: 0; }
 .items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.items > li { padding: var(--space-2) 0; min-width: 0; }
+.items > li { padding: var(--space-3) 0; min-width: 0; }
 .items > li + li { border-top: 1px solid var(--border-subtle); }
 .item { display: flex; flex-direction: column; gap: var(--space-1); }
 .point { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
@@ -45,11 +69,20 @@
 .detail { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-3); list-style: none; border-radius: var(--radius-md); background: var(--detail-bg, var(--surface-1)); }
 .line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); row-gap: var(--space-1); min-width: 0; }
 .pair { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
-.origin { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; color: var(--ai); }
+.origin { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; color: var(--ink-muted); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.origin:hover { color: var(--ai); }
+.more { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--ai); font: inherit; font-weight: 500; cursor: pointer; }
+.more:hover { text-decoration: underline; }
+.more[aria-expanded="true"] svg { transform: rotate(180deg); }
 .originPlain { display: inline-flex; align-items: center; min-height: 24px; color: var(--ink-muted); }
 .columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: var(--space-4); }
 .dialogActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
+@media (max-width: 899px) {
+  .rowBody { grid-template-columns: minmax(0, 1fr) auto var(--control-h); column-gap: var(--space-2); row-gap: var(--space-2); }
+  .rowMain { grid-column: 1 / -1; grid-row: 2; }
+}
+
 @media (max-width: 599px) {
-  .origin { min-height: 32px; }
+  .origin, .more { min-height: 32px; }
 }

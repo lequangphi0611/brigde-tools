@@ -72,10 +72,19 @@ async function expectRows(page: Page, ids: string[]) {
   await expect.poll(() => rowIds(page), T10).toEqual(ids);
 }
 
+/** (192) Status và label nằm sau nút "Bộ lọc"; lựa chọn mở được trình duyệt nhớ (mặc định gập kiểm ở 192 AC-10). */
+async function openFilters(page: Page) {
+  const more = page.getByTestId("backlog-more");
+  await expect(more).toBeVisible(T10);
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+}
+
 async function openBacklog(page: Page) {
   await page.clock.setFixedTime(NOW);
   await page.goto("/backlog");
   await expect(page.getByTestId("backlog-page")).toBeVisible(T10);
+  await openFilters(page);
 }
 
 async function selectViewing(api: APIRequestContext, seq: number) {
@@ -112,6 +121,10 @@ async function requestAs(
 /** Mở hộp "Status có thể nhận" từ lời nhắc, tick các Status, Lưu. */
 async function chooseClaimable(page: Page, statuses: string[]) {
   await page.getByTestId("backlog-claimable-setup").click();
+  await saveClaimable(page, statuses);
+}
+/** (192) Hộp "Status có thể nhận" đang mở (bấm "Việc có thể nhận" lần đầu mở thẳng hộp): tích rồi lưu. */
+async function saveClaimable(page: Page, statuses: string[]) {
   const dialog = page.getByTestId("claimable-dialog");
   await expect(dialog).toBeVisible(T10);
   for (const s of statuses) await dialog.locator(`[data-testid="claimable-status-option"][data-status="${s}"] input[type="checkbox"]`).check();
@@ -180,7 +193,14 @@ test("AC-3 Việc có thể nhận: lần đầu chọn Status, app nhớ, bấm
   await openBacklog(page);
   await expectRows(page, ["I_A", "I_B", "I_C", "I_D", "I_F"]);
 
+  // (192) Lần đầu bấm: hộp chọn Status mở ngay, bộ lọc chưa bật.
   await page.getByTestId("backlog-claimable").click();
+  await expect(page.getByTestId("claimable-dialog")).toBeVisible(T10);
+  await expect(page.getByTestId("backlog-claimable")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("claimable-dialog")).toHaveCount(0);
+  // Địa chỉ `view=claimable` khi chưa chọn Status: trang báo chưa chọn, không liệt kê dòng nào.
+  await page.goto("/backlog?view=claimable");
   await expect(page.getByTestId("backlog-claimable")).toHaveAttribute("aria-pressed", "true", T10);
   await expect(page.getByTestId("backlog-claimable-unset")).toBeVisible(T10);
   await expect(page.getByTestId("backlog-row")).toHaveCount(0);
@@ -191,7 +211,8 @@ test("AC-3 Việc có thể nhận: lần đầu chọn Status, app nhớ, bấm
   await expect(page.getByTestId("backlog-claimable-note")).toContainText("Todo, Review");
   await expect(page.getByTestId("backlog-state-closed")).toBeDisabled();
   await expect(page.getByTestId("backlog-unassigned")).toBeDisabled();
-  await expect(chip(page, "Doing")).toBeDisabled();
+  await expect(page.getByTestId("backlog-more")).toBeDisabled();
+  await expect(page.getByTestId("backlog-status-option")).toHaveCount(0);
 
   await page.clock.setFixedTime(NOW);
   await page.reload();
@@ -211,15 +232,17 @@ test("AC-4 Mỗi người, mỗi board một lựa chọn Status có thể nhậ
 
   await openBacklog(page);
   await page.getByTestId("backlog-claimable").click();
-  await chooseClaimable(page, ["Todo", "Review"]);
+  await saveClaimable(page, ["Todo", "Review"]);
   await expectRows(page, ["I_A", "I_D", "I_F"]);
 
   await selectViewing(page.request, 2);
   await openBacklog(page);
   await expect(page.getByTestId("backlog-project-title")).toHaveText(TITLE_2, T10);
   await page.getByTestId("backlog-claimable").click();
-  await expect(page.getByTestId("backlog-claimable-unset")).toBeVisible(T10);
-  await chooseClaimable(page, ["Ready"]);
+  // Board thứ hai chưa chọn gì: lựa chọn của board 1 không lan sang, hộp chọn mở ra.
+  await expect(page.getByTestId("claimable-dialog")).toBeVisible(T10);
+  await expect(page.getByTestId("claimable-dialog").getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await saveClaimable(page, ["Ready"]);
   await expectRows(page, ["I_G"]);
 
   await selectViewing(page.request, 1);

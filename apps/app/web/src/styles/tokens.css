@@ -2,18 +2,26 @@
 
 :root {
   color-scheme: light dark;
+  --nav-bg: #1c2f66;
+  --nav-ink: #ffffff;
+  --nav-ink-muted: #c3cdea;
+  --nav-hover: #263c7a;
+  --nav-active: #3a5096;
+  --nav-border: #3c5296;
+  --nav-alert: #ffd3cc;
+  --nav-alert-ink: #7c130c;
   --bg: #ffffff;
-  --surface-1: #f6f7f9;
-  --surface-2: #eceef2;
+  --surface-1: #f5f7fb;
+  --surface-2: #ebeff6;
   --ja-surface: #fbf7f0;
   --code-surface: #f3f4f6;
-  --border: #d9dce3;
-  --border-subtle: #e6e8ed;
-  --border-strong: #8c93a1;
-  --ink: #16191f;
-  --ink-muted: #565d6b;
-  --ai: #24489c;
-  --ai-soft: #e6ecf8;
+  --border: #dde2ec;
+  --border-subtle: #e8ebf2;
+  --border-strong: #838ca0;
+  --ink: #141a2b;
+  --ink-muted: #525b70;
+  --ai: #2a4fae;
+  --ai-soft: #e8eefc;
   --on-ai: #ffffff;
   --shu: #b5401c;
   --status-translating: #7a5000;
@@ -44,18 +52,26 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121418;
-    --surface-1: #1a1d23;
-    --surface-2: #242832;
+    --nav-bg: #121d45;
+    --nav-ink: #eef2fc;
+    --nav-ink-muted: #aab6d8;
+    --nav-hover: #1c2a5c;
+    --nav-active: #2a3d7a;
+    --nav-border: #334581;
+    --nav-alert: #ffb4a8;
+    --nav-alert-ink: #4a0f0a;
+    --bg: #141722;
+    --surface-1: #1a1e2b;
+    --surface-2: #252b3c;
     --ja-surface: #1c1a17;
     --code-surface: #1d2027;
-    --border: #2f3440;
-    --border-subtle: #23272f;
-    --border-strong: #5d6474;
-    --ink: #e8eaee;
-    --ink-muted: #a2a9b6;
-    --ai: #8fb0f0;
-    --ai-soft: #1c2740;
+    --border: #30374b;
+    --border-subtle: #242a3a;
+    --border-strong: #6b7590;
+    --ink: #e9ecf4;
+    --ink-muted: #a5adc0;
+    --ai: #9db8f7;
+    --ai-soft: #1f2c4d;
     --on-ai: #0d1424;
     --shu: #ff8f6b;
     --status-translating: #f2c063;
@@ -92,29 +108,31 @@
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-pill: 999px;
   --measure: 72ch;
   --measure-wide: 120ch;
   --sidebar-width: 240px;
-  --topbar-h: 48px;
+  --sidebar-rail: 64px;
+  --frame: 8px;
+  --topbar-h: 60px;
   --control-h: 32px;
   --panel-max: 1120px;
   --list-min: 380px;
   --content-max: 1440px;
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
   --font-ja: "Yu Gothic UI", "Meiryo UI", Meiryo, "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-mono: "Cascadia Mono", Consolas, "SF Mono", "Noto Sans Mono", monospace;
 }
 
 .t-title-page {
   font-family: var(--font-sans);
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 26px;
+  line-height: 34px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .t-title-section {
@@ -122,6 +140,7 @@
   font-size: 17px;
   line-height: 24px;
   font-weight: 600;
+  letter-spacing: -0.012em;
 }
 
 .t-body {

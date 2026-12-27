@@ -99,7 +99,7 @@ export function RemoveWorkspaceConfirm({ workspace, changed, onCancel, onAskAgai
       ) : null}
       <div ref={actions} className={styles.actions}>
         <Button
-          variant="primary"
+          variant="danger"
           disabled={remove.isPending}
           aria-busy={remove.isPending ? "true" : undefined}
           onClick={confirm}

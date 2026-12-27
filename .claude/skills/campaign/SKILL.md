@@ -68,14 +68,15 @@ User xác nhận → tạo file trạng thái, commit `chore(campaign): start <s
    - trong quyền uỷ → tự quyết, ghi vào Workflow log của spec như skill con yêu cầu; quyết định nào user cần biết (relock e2e, lệch spec, rủi ro chấp nhận, tách/thêm story) → thêm **1 dòng** vào "Cần user xác nhận cuối chiến dịch";
    - nhóm "Phải hỏi user" trong skill `/advise` (`.claude/skills/advise/SKILL.md`) → vẫn dừng hỏi, kể cả khi uỷ *toàn bộ*, trừ khi user đã ghi rõ mục đó trong "Quyền uỷ" (riêng relock e2e theo đúng "Quyền uỷ");
    - ngoài quyền uỷ → dừng, hỏi user, giữ nguyên trạng thái "đang làm".
-3. Story có UI: trước khi đóng, chụp màn thật (app fake) và gửi user.
-4. Đóng mục: trạng thái ✅ + commit đóng; cập nhật "Thứ tự" nếu phát hiện cần thêm/đổi mục (ghi 1 dòng lý do vào "Cần user xác nhận").
-5. Mục kế, theo "Nhịp" (file cũ ghi "Khoảng chờ" = tự động):
+3. Story có UI: trước khi đóng, gửi user ảnh màn thật đã chụp ở bước 5c của `/feature`.
+4. Mục "chưa review độc lập" (Bước 6 của `/feature`, Bước 4 của `/bugfix`) → không đóng: trạng thái `chờ (chưa review độc lập)`, thêm một dòng vào "Cần user xác nhận". Mục kế phụ thuộc nó thì dừng hỏi user, không thì chạy tiếp. Quyền uỷ *toàn bộ* không bao gồm việc bỏ review.
+5. Đóng mục: trạng thái ✅ + commit đóng; cập nhật "Thứ tự" nếu phát hiện cần thêm/đổi mục (ghi 1 dòng lý do vào "Cần user xác nhận").
+6. Mục kế, theo "Nhịp" (file cũ ghi "Khoảng chờ" = tự động):
    - **user gọi** → làm "Bàn giao trước khi clear" bên dưới rồi **kết thúc lượt**. Không chạy mục kế, không đặt hẹn;
    - tự động, khoảng chờ > 0 → đặt hẹn bằng công cụ hẹn giờ có sẵn (cloud: `send_later`; CLI: `ScheduleWakeup` hoặc `CronCreate`), nội dung **chỉ** `/campaign resume <slug>`; ghi giờ + id vào "Hẹn kế"; báo user 1–3 dòng (xong gì, hẹn lúc nào);
    - tự động, khoảng chờ = 0 → chạy luôn;
    - tự động mà không có công cụ hẹn giờ → dừng, báo user gõ `/campaign resume <slug>`.
-6. Gặp điều kiện dừng → ghi lý do vào file trạng thái, báo user, không hẹn tiếp.
+7. Gặp điều kiện dừng → ghi lý do vào file trạng thái, báo user, không hẹn tiếp.
 
 ### Bàn giao trước khi clear (nhịp user gọi)
 User sẽ xoá hội thoại, nên điều gì chỉ nằm trong chat là mất.

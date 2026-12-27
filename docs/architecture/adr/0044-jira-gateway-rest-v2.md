@@ -228,5 +228,12 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 - HTTP: khoá `description` chỉ có khi khác `null`, ở route `GET /worklogs` và ở view tin chat (`application/draft-views.ts` `questionAnswerViewOf`, cho mọi tin ra HTTP); domain và payload JSON của bảng 101 cũng chỉ ghi khoá khi khác `null`. Web: `shared/ui/TruncatedText` (một dòng + tooltip portal `position: fixed`).
 - e2e 113 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI. Chưa kiểm trên Jira công ty: K1–K3 (hướng dẫn tool mục "Lần đầu dùng với Jira thật").
 
+## Bổ sung 192 (Accepted, spec `docs/features/192-ui-modernize/spec.md`)
+
+- **Giờ bắt đầu** thay luật "09:00 cộng dồn theo lô" của 096: luật cũ không biết worklog đã có nên lô thứ hai trong ngày chồng lên lô đầu. Giờ xếp vào chỗ trống đầu tiên từ 09:00 (`placeStarts`), tính lúc xem trước từ chính lần đọc worklog của cảnh báo trùng (không thêm lần gọi Jira).
+- Trình duyệt gửi lại giờ đã hiện (`starts`), server kiểm khoảng 09:00 đến 16:00 và đủ đúng các dòng, rồi ghi nguyên. Không đọc lại worklog lúc ghi: worklog thêm giữa lúc xem và lúc xác nhận vẫn có thể chồng giờ. Đổi lại, người dùng luôn nhận đúng giờ đã thấy.
+- `starts` tuỳ chọn để tab mở từ bản cũ vẫn log được (theo luật cũ).
+- Đã loại: chặn khi ngày kín (096 chọn cảnh báo, không chặn); cho sửa giờ từng dòng trong hộp (chưa có nhu cầu).
+
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").

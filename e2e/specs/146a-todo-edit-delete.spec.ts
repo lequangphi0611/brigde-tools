@@ -166,7 +166,7 @@ async function expectSavedTask(page: Page, title: string) {
 /** Đi bằng phím Tab từ chỗ đang đứng tới `target`. */
 async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeVisible(T10);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 11; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) break;
     await page.keyboard.press("Tab");
   }

@@ -30,7 +30,7 @@ export function AccountAiKeyDeleteConfirm({ onClose }: AccountAiKeyDeleteConfirm
       ) : null}
       <div className={styles.actions}>
         <Button
-          variant="primary"
+          variant="danger"
           data-testid="account-ai-key-delete-confirm"
           disabled={remove.isPending}
           aria-busy={remove.isPending ? "true" : undefined}

@@ -9,19 +9,21 @@ interface AuthPageProps {
   readonly below?: ReactNode;
 }
 
-/** Khung trang không sidebar cho /setup, /login và /change-password: thương hiệu + card giữa trang. */
+/** Khung trang không sidebar (/setup, /login, /change-password, /invite/*): cột chàm mang thương hiệu + tờ giấy chứa form. */
 export function AuthPage({ testId, width, title, children, below }: AuthPageProps) {
   return (
     <main className={styles.page} data-testid={testId}>
       <div className={styles.brand}>
         <span className={styles.mark} aria-hidden="true">B</span>
-        <span className="t-ui">Bridge Tools</span>
+        <span>Bridge Tools</span>
       </div>
-      <div className={styles.card} data-width={width}>
-        <h1 className={`${styles.title} t-title-page`}>{title}</h1>
-        {children}
+      <div className={styles.sheet}>
+        <div className={styles.card} data-width={width}>
+          <h1 className={`${styles.title} t-title-page`}>{title}</h1>
+          {children}
+        </div>
+        {below}
       </div>
-      {below}
     </main>
   );
 }

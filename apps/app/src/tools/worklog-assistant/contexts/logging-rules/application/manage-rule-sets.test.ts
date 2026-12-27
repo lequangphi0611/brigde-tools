@@ -14,7 +14,7 @@ const T0 = "2026-12-11T03:00:00.000Z";
 const T1 = "2026-12-11T04:30:00.000Z";
 const MAI = 2;
 const AN = 3;
-const ops: ProjectMappingInput = { project: "Ops", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["OPS-{số}"] };
+const ops: ProjectMappingInput = { project: "Ops", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } };
 
 describe("094 ListRuleSets, GetRuleSet.byId, CreateRuleSet, RenameRuleSet, ActivateRuleSet, DeleteRuleSet (D-4, AC-9)", () => {
   let db: Database;

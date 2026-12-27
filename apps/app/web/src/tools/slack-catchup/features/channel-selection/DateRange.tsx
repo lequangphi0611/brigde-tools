@@ -1,6 +1,6 @@
 import { useId, type RefObject } from "react";
 import { copy } from "./channel-selection-copy.ts";
-import { rangeLine, type ProblemView } from "./channel-selection-logic.ts";
+import { rangeLine, startOfRange, type ProblemView } from "./channel-selection-logic.ts";
 import { selectionStore } from "./selection-store.ts";
 import styles from "./ChannelSelection.module.css";
 
@@ -8,13 +8,15 @@ interface DateRangeProps {
   readonly from: string;
   readonly to: string;
   readonly today: string;
+  /** Số ngày tối đa của một memo: mốc dài hơn thì không hiện. */
+  readonly maxDays: number;
   readonly error: Extract<ProblemView, { place: "range" }> | null;
   readonly fromRef: RefObject<HTMLInputElement>;
   readonly toRef: RefObject<HTMLInputElement>;
 }
 
 /** Hai ô ngày. Trình duyệt không chặn thay server (không form, không `required`); server quyết ngày đúng hay sai. */
-export function DateRange({ from, to, today, error, fromRef, toRef }: DateRangeProps) {
+export function DateRange({ from, to, today, maxDays, error, fromRef, toRef }: DateRangeProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -44,6 +46,27 @@ export function DateRange({ from, to, today, error, fromRef, toRef }: DateRangeP
       <div className={styles.dates}>
         {field("from", from, fromRef)}
         {field("to", to, toRef)}
+      </div>
+      <div className={styles.quick} role="group" aria-label={copy.quickTitle}>
+        {copy.quick.map(({ days, label }) => {
+          const start = startOfRange(to === "" ? today : to, days);
+          return days > maxDays || start === null ? null : (
+            <button
+              key={days}
+              type="button"
+              className={`${styles.quickItem} t-meta`}
+              aria-pressed={from === start && to !== ""}
+              onClick={() => {
+                if (to === "") selectionStore.setTo(today);
+                selectionStore.setFrom(start);
+              }}
+              data-testid="catchup-range-quick"
+              data-days={days}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
       {summary !== null ? <p className="t-meta" data-testid="catchup-range-summary">{summary}</p> : null}
       <p id={hintId} className={`${styles.muted} t-meta`}>{copy.rangeHint}</p>

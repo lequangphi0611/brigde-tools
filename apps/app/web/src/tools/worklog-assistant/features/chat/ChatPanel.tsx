@@ -26,6 +26,8 @@ interface ChatPanelProps {
   readonly sendEnabled: boolean;
   readonly pending: boolean;
   readonly boardDirty: boolean;
+  /** AI vừa bảo log nhưng bảng còn thay đổi chưa lưu (192). */
+  readonly logBlocked: boolean;
   readonly newDialogOpen: boolean;
   readonly startingNew: boolean;
   readonly onTextChange: (text: string) => void;
@@ -64,6 +66,31 @@ export function ChatPanel(p: ChatPanelProps) {
     if (p.sendEnabled) p.onSend();
   };
 
+  // 191 B6: chưa có key thì báo key và lối tự nhập đứng đầu khung; lý do khác ở trên ô soạn như cũ.
+  const noKey = p.notice?.reason === "key_not_set";
+  const aiNotice =
+    p.notice === null ? null : (
+      <Notice
+        variant="warning"
+        role="note"
+        flush
+        testId="worklog-chat-ai-notice"
+        data-reason={p.notice.reason}
+        title={p.notice.title}
+        {...(p.notice.keyLink
+          ? {
+              actions: (
+                <Link to="/account/ai-key" className={`${styles.link} t-ui`} data-testid="worklog-chat-ai-key-link">
+                  {copy.aiKeyLink}
+                </Link>
+              ),
+            }
+          : {})}
+      >
+        <p>{p.notice.body}</p>
+      </Notice>
+    );
+
   const describedBy = [p.turnError !== null ? errorId : null, countId, p.boardDirty ? blockedId : null].filter((x) => x !== null).join(" ");
 
   return (
@@ -77,6 +104,14 @@ export function ChatPanel(p: ChatPanelProps) {
           {copy.chat.newChat}
         </Button>
       </div>
+      {noKey ? (
+        <>
+          {aiNotice}
+          <p className={`${styles.manual} t-body`} data-testid="worklog-chat-manual-hint">
+            {copy.manualHint}
+          </p>
+        </>
+      ) : null}
       {p.chat !== null && p.chat.ruleSet !== null ? (
         <p className={`${styles.muted} t-meta`} data-testid="worklog-chat-rule-set" data-version={String(p.chat.ruleSet.version)}>
           {copy.chat.ruleLine(p.chat.ruleSet.version)}
@@ -138,27 +173,7 @@ export function ChatPanel(p: ChatPanelProps) {
         ) : null}
       </div>
 
-      {p.notice !== null ? (
-        <Notice
-          variant="warning"
-          role="note"
-          flush
-          testId="worklog-chat-ai-notice"
-          data-reason={p.notice.reason}
-          title={p.notice.title}
-          {...(p.notice.keyLink
-            ? {
-                actions: (
-                  <Link to="/account/ai-key" className={`${styles.link} t-ui`} data-testid="worklog-chat-ai-key-link">
-                    {copy.aiKeyLink}
-                  </Link>
-                ),
-              }
-            : {})}
-        >
-          <p>{p.notice.body}</p>
-        </Notice>
-      ) : null}
+      {noKey ? null : aiNotice}
 
       <form
         className={styles.composer}
@@ -198,6 +213,11 @@ export function ChatPanel(p: ChatPanelProps) {
             </p>
           ) : null}
         </div>
+        {p.logBlocked ? (
+          <p className={`${styles.blocked} t-meta`} role="status" data-testid="worklog-chat-log-blocked">
+            {copy.composer.logBlockedDirty}
+          </p>
+        ) : null}
         {p.boardDirty ? (
           <p id={blockedId} className={`${styles.blocked} t-meta`} data-testid="worklog-chat-blocked" data-reason="draft_dirty">
             {copy.composer.blockedDirty}

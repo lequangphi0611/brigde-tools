@@ -19,6 +19,37 @@ a {
   color: var(--ai);
 }
 
+/* Ô nhập và nút theo chữ của khối chứa (191); lớp của component (`.t-*`, `TextControl`, `Button`) đè lên. */
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+/*
+ * Vỏ (192). `--frame-gap`: bề dày khung chàm (0 ở cửa sổ hẹp), phần tử dính hay nổi chừa đúng chừng này.
+ * `--bar-h`: chiều cao thanh trên dính đỉnh ở cửa sổ hẹp (0 ở cửa sổ rộng).
+ */
+:root { --frame-gap: 0px; --bar-h: 52px; }
+@media (min-width: 900px) {
+  :root { --frame-gap: var(--frame); --bar-h: 0px; }
+  html[data-nav="rail"] { --sidebar-width: var(--sidebar-rail); }
+}
+/* Panel issue nằm cạnh ở cửa sổ vừa: menu tạm thu (192), cột danh sách được rộng hơn. */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  html[data-issue-panel="side"]:not([data-nav="wide"]) { --sidebar-width: var(--sidebar-rail); --list-min: 432px; }
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ai);
+}
+
+legend {
+  padding: 0;
+}
+
 :focus-visible {
   outline: 2px solid var(--ai);
   outline-offset: 2px;

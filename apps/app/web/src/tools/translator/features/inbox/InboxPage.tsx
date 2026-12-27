@@ -1,4 +1,5 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { useLocalDayTick } from "../../../../shared/lib/use-local-day-tick.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -8,10 +9,10 @@ import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
 import { inboxSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
-import { OpenIssueForm } from "../open-issue/index.ts";
-import { showOpenIssueForm } from "./open-issue-visibility.ts";
+import { canOpenByLink } from "./open-issue-visibility.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
-import type { InboxPinEvents } from "./use-inbox-pin.ts";
+import type { InboxPinEvents } from "../inbox-pin/index.ts";
+import { applyHeldPins, holdPin, type HeldPin } from "./pin-hold.ts";
 import { usePinFocus } from "./use-pin-focus.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
 import { InboxGroup } from "./InboxGroup.tsx";
@@ -39,15 +40,28 @@ export function InboxPage() {
   const { value, retry, stale } = useIssueList(filters);
   const isAdmin = useIsAdmin();
   const noBoard = !isAdmin && value.state === "ok" && value.data.projects.length === 0;
-  // 117 (UI-1): member thấy ô mở URL chỉ khi danh sách đã tải và có ít nhất một board (chưa tải / lỗi / 0 board → ẩn).
-  const showForm = showOpenIssueForm({ isAdmin, noBoard: !(value.state === "ok" && value.data.projects.length > 0) });
+  // 117 (UI-1): ô tìm của member chỉ nhận link khi danh sách đã tải và có ít nhất một board (chưa tải / lỗi / 0 board → không).
+  const byLink = canOpenByLink({ isAdmin, noBoard: !(value.state === "ok" && value.data.projects.length > 0) });
   useLocalDayTick();
   const now = new Date();
-  const sections =
-    value.state === "ok"
-      ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt, pinned: value.data.pinned ?? [] })
-      : [];
-  const pinEvents = usePinFocus(filters, value.state === "ok" && !stale ? value.data : null, flattenSections(sections).map((r) => r.id));
+  // 192: ghim bằng nút trong panel thì dòng giữ chỗ (danh sách và j/k không nhảy) tới khi đóng panel; đang tìm thì không có khối "Đã ghim".
+  const [held, setHeld] = useState<readonly HeldPin[]>([]);
+  const panelOpen = search.issue !== undefined;
+  useEffect(() => {
+    if (!panelOpen) setHeld([]);
+  }, [panelOpen]);
+  const lists = value.state === "ok" ? { issues: value.data.issues, pinned: value.data.pinned ?? [] } : { issues: [], pinned: [] };
+  const shown = panelOpen && filters.q.trim() === "" ? applyHeldPins(lists, held) : lists;
+  const sections = value.state === "ok" ? groupInboxRows(shown.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt, pinned: shown.pinned }) : [];
+  const focusEvents = usePinFocus(filters, value.state === "ok" && !stale ? value.data : null, flattenSections(sections).map((r) => r.id));
+  // Bấm nút Ghim trên dòng là muốn xếp lại ngay (111).
+  const pinEvents: InboxPinEvents = {
+    ...focusEvents,
+    onStart: (id) => {
+      setHeld((h) => h.filter((x) => x.id !== id));
+      focusEvents.onStart?.(id);
+    },
+  };
 
   // Panel đang mở: đổi lọc/tìm/tab giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
   const go = (next: Filters, replace: boolean): void =>
@@ -63,7 +77,6 @@ export function InboxPage() {
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
-      {showForm ? <OpenIssueForm /> : null}
       {value.state === "error" ? (
         <Notice variant="error" role="alert" title="Không tải được danh sách" actions={<Button variant="primary" onClick={retry}>Thử lại</Button>}>
           <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
@@ -72,7 +85,7 @@ export function InboxPage() {
       {noBoard ? <NoBoardMessage /> : null}
       {value.state === "ok" && !noBoard ? (
         <Body
-          hasForm={showForm}
+          byLink={byLink}
           data={value.data}
           sections={sections}
           now={now}
@@ -96,14 +109,14 @@ export function InboxPage() {
           }}
         />
       ) : null}
-      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} /> : null}
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} onPinToggle={(id, was) => setHeld((h) => holdPin(h, id, was, shown.pinned.map((r) => r.id)))} /> : null}
     </PageLayout>
   );
 }
 
 interface BodyProps {
-  /** Ô mở URL đứng trên danh sách: danh sách có viền trên ngăn cách; không có thì danh sách là khối đầu trang. */
-  readonly hasForm: boolean;
+  /** Ô tìm nhận thêm link issue (117, 192); khi đó ô vẫn hiện ở danh sách rỗng. */
+  readonly byLink: boolean;
   readonly data: IssueListDto;
   /** Mục của danh sách theo thứ tự hiển thị (108). */
   readonly sections: readonly InboxSection[];
@@ -121,13 +134,13 @@ interface BodyProps {
   readonly onViewChange: (view: Filters["view"]) => void;
 }
 
-function Body({ hasForm, data, sections, now, filters, search, panelIssue, busy, autoSwitched, pinEvents, onQChange, onStateChange, onViewChange }: BodyProps) {
+function Body({ byLink, data, sections, now, filters, search, panelIssue, busy, autoSwitched, pinEvents, onQChange, onStateChange, onViewChange }: BodyProps) {
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
   if (missing !== null) {
     return (
-      <section aria-label="Danh sách issue" className={hasForm ? styles.list : `${styles.list} ${styles.listFirst}`}>
+      <section aria-label="Danh sách issue" className={styles.list}>
         <div className={styles.message} data-testid="inbox-project-not-found">
           <p className="t-body-strong">Không tìm thấy project.</p>
           <p className={`${styles.muted} t-meta`}>Project #{missing} không có trong danh sách đang theo dõi.</p>
@@ -144,8 +157,8 @@ function Body({ hasForm, data, sections, now, filters, search, panelIssue, busy,
 
   const content = (
     <>
-      {kind !== "empty" && kind !== "relevant-empty" ? (
-        <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} />
+      {byLink || (kind !== "empty" && kind !== "relevant-empty") ? (
+        <InboxFilters byLink={byLink} q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} />
       ) : null}
       {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
       {kind === "relevant-empty" ? (
@@ -176,12 +189,11 @@ function Body({ hasForm, data, sections, now, filters, search, panelIssue, busy,
           {autoSwitched && data.relevantTab && shown.view === "all" ? (
             <p role="status" aria-live="polite" className={`${styles.autoSwitched} t-meta`} data-testid="inbox-auto-switched">{AUTO_SWITCHED_LINE}</p>
           ) : null}
-          <p className={`${styles.sub} t-meta`}>Issue đã tải nội dung, mới cập nhật trước.</p>
           {data.total > data.issues.length ? (
             <p role="note" className={`${styles.sub} t-meta`} data-testid="inbox-truncated">{truncatedLine(data.issues.length, data.total)}</p>
           ) : null}
           {sections.map((section, i) => (
-            <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!}>
+            <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!} matched={data.relevantTab}>
               {section.rows.map((r) => (
                 <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} pinEvents={pinEvents} />
               ))}
@@ -195,7 +207,7 @@ function Body({ hasForm, data, sections, now, filters, search, panelIssue, busy,
   const selectedTabId = VIEW_TABS.find((t) => t.view === filters.view)?.id;
 
   return (
-    <section aria-label="Danh sách issue" className={hasForm ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
+    <section aria-label="Danh sách issue" className={styles.list} aria-busy={busy ? "true" : undefined}>
       {data.relevantTab ? (
         <>
           <InboxViewTabs view={filters.view} onViewChange={onViewChange} />

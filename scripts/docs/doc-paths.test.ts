@@ -1,8 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { extractDocPaths, stripFencedBlocks } from "./doc-paths.ts";
+import { extractDocPaths, stripFencedBlocks, withParentDirs } from "./doc-paths.ts";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -42,6 +43,18 @@ describe("extractDocPaths", () => {
   });
 });
 
+describe("withParentDirs", () => {
+  it("có file và mọi thư mục cha, không có đường dẫn khác", () => {
+    expect([...withParentDirs(["a/b/c.md", "a/d.md"])].sort()).toEqual(["a", "a/b", "a/b/c.md", "a/d.md"]);
+  });
+});
+
+/** Đường dẫn có trong git của repo này. */
+function trackedPaths(): ReadonlySet<string> {
+  const files = execFileSync("git", ["ls-files", "-z"], { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return withParentDirs(files.split("\0").filter((f) => f !== ""));
+}
+
 function listMd(dir: string, depth = 1): string[] {
   const abs = join(REPO, dir);
   if (!existsSync(abs)) return [];
@@ -64,6 +77,8 @@ function livingDocs(): string[] {
     "docs/features/README.md",
     "docs/architecture/overview.md",
     "docs/architecture/testing-harness.md",
+    "docs/architecture/backend-reference.md",
+    "docs/architecture/web-reference.md",
     "docs/domain/context-map.md",
     "docs/domain/ubiquitous-language.md",
   ];
@@ -75,12 +90,14 @@ function livingDocs(): string[] {
 }
 
 describe("tài liệu hướng dẫn sống (AC-7)", () => {
-  it("mọi đường dẫn được nhắc đều tồn tại", () => {
+  it("mọi đường dẫn được nhắc đều tồn tại và có trong git", () => {
+    const tracked = trackedPaths();
     const missing: string[] = [];
     for (const file of livingDocs()) {
       const md = readFileSync(join(REPO, file), "utf8");
       for (const ref of extractDocPaths(md, file)) {
         if (!existsSync(join(REPO, ref.path))) missing.push(`${file}: ${ref.raw} không tồn tại`);
+        else if (!tracked.has(ref.path.replace(/\/$/, ""))) missing.push(`${file}: ${ref.raw} chưa có trong git (file mới thì git add; file build thì đừng nhắc đường dẫn)`);
       }
     }
     expect(missing).toEqual([]);
@@ -107,5 +124,17 @@ describe("CLAUDE.md gốc (AC-1)", () => {
     expect(lines.length).toBeLessThanOrEqual(100);
     expect(claudeMd.length).toBeLessThanOrEqual(8000);
     expect(lines.filter((l) => l.length > 400)).toEqual([]);
+  });
+});
+
+describe("CLAUDE.md con chỉ giữ luật (ADR-0074)", () => {
+  // Vượt trần → chuyển chi tiết sang docs/architecture/{backend,web}-reference.md hoặc hướng dẫn tool, không nới trần.
+  it.each([
+    ["apps/app/src/CLAUDE.md", 14_000],
+    ["apps/app/web/CLAUDE.md", 19_000],
+  ])("%s tối đa %i ký tự, mỗi dòng không quá 700 ký tự", (file, max) => {
+    const md = readFileSync(join(REPO, file), "utf8");
+    expect(md.length).toBeLessThanOrEqual(max);
+    expect(md.split("\n").filter((l) => l.length > 700)).toEqual([]);
   });
 });

@@ -18,7 +18,7 @@ export interface PublishedPackage {
 }
 
 /**
- * Port: dựng gói chuyển máy trên đĩa (183, ADR-0074). Mọi phần dở nằm trong một thư mục cố định của bản cài hoặc mang đuôi `.partial`,
+ * Port: dựng gói chuyển máy trên đĩa (183, ADR-0076). Mọi phần dở nằm trong một thư mục cố định của bản cài hoặc mang đuôi `.partial`,
  * và chỉ chứa mã nguồn cùng dữ liệu đã niêm phong. Lỗi ghi ném nguyên lỗi hệ thống (có `code`).
  */
 export interface MovePackageBuilder {

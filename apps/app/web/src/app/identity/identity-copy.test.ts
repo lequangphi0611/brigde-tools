@@ -51,8 +51,9 @@ describe("lỗi từ server", () => {
 
 describe("060 copy buộc đổi mật khẩu", () => {
   it("login-forgot trỏ tới CLI; nhắc lại không khớp dùng chữ riêng", async () => {
-    const { FORGOT_PASSWORD_COPY, validateForcedChange } = await import("./identity-copy.ts");
-    expect(FORGOT_PASSWORD_COPY).toContain("user reset-password");
+    const { FORGOT_PASSWORD_ADMIN_HINT, FORGOT_PASSWORD_COPY, validateForcedChange } = await import("./identity-copy.ts");
+    expect(FORGOT_PASSWORD_COPY).toBe("Quên mật khẩu? Nhờ admin cấp mật khẩu tạm.");
+    expect(FORGOT_PASSWORD_ADMIN_HINT.command).toContain("user reset-password");
     expect(validateForcedChange("tam", "mat-khau-moi-12", "mat-khau-moi-13")).toEqual({ message: "Mật khẩu nhập lại không khớp.", field: "confirm" });
     expect(validateForcedChange("tam", "ngan", "ngan")?.message).toBe("Mật khẩu mới cần ít nhất 10 ký tự.");
     expect(validateForcedChange("tam", "mat-khau-moi-12", "mat-khau-moi-12")).toBeNull();

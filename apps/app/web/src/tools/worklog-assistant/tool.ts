@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
-import { IconCalendar, IconClock, IconPlug, IconSliders } from "../../shared/ui/Icons.tsx";
+import { IconCalendar, IconClock, IconPlug, IconRules, IconSliders } from "../../shared/ui/Icons.tsx";
 import { useShortDaysBadge, WorklogReminderBanner } from "./features/reminder/index.ts";
 
 /**
@@ -14,11 +14,13 @@ export const worklogAssistantTool: ToolDefinition = {
   id: "worklog-assistant",
   name: "Worklog Assistant",
   icon: IconClock,
-  landing: "/worklog-assistant",
+  landing: "/worklog-assistant/day",
   banner: WorklogReminderBanner,
   nav: [
-    { label: "Worklog theo ngày", icon: IconCalendar, to: "/worklog-assistant/day", testId: "nav-worklog-day", activeOn: ["/worklog-assistant/day", "/worklog-assistant/calendar", "/worklog-assistant/chat"], useBadge: useShortDaysBadge },
-    { label: "Kết nối Jira", icon: IconPlug, to: "/worklog-assistant", testId: "nav-worklog-home", activeOn: ["/worklog-assistant", "/worklog-assistant/rules", "/worklog-assistant/shared-rules"] },
-    { label: "Cài đặt Jira", icon: IconSliders, to: "/worklog-assistant/admin", testId: "nav-worklog-jira-settings", activeOn: ["/worklog-assistant/admin"], adminOnly: true },
+    { label: "Worklog theo ngày", icon: IconClock, to: "/worklog-assistant/day", testId: "nav-worklog-day", activeOn: ["/worklog-assistant/day", "/worklog-assistant/chat"], useBadge: useShortDaysBadge },
+    { label: "Lịch worklog", icon: IconCalendar, to: "/worklog-assistant/calendar", testId: "nav-worklog-calendar", activeOn: ["/worklog-assistant/calendar"] },
+    { label: "Kết nối Jira", icon: IconPlug, to: "/worklog-assistant", testId: "nav-worklog-home", activeOn: ["/worklog-assistant"], section: "setup" },
+    { label: "Bộ rule log work", icon: IconRules, to: "/worklog-assistant/rules", testId: "nav-worklog-rules", activeOn: ["/worklog-assistant/rules", "/worklog-assistant/shared-rules"], section: "setup" },
+    { label: "Cài đặt Jira", icon: IconSliders, to: "/worklog-assistant/admin", testId: "nav-worklog-jira-settings", activeOn: ["/worklog-assistant/admin"], adminOnly: true, section: "admin" },
   ],
 };

@@ -294,7 +294,7 @@ test("AC-3 Đổi issue trên Backlog, Hàng đợi, bằng \"Tải nội dung\"
   await openPanelFromInbox(page, "I_A");
   await urlIs(page, "I_A");
 
-  await page.getByTestId("open-issue-url-input").fill("https://ghes.example/acme/web/issues/13");
+  await page.getByTestId("inbox-search-input").fill("https://ghes.example/acme/web/issues/13");
   await page.getByTestId("open-issue-url-submit").click();
   await urlIs(page, "I_D");
   await expect(panel(page)).toHaveCount(1);
@@ -311,7 +311,7 @@ test("AC-4 Bấm chỗ trống bên ngoài panel không đóng panel", async ({ 
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   await openPanelFromInbox(page, "I_A");
 
-  await page.getByText("Issue đã tải nội dung, mới cập nhật trước.").click();
+  await page.getByRole("heading", { name: "Inbox", exact: true }).click();
   await observe(page);
   await expect(panel(page)).toBeVisible();
   await urlIs(page, "I_A");
@@ -545,6 +545,8 @@ test("AC-11 Cuộn danh sách và cuộn panel độc lập", async ({ page, har
   await page.mouse.move((listRow?.x ?? 0) + (listRow?.width ?? 0) / 2, (listRow?.y ?? 0) + (listRow?.height ?? 0) / 2);
   await page.mouse.wheel(0, 600);
   await expect.poll(() => scrollY(page), T10).toBeGreaterThan(0);
+  // Chờ cú lăn chạy xong (cuộn mượt): đặt về đầu trang lúc còn đang cuộn thì phần còn lại của cú lăn kéo trang xuống lại.
+  await expect.poll(async () => { const y = await scrollY(page); await page.waitForTimeout(150); return (await scrollY(page)) - y; }, T10).toBe(0);
   await expect(panel(page)).toBeVisible();
 
   // Về đầu trang, lăn trên thân panel tới cuối nội dung rồi lăn thêm: cuộn không lan ra trang.

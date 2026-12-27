@@ -87,7 +87,7 @@ describe("097 duplicatesOf (D-1, AC-5)", () => {
   });
 
   it("cảnh báo possible_duplicate đứng sau outside_rules, ticket_from_ai_outside; không có mục → không thêm", () => {
-    expect(LOG_WARNINGS).toEqual(["outside_rules", "ticket_from_ai_outside", "possible_duplicate"]);
+    expect(LOG_WARNINGS).toEqual(["outside_rules", "ticket_from_ai_outside", "possible_duplicate", "time_overlap"]);
     const d = duplicatesOf(line(90), [wl("1", "09:00", 90)], NONE);
     expect(withDuplicateWarning(["outside_rules", "ticket_from_ai_outside"], d)).toEqual(["outside_rules", "ticket_from_ai_outside", "possible_duplicate"]);
     expect(withDuplicateWarning(["outside_rules"], [])).toEqual(["outside_rules"]);

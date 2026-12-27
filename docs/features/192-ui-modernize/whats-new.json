@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ menu gom từng tool thành một nhóm bấm để gập hoặc mở, và lần sau vẫn giữ lựa chọn đó."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bấm ghim ngay khi đang đọc không làm danh sách nhảy, và bấm \"Mở trang đầy đủ\" rồi quay lại vẫn về đúng issue và chỗ đang đọc."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Trang \"Worklog theo ngày\" có nháp thì bấm \"Log lên Jira\" ngay tại đó, xem lại rồi xác nhận, không phải sang trang soạn."
+    }
+  ]
+}

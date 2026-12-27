@@ -1,14 +1,28 @@
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0 calc(-1 * var(--space-3)); border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
-.row:hover { background: var(--surface-2); }
-.row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); }
-.link { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); color: var(--ink); text-decoration: none; }
+.row { scroll-margin-block: calc(var(--frame-gap) + var(--bar-h) + var(--day-label-h, 0px)) var(--frame-gap); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0 calc(-1 * var(--space-3)); position: relative; border-bottom: 1px solid transparent; border-radius: var(--radius-md); }
+/* 190 A6: đường kẻ thẳng (không uốn theo bo góc); nền rê chuột nhạt hơn nền nhãn trung tính. */
+.row::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: 1px solid var(--border-subtle); }
+.row:hover { background: var(--surface-1); }
+.row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); --badge-neutral-bg: var(--bg); }
+.link { display: grid; grid-template-columns: 8px minmax(48px, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 42px; padding: 6px var(--space-3); color: var(--ink); text-decoration: none; }
+/* 192: viền focus bao cả dòng (viền của riêng link bị cụt ở trên và trước hai nút bên phải). */
+.link:focus-visible { outline: none; }
+.row:has(.link:focus-visible) { outline: 2px solid var(--ai); outline-offset: -2px; }
 .dotCell { display: inline-flex; width: 8px; height: 8px; }
 .dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--ai); }
-.title { display: flex; gap: var(--space-2); align-items: baseline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Số issue đứng đầu, thẳng cột: người dùng dò theo số. */
+.number { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.repo { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title > * + * { margin-left: var(--space-2); }
 .meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; color: var(--ink-muted); }
 .meta time { font-variant-numeric: tabular-nums; }
 /* Vùng hành động (111): "Đánh dấu đã đọc" (nếu chưa đọc) rồi Ghim, hai ô 32px liền nhau; Ghim luôn là ô cuối nên thẳng cột. */
-.action { display: flex; align-items: center; padding-right: var(--space-2); }
+.action { display: flex; align-items: center; justify-content: flex-end; width: calc(2 * var(--control-h) + var(--space-2)); padding-right: var(--space-2); }
+/* 192: nút trên dòng nhạt cho tới khi rê chuột hay focus vào dòng; ghim đang bật thì luôn rõ. */
+@media (hover: hover) {
+  .action button:not([aria-pressed="true"]) { opacity: 0.7; }
+  .row:hover .action button, .row:focus-within .action button { opacity: 1; }
+}
 /* Nút Ghim (111): off icon nét --ink-muted; on thân tô đặc, --ai (khác cả hình lẫn màu), không nền. Trạng thái theo thuộc tính ARIA. */
 .pin { display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); cursor: pointer; }
 .pin svg path:first-child { fill: none; }
@@ -19,13 +33,15 @@
 .pin[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .error { grid-column: 1 / -1; margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--status-failed); }
 
-/* Cột danh sách hẹp khi panel issue mở (112): meta rút gọn, ẩn giờ trước, giữ số issue. Container: `.list` của InboxPage.
-   Không panel thì cửa sổ hẹp vẫn giữ giờ cập nhật (108). */
+/* Cột danh sách hẹp (191 A2: cửa sổ hẹp hay panel issue nằm cạnh): tiêu đề một hàng, mã và giờ hàng dưới. Container: `.list` của InboxPage. */
 @container (max-width: 519px) {
-  :global(html[data-issue-panel]) .meta > time, :global(html[data-issue-panel]) .meta > [aria-hidden="true"] { display: none; }
-  /* Cửa sổ hẹp không có panel cạnh nhau (111): link thành hai hàng (meta dưới title, giữ giờ) để title còn chỗ cạnh hai nút. */
-  :global(html:not([data-issue-panel="side"])) .link { grid-template-columns: 8px minmax(0, 1fr); grid-template-areas: "dot title" ". meta"; row-gap: 2px; }
-  :global(html:not([data-issue-panel="side"])) .dotCell { grid-area: dot; }
-  :global(html:not([data-issue-panel="side"])) .title { grid-area: title; }
-  :global(html:not([data-issue-panel="side"])) .meta { grid-area: meta; justify-content: flex-start; }
+  .link { grid-template-columns: 8px minmax(48px, auto) minmax(0, 1fr); grid-template-areas: "dot number title" ". . meta"; row-gap: 2px; }
+  .number { grid-area: number; }
+  .dotCell { grid-area: dot; }
+  .title { grid-area: title; }
+  .meta { grid-area: meta; justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
 }

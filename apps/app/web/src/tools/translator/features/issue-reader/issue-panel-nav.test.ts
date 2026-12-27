@@ -127,4 +127,10 @@ describe("054b AC-12: đi tiếp trong panel bằng khối quan hệ (push + đ�
     const toC = stateOf(issuePanelNav("/", { issue: "I_A" }, "I_C", { panelOpen: true, push: true }), toA);
     expect(closeStrategy(toC, { issue: "I_C" })).toEqual({ kind: "back", steps: 3 });
   });
+
+  it("không để router cuộn danh sách về đầu, dù mở mới, đổi issue hay đi tiếp trong panel (192)", () => {
+    expect(issuePanelNav("/", {}, "I_A").resetScroll).toBe(false);
+    expect(issuePanelNav("/", {}, "I_A", { panelOpen: true }).resetScroll).toBe(false);
+    expect(issuePanelNav("/", {}, "I_A", { panelOpen: true, push: true }).resetScroll).toBe(false);
+  });
 });

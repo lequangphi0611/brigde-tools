@@ -3,7 +3,7 @@ import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.t
 import type { JiraGateway, JiraIdentity, JiraWhoAmI, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
 import { editExampleOf } from "../domain/edit-example.ts";
 import { jiraBrowseUrlOf } from "../domain/jira-issue-key.ts";
-import { batchMetricsOf, verifyLogged, worklogRequestsOf, writeFailureOf, type LogBatchStop, type LoggedCheck, type LogLineError } from "../domain/log-batch.ts";
+import { batchMetricsOf, parseStartTime, verifyLogged, worklogRequestsOf, writeFailureOf, type LogBatchStop, type LoggedCheck, type LogLineError } from "../domain/log-batch.ts";
 import { checkDraftLine, MAX_BATCH_LINES } from "../domain/log-check.ts";
 import { vnDateOf, type VnDate } from "../domain/vn-date.ts";
 import { firstProposalOf, type AiOrigin, type DraftEntry, type DraftRuleRow, type DraftRuleSet } from "../domain/worklog-draft.ts";
@@ -31,6 +31,8 @@ export const LOG_BATCH_CALL_TIMEOUT_MS = 10_000;
 export interface LogDraftBatchCommand {
   readonly days: readonly { readonly date: string; readonly version: number }[];
   readonly entryIds: readonly number[];
+  /** 192 AC-30: giờ bắt đầu (`HH:mm`) của từng dòng như hộp xác nhận đã hiện. Có thì phải đủ đúng các dòng của `entryIds`. */
+  readonly starts?: readonly { readonly entryId: number; readonly startTime: string }[] | undefined;
 }
 
 /** Kết quả một dòng (096 D-12 `LogLineResultDto`). `worklogId`, `issueUrl`, `warnings` chỉ khi `logged`. */
@@ -85,6 +87,18 @@ interface Selected {
   readonly entry: DraftEntry & { readonly logTicket: string; readonly durationMinutes: number };
 }
 
+/** Giờ bắt đầu gửi kèm lô → phút theo dòng; không gửi → `undefined`; thiếu dòng, thừa dòng, trùng hay giờ sai → `null`. */
+function startsOf(command: LogDraftBatchCommand): ReadonlyMap<number, number> | undefined | null {
+  if (command.starts === undefined) return undefined;
+  const out = new Map<number, number>();
+  for (const s of command.starts) {
+    const start = parseStartTime(s.startTime);
+    if (start === null) return null;
+    out.set(s.entryId, start);
+  }
+  return out.size === command.starts.length && out.size === command.entryIds.length && command.entryIds.every((id) => out.has(id)) ? out : null;
+}
+
 const VERIFY_CODE = { check_day: "day", check_author: "author" } as const;
 
 /**
@@ -103,6 +117,8 @@ export class LogDraftBatch {
     if (command.days.length === 0 || command.entryIds.length === 0) return { ok: false, error: "invalid_input" };
     if (command.days.some((d) => !Number.isSafeInteger(d.version) || d.version < 0)) return { ok: false, error: "invalid_input" };
     if (command.entryIds.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(command.entryIds).size !== command.entryIds.length) return { ok: false, error: "invalid_input" };
+    const starts = startsOf(command);
+    if (starts === null) return { ok: false, error: "invalid_input" };
     const dates = batchDatesOf(command.days.map((d) => d.date), today);
     if (dates === null) return { ok: false, error: "invalid_date" };
     if (command.entryIds.length > MAX_BATCH_LINES) return { ok: false, error: "too_many_lines", max: MAX_BATCH_LINES };
@@ -110,13 +126,13 @@ export class LogDraftBatch {
 
     if (!this.deps.gate.tryEnter(userId)) return { ok: false, error: "batch_in_progress" };
     try {
-      return await this.run(userId, today, dates, sentVersions, command.entryIds);
+      return await this.run(userId, today, dates, sentVersions, command.entryIds, starts);
     } finally {
       this.deps.gate.leave(userId);
     }
   }
 
-  private async run(userId: number, today: VnDate, dates: readonly VnDate[], sentVersions: ReadonlyMap<VnDate, number>, entryIds: readonly number[]): Promise<LogDraftBatchResult> {
+  private async run(userId: number, today: VnDate, dates: readonly VnDate[], sentVersions: ReadonlyMap<VnDate, number>, entryIds: readonly number[], starts: ReadonlyMap<number, number> | undefined): Promise<LogDraftBatchResult> {
     const credential = this.deps.credentials.forUser(userId);
     if (!credential.ok) return { ok: false, error: credential.reason };
 
@@ -136,7 +152,7 @@ export class LogDraftBatch {
 
     const identity = await this.checkIdentity(credential);
     if (!("key" in identity)) return identity;
-    return { ok: true, result: await this.write(credential, identity, selected, versions, dates, ruleSet, firstRules) };
+    return { ok: true, result: await this.write(credential, identity, selected, versions, dates, ruleSet, firstRules, starts) };
   }
 
   /**
@@ -191,12 +207,13 @@ export class LogDraftBatch {
     dates: readonly VnDate[],
     ruleSet: DraftRuleSet | null,
     firstRules: ReadonlyMap<string, readonly DraftRuleRow[] | null>,
+    starts: ReadonlyMap<number, number> | undefined,
   ): Promise<LogBatchResultDto> {
     const { userId } = credential;
     const elapsed = this.deps.elapsedMs ?? (() => performance.now());
     const started = elapsed();
     const batchId = this.deps.unitOfWork.run(() => this.deps.logged.startBatch(userId, this.deps.clock.now().toISOString()));
-    const requests = worklogRequestsOf(selected.map(({ entry }) => ({ date: entry.date, durationMinutes: entry.durationMinutes, description: entry.description })));
+    const requests = worklogRequestsOf(selected.map(({ entry }) => ({ date: entry.date, durationMinutes: entry.durationMinutes, description: entry.description })), starts === undefined ? undefined : selected.map(({ entry }) => starts.get(entry.id)!));
     const results: LogLineResultDto[] = [];
     const newVersions = new Map(versions);
     const loggedLines: { readonly logTicket: string; readonly aiOrigin: AiOrigin | null }[] = [];

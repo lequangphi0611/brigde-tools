@@ -24,3 +24,9 @@ export function blockLayout(content: ContentDto, mode: ViewMode, jaOpen: boolean
   const viMode = mode === "vi";
   return { empty, viMode, open: !viMode || (jaOpen && !empty), stale: !empty && content.translation?.stale === true };
 }
+
+/**
+ * Khối tiêu đề chỉ lặp lại đầu trang (đã có cả hai thứ tiếng) khi dịch xong và không còn việc dịch nào (192). Đang dịch, lỗi, bản cũ: khối
+ * còn là chỗ báo trạng thái nên vẫn hiện.
+ */
+export const repeatsHeader = (c: ContentDto): boolean => c.kind === "title" && c.translation !== null && !c.translation.stale && c.job === null;

@@ -157,7 +157,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 - **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member vào qua link mời và xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035, 058–061**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng (replan 2026-12-08, GATE 4): 028b → 029 → 030 → 058 → 059 (hoặc 033) → 032; 032 cần thêm 031, 033, 052, 059, 060, 061 và bảng kiểm Windows gom của 029, 030, 058, 059, 060 (replan 2026-12-09); còn lại (2026-12-09): 061 → 033 → 031 → 052 → 032; 034 song song sau 028b; 035 sau 034 + 029. (replan 2026-12-09) 034/035 chuyển sang [epic claude-sdk-migration](epics/claude-sdk-migration.md).
 - **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (replan 2026-12-09: M1 của epic claude-sdk-migration — 066, 069, 067) và đăng nhập (029–031).
 - **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **085–101**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 087 cần 067 merge.
-- **Tool todo** (bảng sticky theo chủ đề, dải Hôm nay có thứ tự, issue GitHub của tôi tự hiện; approved 2026-12-22): story **145–153, 157–160** (replan 2026-12-23: sticky con nhiều tầng, vị trí tự do, dây nối), ở [tools/todo/roadmap.md](tools/todo/roadmap.md). Hai cổng cần user: K1 (số `mineOpen` trên máy thật) trước 148, K2 (dùng thật 3 tuần) trước 153.
+- **Tool todo** (bảng sticky theo chủ đề, dải Hôm nay có thứ tự, issue GitHub của tôi tự hiện; approved 2026-12-22): story **145–153, 157–160, 194–198** (replan 2026-12-23: sticky con nhiều tầng, vị trí tự do, dây nối; 2026-12-26: kế hoạch ngày mai, "Đang làm", số việc ở sidebar), ở [tools/todo/roadmap.md](tools/todo/roadmap.md). Hai cổng cần user: K1 (số `mineOpen` trên máy thật) trước 148, K2 (dùng thật 3 tuần) trước 153.
 - **Tool slack-catchup** (memo từ channel Slack sau kỳ nghỉ, approved 2026-12-23): story **170–178**, tách `b` (backend) và `f` (giao diện), ở [tools/slack-catchup/roadmap.md](tools/slack-catchup/roadmap.md). Làm trước Đợt 2 và Đợt 3; dừng sau 172b nếu số đo hoặc chất lượng memo không đạt.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
@@ -308,12 +308,22 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 155 ✅ | (Bugfix, 2026-12-23, từ lượt dùng thử 146b) Todo: dán nhiều dòng thì danh sách cho thấy từ dòng đầu vừa dán, không nhảy tới dòng cuối | todo, web | – | S | 146 |
 | 156 ✅ | **Sao lưu `app.db` định kỳ** khi app đang chạy, để dữ liệu gõ tay (Todo) không mất khi DB hỏng hoặc xoá nhầm (không gồm rollback qua migration và hỏng ổ); user yêu cầu 2026-12-23, làm trước khi dùng thật Todo | Vận hành | có (nhỏ, `/status` khi lỗi) | S | 004, 020b |
 | 161 ✅ | (Bugfix, 2026-12-24) E2e 092 "nhắc giờ Worklog" đỏ ngẫu nhiên ở AC-5, AC-9, AC-12; chỉ sửa cách test chờ và đọc response | Test | – | S | 092 |
+| 193 ✅ | (Bugfix, 2026-12-26) E2e 102 "Jira Cloud" đỏ ngẫu nhiên ở AC-2; chỉ sửa cách test đọc response | Test | – | S | 102, 161 |
 
 ### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
 
 Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Coach](tools/prompt-coach/roadmap.md) trước. Việc dùng số liệu không chứa nội dung từ 137 (vd. loại chờ duyệt hay gặp) để gợi ý sửa cấu hình harness: xét khi `/roadmap replan prompt-coach`, chưa có số story. Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi theo vision đã duyệt.
 
 ---
+
+## Rà soát và cải thiện giao diện (user yêu cầu 2026-12-25, chiến dịch `ui-polish`)
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 190 ✅ | Rà soát và đánh bóng UI, vòng 1 | shell web + mọi tool | có | M | – |
+| 191 ✅ | Rà soát và đánh bóng UI, vòng 2 | shell web + mọi tool | có | M | 190 |
+| 192 ✅ | Menu và bố cục mới: menu một cột thu gọn được, giữ chỗ khi đọc issue, bảng nháp log work chỉ rõ dòng bị chặn | shell web + mọi tool | có | L | 191 |
+| 199 ✅ | **Tách phần tải lần đầu theo từng tool:** mở trang nào chỉ tải phần chung và tool của trang đó, thay vì mọi tool (hiện khoảng 552 kB JS nén); hạ trần `pnpm bundle:check` theo mức mới (user yêu cầu 2026-12-26, ADR-0074) | shell web + mọi tool | – | M | 192 |
 
 ## Có gì mới sau mỗi lần deploy — epic release-notes (approved 2026-12-16)
 
@@ -343,7 +353,7 @@ Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/
 | 181 ✅ | **Đặt máy chủ GitHub trong `config.json`** thay cho biến môi trường `GH_HOST`; biến vẫn thắng nên bản đang chạy không đổi. [Spec](../features/181-gh-host-in-app-config/spec.md) | Vận hành | – | S | – |
 | 179 ✅ | **Cài và chạy nền trên macOS:** install, start, stop, restart, status, uninstall, user bằng cùng bộ lệnh với Windows; hướng dẫn dùng Mac làm server. [Spec](../features/179-macos-background-service/spec.md), ADR-0075 | Vận hành | – | M | 181 |
 | 182 ✅ | **Deploy và rollback trên macOS** từ zip GitHub, giữ sao lưu DB và tự rollback như Windows. [Spec](../features/182-macos-deploy-rollback/spec.md) | Vận hành | – | S | 179 |
-| 180 ✅ | **Khôi phục trên máy mới:** định dạng gói đã mã hoá, và một lệnh trên Mac để build, khôi phục, chạy. [Spec](../features/180-restore-on-new-machine/spec.md), ADR-0074 | Vận hành | – | M | 179, 181 |
+| 180 ✅ | **Khôi phục trên máy mới:** định dạng gói đã mã hoá, và một lệnh trên Mac để build, khôi phục, chạy. [Spec](../features/180-restore-on-new-machine/spec.md), ADR-0076 | Vận hành | – | M | 179, 181 |
 | 183 ✅ | **Đóng gói trên Windows** bằng một lệnh: app, DB, bí mật, log, mã hoá bằng mật khẩu; máy cũ dừng hẳn sau khi xong. [Spec](../features/183-pack-for-new-machine/spec.md) | Vận hành | – | M | 180 |
 
 **Xong khi:** trên Mac mini thật, một lệnh khôi phục được gói tạo từ máy Windows; đăng nhập bằng tài khoản cũ, thấy dữ liệu cũ, key AI và token Jira dùng được ngay; khởi động lại máy và đăng nhập thì app tự chạy; deploy được một zip mới trên Mac; bản Windows vẫn deploy được.

@@ -2,6 +2,8 @@ import { commonCopy } from "../../ai-connection/ai-connection-copy.ts";
 
 /** Copy trang `/admin/projects` (118 UI-7; câu dẫn 120a UI-1), nguyên văn spec. */
 export const copy = {
+  /** 191 A9: link ở thanh trên tới `/projects/new`. */
+  add: "Thêm project",
   title: "Project",
   // 120a UI-1 (GATE 2 điểm 1, re-lock e2e 118:78): câu dẫn của cả trang.
   intro: "Board Projects v2 mà Issue Translator theo dõi: ai đã thêm từng board, gỡ board không cần nữa và cài đặt cho phép member tự thêm board.",

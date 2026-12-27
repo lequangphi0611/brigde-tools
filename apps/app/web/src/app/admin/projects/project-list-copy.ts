@@ -34,6 +34,7 @@ export const listCopy = {
   selfGrantsLabel: "Tự cấp quyền xem",
   selfGrantsMore: (n: number): string => `Và ${n} lượt khác`,
   // 119 UI-5: công tắc Hạn chế (tên truy cập, nhãn, dòng trạng thái, lỗi lưu).
+  restrictedHelpSummary: "Công tắc Hạn chế làm gì?",
   restrictedLabel: "Hạn chế",
   restrictedName: (name: string): string => `Hạn chế board ${name}`,
   restrictedOn: "Member không tự cấp được",

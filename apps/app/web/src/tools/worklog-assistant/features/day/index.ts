@@ -4,3 +4,6 @@ export { fetchWorklogDay, readFailureOf, type DayRead, type DayReadFailure, type
 // 095: khối "Đã log trên Jira" của trang chat dùng lại câu chưa kết nối / lỗi đọc của 090.
 export { copy as dayCopy } from "./day-copy.ts";
 export { addDays, dayLabel, errorCopyOf, errorDataOf, formatWorklogDuration, isCalendarDay, MIN_DAY, type ErrorCopy } from "./day-logic.ts";
+// 192 AC-32: trang soạn cũng nhắc còn nháp ở nhiều ngày.
+export { PendingDraftsBar } from "./PendingDraftsBar.tsx";
+export { pendingDraftsQueryKey } from "./pending-drafts.ts";

@@ -5,6 +5,7 @@ import { useViewerName } from "../../../../shared/api/viewer-role.ts";
 import { fetchBoard, todoBoardQueryKey } from "./api.ts";
 import { clientKeysOf } from "./board-logic.ts";
 import { arrangeStore, bindBoardClient, quickAddQueue, spotQueue, switchOwner, tickQueue } from "./board-stores.ts";
+import { openCountSource } from "./count-publisher.ts";
 
 /** Dữ liệu của trang: bảng từ server, hàng chờ ghi nhanh của **người đang đăng nhập**, và các lần tick chưa trả lời. */
 export function useBoard() {
@@ -20,6 +21,7 @@ export function useBoard() {
   useLayoutEffect(() => {
     bindBoardClient(client);
     if (username !== null) switchOwner(username);
+    return openCountSource(client);
   }, [client, username]);
 
   const board = value.state === "ok" ? value.data : null;

@@ -83,10 +83,11 @@ export function SharePreviewDialog(p: SharePreviewDialogProps) {
       initialFocus={['[data-testid="worklog-rules-share-cancel"]']}
       onDismiss={p.onCancel}
     >
-      <div className={styles.box}>
-        <h2 id={titleId} className={`${styles.title} t-title-section`}>
-          {previewTitleOf(p.data?.share ?? null)}
-        </h2>
+      {/* 191 B8: tiêu đề đứng yên, một thân cuộn, nút đứng yên (bố cục của hộp log). */}
+      <h2 id={titleId} className={`${styles.title} t-title-section`}>
+        {previewTitleOf(p.data?.share ?? null)}
+      </h2>
+      <div className={styles.body}>
         <p id={descId} className={`${styles.muted} t-body`}>
           {shareCopy.dialog.desc}
         </p>
@@ -115,6 +116,8 @@ export function SharePreviewDialog(p: SharePreviewDialogProps) {
           </ul>
           <p className={`${styles.muted} t-meta`}>{shareCopy.dialog.excludedNote}</p>
         </div>
+      </div>
+      <div className={styles.foot}>
         <div role="alert">
           {error !== null ? (
             <p className={`${styles.error} t-body`} data-testid="worklog-rules-share-error" data-error={error}>

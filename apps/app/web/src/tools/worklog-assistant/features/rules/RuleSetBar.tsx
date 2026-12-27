@@ -3,6 +3,7 @@ import { IconPlus, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { OpenActiveLink } from "./OpenActiveLink.tsx";
 import { MAX_RULE_SETS, type SetBarModel, type SetOpError } from "./rule-sets-logic.ts";
 import { setCopy } from "./rules-copy.ts";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "./RuleSetBar.module.css";
 
 interface RuleSetBarProps {
@@ -64,9 +65,9 @@ export function RuleSetBar({ model, viewedId, busy, activating, error, idBase, o
           </select>
           <span className={styles.status} role="status">
             {model.viewedActive ? (
-              <span className={`${styles.badge} t-label`} data-testid="worklog-rules-set-active-badge">
+              <StatusBadge tone="ok" data-testid="worklog-rules-set-active-badge">
                 {setCopy.bar.activeBadge}
-              </span>
+              </StatusBadge>
             ) : null}
           </span>
           {model.showActivate ? (

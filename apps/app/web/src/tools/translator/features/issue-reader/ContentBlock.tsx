@@ -94,7 +94,9 @@ export function ContentBlock({ content, mode, jaOpen, onToggleJa, now }: Content
       </div>
 
       <div className={`${styles.colJa} t-body-ja`} data-testid="content-ja" id={jaId} {...(open ? {} : { hidden: true })}>
-        <JaTag block />
+        <div className={styles.jaTag}>
+          <JaTag block />
+        </div>
         {empty ? (
           <p className={styles.mutedText} lang="vi">{emptyText}</p>
         ) : (

@@ -4,7 +4,7 @@
  * Câu của khối Đã log (chưa kết nối, lỗi đọc) dùng lại copy của trang ngày 090 (`dayCopy`).
  */
 export const copy = {
-  title: "Soạn log bằng chat",
+  title: "Soạn log",
   chat: {
     heading: "Chat",
     newChat: "Chat mới",
@@ -37,7 +37,7 @@ export const copy = {
     loadError: { title: "Không tải được chat", body: "App không phản hồi: kiểm tra app còn chạy rồi thử lại.", retry: "Thử lại" },
   },
   table: {
-    columns: { date: "Ngày", ticket: "Ticket log", ref: "Tham chiếu", duration: "Giờ", description: "Description", status: "Trạng thái" },
+    columns: { date: "Ngày", ticket: "Ticket log", duration: "Giờ", description: "Description", status: "Trạng thái" },
     label: (hm: string) => `Thay đổi nháp lúc ${hm}`,
     statusDraft: "Nháp",
     statusDeleted: "Đã xoá",
@@ -75,6 +75,7 @@ export const copy = {
     send: "Gửi",
     sending: "Đang gửi…",
     blockedDirty: "Lưu hoặc huỷ thay đổi nháp trước khi chat.",
+    logBlockedDirty: "Lưu hoặc huỷ thay đổi nháp trước khi log.",
   },
   newDialog: {
     title: "Bắt đầu chat mới?",
@@ -82,6 +83,7 @@ export const copy = {
     confirm: "Chat mới",
     cancel: "Huỷ",
   },
+  manualHint: "Không cần key vẫn log được: bấm Thêm dòng ở bảng nháp để tự nhập.",
   aiKeyLink: "Mở trang Key AI",
   aiNotice: {
     key_not_set: {
@@ -122,6 +124,9 @@ export const copy = {
     appError: "Không gửi được tin. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
   },
   board: {
+    /** 192: lý do của lần kiểm / lần log gần nhất, hiện trên dòng nháp sau khi đóng hộp log. */
+    checkBlocked: "Lần kiểm vừa rồi bị chặn:",
+    checkFailed: "Lần log vừa rồi:",
     barGroup: "Chọn ngày của bảng",
     today: "Hôm nay",
     prev: "Ngày trước",
@@ -138,14 +143,16 @@ export const copy = {
     draft: {
       heading: "Nháp",
       count: (n: number) => `${n} dòng`,
-      columns: { ticket: "Ticket log", ref: "Tham chiếu", duration: "Giờ" },
+      columns: { ticket: "Ticket log", duration: "Giờ" },
       row: (i: number) => `Dòng ${i}`,
       fromAi: "Từ AI",
+      fromAiShort: "AI",
       outside: "Ngoài bộ rule",
       missing: "Thiếu giờ",
+      ticketPlaceholder: "vd. ABC-123",
+      durationPlaceholder: "vd. 1h30",
       descriptionPlaceholder: "Description",
       ticketLabel: (i: number) => `Ticket log dòng ${i}`,
-      refLabel: (i: number) => `Tham chiếu dòng ${i}`,
       durationLabel: (i: number) => `Giờ dòng ${i}`,
       descriptionLabel: (i: number) => `Description dòng ${i}`,
       deleteLabel: (i: number) => `Xoá dòng ${i}`,
@@ -157,6 +164,10 @@ export const copy = {
     save: "Lưu nháp",
     saving: "Đang lưu…",
     dirty: "Có thay đổi chưa lưu",
+    loggedRegion: "Worklog trong ngày",
+    firstError: "Tới lỗi đầu tiên",
+    discarded: "Đã huỷ thay đổi.",
+    undoDiscard: "Hoàn tác",
     saved: "Đã lưu nháp.",
     unchanged: "Không có thay đổi.",
     issues: (n: number) => `Có ${n} lỗi, chưa lưu.`,
@@ -204,6 +215,8 @@ export const copy = {
     ticketColumns: { ticket: "Ticket", summary: "Tiêu đề ticket", lines: "Dòng", duration: "Giờ" },
     empty: "—",
     linesHeading: "Các dòng nháp",
+    startsNote: "Giờ bắt đầu do app xếp vào chỗ còn trống trong ngày, từ 09:00.",
+    startsAt: (time: string) => `từ ${time}`,
     linesLabel: (day: string) => `Dòng nháp ${day}`,
     blockedLead: "Bị chặn:",
     block: {
@@ -211,18 +224,19 @@ export const copy = {
       ticket_missing: "Thiếu ticket log",
       duration_missing: "Thiếu giờ",
       description_missing: "Thiếu description",
-      reference_missing: "Thiếu tham chiếu đúng mẫu",
       ticket_not_found: "Jira không thấy ticket",
       ticket_forbidden: "Không xem được ticket trên Jira",
     },
-    warning: { outside_rules: "Ngoài bộ rule", ticket_from_ai_outside: "Ticket do AI chọn", possible_duplicate: "Có thể trùng worklog đã có" },
+    warning: { outside_rules: "Ngoài bộ rule", ticket_from_ai_outside: "Ticket do AI chọn", possible_duplicate: "Có thể trùng worklog đã có", time_overlap: "Chồng giờ với worklog khác" },
     /** 097 UI-4: cảnh báo log trùng. */
     duplicate: {
       detail: (startTime: string, duration: string, source: "tool" | "jira", sameDescription: boolean) =>
         `Đã có trên Jira: ${startTime} · ${duration} · ${source === "tool" ? "tool đã log" : "log ngoài tool"}${sameDescription ? " · cùng description" : ""}`,
       summary: (k: number) => `${k} dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log.`,
-      unavailable: 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
+      unavailable: 'Không kiểm được log trùng và chồng giờ lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
     },
+    editLine: "Sửa dòng này",
+    ticketNotFoundHelp: "Kiểm lại khoá ticket (ví dụ WEB-12), hoặc hỏi người quản lý Jira xem bạn có quyền xem ticket này không.",
     irreversible: "Ghi lên Jira không hoàn tác được trong tool. Jira có thể gửi email cho người theo dõi ticket.",
     confirm: (n: number) => `Log ${n} dòng lên Jira`,
     cancel: "Huỷ",

@@ -19,6 +19,7 @@ Orchestrator đưa cho bạn: user story (text hoặc nội dung GitHub issue), 
    - Bảng "Khoá bằng": AC nào e2e, AC nào unit (logic thuần không có UI).
    - Mục "Hành trình": vai lấy từ `docs/product/users.md`; vào từ đâu, các bước, biết đã xong bằng cách nào, lần đầu và khi lỗi thì sao. Bước nào của hành trình chưa có AC → thêm AC hoặc ghi câu hỏi mở.
    - "Cần UI: có" nếu story thêm/đổi màn hình → mục UI để trống chờ bước design.
+   - Mục "Hiệu năng": trả lời đủ các dòng của mẫu bằng số hoặc nguồn (cỡ dữ liệu thật, số request, số lần gọi hệ ngoài/AI). Không biết thì ghi "giả định" và cách kiểm. Giới hạn nào người dùng thấy được (thời gian chờ, số mục tối đa) thì thành AC. Story không đụng dữ liệu, request hay màn hình → ghi "Không ảnh hưởng: <lý do>".
    - Kế hoạch implement: các bước nhỏ theo thứ tự domain → application → infrastructure → HTTP → UI, mỗi bước kiểm chứng được.
 4. Cập nhật `docs/domain/ubiquitous-language.md` và `docs/domain/bounded-contexts/*.md` nếu story đưa khái niệm/invariant/event/port mới. Cần quyết định khó đảo ngược → viết ADR nháp `docs/architecture/adr/NNNN-*.md` (Trạng thái: Proposed).
 5. Không viết code ứng dụng, không viết test.

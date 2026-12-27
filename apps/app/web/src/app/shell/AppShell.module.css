@@ -1,18 +1,20 @@
 .app { min-height: 100vh; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 24px; }
 /*
- * Lưới hai hàng (092 D-10): hàng 1 cho banner của tool (không có banner thì hàng cao 0, layout như trước), hàng 2 cho `main` của trang.
- * Con đầu là sidebar (chiếm cả hai hàng); con khác `main` (banner) nằm ở hàng 1 của cột nội dung.
+ * Lưới hai hàng (092 D-10): hàng 1 cho banner của tool (không có banner thì hàng cao 0), hàng 2 cho `main` của trang.
+ * Con đầu là menu (chiếm cả hai hàng); con khác `main` (banner) nằm ở hàng 1 của cột nội dung.
  */
-.shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
-.shell > :first-child { grid-column: 1; grid-row: 1 / -1; }
+.shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; padding: var(--frame-gap) var(--frame-gap) var(--frame-gap) 0; }
+.shell > :first-child { grid-column: 1; grid-row: 1 / -1; margin-block: calc(-1 * var(--frame-gap)); }
 .shell > :not(:first-child):not(main) { grid-column: 2; grid-row: 1; }
 .shell > main { grid-column: 2; grid-row: 2; }
-/* Panel neo phải cạnh trang (panel issue ở `side`, 112): banner chừa cùng chỗ như `main` (`--page-inset-end`, PageLayout), không bị panel che. */
+/* Khung chàm (192): đứng yên theo khung nhìn, nội dung cuộn bên dưới, bốn góc trong luôn bo. Không nhận chuột. */
+.frame { display: none; }
 @media (min-width: 900px) {
   .shell > :not(:first-child):not(main) { margin-right: var(--page-inset-end, 0px); }
+  .frame { display: block; position: fixed; inset: var(--frame-gap) var(--frame-gap) var(--frame-gap) var(--sidebar-width); z-index: 41; border-radius: 14px; box-shadow: 0 0 0 24px var(--nav-bg); pointer-events: none; }
 }
 
-/* Cửa sổ hẹp (< 900px): sidebar thành thanh ngang trên cùng, rồi banner, rồi nội dung */
+/* Cửa sổ hẹp (< 900px): menu là thanh trên cùng, rồi banner, rồi nội dung */
 @media (max-width: 899px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
   .shell > :first-child { grid-column: 1; grid-row: 1; }

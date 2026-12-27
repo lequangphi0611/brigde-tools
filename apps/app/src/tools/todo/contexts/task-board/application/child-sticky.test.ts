@@ -3,6 +3,7 @@ import { loadMigrations, runMigrations } from "../../../../../shared/infrastruct
 import { openDatabase, type Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { SqliteTaskBoardRepository } from "../infrastructure/sqlite-task-board-repository.ts";
+import { SqliteSignalRepository } from "../infrastructure/sqlite-signal-repository.ts";
 import { SqliteTodayRepository } from "../infrastructure/sqlite-today-repository.ts";
 import { AddSticky } from "./add-sticky.ts";
 import { AddTask } from "./add-task.ts";
@@ -47,7 +48,8 @@ describe.each([
     db = openDatabase(":memory:");
     runMigrations(db, loadMigrations());
     repository = makeRepository();
-    const deps = { repository, todayRepository: new SqliteTodayRepository(db), unitOfWork: new SqliteUnitOfWork(db), clock: { now: () => new Date(AT) } };
+    const deps = { repository, todayRepository: new SqliteTodayRepository(db),
+    signalRepository: new SqliteSignalRepository(db), unitOfWork: new SqliteUnitOfWork(db), clock: { now: () => new Date(AT) } };
     getBoard = new GetBoard(deps);
     addSticky = new AddSticky(deps);
     addTask = new AddTask(deps);

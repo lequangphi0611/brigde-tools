@@ -208,10 +208,12 @@ test("AC-1 Mặc định là Claude CLI", async ({ page, harness }) => {
   await openPage(page);
   const b = block(page);
 
-  // Khối thẻ có tiêu đề, đặt sau Notice "Giới hạn" của 068 và trước khối Base URL.
+  // Khối thẻ có tiêu đề, đứng đầu: trước khối Base URL; Notice "Giới hạn" của 068 xuống cuối trang (192).
   await expect(page.getByRole("region", { name: BLOCK_TITLE })).toBeVisible();
   await expect(b.getByRole("heading", { name: BLOCK_TITLE })).toBeVisible();
-  await expectBefore(page.getByTestId("ai-settings-limitation"), b, "khối provider nằm sau Notice Giới hạn");
+  // (192) Giới hạn mã hoá xuống cuối trang: sau Kiểm thử kết nối, không còn chắn trước khối provider.
+  await expectBefore(page.getByTestId("ai-check-block"), page.getByTestId("ai-settings-limitation"), "Giới hạn nằm sau Kiểm thử kết nối");
+  await expectBefore(b, page.getByTestId("ai-check-block"), "khối provider nằm trước Kiểm thử kết nối");
   await expectBefore(b, page.getByTestId("ai-base-url-block"), "khối provider nằm trước khối Base URL");
 
   await expectProvider(page, CLI);
@@ -271,7 +273,7 @@ test("AC-3 Chọn API khi đủ cấu hình, có hiệu lực cho job kế tiế
     await expectProvider(page, CLI);
     await expect(option(page, API)).toBeEnabled();
     await expect(block(page).getByTestId("ai-provider-unavailable")).toHaveCount(0);
-    await expect(block(page)).toContainText(PARITY_HINT);
+    await expect(page.getByTestId("ai-settings-advanced")).toContainText(PARITY_HINT);
 
     // State 5: giữ PUT lại để thấy trạng thái đang gửi; badge vẫn là giá trị server đã lưu.
     let releasePut: () => void = () => {};
@@ -292,7 +294,7 @@ test("AC-3 Chọn API khi đủ cấu hình, có hiệu lực cho job kế tiế
 
     await expectProvider(page, API);
     await expect(block(page).getByText(PENDING)).toHaveCount(0);
-    await expect(block(page)).not.toContainText(PARITY_HINT);
+    await expect(page.getByTestId("ai-settings-advanced")).not.toContainText(PARITY_HINT);
     await expect(page.getByTestId("ai-provider-error")).toHaveCount(0);
     await page.unroute(`**${BASE}/provider`);
 

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
-import { PageLayout, TopbarTitle } from "../../../shared/ui/PageLayout.tsx";
+import { PageLayout, TopbarActions, TopbarTitle } from "../../../shared/ui/PageLayout.tsx";
 import type { BulkGrantResultDto } from "./api.ts";
 import { BulkGrantDialog } from "./BulkGrantDialog.tsx";
 import { bulkCandidates, bulkResultLines } from "./bulk-grant-logic.ts";
@@ -38,7 +38,24 @@ export function MembersPage() {
     });
 
   return (
-    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="admin-members-page">
+    <PageLayout
+      topbar={
+        <>
+          <TopbarTitle>{copy.title}</TopbarTitle>
+          <TopbarActions>
+            {bulkCandidates(members.data ?? []).length > 0 ? (
+              <div ref={bulkButton}>
+                <Button data-testid="member-bulk-open" aria-haspopup="dialog" onClick={() => setBulkOpen(true)}>{copy.bulkOpen}</Button>
+              </div>
+            ) : null}
+            <Link to="/admin/invites" className={`${styles.invite} t-ui`} data-testid="member-invite-link">
+              {copy.invite}
+            </Link>
+          </TopbarActions>
+        </>
+      }
+      data-testid="admin-members-page"
+    >
       <div className={styles.body}>
         <p className={`${styles.muted} t-meta`}>{copy.intro}</p>
         {members.isPending ? (
@@ -49,11 +66,6 @@ export function MembersPage() {
           </Notice>
         ) : (
           <>
-            {bulkCandidates(members.data ?? []).length > 0 ? (
-              <div ref={bulkButton}>
-                <Button data-testid="member-bulk-open" aria-haspopup="dialog" onClick={() => setBulkOpen(true)}>{copy.bulkOpen}</Button>
-              </div>
-            ) : null}
             {bulkResult !== null ? (
               <Notice variant="success" role="status" testId="member-bulk-result" flush actions={<Button variant="ghost" data-testid="member-bulk-result-close" onClick={() => setBulkResult(null)}>{copy.bulkResultClose}</Button>}>
                 {bulkResult.map((line) => <p key={line}>{line}</p>)}

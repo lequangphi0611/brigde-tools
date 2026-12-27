@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { InviteCallError, type InviteDto } from "./api.ts";
@@ -8,13 +8,14 @@ import { canCreate, createInviteBody, DEFAULT_EXPIRY, expiryLabel, expiryOptions
 import { tools as registry } from "../../tool-registry.ts";
 import { GrantPicker, ToolGrantOption } from "../shared/GrantPicker.tsx";
 import { useCopy } from "../../../shared/lib/use-copy.ts";
-import { useCreateInvite, useGrantableTools } from "./use-invites.ts";
+import { useCreateInvite, useGrantableTools, useInviteNetwork } from "./use-invites.ts";
 import styles from "./CreateInviteForm.module.css";
 
 /** Khối "Tạo link mời": bộ chọn project (từ danh mục cấp được), hạn dùng, nút tạo, link vừa tạo. */
 export function CreateInviteForm() {
   const tools = useGrantableTools();
   const create = useCreateInvite();
+  const network = useInviteNetwork();
   const [selected, setSelected] = useState<Selection>({});
   const [expiry, setExpiry] = useState<Expiry>(DEFAULT_EXPIRY);
   const [created, setCreated] = useState<InviteDto | null>(null);
@@ -23,6 +24,8 @@ export function CreateInviteForm() {
   const catalog = tools.data ?? [];
   const ready = canCreate(selected, catalog);
   const pending = create.isPending;
+  // 190 A10: đang hiện link vừa tạo thì không nhắc "Chọn ít nhất một tool…" nữa.
+  const showDisabledHint = !ready && !pending && !created?.url;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -108,10 +111,10 @@ export function CreateInviteForm() {
             </select>
           </label>
           <div className={styles.actions}>
-            <Button variant="primary" type="submit" data-testid="invite-create" disabled={!ready || pending} aria-busy={pending} {...(!ready ? { "aria-describedby": hintId } : {})}>
+            <Button variant="primary" type="submit" data-testid="invite-create" disabled={!ready || pending} aria-busy={pending} {...(showDisabledHint ? { "aria-describedby": hintId } : {})}>
               {pending ? copy.creating : copy.create}
             </Button>
-            {!ready && !pending ? <span id={hintId} className="t-meta">{copy.createDisabled}</span> : null}
+            {showDisabledHint ? <span id={hintId} className="t-meta">{copy.createDisabled}</span> : null}
           </div>
           <p className={`${styles.meta} t-meta`}>{copy.rule}</p>
           {create.isError ? (
@@ -121,17 +124,26 @@ export function CreateInviteForm() {
           ) : null}
         </form>
       )}
-      {created?.url ? <CreatedBlock key={created.id} url={created.url} /> : null}
+      {/* 192: vùng báo có sẵn từ trước để trình đọc màn hình đọc được khi kết quả hiện. */}
+      <p className="sr-only" role="status" data-testid="invite-created-announce">{created?.url ? copy.createdTitle : ""}</p>
+      {created?.url ? <CreatedBlock key={created.id} url={created.url} loopback={network === "loopback"} /> : null}
     </section>
   );
 }
 
-function CreatedBlock({ url }: { readonly url: string }) {
+function CreatedBlock({ url, loopback }: { readonly url: string; readonly loopback: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { state, copy: doCopy } = useCopy(() => inputRef.current);
   const inputId = useId();
+  const blockRef = useRef<HTMLDivElement>(null);
+  // 192: form dài nên kết quả hiện ở mép dưới màn hình: đưa vào tầm nhìn, focus nút sao chép.
+  useEffect(() => {
+    const block = blockRef.current;
+    block?.scrollIntoView({ block: "nearest" });
+    block?.querySelector<HTMLElement>('[data-testid="invite-created-copy"]')?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div className={styles.created} data-testid="invite-created">
+    <div ref={blockRef} className={styles.created} data-testid="invite-created">
       <p className="t-body-strong">{copy.createdTitle}</p>
       <label htmlFor={inputId} className="sr-only">{copy.createdUrlLabel}</label>
       <div className={styles.urlRow}>
@@ -146,6 +158,11 @@ function CreatedBlock({ url }: { readonly url: string }) {
         />
         <Button data-testid="invite-created-copy" onClick={() => void doCopy(url)}>{copy.copyButton}</Button>
       </div>
+      {loopback ? (
+        <Notice testId="invite-created-lan-note" variant="warning" flush>
+          <p>{copy.createdLanNote}</p>
+        </Notice>
+      ) : null}
       <div role="status" className={styles.feedback}>
         {state === "copied" ? <span className={`${styles.ok} t-meta`} data-testid="invite-copied">{copy.copied}</span> : null}
         {state === "fallback" ? <span className="t-meta" data-testid="invite-copy-hint">{copy.copyFallback}</span> : null}

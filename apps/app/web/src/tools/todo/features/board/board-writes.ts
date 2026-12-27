@@ -1,13 +1,14 @@
-import { patchSticky, patchTask, postSticky, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type StickyDto, type StickySpot, type WriteResult } from "./api.ts";
+import { patchSticky, patchTask, postSticky, putDoing, putDue, putImportant, putStickyDeleted, putStickyPlace, putTaskChild, putTaskDeleted, putTaskPlace, putTodayItem, putTodayPlace, type BoardDto, type LayoutCommand, type Spot, type StickyDto, type StickySpot, type WriteResult } from "./api.ts";
 import { childFailed, closedHolder } from "./board-changes.ts";
 import { boardTree, closedStickies, type Branch } from "./board-tree.ts";
 import { cutName, isPlaced, isStickyPlaced, NOTICE_NAME_MAX, withoutSticky, withoutTask, withOpenedChild, withPlacedSticky, withPlacedTask, withStickyEdit, withTitle, type StickyPlacement, type TaskPlacement } from "./board-logic.ts";
-import { announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
+import { cachedBoard, announce, arrangeStore, dockStore, IDLE_ARRANGE, patchCached, reloadBoard, rereadBoard, spotQueue, taskGone, tickQueue, type ArrangeCommand } from "./board-stores.ts";
 import { todoCopy } from "./copy.ts";
 import type { Deleted, DockMessage, HiddenRoot } from "./dock-store.ts";
+import { fullDay, isDoingSet, isImportantSet, withDoing, withDue, withImportant, type DoingChoice, type ImportantChoice } from "./signal-logic.ts";
 import type { LayoutOutcome } from "./spot-sender.ts";
 import type { TickTarget } from "./tick-sender.ts";
-import { isTodayChosen, isTodayPlaced, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
+import { dayLabel, isTodayChosen, isTodayPlaced, listOf, withPlacedToday, withTodayChoice, type TodayChoice, type TodayPlacement } from "./today-logic.ts";
 
 /**
  * Các lệnh sửa, xoá, hoàn tác của bảng việc (146). Không hiện gì trước khi server trả lời; xong thì vá cache rồi tải lại. Đổi người giữa chừng thì bỏ
@@ -345,41 +346,53 @@ export async function reorderSticky(command: StickyPlacement, announcement: stri
   });
 }
 
-const staleDay = (day: string) => (board: BoardDto): string => (board.today.day === day ? "" : "day_changed");
+const staleDay = (day: string) => (board: BoardDto): string => (listOf(board, day) === null ? "day_changed" : "");
 
-function todayRefused(code: string): void {
-  if (code === "day_changed") dockStore.report(todoCopy.newDay);
-  else if (code === "today_limit") dockStore.report(todoCopy.todayLimit);
-  else if (code === "today_item_not_found" || code === "place_changed") dockStore.report(todoCopy.placeChanged);
-  else dockStore.report(todoCopy.todayFailed);
+/**
+ * Câu lỗi nói đúng chỗ người dùng vừa bấm: "Hôm nay", hay thứ và ngày của kế hoạch (194). Gọi lúc phát lệnh: sau đó bảng có thể đã sang
+ * ngày, mà nút đã bấm thì vẫn ghi ngày cũ.
+ */
+function todayMessages(day: string): { readonly failed: string; readonly limit: string } {
+  if (cachedBoard()?.plan.day !== day) return { failed: todoCopy.todayFailed, limit: todoCopy.todayLimit };
+  const label = dayLabel(day);
+  return { failed: todoCopy.planFailed(label), limit: todoCopy.planLimit(label) };
 }
 
-/** Đưa vào hoặc bỏ khỏi Hôm nay (147): dải đổi ngay, lỗi thì về như cũ. `false` = chưa làm được (hoặc đang có lệnh khác). */
+function todayRefused(code: string, messages: ReturnType<typeof todayMessages>): void {
+  if (code === "day_changed") dockStore.report(todoCopy.newDay);
+  else if (code === "today_limit") dockStore.report(messages.limit);
+  else if (code === "today_item_not_found" || code === "place_changed") dockStore.report(todoCopy.placeChanged);
+  else dockStore.report(messages.failed);
+}
+
+/** Đưa vào hoặc bỏ khỏi Hôm nay (147) hay Kế hoạch ngày mai (194), theo `day`: màn đổi ngay, lỗi thì về như cũ. `false` = chưa làm được (hoặc đang có lệnh khác). */
 export function chooseForToday({ day, taskId, chosen }: TodayChoice, announcement = ""): Promise<boolean> {
   const command = { day, taskId, chosen };
+  const messages = todayMessages(day);
   return place({ ...command, kind: "today-item" }, announcement, {
     send: () => putTodayItem({ day, item: { kind: "task", id: taskId }, chosen }),
     apply: (board) => withTodayChoice(board, command),
     placed: (board) => isTodayChosen(board, command),
     stale: staleDay(day),
     async refused(code) {
-      if (code !== "task_not_found") return todayRefused(code);
+      if (code !== "task_not_found") return todayRefused(code, messages);
       await taskGone(taskId);
       tickQueue.forget(taskId);
     },
   });
 }
 
-/** "Lên", "Xuống" trong dải (147). */
+/** "Lên", "Xuống" trong dải (147) và khu Ngày mai (194). */
 export function placeTodayItem({ day, taskId, beforeId }: TodayPlacement, announcement: string): Promise<boolean> {
   const command = { day, taskId, beforeId };
+  const messages = todayMessages(day);
   return place({ ...command, kind: "today-place" }, announcement, {
     send: () => putTodayPlace({ day, item: { kind: "task", id: taskId }, before: beforeId === null ? null : { kind: "task", id: beforeId } }),
     apply: (board) => withPlacedToday(board, command),
     placed: (board) => isTodayPlaced(board, command),
     stale: staleDay(day),
     async refused(code) {
-      todayRefused(code);
+      todayRefused(code, messages);
     },
   });
 }
@@ -514,4 +527,70 @@ export async function restoreLayout(): Promise<boolean> {
   } finally {
     if (restoring === epoch) restoring = null;
   }
+}
+
+/** Cờ hay nhãn của một việc: chữ hiện ngay, lỗi thì tự về như cũ kể cả khi không tải lại được bảng. */
+function mark(
+  command: Extract<ArrangeCommand, { kind: "important" | "doing" }>,
+  announcement: string,
+  title: string,
+  io: Pick<Parameters<typeof place>[2], "send" | "apply" | "placed">,
+): Promise<boolean> {
+  const { taskId } = command;
+  return place(command, announcement, {
+    ...io,
+    async refused(code) {
+      if (code !== "task_not_found") return dockStore.report(code === "task_done" ? todoCopy.markTaskDone : todoCopy.markFailed(title));
+      await taskGone(taskId);
+      tickQueue.forget(taskId);
+    },
+  });
+}
+
+/** Đánh dấu hoặc bỏ Quan trọng (150a). */
+export function chooseImportant({ taskId, important }: ImportantChoice, title: string): Promise<boolean> {
+  const command = { taskId, important };
+  return mark({ ...command, kind: "important" }, important ? todoCopy.marked(title) : todoCopy.unmarked(title), title, {
+    send: () => putImportant(taskId, important),
+    apply: (board) => withImportant(board, taskId, important),
+    placed: (board) => isImportantSet(board, command),
+  });
+}
+
+/** Đánh dấu hoặc bỏ Đang làm (195). */
+export function chooseDoing({ taskId, doing }: DoingChoice, title: string): Promise<boolean> {
+  const command = { taskId, doing };
+  return mark({ ...command, kind: "doing" }, doing ? todoCopy.markedDoing(title) : todoCopy.unmarkedDoing(title), title, {
+    send: () => putDoing(taskId, doing),
+    apply: (board) => withDoing(board, taskId, doing),
+    placed: (board) => isDoingSet(board, command),
+  });
+}
+
+/** `gone`: việc không còn trên bảng, đã gỡ; `done`: việc đã xong ở nơi khác. */
+export type DueOutcome = "saved" | "failed" | "done" | "gone" | "dropped";
+
+/**
+ * Đặt, đổi hoặc bỏ (`null`) hạn (150a), theo mẫu `renameTask`: chờ server rồi ô mới đóng. Mất câu trả lời thì coi là chưa lưu; bấm lại
+ * cho đúng kết quả vì server nhận lại cùng giá trị.
+ */
+export async function saveDue(taskId: number, title: string, due: string | null): Promise<DueOutcome> {
+  const changed = session();
+  dockStore.clearError();
+  const res = await putDue(taskId, due);
+  if (changed()) return "dropped";
+  if (res.kind === "ok") {
+    await patchCached((board) => withDue(board, taskId, due));
+    announce(due === null ? todoCopy.dueCleared(title) : todoCopy.dueSaved(title, fullDay(due)));
+    reloadBoard();
+    return "saved";
+  }
+  if (res.kind === "http" && res.status === 404) {
+    await taskGone(taskId);
+    tickQueue.forget(taskId);
+    reloadBoard();
+    return "gone";
+  }
+  reloadBoard();
+  return res.kind === "http" && res.code === "task_done" ? "done" : "failed";
 }

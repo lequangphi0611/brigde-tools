@@ -10,7 +10,7 @@ interface IconButtonProps extends Omit<ComponentPropsWithoutRef<"button">, "clas
   /** `false`: không vẽ tooltip (vd. nút mở menu, tooltip sẽ đè lên menu); tên truy cập vẫn là `label`. */
   readonly tooltip?: boolean;
   /** Phía hiện tooltip (098, chỉ-thêm); mặc định như `Tooltip` (bên trái). */
-  readonly tooltipSide?: "left" | "right";
+  readonly tooltipSide?: "left" | "right" | "below";
   readonly children: ReactNode;
 }
 

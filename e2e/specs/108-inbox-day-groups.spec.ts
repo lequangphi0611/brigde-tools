@@ -121,7 +121,7 @@ test("AC-1 Inbox nhóm theo ngày của Issue.updatedAt, nhãn Hôm nay / Hôm q
       day("2026-11-29", "29/11", ["I_D", "I_E"]),
     ]);
   expect(await rowIds(page)).toEqual(["I_A", "I_B", "I_C", "I_D", "I_E"]);
-  await expect(page.getByText(LIST_INTRO, { exact: true })).toBeVisible();
+  await expect(page.getByText(LIST_INTRO, { exact: true })).toHaveCount(0);
   await expect(page.locator('[data-testid="inbox-group"][data-day="2026-11-28"]')).toHaveCount(0);
 });
 

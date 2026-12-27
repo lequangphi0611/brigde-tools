@@ -73,10 +73,19 @@ async function expectRows(page: Page, ids: string[]) {
   await expect.poll(() => rowIds(page), T10).toEqual(ids);
 }
 
+/** (192) Status và label nằm sau nút "Bộ lọc"; lựa chọn mở được trình duyệt nhớ (mặc định gập kiểm ở 192 AC-10). */
+async function openFilters(page: Page) {
+  const more = page.getByTestId("backlog-more");
+  await expect(more).toBeVisible(T10);
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+}
+
 async function openBacklog(page: Page) {
   await page.clock.setFixedTime(NOW);
   await page.goto("/backlog");
   await expect(page.getByTestId("backlog-page")).toBeVisible(T10);
+  await openFilters(page);
 }
 
 async function selectViewing(api: APIRequestContext, seq: number) {
@@ -149,16 +158,22 @@ test("AC-1 Lọc theo label (có đủ), kết hợp Status, giữ qua tải l�
   await labelChip(page, "frontend").click();
   await expectRows(page, ["I_A", "I_C"]);
 
+  // (192) Chưa chọn Status có thể nhận thì bấm mở hộp chọn; lưu xong bộ lọc bật.
   await page.getByTestId("backlog-claimable").click();
+  const dialog = page.getByTestId("claimable-dialog");
+  await dialog.locator('[data-testid="claimable-status-option"][data-status="Todo"] input[type="checkbox"]').check();
+  await page.getByTestId("claimable-save").click();
+  await expect(dialog).toHaveCount(0, T10);
   await expect(page.getByTestId("backlog-claimable")).toHaveAttribute("aria-pressed", "true", T10);
-  await expect(labelChip(page, "bug")).toBeDisabled();
+  await expect(page.getByTestId("backlog-more")).toBeDisabled();
+  await expect(page.getByTestId("backlog-label-option")).toHaveCount(0);
 });
 
 test("AC-2 Lưu bộ lọc, mở lại Backlog dùng bộ lọc đã lưu, bỏ bộ lọc đã lưu", async ({ page, harness }) => {
   await given(harness);
   await openBacklog(page);
   await expectRows(page, ["I_A", "I_B", "I_C", "I_D", "I_F"]);
-  await expect(page.getByTestId("backlog-save-filter")).toBeDisabled();
+  await expect(page.getByTestId("backlog-save-filter")).toHaveCount(0);
   await expect(page.getByTestId("backlog-clear-saved-filter")).toHaveCount(0);
   await expect(page.getByTestId("backlog-saved-filter-active")).toHaveCount(0);
 
@@ -171,7 +186,7 @@ test("AC-2 Lưu bộ lọc, mở lại Backlog dùng bộ lọc đã lưu, bỏ 
 
   await page.getByTestId("backlog-save-filter").click();
   await expect(page.getByTestId("backlog-saved-filter-active")).toBeVisible(T10);
-  await expect(page.getByTestId("backlog-save-filter")).toBeDisabled();
+  await expect(page.getByTestId("backlog-save-filter")).toHaveCount(0);
   await expect(page.getByTestId("backlog-clear-saved-filter")).toBeVisible();
 
   await page.getByTestId("nav-inbox").click();

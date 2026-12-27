@@ -26,7 +26,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["admin.invites"])).toEqual([["admin", "invites"], ["admin", "grantable-tools"]]);
     expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([["admin", "ai-settings"]]);
     expect(queryKeysForTopics(["worklog-assistant.reminder"])).toEqual([["worklog-assistant", "reminder"]]);
-    expect(queryKeysForTopics(["todo.board"])).toEqual([["todo", "board"]]);
+    expect(queryKeysForTopics(["todo.board"])).toEqual([["todo", "board"], ["todo", "today-count"]]);
     expect(queryKeysForTopics(["slack-catchup.memo"])).toEqual([["slack-catchup", "memo-latest"], ["slack-catchup", "memos"], ["slack-catchup", "memo"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
   });
@@ -56,6 +56,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(rereadsAfterInFlight(["worklog-assistant", "reminder"])).toBe(true);
     expect(rereadsAfterInFlight(["worklog-assistant", "reminder", "x"])).toBe(true);
     expect(rereadsAfterInFlight(["todo", "board"])).toBe(true);
+    expect(rereadsAfterInFlight(["todo", "today-count", "mai"])).toBe(true);
     expect(rereadsAfterInFlight(["slack-catchup", "memo-latest", "phi"])).toBe(true);
     expect(rereadsAfterInFlight(["slack-catchup", "channels"])).toBe(false);
     expect(rereadsAfterInFlight(["slack-catchup", "memos", "phi"])).toBe(true);

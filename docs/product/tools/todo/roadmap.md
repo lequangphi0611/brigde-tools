@@ -15,6 +15,7 @@
 | 2026-12-23 | Replan: thêm M1b (157–160, sticky con, vị trí tự do, dây nối), đi trước 148. User: "Duyệt 4 story và cả ba khuyến nghị" (merge phần đã xong trước; việc còn việc con thì chưa tick được; sửa danh sách "Hôm qua còn…") | user |
 | 2026-12-24 | Tách 150: 150a (việc gõ tay) làm ngay sau bugfix 161, không chờ K1; 150b (issue) làm sau 149. Gác 160 (dây nối), có thể không làm | user |
 | 2026-12-24 | Hai luật "chưa tick được" và "các tầng trên mở lại" chuyển từ 158 sang 157: thiếu chúng thì 157 ghi dữ liệu trái luật của 158 | orchestrator (theo `analyst`, `solution-advisor`) |
+| 2026-12-26 | Thêm M3b (194–196: ngày mai, "Đang làm", số việc ở sidebar), kéo "đang làm" và "số việc cạnh sidebar" lên trước K2. Chốt: số ở sidebar là việc **chưa xong của Hôm nay**; được **nhiều việc "Đang làm"** cùng lúc; "ngày mai" là **ngày làm việc kế tiếp** (bỏ thứ Bảy, Chủ nhật, chưa tính ngày lễ) | user |
 
 **Giả định, user chưa trả lời** (làm theo đề xuất, sai thì đổi như cột phải):
 
@@ -137,12 +138,28 @@ User làm trên máy công ty, song song M1. Chỉ gõ lại mã và số, ghi v
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 150a | **Cờ Quan trọng và hạn cho việc gõ tay**, tuỳ chọn; ghi nhanh vẫn chỉ cần tên. Hạn hiện theo ngày VN; quá hạn có chữ, không chỉ màu. Làm trước K1 (user 2026-12-24). Dữ liệu và API phải chừa chỗ cho issue (tham chiếu `{ kind, id }` như Hôm nay) | `todo` | có | M | 146 |
+| 162 ✅ | **Menu ⋯ gọn:** ⋯ của việc và sticky mở dropdown nổi có icon, không đẩy nội dung; thêm "Lên đầu" cho việc, sticky và mục Hôm nay. Làm trước 150a (user 2026-12-24) | `todo` | có | M | 159 |
+| 150a ✅ | **Cờ Quan trọng và hạn cho việc gõ tay**, tuỳ chọn; ghi nhanh vẫn chỉ cần tên. Hạn hiện theo ngày VN; quá hạn có chữ, không chỉ màu. Làm trước K1 (user 2026-12-24). Dữ liệu và API phải chừa chỗ cho issue (tham chiếu `{ kind, id }` như Hôm nay) | `todo` | có | M | 146 |
 | 150b | **Cờ Quan trọng và hạn cho issue:** hai giá trị là của riêng user, nói rõ không ghi lên GitHub, và chỉ lưu khi user đặt | `todo` | có | S | 149, 150a |
-| 151 | **Gợi ý cho hôm nay, hai nhóm tách riêng:** "Sắp tới hạn" (quá hạn lên đầu) và "Quan trọng, chưa có hạn" (để lâu nhất lên đầu), cả hai loại việc; mỗi gợi ý có lý do đọc được; một lần bấm đưa vào Hôm nay. Việc hôm trước chưa xong (147) đứng đầu. Quy tắc code, không AI, không điểm tổng. Có câu nhắc khi hơn nửa số việc đang mở bị gắn Quan trọng | `todo` | có | S | 147, 150 |
+| 151a ✅ | **Gợi ý cho hôm nay, chỉ việc gõ tay:** hai nhóm "Sắp tới hạn" và "Quan trọng, chưa có hạn" như dòng 151, một lần bấm đưa vào Hôm nay. Tách 2026-12-25 (orchestrator theo quyền uỷ, `solution-advisor` khuyên) để cờ và hạn có ích ngay, không chờ K1. Ràng buộc: quy tắc là hàm thuần ở web nhận ứng viên `{ ref: { kind, id }, … }`, khoá dòng theo `{ kind, id }`; không lưu gợi ý, không route ghi mới; loại việc xong, việc đã ở Hôm nay, việc trong danh sách hôm trước, không gợi ý cả việc gốc lẫn việc con; e2e không giả định "chỉ có việc gõ tay" | `todo` | có | S | 147, 150a |
+| 151b | **Gợi ý cho hôm nay (phần còn lại sau 151a: ghép issue và câu nhắc), hai nhóm tách riêng:** "Sắp tới hạn" (quá hạn lên đầu) và "Quan trọng, chưa có hạn" (để lâu nhất lên đầu), cả hai loại việc; mỗi gợi ý có lý do đọc được; một lần bấm đưa vào Hôm nay. Việc hôm trước chưa xong (147) đứng đầu. Quy tắc code, không AI, không điểm tổng. Có câu nhắc khi hơn nửa số việc đang mở bị gắn Quan trọng | `todo` | có | S | 147, 150 |
 | 152 | **Lệnh số đo dùng thật** cho người chạy server: số ngày có thao tác, số ngày có chọn Hôm nay và có việc xong, số việc quan trọng không hạn đã xong mỗi tuần. Chỉ in số đếm, không in tên việc hay tiêu đề issue | `todo` (CLI) | – | S | 149, 150 |
 
 **Xong khi:** mỗi sáng user chọn được ba việc từ gợi ý và bảng mà không phải đọc hết mọi sticky; việc quan trọng không hạn không bị việc có hạn đẩy khỏi tầm mắt; lệnh số đo ra đủ M1–M3 của vision.
+
+## M3b — Kế hoạch ngày mai và việc đang làm (user yêu cầu 2026-12-26)
+
+**Mục tiêu:** cuối ngày xếp sẵn việc cho ngày làm việc kế tiếp, trong ngày thấy việc nào đang làm và còn bao nhiêu việc. Không chờ K1, K2.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 194 ✅ | **Kế hoạch ngày mai:** từ ⋯ của việc đưa vào kế hoạch của ngày làm việc kế tiếp (thứ Sáu, thứ Bảy, Chủ nhật thì là thứ Hai; ghi rõ thứ và ngày); khu "Ngày mai" có số việc, xếp thứ tự, bỏ ra được; tới ngày đó việc tự ở trong Hôm nay. Chữ phải phân biệt với hạn "Ngày mai" (150a) | `todo` | có | M | 147, 150a |
+| 195 ✅ | **Đánh dấu "Đang làm":** bật, tắt ở ⋯ của việc chưa xong, nhiều việc cùng lúc được; dấu có chữ, hiện ở sticky và dải Hôm nay; tick xong thì hết dấu | `todo` | có | S | 147 |
+| 196 ✅ | **Số việc ở sidebar:** cạnh mục "Bảng việc" là số việc chưa xong của Hôm nay, thấy từ mọi trang; không còn việc thì không có số | `todo`, web | có | S | 147 |
+| 197 ✅ | **Lên kế hoạch từ dải Hôm nay** (dùng thử 194, user đồng ý 2026-12-26; làm ngay sau 194): ⋯ của mục trong dải có "Đưa vào Thứ Hai …"; menu cho biết trước việc sẽ ở cả hai nơi; việc đã có kế hoạch có dấu ở sticky. Phải đổi và khoá lại test của 162 | `todo` | có | S | 194 |
+| 198 ✅ | (Bugfix, có từ 192) Dưới 900px, ⋯ của dải Hôm nay không sát mép phải vì danh sách co theo chữ (`.today` trong `TodayStrip.module.css`) | `todo` | có | S | 192 |
+
+**Xong khi:** việc xếp hôm thứ Sáu tự có trong Hôm nay sáng thứ Hai, và đứng ở trang khác vẫn biết hôm nay còn mấy việc.
 
 ## K2 — Cổng dùng thật (sau M3, trước M4)
 
@@ -193,7 +210,7 @@ Ghi thêm: bao nhiêu lần việc tới dưới dạng đoạn văn (chat, mail
 | Nút "Thêm vào Todo" ở màn translator | User hay dán URL của issue đã có trong app |
 | Kéo thả việc trong và giữa các sticky (kéo sticky: story 159) | Nút lên/xuống bị than là chậm |
 | Chép "việc đã xong hôm nay" sang chat soạn worklog | User muốn dùng bảng làm đầu vào log work |
-| Nhắc hạn, số việc cạnh sidebar, ticket Jira, cấp cho member | Có nhu cầu thật sau K2 |
+| Nhắc hạn, ticket Jira, cấp cho member | Có nhu cầu thật sau K2 |
 | AI chia nhỏ việc, dọn việc tồn | Chưa hứa |
 
 ## Checklist nghiệm thu

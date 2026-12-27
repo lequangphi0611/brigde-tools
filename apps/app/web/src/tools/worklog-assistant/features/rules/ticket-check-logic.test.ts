@@ -6,6 +6,7 @@ import {
   INITIAL_TICKET_CHECK,
   placeRowsOfForm,
   placeRowsOfMappings,
+  savedTicketWarning,
   ticketCheckReducer,
   ticketCheckView,
   whereText,
@@ -14,14 +15,13 @@ import {
   type TicketCheckTarget,
 } from "./ticket-check-logic.ts";
 
-function mapping(p: { project: string; kind: "A" | "B"; defaultLogTicket?: string | null; workTypeTickets?: Array<{ workType: string; ticket: string }>; jiraPrefixes?: string[]; patterns: string[] }): ProjectMappingDto {
+function mapping(p: { project: string; kind: "A" | "B"; defaultLogTicket?: string | null; workTypeTickets?: Array<{ workType: string; ticket: string }>; jiraPrefixes?: string[] }): ProjectMappingDto {
   return {
     project: p.project,
     kind: p.kind,
     defaultLogTicket: p.defaultLogTicket ?? null,
     workTypeTickets: p.workTypeTickets ?? [],
     signals: { jiraPrefixes: p.jiraPrefixes ?? [], repos: [], keywords: [] },
-    referencePatterns: p.patterns,
   };
 }
 
@@ -36,10 +36,9 @@ const RULES_T: ProjectMappingDto[] = [
       { workType: "review", ticket: "SMLOG-1" },
     ],
     jiraPrefixes: ["SM"],
-    patterns: ["sao-mai/{tên}#{số}"],
   }),
-  mapping({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], jiraPrefixes: ["CORE"], patterns: ["CORE-{số}"] }),
-  mapping({ project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7", patterns: ["ADM-{số}"] }),
+  mapping({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], jiraPrefixes: ["CORE"] }),
+  mapping({ project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7" }),
 ];
 
 const target = (ruleSetId: number, version: number, rows = RULES_T): TicketCheckTarget => ({ ruleSetId, version, rows: placeRowsOfMappings(rows) });
@@ -290,5 +289,23 @@ describe("ticketCheckOutcomeOf / parseRuleTicketCheck: phản hồi của route"
     expect(ticketCheckOutcomeOf({ status: 400, json: { error: "invalid_input" } })).toEqual({ kind: "app_error" });
     expect(ticketCheckOutcomeOf({ status: 500, json: null })).toEqual({ kind: "app_error" });
     expect(ticketCheckOutcomeOf(null)).toEqual({ kind: "app_error" });
+  });
+});
+
+describe("savedTicketWarning: câu cạnh nút Lưu (192)", () => {
+  const state = run([
+    { type: "start", seq: 1, target: target(1, 2) },
+    { type: "result", seq: 1, ruleSetId: 1, version: 2, outcome: done(check(1, 2, [["SM-1", "ok"], ["SM-2", "not_found"], ["SM-3", "forbidden"], ["SM-4", "unchecked"]])) },
+  ]);
+
+  it("đếm ticket không thấy hoặc không có quyền của đúng phiên bản vừa lưu", () => {
+    expect(savedTicketWarning(state, 1, 2)).toBe(2);
+  });
+
+  it("không nói gì khi khác bộ, khác phiên bản, chưa lưu hay chưa kiểm xong", () => {
+    expect(savedTicketWarning(state, 2, 2)).toBe(0);
+    expect(savedTicketWarning(state, 1, 3)).toBe(0);
+    expect(savedTicketWarning(state, 1, null)).toBe(0);
+    expect(savedTicketWarning(INITIAL_TICKET_CHECK, 1, 2)).toBe(0);
   });
 });

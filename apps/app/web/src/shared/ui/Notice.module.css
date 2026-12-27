@@ -1,4 +1,4 @@
-.notice { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); margin-bottom: var(--space-6); max-width: var(--measure); }
+.notice { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); margin-bottom: var(--space-6); max-width: var(--notice-max, var(--measure)); }
 .notice p { margin: 0; }
 .error { background: var(--status-failed-bg); color: var(--ink); }
 .error .title { color: var(--status-failed); }

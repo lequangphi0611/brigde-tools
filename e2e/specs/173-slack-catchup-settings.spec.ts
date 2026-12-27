@@ -184,13 +184,13 @@ test("AC-10 Admin thấy tool trên shell", async ({ page, harness: _harness }) 
   await expect(group).toBeVisible(T10);
   await expect(group).toContainText("Slack Catchup");
   await expect
-    .poll(() => sidebar.locator("li[data-tool]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tool"))), T10)
-    .toEqual(["translator", "worklog-assistant", "todo", TOOL, "admin"]);
+    .poll(() => sidebar.locator("li[data-tool], li[data-nav-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tool") ?? e.getAttribute("data-nav-group"))), T10)
+    .toEqual(["translator", "worklog-assistant", "todo", TOOL, "setup", "admin"]);
   await expect
-    .poll(() => group.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
+    .poll(() => page.getByTestId("app-sidebar").locator('[data-testid^="nav-catchup-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
 
-  const nav = group.getByTestId("nav-catchup-settings");
+  const nav = page.getByTestId("app-sidebar").getByTestId("nav-catchup-settings");
   await expect(nav).toHaveText(/Cài đặt Slack/);
   await nav.click();
   await expect(page).toHaveURL(/\/slack-catchup\/admin$/, T10);

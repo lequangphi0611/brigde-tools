@@ -1,7 +1,7 @@
 import { MOVE_NAME_PATTERN } from "./move-package.ts";
 import { shQuote } from "./sh-quote.ts";
 
-/** Phần để rõ của gói chuyển máy (183, ADR-0074 mục 8): mã nguồn của release, theo danh sách cho phép. Thuần, không I/O. */
+/** Phần để rõ của gói chuyển máy (183, ADR-0076 mục 8): mã nguồn của release, theo danh sách cho phép. Thuần, không I/O. */
 
 /** Đủ để máy mới `pnpm install`, `pnpm build` và chạy. Thêm thư mục gốc mà build cần thì thêm vào đây. */
 export const PACK_SOURCE_ROOTS: readonly string[] = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json", "apps", "packages", "scripts", "config/claude-cli.example.json"];
@@ -36,7 +36,7 @@ export function shouldPackSource(relativePath: string): boolean {
   return allowed && !segments.some((s) => s.startsWith(".") || EXCLUDED_NAMES.has(s) || EXCLUDED_FILE.test(s));
 }
 
-/** Lệnh một dòng cho máy Mac mới: kiểm cả file trước khi giải nén, vì mã trong gói chạy trước khi có mật khẩu (ADR-0074 mục 9). */
+/** Lệnh một dòng cho máy Mac mới: kiểm cả file trước khi giải nén, vì mã trong gói chạy trước khi có mật khẩu (ADR-0076 mục 9). */
 export function moveCommand(packageName: string, sha256: string): string {
   if (!MOVE_NAME_PATTERN.test(packageName) || !/^[0-9a-f]{64}$/.test(sha256)) throw new Error("tên gói hoặc sha256 sai dạng");
   const file = `${packageName}.tar.gz`;

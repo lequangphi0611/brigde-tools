@@ -15,7 +15,7 @@ function sizeOf(file: string): number | null {
   }
 }
 
-/** Đọc gói chuyển máy đã giải nén (180, ADR-0074). */
+/** Đọc gói chuyển máy đã giải nén (180, ADR-0076). */
 export class NodeMovePackageReader implements MovePackageReader {
   constructor(private readonly deriveKey: DeriveKey = deriveMoveKey) {}
 

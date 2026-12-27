@@ -6,7 +6,8 @@ import { checkSharedCopy, commonCopy, keyErrorsCopy, keyFieldsCopy, modelsShared
  */
 export const copy = {
   title: "Cài đặt AI",
-  intro: "Base URL và key của app dùng để gọi model qua LiteLLM.",
+  intro: "Cách app gọi AI. Dịch issue chạy bằng Claude CLI hoặc qua LiteLLM, chọn ở khối “Cách gọi model khi dịch”. Địa chỉ và key LiteLLM còn dùng cho các tool AI khác.",
+  advanced: "Bảo mật và kiểm tra nâng cao",
   limitationTitle: commonCopy.limitationTitle,
   limitationBody:
     "Key và base URL được mã hoá khi lưu và chỉ hiện lại ở dạng che. Nhưng server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chủ (admin máy chủ, tiến trình chạy cùng user Windows) vẫn lấy được key. Mã hoá khi lưu cũng không bảo vệ key lúc gửi qua HTTP trong mạng LAN.",
@@ -20,6 +21,7 @@ export const copy = {
   retry: commonCopy.retry,
 
   baseUrl: {
+    change: "Đổi base URL",
     title: "Base URL của LiteLLM",
     states: { not_set: "Chưa đặt", set: "Đã đặt", needs_reentry: "Cần nhập lại" },
     address: "Địa chỉ",
@@ -50,12 +52,14 @@ export const copy = {
   key: {
     ...keyFieldsCopy,
     title: "Key của app",
+    /** 192: lưu không kiểm key với gateway. */
+    saved: "Đã lưu key. Bấm Kiểm thử để chắc key dùng được.",
     description: "Virtual key LiteLLM mà app dùng khi gọi model, kèm model của key.",
     /** 114: luôn hiện, sau câu mô tả, trước câu chặn xoá (`ai-key-shared-note`). */
     sharedNote: "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này.",
     errors: {
       invalid_token: keyErrorsCopy.invalid_token,
-      invalid_model: keyErrorsCopy.invalid_model,
+      invalid_model: "Chọn hoặc gõ tên model (1–200 ký tự).",
       token_required_new: keyErrorsCopy.token_required_new,
       token_required_reentry: keyErrorsCopy.token_required_reentry,
       provider_in_use: "Không xoá được: app đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá.",
@@ -82,6 +86,8 @@ export const copy = {
   provider: {
     title: "Cách gọi model khi dịch",
     badges: { "claude-cli": "Đang dùng Claude CLI", "anthropic-api": "Đang dùng API (LiteLLM)" },
+    /** 191 A7: dưới thẻ Claude CLI (`ai-provider-cli-note`). */
+    cliNote: "Dùng đăng nhập hoặc key đã cấu hình cho Claude CLI trên máy cài app. Không dùng key của app.",
     lead: "Áp cho job bắt đầu chạy sau khi đổi, kể cả lần thử lại; job đang chạy chạy nốt bằng cách cũ. Không cần khởi động lại app, bản dịch đã có giữ nguyên.",
     names: { "claude-cli": "Claude CLI", "anthropic-api": "API (LiteLLM)" },
     /** Mô tả: phần trước, phần chữ đơn cách (lệnh), phần sau; nối lại đúng nguyên văn mục UI. */
@@ -161,6 +167,8 @@ export const copy = {
   /** 115 UI-1: khối "Phạm vi key chung" (sau khối Key của app, trước Kiểm thử kết nối). Nhãn tính năng theo mã ở `ai-connection/shared-key-features.ts`. */
   sharedScope: {
     title: "Phạm vi key chung",
+    /** 191 A7: đầu khối khi đang dịch bằng Claude CLI (`ai-shared-scope-cli-note`). */
+    cliNote: "Đang dịch bằng Claude CLI: job tự dịch và Dịch ngay của mọi người không dùng key của app.",
     lead1: "Chọn tính năng AI nào được dùng key chung của app cho người dùng chưa lưu key AI riêng. Đổi là lưu ngay, áp cho lần gọi AI kế tiếp.",
     lead2:
       "Tắt một tính năng thì người dùng chưa có key riêng (kể cả admin) không dùng được tính năng đó bằng key chung và được hướng dẫn tới trang Key AI. Người đã có key riêng không bị ảnh hưởng. Job dịch issue của app không thuộc phạm vi này.",

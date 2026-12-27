@@ -17,7 +17,6 @@ const row = (p: Partial<DraftRuleRow> & { project: string }): DraftRuleRow => ({
   defaultLogTicket: null,
   workTypeTickets: [],
   signals: { jiraPrefixes: [], repos: [], keywords: [] },
-  referencePatterns: [],
   ...p,
 });
 
@@ -35,13 +34,12 @@ const RULES_T: DraftRuleSet = {
         { workType: "review", ticket: "SMLOG-1" },
       ],
       signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-      referencePatterns: ["sao-mai/{tên}#{số}"],
     }),
-    row({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] }),
-    row({ project: "Nội bộ", defaultLogTicket: "ADM-7", referencePatterns: ["ADM-{số}"] }),
+    row({ project: "Core API", kind: "A", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } }),
+    row({ project: "Nội bộ", defaultLogTicket: "ADM-7" }),
   ],
 };
-const NO_TICKETS: DraftRuleSet = { ...RULES_T, rows: [row({ project: "Core API", kind: "A", signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] })] };
+const NO_TICKETS: DraftRuleSet = { ...RULES_T, rows: [row({ project: "Core API", kind: "A", signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } })] };
 
 const credentialOf = (token: JiraAuth): JiraCredential =>
   ({ ok: true, userId: MAI, baseUrl: URL_A, token, flavor: typeof token === "string" ? "server" : "cloud", link: { jiraKey: "mai.k", jiraName: "mai.jira", linkedAt: "2026-12-01T00:00:00.000Z" }, patRef: "sealed-ref" }) as JiraCredential;

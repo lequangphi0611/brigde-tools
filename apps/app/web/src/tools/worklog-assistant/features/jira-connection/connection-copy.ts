@@ -46,6 +46,7 @@ export const copy = {
   saving: "Đang kiểm tra với Jira…",
   maxWait: "Tối đa 10 giây.",
   saved: { first: "Đã kết nối Jira.", replaced: "Đã lưu token mới." },
+  nextLink: "Mở Worklog theo ngày",
   check: "Kiểm tra kết nối",
   checking: "Đang kiểm tra…",
   checkDescription:

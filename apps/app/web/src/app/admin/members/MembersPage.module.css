@@ -14,3 +14,7 @@
   .table, .table tbody { display: block; }
   .head { display: none; }
 }
+
+/* 192: mời người mới là việc chính của trang; link sang Link mời, dáng nút chính. */
+.invite { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--ai); color: var(--on-ai); text-decoration: none; }
+.invite:hover { background: color-mix(in srgb, var(--ai) 88%, var(--ink)); }

@@ -29,7 +29,7 @@ export function DeleteKeyConfirm({ onClose }: DeleteKeyConfirmProps) {
       ) : null}
       <div className={styles.actions}>
         <Button
-          variant="primary"
+          variant="danger"
           data-testid="ai-key-delete-confirm"
           disabled={remove.isPending}
           aria-busy={remove.isPending ? "true" : undefined}

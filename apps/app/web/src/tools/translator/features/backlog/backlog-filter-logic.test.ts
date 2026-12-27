@@ -7,6 +7,7 @@ import {
   claimableNote,
   hasExtraFilter,
   hasFilterInSearch,
+  withoutExtraFilters,
   isDefaultSavedFilter,
   savedFilterOf,
   savedFilterSearch,
@@ -84,5 +85,13 @@ describe("135 lọc label và bộ lọc đã lưu", () => {
     expect(hasFilterInSearch({ view: "claimable" })).toBe(true);
     expect(savedFilterSearch(saved)).toEqual({ label: ["backend"], assignee: "none" });
     expect(savedFilterSearch({ ...saved, labels: [], unassigned: false, state: "closed", claimable: true })).toEqual({ state: "closed", view: "claimable" });
+  });
+});
+
+describe("190 A5 bỏ các bộ lọc thêm khi không tìm thấy", () => {
+  it("giữ từ khoá và trạng thái, bỏ Status, label, người nhận, Việc có thể nhận", () => {
+    const next = withoutExtraFilters({ state: "all", q: "104", statuses: ["Doing"], labels: ["bug"], unassigned: true, claimable: true });
+    expect(next).toEqual({ state: "all", q: "104", statuses: [], labels: [], unassigned: false, claimable: false });
+    expect(hasExtraFilter(next)).toBe(false);
   });
 });

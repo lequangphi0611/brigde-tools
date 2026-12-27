@@ -27,7 +27,7 @@ export interface TooltipPlacement {
   readonly maxHeight: number;
 }
 
-const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(x, hi));
+export const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(x, hi));
 
 /** Bề rộng tối đa của tooltip trong khung nhìn rộng `viewportWidth`: `min(480, rộng − 16)`, không âm. */
 export function tooltipMaxWidth(viewportWidth: number): number {

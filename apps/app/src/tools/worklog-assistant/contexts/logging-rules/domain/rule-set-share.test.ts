@@ -7,8 +7,8 @@ const T0 = "2026-12-11T03:00:00.000Z";
 const T1 = "2026-12-11T04:30:00.000Z";
 const rows = (() => {
   const r = parseProjectMappings([
-    { project: "Sao Mai", kind: "B", defaultLogTicket: "SMLOG-1", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] }, referencePatterns: ["sao-mai/{tên}#{số}"] },
-    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+    { project: "Sao Mai", kind: "B", defaultLogTicket: "SMLOG-1", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] } },
+    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
   ]);
   if (!r.ok) throw new Error("rows");
   return r.rows;

@@ -12,7 +12,7 @@ import { GetDraftDay, SaveDraftDay } from "./save-draft-day.ts";
 const MAI = 7;
 const AN = 8;
 const TODAY = "2026-12-11" as VnDate;
-const RULES: DraftRuleSet = { ruleSetId: 1, version: 1, instruction: "", rows: [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: [] }] };
+const RULES: DraftRuleSet = { ruleSetId: 1, version: 1, instruction: "", rows: [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } }] };
 const ORIGIN: AiOrigin = { userText: "x", aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" }, ruleSetId: 1, ruleVersion: 1, model: "m", at: "2026-12-11T02:00:00.000Z" };
 const input = (over: Record<string, unknown> = {}) => ({ id: null, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ...over });
 

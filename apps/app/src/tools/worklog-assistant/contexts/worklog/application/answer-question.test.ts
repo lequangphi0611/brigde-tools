@@ -13,7 +13,7 @@ const RULES: DraftRuleSet = {
   ruleSetId: 1,
   version: 1,
   instruction: "",
-  rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] }, referencePatterns: ["x"] }],
+  rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] } }],
 };
 const Q = (type: QuestionRequest["type"], over: Partial<QuestionRequest> = {}): QuestionRequest => ({ type, from: null, to: null, ticket: null, project: null, ...over });
 const w = (id: string, key: string, date: string, hm: string, seconds: number, description: string | null = null) => ({

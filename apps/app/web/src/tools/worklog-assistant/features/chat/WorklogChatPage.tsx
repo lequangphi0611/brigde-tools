@@ -1,25 +1,39 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useViewerName } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
+import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
+import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
+import { dayCopy, PendingDraftsBar, pendingDraftsQueryKey } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey, type TurnError } from "./api.ts";
-import { boardNav, boardTotalView } from "./board-logic.ts";
+import { SINGLE_COLUMN_QUERY, takeBoardFocus } from "./board-focus.ts";
+import { boardNav, boardTotalView, chatFocusDate } from "./board-logic.ts";
+import { chatTextStore } from "./chat-text-store.ts";
 import { copy } from "./chat-copy.ts";
 import { aiNoticeView, canSend, composerLocked, countView, turnErrorView, type AiNoticeReason, type TurnErrorView } from "./chat-logic.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { DraftBoard } from "./DraftBoard.tsx";
 import { DraftForm } from "./DraftForm.tsx";
+import { dropEditRequest, readEditRequest, type EditTarget } from "./edit-request.ts";
 import { boardLogView, lastDays, opensLogDialog } from "./log-batch-logic.ts";
 import { LogBatchDialog } from "./LogBatchDialog.tsx";
+import { checksAfterPreview, checksAfterResult, NO_CHECKS, type LineChecks } from "./line-check.ts";
 import { useChat } from "./use-chat.ts";
 import { useBoardLogged, useDraftBoard } from "./use-draft-board.ts";
 import styles from "./WorklogChatPage.module.css";
 
 const route = getRouteApi("/worklog-assistant/chat");
+
+/** Hộp log đang mở: ngày gửi cho preview, và mở từ đâu để trả focus khi đóng. */
+interface LogDialogRequest {
+  readonly dates: readonly string[];
+  readonly from: "board" | "chat" | "pending";
+}
 
 /**
  * `/worklog-assistant/chat?date=` (095 D-12, UI-1): cột Chat + cột Bảng ngày (Đã log + Nháp). `?date=` giữ nguyên văn (server quyết), vắng
@@ -35,15 +49,37 @@ export function WorklogChatPage() {
   const reminder = useWorklogReminder();
   const boardDate = urlDate ?? reminder.data?.today ?? null;
 
-  const { query: chatQuery, send, startNew } = useChat();
+  const { query: chatQuery, send, sending: pending, startNew } = useChat();
   const board = useDraftBoard(boardDate);
   const logged = useBoardLogged(boardDate);
+  // Đọc lúc câu trả lời về, không phải lúc bấm Gửi: người dùng có thể đã sửa bảng trong khi AI soạn.
+  const boardDirtyRef = useRef(false);
+  boardDirtyRef.current = board.dirty;
 
-  const [text, setText] = useState("");
+  const username = useViewerName();
+  // 192: câu đang gõ còn khi rời trang rồi quay lại (trong phiên của tab).
+  const [text, setTextState] = useState(() => chatTextStore.read(username));
+  const setText = (value: string) => {
+    chatTextStore.write(username, value);
+    setTextState(value);
+  };
+  useEffect(() => chatTextStore.onSent((sent) => setTextState((now) => (now === sent ? "" : now))), []);
+  // 192: AI bảo "log đi" lúc bảng còn thay đổi chưa lưu: không mở hộp (sẽ ghi bản cũ lên Jira).
+  const [logBlocked, setLogBlocked] = useState(false);
+  if (logBlocked && !board.dirty) setLogBlocked(false);
+  const openChatLog = (today: string) => {
+    if (boardDirtyRef.current) setLogBlocked(true);
+    else setLogDialog({ dates: lastDays(today), from: "chat" });
+  };
   const [turnError, setTurnError] = useState<TurnErrorView | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const [logDialog, setLogDialog] = useState<{ readonly dates: readonly string[]; readonly from: "board" | "chat" } | null>(null);
+  const [logDialog, setLogDialog] = useState<LogDialogRequest | null>(null);
   const boardLogRef = useRef<HTMLSpanElement>(null);
+  // 192: lý do của lần kiểm gần nhất, còn trên bảng nháp sau khi đóng hộp (chỉ trong trang này).
+  // "Sửa dòng này" từ hộp log của trang ngày: mang theo ô cần sửa và lý do.
+  const [editRequest] = useState(() => readEditRequest(window.history.state));
+  useEffect(() => dropEditRequest(window.history), []);
+  const [checks, setChecks] = useState<LineChecks>(() => (editRequest === null ? NO_CHECKS : new Map(editRequest.checks)));
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const client = useQueryClient();
   const serverToday = board.read?.kind === "ok" ? board.read.day.today : (reminder.data?.today ?? null);
@@ -52,13 +88,12 @@ export function WorklogChatPage() {
   useEffect(() => {
     if (!logRequested || serverToday === null) return;
     setLogRequested(false);
-    setLogDialog({ dates: lastDays(serverToday), from: "chat" });
+    openChatLog(serverToday);
   }, [logRequested, serverToday]);
 
   const chat = chatQuery.data ?? null;
   const loadState = chat !== null ? "ready" : chatQuery.isError ? "error" : "loading";
   const ai = chat?.ai ?? null;
-  const pending = send.isPending;
 
   const notice: AiNoticeReason | null = ai !== null && ai !== "ready" ? ai : turnError?.kind === "notice" ? turnError.reason : null;
   const errorLine = turnError?.kind === "error" ? turnError : null;
@@ -74,10 +109,10 @@ export function WorklogChatPage() {
       {
         onSuccess: (outcome) => {
           if (outcome.ok) {
-            setText("");
-            if (outcome.focusDate !== null && outcome.focusDate !== boardDate) goTo(outcome.focusDate);
+            const focus = chatFocusDate(outcome.focusDate, boardDate, boardDirtyRef.current);
+            if (focus !== null) goTo(focus);
             if (opensLogDialog(outcome.messages)) {
-              if (serverToday !== null) setLogDialog({ dates: lastDays(serverToday), from: "chat" });
+              if (serverToday !== null) openChatLog(serverToday);
               else setLogRequested(true);
             }
             return;
@@ -107,14 +142,55 @@ export function WorklogChatPage() {
     setLogDialog(null);
     // Trả focus sau khi hộp rời DOM: về nút log (bảng) hoặc ô soạn (chat).
     setTimeout(() => {
-      if (from === "board") boardLogRef.current?.querySelector("button")?.focus();
+      const pendingLog = from === "pending" ? document.querySelector<HTMLElement>('[data-testid="worklog-pending-log"]') : null;
+      if (pendingLog !== null) pendingLog.focus();
+      else if (from === "board" || from === "pending") boardLogRef.current?.querySelector("button")?.focus();
       else if (from === "chat") chatInputRef.current?.focus();
     }, 0);
   };
 
+  // 192: "Sửa dòng này" ở hộp log: đóng hộp, về đúng ngày, rồi focus đúng ô khi dòng đã hiện.
+  const [target, setTarget] = useState<EditTarget | null>(editRequest?.target ?? null);
+  const onEditLine = (next: EditTarget) => {
+    setLogDialog(null);
+    setTarget(next);
+    if (next.date !== boardDate) goTo(next.date);
+  };
+  useEffect(() => {
+    if (target === null || logDialog !== null || boardDate !== target.date || board.state === null) return;
+    const field = document.querySelector<HTMLElement>(
+      `[data-testid="worklog-board-entry"][data-entry-id="${target.entryId}"] [data-testid="worklog-board-entry-${target.field}"]`,
+    );
+    if (field === null && board.fetching) return;
+    setTarget(null);
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  }, [target, logDialog, boardDate, board.state, board.fetching]);
+
+  // 192: vào bằng "Sửa nháp" ở màn một cột thì tới khối Nháp; khối Đã log về sau thì căn lại, trừ khi người dùng đã đi chỗ khác.
+  const [toDraft, setToDraft] = useState(false);
+  useEffect(() => {
+    if (takeBoardFocus(window.history) && window.matchMedia(SINGLE_COLUMN_QUERY).matches) setToDraft(true);
+  }, []);
+  const draftShown = board.state !== null && chat !== null;
+  const loggedShown = logged.read !== undefined && !logged.fetching;
+  const draftFocused = useRef(false);
+  useEffect(() => {
+    if (!toDraft || !draftShown) return;
+    const heading = document.querySelector<HTMLElement>('[data-testid="worklog-board-draft"] h3');
+    if (heading === null) return;
+    if (!draftFocused.current || document.activeElement === heading) {
+      heading.scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+    }
+    draftFocused.current = true;
+    if (loggedShown) setToDraft(false);
+  }, [toDraft, draftShown, loggedShown]);
+
   const refreshAfterBatch = (dates: readonly string[]) => {
     for (const day of dates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });
     logged.retry();
+    void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
     void client.invalidateQueries({ queryKey: worklogReminderQueryKey, exact: true });
   };
 
@@ -130,6 +206,7 @@ export function WorklogChatPage() {
       <DraftForm
         state={board.state}
         dirty={board.dirty}
+        checks={checks}
         saving={board.saving}
         reloading={board.reloading}
         onEdit={board.edit}
@@ -138,6 +215,7 @@ export function WorklogChatPage() {
         onRemove={board.remove}
         onSave={board.submit}
         onDiscard={board.discard}
+        onUndoDiscard={board.undoDiscard}
         onReload={() => void board.reload()}
         log={logView}
         logButtonRef={boardLogRef}
@@ -191,7 +269,7 @@ export function WorklogChatPage() {
 
   return (
     <PageLayout
-      topbar={<TopbarTitle>{copy.title}</TopbarTitle>}
+      topbar={<WorklogTrail parent={dayCopy.title} to="/worklog-assistant/day" search={boardDate === null ? {} : { date: boardDate }} title={copy.title} />}
       data-testid="worklog-chat"
       data-state={loadState}
       {...(boardDate !== null ? { "data-date": boardDate } : {})}
@@ -209,6 +287,7 @@ export function WorklogChatPage() {
           sendEnabled={sendEnabled}
           pending={pending}
           boardDirty={board.dirty}
+          logBlocked={logBlocked}
           newDialogOpen={newOpen}
           startingNew={startNew.isPending}
           onTextChange={setText}
@@ -219,10 +298,23 @@ export function WorklogChatPage() {
           inputRef={chatInputRef}
         />
         <DraftBoard date={boardDate} nav={nav} onGo={goTo} total={total} logged={logged.read} loggedFetching={logged.fetching} onLoggedRetry={logged.retry}>
+          <PendingDraftsBar page="/worklog-assistant/chat" currentDate={boardDate} disabled={board.dirty || pending} onLog={(dates) => setLogDialog({ dates, from: "pending" })} />
           {draftBlock}
         </DraftBoard>
       </div>
-      {logDialog !== null ? <LogBatchDialog dates={logDialog.dates} onClose={closeLog} onRefresh={refreshAfterBatch} /> : null}
+      <LeaveGuard dirty={board.dirty} />
+      {logDialog !== null ? (
+        <LogBatchDialog
+          dates={logDialog.dates}
+          boardDate={boardDate}
+          boardDirty={board.dirty}
+          onEditLine={onEditLine}
+          onClose={closeLog}
+          onRefresh={refreshAfterBatch}
+          onChecked={(preview) => setChecks((previous) => checksAfterPreview(previous, preview))}
+          onLogged={(sent, result) => setChecks((previous) => checksAfterResult(previous, sent, result))}
+        />
+      ) : null}
     </PageLayout>
   );
 }

@@ -10,9 +10,10 @@
 .warn { color: var(--status-warning); }
 .warnText { margin: 0; color: var(--status-warning); }
 .error { margin: 0; color: var(--status-failed); }
+.saved { color: var(--status-ok); }
 .mono { font-family: var(--font-mono); }
 
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }
+.facts { align-items: baseline; display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }
 .facts dt { color: var(--ink-muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
@@ -21,9 +22,9 @@
 .field p { margin: 0; }
 .row { display: flex; gap: var(--space-2); align-items: center; }
 .row .input { flex: 1; }
-.input { height: 36px; min-width: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); box-sizing: border-box; width: 100%; }
-.input.mono { font-family: var(--font-mono); }
-.inputInvalid { border-color: var(--status-failed); }
+.input { composes: control from "../../shared/ui/TextControl.module.css"; width: 100%; }
+.input.mono { font-family: var(--font-mono); font-size: 14px; }
+.inputInvalid { composes: invalid from "../../shared/ui/TextControl.module.css"; }
 .actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 
 .suggestions { list-style: none; margin: 0; padding: var(--space-1); max-height: 196px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }

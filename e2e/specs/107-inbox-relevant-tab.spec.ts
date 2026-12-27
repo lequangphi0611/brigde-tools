@@ -370,7 +370,7 @@ test("AC-9 Tab Liên quan rỗng", async ({ page, harness }) => {
   await expectTab(page, "relevant");
   await expect(page.getByTestId("inbox-empty")).toHaveCount(0);
   await expect(rows(page)).toHaveCount(0);
-  await expect(searchInput(page)).toHaveCount(0);
+  await expect(searchInput(page)).toBeVisible();
 
   await page.getByTestId("inbox-relevant-empty-all").click();
   await expectTab(page, "all");

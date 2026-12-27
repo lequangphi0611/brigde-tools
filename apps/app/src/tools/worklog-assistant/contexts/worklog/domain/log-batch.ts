@@ -1,6 +1,6 @@
 import type { JiraCreatedWorklog, JiraUnreachableReason, JiraWorklogStarted, JiraWorklogWrite, WorklogWriteRequest } from "../../../shared/ports/jira-gateway.port.ts";
 import { MAX_BATCH_LINES, type DraftLineCheck } from "./log-check.ts";
-import { vnDateOf, type VnDate } from "./vn-date.ts";
+import { vnDateOf, vnDayBounds, type VnDate } from "./vn-date.ts";
 import type { AiOrigin, DraftEntry } from "./worklog-draft.ts";
 
 /**
@@ -85,6 +85,53 @@ export const WORKLOG_LAST_START_MINUTES = 16 * 60;
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 
+/** Khoảng giờ đã có worklog của một ngày (phút từ 00:00 VN, `[start, end)`). */
+export interface BusySlot {
+  readonly date: VnDate;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Khoảng giờ của một worklog đã có trên Jira (192 AC-30); phút lẻ làm tròn ra ngoài. */
+export function busySlotOf(worklog: { readonly startedAt: string; readonly timeSpentSeconds: number }): BusySlot {
+  const at = new Date(worklog.startedAt);
+  const date = vnDateOf(at);
+  const start = (at.getTime() - vnDayBounds(date).start.getTime()) / 60_000;
+  return { date, start: Math.floor(start), end: Math.ceil(start + worklog.timeSpentSeconds / 60) };
+}
+
+/** Chỗ của một dòng trong ngày: phút bắt đầu từ 00:00 VN; `overlaps` khi hết chỗ trống và phải chồng giờ. */
+export interface PlacedStart {
+  readonly start: number;
+  readonly overlaps: boolean;
+}
+
+/**
+ * Xếp giờ bắt đầu cho từng dòng (192 AC-30), theo thứ tự đầu vào: chỗ trống đầu tiên từ 09:00 đủ cho cả dòng, không chạm worklog đã có hay
+ * dòng xếp trước. Không còn chỗ bắt đầu trước hoặc đúng 16:00 → 16:00 và `overlaps`. Không worklog nào thì như 096 D-6: 09:00 rồi nối tiếp. Thuần.
+ */
+export function placeStarts(lines: ReadonlyArray<{ readonly date: VnDate; readonly durationMinutes: number }>, busy: readonly BusySlot[] = []): PlacedStart[] {
+  const slots: BusySlot[] = [...busy];
+  return lines.map(({ date, durationMinutes }) => {
+    let start = WORKLOG_FIRST_START_MINUTES;
+    for (const s of slots.filter((x) => x.date === date).sort((a, b) => a.start - b.start)) if (s.end > start && s.start < start + durationMinutes) start = s.end;
+    const overlaps = start > WORKLOG_LAST_START_MINUTES;
+    if (overlaps) start = WORKLOG_LAST_START_MINUTES;
+    slots.push({ date, start, end: start + durationMinutes });
+    return { start, overlaps };
+  });
+}
+
+/** Phút từ 00:00 → `HH:mm`. */
+export const startTimeOf = (minutes: number): string => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+
+/** `HH:mm` trình duyệt gửi lại lúc xác nhận → phút; ngoài khoảng app tự xếp (09:00–16:00) hay sai dạng → `null`. */
+export function parseStartTime(raw: string): number | null {
+  if (!/^\d{2}:[0-5]\d$/.test(raw)) return null;
+  const minutes = Number(raw.slice(0, 2)) * 60 + Number(raw.slice(3));
+  return minutes >= WORKLOG_FIRST_START_MINUTES && minutes <= WORKLOG_LAST_START_MINUTES ? minutes : null;
+}
+
 /** Một dòng sẽ ghi, theo thứ tự ghi (ngày tăng dần, thứ tự trong nháp). */
 export interface LineToWrite {
   readonly date: VnDate;
@@ -94,16 +141,12 @@ export interface LineToWrite {
 
 /**
  * Worklog gửi đi cho từng dòng của lô (096 D-6), cùng thứ tự đầu vào: `comment` = description, `timeSpentSeconds` = phút × 60, `started` =
- * ngày của dòng + giờ VN dạng `YYYY-MM-DDTHH:mm:00.000+0700`; dòng đầu của mỗi ngày trong lô bắt đầu 09:00, dòng sau bắt đầu ở cuối dòng
- * trước (cộng dồn theo thứ tự), kẹp tối đa 16:00. Mỗi lô bắt đầu lại từ 09:00. Thuần.
+ * ngày của dòng + giờ VN dạng `YYYY-MM-DDTHH:mm:00.000+0700`. `starts` (phút, cùng thứ tự) là giờ người dùng đã thấy ở hộp xác nhận; vắng
+ * (tab mở từ bản cũ) thì tự xếp mà không biết worklog đã có. Thuần.
  */
-export function worklogRequestsOf(lines: readonly LineToWrite[]): WorklogWriteRequest[] {
-  const offset = new Map<VnDate, number>();
-  return lines.map((line) => {
-    const elapsed = offset.get(line.date) ?? 0;
-    offset.set(line.date, elapsed + line.durationMinutes);
-    const start = Math.min(WORKLOG_FIRST_START_MINUTES + elapsed, WORKLOG_LAST_START_MINUTES);
-    const started = `${line.date}T${pad(Math.floor(start / 60))}:${pad(start % 60)}:00.000+0700` as JiraWorklogStarted;
+export function worklogRequestsOf(lines: readonly LineToWrite[], starts: readonly number[] = placeStarts(lines).map((p) => p.start)): WorklogWriteRequest[] {
+  return lines.map((line, i) => {
+    const started = `${line.date}T${startTimeOf(starts[i] ?? WORKLOG_FIRST_START_MINUTES)}:00.000+0700` as JiraWorklogStarted;
     return { comment: line.description, started, timeSpentSeconds: line.durationMinutes * 60 };
   });
 }

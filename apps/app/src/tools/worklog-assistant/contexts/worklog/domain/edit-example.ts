@@ -63,15 +63,14 @@ const ticketKeysOf = (rows: readonly DraftRuleRow[]): Set<string> => {
   }
   return out;
 };
-const patternKeysOf = (rows: readonly DraftRuleRow[]): Set<string> => new Set(rows.flatMap((row) => row.referencePatterns.map((p) => JSON.stringify([row.project, p]))));
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((k) => b.has(k));
 
 /**
- * Ánh xạ tương thích (099 D-3, Câu hỏi 4): tập (dự án, ticket mặc định | loại việc → ticket) và tập (dự án, mẫu tham chiếu) của hai bảng
+ * Ánh xạ tương thích (099 D-3, Câu hỏi 4): tập (dự án, ticket mặc định | loại việc → ticket) của hai bảng
  * bằng nhau, không phân biệt thứ tự. Bỏ qua instruction, dấu hiệu nhận diện, kiểu A/B.
  */
 export function ruleMappingsCompatible(a: readonly DraftRuleRow[], b: readonly DraftRuleRow[]): boolean {
-  return sameSet(ticketKeysOf(a), ticketKeysOf(b)) && sameSet(patternKeysOf(a), patternKeysOf(b));
+  return sameSet(ticketKeysOf(a), ticketKeysOf(b));
 }
 
 /**

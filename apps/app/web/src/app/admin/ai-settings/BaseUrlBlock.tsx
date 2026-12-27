@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { More } from "../../../shared/ui/More.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { copy } from "./ai-settings-copy.ts";
 import { baseUrlErrorMessage, baseUrlErrorReason, stateTone } from "./ai-settings-logic.ts";
@@ -38,6 +39,38 @@ export function BaseUrlBlock({ baseUrl }: BaseUrlBlockProps) {
     });
   };
 
+  const form = (
+      <form className={styles.form} noValidate onSubmit={submit} data-testid="ai-base-url-form">
+        <div className={styles.field}>
+          <label htmlFor={inputId} className="t-label">{copy.baseUrl.inputLabels[baseUrl.state]}</label>
+          <input
+            id={inputId}
+            type="url"
+            className={`${styles.input} ${error !== null ? styles.inputInvalid : ""}`}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={copy.baseUrl.placeholder}
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={error !== null ? "true" : undefined}
+            aria-describedby={error !== null ? `${hintId} ${errorId}` : hintId}
+            data-testid="ai-base-url-input"
+          />
+          <p id={hintId} className={`${styles.muted} t-meta`}>{copy.baseUrl.hint}</p>
+          {error !== null ? (
+            <p id={errorId} className={`${styles.error} t-meta`} role="alert" data-testid="ai-base-url-error" data-reason={error.reason}>
+              {error.message}
+            </p>
+          ) : null}
+        </div>
+        <div className={styles.actions}>
+          <Button type="submit" variant="primary" disabled={save.isPending} aria-busy={save.isPending ? "true" : undefined} data-testid="ai-base-url-save">
+            {save.isPending ? copy.baseUrl.saving : copy.baseUrl.save}
+          </Button>
+        </div>
+      </form>
+  );
+
   return (
     <section className={styles.block} aria-labelledby={headingId} data-testid="ai-base-url-block">
       <div className={styles.head}>
@@ -69,35 +102,14 @@ export function BaseUrlBlock({ baseUrl }: BaseUrlBlockProps) {
           <dd>{formatTime(baseUrl.updatedAt)}</dd>
         </dl>
       ) : null}
-      <form className={styles.form} noValidate onSubmit={submit} data-testid="ai-base-url-form">
-        <div className={styles.field}>
-          <label htmlFor={inputId} className="t-label">{copy.baseUrl.inputLabels[baseUrl.state]}</label>
-          <input
-            id={inputId}
-            type="url"
-            className={`${styles.input} ${error !== null ? styles.inputInvalid : ""}`}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder={copy.baseUrl.placeholder}
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={error !== null ? "true" : undefined}
-            aria-describedby={error !== null ? `${hintId} ${errorId}` : hintId}
-            data-testid="ai-base-url-input"
-          />
-          <p id={hintId} className={`${styles.muted} t-meta`}>{copy.baseUrl.hint}</p>
-          {error !== null ? (
-            <p id={errorId} className={`${styles.error} t-meta`} role="alert" data-testid="ai-base-url-error" data-reason={error.reason}>
-              {error.message}
-            </p>
-          ) : null}
-        </div>
-        <div className={styles.actions}>
-          <Button type="submit" variant="primary" disabled={save.isPending} aria-busy={save.isPending ? "true" : undefined} data-testid="ai-base-url-save">
-            {save.isPending ? copy.baseUrl.saving : copy.baseUrl.save}
-          </Button>
-        </div>
-      </form>
+      {/* 192: đã đặt rồi thì ô đổi thu lại; lưu lỗi thì tự mở. */}
+      {baseUrl.state === "set" ? (
+        <More summary={copy.baseUrl.change} testId="ai-base-url-change" open={error !== null}>
+          {form}
+        </More>
+      ) : (
+        form
+      )}
     </section>
   );
 }

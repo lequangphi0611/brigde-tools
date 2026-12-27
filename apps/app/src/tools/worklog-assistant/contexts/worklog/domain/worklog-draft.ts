@@ -143,7 +143,6 @@ export interface DraftRuleRow {
   readonly defaultLogTicket: string | null;
   readonly workTypeTickets: ReadonlyArray<{ readonly workType: string; readonly ticket: string }>;
   readonly signals: { readonly jiraPrefixes: readonly string[]; readonly repos: readonly string[]; readonly keywords: readonly string[] };
-  readonly referencePatterns: readonly string[];
 }
 
 /** Bộ rule đang dùng (bản chụp phiên bản hiện hành) nhìn từ Worklog (095 D-7). */

@@ -25,7 +25,7 @@ const RULES: DraftRuleSet = {
   ruleSetId: 3,
   version: 2,
   instruction: "Description tiếng Việt, ngắn.",
-  rows: [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: [] }, referencePatterns: [] }],
+  rows: [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: [] } }],
 };
 
 type Step = DraftAiCall | (() => Promise<DraftAiCall>);

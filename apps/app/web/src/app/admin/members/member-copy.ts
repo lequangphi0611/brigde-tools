@@ -72,6 +72,7 @@ export const copy = {
   demoted: (u: string) => `Đã hạ ${u} xuống thành viên.`,
   rowFailed: "Không thực hiện được, hãy thử lại.",
   // 131: Cấp thêm quyền cho nhiều người.
+  invite: "Mời thành viên",
   bulkOpen: "Cấp thêm quyền",
   bulkTitle: "Cấp thêm quyền cho nhiều người",
   bulkHint: "Chỉ cộng thêm: quyền đang có của từng người giữ nguyên. Tài khoản admin và tài khoản đang khoá không có trong danh sách.",

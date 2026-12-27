@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BacklogRowDto } from "./api.ts";
-import { emptyCopy, loadErrorCopy, projectName, projectRefLabel, rowRef, rowTags, rowTitle, scanLine, toLoadErrorCode, truncatedLine } from "./backlog-labels.ts";
+import { emptyCopy, loadErrorCopy, projectName, projectRefLabel, rowTags, rowTitle, scanLine, toLoadErrorCode, truncatedLine } from "./backlog-labels.ts";
 
 const row = (o: Partial<BacklogRowDto> = {}): BacklogRowDto => ({
   id: "I_1",
@@ -32,14 +32,6 @@ describe("rowTitle", () => {
   });
   it("chỉ có mốc, chưa có thẻ: no-card", () => {
     expect(rowTitle(row({ contentsLoaded: false, titleSource: null, repo: null, number: null, url: null }))).toEqual({ kind: "no-card" });
-  });
-});
-
-describe("rowRef", () => {
-  it("repo#number, thiếu thì null", () => {
-    expect(rowRef(row())).toBe("acme/web#12");
-    expect(rowRef(row({ repo: null }))).toBeNull();
-    expect(rowRef(row({ number: null }))).toBeNull();
   });
 });
 

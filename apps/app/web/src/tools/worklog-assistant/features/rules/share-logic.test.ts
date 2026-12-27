@@ -93,7 +93,6 @@ describe("100 AC-11 câu trạng thái, bản share cũ, tiêu đề hộp", () 
     expect(viewCopy.label.prefixes).toBe(copy.label.prefixes);
     expect(viewCopy.label.repos).toBe(copy.label.repos);
     expect(viewCopy.label.keywords).toBe(copy.label.keywords);
-    expect(viewCopy.label.patterns).toBe(copy.label.patterns);
     expect(viewCopy.kind.A).toBe(`${copy.kindA.strong}${copy.kindA.rest}`);
     expect(viewCopy.kind.B).toBe(`${copy.kindB.strong}${copy.kindB.rest}`);
     expect(viewCopy.rowTitle(2, "Sao Mai")).toBe(copy.rowTitle(2, "Sao Mai"));

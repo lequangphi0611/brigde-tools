@@ -84,9 +84,10 @@ export function createTickQueue(io: TickIo) {
       } else if (res.kind === "http" && res.status === 404) {
         forget(taskId);
         store.set({ ...store.get(), recent: unrank(taskId) });
-        intend(taskId, undefined);
         await io.gone(taskId, stickyId);
         if (mine !== epoch) return;
+        // Bỏ ý định sau khi bảng đã gỡ việc: số ở menu (196) không về giá trị cũ.
+        intend(taskId, undefined);
         break;
       }
       // Người dùng đã đổi ý trong lúc gửi: gửi tiếp ý mới, kể cả khi lần này lỗi.

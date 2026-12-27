@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ mở trang nhanh hơn vì app chỉ tải phần cần cho trang đó. Trang chậm thì có dòng \"Đang tải trang…\" ở mép trên."
+    },
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Tab mở từ trước bản cập nhật, khi bấm sang trang mới, sẽ thấy \"Không tải được trang\". Bấm \"Tải lại\" để vào đúng trang đó."
+    }
+  ]
+}

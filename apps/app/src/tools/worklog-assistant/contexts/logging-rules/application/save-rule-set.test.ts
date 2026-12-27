@@ -21,9 +21,8 @@ const RULES_INPUT: ProjectMappingInput[] = [
     defaultLogTicket: "smlog-1",
     workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
     signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
-    referencePatterns: ["https://ghes.e2e.test/sao-mai/{ten}/issues/{so}", "sao-mai/{tên}#{số}"],
   },
-  { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
 ];
 const RULES_V1 = [
   {
@@ -32,11 +31,10 @@ const RULES_V1 = [
     defaultLogTicket: "SMLOG-1",
     workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
     signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-    referencePatterns: ["https://ghes.e2e.test/sao-mai/{tên}/issues/{số}", "sao-mai/{tên}#{số}"],
   },
-  { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] } },
 ];
-const withOps = (rows: ProjectMappingInput[]): ProjectMappingInput[] => [...rows, { ...rows[1]!, project: "Ops", referencePatterns: ["OPS-{số}"] }];
+const withOps = (rows: ProjectMappingInput[]): ProjectMappingInput[] => [...rows, { ...rows[1]!, project: "Ops" }];
 
 describe("093 SaveRuleSet, GetRuleSet (D-4, AC-11)", () => {
   let db: Database;

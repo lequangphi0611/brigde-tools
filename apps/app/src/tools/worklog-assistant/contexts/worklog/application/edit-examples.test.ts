@@ -14,7 +14,7 @@ const RULES: DraftRuleSet = {
   ruleSetId: 3,
   version: 3,
   instruction: "",
-  rows: [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "Họp", ticket: "SM-2" }], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["SM-{số}"] }],
+  rows: [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "Họp", ticket: "SM-2" }], signals: { jiraPrefixes: [], repos: [], keywords: [] } }],
 };
 const content = (i: number, over: Partial<EditExampleContent> = {}): EditExampleContent => ({
   ruleSetId: 3,

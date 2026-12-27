@@ -271,6 +271,7 @@ interface Sent {
   body: string;
 }
 /** Mọi lệnh dời và đổi kiểu bảng trang gửi từ lúc gọi. */
+/** Sự kiện `request` có thể tới sau khi server đã lưu (máy bận): so danh sách có phần tử thì dùng `expect.poll`. */
 function layoutWrites(page: Page): Sent[] {
   const seen: Sent[] = [];
   page.on("request", (r) => {
@@ -446,7 +447,7 @@ test("AC-2 Di dưới 4px, nút phải, nút giữa đều không phải kéo", 
   await drag(page, card, { x: 100, y: 200 });
   await expectLayout(page, "free");
   await expectSavedSpot(page.request, s.id, { x: 100, y: 200 });
-  expect(writes.map((w) => w.path)).toEqual(["/api/todo/layout"]);
+  await expect.poll(() => writes.map((w) => w.path), T10).toEqual(["/api/todo/layout"]);
 });
 
 test("AC-2 Kéo bắt đầu từ ⋯, Từ: …, ô ghi nhanh, tên việc hay ô tick thì sticky đứng yên", async ({ page, harness: _harness }) => {
@@ -482,7 +483,7 @@ test("AC-2 Kéo bắt đầu từ ⋯, Từ: …, ô ghi nhanh, tên việc hay 
   // Mốc: sticky con nắm ở dòng tên thì đi.
   await drag(page, sub, { x: 420, y: 100 });
   await expectSavedSpot(page.request, childId, { x: 420, y: 100 });
-  expect(writes.map((w) => w.path)).toEqual([spotPath(childId)]);
+  await expect.poll(() => writes.map((w) => w.path), T10).toEqual([spotPath(childId)]);
 });
 
 test("AC-2 Escape, pointercancel hay mất pointer capture lúc đang kéo thì về chỗ cũ, không gửi lệnh", async ({ page, harness: _harness }) => {
@@ -519,7 +520,7 @@ test("AC-2 Escape, pointercancel hay mất pointer capture lúc đang kéo thì 
 
   await drag(page, byId(page, t.id), { x: 500, y: 100 });
   await expectSavedSpot(page.request, t.id, { x: 500, y: 100 });
-  expect(writes.map((w) => w.path)).toEqual([spotPath(t.id)]);
+  await expect.poll(() => writes.map((w) => w.path), T10).toEqual([spotPath(t.id)]);
 });
 
 test("AC-2 Dải tên đang là form Đổi tên, màu thì không kéo được", async ({ page, harness: _harness }) => {
@@ -1261,7 +1262,7 @@ test("AC-9 Lỗi ở lần kéo đầu tiên: cả bảng về lưới, lần d�
   await drag(page, cards[0]!, { x: 100, y: 180 });
   await expectSavedSpot(page.request, ids[0]!, { x: 100, y: 180 });
   await expectSpot(page, cards[1]!, grid[1]!);
-  expect(writes.map((w) => w.path)).toEqual(["/api/todo/layout", "/api/todo/layout"]);
+  await expect.poll(() => writes.map((w) => w.path), T10).toEqual(["/api/todo/layout", "/api/todo/layout"]);
 });
 
 test("AC-9 Server đã lưu nhưng mất câu trả lời: sticky ở chỗ mới, không câu lỗi", async ({ page, harness: _harness }) => {
@@ -1329,7 +1330,7 @@ test("AC-9 Tab còn lưới cũ kéo sau khi tab khác đã xếp: không ghi đ
   await drag(page, byId(page, s.id), { x: 450, y: 60 });
   await expectSavedSpot(page.request, s.id, { x: 450, y: 60 });
   await expectSavedSpot(page.request, t.id, { x: 40, y: 200 });
-  expect(writes.map((w) => w.path)).toEqual(["/api/todo/layout", spotPath(s.id)]);
+  await expect.poll(() => writes.map((w) => w.path), T10).toEqual(["/api/todo/layout", spotPath(s.id)]);
 });
 
 test("AC-9 Sticky đang kéo bị xoá hay ẩn từ tab khác thì lần kéo tự huỷ, không lỗi", async ({ page, harness }) => {
@@ -1355,7 +1356,7 @@ test("AC-9 Sticky đang kéo bị xoá hay ẩn từ tab khác thì lần kéo t
   }
   await drag(page, byId(page, s.id), { x: 100, y: 120 });
   await expectSavedSpot(page.request, s.id, { x: 100, y: 120 });
-  expect(writes.map((w) => w.path)).toEqual([spotPath(s.id)]);
+  await expect.poll(() => writes.map((w) => w.path), T10).toEqual([spotPath(s.id)]);
   await expect(boardError(page)).toHaveCount(0);
 });
 
@@ -1390,7 +1391,7 @@ test("AC-9 Đăng xuất rồi người khác đăng nhập: lệnh dời đang 
   await drag(page, topic(page, U), { x: 200, y: 120 });
   const hers = (await apiBoard(page.request)).stickies[0]!.id;
   await expectSavedSpot(page.request, hers, { x: 200, y: 120 });
-  expect(writes.map((w) => w.path)).toEqual(["/api/todo/layout", spotPath(hers)]);
+  await expect.poll(() => writes.map((w) => w.path), T10).toEqual(["/api/todo/layout", spotPath(hers)]);
 });
 
 test("AC-10 Đóng sticky con rồi Hiện lại: đúng chỗ cũ, nằm trên cùng sticky vừa đặt vào đó", async ({ page, harness: _harness }) => {

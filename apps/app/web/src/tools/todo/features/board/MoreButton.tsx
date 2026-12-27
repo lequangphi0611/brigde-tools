@@ -12,7 +12,7 @@ interface MoreButtonProps {
   readonly size: "bar" | "row";
 }
 
-/** Nút ⋯ mở hàng nút. Không tooltip: tên đã có ở `aria-label`, và tooltip sẽ che hàng nút. */
+/** Nút ⋯ mở menu. Không tooltip: tên đã có ở `aria-label`, và tooltip sẽ che menu. */
 export function MoreButton({ buttonRef, label, testId, expanded, onToggle, size }: MoreButtonProps) {
   return (
     <button ref={buttonRef} type="button" className={`${styles.more} ${styles[size]}`} aria-label={label} aria-expanded={expanded} data-testid={testId} onClick={onToggle}>

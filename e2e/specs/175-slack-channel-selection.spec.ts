@@ -230,16 +230,16 @@ test("AC-10 Vào màn từ shell", async ({ page, harness: _harness }) => {
   const group = page.getByTestId("app-sidebar").locator(`li[data-tool="${TOOL}"]`);
   await expect(group).toBeVisible(T10);
   await expect
-    .poll(() => group.locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
+    .poll(() => page.getByTestId("app-sidebar").locator('[data-testid^="nav-catchup-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
 
-  const nav = group.getByTestId("nav-catchup-channels");
+  const nav = page.getByTestId("app-sidebar").getByTestId("nav-catchup-channels");
   await expect(nav).toHaveText(/Chọn channel/);
   await nav.click();
   await expect(page).toHaveURL(/\/slack-catchup\/channels$/, T10);
   await expect(nav).toHaveAttribute("aria-current", "page");
-  await expect(group.getByTestId("nav-catchup-connections")).not.toHaveAttribute("aria-current", "page");
-  await expect(group.getByTestId("nav-catchup-settings")).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-catchup-connections")).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-catchup-settings")).not.toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible(T10);
   await expect(root(page)).toContainText(LEAD);
 });
@@ -1185,3 +1185,25 @@ for (const f of CHECK_FAILURES) {
     await expect(checkError(page)).toHaveCount(0);
   });
 }
+
+// ---- 192: chọn nhanh khoảng ngày ----
+
+test("192 AC-27 Chọn nhanh khoảng ngày tính lùi từ đến ngày; workspace chưa kết nối đứng sau danh sách", async ({ page, harness }) => {
+  await harness.setClock("2026-12-11T02:00:00.000Z");
+  const ids = await seedTwo(page);
+  await connectSlack(page, ids.a, TOKEN_A);
+  await openList(page);
+  const quick = (days: number) => page.locator(`[data-testid="catchup-range-quick"][data-days="${days}"]`);
+  await quick(7).click();
+  await expect(from(page)).toHaveValue("2026-12-05");
+  await expect(to(page)).toHaveValue("2026-12-11");
+  await expect(quick(7)).toHaveAttribute("aria-pressed", "true");
+  await to(page).fill("2026-12-08");
+  await expect(quick(7)).toHaveAttribute("aria-pressed", "false");
+  await quick(3).click();
+  await expect(from(page)).toHaveValue("2026-12-06");
+  await expect(to(page)).toHaveValue("2026-12-08");
+
+  const top = (id: string) => page.getByTestId(id).evaluate((e) => e.getBoundingClientRect().top);
+  expect(await top("catchup-sources")).toBeGreaterThan(await top("catchup-channel-list"));
+});

@@ -96,3 +96,4 @@ Chọn **1**.
 
 ## Bổ sung 115 (Accepted, 2026-12-16, implement 115; spec `docs/features/115-shared-key-scope/spec.md`)
 - Công thức giữ nguyên; `resolveForUser` nhận thêm **mã tính năng** của danh mục key chung (`resolveForUser(userId, feature)`), adapter của worklog-assistant ở composition root truyền `WORKLOG_AI_FEATURE` (`"worklog"`) cho mọi lần gọi (chat 095, câu hỏi 101, học từ sửa 099, Cải thiện instruction 098). Admin tắt key chung cho tính năng mà người dùng chưa có key riêng → lý do mới `shared_key_off` đi qua hai port của tool như lý do key (`409 ai_unavailable`, Notice + nút tới trang Key AI). Chi tiết: ADR-0052 Bổ sung 115.
+- **Bổ sung 192 (2026-12-26):** prompt không còn `referencePatterns`; phiên bản tương thích của ví dụ sửa chỉ xét ánh xạ ticket.

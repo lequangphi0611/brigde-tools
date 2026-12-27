@@ -29,7 +29,7 @@ function Section({ id, testId, title, count, children }: { readonly id: string; 
           {count !== undefined ? <span className={styles.muted}>{` ${count}`}</span> : null}
         </h2>
         <span className={styles.headAction}>
-          <Button variant="ghost" onClick={() => jumpTo("memo-title")} data-testid="catchup-to-top">{readerCopy.toTop}</Button>
+          <Button variant="ghost" flush="end" onClick={() => jumpTo("memo-title")} data-testid="catchup-to-top">{readerCopy.toTop}</Button>
         </span>
       </div>
       {children}
@@ -82,7 +82,7 @@ export function MentionsSection({ mentions, hasPoints, memoTo, disclosure }: Men
           {mentions.coveredCount > 0 ? (
             <>
               <div>
-                <Button variant="ghost" aria-expanded={open} aria-controls={listId} onClick={() => disclosure.toggle("mentions-covered")} data-testid="catchup-mentions-covered-toggle">
+                <Button variant="ghost" flush="start" aria-expanded={open} aria-controls={listId} onClick={() => disclosure.toggle("mentions-covered")} data-testid="catchup-mentions-covered-toggle">
                   {readerCopy.coveredToggle(mentions.coveredCount)}
                 </Button>
               </div>
@@ -198,7 +198,7 @@ function CoverageChannel({ view, disclosure, byDefault, memoTo }: { readonly vie
       {view.gaps.length + view.info.length > 0 ? (
         <>
           <div>
-            <Button variant="ghost" aria-expanded={open} aria-controls={detailId} onClick={() => disclosure.toggle(key)} data-testid="catchup-coverage-toggle">
+            <Button variant="ghost" flush="start" aria-expanded={open} aria-controls={detailId} onClick={() => disclosure.toggle(key)} data-testid="catchup-coverage-toggle">
               {coverageCopy.details}
               <span className="sr-only">{coverageCopy.detailsOf(view.place)}</span>
             </Button>
@@ -251,7 +251,7 @@ export function ByChannelSection({ channels, memoTo, disclosure }: { readonly ch
           const open = disclosure.isOpen(key);
           return (
             <li key={c.label}>
-              <Button variant="ghost" aria-expanded={open} aria-controls={`${listId}-${c.label}`} onClick={() => disclosure.toggle(key)} data-testid="catchup-points-toggle">
+              <Button variant="ghost" flush="start" aria-expanded={open} aria-controls={`${listId}-${c.label}`} onClick={() => disclosure.toggle(key)} data-testid="catchup-points-toggle">
                 <span className={styles.wrap}>{c.place}</span> <span className={styles.muted}>{readerCopy.pointCount(c.points.length)}</span>
               </Button>
               <ul id={`${listId}-${c.label}`} className={styles.detail} hidden={!open}>

@@ -18,8 +18,8 @@ const T1 = "2026-12-11T04:30:00.000Z";
 const ADMIN = 1;
 const MAI = 2;
 const AN = 3;
-const ops: ProjectMappingInput = { project: "Ops", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["OPS-{số}"] };
-const saoMai: ProjectMappingInput = { project: "Sao Mai", kind: "B", defaultLogTicket: "SMLOG-1", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] }, referencePatterns: ["SM-{số}"] };
+const ops: ProjectMappingInput = { project: "Ops", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } };
+const saoMai: ProjectMappingInput = { project: "Sao Mai", kind: "B", defaultLogTicket: "SMLOG-1", workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] } };
 
 class FakeOwners implements ShareOwnerDirectory {
   readonly eligible = new Map<number, string>([

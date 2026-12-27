@@ -245,7 +245,7 @@ async function expectLabel(page: Page, label: string, isToday: boolean) {
   else await expect(page.getByTestId("worklog-day-today-mark")).toHaveCount(0);
 }
 async function expectTotal(page: Page, text: string, seconds: number) {
-  await expect(totalOf(page)).toHaveText(`Tổng: ${text}`);
+  await expect(totalOf(page)).toHaveText(`${text} đã log`);
   await expect(totalOf(page)).toHaveAttribute("data-seconds", String(seconds));
 }
 
@@ -412,7 +412,7 @@ test("AC-3 \"Hôm nay\" là ngày VN của đồng hồ server", async ({ page, 
   await expectState(page, "empty", TODAY);
   await expectLabel(page, "Thứ Sáu, 11/12/2026", true);
   await expect(page.getByTestId("worklog-day-next")).toBeDisabled();
-  await expect(page.getByTestId("worklog-day-today")).toBeDisabled();
+  await expect(page.getByTestId("worklog-day-today")).toHaveCount(0);
   await expect(page.getByTestId("worklog-day-prev")).toBeEnabled();
   await expect(page.getByTestId("worklog-day-picker")).toHaveAttribute("max", TODAY);
   await expect(page.getByTestId("worklog-day-read-at")).toHaveText("Cập nhật lúc 00:30");
@@ -427,7 +427,7 @@ test("AC-3 \"Hôm nay\" là ngày VN của đồng hồ server", async ({ page, 
   await expectLabel(page, "Thứ Bảy, 12/12/2026", true);
   await expect(page).toHaveURL(/\/worklog-assistant\/day$/);
   await expect(page.getByTestId("worklog-day-next")).toBeDisabled();
-  await expect(page.getByTestId("worklog-day-today")).toBeDisabled();
+  await expect(page.getByTestId("worklog-day-today")).toHaveCount(0);
   await expect(page.getByTestId("worklog-day-picker")).toHaveAttribute("max", "2026-12-12");
   await expect(page.getByTestId("worklog-day-read-at")).toHaveText("Cập nhật lúc 00:00");
   expect(after.json).toMatchObject({ date: "2026-12-12", today: "2026-12-12" });
@@ -446,7 +446,7 @@ test("AC-4 Chọn ngày", async ({ page, context, baseURL, harness }) => {
   // Ngày trước.
   await expect(page.getByRole("group", { name: "Chọn ngày xem worklog" })).toBeVisible();
   const prev = page.getByTestId("worklog-day-prev");
-  await expect(prev).toHaveText(/Ngày trước/);
+  await expect(prev).toHaveAccessibleName(/^Ngày trước/);
   await expect(prev).toHaveAttribute("aria-label", "Ngày trước: Thứ Năm, 10/12/2026");
   await readBy(page, () => prev.click());
   await expect(page).toHaveURL(/\/worklog-assistant\/day\?date=2026-12-10$/, T10);
@@ -472,7 +472,7 @@ test("AC-4 Chọn ngày", async ({ page, context, baseURL, harness }) => {
 
   // Ngày sau.
   const next = page.getByTestId("worklog-day-next");
-  await expect(next).toHaveText(/Ngày sau/);
+  await expect(next).toHaveAccessibleName(/^Ngày sau/);
   await expect(next).toHaveAttribute("aria-label", "Ngày sau: Thứ Tư, 02/12/2026");
   await readBy(page, () => next.click());
   await expect(page).toHaveURL(/\/worklog-assistant\/day\?date=2026-12-02$/, T10);
@@ -916,18 +916,18 @@ test("AC-13 Mục sidebar của tool", async ({ page, context, baseURL, harness 
   const navIds = (p: Page) =>
     p
       .getByTestId("app-sidebar")
-      .locator(`li[data-tool="${TOOL}"] [data-testid^="nav-worklog-"]`)
+      .locator('[data-testid^="nav-worklog-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
 
   // Admin.
   await page.goto("/");
   const group = page.getByTestId("app-sidebar").locator(`li[data-tool="${TOOL}"]`);
   await expect(group).toBeVisible(T10);
-  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-home", "nav-worklog-jira-settings"]);
-  await expect(group.getByTestId("nav-worklog-day")).toHaveText(/Worklog theo ngày/);
-  await expect(group.getByTestId("nav-worklog-day")).toHaveAttribute("href", DAY_URL);
-  await expect(group.getByTestId("nav-worklog-home")).toHaveText(/Kết nối Jira/);
-  await expect(group.getByTestId("nav-worklog-jira-settings")).toHaveText(/Cài đặt Jira/);
+  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules", "nav-worklog-jira-settings"]);
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-worklog-day")).toHaveText(/Worklog theo ngày/);
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-worklog-day")).toHaveAttribute("href", DAY_URL);
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-worklog-home")).toHaveText(/Kết nối Jira/);
+  await expect(page.getByTestId("app-sidebar").getByTestId("nav-worklog-jira-settings")).toHaveText(/Cài đặt Jira/);
 
   // Ở /worklog-assistant chỉ "Kết nối Jira" sáng.
   await page.goto(HOME_URL);
@@ -941,7 +941,7 @@ test("AC-13 Mục sidebar của tool", async ({ page, context, baseURL, harness 
   await actAs(harness, context, baseURL!, MAI);
   await page.goto(HOME_URL);
   await expect(page.getByTestId("worklog-home")).toBeVisible(T10);
-  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-home"]);
+  await expect.poll(() => navIds(page), T10).toEqual(["nav-worklog-day", "nav-worklog-calendar", "nav-worklog-home", "nav-worklog-rules"]);
   await expect(page.getByTestId("nav-worklog-day")).toHaveText(/Worklog theo ngày/);
   await expect(page.getByTestId("nav-worklog-jira-settings")).toHaveCount(0);
   await expect(page.getByTestId("app-sidebar")).not.toContainText("Cài đặt Jira");

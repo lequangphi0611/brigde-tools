@@ -31,12 +31,11 @@ export interface RowForm {
   readonly prefixes: string;
   readonly repos: string;
   readonly keywords: string;
-  readonly patterns: string;
 }
 
 export type RulesForm = readonly RowForm[];
 
-export type RowTextField = "project" | "defaultLogTicket" | "prefixes" | "repos" | "keywords" | "patterns";
+export type RowTextField = "project" | "defaultLogTicket" | "prefixes" | "repos" | "keywords";
 export type WorkTypeField = "workType" | "ticket";
 
 /** Phiên bản form đang làm gốc: `version` gửi làm `baseVersion`; `form`, `instruction` để so "có thay đổi". */
@@ -80,7 +79,6 @@ export const emptyRow = (): RowForm => ({
   prefixes: "",
   repos: "",
   keywords: "",
-  patterns: "",
 });
 
 const joinLines = (items: readonly string[]): string => items.join("\n");
@@ -95,7 +93,6 @@ function rowOf(m: ProjectMappingDto): RowForm {
     prefixes: joinLines(m.signals.jiraPrefixes),
     repos: joinLines(m.signals.repos),
     keywords: joinLines(m.signals.keywords),
-    patterns: joinLines(m.referencePatterns),
   };
 }
 
@@ -128,7 +125,6 @@ export function payloadOf(baseVersion: number | null, form: RulesForm, extra?: {
       defaultLogTicket: r.defaultLogTicket.trim() === "" ? null : r.defaultLogTicket,
       workTypeTickets: r.workTypes.map((w) => ({ workType: w.workType, ticket: w.ticket })),
       signals: { jiraPrefixes: linesOf(r.prefixes), repos: linesOf(r.repos), keywords: linesOf(r.keywords) },
-      referencePatterns: linesOf(r.patterns),
     })),
     ...(extra !== undefined ? { instruction: extra.instruction } : {}),
   };
@@ -185,9 +181,9 @@ export interface FieldError {
   readonly text: string;
 }
 
-type CopyField = "instruction" | "rows" | "project" | "defaultLogTicket" | "workTypes" | "workType" | "ticket" | "prefixes" | "repos" | "keywords" | "patterns";
+type CopyField = "instruction" | "rows" | "project" | "defaultLogTicket" | "workTypes" | "workType" | "ticket" | "prefixes" | "repos" | "keywords";
 
-const TOO_LONG: Partial<Record<CopyField, number>> = { instruction: MAX_INSTRUCTION_LENGTH, project: 100, workType: 100, keywords: 100, repos: 200, patterns: 300 };
+const TOO_LONG: Partial<Record<CopyField, number>> = { instruction: MAX_INSTRUCTION_LENGTH, project: 100, workType: 100, keywords: 100, repos: 200 };
 
 /** Câu lỗi theo ô + mã (mục "Copy chính xác"); `line` = số dòng của ô nhiều dòng (lỗi theo phần tử). */
 export function errorText(field: CopyField | null, code: string, line: number | null): string {
@@ -203,11 +199,9 @@ export function errorText(field: CopyField | null, code: string, line: number | 
         ? tooManyCopy.rows
         : field === "workTypes"
           ? tooManyCopy.workTypes
-          : field === "patterns"
-            ? tooManyCopy.patterns
-            : field === "prefixes" || field === "repos" || field === "keywords"
-              ? tooManyCopy.signals
-              : unknownCodeCopy;
+          : field === "prefixes" || field === "repos" || field === "keywords"
+            ? tooManyCopy.signals
+            : unknownCodeCopy;
   } else {
     text = codeCopy[code] ?? unknownCodeCopy;
   }
@@ -239,11 +233,6 @@ function locate(path: string, code: string, form: RulesForm): { readonly field: 
     if (rest.length === 2) return { field: rowFieldId(row.key, f), text: errorText(f, code, null) };
     const k = idx(b);
     if (k !== null && rest.length === 3 && c === undefined) return { field: rowFieldId(row.key, f), text: errorText(f, code, k + 1) };
-  }
-  if (head === "referencePatterns") {
-    if (rest.length === 1) return { field: rowFieldId(row.key, "patterns"), text: errorText("patterns", code, null) };
-    const k = idx(a);
-    if (k !== null && rest.length === 2) return { field: rowFieldId(row.key, "patterns"), text: errorText("patterns", code, k + 1) };
   }
   return { field: null, text: errorText(null, code, null) };
 }

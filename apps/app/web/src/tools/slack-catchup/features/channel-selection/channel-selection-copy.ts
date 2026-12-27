@@ -53,6 +53,12 @@ export const copy = {
   nothing: (max: number) => `Chưa chọn channel nào. Chọn trong danh sách, tối đa ${max} channel.`,
   remove: (channel: string, workspace: string) => `Bỏ ${channel} của ${workspace}`,
   rangeTitle: "Khoảng ngày bạn nghỉ",
+  quickTitle: "Chọn nhanh, tính tới đến ngày",
+  quick: [
+    { days: 3, label: "3 ngày" },
+    { days: 7, label: "1 tuần" },
+    { days: 14, label: "2 tuần" },
+  ] as ReadonlyArray<{ readonly days: number; readonly label: string }>,
   from: "Từ ngày",
   to: "Đến ngày",
   rangeSummary: (from: string, to: string, days: number) => `${from} – ${to} (${days} ngày)`,

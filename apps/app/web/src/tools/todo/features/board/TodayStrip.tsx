@@ -1,17 +1,25 @@
-import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { arrangeTargets, menuKeys } from "./board-logic.ts";
-import { chooseForToday, placeTodayItem } from "./board-writes.ts";
+import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { refocusAfterVanish } from "./ActionRow.tsx";
+import { menuKeys } from "./board-logic.ts";
+import { chooseDoing, chooseForToday } from "./board-writes.ts";
 import { todoCopy } from "./copy.ts";
+import type { TaskSignal } from "./signal-logic.ts";
 import type { TickError } from "./tick-sender.ts";
 import { focusStayed } from "./focus.ts";
-import { dayLabel, focusAfterRechoose, type TodayRowView, type TodayView } from "./today-logic.ts";
-import { TodayItemRow, type TodayOrder } from "./TodayItemRow.tsx";
+import { dayLabel, focusAfterRechoose, neighbourAfterRemove, type PlanView, type TodayRowView, type TodayView } from "./today-logic.ts";
+import { rowPlanOf } from "./row-plan.ts";
+import { TodayItemRow } from "./TodayItemRow.tsx";
+import { todayOrderOf } from "./today-order.ts";
 import { TodayPrevious } from "./TodayPrevious.tsx";
 import styles from "./TodayStrip.module.css";
 
 interface TodayStripProps {
   readonly view: TodayView;
-  /** Khoá của hàng nút đang mở trên cả trang (`menuKeys`). */
+  /** Kế hoạch ngày mai: menu của mục đưa vào, bỏ ra được (197). */
+  readonly plan: PlanView;
+  /** Cờ và hạn theo id việc (150a), cùng nguồn với sticky. */
+  readonly signals: ReadonlyMap<number, TaskSignal>;
+  /** Khoá của menu đang mở trên cả trang (`menuKeys`). */
   readonly openMenu: string | null;
   readonly onMenu: Dispatch<SetStateAction<string | null>>;
   /** Đang gửi một lệnh sắp xếp, chuyển hay Hôm nay: các nút báo bận. */
@@ -19,10 +27,12 @@ interface TodayStripProps {
   /** Lỗi tick theo sticky (cùng nguồn với câu lỗi trong sticky). */
   readonly tickErrors: ReadonlyMap<number, TickError>;
   readonly onToggle: (taskId: number, stickyId: number, title: string, done: boolean) => void;
+  /** Đứng ở hàng tiêu đề, sau ngày: nút "Gợi ý (n)" (151a). */
+  readonly headExtra?: ReactNode;
 }
 
 /** Dải "Hôm nay" (147): các việc đã chọn cho hôm nay, đứng trên lưới sticky. */
-export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle }: TodayStripProps) {
+export function TodayStrip({ view, plan, signals, openMenu, onMenu, busy, tickErrors, onToggle, headExtra }: TodayStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** Ngày mà người dùng đã mở danh sách hôm trước bị gập; sang ngày mới thì gập lại. */
@@ -33,9 +43,8 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
 
   /** Mục rời dải: focus sang ⋯ của mục kế, không còn thì mục trên, dải trống thì tiêu đề. */
   const remove = ({ taskId }: TodayRowView): void => {
-    const at = view.items.findIndex((r) => r.taskId === taskId);
-    const next = view.items[at + 1] ?? view.items[at - 1];
-    const target = next === undefined ? headingRef.current : sectionRef.current?.querySelector<HTMLElement>(`[data-task="${next.taskId}"] [data-testid="todo-today-actions"]`);
+    const next = neighbourAfterRemove(view.items.map((r) => r.taskId), taskId);
+    const target = next === null ? headingRef.current : sectionRef.current?.querySelector<HTMLElement>(`[data-task="${next}"] [data-testid="todo-today-actions"]`);
     target?.focus();
     onMenu(null);
     void chooseForToday({ day: view.day, taskId, chosen: false });
@@ -69,18 +78,6 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
     });
   };
 
-  /** "Lên", "Xuống": mốc là việc chưa xong kề bên, mục đã xong xen giữa không tính. */
-  const orderOf = ({ taskId, title }: TodayRowView): TodayOrder | null => {
-    const targets = arrangeTargets(openIds, taskId);
-    if (targets === null) return null;
-    const step = (to: { readonly beforeId: number | null }, index: number) => (): void =>
-      void placeTodayItem({ day: view.day, taskId, beforeId: to.beforeId }, todoCopy.position(title, index + 1, targets.count));
-    return {
-      up: targets.up === null ? null : step(targets.up, targets.index - 1),
-      down: targets.down === null ? null : step(targets.down, targets.index + 1),
-    };
-  };
-
   return (
     <section ref={sectionRef} className={styles.today} data-testid="todo-today" aria-labelledby="todo-today-title">
       <div className={styles.main}>
@@ -91,6 +88,7 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
           <span className={`${styles.date} t-meta`} data-testid="todo-today-date">
             {dayLabel(view.day)}
           </span>
+          {headExtra}
           {view.reminder === null ? null : (
             <span className="t-meta" data-testid="todo-today-reminder">
               {todoCopy.todayReminder(view.reminder)}
@@ -110,11 +108,19 @@ export function TodayStrip({ view, openMenu, onMenu, busy, tickErrors, onToggle 
                 <TodayItemRow
                   key={row.taskId}
                   item={row}
+                  signal={row.done ? null : (signals.get(row.taskId) ?? null)}
+                  day={view.day}
                   menuOpen={openMenu === key}
-                  onMenu={(open) => onMenu(open ? key : null)}
+                  onMenu={(open) => onMenu((current) => (open ? key : current === key ? null : current))}
+                  onVanished={(held) => {
+                    onMenu((current) => (current === key ? null : current));
+                    refocusAfterVanish(held, headingRef.current);
+                  }}
                   busy={busy}
-                  order={orderOf(row)}
+                  order={todayOrderOf(view.day, openIds, row)}
                   onRemove={() => remove(row)}
+                  onDoing={row.done ? null : () => void chooseDoing({ taskId: row.taskId, doing: !signals.get(row.taskId)?.doing }, row.title)}
+                  plan={rowPlanOf(plan, view, row, busy)}
                   tickFailed={failed.has(row.taskId)}
                   onToggle={(done) => onToggle(row.taskId, row.stickyId, row.title, done)}
                 />

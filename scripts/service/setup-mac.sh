@@ -1,5 +1,5 @@
 #!/bin/sh
-# Khôi phục Bridge Tools trên máy Mac mới từ gói chuyển máy (180, ADR-0074).
+# Khôi phục Bridge Tools trên máy Mac mới từ gói chuyển máy (180, ADR-0076).
 # Nằm ở gốc gói đã giải nén; chạy: sh ~/<tên gói>/setup-mac.sh. Hỏng giữa chừng thì chạy lại đúng lệnh này.
 
 say() { printf '[restore] %s\n' "$1"; }

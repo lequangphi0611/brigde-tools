@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listInert, PANEL_SIDE_QUERY, panelLayoutMode, type PanelLayout } from "./panel-layout.ts";
 
 /** Thuộc tính trên `<html>` khi panel mở (`side` | `cover`): CSS co danh sách theo nó (mục UI 112), không theo route. */
@@ -16,18 +16,36 @@ const keepScroll = (y: number): void => {
   if (window.scrollY !== y) window.scrollTo(window.scrollX, y);
 };
 
+/** Dòng của issue đang mở trong danh sách (`data-panel-current`, đặt cùng lần render với panel). */
+const currentRow = (): HTMLElement | null => listMain()?.querySelector<HTMLElement>('[data-panel-current="true"]') ?? null;
+const inViewport = (el: HTMLElement): boolean => {
+  const r = el.getBoundingClientRect();
+  return r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+};
+
+/** Chạy một thay đổi bố cục mà `row` đứng yên trên màn hình (cột co lại thì các dòng cao lên, giữ `scrollY` là dòng trôi đi); không có dòng nào đang thấy thì giữ `scrollY`. */
+const keepRowInPlace = (row: HTMLElement | null, change: () => void): void => {
+  const y = window.scrollY;
+  const top = row !== null && inViewport(row) ? row.getBoundingClientRect().top : null;
+  change();
+  if (top === null || row === null || !row.isConnected) keepScroll(y);
+  else window.scrollBy(0, row.getBoundingClientRect().top - top);
+};
+
 /**
  * Bố cục hai chế độ của panel issue (112 D-2, mục UI): theo `matchMedia` (`PANEL_SIDE_QUERY`), đổi khi đổi cỡ cửa sổ, không đóng panel.
  * - `<html data-issue-panel="side|cover">` khi panel mở, bỏ khi đóng.
  * - `cover`: vùng danh sách (`main`) `inert`, khoá cuộn trang (danh sách bị che; không đổi `scrollY`). `side`: không `inert`, không khoá.
- * - Giữ `scrollY` qua mở/đóng/đổi chế độ: vùng danh sách `overflow-anchor: none` trong lúc panel mở (và thêm hai khung hình sau khi đóng),
- *   rồi đặt lại `scrollY` nếu bố cục mới dời nó.
+ * - Dòng đang mở đứng yên trên màn hình qua mở/đóng/đổi chế độ (`keepRowInPlace`); đổi issue (j/k) thì cuộn vừa đủ để thấy dòng mới. Vùng danh sách `overflow-anchor: none` trong lúc panel mở (và thêm hai khung hình sau khi đóng),
+ *   rồi đặt lại vị trí nếu bố cục mới dời nó.
  * Trả chế độ hiện tại và mép trên của panel ở `cover` (`coverTop`): mép trên của `main` (dưới banner của tool, 092, nếu có), và ở cửa sổ
  * hẹp (< 900px) không cao hơn mép dưới của thanh trên của shell (thanh này `sticky` khi panel mở, nên trang đã cuộn thì panel nằm ngay dưới nó).
  */
-export function usePanelLayout(): { readonly mode: PanelLayout; readonly coverTop: number } {
+export function usePanelLayout(issueId: string): { readonly mode: PanelLayout; readonly coverTop: number } {
   const [mode, setMode] = useState<PanelLayout>(() => panelLayoutMode(window.innerWidth));
   const [coverTop, setCoverTop] = useState(0);
+  // Lúc đóng, dòng đã mất dấu `data-panel-current`: nhớ phần tử.
+  const rowRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const query = window.matchMedia(PANEL_SIDE_QUERY);
@@ -42,33 +60,41 @@ export function usePanelLayout(): { readonly mode: PanelLayout; readonly coverTo
     const html = document.documentElement;
     const { body } = document;
     const main = listMain();
-    const y = window.scrollY;
+    rowRef.current = currentRow();
     const scrollbar = window.innerWidth - html.clientWidth;
     main?.style.setProperty("overflow-anchor", "none");
-    html.setAttribute(HTML_ATTR, mode);
+    keepRowInPlace(rowRef.current, () => {
+      html.setAttribute(HTML_ATTR, mode);
+      if (mode === "cover") {
+        body.style.overflow = "hidden";
+        if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+      } else {
+        body.style.overflow = "";
+        body.style.paddingRight = "";
+      }
+    });
     if (listInert(mode)) main?.setAttribute("inert", "");
     else main?.removeAttribute("inert");
-    if (mode === "cover") {
-      body.style.overflow = "hidden";
-      if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
-    } else {
-      body.style.overflow = "";
-      body.style.paddingRight = "";
-    }
-    keepScroll(y);
   }, [mode]);
 
-  // Đóng panel: gỡ mọi thứ; giữ `scrollY` nếu danh sách vẫn là danh sách đó (đóng bằng Esc/Back), không đụng trang khác (bấm sidebar).
+  // Đổi issue khi panel đang mở (j/k, link trong panel): danh sách cuộn theo, vừa đủ để thấy dòng.
+  useLayoutEffect(() => {
+    const row = currentRow();
+    if (row !== null && rowRef.current !== null && row !== rowRef.current) row.scrollIntoView({ block: "nearest" });
+    if (row !== null) rowRef.current = row;
+  }, [issueId]);
+
+  // Đóng panel: gỡ mọi thứ; giữ chỗ dòng đang mở nếu danh sách vẫn là danh sách đó (đóng bằng Esc/Back), không đụng trang khác (bấm sidebar).
   useLayoutEffect(() => {
     return () => {
       const main = listMain();
-      const y = window.scrollY;
-      document.documentElement.removeAttribute(HTML_ATTR);
-      main?.removeAttribute("inert");
-      document.body.style.overflow = "";
-      document.body.style.paddingRight = "";
+      keepRowInPlace(rowRef.current, () => {
+        document.documentElement.removeAttribute(HTML_ATTR);
+        main?.removeAttribute("inert");
+        document.body.style.overflow = "";
+        document.body.style.paddingRight = "";
+      });
       if (main === null) return;
-      keepScroll(y);
       requestAnimationFrame(() => requestAnimationFrame(() => main.style.removeProperty("overflow-anchor")));
     };
   }, []);

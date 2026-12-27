@@ -115,11 +115,16 @@ import { PlaceTask } from "./tools/todo/contexts/task-board/application/place-ta
 import { SetTaskDeleted } from "./tools/todo/contexts/task-board/application/set-task-deleted.ts";
 import { AddTask } from "./tools/todo/contexts/task-board/application/add-task.ts";
 import { GetBoard } from "./tools/todo/contexts/task-board/application/get-board.ts";
+import { CountOpenToday } from "./tools/todo/contexts/task-board/application/count-open-today.ts";
 import { MoveSticky } from "./tools/todo/contexts/task-board/application/move-sticky.ts";
 import { SetBoardLayout } from "./tools/todo/contexts/task-board/application/set-board-layout.ts";
 import { OpenChildSticky } from "./tools/todo/contexts/task-board/application/open-child-sticky.ts";
 import { SetTaskDone } from "./tools/todo/contexts/task-board/application/set-task-done.ts";
+import { SetDue } from "./tools/todo/contexts/task-board/application/set-due.ts";
+import { SetImportant } from "./tools/todo/contexts/task-board/application/set-important.ts";
+import { SetDoing } from "./tools/todo/contexts/task-board/application/set-doing.ts";
 import { SqliteTaskBoardRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-task-board-repository.ts";
+import { SqliteSignalRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-signal-repository.ts";
 import { SqliteTodayRepository } from "./tools/todo/contexts/task-board/infrastructure/sqlite-today-repository.ts";
 import { TODO_BOARD_TOPIC, TODO_TOOL, type TodoApiDeps } from "./tools/todo/http/todo-api.ts";
 import { WORKLOG_ASSISTANT_TOOL, type WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
@@ -814,9 +819,10 @@ function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
 }
 
 function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): TodoApiDeps {
-  const deps = { repository: new SqliteTaskBoardRepository(w.storage), todayRepository: new SqliteTodayRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
+  const deps = { repository: new SqliteTaskBoardRepository(w.storage), todayRepository: new SqliteTodayRepository(w.storage), signalRepository: new SqliteSignalRepository(w.storage), unitOfWork: w.unitOfWork, clock: w.clock };
   return {
     getBoard: new GetBoard(deps),
+    countOpenToday: new CountOpenToday(deps),
     addSticky: new AddSticky(deps),
     addTask: new AddTask(deps),
     setTaskDone: new SetTaskDone(deps),
@@ -831,6 +837,9 @@ function wireTodo(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; 
     openChildSticky: new OpenChildSticky(deps),
     moveSticky: new MoveSticky(deps),
     setBoardLayout: new SetBoardLayout(deps),
+    setImportant: new SetImportant(deps),
+    setDue: new SetDue(deps),
+    setDoing: new SetDoing(deps),
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   };
@@ -1075,7 +1084,6 @@ function draftRuleSetOf(s: RuleSetSnapshot): DraftRuleSet {
       defaultLogTicket: r.defaultLogTicket,
       workTypeTickets: r.workTypeTickets.map((t) => ({ workType: t.workType, ticket: t.ticket })),
       signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
-      referencePatterns: [...r.referencePatterns],
     })),
   };
 }

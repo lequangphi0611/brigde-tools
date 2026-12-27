@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
-import { IconChat, IconInbox, IconList, IconPlug, IconSliders } from "../../shared/ui/Icons.tsx";
+import { IconBridge, IconChat, IconGear, IconHash, IconNote } from "../../shared/ui/Icons.tsx";
 
 /**
  * Tool Slack Catchup trong shell (173f). Backend để tool ở `ADMIN_ONLY_TOOLS`: `system` làm member không thấy. Mục "Cài đặt Slack" và
@@ -12,9 +12,9 @@ export const slackCatchupTool: ToolDefinition = {
   icon: IconChat,
   system: true,
   nav: [
-    { label: "Chọn channel", icon: IconList, to: "/slack-catchup/channels", testId: "nav-catchup-channels", activeOn: ["/slack-catchup/channels"] },
-    { label: "Memo", icon: IconInbox, to: "/slack-catchup", testId: "nav-catchup-memos", activeOn: ["/slack-catchup", "/slack-catchup/memos/$id"] },
-    { label: "Kết nối Slack", icon: IconPlug, to: "/slack-catchup/connections", testId: "nav-catchup-connections", activeOn: ["/slack-catchup/connections"] },
-    { label: "Cài đặt Slack", icon: IconSliders, to: "/slack-catchup/admin", testId: "nav-catchup-settings", activeOn: ["/slack-catchup/admin"], adminOnly: true },
+    { label: "Chọn channel", icon: IconHash, to: "/slack-catchup/channels", testId: "nav-catchup-channels", activeOn: ["/slack-catchup/channels"] },
+    { label: "Memo", icon: IconNote, to: "/slack-catchup", testId: "nav-catchup-memos", activeOn: ["/slack-catchup", "/slack-catchup/memos/$id"] },
+    { label: "Kết nối Slack", icon: IconBridge, to: "/slack-catchup/connections", testId: "nav-catchup-connections", activeOn: ["/slack-catchup/connections"], section: "setup" },
+    { label: "Cài đặt Slack", icon: IconGear, to: "/slack-catchup/admin", testId: "nav-catchup-settings", activeOn: ["/slack-catchup/admin"], adminOnly: true, section: "admin" },
   ],
 };

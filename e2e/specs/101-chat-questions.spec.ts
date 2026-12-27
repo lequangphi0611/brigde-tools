@@ -87,7 +87,7 @@ const W: JiraIssueSeed[] = [
 /** AC-7: W + SM-7 1h ngày 10/12. */
 const W_PLUS: JiraIssueSeed[] = W.map((i) => (i.key === "SM-7" ? { ...i, worklogs: [wl("30005", "2026-12-10", "14:00", 3_600), ...i.worklogs] } : i));
 
-/** Bộ rule của mai (phiên bản 1). Mỗi dòng phải có ít nhất một mẫu tham chiếu (093): Hải Âu dùng "HA-{số}". */
+/** Bộ rule của mai (phiên bản 1). */
 const MAI_RULES = [
   {
     project: "Sao Mai",
@@ -95,7 +95,6 @@ const MAI_RULES = [
     defaultLogTicket: "SM-1",
     workTypeTickets: [{ workType: "họp", ticket: "SM-2" }],
     signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
-    referencePatterns: ["sao-mai/web#{số}"],
   },
   {
     project: "Hải Âu",
@@ -103,7 +102,6 @@ const MAI_RULES = [
     defaultLogTicket: null,
     workTypeTickets: [],
     signals: { jiraPrefixes: ["HA"], repos: [], keywords: [] },
-    referencePatterns: ["HA-{số}"],
   },
 ];
 const INSTRUCTION = "Description bắt đầu bằng động từ.";
@@ -138,7 +136,6 @@ const ANSWER = {
     "Dự án Sao Mai (kiểu B), bộ rule phiên bản 1:",
     "- Ticket log mặc định: SM-1",
     "- Ticket theo loại việc: họp → SM-2",
-    "- Mẫu tham chiếu: sao-mai/web#{số}",
     "- Nhận diện: tiền tố SM",
     "Instruction của bộ rule (áp cho mọi dự án):",
     INSTRUCTION,
@@ -152,7 +149,7 @@ const ANSWER = {
   noRuleSet: "Bạn chưa có bộ rule log work đang dùng.",
   otherPerson: "Mình chỉ trả lời về worklog và bộ rule của chính bạn, không xem được của người khác.",
   unsupported:
-    "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào, mẫu tham chiếu và instruction của bộ rule.",
+    "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào và instruction của bộ rule.",
   rangeTooLong: "Mỗi câu hỏi xem được tối đa 31 ngày. Hỏi theo tháng hoặc khoảng ngắn hơn.",
   rangeFuture: "Khoảng ngày bạn hỏi chưa tới nên chưa có worklog.",
   ticketInvalid: "Mã ticket trong câu hỏi không đúng dạng khoá Jira (vd ABC-123).",
@@ -537,7 +534,7 @@ test("AC-4 Hỏi bộ rule: dự án log vào ticket nào, format ra sao; không
   let reads = await harness.jiraWorklogReads();
   const t1 = await ask(page, "dự án Sao Mai log vào ticket nào, format sao?", 2);
   await expectAnswer(t1, { type: "rule", status: "answered", text: ANSWER.ruleDetail, link: "rules", table: false });
-  for (const l of ["Ticket log mặc định: SM-1", "họp → SM-2", "Mẫu tham chiếu: sao-mai/web#{số}", "tiền tố SM", INSTRUCTION]) await expect(t1.answer).toContainText(l);
+  for (const l of ["Ticket log mặc định: SM-1", "họp → SM-2", "tiền tố SM", INSTRUCTION]) await expect(t1.answer).toContainText(l);
   expect(await harness.jiraWorklogReads(), "rule: chỉ lần đọc của prompt").toBe(reads + 1);
 
   reads = await harness.jiraWorklogReads();

@@ -1,6 +1,11 @@
 .form { display: flex; flex-direction: column; gap: var(--space-4); }
 .intro { margin: 0; }
 .meta { margin: 0; color: var(--ink-muted); }
+.forgot { max-width: 400px; display: flex; flex-direction: column; gap: var(--space-1); text-align: center; }
+.forgot p { margin: 0; }
 .submit { width: 100%; }
 .submit > button { width: 100%; }
 .center { align-items: stretch; }
+/* 191 A11: lệnh ở dòng riêng, không ngắt giữa chừng; hẹp thì cuộn trong ô. */
+.forgot code { display: block; white-space: nowrap; overflow-x: auto; }
+.grants { margin: 0; }

@@ -96,7 +96,7 @@ export function ShareBlock({ setId, dirty, hasVersion, saving, idBase }: ShareBl
         data-state={state}
       >
         <div className={styles.head}>
-          <h2 id={titleId} className={`${styles.title} t-body-strong`}>
+          <h2 id={titleId} className={`${styles.title} t-title-section`}>
             {shareCopy.title}
           </h2>
           <div role="status" className={styles.status}>

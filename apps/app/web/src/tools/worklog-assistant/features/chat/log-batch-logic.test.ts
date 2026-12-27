@@ -25,6 +25,7 @@ import {
   resultView,
   selectionView,
   duplicateView,
+  canEditLine,
 } from "./log-batch-logic.ts";
 
 const line = (entryId: number, date: string, logTicket: string | null, minutes: number | null, description: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
@@ -36,6 +37,7 @@ const line = (entryId: number, date: string, logTicket: string | null, minutes: 
   description,
   ticketSource: "rules",
   issueSummary: null,
+  startTime: (patch.blocks ?? []).length > 0 ? null : "09:00",
   blocks: [],
   warnings: [],
   duplicates: [],
@@ -52,7 +54,7 @@ const PREVIEW: LogBatchPreviewDto = {
   lines: [
     line(3, "2026-12-10", "SM-1", 30, "c sao-mai/web#3", { issueSummary: "Sao Mai dev" }),
     line(1, "2026-12-11", "SM-1", 90, "Sửa form đăng nhập sao-mai/web#12", { issueSummary: "Sao Mai dev" }),
-    line(2, "2026-12-11", "SM-2", 60, "Họp daily", { issueSummary: "Sao Mai họp", warnings: ["ticket_from_ai_outside"] }),
+    line(2, "2026-12-11", "SM-2", 60, "Họp daily", { issueSummary: "Sao Mai họp", startTime: "10:30", warnings: ["ticket_from_ai_outside"] }),
     line(4, "2026-12-11", null, 30, "Review", { ticketSource: null, blocks: ["ticket_missing"], warnings: ["outside_rules"] }),
   ],
   tickets: [],
@@ -76,11 +78,11 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
     ]);
     expect(v.groups.map((g) => [g.listLabel, g.lines.map((l) => l.entryId)])).toEqual([
       ["Dòng nháp Thứ Năm, 10/12/2026", [3]],
-      ["Dòng nháp Thứ Sáu, 11/12/2026", [1, 2, 4]],
+      ["Dòng nháp Thứ Sáu, 11/12/2026", [4, 1, 2]],
     ]);
     expect(v.confirmLabel).toBe("Log 3 dòng lên Jira");
     expect(v.canConfirm).toBe(true);
-    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }, { date: "2026-12-11", version: 3 }], entryIds: [3, 1, 2] });
+    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }, { date: "2026-12-11", version: 3 }], entryIds: [3, 1, 2], starts: [{ entryId: 3, startTime: "09:00" }, { entryId: 1, startTime: "09:00" }, { entryId: 2, startTime: "10:30" }] });
   });
 
   it("bỏ chọn 11/12: 1 dòng, 30m, chỉ ticket và dòng của 10/12; chọn lại thì về như cũ", () => {
@@ -89,21 +91,21 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
     expect(v.tickets).toEqual([{ ticket: "SM-1", summary: "Sao Mai dev", lines: 1, minutes: 30, duration: "30m" }]);
     expect(v.groups.map((g) => g.date)).toEqual(["2026-12-10"]);
     expect(v.days[1]!.selected).toBe(false);
-    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }], entryIds: [3] });
+    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }], entryIds: [3], starts: [{ entryId: 3, startTime: "09:00" }] });
     expect(selectionView(PREVIEW, { "2026-12-11": true }).summary.loggable).toBe(3);
   });
 
   it("nhãn mã chặn và cảnh báo theo copy UI-3", () => {
     const v = selectionView(PREVIEW, {});
-    const l4 = v.groups[1]!.lines[2]!;
+    const l4 = v.groups[1]!.lines[0]!;
     expect(l4).toMatchObject({ ticket: "—", duration: "30m", blocked: true, blocks: [{ code: "ticket_missing", label: "Thiếu ticket log" }], warnings: [{ code: "outside_rules", label: "Ngoài bộ rule" }] });
-    expect(v.groups[1]!.lines[1]!.warnings).toEqual([{ code: "ticket_from_ai_outside", label: "Ticket do AI chọn" }]);
+    expect(v.groups[1]!.lines[2]!.warnings).toEqual([{ code: "ticket_from_ai_outside", label: "Ticket do AI chọn" }]);
     const all = selectionView(
       {
         ...PREVIEW,
         lines: [
           line(9, "2026-12-11", "SM-9", null, "", {
-            blocks: ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"],
+            blocks: ["future_date", "ticket_missing", "duration_missing", "description_missing", "ticket_not_found", "ticket_forbidden"],
           }),
         ],
       },
@@ -114,7 +116,6 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
       "Thiếu ticket log",
       "Thiếu giờ",
       "Thiếu description",
-      "Thiếu tham chiếu đúng mẫu",
       "Jira không thấy ticket",
       "Không xem được ticket trên Jira",
     ]);
@@ -302,7 +303,7 @@ describe("kết quả theo dòng (096 AC-15, UI-3)", () => {
 });
 
 describe("sau lô và trạng thái hộp (096 AC-15, UI-2)", () => {
-  const sent = { days: [{ date: "2026-12-10", version: 1 }], entryIds: [3] };
+  const sent = { days: [{ date: "2026-12-10", version: 1 }], entryIds: [3], starts: [{ entryId: 3, startTime: "09:00" }] };
   it("làm mới nháp các ngày sau 200, draft_changed, lines_blocked, không response; không làm mới khi lô bị từ chối trước khi ghi", () => {
     expect(datesToRefresh({ ok: true, result: { results: [], stopped: null, days: [{ date: "2026-12-10", version: 2 }] } }, sent)).toEqual(["2026-12-10"]);
     expect(datesToRefresh({ ok: false, failure: { error: "draft_changed", dates: ["2026-12-11"] } }, sent)).toEqual(["2026-12-11", "2026-12-10"]);
@@ -333,7 +334,7 @@ describe("097 cảnh báo log trùng (AC-7, UI-1…UI-5)", () => {
       line(3, "2026-12-10", "SM-1", 30, "c sao-mai/web#3", { warnings: ["possible_duplicate"], duplicates: [dupJira] }),
       line(1, "2026-12-11", "SM-1", 90, "a", { warnings: ["possible_duplicate"], duplicates: [dupJira, dupTool] }),
       line(2, "2026-12-11", "SM-2", 60, "Họp daily", { warnings: ["outside_rules", "possible_duplicate"], duplicates: [dupJira] }),
-      line(4, "2026-12-11", "SM-1", 30, "Review", { blocks: ["reference_missing"], warnings: ["possible_duplicate"], duplicates: [dupJira] }),
+      line(4, "2026-12-11", "SM-1", 30, "Review", { blocks: ["ticket_not_found"], warnings: ["possible_duplicate"], duplicates: [dupJira] }),
     ],
   };
 
@@ -346,7 +347,7 @@ describe("097 cảnh báo log trùng (AC-7, UI-1…UI-5)", () => {
 
   it("nhãn possible_duplicate đứng sau cảnh báo 096; dòng bị chặn vẫn có nhãn + chi tiết", () => {
     const v = selectionView(DUP, {});
-    const [l1, l2, l4] = v.groups[1]!.lines;
+    const [l4, l1, l2] = v.groups[1]!.lines;
     expect(l1!.duplicates.map((d) => d.worklogId)).toEqual(["30001", "700001"]);
     expect(l2!.warnings).toEqual([
       { code: "outside_rules", label: "Ngoài bộ rule" },
@@ -366,7 +367,7 @@ describe("097 cảnh báo log trùng (AC-7, UI-1…UI-5)", () => {
   });
 
   it("duplicateCheck unavailable → câu không kiểm được, kể cả khi không chọn ngày nào", () => {
-    const text = 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.';
+    const text = 'Không kiểm được log trùng và chồng giờ lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.';
     expect(selectionView({ ...PREVIEW, duplicateCheck: "unavailable" }, {}).duplicateUnavailable).toBe(text);
     expect(selectionView({ ...PREVIEW, duplicateCheck: "unavailable" }, { "2026-12-10": false, "2026-12-11": false }).duplicateUnavailable).toBe(text);
   });
@@ -395,5 +396,25 @@ describe("102 AC-13 Notice chưa kết nối của hộp log theo Loại Jira", 
     expect(noticeForFlavor(nc, "server")).toBe(nc);
     const nr = previewNoticeView({ error: "needs_reentry" });
     expect(noticeForFlavor(nr, "cloud")).toBe(nr);
+  });
+});
+
+describe("192 từ hộp log về đúng ô", () => {
+  it("ô cần sửa theo mã chặn đầu tiên; dòng không bị chặn thì không có", () => {
+    const fieldOf = (blocks: LogLineCheckDto["blocks"]) =>
+      selectionView({ ...PREVIEW, lines: [line(9, "2026-12-11", "SM-1", 30, "x", { blocks })] }, {}).groups[0]!.lines[0]!.editField;
+    expect(fieldOf([])).toBeNull();
+    expect(fieldOf(["duration_missing"])).toBe("duration");
+    expect(fieldOf(["description_missing"])).toBe("description");
+    expect(fieldOf(["ticket_not_found"])).toBe("ticket");
+    expect(fieldOf(["ticket_missing", "duration_missing"])).toBe("ticket");
+  });
+
+  it('"Sửa dòng này" không hiện khi đang ghi Jira, hay khi phải bỏ bảng chưa lưu để sang ngày khác', () => {
+    const base = { logging: false, lineDate: "2026-12-10", boardDate: "2026-12-11", boardDirty: false };
+    expect(canEditLine(base)).toBe(true);
+    expect(canEditLine({ ...base, logging: true })).toBe(false);
+    expect(canEditLine({ ...base, boardDirty: true })).toBe(false);
+    expect(canEditLine({ ...base, boardDirty: true, lineDate: "2026-12-11" })).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { copyFlavorOf } from "../../shared/jira-flavor.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
+import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
 import { reviewInstruction, type InstructionReviewOutcome, type RuleSetSummaryDto } from "./api.ts";
 import { EditExamplesBlock } from "./EditExamplesBlock.tsx";
 import { FieldErrors } from "./FieldErrors.tsx";
@@ -36,7 +37,7 @@ import {
 import { RulesSaveBar } from "./RulesSaveBar.tsx";
 import { ShareBlock } from "./ShareBlock.tsx";
 import { TicketCheckBlock } from "./TicketCheckBlock.tsx";
-import { placeRowsOfForm, placeRowsOfMappings, ticketCheckView } from "./ticket-check-logic.ts";
+import { placeRowsOfForm, placeRowsOfMappings, savedTicketWarning, ticketCheckView } from "./ticket-check-logic.ts";
 import { useTicketCheck } from "./use-ticket-check.ts";
 import { useReloadRuleSet, useRuleSetOps, useSaveWorklogRules } from "./use-worklog-rules.ts";
 import styles from "./RulesEditor.module.css";
@@ -372,28 +373,18 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             onOpenActive={onOpenActive}
           />
         ) : null}
-        {/* 100: khối Share của bộ đang xem; ngoài form (không ảnh hưởng dirty, đang lưu không khoá "Tắt share"). */}
-        {state.setId !== null && !gone ? <ShareBlock key={state.setId} setId={state.setId} dirty={dirty} hasVersion={base.version !== null} saving={saving} idBase={idBase} /> : null}
         <p className={`${styles.version} t-meta`} data-testid="worklog-rules-version">{headerText(base)}</p>
         <div className={styles.intro}>
           <p className="t-body">{copy.intro.lead}</p>
-          <dl className={`${styles.terms} t-meta`}>
-            <dt>{copy.intro.kindA}</dt>
-            <dd>{copy.intro.kindABody}</dd>
-            <dt>{copy.intro.kindB}</dt>
-            <dd>{copy.intro.kindBBody}</dd>
-            <dt>{copy.intro.patterns}</dt>
-            <dd>
-              {copy.intro.patternsBefore}
-              {copy.intro.patternsExamples.map((ex, i) => (
-                <span key={ex}>
-                  {i > 0 ? ", " : null}
-                  <code className={styles.mono}>{ex}</code>
-                </span>
-              ))}
-              {copy.intro.patternsAfter}
-            </dd>
-          </dl>
+          <details>
+            <summary className={`${styles.summary} t-ui`}>{copy.intro.summary}</summary>
+            <dl className={`${styles.terms} t-meta`}>
+              <dt>{copy.intro.kindA}</dt>
+              <dd>{copy.intro.kindABody}</dd>
+              <dt>{copy.intro.kindB}</dt>
+              <dd>{copy.intro.kindBBody}</dd>
+            </dl>
+          </details>
         </div>
         <form className={styles.form} noValidate onSubmit={submit}>
           <fieldset className={styles.fieldset} disabled={saving}>
@@ -451,6 +442,12 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
               conflict={conflict}
               gone={gone}
               saved={savedVisible(state) && !saving ? state.saved : null}
+              ticketWarnings={savedTicketWarning(ticketCheck.state, state.setId, state.saved?.version ?? null)}
+              onShowTickets={() => {
+                const heading = document.getElementById(`${idBase}-ticket-check-title`);
+                heading?.scrollIntoView({ block: "start" });
+                heading?.focus({ preventScroll: true });
+              }}
               errorCount={errors.length}
               reviewBlocked={state.reviewBlocked}
               saveError={state.saveError}
@@ -462,6 +459,8 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             />
           </fieldset>
         </form>
+        {/* 100: khối Share của bộ đang xem; ngoài form (không ảnh hưởng dirty, đang lưu không khoá "Tắt share"). */}
+        {state.setId !== null && !gone ? <ShareBlock key={state.setId} setId={state.setId} dirty={dirty} hasVersion={base.version !== null} saving={saving} idBase={idBase} /> : null}
         {/* 093b: kiểm ticket trên Jira của bộ đang xem; ngoài form (không ảnh hưởng dirty), không có ở bộ được share / xem trước share. */}
         {state.setId !== null && !gone ? (
           <TicketCheckBlock
@@ -506,6 +505,7 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
           />
         ) : null}
       </div>
+      <LeaveGuard dirty={dirty} />
     </PageLayout>
   );
 }

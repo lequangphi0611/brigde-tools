@@ -132,7 +132,7 @@ function InviteForm({ token, tools, onUnavailable }: { readonly token: string; r
   return (
     <form className={styles.form} noValidate data-testid="invite-form" onSubmit={(e) => void submit(e)}>
       <p className={`${styles.intro} t-body`}>Bạn được mời dùng Bridge Tools. Tạo tài khoản để xem:</p>
-      <ul className="t-body" data-testid="invite-grants">
+      <ul className={`${styles.grants} t-body`} data-testid="invite-grants">
         {tools.map((t) => (
           <li key={t.tool} data-testid="invite-grant" data-tool={t.tool}>{grantLine(toolName(registry, t.tool), t.projects)}</li>
         ))}

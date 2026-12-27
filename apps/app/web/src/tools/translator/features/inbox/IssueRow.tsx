@@ -4,10 +4,9 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
 import type { IssueRowDto } from "./api.ts";
 import { useMarkIssueRead } from "../unread/index.ts";
-import { pinErrorText } from "./inbox-pin.ts";
 import { RowMarkReadButton } from "./RowMarkReadButton.tsx";
 import { RowPinButton } from "./RowPinButton.tsx";
-import { useInboxPin, type InboxPinEvents } from "./use-inbox-pin.ts";
+import { pinErrorText, useInboxPin, type InboxPinEvents } from "../inbox-pin/index.ts";
 import styles from "./IssueRow.module.css";
 
 interface IssueRowProps {
@@ -25,7 +24,7 @@ interface IssueRowProps {
 }
 
 /**
- * Một dòng của danh sách: title (Việt, hoặc Nhật khi chưa dịch) + meta; link phủ gần cả dòng sang trang issue.
+ * Một dòng của danh sách: số issue đứng đầu (dễ quét dọc, repo ở meta bên phải), title (Việt, hoặc Nhật khi chưa dịch) + meta; link phủ gần cả dòng sang trang issue.
  * Dòng chưa đọc có chấm (kèm chữ cho trình đọc màn hình). Vùng `.action` ở mép phải, ngoài `<a>`: nút đánh dấu đã đọc (dòng chưa đọc)
  * rồi nút Ghim (mọi dòng, 111); câu lỗi của hai nút là anh em sau vùng đó.
  */
@@ -37,7 +36,6 @@ export function IssueRow({ row, time, search, panelCurrent, panelOpen, pinEvents
   useEffect(() => {
     if (!row.unread) resetMark();
   }, [row.unread, resetMark]);
-  const label = row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null;
   const titleClass = `${styles.title} ${row.unread ? "t-body-strong" : "t-body"}`;
   return (
     <li className={styles.row} data-testid="issue-row" data-issue-id={row.id} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
@@ -49,6 +47,7 @@ export function IssueRow({ row, time, search, panelCurrent, panelOpen, pinEvents
             </span>
           ) : null}
         </span>
+        <span className={`${styles.number} t-ui`} data-testid="issue-row-number">{row.number !== null ? `#${row.number}` : null}</span>
         {row.titleTranslation ? (
           <span className={titleClass} lang="vi">{row.titleTranslation.text}</span>
         ) : (
@@ -59,8 +58,8 @@ export function IssueRow({ row, time, search, panelCurrent, panelOpen, pinEvents
         )}
         <span className={`${styles.meta} t-meta`}>
           {row.closed ? <StatusBadge tone="neutral" data-testid="issue-row-closed">Đã đóng</StatusBadge> : null}
-          {label ? <span>{label}</span> : null}
-          {label ? <span aria-hidden="true">·</span> : null}
+          {row.repo !== null ? <span className={styles.repo} title={row.repo}>{row.repo}</span> : null}
+          {row.repo !== null ? <span aria-hidden="true">·</span> : null}
           <time dateTime={row.ghUpdatedAt} {...(time.title !== null ? { title: time.title } : {})}>{time.text}</time>
         </span>
       </PanelRowLink>

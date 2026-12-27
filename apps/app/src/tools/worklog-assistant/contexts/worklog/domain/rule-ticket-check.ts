@@ -4,7 +4,7 @@ import { ruleTicketsOf, type DraftRuleSet } from "./worklog-draft.ts";
 
 /**
  * Kiểm ticket bộ rule (093b D-2, D-3). Thuần: không I/O. Ticket của bộ chỉ là ticket log mặc định và ticket theo loại việc (`ruleTicketsOf`);
- * mẫu tham chiếu, tiền tố Jira, repo, từ khoá không bao giờ là ticket được kiểm.
+ * tiền tố Jira, repo, từ khoá không bao giờ là ticket được kiểm.
  */
 
 /** Trần số ticket khác nhau được đọc mỗi lần kiểm (093b D-2, Câu hỏi 3); phần vượt là `skipped`. */

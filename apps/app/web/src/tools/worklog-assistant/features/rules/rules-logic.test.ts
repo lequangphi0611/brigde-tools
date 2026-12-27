@@ -44,7 +44,6 @@ const V1: RuleSetDto = {
       defaultLogTicket: "SMLOG-1",
       workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
       signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
-      referencePatterns: ["https://ghes.e2e.test/sao-mai/{tên}/issues/{số}", "sao-mai/{tên}#{số}"],
     },
     {
       project: "Core API",
@@ -52,13 +51,12 @@ const V1: RuleSetDto = {
       defaultLogTicket: null,
       workTypeTickets: [],
       signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] },
-      referencePatterns: ["CORE-{số}"],
     },
   ],
 };
-const V2: RuleSetDto = { ...V1, version: 2, savedAt: "2026-12-11T04:30:00.000Z", rows: [...V1.rows, { ...V1.rows[1]!, project: "Ops", referencePatterns: ["OPS-{số}"] }] };
+const V2: RuleSetDto = { ...V1, version: 2, savedAt: "2026-12-11T04:30:00.000Z", rows: [...V1.rows, { ...V1.rows[1]!, project: "Ops" }] };
 
-const edit = (s: RulesEditorState, index: number, field: "project" | "keywords" | "patterns" | "defaultLogTicket", value: string): RulesEditorState =>
+const edit = (s: RulesEditorState, index: number, field: "project" | "keywords" | "defaultLogTicket", value: string): RulesEditorState =>
   rulesReducer(s, { type: "set_row_field", rowKey: s.form[index]!.key, field, value });
 
 describe("093 AC-14 form ↔ DTO", () => {
@@ -69,7 +67,6 @@ describe("093 AC-14 form ↔ DTO", () => {
   it("DTO → form: danh sách nối bằng xuống dòng, ticket null → ô trống; form → thân: tách theo dòng, ô trống → []", () => {
     const form = formOf(V1);
     expect(form[0]).toMatchObject({ project: "Sao Mai", kind: "B", defaultLogTicket: "SMLOG-1", prefixes: "SM", keywords: "sao mai" });
-    expect(form[0]!.patterns).toBe("https://ghes.e2e.test/sao-mai/{tên}/issues/{số}\nsao-mai/{tên}#{số}");
     expect(form[1]).toMatchObject({ defaultLogTicket: "", repos: "", keywords: "" });
     expect(payloadOf(1, form)).toEqual({ baseVersion: 1, rows: V1.rows });
     expect(formOf(null)).toEqual([]);
@@ -86,7 +83,6 @@ describe("093 AC-14 form ↔ DTO", () => {
       defaultLogTicket: null,
       workTypeTickets: [],
       signals: { jiraPrefixes: [], repos: [], keywords: ["sao mai", "", "sao mai"] },
-      referencePatterns: [],
     });
     expect(linesOf("a\n")).toEqual(["a", ""]);
     expect(linesOf("a\r\nb")).toEqual(["a", "b"]);
@@ -130,26 +126,24 @@ describe("093 AC-14 lỗi theo path → ô, \"Dòng k\"", () => {
   it("ô nhiều dòng: lỗi theo phần tử có \"Dòng k\" (k = chỉ số + 1), lỗi cả ô không có", () => {
     const errors = fieldErrorsOf(
       [
-        { path: "rows.0.referencePatterns", code: "too_many" },
-        { path: "rows.0.referencePatterns.0", code: "pattern_no_placeholder" },
-        { path: "rows.0.referencePatterns.5", code: "pattern_no_literal" },
+        { path: "rows.0.signals.jiraPrefixes", code: "too_many" },
+        { path: "rows.0.signals.jiraPrefixes.0", code: "invalid_prefix" },
+        { path: "rows.0.signals.jiraPrefixes.5", code: "invalid_text" },
         { path: "rows.1.signals.repos.2", code: "has_whitespace" },
         { path: "rows.1.signals.keywords", code: "too_many" },
         { path: "rows.1.signals.keywords.0", code: "too_long" },
-        { path: "rows.1.referencePatterns", code: "patterns_required" },
       ],
       form,
     );
-    const patterns0 = rowFieldId(sm!.key, "patterns");
-    expect(errorsFor(errors, patterns0).map((e) => e.text)).toEqual([
-      "Tối đa 10 mẫu.",
-      "Dòng 1: Mẫu cần ít nhất một chỗ trống {số} hoặc {tên}.",
-      "Dòng 6: Mẫu cần có ký tự cố định ngoài chỗ trống, vd ABC-{số}.",
+    const prefixes0 = rowFieldId(sm!.key, "prefixes");
+    expect(errorsFor(errors, prefixes0).map((e) => e.text)).toEqual([
+      "Tối đa 20 dòng.",
+      "Dòng 1: Tiền tố bắt đầu bằng chữ cái, chỉ gồm chữ, số và _, tối đa 50 ký tự, vd ABC.",
+      "Dòng 6: Có ký tự điều khiển không hợp lệ: xoá rồi gõ lại.",
     ]);
     const k1 = form[1]!.key;
     expect(errorsFor(errors, rowFieldId(k1, "repos")).map((e) => e.text)).toEqual(["Dòng 3: Repo không được có khoảng trắng."]);
     expect(errorsFor(errors, rowFieldId(k1, "keywords")).map((e) => e.text)).toEqual(["Tối đa 20 dòng.", "Dòng 1: Dài quá 100 ký tự."]);
-    expect(errorsFor(errors, rowFieldId(k1, "patterns")).map((e) => e.text)).toEqual(["Cần ít nhất một mẫu tham chiếu."]);
   });
 
   it("rows, mã lạ, path không ứng ô nào (chỉ tính vào N)", () => {
@@ -176,7 +170,6 @@ describe("093 AC-14 lỗi theo path → ô, \"Dòng k\"", () => {
     expect(errorText("ticket", "required", null)).toBe("Nhập ticket cho loại việc này.");
     expect(errorText("defaultLogTicket", "required", null)).toBe("Không được để trống.");
     expect(errorText("repos", "too_long", 2)).toBe("Dòng 2: Dài quá 200 ký tự.");
-    expect(errorText("patterns", "too_long", 1)).toBe("Dòng 1: Dài quá 300 ký tự.");
     expect(errorText("workTypes", "too_many", null)).toBe("Tối đa 20 loại việc.");
     expect(errorText("prefixes", "invalid_prefix", 1)).toBe("Dòng 1: Tiền tố bắt đầu bằng chữ cái, chỉ gồm chữ, số và _, tối đa 50 ký tự, vd ABC.");
     expect(errorText("project", "invalid_text", null)).toBe("Có ký tự điều khiển không hợp lệ: xoá rồi gõ lại.");
@@ -228,7 +221,7 @@ describe("093 AC-14 có thay đổi, lưu, xung đột, tải nền", () => {
         kind: "invalid",
         issues: [
           { path: "rows.0.defaultLogTicket", code: "log_ticket_required" },
-          { path: "rows.1.referencePatterns.0", code: "pattern_no_placeholder" },
+          { path: "rows.1.signals.repos.0", code: "has_whitespace" },
           { path: "rows.1.kind", code: "x" },
         ],
       },
@@ -236,7 +229,7 @@ describe("093 AC-14 có thay đổi, lưu, xung đột, tải nền", () => {
     expect(s2.errors).toHaveLength(3);
     expect(s2.form).toBe(s1.form);
     const s3 = edit(s2, 0, "defaultLogTicket", "SMLOG-1");
-    expect(s3.errors.map((e) => e.path)).toEqual(["rows.1.referencePatterns.0", "rows.1.kind"]);
+    expect(s3.errors.map((e) => e.path)).toEqual(["rows.1.signals.repos.0", "rows.1.kind"]);
     const s4 = rulesReducer(s3, { type: "remove_row", rowKey: s3.form[1]!.key });
     expect(s4.errors.map((e) => e.path)).toEqual(["rows.1.kind"]);
     expect(rulesReducer(s4, { type: "discard" }).errors).toEqual([]);
@@ -254,17 +247,17 @@ describe("093 AC-14 có thay đổi, lưu, xung đột, tải nền", () => {
         issues: [
           { path: "rows.0.defaultLogTicket", code: "log_ticket_required" },
           { path: "rows.1.defaultLogTicket", code: "invalid_ticket" },
-          { path: "rows.1.referencePatterns.0", code: "pattern_no_placeholder" },
+          { path: "rows.1.signals.repos.0", code: "has_whitespace" },
         ],
       },
     });
     expect(s2.errors).toHaveLength(3);
     const s3 = rulesReducer(s2, { type: "set_kind", rowKey: s2.form[0]!.key, kind: "A" });
     expect(s3.form[0]!.kind).toBe("A");
-    expect(s3.errors.map((e) => e.path)).toEqual(["rows.1.defaultLogTicket", "rows.1.referencePatterns.0"]);
+    expect(s3.errors.map((e) => e.path)).toEqual(["rows.1.defaultLogTicket", "rows.1.signals.repos.0"]);
     expect(errorsFor(s3.errors, rowFieldId(s3.form[0]!.key, "defaultLogTicket"))).toEqual([]);
     const s4 = rulesReducer(s3, { type: "set_kind", rowKey: s3.form[1]!.key, kind: "A" });
-    expect(s4.errors.map((e) => e.path), "invalid_ticket không phải lỗi bắt buộc nên giữ").toEqual(["rows.1.defaultLogTicket", "rows.1.referencePatterns.0"]);
+    expect(s4.errors.map((e) => e.path), "invalid_ticket không phải lỗi bắt buộc nên giữ").toEqual(["rows.1.defaultLogTicket", "rows.1.signals.repos.0"]);
     expect(rulesReducer(s4, { type: "set_kind", rowKey: s4.form[0]!.key, kind: "B" }).errors).toBe(s4.errors);
   });
 

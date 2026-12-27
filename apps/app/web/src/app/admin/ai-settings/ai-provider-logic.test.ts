@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deleteKeyBlocked, keepProviderError, providerBlockView, providerErrorView } from "./ai-provider-logic.ts";
+import { deleteKeyBlocked, keepProviderError, providerBlockView, providerErrorView, sharedScopeCliNote } from "./ai-provider-logic.ts";
 import { keyErrorMessage } from "./ai-settings-logic.ts";
 import type { AiProviderView } from "./api.ts";
 
@@ -146,5 +146,12 @@ describe("071 D-3 query provider là con của [\"admin\", \"ai-settings\"]", ()
     expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([aiSettingsQueryKey]);
     await client.invalidateQueries({ queryKey: aiSettingsQueryKey });
     expect(client.getQueryState(aiProviderQueryKey)?.isInvalidated).toBe(true);
+  });
+});
+
+describe("191 A7 câu ở khối Phạm vi key chung theo cách dịch", () => {
+  it("Claude CLI thì nói job tự dịch không dùng key của app; API thì không có câu", () => {
+    expect(sharedScopeCliNote("claude-cli")).toBe("Đang dịch bằng Claude CLI: job tự dịch và Dịch ngay của mọi người không dùng key của app.");
+    expect(sharedScopeCliNote("anthropic-api")).toBeNull();
   });
 });

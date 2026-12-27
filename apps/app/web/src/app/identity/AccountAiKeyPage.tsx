@@ -9,7 +9,7 @@ import styles from "./AccountPage.module.css";
  */
 export function AccountAiKeyPage() {
   return (
-    <PageLayout topbar={<TopbarTitle>Tài khoản</TopbarTitle>} data-testid="account-ai-key-page">
+    <PageLayout width="form" topbar={<TopbarTitle>Tài khoản</TopbarTitle>} data-testid="account-ai-key-page">
       <AccountArea>
         <div className={styles.body}>
           <AccountAiKeyBlock />

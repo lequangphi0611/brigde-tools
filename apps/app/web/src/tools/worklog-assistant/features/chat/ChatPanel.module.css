@@ -1,12 +1,13 @@
-/* Cột Chat (095 UI-1): panel viền, khung tin cuộn trong ô, tin người dùng phải (nền surface-2), tin AI trái, bảng trong chat, ô soạn. Chỉ token. */
-.panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+/* Cột Chat (095 UI-1; 192 không khung): khung tin cuộn trong ô, tin người dùng phải (nền surface-2), tin AI trái, bảng trong chat, ô soạn. Chỉ token. */
+.panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
 .heading { margin: 0; }
 .muted { margin: 0; color: var(--ink-muted); }
 .link { color: var(--ai); }
 .warning { color: var(--status-warning); }
+.manual { margin: 0; color: var(--ink); }
 
-.log { display: flex; flex-direction: column; gap: var(--space-4); min-height: 320px; max-height: calc(100vh - 360px); overflow-y: auto; padding: var(--space-1) 0; min-width: 0; }
+.log { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-height: 120px; overflow-y: auto; padding: var(--space-1) 0; min-width: 0; }
 .intro { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
 .intro p { margin: 0; }
 .examples { margin: 0; padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-1); }
@@ -18,16 +19,15 @@
 .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Bảng trong chat */
-.tableBlock { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.tableScroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
+.tableBlock { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; container-type: inline-size; }
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 20px; }
 .table th { text-align: left; padding: var(--space-2); color: var(--ink-muted); font-weight: 500; border-bottom: 1px solid var(--border); }
 .table td { padding: var(--space-2); vertical-align: baseline; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
 .cDate { width: 48px; }
-.cTicket { width: 96px; }
-.cRef { width: 104px; }
+.cTicket { width: 84px; }
 .cDuration { width: 64px; }
-.cStatus { width: 84px; }
+.cStatus { width: 92px; }
 .table th.right, .right { text-align: right; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mono { font-family: var(--font-mono); }
@@ -37,10 +37,37 @@
 .tableRow[data-change="added"], .tableRow[data-change="updated"] { background: var(--ai-soft); }
 .tableRow[data-change="deleted"] { color: var(--ink-muted); }
 .totalRow td { background: var(--surface-1); font-weight: 600; border-bottom: 0; }
-.badge { display: inline-flex; align-items: center; margin-left: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; white-space: nowrap; }
+.badgeGap { margin-left: var(--space-1); }
 .tableFoot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .tableFoot .link { margin-left: auto; }
 .tableFoot .link[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
+
+.snapshot { margin: 0; }
+
+/*
+ * 191 B5: khung chat hẹp, mỗi hàng là lưới hai dòng: ngày, ticket, giờ, trạng thái; rồi Description trải hết. Bảng đã log có thêm
+ * giờ bắt đầu; cột trải hết là Tiêu đề ticket.
+ */
+@container (max-width: 639px) {
+  .table { display: block; min-width: 0; }
+  .table colgroup { display: none; }
+  .table thead, .table tbody, .table tfoot, .totalRow, .totalRow td { display: block; }
+  .table tr:not(.totalRow) { display: grid; grid-template-columns: 40px minmax(0, 1fr) 60px 76px; column-gap: var(--space-2); row-gap: 2px; align-items: baseline; padding: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+  .loggedTable tr:not(.totalRow) { grid-template-columns: 40px 40px minmax(0, 1fr) 52px 56px; }
+  .table thead tr { border-bottom-color: var(--border); }
+  .table th, .table tr:not(.totalRow) td { padding: 0; border: 0; min-width: 0; }
+  .table:not(.loggedTable) tr > :nth-child(4), .loggedTable tr > :nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
+  .table:not(.loggedTable) thead tr > :nth-child(4), .loggedTable thead tr > :nth-child(5) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container (max-width: 379px) {
+  .table tr:not(.totalRow) { grid-template-columns: 36px minmax(0, 1fr) 60px 72px; column-gap: 6px; }
+  .loggedTable tr:not(.totalRow) { grid-template-columns: 38px 40px minmax(0, 1fr) 52px 44px; }
+  .table tr:not(.totalRow) td.num { white-space: nowrap; }
+  .table th { white-space: nowrap; }
+  .badgeGap > * { white-space: normal; }
+  /* 192: "Nháp · mới" một dòng. */
+  .table tr:not(.totalRow) td:last-child { white-space: nowrap; }
+}
 
 /* Câu trả lời câu hỏi (101 UI-1): chữ + bảng worklog đã log + một link */
 .answer { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
@@ -51,10 +78,9 @@
 .answerLink[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
 
 /* Ô soạn */
-.composer { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
-.input { width: 100%; min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 24px; resize: vertical; box-sizing: border-box; }
-.input:disabled { background: var(--surface-2); color: var(--ink-muted); }
-.input[aria-invalid="true"] { border-color: var(--status-failed); }
+.composer { display: flex; flex-direction: column; gap: var(--space-2); }
+.input { composes: area from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
+textarea.input { field-sizing: content; min-height: 60px; max-height: 200px; }
 .alert { display: flex; flex-direction: column; gap: var(--space-1); }
 .error { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); color: var(--status-failed); }
 .error svg { flex: none; margin-top: 3px; }
@@ -66,5 +92,5 @@
 .dialogActions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
 
 @media (max-width: 1099px) {
-  .log { max-height: 420px; }
+  .log { min-height: 200px; max-height: 420px; }
 }

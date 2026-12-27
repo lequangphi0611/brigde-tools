@@ -5,14 +5,16 @@ interface PageLayoutProps extends Omit<ComponentPropsWithoutRef<"main">, "classN
   /** Nội dung thanh trên (trail, tiêu đề, nhóm nút); trống thì thanh vẫn giữ chiều cao. */
   readonly topbar?: ReactNode;
   readonly children: ReactNode;
+  /** Bề rộng ruột trang (191 N1): `full` (mặc định) hoặc `form` (trang cài đặt, tài khoản, danh sách gọn: ruột 880px, `Notice` trải hết). */
+  readonly width?: "full" | "form";
 }
 
 /** Vùng nội dung bên phải sidebar: `main` gồm thanh trên + trang. Nhận thuộc tính gốc (`data-testid`, `data-*`). */
-export function PageLayout({ topbar, children, ...rest }: PageLayoutProps) {
+export function PageLayout({ topbar, children, width = "full", ...rest }: PageLayoutProps) {
   return (
     <main className={styles.main} {...rest}>
       <div className={styles.topbar}>{topbar}</div>
-      <div className={styles.page}>{children}</div>
+      <div className={width === "form" ? `${styles.page} ${styles.form}` : styles.page}>{children}</div>
     </main>
   );
 }

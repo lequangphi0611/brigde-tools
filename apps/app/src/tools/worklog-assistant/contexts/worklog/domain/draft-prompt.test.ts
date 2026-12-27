@@ -9,7 +9,7 @@ const RULES: DraftRuleSet = {
   ruleSetId: 1,
   version: 2,
   instruction: "Description tiếng Việt, ngắn.",
-  rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "họp", ticket: "SM-2" }], signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: [] }, referencePatterns: ["sao-mai/{tên}#{số}"] }],
+  rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "họp", ticket: "SM-2" }], signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: [] } }],
 };
 const e = (id: number, date: string, position = 0): DraftEntry => ({ id, date: D(date), position, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: `d${id}`, ticketSource: "rules", aiOrigin: null });
 

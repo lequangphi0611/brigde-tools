@@ -37,7 +37,7 @@ export function RemoveLinkConfirm({ row, onClose }: RemoveLinkConfirmProps) {
       ) : null}
       <div className={styles.actions}>
         <Button
-          variant="primary"
+          variant="danger"
           data-testid="worklog-jira-link-remove-confirm"
           disabled={remove.isPending}
           aria-busy={remove.isPending ? "true" : undefined}

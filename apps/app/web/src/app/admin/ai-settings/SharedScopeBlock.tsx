@@ -4,8 +4,9 @@ import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import type { AiKeyView } from "../../ai-connection/ai-connection-types.ts";
+import { sharedScopeCliNote } from "./ai-provider-logic.ts";
 import { copy } from "./ai-settings-copy.ts";
-import { AiSettingsCallError, type SharedKeyScopeView } from "./api.ts";
+import { AiSettingsCallError, type AiProviderId, type SharedKeyScopeView } from "./api.ts";
 import { scopeBlockView, scopeDisplay, scopeErrorView, scopeNoAppKey, type ScopeErrorView } from "./shared-key-scope-logic.ts";
 import { useSetSharedKeyScope, useSharedKeyScope } from "./use-ai-settings.ts";
 import blockStyles from "./AiSettingsBlock.module.css";
@@ -14,23 +15,27 @@ import styles from "./SharedScopeBlock.module.css";
 interface SharedScopeBlockProps {
   /** Key của app (đã tải cùng trang): chưa dùng được thì thêm dòng `ai-shared-scope-no-app-key`. */
   readonly appKey: AiKeyView;
+  /** Cách gọi model đã lưu: Claude CLI thì nói rõ job tự dịch không dùng key của app (191 A7). */
+  readonly provider: AiProviderId;
 }
 
 /**
  * Khối "Phạm vi key chung" (115 UI-1): mỗi tính năng của danh mục một công tắc, đổi là gửi ngay `PUT …/shared-key-scope`.
  * Query riêng: đang tải / lỗi tải chỉ trong khối này. `data-shared` = giá trị server đã lưu, `checked` = giá trị đang hiện.
  */
-export function SharedScopeBlock({ appKey }: SharedScopeBlockProps) {
+export function SharedScopeBlock({ appKey, provider }: SharedScopeBlockProps) {
   const query = useSharedKeyScope();
   const display = scopeDisplay(query.data, query.isError);
   const headingId = useId();
   const c = copy.sharedScope;
+  const cliNote = sharedScopeCliNote(provider);
 
   return (
     <section className={blockStyles.block} aria-labelledby={headingId} data-testid="ai-shared-scope-block">
       <div className={blockStyles.head}>
         <h2 id={headingId} className={`${blockStyles.heading} t-title-section`}>{c.title}</h2>
       </div>
+      {cliNote !== null ? <p className={`${styles.line} t-meta`} data-testid="ai-shared-scope-cli-note">{cliNote}</p> : null}
       {display.kind === "loading" ? (
         <p className={`${styles.line} t-meta`} role="status" aria-busy="true" data-testid="ai-shared-scope-loading">{c.loading}</p>
       ) : display.kind === "error" ? (
@@ -104,7 +109,7 @@ function ScopeChoices({ view, noAppKey }: ScopeChoicesProps) {
               {row.description !== null ? <span id={`${rowId}-${i}-desc`} className={`${styles.desc} t-meta`}>{row.description}</span> : null}
             </span>
             <span className={styles.badge}>
-              <StatusBadge tone={row.checked ? "ok" : "neutral"} aria-hidden="true">{row.status}</StatusBadge>
+              <StatusBadge tone={row.checked && !noAppKey ? "ok" : "neutral"} aria-hidden="true">{row.status}</StatusBadge>
             </span>
           </label>
         ))}

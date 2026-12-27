@@ -914,7 +914,7 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     const socket = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
     const get = await app.request("/api/worklog-assistant/rules", { headers }, socket);
     expect([get.status, await get.json()]).toEqual([200, { ruleSet: null }]);
-    const rows = [{ project: "Core", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] }];
+    const rows = [{ project: "Core", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } }];
     const put = await app.request("/api/worklog-assistant/rules", { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ baseVersion: null, rows }) }, socket);
     expect(put.status).toBe(200);
     expect(((await put.json()) as { changed: boolean; ruleSet: { version: number } })).toMatchObject({ changed: true, ruleSet: { version: 1 } });

@@ -45,7 +45,7 @@ test("AC-15 E2E: admin thấy khu Quản trị, danh sách trống", async ({ pa
   const nav = sidebar.getByTestId("nav-admin-invites");
   await expect(nav).toBeVisible(T10);
   await expect(nav).toHaveText(/Link mời/);
-  await expect(sidebar.locator('[data-tool="admin"]')).toContainText("Quản trị");
+  await expect(sidebar.locator('[data-nav-group="admin"]')).toContainText("Quản trị");
 
   await nav.click();
   await expect(page).toHaveURL(/\/admin\/invites$/, T10);
@@ -184,9 +184,12 @@ test("AC-22 E2E: cửa sổ hẹp", async ({ page, harness }) => {
   await harness.setClock(T0);
   await page.setViewportSize({ width: 720, height: 900 });
   await page.goto("/admin/invites");
-  await expect(page.getByTestId("nav-admin-invites")).toBeVisible(T10);
   const box = await page.getByTestId("app-sidebar").boundingBox();
   expect(box!.height).toBeLessThan(450);
+  await page.getByRole("button", { name: "Mở menu" }).click();
+  await expect(page.getByTestId("nav-admin-invites")).toBeVisible(T10);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("nav-drawer")).toBeHidden();
 
   await expect(page.getByTestId("invite-form")).toBeVisible(T10);
   await page.getByTestId("invite-project-option").first().getByRole("checkbox").check();

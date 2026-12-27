@@ -1,5 +1,5 @@
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconCheck, IconChevronLeft, IconChevronRight } from "../../../../shared/ui/Icons.tsx";
+import { IconChevronLeft, IconChevronRight } from "../../../../shared/ui/Icons.tsx";
 import type { CalendarBarView, CalendarSearch, ViewButton } from "./calendar-logic.ts";
 import { copy } from "./calendar-copy.ts";
 import styles from "./WorklogCalendarPage.module.css";
@@ -22,52 +22,53 @@ function ViewToggle({ button, label, testId, onGo }: { readonly button: ViewButt
       data-testid={testId}
       onClick={search === null ? undefined : () => onGo(search)}
     >
-      {button.pressed ? <IconCheck /> : null}
       {label}
     </button>
   );
 }
 
-/** Thanh kỳ (091 mục UI): nhãn kỳ (h2), nhóm chế độ Tháng | Tuần, nhóm kỳ trước/sau/hiện tại, câu múi giờ. Luật bật/tắt: `calendarBar`. */
+/**
+ * Thanh kỳ (091 mục UI; 192 một hàng như trang ngày): mũi tên kỳ trước/sau, nhãn kỳ (h2), "Tháng này"/"Tuần này" (chỉ khi đang ở kỳ khác),
+ * nhóm Tháng | Tuần bên phải. Luật bật/tắt: `calendarBar`.
+ */
 export function CalendarBar({ bar, labelId, onGo }: CalendarBarProps) {
   const { prev, next } = bar;
   return (
     <div className={styles.bar} data-testid="worklog-calendar-bar">
+      <div className={styles.periods} role="group" aria-label={copy.periodGroup}>
+        <Button
+          variant="ghost"
+          data-testid="worklog-calendar-prev"
+          aria-label={prev.enabled ? prev.ariaLabel : undefined}
+          disabled={!prev.enabled}
+          onClick={() => prev.enabled && onGo(prev.search)}
+        >
+          <IconChevronLeft size={16} />
+          <span className="sr-only">{bar.text.prev}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          data-testid="worklog-calendar-next"
+          aria-label={next.enabled ? next.ariaLabel : undefined}
+          disabled={!next.enabled}
+          onClick={() => next.enabled && onGo(next.search)}
+        >
+          <IconChevronRight size={16} />
+          <span className="sr-only">{bar.text.next}</span>
+        </Button>
+      </div>
       <h2 className={`${styles.label} t-title-section`} id={labelId} data-testid="worklog-calendar-label">
         {bar.label}
       </h2>
-      <div className={styles.controls}>
-        <div className={styles.seg} role="group" aria-label={copy.viewGroup}>
-          <ViewToggle button={bar.viewMonth} label={copy.viewMonth} testId="worklog-calendar-view-month" onGo={onGo} />
-          <ViewToggle button={bar.viewWeek} label={copy.viewWeek} testId="worklog-calendar-view-week" onGo={onGo} />
-        </div>
-        <div className={styles.periods} role="group" aria-label={copy.periodGroup}>
-          <Button
-            variant="secondary"
-            data-testid="worklog-calendar-prev"
-            disabled={!prev.enabled}
-            {...(prev.enabled ? { "aria-label": prev.ariaLabel, onClick: () => onGo(prev.search) } : {})}
-          >
-            <IconChevronLeft />
-            {bar.text.prev}
-          </Button>
-          <Button
-            variant="secondary"
-            data-testid="worklog-calendar-next"
-            disabled={!next.enabled}
-            {...(next.enabled ? { "aria-label": next.ariaLabel, onClick: () => onGo(next.search) } : {})}
-          >
-            {bar.text.next}
-            <IconChevronRight />
-          </Button>
-          <Button variant="secondary" data-testid="worklog-calendar-current" disabled={!bar.current.enabled} onClick={() => onGo(bar.current.search)}>
-            {bar.text.current}
-          </Button>
-        </div>
+      {bar.current.enabled ? (
+        <Button variant="secondary" data-testid="worklog-calendar-current" onClick={() => onGo(bar.current.search)}>
+          {bar.text.current}
+        </Button>
+      ) : null}
+      <div className={styles.seg} role="group" aria-label={copy.viewGroup}>
+        <ViewToggle button={bar.viewMonth} label={copy.viewMonth} testId="worklog-calendar-view-month" onGo={onGo} />
+        <ViewToggle button={bar.viewWeek} label={copy.viewWeek} testId="worklog-calendar-view-week" onGo={onGo} />
       </div>
-      <p className={`${styles.muted} t-meta`} data-testid="worklog-calendar-tz-note">
-        {copy.tzNote}
-      </p>
     </div>
   );
 }
