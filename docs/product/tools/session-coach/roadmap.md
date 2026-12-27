@@ -79,7 +79,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 | 200b | ✅ Trọn story 200 | M | Claude Duet | – |
 | 201b | ✅ Trọn story 201 | M | Claude Duet | 200b |
 | 211b | ✅ Trọn story 211 (không có giao diện) | M | Claude Duet | 201b |
-| 212b | Trọn story 212 (không có giao diện) | M | Claude Duet | 211b |
+| 212b | ✅ Trọn story 212 (không có giao diện) | M | Claude Duet | 211b |
 | 203b | Trọn story 203 (lệnh, không có giao diện) | M | Claude Duet | 212b |
 | 204b | Khai tool chỉ cho admin; lưu nguồn, kiểm và tự sửa đường dẫn, tìm sẵn thư mục session, nhận ra nguồn của máy cũ; dự án được phép, từ riêng cần che, câu đánh dấu của hook; xoá dữ liệu nguồn; API | M | Claude Duet | 203b, điểm dừng 1 |
 | 205b | Quét nền, chạy bù, lưu dòng thời gian và mức thường gặp; API tình trạng từng nguồn | M | Claude Duet | 204b |
@@ -156,7 +156,7 @@ User gõ sai đường dẫn WSL ngay lần đầu dùng lệnh (2026-12-27), n�
 | 200 | ✅ Lõi đọc transcript và lệnh `session-scan` | `session-reading` | – | M | – |
 | 201 | ✅ Rút tín hiệu, che và gom nhóm | `session-reading` | – | M | 200 |
 | 211 | ✅ **Dòng thời gian session và mức thường gặp.** Mỗi lúc thuộc đúng một loại: Claude làm, chờ lệnh, chờ agent, chờ user, nghỉ, chưa rõ. Lệnh có kết quả xanh, đỏ, bị chặn hoặc chưa rõ; vòng đỏ rồi sửa rồi chạy lại. Agent: gọi lúc nào, chạy nền hay phải chờ, làm bao lâu theo file riêng của nó. Chặng tới PR; ghép session theo nhánh git, không ghép được thì nói rõ. Tính mức thường gặp trên mọi session và xếp session đáng soi kèm lý do. Tìm sẵn câu đánh dấu "hook chạy hộ" để user chỉ xác nhận | `session-reading` | – | M | 201 |
-| 212 | **Hồ sơ session đã che.** Chỉ session của dự án được phép. Dòng thời gian kèm trích đoạn của ba loại câu (user, Claude nói với user, lời giao việc cho agent), và các câu có vẻ là lời nhắc ở session khác. Bí danh cho tên riêng, danh sách từ riêng cần che, trần độ dài, nói rõ phần bị bỏ. Mở rộng bộ bí mật giả cho cả ba loại câu | `session-reading` | – | M | 211 |
+| 212 | ✅ **Hồ sơ session đã che.** Chỉ session của dự án được phép. Dòng thời gian kèm trích đoạn của ba loại câu (user, Claude nói với user, lời giao việc cho agent), và các câu có vẻ là lời nhắc ở session khác. Bí danh cho tên riêng, danh sách từ riêng cần che, trần độ dài, nói rõ phần bị bỏ. Mở rộng bộ bí mật giả cho cả ba loại câu | `session-reading` | – | M | 211 |
 | 203 | **AI soi một session: lệnh `session-review`.** Không chỉ session thì tool tự chọn; có thể chỉ một session. Lần đầu ghi hồ sơ ra file và dừng, user xem rồi cho gửi **đúng file đó**. Người soi, rồi code kiểm bằng chứng, rồi phản biện, rồi so với mức thường gặp (vision 4b). Kèm bản kiến thức ngắn về các dạng cách sửa. Ghi tối đa 3 phát hiện, hoặc "không có gì đáng sửa" | `coaching` + CLI tool | – | M | 212 |
 
 Bản thử logic đo thời gian đã viết ngoài repo và chỉ chạy trên session tự dựng. 211 dùng nó để tham khảo, không chép nguyên.

@@ -1,6 +1,6 @@
 # 212 — Hồ sơ session đã che (212b)
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: session-coach
 - Context: session-reading (đọc session)
 - Cần UI: không
@@ -126,3 +126,5 @@ Context `session-reading` thêm cửa vào `PrepareDossiers`, hợp đồng `Ses
 | 5b Dùng thử | 2026-12-27 | Bỏ qua: không có UI |
 | 6 Review | 2026-12-27 | Độc lập: hai lượt chỉ đọc (che và chèn lệnh; quyền và dựng hồ sơ), tự viết session giả có cài bí mật — CHANGES_REQUESTED: tên khách viết hoa lọt, ngoặc vuông làm hỏng bước che tên, session thường bị loại nhầm, khoảng chờ bị ghi thành Claude làm việc. Đã sửa |
 | 6 Review vòng 2 | 2026-12-27 | Độc lập: hai lượt, 246 câu có cài và 37 đột biến — CHANGES_REQUESTED: tên gõ không dấu và tên Nhật có chữ Hán đi sau lọt, câu có chữ đậm bị coi là code, `cd` trong shell con và lệnh `!` không được xét, vài con số nói thiếu. Đã sửa, thêm test |
+| 6 Review vòng 3 | 2026-12-27 | Độc lập: chỉ phần sửa của vòng 2 — CHANGES_REQUESTED, không tên nào lọt trong 50 câu; 3 chỗ phải sửa ("mk sửa lại thành …" là mật khẩu, `cd "$HOME"/x`, câu "đỏ rồi sửa" khi không có lần sửa nào) và 3 chỗ nên sửa. Đã sửa, mỗi chỗ một ca test; chạy lại đúng các ca đã báo, không mở vòng 4 |
+| 6b Có gì mới | 2026-12-27 | Không có note: người dùng chưa thấy gì (orchestrator tự ghi theo mẫu của 211) |
