@@ -3,6 +3,7 @@
 - Trạng thái: Accepted (2026-12-26, orchestrator tự đặt theo quyền uỷ của user: "không cần tôi approved gì, orchestrator toàn quyền"; chờ user xem lại ở điểm dừng 1)
 - Ngày: 2026-12-26
 - Bổ sung 2026-12-27 (vòng sửa bộ lọc, orchestrator tự quyết theo hướng user chọn "Mở phiên sửa"): mục 1, 3, 7, 8
+- Bị ADR-0085 thay một phần (2026-12-27): với phần **gửi AI**, mục 4 (che, cắt 160 ký tự) và mục 5 (loại trừ dự án) nhường cho hồ sơ session đã che và danh sách dự án được phép. Tín hiệu và file mẫu của `session-scan` vẫn theo ADR này
 - Story: 201 (`docs/features/201-friction-signals/spec.md`)
 - Liên quan: ADR-0080 (nguồn transcript); vision `docs/product/tools/session-coach/vision.md` mục 5, 7, 12.9
 

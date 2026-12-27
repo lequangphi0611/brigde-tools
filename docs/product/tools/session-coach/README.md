@@ -1,6 +1,6 @@
 # Hướng dẫn tool: session-coach (Session Coach)
 
-Trạng thái: có lõi đọc transcript, bộ rút tín hiệu và lệnh đo `session-scan` (200, 201), bộ dựng dòng thời gian (211, chưa có lệnh nào dùng), chưa có trong app. Lộ trình: story 200–216.
+Trạng thái: có lõi đọc transcript, bộ rút tín hiệu và lệnh đo `session-scan` (200, 201), bộ dựng dòng thời gian (211) và hồ sơ session đã che (212), hai phần sau chưa có lệnh nào dùng; chưa có trong app. Lộ trình: story 200–216.
 
 ## Tool làm gì
 
@@ -12,6 +12,7 @@ AI chạy nền tự đọc session Claude Code của admin, tìm điểm nghẽ
 - Lộ trình, cách tách `b`/`f`, điểm dừng: `docs/product/tools/session-coach/roadmap.md`.
 - Nguồn transcript, định dạng, đường dẫn được nhận: ADR-0080. Context đọc session: `docs/domain/bounded-contexts/session-reading.md`.
 - Tín hiệu đã che, che bí mật, loại trừ dự án: ADR-0081.
+- Hồ sơ đã che gửi AI, dự án được phép, thứ gì còn có thể lọt: ADR-0085.
 - Dòng thời gian, nối session với PR, khi nào ghi "chưa rõ": ADR-0084.
 - Shell và quyền tool: ADR-0017, ADR-0031. Cấu trúc thư mục: ADR-0028. Gọi AI: ADR-0003, ADR-0039.
 
@@ -28,7 +29,7 @@ AI chạy nền tự đọc session Claude Code của admin, tìm điểm nghẽ
 
 ## Thư mục code
 
-`apps/app/src/tools/session-coach/`: context `session-reading` (`contexts/session-reading/{domain,application,infrastructure}`; chỉ `domain/transcript-line.ts` biết định dạng dòng của Claude Code), cổng chỉ đọc `shared/ports/{session-files,distro-status}.port.ts`, hợp đồng tín hiệu `shared/signals/friction-signal.ts`, hợp đồng dòng thời gian `shared/timeline/session-timeline.ts`, đồ giả `test-harness/`, lệnh `cli/session-scan/`. Adapter thật dựng ở `buildRealSessionReading` trong `apps/app/src/composition-root.ts`. Biên lõi đọc có test giữ: luật L20; chỉ `cli/session-scan/scan-output.ts` được ghi đĩa. Lọc nhầm thì sửa ở `domain/{shell-command,shell-error}.ts`, che thiếu thì ở `domain/secret-mask.ts`; câu của Claude Code và hook ở `domain/tool-refusal.ts`; sửa xong tăng `RULES_VERSION`. Dòng thời gian vào từ `application/build-timelines.ts`: chia sai loại thì sửa ở `domain/lane-time.ts`, tên hay kết quả lệnh ở `domain/{work-command,run-outcome}.ts`, nối session với PR ở `domain/work-items.ts`, ngưỡng gợi ý ở `domain/work-baseline.ts`. Repo công khai: không đưa câu của hook, tên dự án hay tên gói từ máy thật vào code, test, docs.
+`apps/app/src/tools/session-coach/`: context `session-reading` (`contexts/session-reading/{domain,application,infrastructure}`; chỉ `domain/transcript-line.ts` biết định dạng dòng của Claude Code), cổng chỉ đọc `shared/ports/{session-files,distro-status}.port.ts`, hợp đồng tín hiệu `shared/signals/friction-signal.ts`, hợp đồng dòng thời gian `shared/timeline/session-timeline.ts`, đồ giả `test-harness/`, lệnh `cli/session-scan/`. Adapter thật dựng ở `buildRealSessionReading` trong `apps/app/src/composition-root.ts`. Biên lõi đọc có test giữ: luật L20; chỉ `cli/session-scan/scan-output.ts` được ghi đĩa. Lọc nhầm thì sửa ở `domain/{shell-command,shell-error}.ts`, che thiếu thì ở `domain/secret-mask.ts`; câu của Claude Code và hook ở `domain/tool-refusal.ts`; sửa xong tăng `RULES_VERSION`. Dòng thời gian vào từ `application/build-timelines.ts`: chia sai loại thì sửa ở `domain/lane-time.ts`, tên hay kết quả lệnh ở `domain/{work-command,run-outcome}.ts`, nối session với PR ở `domain/work-items.ts`, ngưỡng gợi ý ở `domain/work-baseline.ts`. Hồ sơ session vào từ `application/prepare-dossiers.ts` (hợp đồng `shared/dossier/session-dossier.ts`): thấy che nhầm một từ thường thì thêm vào `domain/known-words.ts` hoặc `domain/vietnamese-words.ts`; thấy lọt thì thêm một câu bịa tương tự vào `domain/testing/spoken-samples.ts` rồi sửa `domain/{spoken-names,spoken-text,secret-mask}.ts`; loại nhầm session thì `domain/{project-access,command-places}.ts`; câu chữ admin đọc ở `domain/dossier-text.ts`. Repo công khai: không đưa câu của hook, tên dự án hay tên gói từ máy thật vào code, test, docs.
 
 ## Lệnh riêng
 

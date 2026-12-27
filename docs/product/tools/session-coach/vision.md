@@ -316,7 +316,7 @@ App chạy trên máy của admin (hiện là laptop Windows, sắp là Mac mini
 5. **Kết quả đầu tiên tới sau ba story thay vì hai.** Phần thêm là hồ sơ đã che. Bỏ nó thì AI chỉ thấy nhãn, và sẽ lặp lại đúng lỗi đọc nhầm của lần chạy đầu.
 6. **Nội dung độc biến thành đề xuất trông hợp lý** là rủi ro an toàn lớn nhất. Cách giảm ở mục 5b; hook và quyền để giai đoạn 2.
 
-## 10. Đề xuất thuật ngữ (ba dòng đầu đã vào `ubiquitous-language.md` ở 211)
+## 10. Đề xuất thuật ngữ (ba dòng đầu đã vào `ubiquitous-language.md` ở 211, dòng thứ tư ở 212)
 
 | Thuật ngữ | Code (đề xuất) | Định nghĩa |
 |---|---|---|

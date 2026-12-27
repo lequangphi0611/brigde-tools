@@ -424,6 +424,13 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Mức thường gặp | `WorkBaseline`, `Spread` | Session Reading | (211) Số giữa và mốc của nhóm 10% cao nhất, tính trên các session đã xong của cùng nguồn |
 | Session đáng soi | `ReviewCandidate`, `ReviewReason` | Session Reading | (211) Session tool gợi ý cho AI soi, kèm lý do đo được. Không phải phát hiện |
 | Tên riêng | `PrivateNames` | Session Reading | (211) Tên target make, script, task, agent của dự án; trong hợp đồng chỉ là mã `loại#băm`, chữ thật chỉ hiện trên máy admin |
+| Hồ sơ session | `SessionDossier` | Session Reading | (212) Dòng thời gian kèm trích đoạn đã che của **một** session: thứ duy nhất AI của tool đọc, và cũng đúng là bản admin xem trước |
+| Trích đoạn | `SpokenEntry`, `maskSpoken` | Session Reading | (212) Phần đầu đã che của một câu: user gõ, Claude nói với user, hoặc lời giao việc cho agent |
+| Giữ lại (câu) | `Withheld` | Session Reading | (212) Câu không cho chữ nào vào hồ sơ vì còn nghi có bí mật, hoặc vì ra lệnh cho AI đọc hồ sơ; vẫn có chỗ trong diễn biến |
+| Lời sửa, lời nhắc | `CorrectionCue` | Session Reading | (212) Dấu cho thấy user có vẻ phải sửa hoặc dặn Claude. Là đề cử theo mặt chữ, không phải kết luận |
+| Dự án được phép | `AllowedProject`, `ProjectAccess` | Session Reading | (212) Thư mục admin cho AI soi; mặc định không có. Một session chỉ được phép khi mọi dòng của nó ở trong đó |
+| Từ riêng | `PrivateTerms` | Session Reading | (212) Chữ phải che ở mọi câu: admin khai (tên khách hàng, người) hoặc tool tự biết từ thư mục, nhánh, repo. Khác **Tên riêng** (tên script, agent) |
+| Bí danh | `aliases` của `BuiltDossier` | Session Reading | (212) `agent-1`, `make-2`: thay cho tên riêng trong hồ sơ; tên thật chỉ hiện trên máy admin |
 | Lệnh đo session | `session-scan` | Session Reading | (200, 201) Lệnh cho điểm dừng 1; màn hình chỉ có số đếm và mã, chỉ ghi file khi được yêu cầu |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |

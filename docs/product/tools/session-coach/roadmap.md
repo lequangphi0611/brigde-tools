@@ -275,7 +275,7 @@ Bản thử logic đo thời gian đã viết ngoài repo và chỉ chạy trên
 ## Câu hỏi mở theo story (cho analyst)
 
 - 211 (đã trả lời trong spec): đã kết thúc là không có dòng mới trong một giờ; nghỉ là quá 30 phút; một session nhiều task chia theo nhánh git, mơ hồ thì không cho số; PR tạo ngoài `gh`, `glab`, MCP chỉ biết nhờ dòng gắn PR, không có số tới lúc tạo.
-- 212: trần độ dài hồ sơ (cấu hình CLI hiện giới hạn 30 000 ký tự mặc định cho việc dịch, tối đa 200 000); chọn trích đoạn nào khi vượt trần.
+- 212 (đã trả lời trong spec): trần 24 000 ký tự, vừa cấu hình CLI mặc định 30 000; vượt thì bỏ câu Claude nói giữa chừng trước, giữ lời sửa của user tới cuối.
 - 203: gói kiến thức và lời nhắc dài gửi bằng cách nào, vì prompt hệ thống đang truyền qua tham số dòng lệnh của Claude CLI; user sửa file hồ sơ trước khi gửi thì có nhận không.
 - 204: nhận ra "đã sang máy khác" bằng cách nào.
 - 205: giữ dòng thời gian bao lâu; phần nào của 201 bỏ khi đã có cách lưu mới.
@@ -295,4 +295,3 @@ Roadmap chung, README sản phẩm, hướng dẫn tool đã sửa theo hướng
 | File | Đổi thành |
 |---|---|
 | `docs/domain/ubiquitous-language.md` | Thuật ngữ mới, thêm cùng story tạo ra chúng |
-| ADR-0081 | Ghi phần bị ADR-0085 thay, khi viết 0085 |
