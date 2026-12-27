@@ -46,6 +46,8 @@ export interface CommandRun {
   /** Test, lint, typecheck, build… */
   readonly check: boolean;
   readonly outcome: RunOutcome;
+  /** Lệnh đã chạy tới hết, dù xanh, đỏ hay chưa rõ. `false`: bị chặn, quá giờ, bị ngắt, chưa chạy được, chạy nền; `ms` khi đó không phải một lần chạy. */
+  readonly finished: boolean;
   readonly background: boolean;
   /** Dài hơn hạn giờ của lệnh: `ms` có thể gồm chờ duyệt. */
   readonly overLimit: boolean;
@@ -75,9 +77,9 @@ export interface RedLoop {
   /** Thời gian của session chính từ lần đỏ đầu tới lúc xanh (hoặc lần chạy cuối), trừ lúc nghỉ. */
   readonly ms: number;
   readonly reds: number;
-  /** Đã xanh lại trong session này. */
+  /** Đã thấy **chính lệnh này**, trên phần đó hoặc cả bộ, xanh lại. `false` không có nghĩa là bỏ dở: có thể một lệnh khác (`make verify`) đã xanh. */
   readonly closed: boolean;
-  /** Số lần chạy lại mà không thấy sửa gì ở giữa. */
+  /** Số lần chạy lại đúng thứ vừa chạy mà không thấy sửa gì ở giữa. */
   readonly withoutEdit: number;
 }
 
@@ -132,10 +134,12 @@ export interface WorkItem {
   readonly joinedBy: "branch" | "pull_request" | "session";
   readonly parts: ReadonlyArray<{ readonly session: string; readonly from: number; readonly to: number }>;
   readonly pullRequest: PullRequestMark["evidence"] | null;
-  /** Trống khi `phasesMissing` khác `null`. Không có PR thì `check` kéo tới hết và không có `after_pr`. */
+  /**
+   * Trống khi `phasesMissing` khác `null`. `start_unclear`: session chuyển thẳng từ việc trước sang mà không rõ câu nào giao việc này.
+   * Ở nhánh chung thì tính từ câu đầu tiên user gõ, kể cả khi mấy câu đầu là chuyện khác. Không có PR thì `check` kéo tới hết và không có `after_pr`. */
   readonly phases: readonly WorkPhase[];
-  readonly phasesMissing: "no_edit" | "pull_request_time_unknown" | "start_not_read" | null;
-  /** Thời gian làm việc tới lúc tạo PR. `null` khi không thấy lúc tạo (`linked` không tính), hoặc quá một phần ba là chưa rõ. */
+  readonly phasesMissing: "no_edit" | "pull_request_time_unknown" | "start_not_read" | "start_unclear" | null;
+  /** Thời gian làm việc tới lúc tạo PR **đầu tiên** của việc. `null` khi không thấy lúc tạo (`linked` không tính), hoặc quá một phần ba là chưa rõ. */
   readonly toPullRequestMs: number | null;
 }
 
@@ -155,7 +159,7 @@ export interface CommandBaseline {
   readonly unclear: number;
   /** Không được chạy; không tính vào `runMs`. */
   readonly blocked: number;
-  /** Một lần chạy đo được, không kể lần quá hạn giờ; `null` khi không có lần nào. */
+  /** Một lần chạy tới hết và đo được, không kể lần quá hạn giờ; `null` khi không có lần nào. */
   readonly runMs: Spread | null;
   /** Session chính chờ lệnh này bao lâu, trong các session có chạy nó. */
   readonly waitMs: Spread | null;

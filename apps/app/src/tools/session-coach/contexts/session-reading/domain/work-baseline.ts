@@ -68,7 +68,7 @@ export function baselineOf(all: readonly SessionTimeline[], items: readonly Work
         failed: rows.filter((r) => r.c.outcome === "failed").length,
         unclear: rows.filter((r) => r.c.outcome === "unknown").length,
         blocked: rows.filter((r) => r.c.outcome === "blocked").length,
-        runMs: spreadOf(numbers(rows.map((r) => (r.c.outcome === "blocked" || r.c.overLimit ? null : r.c.ms)))),
+        runMs: spreadOf(numbers(rows.map((r) => (!r.c.finished || r.c.overLimit ? null : r.c.ms)))),
         waitMs: spreadOf(wait),
         total: wait.reduce((a, b) => a + b, 0),
       };

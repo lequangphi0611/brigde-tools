@@ -37,7 +37,8 @@ Scenario: AC-2 Không phân biệt được thì là unknown, kèm lý do
 Scenario: AC-3 Kết quả lệnh: xanh, đỏ, bị chặn, bị từ chối, chưa rõ
   Then lệnh kiểm (test, lint, typecheck, build, make verify…) chỉ là xanh khi mã thoát nói lên điều đó, hoặc khi output có dòng tổng kết nói về cả lần chạy
   And lệnh nhiều bước (make verify, build), Go, Cargo và output đã lọc dòng thì một dòng tổng kết không đủ để gọi là xanh
-  And lệnh ghép đỏ chỉ là đỏ khi output nói lệnh kiểm đỏ; quá giờ, bị ngắt, không có chương trình, `cd` hỏng là chưa rõ
+  And lệnh ghép đỏ chỉ là đỏ khi output nói lệnh kiểm đỏ; quá giờ, bị ngắt, không có chương trình hay script, không có test nào, `cd` hỏng là chưa rõ
+  And mỗi lần chạy có cờ `finished`: lệnh đã chạy tới hết hay chưa
   And mã thoát bị che ("pnpm test | tail", "pnpm test; echo xong") mà output không nói gì là chưa rõ
   And hook chạy hộ thì theo câu đánh dấu admin khai (201 AC-13); chưa khai thì chưa rõ, không gọi là bị chặn
   And nhãn lệnh tách "make verify" với "make mutation", và chạy cả bộ với chạy một phần ("[một phần]")
@@ -49,9 +50,9 @@ Scenario: AC-4 Từ nhận task tới PR
   And không biết nhánh thì việc chỉ gồm session đó; cùng gắn một PR thì vẫn nối; hai nhánh khác tên thì không bao giờ nối
   And lúc tạo PR lấy từ lệnh hay tool tạo PR chạy xong (created); không thấy thì từ dòng Claude Code ghi session gắn với PR (linked)
   And chia chặng: understand (tới lần sửa file đầu), change (tới lần chạy lệnh kiểm đầu sau đó), check (tới PR), after_pr
-  And không chia được thì nói lý do: no_edit, pull_request_time_unknown, start_not_read (phần đầu cũ hơn khoảng ngày được đọc); không thấy PR thì check kéo tới hết
-  And lệnh tạo PR hỏng mà mã thoát bị che, PR có sẵn từ trước, PR của repo khác thì không phải `created`
-  And chỉ có số "tới lúc tạo PR" khi thấy lúc tạo, PR tạo sau lần sửa đầu, và phần chưa rõ không quá một phần ba
+  And không chia được thì nói lý do: no_edit, pull_request_time_unknown, start_not_read (phần đầu của một session cũ hơn khoảng ngày được đọc), start_unclear (chuyển thẳng từ nhánh việc trước sang mà không rõ câu nào giao việc này); không thấy PR thì check kéo tới hết
+  And lệnh tạo PR hỏng mà mã thoát bị che, PR có sẵn từ trước, PR của repo khác, của nhánh khác hay của agent ở worktree riêng thì không phải `created`
+  And chỉ có số "tới lúc tạo PR" khi thấy lúc tạo, PR tạo sau lần sửa đầu, việc không gồm nhiều PR ở nhánh chung, và phần chưa rõ không quá một phần ba
 
 Scenario: AC-5 Agent và việc chạy nền
   Then thời gian agent lấy từ lúc file riêng của nó có hoạt động, không từ lời gọi; không nối được file thì là null và file lẻ đếm ở unlinkedAgents
@@ -59,15 +60,16 @@ Scenario: AC-5 Agent và việc chạy nền
   And lệnh chạy nền không có thời gian chạy và không có kết quả, vì log chỉ ghi lúc khởi động
 
 Scenario: AC-6 Vòng đỏ rồi sửa rồi chạy lại
-  Then mỗi lệnh kiểm đỏ mở một vòng, xanh cả bộ thì đóng; chạy một phần mà xanh chỉ đóng vòng chưa từng đỏ cả bộ
+  Then mỗi lệnh kiểm đỏ mở một vòng cho đúng phần được chọn (cả bộ, hay file nào); chính phần đó hoặc cả bộ xanh thì đóng
+  And cả bộ đang đỏ mà chạy riêng một file thì vẫn là vòng đó, và file ấy xanh thì chưa đóng
   And lệnh ghép xanh đóng vòng của từng lệnh trong nó
   And mỗi luồng (session chính, từng agent), mỗi thư mục hay gói là một vòng riêng; sang nhánh của việc khác thì vòng cũ dừng ở "chưa xanh"
-  And đếm số lần chạy lại mà giữa hai lần không thấy sửa file và không có lệnh nào có thể đổi file
+  And đếm số lần chạy lại đúng thứ vừa chạy mà giữa hai lần không thấy sửa file và không có lệnh nào có thể đổi file
 
 Scenario: AC-7 Mức thường gặp
   Then tính trong từng nguồn, trên session đã xong (không có dòng mới trong một giờ), do người mở, làm việc từ 5 phút
   And có số giữa và mốc 10% cao nhất cho: thời gian làm việc, tỉ lệ từng loại, từng lệnh theo dự án, từng loại agent, từng chặng
-  And lần bị chặn, lần quá hạn giờ và lần chạy chồng không vào thời gian một lần chạy
+  And chỉ lần chạy tới hết, đo được và trong hạn giờ mới vào thời gian một lần chạy
   And dưới 5 session thì enough là false
 
 Scenario: AC-8 Session đáng soi
@@ -93,7 +95,7 @@ Scenario: AC-10 Không lộ chữ
 | AC-1, AC-2 | unit | `…/domain/lane-time.test.ts`, `…/application/build-timelines.test.ts` |
 | AC-3 | unit | `…/domain/run-outcome.test.ts`, `…/domain/work-command.test.ts`, `…/application/build-timelines.test.ts` |
 | AC-4, AC-5 | unit | `…/application/build-timelines.test.ts`, `…/domain/transcript-line.test.ts` |
-| AC-6, AC-7, AC-8 | unit | `…/application/build-timelines.test.ts` (gồm nhóm "không nói sai mà tự tin": mỗi lỗi review vòng 1 một test) |
+| AC-6, AC-7, AC-8 | unit | `…/application/build-timelines.test.ts` (hai nhóm "không nói sai mà tự tin": lỗi của hai vòng review) |
 | AC-9 | unit | `…/domain/hook-run-suggestion.test.ts`, `…/application/build-timelines.test.ts` |
 | AC-10 | unit | `…/application/build-timelines.test.ts`, `apps/app/src/architecture.test.ts` (L20) |
 
@@ -141,6 +143,10 @@ Không có route HTTP. Kiểu ở `apps/app/src/tools/session-coach/shared/timel
 
 - Lệnh nằm trong chuỗi (`bash -c "pnpm test"`, `wsl … "…"`) không được mở ra: nhãn là `bash`, không tính là lệnh kiểm.
 - Giá trị rời của cờ đứng trước tên script (`pnpm --reporter dot test`) bị đọc là tên script, như 201; sửa thì đổi nhãn của 201.
+- Việc bắt đầu ở một session cũ hơn khoảng ngày rồi làm tiếp ở session mới: file cũ không được mở nên không biết là thiếu, số tới PR hụt. Đọc khoảng ngày rộng (30 ngày) thì ít gặp.
+- Một nhánh dùng cho nhiều PR: chỉ có số tới PR đầu, phần sau nằm ở `after_pr`.
+- Ở nhánh chung, mấy câu hỏi chuyện khác trước khi giao task vẫn tính vào chặng understand.
+- Lệnh lint, typecheck chạy trên một file không có dấu "[một phần]" ở nhãn; vòng đỏ vẫn phân biệt theo file.
 - Hai session chạy song song trên một máy làm chậm nhau: không đo.
 
 ## Câu hỏi mở
@@ -169,4 +175,5 @@ Transcript trong test là tự dựng. Test xanh **không** chứng minh số đ
 | 4 Implement | 2026-12-27 | Orchestrator tự làm theo `.claude/agents/implementer.md`. Bản thử ngoài repo chỉ dùng tham khảo |
 | 5 Verify | 2026-12-27 | typecheck, unit và luật kiến trúc xanh ở máy cloud; CI xanh ở bản đầu (8747e36). Chưa chạy trên transcript thật |
 | 6 Review | 2026-12-27 | Độc lập: reviewer và một lượt thử phá riêng, chỉ đọc — CHANGES_REQUESTED: 7 chỗ tool nói sai mà tự tin (PR hỏng tính là đã tạo, lệnh ghép đỏ đổ cho test, agent chạy cùng lúc tính là chạy lại, việc nền qua đêm tính là chờ lệnh…), 12 chỗ nên sửa. Đã sửa hết, trừ các giới hạn ghi ở "Ngoài phạm vi" |
+| 6 Review vòng 2 | 2026-12-27 | Độc lập, kèm 36 đột biến — CHANGES_REQUESTED: 8 chỗ (PR có sẵn, vòng đỏ gộp các file test khác nhau, lệnh bị giết tính là đỏ, sang thẳng nhánh mới hụt thời gian, PR của nhánh khác…). Đã sửa hết và thêm test; chạy lại 46 đột biến, chỉ còn một đột biến tương đương |
 | 5b Dùng thử | 2026-12-27 | Bỏ qua: không có UI |

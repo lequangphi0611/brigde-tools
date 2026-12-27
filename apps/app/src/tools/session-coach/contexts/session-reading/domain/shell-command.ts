@@ -77,6 +77,8 @@ export interface ParsedToken {
   readonly text: string;
   /** Có phần nằm trong nháy: không bao giờ là tên chương trình hay lệnh con biết trước, trừ khi trùng danh sách. */
   readonly quoted: boolean;
+  /** Chữ thô, gồm cả phần trong nháy và `$(…)`. Chỉ để so hai lệnh với nhau ở bộ nhớ, không bao giờ thành nhãn. */
+  readonly raw: string;
 }
 
 /** Bỏ thân heredoc và here-string: trong đó là dữ liệu, không phải lệnh. */
@@ -130,12 +132,14 @@ function splitChain(raw: string, shell: ShellName, splitBackground = false): rea
   let pipeline: Array<readonly ParsedToken[]> = [];
   let current: ParsedToken[] = [];
   let text = "";
+  let whole = "";
   let quoted = false;
   let started = false;
   let depth = 0;
   const endToken = (): void => {
-    if (started) current.push({ text, quoted });
+    if (started) current.push({ text, quoted, raw: whole });
     text = "";
+    whole = "";
     quoted = false;
     started = false;
   };
@@ -155,6 +159,7 @@ function splitChain(raw: string, shell: ShellName, splitBackground = false): rea
       const next = s.charAt(++i);
       if (next !== "\n") {
         text += next;
+        whole += next;
         started = true;
       }
       continue;
@@ -162,6 +167,7 @@ function splitChain(raw: string, shell: ShellName, splitBackground = false): rea
     if (c === '"' || c === "'") {
       for (i++; i < s.length && s.charAt(i) !== c; i++) {
         if (s.charAt(i) === escape && c === '"') i++;
+        whole += s.charAt(i);
       }
       quoted = true;
       started = true;
@@ -171,10 +177,12 @@ function splitChain(raw: string, shell: ShellName, splitBackground = false): rea
       depth++;
       i++;
       text += "$";
+      whole += "$(";
       started = true;
       continue;
     }
     if (depth > 0) {
+      whole += c;
       if (c === "(") depth++;
       else if (c === ")") depth--;
       continue;
@@ -209,6 +217,7 @@ function splitChain(raw: string, shell: ShellName, splitBackground = false): rea
     else if (c === "(" || c === ")" || c === "{") endToken();
     else {
       text += c;
+      whole += c;
       started = true;
     }
   }
@@ -353,8 +362,10 @@ export interface CommandPart {
   readonly afterOr: boolean;
   /** Output đi qua lệnh lọc dòng hay chỉ lấy phần đầu: dòng tổng kết còn lại không nói đủ. */
   readonly filtered: boolean;
-  /** Thư mục của lệnh `cd` gần nhất đứng trước; `null` khi không có hoặc nằm trong nháy. */
+  /** Thư mục mà các lệnh `cd` đứng trước dẫn tới, chữ thô; `null` khi không có. */
   readonly directory: string | null;
+  /** Mọi chữ của đoạn lệnh này, chữ thô. */
+  readonly raws: readonly string[];
 }
 
 export interface CommandChain {
@@ -381,6 +392,9 @@ function writesFile(tokens: readonly ParsedToken[]): boolean {
   });
 }
 
+/** `cd a && cd b` là `a/b`; đường dẫn tuyệt đối, `~`, biến và `-` thì bắt đầu lại. */
+const joined = (before: string | null, to: string): string => (before === null || /^(?:[\\/~$%-]|[A-Za-z]:)/.test(to) ? to : `${before}/${to}`);
+
 /** Tóm tắt phần còn lại của một lệnh chạy hộ mà 201 chưa nhận ra (`docker compose run --rm app pytest`). */
 export function innerCommand(tokens: readonly ParsedToken[]): Pick<CommandPart, "label" | "role" | "own"> {
   const s = summarize(tokens);
@@ -397,7 +411,9 @@ export function commandChain(raw: string, shell: ShellName): CommandChain {
   const parts = links.flatMap(({ pipeline, next }, i): CommandPart[] => {
     const first = pipeline[0] ?? [];
     const program = first[0] === undefined ? "" : programOf(first[0]);
-    if (program === "cd" || program === "pushd" || program === "set-location") directory = first.find((t, k) => k > 0 && !t.text.startsWith("-"))?.text || null;
+    if (program === "cd" || program === "pushd" || program === "set-location") directory = joined(directory, first.find((t, k) => k > 0 && (t.raw === "-" || !t.raw.startsWith("-")))?.raw ?? "~");
+    // Không theo được ngăn xếp thư mục: `$…` là "không biết ở đâu".
+    if (program === "popd") directory = "$popd";
     const s = summarizePipeline(pipeline);
     if (s.setup) return [];
     const at = Math.max(0, pipeline.findIndex((segment) => summarize(segment).label === s.label));
@@ -415,6 +431,7 @@ export function commandChain(raw: string, shell: ShellName): CommandChain {
         afterOr,
         filtered: pipeline.slice(at + 1).some((segment) => segment[0] !== undefined && LINE_FILTERS.has(programOf(segment[0]))),
         directory,
+        raws: (pipeline[at] ?? []).map((t) => t.raw),
       },
     ];
   });

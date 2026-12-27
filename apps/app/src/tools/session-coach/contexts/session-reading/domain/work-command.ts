@@ -8,8 +8,6 @@ import { OTHER, commandChain, innerCommand, summarizeCommand, type CommandPart, 
  */
 export interface WorkCommand {
   readonly label: string;
-  /** Nhãn không kèm phần "chạy một phần", để nối các lần chạy của cùng một lệnh kiểm. */
-  readonly base: string;
   /** Test, lint, typecheck, build…: đỏ rồi sửa rồi chạy lại là vòng làm việc. */
   readonly check: boolean;
   /** Lệnh test có chỉ file hay tên test, không phải chạy cả bộ. */
@@ -20,16 +18,34 @@ export interface WorkCommand {
   readonly mixed: boolean;
   /** Dòng tổng kết trong output đủ để tin: đúng một chương trình test, không bị lọc dòng. */
   readonly summaryTells: boolean;
-  /** `sure`: mã thoát nói lên việc tạo PR; `hidden`: phải thấy địa chỉ PR mới tin; `null`: không tạo PR của việc này. */
-  readonly createsPullRequest: "sure" | "hidden" | null;
+  readonly createsPullRequest: PullRequestCommand | null;
   /** Lời gọi trả về trước khi lệnh xong. */
   readonly detached: boolean;
   /** Có thể đã đổi file mà không qua tool sửa file. */
   readonly mayEdit: boolean;
   /** Chỉ để dựng server hay theo dõi file: không bao giờ "xong". */
   readonly service: boolean;
-  /** Chỗ lệnh chạy, chữ thô: thư mục `cd` tới và gói được chọn. Chỉ để so hai lần chạy với nhau, không ra khỏi bộ nhớ. */
-  readonly place: { readonly directory: string | null; readonly scope: string };
+  /** Từng lệnh kiểm trong chuỗi; trống khi `check` là `false`. */
+  readonly checks: readonly CheckTarget[];
+}
+
+/** Lệnh kiểm nào, chạy ở đâu, trên phần nào: chữ thô, chỉ để so hai lần chạy với nhau, không ra khỏi bộ nhớ. */
+export interface CheckTarget {
+  readonly base: string;
+  /** Thư mục `cd` tới. */
+  readonly directory: string | null;
+  /** Gói được chọn (`--filter`, `-C`…). */
+  readonly scope: string;
+  /** File hay tên test được chọn; trống là chạy cả bộ. */
+  readonly select: string;
+}
+
+export interface PullRequestCommand {
+  /** `sure`: mã thoát nói lên việc tạo PR; `hidden`: phải thấy địa chỉ PR mới tin. */
+  readonly how: "sure" | "hidden";
+  readonly directory: string | null;
+  /** Nhánh ghi rõ trong lệnh (`--head`), chữ thô. */
+  readonly head: string | null;
 }
 
 export type PrivateNameKind = "make" | "script" | "task" | "agent";
@@ -68,6 +84,7 @@ const TEST_PROGRAMS = words("vitest jest mocha ava pytest tox playwright cypress
 const TEST_SUBS = words("cargo go dotnet deno turbo nx");
 /** Chữ đứng sau tên chương trình test mà không thu hẹp phần được chạy. */
 const TEST_VERBS = words("run test tests unit e2e . ./... :: -- test/ tests/ src/ src");
+const CHECK_VALUE_FLAGS = words("-c --config --ext -p --project -f --format --max-warnings --ignore-path --cache-location --target --filter -F --parser --resolve-plugins-relative-to -o --output-file");
 const TEST_VALUE_FLAGS = words("--config -c --reporter --reporters --outputFile --project --workers --maxWorkers --pool --environment --root --dir --retries --timeout --testTimeout --cov --cov-report --tb --maxfail --durations -n -j -o -w --workspace");
 const NARROWING = words("-t -k -g -m -run -p --package --testNamePattern --grep --filter --testPathPattern --tests --lf --last-failed --changed --related --onlyChanged --shard --only");
 const NARROWING_PREFIX = /^(?:--(?:testNamePattern|grep|filter|testPathPattern|tests|changed|shard|package|only)=|-Dtest=|-Dit\.test=|-run=)/;
@@ -75,6 +92,8 @@ const NO_RUN = /^(?:--version|--help|-h|--list|--listTests|--collect-only|--dry-
 const NO_RUN_SUBS: Readonly<Record<string, ReadonlySet<string>>> = { playwright: words("install install-deps codegen show-report open show-trace merge-reports"), cypress: words("open install verify info cache") };
 const FIXERS = /^(?:--fix|--write|--fix-all|--unsafe-fixes|-u|--update|--updateSnapshot|--apply)$/;
 const FIXER_LABEL = /(?:^| )(?:format|fmt|black|ktlintFormat|spotlessApply)(?:$| )|:fix$/;
+const FORGE_GROUPS = words("pr mr issue run ci release workflow repo");
+const FORGE_ACTIONS = words("create view checks merge list comment edit diff review ready status close reopen checkout watch rerun download run delete note approve");
 const SERVICES = /(?:^| )(?:dev|start|up|serve|watch|preview|bootRun|storybook|logs)(?:$| |#)/;
 const SCRIPT_FILE = /\.(?:sh|bash|zsh|mjs|cjs|js|ts|py|rb|ps1)$/i;
 const RUNNERS = words("bash sh zsh node tsx ts-node deno bun python python3 py ruby pwsh powershell perl");
@@ -132,6 +151,11 @@ function refine(p: Pick<CommandPart, "label" | "role" | "own">, names: PrivateNa
   if (own === null) return same;
   if (own.args.some((t) => NO_RUN.test(t.text)) || NO_RUN_SUBS[own.program]?.has(own.args[0]?.text ?? "") === true) return { ...same, check: false };
   if (own.program === "make") return makeLabel(own, names);
+  if (own.program === "gh" || own.program === "glab") {
+    // Chờ CI (`gh pr checks --watch`) và tạo PR là hai chuyện khác nhau.
+    const [group, action] = positionals(own.args, words("-R --repo")).map((t) => t.text);
+    return group !== undefined && action !== undefined && FORGE_GROUPS.has(group) && FORGE_ACTIONS.has(action) ? { ...same, label: `${own.program} ${group} ${action}` } : same;
+  }
   if (/^(?:gradlew?|mvnw?)$/.test(own.program)) return jvmLabel(own, names);
   if (PACKAGE_MANAGERS.has(own.program)) {
     const script = own.args[0];
@@ -140,7 +164,7 @@ function refine(p: Pick<CommandPart, "label" | "role" | "own">, names: PrivateNa
     // `test:unit` và `test:e2e` là hai lệnh khác nhau; script tên lạ thì chỉ còn mã.
     return { label: names.code(p.label.includes(" ") && !p.label.endsWith(" run") ? p.label : own.program, script.text), check: same.check };
   }
-  const script = RUNNERS.has(own.program) ? positionals(own.args).find((t) => t.text !== "") : { text: own.program, quoted: false };
+  const script = RUNNERS.has(own.program) ? positionals(own.args).find((t) => t.text !== "") : { text: own.program, quoted: false, raw: own.program };
   if (p.label !== OTHER && !RUNNERS.has(own.program)) return same;
   if (script === undefined || !SCRIPT_FILE.test(script.text)) return same;
   return { label: names.code("script", nameOf(script)), check: same.check };
@@ -158,7 +182,7 @@ function unwrap(p: CommandPart): CommandPart {
     const inner = own.args.length > i + 1 ? innerCommand(own.args.slice(i + 1)) : null;
     return inner === null || inner.label === OTHER ? p : { ...p, ...inner };
   }
-  if (own.program === "yarn" && own.args[0]?.text === "workspace" && own.args.length > 2) return { ...p, ...innerCommand([{ text: "yarn", quoted: false }, ...own.args.slice(2)]) };
+  if (own.program === "yarn" && own.args[0]?.text === "workspace" && own.args.length > 2) return { ...p, ...innerCommand([{ text: "yarn", quoted: false, raw: "yarn" }, ...own.args.slice(2)]) };
   return p;
 }
 
@@ -190,19 +214,29 @@ function isComposeService({ own }: CommandPart): boolean {
   return (has("up") && !has("-d", "--detach", "--wait")) || (has("logs") && has("-f", "--follow"));
 }
 
-function pullRequestPart(p: CommandPart): "sure" | "hidden" | null {
+/** Phần được chọn của một lệnh kiểm. Lệnh test chạy cả bộ, và lệnh khác không nêu file nào hay chỉ nêu `.`, thì trống. */
+function selectOf(p: CommandPart, label: string): string {
+  if (p.own === null || /^(?:make|gradlew?|mvnw?)$/.test(p.own.program)) return isPartial(p) ? p.raws.join(" ") : "";
+  const args = PACKAGE_MANAGERS.has(p.own.program) ? p.own.args.slice(1) : p.own.args;
+  if (isTest(p)) return isPartial(p) ? args.map((t) => t.raw).join(" ") : "";
+  const named = new Set(label.split(" "));
+  return positionals(args, CHECK_VALUE_FLAGS).map((t) => t.raw).filter((t) => !/^(?:\.\/?|\.\/\.\.\.|--|check)$/.test(t) && !named.has(t)).join(" ");
+}
+
+function pullRequestPart(p: CommandPart): PullRequestCommand | null {
   if (p.own === null) return null;
   const { program, args } = p.own;
   const [group, action] = positionals(args, words("-R --repo")).map((t) => t.text);
   const creates = (program === "gh" && group === "pr" && action === "create") || (program === "glab" && group === "mr" && action === "create");
   // `-R` là repo khác; `--web` mở trình duyệt chứ chưa tạo; sau `||` thì không biết có chạy không.
   if (!creates || p.afterOr || args.some((t) => /^(?:--help|-h|--dry-run|--web|-w|-R|--repo(?:=.*)?)$/.test(t.text))) return null;
-  return p.exitShown ? "sure" : "hidden";
+  const flag = args.findIndex((t) => /^(?:--head|-H|--source-branch|-s)(?:=|$)/.test(t.raw));
+  const head = flag < 0 ? null : args[flag]?.raw.includes("=") === true ? (args[flag]?.raw.replace(/^[^=]*=/, "") ?? "") : (args[flag + 1]?.raw ?? "");
+  return { how: p.exitShown ? "sure" : "hidden", directory: p.directory, head };
 }
 
 const SCOPE_FLAGS = words("--filter -F -C --dir --prefix --cwd --workspace -w -p --project --directory -pl");
-function scopeOf(raw: string): string {
-  const tokens = raw.split(/\s+/);
+function scopeOf(tokens: readonly string[]): string {
   return tokens.flatMap((t, i) => (SCOPE_FLAGS.has(t) ? [`${t} ${tokens[i + 1] ?? ""}`] : /^--(?:filter|dir|prefix|cwd|workspace|project)=/.test(t) ? [t] : [])).join(" ");
 }
 
@@ -214,20 +248,20 @@ export function workCommandOf(raw: string, shell: ShellName, names: PrivateNames
   const shown = checks.length > 0 ? checks : acting.length > 0 ? acting : parts;
   const labels = [...new Set(shown.map((x) => x.r.label))];
   const base = chain.polls ? "sleep" : labels.length === 0 ? summarizeCommand(raw, shell).label : `${labels.slice(0, MAX_SHOWN).join(" + ")}${labels.length > MAX_SHOWN ? " + …" : ""}`;
-  const partial = checks.length > 0 && checks.every((x) => isPartial(x.p));
+  const marked = [...new Set(checks.map((x) => (isPartial(x.p) ? `${x.r.label} [một phần]` : x.r.label)))];
   const only = checks.length === 1 ? checks[0] : undefined;
   return {
-    label: partial ? `${base} [một phần]` : base,
-    base,
+    label: chain.polls || marked.length === 0 ? base : `${marked.slice(0, MAX_SHOWN).join(" + ")}${marked.length > MAX_SHOWN ? " + …" : ""}`,
     check: checks.length > 0,
-    partial,
+    partial: checks.length > 0 && checks.every((x) => isPartial(x.p)),
     exitShown: shown.every((x) => x.p.exitShown),
     mixed: checks.length > 0 && parts.length > checks.length,
-    summaryTells: only !== undefined && parts.length === 1 && isTest(only.p) && !only.p.filtered && !MANY_STEPS.test(only.r.label),
+    // `npm test` nhiều bước mà bước sau hỏng thì npm và yarn có thể không in gì.
+    summaryTells: only !== undefined && parts.length === 1 && isTest(only.p) && !/^(?:npm|yarn)$/.test(only.p.own?.program ?? "") && !only.p.filtered && !MANY_STEPS.test(only.r.label),
     createsPullRequest: parts.map((x) => pullRequestPart(x.p)).find((x) => x !== null) ?? null,
     detached: shown.some((x) => x.p.detached) && !chain.waits,
     mayEdit: chain.writes || parts.some((x) => (x.r.check ? FIXER_LABEL.test(x.r.label) || /:fix$/.test(x.p.own?.args[0]?.text ?? "") || (x.p.own?.args.some((t) => FIXERS.test(t.text)) ?? false) : x.p.role === "normal" || x.p.role === "check")),
     service: SERVICES.test(base) || parts.some((x) => isComposeService(x.p)),
-    place: { directory: shown[0]?.p.directory ?? null, scope: scopeOf(raw) },
+    checks: checks.map((x) => ({ base: x.r.label, directory: x.p.directory, scope: scopeOf(x.p.raws), select: selectOf(x.p, x.r.label) })),
   };
 }

@@ -40,14 +40,16 @@ interface Call {
   end: number | null;
   outcome: RunOutcome;
   byHook: boolean;
+  finished: boolean;
   background: boolean;
   readonly timeoutMs: number | null;
   readonly shell: ShellName | null;
   readonly command: WorkCommand | null;
   /** Tool sửa file của dự án. */
   readonly edits: boolean;
-  /** Tool MCP tạo PR. */
-  readonly opensPullRequest: boolean;
+  /** Tool MCP tạo PR: nhánh ghi trong lời gọi, trống khi không ghi. */
+  readonly opensPullRequest: { readonly head: string | null } | null;
+  readonly branch: string | null;
   /** Tool chờ một việc nền: id của việc đó. */
   readonly waitsFor: string | null;
   readonly cwd: string | null;
@@ -65,7 +67,8 @@ interface Session {
   readonly agents: Map<string, Lane>;
   readonly branches: BranchMark[];
   readonly links: Array<{ at: number | null; key: string }>;
-  readonly created: Array<{ from: number; at: number; key: string | null }>;
+  /** `agentBranch`: agent tạo PR đang đứng ở nhánh nào; không có khi session chính tự tạo. */
+  readonly created: Array<{ from: number; at: number; key: string | null; agentBranch?: string | null }>;
   startCut: boolean;
 }
 
@@ -81,6 +84,8 @@ const MCP_PULL_REQUEST = /^mcp__.*create_(?:pull|merge)_request$/;
 const PULL_REQUEST_URL = /https?:\/\/[^\s"'<>]{1,200}?\/([^\s"'<>/]{1,100}\/[^\s"'<>/]{1,100})\/(?:-\/)?(?:pull|merge_requests)\/(\d{1,9})/;
 /** Lệnh tạo PR in địa chỉ trên một dòng riêng; địa chỉ nằm giữa câu khác là PR có sẵn mà lệnh khác nhắc tới. */
 const PULL_REQUEST_LINE = /^[ \t]*(https?:\/\/[^\s"'<>]{1,300}\/(?:pull|merge_requests)\/\d{1,9})[ \t]*$/gm;
+/** `gh` và `glab` báo PR có sẵn, rồi in địa chỉ của nó. Tên PR chứa "already exists" thì không phải câu này. */
+const ALREADY_EXISTS = /^[^\n]{0,40}\ba pull request for branch [^\n]*already exists:?[ \t]*$|\bopen merge request already exists for this source branch\b/im;
 const MAX_HOOK_TEXTS = 5_000;
 const MAX_LINE_CHARS = 300;
 
@@ -91,6 +96,14 @@ export const projectRoot = (project: string): string => project.replace(/--claud
 function pullRequestKey(text: string): string | null {
   const m = PULL_REQUEST_URL.exec(text) ?? /^([^\s#]{0,200})#(\d{1,9})$/.exec(text);
   return m === null ? null : `${m[1]}#${m[2]}`.toLowerCase();
+}
+
+/** Kết quả của tool MCP là JSON có thể nhắc PR khác trong phần mô tả: chỉ tin trường địa chỉ, hoặc khi cả kết quả chỉ nhắc một PR. */
+function mcpPullRequestUrl(text: string): string | undefined {
+  const named = /"(?:html_url|web_url)"\s*:\s*"(https?:[^"\s]{1,300}\/(?:pull|merge_requests)\/\d{1,9})"/.exec(text)?.[1];
+  if (named !== undefined) return named;
+  const all = [...text.slice(0, 20_000).matchAll(new RegExp(PULL_REQUEST_URL, "g"))].map((m) => m[0]);
+  return new Set(all.map(pullRequestKey)).size === 1 ? all[0] : undefined;
 }
 
 const lineOf = (s: TimelineSource): string => `${s.endOffset}|${s.file}`;
@@ -158,11 +171,11 @@ export class TimelineCollector {
       case "tool_use":
         if (at === null || this.calls.has(event.toolUseId)) return;
         if (mark !== undefined) mark.calls = true;
-        this.addCall(event, lane, at, s.header.cwd);
+        this.addCall(event, lane, at, s.header);
         return;
       case "tool_result":
         if (mark !== undefined) mark.kind = "result";
-        if (at !== null) this.closeCall(event, session, at);
+        if (at !== null) this.closeCall(event, session, at, s);
         return;
       case "machine_text":
         if (mark === undefined) return;
@@ -178,7 +191,7 @@ export class TimelineCollector {
     }
   }
 
-  private addCall(e: Extract<SessionEvent, { kind: "tool_use" }>, lane: Lane, start: number, cwd: string | null): void {
+  private addCall(e: Extract<SessionEvent, { kind: "tool_use" }>, lane: Lane, start: number, { cwd, branch }: LineHeader): void {
     const shell = shellCallOf(e);
     const command = shell === null ? null : workCommandOf(shell.command, shell.shell, this.names);
     const agent = e.tool === "Agent" || e.tool === "Task";
@@ -193,12 +206,14 @@ export class TimelineCollector {
       end: null,
       outcome: "unknown",
       byHook: false,
+      finished: false,
       background: e.input.run_in_background === true || command?.detached === true,
       timeoutMs: typeof timeout === "number" && Number.isFinite(timeout) ? timeout : null,
       shell: shell?.shell ?? null,
       command,
       edits: EDIT_TOOLS.has(e.tool) && !NOT_PROJECT_FILE.test(inputText(e.input, "file_path", "notebook_path") ?? ""),
-      opensPullRequest: MCP_PULL_REQUEST.test(e.tool),
+      opensPullRequest: MCP_PULL_REQUEST.test(e.tool) ? { head: inputText(e.input, "head", "source_branch", "sourceBranch") } : null,
+      branch,
       waitsFor: WAIT_TOOLS.has(e.tool) ? inputText(e.input, "task_id", "bash_id", "agentId", "agent_id") : null,
       cwd,
       taskId: null,
@@ -207,7 +222,7 @@ export class TimelineCollector {
     this.calls.set(e.toolUseId, c);
   }
 
-  private closeCall(e: Extract<SessionEvent, { kind: "tool_result" }>, session: Session, at: number): void {
+  private closeCall(e: Extract<SessionEvent, { kind: "tool_result" }>, session: Session, at: number, s: TimelineSource): void {
     const c = this.calls.get(e.toolUseId);
     if (c === undefined || c.end !== null) return;
     c.end = Math.max(at, c.start);
@@ -220,21 +235,26 @@ export class TimelineCollector {
       // Lệnh chạy nền trả về ngay: chưa biết xanh hay đỏ.
       c.outcome = c.background && !e.isError ? "unknown" : judged.outcome;
       c.byHook = judged.byHook;
+      c.finished = judged.finished && !c.background;
       if (refusal?.reason === "hook" && this.hookTexts.length < MAX_HOOK_TEXTS) this.hookTexts.push(firstLines(refusal.text).map((l) => l.slice(0, MAX_LINE_CHARS)));
     } else c.outcome = refusal === null ? "passed" : refusal.reason === "user_refused" ? "refused" : refusal.reason === "hook" || refusal.reason === "permission" || refusal.reason === "invalid_input" ? "blocked" : "failed";
-    this.notePullRequest(c, e, session);
+    this.notePullRequest(c, e, session, s);
   }
 
-  private notePullRequest(c: Call, e: Extract<SessionEvent, { kind: "tool_result" }>, session: Session): void {
-    const how = c.opensPullRequest ? "sure" : (c.command?.createsPullRequest ?? null);
-    if (c.end === null || c.background || how === null || c.outcome === "failed" || c.outcome === "blocked" || c.outcome === "refused") return;
+  private notePullRequest(c: Call, e: Extract<SessionEvent, { kind: "tool_result" }>, session: Session, s: TimelineSource): void {
+    const by = c.command?.createsPullRequest ?? null;
+    if (c.end === null || c.background || (by === null && c.opensPullRequest === null) || c.outcome === "failed" || c.outcome === "blocked" || c.outcome === "refused") return;
     // `cd ../docs && gh pr create`: PR của repo khác.
-    if (c.command !== null && !sameTree(c.cwd, c.command.place.directory)) return;
+    if (by !== null && !sameTree(c.cwd, by.directory)) return;
+    // `--head nhánh-khác`: PR của việc khác. `git checkout -b x && gh pr create` thì nhánh đổi ngay trong lệnh.
+    const head = (by === null ? (c.opensPullRequest?.head ?? null) : by.head)?.replace(/^[^:]*:/, "") ?? null;
+    if (head !== null && !head.startsWith("$") && head !== c.branch && head !== s.header.branch) return;
     // Hook chạy hộ trả kết quả bằng đường lỗi nhưng `outcome` là `passed`.
     if (e.isError && c.outcome !== "passed") return;
-    const url = c.opensPullRequest ? PULL_REQUEST_URL.exec(e.text)?.[0] : [...e.text.slice(-20_000).matchAll(PULL_REQUEST_LINE)].at(-1)?.[1];
-    if (url === undefined && (how !== "sure" || c.outcome !== "passed" || /already exists|failed|aborted/i.test(e.text))) return;
-    session.created.push({ from: c.start, at: c.end, key: url === undefined ? null : pullRequestKey(url) });
+    if (ALREADY_EXISTS.test(e.text)) return;
+    const url = by === null ? mcpPullRequestUrl(e.text) : [...e.text.slice(-20_000).matchAll(PULL_REQUEST_LINE)].at(-1)?.[1];
+    if (url === undefined && (by?.how === "hidden" || c.outcome !== "passed" || /already exists|failed|aborted/i.test(e.text))) return;
+    session.created.push({ from: c.start, at: c.end, key: url === undefined ? null : pullRequestKey(url), ...(s.subagent ? { agentBranch: s.header.branch } : {}) });
   }
 
   finish(): CollectedTimelines {
@@ -312,11 +332,12 @@ function resolved(cwd: string | null, target: string | null): string | null {
   }
   return out.join("/");
 }
-/** `target` vẫn nằm trong hay bao ngoài thư mục đang làm; không biết thì coi là có. */
+/** `target` vẫn nằm trong hay bao ngoài thư mục đang làm; không đọc được `target` thì coi là không. */
 function sameTree(cwd: string | null, target: string | null): boolean {
-  if (cwd === null || target === null) return true;
+  if (target === null || /^\$\(git rev-parse --show-toplevel\)$/.test(target)) return true;
+  if (cwd === null) return false;
   const [from, to] = [`${resolved(cwd, null)}/`, resolved(cwd, target)];
-  return to === null || from.startsWith(`${to}/`) || `${to}/`.startsWith(from);
+  return to !== null && (from.startsWith(`${to}/`) || `${to}/`.startsWith(from));
 }
 
 function timelineOf(id: string, s: Session, waited: ReadonlyMap<string, Waited>): SessionTimeline | null {
@@ -346,9 +367,9 @@ function timelineOf(id: string, s: Session, waited: ReadonlyMap<string, Waited>)
       if (c.command === null) return [];
       const known = c.end !== null && !c.background && c.outcome !== "refused";
       const ms = known && heldUpBy(c, lane).length === 0 ? (c.end as number) - c.start : null;
-      const run: CommandRun = { start: c.start - t0, ms, label: c.label, check: c.command.check, outcome: c.outcome, background: c.background, overLimit: known && (c.end as number) - c.start > limitOf(c), byHook: c.byHook, agent: linked.get(lane) ?? null, inAgent: lane !== s.main };
-      const { directory, scope } = c.command.place;
-      return [{ run, command: c.command, end: c.end === null ? null : c.end - t0, lane: k, place: `${resolved(c.cwd, directory) ?? directory ?? ""}|${scope}` }];
+      const run: CommandRun = { start: c.start - t0, ms, label: c.label, check: c.command.check, outcome: c.outcome, finished: c.finished, background: c.background, overLimit: known && (c.end as number) - c.start > limitOf(c), byHook: c.byHook, agent: linked.get(lane) ?? null, inAgent: lane !== s.main };
+      const checks = c.command.checks.map((x) => ({ base: x.base, place: `${resolved(c.cwd, x.directory) ?? x.directory ?? ""}|${x.scope}`, select: x.select }));
+      return [{ run, checks, mayEdit: c.command.mayEdit, end: c.end === null ? null : c.end - t0, lane: k }];
     }),
   );
   runs.sort((a, b) => a.run.start - b.run.start);
@@ -388,6 +409,8 @@ function taskStarts(marks: readonly BranchMark[]): readonly number[] {
 
 const NEAR_MS = 5 * 60_000;
 
+const branchAt = (marks: readonly BranchMark[], at: number): string | null => [...marks].sort((a, b) => a.at - b.at).filter((m) => m.at <= at).at(-1)?.branch ?? null;
+
 /** Gộp hai nguồn tin: lệnh tạo PR thấy được, và dòng Claude Code ghi session gắn với PR. Thấy lúc tạo thì tin lúc đó. */
 function pullRequestsOf(s: Session, t0: number, t1: number): readonly PullRequestMark[] {
   const links = new Map<string, number | null>();
@@ -397,6 +420,11 @@ function pullRequestsOf(s: Session, t0: number, t1: number): readonly PullReques
   }
   const out: PullRequestMark[] = [];
   for (const c of [...s.created].sort((a, b) => a.at - b.at)) {
+    // Agent ở worktree riêng tạo PR cho nhánh của nó, không phải nhánh session đang đứng.
+    if (c.agentBranch !== undefined && (c.agentBranch === null || c.agentBranch !== branchAt(s.branches, c.from))) continue;
+    // Session đã gắn với PR này từ trước khi gọi lệnh: PR có sẵn.
+    const linkedAt = c.key === null ? undefined : links.get(c.key);
+    if (typeof linkedAt === "number" && linkedAt < c.from) continue;
     const key = c.key ?? [...links].find(([, at]) => at !== null && Math.abs(at - c.at) <= NEAR_MS)?.[0] ?? null;
     if (key !== null) links.delete(key);
     const code = key === null ? null : codeOf(key);

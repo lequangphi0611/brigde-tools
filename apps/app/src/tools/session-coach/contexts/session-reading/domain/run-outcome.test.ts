@@ -62,11 +62,45 @@ describe("judgeRun (211 AC-3)", () => {
     ["pnpm typecheck", "Exit code 2\na.ts(1,1): error TS1", "failed"],
   ])("chuỗi đỏ chưa chắc lệnh kiểm đỏ: %s · %j → %s", (command, text, outcome) => expect(judge(command, text, true).outcome).toBe(outcome));
 
+  // Vòng review 2.
+  it.each([
+    ["timeout 120 pnpm test", "Exit code 124\n RUN v3"],
+    ["pnpm test", "Exit code 126\nx"],
+    ["pnpm test", "Exit code 127\nx"],
+    ["pnpm test", "Exit code 137\nKilled"],
+    ["pnpm test", "Exit code 143\nCommand timed out after 2m 0.0s"],
+    ["make verify", "Exit code 2\nmake: *** No rule to make target 'verify'.  Stop."],
+    ["pnpm test", "Exit code 1\n ERR_PNPM_NO_SCRIPT  Missing script: test"],
+    ["pnpm install && pnpm test", "Exit code 1\n ERR_PNPM_OUTDATED_LOCKFILE\n ELIFECYCLE  Command failed"],
+    ["npm run lint", 'Exit code 1\nnpm error Missing script: "lint"'],
+    ["pnpm test", 'Exit code 254\n ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command "vitest" not found'],
+    ["pnpm vitest run x.test.ts", "Exit code 1\nNo test files found, exiting with code 1"],
+  ])("lệnh kiểm chưa chạy hay bị giết thì chưa rõ, và không phải một lần chạy: %s · %j", (command, text) => expect(judge(command, text, true)).toMatchObject({ outcome: "unknown", finished: false }));
+
+  it.each([
+    ["pnpm build && pnpm test && pnpm deploy:prod", "Exit code 1\n Test Files  3 passed (3)\n ELIFECYCLE  Command failed", true, "unknown"],
+    ["make test && make deploy", "Exit code 2\nmake: *** [Makefile:9: deploy] Error 1", true, "unknown"],
+    ["pnpm test && node deploy.js; echo exit: $?", " Test Files  3 passed (3)\nexit: 1", false, "unknown"],
+    ["pnpm test && git push", "Exit code 1\n Test Files  3 passed (3)\nFound 2 errors in fixture\n ! [rejected]", true, "unknown"],
+    ["pnpm lint && git push", "Exit code 1\n✖ 3 problems (3 errors, 0 warnings)", true, "failed"],
+    ["make verify", "Exit code 2\nmake: *** [Makefile:5: verify] Error 2", true, "failed"],
+    ["pnpm -r test", "Exit code 1\na: No test files found\n Tests  2 failed | 3 passed (5)", true, "failed"],
+  ])("câu báo hỏng chung không đổ cho lệnh kiểm: %s · %j", (command, text, error, outcome) => expect(judge(command, text, error).outcome).toBe(outcome));
+
+  it.each([
+    ["pnpm test | tail", " Test Files  3 passed (3)\n ELIFECYCLE  Test failed.", "failed"],
+    ["bun test | tail", 'error: script "test" exited with code 1', "failed"],
+    ["yarn test | tail", " Test Files  3 passed (3)\nerror Command failed with exit code 1.", "failed"],
+    ["npm test | tail", " Test Files  3 passed (3)", "unknown"],
+    ["pytest -q | tail", "5 passed in 0.31s\nERROR: Coverage failure: total of 70 is less than fail-under=80", "failed"],
+    ["npx vitest run --typecheck | tail", " Test Files  3 passed (3)\n Type Errors  2 errors", "failed"],
+  ])("đỏ sau một dòng xanh: %s · %j → %s", (command, text, outcome) => expect(judge(command, text).outcome).toBe(outcome));
+
   it("hook chạy hộ: theo câu đánh dấu; chưa khai thì chưa rõ, không gọi là bị chặn", () => {
-    expect(judge("make verify", hook("[đã chạy hộ] make verify: đạt"), true)).toEqual({ outcome: "passed", byHook: true });
-    expect(judge("make verify", hook("[đã chạy hộ] make verify: hỏng"), true)).toEqual({ outcome: "failed", byHook: true });
-    expect(judge("make verify", hook("không được chạy lệnh này"), true)).toEqual({ outcome: "blocked", byHook: true });
-    expect(judge("make verify", hook("không được chạy lệnh này"), true, [])).toEqual({ outcome: "unknown", byHook: true });
+    expect(judge("make verify", hook("[đã chạy hộ] make verify: đạt"), true)).toEqual({ outcome: "passed", finished: true, byHook: true });
+    expect(judge("make verify", hook("[đã chạy hộ] make verify: hỏng"), true)).toEqual({ outcome: "failed", finished: true, byHook: true });
+    expect(judge("make verify", hook("không được chạy lệnh này"), true)).toEqual({ outcome: "blocked", finished: false, byHook: true });
+    expect(judge("make verify", hook("không được chạy lệnh này"), true, [])).toEqual({ outcome: "unknown", finished: false, byHook: true });
   });
 
   it("thiếu quyền, sai tham số là bị chặn; user từ chối; bị ngắt là chưa rõ", () => {

@@ -67,6 +67,13 @@ function during(c: LaneCall & { readonly end: number }, at: number): Slice {
   return c.end - c.start > FILE_TOOL_LIMIT_MS ? slice("unknown", null, "slow_file_tool") : slice("claude");
 }
 
+/** Loại đáng nói nhất. Cùng loại mà một lời gọi đang im thì lời gọi đang có hoạt động cho biết session chờ gì. */
+function foremost(live: ReadonlyArray<LaneCall & { readonly end: number }>, at: number): Slice {
+  const top = Math.max(...live.map((c) => PRIORITY[c.kind]));
+  const said = live.filter((c) => PRIORITY[c.kind] === top).map((c) => during(c, at));
+  return said.find((s) => s.kind !== "unknown") ?? (said[0] as Slice);
+}
+
 const hasEnd = (c: LaneCall): c is LaneCall & { readonly end: number } => c.end !== null;
 
 /** `marks` không cần xếp sẵn. Mốc `start` của đoạn trả về là epoch ms. */
@@ -89,7 +96,7 @@ export function splitLane(marks: readonly LaneMark[], calls: readonly LaneCall[]
     while (row + 1 < rows.length && (rows[row + 1] as LaneMark).at <= a) row++;
     while (call < done.length && (done[call] as LaneCall).start <= a) live.push(done[call++] as LaneCall & { readonly end: number });
     live = live.filter((c) => c.end > a);
-    const now = live.length > 0 ? during(live.reduce((x, y) => (PRIORITY[y.kind] > PRIORITY[x.kind] ? y : x)), a) : gap(rows, row, a, background, lost);
+    const now = live.length > 0 ? foremost(live, a) : gap(rows, row, a, background, lost);
     const p = out.at(-1);
     if (p !== undefined && p.start + p.ms === a && p.kind === now.kind && p.label === now.label && p.why === now.why) out[out.length - 1] = { ...p, ms: b - p.start };
     else out.push({ ...now, start: a, ms: b - a });

@@ -102,9 +102,31 @@ describe("workCommandOf (211 AC-3)", () => {
   ])("%s: mã thoát nói lên kết quả = %s", (raw, shown) => expect(of(raw).exitShown).toBe(shown));
 
   it("nhận lệnh tạo PR; xem, liệt kê, thử thì không", () => {
-    for (const c of ["gh pr create --fill", "git push && gh pr create -t 'a' -b \"$(cat <<'EOF'\nx\nEOF\n)\"", "glab mr create"]) expect([c, of(c).createsPullRequest]).toEqual([c, "sure"]);
-    for (const c of ["gh pr create --fill 2>&1 | tail -3", "gh pr create; echo xong"]) expect([c, of(c).createsPullRequest]).toEqual([c, "hidden"]);
+    for (const c of ["gh pr create --fill", "git push && gh pr create -t 'a' -b \"$(cat <<'EOF'\nx\nEOF\n)\"", "glab mr create"]) expect([c, of(c).createsPullRequest?.how]).toEqual([c, "sure"]);
+    for (const c of ["gh pr create --fill 2>&1 | tail -3", "gh pr create; echo xong"]) expect([c, of(c).createsPullRequest?.how]).toEqual([c, "hidden"]);
     for (const c of ["gh pr view 3", "gh pr view || gh pr create --fill", "gh pr create -R a/khac", "gh pr create --web", "gh pr create --help", "gh pr create --dry-run", "echo 'gh pr create'", "gh issue create"]) expect([c, of(c).createsPullRequest]).toEqual([c, null]);
+  });
+
+  it("thư mục và nhánh của PR; `cd` cộng dồn, đọc được cả trong nháy", () => {
+    const pr = (c: string): unknown => of(c).createsPullRequest;
+    expect(pr('cd "/w/docs" && gh pr create --head feat/z')).toEqual({ how: "sure", directory: "/w/docs", head: "feat/z" });
+    expect(pr("cd a && cd 'b c' && gh pr create --head=me:feat/z")).toEqual({ how: "sure", directory: "a/b c", head: "me:feat/z" });
+    expect(pr("cd a && popd && gh pr create")).toMatchObject({ directory: "$popd" });
+    expect(pr("pnpm test && cd ../docs && gh pr create")).toMatchObject({ directory: "../docs" });
+  });
+
+  it("từng lệnh kiểm trong chuỗi có chỗ chạy và phần được chọn riêng", () => {
+    expect(of("mkdir -p dist && pnpm --filter web test a.test.ts && npx eslint src/a.ts").checks).toEqual([
+      { base: "pnpm test", directory: null, scope: "--filter web", select: "a.test.ts" },
+      { base: "eslint", directory: null, scope: "", select: "src/a.ts" },
+    ]);
+    expect(of("pnpm lint && pnpm test 'a b.test.ts'")).toMatchObject({ label: "pnpm lint + pnpm test [một phần]", partial: false });
+    for (const c of ["npx eslint .", "npx tsc --noEmit", "cargo clippy", "go vet ./...", "pnpm vitest run", "ruff check .", "make verify"]) expect([c, of(c).checks[0]?.select]).toEqual([c, ""]);
+    expect(of("git push").checks).toEqual([]);
+  });
+
+  it("chờ CI, xem PR và tạo PR là các nhãn khác nhau", () => {
+    expect(["gh pr checks 5 --watch", "gh run watch 1", "gh pr create -f", "gh -R a/b pr view", "gh api x", "gh pr bí-mật"].map((c) => of(c).label)).toEqual(["gh pr checks", "gh run watch", "gh pr create", "gh pr view", "gh api", "gh pr"]);
   });
 
   it("lệnh kiểm có sửa file, và ghi file bằng chuyển hướng, đều là có thể đã sửa", () => {
