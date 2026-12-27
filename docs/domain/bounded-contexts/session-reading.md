@@ -2,10 +2,10 @@
 
 - Vị trí code: `apps/app/src/tools/session-coach/contexts/session-reading` (tạo ở 200)
 - Loại: Supporting (của tool); dùng lại được ngoài app
-- Quyết định: ADR-0080 (nguồn transcript), ADR-0081 (tín hiệu đã che)
+- Quyết định: ADR-0080 (nguồn transcript), ADR-0081 (tín hiệu đã che), ADR-0084 (dòng thời gian)
 
 ## Trách nhiệm
-Đọc transcript Claude Code trên chính máy chạy app, tách prompt người gõ, lời gọi tool và kết quả, đếm những gì không hiểu; rút tín hiệu (lỗi shell lặp, prompt lặp, lệnh bị từ chối), che bí mật và gom nhóm. Không biết gì về cấu hình harness, không gọi AI, không lưu. Chưa có bảng, chưa có event.
+Đọc transcript Claude Code trên chính máy chạy app, tách prompt người gõ, lời gọi tool và kết quả, đếm những gì không hiểu; rút tín hiệu (lỗi shell lặp, prompt lặp, lệnh bị từ chối), che bí mật và gom nhóm; dựng dòng thời gian từng session, nối session thành việc tới PR, tính mức thường gặp và gợi ý session đáng soi. Không biết gì về cấu hình harness, không gọi AI, không lưu. Chưa có bảng, chưa có event.
 
 ## Model
 | Khái niệm | Code | Ghi chú |
@@ -18,9 +18,15 @@
 | Tín hiệu, chỗ vướng | `FrictionSignal`, `FrictionPattern`, `SignalReport` | Hợp đồng ra ngoài context, ở `shared/signals/friction-signal.ts` của tool |
 | Bộ thu tín hiệu | `SignalCollector`, `ExtractSignals` | Nối kết quả với lời gọi sau khi đọc hết; loại trừ dự án trước khi gom |
 | Nhãn lệnh, loại lỗi | `summarizeCommand`, `classifyShellError`, `verdictOf` | Danh sách cho phép; lỗi bình thường (test đỏ, tìm không thấy, dò file) không thành tín hiệu |
-| Lệnh bị từ chối | `refusalOf`, `hookOutcomeOf`, `HookRunRule` | Kết quả lỗi không có mã thoát: hook, quyền, sai tham số…; hook chạy lệnh hộ tách khỏi hook chặn thật nhờ câu đánh dấu người dùng khai |
+| Lệnh bị từ chối | `refusalOf`, `hookResultOf`, `HookRunRule` | Kết quả lỗi không có mã thoát: hook, quyền, sai tham số…; hook chạy lệnh hộ tách khỏi hook chặn thật nhờ câu đánh dấu người dùng khai |
 | Lỗi chưa hiểu | `tellingLine`, `maskOutputLine`, `UnknownGroup` | Chỉ cho file mẫu trên máy người dùng; giữ từ theo danh sách `domain/error-words.ts` |
 | Che, gom prompt | `maskPrompt`, `normalizePrompt`, `groupPrompts` | Bộ bí mật giả ở `domain/testing/secret-samples.ts` |
+| Dòng thời gian | `SessionTimeline`, `TimelineCollector`, `splitLane` | Hợp đồng ở `shared/timeline/session-timeline.ts` của tool; chỉ số và nhãn. `BuildTimelines` là cửa vào |
+| Tên lệnh, kết quả lệnh | `WorkCommand`, `judgeRun` | Cụ thể hơn `CommandSummary`; xanh phải có bằng chứng |
+| Vòng đỏ | `RedLoop`, `redLoops` | Theo từng lệnh kiểm trong một session |
+| Việc, chặng | `WorkItem`, `WorkPhase`, `workItems` | Các đoạn session cùng nhánh git; chia tới lúc tạo PR |
+| Mức thường gặp, session đáng soi | `WorkBaseline`, `ReviewCandidate` | Trong từng nguồn; gợi ý xem ở đâu, không phải phát hiện |
+| Tên riêng, gợi ý câu đánh dấu | `PrivateNames`, `HookRunSuggestion` | Chữ thô, ở phần `local` của `BuiltTimelines`: chỉ hiện trên máy admin |
 
 ## Invariant
 - Mỗi dòng không trống được đếm đúng một lần trong `lines`, hoặc ở `partialTails` khi là đuôi đang ghi dở.
@@ -30,6 +36,10 @@
 - Câu của hook và dòng output không nằm trong `SignalReport`.
 - Chưa khai câu đánh dấu thì không kết quả nào từ hook được gọi là "bị chặn".
 - Đổi luật phân loại, danh sách chương trình, cách che hay ngưỡng gom thì tăng `RULES_VERSION`.
+- Các đoạn của một dòng thời gian nối liền, không chồng, cộng lại bằng cả session; `unknown` luôn kèm lý do.
+- Hợp đồng dòng thời gian không có chữ của transcript; tên riêng chỉ là mã `loại#băm`.
+- Hai nhánh git khác tên không bao giờ thành một việc.
+- Đổi luật chia thời gian hay ngưỡng thì tăng `TIMELINE_VERSION`.
 - Hai nguồn không bao giờ gộp chung một chỗ vướng.
 - Không theo liên kết bên trong nguồn, không mở UNC nào ngoài WSL; chỉ thêm lại dấu phân cách ở đầu cho host WSL.
 

@@ -93,6 +93,37 @@ describe("lời gọi và kết quả tool (200 AC-3)", () => {
   });
 });
 
+describe("phần dòng thời gian cần (211 AC-1, AC-4, AC-5)", () => {
+  const launched = (o: object, text = "ok", isError = false) => (eventsOf(toolResult("t1", text, isError, o as Record<string, unknown>))[0] as Extract<SessionEvent, { kind: "tool_result" }>).launched;
+
+  it("kết quả của agent và lệnh chạy nền kèm id; kết quả thường thì không", () => {
+    expect(launched({ toolUseResult: { status: "completed", agentId: "a1" } })).toEqual({ id: "a1", background: false });
+    expect(launched({ toolUseResult: { status: "async_launched", agentId: "a1" } })).toEqual({ id: "a1", background: true });
+    expect(launched({ toolUseResult: { backgroundTaskId: "b1" } })).toEqual({ id: "b1", background: true });
+    expect(launched({}, "Command running in background with ID: b2. Output is being written to: /x")).toEqual({ id: "b2", background: true });
+    expect(launched({}, "Command did not complete within its 120s timeout and was moved to the background (ID: b3).")).toEqual({ id: "b3", background: true });
+    for (const r of [{}, { toolUseResult: "Error: x" }, { toolUseResult: { agentId: "../x" } }, { toolUseResult: { stdout: "" } }]) expect(launched(r)).toBeUndefined();
+    expect(launched({}, "Command running in background with ID: b2", true)).toBeUndefined();
+  });
+
+  it("thông báo việc nền: có status mới là xong; dòng của Monitor thì chưa", () => {
+    const note = (inner: string) => `<task-notification>\n<task-id>b1</task-id>\n${inner}\n</task-notification>`;
+    expect(eventsOf(prompt(note("<status>completed</status>")))).toEqual([{ kind: "machine_text", task: { id: "b1" } }]);
+    expect(eventsOf(prompt(note("<status>failed</status>"), { origin: { kind: "task-notification" } }))).toEqual([{ kind: "machine_text", task: { id: "b1" } }]);
+    expect(eventsOf(prompt(note("<summary>Monitor event: x</summary>")))).toEqual([{ kind: "machine_text" }]);
+    expect(eventsOf(metadata("attachment", { attachment: { type: "queued_command", commandMode: "task-notification", prompt: note("<status>completed</status>") } }))).toEqual([{ kind: "machine_text", task: { id: "b1" } }]);
+  });
+
+  it("session gắn với PR, nhánh git, dòng của bên nào", () => {
+    expect(eventsOf(metadata("pr-link", { prNumber: 3, prUrl: "https://x/a/b/pull/3" }))).toEqual([{ kind: "pull_request", pullRequest: "https://x/a/b/pull/3" }]);
+    expect(eventsOf(metadata("pr-link", { prNumber: 3, prRepository: "a/b" }))).toEqual([{ kind: "pull_request", pullRequest: "a/b#3" }]);
+    expect(eventsOf(metadata("pr-link"))).toEqual([]);
+    expect(parseTranscriptLine(prompt("a", { gitBranch: "feat/x" }), false)).toMatchObject({ from: "user", header: { branch: "feat/x" } });
+    for (const gitBranch of ["", "HEAD", 3, undefined]) expect(parseTranscriptLine(prompt("a", { gitBranch }), false)).toMatchObject({ header: { branch: null } });
+    expect(parseTranscriptLine(toolUse("t", "Read", {}), false)).toMatchObject({ from: "assistant" });
+  });
+});
+
 describe("dòng lạ (200 AC-4)", () => {
   it.each(["{", "", "[]", "3", "null", '"x"'])("không phải JSON object: %j", (t) => expect(parseTranscriptLine(t, false)).toEqual({ kind: "bad_json" }));
 

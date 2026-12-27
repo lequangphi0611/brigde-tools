@@ -415,6 +415,15 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Mã dự án | `ProjectCode` | Session Reading | (201) Mã băm của tên thư mục dự án, để đếm; không gửi AI, không dùng để loại trừ |
 | Nhãn lệnh | `CommandSummary` | Session Reading | (201) Tên chương trình và lệnh con trong danh sách biết trước (`pnpm install`), `multi`, hoặc `other` |
 | File mẫu | `samples-….md` | Session Reading | (201) Tối đa 20 chỗ vướng để admin xem tay ở điểm dừng 1, thêm tối đa 10 lệnh bị từ chối; mỗi lần chạy một file, trong thư mục `.session-coach` của người dùng |
+| Dòng thời gian | `SessionTimeline`, `TimeSegment`, `TimeKind` | Session Reading | (211) Một session chia thành các đoạn, mỗi lúc thuộc đúng một loại: Claude làm, chờ lệnh, chờ agent, chờ tool khác, chờ user, nghỉ, chưa rõ. Chỉ số và nhãn |
+| Chưa rõ (dòng thời gian) | `unknown`, `UnknownReason` | Session Reading | (211) Khoảng mà transcript không đủ để biết là gì, luôn kèm lý do; là kết quả hợp lệ, không được đoán thay |
+| Việc (session) | `WorkItem` | Session Reading | (211) Các đoạn session cùng dự án và cùng nhánh git, thường kết thúc bằng một PR. Khác **Việc** của Todo |
+| Chặng | `WorkPhase` | Session Reading | (211) Hiểu và lên kế hoạch; sửa; kiểm và sửa tới PR; sau PR |
+| Lúc tạo PR | `PullRequestMark` | Session Reading | (211) `created`: thấy lệnh hay tool tạo PR chạy xong; `linked`: chỉ thấy Claude Code ghi session gắn với PR |
+| Vòng đỏ | `RedLoop` | Session Reading | (211) Một lệnh kiểm (test, lint, build…) đỏ, sửa, chạy lại tới khi xanh |
+| Mức thường gặp | `WorkBaseline`, `Spread` | Session Reading | (211) Số giữa và mốc của nhóm 10% cao nhất, tính trên các session đã xong của cùng nguồn |
+| Session đáng soi | `ReviewCandidate`, `ReviewReason` | Session Reading | (211) Session tool gợi ý cho AI soi, kèm lý do đo được. Không phải phát hiện |
+| Tên riêng | `PrivateNames` | Session Reading | (211) Tên target make, script, task, agent của dự án; trong hợp đồng chỉ là mã `loại#băm`, chữ thật chỉ hiện trên máy admin |
 | Lệnh đo session | `session-scan` | Session Reading | (200, 201) Lệnh cho điểm dừng 1; màn hình chỉ có số đếm và mã, chỉ ghi file khi được yêu cầu |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |

@@ -19,7 +19,7 @@ class Feed {
   }
   add(e: SessionEvent, w: Where = {}): this {
     const at = w.at === undefined ? `2026-12-20T00:00:${String(this.n++ % 60).padStart(2, "0")}Z` : w.at;
-    const header: LineHeader = { uuid: null, at: at === null ? null : Date.parse(at), sessionId: w.session === undefined ? S(1) : w.session, cwd: w.cwd ?? null, version: null, entrypoint: w.entrypoint ?? "cli", sidechain: false, forked: false };
+    const header: LineHeader = { uuid: null, at: at === null ? null : Date.parse(at), sessionId: w.session === undefined ? S(1) : w.session, cwd: w.cwd ?? null, version: null, entrypoint: w.entrypoint ?? "cli", sidechain: false, forked: false, branch: null };
     this.collector.take(e, { header, project: w.project ?? "-du-an", file: w.file ?? "/x/f.jsonl" });
     return this;
   }

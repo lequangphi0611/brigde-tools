@@ -15,6 +15,8 @@ export interface LineHeader {
   readonly sidechain: boolean;
   /** Dòng nằm trong file tách từ session khác (`/branch`, `--fork-session`). */
   readonly forked: boolean;
+  /** Nhánh git lúc ghi dòng, chữ thô; `null` khi không ở repo git hoặc HEAD rời. */
+  readonly branch: string | null;
 }
 
 /**
@@ -26,9 +28,22 @@ export type SessionEvent =
   | { readonly kind: "prompt"; readonly text: string; readonly evidence: PromptEvidence }
   | { readonly kind: "slash_command"; readonly name: string }
   /** Chữ ở vai user nhưng do Claude Code tạo: tóm tắt compact, lượt hẹn giờ, output lệnh, thông báo, dấu bị ngắt. */
-  | { readonly kind: "machine_text" }
+  | { readonly kind: "machine_text"; readonly task?: FinishedTask }
   | { readonly kind: "tool_use"; readonly toolUseId: string; readonly tool: string; readonly input: Readonly<Record<string, unknown>> }
-  | { readonly kind: "tool_result"; readonly toolUseId: string; readonly isError: boolean; readonly text: string };
+  | { readonly kind: "tool_result"; readonly toolUseId: string; readonly isError: boolean; readonly text: string; readonly launched?: LaunchedTask }
+  /** Claude Code ghi session này gắn với một PR. `pullRequest` là chữ thô. */
+  | { readonly kind: "pull_request"; readonly pullRequest: string };
+
+/** Claude Code báo một việc chạy nền đã kết thúc. */
+export interface FinishedTask {
+  readonly id: string;
+}
+
+/** Lời gọi có id riêng: agent (chờ hay chạy nền), hoặc lệnh được chuyển sang chạy nền. */
+export interface LaunchedTask {
+  readonly id: string;
+  readonly background: boolean;
+}
 
 export interface ShellCall {
   readonly shell: "bash" | "powershell";
@@ -49,7 +64,9 @@ export type TranscriptLine =
   | { readonly kind: "unknown_type"; readonly type: string | null; readonly header: LineHeader }
   | { readonly kind: "bad_shape"; readonly reason: BadShapeReason; readonly header: LineHeader }
   | { readonly kind: "metadata"; readonly header: LineHeader; readonly events: readonly SessionEvent[] }
-  | { readonly kind: "message"; readonly header: LineHeader; readonly events: readonly SessionEvent[] };
+  | { readonly kind: "message"; readonly from: MessageSide; readonly header: LineHeader; readonly events: readonly SessionEvent[] };
+
+export type MessageSide = "assistant" | "user";
 
 /** Dòng phụ đã biết. Thiếu một loại thì chỉ làm `unknownType` tăng. */
 const METADATA_TYPES: ReadonlySet<string> = new Set([
@@ -106,6 +123,7 @@ function headerOf(o: Json): LineHeader {
     entrypoint: str(o.entrypoint),
     sidechain: o.isSidechain === true,
     forked: o.forkedFrom !== undefined && o.forkedFrom !== null,
+    branch: o.gitBranch === "HEAD" ? null : str(o.gitBranch),
   };
 }
 
@@ -122,7 +140,7 @@ export function parseTranscriptLine(text: string, inSubagentFile: boolean): Tran
   const fromHumanSide = !inSubagentFile && !header.sidechain;
   if (o.type === "user") return userLine(o, header, fromHumanSide);
   if (o.type === "assistant") return assistantLine(o, header);
-  if (typeof o.type === "string" && METADATA_TYPES.has(o.type)) return { kind: "metadata", header, events: fromHumanSide ? [...queuedPrompt(o), ...localCommand(o)] : [] };
+  if (typeof o.type === "string" && METADATA_TYPES.has(o.type)) return { kind: "metadata", header, events: fromHumanSide ? [...queuedPrompt(o), ...localCommand(o), ...pullRequestLink(o)] : [] };
   return { kind: "unknown_type", type: str(o.type), header };
 }
 
@@ -149,7 +167,7 @@ function assistantLine(o: Json, header: LineHeader): TranscriptLine {
     if (id === null || tool === null || !isObject(b.input)) return { kind: "bad_shape", reason: "tool_use_fields", header };
     events.push({ kind: "tool_use", toolUseId: id, tool, input: b.input });
   }
-  return { kind: "message", header, events };
+  return { kind: "message", from: "assistant", header, events };
 }
 
 const USER_BLOCKS: ReadonlySet<unknown> = new Set(["text", "tool_result", "image", "document"]);
@@ -164,13 +182,54 @@ function userLine(o: Json, header: LineHeader, fromHumanSide: boolean): Transcri
     if (b.type !== "tool_result") continue;
     const id = str(b.tool_use_id);
     if (id === null) return { kind: "bad_shape", reason: "tool_result_fields", header };
-    results.push({ kind: "tool_result", toolUseId: id, isError: b.is_error === true, text: resultText(b.content) });
+    const text = resultText(b.content);
+    const launched = launchedTask(o.toolUseResult, text, b.is_error === true);
+    results.push({ kind: "tool_result", toolUseId: id, isError: b.is_error === true, text, ...(launched === null ? {} : { launched }) });
   }
   // Chữ đi cùng kết quả tool là phần Claude Code thêm vào (vd dấu bị ngắt), không phải prompt.
-  if (results.length > 0 || !fromHumanSide) return { kind: "message", header, events: results };
+  if (results.length > 0 || !fromHumanSide) return { kind: "message", from: "user", header, events: results };
   const texts = blocks.flatMap((b) => (b.type === "text" && typeof b.text === "string" ? [b.text] : []));
   const event = promptEvent(o, texts);
-  return { kind: "message", header, events: event === null ? [] : [event] };
+  return { kind: "message", from: "user", header, events: event === null ? [] : [event] };
+}
+
+const TASK_ID = /^[\w-]{1,80}$/;
+
+/**
+ * Trường `toolUseResult` của Agent có `agentId`, của lệnh chạy nền có `backgroundTaskId`; bản cũ hơn chỉ ghi trong chữ. Id là tên file
+ * `agent-<id>.jsonl` hoặc id trong thông báo kết thúc.
+ */
+function launchedTask(raw: unknown, text: string, isError: boolean): LaunchedTask | null {
+  const r = isObject(raw) ? raw : {};
+  const known = (id: unknown): id is string => typeof id === "string" && TASK_ID.test(id);
+  if (known(r.backgroundTaskId)) return { id: r.backgroundTaskId, background: true };
+  if (known(r.agentId)) return { id: r.agentId, background: r.status === "async_launched" };
+  if (isError) return null;
+  const head = text.slice(0, 1_000);
+  const command = /^Command running in background with ID: ([\w-]{1,80})/.exec(head)?.[1] ?? /was moved to the background \(ID: ([\w-]{1,80})\)/.exec(head)?.[1];
+  return command === undefined ? null : { id: command, background: true };
+}
+
+/** Chỉ thông báo có `<status>` là kết thúc; dòng của Monitor dùng cùng thẻ mà không có. */
+function finishedTask(texts: readonly string[]): FinishedTask | null {
+  for (const t of texts) {
+    if (!t.trimStart().startsWith("<task-notification")) continue;
+    const id = /<task-id>([\w-]{1,80})<\/task-id>/.exec(t)?.[1];
+    if (id !== undefined && /<status>\w{1,40}<\/status>/.test(t)) return { id };
+  }
+  return null;
+}
+
+function machineText(texts: readonly string[]): SessionEvent {
+  const task = finishedTask(texts);
+  return task === null ? { kind: "machine_text" } : { kind: "machine_text", task };
+}
+
+function pullRequestLink(o: Json): SessionEvent[] {
+  if (o.type !== "pr-link") return [];
+  const url = str(o.prUrl);
+  if (url !== null) return [{ kind: "pull_request", pullRequest: url }];
+  return typeof o.prNumber === "number" ? [{ kind: "pull_request", pullRequest: `${str(o.prRepository) ?? ""}#${o.prNumber}` }] : [];
 }
 
 function resultText(content: unknown): string {
@@ -182,9 +241,9 @@ function resultText(content: unknown): string {
 function promptEvent(o: Json, texts: readonly string[]): SessionEvent | null {
   const command = texts.map(commandNameOf).find((n) => n !== null);
   if (command !== undefined) return { kind: "slash_command", name: command };
-  if (isMachineTurn(o)) return { kind: "machine_text" };
+  if (isMachineTurn(o)) return machineText(texts);
   const typed = texts.filter((t) => t.trim() !== "" && !MACHINE_PREFIXES.some((p) => t.trimStart().startsWith(p)));
-  if (typed.length === 0) return texts.some((t) => t.trim() !== "") ? { kind: "machine_text" } : null;
+  if (typed.length === 0) return texts.some((t) => t.trim() !== "") ? machineText(texts) : null;
   return { kind: "prompt", text: typed.join("\n"), evidence: originKind(o) === "human" ? "marked" : "inferred" };
 }
 
@@ -214,9 +273,8 @@ function isMachineTurn(o: Json): boolean {
 function queuedPrompt(o: Json): SessionEvent[] {
   const a = o.attachment;
   if (o.type !== "attachment" || !isObject(a) || a.type !== "queued_command") return [];
-  if (isMachineTurn(o) || isMachineTurn(a) || (typeof a.commandMode === "string" && a.commandMode !== "prompt")) return [{ kind: "machine_text" }];
-  const raw = a.prompt ?? a.content;
-  const text = resultText(raw);
+  const text = resultText(a.prompt ?? a.content);
+  if (isMachineTurn(o) || isMachineTurn(a) || (typeof a.commandMode === "string" && a.commandMode !== "prompt")) return [machineText([text])];
   if (text.trim() === "") return [];
-  return [MACHINE_PREFIXES.some((p) => text.trimStart().startsWith(p)) ? { kind: "machine_text" } : { kind: "prompt", text, evidence: "queued" }];
+  return [MACHINE_PREFIXES.some((p) => text.trimStart().startsWith(p)) ? machineText([text]) : { kind: "prompt", text, evidence: "queued" }];
 }

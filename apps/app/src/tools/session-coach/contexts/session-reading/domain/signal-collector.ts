@@ -1,6 +1,5 @@
 import {
   SIGNAL_VERSION,
-  codeOf,
   projectCode,
   type FrictionSignal,
   type MaskedText,
@@ -24,6 +23,7 @@ import { MULTI, OTHER, summarizeCommand, type CommandSummary } from "./shell-com
 import { GENERIC_KINDS, WITHHELD, classifyExitCode, classifyRun, exitCodeOf, isBackgrounded, shellOwnError, type ClassifiedRun, type ShellErrorClass } from "./shell-error.ts";
 import type { CountedCode } from "./source-tally.ts";
 import { firstLines, hookResultOf, refusalOf, type HookOutcome, type HookRunRule, type InvalidInputDetail, type RefusalReason } from "./tool-refusal.ts";
+import { sessionOf } from "./session-id.ts";
 import { shellCallOf, type LineHeader, type SessionEvent } from "./transcript-line.ts";
 
 /** Tăng khi đổi luật phân loại, danh sách chương trình, cách che hay ngưỡng gom: số trước và sau không còn so được. */
@@ -158,16 +158,7 @@ const NEVER_COUNTABLE: ReadonlySet<ShellErrorKind> = new Set(["unclassified", "s
 /** Gom trong file mẫu: nhiều hơn nữa thì không ai đọc, và mỗi lỗi đều đã nằm trong số đếm. Tính riêng từng loại để câu của hook không đẩy lỗi thật ra ngoài. */
 const MAX_UNKNOWN_GROUPS = 100;
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const TOOL_USE_ID = /^[A-Za-z0-9_-]{1,80}$/;
-
-/** `sessionId` trên dòng của subagent là session cha. Trống thì lấy id trong đường dẫn file. */
-function sessionOf(s: SignalSource): string {
-  const id = s.header.sessionId;
-  if (id !== null) return id.replace(UUID, "") === "" ? id.toLowerCase() : codeOf(id);
-  // `<session>.jsonl` hoặc `<session>/subagents/agent-….jsonl`: id cuối cùng trong đường dẫn.
-  return s.file.match(UUID)?.at(-1)?.toLowerCase() ?? codeOf(s.file);
-}
 
 function telling(output: string): UnknownGroup["text"] {
   const line = tellingLine(output);

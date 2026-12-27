@@ -71,6 +71,14 @@ describe("đọc nội dung", () => {
     expect(r.lines.copied).toBe(1);
   });
 
+  it("onMessage: mọi dòng hội thoại, kể cả dòng Claude chỉ nói; trước sự kiện của dòng đó; không có dòng phụ, dòng chép (211)", async () => {
+    const said = JSON.stringify({ type: "assistant", uuid: "s1", message: { content: [{ type: "text", text: "x" }] } });
+    const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", jsonl(typedPrompt("một"), said, said, metadata("summary"), toolUse("t1", "Read", {})));
+    const seen: string[] = [];
+    await run(files, { onMessage: (from) => void seen.push(from), onEvent: (e) => void seen.push(e.kind) });
+    expect(seen).toEqual(["user", "prompt", "assistant", "assistant", "tool_use"]);
+  });
+
   it("dòng cuối đang ghi dở không phải dòng hỏng; trọn vẹn mà thiếu xuống dòng thì vẫn tính (AC-7)", async () => {
     const files = new FakeSessionFiles().file("/r/projects/p1/aaaaaaaa-0000-4000-8000-000000000000.jsonl", `${jsonl(prompt("a"))}{"type":"us`).file("/r/projects/p1/bbbbbbbb-0000-4000-8000-000000000000.jsonl", prompt("b"));
     expect((await run(files)).lines).toMatchObject({ total: 2, messages: 2, badJson: 0, partialTails: 1 });

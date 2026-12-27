@@ -196,6 +196,8 @@ export class SourceTally {
       case "machine_text":
         this.prompts.machine++;
         return;
+      case "pull_request":
+        return;
       case "tool_use": {
         const tool = e.tool === "Bash" ? "bash" : e.tool === "PowerShell" ? "powershell" : "other";
         this.toolUses[tool]++;

@@ -112,12 +112,21 @@ function closingBrace(s: string, at: number): number {
 }
 
 type Pipeline = ReadonlyArray<readonly ParsedToken[]>;
+/** `next`: dấu nối tới chuỗi pipe sau; xuống dòng và khối `{ }` tính như `;`. */
+interface Link {
+  readonly pipeline: Pipeline;
+  readonly next: "&&" | "||" | ";";
+}
 
 /** Tách thành các chuỗi pipe nối bằng `&&`, `||`, `;`, xuống dòng, và `{ }` ở PowerShell. Không tách trong nháy hay `$(…)`. */
 export function splitCommands(raw: string, shell: ShellName): readonly Pipeline[] {
+  return splitChain(raw, shell).map((l) => l.pipeline);
+}
+
+function splitChain(raw: string, shell: ShellName): readonly Link[] {
   const s = withoutHeredocs(raw.slice(0, MAX_COMMAND_CHARS), shell);
   const escape = shell === "bash" ? "\\" : "`";
-  const pipelines: Array<readonly ParsedToken[]>[] = [];
+  const links: Link[] = [];
   let pipeline: Array<readonly ParsedToken[]> = [];
   let current: ParsedToken[] = [];
   let text = "";
@@ -135,9 +144,9 @@ export function splitCommands(raw: string, shell: ShellName): readonly Pipeline[
     if (current.length > 0) pipeline.push(current);
     current = [];
   };
-  const endCommand = (): void => {
+  const endCommand = (next: Link["next"] = ";"): void => {
     endSegment();
-    if (pipeline.length > 0) pipelines.push(pipeline);
+    if (pipeline.length > 0) links.push({ pipeline, next });
     pipeline = [];
   };
   for (let i = 0; i < s.length; i++) {
@@ -176,11 +185,11 @@ export function splitCommands(raw: string, shell: ShellName): readonly Pipeline[
     }
     if (c === "\n" || c === ";") endCommand();
     else if (c === "&" && s.charAt(i + 1) === "&") {
-      endCommand();
+      endCommand("&&");
       i++;
     } else if (c === "|") {
       if (s.charAt(i + 1) === "|") {
-        endCommand();
+        endCommand("||");
         i++;
       } else endSegment();
     } else if (shell === "powershell" && c === "{") {
@@ -202,7 +211,7 @@ export function splitCommands(raw: string, shell: ShellName): readonly Pipeline[
     }
   }
   endCommand();
-  return pipelines;
+  return links;
 }
 
 const programOf = (t: ParsedToken): string => (t.text.split(/[\\/]/).at(-1) ?? "").toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, "");
@@ -211,9 +220,15 @@ interface Summary {
   readonly label: string;
   readonly role: CommandRole;
   readonly setup: boolean;
+  /** Chương trình quyết định nhãn và phần sau nó; với trình quản lý gói thì bắt đầu từ tên script. Chữ thô. */
+  readonly own?: ProgramCall;
+}
+export interface ProgramCall {
+  readonly program: string;
+  readonly args: readonly ParsedToken[];
 }
 const SKIP: Summary = { label: OTHER, role: "normal", setup: true };
-const plain = (label: string, role: CommandRole = "normal"): Summary => ({ label, role, setup: false });
+const plain = (label: string, role: CommandRole = "normal", own?: ProgramCall): Summary => ({ label, role, setup: false, ...(own === undefined ? {} : { own }) });
 
 /** `uv run uv run …`: đủ sâu cho lệnh thật, không để lệnh dựng làm tràn ngăn xếp. */
 const MAX_DEPTH = 5;
@@ -239,8 +254,8 @@ function summarize(tokens: readonly ParsedToken[], depth = 0): Summary {
   if ((head.text.startsWith("$") && !head.quoted) || /^\[[\w.]+\]/.test(head.text) || (head.quoted && head.text === "" && i === tokens.length - 1)) return SKIP;
   const program = programOf(head);
   if (SETUP.has(program)) return { label: KNOWN_PROGRAMS.has(program) ? program : OTHER, role: "normal", setup: true };
-  if (!KNOWN_PROGRAMS.has(program)) return plain(wrapper === "npx" ? "npx" : OTHER);
   const rest = tokens.slice(i + 1);
+  if (!KNOWN_PROGRAMS.has(program)) return plain(wrapper === "npx" ? "npx" : OTHER, "normal", { program, args: rest });
   if (PACKAGE_MANAGERS.has(program)) return packageManager(program, rest, depth);
   const inner = depth < MAX_DEPTH ? delegated(program, rest, depth) : null;
   if (inner !== null) return inner;
@@ -248,7 +263,7 @@ function summarize(tokens: readonly ParsedToken[], depth = 0): Summary {
   const known = SUBS[program]?.has(sub) === true;
   const id = `${program}:${sub}`;
   const role: CommandRole = CHECKS.has(program) || (known && SUB_CHECKS.has(id)) ? "check" : SEARCHES.has(program) || (known && SUB_SEARCHES.has(id)) ? "search" : PROBES.has(program) ? "probe" : "normal";
-  return plain(known ? `${program} ${sub}` : program, role);
+  return plain(known ? `${program} ${sub}` : program, role, { program, args: rest });
 }
 
 const UV_VALUE_FLAGS = words("--with --python -p --extra --group --package --directory --env-file --project --with-requirements");
@@ -304,8 +319,9 @@ function packageManager(program: string, args: readonly ParsedToken[], depth: nu
   if (depth < MAX_DEPTH && KNOWN_PROGRAMS.has(inner) && !PM_SUBS.has(inner)) return { ...summarize(args.slice(i), depth + 1), setup: false };
   const check = SCRIPT_CHECK.exec(t.text)?.[1];
   const sub = check ?? t.text.split(":")[0] ?? "";
-  if (check === undefined && !PM_SUBS.has(sub)) return plain(ran ? `${program} run` : program);
-  return plain(`${program} ${sub}`, check !== undefined || PM_CHECKS.has(sub) ? "check" : "normal");
+  const own = { program, args: args.slice(i) };
+  if (check === undefined && !PM_SUBS.has(sub)) return plain(ran ? `${program} run` : program, "normal", own);
+  return plain(`${program} ${sub}`, check !== undefined || PM_CHECKS.has(sub) ? "check" : "normal", own);
 }
 
 /** Lệnh cuối của chuỗi pipe quyết mã thoát, trừ các lệnh chỉ cắt gọn output. */
@@ -320,6 +336,30 @@ function summarizePipeline(segments: Pipeline): Summary {
   // Phần còn lại của chuỗi pipe sau một khối `{ }`: chỉ toàn lệnh cắt gọn output.
   if (check === undefined && last < 0 && main.label === OTHER) return SKIP;
   return check ?? main;
+}
+
+/** Một lệnh trong chuỗi, đã bỏ các lệnh chuẩn bị. */
+export interface CommandPart {
+  readonly label: string;
+  readonly role: CommandRole;
+  readonly own: ProgramCall | null;
+  /** Mã thoát của cả chuỗi có nói lên phần này xanh hay đỏ không; `pnpm test | tail`, `pnpm test; echo xong` thì không. */
+  readonly exitShown: boolean;
+}
+
+export function commandParts(raw: string, shell: ShellName): readonly CommandPart[] {
+  const links = splitChain(raw, shell);
+  const tokens = links.flatMap((l) => l.pipeline.map((segment) => segment.map((t) => t.text)));
+  const sets = tokens.filter((t) => t[0] === "set");
+  const pipefail = sets.some((t) => t.includes("pipefail"));
+  const stops = sets.some((t) => t.some((x) => /^-[a-z]*e[a-z]*$/.test(x)));
+  return links.flatMap(({ pipeline }, i): CommandPart[] => {
+    const s = summarizePipeline(pipeline);
+    if (s.setup) return [];
+    const alone = pipeline.length === 1 || pipefail || pipeline.map((segment) => summarize(segment)).findIndex((x) => x.label === s.label) === pipeline.length - 1;
+    const chained = links.slice(i, -1).every((l) => l.next === "&&" || (l.next === ";" && stops));
+    return [{ label: s.label, role: s.role, own: s.own ?? null, exitShown: alone && chained }];
+  });
 }
 
 /** Tóm tắt một lệnh. Nhiều lệnh khác nhau nối nhau thì không biết cái nào hỏng: nhãn `multi`. */

@@ -2,7 +2,7 @@ import { SessionFileError, type SessionFileCallOptions, type SessionFileErrorCod
 import { LineSplitter, MAX_LINE_BYTES, type SplitLine } from "../domain/line-splitter.ts";
 import { childPath, type SessionSource } from "../domain/session-source.ts";
 import { SourceTally, type TallyReport } from "../domain/source-tally.ts";
-import { parseTranscriptLine, type LineHeader, type SessionEvent } from "../domain/transcript-line.ts";
+import { parseTranscriptLine, type LineHeader, type MessageSide, type SessionEvent } from "../domain/transcript-line.ts";
 
 /** Hạn một thao tác file (200 D-7). */
 export const FILE_CALL_TIMEOUT_MS = 60_000;
@@ -49,6 +49,8 @@ export interface ReadOptions {
   readonly signal: AbortSignal;
   /** Từng sự kiện đã nhận ra, theo thứ tự trong file, không gồm dòng chép. Mang chữ thô: không log, không lưu. */
   readonly onEvent?: (event: SessionEvent, context: EventContext) => void;
+  /** Mọi dòng hội thoại được tính, kể cả dòng không có sự kiện nào (Claude nói hoặc nghĩ); gọi trước `onEvent` của dòng đó. */
+  readonly onMessage?: (from: MessageSide, context: EventContext) => void;
   readonly onProgress?: (done: number, total: number) => void;
 }
 
@@ -206,9 +208,12 @@ export class ReadSessionSource {
   }
 
   private record(text: string, endOffset: number, file: FoundFile, o: ReadOptions, tally: SourceTally): void {
-    const r = tally.add(parseTranscriptLine(text, file.subagent));
-    if (!r.counted || o.onEvent === undefined) return;
-    for (const e of r.events) o.onEvent(e, { header: r.header, subagent: file.subagent, project: file.project, file: file.path, endOffset });
+    const parsed = parseTranscriptLine(text, file.subagent);
+    const r = tally.add(parsed);
+    if (!r.counted || (o.onEvent === undefined && o.onMessage === undefined)) return;
+    const context: EventContext = { header: r.header, subagent: file.subagent, project: file.project, file: file.path, endOffset };
+    if (parsed.kind === "message") o.onMessage?.(parsed.from, context);
+    for (const e of r.events) o.onEvent?.(e, context);
   }
 
   private haltStatus(o: Pick<ReadOptions, "deadline" | "signal">): "deadline" | "aborted" | null {
