@@ -61,6 +61,7 @@ Không hẹn. Mục kế là 8 (201f), của **Claude Code**: gõ `/campaign nex
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
 Chưa duyệt:
+- 201 (design đã duyệt, gồm tự lưu, xoá sẵn, bảng hành vi cũ sẽ mất): báo lại lúc cuối là đã khoá lại e2e 095, 096, 099, 114, 144, 192, 203; hoàn tác xoá làm dòng mất nhãn "AI".
 - 201, câu hỏi còn mở: "không order được" là user muốn tự đổi thứ tự dòng? Nếu có thì là story riêng (thứ tự quyết giờ bắt đầu trên Jira).
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.

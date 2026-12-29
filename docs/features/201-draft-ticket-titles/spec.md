@@ -148,7 +148,7 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 - Không event, port, bảng hay migration mới. ADR-0044 "Bổ sung 201".
 
 ## UI (nếu có)
-**Chờ user duyệt (GATE 2).** Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (21 artboard). Không thêm token.
+Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (21 artboard). Không thêm token.
 
 **Dạng đọc** (73px một dòng, app cũ 109px): lưới số | nội dung | giờ | hai icon 32px (bút, xoá), ngăn nhau bằng một đường kẻ. Hàng 1: số, mã (mono) và tiêu đề đậm, giờ, nút bút luôn hiện. Hàng 2: mô tả chữ thường, tối đa 3 hàng, nhãn "AI" ở cột số. Hàng 3 khi cần: câu đếm, ngoài bộ rule, chưa lưu, lỗi. Tiêu đề xuống dòng, không cắt.
 
@@ -172,7 +172,7 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 
 **`data-testid` phần lưu:** thêm `worklog-board-save-state` (`data-state`: `saved`, `editing`, `saving`, `failed`, `conflict`, `waiting`), `worklog-board-save-retry`, `worklog-board-undo`; giữ `worklog-board-first-error` ("Tới dòng N"), `-conflict`, `-reload`, `-log`, `-log-hint`, `-move-hint` (chỉ còn lý do `chat_pending`); bỏ `worklog-board-save`, `-discard`, `-dirty`, `-saved`, `-undo-discard`, `-issues`, `-save-error`.
 
-**E2e đã khoá mất hẳn hành vi cũ** (cần user duyệt trước khi khoá lại; các chỗ khác chỉ thêm bước mở dòng hoặc chờ tự lưu):
+**E2e đã khoá mất hẳn hành vi cũ** (user duyệt cùng design 2026-12-29; các chỗ khác chỉ thêm bước mở dòng hoặc chờ tự lưu):
 
 | File | Hành vi cũ | Thay bằng |
 |---|---|---|
@@ -214,3 +214,4 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | User góp ý trên canvas | 2026-12-29 | "Tôi nghĩ nên để tự động lưu nháp sau khi user ngừng nhập": AC-9, AC-12, AC-14, D-8. Còn chờ user: dáng dòng |
 | User góp ý trên canvas | 2026-12-29 | "Người dùng không biết vào edit mới xoá được, nên đặt icon xoá bên cạnh": nút xoá hiện sẵn cạnh bút (AC-10) |
 | 201f-2 Design, vòng 4 | 2026-12-29 | Tự lưu, Hoàn tác, icon xoá. **Đang chờ user duyệt** design và bảng "E2e đã khoá mất hẳn hành vi cũ"; duyệt xong thì viết e2e 201, sửa và khoá lại 095, 096, 099, 114, 144, 192, 203 |
+| GATE 2 | 2026-12-29 | User: "Dáng dòng ổn rồi", "Duyệt design này", sau khi xem ảnh, bản bấm thử và bảng hành vi cũ sẽ mất. Khoá lại e2e theo quyền uỷ của campaign |
