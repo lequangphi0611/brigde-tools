@@ -217,3 +217,4 @@ Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (21 artboard). Không 
 | User góp ý trên canvas | 2026-12-29 | "Người dùng không biết vào edit mới xoá được, nên đặt icon xoá bên cạnh": nút xoá hiện sẵn cạnh bút (AC-10) |
 | 201f-2 Design, vòng 4 | 2026-12-29 | Tự lưu, Hoàn tác, icon xoá. **Đang chờ user duyệt** design và bảng "E2e đã khoá mất hẳn hành vi cũ"; duyệt xong thì viết e2e 201, sửa và khoá lại 095, 096, 099, 114, 144, 192, 203 |
 | GATE 2 | 2026-12-29 | User: "Dáng dòng ổn rồi", "Duyệt design này", sau khi xem ảnh, bản bấm thử và bảng hành vi cũ sẽ mất. Khoá lại e2e theo quyền uỷ của campaign |
+| 201f-3 E2e | 2026-12-29 | Hai agent `e2e-writer`: 34 test mới, đỏ 34/34 vì thiếu tính năng (orchestrator tự chạy); sửa bảy file 095, 096, 099, 114, 144, 192, 203 theo bảng "mất hẳn hành vi cũ". **Chưa khoá:** `pnpm e2e:lock` bị chặn quyền trong phiên, `e2e:lock:check` đỏ tới khi khoá. Phần sau điểm đỏ của mỗi test chưa chạy được lần nào |

@@ -105,7 +105,6 @@ const TOO_MANY = ["Chưa dòng nào được chuyển", "Hôm qua, 28/12 sẽ qu
 const IN_PROGRESS = ["Chưa dòng nào được chuyển", "Một lô log khác của bạn đang chạy (có thể ở tab khác). Đợi lô đó xong rồi chuyển lại."];
 const NET_DIALOG = ["Không nhận được trả lời khi chuyển ngày", "Hộp đã kiểm lại: xem các dòng đang ở ngày nào, rồi chuyển lại nếu cần."];
 const NET_BOARD = ["Không nhận được trả lời từ app", "Có thể dòng đã chuyển rồi. Tải lại nháp để xem trước khi chuyển lần nữa."];
-const LOCK_DIRTY = "Lưu hoặc huỷ thay đổi nháp trước khi chuyển ngày.";
 const LOCK_CHAT = "Đợi AI soạn xong rồi chuyển ngày.";
 
 // ---- Given ----
@@ -210,6 +209,17 @@ const allCheckbox = (page: Page) => page.getByRole("checkbox", { name: /Chọn c
 
 // ---- Thao tác ----
 
+/** 201 (D-7): dòng nháp mặc định ở dạng đọc; bấm bút thì mới có ô. Dòng đang mở thì thôi (bấm bút lần nữa là đóng). */
+async function openRow(row: Locator) {
+  if ((await row.getAttribute("data-mode")) !== "edit") await row.getByTestId("worklog-board-entry-edit").click();
+  await expect(row).toHaveAttribute("data-mode", "edit");
+}
+/** 201: "Chuyển ngày" của một dòng chỉ có ở dạng sửa. */
+async function openEntryMove(page: Page, i: number) {
+  await openRow(entries(page).nth(i - 1));
+  await entryMove(page, i).click();
+}
+
 async function openBoard(page: Page, date: string = TODAY) {
   await page.goto(chatUrl(date));
   await expect(page.getByTestId("worklog-chat")).toHaveAttribute("data-state", "ready", T10);
@@ -252,9 +262,14 @@ test("203 AC-1 Chuyển một hoặc vài dòng ở bảng nháp", async ({ page
   await background(harness, page, context, baseURL!);
   const before = await draftsOf(page.request, TODAY);
   await openBoard(page);
-  await expect(page.getByTestId("worklog-board-entry-move")).toHaveCount(3, T10);
+  await expect(entries(page)).toHaveCount(3, T10);
+  for (const i of [1, 2, 3]) {
+    await openRow(entries(page).nth(i - 1));
+    await expect(entryMove(page, i)).toBeEnabled();
+    await expect(page.getByTestId("worklog-board-entry-move")).toHaveCount(1);
+  }
 
-  await entryMove(page, 1).click();
+  await openEntryMove(page, 1);
   await expect(moveDialog(page)).toBeVisible(T10);
   await expect(mv(page, "title")).toHaveText(MOVE_TITLE);
   await expect(mv(page, "from-relative")).toContainText("Hôm nay");
@@ -622,7 +637,7 @@ test("203 AC-8 Đang log lên Jira thì từ chối, ở lại màn chọn (bả
 test("203 AC-8 Mất phản hồi khi chuyển ở bảng: khoá nút tới khi tải lại nháp", async ({ page, context, baseURL, harness }) => {
   await background(harness, page, context, baseURL!);
   await openBoard(page);
-  await entryMove(page, 1).click();
+  await openEntryMove(page, 1);
   await loseMoveResponse(page);
   await mv(page, "to-yesterday").click();
 
@@ -651,22 +666,32 @@ test("203 AC-8 Mất phản hồi khi chuyển trong hộp: hộp kiểm lại v
   expect(await harness.jiraWorklogWrites()).toBe(0);
 });
 
-test("203 AC-9 Bảng còn thay đổi chưa lưu thì khoá nút chuyển ngày", async ({ page, context, baseURL, harness }) => {
+test("203 AC-9 Bảng còn thay đổi chưa lưu thì bấm chuyển ngày lưu rồi mới mở hộp", async ({ page, context, baseURL, harness }) => {
   await background(harness, page, context, baseURL!);
   await openBoard(page);
   await expect(boardMove(page)).toBeEnabled(T10);
-
-  await entryOf(page, ID.b).getByTestId("worklog-board-entry-description").fill("朝会（修正）");
+  const rowB = entryOf(page, ID.b);
+  const descriptionB = rowB.getByTestId("worklog-board-entry-description");
   const hint = page.getByTestId("worklog-board-move-hint");
-  await expect(hint).toHaveAttribute("data-reason", "draft_dirty");
-  await expect(hint).toHaveText(LOCK_DIRTY);
-  await expect(boardMove(page)).toBeDisabled();
-  for (const i of [1, 2, 3]) await expect(entryMove(page, i)).toBeDisabled();
 
-  await page.getByTestId("worklog-board-discard").click();
+  // Nút cả ngày.
+  await openRow(rowB);
+  await descriptionB.fill("朝会（修正）");
   await expect(boardMove(page)).toBeEnabled();
-  await expect(entryMove(page, 1)).toBeEnabled();
+  await expect(entryMove(page, 2)).toBeEnabled();
   await expect(hint).toHaveCount(0);
+  await boardMove(page).click();
+  await expect(moveLine(page, ID.b)).toContainText("朝会（修正）", T10);
+  expect(await descriptionsOf(page.request, TODAY)).toContain("朝会（修正）");
+  await mv(page, "back").click();
+  await expect(moveDialog(page)).toHaveCount(0, T10);
+
+  // Nút của một dòng.
+  await openRow(rowB);
+  await descriptionB.fill("朝会（再修正）");
+  await entryMove(page, 2).click();
+  await expect(moveLine(page, ID.b)).toContainText("朝会（再修正）", T10);
+  expect(await descriptionsOf(page.request, TODAY)).toContain("朝会（再修正）");
 });
 
 test("203 AC-9 Đang chờ AI trả lời thì khoá nút chuyển ngày", async ({ page, context, baseURL, harness }) => {
@@ -680,6 +705,7 @@ test("203 AC-9 Đang chờ AI trả lời thì khoá nút chuyển ngày", async
   });
   await openBoard(page);
   await expect(boardMove(page)).toBeEnabled(T10);
+  await openRow(entries(page).nth(0));
   await sendChat(page, "thêm việc hôm nay");
 
   const hint = page.getByTestId("worklog-board-move-hint");
@@ -687,6 +713,7 @@ test("203 AC-9 Đang chờ AI trả lời thì khoá nút chuyển ngày", async
   await expect(hint).toHaveText(LOCK_CHAT);
   await expect(boardMove(page)).toBeDisabled();
   await expect(entryMove(page, 1)).toBeDisabled();
+  await expect(page.getByTestId("worklog-board-log")).toBeDisabled();
   release();
   await expect(boardMove(page)).toBeEnabled(T10);
   await expect(hint).toHaveCount(0);
@@ -727,7 +754,7 @@ test("203 AC-10 Dòng đang cảnh báo trùng: ẩn nút một bấm, nhắc tr
   // Đóng hộp, bảng vẫn nhớ cảnh báo của lần kiểm.
   await mv(page, "back").click();
   await page.getByTestId("worklog-log-cancel").click();
-  await entryMove(page, 2).click();
+  await openEntryMove(page, 2);
   await expect(moveDialog(page)).toBeVisible(T10);
   await expect(mv(page, "jira-note")).toHaveCount(0);
   await lineCheckbox(page, ID.a).check();
@@ -750,7 +777,7 @@ test("203 AC-10 Lần log không rõ đã ghi chưa: bảng nhắc trước khi 
   }
   await page.getByTestId("worklog-log-close").click();
 
-  await entryMove(page, 1).click();
+  await openEntryMove(page, 1);
   await expectJiraNote(page);
   await expectDay(page.request, TODAY, [A, B, C]);
 });
@@ -791,7 +818,7 @@ test("202 AC-5 Chuyển ngày dòng ngày đoán: sang cuối ngày đích và h
   await openBoard(page);
   expect((await draftsOf(page.request, TODAY)).entries.filter((e) => e.dateGuessed).map((e) => e.id)).toEqual([ID.a]);
 
-  await entryMove(page, 1).click();
+  await openEntryMove(page, 1);
   await mv(page, "to-yesterday").click();
   await page.getByTestId("worklog-board-moved-link").click();
   await expect(board(page)).toHaveAttribute("data-date", YESTERDAY, T10);

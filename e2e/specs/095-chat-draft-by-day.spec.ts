@@ -153,7 +153,6 @@ const OPEN_DRAFT = "Xem nháp hiện tại";
 const COMPOSER_LABEL = "Kể việc bạn đã làm";
 const SEND = "Gửi";
 const COUNT = (n: number) => (n > 2000 ? `${n} / 2000 · quá ${n - 2000}` : `${n} / 2000`);
-const BLOCKED_DIRTY = "Lưu hoặc huỷ thay đổi nháp trước khi chat.";
 const NEW_DIALOG = {
   title: "Bắt đầu chat mới?",
   body: "Tin hiện tại sẽ không hiện ở đây nữa và AI quên những gì đã kể trong đó. Nháp các ngày giữ nguyên.",
@@ -183,9 +182,6 @@ const BOARD_DETAIL = (logged: string, draft: string, missing = 0) =>
   `Đã log ${logged} · Nháp ${draft}${missing > 0 ? ` · ${missing} dòng thiếu giờ chưa tính` : ""}`;
 const BOARD_ONLY_DRAFT = "Chỉ gồm nháp, chưa gồm giờ đã log.";
 const DRAFT_EMPTY = "Chưa có dòng nháp nào cho ngày này. Kể việc ở khung chat, hoặc bấm Thêm dòng.";
-const DIRTY = "Có thay đổi chưa lưu";
-const SAVED = "Đã lưu nháp.";
-const ISSUES = (n: number) => `Có ${n} lỗi, chưa lưu.`;
 const CONFLICT = {
   title: "Nháp ngày này vừa được lưu ở nơi khác",
   body: (v: number) => `Bản trên app là phiên bản ${v}. Thay đổi ở đây chưa được lưu. Tải bản mới nhất sẽ bỏ các thay đổi đó.`,
@@ -193,6 +189,7 @@ const CONFLICT = {
 };
 const ERR_DURATION_CLIENT = "Giờ không đúng dạng: gõ vd 1.5, 1h30 hoặc 45m (1 phút tới 24h).";
 const ERR_TICKET = "Ticket không đúng dạng khoá Jira, vd ABC-123.";
+const NO_TICKET = "Chưa có ticket";
 const JIRA_NOT_CONNECTED = { title: "Chưa kết nối Jira", body: "Kết nối Jira bằng Personal Access Token của chính bạn để xem worklog theo ngày." };
 const CONNECT_LINK = "Mở trang Kết nối Jira";
 
@@ -467,11 +464,17 @@ async function expectEntry(page: Page, i: number, want: EntryWant) {
   else await expect(e).not.toHaveAttribute("data-ticket-source", /.+/);
   await expect(e).toHaveAttribute("role", "group");
   await expect(e).toHaveAccessibleName(new RegExp(`^Dòng ${i + 1}`));
-  await expect(e.getByTestId("worklog-board-entry-ticket")).toHaveValue(want.ticket);
+  // 201 AC-10: dạng đọc, không có ô nhập.
+  await expect(e).toHaveAttribute("data-mode", "read");
+  if (want.ticket === "") await expect(e.getByTestId("worklog-board-entry-missing-ticket")).toContainText(NO_TICKET);
+  else {
+    await expect(e.getByTestId("worklog-board-entry-ticket-text")).toHaveText(want.ticket);
+    await expect(e.getByTestId("worklog-board-entry-missing-ticket")).toHaveCount(0);
+  }
   // 192 AC-28: không còn ô Tham chiếu, cũng không nhắc tham chiếu.
   await expect(e).not.toContainText("Description chưa có");
-  await expect(e.getByTestId("worklog-board-entry-duration")).toHaveValue(want.duration);
-  await expect(e.getByTestId("worklog-board-entry-description")).toHaveValue(want.description);
+  if (want.duration !== "") await expect(e.getByTestId("worklog-board-entry-duration-text")).toHaveText(want.duration);
+  await expect(e.getByTestId("worklog-board-entry-description-text")).toHaveText(want.description);
   if (want.duration === "") await expect(e.getByTestId("worklog-board-entry-missing-duration")).toHaveText(MISSING);
   else await expect(e.getByTestId("worklog-board-entry-missing-duration")).toHaveCount(0);
   if (want.ticketSource === "outside") await expect(e.getByTestId("worklog-board-entry-outside")).toHaveText(OUTSIDE);
@@ -486,9 +489,21 @@ async function expectBoardEntries(page: Page, want: EntryWant[]) {
   await expect(entries(page)).toHaveCount(want.length, T10);
   for (const [i, w] of want.entries()) await expectEntry(page, i, w);
 }
-/** Bấm "Lưu nháp"; trả response `PUT /drafts/:date`. */
-async function clickSave(page: Page, date: string) {
-  return waitFor(page, "PUT", draftsPut(date), () => page.getByTestId("worklog-board-save").click());
+/** 201 (D-7): dòng nháp mặc định ở dạng đọc; bấm bút thì mới có ô. Dòng đang mở thì thôi (bấm bút lần nữa là đóng). */
+async function openRow(row: Locator) {
+  if ((await row.getAttribute("data-mode")) !== "edit") await row.getByTestId("worklog-board-entry-edit").click();
+  await expect(row).toHaveAttribute("data-mode", "edit");
+}
+/** Bấm "Xong" nếu đang có dòng mở (mỗi lúc nhiều nhất một). */
+async function closeRows(page: Page) {
+  const done = page.getByTestId("worklog-board-entry-done");
+  if ((await done.count()) > 0) await done.click();
+  await expect(done).toHaveCount(0);
+}
+/** 201 (D-8): nháp tự lưu, không còn nút Lưu. */
+const saveState = (page: Page) => page.getByTestId("worklog-board-save-state");
+async function expectSaved(page: Page) {
+  await expect(saveState(page)).toHaveAttribute("data-state", "saved", T10);
 }
 /** Notice key AI phía trên ô soạn. */
 async function expectAiNotice(page: Page, reason: keyof typeof AI_NOTICE, withKeyLink: boolean) {
@@ -863,70 +878,95 @@ test("AC-6 Thiếu key AI hoặc AI lỗi (quy ước 073 D-10)", async ({ page,
   await expectNoSecretsInHtml(page, "key_needs_reentry");
 });
 
-test("AC-7 Sửa tay nháp trên bảng ngày", async ({ page, context, baseURL, harness }) => {
+test("AC-7 Sửa tay nháp trên bảng ngày: tự lưu, hoàn tác từng dòng, lưu rồi mới làm tiếp", async ({ page, context, baseURL, harness }) => {
   await standard(harness, page);
   await asReadyMai(harness, page, context, baseURL!);
   await seedTurn(harness, page.request, AC1_TEXT, OPS_1);
   await openChat(page, TODAY);
   await expectBoardEntries(page, AC1_BOARD);
   const writes = recordWrites(page);
+  const savedEntries = async () => (await draftsOf(page.request, TODAY)).entries;
+  const durationOf2 = async () => (await savedEntries())[1]!.durationMinutes;
+  const durationAt = (i: number) => entryAt(page, i).getByTestId("worklog-board-entry-duration");
 
-  // Bảng bẩn → "Gửi" vô hiệu kèm câu nhắc; "Huỷ thay đổi" trả form về bản đã lưu, không request ghi.
+  // Còn chữ chưa lưu không khoá "Gửi" hay đổi ngày; ngừng gõ là tự lưu, dòng vẫn mở.
   await chatInput(page).fill("kể thêm một việc");
   await expect(sendBtn(page)).toBeEnabled();
-  await expect(page.getByTestId("worklog-chat-blocked")).toHaveCount(0);
-  await entryAt(page, 1).getByTestId("worklog-board-entry-duration").fill("1,5");
-  await expect(page.getByTestId("worklog-board-dirty")).toHaveText(DIRTY);
-  await expect(sendBtn(page)).toBeDisabled();
-  const blocked = page.getByTestId("worklog-chat-blocked");
-  await expect(blocked).toHaveAttribute("data-reason", "draft_dirty");
-  await expect(blocked).toHaveText(BLOCKED_DIRTY);
-  await expect(page.getByTestId("worklog-board-prev")).toBeDisabled();
-  await page.getByTestId("worklog-board-discard").click();
-  await expectBoardEntries(page, AC1_BOARD);
-  await expect(page.getByTestId("worklog-board-dirty")).toHaveCount(0);
-  await expect(blocked).toHaveCount(0);
+  await openRow(entryAt(page, 1));
+  await durationAt(1).fill("1,5");
   await expect(sendBtn(page)).toBeEnabled();
-  expect(writes, "Huỷ thay đổi không gửi request ghi").toHaveLength(0);
+  await expect(page.getByTestId("worklog-chat-blocked")).toHaveCount(0);
+  await expect(page.getByTestId("worklog-board-prev")).toBeEnabled();
+  await expect.poll(durationOf2, T10).toBe(90);
+  await expectSaved(page);
+  await expect(entryAt(page, 1)).toHaveAttribute("data-mode", "edit");
+
+  // Đóng dòng đã sửa: "Hoàn tác" trả dòng về như trước và lưu lại.
+  await closeRows(page);
+  const undo = page.getByTestId("worklog-board-undo");
+  await expect(undo).toHaveAccessibleName("Hoàn tác sửa dòng 2");
+  await undo.click();
+  await expect.poll(savedEntries, T10).toEqual(AC1_ENTRIES);
+  await expectSaved(page);
+  await expectBoardEntries(page, AC1_BOARD);
+
+  // Đổi ngày khi còn chữ chưa lưu: lưu xong mới chuyển.
+  await openRow(entryAt(page, 1));
+  await durationAt(1).fill("2h");
+  await page.getByTestId("worklog-board-prev").click();
+  await expect(board(page)).toHaveAttribute("data-date", YESTERDAY, T10);
+  expect(await durationOf2(), "đã lưu trước khi đổi ngày").toBe(120);
+  await page.getByTestId("worklog-board-next").click();
+  await expect(board(page)).toHaveAttribute("data-date", TODAY, T10);
+
+  // "Gửi" khi còn chữ chưa lưu: PUT xong mới gửi lượt chat.
+  await harness.setWorklogAi([said("clarify", "Việc nào vậy?")]);
+  await openRow(entryAt(page, 1));
+  const beforeSend = writes.length;
+  await durationAt(1).fill("3h");
+  expectStatus(await sendChat(page, "kể thêm một việc"), 200, "POST /chat/messages");
+  expect(writes.slice(beforeSend).map((r) => r.method())).toEqual(["PUT", "POST"]);
+  expect(await durationOf2()).toBe(180);
 
   // Sửa: giờ XY-9 "1,5", ticket dòng 1 "sm-2", thêm dòng (ticket trống, "45m", "Họp daily"); tổng live cập nhật khi gõ.
-  await entryAt(page, 1).getByTestId("worklog-board-entry-duration").fill("1,5");
+  await openRow(entryAt(page, 1));
+  await durationAt(1).fill("1,5");
+  await openRow(entryAt(page, 0));
   await entryAt(page, 0).getByTestId("worklog-board-entry-ticket").fill("sm-2");
   await page.getByTestId("worklog-board-add").click();
   await expect(entries(page)).toHaveCount(3);
   const added = entryAt(page, 2);
   await expect(added).toHaveAttribute("data-entry-id", "new");
   await expect(added).toHaveAttribute("data-from-ai", "false");
+  await expect(added).toHaveAttribute("data-mode", "edit");
   await added.getByTestId("worklog-board-entry-duration").fill("45m");
   await added.getByTestId("worklog-board-entry-description").fill("Họp daily");
   await expectBoardTotal(page, { text: "5h 45m", loggedSeconds: 7200, draftMinutes: 225, detail: BOARD_DETAIL("2h", "3h 45m") });
+  await closeRows(page);
 
-  const saved = await clickSave(page, TODAY);
-  expectStatus(saved.body, 200, "PUT /drafts");
-  const sent = saved.sent as { baseVersion: unknown; entries: Array<{ id: unknown; durationMinutes: unknown; description: unknown }> };
-  expect(sent.baseVersion).toBe(1);
-  expect(sent.entries.map((e) => e.id)).toEqual([1, 2, null]);
-  expect(sent.entries.map((e) => e.durationMinutes)).toEqual([90, 90, 45]);
   const AFTER_SAVE = [
     dto(1, TODAY, "SM-2", "sao-mai/web#12", 90, "Sửa form đăng nhập", "rules", true),
     dto(2, TODAY, "XY-9", null, 90, "Review PR", "user", true),
     dto(3, TODAY, null, null, 45, "Họp daily", null, false),
   ];
-  expect(saved.body.json).toEqual({ changed: true, date: TODAY, today: TODAY, version: 2, entries: AFTER_SAVE });
-  await expect(page.getByTestId("worklog-board-saved")).toHaveText(SAVED);
-  await expect(page.getByTestId("worklog-board-saved")).toHaveAttribute("data-changed", "true");
+  await expect.poll(savedEntries, T10).toEqual(AFTER_SAVE);
+  await expectSaved(page);
+  await expect(page.getByTestId("worklog-board-conflict")).toHaveCount(0);
+  // Lần lưu đầu tiên có dòng mới gửi nó với id null.
+  const bodies = writes.filter((r) => r.method() === "PUT").map((r) => r.postDataJSON() as { entries: Array<{ id: number | null }> });
+  expect(bodies.find((b) => b.entries.length === 3)!.entries.map((e) => e.id)).toEqual([1, 2, null]);
   await expectBoardEntries(page, [
     { id: "1", ticket: "SM-2", duration: "1h 30m", description: "Sửa form đăng nhập", ticketSource: "rules", fromAi: true },
     { id: "2", ticket: "XY-9", duration: "1h 30m", description: "Review PR", ticketSource: "user", fromAi: true },
     { id: "3", ticket: "", duration: "45m", description: "Họp daily", ticketSource: null, fromAi: false },
   ]);
   await expectBoardTotal(page, { text: "5h 45m", loggedSeconds: 7200, draftMinutes: 225, detail: BOARD_DETAIL("2h", "3h 45m") });
-  await expectDrafts(page.request, TODAY, 2, AFTER_SAVE);
-  await expect(sendBtn(page)).toBeEnabled();
+  const versionSaved = (await draftsOf(page.request, TODAY)).version;
 
-  // Ô Giờ sai (phía client): lỗi dưới đúng ô khi rời ô; Lưu không gửi request.
+  // Ô Giờ sai (phía client): lỗi dưới đúng ô khi rời ô; bảng nói chưa lưu được, không gửi request.
   const writesBefore = writes.length;
-  const duration0 = entryAt(page, 0).getByTestId("worklog-board-entry-duration");
+  await openRow(entryAt(page, 0));
+  const duration0 = durationAt(0);
   await duration0.fill("abc");
   await duration0.press("Tab");
   await expect(duration0).toHaveAttribute("aria-invalid", "true");
@@ -934,16 +974,22 @@ test("AC-7 Sửa tay nháp trên bảng ngày", async ({ page, context, baseURL,
   await expect(durErr).toHaveCount(1);
   await expect(durErr).toHaveText(ERR_DURATION_CLIENT);
   await expect(entryAt(page, 1).getByTestId("worklog-board-entry-error")).toHaveCount(0);
-  await page.getByTestId("worklog-board-save").click();
-  await expect(page.getByTestId("worklog-board-issues")).toHaveText(ISSUES(1));
-  await expect(page.getByTestId("worklog-board-issues")).toHaveAttribute("data-count", "1");
-  expect(writes.length, "Lưu khi còn lỗi ô Giờ không gửi request").toBe(writesBefore);
-  await page.getByTestId("worklog-board-discard").click();
+  await expect(saveState(page)).toHaveAttribute("data-state", "failed", T10);
+  await expect(saveState(page)).toContainText("Chưa lưu: dòng 1 sai giờ");
+  await closeRows(page);
+  await expect(saveState(page)).toHaveAttribute("data-state", "failed");
+  expect(writes.length, "còn lỗi ô Giờ thì không gửi request").toBe(writesBefore);
+  // Sửa đúng thì lưu lại được.
+  await openRow(entryAt(page, 0));
+  await duration0.fill("1h 30m");
+  await closeRows(page);
+  await expectSaved(page);
 
   // Ticket "SM 2": server trả 400 invalid_draft, lỗi dưới ô Ticket; phiên bản không đổi.
+  await openRow(entryAt(page, 0));
   const ticket0 = entryAt(page, 0).getByTestId("worklog-board-entry-ticket");
   await ticket0.fill("SM 2");
-  const bad = await clickSave(page, TODAY);
+  const bad = await waitFor(page, "PUT", draftsPut(TODAY), () => ticket0.press("Tab"));
   expectStatus(bad.body, 400, "invalid_draft");
   const badJson = bad.body.json as { error: string; issues: Array<{ path: unknown; code: string }> };
   expect(badJson.error).toBe("invalid_draft");
@@ -955,15 +1001,18 @@ test("AC-7 Sửa tay nháp trên bảng ngày", async ({ page, context, baseURL,
   await expect(tErr).toHaveText(ERR_TICKET);
   await expect(ticket0).toHaveAttribute("aria-invalid", "true");
   await expect(ticket0).toHaveValue("SM 2");
-  await expectDraftVersion(page.request, TODAY, 2);
+  await expect(saveState(page)).toContainText("Chưa lưu: dòng 1 sai mã ticket");
+  await expectDraftVersion(page.request, TODAY, versionSaved);
   const apiBad = await send(page.request, "PUT", draftsPut(TODAY), {
-    baseVersion: 2,
+    baseVersion: versionSaved,
     entries: [{ id: 1, logTicket: "SM 2", workRef: "sao-mai/web#12", durationMinutes: 90, description: "Sửa form đăng nhập" }],
   });
   expectStatus(apiBad, 400, "API invalid_draft");
   expect((apiBad.json as { error: string; issues: Array<{ code: string }> }).issues.map((i) => i.code)).toEqual(["invalid_ticket"]);
-  await expectDraftVersion(page.request, TODAY, 2);
-  await page.getByTestId("worklog-board-discard").click();
+  await expectDraftVersion(page.request, TODAY, versionSaved);
+  await ticket0.fill("SM-2");
+  await closeRows(page);
+  await expectSaved(page);
 
   // Ngày tương lai: API 400 invalid_date; bảng ngày không cho chọn ngày sau hôm nay.
   await expect(page.getByTestId("worklog-board-next")).toBeDisabled();
@@ -987,19 +1036,22 @@ test("AC-8 Phiên bản nháp chặn ghi đè giữa hai tab", async ({ page, co
   await expectBoardEntries(tabA, AC1_BOARD);
   await expectBoardEntries(tabB, AC1_BOARD);
 
-  // Tab B (từ phiên bản 1) sửa description dòng 1, chưa lưu.
+  // Tab B (từ phiên bản 1) sửa description dòng 1, chưa lưu: con trỏ đứng trong ô mã ticket thì chưa lưu gì (D-8).
+  await openRow(entryAt(tabB, 0));
   const descB = entryAt(tabB, 0).getByTestId("worklog-board-entry-description");
+  const ticketB = entryAt(tabB, 0).getByTestId("worklog-board-entry-ticket");
   await descB.fill("Sửa form đăng nhập (tab B)");
-  await expect(tabB.getByTestId("worklog-board-dirty")).toHaveText(DIRTY);
+  await ticketB.focus();
+  await expect(saveState(tabB)).toHaveAttribute("data-state", "editing");
 
-  // Tab A sửa giờ dòng 2 và lưu: phiên bản 2.
-  await entryAt(tabA, 1).getByTestId("worklog-board-entry-duration").fill("2h");
-  const a = await clickSave(tabA, TODAY);
+  // Tab A sửa giờ dòng 2, tự lưu: phiên bản 2.
+  await openRow(entryAt(tabA, 1));
+  const a = await waitFor(tabA, "PUT", draftsPut(TODAY), () => entryAt(tabA, 1).getByTestId("worklog-board-entry-duration").fill("2h"));
   expectStatus(a.body, 200, "tab A lưu");
   expect((a.body.json as { version: number }).version).toBe(2);
 
-  // Tab B lưu: 409 version_conflict, form giữ nguyên, nháp là bản của tab A.
-  const b = await clickSave(tabB, TODAY);
+  // Tab B rời ô ticket, tự lưu: 409 version_conflict, form giữ nguyên, nháp là bản của tab A.
+  const b = await waitFor(tabB, "PUT", draftsPut(TODAY), () => ticketB.press("Tab"));
   expect((b.sent as { baseVersion: unknown }).baseVersion).toBe(1);
   expectStatus(b.body, 409, "tab B lưu");
   expect(b.body.json).toEqual({ error: "version_conflict", current: { version: 2 } });
@@ -1009,7 +1061,8 @@ test("AC-8 Phiên bản nháp chặn ghi đè giữa hai tab", async ({ page, co
   await expect(conflict).toContainText(CONFLICT.title);
   await expect(conflict).toContainText(CONFLICT.body(2));
   await expect(descB).toHaveValue("Sửa form đăng nhập (tab B)");
-  await expect(entryAt(tabB, 1).getByTestId("worklog-board-entry-duration")).toHaveValue("");
+  await expect(entryAt(tabB, 1).getByTestId("worklog-board-entry-missing-duration")).toHaveText(MISSING);
+  await expect(saveState(tabB)).toHaveAttribute("data-state", "conflict");
   const AFTER_A = [AC1_ENTRIES[0]!, dto(2, TODAY, "XY-9", null, 120, "Review PR", "user", true)];
   await expectDrafts(page.request, TODAY, 2, AFTER_A);
 
@@ -1018,7 +1071,8 @@ test("AC-8 Phiên bản nháp chặn ghi đè giữa hai tab", async ({ page, co
   await expect(reload).toHaveText(CONFLICT.reload);
   await reload.click();
   await expect(conflict).toHaveCount(0, T10);
-  await expect(tabB.getByTestId("worklog-board-dirty")).toHaveCount(0);
+  await expectSaved(tabB);
+  await closeRows(tabB);
   await expectBoardEntries(tabB, [AC1_BOARD[0]!, { ...AC1_BOARD[1]!, duration: "2h" }]);
   await expectDrafts(page.request, TODAY, 2, AFTER_A);
 });
