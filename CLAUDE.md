@@ -4,12 +4,13 @@ File này chỉ điều hướng và nêu luật bắt buộc; không ghi trạn
 
 ## Dự án
 
-**Bridge Tools**: app localhost (shell nhiều tool, tool registry, ADR-0017) chạy nền trên Windows. Chỉ mục sản phẩm: `docs/product/README.md`. Tool hiện có:
+**Bridge Tools**: app localhost (shell nhiều tool, tool registry, ADR-0017) chạy nền trên Windows. Chỉ mục sản phẩm: `docs/product/README.md`. Tool (hướng dẫn: `docs/product/tools/<tool>/README.md`):
 
 - `translator` (GH Issue Translator): theo dõi GitHub Projects v2 tiếng Nhật, dịch issue/comment sang tiếng Việt bằng `claude -p` local, toast Windows, UI đọc ở `localhost`. Hướng dẫn tool: `docs/product/tools/translator/README.md`.
 - `worklog-assistant` (Worklog Assistant): log work hằng ngày lên Jira Server/DC hoặc Cloud bằng thông tin đăng nhập Jira của từng người, AI soạn nháp, người dùng xác nhận. Hướng dẫn tool: `docs/product/tools/worklog-assistant/README.md`.
-- `prompt-coach` (Prompt Coach): review prompt Claude Code, chưa có code. Hướng dẫn tool: `docs/product/tools/prompt-coach/README.md`.
-- `todo` (Todo): bảng việc riêng của từng người, sticky theo chủ đề. Hướng dẫn tool: `docs/product/tools/todo/README.md`.
+- `prompt-coach` (Prompt Coach): review prompt Claude Code.
+- `session-coach` (Session Coach): bot tìm chỗ vướng lặp trong session Claude Code.
+- `todo` (Todo): bảng việc riêng của từng người, sticky theo chủ đề.
 
 Vận hành (cài, chạy nền, deploy, rollback, log) trên Windows: `docs/operations/README.md`.
 

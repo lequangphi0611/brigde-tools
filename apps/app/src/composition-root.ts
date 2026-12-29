@@ -13,6 +13,10 @@ import {
   type Translator,
 } from "@app/core-translate";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
+import { NodeSessionFiles } from "./tools/session-coach/contexts/session-reading/infrastructure/node-session-files.ts";
+import { WslDistroStatus } from "./tools/session-coach/contexts/session-reading/infrastructure/wsl-distro-status.ts";
+import type { DistroStatus } from "./tools/session-coach/shared/ports/distro-status.port.ts";
+import type { SessionFiles } from "./tools/session-coach/shared/ports/session-files.port.ts";
 import { HttpSlackGateway } from "./tools/slack-catchup/contexts/catchup/infrastructure/slack-http/http-slack-gateway.ts";
 import type { SlackGateway } from "./tools/slack-catchup/shared/ports/slack-gateway.port.ts";
 import type { CatchupAi, CatchupAiFailureReason, CatchupCredentialReason } from "./tools/slack-catchup/contexts/catchup/application/catchup-ai.port.ts";
@@ -41,6 +45,8 @@ import type { GitHubGateway } from "./tools/translator/shared/ports/github-gatew
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "./shared/infrastructure/sqlite/open-database.ts";
+import { DEFAULT_CLAUDE_CLI_CONFIG, loadAppConfig } from "./shared/infrastructure/app-config.ts";
+import { isAbsoluteFor, resolveDataDir } from "./shared/infrastructure/data-dir.ts";
 import { SqliteSettingStore } from "./shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import type { SettingStore } from "./shared/ports/setting-store.port.ts";
 import { SqliteTranslationCache } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-cache.ts";
@@ -53,7 +59,9 @@ import { FakeGitHub, RecordingNotifier } from "./tools/translator/test-harness/f
 import { ControllableClock } from "./shared/testing/controllable-clock.ts";
 import { CONFIG_FILE_NAME, type AppConfig } from "./shared/infrastructure/app-config.ts";
 import { DEFAULT_TRANSLATION_API_LIMITS, readTranslationApiLimits, type TranslationApiLimits } from "./shared/infrastructure/translation-api-limits.ts";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { createAppAddresses, LOOPBACK_MODE, type AppAddresses, type NetworkMode } from "./shared/infrastructure/network-mode.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
@@ -189,6 +197,7 @@ import { SqliteDatabaseBackup } from "./shared/infrastructure/sqlite/sqlite-data
 import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./tools/translator/queries/onboarding.ts";
 import { EnvironmentChecks } from "./tools/translator/contexts/operations/application/environment-checks.ts";
+import type { ReviewAiProblem, ReviewRecipient, SessionReviewRuntime } from "./tools/session-coach/cli/session-review/review-runtime.ts";
 import type { AiProviderProbe } from "./tools/translator/contexts/operations/application/ai-provider-probe.port.ts";
 import type { AiApiCheck } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLoggedEnvironmentCheck } from "./tools/translator/contexts/operations/application/logged-environment-check.ts";
@@ -2021,6 +2030,145 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
 /** Adapter Slack thật (170, ADR-0070): chỉ đọc, `fetch` của Node tới host API cố định. Lệnh `slack-check`, `slack-memo-trial` và (174) Kết nối Slack dùng. */
 export function buildRealSlackGateway(): SlackGateway {
   return new HttpSlackGateway();
+}
+
+/** Đọc transcript Claude Code trên chính máy này (200, ADR-0080): chỉ đọc file, và hỏi trạng thái distro WSL. Lệnh `session-scan` dùng. */
+export function buildRealSessionReading(): { readonly files: SessionFiles & { hasPending(): boolean }; readonly distros: DistroStatus } {
+  return { files: new NodeSessionFiles(), distros: new WslDistroStatus() };
+}
+
+/** Hạn một lần gọi AI của Session Coach (203): cả hồ sơ một session, trên máy công ty model qua gateway trả lời chậm. */
+export const SESSION_REVIEW_TIMEOUT_MS = 900_000;
+
+export interface SessionReviewRuntimeOptions {
+  /** Các tham số dưới đây chỉ để test; mặc định là của process và adapter thật. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly platform?: NodeJS.Platform;
+  readonly homedir?: string;
+  readonly masterKeys?: (dataDir: string) => MasterKeyStore;
+  readonly latestMigration?: number;
+  readonly defaultClaudeCliConfig?: string;
+  readonly fetch?: FetchLike;
+}
+
+type RecipientParts = ReviewRecipient["parts"];
+/** Mã băm ngắn: so được có đổi không, không đọc ngược được giá trị. */
+const shortHash = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 8);
+/** Biến môi trường quyết định Claude CLI gửi tới đâu, bằng model nào, bằng tài khoản nào. Biến khác không làm đổi nơi nhận. */
+const CLOUD = /^(?:AWS_|CLOUD_ML_REGION$|ANTHROPIC_(?:VERTEX|BEDROCK|FOUNDRY)_)/i;
+const USES_CLOUD = /^CLAUDE_CODE_USE_(?:BEDROCK|VERTEX|FOUNDRY|MANTLE)$/i;
+const CLI_ROUTE: Readonly<Record<Exclude<keyof RecipientParts, "way">, RegExp>> = {
+  model: /^ANTHROPIC_(?:\w+_)?MODEL$/i,
+  account: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*(?:TOKEN|KEY|HEADERS|PROJECT_ID)|CLAUDE_CONFIG_DIR|AWS_(?:PROFILE|BEARER_TOKEN_BEDROCK))$/i,
+  address: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*URL|CLAUDE_CODE_USE_(?:BEDROCK|VERTEX|FOUNDRY|MANTLE)|AWS_(?:DEFAULT_)?REGION|CLOUD_ML_REGION|ANTHROPIC_FOUNDRY_RESOURCE|(?:HTTPS?|ALL)_PROXY)$/i,
+};
+
+/** Phần định tuyến của một file cài đặt Claude Code: biến môi trường, model, lệnh lấy key. File thiếu hay hỏng thì coi như không có gì. */
+function claudeSettings(text: () => string): { readonly env: Readonly<Record<string, unknown>>; readonly model: unknown; readonly helper: unknown } {
+  try {
+    const s = JSON.parse(text().replace(/^\uFEFF/, "")) as { env?: unknown; model?: unknown; apiKeyHelper?: unknown };
+    return { env: typeof s.env === "object" && s.env !== null ? (s.env as Record<string, unknown>) : {}, model: s.model ?? null, helper: s.apiKeyHelper ?? null };
+  } catch {
+    return { env: {}, model: null, helper: null };
+  }
+}
+
+/** Nơi nhận khi app gọi Claude CLI (ADR-0082 mục 6): cấu hình của app, biến môi trường, file `--settings`, và phần định tuyến của cài đặt người dùng. */
+function cliRecipient(config: { readonly command: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>>; readonly maxInputChars: number }, env: Readonly<Record<string, string | undefined>>, home: string): ReviewRecipient {
+  const own: string[] = [];
+  const flags = { "--model": null, "--settings": null } as Record<"--model" | "--settings", string | null>;
+  for (let i = 0; i < config.args.length; i++) {
+    const [name = "", inline] = (config.args[i] as string).split(/=(.*)/s);
+    if (name !== "--model" && name !== "--settings") own.push(config.args[i] as string);
+    else flags[name] = inline ?? config.args[++i] ?? null;
+  }
+  const given = flags["--settings"];
+  const flag = claudeSettings(() => (given === null ? "{}" : given.trimStart().startsWith("{") ? given : readFileSync(given, "utf8")));
+  const base = { ...env, ...config.env };
+  const user = claudeSettings(() => readFileSync(path.join(base["CLAUDE_CONFIG_DIR"] || path.join(home, ".claude"), "settings.json"), "utf8"));
+  const all = Object.entries({ ...base, ...user.env, ...flag.env }).filter(([k, v]) => v !== undefined && v !== "" && !(USES_CLOUD.test(k) && /^(?:0|false|no|off)$/i.test(String(v))));
+  // Biến của AWS hay Google chỉ định tuyến khi Claude Code đi qua đó; máy dev hay có sẵn chúng cho việc khác.
+  const cloud = all.some(([k]) => USES_CLOUD.test(k));
+  const route = all.filter(([k]) => cloud || !CLOUD.test(k));
+  const of = (part: keyof typeof CLI_ROUTE): ReadonlyArray<readonly [string, unknown]> => route.filter(([k]) => CLI_ROUTE[part].test(k)).map(([k, v]) => [k.toUpperCase(), v] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  // Model đang chọn trong phiên Claude Code hằng ngày của admin thì không tính, không thì mỗi lần đổi model để làm việc lại bị hỏi.
+  const parts: RecipientParts = { way: shortHash(["claude-cli", config.command, own]), address: shortHash(of("address")), model: shortHash([flags["--model"], flag.model, of("model")]), account: shortHash([of("account"), flag.helper, user.helper]) };
+  const gateway = cloud || route.some(([k]) => /^ANTHROPIC_(?:\w+_)?BASE_URL$/i.test(k));
+  return { mark: shortHash(parts), provider: "claude-cli", gateway, parts, maxChars: config.maxInputChars };
+}
+
+/**
+ * AI đang cấu hình của app cho lệnh `session-review` (203, ADR-0082): theo `ai.provider` như job dịch, đọc `app.db` chỉ đọc, không migrate. Mỗi lần gọi giải
+ * lại cấu hình rồi so dấu nơi nhận với dấu admin đã đồng ý; lệch thì không gửi. Không retry, không đổi sang provider kia, không log.
+ */
+export function sessionReviewRuntime(options: SessionReviewRuntimeOptions = {}): SessionReviewRuntime {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  type Ready = { readonly ok: true; readonly recipient: ReviewRecipient; readonly provider: AiProvider; readonly credential?: ResolvedAiCredential };
+
+  const resolve = async (given: string | null): Promise<Ready | { readonly ok: false; readonly reason: ReviewAiProblem }> => {
+    const no = (reason: ReviewAiProblem) => ({ ok: false, reason }) as const;
+    let dataDir: string;
+    if (given !== null && !isAbsoluteFor(platform, given)) return no("data_dir_invalid");
+    try {
+      dataDir = given ?? resolveDataDir(env, platform, options.homedir ?? homedir());
+    } catch {
+      return no("data_dir_invalid");
+    }
+    let storage: Database;
+    try {
+      storage = openExistingDatabase(path.join(dataDir, "app.db"), { minSchemaVersion: PARITY_MIN_SCHEMA_VERSION, readOnly: true, ...(options.latestMigration === undefined ? {} : { latestMigration: options.latestMigration }) });
+    } catch (e) {
+      if (e instanceof ExistingDatabaseError) return no(e.code);
+      if (e instanceof StorageError) return no("open_failed");
+      throw e;
+    }
+    let credential: ResolvedAiCredential | null = null;
+    try {
+      if (new AiProviderSetting(new SqliteSettingStore(storage)).read() === "anthropic-api") {
+        const masterKeys = readOnlyMasterKeys(options.masterKeys?.(dataDir) ?? new FileMasterKeyStore(path.join(dataDir, "secrets"), systemClock));
+        const resolved = new ResolveAiCredential({ repository: new SqliteAiSecretRepository(storage), cipher: new AesGcmSecretCipher(masterKeys), clock: systemClock, log: () => {} }).resolve(APP_OWNER);
+        if (!resolved.ok) return no(resolved.reason);
+        credential = resolved.credential;
+      }
+    } finally {
+      storage.close();
+    }
+    if (credential !== null) {
+      const provider = new AnthropicApiProvider({ defaultTimeoutMs: SESSION_REVIEW_TIMEOUT_MS, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS, ...(options.fetch === undefined ? {} : { fetch: options.fetch }) });
+      const parts: RecipientParts = { way: shortHash("anthropic-api"), address: shortHash(credential.baseUrl), model: shortHash(credential.model), account: shortHash(credential.token) };
+      return { ok: true, provider, credential, recipient: { mark: shortHash(parts), provider: "anthropic-api", gateway: true, parts, maxChars: null } };
+    }
+    const app = loadAppConfig({ dataDir, readFile: (p) => readFileSync(p, "utf8"), platform, ...(options.defaultClaudeCliConfig === undefined ? {} : { defaultClaudeCliConfig: options.defaultClaudeCliConfig }) });
+    // Chưa có `config.json` thì app dùng mặc định; sai định dạng thì không đoán.
+    if (!app.ok && app.error.code !== "config_missing") return no("app_config_invalid");
+    const loaded = await loadCliConfig(app.ok ? app.config.claudeCliConfig : (options.defaultClaudeCliConfig ?? DEFAULT_CLAUDE_CLI_CONFIG));
+    if (!loaded.ok) return no(loaded.code === "config_missing" ? "cli_config_missing" : "cli_config_invalid");
+    return { ok: true, provider: new ClaudeCliProvider(loaded.config), recipient: cliRecipient(loaded.config, env, options.homedir ?? homedir()) };
+  };
+
+  return {
+    recipient: async (dataDir) => {
+      const r = await resolve(dataDir);
+      return r.ok ? { ok: true, recipient: r.recipient } : r;
+    },
+    ai: (dataDir) => ({
+      call: async (request, { recipient, signal }) => {
+        const r = await resolve(dataDir);
+        if (!r.ok) return { ok: false, reason: "not_configured" };
+        if (r.recipient.mark !== recipient) return { ok: false, reason: "recipient_changed" };
+        if (r.recipient.maxChars !== null && request.content.length > r.recipient.maxChars) return { ok: false, reason: "too_long" };
+        try {
+          const result = await r.provider.call({ ...request, timeoutMs: SESSION_REVIEW_TIMEOUT_MS, ...(r.credential === undefined ? {} : { credential: r.credential }) }, { signal });
+          return { ok: true, output: result.output, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null };
+        } catch (e) {
+          if (!(e instanceof AiCallFailure)) return { ok: false, reason: "failed" };
+          if (e.outputLimitReached) return { ok: false, reason: "output_limit" };
+          return { ok: false, reason: e.reason === "process_failed" || e.reason === "credential_unsupported" ? "failed" : e.reason };
+        }
+      },
+    }),
+  };
 }
 
 /** Hạn một lần gọi AI của Slack Catchup (171): một phần tối đa `DEFAULT_CHUNK_CHARS` ký tự tin nhắn. */

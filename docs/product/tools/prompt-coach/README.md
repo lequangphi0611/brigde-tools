@@ -1,6 +1,6 @@
 # Hướng dẫn tool: prompt-coach (Prompt Coach)
 
-Trạng thái: **chưa có code** (lộ trình đã duyệt, story từ 036). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md` (nghiệp vụ, màn hình, context, thư mục code, e2e, lệnh, bẫy đã biết). Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: **chưa có code, tạm dừng** (user, 2026-12-26); thay bằng Session Coach: `docs/product/tools/session-coach/README.md`. File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md` (nghiệp vụ, màn hình, context, thư mục code, e2e, lệnh, bẫy đã biết). Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
 
 ## Đọc gì
 

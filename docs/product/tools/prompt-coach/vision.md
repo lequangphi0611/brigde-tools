@@ -1,6 +1,6 @@
 # Vision — Prompt Coach (tool trong Bridge Tools)
 
-- Trạng thái: approved (GATE 3, 2026-12-05; lộ trình ở [roadmap.md](roadmap.md))
+- Trạng thái: **tạm dừng** (user, 2026-12-26), thay bằng [Session Coach](../session-coach/vision.md); trước đó approved (GATE 3, 2026-12-05; lộ trình ở [roadmap.md](roadmap.md))
 - Ngày: 2026-12-05
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017: tool registry, `tools/<tool>/features`)
 - Phụ thuộc định hướng: refactor cấu trúc (028) → **AI core dùng chung** (key theo người + proxy LiteLLM, epic `platform`, discovery riêng) → **prompt-coach** → auth/quyền → chatbot
@@ -24,6 +24,7 @@
 | 2026-12-05 | GATE 2: **B** sang giai đoạn 2, dưới đường cắt, kèm cổng chuyển sang B | user |
 | 2026-12-05 | GATE 2: Q5, Q6, Q7 **để mở**, gắn vào story liên quan thành "câu hỏi mở theo story"; analyst phân tích sâu khi implement | user |
 | 2026-12-05 | GATE 2 (ngữ cảnh platform): HTTP trong LAN, chấp nhận key đi dạng rõ; thứ tự platform 028a/028b → mốc xem chung (đăng nhập, member chỉ xem theo board) → UI quản trị → AI core (LiteLLM, virtual key). Story prompt-coach đánh số từ **036** (028–035 dành cho platform) | user |
+| 2026-12-26 | **Tạm dừng tool.** Các dòng "Nguồn prompt", "Đơn vị phân tích" (mục 4) và tín hiệu S4 (mục 11.1) được thay cho Session Coach: xem mục 5, "Quyết định cũ phải thay" trong [vision Session Coach](../session-coach/vision.md). Gửi mọi prompt lên server vẫn ngoài phạm vi | user |
 
 ---
 

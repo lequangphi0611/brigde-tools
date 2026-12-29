@@ -396,6 +396,49 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Gỡ workspace | `SourceSettings.removeWorkspace`, `MemoRuns.stopIn` | Catchup | (178) Admin bỏ một workspace được phép: xoá token của mọi người ở đó, dừng memo đang chạy có channel ở đó, giữ memo đã lưu |
 | Workspace đã gỡ | `workspaceRemoved`, `workspace_removed` | Catchup | (178) Nhãn của channel trong memo cũ khi workspace không còn trong danh sách; mã lý do của memo bị dừng vì gỡ workspace |
 | Lệnh chấm thử | `slack-memo-trial` | Catchup | (172) Lệnh chạy trọn hướng B trên một kỳ nghỉ đã qua, ghi `memo.md`, `points.md`, `scoring.md` để user chấm; màn hình chỉ có số đếm |
+| Session Coach | tool id `session-coach` | Tool / Session Reading | (200) Bot đọc transcript Claude Code của admin, tìm chỗ vướng lặp rồi đề xuất sửa cấu hình harness (vision `docs/product/tools/session-coach/vision.md`). Chưa vào shell |
+| Transcript | file `<session>.jsonl` | Session Reading | (200) Lịch sử một session Claude Code, mỗi dòng một JSON; định dạng là nội bộ của Claude Code, đổi giữa các bản |
+| Nguồn session | `SessionSource` | Session Reading | (200) Một thư mục transcript trên máy chạy app, thuộc một môi trường |
+| Môi trường nguồn | `SourceEnvironment` | Session Reading | (200) `windows`, `wsl` (kèm distro), `mac`, `linux`; số của hai môi trường không gộp |
+| Dòng transcript | `TranscriptLine` | Session Reading | (200) Kết quả phân loại một dòng: hội thoại, phụ, type lạ, sai dạng, không phải JSON |
+| Dòng chép | `copied` | Session Reading | (200) Dòng có `uuid` đã gặp trong cùng nguồn, do `/branch` hay `--fork-session` chép sang file mới; không tính lại |
+| Sự kiện session | `SessionEvent` | Session Reading | (200) Prompt, lệnh `/…`, chữ máy tạo, lời gọi tool, kết quả tool rút từ một dòng; mang chữ thô nên chỉ ở bộ nhớ |
+| Prompt người gõ | `SessionEvent` loại `prompt`, `PromptEvidence` | Session Reading | (200) Chữ vai user do người gõ, không tính tóm tắt compact, lượt hẹn giờ, chữ Claude Code chèn, subagent. Bằng chứng: `marked`, `inferred`, `queued` |
+| Báo cáo nguồn | `SourceReport` | Session Reading | (200) Trạng thái và số đếm của một lần đọc một nguồn |
+| Tín hiệu | `FrictionSignal` | Session Reading | (201) Một lần vướng (lỗi shell hoặc prompt) đã lọc và che, không có AI; không mang chữ thô |
+| Chỗ vướng | `FrictionPattern` | Session Reading | (201) Nhóm tín hiệu cùng mẫu trong một nguồn, đếm theo số session; hai nguồn không gộp |
+| Báo cáo tín hiệu | `SignalReport` | Session Reading | (201) Hợp đồng có `version` và `rulesVersion` giữa bộ thu và phần còn lại của tool (ADR-0081) |
+| Trích đoạn đã che | `MaskedText` | Session Reading | (201) Tối đa 160 ký tự của prompt, câu của hook hoặc một dòng output sau khi che; còn nghi có bí mật thì không có trích đoạn |
+| Lệnh bị từ chối | `RefusedCallPattern`, `Refusal` | Session Reading | (201, 2026-12-27) Lời gọi shell không chạy theo ý Claude: hook chặn thật, cần duyệt quyền, sai tham số. MVP chỉ đếm, không tính vào G1 |
+| Hook chạy hộ | `HookRunRule`, `HookOutcome` | Session Reading | (201, 2026-12-27) Hook tự chạy lệnh rồi trả kết quả bằng cách từ chối lệnh gốc, nên lệnh xanh cũng bị ghi là lỗi. Nhận ra nhờ câu đánh dấu admin khai ở `.session-coach/hook-runs.json` |
+| Lỗi chưa hiểu | `UnknownGroup` | Session Reading | (201, 2026-12-27) Lỗi `unclassified` gom theo một dòng output đã che, chỉ có trong file mẫu |
+| Mã dự án | `ProjectCode` | Session Reading | (201) Mã băm của tên thư mục dự án, để đếm; không gửi AI, không dùng để loại trừ |
+| Nhãn lệnh | `CommandSummary` | Session Reading | (201) Tên chương trình và lệnh con trong danh sách biết trước (`pnpm install`), `multi`, hoặc `other` |
+| File mẫu | `samples-….md` | Session Reading | (201) Tối đa 20 chỗ vướng để admin xem tay ở điểm dừng 1, thêm tối đa 10 lệnh bị từ chối; mỗi lần chạy một file, trong thư mục `.session-coach` của người dùng |
+| Dòng thời gian | `SessionTimeline`, `TimeSegment`, `TimeKind` | Session Reading | (211) Một session chia thành các đoạn, mỗi lúc thuộc đúng một loại: Claude làm, chờ lệnh, chờ agent, chờ tool khác, chờ user, nghỉ, chưa rõ. Chỉ số và nhãn |
+| Chưa rõ (dòng thời gian) | `unknown`, `UnknownReason` | Session Reading | (211) Khoảng mà transcript không đủ để biết là gì, luôn kèm lý do; là kết quả hợp lệ, không được đoán thay |
+| Việc (session) | `WorkItem` | Session Reading | (211) Các đoạn session cùng dự án và cùng nhánh git, thường kết thúc bằng một PR. Khác **Việc** của Todo |
+| Chặng | `WorkPhase` | Session Reading | (211) Hiểu và lên kế hoạch; sửa; kiểm và sửa tới PR; sau PR |
+| Lúc tạo PR | `PullRequestMark` | Session Reading | (211) `created`: thấy lệnh hay tool tạo PR chạy xong; `linked`: chỉ thấy Claude Code ghi session gắn với PR, có thể chỉ là mở ra xem, nên không có số tới lúc tạo PR |
+| Vòng đỏ | `RedLoop` | Session Reading | (211) Một lệnh kiểm (test, lint, build…) trên một phần nhất định đỏ, sửa, chạy lại tới khi chính phần đó hoặc cả bộ xanh |
+| Mức thường gặp | `WorkBaseline`, `Spread` | Session Reading | (211) Số giữa và mốc của nhóm 10% cao nhất, tính trên các session đã xong của cùng nguồn |
+| Session đáng soi | `ReviewCandidate`, `ReviewReason` | Session Reading | (211) Session tool gợi ý cho AI soi, kèm lý do đo được. Không phải phát hiện |
+| Tên riêng | `PrivateNames` | Session Reading | (211) Tên target make, script, task, agent của dự án; trong hợp đồng chỉ là mã `loại#băm`, chữ thật chỉ hiện trên máy admin |
+| Hồ sơ session | `SessionDossier` | Session Reading | (212) Dòng thời gian kèm trích đoạn đã che của **một** session: thứ duy nhất AI của tool đọc, và cũng đúng là bản admin xem trước |
+| Trích đoạn | `SpokenEntry`, `maskSpoken` | Session Reading | (212) Phần đầu đã che của một câu: user gõ, Claude nói với user, hoặc lời giao việc cho agent |
+| Giữ lại (câu) | `Withheld` | Session Reading | (212) Câu không cho chữ nào vào hồ sơ vì còn nghi có bí mật, hoặc vì ra lệnh cho AI đọc hồ sơ; vẫn có chỗ trong diễn biến |
+| Lời sửa, lời nhắc | `CorrectionCue` | Session Reading | (212) Dấu cho thấy user có vẻ phải sửa hoặc dặn Claude. Là đề cử theo mặt chữ, không phải kết luận |
+| Dự án được phép | `AllowedProject`, `ProjectAccess` | Session Reading | (212) Thư mục admin cho AI soi; mặc định không có. Một session chỉ được phép khi mọi dòng của nó ở trong đó |
+| Từ riêng | `PrivateTerms` | Session Reading | (212) Chữ phải che ở mọi câu: admin khai (tên khách hàng, người) hoặc tool tự biết từ thư mục, nhánh, repo. Khác **Tên riêng** (tên script, agent) |
+| Bí danh | `aliases` của `BuiltDossier` | Session Reading | (212) `agent-1`, `make-2`: thay cho tên riêng trong hồ sơ; tên thật chỉ hiện trên máy admin |
+| Số đo của hồ sơ | `DossierFacts` | Session Reading → Coaching | (203) Tổng chờ, số lần chạy, số lần đỏ, và bao nhiêu session khác cũng vậy; để code viết phát hiện, không gửi AI |
+| Phát hiện | `CoachFinding` | Coaching | (203) Một chỗ nghẽn hoặc một điều user phải nhắc nhiều lần, có dòng làm chứng và đúng một cách sửa. Khác **Tín hiệu** và **Chỗ vướng** của 201 |
+| Phản biện | `Verdict` | Coaching | (203) Lượt AI thứ hai cố bác từng phát hiện; không nhắc tới là bác |
+| Lặp lại (phát hiện) | `repeated` | Coaching | (203) Cùng một chuyện có ở từ 3 session, tính cả session đang soi |
+| Nơi nhận, dấu nơi nhận | `ReviewRecipient`, `mark` | Coaching | (203) AI đang cấu hình của app và mã băm của cách gọi, địa chỉ, model; đổi thì hỏi lại admin một lần |
+| Bản sắp gửi | `review-<mã>.md` | Coaching | (203) Hồ sơ ghi ra file để admin đọc; `--send` gửi đúng thứ đang nằm trong đó |
+| Lệnh soi session | `session-review` | Coaching | (203) Lệnh cho điểm dừng 1: tìm nguồn, chọn session, ghi bản sắp gửi, gửi, viết trang phát hiện |
+| Lệnh đo session | `session-scan` | Session Reading | (200, 201) Lệnh cho điểm dừng 1; màn hình chỉ có số đếm và mã, chỉ ghi file khi được yêu cầu |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |
 | Sticky | `Sticky { id, name, color, createdAt, position, deletedAt }`, `StickyColor` (1–6), bảng `todo_sticky` | Task Board | (145, draft) Một **chủ đề** có tên và màu, chứa nhiều việc, của đúng một người. Màu chỉ mang nghĩa chủ đề, không chỉ mức gấp hay trạng thái, và luôn đi kèm tên. Tên không trùng trong bảng của một người (không phân biệt hoa thường). Không dùng `Topic` trong code: dễ nhầm với `ChangeTopic` (Chủ đề thay đổi) |
