@@ -48,6 +48,6 @@ Một dòng CSS ở `ChatPanel.module.css`.
 |---|---|---|
 | 0 Chẩn đoán | 2026-12-29 | Tái hiện trên app giả ở 1280, 1000, 390 |
 | GATE A | 2026-12-29 | User duyệt lộ trình có 200 kèm nguyên nhân; orchestrator chốt cách sửa theo quyền uỷ của campaign |
-| 2 Test tái hiện | 2026-12-29 | E2e 200 đỏ 3/3 trước khi sửa (vd. rộng 1280: 1522 → 3127px). **Chưa khoá:** chờ user cho chạy `pnpm e2e:lock` |
+| 2 Test tái hiện | 2026-12-29 | E2e 200 đỏ 3/3 trước khi sửa (vd. rộng 1280: 1522 → 3127px). User cho khoá 2026-12-29 (GATE B), đã chạy `pnpm e2e:lock` |
 | 3 Sửa | 2026-12-29 | Một dòng CSS ở `ChatPanel.module.css`; e2e 200, 095, 101, 192 xanh 82/82 |
 | 4b Có gì mới | 2026-12-29 | Có note, agent `whats-new-writer` |
