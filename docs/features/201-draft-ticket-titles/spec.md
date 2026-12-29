@@ -101,7 +101,7 @@ Scenario: AC-13 Thêm dòng
 - **D-5 Không lưu title ở server,** cả DB lẫn bộ nhớ: title đổi trên Jira, và quyền xem của từng người khác nhau. Trang giữ trong lúc mở.
 - **D-6 Không gom dòng, không đổi thứ tự** (user chọn 2026-12-29, thay cho "nhóm khi xem"). Bảng giữ thứ tự đã lưu: thứ tự đó quyết giờ bắt đầu của worklog (`placeStarts`, 192) và là số dòng AI thấy trong prompt. Bản gom nhóm làm số dòng nhảy 1, 3, 2 và tiêu đề không có chỗ cố định; user và `user-tester` đều thấy khó đọc. Ticket có nhiều dòng thì từng dòng nói số dòng và tổng giờ.
 
-- **D-7 Dòng nháp mặc định ở dạng đọc, bấm bút mới sửa** (user yêu cầu 2026-12-29). Nút bút luôn thấy được, không chỉ khi rê chuột: màn cảm ứng và bàn phím không có rê chuột. Mỗi lúc một dòng mở. Cách lưu không đổi: "Xong" chỉ đóng dòng, "Lưu nháp" mới ghi, vì lưu theo cả ngày có `baseVersion`. Mở và đóng có chuyển động ngắn, tắt khi hệ điều hành đặt giảm chuyển động. E2e đã khoá gõ thẳng vào ô (095, 096, 099, 114, 144, 203) phải thêm bước mở dòng.
+- **D-7 Dòng nháp mặc định ở dạng đọc, bấm bút mới sửa** (user yêu cầu 2026-12-29). Nút bút luôn thấy được, không chỉ khi rê chuột: màn cảm ứng và bàn phím không có rê chuột. Mỗi lúc một dòng mở. Cách lưu không đổi: "Xong" chỉ đóng dòng, "Lưu nháp" mới ghi, vì lưu theo cả ngày có `baseVersion`. Mở và đóng có chuyển động ngắn, tắt khi hệ điều hành đặt giảm chuyển động. E2e đã khoá gõ thẳng vào ô (095, 096, 099, 114, 144, 192, 203) phải thêm bước mở dòng.
 
 Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `search` với JQL `key in (…)` (nhanh hơn, nhưng thêm một lời gọi mới vào cổng Jira cho cả hai loại, và theo tài liệu của Atlassian một khoá không tồn tại có thể làm hỏng cả câu JQL: **chưa kiểm trên Jira thật**); đọc song song (nhanh hơn, dồn tải lên Jira công ty, ngược với cách đọc tuần tự của ADR-0044). Nếu dùng thật thấy chậm thì xem lại hai cách sau.
 
@@ -137,7 +137,19 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 - Không event, port, bảng hay migration mới. ADR-0044 "Bổ sung 201".
 
 ## UI (nếu có)
-Đang vẽ lại theo D-6 (user chọn 2026-12-29).
+**Chờ user duyệt (GATE 2).** Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (17 artboard). Không thêm token.
+
+**Dạng đọc** (73px một dòng, app cũ 109px): lưới 20 | 1fr | 84 | 32, ngăn nhau bằng một đường kẻ. Hàng 1: số, mã (mono) và tiêu đề đậm, giờ, nút bút luôn hiện. Hàng 2: mô tả chữ thường, tối đa 3 hàng, nhãn "AI" ở cột số. Hàng 3 khi cần: câu đếm, ngoài bộ rule, chưa lưu, lỗi. Tiêu đề xuống dòng, không cắt.
+
+**Dạng sửa** (171px): nền `--surface-1`, nhãn nhỏ nằm trên viền ô, chữ mã không dịch ngang. Ô ticket và giờ; tiêu đề, câu đếm; ô mô tả; hàng nút Xong | Chuyển ngày | Xoá dòng (hai nút sau chỉ có ở dạng sửa).
+
+**Chuyển động:** `height` và màu nền 160ms ease-out, ô mô tả và hàng nút `opacity` 120ms; đo chiều cao bằng JS rồi CSS transition. Bấm bút dòng khác thì đóng và mở cùng lúc, bù `scrollTop` để dòng vừa bấm đứng yên. Focus với `preventScroll`, mở xong mới `scrollIntoView({ block: "nearest" })`. Giảm chuyển động: đổi ngay, cuộn cũng không mượt.
+
+**Bàn phím:** mở thì focus ô ticket ("Sửa dòng này" từ hộp log: mở dòng, focus đúng ô). Enter ở ô ticket, giờ = Xong, không gửi form; ở mô tả = xuống dòng. Escape = Xong, giữ chữ. Bỏ qua cả hai khi `isComposing` hoặc keyCode 229. Đóng: focus về bút. Xoá: bút dòng kế, dòng trước, rồi "Thêm dòng". Nút bút có `aria-expanded`, bấm lại thì đóng. Lượt chat trả lời không được đóng dòng đang sửa (e2e 192).
+
+**Copy:** `Sửa dòng N` · `Xong` · `Chuyển ngày` · `Xoá dòng` · `Chưa có ticket` · `Chưa có description` · `Đã sửa, chưa lưu` · `Dòng mới, chưa lưu` · `Đang đọc tiêu đề…` · `Không tìm thấy trên Jira hoặc bạn không có quyền xem.` · `Jira từ chối cho bạn xem ticket này.` · `Chưa đọc được tiêu đề.` + `Đọc lại` / `Đọc lại 2 ticket` · `Đổi từ SM-2, chưa lưu.` (dạng sửa thêm `Lưu nháp để đọc tiêu đề mới.`) · `SM-1 có 2 dòng, tổng 3h` · `SM-1 có 2 dòng, tổng 1h (1 dòng thiếu giờ chưa tính)`. `ok` không tiêu đề, 409, chưa kết nối: chỉ mã. Trình đọc màn hình sau Đọc lại: `Đã đọc xong tiêu đề ticket.` / `Vẫn chưa đọc được tiêu đề của 2 ticket.` Đọc lại hỏi mọi ticket `unchecked`, kèm `not_found`, `forbidden`.
+
+**`data-testid` mới:** `worklog-board-entry` thêm `data-mode="read|edit"`; `worklog-board-entry-edit`, `-done`, `-ticket-text`, `-duration-text`, `-description-text`, `-missing-ticket`, `-unsaved`, `-changing` (`data-from`), `-ticket-count`; `worklog-board-title` (`data-ticket`, `data-status`: `loading`, `ok`, `not_found`, `forbidden`, `unchecked`), `worklog-board-title-retry`, `worklog-board-title-status` (`role="status"`). Testid cũ giữ nguyên.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: ≤ 30 ticket mỗi lần hỏi, thân Jira ≤ 64 KiB mỗi ticket, chỉ giữ title.
@@ -168,3 +180,4 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | 201f-2 Design, xem lại | 2026-12-29 | **GATE 2 mở lại theo user:** "hơi khó phân biệt", "không order được", thêm tiêu đề kiểu này chưa hợp lý. `user-tester` xem ảnh canvas (chưa có app để bấm): không có chỗ cố định cho tiêu đề (trên cụm hay dưới ô ticket), khó thấy cụm bắt đầu và kết thúc ở đâu, số 1, 3, 2, 4 trông như danh sách bị lộn hoặc xếp lại được, tiêu đề dài bị cắt đúng lúc cần đọc. Mục UI ở trên **chưa được duyệt**. Đang chờ user chọn hướng xếp dòng; e2e chưa viết, chưa khoá |
 | User chọn hướng | 2026-12-29 | "A đi": không gom nhóm, giữ thứ tự đã lưu, dòng nào cũng có tiêu đề ở cùng một chỗ, ticket lặp thì ghi số dòng và tổng giờ. Thay điểm "nhóm khi xem" và "dòng chưa có ticket ở cuối" đã duyệt trước đó; AC-2, AC-7, AC-9, D-6 đổi theo. Backend không đổi |
 | User thêm yêu cầu | 2026-12-29 | Dòng nháp gọn hơn: mặc định dạng đọc, bấm bút mới hiện form tại chỗ, không giật. Gộp vào 201 (cùng một dòng, tránh làm giao diện hai lần): AC-10 tới AC-13, D-7. Ảnh design gửi user xem trước khi khoá e2e |
+| 201f-2 Design, vòng 3 | 2026-12-29 | Agent `designer` vẽ lại dạng đọc và sửa tại chỗ. **Đang chờ user duyệt ảnh và bản bấm thử**; duyệt xong thì viết e2e 201, sửa và khoá lại 095, 096, 099, 114, 144, 192, 203 |
