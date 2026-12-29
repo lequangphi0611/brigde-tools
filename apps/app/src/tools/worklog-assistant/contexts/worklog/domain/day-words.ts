@@ -3,15 +3,8 @@ import { addVnDays, vnDaysBetween, type VnDate } from "./vn-date.ts";
 /**
  * Chữ chỉ ngày trong tiếng Việt (202 D-1). Chỉ để **kiểm** chữ AI trích có đúng là người dùng nói ngày và khớp ngày AI chọn; không dùng để tự
  * chọn ngày. Đây là danh sách cho phép: cách nói lạ, khoảng nhiều ngày ("mấy hôm nay", "từ thứ 2 đến giờ") hay chữ mơ hồ → không rõ, dòng thành
- * ngày đoán và người dùng xác nhận bằng một lần bấm. Thuần.
+ * ngày đoán. "Hôm nay", "hôm qua" là ngày theo lịch của ngày gửi, không xét giờ. Thuần.
  */
-
-/** Một tin của người dùng được làm chứng cho ngày. */
-export interface DateText {
-  readonly text: string;
-  /** `false` khi gửi trước 04:00: "hôm nay", "hôm qua" có thể tính theo ngày làm việc chưa kết thúc. */
-  readonly relativeIsClear: boolean;
-}
 
 /** Bỏ dấu từng ký tự, giữ nguyên độ dài để vị trí khớp với chữ gốc. */
 const foldChar = (c: string): string => {
@@ -80,9 +73,9 @@ function expressionsIn(text: string): DayExpression[] {
   return found.map((e, i) => ({ ...e, blocked: e.blocked || joined[i] === true || joined[i + 1] === true }));
 }
 
-function matchesDate(e: DayExpression, date: VnDate, sentOn: VnDate, relativeIsClear: boolean): boolean {
-  if (e.groups["today"] !== undefined) return relativeIsClear && date === sentOn;
-  if (e.groups["yesterday"] !== undefined) return relativeIsClear && date === addVnDays(sentOn, -1);
+function matchesDate(e: DayExpression, date: VnDate, sentOn: VnDate): boolean {
+  if (e.groups["today"] !== undefined) return date === sentOn;
+  if (e.groups["yesterday"] !== undefined) return date === addVnDays(sentOn, -1);
   const ago = vnDaysBetween(date, sentOn);
   const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
   const d = e.groups["d1"] ?? e.groups["d2"];
@@ -105,10 +98,10 @@ export const MAX_DATE_QUOTE_LENGTH = 100;
  * chạm ít nhất một chữ chỉ ngày của tin đó, và mọi chữ chỉ ngày nó chạm đều là một ngày đơn và khớp `date`. Xét trên tin gốc, nên AI trích thiếu
  * ("hôm nay" của "mấy hôm nay", "28/12" của "28/12/2025") không qua được.
  */
-export function quoteStatesDate(quote: string, date: VnDate, texts: readonly DateText[], sentOn: VnDate): boolean {
+export function quoteStatesDate(quote: string, date: VnDate, texts: readonly string[], sentOn: VnDate): boolean {
   const phrase = fold(plain(quote)).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
   if (phrase === "" || [...phrase].length > MAX_DATE_QUOTE_LENGTH) return false;
-  return texts.some(({ text, relativeIsClear }) => {
+  return texts.some((text) => {
     const said = plain(text);
     const folded = fold(said);
     const expressions = expressionsIn(said);
@@ -117,7 +110,7 @@ export function quoteStatesDate(quote: string, date: VnDate, texts: readonly Dat
       const end = at + phrase.length;
       if (!isEdge(folded[at - 1]) || !isEdge(folded[end])) continue;
       const touched = expressions.filter((e) => e.start < end && e.end > at);
-      if (touched.length > 0 && touched.every((e) => !e.blocked && matchesDate(e, date, sentOn, relativeIsClear))) return true;
+      if (touched.length > 0 && touched.every((e) => !e.blocked && matchesDate(e, date, sentOn))) return true;
     }
     return false;
   });

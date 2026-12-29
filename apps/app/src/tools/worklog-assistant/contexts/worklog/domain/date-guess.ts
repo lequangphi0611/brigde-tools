@@ -1,8 +1,7 @@
-import { quoteStatesDate, type DateText } from "./day-words.ts";
+import { quoteStatesDate } from "./day-words.ts";
 import type { DraftEntryFields, DraftEntry } from "./worklog-draft.ts";
 import type { DraftOperation } from "./draft-operation.ts";
-import { addVnDays, parseVnDate, type VnDate } from "./vn-date.ts";
-import { isWorkday } from "./worklog-calendar.ts";
+import { parseVnDate, type VnDate } from "./vn-date.ts";
 
 /**
  * Ngày đoán (202, ADR-0046 "Bổ sung 202"): ngày của dòng nháp do tool tự chọn vì người dùng không nói. AI chỉ trích chữ nói ngày
@@ -27,7 +26,7 @@ export interface ResolveDraftDatesContext {
   /** Ngày VN gửi tin. */
   readonly sentOn: VnDate;
   /** Lời người dùng được làm chứng cho ngày (`promptDateTexts`). */
-  readonly dateTexts: readonly DateText[];
+  readonly dateTexts: readonly string[];
   /** Các dòng AI đã thấy. */
   readonly visible: ReadonlyMap<number, Pick<DraftEntry, "date" | "dateGuessed">>;
   /** AI bỏ sót khoá `dateQuote`: `false` (app thật) = là đoán. `true` chỉ ở app fake, cho kịch bản không thử ngày đoán. */
@@ -62,34 +61,4 @@ export function resolveDraftDates(ops: readonly AiDraftOperation[], ctx: Resolve
     if (parsed !== null) state.set(op.entryId, { date: parsed, dateGuessed });
     return { op: "update", entryId: op.entryId, entry: { ...fields, date, dateGuessed } };
   });
-}
-
-/** Tối đa số ngày lùi khi tìm ngày làm việc liền trước. */
-export const SUGGESTED_DATE_LOOKBACK_DAYS = 31;
-
-/**
- * Ngày cho nút "Chuyển sang …" (202 AC-12): đang đoán đúng ngày gửi tin → ngày làm việc liền trước (bỏ T7, CN, ngày nghỉ của người dùng;
- * không có trong 31 ngày → hôm trước); đang đoán ngày khác → ngày gửi tin.
- */
-export function suggestedDateOf(date: VnDate, sentOn: VnDate, daysOff: ReadonlySet<VnDate>): VnDate {
-  if (date !== sentOn) return sentOn;
-  for (let n = 1; n <= SUGGESTED_DATE_LOOKBACK_DAYS; n += 1) {
-    const d = addVnDays(sentOn, -n);
-    if (isWorkday(d) && !daysOff.has(d)) return d;
-  }
-  return addVnDays(sentOn, -1);
-}
-
-/** Các dòng bị đoán vào cùng một ngày ở một lượt chat (lưu trong payload tin AI). */
-export interface DateGuess {
-  readonly date: VnDate;
-  readonly suggestedDate: VnDate;
-  readonly entryIds: readonly number[];
-}
-
-/** Gom các dòng vừa bị đoán theo ngày, tăng dần. */
-export function dateGuessesOf(guessed: ReadonlyArray<Pick<DraftEntry, "id" | "date">>, sentOn: VnDate, daysOff: ReadonlySet<VnDate>): DateGuess[] {
-  const byDate = new Map<VnDate, number[]>();
-  for (const e of guessed) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e.id]);
-  return [...byDate].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, entryIds]) => ({ date, suggestedDate: suggestedDateOf(date, sentOn, daysOff), entryIds }));
 }

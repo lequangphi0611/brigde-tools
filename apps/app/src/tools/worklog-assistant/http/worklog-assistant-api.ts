@@ -826,7 +826,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     }
   });
 
-  // 202 D-5: chuyển các dòng nháp sang ngày khác, hoặc xác nhận ngày đoán (`toDate` = `fromDate`). Chỉ ghi DB của app, không gọi AI hay Jira.
+  // 202 D-5: chuyển các dòng nháp sang ngày khác, hoặc chỉ xoá dấu ngày đoán (`toDate` = `fromDate`). Chỉ ghi DB của app, không gọi AI hay Jira.
   api.route("POST", `${base}/drafts/move`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_MOVE_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const body = await readOpBody(c, draftMoveBodySchema);

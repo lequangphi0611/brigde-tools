@@ -1,5 +1,4 @@
 import type { LoggedRow, LoggedTable, QuestionAnswer } from "../domain/chat-question.ts";
-import type { DateGuess } from "../domain/date-guess.ts";
 import type { ChatMessage, ChatTable } from "../domain/chat-thread.ts";
 import type { DraftAiKind } from "../domain/draft-ai-output.ts";
 import { vnTimeOf, type VnDate } from "../domain/vn-date.ts";
@@ -15,7 +14,7 @@ export interface DraftEntryView {
   readonly description: string;
   readonly ticketSource: TicketSource | null;
   readonly fromAi: boolean;
-  /** (202) Chỉ có khi ngày của dòng là ngày đoán chưa ai xác nhận. */
+  /** (202) Chỉ có khi ngày của dòng do tool tự để (ngày đoán). */
   readonly dateGuessed?: true;
 }
 
@@ -63,33 +62,9 @@ export interface ChatMessageView {
   readonly focusDate?: VnDate | null;
   readonly table?: ChatTable;
   readonly answer?: QuestionAnswerView;
-  readonly dateGuesses?: readonly DateGuessView[];
 }
 
-/** Lời báo ngày đoán gửi trình duyệt (202): `openEntryIds` = dòng còn chờ người dùng theo nháp hiện tại. */
-export interface DateGuessView {
-  readonly date: VnDate;
-  readonly suggestedDate: VnDate;
-  /** Số dòng lượt đó đã đoán. */
-  readonly count: number;
-  readonly openEntryIds: readonly number[];
-}
-
-/** Ngày hiện tại của các dòng nháp còn mang ngày đoán, theo id. */
-export type OpenGuesses = ReadonlyMap<number, VnDate>;
-
-export function openGuessesOf(entries: readonly DraftEntry[]): OpenGuesses {
-  return new Map(entries.filter((e) => e.dateGuessed).map((e) => [e.id, e.date]));
-}
-
-const dateGuessViewOf = (g: DateGuess, open: OpenGuesses): DateGuessView => ({
-  date: g.date,
-  suggestedDate: g.suggestedDate,
-  count: g.entryIds.length,
-  openEntryIds: g.entryIds.filter((id) => open.get(id) === g.date),
-});
-
-export function chatMessageViewOf(m: ChatMessage, open: OpenGuesses): ChatMessageView {
+export function chatMessageViewOf(m: ChatMessage): ChatMessageView {
   const base = { id: m.id, role: m.role, text: m.text, createdAt: m.createdAt, createdTime: vnTimeOf(new Date(m.createdAt)) };
   if (m.payload === null) return base;
   return {
@@ -98,6 +73,5 @@ export function chatMessageViewOf(m: ChatMessage, open: OpenGuesses): ChatMessag
     focusDate: m.payload.focusDate,
     ...(m.payload.table !== null ? { table: m.payload.table } : {}),
     ...(m.payload.answer !== null ? { answer: questionAnswerViewOf(m.payload.answer) } : {}),
-    ...(m.payload.dateGuesses !== undefined ? { dateGuesses: m.payload.dateGuesses.map((g) => dateGuessViewOf(g, open)) } : {}),
   };
 }

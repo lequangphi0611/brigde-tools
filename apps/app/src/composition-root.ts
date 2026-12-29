@@ -1055,10 +1055,10 @@ function wireWorklogAssistant(w: {
     getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock }),
     saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
-    getChat: new GetChat({ chats, drafts, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
+    getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
     startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
     sendChatMessage: new SendChatMessage({
-      drafts, chats, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, ai: w.draftAi, worklogs: readMyWorklogs, dayOffs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
+      drafts, chats, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
       ...(w.trustMissingDateQuote === undefined ? {} : { trustMissingDateQuote: w.trustMissingDateQuote }),
       // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
       answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),

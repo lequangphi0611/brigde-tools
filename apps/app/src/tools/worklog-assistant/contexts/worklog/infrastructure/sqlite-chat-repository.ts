@@ -5,7 +5,6 @@ import type { ChatRepository } from "../application/chat-repository.port.ts";
 import type { AssistantPayload, ChatMessage, ChatRole, ChatThread } from "../domain/chat-thread.ts";
 import { ANSWER_LINKS, JIRA_UNAVAILABLE_REASONS, QUESTION_STATUSES, QUESTION_TYPES } from "../domain/chat-question.ts";
 import { DRAFT_AI_KINDS } from "../domain/draft-ai-output.ts";
-import type { VnDate } from "../domain/vn-date.ts";
 
 /** Câu trả lời câu hỏi trong payload (101 D-6). */
 const answerSchema = z
@@ -68,8 +67,6 @@ const payloadSchema = z
       .strict()
       .nullable(),
     answer: answerSchema.nullable().optional(),
-    // (202) Vắng ở tin cũ và ở lượt không có ngày đoán.
-    dateGuesses: z.array(z.object({ date: z.string(), suggestedDate: z.string(), entryIds: z.array(z.number()) }).strict()).optional(),
   })
   .strict();
 
@@ -83,12 +80,10 @@ function payloadOf(raw: string | null): AssistantPayload | null {
   }
   const shaped = payloadSchema.safeParse(json);
   if (!shaped.success) throw new StorageError("corrupt", "worklog_chat_message.payload sai cấu trúc");
-  const { dateGuesses, ...data } = shaped.data;
-  const answer = data.answer ?? null;
+  const answer = shaped.data.answer ?? null;
   const logged = answer?.logged ?? null;
   return {
-    ...data,
-    ...(dateGuesses === undefined ? {} : { dateGuesses: dateGuesses.map((g) => ({ ...g, date: g.date as VnDate, suggestedDate: g.suggestedDate as VnDate })) }),
+    ...shaped.data,
     answer: answer === null ? null : { ...answer, logged: logged === null ? null : { ...logged, rows: logged.rows.map((r) => ({ ...r, description: r.description ?? null })) } },
   } as AssistantPayload;
 }

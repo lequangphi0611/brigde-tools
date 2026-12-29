@@ -197,7 +197,7 @@ function build(cipher?: SecretCipher) {
       getDraftDay: new GetDraftDay({ drafts, unitOfWork, clock: fx.clock }),
       saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock, batchGate: gate }),
       moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
-      getChat: new GetChat({ chats, drafts, unitOfWork, clock: fx.clock, ai, rules: noRules }),
+      getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),
       startNewChat: new StartNewChat({ chats, unitOfWork, clock: fx.clock }),
       sendChatMessage: new SendChatMessage({
         drafts,
@@ -207,7 +207,6 @@ function build(cipher?: SecretCipher) {
         ruleVersions,
         ai,
         worklogs: readMyWorklogs,
-        dayOffs,
         answerQuestion: new AnswerQuestion({ rules: noRules, worklogs: readMyWorklogs, dayOffs, clock: fx.clock }),
         unitOfWork,
         clock: fx.clock,
@@ -1874,13 +1873,13 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(res).not.toEqual({ error: "invalid_input" });
   });
 
-  it("202 AC-1, AC-5, AC-6, AC-10, AC-11 POST /drafts/move: lời báo → xác nhận, chuyển; mã lỗi; dateGuessed chỉ có khi đang đoán; PUT không nhận khoá này", async () => {
+  it("202 AC-1, AC-5, AC-10, AC-11 POST /drafts/move: chuyển, bỏ dấu; mã lỗi; dateGuessed chỉ có khi đang đoán, tin chat không có lời báo; PUT không nhận khoá này", async () => {
     const d = today();
     const before = new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
     const line = (dateQuote: string | null) => ({ op: "add", entryId: null, entry: { date: d, dateQuote, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "a" } });
     draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [line(null), line(null), line("hôm nay")] } });
-    const sent = (await (await call("POST", "/chat/messages", { text: "họp, review; hôm nay sửa form", boardDate: d })).json()) as { messages: Array<{ dateGuesses?: unknown }> };
-    expect(sent.messages[1]!.dateGuesses).toEqual([{ date: d, suggestedDate: expect.any(String), count: 2, openEntryIds: [1, 2] }]);
+    const sent = (await (await call("POST", "/chat/messages", { text: "họp, review; hôm nay sửa form", boardDate: d })).json()) as { messages: Array<Record<string, unknown>> };
+    expect(Object.keys(sent.messages[1]!).sort()).toEqual(["createdAt", "createdTime", "focusDate", "id", "kind", "role", "table", "text"]);
     const day = async (date: string) => ((await (await call("GET", `/drafts?date=${date}`)).json()) as { version: number; entries: Array<Record<string, unknown>> });
     expect((await day(d)).entries.map((e) => [e["id"], e["dateGuessed"], "dateGuessed" in e])).toEqual([[1, true, true], [2, true, true], [3, undefined, false]]);
 
@@ -1888,7 +1887,6 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(await move({ fromDate: d, toDate: d, entryIds: [1] })).toEqual([200, { changed: true, changedDates: [d] }]);
     expect(await move({ fromDate: d, toDate: before, entryIds: [2] })).toEqual([200, { changed: true, changedDates: [before, d] }]);
     expect(await move({ fromDate: d, toDate: d, entryIds: [1] })).toEqual([200, { changed: false, changedDates: [] }]);
-    expect(((await (await call("GET", "/chat")).json()) as typeof sent).messages[1]!.dateGuesses).toMatchObject([{ count: 2, openEntryIds: [] }]);
     expect([(await day(d)).version, (await day(before)).version]).toEqual([3, 1]);
 
     expect(await move({ fromDate: d, toDate: before, entryIds: [2] })).toEqual([409, { error: "draft_changed" }]);

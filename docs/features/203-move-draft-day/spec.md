@@ -10,13 +10,13 @@
 Là người log work vào sáng hôm sau, khi thấy dòng nháp nằm sai ngày ở bảng nháp hoặc ngay trước lúc log lên Jira, tôi muốn chuyển một vài dòng hay cả ngày sang ngày đúng tại chỗ, để không phải nhờ chat, không phải xoá rồi gõ lại, và không ghi sai ngày lên Jira.
 
 ## Hành trình
-Vai: member log work (`docs/product/users.md`). Sáng thứ Ba mở "Soạn log", thấy ba việc của thứ Hai đang nằm ở nháp hôm nay → chọn chuyển cả ngày sang hôm qua → bảng mở hôm qua với đủ ba dòng. Nếu không để ý mà bấm "Log lên Jira": hộp xác nhận ghi rõ "Hôm nay, thứ Ba 29/12" và dòng nào đang là ngày đoán → chuyển ngay trong hộp → hộp kiểm lại rồi mới log. Lỗi (dòng vừa đổi ở tab khác): không dòng nào chuyển, đọc lại nháp và nói lý do.
+Vai: member log work (`docs/product/users.md`). Sáng thứ Ba mở "Soạn log", thấy ba việc của thứ Hai đang nằm ở nháp hôm nay → chọn chuyển cả ngày sang hôm qua → bảng mở hôm qua với đủ ba dòng. Nếu không để ý mà bấm "Log lên Jira": hộp xác nhận ghi rõ "Hôm nay, thứ Ba 29/12" và dòng nào do tool tự để ngày → chuyển ngay trong hộp → hộp kiểm lại rồi mới log. Lỗi (dòng vừa đổi ở tab khác): không dòng nào chuyển, đọc lại nháp và nói lý do.
 
 ## Acceptance criteria
 
 ```gherkin
 Background:
-  Given hôm nay là thứ Ba 29/12/2026, giờ Việt Nam, sau 04:00
+  Given hôm nay là thứ Ba 29/12/2026, giờ Việt Nam
   And mai dùng được Worklog Assistant, đã kết nối Jira
   And nháp 29/12 của mai có ba dòng A, B, C; nháp 28/12 có một dòng X
 
@@ -55,10 +55,8 @@ Scenario: AC-6 Hộp đã cũ
   When mai bấm log ở tab còn lại
   Then không dòng nào lên Jira, hộp báo nháp đã thay đổi và kiểm lại
 
-Scenario: AC-7 Xác nhận ngày đoán ở bảng nháp
-  Given dòng A là ngày đoán, lời báo trong chat đã mất vì mai bấm "Chat mới"
-  When mai xác nhận đúng ngày cho dòng A trên bảng nháp
-  Then A ở nguyên 29/12 và hết dấu ngày đoán; B, C không đổi
+Scenario: AC-7 (hoãn 2026-12-29) Xác nhận ngày đoán ở bảng nháp mà không chuyển
+  # Không làm ở 203f: log tay không cần xác nhận ngày. Chỉ cần tới nếu 205/206 quyết rằng dòng ngày đoán không được tự log.
 
 Scenario: AC-8 Bị từ chối thì không gì đổi
   Then ngày đích sau hôm nay, ngày đích quá 30 dòng, đang log lên Jira, hoặc một dòng không còn ở ngày cũ đều bị từ chối, không dòng nào chuyển, có câu nói lý do
@@ -66,8 +64,8 @@ Scenario: AC-8 Bị từ chối thì không gì đổi
 
 Scenario: AC-9 Bảng còn thay đổi chưa lưu
   Given mai vừa sửa mô tả dòng B mà chưa Lưu
-  Then nút chuyển và xác nhận ngày ở bảng đều khoá, có câu nói phải Lưu hoặc Bỏ thay đổi trước
-  And đang chờ AI trả lời một lượt chat thì các nút đó cũng khoá
+  Then nút chuyển ngày ở bảng khoá, có câu nói phải Lưu hoặc Bỏ thay đổi trước
+  And đang chờ AI trả lời một lượt chat thì nút đó cũng khoá
 
 Scenario: AC-10 Dòng có thể đã có trên Jira
   Given lần log vừa rồi "không rõ Jira đã ghi chưa" với dòng A, hoặc hộp đang cảnh báo A có thể trùng với một worklog ngày 29/12
@@ -80,14 +78,14 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 |---|---|---|
 | AC-1, AC-2, AC-5, AC-6, AC-8 | e2e (203f) + unit | `e2e/specs/203-move-draft-day.spec.ts`; `application/move-draft-entries.test.ts`, `domain/draft-move.test.ts`, `http/worklog-assistant-api.test.ts` |
 | AC-3, AC-4 | e2e (203f) + unit | như trên; `application/preview-log-batch.test.ts` |
-| AC-7 | e2e (203f) + unit | như trên; `application/move-draft-entries.test.ts` |
+| AC-7 | hoãn; route đã có unit | `application/move-draft-entries.test.ts` |
 | AC-9, AC-10 | e2e (203f) + unit web | như trên |
 
 ## Quyết định thiết kế
-- **D-1 Dùng lại route của 202, không thêm route.** `POST /drafts/move` đã nhận 1–30 dòng của một ngày, đủ cho cả "chuyển cả ngày" (trần nháp là 30 dòng mỗi ngày) và "xác nhận ngày". "Cả ngày" = web gửi mọi id đang thấy của ngày đó.
+- **D-1 Dùng lại route của 202, không thêm route.** `POST /drafts/move` đã nhận 1–30 dòng của một ngày, đủ cho cả "chuyển cả ngày" (trần nháp là 30 dòng mỗi ngày). "Cả ngày" = web gửi mọi id đang thấy của ngày đó.
 - **D-2 Không cần `baseVersion`.** Chuyển chỉ đổi ngày, không ghi đè nội dung, nên bản cũ trên màn không làm mất gì: dòng sửa ở tab khác đi cùng nội dung mới; dòng thêm ở tab khác không có trong danh sách nên ở lại ngày cũ và hiện ra khi đọc lại; dòng đã xoá, đã log hay đã chuyển → `draft_changed` cho cả lần. Đòi phiên bản chỉ làm tăng số lần bị từ chối vô cớ. Cái giá: chuyển làm tăng phiên bản cả hai ngày, nên lượt chat đang chạy có thể nhận `draft_changed` và mất một lần gọi AI; vì vậy web khoá nút trong lúc đó (AC-9).
 - **D-3 `dateGuessed` là khoá riêng của dòng, không phải `warnings`.** Hộp hiện có dùng `warnings` cho lỗi dữ liệu và 206 xét "ngày rõ" riêng với "không cảnh báo"; thêm mã vào `warnings` sẽ đổi hành vi đã khoá của 096, 097.
-- **D-4 Bấm log không tính là xác nhận ngày.** Dòng log xong thì rời nháp nên không cần. Dòng log lỗi ở lại nháp và giữ dấu, vẫn phải xác nhận hoặc chuyển, như 202.
+- **D-4 Bấm log không đổi dấu ngày đoán.** Dòng log xong thì rời nháp nên không cần. Dòng log lỗi ở lại nháp và giữ dấu, log lại được như thường.
 - **D-5 Nhãn "Hôm nay", "Hôm qua" do web tính** từ `today` có sẵn trong `GET /drafts` và `GET /log-batch/preview`, như 202.
 - **D-6 AC-10 chỉ nhắc, không chặn.** Kiểm trùng (097) so cùng ticket và cùng ngày, nên dòng chuyển sang ngày khác không còn được so với worklog của ngày cũ: log lại là có hai worklog. Tool không biết chắc worklog đó có phải của dòng này không, nên để người dùng quyết.
 - **D-7 Ngày đích vào hộp ở trạng thái được chọn,** như mọi ngày khác của hộp, kể cả khi trước đó đang bỏ chọn: nếu không, dòng vừa chuyển âm thầm không được log. Hộp chỉ chọn theo ngày, nên phải nói rõ có bao nhiêu dòng sẵn có đi cùng.
@@ -96,16 +94,17 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 
 **`GET /api/worklog-assistant/log-batch/preview`**: mỗi phần tử `lines` thêm khoá `dateGuessed: true` **chỉ khi** ngày của dòng đang là ngày đoán; vắng = rõ. Có ở cả dòng bị chặn. Các khoá khác, `today`, mã lỗi không đổi.
 
-**`POST /api/worklog-assistant/drafts/move`**: không đổi, xem "Hợp đồng API" ở `docs/features/202-guessed-date/spec.md`. Xác nhận ngày: `toDate` = `fromDate`.
+**`POST /api/worklog-assistant/drafts/move`**: không đổi, xem "Hợp đồng API" ở `docs/features/202-guessed-date/spec.md`. `toDate` = `fromDate` chỉ xoá dấu ngày đoán, 203f không dùng (AC-7).
 
 Điều web phải lo:
 - **Cả ngày:** gửi id của mọi dòng đã lưu của ngày đó. Hộp nhiều ngày: mỗi ngày nguồn một lần gọi, chạy lần lượt; dừng ở lỗi đầu tiên và đọc lại, vì các lần trước đã chuyển xong.
-- **Ngày đích trùng ngày nguồn là xác nhận, không phải chuyển:** ô chọn ngày không cho chọn ngày hiện tại, và bỏ qua ngày nguồn trùng ngày đích. Nếu không, dấu đoán của cả ngày bị xoá mà người dùng không biết, và 206 sẽ tự log.
+- **Ngày đích trùng ngày nguồn thì đừng gọi route:** ô chọn ngày không cho chọn ngày hiện tại, và bỏ qua ngày nguồn trùng ngày đích. Nếu không, dấu đoán của cả ngày bị xoá mà người dùng không biết.
 - **Trong hộp, sau 200:** gọi lại `preview` với các ngày trong `preview.days` **cộng ngày đích**, không dùng lại `days[].version` cũ. `preview` nhận tối đa 31 ngày và `days` chỉ gồm ngày có dòng, nên chỉ kẹt khi cả 31 ngày đều có nháp: lúc đó vẫn chuyển, nói dòng đã sang ngày nào và không còn trong hộp.
 - **Trong hộp, sau `draft_changed`:** gọi lại `preview` như khi `POST /log-batch` trả `draft_changed`.
-- **Sau mọi lần chuyển:** đọc lại nháp các ngày trong `changedDates`, `GET /chat` (lời báo ngày đoán), `GET /drafts/pending`. Hộp còn mở từ trang ngày (`DayLogDialog`), nên chuyển ở đó cũng phải báo trang ngày đọc lại.
+- **Sau mọi lần chuyển:** đọc lại nháp các ngày trong `changedDates` và `GET /drafts/pending`; chat không cần đọc lại (bảng trong chat là ảnh chụp). Hộp còn mở từ trang ngày (`DayLogDialog`), nên chuyển ở đó cũng phải báo trang ngày đọc lại.
 - **AC-9:** các đường mở hộp hiện đã chặn khi bảng có thay đổi chưa lưu, nên trong hộp không cần khoá thêm.
 - **AC-10:** trong hộp dựa vào `duplicates` của dòng. Ở bảng dựa vào `failure.status` = `uncertain` mà `checksAfterResult` đã giữ; `checksAfterPreview` hiện chỉ giữ dòng bị chặn, muốn nhắc cả cảnh báo trùng ở bảng thì giữ thêm. Lô dừng vì `uncertain` không có nút "Kiểm lại", nên người dùng thường đi đường bảng. Không nhắc được sau khi tải lại trang, ở tab khác, hay khi `duplicateCheck` là `unavailable`.
+- **Dấu ngày đoán** ở bảng và hộp là thông tin, không phải cảnh báo hay câu hỏi; chữ nên nói tool tự để ngày, tránh "Bạn không nói ngày" vì có ca người dùng có nói mà code không chắc (202 AC-4).
 - **Bảng nháp:** `GET /drafts` đã có `dateGuessed` (202). Dòng chưa lưu chưa có id nên không chuyển được (AC-9). Bảng nhảy tới ngày đích khi chuyển cả ngày.
 - **Ô chọn ngày:** chặn trên là `today`. Server không chặn dưới, mà nháp cũ hơn 31 ngày không hiện ở "Còn nháp chưa log" và "Log đi", nên gõ nhầm năm là khó thấy lại: nên giới hạn ô chọn, hoặc nói rõ ngày đích sau khi chuyển.
 
@@ -125,7 +124,7 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 ## Ngoài phạm vi
 - Chuyển ngày worklog đã log: 204.
 - Hoàn tác lần chuyển: chuyển ngược lại bằng cùng nút (dòng nằm cuối ngày, và đã là ngày rõ).
-- Gợi ý ngày làm việc liền trước ngoài chat: chỉ lời báo của 202 có. Bảng và hộp dùng ô chọn ngày cùng nút Hôm qua, Hôm nay.
+- Gợi ý ngày làm việc liền trước: bảng và hộp dùng ô chọn ngày cùng nút Hôm qua, Hôm nay.
 - Lưu bền dấu "không rõ đã log chưa" (096 đã cắt): AC-10 dựa vào kết quả kiểm và log mà trang đang giữ.
 
 ## Kế hoạch implement
@@ -140,3 +139,4 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 | 203b-4 Implement | 2026-12-29 | Phiên duet tự viết, không qua agent `implementer` |
 | 203b-6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE, 0 must-fix, 3 should-fix (AC-10 ở bảng nháp, ngày đích có được chọn sẵn không, khoá nút khi đang chờ chat) và 7 nit, đều ở spec hoặc test; đã sửa cả |
 | 203b-5 Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy** (phiên duet không có Chromium), phiên `f` chạy `pnpm verify` trước khi làm |
+| 202c Đổi hướng | 2026-12-29 | Theo user (spec 202): hộp xác nhận là chỗ đổi ngày. Soát lại hợp đồng: `preview` (`dateGuessed`, `today`, ngày từng dòng) và `POST /drafts/move` đủ để đổi ngày trong hộp, không sửa backend. AC-7 hoãn; 203f khoá e2e luôn cho AC-1, AC-2, AC-5, AC-7 của 202 và đóng cả hai story |

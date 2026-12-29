@@ -2,23 +2,22 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { UNSUPPORTED_QUESTION } from "../domain/chat-question.ts";
 import { chatTableOf, parseChatText, MAX_CHAT_MESSAGE_LENGTH, type AssistantPayload } from "../domain/chat-thread.ts";
-import { dateGuessesOf, resolveDraftDates, SUGGESTED_DATE_LOOKBACK_DAYS } from "../domain/date-guess.ts";
+import { resolveDraftDates } from "../domain/date-guess.ts";
 import { DRAFT_AI_OUTPUT_SCHEMA, displayTextOf, parseDraftAiOutput } from "../domain/draft-ai-output.ts";
 import { applyDraftOperations, type ApplyDraftSuccess, type DraftOperation } from "../domain/draft-operation.ts";
 import { draftPromptOf, promptDateTexts, promptUserTexts, promptWindowStart, type PromptLogged } from "../domain/draft-prompt.ts";
 import { examplesForPrompt, ruleMappingsCompatible, type EditExample, type PromptEditExample } from "../domain/edit-example.ts";
-import { addVnDays, parseVnDate, vnDateOf, vnDaysBetween, vnTimeOf, type VnDate } from "../domain/vn-date.ts";
+import { addVnDays, parseVnDate, vnDateOf, vnDaysBetween, type VnDate } from "../domain/vn-date.ts";
 import { DRAFT_LIMITS, ruleTicketsOf, type DraftEntry, type DraftRuleRow, type DraftRuleSet } from "../domain/worklog-draft.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { AnswerQuestion } from "./answer-question.ts";
 import type { ChatRepository } from "./chat-repository.port.ts";
 import { purgeExpiredChat } from "./chat-thread.ts";
 import type { AiCredentialReason, AiKeySource, DraftAiFailureReason, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
-import type { DayOffRepository } from "./day-off-repository.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
 import type { EditExampleRepository } from "./edit-example-repository.port.ts";
 import type { LogBatchGate } from "./log-batch-gate.ts";
-import { chatMessageViewOf, openGuessesOf, type ChatMessageView } from "./draft-views.ts";
+import { chatMessageViewOf, type ChatMessageView } from "./draft-views.ts";
 import type { ReadMyWorklogs } from "./read-my-worklogs.ts";
 import type { RuleSetVersionReader } from "./rule-set-version-reader.port.ts";
 
@@ -35,8 +34,6 @@ export interface SendChatMessageDeps {
   readonly worklogs: Pick<ReadMyWorklogs, "day">;
   /** Trả lời câu hỏi (101 D-6): chỉ dùng khi AI phân loại `question`. */
   readonly answerQuestion: Pick<AnswerQuestion, "answer">;
-  /** (202) Ngày nghỉ của người gửi, để gợi ý ngày làm việc liền trước. */
-  readonly dayOffs: Pick<DayOffRepository, "listBetween">;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   readonly log: (line: string) => void;
@@ -96,9 +93,6 @@ function candidateDatesOf(ops: readonly DraftOperation[], visible: ReadonlyMap<n
   return [...dates].sort();
 }
 
-/** Trước 04:00 giờ VN (095 D-5, 202 AC-9): ngày làm việc hôm trước có thể chưa kết thúc. */
-const isBeforeDawn = (at: Date): boolean => vnTimeOf(at) < "04:00";
-
 function windowDatesOf(today: VnDate): VnDate[] {
   const from = promptWindowStart(today);
   const n = vnDaysBetween(from, today);
@@ -128,7 +122,7 @@ const keyOf = (counter: TurnCounter): string => (counter.keySource === undefined
  * áp tất cả hoặc không, ghi nháp, dựng bảng trong chat, lưu hai tin; kind khác → lưu hai tin. Lỗi bất kỳ sau bước 2 → không ghi gì.
  * (8) Một dòng `[worklog-ai] TURN` mỗi lượt sau khi khoá: chỉ mã, không nội dung, không ticket, không model, không token; (114) nối
  * ` key=user|app` khi lần gọi AI đã tới provider.
- * 202: ngày của mỗi thao tác do `resolveDraftDates` chốt; dòng rơi vào ngày đoán được ghi vào `dateGuesses` của tin AI.
+ * 202: ngày của mỗi thao tác do `resolveDraftDates` chốt; dòng rơi vào ngày đoán mang dấu `dateGuessed`.
  * 101 D-6: `kind = question` → `AnswerQuestion` (kiểm tham số, đọc Jira/bộ rule/ngày nghỉ của chính người hỏi, câu trả lời của code; bỏ
  * `message` của AI) rồi lưu hai tin trong một `UnitOfWork.run`; không đụng nháp, không đổi phiên bản ngày. Dòng log thêm `q=`, `status=`.
  */
@@ -199,8 +193,7 @@ export class SendChatMessage {
       role: m.role,
       text: m.text,
       date: vnDateOf(new Date(m.createdAt)),
-      beforeDawn: isBeforeDawn(new Date(m.createdAt)),
-      ...(m.payload === null ? {} : { kind: m.payload.kind, assumedDayEntryIds: m.payload.dateGuesses?.flatMap((g) => g.entryIds) ?? [] }),
+      ...(m.payload === null ? {} : { kind: m.payload.kind, addedEntryIds: m.payload.table?.rows.filter((r) => r.change === "added").map((r) => r.entryId) ?? [] }),
     }));
     const prompt = draftPromptOf({ now: readAt, boardDate, ruleSet, examples, drafts, logged, recentMessages, message: text });
     if (!prompt.ok) {
@@ -235,7 +228,7 @@ export class SendChatMessage {
     const operations = resolveDraftDates(output.output.operations, {
       boardDate,
       sentOn: today,
-      dateTexts: promptDateTexts({ recentMessages, message: text, beforeDawn: isBeforeDawn(readAt) }, today),
+      dateTexts: promptDateTexts({ recentMessages, message: text }, today),
       visible,
       trustMissingQuote: this.deps.trustMissingDateQuote ?? false,
     });
@@ -243,15 +236,14 @@ export class SendChatMessage {
       const kind = output.output.kind;
       const turn: AppliedTurn =
         kind === "operations"
-          ? this.applyOperations(userId, operations, { today: vnDateOf(at), sentOn: today, visible, versions, windowStart: windowDates[0] ?? today, userTexts, ruleSet, text, model: call.model, atIso, boardDate, boardLoggedSeconds })
+          ? this.applyOperations(userId, operations, { today: vnDateOf(at), visible, versions, windowStart: windowDates[0] ?? today, userTexts, ruleSet, text, model: call.model, atIso, boardDate, boardLoggedSeconds })
           : { ok: true, payload: answered?.payload ?? { kind, focusDate: null, table: null, answer: null }, changedDates: [] };
       if (!turn.ok) return turn;
       const aiText = kind === "question" ? (answered?.text ?? "") : displayTextOf({ kind, message: output.output.message });
       const thread = this.deps.chats.openThread(userId) ?? this.deps.chats.createThread(userId, atIso);
       const userMessage = this.deps.chats.appendMessage(thread.id, { role: "user", text, payload: null }, readAt.toISOString()); // giờ gửi, không phải giờ AI xong (202: "hôm qua" tính theo ngày gửi)
       const aiMessage = this.deps.chats.appendMessage(thread.id, { role: "assistant", text: aiText, payload: turn.payload }, atIso);
-      const open = openGuessesOf(this.deps.drafts.entriesOfDates(userId, turn.payload.dateGuesses?.map((g) => g.date) ?? []));
-      return { ...turn, views: [chatMessageViewOf(userMessage, open), chatMessageViewOf(aiMessage, open)] };
+      return { ...turn, views: [chatMessageViewOf(userMessage), chatMessageViewOf(aiMessage)] };
     });
     if (!applied.ok) return applied;
     if (applied.views === undefined) throw new Error("lượt thành công phải có hai tin");
@@ -298,7 +290,6 @@ export class SendChatMessage {
     operations: readonly DraftOperation[],
     ctx: {
       readonly today: VnDate;
-      readonly sentOn: VnDate;
       readonly visible: ReadonlyMap<number, DraftEntry>;
       readonly versions: ReadonlyMap<VnDate, number>;
       readonly windowStart: VnDate;
@@ -342,14 +333,7 @@ export class SendChatMessage {
     );
     const withRealIds = realIdsOf(result, ids);
     const table = chatTableOf({ snapshotAt: ctx.atIso, touched: withRealIds.touched, days: withRealIds.days, boardDate: ctx.boardDate, boardLoggedSeconds: ctx.boardLoggedSeconds });
-    const guessed = withRealIds.touched.filter((t) => t.newlyGuessed).map((t) => t.entry);
-    const daysOff = new Set(guessed.length === 0 ? [] : this.deps.dayOffs.listBetween(userId, addVnDays(ctx.sentOn, -SUGGESTED_DATE_LOOKBACK_DAYS), ctx.sentOn));
-    const dateGuesses = dateGuessesOf(guessed, ctx.sentOn, daysOff);
-    return {
-      ok: true,
-      payload: { kind: "operations", focusDate: result.focusDate, table, answer: null, ...(dateGuesses.length > 0 ? { dateGuesses } : {}) },
-      changedDates: result.touchedDates,
-    };
+    return { ok: true, payload: { kind: "operations", focusDate: result.focusDate, table, answer: null }, changedDates: result.touchedDates };
   }
 }
 

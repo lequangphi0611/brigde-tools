@@ -12,6 +12,7 @@ Loại: epic trong tool Worklog Assistant đã có. Lộ trình gốc: `docs/pro
 | 2026-12-29 | (1) **AI chỉ soạn nháp; người dùng tự hẹn giờ log**, tới giờ code chỉ log dòng sạch (hướng C). (2) Giờ log do người dùng cấu hình: một giờ trong ngày, hoặc đầu giờ ngày hôm sau vì nháp chưa soạn hết. (3) Ticket trùng: nhóm khi xem, log vẫn tách từng worklog. (4) Trên Jira công ty, sửa và xoá được worklog của chính mình. (5) **Giao mọi story cùng một lần, không dùng thử:** bỏ cổng K1, K2 và chế độ chạy thử | user |
 | 2026-12-29 | Giờ hẹn cấu hình theo từng người. Nháp hiện rõ sẽ tự log lúc nào. Điều kiện chạy: tổng giờ **nháp sạch** phải đạt ngưỡng, mặc định 6h, người dùng sửa được | user |
 | 2026-12-29 | Ngưỡng so với **giờ đã log trên Jira + nháp sạch** của ngày (thay "chỉ nháp sạch" ở dòng trên); đạt từ đúng ngưỡng trở lên, vd. đúng 6h thì log | user |
+| 2026-12-29 | Tin nhắn không nói ngày thì cứ để hôm nay, không xét giờ; đổi ngày ở hộp xác nhận khi bấm log. Bảng nháp đang mở một ngày khác thì vào ngày của bảng. Thay hướng "đoán, nói rõ, đổi bằng một lần bấm" ở mục 5 và luật "trước 04:00 thì hỏi lại" của 095 | user |
 
 ## 1. Vấn đề
 
@@ -68,7 +69,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 | Hướng | Đánh giá |
 |---|---|
 | Luôn hỏi lại khi thiếu ngày | Chắc chắn, nhưng thêm một lượt chat cho cả ca bình thường |
-| **Đoán, nói rõ đang đoán, đổi bằng một lần bấm (khuyến nghị)** | "Bạn không nói ngày, mình để hôm nay 29/12. Chuyển sang hôm qua". Ngày đoán bị đánh dấu nên không tự log |
+| Đoán, nói rõ đang đoán, đổi bằng một lần bấm (đã thay 2026-12-29: để ngày, đổi ở hộp xác nhận; xem nhật ký) | "Bạn không nói ngày, mình để hôm nay 29/12. Chuyển sang hôm qua". Ngày đoán bị đánh dấu |
 
 ## 6. Lộ trình
 
@@ -80,7 +81,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 |---|---|---|---|---|---|
 | 200 ✅ | (Bugfix) Hết khoảng trắng khi cuộn lúc chat có bảng worklog đã log | web | – | S | 101 |
 | 201 | Bảng nháp hiện title ticket; dòng cùng ticket đứng thành một nhóm có tổng giờ, vẫn là worklog riêng trên Jira. Không đọc được title thì vẫn soạn và log được | Worklog | có | M | 095, 096 |
-| 202 | Tin nhắn thiếu ngày: chat nói rõ ngày đang đoán và cho đổi bằng một lần bấm; đang mở bảng ngày nào thì tính tới ngày đó | Worklog | có | M | 095 |
+| 202 | Tin nhắn thiếu ngày: tool tự để ngày, không hỏi lại, và đánh dấu dòng đó để thấy ở hộp xác nhận (đổi hướng 2026-12-29); vào ngày của bảng đang mở | Worklog | – | M | 095 |
 | 203 | Chuyển dòng nháp, hoặc cả ngày, sang ngày khác ngay ở bảng nháp và hộp xác nhận; hộp nói rõ "hôm nay" hay "hôm qua" | Worklog | có | M | 096, 202 |
 | 204 | Chuyển ngày một worklog đã log, có xác nhận, chỉ với worklog của chính mình. Jira từ chối thì nói lý do và đưa link | Worklog | có | M | 089, 090, 203 |
 
@@ -94,7 +95,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 | 206 | Tới giờ hẹn, tổng giờ của ngày (đã log + nháp sạch) đạt ngưỡng thì log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; chưa đạt thì không log dòng nào và báo còn thiếu bao nhiêu; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
 | 207 | Hoàn tác lần tự log vừa rồi: xoá đúng worklog tool vừa tạo, đưa dòng về nháp | Worklog | có | M | 206 |
 
-**Dòng sạch** = không bị chặn, không cảnh báo, ngày rõ ràng (không phải ngày AI đoán mà chưa ai xác nhận), không bị giữ lại.
+**Dòng sạch** = không bị chặn, không cảnh báo, ngày rõ ràng (**chưa chốt**: dòng do tool tự để ngày có được tự log không, xem mục 8), không bị giữ lại.
 
 **Xong khi:** người dùng đặt được giờ log cho từng ngày trong tuần, chỉ dòng sạch được log, và lần chạy lỗi nào cũng được báo.
 
@@ -109,6 +110,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 ## 8. Để analyst chốt ở spec
 
 - 205: hẹn "ngày hôm sau" cho nháp thứ Sáu, hoặc khi hôm sau là ngày nghỉ. Mặc định đề xuất: ngày làm việc kế tiếp.
+- 205/206: dòng do tool tự để ngày (người dùng không nói) có được tự log không. Lúc tự log không có hộp xác nhận để đổi ngày. Hỏi user khi duyệt design 205. Nếu không được tự log thì cần thêm chỗ xác nhận ngày ở bảng nháp (203 AC-7, đang hoãn), và chốt luôn dòng nháp có từ trước 202 (hiện coi là ngày rõ).
 - 206: app mở lại sau giờ hẹn thì log bù trong bao lâu; quá hạn thì báo, không log.
 
 Thứ tự chạy, quyền uỷ và trạng thái: file campaign `worklog-auto-log` trong `.claude/campaigns/`.

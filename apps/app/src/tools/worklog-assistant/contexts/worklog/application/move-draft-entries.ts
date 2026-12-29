@@ -27,7 +27,7 @@ export type MoveDraftEntriesResult =
   | { readonly ok: false; readonly error: "too_many_entries"; readonly date: VnDate; readonly max: number };
 
 /**
- * Người dùng chuyển các dòng nháp của mình sang ngày khác, hoặc xác nhận ngày đang có (`toDate` = `fromDate`) (202 D-5), trong một
+ * Người dùng chuyển các dòng nháp của mình sang ngày khác, hoặc chỉ xoá dấu ngày đoán (`toDate` = `fromDate`) (202 D-5), trong một
  * `UnitOfWork.run`. Ngày sai dạng hoặc sau hôm nay (giờ VN) → `invalid_date`. Mỗi ngày đổi tăng phiên bản một lần. Không gọi AI, không gọi Jira.
  */
 export class MoveDraftEntries {

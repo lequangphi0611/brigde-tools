@@ -36,7 +36,7 @@ export interface LogLineCheckDto {
   readonly warnings: readonly LogWarning[];
   /** Luôn có; tối đa 3 mục (097 D-1). */
   readonly duplicates: readonly DuplicateDto[];
-  /** (203) Chỉ có khi ngày của dòng là ngày đoán chưa ai xác nhận; không phải cảnh báo, không chặn. */
+  /** (203) Chỉ có khi ngày của dòng do tool tự để (ngày đoán); không phải cảnh báo, không chặn. */
   readonly dateGuessed?: true;
 }
 

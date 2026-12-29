@@ -65,7 +65,6 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
   let range: (signal?: AbortSignal) => Promise<ReadMyWorklogsResult>;
   let useCase: SendChatMessage;
   let gate: LogBatchGate;
-  let daysOff: VnDate[];
 
   beforeEach(() => {
     db = openAppStorage({ path: ":memory:" });
@@ -77,7 +76,6 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     versionOf = (_u, id, v) => (id === RULES.ruleSetId ? { ...RULES, version: v } : null);
     versionReads = [];
     ai = new FakeAi();
-    daysOff = [];
     jiraCalls = 0;
     jira = (date) => ({
       ok: true,
@@ -131,7 +129,6 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
           return jira(date ?? TODAY);
         },
       },
-      dayOffs: { listBetween: (userId, from, to) => (userId === MAI ? daysOff.filter((d) => d >= from && d <= to) : []) },
       unitOfWork: new SqliteUnitOfWork(db),
       clock,
       log: (l) => logs.push(l),
@@ -567,24 +564,20 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     const add = (date: string, dateQuote: string | null) => ({ op: "add", entryId: null, entry: entry(date, { dateQuote }) });
     const rows = () => drafts.entriesBetween(MAI, D("2026-12-01"), TODAY).map((e) => [e.id, e.date, e.dateGuessed]);
 
-    it("AC-1, AC-12: không nói ngày → ngày của bảng, đánh dấu, dateGuesses với ngày làm việc liền trước và id thật", async () => {
-      daysOff = [D("2026-12-10")];
+    it("AC-1: không nói ngày → ngày của bảng, đánh dấu; tin chat không có lời báo", async () => {
       const r = await send([add("2026-12-11", null)], "sửa form 1h30");
-      const id = r.messages[1].table!.rows[0]!.entryId;
-      expect(rows()).toEqual([[id, "2026-12-11", true]]);
-      expect(r.messages[1].dateGuesses).toEqual([{ date: "2026-12-11", suggestedDate: "2026-12-09", count: 1, openEntryIds: [id] }]);
+      expect(rows()).toEqual([[r.messages[1].table!.rows[0]!.entryId, "2026-12-11", true]]);
+      expect(Object.keys(r.messages[1]).sort()).toEqual(["createdAt", "createdTime", "focusDate", "id", "kind", "role", "table", "text"]);
     });
 
-    it("AC-2: bảng mở ngày khác → dòng vào ngày đó dù AI trả hôm nay; gợi ý là hôm nay; focusDate theo ngày đã chốt", async () => {
+    it("AC-2: bảng mở ngày khác → dòng vào ngày đó dù AI trả hôm nay; focusDate theo ngày đã chốt", async () => {
       const r = await send([add("2026-12-11", null)], "review 1h", BOARD);
       expect(rows()).toMatchObject([[expect.any(Number), BOARD, true]]);
       expect(r).toMatchObject({ focusDate: BOARD, changedDates: [BOARD] });
-      expect(r.messages[1].dateGuesses).toMatchObject([{ date: BOARD, suggestedDate: "2026-12-11" }]);
     });
 
-    it("AC-3: nói ngày trong tin đang gửi, hoặc trong tin cùng ngày mà bot vừa hỏi lại → rõ, không có khoá dateGuesses", async () => {
-      const r = await send([add("2026-12-10", "Hôm qua")], "hôm qua sửa form 1h30");
-      expect(r.messages[1]).not.toHaveProperty("dateGuesses");
+    it("AC-3: nói ngày trong tin đang gửi, hoặc trong tin cùng ngày mà bot vừa hỏi lại → rõ", async () => {
+      await send([add("2026-12-10", "Hôm qua")], "hôm qua sửa form 1h30");
       ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "Mấy giờ?", operations: [] } });
       await useCase.send(MAI, { text: "thứ Tư có họp", boardDate: "2026-12-11" });
       await send([add("2026-12-09", "thứ Tư")], "2 tiếng");
@@ -596,62 +589,63 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       clock.set("2026-12-10T03:00:00Z");
       await useCase.send(MAI, { text: "hôm qua họp", boardDate: "2026-12-10" });
       clock.set("2026-12-11T03:00:00Z");
-      const r = await send([add("2026-12-09", "hôm qua"), add("2026-12-10", "thứ Năm")], "sửa form 1h");
-      expect(r.messages[1].dateGuesses?.map((g) => [g.date, g.suggestedDate])).toEqual([["2026-12-09", "2026-12-11"], ["2026-12-10", "2026-12-11"]]);
+      await send([add("2026-12-09", "hôm qua"), add("2026-12-10", "thứ Năm")], "sửa form 1h");
+      expect(rows().map(([, date, guessed]) => [date, guessed])).toEqual([["2026-12-09", true], ["2026-12-10", true]]);
     });
 
-    it("AC-7: trả lời bằng chat → dòng sang ngày đúng, hết dấu; lời báo cũ đóng lại", async () => {
-      const first = await send([add("2026-12-11", null)], "sửa form 1h30");
-      const id = first.messages[1].table!.rows[0]!.entryId;
-      const r = await send([{ op: "update", entryId: id, entry: entry("2026-12-10", { dateQuote: "hôm qua" }) }], "à hôm qua nhé");
-      expect(JSON.parse(ai.requests.at(-1)!.content).drafts).toMatchObject([{ entryId: id, dateGuessed: true }]);
-      expect(rows()).toEqual([[id, "2026-12-10", false]]);
-      expect(r.messages[1]).not.toHaveProperty("dateGuesses");
+    it("AC-7: trả lời bằng chat → AI thấy đúng các dòng vừa tự để ngày (kể cả sau một lượt sửa thứ khác); dòng sang ngày đúng, hết dấu", async () => {
+      const first = await send([add("2026-12-11", null), add("2026-12-11", null), add("2026-12-11", "hôm nay")], "sửa form 1h30, review 1h; hôm nay họp 1h");
+      const [a = 0, b = 0, c = 0] = first.messages[1].table!.rows.map((x) => x.entryId);
+      await send([{ op: "update", entryId: a, entry: entry("2026-12-11", { dateQuote: null, durationMinutes: 30 }) }], "form 30 phút thôi");
+      const move = (entryId: number) => ({ op: "update", entryId, entry: entry("2026-12-10", { dateQuote: "hôm qua" }) });
+      await send([move(a), move(b)], "à hôm qua nhé");
+      const prompt = JSON.parse(ai.requests.at(-1)!.content);
+      expect(prompt.drafts.map((d: Record<string, unknown>) => [d["entryId"], d["dateGuessed"]])).toEqual([[a, true], [b, true], [c, undefined]]);
+      expect(prompt.recentMessages.map((m: Record<string, unknown>) => m["assumedDayEntryIds"])).toEqual([undefined, [a, b], undefined, undefined]);
+      expect(rows()).toEqual([[a, "2026-12-10", false], [b, "2026-12-10", false], [c, "2026-12-11", false]]);
     });
 
     it("AC-14: chỉ nói buổi (sáng, chiều) → vẫn là đoán", async () => {
-      const r = await send([add("2026-12-11", "sáng"), add("2026-12-11", "chiều")], "sáng sửa form 1h30, chiều review 30p");
-      expect(r.messages[1].dateGuesses).toMatchObject([{ date: "2026-12-11", count: 2 }]);
+      await send([add("2026-12-11", "sáng"), add("2026-12-11", "chiều")], "sáng sửa form 1h30, chiều review 30p");
+      expect(rows().map(([, date, guessed]) => [date, guessed])).toEqual([["2026-12-11", true], ["2026-12-11", true]]);
     });
 
-    it("AC-9: gửi lúc 01:30, nói hôm nay → là đoán, gợi ý ngày làm việc trước", async () => {
+    it("AC-9: gửi lúc 01:30: hôm nay, hôm qua là ngày theo lịch và là ngày rõ; không nói ngày thì vẫn vào ngày của bảng", async () => {
       clock.set("2026-12-10T18:30:00Z"); // 01:30 ngày 11/12 giờ VN
-      const r = await send([add("2026-12-11", "hôm nay")], "hôm nay sửa form 1h30");
-      expect(r.messages[1].dateGuesses).toMatchObject([{ date: "2026-12-11", suggestedDate: "2026-12-10" }]);
+      await send([add("2026-12-11", "hôm nay"), add("2026-12-10", "hôm qua"), add("2026-12-11", null)], "hôm nay sửa form 1h30, hôm qua họp 1h; review 1h");
+      expect(rows().map(([, date, guessed]) => [date, guessed])).toEqual([["2026-12-10", false], ["2026-12-11", false], ["2026-12-11", true]]);
     });
 
-    it("AC-12: AI trả lời sau nửa đêm → ngày gửi tin vẫn là hôm trước: giờ của tin, gợi ý, và chữ hôm qua của lần hỏi lại", async () => {
+    it("AI trả lời sau nửa đêm → hôm nay, hôm qua vẫn tính theo ngày gửi tin, kể cả tin mà bot vừa hỏi lại", async () => {
       const late = (output: DraftAiCall) => async () => {
         clock.set("2026-12-11T17:00:10Z"); // 00:00:10 ngày 12/12
         return output;
       };
       clock.set("2026-12-11T16:59:50Z");
-      ai.steps.push(late(ops([add("2026-12-11", null)])));
-      const r = await useCase.send(MAI, { text: "làm B 1h", boardDate: "2026-12-11" });
+      ai.steps.push(late(ops([add("2026-12-10", "hôm qua")])));
+      const r = await useCase.send(MAI, { text: "hôm qua làm B 1h", boardDate: "2026-12-11" });
       if (!r.ok) throw new Error(JSON.stringify(r));
       expect(r.messages[0].createdTime).toBe("23:59");
-      expect(r.messages[1].dateGuesses).toMatchObject([{ date: "2026-12-11", suggestedDate: "2026-12-10" }]);
+      expect(rows()).toMatchObject([[expect.any(Number), "2026-12-10", false]]);
 
       clock.set("2026-12-11T16:59:50Z");
       ai.steps.push(late({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "Mấy giờ?", operations: [] } }));
       await useCase.send(MAI, { text: "hôm qua làm A", boardDate: "2026-12-11" });
-      const next = await send([add("2026-12-11", "hôm qua")], "1h");
+      await send([add("2026-12-11", "hôm qua")], "1h"); // gửi ngày 12: "hôm qua" của tin ngày 11 không phải ngày 11
       expect(JSON.parse(ai.requests.at(-1)!.content).recentMessages.at(-2)).toMatchObject({ text: "hôm qua làm A", date: "2026-12-11" });
-      expect(next.messages[1].dateGuesses).toMatchObject([{ date: "2026-12-11" }]);
+      expect(rows()).toMatchObject([[expect.any(Number), "2026-12-10", false], [expect.any(Number), "2026-12-11", true]]);
     });
 
-    it("AC-8: nhờ sửa giờ → giữ ngày và dấu, không báo lại lần nữa; xoá dòng đoán → không báo", async () => {
+    it("AC-8: nhờ sửa giờ → giữ ngày và dấu", async () => {
       const [id = 0] = seed(TODAY, [{ dateGuessed: true }]);
-      const r = await send([{ op: "update", entryId: id, entry: entry("2026-12-11", { dateQuote: null, durationMinutes: 30 }) }], "30 phút thôi");
+      await send([{ op: "update", entryId: id, entry: entry("2026-12-11", { dateQuote: null, durationMinutes: 30 }) }], "30 phút thôi");
       expect(rows()).toEqual([[id, "2026-12-11", true]]);
-      expect(r.messages[1]).not.toHaveProperty("dateGuesses");
-      expect((await send([{ op: "delete", entryId: id, entry: null }], "bỏ dòng đó")).messages[1]).not.toHaveProperty("dateGuesses");
     });
 
-    it("AI chuyển dòng đang đoán mà không trích được chữ → theo ngày AI, vẫn đoán, có lời báo mới", async () => {
+    it("AI chuyển dòng đang đoán mà không trích được chữ → theo ngày AI, vẫn đoán", async () => {
       const [id = 0] = seed(TODAY, [{ dateGuessed: true }]);
-      const r = await send([{ op: "update", entryId: id, entry: entry("2026-12-10", { dateQuote: null }) }], "lùi lại một hôm");
-      expect(r.messages[1].dateGuesses).toMatchObject([{ date: "2026-12-10", suggestedDate: "2026-12-11", openEntryIds: [id] }]);
+      await send([{ op: "update", entryId: id, entry: entry("2026-12-10", { dateQuote: null }) }], "lùi lại một hôm");
+      expect(rows()).toEqual([[id, "2026-12-10", true]]);
     });
 
     it("AI bỏ sót khoá dateQuote → vẫn chạy, coi là đoán", async () => {

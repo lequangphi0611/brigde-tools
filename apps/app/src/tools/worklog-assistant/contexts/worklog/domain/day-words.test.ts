@@ -3,7 +3,7 @@ import { quoteStatesDate } from "./day-words.ts";
 import type { VnDate } from "./vn-date.ts";
 
 const SENT = "2026-12-29" as VnDate; // thứ Ba
-const states = (text: string, quote: string, date: string, relativeIsClear = true) => quoteStatesDate(quote, date as VnDate, [{ text, relativeIsClear }], SENT);
+const states = (text: string, quote: string, date: string) => quoteStatesDate(quote, date as VnDate, [text], SENT);
 
 describe("quoteStatesDate (202 D-1, AC-4, AC-14)", () => {
   it.each([
@@ -84,12 +84,8 @@ describe("quoteStatesDate (202 D-1, AC-4, AC-14)", () => {
     ["mất 28.12 giờ", "28.12", "2026-12-28"],
   ])("%j, trích %j → không rõ %s", (text, quote, date) => expect(states(text, quote, date)).toBe(false));
 
-  it("AC-9: tin gửi trước 04:00: hôm nay, hôm qua chưa đủ rõ; thứ và ngày tháng vẫn rõ", () => {
-    expect([states("hôm nay họp", "hôm nay", "2026-12-29", false), states("tối qua họp", "tối qua", "2026-12-28", false), states("thứ Hai họp", "thứ Hai", "2026-12-28", false), states("28/12 họp", "28/12", "2026-12-28", false)]).toEqual([false, false, true, true]);
-  });
-
   it("tìm trong mọi tin được làm chứng; trích quá dài thì không tính", () => {
-    const texts = [{ text: "hôm qua họp", relativeIsClear: true }, { text: "1h", relativeIsClear: true }];
+    const texts = ["hôm qua họp", "1h"];
     expect(quoteStatesDate("hôm qua", "2026-12-28" as VnDate, texts, SENT)).toBe(true);
     const long = `hôm qua ${"họp ".repeat(40)}`;
     expect(states(long, long, "2026-12-28")).toBe(false);

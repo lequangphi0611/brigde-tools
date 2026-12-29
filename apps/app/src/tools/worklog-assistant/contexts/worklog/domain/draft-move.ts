@@ -3,7 +3,7 @@ import { compareEntries, DRAFT_LIMITS, type DraftEntry } from "./worklog-draft.t
 
 export interface DraftMove {
   readonly fromDate: VnDate;
-  /** Bằng `fromDate` = xác nhận ngày, không chuyển. */
+  /** Bằng `fromDate` = chỉ xoá dấu ngày đoán, không chuyển. */
   readonly toDate: VnDate;
   readonly entryIds: readonly number[];
 }
@@ -14,9 +14,9 @@ export type DraftMoveResult =
   | { readonly ok: false; readonly error: "too_many_entries"; readonly date: VnDate; readonly max: number };
 
 /**
- * Chuyển hoặc xác nhận ngày của các dòng nháp do người dùng chọn (202 D-5): **tất cả hoặc không**. Dòng nào không còn ở `fromDate` →
+ * Chuyển ngày các dòng nháp do người dùng chọn (202 D-5): **tất cả hoặc không**. Dòng nào không còn ở `fromDate` →
  * `draft_changed`. Dòng chuyển đi xếp cuối ngày đích theo thứ tự cũ; ngày thành rõ (`dateGuessed: false`), các trường khác giữ nguyên.
- * `days` = nháp mới của các ngày thật sự đổi, tăng dần (rỗng khi xác nhận dòng đã rõ sẵn). `current` = nháp hiện tại của hai ngày. Thuần.
+ * `days` = nháp mới của các ngày thật sự đổi, tăng dần (rỗng khi ngày đích là ngày nguồn và dòng đã rõ sẵn). `current` = nháp hiện tại của hai ngày. Thuần.
  */
 export function moveDraftEntries(current: readonly DraftEntry[], move: DraftMove): DraftMoveResult {
   const ids = new Set(move.entryIds);

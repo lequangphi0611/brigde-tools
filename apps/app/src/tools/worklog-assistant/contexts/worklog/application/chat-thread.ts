@@ -4,8 +4,7 @@ import { chatCutoffOf } from "../domain/chat-thread.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { ChatRepository } from "./chat-repository.port.ts";
 import type { AiCredentialReason, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
-import type { DraftRepository } from "./draft-repository.port.ts";
-import { chatMessageViewOf, openGuessesOf, type ChatMessageView } from "./draft-views.ts";
+import { chatMessageViewOf, type ChatMessageView } from "./draft-views.ts";
 
 export interface ChatDeps {
   readonly chats: ChatRepository;
@@ -26,9 +25,9 @@ export function purgeExpiredChat(chats: ChatRepository, now: Date): void {
   chats.deleteExpired(chatCutoffOf(now));
 }
 
-/** Đọc luồng chat hiện hành của chính người gọi + trạng thái key AI + bộ rule đang dùng (095 D-11). Lời báo ngày đoán (202) so với nháp hiện tại. Không gọi AI, không đọc Jira. */
+/** Đọc luồng chat hiện hành của chính người gọi + trạng thái key AI + bộ rule đang dùng (095 D-11). Không gọi AI, không đọc Jira. */
 export class GetChat {
-  constructor(private readonly deps: ChatDeps & { readonly drafts: Pick<DraftRepository, "entriesOfDates">; readonly ai: Pick<DraftAssistantAi, "status">; readonly rules: ActiveRuleSetReader }) {}
+  constructor(private readonly deps: ChatDeps & { readonly ai: Pick<DraftAssistantAi, "status">; readonly rules: ActiveRuleSetReader }) {}
 
   read(userId: number): ChatView {
     const ai = this.deps.ai.status(userId);
@@ -36,12 +35,9 @@ export class GetChat {
     const messages = this.deps.unitOfWork.run(() => {
       purgeExpiredChat(this.deps.chats, this.deps.clock.now());
       const thread = this.deps.chats.openThread(userId);
-      const found = thread === null ? [] : this.deps.chats.messagesOf(thread.id);
-      const guessDates = found.flatMap((m) => m.payload?.dateGuesses?.map((g) => g.date) ?? []);
-      const open = openGuessesOf(this.deps.drafts.entriesOfDates(userId, guessDates));
-      return found.map((m) => chatMessageViewOf(m, open));
+      return thread === null ? [] : this.deps.chats.messagesOf(thread.id);
     });
-    return { ai, ruleSet: rs === null ? null : { ruleSetId: rs.ruleSetId, version: rs.version }, messages };
+    return { ai, ruleSet: rs === null ? null : { ruleSetId: rs.ruleSetId, version: rs.version }, messages: messages.map(chatMessageViewOf) };
   }
 }
 

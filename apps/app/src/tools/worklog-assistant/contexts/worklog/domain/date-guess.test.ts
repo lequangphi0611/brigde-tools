@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateGuessesOf, resolveDraftDates, suggestedDateOf, type AiDraftEntry, type AiDraftOperation, type ResolveDraftDatesContext } from "./date-guess.ts";
+import { resolveDraftDates, type AiDraftEntry, type AiDraftOperation, type ResolveDraftDatesContext } from "./date-guess.ts";
 import type { VnDate } from "./vn-date.ts";
 
 const D = (s: string) => s as VnDate;
@@ -17,7 +17,7 @@ describe("resolveDraftDates (202 D-2)", () => {
   ]);
   const ctx = { boardDate: BOARD, sentOn: TODAY, visible, trustMissingQuote: false };
   const run = (ops: AiDraftOperation[], text = "à hôm qua nhé", over: Partial<ResolveDraftDatesContext> = {}) =>
-    resolveDraftDates(ops, { ...ctx, dateTexts: [{ text, relativeIsClear: true }], ...over }).map((o) => (o.op === "delete" ? o : [o.entry.date, o.entry.dateGuessed]));
+    resolveDraftDates(ops, { ...ctx, dateTexts: [text], ...over }).map((o) => (o.op === "delete" ? o : [o.entry.date, o.entry.dateGuessed]));
 
   it("add: trích có thật → ngày AI, rõ; null → ngày của bảng dù AI trả ngày khác; trích bịa hoặc thiếu khoá → ngày AI, đoán", () => {
     expect(run([add(YESTERDAY, "hôm qua"), add(TODAY, null), add("không phải ngày", null), add(YESTERDAY, "thứ Hai"), add(YESTERDAY)])).toEqual([
@@ -32,10 +32,6 @@ describe("resolveDraftDates (202 D-2)", () => {
   it("chữ có thật mà không chỉ ngày, chỉ có buổi, hoặc AI đổi ra sai ngày → đoán", () => {
     const text = "sáng sửa form SM-28, chiều họp; hôm qua nghỉ";
     expect(run([add(TODAY, "sáng"), add(TODAY, "chiều"), add(TODAY, "sửa"), add(TODAY, "hôm qua"), add(YESTERDAY, "hôm qua")], text)).toEqual([[TODAY, true], [TODAY, true], [TODAY, true], [TODAY, true], [YESTERDAY, false]]);
-  });
-
-  it("trước 04:00: hôm nay, hôm qua là đoán", () => {
-    expect(run([add(TODAY, "hôm nay"), add(YESTERDAY, "28/12")], "", { dateTexts: [{ text: "hôm nay A; 28/12 B", relativeIsClear: false }] })).toEqual([[TODAY, true], [YESTERDAY, false]]);
   });
 
   it("trustMissingQuote (app fake): thiếu khoá → rõ; khai null vẫn là đoán", () => {
@@ -54,28 +50,6 @@ describe("resolveDraftDates (202 D-2)", () => {
   it("hai update cùng dòng: lần sau tính từ lần trước; delete và id lạ giữ nguyên; không mang dateQuote đi tiếp", () => {
     expect(run([update(1, YESTERDAY, "hôm qua"), update(1, TODAY, null)])).toEqual([[YESTERDAY, false], [YESTERDAY, false]]);
     expect(run([{ op: "delete", entryId: 9 }, update(9, YESTERDAY, null)])).toEqual([{ op: "delete", entryId: 9 }, [YESTERDAY, true]]);
-    expect(JSON.stringify(resolveDraftDates([add(TODAY, "hôm qua")], { ...ctx, dateTexts: [{ text: "hôm qua", relativeIsClear: true }] }))).not.toContain("dateQuote");
-  });
-});
-
-describe("suggestedDateOf, dateGuessesOf (202 AC-12)", () => {
-  it("đoán đúng ngày gửi → ngày làm việc liền trước, bỏ cuối tuần và ngày nghỉ; đoán ngày khác → ngày gửi", () => {
-    expect(suggestedDateOf(TODAY, TODAY, new Set())).toBe("2026-12-28");
-    expect(suggestedDateOf(YESTERDAY, YESTERDAY, new Set())).toBe("2026-12-25"); // thứ Hai → thứ Sáu
-    expect(suggestedDateOf(TODAY, TODAY, new Set([D("2026-12-28"), D("2026-12-25")]))).toBe("2026-12-24");
-    expect(suggestedDateOf(BOARD, TODAY, new Set())).toBe(TODAY);
-  });
-
-  it("nghỉ cả 31 ngày trước → hôm trước", () => {
-    const off = new Set(Array.from({ length: 31 }, (_, i) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - (i + 1) * 86_400_000).toISOString().slice(0, 10) as VnDate));
-    expect(suggestedDateOf(TODAY, TODAY, off)).toBe("2026-12-28");
-  });
-
-  it("gom theo ngày, tăng dần", () => {
-    expect(dateGuessesOf([{ id: 5, date: TODAY }, { id: 6, date: BOARD }, { id: 7, date: TODAY }], TODAY, new Set())).toEqual([
-      { date: BOARD, suggestedDate: TODAY, entryIds: [6] },
-      { date: TODAY, suggestedDate: "2026-12-28", entryIds: [5, 7] },
-    ]);
-    expect(dateGuessesOf([], TODAY, new Set())).toEqual([]);
+    expect(JSON.stringify(resolveDraftDates([add(TODAY, "hôm qua")], { ...ctx, dateTexts: ["hôm qua"] }))).not.toContain("dateQuote");
   });
 });

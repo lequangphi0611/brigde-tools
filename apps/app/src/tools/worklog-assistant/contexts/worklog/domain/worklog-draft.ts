@@ -73,7 +73,7 @@ export interface DraftEntry extends DraftEntryValue {
   readonly position: number;
   readonly ticketSource: TicketSource | null;
   readonly aiOrigin: AiOrigin | null;
-  /** (202) Ngày do tool đoán vì người dùng không nói, chưa ai xác nhận. */
+  /** (202) Ngày do tool tự để vì người dùng không nói. */
   readonly dateGuessed: boolean;
 }
 
@@ -243,7 +243,7 @@ export type ManualDraftReplace =
 /**
  * Thay toàn bộ nháp của một ngày bằng danh sách người dùng gửi (095 D-11): `id` phải là dòng của ngày đó trong `current` (không thì
  * `unknown_entry`; lặp → `duplicate_entry`), dòng vắng bị xoá; kiểm từng dòng (D-2), ≤ 30 dòng. Nguồn ticket theo `manualTicketSourceOf`;
- * `aiOrigin` và `dateGuessed` giữ nguyên (sửa tay không đổi, không coi là xác nhận ngày; 202 AC-8), dòng mới có ngày rõ. `changed` = khác bản hiện tại (số dòng, thứ tự, id hay nội dung). Thuần.
+ * `aiOrigin` và `dateGuessed` giữ nguyên (202 AC-8), dòng mới có ngày rõ. `changed` = khác bản hiện tại (số dòng, thứ tự, id hay nội dung). Thuần.
  */
 export function replaceDraftDay(date: VnDate, current: readonly DraftEntry[], inputs: readonly ManualDraftEntryInput[], ruleTickets: ReadonlySet<string>): ManualDraftReplace {
   const issues: ManualDraftIssue[] = [];

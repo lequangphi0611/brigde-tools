@@ -42,8 +42,6 @@ export type DraftChange = "added" | "updated" | "deleted";
 export interface TouchedEntry {
   readonly change: DraftChange;
   readonly entry: DraftEntry;
-  /** (202) Lượt này đặt dòng vào một ngày đoán (dòng thêm, hoặc dòng cũ bị đổi sang ngày đoán khác). */
-  readonly newlyGuessed: boolean;
 }
 
 export type ApplyDraftFailure =
@@ -143,10 +141,8 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
   }
   const touched: TouchedEntry[] = touchedOrder.map((id) => {
     const after = state.get(id);
-    const before = original.get(id);
-    if (after === undefined) return { change: "deleted", entry: before!, newlyGuessed: false };
-    const newlyGuessed = after.dateGuessed && (before === undefined || !before.dateGuessed || before.date !== after.date);
-    return { change: before === undefined ? "added" : "updated", entry: after, newlyGuessed };
+    if (after === undefined) return { change: "deleted", entry: original.get(id)! };
+    return { change: original.has(id) ? "updated" : "added", entry: after };
   });
   // Mọi lượt thành công có ≥ 1 thao tác (lượt rỗng được application coi như `clarify`), nên `focusDate` luôn có.
   if (focusDate === null) throw new Error("applyDraftOperations cần ít nhất một thao tác");
