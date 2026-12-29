@@ -24,7 +24,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 4 | 201b title ticket cho nháp | duet | ✅ | 8adc30d7 |
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | ✅ | 758394fd |
 | 6 | ~~202f~~ | – | bỏ: không còn giao diện riêng, phần còn lại nằm trong 203f | |
-| 7 | 203f, đóng cả 202 và 203 | Claude Code | chờ | |
+| 7 | 203f, đóng cả 202 và 203 | Claude Code | đang làm | |
 | 8 | 201f title, nhóm ticket khi xem | Claude Code | chờ | |
 | 9 | 204f | Claude Code | chờ | |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
@@ -63,6 +63,9 @@ Không hẹn. Mục kế là 7 (203f; 202f đã bỏ), của **Claude Code**: g�
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
 Chưa duyệt:
+- 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
+- 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
+- 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
 - 202, hỏi cùng câu tự log ở design 205, 206: dòng nháp có từ trước bản này coi là ngày rõ; sửa tay nội dung không đổi dấu ngày. Chỉ có tác dụng khi tự log.
 
 ## Việc user phải làm tay

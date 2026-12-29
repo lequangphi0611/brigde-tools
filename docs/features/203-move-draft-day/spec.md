@@ -3,7 +3,7 @@
 - Trạng thái: in-progress
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`): xem trước lô log thêm một khoá; dùng lại use case và route chuyển ngày của 202
-- Cần UI: có (phần `f`, phiên Claude Code; mục UI để trống)
+- Cần UI: có (phần `f`, phiên Claude Code)
 - Epic: `docs/product/epics/worklog-auto-log.md` (V3 lỗ hổng b, mốc 1). Chiến dịch: `worklog-auto-log`, mục 203b (backend) và 203f
 
 ## User story
@@ -113,7 +113,63 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 - Không cần ADR.
 
 ## UI (nếu có)
-Để trống, 203f làm.
+Canvas: https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF (32 artboard). Hộp xác nhận là chỗ chính. Token và component có sẵn, không thêm token.
+
+**Hộp log, lúc `ready`**
+- Mỗi ngày một thẻ: checkbox, ngày, nhãn `Hôm nay`/`Hôm qua`, nút chữ `Chuyển ngày…` bên phải; dưới là số dòng và giờ, rồi `N dòng do tool tự để ngày.` (chỉ khi có). `worklog-log-day` đổi từ `label` sang `div`, bên trong vẫn là label và checkbox; nhãn Hôm nay/Hôm qua nằm ngoài chữ đặt tên checkbox để tên không đổi.
+- Thẻ của hôm nay có nút một bấm `Chuyển cả 3 dòng sang hôm qua` (một dòng: `Chuyển sang hôm qua`); ẩn khi ngày đó có dòng đang cảnh báo trùng, để người dùng đi qua màn có lời nhắc.
+- Mỗi dòng: icon lịch ở cuối; dòng ngày đoán có nhãn xám `Tool tự để ngày` (không dùng `worklog-log-warning`).
+- Nút chính vẫn chỉ là `Log N dòng lên Jira`.
+
+**Màn "Chuyển sang ngày khác"** (component chung `MoveDayPanel`): trong hộp thay nội dung và chân hộp (`data-state` vẫn `ready`, thêm `data-view="move"`), ở bảng là Dialog `wide`.
+- Mở từ ngày thì tick cả ngày, từ icon dòng thì chỉ tick dòng đó. `Chọn cả ngày` là checkbox ba trạng thái (`indeterminate`). Mỗi lần chuyển từ một ngày nguồn.
+- Nút đích `Hôm qua, 28/12`, `Hôm nay, 29/12` bấm là chuyển luôn, ẩn nút trùng ngày nguồn; `Ngày khác` là ô chọn ngày kèm `Chuyển`. Ô nhận từ hôm nay lùi 30 ngày tới hôm nay. Mỗi lúc một nút chính: nút nhanh khi ô trống, `Chuyển` khi ngày hợp lệ. Không tick dòng nào thì khoá nút chuyển.
+- Đang chuyển: khoá hết, không đóng được.
+
+**Sau khi chuyển trong hộp:** kiểm lại; thông báo xanh giữ suốt lúc kiểm lại và lúc sẵn sàng; ngày đích được chọn và ghi số dòng sẵn có; ngày nguồn hết dòng thì mất. Cả ngày đang mở ở bảng phía sau được chuyển thì bảng nhảy theo ngày đích. Focus về tiêu đề hộp mỗi lần đổi màn.
+
+**Bảng nháp:** nút `Chuyển ngày…` ở đầu khối Nháp, icon lịch cạnh nút xoá, nhãn ngày đoán dưới Description. Chuyển cả ngày: bảng mở ngày đích. Chuyển vài dòng: ở lại, có link sang ngày đích. Focus về tiêu đề "Nháp". Trang "Worklog theo ngày" không thêm nút (e2e 130).
+
+| Lỗi | Trong hộp | Ở bảng |
+|---|---|---|
+| `draft_changed` | về hộp, tự kiểm lại | ở lại, nạp danh sách mới |
+| `too_many_entries`, `batch_in_progress` | ở lại màn chọn | ở lại màn chọn |
+| mạng | về hộp, tự kiểm lại | khoá nút chuyển tới khi bấm `Tải lại nháp` |
+
+**AC-10 ở bảng:** `checksAfterPreview` giữ thêm cảnh báo trùng. Lời nhắc chỉ hiện khi dòng đó đang được tick.
+
+### Copy
+Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`.
+
+| Chỗ | Chữ |
+|---|---|
+| Icon dòng (tooltip, aria) | hộp: `Chuyển ngày SM-1, <mô tả>`; bảng: `Chuyển ngày dòng 1` |
+| Tiêu đề màn; ngày nguồn | `Chuyển sang ngày khác`; `Đang ở` |
+| Câu hỏi | `Chuyển cả ngày (3 dòng) sang ngày nào?` / `Chuyển 2 dòng sang ngày nào?` / `Chọn ít nhất một dòng để chuyển.` |
+| Đang chuyển; thoát | `Đang chuyển…`; hộp `Quay lại`, bảng `Huỷ` |
+| Gợi ý ngày | `Chọn được từ 29/11/2026 tới hôm nay.` → `Sẽ chuyển sang Thứ Năm, 24/12/2026.` |
+| Ngày ngoài khoảng | `Chọn ngày từ 29/11/2026 tới hôm nay, 29/12/2026.` |
+| Trùng ngày nguồn | `Các dòng đang ở ngày này rồi. Chọn ngày khác.` |
+| Xong, trong hộp | `Đã chuyển 3 dòng sang hôm qua, 28/12. Nháp đã lưu ở ngày mới; chưa ghi gì thêm lên Jira.` |
+| Dòng sẵn có | `Có sẵn 1 dòng, sẽ log cùng 3 dòng vừa chuyển.` |
+| Xong ở bảng, cả ngày | `Đã chuyển 3 dòng từ hôm nay, 29/12 sang ngày này.` |
+| Xong ở bảng, vài dòng | `Đã chuyển 2 dòng sang hôm qua, 28/12.` (ngày là link) |
+| Nhắc Jira | **Worklog ngày 29/12 trên Jira (nếu có) không chuyển theo** · `SM-1 có thể đã log lên Jira ngày 29/12. Mở Jira xem trước: nếu đã có, chuyển rồi log nữa là thành hai worklog.` |
+| `draft_changed`, hộp | **Nháp vừa đổi ở nơi khác: kiểm lại** · `Chưa dòng nào được chuyển. Hộp đã kiểm lại theo nháp mới nhất.` |
+| `draft_changed`, bảng | **Chưa dòng nào được chuyển** · `Nháp vừa đổi ở nơi khác. Danh sách dưới đây là bản mới nhất: xem lại rồi chuyển.` |
+| `too_many_entries` | **Chưa dòng nào được chuyển** · `Hôm qua, 28/12 sẽ quá 30 dòng nháp. Chọn ít dòng hơn, hoặc chọn ngày khác.` |
+| `batch_in_progress` | **Chưa dòng nào được chuyển** · `Một lô log khác của bạn đang chạy (có thể ở tab khác). Đợi lô đó xong rồi chuyển lại.` |
+| Mạng, hộp | **Không nhận được trả lời khi chuyển ngày** · `Hộp đã kiểm lại: xem các dòng đang ở ngày nào, rồi chuyển lại nếu cần.` |
+| Mạng, bảng | **Không nhận được trả lời từ app** · `Có thể dòng đã chuyển rồi. Tải lại nháp để xem trước khi chuyển lần nữa.` · nút `Tải lại nháp` |
+| Kẹt 31 ngày | **Đã chuyển 2 dòng sang hôm nay, 29/12** · `Hộp kiểm tối đa 31 ngày mỗi lần nên ngày đó không có ở đây. Log xong các ngày này rồi mở bảng nháp ngày đó để log.` |
+| Khoá, chưa Lưu | `Lưu hoặc huỷ thay đổi nháp trước khi chuyển ngày.` |
+| Khoá, chờ AI | `Đợi AI soạn xong rồi chuyển ngày.` |
+
+### data-testid mới (giữ nguyên mọi testid đang có)
+- Hộp, thẻ ngày: `worklog-log-day-relative` (`data-day=today|yesterday`), `worklog-log-day-guessed` (`data-count`), `worklog-log-day-move`, `worklog-log-day-to-yesterday`, `worklog-log-day-joined` (`data-existing`, `data-moved`).
+- Hộp, dòng và thông báo: `worklog-log-line-move`, `worklog-log-line-guessed`, `worklog-log-moved` (`data-count`; kẹt 31 ngày thêm `data-outside="true"`).
+- Màn chuyển, tiền tố `worklog-move`: `-title` (chỉ ở bảng; trong hộp vẫn `worklog-log-title`), `-from-relative`, `-all`, `-line` (`data-entry-id`), `-line-guessed`, `-ask` (`data-count`), `-to-yesterday`, `-to-today`, `-date`, `-date-picked`, `-date-error`, `-confirm`, `-back`, `-jira-note`, `-notice` (`data-error`), `-reload`.
+- Bảng: `worklog-move-dialog`, `worklog-board-move`, `worklog-board-move-hint` (`data-reason=draft_dirty|chat_pending`), `worklog-board-entry-move`, `worklog-board-entry-guessed`, `worklog-board-moved`, `worklog-board-moved-link`.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: ≤ 30 dòng mỗi lần chuyển, hai ngày; `preview` ≤ 31 ngày, không đổi. Thêm một khoá ngắn mỗi dòng ngày đoán, không thêm truy vấn.
@@ -141,3 +197,4 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 | 203b-5 Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy** (phiên duet không có Chromium), phiên `f` chạy `pnpm verify` trước khi làm |
 | 202c Đổi hướng | 2026-12-29 | Theo user (spec 202): hộp xác nhận là chỗ đổi ngày. Soát lại hợp đồng: `preview` (`dateGuessed`, `today`, ngày từng dòng) và `POST /drafts/move` đủ để đổi ngày trong hộp, không sửa backend. AC-7 hoãn; 203f khoá e2e luôn cho AC-1, AC-2, AC-5, AC-7 của 202 và đóng cả hai story |
 | User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": ngày đích được chọn sẵn trong hộp; chuyển không đòi phiên bản nháp; dòng có thể đã có trên Jira chỉ nhắc, không chặn |
+| 203f-2 Design | 2026-12-29 | Agent `designer`, canvas ở mục UI. GATE 2 orchestrator tự duyệt theo quyền uỷ; ba điểm thêm (nút một bấm sang hôm qua, bảng nhảy theo hộp, ô ngày giới hạn 31 ngày) ghi ở file campaign để user duyệt |
