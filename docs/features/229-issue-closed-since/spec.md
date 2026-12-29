@@ -1,6 +1,6 @@
 # 229 — Ghi lúc issue đóng
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking
 - Cần UI: không
@@ -45,6 +45,7 @@ Scenario: AC-2 Đã đóng từ trước
 Scenario: AC-3 Mở lại
   When lần quét thấy issue mở lại, kể cả khi không tải được nội dung
   Then mốc bị xoá
+  And riêng issue chưa từng tải nội dung mà board khác vừa thấy mở, chưa tải được thì mốc giữ tới lần quét tải được
   When issue đóng lần nữa
   Then mốc là lần đóng sau
 
@@ -82,15 +83,16 @@ Không có route mới, không trả mốc ra API. 230 đọc `StoredIssue.close
 Không có màn hình.
 
 ## Hiệu năng
-- Một cột chữ trên `issue`. Chỉ ghi khi trạng thái đóng đổi, cùng transaction có sẵn. Không gọi thêm GitHub, không gọi AI.
+- Một cột chữ trên `issue`. Chu kỳ quét thường chỉ ghi khi trạng thái đóng đổi; lần lấy mốc của một board mới ghi mỗi issue một lần. Đều nằm trong transaction có sẵn. Không gọi thêm GitHub, không gọi AI.
 - Mỗi lần khởi động có một câu `UPDATE` quét bảng `issue`.
 
 ## Ngoài phạm vi
 - Dọn nội dung, ngưỡng số ngày, xem trước, miễn issue Ghim và Quan tâm (230).
 
 ## Để 230 lưu ý
-- `closedSince` chỉ nói "app chưa thấy mở lại". Hai ca mốc có thể sớm hơn thực tế: board lâu không quét được (GitHub lỗi, app tắt, tạm dừng quét) mà trong lúc đó issue được mở lại; issue mở lại rồi đóng giữa hai lần quét. Trước khi dọn nên đòi thêm: board của issue vừa quét được gần đây, và GitHub không cập nhật issue trong khoảng ngưỡng (`IssueCard.ghUpdatedAt`; đừng dùng `Issue.ghUpdatedAt`, mốc này đứng yên khi issue nằm trên hai board).
-- Issue đã rời mọi board thì app không biết nó có được mở lại không.
+- `closedSince` chỉ nói "app chưa thấy mở lại". Issue được mở lại (rồi có thể đóng lại) trong khoảng app không quan sát thì mốc cũ vẫn giữ: giữa hai lần quét, app tắt, GitHub lỗi, tạm dừng quét, issue rời board rồi quay lại, board bị bỏ khỏi `config.json` rồi thêm lại.
+- Vì vậy trước khi dọn nên đòi thêm: board của issue vừa quét được gần đây, và GitHub không cập nhật issue trong khoảng ngưỡng (`IssueCard.ghUpdatedAt`; đừng dùng `Issue.ghUpdatedAt`, mốc này đứng yên khi issue nằm trên hai board). Chưa kiểm: kéo cột trên board có làm GitHub đổi `updatedAt` của issue không.
+- **Issue không còn trên board nào thì phải hỏi lại GitHub trước khi dọn, hoặc không dọn.** App không biết nó có được mở lại không. Có cả ca issue đang mở mà mang mốc: issue đóng ở board 2 rồi rời board 2, vẫn mở ở board 1; gỡ board 1 thì `removalPlan` (120a) tính theo hàng cũ của board 2, nên issue thành đóng và có mốc lúc gỡ.
 - Issue rời board lúc còn mở thì không bao giờ có mốc, nên không bao giờ được dọn.
 - Issue vẫn đóng mà người dùng vừa bấm tải lại nội dung thì mốc không đổi: 230 phải tự tránh dọn lại ngay.
 - Ngay sau lần cài đầu, mọi issue cũ có cùng một mốc, nên sẽ tới hạn cùng một ngày: lần dọn đầu có thể rất lớn.
@@ -112,3 +114,6 @@ Không.
 | 2 Design | – | Không áp dụng: Cần UI: không |
 | 3 Khoá hành vi | – | Không có e2e: không có màn hình hay route mới; khoá bằng unit |
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`) |
+| 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR #59 chạy |
+| 6 Review | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE. 1 should-fix (gỡ board có thể làm issue đang mở mang mốc, do cách tính của 120a: ghi vào phần lưu ý cho 230, không đổi code), 6 nit: đã sửa cả, thêm test cho lần lấy mốc lại |
+| 6b Có gì mới | 2026-12-30 | Không có note: orchestrator tự soạn (không giao `whats-new-writer`), vì story không đổi gì người dùng thấy |

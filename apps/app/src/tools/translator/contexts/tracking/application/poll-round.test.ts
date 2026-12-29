@@ -604,6 +604,29 @@ describe("229 đóng từ lúc", () => {
     expect(since("A")).toBeUndefined();
   });
 
+  it("AC-1/3: lấy mốc lại một board: issue thành đóng có mốc, issue thành mở mất mốc, issue vẫn đóng giữ mốc", async () => {
+    env.sync.run([cfg(1)]);
+    env.board(1, [{ issue: issue("A", "10:00") }, { issue: issue("B", "10:00"), state: "CLOSED" }, { issue: issue("C", "10:00"), state: "CLOSED" }]);
+    await runAt(T[0]);
+    env.sync.run([]);
+    env.sync.run([cfg(1)]);
+    env.board(1, [{ issue: issue("A", "11:00"), state: "CLOSED" }, { issue: issue("B", "11:00") }, { issue: issue("C", "10:00"), state: "CLOSED" }]);
+    expect(statuses(await runAt(T[1]))).toEqual(["BASELINE"]);
+    expect(["A", "B", "C"].map(since)).toEqual([T[1], undefined, T[0]]);
+  });
+
+  it("AC-4: thêm board thứ hai đang mở một issue đã đóng → mất mốc ngay lần lấy mốc của board đó", async () => {
+    const a = issue("A", "10:00");
+    env.sync.run([cfg(1, ["Done"])]);
+    env.board(1, [{ issue: a, status: "Done" }]);
+    await runAt(T[0]);
+    expect(since("A")).toBe(T[0]);
+    env.sync.run([cfg(1, ["Done"]), cfg(2, ["Done"])]);
+    env.board(2, [{ issue: a, status: "Doing" }]);
+    expect(statuses(await runAt(T[1]))).toEqual(["OK", "BASELINE"]);
+    expect(since("A")).toBeUndefined();
+  });
+
   it("AC-6: quét lỗi không đổi mốc nào", async () => {
     await baselined([[{ issue: issue("A", "10:00") }]]);
     env.board(1, [{ issue: issue("A", "11:00"), state: "CLOSED" }]);

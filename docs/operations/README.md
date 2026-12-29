@@ -104,7 +104,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[open-issue]` | Tracking | Mở issue bằng URL: `OK`, `NOT_FOUND`, `NOT_ON_BOARD`, `OUT_OF_SCOPE` (117: member dán link issue trên board mình không được xem), `INVALID`, `FAIL`; mã thật của lần mở (kể cả khi HTTP của member gộp thành `issue_not_on_board`), không người gọi | Kiểm Dịch ngay và mở issue bằng URL (011, 117) |
 | `[load-issue]` | Tracking | "Tải nội dung" ở Backlog: `OK events=<n>`, `NOT_FOUND`, `UNAVAILABLE`, `OUT_OF_SCOPE` (117: issue ngoài board người gọi được xem, không gọi GitHub), `FAIL reason=<…>` | Kiểm backlog (023, 117) |
 | `[tracking]` | Tracking (`IndexContentMentions`, 105) | `MENTIONS_INDEXED count=<n>`: lúc khởi động, lập chỉ mục mention bù cho `<n>` content lưu trước 105 (chỉ số, không login); không in khi không có gì để lập | Kiểm liên quan tới tôi (105) |
-| `[tracking]` | Tracking (`StartClosedSince`, 229) | `CLOSED_SINCE_STARTED count=<n>`: lúc khởi động, `<n>` issue đã đóng mà chưa biết từ lúc nào được tính từ bây giờ; thường chỉ in một lần sau khi cài bản 229 | Kiểm mốc "Đóng từ lúc" (229) |
+| `[tracking]` | Tracking (`StartClosedSince`, 229) | `CLOSED_SINCE_STARTED count=<n>`: lúc khởi động, `<n>` issue đã đóng mà chưa biết từ lúc nào được tính từ bây giờ; thường chỉ in một lần sau khi cài bản 229 | – |
 | `[service]` | CLI `service` (ngoài app) | `OK`, `FAIL`, `WARN`, `STATUS` của `install`/`start`/`stop`/`restart`/`status`/`uninstall` | Kiểm chạy nền (020a) |
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
