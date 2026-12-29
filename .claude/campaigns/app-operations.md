@@ -50,6 +50,10 @@ Mọi mục chạy bằng `/feature <số>`.
 Không hẹn. Phần duet của đợt 1 đã xong. User mở Claude Code (có Chromium) trên nhánh ở trên và gõ `/campaign resume app-operations` để làm 220f, 221f.
 
 ## Cần user xác nhận cuối chiến dịch
+Chưa có điểm nào chờ. Mục nào tự chốt thêm thì ghi ở đây.
+
+## User đã duyệt
+Đợt 1, phần `b`: user duyệt cả 22 điểm dưới đây (2026-12-30: "Duyệt cả 22"). Đổi điểm nào thì phải hỏi lại.
 - 220: web chỉ báo mở màn hình, server tự đếm thao tác; người mở một màn rồi đọc lâu chỉ tính một lượt.
 - 220: "cùng lúc" = có lượt dùng trong 5 phút gần nhất; tab để quên không tính nên số hơi thấp hơn thực tế.
 - 220: việc ở khu Quản trị, gỡ board và sửa quy tắc đóng không tính là dùng tool.
