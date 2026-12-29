@@ -60,8 +60,8 @@ Scenario: AC-8 Không lộ dữ liệu
 
 Scenario: AC-9 Đang sửa mã ticket
   When mai gõ lại mã ticket của dòng B
-  Then trong lúc gõ không đọc Jira; title cũ không còn đứng cạnh mã mới
-  And Lưu xong thì title mới được đọc và câu đếm dòng tính theo mã mới
+  Then trong lúc gõ không đọc Jira và chưa lưu mã gõ dở; title cũ không còn đứng cạnh mã mới
+  And rời ô ticket hoặc đóng dòng thì mã được lưu, title mới được đọc, câu đếm dòng tính theo mã mới
 
 Scenario: AC-10 Dòng nháp để đọc, không phải form
   When mai mở bảng nháp hôm nay
@@ -72,13 +72,21 @@ Scenario: AC-10 Dòng nháp để đọc, không phải form
 Scenario: AC-11 Bấm bút thì sửa ngay tại chỗ
   When mai bấm bút ở dòng B
   Then chỉ dòng B mở ô ticket, giờ, mô tả; con trỏ ở ô ticket; các dòng phía trên không xê dịch
-  And bấm bút ở dòng C thì dòng B đóng lại, chữ vừa sửa vẫn còn và bảng báo có thay đổi chưa lưu
+  And bấm bút ở dòng C thì dòng B đóng lại, chữ vừa sửa vẫn còn và được lưu
   And bấm "Xong" hoặc Escape thì dòng đóng, giữ chữ đã sửa, focus về nút bút của dòng đó
 
-Scenario: AC-12 Lưu và lỗi
-  When mai sửa rồi bấm Lưu nháp
-  Then lưu xong thì các dòng về dạng đọc với giá trị mới
-  And có ô sai thì dòng sai vẫn nói lỗi ở dạng đọc, dòng sai đầu tiên tự mở
+Scenario: AC-12 Tự lưu nháp
+  When mai sửa giờ hoặc mô tả rồi ngừng gõ
+  Then nháp tự lưu, bảng nói đang lưu rồi đã lưu; không cần nút Lưu nháp
+  And lưu xong khi mai còn đang gõ thì chữ, con trỏ và dòng đang mở không đổi
+  And ô sai thì chỗ sai nói lỗi, bảng nói chưa lưu được; sửa đúng thì tự lưu lại
+  And app không phản hồi thì chữ còn nguyên, có nút thử lại
+  And nháp đã đổi ở nơi khác thì không đè, nói rõ và cho tải bản mới nhất
+  And bấm Log hay chuyển ngày khi còn chữ chưa lưu thì lưu xong mới làm tiếp; lưu không được thì dừng và nói lý do
+
+Scenario: AC-14 Lỡ tay thì lấy lại được
+  When mai vừa sửa hoặc xoá một dòng
+  Then có Hoàn tác, bấm thì dòng về như trước và được lưu lại
 
 Scenario: AC-13 Thêm dòng
   When mai bấm Thêm dòng
@@ -101,7 +109,9 @@ Scenario: AC-13 Thêm dòng
 - **D-5 Không lưu title ở server,** cả DB lẫn bộ nhớ: title đổi trên Jira, và quyền xem của từng người khác nhau. Trang giữ trong lúc mở.
 - **D-6 Không gom dòng, không đổi thứ tự** (user chọn 2026-12-29, thay cho "nhóm khi xem"). Bảng giữ thứ tự đã lưu: thứ tự đó quyết giờ bắt đầu của worklog (`placeStarts`, 192) và là số dòng AI thấy trong prompt. Bản gom nhóm làm số dòng nhảy 1, 3, 2 và tiêu đề không có chỗ cố định; user và `user-tester` đều thấy khó đọc. Ticket có nhiều dòng thì từng dòng nói số dòng và tổng giờ.
 
-- **D-7 Dòng nháp mặc định ở dạng đọc, bấm bút mới sửa** (user yêu cầu 2026-12-29). Nút bút luôn thấy được, không chỉ khi rê chuột: màn cảm ứng và bàn phím không có rê chuột. Mỗi lúc một dòng mở. Cách lưu không đổi: "Xong" chỉ đóng dòng, "Lưu nháp" mới ghi, vì lưu theo cả ngày có `baseVersion`. Mở và đóng có chuyển động ngắn, tắt khi hệ điều hành đặt giảm chuyển động. E2e đã khoá gõ thẳng vào ô (095, 096, 099, 114, 144, 192, 203) phải thêm bước mở dòng.
+- **D-7 Dòng nháp mặc định ở dạng đọc, bấm bút mới sửa** (user yêu cầu 2026-12-29). Nút bút luôn thấy được, không chỉ khi rê chuột: màn cảm ứng và bàn phím không có rê chuột. Mỗi lúc một dòng mở. Đóng dòng thì nháp tự lưu (D-8). Mở và đóng có chuyển động ngắn, tắt khi hệ điều hành đặt giảm chuyển động. E2e đã khoá gõ thẳng vào ô (095, 096, 099, 114, 144, 192, 203) phải thêm bước mở dòng.
+
+- **D-8 Tự lưu nháp** (user yêu cầu trên canvas 2026-12-29, thay nút "Lưu nháp" và "Huỷ thay đổi"). Giờ và mô tả lưu sau khi ngừng gõ khoảng 1,5 giây; mã ticket chỉ lưu khi rời ô hoặc đóng dòng, vì "SM-1" gõ dở của "SM-12" vẫn là mã đúng dạng. Đóng dòng, thêm, xoá, rời trang thì lưu ngay. `PUT` ghi cả ngày nên mỗi lúc một request, request sau dùng phiên bản mới nhất; một dòng sai làm cả ngày chưa lưu được, phải nói rõ dòng nào. Lưu xong gộp phiên bản và id vào form, không dựng lại dòng (server cắt khoảng trắng cuối). Dòng mới trống hoàn toàn thì chưa lưu. Backend không đổi. Ví dụ học (099) chốt lúc log nên không bị ảnh hưởng.
 
 Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `search` với JQL `key in (…)` (nhanh hơn, nhưng thêm một lời gọi mới vào cổng Jira cho cả hai loại, và theo tài liệu của Atlassian một khoá không tồn tại có thể làm hỏng cả câu JQL: **chưa kiểm trên Jira thật**); đọc song song (nhanh hơn, dồn tải lên Jira công ty, ngược với cách đọc tuần tự của ADR-0044). Nếu dùng thật thấy chậm thì xem lại hai cách sau.
 
@@ -121,7 +131,7 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 
 Điều web phải lo:
 - **Khoá để hỏi:** `logTicket` khác `null` của các dòng **đã lưu** trong ngày (server đã viết hoa và kiểm dạng), bỏ trùng, bỏ khoá đã có **kết quả**. `ok` (kể cả `summary: null`), `not_found`, `forbidden` đều là đã có kết quả; chỉ `unchecked` là chưa. Hỏi lại mọi khoá không có title mỗi lần dựng bảng sẽ thành vòng lặp. Không lấy từ ô đang gõ.
-- **Sau Lưu:** hỏi theo nháp trong response của `PUT` (web không tải lại `GET /drafts` lúc đó).
+- **Sau mỗi lần lưu:** hỏi theo nháp trong response của `PUT` (web không tải lại `GET /drafts` lúc đó).
 - **Title có sẵn không cần hỏi:** khối "Đã log trên Jira" cùng trang (`GET /worklogs`, `issueSummary`) và hộp log (`GET /log-batch/preview`), khi `issueSummary` khác `null`. Không chờ khối "Đã log" đọc xong mới hỏi: khối đó có thể mất tới 30 giây.
 - **Giữ kết quả trong lúc trang mở.** `unchecked` hỏi lại khi người dùng bấm đọc lại, mở lại ngày hoặc Lưu; `not_found`, `forbidden` chỉ hỏi lại khi bấm đọc lại. Bỏ hết khi đổi người đăng nhập, đổi kết nối hay loại Jira. Query đắt nên để tắt theo `apps/app/web/CLAUDE.md`, không để focus hay luồng đẩy tự đọc lại.
 - **Nhiều ticket thì chờ lâu:** 30 ticket đọc tuần tự có thể mất nhiều giây. Gửi từng nhóm khoảng 5 khoá, hết nhóm này tới nhóm kia, thì title hiện dần. Nhóm nào có `stopped`, trả 409 hay không có response thì thôi các nhóm sau; title đã có vẫn giữ.
@@ -137,7 +147,7 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 - Không event, port, bảng hay migration mới. ADR-0044 "Bổ sung 201".
 
 ## UI (nếu có)
-**Chờ user duyệt (GATE 2).** Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (17 artboard). Không thêm token.
+**Chờ user duyệt (GATE 2); phần lưu bên dưới đang vẽ lại theo D-8.** Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (17 artboard). Không thêm token.
 
 **Dạng đọc** (73px một dòng, app cũ 109px): lưới 20 | 1fr | 84 | 32, ngăn nhau bằng một đường kẻ. Hàng 1: số, mã (mono) và tiêu đề đậm, giờ, nút bút luôn hiện. Hàng 2: mô tả chữ thường, tối đa 3 hàng, nhãn "AI" ở cột số. Hàng 3 khi cần: câu đếm, ngoài bộ rule, chưa lưu, lỗi. Tiêu đề xuống dòng, không cắt.
 
@@ -181,3 +191,4 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | User chọn hướng | 2026-12-29 | "A đi": không gom nhóm, giữ thứ tự đã lưu, dòng nào cũng có tiêu đề ở cùng một chỗ, ticket lặp thì ghi số dòng và tổng giờ. Thay điểm "nhóm khi xem" và "dòng chưa có ticket ở cuối" đã duyệt trước đó; AC-2, AC-7, AC-9, D-6 đổi theo. Backend không đổi |
 | User thêm yêu cầu | 2026-12-29 | Dòng nháp gọn hơn: mặc định dạng đọc, bấm bút mới hiện form tại chỗ, không giật. Gộp vào 201 (cùng một dòng, tránh làm giao diện hai lần): AC-10 tới AC-13, D-7. Ảnh design gửi user xem trước khi khoá e2e |
 | 201f-2 Design, vòng 3 | 2026-12-29 | Agent `designer` vẽ lại dạng đọc và sửa tại chỗ. **Đang chờ user duyệt ảnh và bản bấm thử**; duyệt xong thì viết e2e 201, sửa và khoá lại 095, 096, 099, 114, 144, 192, 203 |
+| User góp ý trên canvas | 2026-12-29 | "Tôi nghĩ nên để tự động lưu nháp sau khi user ngừng nhập": AC-9, AC-12, AC-14, D-8. Còn chờ user: dáng dòng, Chuyển ngày và Xoá chỉ có khi đang sửa |
