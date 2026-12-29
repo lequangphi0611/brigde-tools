@@ -62,6 +62,27 @@ Scenario: AC-9 Đang sửa mã ticket
   When mai gõ lại mã ticket của dòng B
   Then trong lúc gõ không đọc Jira; title cũ không còn đứng cạnh mã mới
   And Lưu xong thì title mới được đọc và câu đếm dòng tính theo mã mới
+
+Scenario: AC-10 Dòng nháp để đọc, không phải form
+  When mai mở bảng nháp hôm nay
+  Then mỗi dòng hiện gọn mã ticket, title, giờ và mô tả dạng chữ, không có ô nhập nào
+  And mỗi dòng có sẵn nút bút "Sửa dòng N", không cần rê chuột mới thấy
+  And dòng thiếu giờ, chưa có ticket, ngoài bộ rule hay bị lần kiểm trước chặn vẫn nói rõ ngay ở dạng đọc
+
+Scenario: AC-11 Bấm bút thì sửa ngay tại chỗ
+  When mai bấm bút ở dòng B
+  Then chỉ dòng B mở ô ticket, giờ, mô tả; con trỏ ở ô ticket; các dòng phía trên không xê dịch
+  And bấm bút ở dòng C thì dòng B đóng lại, chữ vừa sửa vẫn còn và bảng báo có thay đổi chưa lưu
+  And bấm "Xong" hoặc Escape thì dòng đóng, giữ chữ đã sửa, focus về nút bút của dòng đó
+
+Scenario: AC-12 Lưu và lỗi
+  When mai sửa rồi bấm Lưu nháp
+  Then lưu xong thì các dòng về dạng đọc với giá trị mới
+  And có ô sai thì dòng sai vẫn nói lỗi ở dạng đọc, dòng sai đầu tiên tự mở
+
+Scenario: AC-13 Thêm dòng
+  When mai bấm Thêm dòng
+  Then dòng mới ở cuối bảng mở sẵn để nhập, con trỏ ở ô ticket
 ```
 
 | AC | Khoá bằng | File |
@@ -69,6 +90,7 @@ Scenario: AC-9 Đang sửa mã ticket
 | AC-1, AC-4, AC-5, AC-6 | e2e (201f) + unit | `e2e/specs/201-draft-ticket-titles.spec.ts`; `application/read-ticket-titles.test.ts`, `http/worklog-assistant-api.test.ts` |
 | AC-2, AC-3, AC-9 | e2e (201f) + unit web | như trên |
 | AC-7 | e2e (201f) + unit | như trên; luật L17 ở `apps/app/src/architecture.test.ts` |
+| AC-10 tới AC-13 | e2e (201f) + unit web | như trên |
 | AC-8 | unit | `application/read-ticket-titles.test.ts`, `application/jira-line.test.ts` |
 
 ## Quyết định thiết kế
@@ -78,6 +100,8 @@ Scenario: AC-9 Đang sửa mã ticket
 - **D-4 Giữ kết quả một phần.** Khác hộp log (096 đòi đọc đủ vì sắp ghi): ở đây title chỉ để nhìn, có bao nhiêu hiện bấy nhiêu. Trừ 401: token hỏng nên trả `needs_reentry` và đánh dấu kết nối, như mọi lần đọc khác.
 - **D-5 Không lưu title ở server,** cả DB lẫn bộ nhớ: title đổi trên Jira, và quyền xem của từng người khác nhau. Trang giữ trong lúc mở.
 - **D-6 Không gom dòng, không đổi thứ tự** (user chọn 2026-12-29, thay cho "nhóm khi xem"). Bảng giữ thứ tự đã lưu: thứ tự đó quyết giờ bắt đầu của worklog (`placeStarts`, 192) và là số dòng AI thấy trong prompt. Bản gom nhóm làm số dòng nhảy 1, 3, 2 và tiêu đề không có chỗ cố định; user và `user-tester` đều thấy khó đọc. Ticket có nhiều dòng thì từng dòng nói số dòng và tổng giờ.
+
+- **D-7 Dòng nháp mặc định ở dạng đọc, bấm bút mới sửa** (user yêu cầu 2026-12-29). Nút bút luôn thấy được, không chỉ khi rê chuột: màn cảm ứng và bàn phím không có rê chuột. Mỗi lúc một dòng mở. Cách lưu không đổi: "Xong" chỉ đóng dòng, "Lưu nháp" mới ghi, vì lưu theo cả ngày có `baseVersion`. Mở và đóng có chuyển động ngắn, tắt khi hệ điều hành đặt giảm chuyển động. E2e đã khoá gõ thẳng vào ô (095, 096, 099, 114, 144, 203) phải thêm bước mở dòng.
 
 Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `search` với JQL `key in (…)` (nhanh hơn, nhưng thêm một lời gọi mới vào cổng Jira cho cả hai loại, và theo tài liệu của Atlassian một khoá không tồn tại có thể làm hỏng cả câu JQL: **chưa kiểm trên Jira thật**); đọc song song (nhanh hơn, dồn tải lên Jira công ty, ngược với cách đọc tuần tự của ADR-0044). Nếu dùng thật thấy chậm thì xem lại hai cách sau.
 
@@ -143,3 +167,4 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | 201f-2 Design | 2026-12-29 | Agent `designer`, canvas ở mục UI. GATE 2 orchestrator tự duyệt theo quyền uỷ: dòng đang đổi ticket không tính vào tổng nhóm; thêm câu "Đang đổi từ…"; 096 AC-2 đổi thứ tự dòng nên cũng phải khoá lại |
 | 201f-2 Design, xem lại | 2026-12-29 | **GATE 2 mở lại theo user:** "hơi khó phân biệt", "không order được", thêm tiêu đề kiểu này chưa hợp lý. `user-tester` xem ảnh canvas (chưa có app để bấm): không có chỗ cố định cho tiêu đề (trên cụm hay dưới ô ticket), khó thấy cụm bắt đầu và kết thúc ở đâu, số 1, 3, 2, 4 trông như danh sách bị lộn hoặc xếp lại được, tiêu đề dài bị cắt đúng lúc cần đọc. Mục UI ở trên **chưa được duyệt**. Đang chờ user chọn hướng xếp dòng; e2e chưa viết, chưa khoá |
 | User chọn hướng | 2026-12-29 | "A đi": không gom nhóm, giữ thứ tự đã lưu, dòng nào cũng có tiêu đề ở cùng một chỗ, ticket lặp thì ghi số dòng và tổng giờ. Thay điểm "nhóm khi xem" và "dòng chưa có ticket ở cuối" đã duyệt trước đó; AC-2, AC-7, AC-9, D-6 đổi theo. Backend không đổi |
+| User thêm yêu cầu | 2026-12-29 | Dòng nháp gọn hơn: mặc định dạng đọc, bấm bút mới hiện form tại chỗ, không giật. Gộp vào 201 (cùng một dòng, tránh làm giao diện hai lần): AC-10 tới AC-13, D-7. Ảnh design gửi user xem trước khi khoá e2e |
