@@ -9,7 +9,11 @@ import { postMoveDrafts, type MoveOutcome, type MovePayload } from "./api.ts";
 export function useMoveDraft() {
   const guard = useRef(false);
   const [pending, setPending] = useState(false);
-  const mutation = useMutation<MoveOutcome, Error, MovePayload>({ mutationFn: postMoveDrafts });
+  const mutation = useMutation<MoveOutcome, Error, MovePayload>({
+    mutationFn: postMoveDrafts,
+    // App chạy localhost: trình duyệt báo mất mạng vẫn gửi, không để treo ở "Đang chuyển…" rồi tự gửi muộn.
+    networkMode: "always",
+  });
   return {
     pending,
     run: async (payload: MovePayload): Promise<MoveOutcome | null> => {

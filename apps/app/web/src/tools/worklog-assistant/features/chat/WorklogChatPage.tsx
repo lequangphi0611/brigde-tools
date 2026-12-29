@@ -24,7 +24,7 @@ import { dropEditRequest, readEditRequest, type EditTarget } from "./edit-reques
 import { boardLogView, lastDays, opensLogDialog } from "./log-batch-logic.ts";
 import { LogBatchDialog, type MovedDrafts } from "./LogBatchDialog.tsx";
 import { checksAfterPreview, checksAfterResult, jiraWarnDates, NO_CHECKS, uncertainAfterResult, type LineChecks, type UncertainLines } from "./line-check.ts";
-import { boardMoveView, dayName, latestDay } from "./move-day-logic.ts";
+import { boardMoveView, dayName, moveTodayOf } from "./move-day-logic.ts";
 import type { MoveLineView } from "./MoveDayPanel.tsx";
 import { useChat } from "./use-chat.ts";
 import { useBoardLogged, useDraftBoard } from "./use-draft-board.ts";
@@ -193,6 +193,8 @@ export function WorklogChatPage() {
   }, [toDraft, draftShown, loggedShown]);
 
   const refreshAfterBatch = (dates: readonly string[]) => {
+    // Đã gửi lô lên Jira: câu "đã chuyển" của bảng không còn đúng.
+    setBoardMoved(null);
     for (const day of dates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });
     logged.retry();
     void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
@@ -212,7 +214,7 @@ export function WorklogChatPage() {
 
   // 203: chuyển ngày ở bảng.
   // "Hôm nay" lấy bản mới nhất: tab mở qua nửa đêm không được gọi ngày cũ là hôm nay.
-  const moveToday = latestDay(board.read?.kind === "ok" ? board.read.day.today : null, reminder.data?.today, board.state?.base?.today);
+  const moveToday = moveTodayOf({ read: board.read?.kind === "ok" ? board.read.day.today : null, reminder: reminder.data?.today, base: board.state?.base?.today });
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -249,7 +251,7 @@ export function WorklogChatPage() {
       duration: e.durationMinutes === null ? copy.logBatch.empty : formatWorklogDuration(e.durationMinutes * 60),
       description: e.description,
       guessed: e.dateGuessed === true,
-      jiraDate: warned.get(e.id) ?? null,
+      jiraDates: warned.get(e.id) ?? [],
     }));
   };
   const openBoardMove = (entryId?: number) => {
@@ -277,7 +279,9 @@ export function WorklogChatPage() {
     refreshDrafts(changedDates);
     setBoardMoved({ count, from: boardMove.from, to, whole, today: moveToday });
     setBoardMove(null);
-    if (whole && mounted.current) goTo(to);
+    // Đã rời ngày nguồn (Back) trong lúc chờ thì ở yên chỗ người dùng đang xem, như đường trong hộp.
+    if (!mounted.current || boardDateRef.current !== boardMove.from) return;
+    if (whole && !boardDirtyRef.current) goTo(to);
     setFocusDraft(true);
   };
   const onBoardReload = (dates: readonly string[]) => {

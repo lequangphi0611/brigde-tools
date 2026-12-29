@@ -56,24 +56,29 @@ function unchanged(row: BoardRow, checked: LogLineCheckDto): boolean {
 }
 
 /**
- * 203 AC-10: dòng "không rõ Jira đã ghi chưa" → ngày đã log. Giữ riêng vì lần kiểm sau xoá lý do của dòng; chỉ bỏ khi dòng log xong.
+ * 203 AC-10: dòng "không rõ Jira đã ghi chưa" → các ngày đã log như thế. Giữ riêng vì lần kiểm sau xoá lý do của dòng; chỉ bỏ khi dòng log xong.
  */
-export type UncertainLines = ReadonlyMap<number, string>;
+export type UncertainLines = ReadonlyMap<number, readonly string[]>;
 export const NO_UNCERTAIN: UncertainLines = new Map();
 
 export function uncertainAfterResult(previous: UncertainLines, result: LogBatchResultDto): UncertainLines {
   const next = new Map(previous);
   for (const r of result.results) {
-    if (r.status === "uncertain") next.set(r.entryId, r.date);
+    if (r.status === "uncertain") next.set(r.entryId, [...new Set([...(next.get(r.entryId) ?? []), r.date])]);
     else if (r.status === "logged") next.delete(r.entryId);
   }
   return next;
 }
 
-/** Dòng có thể đã có trên Jira khi chuyển khỏi `date` → ngày của worklog đó: cảnh báo trùng của ngày này, và mọi dòng "không rõ". */
-export function jiraWarnDates(checks: LineChecks, uncertain: UncertainLines, date: string): ReadonlyMap<number, string> {
-  const duplicates = [...checks].filter(([, c]) => c.date === date && c.checked.duplicates.length > 0).map(([id]) => [id, date] as const);
-  return new Map([...duplicates, ...uncertain]);
+/** Các ngày mà dòng có thể đã có trên Jira: những lần log "không rõ", cộng ngày đang cảnh báo trùng. */
+export function jiraDatesOf(uncertain: UncertainLines, entryId: number, duplicateDate: string | null): readonly string[] {
+  return [...new Set([...(uncertain.get(entryId) ?? []), ...(duplicateDate === null ? [] : [duplicateDate])])];
+}
+
+/** Khi chuyển khỏi `date`: dòng cần nhắc Jira → các ngày của worklog có thể đã có. */
+export function jiraWarnDates(checks: LineChecks, uncertain: UncertainLines, date: string): ReadonlyMap<number, readonly string[]> {
+  const duplicates = new Set([...checks].filter(([, c]) => c.date === date && c.checked.duplicates.length > 0).map(([id]) => id));
+  return new Map([...new Set([...duplicates, ...uncertain.keys()])].map((id) => [id, jiraDatesOf(uncertain, id, duplicates.has(id) ? date : null)]));
 }
 
 export interface LineCheckView {

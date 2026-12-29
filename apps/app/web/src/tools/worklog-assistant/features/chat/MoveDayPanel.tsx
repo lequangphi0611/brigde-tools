@@ -14,8 +14,8 @@ export interface MoveLineView {
   readonly duration: string;
   readonly description: string;
   readonly guessed: boolean;
-  /** Ngày của worklog trên Jira mà dòng có thể đã có (AC-10); `null` = không nhắc. */
-  readonly jiraDate: string | null;
+  /** Các ngày mà dòng có thể đã có worklog trên Jira (AC-10); rỗng = không nhắc. */
+  readonly jiraDates: readonly string[];
 }
 
 interface MoveDayPanelProps {
@@ -48,6 +48,11 @@ export function MoveDayPanel({ from, today, lines, initialIds, pending, locked =
   const [ticked, setTicked] = useState<ReadonlySet<number>>(() => new Set(initialIds));
   const [value, setValue] = useState("");
   const allRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Câu từ chối nằm đầu vùng cuộn: danh sách đã cuộn thì đưa về đầu.
+  useEffect(() => {
+    if (notice !== null && bodyRef.current !== null) bodyRef.current.scrollTop = 0;
+  }, [notice]);
 
   const selected = lines.filter((l) => ticked.has(l.entryId)).map((l) => l.entryId);
   const all = allState(selected.length, lines.length);
@@ -73,7 +78,7 @@ export function MoveDayPanel({ from, today, lines, initialIds, pending, locked =
 
   return (
     <>
-      <div className={styles.body}>
+      <div className={lines.length >= 4 ? `${styles.body} ${styles.long}` : styles.body} ref={bodyRef}>
         <div role="alert" className={styles.alert}>
           {notice !== null ? (
             <Notice
@@ -109,7 +114,7 @@ export function MoveDayPanel({ from, today, lines, initialIds, pending, locked =
         </p>
 
         <div className={styles.lines} role="group" aria-label={copy.logBatch.linesLabel(dayLabel(from))}>
-          <label className={`${styles.check} t-body-strong`} data-testid="worklog-move-all">
+          <label className={`${styles.check} ${styles.checkAll} t-body-strong`} data-testid="worklog-move-all">
             <input ref={allRef} type="checkbox" checked={all.checked} disabled={pending || lines.length === 0} onChange={() => setTicked(new Set(all.checked ? [] : lines.map((l) => l.entryId)))} />
             <span>{t.all}</span>
           </label>
@@ -136,20 +141,27 @@ export function MoveDayPanel({ from, today, lines, initialIds, pending, locked =
           </ul>
         </div>
 
+      </div>
+
+      <div className={styles.foot}>
         {jira !== null ? (
           <Notice variant="warning" role="note" flush testId="worklog-move-jira-note" title={jira.title}>
             <p>{jira.body}</p>
           </Notice>
         ) : null}
-
         <p className={`${styles.ask} t-body-strong`} data-testid="worklog-move-ask" data-count={String(selected.length)}>
           {moveAsk(selected.length, lines.length)}
         </p>
-        <div className={styles.other}>
-          <label className="t-label" htmlFor={dateId}>
-            {t.otherDay}
-          </label>
-          <div className={styles.otherRow}>
+        <div className={styles.targets}>
+          {targets.map((d, i) => (
+            <Button key={d} variant={value === "" && i === 0 ? "primary" : "secondary"} data-testid={`worklog-move-to-${d}`} disabled={blocked} onClick={() => move(targetDate(d, today))}>
+              {targetLabel(d, today)}
+            </Button>
+          ))}
+          <div className={styles.other}>
+            <label className="t-label" htmlFor={dateId}>
+              {t.otherDay}
+            </label>
             <input
               id={dateId}
               className={styles.date}
@@ -172,29 +184,21 @@ export function MoveDayPanel({ from, today, lines, initialIds, pending, locked =
               {t.confirm}
             </Button>
           </div>
-          <p
-            id={dateNoteId}
-            className={`${picked.kind === "error" ? styles.failed : styles.muted} ${styles.note} t-meta`}
-            data-testid={picked.kind === "error" ? "worklog-move-date-error" : picked.kind === "ok" ? "worklog-move-date-picked" : undefined}
-          >
-            {picked.text}
-          </p>
         </div>
-      </div>
-
-      <div className={styles.foot}>
+        <p
+          id={dateNoteId}
+          className={`${picked.kind === "error" ? styles.failed : styles.muted} ${styles.note} t-meta`}
+          data-testid={picked.kind === "error" ? "worklog-move-date-error" : picked.kind === "ok" ? "worklog-move-date-picked" : undefined}
+        >
+          {picked.text}
+        </p>
         {pending ? (
           <p className={`${styles.waiting} t-meta`} role="status">
             <IconClock />
             <span>{t.moving}</span>
           </p>
         ) : null}
-        <div className={styles.buttons}>
-          {targets.map((d, i) => (
-            <Button key={d} variant={value === "" && i === 0 ? "primary" : "secondary"} data-testid={`worklog-move-to-${d}`} disabled={blocked} onClick={() => move(targetDate(d, today))}>
-              {targetLabel(d, today)}
-            </Button>
-          ))}
+        <div className={styles.back}>
           <Button variant="secondary" data-testid="worklog-move-back" disabled={pending} onClick={onBack}>
             {backLabel}
           </Button>

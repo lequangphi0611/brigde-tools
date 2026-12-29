@@ -13,7 +13,7 @@ import { noticeForFlavor, canEditLine, previewNoticeView, resultView, selectionV
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
 import { isRepeatClick, joinedCount, moveFailureView, movedInBoxView, recheckDates, type MoveNoticeView } from "./move-day-logic.ts";
-import type { UncertainLines } from "./line-check.ts";
+import { jiraDatesOf, type UncertainLines } from "./line-check.ts";
 import { MoveDayPanel, type MoveLineView } from "./MoveDayPanel.tsx";
 import { addDays, formatWorklogDuration } from "../day/index.ts";
 import { useMoveDraft } from "./use-move-draft.ts";
@@ -334,7 +334,7 @@ function moveLineOf(line: LogBatchPreviewDto["lines"][number], uncertain: Uncert
     duration: line.durationMinutes === null ? t.empty : formatWorklogDuration(line.durationMinutes * 60),
     description: line.description,
     guessed: line.dateGuessed === true,
-    jiraDate: uncertain.get(line.entryId) ?? (line.duplicates.length > 0 ? line.date : null),
+    jiraDates: jiraDatesOf(uncertain, line.entryId, line.duplicates.length > 0 ? line.date : null),
   };
 }
 
@@ -464,7 +464,7 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
                 </span>
               ) : null}
               {d.canMoveToYesterday ? (
-                <span>
+                <span className={styles.oneClick}>
                   <Button variant="secondary" data-testid="worklog-log-day-to-yesterday" disabled={disabled} onClick={() => onMoveNow(d.date, d.entryIds)}>
                     {copy.move.toYesterday(d.entryIds.length)}
                   </Button>

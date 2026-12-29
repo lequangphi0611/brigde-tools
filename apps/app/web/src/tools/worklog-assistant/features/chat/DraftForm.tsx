@@ -85,7 +85,7 @@ export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onB
         onSave();
       }}
     >
-      <div className={styles.blockHead}>
+      <div className={`${styles.blockHead} ${styles.draftHead}`}>
         <div className={styles.headTitle}>
           <h3 className={`${styles.blockTitle} ${styles.draftHeading} t-body-strong`} id={headingId} tabIndex={-1}>
             {d.heading}

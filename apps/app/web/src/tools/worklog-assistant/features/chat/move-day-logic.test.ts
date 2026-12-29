@@ -5,6 +5,7 @@ import {
   boardRefusal,
   isRepeatClick,
   latestDay,
+  moveTodayOf,
   dayName,
   jiraNoteView,
   joinedCount,
@@ -70,9 +71,9 @@ describe("màn chọn", () => {
   });
   it("nhắc Jira chỉ cho dòng có thể đã có trên Jira đang được tick, theo ngày của worklog đó", () => {
     const lines = [
-      { entryId: 1, ticket: "SM-1", jiraDate: today },
-      { entryId: 2, ticket: "SM-2", jiraDate: null },
-      { entryId: 3, ticket: "SM-3", jiraDate: "2026-12-28" },
+      { entryId: 1, ticket: "SM-1", jiraDates: [today] },
+      { entryId: 2, ticket: "SM-2", jiraDates: [] },
+      { entryId: 3, ticket: "SM-3", jiraDates: ["2026-12-28", today] },
     ];
     expect(jiraNoteView(lines, new Set([2]))).toBeNull();
     expect(jiraNoteView(lines, new Set([1, 2]))).toEqual({
@@ -141,5 +142,15 @@ describe("bảng bị từ chối", () => {
 describe("bấm đúp", () => {
   it("chỉ lần bấm thứ hai trở đi; bàn phím (detail 0) vẫn chạy", () => {
     expect([0, 1, 2, 3].map(isRepeatClick)).toEqual([false, false, true, true]);
+  });
+});
+
+describe("hôm nay của màn chuyển", () => {
+  it("bản đọc nháp đang ổn thì bỏ today của form gốc (đồng hồ server lùi)", () => {
+    expect(moveTodayOf({ read: "2026-12-29", reminder: null, base: "2026-12-30" })).toBe("2026-12-29");
+    expect(moveTodayOf({ read: "2026-12-29", reminder: "2026-12-30", base: null })).toBe("2026-12-30");
+  });
+  it("chưa đọc được nháp thì còn today của form gốc", () => {
+    expect(moveTodayOf({ read: null, reminder: undefined, base: "2026-12-29" })).toBe("2026-12-29");
   });
 });

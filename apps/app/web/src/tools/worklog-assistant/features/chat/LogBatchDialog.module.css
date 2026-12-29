@@ -6,6 +6,7 @@
 
 .body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .alert { display: flex; flex-direction: column; gap: var(--space-2); }
+.alert:empty { margin-bottom: calc(-1 * var(--space-4)); }
 
 .foot { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
 .footNote { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); }
@@ -29,12 +30,13 @@
 
 .days { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .legend { padding: 0; margin-bottom: var(--space-2); }
-.day { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
+.day { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
 .dayHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dayPick { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); cursor: pointer; }
 .dayMove { margin-left: auto; }
 /* Thẳng cột với ngày: ô chọn 16px + khoảng. */
 .dayBody { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding-left: calc(16px + var(--space-2)); }
+.oneClick { margin-top: var(--space-1); }
 .dayOff { color: var(--ink-muted); }
 .check { margin: 0; width: 16px; height: 16px; accent-color: var(--ai); }
 
@@ -81,6 +83,11 @@
 
 /* Điện thoại: bảng ticket vừa khung (cột số giờ sắp ghi luôn thấy), dòng không thụt, số liệu của ngày xuống dưới nhãn ngày. */
 @media (max-width: 599px) {
+  /* 203: "Chuyển ngày…" luôn ở hàng cuối thẻ, thẳng cột ngày. */
+  .day { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); }
+  .dayHead { display: contents; }
+  .dayBody { flex-basis: 100%; }
+  .dayMove { order: 1; margin-left: var(--space-3); }
   .table { min-width: 0; }
   .cTicket { width: 72px; }
   .cLines { width: 46px; }

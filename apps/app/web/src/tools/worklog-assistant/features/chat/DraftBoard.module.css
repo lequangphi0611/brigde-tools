@@ -18,6 +18,7 @@
 .block { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); min-width: 0; }
 .blockHead { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
 .blockTitle { margin: 0; }
+.draftHead { align-items: center; }
 .headTitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); }
 /* 203: vùng `status` rỗng không chiếm một khoảng `gap` của khối. */
 .moved:empty { margin-top: calc(-1 * var(--space-3)); }

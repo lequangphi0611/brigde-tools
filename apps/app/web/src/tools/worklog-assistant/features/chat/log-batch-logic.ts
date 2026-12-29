@@ -188,7 +188,7 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
   };
 }
 
-function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: ReadonlyMap<number, string>): Pick<LogDayView, "relative" | "entryIds" | "guessed" | "canMoveToYesterday"> {
+function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: ReadonlyMap<number, readonly string[]>): Pick<LogDayView, "relative" | "entryIds" | "guessed" | "canMoveToYesterday"> {
   const lines = preview.lines.filter((l) => l.date === date);
   const relative = relativeDayOf(date, preview.today);
   return {
@@ -200,7 +200,7 @@ function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: Reado
 }
 
 /** Tóm tắt, ngày, ticket, dòng và nút của hộp theo các ngày đang chọn (UI-2, UI-5 làm rõ 3–4). */
-export function selectionView(preview: LogBatchPreviewDto, selection: DaySelection, uncertain: ReadonlyMap<number, string> = new Map()): SelectionView {
+export function selectionView(preview: LogBatchPreviewDto, selection: DaySelection, uncertain: ReadonlyMap<number, readonly string[]> = new Map()): SelectionView {
   const chosen = preview.days.filter((d) => isSelected(selection, d.date));
   const chosenDates = new Set(chosen.map((d) => d.date));
   const lines = preview.lines.filter((l) => chosenDates.has(l.date));

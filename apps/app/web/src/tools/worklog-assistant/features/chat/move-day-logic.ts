@@ -67,21 +67,29 @@ export const allState = (selected: number, total: number): { readonly checked: b
   indeterminate: selected > 0 && selected < total,
 });
 
-/** AC-10: nhắc khi có dòng đang tick mà có thể đã có trên Jira; `jiraDate` = ngày của worklog đó. */
+/** AC-10: nhắc khi có dòng đang tick mà có thể đã có trên Jira; `jiraDates` = các ngày của worklog đó. */
 export function jiraNoteView(
-  lines: ReadonlyArray<{ readonly entryId: number; readonly ticket: string; readonly jiraDate: string | null }>,
+  lines: ReadonlyArray<{ readonly entryId: number; readonly ticket: string; readonly jiraDates: readonly string[] }>,
   selected: ReadonlySet<number>,
 ): { readonly title: string; readonly body: string } | null {
-  const warned = lines.filter((l) => l.jiraDate !== null && selected.has(l.entryId));
+  const warned = lines.filter((l) => l.jiraDates.length > 0 && selected.has(l.entryId));
   if (warned.length === 0) return null;
   const tickets = [...new Set(warned.map((l) => l.ticket))].join(", ");
-  const dates = [...new Set(warned.map((l) => shortDate(l.jiraDate!)))].join(", ");
+  const dates = [...new Set(warned.flatMap((l) => l.jiraDates).sort().reverse().map(shortDate))].join(", ");
   return { title: t.jiraTitle(dates), body: t.jiraBody(tickets, dates) };
 }
 
 /** "Hôm nay" mới nhất server đã trả: bản đọc cũ (tab mở qua nửa đêm) không được thắng. */
 export function latestDay(...days: ReadonlyArray<string | null | undefined>): string | null {
   return days.reduce<string | null>((max, d) => (d != null && (max === null || d > max) ? d : max), null);
+}
+
+/**
+ * "Hôm nay" của màn chuyển ở bảng. `today` của form gốc chỉ dùng khi bản đọc nháp không có: lần đọc mới đã thay nó, kể cả khi đồng hồ
+ * server lùi.
+ */
+export function moveTodayOf(input: { readonly read: string | null | undefined; readonly reminder: string | null | undefined; readonly base: string | null | undefined }): string | null {
+  return latestDay(input.read ?? input.base, input.reminder);
 }
 
 /** Bảng bị `draft_changed` mà không đọc lại được danh sách: không nói là bản mới nhất, coi như mất trả lời. */
