@@ -26,7 +26,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 6 | ~~202f~~ | – | bỏ: không còn giao diện riêng, phần còn lại nằm trong 203f | |
 | 7 | 203f, đóng cả 202 và 203 | Claude Code | ✅ | commit `docs(202, 203): đóng story` |
 | 8 | 201f title ticket, dạng đọc, tự lưu trên bảng nháp | Claude Code | ✅ | commit `docs(201): đóng story` |
-| 9 | 204f | Claude Code | chờ | |
+| 9 | 204f | Claude Code | đang làm | |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | chờ (cần user) | |
 | 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn | duet | chờ | |
