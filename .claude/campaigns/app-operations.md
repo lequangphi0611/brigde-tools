@@ -20,7 +20,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | | **Đợt 1: bắt đầu đo** | | | |
-| 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | **kế tiếp** | |
+| 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | đang làm | |
 | 2 | 221b ghi lỗi | duet | chờ | |
 | 3 | 222b đo tốc độ và máy | duet | chờ | |
 | 4 | 229b ghi lúc issue đóng | duet | chờ | |
