@@ -29,6 +29,7 @@ import type { SendChatMessage } from "../contexts/worklog/application/send-chat-
 import type { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
 import type { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
 import type { CheckRuleTickets, RuleTicketCheckDto } from "../contexts/worklog/application/check-rule-tickets.ts";
+import type { ReadTicketTitles } from "../contexts/worklog/application/read-ticket-titles.ts";
 import type { DeleteEditExample, ListEditExamples } from "../contexts/worklog/application/edit-examples.ts";
 import { JIRA_FLAVORS } from "../shared/ports/jira-gateway.port.ts";
 
@@ -80,6 +81,8 @@ export interface WorklogAssistantApiDeps {
   readonly logDraftBatch: LogDraftBatch;
   /** 093b: kiểm ticket của một phiên bản bộ rule của chính người gọi trên Jira (chỉ đọc). */
   readonly checkRuleTickets: CheckRuleTickets;
+  /** 201: title ticket cho bảng nháp, bằng kết nối Jira của chính người gọi (chỉ đọc). */
+  readonly readTicketTitles: ReadTicketTitles;
   /** 099: ví dụ sửa của chính người gọi, theo bộ rule (xem, xoá). */
   readonly listEditExamples: ListEditExamples;
   readonly deleteEditExample: DeleteEditExample;
@@ -226,6 +229,8 @@ export const MAX_DRAFT_DAY_BODY_BYTES = 1024 + MAX_RAW_DRAFT_ENTRIES * (200 + 6 
 const DRAFT_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
 /** Tham số query duy nhất của `GET /log-batch/preview` (096 D-12): `dates`, một lần, các ngày cách nhau dấu phẩy. */
 const LOG_BATCH_PREVIEW_QUERY_KEYS: ReadonlySet<string> = new Set(["dates"]);
+/** Tham số query duy nhất của `GET /ticket-titles` (201): `keys`, một lần, các khoá cách nhau dấu phẩy. */
+const TICKET_TITLES_QUERY_KEYS: ReadonlySet<string> = new Set(["keys"]);
 /** Trần thô ở HTTP (096 D-12): đủ rộng để use case trả mã nghiệp vụ (`invalid_date` khi > 31 ngày, `too_many_lines` khi > 30 dòng). */
 const MAX_RAW_LOG_BATCH_DAYS = 100;
 const MAX_RAW_LOG_BATCH_ENTRY_IDS = 1000;
@@ -803,6 +808,19 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
       default:
         return c.json({ error: outcome.error }, 409);
     }
+  });
+
+  // 201: title ticket cho bảng nháp, chỉ đọc (không phát chủ đề đẩy). Tách khỏi `GET /drafts` để bảng mở ngay cả khi Jira chậm hay hỏng;
+  // lỗi giữa chừng vẫn 200 với phần đã đọc. Signal huỷ các lần đọc còn lại.
+  api.route("GET", `${base}/ticket-titles`, { tool, access: "read" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const query = c.req.queries();
+    const keys = Object.keys(query);
+    const raw = query["keys"]?.[0];
+    if (raw === undefined || keys.some((k) => !TICKET_TITLES_QUERY_KEYS.has(k) || (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.readTicketTitles.read(actorOf(c), raw.split(","), { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json({ tickets: outcome.titles.tickets, stopped: outcome.titles.stopped });
+    return c.json({ error: outcome.error }, outcome.error === "invalid_input" ? 400 : 409);
   });
 
   // 096 D-12: xem trước một lô (kiểm dòng + đọc ticket trên Jira); không bị cổng một lô chặn. Signal huỷ các lần đọc còn lại.

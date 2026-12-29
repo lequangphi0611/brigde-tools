@@ -35,6 +35,9 @@ export interface RuleTicketCheckCounts {
   readonly skipped: number;
 }
 
+/** Số đếm của dòng `[jira] TICKET_TITLES` (201). */
+export type TicketTitleCounts = Omit<RuleTicketCheckCounts, "skipped">;
+
 const flavorSuffix = (flavor: JiraFlavor | undefined): string => (flavor === "cloud" ? " flavor=cloud" : "");
 const detail = (d: JiraLineDetail): string =>
   `${d.status !== undefined ? ` status=${d.status}` : ""}${d.cause !== undefined ? ` cause=${d.cause}` : ""}${flavorSuffix(d.flavor)}`;
@@ -83,6 +86,12 @@ export const jiraLine = {
    */
   ruleTicketCheck: (by: number, c: RuleTicketCheckCounts, result: string, ms: number): string =>
     `[jira] RULE_TICKET_CHECK by=${by} tickets=${c.tickets} read=${c.read} ok=${c.ok} notFound=${c.notFound} forbidden=${c.forbidden} skipped=${c.skipped} result=${result} ms=${Math.max(0, Math.round(ms))}`,
+  /**
+   * Một lần đọc title ticket cho bảng nháp (201), chỉ khi có ít nhất một lần đọc: `tickets` = số khoá được hỏi, còn lại như dòng trên. Không
+   * bao giờ có khoá ticket, title, địa chỉ, token hay email.
+   */
+  ticketTitles: (by: number, c: TicketTitleCounts, result: string, ms: number): string =>
+    `[jira] TICKET_TITLES by=${by} tickets=${c.tickets} read=${c.read} ok=${c.ok} notFound=${c.notFound} forbidden=${c.forbidden} result=${result} ms=${Math.max(0, Math.round(ms))}`,
   /**
    * Một lần ghi worklog lên Jira (096 D-11): chỉ `kind` và mã. Không bao giờ có ngày, khoá ticket, description, câu lỗi Jira, worklog id,
    * địa chỉ hay token.

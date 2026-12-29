@@ -368,8 +368,8 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
 
   it.each([
     ["addWorklog", ["log-draft-batch.ts"]],
-    // 093b D-11: kiểm ticket bộ rule là file application thứ hai được đọc ticket.
-    ["readIssue", ["check-rule-tickets.ts", "preview-log-batch.ts"]],
+    // 093b D-11: kiểm ticket bộ rule là file application thứ hai được đọc ticket; 201: title cho bảng nháp là file thứ ba.
+    ["readIssue", ["check-rule-tickets.ts", "preview-log-batch.ts", "read-ticket-titles.ts"]],
   ] as const)("L17 (096 AC-14, 093b AC-18) %s trong application chỉ ở %j, với PAT lấy qua JiraCredentials.forUser; ngoài application chỉ adapter/fake/contract", (method, fileList) => {
     const call = new RegExp(`\\.${method}\\s*\\(`);
     expect(nonTest.filter((p) => inDir(p, APP) && call.test(read(p))).sort()).toEqual(fileList.map((f) => `${APP}/${f}`));
@@ -425,6 +425,16 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const imports = edges.filter((e) => e.from === file).map((e) => e.to);
     expect(imports).toContain(`${APP}/rule-set-version-reader.port.ts`);
     expect(imports.filter((t) => inDir(t, `${TOOL}/contexts/logging-rules`) || inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure") || inDir(t, `${TOOL}/contexts/worklog/infrastructure`))).toEqual([]);
+  });
+
+  it("L17 (201 AC-7) ReadTicketTitles chỉ đọc ticket: không đụng nháp, không gọi AI, không gọi listWorklogs/whoAmI/addWorklog, không nhánh theo loại Jira", () => {
+    const file = `${APP}/read-ticket-titles.ts`;
+    const src = read(file);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.addWorklog\s*\(/);
+    for (const banned of ["/rest/api/", "flavor", "cipher"]) expect(src, banned).not.toContain(banned);
+    const imports = edges.filter((e) => e.from === file).map((e) => e.to);
+    for (const port of ["draft-repository.port.ts", "draft-assistant-ai.port.ts"]) expect(imports, port).not.toContain(`${APP}/${port}`);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure") || inDir(t, `${TOOL}/contexts/worklog/infrastructure`))).toEqual([]);
   });
 
   it("L17 (097 AC-7) PreviewLogBatch đọc worklog đã có chỉ qua ReadMyWorklogs.range: không gọi listWorklogs, không dùng cipher", () => {

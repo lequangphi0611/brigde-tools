@@ -235,5 +235,20 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 - `starts` tuỳ chọn để tab mở từ bản cũ vẫn log được (theo luật cũ).
 - Đã loại: chặn khi ngày kín (096 chọn cảnh báo, không chặn); cho sửa giờ từng dòng trong hộp (chưa có nhu cầu).
 
+## Bổ sung 201 (Accepted, 2026-12-29; spec `docs/features/201-draft-ticket-titles/spec.md`)
+
+**Bối cảnh thêm.** Bảng nháp cần title ticket mỗi khi mở. Tới giờ `readIssue` chỉ chạy khi người dùng mở hộp log (096) hoặc lưu bộ rule (093b).
+
+**Quyết định.**
+1. Không endpoint Jira mới: `ReadTicketTitles` gọi `readIssue` tuần tự, tối đa 30 ticket mỗi lần, 10 giây mỗi request, hạn tổng 30 giây. Vòng đọc `readIssuesInOrder` dùng chung với `CheckRuleTickets`.
+2. Route riêng `GET /api/worklog-assistant/ticket-titles?keys=`, không gắn vào `GET /drafts`: Jira chậm hay hỏng không được làm mất bảng nháp.
+3. Lỗi không phải 404/403/401 dừng việc đọc nhưng giữ title đã đọc (096 thì không, vì ở đó sắp ghi). 401 đánh dấu kết nối cần nhập lại như mọi lần đọc.
+4. Server không lưu và không cache title: quyền xem khác nhau theo người. Trang giữ title trong lúc mở và chỉ hỏi ticket chưa biết.
+5. Log: `[jira] TICKET_TITLES by=<id> tickets=<n> read=<n> ok=<n> notFound=<n> forbidden=<n> result=<kind> ms=<n>`; không mã ticket, title, host hay token.
+
+**Phương án đã loại.** Một `search` với `key in (…)`: ít request hơn nhưng thêm endpoint cho cả hai loại Jira, và một khoá không tồn tại có thể làm hỏng cả câu (cần kiểm chứng). Đọc song song: nhanh hơn, dồn tải lên Jira.
+
+**Hệ quả.** (+) Thấy sai ticket trước khi log. (−) Thêm tối đa một request Jira cho mỗi ticket chưa biết mỗi lần mở trang; ngày nhiều ticket thì title hiện chậm. Độ trễ thật chưa đo.
+
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").
