@@ -12,7 +12,7 @@ import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { noticeForFlavor, canEditLine, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
-import { isRepeatClick, joinedCount, moveFailureView, movedInBoxView, recheckDates, type MoveNoticeView } from "./move-day-logic.ts";
+import { isRepeatClick, joinedCount, moveFailureView, movedInBoxView, recheckDates, targetSelected, type MoveNoticeView } from "./move-day-logic.ts";
 import { jiraDatesOf, type UncertainLines } from "./line-check.ts";
 import { MoveDayPanel, type MoveLineView } from "./MoveDayPanel.tsx";
 import { addDays, formatWorklogDuration } from "../day/index.ts";
@@ -124,12 +124,14 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
     if (outcome === null) return;
     const dates = preview.days.map((d) => d.date);
     const whole = view.days.find((d) => d.date === from)?.entryIds.every((id) => entryIds.includes(id)) === true;
+    const target = view.days.find((d) => d.date === to);
+    const select = { date: to, selected: targetSelected(whole, target !== undefined, target?.selected === true) };
     if (outcome.ok) {
       const next = recheckDates(dates, to, whole, from);
       setMoving(null);
       setMoved({ count: entryIds.length, to, ids: entryIds, outside: next.outside, today: preview.today });
       onMoved({ changedDates: outcome.changedDates, wholeDay: whole ? { from, to } : null });
-      b.recheckAfterMove({ dates: next.dates, ...(next.outside ? {} : { select: to }), notice: null });
+      b.recheckAfterMove({ dates: next.dates, ...(next.outside ? {} : { select }), notice: null });
     } else {
       const failure = moveFailureView(outcome.failure, "box", to, preview.today);
       if (outcome.failure.error === "draft_changed" || outcome.failure.error === "app_error") {
@@ -139,7 +141,7 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
         setMoved(null);
         onMoved({ changedDates: lost ? [from, to] : [from], wholeDay: null });
         b.recheckAfterMove({
-          ...(lost ? { dates: recheckDates(dates, to, false, from).dates } : {}),
+          ...(lost ? { dates: recheckDates(dates, to, false, from).dates, select } : {}),
           notice: { error: failure.error, variant: failure.variant, title: failure.title, body: failure.body, connectLink: false, retry: false },
         });
       } else {
@@ -163,7 +165,7 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
   // Tính từ `today` cất lúc chuyển: lúc đang kiểm lại thì chưa có `preview`.
   const movedView = moved === null ? null : movedInBoxView(moved, preview?.today ?? moved.today);
   const existing = moved !== null && !moved.outside && preview !== null ? joinedCount(preview.lines, moved.to, moved.ids) : 0;
-  const joined = moved !== null && existing > 0 ? { date: moved.to, existing, moved: moved.count } : null;
+  const joined = moved !== null && !moved.outside ? { date: moved.to, existing, moved: moved.count } : null;
 
   return (
     <Dialog
@@ -452,7 +454,12 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
               <span className={`${styles.muted} t-meta`} id={`${base}-stats-${d.date}`}>
                 {d.stats}
               </span>
-              {joined?.date === d.date ? (
+              {joined?.date === d.date && !d.selected ? (
+                <span className="t-meta" data-testid="worklog-log-day-not-joined" data-moved={String(joined.moved)}>
+                  {copy.move.notJoined(joined.moved)}
+                </span>
+              ) : null}
+              {joined?.date === d.date && d.selected && joined.existing > 0 ? (
                 <span className="t-meta" data-testid="worklog-log-day-joined" data-existing={String(joined.existing)} data-moved={String(joined.moved)}>
                   {copy.move.joined(joined.existing, joined.moved)}
                 </span>

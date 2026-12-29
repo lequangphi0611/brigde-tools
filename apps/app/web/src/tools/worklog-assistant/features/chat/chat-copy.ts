@@ -225,6 +225,7 @@ export const copy = {
     rowLabel: (i: number) => `Chuyển ngày dòng ${i}`,
     movedInBox: (n: number, day: string) => `Đã chuyển ${n} dòng sang ${day}. Nháp đã lưu ở ngày mới; chưa ghi gì thêm lên Jira.`,
     joined: (existing: number, moved: number) => `Có sẵn ${existing} dòng, sẽ log cùng ${moved} dòng vừa chuyển.`,
+    notJoined: (moved: number) => `Chưa chọn ngày này: ${moved} dòng vừa chuyển sẽ không log lần này.`,
     movedAll: (n: number, from: string) => `Đã chuyển ${n} dòng từ ${from} sang ngày này.`,
     movedSomeLead: (n: number) => `Đã chuyển ${n} dòng sang `,
     movedOutsideTitle: (n: number, day: string) => `Đã chuyển ${n} dòng sang ${day}`,

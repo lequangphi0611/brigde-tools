@@ -100,6 +100,12 @@ export function boardRefusal(failure: MoveFailure, rereadFailed: boolean): MoveF
 /** Lần bấm thứ hai trở đi của một cú bấm đúp (bàn phím: `detail` = 0). */
 export const isRepeatClick = (detail: number): boolean => detail > 1;
 
+/**
+ * Ngày đích có được chọn để log sau khi chuyển không: cả ngày thì có (chỉ sửa ngày rồi log tiếp); vài dòng thì không tự chọn,
+ * ngày đã có trong hộp giữ nguyên lựa chọn đang có (user 2026-12-29).
+ */
+export const targetSelected = (whole: boolean, inBox: boolean, current: boolean): boolean => whole || (inBox && current);
+
 /** Số dòng có sẵn ở ngày đích (không tính các dòng vừa chuyển). */
 export function joinedCount(lines: ReadonlyArray<{ readonly entryId: number; readonly date: string }>, to: string, movedIds: readonly number[]): number {
   return lines.filter((l) => l.date === to && !movedIds.includes(l.entryId)).length;

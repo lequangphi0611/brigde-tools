@@ -94,6 +94,7 @@ const DATE_OUT = "Chọn ngày từ 29/11/2026 tới hôm nay, 29/12/2026.";
 const DATE_SAME = "Các dòng đang ở ngày này rồi. Chọn ngày khác.";
 const MOVED_IN_DIALOG = (n: number) => `Đã chuyển ${n} dòng sang hôm qua, 28/12. Nháp đã lưu ở ngày mới; chưa ghi gì thêm lên Jira.`;
 const JOINED = (existing: number, moved: number) => `Có sẵn ${existing} dòng, sẽ log cùng ${moved} dòng vừa chuyển.`;
+const NOT_JOINED = (moved: number) => `Chưa chọn ngày này: ${moved} dòng vừa chuyển sẽ không log lần này.`;
 const BOARD_MOVED_ALL = "Đã chuyển 3 dòng từ hôm nay, 29/12 sang ngày này.";
 const BOARD_MOVED_SOME = (n: number) => `Đã chuyển ${n} dòng sang hôm qua, 28/12.`;
 const JIRA_NOTE_TITLE = "Worklog ngày 29/12 trên Jira (nếu có) không chuyển theo";
@@ -421,7 +422,7 @@ test("203 AC-5 Chuyển cả ngày bằng một nút trong hộp: kiểm lại, 
   }
 });
 
-test("203 AC-5 Chuyển một dòng trong hộp: ngày đích đang bỏ chọn được chọn lại, mai bỏ chọn được", async ({ page, context, baseURL, harness }) => {
+test("203 AC-5 Chuyển một dòng trong hộp: ngày đích đang bỏ chọn thì giữ bỏ chọn, mai tự chọn lại được", async ({ page, context, baseURL, harness }) => {
   await background(harness, page, context, baseURL!);
   await openBoard(page);
   await openLogAllDays(page);
@@ -444,8 +445,10 @@ test("203 AC-5 Chuyển một dòng trong hộp: ngày đích đang bỏ chọn 
   await expectDialogState(page, "ready");
   await expect(dialog(page)).not.toHaveAttribute("data-view", "move");
   await expect(dialog(page).getByTestId("worklog-log-title")).toBeFocused();
-  await expect(dayCard(page, YESTERDAY)).toHaveAttribute("data-selected", "true");
-  await expect(dayCard(page, YESTERDAY).getByTestId("worklog-log-day-joined")).toHaveText(JOINED(1, 1));
+  await expect(dayCard(page, YESTERDAY)).toHaveAttribute("data-selected", "false");
+  await expect(dayCard(page, YESTERDAY).getByTestId("worklog-log-day-not-joined")).toHaveText(NOT_JOINED(1));
+  await expect(dayCard(page, YESTERDAY).getByTestId("worklog-log-day-joined")).toHaveCount(0);
+  await expect(confirmBtn(page)).toHaveText("Log 2 dòng lên Jira");
   await expect(dayCard(page, TODAY)).toHaveAttribute("data-lines", "2");
   await expectDay(page.request, TODAY, [B, C]);
   await expectDay(page.request, YESTERDAY, [X, A]);
@@ -453,8 +456,43 @@ test("203 AC-5 Chuyển một dòng trong hộp: ngày đích đang bỏ chọn 
   await expect(board(page)).toHaveAttribute("data-date", TODAY);
   expect(await harness.jiraWorklogWrites()).toBe(0);
 
-  await dayCard(page, YESTERDAY).getByRole("checkbox", { name: YESTERDAY_LABEL }).uncheck();
+  await dayCard(page, YESTERDAY).getByRole("checkbox", { name: YESTERDAY_LABEL }).check();
+  await expect(dayCard(page, YESTERDAY).getByTestId("worklog-log-day-joined")).toHaveText(JOINED(1, 1));
+  await expect(dayCard(page, YESTERDAY).getByTestId("worklog-log-day-not-joined")).toHaveCount(0);
+  await expect(confirmBtn(page)).toHaveText("Log 4 dòng lên Jira");
+});
+
+test("203 AC-5 Đang log một ngày, chuyển một dòng sang ngày khác: ngày đó không tự được chọn, dòng ở lại nháp", async ({ page, context, baseURL, harness }) => {
+  await background(harness, page, context, baseURL!);
+  await openBoard(page);
+  await openLog(page);
+  await expect(dayCard(page, YESTERDAY)).toHaveCount(0);
+  await lineMove(page, A).click();
+  await mv(page, "to-yesterday").click();
+
+  await expect(movedNote(page)).toHaveAttribute("data-count", "1", T10);
+  await expectDialogState(page, "ready");
+  await expect(dayCard(page, TODAY)).toHaveAttribute("data-selected", "true");
+  await expect(dayCard(page, YESTERDAY)).toHaveAttribute("data-selected", "false");
+  await expect(dayCard(page, YESTERDAY).getByTestId("worklog-log-day-not-joined")).toHaveText(NOT_JOINED(1));
   await expect(confirmBtn(page)).toHaveText("Log 2 dòng lên Jira");
+  await confirmBtn(page).click();
+  await expectDialogState(page, "done");
+  expect(await harness.jiraWorklogWrites()).toBe(2);
+  await expectDay(page.request, YESTERDAY, [X, A]);
+});
+
+test("203 AC-5 Hộp nhiều ngày, ngày đích đang được chọn: chuyển một dòng thì vẫn được chọn", async ({ page, context, baseURL, harness }) => {
+  await background(harness, page, context, baseURL!);
+  await openBoard(page);
+  await openLogAllDays(page);
+  await lineMove(page, A).click();
+  await mv(page, "to-yesterday").click();
+  await expect(movedNote(page)).toHaveAttribute("data-count", "1", T10);
+  await expectDialogState(page, "ready");
+  await expect(dayCard(page, YESTERDAY)).toHaveAttribute("data-selected", "true");
+  await expect(dayCard(page, YESTERDAY).getByTestId("worklog-log-day-joined")).toHaveText(JOINED(1, 1));
+  await expect(confirmBtn(page)).toHaveText("Log 4 dòng lên Jira");
 });
 
 test("203 AC-5 Ngày chỉ có một dòng: nút một bấm ghi \"Chuyển sang hôm qua\"; hộp mở từ trang ngày thì trang ngày đọc lại", async ({ page, context, baseURL, harness }) => {

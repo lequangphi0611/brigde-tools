@@ -89,11 +89,11 @@ export function useLogBatch(initialDates: readonly string[], onRefresh: (dates: 
       mutation.reset();
       void refetch();
     },
-    /** 203: sau một lần chuyển ngày (xong, hay hộp đã cũ): kiểm lại từ đầu với `nextDates`, ngày đích được chọn. */
-    recheckAfterMove: (next: { readonly dates?: readonly string[]; readonly select?: string; readonly notice: LogNoticeView | null }) => {
+    /** 203: sau một lần chuyển ngày (xong, hay hộp đã cũ): kiểm lại từ đầu với `dates`; `select` đặt lựa chọn của ngày đích. */
+    recheckAfterMove: (next: { readonly dates?: readonly string[]; readonly select?: { readonly date: string; readonly selected: boolean }; readonly notice: LogNoticeView | null }) => {
       setNotice(next.notice);
       const select = next.select;
-      if (select !== undefined) setSelection((s) => ({ ...s, [select]: true }));
+      if (select !== undefined) setSelection((s) => ({ ...s, [select.date]: select.selected }));
       if (next.dates !== undefined) setDates(next.dates);
       // Lớn hơn mọi `dataUpdatedAt` đã có, kể cả cùng mili giây.
       setSince((v) => Math.max(Date.now(), v, query.dataUpdatedAt) + 1);

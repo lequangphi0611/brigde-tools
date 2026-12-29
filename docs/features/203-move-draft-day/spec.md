@@ -46,8 +46,9 @@ Scenario: AC-4 (đổi 2026-12-29) Dòng ngày đoán trông như mọi dòng kh
 Scenario: AC-5 Chuyển ngay trong hộp xác nhận
   Given hộp log đang mở cho 29/12, chưa bấm log
   When mai chuyển dòng A, hoặc cả ngày, sang 28/12
-  Then chưa dòng nào lên Jira; hộp kiểm lại từ đầu, 28/12 có trong hộp và đang được chọn
-  And hộp nói rõ 28/12 còn một dòng có sẵn (X) sẽ log cùng, mai bỏ chọn được cả ngày đó
+  Then chưa dòng nào lên Jira; hộp kiểm lại từ đầu, 28/12 có trong hộp
+  And chuyển cả ngày thì 28/12 được chọn; hộp nói rõ còn một dòng có sẵn (X) sẽ log cùng, mai bỏ chọn được cả ngày đó
+  And chỉ chuyển A (đổi 2026-12-29) thì 28/12 không tự được chọn, hộp nói A sẽ không log lần này; 28/12 đã có trong hộp từ trước thì giữ nguyên đang chọn hay bỏ chọn
   And log xong thì worklog trên Jira có ngày 28/12
 
 Scenario: AC-6 Hộp đã cũ
@@ -88,7 +89,7 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 - **D-4 Bấm log không đổi dấu ngày đoán.** Dòng log xong thì rời nháp nên không cần. Dòng log lỗi ở lại nháp và giữ dấu, log lại được như thường.
 - **D-5 Nhãn "Hôm nay", "Hôm qua" do web tính** từ `today` có sẵn trong `GET /drafts` và `GET /log-batch/preview`, như 202.
 - **D-6 AC-10 chỉ nhắc, không chặn.** Kiểm trùng (097) so cùng ticket và cùng ngày, nên dòng chuyển sang ngày khác không còn được so với worklog của ngày cũ: log lại là có hai worklog. Tool không biết chắc worklog đó có phải của dòng này không, nên để người dùng quyết.
-- **D-7 Ngày đích vào hộp ở trạng thái được chọn,** như mọi ngày khác của hộp, kể cả khi trước đó đang bỏ chọn: nếu không, dòng vừa chuyển âm thầm không được log. Hộp chỉ chọn theo ngày, nên phải nói rõ có bao nhiêu dòng sẵn có đi cùng.
+- **D-7 (đổi 2026-12-29, user) Ngày đích chỉ tự được chọn khi chuyển cả ngày.** Chuyển vài dòng thì thường là gỡ dòng sai ngày ra khỏi lần log, nên ngày mới vào hộp ở trạng thái bỏ chọn; ngày đã có trong hộp giữ nguyên lựa chọn. Hộp nói rõ khi dòng vừa chuyển không được log, và có bao nhiêu dòng sẵn có đi cùng khi được chọn. Lần chuyển mất trả lời cũng theo luật này.
 
 ## Hợp đồng API (cho 203f)
 
@@ -126,7 +127,7 @@ Canvas: https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF (32 artboard). Hộp x
 - Nút đích `Hôm qua, 28/12`, `Hôm nay, 29/12` bấm là chuyển luôn, ẩn nút trùng ngày nguồn; `Ngày khác` là ô chọn ngày kèm `Chuyển`. Ô nhận từ hôm nay lùi 30 ngày tới hôm nay. Mỗi lúc một nút chính: nút nhanh khi ô trống, `Chuyển` khi ngày hợp lệ. Không tick dòng nào thì khoá nút chuyển.
 - Đang chuyển: khoá hết, không đóng được.
 
-**Sau khi chuyển trong hộp:** kiểm lại; thông báo xanh giữ suốt lúc kiểm lại và lúc sẵn sàng; ngày đích được chọn và ghi số dòng sẵn có; ngày nguồn hết dòng thì mất. Cả ngày đang mở ở bảng phía sau được chuyển thì bảng nhảy theo ngày đích. Focus về tiêu đề hộp mỗi lần đổi màn.
+**Sau khi chuyển trong hộp:** kiểm lại; thông báo xanh giữ suốt lúc kiểm lại và lúc sẵn sàng; chuyển cả ngày thì ngày đích được chọn, chuyển vài dòng thì không tự chọn (D-7); thẻ ngày đích ghi số dòng sẵn có, hoặc câu chưa chọn; ngày nguồn hết dòng thì mất. Cả ngày đang mở ở bảng phía sau được chuyển thì bảng nhảy theo ngày đích. Focus về tiêu đề hộp mỗi lần đổi màn.
 
 **Bảng nháp:** nút `Chuyển ngày…` ở đầu khối Nháp, icon lịch cạnh nút xoá. Chuyển cả ngày: bảng mở ngày đích. Chuyển vài dòng: ở lại, có link sang ngày đích. Focus về tiêu đề "Nháp". Trang "Worklog theo ngày" không thêm nút (e2e 130).
 
@@ -154,6 +155,7 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | Trùng ngày nguồn | `Các dòng đang ở ngày này rồi. Chọn ngày khác.` |
 | Xong, trong hộp | `Đã chuyển 3 dòng sang hôm qua, 28/12. Nháp đã lưu ở ngày mới; chưa ghi gì thêm lên Jira.` |
 | Dòng sẵn có | `Có sẵn 1 dòng, sẽ log cùng 3 dòng vừa chuyển.` |
+| Ngày đích chưa chọn | `Chưa chọn ngày này: 1 dòng vừa chuyển sẽ không log lần này.` |
 | Xong ở bảng, cả ngày | `Đã chuyển 3 dòng từ hôm nay, 29/12 sang ngày này.` |
 | Xong ở bảng, vài dòng | `Đã chuyển 2 dòng sang hôm qua, 28/12.` (ngày là link) |
 | Nhắc Jira | **Worklog ngày 29/12 trên Jira (nếu có) không chuyển theo** · `SM-1 có thể đã log lên Jira ngày 29/12. Mở Jira xem trước: nếu đã có, chuyển rồi log nữa là thành hai worklog.` |
@@ -168,7 +170,7 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | Khoá, chờ AI | `Đợi AI soạn xong rồi chuyển ngày.` |
 
 ### data-testid mới (giữ nguyên mọi testid đang có)
-- Hộp, thẻ ngày: `worklog-log-day-relative` (`data-day=today|yesterday`), `worklog-log-day-move`, `worklog-log-day-to-yesterday`, `worklog-log-day-joined` (`data-existing`, `data-moved`).
+- Hộp, thẻ ngày: `worklog-log-day-relative` (`data-day=today|yesterday`), `worklog-log-day-move`, `worklog-log-day-to-yesterday`, `worklog-log-day-joined` (`data-existing`, `data-moved`), `worklog-log-day-not-joined` (`data-moved`).
 - Hộp, dòng và thông báo: `worklog-log-line-move`, `worklog-log-moved` (`data-count`; kẹt 31 ngày thêm `data-outside="true"`).
 - Màn chuyển, tiền tố `worklog-move`: `-title` (chỉ ở bảng; trong hộp vẫn `worklog-log-title`), `-from-relative`, `-all`, `-line` (`data-entry-id`), `-ask` (`data-count`), `-to-yesterday`, `-to-today`, `-date`, `-date-picked`, `-date-error`, `-confirm`, `-back`, `-jira-note`, `-notice` (`data-error`), `-reload`.
 - Bảng: `worklog-move-dialog`, `worklog-board-move`, `worklog-board-move-hint` (`data-reason=draft_dirty|chat_pending`), `worklog-board-entry-move`, `worklog-board-moved`, `worklog-board-moved-link`.
@@ -209,3 +211,4 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | 203f-5 Verify (sau review) | 2026-12-29 | `pnpm verify` xanh: unit 9761, e2e 1832/1832 |
 | 203f-6b Có gì mới | 2026-12-29 | Có note, agent `whats-new-writer` |
 | Bỏ nhãn ngày đoán | 2026-12-29 | User: "chắc không cần dòng này". Bỏ nhãn ở bảng, hộp, màn chuyển và câu đếm ở thẻ ngày; dữ liệu `dateGuessed` giữ. Sửa AC-4, khoá lại e2e 203 (AC-4 và 202 AC-1, 2, 5, 7 kiểm dấu qua API) |
+| Đổi D-7 | 2026-12-29 | User đồng ý: chuyển vài dòng thì không tự chọn ngày đích (từ dùng thử). Sửa AC-5, thêm hai e2e, sửa một, khoá lại e2e 203 |

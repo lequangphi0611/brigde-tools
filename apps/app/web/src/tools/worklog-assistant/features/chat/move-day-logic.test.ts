@@ -9,6 +9,7 @@ import {
   dayName,
   jiraNoteView,
   joinedCount,
+  targetSelected,
   moveAsk,
   moveFailureView,
   movedInBoxView,
@@ -152,5 +153,17 @@ describe("hôm nay của màn chuyển", () => {
   });
   it("chưa đọc được nháp thì còn today của form gốc", () => {
     expect(moveTodayOf({ read: null, reminder: undefined, base: "2026-12-29" })).toBe("2026-12-29");
+  });
+});
+
+describe("targetSelected", () => {
+  it("cả ngày thì chọn ngày đích, kể cả khi đang bỏ chọn", () => {
+    expect(targetSelected(true, true, false)).toBe(true);
+    expect(targetSelected(true, false, false)).toBe(true);
+  });
+  it("vài dòng: ngày mới vào hộp thì không chọn, ngày đã có giữ nguyên lựa chọn", () => {
+    expect(targetSelected(false, false, false)).toBe(false);
+    expect(targetSelected(false, true, true)).toBe(true);
+    expect(targetSelected(false, true, false)).toBe(false);
   });
 });

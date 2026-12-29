@@ -41,7 +41,7 @@ Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phi�
 ## Hẹn kế
 Không hẹn. Mục kế là 8 (201f), của **Claude Code**: gõ `/campaign next` ở nhánh này. `pnpm verify` đã xanh đủ ở cuối 203f (e2e 1832), nên 201f không cần chạy lại lúc bắt đầu. Duet hết việc cho tới khi user duyệt design 205, 206 (mục 10).
 
-**Cho 204f:** màn chọn ngày dùng lại được `MoveDayPanel` và `move-day-logic.ts` của 203 (`features/chat`); mutation cần `networkMode: "always"`, nếu không thì treo khi mất mạng. Hợp đồng và "Điều web phải lo" ở spec 204. Dễ sót nhất: một lần chuyển có thể mất tới 40 giây nên không dùng `loadWithTimeout`; lỗi ngoài bảng mã là "chưa rõ", không phải "thất bại"; giữ mô tả cũ trên màn khi có `check_description`.
+**Cho 204f:** gồm cả sửa `use-log-batch.ts` (user đồng ý gộp, 2026-12-29): lúc bấm log mà trình duyệt mất mạng, lệnh bị giữ rồi tự gửi muộn khi có mạng (không gửi hai lần); thêm `networkMode: "always"` để báo lỗi ngay, tái hiện bằng test đỏ trước (hiện mới suy từ code). Phần còn lại: màn chọn ngày dùng lại được `MoveDayPanel` và `move-day-logic.ts` của 203 (`features/chat`); mutation cần `networkMode: "always"`, nếu không thì treo khi mất mạng. Hợp đồng và "Điều web phải lo" ở spec 204. Dễ sót nhất: một lần chuyển có thể mất tới 40 giây nên không dùng `loadWithTimeout`; lỗi ngoài bảng mã là "chưa rõ", không phải "thất bại"; giữ mô tả cũ trên màn khi có `check_description`.
 **Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`.
 **Cho 201f:** hợp đồng và "Điều web phải lo" ở spec 201. Dễ sót nhất: số dòng ("Dòng N") phải theo thứ tự đã lưu dù nhóm đổi chỗ đứng, nếu không "xoá dòng 2" trong chat dễ xoá nhầm; và 096 có hai chỗ đếm số lần đọc ticket sẽ đỏ.
 **Cho design 205, 206 (hỏi user):** dòng do tool tự để ngày (`dateGuessed`) có được tự log theo hẹn không? Lúc đó không có hộp xác nhận để đổi ngày. Màn 205 nên cho thấy hai cách. Nếu không được tự log: cần nút xác nhận ngày ở bảng nháp (203 AC-7; `POST /drafts/move` với `toDate` = `fromDate` đã làm được), và phải chốt dòng nháp có từ trước 202 (hiện `dateGuessed` = `false`, tức coi là ngày rõ). Nếu được: bỏ nhánh `toDate` = `fromDate` của route.
@@ -49,7 +49,7 @@ Không hẹn. Mục kế là 8 (201f), của **Claude Code**: gõ `/campaign nex
 ## Cần user xác nhận cuối chiến dịch
 **Đợt 1: user đã duyệt cả 12 điểm dưới đây ("Duyệt cả 12", 2026-12-29).** Còn mở: dòng do tool tự để ngày có được tự log không, hỏi lúc duyệt design 205 (xem "Hẹn kế"). Điểm tự chốt mới từ các mục sau thì ghi thêm ở cuối, dưới "Chưa duyệt".
 - 202: chỉ nói buổi ("sáng làm A, chiều làm B") thì vẫn coi là chưa nói ngày: dòng vào ngày của bảng và mang dấu tool tự để ngày.
-- 203: chuyển ngày trong hộp log thì ngày đích được chọn sẵn, nên dòng nháp có sẵn của ngày đó cũng log cùng nếu không bỏ chọn; hộp nói rõ số dòng đó.
+- 203 (user đổi sau, 2026-12-29: chỉ khi chuyển cả ngày; vài dòng thì không tự chọn): chuyển ngày trong hộp log thì ngày đích được chọn sẵn, nên dòng nháp có sẵn của ngày đó cũng log cùng nếu không bỏ chọn; hộp nói rõ số dòng đó.
 - 203: chuyển không đòi phiên bản nháp; dòng mới thêm ở tab khác mà chưa thấy thì ở lại ngày cũ.
 - 203: dòng có thể đã có trên Jira thì chỉ nhắc trước khi chuyển, không chặn.
 - 201: số dòng trên bảng giữ theo thứ tự đã lưu, nên khi nhóm có thể thấy 1, 3, 2 thay vì đánh lại 1, 2, 3.
@@ -65,8 +65,7 @@ Chưa duyệt:
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
 - 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
-- 203, từ dùng thử, chưa sửa: (1) đang log một ngày mà chuyển một dòng sang ngày khác thì ngày đó cũng được chọn sẵn, người thử tưởng dòng ấy ra khỏi lần log (user đã duyệt "chọn sẵn", hỏi lại có giữ khi chỉ chuyển vài dòng không); (2) hộp log chỉ bỏ được cả ngày, không bỏ được một dòng; (3) bảng trong chat vẫn ghi ngày cũ sau khi chuyển. Nhãn "Tool tự để ngày" đã bỏ khỏi mọi màn theo user (2026-12-29), chỉ giữ `dateGuessed` trong dữ liệu; design 205, 206 đừng vẽ lại nhãn này khi chưa hỏi.
-- 096, có từ trước 203: lúc log lên Jira mà trình duyệt mất mạng, lệnh có thể bị giữ lại rồi tự gửi khi có mạng (`use-log-batch.ts` thiếu `networkMode: "always"`; suy từ code, chưa tái hiện). Đề xuất một `/bugfix` ngắn.
+- 203, từ dùng thử, chưa sửa: (1) hộp log chỉ bỏ được cả ngày, không bỏ được một dòng; (2) bảng trong chat vẫn ghi ngày cũ sau khi chuyển. Nhãn "Tool tự để ngày" đã bỏ khỏi mọi màn theo user (2026-12-29), chỉ giữ `dateGuessed` trong dữ liệu; design 205, 206 đừng vẽ lại nhãn này khi chưa hỏi.
 - 202, hỏi cùng câu tự log ở design 205, 206: dòng nháp có từ trước bản này coi là ngày rõ; sửa tay nội dung không đổi dấu ngày. Chỉ có tác dụng khi tự log.
 
 ## Việc user phải làm tay
