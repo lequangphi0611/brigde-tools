@@ -424,12 +424,12 @@ describe("203: thẻ ngày của hộp", () => {
   const dayOf = (date: string, lines: LogBatchPreviewDto["lines"], today = "2026-12-11") =>
     selectionView({ ...PREVIEW, today, days: [{ date, version: 1, loggableMinutes: 0, loggableLines: 0, blockedLines: 0 }], lines }, {}).days[0]!;
   const lines = [
-    { ...base, entryId: 1, date: "2026-12-11", blocks: [], duplicates: [], dateGuessed: true as const },
+    { ...base, entryId: 1, date: "2026-12-11", blocks: [], duplicates: [] },
     { ...base, entryId: 2, date: "2026-12-11", blocks: ["ticket_missing" as const], duplicates: [] },
   ];
 
-  it("hôm nay: nút một bấm, mọi dòng kể cả bị chặn, đếm dòng ngày đoán", () => {
-    expect(dayOf("2026-12-11", lines)).toMatchObject({ relative: "today", entryIds: [1, 2], guessed: 1, canMoveToYesterday: true });
+  it("hôm nay: nút một bấm, mọi dòng kể cả bị chặn", () => {
+    expect(dayOf("2026-12-11", lines)).toMatchObject({ relative: "today", entryIds: [1, 2], canMoveToYesterday: true });
   });
   it("relative theo today của preview; ngày khác hôm nay không có nút một bấm", () => {
     expect(dayOf("2026-12-11", lines, "2026-12-12")).toMatchObject({ relative: "yesterday", canMoveToYesterday: false });

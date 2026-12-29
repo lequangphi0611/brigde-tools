@@ -87,8 +87,6 @@ export interface LogLineView {
   readonly warnings: ReadonlyArray<CodeView<LogWarning>>;
   /** 097 UI-1: một dòng chi tiết mỗi worklog đã có mà dòng có thể trùng (≤ 3, thứ tự server). */
   readonly duplicates: readonly DuplicateView[];
-  /** 203: ngày của dòng do tool tự để (thông tin, không phải cảnh báo). */
-  readonly guessed: boolean;
 }
 
 /** Dòng chi tiết worklog đã có (097 UI-1, UI-5): `match` nối bằng một dấu cách theo thứ tự server. */
@@ -117,9 +115,8 @@ export interface LogDayView {
   readonly loggableMinutes: number;
   readonly stats: string;
   readonly relative: RelativeDay | null;
-  /** 203: mọi dòng của ngày (kể cả bị chặn) và số dòng ngày đoán. */
+  /** 203: mọi dòng của ngày (kể cả bị chặn). */
   readonly entryIds: readonly number[];
-  readonly guessed: number;
   /** 203: nút một bấm chỉ ở thẻ hôm nay, ẩn khi có dòng đang cảnh báo trùng. */
   readonly canMoveToYesterday: boolean;
 }
@@ -184,17 +181,15 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     editField: line.blocks[0] === undefined ? null : FIELD_OF_BLOCK[line.blocks[0]],
     warnings: line.warnings.map((code) => ({ code, label: t.warning[code] })),
     duplicates: line.duplicates.map(duplicateView),
-    guessed: line.dateGuessed === true,
   };
 }
 
-function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: ReadonlyMap<number, readonly string[]>): Pick<LogDayView, "relative" | "entryIds" | "guessed" | "canMoveToYesterday"> {
+function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: ReadonlyMap<number, readonly string[]>): Pick<LogDayView, "relative" | "entryIds" | "canMoveToYesterday"> {
   const lines = preview.lines.filter((l) => l.date === date);
   const relative = relativeDayOf(date, preview.today);
   return {
     relative,
     entryIds: lines.map((l) => l.entryId),
-    guessed: lines.filter((l) => l.dateGuessed === true).length,
     canMoveToYesterday: relative === "today" && lines.length > 0 && !lines.some((l) => l.duplicates.length > 0 || uncertain.has(l.entryId)),
   };
 }

@@ -3,7 +3,7 @@
 - Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`): đầu ra AI, thao tác nháp, dòng nháp (một cột mới); một use case và một route mới
-- Cần UI: không. Dấu ngày đoán và chỗ đổi ngày nằm ở bảng nháp và hộp xác nhận của 203 (phần `f`)
+- Cần UI: không. Chỗ đổi ngày nằm ở bảng nháp và hộp xác nhận của 203. Dấu ngày đoán chỉ có ở dữ liệu và API, không hiện trên màn (user 2026-12-29); "đánh dấu" trong các AC dưới đây hiểu như vậy
 - Epic: `docs/product/epics/worklog-auto-log.md` (V3 lỗ hổng a, mốc 1). Chiến dịch: `worklog-auto-log`, mục 202b, 202c (backend). 202f đã bỏ; 202 đóng cùng 203f
 
 > **Đổi hướng 2026-12-29 (202c), theo lời user:** "nếu không đề cập thì cứ để ngày hôm nay, không cần check giờ đâu. Khi bấm log work thì có thể thay đổi ngày ở dialog confirm". Bỏ lời báo và nút chuyển, xác nhận ngày trong chat; bỏ luật trước 04:00 (cả ở 095). Số AC giữ nguyên, AC đã bỏ ghi rõ.
@@ -12,10 +12,10 @@
 Là người log work vào cuối ngày hoặc sáng hôm sau, khi kể việc mà không nói ngày, tôi muốn tool cứ để vào hôm nay mà không hỏi lại, rồi đổi được ngày ở hộp xác nhận lúc bấm log, để soạn nhanh mà worklog không âm thầm lên sai ngày.
 
 ## Hành trình
-Vai: member log work (`docs/product/users.md`). Sáng thứ Ba mở "Soạn log", gõ "sửa form đăng nhập SM-1 1h30" mà quên chữ "hôm qua" → dòng vào nháp hôm nay, chat không hỏi gì thêm → bấm "Log lên Jira" → hộp xác nhận ghi rõ hôm nay và đánh dấu dòng này do tool tự để ngày → chuyển sang hôm qua ngay trong hộp (203) rồi log. Nhớ ra sớm hơn thì gõ "à hôm qua nhé" trong chat.
+Vai: member log work (`docs/product/users.md`). Sáng thứ Ba mở "Soạn log", gõ "sửa form đăng nhập SM-1 1h30" mà quên chữ "hôm qua" → dòng vào nháp hôm nay, chat không hỏi gì thêm → bấm "Log lên Jira" → hộp xác nhận ghi rõ hôm nay → chuyển sang hôm qua ngay trong hộp (203) rồi log. Nhớ ra sớm hơn thì gõ "à hôm qua nhé" trong chat.
 
 ## Khái niệm
-- **Ngày đoán:** ngày của dòng nháp do tool tự để vì người dùng không nói. Lưu ở dòng nháp, không theo hạn 7 ngày của chat. Chỉ để người dùng dễ thấy trước khi log; không chặn log tay.
+- **Ngày đoán:** ngày của dòng nháp do tool tự để vì người dùng không nói. Lưu ở dòng nháp, không theo hạn 7 ngày của chat. Không hiện trên màn, không chặn log tay; để dành cho tự log theo hẹn (205, 206).
 - **Trích lời nói ngày** (`dateQuote`): đúng những chữ người dùng gõ mà AI dựa vào để chọn ngày. Code kiểm chữ đó có thật trong lời người dùng, đúng là chữ chỉ ngày và khớp ngày AI chọn; AI không tự khai "ngày này rõ ràng".
 
 ## Acceptance criteria
@@ -146,7 +146,7 @@ Không có màn riêng. Xem 203.
 - Chờ quá 1 giây: chỉ lượt chat, như hiện tại.
 
 ## Ngoài phạm vi
-- Dấu ngày đoán trên màn, đổi ngày ở bảng nháp và hộp xác nhận: 203.
+- Đổi ngày ở bảng nháp và hộp xác nhận: 203.
 - Dòng ngày đoán có được tự log theo hẹn không: **chưa chốt**, hỏi user lúc duyệt design 205. Lúc tự log không có hộp xác nhận để đổi ngày.
 - "Thứ 6" không nói tuần nào: code chỉ kiểm đúng thứ và trong 14 ngày gần nhất.
 

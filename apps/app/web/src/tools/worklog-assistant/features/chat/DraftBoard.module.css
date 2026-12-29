@@ -54,7 +54,6 @@
 input.input { padding: 0 var(--space-2); }
 .mono { composes: mono from "../../../../shared/ui/TextControl.module.css"; }
 .textarea { composes: area from "../../../../shared/ui/TextControl.module.css"; width: 100%; }
-.guessed { grid-column: 2 / -1; }
 /* 191 B2: Description cao một dòng, tự giãn theo nội dung. */
 textarea.textarea { field-sizing: content; min-height: 36px; }
 /* 192: lý do của lần kiểm gần nhất ở hộp log. */

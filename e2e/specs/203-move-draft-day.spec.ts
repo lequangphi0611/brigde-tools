@@ -80,8 +80,8 @@ const ID = { a: 1, b: 2, c: 3, x: 4 } as const;
 // ---- Copy (mục UI của spec 203) ----
 
 const MOVE_TITLE = "Chuyển sang ngày khác";
-const GUESSED = "Tool tự để ngày";
-const DAY_GUESSED = (n: number) => `${n} dòng do tool tự để ngày.`;
+/** Dấu ngày đoán (202) không hiện ở màn nào (user 2026-12-29); chỉ có ở API. */
+const NO_GUESS_TEXT = /tự để ngày|ngày đoán/i;
 const ASK_ALL = (n: number) => `Chuyển cả ngày (${n} dòng) sang ngày nào?`;
 const ASK_SOME = (n: number) => `Chuyển ${n} dòng sang ngày nào?`;
 const ASK_NONE = "Chọn ít nhất một dòng để chuyển.";
@@ -353,22 +353,19 @@ test("203 AC-3 Hộp xác nhận nói rõ hôm nay hay hôm qua, theo ngày củ
   await expect(mv(page, "to-today")).toHaveCount(0);
 });
 
-test("203 AC-4 Hộp xác nhận chỉ ra dòng ngày đoán, không chặn", async ({ page, context, baseURL, harness }) => {
+test("203 AC-4 Dòng ngày đoán trông và log như mọi dòng khác", async ({ page, context, baseURL, harness }) => {
   await backgroundGuessedA(harness, page, context, baseURL!);
   await openBoard(page);
   await openLog(page);
 
-  await expect(lineRow(page, ID.a).getByTestId("worklog-log-line-guessed")).toHaveText(GUESSED);
-  await expect(dialog(page).getByTestId("worklog-log-line-guessed")).toHaveCount(1);
-  const note = dayCard(page, TODAY).getByTestId("worklog-log-day-guessed");
-  await expect(note).toHaveAttribute("data-count", "1");
-  await expect(note).toHaveText(DAY_GUESSED(1));
+  expect((await draftsOf(page.request, TODAY)).entries.map((e) => e.dateGuessed === true)).toEqual([true, false, false]);
+  await expect(dialog(page)).not.toContainText(NO_GUESS_TEXT);
   await expect(lineRow(page, ID.a)).toHaveAttribute("data-blocked", "false");
   await expect(lineRow(page, ID.a).getByTestId("worklog-log-warning")).toHaveCount(0);
 
   await dayCard(page, TODAY).getByTestId("worklog-log-day-move").click();
-  await expect(moveLine(page, ID.a).getByTestId("worklog-move-line-guessed")).toBeVisible();
-  await expect(mv(page, "line-guessed")).toHaveCount(1);
+  await expect(moveLine(page, ID.a)).toBeVisible();
+  await expect(dialog(page)).not.toContainText(NO_GUESS_TEXT);
   await mv(page, "back").click();
   await expect(dialog(page)).not.toHaveAttribute("data-view", "move");
 
@@ -729,10 +726,10 @@ test("202 AC-1 Không nói ngày thì vào hôm nay, không hỏi lại", async 
   await sendChat(page, "sửa form SM-1 1h30");
 
   await expect(entries(page)).toHaveCount(1, T10);
-  await expect(entries(page).first().getByTestId("worklog-board-entry-guessed")).toContainText(GUESSED);
+  await expect(board(page)).not.toContainText(NO_GUESS_TEXT);
   const reply = page.locator('[data-testid="worklog-chat-message"][data-role="assistant"]');
   await expect(reply).toHaveCount(1);
-  await expect(reply).not.toContainText(GUESSED);
+  await expect(reply).not.toContainText(NO_GUESS_TEXT);
   await expect(reply.getByRole("button", { name: /ngày|hôm qua|hôm nay/i })).toHaveCount(0);
   expect((await draftsOf(page.request, TODAY)).entries.map((e) => e.dateGuessed)).toEqual([true]);
 });
@@ -745,16 +742,16 @@ test("202 AC-2 Đang mở bảng ngày khác thì tính tới ngày đó", async
 
   await expect(entries(page)).toHaveCount(1, T10);
   await expect(board(page)).toHaveAttribute("data-date", FRIDAY);
-  await expect(entries(page).first().getByTestId("worklog-board-entry-guessed")).toContainText(GUESSED);
+  await expect(board(page)).not.toContainText(NO_GUESS_TEXT);
   await expectDay(page.request, FRIDAY, [C]);
+  expect((await draftsOf(page.request, FRIDAY)).entries.map((e) => e.dateGuessed)).toEqual([true]);
   await expectDay(page.request, TODAY, []);
 });
 
 test("202 AC-5 Chuyển ngày dòng ngày đoán: sang cuối ngày đích và hết đánh dấu", async ({ page, context, baseURL, harness }) => {
   await backgroundGuessedA(harness, page, context, baseURL!);
   await openBoard(page);
-  await expect(entryOf(page, ID.a).getByTestId("worklog-board-entry-guessed")).toContainText(GUESSED, T10);
-  await expect(page.getByTestId("worklog-board-entry-guessed")).toHaveCount(1);
+  expect((await draftsOf(page.request, TODAY)).entries.filter((e) => e.dateGuessed).map((e) => e.id)).toEqual([ID.a]);
 
   await entryMove(page, 1).click();
   await mv(page, "to-yesterday").click();
@@ -762,7 +759,6 @@ test("202 AC-5 Chuyển ngày dòng ngày đoán: sang cuối ngày đích và h
   await expect(board(page)).toHaveAttribute("data-date", YESTERDAY, T10);
   await expect(entries(page)).toHaveCount(2, T10);
   await expect(entries(page).nth(1)).toHaveAttribute("data-entry-id", String(ID.a));
-  await expect(page.getByTestId("worklog-board-entry-guessed")).toHaveCount(0);
   expect((await draftsOf(page.request, YESTERDAY)).entries.filter((e) => e.dateGuessed)).toEqual([]);
 });
 
@@ -774,13 +770,14 @@ test("202 AC-7 Trả lời bằng chat \"à hôm qua nhé\"", async ({ page, con
   ]);
   await openBoard(page);
   await sendChat(page, "sửa form SM-1 1h30");
-  await expect(page.getByTestId("worklog-board-entry-guessed")).toHaveCount(1, T10);
+  await expect(entries(page)).toHaveCount(1, T10);
+  expect((await draftsOf(page.request, TODAY)).entries.map((e) => e.dateGuessed)).toEqual([true]);
 
   await sendChat(page, "à hôm qua nhé");
   await expectDay(page.request, YESTERDAY, [A]);
   await openBoard(page, YESTERDAY);
   await expect(entries(page)).toHaveCount(1, T10);
-  await expect(page.getByTestId("worklog-board-entry-guessed")).toHaveCount(0);
+  expect((await draftsOf(page.request, YESTERDAY)).entries.filter((e) => e.dateGuessed)).toEqual([]);
 });
 
 test("202 AC-10 Chuyển trong hộp khi dòng vừa bị xoá ở tab khác: không dòng nào đổi, hộp kiểm lại", async ({ page, context, baseURL, harness }) => {

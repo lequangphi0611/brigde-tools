@@ -333,7 +333,6 @@ function moveLineOf(line: LogBatchPreviewDto["lines"][number], uncertain: Uncert
     ticket: line.logTicket ?? t.empty,
     duration: line.durationMinutes === null ? t.empty : formatWorklogDuration(line.durationMinutes * 60),
     description: line.description,
-    guessed: line.dateGuessed === true,
     jiraDates: jiraDatesOf(uncertain, line.entryId, line.duplicates.length > 0 ? line.date : null),
   };
 }
@@ -453,11 +452,6 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
               <span className={`${styles.muted} t-meta`} id={`${base}-stats-${d.date}`}>
                 {d.stats}
               </span>
-              {d.guessed > 0 ? (
-                <span className={`${styles.muted} t-meta`} data-testid="worklog-log-day-guessed" data-count={String(d.guessed)}>
-                  {copy.move.dayGuessed(d.guessed)}
-                </span>
-              ) : null}
               {joined?.date === d.date ? (
                 <span className="t-meta" data-testid="worklog-log-day-joined" data-existing={String(joined.existing)} data-moved={String(joined.moved)}>
                   {copy.move.joined(joined.existing, joined.moved)}
@@ -551,13 +545,6 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
                         </IconButton>
                       </span>
                     </div>
-                    {l.guessed ? (
-                      <div className={styles.codes}>
-                        <StatusBadge tone="neutral" data-testid="worklog-log-line-guessed">
-                          {copy.move.guessed}
-                        </StatusBadge>
-                      </div>
-                    ) : null}
                     {l.blocks.length > 0 || l.warnings.length > 0 ? (
                       <div className={styles.codes}>
                         {l.blocks.length > 0 ? <span className={`${styles.failed} t-label`}>{t.blockedLead}</span> : null}

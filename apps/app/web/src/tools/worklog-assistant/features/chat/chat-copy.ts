@@ -220,8 +220,6 @@ export const copy = {
     datePicked: (day: string) => `Sẽ chuyển sang ${day}.`,
     dateOutside: (min: string, today: string) => `Chọn ngày từ ${min} tới hôm nay, ${today}.`,
     dateSame: "Các dòng đang ở ngày này rồi. Chọn ngày khác.",
-    guessed: "Tool tự để ngày",
-    dayGuessed: (n: number) => `${n} dòng do tool tự để ngày.`,
     toYesterday: (n: number) => (n === 1 ? "Chuyển sang hôm qua" : `Chuyển cả ${n} dòng sang hôm qua`),
     lineLabel: (ticket: string, description: string) => `Chuyển ngày ${ticket}, ${description}`,
     rowLabel: (i: number) => `Chuyển ngày dòng ${i}`,

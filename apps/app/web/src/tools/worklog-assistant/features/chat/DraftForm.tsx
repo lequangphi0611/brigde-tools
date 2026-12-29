@@ -390,13 +390,6 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         onChange={(e) => onEdit(row.key, "description", e.target.value)}
       />
       {errorLine("description", errorOf("description"))}
-      {row.dateGuessed === true ? (
-        <span className={styles.guessed}>
-          <StatusBadge tone="neutral" data-testid="worklog-board-entry-guessed">
-            {copy.move.guessed}
-          </StatusBadge>
-        </span>
-      ) : null}
       {check !== null ? <CheckNote id={checkId} check={check} /> : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}
     </div>

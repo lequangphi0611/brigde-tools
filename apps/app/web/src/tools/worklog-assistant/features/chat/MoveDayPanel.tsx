@@ -13,7 +13,6 @@ export interface MoveLineView {
   readonly ticket: string;
   readonly duration: string;
   readonly description: string;
-  readonly guessed: boolean;
   /** Các ngày mà dòng có thể đã có worklog trên Jira (AC-10); rỗng = không nhắc. */
   readonly jiraDates: readonly string[];
 }
@@ -129,13 +128,6 @@ export function MoveDayPanel({ from, today, lines, initialIds, pending, locked =
                     <span className={styles.description}>{l.description}</span>
                   </span>
                 </label>
-                {l.guessed ? (
-                  <span className={styles.guessed}>
-                    <StatusBadge tone="neutral" data-testid="worklog-move-line-guessed">
-                      {t.guessed}
-                    </StatusBadge>
-                  </span>
-                ) : null}
               </li>
             ))}
           </ul>

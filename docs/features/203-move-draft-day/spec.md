@@ -10,7 +10,7 @@
 Là người log work vào sáng hôm sau, khi thấy dòng nháp nằm sai ngày ở bảng nháp hoặc ngay trước lúc log lên Jira, tôi muốn chuyển một vài dòng hay cả ngày sang ngày đúng tại chỗ, để không phải nhờ chat, không phải xoá rồi gõ lại, và không ghi sai ngày lên Jira.
 
 ## Hành trình
-Vai: member log work (`docs/product/users.md`). Sáng thứ Ba mở "Soạn log", thấy ba việc của thứ Hai đang nằm ở nháp hôm nay → chọn chuyển cả ngày sang hôm qua → bảng mở hôm qua với đủ ba dòng. Nếu không để ý mà bấm "Log lên Jira": hộp xác nhận ghi rõ "Hôm nay, thứ Ba 29/12" và dòng nào do tool tự để ngày → chuyển ngay trong hộp → hộp kiểm lại rồi mới log. Lỗi (dòng vừa đổi ở tab khác): không dòng nào chuyển, đọc lại nháp và nói lý do.
+Vai: member log work (`docs/product/users.md`). Sáng thứ Ba mở "Soạn log", thấy ba việc của thứ Hai đang nằm ở nháp hôm nay → chọn chuyển cả ngày sang hôm qua → bảng mở hôm qua với đủ ba dòng. Nếu không để ý mà bấm "Log lên Jira": hộp xác nhận ghi rõ "Hôm nay, thứ Ba 29/12" → chuyển ngay trong hộp → hộp kiểm lại rồi mới log. Lỗi (dòng vừa đổi ở tab khác): không dòng nào chuyển, đọc lại nháp và nói lý do.
 
 ## Acceptance criteria
 
@@ -37,11 +37,11 @@ Scenario: AC-3 Hộp xác nhận nói rõ hôm nay hay hôm qua
   And ngày khác chỉ có thứ và ngày tháng
   And hôm nay, hôm qua tính theo ngày của server, không theo đồng hồ máy của mai
 
-Scenario: AC-4 Hộp xác nhận chỉ ra dòng ngày đoán
+Scenario: AC-4 (đổi 2026-12-29) Dòng ngày đoán trông như mọi dòng khác
   Given dòng A là ngày đoán (202), B và C thì không
-  When mai mở hộp log cho 29/12
-  Then chỉ dòng A có dấu ngày đoán
-  And A vẫn log được như thường, dấu này không chặn và không tính là cảnh báo của lần kiểm
+  When mai mở bảng nháp, hộp log hoặc màn chuyển ngày
+  Then không chỗ nào có nhãn hay câu đếm nói dòng A do tool tự để ngày
+  And A log được như thường; API vẫn trả `dateGuessed` cho A
 
 Scenario: AC-5 Chuyển ngay trong hộp xác nhận
   Given hộp log đang mở cho 29/12, chưa bấm log
@@ -104,7 +104,7 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 - **Sau mọi lần chuyển:** đọc lại nháp các ngày trong `changedDates` và `GET /drafts/pending`; chat không cần đọc lại (bảng trong chat là ảnh chụp). Hộp còn mở từ trang ngày (`DayLogDialog`), nên chuyển ở đó cũng phải báo trang ngày đọc lại.
 - **AC-9:** các đường mở hộp hiện đã chặn khi bảng có thay đổi chưa lưu, nên trong hộp không cần khoá thêm.
 - **AC-10:** trong hộp dựa vào `duplicates` của dòng. Ở bảng dựa vào `failure.status` = `uncertain` mà `checksAfterResult` đã giữ; `checksAfterPreview` hiện chỉ giữ dòng bị chặn, muốn nhắc cả cảnh báo trùng ở bảng thì giữ thêm. Lô dừng vì `uncertain` không có nút "Kiểm lại", nên người dùng thường đi đường bảng. Không nhắc được sau khi tải lại trang, ở tab khác, hay khi `duplicateCheck` là `unavailable`.
-- **Dấu ngày đoán** ở bảng và hộp là thông tin, không phải cảnh báo hay câu hỏi; chữ nên nói tool tự để ngày, tránh "Bạn không nói ngày" vì có ca người dùng có nói mà code không chắc (202 AC-4).
+- **Dấu ngày đoán** không hiện ở màn nào (user 2026-12-29); web chỉ đọc `dateGuessed`, để dành cho 205/206.
 - **Bảng nháp:** `GET /drafts` đã có `dateGuessed` (202). Dòng chưa lưu chưa có id nên không chuyển được (AC-9). Bảng nhảy tới ngày đích khi chuyển cả ngày.
 - **Ô chọn ngày:** chặn trên là `today`. Server không chặn dưới, mà nháp cũ hơn 31 ngày không hiện ở "Còn nháp chưa log" và "Log đi", nên gõ nhầm năm là khó thấy lại: nên giới hạn ô chọn, hoặc nói rõ ngày đích sau khi chuyển.
 
@@ -113,12 +113,12 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 - Không cần ADR.
 
 ## UI (nếu có)
-Canvas: https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF (32 artboard). Hộp xác nhận là chỗ chính. Token và component có sẵn, không thêm token.
+Canvas: https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF (32 artboard). Hộp xác nhận là chỗ chính. Canvas còn vẽ nhãn "Tool tự để ngày", đã bỏ sau đó. Token và component có sẵn, không thêm token.
 
 **Hộp log, lúc `ready`**
-- Mỗi ngày một thẻ: checkbox, ngày, nhãn `Hôm nay`/`Hôm qua`, nút chữ `Chuyển ngày…` bên phải; dưới là số dòng và giờ, rồi `N dòng do tool tự để ngày.` (chỉ khi có). `worklog-log-day` đổi từ `label` sang `div`, bên trong vẫn là label và checkbox; nhãn Hôm nay/Hôm qua nằm ngoài chữ đặt tên checkbox để tên không đổi.
+- Mỗi ngày một thẻ: checkbox, ngày, nhãn `Hôm nay`/`Hôm qua`, nút chữ `Chuyển ngày…` bên phải; dưới là số dòng và giờ. `worklog-log-day` đổi từ `label` sang `div`, bên trong vẫn là label và checkbox; nhãn Hôm nay/Hôm qua nằm ngoài chữ đặt tên checkbox để tên không đổi.
 - Thẻ của hôm nay có nút một bấm `Chuyển cả 3 dòng sang hôm qua` (một dòng: `Chuyển sang hôm qua`); ẩn khi ngày đó có dòng đang cảnh báo trùng, để người dùng đi qua màn có lời nhắc.
-- Mỗi dòng: icon lịch ở cuối; dòng ngày đoán có nhãn xám `Tool tự để ngày` (không dùng `worklog-log-warning`).
+- Mỗi dòng: icon lịch ở cuối.
 - Nút chính vẫn chỉ là `Log N dòng lên Jira`.
 
 **Màn "Chuyển sang ngày khác"** (component chung `MoveDayPanel`): trong hộp thay nội dung và chân hộp (`data-state` vẫn `ready`, thêm `data-view="move"`), ở bảng là Dialog `wide`.
@@ -128,7 +128,7 @@ Canvas: https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF (32 artboard). Hộp x
 
 **Sau khi chuyển trong hộp:** kiểm lại; thông báo xanh giữ suốt lúc kiểm lại và lúc sẵn sàng; ngày đích được chọn và ghi số dòng sẵn có; ngày nguồn hết dòng thì mất. Cả ngày đang mở ở bảng phía sau được chuyển thì bảng nhảy theo ngày đích. Focus về tiêu đề hộp mỗi lần đổi màn.
 
-**Bảng nháp:** nút `Chuyển ngày…` ở đầu khối Nháp, icon lịch cạnh nút xoá, nhãn ngày đoán dưới Description. Chuyển cả ngày: bảng mở ngày đích. Chuyển vài dòng: ở lại, có link sang ngày đích. Focus về tiêu đề "Nháp". Trang "Worklog theo ngày" không thêm nút (e2e 130).
+**Bảng nháp:** nút `Chuyển ngày…` ở đầu khối Nháp, icon lịch cạnh nút xoá. Chuyển cả ngày: bảng mở ngày đích. Chuyển vài dòng: ở lại, có link sang ngày đích. Focus về tiêu đề "Nháp". Trang "Worklog theo ngày" không thêm nút (e2e 130).
 
 | Lỗi | Trong hộp | Ở bảng |
 |---|---|---|
@@ -168,10 +168,10 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | Khoá, chờ AI | `Đợi AI soạn xong rồi chuyển ngày.` |
 
 ### data-testid mới (giữ nguyên mọi testid đang có)
-- Hộp, thẻ ngày: `worklog-log-day-relative` (`data-day=today|yesterday`), `worklog-log-day-guessed` (`data-count`), `worklog-log-day-move`, `worklog-log-day-to-yesterday`, `worklog-log-day-joined` (`data-existing`, `data-moved`).
-- Hộp, dòng và thông báo: `worklog-log-line-move`, `worklog-log-line-guessed`, `worklog-log-moved` (`data-count`; kẹt 31 ngày thêm `data-outside="true"`).
-- Màn chuyển, tiền tố `worklog-move`: `-title` (chỉ ở bảng; trong hộp vẫn `worklog-log-title`), `-from-relative`, `-all`, `-line` (`data-entry-id`), `-line-guessed`, `-ask` (`data-count`), `-to-yesterday`, `-to-today`, `-date`, `-date-picked`, `-date-error`, `-confirm`, `-back`, `-jira-note`, `-notice` (`data-error`), `-reload`.
-- Bảng: `worklog-move-dialog`, `worklog-board-move`, `worklog-board-move-hint` (`data-reason=draft_dirty|chat_pending`), `worklog-board-entry-move`, `worklog-board-entry-guessed`, `worklog-board-moved`, `worklog-board-moved-link`.
+- Hộp, thẻ ngày: `worklog-log-day-relative` (`data-day=today|yesterday`), `worklog-log-day-move`, `worklog-log-day-to-yesterday`, `worklog-log-day-joined` (`data-existing`, `data-moved`).
+- Hộp, dòng và thông báo: `worklog-log-line-move`, `worklog-log-moved` (`data-count`; kẹt 31 ngày thêm `data-outside="true"`).
+- Màn chuyển, tiền tố `worklog-move`: `-title` (chỉ ở bảng; trong hộp vẫn `worklog-log-title`), `-from-relative`, `-all`, `-line` (`data-entry-id`), `-ask` (`data-count`), `-to-yesterday`, `-to-today`, `-date`, `-date-picked`, `-date-error`, `-confirm`, `-back`, `-jira-note`, `-notice` (`data-error`), `-reload`.
+- Bảng: `worklog-move-dialog`, `worklog-board-move`, `worklog-board-move-hint` (`data-reason=draft_dirty|chat_pending`), `worklog-board-entry-move`, `worklog-board-moved`, `worklog-board-moved-link`.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: ≤ 30 dòng mỗi lần chuyển, hai ngày; `preview` ≤ 31 ngày, không đổi. Thêm một khoá ngắn mỗi dòng ngày đoán, không thêm truy vấn.
@@ -208,3 +208,4 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | 203f-6 Review vòng 2 | 2026-12-29 | Độc lập: agent `reviewer` — APPROVE, 0 must-fix; 1 should-fix (treo khi mất mạng) và 3 nit đã sửa, phần sửa được xem lại: APPROVE. Còn 1 nit: trình duyệt offline mà nháp vừa đổi thì danh sách cũ có thể bị gọi là bản mới nhất |
 | 203f-5 Verify (sau review) | 2026-12-29 | `pnpm verify` xanh: unit 9761, e2e 1832/1832 |
 | 203f-6b Có gì mới | 2026-12-29 | Có note, agent `whats-new-writer` |
+| Bỏ nhãn ngày đoán | 2026-12-29 | User: "chắc không cần dòng này". Bỏ nhãn ở bảng, hộp, màn chuyển và câu đếm ở thẻ ngày; dữ liệu `dateGuessed` giữ. Sửa AC-4, khoá lại e2e 203 (AC-4 và 202 AC-1, 2, 5, 7 kiểm dấu qua API) |

@@ -348,7 +348,7 @@ Chi tiết: [epics/worklog-auto-log.md](epics/worklog-auto-log.md). Giao mọi s
 |---|---|---|---|---|---|
 | 200 ✅ | (Bugfix) Hết khoảng trắng khi cuộn lúc chat có bảng worklog đã log | web | – | S | 101 |
 | 201 | Bảng nháp hiện title ticket; dòng cùng ticket đứng thành một nhóm có tổng giờ, vẫn là worklog riêng trên Jira. Không đọc được title thì vẫn soạn và log được | Worklog | có | M | 095, 096 |
-| 202 ✅ | Tin nhắn thiếu ngày: tool tự để ngày, không hỏi lại, và đánh dấu dòng đó để thấy ở hộp xác nhận (đổi hướng 2026-12-29); vào ngày của bảng đang mở | Worklog | – | M | 095 |
+| 202 ✅ | Tin nhắn thiếu ngày: tool tự để ngày, không hỏi lại; đổi ngày ở hộp xác nhận (đổi hướng 2026-12-29); vào ngày của bảng đang mở | Worklog | – | M | 095 |
 | 203 ✅ | Chuyển dòng nháp, hoặc cả ngày, sang ngày khác ngay ở bảng nháp và hộp xác nhận; hộp nói rõ "hôm nay" hay "hôm qua" | Worklog | có | M | 096, 202 |
 | 204 | Chuyển ngày một worklog đã log, có xác nhận, chỉ với worklog của chính mình. Jira từ chối thì nói lý do và đưa link | Worklog | có | M | 089, 090, 203 |
 | 205 | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Mỗi người tự cấu hình của mình trong trang Worklog, gồm **ngưỡng tổng giờ của ngày** (đã log + nháp sạch, mặc định từ 6h, sửa được). Bảng nháp cho thấy sẽ tự log lúc nào và còn bao lâu, đã đủ ngưỡng chưa, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |

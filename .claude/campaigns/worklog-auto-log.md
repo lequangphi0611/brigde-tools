@@ -65,7 +65,7 @@ Chưa duyệt:
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
 - 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
-- 203, từ dùng thử, chưa sửa: (1) đang log một ngày mà chuyển một dòng sang ngày khác thì ngày đó cũng được chọn sẵn, người thử tưởng dòng ấy ra khỏi lần log (user đã duyệt "chọn sẵn", hỏi lại có giữ khi chỉ chuyển vài dòng không); (2) hộp log chỉ bỏ được cả ngày, không bỏ được một dòng; (3) bảng trong chat vẫn ghi ngày cũ sau khi chuyển; (4) chữ "Tool tự để ngày" khó hiểu.
+- 203, từ dùng thử, chưa sửa: (1) đang log một ngày mà chuyển một dòng sang ngày khác thì ngày đó cũng được chọn sẵn, người thử tưởng dòng ấy ra khỏi lần log (user đã duyệt "chọn sẵn", hỏi lại có giữ khi chỉ chuyển vài dòng không); (2) hộp log chỉ bỏ được cả ngày, không bỏ được một dòng; (3) bảng trong chat vẫn ghi ngày cũ sau khi chuyển. Nhãn "Tool tự để ngày" đã bỏ khỏi mọi màn theo user (2026-12-29), chỉ giữ `dateGuessed` trong dữ liệu; design 205, 206 đừng vẽ lại nhãn này khi chưa hỏi.
 - 096, có từ trước 203: lúc log lên Jira mà trình duyệt mất mạng, lệnh có thể bị giữ lại rồi tự gửi khi có mạng (`use-log-batch.ts` thiếu `networkMode: "always"`; suy từ code, chưa tái hiện). Đề xuất một `/bugfix` ngắn.
 - 202, hỏi cùng câu tự log ở design 205, 206: dòng nháp có từ trước bản này coi là ngày rõ; sửa tay nội dung không đổi dấu ngày. Chỉ có tác dụng khi tự log.
 

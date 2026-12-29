@@ -250,7 +250,6 @@ export function WorklogChatPage() {
       ticket: e.logTicket ?? copy.logBatch.empty,
       duration: e.durationMinutes === null ? copy.logBatch.empty : formatWorklogDuration(e.durationMinutes * 60),
       description: e.description,
-      guessed: e.dateGuessed === true,
       jiraDates: warned.get(e.id) ?? [],
     }));
   };
