@@ -66,7 +66,6 @@ Chưa duyệt:
 - 201: đổi sang tài khoản Jira khác cùng loại ở tab khác thì tab cũ vẫn hiện title cũ tới khi tải lại.
 - 201: ngoại lệ trong `apps/app/web/CLAUDE.md` (dòng "Ngoại lệ có tên") đang ghi cả thư mục `features/chat/`, reviewer đề nghị thu về đúng các file; chưa sửa, chờ user.
 - 201, từ dùng thử, chưa sửa: hộp log ở cửa sổ thấp phải cuộn mới soát hết dòng.
-- 201, câu hỏi còn mở: "không order được" là user muốn tự đổi thứ tự dòng? Nếu có thì là story riêng (thứ tự quyết giờ bắt đầu trên Jira).
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
 - 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
