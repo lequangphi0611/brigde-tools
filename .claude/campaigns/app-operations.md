@@ -1,14 +1,14 @@
 # Campaign app-operations
-- Trạng thái: **chờ user xác nhận** (thứ tự, quyền uỷ, PR). Chưa chạy mục nào.
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Chưa chạy mục nào; mục kế: 1 (duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
-- Quyền uỷ: chưa hỏi.
-- Nhịp (đề xuất): duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, dừng gửi ảnh màn thật sau mỗi mục.
-- Nhánh: `claude/great-thompson-r5cdl9` · PR (đề xuất): mỗi đợt một PR, để CI chạy e2e và để deploy sớm; chỉ tạo khi user đồng ý.
+- Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
+- Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
+- Nhánh: `claude/great-thompson-r5cdl9` · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
 - Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi ngoài epic; thêm dependency; tới mục của user hoặc của phiên kia.
 
 ## Hai phiên (quy ước tạm, không chép vào CLAUDE.md, skill hay docs)
 Trước mỗi mục: `git fetch`, `git pull` nhánh trên. Biết mình là phiên nào bằng cách thử mở Chromium của Playwright.
-- **Claude duet (không Chromium): mục `b`** = spec, domain, application, port và fake, migration, route, ADR. Bỏ design, e2e, dùng thử. Không đụng `e2e/` hay `apps/app/web/`. Spec viết cả AC của phần `f` và phải có mục "Hợp đồng API". Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm migrations:check`; ghi "e2e chưa chạy" vào Workflow log. Có review độc lập trước khi đóng.
+- **Claude duet (không Chromium): mục `b`** = spec, domain, application, port và fake, migration, route, ADR. Bỏ design, e2e, dùng thử. Không đụng `e2e/` hay `apps/app/web/`. Spec viết cả AC của phần `f` và phải có mục "Hợp đồng API". Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm migrations:check`; xem CI của PR trước khi đóng mục, chưa có kết quả thì ghi "e2e chưa chạy" vào Workflow log. Có review độc lập trước khi đóng.
 - **Claude Code (có Chromium): mục `f`** = design (từ canvas của epic), e2e và khoá, frontend, `user-tester` thử luồng thật trên app giả, `designer` soát màn thật, chụp màn gửi user, "Có gì mới", đóng story. Trước mục `f` đầu tiên của mỗi đợt: chạy `pnpm verify` để bắt lỗi do các mục `b`.
 - **`f` cần đổi backend:** thiếu nhỏ trong hợp đồng thì tự sửa, ghi Workflow log; đổi hợp đồng hay domain thì thêm mục `b` mới cho duet.
 - **Nhánh của duet:** push thẳng vào nhánh chung. Môi trường không cho thì push nhánh của mình, ghi tên nhánh vào Workflow log; user báo tên nhánh cho phiên `f` để merge về.
@@ -20,7 +20,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | | **Đợt 1: bắt đầu đo** | | | |
-| 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | chờ duyệt | |
+| 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | **kế tiếp** | |
 | 2 | 221b ghi lỗi | duet | chờ | |
 | 3 | 222b đo tốc độ và máy | duet | chờ | |
 | 4 | 229b ghi lúc issue đóng | duet | chờ | |
@@ -47,7 +47,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn, chờ user.
+Không hẹn. User mở phiên duet trên nhánh ở trên và gõ `/campaign resume app-operations`.
 
 ## Cần user xác nhận cuối chiến dịch
 

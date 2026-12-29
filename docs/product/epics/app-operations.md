@@ -1,6 +1,6 @@
 # Epic: Vận hành app khi dữ liệu và số người dùng tăng (app-operations)
 
-Trạng thái: proposed (quyết định sản phẩm đã chốt với user; lộ trình mục 6 chờ duyệt)
+Trạng thái: approved (2026-12-29)
 Ngày: 2026-12-29
 Loại: epic nền tảng, dùng chung mọi tool. Bản thiết kế: canvas "Khu vận hành Bridge Tools", https://claude.ai/artifact/3dZvVCnrQo15UpjSqD4sP9 (riêng tư của user).
 
@@ -17,6 +17,7 @@ Loại: epic nền tảng, dùng chung mọi tool. Bản thiết kế: canvas "K
 | 2026-12-29 | Góp ý có ghi tên; trạng thái cộng một câu trả lời, không chat. Nhắn tin hai mức. Gửi qua Slack hay email để sau | user |
 | 2026-12-29 | Ngưỡng nghẽn, cách báo, thời gian giữ ở mục 4: lấy theo khuyến nghị, xem lại sau hai tuần dùng thật | user đồng ý |
 | 2026-12-29 | **Bỏ** trang "App ghi gì về tôi" cho member (thay ý "công khai với member app đo gì" đã đồng ý trước đó). Phạm vi đo mức B không đổi | user |
+| 2026-12-29 | Duyệt lộ trình mục 6 (bốn mốc), chạy bằng `/campaign` với hai phiên | user |
 
 ## 1. Vấn đề
 
