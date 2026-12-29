@@ -51,7 +51,7 @@ export const idParamOf = (c: Context, param: string): number => {
 export function registerSlackCatchupApi(api: ApiRouter, deps: SlackCatchupApiDeps, actorOf: (c: Context) => number): void {
   const base = `/api/${SLACK_CATCHUP_TOOL}/admin`;
   const tool = SLACK_CATCHUP_TOOL;
-  const write = { tool, access: "write", maxBodyBytes: MAX_CATCHUP_BODY_BYTES } as const;
+  const write = { tool, access: "write", maxBodyBytes: MAX_CATCHUP_BODY_BYTES, notUserAction: true } as const;
   const { sourceSettings } = deps;
 
   const handle = (op: string, run: (c: Context) => Outcome | Promise<Outcome>) => async (c: Context): Promise<Response> => {
@@ -73,7 +73,7 @@ export function registerSlackCatchupApi(api: ApiRouter, deps: SlackCatchupApiDep
   api.route("GET", `${base}/settings`, { tool, access: "read", adminOnly: true }, handle("settings", () => ({ ok: true })));
   api.route("PUT", `${base}/domain`, write, handle("set_domain", withBody(domainBodySchema, (b, by) => sourceSettings.setDomain(b.domain, by))));
   api.route("POST", `${base}/workspaces`, write, handle("add_workspace", withBody(workspaceBodySchema, (b, by) => sourceSettings.addWorkspace(b, by))));
-  api.route("DELETE", `${base}/workspaces/:id`, { tool, access: "write", bodyOptional: true }, handle("remove_workspace", async (c) => {
+  api.route("DELETE", `${base}/workspaces/:id`, { tool, access: "write", bodyOptional: true, notUserAction: true }, handle("remove_workspace", async (c) => {
     // Không thân = chưa xác nhận.
     const body = removeWorkspaceBodySchema.safeParse((await c.req.text()) === "" ? {} : await jsonBodyOf(c));
     if (!body.success) return { ok: false, error: "invalid_input" };

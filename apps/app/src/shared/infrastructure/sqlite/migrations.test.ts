@@ -1663,3 +1663,19 @@ describe("195 migration 0052 todo-doing", () => {
     db.close();
   });
 });
+
+describe("220 migration 0053 usage-counts", () => {
+  it("hai bảng STRICT, WITHOUT ROWID, không khoá ngoại; ràng buộc số và người", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, loadMigrations());
+    for (const table of ["usage_day", "usage_peak"]) {
+      expect((db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(table) as { sql: string }).sql).toContain("STRICT, WITHOUT ROWID");
+      expect(db.raw.prepare(`PRAGMA foreign_key_list(${table})`).all()).toEqual([]);
+    }
+    const pk = (db.raw.prepare("PRAGMA table_info(usage_day)").all() as Array<{ name: string; pk: number }>).map((c) => [c.name, c.pk]);
+    expect(pk).toEqual([["day", 1], ["user_id", 2], ["tool", 3], ["opens", 0], ["actions", 0]]);
+    expect(() => db.raw.exec("INSERT INTO usage_day (day, user_id, tool, opens, actions) VALUES ('2026-12-01', 0, 'todo', 1, 0)")).toThrow();
+    expect(() => db.raw.exec("INSERT INTO usage_peak (day, users, at) VALUES ('2026-12-01', 0, 't')")).toThrow();
+    db.close();
+  });
+});

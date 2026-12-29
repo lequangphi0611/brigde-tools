@@ -12,7 +12,7 @@ startup.ts, lifecycle.ts, main.ts, main-wiring.ts   # khởi động, dừng có
 server/               # Hono: app.ts (Host, CSP, health, file tĩnh), api-route.ts (createApiRouter), tool-catalog.ts, viewer.ts
   identity/           # cổng phiên, cổng phân quyền, route tài khoản, link mời, Thành viên
   push/  ai/  whats-new/   # luồng đẩy SSE; Cài đặt AI và key cá nhân; Có gì mới
-contexts/<ctx>/       # context NỀN TẢNG, không import tools/: identity-access, ai-secrets, whats-new
+contexts/<ctx>/       # context NỀN TẢNG, không import tools/: identity-access, ai-secrets, whats-new, monitoring
 tools/<tool>/         # translator, worklog-assistant, todo, slack-catchup
   contexts/<ctx>/{domain,application,infrastructure}
   queries/            # read model cho UI, chỉ đọc (ADR-0013)
@@ -26,7 +26,7 @@ test-harness/         # khung /__test__, chỉ khi APP_ADAPTERS=fake
 ```
 
 ## Luật phụ thuộc (DDD)
-Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-L19; đọc file đó để biết ngoại lệ có tên). Test đỏ thì sửa code, không nới luật. Tóm tắt (chi tiết từng luật: `docs/architecture/backend-reference.md`, mục "Luật import chi tiết"):
+Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-L20; đọc file đó để biết ngoại lệ có tên). Test đỏ thì sửa code, không nới luật. Tóm tắt (chi tiết từng luật: `docs/architecture/backend-reference.md`, mục "Luật import chi tiết"):
 - `shared/` không import `tools/`, `server/`, `test-harness/`, `cli/`, file gốc. `tools/<a>` không import `tools/<b>`.
 - `tools/` chỉ import `server/api-route.ts` từ phần gốc; ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`.
 - `contexts/` gốc không import `tools/`. Mỗi CLI ở `cli/` có danh sách import cho phép riêng (L11, L15, AC-16).

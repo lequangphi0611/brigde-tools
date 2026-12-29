@@ -32,6 +32,11 @@ export interface ApiRouteMeta {
    * `BODY_OPTIONAL_MAX_BYTES`, không khai thêm.
    */
   readonly maxBodyBytes?: number;
+  /**
+   * (220, ADR-0086) Route ghi không tính là lượt thao tác của tool: web tự gọi chứ không do người dùng bấm, chỉ kiểm tra để hiện hộp thoại,
+   * hoặc là cấu hình của admin. Không đi với `read` (`GET` không bao giờ tính).
+   */
+  readonly notUserAction?: true;
 }
 
 export interface ApiRouteEntry extends ApiRouteMeta {
@@ -50,6 +55,8 @@ export interface ApiGuardRoute {
   readonly tool: string;
   readonly access: ApiAccess;
   readonly adminOnly: boolean;
+  /** Có khi route khai `notUserAction` (220). */
+  readonly notUserAction?: true;
 }
 
 /** Cổng chạy trước handler của mọi route `/api/*`: trả `Response` để chặn, `null` để cho qua. */
@@ -60,6 +67,19 @@ export type ApiGuard = (c: Context, route: ApiGuardRoute) => Response | null | P
  * thay đổi. Không chạy cho `GET`, response 4xx/5xx hay handler ném lỗi. Lỗi của móc bị nuốt (không làm hỏng response đã thành công).
  */
 export type ApiAfterWrite = (c: Context, route: ApiGuardRoute) => void;
+
+/** Gộp nhiều móc sau route ghi (220): chạy lần lượt, móc này lỗi không làm mất móc kia. */
+export function afterWrites(...hooks: readonly ApiAfterWrite[]): ApiAfterWrite {
+  return (c, route) => {
+    for (const hook of hooks) {
+      try {
+        hook(c, route);
+      } catch {
+        // móc sau ghi không được làm hỏng route đã ghi thành công, cũng không chặn móc khác
+      }
+    }
+  };
+}
 
 export interface ApiRouter {
   route(method: ApiMethod, path: string, meta: ApiRouteMeta, handler: Handler): void;
@@ -150,6 +170,7 @@ export function createApiRouter(
       if (meta.access === "scoped" && meta.public) throw new Error(`${method} ${path}: route scoped không thể public (không có người dùng)`);
       if (meta.access === "scoped" && !scopedTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không khai được route scoped (chỉ tool có phạm vi project)`);
       if (meta.bodyOptional && method !== "PUT" && method !== "DELETE") throw new Error(`${method} ${path}: bodyOptional chỉ đi với PUT/DELETE`);
+      if (meta.notUserAction && meta.access === "read") throw new Error(`${method} ${path}: notUserAction không đi với read`);
       if (meta.maxBodyBytes !== undefined) {
         if (meta.access === "read") throw new Error(`${method} ${path}: maxBodyBytes chỉ đi với write/self/scoped`);
         if (meta.bodyOptional) throw new Error(`${method} ${path}: route bodyOptional đã có trần BODY_OPTIONAL_MAX_BYTES, không khai maxBodyBytes`);
@@ -157,7 +178,7 @@ export function createApiRouter(
       }
       if (knownTools && !knownTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không có trong danh mục`);
       table.push({ method, path, ...meta });
-      const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
+      const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true, ...(meta.notUserAction ? { notUserAction: true as const } : {}) };
       // bodyOptional: thân rỗng hoặc JSON nhỏ, nên luôn đọc có trần nhỏ.
       const maxBytes = meta.bodyOptional ? BODY_OPTIONAL_MAX_BYTES : meta.maxBodyBytes;
       app.on(method, path, async (c: Context): Promise<Response> => {

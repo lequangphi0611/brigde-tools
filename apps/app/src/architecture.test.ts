@@ -668,7 +668,7 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
   });
 
   // 029: `contexts/` gốc là chỗ của context nền tảng (identity-access); chỉ context nền tảng đã khai báo mới được nằm ở đây.
-  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets", "whats-new"];
+  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets", "whats-new", "monitoring"];
   it("L12 không còn file nào ở queries/ gốc; contexts/ gốc chỉ chứa context nền tảng đã khai báo", () => {
     expect(codeFiles.map(rel).filter((p) => inDir(p, "queries") || (inDir(p, "contexts") && !PLATFORM_CONTEXTS.some((c) => inDir(p, `contexts/${c}`))))).toEqual([]);
   });
@@ -880,5 +880,24 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)",
     const block = root.slice(start, end);
     expect(block).not.toMatch(/ClaudeCliProvider|runClaudeCli|FakeAiProvider|createApiProvider|translationEngine/);
     expect([...block.matchAll(/new\s+(\w+Provider)\s*\(/g)].map((m) => m[1])).toEqual(["AnthropicApiProvider"]);
+  });
+});
+
+describe("luật context Số đo vận hành (220, ADR-0086; L20)", () => {
+  const CTX = "contexts/monitoring";
+  const specs = codeFiles
+    .filter((f) => inDir(rel(f), CTX))
+    .flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })));
+
+  it("L20 chỉ import chính nó và shared/ (test thêm vitest): không tools/, server/, context khác, gói ngoài", () => {
+    expect(specs.length).toBeGreaterThan(5);
+    const allowed = (x: { from: string; spec: string; to: string }): boolean =>
+      x.spec.startsWith(".") ? inDir(x.to, CTX) || inDir(x.to, "shared") : isTest(x.from) && x.spec === "vitest";
+    expect(specs.filter((x) => !allowed(x)).map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("L20 ngoài migration và test, chỉ sqlite-usage-repository.ts nhắc usage_day, usage_peak", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /usage_(day|peak)/.test(readFileSync(path.join(SRC, p), "utf8")));
+    expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-usage-repository.ts`]);
   });
 });

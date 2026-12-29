@@ -319,6 +319,9 @@ import type { Context } from "hono";
 import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
 import { FakeWhatsNewBatchDir, whatsNewHarness, type WhatsNewHarness } from "./test-harness/whats-new.ts";
 import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
+import { usageHarness, type UsageHarness } from "./test-harness/usage.ts";
+import { RecordUsage } from "./contexts/monitoring/application/record-usage.ts";
+import { SqliteUsageRepository } from "./contexts/monitoring/infrastructure/sqlite-usage-repository.ts";
 import { WhatsNewCatalog } from "./contexts/whats-new/application/whats-new-catalog.ts";
 import { whatsNewLoadLines } from "./contexts/whats-new/application/whats-new-line.ts";
 import { GetMyUnseenWhatsNew, MarkWhatsNewSeen } from "./contexts/whats-new/application/my-whats-new.ts";
@@ -404,6 +407,8 @@ export interface Deps extends TranslatorApiDeps {
   catchupMemos: MemoRuns;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
+  /** Đếm lượt dùng (220): `POST /api/usage` và móc sau route ghi. */
+  usage: { readonly record: RecordUsage };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
   aiCredentials: AiCredentialSource;
   /**
@@ -480,6 +485,8 @@ export interface Deps extends TranslatorApiDeps {
     worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; editExamples: EditExampleSeedDeps };
     /** Thư mục đợt "Có gì mới" giả (125, D-8): `POST /__test__/whats-new/batches` thay file rồi nạp lại catalog; `/reset` về rỗng. */
     whatsNew: WhatsNewHarness;
+    /** Đọc số đếm lượt dùng (220): `GET /__test__/usage`; `/reset` như app vừa chạy lại. */
+    usage: UsageHarness;
   };
 }
 
@@ -1414,6 +1421,13 @@ function wireWhatsNew(w: { dir: string; storage: Database; unitOfWork: UnitOfWor
   };
 }
 
+/** Đếm lượt dùng (220, ADR-0086). `log` của nhánh fake là rỗng. */
+function wireUsage(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): { record: RecordUsage; repository: SqliteUsageRepository } {
+  const repository = new SqliteUsageRepository(w.storage);
+  const record = new RecordUsage({ usage: repository, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, sqliteCodeOf: (e) => classifyStorageFailure(e)?.sqliteCode });
+  return { record, repository };
+}
+
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
 function toPollProjectConfig(project: AppConfig["projects"][number]): PollProjectConfig {
   const { owner, ownerType, number, statusField, closedStatuses } = project;
@@ -1690,6 +1704,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 125 (D-8): thư mục đợt giả riêng (mặc định không có đợt nào), không bao giờ đọc `apps/app/whats-new` của repo.
     const whatsNewDir = new FakeWhatsNewBatchDir();
     const whatsNew = wireWhatsNew({ dir: whatsNewDir.dir, storage, unitOfWork, accounts: wiredIdentity.accounts, log: () => {} });
+    const usage = wireUsage({ storage, unitOfWork, clock, log: () => {} });
     wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
     const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
     const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, identity: wiredIdentity, log: () => {} });
@@ -1728,6 +1743,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       slackCatchup,
       catchupMemos: slackCatchup.memoRuns,
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
+      usage: { record: usage.record },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
       secrets,
@@ -1763,7 +1779,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, usage: usageHarness({ record: usage.record, repository: usage.repository }), whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -1927,6 +1943,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       }),
     }).api,
     whatsNew: { ...whatsNew.api, batchDir: whatsNewBatchDir },
+    usage: { record: wireUsage({ storage, unitOfWork, clock, log }).record },
     aiCredentials: aiSecrets.credentials,
     userAiCredentials: aiSecrets.userCredentials,
     secrets,
