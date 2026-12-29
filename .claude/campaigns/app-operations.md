@@ -1,9 +1,9 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Chưa chạy mục nào; mục kế: 1 (duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 2 (duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
-- Nhánh: `claude/great-thompson-r5cdl9` · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
+- Nhánh: `claude/great-thompson-r5cdl9` · PR đợt 1: #59 (nháp) · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
 - Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi ngoài epic; thêm dependency; tới mục của user hoặc của phiên kia.
 
 ## Hai phiên (quy ước tạm, không chép vào CLAUDE.md, skill hay docs)
@@ -20,8 +20,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | # | Mục | Phiên | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | | **Đợt 1: bắt đầu đo** | | | |
-| 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | đang làm | |
-| 2 | 221b ghi lỗi | duet | chờ | |
+| 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | ✅ (story còn mở, đóng ở 220f) | 81071972 |
+| 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | **kế tiếp** | |
 | 3 | 222b đo tốc độ và máy | duet | chờ | |
 | 4 | 229b ghi lúc issue đóng | duet | chờ | |
 | 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | chờ (1) | |
@@ -50,6 +50,10 @@ Mọi mục chạy bằng `/feature <số>`.
 Không hẹn. User mở phiên duet trên nhánh ở trên và gõ `/campaign resume app-operations`.
 
 ## Cần user xác nhận cuối chiến dịch
+- 220: web chỉ báo mở màn hình, server tự đếm thao tác; người mở một màn rồi đọc lâu chỉ tính một lượt.
+- 220: "cùng lúc" = có lượt dùng trong 5 phút gần nhất; tab để quên không tính nên số hơi thấp hơn thực tế.
+- 220: việc ở khu Quản trị, gỡ board và sửa quy tắc đóng không tính là dùng tool.
+- 220 (sửa kèm, Identity): lưu quyền của member không còn làm mới ngày cấp của tool đã có. Ngày cấp đã bị ghi đè trước lần deploy này thì không khôi phục được.
 
 ## Việc user phải làm tay
 - Deploy sau đợt 1.
