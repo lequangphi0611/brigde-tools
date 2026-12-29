@@ -36,6 +36,8 @@ export interface LogLineCheckDto {
   readonly warnings: readonly LogWarning[];
   /** Luôn có; tối đa 3 mục (097 D-1). */
   readonly duplicates: readonly DuplicateDto[];
+  /** (203) Chỉ có khi ngày của dòng là ngày đoán chưa ai xác nhận; không phải cảnh báo, không chặn. */
+  readonly dateGuessed?: true;
 }
 
 /** Kết quả kiểm log trùng (097 D-2): `unavailable` khi không đọc được worklog đã có (không chặn). */
@@ -146,6 +148,7 @@ export class PreviewLogBatch {
       blocks: checks[i]?.blocks ?? [],
       warnings: [...withDuplicateWarning(checks[i]?.warnings ?? [], dup.byEntry.get(e.id) ?? []), ...(startOf.get(e.id)?.overlaps === true ? (["time_overlap"] as const) : [])],
       duplicates: dup.byEntry.get(e.id) ?? [],
+      ...(e.dateGuessed ? { dateGuessed: true as const } : {}),
     }));
     return {
       ok: true,

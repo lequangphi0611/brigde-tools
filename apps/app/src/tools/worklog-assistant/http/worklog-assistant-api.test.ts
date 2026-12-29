@@ -1952,6 +1952,34 @@ describe("096 D-12 GET /log-batch/preview, POST /log-batch (AC-14)", () => {
     expect(await go("GET", `/log-batch/preview?dates=${D}`)).toEqual([422, { error: "jira_check_failed", check: { kind: "unreachable", reason: "refused" } }]);
   });
 
+  it("203 AC-4, AC-5, AC-6 hộp xác nhận: preview báo dòng ngày đoán; chuyển ngày rồi xem lại thấy ở ngày đích; hộp cũ bấm log → draft_changed, không ghi Jira; hộp mới log đúng ngày", async () => {
+    await connectMai();
+    const before = "2026-12-10";
+    const add = (dateQuote: string | null, description: string) => ({ op: "add", entryId: null, entry: { date: D, dateQuote, logTicket: "SM-1", workRef: null, durationMinutes: 60, description } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [add(null, "Sửa form"), add("hôm nay", "Review")] } });
+    expect((await call("POST", "/chat/messages", { text: "sửa form 1h; hôm nay review 1h", boardDate: D })).status).toBe(200);
+    type Preview = { today: string; days: Array<{ date: string; version: number }>; lines: Array<{ entryId: number; date: string; dateGuessed?: true }> };
+    const preview = async (dates: string): Promise<Preview> => {
+      const [status, body] = await go("GET", `/log-batch/preview?dates=${dates}`);
+      expect(status).toBe(200);
+      return body as Preview;
+    };
+    const seen = await preview(D);
+    const [guessed, clear] = seen.lines.map((l) => l.entryId);
+    expect(seen).toMatchObject({ today: D, days: [{ date: D, version: 1 }] });
+    expect(seen.lines.map((l) => [l.date, l.dateGuessed, "dateGuessed" in l])).toEqual([[D, true, true], [D, undefined, false]]);
+
+    expect(await go("POST", "/drafts/move", { fromDate: D, toDate: before, entryIds: [guessed] })).toEqual([200, { changed: true, changedDates: [before, D] }]);
+    expect(await go("POST", "/log-batch", { days: [{ date: D, version: 1 }], entryIds: [guessed, clear] })).toEqual([409, { error: "draft_changed", dates: [D] }]);
+    expect(jira.stats().worklogWrites).toBe(0);
+
+    const again = await preview(`${before},${D}`);
+    expect(again.days).toMatchObject([{ date: before, version: 1 }, { date: D, version: 2 }]);
+    expect(again.lines.map((l) => [l.entryId, l.date, "dateGuessed" in l])).toEqual([[guessed, before, false], [clear, D, false]]);
+    expect(await go("POST", "/log-batch", { days: again.days.map(({ date, version }) => ({ date, version })), entryIds: [guessed, clear] })).toMatchObject([200, { results: [{ entryId: guessed, date: before, status: "logged" }, { entryId: clear, date: D, status: "logged" }] }]);
+    expect(jira.writes().map((w) => (w.body as { started: string }).started.slice(0, 10))).toEqual([before, D]);
+  });
+
   it("097 D-4 preview: duplicates (luôn có) + duplicateCheck; trùng theo giờ; không địa chỉ Jira, tác giả, comment; listWorklogs 500 → unavailable, 401 → 409 needs_reentry", async () => {
     await connectMai();
     const mine = { key: J_MAI.key, name: J_MAI.name };

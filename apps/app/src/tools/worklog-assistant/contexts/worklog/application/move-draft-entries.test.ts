@@ -45,6 +45,17 @@ describe("202 MoveDraftEntries (AC-5, AC-6, AC-10, AC-11)", () => {
     expect(state()).toEqual({ versions: [0, 5], entries: [[ids[0], TODAY, false], [ids[1], TODAY, false]] });
   });
 
+  it("203 AC-2, AC-8: chuyển cả ngày → ngày nguồn trống; dòng vừa thêm ở tab khác không nằm trong danh sách thì ở lại, dòng sửa ở tab khác đi cùng nội dung mới", () => {
+    const [first, second] = drafts.entriesOfDates(MAI, [TODAY]);
+    const written = drafts.writeDays(MAI, [{ date: TODAY, version: 5, entries: [{ ...first!, description: "sửa ở tab khác" }, second!, { ...second!, id: null, position: 2 }] }], "2026-12-29T02:30:00.000Z")[0]!;
+    const late = written[2]!;
+    expect(useCase.move(MAI, { fromDate: TODAY, toDate: YESTERDAY, entryIds: ids })).toEqual({ ok: true, changed: true, changedDates: [YESTERDAY, TODAY] });
+    expect(drafts.entriesOfDates(MAI, [YESTERDAY]).map((e) => [e.id, e.description])).toEqual([[ids[0], "sửa ở tab khác"], [ids[1], "a"]]);
+    expect(drafts.entriesOfDates(MAI, [TODAY]).map((e) => e.id)).toEqual([late]);
+    expect(useCase.move(MAI, { fromDate: TODAY, toDate: YESTERDAY, entryIds: [late] })).toMatchObject({ ok: true });
+    expect(drafts.entriesOfDates(MAI, [TODAY])).toEqual([]);
+  });
+
   it("ngày sai hoặc sau hôm nay, đang log, dòng của người khác, dòng đã mất → từ chối, không gì đổi", () => {
     const before = state();
     const move = (over: object, userId = MAI) => useCase.move(userId, { fromDate: TODAY, toDate: YESTERDAY, entryIds: ids, ...over });

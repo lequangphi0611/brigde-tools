@@ -166,6 +166,20 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     expect(s.lines).toEqual(["[jira] ISSUE_CHECK by=7 tickets=4 result=ok ms=0"]);
   });
 
+  it("203 AC-3, AC-4: dòng ngày đoán có dateGuessed, dòng ngày rõ không có khoá; không thành cảnh báo hay mã chặn", async () => {
+    const s = setup();
+    await s.connect();
+    s.seed(LB.TODAY, [{ dateGuessed: true }, {}, { dateGuessed: true, durationMinutes: null }]);
+    const r = await s.preview.preview(LB.MAI, [LB.TODAY]);
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    expect(r.preview.today).toBe(LB.TODAY);
+    expect(r.preview.lines.map((l) => [l.dateGuessed, "dateGuessed" in l, l.blocks, l.warnings])).toEqual([
+      [true, true, [], []],
+      [undefined, false, [], []],
+      [true, true, ["duration_missing"], []],
+    ]);
+  });
+
   it("nhiều ngày: ngày không có dòng bị bỏ; dòng theo ngày rồi thứ tự nháp; không lộ aiOrigin, PAT, key/name Jira", async () => {
     const s = setup();
     await s.connect();
