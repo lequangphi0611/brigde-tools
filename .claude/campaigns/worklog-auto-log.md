@@ -64,7 +64,6 @@ Chưa duyệt:
 - 201 (design đã duyệt, gồm tự lưu, xoá sẵn, bảng hành vi cũ sẽ mất): báo lại lúc cuối là đã khoá lại e2e 095, 096, 099, 114, 144, 192, 203; hoàn tác xoá làm dòng mất nhãn "AI".
 - 201: nâng trần bundle worklog-assistant 265 lên 268 kB (đo 267,4); 204f gần như chắc chạm trần, cân nhắc tải sau hộp log và hộp chuyển ngày. PR phải ghi lý do.
 - 201: đổi sang tài khoản Jira khác cùng loại ở tab khác thì tab cũ vẫn hiện title cũ tới khi tải lại.
-- 201: ngoại lệ trong `apps/app/web/CLAUDE.md` (dòng "Ngoại lệ có tên") đang ghi cả thư mục `features/chat/`, reviewer đề nghị thu về đúng các file; chưa sửa, chờ user.
 - 201, từ dùng thử, chưa sửa: hộp log ở cửa sổ thấp phải cuộn mới soát hết dòng.
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
