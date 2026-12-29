@@ -142,3 +142,4 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | 201b-6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md` — REQUEST CHANGES: code không có must-fix; 1 must-fix ở hợp đồng cho 201f (số dòng khi nhóm lệch với thứ tự AI thấy), 4 should-fix (khoá đã có kết quả, xử lý 409, danh sách e2e bị ảnh hưởng, test truyền signal), 6 nit; đã sửa cả, phần sửa chưa review lại |
 | advisor | 2026-12-29 | Bỏ qua: không endpoint Jira, port, migration hay phụ thuộc mới; phương án đã loại ghi ở "Quyết định thiết kế" và ADR-0044 "Bổ sung 201" |
 | 201b-5 Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy** (phiên duet không có Chromium), phiên `f` chạy `pnpm verify` trước khi làm |
+| User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": số dòng theo thứ tự đã lưu; title hiện dần, server không lưu; dòng chưa có ticket thành một nhóm cuối bảng |

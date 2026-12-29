@@ -167,3 +167,4 @@ Không có màn riêng. Xem 203.
 | 202c Đổi hướng | 2026-12-29 | User: không nói ngày thì để hôm nay, không xét giờ, đổi ngày ở hộp xác nhận. Phiên duet sửa spec và code; bỏ mục 202f |
 | 202c Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE, 0 must-fix, 3 should-fix (hai chỗ tài liệu còn hướng cũ, câu prompt về dòng cần đổi ngày), 5 nit; đã sửa, trừ tin chat của bản 202b thử (ghi ở file campaign). Phần sửa chưa review lại |
 | 202c Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy**, model thật chưa thử |
+| User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": chỉ nói buổi vẫn là chưa nói ngày. Còn mở: dòng ngày đoán có được tự log không, hỏi ở design 205 |

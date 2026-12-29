@@ -140,3 +140,4 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 | 203b-6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE, 0 must-fix, 3 should-fix (AC-10 ở bảng nháp, ngày đích có được chọn sẵn không, khoá nút khi đang chờ chat) và 7 nit, đều ở spec hoặc test; đã sửa cả |
 | 203b-5 Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy** (phiên duet không có Chromium), phiên `f` chạy `pnpm verify` trước khi làm |
 | 202c Đổi hướng | 2026-12-29 | Theo user (spec 202): hộp xác nhận là chỗ đổi ngày. Soát lại hợp đồng: `preview` (`dateGuessed`, `today`, ngày từng dòng) và `POST /drafts/move` đủ để đổi ngày trong hộp, không sửa backend. AC-7 hoãn; 203f khoá e2e luôn cho AC-1, AC-2, AC-5, AC-7 của 202 và đóng cả hai story |
+| User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": ngày đích được chọn sẵn trong hộp; chuyển không đòi phiên bản nháp; dòng có thể đã có trên Jira chỉ nhắc, không chặn |

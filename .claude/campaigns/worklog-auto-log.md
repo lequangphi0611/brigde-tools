@@ -48,8 +48,8 @@ Không hẹn. Mục kế là 7 (203f; 202f đã bỏ), của **Claude Code**: g�
 **Cho design 205, 206 (hỏi user):** dòng do tool tự để ngày (`dateGuessed`) có được tự log theo hẹn không? Lúc đó không có hộp xác nhận để đổi ngày. Màn 205 nên cho thấy hai cách. Nếu không được tự log: cần nút xác nhận ngày ở bảng nháp (203 AC-7; `POST /drafts/move` với `toDate` = `fromDate` đã làm được), và phải chốt dòng nháp có từ trước 202 (hiện `dateGuessed` = `false`, tức coi là ngày rõ). Nếu được: bỏ nhánh `toDate` = `fromDate` của route.
 
 ## Cần user xác nhận cuối chiến dịch
+**Đợt 1: user đã duyệt cả 12 điểm dưới đây ("Duyệt cả 12", 2026-12-29).** Còn mở: dòng do tool tự để ngày có được tự log không, hỏi lúc duyệt design 205 (xem "Hẹn kế"). Điểm tự chốt mới từ các mục sau thì ghi thêm ở cuối, dưới "Chưa duyệt".
 - 202: chỉ nói buổi ("sáng làm A, chiều làm B") thì vẫn coi là chưa nói ngày: dòng vào ngày của bảng và mang dấu tool tự để ngày.
-- (không còn cần hỏi ở đợt này) 202: dòng nháp có từ trước bản này coi là ngày rõ; sửa tay nội dung không đổi dấu ngày. Hai điều này chỉ có tác dụng khi tự log, nên chuyển vào câu hỏi của design 205, 206.
 - 203: chuyển ngày trong hộp log thì ngày đích được chọn sẵn, nên dòng nháp có sẵn của ngày đó cũng log cùng nếu không bỏ chọn; hộp nói rõ số dòng đó.
 - 203: chuyển không đòi phiên bản nháp; dòng mới thêm ở tab khác mà chưa thấy thì ở lại ngày cũ.
 - 203: dòng có thể đã có trên Jira thì chỉ nhắc trước khi chuyển, không chặn.
@@ -61,6 +61,9 @@ Không hẹn. Mục kế là 7 (203f; 202f đã bỏ), của **Claude Code**: g�
 - 204: chuyển được cả worklog log tay, từng worklog một; không chuyển cả ngày một lần.
 - 204: lúc chưa rõ Jira đã đổi chưa thì tool đọc lại một lần rồi báo, không tự gửi lại lệnh.
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
+
+Chưa duyệt:
+- 202, hỏi cùng câu tự log ở design 205, 206: dòng nháp có từ trước bản này coi là ngày rõ; sửa tay nội dung không đổi dấu ngày. Chỉ có tác dụng khi tự log.
 
 ## Việc user phải làm tay
 - 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", "à hôm qua nhé" sau khi quên ngày; xem bot có còn hỏi lại ngày không.
