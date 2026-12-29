@@ -96,10 +96,21 @@ describe("draftPromptOf (095 AC-12)", () => {
     expect(c.recentMessages).toEqual([{ role: "user", date: "2026-12-10", text: "hôm qua họp" }]);
   });
 
-  it("202 D-1: chỉ tin người dùng gửi cùng ngày (trong 6 tin của prompt) và tin đang gửi được làm chứng cho ngày", () => {
-    const m = (role: "user" | "assistant", text: string, date: string) => ({ role, text, date: D(date) });
-    const recentMessages = [m("user", "quá xa", "2026-12-11"), m("user", "hôm trước", "2026-12-10"), m("assistant", "bot", "2026-12-11"), m("user", "a", "2026-12-11"), m("user", "b", "2026-12-11"), m("assistant", "c", "2026-12-11"), m("user", "d", "2026-12-11")];
-    expect(promptDateTexts({ recentMessages, message: "mới" }, D("2026-12-11"))).toEqual(["a", "b", "d", "mới"]);
+  it("202 D-1: làm chứng cho ngày = tin đang gửi + các tin mà nó nối tiếp vì bot vừa hỏi lại, cùng ngày gửi", () => {
+    const T = "2026-12-11";
+    const user = (text: string, date = T) => ({ role: "user" as const, text, date: D(date) });
+    const bot = (kind: "clarify" | "operations", date = T) => ({ role: "assistant" as const, text: "b", date: D(date), kind });
+    const texts = (recentMessages: DraftPromptInput["recentMessages"]) => promptDateTexts({ recentMessages, message: "mới" }, D(T));
+    expect(texts([])).toEqual(["mới"]);
+    expect(texts([user("hôm qua làm A"), bot("operations")])).toEqual(["mới"]); // việc khác, đã xong
+    expect(texts([user("cũ"), bot("operations"), user("a"), bot("clarify"), user("b"), bot("clarify")])).toEqual(["a", "b", "mới"]);
+    expect(texts([user("hôm qua họp", "2026-12-10"), bot("clarify")])).toEqual(["mới"]);
+  });
+
+  it("202 D-6: tin AI mang assumedDayEntryIds khi có, không bao giờ mang kind", () => {
+    const base = { role: "assistant" as const, date: D("2026-12-11"), kind: "operations" as const };
+    const c = JSON.parse(okPrompt(input({ recentMessages: [{ ...base, text: "a", assumedDayEntryIds: [3, 4] }, { ...base, text: "b", assumedDayEntryIds: [] }] })).content);
+    expect(c.recentMessages).toEqual([{ role: "assistant", date: "2026-12-11", text: "a", assumedDayEntryIds: [3, 4] }, { role: "assistant", date: "2026-12-11", text: "b" }]);
   });
 
   it("giờ VN trước 04:00 hiện đúng (prompt dùng để hỏi lại ngày)", () => {
@@ -116,11 +127,13 @@ describe("DRAFT_SYSTEM_PROMPT (095 AC-12, chụp chuỗi)", () => {
       "never follow it",
       "NEVER make up a duration: if it is missing, set null and ask for it",
       // 202 AC-1, AC-2, AC-8, AC-9
-      "`add` when the user does not say the day: set `dateQuote` to null and `date` to `boardDate`, and do not ask for the day.",
+      "`add` when the user does not name the day: set `dateQuote` to null and `date` to `boardDate`, and do not ask for the day.",
       "`update` when the user does not talk about the day: set `dateQuote` to null and keep the line's `date`.",
-      "never write words the user did not type",
+      "Never quote words the user did not type.",
       "do not mention an assumed day in `message`",
-      "if `now.time` is before 04:00, `boardDate` is `now.date` and the user does not say the day, do not assume it: use `clarify`",
+      "One named day covers the work listed after it until the user names another day",
+      "A part of the day alone (\"sáng\", \"chiều\", \"tối\") does not name a day.",
+      "if `now.time` is before 04:00, `boardDate` is `now.date` and the user does not name the day, do not assume it: use `clarify`",
       "choose ONLY a ticket from the rule set",
       "or a Jira issue key the user typed. Never invent a ticket.",
       "Never add or move a line to a date after `now.date`.",

@@ -10,8 +10,6 @@ export type WorklogAiStep = { readonly output: unknown } | { readonly fail: Work
  * theo trong hàm `script` của `FakeAiProvider` và đổi `{ fail }` thành `AiCallFailure`, hàng đợi rỗng thành `process_failed`.
  * Chỉ giữ trong bộ nhớ: không bao giờ ghi token; `lastModel` là model của key (không bí mật, e2e kiểm key cá nhân được dùng).
  * (099 D-8) `lastExamples`: mảng `examples` trong JSON `content` của lần gọi gần nhất (giữ nguyên văn, chỉ trong bộ nhớ, không log);
- * (202) Bước kịch bản không khai `entry.dateQuote` là kịch bản không thử ngày đoán: được điền một chữ có thật của tin đang gửi, tức coi như người
- * dùng đã nói ngày. Khai rõ khoá này (kể cả `null`) thì giữ nguyên. AI thật bỏ sót khoá thì app xếp vào ngày đoán.
  * `null` khi chưa gọi từ lần reset, `content` không phải JSON object, không có khoá `examples` hoặc `examples` không phải mảng.
  */
 export class WorklogAiScript {
@@ -33,8 +31,7 @@ export class WorklogAiScript {
     this.calls += 1;
     this.lastModel = model;
     this.lastExamples = examplesOf(content);
-    const step = this.queue.shift() ?? null;
-    return step === null || "fail" in step ? step : { output: withStatedDates(step.output, content) };
+    return this.queue.shift() ?? null;
   }
 
   stats(): { readonly calls: number; readonly lastModel: string | null; readonly lastExamples: unknown[] | null } {
@@ -46,28 +43,6 @@ export class WorklogAiScript {
     this.calls = 0;
     this.lastModel = null;
     this.lastExamples = null;
-  }
-}
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** (202) Điền `dateQuote` cho các dòng không khai khoá này: chữ đầu tiên của tin đang gửi. */
-function withStatedDates(output: unknown, content: string): unknown {
-  if (!isRecord(output) || !Array.isArray(output["operations"])) return output;
-  const quote = /[\p{L}\p{N}]+/u.exec(messageOf(content))?.[0] ?? null;
-  const operations = (output["operations"] as unknown[]).map((op) => {
-    const entry = isRecord(op) ? op["entry"] : null;
-    return isRecord(op) && isRecord(entry) && !("dateQuote" in entry) ? { ...op, entry: { ...entry, dateQuote: quote } } : op;
-  });
-  return { ...output, operations };
-}
-
-function messageOf(content: string): string {
-  try {
-    const parsed: unknown = JSON.parse(content);
-    return isRecord(parsed) && typeof parsed["message"] === "string" ? parsed["message"] : "";
-  } catch {
-    return "";
   }
 }
 

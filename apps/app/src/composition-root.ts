@@ -957,6 +957,8 @@ function wireWorklogAssistant(w: {
   signals: ChangeSignals;
   /** Công tắc tự đếm ngày thiếu (092 D-3): thật luôn `true`; fake do harness. */
   autoRefresh: () => boolean;
+  /** (202) Xem `SendChatMessageDeps.trustMissingDateQuote`: chỉ nhánh fake truyền `true`. */
+  trustMissingDateQuote?: boolean;
   /** Fake: harness đếm lần làm mới đã xong (092 D-11). */
   onRefreshed?: () => void;
   /** (095) Gọi AI soạn nháp bằng key cá nhân: `draftAssistantAiOf` với provider thật hay `FakeAiProvider` theo kịch bản harness. */
@@ -1055,6 +1057,7 @@ function wireWorklogAssistant(w: {
     startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
     sendChatMessage: new SendChatMessage({
       drafts, chats, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, ai: w.draftAi, worklogs: readMyWorklogs, dayOffs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
+      ...(w.trustMissingDateQuote === undefined ? {} : { trustMissingDateQuote: w.trustMissingDateQuote }),
       // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
       answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),
     }),
@@ -1705,7 +1708,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const worklog = wireWorklogAssistant({
       settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,
-      signals: pushHub, autoRefresh: () => reminderSwitch.autoRefresh(), onRefreshed: () => reminderSwitch.recordRefresh(),
+      signals: pushHub, autoRefresh: () => reminderSwitch.autoRefresh(), onRefreshed: () => reminderSwitch.recordRefresh(), trustMissingDateQuote: true,
       draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
       instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
     });

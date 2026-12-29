@@ -33,10 +33,11 @@ export const DRAFT_AI_OUTPUT_SCHEMA = {
           entry: {
             type: ["object", "null"],
             additionalProperties: false,
-            required: ["date", "dateQuote", "logTicket", "workRef", "durationMinutes", "description"],
+            required: ["dateQuote", "date", "logTicket", "workRef", "durationMinutes", "description"],
             properties: {
-              date: { type: "string" },
+              // Trước `date`, để AI trích chữ rồi mới suy ra ngày (202).
               dateQuote: nullable("string"),
+              date: { type: "string" },
               logTicket: nullable("string"),
               workRef: nullable("string"),
               durationMinutes: nullable("integer"),
