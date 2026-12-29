@@ -106,9 +106,15 @@ export const isRepeatClick = (detail: number): boolean => detail > 1;
  */
 export const targetSelected = (whole: boolean, inBox: boolean, current: boolean): boolean => whole || (inBox && current);
 
-/** Số dòng có sẵn ở ngày đích (không tính các dòng vừa chuyển). */
-export function joinedCount(lines: ReadonlyArray<{ readonly entryId: number; readonly date: string }>, to: string, movedIds: readonly number[]): number {
-  return lines.filter((l) => l.date === to && !movedIds.includes(l.entryId)).length;
+/** Dòng vừa chuyển và dòng có sẵn đang nằm ở ngày đích theo lần kiểm mới nhất; `null` = không dòng nào vừa chuyển ở đó (mất trả lời mà chưa chuyển). */
+export function joinedView(
+  lines: ReadonlyArray<{ readonly entryId: number; readonly date: string }>,
+  to: string,
+  movedIds: readonly number[],
+): { readonly date: string; readonly existing: number; readonly moved: number } | null {
+  const there = lines.filter((l) => l.date === to);
+  const moved = there.filter((l) => movedIds.includes(l.entryId)).length;
+  return moved === 0 ? null : { date: to, existing: there.length - moved, moved };
 }
 
 /** Thông báo trong hộp sau khi chuyển; `title` chỉ có khi ngày đích không vào được hộp. */

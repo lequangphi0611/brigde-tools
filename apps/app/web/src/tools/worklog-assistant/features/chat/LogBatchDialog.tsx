@@ -12,7 +12,7 @@ import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { noticeForFlavor, canEditLine, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
-import { isRepeatClick, joinedCount, moveFailureView, movedInBoxView, recheckDates, targetSelected, type MoveNoticeView } from "./move-day-logic.ts";
+import { isRepeatClick, joinedView, moveFailureView, movedInBoxView, recheckDates, targetSelected, type MoveNoticeView } from "./move-day-logic.ts";
 import { jiraDatesOf, type UncertainLines } from "./line-check.ts";
 import { MoveDayPanel, type MoveLineView } from "./MoveDayPanel.tsx";
 import { addDays, formatWorklogDuration } from "../day/index.ts";
@@ -99,6 +99,8 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
   const [moving, setMoving] = useState<MovingFrom | null>(null);
   const [moveNotice, setMoveNotice] = useState<MoveNoticeView | null>(null);
   const [moved, setMoved] = useState<Moved | null>(null);
+  // Mất trả lời: chưa biết đã chuyển chưa, lần kiểm lại mới cho biết dòng nào đang ở ngày đích.
+  const [unsure, setUnsure] = useState<{ readonly to: string; readonly ids: readonly number[] } | null>(null);
   // Đổi màn (mở hay rời màn chọn, chuyển xong) thì focus về tiêu đề hộp.
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [focusTick, setFocusTick] = useState(0);
@@ -120,6 +122,7 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
   const runMove = async (from: string, to: string, entryIds: readonly number[]) => {
     if (preview === null || view === null) return;
     setMoveNotice(null);
+    setUnsure(null);
     const outcome = await move.run({ fromDate: from, toDate: to, entryIds });
     if (outcome === null) return;
     const dates = preview.days.map((d) => d.date);
@@ -139,6 +142,7 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
         const lost = outcome.failure.error === "app_error";
         setMoving(null);
         setMoved(null);
+        if (lost) setUnsure({ to, ids: entryIds });
         onMoved({ changedDates: lost ? [from, to] : [from], wholeDay: null });
         b.recheckAfterMove({
           ...(lost ? { dates: recheckDates(dates, to, false, from).dates, select } : {}),
@@ -164,8 +168,8 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
   const moveScreen = moving !== null && preview !== null && phase === "ready" ? moving : null;
   // Tính từ `today` cất lúc chuyển: lúc đang kiểm lại thì chưa có `preview`.
   const movedView = moved === null ? null : movedInBoxView(moved, preview?.today ?? moved.today);
-  const existing = moved !== null && !moved.outside && preview !== null ? joinedCount(preview.lines, moved.to, moved.ids) : 0;
-  const joined = moved !== null && !moved.outside ? { date: moved.to, existing, moved: moved.count } : null;
+  const target = moved !== null && !moved.outside ? moved : unsure;
+  const joined = target !== null && preview !== null ? joinedView(preview.lines, target.to, target.ids) : null;
 
   return (
     <Dialog

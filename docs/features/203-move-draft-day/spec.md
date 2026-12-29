@@ -212,3 +212,4 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | 203f-6b Có gì mới | 2026-12-29 | Có note, agent `whats-new-writer` |
 | Bỏ nhãn ngày đoán | 2026-12-29 | User: "chắc không cần dòng này". Bỏ nhãn ở bảng, hộp, màn chuyển và câu đếm ở thẻ ngày; dữ liệu `dateGuessed` giữ. Sửa AC-4, khoá lại e2e 203 (AC-4 và 202 AC-1, 2, 5, 7 kiểm dấu qua API) |
 | Đổi D-7 | 2026-12-29 | User đồng ý: chuyển vài dòng thì không tự chọn ngày đích (từ dùng thử). Sửa AC-5, thêm hai e2e, sửa một, khoá lại e2e 203 |
+| 6 Review (đổi AC-4, D-7) | 2026-12-29 | Độc lập: agent `reviewer` — APPROVE, 0 must-fix; 1 should-fix (mất trả lời thì không nói dòng đã chuyển sẽ không log) đã sửa kèm unit, xem bằng trình duyệt; 2 nit để lại. E2e worklog liên quan xanh; `pnpm verify` đủ chạy ở 201f |

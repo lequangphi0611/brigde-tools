@@ -8,7 +8,7 @@ import {
   moveTodayOf,
   dayName,
   jiraNoteView,
-  joinedCount,
+  joinedView,
   targetSelected,
   moveAsk,
   moveFailureView,
@@ -92,7 +92,9 @@ describe("sau khi chuyển", () => {
       { entryId: 1, date: "2026-12-28" },
       { entryId: 2, date: today },
     ];
-    expect(joinedCount(lines, "2026-12-28", [1])).toBe(1);
+    expect(joinedView(lines, "2026-12-28", [1])).toEqual({ date: "2026-12-28", existing: 1, moved: 1 });
+    // Mất trả lời mà thực ra chưa chuyển: không nói gì.
+    expect(joinedView(lines, "2026-12-28", [2])).toBeNull();
   });
   it("câu trong hộp, gồm ca ngoài 31 ngày", () => {
     expect(movedInBoxView({ count: 3, to: "2026-12-28", outside: false }, today)).toEqual({
