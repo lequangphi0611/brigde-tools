@@ -119,9 +119,12 @@ describe("đếm lượt thao tác (220)", () => {
     expect(apiTable.filter((r) => r.notUserAction).map((r) => `${r.method} ${r.path}`)).toEqual([
       "POST /api/issues/:id/read",
       "PUT /api/issues/:id/read",
+      "POST /api/status/checks",
       "PUT /api/projects/member-owners",
       "PUT /api/projects/manage/seen",
+      "DELETE /api/projects/:seq",
       "POST /api/projects/:seq/close-rule/inspect",
+      "PUT /api/projects/:seq/close-rule",
       "PUT /api/projects/:seq/restricted",
       "PUT /api/viewing-project",
       "PUT /api/worklog-assistant/admin/jira",

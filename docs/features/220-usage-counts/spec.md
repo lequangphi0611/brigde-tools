@@ -119,6 +119,8 @@ Scenario: AC-12 Báo hỏng thì im lặng
 
 Người dùng và ngày lấy từ phiên và đồng hồ server, không nhận từ thân. Web gửi một lần rồi thôi: không đọc kết quả, không gửi lại, không làm mới query nào.
 
+Server không biết màn hình nào, nên web tự quyết màn nào được báo: màn của tool trong `USAGE_TOOLS`, kể cả `/queue` và `/status`; không báo màn cấu hình `/worklog-assistant/admin` và `/slack-catchup/admin`, vì đó là việc quản trị.
+
 Harness cho e2e của phần `f`: `GET /__test__/usage` → `{ days: [{ day, userId, tool, opens, actions }], peaks: [{ day, users, at }] }`, mới nhất trước. `/__test__/reset` xoá cả hai.
 
 ## Tác động domain
@@ -126,7 +128,7 @@ Harness cho e2e của phần `f`: `GET /__test__/usage` → `{ days: [{ day, use
 - Context mới: `docs/domain/bounded-contexts/monitoring.md`. Không event.
 - Port mới: `UsageRepository` (`apps/app/src/contexts/monitoring/application/usage-repository.port.ts`), adapter SQLite, migration `0053-usage-counts`.
 - ADR: `docs/architecture/adr/0086-operations-metrics.md`.
-- Cờ `notUserAction` ở metadata route: đánh dấu issue đã đọc (web gửi khi mở issue; nút "Đánh dấu đã đọc" dùng chung route nên cũng không tính), đổi project đang xem (link mang `?project=` tự gửi), mốc đã xem màn Project, kiểm quy tắc đóng, và các route cấu hình của admin. Danh sách đủ khoá ở `apps/app/src/server/monitoring/usage-api.test.ts`.
+- Cờ `notUserAction` ở metadata route: đánh dấu issue đã đọc (web gửi khi mở issue; nút "Đánh dấu đã đọc" dùng chung route nên cũng không tính), đổi project đang xem (link mang `?project=` tự gửi), mốc đã xem màn Project, kiểm môi trường (wizard thêm board tự gửi, nên nút "Kiểm lại" cũng không tính), xem trước quy tắc đóng, và các route cấu hình của admin. Gỡ board và sửa quy tắc đóng cũng khai cờ này vì admin làm ở khu Quản trị; member làm hai việc đó ở Backlog thì mất vài lượt hiếm, chấp nhận. Danh sách đủ khoá ở `apps/app/src/server/monitoring/usage-api.test.ts`.
 - Identity & Access: sửa quyền một member không còn làm mới ngày cấp của tool họ đã có (`replaceGrants`). Trước đây mỗi lần lưu là mọi `granted_at` thành hôm nay, nên 224 không phân biệt được "chưa bắt đầu".
 
 ## UI
@@ -166,3 +168,5 @@ Không.
 | 1 Phân tích | 2026-12-29 | Phiên duet, orchestrator tự viết spec và ADR-0086 (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 12 AC, phần b giữ AC-1 – AC-8 |
 | 1b Tư vấn | 2026-12-29 | advisor (solution): khuyên giữ ghi thẳng DB; quyết như khuyên. Nhận thêm: cờ `notUserAction` thay danh sách chuỗi, loại `viewing-project`, `close-rule/inspect` và route cấu hình của admin, giữ `granted_at`, tính mở issue trong khung đọc (AC-9), tính cửa sổ được chọn lại (AC-11). Không làm: giữ tên người đang dùng cho 224, vì trang đó dùng số theo ngày |
 | 4 Implement | 2026-12-29 | Orchestrator tự viết (không giao `implementer`): context `monitoring`, migration 0053, route, móc đếm, harness, luật L20 |
+| 5 Verify | 2026-12-29 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, migration xanh. e2e do CI của PR #59 chạy |
+| 6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 2 must-fix (thiếu cờ ở `status/checks`; gỡ board và sửa quy tắc đóng ở khu Quản trị vẫn bị đếm), 3 should-fix, 4 nit. Đã sửa hết |

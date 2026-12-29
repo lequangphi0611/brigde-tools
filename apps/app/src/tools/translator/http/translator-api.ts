@@ -491,7 +491,7 @@ export function registerTranslatorApi(
   // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
   api.route("GET", "/api/status", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.get()));
   api.route("GET", "/api/status/summary", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.summary()));
-  api.route("POST", "/api/status/checks", { tool: "translator", access: "write" }, async (c) => {
+  api.route("POST", "/api/status/checks", { tool: "translator", access: "write", notUserAction: true }, async (c) => {
     await deps.checkEnvironment(); // không bao giờ reject
     return c.json(deps.queries.status.environment());
   });
@@ -628,7 +628,7 @@ export function registerTranslatorApi(
           return c.json({ seq: result.seq, purgedIssues: result.purged, keptIssues: result.kept });
       }
     },
-    { bodyOptional: true },
+    { bodyOptional: true, notUserAction: true },
   );
   // (120b, D-5, ADR-0053) Kiểm quy tắc đóng cho hộp sửa: `POST` dù không ghi DB (chạy `gh` theo yêu cầu, như `POST /api/projects/inspect`;
   // `scoped` không nhận `GET`). Thân chỉ rỗng hoặc `{}` (vẫn bắt `Content-Type: application/json`: `bodyOptional` chỉ đi với PUT/DELETE,
@@ -672,7 +672,7 @@ export function registerTranslatorApi(
       case "changed":
         return c.json({ seq: result.seq, rule: result.rule, changed: result.changed });
     }
-  });
+  }, { notUserAction: true });
   // (119, D-1/D-8, ADR-0057 QĐ 2) Admin đặt/bỏ "board hạn chế" (`write`; member 403). `:seq` chỉ khớp số (không che
   // `PUT /api/projects/manage/seen`: đường dẫn khác đoạn cuối); `:seq` không phải số nguyên dương → 404 như không tồn tại.
   api.route("PUT", "/api/projects/:seq/restricted", { tool: "translator", access: "write", maxBodyBytes: PROJECT_RESTRICTED_MAX_BODY_BYTES, notUserAction: true }, async (c) => {

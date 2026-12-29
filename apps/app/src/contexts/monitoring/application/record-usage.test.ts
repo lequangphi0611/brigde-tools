@@ -50,6 +50,9 @@ describe("RecordUsage (220)", () => {
     }
     const peak = [{ day: "2026-12-01", users: 3, at: "2026-12-01T03:04:00.000Z" }];
     expect(usage.peaksSince(ALL)).toEqual(peak);
+    clock.set("2026-12-01T03:04:30Z");
+    record.execute(open(3)); // vẫn 3 người: giờ đạt số không trôi theo
+    expect(usage.peaksSince(ALL)).toEqual(peak);
     clock.set("2026-12-01T05:00:00Z");
     record.execute(open(1));
     recorder().execute(open(1));

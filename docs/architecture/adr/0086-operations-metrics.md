@@ -37,6 +37,7 @@ User chọn **mức B**: số đếm theo người, tool, ngày; chi tiết từ
 - Người mở một màn hình rồi chỉ đọc lâu được tính một lượt, và sau 5 phút không còn tính là "đang dùng". Số cùng lúc vì vậy hơi thấp hơn thực tế, nhưng so được giữa các ngày.
 - Người dùng lần cuối cách đây hơn 365 ngày thì không còn hàng nào. Trang Mức sử dụng (224) phải phân biệt với "chưa bắt đầu" bằng ngày được cấp quyền.
 - App chạy lại thì danh sách "đang dùng" bắt đầu từ 0; số cao nhất đã ghi của ngày vẫn giữ.
+- Tiến trình khác giữ khoá ghi DB (vd lệnh `service user`) thì một lượt dùng có thể chặn cả app tới 5 giây (`busy_timeout`) rồi mới bỏ, như mọi route ghi khác. Khác trước ở chỗ mở màn hình nay cũng ghi. Hiếm, chấp nhận.
 - Thêm route ghi mà web tự gọi thì phải khai `notUserAction`; quên thì số thao tác cao hơn thật, không test nào bắt được.
 - Ngay sau 0 giờ, số cùng lúc của ngày mới vẫn tính người dùng lúc 23:57, nên có thể lớn hơn số người có hàng trong ngày đó.
 - Lượt thao tác không so được giữa các tool; so bằng số người và số ngày có dùng.
