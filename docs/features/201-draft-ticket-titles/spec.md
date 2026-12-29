@@ -87,7 +87,7 @@ Scenario: AC-12 Tự lưu nháp
 
 Scenario: AC-14 Lỡ tay thì lấy lại được
   When mai vừa sửa hoặc xoá một dòng
-  Then có Hoàn tác, bấm thì dòng về như trước và được lưu lại
+  Then có Hoàn tác, bấm thì mã, giờ, mô tả và vị trí của dòng về như trước và được lưu lại
 
 Scenario: AC-13 Thêm dòng
   When mai bấm Thêm dòng
@@ -112,7 +112,7 @@ Scenario: AC-13 Thêm dòng
 
 - **D-7 Dòng nháp mặc định ở dạng đọc, bấm bút mới sửa** (user yêu cầu 2026-12-29). Nút bút luôn thấy được, không chỉ khi rê chuột: màn cảm ứng và bàn phím không có rê chuột. Mỗi lúc một dòng mở. Đóng dòng thì nháp tự lưu (D-8). Mở và đóng có chuyển động ngắn, tắt khi hệ điều hành đặt giảm chuyển động. E2e đã khoá gõ thẳng vào ô (095, 096, 099, 114, 144, 192, 203) phải thêm bước mở dòng.
 
-- **D-8 Tự lưu nháp** (user yêu cầu trên canvas 2026-12-29, thay nút "Lưu nháp" và "Huỷ thay đổi"). Giờ và mô tả lưu sau khi ngừng gõ khoảng 1,5 giây; mã ticket chỉ lưu khi rời ô hoặc đóng dòng, vì "SM-1" gõ dở của "SM-12" vẫn là mã đúng dạng. Đóng dòng, thêm, xoá, rời trang thì lưu ngay. `PUT` ghi cả ngày nên mỗi lúc một request, request sau dùng phiên bản mới nhất; một dòng sai làm cả ngày chưa lưu được, phải nói rõ dòng nào. Lưu xong gộp phiên bản và id vào form, không dựng lại dòng (server cắt khoảng trắng cuối). Dòng mới trống hoàn toàn thì chưa lưu. Backend không đổi. Ví dụ học (099) chốt lúc log nên không bị ảnh hưởng.
+- **D-8 Tự lưu nháp** (user yêu cầu trên canvas 2026-12-29, thay nút "Lưu nháp" và "Huỷ thay đổi"). Giờ và mô tả lưu sau khi ngừng gõ khoảng 1,5 giây; mã ticket chỉ lưu khi rời ô hoặc đóng dòng, vì "SM-1" gõ dở của "SM-12" vẫn là mã đúng dạng. Đóng dòng, thêm, xoá, rời trang thì lưu ngay. `PUT` ghi cả ngày nên mỗi lúc một request, request sau dùng phiên bản mới nhất; một dòng sai làm cả ngày chưa lưu được, phải nói rõ dòng nào. Lưu xong gộp phiên bản và id vào form, không dựng lại dòng (server cắt khoảng trắng cuối). Dòng mới trống hoàn toàn thì chưa lưu. Backend không đổi. Ví dụ học (099) chốt lúc log nên không bị ảnh hưởng. Hoàn tác xoá tạo dòng mới (id mới): chữ, giờ, mã, vị trí đủ, nhưng mất nhãn "AI" và dòng đó không thành ví dụ học; chấp nhận để không phải thêm đường khôi phục ở backend.
 
 Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `search` với JQL `key in (…)` (nhanh hơn, nhưng thêm một lời gọi mới vào cổng Jira cho cả hai loại, và theo tài liệu của Atlassian một khoá không tồn tại có thể làm hỏng cả câu JQL: **chưa kiểm trên Jira thật**); đọc song song (nhanh hơn, dồn tải lên Jira công ty, ngược với cách đọc tuần tự của ADR-0044). Nếu dùng thật thấy chậm thì xem lại hai cách sau.
 
@@ -148,9 +148,9 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 - Không event, port, bảng hay migration mới. ADR-0044 "Bổ sung 201".
 
 ## UI (nếu có)
-**Chờ user duyệt (GATE 2); phần lưu bên dưới đang vẽ lại theo D-8.** Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (17 artboard). Không thêm token.
+**Chờ user duyệt (GATE 2).** Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (21 artboard). Không thêm token.
 
-**Dạng đọc** (73px một dòng, app cũ 109px): lưới 20 | 1fr | 84 | 32, ngăn nhau bằng một đường kẻ. Hàng 1: số, mã (mono) và tiêu đề đậm, giờ, nút bút luôn hiện. Hàng 2: mô tả chữ thường, tối đa 3 hàng, nhãn "AI" ở cột số. Hàng 3 khi cần: câu đếm, ngoài bộ rule, chưa lưu, lỗi. Tiêu đề xuống dòng, không cắt.
+**Dạng đọc** (73px một dòng, app cũ 109px): lưới số | nội dung | giờ | hai icon 32px (bút, xoá), ngăn nhau bằng một đường kẻ. Hàng 1: số, mã (mono) và tiêu đề đậm, giờ, nút bút luôn hiện. Hàng 2: mô tả chữ thường, tối đa 3 hàng, nhãn "AI" ở cột số. Hàng 3 khi cần: câu đếm, ngoài bộ rule, chưa lưu, lỗi. Tiêu đề xuống dòng, không cắt.
 
 **Dạng sửa** (171px): nền `--surface-1`, nhãn nhỏ nằm trên viền ô, chữ mã không dịch ngang. Ô ticket và giờ; tiêu đề, câu đếm; ô mô tả; hàng nút Xong | Chuyển ngày (Chuyển ngày từng dòng chỉ có ở dạng sửa; nút xoá luôn hiện cạnh bút).
 
@@ -158,9 +158,28 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 
 **Bàn phím:** mở thì focus ô ticket ("Sửa dòng này" từ hộp log: mở dòng, focus đúng ô). Enter ở ô ticket, giờ = Xong, không gửi form; ở mô tả = xuống dòng. Escape = Xong, giữ chữ. Bỏ qua cả hai khi `isComposing` hoặc keyCode 229. Đóng: focus về bút. Xoá: bút dòng kế, dòng trước, rồi "Thêm dòng". Nút bút có `aria-expanded`, bấm lại thì đóng. Lượt chat trả lời không được đóng dòng đang sửa (e2e 192).
 
-**Copy:** `Sửa dòng N` · `Xong` · `Chuyển ngày` · `Xoá dòng` · `Chưa có ticket` · `Chưa có description` · `Đã sửa, chưa lưu` · `Dòng mới, chưa lưu` · `Đang đọc tiêu đề…` · `Không tìm thấy trên Jira hoặc bạn không có quyền xem.` · `Jira từ chối cho bạn xem ticket này.` · `Chưa đọc được tiêu đề.` + `Đọc lại` / `Đọc lại 2 ticket` · `Đổi từ SM-2, chưa lưu.` (dạng sửa thêm `Lưu nháp để đọc tiêu đề mới.`) · `SM-1 có 2 dòng, tổng 3h` · `SM-1 có 2 dòng, tổng 1h (1 dòng thiếu giờ chưa tính)`. `ok` không tiêu đề, 409, chưa kết nối: chỉ mã. Trình đọc màn hình sau Đọc lại: `Đã đọc xong tiêu đề ticket.` / `Vẫn chưa đọc được tiêu đề của 2 ticket.` Đọc lại hỏi mọi ticket `unchecked`, kèm `not_found`, `forbidden`.
+**Copy:** `Sửa dòng N` · `Xong` · `Chuyển ngày` · `Xoá dòng` · `Chưa có ticket` · `Chưa có description` · `Đang đọc tiêu đề…` · `Không tìm thấy trên Jira hoặc bạn không có quyền xem.` · `Jira từ chối cho bạn xem ticket này.` · `Chưa đọc được tiêu đề.` + `Đọc lại` / `Đọc lại 2 ticket` · `Đổi từ SM-2. Rời ô thì đọc tiêu đề mới.` (lưu hỏng: `Đổi từ SM-2, chưa lưu.`) · `SM-1 có 2 dòng, tổng 3h` · `SM-1 có 2 dòng, tổng 1h (1 dòng thiếu giờ chưa tính)`. `ok` không tiêu đề, 409, chưa kết nối: chỉ mã. Trình đọc màn hình sau Đọc lại: `Đã đọc xong tiêu đề ticket.` / `Vẫn chưa đọc được tiêu đề của 2 ticket.` Đọc lại hỏi mọi ticket `unchecked`, kèm `not_found`, `forbidden`.
 
 **`data-testid` mới:** `worklog-board-entry` thêm `data-mode="read|edit"`; `worklog-board-entry-edit`, `-done`, `-ticket-text`, `-duration-text`, `-description-text`, `-missing-ticket`, `-unsaved`, `-changing` (`data-from`), `-ticket-count`; `worklog-board-title` (`data-ticket`, `data-status`: `loading`, `ok`, `not_found`, `forbidden`, `unchecked`), `worklog-board-title-retry`, `worklog-board-title-status` (`role="status"`). Testid cũ giữ nguyên.
+
+**Thanh dưới** (cao cố định, chừa hai hàng): hàng 1 tình trạng lưu, hàng 2 việc bấm được, bên phải nút Log. Tình trạng: `Đã lưu` · `Đang sửa…` (từ phím đầu tới khi lưu) · `Đang lưu…` (chỉ khi quá 400ms hoặc vừa bấm Log, Chuyển ngày) · `Đã lưu lúc 10:02` · `Chưa lưu: dòng 2 sai giờ` / `sai mã ticket` / `có lỗi` / `Chưa lưu: 2 dòng có lỗi` / `Chưa lưu: app không phản hồi` · `Chưa log: dòng 2 sai giờ` · `Chưa chuyển: dòng 2 sai giờ`. Nút: `Tới dòng 2` · `Thử lại` · `Hoàn tác sửa dòng 2` · `Hoàn tác xoá SM-2` · `Hoàn tác xoá dòng 4`; màn hẹp đứng cạnh nút khác thì ghi `Hoàn tác`, aria-label đủ. Lúc chờ lưu: nút Log `Đang lưu nháp…`, nút Chuyển ngày `Đang lưu…`.
+
+**Hoàn tác:** một bước, không đếm giờ; hiện khi đóng dòng đã sửa hoặc khi xoá; mất khi sửa chỗ khác, thêm dòng, đổi ngày, log, rời trang. Bỏ qua cú bấm thứ hai của double-click vào nút xoá.
+
+**Lưu rồi mới làm:** Log, Chuyển ngày, đổi ngày, Gửi chat, "Log các ngày", rời trang trong app. Lưu không được thì dừng, dòng sai tự mở, focus đúng ô; rời trang thì hỏi. Đóng tab giữ cảnh báo của trình duyệt khi còn chữ chưa lưu. Đang chờ AI thì hoãn tự lưu; AI về mà không đổi ngày đang mở thì lưu tiếp, có đổi thì hiện khối "nháp đổi ở nơi khác" (sẵn có), dính trên thanh dưới. Đang đứng trong ô mã thì chưa lưu gì, vì `PUT` ghi cả ngày.
+
+**Trình đọc màn hình:** chữ tình trạng không nằm trong vùng đọc tự động. Chỉ đọc lỗi lưu (mỗi câu một lần), `Đã lưu được nháp.` sau lỗi, `Đã xoá dòng 2. Có nút Hoàn tác ở cuối bảng.`, `Đã hoàn tác xoá SM-2.`
+
+**`data-testid` phần lưu:** thêm `worklog-board-save-state` (`data-state`: `saved`, `editing`, `saving`, `failed`, `conflict`, `waiting`), `worklog-board-save-retry`, `worklog-board-undo`; giữ `worklog-board-first-error` ("Tới dòng N"), `-conflict`, `-reload`, `-log`, `-log-hint`, `-move-hint` (chỉ còn lý do `chat_pending`); bỏ `worklog-board-save`, `-discard`, `-dirty`, `-saved`, `-undo-discard`, `-issues`, `-save-error`.
+
+**E2e đã khoá mất hẳn hành vi cũ** (cần user duyệt trước khi khoá lại; các chỗ khác chỉ thêm bước mở dòng hoặc chờ tự lưu):
+
+| File | Hành vi cũ | Thay bằng |
+|---|---|---|
+| 095 | Chưa lưu thì khoá Gửi, khoá đổi ngày; "Huỷ thay đổi" về bản đã lưu; nhiều sửa gộp một lần lưu | Lưu rồi làm tiếp; Hoàn tác từng dòng; mỗi lần ngừng gõ là một lần lưu |
+| 096, 144 AC-1 | Chưa lưu thì khoá Log kèm câu nhắc | Bấm Log thì lưu rồi mở hộp |
+| 192 | "Huỷ thay đổi" rồi hoàn tác; "log đi" bị từ chối khi chưa lưu; đăng xuất khi chưa lưu thì hỏi | Hoàn tác từng dòng; lưu rồi mở hộp; chỉ hỏi khi lưu không được |
+| 203 AC-9 | Chưa lưu thì khoá Chuyển ngày | Lưu rồi mở hộp |
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: ≤ 30 ticket mỗi lần hỏi, thân Jira ≤ 64 KiB mỗi ticket, chỉ giữ title.
@@ -194,3 +213,4 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | 201f-2 Design, vòng 3 | 2026-12-29 | Agent `designer` vẽ lại dạng đọc và sửa tại chỗ. **Đang chờ user duyệt ảnh và bản bấm thử**; duyệt xong thì viết e2e 201, sửa và khoá lại 095, 096, 099, 114, 144, 192, 203 |
 | User góp ý trên canvas | 2026-12-29 | "Tôi nghĩ nên để tự động lưu nháp sau khi user ngừng nhập": AC-9, AC-12, AC-14, D-8. Còn chờ user: dáng dòng |
 | User góp ý trên canvas | 2026-12-29 | "Người dùng không biết vào edit mới xoá được, nên đặt icon xoá bên cạnh": nút xoá hiện sẵn cạnh bút (AC-10) |
+| 201f-2 Design, vòng 4 | 2026-12-29 | Tự lưu, Hoàn tác, icon xoá. **Đang chờ user duyệt** design và bảng "E2e đã khoá mất hẳn hành vi cũ"; duyệt xong thì viết e2e 201, sửa và khoá lại 095, 096, 099, 114, 144, 192, 203 |
