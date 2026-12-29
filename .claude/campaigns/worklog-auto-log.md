@@ -19,7 +19,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 1 | 200 khoảng trắng khi cuộn (/bugfix) | Claude Code | ✅ | de1d9fbc |
 | | **Đợt 1: soát được, sửa được** | | | |
 | 2 | 202b ngày AI đoán | duet | ✅ | aa24f5d3 |
-| 3 | 203b chuyển dòng nháp sang ngày khác | duet | chờ | |
+| 3 | 203b chuyển dòng nháp sang ngày khác | duet | ✅ | 67143a79 |
 | 4 | 201b title ticket cho nháp | duet | chờ | |
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | chờ | |
 | 6 | 202f | Claude Code | chờ | |
@@ -38,16 +38,19 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Mục kế là 3 (203b), của **duet**.
+Không hẹn. Mục kế là 4 (201b), của **duet**.
 
-**Cho 203b:** route `POST /drafts/move` của 202 đã chuyển được một hay nhiều dòng (tới 30, đủ cả ngày) và xác nhận ngày đoán, gồm luật 30 dòng, phiên bản, lô đang log. 203b chủ yếu còn: hộp xác nhận biết ngày nào là hôm nay, hôm qua và dòng nào là ngày đoán (`GET /log-batch/preview` chưa có `dateGuessed`); chuyển ở bảng có cần `baseVersion` không. Hợp đồng: spec 202.
-**Cho 203f:** bảng nháp cần chỗ xác nhận ngày đoán, vì lời báo trong chat mất khi bấm "Chat mới" hoặc quá 7 ngày.
+**Cho 201b:** hộp log đã đọc title ticket (`issueSummary` trong `GET /log-batch/preview`, đọc tuần tự, tối đa 30 ticket, không lưu); bảng nháp chưa có. Cần chốt đọc title lúc nào để mở bảng không chờ Jira.
+**Cho 203f:** hợp đồng và "Điều web phải lo" ở spec 203. Bảng nháp cần chỗ xác nhận ngày đoán, vì lời báo trong chat mất khi bấm "Chat mới" hoặc quá 7 ngày. Dễ sót nhất: dòng "không rõ Jira đã ghi chưa" mà chuyển ngày thì cảnh báo trùng không còn bắt được (AC-10).
 **Cho 206b:** ngày rõ = `DraftEntry.dateGuessed` là `false`; dòng có trước 202 cũng là `false`.
 
 ## Cần user xác nhận cuối chiến dịch
 - 202: chỉ nói buổi ("sáng làm A, chiều làm B") thì vẫn coi là chưa nói ngày, có lời báo; trước 04:00 thì "hôm nay", "hôm qua" cũng hỏi lại bằng lời báo.
 - 202: sửa tay nội dung dòng trên bảng không tính là xác nhận ngày; phải bấm xác nhận, chuyển ngày, hoặc nói ngày trong chat.
 - 202: dòng nháp có từ trước bản này coi là ngày rõ.
+- 203: chuyển ngày trong hộp log thì ngày đích được chọn sẵn, nên dòng nháp có sẵn của ngày đó cũng log cùng nếu không bỏ chọn; hộp nói rõ số dòng đó.
+- 203: chuyển không đòi phiên bản nháp; dòng mới thêm ở tab khác mà chưa thấy thì ở lại ngày cũ.
+- 203: dòng có thể đã có trên Jira thì chỉ nhắc trước khi chuyển, không chặn.
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
 ## Việc user phải làm tay
