@@ -15,9 +15,10 @@ import {
 /** Số thao tác tối đa của một lượt (095 D-3, Câu hỏi 5). */
 export const MAX_DRAFT_OPERATIONS = 30;
 
-/** Dòng trong thao tác của AI (D-4): ngày thô + các trường thô. */
+/** Dòng trong thao tác (D-4): ngày thô đã chốt (202, `resolveDraftDates`) + các trường thô. */
 export interface DraftEntryInput extends DraftEntryFields {
   readonly date: string;
+  readonly dateGuessed: boolean;
 }
 
 /** Thao tác nháp (095 D-3). `update` thay cả dòng (AI có bản hiện tại trong prompt), đổi được ngày. Không có "gộp". */
@@ -41,6 +42,8 @@ export type DraftChange = "added" | "updated" | "deleted";
 export interface TouchedEntry {
   readonly change: DraftChange;
   readonly entry: DraftEntry;
+  /** (202) Lượt này đặt dòng vào một ngày đoán (dòng thêm, hoặc dòng cũ bị đổi sang ngày đoán khác). */
+  readonly newlyGuessed: boolean;
 }
 
 export type ApplyDraftFailure =
@@ -113,11 +116,12 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
     const parsed = parseDraftEntry(op.entry);
     if (!parsed.ok) return { ok: false, error: "invalid_entry", index, code: parsed.issues[0]!.code };
     const value = parsed.value;
+    const dateGuessed = op.entry.dateGuessed;
     const aiOrigin: AiOrigin = { ...ctx.origin, aiEntry: { date, ...value } };
     const fresh = ticketSourceOf(value.logTicket, ctx);
     if (op.op === "add") {
       tempId -= 1;
-      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin });
+      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin, dateGuessed });
       touch(tempId, date);
     } else {
       const before = state.get(op.entryId)!;
@@ -125,7 +129,7 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
       const position = before.date === date ? before.position : nextPosition(date);
       // 099 D-2: AI sửa dòng đã có nguồn gốc AI → giữ đề xuất đầu tiên; các trường gốc vẫn là của lần sửa này (G3 không đổi nghĩa).
       const updatedOrigin: AiOrigin = before.aiOrigin === null ? aiOrigin : { ...aiOrigin, firstProposal: firstProposalOf(before.aiOrigin) };
-      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin });
+      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin, dateGuessed });
       touch(op.entryId, before.date);
       touch(op.entryId, date);
     }
@@ -139,8 +143,10 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
   }
   const touched: TouchedEntry[] = touchedOrder.map((id) => {
     const after = state.get(id);
-    if (after === undefined) return { change: "deleted", entry: original.get(id)! };
-    return { change: original.has(id) ? "updated" : "added", entry: after };
+    const before = original.get(id);
+    if (after === undefined) return { change: "deleted", entry: before!, newlyGuessed: false };
+    const newlyGuessed = after.dateGuessed && (before === undefined || !before.dateGuessed || before.date !== after.date);
+    return { change: before === undefined ? "added" : "updated", entry: after, newlyGuessed };
   });
   // Mọi lượt thành công có ≥ 1 thao tác (lượt rỗng được application coi như `clarify`), nên `focusDate` luôn có.
   if (focusDate === null) throw new Error("applyDraftOperations cần ít nhất một thao tác");

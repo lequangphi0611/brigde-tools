@@ -14,6 +14,7 @@ const e = (id: number, date: string, durationMinutes: number | null, description
   description,
   ticketSource: "rules",
   aiOrigin: null,
+  dateGuessed: false,
 });
 
 describe("chat-thread domain (095 D-6, D-8)", () => {
@@ -38,8 +39,8 @@ describe("chat-thread domain (095 D-6, D-8)", () => {
     const table = chatTableOf({
       snapshotAt: "2026-12-11T03:00:00.000Z",
       touched: [
-        { change: "added", entry: e(3, "2026-12-10", 60, "y".repeat(90)) },
-        { change: "deleted", entry: e(1, "2026-12-11", 30) },
+        { change: "added", entry: e(3, "2026-12-10", 60, "y".repeat(90)), newlyGuessed: false },
+        { change: "deleted", entry: e(1, "2026-12-11", 30), newlyGuessed: false },
       ],
       days: [
         { date: D("2026-12-10"), entries: [e(3, "2026-12-10", 60)] },

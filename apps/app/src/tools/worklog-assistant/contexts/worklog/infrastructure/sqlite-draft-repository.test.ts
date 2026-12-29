@@ -30,6 +30,7 @@ const w = (id: number | null, date: VnDate, position: number, over: Partial<Draf
   description: `d${position}`,
   ticketSource: "rules",
   aiOrigin: null,
+  dateGuessed: false,
   ...over,
 });
 
@@ -52,10 +53,18 @@ describe("095 SqliteDraftRepository (D-9, AC-14)", () => {
     expect(repo.versionsOf(7, [TODAY, YESTERDAY])).toEqual(new Map([[TODAY, 1], [YESTERDAY, 0]]));
     expect(repo.versionsOf(8, [TODAY])).toEqual(new Map([[TODAY, 0]]));
     expect(repo.entriesOfDates(7, [TODAY])).toEqual([
-      { id: 1, date: TODAY, position: 0, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "d0", ticketSource: "rules", aiOrigin: ORIGIN },
-      { id: 2, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: null, description: "d1", ticketSource: null, aiOrigin: null },
+      { id: 1, date: TODAY, position: 0, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "d0", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: false },
+      { id: 2, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: null, description: "d1", ticketSource: null, aiOrigin: null, dateGuessed: false },
     ]);
     expect(repo.entriesBetween(8, YESTERDAY, TODAY)).toEqual([]);
+  });
+
+  it("202: ghi và đọc lại dấu ngày đoán; dòng chèn không khai cột (từ trước 0053) → ngày rõ", () => {
+    const [[id = 0] = []] = repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0, { dateGuessed: true })] }], T0);
+    expect(repo.entriesOfDates(7, [TODAY]).map((e) => e.dateGuessed)).toEqual([true]);
+    repo.writeDays(7, [{ date: TODAY, version: 2, entries: [w(id, TODAY, 0)] }], T0);
+    db.raw.prepare("INSERT INTO worklog_draft_entry (owner_user_id, date, position, description, created_at, updated_at) VALUES (7, ?, 1, 'cũ', ?, ?)").run(TODAY, T0, T0);
+    expect(repo.entriesOfDates(7, [TODAY]).map((e) => e.dateGuessed)).toEqual([false, false]);
   });
 
   it("sửa, xoá, đổi ngày trong một lần ghi; dòng của người khác không bị đụng", () => {

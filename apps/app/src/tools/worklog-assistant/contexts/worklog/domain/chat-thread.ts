@@ -1,4 +1,5 @@
 import type { QuestionAnswer } from "./chat-question.ts";
+import type { DateGuess } from "./date-guess.ts";
 import type { DraftAiKind } from "./draft-ai-output.ts";
 import type { DraftChange, TouchedEntry } from "./draft-operation.ts";
 import type { VnDate } from "./vn-date.ts";
@@ -54,6 +55,8 @@ export interface AssistantPayload {
   readonly focusDate: VnDate | null;
   readonly table: ChatTable | null;
   readonly answer: QuestionAnswer | null;
+  /** (202) Các dòng lượt này đặt vào ngày đoán, theo ngày. Vắng = không có (kể cả tin từ trước 202). */
+  readonly dateGuesses?: readonly DateGuess[];
 }
 
 export interface ChatMessage {

@@ -100,6 +100,11 @@ Không có (088).
 - AI gọi bằng key của chính người gửi (không bao giờ key app); Worklog không thấy bản rõ, không import Kho bí mật AI, Logging Rules hay `@app/ai-core`.
 - Lời kể, ticket, instruction, model không vào log; `aiOrigin` không ra HTTP.
 
+## Ngày đoán (202, spec `docs/features/202-guessed-date/spec.md`, ADR-0046 "Bổ sung 202")
+- Domain: `domain/date-guess.ts` (`dateQuoteFound`, `resolveDraftDates` chốt ngày từng thao tác AI trước `applyDraftOperations`, `suggestedDateOf`, `dateGuessesOf`), `domain/draft-move.ts` (`moveDraftEntries`). `DraftEntry.dateGuessed` lưu ở cột `date_guessed` (migration `0053-worklog-date-guessed.sql`).
+- Use case: `MoveDraftEntries` (`application/move-draft-entries.ts`, `POST …/drafts/move`, `self`): chuyển hoặc xác nhận ngày. `SendChatMessage` ghi `dateGuesses` vào payload tin AI, đọc ngày nghỉ qua `DayOffRepository` để gợi ý ngày; `GetChat` so với nháp hiện tại ra `openEntryIds`.
+- Invariant: AI không tự khai ngày rõ, chỉ trích chữ; chữ không có thật hoặc thiếu → ngày đoán. Người dùng không nói ngày thì dòng thêm vào ngày của bảng, dòng sửa giữ ngày cũ, do code đặt. Chỉ người dùng (route chuyển, hoặc nói ngày trong chat) xoá được dấu đoán.
+
 ## Model (101, spec `docs/features/101-chat-questions/spec.md`, ADR-0046 "Bổ sung 101")
 - Đầu ra AI của lượt chat thêm khoá `question` (`QuestionRequest { type: worklogs | short_days | rule | other_person | unsupported, from, to, ticket, project }`, `null` khi kind khác). Vẫn một lần gọi AI mỗi lượt.
 - `domain/chat-question.ts` (thuần): `questionRangeOf` (≤ 31 ngày, cắt theo hôm nay), `matchProject`, `belongsToProject`, `QuestionAnswer { type, status, reason?, link, range, logged }`, `LoggedTable` (worklog đã log, ≤ 50 dòng, tổng tính đủ), `answerTextOf` (mẫu câu cố định của code, cắt ở 4000 ký tự), các hàm dựng câu trả lời `fixedReplyOf`, `paramErrorReplyOf`, `jiraUnavailableReplyOf`, `projectErrorReplyOf`, `worklogsReplyOf`, `shortDaysReplyOf`, `ruleReplyOf`. Payload tin AI cũ (trước 101, không có `answer`) đọc ra `answer: null`.

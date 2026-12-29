@@ -152,6 +152,18 @@ describe("095 SqliteChatRepository (D-9, AC-14)", () => {
     }
   });
 
+  it("202 AC-13: dateGuesses lưu và đọc lại; tin cũ không có khoá → vắng; sai cấu trúc → corrupt", () => {
+    const t = repo.createThread(7, T0);
+    const base: AssistantPayload = { kind: "operations", focusDate: null, table: null, answer: null };
+    const guesses = [{ date: "2026-12-11" as VnDate, suggestedDate: "2026-12-10" as VnDate, entryIds: [3, 4] }];
+    repo.appendMessage(t.id, { role: "assistant", text: "x", payload: { ...base, dateGuesses: guesses } }, T0);
+    repo.appendMessage(t.id, { role: "assistant", text: "y", payload: base }, T0);
+    expect(repo.messagesOf(t.id).map((m) => m.payload)).toEqual([{ ...base, dateGuesses: guesses }, base]);
+    expect(repo.messagesOf(t.id)[1]?.payload).not.toHaveProperty("dateGuesses");
+    db.raw.prepare("UPDATE worklog_chat_message SET payload = ?").run(JSON.stringify({ ...base, dateGuesses: [{ date: "2026-12-11" }] }));
+    expect(() => repo.messagesOf(t.id)).toThrow(StorageError);
+  });
+
   it("clearAllTables làm rỗng hai bảng và đặt lại id", () => {
     const t = repo.createThread(7, T0);
     repo.appendMessage(t.id, { role: "user", text: "x", payload: null }, T0);

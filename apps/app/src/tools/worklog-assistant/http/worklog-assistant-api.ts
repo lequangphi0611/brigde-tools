@@ -22,6 +22,8 @@ import type { RuleSetDetail, RuleSetSnapshot, RuleSetSummary } from "../contexts
 import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruction.ts";
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
 import type { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
+import { DRAFT_LIMITS } from "../contexts/worklog/domain/worklog-draft.ts";
+import type { MoveDraftEntries } from "../contexts/worklog/application/move-draft-entries.ts";
 import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
 import type { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
@@ -69,6 +71,7 @@ export interface WorklogAssistantApiDeps {
   /** 095: nháp theo ngày + chat soạn nháp của chính người gọi. */
   readonly getDraftDay: GetDraftDay;
   readonly saveDraftDay: SaveDraftDay;
+  readonly moveDraftEntries: MoveDraftEntries;
   readonly getChat: GetChat;
   readonly startNewChat: StartNewChat;
   readonly sendChatMessage: SendChatMessage;
@@ -206,6 +209,13 @@ const draftEntryBodySchema = z
   })
   .strict();
 const draftDayBodySchema = z.object({ baseVersion: z.number().int().nonnegative(), entries: z.array(draftEntryBodySchema).max(MAX_RAW_DRAFT_ENTRIES) }).strict();
+/** Thân `POST /drafts/move` (202): 1–30 id nguyên dương, không lặp. */
+const draftMoveBodySchema = z
+  .object({ fromDate: z.string().max(100), toDate: z.string().max(100), entryIds: z.array(z.number().int().positive()).min(1).max(DRAFT_LIMITS.entriesPerDay) })
+  .strict()
+  .refine((b) => new Set(b.entryIds).size === b.entryIds.length);
+/** Trần byte thân `POST /drafts/move`: hai ngày đã escape + 30 id + khoá. */
+export const MAX_DRAFT_MOVE_BODY_BYTES = 1024 + 2 * 100 * 6 + DRAFT_LIMITS.entriesPerDay * 25;
 /** Trần byte thân `POST /chat/messages`: tin thô tối đa, mỗi đơn vị escape ≤ 6 byte (`\uXXXX`), cộng khoá + ngày. */
 export const MAX_CHAT_MESSAGE_BODY_BYTES = MAX_RAW_CHAT_TEXT * 6 + 1024;
 /** Trần byte thân `POST /chat/new` (`{}`). */
@@ -775,6 +785,23 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
         return c.json({ error: outcome.error }, 409);
       default:
         return c.json({ error: outcome.error, current: outcome.current }, 409);
+    }
+  });
+
+  // 202 D-5: chuyển các dòng nháp sang ngày khác, hoặc xác nhận ngày đoán (`toDate` = `fromDate`). Chỉ ghi DB của app, không gọi AI hay Jira.
+  api.route("POST", `${base}/drafts/move`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_MOVE_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, draftMoveBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.moveDraftEntries.move(actorOf(c), body);
+    if (outcome.ok) return c.json({ changed: outcome.changed, changedDates: outcome.changedDates });
+    switch (outcome.error) {
+      case "invalid_date":
+        return c.json({ error: outcome.error }, 400);
+      case "too_many_entries":
+        return c.json({ error: outcome.error, date: outcome.date, max: outcome.max }, 422);
+      default:
+        return c.json({ error: outcome.error }, 409);
     }
   });
 

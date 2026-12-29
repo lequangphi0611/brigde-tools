@@ -49,6 +49,7 @@ const draft = (over: Partial<DraftEntry> = {}): DraftEntry => ({
   description: "Fix lỗi đăng nhập",
   ticketSource: "rules",
   aiOrigin: ORIGIN,
+  dateGuessed: false,
   ...over,
 });
 

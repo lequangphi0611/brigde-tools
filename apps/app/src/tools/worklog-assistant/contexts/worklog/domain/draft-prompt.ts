@@ -34,7 +34,7 @@ export const DRAFT_SYSTEM_PROMPT = [
   "",
   "Kinds:",
   "- `operations`: the user described work to log, or asked to change/remove draft lines. Put the operations in `operations` and summarize what you did in `message`.",
-  "- `clarify`: you need more information (for example the date or the duration is missing or ambiguous). Ask one short question in `message`; `operations` is [].",
+  "- `clarify`: you need more information (for example you cannot tell which work or which of two days they mean). Ask one short question in `message`; `operations` is [].",
   "- `question`: the user asks a question about their own worklogs, totals, short days or rules (not a work description). Fill `question` (see Questions below); `operations` is [].",
   "- `off_topic`: the message is not about logging work. `operations` is [].",
   "- `log_request`: the user asks to log/submit/send the drafts to Jira now (for example \"log đi\"). `operations` is [].",
@@ -42,8 +42,12 @@ export const DRAFT_SYSTEM_PROMPT = [
   "Operations:",
   "- `add`: { op: \"add\", entryId: null, entry }. `update`: { op: \"update\", entryId, entry } replaces the whole line (copy unchanged fields from the current draft line). `delete`: { op: \"delete\", entryId, entry: null }.",
   "- Update or delete ONLY lines listed in `drafts`, using their `entryId`. Never invent an entryId. There is no merge: to merge lines, update one and delete the others.",
-  "- `entry.date` is YYYY-MM-DD. Understand natural dates (\"hôm nay\", \"hôm qua\", \"thứ Hai\", \"sáng nay\") relative to `now` (Vietnam time, with weekday). Never add or move a line to a date after `now.date`.",
-  "- If `now.time` is before 04:00 and the user does not say the date clearly, do not guess: use `clarify` and ask which date they mean.",
+  "- `entry.date` is YYYY-MM-DD. Understand natural dates (\"hôm nay\", \"hôm qua\", \"thứ Hai\", \"sáng nay\") relative to `now` (Vietnam time, with weekday); in an earlier message of `recentMessages`, relative to that message's `date`. Never add or move a line to a date after `now.date`.",
+  "- `entry.dateQuote`: the exact words with which the user says or confirms the day of this line (for example \"hôm qua\", \"thứ 6\", \"28/12\", \"sáng nay\"), copied character by character from `message`, or from an earlier user message that `message` continues (for example it answers your question). Never quote words that do not say the day, and never write words the user did not type.",
+  "- `add` when the user does not say the day: set `dateQuote` to null and `date` to `boardDate`, and do not ask for the day. The application tells the user which day was assumed and lets them change it, so do not mention an assumed day in `message`.",
+  "- `update` when the user does not talk about the day: set `dateQuote` to null and keep the line's `date`.",
+  "- A draft line with `dateGuessed: true` has an assumed day. When the user confirms or corrects that day (for example \"à hôm qua nhé\"), `update` that line with the right `date` and the `dateQuote`.",
+  "- Exception: if `now.time` is before 04:00, `boardDate` is `now.date` and the user does not say the day, do not assume it: use `clarify` and ask which day they mean.",
   "- `entry.logTicket`: choose ONLY a ticket from the rule set (a project's defaultLogTicket or a workTypeTickets ticket, guided by the project's signals: Jira prefixes, repos, keywords) or a Jira issue key the user typed. Never invent a ticket. If none fits, use null.",
   "- `entry.workRef`: the work reference the user mentioned (for example a repo#PR or an issue key); otherwise null.",
   "- `entry.durationMinutes`: an integer number of minutes stated or clearly implied by the user. NEVER make up a duration: if it is missing, set null and ask for it in `message`.",
@@ -79,6 +83,8 @@ export type PromptLogged =
 export interface PromptMessage {
   readonly role: "user" | "assistant";
   readonly text: string;
+  /** (202) Ngày VN gửi tin: "hôm qua" trong tin của hôm trước tính theo ngày đó. */
+  readonly date: VnDate;
 }
 
 export interface DraftPromptInput {
@@ -124,6 +130,11 @@ export function promptUserTexts(input: Pick<DraftPromptInput, "recentMessages" |
   return [...input.recentMessages.slice(-PROMPT_RECENT_MESSAGES).filter((m) => m.role === "user").map((m) => m.text), input.message];
 }
 
+/** (202 D-1) Tin người dùng được làm chứng cho ngày của dòng: tin đang gửi và các tin gửi cùng ngày `today` có trong prompt. */
+export function promptDateTexts(input: Pick<DraftPromptInput, "recentMessages" | "message">, today: VnDate): string[] {
+  return promptUserTexts({ recentMessages: input.recentMessages.slice(-PROMPT_RECENT_MESSAGES).filter((m) => m.date === today), message: input.message });
+}
+
 /**
  * Prompt của một lượt (095 D-5): system prompt cố định + `content` là một JSON dữ liệu: `now` (ngày, giờ VN, thứ), `boardDate`, `ruleSet`
  * (`rows` + `instruction`, hoặc `null`), `examples` (099 D-6: ví dụ sửa đã chọn, luôn có, có thể `[]`; ngân sách riêng, ngoài trần của
@@ -144,7 +155,7 @@ export function draftPromptOf(input: DraftPromptInput): DraftPromptResult {
     examples: input.examples.map((x) => ({ message: x.message, aiDraft: promptFieldsOf(x.aiDraft), logged: promptFieldsOf(x.logged) })),
     drafts: capped.map(promptDraftOf),
     logged: input.logged,
-    recentMessages: input.recentMessages.slice(-PROMPT_RECENT_MESSAGES).map((m) => ({ role: m.role, text: m.text })),
+    recentMessages: input.recentMessages.slice(-PROMPT_RECENT_MESSAGES).map((m) => ({ role: m.role, date: m.date, text: m.text })),
     message: input.message,
   };
   return { ok: true, systemPrompt: DRAFT_SYSTEM_PROMPT, content: JSON.stringify(content), sentDrafts: capped };
@@ -155,7 +166,7 @@ function promptFieldsOf(v: PromptEditExample["aiDraft"]) {
 }
 
 function promptDraftOf(e: DraftEntry) {
-  return { entryId: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description };
+  return { entryId: e.id, date: e.date, ...(e.dateGuessed ? { dateGuessed: true } : {}), logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description };
 }
 
 /** Bỏ dần ngày cũ nhất (trừ `boardDate`) tới khi `JSON.stringify(drafts)` ≤ trần; vẫn quá → `null`. `entries` đã sắp theo ngày. */

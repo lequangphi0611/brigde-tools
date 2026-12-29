@@ -62,7 +62,7 @@ describe("095 GetDraftDay / SaveDraftDay (D-2, D-11, AC-13)", () => {
   });
 
   it("PUT: sửa tay dòng do AI soạn giữ aiOrigin (fromAi true), xoá dòng = bỏ khỏi danh sách", () => {
-    const [id1] = drafts.writeDays(MAI, [{ date: TODAY, version: 1, entries: [{ id: null, date: TODAY, position: 0, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules", aiOrigin: ORIGIN }, { id: null, date: TODAY, position: 1, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "b", ticketSource: "rules", aiOrigin: null }] }], "2026-12-11T02:00:00.000Z")[0] ?? [];
+    const [id1] = drafts.writeDays(MAI, [{ date: TODAY, version: 1, entries: [{ id: null, date: TODAY, position: 0, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: true }, { id: null, date: TODAY, position: 1, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "b", ticketSource: "rules", aiOrigin: null, dateGuessed: false }] }], "2026-12-11T02:00:00.000Z")[0] ?? [];
     const r = save.save(MAI, "2026-12-11", { baseVersion: 1, entries: [input({ id: id1, durationMinutes: 90 })] });
     expect(r).toMatchObject({ ok: true, changed: true, version: 2, entries: [{ id: id1, durationMinutes: 90, fromAi: true }] });
     expect(drafts.entriesOfDates(MAI, [TODAY])[0]?.aiOrigin).toEqual(ORIGIN);

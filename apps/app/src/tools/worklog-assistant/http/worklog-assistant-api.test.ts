@@ -36,6 +36,7 @@ import { SqliteEditExampleRepository } from "../contexts/worklog/infrastructure/
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import type { DraftAiCall, DraftAssistantAi } from "../contexts/worklog/application/draft-assistant-ai.port.ts";
+import { MoveDraftEntries } from "../contexts/worklog/application/move-draft-entries.ts";
 import { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
 import { AnswerQuestion } from "../contexts/worklog/application/answer-question.ts";
@@ -51,6 +52,7 @@ import { SqliteLoggedWorklogRepository } from "../contexts/worklog/infrastructur
 import {
   MAX_CHAT_MESSAGE_BODY_BYTES,
   MAX_DRAFT_DAY_BODY_BYTES,
+  MAX_DRAFT_MOVE_BODY_BYTES,
   MAX_EMPTY_BODY_BYTES,
   MAX_JIRA_SETTINGS_BODY_BYTES,
   MAX_LOG_BATCH_BODY_BYTES,
@@ -188,7 +190,8 @@ function build(cipher?: SecretCipher) {
       }),
       getDraftDay: new GetDraftDay({ drafts, unitOfWork, clock: fx.clock }),
       saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock, batchGate: gate }),
-      getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),
+      moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
+      getChat: new GetChat({ chats, drafts, unitOfWork, clock: fx.clock, ai, rules: noRules }),
       startNewChat: new StartNewChat({ chats, unitOfWork, clock: fx.clock }),
       sendChatMessage: new SendChatMessage({
         drafts,
@@ -198,6 +201,7 @@ function build(cipher?: SecretCipher) {
         ruleVersions,
         ai,
         worklogs: readMyWorklogs,
+        dayOffs,
         answerQuestion: new AnswerQuestion({ rules: noRules, worklogs: readMyWorklogs, dayOffs, clock: fx.clock }),
         unitOfWork,
         clock: fx.clock,
@@ -266,6 +270,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/drafts", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/drafts/pending", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/drafts/:date", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/drafts/move", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_MOVE_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/log-batch/preview", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/log-batch", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_LOG_BATCH_BODY_BYTES },
     ]);
@@ -1710,8 +1715,8 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
 
   it("POST /chat/messages: lượt operations → 200 { messages, focusDate, changedDates }; GET /drafts thấy dòng (fromAi, không aiOrigin); GET /chat thấy hai tin", async () => {
     const d = today();
-    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } }] } });
-    const res = await call("POST", "/chat/messages", { text: "sửa form SM-1 1h30", boardDate: d });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: d, dateQuote: "hôm nay", logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } }] } });
+    const res = await call("POST", "/chat/messages", { text: "hôm nay sửa form SM-1 1h30", boardDate: d });
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.json();
     expect(res.status).toBe(200);
@@ -1857,6 +1862,37 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     const [status, res] = await reply(await call("PUT", `/drafts/${d}`, body));
     expect(status).not.toBe(413);
     expect(res).not.toEqual({ error: "invalid_input" });
+  });
+
+  it("202 AC-1, AC-5, AC-6, AC-10, AC-11 POST /drafts/move: lời báo → xác nhận, chuyển; mã lỗi; dateGuessed chỉ có khi đang đoán; PUT không nhận khoá này", async () => {
+    const d = today();
+    const before = new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const line = (dateQuote: string | null) => ({ op: "add", entryId: null, entry: { date: d, dateQuote, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "a" } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [line(null), line(null), line("hôm nay")] } });
+    const sent = (await (await call("POST", "/chat/messages", { text: "họp, review; hôm nay sửa form", boardDate: d })).json()) as { messages: Array<{ dateGuesses?: unknown }> };
+    expect(sent.messages[1]!.dateGuesses).toEqual([{ date: d, suggestedDate: expect.any(String), count: 2, openEntryIds: [1, 2] }]);
+    const day = async (date: string) => ((await (await call("GET", `/drafts?date=${date}`)).json()) as { version: number; entries: Array<Record<string, unknown>> });
+    expect((await day(d)).entries.map((e) => [e["id"], e["dateGuessed"], "dateGuessed" in e])).toEqual([[1, true, true], [2, true, true], [3, undefined, false]]);
+
+    const move = async (body: unknown) => reply(await call("POST", "/drafts/move", body));
+    expect(await move({ fromDate: d, toDate: d, entryIds: [1] })).toEqual([200, { changed: true, changedDates: [d] }]);
+    expect(await move({ fromDate: d, toDate: before, entryIds: [2] })).toEqual([200, { changed: true, changedDates: [before, d] }]);
+    expect(await move({ fromDate: d, toDate: d, entryIds: [1] })).toEqual([200, { changed: false, changedDates: [] }]);
+    expect(((await (await call("GET", "/chat")).json()) as typeof sent).messages[1]!.dateGuesses).toMatchObject([{ count: 2, openEntryIds: [] }]);
+    expect([(await day(d)).version, (await day(before)).version]).toEqual([3, 1]);
+
+    expect(await move({ fromDate: d, toDate: before, entryIds: [2] })).toEqual([409, { error: "draft_changed" }]);
+    expect(await move({ fromDate: d, toDate: "2099-01-01", entryIds: [1] })).toEqual([400, { error: "invalid_date" }]);
+    const ok = { fromDate: d, toDate: before, entryIds: [1] };
+    for (const bad of [{}, { ...ok, entryIds: [] }, { ...ok, entryIds: [1, 1] }, { ...ok, entryIds: [0] }, { ...ok, entryIds: Array.from({ length: 31 }, (_, i) => i + 1) }, { ...ok, userId: 43 }]) {
+      expect(await move(bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    }
+    await call("PUT", `/drafts/${before}`, { baseVersion: 1, entries: Array.from({ length: 30 }, () => entry()) });
+    expect(await move(ok)).toEqual([422, { error: "too_many_entries", date: before, max: 30 }]);
+    actor = 43;
+    expect(await move(ok)).toEqual([409, { error: "draft_changed" }]);
+    actor = 42;
+    expect(await reply(await call("PUT", `/drafts/${d}`, { baseVersion: 3, entries: [{ ...entry(), dateGuessed: true }] }))).toEqual([400, { error: "invalid_input" }]);
   });
 
   it("nháp và chat theo người: người khác không thấy nháp/tin của 42", async () => {

@@ -97,3 +97,12 @@ Chọn **1**.
 ## Bổ sung 115 (Accepted, 2026-12-16, implement 115; spec `docs/features/115-shared-key-scope/spec.md`)
 - Công thức giữ nguyên; `resolveForUser` nhận thêm **mã tính năng** của danh mục key chung (`resolveForUser(userId, feature)`), adapter của worklog-assistant ở composition root truyền `WORKLOG_AI_FEATURE` (`"worklog"`) cho mọi lần gọi (chat 095, câu hỏi 101, học từ sửa 099, Cải thiện instruction 098). Admin tắt key chung cho tính năng mà người dùng chưa có key riêng → lý do mới `shared_key_off` đi qua hai port của tool như lý do key (`409 ai_unavailable`, Notice + nút tới trang Key AI). Chi tiết: ADR-0052 Bổ sung 115.
 - **Bổ sung 192 (2026-12-26):** prompt không còn `referencePatterns`; phiên bản tương thích của ví dụ sửa chỉ xét ánh xạ ticket.
+
+## Bổ sung 202 (Accepted, 2026-12-29, implement 202b; spec `docs/features/202-guessed-date/spec.md`)
+- **Bối cảnh:** tin nhắn thiếu ngày thì AI tự chọn mà không ai biết là đoán. Story 206 sẽ tự log dòng có ngày rõ, nên "ngày rõ" phải là điều code kiểm được, không phải lời AI tự khai.
+- **AI trích, code kiểm:** `entry` thêm khoá bắt buộc `dateQuote`: đúng chữ người dùng dùng để nói ngày, hoặc `null`. `resolveDraftDates` so chữ đó với tin đang gửi và các tin người dùng gửi cùng ngày có trong prompt. Có thật → ngày rõ. Không có thật hoặc thiếu khoá → giữ ngày AI chọn nhưng đánh dấu ngày đoán (không `bad_output`).
+- **Không nói ngày thì code đặt ngày:** `null` ở `add` → ngày của bảng đang mở, bỏ qua ngày AI trả; ở `update` → giữ ngày cũ. Trước 04:00 mà bảng đang ở hôm nay vẫn hỏi lại, chỉ bằng prompt như 095.
+- **Prompt:** `recentMessages` mang ngày gửi; dòng `drafts` đang đoán mang `dateGuessed: true`. Lời báo ngày đoán do code dựng từ dữ liệu (`dateGuesses`), AI được dặn không nhắc.
+- **Đã loại:** (a) AI trả cờ `dateStated`: rẻ hơn nhưng không kiểm được; (b) code tự nhận chữ chỉ ngày trong tin: tiếng Việt viết tắt nhiều ("hqua", "t6"), và không biết chữ đó nói về việc nào khi một tin kể nhiều ngày; (c) luôn hỏi lại: thêm một lượt cho cả ca bình thường (epic mục 5).
+- **Giá:** (−) người dùng viết tắt mà AI chép thành chữ đủ thì bị hỏi thừa một lần bấm. (−) Code biết chữ có thật, không biết AI đổi chữ đó ra đúng ngày hay chưa, cũng không biết chữ đó có thật sự nói về ngày; người dùng thấy ngày trên bảng.
+- Đồ giả: bước kịch bản không khai `dateQuote` được harness điền một chữ có thật (coi như đã nói ngày), nên e2e đã khoá không đổi. Chưa chạy với model thật.

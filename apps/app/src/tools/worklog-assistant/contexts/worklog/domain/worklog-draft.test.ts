@@ -128,7 +128,7 @@ describe("replaceDraftDay (sửa tay, 095 AC-11)", () => {
     model: "m",
     at: "2026-12-11T03:00:00.000Z",
   };
-  const e = (id: number, over: Partial<DraftEntry> = {}): DraftEntry => ({ id, date: TODAY, position: id, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form", ticketSource: "rules", aiOrigin: ORIGIN, ...over });
+  const e = (id: number, over: Partial<DraftEntry> = {}): DraftEntry => ({ id, date: TODAY, position: id, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: false, ...over });
   const current = [e(1), e(2, { logTicket: "XY-9", durationMinutes: null, description: "Review PR", ticketSource: "user" })];
   const rt = ruleTicketsOf(RULES);
   const input = (id: number | null, over: Partial<{ logTicket: string | null; workRef: string | null; durationMinutes: number | null; description: string }> = {}) => ({
@@ -151,10 +151,15 @@ describe("replaceDraftDay (sửa tay, 095 AC-11)", () => {
       ok: true,
       changed: true,
       entries: [
-        { id: 2, date: TODAY, position: 0, logTicket: "XY-9", workRef: null, durationMinutes: 90, description: "Review PR", ticketSource: "user", aiOrigin: ORIGIN },
-        { id: null, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: 45, description: "Họp daily", ticketSource: null, aiOrigin: null },
+        { id: 2, date: TODAY, position: 0, logTicket: "XY-9", workRef: null, durationMinutes: 90, description: "Review PR", ticketSource: "user", aiOrigin: ORIGIN, dateGuessed: false },
+        { id: null, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: 45, description: "Họp daily", ticketSource: null, aiOrigin: null, dateGuessed: false },
       ],
     });
+  });
+
+  it("202 AC-8: sửa tay giữ dấu ngày đoán, dòng mới có ngày rõ", () => {
+    const r = replaceDraftDay(TODAY, [e(1, { dateGuessed: true })], [input(1, { durationMinutes: 30 }), input(null)], rt);
+    expect(r.ok && r.entries.map((x) => x.dateGuessed)).toEqual([true, false]);
   });
 
   it("đổi ticket sang ticket của bộ rule → rules", () => {

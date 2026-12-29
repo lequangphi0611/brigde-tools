@@ -9,7 +9,7 @@ const YESTERDAY = D("2026-12-10");
 const ORIGIN = { userText: "sáng sửa form XY-9", ruleSetId: 1, ruleVersion: 1, model: "claude-mai-test", at: "2026-12-11T03:00:00.000Z" };
 const ctx: ApplyDraftContext = { today: TODAY, ruleTickets: new Set(["SM-1", "SM-2"]), userTexts: ["sáng sửa form XY-9"], origin: ORIGIN };
 
-const input = (date: string, logTicket: string | null, durationMinutes: number | null, description: string, workRef: string | null = null): DraftEntryInput => ({ date, logTicket, workRef, durationMinutes, description });
+const input = (date: string, logTicket: string | null, durationMinutes: number | null, description: string, workRef: string | null = null): DraftEntryInput => ({ date, logTicket, workRef, durationMinutes, description, dateGuessed: false });
 const add = (e: DraftEntryInput): DraftOperation => ({ op: "add", entry: e });
 const update = (entryId: number, e: DraftEntryInput): DraftOperation => ({ op: "update", entryId, entry: e });
 const del = (entryId: number): DraftOperation => ({ op: "delete", entryId });
@@ -23,6 +23,7 @@ const entry = (id: number, date: VnDate, position: number, over: Partial<DraftEn
   description: `Dòng ${id}`,
   ticketSource: "rules",
   aiOrigin: null,
+  dateGuessed: false,
   ...over,
 });
 
