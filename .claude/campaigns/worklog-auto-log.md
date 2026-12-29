@@ -25,7 +25,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | ✅ | 758394fd |
 | 6 | ~~202f~~ | – | bỏ: không còn giao diện riêng, phần còn lại nằm trong 203f | |
 | 7 | 203f, đóng cả 202 và 203 | Claude Code | ✅ | commit `docs(202, 203): đóng story` |
-| 8 | 201f title, nhóm ticket khi xem | Claude Code | đang làm | |
+| 8 | 201f title ticket trên bảng nháp | Claude Code | đang làm | |
 | 9 | 204f | Claude Code | chờ | |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | chờ (cần user) | |
@@ -43,18 +43,16 @@ Không hẹn. Mục kế là 8 (201f), của **Claude Code**: gõ `/campaign nex
 
 **Cho 204f:** gồm cả sửa `use-log-batch.ts` (user đồng ý gộp, 2026-12-29): lúc bấm log mà trình duyệt mất mạng, lệnh bị giữ rồi tự gửi muộn khi có mạng (không gửi hai lần); thêm `networkMode: "always"` để báo lỗi ngay, tái hiện bằng test đỏ trước (hiện mới suy từ code). Phần còn lại: màn chọn ngày dùng lại được `MoveDayPanel` và `move-day-logic.ts` của 203 (`features/chat`); mutation cần `networkMode: "always"`, nếu không thì treo khi mất mạng. Hợp đồng và "Điều web phải lo" ở spec 204. Dễ sót nhất: một lần chuyển có thể mất tới 40 giây nên không dùng `loadWithTimeout`; lỗi ngoài bảng mã là "chưa rõ", không phải "thất bại"; giữ mô tả cũ trên màn khi có `check_description`.
 **Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`.
-**Cho 201f:** hợp đồng và "Điều web phải lo" ở spec 201. Dễ sót nhất: số dòng ("Dòng N") phải theo thứ tự đã lưu dù nhóm đổi chỗ đứng, nếu không "xoá dòng 2" trong chat dễ xoá nhầm; và 096 có hai chỗ đếm số lần đọc ticket sẽ đỏ.
 **Cho design 205, 206 (hỏi user):** dòng do tool tự để ngày (`dateGuessed`) có được tự log theo hẹn không? Lúc đó không có hộp xác nhận để đổi ngày. Màn 205 nên cho thấy hai cách. Nếu không được tự log: cần nút xác nhận ngày ở bảng nháp (203 AC-7; `POST /drafts/move` với `toDate` = `fromDate` đã làm được), và phải chốt dòng nháp có từ trước 202 (hiện `dateGuessed` = `false`, tức coi là ngày rõ). Nếu được: bỏ nhánh `toDate` = `fromDate` của route.
 
 ## Cần user xác nhận cuối chiến dịch
-**Đợt 1: user đã duyệt cả 12 điểm dưới đây ("Duyệt cả 12", 2026-12-29).** Còn mở: dòng do tool tự để ngày có được tự log không, hỏi lúc duyệt design 205 (xem "Hẹn kế"). Điểm tự chốt mới từ các mục sau thì ghi thêm ở cuối, dưới "Chưa duyệt".
+**Đợt 1: user đã duyệt cả 12 điểm dưới đây ("Duyệt cả 12", 2026-12-29; hai điểm của 201 về nhóm đã được user thay).** Còn mở: dòng do tool tự để ngày có được tự log không, hỏi lúc duyệt design 205 (xem "Hẹn kế"). Điểm tự chốt mới từ các mục sau thì ghi thêm ở cuối, dưới "Chưa duyệt".
 - 202: chỉ nói buổi ("sáng làm A, chiều làm B") thì vẫn coi là chưa nói ngày: dòng vào ngày của bảng và mang dấu tool tự để ngày.
 - 203 (user đổi sau, 2026-12-29: chỉ khi chuyển cả ngày; vài dòng thì không tự chọn): chuyển ngày trong hộp log thì ngày đích được chọn sẵn, nên dòng nháp có sẵn của ngày đó cũng log cùng nếu không bỏ chọn; hộp nói rõ số dòng đó.
 - 203: chuyển không đòi phiên bản nháp; dòng mới thêm ở tab khác mà chưa thấy thì ở lại ngày cũ.
 - 203: dòng có thể đã có trên Jira thì chỉ nhắc trước khi chuyển, không chặn.
-- 201: số dòng trên bảng giữ theo thứ tự đã lưu, nên khi nhóm có thể thấy 1, 3, 2 thay vì đánh lại 1, 2, 3.
+- 201 (user đổi sau, 2026-12-29): không gom nhóm nữa; bảng giữ thứ tự đã lưu, ticket lặp thì ghi số dòng và tổng giờ.
 - 201: title đọc từng ticket một sau khi bảng đã hiện, nên ngày nhiều ticket thì title hiện dần; server không lưu title.
-- 201: dòng chưa có ticket thành một nhóm riêng ở cuối bảng.
 - 204: chuyển worklog giữ nguyên giờ bắt đầu, kể cả khi trùng giờ một worklog có sẵn ở ngày đích; không tự xếp lại giờ.
 - 204: worklog bị giới hạn người xem (chỉ một nhóm hay vai trò) thì tool không chuyển, đưa link để sửa trên Jira, vì chưa chắc Jira giữ giới hạn đó.
 - 204: chuyển được cả worklog log tay, từng worklog một; không chuyển cả ngày một lần.
@@ -62,6 +60,7 @@ Không hẹn. Mục kế là 8 (201f), của **Claude Code**: gõ `/campaign nex
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
 Chưa duyệt:
+- 201, câu hỏi còn mở: "không order được" là user muốn tự đổi thứ tự dòng? Nếu có thì là story riêng (thứ tự quyết giờ bắt đầu trên Jira).
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
 - 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
