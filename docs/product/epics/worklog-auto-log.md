@@ -11,6 +11,7 @@ Loại: epic trong tool Worklog Assistant đã có. Lộ trình gốc: `docs/pro
 | 2026-12-29 | User nêu bốn yêu cầu (mục 1). Orchestrator soạn chung discovery, phương án, lộ trình trong một bản nháp để user duyệt một lượt | orchestrator |
 | 2026-12-29 | (1) **AI chỉ soạn nháp; người dùng tự hẹn giờ log**, tới giờ code chỉ log dòng sạch (hướng C). (2) Giờ log do người dùng cấu hình: một giờ trong ngày, hoặc đầu giờ ngày hôm sau vì nháp chưa soạn hết. (3) Ticket trùng: nhóm khi xem, log vẫn tách từng worklog. (4) Trên Jira công ty, sửa và xoá được worklog của chính mình. (5) **Giao mọi story cùng một lần, không dùng thử:** bỏ cổng K1, K2 và chế độ chạy thử | user |
 | 2026-12-29 | Giờ hẹn cấu hình theo từng người. Nháp hiện rõ sẽ tự log lúc nào. Điều kiện chạy: tổng giờ **nháp sạch** phải đạt ngưỡng, mặc định 6h, người dùng sửa được | user |
+| 2026-12-29 | Ngưỡng so với **giờ đã log trên Jira + nháp sạch** của ngày (thay "chỉ nháp sạch" ở dòng trên); đạt từ đúng ngưỡng trở lên, vd. đúng 6h thì log | user |
 
 ## 1. Vấn đề
 
@@ -89,8 +90,8 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 205 | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Mỗi người tự cấu hình của mình trong trang Worklog, gồm **ngưỡng tổng giờ nháp sạch** (mặc định 6h, sửa được). Bảng nháp cho thấy sẽ tự log lúc nào và còn bao lâu, đã đủ ngưỡng chưa, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |
-| 206 | Tới giờ hẹn, tổng giờ nháp sạch của ngày đạt ngưỡng thì log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; chưa đạt thì không log dòng nào và báo còn thiếu bao nhiêu; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
+| 205 | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Mỗi người tự cấu hình của mình trong trang Worklog, gồm **ngưỡng tổng giờ của ngày** (đã log + nháp sạch, mặc định từ 6h, sửa được). Bảng nháp cho thấy sẽ tự log lúc nào và còn bao lâu, đã đủ ngưỡng chưa, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |
+| 206 | Tới giờ hẹn, tổng giờ của ngày (đã log + nháp sạch) đạt ngưỡng thì log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; chưa đạt thì không log dòng nào và báo còn thiếu bao nhiêu; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
 | 207 | Hoàn tác lần tự log vừa rồi: xoá đúng worklog tool vừa tạo, đưa dòng về nháp | Worklog | có | M | 206 |
 
 **Dòng sạch** = không bị chặn, không cảnh báo, ngày rõ ràng (không phải ngày AI đoán mà chưa ai xác nhận), không bị giữ lại.
@@ -108,7 +109,6 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 ## 8. Để analyst chốt ở spec
 
 - 205: hẹn "ngày hôm sau" cho nháp thứ Sáu, hoặc khi hôm sau là ngày nghỉ. Mặc định đề xuất: ngày làm việc kế tiếp.
-- 205: ngưỡng tính "từ 6h trở lên" (đúng 6h thì log) và chỉ cộng nháp sạch, không cộng giờ đã log trên Jira. Hệ quả: đã log tay 4h, còn nháp 3h thì không tự log. Hỏi user ở bước design.
 - 206: app mở lại sau giờ hẹn thì log bù trong bao lâu; quá hạn thì báo, không log.
 
 Thứ tự chạy, quyền uỷ và trạng thái: file campaign `worklog-auto-log` trong `.claude/campaigns/`.
