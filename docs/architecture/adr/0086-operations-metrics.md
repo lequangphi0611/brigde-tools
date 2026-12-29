@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"). 222 (tốc độ, máy) bổ sung sau.
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -34,7 +34,23 @@ User chọn **mức B**: số đếm theo người, tool, ngày; chi tiết từ
 
 Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) thì mất lỗi của khoảng một giây cuối, lâu hơn nếu DB đang hỏng. Route mới không phải khai gì; mã lỗi hệ ngoài mới của route phải thêm vào `EXTERNAL_CODES`, quên thì response 5xx bị tính là app hỏng còn 4xx là lỗi thao tác.
 
-## Ràng buộc cho 222
+## Bổ sung 222: tốc độ và máy (2026-12-29)
+14. **Tốc độ không gắn với ai.** Một chuỗi số đo là (loại, tool, tên): route, hệ ngoài, hoặc hàng chờ. Chỉ giữ số đếm, tổng, lâu nhất và số lần chậm hơn 1, 2, 3, 5, 10 giây. Không lưu từng lần. Lưu nhiều mốc vì admin chỉnh được ngưỡng "chậm", mà số đã gộp thì không tính lại được.
+15. **Thời gian của route trừ lúc chờ hệ ngoài,** tính tự động: mọi cổng GitHub, Jira, Slack, AI được bọc ở `composition-root.ts` qua port `ExternalCalls`, và biết request nào đang chờ nhờ `AsyncLocalStorage`. Không route nào phải khai "có chờ Jira".
+16. **App đứng được đo riêng.** Node chạy một luồng và SQLite đồng bộ: một việc nặng làm các request khác chờ trước khi đồng hồ của chúng chạy. Đo độ trễ của vòng lặp sự kiện (`monitorEventLoopDelay`) và ghi lần lâu nhất mỗi 5 phút.
+17. **Một nhịp 5 phút** đọc máy, hỏi job dịch đang chờ lâu nhất, rồi ghi mọi số đang gộp trong RAM. App bị dừng cứng (deploy và dừng trên Windows, ADR-0026) thì mất tối đa 5 phút số liệu. DB hỏng thì giữ trong RAM tới nhịp sau.
+18. **Đọc máy qua port `MachineProbe`,** adapter chỉ dùng API có sẵn của Node (`os`, `fs.statfs`, `perf_hooks`), không gói ngoài, không chạy lệnh của hệ điều hành. CPU và RAM là của cả máy; riêng RAM có thêm phần của app.
+19. **Giữ** theo giờ 30 ngày, theo ngày và số của máy 365 ngày.
+
+Đã loại:
+- **Khai cờ "chờ hệ ngoài" ở từng route:** dễ quên khi thêm route, và bỏ mất phần app tự làm chậm trong chính route đó.
+- **Ghi thời gian theo người dùng:** vượt mức B user đã chọn, và tốc độ là chuyện của app.
+- **Lấy thời gian chờ dịch từ `created_at`:** job lỗi được dịch lại giữ `created_at` cũ nên sẽ ra "chờ ba ngày". Thêm cột `waiting_since`.
+- **Đọc CPU, RAM, ổ đĩa theo giờ:** epic chỉ cần theo ngày để so trước và sau khi thêm người.
+
+Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và mọi lần chờ vì hệ ngoài mà không phải lần gọi (đợi `Retry-After`, chờ tiến trình con, dùng chung lần gọi của request khác) phải bọc bằng `waitedCall`. Quên thì lúc chờ đó bị tính là app chậm. Trên macOS, RAM đang dùng có thể cao hơn thực tế vì Node không trừ phần hệ điều hành giữ tạm.
+
+## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
 - 222 phải gộp trong RAM theo giờ rồi mới ghi: `GET` hỏi lại định kỳ nhiều hơn lượt dùng rất nhiều. Tách riêng các route chờ GitHub hay AI, nếu không ngưỡng "chậm hơn 2 giây" luôn vượt.
 - `POST /api/usage` đứng ngoài thống kê lỗi và tốc độ.
