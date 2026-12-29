@@ -3,6 +3,7 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import { noChangeSignals, type ChangeSignals } from "../../../../../shared/ports/change-signals.port.ts";
 import { SIGNAL_JOB_CHANGED } from "../../../shared/change-topics.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { classifyJobError, retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
 import type { EngineRunRecord } from "../domain/engine-run-record.ts";
@@ -10,6 +11,7 @@ import type { ContentTranslation, JobErrorCode, JobItem, JobKeySource, Translati
 import type { TranslationProviderId } from "../domain/translation-provider.ts";
 import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
 import type { IssueContentReader } from "./issue-content-reader.port.ts";
+import { translateErrorOf } from "./translate-errors.ts";
 import { formatQueueStartLine, formatTranslateLine, type TranslateOutcome, type TranslationReport } from "./translate-line.ts";
 import type { QueuePauseStore } from "./queue-pause-store.port.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
@@ -49,6 +51,8 @@ export interface TranslationWorkerDeps {
   readonly schedule?: (fn: () => void, delayMs: number) => () => void;
   /** Báo cho UI khi job đổi trạng thái (052): nhận chạy, xong, lỗi, hẹn thử lại, huỷ, bỏ. Chỉ ghi nhận trong bộ nhớ. */
   readonly signals?: ChangeSignals;
+  /** Báo job hỏng và lỗi của chính worker (221). */
+  readonly errors?: ErrorReporter;
 }
 
 /** Phần đuôi dòng `[translate]` của một lần chạy: provider (071) + người yêu cầu, nguồn key (116, D-5). */
@@ -277,7 +281,7 @@ export class TranslationWorker {
     else if (outcome.kind === "retry" || outcome.kind === "wait") this.tally.retried++;
     else if (outcome.kind === "fail") this.tally.failed++;
     else if (outcome.kind === "skip" || outcome.kind === "cancel") this.tally.skipped++;
-    this.safeLog(formatTranslateLine(outcome));
+    this.announce(outcome);
   }
 
   /**
@@ -292,10 +296,12 @@ export class TranslationWorker {
     }
   }
 
-  /** `log` ném lỗi không bao giờ làm worker dừng hay sinh unhandled rejection. */
-  private safeLog(line: string): void {
+  /** Dòng `[translate]` và báo lỗi (221). `log` ném lỗi không bao giờ làm worker dừng hay sinh unhandled rejection. */
+  private announce(outcome: TranslateOutcome): void {
+    const error = translateErrorOf(outcome);
+    if (error !== null) this.deps.errors?.report(error);
     try {
-      this.deps.log(line);
+      this.deps.log(formatTranslateLine(outcome));
     } catch {
       // nuốt
     }
@@ -304,9 +310,7 @@ export class TranslationWorker {
   /** Lỗi của chính worker (DB, event handler): không dừng vòng lặp; job có thể ở `running` tới lần khôi phục sau. */
   private logError(e: unknown): void {
     const storage = this.deps.classifyStorageError(e);
-    this.safeLog(
-      formatTranslateLine(storage ? { kind: "storage", ...(storage.sqliteCode !== undefined ? { sqliteCode: storage.sqliteCode } : {}) } : { kind: "internal" }),
-    );
+    this.announce(storage ? { kind: "storage", ...(storage.sqliteCode !== undefined ? { sqliteCode: storage.sqliteCode } : {}) } : { kind: "internal" });
   }
 
   /**

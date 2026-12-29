@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseBackupError, type DatabaseBackup } from "../../ports/database-backup.port.ts";
+import type { ErrorReporter } from "../../ports/error-reporter.port.ts";
 import type { Clock } from "../../ports/clock.port.ts";
 import type { BackupStatus } from "./backup-status.ts";
 import {
@@ -20,6 +21,8 @@ export interface PeriodicBackupOptions {
   readonly log: (line: string) => void;
   /** Gọi khi trạng thái lỗi xuất hiện, đổi hoặc hết (để báo UI tải lại). */
   readonly onChange?: () => void;
+  /** Báo lượt sao lưu hỏng (221). `tool` = id tool nền tảng. */
+  readonly errors?: ErrorReporter;
   /** Hẹn giờ; trả hàm huỷ. Mặc định `setTimeout`. */
   readonly schedule?: (fn: () => void, delayMs: number) => () => void;
   /** Chỗ trống của ổ chứa dữ liệu. Mặc định `fs.statfsSync(dataDir)`. */
@@ -184,6 +187,7 @@ export class PeriodicBackup {
       // không đọc được thư mục: coi như chưa biết bản nào
     }
     this.failure = { reason, lastGoodAt, folder: this.folder };
+    this.options.errors?.report({ kind: "system", tool: "app", code: "backup_failed", detail: reason, source: "backup", userId: null });
     this.line(`[backup] FAIL reason=${reason}`);
     this.changed();
   }

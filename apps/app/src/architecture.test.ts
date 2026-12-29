@@ -299,6 +299,8 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
   });
   const nonTest = files.filter((p) => !isTest(p));
   const APP = `${TOOL}/contexts/worklog/application`;
+  // 221: bọc cổng Jira để báo lỗi, chỉ chuyển tiếp nguyên tham số và kết quả; composition root lắp.
+  const JIRA_WATCH = `${TOOL}/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`;
 
   it("L17 (089 AC-23) tools/worklog-assistant/ (không phải test) không import shared/infrastructure/secrets: chỉ nhận SecretCipher qua constructor", () => {
     expect(nonTest.length).toBeGreaterThan(10);
@@ -363,7 +365,7 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(src).not.toMatch(/cipher|patOf\(|settings\./);
     // Ngoài application, chỉ adapter/fake/contract (và test) gọi listWorklogs: không route HTTP hay composition root gọi thẳng cổng.
     const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
-    expect(outside.filter((p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
+    expect(outside.filter((p) => p !== JIRA_WATCH && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
   });
 
   it.each([
@@ -382,9 +384,14 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && call.test(read(p)));
     expect(
       outside.filter(
-        (p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`) && p !== `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts`,
+        (p) => p !== JIRA_WATCH && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`) && p !== `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts`,
       ),
     ).toEqual([]);
+  });
+
+  it("L17 (221) lớp bọc báo lỗi của cổng Jira không log, không đọc token, và chỉ composition root dùng", () => {
+    expect(read(JIRA_WATCH)).not.toMatch(/\blog\(|cipher|patOf\(|settings\./);
+    expect(codeFiles.map(rel).filter((p) => !isTest(p) && p !== JIRA_WATCH && /watchJiraErrors/.test(read(p)))).toEqual(["composition-root.ts"]);
   });
 
   it("L17 (096 D-11, AC-14) dòng [worklog] LOG_BATCH chỉ ghi ở log-draft-batch.ts và chỉ mang số đếm, mã, thời gian", () => {
@@ -883,7 +890,7 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)",
   });
 });
 
-describe("luật context Số đo vận hành (220, ADR-0086; L20)", () => {
+describe("luật context Số đo vận hành (220, 221, ADR-0086; L20)", () => {
   const CTX = "contexts/monitoring";
   const specs = codeFiles
     .filter((f) => inDir(rel(f), CTX))
@@ -899,5 +906,10 @@ describe("luật context Số đo vận hành (220, ADR-0086; L20)", () => {
   it("L20 ngoài migration và test, chỉ sqlite-usage-repository.ts nhắc usage_day, usage_peak", () => {
     const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /usage_(day|peak)/.test(readFileSync(path.join(SRC, p), "utf8")));
     expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-usage-repository.ts`]);
+  });
+
+  it("L20 ngoài migration và test, chỉ sqlite-error-log-repository.ts nhắc error_event, error_day", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /\berror_(event|day)\b/.test(readFileSync(path.join(SRC, p), "utf8")));
+    expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-error-log-repository.ts`]);
   });
 });

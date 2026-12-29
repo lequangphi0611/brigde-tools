@@ -12,6 +12,7 @@ import type { AiSecretsHarness } from "./ai-secrets.ts";
 import type { IdentityHarness } from "./identity.ts";
 import type { PushHarness } from "./push.ts";
 import { networkRoutes, type HarnessNetwork } from "./network.ts";
+import type { ErrorsHarness } from "./errors.ts";
 import type { UsageHarness } from "./usage.ts";
 import type { WhatsNewHarness } from "./whats-new.ts";
 
@@ -46,6 +47,8 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   whatsNew: WhatsNewHarness;
   /** Số đếm lượt dùng (220): `GET /__test__/usage`. */
   usage: UsageHarness;
+  /** Sổ lỗi của app (221): `GET /__test__/errors`. */
+  errors: ErrorsHarness;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
@@ -76,6 +79,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     slackCatchup.reset(); // 174f: Slack giả về FAKE_SLACK_WORKSPACES, xoá lỗi xếp hàng và sổ lời gọi
     deps.whatsNew.reset(); // 125: thư mục đợt giả rỗng + nạp lại (0 đợt); bảng dấu đã xem đã bị clearAllTables xoá
     deps.usage.reset(); // 220: quên ai đang dùng; hai bảng số đếm đã bị clearAllTables xoá
+    deps.errors.reset(); // 221: bỏ lỗi đang chờ ghi; hai bảng lỗi đã bị clearAllTables xoá
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
@@ -123,6 +127,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   r.route("/slack-catchup", slackCatchup.routes);
   r.route("/whats-new", deps.whatsNew.routes);
   r.route("/usage", deps.usage.routes);
+  r.route("/errors", deps.errors.routes);
   r.route("/", networkRoutes(deps.network));
   r.route("/", translator.routes);
   return r;

@@ -345,6 +345,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/whats-new", "app", "read", ""],
       ["PUT", "/api/whats-new/seen", "app", "self", ""],
       ["POST", "/api/usage", "app", "self", ""],
+      ["POST", "/api/client-errors", "app", "self", ""],
       ["GET", "/api/invites/:token", "app", "read", "public"],
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],

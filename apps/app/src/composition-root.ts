@@ -319,7 +319,14 @@ import type { Context } from "hono";
 import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
 import { FakeWhatsNewBatchDir, whatsNewHarness, type WhatsNewHarness } from "./test-harness/whats-new.ts";
 import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
+import { errorsHarness, type ErrorsHarness } from "./test-harness/errors.ts";
 import { usageHarness, type UsageHarness } from "./test-harness/usage.ts";
+import { RecordErrors } from "./contexts/monitoring/application/record-errors.ts";
+import { SqliteErrorLogRepository } from "./contexts/monitoring/infrastructure/sqlite-error-log-repository.ts";
+import { createErrorWatch, type ErrorApiDeps } from "./server/monitoring/error-api.ts";
+import { noErrorReporter, type ErrorReporter } from "./shared/ports/error-reporter.port.ts";
+import { POLL_ROUND_FAILED, pollErrorOf } from "./tools/translator/contexts/tracking/application/poll-errors.ts";
+import { watchJiraErrors } from "./tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts";
 import { RecordUsage } from "./contexts/monitoring/application/record-usage.ts";
 import { SqliteUsageRepository } from "./contexts/monitoring/infrastructure/sqlite-usage-repository.ts";
 import { WhatsNewCatalog } from "./contexts/whats-new/application/whats-new-catalog.ts";
@@ -409,6 +416,8 @@ export interface Deps extends TranslatorApiDeps {
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Đếm lượt dùng (220): `POST /api/usage` và móc sau route ghi. */
   usage: { readonly record: RecordUsage };
+  /** Ghi lỗi của app (221): móc quanh route, cổng để nơi khác tự báo, `stop` ghi nốt lúc tắt. */
+  errors: ErrorApiDeps & { stop(): void };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
   aiCredentials: AiCredentialSource;
   /**
@@ -487,6 +496,8 @@ export interface Deps extends TranslatorApiDeps {
     whatsNew: WhatsNewHarness;
     /** Đọc số đếm lượt dùng (220): `GET /__test__/usage`; `/reset` như app vừa chạy lại. */
     usage: UsageHarness;
+    /** Đọc sổ lỗi (221): `GET /__test__/errors`; `/reset` như app vừa chạy lại. */
+    errors: ErrorsHarness;
   };
 }
 
@@ -910,6 +921,7 @@ function wireSlackCatchup(w: {
   cipher: SecretCipher;
   ai: MemoAiSource;
   signals: ChangeSignals;
+  errors: ErrorReporter;
   log: (line: string) => void;
 }): SlackCatchupDeps {
   const workspaces = new SqliteAllowedWorkspaceRepository(w.storage);
@@ -917,10 +929,10 @@ function wireSlackCatchup(w: {
   const connectionDeps: SlackConnectionDeps = { connections, workspaces, settings: w.settings, slack: w.slack, cipher: w.cipher, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log };
   const credentials = new SlackCredentials(connectionDeps);
   const now = (): number => performance.now();
-  const catchupChannels = new CatchupChannels({ credentials, workspaces, slack: w.slack, clock: w.clock, wait: abortableWait, now, log: w.log });
+  const catchupChannels = new CatchupChannels({ credentials, workspaces, slack: w.slack, clock: w.clock, wait: abortableWait, now, log: w.log, errors: w.errors });
   const memoRuns = new MemoRuns({
     channels: catchupChannels, credentials, workspaces, slack: w.slack, ai: w.ai, memos: new SqliteMemoRepository(w.storage), unitOfWork: w.unitOfWork,
-    clock: w.clock, wait: abortableWait, now, signals: w.signals, classifyStorageError: classifyStorageFailure, log: w.log,
+    clock: w.clock, wait: abortableWait, now, signals: w.signals, errors: w.errors, classifyStorageError: classifyStorageFailure, log: w.log,
   });
   return {
     sourceSettings: new SourceSettings({
@@ -961,6 +973,8 @@ function wireWorklogAssistant(w: {
   readAccess: Pick<ReadUserAccess, "of">;
   /** Trạm đẩy (052): tín hiệu `worklog-assistant.reminder` có đích theo người (092 D-7). */
   signals: ChangeSignals;
+  /** Báo dòng log hỏng (221). Cổng `jira` truyền vào đã tự báo lỗi của Jira. */
+  errors: ErrorReporter;
   /** Công tắc tự đếm ngày thiếu (092 D-3): thật luôn `true`; fake do harness. */
   autoRefresh: () => boolean;
   /** Fake: harness đếm lần làm mới đã xong (092 D-11). */
@@ -1068,7 +1082,7 @@ function wireWorklogAssistant(w: {
       credentials, gateway: w.jira, myWorklogs: readMyWorklogs, logged, drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
     logDraftBatch: new LogDraftBatch({
-      credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+      credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, errors: w.errors,
     }),
     // 093b (D-1, D-4): kiểm ticket của một phiên bản bộ rule ở Worklog: phiên bản qua RuleSetVersionReader (Logging Rules không gọi Jira),
     // thông tin đăng nhập qua JiraCredentials, ticket qua cổng Jira đã chọn ở trên (thật hoặc FakeJiraGateway, Server hay Cloud theo JiraAuth).
@@ -1149,6 +1163,13 @@ export const INSTRUCTION_REVIEW_TIMEOUT_MS = 90_000;
  */
 export const INSTRUCTION_REVIEW_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: INSTRUCTION_REVIEW_TIMEOUT_MS, maxOutputTokens: 8192 };
 
+interface UserAiWiring {
+  readonly credentials: UserAiCredentialSource;
+  readonly provider: AiProvider;
+  /** Báo lần gọi hỏng (221) với lý do thật, trước khi lỗi của key chung bị gộp thành `failed`. */
+  readonly errors?: ErrorReporter;
+}
+
 type UserAiRequest = { readonly systemPrompt: string; readonly content: string; readonly outputSchema: object };
 type UserAiCall =
   | { readonly ok: true; readonly output: unknown; readonly model: string | null; readonly keySource: AiKeySource }
@@ -1163,7 +1184,7 @@ type UserAiCall =
  * lượt, không log: token chỉ đi vào provider.
  */
 async function callWithUserAiKey(
-  w: { credentials: UserAiCredentialSource; provider: AiProvider },
+  w: UserAiWiring,
   feature: SharedKeyFeatureId,
   userId: number,
   request: UserAiRequest,
@@ -1182,6 +1203,9 @@ async function callWithUserAiKey(
     return { ok: true, output: result.output, model: result.model, keySource };
   } catch (error) {
     const reason = draftAiReasonOf(error);
+    // Key riêng bị từ chối hay hết hạn mức là việc của người đó; key chung thì là việc của admin.
+    const ownKey = keySource === "user" && SHARED_KEY_CALL_FAILURES.has(reason);
+    if (reason !== "aborted") (w.errors ?? noErrorReporter).report({ kind: ownKey ? "input" : "external", tool: "worklog-assistant", code: "ai_failed", detail: reason, userId });
     return { ok: false, reason: keySource === "app" && SHARED_KEY_CALL_FAILURES.has(reason) ? "failed" : reason, keySource };
   }
 }
@@ -1194,7 +1218,7 @@ const SHARED_KEY_CALL_FAILURES: ReadonlySet<DraftAiFailureReason> = new Set<Draf
  * credential của key đã chọn, hạn 60 giây, signal của request (`callWithUserAiKey`). `status` = `ready` khi có key riêng hoặc key chung dùng được.
  * (115) Mọi lần giải key của Worklog Assistant dùng tính năng `WORKLOG_AI_FEATURE` của danh mục key chung.
  */
-export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): DraftAssistantAi {
+export function draftAssistantAiOf(w: UserAiWiring): DraftAssistantAi {
   return {
     status: (userId) => {
       const r = w.credentials.resolveForUser(userId, WORKLOG_AI_FEATURE);
@@ -1208,7 +1232,7 @@ export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; pro
  * Adapter `InstructionReviewAi` (098 D-4): cùng công thức với `draftAssistantAiOf` (`callWithUserAiKey`), hạn
  * `INSTRUCTION_REVIEW_TIMEOUT_MS`. Không kiểm key trước (không có `status`).
  */
-export function instructionReviewAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): InstructionReviewAi {
+export function instructionReviewAiOf(w: UserAiWiring): InstructionReviewAi {
   return { review: (userId, request, options) => callWithUserAiKey(w, WORKLOG_AI_FEATURE, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
 }
 
@@ -1428,6 +1452,14 @@ function wireUsage(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock;
   return { record, repository };
 }
 
+/** Ghi lỗi của app (221, ADR-0086). `log` của nhánh fake là rỗng. */
+function wireErrors(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): { api: Deps["errors"]; record: RecordErrors; repository: SqliteErrorLogRepository } {
+  const sqliteCodeOf = (e: unknown): number | undefined => classifyStorageFailure(e)?.sqliteCode;
+  const repository = new SqliteErrorLogRepository(w.storage);
+  const record = new RecordErrors({ errors: repository, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, sqliteCodeOf });
+  return { api: { ...createErrorWatch({ record, sqliteCodeOf }), stop: () => record.stop() }, record, repository };
+}
+
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
 function toPollProjectConfig(project: AppConfig["projects"][number]): PollProjectConfig {
   const { owner, ownerType, number, statusField, closedStatuses } = project;
@@ -1444,6 +1476,7 @@ interface RoundWiring {
   pollRecords: PollRecordStore;
   /** Báo UI sau mỗi vòng poll, mọi kết quả kể cả FAIL (052, D-3). */
   signals: ChangeSignals;
+  errors: ErrorReporter;
 }
 
 /** Tracking (013a): vòng poll tuần tự mọi project đang theo dõi, bọc bộ ghi bản ghi poll (gộp + theo project). */
@@ -1466,7 +1499,15 @@ function wirePollRound(w: RoundWiring): PollRecorder {
   const round = {
     run: async () => {
       try {
-        return await pollRound.run();
+        const report = await pollRound.run();
+        for (const project of report.projects) {
+          const error = pollErrorOf(project.report);
+          if (error !== null) w.errors.report(error);
+        }
+        return report;
+      } catch (e) {
+        w.errors.report(POLL_ROUND_FAILED);
+        throw e;
       } finally {
         w.signals.signal(SIGNAL_POLL_ROUND);
       }
@@ -1485,6 +1526,7 @@ interface ToastWiring {
   notifier: Notifier;
   baseUrl: string;
   log: (line: string) => void;
+  errors: ErrorReporter;
 }
 
 /** Notification (007, ADR-0016): ghi nhận trong transaction của `TranslationReady`, rồi đánh thức bộ gửi (chạy ngoài transaction). */
@@ -1498,6 +1540,7 @@ function wireToasts(w: ToastWiring): ToastDispatcher {
     clock: w.clock,
     baseUrl: w.baseUrl,
     log: w.log,
+    errors: w.errors,
     classifyStorageError: classifyStorageFailure,
   });
   // 120a (ADR-0056 QĐ 2): gỡ board → xoá toast của issue bị xoá (cùng transaction với RemoveProject).
@@ -1608,6 +1651,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const storage = openAppStorage({ path: ":memory:" });
     const trackingRepository = new SqliteTrackingRepository(storage);
     const unitOfWork = new SqliteUnitOfWork(storage);
+    const errors = wireErrors({ storage, unitOfWork, clock, log: () => {} });
     const bus = new InProcessEventBus();
     const pushHub = createPushHub();
     wireTranslatorSignals(bus, pushHub);
@@ -1633,7 +1677,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         trackingRepository.setProjectTitle("org:fake/1", "Fake Project");
       },
     };
-    const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
+    const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub, errors: errors.api.reporter });
     const claudeCliProbe = new ScriptedClaudeCliProbe();
     // Kho bí mật AI dựng trước worker: bộ chọn engine fake đọc provider + credential thật (071, D-9).
     // 087: một khoá chủ giả + một cipher cho cả process; harness master-key tác động đúng instance này (mọi loại bí mật).
@@ -1666,6 +1710,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       engineRuns,
       classifyStorageError: classifyStorageFailure,
       signals: pushHub,
+      errors: errors.api.reporter,
     });
     const translateNowUseCase = new TranslateNow({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock, keyCheck: jobKeyCheckOf({ provider: aiSecrets.provider, userCredentials: aiSecrets.userCredentials }),
@@ -1688,6 +1733,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
       baseUrl: addresses.local(),
       log: () => {},
+      errors: errors.api.reporter,
     });
     const addressOverride = new ClientAddressOverride();
     const wiredIdentity = wireIdentity({
@@ -1716,17 +1762,17 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const worklogAi = new WorklogAiScript();
     const worklogAiProvider = fakeDraftAiProvider(worklogAi);
     const worklog = wireWorklogAssistant({
-      settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+      settings, jira: watchJiraErrors(fakeJira, errors.api.reporter), errors: errors.api.reporter, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,
       signals: pushHub, autoRefresh: () => reminderSwitch.autoRefresh(), onRefreshed: () => reminderSwitch.recordRefresh(),
-      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
-      instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
+      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider, errors: errors.api.reporter }),
+      instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider, errors: errors.api.reporter }),
     });
     const fakeSlack = new FakeSlackGateway(...FAKE_SLACK_WORKSPACES);
     const catchupAi = new FakeCatchupAiControl();
     const slackCatchup = wireSlackCatchup({
       storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: fakeSlack, cipher: secrets.cipher,
-      ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: (wiring) => buildFakeCatchupAi(wiring, catchupAi) }), signals: pushHub, log: () => {},
+      ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: (wiring) => buildFakeCatchupAi(wiring, catchupAi) }), signals: pushHub, errors: errors.api.reporter, log: () => {},
     });
     return {
       identity: wiredIdentity.api,
@@ -1744,6 +1790,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       catchupMemos: slackCatchup.memoRuns,
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       usage: { record: usage.record },
+      errors: errors.api,
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
       secrets,
@@ -1779,7 +1826,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, usage: usageHarness({ record: usage.record, repository: usage.repository }), whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, usage: usageHarness({ record: usage.record, repository: usage.repository }), errors: errorsHarness({ record: errors.record, repository: errors.repository }), whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -1790,6 +1837,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const trackingRepository = new SqliteTrackingRepository(storage);
   const buildInfo = real.buildInfo ?? readBuildInfo();
   const unitOfWork = new SqliteUnitOfWork(storage);
+  const errors = wireErrors({ storage, unitOfWork, clock, log });
   const bus = new InProcessEventBus();
   const pushHub = createPushHub();
   wireTranslatorSignals(bus, pushHub);
@@ -1805,7 +1853,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   log(formatProjectsSyncLine(new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock }).run(config.projects.map(toPollProjectConfig))));
   // 105 (D-4): chạy bù chỉ mục mention cho nội dung lưu trước 105, một lần, trước khi poller chạy (dòng `[tracking]` khi có).
   new IndexContentMentions({ repository: trackingRepository, unitOfWork, log }).run();
-  const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
+  const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub, errors: errors.api.reporter });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
   // 087: một khoá chủ + một cipher cho cả process (kernel), mọi loại bí mật dùng chung; tên/vị trí file không đổi.
@@ -1837,6 +1885,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     engineRuns,
     classifyStorageError: classifyStorageFailure,
     signals: pushHub,
+    errors: errors.api.reporter,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
   const translateNowUseCase = new TranslateNow({
@@ -1865,6 +1914,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
     baseUrl: addresses.local(),
     log,
+    errors: errors.api.reporter,
   });
   const wiredIdentity = wireIdentity({
     storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), githubUsers: createGitHubUserDirectory(github), port, log,
@@ -1903,7 +1953,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 156 (ADR-0062): bản sao định kỳ, chỉ nhánh thật (lifecycle start/stop). Lỗi/hết lỗi thì báo `/status` tải lại.
   const periodicBackup = real.dataDir
     ? new PeriodicBackup({
-        dataDir: real.dataDir, database: new SqliteDatabaseBackup(), clock, log,
+        dataDir: real.dataDir, database: new SqliteDatabaseBackup(), clock, log, errors: errors.api.reporter,
         onChange: () => pushHub.signal([TRANSLATOR_TOPICS.status]),
         ...(real.backupSchedule ? { schedule: real.backupSchedule } : {}),
         ...(real.backupFreeBytes ? { freeBytes: real.backupFreeBytes } : {}),
@@ -1912,7 +1962,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 173: gateway đọc từ Cài đặt AI mỗi lần, không giữ lại. 174: cổng Slack thật chỉ đọc. 176: một `AnthropicApiProvider` mỗi memo, qua khoá gateway.
   const slackCatchup = wireSlackCatchup({
     storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: buildRealSlackGateway(), cipher: secrets.cipher,
-    ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildRealCatchupAi }), signals: pushHub, log,
+    ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildRealCatchupAi }), signals: pushHub, errors: errors.api.reporter, log,
   });
   return {
     identity: wiredIdentity.api,
@@ -1930,20 +1980,22 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     slackCatchup,
     catchupMemos: slackCatchup.memoRuns,
     worklogAssistant: wireWorklogAssistant({
-      settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+      settings, jira: watchJiraErrors(new HttpJiraGateway(), errors.api.reporter), errors: errors.api.reporter, log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       readAccess: wiredIdentity.api.readAccess,
       // 092 (D-3): tự đếm luôn bật; chỉ đọc Jira khi có tab hỏi mà bản đếm đã cũ.
       signals: pushHub, autoRefresh: () => true,
       // 095 (D-7): một `AnthropicApiProvider` cho mọi lượt chat; key cá nhân giải mỗi lần gọi.
-      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: (real.createDraftAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(DRAFT_AI_PROVIDER_OPTIONS) }),
+      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, errors: errors.api.reporter, provider: (real.createDraftAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(DRAFT_AI_PROVIDER_OPTIONS) }),
       // 098 (D-4): một `AnthropicApiProvider` riêng (90 giây, 8192 token) cho mọi lần xem lại instruction; key cá nhân giải mỗi lần gọi.
       instructionReviewAi: instructionReviewAiOf({
         credentials: aiSecrets.userCredentials,
+        errors: errors.api.reporter,
         provider: (real.createInstructionReviewAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(INSTRUCTION_REVIEW_PROVIDER_OPTIONS),
       }),
     }).api,
     whatsNew: { ...whatsNew.api, batchDir: whatsNewBatchDir },
     usage: { record: wireUsage({ storage, unitOfWork, clock, log }).record },
+    errors: errors.api,
     aiCredentials: aiSecrets.credentials,
     userAiCredentials: aiSecrets.userCredentials,
     secrets,

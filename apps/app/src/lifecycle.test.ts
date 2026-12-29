@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnvironmentReport } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
-function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> }; backup?: boolean } = {}) {
+function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> }; backup?: boolean; errors?: boolean } = {}) {
   const calls: string[] = [];
   const exits: number[] = [];
   const deps = opts.fake
@@ -32,6 +32,7 @@ function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promi
         storage: { close: () => calls.push("db.close") },
         instanceLock: { release: () => calls.push("lock.release") },
         ...(opts.checks ? { checkEnvironment: opts.checks } : {}),
+        ...(opts.errors ? { errors: { stop: () => void calls.push("errors.stop") } } : {}),
         ...(opts.backup ? { periodicBackup: { start: () => calls.push("backup.start"), stop: () => calls.push("backup.stop") } } : {}),
       };
   const lifecycle = createLifecycle({
@@ -47,6 +48,12 @@ function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promi
 }
 
 describe("lifecycle (006c AC-9)", () => {
+  it("221 AC-10 tắt app: ghi nốt sổ lỗi sau mọi việc nền và server, ngay trước khi đóng DB", () => {
+    const { lifecycle, calls } = setup({ errors: true });
+    lifecycle.shutdown();
+    expect(calls.slice(-5)).toEqual(["server.close", "errors.stop", "db.close", "lock.release", "exit 0"]);
+  });
+
   it("onListening: worker.recover → worker.start → scheduler.start", () => {
     const { lifecycle, calls } = setup();
     lifecycle.onListening();

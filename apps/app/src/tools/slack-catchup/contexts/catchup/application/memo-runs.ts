@@ -1,5 +1,6 @@
 import type { ChangeSignals } from "../../../../../shared/ports/change-signals.port.ts";
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { vnDaysBetween, parseVnDate } from "../../../../../shared/vn-date.ts";
 import type { MemoSelection, MemoSelectionInput } from "../domain/memo-selection.ts";
@@ -13,6 +14,7 @@ import { catchupLine } from "./catchup-line.ts";
 import { createMemo, type CreateMemoDeps, type MemoDraft, type MemoProgress } from "./create-memo.ts";
 import type { MemoAiCallStat } from "./memo-ai-calls.ts";
 import type { MemoAiSource } from "./memo-ai-source.port.ts";
+import { memoErrorsOf } from "./memo-errors.ts";
 import { memoDetailOf, type MemoDetail } from "./memo-detail.ts";
 import type { MemoChannel, MemoRecord, MemoRepository, MemoResult } from "./memo-repository.port.ts";
 import type { SlackCredentials } from "./slack-credentials.ts";
@@ -31,6 +33,8 @@ export interface MemoRunsDeps extends CreateMemoDeps {
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   readonly signals: ChangeSignals;
+  /** Báo memo hỏng, hoặc xong một phần vì Slack hay AI (221). */
+  readonly errors?: ErrorReporter;
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
   /** Chỉ nhận dòng dựng từ `catchupLine`. */
   readonly log: (line: string) => void;
@@ -267,10 +271,12 @@ export class MemoRuns {
         memos.addAiCalls(id, aiCalls);
         return finished;
       });
+      if (applied && result !== null) for (const error of memoErrorsOf(userId, result)) this.deps.errors?.report(error);
       if (applied && result !== null) log(catchupLine.memoFinished(userId, id, { ...result, aiCalls, ms: Math.round(now() - startedAt) }));
     } catch (e) {
       // Không ghi được kết quả: hàng còn `running`, đọc ra là gián đoạn (`viewOf`), lần tạo memo sau hoặc lần khởi động sau dọn.
       this.logFailure("memo_save", e);
+      this.deps.errors?.report({ kind: "system", tool: "slack-catchup", code: "memo_failed", detail: "storage", source: "memo", userId });
     } finally {
       if (live()) this.current = null;
       if (!this.stopped) signals.signal([CATCHUP_MEMO_TOPIC], { userId });

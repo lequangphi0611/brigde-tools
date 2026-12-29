@@ -68,6 +68,12 @@ export type ApiGuard = (c: Context, route: ApiGuardRoute) => Response | null | P
  */
 export type ApiAfterWrite = (c: Context, route: ApiGuardRoute) => void;
 
+/**
+ * Móc bao quanh cả cổng lẫn handler của mọi route (221, ADR-0086): thấy `GET`, response lỗi, request bị chặn ở cổng và lỗi bị ném. `run` chạy
+ * route; móc phải trả đúng response đó và ném lại đúng lỗi đó.
+ */
+export type ApiAround = (c: Context, route: ApiGuardRoute, run: () => Promise<Response>) => Promise<Response>;
+
 /** Gộp nhiều móc sau route ghi (220): chạy lần lượt, móc này lỗi không làm mất móc kia. */
 export function afterWrites(...hooks: readonly ApiAfterWrite[]): ApiAfterWrite {
   return (c, route) => {
@@ -153,11 +159,12 @@ export function createApiRouter(
     guard?: ApiGuard;
     knownTools?: readonly string[];
     afterWrite?: ApiAfterWrite;
+    around?: ApiAround;
     /** (116) Tool được khai route `scoped` (tool cấp được có `scope: "project"`); không khai → không route `scoped` nào hợp lệ. */
     scopedTools?: readonly string[];
   } = {},
 ): ApiRouter {
-  const { guard, knownTools, afterWrite, scopedTools = [] } = options;
+  const { guard, knownTools, afterWrite, around, scopedTools = [] } = options;
   const table: ApiRouteEntry[] = [];
   return {
     table,
@@ -181,7 +188,7 @@ export function createApiRouter(
       const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true, ...(meta.notUserAction ? { notUserAction: true as const } : {}) };
       // bodyOptional: thân rỗng hoặc JSON nhỏ, nên luôn đọc có trần nhỏ.
       const maxBytes = meta.bodyOptional ? BODY_OPTIONAL_MAX_BYTES : meta.maxBodyBytes;
-      app.on(method, path, async (c: Context): Promise<Response> => {
+      const serve = async (c: Context): Promise<Response> => {
         if (guard) {
           const denied = await guard(c, guardRoute);
           if (denied) return denied;
@@ -206,7 +213,8 @@ export function createApiRouter(
           }
         }
         return res;
-      });
+      };
+      app.on(method, path, around ? (c: Context) => around(c, guardRoute, () => serve(c)) : serve);
     },
   };
 }

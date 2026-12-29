@@ -13,6 +13,7 @@ import { registerWorklogAssistantApi } from "../tools/worklog-assistant/http/wor
 import { afterWrites, createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
+import { registerErrorApi } from "./monitoring/error-api.ts";
 import { createUsageActions, registerUsageApi } from "./monitoring/usage-api.ts";
 import { registerWhatsNewApi } from "./whats-new/whats-new-api.ts";
 import { registerMemberApi } from "./identity/member-api.ts";
@@ -71,7 +72,7 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   // 029 (D-5): cổng phiên cho mọi route không khai `public`; ngoại lệ probe vận hành ở `session-gate.ts` (D-11).
   // 030 (D-3): cổng phân quyền = cổng phiên + quyết định theo vai trò/quyền (403). Route không khớp chỉ qua cổng phiên.
   const sessionGate = createSessionGate(deps.identity);
-  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS, scopedTools: SCOPED_TOOLS, afterWrite: afterWrites(createRouteSignals(deps.pushHub), createUsageActions(deps.usage)) });
+  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS, scopedTools: SCOPED_TOOLS, afterWrite: afterWrites(createRouteSignals(deps.pushHub), createUsageActions(deps.usage)), around: deps.errors.around });
   // `GET /api/health` công khai (029, D-11): CLI `service` dò app + đọc `build` (khoá cũ `ok` giữ nguyên).
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);
@@ -89,6 +90,8 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   registerWhatsNewApi(api, deps.whatsNew);
   // 220: web báo mở màn hình của tool; lượt thao tác do `createUsageActions` đếm sau route ghi.
   registerUsageApi(api, deps.usage);
+  // 221: web báo trang hỏng; lỗi của route do `deps.errors.around` ghi.
+  registerErrorApi(api, deps.errors);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   // 104: GitHub identity của người gọi cho dòng trạng thái chuông (tra lười, D-2).

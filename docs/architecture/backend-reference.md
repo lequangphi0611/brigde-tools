@@ -83,6 +83,8 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 
 context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). Luật L20: chỉ import chính nó và `shared/`
 
+(221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
+
 ### `contexts/whats-new/`
 
 - context NỀN TẢNG Có gì mới (122, ADR-0059): `domain/` thuần (không zod, không I/O: `whats-new.ts` kiểu `WhatsNewEntry`/`WhatsNewDraft`/`WhatsNewBatch` + luật text/lý do noNote/id/date/số story, `forbidden-terms.ts` từ cấm G5 (ranh giới từ Unicode, không `\b`) `WHATS_NEW_FORBIDDEN_TERMS`/`WHATS_NEW_FORBIDDEN_PATTERNS`/`forbiddenTermsIn`, `release-rules.ts` `unreleasedStories`/`batchReferenceProblems`, (124) đầu vào gom `whatsNewGatherPlan`/`mergedFixEntry`); `infrastructure/` (`whats-new-schema.ts` zod strict `parseWhatsNewDraft`/`parseWhatsNewBatch`, `whats-new-files.ts` `WHATS_NEW_BATCH_DIR`/`readWhatsNewBatchDir`/`readWhatsNewDrafts`/`whatsNewRepoProblems` (dòng lỗi kiểm toàn repo), (124) `readWhatsNewGatherInput` (đầu vào gom cho `pnpm -s whats-new-unreleased`): không ném, không log);
@@ -107,6 +109,13 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 ### `server/monitoring/usage-api.ts`
 
 (220, ADR-0086) `POST /api/usage { tool }` (`app`, `self`, trần 256 byte, strict, `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác
+
+### `server/monitoring/error-api.ts`
+
+- (221, ADR-0086) `createErrorWatch` → `around` (móc `ApiAround` bao quanh cổng và handler của mọi route, trừ `/api/events`, `/api/usage`, `/api/client-errors`) và `reporter` (`ErrorReporter` đưa cho tool và việc nền). Báo mà vắng `userId` hay `source` thì lấy của request đang xử lý (`AsyncLocalStorage`); **việc chạy nền phải khai cả hai**, vì timer do request đánh thức vẫn thấy request đó;
+- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`;
+- `POST /api/client-errors { tool, code, at? }` (`app`, `self`, trần 512 byte, strict, không nhận chữ tự do): web báo trang hỏng; không phát tín hiệu đẩy;
+- nơi tự báo: `poll-errors.ts`, `translate-errors.ts`, `ToastDispatcher`, `PeriodicBackup`, `LogDraftBatch`, `CatchupChannels`, `memo-errors.ts`, `callWithUserAiKey` (composition root), và cổng Jira bọc bằng `watchJiraErrors` (`tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`, ngoại lệ có tên của L17)
 
 ### `server/whats-new/whats-new-api.ts`
 
@@ -260,6 +269,10 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 ### `test-harness/usage.ts`
 
 (220) `GET /__test__/usage` → `{ days, peaks }` đọc thẳng số đếm lượt dùng; `/reset` gọi `RecordUsage.restart()` (quên ai đang dùng)
+
+### `test-harness/errors.ts`
+
+(221) `GET /__test__/errors` → `{ events, days }`: ghi ngay lỗi đang chờ rồi đọc sổ lỗi; `/reset` gọi `RecordErrors.restart()` (bỏ lỗi đang chờ)
 
 ### `test-harness/whats-new.ts`
 
