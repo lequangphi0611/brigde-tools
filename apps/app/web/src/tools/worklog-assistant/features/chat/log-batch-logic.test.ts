@@ -10,7 +10,6 @@ import {
   type LogLineCheckDto,
   type LogLineResultDto,
 } from "./api.ts";
-import { boardReducer, initialBoard } from "./board-logic.ts";
 import { turnErrorView } from "./chat-logic.ts";
 import {
   batchFailureView,
@@ -25,8 +24,8 @@ import {
   resultView,
   selectionView,
   duplicateView,
-  canEditLine,
 } from "./log-batch-logic.ts";
+import { failureText } from "./save-status.ts";
 
 const line = (entryId: number, date: string, logTicket: string | null, minutes: number | null, description: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
   entryId,
@@ -138,12 +137,10 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
 });
 
 describe("điểm vào (096 AC-15, UI-1)", () => {
-  it("'Log ngày này lên Jira' vô hiệu khi nháp trống (không câu), bảng bẩn, đang chờ lượt chat", () => {
-    expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: false })).toEqual({ enabled: true, hint: null });
-    expect(boardLogView({ savedEntries: 0, dirty: false, chatPending: true })).toEqual({ enabled: false, hint: null });
-    expect(boardLogView({ savedEntries: 0, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: "draft_dirty" });
-    expect(boardLogView({ savedEntries: 2, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: "draft_dirty" });
-    expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: true })).toEqual({ enabled: false, hint: "chat_pending" });
+  it("nút log vô hiệu khi bảng không có dòng hoặc đang chờ AI; chỉ chờ AI mới có câu nhắc", () => {
+    expect(boardLogView({ lines: 2, chatPending: false })).toEqual({ enabled: true, hint: null });
+    expect(boardLogView({ lines: 0, chatPending: true })).toEqual({ enabled: false, hint: null });
+    expect(boardLogView({ lines: 2, chatPending: true })).toEqual({ enabled: false, hint: "chat_pending" });
   });
 
   it("tin log_request vừa nhận mở hộp; tin khác thì không; 31 ngày tới hôm nay", () => {
@@ -192,9 +189,7 @@ describe("đọc response (096 D-12)", () => {
 
   it("batch_in_progress ở lưu nháp và lượt chat (D-8): câu UI-3, data-error", () => {
     expect(saveDraftOutcomeOf({ status: 409, json: { error: "batch_in_progress" } })).toEqual({ kind: "batch_in_progress" });
-    const s = boardReducer(initialBoard, { type: "save_error", code: "batch_in_progress" });
-    expect(s.saveError).toBe("batch_in_progress");
-    expect(boardReducer(s, { type: "attempt" }).saveError).toBeNull();
+    expect(failureText({ kind: "batch", want: null })).toBe("Chưa lưu: Một lô log khác của bạn đang chạy (có thể ở tab khác).");
     const turn = turnOutcomeOf({ status: 409, json: { error: "batch_in_progress" } });
     expect(turn).toEqual({ ok: false, failure: { error: "batch_in_progress" } });
     expect(turnErrorView({ error: "batch_in_progress" })).toEqual({ kind: "error", error: "batch_in_progress", text: "Một lô log khác của bạn đang chạy (có thể ở tab khác)." });
@@ -410,13 +405,6 @@ describe("192 từ hộp log về đúng ô", () => {
     expect(fieldOf(["ticket_missing", "duration_missing"])).toBe("ticket");
   });
 
-  it('"Sửa dòng này" không hiện khi đang ghi Jira, hay khi phải bỏ bảng chưa lưu để sang ngày khác', () => {
-    const base = { logging: false, lineDate: "2026-12-10", boardDate: "2026-12-11", boardDirty: false };
-    expect(canEditLine(base)).toBe(true);
-    expect(canEditLine({ ...base, logging: true })).toBe(false);
-    expect(canEditLine({ ...base, boardDirty: true })).toBe(false);
-    expect(canEditLine({ ...base, boardDirty: true, lineDate: "2026-12-11" })).toBe(true);
-  });
 });
 
 describe("203: thẻ ngày của hộp", () => {

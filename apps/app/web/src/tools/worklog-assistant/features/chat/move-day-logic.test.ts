@@ -118,11 +118,10 @@ describe("sau khi chuyển", () => {
 });
 
 describe("nút Chuyển ngày của bảng", () => {
-  it("ẩn khi chưa có dòng đã lưu; khoá khi bẩn hay chờ AI", () => {
-    expect(boardMoveView({ savedEntries: 0, dirty: false, chatPending: false })).toEqual({ shown: false, hint: null });
-    expect(boardMoveView({ savedEntries: 2, dirty: false, chatPending: false })).toEqual({ shown: true, hint: null });
-    expect(boardMoveView({ savedEntries: 2, dirty: true, chatPending: true })).toEqual({ shown: true, hint: "draft_dirty" });
-    expect(boardMoveView({ savedEntries: 2, dirty: false, chatPending: true })).toEqual({ shown: true, hint: "chat_pending" });
+  it("ẩn khi bảng không có dòng; khoá khi chờ AI", () => {
+    expect(boardMoveView({ lines: 0, chatPending: false })).toEqual({ shown: false, hint: null });
+    expect(boardMoveView({ lines: 2, chatPending: false })).toEqual({ shown: true, hint: null });
+    expect(boardMoveView({ lines: 2, chatPending: true })).toEqual({ shown: true, hint: "chat_pending" });
   });
 });
 

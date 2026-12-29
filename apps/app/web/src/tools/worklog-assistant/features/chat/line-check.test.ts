@@ -38,6 +38,7 @@ const row = (patch: Partial<BoardRow> = {}): BoardRow => ({
   ref: "acme/web#1",
   duration: "1h 30m",
   description: "Sửa form",
+  saved: null,
   savedTicket: "WEB-12",
   ticketSource: "rules",
   fromAi: false,

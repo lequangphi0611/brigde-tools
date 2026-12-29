@@ -149,10 +149,10 @@ export function moveFailureView(failure: MoveFailure, place: MovePlace, to: stri
   }
 }
 
-export type MoveLockReason = "draft_dirty" | "chat_pending";
+export type MoveLockReason = "chat_pending";
 
-/** Nút "Chuyển ngày" của bảng: chỉ khi nháp đã lưu có dòng; khoá khi còn thay đổi chưa lưu hoặc đang chờ AI (AC-9). */
-export function boardMoveView(input: { readonly savedEntries: number; readonly dirty: boolean; readonly chatPending: boolean }): { readonly shown: boolean; readonly hint: MoveLockReason | null } {
-  if (input.savedEntries === 0) return { shown: false, hint: null };
-  return { shown: true, hint: input.dirty ? "draft_dirty" : input.chatPending ? "chat_pending" : null };
+/** Nút "Chuyển ngày" của bảng: chỉ khi bảng có dòng; khoá khi đang chờ AI. Còn chữ chưa lưu thì bấm là lưu trước (201). */
+export function boardMoveView(input: { readonly lines: number; readonly chatPending: boolean }): { readonly shown: boolean; readonly hint: MoveLockReason | null } {
+  if (input.lines === 0) return { shown: false, hint: null };
+  return { shown: true, hint: input.chatPending ? "chat_pending" : null };
 }

@@ -46,18 +46,17 @@ export function opensLogDialog(messages: readonly ChatMessageDto[]): boolean {
   return messages.some((m) => m.role === "assistant" && m.kind === "log_request");
 }
 
-export type BoardLogHint = "draft_dirty" | "chat_pending";
+export type BoardLogHint = "chat_pending";
 
 export interface BoardLogView {
   readonly enabled: boolean;
-  /** Câu nhắc dưới hàng tiêu đề khối Nháp khi nút vô hiệu; nháp trống và không có thay đổi thì không câu (UI-5 làm rõ 14, 144). */
+  /** Câu nhắc khi nút vô hiệu; nháp không có dòng nào thì không câu (UI-5 làm rõ 14, 144). */
   readonly hint: BoardLogHint | null;
 }
 
-/** Nút "Log ngày này lên Jira": vô hiệu khi nháp đã lưu của ngày không có dòng, bảng bẩn, đang chờ lượt chat. */
-export function boardLogView(input: { readonly savedEntries: number; readonly dirty: boolean; readonly chatPending: boolean }): BoardLogView {
-  if (input.dirty) return { enabled: false, hint: "draft_dirty" };
-  if (input.savedEntries === 0) return { enabled: false, hint: null };
+/** Nút "Log ngày này lên Jira": vô hiệu khi bảng không có dòng nào và khi đang chờ lượt chat. Còn chữ chưa lưu thì bấm là lưu trước (201). */
+export function boardLogView(input: { readonly lines: number; readonly chatPending: boolean }): BoardLogView {
+  if (input.lines === 0) return { enabled: false, hint: null };
   if (input.chatPending) return { enabled: false, hint: "chat_pending" };
   return { enabled: true, hint: null };
 }
@@ -163,11 +162,6 @@ export const FIELD_OF_BLOCK: Readonly<Record<LogBlock, RowField>> = {
   ticket_not_found: "ticket",
   ticket_forbidden: "ticket",
 };
-
-/** Có hiện "Sửa dòng này" không (192): không khi đang ghi Jira; bảng còn thay đổi thì chỉ dòng của ngày đang sửa, sang ngày khác là mất nháp. */
-export function canEditLine(input: { readonly logging: boolean; readonly lineDate: string; readonly boardDate: string | null; readonly boardDirty: boolean }): boolean {
-  return !input.logging && (!input.boardDirty || input.lineDate === input.boardDate);
-}
 
 function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
   return {

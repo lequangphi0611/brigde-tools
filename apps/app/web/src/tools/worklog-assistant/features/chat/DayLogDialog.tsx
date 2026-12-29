@@ -29,8 +29,6 @@ export function DayLogDialog({ dates, onClose, onRefresh, uncertain, onUncertain
   return (
     <LogBatchDialog
       dates={dates}
-      boardDate={null}
-      boardDirty={false}
       uncertain={uncertain}
       onEditLine={(target) => void navigate({ to: "/worklog-assistant/chat", search: { date: target.date }, state: { worklogEditRequest: editRequestOf(target, checks.current, uncertain) } })}
       onClose={onClose}

@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
-import type { DraftDayDto } from "./api.ts";
-import { boardNav, boardReducer, boardTotalView, initialBoard, isDirty, issueCount, issueText, payloadOf, sameDay, showDurationError, showIssues, showOutside, type BoardState, hasFieldError, chatFocusDate } from "./board-logic.ts";
+import type { DraftDayDto, DraftEntryDto } from "./api.ts";
+import {
+  boardNav,
+  boardProblem,
+  boardReducer,
+  boardTotalView,
+  changingFrom,
+  chatFocusDate,
+  initialBoard,
+  isDirty,
+  issueText,
+  payloadOf,
+  sameDay,
+  showDurationError,
+  showOutside,
+  textOf,
+  ticketCount,
+  type BoardState,
+  type RowField,
+} from "./board-logic.ts";
 
 const TODAY = "2026-12-11";
 const DAY: DraftDayDto = {
@@ -12,76 +30,110 @@ const DAY: DraftDayDto = {
     { id: 2, date: TODAY, logTicket: "XY-9", workRef: null, durationMinutes: null, description: "Review PR", ticketSource: "user", fromAi: true },
   ],
 };
+const entry = (id: number, patch: Partial<DraftEntryDto> = {}): DraftEntryDto => ({ ...DAY.entries[0]!, id, ...patch });
 
-const loaded = (): BoardState => boardReducer(initialBoard, { type: "reset", day: DAY });
+const loaded = (day: DraftDayDto = DAY): BoardState => boardReducer(initialBoard, { type: "reset", day });
+const edit = (s: BoardState, key: string, field: RowField, value: string) => boardReducer(s, { type: "edit", key, field, value });
+/** Response của `PUT` cho đúng những gì `s` vừa gửi, gộp lại vào `after`. */
+function save(s: BoardState, entries: DraftEntryDto[], after: BoardState = s, openKey: string | null = null): BoardState {
+  const { sent } = payloadOf(s)!;
+  return boardReducer(after, { type: "merge", day: { ...DAY, version: s.base!.version + 1, entries }, sent, openKey });
+}
 
-describe("reducer bảng nháp (095 AC-15)", () => {
+describe("reducer bảng nháp (095 AC-15, 201)", () => {
   it("reset dựng form từ bản đã lưu: Giờ dạng 1h 30m, ô trống khi null; form sạch", () => {
     const s = loaded();
-    expect(s.rows.map((r) => [r.id, r.ticket, r.ref, r.duration, r.description])).toEqual([
-      [1, "SM-1", "sao-mai/web#12", "1h 30m", "Sửa form đăng nhập"],
-      [2, "XY-9", "", "", "Review PR"],
+    expect(s.rows.map((r) => [r.key, r.ticket, r.ref, r.duration, r.description])).toEqual([
+      ["e1", "SM-1", "sao-mai/web#12", "1h 30m", "Sửa form đăng nhập"],
+      ["e2", "XY-9", "", "", "Review PR"],
     ]);
     expect(isDirty(s)).toBe(false);
-    expect(payloadOf(s)).toEqual({
-      baseVersion: 1,
-      entries: [
-        { id: 1, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 90, description: "Sửa form đăng nhập" },
-        { id: 2, logTicket: "XY-9", workRef: null, durationMinutes: null, description: "Review PR" },
-      ],
-    });
   });
 
-  it("sửa, thêm dòng → bẩn; payload có id null cho dòng mới và phút đã đọc; Huỷ thay đổi trả về bản đã lưu", () => {
-    let s = loaded();
-    s = boardReducer(s, { type: "edit", key: "e2", field: "duration", value: "1,5" });
-    s = boardReducer(s, { type: "edit", key: "e1", field: "ticket", value: "sm-2" });
-    s = boardReducer(s, { type: "add" });
-    const added = s.rows[2]!;
-    s = boardReducer(s, { type: "edit", key: added.key, field: "duration", value: "45m" });
-    s = boardReducer(s, { type: "edit", key: added.key, field: "description", value: "Họp daily" });
-    expect(isDirty(s)).toBe(true);
-    const p = payloadOf(s)!;
-    expect(p.baseVersion).toBe(1);
-    expect(p.entries.map((e) => e.id)).toEqual([1, 2, null]);
-    expect(p.entries.map((e) => e.durationMinutes)).toEqual([90, 90, 45]);
-    expect(p.entries[2]).toEqual({ id: null, logTicket: null, workRef: null, durationMinutes: 45, description: "Họp daily" });
-    const back = boardReducer(s, { type: "reset", day: s.base! });
-    expect(isDirty(back)).toBe(false);
-    expect(back.rows).toHaveLength(2);
-  });
-
-  it("xoá dòng → bẩn; dòng không đổi khi gõ lại đúng giá trị cũ → sạch", () => {
-    expect(isDirty(boardReducer(loaded(), { type: "remove", key: "e1" }))).toBe(true);
-    let s = boardReducer(loaded(), { type: "edit", key: "e1", field: "ref", value: "x" });
-    s = boardReducer(s, { type: "edit", key: "e1", field: "ref", value: "sao-mai/web#12" });
+  it("sửa, thêm dòng → bẩn; payload có id null cho dòng mới; dòng mới còn trống không gửi và không làm bẩn", () => {
+    let s = boardReducer(loaded(), { type: "add" });
     expect(isDirty(s)).toBe(false);
+    expect(payloadOf(s)!.payload.entries).toHaveLength(2);
+    s = edit(s, "e2", "duration", "1,5");
+    s = edit(s, "n1", "description", "Họp daily");
+    expect(isDirty(s)).toBe(true);
+    const { payload, sent } = payloadOf(s)!;
+    expect(payload.baseVersion).toBe(1);
+    expect(payload.entries.map((e) => [e.id, e.durationMinutes])).toEqual([[1, 90], [2, 90], [null, null]]);
+    expect(sent.map((r) => r.key)).toEqual(["e1", "e2", "n1"]);
   });
 
-  it("ô Giờ sai: không payload; lỗi hiện khi rời ô hoặc sau khi bấm Lưu; tóm tắt đếm lỗi", () => {
-    let s = boardReducer(loaded(), { type: "edit", key: "e1", field: "duration", value: "abc" });
+  it("xoá dòng → bẩn; gõ lại đúng giá trị cũ → sạch", () => {
+    expect(isDirty(boardReducer(loaded(), { type: "remove", key: "e1" }))).toBe(true);
+    expect(isDirty(edit(edit(loaded(), "e1", "ref", "x"), "e1", "ref", "sao-mai/web#12"))).toBe(false);
+  });
+
+  it("lưu xong: gộp id và phiên bản, không đổi khoá; dòng đang mở giữ chữ đang gõ, dòng đóng hiện giá trị chuẩn hoá", () => {
+    let s = boardReducer(loaded(), { type: "add" });
+    s = edit(edit(s, "n1", "ticket", "sm-2"), "n1", "duration", "1,5");
+    s = edit(s, "e1", "description", "gõ dở ");
+    const entries = [entry(1, { description: "gõ dở" }), DAY.entries[1]!, entry(7, { logTicket: "SM-2", workRef: null, durationMinutes: 90, description: "" })];
+    const merged = save(s, entries, s, "e1");
+    expect(merged.base!.version).toBe(2);
+    expect(merged.rows.map((r) => [r.key, r.id])).toEqual([["e1", 1], ["e2", 2], ["n1", 7]]);
+    expect(merged.rows[0]!.description).toBe("gõ dở ");
+    expect([merged.rows[2]!.ticket, merged.rows[2]!.duration, merged.rows[2]!.savedTicket]).toEqual(["SM-2", "1h 30m", "SM-2"]);
+    expect(isDirty(merged)).toBe(false);
+    // Đóng dòng: hiện đúng chữ server đã cắt.
+    expect(boardReducer(merged, { type: "close", key: "e1" }).rows[0]!.description).toBe("gõ dở");
+  });
+
+  it("gõ tiếp trong lúc đang lưu thì chữ mới còn và bảng còn bẩn", () => {
+    const sentAt = edit(loaded(), "e1", "description", "a");
+    const later = edit(sentAt, "e1", "description", "ab");
+    const merged = save(sentAt, [entry(1, { description: "a" }), DAY.entries[1]!], later);
+    expect(merged.rows[0]!.description).toBe("ab");
+    expect(isDirty(merged)).toBe(true);
+  });
+
+  it("đọc lại cùng ngày giữ khoá của dòng vừa lưu và dòng mới còn trống", () => {
+    let s = edit(boardReducer(loaded(), { type: "add" }), "n1", "description", "x");
+    s = save(s, [...DAY.entries, entry(7, { description: "x" })]);
+    s = boardReducer(s, { type: "add" });
+    s = boardReducer(s, { type: "reset", day: { ...DAY, version: 3, entries: [entry(7)] } });
+    expect(s.rows.map((r) => r.key)).toEqual(["n1", "n2"]);
+    expect(boardReducer(s, { type: "reset", day: { ...DAY, date: "2026-12-10" } }).rows.map((r) => r.key)).toEqual(["e1", "e2"]);
+  });
+
+  it("hoàn tác: trả chữ của dòng; dòng đã xoá quay lại đúng chỗ, là dòng mới", () => {
+    const s = loaded();
+    const back = boardReducer(edit(s, "e1", "duration", "2h"), { type: "revert", key: "e1", text: textOf(s.rows[0]!) });
+    expect(isDirty(back)).toBe(false);
+    const removed = boardReducer(s, { type: "remove", key: "e1" });
+    const restored = boardReducer(removed, { type: "restore", index: 0, text: textOf(s.rows[0]!) });
+    expect(restored.rows.map((r) => [r.id, r.ticket])).toEqual([[null, "SM-1"], [2, "XY-9"]]);
+    expect(isDirty(restored)).toBe(true);
+  });
+
+  it("ô Giờ sai: không payload; lỗi hiện khi rời ô hoặc khi tới lúc lưu", () => {
+    let s = edit(loaded(), "e2", "duration", "abc");
     expect(payloadOf(s)).toBeNull();
-    expect(showDurationError(s, s.rows[0]!)).toBe(false);
-    s = boardReducer(s, { type: "blur", key: "e1" });
-    expect(showDurationError(s, s.rows[0]!)).toBe(true);
-    expect(showIssues(s)).toBe(false);
+    expect(showDurationError(s.rows[1]!)).toBe(false);
     s = boardReducer(s, { type: "attempt" });
-    expect(showIssues(s)).toBe(true);
-    expect(issueCount(s)).toBe(1);
+    expect(showDurationError(s.rows[1]!)).toBe(true);
+    expect(boardProblem(s)).toEqual({ kind: "rows", count: 1, key: "e2", no: 2, field: "duration", what: "duration" });
+    expect(boardProblem(edit(s, "e1", "duration", "x"))).toMatchObject({ count: 2, no: 1 });
   });
 
-  it("400 invalid_draft: lỗi gắn vào ô theo path; sửa ô thì lỗi ô đó mất; path lạ / entries → lỗi cả form", () => {
-    let s = boardReducer(loaded(), { type: "edit", key: "e1", field: "ticket", value: "SM 2" });
-    s = boardReducer(s, { type: "invalid", issues: [{ path: "entries.0.logTicket", code: "invalid_ticket" }, { path: "entries", code: "too_many_entries" }] });
+  it("400 invalid_draft: lỗi gắn vào dòng đã gửi theo path; sửa ô thì lỗi ô đó và lỗi cả form mất", () => {
+    let s = edit(loaded(), "e1", "ticket", "SM 2");
+    const { sent } = payloadOf(s)!;
+    s = boardReducer(s, { type: "invalid", sent, issues: [{ path: "entries.0.logTicket", code: "invalid_ticket" }, { path: "entries", code: "too_many_entries" }] });
     expect(s.issues).toEqual([
       { rowKey: "e1", field: "ticket", path: "entries.0.logTicket", code: "invalid_ticket" },
       { rowKey: null, field: "form", path: "entries", code: "too_many_entries" },
     ]);
-    expect(issueCount(s)).toBe(2);
+    expect(boardProblem(s)).toMatchObject({ kind: "rows", no: 1, what: "ticket" });
     expect(issueText(s.issues[0]!)).toBe("Ticket không đúng dạng khoá Jira, vd ABC-123.");
-    expect(issueText(s.issues[1]!)).toBe("Tối đa 30 dòng mỗi ngày.");
-    s = boardReducer(s, { type: "edit", key: "e1", field: "ticket", value: "SM-2" });
-    expect(s.issues.map((i) => i.field)).toEqual(["form"]);
+    s = edit(s, "e1", "ticket", "SM-2");
+    expect(s.issues).toEqual([]);
+    expect(boardProblem(s)).toBeNull();
+    expect(boardProblem(boardReducer(s, { type: "invalid", sent, issues: [{ path: "entries", code: "too_many_entries" }] }))).toMatchObject({ kind: "form" });
   });
 
   it("issueText: too_long theo trường; mã lạ → câu chung", () => {
@@ -90,33 +142,24 @@ describe("reducer bảng nháp (095 AC-15)", () => {
     expect(issueText({ rowKey: "e1", field: "row", path: "entries.0.id", code: "duplicate_entry" })).toBe("Giá trị không hợp lệ.");
   });
 
-  it("lưu 200 dựng form từ response + câu đã lưu; 409 giữ form, ghi phiên bản hiện tại", () => {
-    const edited = boardReducer(loaded(), { type: "edit", key: "e2", field: "duration", value: "2h" });
-    const conflict = boardReducer(edited, { type: "conflict", version: 2 });
-    expect(conflict.conflict).toEqual({ version: 2 });
-    expect(conflict.rows[1]!.duration).toBe("2h");
-    expect(isDirty(conflict)).toBe(true);
-    const v2: DraftDayDto = { ...DAY, version: 2, entries: [DAY.entries[0]!, { ...DAY.entries[1]!, durationMinutes: 120 }] };
-    const saved = boardReducer(edited, { type: "saved", changed: true, day: v2 });
-    expect(saved.saved).toEqual({ changed: true });
-    expect(saved.base).toBe(v2);
-    expect(isDirty(saved)).toBe(false);
-    expect(saved.rows[1]!.duration).toBe("2h");
+  it("409 giữ form, ghi phiên bản hiện tại", () => {
+    const s = boardReducer(edit(loaded(), "e2", "duration", "2h"), { type: "conflict", version: 2 });
+    expect(s.conflict).toEqual({ version: 2 });
+    expect(s.rows[1]!.duration).toBe("2h");
+    expect(isDirty(s)).toBe(true);
   });
 
   it("thêm dòng dừng ở 30", () => {
-    let s = boardReducer(initialBoard, { type: "reset", day: { ...DAY, entries: [] } });
+    let s = loaded({ ...DAY, entries: [] });
     for (let i = 0; i < 31; i++) s = boardReducer(s, { type: "add" });
     expect(s.rows).toHaveLength(30);
   });
 
   it("dấu Ngoài bộ rule chỉ khi ô Ticket còn là ticket đã lưu", () => {
-    const day: DraftDayDto = { ...DAY, entries: [{ ...DAY.entries[0]!, logTicket: "QQ-5", ticketSource: "outside" }] };
-    let s = boardReducer(initialBoard, { type: "reset", day });
+    let s = loaded({ ...DAY, entries: [{ ...DAY.entries[0]!, logTicket: "QQ-5", ticketSource: "outside" }] });
     expect(showOutside(s.rows[0]!)).toBe(true);
-    s = boardReducer(s, { type: "edit", key: "e1", field: "ticket", value: "qq-5" });
-    expect(showOutside(s.rows[0]!)).toBe(true);
-    s = boardReducer(s, { type: "edit", key: "e1", field: "ticket", value: "SM-1" });
+    expect(showOutside(edit(s, "e1", "ticket", "qq-5").rows[0]!)).toBe(true);
+    s = edit(s, "e1", "ticket", "SM-1");
     expect(showOutside(s.rows[0]!)).toBe(false);
   });
 
@@ -124,6 +167,32 @@ describe("reducer bảng nháp (095 AC-15)", () => {
     expect(sameDay(DAY, { ...DAY })).toBe(true);
     expect(sameDay(DAY, { ...DAY, version: 2 })).toBe(false);
     expect(sameDay(null, DAY)).toBe(false);
+  });
+});
+
+describe("201 mã đang sửa và câu đếm dòng", () => {
+  const three = loaded({ ...DAY, entries: [entry(1, { durationMinutes: 60 }), entry(2, { logTicket: "SM-2" }), entry(3, { durationMinutes: 120 })] });
+  const count = (s: BoardState, i = 0) => ticketCount(s.rows, s.rows[i]!);
+
+  it("từ hai dòng cùng ticket đã lưu mới có câu đếm; tổng theo ô đang hiện", () => {
+    expect(count(three)).toBe("SM-1 có 2 dòng, tổng 3h");
+    expect(count(three, 1)).toBeNull();
+    expect(count(edit(three, "e3", "duration", ""))).toBe("SM-1 có 2 dòng, tổng 1h (1 dòng thiếu giờ chưa tính)");
+    expect(count(edit(three, "e3", "duration", "abc"))).toBe("SM-1 có 2 dòng, tổng 1h (1 dòng sai giờ chưa tính)");
+  });
+
+  it("dòng đang đổi mã và dòng mới chưa lưu không tính", () => {
+    expect(count(edit(three, "e3", "ticket", "SM-9"))).toBeNull();
+    expect(count(edit(three, "e3", "ticket", " sm-1 "))).toBe("SM-1 có 2 dòng, tổng 3h");
+    const added = edit(boardReducer(three, { type: "add" }), "n1", "ticket", "SM-1");
+    expect(count(added)).toBe("SM-1 có 2 dòng, tổng 3h");
+  });
+
+  it("changingFrom: chỉ khi ô là mã khác mã đã lưu", () => {
+    expect(changingFrom(three.rows[0]!)).toBeNull();
+    expect(changingFrom(edit(three, "e1", "ticket", "sm-1").rows[0]!)).toBeNull();
+    expect(changingFrom(edit(three, "e1", "ticket", "SM-9").rows[0]!)).toBe("SM-1");
+    expect(changingFrom(edit(three, "e1", "ticket", "").rows[0]!)).toBeNull();
   });
 });
 
@@ -136,77 +205,32 @@ describe("tổng live (095 AC-15)", () => {
     expect(boardTotalView(loaded().rows, null)).toEqual({ draftMinutes: 90, loggedSeconds: null, total: "Tổng: 1h 30m", detail: "Chỉ gồm nháp, chưa gồm giờ đã log." });
   });
   it("ô Giờ sai không cộng, ghi rõ", () => {
-    const s = boardReducer(loaded(), { type: "edit", key: "e1", field: "duration", value: "abc" });
+    const s = edit(loaded(), "e1", "duration", "abc");
     expect(boardTotalView(s.rows, 0).detail).toBe("Đã log 0h · Nháp 0h · 1 dòng thiếu giờ chưa tính · ô Giờ sai chưa tính");
   });
 });
 
 describe("thanh ngày của bảng (UI-5 làm rõ 9, 12)", () => {
   it("hôm nay: Ngày sau và Hôm nay vô hiệu", () => {
-    expect(boardNav({ date: TODAY, today: TODAY, dirty: false })).toEqual({
+    expect(boardNav({ date: TODAY, today: TODAY })).toEqual({
       label: "Thứ Sáu, 11/12/2026",
       isToday: true,
       prev: { enabled: true, date: "2026-12-10" },
       next: { enabled: false },
       today: { enabled: false },
-      lockedByDirty: false,
     });
   });
   it("ngày trước: ba nút bật", () => {
-    expect(boardNav({ date: "2026-12-10", today: TODAY, dirty: false })).toMatchObject({ prev: { enabled: true, date: "2026-12-09" }, next: { enabled: true, date: TODAY }, today: { enabled: true, date: TODAY } });
-  });
-  it("form bẩn: mọi nút khoá + câu nhắc", () => {
-    expect(boardNav({ date: "2026-12-10", today: TODAY, dirty: true })).toMatchObject({ prev: { enabled: false }, next: { enabled: false }, today: { enabled: false }, lockedByDirty: true });
+    expect(boardNav({ date: "2026-12-10", today: TODAY })).toMatchObject({ prev: { enabled: true, date: "2026-12-09" }, next: { enabled: true, date: TODAY }, today: { enabled: true, date: TODAY } });
   });
   it("chưa biết today hoặc ngày sai: không bước được", () => {
-    expect(boardNav({ date: TODAY, today: null, dirty: false })).toMatchObject({ prev: { enabled: false }, next: { enabled: false }, today: { enabled: false } });
-    expect(boardNav({ date: "hom-nay", today: TODAY, dirty: false })).toMatchObject({ label: "Hôm nay", prev: { enabled: false }, today: { enabled: true, date: TODAY } });
+    expect(boardNav({ date: TODAY, today: null })).toMatchObject({ prev: { enabled: false }, next: { enabled: false }, today: { enabled: false } });
+    expect(boardNav({ date: "hom-nay", today: TODAY })).toMatchObject({ label: "Hôm nay", prev: { enabled: false }, today: { enabled: true, date: TODAY } });
   });
 });
 
-describe("192 Huỷ thay đổi và Hoàn tác", () => {
-  const edited = (): BoardState => boardReducer(loaded(), { type: "edit", key: "e1", field: "description", value: "đang gõ" });
-  const discarded = (): BoardState => boardReducer(edited(), { type: "discard" });
-
-  it("huỷ trả form về bản đã lưu, hoàn tác lấy lại đúng form trước đó", () => {
-    const s = discarded();
-    expect([isDirty(s), s.discarded !== null]).toEqual([false, true]);
-    const back = boardReducer(s, { type: "undo_discard" });
-    expect(back.rows[0]!.description).toBe("đang gõ");
-    expect([isDirty(back), back.discarded]).toEqual([true, null]);
-  });
-
-  it("form sạch bấm huỷ (chỉ xoá lỗi) thì không có gì để hoàn tác", () => {
-    expect(boardReducer(loaded(), { type: "discard" }).discarded).toBeNull();
-  });
-
-  it("sửa tiếp, thêm, xoá, lưu hay sang ngày khác thì hết hoàn tác", () => {
-    const actions = [
-      { type: "edit", key: "e1", field: "ticket", value: "SM-3" },
-      { type: "add" },
-      { type: "remove", key: "e1" },
-      { type: "saved", changed: false, day: DAY },
-      { type: "reset", day: { ...DAY, date: "2026-12-10" } },
-    ] as const;
-    for (const action of actions) expect(boardReducer(discarded(), action).discarded, action.type).toBeNull();
-  });
-
-  it("server trả bản mới cùng ngày thì còn hoàn tác, và giữ phiên bản gốc cũ để lưu không đè bản mới", () => {
-    const s = boardReducer(discarded(), { type: "reset", day: { ...DAY, version: 2 } });
-    expect(boardReducer(s, { type: "undo_discard" }).base!.version).toBe(1);
-  });
-});
-
-describe("192 bảng khi có lỗi, khi AI trả lời, và chép tham chiếu", () => {
-  it("chỉ có chỗ để tới khi lỗi gắn vào ô", () => {
-    expect(hasFieldError(loaded())).toBe(false);
-    const bad = boardReducer(boardReducer(loaded(), { type: "edit", key: "e1", field: "duration", value: "abc" }), { type: "attempt" });
-    expect(hasFieldError(bad)).toBe(true);
-    expect(hasFieldError(boardReducer(loaded(), { type: "invalid", issues: [{ path: "entries", code: "too_many_entries" }] }))).toBe(false);
-    expect(hasFieldError(boardReducer(loaded(), { type: "invalid", issues: [{ path: "entries.0.logTicket", code: "invalid_ticket" }] }))).toBe(true);
-  });
-
-  it("lượt chat chuyển ngày chỉ khi bảng không còn thay đổi chưa lưu", () => {
+describe("192 khi AI trả lời", () => {
+  it("lượt chat chuyển ngày chỉ khi bảng không bận", () => {
     expect(chatFocusDate("2026-12-10", TODAY, false)).toBe("2026-12-10");
     expect(chatFocusDate("2026-12-10", TODAY, true)).toBeNull();
     expect(chatFocusDate(TODAY, TODAY, false)).toBeNull();

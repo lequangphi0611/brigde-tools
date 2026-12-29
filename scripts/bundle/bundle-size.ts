@@ -15,7 +15,7 @@ export interface BundleBudget {
 
 export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
   shared: 160,
-  tools: { admin: 210, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 265 },
+  tools: { admin: 210, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 268 },
   css: 34,
 };
 

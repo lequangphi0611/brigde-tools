@@ -9,15 +9,19 @@ import styles from "./LeaveGuard.module.css";
 
 /**
  * Chặn rời trang khi còn thay đổi chưa lưu (190 B2): link và nút back trong app hiện hộp hỏi, tải lại / đóng tab để trình duyệt hỏi.
- * Đặt trong trang giữ thay đổi; `dirty` là cờ của form. Đăng xuất không đi qua router nên đăng ký thêm cùng câu hỏi đó (192 AC-11).
+ * Đặt trong trang giữ thay đổi; `dirty` là cờ của form. Trang tự lưu (201) đưa thêm `trySave`: chỉ hỏi khi lưu không được. Đăng xuất không đi qua router nên đăng ký thêm cùng câu hỏi đó (192 AC-11).
  */
-export function LeaveGuard({ dirty }: { readonly dirty: boolean }) {
+export function LeaveGuard({ dirty, trySave }: { readonly dirty: boolean; readonly trySave?: () => Promise<boolean> }) {
+  const save = useRef(trySave);
+  save.current = trySave;
   const opener = useRef<Element | null>(null);
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next, action }) => {
       const block = shouldBlockLeave({ dirty, action, from: current, to: next });
-      if (block) opener.current = document.activeElement;
-      return block;
+      if (!block) return false;
+      opener.current = document.activeElement;
+      // 201: trang tự lưu được thì lưu rồi đi, không hỏi.
+      return save.current === undefined ? true : save.current().then((saved) => !saved);
     },
     enableBeforeUnload: () => dirty,
     withResolver: true,
@@ -31,7 +35,7 @@ export function LeaveGuard({ dirty }: { readonly dirty: boolean }) {
   );
   useEffect(() => {
     if (!dirty) return;
-    const unregister = registerLeaveQuestion(asker.ask);
+    const unregister = registerLeaveQuestion(async () => (save.current !== undefined && (await save.current()) ? true : asker.ask()));
     return () => {
       unregister();
       asker.reply(false);

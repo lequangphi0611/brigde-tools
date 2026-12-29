@@ -537,7 +537,7 @@ test("203 AC-6 Hộp đã cũ: tab khác vừa chuyển dòng A thì bấm log k
 
   const other = await context.newPage();
   await openBoard(other);
-  await entryMove(other, 1).click();
+  await openEntryMove(other, 1);
   await mv(other, "to-yesterday").click();
   await expectDay(page.request, YESTERDAY, [X, A]);
   await other.close();

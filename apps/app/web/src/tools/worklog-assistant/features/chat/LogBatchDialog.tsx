@@ -9,7 +9,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { copy } from "./chat-copy.ts";
 import type { EditTarget } from "./edit-request.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
-import { noticeForFlavor, canEditLine, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
+import { noticeForFlavor, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
 import { isRepeatClick, joinedView, moveFailureView, movedInBoxView, recheckDates, targetSelected, type MoveNoticeView } from "./move-day-logic.ts";
@@ -20,9 +20,6 @@ import { useMoveDraft } from "./use-move-draft.ts";
 import type { LogBatchPreviewDto, LogBatchResultDto } from "./api.ts";
 
 interface LogBatchDialogProps {
-  /** Ngày đang mở trên bảng và còn thay đổi chưa lưu không: quyết dòng nào được "Sửa dòng này". */
-  readonly boardDate: string | null;
-  readonly boardDirty: boolean;
   /** 203: dòng "không rõ đã ghi chưa" mà trang đang giữ (AC-10). */
   readonly uncertain: UncertainLines;
   readonly onEditLine: (target: EditTarget) => void;
@@ -66,7 +63,7 @@ const t = copy.logBatch;
  * Hộp xác nhận và kết quả log lên Jira (096 UI-2): `Dialog` `wide`, `data-state` = checking | ready | logging | done | error. Đầu (tiêu đề,
  * focus đầu để Enter không ghi Jira), thân cuộn (vùng alert, tóm tắt, ngày, ticket, dòng; hoặc kết quả theo dòng), chân đứng yên (nút).
  */
-export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEditLine, onClose, onRefresh, onChecked, onLogged, onMoved }: LogBatchDialogProps) {
+export function LogBatchDialog({ dates, uncertain, onEditLine, onClose, onRefresh, onChecked, onLogged, onMoved }: LogBatchDialogProps) {
   const titleId = useId();
   const summaryId = useId();
   const resultSummaryId = useId();
@@ -256,7 +253,7 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
             onMoveNow={(from, ids) => {
               if (preview !== null) void runMove(from, addDays(preview.today, -1), ids);
             }}
-            canEdit={(date) => canEditLine({ logging, lineDate: date, boardDate, boardDirty })}
+            canEdit={() => !logging}
             onEditLine={onEditLine}
           />
         ) : null}
@@ -276,12 +273,6 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
             <span>{t.overLimit}</span>
           </p>
         ) : null}
-        {showSelection && boardDirty ? (
-          <p className={`${styles.footNote} ${styles.warning} t-meta`} data-testid="worklog-log-draft-dirty">
-            <IconWarn />
-            <span>{copy.composer.logBlockedDirty}</span>
-          </p>
-        ) : null}
         {showSelection ? (
           <p className={`${styles.footNote} ${styles.warning} t-meta`} data-testid="worklog-log-irreversible">
             <IconWarn />
@@ -294,10 +285,10 @@ export function LogBatchDialog({ dates, boardDate, boardDirty, uncertain, onEdit
               <Button
                 variant="primary"
                 data-testid="worklog-log-confirm"
-                disabled={logging || move.pending || boardDirty || !view.canConfirm}
+                disabled={logging || move.pending || !view.canConfirm}
                 {...(logging ? { "aria-busy": true } : {})}
                 onClick={(e) => {
-                  if (isRepeatClick(e.detail) || logging || move.pending || boardDirty || view.payload === null) return;
+                  if (isRepeatClick(e.detail) || logging || move.pending || view.payload === null) return;
                   setMoved(null);
                   b.confirm(view.payload);
                 }}

@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ChatMessageDto, ChatTableDto } from "./api.ts";
 import { copy } from "./chat-copy.ts";
@@ -10,15 +9,13 @@ import { useScrollable } from "./use-scrollable.ts";
 interface ChatTableProps {
   readonly message: ChatMessageDto;
   readonly table: ChatTableDto;
-  /** Bảng nháp còn thay đổi chưa lưu: link "Xem nháp hiện tại" khoá (UI-5 làm rõ 9). */
-  readonly linkLocked: boolean;
 }
 
 /**
  * Bảng trong chat (095 D-8 bước 7, UI-1): ảnh chụp lúc AI trả lời, không cập nhật về sau. Năm cột; dòng thêm/sửa tô sáng, dòng đã xoá chữ
  * muted; mỗi ngày bị chạm một dòng Tổng ở `tfoot` (ô gộp, không phải tiêu đề cột). Dưới bảng: giờ chụp + link "Xem nháp hiện tại".
  */
-export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
+export function ChatTable({ message, table }: ChatTableProps) {
   const c = copy.table.columns;
   const date = openDraftDate(message);
   const scroll = useScrollable();
@@ -99,7 +96,6 @@ export function ChatTable({ message, table, linkLocked }: ChatTableProps) {
             search={{ date }}
             className={`${styles.link} t-meta`}
             data-testid="worklog-chat-table-open-draft"
-            {...(linkLocked ? { "aria-disabled": "true", onClick: (e: MouseEvent) => e.preventDefault() } : {})}
           >
             {copy.table.openDraft}
           </Link>

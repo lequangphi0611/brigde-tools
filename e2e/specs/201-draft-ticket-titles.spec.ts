@@ -1001,7 +1001,7 @@ test("AC-12 Tự lưu nháp: bấm Log hay chuyển ngày khi còn chữ chưa l
   await page.getByTestId("worklog-chat-input").fill("今日の作業を確認して");
   await page.getByTestId("worklog-chat-send").click();
   await page.clock.resume();
-  await expect(page.getByTestId("worklog-chat-message").filter({ hasText: "Mình chỉ giúp soạn log work." })).toBeVisible(T10);
+  await expect(page.getByTestId("worklog-chat-message").filter({ hasText: "Mình chỉ giúp soạn log work" })).toBeVisible(T10);
   expect(posts, "gửi đúng một lần, sau khi đã gửi lệnh lưu").toEqual([before + 1]);
   await savedOnce(before);
 

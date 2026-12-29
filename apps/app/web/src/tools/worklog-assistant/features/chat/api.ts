@@ -756,3 +756,39 @@ export function moveOutcomeOf(r: { readonly status: number; readonly json: unkno
 export async function postMoveDrafts(payload: MovePayload): Promise<MoveOutcome> {
   return moveOutcomeOf(await call(`${BASE}/drafts/move`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
 }
+
+// ---- 201: tiêu đề ticket của bảng nháp (`GET /ticket-titles`) ----
+
+export interface TicketTitleDto {
+  readonly key: string;
+  readonly status: "ok" | "not_found" | "forbidden" | "unchecked";
+  readonly summary: string | null;
+}
+
+/** `blocked` = 409 (chưa có địa chỉ, chưa kết nối, token hỏng); `failed` = không có trả lời dùng được. */
+export type TicketTitlesOutcome =
+  | { readonly kind: "ok"; readonly tickets: readonly TicketTitleDto[]; readonly stopped: boolean }
+  | { readonly kind: "blocked"; readonly reason: "jira_url_not_set" | "not_connected" | "needs_reentry" }
+  | { readonly kind: "failed" };
+
+const TITLE_STATUSES: readonly string[] = ["ok", "not_found", "forbidden", "unchecked"];
+
+function parseTitle(x: unknown): TicketTitleDto | null {
+  if (!isObject(x) || typeof x.key !== "string" || typeof x.status !== "string" || !TITLE_STATUSES.includes(x.status) || !isStrOrNull(x.summary)) return null;
+  return { key: x.key, status: x.status as TicketTitleDto["status"], summary: x.summary };
+}
+
+export function ticketTitlesOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): TicketTitlesOutcome {
+  if (r === null || !isObject(r.json)) return { kind: "failed" };
+  if (r.status === 409) {
+    const error = r.json.error;
+    return error === "jira_url_not_set" || error === "not_connected" || error === "needs_reentry" ? { kind: "blocked", reason: error } : { kind: "failed" };
+  }
+  if (r.status !== 200) return { kind: "failed" };
+  const tickets = parseList(r.json.tickets, parseTitle);
+  return tickets === null ? { kind: "failed" } : { kind: "ok", tickets, stopped: r.json.stopped !== null && r.json.stopped !== undefined };
+}
+
+export async function fetchTicketTitles(keys: readonly string[], signal: AbortSignal): Promise<TicketTitlesOutcome> {
+  return ticketTitlesOutcomeOf(await call(`${BASE}/ticket-titles?keys=${keys.map(encodeURIComponent).join(",")}`, { headers: { accept: "application/json" } }, signal));
+}
