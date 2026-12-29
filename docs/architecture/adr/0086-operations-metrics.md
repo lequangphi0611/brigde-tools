@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`). 221 (lỗi) và 222 (tốc độ, máy) bổ sung vào ADR này.
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"). 222 (tốc độ, máy) bổ sung sau.
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -20,11 +20,25 @@ User chọn **mức B**: số đếm theo người, tool, ngày; chi tiết từ
 7. **Số đo không được làm hỏng việc chính.** Ghi hỏng thì bỏ lượt đó, in một dòng log, response giữ nguyên. Ghi thẳng vào DB trong một transaction riêng, sau khi route đã ghi xong phần của nó. Cách này chỉ dành cho lượt dùng, vì lượt dùng do người bấm nên thưa.
 8. **Không phát tín hiệu đẩy** cho lượt dùng: tín hiệu sẽ cho tab admin biết ai vừa làm gì, và làm mọi tab tải lại vô ích.
 
-## Ràng buộc cho 221 và 222
-- Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Cần móc bao quanh handler.
+## Bổ sung 221: lỗi của app (2026-12-29)
+9. **Bốn loại:** app tự hỏng, hệ ngoài hỏng, trang web hỏng ở máy người dùng, người dùng thao tác bị từ chối. Chỉ lưu giờ, người, tool, loại, mã, chỗ xảy ra. Mọi mã đi qua một khuôn `snake_case`; thứ không đúng khuôn bị bỏ, nên thông điệp lỗi, tên hay nội dung không vào được dù nơi báo có sơ ý.
+10. **Hai nguồn.** Móc bao quanh mọi route đọc response lỗi và lỗi bị ném. Việc không hiện ra ở response thì tự báo qua port `ErrorReporter` (`shared/ports`), vì tool không import được context gốc. Cổng Jira được bọc để báo thay cho use case: nhiều use case nuốt lỗi Jira rồi trả 200. Người và chỗ xảy ra lấy từ request đang xử lý (`AsyncLocalStorage`); việc chạy nền phải khai rõ, vì timer do một request đánh thức cũng thừa kế request đó.
+11. **Gom RAM rồi ghi,** khác mục 7: lỗi hay được báo từ trong transaction của việc khác, và lúc DB bị khoá là lúc nhiều lỗi nhất. Một giây sau lỗi đầu tiên thì ghi cả nhóm; hỏng thì giữ lại, thử lại sau 5, 30, rồi mỗi 60 giây. Trần 500 dòng chờ.
+12. **Dòng chi tiết gộp lần lặp** trong 10 phút, tối đa 300 dòng mỗi người mỗi ngày, giữ 30 ngày. Số đếm theo (ngày, người, tool, loại, mã) giữ 365 ngày và không có trần.
+13. **Web chỉ gửi mã trong danh sách và vị trí trong file JS đã build.** Không nhận chữ tự do. Vị trí là vị trí trong code của app, không phải màn hình hay dữ liệu.
+
+Đã loại:
+- **Chỉ đọc response:** sót mọi chỗ route trả 200 dù Jira hỏng.
+- **Bọc mọi cổng hệ ngoài:** GitHub, Slack và AI có thử lại nhiều lần bên trong; ghi từng lần gọi thì ra lỗi không ai gặp. Tỷ lệ lần gọi hỏng là việc của 222.
+- **Đọc lại file log:** log đã có mã, nhưng dạng dòng đổi theo từng tool và file bị cắt.
+
+Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) thì mất lỗi của khoảng một giây cuối, lâu hơn nếu DB đang hỏng. Route mới không phải khai gì; mã lỗi hệ ngoài mới của route phải thêm vào `EXTERNAL_CODES`, quên thì response 5xx bị tính là app hỏng còn 4xx là lỗi thao tác.
+
+## Ràng buộc cho 222
+- Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
 - 222 phải gộp trong RAM theo giờ rồi mới ghi: `GET` hỏi lại định kỳ nhiều hơn lượt dùng rất nhiều. Tách riêng các route chờ GitHub hay AI, nếu không ngưỡng "chậm hơn 2 giây" luôn vượt.
 - `POST /api/usage` đứng ngoài thống kê lỗi và tốc độ.
-- 221 không suy lỗi chỉ từ mã HTTP: log cả lô lên Jira trả 200 dù từng dòng hỏng, và job dịch hỏng không có request nào.
+- Đã có sẵn từ 221: móc `ApiAround` của `createApiRouter` (chỉ nhận một móc; thêm móc thứ hai thì gộp như `afterWrites`), và lớp bọc cổng Jira ở `composition-root.ts`.
 
 ## Phương án đã loại
 - **Đếm số kết nối đẩy (SSE) làm "cùng lúc":** tab để quên cả ngày vẫn có kết nối, trái luật "tab để quên không tính".
