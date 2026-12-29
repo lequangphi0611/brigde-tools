@@ -340,6 +340,21 @@ Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/
 | 128 ✅ | `pnpm verify` đỏ khi story ✅ ngoài tập miễn đóng băng lúc bật kiểm thiếu Mục nháp hoặc "không có note" | `scripts/` | – | S | 122, 127 |
 | 129 ✅ | Tab mở từ trước deploy được gợi ý "Có bản mới — Tải lại" (không tự tải lại) | shell web + `server` | có | S–M | 126 |
 
+## Log work đúng ngày, dễ soát, tự log theo giờ hẹn — epic worklog-auto-log (approved 2026-12-29)
+
+Chi tiết: [epics/worklog-auto-log.md](epics/worklog-auto-log.md). Giao mọi story trong một PR.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 200 | (Bugfix) Hết khoảng trắng khi cuộn lúc chat có bảng worklog đã log | web | – | S | 101 |
+| 201 | Bảng nháp hiện title ticket; dòng cùng ticket đứng thành một nhóm có tổng giờ, vẫn là worklog riêng trên Jira. Không đọc được title thì vẫn soạn và log được | Worklog | có | M | 095, 096 |
+| 202 | Tin nhắn thiếu ngày: chat nói rõ ngày đang đoán và cho đổi bằng một lần bấm; đang mở bảng ngày nào thì tính tới ngày đó | Worklog | có | M | 095 |
+| 203 | Chuyển dòng nháp, hoặc cả ngày, sang ngày khác ngay ở bảng nháp và hộp xác nhận; hộp nói rõ "hôm nay" hay "hôm qua" | Worklog | có | M | 096, 202 |
+| 204 | Chuyển ngày một worklog đã log, có xác nhận, chỉ với worklog của chính mình. Jira từ chối thì nói lý do và đưa link | Worklog | có | M | 089, 090, 203 |
+| 205 | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Bảng nháp cho thấy ngày này sẽ log lúc nào, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |
+| 206 | Tới giờ hẹn, log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
+| 207 | Hoàn tác lần tự log vừa rồi: xoá đúng worklog tool vừa tạo, đưa dòng về nháp | Worklog | có | M | 206 |
+
 ---
 
 ## Đường cắt nếu cần ra MVP sớm hơn

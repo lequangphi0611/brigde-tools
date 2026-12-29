@@ -24,6 +24,7 @@ Thêm tool mới: skill `/roadmap` thêm một dòng vào bảng này; định d
 | [epics/issue-split-view.md](epics/issue-split-view.md) | Xem issue chia đôi (tool translator) |
 | [epics/relevant-inbox.md](epics/relevant-inbox.md) | Chuông và Inbox theo từng người: liên quan tới tôi, Quan tâm, Ghim, panel không modal (tool translator) |
 | [epics/release-notes.md](epics/release-notes.md) | Có gì mới sau mỗi lần deploy: note theo góc người dùng, modal hiện một lần (nền tảng, mọi tool) |
+| [epics/worklog-auto-log.md](epics/worklog-auto-log.md) | Log work đúng ngày, dễ soát, tự log theo giờ hẹn (tool worklog-assistant) |
 
 ## Sổ story
 

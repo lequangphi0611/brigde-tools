@@ -1,6 +1,6 @@
 # Epic: Log work đúng ngày, dễ soát, tự log theo giờ hẹn (worklog-auto-log)
 
-Trạng thái: draft (chờ user trả lời mục 8, rồi duyệt GATE 1–3)
+Trạng thái: approved (2026-12-29)
 Ngày: 2026-12-29
 Loại: epic trong tool Worklog Assistant đã có. Lộ trình gốc: `docs/product/tools/worklog-assistant/roadmap.md`.
 
@@ -8,7 +8,8 @@ Loại: epic trong tool Worklog Assistant đã có. Lộ trình gốc: `docs/pro
 
 | Ngày | Quyết định | Ai chốt |
 |---|---|---|
-| 2026-12-29 | User nêu bốn yêu cầu (mục 1). Orchestrator soạn chung discovery, phương án, lộ trình trong một bản nháp để user duyệt một lượt | chờ user |
+| 2026-12-29 | User nêu bốn yêu cầu (mục 1). Orchestrator soạn chung discovery, phương án, lộ trình trong một bản nháp để user duyệt một lượt | orchestrator |
+| 2026-12-29 | (1) **AI chỉ soạn nháp; người dùng tự hẹn giờ log**, tới giờ code chỉ log dòng sạch (hướng C). (2) Giờ log do người dùng cấu hình: một giờ trong ngày, hoặc đầu giờ ngày hôm sau vì nháp chưa soạn hết. (3) Ticket trùng: nhóm khi xem, log vẫn tách từng worklog. (4) Trên Jira công ty, sửa và xoá được worklog của chính mình. (5) **Giao mọi story cùng một lần, không dùng thử:** bỏ cổng K1, K2 và chế độ chạy thử | user |
 
 ## 1. Vấn đề
 
@@ -36,7 +37,7 @@ Member log work và admin (`docs/product/users.md`). Dùng cuối ngày hoặc *
 1. **V1 đảo hai quyết định đã chốt.** Vision ghi "Tự log theo lịch không cần người bấm" là ngoài phạm vi, và GATE 1 yêu cầu mọi lần ghi Jira có bước xác nhận. Cần user chốt lại rõ ràng, kèm ADR.
 2. **V1 làm V3 nặng hơn nếu làm trước.** Hôm nay hộp xác nhận là chốt chặn cuối của lỗi nhầm ngày. Vì vậy phải có đường sửa ngày trước, tự log sau.
 3. **V1 không chữa "quên soạn nháp".** Tới giờ mà nháp trống thì không có gì để log. Lúc đó phải nhắc, không được im lặng.
-4. **Chưa có bằng chứng về nháp bị bỏ quên.** Kiểm rẻ: thanh nháp chưa log của tool đang liệt kê bao nhiêu ngày cũ. Gần như không có thì V1 chỉ bớt một lần bấm.
+4. **Chưa có bằng chứng về nháp bị bỏ quên.** User đã cân nhắc và chọn làm luôn.
 5. **Gộp thật nhiều dòng thành một worklog có giá phải trả:** mất mô tả từng việc, và mất cặp "AI soạn, người sửa" mà phần học từ lần sửa (099) dùng. Dự án kiểu B log nhiều việc vào một ticket nên trùng là bình thường. Khuyến nghị chỉ **nhóm khi hiển thị**.
 6. **Dòng tự log chưa được người soát.** Nếu tính vào tỷ lệ "giữ nguyên ticket" (G3) thì số đo đẹp giả. Phải tách theo cách log.
 
@@ -45,7 +46,7 @@ Member log work và admin (`docs/product/users.md`). Dùng cuối ngày hoặc *
 | # | Tín hiệu | Cách biết |
 |---|---|---|
 | M-1 | Không còn worklog nằm sai ngày mà phải mở Jira để sửa | User ghi lại mỗi lần gặp |
-| M-2 | Không có worklog tự log nào user nói "đáng ra không được log" | Tuần chạy thử, rồi 2 tuần chạy thật |
+| M-2 | Không có worklog tự log nào user nói "đáng ra không được log" | User ghi lại khi dùng thật |
 | M-3 | Số ngày có nháp mà quên log giảm so với trước | Đếm nháp ngày cũ, lấy mốc trước khi làm 205 |
 
 Các mục tiêu G1–G3 của vision giữ nguyên.
@@ -69,7 +70,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 
 ## 6. Lộ trình
 
-Đường găng: 202 → 203 → 204 → 205 → 206. Số 200 trở đi chưa dùng ở sổ story.
+Đường găng: 202 → 203 → 204 → 205 → 206 → 207. Mọi story giao trong một PR; hai mốc chỉ là thứ tự làm.
 
 ### Mốc 1 — Soát được, sửa được
 
@@ -83,54 +84,29 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 
 **Xong khi:** lỗi nhầm ngày sửa được trong tool ở cả ba lúc: vừa soạn, sắp log, đã log.
 
-**Cổng dùng thật K1:** user log một tuần qua tool. Ghi số lần nhầm ngày, sửa ở bước nào, và số ngày có nháp bị quên. Không có ngày nào bị quên thì xem lại có cần Mốc 2 không.
-
 ### Mốc 2 — Tự log theo giờ hẹn
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 205 | Hẹn giờ theo từng ngày trong tuần, mặc định tắt, ở **chế độ chạy thử**: tới giờ báo sẽ log dòng nào, bỏ dòng nào và vì sao, chưa ghi Jira. Nháp trống thì nhắc | Worklog | có | M | 203, 092 |
-| 206 | Bật ghi thật: thấy trước "sẽ tự log lúc…", giữ lại được từng dòng, báo kết quả sau khi chạy. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo tự log và log tay | Worklog | có | M | 204, 205 |
+| 205 | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Bảng nháp cho thấy ngày này sẽ log lúc nào, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |
+| 206 | Tới giờ hẹn, log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
 | 207 | Hoàn tác lần tự log vừa rồi: xoá đúng worklog tool vừa tạo, đưa dòng về nháp | Worklog | có | M | 206 |
 
-**Cổng dùng thật K2 (giữa 205 và 206):** chạy thử một tuần. Chỉ làm 206 khi user xem lại và thấy không dòng nào "đáng ra không được log".
+**Dòng sạch** = không bị chặn, không cảnh báo, ngày rõ ràng (không phải ngày AI đoán mà chưa ai xác nhận), không bị giữ lại.
 
-**Xong khi:** tuần chạy thật không có worklog sai, và lần chạy lỗi nào cũng được báo.
+**Xong khi:** người dùng đặt được giờ log cho từng ngày trong tuần, chỉ dòng sạch được log, và lần chạy lỗi nào cũng được báo.
 
 ## 7. Đường cắt, rủi ro, ADR
 
-- **Cắt trước:** 207 (đã có 204 để chuyển ngày và link Jira để xoá). **Không cắt:** 204 và chế độ chạy thử của 205.
-- **Quyền sửa worklog trên Jira công ty: chưa biết.** Kiểm trước 204: trên Jira, mở một worklog của mình xem có sửa và xoá được không. Không sửa được thì 204 và 207 phải đổi cách làm.
+- **Không cắt story nào** (user: giao cùng nhau). 205 chỉ mở cho người dùng khi 206 đã xong.
+- **Quyền sửa, xoá worklog trên Jira công ty: có** (user xác nhận 2026-12-29). Đổi `started` qua API thì chưa kiểm trên Jira thật; 204 đọc lại response để chắc ngày đã đổi.
 - **App chạy trên máy admin.** Máy tắt hoặc ngủ đúng giờ hẹn thì không log được cho ai; 206 phải xử lý và báo, không hứa đúng giờ tuyệt đối.
 - **Token Jira dùng khi không có ai ngồi trước máy:** câu trên form kết nối phải nói rõ khi bật lịch.
-- **ADR cần viết:** (1) tự log theo lịch, thay điều "luôn có bước xác nhận" của GATE 1; (2) bổ sung `docs/architecture/adr/0044-jira-gateway-rest-v2.md` cho sửa và xoá worklog.
+- **ADR cần viết:** (1) log theo giờ người dùng hẹn: đặt hẹn là lần xác nhận, bổ sung điều "luôn có bước xác nhận" của GATE 1; (2) bổ sung `docs/architecture/adr/0044-jira-gateway-rest-v2.md` cho sửa và xoá worklog.
 
-## 8. Câu hỏi cho user
+## 8. Để analyst chốt ở spec
 
-1. Tự log theo hướng A, B hay C? Khuyến nghị C, có tuần chạy thử.
-2. Tới giờ hẹn thì log nháp của ngày nào? Khuyến nghị chỉ ngày hôm đó; nháp ngày cũ chỉ nhắc.
-3. Gộp ticket trùng: chỉ nhóm khi xem, hay gộp thành một worklog? Khuyến nghị chỉ nhóm khi xem.
-4. Trên Jira công ty, bạn có sửa và xoá được worklog của chính mình không?
+- 205: hẹn "ngày hôm sau" cho nháp thứ Sáu, hoặc khi hôm sau là ngày nghỉ. Mặc định đề xuất: ngày làm việc kế tiếp.
+- 206: app mở lại sau giờ hẹn thì log bù trong bao lâu; quá hạn thì báo, không log.
 
-## 9. Đề xuất chiến dịch `worklog-auto-log`
-
-Chưa tạo file trạng thái: chờ user xác nhận theo skill `/campaign`.
-
-| Thứ tự | Mục | Skill | Cần user |
-|---|---|---|---|
-| 1 | 200 | /bugfix | – |
-| 2 | 202 | /feature | – |
-| 3 | 203 | /feature | – |
-| 4 | 201 | /feature | câu 3 |
-| 5 | 204 | /feature | câu 4 |
-| 6 | K1 | user dùng một tuần | kết quả |
-| 7 | 205 | /feature | câu 1, 2 |
-| 8 | K2 | user chạy thử một tuần | kết quả |
-| 9 | 206 | /feature | – |
-| 10 | 207 | /feature | – |
-
-- **Vì sao thứ tự này:** 200 nhỏ và đã rõ nguyên nhân; nhầm ngày gây sai dữ liệu nên đứng trước title.
-- **Nhịp:** user gọi `/campaign next` sau mỗi mục, vì phần lớn story có UI.
-- **Quyền uỷ:** toàn bộ, gồm khoá lại e2e của story bị ảnh hưởng (dự kiến 095, 096). **Ngoại lệ:** dừng hỏi ở design của 205 và 206, và trước lần đầu bật ghi thật.
-- **Điều kiện dừng:** verify đỏ 3 vòng; phải đổi hành vi ngoài epic; tới K1 hoặc K2; quyền Jira không cho sửa worklog.
-- **PR:** một PR cho Mốc 1, một PR cho Mốc 2.
+Thứ tự chạy, quyền uỷ và trạng thái: file campaign `worklog-auto-log` trong `.claude/campaigns/`.
