@@ -2047,9 +2047,46 @@ export interface SessionReviewRuntimeOptions {
   readonly fetch?: FetchLike;
 }
 
-/** Biến môi trường làm Claude CLI gửi tới nơi khác: thuộc dấu của nơi nhận. Biến là bí mật thì chỉ tính là có hay không. */
-const CLI_ROUTE_ENV = /^(?:ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CONFIG_DIR$|HTTPS?_PROXY$)/i;
-const SECRET_ENV = /TOKEN|KEY|SECRET|PASS|HEADERS/i;
+type RecipientParts = ReviewRecipient["parts"];
+/** Mã băm ngắn: so được có đổi không, không đọc ngược được giá trị. */
+const shortHash = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 8);
+/** Biến môi trường quyết định Claude CLI gửi tới đâu, bằng model nào, bằng tài khoản nào. Biến khác không làm đổi nơi nhận. */
+const CLI_ROUTE: Readonly<Record<Exclude<keyof RecipientParts, "way">, RegExp>> = {
+  model: /^ANTHROPIC_(?:\w+_)?MODEL$/i,
+  account: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*(?:TOKEN|KEY|HEADERS|PROJECT_ID)|CLAUDE_CONFIG_DIR|AWS_(?:PROFILE|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN|BEARER_TOKEN_BEDROCK))$/i,
+  address: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*URL|CLAUDE_CODE_USE_\w+|AWS_(?:DEFAULT_)?REGION|CLOUD_ML_REGION|ANTHROPIC_FOUNDRY_RESOURCE|(?:HTTPS?|ALL)_PROXY)$/i,
+};
+
+/** Phần định tuyến của một file cài đặt Claude Code: biến môi trường, model, lệnh lấy key. File thiếu hay hỏng thì coi như không có gì. */
+function claudeSettings(text: () => string): { readonly env: Readonly<Record<string, unknown>>; readonly model: unknown; readonly helper: unknown } {
+  try {
+    const s = JSON.parse(text().replace(/^\uFEFF/, "")) as { env?: unknown; model?: unknown; apiKeyHelper?: unknown };
+    return { env: typeof s.env === "object" && s.env !== null ? (s.env as Record<string, unknown>) : {}, model: s.model ?? null, helper: s.apiKeyHelper ?? null };
+  } catch {
+    return { env: {}, model: null, helper: null };
+  }
+}
+
+/** Nơi nhận khi app gọi Claude CLI (ADR-0082 mục 6): cấu hình của app, biến môi trường, file `--settings`, và phần định tuyến của cài đặt người dùng. */
+function cliRecipient(config: { readonly command: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>>; readonly maxInputChars: number }, env: Readonly<Record<string, string | undefined>>, home: string): ReviewRecipient {
+  const own: string[] = [];
+  const flags = { "--model": null, "--settings": null } as Record<"--model" | "--settings", string | null>;
+  for (let i = 0; i < config.args.length; i++) {
+    const [name = "", inline] = (config.args[i] as string).split(/=(.*)/s);
+    if (name !== "--model" && name !== "--settings") own.push(config.args[i] as string);
+    else flags[name] = inline ?? config.args[++i] ?? null;
+  }
+  const given = flags["--settings"];
+  const flag = claudeSettings(() => (given === null ? "{}" : given.trimStart().startsWith("{") ? given : readFileSync(given, "utf8")));
+  const base = { ...env, ...config.env };
+  const user = claudeSettings(() => readFileSync(path.join(base["CLAUDE_CONFIG_DIR"] || path.join(home, ".claude"), "settings.json"), "utf8"));
+  const route = Object.entries({ ...base, ...user.env, ...flag.env }).filter(([, v]) => v !== undefined && v !== "");
+  const of = (part: keyof typeof CLI_ROUTE): ReadonlyArray<readonly [string, unknown]> => route.filter(([k]) => CLI_ROUTE[part].test(k)).map(([k, v]) => [k.toUpperCase(), v] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  // Model đang chọn trong phiên Claude Code hằng ngày của admin thì không tính, không thì mỗi lần đổi model để làm việc lại bị hỏi.
+  const parts: RecipientParts = { way: shortHash(["claude-cli", config.command, own]), address: shortHash(of("address")), model: shortHash([flags["--model"], flag.model, of("model")]), account: shortHash([of("account"), flag.helper, user.helper]) };
+  const gateway = route.some(([k]) => /_BASE_URL$|^CLAUDE_CODE_USE_/i.test(k));
+  return { mark: shortHash(parts), provider: "claude-cli", gateway, parts, maxChars: config.maxInputChars };
+}
 
 /**
  * AI đang cấu hình của app cho lệnh `session-review` (203, ADR-0082): theo `ai.provider` như job dịch, đọc `app.db` chỉ đọc, không migrate. Mỗi lần gọi giải
@@ -2059,7 +2096,6 @@ export function sessionReviewRuntime(options: SessionReviewRuntimeOptions = {}):
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
   type Ready = { readonly ok: true; readonly recipient: ReviewRecipient; readonly provider: AiProvider; readonly credential?: ResolvedAiCredential };
-  const markOf = (parts: unknown): string => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 8);
 
   const resolve = async (given: string | null): Promise<Ready | { readonly ok: false; readonly reason: ReviewAiProblem }> => {
     const no = (reason: ReviewAiProblem) => ({ ok: false, reason }) as const;
@@ -2091,16 +2127,15 @@ export function sessionReviewRuntime(options: SessionReviewRuntimeOptions = {}):
     }
     if (credential !== null) {
       const provider = new AnthropicApiProvider({ defaultTimeoutMs: SESSION_REVIEW_TIMEOUT_MS, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS, ...(options.fetch === undefined ? {} : { fetch: options.fetch }) });
-      return { ok: true, provider, credential, recipient: { mark: markOf(["anthropic-api", credential.baseUrl, credential.model]), provider: "anthropic-api", maxChars: null } };
+      const parts: RecipientParts = { way: shortHash("anthropic-api"), address: shortHash(credential.baseUrl), model: shortHash(credential.model), account: shortHash("app") };
+      return { ok: true, provider, credential, recipient: { mark: shortHash(parts), provider: "anthropic-api", gateway: true, parts, maxChars: null } };
     }
     const app = loadAppConfig({ dataDir, readFile: (p) => readFileSync(p, "utf8"), platform, ...(options.defaultClaudeCliConfig === undefined ? {} : { defaultClaudeCliConfig: options.defaultClaudeCliConfig }) });
     // Chưa có `config.json` thì app dùng mặc định; sai định dạng thì không đoán.
     if (!app.ok && app.error.code !== "config_missing") return no("app_config_invalid");
     const loaded = await loadCliConfig(app.ok ? app.config.claudeCliConfig : (options.defaultClaudeCliConfig ?? DEFAULT_CLAUDE_CLI_CONFIG));
     if (!loaded.ok) return no(loaded.code === "config_missing" ? "cli_config_missing" : "cli_config_invalid");
-    const { command, args, env: extra, maxInputChars } = loaded.config;
-    const routed = Object.entries({ ...env, ...extra }).filter(([k, v]) => CLI_ROUTE_ENV.test(k) && v !== undefined).map(([k, v]) => [k, SECRET_ENV.test(k) ? "set" : v]).sort((a, b) => ((a[0] as string) < (b[0] as string) ? -1 : 1));
-    return { ok: true, provider: new ClaudeCliProvider(loaded.config), recipient: { mark: markOf(["claude-cli", command, args, routed]), provider: "claude-cli", maxChars: maxInputChars } };
+    return { ok: true, provider: new ClaudeCliProvider(loaded.config), recipient: cliRecipient(loaded.config, env, options.homedir ?? homedir()) };
   };
 
   return {

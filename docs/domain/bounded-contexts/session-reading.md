@@ -28,7 +28,9 @@
 | Mức thường gặp, session đáng soi | `WorkBaseline`, `ReviewCandidate` | Trong từng nguồn; gợi ý xem ở đâu, không phải phát hiện |
 | Tên riêng, gợi ý câu đánh dấu | `PrivateNames`, `HookRunSuggestion` | Chữ thô, ở phần `local` của `BuiltTimelines`: chỉ hiện trên máy admin |
 | Hồ sơ session | `SessionDossier`, `PrepareDossiers`, `buildDossier`, `dossierText` | Hợp đồng ở `shared/dossier/session-dossier.ts` của tool; `dossierText` là đúng từng ký tự AI nhận |
-| Dự án được phép | `ProjectAccess`, `parseAllowedProject`, `commandParts` | Xét mọi dòng của mọi file; không kiểm được thì loại |
+| Số đo của hồ sơ | `DossierFacts`, `factsOf` | (203) Hợp đồng ở `shared/dossier/dossier-facts.ts`; không gửi AI |
+| Dự án có session | `ListSessionProjects`, `projectRootOf` | (203) Để admin đánh dấu thay vì gõ đường dẫn; chữ thô, chỉ ghi vào file trên máy admin |
+| Dự án được phép | `ProjectAccess`, `parseAllowedProject`, `commandParts` | Xét mọi dòng của mọi file; không kiểm được thì loại; `culpritOf` cho biết đường dẫn nào gây ra |
 | Che câu | `draftSpoken`, `maskSpoken`, `PrivateTerms`, `withoutCode`, `withoutNames` | Chỉ giữ từ biết trước; câu mẫu ở `domain/testing/spoken-samples.ts` |
 | Lời sửa, lời nhắc | `correctionCues`, `SpokenCollector` | So mặt chữ, ba thứ tiếng |
 

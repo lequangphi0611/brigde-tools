@@ -1,18 +1,20 @@
 import { ReviewSession } from "../../contexts/coaching/application/review-session.ts";
+import { CRITIQUE_ROOM } from "../../contexts/coaching/domain/coach-prompts.ts";
 import { droppedText, findingPage } from "../../contexts/coaching/domain/finding-page.ts";
 import { PrepareDossiers, type PreparedDossiers } from "../../contexts/session-reading/application/prepare-dossiers.ts";
 import { ReadSessionSource } from "../../contexts/session-reading/application/read-session-source.ts";
 import type { SessionSource } from "../../contexts/session-reading/domain/session-source.ts";
 import { duration } from "../../shared/dossier/duration.ts";
+import type { ReviewCandidate } from "../../shared/timeline/session-timeline.ts";
 import type { DistroStatus } from "../../shared/ports/distro-status.port.ts";
 import type { SessionFiles } from "../../shared/ports/session-files.port.ts";
 import { decodeSetting, hookSettingHelp, type HookSetting } from "../session-scan/hook-setting.ts";
 import type { Sink } from "../session-scan/run-session-scan.ts";
 import { findSetup } from "./find-setup.ts";
 import { USAGE, parseSessionReviewArgv, type SessionReviewArgs } from "./review-input.ts";
-import { SESSIONS_FILE, STATE_FILE, digest, findingsFile, kept, previewFile, readRecord, readState, recordFile, recordText, reviewed, sentText, stateText, type ReviewState, type SendEntry } from "./review-record.ts";
+import { BROKEN_STATE_FILE, SESSIONS_FILE, STATE_FILE, digest, findingsFile, kept, previewFile, readRecord, readState, recordFile, recordText, reviewed, sentText, stateText, type ReviewState, type SendEntry } from "./review-record.ts";
 import type { ReviewRecipient, SessionReviewRuntime } from "./review-runtime.ts";
-import { COMMAND, REFUSED, aiFailureText, aiProblemText, openCommand, recipientText, setupProblemText, sourceProblemText } from "./review-text.ts";
+import { COMMAND, REFUSED, aiFailureText, aiProblemText, changedText, openCommand, recipientText, setupProblemText, sourceProblemText } from "./review-text.ts";
 import { codeOf, localTime, projectName, sessionsPage, type ListedSource } from "./sessions-file.ts";
 import { SETUP_FILE, mergeSetup, parseSetup, renderSetup, type ReviewSetup } from "./setup-file.ts";
 
@@ -79,10 +81,12 @@ export async function runSessionReview(o: RunSessionReviewOptions): Promise<numb
 const say = (o: RunSessionReviewOptions, ...lines: readonly string[]): void => o.stdout.write(`${lines.join("\n")}\n`);
 
 async function writeSetup(o: RunSessionReviewOptions, days: number): Promise<number> {
+  const bytes = await o.folder.read(SETUP_FILE);
+  // File đang có lỗi thì không ghi đè: phần viết sai có thể là thứ admin vừa gõ.
+  if (bytes !== null && (await loadSetup(o, bytes)) === null) return 2;
   say(o, "Đang tìm thư mục session trên máy này…");
   const found = await findSetup(o.files, o.distros, { platform: o.platform, home: o.home, configDir: o.configDir, sinceMs: o.today() - days * DAY_MS, signal: o.signal, now: o.now });
   if (o.signal.aborted) return stopped(o);
-  const bytes = await o.folder.read(SETUP_FILE);
   await o.folder.write(SETUP_FILE, `\uFEFF${renderSetup(mergeSetup(bytes === null ? null : decodeSetting(bytes), found.content)).replaceAll("\n", o.platform === "win32" ? "\r\n" : "\n")}`);
   const { sources, projects, stopped: off, failed } = found.counts;
   say(
@@ -135,7 +139,7 @@ async function prepare(o: RunSessionReviewOptions, args: Of<"prepare">): Promise
     say(o, aiProblemText(ai.reason));
     return 1;
   }
-  if (setup.terms.length === 0) say(o, "Lưu ý: mục 3 của file cài đặt chưa có từ nào phải che. Tên khách hàng gõ chữ thường thì máy không tự nhận ra.");
+  say(o, setup.terms.length === 0 ? "Lưu ý: mục 3 của file cài đặt chưa có từ nào phải che. Tên khách hàng gõ chữ thường thì máy không tự nhận ra." : `Đã nạp ${setup.terms.length} từ phải che từ mục 3.`);
 
   const deadline = o.now() + args.maxMinutes * 60_000;
   const preparer = new PrepareDossiers(new ReadSessionSource(o.files, o.now));
@@ -154,6 +158,7 @@ async function prepare(o: RunSessionReviewOptions, args: Of<"prepare">): Promise
       today: o.today(),
       hookRules: hooks.status === "ok" ? hooks.rules : [],
       allowedProjects: setup.allowed,
+      deniedProjects: setup.denied,
       privateTerms: setup.terms,
       onProgress: (done, total) => {
         if (o.now() - printedAt < PROGRESS_EVERY_MS) return;
@@ -186,7 +191,8 @@ async function prepare(o: RunSessionReviewOptions, args: Of<"prepare">): Promise
   }
   const code = codeOf(chosen.session);
   const { timeline, folder } = chosen.prepared.sessions.find((s) => s.timeline.session === chosen.session) as PreparedDossiers["sessions"][number];
-  await o.folder.write(recordFile(code), recordText({ session: chosen.session, project: projectName(folder), startedAt: localTime(timeline.startedAt), recipient: ai.recipient.mark, text: built.text, dossier: built.dossier, facts: built.facts, aliases: [...built.aliases] }));
+  const trimmed = await wasTrimmed(o, code);
+  await o.folder.write(recordFile(code), recordText({ session: chosen.session, project: projectName(folder), startedAt: localTime(timeline.startedAt), recipient: ai.recipient.mark, parts: ai.recipient.parts, text: built.text, dossier: built.dossier, facts: built.facts, aliases: [...built.aliases] }));
   await o.folder.write(previewFile(code), forNotepad(built.text, o.platform));
 
   say(
@@ -194,8 +200,9 @@ async function prepare(o: RunSessionReviewOptions, args: Of<"prepare">): Promise
     "",
     `Chọn session ${code}, ${duration(built.dossier.ms)}: ${chosen.why}.`,
     `Đã ghi nội dung sắp gửi, ${built.text.length} ký tự. CHƯA GỬI GÌ.`,
+    ...(trimmed ? ["Bản trước bạn đã xoá bớt chữ. Bản này dựng lại từ đầu nên các chữ đó CÓ LẠI: đọc và xoá lại, hoặc khai chúng ở mục 3."] : []),
     `Nơi sẽ nhận: ${recipientText(ai.recipient)}.`,
-    ...(tooLong(built.text, ai.recipient) ? [`Hồ sơ dài hơn mức AI của app nhận (${ai.recipient.maxChars} ký tự): tăng maxInputChars trong cấu hình Claude CLI trước khi gửi.`] : []),
+    ...(tooLong(built.text, ai.recipient) ? [`Hồ sơ dài hơn mức AI của app nhận (${ai.recipient.maxChars} ký tự): đặt maxInputChars trong config\\claude-cli.local.json từ 30000 trở lên trước khi gửi.`] : []),
     ...(needsConsent(state, ai.recipient) ? [`AI của app đã đổi so với lần gửi trước. Lúc gửi, lệnh sẽ hỏi lại bạn một lần.`] : []),
     "",
     `1. Đọc:  ${openCommand(previewFile(code), o.platform)}`,
@@ -208,9 +215,19 @@ async function prepare(o: RunSessionReviewOptions, args: Of<"prepare">): Promise
 }
 
 const forNotepad = (text: string, platform: string): string => (platform === "win32" ? `\uFEFF${text.replaceAll("\n", "\r\n")}` : text);
-const tooLong = (text: string, r: ReviewRecipient): boolean => r.maxChars !== null && text.length > r.maxChars;
+/** Tính cả lượt hai, để không gửi lượt một rồi mới biết lượt hai không vừa. */
+const tooLong = (text: string, r: ReviewRecipient): boolean => r.maxChars !== null && text.length + CRITIQUE_ROOM > r.maxChars;
 /** Sổ ghi hỏng thì không biết đã đồng ý nơi nào: hỏi lại. */
 const needsConsent = (state: ReviewState | null, r: ReviewRecipient): boolean => state === null || (state.recipient !== null && state.recipient !== r.mark);
+
+/** Bản đang có trên đĩa đã bị admin xoá bớt chữ. */
+async function wasTrimmed(o: RunSessionReviewOptions, code: string): Promise<boolean> {
+  const [record, preview] = [await o.folder.read(recordFile(code)), await o.folder.read(previewFile(code))];
+  const old = record === null ? null : readRecord(record);
+  if (old === null || preview === null) return false;
+  const sent = sentText(preview, old.text);
+  return !sent.ok || sent.removed > 0;
+}
 
 function accessText(name: string, p: PreparedDossiers): string {
   const refused = Object.entries(p.access.refused).sort((a, b) => b[1] - a[1]);
@@ -224,15 +241,26 @@ interface Chosen {
   readonly why: string;
 }
 
+/** Chỉ nói thứ đã đo được là gì; số phút của vòng đỏ có cả lúc chờ user nên không nói. */
+function reasonText(c: ReviewCandidate): string {
+  const waits = c.reasons.filter((r) => r.code === "command_wait" || r.code === "agent_wait").sort((a, b) => b.ms - a.ms)[0];
+  if (waits !== undefined) return `có ${waits.code === "command_wait" ? "một lệnh" : "lúc chờ agent"} mất tổng ${duration(waits.ms)}`;
+  const loop = c.reasons.find((r) => r.code === "red_loop");
+  return loop !== undefined ? `có một lệnh kiểm đỏ ${loop.count ?? "nhiều"} lần liền` : "việc này tới lúc tạo PR lâu hơn thường lệ";
+}
+
 /** Tự chọn: nhiều phút đọng nhất và chưa soi. Không có thì session user phải sửa hay nhắc nhiều nhất. Không có nữa thì nói thẳng, không gọi AI. */
 function pick(read: readonly ListedSource[], done: ReadonlySet<string>): Chosen | string {
   const waits = read.flatMap(({ prepared }) => prepared.candidates.filter((c) => !done.has(c.session) && !c.mostlyUnknown).map((c) => ({ prepared, c }))).sort((a, b) => b.c.ms - a.c.ms);
   const first = waits[0];
-  if (first !== undefined) return { prepared: first.prepared, session: first.c.session, why: `tool chọn vì có khoảng ${duration(first.c.ms)} chờ hoặc làm đi làm lại` };
-  const words = read.flatMap(({ prepared }) => prepared.sessions.filter((s) => s.refusal === null && s.corrections >= ENOUGH_CORRECTIONS && !done.has(s.timeline.session)).map((s) => ({ prepared, s }))).sort((a, b) => b.s.corrections - a.s.corrections)[0];
+  if (first !== undefined) return { prepared: first.prepared, session: first.c.session, why: `tool chọn vì ${reasonText(first.c)}` };
+  // Session đang làm dở thì chưa soi: soi xong sẽ bị coi là đã soi, phần sau không ai xem nữa.
+  const words = read.flatMap(({ prepared }) => prepared.sessions.filter((s) => s.refusal === null && s.assessed && s.corrections >= ENOUGH_CORRECTIONS && !done.has(s.timeline.session)).map((s) => ({ prepared, s }))).sort((a, b) => b.s.corrections - a.s.corrections)[0];
   if (words !== undefined) return { prepared: words.prepared, session: words.s.timeline.session, why: `tool chọn vì có ${words.s.corrections} câu có vẻ bạn phải sửa hoặc dặn Claude` };
   const open = read.reduce((n, s) => n + s.prepared.access.allowed, 0);
   if (open === 0) return "Không có session nào soi được trong các dự án đã đánh dấu.";
+  const unclear = read.reduce((n, s) => n + s.prepared.candidates.filter((c) => c.mostlyUnknown && !done.has(c.session)).length, 0);
+  if (unclear > 0) return `Có ${unclear} session có chỗ chờ lâu, nhưng phần lớn thời gian của chúng là chưa rõ nên tool không tự chọn. Vẫn muốn soi thì tự chọn một session.`;
   return `Trong ${open} session soi được${done.size === 0 ? "" : " (trừ session đã soi)"}, không session nào có chỗ nghẽn hay lời nhắc nổi lên. Chưa cần gửi gì cho AI. Vẫn muốn soi thì tự chọn một session.`;
 }
 
@@ -280,11 +308,12 @@ async function send(o: RunSessionReviewOptions, args: Of<"send">): Promise<numbe
   // Hỏi lại đúng một lần khi nơi nhận đổi: so với lần đồng ý gần nhất, và với nơi đã báo lúc dựng hồ sơ này.
   const changed = needsConsent(state, recipient) || (recipient.mark !== record.recipient && state?.recipient !== recipient.mark);
   if (changed && !args.newAi) {
-    say(o, "Chưa gửi gì: AI của app đã đổi so với nơi bạn đồng ý trước đó.", `Bây giờ nội dung sẽ tới: ${recipientText(recipient)}.`, `Đồng ý thì chạy:  ${COMMAND} --send ${code} --new-ai`);
+    const what = changedText(state?.recipient != null && state.recipient !== recipient.mark ? state.parts : record.parts, recipient.parts);
+    say(o, state === null ? "Chưa gửi gì: sổ ghi các lần gửi (review-state.json) không đọc được, nên không biết bạn đã đồng ý nơi nào." : `Chưa gửi gì: AI của app đã đổi so với nơi bạn đồng ý trước đó${what === "" ? "" : `. Khác: ${what}`}.`, `Bây giờ nội dung sẽ tới: ${recipientText(recipient)}.`, `Đồng ý thì chạy:  ${COMMAND} --send ${code} --new-ai`);
     return 3;
   }
   if (tooLong(sent.text, recipient)) {
-    say(o, `Chưa gửi gì: hồ sơ ${sent.text.length} ký tự, AI của app chỉ nhận ${recipient.maxChars}. Tăng maxInputChars trong cấu hình Claude CLI (30000 là đủ) rồi chạy lại.`);
+    say(o, `Chưa gửi gì: hồ sơ ${sent.text.length} ký tự, cộng phần của lượt hai thì hơn mức ${recipient.maxChars} mà AI của app nhận. Đặt maxInputChars trong config\\claude-cli.local.json từ 30000 trở lên rồi chạy lại.`);
     return 1;
   }
   if (o.signal.aborted) return stopped(o);
@@ -292,7 +321,11 @@ async function send(o: RunSessionReviewOptions, args: Of<"send">): Promise<numbe
   // Ghi sổ trước khi gửi: không ghi được thì không gửi, để không bao giờ có lần gửi nào mà sổ không biết.
   const entry: SendEntry = { at: new Date(o.today()).toISOString(), session: record.session, project: record.project, recipient: recipient.mark, sha256: digest(sent.text), chars: sent.text.length, result: "started" };
   const before = state?.sends ?? [];
-  const log = (result: string): Promise<void> => o.folder.write(STATE_FILE, stateText({ recipient: recipient.mark, sends: [...before, { ...entry, result }] }));
+  if (state === null) {
+    const broken = await o.folder.read(STATE_FILE);
+    if (broken !== null) await o.folder.write(BROKEN_STATE_FILE, new TextDecoder().decode(broken));
+  }
+  const log = (result: string): Promise<void> => o.folder.write(STATE_FILE, stateText({ recipient: recipient.mark, parts: recipient.parts, sends: [...before, { ...entry, result }] }));
   await log("started");
   say(o, `Gửi hồ sơ ${code}, ${sent.text.length} ký tự${sent.removed === 0 ? "" : ` (bạn đã xoá ${sent.removed})`}, tới: ${recipientText(recipient)}.`);
 
@@ -313,8 +346,8 @@ async function send(o: RunSessionReviewOptions, args: Of<"send">): Promise<numbe
   say(
     o,
     "",
-    r.findings.length === 0 ? "AI không thấy gì đáng sửa trong session này." : `Có ${r.findings.length} phát hiện.`,
-    ...(r.dropped.length === 0 ? [] : [`Đã loại ${r.dropped.length} điều AI nêu: ${droppedText(r.dropped)}.`]),
+    r.findings.length > 0 ? `Có ${r.findings.length} phát hiện.` : r.dropped.length > 0 ? "Không có phát hiện nào đủ chắc để đưa bạn." : "AI không thấy gì đáng sửa trong session này.",
+    ...(r.dropped.length === 0 ? [] : [`AI có nêu nhưng tool loại: ${droppedText(r.dropped)}.`]),
     `Gọi AI ${r.usage.calls} lần, gửi ${r.usage.chars} ký tự${tokens}.`,
     "",
     `Đọc:  ${openCommand(findingsFile(code), o.platform)}`,

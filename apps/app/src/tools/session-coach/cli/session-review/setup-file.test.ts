@@ -38,8 +38,9 @@ describe("file cài đặt (203 AC-1, AC-2)", () => {
       { line: 5, kind: "project", reason: "too_broad" },
       { line: 6, kind: "project", reason: "dot_segment" },
     ]);
-    expect(problems("/viec/app\n== 3. x\nx")).toEqual([{ line: 1, kind: "place" }]);
-    expect(problems(`== 3. x\n${"x".repeat(201)}`)).toEqual([{ line: 2, kind: "term" }]);
+    expect(problems("/viec/app\n== 3. x\nxy")).toEqual([{ line: 1, kind: "place" }]);
+    expect(problems(`== 3. x\n${"xy".repeat(101)}`)).toEqual([{ line: 2, kind: "term" }]);
+    expect(problems("== 2. x\n[x] /viec/app", "win32")).toEqual([]);
     expect(problems("== 1. x\n[x] thu-muc")).toMatchObject([{ line: 2, kind: "source" }]);
   });
 
@@ -54,5 +55,29 @@ describe("file cài đặt (203 AC-1, AC-2)", () => {
 
   it("không thấy gì thì chỉ cách tự thêm, và file đó vẫn đọc được", () => {
     expect(parsed(renderSetup({ sources: [], projects: [], terms: [], notes: ["Distro X đang tắt"] }))).toMatchObject({ sources: [], allowed: [] });
+  });
+
+  it("dự án không đánh dấu được trả riêng, để thắng thư mục cha đã đánh dấu", () => {
+    expect(parsed("== 2. x\n[x] /viec\n[ ] /viec/khach\n[ ] /home/an")).toMatchObject({ allowed: [["viec"]], denied: [["viec", "khach"]] });
+  });
+
+  it("từ phải che: gõ kiểu nào cũng ra đúng từ, tách theo dấu phẩy", () => {
+    expect(parsed('== 3. x\nhoa mai, sao bien\n"Biển Xanh"\n[x] bimat\n- anh Tùng;\n林\nabc # khách cũ').terms).toEqual(["hoa mai", "sao bien", "Biển Xanh", "bimat", "anh Tùng", "林", "abc"]);
+  });
+
+  it("từ sẽ không che được thì báo dòng, không im lặng bỏ qua", () => {
+    expect(problems("== 3. x\n#hoa mai\nhoa mai (khách)\na\n--")).toEqual([
+      { line: 2, kind: "term_note" },
+      { line: 3, kind: "term_brackets" },
+      { line: 4, kind: "term_unusable" },
+      { line: 5, kind: "term_unusable" },
+    ]);
+  });
+
+  it("tìm lại không tự chọn thư mục chỉ khác hoa thường ở Linux; Windows thì là một; hai dòng trái nhau thì là không chọn", () => {
+    const again = (old: string, now: string) => mergeSetup(old, content({ projects: [{ on: false, path: now }] })).projects.map((p) => [p.path, p.on]);
+    expect(again("== 2. x\n[x] /home/an/app", "/home/an/App")).toEqual([["/home/an/App", false], ["/home/an/app", true]]);
+    expect(again("== 2. x\n[x] d:/viec/app", "D:\\Viec\\App")).toEqual([["D:\\Viec\\App", true]]);
+    expect(again("== 2. x\n[ ] /viec/a\n[x] /viec/a", "/viec/a")).toEqual([["/viec/a", false]]);
   });
 });

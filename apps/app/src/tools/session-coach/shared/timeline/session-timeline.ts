@@ -61,6 +61,8 @@ export interface CommandRun {
 export interface AgentRun {
   readonly start: number;
   readonly label: string;
+  /** Do một agent khác gọi, không phải session chính. */
+  readonly inAgent: boolean;
   readonly background: boolean;
   /** Thời gian làm việc theo file riêng của agent, không kể phần chưa rõ; `null` khi không nối được file. */
   readonly ms: number | null;

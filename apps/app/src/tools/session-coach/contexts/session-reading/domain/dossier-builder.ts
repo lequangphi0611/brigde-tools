@@ -50,7 +50,7 @@ export interface BuiltDossier {
   readonly facts: DossierFacts;
 }
 
-/** Mã `loại#băm` thành `loại-số`: băm ngắn, đoán được tên thì kiểm được. Đánh số theo thứ tự gặp. */
+/** Mã `loại#băm` thành `loại-số`: băm ngắn, đoán được tên thì kiểm được. Đánh số theo thứ tự gặp. `make x` và `pnpm x` là hai lệnh nên hai bí danh. */
 class Aliases {
   private readonly byCode = new Map<string, string>();
   /** Nhãn trong hồ sơ → nhãn gốc. */
@@ -64,15 +64,16 @@ class Aliases {
 
   private aliased(label: string): string {
     return label.replace(/([A-Za-z][A-Za-z-]{0,20})?#([0-9a-f]{8})/g, (_m, kind: string | undefined, code: string) => {
-      let alias = this.byCode.get(code);
-      if (alias === undefined) this.byCode.set(code, (alias = `${(kind ?? "name").toLowerCase()}-${this.byCode.size + 1}`));
+      const key = `${(kind ?? "name").toLowerCase()}#${code}`;
+      let alias = this.byCode.get(key);
+      if (alias === undefined) this.byCode.set(key, (alias = `${key.slice(0, key.indexOf("#"))}-${this.byCode.size + 1}`));
       return alias;
     });
   }
 
   real(names: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
-    return new Map([...this.byCode].flatMap(([code, alias]) => {
-      const name = names.get(`#${code}`);
+    return new Map([...this.byCode].flatMap(([key, alias]) => {
+      const name = names.get(key.slice(key.indexOf("#")));
       return name === undefined ? [] : [[alias, name] as const];
     }));
   }
@@ -185,7 +186,8 @@ export function buildDossier(input: DossierInput): BuiltDossier {
   const terms = new PrivateTerms();
   for (const d of input.declared) terms.declare(d);
   for (const d of input.discovered) terms.discover(d);
-  const codes = new Map([...real].map(([alias, name]) => [name, alias]));
+  // Một tên có thể có hai bí danh; trong câu nói thì không biết là lệnh nào, lấy cái gặp trước.
+  const codes = new Map([...real].reverse().map(([alias, name]) => [name, alias]));
   // Tên trùng một từ thường (`make deploy`) thì để nguyên trong câu: che thì câu nào có chữ "deploy" cũng mất nghĩa.
   for (const name of new Set(input.names.values())) if (!isKnownWord(name)) terms.discover(name, codes.has(name) ? `[${codes.get(name) as string}]` : undefined);
 

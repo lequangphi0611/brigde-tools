@@ -12,6 +12,8 @@ import type { ReadSessionSource, SourceStatus } from "./read-session-source.ts";
 export interface PrepareOptions extends Omit<BuildOptions, "alsoEvent" | "onLine" | "onUnread"> {
   /** Phần `segments` của `parseAllowedProject`. Trống: không session nào được soi. */
   readonly allowedProjects: ReadonlyArray<readonly string[]>;
+  /** Thư mục admin thấy mà không chọn: không cho, kể cả khi thư mục chứa nó được phép. */
+  readonly deniedProjects?: ReadonlyArray<readonly string[]>;
   /** Từ riêng admin khai trên máy: tên khách hàng, tên người, tên sản phẩm chưa công bố. */
   readonly privateTerms: readonly string[];
 }
@@ -29,8 +31,8 @@ export interface PreparedDossiers {
   readonly candidates: readonly ReviewCandidate[];
   /** Số session được phép, và số bị loại theo lý do. */
   readonly access: { readonly allowed: number; readonly refused: Readonly<Partial<Record<DossierRefusal, number>>>; /** Vị trí thư mục đã khai mà không khớp dòng nào. */ readonly unmatched: readonly number[]; /** Số thư mục dự án không mở được. */ readonly unreadFolders: number };
-  /** Mọi session của nguồn, mới nhất trước. `culprit`: đường dẫn làm nó bị loại, chữ thô, chỉ để hiện trên máy admin. `corrections`: số câu có vẻ là lời sửa hay lời nhắc; 0 khi bị loại. */
-  readonly sessions: ReadonlyArray<{ readonly timeline: SessionTimeline; /** Thư mục dự án, chữ thô, chỉ để hiện trên máy admin. */ readonly folder: string | null; readonly refusal: DossierRefusal | null; readonly culprit: string | null; readonly corrections: number }>;
+  /** Mọi session của nguồn, mới nhất trước. `culprit`: đường dẫn làm nó bị loại, chữ thô, chỉ để hiện trên máy admin. `corrections`: số câu có vẻ là lời sửa hay lời nhắc; 0 khi bị loại. `assessed`: đã xong và đủ dài, nên so được. */
+  readonly sessions: ReadonlyArray<{ readonly timeline: SessionTimeline; /** Thư mục dự án, chữ thô, chỉ để hiện trên máy admin. */ readonly folder: string | null; readonly refusal: DossierRefusal | null; readonly culprit: string | null; readonly corrections: number; readonly assessed: boolean }>;
   /** Dựng hồ sơ một session. Chữ chưa che nằm trong bộ nhớ tới khi đối tượng này bị bỏ. */
   dossierOf(session: string): DossierResult;
 }
@@ -47,8 +49,8 @@ export class PrepareDossiers {
   }
 
   async run(source: SessionSource, o: PrepareOptions): Promise<PreparedDossiers> {
-    const { allowedProjects, privateTerms, ...build } = o;
-    const access = new ProjectAccess(allowedProjects);
+    const { allowedProjects, deniedProjects, privateTerms, ...build } = o;
+    const access = new ProjectAccess(allowedProjects, deniedProjects);
     const folders = new FolderNames();
     const spoken = new SpokenCollector((cwd) => access.allowsFolder(cwd));
     const branches = new Set<string>();
@@ -99,7 +101,7 @@ export class PrepareDossiers {
         .map((timeline) => {
           const reason = verdicts.get(timeline.session) ?? null;
           const corrections = reason === null ? spoken.of(timeline.session).filter((x) => cuesOf(x, !timeline.startCut).length > 0).length : 0;
-          return { timeline, folder: roots.get(timeline.session) ?? null, refusal: reason, culprit: reason === null ? null : access.culpritOf(timeline.session), corrections };
+          return { timeline, folder: roots.get(timeline.session) ?? null, refusal: reason, culprit: reason === null ? null : access.culpritOf(timeline.session), corrections, assessed: comparable(timeline, o.today) };
         }),
       dossierOf: (session) => {
         const reason = refusal(session);

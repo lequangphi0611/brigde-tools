@@ -22,6 +22,9 @@ Scenario: AC-1 Tool tự tìm nguồn và dự án
 
 Scenario: AC-2 Mặc định không dự án nào
   Then dự án nào cũng chưa được đánh dấu; chưa đánh dấu thì không đọc session và không gọi AI
+  And dự án có dòng `[ ]` thì không được đọc, kể cả khi thư mục chứa nó đã được đánh dấu
+  And từ phải che ghi kiểu nào cũng được hiểu (dấu phẩy, nháy, `[x]`); từ không che được (dòng `#`, có ngoặc, một chữ cái) thì báo dòng, không bỏ qua im lặng
+  And `--setup` không ghi đè file đang viết sai, và không tự đánh dấu thư mục chỉ khác hoa thường ở Linux
   And dấu lạ, đường dẫn sai, dòng nằm sai mục thì báo số dòng và cách sửa, không đoán
   And file sửa bằng Notepad (BOM, CRLF, đường dẫn có `\` hay ngoặc kép) đọc được
 
@@ -32,19 +35,21 @@ Scenario: AC-3 Xem trước, gửi đúng thứ đã xem
   Then thứ được gửi là nội dung đang nằm trong file đó, không dựng lại
   And admin xoá bớt chữ thì gửi bản đã xoá; có chữ mới thì không gửi
   And sổ ghi có một dòng (lúc nào, session nào, tới đâu, bao nhiêu ký tự) **trước** khi gửi; không ghi được sổ thì không gửi
-  And nơi nhận khác lần đồng ý trước, hoặc khác nơi đã báo lúc dựng, thì dừng (exit 3) tới khi có `--new-ai`; đồng ý một lần là đủ
+  And dựng lại hồ sơ mà admin đã xoá bớt chữ thì nói rõ các chữ đó có lại
+  And nơi nhận khác lần đồng ý trước, hoặc khác nơi đã báo lúc dựng, thì dừng (exit 3) tới khi có `--new-ai`, và nói phần nào khác (cách gọi, địa chỉ, model, tài khoản); đồng ý một lần là đủ
   And nơi nhận được kiểm lại ngay trước mỗi lượt gọi
 
 Scenario: AC-4 Chọn session
   When không chỉ session nào
-  Then tool chọn session chưa soi có nhiều phút đọng nhất; không có thì session có từ 3 câu có vẻ là lời sửa hay lời dặn
+  Then tool chọn session chưa soi có nhiều phút đọng nhất; không có thì session **đã xong** có từ 3 câu có vẻ là lời sửa hay lời dặn
   And không có gì nổi lên thì nói thẳng và không gửi gì
   And `--session <mã>` chọn một session; `review-sessions.md` liệt kê session soi được, và đường dẫn làm session khác bị loại
 
 Scenario: AC-5 Code kiểm bằng chứng
   Then một phát hiện chỉ được giữ khi dẫn dòng có thật trong bản đã gửi và dòng đó hợp với loại phát hiện
-  And bỏ phát hiện chỉ dựa vào lúc chờ user, phần lớn là "chưa rõ", dưới 3 phút mà không đỏ lặp, trùng, hay quá 3
-  And bỏ phát hiện có link, lệnh tải về hay cài thêm, nới quyền, hook, xoá file, bỏ test hay bỏ kiểm trong cách sửa
+  And bỏ phát hiện chỉ dựa vào lúc chờ user hay khoảng "chưa rõ", dưới 3 phút mà không đỏ lặp, không có số đo nào, trùng, hay quá 3
+  And bỏ phát hiện có link, lệnh tải về hay cài thêm, nới quyền, thêm hook, xoá file, bỏ test hay bỏ kiểm trong cách sửa; kiểm trên đúng chữ sẽ in
+  And lời dặn đúng ("đừng bỏ qua test", `npx vitest run <file>`, tên file có đuôi lạ) không bị bỏ
   And câu trả lời không theo khuôn thì báo lỗi, không coi là "không có gì"
 
 Scenario: AC-6 Phản biện
@@ -56,12 +61,15 @@ Scenario: AC-6 Phản biện
 Scenario: AC-7 Con số do code tính
   Then mọi con số ở phần "Thấy" do code tính từ dòng thời gian: tổng phút chờ, số lần chạy, số lần đỏ, bao nhiêu session khác cũng vậy
   And câu nào của AI có số đo thì bị bỏ
-  And "lặp lại" nghĩa là cùng một chuyện ở từ 3 session, tính cả session này; nhãn gom nhiều lệnh không tên thì không so
+  And "lặp lại" nghĩa là cùng một chuyện ở từ 3 session, tính cả session này: cùng lệnh hay cùng agent, cùng dự án, và chính session này cũng như vậy
+  And dẫn nhiều thứ thì xét thứ tốn nhiều phút nhất; nhãn gom nhiều lệnh không tên thì không so
+  And câu giống câu được dẫn ở session khác thì code tự nối thêm
 
 Scenario: AC-8 Trang phát hiện
   Then mỗi phát hiện có: chuyện gì, thấy gì kèm dòng làm chứng, AI đoán vì sao, cách hiểu khác, một cách sửa trong khung để chép, khi nào biết là có ích
   And bí danh được trả lại tên thật để chép được ngay
-  And mới thấy ở một session thì thay đổi lâu dài (CLAUDE.md, skill, env) ghi là "để dành"
+  And mới thấy ở một session thì thay đổi lâu dài (CLAUDE.md, skill, agent, env) ghi là "để dành"
+  And AI có nêu mà tool loại hết thì nói đúng như vậy, không nói "không có gì"
   And không có gì đáng sửa là một kết quả; trang mời báo lại chỗ tool bỏ sót
 
 Scenario: AC-9 Màn hình dán lại được
@@ -100,11 +108,12 @@ Context mới `coaching`. Hợp đồng mới `shared/dossier/dossier-facts.ts` 
 |---|---|---|
 | D-1 | File cài đặt là chữ thường với `[x]`, không phải JSON | Phải tự viết bộ đọc |
 | D-2 | Bản xem trước chỉ được xoá bớt | Không thay chữ tại chỗ được; muốn che thì khai ở mục 3 |
-| D-3 | Dấu nơi nhận gồm cách gọi, địa chỉ, model, tham số và biến môi trường định tuyến | Đổi model cũng bị hỏi lại một lần |
+| D-3 | Dấu nơi nhận gồm cách gọi, địa chỉ, model, tài khoản; đọc cả file `--settings` và phần định tuyến trong cài đặt Claude Code của người dùng | Đổi model cũng bị hỏi lại một lần |
 | D-4 | Người phản biện im lặng về một phát hiện là bác | Có thể mất một phát hiện đúng |
 | D-5 | Câu AI có con số đo thì bỏ cả câu | Đôi khi mất lời giải thích hay |
 | D-6 | Từ 3 session mới gọi là lặp lại; chưa lặp thì cách sửa lâu dài để dành | Lời khuyên đúng ngay lần đầu phải chờ |
-| D-7 | Hồ sơ dài hơn trần của nơi nhận thì không gửi, không cắt | Admin phải tăng `maxInputChars` |
+| D-7 | Hồ sơ cộng 6 000 ký tự của lượt hai dài hơn trần của nơi nhận thì không gửi, không cắt | Đặt `maxInputChars` dưới 30 000 thì hồ sơ dài không gửi được |
+| D-8 | Dòng `[ ]` thắng thư mục cha `[x]` | Muốn cho cả thư mục con thì phải đánh dấu từng dòng |
 
 ## Hiệu năng
 - Đọc: như 211, 212; thêm một lần liệt kê dự án ở `--setup`, chỉ mở phần đầu tối đa 3 file mỗi dự án, trần 2 MB mỗi file.
@@ -118,7 +127,8 @@ Context mới `coaching`. Hợp đồng mới `shared/dossier/dossier-facts.ts` 
 
 ## Chưa kiểm được
 - Chưa chạy trên Windows, WSL hay session thật nào; chưa gọi AI thật lần nào. Chất lượng phát hiện chỉ biết ở điểm dừng 1.
-- Cấu hình riêng của Claude CLI (tài khoản đang đăng nhập, `~/.claude/settings.json`) tool không đọc, nên đổi ở đó thì dấu nơi nhận không đổi. Hook `UserPromptSubmit` khai ở đó có thể vẫn chạy khi app gọi CLI.
+- Đăng nhập Claude CLI bằng tài khoản khác, hay đổi model hằng ngày bằng `/model`, thì dấu nơi nhận không đổi. Hook `UserPromptSubmit` khai trong cài đặt Claude Code có thể vẫn chạy khi app gọi CLI.
+- Hai distro có cùng đường dẫn dự án thì chọn một là chọn cả hai, vì transcript chỉ ghi đường dẫn trong distro.
 
 ## Kết quả điểm dừng 1
 Chưa có. Ghi số đếm ở đây, không chép nội dung.
@@ -133,3 +143,4 @@ Chưa có. Ghi số đếm ở đây, không chép nội dung.
 | 4 Implement | 2026-12-29 | Orchestrator tự làm theo `.claude/agents/implementer.md` |
 | 5 Verify | 2026-12-29 | typecheck, unit và luật kiến trúc xanh ở máy cloud; chạy trọn lệnh thật với session bịa và AI giả |
 | 5b Dùng thử | 2026-12-29 | Bỏ qua: không có UI |
+| 6 Review | 2026-12-29 | Độc lập: hai lượt chỉ đọc (riêng tư và luồng gửi, kèm phần sửa cuối của 212; phát hiện và trang), 51 đột biến, chạy lệnh thật với AI giả — CHANGES_REQUESTED: 12 chỗ phải sửa. Dự án `[ ]` vẫn được đọc khi thư mục cha được chọn, từ phải che bị bỏ qua im lặng, chữ AI ghép lại sau bước kiểm, gần nửa số lời khuyên tốt bị loại, "cũng" và "lặp lại" nói sai, hai lệnh thành một. Đã sửa, mỗi chỗ có test |

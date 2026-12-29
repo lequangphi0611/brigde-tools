@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isCommonWord, isVietnameseSyllable } from "./known-words.ts";
-import { PrivateTerms } from "./private-terms.ts";
+import { PrivateTerms, isMaskable } from "./private-terms.ts";
 import { draftSpoken, maskSpoken } from "./secret-mask.ts";
 import { SECRET_SAMPLES } from "./testing/secret-samples.ts";
 import { DECLARED, DISCOVERED, SPOKEN_SAMPLES } from "./testing/spoken-samples.ts";
@@ -58,6 +58,8 @@ describe("che câu gửi AI (212 AC-2, AC-3)", () => {
     "\"ok\", làm đi (không gấp)",
     "✅ Đã sửa xong lỗi phân trang",
     "mk bảo là phải hỏi trước mà",
+    "nhớ chạy lint với typecheck trước khi commit",
+    "key trong file i18n thiếu bản tiếng Nhật",
     "様式を変えて、仕様書とお客様向けの画面を確認",
   ])("câu làm việc thường giữ nguyên: %s", (t) => expect(mask(t)).toBe(t));
 
@@ -144,5 +146,13 @@ describe("từ biết trước", () => {
   it("từ tiếng Anh với đuôi thường gặp", () => {
     for (const w of "fixes stopped running queries quickly rewriting tests' don't user's".split(" ")) expect([w, isCommonWord(w.replace(/'$/, ""))]).toEqual([w, true]);
     for (const w of "northwind contoso hollins marta".split(" ")) expect([w, isCommonWord(w)]).toEqual([w, false]);
+  });
+
+  it("từ admin khai được che dù cả từ đó là từ thường, và một chữ Hán cũng che (203 AC-2)", () => {
+    const t = new PrivateTerms();
+    for (const d of ["hoa mai", "林"]) t.declare(d);
+    expect(mask("sửa trang của hoa mai và HoaMai, hoa_mai giúp", 300, t)).not.toMatch(/hoa.?mai/i);
+    expect(mask("林の画面を直して", 300, t)).not.toContain("林");
+    expect([isMaskable("hoa mai"), isMaskable("林"), isMaskable("a"), isMaskable("--")]).toEqual([true, true, false, false]);
   });
 });

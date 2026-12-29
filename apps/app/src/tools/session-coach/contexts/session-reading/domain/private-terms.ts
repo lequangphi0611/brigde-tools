@@ -21,6 +21,11 @@ const partsOf = (term: string): readonly string[] =>
     .split(/[\s_.\-/\\]+/)
     .filter((p) => p !== "");
 
+/** Một chữ cái thì che nát mọi câu; một chữ Hán thì đã có thể là một họ. */
+const usable = (plain: string): boolean => [...plain].length >= 2 || /^\p{Script=Han}$/u.test(plain);
+/** Từ admin khai có che được gì không: chỉ có dấu câu hay một chữ cái thì không. */
+export const isMaskable = (term: string): boolean => usable(partsOf(term).join(""));
+
 /**
  * Từ phải che ở mọi câu (212 AC-3): từ admin khai, tên dự án, tên người dùng máy, tên repo, tên nhánh, và bí danh cho tên agent, script.
  * Chữ thô, chỉ ở bộ nhớ.
@@ -44,7 +49,7 @@ export class PrivateTerms {
   private put(term: string, folded: boolean, label: string): void {
     const parts = partsOf(term);
     const plain = parts.join("");
-    if ([...plain].length < 2) return;
+    if (!usable(plain)) return;
     const key = `${folded}|${parts.join(" ").toLowerCase()}`;
     if (this.terms.has(key)) return;
     const chars = (p: string): string => [...(folded ? fold(p) : p.toLowerCase())].map(escaped).join("[_.\\-]?");

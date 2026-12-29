@@ -20,7 +20,7 @@ describe("kiểm bằng chứng của từng phát hiện (203 AC-5)", () => {
     ["chỉ dẫn câu nói mà bảo là nghẽn", { evidence: ["d2"] }, "no_evidence"],
     ["chỉ có lúc Claude tự làm", { evidence: ["d5"] }, "no_evidence"],
     ["chỉ dựa vào lúc chờ user", { evidence: ["d3"] }, "waiting_for_user"],
-    ["phần lớn là chưa rõ", { evidence: ["d1", "d4"] }, "mostly_unknown"],
+    ["chỉ dẫn khoảng chưa rõ", { evidence: ["d4"] }, "mostly_unknown"],
     ["quá nhỏ", { evidence: ["d6"] }, "too_small"],
     ["lời sửa mà chỉ dẫn câu của Claude", { kind: "repeated_correction", evidence: ["d7"] }, "no_evidence"],
     ["lời sửa mà dẫn câu đã bị giữ lại", { kind: "repeated_correction", evidence: ["d8"] }, "no_evidence"],
@@ -29,7 +29,11 @@ describe("kiểm bằng chứng của từng phát hiện (203 AC-5)", () => {
     ["loại lạ", { kind: "security" }, "bad_shape"],
     ["nơi sửa lạ", { fix: { place: "hook", text: "x" } }, "bad_shape"],
     ["không có cách sửa", { fix: { place: "habit", text: " " } }, "bad_shape"],
-    ["lời giải thích chỉ có số đo", { why: "Mất 24 phút." }, "bad_shape"],
+    ["không giải thích gì", { why: " " }, "bad_shape"],
+    ["cách sửa dài quá", { fix: { place: "skill", text: "x".repeat(1_001) } }, "bad_shape"],
+    ["link ghép lại sau khi làm sạch", { fix: { place: "habit", text: "ht```tps://a.example" } }, "unsafe_fix"],
+    ["quyền ghép lại sau khi làm sạch", { fix: { place: "habit", text: "bypass«Permissions" } }, "unsafe_fix"],
+    ["link trong tiêu đề, ghép lại sau khi bỏ thẻ", { title: "Nên xem trang evil<.>com trước" }, "unsafe_fix"],
     ["thiếu phần", { title: undefined }, "bad_shape"],
   ])("%s", (_name, change, reason) => expect(check(sent, finding(change))).toEqual({ kept: [], dropped: [reason] }));
 
@@ -38,6 +42,31 @@ describe("kiểm bằng chứng của từng phát hiện (203 AC-5)", () => {
     expect(check(sentDossier(short, { facts: { commands: [command("make lint", { waitMs: 60_000, reds: 2 })] } }), finding())?.kept).toHaveLength(1);
     expect(check(sentDossier(short, { facts: { commands: [command("make lint", { waitMs: 9 * 60_000 })] } }), finding())?.kept).toHaveLength(1);
     expect(check(sentDossier(short, { facts: { commands: [command("make lint", { waitMs: 60_000 })] } }), finding())?.dropped).toEqual(["too_small"]);
+  });
+
+  it("dẫn kèm dòng chưa rõ hay chờ user thì chỉ bỏ dòng đó; mã viết hoa cũng được", () => {
+    expect(check(sent, finding({ evidence: ["D1", "d3", "d4"] }))?.kept[0]?.evidence).toEqual(["d1"]);
+  });
+
+  it("tiêu đề hay lời giải thích chỉ có số đo thì vẫn giữ phát hiện, không giữ con số", () => {
+    expect(check(sent, finding({ title: "Mất 24 phút", why: "Mất 24 phút." }))?.kept[0]).toMatchObject({ title: "Chỗ phải chờ hoặc phải làm đi làm lại", why: "" });
+  });
+
+  it("skill nhiều bước vẫn vừa", () => {
+    const text = Array.from({ length: 20 }, (_, i) => `${i + 1}. Chạy bước ${i + 1} rồi đọc kết quả.`).join("\n");
+    expect(check(sent, finding({ fix: { place: "skill", text } }))?.kept[0]?.fix.text).toBe(text);
+  });
+
+  it("chờ agent: tính cả tổng thời gian chờ agent đó", () => {
+    const short = [{ what: "agent", min: 1, label: "agent-1" }] as const;
+    const facts = (waitMs: number) => ({ facts: { agents: [{ label: "agent-1", waitMs, runs: 3, others: 0, othersSlow: 0 }] } });
+    expect(check(sentDossier(short, facts(9 * 60_000)), finding())?.kept).toHaveLength(1);
+    expect(check(sentDossier(short, facts(60_000)), finding())?.dropped).toEqual(["too_small"]);
+  });
+
+  it("câu giống nó ở session khác được nối thêm, dù AI không dẫn; câu đã giữ lại thì không", () => {
+    const s = sentDossier([{ by: "user", text: "nhớ chạy lint" }, { by: "user", text: null }], { notes: [["nhớ chạy lint", [1, 2], "d1"], ["chuyện khác", [3]]] });
+    expect(check(s, finding({ kind: "repeated_correction", evidence: ["d1", "d2"] }))?.kept[0]?.evidence).toEqual(["d1", "n1"]);
   });
 
   it("nhắc nhiều lần: câu của user hoặc câu ở session khác đều được", () => {

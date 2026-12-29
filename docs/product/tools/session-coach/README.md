@@ -1,6 +1,6 @@
 # Hướng dẫn tool: session-coach (Session Coach)
 
-Trạng thái: có lõi đọc transcript, bộ rút tín hiệu và lệnh đo `session-scan` (200, 201), bộ dựng dòng thời gian (211) và hồ sơ session đã che (212), hai phần sau chưa có lệnh nào dùng; chưa có trong app. Lộ trình: story 200–216.
+Trạng thái: có lệnh `session-review` cho AI soi một session (203), dựa trên lõi đọc transcript (200), dòng thời gian (211) và hồ sơ đã che (212); lệnh đo `session-scan` (200, 201) giữ lại để kiểm nguồn. Chưa có trong app. Lộ trình: story 200–216.
 
 ## Tool làm gì
 
@@ -14,6 +14,7 @@ AI chạy nền tự đọc session Claude Code của admin, tìm điểm nghẽ
 - Tín hiệu đã che, che bí mật, loại trừ dự án: ADR-0081.
 - Hồ sơ đã che gửi AI, dự án được phép, thứ gì còn có thể lọt: ADR-0085.
 - Dòng thời gian, nối session với PR, khi nào ghi "chưa rõ": ADR-0084.
+- Hai vai AI, kiểm phát hiện, xem trước, dấu nơi nhận: ADR-0082. Context soi: `docs/domain/bounded-contexts/coaching.md`.
 - Shell và quyền tool: ADR-0017, ADR-0031. Cấu trúc thư mục: ADR-0028. Gọi AI: ADR-0003, ADR-0039.
 
 ## Luật không được phá
@@ -29,9 +30,27 @@ AI chạy nền tự đọc session Claude Code của admin, tìm điểm nghẽ
 
 ## Thư mục code
 
-`apps/app/src/tools/session-coach/`: context `session-reading` (`contexts/session-reading/{domain,application,infrastructure}`; chỉ `domain/transcript-line.ts` biết định dạng dòng của Claude Code), cổng chỉ đọc `shared/ports/{session-files,distro-status}.port.ts`, hợp đồng tín hiệu `shared/signals/friction-signal.ts`, hợp đồng dòng thời gian `shared/timeline/session-timeline.ts`, đồ giả `test-harness/`, lệnh `cli/session-scan/`. Adapter thật dựng ở `buildRealSessionReading` trong `apps/app/src/composition-root.ts`. Biên lõi đọc có test giữ: luật L20; chỉ `cli/session-scan/scan-output.ts` được ghi đĩa. Lọc nhầm thì sửa ở `domain/{shell-command,shell-error}.ts`, che thiếu thì ở `domain/secret-mask.ts`; câu của Claude Code và hook ở `domain/tool-refusal.ts`; sửa xong tăng `RULES_VERSION`. Dòng thời gian vào từ `application/build-timelines.ts`: chia sai loại thì sửa ở `domain/lane-time.ts`, tên hay kết quả lệnh ở `domain/{work-command,run-outcome}.ts`, nối session với PR ở `domain/work-items.ts`, ngưỡng gợi ý ở `domain/work-baseline.ts`. Hồ sơ session vào từ `application/prepare-dossiers.ts` (hợp đồng `shared/dossier/session-dossier.ts`): thấy che nhầm một từ thường thì thêm vào `domain/known-words.ts` hoặc `domain/vietnamese-words.ts`; thấy lọt thì thêm một câu bịa tương tự vào `domain/testing/spoken-samples.ts` rồi sửa `domain/{spoken-names,spoken-text,secret-mask}.ts`; loại nhầm session thì `domain/{project-access,command-places}.ts`; câu chữ admin đọc ở `domain/dossier-text.ts`. Repo công khai: không đưa câu của hook, tên dự án hay tên gói từ máy thật vào code, test, docs.
+`apps/app/src/tools/session-coach/`: context `session-reading` (`contexts/session-reading/{domain,application,infrastructure}`; chỉ `domain/transcript-line.ts` biết định dạng dòng của Claude Code), cổng chỉ đọc `shared/ports/{session-files,distro-status}.port.ts`, hợp đồng tín hiệu `shared/signals/friction-signal.ts`, hợp đồng dòng thời gian `shared/timeline/session-timeline.ts`, đồ giả `test-harness/`, lệnh `cli/session-scan/`, `cli/session-review/`. Context `coaching` (`contexts/coaching/{domain,application}`) chỉ biết hợp đồng `shared/dossier/`; gọi AI qua `application/coach-ai.port.ts`, adapter là `sessionReviewRuntime` ở composition root. Adapter thật dựng ở `buildRealSessionReading` trong `apps/app/src/composition-root.ts`. Biên lõi đọc có test giữ: luật L20; chỉ `cli/coach-folder.ts` được ghi đĩa. Lọc nhầm thì sửa ở `domain/{shell-command,shell-error}.ts`, che thiếu thì ở `domain/secret-mask.ts`; câu của Claude Code và hook ở `domain/tool-refusal.ts`; sửa xong tăng `RULES_VERSION`. Dòng thời gian vào từ `application/build-timelines.ts`: chia sai loại thì sửa ở `domain/lane-time.ts`, tên hay kết quả lệnh ở `domain/{work-command,run-outcome}.ts`, nối session với PR ở `domain/work-items.ts`, ngưỡng gợi ý ở `domain/work-baseline.ts`. Hồ sơ session vào từ `application/prepare-dossiers.ts` (hợp đồng `shared/dossier/session-dossier.ts`): thấy che nhầm một từ thường thì thêm vào `domain/known-words.ts` hoặc `domain/vietnamese-words.ts`; thấy lọt thì thêm một câu bịa tương tự vào `domain/testing/spoken-samples.ts` rồi sửa `domain/{spoken-names,spoken-text,secret-mask}.ts`; loại nhầm session thì `domain/{project-access,command-places}.ts`; câu chữ admin đọc ở `domain/dossier-text.ts`. Phát hiện sai hay nhạt thì sửa lời dặn ở `coaching/domain/coach-prompts.ts`; lọt điều không có bằng chứng thì `check-findings.ts`; chữ AI bị bỏ oan hay lọt thứ không an toàn thì `ai-text.ts`; con số ở `seen.ts`; trang phát hiện ở `finding-page.ts`; câu trên màn hình ở `cli/session-review/review-text.ts`. Repo công khai: không đưa câu của hook, tên dự án hay tên gói từ máy thật vào code, test, docs.
 
 ## Lệnh riêng
+
+### `session-review` (203): AI soi một session
+
+Chạy từ thư mục mã nguồn đã `pnpm install`, trên máy và tài khoản đang chạy app (đọc `app.db` để biết app dùng AI nào, chỉ đọc). Mọi file ở `.session-coach` trong thư mục người dùng.
+
+```bash
+pnpm -s session-review                  # lần đầu: ghi review-setup.txt rồi dừng
+pnpm -s session-review                  # đã đánh dấu dự án: chọn session, ghi bản sắp gửi rồi dừng
+pnpm -s session-review --send <mã>      # gửi đúng file đó, viết review-<mã>-findings.md
+pnpm -s session-review --session <mã>   # tự chọn session; mã ở review-sessions.md
+```
+
+- `--setup` tìm lại nguồn và dự án, giữ dấu và từ đã khai; `--new-ai` cùng `--send`: đồng ý nơi nhận mới; `--delete` xoá hồ sơ và phát hiện, giữ cài đặt và sổ ghi; `--days`, `--max-minutes`, `--data-dir`.
+- `review-setup.txt`: nguồn, dự án (`[x]` là cho phép; dòng `[ ]` thắng thư mục cha đã chọn), từ phải che. `review-state.json`: sổ ghi các lần gửi. `review-<mã>.json`: dữ liệu đi kèm bản sắp gửi, chỉ dùng trên máy.
+- App dùng Claude CLI thì thư mục mã nguồn cần file `claude-cli.local.json` trong `config`; bản đang cài có một file ở `releases\<id>\config\`. Lệnh tự báo khi thiếu.
+- Màn hình không có tên dự án, đường dẫn hay lời user nên dán lại được. Các file thì có, đừng gửi đi.
+- Exit: 0 xong, 1 chưa làm được (màn hình nói phải làm gì), 2 sai cách dùng hoặc file cài đặt sai, 3 AI của app đã đổi nên chờ đồng ý, 130 Ctrl+C.
+- Chưa chạy thử trên Windows, WSL và với AI thật.
 
 ### `session-scan` (200, 201): đọc thử transcript, đếm chỗ vướng trên máy thật
 

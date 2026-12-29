@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CRITIC_PROMPT, FINDINGS_SCHEMA, REVIEWER_PROMPT, VERDICTS_SCHEMA } from "../domain/coach-prompts.ts";
+import { CRITIC_PROMPT, CRITIQUE_ROOM, FINDINGS_SCHEMA, REVIEWER_PROMPT, VERDICTS_SCHEMA } from "../domain/coach-prompts.ts";
 import { command, finding, sentDossier } from "../domain/testing/sent-dossier.ts";
 import type { CoachAi, CoachAiFailure, CoachAiRequest, CoachAiResult } from "./coach-ai.port.ts";
 import { ReviewSession } from "./review-session.ts";
@@ -10,7 +10,8 @@ const verdicts = (...v: Array<[string, string, string?]>): CoachAiResult => ok({
 const MIN = 60_000;
 const slow = { what: "command", min: 4, label: "pnpm test", red: true } as const;
 
-async function run(answers: readonly CoachAiResult[], sent = sentDossier([slow, slow])) {
+const FACTS = { facts: { commands: [command("pnpm test", { reds: 2 })] } };
+async function run(answers: readonly CoachAiResult[], sent = sentDossier([slow, slow], FACTS)) {
   const asked: CoachAiRequest[] = [];
   const told: string[] = [];
   const recipients: string[] = [];
@@ -26,7 +27,7 @@ async function run(answers: readonly CoachAiResult[], sent = sentDossier([slow, 
 
 describe("AI soi một session, AI thứ hai phản biện (203, ADR-0082)", () => {
   it("lượt một nhận đúng chữ đã gửi; lượt hai thêm đúng lời của lượt một; dữ liệu không bao giờ vào lời dặn", async () => {
-    const sent = sentDossier([slow, { by: "user", text: "DAUHIEU" }]);
+    const sent = sentDossier([slow, { by: "user", text: "DAUHIEU" }], FACTS);
     const r = await run([ok({ findings: [finding()], note: "" }), verdicts(["f1", "keep"])], sent);
     expect(r.asked[0]).toEqual({ systemPrompt: REVIEWER_PROMPT, content: sent.text, outputSchema: FINDINGS_SCHEMA });
     expect(r.asked[1]).toMatchObject({ systemPrompt: CRITIC_PROMPT, outputSchema: VERDICTS_SCHEMA });
@@ -70,6 +71,19 @@ describe("AI soi một session, AI thứ hai phản biện (203, ADR-0082)", () 
     const r = await run([both, verdicts(["f1", "keep"], ["f2", "keep"])], sent);
     expect(r.result).toMatchObject({ findings: [{ id: "f2", sureness: "fair", repeated: true }, { id: "f1", sureness: "some", repeated: false }] });
     expect((await run([both, verdicts(["f1", "keep"], ["f2", "lower", "Việc khó."])], sent)).result).toMatchObject({ findings: [{ id: "f1", sureness: "some" }, { id: "f2", sureness: "low", otherwise: "Việc khó." }] });
+  });
+
+  it("không có số đo nào cho dòng được dẫn thì không đưa ra: phần Thấy không bao giờ trống", async () => {
+    expect((await run([ok({ findings: [finding()], note: "" }), verdicts(["f1", "keep"])], sentDossier([slow]))).result).toMatchObject({ findings: [], dropped: ["no_evidence"] });
+  });
+
+  it("ba phát hiện dài nhất vẫn vừa chỗ đã chừa cho lượt hai", async () => {
+    const long = (d: string) => finding({ evidence: [d], title: "chữ ".repeat(60), why: "chữ ".repeat(200), otherwise: "chữ ".repeat(200), fix: { place: "claude_md", text: "chữ ".repeat(250) } });
+    const sent = sentDossier([slow, slow, slow], FACTS);
+    const r = await run([ok({ findings: ["d1", "d2", "d3"].map(long), note: "" }), verdicts(["f1", "keep"])], sent);
+    const extra = (r.asked[1]?.content.length ?? 0) - sent.text.length;
+    expect(extra).toBeGreaterThan(3_000);
+    expect(extra).toBeLessThan(CRITIQUE_ROOM);
   });
 
   it("lời dặn và khuôn vừa dòng lệnh Windows (32 767 ký tự), còn nhiều chỗ cho tham số của admin", () => {

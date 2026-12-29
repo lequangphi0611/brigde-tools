@@ -332,13 +332,13 @@ function timelineOf(id: string, s: Session, waited: ReadonlyMap<string, Waited>)
   const { start: t0, end: t1 } = span(s.main.marks);
   const lanes = [s.main, ...s.agents.values()];
   const agentLanes = new Map([...s.agents.values()].flatMap((l) => (l.agentId === null ? [] : [[l.agentId, l] as const])));
-  const agentCalls = lanes.flatMap((l) => l.calls.filter((c) => c.kind === "agent")).sort((a, b) => a.start - b.start);
+  const agentCalls = lanes.flatMap((l) => l.calls.filter((c) => c.kind === "agent").map((c) => ({ c, inAgent: l !== s.main }))).sort((a, b) => a.c.start - b.c.start);
   const linked = new Map<Lane, number>();
   const background: BackgroundSpan[] = [];
   const working = new Map<Call, readonly BackgroundSpan[]>();
-  const agents = agentCalls.map((c, i): AgentRun => {
+  const agents = agentCalls.map(({ c, inAgent }, i): AgentRun => {
     const lane = c.taskId === null ? undefined : agentLanes.get(c.taskId);
-    const base = { start: c.start - t0, label: c.label, background: c.background, outcome: c.background ? ("unknown" as const) : c.outcome };
+    const base = { start: c.start - t0, label: c.label, inAgent, background: c.background, outcome: c.background ? ("unknown" as const) : c.outcome };
     if (lane === undefined || linked.has(lane)) return { ...base, ms: null, totals: null };
     linked.set(lane, i);
     const segments = splitOf(lane, waited, new Map());

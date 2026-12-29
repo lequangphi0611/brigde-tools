@@ -80,7 +80,7 @@ Người làm là **mặc định**. Ràng buộc cứng duy nhất: phần `f` 
 | 201b | ✅ Trọn story 201 | M | Claude Duet | 200b |
 | 211b | ✅ Trọn story 211 (không có giao diện) | M | Claude Duet | 201b |
 | 212b | ✅ Trọn story 212 (không có giao diện) | M | Claude Duet | 211b |
-| 203b | Trọn story 203 (lệnh, không có giao diện) | M | Claude Duet | 212b |
+| 203b | ✅ Trọn story 203 (lệnh, không có giao diện) | M | Claude Duet | 212b |
 | 204b | Khai tool chỉ cho admin; lưu nguồn, kiểm và tự sửa đường dẫn, tìm sẵn thư mục session, nhận ra nguồn của máy cũ; dự án được phép, từ riêng cần che, câu đánh dấu của hook; xoá dữ liệu nguồn; API | M | Claude Duet | 203b, điểm dừng 1 |
 | 205b | Quét nền, chạy bù, lưu dòng thời gian và mức thường gặp; API tình trạng từng nguồn | M | Claude Duet | 204b |
 | 202b | Trọn story 202 (không có giao diện) | M | Claude Duet | 203b, điểm dừng 1 |
@@ -157,7 +157,7 @@ User gõ sai đường dẫn WSL ngay lần đầu dùng lệnh (2026-12-27), n�
 | 201 | ✅ Rút tín hiệu, che và gom nhóm | `session-reading` | – | M | 200 |
 | 211 | ✅ **Dòng thời gian session và mức thường gặp.** Mỗi lúc thuộc đúng một loại: Claude làm, chờ lệnh, chờ agent, chờ user, nghỉ, chưa rõ. Lệnh có kết quả xanh, đỏ, bị chặn hoặc chưa rõ; vòng đỏ rồi sửa rồi chạy lại. Agent: gọi lúc nào, chạy nền hay phải chờ, làm bao lâu theo file riêng của nó. Chặng tới PR; ghép session theo nhánh git, không ghép được thì nói rõ. Tính mức thường gặp trên mọi session và xếp session đáng soi kèm lý do. Tìm sẵn câu đánh dấu "hook chạy hộ" để user chỉ xác nhận | `session-reading` | – | M | 201 |
 | 212 | ✅ **Hồ sơ session đã che.** Chỉ session của dự án được phép. Dòng thời gian kèm trích đoạn của ba loại câu (user, Claude nói với user, lời giao việc cho agent), và các câu có vẻ là lời nhắc ở session khác. Bí danh cho tên riêng, danh sách từ riêng cần che, trần độ dài, nói rõ phần bị bỏ. Mở rộng bộ bí mật giả cho cả ba loại câu | `session-reading` | – | M | 211 |
-| 203 | **AI soi một session: lệnh `session-review`.** Không chỉ session thì tool tự chọn; có thể chỉ một session. Lần đầu ghi hồ sơ ra file và dừng, user xem rồi cho gửi **đúng file đó**. Người soi, rồi code kiểm bằng chứng, rồi phản biện, rồi so với mức thường gặp (vision 4b). Kèm bản kiến thức ngắn về các dạng cách sửa. Ghi tối đa 3 phát hiện, hoặc "không có gì đáng sửa" | `coaching` + CLI tool | – | M | 212 |
+| 203 ✅ | **AI soi một session: lệnh `session-review`.** Không chỉ session thì tool tự chọn; có thể chỉ một session. Lần đầu ghi hồ sơ ra file và dừng, user xem rồi cho gửi **đúng file đó**. Người soi, rồi code kiểm bằng chứng, rồi phản biện, rồi so với mức thường gặp (vision 4b). Kèm bản kiến thức ngắn về các dạng cách sửa. Ghi tối đa 3 phát hiện, hoặc "không có gì đáng sửa" | `coaching` + CLI tool | – | M | 212 |
 
 Bản thử logic đo thời gian đã viết ngoài repo và chỉ chạy trên session tự dựng. 211 dùng nó để tham khảo, không chép nguyên.
 
@@ -276,7 +276,7 @@ Bản thử logic đo thời gian đã viết ngoài repo và chỉ chạy trên
 
 - 211 (đã trả lời trong spec): đã kết thúc là không có dòng mới trong một giờ; nghỉ là quá 30 phút; một session nhiều task chia theo nhánh git, mơ hồ thì không cho số; PR tạo ngoài `gh`, `glab`, MCP chỉ biết nhờ dòng gắn PR, không có số tới lúc tạo.
 - 212 (đã trả lời trong spec): trần 24 000 ký tự, vừa cấu hình CLI mặc định 30 000; vượt thì bỏ câu Claude nói giữa chừng trước, giữ lời sửa của user tới cuối.
-- 203: gói kiến thức và lời nhắc dài gửi bằng cách nào, vì prompt hệ thống đang truyền qua tham số dòng lệnh của Claude CLI; user sửa file hồ sơ trước khi gửi thì có nhận không.
+- ~~203: gói kiến thức gửi bằng cách nào; user sửa file hồ sơ thì có nhận không~~ Đã chốt: lời dặn dưới 6 000 ký tự nên vẫn đi qua dòng lệnh của Claude CLI; file hồ sơ chỉ được xoá bớt chữ (ADR-0082).
 - 204: nhận ra "đã sang máy khác" bằng cách nào.
 - 205: giữ dòng thời gian bao lâu; phần nào của 201 bỏ khi đã có cách lưu mới.
 - 202: ai kiểm lại gói kiến thức khi Claude Code ra bản mới.

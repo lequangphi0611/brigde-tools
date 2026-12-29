@@ -39,8 +39,16 @@ describe("tự tìm nguồn và dự án (203 AC-1)", () => {
   });
 
   it("một nguồn không đọc được thì đếm và đi tiếp; không có gì thì vẫn trả file cài đặt", async () => {
-    const files = new FakeSessionFiles().directory("C:/Users/an/.claude/projects").fail("C:/Users/an/.claude/projects", "no_access");
-    expect((await find(files)).counts).toEqual({ sources: 0, projects: 0, unknown: 0, stopped: 0, failed: 1 });
+    const files = new FakeSessionFiles().directory("C:/Users/an/.claude/projects").fail("C:/Users/an/.claude/projects", "no_access").directory("//wsl.localhost/Ubuntu/root/.claude/projects").fail("//wsl.localhost/Ubuntu/root/.claude/projects", "no_access");
+    const distros = new FakeDistroStatus();
+    distros.states.set("Ubuntu", "running");
+    // `/root` không xem được là chuyện thường, không phải lỗi.
+    expect((await find(files, distros)).counts).toEqual({ sources: 0, projects: 0, unknown: 0, stopped: 0, failed: 1 });
     expect((await find(new FakeSessionFiles())).counts.failed).toBe(0);
+  });
+
+  it("mở Claude Code ở chính thư mục người dùng thì không đưa vào danh sách dự án", async () => {
+    const files = new FakeSessionFiles().file(`C:/Users/an/.claude/projects/C--Users-an/${S(1)}.jsonl`, log(1, "C:\\Users\\an"));
+    expect((await find(files)).content.projects).toEqual([]);
   });
 });

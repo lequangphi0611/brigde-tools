@@ -116,7 +116,7 @@ describe("agent và việc chạy nền (211 AC-5)", () => {
     const main = new SessionLog(S(1)).user().claude(1).call("Agent", { subagent_type: "Explore", prompt: "x" }, 8, { extra: { toolUseResult: { status: "completed", agentId: "a1" } } }).claude(1);
     const t = only(await build([{ log: main }, { log: agentLog(S(1), 1), agent: "a1" }]));
     expect(minutes(t.totals)).toEqual({ claude: 2, agent: 8 });
-    expect(t.agents).toEqual([{ start: M, label: "Explore", background: false, outcome: "passed", ms: 7 * M, totals: expect.objectContaining({ command: 5 * M, claude: 2 * M }) }]);
+    expect(t.agents).toEqual([{ start: M, label: "Explore", inAgent: false, background: false, outcome: "passed", ms: 7 * M, totals: expect.objectContaining({ command: 5 * M, claude: 2 * M }) }]);
     expect(t.commands).toMatchObject([{ label: "pnpm test", inAgent: true, agent: 0 }]);
     expect(t.prompts).toHaveLength(1);
     expect(t.unlinkedAgents).toBe(0);

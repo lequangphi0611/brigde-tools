@@ -1,5 +1,6 @@
 import { ListSessionProjects, type SessionProject } from "../../contexts/session-reading/application/list-projects.ts";
 import { FILE_CALL_TIMEOUT_MS, ReadSessionSource } from "../../contexts/session-reading/application/read-session-source.ts";
+import { parseAllowedProject } from "../../contexts/session-reading/domain/project-access.ts";
 import { parseSessionSource, type SessionSource } from "../../contexts/session-reading/domain/session-source.ts";
 import type { DistroStatus } from "../../shared/ports/distro-status.port.ts";
 import { SessionFileError, type SessionFiles } from "../../shared/ports/session-files.port.ts";
@@ -44,7 +45,7 @@ export async function findSetup(files: SessionFiles, distros: DistroStatus, o: F
     }
   };
   /** Trả `false` khi không có thư mục session ở đó. */
-  const look = async (path: string): Promise<void> => {
+  const look = async (path: string, quiet = false): Promise<void> => {
     const parsed = parseSessionSource(path, o.platform);
     if (!parsed.ok || sources.some((s) => s.path === parsed.source.path)) return;
     try {
@@ -54,7 +55,8 @@ export async function findSetup(files: SessionFiles, distros: DistroStatus, o: F
       unknown += found.unknown;
     } catch (e) {
       if (!(e instanceof SessionFileError)) throw e;
-      if (e.code !== "not_found") failed++;
+      // `/root` của distro thường không cho người dùng thường xem: không phải lỗi của họ.
+      if (e.code !== "not_found" && !quiet) failed++;
     }
   };
 
@@ -71,7 +73,7 @@ export async function findSetup(files: SessionFiles, distros: DistroStatus, o: F
       }
       const root = `//wsl.localhost/${d.name}`;
       for (const user of (await names(`${root}/home`)).slice(0, MAX_HOMES)) await look(`${root}/home/${user}/${CLAUDE}`);
-      await look(`${root}/root/${CLAUDE}`);
+      await look(`${root}/root/${CLAUDE}`, true);
     }
   }
   const day = (ms: number): string => new Date(ms).toLocaleDateString("vi-VN");
@@ -80,7 +82,8 @@ export async function findSetup(files: SessionFiles, distros: DistroStatus, o: F
     const before = byFolder.get(p.folder);
     byFolder.set(p.folder, before === undefined ? p : { ...p, sessions: p.sessions + before.sessions, lastWritten: Math.max(p.lastWritten, before.lastWritten) });
   }
-  const listed = [...byFolder.values()].sort((a, b) => b.lastWritten - a.lastWritten).map((p): SetupProject => ({ on: false, path: p.folder, about: `${p.sessions} session, mới nhất ${day(p.lastWritten)}` }));
+  // Mở Claude Code ngay ở thư mục người dùng thì đó không phải một dự án, và chọn nó là chọn cả máy.
+  const listed = [...byFolder.values()].filter((p) => parseAllowedProject(p.folder).ok).sort((a, b) => b.lastWritten - a.lastWritten).map((p): SetupProject => ({ on: false, path: p.folder, about: `${p.sessions} session, mới nhất ${day(p.lastWritten)}` }));
   if (unknown > 0) notes.push(`Có ${unknown} thư mục session không đọc ra được là dự án nào.`);
   return {
     content: { sources: sources.map((s) => ({ on: true, path: s.path.replaceAll("\\", "/") })), projects: listed, terms: [], notes },

@@ -1,4 +1,4 @@
-import { commandParts, type CommandPart } from "./command-places.ts";
+import { commandParts, opened, type CommandPart } from "./command-places.ts";
 import { resolved, splitPath } from "./paths.ts";
 import { sessionOf } from "./session-id.ts";
 import { shellCallOf, type LineHeader, type SessionEvent } from "./transcript-line.ts";
@@ -106,6 +106,7 @@ const WEIGHT: Readonly<Record<AccessRefusal, number>> = { no_project_allowed: 5,
 
 export class ProjectAccess {
   private readonly allowed: ReadonlyArray<readonly string[]>;
+  private readonly denied: ReadonlyArray<readonly string[]>;
   private readonly folders: readonly string[];
   private readonly sessions = new Map<string, SessionAccess>();
   /** Thư mục của mọi dự án khác, và mọi thư mục chứa chúng. */
@@ -122,14 +123,17 @@ export class ProjectAccess {
   private readonly began = new Map<string, number>();
   private readonly verdicts = new Map<string, AccessRefusal | null>();
 
-  /** `allowed`: phần `segments` của `parseAllowedProject`. */
-  constructor(allowed: ReadonlyArray<readonly string[]>) {
+  /** Phần `segments` của `parseAllowedProject`. `denied`: thư mục admin thấy trong danh sách mà không chọn; thắng thư mục cha đã chọn. */
+  constructor(allowed: ReadonlyArray<readonly string[]>, denied: ReadonlyArray<readonly string[]> = []) {
     this.allowed = allowed;
+    this.denied = denied;
     this.folders = allowed.flatMap(folderNames);
   }
 
+  /** Dòng nói cụ thể hơn thì thắng; ngang nhau thì là không cho. */
   private allows(path: readonly string[]): boolean {
-    return this.allowed.some((dir) => within(path, dir));
+    const deepest = (dirs: ReadonlyArray<readonly string[]>): number => Math.max(0, ...dirs.filter((dir) => within(path, dir)).map((dir) => dir.length));
+    return deepest(this.allowed) > deepest(this.denied);
   }
 
   /** Dòng này có nằm trong dự án được phép không; để biết có nên giữ chữ của nó. */
@@ -168,8 +172,7 @@ export class ProjectAccess {
       if (line.spoken) this.refuse(sessions, "folder_unknown");
     } else {
       const path = normal(splitPath(cwd));
-      const at = this.allowed.findIndex((dir) => within(path, dir));
-      if (at >= 0 && !path.includes("..")) this.matched.add(at);
+      if (this.allows(path) && !path.includes("..")) this.allowed.forEach((dir, at) => within(path, dir) && this.matched.add(at));
       else {
         this.refuse(sessions, "other_project", path);
         this.addOther(path);
@@ -275,8 +278,7 @@ export class ProjectAccess {
 
   private takeCommand(raw: string, cwd: string | null, sessions: readonly SessionAccess[]): void {
     if (raw.length > MAX_COMMAND) this.refuse(sessions, "not_fully_read");
-    const command = raw
-      .slice(0, MAX_COMMAND)
+    const command = opened(raw.slice(0, MAX_COMMAND))
       .replace(/\$(?:HOME\b|\{HOME\}|env:USERPROFILE\b)/g, "~")
       .replace(/\$(?:PWD\b|\{PWD\}|\(pwd\)|\(git rev-parse --show-toplevel\))/g, ".")
       // "$HOME"/x và "$HOME/x" là một; tuỳ chọn và chuyển hướng đứng giữa `cd` và thư mục thì bỏ.

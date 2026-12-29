@@ -1,4 +1,4 @@
-import { prose, outbound } from "../domain/ai-text.ts";
+import { linked, prose } from "../domain/ai-text.ts";
 import { checkFindings, readVerdicts, type SentDossier } from "../domain/check-findings.ts";
 import { CRITIC_PROMPT, FINDINGS_SCHEMA, REVIEWER_PROMPT, VERDICTS_SCHEMA, critiqueContent } from "../domain/coach-prompts.ts";
 import type { CoachFinding, DropReason } from "../domain/finding.ts";
@@ -50,7 +50,8 @@ export class ReviewSession {
     const checked = checkFindings(first.output, sent);
     if (checked === null) return { ok: false, step: "review", reason: "bad_output", usage };
     const raw = (first.output as { readonly note?: unknown }).note;
-    const note = typeof raw === "string" && !outbound(raw) ? prose(raw, 300) : "";
+    const said = typeof raw === "string" ? prose(raw, 300) : "";
+    const note = linked(said) ? "" : said;
     if (checked.kept.length === 0) return { ok: true, findings: [], dropped: checked.dropped, note: checked.dropped.length === 0 ? note : "", usage };
 
     const second = await call("critique", { systemPrompt: CRITIC_PROMPT, content: critiqueContent(sent.text, checked.kept), outputSchema: VERDICTS_SCHEMA });
@@ -67,6 +68,10 @@ export class ReviewSession {
         continue;
       }
       const m = measure(f, sent);
+      if (m.seen.length === 0) {
+        dropped.push("no_evidence");
+        continue;
+      }
       findings.push({ ...f, ...m, otherwise: v.otherwise === "" ? f.otherwise : v.otherwise, sureness: v.verdict === "lower" ? "low" : m.repeated ? "fair" : "some" });
     }
     const weight = { fair: 0, some: 1, low: 2 } as const;

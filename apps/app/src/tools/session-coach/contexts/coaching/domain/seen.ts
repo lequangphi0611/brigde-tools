@@ -1,4 +1,4 @@
-import { LONG_AGENT_MS, LONG_WAIT_MS, MANY_REDS } from "../../../shared/dossier/dossier-facts.ts";
+import { LONG_AGENT_MS, LONG_WAIT_MS, MANY_REDS, type AgentFact, type CommandFact } from "../../../shared/dossier/dossier-facts.ts";
 import { duration } from "../../../shared/dossier/duration.ts";
 import type { TimeEntry } from "../../../shared/dossier/session-dossier.ts";
 import type { SentDossier } from "./check-findings.ts";
@@ -7,46 +7,70 @@ import { REPEATED_SESSIONS, type CoachFinding, type DraftFinding } from "./findi
 /** Phần "thấy gì" của phát hiện (203 AC-7): mọi con số ở đây do code tính từ dòng thời gian, không lấy từ AI. */
 export type Measured = Pick<CoachFinding, "seen" | "repeated" | "recheck">;
 
+/** Một thứ được dẫn làm bằng chứng: `sessions` là số session có **cùng chuyện đó**, tính cả session này. */
+interface Subject {
+  readonly ms: number;
+  readonly seen: readonly string[];
+  readonly sessions: number;
+  readonly recheck: string;
+}
+
 const minutes = (ms: number): string => `${Math.round(ms / 60_000)} phút`;
-/** "Chưa có session nào khác…", "3 trong 7 session khác…". */
-const among = (n: number, of: number, did: string, also: string): string =>
-  of === 0 ? `Chưa có session khác nào ${did} để so.` : n === 0 ? `${of} session khác có ${did}, không session nào ${also}.` : `${n} trong ${of} session khác có ${did} cũng ${also}.`;
+
+/** So với session khác. Chỉ viết "cũng" khi chính session này đạt mức đó. */
+function compared(o: { readonly here: boolean; readonly slow: number; readonly others: number; readonly did: string; readonly level: string }): string {
+  if (o.others === 0) return `Chưa có session khác nào ${o.did} để so.`;
+  if (o.here) return o.slow === 0 ? `${o.others} session khác có ${o.did}, không session nào chờ từ ${o.level} trở lên.` : `${o.slow} trong ${o.others} session khác có ${o.did} cũng chờ từ ${o.level} trở lên.`;
+  return `Session này chờ chưa tới ${o.level}${o.slow === 0 ? "" : `; ${o.slow} trong ${o.others} session khác có ${o.did} thì chờ lâu hơn mức đó`}.`;
+}
 
 /** Nhãn gom nhiều lệnh không gọi được tên: hai session cùng có nó không có nghĩa là cùng một lệnh. */
 const VAGUE: ReadonlySet<string> = new Set(["other", "multi"]);
 
+function commandSubject(c: CommandFact): Subject {
+  const vague = VAGUE.has(c.label);
+  const name = vague ? "các lệnh tool không nhận ra tên" : `\`${c.label}\``;
+  const slow = c.waitMs >= LONG_WAIT_MS;
+  const looped = c.longestLoop >= MANY_REDS;
+  const runs = [c.runs === 0 ? "không chạy được lần nào" : `chạy ${c.runs} lần`, ...(c.reds === 0 ? [] : [`đỏ ${c.reds} lần`]), ...(c.stopped === 0 ? [] : [`${c.stopped} lần bị chặn hoặc bị từ chối`])].join(", ");
+  return {
+    ms: c.waitMs,
+    seen: [
+      `Chờ ${name} tổng ${duration(c.waitMs)}: ${runs}. Số phút này có thể gồm cả lúc chờ bạn duyệt quyền.`,
+      ...(looped ? [`Có vòng đỏ ${c.longestLoop} lần liền trên cùng một phần: đỏ, sửa, chạy lại.${c.othersRed === 0 || vague ? "" : ` ${c.othersRed} session khác cũng có vòng đỏ từ ${MANY_REDS} lần với lệnh này.`}`] : []),
+      ...(vague || c.runs === 0 ? [] : [compared({ here: slow, slow: c.othersSlow, others: c.others, did: "chạy lệnh này", level: minutes(LONG_WAIT_MS) })]),
+    ],
+    sessions: vague ? 1 : 1 + Math.max(slow ? c.othersSlow : 0, looped ? c.othersRed : 0),
+    recheck: looped && !vague ? `số lần đỏ liền của ${name} ở vài session sau có giảm không` : `số phút chờ ${name} ở vài session sau có giảm không`,
+  };
+}
+
+function agentSubject(a: AgentFact): Subject {
+  if (a.label === null) return { ms: a.waitMs, seen: [`Chờ nhiều agent chạy cùng lúc: ${duration(a.waitMs)}. Không tách được cho từng agent.`], sessions: 1, recheck: "số phút chờ agent ở vài session sau có giảm không" };
+  const slow = a.waitMs >= LONG_AGENT_MS;
+  return {
+    ms: a.waitMs,
+    seen: [`Chờ agent \`${a.label}\` tổng ${duration(a.waitMs)}, gọi ${a.runs} lần.`, compared({ here: slow, slow: a.othersSlow, others: a.others, did: "gọi agent này", level: minutes(LONG_AGENT_MS) })],
+    sessions: 1 + (slow ? a.othersSlow : 0),
+    recheck: `số phút chờ agent \`${a.label}\` ở vài session sau có giảm không`,
+  };
+}
+
 function bottleneck(f: DraftFinding, sent: SentDossier): Measured {
   const { facts, dossier } = sent;
   const cited = dossier.entries.filter((e): e is TimeEntry => e.kind === "time" && f.evidence.includes(e.id));
-  const share = facts.workMs > 0 ? ` trong ${duration(facts.workMs)} làm việc` : "";
-  const seen: string[] = [];
-  let [most, main] = [0, ""];
-  const commands = facts.commands.filter((c) => cited.some((e) => e.what === "command" && e.label === c.label)).sort((a, b) => b.waitMs - a.waitMs);
-  for (const [i, c] of commands.slice(0, 2).entries()) {
-    const vague = VAGUE.has(c.label);
-    const name = vague ? "các lệnh tool không nhận ra tên" : `\`${c.label}\``;
-    seen.push(`Chờ ${name} tổng ${duration(c.waitMs)}${i === 0 ? share : ""}: chạy ${c.runs} lần${c.reds === 0 ? "" : `, đỏ ${c.reds} lần`}. Số phút này có thể gồm cả lúc chờ bạn duyệt quyền.`);
-    if (main === "") main = `số phút chờ ${name}`;
-    if (vague) continue;
-    seen.push(among(c.othersSlow, c.others, "chạy lệnh này", `chờ nó từ ${minutes(LONG_WAIT_MS)} trở lên`));
-    if (c.othersRed > 0) seen.push(`${c.othersRed} session khác cũng có vòng đỏ từ ${MANY_REDS} lần với lệnh này.`);
-    // Đếm theo điều session này thật sự có: chờ lâu, hay đỏ nhiều.
-    const same = 1 + Math.max(c.waitMs >= LONG_WAIT_MS ? c.othersSlow : 0, c.reds >= MANY_REDS ? c.othersRed : 0);
-    if (same > most) most = same;
-  }
-  if (cited.some((e) => e.what === "agent")) {
-    const a = facts.agent;
-    seen.push(`Chờ agent tổng ${duration(a.waitMs)}${commands.length === 0 ? share : ""}, ${a.runs} lần gọi.`);
-    seen.push(among(a.othersSlow, a.others, "gọi agent", `chờ từ ${minutes(LONG_AGENT_MS)} trở lên`));
-    if (a.waitMs >= LONG_AGENT_MS) most = Math.max(most, 1 + a.othersSlow);
-    if (main === "") main = "số phút chờ agent";
-  }
-  const tools = cited.filter((e) => e.what === "tool");
-  if (tools.length > 0) {
-    seen.push(`Chờ tool khác (web, MCP) ở các đoạn dưới đây: ${duration(tools.reduce((n, e) => n + e.ms, 0))}. Tool chưa so loại này với session khác.`);
-    if (main === "") main = "số phút chờ tool đó";
-  }
-  return { seen, repeated: most >= REPEATED_SESSIONS, recheck: `${main} ở vài session sau có giảm không` };
+  const is = (what: TimeEntry["what"], label: string | null): boolean => cited.some((e) => e.what === what && e.label === label);
+  const tools = cited.filter((e) => e.what === "tool").reduce((n, e) => n + e.ms, 0);
+  const subjects = [
+    ...facts.commands.filter((c) => is("command", c.label)).map(commandSubject),
+    ...facts.agents.filter((a) => is("agent", a.label)).map(agentSubject),
+    ...(tools > 0 ? [{ ms: tools, seen: [`Chờ tool khác (web, MCP) ở các đoạn dưới đây: ${duration(tools)}. Chưa so được loại này với session khác.`], sessions: 1, recheck: "số phút chờ tool đó ở vài session sau có giảm không" }] : []),
+  ].sort((a, b) => b.ms - a.ms);
+  // Phát hiện nói về thứ tốn nhiều phút nhất trong các dòng nó dẫn; thứ dẫn kèm không được làm nó thành "lặp lại".
+  const main = subjects[0];
+  if (main === undefined) return { seen: [], repeated: false, recheck: "" };
+  const share = facts.workMs > 0 ? [`Cả session dài ${duration(facts.workMs)}, không kể lúc nghỉ.`] : [];
+  return { seen: [...main.seen, ...subjects.slice(1, 3).flatMap((s) => s.seen.slice(0, 1)), ...share], repeated: main.sessions >= REPEATED_SESSIONS, recheck: main.recheck };
 }
 
 function correction(f: DraftFinding, sent: SentDossier): Measured {
@@ -56,7 +80,7 @@ function correction(f: DraftFinding, sent: SentDossier): Measured {
   const total = away + (here.length > 0 ? 1 : 0);
   const seen = [
     ...(here.length > 0 ? [`Trong session này: ${here.length} câu của bạn (${here.join(", ")}).`] : []),
-    ...(away > 0 ? [`Ở session khác: ${away} session có câu được AI coi là cùng ý (${notes.join(", ")}).`] : ["Chưa thấy câu cùng ý ở session khác."]),
+    ...(away > 0 ? [`Ở session khác: ${away} session có câu gần giống hoặc được AI coi là cùng ý (${notes.join(", ")}).`] : ["Không có câu nào ở session khác được dẫn ra, nên chưa biết có lặp lại không."]),
   ];
   return { seen, repeated: total >= REPEATED_SESSIONS, recheck: "bạn còn phải nhắc điều này ở vài session sau không" };
 }

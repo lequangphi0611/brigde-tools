@@ -204,4 +204,24 @@ describe("dự án được phép (212 AC-1)", () => {
     f.take("C:\\Users\\Khiem\\app", "C--Users-Khiem-app");
     expect(f.all()).toEqual(["Khiem", "khach-a", "khiem", "web-ban-hang"]);
   });
+
+  it("lệnh nằm trong nháy của bash -c, eval, watch cũng được xét; chữ trong nháy của lệnh khác, và lệnh ở container thì không", () => {
+    const run = (command: string) => verdict([toolUse("t", "Bash", { command }, { ...base, cwd: "/home/ten/work/app" })], { allowed: ["/home/ten/work/app"], project: "-home-ten-work-app" });
+    for (const c of ['bash -c "cat ../khach/a.ts"', 'bash -lc "cd ../khach && cat a.ts"', "sh -c '../khach/run.sh'", 'eval "cat ../khach/a.ts"', 'watch -n 2 "ls ../khach"', 'pnpm exec sh -c "cat ../khach/a"', 'bash -c "cat \\"/home/ten/work/khach/a b.ts\\""']) expect(run(c), c).toBe("outside_file");
+    for (const c of ['bash -c "pnpm test && pnpm lint"', 'bash -c "cd packages/a && ls"', 'git commit -m "sửa ../khach/a.ts cho đúng"', 'docker exec web sh -c "cd /srv/app && cat ../x"', 'echo "bash -c" && ls']) expect(run(c), c).toBeNull();
+  });
+
+  it("dòng không chọn thắng thư mục cha đã chọn; dòng cụ thể hơn thắng; ngang nhau thì không cho (203 AC-2)", () => {
+    const at = (cwd: string, allowed: readonly string[], denied: readonly string[]) => new ProjectAccess(allowed.map(segments), denied.map(segments)).allowsFolder(cwd);
+    expect(at("/viec/khach/x", ["/viec"], ["/viec/khach"])).toBe(false);
+    expect(at("/viec/app", ["/viec"], ["/viec/khach"])).toBe(true);
+    expect(at("/viec/khach/x", ["/viec", "/viec/khach/x"], ["/viec/khach"])).toBe(true);
+    expect(at("/viec/app", ["/viec/app"], ["/viec/app"])).toBe(false);
+  });
+
+  it("chọn cả thư mục cha lẫn thư mục con thì cả hai đều tính là có khớp", () => {
+    const a = new ProjectAccess([segments("/w/app"), segments("/w/app/packages/x"), segments("/w/sai")]);
+    a.take(seen(typedPrompt("x", { ...base, cwd: "/w/app/packages/x" })), { project: "-w-app-packages-x", file: FILE });
+    expect(a.unmatched()).toEqual([2]);
+  });
 });

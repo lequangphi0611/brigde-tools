@@ -19,6 +19,12 @@ let n = 0;
 let dataDir = "";
 let cliConfig = "";
 let seenBy = "";
+/** Thư mục người dùng giả: không đọc cài đặt Claude Code thật của máy chạy test. */
+const home = (): string => path.join(dataDir, "..", "home");
+const settings = (s: object): void => {
+  mkdirSync(path.join(home(), ".claude"), { recursive: true });
+  writeFileSync(path.join(home(), ".claude", "settings.json"), JSON.stringify(s));
+};
 const signal = new AbortController().signal;
 
 const writeCli = (o: Record<string, unknown> = {}): void => writeFileSync(cliConfig, JSON.stringify({ command: process.execPath, args: [path.join(root, "cli.mjs")], env: { SEEN: seenBy }, ...o }));
@@ -33,14 +39,14 @@ beforeEach(() => {
   writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({ claudeCliConfig: cliConfig }));
 });
 
-function seed(o: { api?: boolean; key?: boolean; model?: string } = {}): void {
+function seed(o: { api?: boolean; key?: boolean; model?: string; baseUrl?: string } = {}): void {
   const storage = openAppStorage({ path: path.join(dataDir, "app.db") });
   try {
     if (o.api !== true) return;
     const loaded = loadAppConfig({ dataDir, readFile: (p) => readFileSync(p, "utf8") });
     if (!loaded.ok) throw new Error(loaded.error.code);
     const deps = buildDeps("real", { config: loaded.config, storage, dataDir, ghHost: "ghes.example.test", log: () => {}, schedule: () => () => {} });
-    expect(deps.aiSettings.saveBaseUrl.save(CRED.baseUrl, 1)).toEqual({ ok: true });
+    expect(deps.aiSettings.saveBaseUrl.save(o.baseUrl ?? CRED.baseUrl, 1)).toEqual({ ok: true });
     if (o.key ?? true) expect(deps.aiSettings.saveAppKey.save({ token: CRED.token, model: o.model ?? CRED.model, authHeader: CRED.authHeader }, 1)).toEqual({ ok: true });
     new AiProviderSetting(new SqliteSettingStore(storage)).write("anthropic-api");
   } finally {
@@ -48,7 +54,7 @@ function seed(o: { api?: boolean; key?: boolean; model?: string } = {}): void {
     storage.close();
   }
 }
-const runtime = (o: SessionReviewRuntimeOptions = {}) => sessionReviewRuntime({ env: {}, ...o });
+const runtime = (o: SessionReviewRuntimeOptions = {}) => sessionReviewRuntime({ env: {}, homedir: home(), ...o });
 async function mark(o: SessionReviewRuntimeOptions = {}): Promise<string> {
   const r = await runtime(o).recipient(dataDir);
   if (!r.ok) throw new Error(r.reason);
@@ -59,7 +65,7 @@ describe("sessionReviewRuntime: AI đang cấu hình của app (203 AC-3)", () =
   it("Claude CLI: nội dung đi qua stdin, lời dặn ở argv, đủ các cờ khoá tool; trả lời và số token", async () => {
     seed();
     const r = await runtime().recipient(dataDir);
-    expect(r).toEqual({ ok: true, recipient: { mark: expect.stringMatching(/^[0-9a-f]{8}$/) as string, provider: "claude-cli", maxChars: 30_000 } });
+    expect(r).toEqual({ ok: true, recipient: { mark: expect.stringMatching(/^[0-9a-f]{8}$/) as string, provider: "claude-cli", gateway: false, parts: expect.any(Object) as object, maxChars: 30_000 } });
     expect(await runtime().ai(dataDir).call(REQUEST, { recipient: await mark(), signal })).toEqual({ ok: true, output: { findings: [] }, inputTokens: null, outputTokens: 3 });
     const seen = JSON.parse(readFileSync(seenBy, "utf8")) as { argv: string[]; stdin: string };
     expect(seen.stdin).toContain("NOIDUNG");
@@ -68,16 +74,50 @@ describe("sessionReviewRuntime: AI đang cấu hình của app (203 AC-3)", () =
     expect(seen.argv[seen.argv.indexOf("--tools") + 1]).toBe("");
   });
 
-  it("dấu đổi khi đổi lệnh, tham số, địa chỉ, tài khoản; không đổi khi đổi thứ không liên quan; bí mật không vào dấu", async () => {
+  it("dấu đổi khi đổi lệnh, tham số, địa chỉ, tài khoản, model; và nói được phần nào đổi", async () => {
+    seed();
+    const parts = async (o: SessionReviewRuntimeOptions = {}) => {
+      const r = await runtime(o).recipient(dataDir);
+      if (!r.ok) throw new Error(r.reason);
+      return r.recipient;
+    };
+    const base = await parts();
+    const changed = async (o: SessionReviewRuntimeOptions = {}) => {
+      const now = await parts(o);
+      expect(now.mark === base.mark).toBe(Object.entries(base.parts).every(([k, v]) => now.parts[k as keyof typeof now.parts] === v));
+      return Object.entries(base.parts).filter(([k, v]) => now.parts[k as keyof typeof now.parts] !== v).map(([k]) => k).join();
+    };
+    writeCli({ timeoutSeconds: 99 });
+    expect(await changed({ env: { PATH: "/x", LANG: "vi" } })).toBe("");
+    for (const k of ["ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "AWS_REGION"]) expect(await changed({ env: { [k]: "x" } }), k).toBe("address");
+    for (const k of ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "AWS_PROFILE", "CLAUDE_CONFIG_DIR"]) expect(await changed({ env: { [k]: "x" } }), k).toBe("account");
+    expect((await parts({ env: { CLAUDE_CODE_OAUTH_TOKEN: "một" } })).mark).not.toBe((await parts({ env: { CLAUDE_CODE_OAUTH_TOKEN: "hai" } })).mark);
+    expect(await changed({ env: { ANTHROPIC_MODEL: "x" } })).toBe("model");
+    writeCli({ env: { SEEN: seenBy, ANTHROPIC_BASE_URL: "https://a.invalid" } });
+    expect([await changed(), (await parts()).gateway]).toEqual(["address", true]);
+    writeCli({ args: [path.join(root, "cli.mjs"), "--model", "khac"] });
+    expect(await changed()).toBe("model");
+    writeCli({ args: [path.join(root, "cli.mjs"), "--them"] });
+    expect(await changed()).toBe("way");
+  });
+
+  it("đọc phần định tuyến trong file --settings và trong cài đặt Claude Code của người dùng; đổi quyền hay model hằng ngày thì không hỏi lại", async () => {
     seed();
     const base = await mark();
-    writeCli({ timeoutSeconds: 99 });
-    expect(await mark({ env: { PATH: "/x", LANG: "vi" } })).toBe(base);
-    const others = [await mark({ env: { ANTHROPIC_BASE_URL: "https://a.invalid" } }), await mark({ env: { CLAUDE_CODE_USE_BEDROCK: "1" } }), await mark({ env: { CLAUDE_CONFIG_DIR: "/x" } }), await mark({ env: { ANTHROPIC_AUTH_TOKEN: "một" } })];
-    expect(await mark({ env: { ANTHROPIC_AUTH_TOKEN: "hai" } })).toBe(others[3]);
-    writeCli({ args: [path.join(root, "cli.mjs"), "--model", "khac"] });
-    others.push(await mark());
-    expect(new Set([base, ...others]).size).toBe(6);
+    settings({ permissions: { allow: ["x"] }, model: "opus" });
+    expect(await mark()).toBe(base);
+    settings({ env: { ANTHROPIC_BASE_URL: "https://b.invalid" } });
+    const gateway = await mark();
+    expect(gateway).not.toBe(base);
+    settings({ env: { ANTHROPIC_BASE_URL: "https://c.invalid" } });
+    expect(await mark()).not.toBe(gateway);
+    settings({});
+    const file = path.join(root, `settings-${n}.json`);
+    writeFileSync(file, JSON.stringify({ env: { ANTHROPIC_BASE_URL: "https://b.invalid" } }));
+    writeCli({ args: [path.join(root, "cli.mjs"), "--settings", file] });
+    const first = await mark();
+    writeFileSync(file, JSON.stringify({ env: { ANTHROPIC_BASE_URL: "https://c.invalid" } }));
+    expect(new Set([base, first, await mark()]).size).toBe(3);
   });
 
   it("AI đổi sau khi admin đồng ý: không gọi gì cả", async () => {
@@ -111,6 +151,8 @@ describe("sessionReviewRuntime: AI đang cấu hình của app (203 AC-3)", () =
     expect(await runtime(o).ai(dataDir).call(REQUEST, { recipient: before, signal })).toEqual({ ok: true, output: { findings: [] }, inputTokens: 1, outputTokens: 1 });
     expect(api.sent.map((s) => [s.url, s.headers.get("authorization")])).toEqual([[`${CRED.baseUrl}/v1/messages`, `Bearer ${CRED.token}`]]);
     seed({ api: true, model: "corp/Khac@1" });
+    expect(await runtime(o).ai(dataDir).call(REQUEST, { recipient: before, signal })).toEqual({ ok: false, reason: "recipient_changed" });
+    seed({ api: true, baseUrl: "https://khac.corp-test.local/gw" });
     expect(await runtime(o).ai(dataDir).call(REQUEST, { recipient: before, signal })).toEqual({ ok: false, reason: "recipient_changed" });
     expect(api.sent).toHaveLength(1);
   });

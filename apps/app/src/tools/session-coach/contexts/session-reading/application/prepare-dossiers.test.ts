@@ -517,9 +517,9 @@ describe("dữ liệu để chọn session và để code viết phát hiện (2
   it("số đo của lệnh: session này và các session khác cùng dự án", async () => {
     const files = [work(1, 5_000, 4, 3), work(2, 3_000, 6), work(3, 1_000, 1), work(4, 0, 2, 3)].map((l) => ({ log: l }));
     const r = open(await prepare(files));
-    expect(r.facts.commands.find((c) => c.label === "pnpm test")).toEqual({ label: "pnpm test", waitMs: 16 * MIN, runs: 4, reds: 3, others: 3, othersSlow: 2, othersRed: 1 });
+    expect(r.facts.commands.find((c) => c.label === "pnpm test")).toEqual({ label: "pnpm test", waitMs: 16 * MIN, runs: 4, stopped: 0, reds: 3, longestLoop: 3, others: 3, othersSlow: 2, othersRed: 1 });
     expect(r.facts.workMs).toBeGreaterThan(16 * MIN);
-    expect(r.facts.agent).toEqual({ waitMs: 0, runs: 0, others: 0, othersSlow: 0 });
+    expect(r.facts.agents).toEqual([]);
   });
 
   it("nhãn trong số đo là bí danh như trong hồ sơ; hai lời nhắc cùng session được đánh cùng số", async () => {
@@ -529,5 +529,48 @@ describe("dữ liệu để chọn session và để code viết phát hiện (2
     expect(JSON.stringify(r.facts)).not.toContain("BIMAT");
     expect(r.facts.commands.map((c) => c.label)).toEqual([[...r.aliases].find(([, name]) => name === "BIMATtarget")?.[0]]);
     expect(r.facts.noteSessions).toEqual({ n1: [1], n2: [1] });
+  });
+
+  it("không tính lệnh bị chặn, lệnh agent chạy, session của dự án khác; ba phần khác nhau mỗi phần đỏ một lần không phải một vòng", async () => {
+    const refused = (l: SessionLog) => l.refuse("Bash", { command: "pnpm test" }, "chưa cần đâu");
+    const main = refused(log(1, 5_000).user().claude(10)).edit().red("pnpm test a.test.ts", 2).edit().red("pnpm test b.test.ts", 2).edit().red("pnpm test c.test.ts", 2).bash("pnpm test", 6).claude(3);
+    const onlyRefused = refused(log(2, 3_000).user().claude(10)).claude(2);
+    const elsewhere = log(3, 1_000, { cwd: "/w/shop" }).user().claude(10).bash("pnpm test", 9).claude(2);
+    const inAgent = log(4, 0).user().claude(10).claude(2);
+    const files = [{ log: main }, { log: onlyRefused }, { log: elsewhere, project: "-w-shop" }, { log: inAgent }, { log: log(4, 1).claude(1).bash("pnpm test", 8).claude(1), agent: "a1" }];
+    const r = open(await prepare(files, { allowed: ["/w/app", "/w/shop"] }));
+    expect(r.facts.commands.find((c) => c.label === "pnpm test")).toMatchObject({ runs: 1, stopped: 1, reds: 0, others: 0 });
+    expect(r.facts.commands.find((c) => c.label === "pnpm test [một phần]")).toMatchObject({ runs: 3, reds: 3, longestLoop: 1 });
+  });
+
+  it("agent: đếm theo từng tên, chỉ lần session chính gọi, chỉ dự án này", async () => {
+    const calls = (n: number, at: number, type: string, minutes: number, o: { cwd?: string } = {}) => log(n, at, o).user().claude(6).agent(type, "đọc giúp", minutes).claude(2);
+    const files = [{ log: calls(1, 5_000, "Explore", 12) }, { log: calls(2, 3_000, "Explore", 11) }, { log: calls(3, 1_000, "Plan", 30) }, { log: calls(4, 0, "Explore", 30, { cwd: "/w/shop" }), project: "-w-shop" }];
+    const r = open(await prepare(files, { allowed: ["/w/app", "/w/shop"] }));
+    expect(r.facts.agents).toEqual([{ label: expect.any(String) as string, waitMs: 12 * MIN, runs: 1, others: 1, othersSlow: 1 }]);
+  });
+
+  it("make x và pnpm x là hai lệnh: hai bí danh, hai số đo", async () => {
+    const r = open(await prepare([{ log: log(1).user().claude(10).bash("make nap-lieu", 6).claude(1).bash("pnpm nap-lieu", 8).claude(2) }]));
+    expect(r.facts.commands.map((c) => [c.label.replace(/\d+$/, "N"), c.waitMs / MIN])).toEqual([["make-N", 6], ["pnpm-N", 8]]);
+    expect(new Set(r.facts.commands.map((c) => c.label)).size).toBe(2);
+    expect([...r.aliases.values()]).toEqual(["nap-lieu", "nap-lieu"]);
+  });
+
+  it("session đang làm dở thì ghi là chưa xét", async () => {
+    const p = await prepare([{ log: work(1, 0, 9) }], { today: START + 60 * 60_000 });
+    expect(p.sessions[0]?.assessed).toBe(false);
+    expect((await prepare([{ log: work(1, 0, 9) }])).sessions[0]?.assessed).toBe(true);
+  });
+
+  it("thư mục con không được chọn thì vẫn không được đọc, dù thư mục cha được chọn; câu của nó không vào hồ sơ khác", async () => {
+    const parent = log(1, 5_000, { cwd: "/viec" }).user().claude(10);
+    const child = log(2, 0, { cwd: "/viec/khach" }).user("việc").claude(5).user("đừng đổi giá nữa").claude(6);
+    const files = [{ log: parent, project: "-viec" }, { log: child, project: "-viec-khach" }];
+    const denied = await prepare(files, { allowed: ["/viec"], deniedProjects: [["viec", "khach"]] });
+    expect(denied.dossierOf(S(2))).toEqual({ ok: false, reason: "other_project" });
+    expect(open(denied).text).not.toContain("đừng đổi giá");
+    expect(open(await prepare(files, { allowed: ["/viec"] })).text).toContain("đừng đổi giá");
+    expect((await prepare(files, { allowed: ["/viec", "/viec/khach"], deniedProjects: [["viec"]] })).dossierOf(S(2)).ok).toBe(true);
   });
 });

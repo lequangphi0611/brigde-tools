@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, readdir, rm, rmdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export const OUTPUT_DIR = ".session-coach";
@@ -27,9 +27,23 @@ export class CoachFolder {
     const file = this.at(name);
     await mkdir(this.dir, { recursive: true, mode: 0o700 });
     await this.assertRealDirectory();
-    // Gỡ trước rồi tạo mới: tên có sẵn là liên kết thì không ghi vào đích của nó.
-    await rm(file, { force: true });
-    await writeFile(file, content, { flag: "wx", mode: 0o600 });
+    // Ghi ra file tạm rồi đổi tên: đứt giữa chừng thì file cũ còn nguyên, và tên có sẵn là liên kết thì đích của nó không bị ghi.
+    const draft = `${file}.tmp`;
+    await rm(draft, { force: true });
+    await writeFile(draft, content, { flag: "wx", mode: 0o600 });
+    for (let tries = 0; ; tries++) {
+      try {
+        return await rename(draft, file);
+      } catch (e) {
+        // Trên Windows, phần mềm diệt virus hay giữ file vừa ghi một thoáng.
+        if (tries < 5 && /^(?:EPERM|EACCES|EBUSY)$/.test((e as NodeJS.ErrnoException).code ?? "")) {
+          await new Promise((done) => setTimeout(done, 100));
+          continue;
+        }
+        await rm(draft, { force: true });
+        throw e;
+      }
+    }
   }
 
   /** `null` khi chưa có. */

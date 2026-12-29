@@ -6,10 +6,10 @@ const MIN = 60_000;
 type Said = { readonly by: "user" | "claude" | "brief"; readonly text: string | null };
 type Timed = { readonly what: "claude" | "command" | "agent" | "tool" | "user" | "idle" | "unknown"; readonly min: number; readonly label?: string; readonly red?: boolean };
 
-export const command = (label: string, o: Partial<CommandFact> = {}): CommandFact => ({ label, waitMs: 24 * MIN, runs: 6, reds: 0, others: 0, othersSlow: 0, othersRed: 0, ...o });
+export const command = (label: string, o: Partial<CommandFact> = {}): CommandFact => ({ label, waitMs: 24 * MIN, runs: 6, stopped: 0, reds: 0, longestLoop: 0, others: 0, othersSlow: 0, othersRed: 0, ...o });
 
 /** Hồ sơ đã gửi, tự dựng cho test (203): mỗi phần tử thành dòng `d1`, `d2`…; `notes` thành `n1`… */
-export function sentDossier(items: ReadonlyArray<Said | Timed>, o: { readonly facts?: Partial<DossierFacts>; readonly notes?: ReadonlyArray<readonly [string, readonly number[]]>; readonly assessed?: boolean } = {}): SentDossier {
+export function sentDossier(items: ReadonlyArray<Said | Timed>, o: { readonly facts?: Partial<DossierFacts>; /** Câu, các session có nó, và câu giống nó trong session này. */ readonly notes?: ReadonlyArray<readonly [string, readonly number[], string?]>; readonly assessed?: boolean } = {}): SentDossier {
   let at = 0;
   const entries = items.map((x, i): DossierEntry => {
     const id = `d${i + 1}`;
@@ -36,11 +36,11 @@ export function sentDossier(items: ReadonlyArray<Said | Timed>, o: { readonly fa
     reasons: [],
     agents: [],
     entries,
-    elsewhere: notes.map(([said, s], i): ElsewhereNote => ({ id: `n${i + 1}`, excerpt: said as never, cut: false, sessions: s.length, like: null })),
+    elsewhere: notes.map(([said, s, like], i): ElsewhereNote => ({ id: `n${i + 1}`, excerpt: said as never, cut: false, sessions: s.length, like: like ?? null })),
     assessed: o.assessed ?? true,
     omitted: none,
   };
-  return { text, dossier, facts: { workMs: at, commands: [], agent: { waitMs: 0, runs: 0, others: 0, othersSlow: 0 }, noteSessions: Object.fromEntries(notes.map(([, s], i) => [`n${i + 1}`, s])), ...o.facts } };
+  return { text, dossier, facts: { workMs: at, commands: [], agents: [], noteSessions: Object.fromEntries(notes.map(([, s], i) => [`n${i + 1}`, s])), ...o.facts } };
 }
 
 export const finding = (o: Record<string, unknown> = {}): Record<string, unknown> => ({

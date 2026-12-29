@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { CoachAiFailure, CoachAiRequest, CoachAiResult } from "../../contexts/coaching/application/coach-ai.port.ts";
 import { SessionLog, START } from "../../contexts/session-reading/domain/testing/session-log.ts";
@@ -11,7 +12,9 @@ const DAY = 24 * 60;
 const S = (n: number): string => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 const ROOT = "/home/BIMATten/.claude/projects";
 const APP = "/home/BIMATten/BIMATduan";
-const TERM = "BIMATkhach";
+/** Toàn từ thường: không khai thì máy không tự che được, nên test này chứng minh được là từ đã khai có tác dụng. */
+const TERM = "hoa mai";
+const PARTS = { way: "w1", address: "a1", model: "m1", account: "t1" };
 
 class MemoryFolder implements ReviewFolder {
   readonly files = new Map<string, string>();
@@ -58,7 +61,7 @@ class Machine {
   readonly folder = new MemoryFolder();
   readonly asked: CoachAiRequest[] = [];
   readonly recipients: string[] = [];
-  recipient: ReviewRecipient = { mark: "aaaa1111", provider: "claude-cli", maxChars: 30_000 };
+  recipient: ReviewRecipient = { mark: "aaaa1111", provider: "claude-cli", gateway: false, parts: PARTS, maxChars: 30_000 };
   problem: ReviewAiProblem | null = null;
   /** Thứ đã nằm trên đĩa lúc AI được gọi. */
   stateWhenAsked: string | undefined;
@@ -155,9 +158,14 @@ describe("bước một: chọn session, ghi bản sắp gửi rồi dừng (203
   });
 
   it("từ riêng đã khai không có trong bản sắp gửi, dù viết hoa thường hay không dấu", async () => {
-    const m = await new Machine(slow(1, 6, { words: "sửa trang của bimatkhach và BIMATKHACH giúp mình" })).ready();
-    await m.run("");
-    expect(m.folder.get("review-00000001.md")).not.toMatch(/bimatkhach/i);
+    const m = await new Machine(slow(1, 6, { words: "sửa trang của hoa mai và HOA MAI giúp mình" })).ready();
+    const r = await m.run("");
+    expect(m.folder.get("review-00000001.md")).not.toMatch(/hoa mai/i);
+    expect(r.out).toContain("Đã nạp 1 từ phải che");
+    const without = await new Machine(slow(1, 6, { words: "sửa trang của hoa mai giúp mình" })).ready();
+    without.folder.files.set("review-setup.txt", without.folder.get("review-setup.txt").replace(`${TERM}\n`, ""));
+    expect((await without.run("")).out).toContain("chưa có từ nào phải che");
+    expect(without.folder.get("review-00000001.md")).toContain("hoa mai");
   });
 
   it("chọn theo mã; mã không có, session bị loại thì nói rõ và chỉ chỗ xem", async () => {
@@ -218,6 +226,8 @@ describe("bước hai: gửi đúng thứ admin đã xem (203 AC-3, AC-5…AC-8)
     await m.run("--send");
     expect((await m.run("")).out).toContain("Chọn session 00000001");
     expect(m.folder.get("review-sessions.md")).toMatch(/00000002 .*đã soi/);
+    await m.run("--send");
+    expect(JSON.parse(m.folder.get("review-state.json")).sends.map((x: { session: string }) => x.session)).toEqual([S(2), S(1)]);
   });
 
   it("admin xoá chữ thì gửi bản đã xoá; thêm chữ thì không gửi", async () => {
@@ -230,6 +240,7 @@ describe("bước hai: gửi đúng thứ admin đã xem (203 AC-3, AC-5…AC-8)
     m.folder.files.set("review-00000001.md", original.replace(" đơn hàng", ""));
     expect((await m.run("--send")).out).toContain("(bạn đã xoá 9)");
     expect(m.asked[0]?.content).toBe(original.replace(" đơn hàng", ""));
+    expect(JSON.parse(m.folder.get("review-state.json")).sends[0].sha256).toBe(createHash("sha256").update(m.asked[0]?.content ?? "").digest("hex").slice(0, 16));
   });
 
   it("chưa dựng hồ sơ, hay có hai hồ sơ mà không ghi mã, thì không gửi", async () => {
@@ -252,8 +263,9 @@ describe("bước hai: gửi đúng thứ admin đã xem (203 AC-3, AC-5…AC-8)
 
   it("dài hơn trần của nơi nhận thì không gửi, và đã báo từ lúc dựng", async () => {
     const m = await new Machine(slow(1, 6)).ready();
-    m.recipient = { ...m.recipient, maxChars: 50 };
-    expect((await m.run("")).out).toContain("tăng maxInputChars");
+    // Vừa lượt một nhưng không vừa lượt hai cũng là không vừa.
+    m.recipient = { ...m.recipient, maxChars: 4_000 };
+    expect((await m.run("")).out).toContain("đặt maxInputChars");
     expect([(await m.run("--send")).code, m.asked]).toEqual([1, []]);
   });
 
@@ -268,7 +280,7 @@ describe("bước hai: gửi đúng thứ admin đã xem (203 AC-3, AC-5…AC-8)
 });
 
 describe("đổi AI thì hỏi lại đúng một lần (203 AC-3, vision 9.6)", () => {
-  const changed: ReviewRecipient = { mark: "bbbb2222", provider: "anthropic-api", maxChars: null };
+  const changed: ReviewRecipient = { mark: "bbbb2222", provider: "anthropic-api", gateway: true, parts: { ...PARTS, address: "a2", model: "m2" }, maxChars: null };
   it("nơi nhận khác lần đồng ý trước: exit 3, không gửi; --new-ai mới gửi; lần sau không hỏi nữa", async () => {
     const m = await new Machine(slow(1, 6), slow(2, 9), slow(3, 8)).ready();
     await m.run("");
@@ -279,6 +291,7 @@ describe("đổi AI thì hỏi lại đúng một lần (203 AC-3, vision 9.6)",
     const no = await m.run("--send");
     expect([no.code, m.asked]).toEqual([3, []]);
     expect(no.out).toContain("API qua gateway");
+    expect(no.out).toContain("Khác: địa chỉ, model.");
     expect((await m.run("--send --new-ai")).code).toBe(0);
     await m.run("");
     expect((await m.run("--send")).code).toBe(0);
@@ -292,7 +305,12 @@ describe("đổi AI thì hỏi lại đúng một lần (203 AC-3, vision 9.6)",
     const n = await new Machine(slow(1, 6)).ready();
     await n.run("");
     n.folder.files.set("review-state.json", "{");
-    expect([(await n.run("--send")).code, n.asked]).toEqual([3, []]);
+    const broken = await n.run("--send");
+    expect([broken.code, n.asked]).toEqual([3, []]);
+    expect(broken.out).toContain("không đọc được");
+    expect(broken.out).not.toContain("đã đổi");
+    expect((await n.run("--send --new-ai")).code).toBe(0);
+    expect(n.folder.get("review-state-broken.json")).toBe("{");
   });
 });
 
@@ -314,6 +332,8 @@ describe("dọn và dừng (203 AC-10)", () => {
     expect(JSON.parse(m.folder.get("review-state.json")).sends[0].result).toBe("review_aborted");
     const asked = m.asked.length;
     expect((await m.run("--send", { signal: AbortSignal.abort() })).code).toBe(130);
+    // Vỏ ngoài trả về trước; việc bên trong vẫn chạy tiếp một chút.
+    await new Promise((done) => setTimeout(done, 20));
     expect(m.asked.length).toBe(asked);
   });
 
@@ -327,5 +347,61 @@ describe("dọn và dừng (203 AC-10)", () => {
   it("sai cách dùng: exit 2 và in cách dùng", async () => {
     expect(await new Machine().run("--session abc")).toMatchObject({ code: 2, err: expect.stringContaining("Cách dùng") as string });
     expect((await new Machine().run("--help")).code).toBe(0);
+  });
+});
+
+describe("các ca dễ làm admin gửi nhầm (203, review vòng 1)", () => {
+  it("dự án để [ ] không bị đọc dù thư mục chứa nó được chọn", async () => {
+    const m = new Machine(slow(1, 6));
+    const child = slow(2, 30, { cwd: `${APP}/khach`, words: "đừng đổi giá ưu đãi nữa" });
+    m.files.file(`${ROOT}/-home-BIMATten-BIMATduan-khach/${child.session}.jsonl`, child.text());
+    await m.ready();
+    expect(m.folder.get("review-setup.txt")).toContain(`[ ] ${APP}/khach`);
+    const r = await m.run("");
+    expect(r.out).toContain("Chọn session 00000001");
+    expect(m.folder.get("review-00000001.md")).not.toContain("giá ưu đãi");
+  });
+
+  it("dựng lại hồ sơ đã xoá bớt chữ thì nói rõ các chữ đó có lại", async () => {
+    const m = await new Machine(slow(1, 6)).ready();
+    expect((await m.run("")).out).not.toContain("CÓ LẠI");
+    expect((await m.run("")).out).not.toContain("CÓ LẠI");
+    m.folder.files.set("review-00000001.md", m.folder.get("review-00000001.md").replace(" đơn hàng", ""));
+    expect((await m.run("")).out).toContain("CÓ LẠI");
+  });
+
+  it("--setup gặp file đang viết sai thì báo và không ghi đè", async () => {
+    const m = await new Machine(slow(1, 6)).ready();
+    const typed = `${m.folder.get("review-setup.txt")}#khách mới\n`;
+    m.folder.files.set("review-setup.txt", typed);
+    const r = await m.run("--setup");
+    expect([r.code, m.folder.get("review-setup.txt")]).toEqual([2, typed]);
+    expect(r.err).toContain("bắt đầu bằng #");
+  });
+
+  it("không có chỗ chờ nào thì chọn session user phải sửa nhiều; session đang làm dở thì không", async () => {
+    const corrected = (n: number, at: number) => {
+      const l = new SessionLog(S(n), at, { cwd: APP }).user("làm màn tìm kiếm").claude(6);
+      for (const w of ["không phải vậy, làm lại đi", "sai rồi, đừng xoá cột đó", "nhớ hỏi trước khi đổi tên cột"]) l.user(w, 0.5).claude(2);
+      return l;
+    };
+    const m = await new Machine(corrected(1, DAY)).ready();
+    expect((await m.run("")).out).toMatch(/Chọn session 00000001.*3 câu có vẻ bạn phải sửa hoặc dặn Claude/);
+    const working = await new Machine(corrected(1, 20 * DAY - 15)).ready();
+    expect((await working.run("")).out).toContain("Chưa cần gửi gì cho AI");
+  });
+
+  it("lý do chọn nói đúng thứ đo được", async () => {
+    expect((await (await new Machine(slow(1, 9)).ready()).run("")).out).toContain("tool chọn vì có một lệnh mất tổng 36 phút");
+  });
+
+  it("AI có nêu mà tool loại hết thì không nói là AI không thấy gì", async () => {
+    const m = await new Machine(slow(1, 6)).ready();
+    await m.run("");
+    m.answer = () => ({ ok: true, output: { findings: [{ ...FINDING, evidence: ["d999"] }], note: "" }, inputTokens: null, outputTokens: null });
+    const r = await m.run("--send");
+    expect(r.out).toContain("Không có phát hiện nào đủ chắc");
+    expect(r.out).toContain("1 điều không có dòng nào làm chứng");
+    expect(r.out).not.toContain("AI không thấy gì");
   });
 });

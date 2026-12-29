@@ -431,6 +431,13 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Dự án được phép | `AllowedProject`, `ProjectAccess` | Session Reading | (212) Thư mục admin cho AI soi; mặc định không có. Một session chỉ được phép khi mọi dòng của nó ở trong đó |
 | Từ riêng | `PrivateTerms` | Session Reading | (212) Chữ phải che ở mọi câu: admin khai (tên khách hàng, người) hoặc tool tự biết từ thư mục, nhánh, repo. Khác **Tên riêng** (tên script, agent) |
 | Bí danh | `aliases` của `BuiltDossier` | Session Reading | (212) `agent-1`, `make-2`: thay cho tên riêng trong hồ sơ; tên thật chỉ hiện trên máy admin |
+| Số đo của hồ sơ | `DossierFacts` | Session Reading → Coaching | (203) Tổng chờ, số lần chạy, số lần đỏ, và bao nhiêu session khác cũng vậy; để code viết phát hiện, không gửi AI |
+| Phát hiện | `CoachFinding` | Coaching | (203) Một chỗ nghẽn hoặc một điều user phải nhắc nhiều lần, có dòng làm chứng và đúng một cách sửa. Khác **Tín hiệu** và **Chỗ vướng** của 201 |
+| Phản biện | `Verdict` | Coaching | (203) Lượt AI thứ hai cố bác từng phát hiện; không nhắc tới là bác |
+| Lặp lại (phát hiện) | `repeated` | Coaching | (203) Cùng một chuyện có ở từ 3 session, tính cả session đang soi |
+| Nơi nhận, dấu nơi nhận | `ReviewRecipient`, `mark` | Coaching | (203) AI đang cấu hình của app và mã băm của cách gọi, địa chỉ, model; đổi thì hỏi lại admin một lần |
+| Bản sắp gửi | `review-<mã>.md` | Coaching | (203) Hồ sơ ghi ra file để admin đọc; `--send` gửi đúng thứ đang nằm trong đó |
+| Lệnh soi session | `session-review` | Coaching | (203) Lệnh cho điểm dừng 1: tìm nguồn, chọn session, ghi bản sắp gửi, gửi, viết trang phát hiện |
 | Lệnh đo session | `session-scan` | Session Reading | (200, 201) Lệnh cho điểm dừng 1; màn hình chỉ có số đếm và mã, chỉ ghi file khi được yêu cầu |
 | Worklog Assistant | tool id `worklog-assistant` | Tool / Worklog | (088) Tool giúp mỗi người log work lên Jira Server/DC bằng PAT của chính mình (vision `docs/product/tools/worklog-assistant/`). Cấp cho member cả tool (`scope: "none"`), không theo project. URL web `/worklog-assistant/…`, API `/api/worklog-assistant/…` |
 | Todo | tool id `todo` | Tool / Task Board | (145, draft) Tool bảng việc riêng của từng người (vision `docs/product/tools/todo/vision.md`). Cấp cho member cả tool (`scope: "none"`), không theo project; lúc đầu chỉ admin dùng |

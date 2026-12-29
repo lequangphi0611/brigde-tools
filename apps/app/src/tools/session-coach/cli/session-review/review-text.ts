@@ -29,6 +29,12 @@ export function setupProblemText(p: SetupProblem, platform: string): string {
       return `${at}: dấu trong ngoặc vuông phải là [x] hoặc [ ], rồi tới đường dẫn.`;
     case "place":
       return `${at}: nằm trước mục "== 1." nên không biết là nguồn, dự án hay từ cần che. Chuyển xuống đúng mục.`;
+    case "term_note":
+      return `${at}: dòng bắt đầu bằng # nên từ này sẽ không được che. Là từ cần che thì bỏ dấu #; là ghi chú thì xoá dòng.`;
+    case "term_brackets":
+      return `${at}: có dấu ngoặc nên không rõ phải che chữ nào. Chỉ ghi từ cần che, mỗi dòng một từ.`;
+    case "term_unusable":
+      return `${at}: chỉ có một chữ cái hoặc dấu câu nên không che được. Ghi cả từ.`;
     case "term":
       return `${at}: từ cần che dài quá 200 ký tự, hoặc đã quá 500 từ.`;
     case "too_long":
@@ -74,7 +80,11 @@ export const REFUSED: Readonly<Record<DossierRefusal, string>> = {
 };
 
 export const recipientText = (r: ReviewRecipient): string =>
-  r.provider === "claude-cli" ? `Claude CLI trên máy này, bằng tài khoản và model CLI đang dùng (dấu ${r.mark})` : `API qua gateway đã lưu ở Cài đặt AI của app (dấu ${r.mark})`;
+  r.provider === "claude-cli" ? `Claude CLI trên máy này, ${r.gateway ? "đi qua địa chỉ riêng đã cấu hình cho CLI" : "tới Anthropic bằng tài khoản CLI đang dùng"} (dấu ${r.mark})` : `API qua gateway đã lưu ở Cài đặt AI của app (dấu ${r.mark})`;
+
+const PART: Readonly<Record<keyof ReviewRecipient["parts"], string>> = { way: "cách gọi AI", address: "địa chỉ", model: "model", account: "tài khoản hoặc key" };
+/** "địa chỉ, model": khác gì so với nơi đã đồng ý; trống khi không biết. */
+export const changedText = (before: ReviewRecipient["parts"] | null, now: ReviewRecipient["parts"]): string => (before === null ? "" : (Object.keys(PART) as Array<keyof typeof PART>).filter((k) => before[k] !== now[k]).map((k) => PART[k]).join(", "));
 
 export function aiProblemText(reason: ReviewAiProblem): string {
   switch (reason) {
@@ -115,7 +125,7 @@ export function aiFailureText(reason: CoachAiFailure): string {
     case "not_configured":
       return "AI của app không còn dùng được. Xem Cài đặt AI trong app rồi chạy lại.";
     case "too_long":
-      return "Nội dung dài hơn mức AI của app nhận. Tăng maxInputChars trong cấu hình Claude CLI lên 40000 rồi chạy lại lệnh gửi.";
+      return "Nội dung dài hơn mức AI của app nhận. Đặt maxInputChars trong config\\claude-cli.local.json từ 30000 trở lên rồi chạy lại lệnh gửi.";
     case "timeout":
       return "AI trả lời quá lâu (hơn 15 phút). Chạy lại lệnh gửi.";
     case "aborted":

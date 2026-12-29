@@ -24,8 +24,8 @@ Mọi mục code chạy bằng `/feature <số>`.
 | 3 | Duyệt kế hoạch mới và mức AI được đọc | user | ✅ 2026-12-27 | |
 | 4 | 211b dòng thời gian, mức thường gặp | duet | ✅ | commit `docs(211): đóng story` |
 | 5 | 212b hồ sơ session đã che | duet | ✅ | commit `docs(212): đóng story` |
-| 6 | 203b AI soi một session, lệnh `session-review` | duet | **kế tiếp** | |
-| 7 | **Điểm dừng 1:** chọn dự án, chạy lệnh cho ba session, trả lời từng phát hiện | user | chờ (6) | |
+| 6 | 203b AI soi một session, lệnh `session-review` | duet | ✅ | commit `docs(203): đóng story` |
+| 7 | **Điểm dừng 1:** chọn dự án, chạy lệnh cho ba session, trả lời từng phát hiện | user | **kế tiếp** | |
 | 8 | 204b nguồn session, dự án được phép, API | duet | chờ (7) | |
 | 9 | 205b quét nền | duet | chờ | |
 | 10 | 202b gói kiến thức, cấu hình đang có | duet | chờ (7) | |
@@ -47,11 +47,10 @@ Mọi mục code chạy bằng `/feature <số>`.
 ## Hẹn kế
 Không hẹn. Mỗi story một phiên, phiên điều phối mở phiên kế.
 
-## Cho mục 6 (203b)
-- 212b xong: cửa vào `PrepareDossiers.run`, hợp đồng `shared/dossier/session-dossier.ts`, phần dành cho 203 ở mục "Hợp đồng cho story sau" của spec 212. `dossierText` là đúng thứ gửi, không dựng bản khác cho user.
-- Chưa chạy trên transcript thật lần nào. Ở điểm dừng 1, user đọc file hồ sơ trước khi gửi; thấy chữ không nên gửi thì không gửi, thêm một câu bịa tương tự vào `domain/testing/spoken-samples.ts` rồi sửa.
-- 203b cần chỗ nhập dự án được phép và từ riêng cần che; in số session bị loại theo lý do, vì mặc định không session nào được phép.
-- 203b: gửi đúng file user đã xem; số hiện cho user do code tính; không đọc file `--signals`; AI không có tool; code kiểm mã `d…`, `n…` có thật. Ghi file thì phải mở luật L20 có chủ đích.
+## Cho mục 7 (điểm dừng 1) và mục 8 (204b)
+- Lệnh chưa chạy trên Windows, WSL hay session thật, chưa gọi AI thật. User chạy ba session, trả lời từng phát hiện bằng số thứ tự và một trong bốn câu; ghi số đếm vào spec 203, mục "Kết quả điểm dừng 1", không chép nội dung.
+- Thấy che thiếu: thêm một câu bịa tương tự vào `domain/testing/spoken-samples.ts` rồi sửa. Phát hiện sai: xem lý do ở lời dặn (`coach-prompts.ts`) trước, rồi tới phần kiểm (`check-findings.ts`). Tối đa hai vòng sửa, không đạt MT1, MT2 thì dừng tool (vision).
+- 204b dùng lại `findSetup`, `parseAllowedProject`; hợp đồng ở spec 203, mục "Hợp đồng cho story sau".
 - Repo công khai: không đưa câu của hook, tên dự án, câu trong session thật vào code, test, docs, PR.
 
 ## Cần user trả lời
@@ -83,6 +82,13 @@ Không hẹn. Mỗi story một phiên, phiên điều phối mở phiên kế.
 - 212b: file agent không đọc được (hỏng, quá cũ) cũng làm session bị loại, vì không kiểm được.
 - 212b: trần 24 000 ký tự một hồ sơ; vượt thì bỏ câu Claude trước, giữ lời sửa của user tới cuối. Các con số trần là tự đặt.
 - 212b: hồ sơ kèm tối đa 12 câu ngắn của user ở session khác, cũng chỉ trong dự án được phép, để thấy lời nhắc lặp lại.
+- 203b: ADR-0082 tự đặt Accepted. Hai lượt AI; người phản biện bác hoặc không nhắc tới thì phát hiện bị bỏ; lượt phản biện hỏng thì không có kết quả nào.
+- 203b: context riêng `coaching`. Chỗ khai dự án và từ riêng là file chữ `review-setup.txt` trên máy admin, tool điền sẵn; chưa có màn hình.
+- 203b: bản xem trước chỉ được xoá bớt chữ. Lượt AI thứ hai gửi thêm lời của AI lượt một, admin không xem trước phần này.
+- 203b: hỏi lại khi đổi cả model, địa chỉ hay key, không chỉ khi đổi provider. Để biết, lệnh đọc (chỉ đọc) phần định tuyến trong cài đặt Claude Code của user. Đăng nhập CLI bằng tài khoản khác thì tool không biết.
+- 203b: từ 3 session cùng gặp mới gọi là lặp lại; mới thấy một lần thì cách sửa cho CLAUDE.md, skill, agent, env ghi là "để dành".
+- 203b: không bao giờ khuyên hook, quyền, cài thêm, link, bỏ test hay bỏ kiểm; phát hiện có những thứ đó bị bỏ cả.
+- 203b: `--delete` giữ file cài đặt và sổ ghi các lần gửi.
 - Replan 2026-12-27: bỏ mốc G1 và file `--signals` làm đầu vào cho AI; code cũ giữ nguyên tới 205.
 
 ## Việc user phải làm tay

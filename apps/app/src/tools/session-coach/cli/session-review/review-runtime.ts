@@ -23,6 +23,10 @@ export type ReviewAiProblem =
 export interface ReviewRecipient {
   readonly mark: string;
   readonly provider: "claude-cli" | "anthropic-api";
+  /** CLI được cấu hình gửi tới một địa chỉ khác Anthropic. Với API thì luôn là gateway của app. */
+  readonly gateway: boolean;
+  /** Mã băm từng phần của nơi nhận, để nói được cái gì đã đổi mà không lưu giá trị. */
+  readonly parts: { readonly way: string; readonly address: string; readonly model: string; readonly account: string };
   /** Trần ký tự một lần gọi; `null` khi nơi nhận không đặt. */
   readonly maxChars: number | null;
 }

@@ -1,3 +1,4 @@
+import { isMaskable } from "../../contexts/session-reading/domain/private-terms.ts";
 import { parseAllowedProject, type AllowedProjectProblem } from "../../contexts/session-reading/domain/project-access.ts";
 import { parseSessionSource, type SessionSource, type SourceRejection } from "../../contexts/session-reading/domain/session-source.ts";
 
@@ -31,16 +32,25 @@ export interface SetupContent {
 export interface ReviewSetup {
   readonly sources: readonly SessionSource[];
   readonly allowed: ReadonlyArray<readonly string[]>;
+  /** Dự án có trong file mà chưa đánh dấu: không đọc, kể cả khi thư mục chứa nó đã được đánh dấu. */
+  readonly denied: ReadonlyArray<readonly string[]>;
   /** Dòng của từng dự án trong file, cùng thứ tự với `allowed`. */
   readonly allowedLines: readonly number[];
+  /** Đã tách theo dấu phẩy và bỏ nháy, dấu `[x]`. */
   readonly terms: readonly string[];
 }
 
-export type SetupProblem = { readonly line: number } & ({ readonly kind: "source"; readonly reason: SourceRejection } | { readonly kind: "project"; readonly reason: AllowedProjectProblem } | { readonly kind: "mark" | "place" | "term" | "too_long" });
+export type SetupProblem = { readonly line: number } & ({ readonly kind: "source"; readonly reason: SourceRejection } | { readonly kind: "project"; readonly reason: AllowedProjectProblem } | { readonly kind: "mark" | "place" | "term" | "term_unusable" | "term_brackets" | "term_note" | "too_long" });
 
 export type SetupResult = { readonly ok: true; readonly setup: ReviewSetup } | { readonly ok: false; readonly problems: readonly SetupProblem[] };
 
 const box = (c: SetupChoice): string => `[${c.on ? "x" : " "}] ${c.path}`;
+
+/** Dòng ghi chú do tool viết ở mục 3. Dòng `#` khác ở đó có thể là từ admin tưởng đã khai. */
+const TERM_NOTES = [
+  "# Tên khách hàng, tên người, tên sản phẩm chưa công bố. Máy không tự nhận ra hết, nhất là tên viết thường.",
+  "# Khai một lần là che mọi cách viết: hoa, thường, có dấu, không dấu.",
+];
 
 export function renderSetup(c: SetupContent): string {
   return [
@@ -53,12 +63,12 @@ export function renderSetup(c: SetupContent): string {
     "",
     "== 2. DỰ ÁN CHO AI ĐỌC: mặc định không dự án nào ==",
     "# Chỉ session nằm trọn trong các dự án có [x] mới được soi. Nên bắt đầu bằng 1 hoặc 2 dự án của riêng bạn.",
+    "# Chọn một thư mục là chọn cả các thư mục con, trừ thư mục con có dòng [ ] riêng ở đây.",
     "# Nội dung gửi đi là câu bạn gõ, câu Claude trả lời, lời giao việc cho agent, đã che và cắt ngắn. Không có code hay kết quả lệnh.",
     ...(c.projects.length === 0 ? ["# Chưa tìm thấy dự án nào có session gần đây. Tự thêm, ví dụ: [x] /home/ten/du-an"] : c.projects.flatMap((p) => [...(p.about === undefined ? [] : [`# ${p.about}`]), box(p)])),
     "",
     "== 3. TỪ PHẢI CHE: mỗi dòng một từ hay cụm từ ==",
-    "# Tên khách hàng, tên người, tên sản phẩm chưa công bố. Máy không tự nhận ra hết, nhất là tên viết thường.",
-    "# Khai một lần là che mọi cách viết: hoa, thường, có dấu, không dấu.",
+    ...TERM_NOTES,
     ...c.terms,
     "",
   ].join("\n");
@@ -72,7 +82,7 @@ function linesOf(text: string): { readonly lines: readonly Line[]; readonly prob
   let part: 0 | 1 | 2 | 3 = 0;
   for (const [i, raw] of text.replace(/^\uFEFF/, "").split(/\r?\n/).slice(0, MAX_LINES).entries()) {
     const t = raw.trim();
-    if (t === "" || t.startsWith("#")) continue;
+    if (t === "" || (t.startsWith("#") && (part !== 3 || TERM_NOTES.includes(t)))) continue;
     const head = /^==\s*([123])\./.exec(t)?.[1];
     if (head !== undefined) part = Number(head) as 1 | 2 | 3;
     else if (part === 0) problems.push({ line: i + 1, kind: "place" });
@@ -91,6 +101,16 @@ function choice(text: string): SetupChoice | null {
   return mark === "" ? { on: false, path } : mark === "x" ? { on: true, path } : null;
 }
 
+/** Gõ kiểu nào thì ý cũng là "che chữ này": bỏ dấu đánh dấu, gạch đầu dòng, nháy; dấu phẩy ngăn các từ. */
+function termsOf(text: string): readonly string[] {
+  return text
+    .replace(/^\[[^\]]*\]\s*|^[-*•]\s+/, "")
+    .replace(/\s#\s.*$/, "")
+    .split(/[,;、，；]/)
+    .map((t) => t.replace(/^[\s"'“”‘’「」『』`.:]+|[\s"'“”‘’「」『』`.:]+$/g, ""))
+    .filter((t) => t !== "");
+}
+
 export function parseSetup(text: string, platform: string): SetupResult {
   const { lines, problems: misplaced } = linesOf(text);
   const problems: SetupProblem[] = [...misplaced];
@@ -98,19 +118,26 @@ export function parseSetup(text: string, platform: string): SetupResult {
   const sources = new Map<string, SessionSource>();
   const allowed: Array<readonly string[]> = [];
   const allowedLines: number[] = [];
+  const denied: Array<readonly string[]> = [];
   const terms = new Set<string>();
   for (const l of lines) {
     if (l.part === 3) {
-      if (l.text.length > MAX_TERM_CHARS || terms.size >= MAX_TERMS) problems.push({ line: l.n, kind: "term" });
-      else terms.add(l.text);
+      const found = termsOf(l.text);
+      if (l.text.startsWith("#")) problems.push({ line: l.n, kind: "term_note" });
+      else if (found.some((t) => /[()[\]{}（）]/.test(t))) problems.push({ line: l.n, kind: "term_brackets" });
+      else if (found.length === 0 || !found.every(isMaskable)) problems.push({ line: l.n, kind: "term_unusable" });
+      else if (found.some((t) => t.length > MAX_TERM_CHARS) || terms.size + found.length > MAX_TERMS) problems.push({ line: l.n, kind: "term" });
+      else for (const t of found) terms.add(t);
       continue;
     }
     const c = choice(l.text);
     if (c === null) problems.push({ line: l.n, kind: "mark" });
-    else if (!c.on) continue;
-    else if (l.part === 1) {
+    else if (!c.on) {
+      const r = l.part === 2 ? parseAllowedProject(c.path) : null;
+      if (r?.ok === true) denied.push(r.segments);
+    } else if (l.part === 1) {
       const r = parseSessionSource(c.path, platform);
-      if (r.ok) sources.set(r.source.path.toLowerCase(), r.source);
+      if (r.ok) sources.set(keyOf(r.source.path), r.source);
       else problems.push({ line: l.n, kind: "source", reason: r.reason });
     } else {
       const r = parseAllowedProject(c.path);
@@ -120,19 +147,26 @@ export function parseSetup(text: string, platform: string): SetupResult {
       } else problems.push({ line: l.n, kind: "project", reason: r.reason });
     }
   }
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, setup: { sources: [...sources.values()], allowed, allowedLines, terms: [...terms] } };
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, setup: { sources: [...sources.values()], allowed, denied, allowedLines, terms: [...terms] } };
 }
+
+/** Windows không phân biệt hoa thường, Linux và WSL thì có: `/home/an/App` không phải `/home/an/app`. */
+const keyOf = (p: string): string => {
+  const path = p.replaceAll("\\", "/").replace(/\/+$/, "");
+  return /^[A-Za-z]:/.test(path) ? path.toLowerCase() : path;
+};
 
 /** Tìm lại (`--setup`): thêm thứ mới thấy, giữ mọi dấu và từ đã khai, kể cả thứ lần này không thấy (distro đang tắt). */
 export function mergeSetup(old: string | null, found: SetupContent): SetupContent {
   if (old === null) return found;
   const { lines } = linesOf(old);
   const before = (part: 1 | 2): readonly SetupChoice[] => lines.filter((l) => l.part === part).flatMap((l) => choice(l.text) ?? []);
-  const key = (p: string): string => p.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
   const merged = <T extends SetupChoice>(now: readonly T[], was: readonly SetupChoice[]): ReadonlyArray<T | SetupChoice> => {
-    const marks = new Map(was.map((c) => [key(c.path), c.on]));
-    const known = new Set(now.map((c) => key(c.path)));
-    return [...now.map((c) => ({ ...c, on: marks.get(key(c.path)) ?? c.on })), ...was.filter((c) => !known.has(key(c.path)))];
+    const marks = new Map<string, boolean>();
+    // Hai dòng cùng một chỗ mà một dòng không chọn thì là không chọn.
+    for (const c of was) marks.set(keyOf(c.path), c.on && marks.get(keyOf(c.path)) !== false);
+    const known = new Set(now.map((c) => keyOf(c.path)));
+    return [...now.map((c) => ({ ...c, on: marks.get(keyOf(c.path)) ?? c.on })), ...was.filter((c) => !known.has(keyOf(c.path)))];
   };
   return { ...found, sources: merged(found.sources, before(1)), projects: merged(found.projects, before(2)), terms: lines.filter((l) => l.part === 3).map((l) => l.text) };
 }

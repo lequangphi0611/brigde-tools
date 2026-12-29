@@ -5,7 +5,7 @@ export type FindingKind = "bottleneck" | "repeated_correction";
 export type FixPlace = "claude_md" | "skill" | "agent_brief" | "env" | "command" | "habit";
 
 /** Thay đổi còn lại lâu dài và ảnh hưởng mọi session sau: chỉ khuyên khi code thấy chỗ này lặp lại. */
-export const LASTING: ReadonlySet<FixPlace> = new Set(["claude_md", "skill", "env"]);
+export const LASTING: ReadonlySet<FixPlace> = new Set(["claude_md", "skill", "env", "agent_brief"]);
 
 /** Điều AI nêu, đã qua phần kiểm của code. Mọi chữ là của AI trừ `evidence`; không có con số đo nào. */
 export interface DraftFinding {
@@ -15,7 +15,7 @@ export interface DraftFinding {
   readonly title: string;
   readonly why: string;
   readonly otherwise: string;
-  /** Mã dòng có thật trong bản đã gửi. */
+  /** Mã dòng có thật trong bản đã gửi, gồm cả câu giống nó ở session khác mà code tự nối thêm. */
   readonly evidence: readonly string[];
   readonly fix: { readonly place: FixPlace; readonly text: string };
 }

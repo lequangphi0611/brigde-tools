@@ -14,6 +14,17 @@ export interface CommandPart {
 }
 
 const REMOTE = /^\s*(?:\w+=\S*\s+|sudo\s+|time\s+)*(?:docker(?:-compose)?|podman|kubectl|ssh|scp|rsync|sftp)\s/;
+/** `bash -c "…"`, `eval "…"`, `watch "…"`: chữ trong nháy là lệnh, không phải câu. */
+const SCRIPT = /((?:^|[\s;&|(/])(?:(?:ba|z|da)?sh(?:\s+-{1,2}[\w-]+)*\s+-\w*c|eval|watch(?:\s+-{1,2}\S+(?:\s+[\d.]+)?)*)\s+)(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/g;
+
+/** Mở lệnh trong nháy thành một shell con. Lệnh chạy ở máy khác hay container thì để nguyên: đường dẫn trong đó không phải của máy này. */
+export function opened(command: string): string {
+  return command.replace(SCRIPT, (all: string, before: string, double: string | undefined, single: string | undefined, at: number) => {
+    const start = Math.max(...[";", "&", "|", "\n"].map((c) => command.lastIndexOf(c, at))) + 1;
+    return REMOTE.test(`${command.slice(start, at)}${before}`) ? all : `${before}(${double?.replace(/\\(["\\$`])/g, "$1") ?? single ?? ""})`;
+  });
+}
+
 const HEREDOC = /<<-?[^\S\n]*(["']?)([A-Za-z_]\w*)\1/g;
 
 /** Từng thân heredoc: từ đầu dòng sau `<<X` tới hết dòng `X`. */

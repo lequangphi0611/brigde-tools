@@ -3,17 +3,20 @@ import { z } from "zod";
 import type { DossierFacts } from "../../shared/dossier/dossier-facts.ts";
 import { DOSSIER_VERSION, type SessionDossier } from "../../shared/dossier/session-dossier.ts";
 import { decodeSetting } from "../session-scan/hook-setting.ts";
+import type { ReviewRecipient } from "./review-runtime.ts";
 import { SETUP_FILE } from "./setup-file.ts";
 
 /** Mọi file của lệnh. `review-1a2b3c4d.md` là bản sắp gửi; `.json` cùng tên là dữ liệu đi kèm, chỉ dùng trên máy này. */
-export const REVIEW_FILES = /^review-(?:setup\.txt|state\.json|sessions\.md|[0-9a-f]{8}(?:-findings)?\.md|[0-9a-f]{8}\.json)$/;
+export const REVIEW_FILES = /^review-(?:setup\.txt|state(?:-broken)?\.json|sessions\.md|[0-9a-f]{8}(?:-findings)?\.md|[0-9a-f]{8}\.json)$/;
 export const STATE_FILE = "review-state.json";
+/** Sổ ghi không đọc được thì được giữ lại ở đây trước khi mở sổ mới. */
+export const BROKEN_STATE_FILE = "review-state-broken.json";
 export const SESSIONS_FILE = "review-sessions.md";
 export const previewFile = (code: string): string => `review-${code}.md`;
 export const recordFile = (code: string): string => `review-${code}.json`;
 export const findingsFile = (code: string): string => `review-${code}-findings.md`;
 /** `--delete` giữ hai file này: cài đặt là công admin gõ, sổ ghi là bằng chứng đã gửi gì đi đâu. */
-export const kept = (name: string): boolean => name === SETUP_FILE || name === STATE_FILE;
+export const kept = (name: string): boolean => name === SETUP_FILE || name === STATE_FILE || name === BROKEN_STATE_FILE;
 
 const RECORD_VERSION = 1;
 
@@ -25,6 +28,7 @@ export interface ReviewRecord {
   readonly startedAt: string;
   /** Dấu của nơi nhận đã báo cho admin lúc dựng. */
   readonly recipient: string;
+  readonly parts: ReviewRecipient["parts"];
   readonly text: string;
   readonly dossier: SessionDossier;
   readonly facts: DossierFacts;
@@ -39,9 +43,10 @@ const recordShape = z.object({
   project: z.string(),
   startedAt: z.string(),
   recipient: z.string(),
+  parts: z.object({ way: z.string(), address: z.string(), model: z.string(), account: z.string() }),
   text: z.string(),
   dossier: z.object({ version: z.literal(DOSSIER_VERSION), ms: z.number(), assessed: z.boolean(), entries: z.array(z.object({ id: z.string(), kind: z.enum(["time", "spoken"]) }).passthrough()) }).passthrough(),
-  facts: z.object({ workMs: z.number(), commands: z.array(z.object({ label: z.string() }).passthrough()), agent: z.object({}).passthrough(), noteSessions: z.record(z.string(), z.array(z.number())) }).passthrough(),
+  facts: z.object({ workMs: z.number(), commands: z.array(z.object({ label: z.string() }).passthrough()), agents: z.array(z.object({}).passthrough()), noteSessions: z.record(z.string(), z.array(z.number())) }).passthrough(),
   aliases: z.array(z.tuple([z.string(), z.string()])),
 });
 
@@ -60,31 +65,29 @@ export type SentText = { readonly ok: true; readonly text: string; /** Số ký 
 /** Từ, và từng dấu câu riêng: xoá "của Hoa Mai" trước dấu "»" thì dấu đó dính vào từ trước. */
 const wordsOf = (line: string): readonly string[] => line.match(/[\p{L}\p{M}\p{N}]+|[^\s\p{L}\p{M}\p{N}]/gu) ?? [];
 
-/** Các từ của `part` có trong `line`, đúng thứ tự. Một từ có thể đã bị xoá bớt đầu hay đuôi, hay hai từ dính nhau vì phần ở giữa đã xoá. */
-function trimmedLine(part: readonly string[], line: readonly string[]): boolean {
-  let at = 0;
-  for (const word of part) {
-    let left = word;
-    while (left !== "") {
-      if (at === line.length) return false;
-      const w = line[at++] as string;
-      if (w.startsWith(left) || w.endsWith(left)) left = "";
-      else if (left.startsWith(w)) left = left.slice(w.length);
-      // Đã khớp một nửa mà nửa sau không có thì là từ mới; không quay lui, vì gửi nhầm tệ hơn bắt dựng lại.
-    }
+/** Vị trí ngay sau chỗ `word` khớp, tính từ `at`; `-1` khi không có. Từ có thể đã bị xoá bớt đầu hay đuôi, hoặc là hai từ dính nhau vì phần ở giữa đã xoá. */
+function after(word: string, whole: readonly string[], at: number): number {
+  for (let i = at; i < whole.length; i++) {
+    const w = whole[i] as string;
+    if (w.startsWith(word) || w.endsWith(word)) return i + 1;
+    if (!word.startsWith(w)) continue;
+    const left = word.slice(w.length);
+    const end = whole.findIndex((x, j) => j > i && x.endsWith(left));
+    if (end >= 0) return end + 1;
   }
-  return true;
+  return -1;
 }
 
-/** Mỗi dòng còn lại là một dòng gốc bớt chữ, đúng thứ tự. Vì vậy thứ được gửi không bao giờ có từ nào ngoài bản đã che. */
+/**
+ * Mọi từ còn lại đều có trong bản gốc, đúng thứ tự. Không xét theo dòng: xoá từ giữa dòng này tới giữa dòng kia là việc bình thường. Chữ chèn vào thì
+ * phải trùng một từ phía sau, và khi đó mọi từ nằm giữa sẽ thiếu, nên vẫn bị thấy.
+ */
 function onlyRemoved(part: string, whole: string): boolean {
-  const lines = whole.split("\n").map(wordsOf);
+  const all = wordsOf(whole);
   let at = 0;
-  for (const words of part.split("\n").map(wordsOf)) {
-    if (words.length === 0) continue;
-    while (at < lines.length && !trimmedLine(words, lines[at] as readonly string[])) at++;
-    if (at === lines.length) return false;
-    at++;
+  for (const word of wordsOf(part)) {
+    at = after(word, all, at);
+    if (at < 0) return false;
   }
   return true;
 }
@@ -120,15 +123,18 @@ export interface SendEntry {
 export interface ReviewState {
   /** Nơi nhận admin đã đồng ý ở lần gửi gần nhất; `null` khi chưa gửi lần nào. */
   readonly recipient: string | null;
+  /** Các phần của nơi nhận đó; `null` khi chưa gửi lần nào. */
+  readonly parts: ReviewRecipient["parts"] | null;
   readonly sends: readonly SendEntry[];
 }
 
 const stateShape = z.object({
   recipient: z.string().nullable(),
+  parts: z.object({ way: z.string(), address: z.string(), model: z.string(), account: z.string() }).nullable(),
   sends: z.array(z.object({ at: z.string(), session: z.string(), project: z.string(), recipient: z.string(), sha256: z.string(), chars: z.number(), result: z.string() })),
 });
 
-export const EMPTY_STATE: ReviewState = { recipient: null, sends: [] };
+export const EMPTY_STATE: ReviewState = { recipient: null, parts: null, sends: [] };
 
 /** `null`: file hỏng; khi đó không biết admin đã đồng ý nơi nào. */
 export function readState(bytes: Uint8Array | null): ReviewState | null {
