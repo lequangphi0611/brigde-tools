@@ -127,6 +127,18 @@ export interface JiraGateway {
    * Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser`. Ngoài transaction.
    */
   addWorklog(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite>;
+  /**
+   * (204 D-2) `GET <baseUrl>/rest/api/2/issue/<key>/worklog/<worklogId>`: đọc một worklog (mọi tác giả) trước khi sửa, và đọc lại sau lần sửa
+   * chưa rõ kết quả. `key` qua `isJiraIssueKey`, `worklogId` qua `isJiraWorklogId` (sai là lỗi lập trình → ném). Đúng một request, cùng rào của
+   * `readIssue`; thân ≤ 1 MiB (comment log tay có thể dài).
+   */
+  readWorklog(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, opts: JiraCallOptions): Promise<JiraWorklogEntryRead>;
+  /**
+   * (204 D-2) `PUT <baseUrl>/rest/api/2/issue/<key>/worklog/<worklogId>?adjustEstimate=leave`, thân **đúng một khoá** `started`: chỉ đổi thời
+   * điểm bắt đầu, không gửi `timeSpentSeconds`, `comment`, `visibility` hay tác giả (khoá vắng = Jira giữ nguyên). Đúng một request, không đi
+   * theo chuyển hướng, không thử lại. `started` là giá trị tuyệt đối nên gửi lại không tạo gì mới. Cùng rào và cách kiểm tham số như trên.
+   */
+  updateWorklogStarted(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, started: JiraWorklogStarted, opts: JiraCallOptions): Promise<JiraWorklogUpdate>;
 }
 
 // ---- 090: đọc worklog (D-3) ----
@@ -252,3 +264,18 @@ export type JiraWorklogWrite =
   | { readonly kind: "http"; readonly status: number; readonly messages: readonly string[] }
   | { readonly kind: "not_jira" }
   | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
+
+// ---- 204: đọc một worklog, đổi thời điểm bắt đầu (ADR-0044 "Bổ sung 204") ----
+
+/**
+ * Kết quả `readWorklog` (204 D-2). Không mang token, URL, host hay thân thô.
+ * - `ok`: 2xx, thân là worklog đúng dạng và đúng `id` đã hỏi; `restricted` = Jira giới hạn người xem worklog này (`visibility`).
+ * - `not_found`: 404 (ticket hay worklog không tồn tại hoặc không xem được). Các mã khác như `JiraIssueRead`.
+ */
+export type JiraWorklogEntryRead = { readonly kind: "ok"; readonly worklog: JiraWorklog; readonly restricted: boolean } | Exclude<JiraIssueRead, { readonly kind: "ok" }>;
+
+/**
+ * Kết quả `updateWorklogStarted` (204 D-2): `updated` = 2xx, thân là worklog đúng dạng và đúng `id` (giá trị Jira trả **sau** khi sửa; người
+ * gọi phải tự kiểm ngày). Còn lại như `JiraWorklogWrite`; `not_jira`, `redirect`, 5xx, `timeout`/`network` = không rõ Jira đã sửa chưa.
+ */
+export type JiraWorklogUpdate = { readonly kind: "updated"; readonly worklog: JiraWorklog } | Exclude<JiraWorklogWrite, { readonly kind: "created" }>;

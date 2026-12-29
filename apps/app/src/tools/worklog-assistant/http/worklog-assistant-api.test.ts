@@ -43,6 +43,7 @@ import { AnswerQuestion } from "../contexts/worklog/application/answer-question.
 import { SqliteChatRepository } from "../contexts/worklog/infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "../contexts/worklog/infrastructure/sqlite-draft-repository.ts";
 import { LogBatchGate } from "../contexts/worklog/application/log-batch-gate.ts";
+import { MoveLoggedWorklog } from "../contexts/worklog/application/move-logged-worklog.ts";
 import { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
 import type { VnDate } from "../contexts/worklog/domain/vn-date.ts";
 import { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
@@ -67,6 +68,7 @@ import {
   MAX_RAW_RULE_STRING,
   MAX_RULE_SET_OP_BODY_BYTES,
   MAX_RULES_BODY_BYTES,
+  MAX_WORKLOG_MOVE_BODY_BYTES,
   maxValidRuleSetBodyBytes,
   registerWorklogAssistantApi,
 } from "./worklog-assistant-api.ts";
@@ -215,6 +217,7 @@ function build(cipher?: SecretCipher) {
       }),
       previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, myWorklogs: readMyWorklogs, logged, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
       logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, examples: editExamples, ruleVersions, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      moveLoggedWorklog: new MoveLoggedWorklog({ credentials, gateway: jira, logged, shortDays: tracker, clock: fx.clock, log, elapsedMs: () => 0 }),
       checkRuleTickets,
       readTicketTitles,
       listEditExamples: new ListEditExamples({ examples: editExamples, ruleVersions, unitOfWork }),
@@ -246,6 +249,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/admin/links", tool: "worklog-assistant", access: "read", adminOnly: true },
       { method: "DELETE", path: "/api/worklog-assistant/admin/links/:userId", tool: "worklog-assistant", access: "write", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/worklogs", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/worklogs/move", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_WORKLOG_MOVE_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/calendar", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "DELETE", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
@@ -2409,5 +2413,61 @@ describe("201 GET /ticket-titles", () => {
     expect(await titles("?keys=SM-1")).toEqual([409, { error: "needs_reentry" }]);
     expect(await send("GET", "/connection")).toMatchObject([200, { state: "needs_reentry", reason: "jira_rejected" }]);
     expect((await send("GET", "/drafts?date=2026-12-01"))[0]).toBe(200);
+  });
+});
+
+describe("204 POST /worklogs/move", () => {
+  const TOKEN = "move-api-pat-0123456789abcdef";
+  const ME = { key: "mai.k", name: "mai.jira" };
+  const body = { worklogId: "501", issueKey: "SM-1", fromDate: "2026-12-29", toDate: "2026-12-28" };
+  const move = async (b: unknown = body): Promise<[number, unknown]> => {
+    const res = await call("POST", "/worklogs/move", b);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    return [res.status, await res.json()];
+  };
+  async function connect() {
+    fx.clock.set("2026-12-29T03:00:00Z");
+    settings.set("worklog.jiraBaseUrl", `https://${HOST}`);
+    jira.setMyself(TOKEN, { user: ME });
+    jira.setWorklogs(TOKEN, { issues: [{ key: "SM-1", worklogs: [{ id: "501", author: ME, started: "2026-12-29T09:15:00.000+0700", timeSpentSeconds: 5400, comment: "a" }] }] });
+    expect((await call("PUT", "/connection", { token: TOKEN })).status).toBe(200);
+  }
+
+  it("chuyển được → 200 moved; GET /worklogs thấy worklog ở ngày mới, cùng giờ, cùng mô tả, hết ở ngày cũ", async () => {
+    await connect();
+    expect(await move()).toEqual([200, { status: "moved", changed: true, warnings: [] }]);
+    const day = async (d: string) => (await (await call("GET", `/worklogs?date=${d}`)).json()) as { worklogs: unknown[] };
+    expect((await day("2026-12-28")).worklogs).toMatchObject([{ id: "501", startTime: "09:15", timeSpentSeconds: 5400, description: "a" }]);
+    expect((await day("2026-12-29")).worklogs).toEqual([]);
+  });
+
+  it("Jira từ chối hay không rõ → vẫn 200 kèm status", async () => {
+    await connect();
+    jira.setEdits(TOKEN, { steps: [{ status: 400, errorMessages: ["Kỳ này đã khoá"] }, { unreachable: "timeout" }] });
+    expect(await move()).toEqual([200, { status: "failed", error: { kind: "rejected", status: 400, messages: ["Kỳ này đã khoá"] } }]);
+    expect(await move()).toEqual([200, { status: "uncertain", error: { kind: "unreachable", reason: "timeout" }, jiraDate: "2026-12-29" }]);
+  });
+
+  it("thân thiếu, thừa khoá, sai kiểu, quá dài → 400 invalid_input; ngày sai → invalid_date", async () => {
+    await connect();
+    for (const bad of [{}, { ...body, userId: 1 }, { ...body, worklogId: 501 }, { ...body, issueKey: "x".repeat(301) }, { ...body, toDate: undefined }]) {
+      expect(await move(bad)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await move({ ...body, toDate: "2026-12-30" })).toEqual([400, { error: "invalid_date" }]);
+    expect(jira.edits().edits).toEqual([]);
+  });
+
+  it("chưa kết nối 409; không có worklog 404; worklog đã sang ngày khác 409 kèm ngày; Jira hỏng 422; token hỏng 409", async () => {
+    fx.clock.set("2026-12-29T03:00:00Z");
+    expect(await move()).toEqual([409, { error: "jira_url_not_set" }]);
+    await connect();
+    expect(await move({ ...body, worklogId: "9" })).toEqual([404, { error: "worklog_not_found" }]);
+    expect(await move({ ...body, fromDate: "2026-12-27" })).toEqual([409, { error: "worklog_changed", date: "2026-12-29" }]);
+    jira.setEdits(TOKEN, { reads: [{ status: 503 }] });
+    expect(await move()).toEqual([422, { error: "jira_check_failed", check: { kind: "http", status: 503 } }]);
+    jira.setMyself(TOKEN, { user: { key: "khac.k", name: "khac" } });
+    expect(await move()).toEqual([409, { error: "needs_reentry", reason: "identity_changed" }]);
+    actor = 43;
+    expect(await move()).toEqual([409, { error: "not_connected" }]);
   });
 });

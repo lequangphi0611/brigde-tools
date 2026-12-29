@@ -62,6 +62,8 @@ function recording(inner: JiraGateway): { gateway: JiraGateway; who: Array<{ url
     listWorklogs: (u, a, w, o) => inner.listWorklogs(u, a, w, o),
     readIssue: (u, a, k, o) => inner.readIssue(u, a, k, o),
     addWorklog: (u, a, k, r, o) => inner.addWorklog(u, a, k, r, o),
+    readWorklog: (u, a, k, id, o) => inner.readWorklog(u, a, k, id, o),
+    updateWorklogStarted: (u, a, k, id, s, o) => inner.updateWorklogStarted(u, a, k, id, s, o),
   };
   return { gateway, who };
 }

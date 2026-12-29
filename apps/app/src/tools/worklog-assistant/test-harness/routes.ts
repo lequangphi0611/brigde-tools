@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { isJiraAccountId } from "../contexts/worklog/domain/jira-identity.ts";
 import { JIRA_UNREACHABLE_REASONS, JIRA_WORKLOG_LIMITS } from "../shared/ports/jira-gateway.port.ts";
-import type { FakeJiraGateway, FakeJiraWriteStep } from "./fake-jira-gateway.ts";
+import type { FakeJiraEditStep, FakeJiraGateway, FakeJiraWriteStep } from "./fake-jira-gateway.ts";
 import type { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 import { MAX_EDIT_EXAMPLE_SEED_BODY_BYTES, readJsonCapped, seedEditExamples, type EditExampleSeedDeps } from "./edit-example-seed.ts";
 import { WORKLOG_AI_FAIL_REASONS, type WorklogAiScript, type WorklogAiStep } from "./worklog-ai-script.ts";
@@ -93,6 +93,8 @@ const worklogSeedSchema = z
     started: z.string().min(1).max(64),
     timeSpentSeconds: z.number().int().min(0).max(604_800),
     comment: worklogCommentSchema.optional(),
+    // (204) Worklog giới hạn người xem, như Jira trả.
+    visibility: z.object({ type: z.enum(["role", "group"]), value: z.string().min(1).max(255) }).strict().optional(),
   })
   .strict();
 const issueSeedSchema = z.object({ key: z.string().min(1).max(255), summary: z.string().max(255).optional(), worklogs: z.array(worklogSeedSchema).max(3000) }).strict();
@@ -142,6 +144,51 @@ const writeStepSchema = z.union([
   z.object({ redirect: z.number().int().min(300).max(399) }).strict(),
 ]);
 const writesSchema = z.object({ token: TOKEN, steps: z.array(writeStepSchema).max(100), perIssue: z.record(ISSUE_KEY, writeStepSchema).optional() }).strict();
+
+/** Lỗi của một lần gọi Jira (204): dùng cho cả đọc và sửa một worklog. */
+const failStepSchemas = [
+  z.object({ unreachable: z.enum(JIRA_UNREACHABLE_REASONS), applied: z.literal(true).optional() }).strict(),
+  z.object({ notJira: z.literal(true), applied: z.literal(true).optional() }).strict(),
+  z.object({ redirect: z.number().int().min(300).max(399), applied: z.literal(true).optional() }).strict(),
+] as const;
+/** Kịch bản đọc và sửa một worklog của một token (204): strict. `applied`: Jira đã sửa rồi mới lỗi. */
+const worklogEditsSchema = z
+  .object({
+    token: TOKEN,
+    reads: z
+      .array(
+        z.union([
+          z.object({ ok: z.literal(true) }).strict(),
+          z.object({ status: z.number().int().min(400).max(599) }).strict(),
+          z.object({ unreachable: z.enum(JIRA_UNREACHABLE_REASONS) }).strict(),
+          z.object({ notJira: z.literal(true) }).strict(),
+          z.object({ redirect: z.number().int().min(300).max(399) }).strict(),
+        ]),
+      )
+      .max(100)
+      .optional(),
+    steps: z
+      .array(
+        z.union([
+          z.object({ ok: z.literal(true), keepStarted: z.literal(true).optional(), timeSpentSeconds: z.number().int().min(0).max(604_800).optional(), comment: worklogCommentSchema.optional() }).strict(),
+          z
+            .object({
+              status: z.number().int().min(400).max(599),
+              errorMessages: z.array(z.string().max(2000)).max(20).optional(),
+              errors: z.record(z.string().max(255), z.string().max(2000)).optional(),
+              applied: z.literal(true).optional(),
+            })
+            .strict(),
+          ...failStepSchemas,
+        ]),
+      )
+      .max(100)
+      .optional(),
+  })
+  .strict();
+
+/** Bỏ khoá `undefined` (exactOptionalPropertyTypes) của mọi bước. */
+const defined = <T extends object>(step: T): T => Object.fromEntries(Object.entries(step).filter(([, v]) => v !== undefined)) as T;
 
 /** Bỏ khoá `undefined` (exactOptionalPropertyTypes): bước như harness nhận, không thêm trường. */
 function writeStepOf(step: z.infer<typeof writeStepSchema>): FakeJiraWriteStep {
@@ -194,6 +241,8 @@ const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
  *   `{ token, script }` đặt kịch bản `readIssue` cho một khoá. Strict; sai → `400 { error: "invalid_body" }`.
  * - (096 Harness 3) `POST /jira/writes { token, steps, perIssue? }`: thay toàn bộ kịch bản ghi của token. Strict; sai → `400`.
  * - (096 Harness 4) `GET /jira/writes` → `{ writes: [{ issueKey, body, query, asKey }] }`, mọi lần `addWorklog` từ lần reset gần nhất.
+ * - (204) `POST /jira/worklog-edits { token, reads?, steps? }`: thay toàn bộ kịch bản đọc/sửa một worklog của token (hai hàng đợi, hết → thành
+ *   công). `GET /jira/worklog-edits` → `{ reads, edits: [{ issueKey, worklogId, body, asKey }] }` từ lần reset gần nhất.
  * - (089 D-9) `POST /jira/myself`: đặt (thay) phản hồi `myself` cho một token (strict; sai → `400 { error: "invalid_body" }`, bảng giữ
  *   nguyên). Token chưa có trong bảng → `unauthorized`. Không xoá bộ đếm, không phát tín hiệu đẩy. (102) Dạng `{ token, cloudUser }`:
  *   `token` là API token Cloud, khớp khi lời gọi `JiraCloudAuth` mang đúng `email`.
@@ -244,7 +293,7 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
       const issues = script.issues.map(({ key, summary, worklogs }) => ({
         key,
         ...(summary !== undefined ? { summary } : {}),
-        worklogs: worklogs.map(({ id, author, started, timeSpentSeconds, comment }) => ({
+        worklogs: worklogs.map(({ id, author, started, timeSpentSeconds, comment, visibility }) => ({
           ...(id !== undefined ? { id } : {}),
           author: {
             ...(author.key !== undefined ? { key: author.key } : {}),
@@ -254,6 +303,7 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
           started,
           timeSpentSeconds,
           ...(comment !== undefined ? { comment } : {}),
+          ...(visibility !== undefined ? { visibility } : {}),
         })),
       }));
       deps.jira.setWorklogs(token, { issues, ...(script.jqlOffsetMinutes !== undefined ? { jqlOffsetMinutes: script.jqlOffsetMinutes } : {}) });
@@ -280,6 +330,14 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
     return c.json({ ok: true });
   });
   routes.get("/jira/writes", (c) => c.json({ writes: deps.jira.writes() }));
+  routes.post("/jira/worklog-edits", async (c) => {
+    const body = worklogEditsSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    const { token, reads, steps } = body.data;
+    deps.jira.setEdits(token, { reads: reads ?? [], steps: (steps ?? []).map((s) => defined(s) as FakeJiraEditStep) });
+    return c.json({ ok: true });
+  });
+  routes.get("/jira/worklog-edits", (c) => c.json(deps.jira.edits()));
   routes.post("/reminder", async (c) => {
     const body = reminderSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_body" }, 400);

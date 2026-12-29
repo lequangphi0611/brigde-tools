@@ -5,7 +5,9 @@ import {
   CONTRACT_CLOUD_ME,
   CONTRACT_LOG_KEY,
   CONTRACT_WORKLOG_ME,
+  CONTRACT_ENTRY,
   runJiraCloudContract,
+  runJiraEntryContract,
   runJiraGatewayContract,
   runJiraLogContract,
   runJiraWhoAmIContract,
@@ -162,6 +164,8 @@ runJiraWorklogsContract("FakeJiraGateway", {
       whoAmI: (u, t, o) => fake.whoAmI(u, t, o),
       readIssue: (u, t, k, o) => fake.readIssue(u, t, k, o),
       addWorklog: (u, t, k, r, o) => fake.addWorklog(u, t, k, r, o),
+      readWorklog: (u, t, k, id, o) => fake.readWorklog(u, t, k, id, o),
+      updateWorklogStarted: (u, t, k, id, s, o) => fake.updateWorklogStarted(u, t, k, id, s, o),
       listWorklogs: async (u, t, w, o) => {
         const r = await fake.listWorklogs(u, t, w, o);
         requests += r.requests;
@@ -424,6 +428,8 @@ runJiraCloudContract("FakeJiraGateway", {
       whoAmI: (u, t, o) => who.whoAmI(u, t, o),
       readIssue: (u, t, k, o) => data.readIssue(u, t, k, o),
       addWorklog: (u, t, k, r, o) => data.addWorklog(u, t, k, r, o),
+      readWorklog: (u, t, k, id, o) => data.readWorklog(u, t, k, id, o),
+      updateWorklogStarted: (u, t, k, id, s, o) => data.updateWorklogStarted(u, t, k, id, s, o),
       listWorklogs: async (u, t, w, o) => {
         const r = await data.listWorklogs(u, t, w, o);
         requests += r.requests;
@@ -516,5 +522,72 @@ describe("FakeJiraGateway Cloud (102 mục Harness)", () => {
     const g = new FakeJiraGateway();
     g.setScript({ serverInfo: { version: "1001.0.0-SNAPSHOT", deploymentType: "Cloud" } });
     expect(await g.checkServer(BASE, opts)).toEqual({ kind: "ok", version: "1001.0.0-SNAPSHOT", versionNumbers: [1001, 0, 0], deploymentType: "Cloud" });
+  });
+});
+
+// ---- 204: đọc và sửa một worklog ----
+
+for (const cloud of [false, true]) {
+  runJiraEntryContract(`FakeJiraGateway (${cloud ? "Cloud" : "Server"})`, {
+    unreachable: JIRA_UNREACHABLE_REASONS,
+    create: (scenario) => {
+      const fake = new FakeJiraGateway();
+      const token = cloud ? CONTRACT_CLOUD_AUTH.apiToken : TOKEN;
+      fake.setMyself(token, cloud ? { cloudUser: CONTRACT_CLOUD_ME } : { user: CONTRACT_WORKLOG_ME });
+      const { id, started, timeSpentSeconds, comment } = CONTRACT_ENTRY;
+      const restricted = "entry" in scenario && scenario.entry.restricted === true;
+      const worklog = {
+        id,
+        started,
+        timeSpentSeconds,
+        author: cloud ? { accountId: CONTRACT_CLOUD_ME.accountId } : CONTRACT_WORKLOG_ME,
+        comment: cloud ? adfDocOf(comment) : comment,
+        ...(restricted ? { visibility: { type: "role", value: "Developers" } } : {}),
+      };
+      fake.setWorklogs(token, { issues: [{ key: CONTRACT_LOG_KEY, worklogs: [worklog] }] });
+      if (!("entry" in scenario)) fake.setEdits(token, { reads: ["status" in scenario ? { status: scenario.status } : scenario], steps: [scenario] });
+      return {
+        gateway: fake,
+        baseUrl: BASE,
+        auth: cloud ? CONTRACT_CLOUD_AUTH : TOKEN,
+        otherAuth: cloud ? { ...CONTRACT_CLOUD_AUTH, apiToken: "khac-api-token-0123456789" as typeof CONTRACT_CLOUD_AUTH.apiToken } : ("khac-pat-0123456789abcdef" as JiraPat),
+        author: cloud ? { key: CONTRACT_CLOUD_ME.accountId, name: null } : CONTRACT_WORKLOG_ME,
+        calls: () => fake.edits().reads + fake.edits().edits.length,
+        received: () => fake.edits().edits.map(({ issueKey, worklogId, body }) => ({ issueKey, worklogId, body })),
+      };
+    },
+  });
+}
+
+describe("FakeJiraGateway.updateWorklogStarted: kịch bản (204)", () => {
+  const NEXT = "2026-12-10T09:15:00.000+0700" as JiraWorklogStarted;
+  function fake() {
+    const g = new FakeJiraGateway();
+    g.setMyself(TOKEN, { user: CONTRACT_WORKLOG_ME });
+    g.setWorklogs(TOKEN, { issues: [{ key: "SM-1", worklogs: [{ id: "5", author: CONTRACT_WORKLOG_ME, started: "2026-12-11T09:15:00.000+0700", timeSpentSeconds: 3600, comment: "a" }] }] });
+    return g;
+  }
+  const startedAt = async (g: FakeJiraGateway) => {
+    const r = await g.readWorklog(BASE, TOKEN, "SM-1", "5", opts);
+    return r.kind === "ok" ? r.worklog.startedAt : r.kind;
+  };
+
+  it("applied: Jira đã sửa rồi mới lỗi; không applied thì chưa sửa", async () => {
+    const g = fake();
+    g.setEdits(TOKEN, { steps: [{ unreachable: "timeout" }, { unreachable: "timeout", applied: true }] });
+    expect(await g.updateWorklogStarted(BASE, TOKEN, "SM-1", "5", NEXT, opts)).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(await startedAt(g)).toBe("2026-12-11T02:15:00.000Z");
+    expect(await g.updateWorklogStarted(BASE, TOKEN, "SM-1", "5", NEXT, opts)).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(await startedAt(g)).toBe("2026-12-10T02:15:00.000Z");
+  });
+
+  it("keepStarted, timeSpentSeconds, comment: Jira trả 2xx với giá trị khác mong đợi; reset xoá kịch bản và bản ghi", async () => {
+    const g = fake();
+    g.setEdits(TOKEN, { steps: [{ ok: true, keepStarted: true }, { ok: true, timeSpentSeconds: 60, comment: "b" }] });
+    expect(await g.updateWorklogStarted(BASE, TOKEN, "SM-1", "5", NEXT, opts)).toMatchObject({ kind: "updated", worklog: { startedAt: "2026-12-11T02:15:00.000Z", timeSpentSeconds: 3600 } });
+    expect(await g.updateWorklogStarted(BASE, TOKEN, "SM-1", "5", NEXT, opts)).toMatchObject({ kind: "updated", worklog: { startedAt: "2026-12-10T02:15:00.000Z", timeSpentSeconds: 60, comment: "b" } });
+    expect(g.edits().edits).toHaveLength(2);
+    g.reset();
+    expect(g.edits()).toEqual({ reads: 0, edits: [] });
   });
 });

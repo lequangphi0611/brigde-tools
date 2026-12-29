@@ -10,7 +10,7 @@ export interface LoggedWorklogRecord {
   readonly date: VnDate;
   readonly issueKey: string;
   readonly jiraWorklogId: string;
-  /** Chuỗi `started` đã gửi lên Jira. */
+  /** Chuỗi `started` đã gửi lên Jira (204: lần gửi gần nhất, khi worklog được chuyển ngày trong tool). */
   readonly started: string;
   readonly timeSpentSeconds: number;
   readonly comment: string;
@@ -63,6 +63,11 @@ export interface LoggedWorklogRepository {
   /** Trả id của bản ghi (099: tham chiếu từ ví dụ sửa). */
   recordLogged(record: LoggedWorklogRecord): number;
   finishBatch(batchId: number, counts: LogBatchCounts): void;
+  /**
+   * (204 D-6) Worklog đã được chuyển ngày trên Jira: `date` và `started` của bản ghi **của chính người này** theo ngày mới, để nơi dùng sau
+   * (hoàn tác lần log) biết ngày đúng. Worklog log tay không có bản ghi → không làm gì.
+   */
+  recordMoved(ownerUserId: number, jiraWorklogId: string, date: VnDate, started: string): void;
   /**
    * (097 D-3) Comment đã gửi của các worklog id thuộc **chính** người này (id của người khác hoặc không có → không có mục). Tối đa
    * `MAX_COMMENTS_LOOKUP` id mỗi lần (vượt → chỉ xét các id đầu). Comment chỉ dùng để so trùng, không ra HTTP.

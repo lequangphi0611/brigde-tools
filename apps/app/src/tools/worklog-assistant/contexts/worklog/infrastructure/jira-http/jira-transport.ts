@@ -46,8 +46,8 @@ export type Sent =
   | { readonly kind: "status"; readonly status: number; readonly text?: string }
   | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
 
-/** Request của `sendJiraRequest`: `GET` (mặc định) hoặc `POST` thân JSON (đọc thân lỗi 4xx/5xx). */
-export type SendRequest = { readonly method: "GET" } | { readonly method: "POST"; readonly json: string };
+/** Request của `sendJiraRequest`: `GET` (mặc định), hoặc `POST`/`PUT` (204) thân JSON (đọc thân lỗi 4xx/5xx). */
+export type SendRequest = { readonly method: "GET" } | { readonly method: "POST" | "PUT"; readonly json: string };
 
 /** Header thêm của một request: chỉ `authorization` (biến thể dựng giá trị). */
 export interface SendHeaders {
@@ -61,9 +61,9 @@ export function callSignalOf(opts: JiraCallOptions): AbortSignal {
 }
 
 /**
- * Đúng một request tới `<baseUrl><path>` (khung chung của mọi endpoint, ADR-0044): `GET` mặc định, `POST` thân JSON (thêm đúng header
+ * Đúng một request tới `<baseUrl><path>` (khung chung của mọi endpoint, ADR-0044): `GET` mặc định, `POST`/`PUT` thân JSON (thêm đúng header
  * `content-type`); `Accept: application/json`, header thêm chỉ là `authorization`; `redirect: "manual"`, `credentials: "omit"`;
- * khoá origin; `signal` huỷ cả kết nối lẫn đọc thân. Thân lỗi 4xx/5xx chỉ đọc khi là POST (≤ 64 KiB; đọc hỏng → không có thân). Không ném.
+ * khoá origin; `signal` huỷ cả kết nối lẫn đọc thân. Thân lỗi 4xx/5xx chỉ đọc khi là POST/PUT (≤ 64 KiB; đọc hỏng → không có thân). Không ném.
  */
 export async function sendJiraRequest(
   fetchOption: JiraFetch | undefined,
@@ -82,14 +82,14 @@ export async function sendJiraRequest(
     const init: RequestInit =
       request.method === "GET"
         ? { method: "GET", headers, redirect: "manual", credentials: "omit", signal }
-        : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: request.json, redirect: "manual", credentials: "omit", signal };
+        : { method: request.method, headers: { ...headers, "content-type": "application/json" }, body: request.json, redirect: "manual", credentials: "omit", signal };
     const res = await fetchImpl(url.href, init);
     const status = res.status;
     if (status >= 200 && status < 300) {
       const text = await readLimited(res, maxBytes);
       return text === null ? { kind: "too_big" } : { kind: "body", text };
     }
-    if (request.method === "POST" && status >= 400) {
+    if (request.method !== "GET" && status >= 400) {
       const text = await readLimited(res, JIRA_MAX_BODY_BYTES).catch(() => null);
       return text === null ? { kind: "status", status } : { kind: "status", status, text };
     }

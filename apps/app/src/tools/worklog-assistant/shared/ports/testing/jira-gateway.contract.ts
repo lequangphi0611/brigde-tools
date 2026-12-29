@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   JiraApiToken,
+  JiraAuth,
   JiraBaseUrl,
   JiraCloudAuth,
   JiraEmail,
@@ -9,8 +10,10 @@ import type {
   JiraPat,
   JiraUnreachableReason,
   JiraWhoAmI,
+  JiraWorklogEntryRead,
   JiraWorklogRead,
   JiraWorklogStarted,
+  JiraWorklogUpdate,
   JiraWorklogWrite,
   JqlDate,
   JqlWindow,
@@ -879,5 +882,168 @@ export function runJiraCloudContract(name: string, options: JiraCloudContractOpt
         expect((await write({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
       });
     }
+  });
+}
+
+// ---- 204: readWorklog, updateWorklogStarted ----
+
+/** Worklog của subject (204): thuộc `CONTRACT_LOG_KEY`, tác giả là chủ thông tin đăng nhập, 09:15 giờ VN ngày 11/12/2026, 1,5 giờ. */
+export const CONTRACT_ENTRY = { id: "10042", started: "2026-12-11T09:15:00.000+0700", timeSpentSeconds: 5400, comment: "Sửa form\nđăng nhập" } as const;
+
+/** `entry`: Jira có đúng worklog `CONTRACT_ENTRY` (`restricted`: giới hạn người xem). Còn lại áp cho cả đọc lẫn sửa worklog đó. */
+export type JiraEntryContractScenario =
+  | { readonly entry: { readonly restricted?: true } }
+  | { readonly status: number; readonly errorMessages?: readonly string[] }
+  | { readonly redirect: number }
+  | { readonly notJira: true }
+  | { readonly unreachable: JiraUnreachableReason };
+
+export interface JiraEntryContractSubject {
+  readonly gateway: JiraGateway;
+  readonly baseUrl: JiraBaseUrl;
+  readonly auth: JiraAuth;
+  /** Thông tin đăng nhập cùng loại mà Jira không nhận. */
+  readonly otherAuth: JiraAuth;
+  /** Tác giả của `CONTRACT_ENTRY` như cổng trả về. */
+  readonly author: { readonly key: string; readonly name: string | null };
+  /** Số request đọc + sửa một worklog mà fake hay server cục bộ thật sự nhận. */
+  calls(): number;
+  received(): readonly { readonly issueKey: string; readonly worklogId: string; readonly body: unknown }[];
+  close?(): Promise<void>;
+}
+
+export interface JiraEntryContractOptions {
+  create(scenario: JiraEntryContractScenario): JiraEntryContractSubject | Promise<JiraEntryContractSubject>;
+  readonly unreachable: readonly JiraUnreachableReason[];
+  readonly timeoutMs?: number;
+}
+
+/**
+ * Bộ hợp đồng `readWorklog`/`updateWorklogStarted` (204) cho fake và adapter thật, cả Server lẫn Cloud: thân sửa đúng một khoá `started`, đúng
+ * một request, không thử lại, kết quả không mang bí mật hay địa chỉ.
+ */
+export function runJiraEntryContract(name: string, options: JiraEntryContractOptions): void {
+  const opts = { timeoutMs: options.timeoutMs ?? 10_000 };
+  const NEXT = "2026-12-10T09:15:00.000+0700" as JiraWorklogStarted;
+  async function run<T>(scenario: JiraEntryContractScenario, call: (s: JiraEntryContractSubject) => Promise<T>) {
+    const s = await options.create(scenario);
+    try {
+      const result = await call(s);
+      const text = JSON.stringify(result);
+      for (const auth of [s.auth, s.otherAuth]) expect(text).not.toContain(typeof auth === "string" ? auth : auth.apiToken);
+      for (const secret of [s.baseUrl, new URL(s.baseUrl).hostname]) expect(text).not.toContain(secret);
+      return { result, calls: s.calls(), received: s.received(), author: s.author };
+    } finally {
+      await s.close?.();
+    }
+  }
+  type Target = { readonly key?: string; readonly id?: string; readonly other?: true };
+  const read = (scenario: JiraEntryContractScenario, p: Target = {}) =>
+    run<JiraWorklogEntryRead>(scenario, (s) => s.gateway.readWorklog(s.baseUrl, p.other ? s.otherAuth : s.auth, p.key ?? CONTRACT_LOG_KEY, p.id ?? CONTRACT_ENTRY.id, opts));
+  const update = (scenario: JiraEntryContractScenario, p: Target = {}) =>
+    run<JiraWorklogUpdate>(scenario, (s) => s.gateway.updateWorklogStarted(s.baseUrl, p.other ? s.otherAuth : s.auth, p.key ?? CONTRACT_LOG_KEY, p.id ?? CONTRACT_ENTRY.id, NEXT, opts));
+  const worklog = (startedAt: string, author: JiraEntryContractSubject["author"]) => ({
+    id: CONTRACT_ENTRY.id,
+    issueKey: CONTRACT_LOG_KEY,
+    issueSummary: null,
+    author,
+    startedAt,
+    timeSpentSeconds: CONTRACT_ENTRY.timeSpentSeconds,
+    comment: CONTRACT_ENTRY.comment,
+  });
+
+  describe(`JiraGateway.readWorklog contract: ${name}`, () => {
+    it("có worklog → ok đủ trường, đúng một request; giới hạn người xem → restricted", async () => {
+      const { result, calls, author } = await read({ entry: {} });
+      expect(result).toEqual({ kind: "ok", worklog: worklog("2026-12-11T02:15:00.000Z", author), restricted: false });
+      expect(calls).toBe(1);
+      expect((await read({ entry: { restricted: true } })).result).toMatchObject({ kind: "ok", restricted: true });
+    });
+
+    it("worklog hay ticket không có → not_found; thông tin đăng nhập khác → unauthorized", async () => {
+      expect((await read({ entry: {} }, { id: "999" })).result).toEqual({ kind: "not_found" });
+      expect((await read({ entry: {} }, { key: "SM-404" })).result).toEqual({ kind: "not_found" });
+      expect((await read({ entry: {} }, { other: true })).result).toEqual({ kind: "unauthorized" });
+    });
+
+    it.each([
+      [401, { kind: "unauthorized" }],
+      [403, { kind: "forbidden" }],
+      [404, { kind: "not_found" }],
+      [500, { kind: "http", status: 500 }],
+    ] as const)("HTTP %i → %j, một request (không thử lại)", async (status, expected) => {
+      const { result, calls } = await read({ status });
+      expect([result, calls]).toEqual([expected, 1]);
+    });
+
+    it("chuyển hướng → redirect, không đi theo; 2xx không phải Jira → not_jira", async () => {
+      const { result, calls } = await read({ redirect: 302 });
+      expect([result, calls]).toEqual([{ kind: "redirect", status: 302 }, 1]);
+      expect((await read({ notJira: true })).result).toEqual({ kind: "not_jira" });
+    });
+
+    for (const reason of options.unreachable) {
+      it(`không tới được (${reason}) → unreachable, không ném`, async () => {
+        expect((await read({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
+      });
+    }
+  });
+
+  describe(`JiraGateway.updateWorklogStarted contract: ${name}`, () => {
+    it("sửa được → updated với worklog sau khi sửa, giờ và mô tả giữ nguyên; thân đúng một khoá started; một request", async () => {
+      const { result, calls, received, author } = await update({ entry: {} });
+      expect(result).toEqual({ kind: "updated", worklog: worklog("2026-12-10T02:15:00.000Z", author) });
+      expect(calls).toBe(1);
+      expect(received).toEqual([{ issueKey: CONTRACT_LOG_KEY, worklogId: CONTRACT_ENTRY.id, body: { started: NEXT } }]);
+    });
+
+    it("sửa rồi đọc lại → thấy ngày mới; gửi lại lần nữa cho cùng kết quả", async () => {
+      const { result } = await run({ entry: {} }, async (s) => {
+        const go = () => s.gateway.updateWorklogStarted(s.baseUrl, s.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, NEXT, opts);
+        const first = await go();
+        const second = await go();
+        return { same: JSON.stringify(first) === JSON.stringify(second), read: await s.gateway.readWorklog(s.baseUrl, s.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts) };
+      });
+      expect(result).toMatchObject({ same: true, read: { kind: "ok", worklog: { startedAt: "2026-12-10T02:15:00.000Z" } } });
+    });
+
+    it("worklog không có → not_found; thông tin đăng nhập khác → unauthorized", async () => {
+      expect((await update({ entry: {} }, { id: "999" })).result).toEqual({ kind: "not_found" });
+      expect((await update({ entry: {} }, { other: true })).result).toEqual({ kind: "unauthorized" });
+    });
+
+    it.each([
+      [{ status: 400, errorMessages: ["Kỳ\u0000 này đã khoá"] }, { kind: "rejected", status: 400, messages: ["Kỳ này đã khoá"] }],
+      [{ status: 401 }, { kind: "unauthorized" }],
+      [{ status: 403, errorMessages: ["Không có quyền sửa"] }, { kind: "forbidden", messages: ["Không có quyền sửa"] }],
+      [{ status: 404 }, { kind: "not_found" }],
+      [{ status: 409 }, { kind: "http", status: 409, messages: [] }],
+      [{ status: 503 }, { kind: "http", status: 503, messages: [] }],
+      [{ redirect: 307 }, { kind: "redirect", status: 307 }],
+      [{ notJira: true }, { kind: "not_jira" }],
+    ] as const)("%j → %j, một request (không thử lại)", async (scenario, expected) => {
+      const { result, calls } = await update(scenario);
+      expect([result, calls]).toEqual([expected, 1]);
+    });
+
+    for (const reason of options.unreachable) {
+      it(`không tới được (${reason}) → unreachable, không ném`, async () => {
+        expect((await update({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
+      });
+    }
+
+    it("khoá ticket hay id worklog sai dạng → ném, không gửi request", async () => {
+      const { result, calls } = await run({ entry: {} }, async (s) => {
+        const threw = [];
+        for (const [key, id] of [["../x", "1"], [CONTRACT_LOG_KEY, "1/../2"], [CONTRACT_LOG_KEY, ""]] as const) {
+          for (const call of [() => s.gateway.readWorklog(s.baseUrl, s.auth, key, id, opts), () => s.gateway.updateWorklogStarted(s.baseUrl, s.auth, key, id, NEXT, opts)]) {
+            threw.push(await call().then(() => false, () => true));
+          }
+        }
+        return threw;
+      });
+      expect(result).toEqual([true, true, true, true, true, true]);
+      expect(calls).toBe(0);
+    });
   });
 }

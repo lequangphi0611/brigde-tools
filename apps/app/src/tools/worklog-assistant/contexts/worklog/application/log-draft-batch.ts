@@ -1,6 +1,6 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
-import type { JiraGateway, JiraIdentity, JiraWhoAmI, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraGateway, JiraIdentity, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
 import { editExampleOf } from "../domain/edit-example.ts";
 import { jiraBrowseUrlOf } from "../domain/jira-issue-key.ts";
 import { batchMetricsOf, parseStartTime, verifyLogged, worklogRequestsOf, writeFailureOf, type LogBatchStop, type LoggedCheck, type LogLineError } from "../domain/log-batch.ts";
@@ -11,11 +11,12 @@ import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
 import type { EditExampleRepository } from "./edit-example-repository.port.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
+import { checkJiraIdentity } from "./jira-identity-check.ts";
 import { jiraLine } from "./jira-line.ts";
 import type { LogBatchGate } from "./log-batch-gate.ts";
 import type { LoggedWorklogRepository } from "./logged-worklog-repository.port.ts";
 import type { RuleSetVersionReader } from "./rule-set-version-reader.port.ts";
-import { jiraCheckOf, type JiraCheckDto } from "./jira-issue-check.ts";
+import type { JiraCheckDto } from "./jira-issue-check.ts";
 import { batchDatesOf } from "./preview-log-batch.ts";
 import type { ShortDayTracker } from "./short-day-tracker.ts";
 
@@ -150,9 +151,9 @@ export class LogDraftBatch {
 
     const firstRules = this.firstRulesOf(userId, selected, ruleSet);
 
-    const identity = await this.checkIdentity(credential);
-    if (!("key" in identity)) return identity;
-    return { ok: true, result: await this.write(credential, identity, selected, versions, dates, ruleSet, firstRules, starts) };
+    const identity = await checkJiraIdentity(this.deps, credential, LOG_BATCH_CALL_TIMEOUT_MS); // bước 5: không ghi gì khi lỗi
+    if (!identity.ok) return identity;
+    return { ok: true, result: await this.write(credential, identity.identity, selected, versions, dates, ruleSet, firstRules, starts) };
   }
 
   /**
@@ -177,25 +178,6 @@ export class LogDraftBatch {
       out.set(key, rows);
     }
     return out;
-  }
-
-  /** Bước 5: `whoAmI` đúng một lần; không ghi gì khi lỗi. */
-  private async checkIdentity(credential: JiraCredential): Promise<JiraIdentity | Extract<LogDraftBatchResult, { readonly error: "needs_reentry" | "identity_check_failed" }>> {
-    let who: JiraWhoAmI;
-    try {
-      who = await this.deps.gateway.whoAmI(credential.baseUrl, credential.token, { timeoutMs: LOG_BATCH_CALL_TIMEOUT_MS });
-    } catch {
-      who = { kind: "unreachable", reason: "network" }; // message có thể chứa token/địa chỉ
-    }
-    if (who.kind === "ok") {
-      if (this.deps.credentials.reportIdentity(credential, who.identity) === "changed") return { ok: false, error: "needs_reentry", reason: "identity_changed" };
-      return who.identity;
-    }
-    if (who.kind === "unauthorized") {
-      this.deps.credentials.reportUnauthorized(credential);
-      return { ok: false, error: "needs_reentry" };
-    }
-    return { ok: false, error: "identity_check_failed", check: jiraCheckOf(who) };
   }
 
   /** Bước 6–8. */

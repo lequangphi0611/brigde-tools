@@ -685,3 +685,44 @@ describe("harness Jira Cloud (102 mục \"Harness\", AC-12)", () => {
     expect(r.kind === "ok" && r.worklogs.map((w) => [w.id, w.author.key])).toEqual([["700001", ACC]]);
   });
 });
+
+describe("harness 204: /jira/worklog-edits", () => {
+  const T = "e2e-pat-204-0123456789abcdef";
+  const ME204 = { key: "mai.k", name: "mai" };
+  const NEXT = "2026-12-28T09:15:00.000+0700" as JiraWorklogStarted;
+  const post = (s: ReturnType<typeof setup>, path: string, body: unknown) =>
+    s.h.routes.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const seeded = async () => {
+    const s = setup();
+    s.jira.setMyself(T, { user: ME204 });
+    const worklog = { id: "5", author: ME204, started: "2026-12-29T09:15:00.000+0700", timeSpentSeconds: 60, visibility: { type: "role", value: "Developers" } };
+    expect((await post(s, "/jira/worklogs", { token: T, issues: [{ key: "SM-1", worklogs: [worklog] }] })).status).toBe(200);
+    return s;
+  };
+
+  it("POST đặt hai hàng đợi; GET trả số lần đọc và mọi lần sửa; visibility → restricted; GET /jira giữ hình dạng cũ; reset xoá", async () => {
+    const s = await seeded();
+    const res = await post(s, "/jira/worklog-edits", { token: T, reads: [{ ok: true }, { status: 503 }], steps: [{ unreachable: "timeout", applied: true }, { status: 400, errorMessages: ["Khoá"] }] });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    const read = () => s.jira.readWorklog(BASE, T as JiraPat, "SM-1", "5", opts);
+    const edit = () => s.jira.updateWorklogStarted(BASE, T as JiraPat, "SM-1", "5", NEXT, opts);
+    expect(await read()).toMatchObject({ kind: "ok", restricted: true });
+    expect(await read()).toEqual({ kind: "http", status: 503 });
+    expect(await edit()).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(await edit()).toEqual({ kind: "rejected", status: 400, messages: ["Khoá"] });
+    expect(await read()).toMatchObject({ kind: "ok", worklog: { startedAt: "2026-12-28T02:15:00.000Z" } });
+    const record = { issueKey: "SM-1", worklogId: "5", body: { started: NEXT }, asKey: "mai.k" };
+    expect(await (await s.h.routes.request("/jira/worklog-edits")).json()).toEqual({ reads: 3, edits: [record, record] });
+    expect(Object.keys((await (await s.h.routes.request("/jira")).json()) as object)).toEqual(["calls", "myselfCalls", "worklogReads", "issueReads", "worklogWrites"]);
+    s.h.reset();
+    expect(await (await s.h.routes.request("/jira/worklog-edits")).json()).toEqual({ reads: 0, edits: [] });
+  });
+
+  it.each([{}, { token: T, steps: [{}] }, { token: T, steps: [{ ok: true, applied: true }] }, { token: T, reads: [{ status: 200 }] }, { token: T, reads: [{ unreachable: "timeout", applied: true }] }, { token: T, extra: 1 }])(
+    "thân sai %j → 400 invalid_body",
+    async (bad) => {
+      const res = await post(setup(), "/jira/worklog-edits", bad);
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
+    },
+  );
+});

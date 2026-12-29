@@ -166,6 +166,7 @@ import { MoveDraftEntries } from "./tools/worklog-assistant/contexts/worklog/app
 import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/application/send-chat-message.ts";
 import { LogBatchGate } from "./tools/worklog-assistant/contexts/worklog/application/log-batch-gate.ts";
+import { MoveLoggedWorklog } from "./tools/worklog-assistant/contexts/worklog/application/move-logged-worklog.ts";
 import { PreviewLogBatch } from "./tools/worklog-assistant/contexts/worklog/application/preview-log-batch.ts";
 import { CheckRuleTickets } from "./tools/worklog-assistant/contexts/worklog/application/check-rule-tickets.ts";
 import { ReadTicketTitles } from "./tools/worklog-assistant/contexts/worklog/application/read-ticket-titles.ts";
@@ -1069,6 +1070,8 @@ function wireWorklogAssistant(w: {
     logDraftBatch: new LogDraftBatch({
       credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
+    // 204: chuyển ngày một worklog đã log; bản ghi đã log (nếu do tool tạo) theo ngày mới.
+    moveLoggedWorklog: new MoveLoggedWorklog({ credentials, gateway: w.jira, logged, shortDays: tracker, clock: w.clock, log: w.log }),
     // 093b (D-1, D-4): kiểm ticket của một phiên bản bộ rule ở Worklog: phiên bản qua RuleSetVersionReader (Logging Rules không gọi Jira),
     // thông tin đăng nhập qua JiraCredentials, ticket qua cổng Jira đã chọn ở trên (thật hoặc FakeJiraGateway, Server hay Cloud theo JiraAuth).
     checkRuleTickets: new CheckRuleTickets({ ruleSets: ruleSetVersions, credentials, gateway: w.jira, unitOfWork: w.unitOfWork, log: w.log }),

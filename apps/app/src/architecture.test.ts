@@ -347,10 +347,13 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(opens).toEqual([`${APP}/jira-credentials.ts`]);
     const callers = nonTest.filter((p) => inDir(p, APP) && /\.whoAmI\s*\(/.test(read(p))).sort();
     // Lưu token gọi whoAmI bằng token vừa dán (chưa lưu); Kiểm tra kết nối dùng PAT đã lưu, lấy qua JiraCredentials.forUser.
-    // 096: lô log kiểm danh tính một lần trước lần ghi đầu, cũng bằng PAT lấy qua JiraCredentials.forUser.
-    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`, `${APP}/log-draft-batch.ts`]);
+    // 096, 204: mọi use case ghi lên Jira kiểm danh tính một lần trước lần ghi, qua checkJiraIdentity, bằng PAT lấy qua JiraCredentials.forUser.
+    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`, `${APP}/jira-identity-check.ts`]);
     expect(read(`${APP}/check-jira-connection.ts`)).toMatch(/credentials\.forUser\(/);
-    expect(read(`${APP}/log-draft-batch.ts`)).toMatch(/credentials\.forUser\(/);
+    for (const writer of ["log-draft-batch.ts", "move-logged-worklog.ts"]) {
+      expect(read(`${APP}/${writer}`), writer).toMatch(/credentials\.forUser\(/);
+      expect(read(`${APP}/${writer}`), writer).toMatch(/await checkJiraIdentity\(/);
+    }
     expect(read(`${APP}/jira-connection.ts`)).not.toMatch(/cipher\.open|patOf\(/);
   });
 
@@ -368,6 +371,9 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
 
   it.each([
     ["addWorklog", ["log-draft-batch.ts"]],
+    // 204: sửa worklog đã có chỉ ở use case chuyển ngày.
+    ["readWorklog", ["move-logged-worklog.ts"]],
+    ["updateWorklogStarted", ["move-logged-worklog.ts"]],
     // 093b D-11: kiểm ticket bộ rule là file application thứ hai được đọc ticket; 201: title cho bảng nháp là file thứ ba.
     ["readIssue", ["check-rule-tickets.ts", "preview-log-batch.ts", "read-ticket-titles.ts"]],
   ] as const)("L17 (096 AC-14, 093b AC-18) %s trong application chỉ ở %j, với PAT lấy qua JiraCredentials.forUser; ngoài application chỉ adapter/fake/contract", (method, fileList) => {

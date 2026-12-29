@@ -83,6 +83,10 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
       .run(c.finishedAt, c.lines, c.logged, c.failed, c.uncertain, c.notAttempted, c.stopped, c.verifyWarnings, c.aiLines, c.keptTicket, c.g2Seconds, batchId);
   }
 
+  recordMoved(ownerUserId: number, jiraWorklogId: string, date: VnDate, started: string): void {
+    this.db.raw.prepare("UPDATE worklog_logged_entry SET date = ?, started = ? WHERE owner_user_id = ? AND jira_worklog_id = ?").run(date, started, ownerUserId, jiraWorklogId);
+  }
+
   commentsOf(ownerUserId: number, jiraWorklogIds: readonly string[]): Map<string, string> {
     const ids = [...new Set(jiraWorklogIds)].slice(0, MAX_COMMENTS_LOOKUP);
     const comments = new Map<string, string>();

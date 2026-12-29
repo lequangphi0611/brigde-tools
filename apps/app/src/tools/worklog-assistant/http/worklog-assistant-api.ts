@@ -7,6 +7,7 @@ import type { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../conte
 import type { ListJiraLinks, RemoveJiraLink } from "../contexts/worklog/application/jira-links.ts";
 import type { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/jira-setup.ts";
 import type { SetDayOff, SetDayOffResult } from "../contexts/worklog/application/day-off.ts";
+import type { MoveLoggedWorklog } from "../contexts/worklog/application/move-logged-worklog.ts";
 import type { MyWorklog, MyWorklogDayDto, ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
 import type { ReadWorklogCalendar, WorklogCalendarQuery } from "../contexts/worklog/application/read-worklog-calendar.ts";
 import type { ReadWorklogReminder, SetReminderTimes } from "../contexts/worklog/application/worklog-reminder.ts";
@@ -48,6 +49,8 @@ export interface WorklogAssistantApiDeps {
   readonly listJiraLinks: ListJiraLinks;
   readonly removeJiraLink: RemoveJiraLink;
   readonly readMyWorklogs: ReadMyWorklogs;
+  /** 204: chuyển ngày một worklog đã log của chính người gọi. */
+  readonly moveLoggedWorklog: MoveLoggedWorklog;
   readonly readWorklogCalendar: ReadWorklogCalendar;
   readonly setDayOff: SetDayOff;
   readonly readWorklogReminder: ReadWorklogReminder;
@@ -104,6 +107,10 @@ export const MAX_JIRA_SETTINGS_BODY_BYTES = 16 * 1024;
 const emptySchema = z.object({}).strict();
 /** Tham số query duy nhất của `GET /worklogs` (090 D-6). */
 const WORKLOG_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
+/** Thân `POST /worklogs/move` (204): strict, bốn chuỗi; kiểm nghiệp vụ ở `MoveLoggedWorklog`. */
+const worklogMoveBodySchema = z.object({ worklogId: z.string().max(100), issueKey: z.string().max(300), fromDate: z.string().max(100), toDate: z.string().max(100) }).strict();
+/** Trần byte thân `POST /worklogs/move`: bốn chuỗi đã escape + khoá. */
+export const MAX_WORKLOG_MOVE_BODY_BYTES = 1024 + 6 * 600;
 /** Tham số query của `GET /calendar` (091 D-6): không khoá nào, hoặc đúng một trong hai, một lần. */
 const CALENDAR_QUERY_KEYS: ReadonlySet<string> = new Set(["month", "week"]);
 /** Thân của `PUT /reminder/times` (092 D-6): strict (khoá lạ, `userId`… → 400); phần tử sai dạng do domain trả `invalid_time` kèm vị trí. */
@@ -421,6 +428,32 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
         return c.json({ error: outcome.error }, 409);
     }
   });
+
+  // 204: chuyển ngày một worklog đã có trên Jira. `self`: sửa bằng thông tin đăng nhập của chính người gọi, chỉ worklog của họ. Không truyền
+  // signal: đã sửa thì chạy tới cùng để biết kết quả. Đã tới bước sửa → 200 kèm `status`, kể cả khi Jira từ chối (như `POST /log-batch`).
+  api.route("POST", `${base}/worklogs/move`, { tool, access: "self", maxBodyBytes: MAX_WORKLOG_MOVE_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, worklogMoveBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.moveLoggedWorklog.move(actorOf(c), body);
+    if (outcome.ok) return c.json(outcome.outcome);
+    switch (outcome.error) {
+      case "invalid_input":
+      case "invalid_date":
+        return c.json({ error: outcome.error }, 400);
+      case "worklog_not_found":
+        return c.json({ error: outcome.error }, 404);
+      case "worklog_changed":
+        return c.json({ error: outcome.error, date: outcome.date }, 409);
+      case "needs_reentry":
+        return c.json({ error: outcome.error, ...(outcome.reason !== undefined ? { reason: outcome.reason } : {}) }, 409);
+      case "jira_check_failed":
+        return c.json({ error: outcome.error, check: outcome.check }, 422);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
+  });
+
   // ---- 091 D-6: lịch worklog tháng/tuần và ngày nghỉ của chính người gọi. Không nhận userId/định danh nào ngoài ngày trên đường dẫn. ----
   api.route("GET", `${base}/calendar`, { tool, access: "read" }, async (c: Context) => {
     c.header("Cache-Control", "no-store");

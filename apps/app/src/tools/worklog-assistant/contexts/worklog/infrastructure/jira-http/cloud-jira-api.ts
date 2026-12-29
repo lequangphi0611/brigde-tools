@@ -5,7 +5,10 @@ import {
   type JiraIssueRead,
   type JiraWhoAmI,
   type JiraWorklog,
+  type JiraWorklogEntryRead,
   type JiraWorklogRead,
+  type JiraWorklogStarted,
+  type JiraWorklogUpdate,
   type JiraWorklogWrite,
   type JqlWindow,
   type WorklogWriteRequest,
@@ -16,18 +19,24 @@ import { cloudWorklogOf } from "../../domain/jira-worklog.ts";
 import {
   type CandidateIssue,
   classifySent,
+  entryReadOf,
   issueKeySegment,
   issueOf,
   issueReadStatusOf,
   JIRA_SEARCH_MAX_BODY_BYTES,
+  JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES,
   parseJsonObject,
   readIssueWorklogs,
   summaryOfFields,
+  updateResultOf,
   whoAmIStatusOf,
+  WORKLOG_UPDATE_QUERY,
   type WorklogFailure,
   worklogFailureOf,
+  worklogIdSegment,
   worklogJqlOf,
   worklogPageQuery,
+  worklogStartedBodyOf,
   writeResultOf,
 } from "./jira-responses.ts";
 import { adfDocOf, withPlainTextComment } from "./jira-adf.ts";
@@ -174,4 +183,17 @@ export async function cloudAddWorklog(send: CloudSend, auth: JiraCloudAuth, key:
   const path = `${issuePath(key)}/worklog`;
   const sent = await send(path, { authorization: basicAuthorizationOf(auth) }, callSignalOf(opts), JIRA_MAX_BODY_BYTES, { method: "POST", json: cloudWorklogWriteBodyOf(request) });
   return writeResultOf(sent, key, cloudWorklogOf);
+}
+
+/** `GET /rest/api/3/issue/<KEY>/worklog/<ID>`, Basic (204 D-2); tác giả `accountId`, comment ADF → chữ như lần đọc danh sách. */
+export async function cloudReadWorklog(send: CloudSend, auth: JiraCloudAuth, key: string, worklogId: string, opts: JiraCallOptions): Promise<JiraWorklogEntryRead> {
+  const path = `${issuePath(key)}/worklog/${worklogIdSegment(worklogId)}`;
+  return entryReadOf(await send(path, { authorization: basicAuthorizationOf(auth) }, callSignalOf(opts), JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES), key, worklogId, cloudListedWorklogOf);
+}
+
+/** `PUT /rest/api/3/issue/<KEY>/worklog/<ID>?adjustEstimate=leave`, Basic (204 D-2): thân đúng khoá `started` như Server. Không thử lại. */
+export async function cloudUpdateWorklogStarted(send: CloudSend, auth: JiraCloudAuth, key: string, worklogId: string, started: JiraWorklogStarted, opts: JiraCallOptions): Promise<JiraWorklogUpdate> {
+  const path = `${issuePath(key)}/worklog/${worklogIdSegment(worklogId)}${WORKLOG_UPDATE_QUERY}`;
+  const sent = await send(path, { authorization: basicAuthorizationOf(auth) }, callSignalOf(opts), JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES, { method: "PUT", json: worklogStartedBodyOf(started) });
+  return updateResultOf(sent, key, worklogId, cloudListedWorklogOf);
 }

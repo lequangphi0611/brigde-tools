@@ -1,4 +1,4 @@
-import type { JiraFlavor, JiraUnreachableReason, JiraWorklogRead, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraFlavor, JiraUnreachableReason, JiraWorklogEntryRead, JiraWorklogRead, JiraWorklogUpdate, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
 import type { PatRejection } from "../domain/jira-connection.ts";
 import type { JiraServerCheck } from "../domain/jira-server-check.ts";
 
@@ -98,4 +98,15 @@ export const jiraLine = {
    */
   worklogWrite: (by: number, write: JiraWorklogWrite, ms: number): string =>
     `[jira] WORKLOG_WRITE by=${by} result=${write.kind}${"status" in write ? ` status=${write.status}` : ""}${"reason" in write ? ` reason=${write.reason}` : ""} ms=${Math.max(0, Math.round(ms))}`,
+  /**
+   * Một lần chuyển ngày worklog đã tới bước sửa (204): `result` = kết luận, `write` = mã của lần sửa, `readBack` = mã của lần đọc lại (`-` khi
+   * không đọc lại), `verify` = số cảnh báo giờ/mô tả. Không bao giờ có ngày, khoá ticket, worklog id, mô tả, câu lỗi Jira, địa chỉ hay token.
+   */
+  worklogMove: (by: number, result: "moved" | "failed" | "uncertain", write: JiraWorklogUpdate, readBack: JiraWorklogEntryRead["kind"] | null, verify: number, ms: number): string =>
+    `[jira] WORKLOG_MOVE by=${by} result=${result} write=${write.kind}${"status" in write ? ` status=${write.status}` : ""}${"reason" in write ? ` reason=${write.reason}` : ""} readBack=${readBack ?? "-"} verify=${verify} ms=${Math.max(0, Math.round(ms))}`,
+  /** Chuyển ngày dừng trước bước sửa vì không đọc được worklog (204): chỉ mã của lần đọc. */
+  worklogMoveRefused: (by: number, read: Exclude<JiraWorklogEntryRead, { readonly kind: "ok" }>): string =>
+    `[jira] WORKLOG_MOVE by=${by} result=refused read=${read.kind}${"status" in read ? ` status=${read.status}` : ""}${"reason" in read ? ` reason=${read.reason}` : ""}`,
+  /** Jira đã chuyển ngày nhưng bản ghi đã log của tool không cập nhật được (204 D-6). */
+  worklogMoveNotRecorded: (by: number): string => `[jira] WORKLOG_MOVE_NOT_RECORDED by=${by}`,
 };

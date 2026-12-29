@@ -25,6 +25,7 @@ Chọn **1**.
   |---|---|---|---|
   | `GET /rest/api/2/serverInfo` | không (088); 089 **không** gọi bằng PAT (xem "Bổ sung 089") | 088 | kiểm địa chỉ là Jira, phiên bản (PAT từ 8.14) |
   | `GET /rest/api/2/myself` | Bearer PAT | 089 (`whoAmI`) | định danh Jira của chủ token |
+  | `GET` và `PUT /rest/api/2/issue/{key}/worklog/{id}` | Bearer PAT | 204 (`readWorklog`, `updateWorklogStarted`, xem "Bổ sung 204") | chuyển ngày một worklog của chính mình |
   | `GET /rest/api/2/search` (JQL cố định do adapter dựng, `fields=summary`) và `GET /rest/api/2/issue/{key}/worklog` | Bearer PAT | 090 (`listWorklogs`, Proposed, xem "Bổ sung 090") | worklog của chính mình, tổng giờ ngày |
 - **Kết quả là union có mã**, không ném cho ca dự kiến; không mang URL, host, thân response hay `message` lỗi. Lỗi mạng phân loại bằng bộ phân loại riêng của tool (`timeout`, `dns`, `refused`, `tls`, `network`).
 - **Địa chỉ Jira**: một giá trị của app, admin đặt trên trang cài đặt của tool, lưu rõ ở `SettingStore` khoá `worklog.jiraBaseUrl` (không phải bí mật; không vào log). Nhận `https:` và `http:` (http có cảnh báo trên UI). Một Jira host cho mọi member (GZ8).
@@ -249,6 +250,25 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 **Phương án đã loại.** Một `search` với `key in (…)`: ít request hơn nhưng thêm endpoint cho cả hai loại Jira, và một khoá không tồn tại có thể làm hỏng cả câu (cần kiểm chứng). Đọc song song: nhanh hơn, dồn tải lên Jira.
 
 **Hệ quả.** (+) Thấy sai ticket trước khi log. (−) Thêm tối đa một request Jira cho mỗi ticket chưa biết mỗi lần mở trang; ngày nhiều ticket thì title hiện chậm. Độ trễ thật chưa đo.
+
+## Bổ sung 204 (Accepted, 2026-12-29; spec `docs/features/204-move-logged-worklog/spec.md`)
+
+**Bối cảnh thêm.** Tới giờ cổng chỉ đọc và tạo worklog. Người dùng cần chuyển ngày một worklog đã log. User xác nhận họ sửa và xoá được worklog của chính mình trên Jira công ty (epic `worklog-auto-log`, 2026-12-29).
+
+**Quyết định.**
+1. **Hai endpoint mới** (thêm vào "Tập endpoint cố định"), cùng rào của "Bổ sung 096" (credential qua `JiraCredentials.forUser`, không theo chuyển hướng, không retry, 10 giây mỗi request, khoá ticket và id worklog kiểm trước khi vào đường dẫn). Server/DC REST v2, Cloud REST v3:
+   - `GET /rest/api/{2,3}/issue/{key}/worklog/{id}` (`readWorklog`).
+   - `PUT /rest/api/{2,3}/issue/{key}/worklog/{id}?adjustEstimate=leave` (`updateWorklogStarted`), thân **đúng một khoá** `started` với offset tường minh. Không bao giờ gửi `timeSpentSeconds`, `comment`, `visibility`, `author`, `updateAuthor`. Đây là lời gọi duy nhất sửa dữ liệu có sẵn trên Jira.
+   - Thân response ≤ 1 MiB (mô tả log tay có thể dài hơn 64 KiB). Thân 2xx phải là worklog đúng dạng **và đúng id**, không thì `not_jira`.
+2. **Phân loại lỗi của lần sửa** như lần ghi (`writeFailureOf`): `timeout`/`network`/`not_jira`/`redirect`/5xx là không rõ. Khác `POST`, `started` là giá trị tuyệt đối nên người gọi được đọc lại để biết kết quả, và người dùng gửi lại không sinh dữ liệu mới. Tool vẫn không tự gửi lại.
+3. **Chỉ báo đã chuyển theo worklog Jira trả về**, không theo mã 2xx.
+4. **Chỉ worklog của chính người gọi:** kiểm danh tính trước lần sửa (`checkJiraIdentity`, dùng chung với 096) rồi so tác giả bằng đúng luật đọc của "Bổ sung 090"; của người khác thì trả như không tồn tại, dù tài khoản Jira có quyền sửa.
+5. **Worklog có `visibility` thì không sửa:** tài liệu không nói Jira giữ hay bỏ giới hạn khi thân không có khoá này.
+6. **Log:** `[jira] WORKLOG_MOVE by=<id> result=<moved|failed|uncertain> write=<kind>[ status][ reason] readBack=<kind|-> verify=<n> ms=<n>`; dừng ở bước đọc: `result=refused read=<kind>[ status][ reason]`; `[jira] WORKLOG_MOVE_NOT_RECORDED by=<id>` khi Jira đã đổi mà bản ghi của tool không cập nhật được. Không ticket, id worklog, ngày, mô tả, câu lỗi Jira, địa chỉ, token.
+
+**Phương án đã loại.** Xoá rồi tạo lại: hỏng giữa chừng là mất giờ công hoặc trùng, và đổi id worklog. Gửi lại cả số giờ và mô tả cho "chắc": tool chỉ giữ mô tả dạng chữ đã cắt, gửi lại sẽ phá định dạng.
+
+**Hệ quả.** (+) Không có trạng thái nửa vời: worklog ở ngày cũ hoặc ngày mới. (−) Mỗi lần chuyển tốn ba, có khi bốn, request. (−) Watcher có thể nhận email. **Cần kiểm chứng** trên Jira công ty: K1–K4 của spec 204, nhất là Jira có giữ nguyên các khoá vắng mặt không (tool so lại số giờ và mô tả, không so được định dạng).
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").
