@@ -19,11 +19,12 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 1 | 200 khoảng trắng khi cuộn (/bugfix) | Claude Code | ✅ | de1d9fbc |
 | | **Đợt 1: soát được, sửa được** | | | |
 | 2 | 202b ngày AI đoán | duet | ✅ | aa24f5d3 |
+| | 202c đổi hướng theo user: không hỏi ngày trong chat, không xét giờ, đổi ngày ở hộp xác nhận | duet | ✅ | 2a2ef5bd |
 | 3 | 203b chuyển dòng nháp sang ngày khác | duet | ✅ | 67143a79 |
 | 4 | 201b title ticket cho nháp | duet | ✅ | 8adc30d7 |
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | ✅ | 758394fd |
-| 6 | 202f | Claude Code | chờ | |
-| 7 | 203f | Claude Code | chờ | |
+| 6 | ~~202f~~ | – | bỏ: không còn giao diện riêng, phần còn lại nằm trong 203f | |
+| 7 | 203f, đóng cả 202 và 203 | Claude Code | chờ | |
 | 8 | 201f title, nhóm ticket khi xem | Claude Code | chờ | |
 | 9 | 204f | Claude Code | chờ | |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
@@ -38,18 +39,17 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Mục kế là 6 (202f), của **Claude Code**: gõ `/campaign next` ở nhánh này. Trước đó chạy `pnpm verify` (e2e chưa chạy lần nào từ 202b tới 204b). Duet hết việc cho tới khi user duyệt design 205, 206 (mục 10).
+Không hẹn. Mục kế là 7 (203f; 202f đã bỏ), của **Claude Code**: gõ `/campaign next` ở nhánh này. Trước đó chạy `pnpm verify` (e2e chưa chạy lần nào từ 202b tới 204b, 202c). Duet hết việc cho tới khi user duyệt design 205, 206 (mục 10).
 
 **Cho 204f:** hợp đồng và "Điều web phải lo" ở spec 204. Dễ sót nhất: một lần chuyển có thể mất tới 40 giây nên không dùng `loadWithTimeout`; lỗi ngoài bảng mã là "chưa rõ", không phải "thất bại"; giữ mô tả cũ trên màn khi có `check_description`.
 **Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`.
 **Cho 201f:** hợp đồng và "Điều web phải lo" ở spec 201. Dễ sót nhất: số dòng ("Dòng N") phải theo thứ tự đã lưu dù nhóm đổi chỗ đứng, nếu không "xoá dòng 2" trong chat dễ xoá nhầm; và 096 có hai chỗ đếm số lần đọc ticket sẽ đỏ.
-**Cho 203f:** hợp đồng và "Điều web phải lo" ở spec 203. Bảng nháp cần chỗ xác nhận ngày đoán, vì lời báo trong chat mất khi bấm "Chat mới" hoặc quá 7 ngày. Dễ sót nhất: dòng "không rõ Jira đã ghi chưa" mà chuyển ngày thì cảnh báo trùng không còn bắt được (AC-10).
-**Cho 206b:** ngày rõ = `DraftEntry.dateGuessed` là `false`; dòng có trước 202 cũng là `false`.
+**Cho 203f:** hợp đồng và "Điều web phải lo" ở spec 203. Hộp xác nhận là chỗ chính để đổi ngày (user 2026-12-29), nên làm phần hộp trước bảng nháp. Không làm nút "xác nhận ngày" (AC-7 hoãn). DB nào đã chạy thử bản 202b (ead113b5 tới 2861e27a) thì bấm "Chat mới" hoặc xoá DB thử: tin chat cũ có khoá `dateGuesses` nay bị coi là hỏng. Khoá e2e luôn cho 202: AC-1, AC-2, AC-5, AC-7 (AC-2: user chọn ngày của bảng, 2026-12-29). Dễ sót nhất: dòng "không rõ Jira đã ghi chưa" mà chuyển ngày thì cảnh báo trùng không còn bắt được (AC-10).
+**Cho design 205, 206 (hỏi user):** dòng do tool tự để ngày (`dateGuessed`) có được tự log theo hẹn không? Lúc đó không có hộp xác nhận để đổi ngày. Màn 205 nên cho thấy hai cách. Nếu không được tự log: cần nút xác nhận ngày ở bảng nháp (203 AC-7; `POST /drafts/move` với `toDate` = `fromDate` đã làm được), và phải chốt dòng nháp có từ trước 202 (hiện `dateGuessed` = `false`, tức coi là ngày rõ). Nếu được: bỏ nhánh `toDate` = `fromDate` của route.
 
 ## Cần user xác nhận cuối chiến dịch
-- 202: chỉ nói buổi ("sáng làm A, chiều làm B") thì vẫn coi là chưa nói ngày, có lời báo; trước 04:00 thì "hôm nay", "hôm qua" cũng hỏi lại bằng lời báo.
-- 202: sửa tay nội dung dòng trên bảng không tính là xác nhận ngày; phải bấm xác nhận, chuyển ngày, hoặc nói ngày trong chat.
-- 202: dòng nháp có từ trước bản này coi là ngày rõ.
+- 202: chỉ nói buổi ("sáng làm A, chiều làm B") thì vẫn coi là chưa nói ngày: dòng vào ngày của bảng và mang dấu tool tự để ngày.
+- (không còn cần hỏi ở đợt này) 202: dòng nháp có từ trước bản này coi là ngày rõ; sửa tay nội dung không đổi dấu ngày. Hai điều này chỉ có tác dụng khi tự log, nên chuyển vào câu hỏi của design 205, 206.
 - 203: chuyển ngày trong hộp log thì ngày đích được chọn sẵn, nên dòng nháp có sẵn của ngày đó cũng log cùng nếu không bỏ chọn; hộp nói rõ số dòng đó.
 - 203: chuyển không đòi phiên bản nháp; dòng mới thêm ở tab khác mà chưa thấy thì ở lại ngày cũ.
 - 203: dòng có thể đã có trên Jira thì chỉ nhắc trước khi chuyển, không chặn.
@@ -63,6 +63,6 @@ Không hẹn. Mục kế là 6 (202f), của **Claude Code**: gõ `/campaign nex
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
 ## Việc user phải làm tay
-- 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", gửi lúc 01:30.
+- 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", "à hôm qua nhé" sau khi quên ngày; xem bot có còn hỏi lại ngày không.
 - 201: mở một ngày có nhiều ticket trên Jira thật, xem title hiện sau bao lâu; thử một mã không tồn tại và một ticket không có quyền xem.
 - 204: trước khi dùng thật, chuyển thử một worklog nhỏ của chính mình, có mô tả bỏ đi được (có xuống dòng, chữ đậm); xem trên Jira ngày, giờ, số giờ, mô tả, Remaining Estimate, và watcher có nhận email không. Làm được sau 204f, khi đã có nút.
