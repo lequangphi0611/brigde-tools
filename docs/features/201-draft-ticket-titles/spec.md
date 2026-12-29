@@ -3,7 +3,7 @@
 - Trạng thái: in-progress
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`): một use case và một route chỉ đọc mới; nhóm dòng là việc của web
-- Cần UI: có (phần `f`, phiên Claude Code; mục UI để trống)
+- Cần UI: có (phần `f`, phiên Claude Code; mục UI bên dưới)
 - Epic: `docs/product/epics/worklog-auto-log.md` (V2, mốc 1). Chiến dịch: `worklog-auto-log`, mục 201b (backend) và 201f
 
 ## User story
@@ -108,7 +108,7 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 - **Số dòng** ("Dòng N", cả chữ lẫn tên cho trình đọc màn hình) theo thứ tự đã lưu, không theo chỗ đang đứng (AC-2, D-6). Hiện `DraftForm` đánh số theo thứ tự render.
 - **Lưu:** thân `PUT /drafts/:date` phải theo thứ tự gốc, không theo thứ tự đang hiện; `entries.<i>` trong lỗi cũng tính theo thứ tự gốc.
 - **Ticket log và tham chiếu khác nhau:** dự án kiểu B log nhiều việc vào một ticket, nên title là của ticket log và nhóm lớn là bình thường; đừng tô nhóm nhiều dòng như một lỗi.
-- **E2e đã khoá sẽ bị ảnh hưởng:** `e2e/specs/096-log-batch.spec.ts` đếm tuyệt đối số lần đọc ticket ở hai chỗ (`jiraIssueReads()` bằng 2 và bằng 4), nên sẽ đỏ khi bảng tự đọc title. Hai chỗ bằng 0 trong file đó, và thứ tự dòng ở 095, 096, theo đọc code thì không đổi. Quyền khoá lại đã có trong file campaign.
+- **E2e đã khoá sẽ bị ảnh hưởng:** `e2e/specs/096-log-batch.spec.ts` đếm tuyệt đối số lần đọc ticket ở hai chỗ (`jiraIssueReads()` bằng 2 và bằng 4), nên sẽ đỏ khi bảng tự đọc title. AC-2 của 096 cũng đỏ: dòng SM-404 lên trước dòng chưa có ticket nên `entries.nth(3)` đổi. Hai chỗ bằng 0 trong file đó và thứ tự dòng ở 095 thì không đổi. Quyền khoá lại đã có trong file campaign.
 - **Thử "Jira chậm" (AC-3):** chặn route `ticket-titles` ở Playwright; Jira giả không có chế độ treo.
 
 ## Tác động domain
@@ -116,7 +116,47 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 - Không event, port, bảng hay migration mới. ADR-0044 "Bổ sung 201".
 
 ## UI (nếu có)
-Để trống, 201f làm.
+Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (12 artboard). Chữ trên màn là "tiêu đề", như hộp log và bảng chat. Không thêm token.
+
+**Bố cục**
+- Nhóm từ 2 dòng có đầu nhóm một hàng: mã, tiêu đề, "Tổng 3h" căn phải. Trong nhóm bỏ đường kẻ giữa các dòng, kẻ ở cuối nhóm. Không tô nền.
+- Nhóm 1 dòng không có đầu nhóm: tiêu đề là một hàng dưới ô ticket, trên mô tả. Nhóm "Chưa có ticket" theo cùng luật. Dòng mới chưa lưu đứng sau cùng, không đầu nhóm, không hàng tiêu đề.
+- Hàng tiêu đề giữ chỗ (`min-height` 24px) từ lúc đang đọc để tiêu đề về không đẩy ô đang gõ. Bỏ hàng khi `ok` không có tiêu đề, hoặc khi server trả 409; khối "Đã log" đã báo chưa kết nối thì không dựng hàng "Đang đọc…".
+- DOM phẳng: đầu nhóm là anh em của `worklog-board-entry`, giữ `key` của dòng để Lưu xong không mất focus. Hàng tên cột gắn vào dòng hiện đầu tiên. `parentElement` của ô ticket và ô giờ vẫn là `.cell[data-label]` (e2e 192).
+
+**Copy**
+
+| State | Chữ |
+|---|---|
+| Đang đọc | `Đang đọc tiêu đề…` |
+| Có tiêu đề | nguyên văn, một dòng, cắt "…", toàn văn trong tooltip |
+| `not_found` | `Không tìm thấy trên Jira hoặc bạn không có quyền xem.` |
+| `forbidden` | `Jira từ chối cho bạn xem ticket này.` |
+| `unchecked` | `Chưa đọc được tiêu đề.` + nút `Đọc lại` (1 ticket chưa đọc được) / `Đọc lại 2 ticket` (từ 2) |
+| `ok` với `summary: null`; 409; chưa kết nối | không chữ, không hàng; tiêu đề đã có vẫn giữ |
+| Đang gõ mã khác mã đã lưu, hoặc xoá trống | `Đang đổi từ SM-2. Lưu nháp để cập nhật bảng.` |
+| Đầu nhóm không ticket | `Chưa có ticket` |
+| Tổng nhóm | `Tổng 3h` (không dòng nào tính được: `Tổng 0h`) |
+| Ghi chú nhóm | `Chưa tính 1 dòng thiếu giờ.` / `1 dòng giờ sai` / `1 dòng đang đổi ticket`, nhiều lý do nối bằng dấu phẩy theo thứ tự này |
+| Trình đọc màn hình, sau khi bấm Đọc lại | `Đã đọc xong tiêu đề ticket.` / `Vẫn chưa đọc được tiêu đề của 2 ticket.` |
+
+Bấm Đọc lại ở đâu cũng đọc lại mọi ticket `unchecked`, kèm cả `not_found`, `forbidden`. Dòng đang đổi ticket không tính vào tổng nhóm (tổng cả bảng không đổi).
+
+**`data-testid` mới**
+
+| testid | Ở đâu |
+|---|---|
+| `worklog-board-group` | đầu nhóm: `data-ticket` (rỗng = chưa có ticket), `data-lines`, `data-minutes` (phút được tính) |
+| `worklog-board-group-total`, `worklog-board-group-note` | trong đầu nhóm |
+| `worklog-board-title` | trong đầu nhóm, hoặc trong dòng khi nhóm 1 dòng: `data-ticket`, `data-status` (`loading`, `ok`, `not_found`, `forbidden`, `unchecked`); không có trong DOM khi chỉ hiện mã |
+| `worklog-board-title-text` (+ `-tooltip`) | nút của `TruncatedText` |
+| `worklog-board-title-retry` | nút đọc lại |
+| `worklog-board-entry-changing` | câu "Đang đổi từ…", `data-from` = mã đã lưu |
+| `worklog-board-title-status` | vùng `role="status"` chỉ cho trình đọc màn hình |
+
+**Bàn phím, trình đọc màn hình**
+- Ô ticket có `aria-describedby`: lỗi, lý do lần kiểm, rồi tiêu đề (dòng trong nhóm trỏ về đầu nhóm) hoặc câu "Đang đổi từ…". Tên nhóm vẫn "Dòng N" theo số đã lưu. Đầu nhóm không phải heading.
+- Tiêu đề tự về thì không đọc lên. Bấm Đọc lại: focus chuyển sang hàng tiêu đề đó (`tabindex="-1"`).
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: ≤ 30 ticket mỗi lần hỏi, thân Jira ≤ 64 KiB mỗi ticket, chỉ giữ title.
@@ -143,3 +183,4 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | advisor | 2026-12-29 | Bỏ qua: không endpoint Jira, port, migration hay phụ thuộc mới; phương án đã loại ghi ở "Quyết định thiết kế" và ADR-0044 "Bổ sung 201" |
 | 201b-5 Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy** (phiên duet không có Chromium), phiên `f` chạy `pnpm verify` trước khi làm |
 | User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": số dòng theo thứ tự đã lưu; title hiện dần, server không lưu; dòng chưa có ticket thành một nhóm cuối bảng |
+| 201f-2 Design | 2026-12-29 | Agent `designer`, canvas ở mục UI. GATE 2 orchestrator tự duyệt theo quyền uỷ: dòng đang đổi ticket không tính vào tổng nhóm; thêm câu "Đang đổi từ…"; 096 AC-2 đổi thứ tự dòng nên cũng phải khoá lại |

@@ -25,7 +25,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | ✅ | 758394fd |
 | 6 | ~~202f~~ | – | bỏ: không còn giao diện riêng, phần còn lại nằm trong 203f | |
 | 7 | 203f, đóng cả 202 và 203 | Claude Code | ✅ | commit `docs(202, 203): đóng story` |
-| 8 | 201f title, nhóm ticket khi xem | Claude Code | chờ | |
+| 8 | 201f title, nhóm ticket khi xem | Claude Code | đang làm | |
 | 9 | 204f | Claude Code | chờ | |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | chờ (cần user) | |
