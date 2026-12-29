@@ -54,7 +54,7 @@ export class RecordErrors {
       const index = this.latest.get(key);
       const open = index === undefined ? undefined : this.pending[index];
       if (index !== undefined && open !== undefined && open.day === day && open.lastAt >= mergeSince(at)) {
-        this.pending[index] = { ...open, lastAt: at, count: open.count + 1 };
+        this.pending[index] = { ...open, lastAt: at > open.lastAt ? at : open.lastAt, count: open.count + 1 };
       } else if (this.pending.length < MAX_PENDING_ERRORS) {
         this.latest.set(key, this.pending.length);
         this.pending.push({ ...error, day, firstAt: at, lastAt: at, count: 1 });

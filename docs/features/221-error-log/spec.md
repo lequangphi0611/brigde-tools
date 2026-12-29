@@ -115,7 +115,7 @@ Scenario: AC-12 Báo hỏng thì im lặng
 |---|---|---|---|
 | AC-1, AC-4 | unit | `apps/app/src/server/monitoring/error-api.test.ts`, `apps/app/src/server/monitoring/api-error.test.ts` | b |
 | AC-2 | unit | `apps/app/src/server/monitoring/error-api.test.ts`, và test cạnh từng nơi báo lỗi (mục "Nơi báo lỗi") | b |
-| AC-3 | unit | `apps/app/src/tools/worklog-assistant/contexts/worklog/application/log-draft-batch.test.ts` | b |
+| AC-3 | unit | `apps/app/src/server/monitoring/error-api.test.ts`, `apps/app/src/tools/worklog-assistant/contexts/worklog/application/log-draft-batch.test.ts` | b |
 | AC-5 | unit | `apps/app/src/server/monitoring/error-api.test.ts` | b |
 | AC-6 – AC-9 | unit | `apps/app/src/contexts/monitoring/application/record-errors.test.ts` | b |
 | AC-10 | unit | `apps/app/src/lifecycle.test.ts` | b |
@@ -143,7 +143,7 @@ Mã lỗi (`code`) là `mã` hoặc `mã:lý_do`. Lỗi hệ ngoài luôn là `g
 ## Nơi báo lỗi
 **Route:** móc bao quanh mọi route `/api/*` trong `createApiRouter`, cả cổng lẫn handler, đọc mã `error` và lý do trong `reason`, `check`, `read` của response lỗi (`apps/app/src/server/monitoring/api-error.ts`). Đứng ngoài: `/api/events`, `/api/usage`, `/api/client-errors`.
 
-**Cổng Jira** được bọc (`jira-error-watch.ts`): mọi lần Jira không trả lời dùng được đều được báo cho người của request đang xử lý, kể cả khi use case nuốt lỗi và route trả 200 (kiểm trùng, chat, đếm ngày thiếu, kiểm ticket bộ rule). Đã báo rồi thì response lỗi theo sau không ghi lần nữa.
+**Cổng Jira** được bọc (`jira-error-watch.ts`): mọi lần Jira không trả lời dùng được đều được báo cho người của request đang xử lý, kể cả khi use case nuốt lỗi và route trả 200 (kiểm trùng, chat, đếm ngày thiếu, kiểm ticket bộ rule). Đã báo một hệ ngoài rồi thì response lỗi theo sau của đúng hệ đó không ghi lần nữa; hệ khác hỏng trong cùng request thì vẫn ghi.
 
 **Tự báo qua port `ErrorReporter`** (việc không có response lỗi nào để đọc):
 
@@ -154,7 +154,7 @@ Mã lỗi (`code`) là `mã` hoặc `mã:lý_do`. Lỗi hệ ngoài luôn là `g
 | Toast (`ToastDispatcher`) | gửi hỏng |
 | Sao lưu (`PeriodicBackup`) | lượt sao lưu hỏng |
 | Log lô lên Jira (`LogDraftBatch`) | dòng Jira từ chối; dòng Jira đã ghi mà app không lưu được |
-| AI của Worklog Assistant | lần gọi hỏng, với lý do thật (màn hình chỉ nói "hỏng" khi do key chung) |
+| AI của Worklog Assistant | lần gọi hỏng, với lý do thật (màn hình chỉ nói "hỏng" khi do key chung); nháp quá trần nên app không gọi AI (`ai_failed` loại hệ thống) |
 | Danh sách channel, memo của Slack Catchup | Slack hoặc AI hỏng; memo hỏng hoặc chỉ xong một phần |
 
 ## Tác động domain
@@ -201,4 +201,5 @@ Không.
 | 1 Phân tích | 2026-12-29 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 12 AC, phần b giữ AC-1 – AC-10 |
 | 1b Tư vấn | 2026-12-29 | advisor (solution): khuyên bọc cổng hệ ngoài thay vì chỉ đọc response, và gom RAM rồi ghi. Quyết: gom RAM như khuyên; bọc cổng Jira và chỗ gọi AI của Worklog Assistant (nơi use case hay nuốt lỗi). GitHub, Slack và AI của Slack Catchup thì đọc kết quả cuối, vì lần gọi bị giới hạn tần suất rồi thử lại được không phải lỗi người dùng gặp; số lần gọi để 222 đếm. Nhận thêm: quét một phần là lỗi app, dòng Jira đã ghi mà không lưu được, bảng phân loại job dịch, giới hạn của app không tính cho Jira, thử lại thưa dần, bỏ ngoại lệ cho `notUserAction` |
 | 4 Implement | 2026-12-29 | Orchestrator tự viết (không giao `implementer`): model lỗi, migration 0054, `RecordErrors`, móc quanh route, `POST /api/client-errors`, bọc cổng Jira, các nơi tự báo, harness. Luật L17 thêm một ngoại lệ có tên cho lớp bọc cổng Jira |
-| 5 Verify | 2026-12-29 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, migration xanh. e2e do CI của PR #59 chạy |
+| 5 Verify | 2026-12-29 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR #59 chạy |
+| 6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 1 must-fix (móc đọc signal của request làm đứt kết nối của request kế tiếp khi thân bị từ chối lúc chưa đọc), 3 should-fix, 3 nit. Đã sửa hết, thêm test trên server HTTP thật; phần sửa do orchestrator tự soát, chưa review lại |

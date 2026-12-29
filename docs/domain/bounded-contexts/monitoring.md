@@ -18,7 +18,7 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 ## Invariant
 - Lượt dùng: không lưu giờ theo người, không lưu màn hình. Chỉ lỗi mới có giờ.
 - Không lưu nội dung, thông điệp lỗi, tên hay địa chỉ. Mã lỗi dựng bằng `errorCodeOf`, bỏ thứ không đúng dạng mã.
-- Dòng chi tiết lỗi giữ 30 ngày, tối đa 300 dòng mỗi người mỗi ngày; số đếm lỗi giữ 365 ngày và luôn đủ.
+- Dòng chi tiết lỗi giữ 30 ngày, tối đa 300 dòng mỗi người mỗi ngày; số đếm lỗi giữ 365 ngày và không có trần. Hơn 500 dòng chờ ghi trong RAM (DB hỏng lâu) thì phần thừa bị bỏ hẳn.
 - Số cùng lúc cao nhất trong một ngày chỉ tăng.
 - Số quá 365 ngày bị xoá ở lượt dùng đầu tiên của ngày.
 - Ghi số đo không bao giờ ném lỗi ra ngoài và không nằm trong transaction của việc chính.

@@ -94,6 +94,16 @@ describe("RecordErrors (221)", () => {
     expect(errors.daysSince(ALL).map((d) => [d.day, d.count])).toEqual([["2026-12-02", 1], ["2026-12-01", 2]]);
   });
 
+  it("đồng hồ máy bị chỉnh lùi: lần cuối không lùi theo", () => {
+    const record = recorder();
+    at(record, "2026-12-01T03:05:00Z");
+    at(record, "2026-12-01T03:00:00Z");
+    record.flush();
+    at(record, "2026-12-01T03:01:00Z");
+    record.flush();
+    expect(events()).toEqual([["2026-12-01T03:05", "2026-12-01T03:05", 3]]);
+  });
+
   it("AC-6 khác người, tool, loại, mã hoặc chỗ thì không gộp", () => {
     const record = recorder();
     for (const over of [{}, { userId: 2 }, { userId: null }, { tool: "translator" }, { kind: "input" as const }, { code: "internal:x" }, { source: "poll" }]) record.record({ ...FAILED, ...over });

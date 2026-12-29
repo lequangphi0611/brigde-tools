@@ -38,6 +38,7 @@ Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) t
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
 - 222 phải gộp trong RAM theo giờ rồi mới ghi: `GET` hỏi lại định kỳ nhiều hơn lượt dùng rất nhiều. Tách riêng các route chờ GitHub hay AI, nếu không ngưỡng "chậm hơn 2 giây" luôn vượt.
 - `POST /api/usage` đứng ngoài thống kê lỗi và tốc độ.
+- Móc quanh route không được đọc `c.req.raw.signal`: thân chưa ai đọc thì node-server kẹt việc xả thân và request kế tiếp trên cùng kết nối bị đứt. Cần biết người dùng đã bỏ request thì hỏi socket (`clientGone` ở `error-api.ts`).
 - Đã có sẵn từ 221: móc `ApiAround` của `createApiRouter` (chỉ nhận một móc; thêm móc thứ hai thì gộp như `afterWrites`), và lớp bọc cổng Jira ở `composition-root.ts`.
 
 ## Phương án đã loại

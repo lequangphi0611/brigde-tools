@@ -7,7 +7,7 @@ import type { ErrorReport, ErrorReporter } from "../../shared/ports/error-report
 import { jsonBodyOf, type ApiAround, type ApiRouter } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
 import { KNOWN_TOOLS } from "../tool-catalog.ts";
-import { apiErrorOf } from "./api-error.ts";
+import { apiErrorOf, type ApiErrorInfo } from "./api-error.ts";
 import { USAGE_PATH } from "./usage-api.ts";
 
 /** Đường của route web báo trang hỏng; `route-signals.ts` dùng chung hằng này để không phát tín hiệu đẩy. */
@@ -26,9 +26,10 @@ interface RequestScope {
   readonly source: string;
   readonly userId: () => number | null;
   open: boolean;
-  /** Đã có nơi tự báo lỗi của request này: response lỗi theo sau là cùng một lỗi. */
-  reported: boolean;
+  /** Lỗi đã tự báo trong request này (`loại mã`), để không ghi lại. */
   readonly seen: Set<string>;
+  /** Mã của các lỗi đó, bỏ lý do (`jira_failed`): response báo cùng mã là cùng một lỗi. */
+  readonly codes: Set<string>;
 }
 
 /** Phần của `Deps` mà việc ghi lỗi cần (221). */
@@ -50,7 +51,7 @@ export function createErrorWatch(deps: { record: Pick<RecordErrors, "record">; s
     const scope = e.source === undefined || e.userId === undefined ? scopes.getStore() : undefined;
     const error = { userId: e.userId !== undefined ? e.userId : (scope?.userId() ?? null), tool: e.tool, kind: e.kind, code: errorCodeOf(e.code, e.detail), source: e.source ?? scope?.source ?? "background" };
     if (scope?.open) {
-      scope.reported = true;
+      scope.codes.add(e.code);
       const key = `${error.kind} ${error.code}`;
       if (scope.seen.has(key)) return;
       scope.seen.add(key);
@@ -60,15 +61,13 @@ export function createErrorWatch(deps: { record: Pick<RecordErrors, "record">; s
 
   const around: ApiAround = async (c, route, run) => {
     if (UNWATCHED.has(route.path)) return run();
-    const scope: RequestScope = { source: `${route.method} ${route.path}`, userId: () => currentUserOf(c)?.userId ?? null, open: true, reported: false, seen: new Set() };
+    const scope: RequestScope = { source: `${route.method} ${route.path}`, userId: () => currentUserOf(c)?.userId ?? null, open: true, seen: new Set(), codes: new Set() };
     const own = (e: Pick<ErrorReport, "kind" | "code" | "detail">): void => deps.record.record({ userId: scope.userId(), tool: route.tool, kind: e.kind, code: errorCodeOf(e.code, e.detail), source: scope.source });
     try {
       const res = await scopes.run(scope, run);
       if (res.status >= 400) {
         const info = apiErrorOf(route.method, res.status, await bodyOf(res));
-        // App tự hỏng thì luôn ghi. Còn lại: đã có nơi tự báo, lỗi thao tác không có người, hay người dùng đã bỏ request thì thôi.
-        const skipped = info === null || (info.kind !== "system" && (scope.reported || (info.kind === "input" && scope.userId() === null) || c.req.raw.signal.aborted));
-        if (!skipped) own(info);
+        if (info !== null && (info.kind === "system" || (!alreadyReported(info, scope) && !(info.kind === "input" && scope.userId() === null) && !clientGone(c)))) own(info);
       }
       return res;
     } catch (e) {
@@ -81,6 +80,18 @@ export function createErrorWatch(deps: { record: Pick<RecordErrors, "record">; s
   };
 
   return { around, reporter: { report } };
+}
+
+/** Response `external` là lỗi đã báo khi đúng hệ ngoài đó đã được báo. Response từ chối người dùng thì mọi lỗi đã báo đều là nguyên nhân của nó. */
+const alreadyReported = (info: ApiErrorInfo, scope: RequestScope): boolean => (info.kind === "input" ? scope.codes.size > 0 : scope.codes.has(info.code));
+
+/**
+ * Người dùng đã bỏ request? Trên server thật thì hỏi socket: đọc `c.req.raw.signal` khi thân chưa ai đọc làm node-server dựng Request thật và
+ * kẹt việc xả thân, khiến request kế tiếp trên cùng kết nối bị đứt. `app.request` (test) không có socket.
+ */
+function clientGone(c: Context): boolean {
+  const outgoing = (c.env as { readonly outgoing?: { readonly destroyed: boolean } } | undefined)?.outgoing;
+  return outgoing === undefined ? c.req.raw.signal.aborted : outgoing.destroyed;
 }
 
 /** Thân JSON của response lỗi, đọc từ bản sao để response gửi đi còn nguyên. Không phải JSON hay đọc hỏng → `undefined`. */

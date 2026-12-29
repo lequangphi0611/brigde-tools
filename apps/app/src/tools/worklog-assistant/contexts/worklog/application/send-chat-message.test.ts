@@ -58,6 +58,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
   let jira: (date: string) => ReadMyWorklogDayResult;
   let rules: DraftRuleSet | null;
   let logs: string[];
+  let reported: unknown[];
   let rangeCalls: Array<{ userId: number; from: string; to: string }>;
   let examples: SqliteEditExampleRepository;
   let versionOf: (u: number, id: number, v: number) => DraftRuleSet | null;
@@ -83,6 +84,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     } as unknown as ReadMyWorklogDayResult);
     rules = RULES;
     logs = [];
+    reported = [];
     rangeCalls = [];
     range = async () => ({
       ok: true,
@@ -100,6 +102,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     const rulesReader = { current: () => rules };
     gate = new LogBatchGate();
     useCase = new SendChatMessage({
+      errors: { report: (e) => void reported.push(e) },
       batchGate: gate,
       answerQuestion: new AnswerQuestion({
         rules: rulesReader,
@@ -433,6 +436,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-10" })).toEqual({ ok: false, error: "ai_failed", reason: "failed" });
     expect(ai.requests).toHaveLength(calls);
     expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 failed=drafts_too_large ms=0");
+    expect(reported).toEqual([{ kind: "system", tool: "worklog-assistant", code: "ai_failed", detail: "drafts_too_large", userId: MAI }]); // 221: giới hạn của app
     expect(messageCount()).toBe(0);
   });
 

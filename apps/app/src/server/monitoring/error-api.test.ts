@@ -1,9 +1,17 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDeps, type Deps } from "../../composition-root.ts";
 import { DEFAULT_SESSION_TOKEN } from "../../test-harness/identity.ts";
 import type { ErrorDay, ErrorEvent } from "../../contexts/monitoring/domain/app-error.ts";
 import { createApp, createAppWithApiTable } from "../app.ts";
-import { CLIENT_ERROR_MAX_BODY_BYTES } from "./error-api.ts";
+import type { AppError } from "../../contexts/monitoring/domain/app-error.ts";
+import type { ErrorReport, ErrorReporter } from "../../shared/ports/error-reporter.port.ts";
+import { createApiRouter } from "../api-route.ts";
+import { setCurrentUser } from "../identity/current-user.ts";
+import { CLIENT_ERROR_MAX_BODY_BYTES, createErrorWatch } from "./error-api.ts";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const KEY = "0123456789abcdef0123456789abcdef";
@@ -140,6 +148,91 @@ describe("hệ ngoài hỏng (221)", () => {
       ["translator", "external", "github_failed:timeout", "POST /api/projects/inspect", 1],
     ]);
     expect([rows[0]![0], typeof rows[1]![0]]).toEqual([null, "number"]);
+  });
+});
+
+describe("log lô lên Jira (221)", () => {
+  it("AC-3 route trả 200: dòng Jira từ chối là lỗi thao tác, Jira mất mạng là lỗi của Jira; mỗi lỗi một lần dù nhiều dòng cùng gặp", async () => {
+    const an = await member("an", ["worklog-assistant"]);
+    expect((await send("PUT", "/api/worklog-assistant/admin/jira", admin(), { baseUrl: "https://jira.example.test" })).status).toBe(200);
+    await harness("/worklog-assistant/jira/myself", { token: TOKEN, user: { key: "u1", name: "u1" } });
+    expect((await send("PUT", "/api/worklog-assistant/connection", an.cookie, { token: TOKEN })).status).toBe(200);
+    await harness("/worklog-assistant/jira/issues", { token: TOKEN, issues: [{ key: "SM-1" }] });
+    const row = { id: null, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "Sửa form" };
+    const saved = (await (await send("PUT", `/api/worklog-assistant/drafts/${TODAY}`, an.cookie, { baseVersion: 0, entries: [row, row, row] })).json()) as { version: number; entries: { id: number }[] };
+    await harness("/worklog-assistant/jira/writes", { token: TOKEN, steps: [{ status: 400, errorMessages: ["Kỳ này đã khoá"] }, { status: 400, errorMessages: ["Kỳ này đã khoá"] }, { unreachable: "network" }] });
+    const res = await send("POST", "/api/worklog-assistant/log-batch", an.cookie, { days: [{ date: TODAY, version: saved.version }], entryIds: saved.entries.map((e) => e.id) });
+    expect([res.status, ((await res.json()) as { results: { status: string }[] }).results.map((r) => r.status)]).toEqual([200, ["failed", "failed", "uncertain"]]);
+    const source = "POST /api/worklog-assistant/log-batch";
+    expect(await seen()).toEqual([
+      [an.id, "worklog-assistant", "input", "worklog_refused:rejected", source, 1],
+      [an.id, "worklog-assistant", "external", "jira_failed:network", source, 1],
+    ]);
+    expect(JSON.stringify(await log())).not.toMatch(/khoá|SM-1|Sửa form/);
+  });
+});
+
+describe("createErrorWatch: response và lỗi tự báo của cùng một request (221)", () => {
+  /** Một route `POST /api/x` của tool Todo: tự báo `reports` rồi trả `status` + `body`. */
+  function watched(reports: readonly ErrorReport[], status: 400 | 409 | 500 | 502, body: object) {
+    const recorded: AppError[] = [];
+    const hono = new Hono();
+    const watch = createErrorWatch({ record: { record: (e) => void recorded.push(e) }, sqliteCodeOf: () => undefined });
+    const api = createApiRouter(hono, { around: watch.around });
+    const reporter: ErrorReporter = watch.reporter;
+    api.route("POST", "/api/x", { tool: "todo", access: "self", maxBodyBytes: 1000 }, (c) => {
+      setCurrentUser(c, { userId: 7 } as Parameters<typeof setCurrentUser>[1]);
+      for (const r of reports) reporter.report(r);
+      return c.json(body, status);
+    });
+    return { hono, codes: () => recorded.map((e) => `${e.kind} ${e.code}`) };
+  }
+  const jira: ErrorReport = { kind: "external", tool: "todo", code: "jira_failed", detail: "timeout" };
+  const run = async (reports: readonly ErrorReport[], status: 400 | 409 | 500 | 502, body: object) => {
+    const w = watched(reports, status, body);
+    await w.hono.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: "{}" });
+    return w.codes();
+  };
+
+  it("cùng hệ ngoài thì không ghi lại; hệ ngoài khác hỏng trong cùng request thì ghi cả hai", async () => {
+    expect(await run([jira], 502, { error: "jira_read_failed", read: { kind: "unreachable", reason: "timeout" } })).toEqual(["external jira_failed:timeout"]);
+    expect(await run([jira], 502, { error: "ai_failed", reason: "bad_output" })).toEqual(["external jira_failed:timeout", "external ai_failed:bad_output"]);
+  });
+
+  it("nơi tự báo biết rõ hơn response: `ai_failed` do giới hạn của app vẫn là lỗi hệ thống", async () => {
+    expect(await run([{ kind: "system", tool: "todo", code: "ai_failed", detail: "drafts_too_large" }], 502, { error: "ai_failed", reason: "failed" })).toEqual(["system ai_failed:drafts_too_large"]);
+  });
+
+  it("người dùng bị từ chối vì hệ ngoài hỏng thì không phải lỗi thao tác; app tự hỏng thì luôn ghi", async () => {
+    expect(await run([jira], 409, { error: "selection_invalid" })).toEqual(["external jira_failed:timeout"]);
+    expect(await run([jira], 500, { error: "internal" })).toEqual(["external jira_failed:timeout", "system internal"]);
+  });
+
+  it("server thật: thân quá trần bị từ chối thì các request sau trên cùng kết nối vẫn chạy", async () => {
+    const w = watched([], 400, { error: "invalid_input" });
+    const server = serve({ fetch: w.hono.fetch, hostname: "127.0.0.1", port: 0 }) as http.Server;
+    await new Promise<void>((resolve) => (server.listening ? resolve() : server.once("listening", resolve)));
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const post = () =>
+      new Promise<number | string>((resolve) => {
+        const req = http.request({ agent, host: "127.0.0.1", port: (server.address() as AddressInfo).port, path: "/api/x", method: "POST", headers: JSON_HEADERS }, (res) => {
+          res.resume();
+          res.on("end", () => resolve(res.statusCode ?? 0));
+        });
+        req.on("error", (e: NodeJS.ErrnoException) => resolve(e.code ?? "error"));
+        const body = Buffer.alloc(400_000, "x");
+        req.setHeader("content-length", body.length);
+        req.end(body);
+      });
+    try {
+      const statuses: (number | string)[] = [];
+      for (let i = 0; i < 4; i++) statuses.push(await post());
+      expect(statuses).toEqual([400, 400, 400, 400]);
+    } finally {
+      agent.destroy();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
 
