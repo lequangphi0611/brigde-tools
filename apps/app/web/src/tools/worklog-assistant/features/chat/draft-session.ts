@@ -8,6 +8,7 @@ import {
   isDirty,
   MAX_ENTRIES_PER_DAY,
   payloadOf,
+  sameContent,
   sameDay,
   sameText,
   textOf,
@@ -16,6 +17,7 @@ import {
   type BoardState,
   type RowField,
   type RowText,
+  type SentRow,
 } from "./board-logic.ts";
 
 /**
@@ -25,6 +27,8 @@ import {
 
 export const IDLE_SAVE_MS = 1500;
 export const SAVING_SHOWN_AFTER_MS = 400;
+/** `PUT` (và lần đọc lại sau `409`) không trả lời quá hạn này thì huỷ và coi là app không phản hồi. */
+export const SAVE_TIMEOUT_MS = 15_000;
 
 /** Nút đang đợi lưu xong: quyết chữ "Chưa log" / "Chưa chuyển". */
 export type SaveWant = "log" | "move";
@@ -51,7 +55,11 @@ export interface SessionState {
   readonly saving: boolean;
   /** Lưu lâu (hoặc có nút đang đợi): hiện "Đang lưu…". */
   readonly slow: boolean;
+  /** Lần gửi không có câu trả lời: không biết app đã ghi chưa, nên chưa coi là đã lưu kể cả khi form về bản gốc. */
+  readonly unsure: boolean;
   readonly failure: SaveFailure | null;
+  /** Lỗi cho trình đọc màn hình: còn tới khi lưu được, để gõ tiếp không làm đọc lại cùng một câu. */
+  readonly alert: SaveFailure | null;
   readonly savedAt: number | null;
   readonly want: SaveWant | null;
   readonly chatPending: boolean;
@@ -65,7 +73,9 @@ export const initialSession: SessionState = {
   openKey: null,
   saving: false,
   slow: false,
+  unsure: false,
   failure: null,
+  alert: null,
   savedAt: null,
   want: null,
   chatPending: false,
@@ -75,13 +85,39 @@ export const initialSession: SessionState = {
 };
 
 export interface SessionDeps {
-  readonly put: (date: string, payload: DraftDayPayload) => Promise<SaveDraftOutcome>;
+  readonly put: (date: string, payload: DraftDayPayload, signal: AbortSignal) => Promise<SaveDraftOutcome>;
+  /** `GET /drafts`, chỉ khi `409` tới sau một lần mất phản hồi; `null` = đọc hỏng. */
+  readonly read: (date: string, signal: AbortSignal) => Promise<DraftDayDto | null>;
   /** `PUT` 200: cập nhật cache nháp và nhắc còn nháp. */
   readonly onSaved: (date: string, day: DraftDayDto) => void;
 }
 
 /** `idle` = ngừng gõ; `commit` = đóng, thêm, xoá, hoàn tác, thử lại; `blur` = vừa rời ô mã ticket. */
 type Trigger = "idle" | "commit" | "blur";
+
+/** Còn thứ chưa chắc đã ở trên app: đang gửi, lần gửi trước mất phản hồi, hay form khác bản đã lưu. */
+export const hasUnsaved = (state: SessionState): boolean => state.saving || state.unsure || isDirty(state.board);
+
+/** Bản đã gửi mà không có câu trả lời: app có thể đã ghi. */
+interface LostSave {
+  readonly date: string;
+  readonly payload: DraftDayPayload;
+  readonly sent: readonly SentRow[];
+  readonly baseIds: readonly number[];
+}
+
+/** Gọi với hạn chờ; lỗi hay quá hạn thì trả `fallback`. */
+async function timed<T>(run: (signal: AbortSignal) => Promise<T>, fallback: T): Promise<T> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), SAVE_TIMEOUT_MS);
+  try {
+    return await run(abort.signal);
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function createDraftSession(deps: SessionDeps) {
   let state = initialSession;
@@ -97,7 +133,11 @@ export function createDraftSession(deps: SessionDeps) {
   let ticketFocus: string | null = null;
   /** Lần tự lưu lúc ngừng gõ bị hoãn vì đang đứng trong ô mã: rời ô thì lưu. */
   let held = false;
-  /** Chữ của dòng lúc mở, để biết đóng dòng có gì để hoàn tác. */
+  /** Mọi bản mất phản hồi từ cùng một phiên bản gốc (mỗi lần thử lại có thể kèm chữ gõ thêm). */
+  let lost: LostSave[] = [];
+  /** Những nơi đang đợi người dùng rời ô mã (lượt chat bảo log khi còn gõ dở). */
+  let ticketWaiters: Array<() => void> = [];
+  /** Chữ của dòng lúc mở (hay lúc người dùng làm việc khác gần nhất), để biết đóng dòng có gì để hoàn tác. */
   let opened: { readonly key: string; readonly text: RowText } | null = null;
   let flushing: Promise<boolean> | null = null;
   let seq = 0;
@@ -121,7 +161,27 @@ export function createDraftSession(deps: SessionDeps) {
   };
   const fail = (failure: SaveFailure, patch: Partial<SessionState> = {}) => {
     broken = true;
-    set({ ...patch, failure });
+    set({ ...patch, failure, alert: failure });
+  };
+  const leaveTicket = () => {
+    ticketFocus = null;
+    const waiting = ticketWaiters;
+    ticketWaiters = [];
+    for (const resume of waiting) resume();
+  };
+  /** Đang gõ dở trong ô mã (khác mã đã lưu). */
+  const typingTicket = (): boolean => {
+    const row = ticketFocus === null ? undefined : rowOf(ticketFocus);
+    return row !== undefined && row.ticket !== (row.saved?.ticket ?? "");
+  };
+  /** Người dùng làm việc khác: Hoàn tác sửa dòng đang mở chỉ tính từ lúc này. */
+  const rebase = () => {
+    const row = state.openKey === null ? undefined : rowOf(state.openKey);
+    opened = row === undefined ? null : { key: row.key, text: textOf(row) };
+  };
+  const forgetLost = () => {
+    lost = [];
+    if (state.unsure) set({ unsure: false });
   };
 
   /** Gửi ngay (một request). `true` = lần này lưu được. */
@@ -140,12 +200,20 @@ export function createDraftSession(deps: SessionDeps) {
     if (body === null || date === null) return Promise.resolve(false);
     const slowTimer = setTimeout(() => set({ slow: true }), SAVING_SHOWN_AFTER_MS);
     set({ saving: true, slow: want !== null });
+    const attempt: LostSave = { date, payload: body.payload, sent: body.sent, baseIds: state.board.base!.entries.map((e) => e.id) };
     const run = (async (): Promise<boolean> => {
-      let outcome: SaveDraftOutcome;
-      try {
-        outcome = await deps.put(date, body.payload);
-      } catch {
-        outcome = { kind: "app_error" };
+      let outcome = await timed<SaveDraftOutcome>((signal) => deps.put(date, attempt.payload, signal), { kind: "app_error" });
+      let sent = attempt.sent;
+      // `409` ngay sau một lần mất phản hồi: có thể chính lần đó đã ghi. Đúng nội dung đã gửi thì nhận bản trên app, khác thì là xung đột.
+      const mine = lost.filter((l) => l.date === date && l.payload.baseVersion === attempt.payload.baseVersion);
+      if (outcome.kind === "version_conflict" && mine.length > 0) {
+        const day = await timed((signal) => deps.read(date, signal), null);
+        const written = day === null ? undefined : mine.find((l) => sameContent(l.payload, day, l.baseIds));
+        if (day !== null && written !== undefined) {
+          outcome = { kind: "ok", changed: true, day };
+          sent = written.sent;
+          again = true;
+        }
       }
       clearTimeout(slowTimer);
       inFlight = null;
@@ -153,32 +221,48 @@ export function createDraftSession(deps: SessionDeps) {
       // Đã sang ngày khác hay rời trang: câu trả lời chỉ còn giá trị cho cache.
       if (state.board.date !== date) {
         set({ saving: false, slow: false });
+        if (again) trigger("idle");
         return outcome.kind === "ok";
       }
       const idle = { saving: false, slow: false } as const;
+      let saved = false;
       switch (outcome.kind) {
         case "ok":
-          apply({ type: "merge", day: outcome.day, sent: body.sent, openKey: state.openKey }, { ...idle, failure: null, savedAt: Date.now() });
+          lost = [];
+          apply({ type: "merge", day: outcome.day, sent, openKey: state.openKey }, { ...idle, unsure: false, failure: null, alert: null, savedAt: Date.now() });
           if (broken) {
             broken = false;
             say({ kind: "recovered" });
           }
-          if (again) trigger("idle");
-          return true;
+          saved = true;
+          break;
         case "invalid_draft": {
-          apply({ type: "invalid", sent: body.sent, issues: outcome.issues }, idle);
+          forgetLost();
+          apply({ type: "invalid", sent, issues: outcome.issues }, idle);
           const problem = boardProblem(state.board);
-          if (problem === null) fail({ kind: "app", want: state.want ?? want });
-          else fail({ kind: "problem", problem, want: state.want ?? want });
-          return false;
+          if (problem !== null) fail({ kind: "problem", problem, want: state.want ?? want });
+          else if (state.board.issues.length < outcome.issues.length) {
+            // Lỗi của chữ người dùng đã sửa: gửi lại bản mới (còn đang gõ thì để lần "ngừng gõ" lo).
+            again = again || idleTimer === null;
+            saved = true;
+          } else fail({ kind: "app", want: state.want ?? want });
+          break;
         }
         case "version_conflict":
-          apply({ type: "conflict", version: outcome.version }, { ...idle, failure: null, undo: null });
-          return false;
+          forgetLost();
+          again = false;
+          apply({ type: "conflict", version: outcome.version }, { ...idle, failure: null, alert: null, undo: null });
+          break;
+        case "batch_in_progress":
+          fail({ kind: "batch", want: state.want ?? want }, idle);
+          break;
         default:
-          fail({ kind: outcome.kind === "batch_in_progress" ? "batch" : "app", want: state.want ?? want }, idle);
-          return false;
+          lost = [...mine, attempt];
+          fail({ kind: "app", want: state.want ?? want }, { ...idle, unsure: true });
+          break;
       }
+      if (again) trigger("idle");
+      return saved;
     })();
     inFlight = run;
     return run;
@@ -186,9 +270,14 @@ export function createDraftSession(deps: SessionDeps) {
 
   const trigger = (mode: Trigger): void => {
     if (stopped || state.board.conflict !== null || state.chatPending) return;
-    if (!isDirty(state.board)) {
+    // Trước khi xét còn thay đổi không: form có thể đã về bản gốc trong khi bản khác đang bay. `PUT` xong sẽ xét lại.
+    if (inFlight !== null) {
+      again = true;
+      return;
+    }
+    if (!state.unsure && !isDirty(state.board)) {
       // Sửa rồi về đúng bản đã lưu: không còn gì để báo lỗi.
-      if (state.failure !== null && inFlight === null && boardProblem(state.board) === null) set({ failure: null });
+      if (state.failure !== null && boardProblem(state.board) === null) set({ failure: null, alert: null });
       return;
     }
     // Đang đứng trong ô mã thì chưa lưu gì ("SM-1" gõ dở của "SM-12" vẫn đúng dạng).
@@ -196,14 +285,7 @@ export function createDraftSession(deps: SessionDeps) {
       held = true;
       return;
     }
-    if (ticketFocus !== null) {
-      const focused = rowOf(ticketFocus);
-      if (focused !== undefined && focused.ticket !== (focused.saved?.ticket ?? "")) return;
-    }
-    if (inFlight !== null) {
-      again = true;
-      return;
-    }
+    if (typingTicket()) return;
     // Rời ô không đổi câu "Chưa log" của lần bấm trước đó.
     const want = mode === "blur" && state.failure !== null ? state.failure.want : null;
     void send(want);
@@ -216,7 +298,7 @@ export function createDraftSession(deps: SessionDeps) {
     const row = rowOf(key);
     const before = opened?.key === key ? opened.text : null;
     opened = null;
-    ticketFocus = null;
+    leaveTicket();
     if (row === undefined) {
       set({ openKey: null });
       return false;
@@ -267,12 +349,16 @@ export function createDraftSession(deps: SessionDeps) {
     try {
       for (;;) {
         if (inFlight !== null) {
-          await inFlight;
+          // Lần đang bay vừa không có câu trả lời: dừng luôn, không bắt người dùng đợi thêm một hạn chờ.
+          if (!(await inFlight) && (state.failure?.kind === "app" || state.failure?.kind === "batch")) break;
           continue;
         }
         if (state.board.conflict !== null || state.board.date !== date) return false;
-        if (!isDirty(state.board)) {
-          if (want !== null) set({ undo: null });
+        if (!state.unsure && !isDirty(state.board)) {
+          if (want !== null) {
+            set({ undo: null });
+            rebase();
+          }
           return true;
         }
         if (stopped || !(await send(want))) break;
@@ -303,6 +389,7 @@ export function createDraftSession(deps: SessionDeps) {
       stopped = true;
       clearIdle();
       clearBlur();
+      leaveTicket();
     },
 
     /** Bản đọc từ app (mở ngày, focus, sau lượt chat). Form còn thay đổi thì giữ nguyên: lần lưu sau sẽ gặp `409`. */
@@ -312,28 +399,42 @@ export function createDraftSession(deps: SessionDeps) {
         clearIdle();
         clearBlur();
         opened = null;
-        ticketFocus = null;
+        leaveTicket();
         broken = false;
-        apply({ type: "reset", day }, { openKey: null, failure: null, savedAt: null, undo: null, saving: false, slow: false, focus: null, announce: null });
+        lost = [];
+        apply({ type: "reset", day }, { openKey: null, unsure: false, failure: null, alert: null, savedAt: null, undo: null, saving: false, slow: false, focus: null, announce: null });
         return;
       }
       if (state.saving || board.conflict !== null || isDirty(board) || sameDay(board.base, day)) return;
-      apply({ type: "reset", day }, { failure: null, undo: null });
-      if (state.openKey !== null && rowOf(state.openKey) === undefined) set({ openKey: null });
+      lost = [];
+      apply({ type: "reset", day }, { unsure: false, failure: null, alert: null, undo: null });
+      // Form vừa dựng lại từ bản khác (AI, nơi khác): mốc Hoàn tác phải theo chữ mới, không đưa về chữ trước đó.
+      if (state.openKey !== null && rowOf(state.openKey) === undefined) {
+        set({ openKey: null });
+        leaveTicket();
+      }
+      rebase();
     },
     /** "Tải bản mới nhất" sau `409`: bỏ thay đổi chưa lưu. */
     reload(day: DraftDayDto) {
       clearIdle();
       opened = null;
-      ticketFocus = null;
+      leaveTicket();
       broken = false;
-      set({ board: boardReducer(initialBoard, { type: "reset", day }), openKey: null, failure: null, undo: null, savedAt: null });
+      lost = [];
+      set({ board: boardReducer(initialBoard, { type: "reset", day }), openKey: null, unsure: false, failure: null, alert: null, undo: null, savedAt: null });
     },
 
     edit(key: string, field: RowField, value: string) {
+      // Gõ ở ô mã huỷ hẹn giờ của ô trước: giữ lại để rời ô vẫn lưu.
+      if (field === "ticket" && idleTimer !== null) held = true;
       clearIdle();
       apply({ type: "edit", key, field, value }, { undo: null, failure: null });
-      if (field !== "ticket") idleTimer = setTimeout(() => trigger("idle"), IDLE_SAVE_MS);
+      if (field !== "ticket")
+        idleTimer = setTimeout(() => {
+          idleTimer = null;
+          trigger("idle");
+        }, IDLE_SAVE_MS);
     },
     blurDuration: (key: string) => apply({ type: "blur", key }),
     focusTicket(key: string) {
@@ -341,7 +442,7 @@ export function createDraftSession(deps: SessionDeps) {
     },
     blurTicket() {
       const key = ticketFocus;
-      ticketFocus = null;
+      leaveTicket();
       clearBlur();
       // Rời ô mà không đổi mã và không hoãn gì thì để lần "ngừng gõ" lo.
       const row = key === null ? undefined : rowOf(key);
@@ -371,8 +472,8 @@ export function createDraftSession(deps: SessionDeps) {
       const index = indexOf(key);
       if (state.openKey === key) {
         opened = null;
-        ticketFocus = null;
-      }
+        leaveTicket();
+      } else rebase();
       const undo: UndoStep | null = isBlankNew(row) || state.board.conflict !== null ? null : { kind: "delete", index, no: index + 1, text: textOf(row) };
       apply({ type: "remove", key }, { openKey: state.openKey === key ? null : state.openKey, undo, failure: null });
       if (undo !== null) say({ kind: "deleted", no: index + 1 });
@@ -391,6 +492,7 @@ export function createDraftSession(deps: SessionDeps) {
       } else {
         apply({ type: "restore", index: step.index, text: step.text }, { undo: null, failure: null });
         key = state.board.rows[step.index]!.key;
+        rebase();
       }
       say({ kind: "undone", step });
       focusOn({ key, field: "pen" }, true);
@@ -413,8 +515,15 @@ export function createDraftSession(deps: SessionDeps) {
     /**
      * Lưu hết rồi mới làm tiếp (Log, Chuyển ngày, đổi ngày, Gửi, rời trang). `false` = không lưu được: dừng, dòng sai tự mở và focus đúng
      * ô (`show`). Đang bận một lần khác: nút trả `false` để bấm hai lần không làm hai lần; rời trang (`show = false`) thì đợi lần đó.
+     * `waitTicket` (lượt chat bảo log, không có cú bấm nào làm rời ô): đang gõ dở mã thì đợi rời ô rồi mới lưu và làm tiếp.
      */
-    async flush(want: SaveWant | null, show = true): Promise<boolean> {
+    async flush(want: SaveWant | null, show = true, waitTicket = false): Promise<boolean> {
+      if (waitTicket && typingTicket()) {
+        const date = state.board.date;
+        // Đợi ngoài `flushing`: rời trang trong lúc này không được kẹt theo.
+        await new Promise<void>((resume) => ticketWaiters.push(resume));
+        if (stopped || state.board.date !== date) return false;
+      }
       if (flushing !== null) {
         if (show) return false;
         await flushing;

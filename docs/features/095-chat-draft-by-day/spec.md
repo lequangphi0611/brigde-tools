@@ -402,7 +402,7 @@ Giờ hiển thị luôn qua `formatWorklogDuration` có sẵn ("2h", "1h 30m", 
 6. `access_denied` (502) hiện cùng dạng Notice có nút "Mở trang Key AI" như `key_rejected` (D-10 "bị từ chối"); ô soạn vẫn dùng được. AC-6/AC-15 chỉ nêu `key_rejected`. Không đổi API.
 7. 409 `ai_unavailable` lúc gửi: hiện Notice của `reason`, đọc lại `GET /chat`, ô soạn vô hiệu. Không đổi API.
 8. 409 `draft_changed`: web đọc lại `GET /drafts` của ngày đang xem (trừ khi bảng đang bẩn, điều không xảy ra vì Gửi bị chặn). Không đổi API.
-9. Bảng bẩn: ngoài "Gửi", nút đổi ngày và link "Xem nháp hiện tại" cũng bị khoá (link `aria-disabled`, chặn bấm) kèm câu nhắc, để không mất thay đổi. Không đổi API.
+9. Bảng bẩn: ngoài "Gửi", nút đổi ngày và link "Xem nháp hiện tại" cũng bị khoá (link `aria-disabled`, chặn bấm) kèm câu nhắc, để không mất thay đổi. Không đổi API. (Đã được 201 D-8 thay: nháp tự lưu, các khoá này không còn; bấm thì lưu rồi mới đi.)
 10. "Chat mới" vô hiệu khi luồng chưa có tin hoặc đang chờ AI; có tin thì mở hộp, xác nhận mới `POST /chat/new`. Không đổi API.
 11. Lỗi ô Giờ phía client hiện khi rời ô và khi bấm Lưu; Lưu khi còn lỗi client không gửi request, "Có N lỗi, chưa lưu." đếm cả lỗi client lẫn lỗi server còn lại. Ticket chỉ server kiểm (đúng AC-7). Không đổi API.
 12. Bảng ngày không có ô chọn ngày (chỉ trước/sau/hôm nay; "Ngày sau" vô hiệu ở hôm nay). Không đổi API.

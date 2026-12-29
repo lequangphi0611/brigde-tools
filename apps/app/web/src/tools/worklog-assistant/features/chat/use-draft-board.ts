@@ -2,8 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fetchWorklogDay, pendingDraftsQueryKey, type DayRead } from "../day/index.ts";
 import { draftDayQueryKey, fetchDraftDay, saveDraftDay, type DraftDayRead } from "./api.ts";
-import { isDirty } from "./board-logic.ts";
-import { createDraftSession } from "./draft-session.ts";
+import { createDraftSession, hasUnsaved } from "./draft-session.ts";
 
 /**
  * Nháp một ngày (`GET /drafts`, `PUT /drafts/:date`, 095 D-11, D-12; 201 D-8). Query **bật** (đọc DB, không gọi hệ ngoài): tải lại khi focus,
@@ -22,6 +21,10 @@ export function useDraftBoard(date: string | null) {
   const [session] = useState(() =>
     createDraftSession({
       put: saveDraftDay,
+      read: async (day, signal) => {
+        const r = await fetchDraftDay(day, signal);
+        return r.kind === "ok" ? r.day : null;
+      },
       onSaved: (day, saved) => {
         // Bản đọc đang bay có thể cũ hơn bản vừa lưu: huỷ rồi đặt response vào cache.
         void client.cancelQueries({ queryKey: draftDayQueryKey(day), exact: true });
@@ -39,7 +42,7 @@ export function useDraftBoard(date: string | null) {
   const [reloading, setReloading] = useState(false);
   const read = query.data;
   const current = date !== null && state.board.date === date && state.board.base !== null;
-  const dirty = current && isDirty(state.board);
+  const dirty = current && hasUnsaved(state);
 
   useEffect(() => {
     if (read?.kind === "ok" && read.day.date === date) session.adopt(read.day);

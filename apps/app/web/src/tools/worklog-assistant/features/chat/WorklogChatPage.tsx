@@ -66,7 +66,7 @@ export function WorklogChatPage() {
   const boardBusyRef = useRef(false);
   boardBusyRef.current = board.dirty || (board.state !== null && board.state.openKey !== null);
   /** Lưu rồi mới làm tiếp (201); `false` = không lưu được. */
-  const saveFirst = (want: "log" | "move" | null = null): Promise<boolean> => (board.state === null ? Promise.resolve(true) : session.flush(want));
+  const saveFirst = (want: "log" | "move" | null = null, waitTicket = false): Promise<boolean> => (board.state === null ? Promise.resolve(true) : session.flush(want, true, waitTicket));
   // Đang chờ AI thì hoãn tự lưu.
   useLayoutEffect(() => session.setChatPending(pending), [session, pending]);
 
@@ -80,7 +80,8 @@ export function WorklogChatPage() {
   useEffect(() => chatTextStore.onSent((sent) => setTextState((now) => (now === sent ? "" : now))), []);
   // Hộp log ghi lên Jira theo nháp đã lưu: còn chữ chưa lưu thì lưu xong mới mở.
   const openLog = async (request: LogDialogRequest) => {
-    if (await saveFirst("log")) setLogDialog(request);
+    // "Log đi" từ chat không làm rời ô nào: đang gõ dở mã thì đợi.
+    if (await saveFirst("log", request.from === "chat")) setLogDialog(request);
   };
   const openChatLog = (today: string) => void openLog({ dates: lastDays(today), from: "chat" });
   const [turnError, setTurnError] = useState<TurnErrorView | null>(null);

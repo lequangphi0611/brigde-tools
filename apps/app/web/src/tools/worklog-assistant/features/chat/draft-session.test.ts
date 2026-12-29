@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DraftDayDto, DraftDayPayload, DraftEntryDto, SaveDraftOutcome } from "./api.ts";
 import { isDirty } from "./board-logic.ts";
-import { createDraftSession, IDLE_SAVE_MS, SAVING_SHOWN_AFTER_MS } from "./draft-session.ts";
+import { createDraftSession, hasUnsaved, IDLE_SAVE_MS, SAVE_TIMEOUT_MS, SAVING_SHOWN_AFTER_MS } from "./draft-session.ts";
 
 const DATE = "2026-12-29";
 const entry = (id: number, logTicket: string | null, description: string, durationMinutes: number | null = 60): DraftEntryDto => ({
@@ -20,9 +20,16 @@ const DAY: DraftDayDto = { date: DATE, today: DATE, version: 1, entries: [entry(
 function setup() {
   const puts: Array<{ payload: DraftDayPayload; reply: (o: SaveDraftOutcome) => Promise<void>; ok: () => Promise<void> }> = [];
   let nextId = 3;
+  /** Bản mà `GET /drafts` sẽ trả (dùng khi 409 sau lần mất phản hồi). */
+  const server: { day: DraftDayDto | null; reads: number } = { day: null, reads: 0 };
   const session = createDraftSession({
-    put: (_date, payload) =>
-      new Promise((resolve) => {
+    read: async () => {
+      server.reads += 1;
+      return server.day;
+    },
+    put: (_date, payload, signal) =>
+      new Promise((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")));
         const reply = async (o: SaveDraftOutcome) => {
           resolve(o);
           await vi.advanceTimersByTimeAsync(0);
@@ -46,7 +53,7 @@ function setup() {
   });
   session.adopt(DAY);
   const state = () => session.get();
-  return { session, puts, state };
+  return { session, puts, state, server };
 }
 const idle = () => vi.advanceTimersByTimeAsync(IDLE_SAVE_MS);
 
@@ -261,5 +268,314 @@ describe("tự lưu (201 D-8)", () => {
     session.stop();
     await idle();
     expect(puts).toHaveLength(0);
+  });
+});
+
+/** Bản trên app sau khi đã ghi đúng `payload` (mô phỏng chuẩn hoá của server). */
+const written = (payload: DraftDayPayload, firstNewId = 3): DraftDayDto => {
+  let next = firstNewId;
+  return {
+    ...DAY,
+    version: payload.baseVersion + 1,
+    entries: payload.entries.map((e) => entry(e.id ?? next++, e.logTicket?.trim().toUpperCase() || null, e.description.trim(), e.durationMinutes)),
+  };
+};
+const NEXT_DAY: DraftDayDto = { date: "2026-12-28", today: DATE, version: 4, entries: [{ ...entry(9, "SM-9", "z"), date: "2026-12-28" }] };
+
+describe("thay đổi trong lúc PUT đang bay", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("hoàn tác về bản gốc: vẫn lưu lại sau khi PUT xong", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e2");
+    session.edit("e2", "description", "đè");
+    session.close();
+    expect(puts).toHaveLength(1);
+    session.undo();
+    expect(isDirty(state().board)).toBe(false);
+    expect(hasUnsaved(state())).toBe(true);
+    await puts[0]!.ok();
+    expect(puts[1]!.payload.entries.map((e) => e.description)).toEqual(["a", "b"]);
+    await puts[1]!.ok();
+    expect(hasUnsaved(state())).toBe(false);
+  });
+
+  it("thêm dòng rồi xoá lúc bay: xoá được gửi", async () => {
+    const { session, puts, state } = setup();
+    session.add();
+    const key = state().openKey!;
+    session.edit(key, "description", "mới");
+    await idle();
+    session.remove(key);
+    await puts[0]!.ok();
+    expect(puts[1]!.payload.entries.map((e) => e.id)).toEqual([1, 2]);
+  });
+
+  it("đổi ngày lúc PUT ngày cũ còn bay: sửa ở ngày mới vẫn được lưu", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "x");
+    await idle();
+    session.adopt(NEXT_DAY);
+    session.toggle("e9");
+    session.edit("e9", "description", "ngày mới");
+    await idle();
+    expect(puts).toHaveLength(1);
+    await puts[0]!.ok();
+    expect(puts[1]!.payload).toMatchObject({ baseVersion: 4, entries: [{ id: 9, description: "ngày mới" }] });
+    expect(state().board.date).toBe(NEXT_DAY.date);
+  });
+
+  it("flush khi đã hoàn tác lúc bay thì đợi cả lần lưu lại", async () => {
+    const { session, puts } = setup();
+    session.toggle("e2");
+    session.edit("e2", "description", "đè");
+    session.close();
+    session.undo();
+    let done: boolean | null = null;
+    void session.flush(null, false).then((v) => (done = v));
+    await puts[0]!.ok();
+    expect(done).toBeNull();
+    await puts[1]!.ok();
+    expect(done).toBe(true);
+  });
+});
+
+describe("hạn chờ và mất phản hồi", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("PUT không trả lời: quá hạn thì huỷ, nói app không phản hồi, thử lại được", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "x");
+    await idle();
+    const flushed = session.flush("log");
+    await vi.advanceTimersByTimeAsync(SAVE_TIMEOUT_MS);
+    await expect(flushed).resolves.toBe(false);
+    expect(state()).toMatchObject({ saving: false, failure: { kind: "app" } });
+    session.retry();
+    expect(puts).toHaveLength(2);
+  });
+
+  /** Lần 1 đã ghi nhưng mất phản hồi; người dùng gõ thêm; lần 2 nhận 409. */
+  async function lost() {
+    const s = setup();
+    s.session.add();
+    const key = s.state().openKey!;
+    s.session.edit(key, "description", "mới ");
+    await idle();
+    await s.puts[0]!.reply({ kind: "app_error" });
+    s.session.edit(key, "description", "mới thêm");
+    return { ...s, key };
+  }
+
+  it("409 ngay sau app_error, app đã có đúng bản đã gửi: nhận id và phiên bản rồi lưu tiếp", async () => {
+    const { session, puts, state, server, key } = await lost();
+    server.day = written(puts[0]!.payload);
+    await idle();
+    await puts[1]!.reply({ kind: "version_conflict", version: 2 });
+    expect(state().board.conflict).toBeNull();
+    expect(puts[2]!.payload).toMatchObject({ baseVersion: 2, entries: [{ id: 1 }, { id: 2 }, { id: 3, description: "mới thêm" }] });
+    await puts[2]!.ok();
+    expect(state().board.rows[2]).toMatchObject({ key, id: 3 });
+    expect(hasUnsaved(state())).toBe(false);
+    expect(state().failure).toBeNull();
+    expect(session.get().announce).toMatchObject({ kind: "recovered" });
+  });
+
+  it("nội dung trên app khác bản đã gửi, hay đọc hỏng: báo xung đột, không ghi đè", async () => {
+    for (const change of ["other", "extra", "broken"] as const) {
+      const { puts, state, server } = await lost();
+      const day = written(puts[0]!.payload);
+      if (change === "other") server.day = { ...day, entries: day.entries.map((e, i) => (i === 0 ? { ...e, description: "nơi khác" } : e)) };
+      if (change === "extra") server.day = { ...day, entries: [...day.entries, entry(8, "SM-8", "nơi khác")] };
+      await idle();
+      await puts[1]!.reply({ kind: "version_conflict", version: 2 });
+      expect(state().board.conflict).toEqual({ version: 2 });
+      expect(puts).toHaveLength(2);
+    }
+  });
+
+  it("409 không đi sau app_error thì không đọc lại", async () => {
+    const { session, puts, state, server } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "x");
+    await idle();
+    await puts[0]!.reply({ kind: "version_conflict", version: 2 });
+    expect(server.reads).toBe(0);
+    expect(state().board.conflict).toEqual({ version: 2 });
+  });
+
+  it("sau app_error mà form về bản gốc thì vẫn chưa coi là đã lưu: gửi lại", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "x");
+    await idle();
+    await puts[0]!.reply({ kind: "app_error" });
+    session.edit("e1", "description", "a");
+    expect(hasUnsaved(state())).toBe(true);
+    await idle();
+    expect(puts).toHaveLength(2);
+    await puts[1]!.ok();
+    expect(hasUnsaved(state())).toBe(false);
+  });
+});
+
+describe("Hoàn tác và dòng đang mở", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("AI đổi nháp: Hoàn tác không đưa về bản trước đó; dòng đang mở biến mất thì bỏ mốc", async () => {
+    const { session, state } = setup();
+    session.toggle("e1");
+    session.adopt({ ...DAY, version: 2, entries: [entry(1, "SM-1", "AI viết"), entry(2, "SM-2", "b")] });
+    session.close();
+    expect(state().undo).toBeNull();
+    session.toggle("e2");
+    session.focusTicket("e2");
+    session.adopt({ ...DAY, version: 3, entries: [entry(1, "SM-1", "AI viết")] });
+    expect(state().openKey).toBeNull();
+    session.edit("e1", "description", "x");
+    await idle();
+    expect(state().saving).toBe(true);
+  });
+
+  it.each(["xoá dòng khác", "xoá rồi lấy lại dòng khác"])("sau khi %s, Hoàn tác sửa không bỏ mã đã lưu trước đó", async (what) => {
+    const { session, puts, state } = setup();
+    session.toggle("e2");
+    session.focusTicket("e2");
+    session.edit("e2", "ticket", "SM-7");
+    session.blurTicket();
+    await idle();
+    await puts[0]!.ok();
+    session.remove("e1");
+    await puts[1]!.ok();
+    if (what === "xoá rồi lấy lại dòng khác") {
+      session.undo();
+      await puts[2]!.ok();
+    }
+    session.edit("e2", "duration", "45n");
+    session.close();
+    expect(state().undo).toMatchObject({ kind: "edit" });
+    session.undo();
+    expect(state().board.rows.find((r) => r.key === "e2")).toMatchObject({ ticket: "SM-7", duration: "1h" });
+  });
+
+  it("sau Log, mốc Hoàn tác tính từ lúc đó", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "x");
+    const flushed = session.flush("log");
+    await puts[0]!.ok();
+    await flushed;
+    session.close();
+    expect(state().undo).toBeNull();
+  });
+});
+
+describe("ô mã ticket", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("mã gõ dở chưa lưu vẫn tính là còn thay đổi (tải lại trang thì trình duyệt hỏi)", () => {
+    const { session, state } = setup();
+    session.toggle("e1");
+    session.focusTicket("e1");
+    session.edit("e1", "ticket", "SM-12");
+    expect(hasUnsaved(state())).toBe(true);
+  });
+
+  it("sửa giờ rồi gõ-xoá một ký tự ở ô mã trong 1,5s: rời ô vẫn lưu", async () => {
+    const { session, puts } = setup();
+    session.toggle("e1");
+    session.edit("e1", "duration", "2h");
+    session.focusTicket("e1");
+    session.edit("e1", "ticket", "SM-12");
+    session.edit("e1", "ticket", "SM-1");
+    session.blurTicket();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(puts).toHaveLength(1);
+  });
+
+  it("chat bảo log khi đang gõ dở mã: đợi rời ô mới lưu và làm tiếp", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.focusTicket("e1");
+    session.edit("e1", "ticket", "SM-1");
+    session.edit("e1", "ticket", "SM-12");
+    let done: boolean | null = null;
+    void session.flush("log", true, true).then((v) => (done = v));
+    await idle();
+    expect([puts.length, done, state().want]).toEqual([0, null, null]);
+    session.blurTicket();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(puts.map((p) => p.payload.entries[0]!.logTicket)).toEqual(["SM-12"]);
+    await puts[0]!.ok();
+    expect(done).toBe(true);
+    expect(puts).toHaveLength(1);
+  });
+
+  it("đang đợi rời ô: rời trang không bị kẹt; đứng trong ô mà mã không đổi thì không đợi", async () => {
+    const { session, puts } = setup();
+    session.toggle("e1");
+    session.focusTicket("e1");
+    await expect(session.flush("log", true, true)).resolves.toBe(true);
+    session.edit("e1", "ticket", "SM-12");
+    void session.flush("log", true, true);
+    const leaving = session.flush(null, false);
+    await puts[0]!.ok();
+    await expect(leaving).resolves.toBe(true);
+  });
+});
+
+describe("lỗi server về muộn", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("ô đã đổi so với bản đã gửi thì bỏ lỗi và lưu lại", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "x".repeat(10));
+    await idle();
+    session.edit("e1", "description", "ngắn");
+    await puts[0]!.reply({ kind: "invalid_draft", issues: [{ path: "entries.0.description", code: "too_long" }] });
+    expect(state().failure).toBeNull();
+    expect(state().board.issues).toEqual([]);
+    await idle();
+    expect(puts[1]!.payload.entries[0]!.description).toBe("ngắn");
+  });
+
+  it("flush gặp lỗi cũ thì gửi tiếp bản mới rồi mới xong", async () => {
+    const { session, puts } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "dài");
+    const flushed = session.flush("log");
+    session.edit("e1", "description", "ngắn");
+    await puts[0]!.reply({ kind: "invalid_draft", issues: [{ path: "entries.0.description", code: "too_long" }] });
+    await puts[1]!.ok();
+    await expect(flushed).resolves.toBe(true);
+  });
+});
+
+describe("câu cho trình đọc màn hình khi không lưu được", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("giữ nguyên khi còn gõ; chỉ bỏ sau khi lưu được", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e2");
+    session.edit("e2", "duration", "abc");
+    await idle();
+    const said = state().alert;
+    expect(said).not.toBeNull();
+    session.edit("e2", "duration", "abcd");
+    expect(state().alert).toBe(said);
+    session.edit("e2", "duration", "45m");
+    await idle();
+    expect(state().alert).toBe(said);
+    await puts[0]!.ok();
+    expect(state().alert).toBeNull();
   });
 });

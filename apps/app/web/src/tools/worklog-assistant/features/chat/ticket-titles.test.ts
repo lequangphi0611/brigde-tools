@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ticketTitlesOutcomeOf, type TicketTitlesOutcome } from "./api.ts";
-import { createTitleLoader, savedTicketKeys, titleOf, uncheckedKeys } from "./ticket-titles.ts";
+import { createTitleLoader, savedTicketKeys, titleLang, titleOf, uncheckedKeys } from "./ticket-titles.ts";
 
 const ok = (key: string, summary: string | null = `T ${key}`) => ({ key, status: "ok" as const, summary });
 
@@ -127,5 +127,37 @@ describe("createTitleLoader", () => {
     expect(titleOf(l.get(), "A-1")).toEqual({ status: "ok", summary: "x" });
     l.reset();
     expect(titleOf(l.get(), "A-1")).toBeNull();
+  });
+
+  it("seed khoá của nhóm đang hỏi không làm ticket phía sau bị bỏ qua", async () => {
+    const f = fake();
+    const l = createTitleLoader(f.fetch);
+    const keys = Array.from({ length: 7 }, (_, i) => `SM-${i + 1}`);
+    void l.ask(keys);
+    l.seed([{ key: "SM-1", summary: "từ khối Đã log" }, { key: "SM-2", summary: "từ khối Đã log" }]);
+    await f.answer(0);
+    expect(f.asked()[1]).toEqual(["SM-6", "SM-7"]);
+  });
+
+  it("unchecked, not_found, failed, 409 không đè tiêu đề đã seed", async () => {
+    for (const reply of ["tickets", "stopped", "failed", "blocked"] as const) {
+      const f = fake();
+      const l = createTitleLoader(f.fetch);
+      const keys = Array.from({ length: 7 }, (_, i) => `SM-${i + 1}`);
+      void l.ask(keys);
+      l.seed([{ key: "SM-1", summary: "đã biết" }, { key: "SM-6", summary: "cũng biết" }]);
+      const tickets = keys.slice(0, 5).map((key) => ({ key, status: "not_found" as const, summary: null }));
+      await f.calls[0]!.reply(reply === "failed" ? { kind: "failed" } : reply === "blocked" ? { kind: "blocked", reason: "not_connected" } : { kind: "ok", tickets, stopped: reply === "stopped" });
+      expect(titleOf(l.get(), "SM-1"), reply).toEqual({ status: "ok", summary: "đã biết" });
+      expect(titleOf(l.get(), "SM-6"), reply).toEqual({ status: "ok", summary: "cũng biết" });
+    }
+  });
+});
+
+describe("titleLang", () => {
+  it('có kana thì "ja"; còn lại không đặt', () => {
+    expect(titleLang("ログイン画面の修正")).toBe("ja");
+    expect(titleLang("Sửa form đăng nhập")).toBeUndefined();
+    expect(titleLang("会議")).toBeUndefined();
   });
 });

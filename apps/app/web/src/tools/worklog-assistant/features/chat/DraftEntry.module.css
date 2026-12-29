@@ -7,6 +7,7 @@
 .ticketText { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
 .key { font-family: var(--font-mono); font-size: 14px; font-weight: 500; margin-right: var(--space-1); }
 .name { font-weight: 600; overflow-wrap: anywhere; }
+.name:lang(ja) { line-break: strict; }
 .titleMuted { color: var(--ink-muted); }
 .titleWarn { color: var(--status-warning); }
 .titleWarn svg { vertical-align: -2px; margin-right: var(--space-1); }
@@ -36,6 +37,8 @@ input.input { height: 36px; margin: -6px 0 -6px -9px; padding: 0 var(--space-2);
 .mono { composes: mono from "../../../../shared/ui/TextControl.module.css"; }
 /* Ô mã chừa khoảng trước ô Giờ. */
 input.input.mono { width: 100%; }
+/* Lỗi của mã và giờ đứng ngay dưới hàng ô: chừa chỗ cho phần ô thò xuống và viền focus. */
+.open .headError { margin-top: var(--space-3); }
 .under { grid-column: 2 / -1; padding: 10px 0 var(--space-3); }
 .under:empty { padding: 9px 0; }
 .under .note { line-height: 24px; }

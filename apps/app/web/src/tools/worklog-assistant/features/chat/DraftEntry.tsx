@@ -66,15 +66,19 @@ export function DraftEntry(props: DraftEntryProps) {
     const describedBy = [invalid && errorId(field), check?.fields.has(field) === true && ids.check, ...extra].filter(Boolean).join(" ");
     return { ...(invalid ? { "aria-invalid": true as const } : {}), ...(describedBy !== "" ? { "aria-describedby": describedBy } : {}) };
   };
-  const errors = (["ticket", "ref", "duration", "description", "row"] as const).map((field) => {
+  const errorLine = (field: RowField | "row", extra = "") => {
     const err = errorOf(field);
     return err === null ? null : (
-      <p key={`err-${field}`} id={errorId(field)} className={`${styles.fieldError} t-meta`} data-testid="worklog-board-entry-error" data-path={err.path} data-code={err.code}>
+      <p key={`err-${field}`} id={errorId(field)} className={`${styles.fieldError} ${extra} t-meta`} data-testid="worklog-board-entry-error" data-path={err.path} data-code={err.code}>
         <IconWarn />
         <span>{err.text}</span>
       </p>
     );
-  });
+  };
+  const errorFields = ["ticket", "ref", "duration", "description", "row"] as const;
+  const hasError = errorFields.some((f) => errorOf(f) !== null);
+  // Dạng sửa: lỗi của mã và giờ đứng ngay sau hàng ô; dạng đọc giữ một chỗ cho mọi lỗi.
+  const headFields: readonly (RowField | "row")[] = open ? ["ticket", "duration"] : [];
 
   let ticketInfo: ReactNode = null;
   if (changingFrom !== null) {
@@ -85,7 +89,19 @@ export function DraftEntry(props: DraftEntryProps) {
       </span>
     );
   } else if (title !== null && row.savedTicket !== null && ticket !== "") {
-    ticketInfo = <TicketTitle id={ids.title} ticket={row.savedTicket} title={title} unchecked={props.unchecked} onRetry={props.onRetryTitles} />;
+    ticketInfo = (
+      <TicketTitle
+        id={ids.title}
+        ticket={row.savedTicket}
+        title={title}
+        unchecked={props.unchecked}
+        onRetry={() => {
+          // Nút "Đọc lại" biến mất khi đang đọc: focus sang bút của dòng để không rơi về body.
+          ref.current?.querySelector<HTMLElement>('[data-testid="worklog-board-entry-edit"]')?.focus();
+          props.onRetryTitles();
+        }}
+      />
+    );
   }
   const outside = showOutside(row) ? (
     <StatusBadge key="outside" tone="warning" data-testid="worklog-board-entry-outside">
@@ -118,6 +134,7 @@ export function DraftEntry(props: DraftEntryProps) {
     <span key="acts" className={styles.acts}>
       <IconButton
         label={r.edit(index)}
+        tooltipSide="below-end"
         aria-expanded={open}
         data-testid="worklog-board-entry-edit"
         onClick={() => {
@@ -128,6 +145,7 @@ export function DraftEntry(props: DraftEntryProps) {
       </IconButton>
       <IconButton
         label={d.deleteLabel(index)}
+        tooltipSide="below-end"
         data-testid="worklog-board-entry-delete"
         onClick={(e) => {
           // Cú bấm thứ hai của double-click rơi vào nút xoá của dòng vừa trượt lên.
@@ -202,6 +220,7 @@ export function DraftEntry(props: DraftEntryProps) {
             />
           </div>
           {actions}
+          {headFields.map((f) => errorLine(f, styles.headError))}
           <div key="under" className={`${styles.under} ${styles.fresh}`}>
             {ticketInfo !== null || outside !== null || countLine !== null || missingDuration ? (
               <p className={`${styles.note} t-meta`}>
@@ -255,12 +274,12 @@ export function DraftEntry(props: DraftEntryProps) {
             <p key="note" className={`${styles.note} t-meta`}>
               {outside}
               {countLine}
-              {unsaved && changingFrom === null && errors.every((e) => e === null) ? <span data-testid="worklog-board-entry-unsaved">{r.unsaved}</span> : null}
+              {unsaved && changingFrom === null && !hasError ? <span data-testid="worklog-board-entry-unsaved">{r.unsaved}</span> : null}
             </p>
           ) : null}
         </>
       )}
-      {errors}
+      {errorFields.filter((f) => !headFields.includes(f)).map((f) => errorLine(f))}
       {check !== null ? <CheckNote key="check" id={ids.check} check={check} /> : null}
       {open ? (
         <div key="foot" className={`${styles.foot} ${styles.fresh}`}>

@@ -16,6 +16,9 @@ export interface TitlesSnapshot {
   readonly needsReentry: boolean;
 }
 
+/** Tiêu đề có kana thì khai `lang="ja"` để trình duyệt chọn font và ngắt dòng theo tiếng Nhật (201). */
+export const titleLang = (summary: string): "ja" | undefined => (/[\u3040-\u30ff]/.test(summary) ? "ja" : undefined);
+
 export function savedTicketKeys(entries: ReadonlyArray<{ readonly logTicket: string | null }>): string[] {
   return [...new Set(entries.flatMap((e) => (e.logTicket === null ? [] : [e.logTicket])))];
 }
@@ -52,19 +55,25 @@ export function createTitleLoader(fetchTitles: (keys: readonly string[], signal:
         outcome = { kind: "failed" };
       }
       if (signal.aborted) return;
-      queue = queue.slice(group.length);
+      // Bỏ theo khoá: `seed` có thể đã rút khoá của nhóm này khỏi hàng trong lúc hỏi.
+      queue = queue.filter((k) => !group.includes(k));
       const results = new Map(snapshot.results);
-      const giveUp = (keys: readonly string[]) => keys.forEach((k) => results.set(k, { status: "unchecked" }));
+      // Tiêu đề đã có (seed) không bị một lần đọc hỏng đè mất.
+      const known = (k: string): boolean => results.get(k)?.status === "ok";
+      const giveUp = (keys: readonly string[]) => keys.forEach((k) => known(k) || results.set(k, { status: "unchecked" }));
       let needsReentry = false;
       if (outcome.kind === "ok") {
-        for (const t of outcome.tickets) results.set(t.key, t.status === "ok" ? { status: "ok", summary: t.summary } : { status: t.status });
+        for (const t of outcome.tickets) {
+          if (t.status === "ok") results.set(t.key, { status: "ok", summary: t.summary });
+          else if (!known(t.key)) results.set(t.key, { status: t.status });
+        }
         if (outcome.stopped) giveUp(queue);
         if (outcome.stopped) queue = [];
       } else if (outcome.kind === "failed") {
         giveUp([...group, ...queue]);
         queue = [];
       } else {
-        for (const k of [...group, ...queue]) results.delete(k);
+        for (const k of [...group, ...queue]) if (!known(k)) results.delete(k);
         queue = [];
         needsReentry = outcome.reason === "needs_reentry";
       }
@@ -116,8 +125,8 @@ export function createTitleLoader(fetchTitles: (keys: readonly string[], signal:
       if (fresh.length === 0) return;
       const results = new Map(snapshot.results);
       for (const t of fresh) results.set(t.key, { status: "ok", summary: t.summary });
-      queue = queue.filter((k) => !results.has(k) || !fresh.some((t) => t.key === k));
-      publish({ results });
+      queue = queue.filter((k) => !fresh.some((t) => t.key === k));
+      publish({ results, loading: loadingOf() });
     },
     /** Đổi người, kết nối hay loại Jira. */
     reset() {

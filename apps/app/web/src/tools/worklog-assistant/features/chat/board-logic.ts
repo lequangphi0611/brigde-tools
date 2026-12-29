@@ -133,6 +133,36 @@ function issuesOf(sent: readonly SentRow[], issues: readonly DraftIssue[]): Boar
   });
 }
 
+/** Lỗi server còn nói đúng về form không: dòng còn đó và chữ của ô (lỗi cả dòng: cả dòng) vẫn là bản đã gửi. */
+function stillApplies(rows: readonly BoardRow[], sent: readonly SentRow[], issue: BoardIssue): boolean {
+  if (issue.rowKey === null) return true;
+  const row = rows.find((r) => r.key === issue.rowKey);
+  const was = sent.find((s) => s.key === issue.rowKey)?.text;
+  if (row === undefined || was === undefined) return false;
+  return issue.field === "row" || issue.field === "form" ? sameText(row, was) : row[issue.field] === was[issue.field];
+}
+
+/**
+ * Bản đọc từ app có đúng là kết quả của `payload` không (chuẩn hoá như server: 095 D-2). Nghiêm ngặt: cùng số dòng, cùng thứ tự, dòng cũ cùng
+ * id, dòng mới mang id chưa có trong `baseIds`.
+ */
+export function sameContent(payload: DraftDayPayload, day: DraftDayDto, baseIds: readonly number[]): boolean {
+  const clean = (v: string | null): string | null => v?.normalize("NFC").trim() || null;
+  return (
+    payload.entries.length === day.entries.length &&
+    payload.entries.every((sent, i) => {
+      const e = day.entries[i]!;
+      return (
+        (sent.id === null ? !baseIds.includes(e.id) : sent.id === e.id) &&
+        (sent.logTicket?.trim().toUpperCase() || null) === e.logTicket &&
+        clean(sent.workRef) === e.workRef &&
+        sent.durationMinutes === e.durationMinutes &&
+        sent.description.replace(/\r\n/g, "\n").normalize("NFC").trim() === e.description
+      );
+    })
+  );
+}
+
 /** Lỗi còn đúng sau khi người dùng đụng vào dòng `key`: bỏ lỗi của ô vừa sửa, lỗi cả dòng và lỗi cả form. */
 const issuesLeft = (issues: readonly BoardIssue[], key: string | null, field?: RowField): BoardIssue[] =>
   issues.filter((i) => i.field !== "form" && !(i.rowKey === key && (field === undefined || i.field === field || i.field === "row")));
@@ -185,7 +215,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       return { ...state, base: action.day, rows, issues: [], conflict: null };
     }
     case "invalid":
-      return { ...state, issues: issuesOf(action.sent, action.issues) };
+      return { ...state, issues: issuesOf(action.sent, action.issues).filter((i) => stillApplies(state.rows, action.sent, i)) };
     case "conflict":
       return { ...state, conflict: { version: action.version } };
   }

@@ -7,8 +7,12 @@ export const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-
 const FALLBACK_MS = 240;
 const HOLD_MS = 180;
 
+/** Huỷ lần chuyển động đang chạy của từng phần tử (không gọi `done` của nó). */
+const running = new WeakMap<HTMLElement, () => void>();
+
 /** Kéo `el` từ cao `from` tới chiều cao thật hiện tại; `done` chạy một lần khi xong (hay ngay khi không có chuyển động). */
 export function animateHeight(el: HTMLElement, from: number, movingClass: string, done: () => void): void {
+  running.get(el)?.();
   el.style.height = "";
   const to = el.offsetHeight;
   if (reducedMotion() || from === to) return done();
@@ -16,20 +20,24 @@ export function animateHeight(el: HTMLElement, from: number, movingClass: string
   el.classList.add(movingClass);
   void el.offsetHeight;
   el.style.height = `${to}px`;
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
+  const stop = () => {
+    clearTimeout(fallback);
     el.removeEventListener("transitionend", onEnd);
     el.style.height = "";
     el.classList.remove(movingClass);
+    running.delete(el);
+  };
+  const finish = () => {
+    if (running.get(el) !== stop) return;
+    stop();
     done();
   };
   const onEnd = (e: TransitionEvent) => {
     if (e.target === el && e.propertyName === "height") finish();
   };
   el.addEventListener("transitionend", onEnd);
-  setTimeout(finish, FALLBACK_MS);
+  const fallback = setTimeout(finish, FALLBACK_MS);
+  running.set(el, stop);
 }
 
 /** Giữ `el` đứng yên ở `top` trong lúc dòng phía trên đang co lại: bù cuộn từng khung hình. */

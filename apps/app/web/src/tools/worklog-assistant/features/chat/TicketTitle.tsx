@@ -2,7 +2,7 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftEntry.module.css";
-import type { TitleState } from "./ticket-titles.ts";
+import { titleLang, type TitleState } from "./ticket-titles.ts";
 
 interface TicketTitleProps {
   readonly id: string;
@@ -20,7 +20,7 @@ export function TicketTitle({ id, ticket, title, unchecked, onRetry }: TicketTit
   const shared = { id, "data-testid": "worklog-board-title", "data-ticket": ticket, "data-status": title.status } as const;
   if (title.status === "ok") {
     return (
-      <span className={styles.name} {...shared}>
+      <span className={styles.name} lang={titleLang(title.summary ?? "")} {...shared}>
         {title.summary}
       </span>
     );

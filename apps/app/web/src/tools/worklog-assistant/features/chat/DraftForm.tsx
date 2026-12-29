@@ -165,7 +165,7 @@ export function DraftForm({ state, session, checks, titles, reloading, onReload,
 
       {/* Chữ tình trạng không nằm trong vùng đọc tự động: chỉ đọc lỗi lưu, lưu được sau lỗi, xoá và hoàn tác. */}
       <div role="alert" className="sr-only">
-        {status.state === "failed" ? status.text : ""}
+        {status.alert}
       </div>
       <div role="status" className="sr-only">
         {announce === null ? null : <span key={announce.seq}>{announcementText(announce)}</span>}

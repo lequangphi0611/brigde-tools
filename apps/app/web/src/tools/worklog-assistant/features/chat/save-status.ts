@@ -1,7 +1,7 @@
 import { formatClockTime } from "../../../../shared/lib/format-time.ts";
-import { isDirty, issueText, type BoardState } from "./board-logic.ts";
+import { issueText, type BoardState } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
-import type { Announcement, SaveFailure, SessionState, UndoStep } from "./draft-session.ts";
+import { hasUnsaved, type Announcement, type SaveFailure, type SessionState, type UndoStep } from "./draft-session.ts";
 
 /** Chữ của thanh dưới (201): hàng tình trạng lưu, hàng việc bấm được, và câu cho trình đọc màn hình. */
 
@@ -10,6 +10,8 @@ export type SaveStateName = "saved" | "editing" | "saving" | "failed" | "conflic
 export interface SaveStatusView {
   readonly state: SaveStateName;
   readonly text: string;
+  /** Câu cho vùng `role="alert"`; `""` = không có. Giữ nguyên trong lúc gõ tiếp nên không bị đọc lại. */
+  readonly alert: string;
   /** Đang chờ AI: dòng tình trạng là câu nhắc của nút log. */
   readonly chatHint: boolean;
   readonly goRow: number | null;
@@ -38,10 +40,11 @@ export const filledRows = (board: BoardState): number => board.rows.filter((r) =
 
 export function saveStatusView(state: SessionState): SaveStatusView {
   const s = copy.board.save;
-  const dirty = isDirty(state.board);
+  const dirty = hasUnsaved(state);
   const conflict = state.board.conflict !== null;
   const actions = {
     chatHint: false,
+    alert: conflict || state.alert === null ? "" : failureText(state.alert),
     goRow: !conflict && state.failure?.kind === "problem" && state.failure.problem.kind === "rows" ? state.failure.problem.no : null,
     retry: !conflict && (state.failure?.kind === "app" || state.failure?.kind === "batch"),
     undo: conflict || state.undo === null ? null : undoWhat(state.undo),

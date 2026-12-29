@@ -1,4 +1,4 @@
-import { useId, type RefObject } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconCheck, IconRetry, IconUndo, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { copy } from "./chat-copy.ts";
@@ -22,11 +22,12 @@ interface DraftSaveBarProps {
 export function DraftSaveBar({ status, log, logWaiting, logButtonRef, onLog, onGoRow, onRetry, onUndo }: DraftSaveBarProps) {
   const hintId = useId();
   const s = copy.board.save;
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const bad = status.state === "failed" || status.state === "conflict";
   return (
     <div className={styles.saveBar}>
       <div className={styles.slot}>
-        <p className={`${styles.status} ${bad ? styles.failed : styles.muted} t-meta`} data-testid="worklog-board-save-state" data-state={status.state}>
+        <p ref={statusRef} tabIndex={-1} className={`${styles.status} ${bad ? styles.failed : styles.muted} t-meta`} data-testid="worklog-board-save-state" data-state={status.state}>
           {bad ? <IconWarn /> : status.state === "saved" && !status.chatHint ? <IconCheck /> : null}
           <span {...(status.chatHint ? { id: hintId, "data-testid": "worklog-board-log-hint", "data-reason": "chat_pending" } : {})}>{status.text}</span>
         </p>
@@ -36,8 +37,9 @@ export function DraftSaveBar({ status, log, logWaiting, logButtonRef, onLog, onG
               {s.goRow(status.goRow)}
             </Button>
           ) : null}
+          {/* Bấm "Thử lại" thì nút biến mất: focus sang dòng tình trạng để không rơi về body. */}
           {status.retry ? (
-            <Button variant="ghost" size="compact" data-testid="worklog-board-save-retry" onClick={onRetry}>
+            <Button variant="ghost" size="compact" data-testid="worklog-board-save-retry" onClick={() => (statusRef.current?.focus(), onRetry())}>
               <IconRetry />
               {s.retry}
             </Button>

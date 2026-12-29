@@ -402,8 +402,8 @@ export async function fetchDraftDay(date: string, signal?: AbortSignal): Promise
   return draftDayReadOf(await call(`${BASE}/drafts?date=${encodeURIComponent(date)}`, { headers: { accept: "application/json" } }, signal));
 }
 
-export async function saveDraftDay(date: string, payload: DraftDayPayload): Promise<SaveDraftOutcome> {
-  return saveDraftOutcomeOf(await call(`${BASE}/drafts/${encodeURIComponent(date)}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
+export async function saveDraftDay(date: string, payload: DraftDayPayload, signal?: AbortSignal): Promise<SaveDraftOutcome> {
+  return saveDraftOutcomeOf(await call(`${BASE}/drafts/${encodeURIComponent(date)}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(payload) }, signal));
 }
 
 // ---- 096: xem trước và log lô lên Jira (`GET /log-batch/preview`, `POST /log-batch`, D-12) ----
