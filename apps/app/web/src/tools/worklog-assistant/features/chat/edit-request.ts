@@ -15,6 +15,8 @@ export interface EditTarget {
 export interface EditRequest {
   readonly target: EditTarget;
   readonly checks: ReadonlyArray<readonly [number, LineCheck]>;
+  /** 203: dòng "không rõ đã ghi chưa" của hộp log, để trang soạn còn nhắc trước khi chuyển. */
+  readonly uncertain?: ReadonlyArray<readonly [number, string]>;
 }
 
 declare module "@tanstack/react-router" {
@@ -28,7 +30,7 @@ interface HistoryEntry {
   replaceState(state: unknown, unused: string): void;
 }
 
-export const editRequestOf = (target: EditTarget, checks: LineChecks): EditRequest => ({ target, checks: [...checks] });
+export const editRequestOf = (target: EditTarget, checks: LineChecks, uncertain: ReadonlyMap<number, string> = new Map()): EditRequest => ({ target, checks: [...checks], uncertain: [...uncertain] });
 
 export function readEditRequest(state: unknown): EditRequest | null {
   const found = (state as { readonly worklogEditRequest?: Partial<EditRequest> } | null | undefined)?.worklogEditRequest;

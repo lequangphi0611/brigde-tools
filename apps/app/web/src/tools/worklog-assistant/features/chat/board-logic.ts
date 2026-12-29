@@ -28,6 +28,8 @@ export interface BoardRow {
   readonly fromAi: boolean;
   /** Ô Giờ đã rời một lần: lỗi phía client hiện từ đó (UI-5 làm rõ 11). */
   readonly durationTouched: boolean;
+  /** 202: ngày của dòng đã lưu là ngày đoán. */
+  readonly dateGuessed?: boolean;
 }
 
 /** Lỗi từ `400 invalid_draft`, gắn vào dòng theo khoá (dòng có thể bị xoá/thêm sau đó). `field: "row"` = lỗi cả dòng, `"form"` = cả form. */
@@ -90,6 +92,7 @@ function rowsOf(day: DraftDayDto): BoardRow[] {
     ticketSource: e.ticketSource,
     fromAi: e.fromAi,
     durationTouched: false,
+    dateGuessed: e.dateGuessed === true,
   }));
 }
 

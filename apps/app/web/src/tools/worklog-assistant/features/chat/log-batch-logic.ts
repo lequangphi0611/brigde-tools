@@ -21,6 +21,7 @@ import type {
   PreviewRead,
 } from "./api.ts";
 import { copy } from "./chat-copy.ts";
+import { relativeDayOf, type RelativeDay } from "./move-day-logic.ts";
 
 /**
  * Logic thuần của hộp xác nhận và kết quả log lên Jira (096 D-13, UI-1…UI-5). Preview là dữ liệu server (query tắt vì mỗi lần là một lần
@@ -86,6 +87,8 @@ export interface LogLineView {
   readonly warnings: ReadonlyArray<CodeView<LogWarning>>;
   /** 097 UI-1: một dòng chi tiết mỗi worklog đã có mà dòng có thể trùng (≤ 3, thứ tự server). */
   readonly duplicates: readonly DuplicateView[];
+  /** 203: ngày của dòng do tool tự để (thông tin, không phải cảnh báo). */
+  readonly guessed: boolean;
 }
 
 /** Dòng chi tiết worklog đã có (097 UI-1, UI-5): `match` nối bằng một dấu cách theo thứ tự server. */
@@ -113,6 +116,12 @@ export interface LogDayView {
   readonly loggableLines: number;
   readonly loggableMinutes: number;
   readonly stats: string;
+  readonly relative: RelativeDay | null;
+  /** 203: mọi dòng của ngày (kể cả bị chặn) và số dòng ngày đoán. */
+  readonly entryIds: readonly number[];
+  readonly guessed: number;
+  /** 203: nút một bấm chỉ ở thẻ hôm nay, ẩn khi có dòng đang cảnh báo trùng. */
+  readonly canMoveToYesterday: boolean;
 }
 
 export interface LogTicketView {
@@ -175,11 +184,23 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     editField: line.blocks[0] === undefined ? null : FIELD_OF_BLOCK[line.blocks[0]],
     warnings: line.warnings.map((code) => ({ code, label: t.warning[code] })),
     duplicates: line.duplicates.map(duplicateView),
+    guessed: line.dateGuessed === true,
+  };
+}
+
+function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: ReadonlyMap<number, string>): Pick<LogDayView, "relative" | "entryIds" | "guessed" | "canMoveToYesterday"> {
+  const lines = preview.lines.filter((l) => l.date === date);
+  const relative = relativeDayOf(date, preview.today);
+  return {
+    relative,
+    entryIds: lines.map((l) => l.entryId),
+    guessed: lines.filter((l) => l.dateGuessed === true).length,
+    canMoveToYesterday: relative === "today" && lines.length > 0 && !lines.some((l) => l.duplicates.length > 0 || uncertain.has(l.entryId)),
   };
 }
 
 /** Tóm tắt, ngày, ticket, dòng và nút của hộp theo các ngày đang chọn (UI-2, UI-5 làm rõ 3–4). */
-export function selectionView(preview: LogBatchPreviewDto, selection: DaySelection): SelectionView {
+export function selectionView(preview: LogBatchPreviewDto, selection: DaySelection, uncertain: ReadonlyMap<number, string> = new Map()): SelectionView {
   const chosen = preview.days.filter((d) => isSelected(selection, d.date));
   const chosenDates = new Set(chosen.map((d) => d.date));
   const lines = preview.lines.filter((l) => chosenDates.has(l.date));
@@ -213,6 +234,7 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
     duplicates: { count: duplicateCount, text: duplicateCount > 0 ? t.duplicate.summary(duplicateCount) : null },
     duplicateUnavailable: preview.duplicateCheck === "unavailable" ? t.duplicate.unavailable : null,
     days: preview.days.map((d) => ({
+      ...dayMoveView(preview, d.date, uncertain),
       date: d.date,
       label: dayLabel(d.date),
       selected: chosenDates.has(d.date),

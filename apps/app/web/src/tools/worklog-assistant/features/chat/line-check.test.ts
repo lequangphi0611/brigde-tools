@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { LogBatchPreviewDto, LogBatchResultDto, LogLineCheckDto } from "./api.ts";
 import type { BoardRow } from "./board-logic.ts";
-import { checksAfterPreview, checksAfterResult, lineCheckView, NO_CHECKS } from "./line-check.ts";
+import { selectionView } from "./log-batch-logic.ts";
+import { checksAfterPreview, checksAfterResult, jiraWarnDates, lineCheckView, NO_CHECKS, NO_UNCERTAIN, uncertainAfterResult } from "./line-check.ts";
 
 const line = (entryId: number, date: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
   entryId,
@@ -91,5 +92,38 @@ describe("lý do của lần kiểm trên dòng nháp", () => {
     const failed = lineCheckView(after, row({ id: 3 }));
     expect(failed?.blocks).toEqual([]);
     expect(failed?.failure).not.toBeNull();
+  });
+});
+
+describe("203: cảnh báo trùng giữ lại để nhắc trước khi chuyển ngày", () => {
+  const dup = { worklogId: "1", startTime: "09:00", timeSpentSeconds: 5400, source: "jira" as const, match: ["duration" as const] };
+  const checks = checksAfterPreview(NO_CHECKS, preview(["2026-12-11"], [line(1, "2026-12-11", { duplicates: [dup] }), line(2, "2026-12-11")]));
+
+  it("không hiện gì thêm trên dòng nháp", () => {
+    expect(lineCheckView(checks, row())).toBeNull();
+  });
+  it("chỉ dòng trùng, đúng ngày, cần nhắc Jira", () => {
+    expect([...jiraWarnDates(checks, NO_UNCERTAIN, "2026-12-11")]).toEqual([[1, "2026-12-11"]]);
+    expect(jiraWarnDates(checks, NO_UNCERTAIN, "2026-12-10").size).toBe(0);
+  });
+
+  const sent = preview(["2026-12-11"], [line(2, "2026-12-11")]);
+  const resultOf = (status: "uncertain" | "failed" | "logged"): LogBatchResultDto => ({ results: [{ entryId: 2, date: "2026-12-11", logTicket: "WEB-12", status }], stopped: null, days: [] });
+  const uncertain = uncertainAfterResult(NO_UNCERTAIN, resultOf("uncertain"));
+
+  it("uncertain rồi preview không trùng thì vẫn nhắc, ẩn nút một bấm", () => {
+    const again = preview(["2026-12-11"], [line(2, "2026-12-11")]);
+    const after = checksAfterPreview(checksAfterResult(NO_CHECKS, sent, resultOf("uncertain")), again);
+    expect([...jiraWarnDates(after, uncertain, "2026-12-11")]).toEqual([[2, "2026-12-11"]]);
+    expect(selectionView(again, {}).days[0]!.canMoveToYesterday).toBe(true);
+    expect(selectionView(again, {}, uncertain).days[0]!.canMoveToYesterday).toBe(false);
+  });
+  it("chuyển sang ngày khác vẫn nhắc ngày đã log; chỉ bỏ khi dòng log xong", () => {
+    expect([...jiraWarnDates(NO_CHECKS, uncertain, "2026-12-10")]).toEqual([[2, "2026-12-11"]]);
+    expect(uncertainAfterResult(uncertain, resultOf("failed")).has(2)).toBe(true);
+    expect(uncertainAfterResult(uncertain, resultOf("logged")).size).toBe(0);
+  });
+  it("lần kiểm mới thay kết quả cũ của cùng dòng dù dòng đã sang ngày khác", () => {
+    expect(checksAfterPreview(checks, preview(["2026-12-10"], [line(1, "2026-12-10")])).has(1)).toBe(false);
   });
 });

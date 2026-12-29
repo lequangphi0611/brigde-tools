@@ -24,7 +24,14 @@ const LABEL_ID = "worklog-day-label";
 
 interface WorklogDayPageProps {
   /** Hộp log lên Jira (của feature `chat`), route đưa vào. */
-  readonly LogDialog: ComponentType<{ readonly dates: readonly string[]; readonly onClose: () => void; readonly onRefresh: () => void }>;
+  readonly LogDialog: ComponentType<{
+    readonly dates: readonly string[];
+    readonly onClose: () => void;
+    readonly onRefresh: () => void;
+    /** 203: dòng "không rõ đã ghi chưa" (id → ngày đã log), trang giữ qua các lần mở hộp. */
+    readonly uncertain: ReadonlyMap<number, string>;
+    readonly onUncertain: (update: (previous: ReadonlyMap<number, string>) => ReadonlyMap<number, string>) => void;
+  }>;
 }
 
 /**
@@ -47,6 +54,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
   const connected = view.state !== "unset" && view.state !== "not_connected" && view.state !== "needs_reentry";
   // Hộp ở mức trang, không trong khối nháp: log xong khối nháp mất mà kết quả vẫn phải còn.
   const [logDates, setLogDates] = useState<readonly string[] | null>(null);
+  const [uncertain, setUncertain] = useState<ReadonlyMap<number, string>>(() => new Map());
   const pendingBar = <PendingDraftsBar page="/worklog-assistant/day" currentDate={draftDate} onLog={connected ? setLogDates : undefined} />;
   const draftBlock =
     draftView.kind === "hidden" || draftDate === null ? null : (
@@ -172,7 +180,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
       {...(pageDate === undefined ? {} : { "data-date": pageDate })}
     >
       <div className={styles.body}>{body}</div>
-      {logDates !== null ? <LogDialog dates={logDates} onClose={closeLog} onRefresh={() => { reread(); drafts.reread(); }} /> : null}
+      {logDates !== null ? <LogDialog dates={logDates} onClose={closeLog} onRefresh={() => { reread(); drafts.reread(); }} uncertain={uncertain} onUncertain={setUncertain} /> : null}
     </PageLayout>
   );
 }

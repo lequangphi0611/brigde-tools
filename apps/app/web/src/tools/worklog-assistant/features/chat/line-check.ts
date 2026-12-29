@@ -22,8 +22,11 @@ export const NO_CHECKS: LineChecks = new Map();
 /** Kết quả kiểm mới thay toàn bộ kết quả cũ của các ngày được kiểm. */
 export function checksAfterPreview(previous: LineChecks, preview: LogBatchPreviewDto): LineChecks {
   const dates = new Set(preview.days.map((d) => d.date));
-  const next = new Map([...previous].filter(([, c]) => !dates.has(c.date)));
-  for (const l of preview.lines) if (l.blocks.length > 0) next.set(l.entryId, { date: l.date, checked: l, blocks: l.blocks, failure: null });
+  // Bỏ cả theo id: dòng đã chuyển ngày còn mang kết quả của ngày cũ.
+  const ids = new Set(preview.lines.map((l) => l.entryId));
+  const next = new Map([...previous].filter(([id, c]) => !dates.has(c.date) && !ids.has(id)));
+  // 203: dòng chỉ có cảnh báo trùng cũng giữ, để nhắc Jira trước khi chuyển ngày (bảng không hiện gì thêm).
+  for (const l of preview.lines) if (l.blocks.length > 0 || l.duplicates.length > 0) next.set(l.entryId, { date: l.date, checked: l, blocks: l.blocks, failure: null });
   return next;
 }
 
@@ -52,6 +55,27 @@ function unchanged(row: BoardRow, checked: LogLineCheckDto): boolean {
   );
 }
 
+/**
+ * 203 AC-10: dòng "không rõ Jira đã ghi chưa" → ngày đã log. Giữ riêng vì lần kiểm sau xoá lý do của dòng; chỉ bỏ khi dòng log xong.
+ */
+export type UncertainLines = ReadonlyMap<number, string>;
+export const NO_UNCERTAIN: UncertainLines = new Map();
+
+export function uncertainAfterResult(previous: UncertainLines, result: LogBatchResultDto): UncertainLines {
+  const next = new Map(previous);
+  for (const r of result.results) {
+    if (r.status === "uncertain") next.set(r.entryId, r.date);
+    else if (r.status === "logged") next.delete(r.entryId);
+  }
+  return next;
+}
+
+/** Dòng có thể đã có trên Jira khi chuyển khỏi `date` → ngày của worklog đó: cảnh báo trùng của ngày này, và mọi dòng "không rõ". */
+export function jiraWarnDates(checks: LineChecks, uncertain: UncertainLines, date: string): ReadonlyMap<number, string> {
+  const duplicates = [...checks].filter(([, c]) => c.date === date && c.checked.duplicates.length > 0).map(([id]) => [id, date] as const);
+  return new Map([...duplicates, ...uncertain]);
+}
+
 export interface LineCheckView {
   readonly blocks: ReadonlyArray<{ readonly code: LogBlock; readonly label: string }>;
   readonly failure: LineCheck["failure"];
@@ -61,7 +85,7 @@ export interface LineCheckView {
 
 export function lineCheckView(checks: LineChecks, row: BoardRow): LineCheckView | null {
   const check = row.id === null ? undefined : checks.get(row.id);
-  if (check === undefined || !unchanged(row, check.checked)) return null;
+  if (check === undefined || !unchanged(row, check.checked) || (check.blocks.length === 0 && check.failure === null)) return null;
   return {
     blocks: check.blocks.map((code) => ({ code, label: copy.logBatch.block[code] })),
     failure: check.failure,

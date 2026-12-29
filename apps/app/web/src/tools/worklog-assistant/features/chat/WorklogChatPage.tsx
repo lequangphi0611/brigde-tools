@@ -8,9 +8,10 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
-import { dayCopy, PendingDraftsBar, pendingDraftsQueryKey } from "../day/index.ts";
+import { dayCopy, formatWorklogDuration, PendingDraftsBar, pendingDraftsQueryKey } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
-import { draftDayQueryKey, type TurnError } from "./api.ts";
+import { draftDayQueryKey, type DraftDayRead, type DraftEntryDto, type TurnError } from "./api.ts";
+import { BoardMoveDialog, type BoardMoveResult } from "./BoardMoveDialog.tsx";
 import { SINGLE_COLUMN_QUERY, takeBoardFocus } from "./board-focus.ts";
 import { boardNav, boardTotalView, chatFocusDate } from "./board-logic.ts";
 import { chatTextStore } from "./chat-text-store.ts";
@@ -21,8 +22,10 @@ import { DraftBoard } from "./DraftBoard.tsx";
 import { DraftForm } from "./DraftForm.tsx";
 import { dropEditRequest, readEditRequest, type EditTarget } from "./edit-request.ts";
 import { boardLogView, lastDays, opensLogDialog } from "./log-batch-logic.ts";
-import { LogBatchDialog } from "./LogBatchDialog.tsx";
-import { checksAfterPreview, checksAfterResult, NO_CHECKS, type LineChecks } from "./line-check.ts";
+import { LogBatchDialog, type MovedDrafts } from "./LogBatchDialog.tsx";
+import { checksAfterPreview, checksAfterResult, jiraWarnDates, NO_CHECKS, uncertainAfterResult, type LineChecks, type UncertainLines } from "./line-check.ts";
+import { boardMoveView, dayName, latestDay } from "./move-day-logic.ts";
+import type { MoveLineView } from "./MoveDayPanel.tsx";
 import { useChat } from "./use-chat.ts";
 import { useBoardLogged, useDraftBoard } from "./use-draft-board.ts";
 import styles from "./WorklogChatPage.module.css";
@@ -80,6 +83,8 @@ export function WorklogChatPage() {
   const [editRequest] = useState(() => readEditRequest(window.history.state));
   useEffect(() => dropEditRequest(window.history), []);
   const [checks, setChecks] = useState<LineChecks>(() => (editRequest === null ? NO_CHECKS : new Map(editRequest.checks)));
+  // 203: dòng "không rõ đã ghi chưa" còn nhắc sau các lần kiểm sau đó (AC-10).
+  const [uncertain, setUncertain] = useState<UncertainLines>(() => new Map(editRequest?.uncertain ?? []));
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const client = useQueryClient();
   const serverToday = board.read?.kind === "ok" ? board.read.day.today : (reminder.data?.today ?? null);
@@ -194,6 +199,115 @@ export function WorklogChatPage() {
     void client.invalidateQueries({ queryKey: worklogReminderQueryKey, exact: true });
   };
 
+  // 203: chuyển ngày không gọi Jira, nên chỉ đọc lại nháp và nhắc còn nháp.
+  const refreshDrafts = (dates: readonly string[]) => {
+    for (const day of dates) void client.invalidateQueries({ queryKey: draftDayQueryKey(day), exact: true });
+    void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
+    void client.invalidateQueries({ queryKey: worklogReminderQueryKey, exact: true });
+  };
+  const onMovedInLog = ({ changedDates, wholeDay }: MovedDrafts) => {
+    refreshDrafts(changedDates);
+    if (mounted.current && wholeDay !== null && wholeDay.from === boardDateRef.current && !boardDirtyRef.current) goTo(wholeDay.to);
+  };
+
+  // 203: chuyển ngày ở bảng.
+  // "Hôm nay" lấy bản mới nhất: tab mở qua nửa đêm không được gọi ngày cũ là hôm nay.
+  const moveToday = latestDay(board.read?.kind === "ok" ? board.read.day.today : null, reminder.data?.today, board.state?.base?.today);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // Trả lời của lần chuyển về sau: đọc ngày đang xem lúc đó, không phải lúc bấm.
+  const boardDateRef = useRef(boardDate);
+  boardDateRef.current = boardDate;
+  const [boardMove, setBoardMove] = useState<{ readonly from: string; readonly lines: readonly MoveLineView[]; readonly initialIds: readonly number[] } | null>(null);
+  const [boardMoved, setBoardMoved] = useState<{ readonly count: number; readonly from: string; readonly to: string; readonly whole: boolean; readonly today: string } | null>(null);
+  const [focusDraft, setFocusDraft] = useState(false);
+  const moveTrigger = useRef<HTMLElement | null>(null);
+  const movedOn = boardMoved === null ? null : boardMoved.whole ? boardMoved.to : boardMoved.from;
+  // Câu báo chỉ ở ngày nó nói tới: rời ngày đó rồi thì bỏ.
+  const movedSeen = useRef(false);
+  useEffect(() => {
+    if (movedOn === null) movedSeen.current = false;
+    else if (boardDate === movedOn) movedSeen.current = true;
+    else if (movedSeen.current) setBoardMoved(null);
+  }, [boardDate, movedOn]);
+  useEffect(() => {
+    if (!focusDraft || board.state === null || (movedOn !== null && boardDate !== movedOn)) return;
+    setFocusDraft(false);
+    document.querySelector<HTMLElement>('[data-testid="worklog-board-draft"] h3')?.focus();
+  }, [focusDraft, board.state, boardDate, movedOn]);
+
+  const moveLines = (from: string, entries: readonly DraftEntryDto[]): MoveLineView[] => {
+    const warned = jiraWarnDates(checks, uncertain, from);
+    return entries.map((e) => ({
+      entryId: e.id,
+      ticket: e.logTicket ?? copy.logBatch.empty,
+      duration: e.durationMinutes === null ? copy.logBatch.empty : formatWorklogDuration(e.durationMinutes * 60),
+      description: e.description,
+      guessed: e.dateGuessed === true,
+      jiraDate: warned.get(e.id) ?? null,
+    }));
+  };
+  const openBoardMove = (entryId?: number) => {
+    const base = board.state?.base;
+    if (base === undefined || base === null) return;
+    moveTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setBoardMoved(null);
+    // Đọc lại (rẻ, chỉ DB) để "hôm nay" của màn chọn là của lúc này.
+    board.retry();
+    setBoardMove({ from: base.date, lines: moveLines(base.date, base.entries), initialIds: entryId === undefined ? base.entries.map((e) => e.id) : [entryId] });
+  };
+  const rereadMoveSource = async (from: string): Promise<MoveLineView[] | null> => {
+    const queryKey = draftDayQueryKey(from);
+    await client.refetchQueries({ queryKey, exact: true });
+    void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
+    const read = client.getQueryData<DraftDayRead>(queryKey);
+    return read?.kind === "ok" ? moveLines(from, read.day.entries) : null;
+  };
+  const closeBoardMove = () => {
+    setBoardMove(null);
+    setTimeout(() => moveTrigger.current?.focus(), 0);
+  };
+  const onBoardMoved = ({ count, to, whole, changedDates }: BoardMoveResult) => {
+    if (boardMove === null || moveToday === null) return;
+    refreshDrafts(changedDates);
+    setBoardMoved({ count, from: boardMove.from, to, whole, today: moveToday });
+    setBoardMove(null);
+    if (whole && mounted.current) goTo(to);
+    setFocusDraft(true);
+  };
+  const onBoardReload = (dates: readonly string[]) => {
+    refreshDrafts(dates);
+    setBoardMove(null);
+    setFocusDraft(true);
+  };
+
+  let movedNotice = null;
+  if (boardMoved !== null && boardDate === movedOn) {
+    const { count, from, to, whole, today } = boardMoved;
+    movedNotice = (
+      <Notice variant="success" flush testId="worklog-board-moved">
+        <p>
+          {whole ? (
+            copy.move.movedAll(count, dayName(from, today))
+          ) : (
+            <>
+              {copy.move.movedSomeLead(count)}
+              <Link to="/worklog-assistant/chat" search={{ date: to }} className={styles.link} data-testid="worklog-board-moved-link">
+                {dayName(to, today)}
+              </Link>
+              .
+            </>
+          )}
+        </p>
+      </Notice>
+    );
+  }
+
   const logView = boardLogView({ savedEntries: board.state?.base?.entries.length ?? 0, dirty: board.dirty, chatPending: pending });
 
   const nav = boardNav({ date: boardDate, today: board.read?.kind === "ok" ? board.read.day.today : null, dirty: board.dirty });
@@ -218,6 +332,9 @@ export function WorklogChatPage() {
         onUndoDiscard={board.undoDiscard}
         onReload={() => void board.reload()}
         log={logView}
+        move={boardMoveView({ savedEntries: board.state.base?.entries.length ?? 0, dirty: board.dirty, chatPending: pending })}
+        onMove={openBoardMove}
+        moved={movedNotice}
         logButtonRef={boardLogRef}
         onLog={() => {
           if (boardDate !== null) setLogDialog({ dates: [boardDate], from: "board" });
@@ -303,16 +420,33 @@ export function WorklogChatPage() {
         </DraftBoard>
       </div>
       <LeaveGuard dirty={board.dirty} />
+      {boardMove !== null && moveToday !== null ? (
+        <BoardMoveDialog
+          from={boardMove.from}
+          today={moveToday}
+          lines={boardMove.lines}
+          initialIds={boardMove.initialIds}
+          reread={() => rereadMoveSource(boardMove.from)}
+          onMoved={onBoardMoved}
+          onReload={onBoardReload}
+          onClose={closeBoardMove}
+        />
+      ) : null}
       {logDialog !== null ? (
         <LogBatchDialog
           dates={logDialog.dates}
           boardDate={boardDate}
           boardDirty={board.dirty}
+          uncertain={uncertain}
           onEditLine={onEditLine}
           onClose={closeLog}
           onRefresh={refreshAfterBatch}
           onChecked={(preview) => setChecks((previous) => checksAfterPreview(previous, preview))}
-          onLogged={(sent, result) => setChecks((previous) => checksAfterResult(previous, sent, result))}
+          onLogged={(sent, result) => {
+            setChecks((previous) => checksAfterResult(previous, sent, result));
+            setUncertain((previous) => uncertainAfterResult(previous, result));
+          }}
+          onMoved={onMovedInLog}
         />
       ) : null}
     </PageLayout>

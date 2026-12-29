@@ -1,4 +1,4 @@
-/* Hộp log lên Jira (096 UI-2): đầu, thân cuộn, chân đứng yên; tóm tắt nền surface-1, ô ngày lưới 20px | 1fr | auto, bảng ticket kiểu 095, dòng 88px | 64px | 1fr. Chỉ token. */
+/* Hộp log lên Jira (096 UI-2): đầu, thân cuộn, chân đứng yên; tóm tắt nền surface-1, thẻ ngày (203: đầu thẻ, rồi số liệu), bảng ticket kiểu 095, dòng 88px | 64px | 1fr. Chỉ token. */
 .head { flex: none; }
 .title { margin: 0; }
 .title:focus { outline: none; }
@@ -29,7 +29,12 @@
 
 .days { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .legend { padding: 0; margin-bottom: var(--space-2); }
-.day { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); min-height: 40px; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
+.day { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
+.dayHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dayPick { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); cursor: pointer; }
+.dayMove { margin-left: auto; }
+/* Thẳng cột với ngày: ô chọn 16px + khoảng. */
+.dayBody { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding-left: calc(16px + var(--space-2)); }
 .dayOff { color: var(--ink-muted); }
 .check { margin: 0; width: 16px; height: 16px; accent-color: var(--ai); }
 
@@ -56,6 +61,9 @@
 .item { --indent: calc(88px + 64px + 2 * var(--space-2)); display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); min-width: 0; }
 .row { display: grid; grid-template-columns: 88px 64px minmax(0, 1fr); gap: var(--space-2); font-size: 14px; line-height: 20px; min-width: 0; }
 .description { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 203: thêm cột nút chuyển ngày ở cuối dòng. */
+.movableRow { grid-template-columns: 88px 64px minmax(0, 1fr) var(--control-h); align-items: start; }
+.lineMove { display: inline-flex; margin-block: -6px; }
 /* 191 B1: nhãn, câu và dòng trùng thụt thẳng cột description (cột ticket + cột giờ + hai khoảng). */
 .codes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding-left: var(--indent); }
 /* 097 UI-1: dòng chi tiết worklog đã có. */
@@ -67,6 +75,7 @@
 
 @media (max-width: 720px) {
   .row { grid-template-columns: 80px 56px minmax(0, 1fr); }
+  .movableRow { grid-template-columns: 80px 56px minmax(0, 1fr) var(--control-h); }
   .item { --indent: calc(80px + 56px + 2 * var(--space-2)); }
 }
 
@@ -77,6 +86,4 @@
   .cLines { width: 46px; }
   .cDuration { width: 64px; }
   .item { --indent: 0px; }
-  .day { grid-template-columns: 20px minmax(0, 1fr); }
-  .day > :last-child { grid-column: 2; }
 }

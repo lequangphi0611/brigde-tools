@@ -96,6 +96,8 @@ export interface DraftEntryDto {
   readonly description: string;
   readonly ticketSource: TicketSource | null;
   readonly fromAi: boolean;
+  /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
+  readonly dateGuessed?: true;
 }
 
 export interface DraftDayDto {
@@ -281,7 +283,8 @@ function parseEntry(x: unknown): DraftEntryDto | null {
   const { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi } = x;
   if (!isInt(id) || !isDay(date) || !isStrOrNull(logTicket) || !isStrOrNull(workRef) || !isIntOrNull(durationMinutes)) return null;
   if (typeof description !== "string" || !isSource(ticketSource) || typeof fromAi !== "boolean") return null;
-  return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi };
+  if (x.dateGuessed !== undefined && x.dateGuessed !== true) return null;
+  return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}) };
 }
 
 /** JSON thô của nháp một ngày (`GET /drafts` 200, `PUT /drafts/:date` 200) → `DraftDayDto`; sai dạng → `null`. */
@@ -441,6 +444,8 @@ export interface LogLineCheckDto {
   readonly warnings: readonly LogWarning[];
   /** 097: luôn có, tối đa 3 mục, thứ tự server. */
   readonly duplicates: readonly DuplicateDto[];
+  /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
+  readonly dateGuessed?: true;
 }
 
 export interface LogPreviewDayDto {
@@ -555,7 +560,8 @@ function parseCheckLine(x: unknown): LogLineCheckDto | null {
   const warnings = codesOf<LogWarning>(x.warnings, WARNINGS);
   const duplicates = parseList(x.duplicates, parseDuplicate);
   if (blocks === null || warnings === null || duplicates === null) return null;
-  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates };
+  if (x.dateGuessed !== undefined && x.dateGuessed !== true) return null;
+  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}) };
 }
 
 function parsePreviewDay(x: unknown): LogPreviewDayDto | null {
@@ -719,4 +725,34 @@ export async function fetchLogBatchPreview(dates: readonly string[], signal?: Ab
 /** `POST /log-batch`: không truyền signal (lô đã gửi thì server chạy hết). Không ném. */
 export async function postLogBatch(payload: LogBatchPayload): Promise<BatchOutcome> {
   return batchOutcomeOf(await call(`${BASE}/log-batch`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
+}
+
+// ---- 203: chuyển ngày dòng nháp (`POST /drafts/move`, 202) ----
+
+export interface MovePayload {
+  readonly fromDate: string;
+  readonly toDate: string;
+  readonly entryIds: readonly number[];
+}
+
+/** `app_error` = mã lạ, thân hỏng hay không có trả lời: không biết dòng đã chuyển chưa. */
+export type MoveFailure = { readonly error: "draft_changed" | "batch_in_progress" | "app_error" } | { readonly error: "too_many_entries"; readonly max: number };
+
+export type MoveOutcome = { readonly ok: true; readonly changedDates: readonly string[] } | { readonly ok: false; readonly failure: MoveFailure };
+
+export function moveOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): MoveOutcome {
+  const unknown: MoveOutcome = { ok: false, failure: { error: "app_error" } };
+  if (r === null || !isObject(r.json)) return unknown;
+  const j = r.json;
+  if (r.status === 200) {
+    const changedDates = parseList(j.changedDates, (x) => (isDay(x) ? x : null));
+    return changedDates === null ? unknown : { ok: true, changedDates };
+  }
+  if (r.status === 409 && (j.error === "draft_changed" || j.error === "batch_in_progress")) return { ok: false, failure: { error: j.error } };
+  if (r.status === 422 && j.error === "too_many_entries" && isInt(j.max)) return { ok: false, failure: { error: "too_many_entries", max: j.max } };
+  return unknown;
+}
+
+export async function postMoveDrafts(payload: MovePayload): Promise<MoveOutcome> {
+  return moveOutcomeOf(await call(`${BASE}/drafts/move`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
 }

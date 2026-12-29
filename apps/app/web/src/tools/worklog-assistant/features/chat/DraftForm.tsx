@@ -1,7 +1,7 @@
-import { useId, useRef, type RefObject } from "react";
+import { useId, useRef, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
-import { IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import {
   hasFieldError,
@@ -20,6 +20,7 @@ import { copy } from "./chat-copy.ts";
 import styles from "./DraftBoard.module.css";
 import { lineCheckView, type LineChecks, type LineCheckView } from "./line-check.ts";
 import type { BoardLogView } from "./log-batch-logic.ts";
+import type { boardMoveView } from "./move-day-logic.ts";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 
 interface DraftFormProps {
@@ -42,6 +43,12 @@ interface DraftFormProps {
   /** Ô bọc nút log: trang trả focus về nút khi đóng hộp (`Button` không nhận ref). */
   readonly logButtonRef: RefObject<HTMLSpanElement>;
   readonly onLog: () => void;
+  /** 203: nút "Chuyển ngày" của cả ngày và của từng dòng. */
+  readonly move: ReturnType<typeof boardMoveView>;
+  /** `entryId` vắng = cả ngày. */
+  readonly onMove: (entryId?: number) => void;
+  /** 203: câu báo vừa chuyển xong. */
+  readonly moved: ReactNode;
 }
 
 /**
@@ -49,7 +56,7 @@ interface DraftFormProps {
  * ở cột số; dấu "Ngoài bộ rule", "Thiếu giờ"), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
  * `status`, vùng `alert`, xung đột 409 + "Tải bản mới nhất", "Huỷ thay đổi", "Lưu nháp").
  */
-export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onUndoDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
+export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onUndoDiscard, onReload, log, logButtonRef, onLog, move, onMove, moved }: DraftFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const toFirstError = () => {
     const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
@@ -58,6 +65,7 @@ export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onB
   };
   const headingId = useId();
   const logHintId = useId();
+  const moveHintId = useId();
   const d = copy.board.draft;
   const formIssues = state.issues.filter((i) => i.field === "form");
   const count = issueCount(state);
@@ -78,12 +86,34 @@ export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onB
       }}
     >
       <div className={styles.blockHead}>
-        <h3 className={`${styles.blockTitle} ${styles.draftHeading} t-body-strong`} id={headingId} tabIndex={-1}>
-          {d.heading}
-        </h3>
-        <span className={`${styles.muted} t-meta`} data-testid="worklog-board-draft-count">
-          {d.count(state.rows.length)}
-        </span>
+        <div className={styles.headTitle}>
+          <h3 className={`${styles.blockTitle} ${styles.draftHeading} t-body-strong`} id={headingId} tabIndex={-1}>
+            {d.heading}
+          </h3>
+          <span className={`${styles.muted} t-meta`} data-testid="worklog-board-draft-count">
+            {d.count(state.rows.length)}
+          </span>
+        </div>
+        {move.shown ? (
+          <Button
+            variant="ghost"
+            data-testid="worklog-board-move"
+            disabled={move.hint !== null}
+            {...(move.hint !== null ? { "aria-describedby": moveHintId } : {})}
+            onClick={() => onMove()}
+          >
+            <IconCalendar />
+            {copy.move.open}
+          </Button>
+        ) : null}
+      </div>
+      {move.shown && move.hint !== null ? (
+        <p id={moveHintId} className={`${styles.muted} t-meta`} data-testid="worklog-board-move-hint" data-reason={move.hint}>
+          {copy.move.lock[move.hint]}
+        </p>
+      ) : null}
+      <div role="status" className={styles.moved}>
+        {moved}
       </div>
       {state.rows.length === 0 ? (
         <p className={`${styles.muted} t-body`} data-testid="worklog-board-draft-empty">
@@ -102,6 +132,8 @@ export function DraftForm({ state, dirty, checks, saving, reloading, onEdit, onB
               onBlurDuration={onBlurDuration}
               onRemove={onRemove}
               check={lineCheckView(checks, row)}
+              moveLocked={move.hint !== null}
+              onMove={onMove}
             />
           ))}
         </>
@@ -229,9 +261,11 @@ interface EntryRowProps {
   readonly onRemove: (key: string) => void;
   /** 192: lần kiểm gần nhất nói gì về dòng này; `null` = không có, hoặc dòng đã sửa sau đó. */
   readonly check: LineCheckView | null;
+  readonly moveLocked: boolean;
+  readonly onMove: (entryId: number) => void;
 }
 
-function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, check }: EntryRowProps) {
+function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, onRemove, check, moveLocked, onMove }: EntryRowProps) {
   const base = useId();
   const d = copy.board.draft;
   const titleId = `${base}-title`;
@@ -329,6 +363,9 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
           ) : null}
         </div>
         <span className={styles.remove}>
+          <IconButton label={copy.move.rowLabel(index)} data-testid="worklog-board-entry-move" disabled={moveLocked || row.id === null} onClick={() => row.id !== null && onMove(row.id)}>
+            <IconCalendar />
+          </IconButton>
           <IconButton label={d.deleteLabel(index)} data-testid="worklog-board-entry-delete" onClick={() => onRemove(row.key)}>
             <IconX />
           </IconButton>
@@ -353,6 +390,13 @@ function EntryRow({ row, index, issues, durationError, onEdit, onBlurDuration, o
         onChange={(e) => onEdit(row.key, "description", e.target.value)}
       />
       {errorLine("description", errorOf("description"))}
+      {row.dateGuessed === true ? (
+        <span className={styles.guessed}>
+          <StatusBadge tone="neutral" data-testid="worklog-board-entry-guessed">
+            {copy.move.guessed}
+          </StatusBadge>
+        </span>
+      ) : null}
       {check !== null ? <CheckNote id={checkId} check={check} /> : null}
       {rowIssue !== undefined ? errorLine("row", { text: issueText(rowIssue), path: rowIssue.path, code: rowIssue.code }) : null}
     </div>
