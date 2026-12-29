@@ -207,8 +207,8 @@ describe("dự án được phép (212 AC-1)", () => {
 
   it("lệnh nằm trong nháy của bash -c, eval, watch cũng được xét; chữ trong nháy của lệnh khác, và lệnh ở container thì không", () => {
     const run = (command: string) => verdict([toolUse("t", "Bash", { command }, { ...base, cwd: "/home/ten/work/app" })], { allowed: ["/home/ten/work/app"], project: "-home-ten-work-app" });
-    for (const c of ['bash -c "cat ../khach/a.ts"', 'bash -lc "cd ../khach && cat a.ts"', "sh -c '../khach/run.sh'", 'eval "cat ../khach/a.ts"', 'watch -n 2 "ls ../khach"', 'pnpm exec sh -c "cat ../khach/a"', 'bash -c "cat \\"/home/ten/work/khach/a b.ts\\""']) expect(run(c), c).toBe("outside_file");
-    for (const c of ['bash -c "pnpm test && pnpm lint"', 'bash -c "cd packages/a && ls"', 'git commit -m "sửa ../khach/a.ts cho đúng"', 'docker exec web sh -c "cd /srv/app && cat ../x"', 'echo "bash -c" && ls']) expect(run(c), c).toBeNull();
+    for (const c of ['bash -c "cat ../khach/a.ts"', 'bash -lc "cd ../khach && cat a.ts"', "sh -c '../khach/run.sh'", 'eval "cat ../khach/a.ts"', 'watch -n 2 "ls ../khach"', 'pnpm exec sh -c "cat ../khach/a"', 'bash -euo pipefail -c "cat ../khach/a"', 'pwsh -Command "cat ../khach/a"', 'bash -c "cat \\"/home/ten/work/khach/a b.ts\\""']) expect(run(c), c).toBe("outside_file");
+    for (const c of ['bash -c "pnpm test && pnpm lint"', 'bash -c "cd packages/a && ls"', 'git commit -m "sửa ../khach/a.ts cho đúng"', 'timeout 60 docker exec web sh -c "cat ../x"', 'docker exec web sh -c "cd /srv/app && cat ../x"', 'echo "bash -c" && ls']) expect(run(c), c).toBeNull();
   });
 
   it("dòng không chọn thắng thư mục cha đã chọn; dòng cụ thể hơn thắng; ngang nhau thì không cho (203 AC-2)", () => {
@@ -217,6 +217,19 @@ describe("dự án được phép (212 AC-1)", () => {
     expect(at("/viec/app", ["/viec"], ["/viec/khach"])).toBe(true);
     expect(at("/viec/khach/x", ["/viec", "/viec/khach/x"], ["/viec/khach"])).toBe(true);
     expect(at("/viec/app", ["/viec/app"], ["/viec/app"])).toBe(false);
+    // Cùng một thư mục nhìn từ WSL và từ Windows.
+    expect(at("/mnt/c/Viec/Khach/x", ["/mnt/c/Viec"], ["C:/viec/khach"])).toBe(false);
+    expect(at("/mnt/c/Viec/App", ["/mnt/c/Viec"], ["C:/viec/khach"])).toBe(true);
+  });
+
+  it("đứng ở thư mục cha mà lệnh gọi tên thư mục không được chọn thì loại, dù không có ./ (203 AC-2)", () => {
+    const run = (command: string) => {
+      const a = new ProjectAccess([segments("/viec")], [segments("/viec/khach")]);
+      a.take(seen(toolUse("t", "Bash", { command }, { sessionId: ID, cwd: "/viec" })), { project: "-viec", file: FILE });
+      return a.refusalOf(ID);
+    };
+    for (const c of ["cat khach/a.ts", "cd khach && ls", 'grep x "khach/b.ts"', "ls khach"]) expect(run(c), c).toBe("outside_file");
+    for (const c of ["cat app/a.ts", "cat khach-moi/a.ts", "pnpm test"]) expect(run(c), c).toBeNull();
   });
 
   it("chọn cả thư mục cha lẫn thư mục con thì cả hai đều tính là có khớp", () => {

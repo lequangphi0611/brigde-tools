@@ -23,7 +23,7 @@ Scenario: AC-1 Tool tự tìm nguồn và dự án
 Scenario: AC-2 Mặc định không dự án nào
   Then dự án nào cũng chưa được đánh dấu; chưa đánh dấu thì không đọc session và không gọi AI
   And dự án có dòng `[ ]` thì không được đọc, kể cả khi thư mục chứa nó đã được đánh dấu
-  And từ phải che ghi kiểu nào cũng được hiểu (dấu phẩy, nháy, `[x]`); từ không che được (dòng `#`, có ngoặc, một chữ cái) thì báo dòng, không bỏ qua im lặng
+  And từ phải che ghi kiểu nào cũng được hiểu (dấu phẩy, nháy, `[x]`); từ không che được (dòng `#`, có ngoặc, có gạch ngang hay hai chấm, một chữ cái) thì báo dòng, không bỏ qua im lặng
   And `--setup` không ghi đè file đang viết sai, và không tự đánh dấu thư mục chỉ khác hoa thường ở Linux
   And dấu lạ, đường dẫn sai, dòng nằm sai mục thì báo số dòng và cách sửa, không đoán
   And file sửa bằng Notepad (BOM, CRLF, đường dẫn có `\` hay ngoặc kép) đọc được
@@ -144,3 +144,5 @@ Chưa có. Ghi số đếm ở đây, không chép nội dung.
 | 5 Verify | 2026-12-29 | typecheck, unit và luật kiến trúc xanh ở máy cloud; chạy trọn lệnh thật với session bịa và AI giả |
 | 5b Dùng thử | 2026-12-29 | Bỏ qua: không có UI |
 | 6 Review | 2026-12-29 | Độc lập: hai lượt chỉ đọc (riêng tư và luồng gửi, kèm phần sửa cuối của 212; phát hiện và trang), 51 đột biến, chạy lệnh thật với AI giả — CHANGES_REQUESTED: 12 chỗ phải sửa. Dự án `[ ]` vẫn được đọc khi thư mục cha được chọn, từ phải che bị bỏ qua im lặng, chữ AI ghép lại sau bước kiểm, gần nửa số lời khuyên tốt bị loại, "cũng" và "lặp lại" nói sai, hai lệnh thành một. Đã sửa, mỗi chỗ có test |
+| 6 Review vòng 2 | 2026-12-29 | Độc lập: người review khác, chỉ phần vừa sửa, 28 đột biến, dựng lại từng ca bằng script — CHANGES_REQUESTED: 4 chỗ phải sửa. Từ phải che gõ có số thứ tự, ghi chú hay hai tên một dòng không được che; số lần đỏ liền tính cả vòng của agent và của lần chạy một phần; "20-30 phút", "6 agent" do AI viết lọt ra trang; vài cách sửa nới kiểm hay thêm hook ở dạng thường lọt qua. Đã sửa hết cùng các chỗ nên sửa, mỗi chỗ có test; hết hai vòng nên không review lần ba |
+| 6b Có gì mới | 2026-12-29 | `whats-new.json` |

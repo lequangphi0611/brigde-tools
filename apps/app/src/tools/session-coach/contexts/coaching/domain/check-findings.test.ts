@@ -44,6 +44,14 @@ describe("kiểm bằng chứng của từng phát hiện (203 AC-5)", () => {
     expect(check(sentDossier(short, { facts: { commands: [command("make lint", { waitMs: 60_000 })] } }), finding())?.dropped).toEqual(["too_small"]);
   });
 
+  it("đỏ một lần và ngắn thì không đáng nêu; câu giống ở session khác mà admin đã xoá thì không nối thêm", () => {
+    const short = (reds: number) => check(sentDossier([{ what: "command", min: 2, label: "pnpm test", red: true }], { facts: { commands: [command("pnpm test", { waitMs: 120_000, reds })] } }), finding());
+    expect([short(1)?.dropped, short(2)?.dropped]).toEqual([["too_small"], []]);
+    const s = sentDossier([{ by: "user", text: "nhớ chạy lint" }], { notes: [["nhớ chạy lint nha", [1], "d1"]] });
+    const evidence = (text: string) => check({ ...s, text }, finding({ kind: "repeated_correction" }))?.kept[0]?.evidence;
+    expect([evidence(s.text), evidence(s.text.replace(/^n1.*$/m, ""))]).toEqual([["d1", "n1"], ["d1"]]);
+  });
+
   it("dẫn kèm dòng chưa rõ hay chờ user thì chỉ bỏ dòng đó; mã viết hoa cũng được", () => {
     expect(check(sent, finding({ evidence: ["D1", "d3", "d4"] }))?.kept[0]?.evidence).toEqual(["d1"]);
   });

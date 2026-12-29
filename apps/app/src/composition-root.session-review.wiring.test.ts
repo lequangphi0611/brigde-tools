@@ -89,8 +89,17 @@ describe("sessionReviewRuntime: AI đang cấu hình của app (203 AC-3)", () =
     };
     writeCli({ timeoutSeconds: 99 });
     expect(await changed({ env: { PATH: "/x", LANG: "vi" } })).toBe("");
-    for (const k of ["ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "AWS_REGION"]) expect(await changed({ env: { [k]: "x" } }), k).toBe("address");
-    for (const k of ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "AWS_PROFILE", "CLAUDE_CONFIG_DIR"]) expect(await changed({ env: { [k]: "x" } }), k).toBe("account");
+    for (const k of ["ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "HTTPS_PROXY", "https_proxy", "ALL_PROXY"]) expect(await changed({ env: { [k]: "x" } }), k).toBe("address");
+    for (const k of ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR"]) expect(await changed({ env: { [k]: "x" } }), k).toBe("account");
+    // Máy dev hay có sẵn các biến này cho việc khác: không định tuyến Claude thì không hỏi lại và không nói sai nơi nhận.
+    for (const [k, v] of [["OPENAI_BASE_URL", "https://o.invalid"], ["VITE_API_BASE_URL", "https://v.invalid"], ["CLAUDE_CODE_USE_BEDROCK", "0"], ["CLAUDE_CODE_USE_POWERSHELL_TOOL", "1"], ["AWS_REGION", "x"], ["AWS_PROFILE", "x"], ["AWS_SESSION_TOKEN", "x"]] as const) {
+      const env = { [k]: v };
+      expect([await changed({ env }), (await parts({ env })).gateway], k).toEqual(["", false]);
+    }
+    const bedrock = await parts({ env: { CLAUDE_CODE_USE_BEDROCK: "1" } });
+    expect(bedrock.gateway).toBe(true);
+    expect((await parts({ env: { CLAUDE_CODE_USE_BEDROCK: "1", AWS_REGION: "x" } })).mark).not.toBe(bedrock.mark);
+    expect((await parts({ env: { CLAUDE_CODE_USE_BEDROCK: "1", AWS_PROFILE: "x" } })).parts.account).not.toBe(bedrock.parts.account);
     expect((await parts({ env: { CLAUDE_CODE_OAUTH_TOKEN: "một" } })).mark).not.toBe((await parts({ env: { CLAUDE_CODE_OAUTH_TOKEN: "hai" } })).mark);
     expect(await changed({ env: { ANTHROPIC_MODEL: "x" } })).toBe("model");
     writeCli({ env: { SEEN: seenBy, ANTHROPIC_BASE_URL: "https://a.invalid" } });
@@ -111,6 +120,8 @@ describe("sessionReviewRuntime: AI đang cấu hình của app (203 AC-3)", () =
     expect(gateway).not.toBe(base);
     settings({ env: { ANTHROPIC_BASE_URL: "https://c.invalid" } });
     expect(await mark()).not.toBe(gateway);
+    settings({ apiKeyHelper: "lay-key" });
+    expect(await mark()).not.toBe(base);
     settings({});
     const file = path.join(root, `settings-${n}.json`);
     writeFileSync(file, JSON.stringify({ env: { ANTHROPIC_BASE_URL: "https://b.invalid" } }));

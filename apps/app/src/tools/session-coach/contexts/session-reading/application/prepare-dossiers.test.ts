@@ -543,6 +543,18 @@ describe("dữ liệu để chọn session và để code viết phát hiện (2
     expect(r.facts.commands.find((c) => c.label === "pnpm test [một phần]")).toMatchObject({ runs: 3, reds: 3, longestLoop: 1 });
   });
 
+  it("vòng đỏ chỉ đếm lần đỏ của đúng lệnh đó, và của session chính", async () => {
+    const narrowed = log(1).user().claude(1).red("pnpm test", 3).edit().red("pnpm test a.test.ts", 1).edit().red("pnpm test a.test.ts", 1).edit().bash("pnpm test", 3, "Tests  9 passed (9)").claude(1);
+    const [whole] = open(await prepare([{ log: narrowed }])).facts.commands.filter((c) => c.label === "pnpm test");
+    expect(whole).toMatchObject({ runs: 2, reds: 1, longestLoop: 1 });
+    const main = log(1).user().claude(1).bash("pnpm test", 6, "Tests  9 passed (9)").agent("reader", "đọc giúp", 30).claude(1);
+    const inside = log(1, 8, { isSidechain: true, agentId: "a1" }).red("pnpm test", 3).edit().red("pnpm test", 3).edit().red("pnpm test", 3);
+    const other = log(2, 100).user().claude(1).bash("pnpm test", 6, "Tests  9 passed (9)").agent("reader", "đọc giúp", 30).claude(1);
+    const otherInside = log(2, 108, { isSidechain: true, agentId: "a2" }).red("pnpm test", 3).edit().red("pnpm test", 3).edit().red("pnpm test", 3);
+    const r = open(await prepare([{ log: main }, { log: inside, agent: "a1" }, { log: other }, { log: otherInside, agent: "a2" }]));
+    expect(r.facts.commands.find((c) => c.label === "pnpm test")).toMatchObject({ runs: 1, reds: 0, longestLoop: 0, others: 1, othersRed: 0 });
+  });
+
   it("agent: đếm theo từng tên, chỉ lần session chính gọi, chỉ dự án này", async () => {
     const calls = (n: number, at: number, type: string, minutes: number, o: { cwd?: string } = {}) => log(n, at, o).user().claude(6).agent(type, "đọc giúp", minutes).claude(2);
     const files = [{ log: calls(1, 5_000, "Explore", 12) }, { log: calls(2, 3_000, "Explore", 11) }, { log: calls(3, 1_000, "Plan", 30) }, { log: calls(4, 0, "Explore", 30, { cwd: "/w/shop" }), project: "-w-shop" }];

@@ -32,7 +32,7 @@ export function setupProblemText(p: SetupProblem, platform: string): string {
     case "term_note":
       return `${at}: dòng bắt đầu bằng # nên từ này sẽ không được che. Là từ cần che thì bỏ dấu #; là ghi chú thì xoá dòng.`;
     case "term_brackets":
-      return `${at}: có dấu ngoặc nên không rõ phải che chữ nào. Chỉ ghi từ cần che, mỗi dòng một từ.`;
+      return `${at}: có dấu ngoặc, gạch ngang, hai chấm hay dấu bằng nên không rõ phải che chữ nào. Chỉ ghi từ cần che, mỗi dòng một từ; ghi chú thì để sau dấu #.`;
     case "term_unusable":
       return `${at}: chỉ có một chữ cái hoặc dấu câu nên không che được. Ghi cả từ.`;
     case "term":

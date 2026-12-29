@@ -13,9 +13,9 @@ export interface CommandPart {
   readonly quotes: ReadonlyArray<readonly [number, number]>;
 }
 
-const REMOTE = /^\s*(?:\w+=\S*\s+|sudo\s+|time\s+)*(?:docker(?:-compose)?|podman|kubectl|ssh|scp|rsync|sftp)\s/;
+const REMOTE = /^\s*(?:\w+=\S*\s+|sudo\s+|time\s+|timeout\s+(?:-\S+\s+)*\S+\s+)*(?:docker(?:-compose)?|podman|kubectl|ssh|scp|rsync|sftp)\s/;
 /** `bash -c "…"`, `eval "…"`, `watch "…"`: chữ trong nháy là lệnh, không phải câu. */
-const SCRIPT = /((?:^|[\s;&|(/])(?:(?:ba|z|da)?sh(?:\s+-{1,2}[\w-]+)*\s+-\w*c|eval|watch(?:\s+-{1,2}\S+(?:\s+[\d.]+)?)*)\s+)(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/g;
+const SCRIPT = /((?:^|[\s;&|(/])(?:(?:ba|z|da)?sh(?:\s+-{1,2}[\w-]+(?:\s+pipefail)?)*\s+-\w*c|(?:pwsh|powershell)(?:\.exe)?(?:\s+-\w+)*\s+-[cC](?:ommand)?|eval|watch(?:\s+-{1,2}\S+(?:\s+[\d.]+)?)*)\s+)(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/g;
 
 /** Mở lệnh trong nháy thành một shell con. Lệnh chạy ở máy khác hay container thì để nguyên: đường dẫn trong đó không phải của máy này. */
 export function opened(command: string): string {

@@ -35,6 +35,12 @@ describe("che câu gửi AI (212 AC-2, AC-3)", () => {
     "I've fixed the failing tests and pushed. Should I open the pull request now?",
     "違います。テストを3回実行してから、PR57をマージしてください",
     // Từng bị giữ lại hay che nhầm
+    "mk cần dùng chung component này",
+    "mk muốn dùng zod thay cho react",
+    "mk cần nhập dữ liệu mẫu trước",
+    "thêm key mới vào file i18n là được",
+    "key mới trong bảng orders là gì",
+    "trang mã đăng nhập là trang nào",
     "code của mình bị mất rồi, sao lại xoá?",
     "đã pass 12 test, còn 3 cái. All 340 tests pass now.",
     "pass the id as a prop instead, and pin the dependency version please",

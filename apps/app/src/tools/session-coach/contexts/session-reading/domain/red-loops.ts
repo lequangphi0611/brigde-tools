@@ -32,6 +32,8 @@ interface Open {
   /** Lần chạy gần nhất chọn gì: chỉ chạy lại **đúng** thứ đó mà không sửa mới là chạy lại vô ích. */
   lastKey: string;
   reds: number;
+  ownReds: number;
+  readonly inAgent: boolean;
   withoutEdit: number;
 }
 
@@ -49,7 +51,7 @@ export function redLoops(runs: readonly LoopRun[], edits: readonly EditSpan[], s
   const open = new Map<string, Open>();
   const out: RedLoop[] = [];
   const close = (key: string, o: Open, end: number, closed: boolean): void => {
-    out.push({ label: o.label, start: o.start, end, ms: activeMs(totalsIn(segments, o.start, end)), reds: o.reds, closed, withoutEdit: o.withoutEdit });
+    out.push({ label: o.label, start: o.start, end, ms: activeMs(totalsIn(segments, o.start, end)), reds: o.reds, ownReds: o.ownReds, inAgent: o.inAgent, closed, withoutEdit: o.withoutEdit });
     open.delete(key);
   };
   const editing = runs.filter((r) => r.mayEdit);
@@ -67,9 +69,10 @@ export function redLoops(runs: readonly LoopRun[], edits: readonly EditSpan[], s
     const key = JSON.stringify([r.lane, ...r.checks.map((c) => [c.base, c.place, c.select])]);
     if (run.outcome === "failed") {
       const mine = open.get(key) ?? [...open.values()].find((o) => narrows(r, o));
-      if (mine === undefined) open.set(key, { label: run.label, lane: r.lane, needs: r.checks, start: run.start, last: end, lastKey: key, reds: 1, withoutEdit: 0 });
+      if (mine === undefined) open.set(key, { label: run.label, lane: r.lane, needs: r.checks, start: run.start, last: end, lastKey: key, reds: 1, ownReds: 1, inAgent: run.inAgent, withoutEdit: 0 });
       else if (run.start >= mine.last) {
         mine.reds++;
+        if (run.label === mine.label) mine.ownReds++;
         again(mine, r, key, end);
       }
       continue;

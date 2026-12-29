@@ -12,7 +12,7 @@ export interface CommandFact {
   readonly stopped: number;
   /** Số lần đỏ, chỉ của lệnh kiểm. */
   readonly reds: number;
-  /** Vòng đỏ dài nhất: đỏ, sửa, chạy lại đúng phần đó. Ba file khác nhau mỗi file đỏ một lần thì là 1. */
+  /** Vòng đỏ dài nhất của session chính: đỏ, sửa, chạy lại đúng phần đó. Ba file khác nhau mỗi file đỏ một lần thì là 1. */
   readonly longestLoop: number;
   /** Số session khác có chạy lệnh này. */
   readonly others: number;

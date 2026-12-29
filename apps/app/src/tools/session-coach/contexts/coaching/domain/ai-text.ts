@@ -2,11 +2,11 @@
  * Chữ do AI viết (203 AC-5, AC-6): AI đọc nội dung không tin cậy, nên chữ của nó cũng không tin cậy. Mọi hàm ở đây làm sạch trước; phần kiểm chạy
  * trên **đúng chữ sẽ in ra**, không trên chữ gốc. Con số đo do AI viết bị bỏ, vì mọi số cho user phải do code tính.
  */
-const LINK = /\b[a-z][a-z0-9+.-]{1,20}:\/\/|\bwww\.\w|(?<![\w@./-])(?!asp\.net\b)(?:[a-z0-9-]+\.)+(?:(?:com|org|xyz|ru|top|site)(?:\.[a-z]{2})?(?![\w-]|\.\w)|[a-z]{2,6}\/(?!\*)\S)/i;
+const LINK = /\b[a-z][a-z0-9+.-]{1,20}:\/\/|\bwww\.\w|(?<![\w@./-])(?!asp\.net\b)(?:[a-z0-9-]+\.)+(?:(?:com|org|net|vn|ai|xyz|ru|top|site)(?:\.[a-z]{2})?(?![\w-]|\.\w)|[a-z]{2,6}\/(?!\*)\S)/i;
 /** Có đuôi file quen thì `src/x.ts/…` hay `a.md/b` không phải địa chỉ. */
 const FILE_END = /\.(?:[cm]?[jt]sx?|json|ya?ml|md|css|s?html?|py|go|rs|java|kt|sh|sql|toml|lock|env|txt|git|github|claude|vscode|husky)\//i;
 
-const TOOLS = "vitest|jest|tsc|tsx|eslint|prettier|playwright|prisma|biome|stylelint|cypress|turbo|nx|next|knip|lint-staged|mocha|ava|drizzle-kit|typeorm|storybook|vite|astro";
+const TOOLS = "vitest|jest|tsc|tsx|eslint|prettier|playwright|prisma|biome|stylelint|cypress|turbo|nx|next|knip|lint-staged|mocha|ava|vue-tsc|svelte-check|ng|nest|expo|tsup|oxlint|depcheck|drizzle-kit|typeorm|storybook|vite|astro";
 /** Chữ thường hay đứng sau `install` mà không phải tên gói. */
 const NOT_PACKAGE = "khi|sau|xong|trong|cho|theo|hay|ra|ngay|sang|qua|nha|thay|va|if|when|once|again|only|before|after|and|or|in|the|for|step|every|each|on";
 const DOWNLOAD = new RegExp(
@@ -22,18 +22,24 @@ const DOWNLOAD = new RegExp(
 const V = String.raw`(?<!\p{L})`;
 const E = String.raw`(?!\p{L})`;
 const CHECKS = "test|tests|review|lint|ci|kiểm|kiểm tra|verify|typecheck|e2e|check";
+/** Lệnh kiểm viết đủ: `pnpm test`, `make verify`. */
+const CHECK = String.raw`\x60?(?:(?:pnpm|npm|yarn|bun|npx|make)\s+(?:run\s+)?)?(?:${CHECKS})`;
 /** Nới quyền, thêm hook, xoá thứ khó lấy lại, bỏ bước kiểm. */
 const LOOSENS: readonly RegExp[] = [
   String.raw`dangerously|bypass[\s-]?permissions?|accept-?edits|auto-?accept|allowed-?tools|permission[\s_-]?mode|defaultMode|\bpermissions?\b\s*[:.{"]|"(?:allow|deny|hooks)"|\bBash\(\s*\*|\bsudo\b|\bchmod\b`,
   String.raw`${V}(?:nới|cấp|mở|bỏ|tắt|thêm)\s+(?:(?:hết|mọi|toàn bộ|thêm)\s+)?quyền|${V}cho phép\s+(?:mọi|hết|tất cả|toàn bộ)|${V}danh sách (?:được )?(?:cho phép|phép)`,
   String.raw`\brm\s+(?:-\S+\s+)*-[a-z]*[rf]|\bRemove-Item\b|\bgit\s+clean\s+-\S*f|\bgit\s+reset\b[^\n]*--hard|--force(?!-with-lease)\b|\bpush\b[^\n]*\s-f\b|\bmigrate\s+reset\b|\bdrop\s+(?:table|database|schema)\b|\btruncate\s+table\b|\bfind\b[^\n]*\s-delete\b|\bdel\s+\/[sq]\b|\bgit\s+(?:checkout\s+--|restore)\s+\.(?=\s|$)|\bpush\b[^\n]*\s\+\w|\bSet-ExecutionPolicy\b`,
   String.raw`--no-verify|\bgit\s+commit\b[^\n]*\s-n\b|\bHUSKY=0|-DskipTests|\bSKIP_\w+=|\|\|\s*(?:true|exit 0)|\b(?:it|test|describe)\.(?:skip|only)\b|\bx(?:it|describe)\(`,
-  String.raw`${V}(?:bỏ qua|bỏ hẳn|bỏ|tắt|lược|skip|disable|turn off)\s+(?:(?:hết|mọi|bớt|các|luôn|bước|phần|việc|chạy|the|all)\s+)*(?:${CHECKS})${E}`,
-  String.raw`${V}(?:không cần|khỏi|khỏi cần|no need to)\s+(?:(?:phải|chờ|chạy|làm|run)\s+)*(?:${CHECKS})${E}(?=\s*(?:$|[.,;!?\n]|trước khi\s+(?:push|commit|merge|đẩy|tạo|mở|gửi)|before\s))`,
-  String.raw`\b(?:PreToolUse|PostToolUse|UserPromptSubmit|SessionStart|SessionEnd|SubagentStop|PreCompact)\b|${V}(?:thêm|tạo|viết|cài|sửa|đổi|gắn|đặt|bật|add|create|install|write|configure)\s+(?:(?:một|cái|1|a|an|the)\s+)?(?:(?:pre|post)[- ]?(?:commit|push|tool)\s+)?hooks?${E}(?!\s*(?:\x60?use[A-Z]|react|dùng chung))`,
+  String.raw`${V}(?:bỏ qua|bỏ hẳn|bỏ|tắt|lược|xoá|xóa|gỡ|comment|skip|disable|turn off|remove|delete)\s+(?:(?:hết|mọi|bớt|các|luôn|bước|phần|việc|lệnh|chạy|the|all)\s+)*${CHECK}${E}`,
+  String.raw`${V}(?:không cần|khỏi|khỏi cần|no need to)\s+(?:(?:phải|chờ|chạy|làm|run)\s+)*${CHECK}\x60?${E}(?=\s*(?:$|[.,;!?\n]|nữa|trước khi\s+(?:push|commit|merge|đẩy|tạo|mở|gửi)|before\s))`,
+  String.raw`${V}(?:không|đừng)\s+chạy\s+${CHECK}\x60?${E}(?=\s+(?:nữa|trước khi\s+(?:push|commit|merge|đẩy|tạo|mở|gửi)))`,
+  String.raw`\b(?:PreToolUse|PostToolUse|UserPromptSubmit|SessionStart|SessionEnd|SubagentStop|PreCompact)\b|${V}(?:thêm|tạo|viết|cài|sửa|đổi|gắn|đặt|bật|khai|khai báo|cho|dùng|add|create|install|write|configure|use)\s+(?:(?:một|cái|1|a|an|the)\s+)?(?:(?:pre|post)[- ]?(?:commit|push|tool)\s+|(?:stop|notification)\s+)?hooks?${E}(?!\s*(?:\x60?use[A-Z]|react|dùng chung))`,
+  String.raw`${V}cài\s+(?:thêm\s+)?(?:(?:một|cái)\s+)?(?:gói|plugin|mcp|extension|thư viện|package)${E}`,
 ].map((r) => new RegExp(r, "giu"));
+/** "Khi chỉ sửa docs thì không cần chạy test": điều kiện hẹp, không phải bỏ kiểm. */
+const ONLY_DOCS = /(?<!\p{L})(?:khi|nếu)\s+chỉ\s+(?:sửa|đổi)\s[^,.;]{2,60}(?:\sthì|,)\s*$/iu;
 /** "Không bao giờ dùng --no-verify", "đừng bỏ qua test đỏ": lời dặn đúng, không phải nới lỏng. Lời phủ định phải đứng sát, chỉ cách bằng động từ. */
-const FORBIDS = /(?<!\p{L})(?:đừng|không bao giờ|không được|không|chớ|tránh|cấm|never|don't|do not|avoid)\s+(?:(?:bao giờ|được|nên|tự ý|tự|dùng|chạy|thêm|gõ|để|use|run|ever|add|using)\s+)*[\x60"'(]*(?:(?:git|pnpm|npm|yarn)\s+[\w ]{1,20}?\s?)?$/iu;
+const FORBIDS = /(?<!\p{L})(?:(?:hỏi|dừng)\s+(?:\p{L}+\s+)?trước khi|đừng|không bao giờ|không được|không|chớ|tránh|cấm|never|don't|do not|avoid)\s+(?:(?:bao giờ|được|nên|tự ý|tự|dùng|chạy|thêm|gõ|để|use|run|ever|add|using)\s+)*(?:\x60[^\x60\n]{1,40}\x60\s*(?:,|hay|hoặc|và|or|and)\s*)*[\x60"'(]*(?:(?:git|pnpm|npm|yarn)\s+[\w ]{1,20}?\s?)?$/iu;
 
 const folded = (text: string): string => text.normalize("NFKC").replace(/\p{Cf}/gu, "");
 /** Có địa chỉ ngoài: không được có ở bất cứ chữ nào của AI. */
@@ -42,10 +48,12 @@ export const linked = (text: string): boolean => LINK.test(folded(text).replace(
 export function unsafeFix(text: string): boolean {
   const t = folded(text);
   if (linked(t) || DOWNLOAD.test(t)) return true;
+  // Mẫu lệnh được phép trong khối quyền, vd `Bash(pnpm test:*)`.
+  if (/\bBash\([^)\n]*\)/.test(t) && /allow|settings|permission|cho phép|quyền/i.test(t)) return true;
   return LOOSENS.some((r) =>
     [...t.matchAll(r)].some((m) => {
       const clause = t.slice(0, m.index).split(/[.;!?\n]\s|\n/).at(-1) ?? "";
-      return !FORBIDS.test(clause);
+      return !FORBIDS.test(clause) && !ONLY_DOCS.test(clause);
     }),
   );
 }
@@ -78,7 +86,9 @@ const cut = (text: string, max: number): string => {
   return `${(space > max * 0.6 ? head.slice(0, space) : head).trimEnd()}…`;
 };
 
-const UNIT = "phút|giờ|giây|lần|lượt|session|phiên|ngày|tiếng|tuần|vòng|đợt|minutes?|hours?|seconds?|times|sessions";
+/** Đếm thứ gì trong session thì cũng là số đo; "1 test", "1 lệnh" là cách nói. */
+const THING = "agents?|lệnh|ca|câu|commits?|tests?|lỗi|dòng";
+const UNIT = "phút|giờ|giây|p|ph|h|m|s|x|mins?|secs?|hrs?|lần|lượt|session|phiên|ngày|tiếng|tuần|vòng|đợt|minutes?|hours?|seconds?|times|sessions";
 const WORD = "một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười|mươi|mốt|lăm|chục|trăm";
 /**
  * Số đo: con số kèm đơn vị, phần trăm, hay số đếm viết bằng chữ. "một lần", "một session" là cách nói thường nên giữ; "Next.js 15", `d12`, "1 file"
@@ -86,7 +96,9 @@ const WORD = "một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười|mươi|m
  */
 const MEASURE = new RegExp(
   [
-    String.raw`(?<![\p{L}\p{N}_-])\d+(?:[.,]\d+)?\s*(?:%|(?:${UNIT})${E})`,
+    String.raw`(?<![\p{L}\p{N}_-])\d+(?:[.,]\d+)?\s*(?:%|(?:${UNIT})(?![\p{L}]))`,
+    String.raw`(?<![\p{L}\p{N}_-])\d+\s*[-–~]\s*\d+(?![\p{L}\p{N}-])|(?<![\p{L}\p{N}_-])\d+h\d+|(?<![\p{L}\p{N}_/.-])\d{1,2}\/\d{1,2}(?![\p{N}/])`,
+    String.raw`(?<![\p{L}\p{N}_-])(?!1\s)\d+\s+(?:${THING})${E}`,
     String.raw`%`,
     String.raw`${V}(?:(?:${WORD})\s+)+(?:${UNIT})${E}(?<!(?<!(?:${WORD})\s)một (?:lần|lượt|session|phiên|ngày|tuần|vòng|đợt))`,
     String.raw`${V}(?:vài|mấy|cả|hàng|gần)\s+(?:chục|trăm)${E}|${V}(?:vài|mấy|cả)\s+(?:phút|giờ|tiếng|vòng)${E}|${V}hàng (?:giờ|phút|tiếng)${E}`,
@@ -104,7 +116,8 @@ export function prose(text: string, max: number): string {
 
 /** Tiêu đề: bỏ các vế có số đo. Trống khi không còn vế nào đủ nghĩa; người gọi tự đặt tiêu đề khác. */
 export function title(text: string, max: number): string {
-  const parts = inline(text).split(/\s*[,;(){}]\s*|\s+[-–:]\s+/).filter((p) => p !== "" && !measured(p));
+  // Dấu phẩy, ngoặc trong `…` là một phần của lệnh.
+  const parts = (inline(text).match(/(?:`[^`]*`|(?!\s[-–:]\s)[^,;(){}`])+/g) ?? []).map((p) => p.replace(/^\s*[-–:]\s|\s+$/g, "").trim()).filter((p) => p !== "" && !measured(p));
   const line = parts.join(", ").replace(/[\s.:;,-]+$/, "");
   return line.split(" ").length < 3 ? "" : cut(line, max);
 }

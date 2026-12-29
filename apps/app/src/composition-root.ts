@@ -2051,10 +2051,12 @@ type RecipientParts = ReviewRecipient["parts"];
 /** Mã băm ngắn: so được có đổi không, không đọc ngược được giá trị. */
 const shortHash = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 8);
 /** Biến môi trường quyết định Claude CLI gửi tới đâu, bằng model nào, bằng tài khoản nào. Biến khác không làm đổi nơi nhận. */
+const CLOUD = /^(?:AWS_|CLOUD_ML_REGION$|ANTHROPIC_(?:VERTEX|BEDROCK|FOUNDRY)_)/i;
+const USES_CLOUD = /^CLAUDE_CODE_USE_(?:BEDROCK|VERTEX|FOUNDRY|MANTLE)$/i;
 const CLI_ROUTE: Readonly<Record<Exclude<keyof RecipientParts, "way">, RegExp>> = {
   model: /^ANTHROPIC_(?:\w+_)?MODEL$/i,
-  account: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*(?:TOKEN|KEY|HEADERS|PROJECT_ID)|CLAUDE_CONFIG_DIR|AWS_(?:PROFILE|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN|BEARER_TOKEN_BEDROCK))$/i,
-  address: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*URL|CLAUDE_CODE_USE_\w+|AWS_(?:DEFAULT_)?REGION|CLOUD_ML_REGION|ANTHROPIC_FOUNDRY_RESOURCE|(?:HTTPS?|ALL)_PROXY)$/i,
+  account: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*(?:TOKEN|KEY|HEADERS|PROJECT_ID)|CLAUDE_CONFIG_DIR|AWS_(?:PROFILE|BEARER_TOKEN_BEDROCK))$/i,
+  address: /^(?:(?:ANTHROPIC|CLAUDE_CODE)_\w*URL|CLAUDE_CODE_USE_(?:BEDROCK|VERTEX|FOUNDRY|MANTLE)|AWS_(?:DEFAULT_)?REGION|CLOUD_ML_REGION|ANTHROPIC_FOUNDRY_RESOURCE|(?:HTTPS?|ALL)_PROXY)$/i,
 };
 
 /** Phần định tuyến của một file cài đặt Claude Code: biến môi trường, model, lệnh lấy key. File thiếu hay hỏng thì coi như không có gì. */
@@ -2080,11 +2082,14 @@ function cliRecipient(config: { readonly command: string; readonly args: readonl
   const flag = claudeSettings(() => (given === null ? "{}" : given.trimStart().startsWith("{") ? given : readFileSync(given, "utf8")));
   const base = { ...env, ...config.env };
   const user = claudeSettings(() => readFileSync(path.join(base["CLAUDE_CONFIG_DIR"] || path.join(home, ".claude"), "settings.json"), "utf8"));
-  const route = Object.entries({ ...base, ...user.env, ...flag.env }).filter(([, v]) => v !== undefined && v !== "");
+  const all = Object.entries({ ...base, ...user.env, ...flag.env }).filter(([k, v]) => v !== undefined && v !== "" && !(USES_CLOUD.test(k) && /^(?:0|false|no|off)$/i.test(String(v))));
+  // Biến của AWS hay Google chỉ định tuyến khi Claude Code đi qua đó; máy dev hay có sẵn chúng cho việc khác.
+  const cloud = all.some(([k]) => USES_CLOUD.test(k));
+  const route = all.filter(([k]) => cloud || !CLOUD.test(k));
   const of = (part: keyof typeof CLI_ROUTE): ReadonlyArray<readonly [string, unknown]> => route.filter(([k]) => CLI_ROUTE[part].test(k)).map(([k, v]) => [k.toUpperCase(), v] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   // Model đang chọn trong phiên Claude Code hằng ngày của admin thì không tính, không thì mỗi lần đổi model để làm việc lại bị hỏi.
   const parts: RecipientParts = { way: shortHash(["claude-cli", config.command, own]), address: shortHash(of("address")), model: shortHash([flags["--model"], flag.model, of("model")]), account: shortHash([of("account"), flag.helper, user.helper]) };
-  const gateway = route.some(([k]) => /_BASE_URL$|^CLAUDE_CODE_USE_/i.test(k));
+  const gateway = cloud || route.some(([k]) => /^ANTHROPIC_(?:\w+_)?BASE_URL$/i.test(k));
   return { mark: shortHash(parts), provider: "claude-cli", gateway, parts, maxChars: config.maxInputChars };
 }
 
@@ -2127,7 +2132,7 @@ export function sessionReviewRuntime(options: SessionReviewRuntimeOptions = {}):
     }
     if (credential !== null) {
       const provider = new AnthropicApiProvider({ defaultTimeoutMs: SESSION_REVIEW_TIMEOUT_MS, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS, ...(options.fetch === undefined ? {} : { fetch: options.fetch }) });
-      const parts: RecipientParts = { way: shortHash("anthropic-api"), address: shortHash(credential.baseUrl), model: shortHash(credential.model), account: shortHash("app") };
+      const parts: RecipientParts = { way: shortHash("anthropic-api"), address: shortHash(credential.baseUrl), model: shortHash(credential.model), account: shortHash(credential.token) };
       return { ok: true, provider, credential, recipient: { mark: shortHash(parts), provider: "anthropic-api", gateway: true, parts, maxChars: null } };
     }
     const app = loadAppConfig({ dataDir, readFile: (p) => readFileSync(p, "utf8"), platform, ...(options.defaultClaudeCliConfig === undefined ? {} : { defaultClaudeCliConfig: options.defaultClaudeCliConfig }) });

@@ -20,19 +20,23 @@ describe("số trong phát hiện do code tính (203 AC-7)", () => {
     const m = one({ reds: 6, longestLoop: 5, others: 7, othersSlow: 3, othersRed: 2 });
     expect(m.seen).toEqual([
       "Chờ `pnpm test` tổng 24 phút: chạy 6 lần, đỏ 6 lần. Số phút này có thể gồm cả lúc chờ bạn duyệt quyền.",
-      "Có vòng đỏ 5 lần liền trên cùng một phần: đỏ, sửa, chạy lại. 2 session khác cũng có vòng đỏ từ 3 lần với lệnh này.",
-      "3 trong 7 session khác có chạy lệnh này cũng chờ từ 5 phút trở lên.",
+      "Có một vòng đỏ 5 lần: đỏ, sửa, chạy lại đúng lệnh đó. 2 session khác cùng dự án cũng có vòng đỏ từ 3 lần với lệnh này.",
+      "3 trong 7 session khác cùng dự án có chạy lệnh này cũng chờ từ 5 phút trở lên.",
       "Cả session dài 1 giờ 14 phút, không kể lúc nghỉ.",
     ]);
-    expect([m.repeated, m.recheck]).toEqual([true, "số lần đỏ liền của `pnpm test` ở vài session sau có giảm không"]);
+    expect([m.repeated, m.recheck]).toEqual([true, "số lần `pnpm test` đỏ rồi phải chạy lại ở vài session sau có giảm không"]);
     expect(one({}).recheck).toBe("số phút chờ `pnpm test` ở vài session sau có giảm không");
   });
 
   it("chỉ nói \"cũng\" khi session này đúng là như vậy", () => {
     const m = one({ waitMs: 4 * MIN, reds: 0, others: 4, othersSlow: 4, othersRed: 4 });
     expect(m.seen.join()).not.toContain("cũng");
-    expect(m.seen).toContain("Session này chờ chưa tới 5 phút; 4 trong 4 session khác có chạy lệnh này thì chờ lâu hơn mức đó.");
+    expect(m.seen).toContain("Session này chờ chưa tới 5 phút; 4 trong 4 session khác cùng dự án có chạy lệnh này thì chờ lâu hơn mức đó.");
     expect(m.repeated).toBe(false);
+    // So trên số đã in: 4,8 phút in là "5 phút" thì không được nói "chưa tới 5 phút".
+    const near = one({ waitMs: 4.8 * MIN, others: 4, othersSlow: 4 }).seen.join(" ");
+    expect(near).toContain("tổng 5 phút");
+    expect(near).not.toContain("chưa tới 5 phút");
   });
 
   it("lặp lại nghĩa là cùng một chuyện ở từ 3 session", () => {
@@ -44,8 +48,8 @@ describe("số trong phát hiện do code tính (203 AC-7)", () => {
   });
 
   it("chưa có gì để so thì nói vậy; lệnh bị chặn hết vẫn có số", () => {
-    expect(one({}).seen).toContain("Chưa có session khác nào chạy lệnh này để so.");
-    expect(one({ others: 4 }).seen).toContain("4 session khác có chạy lệnh này, không session nào chờ từ 5 phút trở lên.");
+    expect(one({}).seen).toContain("Chưa có session khác nào cùng dự án chạy lệnh này để so.");
+    expect(one({ others: 4 }).seen).toContain("4 session khác cùng dự án có chạy lệnh này, không session nào chờ từ 5 phút trở lên.");
     expect(one({ runs: 0, stopped: 3, waitMs: 6 * MIN }).seen[0]).toContain("tổng 6 phút: không chạy được lần nào, 3 lần bị chặn hoặc bị từ chối.");
   });
 
@@ -66,7 +70,7 @@ describe("số trong phát hiện do code tính (203 AC-7)", () => {
 
   it("agent và tool khác", () => {
     const agent = (o: object) => seen([{ what: "agent", min: 9, label: "agent-1" }], { facts: { agents: [{ label: "agent-1", waitMs: 20 * MIN, runs: 2, others: 4, othersSlow: 2, ...o }] } });
-    expect([agent({}).seen[1], agent({}).repeated]).toEqual(["2 trong 4 session khác có gọi agent này cũng chờ từ 10 phút trở lên.", true]);
+    expect([agent({}).seen[1], agent({}).repeated]).toEqual(["2 trong 4 session khác cùng dự án có gọi agent này cũng chờ từ 10 phút trở lên.", true]);
     expect(agent({ waitMs: 9 * MIN }).repeated).toBe(false);
     expect(seen([{ what: "tool", min: 6, label: "web" }], {}).seen[0]).toBe("Chờ tool khác (web, MCP) ở các đoạn dưới đây: 6 phút. Chưa so được loại này với session khác.");
   });

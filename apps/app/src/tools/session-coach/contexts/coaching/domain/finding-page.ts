@@ -57,10 +57,10 @@ function named(text: string, aliases: ReadonlyMap<string, string>): string {
     const kind = alias.replace(/-\d+$/, "");
     const runner = RUNNERS.get(kind);
     if (runner === undefined) return name;
-    const command = text.slice(0, at).split(/[;&|`\n,(]|\s(?:rồi|và|hoặc|hay)\s/).at(-1) ?? "";
-    const already = runner.split(" ").every((w) => new RegExp(String.raw`(?<![\w-])${w}(?![\w-])`).test(command));
-    if (already) return name;
-    return new RegExp(String.raw`(?<![\w-])${kind}(?![\w-])`).test(command) ? `run ${name}` : `${runner} ${name}`;
+    // Chương trình đã đứng ngay trước, chỉ cách bằng tuỳ chọn của nó hay một bí danh khác: `make -C apps/web make-1`.
+    const before = new RegExp(String.raw`(?<![\w-])${kind}(( run)?(?: -{1,2}[\w-]+(?:[= ][\w./@-]+)?| [\w-]+-\d+)*( run)?) $`).exec(text.slice(0, at));
+    if (before === null) return `${runner} ${name}`;
+    return runner === kind || before[2] !== undefined || before[3] !== undefined ? name : `run ${name}`;
   });
 }
 

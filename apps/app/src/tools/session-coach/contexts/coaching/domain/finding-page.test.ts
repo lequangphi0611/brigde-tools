@@ -42,6 +42,7 @@ describe("trang phát hiện (203 AC-8)", () => {
     ["chạy make-1", "chạy make build-all"],
     ["make make-1", "make build-all"],
     ["make -C apps/web make-1", "make -C apps/web build-all"],
+    ["Chạy pnpm test trước khi chạy pnpm-3", "Chạy pnpm test trước khi chạy pnpm seed"],
     ["make-1 rồi make-12", "make build-all rồi make khac"],
     ["pnpm --filter web pnpm-3", "pnpm --filter web seed"],
     ["npm run npm-4", "npm run seed"],

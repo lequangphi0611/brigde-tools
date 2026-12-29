@@ -16,12 +16,14 @@ interface Subject {
 }
 
 const minutes = (ms: number): string => `${Math.round(ms / 60_000)} phút`;
+/** So trên số đã làm tròn như số in ra, để không có câu "chờ 5 phút" cạnh câu "chưa tới 5 phút". */
+const reaches = (ms: number, level: number): boolean => Math.round(ms / 60_000) * 60_000 >= level;
 
 /** So với session khác. Chỉ viết "cũng" khi chính session này đạt mức đó. */
 function compared(o: { readonly here: boolean; readonly slow: number; readonly others: number; readonly did: string; readonly level: string }): string {
-  if (o.others === 0) return `Chưa có session khác nào ${o.did} để so.`;
-  if (o.here) return o.slow === 0 ? `${o.others} session khác có ${o.did}, không session nào chờ từ ${o.level} trở lên.` : `${o.slow} trong ${o.others} session khác có ${o.did} cũng chờ từ ${o.level} trở lên.`;
-  return `Session này chờ chưa tới ${o.level}${o.slow === 0 ? "" : `; ${o.slow} trong ${o.others} session khác có ${o.did} thì chờ lâu hơn mức đó`}.`;
+  if (o.others === 0) return `Chưa có session khác nào cùng dự án ${o.did} để so.`;
+  if (o.here) return o.slow === 0 ? `${o.others} session khác cùng dự án có ${o.did}, không session nào chờ từ ${o.level} trở lên.` : `${o.slow} trong ${o.others} session khác cùng dự án có ${o.did} cũng chờ từ ${o.level} trở lên.`;
+  return `Session này chờ chưa tới ${o.level}${o.slow === 0 ? "" : `; ${o.slow} trong ${o.others} session khác cùng dự án có ${o.did} thì chờ lâu hơn mức đó`}.`;
 }
 
 /** Nhãn gom nhiều lệnh không gọi được tên: hai session cùng có nó không có nghĩa là cùng một lệnh. */
@@ -30,24 +32,24 @@ const VAGUE: ReadonlySet<string> = new Set(["other", "multi"]);
 function commandSubject(c: CommandFact): Subject {
   const vague = VAGUE.has(c.label);
   const name = vague ? "các lệnh tool không nhận ra tên" : `\`${c.label}\``;
-  const slow = c.waitMs >= LONG_WAIT_MS;
+  const slow = reaches(c.waitMs, LONG_WAIT_MS);
   const looped = c.longestLoop >= MANY_REDS;
   const runs = [c.runs === 0 ? "không chạy được lần nào" : `chạy ${c.runs} lần`, ...(c.reds === 0 ? [] : [`đỏ ${c.reds} lần`]), ...(c.stopped === 0 ? [] : [`${c.stopped} lần bị chặn hoặc bị từ chối`])].join(", ");
   return {
     ms: c.waitMs,
     seen: [
       `Chờ ${name} tổng ${duration(c.waitMs)}: ${runs}. Số phút này có thể gồm cả lúc chờ bạn duyệt quyền.`,
-      ...(looped ? [`Có vòng đỏ ${c.longestLoop} lần liền trên cùng một phần: đỏ, sửa, chạy lại.${c.othersRed === 0 || vague ? "" : ` ${c.othersRed} session khác cũng có vòng đỏ từ ${MANY_REDS} lần với lệnh này.`}`] : []),
+      ...(looped ? [`Có một vòng đỏ ${c.longestLoop} lần: đỏ, sửa, chạy lại đúng lệnh đó.${c.othersRed === 0 || vague ? "" : ` ${c.othersRed} session khác cùng dự án cũng có vòng đỏ từ ${MANY_REDS} lần với lệnh này.`}`] : []),
       ...(vague || c.runs === 0 ? [] : [compared({ here: slow, slow: c.othersSlow, others: c.others, did: "chạy lệnh này", level: minutes(LONG_WAIT_MS) })]),
     ],
     sessions: vague ? 1 : 1 + Math.max(slow ? c.othersSlow : 0, looped ? c.othersRed : 0),
-    recheck: looped && !vague ? `số lần đỏ liền của ${name} ở vài session sau có giảm không` : `số phút chờ ${name} ở vài session sau có giảm không`,
+    recheck: looped && !vague ? `số lần ${name} đỏ rồi phải chạy lại ở vài session sau có giảm không` : `số phút chờ ${name} ở vài session sau có giảm không`,
   };
 }
 
 function agentSubject(a: AgentFact): Subject {
   if (a.label === null) return { ms: a.waitMs, seen: [`Chờ nhiều agent chạy cùng lúc: ${duration(a.waitMs)}. Không tách được cho từng agent.`], sessions: 1, recheck: "số phút chờ agent ở vài session sau có giảm không" };
-  const slow = a.waitMs >= LONG_AGENT_MS;
+  const slow = reaches(a.waitMs, LONG_AGENT_MS);
   return {
     ms: a.waitMs,
     seen: [`Chờ agent \`${a.label}\` tổng ${duration(a.waitMs)}, gọi ${a.runs} lần.`, compared({ here: slow, slow: a.othersSlow, others: a.others, did: "gọi agent này", level: minutes(LONG_AGENT_MS) })],

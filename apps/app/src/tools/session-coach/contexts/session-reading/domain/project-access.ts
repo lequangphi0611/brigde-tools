@@ -37,6 +37,9 @@ export function parseAllowedProject(raw: string): AllowedProject {
 
 const within = (path: readonly string[], dir: readonly string[]): boolean => path.length >= dir.length && dir.every((s, i) => s === path[i]);
 
+/** `/mnt/c/Viec` ở WSL và `C:/Viec` ở Windows là một chỗ: chặn một thì phải chặn cả hai. */
+const oneDrive = (path: readonly string[]): readonly string[] => (path[0] === "mnt" && path[1]?.length === 1 ? [`${path[1]}:`, ...path.slice(2)].map((s) => s.toLowerCase()) : path);
+
 /** Không có `/var/www`, `/srv`: chỗ hay đặt dự án. */
 const SYSTEM = new Set(["tmp", "etc", "usr", "opt", "proc", "dev", "bin", "sbin", "lib", "lib64", "sys", "nix", "snap", "run"]);
 /** Thư mục hệ thống, thư mục tạm, cấu hình trong thư mục người dùng: không phải dự án nào. */
@@ -132,8 +135,9 @@ export class ProjectAccess {
 
   /** Dòng nói cụ thể hơn thì thắng; ngang nhau thì là không cho. */
   private allows(path: readonly string[]): boolean {
-    const deepest = (dirs: ReadonlyArray<readonly string[]>): number => Math.max(0, ...dirs.filter((dir) => within(path, dir)).map((dir) => dir.length));
-    return deepest(this.allowed) > deepest(this.denied);
+    const at = oneDrive(path);
+    const allowed = Math.max(0, ...this.allowed.filter((dir) => within(path, dir)).map((dir) => oneDrive(dir).length));
+    return allowed > Math.max(0, ...this.denied.map(oneDrive).filter((dir) => within(at, dir)).map((dir) => dir.length));
   }
 
   /** Dòng này có nằm trong dự án được phép không; để biết có nên giữ chữ của nó. */
@@ -285,6 +289,14 @@ export class ProjectAccess {
       .replace(/"(~|\.)"(?=[\\/])/g, "$1")
       .replace(/\b(cd|pushd)((?:[^\S\n]+(?:--|-[LPe]{1,3}|\d?>&?[^\s;&|]*))+)(?=[^\S\n]+\S)/g, "$1")
       .replace(/(?<![\w./\\])(?:\.[\\/])+(?=\.\.(?:[\\/]|\s|$))/g, "");
+    // `cat khach/a.ts` khi đứng ở thư mục cha: không có `./` nên không giống một đường dẫn, chỉ nhận ra được nhờ đúng tên thư mục không được chọn.
+    const here0 = cwd === null ? null : oneDrive(normal(splitPath(cwd)));
+    for (const dir of here0 === null ? [] : this.denied) {
+      const path = oneDrive(dir);
+      if (!within(path, here0 as readonly string[]) || path.length === (here0 as readonly string[]).length) continue;
+      const name = path.slice((here0 as readonly string[]).length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]");
+      if (new RegExp(`(?:^|[\\s"'=(])${name}(?=[\\\\/\\s"';&|)]|$)`, "i").test(command)) this.refuse(sessions, "outside_file", dir);
+    }
     const own = cwd === null ? "" : normal(splitPath(cwd)).slice(0, homeDepth(splitPath(cwd))).join("/");
     const parts = commandParts(command);
     let n = 0;

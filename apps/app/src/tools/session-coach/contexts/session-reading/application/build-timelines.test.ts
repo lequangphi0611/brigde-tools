@@ -60,7 +60,7 @@ describe("một session từ nhận task tới PR (211)", () => {
       ["pnpm test", "passed", 4],
       ["git push + gh pr create", "passed", 1],
     ]);
-    expect(t.loops).toEqual([{ label: "pnpm test", start: expect.any(Number), end: expect.any(Number), ms: expect.any(Number), reds: 2, closed: true, withoutEdit: 0 }]);
+    expect(t.loops).toEqual([{ label: "pnpm test", start: expect.any(Number), end: expect.any(Number), ms: expect.any(Number), reds: 2, ownReds: 2, inAgent: false, closed: true, withoutEdit: 0 }]);
     expect(Math.round((t.loops[0]?.ms ?? 0) / M)).toBe(13);
     expect(t.pullRequests).toEqual([{ code: expect.any(String), from: expect.any(Number), at: expect.any(Number), evidence: "created" }]);
     expect(b.items).toHaveLength(1);

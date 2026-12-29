@@ -79,6 +79,10 @@ export interface RedLoop {
   /** Thời gian của session chính từ lần đỏ đầu tới lúc xanh (hoặc lần chạy cuối), trừ lúc nghỉ. */
   readonly ms: number;
   readonly reds: number;
+  /** Phần trong `reds` là lần chạy đúng `label`; phần còn lại là lúc chạy riêng một vài file để sửa. */
+  readonly ownReds: number;
+  /** Vòng của một agent, không phải của session chính. */
+  readonly inAgent: boolean;
   /** Đã thấy **chính lệnh này**, trên phần đó hoặc cả bộ, xanh lại. `false` không có nghĩa là bỏ dở: có thể một lệnh khác (`make verify`) đã xanh. */
   readonly closed: boolean;
   /** Số lần chạy lại đúng thứ vừa chạy mà không thấy sửa gì ở giữa. */

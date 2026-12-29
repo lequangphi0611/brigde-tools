@@ -3,7 +3,7 @@ import type { CommandRun, RunOutcome, SessionTimeline } from "../../../shared/ti
 import { activeMs } from "./lane-time.ts";
 
 const waited = (t: SessionTimeline, kind: "command" | "agent", label: string | null): number => t.segments.reduce((n, s) => (s.kind === kind && s.label === label ? n + s.ms : n), 0);
-const longestLoop = (t: SessionTimeline, label: string): number => Math.max(0, ...t.loops.filter((l) => l.label === label).map((l) => l.reds));
+const longestLoop = (t: SessionTimeline, label: string): number => Math.max(0, ...t.loops.filter((l) => l.label === label && !l.inAgent).map((l) => l.ownReds));
 const ran = (x: { readonly outcome: RunOutcome }): boolean => x.outcome !== "blocked" && x.outcome !== "refused";
 const runsOf = (t: SessionTimeline, label: string): readonly CommandRun[] => t.commands.filter((c) => c.label === label && !c.inAgent);
 

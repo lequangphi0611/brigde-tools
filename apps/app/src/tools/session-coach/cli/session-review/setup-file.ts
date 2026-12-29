@@ -101,14 +101,22 @@ function choice(text: string): SetupChoice | null {
   return mark === "" ? { on: false, path } : mark === "x" ? { on: true, path } : null;
 }
 
-/** Gõ kiểu nào thì ý cũng là "che chữ này": bỏ dấu đánh dấu, gạch đầu dòng, nháy; dấu phẩy ngăn các từ. */
+/** Số thứ tự, gạch đầu dòng, `[x]`: không phải một phần của từ. */
+const BULLET = /^(?:\[[^\]]*\]|\d{1,3}[.)]|[-+*•–—]+)\s+/;
+/**
+ * Gõ kiểu nào thì ý cũng là "che chữ này": bỏ dấu đầu dòng, nháy, chữ đậm và ghi chú sau `#`; dấu phẩy, tab, `|` ngăn các từ. `A/B`, "A và B" có thể là
+ * một tên hay hai tên, nên che cả cụm lẫn từng phần.
+ */
 function termsOf(text: string): readonly string[] {
+  const bare = (t: string): string => t.replace(/^[\s"'“”‘’「」『』`.*_]+|[\s"'“”‘’「」『』`.*_]+$/g, "");
   return text
-    .replace(/^\[[^\]]*\]\s*|^[-*•]\s+/, "")
-    .replace(/\s#\s.*$/, "")
-    .split(/[,;、，；]/)
-    .map((t) => t.replace(/^[\s"'“”‘’「」『』`.:]+|[\s"'“”‘’「」『』`.:]+$/g, ""))
-    .filter((t) => t !== "");
+    .replace(BULLET, "")
+    .replace(BULLET, "")
+    .replace(/\s#.*$/, "")
+    .split(/[,;、，；\t|・]/)
+    .map(bare)
+    .flatMap((t) => [t, ...t.split(/\s*\/\s*|\s+(?:và|với|and|&)\s+/i).map(bare).filter((p) => p !== t && isMaskable(p))])
+    .filter((t, i, all) => t !== "" && all.indexOf(t) === i);
 }
 
 export function parseSetup(text: string, platform: string): SetupResult {
@@ -124,7 +132,7 @@ export function parseSetup(text: string, platform: string): SetupResult {
     if (l.part === 3) {
       const found = termsOf(l.text);
       if (l.text.startsWith("#")) problems.push({ line: l.n, kind: "term_note" });
-      else if (found.some((t) => /[()[\]{}（）]/.test(t))) problems.push({ line: l.n, kind: "term_brackets" });
+      else if (found.some((t) => /[()[\]{}（）:=：]|->|→|\s[-–—]\s/.test(t))) problems.push({ line: l.n, kind: "term_brackets" });
       else if (found.length === 0 || !found.every(isMaskable)) problems.push({ line: l.n, kind: "term_unusable" });
       else if (found.some((t) => t.length > MAX_TERM_CHARS) || terms.size + found.length > MAX_TERMS) problems.push({ line: l.n, kind: "term" });
       else for (const t of found) terms.add(t);
@@ -133,8 +141,11 @@ export function parseSetup(text: string, platform: string): SetupResult {
     const c = choice(l.text);
     if (c === null) problems.push({ line: l.n, kind: "mark" });
     else if (!c.on) {
-      const r = l.part === 2 ? parseAllowedProject(c.path) : null;
-      if (r?.ok === true) denied.push(r.segments);
+      if (l.part !== 2) continue;
+      const r = parseAllowedProject(c.path);
+      if (r.ok) denied.push(r.segments);
+      // Không chọn cả thư mục người dùng thì không cần nói gì; đường dẫn không hiểu được thì có thể là chỗ admin muốn chặn.
+      else if (r.reason !== "too_broad") problems.push({ line: l.n, kind: "project", reason: r.reason });
     } else if (l.part === 1) {
       const r = parseSessionSource(c.path, platform);
       if (r.ok) sources.set(keyOf(r.source.path), r.source);

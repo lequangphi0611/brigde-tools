@@ -71,6 +71,8 @@ export class CoachFolder {
   async clear(keeps: (name: string) => boolean = () => false): Promise<number> {
     const gone = (await this.names()).filter((n) => !keeps(n));
     for (const n of gone) await rm(path.join(this.dir, n), { force: true });
+    // File tạm của lần ghi bị ngắt giữa chừng.
+    for (const n of await readdir(this.dir).catch(() => [])) if (n.endsWith(".tmp") && this.own.test(n.slice(0, -4))) await rm(path.join(this.dir, n), { force: true });
     // Còn file khác thì để nguyên thư mục.
     await rmdir(this.dir).catch(() => {});
     return gone.length;

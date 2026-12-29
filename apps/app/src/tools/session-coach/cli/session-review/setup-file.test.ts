@@ -59,18 +59,27 @@ describe("file cài đặt (203 AC-1, AC-2)", () => {
 
   it("dự án không đánh dấu được trả riêng, để thắng thư mục cha đã đánh dấu", () => {
     expect(parsed("== 2. x\n[x] /viec\n[ ] /viec/khach\n[ ] /home/an")).toMatchObject({ allowed: [["viec"]], denied: [["viec", "khach"]] });
+    // Dòng [ ] không hiểu được thì báo: im lặng nghĩa là thư mục đó vẫn được đọc.
+    for (const p of ["~/work/khach", "khach"]) expect(problems(`== 2. x\n[x] /viec\n[ ] ${p}`), p).toMatchObject([{ line: 3, kind: "project" }]);
   });
 
   it("từ phải che: gõ kiểu nào cũng ra đúng từ, tách theo dấu phẩy", () => {
     expect(parsed('== 3. x\nhoa mai, sao bien\n"Biển Xanh"\n[x] bimat\n- anh Tùng;\n林\nabc # khách cũ').terms).toEqual(["hoa mai", "sao bien", "Biển Xanh", "bimat", "anh Tùng", "林", "abc"]);
+    // Gõ có số thứ tự, gạch, in đậm, hai tên một dòng, tab, dấu chấm giữa của tiếng Nhật.
+    for (const line of ["1. Hoa Mai", "2) Hoa Mai", "+ Hoa Mai", "– Hoa Mai", "**Hoa Mai**", "Hoa Mai #khách", "Hoa Mai\tLan Anh", "Hoa Mai | Lan Anh", "Hoa Mai / Lan Anh", "Hoa Mai/Lan Anh", "Hoa Mai và Lan Anh"]) expect(parsed(`== 3. x\n${line}`).terms, line).toContain("Hoa Mai");
+    expect(parsed("== 3. x\n田中・鈴木").terms).toEqual(["田中", "鈴木"]);
+    for (const t of ["C#", "R&D", "Công ty A/B", "Mary-Jane"]) expect(parsed(`== 3. x\n${t}`).terms, t).toContain(t);
   });
 
   it("từ sẽ không che được thì báo dòng, không im lặng bỏ qua", () => {
-    expect(problems("== 3. x\n#hoa mai\nhoa mai (khách)\na\n--")).toEqual([
+    expect(problems("== 3. x\n#hoa mai\nhoa mai (khách)\na\n--\nhoa mai - khách\nkhách: hoa mai\nhoa mai => khách")).toEqual([
       { line: 2, kind: "term_note" },
       { line: 3, kind: "term_brackets" },
       { line: 4, kind: "term_unusable" },
       { line: 5, kind: "term_unusable" },
+      { line: 6, kind: "term_brackets" },
+      { line: 7, kind: "term_brackets" },
+      { line: 8, kind: "term_brackets" },
     ]);
   });
 
