@@ -67,6 +67,7 @@ Scenario: AC-10 Dòng nháp để đọc, không phải form
   When mai mở bảng nháp hôm nay
   Then mỗi dòng hiện gọn mã ticket, title, giờ và mô tả dạng chữ, không có ô nhập nào
   And mỗi dòng có sẵn nút bút "Sửa dòng N", không cần rê chuột mới thấy
+  And cạnh bút có sẵn nút "Xoá dòng N", bấm là xoá ngay, có Hoàn tác
   And dòng thiếu giờ, chưa có ticket, ngoài bộ rule hay bị lần kiểm trước chặn vẫn nói rõ ngay ở dạng đọc
 
 Scenario: AC-11 Bấm bút thì sửa ngay tại chỗ
@@ -151,7 +152,7 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 
 **Dạng đọc** (73px một dòng, app cũ 109px): lưới 20 | 1fr | 84 | 32, ngăn nhau bằng một đường kẻ. Hàng 1: số, mã (mono) và tiêu đề đậm, giờ, nút bút luôn hiện. Hàng 2: mô tả chữ thường, tối đa 3 hàng, nhãn "AI" ở cột số. Hàng 3 khi cần: câu đếm, ngoài bộ rule, chưa lưu, lỗi. Tiêu đề xuống dòng, không cắt.
 
-**Dạng sửa** (171px): nền `--surface-1`, nhãn nhỏ nằm trên viền ô, chữ mã không dịch ngang. Ô ticket và giờ; tiêu đề, câu đếm; ô mô tả; hàng nút Xong | Chuyển ngày | Xoá dòng (hai nút sau chỉ có ở dạng sửa).
+**Dạng sửa** (171px): nền `--surface-1`, nhãn nhỏ nằm trên viền ô, chữ mã không dịch ngang. Ô ticket và giờ; tiêu đề, câu đếm; ô mô tả; hàng nút Xong | Chuyển ngày (Chuyển ngày từng dòng chỉ có ở dạng sửa; nút xoá luôn hiện cạnh bút).
 
 **Chuyển động:** `height` và màu nền 160ms ease-out, ô mô tả và hàng nút `opacity` 120ms; đo chiều cao bằng JS rồi CSS transition. Bấm bút dòng khác thì đóng và mở cùng lúc, bù `scrollTop` để dòng vừa bấm đứng yên. Focus với `preventScroll`, mở xong mới `scrollIntoView({ block: "nearest" })`. Giảm chuyển động: đổi ngay, cuộn cũng không mượt.
 
@@ -191,4 +192,5 @@ Phương án đã loại: gắn title vào `GET /drafts` (D-1); một lần `sea
 | User chọn hướng | 2026-12-29 | "A đi": không gom nhóm, giữ thứ tự đã lưu, dòng nào cũng có tiêu đề ở cùng một chỗ, ticket lặp thì ghi số dòng và tổng giờ. Thay điểm "nhóm khi xem" và "dòng chưa có ticket ở cuối" đã duyệt trước đó; AC-2, AC-7, AC-9, D-6 đổi theo. Backend không đổi |
 | User thêm yêu cầu | 2026-12-29 | Dòng nháp gọn hơn: mặc định dạng đọc, bấm bút mới hiện form tại chỗ, không giật. Gộp vào 201 (cùng một dòng, tránh làm giao diện hai lần): AC-10 tới AC-13, D-7. Ảnh design gửi user xem trước khi khoá e2e |
 | 201f-2 Design, vòng 3 | 2026-12-29 | Agent `designer` vẽ lại dạng đọc và sửa tại chỗ. **Đang chờ user duyệt ảnh và bản bấm thử**; duyệt xong thì viết e2e 201, sửa và khoá lại 095, 096, 099, 114, 144, 192, 203 |
-| User góp ý trên canvas | 2026-12-29 | "Tôi nghĩ nên để tự động lưu nháp sau khi user ngừng nhập": AC-9, AC-12, AC-14, D-8. Còn chờ user: dáng dòng, Chuyển ngày và Xoá chỉ có khi đang sửa |
+| User góp ý trên canvas | 2026-12-29 | "Tôi nghĩ nên để tự động lưu nháp sau khi user ngừng nhập": AC-9, AC-12, AC-14, D-8. Còn chờ user: dáng dòng |
+| User góp ý trên canvas | 2026-12-29 | "Người dùng không biết vào edit mới xoá được, nên đặt icon xoá bên cạnh": nút xoá hiện sẵn cạnh bút (AC-10) |
