@@ -890,7 +890,7 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)",
   });
 });
 
-describe("luật context Số đo vận hành (220, 221, ADR-0086; L20)", () => {
+describe("luật context Số đo vận hành (220, 221, 222, ADR-0086; L20)", () => {
   const CTX = "contexts/monitoring";
   const specs = codeFiles
     .filter((f) => inDir(rel(f), CTX))
@@ -911,5 +911,18 @@ describe("luật context Số đo vận hành (220, 221, ADR-0086; L20)", () => 
   it("L20 ngoài migration và test, chỉ sqlite-error-log-repository.ts nhắc error_event, error_day", () => {
     const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /\berror_(event|day)\b/.test(readFileSync(path.join(SRC, p), "utf8")));
     expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-error-log-repository.ts`]);
+  });
+
+  it("L20 ngoài migration và test, chỉ sqlite-speed-repository.ts nhắc speed_hour, speed_day, machine_day", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /\b(speed_(hour|day)|machine_day)\b/.test(readFileSync(path.join(SRC, p), "utf8")));
+    expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-speed-repository.ts`]);
+  });
+
+  it("L20 (222) lớp đo của GitHub, Slack, lượt dịch không log, và chỉ composition root dùng", () => {
+    const wrappers = ["tools/translator/contexts/tracking/infrastructure/gh-cli/measured-github.ts", "tools/slack-catchup/contexts/catchup/infrastructure/slack-http/measured-slack.ts", "tools/translator/contexts/translation/infrastructure/measured-translator.ts"];
+    const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+    for (const p of wrappers) expect(read(p)).not.toMatch(/\blog\b|console\./);
+    const users = codeFiles.map(rel).filter((p) => !isTest(p) && !wrappers.includes(p) && /\bmeasured(GitHub|Slack|Translator)\b/.test(read(p)));
+    expect(users).toEqual(["composition-root.ts"]);
   });
 });

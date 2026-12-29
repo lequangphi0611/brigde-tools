@@ -18,8 +18,8 @@ export const CLIENT_ERROR_CODES = ["render_failed", "script_error", "promise_rej
 /** `<tên>-<mã băm 8 ký tự>.js:<dòng>:<cột>`, đúng dạng tên file Vite build ra (`apps/app/web/vite.config.ts`). */
 const CLIENT_ERROR_AT = /^[A-Za-z0-9_.-]{1,80}-[A-Za-z0-9_-]{8}\.js:\d{1,7}:\d{1,7}$/;
 
-/** Route đứng ngoài: luồng đẩy là kết nối dài; hai route số đo tự hỏng thì đã có dòng log riêng. */
-const UNWATCHED: ReadonlySet<string> = new Set(["/api/events", USAGE_PATH, CLIENT_ERROR_PATH]);
+/** Route đứng ngoài thống kê lỗi (221) và tốc độ (222): luồng đẩy là kết nối dài; hai route số đo tự hỏng thì đã có dòng log riêng. */
+export const UNWATCHED_ROUTES: ReadonlySet<string> = new Set(["/api/events", USAGE_PATH, CLIENT_ERROR_PATH]);
 
 /** Request đang được xử lý. Việc chạy nền do request khởi động vẫn thấy request đó sau khi đã trả lời (`open` = false). */
 interface RequestScope {
@@ -38,7 +38,6 @@ export interface ErrorApiDeps {
   readonly around: ApiAround;
   readonly reporter: ErrorReporter;
 }
-
 
 /**
  * Theo dõi lỗi của route (221): `around` đọc response lỗi và lỗi bị ném, `reporter` cho nơi khác tự báo. Báo mà không khai người hay chỗ thì lấy
@@ -60,7 +59,7 @@ export function createErrorWatch(deps: { record: Pick<RecordErrors, "record">; s
   };
 
   const around: ApiAround = async (c, route, run) => {
-    if (UNWATCHED.has(route.path)) return run();
+    if (UNWATCHED_ROUTES.has(route.path)) return run();
     const scope: RequestScope = { source: `${route.method} ${route.path}`, userId: () => currentUserOf(c)?.userId ?? null, open: true, seen: new Set(), codes: new Set() };
     const own = (e: Pick<ErrorReport, "kind" | "code" | "detail">): void => deps.record.record({ userId: scope.userId(), tool: route.tool, kind: e.kind, code: errorCodeOf(e.code, e.detail), source: scope.source });
     try {

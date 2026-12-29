@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnvironmentReport } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
-function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> }; backup?: boolean; errors?: boolean } = {}) {
+function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> }; backup?: boolean; errors?: boolean; speed?: boolean } = {}) {
   const calls: string[] = [];
   const exits: number[] = [];
   const deps = opts.fake
@@ -33,6 +33,7 @@ function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promi
         instanceLock: { release: () => calls.push("lock.release") },
         ...(opts.checks ? { checkEnvironment: opts.checks } : {}),
         ...(opts.errors ? { errors: { stop: () => void calls.push("errors.stop") } } : {}),
+        ...(opts.speed ? { speed: { start: () => void calls.push("speed.start"), stop: () => void calls.push("speed.stop") } } : {}),
         ...(opts.backup ? { periodicBackup: { start: () => calls.push("backup.start"), stop: () => calls.push("backup.stop") } } : {}),
       };
   const lifecycle = createLifecycle({
@@ -52,6 +53,14 @@ describe("lifecycle (006c AC-9)", () => {
     const { lifecycle, calls } = setup({ errors: true });
     lifecycle.shutdown();
     expect(calls.slice(-5)).toEqual(["server.close", "errors.stop", "db.close", "lock.release", "exit 0"]);
+  });
+
+  it("222 AC-8 nhịp đo bật sau mọi việc nền; tắt app thì ghi nốt số đo trước khi đóng DB", () => {
+    const { lifecycle, calls } = setup({ backup: true, speed: true, errors: true });
+    lifecycle.onListening();
+    expect(calls.at(-1)).toBe("speed.start");
+    lifecycle.shutdown();
+    expect(calls.slice(-6)).toEqual(["server.close", "speed.stop", "errors.stop", "db.close", "lock.release", "exit 0"]);
   });
 
   it("onListening: worker.recover → worker.start → scheduler.start", () => {

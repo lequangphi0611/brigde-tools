@@ -47,3 +47,22 @@ describe("watchJiraErrors (221)", () => {
     expect(r.reported).toEqual(failed("network"));
   });
 });
+
+describe("watchJiraErrors: đo lần gọi (222)", () => {
+  async function outcomes(result: JiraWhoAmI | Error, signal?: AbortSignal) {
+    const seen: string[] = [];
+    const jira = { whoAmI: async () => (result instanceof Error ? Promise.reject(result) : result), checkServer: async () => ({ kind: "not_jira" }) } as unknown as JiraGateway;
+    const watched = watchJiraErrors(jira, { report: () => {} }, { start: (service, tool) => (outcome) => void seen.push(`${service} ${tool} ${outcome}`) });
+    await watched.whoAmI(URL_, AUTH, { timeoutMs: 1, ...(signal ? { signal } : {}) }).catch(() => {});
+    await watched.checkServer(URL_, { timeoutMs: 1 });
+    return seen.map((s) => s.replace("jira worklog-assistant ", ""));
+  }
+
+  it("AC-3 từ chối token thì Jira vẫn tốt, 429 đếm riêng, không trả lời dùng được là hỏng, người dùng bỏ thì không tính; admin thử địa chỉ không bao giờ tính", async () => {
+    expect(await outcomes({ kind: "unauthorized" })).toEqual(["ok", "uncounted"]);
+    expect(await outcomes({ kind: "http", status: 429 })).toEqual(["limited", "uncounted"]);
+    expect(await outcomes({ kind: "http", status: 503 })).toEqual(["failed", "uncounted"]);
+    expect(await outcomes({ kind: "unreachable", reason: "timeout" }, AbortSignal.abort())).toEqual(["uncounted", "uncounted"]);
+    expect(await outcomes(new Error("x"))).toEqual(["failed", "uncounted"]);
+  });
+});

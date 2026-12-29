@@ -34,6 +34,7 @@ interface JobRow {
   priority: number;
   attempts: number;
   next_attempt_at: string | null;
+  waiting_since: string | null;
   last_error: JobErrorCode | null;
   created_at: string;
   updated_at: string;
@@ -79,10 +80,10 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     }
     const created = this.db.raw
       .prepare(
-        `INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, last_error, created_at, updated_at, started_at)
-         VALUES (?, ?, 'queued', ?, 0, NULL, NULL, ?, ?, NULL)`,
+        `INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, waiting_since, last_error, created_at, updated_at, started_at)
+         VALUES (?, ?, 'queued', ?, 0, NULL, ?, NULL, ?, ?, NULL)`,
       )
-      .run(change.projectId, change.issueId, jobPriority(incoming), change.occurredAt, change.occurredAt);
+      .run(change.projectId, change.issueId, jobPriority(incoming), change.occurredAt, change.occurredAt, change.occurredAt);
     const id = Number(created.lastInsertRowid);
     this.replaceItems(id, incoming);
     return this.mustGet(id);
@@ -98,11 +99,11 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     const items: JobItem[] = request.contentIds.map((contentId) => ({ contentId, reason: "requested" }));
     const created = this.db.raw
       .prepare(
-        `INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, last_error, created_at, updated_at, started_at,
+        `INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, waiting_since, last_error, created_at, updated_at, started_at,
            requester_user_id, requester_key_rule)
-         VALUES (?, ?, 'queued', ?, 0, NULL, NULL, ?, ?, NULL, ?, ?)`,
+         VALUES (?, ?, 'queued', ?, 0, NULL, ?, NULL, ?, ?, NULL, ?, ?)`,
       )
-      .run(request.projectId, request.issueId, jobPriority(items), request.occurredAt, request.occurredAt, request.requester.userId, request.requester.keyRule);
+      .run(request.projectId, request.issueId, jobPriority(items), request.occurredAt, request.occurredAt, request.occurredAt, request.requester.userId, request.requester.keyRule);
     const id = Number(created.lastInsertRowid);
     this.replaceItems(id, items);
     return this.mustGet(id);
@@ -135,7 +136,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
 
   reschedule(jobId: number, to: { attempts: number; nextAttemptAt: string; lastError: JobErrorCode }, now: string): void {
     const job = this.mustBeRunning(jobId);
-    const retried: TranslationJob = { ...job, status: "queued", attempts: to.attempts, nextAttemptAt: to.nextAttemptAt, lastError: to.lastError, updatedAt: now };
+    const retried: TranslationJob = { ...job, status: "queued", attempts: to.attempts, nextAttemptAt: to.nextAttemptAt, waitingSince: to.nextAttemptAt, lastError: to.lastError, updatedAt: now };
     this.settle(job, retried, (target) => mergeRetried(target, retried, now));
   }
 
@@ -176,7 +177,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
         this.settle(job, failed, (target) => mergeFailed(target, failed, now));
         continue;
       }
-      const queued: TranslationJob = { ...job, status: "queued", nextAttemptAt: null, updatedAt: now };
+      const queued: TranslationJob = { ...job, status: "queued", nextAttemptAt: null, waitingSince: now, updatedAt: now };
       this.settle(job, queued, (target) => mergeRetried(target, queued, now));
     }
     return handled;
@@ -207,7 +208,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     if (!job) return "not_found";
     if (job.status !== "failed") return "not_failed";
     const lastKeySource = sameRequester(job.requester, requester) ? job.lastKeySource : null;
-    this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, requester, lastKeySource, updatedAt: now });
+    this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, waitingSince: now, lastError: null, requester, lastKeySource, updatedAt: now });
     return "ok";
   }
 
@@ -231,6 +232,16 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   earliestNextAttemptAt(now: string): string | undefined {
     const row = this.db.raw
       .prepare("SELECT MIN(next_attempt_at) AS at FROM job WHERE status = 'queued' AND next_attempt_at > ?")
+      .get(now) as { at: string | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
+  longestWaitingSince(now: string): string | undefined {
+    const row = this.db.raw
+      .prepare(
+        `SELECT MIN(COALESCE(j.waiting_since, j.created_at)) AS at FROM job j
+         WHERE j.status = 'queued' AND (j.next_attempt_at IS NULL OR j.next_attempt_at <= ?)`,
+      )
       .get(now) as { at: string | null } | undefined;
     return row?.at ?? undefined;
   }
@@ -304,7 +315,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   private save(job: TranslationJob): void {
     this.db.raw
       .prepare(
-        `UPDATE job SET status = ?, priority = ?, attempts = ?, next_attempt_at = ?, last_error = ?, created_at = ?, updated_at = ?, started_at = ?,
+        `UPDATE job SET status = ?, priority = ?, attempts = ?, next_attempt_at = ?, waiting_since = ?, last_error = ?, created_at = ?, updated_at = ?, started_at = ?,
            requester_user_id = ?, requester_key_rule = ?, last_key_source = ? WHERE id = ?`,
       )
       .run(
@@ -312,6 +323,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
         job.priority,
         job.attempts,
         job.nextAttemptAt,
+        job.waitingSince,
         job.lastError,
         job.createdAt,
         job.updatedAt,
@@ -356,6 +368,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
       priority: r.priority,
       attempts: r.attempts,
       nextAttemptAt: r.next_attempt_at,
+      waitingSince: r.waiting_since ?? r.created_at,
       lastError: r.last_error,
       createdAt: r.created_at,
       updatedAt: r.updated_at,

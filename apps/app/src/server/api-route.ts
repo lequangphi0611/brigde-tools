@@ -74,6 +74,11 @@ export type ApiAfterWrite = (c: Context, route: ApiGuardRoute) => void;
  */
 export type ApiAround = (c: Context, route: ApiGuardRoute, run: () => Promise<Response>) => Promise<Response>;
 
+/** Gộp nhiều móc bao quanh route (222): móc đứng trước bao ngoài móc đứng sau. */
+export function aroundAll(...hooks: readonly ApiAround[]): ApiAround {
+  return (c, route, run) => hooks.reduceRight<() => Promise<Response>>((inner, hook) => () => hook(c, route, inner), run)();
+}
+
 /** Gộp nhiều móc sau route ghi (220): chạy lần lượt, móc này lỗi không làm mất móc kia. */
 export function afterWrites(...hooks: readonly ApiAfterWrite[]): ApiAfterWrite {
   return (c, route) => {

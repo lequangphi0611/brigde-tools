@@ -11,7 +11,7 @@ composition-root.ts   # NƠI DUY NHẤT chọn adapter thật/fake (APP_ADAPTERS
 startup.ts, lifecycle.ts, main.ts, main-wiring.ts   # khởi động, dừng có thứ tự
 server/               # Hono: app.ts (Host, CSP, health, file tĩnh), api-route.ts (createApiRouter), tool-catalog.ts, viewer.ts
   identity/           # cổng phiên, cổng phân quyền, route tài khoản, link mời, Thành viên
-  push/  ai/  whats-new/  monitoring/   # luồng đẩy SSE; AI và key cá nhân; Có gì mới; lượt dùng, lỗi
+  push/  ai/  whats-new/  monitoring/   # luồng đẩy SSE; AI và key cá nhân; Có gì mới; lượt dùng, lỗi, tốc độ
 contexts/<ctx>/       # context NỀN TẢNG, không import tools/: identity-access, ai-secrets, whats-new, monitoring
 tools/<tool>/         # translator, worklog-assistant, todo, slack-catchup
   contexts/<ctx>/{domain,application,infrastructure}

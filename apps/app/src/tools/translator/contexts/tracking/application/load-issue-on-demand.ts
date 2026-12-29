@@ -1,4 +1,5 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import { noExternalCalls, waitedCall, type ExternalCalls } from "../../../../../shared/ports/external-calls.port.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
 import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
@@ -38,6 +39,8 @@ export interface LoadIssueOnDemandDeps {
   readonly clock: Clock;
   /** `GH_HOST` (có cổng nếu cấu hình có cổng). */
   readonly host: string;
+  /** (222) Người dùng chung lần gọi GitHub đang chạy cũng đang chờ GitHub. */
+  readonly calls?: ExternalCalls;
 }
 
 /**
@@ -128,7 +131,7 @@ export class LoadIssueOnDemand {
   /** Lời gọi chồng cùng node id dùng chung một lần gọi GitHub. */
   private fetchById(issueId: string): Promise<IssueDetails> {
     const running = this.inFlightById.get(issueId);
-    if (running) return running;
+    if (running) return waitedCall(this.deps.calls ?? noExternalCalls, "github", "translator", () => running);
     const started = this.deps.github.fetchIssueDetails([issueId]).finally(() => {
       this.inFlightById.delete(issueId);
     });
@@ -140,7 +143,7 @@ export class LoadIssueOnDemand {
   private fetch(repo: string, number: number): Promise<GitHubIssueSnapshot | null> {
     const key = `${repo.toLowerCase()}#${number}`;
     const running = this.inFlight.get(key);
-    if (running) return running;
+    if (running) return waitedCall(this.deps.calls ?? noExternalCalls, "github", "translator", () => running);
     const started = this.deps.github.fetchIssueByNumber({ repo, number }).finally(() => {
       this.inFlight.delete(key);
     });

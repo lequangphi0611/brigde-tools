@@ -1,8 +1,8 @@
-# Bounded Context: Số đo vận hành (220, 221)
+# Bounded Context: Số đo vận hành (220, 221, 222)
 
 Vị trí: `apps/app/src/contexts/monitoring/` (context **nền tảng**, ADR-0028). Quyết định: `docs/architecture/adr/0086-operations-metrics.md`. Epic: `docs/product/epics/app-operations.md`.
 
-Mục đích: cho admin biết app được dùng ra sao và đang gánh bao nhiêu. Hôm nay có lượt dùng (220) và lỗi (221); tốc độ và máy (222) vào cùng context này.
+Mục đích: cho admin biết app được dùng ra sao và đang gánh bao nhiêu. Gồm lượt dùng (220), lỗi (221), tốc độ và máy (222).
 
 Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào.
 
@@ -14,11 +14,16 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - `AppError { userId, tool, kind, code, source }` (221): một lỗi của app. `kind`: `system` (app tự hỏng), `external` (hệ ngoài hỏng), `web` (trang hỏng ở máy người dùng), `input` (người dùng bị từ chối). `userId` là `null` khi không của ai.
 - `ErrorEvent`: dòng chi tiết, một lỗi và các lần lặp gần nhau của nó trong một ngày VN (`firstAt`, `lastAt`, `count`).
 - `ErrorDay`: số lỗi theo (ngày VN, người, tool, loại, mã).
+- `SpeedSeries { kind, tool, name }` (222): một chuỗi số đo thời gian. `kind`: `request` (route, đã trừ lúc chờ hệ ngoài), `external` (lần gọi GitHub, Jira, Slack, AI), `wait` (`translate` job dịch chờ tới lượt, `stall` cả app đứng).
+- `SpeedTotals { count, failed, limited, totalMs, maxMs, slower }`: số đo gộp; `slower` đếm số lần chậm hơn từng mốc của `SLOW_MARKS_MS`. `SpeedHour`, `SpeedDay`: gộp theo giờ và theo ngày VN.
+- `MachineDay` (222): máy chạy app trong một ngày VN. CPU, RAM lấy lúc cao nhất; ổ đĩa, cỡ DB lấy lần đọc mới nhất.
 
 ## Invariant
 - Lượt dùng: không lưu giờ theo người, không lưu màn hình. Chỉ lỗi mới có giờ.
 - Không lưu nội dung, thông điệp lỗi, tên hay địa chỉ. Mã lỗi dựng bằng `errorCodeOf`, bỏ thứ không đúng dạng mã.
 - Dòng chi tiết lỗi giữ 30 ngày, tối đa 300 dòng mỗi người mỗi ngày; số đếm lỗi giữ 365 ngày và không có trần. Hơn 500 dòng chờ ghi trong RAM (DB hỏng lâu) thì phần thừa bị bỏ hẳn.
+- Số đo tốc độ không gắn với người dùng. Theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. Hơn 2.000 chuỗi chờ ghi (DB hỏng nhiều giờ) thì chuỗi mới bị bỏ.
+- Thời gian không thể có thật vì máy đã ngủ thì bị bỏ (`MAX_BELIEVABLE_MS`, `MAX_STALL_MS`).
 - Số cùng lúc cao nhất trong một ngày chỉ tăng.
 - Số quá 365 ngày bị xoá ở lượt dùng đầu tiên của ngày.
 - Ghi số đo không bao giờ ném lỗi ra ngoài và không nằm trong transaction của việc chính.
@@ -26,11 +31,13 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 ## Use case
 - `RecordUsage.execute(use)`: gọi từ route `POST /api/usage` và từ móc sau route ghi (`apps/app/src/server/monitoring/usage-api.ts`).
 - `RecordErrors.record(error)` (221): chỉ gom vào RAM, một giây sau ghi cả nhóm; gọi được trong transaction của việc khác. Bên ngoài context báo qua port `ErrorReporter` (`apps/app/src/shared/ports/error-reporter.port.ts`), lắp ở `apps/app/src/server/monitoring/error-api.ts`.
+- `RecordSpeed` (222): `record`, `raise`, `machine` chỉ gộp trong RAM, gọi được ở mọi nơi; `flush` ghi. Nguồn: `apps/app/src/server/monitoring/speed-watch.ts` (route, và port `ExternalCalls` cho hệ ngoài), `TranslationWorker.onJobStarted` (thời gian chờ).
+- `MeasureMachine` (222): nhịp 5 phút ở app thật: đọc máy qua `MachineProbe`, hỏi job đang chờ lâu nhất, rồi `flush`. `lifecycle.ts` gọi `start` và `stop`.
 
-Chưa có use case đọc: 224, 225 và 226 thêm.
+Chưa có use case đọc: 224, 225, 226 và 228 thêm.
 
 ## Lưu trữ
-Bảng `usage_day`, `usage_peak` (migration `0053-usage-counts.sql`), port `UsageRepository`. Bảng `error_event`, `error_day` (migration `0054-error-log.sql`), port `ErrorLogRepository`.
+Bảng `usage_day`, `usage_peak` (migration `0053-usage-counts.sql`), port `UsageRepository`. Bảng `error_event`, `error_day` (migration `0054-error-log.sql`), port `ErrorLogRepository`. Bảng `speed_hour`, `speed_day`, `machine_day` (migration `0055-speed-machine.sql`), port `SpeedRepository`.
 
 ## Event
 Không.

@@ -85,6 +85,8 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 
 (221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
 
+(222) Tốc độ và máy: `domain/speed.ts` (chuỗi số đo, mốc chậm, giờ, thời gian giữ), `domain/machine.ts` (`mergeMachineDay`); `application/record-speed.ts` `RecordSpeed` (gộp trong RAM, `flush` ghi), `application/measure-machine.ts` `MeasureMachine` (nhịp 5 phút, chỉ app thật), port `SpeedRepository`, dòng `[speed]`; `infrastructure/sqlite-speed-repository.ts` là nơi duy nhất nhắc bảng `speed_hour`, `speed_day`, `machine_day` (0055). Đọc máy: `shared/infrastructure/machine/node-machine-probe.ts` (port `MachineProbe`, vì L20 cấm context import `node:`)
+
 ### `contexts/whats-new/`
 
 - context NỀN TẢNG Có gì mới (122, ADR-0059): `domain/` thuần (không zod, không I/O: `whats-new.ts` kiểu `WhatsNewEntry`/`WhatsNewDraft`/`WhatsNewBatch` + luật text/lý do noNote/id/date/số story, `forbidden-terms.ts` từ cấm G5 (ranh giới từ Unicode, không `\b`) `WHATS_NEW_FORBIDDEN_TERMS`/`WHATS_NEW_FORBIDDEN_PATTERNS`/`forbiddenTermsIn`, `release-rules.ts` `unreleasedStories`/`batchReferenceProblems`, (124) đầu vào gom `whatsNewGatherPlan`/`mergedFixEntry`); `infrastructure/` (`whats-new-schema.ts` zod strict `parseWhatsNewDraft`/`parseWhatsNewBatch`, `whats-new-files.ts` `WHATS_NEW_BATCH_DIR`/`readWhatsNewBatchDir`/`readWhatsNewDrafts`/`whatsNewRepoProblems` (dòng lỗi kiểm toàn repo), (124) `readWhatsNewGatherInput` (đầu vào gom cho `pnpm -s whats-new-unreleased`): không ném, không log);
@@ -116,6 +118,11 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 - `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`;
 - `POST /api/client-errors { tool, code, at? }` (`app`, `self`, trần 512 byte, strict, không nhận chữ tự do): web báo trang hỏng; không phát tín hiệu đẩy;
 - nơi tự báo: `poll-errors.ts`, `translate-errors.ts`, `ToastDispatcher`, `PeriodicBackup`, `LogDraftBatch`, `CatchupChannels`, `memo-errors.ts`, `callWithUserAiKey` (composition root), và cổng Jira bọc bằng `watchJiraErrors` (`tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`, ngoại lệ có tên của L17)
+
+### `server/monitoring/speed-watch.ts`
+
+- (222, ADR-0086) `createSpeedWatch` → `around` (đo mọi route trừ `UNWATCHED_ROUTES`, bao ngoài móc của 221 bằng `aroundAll`; trừ lúc chờ hệ ngoài; bỏ 401, 403) và `calls` (port `ExternalCalls`);
+- **hệ ngoài mới phải bọc bằng `measuredCall`** (`shared/ports/external-calls.port.ts`), mọi lần chờ khác vì hệ ngoài bọc bằng `waitedCall`, nếu không lúc chờ bị tính là app chậm. Đang bọc: `measuredGitHub`, `measuredSlack`, `measuredTranslator`, `watchJiraErrors`, và trong composition root `measuredAiCall`, `waitedGateway`, lần kiểm môi trường, lúc đợi `Retry-After` của Slack. Lý do AI hỏng thành kết quả gì: `shared/ai-outcome.ts`
 
 ### `server/whats-new/whats-new-api.ts`
 
@@ -273,6 +280,10 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 ### `test-harness/errors.ts`
 
 (221) `GET /__test__/errors` → `{ events, days }`: ghi ngay lỗi đang chờ rồi đọc sổ lỗi; `/reset` gọi `RecordErrors.restart()` (bỏ lỗi đang chờ)
+
+### `test-harness/speed.ts`
+
+(222) `GET /__test__/speed` → `{ hours, days, machine }`: ghi ngay số đang gộp rồi đọc; `/reset` gọi `RecordSpeed.restart()`. App fake không đọc máy
 
 ### `test-harness/whats-new.ts`
 

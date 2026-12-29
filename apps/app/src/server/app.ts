@@ -10,7 +10,7 @@ import { registerCatchupMemosApi } from "../tools/slack-catchup/http/catchup-mem
 import { registerSlackConnectionApi } from "../tools/slack-catchup/http/slack-connection-api.ts";
 import { registerTodoApi } from "../tools/todo/http/todo-api.ts";
 import { registerWorklogAssistantApi } from "../tools/worklog-assistant/http/worklog-assistant-api.ts";
-import { afterWrites, createApiRouter, type ApiRouteEntry } from "./api-route.ts";
+import { afterWrites, aroundAll, createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
 import { registerErrorApi } from "./monitoring/error-api.ts";
@@ -72,7 +72,7 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   // 029 (D-5): cổng phiên cho mọi route không khai `public`; ngoại lệ probe vận hành ở `session-gate.ts` (D-11).
   // 030 (D-3): cổng phân quyền = cổng phiên + quyết định theo vai trò/quyền (403). Route không khớp chỉ qua cổng phiên.
   const sessionGate = createSessionGate(deps.identity);
-  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS, scopedTools: SCOPED_TOOLS, afterWrite: afterWrites(createRouteSignals(deps.pushHub), createUsageActions(deps.usage)), around: deps.errors.around });
+  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS, scopedTools: SCOPED_TOOLS, afterWrite: afterWrites(createRouteSignals(deps.pushHub), createUsageActions(deps.usage)), around: aroundAll(deps.speed.around, deps.errors.around) });
   // `GET /api/health` công khai (029, D-11): CLI `service` dò app + đọc `build` (khoá cũ `ok` giữ nguyên).
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);
