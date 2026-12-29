@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 4 (duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 5 (Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -23,8 +23,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | ✅ (story còn mở, đóng ở 220f) | 81071972 |
 | 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | ✅ (story còn mở, đóng ở 221f) | d9946dfa |
 | 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
-| 4 | 229b ghi lúc issue đóng | duet | **kế tiếp** | |
-| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | chờ (1) | |
+| 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
+| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | **kế tiếp** | |
 | 6 | 221f báo trang web hỏng | Claude Code | chờ (2) | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |
@@ -39,7 +39,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b, 018b | duet | chờ | |
-| 16 | 230b, 231b dọn issue đã đóng và bộ đệm | duet | chờ (4, 15) | |
+| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229) | duet | chờ (4, 15) | |
 | 17 | 228f, 018f | Claude Code | chờ (15) | |
 | 18 | 230f | Claude Code | chờ (16, 17) | |
 | | **Đợt 4: góp ý** | | | |
@@ -47,7 +47,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. User mở phiên duet trên nhánh ở trên và gõ `/campaign resume app-operations`.
+Không hẹn. Phần duet của đợt 1 đã xong. User mở Claude Code (có Chromium) trên nhánh ở trên và gõ `/campaign resume app-operations` để làm 220f, 221f.
 
 ## Cần user xác nhận cuối chiến dịch
 - 220: web chỉ báo mở màn hình, server tự đếm thao tác; người mở một màn rồi đọc lâu chỉ tính một lượt.
@@ -67,6 +67,11 @@ Không hẹn. User mở phiên duet trên nhánh ở trên và gõ `/campaign re
 - 222: đo thêm lần app đứng lâu nhất mỗi 5 phút (không có trong epic), vì lúc app bận thì từng request không tự thấy mình phải chờ.
 - 222: số theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. CPU và RAM là mức cao nhất trong ngày; CPU tính trung bình 5 phút.
 - 222: số đo gộp trong RAM, 5 phút ghi một lần. Dừng hoặc deploy trên Windows có thể mất 5 phút cuối.
+- 229: "đóng" tính theo issue: còn mở ở một board đang theo dõi thì chưa tính là đóng, dù board khác đã đóng.
+- 229: lấy lúc app thấy issue đóng, không lấy giờ đóng trên GitHub (kéo vào cột Done thì GitHub không có giờ). Nên có thể trễ hơn thực tế, tối đa một lần quét hoặc bằng khoảng app tắt.
+- 229: issue đã đóng từ trước tính từ lần app khởi động đầu tiên sau khi deploy, kể cả issue đã rời board. Bật dọn 30 ngày thì sớm nhất 30 ngày sau deploy mới có issue cũ tới hạn, và chúng tới hạn cùng một ngày.
+- 229: comment mới trên issue đang đóng không làm tính lại từ đầu; chỉ mở lại mới tính lại.
+- 229: issue rời board lúc đang đóng vẫn giữ mốc. App không biết issue đó có được mở lại trên GitHub không, nên 230 phải hỏi lại GitHub trước khi dọn loại này.
 
 ## Việc user phải làm tay
 - Deploy sau đợt 1.
