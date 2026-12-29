@@ -55,7 +55,7 @@
 .logSlot { flex: none; min-width: 164px; display: inline-flex; justify-content: flex-end; }
 
 /* 192: thanh dính đáy không che ô đang focus (bàn phím, "Tới dòng N"). */
-:global(html):has(.saveBar) { scroll-padding-bottom: 180px; }
+:global(html):has(.saveBar) { scroll-padding-bottom: 120px; }
 
 /* Cột hẹp (điện thoại): nút đứng cạnh nút khác thì chỉ ghi "Hoàn tác". */
 @container (max-width: 439px) {
