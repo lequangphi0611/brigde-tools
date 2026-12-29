@@ -59,6 +59,7 @@ import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructur
 import type { GhCliConfig } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
 import { PollScheduler } from "./tools/translator/contexts/tracking/application/poll-scheduler.ts";
 import { IndexContentMentions } from "./tools/translator/contexts/tracking/application/index-content-mentions.ts";
+import { StartClosedSince } from "./tools/translator/contexts/tracking/application/start-closed-since.ts";
 import { SettingEngineRunRecordStore } from "./tools/translator/contexts/translation/infrastructure/setting-engine-run-record-store.ts";
 import { PollRecorder } from "./tools/translator/contexts/tracking/application/poll-recorder.ts";
 import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/infrastructure/setting-poll-record-store.ts";
@@ -1717,6 +1718,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     syncProjects.run([FAKE_POLL_PROJECT]);
     // 105 (D-4): chạy bù chỉ mục mention trước poller (DB fake rỗng: không làm gì).
     new IndexContentMentions({ repository: trackingRepository, unitOfWork, log: () => {} }).run();
+    new StartClosedSince({ repository: trackingRepository, unitOfWork, clock, log: () => {} }).run();
     const projects: HarnessProjects = {
       list: () => configuredProjects.list(),
       sync: (configured) => syncProjects.run(configured),
@@ -1906,6 +1908,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   log(formatProjectsSyncLine(new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock }).run(config.projects.map(toPollProjectConfig))));
   // 105 (D-4): chạy bù chỉ mục mention cho nội dung lưu trước 105, một lần, trước khi poller chạy (dòng `[tracking]` khi có).
   new IndexContentMentions({ repository: trackingRepository, unitOfWork, log }).run();
+  // 229: issue đã đóng từ trước khi có "Đóng từ lúc" thì tính từ lần khởi động này (kể cả issue đã rời board, poll không thấy nữa).
+  new StartClosedSince({ repository: trackingRepository, unitOfWork, clock, log }).run();
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub, errors: errors.api.reporter });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.

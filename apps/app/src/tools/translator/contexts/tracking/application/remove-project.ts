@@ -73,7 +73,7 @@ export class RemoveProject {
       const current = repository.getIssues(plan.keep.map((k) => k.issueId));
       for (const kept of plan.keep) {
         repository.deleteProjectIssue(project.id, kept.issueId);
-        if (current.get(kept.issueId)?.closed !== kept.closed) repository.setIssueClosed(kept.issueId, kept.closed);
+        if (current.get(kept.issueId)?.closed !== kept.closed) repository.setIssueClosed(kept.issueId, kept.closed, at);
       }
       repository.deleteViewingProjectsOf(project.id);
       repository.deleteSelfGrantsOf(project.id); // 119 D-5: thêm lại board là sạch lịch sử tự cấp

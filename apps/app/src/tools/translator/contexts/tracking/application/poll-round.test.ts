@@ -517,3 +517,103 @@ describe("120b AC-10 quy tắc đóng mới áp ở vòng poll kế tiếp", () 
     expect(closedOn(pid(1))).toEqual({ A: false });
   });
 });
+
+describe("229 đóng từ lúc", () => {
+  const T = ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z", "2026-12-03T00:00:00.000Z", "2026-12-04T00:00:00.000Z"] as const;
+  const since = (id: string) => env.repo.getIssue(id)?.closedSince;
+  const runAt = async (at: string) => {
+    env.clock.set(at);
+    const r = await env.run();
+    env.take();
+    return r;
+  };
+
+  it("AC-1/3: thấy đóng lần đầu thì ghi, vẫn đóng thì giữ (kể cả có comment mới), mở lại thì xoá, đóng lần nữa tính lại", async () => {
+    await baselined([[{ issue: issue("A", "10:00") }]]);
+    expect(since("A")).toBeUndefined();
+    env.board(1, [{ issue: issue("A", "11:00"), state: "CLOSED" }]);
+    await runAt(T[0]);
+    expect(since("A")).toBe(T[0]);
+    env.board(1, [{ issue: issue("A", "12:00", { comments: [{ nodeId: "c1", author: "u", body: "x", createdAt: t("12:00"), updatedAt: t("12:00") }] }), state: "CLOSED" }]);
+    await runAt(T[1]);
+    expect(since("A")).toBe(T[0]);
+    env.board(1, [{ issue: issue("A", "13:00") }]);
+    await runAt(T[2]);
+    expect(env.repo.getIssue("A")?.closed).toBe(false);
+    expect(since("A")).toBeUndefined();
+    env.board(1, [{ issue: issue("A", "14:00"), state: "CLOSED" }]);
+    await runAt(T[3]);
+    expect(since("A")).toBe(T[3]);
+  });
+
+  it("AC-3: mở lại mà không tải được chi tiết vẫn xoá mốc", async () => {
+    await baselined([[{ issue: issue("A", "10:00"), state: "CLOSED" }]]);
+    env.board(1, [{ issue: issue("A", "11:00") }]);
+    env.github.fetchIssueDetails = async (ids) => ({ issues: [], missing: [...ids] });
+    await runAt(T[1]);
+    expect(env.repo.getIssue("A")?.closed).toBe(false);
+    expect(since("A")).toBeUndefined();
+  });
+
+  it("AC-2: issue app thấy lần đầu đã đóng sẵn (lúc lấy mốc hoặc vào board sau) tính từ lúc thấy, không theo mốc GitHub", async () => {
+    env.sync.run([cfg(1)]);
+    env.board(1, [{ issue: issue("A", "10:00"), state: "CLOSED" }, { issue: issue("B", "10:00") }]);
+    await runAt(T[0]);
+    expect([since("A"), since("B")]).toEqual([T[0], undefined]);
+    env.board(1, [{ issue: issue("A", "10:00"), state: "CLOSED" }, { issue: issue("B", "10:00") }, { issue: issue("C", "09:00"), state: "CLOSED" }]);
+    await runAt(T[1]);
+    expect([since("A"), since("C")]).toEqual([T[0], T[1]]);
+  });
+
+  it("AC-4: đóng ở một board, còn mở ở board kia thì chưa tính; đóng nốt thì tính từ lúc đó", async () => {
+    await baselined([[], []], [["Done"], ["Done"]]);
+    const a = issue("A", "10:00");
+    env.board(1, [{ issue: a, status: "Done" }]);
+    env.board(2, [{ issue: a, status: "Doing" }]);
+    await runAt(T[0]);
+    expect(since("A")).toBeUndefined();
+    env.board(2, [{ issue: a, status: "Done" }]);
+    await runAt(T[1]);
+    expect(since("A")).toBe(T[1]);
+    env.board(1, [{ issue: a, status: "Doing" }]);
+    await runAt(T[2]);
+    expect(since("A")).toBeUndefined();
+  });
+
+  it("AC-5: đổi quy tắc đóng thì issue thành đóng tính từ lần quét kế, issue thành mở mất mốc", async () => {
+    env.sync.run([cfg(1, ["Done"])]);
+    env.board(1, [{ issue: issue("A", "10:00"), status: "Done" }, { issue: issue("B", "10:00"), status: "Doing" }, { issue: issue("C", "10:00"), state: "CLOSED" }]);
+    await runAt(T[0]);
+    env.repo.setCloseRule(pid(1), { statusField: "Status", closedStatuses: ["Doing"] });
+    await runAt(T[1]);
+    expect(["A", "B", "C"].map(since)).toEqual([undefined, T[1], T[0]]);
+  });
+
+  it("AC-6: rời board khi đang đóng thì giữ mốc; quay lại vẫn đóng thì giữ, quay lại đã mở thì xoá", async () => {
+    await baselined([[{ issue: issue("A", "10:00") }]]);
+    env.board(1, [{ issue: issue("A", "11:00"), state: "CLOSED" }]);
+    await runAt(T[0]);
+    env.board(1, []);
+    await runAt(T[1]);
+    expect(since("A")).toBe(T[0]);
+    env.board(1, [{ issue: issue("A", "11:00"), state: "CLOSED" }]);
+    await runAt(T[2]);
+    expect(since("A")).toBe(T[0]);
+    env.board(1, [{ issue: issue("A", "12:00") }]);
+    await runAt(T[3]);
+    expect(since("A")).toBeUndefined();
+  });
+
+  it("AC-6: quét lỗi không đổi mốc nào", async () => {
+    await baselined([[{ issue: issue("A", "10:00") }]]);
+    env.board(1, [{ issue: issue("A", "11:00"), state: "CLOSED" }]);
+    env.failScan.add(1);
+    await runAt(T[0]);
+    expect(since("A")).toBeUndefined();
+    env.failScan.clear();
+    await runAt(T[1]);
+    env.failScan.add(1);
+    await runAt(T[2]);
+    expect(since("A")).toBe(T[1]);
+  });
+});

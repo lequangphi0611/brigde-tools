@@ -1699,3 +1699,20 @@ describe("222 migration 0055 speed-machine", () => {
     db.close();
   });
 });
+
+describe("229 migration 0056 issue-closed-since", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("thêm cột closed_since NULL; hàng có sẵn giữ nguyên, issue đang đóng chưa có mốc", () => {
+    expect(all.find((m) => m.number === 56)?.name).toBe("0056-issue-closed-since");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(55));
+    db.raw.exec("INSERT INTO tracked_project (id, owner, owner_type, number, seq) VALUES ('org:fake/1', 'fake', 'org', 1, 1)");
+    db.raw.exec("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('A', 'org:fake/1', 't', 1, 0), ('B', 'org:fake/1', 't', 0, 1)");
+    const before = db.raw.prepare("SELECT * FROM issue ORDER BY id").all() as object[];
+    expect(runMigrations(db, upTo(56))).toEqual([56]);
+    expect(db.raw.prepare("SELECT * FROM issue ORDER BY id").all()).toEqual(before.map((r) => ({ ...r, closed_since: null })));
+    db.close();
+  });
+});

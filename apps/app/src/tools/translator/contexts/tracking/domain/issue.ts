@@ -123,6 +123,11 @@ export interface StoredIssue {
    * Vắng mặt = theo dõi (cột NULL; project listen là 018). `saveIssue` không bao giờ ghi trường này, chỉ `setListening`.
    */
   readonly listening?: boolean;
+  /**
+   * 229 "Đóng từ lúc": lần đầu app thấy issue đóng hiệu lực mà từ đó chưa thấy mở lại (ISO UTC từ `Clock`, không phải giờ đóng của
+   * GitHub). Vắng mặt = đang mở, hoặc đang đóng mà chưa ghi. `saveIssue` không đặt trường này, chỉ `setIssueClosed` và `startClosedSince`.
+   */
+  readonly closedSince?: string;
 }
 
 /** Hiệu lực `issue.listening ?? true`. */
