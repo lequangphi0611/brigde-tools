@@ -1,4 +1,5 @@
 import type { AgentWork, CorrectionCue, DossierEntry, DossierReason, SessionDossier, Speaker, SpokenEntry, TimeEntry } from "../../../shared/dossier/session-dossier.ts";
+import { duration } from "../../../shared/dossier/duration.ts";
 import type { RunOutcome, TimeKind, TimeTotals, UnknownReason, WorkItem, WorkPhaseName } from "../../../shared/timeline/session-timeline.ts";
 
 /**
@@ -6,12 +7,6 @@ import type { RunOutcome, TimeKind, TimeTotals, UnknownReason, WorkItem, WorkPha
  * nằm trên một dòng, trong «…»; bộ che bảo đảm trong đó không có «, », xuống dòng hay dấu định dạng.
  */
 const MINUTE = 60_000;
-
-export function duration(ms: number): string {
-  if (ms < MINUTE) return "dưới 1 phút";
-  const m = Math.round(ms / MINUTE);
-  return m < 60 ? `${m} phút` : `${Math.floor(m / 60)} giờ${m % 60 === 0 ? "" : ` ${m % 60} phút`}`;
-}
 
 const KIND: Readonly<Record<TimeKind, string>> = { claude: "Claude làm việc", command: "chờ lệnh", agent: "chờ agent", tool: "chờ tool khác (web, MCP)", user: "chờ user", idle: "nghỉ", unknown: "chưa rõ" };
 const OUTCOME: Readonly<Record<RunOutcome, string>> = { passed: "xanh", failed: "ĐỎ", blocked: "bị chặn, không chạy", refused: "user từ chối", unknown: "chưa rõ kết quả" };

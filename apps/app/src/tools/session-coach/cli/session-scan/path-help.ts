@@ -7,7 +7,8 @@ const SAMPLES: Readonly<Record<"windows" | "mac" | "linux", string>> = {
   linux: `    Linux, WSL  "/home/<tên>/.claude/projects"`,
 };
 
-function wrongPart(reason: SourceRejection, windows: boolean): string {
+/** Phần nói sai ở đâu, để ghép sau "đường dẫn". */
+export function rejectionText(reason: SourceRejection, windows: boolean): string {
   switch (reason) {
     case "empty":
       return "để trống.";
@@ -37,5 +38,5 @@ function wrongPart(reason: SourceRejection, windows: boolean): string {
 /** Lời chỉ dẫn khi đường dẫn bị từ chối (200 AC-1): nói sai ở đâu và mẫu đúng, **không** in lại chữ người dùng đã gõ. */
 export function pathHelp(index: number, reason: SourceRejection, platform: string): string {
   const windows = platform === "win32";
-  return `Đường dẫn thứ ${index} ${wrongPart(reason, windows)}\n  Mẫu đúng:\n${SAMPLES[windows ? "windows" : platform === "darwin" ? "mac" : "linux"]}\n`;
+  return `Đường dẫn thứ ${index} ${rejectionText(reason, windows)}\n  Mẫu đúng:\n${SAMPLES[windows ? "windows" : platform === "darwin" ? "mac" : "linux"]}\n`;
 }

@@ -84,6 +84,8 @@ export interface AccessSource {
 
 interface SessionAccess {
   refusal: AccessRefusal | null;
+  /** Đường dẫn làm session bị loại, để admin biết phải cho phép thêm thư mục nào. */
+  because: string | null;
   /** Đường dẫn ngoài dự án được nhắc tới, chờ biết có phải của dự án khác không. */
   readonly mentions: Map<string, readonly string[]>;
 }
@@ -98,6 +100,7 @@ export interface AccessLine {
   readonly files?: readonly string[];
 }
 
+const shown = (path: readonly string[]): string => (/^[a-z]:$/.test(path[0] ?? "") ? path.join("/") : `/${path.join("/")}`);
 /** Lý do nào nói rõ hơn thì thắng. */
 const WEIGHT: Readonly<Record<AccessRefusal, number>> = { no_project_allowed: 5, other_project: 4, outside_file: 3, folder_unknown: 2, not_fully_read: 1 };
 
@@ -140,13 +143,17 @@ export class ProjectAccess {
     const ids = new Set([...(own === undefined ? [] : [own]), ...(header === null ? [] : [sessionOf({ header, file: s.file })])]);
     return [...ids].map((id) => {
       let a = this.sessions.get(id);
-      if (a === undefined) this.sessions.set(id, (a = { refusal: null, mentions: new Map() }));
+      if (a === undefined) this.sessions.set(id, (a = { refusal: null, because: null, mentions: new Map() }));
       return a;
     });
   }
 
-  private refuse(sessions: readonly SessionAccess[], reason: AccessRefusal): void {
-    for (const a of sessions) if (a.refusal === null || WEIGHT[reason] > WEIGHT[a.refusal]) a.refusal = reason;
+  private refuse(sessions: readonly SessionAccess[], reason: AccessRefusal, path: readonly string[] | null = null): void {
+    for (const a of sessions) {
+      const stronger = a.refusal === null || WEIGHT[reason] > WEIGHT[a.refusal];
+      if (stronger || (a.refusal === reason && a.because === null)) a.because = path === null ? null : shown(path);
+      if (stronger) a.refusal = reason;
+    }
   }
 
   /** Mọi dòng của mọi file, kể cả dòng không được tính ở nơi khác. `null`: không đọc được dòng này. */
@@ -164,11 +171,14 @@ export class ProjectAccess {
       const at = this.allowed.findIndex((dir) => within(path, dir));
       if (at >= 0 && !path.includes("..")) this.matched.add(at);
       else {
-        this.refuse(sessions, "other_project");
+        this.refuse(sessions, "other_project", path);
         this.addOther(path);
       }
     }
-    if (line.files?.some((f) => this.outside(f, cwd)) === true) this.refuse(sessions, "outside_file");
+    for (const f of line.files ?? []) {
+      const path = this.outside(f, cwd);
+      if (path !== null) this.refuse(sessions, "outside_file", path);
+    }
     for (const e of line.events) {
       if (e.kind === "tool_use") this.takeCall(e, cwd, sessions);
       else if (e.kind === "machine_text" && e.command !== undefined) this.takeCommand(e.command, cwd, sessions);
@@ -223,9 +233,9 @@ export class ProjectAccess {
   }
 
   /** Chắc chắn là ra ngoài dự án, chưa cần biết các dự án khác. */
-  private outside(raw: string, cwd: string | null): boolean {
+  private outside(raw: string, cwd: string | null): readonly string[] | null {
     const path = this.place(raw, cwd);
-    return path !== null && !isNeutral(path);
+    return path === null || isNeutral(path) ? null : path;
   }
 
   private mention(path: readonly string[], sessions: readonly SessionAccess[]): void {
@@ -252,7 +262,7 @@ export class ProjectAccess {
       if (path === null) return;
       this.mention(path, sessions);
       // Tool của bên thứ ba: `path` có thể là đường dẫn API, nên chỉ chắc khi nó ở trong thư mục người dùng hoặc đi ngược ra ngoài.
-      if (!isNeutral(path) && (builtin || this.sameHome(path, cwd) || value.startsWith(".."))) this.refuse(sessions, "outside_file");
+      if (!isNeutral(path) && (builtin || this.sameHome(path, cwd) || value.startsWith(".."))) this.refuse(sessions, "outside_file", path);
     };
     for (const [k, v] of Object.entries(e.input)) look(k, v, 0);
   }
@@ -308,7 +318,7 @@ export class ProjectAccess {
         // Chỉ có tên ổ đĩa: `/c` của `cmd /c` trông y như vậy.
         if (path.length === 1 && /^[a-z]:$/.test(path[0] ?? "") && token !== undefined) continue;
         this.mention(path, sessions);
-        if (!isNeutral(path) && this.surely(path, { target, moved: token === undefined, quoted: /["'`]/.test(command[m.index - 1] ?? "") || part?.quotes.some(([a, b]) => m.index > a && m.index < b) === true, part, own })) this.refuse(sessions, "outside_file");
+        if (!isNeutral(path) && this.surely(path, { target, moved: token === undefined, quoted: /["'`]/.test(command[m.index - 1] ?? "") || part?.quotes.some(([a, b]) => m.index > a && m.index < b) === true, part, own })) this.refuse(sessions, "outside_file", path);
       }
       if (go !== undefined && !literal) here = this.follow(here, target, cwd);
     }
@@ -366,12 +376,19 @@ export class ProjectAccess {
     if (a === undefined) return "not_fully_read";
     if (a.refusal !== null) return a.refusal;
     for (const path of a.mentions.values()) {
-      if (!isNeutral(path) && this.above.has(path.join("/"))) return "outside_file";
-      for (let n = 1; n <= path.length; n++) if (this.others.has(path.slice(0, n).join("/"))) return "outside_file";
+      const other = (!isNeutral(path) && this.above.has(path.join("/"))) || path.some((_, i) => this.others.has(path.slice(0, i + 1).join("/")));
+      if (!other) continue;
+      a.because = shown(path);
+      return "outside_file";
     }
     for (const f of this.loose.values()) if (f.broken && (f.ids.size === 0 ? this.folderOf.get(f.folder)?.has(session) === true : f.ids.has(session))) return "not_fully_read";
     for (const [folder, lastWritten] of this.closedFolders) if (this.folderOf.get(folder)?.has(session) === true && lastWritten >= (this.began.get(session) ?? 0)) return "not_fully_read";
     return null;
+  }
+
+  /** Đường dẫn làm session bị loại, chữ thô, chỉ để hiện trên máy admin; `null` khi lý do không phải một thư mục. Gọi sau `refusalOf`. */
+  culpritOf(session: string): string | null {
+    return this.sessions.get(session)?.because ?? null;
   }
 
   /** Thư mục dự án không mở được: session có thể còn file agent trong đó mà không ai thấy. */
@@ -412,4 +429,14 @@ export class FolderNames {
   all(): readonly string[] {
     return [...this.names].sort();
   }
+}
+
+/** Thư mục gốc của dự án, viết như trong transcript, suy từ thư mục làm việc và tên thư mục session. `null` khi hai thứ không khớp nhau. */
+export function projectRootOf(cwd: string, project: string): string | null {
+  const parts = cwd.split(/(?<=[\\/])/);
+  for (let n = 1; n <= parts.length; n++) {
+    const root = parts.slice(0, n).join("").replace(/(?<=.)[\\/]+$/, "");
+    if (folderNames(splitPath(root)).includes(project.normalize("NFC").toLowerCase())) return root;
+  }
+  return null;
 }

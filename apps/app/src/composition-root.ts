@@ -45,6 +45,8 @@ import type { GitHubGateway } from "./tools/translator/shared/ports/github-gatew
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "./shared/infrastructure/sqlite/open-database.ts";
+import { DEFAULT_CLAUDE_CLI_CONFIG, loadAppConfig } from "./shared/infrastructure/app-config.ts";
+import { isAbsoluteFor, resolveDataDir } from "./shared/infrastructure/data-dir.ts";
 import { SqliteSettingStore } from "./shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import type { SettingStore } from "./shared/ports/setting-store.port.ts";
 import { SqliteTranslationCache } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-cache.ts";
@@ -57,7 +59,9 @@ import { FakeGitHub, RecordingNotifier } from "./tools/translator/test-harness/f
 import { ControllableClock } from "./shared/testing/controllable-clock.ts";
 import { CONFIG_FILE_NAME, type AppConfig } from "./shared/infrastructure/app-config.ts";
 import { DEFAULT_TRANSLATION_API_LIMITS, readTranslationApiLimits, type TranslationApiLimits } from "./shared/infrastructure/translation-api-limits.ts";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { createAppAddresses, LOOPBACK_MODE, type AppAddresses, type NetworkMode } from "./shared/infrastructure/network-mode.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
@@ -191,6 +195,7 @@ import { SqliteDatabaseBackup } from "./shared/infrastructure/sqlite/sqlite-data
 import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./tools/translator/queries/onboarding.ts";
 import { EnvironmentChecks } from "./tools/translator/contexts/operations/application/environment-checks.ts";
+import type { ReviewAiProblem, ReviewRecipient, SessionReviewRuntime } from "./tools/session-coach/cli/session-review/review-runtime.ts";
 import type { AiProviderProbe } from "./tools/translator/contexts/operations/application/ai-provider-probe.port.ts";
 import type { AiApiCheck } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLoggedEnvironmentCheck } from "./tools/translator/contexts/operations/application/logged-environment-check.ts";
@@ -2026,6 +2031,100 @@ export function buildRealSlackGateway(): SlackGateway {
 /** Đọc transcript Claude Code trên chính máy này (200, ADR-0080): chỉ đọc file, và hỏi trạng thái distro WSL. Lệnh `session-scan` dùng. */
 export function buildRealSessionReading(): { readonly files: SessionFiles & { hasPending(): boolean }; readonly distros: DistroStatus } {
   return { files: new NodeSessionFiles(), distros: new WslDistroStatus() };
+}
+
+/** Hạn một lần gọi AI của Session Coach (203): cả hồ sơ một session, trên máy công ty model qua gateway trả lời chậm. */
+export const SESSION_REVIEW_TIMEOUT_MS = 900_000;
+
+export interface SessionReviewRuntimeOptions {
+  /** Các tham số dưới đây chỉ để test; mặc định là của process và adapter thật. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly platform?: NodeJS.Platform;
+  readonly homedir?: string;
+  readonly masterKeys?: (dataDir: string) => MasterKeyStore;
+  readonly latestMigration?: number;
+  readonly defaultClaudeCliConfig?: string;
+  readonly fetch?: FetchLike;
+}
+
+/** Biến môi trường làm Claude CLI gửi tới nơi khác: thuộc dấu của nơi nhận. Biến là bí mật thì chỉ tính là có hay không. */
+const CLI_ROUTE_ENV = /^(?:ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CONFIG_DIR$|HTTPS?_PROXY$)/i;
+const SECRET_ENV = /TOKEN|KEY|SECRET|PASS|HEADERS/i;
+
+/**
+ * AI đang cấu hình của app cho lệnh `session-review` (203, ADR-0082): theo `ai.provider` như job dịch, đọc `app.db` chỉ đọc, không migrate. Mỗi lần gọi giải
+ * lại cấu hình rồi so dấu nơi nhận với dấu admin đã đồng ý; lệch thì không gửi. Không retry, không đổi sang provider kia, không log.
+ */
+export function sessionReviewRuntime(options: SessionReviewRuntimeOptions = {}): SessionReviewRuntime {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  type Ready = { readonly ok: true; readonly recipient: ReviewRecipient; readonly provider: AiProvider; readonly credential?: ResolvedAiCredential };
+  const markOf = (parts: unknown): string => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 8);
+
+  const resolve = async (given: string | null): Promise<Ready | { readonly ok: false; readonly reason: ReviewAiProblem }> => {
+    const no = (reason: ReviewAiProblem) => ({ ok: false, reason }) as const;
+    let dataDir: string;
+    if (given !== null && !isAbsoluteFor(platform, given)) return no("data_dir_invalid");
+    try {
+      dataDir = given ?? resolveDataDir(env, platform, options.homedir ?? homedir());
+    } catch {
+      return no("data_dir_invalid");
+    }
+    let storage: Database;
+    try {
+      storage = openExistingDatabase(path.join(dataDir, "app.db"), { minSchemaVersion: PARITY_MIN_SCHEMA_VERSION, readOnly: true, ...(options.latestMigration === undefined ? {} : { latestMigration: options.latestMigration }) });
+    } catch (e) {
+      if (e instanceof ExistingDatabaseError) return no(e.code);
+      if (e instanceof StorageError) return no("open_failed");
+      throw e;
+    }
+    let credential: ResolvedAiCredential | null = null;
+    try {
+      if (new AiProviderSetting(new SqliteSettingStore(storage)).read() === "anthropic-api") {
+        const masterKeys = readOnlyMasterKeys(options.masterKeys?.(dataDir) ?? new FileMasterKeyStore(path.join(dataDir, "secrets"), systemClock));
+        const resolved = new ResolveAiCredential({ repository: new SqliteAiSecretRepository(storage), cipher: new AesGcmSecretCipher(masterKeys), clock: systemClock, log: () => {} }).resolve(APP_OWNER);
+        if (!resolved.ok) return no(resolved.reason);
+        credential = resolved.credential;
+      }
+    } finally {
+      storage.close();
+    }
+    if (credential !== null) {
+      const provider = new AnthropicApiProvider({ defaultTimeoutMs: SESSION_REVIEW_TIMEOUT_MS, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS, ...(options.fetch === undefined ? {} : { fetch: options.fetch }) });
+      return { ok: true, provider, credential, recipient: { mark: markOf(["anthropic-api", credential.baseUrl, credential.model]), provider: "anthropic-api", maxChars: null } };
+    }
+    const app = loadAppConfig({ dataDir, readFile: (p) => readFileSync(p, "utf8"), platform, ...(options.defaultClaudeCliConfig === undefined ? {} : { defaultClaudeCliConfig: options.defaultClaudeCliConfig }) });
+    // Chưa có `config.json` thì app dùng mặc định; sai định dạng thì không đoán.
+    if (!app.ok && app.error.code !== "config_missing") return no("app_config_invalid");
+    const loaded = await loadCliConfig(app.ok ? app.config.claudeCliConfig : (options.defaultClaudeCliConfig ?? DEFAULT_CLAUDE_CLI_CONFIG));
+    if (!loaded.ok) return no(loaded.code === "config_missing" ? "cli_config_missing" : "cli_config_invalid");
+    const { command, args, env: extra, maxInputChars } = loaded.config;
+    const routed = Object.entries({ ...env, ...extra }).filter(([k, v]) => CLI_ROUTE_ENV.test(k) && v !== undefined).map(([k, v]) => [k, SECRET_ENV.test(k) ? "set" : v]).sort((a, b) => ((a[0] as string) < (b[0] as string) ? -1 : 1));
+    return { ok: true, provider: new ClaudeCliProvider(loaded.config), recipient: { mark: markOf(["claude-cli", command, args, routed]), provider: "claude-cli", maxChars: maxInputChars } };
+  };
+
+  return {
+    recipient: async (dataDir) => {
+      const r = await resolve(dataDir);
+      return r.ok ? { ok: true, recipient: r.recipient } : r;
+    },
+    ai: (dataDir) => ({
+      call: async (request, { recipient, signal }) => {
+        const r = await resolve(dataDir);
+        if (!r.ok) return { ok: false, reason: "not_configured" };
+        if (r.recipient.mark !== recipient) return { ok: false, reason: "recipient_changed" };
+        if (r.recipient.maxChars !== null && request.content.length > r.recipient.maxChars) return { ok: false, reason: "too_long" };
+        try {
+          const result = await r.provider.call({ ...request, timeoutMs: SESSION_REVIEW_TIMEOUT_MS, ...(r.credential === undefined ? {} : { credential: r.credential }) }, { signal });
+          return { ok: true, output: result.output, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null };
+        } catch (e) {
+          if (!(e instanceof AiCallFailure)) return { ok: false, reason: "failed" };
+          if (e.outputLimitReached) return { ok: false, reason: "output_limit" };
+          return { ok: false, reason: e.reason === "process_failed" || e.reason === "credential_unsupported" ? "failed" : e.reason };
+        }
+      },
+    }),
+  };
 }
 
 /** Hạn một lần gọi AI của Slack Catchup (171): một phần tối đa `DEFAULT_CHUNK_CHARS` ký tự tin nhắn. */

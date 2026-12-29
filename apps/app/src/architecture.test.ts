@@ -924,11 +924,29 @@ describe("luật Session Coach và lõi đọc session (200, AC-13; L20)", () =>
     const methods = [...read(`${PORTS}/session-files.port.ts`).matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]).filter((m) => m !== "constructor");
     expect(methods).toEqual(["list", "info", "read"]);
     const writes = /\b(writeFile|appendFile|createWriteStream|unlink|rename|truncate|rmdir|mkdir|copyFile|chmod|utimes)\w*\s*\(|\brm\s*\(/;
-    expect(files.filter((p) => !isTest(p) && writes.test(read(p)))).toEqual([`${TOOL}/cli/session-scan/scan-output.ts`]);
+    expect(files.filter((p) => !isTest(p) && writes.test(read(p)))).toEqual([`${TOOL}/cli/coach-folder.ts`]);
   });
 
   it("L20 kiểu MaskedText chỉ được tạo ở secret-mask.ts; không ép kiểu ở nơi khác (201, ADR-0081)", () => {
     expect(files.filter((p) => !isTest(p) && /\bas\s+MaskedText\b/.test(read(p)))).toEqual([`${CTX}/domain/secret-mask.ts`]);
+  });
+
+  it("L20 coaching: chỉ dùng hợp đồng ở shared của tool, không biết session-reading, ổ đĩa, mạng hay cách gọi AI thật (203, ADR-0082)", () => {
+    const COACH = `${TOOL}/contexts/coaching`;
+    const own = files.filter((p) => inDir(p, COACH) && !isTest(p));
+    expect(own.length).toBeGreaterThan(6);
+    expect(own.flatMap((p) => extractSpecifiers(read(p)).filter((s) => !s.startsWith(".")).map((s) => `${p} → ${s}`))).toEqual([]);
+    const bad = edges.filter((e) => own.includes(e.from) && !inDir(e.to, COACH) && !inDir(e.to, `${TOOL}/shared/dossier`) && !inDir(e.to, `${TOOL}/shared/timeline`));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+    expect(own.filter((p) => /\bfetch\s*\(|process\.|console\./.test(read(p)))).toEqual([]);
+  });
+
+  it("L20 cả tool chỉ chạm AI qua cổng CoachAi: adapter chỉ ở composition-root.ts, chỉ lệnh session-review được gọi (203, ADR-0082)", () => {
+    const code = files.filter((p) => !isTest(p));
+    expect(code.flatMap((p) => extractSpecifiers(read(p)).filter((s) => /ai-core|anthropic/i.test(s)).map((s) => `${p} → ${s}`))).toEqual([]);
+    expect(code.filter((p) => /interface\s+CoachAi\b/.test(read(p)))).toEqual([`${TOOL}/contexts/coaching/application/coach-ai.port.ts`]);
+    expect(code.filter((p) => /new\s+ReviewSession\s*\(/.test(read(p)))).toEqual([`${TOOL}/cli/session-review/run-session-review.ts`]);
+    expect(codeFiles.map(rel).filter((p) => !isTest(p) && /\bsessionReviewRuntime\s*\(/.test(read(p))).sort()).toEqual(["composition-root.ts", `${TOOL}/cli/session-review/main.ts`]);
   });
 
   it("L20 định dạng dòng transcript chỉ được đọc ở transcript-line.ts", () => {

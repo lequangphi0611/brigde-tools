@@ -1,5 +1,7 @@
 import { DOSSIER_VERSION, type AgentWork, type DossierEntry, type DossierReason, type ElsewhereNote, type SessionDossier, type Speaker, type SpokenEntry, type TimeEntry } from "../../../shared/dossier/session-dossier.ts";
 import type { CommandRun, ReviewCandidate, RunOutcome, SessionTimeline, WorkItem } from "../../../shared/timeline/session-timeline.ts";
+import type { DossierFacts } from "../../../shared/dossier/dossier-facts.ts";
+import { factsOf } from "./dossier-facts.ts";
 import { corrects, dossierText, spokenLine } from "./dossier-text.ts";
 import { PrivateTerms } from "./private-terms.ts";
 import { groupPrompts } from "./prompt-groups.ts";
@@ -25,6 +27,8 @@ export interface DossierInput {
   readonly candidate: ReviewCandidate | null;
   /** Đã được so với các session khác. */
   readonly assessed: boolean;
+  /** Các session đem so được của cùng nguồn, **không** kể session này. */
+  readonly others: readonly SessionTimeline[];
   readonly spoken: readonly SpokenItem[];
   /** Câu của user ở mọi session đã qua kiểm dự án, **không** kể session này. */
   readonly elsewhere: readonly SpokenItem[];
@@ -42,13 +46,23 @@ export interface BuiltDossier {
   readonly text: string;
   /** Bí danh → tên thật. Chỉ hiện trên máy admin. */
   readonly aliases: ReadonlyMap<string, string>;
+  /** Số đo để code viết và kiểm phát hiện (203). Không gửi AI. */
+  readonly facts: DossierFacts;
 }
 
 /** Mã `loại#băm` thành `loại-số`: băm ngắn, đoán được tên thì kiểm được. Đánh số theo thứ tự gặp. */
 class Aliases {
   private readonly byCode = new Map<string, string>();
+  /** Nhãn trong hồ sơ → nhãn gốc. */
+  readonly labels = new Map<string, string>();
 
   of(label: string): string {
+    const shown = this.aliased(label);
+    this.labels.set(shown, label);
+    return shown;
+  }
+
+  private aliased(label: string): string {
     return label.replace(/([A-Za-z][A-Za-z-]{0,20})?#([0-9a-f]{8})/g, (_m, kind: string | undefined, code: string) => {
       let alias = this.byCode.get(code);
       if (alias === undefined) this.byCode.set(code, (alias = `${(kind ?? "name").toLowerCase()}-${this.byCode.size + 1}`));
@@ -112,7 +126,7 @@ function timeEntries(t: SessionTimeline, aliases: Aliases): { readonly entries: 
 interface Repeats {
   /** Câu trong session này → số session khác có câu giống. */
   readonly others: ReadonlyMap<SpokenItem, number>;
-  readonly notes: ReadonlyArray<{ readonly item: SpokenItem; readonly sessions: number; readonly like: SpokenItem | null }>;
+  readonly notes: ReadonlyArray<{ readonly item: SpokenItem; readonly sessions: ReadonlySet<string>; readonly like: SpokenItem | null }>;
 }
 
 /** So bằng mặt chữ như 201: nhắc cùng một điều bằng lời khác thì chỉ AI mới nối được, nên câu có vẻ là lời nhắc vẫn được đưa kèm. */
@@ -121,17 +135,17 @@ function repeats(own: readonly SpokenItem[], elsewhere: readonly SpokenItem[]): 
   const { groups } = groupPrompts(newestFirst.flatMap((item) => (item.compare === null ? [] : [{ prompt: item.compare, item }])));
   const mine = new Set(own);
   const others = new Map<SpokenItem, number>();
-  const notes: Array<{ item: SpokenItem; sessions: number; like: SpokenItem | null }> = [];
+  const notes: Array<{ item: SpokenItem; sessions: ReadonlySet<string>; like: SpokenItem | null }> = [];
   for (const g of groups) {
     const away = g.filter((x) => !mine.has(x));
     if (away.length === 0) continue;
     const here = g.filter((x) => mine.has(x));
-    const sessions = new Set(away.map((x) => x.session)).size;
-    for (const x of here) others.set(x, sessions);
+    const sessions = new Set(away.map((x) => x.session));
+    for (const x of here) others.set(x, sessions.size);
     const item = away.find((x) => cuesOf(x, true).length > 0) ?? away[0];
-    if (item !== undefined && (here.length > 0 || cuesOf(item, true).length > 0 || sessions >= REPEATED_SESSIONS)) notes.push({ item, sessions, like: here[0] ?? null });
+    if (item !== undefined && (here.length > 0 || cuesOf(item, true).length > 0 || sessions.size >= REPEATED_SESSIONS)) notes.push({ item, sessions, like: here[0] ?? null });
   }
-  notes.sort((a, b) => Number(b.like !== null) - Number(a.like !== null) || Number(cuesOf(b.item, true).length > 0) - Number(cuesOf(a.item, true).length > 0) || b.sessions - a.sessions || b.item.at - a.item.at || a.item.session.localeCompare(b.item.session));
+  notes.sort((a, b) => Number(b.like !== null) - Number(a.like !== null) || Number(cuesOf(b.item, true).length > 0) - Number(cuesOf(a.item, true).length > 0) || b.sessions.size - a.sessions.size || b.item.at - a.item.at || a.item.session.localeCompare(b.item.session));
   return { others, notes };
 }
 
@@ -187,7 +201,7 @@ export function buildDossier(input: DossierInput): BuiltDossier {
     return { kind: "spoken", at, by: x.by, excerpt: m.text, withheld: m.withheld, cut: m.cut, cues: cues.get(x) ?? [], agent: receivers.get(x) ?? null };
   };
 
-  const elsewhere: Array<Omit<ElsewhereNote, "id" | "like"> & { readonly like: SpokenItem | null }> = [];
+  const elsewhere: Array<Omit<ElsewhereNote, "id" | "like" | "sessions"> & { readonly like: SpokenItem | null; readonly sessions: ReadonlySet<string> }> = [];
   const perSession = new Map<string, number>();
   for (const n of notes) {
     if (elsewhere.length === MAX_ELSEWHERE) break;
@@ -229,7 +243,7 @@ export function buildDossier(input: DossierInput): BuiltDossier {
       assessed: input.assessed,
       agents: agents.slice(0, MAX_AGENTS),
       entries,
-      elsewhere: elsewhere.map((n, i) => ({ id: `n${i + 1}`, excerpt: n.excerpt, cut: n.cut, sessions: n.sessions, like: n.like === null ? null : (ids.get(n.like) ?? null) })),
+      elsewhere: elsewhere.map((n, i) => ({ id: `n${i + 1}`, excerpt: n.excerpt, cut: n.cut, sessions: n.sessions.size, like: n.like === null ? null : (ids.get(n.like) ?? null) })),
       omitted: { user: missing("user"), claude: missing("claude"), brief: missing("brief"), corrections: users.filter((x) => isCued(x) && !kept.has(x)).length, reasons: found.length - reasons.length, time: time.omitted, timeMs: time.omittedMs, agents: Math.max(0, agents.length - MAX_AGENTS) },
     };
   };
@@ -261,6 +275,8 @@ export function buildDossier(input: DossierInput): BuiltDossier {
     dossier = assemble(kept);
     text = dossierText(dossier);
   }
-  return { dossier, text, aliases: real };
+  const numbers = new Map([...new Set(elsewhere.flatMap((n) => [...n.sessions]))].map((id, i) => [id, i + 1]));
+  const noteSessions = Object.fromEntries(elsewhere.map((n, i) => [`n${i + 1}`, [...n.sessions].map((id) => numbers.get(id) as number)]));
+  return { dossier, text, aliases: real, facts: factsOf(t, input.others, aliases.labels, noteSessions) };
 }
 

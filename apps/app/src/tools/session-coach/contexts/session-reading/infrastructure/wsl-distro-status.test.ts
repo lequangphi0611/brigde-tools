@@ -47,4 +47,11 @@ describe("trạng thái distro WSL (200 AC-9)", () => {
     if (process.platform === "win32") return;
     expect(await new WslDistroStatus().stateOf("Ubuntu")).toBe("unknown");
   });
+
+  it("liệt kê distro đã cài và cái nào đang chạy; câu thông báo của wsl.exe không thành tên distro (203 AC-1)", async () => {
+    expect(await status(ok(utf16("Ubuntu\r\n")), ok(utf16("Ubuntu\r\nDebian\r\n"))).distros.installed()).toEqual([{ name: "Ubuntu", running: true }, { name: "Debian", running: false }]);
+    expect(await status({ code: 1, stdout: utf16("There are no running distributions.\r\n") }, ok(utf16("Ubuntu\r\n"))).distros.installed()).toEqual([{ name: "Ubuntu", running: false }]);
+    expect(await status(null, null).distros.installed()).toBeNull();
+    expect(await status(null, { code: 1, stdout: utf8("lỗi") }).distros.installed()).toBeNull();
+  });
 });

@@ -27,6 +27,15 @@ export class WslDistroStatus implements DistroStatus {
     this.run = run;
   }
 
+  async installed(): Promise<ReadonlyArray<{ readonly name: string; readonly running: boolean }> | null> {
+    const all = await this.run(["--list", "--quiet"]);
+    if (all === null || all.code !== 0) return null;
+    const running = await this.run(["--list", "--running", "--quiet"]);
+    // Không distro nào chạy thì `wsl.exe` in một câu thông báo thay cho danh sách: chỉ tin tên có trong danh sách đã cài.
+    const on = new Set(running === null ? [] : distroNames(running.stdout).map((n) => n.toLowerCase()));
+    return distroNames(all.stdout).map((name) => ({ name, running: on.has(name.toLowerCase()) }));
+  }
+
   async stateOf(distro: string): Promise<DistroState> {
     const has = (out: Uint8Array): boolean => distroNames(out).some((n) => n.toLowerCase() === distro.toLowerCase());
     const running = await this.run(["--list", "--running", "--quiet"]);

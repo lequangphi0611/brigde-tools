@@ -291,7 +291,7 @@ const MAX_SUBAGENT_DEPTH = 4;
 /** Thư mục đi kèm một session mang tên là id của session; `memory/` và thư mục khác không chứa transcript. */
 const SESSION_DIR = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 /** Tên file là id của session. File `.jsonl` khác không phải transcript: không mở, chỉ đếm ở `other`. */
-const SESSION_FILE = /^[0-9a-f]{8}-[0-9a-f-]{27}\.jsonl$/i;
+export const SESSION_FILE = /^[0-9a-f]{8}-[0-9a-f-]{27}\.jsonl$/i;
 
 function isCompleteJson(text: string): boolean {
   try {

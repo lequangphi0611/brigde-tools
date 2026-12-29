@@ -493,3 +493,41 @@ describe("hồ sơ đọc được, không lộ (212 AC-7, AC-8, AC-9)", () => {
     expect(performance.now() - started).toBeLessThan(10_000);
   });
 });
+
+describe("dữ liệu để chọn session và để code viết phát hiện (203 AC-4, AC-7)", () => {
+  const MIN = 60_000;
+  const work = (n: number, at: number, minutes: number, reds = 0): SessionLog => {
+    const l = log(n, at).user().claude(10);
+    for (let i = 0; i < reds; i++) l.edit().claude(1).red("pnpm test", minutes);
+    return l.edit().claude(1).bash("pnpm test", minutes, "ok").claude(5);
+  };
+
+  it("mọi session, mới nhất trước, kèm thư mục, lý do loại và đường dẫn gây ra", async () => {
+    const outside = log(2, 500).user().call("Read", { file_path: "/w/khac/ghi-chu.md" }, 0.1).claude(5);
+    const other = log(3, 900, { cwd: "/w/khach" }).user().claude(5);
+    const own = log(1, 0, { cwd: "/w/app/packages/x" }).user("việc").claude(5).user("đừng sửa phần đó nữa").claude(1);
+    const p = await prepare([{ log: own }, { log: outside }, { log: other, project: "-w-khach" }]);
+    expect(p.sessions.map((s) => [s.timeline.session, s.folder, s.refusal, s.culprit, s.corrections])).toEqual([
+      [S(3), "/w/khach", "other_project", "w:/khach", 0],
+      [S(2), "/w/app", "outside_file", "w:/khac/ghi-chu.md", 0],
+      [S(1), "/w/app", null, null, 1],
+    ]);
+  });
+
+  it("số đo của lệnh: session này và các session khác cùng dự án", async () => {
+    const files = [work(1, 5_000, 4, 3), work(2, 3_000, 6), work(3, 1_000, 1), work(4, 0, 2, 3)].map((l) => ({ log: l }));
+    const r = open(await prepare(files));
+    expect(r.facts.commands.find((c) => c.label === "pnpm test")).toEqual({ label: "pnpm test", waitMs: 16 * MIN, runs: 4, reds: 3, others: 3, othersSlow: 2, othersRed: 1 });
+    expect(r.facts.workMs).toBeGreaterThan(16 * MIN);
+    expect(r.facts.agent).toEqual({ waitMs: 0, runs: 0, others: 0, othersSlow: 0 });
+  });
+
+  it("nhãn trong số đo là bí danh như trong hồ sơ; hai lời nhắc cùng session được đánh cùng số", async () => {
+    const mine = log(1, 5_000).user("việc").claude(10).bash("make BIMATtarget", 9).claude(2);
+    const away = log(2, 0).user("việc khác").claude(1).user("đừng đụng vào file cấu hình").claude(1).user("nhớ hỏi trước khi đẩy code").claude(1);
+    const r = open(await prepare([{ log: mine }, { log: away }]));
+    expect(JSON.stringify(r.facts)).not.toContain("BIMAT");
+    expect(r.facts.commands.map((c) => c.label)).toEqual([[...r.aliases].find(([, name]) => name === "BIMATtarget")?.[0]]);
+    expect(r.facts.noteSessions).toEqual({ n1: [1], n2: [1] });
+  });
+});

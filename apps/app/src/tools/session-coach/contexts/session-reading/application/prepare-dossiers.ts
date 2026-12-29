@@ -1,9 +1,10 @@
-import type { ReviewCandidate } from "../../../shared/timeline/session-timeline.ts";
+import type { ReviewCandidate, SessionTimeline } from "../../../shared/timeline/session-timeline.ts";
 import { buildDossier, type BuiltDossier } from "../domain/dossier-builder.ts";
 import { isKnownWord } from "../domain/known-words.ts";
-import { FolderNames, ProjectAccess, type AccessRefusal } from "../domain/project-access.ts";
+import { FolderNames, ProjectAccess, projectRootOf, type AccessRefusal } from "../domain/project-access.ts";
+import { sessionOf } from "../domain/session-id.ts";
 import type { SessionSource } from "../domain/session-source.ts";
-import { SpokenCollector } from "../domain/spoken-collector.ts";
+import { SpokenCollector, cuesOf } from "../domain/spoken-collector.ts";
 import { comparable } from "../domain/work-baseline.ts";
 import { BuildTimelines, type BuildOptions, type BuiltTimelines } from "./build-timelines.ts";
 import type { ReadSessionSource, SourceStatus } from "./read-session-source.ts";
@@ -28,6 +29,8 @@ export interface PreparedDossiers {
   readonly candidates: readonly ReviewCandidate[];
   /** Số session được phép, và số bị loại theo lý do. */
   readonly access: { readonly allowed: number; readonly refused: Readonly<Partial<Record<DossierRefusal, number>>>; /** Vị trí thư mục đã khai mà không khớp dòng nào. */ readonly unmatched: readonly number[]; /** Số thư mục dự án không mở được. */ readonly unreadFolders: number };
+  /** Mọi session của nguồn, mới nhất trước. `culprit`: đường dẫn làm nó bị loại, chữ thô, chỉ để hiện trên máy admin. `corrections`: số câu có vẻ là lời sửa hay lời nhắc; 0 khi bị loại. */
+  readonly sessions: ReadonlyArray<{ readonly timeline: SessionTimeline; /** Thư mục dự án, chữ thô, chỉ để hiện trên máy admin. */ readonly folder: string | null; readonly refusal: DossierRefusal | null; readonly culprit: string | null; readonly corrections: number }>;
   /** Dựng hồ sơ một session. Chữ chưa che nằm trong bộ nhớ tới khi đối tượng này bị bỏ. */
   dossierOf(session: string): DossierResult;
 }
@@ -49,6 +52,7 @@ export class PrepareDossiers {
     const folders = new FolderNames();
     const spoken = new SpokenCollector((cwd) => access.allowsFolder(cwd));
     const branches = new Set<string>();
+    const roots = new Map<string, string>();
     const built = await this.timelines.run(source, {
       ...build,
       alsoEvent: (e, c) => {
@@ -59,7 +63,11 @@ export class PrepareDossiers {
         access.take(line, file);
         if (line === null) return;
         const { cwd, branch } = line.header;
-        if (cwd !== null) folders.take(cwd, file.project);
+        if (cwd !== null) {
+          folders.take(cwd, file.project);
+          const session = sessionOf({ header: line.header, file: file.file });
+          if (!file.subagent && !roots.has(session)) roots.set(session, projectRootOf(cwd, file.project) ?? cwd);
+        }
         if (branch === null || !/[-_/]/.test(branch)) return;
         branches.add(branch);
         // `feat/login`: che cả tên nhánh, không che mọi chữ "login".
@@ -86,6 +94,13 @@ export class PrepareDossiers {
       built,
       candidates: built.candidates.filter((c) => verdicts.get(c.session) === null),
       access: { allowed: open.length, refused, unmatched: access.unmatched(), unreadFolders: access.unreadFolders() },
+      sessions: [...built.timelines]
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+        .map((timeline) => {
+          const reason = verdicts.get(timeline.session) ?? null;
+          const corrections = reason === null ? spoken.of(timeline.session).filter((x) => cuesOf(x, !timeline.startCut).length > 0).length : 0;
+          return { timeline, folder: roots.get(timeline.session) ?? null, refusal: reason, culprit: reason === null ? null : access.culpritOf(timeline.session), corrections };
+        }),
       dossierOf: (session) => {
         const reason = refusal(session);
         const timeline = known.get(session);
@@ -95,6 +110,7 @@ export class PrepareDossiers {
           items: built.items,
           candidate: built.candidates.find((c) => c.session === session) ?? null,
           assessed: comparable(timeline, o.today),
+          others: built.timelines.filter((t) => t.session !== session && comparable(t, o.today)),
           spoken: spoken.of(session),
           elsewhere: open.filter((id) => id !== session).flatMap((id) => spoken.of(id).filter((x) => x.by === "user")),
           names: built.local.names,
