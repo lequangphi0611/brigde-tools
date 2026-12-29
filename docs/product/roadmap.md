@@ -350,7 +350,7 @@ Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operati
 |---|---|---|---|---|---|
 | 220 | Đếm lượt dùng theo người, tool, ngày, và số người dùng cùng lúc cao nhất. Phần `f` chỉ gửi tín hiệu dùng, không có màn hình | đo vận hành (mới) | – | M | – |
 | 221 | Ghi lỗi có giờ, người, tool, mã lỗi; gồm trang web hỏng ở máy member; tự xoá sau 30 ngày | đo vận hành (mới) | – | M | – |
-| 222 | Đo tốc độ theo giờ: request chậm, lần gọi hệ ngoài lỗi, thời gian chờ dịch; CPU, RAM, ổ đĩa, dung lượng DB theo ngày | đo vận hành (mới) | – | M | – |
+| 222 ✅ | Đo tốc độ theo giờ: request chậm, lần gọi hệ ngoài lỗi, thời gian chờ dịch; CPU, RAM, ổ đĩa, dung lượng DB theo ngày | đo vận hành (mới) | – | M | – |
 | 229 | Ghi lúc issue đóng. Issue đã đóng từ trước thì tính từ ngày bắt đầu ghi, để không dọn nhầm | Tracking | – | S | – |
 | 223 | Nhắn tin cho member, hai mức, xem ai đã đọc. Đứng đầu vì ba trang sau đều có nút soạn tin | tin nhắn và góp ý (mới) | có | M | – |
 | 224 | Trang Mức sử dụng: tổng theo tool, Chưa bắt đầu, Lâu không dùng, Đang dùng | đo vận hành (mới) | có | M | 220, 223 |

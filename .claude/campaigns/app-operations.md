@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 3 (duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 4 (duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -22,8 +22,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | | **Đợt 1: bắt đầu đo** | | | |
 | 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | ✅ (story còn mở, đóng ở 220f) | 81071972 |
 | 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | ✅ (story còn mở, đóng ở 221f) | d9946dfa |
-| 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Ràng buộc cho 222") | duet | **kế tiếp** | |
-| 4 | 229b ghi lúc issue đóng | duet | chờ | |
+| 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
+| 4 | 229b ghi lúc issue đóng | duet | **kế tiếp** | |
 | 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | chờ (1) | |
 | 6 | 221f báo trang web hỏng | Claude Code | chờ (2) | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
@@ -60,6 +60,13 @@ Không hẹn. User mở phiên duet trên nhánh ở trên và gõ `/campaign re
 - 221: cùng một lỗi của cùng một người trong 10 phút gộp thành một dòng có số lần; mỗi người tối đa 300 dòng chi tiết mỗi ngày, số đếm theo ngày vẫn tăng.
 - 221: báo trang web hỏng lưu thêm vị trí trong file JS của app (tên file, dòng, cột), không lưu câu báo lỗi.
 - 221: lỗi giữ trong RAM khoảng một giây rồi mới ghi. Dừng hoặc deploy trên Windows tắt app ngay nên có thể mất lỗi của giây cuối.
+- 222: thời gian của app không gồm lúc chờ GitHub, Jira, Slack, AI. Jira chậm thì tính cho Jira.
+- 222: lần gọi bị từ chối vì token hay key riêng của người dùng không tính là hệ ngoài hỏng; tài khoản GitHub và key AI chung bị từ chối thì tính. Bị bảo gọi chậm lại thì đếm riêng, không tính là hỏng.
+- 222: thời gian chờ dịch không gồm lúc app tắt, máy ngủ, hay admin tạm dừng hàng đợi. Job lỗi được dịch lại thì tính từ lúc bấm.
+- 222: ngưỡng "chậm" sau này chỉ chỉnh được theo các mốc 1, 2, 3, 5, 10 giây.
+- 222: đo thêm lần app đứng lâu nhất mỗi 5 phút (không có trong epic), vì lúc app bận thì từng request không tự thấy mình phải chờ.
+- 222: số theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. CPU và RAM là mức cao nhất trong ngày; CPU tính trung bình 5 phút.
+- 222: số đo gộp trong RAM, 5 phút ghi một lần. Dừng hoặc deploy trên Windows có thể mất 5 phút cuối.
 
 ## Việc user phải làm tay
 - Deploy sau đợt 1.

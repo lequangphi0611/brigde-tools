@@ -119,7 +119,7 @@ Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, L�
 
 ## 8. Để analyst chốt ở spec
 
-- 222: đọc CPU, RAM, ổ đĩa bằng API có sẵn của Node được tới đâu trên Windows và macOS; không thêm dependency khi chưa hỏi user.
+- 222: (đã chốt) CPU, RAM, ổ đĩa đọc được bằng API có sẵn của Node, không thêm dependency. Trên macOS số RAM đang dùng có thể cao hơn thực tế.
 - 223: chuông hiện nay thuộc translator; member không có translator thì xem tin "Thông tin" ở đâu.
 - 230: "Tải lại" issue đã dọn dùng lại `LoadIssueOnDemand` được không, và ai trả lượt dịch.
 
