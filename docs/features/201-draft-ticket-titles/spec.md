@@ -172,6 +172,8 @@ Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (21 artboard). Không 
 
 **`data-testid` phần lưu:** thêm `worklog-board-save-state` (`data-state`: `saved`, `editing`, `saving`, `failed`, `conflict`, `waiting`), `worklog-board-save-retry`, `worklog-board-undo`; giữ `worklog-board-first-error` ("Tới dòng N"), `-conflict`, `-reload`, `-log`, `-log-hint`, `-move-hint` (chỉ còn lý do `chat_pending`); bỏ `worklog-board-save`, `-discard`, `-dirty`, `-saved`, `-undo-discard`, `-issues`, `-save-error`.
 
+**Làm rõ khi viết e2e:** dạng đọc hiện giá trị đã chuẩn hoá sau khi lưu (`sm-2` → `SM-2`, `1,5` → `1h 30m`), ô đang mở thì giữ chữ đang gõ. Nút chuyển ngày từng dòng có chữ `Chuyển ngày`, tên truy cập `Chuyển ngày dòng N`. Thiếu giờ thì cột giờ chỉ hiện "Thiếu giờ". Nhãn trên viền ô vẫn đi qua `data-label` và `::before` của `.cell` (e2e 192). `worklog-chat-log-blocked` không còn dùng cho lý do chưa lưu. Nút Log bật khi mới có dòng chưa lưu.
+
 **E2e đã khoá mất hẳn hành vi cũ** (user duyệt cùng design 2026-12-29; các chỗ khác chỉ thêm bước mở dòng hoặc chờ tự lưu):
 
 | File | Hành vi cũ | Thay bằng |
