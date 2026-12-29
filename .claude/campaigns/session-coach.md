@@ -50,6 +50,7 @@ Không hẹn. Mỗi story một phiên, phiên điều phối mở phiên kế.
 ## Cho mục 7 (điểm dừng 1) và mục 8 (204b)
 - Lệnh chưa chạy trên Windows, WSL hay session thật, chưa gọi AI thật. User chạy ba session, trả lời từng phát hiện bằng số thứ tự và một trong bốn câu; ghi số đếm vào spec 203, mục "Kết quả điểm dừng 1", không chép nội dung.
 - Thấy che thiếu: thêm một câu bịa tương tự vào `domain/testing/spoken-samples.ts` rồi sửa. Phát hiện sai: xem lý do ở lời dặn (`coach-prompts.ts`) trước, rồi tới phần kiểm (`check-findings.ts`). Tối đa hai vòng sửa, không đạt MT1, MT2 thì dừng tool (vision).
+- `main` có migration 0052, nhánh này tới 0051: app của user chạy bản `main` mới thì lệnh từ chối. Gộp `main` vào nhánh trước khi làm mục 8.
 - 204b dùng lại `findSetup`, `parseAllowedProject`; hợp đồng ở spec 203, mục "Hợp đồng cho story sau".
 - Repo công khai: không đưa câu của hook, tên dự án, câu trong session thật vào code, test, docs, PR.
 

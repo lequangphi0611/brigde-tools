@@ -50,6 +50,7 @@ pnpm -s session-review --session <mã>   # tự chọn session; mã ở review-s
 - App dùng Claude CLI thì thư mục mã nguồn cần file `claude-cli.local.json` trong `config`; bản đang cài có một file ở `releases\<id>\config\`. Lệnh tự báo khi thiếu.
 - Màn hình không có tên dự án, đường dẫn hay lời user nên dán lại được. Các file thì có, đừng gửi đi.
 - Exit: 0 xong, 1 chưa làm được (màn hình nói phải làm gì), 2 sai cách dùng hoặc file cài đặt sai, 3 AI của app đã đổi nên chờ đồng ý, 130 Ctrl+C.
+- App đang chạy có migration mới hơn mã nguồn thì lệnh từ chối (`schema_too_new`): gộp `main` vào nhánh đang chạy lệnh.
 - Chưa chạy thử trên Windows, WSL và với AI thật.
 
 ### `session-scan` (200, 201): đọc thử transcript, đếm chỗ vướng trên máy thật
