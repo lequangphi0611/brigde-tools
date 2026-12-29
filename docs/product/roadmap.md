@@ -351,8 +351,8 @@ Chi tiết: [epics/worklog-auto-log.md](epics/worklog-auto-log.md). Giao mọi s
 | 202 | Tin nhắn thiếu ngày: chat nói rõ ngày đang đoán và cho đổi bằng một lần bấm; đang mở bảng ngày nào thì tính tới ngày đó | Worklog | có | M | 095 |
 | 203 | Chuyển dòng nháp, hoặc cả ngày, sang ngày khác ngay ở bảng nháp và hộp xác nhận; hộp nói rõ "hôm nay" hay "hôm qua" | Worklog | có | M | 096, 202 |
 | 204 | Chuyển ngày một worklog đã log, có xác nhận, chỉ với worklog của chính mình. Jira từ chối thì nói lý do và đưa link | Worklog | có | M | 089, 090, 203 |
-| 205 | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Bảng nháp cho thấy ngày này sẽ log lúc nào, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |
-| 206 | Tới giờ hẹn, log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
+| 205 | Người dùng hẹn giờ log cho nháp của từng ngày trong tuần: một giờ **cùng ngày**, hoặc một giờ **ngày hôm sau**; mặc định tắt. Mỗi người tự cấu hình của mình trong trang Worklog, gồm **ngưỡng tổng giờ nháp sạch** (mặc định 6h, sửa được). Bảng nháp cho thấy sẽ tự log lúc nào và còn bao lâu, đã đủ ngưỡng chưa, dòng nào sẽ được log, và giữ lại được từng dòng | Worklog | có | M | 203, 092 |
+| 206 | Tới giờ hẹn, tổng giờ nháp sạch của ngày đạt ngưỡng thì log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; chưa đạt thì không log dòng nào và báo còn thiếu bao nhiêu; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
 | 207 | Hoàn tác lần tự log vừa rồi: xoá đúng worklog tool vừa tạo, đưa dòng về nháp | Worklog | có | M | 206 |
 
 ---
