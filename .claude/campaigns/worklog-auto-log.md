@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 200 khoảng trắng khi cuộn | /bugfix | đang làm (sửa xong; đã khoá e2e; chờ e2e đầy đủ) | |
+| 1 | 200 khoảng trắng khi cuộn | /bugfix | ✅ | de1d9fbc |
 | 2 | 202 ngày AI đoán | /feature | chờ | |
 | 3 | 203 đổi ngày trước khi log | /feature | chờ | |
 | 4 | 201 title, nhóm ticket | /feature | chờ | |

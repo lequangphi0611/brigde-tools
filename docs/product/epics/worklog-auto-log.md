@@ -78,7 +78,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 200 | (Bugfix) Hết khoảng trắng khi cuộn lúc chat có bảng worklog đã log | web | – | S | 101 |
+| 200 ✅ | (Bugfix) Hết khoảng trắng khi cuộn lúc chat có bảng worklog đã log | web | – | S | 101 |
 | 201 | Bảng nháp hiện title ticket; dòng cùng ticket đứng thành một nhóm có tổng giờ, vẫn là worklog riêng trên Jira. Không đọc được title thì vẫn soạn và log được | Worklog | có | M | 095, 096 |
 | 202 | Tin nhắn thiếu ngày: chat nói rõ ngày đang đoán và cho đổi bằng một lần bấm; đang mở bảng ngày nào thì tính tới ngày đó | Worklog | có | M | 095 |
 | 203 | Chuyển dòng nháp, hoặc cả ngày, sang ngày khác ngay ở bảng nháp và hộp xác nhận; hộp nói rõ "hôm nay" hay "hôm qua" | Worklog | có | M | 096, 202 |

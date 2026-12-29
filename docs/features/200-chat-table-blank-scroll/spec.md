@@ -1,6 +1,6 @@
 # 200 — Khoảng trắng khi cuộn trang chat có bảng worklog (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: web (không đổi backend)
 - Cần UI: không
@@ -51,3 +51,4 @@ Một dòng CSS ở `ChatPanel.module.css`.
 | 2 Test tái hiện | 2026-12-29 | E2e 200 đỏ 3/3 trước khi sửa (vd. rộng 1280: 1522 → 3127px). User cho khoá 2026-12-29 (GATE B), đã chạy `pnpm e2e:lock` |
 | 3 Sửa | 2026-12-29 | Một dòng CSS ở `ChatPanel.module.css`; e2e 200, 095, 101, 192 xanh 82/82 |
 | 4b Có gì mới | 2026-12-29 | Có note, agent `whats-new-writer` |
+| 4 Verify + review | 2026-12-29 | Bỏ review: một dòng CSS, không đụng nội dung không tin cậy hay backend. Typecheck, 9423 unit, khoá e2e, migration, bundle xanh; e2e đầy đủ 1808/1808. Đã chụp 1280, 1000, 390 |
