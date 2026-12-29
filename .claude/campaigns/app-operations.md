@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 2 (duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 3 (duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -21,8 +21,8 @@ Mọi mục chạy bằng `/feature <số>`.
 |---|---|---|---|---|
 | | **Đợt 1: bắt đầu đo** | | | |
 | 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | ✅ (story còn mở, đóng ở 220f) | 81071972 |
-| 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | **kế tiếp** | |
-| 3 | 222b đo tốc độ và máy | duet | chờ | |
+| 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | ✅ (story còn mở, đóng ở 221f) | d9946dfa |
+| 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Ràng buộc cho 222") | duet | **kế tiếp** | |
 | 4 | 229b ghi lúc issue đóng | duet | chờ | |
 | 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | chờ (1) | |
 | 6 | 221f báo trang web hỏng | Claude Code | chờ (2) | |
@@ -54,6 +54,12 @@ Không hẹn. User mở phiên duet trên nhánh ở trên và gõ `/campaign re
 - 220: "cùng lúc" = có lượt dùng trong 5 phút gần nhất; tab để quên không tính nên số hơi thấp hơn thực tế.
 - 220: việc ở khu Quản trị, gỡ board và sửa quy tắc đóng không tính là dùng tool.
 - 220 (sửa kèm, Identity): lưu quyền của member không còn làm mới ngày cấp của tool đã có. Ngày cấp đã bị ghi đè trước lần deploy này thì không khôi phục được.
+- 221: không ghi khi người dùng xem thứ không có hoặc gõ sai lúc xem, khi chưa đăng nhập, thiếu quyền, hay đăng nhập sai. Chỉ ghi lần bấm làm việc gì đó mà bị từ chối.
+- 221: token GitHub hoặc Jira, key AI riêng, số ticket bị từ chối thì tính là lỗi thao tác của người đó, không tính GitHub, Jira hay AI hỏng.
+- 221: job dịch đang tự thử lại thì chưa ghi, hết lượt thử mới ghi; job chờ key AI thì ghi ngay.
+- 221: cùng một lỗi của cùng một người trong 10 phút gộp thành một dòng có số lần; mỗi người tối đa 300 dòng chi tiết mỗi ngày, số đếm theo ngày vẫn tăng.
+- 221: báo trang web hỏng lưu thêm vị trí trong file JS của app (tên file, dòng, cột), không lưu câu báo lỗi.
+- 221: lỗi giữ trong RAM khoảng một giây rồi mới ghi. Dừng hoặc deploy trên Windows tắt app ngay nên có thể mất lỗi của giây cuối.
 
 ## Việc user phải làm tay
 - Deploy sau đợt 1.
