@@ -96,6 +96,9 @@ function candidateDatesOf(ops: readonly DraftOperation[], visible: ReadonlyMap<n
   return [...dates].sort();
 }
 
+/** Trước 04:00 giờ VN (095 D-5, 202 AC-9): ngày làm việc hôm trước có thể chưa kết thúc. */
+const isBeforeDawn = (at: Date): boolean => vnTimeOf(at) < "04:00";
+
 function windowDatesOf(today: VnDate): VnDate[] {
   const from = promptWindowStart(today);
   const n = vnDaysBetween(from, today);
@@ -196,6 +199,7 @@ export class SendChatMessage {
       role: m.role,
       text: m.text,
       date: vnDateOf(new Date(m.createdAt)),
+      beforeDawn: isBeforeDawn(new Date(m.createdAt)),
       ...(m.payload === null ? {} : { kind: m.payload.kind, assumedDayEntryIds: m.payload.dateGuesses?.flatMap((g) => g.entryIds) ?? [] }),
     }));
     const prompt = draftPromptOf({ now: readAt, boardDate, ruleSet, examples, drafts, logged, recentMessages, message: text });
@@ -231,8 +235,7 @@ export class SendChatMessage {
     const operations = resolveDraftDates(output.output.operations, {
       boardDate,
       sentOn: today,
-      beforeDawn: vnTimeOf(readAt) < "04:00",
-      dateTexts: promptDateTexts({ recentMessages, message: text }, today),
+      dateTexts: promptDateTexts({ recentMessages, message: text, beforeDawn: isBeforeDawn(readAt) }, today),
       visible,
       trustMissingQuote: this.deps.trustMissingDateQuote ?? false,
     });

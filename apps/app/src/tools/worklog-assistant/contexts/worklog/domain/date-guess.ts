@@ -1,4 +1,4 @@
-import { foldVietnamese, quoteStatesDate } from "./day-words.ts";
+import { quoteStatesDate, type DateText } from "./day-words.ts";
 import type { DraftEntryFields, DraftEntry } from "./worklog-draft.ts";
 import type { DraftOperation } from "./draft-operation.ts";
 import { addVnDays, parseVnDate, type VnDate } from "./vn-date.ts";
@@ -21,28 +21,13 @@ export type AiDraftOperation =
   | { readonly op: "update"; readonly entryId: number; readonly entry: AiDraftEntry }
   | { readonly op: "delete"; readonly entryId: number };
 
-/** Dài nhất của chữ trích (code point): dài hơn thì AI đang trích cả câu, không phải chữ nói ngày. */
-export const MAX_DATE_QUOTE_LENGTH = 100;
-
-const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Chữ trích có thật trong lời người dùng: không phân biệt hoa thường và dấu, bỏ dấu câu bao ngoài, đứng riêng (không nằm trong từ hay mã dài hơn, vd "28" của "SM-28"). */
-export function dateQuoteFound(quote: string, texts: readonly string[]): boolean {
-  const phrase = foldVietnamese(quote).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-  if (phrase === "" || [...phrase].length > MAX_DATE_QUOTE_LENGTH) return false;
-  const re = new RegExp(`(?<![\\p{L}\\p{N}-])${escapeRegExp(phrase)}(?![\\p{L}\\p{N}-])`, "u");
-  return texts.some((t) => re.test(foldVietnamese(t)));
-}
-
 export interface ResolveDraftDatesContext {
   /** Ngày của bảng nháp đang mở: ngày đoán mặc định. */
   readonly boardDate: VnDate;
   /** Ngày VN gửi tin. */
   readonly sentOn: VnDate;
-  /** Gửi trước 04:00: "hôm nay", "hôm qua" không đủ rõ. */
-  readonly beforeDawn: boolean;
   /** Lời người dùng được làm chứng cho ngày (`promptDateTexts`). */
-  readonly dateTexts: readonly string[];
+  readonly dateTexts: readonly DateText[];
   /** Các dòng AI đã thấy. */
   readonly visible: ReadonlyMap<number, Pick<DraftEntry, "date" | "dateGuessed">>;
   /** AI bỏ sót khoá `dateQuote`: `false` (app thật) = là đoán. `true` chỉ ở app fake, cho kịch bản không thử ngày đoán. */
@@ -59,7 +44,7 @@ export function resolveDraftDates(ops: readonly AiDraftOperation[], ctx: Resolve
   const isStated = ({ date: raw, dateQuote }: AiDraftEntry): boolean => {
     if (dateQuote === undefined) return ctx.trustMissingQuote;
     const date = parseVnDate(raw);
-    return dateQuote !== null && date !== null && dateQuoteFound(dateQuote, ctx.dateTexts) && quoteStatesDate(dateQuote, date, { sentOn: ctx.sentOn, relativeIsClear: !ctx.beforeDawn });
+    return dateQuote !== null && date !== null && quoteStatesDate(dateQuote, date, ctx.dateTexts, ctx.sentOn);
   };
   return ops.map((op): DraftOperation => {
     if (op.op === "delete") return op;

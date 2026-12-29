@@ -93,6 +93,7 @@ Scenario: AC-13 Dữ liệu cũ
 Scenario: AC-14 Chỉ nói buổi thì chưa phải nói ngày
   When mai gửi "sáng sửa form 1h30, chiều review PR 30p"
   Then cả hai dòng vào ngày của bảng và đánh dấu ngày đoán
+  And "mấy hôm nay sửa form 8h" cũng là ngày đoán
 ```
 
 | AC | Khoá bằng | File |
@@ -104,7 +105,7 @@ Scenario: AC-14 Chỉ nói buổi thì chưa phải nói ngày
 | AC-13 | unit | `infrastructure/sqlite-draft-repository.test.ts`, `infrastructure/sqlite-chat-repository.test.ts` |
 
 ## Quyết định thiết kế
-- **D-1 Ai quyết "ngày rõ ràng".** Schema AI thêm `entry.dateQuote` (chữ trích hoặc `null`). Code chỉ coi ngày là rõ khi chữ đó: (1) có thật trong tin đang gửi, hoặc trong tin cùng ngày mà bot vừa hỏi lại; (2) là chữ chỉ ngày mà code nhận ra (`day-words.ts`: hôm nay, hôm qua, buổi kèm "nay"/"qua", thứ, dd/mm, "ngày 28"); (3) khớp ngày AI chọn. So không phân biệt hoa thường và dấu. Lý do: 206 sẽ tự log dòng "ngày rõ ràng", nên không thể tin lời AI tự nhận. Sai lệch nghiêng về phía hỏi thừa, không phải log nhầm.
+- **D-1 Ai quyết "ngày rõ ràng".** Schema AI thêm `entry.dateQuote` (chữ trích hoặc `null`). Code chỉ coi ngày là rõ khi chữ đó: (1) có thật trong tin đang gửi, hoặc trong tin cùng ngày mà bot vừa hỏi lại; (2) là chữ chỉ **một** ngày mà code nhận ra (`day-words.ts`: hôm nay, hôm qua, buổi kèm "nay"/"qua", thứ, dd/mm, "ngày 28"), xét trên tin gốc nên "mấy hôm nay", "từ thứ 2 đến giờ", "hôm qua và hôm nay" không tính dù AI trích thiếu; (3) khớp ngày AI chọn, và là ngày gần đây nếu người dùng không nói năm. So không phân biệt hoa thường và dấu. Lý do: 206 sẽ tự log dòng "ngày rõ ràng", nên không thể tin lời AI tự nhận. Sai lệch nghiêng về phía hỏi thừa, không phải log nhầm.
 - **D-2 Ngày cuối cùng của một thao tác** (`resolveDraftDates`, thuần):
 
   | Thao tác | Trích đạt cả ba điều của D-1 | `dateQuote: null` | Trích không đạt, hoặc thiếu khoá |
@@ -171,7 +172,7 @@ Thường có một nhóm; AI trích sai (AC-4) có thể ra nhiều nhóm, tăn
 - Chuyển dòng có ngày rõ ở bảng nháp, chuyển cả ngày, hộp xác nhận: 203 (dùng route ở trên).
 - Dòng ngày đoán không được tự log: 206 (chỉ cần đọc `dateGuessed`).
 - Trả lời "đúng rồi" trong chat không tính là xác nhận (bot được dặn hỏi lại ngày); xác nhận bằng nút.
-- "Thứ 6" không nói tuần nào: code chỉ kiểm đúng thứ, không kiểm đúng tuần.
+- "Thứ 6" không nói tuần nào: code chỉ kiểm đúng thứ và trong 14 ngày gần nhất.
 
 ## Kế hoạch implement
 1. Domain: `day-words.ts` (chữ chỉ ngày), `date-guess.ts` (kiểm trích lời, chốt ngày, ngày gợi ý, nhóm đoán), `draft-ai-output.ts`, `draft-operation.ts`, `worklog-draft.ts`, `draft-move.ts`, `draft-prompt.ts`.
@@ -187,4 +188,6 @@ Thường có một nhóm; AI trích sai (AC-4) có thể ra nhiều nhóm, tăn
 | 1 Phân tích | 2026-12-29 | Phiên duet tự soạn spec, không qua agent `analyst`. GATE 1 tự duyệt theo quyền uỷ của campaign |
 | 202b-4 Implement | 2026-12-29 | Phiên duet tự viết, không qua agent `implementer` |
 | 202b-6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md` — 1 must-fix (thiếu dòng trong bảng route), 2 should-fix (nửa đêm, chữ nào cũng thành ngày rõ); đã sửa cả ba và ba nit |
+| 202b-6 Review vòng 2 | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md` — 1 must-fix (khoảng nhiều ngày bị coi là một ngày), 4 should-fix (năm và tháng, trích thiếu, hỏi lại qua 04:00, id đã xoá trong prompt); đã sửa cả, kèm ca test cho từng chỗ |
 | advisor (`review`) | 2026-12-29 | Không `chặn`. Làm ngay: chỉ nói buổi là đoán, trước 04:00, luật prompt cho nhiều việc nhiều ngày, dòng đoán theo ngày AI, kiểm ngày AI khớp chữ. Để sau: đếm số dòng đoán trong dòng log `TURN`, lưu chữ trích trong `aiOrigin` |
+| 202b-5 Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy** (phiên duet không có Chromium), 202f chạy `pnpm verify` trước khi làm |

@@ -1,34 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dateGuessesOf, dateQuoteFound, resolveDraftDates, suggestedDateOf, type AiDraftEntry, type AiDraftOperation, type ResolveDraftDatesContext } from "./date-guess.ts";
+import { dateGuessesOf, resolveDraftDates, suggestedDateOf, type AiDraftEntry, type AiDraftOperation, type ResolveDraftDatesContext } from "./date-guess.ts";
 import type { VnDate } from "./vn-date.ts";
 
 const D = (s: string) => s as VnDate;
 const TODAY = D("2026-12-29"); // thứ Ba
 const BOARD = D("2026-12-25");
 const YESTERDAY = D("2026-12-28");
-
-describe("dateQuoteFound (202 AC-4)", () => {
-  it.each([
-    ["hôm qua", "Hôm  qua sửa form", true],
-    ["“hôm qua”,", "hôm qua sửa form", true],
-    ["28/12", "làm ngày 28/12: họp", true],
-    ["hôm qua".normalize("NFD"), "hôm qua họp", true],
-    ["hôm qua", "sửa form 1h", false],
-    ["8/12", "ngày 28/12 họp", false],
-    ["hôm", "hômqua", false],
-    ["...", "... họp", false],
-    ["", "họp", false],
-    ["a.c", "abc", false],
-    ["hôm qua", "hom qua hop", true],
-    ["28", "SM-28 họp", false],
-  ])("%j trong %j → %s", (quote, text, want) => expect(dateQuoteFound(quote, [text])).toBe(want));
-
-  it("trích quá dài (cả câu) không tính; tìm trong mọi tin", () => {
-    const long = Array.from({ length: 60 }, () => "họp").join(" ");
-    expect(dateQuoteFound(long, [long])).toBe(false);
-    expect(dateQuoteFound("hôm qua", ["họp", "hôm qua nhé"])).toBe(true);
-  });
-});
 
 describe("resolveDraftDates (202 D-2)", () => {
   const entry = (date: string, dateQuote?: string | null): AiDraftEntry => ({ date, ...(dateQuote === undefined ? {} : { dateQuote }), logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" });
@@ -38,9 +15,9 @@ describe("resolveDraftDates (202 D-2)", () => {
     [1, { date: TODAY, dateGuessed: true }],
     [2, { date: TODAY, dateGuessed: false }],
   ]);
-  const ctx = { boardDate: BOARD, sentOn: TODAY, beforeDawn: false, visible, trustMissingQuote: false };
+  const ctx = { boardDate: BOARD, sentOn: TODAY, visible, trustMissingQuote: false };
   const run = (ops: AiDraftOperation[], text = "à hôm qua nhé", over: Partial<ResolveDraftDatesContext> = {}) =>
-    resolveDraftDates(ops, { ...ctx, dateTexts: [text], ...over }).map((o) => (o.op === "delete" ? o : [o.entry.date, o.entry.dateGuessed]));
+    resolveDraftDates(ops, { ...ctx, dateTexts: [{ text, relativeIsClear: true }], ...over }).map((o) => (o.op === "delete" ? o : [o.entry.date, o.entry.dateGuessed]));
 
   it("add: trích có thật → ngày AI, rõ; null → ngày của bảng dù AI trả ngày khác; trích bịa hoặc thiếu khoá → ngày AI, đoán", () => {
     expect(run([add(YESTERDAY, "hôm qua"), add(TODAY, null), add("không phải ngày", null), add(YESTERDAY, "thứ Hai"), add(YESTERDAY)])).toEqual([
@@ -58,7 +35,7 @@ describe("resolveDraftDates (202 D-2)", () => {
   });
 
   it("trước 04:00: hôm nay, hôm qua là đoán", () => {
-    expect(run([add(TODAY, "hôm nay"), add(YESTERDAY, "28/12")], "hôm nay A, 28/12 B", { beforeDawn: true })).toEqual([[TODAY, true], [YESTERDAY, false]]);
+    expect(run([add(TODAY, "hôm nay"), add(YESTERDAY, "28/12")], "", { dateTexts: [{ text: "hôm nay A; 28/12 B", relativeIsClear: false }] })).toEqual([[TODAY, true], [YESTERDAY, false]]);
   });
 
   it("trustMissingQuote (app fake): thiếu khoá → rõ; khai null vẫn là đoán", () => {
@@ -77,7 +54,7 @@ describe("resolveDraftDates (202 D-2)", () => {
   it("hai update cùng dòng: lần sau tính từ lần trước; delete và id lạ giữ nguyên; không mang dateQuote đi tiếp", () => {
     expect(run([update(1, YESTERDAY, "hôm qua"), update(1, TODAY, null)])).toEqual([[YESTERDAY, false], [YESTERDAY, false]]);
     expect(run([{ op: "delete", entryId: 9 }, update(9, YESTERDAY, null)])).toEqual([{ op: "delete", entryId: 9 }, [YESTERDAY, true]]);
-    expect(JSON.stringify(resolveDraftDates([add(TODAY, "hôm qua")], { ...ctx, dateTexts: ["hôm qua"] }))).not.toContain("dateQuote");
+    expect(JSON.stringify(resolveDraftDates([add(TODAY, "hôm qua")], { ...ctx, dateTexts: [{ text: "hôm qua", relativeIsClear: true }] }))).not.toContain("dateQuote");
   });
 });
 

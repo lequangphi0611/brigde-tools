@@ -1,3 +1,4 @@
+import type { DateText } from "./day-words.ts";
 import type { DraftAiKind } from "./draft-ai-output.ts";
 import type { PromptEditExample } from "./edit-example.ts";
 import { addVnDays, vnDateOf, vnTimeOf, type VnDate } from "./vn-date.ts";
@@ -44,7 +45,7 @@ export const DRAFT_SYSTEM_PROMPT = [
   "- `add`: { op: \"add\", entryId: null, entry }. `update`: { op: \"update\", entryId, entry } replaces the whole line (copy unchanged fields from the current draft line). `delete`: { op: \"delete\", entryId, entry: null }.",
   "- Update or delete ONLY lines listed in `drafts`, using their `entryId`. Never invent an entryId. There is no merge: to merge lines, update one and delete the others.",
   "- `entry.date` is YYYY-MM-DD. Understand natural dates (\"hôm nay\", \"hôm qua\", \"thứ Hai\", \"sáng nay\") relative to `now` (Vietnam time, with weekday); in an earlier message of `recentMessages`, relative to that message's `date`. Never add or move a line to a date after `now.date`.",
-  "- `entry.dateQuote`: the exact words with which the user names the day of this line (for example \"hôm qua\", \"chiều qua\", \"thứ 6\", \"28/12\", \"sáng nay\"), copied character by character from `message`, or from the user message you asked about when `message` answers your `clarify` question. A part of the day alone (\"sáng\", \"chiều\", \"tối\") does not name a day. Never quote words the user did not type.",
+  "- `entry.dateQuote`: the exact words with which the user names the day of this line (for example \"hôm qua\", \"chiều qua\", \"thứ 6\", \"28/12\", \"sáng nay\"), copied character by character from `message`, or from the user message you asked about when `message` answers your `clarify` question. A part of the day alone (\"sáng\", \"chiều\", \"tối\") does not name a day, and neither does a span of several days (\"mấy hôm nay\", \"từ thứ 2 đến giờ\"): use null. Never quote words the user did not type.",
   "- One named day covers the work listed after it until the user names another day: repeat the same `dateQuote` on each of those lines. Example: \"sáng nay làm A, chiều qua làm B, họp C\" gives A \"sáng nay\", B \"chiều qua\", C \"chiều qua\". Example: \"sáng làm A, chiều làm B\" names no day: null for both.",
   "- `add` when the user does not name the day: set `dateQuote` to null and `date` to `boardDate`, and do not ask for the day. The application tells the user which day was assumed and lets them change it, so do not mention an assumed day in `message`.",
   "- `update` when the user does not talk about the day: set `dateQuote` to null and keep the line's `date`.",
@@ -89,6 +90,8 @@ export interface PromptMessage {
   readonly date: VnDate;
   /** (202) Loại câu trả lời của tin AI; không gửi cho AI, chỉ để biết tin đang gửi có phải câu trả lời cho lần hỏi lại. */
   readonly kind?: DraftAiKind;
+  /** (202) Gửi trước 04:00 giờ VN; không gửi cho AI. */
+  readonly beforeDawn?: boolean;
   /** (202) Tin AI: các dòng lượt đó đặt vào ngày đoán. */
   readonly assumedDayEntryIds?: readonly number[];
 }
@@ -140,14 +143,14 @@ export function promptUserTexts(input: Pick<DraftPromptInput, "recentMessages" |
  * (202 D-1) Lời người dùng được làm chứng cho ngày của dòng: tin đang gửi, và các tin mà tin này nối tiếp vì bot vừa hỏi lại (`clarify`), nếu
  * gửi cùng ngày `sentOn`. Chữ chỉ ngày của việc khác, nói trước đó trong ngày, không được tính.
  */
-export function promptDateTexts(input: Pick<DraftPromptInput, "recentMessages" | "message">, sentOn: VnDate): string[] {
-  const texts = [input.message];
+export function promptDateTexts(input: Pick<DraftPromptInput, "recentMessages" | "message"> & { readonly beforeDawn: boolean }, sentOn: VnDate): DateText[] {
+  const texts: DateText[] = [{ text: input.message, relativeIsClear: !input.beforeDawn }];
   const recent = input.recentMessages.slice(-PROMPT_RECENT_MESSAGES);
   for (let i = recent.length - 1; i > 0; i -= 2) {
     const asked = recent[i]!;
     const user = recent[i - 1]!;
     if (asked.kind !== "clarify" || user.role !== "user" || user.date !== sentOn) break;
-    texts.unshift(user.text);
+    texts.unshift({ text: user.text, relativeIsClear: user.beforeDawn !== true });
   }
   return texts;
 }
@@ -165,6 +168,7 @@ export function draftPromptOf(input: DraftPromptInput): DraftPromptResult {
   const inWindow = input.drafts.filter((e) => e.date >= from && e.date <= today).sort(compareEntries);
   const capped = capDrafts(inWindow, input.boardDate);
   if (capped === null) return { ok: false, error: "drafts_too_large" };
+  const stillGuessed = new Set(capped.filter((e) => e.dateGuessed).map((e) => e.id));
   const content = {
     now: { date: today, time: vnTimeOf(input.now), weekday: weekdayOf(today) },
     boardDate: input.boardDate,
@@ -172,12 +176,11 @@ export function draftPromptOf(input: DraftPromptInput): DraftPromptResult {
     examples: input.examples.map((x) => ({ message: x.message, aiDraft: promptFieldsOf(x.aiDraft), logged: promptFieldsOf(x.logged) })),
     drafts: capped.map(promptDraftOf),
     logged: input.logged,
-    recentMessages: input.recentMessages.slice(-PROMPT_RECENT_MESSAGES).map((m) => ({
-      role: m.role,
-      date: m.date,
-      text: m.text,
-      ...(m.assumedDayEntryIds !== undefined && m.assumedDayEntryIds.length > 0 ? { assumedDayEntryIds: m.assumedDayEntryIds } : {}),
-    })),
+    recentMessages: input.recentMessages.slice(-PROMPT_RECENT_MESSAGES).map((m) => {
+      // Chỉ dòng còn trong `drafts` và còn đoán: id đã xoá, đã log hay đã xác nhận sẽ làm AI sửa nhầm hoặc hỏng cả lượt.
+      const assumed = (m.assumedDayEntryIds ?? []).filter((id) => stillGuessed.has(id));
+      return { role: m.role, date: m.date, text: m.text, ...(assumed.length > 0 ? { assumedDayEntryIds: assumed } : {}) };
+    }),
     message: input.message,
   };
   return { ok: true, systemPrompt: DRAFT_SYSTEM_PROMPT, content: JSON.stringify(content), sentDrafts: capped };
