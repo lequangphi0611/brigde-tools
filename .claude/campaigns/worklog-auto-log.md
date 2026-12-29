@@ -20,7 +20,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | | **Đợt 1: soát được, sửa được** | | | |
 | 2 | 202b ngày AI đoán | duet | ✅ | aa24f5d3 |
 | 3 | 203b chuyển dòng nháp sang ngày khác | duet | ✅ | 67143a79 |
-| 4 | 201b title ticket cho nháp | duet | chờ | |
+| 4 | 201b title ticket cho nháp | duet | ✅ | 8adc30d7 |
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | chờ | |
 | 6 | 202f | Claude Code | chờ | |
 | 7 | 203f | Claude Code | chờ | |
@@ -38,9 +38,10 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Mục kế là 4 (201b), của **duet**.
+Không hẹn. Mục kế là 5 (204b), của **duet**.
 
-**Cho 201b:** hộp log đã đọc title ticket (`issueSummary` trong `GET /log-batch/preview`, đọc tuần tự, tối đa 30 ticket, không lưu); bảng nháp chưa có. Cần chốt đọc title lúc nào để mở bảng không chờ Jira.
+**Cho 204b:** cổng Jira mới có đọc và `addWorklog`; đổi `started` cần phương thức mới (port, fake, contract, cả Server lẫn Cloud) và ADR-0044 bổ sung. Tool chỉ biết worklog id của dòng tự log (`LoggedWorklogRepository`); worklog log tay lấy id từ `GET /worklogs`. L17 giới hạn file nào được gọi từng phương thức cổng. Đọc lại response để chắc ngày đã đổi (epic, mục 7).
+**Cho 201f:** hợp đồng và "Điều web phải lo" ở spec 201. Dễ sót nhất: số dòng ("Dòng N") phải theo thứ tự đã lưu dù nhóm đổi chỗ đứng, nếu không "xoá dòng 2" trong chat dễ xoá nhầm; và 096 có hai chỗ đếm số lần đọc ticket sẽ đỏ.
 **Cho 203f:** hợp đồng và "Điều web phải lo" ở spec 203. Bảng nháp cần chỗ xác nhận ngày đoán, vì lời báo trong chat mất khi bấm "Chat mới" hoặc quá 7 ngày. Dễ sót nhất: dòng "không rõ Jira đã ghi chưa" mà chuyển ngày thì cảnh báo trùng không còn bắt được (AC-10).
 **Cho 206b:** ngày rõ = `DraftEntry.dateGuessed` là `false`; dòng có trước 202 cũng là `false`.
 
@@ -51,7 +52,11 @@ Không hẹn. Mục kế là 4 (201b), của **duet**.
 - 203: chuyển ngày trong hộp log thì ngày đích được chọn sẵn, nên dòng nháp có sẵn của ngày đó cũng log cùng nếu không bỏ chọn; hộp nói rõ số dòng đó.
 - 203: chuyển không đòi phiên bản nháp; dòng mới thêm ở tab khác mà chưa thấy thì ở lại ngày cũ.
 - 203: dòng có thể đã có trên Jira thì chỉ nhắc trước khi chuyển, không chặn.
+- 201: số dòng trên bảng giữ theo thứ tự đã lưu, nên khi nhóm có thể thấy 1, 3, 2 thay vì đánh lại 1, 2, 3.
+- 201: title đọc từng ticket một sau khi bảng đã hiện, nên ngày nhiều ticket thì title hiện dần; server không lưu title.
+- 201: dòng chưa có ticket thành một nhóm riêng ở cuối bảng.
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
 ## Việc user phải làm tay
 - 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", gửi lúc 01:30.
+- 201: mở một ngày có nhiều ticket trên Jira thật, xem title hiện sau bao lâu; thử một mã không tồn tại và một ticket không có quyền xem.
