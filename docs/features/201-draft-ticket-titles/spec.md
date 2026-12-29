@@ -1,6 +1,6 @@
 # 201 — Bảng nháp hiện title ticket, nói rõ ticket nào có nhiều dòng
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`): một use case và một route chỉ đọc mới; đếm dòng cùng ticket là việc của web
 - Cần UI: có (phần `f`, phiên Claude Code; mục UI bên dưới)
@@ -224,3 +224,4 @@ Canvas: https://claude.ai/artifact/B8YfkVy3kdA6ZwsSr4aYRY (21 artboard). Không 
 | 201f-6 Review | 2026-12-29 | Agent `reviewer`, vòng 1: CHANGES_REQUESTED (3 must, 8 should); vòng 2: mọi mục đã đóng, 1 must-fix mới (đọc lại nháp xoá lần hoàn tác chưa gửi được). Orchestrator sửa đúng theo đề xuất kèm test đỏ trước, chưa review lại lần nữa. Còn 2 nit khi "log đi" đang đợi rời ô mã, không mất dữ liệu |
 | 201f-6b Có gì mới | 2026-12-29 | `whats-new.json`, 3 mục |
 | 201f-5 Verify | 2026-12-29 | Trên 739f9093: typecheck, unit 9816, migration, bundle xanh; e2e 1868/1868 (ba phần song song). `e2e:lock:check` chờ khoá tám file |
+| 201f-3 Khoá e2e | 2026-12-29 | `pnpm e2e:lock` đã chạy: 201 mới, khoá lại 095, 096, 099, 114, 144, 192, 203; `e2e:lock:check` xanh. Story đóng |

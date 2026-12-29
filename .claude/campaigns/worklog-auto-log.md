@@ -25,7 +25,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | ✅ | 758394fd |
 | 6 | ~~202f~~ | – | bỏ: không còn giao diện riêng, phần còn lại nằm trong 203f | |
 | 7 | 203f, đóng cả 202 và 203 | Claude Code | ✅ | commit `docs(202, 203): đóng story` |
-| 8 | 201f title ticket trên bảng nháp | Claude Code | đang làm | |
+| 8 | 201f title ticket, dạng đọc, tự lưu trên bảng nháp | Claude Code | ✅ | commit `docs(201): đóng story` |
 | 9 | 204f | Claude Code | chờ | |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | chờ (cần user) | |
@@ -39,7 +39,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Mục kế là 8 (201f), của **Claude Code**: gõ `/campaign next` ở nhánh này. `pnpm verify` xanh đủ ở 7e6ad847; sau đó user đổi hai điểm của 203 (bỏ nhãn ngày đoán, không tự chọn ngày đích khi chuyển vài dòng), mới chạy unit và e2e worklog liên quan, nên 201f phải chạy `pnpm verify` đủ trước khi đóng. Duet hết việc cho tới khi user duyệt design 205, 206 (mục 10).
+Không hẹn. Mục kế là 9 (204f), của **Claude Code**: gõ `/campaign next` ở nhánh này. Typecheck, unit, migration, bundle và e2e 1868/1868 xanh ở 739f9093 (sau đó chỉ đổi docs và file khoá). Duet hết việc cho tới khi user duyệt design 205, 206 (mục 10).
 
 **Cho 204f:** gồm cả sửa `use-log-batch.ts` (user đồng ý gộp, 2026-12-29): lúc bấm log mà trình duyệt mất mạng, lệnh bị giữ rồi tự gửi muộn khi có mạng (không gửi hai lần); thêm `networkMode: "always"` để báo lỗi ngay, tái hiện bằng test đỏ trước (hiện mới suy từ code). Phần còn lại: màn chọn ngày dùng lại được `MoveDayPanel` và `move-day-logic.ts` của 203 (`features/chat`); mutation cần `networkMode: "always"`, nếu không thì treo khi mất mạng. Hợp đồng và "Điều web phải lo" ở spec 204. Dễ sót nhất: một lần chuyển có thể mất tới 40 giây nên không dùng `loadWithTimeout`; lỗi ngoài bảng mã là "chưa rõ", không phải "thất bại"; giữ mô tả cũ trên màn khi có `check_description`.
 **Cho 206b:** nháp tự lưu khi ngừng gõ (201 D-8), nên tới giờ hẹn có thể gặp dòng đang sửa dở; phải chốt cách chờ (vd. bỏ qua ngày vừa sửa trong vài phút) trước khi tự log.
@@ -62,6 +62,10 @@ Không hẹn. Mục kế là 8 (201f), của **Claude Code**: gõ `/campaign nex
 
 Chưa duyệt:
 - 201 (design đã duyệt, gồm tự lưu, xoá sẵn, bảng hành vi cũ sẽ mất): báo lại lúc cuối là đã khoá lại e2e 095, 096, 099, 114, 144, 192, 203; hoàn tác xoá làm dòng mất nhãn "AI".
+- 201: nâng trần bundle worklog-assistant 265 lên 268 kB (đo 267,4); 204f gần như chắc chạm trần, cân nhắc tải sau hộp log và hộp chuyển ngày. PR phải ghi lý do.
+- 201: đổi sang tài khoản Jira khác cùng loại ở tab khác thì tab cũ vẫn hiện title cũ tới khi tải lại.
+- 201: ngoại lệ trong `apps/app/web/CLAUDE.md` (dòng "Ngoại lệ có tên") đang ghi cả thư mục `features/chat/`, reviewer đề nghị thu về đúng các file; chưa sửa, chờ user.
+- 201, từ dùng thử, chưa sửa: hộp log ở cửa sổ thấp phải cuộn mới soát hết dòng.
 - 201, câu hỏi còn mở: "không order được" là user muốn tự đổi thứ tự dòng? Nếu có thì là story riêng (thứ tự quyết giờ bắt đầu trên Jira).
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
