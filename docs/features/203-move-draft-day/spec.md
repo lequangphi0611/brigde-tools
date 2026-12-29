@@ -138,6 +138,8 @@ Canvas: https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF (32 artboard). Hộp x
 
 **AC-10 ở bảng:** `checksAfterPreview` giữ thêm cảnh báo trùng. Lời nhắc chỉ hiện khi dòng đó đang được tick.
 
+**Chốt thêm khi khoá e2e:** ngày không hợp lệ thì `Chuyển` khoá, không ẩn. `worklog-move-line` bọc checkbox của dòng. Trong hộp, câu `draft_changed` và câu lỗi mạng dùng `worklog-log-notice`; lần kiểm lại sau lỗi mạng gồm cả ngày đích. `Tải lại nháp` đọc lại bảng rồi đóng Dialog. Kẹt 31 ngày gần như không tới được từ màn (ô ngày trùng cửa sổ của "Log đi"), nên chỉ khoá bằng unit.
+
 ### Copy
 Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`.
 
@@ -198,3 +200,4 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | 202c Đổi hướng | 2026-12-29 | Theo user (spec 202): hộp xác nhận là chỗ đổi ngày. Soát lại hợp đồng: `preview` (`dateGuessed`, `today`, ngày từng dòng) và `POST /drafts/move` đủ để đổi ngày trong hộp, không sửa backend. AC-7 hoãn; 203f khoá e2e luôn cho AC-1, AC-2, AC-5, AC-7 của 202 và đóng cả hai story |
 | User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": ngày đích được chọn sẵn trong hộp; chuyển không đòi phiên bản nháp; dòng có thể đã có trên Jira chỉ nhắc, không chặn |
 | 203f-2 Design | 2026-12-29 | Agent `designer`, canvas ở mục UI. GATE 2 orchestrator tự duyệt theo quyền uỷ; ba điểm thêm (nút một bấm sang hôm qua, bảng nhảy theo hộp, ô ngày giới hạn 31 ngày) ghi ở file campaign để user duyệt |
+| 203f-3 Khoá e2e | 2026-12-29 | Agent `e2e-writer`: 24 test, đỏ vì thiếu tính năng. Mốc trước khi làm: `pnpm verify` xanh, e2e 1808/1808. GATE 3 orchestrator tự duyệt và khoá theo quyền uỷ |
