@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 200 khoảng trắng khi cuộn | /bugfix | đang làm | |
+| 1 | 200 khoảng trắng khi cuộn | /bugfix | đang làm (sửa xong; chờ user cho khoá e2e 200) | |
 | 2 | 202 ngày AI đoán | /feature | chờ | |
 | 3 | 203 đổi ngày trước khi log | /feature | chờ | |
 | 4 | 201 title, nhóm ticket | /feature | chờ | |
