@@ -24,7 +24,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 2 | 221b ghi lỗi | duet | chờ | |
 | 3 | 222b đo tốc độ và máy | duet | chờ | |
 | 4 | 229b ghi lúc issue đóng | duet | chờ | |
-| 5 | 220f gửi tín hiệu dùng, trang "App ghi gì về tôi" | Claude Code | chờ (1) | |
+| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | chờ (1) | |
 | 6 | 221f báo trang web hỏng | Claude Code | chờ (2) | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |

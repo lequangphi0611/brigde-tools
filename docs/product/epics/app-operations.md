@@ -9,13 +9,14 @@ Loại: epic nền tảng, dùng chung mọi tool. Bản thiết kế: canvas "K
 | Ngày | Quyết định | Ai chốt |
 |---|---|---|
 | 2026-12-29 | Lý do làm: DB tăng (30 MB sau gần một tháng), 20 người sắp lên 50, sợ máy chậm; cần trang tổng hợp để tìm việc tối ưu. Làm đủ bốn phần (đo, nhìn, dọn, góp ý và nhắn tin), thứ tự do orchestrator chọn | user |
-| 2026-12-29 | Theo dõi **mức B**: số lượt và số lỗi theo người, tool, ngày; chi tiết chỉ ghi cho lỗi (giờ, người, tool, mã lỗi, không nội dung). Mức C (nhật ký từng thao tác) chỉ làm nếu dùng thật thấy B không đủ. Member đọc được app ghi gì về mình | user |
+| 2026-12-29 | Theo dõi **mức B**: số lượt và số lỗi theo người, tool, ngày; chi tiết chỉ ghi cho lỗi (giờ, người, tool, mã lỗi, không nội dung). Mức C (nhật ký từng thao tác) chỉ làm nếu dùng thật thấy B không đủ. | user |
 | 2026-12-29 | Dọn issue đã đóng: xoá nội dung và bản dịch, giữ hàng issue, tiêu đề, link. Luật đầy đủ ở mục 4 | user |
 | 2026-12-29 | **Không làm:** tạm dừng một tool của người lâu không dùng, và "Xin dùng lại". Chỉ hiện danh sách, dẫn sang màn Thành viên có sẵn | user |
 | 2026-12-29 | Board không ai mở 30 ngày: app chỉ gợi ý; admin chọn tạm dừng quét hoặc gỡ | user |
 | 2026-12-29 | **Nhiều trang, mỗi trang một nhiệm vụ**, không gom vào một trang | user |
 | 2026-12-29 | Góp ý có ghi tên; trạng thái cộng một câu trả lời, không chat. Nhắn tin hai mức. Gửi qua Slack hay email để sau | user |
 | 2026-12-29 | Ngưỡng nghẽn, cách báo, thời gian giữ ở mục 4: lấy theo khuyến nghị, xem lại sau hai tuần dùng thật | user đồng ý |
+| 2026-12-29 | **Bỏ** trang "App ghi gì về tôi" cho member (thay ý "công khai với member app đo gì" đã đồng ý trước đó). Phạm vi đo mức B không đổi | user |
 
 ## 1. Vấn đề
 
@@ -64,7 +65,7 @@ Loại: epic nền tảng, dùng chung mọi tool. Bản thiết kế: canvas "K
 
 ## 5. Các trang
 
-Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, Lỗi, Tốc độ, Dữ liệu, Góp ý, Nhắn tin. Member có thêm: Góp ý của tôi, App ghi gì về tôi. Trang tình trạng của translator (`/status`) giữ nguyên, làm trang chi tiết.
+Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, Lỗi, Tốc độ, Dữ liệu, Góp ý, Nhắn tin. Member có thêm: Góp ý của tôi. Trang tình trạng của translator (`/status`) giữ nguyên, làm trang chi tiết.
 
 ## 6. Lộ trình
 
@@ -74,7 +75,7 @@ Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, L�
 
 | # | Story | Phần | Cỡ | Phụ thuộc |
 |---|---|---|---|---|
-| 220 | Đếm lượt dùng theo người, tool, ngày, và số người dùng cùng lúc cao nhất. Trang "App ghi gì về tôi" ra cùng lúc bắt đầu đếm | b, f | M | – |
+| 220 | Đếm lượt dùng theo người, tool, ngày, và số người dùng cùng lúc cao nhất. Phần `f` chỉ gửi tín hiệu dùng, không có màn hình | b, f | M | – |
 | 221 | Ghi lỗi có giờ, người, tool, mã lỗi; gồm trang web hỏng ở máy member; tự xoá sau 30 ngày | b, f | M | – |
 | 222 | Đo tốc độ theo giờ: request chậm, lần gọi hệ ngoài lỗi, thời gian chờ dịch; CPU, RAM, ổ đĩa, dung lượng DB theo ngày | b | M | – |
 | 229 | Ghi lúc issue đóng. Issue đã đóng từ trước thì tính từ ngày bắt đầu ghi, để không dọn nhầm | b | S | – |
@@ -131,7 +132,7 @@ Agent `user-tester` đóng ba vai trên bản phác thảo tĩnh, sau khi sửa 
 | Chủ app, sắp mời thêm người | Xong, ra được cả bốn quyết định | Xong nhưng vất vả, không dám quyết |
 | Member bị lỗi khi log giờ | Xong, 12 thao tác | Chưa thử |
 
-Đã sửa trên canvas sau lần này (chưa thử lại): tên người bị ảnh hưởng, khối Máy chủ lên đầu trang Tốc độ, CPU và RAM ghi rõ của cả máy, tên người mất quyền khi gỡ board, ai xem được dữ liệu về mình, ngày gửi góp ý.
+Đã sửa trên canvas sau lần này (chưa thử lại): tên người bị ảnh hưởng, khối Máy chủ lên đầu trang Tốc độ, CPU và RAM ghi rõ của cả máy, tên người mất quyền khi gỡ board, ngày gửi góp ý.
 
 Luật cho spec, rút ra từ lần thử:
 - Góp ý và tin nhắn: để trống nội dung, chưa chọn mức hay người nhận thì không gửi được và nói rõ thiếu gì. Gửi xong luôn có câu xác nhận (223, 232).
