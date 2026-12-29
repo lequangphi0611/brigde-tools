@@ -398,6 +398,26 @@ describe("hạn chờ và mất phản hồi", () => {
     }
   });
 
+  it("mất phản hồi, hoàn tác cũng chưa gửi được: bản đọc lại không xoá lần hoàn tác", async () => {
+    const { session, puts, state, server } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "x");
+    session.close();
+    await puts[0]!.reply({ kind: "app_error" });
+    session.undo();
+    await puts[1]!.reply({ kind: "app_error" });
+    server.day = written(puts[0]!.payload);
+    session.adopt(server.day);
+    expect(state().board.rows[0]!.description).toBe("a");
+    expect(hasUnsaved(state())).toBe(true);
+    session.retry();
+    expect(state().alert).toBeNull();
+    await puts[2]!.reply({ kind: "version_conflict", version: 2 });
+    expect(puts[3]!.payload).toMatchObject({ baseVersion: 2, entries: [{ id: 1, description: "a" }, { id: 2 }] });
+    await puts[3]!.ok();
+    expect(hasUnsaved(state())).toBe(false);
+  });
+
   it("409 không đi sau app_error thì không đọc lại", async () => {
     const { session, puts, state, server } = setup();
     session.toggle("e1");

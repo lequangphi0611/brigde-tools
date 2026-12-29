@@ -405,7 +405,7 @@ export function createDraftSession(deps: SessionDeps) {
         apply({ type: "reset", day }, { openKey: null, unsure: false, failure: null, alert: null, savedAt: null, undo: null, saving: false, slow: false, focus: null, announce: null });
         return;
       }
-      if (state.saving || board.conflict !== null || isDirty(board) || sameDay(board.base, day)) return;
+      if (hasUnsaved(state) || board.conflict !== null || sameDay(board.base, day)) return;
       lost = [];
       apply({ type: "reset", day }, { unsure: false, failure: null, alert: null, undo: null });
       // Form vừa dựng lại từ bản khác (AI, nơi khác): mốc Hoàn tác phải theo chữ mới, không đưa về chữ trước đó.
@@ -506,7 +506,7 @@ export function createDraftSession(deps: SessionDeps) {
     },
 
     retry() {
-      set({ failure: null });
+      set({ failure: null, alert: null });
       trigger("commit");
     },
     goToProblem,
