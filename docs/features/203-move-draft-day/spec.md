@@ -1,6 +1,6 @@
 # 203 — Chuyển dòng nháp, hoặc cả ngày, sang ngày khác
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`): xem trước lô log thêm một khoá; dùng lại use case và route chuyển ngày của 202
 - Cần UI: có (phần `f`, phiên Claude Code)
@@ -201,3 +201,10 @@ Ngày không phải hôm nay/hôm qua viết đủ, vd. `Thứ Năm, 24/12/2026`
 | User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": ngày đích được chọn sẵn trong hộp; chuyển không đòi phiên bản nháp; dòng có thể đã có trên Jira chỉ nhắc, không chặn |
 | 203f-2 Design | 2026-12-29 | Agent `designer`, canvas ở mục UI. GATE 2 orchestrator tự duyệt theo quyền uỷ; ba điểm thêm (nút một bấm sang hôm qua, bảng nhảy theo hộp, ô ngày giới hạn 31 ngày) ghi ở file campaign để user duyệt |
 | 203f-3 Khoá e2e | 2026-12-29 | Agent `e2e-writer`: 24 test, đỏ vì thiếu tính năng. Mốc trước khi làm: `pnpm verify` xanh, e2e 1808/1808. GATE 3 orchestrator tự duyệt và khoá theo quyền uỷ |
+| 203f-4 Implement | 2026-12-29 | Agent `implementer`, ba lượt (làm, sửa theo review, sửa theo review vòng 2 cùng soát màn) |
+| 203f-5b Dùng thử | 2026-12-29 | Agent `user-tester`, vai member log work: xong việc chính, ba dòng lên Jira đúng 28/12. Đã sửa: câu "Đã chuyển…" còn lại sau khi log. Chờ user chọn (ghi ở file campaign): ngày đích tự chọn sẵn, bỏ một dòng khỏi lần log, bảng trong chat còn ghi ngày cũ, chữ "Tool tự để ngày" |
+| 203f-5c Soát màn thật | 2026-12-29 | Designer soát: 2 phải sửa (lời nhắc Jira và ô ngày bị cuộn khuất), 6 nên sửa; đã sửa cả, orchestrator xem lại ảnh sau sửa. Chưa chụp bảng nháp ở màn hẹp sau khi cuộn |
+| 203f-6 Review | 2026-12-29 | Độc lập: agent `reviewer` — 2 must-fix (bảng dùng "hôm nay" cũ sau nửa đêm; dòng "không rõ đã log" mất lời nhắc), 6 should-fix, 7 nit; đã sửa, trừ một nit cố ý để lại |
+| 203f-6 Review vòng 2 | 2026-12-29 | Độc lập: agent `reviewer` — APPROVE, 0 must-fix; 1 should-fix (treo khi mất mạng) và 3 nit đã sửa, phần sửa được xem lại: APPROVE. Còn 1 nit: trình duyệt offline mà nháp vừa đổi thì danh sách cũ có thể bị gọi là bản mới nhất |
+| 203f-5 Verify (sau review) | 2026-12-29 | `pnpm verify` xanh: unit 9761, e2e 1832/1832 |
+| 203f-6b Có gì mới | 2026-12-29 | Có note, agent `whats-new-writer` |

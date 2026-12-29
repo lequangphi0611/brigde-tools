@@ -1,6 +1,6 @@
 # 202 — Tin nhắn không nói ngày: tool tự để ngày, đổi ở hộp xác nhận
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`): đầu ra AI, thao tác nháp, dòng nháp (một cột mới); một use case và một route mới
 - Cần UI: không. Dấu ngày đoán và chỗ đổi ngày nằm ở bảng nháp và hộp xác nhận của 203 (phần `f`)
@@ -168,3 +168,6 @@ Không có màn riêng. Xem 203.
 | 202c Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE, 0 must-fix, 3 should-fix (hai chỗ tài liệu còn hướng cũ, câu prompt về dòng cần đổi ngày), 5 nit; đã sửa, trừ tin chat của bản 202b thử (ghi ở file campaign). Phần sửa chưa review lại |
 | 202c Verify | 2026-12-29 | Typecheck, unit, khoá e2e, migration, bundle xanh; **e2e chưa chạy**, model thật chưa thử |
 | User duyệt điểm tự chốt | 2026-12-29 | "Duyệt cả 12": chỉ nói buổi vẫn là chưa nói ngày. Còn mở: dòng ngày đoán có được tự log không, hỏi ở design 205 |
+| Đóng cùng 203f | 2026-12-29 | E2e AC-1, 2, 5, 7, 10 ở `e2e/specs/203-move-draft-day.spec.ts`; `pnpm verify` xanh. Model thật chưa thử (việc user làm tay ở file campaign) |
+| 6 Review | 2026-12-29 | Độc lập: agent `reviewer` cho phần web cùng 203f, `general-purpose` cho backend (các dòng trên) — không còn must-fix |
+| 6b Có gì mới | 2026-12-29 | Có note, agent `whats-new-writer` |
