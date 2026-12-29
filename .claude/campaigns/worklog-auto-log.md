@@ -1,13 +1,13 @@
 # Campaign worklog-auto-log
 - Mục tiêu: xong epic `docs/product/epics/worklog-auto-log.md` (200–207), giao cùng một lần, không dùng thử (user 2026-12-29).
 - Quyền uỷ: toàn bộ, gồm khoá lại e2e của story bị ảnh hưởng (dự kiến 095, 096). User cho chạy `pnpm e2e:lock` cho 200 và mọi story còn lại (2026-12-29). Ngoại lệ: dừng hỏi ở design của 205 và 206.
-- Nhịp: user gọi; mỗi lần gọi, duet chạy liền các mục `b` của đợt, Claude Code làm một mục `f`
+- Nhịp: user gọi; mỗi lần gọi, Claude Code làm một mục `f`; duet làm mỗi mục `b` một phiên riêng (user 2026-12-29, thay cho "chạy liền các mục `b`")
 - Nhánh: claude/eloquent-ride-ngufqo · PR: một PR cho cả chiến dịch, chỉ tạo khi user yêu cầu
 - Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi ngoài epic
 
 ## Hai phiên (user chốt 2026-12-29; quy ước tạm, không chép vào CLAUDE.md, skill hay docs)
 Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằng cách thử mở Chromium của Playwright.
-- **Claude duet (không Chromium): mục `b`** = spec và backend: domain, application, prompt AI, port + fake, migration, route, ADR. Bỏ design, e2e, dùng thử. Không đụng `e2e/` hay `apps/app/web/`. Spec viết cả AC của phần `f` và phải có mục "Hợp đồng API" cho `f`. Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm migrations:check`; ghi "e2e chưa chạy" vào Workflow log. Có review độc lập trước khi đóng. Chạy liền các mục `b` của đợt.
+- **Claude duet (không Chromium): mục `b`** = spec và backend: domain, application, prompt AI, port + fake, migration, route, ADR. Bỏ design, e2e, dùng thử. Không đụng `e2e/` hay `apps/app/web/`. Spec viết cả AC của phần `f` và phải có mục "Hợp đồng API" cho `f`. Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm migrations:check`; ghi "e2e chưa chạy" vào Workflow log. Có review độc lập trước khi đóng. Mỗi phiên một mục `b`, xong thì bàn giao rồi dừng.
 - **Claude Code (có Chromium): mục `f`** = design, e2e và khoá, frontend, `user-tester`, soát UI, chụp màn gửi user, "Có gì mới", đóng story (✅ ở roadmap). Trước mục `f` đầu tiên của mỗi đợt: chạy `pnpm verify` để bắt lỗi e2e do các mục `b` gây ra.
 - **`f` cần đổi backend:** thiếu nhỏ trong hợp đồng thì tự sửa, ghi vào Workflow log; đổi hợp đồng hay domain thì ghi thành mục `b` mới cho duet.
 - **Nhánh của duet:** xuất phát từ nhánh chung ở trên và push thẳng vào đó. Môi trường không cho thì push nhánh của mình và ghi tên nhánh vào Workflow log của spec; user báo tên nhánh cho phiên `f` để merge về.
@@ -18,7 +18,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 |---|---|---|---|---|
 | 1 | 200 khoảng trắng khi cuộn (/bugfix) | Claude Code | ✅ | de1d9fbc |
 | | **Đợt 1: soát được, sửa được** | | | |
-| 2 | 202b ngày AI đoán | duet | chờ | |
+| 2 | 202b ngày AI đoán | duet | ✅ | aa24f5d3 |
 | 3 | 203b chuyển dòng nháp sang ngày khác | duet | chờ | |
 | 4 | 201b title ticket cho nháp | duet | chờ | |
 | 5 | 204b chuyển ngày worklog đã log, ADR-0044 bổ sung | duet | chờ | |
@@ -38,8 +38,17 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Mục kế là 2 (202b), của **duet**: user mở phiên duet ở nhánh này rồi gõ `/campaign next`
+Không hẹn. Mục kế là 3 (203b), của **duet**.
+
+**Cho 203b:** route `POST /drafts/move` của 202 đã chuyển được một hay nhiều dòng (tới 30, đủ cả ngày) và xác nhận ngày đoán, gồm luật 30 dòng, phiên bản, lô đang log. 203b chủ yếu còn: hộp xác nhận biết ngày nào là hôm nay, hôm qua và dòng nào là ngày đoán (`GET /log-batch/preview` chưa có `dateGuessed`); chuyển ở bảng có cần `baseVersion` không. Hợp đồng: spec 202.
+**Cho 203f:** bảng nháp cần chỗ xác nhận ngày đoán, vì lời báo trong chat mất khi bấm "Chat mới" hoặc quá 7 ngày.
+**Cho 206b:** ngày rõ = `DraftEntry.dateGuessed` là `false`; dòng có trước 202 cũng là `false`.
 
 ## Cần user xác nhận cuối chiến dịch
+- 202: chỉ nói buổi ("sáng làm A, chiều làm B") thì vẫn coi là chưa nói ngày, có lời báo; trước 04:00 thì "hôm nay", "hôm qua" cũng hỏi lại bằng lời báo.
+- 202: sửa tay nội dung dòng trên bảng không tính là xác nhận ngày; phải bấm xác nhận, chuyển ngày, hoặc nói ngày trong chat.
+- 202: dòng nháp có từ trước bản này coi là ngày rõ.
+- Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
 ## Việc user phải làm tay
+- 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", gửi lúc 01:30.
