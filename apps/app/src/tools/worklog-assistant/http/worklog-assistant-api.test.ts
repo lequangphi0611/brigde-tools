@@ -44,6 +44,7 @@ import { DraftBatchWriter } from "../contexts/worklog/application/draft-batch-wr
 import { SqliteAutoLogRunRepository } from "../contexts/worklog/infrastructure/sqlite-auto-log-run-repository.ts";
 import { HoldDraftEntries } from "../contexts/worklog/application/hold-draft-entries.ts";
 import { JiraReadCache } from "../contexts/worklog/application/jira-read-cache.ts";
+import { UndoAutoLog } from "../contexts/worklog/application/undo-auto-log.ts";
 import { PreviewAutoLog } from "../contexts/worklog/application/preview-auto-log.ts";
 import { SqliteAutoLogScheduleRepository } from "../contexts/worklog/infrastructure/sqlite-auto-log-schedule-repository.ts";
 import { MoveDraftEntries } from "../contexts/worklog/application/move-draft-entries.ts";
@@ -222,6 +223,7 @@ function build(cipher?: SecretCipher) {
       holdDraftEntries: new HoldDraftEntries({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
       confirmNotLogged: new ConfirmNotLogged({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
       autoLogResults,
+      undoAutoLog: new UndoAutoLog({ runs: autoLogRuns, logged, drafts, examples: editExamples, credentials, gateway: jira, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
       readAutoLogSchedule,
       setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, claims, view: readAutoLogSchedule, log }),
       dismissAutoLogHint: new DismissAutoLogHint(autoLogDeps),
@@ -312,6 +314,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "POST", path: "/api/worklog-assistant/drafts/confirm-not-logged", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_HOLD_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/auto-log/result", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/auto-log/results/dismiss", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/auto-log/results/undo", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/auto-log/schedule", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/auto-log/schedule", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES },
       { method: "POST", path: "/api/worklog-assistant/auto-log/hint/dismiss", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
@@ -2623,7 +2626,7 @@ describe("206 /drafts/confirm-not-logged, /auto-log/result*", () => {
     const run = runs.of(42, DAY as never)!;
     expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: null }]);
     runs.finish(run.id, { outcome: "below_threshold", stopped: null, loggedLines: 0, loggedMinutes: 0, leftLines: 2, uncertainLines: 0, checkLines: 0, guessedLines: 0, missingMinutes: 30 }, [], "2026-12-30T03:00:00.000Z");
-    const result = { id: run.id, date: DAY, outcome: "below_threshold", dueAt: "2026-12-30T03:00:00.000Z", ranAt: "2026-12-30T03:00:00.000Z", late: false, loggedLines: 0, loggedMinutes: 0, leftLines: 2, uncertainLines: 0, checkLines: 0, missingMinutes: 30, stopped: null };
+    const result = { id: run.id, date: DAY, outcome: "below_threshold", dueAt: "2026-12-30T03:00:00.000Z", ranAt: "2026-12-30T03:00:00.000Z", late: false, loggedLines: 0, loggedMinutes: 0, leftLines: 2, uncertainLines: 0, checkLines: 0, missingMinutes: 30, stopped: null, undo: null };
     expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: { ...result, checks: [] } }]);
     expect((await ask("GET", "/reminder"))[1]["autoLogResults"]).toEqual([result]);
     actor = 43;
@@ -2634,6 +2637,15 @@ describe("206 /drafts/confirm-not-logged, /auto-log/result*", () => {
     expect(await ask("POST", "/auto-log/results/dismiss", { ids: [run.id] })).toEqual([200, { dismissed: true }]);
     expect("autoLogResults" in (await ask("GET", "/reminder"))[1]).toBe(false);
     expect((await ask("GET", `/auto-log/result?date=${DAY}`))[1]["result"]).toMatchObject({ outcome: "below_threshold" });
+  });
+
+  it("207 POST /auto-log/results/undo: thân sai → 400, không phải của mình → 404, đang log → 409", async () => {
+    const undo = (body: unknown) => ask("POST", "/auto-log/results/undo", body);
+    for (const bad of [{}, { id: 0 }, { id: "1" }, { id: 1.5 }, { ids: [1] }, { id: 1, userId: 43 }]) expect(await undo(bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    expect(await undo({ id: 1 })).toEqual([404, { error: "result_not_found" }]);
+    gate.tryEnter(42);
+    expect(await undo({ id: 1 })).toEqual([409, { error: "batch_in_progress" }]);
+    gate.leave(42);
   });
 
   it("đầu vào sai", async () => {

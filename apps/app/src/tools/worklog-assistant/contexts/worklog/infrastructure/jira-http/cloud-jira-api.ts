@@ -5,6 +5,7 @@ import {
   type JiraIssueRead,
   type JiraWhoAmI,
   type JiraWorklog,
+  type JiraWorklogDelete,
   type JiraWorklogEntryRead,
   type JiraWorklogRead,
   type JiraWorklogStarted,
@@ -19,6 +20,7 @@ import { cloudWorklogOf } from "../../domain/jira-worklog.ts";
 import {
   type CandidateIssue,
   classifySent,
+  deleteResultOf,
   entryReadOf,
   issueKeySegment,
   issueOf,
@@ -30,6 +32,7 @@ import {
   summaryOfFields,
   updateResultOf,
   whoAmIStatusOf,
+  WORKLOG_DELETE_QUERY,
   WORKLOG_UPDATE_QUERY,
   type WorklogFailure,
   worklogFailureOf,
@@ -196,4 +199,10 @@ export async function cloudUpdateWorklogStarted(send: CloudSend, auth: JiraCloud
   const path = `${issuePath(key)}/worklog/${worklogIdSegment(worklogId)}${WORKLOG_UPDATE_QUERY}`;
   const sent = await send(path, { authorization: basicAuthorizationOf(auth) }, callSignalOf(opts), JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES, { method: "PUT", json: worklogStartedBodyOf(started) });
   return updateResultOf(sent, key, worklogId, cloudListedWorklogOf);
+}
+
+/** `DELETE /rest/api/3/issue/<KEY>/worklog/<ID>?adjustEstimate=auto`, Basic (207). Không thân, không thử lại. */
+export async function cloudDeleteWorklog(send: CloudSend, auth: JiraCloudAuth, key: string, worklogId: string, opts: JiraCallOptions): Promise<JiraWorklogDelete> {
+  const path = `${issuePath(key)}/worklog/${worklogIdSegment(worklogId)}${WORKLOG_DELETE_QUERY}`;
+  return deleteResultOf(await send(path, { authorization: basicAuthorizationOf(auth) }, callSignalOf(opts), JIRA_MAX_BODY_BYTES, { method: "DELETE" }));
 }

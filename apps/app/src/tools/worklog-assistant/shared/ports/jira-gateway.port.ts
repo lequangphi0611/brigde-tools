@@ -139,6 +139,11 @@ export interface JiraGateway {
    * theo chuyển hướng, không thử lại. `started` là giá trị tuyệt đối nên gửi lại không tạo gì mới. Cùng rào và cách kiểm tham số như trên.
    */
   updateWorklogStarted(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, started: JiraWorklogStarted, opts: JiraCallOptions): Promise<JiraWorklogUpdate>;
+  /**
+   * (207) `DELETE <baseUrl>/rest/api/2/issue/<key>/worklog/<worklogId>?adjustEstimate=auto`, không thân: xoá **vĩnh viễn** một worklog. Người gọi phải
+   * vừa đọc worklog đó và chắc nó được xoá. Đúng một request, không đi theo chuyển hướng, không thử lại. Cùng rào và cách kiểm tham số như trên.
+   */
+  deleteWorklog(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, opts: JiraCallOptions): Promise<JiraWorklogDelete>;
 }
 
 // ---- 090: đọc worklog (D-3) ----
@@ -269,13 +274,22 @@ export type JiraWorklogWrite =
 
 /**
  * Kết quả `readWorklog` (204 D-2). Không mang token, URL, host hay thân thô.
- * - `ok`: 2xx, thân là worklog đúng dạng và đúng `id` đã hỏi; `restricted` = Jira giới hạn người xem worklog này (`visibility`).
+ * - `ok`: 2xx, thân là worklog đúng dạng và đúng `id` đã hỏi; `restricted` = Jira giới hạn người xem worklog này (`visibility`);
+ *   `richComment` = mô tả trên Jira có thứ mà `worklog.comment` (chữ thuần) không giữ: ảnh, thẻ link, định dạng… (Cloud; Server luôn `false`).
  * - `not_found`: 404 (ticket hay worklog không tồn tại hoặc không xem được). Các mã khác như `JiraIssueRead`.
  */
-export type JiraWorklogEntryRead = { readonly kind: "ok"; readonly worklog: JiraWorklog; readonly restricted: boolean } | Exclude<JiraIssueRead, { readonly kind: "ok" }>;
+export type JiraWorklogEntryRead = { readonly kind: "ok"; readonly worklog: JiraWorklog; readonly restricted: boolean; readonly richComment: boolean } | Exclude<JiraIssueRead, { readonly kind: "ok" }>;
 
 /**
  * Kết quả `updateWorklogStarted` (204 D-2): `updated` = 2xx, thân là worklog đúng dạng và đúng `id` (giá trị Jira trả **sau** khi sửa; người
  * gọi phải tự kiểm ngày). Còn lại như `JiraWorklogWrite`; `not_jira`, `redirect`, 5xx, `timeout`/`network` = không rõ Jira đã sửa chưa.
  */
 export type JiraWorklogUpdate = { readonly kind: "updated"; readonly worklog: JiraWorklog } | Exclude<JiraWorklogWrite, { readonly kind: "created" }>;
+
+// ---- 207: xoá một worklog (ADR-0044 "Bổ sung 207") ----
+
+/**
+ * Kết quả `deleteWorklog` (207): `deleted` = đúng 204. Còn lại như `JiraWorklogWrite`; `not_jira` (2xx khác), `redirect`,
+ * 5xx, `timeout`/`network` = không rõ Jira đã xoá chưa. `not_found` cũng vậy: có thể vừa bị xoá, có thể Jira giấu vì thiếu quyền.
+ */
+export type JiraWorklogDelete = { readonly kind: "deleted" } | Exclude<JiraWorklogWrite, { readonly kind: "created" }>;

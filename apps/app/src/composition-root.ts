@@ -172,6 +172,7 @@ import { ConfirmNotLogged } from "./tools/worklog-assistant/contexts/worklog/app
 import { DraftBatchWriter } from "./tools/worklog-assistant/contexts/worklog/application/draft-batch-writer.ts";
 import { HoldDraftEntries } from "./tools/worklog-assistant/contexts/worklog/application/hold-draft-entries.ts";
 import { JiraReadCache } from "./tools/worklog-assistant/contexts/worklog/application/jira-read-cache.ts";
+import { UndoAutoLog } from "./tools/worklog-assistant/contexts/worklog/application/undo-auto-log.ts";
 import { PreviewAutoLog } from "./tools/worklog-assistant/contexts/worklog/application/preview-auto-log.ts";
 import { SqliteAutoLogScheduleRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-auto-log-schedule-repository.ts";
 import { MoveDraftEntries } from "./tools/worklog-assistant/contexts/worklog/application/move-draft-entries.ts";
@@ -1048,7 +1049,7 @@ function wireWorklogAssistant(w: {
   // 099 (D-4): ví dụ sửa (bảng worklog_edit_example, migration 0028), ghi khi log, đọc khi soạn prompt và trên trang bộ rule.
   const editExamples = new SqliteEditExampleRepository(w.storage);
   const readTicketTitles = new ReadTicketTitles({ credentials, gateway: w.jira, log: w.log, cache: jiraReads });
-  // 205, 206 (ADR-0077): lịch tự log theo người, các ngày đã tới giờ và kết quả (migration 0054, 0055). `autoLogClaims` nhận ngày tới giờ, cả khi
+  // 205, 206 (ADR-0077): lịch tự log theo người, các ngày đã tới giờ và kết quả (migration 0054, 0055, 0056). `autoLogClaims` nhận ngày tới giờ, cả khi
   // người dùng đổi lịch hay ngày nghỉ.
   const autoLogSchedules = new SqliteAutoLogScheduleRepository(w.storage);
   const autoLogDeps = { schedules: autoLogSchedules, dayOffs, credentials, unitOfWork: w.unitOfWork, clock: w.clock };
@@ -1109,6 +1110,10 @@ function wireWorklogAssistant(w: {
     holdDraftEntries: new HoldDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     confirmNotLogged: new ConfirmNotLogged({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     autoLogResults,
+    // 207: hoàn tác một lần tự log, cùng cổng một lô với log tay và tự log.
+    undoAutoLog: new UndoAutoLog({
+      runs: autoLogRuns, logged, drafts, examples: editExamples, credentials, gateway: w.jira, gate: logBatchGate, shortDays: afterJiraWrite, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+    }),
     readAutoLogSchedule,
     setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, claims: autoLogClaims, view: readAutoLogSchedule, log: w.log }),
     dismissAutoLogHint: new DismissAutoLogHint(autoLogDeps),

@@ -41,13 +41,13 @@ export async function readLimited(res: Response, max: number): Promise<string | 
  * gọi xin đọc thân lỗi (096 `addWorklog`, mã 4xx/5xx, ≤ 64 KiB); còn lại thân bị bỏ, không đọc.
  */
 export type Sent =
-  | { readonly kind: "body"; readonly text: string }
+  | { readonly kind: "body"; readonly status: number; readonly text: string }
   | { readonly kind: "too_big" }
   | { readonly kind: "status"; readonly status: number; readonly text?: string }
   | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
 
-/** Request của `sendJiraRequest`: `GET` (mặc định), hoặc `POST`/`PUT` (204) thân JSON (đọc thân lỗi 4xx/5xx). */
-export type SendRequest = { readonly method: "GET" } | { readonly method: "POST" | "PUT"; readonly json: string };
+/** Request của `sendJiraRequest`: `GET` (mặc định), `DELETE` (207) không thân, hoặc `POST`/`PUT` (204) thân JSON. Thân lỗi 4xx/5xx chỉ đọc khi khác `GET`. */
+export type SendRequest = { readonly method: "GET" | "DELETE" } | { readonly method: "POST" | "PUT"; readonly json: string };
 
 /** Header thêm của một request: chỉ `authorization` (biến thể dựng giá trị). */
 export interface SendHeaders {
@@ -61,9 +61,9 @@ export function callSignalOf(opts: JiraCallOptions): AbortSignal {
 }
 
 /**
- * Đúng một request tới `<baseUrl><path>` (khung chung của mọi endpoint, ADR-0044): `GET` mặc định, `POST`/`PUT` thân JSON (thêm đúng header
+ * Đúng một request tới `<baseUrl><path>` (khung chung của mọi endpoint, ADR-0044): `GET` mặc định, `DELETE` không thân, `POST`/`PUT` thân JSON (thêm đúng header
  * `content-type`); `Accept: application/json`, header thêm chỉ là `authorization`; `redirect: "manual"`, `credentials: "omit"`;
- * khoá origin; `signal` huỷ cả kết nối lẫn đọc thân. Thân lỗi 4xx/5xx chỉ đọc khi là POST/PUT (≤ 64 KiB; đọc hỏng → không có thân). Không ném.
+ * khoá origin; `signal` huỷ cả kết nối lẫn đọc thân. Thân lỗi 4xx/5xx chỉ đọc khi khác `GET` (≤ 64 KiB; đọc hỏng → không có thân). Không ném.
  */
 export async function sendJiraRequest(
   fetchOption: JiraFetch | undefined,
@@ -80,14 +80,14 @@ export async function sendJiraRequest(
   try {
     const headers: Record<string, string> = { accept: "application/json", ...extra };
     const init: RequestInit =
-      request.method === "GET"
-        ? { method: "GET", headers, redirect: "manual", credentials: "omit", signal }
+      !("json" in request)
+        ? { method: request.method, headers, redirect: "manual", credentials: "omit", signal }
         : { method: request.method, headers: { ...headers, "content-type": "application/json" }, body: request.json, redirect: "manual", credentials: "omit", signal };
     const res = await fetchImpl(url.href, init);
     const status = res.status;
     if (status >= 200 && status < 300) {
       const text = await readLimited(res, maxBytes);
-      return text === null ? { kind: "too_big" } : { kind: "body", text };
+      return text === null ? { kind: "too_big" } : { kind: "body", status, text };
     }
     if (request.method !== "GET" && status >= 400) {
       const text = await readLimited(res, JIRA_MAX_BODY_BYTES).catch(() => null);

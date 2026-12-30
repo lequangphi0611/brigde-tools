@@ -1,5 +1,5 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
-import { MAX_COMMENTS_LOOKUP, type LogBatchCounts, type LogBatchProgress, type LogBatchRow, type LoggedMismatch, type LoggedWorklogRecord, type LoggedWorklogRepository, type LogTrigger } from "../application/logged-worklog-repository.port.ts";
+import { MAX_COMMENTS_LOOKUP, type LogBatchCounts, type LogBatchProgress, type LogBatchRow, type LoggedMismatch, type LoggedUndoCounts, type LoggedUndoLine, type LoggedWorklogRecord, type LoggedWorklogRepository, type LogTrigger } from "../application/logged-worklog-repository.port.ts";
 import type { LogBatchStop } from "../domain/log-batch.ts";
 import type { VnDate } from "../domain/vn-date.ts";
 import type { TicketSource } from "../domain/worklog-draft.ts";
@@ -44,7 +44,35 @@ type BatchRow = {
 
 const verifyOf = (raw: string | null): ("day" | "author")[] => (raw === null ? [] : (raw.split(",") as ("day" | "author")[]));
 
-/** Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026, 096 D-10; 0055, 206). Chỉ composition root dựng. */
+/** Bản ghi đã log từ một hàng. */
+const recordOf = (row: EntryRow): LoggedWorklogRecord => ({
+  ownerUserId: row.owner_user_id,
+  batchId: row.batch_id,
+  draftEntryId: row.draft_entry_id,
+  date: row.date as VnDate,
+  issueKey: row.issue_key,
+  jiraWorklogId: row.jira_worklog_id,
+  started: row.started,
+  timeSpentSeconds: row.time_spent_seconds,
+  comment: row.comment,
+  workRef: row.work_ref,
+  ticketSource: row.ticket_source as TicketSource | null, // CHECK của bảng giữ miền giá trị
+  ruleSetId: row.rule_set_id,
+  ruleVersion: row.rule_version,
+  aiOrigin: aiOriginOf(row.ai_origin, "worklog_logged_entry.ai_origin"),
+  verify: verifyOf(row.verify),
+  loggedAt: row.logged_at,
+});
+
+/**
+ * (207) Lệnh xoá đã gửi mà chưa rõ, và dòng nháp trả lại vẫn mang đúng dấu chưa rõ đó. Người dùng đã xoá dòng, đã xác nhận, hay đã log tay lại dòng
+ * (kể cả lần log tay đó cũng chưa rõ: `sending_entry_id`) thì không còn là việc của hoàn tác.
+ */
+const UNDO_UNSURE = `(e.undo = 'deleting'
+  AND EXISTS (SELECT 1 FROM worklog_draft_entry d WHERE d.id = e.undo_entry_id AND d.owner_user_id = e.owner_user_id AND d.uncertain = 1)
+  AND NOT EXISTS (SELECT 1 FROM worklog_log_batch b WHERE b.owner_user_id = e.owner_user_id AND b.sending_entry_id = e.undo_entry_id))`;
+
+/** Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026, 096 D-10; 0055, 206; 0056, 207). Chỉ composition root dựng. */
 export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
   constructor(private readonly db: Database) {}
 
@@ -66,9 +94,39 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
 
   mismatchesOf(ownerUserId: number, batchId: number): LoggedMismatch[] {
     const rows = this.db.raw
-      .prepare("SELECT issue_key, verify FROM worklog_logged_entry WHERE owner_user_id = ? AND batch_id = ? AND verify IS NOT NULL ORDER BY id")
+      .prepare("SELECT issue_key, verify FROM worklog_logged_entry WHERE owner_user_id = ? AND batch_id = ? AND verify IS NOT NULL AND undo IS NOT 'undone' ORDER BY id")
       .all(ownerUserId, batchId) as unknown as Array<{ issue_key: string; verify: string }>;
     return rows.map((r) => ({ issueKey: r.issue_key, checks: verifyOf(r.verify) }));
+  }
+
+  undoLinesOf(ownerUserId: number, batchId: number): LoggedUndoLine[] {
+    const rows = this.db.raw
+      .prepare(`SELECT e.*, ${UNDO_UNSURE} AS unsure FROM worklog_logged_entry e WHERE e.owner_user_id = ? AND e.batch_id = ? ORDER BY e.id`)
+      .all(ownerUserId, batchId) as unknown as Array<EntryRow & { id: number; undo: string | null; undo_entry_id: number | null; unsure: number }>;
+    return rows.map((row) => ({ loggedEntryId: row.id, record: recordOf(row), state: row.undo === null ? "none" : row.unsure === 1 ? "unsure" : "closed", draftEntryId: row.undo_entry_id }));
+  }
+
+  undoCountsOf(batchId: number): LoggedUndoCounts {
+    const row = this.db.raw
+      .prepare(
+        `SELECT COUNT(CASE WHEN e.undo = 'undone' THEN 1 END) AS undone, COALESCE(SUM(CASE WHEN e.undo = 'undone' THEN e.time_spent_seconds END), 0) AS seconds,
+           COUNT(CASE WHEN ${UNDO_UNSURE} THEN 1 END) AS unsure, COUNT(CASE WHEN e.undo IS NULL THEN 1 END) AS untouched
+         FROM worklog_logged_entry e WHERE e.batch_id = ?`,
+      )
+      .get(batchId) as { undone: number; seconds: number; unsure: number; untouched: number };
+    return { undoneLines: row.undone, undoneMinutes: Math.round(row.seconds / 60), uncertainLines: row.unsure, openLines: row.untouched + row.unsure };
+  }
+
+  startUndo(loggedEntryId: number, draftEntryId: number): void {
+    this.db.raw.prepare("UPDATE worklog_logged_entry SET undo = 'deleting', undo_entry_id = ? WHERE id = ?").run(draftEntryId, loggedEntryId);
+  }
+
+  cancelUndo(loggedEntryId: number): void {
+    this.db.raw.prepare("UPDATE worklog_logged_entry SET undo = NULL, undo_entry_id = NULL WHERE id = ?").run(loggedEntryId);
+  }
+
+  finishUndo(loggedEntryId: number, at: string): void {
+    this.db.raw.prepare("UPDATE worklog_logged_entry SET undo = 'undone', undone_at = ? WHERE id = ?").run(at, loggedEntryId);
   }
 
   recordLogged(r: LoggedWorklogRecord): number {
@@ -122,24 +180,7 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
 
   loggedEntriesOf(ownerUserId: number): LoggedWorklogRecord[] {
     const rows = this.db.raw.prepare("SELECT * FROM worklog_logged_entry WHERE owner_user_id = ? ORDER BY id").all(ownerUserId) as unknown as EntryRow[];
-    return rows.map((row) => ({
-      ownerUserId: row.owner_user_id,
-      batchId: row.batch_id,
-      draftEntryId: row.draft_entry_id,
-      date: row.date as VnDate,
-      issueKey: row.issue_key,
-      jiraWorklogId: row.jira_worklog_id,
-      started: row.started,
-      timeSpentSeconds: row.time_spent_seconds,
-      comment: row.comment,
-      workRef: row.work_ref,
-      ticketSource: row.ticket_source as TicketSource | null, // CHECK của bảng giữ miền giá trị
-      ruleSetId: row.rule_set_id,
-      ruleVersion: row.rule_version,
-      aiOrigin: aiOriginOf(row.ai_origin, "worklog_logged_entry.ai_origin"),
-      verify: verifyOf(row.verify),
-      loggedAt: row.logged_at,
-    }));
+    return rows.map(recordOf);
   }
 
   batchesOf(ownerUserId: number): LogBatchRow[] {

@@ -64,7 +64,7 @@ export interface PreviewAutoLogDeps {
   readonly credentials: Pick<JiraCredentials, "forUser">;
   readonly drafts: Pick<DraftRepository, "versionsOf" | "entriesOfDates">;
   readonly rules: ActiveRuleSetReader;
-  readonly logged: Pick<LoggedWorklogRepository, "commentsOf">;
+  readonly logged: Pick<LoggedWorklogRepository, "commentsOf" | "undoCountsOf">;
   readonly myWorklogs: Pick<ReadMyWorklogs, "day">;
   readonly ticketTitles: Pick<ReadTicketTitles, "read">;
   readonly cache: Pick<JiraReadCache, "dayOf" | "ticketsOf" | "failedRecently" | "recordFailure" | "forget">;
@@ -81,14 +81,14 @@ interface Due {
 type ReachedPart = Pick<AutoLogPreviewDto, "state" | "retryAt" | "plannedLines" | "result">;
 
 /** Phần câu trả lời do hàng lần chạy quyết định. Đã xét mà không có gì để báo thì chỉ là ngày đã qua giờ. */
-function reachedOf(run: AutoLogRun): ReachedPart {
+function reachedOf(run: AutoLogRun, logged: PreviewAutoLogDeps["logged"], now: Date): ReachedPart {
   switch (run.status) {
     case "waiting":
       return run.nextTryAt === null ? { state: "waiting_idle" } : { state: "retrying", retryAt: run.nextTryAt };
     case "running":
       return { state: "running", ...(run.plannedLines === null ? {} : { plannedLines: run.plannedLines }) };
     default: {
-      const result = autoLogResultOf(run);
+      const result = autoLogResultOf(run, logged, now);
       return result === null ? { state: "passed" } : { state: "done", result };
     }
   }
@@ -128,7 +128,7 @@ export class PreviewAutoLog {
     });
     const planned = schedule === null ? null : autoLogAtOf(date, schedule, daysOff);
     // Ngày đã xét rồi thì hàng của nó thắng mọi thứ tính lại từ lịch, kể cả khi lịch nay đã tắt hay đổi giờ (206).
-    const reached = run === null ? null : reachedOf(run);
+    const reached = run === null ? null : reachedOf(run, this.deps.logged, now);
     const base = {
       date, today, now: now.toISOString(), version, at: run?.dueAt ?? planned?.toISOString() ?? null, jira: "unchecked" as const, thresholdMinutes: schedule?.thresholdMinutes ?? null,
       loggedMinutes: null, cleanMinutes: 0, missingMinutes: null, cleanLines: 0, totalLines: entries.length, lines: [],

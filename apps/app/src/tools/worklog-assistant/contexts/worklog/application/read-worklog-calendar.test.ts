@@ -193,7 +193,7 @@ describe("ReadWorklogCalendar (091 D-2, D-5, AC-16)", () => {
   it("today của response là today của lần đọc; signal của request tới cổng", async () => {
     let seen: { window: JqlWindow; signal: AbortSignal | undefined } | null = null;
     const s = setup({
-      gateway: { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), 
+      gateway: { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), deleteWorklog: async () => ({ kind: "not_jira" }), 
         checkServer: async () => ({ kind: "not_jira" }),
         whoAmI: async () => ({ kind: "not_jira" }),
         listWorklogs: async (_b, _t, window, opts) => ((seen = { window, signal: opts.signal }), { kind: "ok", issues: 0, worklogs: [], requests: 1 }),

@@ -124,6 +124,11 @@ export class SqliteDraftRepository implements DraftRepository {
     return [...new Set(dates)].sort().flatMap((date) => (stmt.all(ownerUserId, date) as unknown as EntryRow[]).map(entryOf));
   }
 
+  entryOf(ownerUserId: number, entryId: number): DraftEntry | null {
+    const row = this.db.raw.prepare(`SELECT ${ENTRY_COLUMNS} FROM worklog_draft_entry WHERE owner_user_id = ? AND id = ?`).get(ownerUserId, entryId) as unknown as EntryRow | undefined;
+    return row === undefined ? null : entryOf(row);
+  }
+
   writeDays(ownerUserId: number, days: readonly DraftDayWrite[], at: string): number[][] {
     const update = this.db.raw.prepare(
       "UPDATE worklog_draft_entry SET date = ?, position = ?, log_ticket = ?, work_ref = ?, duration_minutes = ?, description = ?, ticket_source = ?, ai_origin = ?, date_guessed = ?, held = ?, uncertain = ?, updated_at = ? WHERE id = ? AND owner_user_id = ?",

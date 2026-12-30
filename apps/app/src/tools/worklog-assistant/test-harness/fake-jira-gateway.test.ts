@@ -166,6 +166,7 @@ runJiraWorklogsContract("FakeJiraGateway", {
       addWorklog: (u, t, k, r, o) => fake.addWorklog(u, t, k, r, o),
       readWorklog: (u, t, k, id, o) => fake.readWorklog(u, t, k, id, o),
       updateWorklogStarted: (u, t, k, id, s, o) => fake.updateWorklogStarted(u, t, k, id, s, o),
+      deleteWorklog: (u, t, k, id, o) => fake.deleteWorklog(u, t, k, id, o),
       listWorklogs: async (u, t, w, o) => {
         const r = await fake.listWorklogs(u, t, w, o);
         requests += r.requests;
@@ -430,6 +431,7 @@ runJiraCloudContract("FakeJiraGateway", {
       addWorklog: (u, t, k, r, o) => data.addWorklog(u, t, k, r, o),
       readWorklog: (u, t, k, id, o) => data.readWorklog(u, t, k, id, o),
       updateWorklogStarted: (u, t, k, id, s, o) => data.updateWorklogStarted(u, t, k, id, s, o),
+      deleteWorklog: (u, t, k, id, o) => data.deleteWorklog(u, t, k, id, o),
       listWorklogs: async (u, t, w, o) => {
         const r = await data.listWorklogs(u, t, w, o);
         requests += r.requests;
@@ -545,14 +547,14 @@ for (const cloud of [false, true]) {
         ...(restricted ? { visibility: { type: "role", value: "Developers" } } : {}),
       };
       fake.setWorklogs(token, { issues: [{ key: CONTRACT_LOG_KEY, worklogs: [worklog] }] });
-      if (!("entry" in scenario)) fake.setEdits(token, { reads: ["status" in scenario ? { status: scenario.status } : scenario], steps: [scenario] });
+      if (!("entry" in scenario)) fake.setEdits(token, { reads: ["status" in scenario ? { status: scenario.status } : scenario], steps: [scenario], deletes: [scenario] });
       return {
         gateway: fake,
         baseUrl: BASE,
         auth: cloud ? CONTRACT_CLOUD_AUTH : TOKEN,
         otherAuth: cloud ? { ...CONTRACT_CLOUD_AUTH, apiToken: "khac-api-token-0123456789" as typeof CONTRACT_CLOUD_AUTH.apiToken } : ("khac-pat-0123456789abcdef" as JiraPat),
         author: cloud ? { key: CONTRACT_CLOUD_ME.accountId, name: null } : CONTRACT_WORKLOG_ME,
-        calls: () => fake.edits().reads + fake.edits().edits.length,
+        calls: () => fake.edits().reads + fake.edits().edits.length + fake.deletes().length,
         received: () => fake.edits().edits.map(({ issueKey, worklogId, body }) => ({ issueKey, worklogId, body })),
       };
     },

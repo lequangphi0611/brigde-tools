@@ -63,6 +63,7 @@ class GatedGateway implements JiraGateway {
   addWorklog: JiraGateway["addWorklog"] = (b, t, k, r, o) => this.inner.addWorklog(b, t, k, r, o);
   readWorklog: JiraGateway["readWorklog"] = (b, t, k, id, o) => this.inner.readWorklog(b, t, k, id, o);
   updateWorklogStarted: JiraGateway["updateWorklogStarted"] = (b, t, k, id, s, o) => this.inner.updateWorklogStarted(b, t, k, id, s, o);
+  deleteWorklog: JiraGateway["deleteWorklog"] = (b, t, k, id, o) => this.inner.deleteWorklog(b, t, k, id, o);
   async listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
     this.windows.push(window);
     this.inFlight += 1;

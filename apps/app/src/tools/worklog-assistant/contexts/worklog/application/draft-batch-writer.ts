@@ -294,7 +294,8 @@ export class DraftBatchWriter {
   }
 }
 
-function withoutEmptyMessages(error: LogLineError): LogLineError {
+/** `error.messages` rỗng thì bỏ khoá, để web khỏi phải phân biệt. */
+export function withoutEmptyMessages(error: LogLineError): LogLineError {
   if (error.messages === undefined || error.messages.length > 0) return error;
   const { messages: _drop, ...rest } = error;
   return rest;

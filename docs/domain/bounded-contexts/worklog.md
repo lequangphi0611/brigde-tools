@@ -120,6 +120,11 @@ Không có (088).
 - Invariant: mỗi ngày nháp xét tối đa một lần có kết quả. Chưa gửi dòng nào thì mới được tự thử lại. Đổi lịch hay ngày nghỉ phải qua `AutoLogClaims.whileChanging`: không lần đổi nào làm một ngày tới hạn ngay. Dữ liệu hỏng của một người không chặn người khác.
 - Invariant của dấu chưa rõ: đặt **trước** mỗi lần gửi, cả log tay; chỉ bỏ khi Jira chắc chắn chưa ghi, khi dòng log được, hoặc khi người dùng xác nhận. Đi theo dòng qua sửa, chuyển ngày, AI viết lại, gộp hay tách trong cùng một lượt. Không bao giờ được tự log. Lần gửi đầu của một ngày trong lô tăng phiên bản ngày đó, nên hộp xác nhận mở từ trước không gửi lại dòng nó chưa biết là chưa rõ.
 
+## Hoàn tác lần tự log (207, spec `docs/features/207-undo-scheduled-log/spec.md`, ADR-0077 mục 7)
+- Domain thuần `domain/auto-log-undo.ts`: hạn 7 ngày (`isUndoOpen`), `isAsLogged` (worklog trên Jira còn y như tool đã ghi), `deleteFailureOf`.
+- `UndoAutoLog` (`application/undo-auto-log.ts`): trong cổng một lô, từng worklog của lần đó: đọc → so → trả dòng về nháp → `JiraGateway.deleteWorklog` → chốt. Trạng thái ở cột `undo` (`deleting`, `undone`), `undo_entry_id`, `undone_at` của `worklog_logged_entry` (migration `0056-worklog-auto-log-undo.sql`).
+- Invariant: chỉ xoá worklog do đúng lần tự log đó tạo, của chính người gọi, và còn y như tool đã ghi. Dòng về nháp trước lệnh xoá, mang dấu giữ và dấu chưa rõ; dấu chưa rõ chỉ bỏ khi chắc chắn worklog đã rời Jira. Không tự gửi lại lệnh xoá.
+
 ## Model (101, spec `docs/features/101-chat-questions/spec.md`, ADR-0046 "Bổ sung 101")
 - Đầu ra AI của lượt chat thêm khoá `question` (`QuestionRequest { type: worklogs | short_days | rule | other_person | unsupported, from, to, ticket, project }`, `null` khi kind khác). Vẫn một lần gọi AI mỗi lượt.
 - `domain/chat-question.ts` (thuần): `questionRangeOf` (≤ 31 ngày, cắt theo hôm nay), `matchProject`, `belongsToProject`, `QuestionAnswer { type, status, reason?, link, range, logged }`, `LoggedTable` (worklog đã log, ≤ 50 dòng, tổng tính đủ), `answerTextOf` (mẫu câu cố định của code, cắt ở 4000 ký tự), các hàm dựng câu trả lời `fixedReplyOf`, `paramErrorReplyOf`, `jiraUnavailableReplyOf`, `projectErrorReplyOf`, `worklogsReplyOf`, `shortDaysReplyOf`, `ruleReplyOf`. Payload tin AI cũ (trước 101, không có `answer`) đọc ra `answer: null`.
@@ -137,7 +142,7 @@ Không có (088).
 
 ## Invariant (096)
 - Lô ghi cách log (`trigger`: `manual` | `scheduled`, 206); số đo G2, G3 chỉ tính lô `manual`.
-- Thân ghi không bao giờ có `author`; worklog mới chỉ được ghi sau hộp xác nhận (`POST /log-batch`), hoặc theo lịch chính chủ đã bật (ADR-0077, từ 206), bằng PAT lấy qua `JiraCredentials.forUser`.
+- Thân ghi không bao giờ có `author`; worklog mới chỉ được ghi sau hộp xác nhận (`POST /log-batch`), hoặc theo lịch chính chủ đã bật (ADR-0077, từ 206), bằng PAT lấy qua `JiraCredentials.forUser`. Chỉ `UndoAutoLog` xoá worklog (207), khi chính chủ bấm hoàn tác.
 - Mỗi người tối đa một lô chạy; lô chỉ ghi khi phiên bản các ngày khớp và `myself` cùng `key` liên kết; dòng bị chặn không bao giờ được ghi.
 - Lỗi mạng hay thân lạ sau khi đã gửi → `uncertain`, dừng lô, dòng ở lại nháp; không retry.
 - Dòng đã log rời nháp cùng transaction với bản ghi đã log; dòng lỗi/không rõ/chưa tới lượt ở lại nháp.

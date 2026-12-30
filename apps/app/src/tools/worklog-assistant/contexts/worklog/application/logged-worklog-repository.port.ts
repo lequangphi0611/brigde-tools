@@ -60,6 +60,28 @@ export interface LoggedMismatch {
   readonly checks: readonly ("day" | "author")[];
 }
 
+/** (207) Một worklog của lô kèm tình trạng hoàn tác. */
+export interface LoggedUndoLine {
+  readonly loggedEntryId: number;
+  readonly record: LoggedWorklogRecord;
+  /**
+   * `none`: worklog còn nguyên với tool. `unsure`: đã gửi lệnh xoá mà chưa rõ kết quả, và dòng nháp trả lại (`draftEntryId`) vẫn đang mang dấu chưa rõ.
+   * `closed`: đã hoàn tác xong, hoặc người dùng đã tự quyết dòng nháp chưa rõ đó; không đụng tới nữa.
+   */
+  readonly state: "none" | "unsure" | "closed";
+  readonly draftEntryId: number | null;
+}
+
+/** (207) Số đếm hoàn tác của một lô. */
+export interface LoggedUndoCounts {
+  readonly undoneLines: number;
+  readonly undoneMinutes: number;
+  /** Đã gửi lệnh xoá mà chưa rõ, và người dùng chưa tự quyết. */
+  readonly uncertainLines: number;
+  /** Worklog còn hoàn tác được: chưa đụng tới, hoặc chưa rõ. */
+  readonly openLines: number;
+}
+
 /** Một lô đã ghi (chỉ test đọc). */
 export interface LogBatchRow {
   readonly id: number;
@@ -85,8 +107,17 @@ export interface LoggedWorklogRepository {
   setSending(batchId: number, draftEntryId: number | null): void;
   /** (206) Đọc lại từ các bản ghi đã lưu, không từ số đếm của `finishBatch`. */
   progressOf(batchId: number): LogBatchProgress;
-  /** (206) Theo thứ tự đã log; chỉ lô của chính người này. */
+  /** (206) Theo thứ tự đã log; chỉ lô của chính người này. Worklog đã hoàn tác thì bỏ (207). */
   mismatchesOf(ownerUserId: number, batchId: number): LoggedMismatch[];
+  /** (207) Theo thứ tự đã log; chỉ lô của chính người này. */
+  undoLinesOf(ownerUserId: number, batchId: number): LoggedUndoLine[];
+  undoCountsOf(batchId: number): LoggedUndoCounts;
+  /** (207) Sắp gửi lệnh xoá worklog này; `draftEntryId` = dòng nháp đã trả lại, mang dấu chưa rõ. Gọi trong cùng `UnitOfWork` với dòng nháp đó. */
+  startUndo(loggedEntryId: number, draftEntryId: number): void;
+  /** (207) Jira chắc chắn chưa xoá: về như chưa đụng tới. */
+  cancelUndo(loggedEntryId: number): void;
+  /** (207) Worklog chắc chắn đã rời Jira. */
+  finishUndo(loggedEntryId: number, at: string): void;
   /** Trả id của bản ghi (099: tham chiếu từ ví dụ sửa). */
   recordLogged(record: LoggedWorklogRecord): number;
   finishBatch(batchId: number, counts: LogBatchCounts): void;

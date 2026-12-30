@@ -85,7 +85,7 @@ const entryJson = (v: Variant, started: string = CONTRACT_ENTRY.started) => ({
 
 /** Jira giả lập: `PUT` chỉ sửa khoá có trong thân, như Jira. */
 function simulator(v: Variant, scenario: JiraEntryContractScenario) {
-  let current: Record<string, unknown> = { ...entryJson(v), ...("entry" in scenario && scenario.entry.restricted ? { visibility: { type: "role", value: "Developers" } } : {}) };
+  let current: Record<string, unknown> | null = { ...entryJson(v), ...("entry" in scenario && scenario.entry.restricted ? { visibility: { type: "role", value: "Developers" } } : {}) };
   return (req: Seen, res: http.ServerResponse) => {
     if ("status" in scenario) return json(res, scenario.status, { errorMessages: scenario.errorMessages ?? [], errors: {} });
     if ("redirect" in scenario) {
@@ -97,8 +97,13 @@ function simulator(v: Variant, scenario: JiraEntryContractScenario) {
       return res.end("<html>proxy</html>");
     }
     if (req.headers.authorization !== v.header) return json(res, 401, {});
-    if (new URL(req.url, "http://x").pathname !== `/jira${v.rest}/issue/${CONTRACT_LOG_KEY}/worklog/${CONTRACT_ENTRY.id}`) return json(res, 404, { errorMessages: ["Không có"] });
+    if (new URL(req.url, "http://x").pathname !== `/jira${v.rest}/issue/${CONTRACT_LOG_KEY}/worklog/${CONTRACT_ENTRY.id}` || current === null) return json(res, 404, { errorMessages: ["Không có"] });
     if (req.method === "PUT") current = { ...current, ...(JSON.parse(req.body) as object) };
+    if (req.method === "DELETE") {
+      current = null;
+      res.writeHead(204);
+      return res.end();
+    }
     return json(res, 200, current);
   };
 }
@@ -155,6 +160,14 @@ describe.each(VARIANTS)("HttpJiraGateway.readWorklog, updateWorklogStarted: requ
     expect(s.seen[0]?.headers).toMatchObject({ authorization: v.header, "content-type": "application/json" });
   });
 
+  it("xoá (207): đúng một DELETE với adjustEstimate=auto, không thân, không content-type", async () => {
+    const s = await listen(simulator(v, { entry: {} }));
+    expect(await g.deleteWorklog(base(`http://127.0.0.1:${s.port}/jira`), v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts)).toEqual({ kind: "deleted" });
+    expect(s.seen.map((r) => [r.method, r.url, r.body])).toEqual([["DELETE", `/jira${v.rest}/issue/SM-1/worklog/10042?adjustEstimate=auto`, ""]]);
+    expect(s.seen[0]?.headers).toMatchObject({ authorization: v.header, accept: "application/json" });
+    expect(s.seen[0]?.headers["content-type"]).toBeUndefined();
+  });
+
   it.each([302, 307, 308])("%i sang origin khác: origin kia không nhận gì", async (status) => {
     const other = await listen((_req, res) => json(res, 200, entryJson(v, NEXT)));
     const s = await listen((req, res) => {
@@ -164,14 +177,35 @@ describe.each(VARIANTS)("HttpJiraGateway.readWorklog, updateWorklogStarted: requ
     const url = base(`http://127.0.0.1:${s.port}`);
     expect(await g.updateWorklogStarted(url, v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, NEXT, opts)).toEqual({ kind: "redirect", status });
     expect(await g.readWorklog(url, v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts)).toEqual({ kind: "redirect", status });
+    expect(await g.deleteWorklog(url, v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts)).toEqual({ kind: "redirect", status });
     expect(other.seen).toHaveLength(0);
   });
 
-  it("2xx là worklog khác id, thiếu started, hay quá 1 MiB → not_jira ở cả hai", async () => {
+  it("2xx là worklog khác id, thiếu started, hay quá 1 MiB → not_jira; lần xoá có thân cũng vậy", async () => {
     for (const body of [{ ...entryJson(v), id: "10043" }, { ...entryJson(v), started: undefined }, { ...entryJson(v), pad: "x".repeat(JIRA_WORKLOG_ENTRY_MAX_BODY_BYTES) }]) {
       const url = await answering(body);
       expect(await g.readWorklog(url, v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts)).toEqual({ kind: "not_jira" });
       expect(await g.updateWorklogStarted(url, v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, NEXT, opts)).toEqual({ kind: "not_jira" });
+      expect(await g.deleteWorklog(url, v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts)).toEqual({ kind: "not_jira" });
+    }
+  });
+
+  it("đọc (207): mô tả Cloud có ảnh hay link trên chữ → richComment; Server là chuỗi nên không", async () => {
+    const link = { type: "text", text: "Sửa form", marks: [{ type: "link", attrs: { href: "https://x.invalid" } }] };
+    const media = { type: "mediaSingle", content: [{ type: "media", attrs: { id: "1" } }] };
+    for (const content of [[{ type: "paragraph", content: [link] }], [{ type: "paragraph", content: [] }, media]]) {
+      const url = await answering({ ...entryJson(v), ...(v.name === "Cloud" ? { comment: { type: "doc", version: 1, content } } : {}) });
+      expect(await g.readWorklog(url, v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts)).toMatchObject({ kind: "ok", richComment: v.name === "Cloud" });
+    }
+  });
+
+  it("xoá (207): chỉ 204 là đã xoá; 200, 202 thân rỗng (proxy, trang đăng nhập) → not_jira", async () => {
+    for (const [status, kind] of [[204, "deleted"], [200, "not_jira"], [202, "not_jira"]] as const) {
+      const s = await listen((_req, res) => {
+        res.writeHead(status);
+        res.end();
+      });
+      expect((await g.deleteWorklog(base(`http://127.0.0.1:${s.port}`), v.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts)).kind).toBe(kind);
     }
   });
 

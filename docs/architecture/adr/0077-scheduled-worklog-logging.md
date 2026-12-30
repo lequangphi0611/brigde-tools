@@ -1,8 +1,8 @@
 # ADR-0077: Log worklog theo giờ người dùng hẹn
 
-- Trạng thái: Accepted (2026-12-30; 205b cài mục 1, 2, 3, 6, 206b cài mục 4, 5)
+- Trạng thái: Accepted (2026-12-30; 205b cài mục 1, 2, 3, 6, 206b cài mục 4, 5, 207b cài mục 7)
 - Ngày: 2026-12-30
-- Story: 205 (`docs/features/205-schedule-auto-log/spec.md`), 206 (`docs/features/206-run-scheduled-log/spec.md`), 207
+- Story: 205 (`docs/features/205-schedule-auto-log/spec.md`), 206 (`docs/features/206-run-scheduled-log/spec.md`), 207 (`docs/features/207-undo-scheduled-log/spec.md`)
 - Liên quan: ADR-0044 (cổng Jira, "Bổ sung 096": ghi sau hộp xác nhận), ADR-0043 (niêm phong token), ADR-0015 (một instance), ADR-0012 và ADR-0073 (hai cách chạy nền đã có)
 
 ## Bối cảnh
@@ -23,8 +23,15 @@ Từ 096, chỉ `POST /log-batch` ghi worklog mới lên Jira, sau hộp xác nh
    - Thứ tự: vào cổng → đọc nháp, dấu giữ, bộ rule → đọc Jira, chọn dòng → `whoAmI` → **đọc lại lịch, dấu giữ và token lần nữa** (đọc Jira có thể mất 30 giây, người dùng có thể vừa tắt) → ghi. Đã gửi dòng đầu thì chạy tới hết lô.
    - Trước **mỗi** lần gửi lưu ý định ghi của dòng đó: đặt luôn dấu chưa rõ lên dòng nháp, và tăng phiên bản ngày một lần mỗi lô để hộp xác nhận mở từ trước không gửi lại dòng ấy. Áp dụng cho cả log tay. Khởi động lại mà còn ý định dở thì dòng là "chưa rõ", không tự gửi lại. Hàng đang chạy mà chưa có ý định nào thì về đợi; đã có thì đóng với kết quả một phần hoặc chưa rõ, phần còn lại log tay.
 6. **Nhìn trước không tốn lượt đọc Jira.** Kết quả đọc worklog của ngày và ticket (của bảng nháp, 090 và 201) được nhớ trong bộ nhớ 5 phút theo người và token (`JiraReadCache`); đọc lỗi nhớ 60 giây. Sau mỗi lần nháp tự lưu, server tính lại từ đó. App vừa ghi lên Jira, kể cả chưa rõ kết quả, thì worklog đã nhớ bị bỏ, cùng mọi lần đọc bắt đầu trước đó. Hộp xác nhận và lần chạy thật không dùng bộ nhớ này.
+7. **Hoàn tác: chỉ xoá thứ chắc chắn là của lần tự log đó** (`UndoAutoLog`, 207). Đi theo lần chạy → lô → `worklog_logged_entry`, trong 7 ngày kể từ lúc chạy xong, cùng cổng một lô, sau khi kiểm danh tính.
+   - Mỗi worklog: đọc trên Jira → chỉ đi tiếp khi còn **y như tool đã ghi** (`isAsLogged`) → một transaction trả dòng về nháp với dấu giữ và dấu chưa rõ, ghi ý định xoá (`undo = 'deleting'`) → gửi **một** lệnh xoá → chắc chắn đã xoá thì bỏ dấu chưa rõ; không thì đọc lại một lần, và chỉ lấy dòng ra khỏi nháp khi chắc chắn worklog còn trên Jira. Vẫn chưa rõ thì để nguyên dấu và dừng.
+   - Dòng về nháp **trước** lệnh xoá: app tắt lúc nào cũng không mất giờ công. Khoảng đó dòng vừa ở nháp vừa ở Jira, và dấu chưa rõ của mục 5 chặn việc log trùng, nên khởi động lại không cần dọn gì.
+   - Dòng trả về luôn bị giữ lại, nên không lịch nào ghi lại nó.
+   - Chưa rõ thì chỉ người dùng bấm lần nữa mới thử tiếp, và chỉ khi dòng trả về vẫn mang đúng dấu của lần xoá đó. Dòng đã bị gộp hay đổi giờ từ lần trước thì giữ dấu, vì dấu có thể là của phần giờ khác.
 
 ## Phương án đã loại
+- **Xoá trước, trả dòng về nháp sau:** app tắt ở giữa là mất cả worklog lẫn nháp.
+- **Xoá theo id mà không so nội dung:** mất phần người dùng đã sửa trên Jira.
 - **Log hết mọi dòng đủ dữ liệu:** dòng AI đoán sai cũng lên Jira.
 - **Chốt từng ngày rồi máy ghi:** vẫn phải nhớ bấm, gần như không hơn hiện tại.
 - **Lưu sẵn kế hoạch cho từng ngày nháp** (hàng đợi bền kiểu ADR-0012): phải sửa hàng loạt mỗi khi đổi lịch, ngày nghỉ hay nháp, và lệch là ghi sai giờ.
@@ -35,6 +42,7 @@ Từ 096, chỉ `POST /log-batch` ghi worklog mới lên Jira, sau hộp xác nh
 ## Hệ quả
 - Token của người dùng được dùng khi không ai ngồi trước máy. Nơi bật hẹn và nơi nhập token phải nói rõ (205 AC-13).
 - Bất biến của 096 "chỉ ghi sau hộp xác nhận" thành "chỉ ghi sau hộp xác nhận, hoặc theo lịch chính chủ đã bật".
+- App xoá được dữ liệu trên Jira, chỉ khi chính chủ bấm hoàn tác, và chỉ worklog do lần tự log đó tạo.
 - Không hứa đúng giờ: máy tắt hay ngủ thì trễ; 206 log bù trong 24 giờ và báo thật.
 - Bộ hẹn giờ chạy ở mọi bản thật từ 206b, nhưng lịch mặc định tắt và tới 205f mới có chỗ bật trên màn.
 - Một lô log tay hỏng hết cũng tăng phiên bản ngày, nên tab khác đang mở ngày đó phải đọc lại.

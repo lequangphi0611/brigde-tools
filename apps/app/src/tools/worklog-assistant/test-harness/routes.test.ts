@@ -720,7 +720,18 @@ describe("harness 204: /jira/worklog-edits", () => {
     expect(await (await s.h.routes.request("/jira/worklog-edits")).json()).toEqual({ reads: 0, edits: [] });
   });
 
-  it.each([{}, { token: T, steps: [{}] }, { token: T, steps: [{ ok: true, applied: true }] }, { token: T, reads: [{ status: 200 }] }, { token: T, reads: [{ unreachable: "timeout", applied: true }] }, { token: T, extra: 1 }])(
+  it("207: hàng đợi `deletes` của cùng route; GET /jira/worklog-deletes trả mọi lần xoá; reset xoá", async () => {
+    const s = await seeded();
+    expect((await post(s, "/jira/worklog-edits", { token: T, deletes: [{ status: 403, errorMessages: ["Khoá"] }, { unreachable: "timeout", applied: true }] })).status).toBe(200);
+    const remove = () => s.jira.deleteWorklog(BASE, T as JiraPat, "SM-1", "5", opts);
+    expect([await remove(), await remove(), await remove()]).toEqual([{ kind: "forbidden", messages: ["Khoá"] }, { kind: "unreachable", reason: "timeout" }, { kind: "not_found" }]);
+    const record = { issueKey: "SM-1", worklogId: "5", asKey: "mai.k" };
+    expect(await (await s.h.routes.request("/jira/worklog-deletes")).json()).toEqual({ deletes: [record, record, record] });
+    s.h.reset();
+    expect(await (await s.h.routes.request("/jira/worklog-deletes")).json()).toEqual({ deletes: [] });
+  });
+
+  it.each([{}, { token: T, deletes: [{ ok: true, applied: true }] }, { token: T, steps: [{}] }, { token: T, steps: [{ ok: true, applied: true }] }, { token: T, reads: [{ status: 200 }] }, { token: T, reads: [{ unreachable: "timeout", applied: true }] }, { token: T, extra: 1 }])(
     "thân sai %j → 400 invalid_body",
     async (bad) => {
       const res = await post(setup(), "/jira/worklog-edits", bad);

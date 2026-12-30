@@ -21,6 +21,8 @@ export interface DraftRepository {
   entriesBetween(ownerUserId: number, from: VnDate, to: VnDate): DraftEntry[];
   /** Dòng nháp của người này ở các ngày cho trước, theo ngày rồi `position`, `id`. */
   entriesOfDates(ownerUserId: number, dates: readonly VnDate[]): DraftEntry[];
+  /** (207) Một dòng nháp theo id, ở bất kỳ ngày nào; không còn hoặc không thuộc người này → `null`. */
+  entryOf(ownerUserId: number, entryId: number): DraftEntry | null;
   /**
    * Ghi nháp mới của các ngày (gọi trong transaction): sửa dòng có `id` (kể cả đổi ngày), thêm dòng `id: null`, xoá dòng của mỗi ngày không
    * còn trong danh sách của ngày đó, đặt phiên bản. Dòng có `id` phải thuộc người này (bên gọi đã kiểm). Trả id của mọi dòng theo đúng thứ tự

@@ -5,12 +5,14 @@ import {
   type JiraUnreachableReason,
   type JiraWhoAmI,
   type JiraWorklog,
+  type JiraWorklogDelete,
   type JiraWorklogEntryRead,
   type JiraWorklogRead,
   type JiraWorklogUpdate,
   type JiraWorklogWrite,
   type JqlWindow,
 } from "../../../../shared/ports/jira-gateway.port.ts";
+import { isRichAdf } from "./jira-adf.ts";
 import { isJiraIssueKey } from "../../domain/jira-issue-key.ts";
 import { isJiraWorklogId, jiraIssueSummaryOf } from "../../domain/jira-worklog.ts";
 import { jiraMessagesOfText } from "../../domain/log-batch.ts";
@@ -226,11 +228,11 @@ export const WORKLOG_UPDATE_QUERY = "?adjustEstimate=leave";
 export const worklogStartedBodyOf = (started: string): string => JSON.stringify({ started });
 
 /** Thân 2xx là worklog đúng dạng và đúng `id` đã hỏi; sai → `null`. */
-function entryOf(text: string, key: string, id: string, parse: WorklogParser): { readonly worklog: JiraWorklog; readonly restricted: boolean } | null {
+function entryOf(text: string, key: string, id: string, parse: WorklogParser): { readonly worklog: JiraWorklog; readonly restricted: boolean; readonly richComment: boolean } | null {
   const body = parseJsonObject(text);
   const worklog = body === null ? null : parse(body, key, null);
   if (body === null || worklog === null || worklog.id !== id) return null;
-  return { worklog, restricted: body["visibility"] !== undefined && body["visibility"] !== null };
+  return { worklog, restricted: body["visibility"] !== undefined && body["visibility"] !== null, richComment: isRichAdf(body["comment"]) };
 }
 
 /** Kết quả của `readWorklog` từ một request đã gửi. */
@@ -252,6 +254,19 @@ export function updateResultOf(sent: Sent, key: string, id: string, parse: Workl
     const entry = entryOf(sent.text, key, id, parse);
     return entry === null ? { kind: "not_jira" } : { kind: "updated", worklog: entry.worklog };
   }
+  if (sent.kind === "too_big") return { kind: "not_jira" };
+  if (sent.kind === "unreachable") return { kind: "unreachable", reason: sent.reason };
+  return writeStatusOf(sent.status, sent.text);
+}
+
+// ---- 207: xoá một worklog ----
+
+/** Query của lần xoá (207): ước lượng còn lại của ticket đổi ngược với lúc log, vì lần log (096) để Jira tự trừ (mặc định `auto`). */
+export const WORKLOG_DELETE_QUERY = "?adjustEstimate=auto";
+
+/** Kết quả của `deleteWorklog` từ một request đã gửi: chỉ 204 là đã xoá; 2xx khác là trang lạ (vd. proxy, đăng nhập) → `not_jira`. */
+export function deleteResultOf(sent: Sent): JiraWorklogDelete {
+  if (sent.kind === "body") return sent.status === 204 ? { kind: "deleted" } : { kind: "not_jira" };
   if (sent.kind === "too_big") return { kind: "not_jira" };
   if (sent.kind === "unreachable") return { kind: "unreachable", reason: sent.reason };
   return writeStatusOf(sent.status, sent.text);

@@ -10,6 +10,7 @@ import type {
   JiraPat,
   JiraUnreachableReason,
   JiraWhoAmI,
+  JiraWorklogDelete,
   JiraWorklogEntryRead,
   JiraWorklogRead,
   JiraWorklogStarted,
@@ -890,7 +891,7 @@ export function runJiraCloudContract(name: string, options: JiraCloudContractOpt
 /** Worklog của subject (204): thuộc `CONTRACT_LOG_KEY`, tác giả là chủ thông tin đăng nhập, 09:15 giờ VN ngày 11/12/2026, 1,5 giờ. */
 export const CONTRACT_ENTRY = { id: "10042", started: "2026-12-11T09:15:00.000+0700", timeSpentSeconds: 5400, comment: "Sửa form\nđăng nhập" } as const;
 
-/** `entry`: Jira có đúng worklog `CONTRACT_ENTRY` (`restricted`: giới hạn người xem). Còn lại áp cho cả đọc lẫn sửa worklog đó. */
+/** `entry`: Jira có đúng worklog `CONTRACT_ENTRY` (`restricted`: giới hạn người xem). Còn lại áp cho cả đọc, sửa lẫn xoá worklog đó. */
 export type JiraEntryContractScenario =
   | { readonly entry: { readonly restricted?: true } }
   | { readonly status: number; readonly errorMessages?: readonly string[] }
@@ -906,7 +907,7 @@ export interface JiraEntryContractSubject {
   readonly otherAuth: JiraAuth;
   /** Tác giả của `CONTRACT_ENTRY` như cổng trả về. */
   readonly author: { readonly key: string; readonly name: string | null };
-  /** Số request đọc + sửa một worklog mà fake hay server cục bộ thật sự nhận. */
+  /** Số request đọc + sửa + xoá một worklog mà fake hay server cục bộ thật sự nhận. */
   calls(): number;
   received(): readonly { readonly issueKey: string; readonly worklogId: string; readonly body: unknown }[];
   close?(): Promise<void>;
@@ -919,7 +920,7 @@ export interface JiraEntryContractOptions {
 }
 
 /**
- * Bộ hợp đồng `readWorklog`/`updateWorklogStarted` (204) cho fake và adapter thật, cả Server lẫn Cloud: thân sửa đúng một khoá `started`, đúng
+ * Bộ hợp đồng `readWorklog`/`updateWorklogStarted` (204) và `deleteWorklog` (207) cho fake và adapter thật, cả Server lẫn Cloud: thân sửa đúng một khoá `started`, đúng
  * một request, không thử lại, kết quả không mang bí mật hay địa chỉ.
  */
 export function runJiraEntryContract(name: string, options: JiraEntryContractOptions): void {
@@ -955,7 +956,7 @@ export function runJiraEntryContract(name: string, options: JiraEntryContractOpt
   describe(`JiraGateway.readWorklog contract: ${name}`, () => {
     it("có worklog → ok đủ trường, đúng một request; giới hạn người xem → restricted", async () => {
       const { result, calls, author } = await read({ entry: {} });
-      expect(result).toEqual({ kind: "ok", worklog: worklog("2026-12-11T02:15:00.000Z", author), restricted: false });
+      expect(result).toEqual({ kind: "ok", worklog: worklog("2026-12-11T02:15:00.000Z", author), restricted: false, richComment: false });
       expect(calls).toBe(1);
       expect((await read({ entry: { restricted: true } })).result).toMatchObject({ kind: "ok", restricted: true });
     });
@@ -1044,6 +1045,53 @@ export function runJiraEntryContract(name: string, options: JiraEntryContractOpt
       });
       expect(result).toEqual([true, true, true, true, true, true]);
       expect(calls).toBe(0);
+    });
+  });
+
+  describe(`JiraGateway.deleteWorklog contract: ${name}`, () => {
+    const remove = (scenario: JiraEntryContractScenario, p: Target = {}) =>
+      run<JiraWorklogDelete>(scenario, (s) => s.gateway.deleteWorklog(s.baseUrl, p.other ? s.otherAuth : s.auth, p.key ?? CONTRACT_LOG_KEY, p.id ?? CONTRACT_ENTRY.id, opts));
+
+    it("xoá được → deleted, một request; đọc lại và xoá lại → not_found", async () => {
+      expect(await remove({ entry: {} })).toMatchObject({ result: { kind: "deleted" }, calls: 1 });
+      const { result } = await run({ entry: {} }, async (s) => {
+        const args = [s.baseUrl, s.auth, CONTRACT_LOG_KEY, CONTRACT_ENTRY.id, opts] as const;
+        return [await s.gateway.deleteWorklog(...args), await s.gateway.readWorklog(...args), await s.gateway.deleteWorklog(...args)].map((r) => r.kind);
+      });
+      expect(result).toEqual(["deleted", "not_found", "not_found"]);
+    });
+
+    it("worklog không có → not_found; thông tin đăng nhập khác → unauthorized", async () => {
+      expect((await remove({ entry: {} }, { id: "999" })).result).toEqual({ kind: "not_found" });
+      expect((await remove({ entry: {} }, { other: true })).result).toEqual({ kind: "unauthorized" });
+    });
+
+    it.each([
+      [{ status: 400, errorMessages: ["Kỳ\u0000 này đã khoá"] }, { kind: "rejected", status: 400, messages: ["Kỳ này đã khoá"] }],
+      [{ status: 401 }, { kind: "unauthorized" }],
+      [{ status: 403, errorMessages: ["Không có quyền xoá"] }, { kind: "forbidden", messages: ["Không có quyền xoá"] }],
+      [{ status: 404 }, { kind: "not_found" }],
+      [{ status: 503 }, { kind: "http", status: 503, messages: [] }],
+      [{ redirect: 307 }, { kind: "redirect", status: 307 }],
+      [{ notJira: true }, { kind: "not_jira" }],
+    ] as const)("%j → %j, một request (không thử lại)", async (scenario, expected) => {
+      const { result, calls } = await remove(scenario);
+      expect([result, calls]).toEqual([expected, 1]);
+    });
+
+    for (const reason of options.unreachable) {
+      it(`không tới được (${reason}) → unreachable, không ném`, async () => {
+        expect((await remove({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
+      });
+    }
+
+    it("khoá ticket hay id worklog sai dạng → ném, không gửi request", async () => {
+      const { result, calls } = await run({ entry: {} }, async (s) => {
+        const threw = [];
+        for (const [key, id] of [["../x", "1"], [CONTRACT_LOG_KEY, "1/../2"], [CONTRACT_LOG_KEY, ""]] as const) threw.push(await s.gateway.deleteWorklog(s.baseUrl, s.auth, key, id, opts).then(() => false, () => true));
+        return threw;
+      });
+      expect([result, calls]).toEqual([[true, true, true], 0]);
     });
   });
 }

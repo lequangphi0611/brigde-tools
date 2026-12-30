@@ -21,7 +21,7 @@ export type ConfirmNotLoggedResult = { readonly ok: true; readonly changed: bool
 
 /**
  * Người dùng đã mở Jira và xác nhận các dòng chưa rõ **chưa** có trên Jira (206 AC-9): bỏ dấu, dòng dùng tiếp như thường. Đã có trên Jira thì họ xoá
- * dòng khỏi nháp. **Tất cả hoặc không**, không tăng phiên bản nháp (như giữ lại dòng, 205). App không tự bỏ dấu này ở đâu khác, trừ khi log xong.
+ * dòng khỏi nháp. **Tất cả hoặc không**, không tăng phiên bản nháp (như giữ lại dòng, 205). App không tự bỏ dấu này ở đâu khác, trừ khi log xong, hoặc hoàn tác (207) thấy chắc chắn worklog đã rời Jira.
  */
 export class ConfirmNotLogged {
   constructor(private readonly deps: ConfirmNotLoggedDeps) {}

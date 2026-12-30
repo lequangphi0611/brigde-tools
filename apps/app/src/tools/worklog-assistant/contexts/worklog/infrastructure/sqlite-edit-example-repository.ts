@@ -107,6 +107,10 @@ export class SqliteEditExampleRepository implements EditExampleRepository {
     return Number(this.db.raw.prepare("DELETE FROM worklog_edit_example WHERE owner_user_id = ? AND id = ?").run(ownerUserId, id).changes) > 0;
   }
 
+  deleteOfLogged(ownerUserId: number, loggedEntryId: number): void {
+    this.db.raw.prepare("DELETE FROM worklog_edit_example WHERE owner_user_id = ? AND logged_entry_id = ?").run(ownerUserId, loggedEntryId);
+  }
+
   countOf(ownerUserId: number): number {
     return (this.db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_edit_example WHERE owner_user_id = ?").get(ownerUserId) as { n: number }).n;
   }

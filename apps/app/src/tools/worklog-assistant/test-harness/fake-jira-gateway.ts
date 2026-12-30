@@ -2,7 +2,7 @@ import { cloudIdentityOf, jiraIdentityOf } from "../contexts/worklog/domain/jira
 import { isJiraIssueKey } from "../contexts/worklog/domain/jira-issue-key.ts";
 import { isCloudJiraVersion, isJiraVersion, serverInfoOf } from "../contexts/worklog/domain/jira-server-check.ts";
 import { cloudWorklogOf, isJiraWorklogId, jiraIssueSummaryOf, jiraWorklogOf } from "../contexts/worklog/domain/jira-worklog.ts";
-import { adfDocOf, withPlainTextComment } from "../contexts/worklog/infrastructure/jira-http/jira-adf.ts";
+import { adfDocOf, isRichAdf, withPlainTextComment } from "../contexts/worklog/infrastructure/jira-http/jira-adf.ts";
 import { jiraMessagesOf, worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { VN_UTC_OFFSET_MINUTES } from "../contexts/worklog/domain/vn-date.ts";
 import {
@@ -19,6 +19,7 @@ import {
   type JiraUnreachableReason,
   type JiraWhoAmI,
   type JiraWorklog,
+  type JiraWorklogDelete,
   type JiraWorklogEntryRead,
   type JiraWorklogLimit,
   type JiraWorklogRead,
@@ -259,8 +260,19 @@ export type FakeJiraEditStep =
   | { readonly ok: true; readonly keepStarted?: true; readonly timeSpentSeconds?: number; readonly comment?: unknown }
   | (Exclude<FakeJiraWriteStep, { readonly ok: true }> & { readonly applied?: true });
 
-/** Kịch bản đọc/sửa một worklog của một token (204): hai hàng đợi, hết → `ok`. */
+/** Một bước kịch bản `deleteWorklog` (207). `ok`: xoá worklog. Bước lỗi có `applied: true` = Jira **đã** xoá rồi mới lỗi (vd. mất phản hồi). */
+export type FakeJiraDeleteStep = { readonly ok: true } | (Exclude<FakeJiraWriteStep, { readonly ok: true }> & { readonly applied?: true });
+
+/** Một lần app gọi `deleteWorklog` (207). Không token, không URL. */
+export interface FakeJiraDeleteRecord {
+  readonly issueKey: string;
+  readonly worklogId: string;
+  readonly asKey: string | null;
+}
+
+/** Kịch bản đọc/sửa (204) và xoá (207) một worklog của một token: ba hàng đợi, hết → `ok`. */
 export interface FakeJiraEditsScript {
+  readonly deletes?: readonly FakeJiraDeleteStep[];
   readonly reads?: readonly FakeJiraEntryReadStep[];
   readonly steps?: readonly FakeJiraEditStep[];
 }
@@ -291,6 +303,7 @@ export interface FakeJiraEditRecord {
  * bản ghi lần ghi giữ thân ba khoá thuần (không dựng ADF), `asKey` = `accountId`. PAT tới token `cloudUser` → `unauthorized`.
  * (204) `readWorklog`/`updateWorklogStarted` làm việc trên dữ liệu worklog của token (`setWorklogs` và worklog do `addWorklog` tạo): token lạ →
  * `unauthorized`, không có worklog → `not_found` (không lấy bước); rồi bước đầu hàng đợi, hay thành công. `edits()` trả số lần đọc và mọi lần sửa.
+ * (207) `deleteWorklog` như vậy, với hàng đợi `deletes`; `deletes()` trả mọi lần xoá.
  */
 export class FakeJiraGateway implements JiraGateway {
   private script: FakeJiraScript = DEFAULT_FAKE_JIRA_SCRIPT;
@@ -310,7 +323,8 @@ export class FakeJiraGateway implements JiraGateway {
   private readonly writeLog: FakeJiraWriteRecord[] = [];
   private worklogWrites = 0;
   private nextWrittenId = FAKE_FIRST_WRITTEN_WORKLOG_ID;
-  private readonly editScripts = new Map<string, { readonly reads: FakeJiraEntryReadStep[]; readonly steps: FakeJiraEditStep[] }>();
+  private readonly editScripts = new Map<string, { readonly reads: FakeJiraEntryReadStep[]; readonly steps: FakeJiraEditStep[]; readonly deletes: FakeJiraDeleteStep[] }>();
+  private readonly deleteLog: FakeJiraDeleteRecord[] = [];
   private readonly editLog: FakeJiraEditRecord[] = [];
   private entryReads = 0;
 
@@ -360,9 +374,14 @@ export class FakeJiraGateway implements JiraGateway {
     return [...this.writeLog];
   }
 
-  /** 204: thay toàn bộ kịch bản đọc/sửa một worklog của token. Không xoá bản ghi. */
+  /** 204, 207: thay toàn bộ kịch bản đọc/sửa/xoá một worklog của token. Không xoá bản ghi. */
   setEdits(token: string, script: FakeJiraEditsScript): void {
-    this.editScripts.set(token, { reads: [...(script.reads ?? [])], steps: [...(script.steps ?? [])] });
+    this.editScripts.set(token, { reads: [...(script.reads ?? [])], steps: [...(script.steps ?? [])], deletes: [...(script.deletes ?? [])] });
+  }
+
+  /** 207: mọi lần `deleteWorklog` từ lần `reset` gần nhất. */
+  deletes(): readonly FakeJiraDeleteRecord[] {
+    return [...this.deleteLog];
   }
 
   /** 204: số lần `readWorklog` và mọi lần `updateWorklogStarted` từ lần `reset` gần nhất. Tách khỏi `stats()`: hình dạng đó đã khoá ở e2e. */
@@ -373,6 +392,7 @@ export class FakeJiraGateway implements JiraGateway {
   reset(): void {
     this.editScripts.clear();
     this.editLog.length = 0;
+    this.deleteLog.length = 0;
     this.entryReads = 0;
     this.extraIssues.clear();
     this.issueScripts.clear();
@@ -521,7 +541,7 @@ export class FakeJiraGateway implements JiraGateway {
     const step: FakeJiraEntryReadStep = this.editScripts.get(token)?.reads.shift() ?? { ok: true };
     if (!("ok" in step)) return issueReadOf({ key, ...step });
     const worklog = parserOf(auth)(seed, key, null);
-    return worklog === null ? { kind: "not_jira" } : { kind: "ok", worklog, restricted: seed.visibility !== undefined };
+    return worklog === null ? { kind: "not_jira" } : { kind: "ok", worklog, restricted: seed.visibility !== undefined, richComment: isRichAdf(seed.comment) };
   }
 
   async updateWorklogStarted(_baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, started: JiraWorklogStarted, opts: JiraCallOptions): Promise<JiraWorklogUpdate> {
@@ -547,6 +567,25 @@ export class FakeJiraGateway implements JiraGateway {
     this.replaceSeed(token, key, next);
     const worklog = parserOf(auth)(next, key, null);
     return worklog === null ? { kind: "not_jira" } : { kind: "updated", worklog };
+  }
+
+  async deleteWorklog(_baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, worklogId: string, opts: JiraCallOptions): Promise<JiraWorklogDelete> {
+    assertEntryPath(key, worklogId);
+    const token = this.keyOf(auth);
+    const me = this.identityOf(auth);
+    this.deleteLog.push({ issueKey: key, worklogId, asKey: me?.key ?? null });
+    if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout" };
+    if (me === null) return { kind: "unauthorized" };
+    if (this.seedOf(token, key, worklogId) === undefined) return { kind: "not_found" };
+    const step: FakeJiraDeleteStep = this.editScripts.get(token)?.deletes.shift() ?? { ok: true };
+    if ("ok" in step || step.applied) this.removeSeed(token, key, worklogId);
+    return "ok" in step ? { kind: "deleted" } : writeFailureOfStep(step);
+  }
+
+  private removeSeed(token: string, key: string, worklogId: string): void {
+    const data = this.worklogData.get(token);
+    if (data === undefined || !("issues" in data)) return;
+    this.worklogData.set(token, { ...data, issues: data.issues.map((i) => (i.key === key ? { ...i, worklogs: i.worklogs.filter((w) => w.id !== worklogId) } : i)) });
   }
 
   private seedOf(token: string, key: string, worklogId: string): FakeJiraWorklogSeed | undefined {

@@ -28,6 +28,7 @@ import type { DismissAutoLogHint, ReadAutoLogSchedule, SetAutoLogSchedule } from
 import type { AutoLogResults } from "../contexts/worklog/application/auto-log-results.ts";
 import type { ConfirmNotLogged } from "../contexts/worklog/application/confirm-not-logged.ts";
 import type { HoldDraftEntries } from "../contexts/worklog/application/hold-draft-entries.ts";
+import type { UndoAutoLog } from "../contexts/worklog/application/undo-auto-log.ts";
 import type { PreviewAutoLog } from "../contexts/worklog/application/preview-auto-log.ts";
 import { AUTO_LOG_WHENS } from "../contexts/worklog/domain/auto-log-schedule.ts";
 import type { MoveDraftEntries } from "../contexts/worklog/application/move-draft-entries.ts";
@@ -91,6 +92,8 @@ export interface WorklogAssistantApiDeps {
   /** 206: xác nhận dòng chưa rõ là chưa có trên Jira; kết quả tự log của chính người gọi. */
   readonly confirmNotLogged: ConfirmNotLogged;
   readonly autoLogResults: AutoLogResults;
+  /** 207: hoàn tác một lần tự log của chính người gọi. */
+  readonly undoAutoLog: UndoAutoLog;
   readonly getChat: GetChat;
   readonly startNewChat: StartNewChat;
   readonly sendChatMessage: SendChatMessage;
@@ -262,6 +265,8 @@ const confirmNotLoggedBodySchema = z
   .refine((b) => new Set(b.entryIds).size === b.entryIds.length);
 /** Thân `POST /auto-log/results/dismiss` (206): id các kết quả banner đang hiện. */
 const autoLogDismissBodySchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_AUTO_LOG_DISMISS_IDS) }).strict();
+/** Thân `POST /auto-log/results/undo` (207): id của đúng một kết quả. */
+const autoLogUndoBodySchema = z.object({ id: z.number().int().positive() }).strict();
 /** Tham số query của `GET /auto-log/result` (206): `date`, đúng một lần. */
 const AUTO_LOG_RESULT_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
 /** Thân `PUT /auto-log/schedule` (205): tắt, hoặc giờ + ngưỡng (kèm `enabled: true` khi bật). Giờ và ngưỡng do domain kiểm. */
@@ -931,6 +936,25 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     if (body === undefined) return c.json({ error: "invalid_input" }, 400);
     deps.autoLogResults.dismiss(actorOf(c), body.ids);
     return c.json({ dismissed: true });
+  });
+
+  // 207: xoá trên Jira các worklog lần tự log đó đã tạo, trả dòng về nháp. Đã tới Jira thì luôn 200 kèm kết quả từng dòng.
+  api.route("POST", `${base}/auto-log/results/undo`, { tool, access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, autoLogUndoBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.undoAutoLog.undo(actorOf(c), body.id);
+    if (outcome.ok) return c.json(outcome.undo);
+    switch (outcome.error) {
+      case "result_not_found":
+        return c.json({ error: outcome.error }, 404);
+      case "needs_reentry":
+        return c.json({ error: outcome.error, ...(outcome.reason !== undefined ? { reason: outcome.reason } : {}) }, 409);
+      case "jira_check_failed":
+        return c.json({ error: outcome.error, check: outcome.check }, 422);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
   });
 
   api.route("GET", `${base}/auto-log/schedule`, { tool, access: "read" }, (c: Context) => {

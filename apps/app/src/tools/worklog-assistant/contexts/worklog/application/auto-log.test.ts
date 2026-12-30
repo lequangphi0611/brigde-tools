@@ -59,7 +59,7 @@ function setup() {
   const set = new SetAutoLogSchedule({ ...deps, claims, view, log });
   let comment: string | null = null;
   const preview = new PreviewAutoLog({
-    ...deps, runs, drafts, rules: { current: () => holder.rules }, logged: { commentsOf: (_userId, ids) => new Map(comment === null ? [] : ids.map((id) => [id, comment as string])) }, cache,
+    ...deps, runs, drafts, rules: { current: () => holder.rules }, logged: { commentsOf: (_userId, ids) => new Map(comment === null ? [] : ids.map((id) => [id, comment as string])), undoCountsOf: () => ({ undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 0 }) }, cache,
     myWorklogs: new ReadMyWorklogs({ credentials, gateway: jira, clock: f.clock, log, elapsedMs: () => 0, cache }),
     ticketTitles: new ReadTicketTitles({ credentials, gateway: jira, log, elapsedMs: () => 0, cache }),
   });

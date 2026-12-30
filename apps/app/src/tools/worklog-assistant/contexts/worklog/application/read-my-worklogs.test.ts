@@ -120,7 +120,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
 
   it("gửi listWorklogs tới địa chỉ đã gắn với token của JiraCredentials.forUser, cửa sổ ±1 ngày, hạn tổng 30 giây, signal của request", async () => {
     let seen: { baseUrl: JiraBaseUrl; token: JiraAuth; window: JqlWindow; opts: JiraCallOptions } | null = null;
-    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), 
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), deleteWorklog: async () => ({ kind: "not_jira" }), 
       checkServer: async () => ({ kind: "not_jira" }),
       whoAmI: async () => ({ kind: "not_jira" }),
       listWorklogs: async (baseUrl, token, window, opts) => ((seen = { baseUrl, token, window, opts }), { kind: "ok", issues: 0, worklogs: [], requests: 1 }),
@@ -222,7 +222,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
   });
 
   it("cổng ném (lỗi lắp ráp) → unreachable/network, message không đi tiếp", async () => {
-    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), 
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), deleteWorklog: async () => ({ kind: "not_jira" }), 
       checkServer: async () => ({ kind: "not_jira" }),
       whoAmI: async () => ({ kind: "not_jira" }),
       listWorklogs: async (): Promise<JiraWorklogRead> => Promise.reject(new Error(`boom ${URL_A} ${T_MAI}`)),
@@ -339,6 +339,7 @@ describe("ReadMyWorklogs trên Jira Cloud (102 D-6, AC-10)", () => {
       addWorklog: (u, a, k, r, o) => jira.addWorklog(u, a, k, r, o),
       readWorklog: (u, a, k, id, o) => jira.readWorklog(u, a, k, id, o),
       updateWorklogStarted: (u, a, k, id, s, o) => jira.updateWorklogStarted(u, a, k, id, s, o),
+      deleteWorklog: (u, a, k, id, o) => jira.deleteWorklog(u, a, k, id, o),
     };
     const s = setup({ gateway });
     s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");

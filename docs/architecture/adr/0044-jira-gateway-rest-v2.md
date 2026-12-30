@@ -26,6 +26,7 @@ Chọn **1**.
   | `GET /rest/api/2/serverInfo` | không (088); 089 **không** gọi bằng PAT (xem "Bổ sung 089") | 088 | kiểm địa chỉ là Jira, phiên bản (PAT từ 8.14) |
   | `GET /rest/api/2/myself` | Bearer PAT | 089 (`whoAmI`) | định danh Jira của chủ token |
   | `GET` và `PUT /rest/api/2/issue/{key}/worklog/{id}` | Bearer PAT | 204 (`readWorklog`, `updateWorklogStarted`, xem "Bổ sung 204") | chuyển ngày một worklog của chính mình |
+  | `DELETE /rest/api/2/issue/{key}/worklog/{id}` | Bearer PAT | 207 (`deleteWorklog`, xem "Bổ sung 207") | hoàn tác lần tự log |
   | `GET /rest/api/2/search` (JQL cố định do adapter dựng, `fields=summary`) và `GET /rest/api/2/issue/{key}/worklog` | Bearer PAT | 090 (`listWorklogs`, Proposed, xem "Bổ sung 090") | worklog của chính mình, tổng giờ ngày |
 - **Kết quả là union có mã**, không ném cho ca dự kiến; không mang URL, host, thân response hay `message` lỗi. Lỗi mạng phân loại bằng bộ phân loại riêng của tool (`timeout`, `dns`, `refused`, `tls`, `network`).
 - **Địa chỉ Jira**: một giá trị của app, admin đặt trên trang cài đặt của tool, lưu rõ ở `SettingStore` khoá `worklog.jiraBaseUrl` (không phải bí mật; không vào log). Nhận `https:` và `http:` (http có cảnh báo trên UI). Một Jira host cho mọi member (GZ8).
@@ -258,7 +259,7 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 **Quyết định.**
 1. **Hai endpoint mới** (thêm vào "Tập endpoint cố định"), cùng rào của "Bổ sung 096" (credential qua `JiraCredentials.forUser`, không theo chuyển hướng, không retry, 10 giây mỗi request, khoá ticket và id worklog kiểm trước khi vào đường dẫn). Server/DC REST v2, Cloud REST v3:
    - `GET /rest/api/{2,3}/issue/{key}/worklog/{id}` (`readWorklog`).
-   - `PUT /rest/api/{2,3}/issue/{key}/worklog/{id}?adjustEstimate=leave` (`updateWorklogStarted`), thân **đúng một khoá** `started` với offset tường minh. Không bao giờ gửi `timeSpentSeconds`, `comment`, `visibility`, `author`, `updateAuthor`. Đây là lời gọi duy nhất sửa dữ liệu có sẵn trên Jira.
+   - `PUT /rest/api/{2,3}/issue/{key}/worklog/{id}?adjustEstimate=leave` (`updateWorklogStarted`), thân **đúng một khoá** `started` với offset tường minh. Không bao giờ gửi `timeSpentSeconds`, `comment`, `visibility`, `author`, `updateAuthor`. Đây là lời gọi duy nhất sửa dữ liệu có sẵn trên Jira (207 thêm lời gọi xoá).
    - Thân response ≤ 1 MiB (mô tả log tay có thể dài hơn 64 KiB). Thân 2xx phải là worklog đúng dạng **và đúng id**, không thì `not_jira`.
 2. **Phân loại lỗi của lần sửa** như lần ghi (`writeFailureOf`): `timeout`/`network`/`not_jira`/`redirect`/5xx là không rõ. Khác `POST`, `started` là giá trị tuyệt đối nên người gọi được đọc lại để biết kết quả, và người dùng gửi lại không sinh dữ liệu mới. Tool vẫn không tự gửi lại.
 3. **Chỉ báo đã chuyển theo worklog Jira trả về**, không theo mã 2xx.
@@ -269,6 +270,20 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 **Phương án đã loại.** Xoá rồi tạo lại: hỏng giữa chừng là mất giờ công hoặc trùng, và đổi id worklog. Gửi lại cả số giờ và mô tả cho "chắc": tool chỉ giữ mô tả dạng chữ đã cắt, gửi lại sẽ phá định dạng.
 
 **Hệ quả.** (+) Không có trạng thái nửa vời: worklog ở ngày cũ hoặc ngày mới. (−) Mỗi lần chuyển tốn ba, có khi bốn, request. (−) Watcher có thể nhận email. **Cần kiểm chứng** trên Jira công ty: K1–K4 của spec 204, nhất là Jira có giữ nguyên các khoá vắng mặt không (tool so lại số giờ và mô tả, không so được định dạng).
+
+## Bổ sung 207 (Accepted, 2026-12-30; spec `docs/features/207-undo-scheduled-log/spec.md`)
+
+**Bối cảnh thêm.** Hoàn tác lần tự log phải xoá worklog tool vừa tạo. Đây là lời gọi đầu tiên xoá dữ liệu trên Jira.
+
+**Quyết định.**
+1. **Một endpoint mới**, cùng rào của "Bổ sung 204": `DELETE /rest/api/{2,3}/issue/{key}/worklog/{id}?adjustEstimate=auto` (`deleteWorklog`), không thân. Chỉ `UndoAutoLog` được gọi (khoá ở `architecture.test.ts`), và chỉ sau khi `readWorklog` cho thấy worklog còn y như tool đã ghi (ADR-0077 mục 7).
+2. **`auto`**, vì lần ghi của 096 để Jira tự trừ Remaining Estimate; xoá phải trả lại. Khác 204 (`leave`), nơi số giờ không đổi.
+3. **Chỉ 204 mới là đã xoá.** 2xx khác là `not_jira` (trang đăng nhập, proxy).
+4. **Phân loại lỗi khác lần ghi** (`deleteFailureOf`): đoán nhầm "chưa xoá" thì mất giờ công, không phải ghi trùng. Chỉ `401`, `dns`, `refused` là chắc ngay. Jira từ chối (403, 404, 4xx khác) thì đọc lại, còn thấy worklog mới tin. Mất trả lời, `tls`, 408, 5xx, 2xx lạ thì còn thấy cũng chưa chắc, vì lệnh có thể còn đang chạy. "Không thấy worklog" chỉ là đã xoá khi `readIssue` cho thấy ticket còn xem được.
+5. **`readWorklog` báo `richComment`:** bản chữ thuần của mô tả Cloud (113) bỏ ảnh, thẻ link, ngày, định dạng, nên so chữ không thấy được phần người dùng thêm. Mô tả khác dạng tool ghi thì không xoá.
+6. **Log:** `[jira] WORKLOG_DELETE by=<id> result=<kind>[ status][ reason] readBack=<gone|present|unknown|-> ms=<n>`; cả lần: `[worklog] AUTO_LOG_UNDO user= lines= undone= kept= failed= uncertain= skipped= stopped= ms=`. Không ticket, id worklog, ngày, mô tả, câu lỗi Jira, địa chỉ, token.
+
+**Hệ quả.** (−) Xoá là không lấy lại được trên Jira; bản sao duy nhất là dòng nháp. (−) Giữa lần đọc và lần xoá có thể có người sửa; Jira không có xoá kèm điều kiện. (−) Watcher có thể nhận email. **Cần kiểm chứng** trên Jira thật: K1–K5 của spec 207, nhất là `auto` cộng trả đúng số giờ, vì tài liệu của lệnh xoá viết không rõ.
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").

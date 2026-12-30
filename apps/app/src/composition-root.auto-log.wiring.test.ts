@@ -75,6 +75,21 @@ describe("206 tự log ở composition root", () => {
     expect(day.worklogs.map((w) => w.timeSpentSeconds / 60)).toEqual([60, 30]);
   });
 
+  it("207 hoàn tác: worklog lần tự log tạo rời Jira giả, worklog có sẵn còn, dòng về nháp; nhìn trước đọc lại Jira", async () => {
+    const { api, jira, send } = await setup();
+    await api("PUT", "/rules", { baseVersion: null, rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } }] });
+    await send("POST", "/__test__/clock", { now: `${DAY}T11:00:00.000Z` });
+    await send("POST", "/__test__/worklog-assistant/auto-log/run");
+    const { result } = (await api("GET", `/auto-log/result?date=${DAY}`)) as { result: { id: number } };
+    expect(await jira("&check=missing")).toBe("checked");
+    expect(await api("POST", "/auto-log/results/undo", { id: result.id })).toMatchObject({ stopped: null, results: [{ issueKey: "SM-1", minutes: 30, status: "undone" }], result: { undo: { available: false, undoneLines: 1 } } });
+    expect(await jira()).toBe("unchecked");
+    expect(((await api("GET", `/worklogs?date=${DAY}`)) as { worklogs: { id: string }[] }).worklogs.map((w) => w.id)).toEqual(["501"]);
+    expect(((await api("GET", `/drafts?date=${DAY}`)) as { entries: { durationMinutes: number; held?: true }[] }).entries.map((e) => [e.durationMinutes, e.held])).toEqual([[45, undefined], [30, true]]);
+    expect("autoLogResults" in (await api("GET", "/reminder"))).toBe(false);
+    expect(await send("GET", "/__test__/worklog-assistant/jira/worklog-deletes")).toMatchObject({ deletes: [{ issueKey: "SM-1", asKey: ME.key }] });
+  });
+
   it("nhánh fake không có bộ hẹn giờ chạy tự do", () => {
     expect(buildDeps("fake").worklogAutoLog).toBeUndefined();
   });

@@ -198,6 +198,7 @@ Mọi route dưới `/api/worklog-assistant`, theo người của phiên, `Cache
   missingMinutes,                  // chỉ có ở below_threshold, empty_draft; còn lại null
   stopped }                        // null | "unauthorized" | "unreachable" | "uncertain" | "deadline" | "storage" | "interrupted" (app tắt giữa lúc ghi)
 ```
+207 thêm khoá `undo` (spec 207, "Hợp đồng API").
 - `uncertain` thắng `partial`: có dòng chưa rõ thì luôn là `uncertain`, kể cả đã log vài dòng.
 - `partial` kèm `stopped: "unauthorized"` là câu "Đã tự log 1 dòng rồi mất kết nối Jira".
 - `missed` với `late: false`: app không tắt, mà nháp bị sửa liên tục hết 24 giờ. Đừng nói "app tắt quá 24 giờ"; đề xuất "nháp đổi liên tục quá 24 giờ".
