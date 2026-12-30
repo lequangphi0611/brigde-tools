@@ -30,6 +30,9 @@ export function parsePendingDrafts(json: unknown): PendingDraftsDto | null {
 
 export const fetchPendingDrafts = (signal?: AbortSignal): Promise<FetchResult<PendingDraftsDto | null>> => getJson("/api/worklog-assistant/drafts/pending", signal, parsePendingDrafts);
 
+/** Ngày còn nháp trước hôm nay của server, mới nhất; `null` = không có. */
+export const pastPendingDate = (dto: PendingDraftsDto | undefined): string | null => dto?.days.find((d) => d.date < dto.today)?.date ?? null;
+
 /** Số ngày hiện thành link; còn lại gộp thành "và N ngày khác". */
 const MAX_DAY_LINKS = 4;
 

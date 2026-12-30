@@ -2,7 +2,8 @@ import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconCalendar, IconPlus, IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { changingFrom, MAX_ENTRIES_PER_DAY, rowDirty, ticketCount } from "./board-logic.ts";
+import type { BoardAutoLogState } from "../auto-log/index.ts";
+import { changingFrom, MAX_ENTRIES_PER_DAY, rowDirty, showOutside, ticketCount } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftBoard.module.css";
 import { DraftEntry } from "./DraftEntry.tsx";
@@ -35,13 +36,18 @@ interface DraftFormProps {
   readonly onMove: (key?: string) => void;
   /** 203: câu báo vừa chuyển xong. */
   readonly moved: ReactNode;
+  /** 205: nhãn lý do ở dòng và giữ, bỏ giữ. */
+  readonly auto: BoardAutoLogState;
+  readonly onHold: (key: string, held: boolean) => void;
+  /** 205: dòng tự log, đứng trên nút log. */
+  readonly autoLine: ReactNode;
 }
 
 /**
  * Khối Nháp của bảng ngày (095 UI-1; 192; 201): mỗi dòng ở dạng đọc, bấm bút thì sửa tại chỗ (mỗi lúc một dòng); nháp tự lưu nên không có
  * nút Lưu; thanh dưới nói tình trạng lưu, cho Hoàn tác và log.
  */
-export function DraftForm({ state, session, checks, titles, reloading, onReload, log, logButtonRef, onLog, move, onMove, moved }: DraftFormProps) {
+export function DraftForm({ state, session, checks, titles, reloading, onReload, log, logButtonRef, onLog, move, onMove, moved, auto, onHold, autoLine }: DraftFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const headingId = useId();
   const moveHintId = useId();
@@ -115,6 +121,9 @@ export function DraftForm({ state, session, checks, titles, reloading, onReload,
               }}
               onMove={onMove}
               onRetryTitles={titles.retry}
+              stay={auto.stayOf({ id: row.id, held: row.held === true, uncertain: row.uncertain === true, dirty: rowDirty(row), outsideShown: showOutside(row) })}
+              onHold={auto.canHold(row.held === true) ? onHold : null}
+              holding={auto.holding}
             />
           ))}
         </div>
@@ -151,6 +160,7 @@ export function DraftForm({ state, session, checks, titles, reloading, onReload,
             </Notice>
           ) : null}
         </div>
+        {autoLine}
         <DraftSaveBar
           status={status}
           log={log}

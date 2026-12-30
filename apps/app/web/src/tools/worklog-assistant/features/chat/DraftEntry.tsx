@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconCalendar, IconPencil, IconTrash, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import type { StayView } from "../auto-log/index.ts";
 import { issueText, showDurationError, showOutside, type BoardIssue, type BoardRow, type RowField } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftEntry.module.css";
@@ -32,6 +33,11 @@ export interface DraftEntryProps {
   readonly onPen: (key: string, row: HTMLElement) => void;
   readonly onMove: (key: string) => void;
   readonly onRetryTitles: () => void;
+  /** 205: nhãn lý do dòng này không được tự log. */
+  readonly stay: StayView | null;
+  /** 205: nút "Giữ lại" / "Bỏ giữ" của dạng sửa; `null` = không hiện. */
+  readonly onHold: ((key: string, held: boolean) => void) | null;
+  readonly holding: boolean;
 }
 
 interface FieldError {
@@ -108,6 +114,16 @@ export function DraftEntry(props: DraftEntryProps) {
       {d.outside}
     </StatusBadge>
   ) : null;
+  const stay =
+    props.stay === null ? null : (
+      <span key="stay" data-testid="worklog-board-entry-stay" data-reasons={props.stay.codes}>
+        {props.stay.labels.map((label) => (
+          <Fragment key={label.text}>
+            <StatusBadge tone={label.tone}>{label.text}</StatusBadge>{" "}
+          </Fragment>
+        ))}
+      </span>
+    );
   const countLine =
     count === null ? null : (
       <span key="count" id={ids.count} data-testid="worklog-board-entry-ticket-count">
@@ -222,10 +238,11 @@ export function DraftEntry(props: DraftEntryProps) {
           {actions}
           {headFields.map((f) => errorLine(f, styles.headError))}
           <div key="under" className={`${styles.under} ${styles.fresh}`}>
-            {ticketInfo !== null || outside !== null || countLine !== null || missingDuration ? (
+            {ticketInfo !== null || outside !== null || stay !== null || countLine !== null || missingDuration ? (
               <p className={`${styles.note} t-meta`}>
                 {ticketInfo}
                 {outside}
+                {stay}
                 {countLine}
                 {missingDurationMark}
               </p>
@@ -270,9 +287,10 @@ export function DraftEntry(props: DraftEntryProps) {
           <p key="desc" className={row.description.trim() === "" ? `${styles.desc} ${styles.none}` : styles.desc} data-testid="worklog-board-entry-description-text">
             {row.description.trim() === "" ? r.noDescription : row.description}
           </p>
-          {outside !== null || countLine !== null || (unsaved && changingFrom === null) ? (
+          {outside !== null || stay !== null || countLine !== null || (unsaved && changingFrom === null) ? (
             <p key="note" className={`${styles.note} t-meta`}>
               {outside}
+              {stay}
               {countLine}
               {unsaved && changingFrom === null && !hasError ? <span data-testid="worklog-board-entry-unsaved">{r.unsaved}</span> : null}
             </p>
@@ -286,7 +304,13 @@ export function DraftEntry(props: DraftEntryProps) {
           <Button variant="secondary" data-testid="worklog-board-entry-done" onClick={() => session.close()}>
             {r.done}
           </Button>
-          <Button
+          <span className={styles.acts}>
+            {props.onHold === null ? null : (
+              <Button variant="ghost" data-testid="worklog-board-entry-hold" disabled={props.holding} onClick={() => props.onHold?.(row.key, row.held !== true)}>
+                {row.held === true ? r.unhold : r.hold}
+              </Button>
+            )}
+            <Button
             variant="ghost"
             aria-label={copy.move.rowLabel(index)}
             data-testid="worklog-board-entry-move"
@@ -297,6 +321,7 @@ export function DraftEntry(props: DraftEntryProps) {
             <IconCalendar />
             {props.moving ? copy.board.save.saving : r.move}
           </Button>
+          </span>
         </div>
       ) : null}
     </div>

@@ -1,0 +1,177 @@
+import { Link } from "@tanstack/react-router";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { IconChevron, IconClock } from "../../../../shared/ui/Icons.tsx";
+import { copy } from "./auto-log-copy.ts";
+import styles from "./AutoLog.module.css";
+import type { BoardAutoView } from "./board-view.ts";
+import { summaryText } from "./schedule-logic.ts";
+import type { BoardAutoLogState } from "./use-board-auto-log.ts";
+
+interface BoardAutoLogProps {
+  readonly auto: BoardAutoLogState;
+  /** Khung bật tại chỗ đang mở. */
+  readonly enableOpen: boolean;
+  readonly onEnableOpen: (open: boolean) => void;
+  /** Gợi ý một lần đang hiện: dòng "Tự log: tắt" nhường chỗ. */
+  readonly hinted: boolean;
+  /** Id mọi dòng đã lưu của ngày (giữ, bỏ giữ cả ngày). */
+  readonly dayIds: () => readonly number[];
+}
+
+/** Dòng tự log ở thanh đáy bảng nháp (205): mỗi trạng thái một dòng, chi tiết bấm mới mở. */
+export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }: BoardAutoLogProps) {
+  const { view, schedule, holdError } = auto;
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const refocus = useKeptFocus(rootRef);
+  const panel = enableOpen && view?.action === "enable";
+
+  // Mở khung bật (kể cả từ gợi ý): đưa focus tới nút bật.
+  useLayoutEffect(() => {
+    if (panel) rootRef.current?.querySelector<HTMLElement>('[data-testid="worklog-auto-log-on"]')?.focus();
+  }, [panel]);
+
+  if (view === null || (hinted && view.action === "enable" && !enableOpen)) return null;
+  const toggles = view.detail !== null || panel;
+  const open = panel || (expanded && view.detail !== null);
+  const text = (
+    <span className="t-ui" data-testid="worklog-board-auto-log-text">
+      {view.text}
+    </span>
+  );
+  const holdDay = (held: boolean, label: string, variant: "secondary" | "ghost") => (
+    <Button variant={variant} data-testid="worklog-board-hold-day" disabled={auto.holding} onClick={() => void auto.hold(dayIds, held)}>
+      {label}
+    </Button>
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      className={view.warn ? `${styles.al} ${styles.warnLine}` : styles.al}
+      data-testid="worklog-board-auto-log"
+      data-state={view.state}
+      {...(view.outcome !== undefined ? { "data-outcome": view.outcome } : {})}
+      onClickCapture={refocus.arm}
+      onBlur={refocus.blur}
+    >
+      <div className={styles.row}>
+        {toggles ? (
+          <button
+            type="button"
+            className={styles.main}
+            aria-expanded={open}
+            aria-controls={open ? detailId : undefined}
+            data-testid="worklog-board-auto-log-toggle"
+            onClick={() => (view.action === "enable" ? onEnableOpen(false) : setExpanded(!open))}
+          >
+            <IconClock size={16} />
+            {text}
+            <IconChevron />
+          </button>
+        ) : (
+          <p className={styles.main} role="status">
+            <IconClock size={16} />
+            {text}
+          </p>
+        )}
+        {view.action === "unhold" ? holdDay(false, copy.board.unhold, "ghost") : panel ? null : <RowAction view={view} auto={auto} onEnableOpen={onEnableOpen} />}
+      </div>
+      {panel && schedule !== undefined ? (
+        <div id={detailId} className={styles.more} data-testid="worklog-auto-log-enable">
+          <p className="t-body-strong">{summaryText(schedule, "consent")}</p>
+          <p className="t-meta" data-testid="worklog-auto-log-consent">
+            {copy.consent}
+          </p>
+          <div className={styles.acts}>
+            <Button variant="secondary" data-testid="worklog-auto-log-on" disabled={auto.enabling} aria-busy={auto.enabling} onClick={() => auto.turnOn(() => onEnableOpen(false))}>
+              {copy.on}
+            </Button>
+            <SettingsLink label={copy.board.changeTime} />
+          </div>
+        </div>
+      ) : open && view.detail !== null ? (
+        <div id={detailId} className={styles.more} data-testid="worklog-board-auto-log-detail">
+          <dl className={`${styles.facts} t-ui`}>
+            {view.detail.facts.map(([term, value]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className={styles.acts}>
+            {view.detail.holdDay ? holdDay(true, copy.board.holdDay, "secondary") : null}
+            {view.detail.settings ? <SettingsLink label={copy.board.changeTime} /> : null}
+          </div>
+        </div>
+      ) : null}
+      {holdError !== null ? (
+        <p className={`${styles.bad} t-meta`} role="alert">
+          {holdError.held ? copy.board.holdFailed : copy.board.unholdFailed}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SettingsLink({ label, testId = "worklog-board-auto-log-settings" }: { readonly label: string; readonly testId?: string }) {
+  return (
+    <Link to="/worklog-assistant" hash="tu-log" className={`${styles.link} t-ui`} data-testid={testId}>
+      {label}
+    </Link>
+  );
+}
+
+function RowAction({ view, auto, onEnableOpen }: { readonly view: BoardAutoView; readonly auto: BoardAutoLogState; readonly onEnableOpen: (open: boolean) => void }) {
+  const b = copy.board;
+  const button = (testId: string, label: string, onClick: () => void) => (
+    <Button variant="ghost" data-testid={testId} disabled={auto.enabling} onClick={onClick}>
+      {label}
+    </Button>
+  );
+  switch (view.action) {
+    case "enable":
+      return button("worklog-board-auto-log-enable", b.enable, () => onEnableOpen(true));
+    case "retry_enable":
+      return button("worklog-auto-log-on", copy.retry, () => auto.turnOn(() => {}));
+    case "recheck":
+      return button("worklog-board-auto-log-recheck", b.recheck, auto.recheck);
+    case "reload":
+      return button("worklog-board-auto-log-reload", copy.reload, auto.reload);
+    case "connect":
+    case "reconnect":
+      return (
+        <Link to="/worklog-assistant" className={`${styles.link} t-ui`} data-testid="worklog-board-auto-log-connect">
+          {view.action === "connect" ? b.connect : copy.settings.reconnect}
+        </Link>
+      );
+    case "rules":
+      return (
+        <Link to="/worklog-assistant/rules" className={`${styles.link} t-ui`} data-testid="worklog-board-auto-log-rules">
+          {b.openRules}
+        </Link>
+      );
+    case "change":
+      return <SettingsLink label={b.change} />;
+    default:
+      return null;
+  }
+}
+
+/** Bấm một nút mà nút đó biến mất (bật xong, giữ cả ngày): focus ở lại trong dòng tự log, không rơi về body. */
+function useKeptFocus(rootRef: React.RefObject<HTMLDivElement>) {
+  const armed = useRef(false);
+  useLayoutEffect(() => {
+    if (!armed.current || document.activeElement !== document.body) return;
+    rootRef.current?.querySelector<HTMLElement>("button:not(:disabled), a")?.focus({ preventScroll: true });
+  });
+  return {
+    arm: () => void (armed.current = true),
+    blur: (e: React.FocusEvent) => {
+      if (e.relatedTarget !== null && !e.currentTarget.contains(e.relatedTarget)) armed.current = false;
+    },
+  };
+}

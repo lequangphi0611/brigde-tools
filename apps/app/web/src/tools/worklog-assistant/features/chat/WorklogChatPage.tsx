@@ -8,7 +8,8 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
-import { dayCopy, formatWorklogDuration, PendingDraftsBar, pendingDraftsQueryKey } from "../day/index.ts";
+import { AutoLogHint, BoardAutoLog, useBoardAutoLog } from "../auto-log/index.ts";
+import { dayCopy, formatWorklogDuration, pastPendingDate, PendingDraftsBar, pendingDraftsQueryKey, usePendingDrafts } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey, type DraftDayRead, type DraftEntryDto, type TurnError } from "./api.ts";
 import { BoardMoveDialog, type BoardMoveResult } from "./BoardMoveDialog.tsx";
@@ -221,6 +222,27 @@ export function WorklogChatPage() {
   const titles = useTicketTitles({ date: boardDate, base, logged: logged.read, loggedFetching: logged.fetching, onNeedsReentry: rereadLogged });
   const lines = board.state === null ? 0 : filledRows(board.state.board);
 
+  // 205: nhìn trước chỉ đọc Jira sau khi bảng đã đọc xong title ticket và worklog của ngày, để không tốn thêm lượt đọc.
+  const jiraRead =
+    base !== null && logged.read !== undefined && !logged.fetching && (titles.snapshot.needsReentry || titles.keys.every((k) => titles.snapshot.results.has(k)));
+  const auto = useBoardAutoLog({
+    date: boardDate,
+    version: base?.version ?? null,
+    settled: jiraRead,
+    save: () => saveFirst(),
+    reread: (date) => client.refetchQueries({ queryKey: draftDayQueryKey(date), exact: true }),
+  });
+  const dayIds = () => session.get().board.rows.flatMap((r) => (r.id === null ? [] : [r.id]));
+  const onHold = (key: string, held: boolean) =>
+    void auto.hold(() => {
+      const id = entryIdOf(session.get(), key);
+      return id === null ? [] : [id];
+    }, held);
+  // Khung bật tại chỗ gắn với ngày đang mở.
+  const [enableFor, setEnableFor] = useState<string | null>(null);
+  const pendingDrafts = usePendingDrafts();
+  const hinted = auto.schedule?.hintAvailable === true && pastPendingDate(pendingDrafts.data) !== null;
+
   const refreshAfterBatch = (dates: readonly string[]) => {
     // Đã gửi lô lên Jira: câu "đã chuyển" của bảng không còn đúng.
     setBoardMoved(null);
@@ -364,6 +386,18 @@ export function WorklogChatPage() {
         onMove={(key) => void openBoardMove(key)}
         moved={movedNotice}
         logButtonRef={boardLogRef}
+        auto={auto}
+        onHold={onHold}
+        autoLine={
+          <BoardAutoLog
+            key={boardDate ?? ""}
+            auto={auto}
+            enableOpen={enableFor !== null && enableFor === boardDate}
+            onEnableOpen={(open) => setEnableFor(open ? boardDate : null)}
+            hinted={hinted}
+            dayIds={dayIds}
+          />
+        }
         onLog={() => {
           if (boardDate !== null) void openLog({ dates: [boardDate], from: "board" });
         }}
@@ -441,7 +475,9 @@ export function WorklogChatPage() {
           inputRef={chatInputRef}
         />
         <DraftBoard date={boardDate} nav={nav} onGo={goTo} total={total} logged={logged.read} loggedFetching={logged.fetching} onLoggedRetry={logged.retry}>
-          <PendingDraftsBar page="/worklog-assistant/chat" currentDate={boardDate} disabled={pending} onLog={(dates) => void openLog({ dates, from: "pending" })} />
+          <PendingDraftsBar page="/worklog-assistant/chat" currentDate={boardDate} disabled={pending} onLog={(dates) => void openLog({ dates, from: "pending" })}
+            extra={hinted ? (alone) => <AutoLogHint date={alone} onEnable={() => setEnableFor(boardDate)} /> : undefined}
+          />
           {draftBlock}
         </DraftBoard>
       </div>

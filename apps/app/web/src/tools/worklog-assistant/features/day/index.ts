@@ -5,5 +5,5 @@ export { dayDraftsQueryKey, fetchWorklogDay, readFailureOf, type DayRead, type D
 export { copy as dayCopy } from "./day-copy.ts";
 export { addDays, dayLabel, errorCopyOf, errorDataOf, formatWorklogDuration, isCalendarDay, MIN_DAY, PICKABLE_BACK_DAYS, relativeDayOf, shortDate, type ErrorCopy, type RelativeDay } from "./day-logic.ts";
 // 192 AC-32: trang soạn cũng nhắc còn nháp ở nhiều ngày.
-export { PendingDraftsBar } from "./PendingDraftsBar.tsx";
-export { pendingDraftsQueryKey } from "./pending-drafts.ts";
+export { PendingDraftsBar, usePendingDrafts } from "./PendingDraftsBar.tsx";
+export { pastPendingDate, pendingDraftsQueryKey } from "./pending-drafts.ts";

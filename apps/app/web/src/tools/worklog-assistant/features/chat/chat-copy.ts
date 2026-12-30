@@ -185,6 +185,8 @@ export const copy = {
       edit: (i: number) => `Sửa dòng ${i}`,
       done: "Xong",
       move: "Chuyển ngày",
+      hold: "Giữ lại",
+      unhold: "Bỏ giữ",
       noTicket: "Chưa có ticket",
       noDescription: "Chưa có description",
       unsaved: "Chưa lưu",

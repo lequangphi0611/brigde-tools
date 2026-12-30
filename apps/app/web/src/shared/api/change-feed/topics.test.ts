@@ -25,7 +25,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["admin.members"])).toEqual([["admin", "members"]]);
     expect(queryKeysForTopics(["admin.invites"])).toEqual([["admin", "invites"], ["admin", "grantable-tools"]]);
     expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([["admin", "ai-settings"]]);
-    expect(queryKeysForTopics(["worklog-assistant.reminder"])).toEqual([["worklog-assistant", "reminder"]]);
+    expect(queryKeysForTopics(["worklog-assistant.reminder"])).toEqual([["worklog-assistant", "reminder"], ["worklog-assistant", "auto-log-schedule"]]);
     expect(queryKeysForTopics(["todo.board"])).toEqual([["todo", "board"], ["todo", "today-count"]]);
     expect(queryKeysForTopics(["slack-catchup.memo"])).toEqual([["slack-catchup", "memo-latest"], ["slack-catchup", "memos"], ["slack-catchup", "memo"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);

@@ -283,6 +283,9 @@ export function JiraConnectionBlock({ onUrlNotSet }: JiraConnectionBlockProps) {
             {errorLine}
           </div>
         )}
+        <p className="t-meta" data-testid="worklog-jira-token-auto-log-note">
+          {copy.autoLogNote}
+        </p>
         <div className={styles.actions}>
           <Button type="submit" variant="primary" disabled={busy || !canSubmit} aria-busy={save.isPending ? "true" : undefined} data-testid="worklog-jira-token-save">
             {save.isPending ? copy.saving : fc.save[mode]}
