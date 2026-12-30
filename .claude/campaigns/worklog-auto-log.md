@@ -31,7 +31,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | ✅ | commit `docs(205, 206): user duyệt design` |
 | 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn (ADR-0077) | duet | ✅ | commit `feat(worklog): lịch tự log, giữ lại dòng, nhìn trước (205b)` |
 | 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | ✅ | commit `feat(worklog): tự log tới giờ hẹn, báo kết quả (206b)` |
-| 13 | 207b hoàn tác | duet | chờ | |
+| 13 | 207b hoàn tác | duet | ✅ | commit `feat(worklog): hoàn tác lần tự log (207b)` |
 | 14 | 205f | Claude Code | chờ | |
 | 15 | 206f | Claude Code | chờ | |
 | 16 | 207f | Claude Code | chờ | |
@@ -39,12 +39,12 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (2026-12-30). Mục 11, 12 (205b, 206b) xong, chỉ có backend. Mục kế là 13 (207b, hoàn tác), của **duet**, phiên mới: gõ `/campaign next` ở nhánh này. 205 và 206 chưa tới tay người dùng: 205f làm sau 207b, theo thứ tự bảng. Phiên `f` đầu tiên của đợt 2 chạy `pnpm verify` trước: e2e chưa chạy từ 205b. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
+Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (2026-12-30). Mục 11, 12, 13 (205b, 206b, 207b) xong, chỉ có backend; phần của duet trong chiến dịch này hết. Mục kế là 14 (205f), của **Claude Code**: `git pull` rồi `/campaign next` ở nhánh này. 205, 206, 207 chưa tới tay người dùng. **Phiên `f` đầu tiên của đợt 2 chạy `pnpm verify` trước:** e2e chưa chạy từ 205b. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
 **Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn, lặp thông tin hay nhiều chữ (nhắc lại 2026-12-30).
 **Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113 và 204 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
 
-**Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`. Từ 206b: hàng lần chạy (`worklog_auto_log_run.batch_id`) → lô → `worklog_logged_entry` là đúng các worklog lần đó tạo; dòng trả về nháp của ngày đã xét không bị tự log lại (một hàng mỗi ngày). Xoá không rõ kết quả thì đừng trả dòng về nháp như dòng sạch: đặt `uncertain`. Vào `LogBatchGate`, sau khi xoá gọi `afterJiraWrite.invalidate`. Lô của log tay cũng có `trigger`, chưa quyết có cho hoàn tác log tay không: đọc spec 207 trước.
+**Cho 207f:** hợp đồng và "Điều web phải lo" ở spec 207. Ba chỗ dễ sai: chỉ nói đã hoàn tác theo `status: "undone"` của từng dòng; đọc lại nháp mọi ngày trong `days`; `loggedLines` của kết quả không trừ dòng đã hoàn tác, xem khoá `undo`. Màn hoàn tác chưa có bản vẽ, mới chừa chỗ ở canvas 206. Kịch bản xoá của Jira giả: `deletes` ở `testing-harness.md`.
 **User chốt 2026-12-30 cho 205, 206:** dòng tool tự để ngày được tự log (205b bỏ nhánh `toDate` = `fromDate` của route); ticket ngoài rule không tự log; app tắt thì log bù trong 24 giờ.
 
 ## Cần user xác nhận cuối chiến dịch
@@ -92,6 +92,15 @@ Chưa duyệt:
 - 206b: ngày đã xét rồi thì đổi lịch, đổi giờ cũng không chạy lại.
 - 206b: xoá hay thay token đúng lúc app đang đọc Jira thì lần đó không ghi: xoá thì báo mất kết nối, thay thì thử lại sau 10 phút.
 - 206b: số migration 0055 có thể trùng với PR #59: PR merge sau phải đổi số.
+- 207b: chỉ hoàn tác được lần **tự log**, cả lần một lúc; log tay thì không.
+- 207b: hoàn tác được trong 7 ngày kể từ lúc tự log xong.
+- 207b: worklog đã bị sửa trên Jira (ngày, giờ, mô tả, thêm ảnh hay link, giới hạn người xem), hoặc Jira ghi lệch từ đầu, thì tool để yên và báo, không xoá. Chuyển ngày bằng tool thì vẫn hoàn tác được.
+- 207b: dòng trả về nháp luôn ở trạng thái giữ lại, không tự log lần nữa cho tới khi người dùng bỏ giữ.
+- 207b: mất kết nối lúc xoá thì dòng về nháp với dấu "chưa rõ"; app không tự xoá lại, người dùng bấm lần nữa hoặc tự kiểm.
+- 207b: worklog đã bị xoá trên Jira từ trước thì không trả dòng về nháp; nháp ngày đó đủ 30 dòng thì không xoá.
+- 207b: hoàn tác xong thì banner của lần đó đóng ở mọi máy, và AI không học từ những dòng đã gỡ.
+- 207b: xoá thì trả lại Remaining Estimate cho ticket (cần thử trên Jira thật).
+- 207b: số migration 0056 trùng với PR #59: PR merge sau phải đổi số.
 - 205: đề xuất story riêng đổi tên trang "Kết nối Jira" (giờ có cả nhắc giờ và tự log), gợi ý "Cài đặt của tôi".
 
 ## Việc user phải làm tay
@@ -99,4 +108,5 @@ Chưa duyệt:
 - 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", "à hôm qua nhé" sau khi quên ngày; xem bot có còn hỏi lại ngày không.
 - 201: mở một ngày có nhiều ticket trên Jira thật, xem title hiện sau bao lâu; thử một mã không tồn tại và một ticket không có quyền xem.
 - 206: trước khi dùng thật, đặt hẹn sau vài phút cho một ngày có đúng một dòng 30 phút bỏ đi được, ngưỡng đặt 30 phút; xem Jira có đúng một worklog, đúng ngày. Rồi thử máy ngủ 10 phút qua giờ hẹn, mở lại xem có log bù. Làm được sau 206f.
+- 207: trước khi dùng thật, tự log một dòng 30 phút bỏ đi được rồi hoàn tác; xem worklog đã mất, worklog khác còn nguyên, Remaining Estimate về số cũ, watcher có nhận email không. Tài khoản cần quyền xoá worklog của mình. Làm được sau 207f.
 - 204: trước khi dùng thật, chuyển thử một worklog nhỏ của chính mình, có mô tả bỏ đi được (có xuống dòng, chữ đậm); xem trên Jira ngày, giờ, số giờ, mô tả, Remaining Estimate, và watcher có nhận email không. Làm được sau 204f, khi đã có nút.
