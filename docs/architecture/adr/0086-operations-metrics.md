@@ -34,6 +34,8 @@ User chọn **mức B**: số đếm theo người, tool, ngày; chi tiết từ
 
 Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) thì mất lỗi của khoảng một giây cuối, lâu hơn nếu DB đang hỏng. Route mới không phải khai gì; mã lỗi hệ ngoài mới của route phải thêm vào `EXTERNAL_CODES`, quên thì response 5xx bị tính là app hỏng còn 4xx là lỗi thao tác.
 
+Sửa 2026-12-30 (user duyệt): GitHub dùng một tài khoản chung của app, nên mất đăng nhập hay thiếu scope là hệ ngoài hỏng, dù người dùng bấm hay app tự quét. Còn khi GitHub trả "không tìm thấy" vì tài khoản đó không thấy một board hay issue riêng thì app không phân biệt được với địa chỉ sai, nên vẫn là lỗi thao tác. "Từ chối vì quyền của chính người gọi" chỉ áp cho Jira, Slack và key AI riêng.
+
 ## Bổ sung 222: tốc độ và máy (2026-12-29)
 14. **Tốc độ không gắn với ai.** Một chuỗi số đo là (loại, tool, tên): route, hệ ngoài, hoặc hàng chờ. Chỉ giữ số đếm, tổng, lâu nhất và số lần chậm hơn 1, 2, 3, 5, 10 giây. Không lưu từng lần. Lưu nhiều mốc vì admin chỉnh được ngưỡng "chậm", mà số đã gộp thì không tính lại được.
 15. **Thời gian của route trừ lúc chờ hệ ngoài,** tính tự động: mọi cổng GitHub, Jira, Slack, AI được bọc ở `composition-root.ts` qua port `ExternalCalls`, và biết request nào đang chờ nhờ `AsyncLocalStorage`. Không route nào phải khai "có chờ Jira".

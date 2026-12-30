@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../../composition-root.ts";
 import type { Attention } from "../../contexts/monitoring/application/attention.ts";
+import type { ErrorOverview } from "../../contexts/monitoring/application/error-overview.ts";
 import type { SpeedOverview } from "../../contexts/monitoring/application/speed-overview.ts";
 import { DEFAULT_SESSION_TOKEN } from "../../test-harness/identity.ts";
 import { createApp } from "../app.ts";
@@ -70,6 +71,21 @@ describe("trang Cần xử lý (227)", () => {
     const [jira] = (await open()).items;
     expect(jira).toMatchObject({ kind: "service", level: "look", outage: { directPeople: 1, people: [{ username: "an" }, { username: "binh" }] } });
     expect(await check()).toEqual({ notified: 0 });
+  });
+
+  it("AC-1 tài khoản GitHub chung thiếu quyền lúc người dùng bấm: cả trang Lỗi và trang này nói là GitHub, không phải lỗi của app hay người bị kẹt", async () => {
+    for (const at of ["2026-12-01T04:20:00Z", "2026-12-01T04:32:00Z", "2026-12-01T04:44:00Z"]) {
+      deps.harness!.clock.set(at);
+      await harness("POST", "/github/failures", { count: 1, reason: "scope_missing" });
+      const body = JSON.stringify({ url: "https://ghes.example/orgs/fake/projects/9" });
+      expect((await app.request("/api/projects/inspect", { method: "POST", headers: { ...JSON_HEADERS, cookie: admin() }, body })).status).toBe(502);
+    }
+    await harness("GET", "/errors"); // ghi ngay các lỗi đang chờ
+    const errors = (await (await get("/api/admin/errors", admin())).json()) as ErrorOverview;
+    expect(errors.sources.filter((s) => s.today > 0).map((s) => [s.source, s.today])).toEqual([["github", 3]]);
+    expect(errors.repeated).toEqual([]);
+    expect(errors.outages).toMatchObject([{ service: "github", codes: [{ code: "github_failed:scope_missing", count: 3 }] }]);
+    expect((await open()).items.map((i) => [i.id, i.level])).toEqual([["service:github", "look"]]);
   });
 
   it("AC-9 member 403, chưa đăng nhập 401", async () => {

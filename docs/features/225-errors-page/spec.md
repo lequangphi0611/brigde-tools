@@ -218,7 +218,7 @@ PersonErrors = {
 - Trang không có tín hiệu đẩy: tải lại khi mở trang và khi quay lại tab. Lỗi vừa xảy ra hiện sau khoảng một giây.
 - Harness: `POST /__test__/errors` dựng lỗi ở giờ bất kỳ, chưa có hàm trong fixture `Harness` vì phần `b` không đụng `e2e/`.
 
-- Giới hạn đã biết: `gh` thiếu quyền mà xảy ra lúc người dùng bấm thì 221 ghi là lỗi của app, còn lúc quét thì ghi là GitHub. Đề xuất sửa nằm ở file chiến dịch, chờ user vì chạm điểm đã duyệt.
+- Tài khoản GitHub chung thiếu quyền là lỗi của GitHub, dù người dùng bấm hay app tự quét (sửa 2026-12-30). Dòng `github_failed:scope_missing` ghi trước đó vẫn nằm ở nguồn `app`; trang chỉ đọc 7 ngày nên tự hết sau một tuần.
 
 ### Để 227 lưu ý
 - Người cần để ý lấy từ `repeated` có `kind: "input"` và `outage: null` (use case `GetErrorOverview`); `system`, `web` là lỗi app (job dịch thiếu cấu hình tự thử lại mỗi 30 phút, một lần bấm cũng thành 3 lần). Đừng tính lại luật ở chỗ khác.
@@ -262,3 +262,4 @@ Không.
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — CHANGES_REQUESTED: 1 must-fix (sự cố hỏng lần cuối trước nửa đêm mất khỏi `outages` dù lỗi hôm nay được tính cho nó), 3 should-fix, 3 nit. Đã sửa hết trừ một should-fix ở `api-error.ts` (từ 221, chạm điểm user đã duyệt nên để user quyết); phần sửa orchestrator tự soát |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | Bổ sung | 2026-12-30 | 227b thêm vào hợp đồng, trước khi có màn hình: `Outage.unattributed`, `Outage.directPeople`, `errors[].lastAt`, và `errors[].people` thành danh sách tên |
+| User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

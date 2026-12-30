@@ -123,7 +123,7 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 ### `server/monitoring/error-api.ts`
 
 - (221, ADR-0086) `createErrorWatch` → `around` (móc `ApiAround` bao quanh cổng và handler của mọi route, trừ `/api/events`, `/api/usage`, `/api/client-errors`) và `reporter` (`ErrorReporter` đưa cho tool và việc nền). Báo mà vắng `userId` hay `source` thì lấy của request đang xử lý (`AsyncLocalStorage`); **việc chạy nền phải khai cả hai**, vì timer do request đánh thức vẫn thấy request đó;
-- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`; mã thao tác mới nói về một hệ ngoài mà không bắt đầu bằng tên hệ thì thêm vào `SERVICE_OF_CODE` (`contexts/monitoring/domain/outage.ts`, 225);
+- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`; mã thao tác mới nói về một hệ ngoài mà không bắt đầu bằng tên hệ thì thêm vào `SERVICE_OF_CODE` (`contexts/monitoring/domain/outage.ts`, 225); `OWN_FAULT` (hệ ngoài từ chối vì quyền của chính người gọi) không áp cho GitHub, vì app dùng một tài khoản chung;
 - `POST /api/client-errors { tool, code, at? }` (`app`, `self`, trần 512 byte, strict, không nhận chữ tự do): web báo trang hỏng; không phát tín hiệu đẩy;
 - nơi tự báo: `poll-errors.ts`, `translate-errors.ts`, `ToastDispatcher`, `PeriodicBackup`, `LogDraftBatch`, `CatchupChannels`, `memo-errors.ts`, `callWithUserAiKey` (composition root), và cổng Jira bọc bằng `watchJiraErrors` (`tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`, ngoại lệ có tên của L17)
 
