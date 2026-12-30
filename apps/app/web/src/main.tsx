@@ -9,9 +9,11 @@ import { createRoot } from "react-dom/client";
 import { queryClient } from "./app/query-client.ts";
 import { createSessionRevalidator, installSessionExpiry } from "./app/identity/session-expiry.ts";
 import { router } from "./app/router.tsx";
+import { installUsageReporting } from "./app/usage/install-usage.ts";
 import { installChangeFeed } from "./shared/api/change-feed/index.ts";
 
 installSessionExpiry(router, queryClient);
+installUsageReporting(router, queryClient);
 installChangeFeed(queryClient, createSessionRevalidator(router, queryClient));
 
 createRoot(document.getElementById("root")!).render(

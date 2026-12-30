@@ -34,7 +34,10 @@ export function onAccessLost(cb: () => void): void {
   accessHandler = cb;
 }
 
-/** Chỉ request cùng origin tới `/api/*`, trừ `DELETE /api/session` (đăng xuất phiên đã chết không báo mất phiên lần hai). */
+/**
+ * Chỉ request cùng origin tới `/api/*`, trừ `DELETE /api/session` (đăng xuất phiên đã chết không báo mất phiên lần hai) và
+ * `/api/usage` (220: tín hiệu nền, hỏng thì im lặng, không đẩy người dùng ra đăng nhập).
+ */
 export function isWatchedRequest(input: RequestInfo | URL, init?: RequestInit): boolean {
   const base = globalThis.location?.origin ?? "http://localhost";
   let url: URL;
@@ -43,7 +46,7 @@ export function isWatchedRequest(input: RequestInfo | URL, init?: RequestInit): 
   } catch {
     return false;
   }
-  if (url.origin !== base || !url.pathname.startsWith("/api/")) return false;
+  if (url.origin !== base || !url.pathname.startsWith("/api/") || url.pathname === "/api/usage") return false;
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   return !(method === "DELETE" && url.pathname === "/api/session");
 }

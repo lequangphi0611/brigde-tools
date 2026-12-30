@@ -61,6 +61,10 @@ Modal Có gì mới (126, ADR-0059 "Quyết định (126)"): `WhatsNewHost` (qua
 
 Gợi ý bản mới (129, ADR-0059 "Quyết định (129)"; `index.ts` còn xuất `fetchServerVersion` cho trang lỗi của 199): `NewVersionHost` (qua `index.ts`) gắn **một lần** ở vị trí thứ hai của Fragment trong `AppShell`, chung cho nhánh có và không có sidebar (đổi nhánh không gắn lại), ở mọi trang kể cả `/login`, `/setup`, `/change-password`, `/invite/*`; `GET /api/health` (`api.ts`, `build.version`, `parseServerVersion`: sai hình = lần kiểm hỏng) qua query bật `["app","server-version"]` (`use-new-version.ts`); mốc của tab = phiên bản lần kiểm thành công đầu tiên, giữ ở store cấp module `version-store.ts` (không ở cache: `queryClient.clear()` không đặt lại mốc); khác mốc → `NewVersionNotice` (`role="status"`, "Có bản mới của Bridge Tools." + nút "Tải lại" = `location.reload()`, `data-layout` sidebar|plain chọn chỗ đặt, `position: fixed` góc dưới-trái, z-index 43); trả đúng mốc (rollback) → ẩn; lần kiểm hỏng không đổi gì, không báo lỗi; **không bao giờ tự tải lại**, không nút đóng. Logic thuần `new-version-logic.ts`, copy `new-version-copy.ts`
 
+### `app/usage/`
+
+Báo lượt mở màn hình (220, ADR-0086): `POST /api/usage {tool}`. Một chỗ cho cả app, màn hình không tự báo. `screen.ts` (thuần): `ROUTE_USAGE` khai **mọi** route là id tool hay `null` (route của `app/`, `/worklog-assistant/admin`, `/slack-catchup/admin`), `screen.test.ts` đỏ khi route mới chưa khai; match lỗi, đường lạ không báo. `tracker.ts` (thuần): tab ẩn thì nợ một lượt; quay lại sau ≥ 5 phút tính từ mốc rời sớm nhất thì thêm một lượt. `install-usage.ts` (gọi ở `main.tsx`) nghe `router.onResolved`, `visibilitychange`, `focus`, `blur`; không nằm trong component nên StrictMode không đếm đôi. Chưa đăng nhập, đang buộc đổi mật khẩu, hay trang "Không tải được trang" (`pageLoadFailed` của `shared/router/lazy-pages.ts`) thì không báo. `api.ts` gửi một lần, nuốt lỗi, vẫn hút hết thân phản hồi (để nguyên thì request treo, e2e theo dõi `/api/*` chờ mãi); `session-expiry.ts` bỏ qua 401/403 của `/api/usage`.
+
 ### `app/NotFoundPage.tsx`
 
 ### `app/NoAccessPage.tsx`
