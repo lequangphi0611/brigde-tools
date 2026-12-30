@@ -4,6 +4,7 @@ import { IconMenu, IconShield, IconSidebar, IconWrench, IconX } from "../../shar
 import { visibleBell, visibleNavItems, visibleTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
 import { UserBlock } from "../identity/UserBlock.tsx";
+import { unreadDescription, useUnreadMessages } from "../messages/index.ts";
 import { Bell } from "./Bell.tsx";
 import { navCopy } from "./nav-copy.ts";
 import { groupOpen, navGroups, railState, rollUp, toggleGroup, type NavGroup } from "./nav-model.ts";
@@ -66,6 +67,7 @@ function useRevealOpened(navRef: RefObject<HTMLElement | null>) {
  */
 export function Sidebar({ tools: allTools }: SidebarProps) {
   const session = useSession();
+  const unreadMessages = useUnreadMessages()?.count ?? 0;
   const tools = visibleTools(allTools, session);
   const bell = visibleBell(tools, session) ?? undefined;
   const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
@@ -160,6 +162,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
   if (narrow) {
     const total = rollUp(items, badges);
     const alert = total?.warning ? total : null;
+    const openDescription = [alert?.description, unreadMessages > 0 ? unreadDescription(unreadMessages) : null].filter(Boolean).join(". ");
     return (
       <header className={styles.bar} data-testid="app-sidebar">
         {probes}
@@ -171,14 +174,15 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
           aria-expanded={drawer}
           aria-haspopup="dialog"
           onClick={() => setDrawer(true)}
-          {...(alert ? { "aria-describedby": "nav-open-desc" } : {})}
+          {...(openDescription ? { "aria-describedby": "nav-open-desc" } : {})}
         >
           <IconMenu size={18} />
           {alert ? <span className={styles.dotAlert} aria-hidden="true" /> : null}
+          {unreadMessages > 0 ? <span className={styles.dotMessage} aria-hidden="true" /> : null}
         </button>
-        {alert ? (
+        {openDescription ? (
           <span id="nav-open-desc" className="sr-only">
-            {alert.description}
+            {openDescription}
           </span>
         ) : null}
         <span className={`${styles.brandName} t-ui`}>{navCopy.brand}</span>

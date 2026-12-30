@@ -22,7 +22,7 @@ describe("route → tool được báo (220)", () => {
     for (const [id, tool] of Object.entries(ROUTE_USAGE)) {
       const config = id === "/worklog-assistant/admin" || id === "/slack-catchup/admin";
       const first = id.split("/")[1] ?? "";
-      const platform = ["setup", "login", "change-password", "account", "invite", "admin"].includes(first);
+      const platform = ["setup", "login", "change-password", "account", "messages", "invite", "admin"].includes(first);
       const owner = ["worklog-assistant", "todo", "slack-catchup"].includes(first) ? first : "translator";
       expect([id, tool]).toEqual([id, config || platform ? null : owner]);
     }
