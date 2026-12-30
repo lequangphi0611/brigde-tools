@@ -17,6 +17,7 @@ export const ROUTE_USAGE: Readonly<Record<string, UsageTool | null>> = {
   "/admin/members": null,
   "/admin/ai-settings": null,
   "/admin/projects": null,
+  "/admin/messages": null,
   "/": "translator",
   "/onboarding": "translator",
   "/backlog": "translator",

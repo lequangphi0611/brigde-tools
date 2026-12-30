@@ -1,4 +1,4 @@
-import type { LeaveQuestion } from "../../../shared/router/leave-question.ts";
+import type { LeaveQuestion } from "./leave-question.ts";
 
 /**
  * Một câu hỏi "rời trang?" đang chờ cho nơi không đi qua router (192 AC-11: đăng xuất). `setOpen` bật hộp thoại của trang; hộp gọi `reply`.

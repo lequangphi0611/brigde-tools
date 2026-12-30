@@ -268,6 +268,13 @@ export const IconChat = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   </svg>
 );
 
+/** Máy bay giấy (223: mục "Nhắn tin"). */
+export const IconSend = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
+    <path d="M14 2L2 6.5l5 2.5 2.5 5zM7 9l7-7" />
+  </svg>
+);
+
 /** Ngôi sao bốn cánh + dấu cộng nhỏ (098: nút "Cải thiện instruction bằng AI"). */
 export const IconSparkle = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>

@@ -14,8 +14,9 @@ export interface BundleBudget {
 }
 
 export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
+  // admin 210 → 216 (223, 233): trang Nhắn tin (soạn, Đã gửi, thu hồi) thêm khoảng 10 kB, tải sau cùng khu Quản trị; đo 214,4 kB.
   shared: 160,
-  tools: { admin: 210, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 265 },
+  tools: { admin: 216, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 265 },
   css: 34,
 };
 

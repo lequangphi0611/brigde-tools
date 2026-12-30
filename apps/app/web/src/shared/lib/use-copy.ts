@@ -5,7 +5,7 @@ export type CopyState = "idle" | "copied" | "fallback";
 /** Chọn sẵn chữ của một phần tử (ô nhập hoặc đoạn chữ) để người dùng nhấn Ctrl+C. */
 export function selectContents(el: HTMLElement | null): void {
   if (el === null) return;
-  if (el instanceof HTMLInputElement) {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
     el.focus();
     el.select();
     return;

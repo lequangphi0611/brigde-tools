@@ -44,4 +44,11 @@ export const adminProjectsRoute = createRoute({
   component: page("AdminProjectsPage"),
 });
 
-export const adminRoutes = [adminRoute, adminInvitesRoute, adminMembersRoute, adminAiSettingsRoute, adminProjectsRoute];
+export const adminMessagesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/messages",
+  beforeLoad: requireAdmin,
+  component: page("AdminMessagesPage"),
+});
+
+export const adminRoutes = [adminRoute, adminInvitesRoute, adminMembersRoute, adminAiSettingsRoute, adminProjectsRoute, adminMessagesRoute];

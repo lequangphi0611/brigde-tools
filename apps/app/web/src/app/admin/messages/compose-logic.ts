@@ -1,0 +1,75 @@
+import type { AudiencesDto, MessageLevel, PersonDto, SkippedDto } from "./api.ts";
+import { composeCopy as copy } from "./message-copy.ts";
+import type { MessagePrefill } from "./prefill.ts";
+
+/** Trần nội dung của server (223), đếm theo code point sau khi cắt hai đầu. */
+export const MAX_BODY_CHARS = 1000;
+export const MAX_BODY_LABEL = MAX_BODY_CHARS.toLocaleString("vi-VN");
+
+/** `""` chưa chọn; `tool:<id>` là mọi người dùng một tool. */
+export type ToMode = "" | "everyone" | "people" | `tool:${string}`;
+
+export interface Draft {
+  readonly mode: ToMode;
+  readonly selected: readonly number[];
+  readonly level: MessageLevel | null;
+  readonly body: string;
+}
+
+export const EMPTY_DRAFT: Draft = { mode: "", selected: [], level: null, body: "" };
+
+export interface DraftErrors {
+  readonly to?: string;
+  readonly level?: string;
+  readonly body?: string;
+}
+
+export const bodyCount = (body: string): number => [...body.trim()].length;
+
+/** Nội dung chưa gửi thì hỏi trước khi rời trang. */
+export const isDirty = (draft: Draft): boolean => draft.body.trim() !== "";
+
+export function validateDraft(draft: Draft): DraftErrors {
+  const count = bodyCount(draft.body);
+  return {
+    ...(draft.mode === "" ? { to: copy.needRecipients } : draft.mode === "people" && draft.selected.length === 0 ? { to: copy.needPerson } : {}),
+    ...(draft.level === null ? { level: copy.needLevel } : {}),
+    ...(count === 0 ? { body: copy.needBody } : count > MAX_BODY_CHARS ? { body: copy.tooLong(MAX_BODY_LABEL) } : {}),
+  };
+}
+
+export function recipientsOf(draft: Draft) {
+  if (draft.mode === "people") return { kind: "people", userIds: draft.selected } as const;
+  if (draft.mode.startsWith("tool:")) return { kind: "tool", tool: draft.mode.slice("tool:".length) } as const;
+  return { kind: "everyone" } as const;
+}
+
+export function toOptions(audiences: AudiencesDto, toolName: (id: string) => string): Array<{ readonly value: ToMode; readonly label: string; readonly disabled: boolean }> {
+  return [
+    { value: "", label: copy.choose, disabled: false },
+    ...audiences.tools.map((t) => ({ value: `tool:${t.tool}` as const, label: copy.toolOption(toolName(t.tool), t.userIds.length), disabled: t.userIds.length === 0 })),
+    { value: "everyone", label: copy.everyone(audiences.people.length), disabled: false },
+    { value: "people", label: copy.people, disabled: false },
+  ];
+}
+
+export function matchPeople(people: readonly PersonDto[], search: string): readonly PersonDto[] {
+  const needle = search.trim().toLowerCase();
+  return needle === "" ? people : people.filter((p) => p.username.toLowerCase().includes(needle));
+}
+
+export function skippedSentence(skipped: readonly SkippedDto[]): string | null {
+  if (skipped.length === 0) return null;
+  const named = skipped.flatMap((s) => (s.reason === "not_found" ? [] : [`${s.username} (${copy.reasons[s.reason]})`]));
+  const gone = skipped.length - named.length;
+  return copy.skipped(skipped.length, [...named, ...(gone > 0 ? [copy.skippedGone(gone)] : [])].join(", "));
+}
+
+/** Điền sẵn từ trang khác hay từ "Soạn tin đính chính": chỉ giữ người còn gửi được, và nói đã bỏ ai. */
+export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: readonly PersonDto[]): { readonly draft: Draft; readonly notice: string | null } {
+  const known = new Set(people.map((p) => p.userId));
+  const selected = prefill.people.filter((p) => known.has(p.userId)).map((p) => p.userId);
+  const dropped = prefill.people.filter((p) => !known.has(p.userId)).map((p) => p.username);
+  const notice = dropped.length === 0 ? null : selected.length === 0 ? copy.droppedAll : copy.dropped(dropped.join(", "), dropped.length);
+  return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body }, notice };
+}
