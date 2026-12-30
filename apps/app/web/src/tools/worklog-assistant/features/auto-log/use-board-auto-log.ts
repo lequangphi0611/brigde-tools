@@ -27,6 +27,11 @@ export function useBoardAutoLog({ date, version, settled, save, mark, reread }: 
   /** "Chưa bật được" chỉ của lần bấm trên ngày đang mở; đóng khung hay đổi ngày thì bỏ. */
   const [failedFor, setFailedFor] = useState<string | null>(null);
   useEffect(() => setFailedFor(null), [date]);
+  // Bật được ở đâu đó (trang cài đặt, tab khác) thì câu lỗi cũ hết đúng.
+  const enabled = schedule.data?.enabled === true;
+  useEffect(() => {
+    if (enabled) setFailedFor(null);
+  }, [enabled]);
 
   const view =
     version === null
@@ -67,6 +72,8 @@ export function useBoardAutoLog({ date, version, settled, save, mark, reread }: 
     schedule: data,
     view,
     enabling: enable.isPending,
+    /** Đang chờ bản nhìn trước. */
+    checking: snapshot.pending !== null,
     enableFailed: failedFor !== null && failedFor === date,
     resetEnable: () => setFailedFor(null),
     /** "Bật tự log" ở bảng: gửi đúng giờ và ngưỡng đang hiện. Không được thì khung ở lại. */

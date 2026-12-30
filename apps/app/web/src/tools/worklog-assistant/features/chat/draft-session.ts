@@ -41,7 +41,7 @@ export type SaveFailure =
 
 export type UndoStep =
   | { readonly kind: "edit"; readonly key: string; readonly no: number; readonly before: RowText }
-  | { readonly kind: "delete"; readonly index: number; readonly no: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain"> };
+  | { readonly kind: "delete"; readonly id?: number | null; readonly index: number; readonly no: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain"> };
 
 export type FocusTarget = { readonly key: string; readonly field: RowField | "pen" } | { readonly field: "add" };
 
@@ -439,7 +439,10 @@ export function createDraftSession(deps: SessionDeps) {
     mark(ids: readonly number[], held: boolean) {
       markSeq += 1;
       for (const id of ids) marks.set(id, { held, at: markSeq });
-      apply({ type: "mark", ids, held });
+      const undo = state.undo;
+      // Dòng vừa xoá còn chờ Hoàn tác cũng nhận dấu.
+      const patched = undo?.kind === "delete" && typeof undo.id === "number" && ids.includes(undo.id) ? { ...undo, marks: { ...undo.marks, held } } : undo;
+      apply({ type: "mark", ids, held }, { undo: patched });
     },
 
     edit(key: string, field: RowField, value: string) {
@@ -491,7 +494,7 @@ export function createDraftSession(deps: SessionDeps) {
         opened = null;
         leaveTicket();
       } else rebase();
-      const undo: UndoStep | null = isBlankNew(row) || state.board.conflict !== null ? null : { kind: "delete", index, no: index + 1, text: textOf(row), marks: { held: row.held === true, uncertain: row.uncertain === true } };
+      const undo: UndoStep | null = isBlankNew(row) || state.board.conflict !== null ? null : { kind: "delete", id: row.id, index, no: index + 1, text: textOf(row), marks: { held: row.held === true, uncertain: row.uncertain === true } };
       apply({ type: "remove", key }, { openKey: state.openKey === key ? null : state.openKey, undo, failure: null });
       if (undo !== null) say({ kind: "deleted", no: index + 1 });
       const next = state.board.rows[index] ?? state.board.rows[index - 1];

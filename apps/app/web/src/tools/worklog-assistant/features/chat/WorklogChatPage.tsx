@@ -243,6 +243,10 @@ export function WorklogChatPage() {
   const [enableFor, setEnableFor] = useState<string | null>(null);
   // Đổi ngày hay đóng khung thì bỏ câu "Chưa bật được".
   useEffect(() => setEnableFor(null), [boardDate]);
+  const autoEnabled = auto.schedule?.enabled === true;
+  useEffect(() => {
+    if (autoEnabled) setEnableFor(null);
+  }, [autoEnabled]);
   const pendingDrafts = usePendingDrafts();
   const hinted = auto.schedule?.hintAvailable === true && pastPendingDate(pendingDrafts.data) !== null;
 

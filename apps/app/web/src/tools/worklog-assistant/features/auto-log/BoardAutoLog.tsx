@@ -5,6 +5,7 @@ import { IconChevron, IconClock, IconWarn } from "../../../../shared/ui/Icons.ts
 import { copy } from "./auto-log-copy.ts";
 import styles from "./AutoLog.module.css";
 import type { BoardAutoView } from "./board-view.ts";
+import { focusStaysIn } from "./focus.ts";
 import { summaryText } from "./schedule-logic.ts";
 import type { BoardAutoLogState } from "./use-board-auto-log.ts";
 
@@ -25,14 +26,19 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const refocus = useKeptFocus(rootRef, auto.enabling || auto.holding);
+  const refocus = useKeptFocus(rootRef, auto.enabling || auto.holding || auto.checking);
   // Khung bật mở được hễ lịch đang tắt và có kết nối, không chờ lần nhìn trước.
   const panel = enableOpen && schedule?.enabled === false && schedule.connection === "connected";
 
   // Mở khung bật (kể cả từ gợi ý): đưa focus tới nút bật.
+  const focusOn = () => rootRef.current?.querySelector<HTMLElement>('[data-testid="worklog-auto-log-on"]')?.focus();
   useLayoutEffect(() => {
-    if (panel) rootRef.current?.querySelector<HTMLElement>('[data-testid="worklog-auto-log-on"]')?.focus();
-  }, [panel, auto.enableFailed]);
+    if (panel) focusOn();
+  }, [panel]);
+  // Câu trả lời về muộn: người dùng đã đi chỗ khác thì không kéo focus lại.
+  useLayoutEffect(() => {
+    if (panel && focusStaysIn(rootRef.current)) focusOn();
+  }, [auto.enableFailed]);
 
   if ((view === null && !panel) || (hinted && view?.action === "enable" && !enableOpen)) return null;
   const detail = view?.detail ?? null;

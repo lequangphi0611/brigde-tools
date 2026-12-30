@@ -7,6 +7,7 @@ import { shortDate } from "../day/index.ts";
 import { useWorklogReminder } from "../reminder/index.ts";
 import type { AutoLogScheduleDto, ScheduleChange } from "./api.ts";
 import { copy } from "./auto-log-copy.ts";
+import { focusStaysIn } from "./focus.ts";
 import styles from "./AutoLog.module.css";
 import { ScheduleForm } from "./ScheduleForm.tsx";
 import { changeOfForm, formOf, reminderWarnings, sameForm, settingsStateOf, summaryText, type ScheduleForm as Form } from "./schedule-logic.ts";
@@ -30,13 +31,13 @@ export function AutoLogSettingsBlock() {
   const headingId = useId();
   const blockRef = useRef<HTMLDivElement>(null);
   const data = query.data;
-  // Nút Sửa, Lưu, Huỷ biến mất khi bấm: focus sang chỗ kế tiếp, không rơi về body.
+  // Nút Sửa, Lưu, Huỷ, Bật (lần đầu) biến mất khi bấm: focus sang chỗ kế tiếp, không rơi về body.
   const [focusNext, setFocusNext] = useState<"day" | "edit" | null>(null);
   useEffect(() => {
     if (focusNext === null) return;
     const target = blockRef.current?.querySelector<HTMLElement>(`[data-testid="worklog-auto-log-${focusNext}"]`);
     if (target === null || target === undefined) return;
-    target.focus();
+    if (focusStaysIn(blockRef.current)) target.focus();
     setFocusNext(null);
   });
   const state = settingsStateOf(data, query.isError, draft !== null);
@@ -52,12 +53,13 @@ export function AutoLogSettingsBlock() {
   const send = (kind: Sent, change: ScheduleChange) => {
     if (save.isPending) return;
     setSent(kind);
+    const first = state === "first";
     // Tắt thì giữ form đang sửa dở.
     save.mutate(change, {
       onSuccess: (saved) => {
         if (saved === null || kind === "disable") return;
         setDraft(null);
-        if (kind === "save") setFocusNext("edit");
+        if (kind === "save" || first) setFocusNext("edit");
       },
     });
   };

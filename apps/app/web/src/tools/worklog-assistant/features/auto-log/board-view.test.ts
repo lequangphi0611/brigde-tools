@@ -71,6 +71,10 @@ describe("dòng tự log ở bảng nháp (205 AC-1, AC-4, AC-7, AC-8)", () => {
     expect(view({ preview: snapshot({ state: "passed", now: preview.at! }) })!.state).toBe("passed");
   });
 
+  it("đang đợi người dùng rời tay hay đang thử lại thì bản lệch phiên bản vẫn nói đúng trạng thái", () => {
+    for (const state of ["waiting_idle", "retrying"] as const) expect(view({ version: 4, preview: snapshot({ state }) })!.state).toBe(state);
+  });
+
   it("unchecked của lần không check là đang kiểm; của missing mới là chưa đọc được Jira", () => {
     const unchecked = (check: PreviewSnapshot["check"], pending: PreviewSnapshot["pending"] = null) => view({ preview: snapshot({ state: "unchecked" }, { check, pending }) })!;
     expect(unchecked("none")).toMatchObject({ state: "checking", text: "Tự log 10:00 mai · đang kiểm…" });

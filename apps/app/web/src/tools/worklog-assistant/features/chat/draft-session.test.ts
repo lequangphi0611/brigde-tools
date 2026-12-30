@@ -651,3 +651,18 @@ describe("giữ, bỏ giữ khi form còn chữ chưa lưu (205 AC-9)", () => {
     expect(row(state, 1).held).toBe(false);
   });
 });
+
+describe("giữ còn đang bay thì dòng bị xoá (205 AC-9)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("dấu giữ về sau lúc xoá vẫn theo Hoàn tác", async () => {
+    const { session, puts } = setup();
+    session.remove("e1");
+    await puts[0]!.ok();
+    session.mark([1], true);
+    session.undo();
+    await puts.at(-1)!.ok();
+    expect(puts.at(-1)!.payload.entries[0]).toMatchObject({ id: null, held: true });
+  });
+});

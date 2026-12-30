@@ -33,7 +33,7 @@ export interface BoardAutoInput {
 const line = (state: BoardAutoState, text: string, action: BoardAutoAction | null = null, warn = false): BoardAutoView => ({ state, text, warn, action, detail: null });
 
 /** Trạng thái không đổi khi nháp đổi phiên bản: bản nhìn trước cũ vẫn nói đúng. */
-const ANY_VERSION: ReadonlySet<AutoLogState> = new Set(["off", "weekday_off", "passed", "connection_lost", "no_rules", "running"]);
+const ANY_VERSION: ReadonlySet<AutoLogState> = new Set(["off", "weekday_off", "passed", "connection_lost", "no_rules", "running", "waiting_idle", "retrying"]);
 
 export function resultText(result: AutoLogResultDto): string {
   const t = copy.result;
