@@ -1,6 +1,6 @@
 # 206 — Tự log tới giờ hẹn và báo kết quả
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`)
 - Cần UI: có (design làm trước backend, user duyệt màn)
@@ -63,7 +63,7 @@ Scenario: AC-4 Nháp trống
 Scenario: AC-5 App tắt lúc tới giờ
   Given app tắt từ 09:00
   When app chạy lại trong vòng 24 giờ sau giờ hẹn
-  Then app log bù theo đúng luật như lúc 10:00, kết quả nói rõ đã log muộn lúc mấy giờ
+  Then app log bù theo đúng luật như lúc 10:00; banner nói đã log muộn, trang ngày nói giờ chạy thật
   When app chạy lại sau hơn 24 giờ
   Then không log gì, nháp còn nguyên, mai được báo đã lỡ hẹn và lối vào log tay
 
@@ -78,7 +78,7 @@ Scenario: AC-6 Đang soạn hay đang log lúc tới giờ
 
 Scenario: AC-7 Không dùng được kết nối Jira
   Given token hỏng, đã bị xoá, hoặc thuộc tài khoản Jira khác
-  Then không ghi gì, mai được báo chưa log vì sao và lối vào kết nối lại
+  Then không ghi gì, mai được báo chưa log vì mất kết nối Jira và lối vào kết nối lại; lý do cụ thể ở trang Kết nối Jira
   And kết nối lại xong thì ngày đã lỡ phải log tay; các ngày sau tự log như thường
 
 Scenario: AC-8 Jira lỗi
@@ -87,7 +87,7 @@ Scenario: AC-8 Jira lỗi
   Given Jira từ chối riêng một dòng
   Then các dòng khác vẫn log, dòng đó ở lại kèm câu của Jira
   Given Jira mất kết nối sau khi đã ghi một dòng
-  Then app dừng, không thử lại, báo dòng đã log và dòng chưa gửi
+  Then app dừng, không thử lại; banner nói đã log mấy dòng, còn mấy dòng; trang ngày và bảng nháp nói vì mất kết nối Jira
 
 Scenario: AC-9 Dòng chưa rõ đã ghi hay chưa
   Given mất kết nối ngay sau khi gửi một dòng, do tự log hoặc log tay
@@ -103,16 +103,16 @@ Scenario: AC-10 Không ghi hai lần
 
 Scenario: AC-11 Thấy kết quả ở đâu
   When mai mở bất kỳ trang nào có menu, ở máy nào, sau khi app chạy xong
-  Then một banner nói kết quả và dẫn tới ngày đó; đóng rồi thì không hiện lại ở tab hay máy khác
+  Then một banner nói kết quả và dẫn tới ngày đó; bấm đóng hoặc bấm lối vào của banner thì không hiện lại ở tab hay máy khác
   And chưa đóng thì vẫn còn ở lần mở sau, kể cả hôm sau
   And trang ngày giữ kết quả của lần tự log sau khi đóng banner
-  And trùng lúc với giờ nhắc thì chỉ có một banner, kết quả tự log đứng trước
+  And trùng lúc với giờ nhắc thì chỉ có một banner: kết quả tự log, rồi "Đến giờ log work."
   And trình duyệt đã cho phép thông báo thì có thêm thông báo trình duyệt; không có toast Windows
 
 Scenario: AC-12 Nhiều ngày cùng giờ hẹn
   Given nháp T6, T7 và CN cùng hẹn 10:00 thứ Hai
   Then mỗi ngày xét ngưỡng riêng, chạy từ ngày cũ tới ngày mới
-  And một banner gộp cả ba ngày; ngày không trọn vẹn được nói trước
+  And một banner gộp cả ba ngày, nêu tên các ngày cần xem; "Xem" mở ngày cần xem đầu tiên
   And lỗi chung ở một ngày (token, Jira không tới được) thì các ngày sau không gửi và được báo cùng lý do
 
 Scenario: AC-13 Tách số đo
@@ -192,7 +192,36 @@ Luật cũ giữ nguyên: một lô mỗi người, kiểm danh tính trước k
 - Dòng log của app và bảng lô thêm cách log; số đo cũ của `worklog_log_batch` coi là log tay.
 
 ## UI
-Chờ designer. Vẽ banner và chỗ giữ kết quả cho từng hàng của bảng kết quả (gộp hàng nào cùng dáng), banner nhiều ngày, banner khi trùng giờ nhắc, dòng "chưa rõ" ở bảng nháp, ba trạng thái tạm. Màn 390px. Trần bundle và CSS: xem 205.
+Canvas chung với 205 (user duyệt bản 2, 2026-12-30): https://claude.ai/artifact/89XMBLSGBCZJyhAXL5w4KM
+
+**Banner** mọi trang có menu, một dòng, một lối vào, nút đóng chỉ icon (`aria-label` "Đóng kết quả tự log"):
+
+| Mẫu | Câu | Lối vào |
+|---|---|---|
+| Đã log đủ (xanh) | Đã tự log T3 29/12: 3 dòng, 6h / Đã tự log muộn T3 29/12: 3 dòng, 6h | Xem |
+| Đã log, còn việc (vàng) | Đã tự log T3 29/12: 3 dòng, còn 1 dòng chưa log / …: 1 dòng, 1 dòng chưa rõ / …: 3 dòng, 1 dòng cần kiểm. Trùng giờ nhắc: thêm "Đến giờ log work." | Xem |
+| Chưa log (vàng) | Chưa tự log T3 29/12: còn thiếu 30m / 2 dòng cần xem / app tắt quá 24 giờ / Jira không trả lời | Xem |
+| | Chưa tự log T3 29/12: chưa có nháp, thiếu 5h | Soạn log |
+| | Chưa tự log T3 29/12: mất kết nối Jira | Kết nối lại |
+| Nhiều ngày (vàng) | Tự log 3 ngày, cần xem T6 25/12, T7 26/12 | Xem |
+| | Chưa tự log 3 ngày: mất kết nối Jira | Kết nối lại |
+
+"Xem" mở trang ngày khi đã xong, mở bảng nháp khi còn việc. Thông báo trình duyệt dùng nguyên câu banner (chưa vẽ).
+
+**Trang ngày** (dưới tổng giờ) và **dòng tự log sau khi chạy** ở bảng nháp dùng chung câu:
+- "Tự log 10:00 T4 30/12: 3 dòng, 6h" · "Tự log muộn 13:20 T4 30/12: 3 dòng, 6h"
+- "Đã tự log 1 dòng, 1 dòng chưa rõ" · "Đã tự log 3 dòng, SM-14 lệch ngày trên Jira" (hoặc "lệch người") · "Đã tự log 1 dòng rồi mất kết nối Jira"
+- "Không tự log: còn thiếu 30m | 2 dòng cần xem | chưa có nháp | app tắt quá 24 giờ | mất kết nối Jira | Jira không trả lời"
+
+**Lúc tới giờ**, `data-state` thêm của `worklog-board-auto-log`:
+- `waiting_idle`: "Tới giờ, đợi bạn sửa xong"; mở ra: Sẽ log "sau 5 phút không có thay đổi" · Ghi vào "Thứ Ba, 29/12" · [Giữ lại cả ngày]
+- `running`: "Đang tự log 3 dòng…" · `retrying`: "Jira chưa trả lời, thử lại 10:20" · `unsaved_error`: "Dòng 2 chưa lưu, sẽ log bản cũ" · `done` (kèm `data-outcome`): câu của trang ngày
+
+**Dòng chưa rõ:** "Chưa rõ đã ghi chưa" · "Mất kết nối khi đang gửi, app không tự gửi lại. [Mở SM-14 trên Jira] kiểm rồi chọn:" [Đã có, xoá khỏi nháp] [Chưa có, giữ để log]. Dòng Jira từ chối: giữ copy đang có.
+
+**`data-testid`:** `worklog-auto-log-banner` (`data-outcome`: logged, partial, uncertain, below_threshold, no_clean_line, empty_draft, missed, connection, jira_error, multi), `-banner-link`, `-banner-close`; `worklog-reminder-banner-merged`; `worklog-day-auto-log` (`data-outcome`); `worklog-board-entry-uncertain`, `-uncertain-jira`, `-uncertain-logged`, `-uncertain-not-logged`; `worklog-board-entry-check` (có sẵn).
+
+Chỗ cho Hoàn tác (207): trước nút đóng ở banner, cuối dòng kết quả ở trang ngày. Trần bundle và CSS: xem 205.
 
 ## Hiệu năng
 - Cỡ dữ liệu: một lần chạy là một ngày, tối đa 30 dòng, thường dưới 10; dưới 10 người (giả định, hỏi user khi có số thật).
@@ -221,3 +250,4 @@ Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần
 | 2 Design | 2026-12-30 | Agent `designer`: canvas chung cho 205 và 206, bản vẽ 1, 26 khung: https://claude.ai/artifact/89XMBLSGBCZJyhAXL5w4KM (copy và `data-testid` nằm trong HTML của canvas). **Chờ user duyệt**; duyệt xong mới chép copy, testid vào mục UI |
 | 2 Góp ý bản vẽ 1 | 2026-12-30 | User: chữ quá nhiều, UI chưa tối ưu. **Chưa duyệt.** Bản vẽ 2 đang làm, xem Workflow log 205 |
 | 2 Design bản 2 | 2026-12-30 | Cùng canvas, **chờ user duyệt**; câu hỏi và AC cần chỉnh: Workflow log 205 |
+| 1, 2 Duyệt | 2026-12-30 | User duyệt bản vẽ 2; bấm "Xem" coi như đã xem. AC-5, 7, 8, 11, 12 chỉnh theo bản ngắn. Phần spec còn lại orchestrator duyệt theo quyền uỷ. Kế: 206b sau 205b |

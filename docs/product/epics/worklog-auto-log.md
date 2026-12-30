@@ -14,6 +14,7 @@ Loại: epic trong tool Worklog Assistant đã có. Lộ trình gốc: `docs/pro
 | 2026-12-29 | Ngưỡng so với **giờ đã log trên Jira + nháp sạch** của ngày (thay "chỉ nháp sạch" ở dòng trên); đạt từ đúng ngưỡng trở lên, vd. đúng 6h thì log | user |
 | 2026-12-29 | Tin nhắn không nói ngày thì cứ để hôm nay, không xét giờ; đổi ngày ở hộp xác nhận khi bấm log. Bảng nháp đang mở một ngày khác thì vào ngày của bảng. Thay hướng "đoán, nói rõ, đổi bằng một lần bấm" ở mục 5 và luật "trước 04:00 thì hỏi lại" của 095 | user |
 | 2026-12-30 | Dòng do tool tự để ngày được tự log. Ticket ngoài bộ rule, kể cả tự gõ, không tự log. App tắt lúc tới giờ thì log bù trong 24 giờ, quá hạn thì báo | user |
+| 2026-12-30 | Duyệt design 205, 206 (bản 2, mỗi trạng thái một dòng). Để người dùng biết có tính năng: "Có gì mới", dòng "Tự log: tắt" luôn có ở bảng nháp, và gợi ý một lần khi còn nháp ngày trước chưa log (205 AC-14) | user |
 
 ## 1. Vấn đề
 
