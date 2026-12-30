@@ -41,7 +41,11 @@ export function useLogBatch(initialDates: readonly string[], onRefresh: (dates: 
     void refetch();
   }, [refetch, datesKey, since]);
 
-  const mutation = useMutation<BatchOutcome, Error, LogBatchPayload>({ mutationFn: (payload) => postLogBatch(payload) });
+  const mutation = useMutation<BatchOutcome, Error, LogBatchPayload>({
+    // 204 AC-13: mất mạng thì báo lỗi ngay. Mặc định react-query giữ lệnh rồi tự gửi khi có mạng lại.
+    networkMode: "always",
+    mutationFn: (payload) => postLogBatch(payload),
+  });
 
   const settle = (outcome: BatchOutcome, payload: LogBatchPayload) => {
     guard.current = false;

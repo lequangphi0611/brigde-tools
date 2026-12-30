@@ -137,6 +137,8 @@ export interface JiraWorklogSeed {
    * cũng nhận để mô phỏng Jira trả sai dạng; ≤ 64 KiB khi `JSON.stringify`. Vắng = Jira không trả comment. Fake đọc như adapter thật.
    */
   comment?: unknown;
+  /** (204) Worklog giới hạn người xem, như Jira trả; vắng = không giới hạn. */
+  visibility?: { type: "role" | "group"; value: string };
 }
 /** Một ticket giả và mọi worklog (mọi tác giả) trên đó (090 D-10). `key` 1–255; `summary` ≤ 255 (vắng = Jira không trả summary). */
 export interface JiraIssueSeed {
@@ -225,6 +227,30 @@ export interface JiraWriteRecord {
   body: unknown;
   query: string;
   asKey: string | null;
+}
+
+/** Một bước đọc một worklog theo id (204): `ok` đọc dữ liệu của fake; còn lại là lỗi của lần đọc đó. */
+export type JiraWorklogReadStep = { ok: true } | { status: number } | { unreachable: JiraUnreachable } | { notJira: true } | { redirect: number };
+/**
+ * Một bước sửa ngày worklog (204). `ok`: `keepStarted` = Jira trả 2xx mà không đổi ngày; `timeSpentSeconds` / `comment` = Jira đổi
+ * luôn giờ hay mô tả. Bước lỗi có `applied: true` = Jira **đã** sửa rồi mới lỗi (vd. mất phản hồi).
+ */
+export type JiraWorklogEditStep =
+  | { ok: true; keepStarted?: true; timeSpentSeconds?: number; comment?: unknown }
+  | { status: number; errorMessages?: string[]; errors?: Record<string, string>; applied?: true }
+  | { unreachable: JiraUnreachable; applied?: true }
+  | { notJira: true; applied?: true }
+  | { redirect: number; applied?: true };
+/** Thân `POST /__test__/worklog-assistant/jira/worklog-edits` (204): thay **toàn bộ** kịch bản đọc/sửa của token; hàng đợi hết → `ok`. */
+export interface JiraWorklogEditsScript {
+  token: string;
+  reads?: JiraWorklogReadStep[];
+  steps?: JiraWorklogEditStep[];
+}
+/** `GET` cùng đường dẫn (204): số lần đọc một worklog và mọi lần sửa từ lần reset gần nhất; `body` nguyên văn (`{ started }`). */
+export interface JiraWorklogEdits {
+  reads: number;
+  edits: Array<{ issueKey: string; worklogId: string; body: unknown; asKey: string | null }>;
 }
 
 /** Lý do lỗi một bước của AI giả soạn nháp (095 D-10), cùng giá trị `AiCallFailure.reason` mà fake ném. */
@@ -653,6 +679,21 @@ export class Harness {
       throw new Error("GET /__test__/worklog-assistant/jira chưa có trường worklogReads (harness 090 chưa có?)");
     }
     return worklogReads;
+  }
+  /**
+   * 204: đặt (thay) kịch bản đọc và sửa một worklog của một token. Route chưa có hoặc body sai → throw.
+   */
+  async setJiraWorklogEdits(script: JiraWorklogEditsScript) {
+    const res = await this.api.post("/__test__/worklog-assistant/jira/worklog-edits", { data: script });
+    pushOk(res, "POST /__test__/worklog-assistant/jira/worklog-edits");
+  }
+  /** 204: `{ reads, edits }` của lần đọc/sửa một worklog từ lần `reset` gần nhất. Sai dạng → throw. */
+  async jiraWorklogEdits(): Promise<JiraWorklogEdits> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira/worklog-edits");
+    pushOk(res, "GET /__test__/worklog-assistant/jira/worklog-edits");
+    const body = (await res.json()) as Partial<JiraWorklogEdits>;
+    if (typeof body.reads !== "number" || !Array.isArray(body.edits)) throw new Error("GET /__test__/worklog-assistant/jira/worklog-edits sai dạng");
+    return { reads: body.reads, edits: body.edits };
   }
   /**
    * 092 (D-11): bật/tắt tự đếm ngày thiếu của nhánh fake (`ShortDayTracker.autoRefresh`). Tắt: không bao giờ tự đọc Jira để
