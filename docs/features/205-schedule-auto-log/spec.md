@@ -215,3 +215,5 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | 1 Phân tích | 2026-12-30 | Agent `analyst`: spec nháp cùng lúc với 206 để design vẽ trước backend. Chờ user trả lời 2 câu hỏi mở khi duyệt màn |
 | 1b Tư vấn | 2026-12-30 | advisor: hoãn tới 205b — cơ chế hẹn giờ và ADR log theo hẹn viết ở phần `b`, gọi advisor chế độ `solution` lúc đó |
 | 1 Câu hỏi mở | 2026-12-30 | User đồng ý cả hai khuyến nghị. Còn chờ user duyệt design |
+| 2 Design | 2026-12-30 | Agent `designer`: canvas chung cho 205 và 206, bản vẽ 1, 26 khung: https://claude.ai/artifact/89XMBLSGBCZJyhAXL5w4KM (copy và `data-testid` nằm trong HTML của canvas). **Chờ user duyệt**; duyệt xong mới chép copy, testid vào mục UI |
+| 2 Đang hỏi user | 2026-12-30 | (1) giữ từng dòng nằm trong dạng sửa, "Giữ lại cả ngày" ở ngoài; (2) 206: bấm lối vào trong banner thì coi như đã xem, ngoài AC-11. Cần sửa ở bản vẽ 2: câu "Ngày bạn đánh dấu nghỉ được bỏ qua" dễ hiểu nhầm là nháp ngày nghỉ không được log. Tên trang "Kết nối Jira" không còn đủ nghĩa: đề xuất story riêng |
