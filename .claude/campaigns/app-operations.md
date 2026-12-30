@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 9b (233b, duet), rồi 10 (Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b` đã xong; mục kế: 10 (223f chung với 233f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -33,8 +33,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | 8b | 225b API trang Lỗi | duet | ✅ (story còn mở, đóng ở 225f) | 9d657141 |
 | 8c | 226b API trang Tốc độ | duet | ✅ (story còn mở, đóng ở 226f) | 9b818db3 |
 | 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | ✅ (story còn mở, đóng ở 227f) | acfd1b6f |
-| 9b | 233b thu hồi tin đã gửi (user duyệt thêm 2026-12-30; đọc spec 223, ADR-0087, và "233" ở mục 8 của epic) | duet | **kế tiếp** | |
-| 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | chờ (9b) | |
+| 9b | 233b thu hồi tin đã gửi (user duyệt thêm 2026-12-30) | duet | ✅ (story còn mở, đóng ở 233f) | edc68e50 |
+| 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | **kế tiếp** | |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | chờ (8, 10) | |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
@@ -50,9 +50,14 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Duet làm 233b ở một phiên riêng. Xong 233b thì phiên Claude Code gõ `/campaign resume app-operations` để làm 223f và 233f; chạy `pnpm verify` trước.
+Không hẹn. Phần duet của đợt 2 đã xong. Phiên Claude Code gõ `/campaign resume app-operations` để làm 223f và 233f; chạy `pnpm verify` trước. Mục kế của duet là 15 (đợt 3).
 
 ## Cần user xác nhận cuối chiến dịch
+- 233: tin thu hồi biến mất với mọi người nhận, kể cả người đã đọc, và không để lại dòng "đã thu hồi". Người đã đọc tin sai không được báo; admin phải gửi tin đính chính.
+- 233: admin nào cũng thu hồi được tin của admin khác, cả hai mức, không giới hạn thời gian.
+- 233: admin vẫn thấy tin đã thu hồi trong mục Đã gửi, đủ nội dung, kèm ai thu hồi, lúc nào, và ai đã đọc trước đó. Nội dung không bị xoá khỏi DB và bản sao lưu.
+- 233: không hoàn tác được, và không thu hồi riêng cho một người.
+- 233: bấm "Đã hiểu" đúng lúc tin vừa bị thu hồi thì không báo lỗi, nhưng admin vẫn thấy người đó là chưa đọc.
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.

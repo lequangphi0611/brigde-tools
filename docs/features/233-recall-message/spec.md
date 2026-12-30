@@ -109,7 +109,7 @@ Dùng chủ đề `app.messages` có sẵn: tới mọi người nhận của ti
 ### Để phần `f` lưu ý
 - Làm chung với 223f, một lần dựng màn Nhắn tin; mỗi story vẫn có file e2e riêng.
 - Canvas chưa vẽ nút Thu hồi và trạng thái đã thu hồi: bước design của 223f chốt thêm. Nút là hành động không hoàn tác nên phải hỏi lại một lần, và nói rõ bao nhiêu người đã đọc.
-- Người đã đọc không được báo gì. Sau khi thu hồi nên gợi ý gửi tin mới cho họ: mở hộp soạn tin với `to: people` là những người có `read: true` trong danh sách người nhận.
+- Người đã đọc không được báo gì. Sau khi thu hồi nên gợi ý gửi tin mới cho họ: mở hộp soạn tin với `to: people` là những người có `read: true` trong danh sách người nhận. Chỉ giữ id còn trong `audiences.people` (danh sách có thể gồm chính admin đang thu hồi, hoặc người bị khoá sau khi nhận); không còn ai thì không gợi ý.
 - Số đã đọc trên màn có thể cũ; sau khi thu hồi lấy số trong response.
 - Thanh ngang và số chưa đọc phải nghe `app.messages` cả khi query đang tải (`REREAD_AFTER_IN_FLIGHT`, xem spec 223), nếu không tin vừa thu hồi còn treo tới lần tải sau.
 - "Đã hiểu" với tin vừa thu hồi trả `200`: chỉ cần tải lại số chưa đọc như bình thường.
@@ -148,3 +148,6 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Phiên duet, orchestrator tự viết spec. GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 8 AC, phần b giữ AC-1 – AC-6. Trả lời bốn câu hỏi ở mục 8 của epic bằng cách đơn giản nhất mà sau này nới được: hàng người nhận còn nguyên, nên thêm dòng "đã thu hồi" không cần đổi dữ liệu |
 | 1b Tư vấn | 2026-12-30 | advisor: bỏ qua — cỡ S, theo khuôn của 223, migration chỉ thêm hai cột |
+| 4 Implement | 2026-12-30 | Orchestrator tự viết, test trước: `RecallMessage`, migration 0058, route thứ chín của tin nhắn |
+| 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
+| 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 0 should-fix, 1 nit (lọc người nhận khi gợi ý gửi tin đính chính), đã sửa trong spec. Đã thử bỏ từng điều kiện lọc, bỏ cái nào cũng có test đỏ |
