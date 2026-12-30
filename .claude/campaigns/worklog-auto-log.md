@@ -26,7 +26,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 6 | ~~202f~~ | – | bỏ: không còn giao diện riêng, phần còn lại nằm trong 203f | |
 | 7 | 203f, đóng cả 202 và 203 | Claude Code | ✅ | commit `docs(202, 203): đóng story` |
 | 8 | 201f title ticket, dạng đọc, tự lưu trên bảng nháp | Claude Code | ✅ | commit `docs(201): đóng story` |
-| 9 | 204f | Claude Code | đang làm | |
+| 9 | 204f chọn nhiều worklog đã log, chuyển ngày một lần | Claude Code | ✅ | commit `docs(204): đóng story` |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | chờ (cần user) | |
 | 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn | duet | chờ | |
@@ -39,9 +39,11 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Mục kế là 9 (204f), của **Claude Code**: gõ `/campaign next` ở nhánh này. Typecheck, unit, migration, bundle và e2e 1868/1868 xanh ở 739f9093 (sau đó chỉ đổi docs và file khoá). Duet hết việc cho tới khi user duyệt design 205, 206 (mục 10).
+Không hẹn. Đợt 1 xong. Mục kế là 10 (design 205 và 206), của **Claude Code**: gõ `/campaign next` ở nhánh này. Mục này dừng chờ user duyệt design và trả lời câu "Cho design 205, 206" bên dưới; duyệt xong thì tới 205b của duet. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
+**Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn hay lặp thông tin.
+**Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113 và 204 (2026-12-30). Story sau: hỏi lại nếu luật còn.
+**Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
 
-**Cho 204f:** gồm cả sửa `use-log-batch.ts` (user đồng ý gộp, 2026-12-29): lúc bấm log mà trình duyệt mất mạng, lệnh bị giữ rồi tự gửi muộn khi có mạng (không gửi hai lần); thêm `networkMode: "always"` để báo lỗi ngay, tái hiện bằng test đỏ trước (hiện mới suy từ code). Phần còn lại: màn chọn ngày dùng lại được `MoveDayPanel` và `move-day-logic.ts` của 203 (`features/chat`); mutation cần `networkMode: "always"`, nếu không thì treo khi mất mạng. Hợp đồng và "Điều web phải lo" ở spec 204. Dễ sót nhất: một lần chuyển có thể mất tới 40 giây nên không dùng `loadWithTimeout`; lỗi ngoài bảng mã là "chưa rõ", không phải "thất bại"; giữ mô tả cũ trên màn khi có `check_description`.
 **Cho 206b:** nháp tự lưu khi ngừng gõ (201 D-8), nên tới giờ hẹn có thể gặp dòng đang sửa dở; phải chốt cách chờ (vd. bỏ qua ngày vừa sửa trong vài phút) trước khi tự log.
 **Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`.
 **Cho design 205, 206 (hỏi user):** dòng do tool tự để ngày (`dateGuessed`) có được tự log theo hẹn không? Lúc đó không có hộp xác nhận để đổi ngày. Màn 205 nên cho thấy hai cách. Nếu không được tự log: cần nút xác nhận ngày ở bảng nháp (203 AC-7; `POST /drafts/move` với `toDate` = `fromDate` đã làm được), và phải chốt dòng nháp có từ trước 202 (hiện `dateGuessed` = `false`, tức coi là ngày rõ). Nếu được: bỏ nhánh `toDate` = `fromDate` của route.

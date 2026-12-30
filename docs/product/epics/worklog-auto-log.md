@@ -83,7 +83,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 | 201 ✅ | Bảng nháp hiện title ticket; ticket có nhiều dòng thì nói số dòng và tổng giờ; dòng gọn để đọc, bấm bút mới sửa; nháp tự lưu, có Hoàn tác. Giữ thứ tự dòng (user đổi 2026-12-29, thay cho nhóm khi xem), vẫn là worklog riêng trên Jira. Không đọc được title thì vẫn soạn và log được | Worklog | có | M | 095, 096 |
 | 202 ✅ | Tin nhắn thiếu ngày: tool tự để ngày, không hỏi lại; đổi ngày ở hộp xác nhận (đổi hướng 2026-12-29); vào ngày của bảng đang mở | Worklog | – | M | 095 |
 | 203 ✅ | Chuyển dòng nháp, hoặc cả ngày, sang ngày khác ngay ở bảng nháp và hộp xác nhận; hộp nói rõ "hôm nay" hay "hôm qua" | Worklog | có | M | 096, 202 |
-| 204 | Chuyển ngày một worklog đã log, có xác nhận, chỉ với worklog của chính mình. Jira từ chối thì nói lý do và đưa link | Worklog | có | M | 089, 090, 203 |
+| 204 ✅ | Tick một hay nhiều worklog đã log rồi chuyển ngày một lần, có xác nhận, chỉ với worklog của chính mình. Jira từ chối thì nói lý do và đưa link | Worklog | có | M | 089, 090, 203 |
 
 **Xong khi:** lỗi nhầm ngày sửa được trong tool ở cả ba lúc: vừa soạn, sắp log, đã log.
 

@@ -1,6 +1,6 @@
 # 204 — Chuyển ngày worklog đã log
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`): một use case và một route ghi mới; hai phương thức mới của cổng Jira
 - Cần UI: có (phần `f`, phiên Claude Code)
@@ -349,3 +349,5 @@ Chưa thử lần nào trên Jira thật; test chỉ dùng Jira giả. Làm K1, 
 | 204f-6 Review | 2026-12-30 | Độc lập: agent `reviewer` — CHANGES_REQUESTED: 1 must-fix (mất cảnh báo AC-11 khi trả lời của app bị rớt), 3 should-fix, 7 nit; đã sửa, thêm e2e mất mạng và rời trang giữa chừng (gỡ chốt thì đỏ) |
 | 204f-6 Review vòng 2 | 2026-12-30 | Độc lập: agent `reviewer` — APPROVE; 1 should-fix đã sửa và được xem lại: APPROVE. Để lại 2 nit: đọc lại không thấy ở cả hai ngày thì trang chưa tự làm mới; đóng hộp lúc đang đọc lại thì không thấy cảnh báo AC-11 |
 | 204f-6b Có gì mới | 2026-12-30 | Có note, agent `whats-new-writer` |
+| 204f-5 Verify | 2026-12-30 | Typecheck, unit 9882, migration, bundle xanh ở bản cuối. E2e cả bộ 1903/1903 trước lần sửa cuối; trên bản cuối chạy lại 38 file có đụng worklog: 571/571 (gồm 204: 36/36) |
+| 204f-3 Khoá e2e | 2026-12-30 | User cho phép; `pnpm e2e:lock` đã chạy: 204 mới, khoá lại 113; `e2e:lock:check` xanh. Story đóng. K1 tới K4 trên Jira thật còn chờ user |
