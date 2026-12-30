@@ -1,6 +1,6 @@
 # 224 — Trang Mức sử dụng
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Số đo vận hành (`contexts/monitoring`)
 - Cần UI: có
@@ -368,3 +368,10 @@ Không.
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/TuU236cnCthYnY7yobaemr (19 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2". Dựng nhóm menu Vận hành ngay ở story này, thêm AC-15 |
 | 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 17 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 088, 145, 173 chỉ thêm `"ops"` vào danh sách nhóm menu. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
+| 4 Implement phần f | 2026-12-30 | `implementer`: tách `app/operations` khỏi khu Quản trị (`7cab2116`), trang Mức sử dụng (`a5f724d4`), sửa theo góp ý (`ee978f42`). Trần bundle: admin 216 → 208, operations mới 179 |
+| 5b Dùng thử | 2026-12-30 | `user-tester` vai admin: xong cả 4 việc, không kẹt. Đã sửa: "Không dùng từ…" bị hiểu là lần dùng cuối, form không báo số đang dùng cũng đổi, trang Nhắn tin tự cuộn qua danh sách người nhận. Để user chọn: nêu tên tool đã thu hồi (phải đổi API); nhắc chép tin sau khi gửi hỏi thăm; trừ chính admin khỏi số đang dùng |
+| 5c Soát màn thật | 2026-12-30 | Designer soát: ĐẠT, 6 nên sửa, sửa hết ở `ee978f42`; orchestrator tự xem lại các màn chính. Chưa chụp: hộp Ai đã đọc khi không còn ai để đính chính, 409 khi chọn từng người, menu thu gọn, danh sách 40–50 người |
+| 6 Review phần f, vòng 1 | 2026-12-30 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 2 should-fix (tin có thể đã gửi mà báo chưa ai nhận; "tool đã thu hồi" khi tool đã được cấp lại), 3 nit. Sửa hết |
+| 6 Review phần f, vòng 2 | 2026-12-30 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 0 should-fix, 1 nit để 225f (xem spec 225, "Để phần `f` lưu ý") |
+| 6b Có gì mới | 2026-12-30 | `whats-new-writer`: 2 câu |
+| 5 Verify phần f | 2026-12-30 | Đủ các bước của `pnpm verify` tại chỗ, bản cuối, e2e chia ba phần chạy song song: 1869 e2e xanh, typecheck, unit, khoá, migration, bundle xanh. Đóng story |

@@ -201,6 +201,8 @@ PersonErrors = {
 - Lỗi khác: `401`, `403` như mọi route `admin`.
 
 ### Để phần `f` lưu ý
+- Từ 224f: trang đặt ở `apps/app/web/src/app/operations/`, mục menu trong nhóm Vận hành, ngay trên Nhắn tin. Trần CSS chỉ còn dư 0,1 kB (33,9/34): story này phải nâng trần kèm lý do hoặc dọn CSS (ADR-0074).
+- Nit còn lại của 224f, sửa cùng: gửi lại tin mà lại mất kết nối thì cảnh báo ở `ComposeForm.tsx` không được trình đọc màn hình đọc lại (ẩn khối khi đang gửi).
 - Câu đầu trang nói "phần lớn vì Jira" chỉ khi nguồn đầu danh sách là hệ ngoài và `today` của nó quá nửa `total`; "từ 16:20" lấy từ `outages` của hệ đó.
 - Lỗi nền lặp theo nhịp quét nên một đêm GitHub hỏng ra hàng trăm lần không ai gặp: khi so "phần lớn", dùng `today - unattributed`.
 - `repeated` với `kind` là `system` hay `web` là lỗi của app, không phải của người đó. Chỉ `input` mà `outage: null` và `othersToday: 0` mới gần với "vấn đề riêng".
