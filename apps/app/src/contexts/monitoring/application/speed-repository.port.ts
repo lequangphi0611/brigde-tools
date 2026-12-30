@@ -14,6 +14,8 @@ export interface SpeedRepository {
   hoursSince(from: string, kind?: SpeedKind): SpeedHour[];
   /** Số theo ngày từ ngày `from` trở đi, cùng thứ tự. */
   daysSince(from: VnDate): SpeedDay[];
+  /** Ngày cũ nhất còn số của máy; `null` khi chưa đọc được lần nào. */
+  firstMachineDay(): VnDate | null;
   /** Số của máy từ ngày `from` trở đi, ngày mới trước. */
   machineSince(from: VnDate): MachineDay[];
 }

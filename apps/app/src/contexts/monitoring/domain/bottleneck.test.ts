@@ -15,7 +15,7 @@ describe("ngưỡng nghẽn (226)", () => {
   });
 
   it("AC-3 hệ ngoài: quá 5% và từ 3 lần hỏng; bị bảo gọi chậm lại không phải là hỏng", () => {
-    expect([calls(100, 9), calls(100, 5), calls(4, 2), calls(3, 3), calls(20, 0, 20)].map((t) => isFailedOver(t, T))).toEqual([true, false, false, true, false]);
+    expect([calls(100, 9), calls(100, 5), calls(4, 2), calls(3, 3), calls(20, 0, 20), calls(100, 5, 50)].map((t) => isFailedOver(t, T))).toEqual([true, false, false, true, false, false]);
     expect(isFailedOver(calls(100, 9), { ...T, failedPercent: 10 })).toBe(false);
   });
 
@@ -25,9 +25,11 @@ describe("ngưỡng nghẽn (226)", () => {
     expect(windowNow(at("16", 90, 8), at("17", 0, 0), T)).toEqual(at("16", 90, 8));
   });
 
-  it("AC-4 khoảng tệ nhất: tỷ lệ cao nhất trong các giờ đủ 3 lần hỏng; không giờ nào đủ thì cả ngày, cũng phải đủ 3 lần", () => {
+  it("AC-4 khoảng tệ nhất: tỷ lệ cao nhất trong các giờ đủ 3 lần hỏng; cả ngày cũng là một khoảng, cũng phải đủ 3 lần", () => {
     expect(worstWindow([at("09", 40, 30), at("10", 2, 2), at("11", 1_958, 100)], calls(2_000, 132))?.from).toBe("09");
     expect(worstWindow([at("09", 1, 1), at("10", 1, 1), at("11", 1, 1)], calls(3, 3))).toEqual({ from: null, totals: calls(3, 3) });
+    expect(worstWindow([at("09", 100, 3), at("10", 26, 26)], calls(126, 29))?.from).toBe("10");
+    expect(worstWindow([at("09", 100, 3), at("10", 2, 2), at("11", 2, 2)], calls(104, 7))).toEqual({ from: null, totals: calls(104, 7) });
     expect(worstWindow([at("09", 1, 1), at("10", 1, 1)], calls(2, 2))).toBeNull();
     expect(worstWindow([], NO_TIMINGS)).toBeNull();
   });

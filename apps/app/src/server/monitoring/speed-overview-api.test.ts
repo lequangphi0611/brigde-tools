@@ -91,7 +91,7 @@ describe("harness POST /__test__/speed (226)", () => {
     }
     expect((await seed({ timings: [JIRA], machine: [{ ...READING, cpuPercent: 101 }] })).status).toBe(400);
     expect((await read()).services).toEqual([]);
-    expect((await seed({ timings: [JIRA, { ...JIRA, tool: "app", kind: "wait", name: "stall", ms: 2_500 }], machine: [READING, { ...READING, at: "2026-12-01T02:00:00Z", cpuPercent: 10 }] })).status).toBe(200);
+    expect((await seed({ timings: [JIRA, { ...JIRA, tool: "app", kind: "wait", name: "stall", ms: 2_500 }], machine: [READING, { ...READING, at: "2026-12-01T02:00:00Z", cpuPercent: 10, diskFreeBytes: 230 }] })).status).toBe(200);
     const view = await read();
     expect(view.services[0]!.now).toMatchObject({ calls: 1, averageMs: 300 });
     expect(view.app.days.at(-1)).toMatchObject({ longestStallMs: 2_500, stalls: 1 });

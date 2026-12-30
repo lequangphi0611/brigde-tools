@@ -67,6 +67,10 @@ export class SqliteSpeedRepository implements SpeedRepository {
     return this.since("speed_day", "day", from).map((r) => ({ day: r.at as VnDate, ...speedOf(r) }));
   }
 
+  firstMachineDay(): VnDate | null {
+    return (this.db.raw.prepare("SELECT min(day) AS day FROM machine_day").get() as { day: VnDate | null }).day;
+  }
+
   machineSince(from: VnDate): MachineDay[] {
     const rows = this.db.raw.prepare(`SELECT ${MACHINE_COLUMNS} FROM machine_day WHERE day >= ? ORDER BY day DESC`).all(from) as unknown as MachineRow[];
     return rows.map(machineOf);

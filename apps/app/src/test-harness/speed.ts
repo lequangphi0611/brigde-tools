@@ -57,7 +57,8 @@ export function speedHarness(deps: SpeedHarnessDeps): SpeedHarness {
         for (let i = 0; i < r.times; i++) totals = addTiming(totals, r.ms, r.outcome);
         deps.repository.add({ hour: hourOf(new Date(r.at)), tool: r.tool, ...r.series.data!, ...totals });
       }
-      for (const { at, ...read } of machine) deps.repository.addMachine(machineDayOf(vnDateOf(new Date(at)), new Date(at).toISOString(), { ...read, longestStallMs: 0 }));
+      const inOrder = [...machine].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)); // số mới nhất của ngày là của lần đọc sau
+      for (const { at, ...read } of inOrder) deps.repository.addMachine(machineDayOf(vnDateOf(new Date(at)), new Date(at).toISOString(), { ...read, longestStallMs: 0 }));
     });
     return c.json({ ok: true });
   });

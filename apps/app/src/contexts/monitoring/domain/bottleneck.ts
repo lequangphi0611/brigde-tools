@@ -65,14 +65,13 @@ export function windowNow(previous: CallWindow, current: CallWindow, thresholds:
 }
 
 /**
- * Khoảng tệ nhất trong một ngày: tỷ lệ hỏng cao nhất trong các khoảng đủ `MIN_FAILED_CALLS`, vì trung bình cả ngày làm chìm một giờ hỏng hẳn. Không
- * khoảng nào đủ mà cả ngày đủ (hệ được gọi thưa) thì là cả ngày. `null` khi cả ngày cũng chưa đủ.
+ * Khoảng tệ nhất trong một ngày: tỷ lệ hỏng cao nhất trong các khoảng đủ `MIN_FAILED_CALLS`, vì trung bình cả ngày làm chìm một giờ hỏng hẳn. Cả ngày
+ * cũng là một khoảng: hệ được gọi thưa thì không giờ nào đủ, hoặc chỉ có một giờ đủ mà tỷ lệ thấp. `null` khi không khoảng nào đủ.
  */
 export function worstWindow(windows: readonly CallWindow[], day: SpeedTotals): CallWindow | null {
   const ratio = (w: CallWindow): number => w.totals.failed / w.totals.count;
-  const enough = windows.filter((w) => w.totals.failed >= MIN_FAILED_CALLS);
-  if (enough.length > 0) return enough.reduce((worst, w) => (ratio(w) > ratio(worst) ? w : worst));
-  return day.failed >= MIN_FAILED_CALLS ? { from: null, totals: day } : null;
+  const enough = [...windows, { from: null, totals: day }].filter((w) => w.totals.failed >= MIN_FAILED_CALLS);
+  return enough.length === 0 ? null : enough.reduce((worst, w) => (ratio(w) > ratio(worst) ? w : worst));
 }
 
 /** Trung vị; `null` khi không có số nào. */

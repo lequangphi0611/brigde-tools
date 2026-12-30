@@ -147,6 +147,30 @@ describe("GetSpeedOverview (226): hệ ngoài", () => {
     expect([now.over, now.days.at(-1)!.over, now.days.at(-1)!.percent, now.days.at(-2)!.over]).toEqual([true, false, null, true]);
   });
 
+  it("chỉ có hệ ngoài: route và hàng chờ cùng giờ không lẫn vào, vì đó là số theo giờ của route (ADR-0087)", () => {
+    jira("2026-12-10T17:00", 1, 0);
+    add("2026-12-10T17:00", "request", "PUT /api/messages/seen", 20, 1, "ok", "app");
+    add("2026-12-10T17:00", "wait", "translate", 20, 1, "ok", "translator");
+    expect(overview.execute().services.map((s) => s.service)).toEqual(["jira"]);
+    expect(speed.hoursSince("", "external").map((h) => h.name)).toEqual(["jira"]);
+    expect(speed.hoursSince("").map((h) => h.kind)).toEqual(["external", "request", "wait"]);
+  });
+
+  it("AC-4 bảy ngày tính từ 0 giờ VN của ngày cũ nhất; hệ chỉ được gọi trước đó thì không có", () => {
+    jira("2026-12-04T00:30", 5, 0);
+    add("2026-12-03T23:30", "external", "slack", 100, 5);
+    const { services } = overview.execute();
+    expect(services.map((s) => [s.service, s.days[0]!.calls])).toEqual([["jira", 5]]);
+  });
+
+  it("vượt ngưỡng đứng trước hệ chỉ có sự cố, dù tỷ lệ thấp hơn", () => {
+    jira("2026-12-10T17:00", 1, 2);
+    add("2026-12-10T17:00", "external", "slack", 100, 90, "ok", "slack-catchup");
+    add("2026-12-10T17:00", "external", "slack", 100, 10, "failed", "slack-catchup");
+    outages = [{ service: "jira", from: vn("2026-12-10T17:00"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, codes: [], people: [] }];
+    expect(overview.execute().services.map((s) => [s.service, s.now.percent])).toEqual([["slack", 10], ["jira", 66.7]]);
+  });
+
   it("AC-5 sự cố đang diễn ra thì cần để ý dù chưa vượt ngưỡng hay chưa có số đo; hệ cần để ý đứng trước", () => {
     const outage = (name: OutageView["service"]): OutageView => ({ service: name, from: vn("2026-12-10T16:20"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, codes: [], people: [{ userId: 1, username: "an", locked: false }] });
     add("2026-12-10T17:00", "external", "ai", 100, 10);
@@ -165,7 +189,9 @@ describe("GetSpeedOverview (226): hàng đợi dịch", () => {
     speed.add({ hour: vn("2026-12-10T09:00"), kind: "wait", tool: "translator", name: "translate", ...raiseMax(NO_TIMINGS, 5 * MINUTE) });
     add("2026-12-08T09:00", "wait", "translate", 40 * MINUTE, 1, "ok", "translator");
     queue = { paused: false, waiting: 9, later: 2, failed: 1, longestWaitMs: 22 * MINUTE };
-    const view = overview.execute().queue;
+    add("2026-12-10T09:00", "wait", "stall", 30 * MINUTE, 1, "ok", "app"); // chuỗi khác cùng loại, cùng ngày
+    const { queue: view, app } = overview.execute();
+    expect(app.days.at(-1)!.longestStallMs).toBe(30 * MINUTE);
     expect(view).toMatchObject({ ...queue, over: true });
     expect(view.days.slice(-3)).toEqual([{ day: ago(2), longestWaitMs: 40 * MINUTE, over: true }, { day: ago(1), longestWaitMs: null, over: false }, { day: TODAY, longestWaitMs: 22 * MINUTE, over: true }]);
     queue = { ...queue, longestWaitMs: 1 * MINUTE };
@@ -207,6 +233,20 @@ describe("GetSpeedOverview (226): máy chủ", () => {
     expect(overview.execute().machine.before).toMatchObject({ from: ago(20), to: ago(14), measuredDays: 1, cpuPercent: null, cpuPeakAt: null, cpuUsualPercent: null, diskFreeBytes: null, ramTotalBytes: 16_000 });
   });
 
+  it("AC-7 máy tắt đúng ngày đầu khoảng thì khoảng không dời; tắt cả khoảng thì số ngày đo là 0, không phải chưa đủ số đo", () => {
+    machine(ago(60));
+    for (let d = 34; d >= 0; d--) machine(ago(d));
+    expect(overview.execute().machine.before).toMatchObject({ from: ago(36), to: ago(30), measuredDays: 5 });
+    db.raw.exec(`DELETE FROM machine_day WHERE day > '${ago(60)}' AND day <= '${ago(13)}'`);
+    expect(overview.execute().machine.before).toMatchObject({ from: ago(36), to: ago(30), measuredDays: 0, cpuPercent: null, ramTotalBytes: null });
+  });
+
+  it("app chuyển máy: giới hạn lấy lần đọc mới nhất của khoảng", () => {
+    machine(ago(5));
+    machine(ago(1), { ramTotalBytes: 24_000, diskTotalBytes: 512 });
+    expect(overview.execute().machine.recent).toMatchObject({ ramTotalBytes: 24_000, diskTotalBytes: 512 });
+  });
+
   it("AC-7 chưa đọc được máy: số của máy trống, số người dùng vẫn có", () => {
     uses(ago(0), 1, 2);
     expect(overview.execute()).toMatchObject({
@@ -228,4 +268,3 @@ describe("SpeedThresholdSetting (226)", () => {
     }
   });
 });
-

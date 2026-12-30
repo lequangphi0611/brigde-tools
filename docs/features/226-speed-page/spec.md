@@ -31,7 +31,7 @@ Là admin, khi có người kêu chậm hoặc khi tôi sắp mời thêm ngư�
 **Hệ ngoài** (GitHub, Jira, Slack, AI) tính theo giờ: số lần hỏng chia tổng số lần gọi. Bị bảo gọi chậm lại không phải là hỏng.
 - **Lúc này** là giờ đang chạy, nếu riêng nó đã vượt ngưỡng; không thì cộng thêm giờ tròn liền trước. Chỉ lấy giờ đang chạy thì lúc 17:01 chưa có gì để nói; luôn cộng cả hai thì giờ trước chạy tốt sẽ che một sự cố vừa bắt đầu.
 - Vượt ngưỡng khi quá tỷ lệ **và có từ 3 lần hỏng**: GitHub chỉ được gọi mỗi lượt quét, một lần hỏng đã là vài chục phần trăm.
-- Số của một ngày là **giờ tệ nhất** của ngày đó, xét các giờ có từ 3 lần hỏng. Lấy trung bình cả ngày thì một giờ Jira hỏng hẳn sẽ chìm mất. Không giờ nào đủ 3 lần nhưng cả ngày đủ (hệ được gọi thưa) thì lấy tỷ lệ cả ngày. Hôm nay còn xét thêm khoảng "lúc này", để biểu đồ không nói khác tình trạng.
+- Số của một ngày là **giờ tệ nhất** của ngày đó, xét các giờ có từ 3 lần hỏng. Lấy trung bình cả ngày thì một giờ Jira hỏng hẳn sẽ chìm mất. Cả ngày cũng được xét như một khoảng, để hệ được gọi thưa (không giờ nào đủ 3 lần) vẫn có số. Hôm nay còn xét thêm khoảng "lúc này", để biểu đồ không nói khác tình trạng.
 - Người bị ảnh hưởng lấy từ sự cố đang diễn ra của trang Lỗi (225), không tính lại ở đây.
 - **Cần để ý** khi vượt ngưỡng **hoặc** đang có sự cố: hệ được gọi thưa hỏng hẳn thì chưa đủ 3 lần hỏng để vượt, nhưng sổ lỗi đã thấy.
 
@@ -39,7 +39,7 @@ Là admin, khi có người kêu chậm hoặc khi tôi sắp mời thêm ngư�
 
 **Máy chủ** so hai khoảng 7 ngày, mỗi khoảng lấy **ngày cao nhất**:
 - **Tuần này:** hôm nay và 6 ngày trước.
-- **Trước đó:** 7 ngày, bắt đầu từ 36 ngày trước, tức là kết thúc 30 ngày trước. Chưa có số đo từ lâu thế thì bắt đầu từ ngày đầu tiên có số đo của máy. Chồng lên tuần này thì chưa so được: cần ít nhất 14 ngày số đo.
+- **Trước đó:** 7 ngày, bắt đầu từ 36 ngày trước, tức là kết thúc 30 ngày trước. Chưa có số đo từ lâu thế thì bắt đầu từ ngày đầu tiên có số đo của máy. Máy tắt vài ngày trong khoảng thì khoảng vẫn giữ nguyên. Chồng lên tuần này thì chưa so được: cần ít nhất 14 ngày số đo.
 - Không so một ngày với một ngày như bản phác thảo: sáng nay mới có vài người, và 30 ngày trước có thể là Chủ nhật.
 - Số người dùng là số người khác nhau có lượt dùng trong một ngày (220), không phải số tài khoản. Ổ đĩa còn trống, tổng RAM và tổng ổ đĩa lấy lần đọc mới nhất của khoảng: app chuyển máy thì hai khoảng có hai giới hạn khác nhau.
 - CPU có thêm **mức thường gặp**: trung vị của đỉnh từng ngày. Đỉnh cả tuần chỉ cần một lần quét virus là chạm trần.
@@ -110,6 +110,8 @@ Scenario: AC-7 Máy chủ
   Then thấy ngày cao nhất của tuần này và của 7 ngày kết thúc 30 ngày trước: số người dùng, cùng lúc, CPU, RAM cả máy, RAM của app; ổ đĩa còn trống; giới hạn của máy, và số ngày có số đo
   When mới đo được 20 ngày
   Then so với 7 ngày đầu tiên có số đo
+  When có số đo từ lâu mà máy tắt suốt khoảng trước đó
+  Then vẫn trả khoảng đó, với 0 ngày có số đo
   When mới đo được 13 ngày
   Then chưa có gì để so
   When chưa đọc được máy lần nào
@@ -220,7 +222,8 @@ Period = {
 - GitHub không có `limited`: cổng GitHub chưa phân biệt được bị giới hạn lượt gọi, nên lần đó tính là hỏng.
 - Nhiều hệ cùng hỏng một lúc thường là mạng của máy chạy app.
 - App vừa chạy lại thì thời gian chờ của hàng đợi tính lại từ đầu (222), nên 15 phút đầu không vượt ngưỡng được.
-- `ramTotalBytes` hay `diskTotalBytes` của hai khoảng khác nhau: app đã chuyển máy hoặc máy đã nâng cấp, đừng kết luận là nặng lên. `measuredDays` thấp thì nói khoảng đó ít số đo.
+- `ramTotalBytes` hay `diskTotalBytes` của hai khoảng khác nhau: app đã chuyển máy hoặc máy đã nâng cấp, đừng kết luận là nặng lên. `measuredDays` thấp thì nói khoảng đó ít số đo; bằng 0 thì coi như không có gì để so.
+- Trong giờ đầu sau nửa đêm, `services[].over` có thể đúng mà cả hai ngày trên biểu đồ đều chưa vượt: lần hỏng nằm ở hai bên nửa đêm.
 - Canvas ghi "6 trong 9 issue là của Portal cũ, board không ai mở 34 ngày": app chưa đo việc mở theo board (228). Dẫn sang trang Hàng đợi (`/queue`) có sẵn.
 - `route` là đường khai báo (`GET /api/issues`), cho người viết app; nên cho chép được.
 - Trang không có tín hiệu đẩy: tải lại khi mở trang và khi quay lại tab. Lưu ngưỡng xong thì tải lại `GET`.
@@ -265,3 +268,6 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 12 AC, phần b giữ AC-1 – AC-9 |
 | 1b Tư vấn | 2026-12-30 | advisor (solution, `general-purpose` theo `solution-advisor.md`): giữ khung, sửa 9 chỗ đang giấu lỗi. Quyết: nhận cả 9 và 4 điểm rẻ: "lúc này" lấy riêng giờ đang chạy khi nó đã vượt; route tự xét ngưỡng; số nhịp app đứng; `queue.failed`; hệ có sự cố mà chưa có số đo vẫn hiện; `attention` ghép ngưỡng với sự cố ở server; hệ gọi thưa lấy tỷ lệ cả ngày; giới hạn máy và số ngày đo theo từng khoảng; CPU thường gặp |
+| 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, luật ở `domain/bottleneck.ts`, port `TranslateQueue`, harness `POST /__test__/speed`. Không migration |
+| 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 1 must-fix (máy tắt đúng ngày đầu khoảng so sánh thì khoảng bị dời, hoặc báo sai là chưa đủ số đo), 3 should-fix (thiếu test chặn số theo giờ của route lẫn vào hệ ngoài; một giờ tỷ lệ thấp che cả ngày hỏng thưa; thêm test cho các đột biến còn sống), 4 nit. Đã sửa hết; phần sửa orchestrator tự soát |
+| 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |

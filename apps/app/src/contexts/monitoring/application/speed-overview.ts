@@ -96,7 +96,7 @@ export interface SpeedOverview {
 }
 
 export interface GetSpeedOverviewDeps {
-  readonly speed: Pick<SpeedRepository, "hoursSince" | "daysSince" | "machineSince">;
+  readonly speed: Pick<SpeedRepository, "hoursSince" | "daysSince" | "machineSince" | "firstMachineDay">;
   readonly usage: Pick<UsageRepository, "daysSince" | "peaksSince">;
   readonly thresholds: Pick<SpeedThresholdSetting, "read">;
   readonly queue: TranslateQueue;
@@ -138,6 +138,7 @@ export class GetSpeedOverview {
       calls: speed.hoursSince(vnDayBounds(week[0]!).start.toISOString(), "external"),
       days: speed.daysSince(week[0]!),
       machine: speed.machineSince(oldest),
+      firstMachineDay: speed.firstMachineDay(),
       uses: usage.daysSince(oldest),
       peaks: usage.peaksSince(oldest),
     }));
@@ -148,7 +149,7 @@ export class GetSpeedOverview {
       app: appOf(read.days, week, thresholds),
       queue: queueOf(queue.now(), read.days, week, thresholds),
       services: servicesOf(read.calls, outages.execute(), week, { previous: previousHour, current: hourOf(now) }, thresholds),
-      machine: machineOf(read, today),
+      machine: machineOf(read, today, oldest),
     };
   }
 }
@@ -215,15 +216,17 @@ function servicesOf(rows: readonly SpeedHour[], outages: readonly OutageView[], 
 
 interface MachineRead {
   readonly machine: readonly MachineDay[];
+  readonly firstMachineDay: VnDate | null;
   readonly uses: readonly UsageDay[];
   readonly peaks: readonly UsagePeak[];
 }
 
-function machineOf(read: MachineRead, today: VnDate): SpeedOverview["machine"] {
+function machineOf(read: MachineRead, today: VnDate, oldest: VnDate): SpeedOverview["machine"] {
   const recent = periodOf(read, addVnDays(today, 1 - SPEED_WEEK_DAYS), today);
-  const first = read.machine.at(-1)?.day; // ngày mới trước, nên phần tử cuối là ngày cũ nhất
-  const to = first === undefined ? null : addVnDays(first, SPEED_WEEK_DAYS - 1);
-  return { recent, before: first === undefined || to === null || to >= recent.from ? null : periodOf(read, first, to) };
+  if (read.firstMachineDay === null) return { recent, before: null };
+  const from = read.firstMachineDay > oldest ? read.firstMachineDay : oldest;
+  const to = addVnDays(from, SPEED_WEEK_DAYS - 1);
+  return { recent, before: to >= recent.from ? null : periodOf(read, from, to) };
 }
 
 function periodOf(read: MachineRead, from: VnDate, to: VnDate): MachinePeriod {
