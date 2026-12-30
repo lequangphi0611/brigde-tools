@@ -30,7 +30,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | ✅ | commit `docs(205, 206): user duyệt design` |
 | 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn (ADR-0077) | duet | ✅ | commit `feat(worklog): lịch tự log, giữ lại dòng, nhìn trước (205b)` |
-| 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | chờ | |
+| 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | ✅ | commit `feat(worklog): tự log tới giờ hẹn, báo kết quả (206b)` |
 | 13 | 207b hoàn tác | duet | chờ | |
 | 14 | 205f | Claude Code | chờ | |
 | 15 | 206f | Claude Code | chờ | |
@@ -39,14 +39,12 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (2026-12-30). Mục 11 (205b) xong, chỉ có backend. Mục kế là 12 (206b), của **duet**, phiên mới: gõ `/campaign next` ở nhánh này; đọc ADR-0077 mục 4, 5 và "Hợp đồng API" của spec 206 trước. 205 và 206 chưa tới tay người dùng: 205f làm sau 206b. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
+Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (2026-12-30). Mục 11, 12 (205b, 206b) xong, chỉ có backend. Mục kế là 13 (207b, hoàn tác), của **duet**, phiên mới: gõ `/campaign next` ở nhánh này. 205 và 206 chưa tới tay người dùng: 205f làm sau 207b, theo thứ tự bảng. Phiên `f` đầu tiên của đợt 2 chạy `pnpm verify` trước: e2e chưa chạy từ 205b. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
 **Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn, lặp thông tin hay nhiều chữ (nhắc lại 2026-12-30).
 **Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113 và 204 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
 
-**Cho 206b:** cách nhận ngày tới hạn, thứ tự trước khi ghi và ca hỏng giữa chừng đã chốt ở ADR-0077 mục 4, 5; luật dòng sạch dùng lại `domain/auto-log-plan.ts`. Nếu vượt một phiên thì làm dấu "chưa rõ đã ghi" (206 AC-9) trước.
-**Cho 206b, từ trước:** nháp tự lưu khi ngừng gõ (201 D-8), nên tới giờ hẹn có thể gặp dòng đang sửa dở; phải chốt cách chờ (vd. bỏ qua ngày vừa sửa trong vài phút) trước khi tự log.
-**Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`.
+**Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`. Từ 206b: hàng lần chạy (`worklog_auto_log_run.batch_id`) → lô → `worklog_logged_entry` là đúng các worklog lần đó tạo; dòng trả về nháp của ngày đã xét không bị tự log lại (một hàng mỗi ngày). Xoá không rõ kết quả thì đừng trả dòng về nháp như dòng sạch: đặt `uncertain`. Vào `LogBatchGate`, sau khi xoá gọi `afterJiraWrite.invalidate`. Lô của log tay cũng có `trigger`, chưa quyết có cho hoàn tác log tay không: đọc spec 207 trước.
 **User chốt 2026-12-30 cho 205, 206:** dòng tool tự để ngày được tự log (205b bỏ nhánh `toDate` = `fromDate` của route); ticket ngoài rule không tự log; app tắt thì log bù trong 24 giờ.
 
 ## Cần user xác nhận cuối chiến dịch
@@ -84,10 +82,21 @@ Chưa duyệt:
 - 205b: lô log tay có dòng chưa rõ kết quả giờ cũng làm mới số ngày thiếu giờ (trước đây chỉ khi có dòng log được).
 - 205b: nháp trống lúc nhìn trước chưa có câu trong bản vẽ; đề xuất chỉ nói giờ hẹn. 205f chốt.
 - 205b: số migration 0054 và ADR-0077 có thể trùng với PR #59 (0053 tới 0056) và PR #50 (ADR 0075, 0076): PR merge sau phải đổi số.
+- 206b: hộp log tay mở **trước** khi app gửi một dòng thì bấm xác nhận sẽ bị báo nháp đã đổi, kể cả khi lần gửi đó hỏng hết. Đổi lại là không bao giờ gửi lần hai một dòng vừa thành chưa rõ mà người dùng chưa thấy.
+- 206b: dấu "chưa rõ" cũng dùng cho log tay, và đi theo khi AI viết lại, gộp, tách hay đổi ticket dòng đó trong cùng một lượt; AI thêm một việc khác vào đúng ngày đó trong cùng lượt thì dòng mới cũng mang dấu, phải xác nhận một lần.
+- 206b: vừa log tay xong cũng tính là nháp vừa đổi, nên phần còn lại đợi thêm 5 phút.
+- 206b: "log muộn" chỉ nói khi app trễ từ 10 phút; nháp trống mà app tắt quá 24 giờ thì không báo gì.
+- 206b: nhiều ngày cùng giờ mà Jira lỗi ở ngày đầu thì các ngày sau cùng đợi thử lại; hỏng token thì báo hết ngay.
+- 206b: giữ lại cả ngày thì tới giờ vẫn báo "N dòng cần xem", không im lặng.
+- 206b: kết quả chưa đóng hiện ở banner tối đa 31 ngày; trang ngày giữ luôn.
+- 206b: ngày đã xét rồi thì đổi lịch, đổi giờ cũng không chạy lại.
+- 206b: xoá hay thay token đúng lúc app đang đọc Jira thì lần đó không ghi: xoá thì báo mất kết nối, thay thì thử lại sau 10 phút.
+- 206b: số migration 0055 có thể trùng với PR #59: PR merge sau phải đổi số.
 - 205: đề xuất story riêng đổi tên trang "Kết nối Jira" (giờ có cả nhắc giờ và tự log), gợi ý "Cài đặt của tôi".
 
 ## Việc user phải làm tay
 - 202: DB nào đã chạy thử bản 202b (ead113b5 tới 2861e27a) thì bấm "Chat mới" hoặc xoá DB thử.
 - 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", "à hôm qua nhé" sau khi quên ngày; xem bot có còn hỏi lại ngày không.
 - 201: mở một ngày có nhiều ticket trên Jira thật, xem title hiện sau bao lâu; thử một mã không tồn tại và một ticket không có quyền xem.
+- 206: trước khi dùng thật, đặt hẹn sau vài phút cho một ngày có đúng một dòng 30 phút bỏ đi được, ngưỡng đặt 30 phút; xem Jira có đúng một worklog, đúng ngày. Rồi thử máy ngủ 10 phút qua giờ hẹn, mở lại xem có log bù. Làm được sau 206f.
 - 204: trước khi dùng thật, chuyển thử một worklog nhỏ của chính mình, có mô tả bỏ đi được (có xuống dòng, chữ đậm); xem trên Jira ngày, giờ, số giờ, mô tả, Remaining Estimate, và watcher có nhận email không. Làm được sau 204f, khi đã có nút.
