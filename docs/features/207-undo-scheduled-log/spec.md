@@ -1,6 +1,6 @@
 # 207 — Hoàn tác lần tự log vừa rồi
 
-- Trạng thái: approved (phần `b` xong; phần `f` chưa làm)
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`)
 - Cần UI: có (design và giao diện ở 207f)
@@ -265,3 +265,4 @@ Chưa lần nào chạy với Jira thật. Làm được sau 207f, với một w
 | 5c Soát màn thật | 2026-12-30 | Designer soát: ĐẠT, 1 nên sửa (nút "Hoàn tác tiếp" xuống dòng ở màn hẹp), đã sửa và chụp lại. Chưa có ảnh: banner nhiều ngày, dừng vì `deadline`, `storage`, `unreachable`, các lỗi trước khi chạy ngoài `needs_reentry` |
 | 6 Review 207f | 2026-12-30 | Độc lập: reviewer — vòng 1 có 3 must-fix (hộp kẹt, sai số worklog trên nút, hộp nhắm ngày cũ), vòng 2 có 1 (tự gộp làm mất dòng chưa rõ), đã sửa kèm test; vòng 3 APPROVE, 2 nit để lại (đôi khi đọc Jira thừa một lần) |
 | 6b Có gì mới | 2026-12-30 | Có note (agent `whats-new-writer`) |
+| 5 Verify (207f) | 2026-12-30 | Bản cuối (code 14cb4cf1): typecheck, unit 10516, migration, bundle xanh; e2e cả bộ 2032/2032. User cho chạy `pnpm e2e:lock`, chỉ thêm dòng 207; lock:check xanh |

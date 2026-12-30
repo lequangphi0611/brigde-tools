@@ -34,12 +34,12 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 13 | 207b hoàn tác | duet | ✅ | commit `feat(worklog): hoàn tác lần tự log (207b)` |
 | 14 | 205f | Claude Code | ✅ | commit `docs(205): đóng story` |
 | 15 | 206f | Claude Code | ✅ | commit `docs(206): đóng story` |
-| 16 | 207f | Claude Code | đang làm (code và review xong; chờ user: hai câu chữ và cho khoá e2e, xem Workflow log 207) | |
+| 16 | 207f | Claude Code | ✅ | commit `docs(207): đóng story` |
 
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn, chờ user gọi. Mục 15 (206f) xong 2026-12-30; nền: mọi cổng xanh, e2e 1988/1988. Mục kế là 16 (207f), của **Claude Code**, bắt đầu bằng design (chờ user duyệt): `git pull` rồi `/campaign next` ở nhánh này. 205, 206, 207 chưa tới tay người dùng.
+Không hẹn. Mọi mục đã xong (2026-12-30; e2e 2032/2032, audit không có mục chặn). Còn bước kết thúc: gom "Có gì mới", báo user, hỏi PR, xoá file này. Đang hỏi user: bỏ tick sẵn dòng "Đang giữ" ở hộp log tay (có thể đụng e2e 097, 206 đã khoá).
 **Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn, lặp thông tin hay nhiều chữ (nhắc lại 2026-12-30).
 **Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113, 204, 205 và 206 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
