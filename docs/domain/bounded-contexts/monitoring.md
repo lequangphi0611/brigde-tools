@@ -1,10 +1,10 @@
-# Bounded Context: Số đo vận hành (220, 221, 222, 224, 225)
+# Bounded Context: Số đo vận hành (220, 221, 222, 224, 225, 226)
 
 Vị trí: `apps/app/src/contexts/monitoring/` (context **nền tảng**, ADR-0028). Quyết định: `docs/architecture/adr/0086-operations-metrics.md`. Epic: `docs/product/epics/app-operations.md`.
 
 Mục đích: cho admin biết app được dùng ra sao và đang gánh bao nhiêu. Gồm lượt dùng (220), lỗi (221), tốc độ và máy (222).
 
-Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào; tài khoản và ngày được cấp tool đọc qua port `AccountDirectory` (224, 225).
+Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào; tài khoản và ngày được cấp tool đọc qua port `AccountDirectory` (224, 225); hàng đợi dịch hỏi qua port `TranslateQueue` (226).
 
 ## Model
 - `Use { userId, tool, kind }`: một lượt dùng, `open` (web báo mở màn hình) hoặc `action` (route ghi 2xx, server đếm).
@@ -16,6 +16,7 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - `AppError { userId, tool, kind, code, source }` (221): một lỗi của app. `kind`: `system` (app tự hỏng), `external` (hệ ngoài hỏng), `web` (trang hỏng ở máy người dùng), `input` (người dùng bị từ chối). `userId` là `null` khi không của ai.
 - `ErrorEvent`: dòng chi tiết, một lỗi và các lần lặp gần nhau của nó trong một ngày VN (`firstAt`, `lastAt`, `count`).
 - `ErrorDay`: số lỗi theo (ngày VN, người, tool, loại, mã).
+- `SpeedThresholds` (226): bốn ngưỡng nghẽn. Vượt ngưỡng hay không được tính lúc đọc (`domain/bottleneck.ts`), không lưu. Luật đầy đủ: `docs/features/226-speed-page/spec.md`.
 - `Outage` (225): sự cố hệ ngoài, suy ra từ `ErrorEvent` lúc đọc, không lưu. Luật đầy đủ: `docs/features/225-errors-page/spec.md`.
 - `SpeedSeries { kind, tool, name }` (222): một chuỗi số đo thời gian. `kind`: `request` (route, đã trừ lúc chờ hệ ngoài), `external` (lần gọi GitHub, Jira, Slack, AI), `wait` (`translate` job dịch chờ tới lượt, `stall` cả app đứng).
 - `SpeedTotals { count, failed, limited, totalMs, maxMs, slower }`: số đo gộp; `slower` đếm số lần chậm hơn từng mốc của `SLOW_MARKS_MS`. `SpeedHour`, `SpeedDay`: gộp theo giờ và theo ngày VN.
@@ -28,7 +29,8 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - Không lưu nội dung, thông điệp lỗi, tên hay địa chỉ. Mã lỗi dựng bằng `errorCodeOf`, bỏ thứ không đúng dạng mã.
 - Mỗi lỗi thuộc đúng một nguồn (225); lỗi thao tác trùng sự cố hệ ngoài không bao giờ tính là người dùng sai.
 - Dòng chi tiết lỗi giữ 30 ngày, tối đa 300 dòng mỗi người mỗi ngày; số đếm lỗi giữ 365 ngày và không có trần. Hơn 500 dòng chờ ghi trong RAM (DB hỏng lâu) thì phần thừa bị bỏ hẳn.
-- Số đo tốc độ không gắn với người dùng. Theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. Hơn 2.000 chuỗi chờ ghi (DB hỏng nhiều giờ) thì chuỗi mới bị bỏ.
+- Tỷ lệ chỉ được coi là vượt ngưỡng khi đủ số lần tối thiểu (226).
+- Số đo tốc độ không gắn với người dùng, và số theo giờ hay theo ngày của từng route không ra khỏi server (226, ADR-0087). Theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. Hơn 2.000 chuỗi chờ ghi (DB hỏng nhiều giờ) thì chuỗi mới bị bỏ.
 - Thời gian không thể có thật vì máy đã ngủ thì bị bỏ (`MAX_BELIEVABLE_MS`, `MAX_STALL_MS`).
 - Số cùng lúc cao nhất trong một ngày chỉ tăng.
 - Số quá 365 ngày bị xoá ở lượt dùng đầu tiên của ngày.
@@ -44,7 +46,10 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - `UsageThresholdSetting` (224): hai mốc ở `SettingStore`, khoá `monitoring.usageThresholds`.
 - `GetErrorOverview`, `GetPersonErrors` (225): lỗi 7 ngày theo nguồn, người gặp lặp lại, sự cố; và lỗi hôm nay của một người. Route `GET /api/admin/errors`, `GET /api/admin/errors/people/:userId` (`apps/app/src/server/monitoring/error-overview-api.ts`).
 
-Tốc độ chưa có use case đọc: 226 và 228 thêm.
+- `GetSpeedOverview` (226): app, hàng đợi dịch, từng hệ ngoài có vượt ngưỡng không, và máy của tuần này cạnh 30 ngày trước. Nơi duy nhất ghép số đo với ngưỡng và sự cố (`GetOngoingOutages`). Route `GET /api/admin/speed` (`apps/app/src/server/monitoring/speed-overview-api.ts`).
+- `SpeedThresholdSetting` (226): bốn ngưỡng ở `SettingStore`, khoá `monitoring.speedThresholds`.
+
+Dung lượng DB chưa có use case đọc: 228 thêm.
 
 ## Lưu trữ
 Bảng `usage_day`, `usage_peak` (migration `0053-usage-counts.sql`), port `UsageRepository`. Bảng `error_event`, `error_day` (migration `0054-error-log.sql`), port `ErrorLogRepository`. Bảng `speed_hour`, `speed_day`, `machine_day` (migration `0055-speed-machine.sql`), port `SpeedRepository`.

@@ -358,6 +358,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/client-errors", "app", "self", ""],
       ["GET", "/api/admin/errors", "admin", "read", ""],
       ["GET", "/api/admin/errors/people/:userId", "admin", "read", ""],
+      ["GET", "/api/admin/speed", "admin", "read", ""],
+      ["PUT", "/api/admin/speed/thresholds", "admin", "write", ""],
       ["GET", "/api/invites/:token", "app", "read", "public"],
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],

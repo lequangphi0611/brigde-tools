@@ -868,6 +868,24 @@ describe("222 AC-4 thời gian chờ tới lượt", () => {
     expect(env.waits).toEqual([22 * 60, 2 * 60, 60]);
   });
 
+  it("queueNow (226): đang chờ, hẹn giờ, hỏng, chờ lâu nhất; tạm dừng thì không có chờ lâu nhất", async () => {
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    minutes("10:22");
+    expect(env.worker.queueNow()).toEqual({ paused: false, waiting: 1, later: 0, failed: 0, longestWaitMs: 22 * 60_000 });
+    env.probe.failures.push(new TranslationFailure("timeout", "x"));
+    await env.worker.drain();
+    env.enqueue("B", ["title:B"], "new_issue", iso("10:22"));
+    expect(env.worker.queueNow()).toEqual({ paused: false, waiting: 1, later: 1, failed: 0, longestWaitMs: 0 });
+    env.paused = true;
+    expect(env.worker.queueNow()).toEqual({ paused: true, waiting: 1, later: 1, failed: 0, longestWaitMs: null });
+    env.paused = false;
+    env.probe.failures.push(new TranslationFailure("input_too_large", "x"));
+    await env.worker.drain();
+    expect(env.worker.queueNow()).toMatchObject({ waiting: 0, later: 1, failed: 1, longestWaitMs: null });
+  });
+
   it("không tính lúc app tắt, lúc hàng đợi tạm dừng, lúc máy ngủ", async () => {
     setIssueA();
     env.reader.set("B", [["title:B", "title", "題名B"]]);

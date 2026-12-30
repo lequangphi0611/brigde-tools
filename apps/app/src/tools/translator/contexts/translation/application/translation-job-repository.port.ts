@@ -102,6 +102,8 @@ export interface TranslationJobRepository {
   earliestNextAttemptAt(now: string): string | undefined;
   /** (222) `waitingSince` nhỏ nhất của các job `queued` chạy được tại `now`; không có thì `undefined`. */
   longestWaitingSince(now: string): string | undefined;
+  /** Chỉ đọc (226): job `queued` chạy được tại `now` (cùng điều kiện với `longestWaitingSince`), và job `queued` còn hẹn giờ. */
+  countQueued(now: string): { readonly ready: number; readonly later: number };
   counts(): JobCounts;
   /** Chỉ đọc (009): số job `failed` theo `lastError`; chỉ gồm mã có ít nhất một job. */
   failedCountsByReason(): Partial<Record<JobErrorCode, number>>;

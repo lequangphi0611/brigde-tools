@@ -233,6 +233,13 @@ export class TranslationWorker {
     return since === undefined ? null : this.waitedMs(since, now.getTime());
   }
 
+  /** (226) Hàng đợi lúc này, cho trang Tốc độ. Không đổi hàng đợi. */
+  queueNow(): { readonly paused: boolean; readonly waiting: number; readonly later: number; readonly failed: number; readonly longestWaitMs: number | null } {
+    const { repository, clock } = this.deps;
+    const { ready, later } = repository.countQueued(clock.now().toISOString());
+    return { paused: this.isPaused(), waiting: ready, later, failed: repository.counts().failed, longestWaitMs: this.longestWaitMs() };
+  }
+
   /** Lấp đầy slot rảnh bằng job chạy được ngay; không đợi job chạy xong. */
   pump(): void {
     if (this.stopped) return;

@@ -50,7 +50,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   usage: UsageHarness;
   /** Sổ lỗi của app (221): `GET /__test__/errors`. */
   errors: ErrorsHarness;
-  /** Số đo tốc độ (222): `GET /__test__/speed`. */
+  /** Số đo tốc độ (222, 226): `GET`, `POST /__test__/speed`. */
   speed: SpeedHarness;
 }) {
   const r = new Hono();

@@ -59,8 +59,8 @@ export class SqliteSpeedRepository implements SpeedRepository {
     this.db.raw.prepare("DELETE FROM machine_day WHERE day < ?").run(day);
   }
 
-  hoursSince(from: string): SpeedHour[] {
-    return this.since("speed_hour", "hour", from).map((r) => ({ hour: r.at, ...speedOf(r) }));
+  hoursSince(from: string, kind?: SpeedKind): SpeedHour[] {
+    return this.since("speed_hour", "hour", from, kind).map((r) => ({ hour: r.at, ...speedOf(r) }));
   }
 
   daysSince(from: VnDate): SpeedDay[] {
@@ -84,10 +84,10 @@ export class SqliteSpeedRepository implements SpeedRepository {
       .run(at, s.kind, s.tool, s.name, s.count, s.failed, s.limited, s.totalMs, s.maxMs, ...s.slower);
   }
 
-  private since(table: "speed_hour" | "speed_day", column: "hour" | "day", from: string): SpeedRow[] {
+  private since(table: "speed_hour" | "speed_day", column: "hour" | "day", from: string, kind: SpeedKind | null = null): SpeedRow[] {
     return this.db.raw
-      .prepare(`SELECT ${column} AS at, ${SPEED_COLUMNS} FROM ${table} WHERE ${column} >= ? ORDER BY ${column} DESC, kind, tool, name`)
-      .all(from) as unknown as SpeedRow[];
+      .prepare(`SELECT ${column} AS at, ${SPEED_COLUMNS} FROM ${table} WHERE ${column} >= ? AND (? IS NULL OR kind = ?) ORDER BY ${column} DESC, kind, tool, name`)
+      .all(from, kind, kind) as unknown as SpeedRow[];
   }
 }
 

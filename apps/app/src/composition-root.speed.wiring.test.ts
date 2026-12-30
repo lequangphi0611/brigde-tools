@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildDeps } from "./composition-root.ts";
 import { MEASURE_INTERVAL_MS } from "./contexts/monitoring/application/measure-machine.ts";
+import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { startup } from "./startup.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
 
@@ -36,6 +37,14 @@ describe("222 buildDeps: đo tốc độ và máy", () => {
       expect(machine!["db_bytes"]).toBeGreaterThan(0);
       expect(machine!["disk_free_bytes"]).toBeGreaterThan(0);
       expect(rows("SELECT kind, tool, name, count FROM speed_hour")).toEqual([{ kind: "wait", tool: "app", name: "stall", count: 1 }]);
+
+      // 226: trang Tốc độ đọc đúng số đó, và hỏi đúng hàng đợi của app
+      const at = new Date(Date.now() - 20 * 60_000).toISOString();
+      new SqliteTranslationJobRepository(started.storage).enqueue({ projectId: "p", issueId: "A", contentIds: ["title:A"], reason: "new_issue", occurredAt: at });
+      const view = deps.speedOverview.overview.execute();
+      expect(view.machine.recent).toMatchObject({ measuredDays: 1, ramTotalBytes: machine!["ram_total_bytes"], diskFreeBytes: machine!["disk_free_bytes"] });
+      expect(view.app.days.at(-1)!.longestStallMs).not.toBeNull();
+      expect(view.queue).toMatchObject({ waiting: 1, over: true });
 
       await deps.inspectProject("https://ghe.test/orgs/o/projects/1", { kind: "all" } as never);
       expect(rows("SELECT * FROM speed_hour WHERE kind = 'external'")).toEqual([]);

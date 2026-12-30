@@ -186,6 +186,16 @@ export class GetErrorOverview {
   }
 }
 
+/** Sự cố hệ ngoài đang diễn ra (226), bắt đầu muộn nhất trước. Mỗi hệ có nhiều nhất một. Đọc cả tuần như trang Lỗi, để hai trang nói cùng một giờ bắt đầu và cùng những người. */
+export class GetOngoingOutages {
+  constructor(private readonly deps: ErrorInsightDeps) {}
+
+  execute(): OutageView[] {
+    const { outages, viewOf } = readWeek(this.deps);
+    return outages.filter((o) => o.ongoing).map(viewOf);
+  }
+}
+
 /** Lỗi hôm nay của một người, đặt cạnh sự cố cùng lúc (225). `null` khi không có tài khoản đó. */
 export class GetPersonErrors {
   constructor(private readonly deps: ErrorInsightDeps) {}

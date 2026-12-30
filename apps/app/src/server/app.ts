@@ -15,6 +15,7 @@ import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
 import { registerErrorApi } from "./monitoring/error-api.ts";
 import { registerErrorOverviewApi } from "./monitoring/error-overview-api.ts";
+import { registerSpeedOverviewApi } from "./monitoring/speed-overview-api.ts";
 import { createUsageActions, registerUsageApi } from "./monitoring/usage-api.ts";
 import { registerUsageOverviewApi } from "./monitoring/usage-overview-api.ts";
 import { registerMessagesApi } from "./messaging/messages-api.ts";
@@ -101,6 +102,8 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   registerErrorApi(api, deps.errors);
   // 225: trang Lỗi và trang lỗi của một người (tool `admin`).
   registerErrorOverviewApi(api, deps.errorOverview);
+  // 226: trang Tốc độ (tool `admin`): chỗ nghẽn, máy chủ, và bốn ngưỡng.
+  registerSpeedOverviewApi(api, deps.speedOverview);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   // 104: GitHub identity của người gọi cho dòng trạng thái chuông (tra lười, D-2).
