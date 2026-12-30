@@ -106,7 +106,7 @@ AI có làm theo prompt hay không (không hỏi ngày, trích đúng chữ) ch�
   | `add` | ngày AI, rõ | **ngày của bảng**, đoán | ngày AI, đoán |
   | `update` | ngày AI, rõ | dòng ngày rõ: giữ nguyên; dòng đang đoán: như cột bên phải | trùng ngày cũ: giữ dấu cũ; khác: ngày AI, đoán |
 
-- **D-3 Lưu ở dòng nháp:** cột `date_guessed` (migration 0053, mặc định 0). Dòng cũ coi là rõ (AC-13): không biết nguồn ngày của chúng.
+- **D-3 Lưu ở dòng nháp:** cột `date_guessed` (migration 0057, mặc định 0). Dòng cũ coi là rõ (AC-13): không biết nguồn ngày của chúng.
 - **D-4 (thay 2026-12-29) Không có lời báo trong chat.** Bảng trong chat đã ghi ngày của từng dòng; AI được dặn không hỏi và không nhắc ngày tự để. Chỗ thấy và sửa là hộp xác nhận (203).
 - **D-5 Một route chuyển ngày**, tất cả hoặc không; 203 dùng cho bảng nháp và hộp xác nhận. `toDate` = `fromDate` không đổi gì (trước 205 thì xoá dấu; bỏ vì dòng tool tự để ngày được tự log, không cần xác nhận ngày).
 - **D-6** `recentMessages` trong prompt thêm `date` (ngày gửi), vì "hôm qua" trong tin hôm trước không phải hôm qua của bây giờ. `drafts` thêm `dateGuessed`; tin AI thêm `assumedDayEntryIds` = các dòng lượt đó đã thêm (lấy từ bảng trong chat đã lưu) mà vẫn còn ngày đoán, để AI hiểu "à hôm qua nhé" nói về dòng nào. Giờ của tin người dùng là lúc gửi, không phải lúc AI trả lời xong.
@@ -151,7 +151,7 @@ Không có màn riêng. Xem 203.
 - "Thứ 6" không nói tuần nào: code chỉ kiểm đúng thứ và trong 14 ngày gần nhất.
 
 ## Kế hoạch implement
-1. (202b) Domain `day-words.ts`, `date-guess.ts`, `draft-move.ts`; migration 0053; `MoveDraftEntries`, route, harness.
+1. (202b) Domain `day-words.ts`, `date-guess.ts`, `draft-move.ts`; migration 0057; `MoveDraftEntries`, route, harness.
 2. (202c) Bỏ `dateGuesses`, ngày gợi ý, luật 04:00 khỏi domain, prompt, payload tin AI, `SendChatMessage`, `GetChat`.
 
 ## Workflow log

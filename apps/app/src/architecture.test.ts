@@ -299,6 +299,8 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
   });
   const nonTest = files.filter((p) => !isTest(p));
   const APP = `${TOOL}/contexts/worklog/application`;
+  // 221: bọc cổng Jira để báo lỗi, chỉ chuyển tiếp nguyên tham số và kết quả; composition root lắp.
+  const JIRA_WATCH = `${TOOL}/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`;
 
   it("L17 (089 AC-23) tools/worklog-assistant/ (không phải test) không import shared/infrastructure/secrets: chỉ nhận SecretCipher qua constructor", () => {
     expect(nonTest.length).toBeGreaterThan(10);
@@ -366,7 +368,7 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(src).not.toMatch(/cipher|patOf\(|settings\./);
     // Ngoài application, chỉ adapter/fake/contract (và test) gọi listWorklogs: không route HTTP hay composition root gọi thẳng cổng.
     const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
-    expect(outside.filter((p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
+    expect(outside.filter((p) => p !== JIRA_WATCH && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
   });
 
   it.each([
@@ -389,13 +391,19 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && call.test(read(p)));
     expect(
       outside.filter(
-        (p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`) && p !== `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts`,
+        (p) => p !== JIRA_WATCH && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`) && p !== `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts`,
       ),
     ).toEqual([]);
   });
 
+  it("L17 (221) lớp bọc báo lỗi của cổng Jira không log, không đọc token, và chỉ composition root dùng", () => {
+    expect(read(JIRA_WATCH)).not.toMatch(/\blog\(|cipher|patOf\(|settings\./);
+    expect(codeFiles.map(rel).filter((p) => !isTest(p) && p !== JIRA_WATCH && /watchJiraErrors/.test(read(p)))).toEqual(["composition-root.ts"]);
+  });
+
   it("L17 (206, ADR-0077 mục 5) một đường ghi worklog: addWorklog chỉ ở draft-batch-writer.ts, chỉ log tay và tự log gọi nó, cả hai qua LogBatchGate; tự log không dùng JiraReadCache", () => {
-    const adds = codeFiles.map(rel).filter((p) => !isTest(p) && /\.addWorklog\s*\(/.test(read(p)) && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`));
+    // Lớp bọc báo lỗi (221) chỉ chuyển tiếp cùng lời gọi, không tự ghi.
+    const adds = codeFiles.map(rel).filter((p) => !isTest(p) && p !== JIRA_WATCH && /\.addWorklog\s*\(/.test(read(p)) && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`));
     expect(adds).toEqual([`${APP}/draft-batch-writer.ts`]);
     const src = read(`${APP}/draft-batch-writer.ts`);
     expect(src).toMatch(/addWorklog\(credential\.baseUrl, credential\.token,/);
@@ -713,7 +721,7 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
   });
 
   // 029: `contexts/` gốc là chỗ của context nền tảng (identity-access); chỉ context nền tảng đã khai báo mới được nằm ở đây.
-  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets", "whats-new"];
+  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets", "whats-new", "monitoring"];
   it("L12 không còn file nào ở queries/ gốc; contexts/ gốc chỉ chứa context nền tảng đã khai báo", () => {
     expect(codeFiles.map(rel).filter((p) => inDir(p, "queries") || (inDir(p, "contexts") && !PLATFORM_CONTEXTS.some((c) => inDir(p, `contexts/${c}`))))).toEqual([]);
   });
@@ -925,5 +933,42 @@ describe("luật Slack Catchup và cổng Slack chỉ đọc (170, AC-14; L19)",
     const block = root.slice(start, end);
     expect(block).not.toMatch(/ClaudeCliProvider|runClaudeCli|FakeAiProvider|createApiProvider|translationEngine/);
     expect([...block.matchAll(/new\s+(\w+Provider)\s*\(/g)].map((m) => m[1])).toEqual(["AnthropicApiProvider"]);
+  });
+});
+
+describe("luật context Số đo vận hành (220, 221, 222, ADR-0086; L20)", () => {
+  const CTX = "contexts/monitoring";
+  const specs = codeFiles
+    .filter((f) => inDir(rel(f), CTX))
+    .flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })));
+
+  it("L20 chỉ import chính nó và shared/ (test thêm vitest): không tools/, server/, context khác, gói ngoài", () => {
+    expect(specs.length).toBeGreaterThan(5);
+    const allowed = (x: { from: string; spec: string; to: string }): boolean =>
+      x.spec.startsWith(".") ? inDir(x.to, CTX) || inDir(x.to, "shared") : isTest(x.from) && x.spec === "vitest";
+    expect(specs.filter((x) => !allowed(x)).map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("L20 ngoài migration và test, chỉ sqlite-usage-repository.ts nhắc usage_day, usage_peak", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /usage_(day|peak)/.test(readFileSync(path.join(SRC, p), "utf8")));
+    expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-usage-repository.ts`]);
+  });
+
+  it("L20 ngoài migration và test, chỉ sqlite-error-log-repository.ts nhắc error_event, error_day", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /\berror_(event|day)\b/.test(readFileSync(path.join(SRC, p), "utf8")));
+    expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-error-log-repository.ts`]);
+  });
+
+  it("L20 ngoài migration và test, chỉ sqlite-speed-repository.ts nhắc speed_hour, speed_day, machine_day", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && /\b(speed_(hour|day)|machine_day)\b/.test(readFileSync(path.join(SRC, p), "utf8")));
+    expect(mentions).toEqual([`${CTX}/infrastructure/sqlite-speed-repository.ts`]);
+  });
+
+  it("L20 (222) lớp đo của GitHub, Slack, lượt dịch không log, và chỉ composition root dùng", () => {
+    const wrappers = ["tools/translator/contexts/tracking/infrastructure/gh-cli/measured-github.ts", "tools/slack-catchup/contexts/catchup/infrastructure/slack-http/measured-slack.ts", "tools/translator/contexts/translation/infrastructure/measured-translator.ts"];
+    const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+    for (const p of wrappers) expect(read(p)).not.toMatch(/\blog\b|console\./);
+    const users = codeFiles.map(rel).filter((p) => !isTest(p) && !wrappers.includes(p) && /\bmeasured(GitHub|Slack|Translator)\b/.test(read(p)));
+    expect(users).toEqual(["composition-root.ts"]);
   });
 });

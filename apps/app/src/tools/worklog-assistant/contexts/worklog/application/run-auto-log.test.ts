@@ -50,7 +50,7 @@ const vn = (day: string, time: string) => new Date(`${day}T${time}:00+07:00`).to
 type Hook = { at: "whoAmI" | "addWorklog" | null; fn: () => void };
 
 /** 14:00 thứ Ba 29/12/2026 giờ VN; mai và an đã kết nối Jira; mai đã bật tự log 10:00 ngày làm việc kế tiếp, ngưỡng 6h. */
-async function setup(over: { writer?: Partial<DraftBatchWriterDeps> } = {}) {
+async function setup(over: { writer?: Partial<DraftBatchWriterDeps>; run?: Partial<RunAutoLogDeps> } = {}) {
   const masterKeys = new InMemoryMasterKeyStore();
   const f = jiraConnectionFixture({ masterKeys, cipher: new AesGcmSecretCipher(masterKeys) });
   f.setJiraUrl("https://jira.e2e.test");
@@ -104,6 +104,8 @@ async function setup(over: { writer?: Partial<DraftBatchWriterDeps> } = {}) {
     accounts: { isActive: (u) => !locked.has(u) },
     chat: { isBusy: (u) => chatting.has(u) },
     signals: { signal: (_topics, target) => signals.push(target?.userId) },
+    within: (_at, run) => run(),
+    ...over.run,
   };
   const run = new RunAutoLog(deps);
   const results = new AutoLogResults({ runs, logged, unitOfWork, clock: f.clock });
@@ -160,6 +162,34 @@ beforeEach(async () => {
 const THREE = [{ durationMinutes: 180 }, { logTicket: "SM-2", durationMinutes: 120 }, { durationMinutes: 120, dateGuessed: true }];
 
 describe("206 AC-1, AC-2: log đủ, log một phần", () => {
+  it("221: mỗi ngày tự log chạy trong chỗ báo lỗi của chủ nháp; dòng bị từ chối và lỗi bất ngờ đều có người", async () => {
+    const scopes: unknown[] = [];
+    const reported: unknown[] = [];
+    let inside: unknown = null;
+    const errors = { report: (e: object) => void reported.push([inside, e]) };
+    const within: RunAutoLogDeps["within"] = async (at, run) => {
+      scopes.push((inside = at));
+      try {
+        return await run();
+      } finally {
+        inside = null;
+      }
+    };
+    const s = await setup({ writer: { errors }, run: { errors, within } });
+    s.seed(TUE, [{}, {}, {}, {}]);
+    s.script({ status: 400, errorMessages: ["kỳ đã khoá"] });
+    await s.tick();
+    const mine = { source: "auto-log", userId: MAI };
+    expect(scopes).toEqual([mine]);
+    expect(reported).toEqual([[mine, { kind: "input", tool: "worklog-assistant", code: "worklog_refused", detail: "rejected", userId: MAI }]]);
+
+    const broken = await setup({ run: { errors, within: () => Promise.reject(new Error("SM-1 bí mật")) } });
+    broken.seed(TUE, [{}]);
+    reported.length = 0;
+    await broken.tick();
+    expect(reported).toEqual([[null, { kind: "system", tool: "worklog-assistant", code: "auto_log_failed", source: "auto-log", userId: MAI }]]);
+  });
+
   it("chưa tới giờ thì không gì; tới giờ thì log ba dòng đúng ngày, xếp giờ nối nhau, rời nháp, báo số dòng và tổng giờ", async () => {
     s.seed(TUE, THREE);
     await s.tick("2026-12-30T02:59:59Z");

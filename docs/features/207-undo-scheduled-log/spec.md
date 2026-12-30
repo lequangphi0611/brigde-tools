@@ -128,7 +128,7 @@ Scenario: AC-9 Đúng người, đúng tài khoản, không lộ dữ liệu
 | Hạn hoàn tác | `AUTO_LOG_UNDO_WINDOW_MS`, `isUndoOpen` | 7 ngày kể từ lúc tự log xong |
 | Còn y như đã ghi | `isAsLogged` | Điều kiện để tool được xoá một worklog |
 
-Port đổi: `JiraGateway.deleteWorklog`; `LoggedWorklogRepository` thêm `undoLinesOf`, `undoCountsOf`, `startUndo`, `cancelUndo`, `finishUndo`; `EditExampleRepository.deleteOfLogged`. Migration `0056-worklog-auto-log-undo.sql`. ADR: ADR-0077 mục 7, ADR-0044 "Bổ sung 207".
+Port đổi: `JiraGateway.deleteWorklog`; `LoggedWorklogRepository` thêm `undoLinesOf`, `undoCountsOf`, `startUndo`, `cancelUndo`, `finishUndo`; `EditExampleRepository.deleteOfLogged`. Migration `0060-worklog-auto-log-undo.sql`. ADR: ADR-0077 mục 7, ADR-0044 "Bổ sung 207".
 
 ## Hợp đồng API
 **Kết quả tự log** (`AutoLogResultDto` của 206, ở cả ba route đang trả nó) thêm một khoá:
@@ -188,7 +188,7 @@ Chưa lần nào chạy với Jira thật. Làm được sau 207f, với một w
 - K5 Mô tả có xuống dòng, ký tự đặc biệt: tool có nhầm là đã đổi không (thấy `changed` dù không ai sửa).
 
 ## Kế hoạch implement
-207b (xong): migration 0056 → `deleteWorklog` ở cổng, adapter Server/DC và Cloud, fake, contract → `domain/auto-log-undo.ts` → `UndoAutoLog` → khoá `undo` của kết quả, route, harness.
+207b (xong): migration 0060 → `deleteWorklog` ở cổng, adapter Server/DC và Cloud, fake, contract → `domain/auto-log-undo.ts` → `UndoAutoLog` → khoá `undo` của kết quả, route, harness.
 207f: design, e2e AC-1 tới AC-6 và AC-8, banner, trang ngày, hộp hỏi lại, "Có gì mới" chung với 205, 206.
 
 | AC | Unit |
@@ -201,6 +201,6 @@ Chưa lần nào chạy với Jira thật. Làm được sau 207f, với một w
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Phiên duet viết spec cùng backend. Không có câu hỏi mở chặn; D-1 tới D-10 tự chốt theo quyền uỷ, chờ user xác nhận cuối chiến dịch |
-| 3–5 Backend (207b) | 2026-12-30 | AC-1 tới AC-9 phần server, migration 0056, hợp đồng API cho 207f. Typecheck, unit, khoá e2e, migration, bundle xanh. **e2e chưa chạy** (phiên không có Chromium), chưa thử với Jira thật |
+| 3–5 Backend (207b) | 2026-12-30 | AC-1 tới AC-9 phần server, migration 0060, hợp đồng API cho 207f. Typecheck, unit, khoá e2e, migration, bundle xanh. **e2e chưa chạy** (phiên không có Chromium), chưa thử với Jira thật |
 | 6 Review (207b) | 2026-12-30 | Độc lập: 1 must-fix, 3 should-fix, 5 nit. Đã sửa cả 4 điểm đầu: mô tả Cloud thêm ảnh hay link vẫn bị coi là chưa sửa; hoàn tác lần hai bỏ nhầm dấu chưa rõ của dòng khác gộp vào; Jira báo lỗi mà thật ra đã xoá thì mất giờ công; 200 thân rỗng bị coi là đã xoá. Nit: sửa ba; hai điểm chấp nhận (phản biện 5, 6). Dấu giữ mất khi AI xoá rồi thêm lại dòng là hành vi của 205b, user đã duyệt giữ nguyên (2026-12-30). Lần hai trên bản sửa: APPROVE; sửa thêm: bỏ dấu chưa rõ thì tăng phiên bản ngày, để tab cũ không xoá mất dòng |
 | User duyệt điểm tự chốt 207b | 2026-12-30 | "Duyệt cả 25" (chung 205b, 206b, 207b): 9 điểm của 207b giữ nguyên. D-4 và D-6 là cách làm bên trong, không nằm trong danh sách hỏi. Danh sách ở file chiến dịch |

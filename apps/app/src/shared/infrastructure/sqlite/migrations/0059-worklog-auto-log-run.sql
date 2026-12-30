@@ -1,5 +1,5 @@
 -- 206 (ADR-0077, tool Worklog Assistant, context Worklog): tự log tới giờ hẹn và báo kết quả. Không sửa migration cũ. Không khoá ngoại sang
--- user_account (như 0020–0054). Thời gian ISO UTC từ Clock.
+-- user_account (như 0020–0058). Thời gian ISO UTC từ Clock.
 -- `uncertain`: đã gửi dòng này lên Jira mà không chắc Jira đã ghi chưa; cũng là ý định ghi, đặt ngay trước mỗi lần gửi (log tay lẫn tự log), nên app
 -- tắt giữa chừng thì dòng tự thành chưa rõ. Dòng có từ trước: 0.
 ALTER TABLE worklog_draft_entry ADD COLUMN uncertain INTEGER NOT NULL DEFAULT 0 CHECK (uncertain IN (0, 1));

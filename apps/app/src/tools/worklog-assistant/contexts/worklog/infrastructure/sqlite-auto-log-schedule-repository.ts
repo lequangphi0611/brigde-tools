@@ -5,7 +5,7 @@ import { AUTO_LOG_THRESHOLD, type AutoLogDay, type AutoLogSchedule } from "../do
 type ScheduleRow = { enabled: number; threshold_minutes: number; first_enabled_at: string | null; hint_dismissed_at: string | null; checked_until: string | null };
 type DayRow = { weekday: number; time: string; run_on: string };
 
-/** Bảng `worklog_auto_log_schedule`, `worklog_auto_log_day` (migration 0054, 205; 0055, 206). */
+/** Bảng `worklog_auto_log_schedule`, `worklog_auto_log_day` (migration 0058, 205; 0059, 206). */
 export class SqliteAutoLogScheduleRepository implements AutoLogScheduleRepository {
   constructor(private readonly db: Database) {}
 

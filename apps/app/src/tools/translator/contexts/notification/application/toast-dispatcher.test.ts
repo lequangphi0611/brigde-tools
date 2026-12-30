@@ -71,6 +71,23 @@ const insert = (issueId: string, status: string, createdAt = "2026-01-01T00:00:0
   db.raw.prepare("INSERT INTO toast (project_id, issue_id, kind, status, created_at, updated_at) VALUES ('p', ?, 'new_issue', ?, ?, ?)").run(issueId, status, createdAt, createdAt);
 const status = (issueId: string) => db.raw.prepare("SELECT status, last_error FROM toast WHERE issue_id = ?").get(issueId);
 
+describe("221 báo toast hỏng", () => {
+  it("gửi hỏng: một lỗi hệ thống không của ai, kèm mã lý do; gửi được thì không báo", async () => {
+    const reported: unknown[] = [];
+    const reporting = (over: Partial<ConstructorParameters<typeof ToastDispatcher>[0]> = {}) =>
+      new ToastDispatcher({
+        repository: repo, reader, notifier: probe, unitOfWork: new SqliteUnitOfWork(db), clock, baseUrl: "http://localhost:4317",
+        log: () => {}, classifyStorageError: classifyStorageFailure, errors: { report: (e) => void reported.push(e) }, ...over,
+      });
+    insert("A", "pending");
+    await reporting().drain();
+    expect(reported).toEqual([]);
+    insert("B", "pending");
+    await reporting({ reader: { read: () => undefined } }).drain();
+    expect(reported).toEqual([{ kind: "system", tool: "translator", code: "toast_failed", detail: "content_missing", source: "toast", userId: null }]);
+  });
+});
+
 describe("AC-9 khởi động: gửi pending, không gửi lại sending", () => {
   it("A pending gửi một lần, B sending -> failed interrupted, C sent / D failed không đổi", async () => {
     insert("A", "pending");

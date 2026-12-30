@@ -44,8 +44,9 @@ Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (202
 **Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113 và 204 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
 
-**Trước 206f (đề xuất, chờ user):** PR #59 đã merge vào main với migration 0053 tới 0056, trùng số với 0054, 0055, 0056 của nhánh này. Merge main, đổi số migration (và ADR nếu trùng), chạy lại verify.
-**Cho 206f:** bundle worklog-assistant 289,3/290 kB, phải nâng tiếp; bảng nháp đã có câu tối thiểu cho `waiting_idle`, `running`, `retrying`, `done`. Container không có lệnh `ip`: bật `lo` trong `unshare -n` bằng ioctl Python.
+**Merge main (user cho 2026-12-30):** PR #59 đã vào nhánh; bốn migration chưa phát hành của nhánh đổi số 0053 tới 0056 thành 0057 tới 0060. Nhánh PR app-operations đang có 0057-member-message chưa merge: PR merge sau phải đổi số.
+**Mục `b` nhỏ còn thiếu cho sổ lỗi (221):** chuyển ngày worklog đã log (`move-logged-worklog.ts`) và hoàn tác (`undo-auto-log.ts`) trả 200 khi Jira từ chối hoặc không lưu được, nhưng chưa báo `ErrorReporter`. Tự lưu nháp (`PUT /drafts/:date`) đang được đếm là lượt thao tác (220): cần chốt có khai `notUserAction` không.
+**Cho 206f:** bundle worklog-assistant 291,4/295 kB; bảng nháp đã có câu tối thiểu cho `waiting_idle`, `running`, `retrying`, `done`. Container không có lệnh `ip`: bật `lo` trong `unshare -n` bằng ioctl Python.
 
 **Cho 207f:** hợp đồng và "Điều web phải lo" ở spec 207. Ba chỗ dễ sai: chỉ nói đã hoàn tác theo `status: "undone"` của từng dòng; đọc lại nháp mọi ngày trong `days`; `loggedLines` của kết quả không trừ dòng đã hoàn tác, xem khoá `undo`. Màn hoàn tác chưa có bản vẽ, mới chừa chỗ ở canvas 206. Kịch bản xoá của Jira giả: `deletes` ở `testing-harness.md`.
 **User chốt 2026-12-30 cho 205, 206:** dòng tool tự để ngày được tự log (205b bỏ nhánh `toDate` = `fromDate` của route); ticket ngoài rule không tự log; app tắt thì log bù trong 24 giờ.
@@ -108,11 +109,12 @@ Chưa duyệt:
 - 205, 206 (design đã duyệt; các con số này chưa hỏi riêng): đợi 5 phút không sửa rồi mới log; Jira lỗi thì thử lại mỗi 10 phút trong 1 giờ; ngưỡng đặt được 30m tới 12h, một số chung cho mọi ngày; mỗi ngày nháp chỉ tự chạy một lần, còn lại log tay; không dùng toast Windows.
 - 205: đề xuất story riêng đổi tên trang "Kết nối Jira" (giờ có cả nhắc giờ và tự log), gợi ý "Cài đặt của tôi".
 - 205f: đang tắt mà từng bật thì gạt công tắc là bật lại ngay, lời đồng ý hiện sẵn tại đó; bật lỗi thì khung có lời đồng ý vẫn mở để thử lại.
-- 205f: trần bundle worklog-assistant 280 lên 290 kB, CSS 34 lên 35 kB; đồ giả Jira sửa cho giống gateway thật khi không tới được.
+- 205f: trần bundle worklog-assistant 280 lên 295 kB (gồm 2 kB phần chung từ main), CSS 34 lên 35 kB; đồ giả Jira sửa cho giống gateway thật khi không tới được.
 - 205f, câu mới ngoài bản vẽ: "Chưa tắt được", "Chưa giữ được, thử lại.", "Chưa bỏ giữ được, thử lại.", "Chưa ẩn được, thử lại.", "Đang lưu…".
 - 205f, từ dùng thử, chưa sửa: trang ngày không nói gì về tự log (đúng D-8, xem lại sau 206f); "Đủ giờ" không nói đã cộng giờ có trên Jira; "Giữ lại" nằm sau nút bút; khối cài đặt ở cuối trang "Kết nối Jira" nên khó tìm.
 
 ## Việc user phải làm tay
+- DB nào đã chạy thử nhánh này trước khi đổi số migration (2026-12-30) thì phải xoá: app sẽ tưởng migration cùng số của main đã chạy rồi.
 - 202: DB nào đã chạy thử bản 202b (ead113b5 tới 2861e27a) thì bấm "Chat mới" hoặc xoá DB thử.
 - 202: thử với AI thật khoảng 10 tin: nhiều việc một ngày, "sáng…, chiều…", "hqua", gõ không dấu, "mấy hôm nay", "à hôm qua nhé" sau khi quên ngày; xem bot có còn hỏi lại ngày không.
 - 201: mở một ngày có nhiều ticket trên Jira thật, xem title hiện sau bao lâu; thử một mã không tồn tại và một ticket không có quyền xem.

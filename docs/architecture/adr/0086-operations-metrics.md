@@ -1,0 +1,80 @@
+# ADR-0086: Số đo vận hành: đo gì, giữ bao lâu, ranh giới riêng tư
+
+- Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
+- Ngày: 2026-12-29
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222").
+- Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
+
+## Bối cảnh
+Admin cần biết ai dùng tool nào, app có bao nhiêu người dùng cùng lúc, lỗi gì xảy ra, để quyết định tối ưu gì và có mời thêm người được không. Hiện app chỉ có lần đăng nhập cuối (phiên sống 30 ngày nên không nói lên việc có dùng hay không) và số request trong 60 giây gần nhất, giữ trong RAM.
+
+User chọn **mức B**: số đếm theo người, tool, ngày; chi tiết từng lần chỉ ghi cho lỗi. Không chọn mức C (nhật ký từng thao tác).
+
+## Quyết định
+1. **Context nền tảng mới `contexts/monitoring`** (tên trong docs: Số đo vận hành). Không dùng lại `Operations`: tên đó là phần kiểm môi trường của translator. Context không import tool, `server/` hay context khác; id tool và id người dùng là dữ liệu mờ truyền vào.
+2. **Lượt dùng** gồm hai số đếm riêng: **lượt mở** (web báo khi mở màn hình lúc tab đang hiện) và **lượt thao tác** (server tự đếm route ghi trả 2xx). Web không báo thao tác, nên không có cách nào đếm hai lần, và không phải gắn mã đo vào từng nút.
+3. **Request nền không tính.** `GET` không bao giờ tính. Route ghi mà web tự gọi, không do người dùng bấm, khai cờ `notUserAction` ngay chỗ đăng ký route. Route `POST` chỉ kiểm tra để hiện hộp thoại và route cấu hình của admin (mang id tool nhưng nằm ở khu Quản trị) cũng khai cờ này.
+4. **Chỉ lưu ngày, không lưu giờ, theo người.** Một hàng mỗi (ngày VN, người, tool). Không màn hình nào, không issue nào, không địa chỉ.
+5. **Số người dùng cùng lúc** là số người khác nhau có lượt dùng trong 5 phút gần nhất, tính trong RAM. DB chỉ giữ số cao nhất mỗi ngày và giờ đạt số đó, không kèm tên.
+6. **Giữ 365 ngày**, tự xoá ở lượt dùng đầu tiên của mỗi ngày. Không cần tiến trình nền: app không có ai dùng thì cũng không có gì mới để dọn.
+7. **Số đo không được làm hỏng việc chính.** Ghi hỏng thì bỏ lượt đó, in một dòng log, response giữ nguyên. Ghi thẳng vào DB trong một transaction riêng, sau khi route đã ghi xong phần của nó. Cách này chỉ dành cho lượt dùng, vì lượt dùng do người bấm nên thưa.
+8. **Không phát tín hiệu đẩy** cho lượt dùng: tín hiệu sẽ cho tab admin biết ai vừa làm gì, và làm mọi tab tải lại vô ích.
+
+## Bổ sung 221: lỗi của app (2026-12-29)
+9. **Bốn loại:** app tự hỏng, hệ ngoài hỏng, trang web hỏng ở máy người dùng, người dùng thao tác bị từ chối. Chỉ lưu giờ, người, tool, loại, mã, chỗ xảy ra. Mọi mã đi qua một khuôn `snake_case`; thứ không đúng khuôn bị bỏ, nên thông điệp lỗi, tên hay nội dung không vào được dù nơi báo có sơ ý.
+10. **Hai nguồn.** Móc bao quanh mọi route đọc response lỗi và lỗi bị ném. Việc không hiện ra ở response thì tự báo qua port `ErrorReporter` (`shared/ports`), vì tool không import được context gốc. Cổng Jira được bọc để báo thay cho use case: nhiều use case nuốt lỗi Jira rồi trả 200. Người và chỗ xảy ra lấy từ request đang xử lý (`AsyncLocalStorage`); việc chạy nền phải khai rõ, vì timer do một request đánh thức cũng thừa kế request đó. Việc nền gọi nhiều hệ ngoài cho một người thì chạy trong `within({ source, userId }, …)`: lỗi bên trong thuộc về người và chỗ đó (tự log, 206).
+11. **Gom RAM rồi ghi,** khác mục 7: lỗi hay được báo từ trong transaction của việc khác, và lúc DB bị khoá là lúc nhiều lỗi nhất. Một giây sau lỗi đầu tiên thì ghi cả nhóm; hỏng thì giữ lại, thử lại sau 5, 30, rồi mỗi 60 giây. Trần 500 dòng chờ.
+12. **Dòng chi tiết gộp lần lặp** trong 10 phút, tối đa 300 dòng mỗi người mỗi ngày, giữ 30 ngày. Số đếm theo (ngày, người, tool, loại, mã) giữ 365 ngày và không có trần.
+13. **Web chỉ gửi mã trong danh sách và vị trí trong file JS đã build.** Không nhận chữ tự do. Vị trí là vị trí trong code của app, không phải màn hình hay dữ liệu.
+
+Đã loại:
+- **Chỉ đọc response:** sót mọi chỗ route trả 200 dù Jira hỏng.
+- **Bọc mọi cổng hệ ngoài:** GitHub, Slack và AI có thử lại nhiều lần bên trong; ghi từng lần gọi thì ra lỗi không ai gặp. Tỷ lệ lần gọi hỏng là việc của 222.
+- **Đọc lại file log:** log đã có mã, nhưng dạng dòng đổi theo từng tool và file bị cắt.
+
+Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) thì mất lỗi của khoảng một giây cuối, lâu hơn nếu DB đang hỏng. Route mới không phải khai gì; mã lỗi hệ ngoài mới của route phải thêm vào `EXTERNAL_CODES`, quên thì response 5xx bị tính là app hỏng còn 4xx là lỗi thao tác.
+
+## Bổ sung 222: tốc độ và máy (2026-12-29)
+14. **Tốc độ không gắn với ai.** Một chuỗi số đo là (loại, tool, tên): route, hệ ngoài, hoặc hàng chờ. Chỉ giữ số đếm, tổng, lâu nhất và số lần chậm hơn 1, 2, 3, 5, 10 giây. Không lưu từng lần. Lưu nhiều mốc vì admin chỉnh được ngưỡng "chậm", mà số đã gộp thì không tính lại được.
+15. **Thời gian của route trừ lúc chờ hệ ngoài,** tính tự động: mọi cổng GitHub, Jira, Slack, AI được bọc ở `composition-root.ts` qua port `ExternalCalls`, và biết request nào đang chờ nhờ `AsyncLocalStorage`. Không route nào phải khai "có chờ Jira".
+16. **App đứng được đo riêng.** Node chạy một luồng và SQLite đồng bộ: một việc nặng làm các request khác chờ trước khi đồng hồ của chúng chạy. Đo độ trễ của vòng lặp sự kiện (`monitorEventLoopDelay`) và ghi lần lâu nhất mỗi 5 phút.
+17. **Một nhịp 5 phút** đọc máy, hỏi job dịch đang chờ lâu nhất, rồi ghi mọi số đang gộp trong RAM. App bị dừng cứng (deploy và dừng trên Windows, ADR-0026) thì mất tối đa 5 phút số liệu. DB hỏng thì giữ trong RAM tới nhịp sau.
+18. **Đọc máy qua port `MachineProbe`,** adapter chỉ dùng API có sẵn của Node (`os`, `fs.statfs`, `perf_hooks`), không gói ngoài, không chạy lệnh của hệ điều hành. CPU và RAM là của cả máy; riêng RAM có thêm phần của app.
+19. **Giữ** theo giờ 30 ngày, theo ngày và số của máy 365 ngày.
+
+Đã loại:
+- **Khai cờ "chờ hệ ngoài" ở từng route:** dễ quên khi thêm route, và bỏ mất phần app tự làm chậm trong chính route đó.
+- **Ghi thời gian theo người dùng:** vượt mức B user đã chọn, và tốc độ là chuyện của app.
+- **Lấy thời gian chờ dịch từ `created_at`:** job lỗi được dịch lại giữ `created_at` cũ nên sẽ ra "chờ ba ngày". Thêm cột `waiting_since`.
+- **Đọc CPU, RAM, ổ đĩa theo giờ:** epic chỉ cần theo ngày để so trước và sau khi thêm người.
+
+Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và mọi lần chờ vì hệ ngoài mà không phải lần gọi (đợi `Retry-After`, chờ tiến trình con, dùng chung lần gọi của request khác) phải bọc bằng `waitedCall`. Quên thì lúc chờ đó bị tính là app chậm. Trên macOS, RAM đang dùng có thể cao hơn thực tế vì Node không trừ phần hệ điều hành giữ tạm.
+
+## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
+- Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
+- 222 phải gộp trong RAM theo giờ rồi mới ghi: `GET` hỏi lại định kỳ nhiều hơn lượt dùng rất nhiều. Tách riêng các route chờ GitHub hay AI, nếu không ngưỡng "chậm hơn 2 giây" luôn vượt.
+- `POST /api/usage` đứng ngoài thống kê lỗi và tốc độ.
+- Móc quanh route không được đọc `c.req.raw.signal`: thân chưa ai đọc thì node-server kẹt việc xả thân và request kế tiếp trên cùng kết nối bị đứt. Cần biết người dùng đã bỏ request thì hỏi socket (`clientGone` ở `error-api.ts`).
+- Đã có sẵn từ 221: móc `ApiAround` của `createApiRouter` (chỉ nhận một móc; thêm móc thứ hai thì gộp như `afterWrites`), và lớp bọc cổng Jira ở `composition-root.ts`.
+
+## Phương án đã loại
+- **Đếm số kết nối đẩy (SSE) làm "cùng lúc":** tab để quên cả ngày vẫn có kết nối, trái luật "tab để quên không tính".
+- **Đếm mọi request:** phần lớn request là hỏi lại định kỳ, không nói lên việc có người dùng.
+- **Gộp trong RAM rồi ghi mỗi phút:** ít lần ghi hơn, nhưng cần thêm tiến trình, mất số khi app tắt đột ngột, và trang admin phải đợi. Với 50 người thì mỗi giây chỉ vài lượt.
+- **Web gửi cả thao tác:** phải sửa mọi màn, dễ quên khi thêm nút mới.
+- **Bảng "lần dùng cuối" giữ mãi:** giữ quá 12 tháng, trái mốc user đã chốt.
+
+## Hệ quả
+- Người mở một màn hình rồi chỉ đọc lâu được tính một lượt, và sau 5 phút không còn tính là "đang dùng". Số cùng lúc vì vậy hơi thấp hơn thực tế, nhưng so được giữa các ngày.
+- Người dùng lần cuối cách đây hơn 365 ngày thì không còn hàng nào. Trang Mức sử dụng (224) phải phân biệt với "chưa bắt đầu" bằng ngày được cấp quyền.
+- App chạy lại thì danh sách "đang dùng" bắt đầu từ 0; số cao nhất đã ghi của ngày vẫn giữ.
+- Tiến trình khác giữ khoá ghi DB (vd lệnh `service user`) thì một lượt dùng có thể chặn cả app tới 5 giây (`busy_timeout`) rồi mới bỏ, như mọi route ghi khác. Khác trước ở chỗ mở màn hình nay cũng ghi. Hiếm, chấp nhận.
+- Thêm route ghi mà web tự gọi thì phải khai `notUserAction`; quên thì số thao tác cao hơn thật, không test nào bắt được.
+- Ngay sau 0 giờ, số cùng lúc của ngày mới vẫn tính người dùng lúc 23:57, nên có thể lớn hơn số người có hàng trong ngày đó.
+- Lượt thao tác không so được giữa các tool; so bằng số người và số ngày có dùng.
+- Số đo nằm trong bản sao lưu DB như mọi bảng khác (ADR-0062).
+
+## Khi nào phải đổi
+- Dùng thật thấy mức B không đủ để tìm nguyên nhân: hỏi user trước khi sang mức C.
+- Ghi số đo chiếm phần đáng kể thời gian xử lý (222 đo được): chuyển sang gộp trong RAM.
+- App chạy nhiều process: danh sách "đang dùng" trong RAM không còn đúng.

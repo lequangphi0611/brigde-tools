@@ -35,6 +35,17 @@ describe("030 AC-4 SqliteUserAccessRepository", () => {
     expect(repo.grantsOf(1)).toEqual([{ tool: "translator", projects: [] }]);
   });
 
+  it("sửa quyền: tool đã có giữ ngày cấp cũ, tool mới lấy giờ này, thu hồi rồi cấp lại là ngày mới (220)", () => {
+    const grantedAt = () => db.raw.prepare("SELECT tool, granted_at FROM user_tool_grant ORDER BY tool").all();
+    const [LATER, LAST] = ["2026-12-20T00:00:00.000Z", "2026-12-21T00:00:00.000Z"];
+    repo.replaceGrants(1, [{ tool: "translator", projects: ["org:a/9"] }], T);
+    repo.replaceGrants(1, [{ tool: "translator", projects: [] }, { tool: "alpha", projects: null }], LATER);
+    expect(grantedAt()).toEqual([{ tool: "alpha", granted_at: LATER }, { tool: "translator", granted_at: T }]);
+    repo.replaceGrants(1, [{ tool: "alpha", projects: null }], LATER);
+    repo.replaceGrants(1, [{ tool: "translator", projects: [] }], LAST);
+    expect(grantedAt()).toEqual([{ tool: "translator", granted_at: LAST }]);
+  });
+
   it("quyền của tài khoản khác không bị đụng", () => {
     new SqliteUserAccountRepository(db).add({ username: "N", usernameKey: "n", role: "member", passwordHash: "h", createdAt: T });
     repo.replaceGrants(1, [{ tool: "translator", projects: ["p"] }], T);

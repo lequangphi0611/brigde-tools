@@ -278,7 +278,7 @@ Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần
 - [x] 1. App tắt lúc tới giờ: **log bù trong 24 giờ**, quá hạn thì báo lỡ (user 2026-12-30).
 
 ## Kế hoạch implement
-206b (xong): migration 0055 → dấu chưa rõ và ý định ghi (AC-9) → tách `DraftBatchWriter` khỏi `LogDraftBatch` → `autoLogDueOf`, `AutoLogClaims` nối vào lịch và ngày nghỉ → `RunAutoLog`, `AutoLogLoop` → kết quả, nhìn trước, HTTP, harness.
+206b (xong): migration 0059 → dấu chưa rõ và ý định ghi (AC-9) → tách `DraftBatchWriter` khỏi `LogDraftBatch` → `autoLogDueOf`, `AutoLogClaims` nối vào lịch và ngày nghỉ → `RunAutoLog`, `AutoLogLoop` → kết quả, nhìn trước, HTTP, harness.
 206f: banner, trang ngày, bảng nháp, e2e AC-1 tới AC-12. Trang báo "còn dở" cho app (phản biện 5) không làm.
 
 | AC | Unit |
@@ -299,6 +299,6 @@ Chưa có ở số đo: lần bị cắt ngang (`stopped=interrupted`) luôn ghi
 | 2 Góp ý bản vẽ 1 | 2026-12-30 | User: chữ quá nhiều, UI chưa tối ưu. **Chưa duyệt.** Bản vẽ 2 đang làm, xem Workflow log 205 |
 | 2 Design bản 2 | 2026-12-30 | Cùng canvas, **chờ user duyệt**; câu hỏi và AC cần chỉnh: Workflow log 205 |
 | 1, 2 Duyệt | 2026-12-30 | User duyệt bản vẽ 2; bấm "Xem" coi như đã xem. AC-5, 7, 8, 11, 12 chỉnh theo bản ngắn. Phần spec còn lại orchestrator duyệt theo quyền uỷ. Kế: 206b sau 205b |
-| 3–5 Backend (206b) | 2026-12-30 | Phiên duet: AC-1 tới AC-14 phần server, migration 0055, hợp đồng API cho 206f. Typecheck, unit, khoá e2e, migration, bundle xanh. **e2e chưa chạy** (phiên không có Chromium), chưa thử với Jira thật |
+| 3–5 Backend (206b) | 2026-12-30 | Phiên duet: AC-1 tới AC-14 phần server, migration 0059, hợp đồng API cho 206f. Typecheck, unit, khoá e2e, migration, bundle xanh. **e2e chưa chạy** (phiên không có Chromium), chưa thử với Jira thật |
 | 6 Review (206b) | 2026-12-30 | Độc lập: 2 must-fix, 3 should-fix, 3 nit. Đã sửa cả 5 điểm đầu: hộp log tay mở từ trước gửi lại dòng vừa thành chưa rõ; nháp hỏng của một người chặn mọi người; token bị xoá lúc đang đọc Jira; lịch đổi giữa lúc chạy rồi Jira lỗi; AI gộp dòng làm mất dấu. Hai nit đã sửa, còn `guessed` của lần bị cắt ngang. Lần hai trên bản sửa: APPROVE, sửa thêm ca AI tách dòng hay đổi ticket |
 | User duyệt điểm tự chốt 206b | 2026-12-30 | "Duyệt cả 25" (chung 205b, 206b, 207b): 10 điểm của 206b giữ nguyên. Danh sách ở file chiến dịch |

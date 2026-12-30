@@ -1,5 +1,6 @@
 import type { ChangeSignals } from "../../../../../shared/ports/change-signals.port.ts";
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import type { JiraGateway } from "../../../shared/ports/jira-gateway.port.ts";
 import { autoLogDayPlanOf, autoLogLinesOf, isCleanLine, type AutoLogJiraFacts, type AutoLogLine } from "../domain/auto-log-plan.ts";
@@ -49,7 +50,13 @@ export interface RunAutoLogDeps {
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   readonly log: (line: string) => void;
+  /** Báo lỗi bất ngờ (221). */
+  readonly errors?: ErrorReporter;
+  /** Chạy một ngày của một người trong chỗ báo lỗi riêng (221): Jira hỏng hay dòng bị từ chối thuộc về người đó, mỗi lỗi một lần. */
+  readonly within: <T>(at: { readonly source: string; readonly userId: number }, run: () => Promise<T>) => Promise<T>;
 }
+
+const SOURCE = "auto-log";
 
 /** Lỗi chung của một người trong một vòng: các ngày sau của họ không hỏi Jira nữa (206 AC-12). */
 type Fault = "connection" | "jira";
@@ -104,7 +111,8 @@ export class RunAutoLog {
       if (run === null || run.status !== "waiting" || (run.nextTryAt !== null && Date.parse(run.nextTryAt) > this.deps.clock.now().getTime())) continue;
       let fault: Fault | null;
       try {
-        fault = await this.step(run, faults.get(run.userId) ?? null);
+        const step = () => this.step(run, faults.get(run.userId) ?? null);
+        fault = await this.deps.within({ source: SOURCE, userId: run.userId }, step);
       } catch {
         fault = null; // lỗi bất ngờ của riêng ngày này
         this.failed(run.userId);
@@ -124,6 +132,7 @@ export class RunAutoLog {
 
   /** Lỗi bất ngờ: message có thể chứa nội dung nháp, chỉ in id. */
   private failed(userId: number): void {
+    this.deps.errors?.report({ kind: "system", tool: "worklog-assistant", code: "auto_log_failed", source: SOURCE, userId });
     this.deps.log(`[worklog] AUTO_LOG_FAIL internal user=${userId}`);
   }
 

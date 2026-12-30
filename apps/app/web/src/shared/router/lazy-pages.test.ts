@@ -1,6 +1,6 @@
 import { createElement, type ComponentType } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { lazyPages, PageLoadError } from "./lazy-pages.ts";
+import { lazyPages, pageLoadFailed, PageLoadError } from "./lazy-pages.ts";
 
 type Lazy = ComponentType & { preload: () => Promise<void> };
 const Page = () => createElement("p");
@@ -32,8 +32,10 @@ describe("lazyPages (199)", () => {
     const component = lazyPages(load)("Page") as unknown as Lazy;
     expect(load).not.toHaveBeenCalled();
     await component.preload();
+    expect(pageLoadFailed(component)).toBe(true);
     fail = false;
     await component.preload();
+    expect(pageLoadFailed(component)).toBe(false);
     expect((component as unknown as (p: object) => { type: unknown })({}).type).toBe(Page);
   });
 });

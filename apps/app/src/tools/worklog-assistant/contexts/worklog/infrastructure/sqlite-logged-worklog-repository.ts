@@ -72,7 +72,7 @@ const UNDO_UNSURE = `(e.undo = 'deleting'
   AND EXISTS (SELECT 1 FROM worklog_draft_entry d WHERE d.id = e.undo_entry_id AND d.owner_user_id = e.owner_user_id AND d.uncertain = 1)
   AND NOT EXISTS (SELECT 1 FROM worklog_log_batch b WHERE b.owner_user_id = e.owner_user_id AND b.sending_entry_id = e.undo_entry_id))`;
 
-/** Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026, 096 D-10; 0055, 206; 0056, 207). Chỉ composition root dựng. */
+/** Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026, 096 D-10; 0059, 206; 0060, 207). Chỉ composition root dựng. */
 export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
   constructor(private readonly db: Database) {}
 

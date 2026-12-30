@@ -459,9 +459,9 @@ export interface LogLineCheckDto {
   /** 097: luôn có, tối đa 3 mục, thứ tự server. */
   readonly duplicates: readonly DuplicateDto[];
   /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
+  readonly dateGuessed?: true;
   /** (205) Dòng đang giữ lại: log tay vẫn ghi, hộp chỉ gắn nhãn nhắc. */
   readonly held?: true;
-  readonly dateGuessed?: true;
 }
 
 export interface LogPreviewDayDto {

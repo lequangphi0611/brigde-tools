@@ -39,3 +39,9 @@
 
 ## Bổ sung 120a (ADR-0056)
 - Bỏ project từ UI ("gỡ board", board nguồn `app`): `removed_at` + `baselined_at = NULL` như bỏ, **và** xoá dữ liệu của issue chỉ thuộc board; issue còn trên board đang theo dõi khác giữ (QĐ 5 project gốc không đổi). Đồng bộ `config.json` (QĐ 2) không đổi: bỏ qua cấu hình vẫn không xoá dữ liệu; board nguồn `config` không gỡ từ UI.
+
+## Bổ sung 229 (`docs/features/229-issue-closed-since/spec.md`)
+- Lưu **"Đóng từ lúc"** (`issue.closed_since`) theo đóng hiệu lực, vì nội dung và bản dịch lưu theo issue và 230 dọn theo issue.
+- Giờ lấy từ `Clock` khi app thấy, không phải `closedAt` của GitHub: đóng theo cột của board thì GitHub không có giờ. Issue đã đóng từ trước tính từ lần khởi động đầu tiên (`StartClosedSince`), không đoán ngược. Mọi chỗ không chắc đều chọn mốc muộn hơn.
+- Đặt mốc lúc khởi động chứ không trong migration: thời gian lưu phải lấy từ `Clock` (ADR-0008). Không chờ lần quét, vì issue đã rời board không bao giờ được quét lại.
+- Loại: mốc theo từng board (`project_issue`): phải suy lại khi board bị gỡ, rời, đổi quy tắc, mà không ai cần số đó.

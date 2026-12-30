@@ -1,4 +1,5 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { UNSUPPORTED_QUESTION } from "../domain/chat-question.ts";
 import { chatTableOf, parseChatText, MAX_CHAT_MESSAGE_LENGTH, type AssistantPayload } from "../domain/chat-thread.ts";
@@ -37,6 +38,8 @@ export interface SendChatMessageDeps {
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   readonly log: (line: string) => void;
+  /** Báo nháp quá trần prompt (221): response nói `ai_failed` như khi AI hỏng. Lời gọi AI hỏng thì adapter tự báo. */
+  readonly errors?: ErrorReporter;
   /** Đồng hồ đo thời lượng lượt cho dòng log (mặc định `performance.now`); test cài để dòng log ổn định. */
   readonly elapsedMs?: () => number;
   /** 096 D-8: lô log của người này đang chạy → bước áp thao tác trả `batch_in_progress`, không lưu gì. Composition root luôn nối. */
@@ -204,6 +207,7 @@ export class SendChatMessage {
     if (!prompt.ok) {
       // Riêng nháp ngày của bảng đã quá trần prompt: không gọi AI; người dùng thấy lỗi `ai_failed failed` có sẵn, dòng log ghi mã riêng.
       counter.logCode = prompt.error;
+      this.deps.errors?.report({ kind: "system", tool: "worklog-assistant", code: "ai_failed", detail: prompt.error, userId });
       return { ok: false, error: "ai_failed", reason: "failed" };
     }
     counter.examples = examples.length;

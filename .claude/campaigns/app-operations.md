@@ -1,0 +1,85 @@
+# Campaign app-operations
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: user merge PR #59 và deploy; rồi 7 (223b, duet).
+- Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
+- Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
+- Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
+- Nhánh: `claude/great-thompson-r5cdl9` · PR đợt 1: #59 (nháp) · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
+- Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi ngoài epic; thêm dependency; tới mục của user hoặc của phiên kia.
+
+## Hai phiên (quy ước tạm, không chép vào CLAUDE.md, skill hay docs)
+Trước mỗi mục: `git fetch`, `git pull` nhánh trên. Biết mình là phiên nào bằng cách thử mở Chromium của Playwright.
+- **Claude duet (không Chromium): mục `b`** = spec, domain, application, port và fake, migration, route, ADR. Bỏ design, e2e, dùng thử. Không đụng `e2e/` hay `apps/app/web/`. Spec viết cả AC của phần `f` và phải có mục "Hợp đồng API". Verify = `pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm migrations:check`; xem CI của PR trước khi đóng mục, chưa có kết quả thì ghi "e2e chưa chạy" vào Workflow log. Có review độc lập trước khi đóng.
+- **Claude Code (có Chromium): mục `f`** = design (từ canvas của epic), e2e và khoá, frontend, `user-tester` thử luồng thật trên app giả, `designer` soát màn thật, chụp màn gửi user, "Có gì mới", đóng story. Trước mục `f` đầu tiên của mỗi đợt: chạy `pnpm verify` để bắt lỗi do các mục `b`.
+- **`f` cần đổi backend:** thiếu nhỏ trong hợp đồng thì tự sửa, ghi Workflow log; đổi hợp đồng hay domain thì thêm mục `b` mới cho duet.
+- **Nhánh của duet:** push thẳng vào nhánh chung. Môi trường không cho thì push nhánh của mình, ghi tên nhánh vào Workflow log; user báo tên nhánh cho phiên `f` để merge về.
+- **Gặp mục không thuộc phiên mình:** commit, push, dừng, không hẹn giờ. Báo user: vừa xong gì, mục kế, phiên nào chạy, lệnh cần gõ.
+
+## Thứ tự
+Mọi mục chạy bằng `/feature <số>`.
+
+| # | Mục | Phiên | Trạng thái | Commit đóng |
+|---|---|---|---|---|
+| | **Đợt 1: bắt đầu đo** | | | |
+| 1 | 220b đếm lượt dùng (kèm ADR đo gì, giữ bao lâu) | duet | ✅ (story còn mở, đóng ở 220f) | 81071972 |
+| 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | ✅ (story còn mở, đóng ở 221f) | d9946dfa |
+| 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
+| 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
+| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | ✅ (story đóng) | 4d9289ee |
+| 6 | 221f báo trang web hỏng | Claude Code | ✅ (story đóng) | a3d51d41 |
+| – | Deploy để số liệu bắt đầu tích | user | **kế tiếp** | |
+| | **Đợt 2: nhìn thấy và báo được** | | | |
+| 7 | 223b nhắn tin | duet | **kế tiếp** | |
+| 8 | 224b, 225b, 226b API ba trang | duet | chờ (1–3) | |
+| 9 | 227b việc cần xử lý, thông báo việc nặng | duet | chờ (8) | |
+| 10 | 223f | Claude Code | chờ (7) | |
+| 11 | 224f | Claude Code | chờ (8, 10) | |
+| 12 | 225f | Claude Code | chờ (8, 10) | |
+| 13 | 226f | Claude Code | chờ (8, 10) | |
+| 14 | 227f | Claude Code | chờ (9, 11–13) | |
+| – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
+| | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
+| 15 | 228b, 018b | duet | chờ | |
+| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229) | duet | chờ (4, 15) | |
+| 17 | 228f, 018f | Claude Code | chờ (15) | |
+| 18 | 230f | Claude Code | chờ (16, 17) | |
+| | **Đợt 4: góp ý** | | | |
+| 19 | 232b | duet | chờ (7) | |
+| 20 | 232f | Claude Code | chờ (19) | |
+
+## Hẹn kế
+Không hẹn. Đợt 1 xong. User merge PR #59 và deploy; phiên duet gõ `/campaign resume app-operations` để làm 223b.
+
+## Cần user xác nhận cuối chiến dịch
+- 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
+- 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
+- 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
+- Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
+
+## User đã duyệt
+Đợt 1, phần `b`: user duyệt cả 22 điểm dưới đây (2026-12-30: "Duyệt cả 22"). Đổi điểm nào thì phải hỏi lại.
+- 220: web chỉ báo mở màn hình, server tự đếm thao tác; người mở một màn rồi đọc lâu chỉ tính một lượt.
+- 220: "cùng lúc" = có lượt dùng trong 5 phút gần nhất; tab để quên không tính nên số hơi thấp hơn thực tế.
+- 220: việc ở khu Quản trị, gỡ board và sửa quy tắc đóng không tính là dùng tool.
+- 220 (sửa kèm, Identity): lưu quyền của member không còn làm mới ngày cấp của tool đã có. Ngày cấp đã bị ghi đè trước lần deploy này thì không khôi phục được.
+- 221: không ghi khi người dùng xem thứ không có hoặc gõ sai lúc xem, khi chưa đăng nhập, thiếu quyền, hay đăng nhập sai. Chỉ ghi lần bấm làm việc gì đó mà bị từ chối.
+- 221: token GitHub hoặc Jira, key AI riêng, số ticket bị từ chối thì tính là lỗi thao tác của người đó, không tính GitHub, Jira hay AI hỏng.
+- 221: job dịch đang tự thử lại thì chưa ghi, hết lượt thử mới ghi; job chờ key AI thì ghi ngay.
+- 221: cùng một lỗi của cùng một người trong 10 phút gộp thành một dòng có số lần; mỗi người tối đa 300 dòng chi tiết mỗi ngày, số đếm theo ngày vẫn tăng.
+- 221: báo trang web hỏng lưu thêm vị trí trong file JS của app (tên file, dòng, cột), không lưu câu báo lỗi.
+- 221: lỗi giữ trong RAM khoảng một giây rồi mới ghi. Dừng hoặc deploy trên Windows tắt app ngay nên có thể mất lỗi của giây cuối.
+- 222: thời gian của app không gồm lúc chờ GitHub, Jira, Slack, AI. Jira chậm thì tính cho Jira.
+- 222: lần gọi bị từ chối vì token hay key riêng của người dùng không tính là hệ ngoài hỏng; tài khoản GitHub và key AI chung bị từ chối thì tính. Bị bảo gọi chậm lại thì đếm riêng, không tính là hỏng.
+- 222: thời gian chờ dịch không gồm lúc app tắt, máy ngủ, hay admin tạm dừng hàng đợi. Job lỗi được dịch lại thì tính từ lúc bấm.
+- 222: ngưỡng "chậm" sau này chỉ chỉnh được theo các mốc 1, 2, 3, 5, 10 giây.
+- 222: đo thêm lần app đứng lâu nhất mỗi 5 phút (không có trong epic), vì lúc app bận thì từng request không tự thấy mình phải chờ.
+- 222: số theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. CPU và RAM là mức cao nhất trong ngày; CPU tính trung bình 5 phút.
+- 222: số đo gộp trong RAM, 5 phút ghi một lần. Dừng hoặc deploy trên Windows có thể mất 5 phút cuối.
+- 229: "đóng" tính theo issue: còn mở ở một board đang theo dõi thì chưa tính là đóng, dù board khác đã đóng.
+- 229: lấy lúc app thấy issue đóng, không lấy giờ đóng trên GitHub (kéo vào cột Done thì GitHub không có giờ). Nên có thể trễ hơn thực tế, tối đa một lần quét hoặc bằng khoảng app tắt.
+- 229: issue đã đóng từ trước tính từ lần app khởi động đầu tiên sau khi deploy, kể cả issue đã rời board. Bật dọn 30 ngày thì sớm nhất 30 ngày sau deploy mới có issue cũ tới hạn, và chúng tới hạn cùng một ngày.
+- 229: comment mới trên issue đang đóng không làm tính lại từ đầu; chỉ mở lại mới tính lại.
+- 229: issue rời board lúc đang đóng vẫn giữ mốc. App không biết issue đó có được mở lại trên GitHub không, nên 230 phải hỏi lại GitHub trước khi dọn loại này.
+
+## Việc user phải làm tay
+- Deploy sau đợt 1. Sau đó thử trên Chrome/Edge thật: rời tab hơn 5 phút rồi quay lại, app vẫn dùng bình thường.
+- Bật dọn dữ liệu lần đầu trên máy thật, sau khi xem danh sách.

@@ -60,7 +60,7 @@ describe("095 SqliteDraftRepository (D-9, AC-14)", () => {
     expect(repo.entriesBetween(8, YESTERDAY, TODAY)).toEqual([]);
   });
 
-  it("202: ghi và đọc lại dấu ngày đoán; dòng chèn không khai cột (từ trước 0053) → ngày rõ", () => {
+  it("202: ghi và đọc lại dấu ngày đoán; dòng chèn không khai cột (từ trước 0057) → ngày rõ", () => {
     const [[id = 0] = []] = repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0, { dateGuessed: true })] }], T0);
     expect(repo.entriesOfDates(7, [TODAY]).map((e) => e.dateGuessed)).toEqual([true]);
     repo.writeDays(7, [{ date: TODAY, version: 2, entries: [w(id, TODAY, 0)] }], T0);

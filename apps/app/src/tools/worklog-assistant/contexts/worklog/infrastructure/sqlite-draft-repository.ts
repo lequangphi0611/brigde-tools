@@ -98,7 +98,7 @@ const entryOf = (row: EntryRow): DraftEntry => ({
   uncertain: row.uncertain === 1,
 });
 
-/** Bảng `worklog_draft_day`, `worklog_draft_entry` (migration 0025, 095 D-9; 0053, 202; 0054, 205; 0055, 206). */
+/** Bảng `worklog_draft_day`, `worklog_draft_entry` (migration 0025, 095 D-9; 0057, 202; 0058, 205; 0059, 206). */
 export class SqliteDraftRepository implements DraftRepository {
   constructor(private readonly db: Database) {}
 

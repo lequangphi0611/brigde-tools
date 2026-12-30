@@ -313,7 +313,7 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 
 ## Kế hoạch implement (205b)
 1. Domain: `auto-log-schedule.ts` (lịch, `autoLogAtOf`, `isAutoLogPassed`, lần kế tiếp), `auto-log-plan.ts` (`autoLogLinesOf`, trạng thái).
-2. Migration `0054-worklog-auto-log.sql`: cột `held`; bảng lịch, giờ theo thứ.
+2. Migration `0058-worklog-auto-log.sql`: cột `held`; bảng lịch, giờ theo thứ.
 3. `held` đi theo dòng qua sửa tay, AI, chuyển ngày; `POST /drafts/hold`; bỏ nhánh `toDate` = `fromDate`.
 4. `JiraReadCache`, `PreviewAutoLog`, `ReadAutoLogSchedule`, `SetAutoLogSchedule`; route; composition root.
 

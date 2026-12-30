@@ -1663,3 +1663,56 @@ describe("195 migration 0052 todo-doing", () => {
     db.close();
   });
 });
+
+describe("220 migration 0053 usage-counts", () => {
+  it("hai bảng STRICT, WITHOUT ROWID, không khoá ngoại; ràng buộc số và người", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, loadMigrations());
+    for (const table of ["usage_day", "usage_peak"]) {
+      expect((db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(table) as { sql: string }).sql).toContain("STRICT, WITHOUT ROWID");
+      expect(db.raw.prepare(`PRAGMA foreign_key_list(${table})`).all()).toEqual([]);
+    }
+    const pk = (db.raw.prepare("PRAGMA table_info(usage_day)").all() as Array<{ name: string; pk: number }>).map((c) => [c.name, c.pk]);
+    expect(pk).toEqual([["day", 1], ["user_id", 2], ["tool", 3], ["opens", 0], ["actions", 0]]);
+    expect(() => db.raw.exec("INSERT INTO usage_day (day, user_id, tool, opens, actions) VALUES ('2026-12-01', 0, 'todo', 1, 0)")).toThrow();
+    expect(() => db.raw.exec("INSERT INTO usage_peak (day, users, at) VALUES ('2026-12-01', 0, 't')")).toThrow();
+    db.close();
+  });
+});
+
+describe("222 migration 0055 speed-machine", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("ba bảng STRICT, WITHOUT ROWID; job đang có được lấy giờ hẹn thử lại, không có thì lần đổi gần nhất, làm lúc bắt đầu chờ", () => {
+    expect(all.find((m) => m.number === 55)?.name).toBe("0055-speed-machine");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(54));
+    db.raw.exec(`INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, created_at, updated_at)
+      VALUES ('p', 'A', 'queued', 0, 0, NULL, 't1', 't2'), ('p', 'B', 'queued', 0, 1, 't4', 't1', 't3')`);
+    expect(runMigrations(db, upTo(55))).toEqual([55]);
+    expect(db.raw.prepare("SELECT issue_id, created_at, waiting_since FROM job ORDER BY id").all()).toEqual([
+      { issue_id: "A", created_at: "t1", waiting_since: "t2" },
+      { issue_id: "B", created_at: "t1", waiting_since: "t4" },
+    ]);
+    for (const table of ["speed_hour", "speed_day", "machine_day"]) expect((db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(table) as { sql: string }).sql).toContain("STRICT, WITHOUT ROWID");
+    db.close();
+  });
+});
+
+describe("229 migration 0056 issue-closed-since", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("thêm cột closed_since NULL; hàng có sẵn giữ nguyên, issue đang đóng chưa có mốc", () => {
+    expect(all.find((m) => m.number === 56)?.name).toBe("0056-issue-closed-since");
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(55));
+    db.raw.exec("INSERT INTO tracked_project (id, owner, owner_type, number, seq) VALUES ('org:fake/1', 'fake', 'org', 1, 1)");
+    db.raw.exec("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('A', 'org:fake/1', 't', 1, 0), ('B', 'org:fake/1', 't', 0, 1)");
+    const before = db.raw.prepare("SELECT * FROM issue ORDER BY id").all() as object[];
+    expect(runMigrations(db, upTo(56))).toEqual([56]);
+    expect(db.raw.prepare("SELECT * FROM issue ORDER BY id").all()).toEqual(before.map((r) => ({ ...r, closed_since: null })));
+    db.close();
+  });
+});

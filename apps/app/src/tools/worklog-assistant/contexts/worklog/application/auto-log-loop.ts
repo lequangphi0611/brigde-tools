@@ -1,3 +1,4 @@
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import type { RunAutoLog } from "./run-auto-log.ts";
 
 /** Nhịp hỏi "có ngày nào tới giờ chưa" (206). Chỉ đọc DB khi chưa tới giờ. */
@@ -6,6 +7,8 @@ export const AUTO_LOG_TICK_MS = 30_000;
 export interface AutoLogLoopDeps {
   readonly run: Pick<RunAutoLog, "round">;
   readonly log: (line: string) => void;
+  /** Báo cả vòng hỏng (221). */
+  readonly errors?: ErrorReporter;
   /** Hẹn giờ tiêm vào; trả hàm huỷ. Mặc định `setTimeout` (unref). */
   readonly schedule?: (fn: () => void, delayMs: number) => () => void;
 }
@@ -50,6 +53,7 @@ export class AutoLogLoop {
 
   private failed(): void {
     try {
+      this.deps.errors?.report({ kind: "system", tool: "worklog-assistant", code: "auto_log_failed", source: "auto-log", userId: null });
       this.deps.log("[worklog] AUTO_LOG_FAIL internal");
     } catch {
       // log lỗi không được làm dừng vòng lặp

@@ -27,6 +27,7 @@ luồng đẩy SSE (052, ADR-0037): `GET /api/events` (push-api.ts), PushHub (pu
 - createApiRouter: đăng ký route /api/* kèm { tool, access } (ADR-0017); trần thân `maxBodyBytes`/`bodyOptional` + `jsonBodyOf(c)` (073 review) dùng chung cho mọi route, kể cả tool;
 - (116, ADR-0053) mức `scoped` (ghi trong phạm vi project được cấp: member có tool qua cổng, chỉ tool trong `SCOPED_TOOLS` của `tool-catalog.ts`): **handler `scoped` BẮT BUỘC kiểm phạm vi bằng `projectScopeOf(c)` trước khi ghi, ngoài phạm vi trả đúng như "không tồn tại" của route đó**; router không kiểm được thân handler;
 - (117) translator đăng ký mọi route `scoped` qua helper cục bộ `scopedRoute` của `translator-api.ts` (handler nhận phạm vi làm tham số)
+- (220, ADR-0086) `notUserAction: true` ở metadata: route ghi 2xx này không được đếm là lượt thao tác. **Bắt buộc khai** cho route ghi mà web tự gọi (không do người dùng bấm), route `POST` chỉ kiểm tra để hiện hộp thoại, và route cấu hình của admin mang id tool. `afterWrites(...)` gộp các móc sau route ghi, móc này lỗi không làm mất móc kia
 
 ### `server/viewer.ts`
 
@@ -36,6 +37,7 @@ currentViewer (người xem của request = user:\<id> của người dùng hi�
 
 - danh mục tool: APP_TOOL, GRANTABLE_TOOLS, SYSTEM_TOOLS (030), (173) ADMIN_ONLY_TOOLS (tool có thật nhưng chỉ admin, chưa cấp được: `slack-catchup`; cổng chặn member qua `isAdminOnlyTool`);
 - (122) `WHATS_NEW_TOOLS` = `app` + id tool cấp được (giá trị `tool` hợp lệ của Mục Có gì mới, không có `admin`), truyền vào context Có gì mới như dữ liệu;
+- (220) `USAGE_TOOLS` = tool cấp được + tool chỉ admin (mọi tool có màn hình riêng; không có `app`, `admin`): tool được đếm lượt dùng;
 - (115) danh mục tính năng key chung `SHARED_KEY_FEATURES` (hôm nay `WORKLOG_AI_FEATURE`, `MEMBER_TRANSLATE_AI_FEATURE`; thứ tự = thứ tự hiển thị), composition root truyền vào Kho bí mật AI như dữ liệu; tính năng mới (116) thêm đúng một mục ở đây + một nhãn web;
 - (176) `SLACK_CATCHUP_AI_FEATURE` khai riêng, chưa vào danh mục này vì tool chỉ admin dùng
 
@@ -77,6 +79,14 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 - (073) key AI cá nhân chủ `user:<id>` (`SaveUserAiKey`/`DeleteUserAiKey`/`GetUserAiKey`, `CheckUserAiConnection`), port `UserAiCredentialSource` cho tool khác (cài bằng `ResolveUserAiCredential` nhận `AiSecretsDeps`, composition root xuất `Deps.userAiCredentials`);
 - (114, ADR-0052) luật key chung: key cá nhân `not_set` thì rơi sang key của app (hàm thuần `sharedKeyChoice`, `aiKeyInUseOf` ở `domain/secret-state.ts`), `needs_reentry` không rơi; kết quả `ResolveUserCredentialResult` mang `keySource: user | app`; `GetAiKeyInUse` cho trang Key AI (doc docs/domain/bounded-contexts/ai-secrets.md)
 
+### `contexts/monitoring/`
+
+context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). Luật L20: chỉ import chính nó và `shared/`
+
+(221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
+
+(222) Tốc độ và máy: `domain/speed.ts` (chuỗi số đo, mốc chậm, giờ, thời gian giữ), `domain/machine.ts` (`mergeMachineDay`); `application/record-speed.ts` `RecordSpeed` (gộp trong RAM, `flush` ghi), `application/measure-machine.ts` `MeasureMachine` (nhịp 5 phút, chỉ app thật), port `SpeedRepository`, dòng `[speed]`; `infrastructure/sqlite-speed-repository.ts` là nơi duy nhất nhắc bảng `speed_hour`, `speed_day`, `machine_day` (0055). Đọc máy: `shared/infrastructure/machine/node-machine-probe.ts` (port `MachineProbe`, vì L20 cấm context import `node:`)
+
 ### `contexts/whats-new/`
 
 - context NỀN TẢNG Có gì mới (122, ADR-0059): `domain/` thuần (không zod, không I/O: `whats-new.ts` kiểu `WhatsNewEntry`/`WhatsNewDraft`/`WhatsNewBatch` + luật text/lý do noNote/id/date/số story, `forbidden-terms.ts` từ cấm G5 (ranh giới từ Unicode, không `\b`) `WHATS_NEW_FORBIDDEN_TERMS`/`WHATS_NEW_FORBIDDEN_PATTERNS`/`forbiddenTermsIn`, `release-rules.ts` `unreleasedStories`/`batchReferenceProblems`, (124) đầu vào gom `whatsNewGatherPlan`/`mergedFixEntry`); `infrastructure/` (`whats-new-schema.ts` zod strict `parseWhatsNewDraft`/`parseWhatsNewBatch`, `whats-new-files.ts` `WHATS_NEW_BATCH_DIR`/`readWhatsNewBatchDir`/`readWhatsNewDrafts`/`whatsNewRepoProblems` (dòng lỗi kiểm toàn repo), (124) `readWhatsNewGatherInput` (đầu vào gom cho `pnpm -s whats-new-unreleased`): không ném, không log);
@@ -97,6 +107,22 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 - `/api/account/ai-key*` (073): key AI cá nhân của chính người dùng, tool `app` (`read` cho GET, `self` cho PUT/DELETE/POST check; mọi người đã đăng nhập, kể cả member chưa được cấp tool nào); chủ key lấy từ phiên, zod strict (trường thừa `owner`/`userId` → 400 `invalid_input`), thân đọc có trần 16 KiB, DELETE đòi thân `{}`, `Cache-Control: no-store`; `registerAccountAiKeyApi(api, AccountAiKeyApiDeps { getKey, saveKey, deleteKey, checkKey, getKeyInUse })`;
 - (114) `GET /api/account/ai-key/in-use` (tool `app`, `read`, no-store) → `{ source: user | app } | { source: none, reason }` (route riêng để body `AccountAiKeyView` giữ dạng 073);
 - (115) `source: app` mang thêm `excludedFeatures` chỉ khi admin tắt key chung cho ít nhất một tính năng
+
+### `server/monitoring/usage-api.ts`
+
+(220, ADR-0086) `POST /api/usage { tool }` (`app`, `self`, trần 256 byte, strict, `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác
+
+### `server/monitoring/error-api.ts`
+
+- (221, ADR-0086) `createErrorWatch` → `around` (móc `ApiAround` bao quanh cổng và handler của mọi route, trừ `/api/events`, `/api/usage`, `/api/client-errors`) và `reporter` (`ErrorReporter` đưa cho tool và việc nền). Báo mà vắng `userId` hay `source` thì lấy của request đang xử lý (`AsyncLocalStorage`); **việc chạy nền phải khai cả hai**, vì timer do request đánh thức vẫn thấy request đó, hoặc chạy trong `within({ source, userId }, …)` (tự log, 206);
+- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`;
+- `POST /api/client-errors { tool, code, at? }` (`app`, `self`, trần 512 byte, strict, không nhận chữ tự do): web báo trang hỏng; không phát tín hiệu đẩy;
+- nơi tự báo: `poll-errors.ts`, `translate-errors.ts`, `ToastDispatcher`, `PeriodicBackup`, `DraftBatchWriter`, `RunAutoLog`, `AutoLogLoop`, `CatchupChannels`, `memo-errors.ts`, `callWithUserAiKey` (composition root), và cổng Jira bọc bằng `watchJiraErrors` (`tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`, ngoại lệ có tên của L17)
+
+### `server/monitoring/speed-watch.ts`
+
+- (222, ADR-0086) `createSpeedWatch` → `around` (đo mọi route trừ `UNWATCHED_ROUTES`, bao ngoài móc của 221 bằng `aroundAll`; trừ lúc chờ hệ ngoài; bỏ 401, 403) và `calls` (port `ExternalCalls`);
+- **hệ ngoài mới phải bọc bằng `measuredCall`** (`shared/ports/external-calls.port.ts`), mọi lần chờ khác vì hệ ngoài bọc bằng `waitedCall`, nếu không lúc chờ bị tính là app chậm. Đang bọc: `measuredGitHub`, `measuredSlack`, `measuredTranslator`, `watchJiraErrors`, và trong composition root `measuredAiCall`, `waitedGateway`, lần kiểm môi trường, lúc đợi `Retry-After` của Slack. Lý do AI hỏng thành kết quả gì: `shared/ai-outcome.ts`
 
 ### `server/whats-new/whats-new-api.ts`
 
@@ -134,11 +160,11 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 - 093b: kiểm ticket bộ rule `domain/rule-ticket-check.ts` (`ruleTicketCheckPlan`, trần 50), `application/check-rule-tickets.ts` (`CheckRuleTickets`, `JiraGateway.readIssue`, đọc phiên bản qua `RuleSetVersionReader`, dòng `[jira] RULE_TICKET_CHECK`), route `GET …/rule-sets/:id/ticket-check`; port `logged-worklog-repository.port.ts`, `infrastructure/sqlite-logged-worklog-repository.ts`; bảng `worklog_log_batch`/`worklog_logged_entry` migration 0026; route `GET /api/worklog-assistant/log-batch/preview`, `POST …/log-batch`;
 - 201: title ticket cho bảng nháp `domain/ticket-title.ts` (trần 30 khoá), `application/read-ticket-titles.ts` (`ReadTicketTitles`, `JiraGateway.readIssue`, dòng `[jira] TICKET_TITLES`), vòng đọc tuần tự `readIssuesInOrder` ở `application/jira-issue-check.ts` (chung với 093b), route `GET …/ticket-titles`;
 - 204: chuyển ngày worklog đã log `domain/worklog-move.ts`, `application/move-logged-worklog.ts` (`MoveLoggedWorklog`, `JiraGateway.readWorklog`, `JiraGateway.updateWorklogStarted`, dòng `[jira] WORKLOG_MOVE`), kiểm danh tính trước lần ghi `application/jira-identity-check.ts` (chung với 096), `LoggedWorklogRepository.recordMoved`, route `POST …/worklogs/move`;
-- 205, ADR-0077: lịch tự log `domain/auto-log-schedule.ts`, `domain/auto-log-plan.ts` (luật dòng sạch), `application/auto-log-schedule.ts` (dòng `[worklog] AUTO_LOG`), `hold-draft-entries.ts`, `preview-auto-log.ts`, port `auto-log-schedule-repository.port.ts`, `infrastructure/sqlite-auto-log-schedule-repository.ts` (migration 0054, cột `held` của nháp), `jira-read-cache.ts` (kết quả đọc Jira nhớ 5 phút trong bộ nhớ, chỉ cho nhìn trước), route `…/auto-log/*`, `POST …/drafts/hold`;
-- 206, ADR-0077 mục 4, 5: tự log tới giờ hẹn: `application/auto-log-loop.ts` (30 giây, chỉ nhánh thật, `lifecycle` start/stop) → `run-auto-log.ts` (một vòng, dòng `[worklog] AUTO_LOG_RUN`), `auto-log-claims.ts` (nhận ngày tới giờ theo mốc; `SetAutoLogSchedule`, `SetDayOff` đổi cấu hình qua `whileChanging`), `domain/auto-log-run.ts`, port `auto-log-run-repository.port.ts` + `infrastructure/sqlite-auto-log-run-repository.ts` (migration 0055), port `auto-log-account-directory.port.ts` (adapter ở composition root), `auto-log-results.ts`; `draft-batch-writer.ts` = đường ghi worklog duy nhất, chung với `log-draft-batch.ts`; `confirm-not-logged.ts`;
-- 207, ADR-0077 mục 7: hoàn tác lần tự log `domain/auto-log-undo.ts`, `application/undo-auto-log.ts` (`UndoAutoLog`, dòng `[worklog] AUTO_LOG_UNDO`, `[jira] WORKLOG_DELETE`; nơi duy nhất gọi `JiraGateway.deleteWorklog`), `LoggedWorklogRepository.undoLinesOf` và các hàm cùng nhóm (migration 0056), khoá `undo` ở `auto-log-results.ts`, route `POST …/auto-log/results/undo`;
+- 205, ADR-0077: lịch tự log `domain/auto-log-schedule.ts`, `domain/auto-log-plan.ts` (luật dòng sạch), `application/auto-log-schedule.ts` (dòng `[worklog] AUTO_LOG`), `hold-draft-entries.ts`, `preview-auto-log.ts`, port `auto-log-schedule-repository.port.ts`, `infrastructure/sqlite-auto-log-schedule-repository.ts` (migration 0058, cột `held` của nháp), `jira-read-cache.ts` (kết quả đọc Jira nhớ 5 phút trong bộ nhớ, chỉ cho nhìn trước), route `…/auto-log/*`, `POST …/drafts/hold`;
+- 206, ADR-0077 mục 4, 5: tự log tới giờ hẹn: `application/auto-log-loop.ts` (30 giây, chỉ nhánh thật, `lifecycle` start/stop) → `run-auto-log.ts` (một vòng, dòng `[worklog] AUTO_LOG_RUN`), `auto-log-claims.ts` (nhận ngày tới giờ theo mốc; `SetAutoLogSchedule`, `SetDayOff` đổi cấu hình qua `whileChanging`), `domain/auto-log-run.ts`, port `auto-log-run-repository.port.ts` + `infrastructure/sqlite-auto-log-run-repository.ts` (migration 0059), port `auto-log-account-directory.port.ts` (adapter ở composition root), `auto-log-results.ts`; `draft-batch-writer.ts` = đường ghi worklog duy nhất, chung với `log-draft-batch.ts`; `confirm-not-logged.ts`;
+- 207, ADR-0077 mục 7: hoàn tác lần tự log `domain/auto-log-undo.ts`, `application/undo-auto-log.ts` (`UndoAutoLog`, dòng `[worklog] AUTO_LOG_UNDO`, `[jira] WORKLOG_DELETE`; nơi duy nhất gọi `JiraGateway.deleteWorklog`), `LoggedWorklogRepository.undoLinesOf` và các hàm cùng nhóm (migration 0060), khoá `undo` ở `auto-log-results.ts`, route `POST …/auto-log/results/undo`;
 - 102, ADR-0047: Jira Cloud: Loại Jira trong `SettingStore` khoá `worklog.jiraFlavor`, xác thực `JiraAuth = JiraPat | JiraCloudAuth` (email + API token, `domain/jira-cloud-auth.ts`, niêm phong `jira`/`cloud`), biến thể REST v3 ở `infrastructure/jira-http/cloud-jira-api.ts` qua vận chuyển chung `jira-transport.ts`, định danh `accountId`, cột `flavor` migration 0027, route `GET /api/worklog-assistant/jira-flavor`;
-- 099: học từ lần sửa: `domain/edit-example.ts` (so ánh xạ ticket/mẫu tham chiếu giữa hai phiên bản, chọn ≤ 10 ví dụ trong 20 000 ký tự), `AiOrigin.firstProposal` (`worklog-draft.ts`), port `application/edit-example-repository.port.ts` (≤ 50 mỗi người, cắt trong `add`) + `rule-set-version-reader.port.ts` (adapter bọc `ReadRuleSetSnapshot.of`/`.latest` ở `composition-root.ts`), use case `application/edit-examples.ts`, `infrastructure/sqlite-edit-example-repository.ts`, bảng `worklog_edit_example` migration 0028; ví dụ ghi cùng transaction với bản ghi đã log ở `log-draft-batch.ts` (`LOG_BATCH ... examples=<n>`), gửi AI ở `send-chat-message.ts` (`TURN ... ex=<n>`); route `GET /api/worklog-assistant/edit-examples?ruleSetId=`, `DELETE …/edit-examples/:id`);
+- 099: học từ lần sửa: `domain/edit-example.ts` (so ánh xạ ticket/mẫu tham chiếu giữa hai phiên bản, chọn ≤ 10 ví dụ trong 20 000 ký tự), `AiOrigin.firstProposal` (`worklog-draft.ts`), port `application/edit-example-repository.port.ts` (≤ 50 mỗi người, cắt trong `add`) + `rule-set-version-reader.port.ts` (adapter bọc `ReadRuleSetSnapshot.of`/`.latest` ở `composition-root.ts`), use case `application/edit-examples.ts`, `infrastructure/sqlite-edit-example-repository.ts`, bảng `worklog_edit_example` migration 0028; ví dụ ghi cùng transaction với bản ghi đã log ở `draft-batch-writer.ts` (`LOG_BATCH ... examples=<n>`), gửi AI ở `send-chat-message.ts` (`TURN ... ex=<n>`); route `GET /api/worklog-assistant/edit-examples?ruleSetId=`, `DELETE …/edit-examples/:id`);
 - logging-rules (093, ADR-0045: bộ rule log work của từng người, phiên bản bất biến; `domain/rule-text.ts`, `reference-pattern.ts`, `project-mapping.ts`, `rule-set.ts`; `application/get-rule-set.ts`, `save-rule-set.ts` (một `UnitOfWork.run`, `baseVersion` → `version_conflict`), `read-rule-set-snapshot.ts` (API đọc cho Worklog; người đọc đầu tiên: adapter `ActiveRuleSetReader` của 095), port `application/rule-set-repository.port.ts`, `infrastructure/sqlite-rule-set-repository.ts`; bảng `logging_rule_set`/`logging_rule_set_version` migration 0023;
 - 094: instruction thuộc nội dung phiên bản (`domain/instruction.ts`), tên bộ (`domain/rule-set-name.ts`), nhiều bộ (≤ 10), một bộ đang dùng, xoá mềm (`application/list-rule-sets.ts`, `manage-rule-sets.ts`, `rule-set-views.ts`), migration 0024 (`name`, `active`, `deleted_at`, index duy nhất từng phần một bộ đang dùng);
 - 098: AI rà instruction, chỉ đề xuất, không ghi (`domain/instruction-review.ts`, `application/review-instruction.ts`, port `application/instruction-review-ai.port.ts`, adapter dựng ở `composition-root.ts` bằng key cá nhân 073);
@@ -252,13 +278,25 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 
 /__test__/identity/* (admin mặc định fake-user + phiên token cố định, xoá/tạo tài khoản và phiên, ghi đè địa chỉ client; 029)
 
+### `test-harness/usage.ts`
+
+(220) `GET /__test__/usage` → `{ days, peaks }` đọc thẳng số đếm lượt dùng; `/reset` gọi `RecordUsage.restart()` (quên ai đang dùng)
+
+### `test-harness/errors.ts`
+
+(221) `GET /__test__/errors` → `{ events, days }`: ghi ngay lỗi đang chờ rồi đọc sổ lỗi; `/reset` gọi `RecordErrors.restart()` (bỏ lỗi đang chờ)
+
+### `test-harness/speed.ts`
+
+(222) `GET /__test__/speed` → `{ hours, days, machine }`: ghi ngay số đang gộp rồi đọc; `/reset` gọi `RecordSpeed.restart()`. App fake không đọc máy
+
 ### `test-harness/whats-new.ts`
 
 (125) `FakeWhatsNewBatchDir` (thư mục đợt giả dưới thư mục tạm, chỉ tạo khi nạp, khác `WHATS_NEW_BATCH_DIR`) + POST /__test__/whats-new/batches { files: [{ name, content }] } (0–20 file, thay toàn bộ thư mục rồi gọi lại `WhatsNewCatalog.load()`, trả `{ ok, published, skipped, invalid }`; sai → 400 invalid_body); `/reset` về vắng (0 đợt). Không có route đọc dấu đã xem
 
 ## Luật import chi tiết
 
-Danh sách đủ và ngoại lệ của từng luật L1-L19 ở `apps/app/src/architecture.test.ts`; dưới đây là phần giải thích, không đủ mọi luật.
+Danh sách đủ và ngoại lệ của từng luật L1-L20 ở `apps/app/src/architecture.test.ts`; dưới đây là phần giải thích, không đủ mọi luật.
 
 - `shared/` không import `tools/`, `server/`, `test-harness/`, `cli/`, file gốc. `tools/<a>` không import `tools/<b>`. `tools/` chỉ import `server/api-route.ts` (không import `test-harness/` gốc, `cli/` gốc, file gốc); ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`. `cli/service/` không import `tools/`, `contexts/`. `cli/user/` (L11) chỉ import `contexts/identity-access/`, `shared/`, `cli/service/`. `cli/litellm-check/` chỉ import node built-in, `@app/ai-core/anthropic-api`, file cùng thư mục. `cli/ai-check/` (L15) chỉ import node built-in, `@app/ai-core/anthropic-api`, `contexts/ai-secrets/`, `shared/`, file cùng thư mục. `contexts/ai-secrets/` (L13) không import `@app/ai-core` hay `@anthropic-ai/sdk`; riêng file không phải test dưới `infrastructure/` được import `@app/ai-core/anthropic-api`. `tools/worklog-assistant/` (L17, kể cả test) không import `tools/translator`, `contexts/` gốc, `test-harness/` gốc, `@app/ai-core`, `@anthropic-ai/sdk`; `JiraGateway` chỉ khai ở `tools/worklog-assistant/shared/ports/`, `HttpJiraGateway` chỉ dựng ở `composition-root.ts`;
 - (089) file không phải test của tool không import `shared/infrastructure/secrets/` (nhận `SecretCipher` qua constructor), `JiraConnectionRepository`/`AppAccountNames` chỉ khai ở application của Worklog, bản rõ PAT chỉ mở trong `JiraCredentials` và `whoAmI` bằng PAT đã lưu đi qua nó;
@@ -270,7 +308,7 @@ Danh sách đủ và ngoại lệ của từng luật L1-L19 ở `apps/app/src/a
 
 ## Dòng trạng thái trong log
 
-- **Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`, `[auth]` (đăng nhập, 029), `[whats-new]` (125: chỉ lúc khởi động, file đợt lỗi `BATCH_INVALID`, `DIR_UNREADABLE`, tổng `LOADED`; chỉ tên file, đường dẫn trường và số đếm), `[catchup]` (slack-catchup, 173: đặt domain, thêm/xoá workspace, xác nhận gateway;
+- **Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`, `[auth]` (đăng nhập, 029), `[usage]` (220: chỉ khi ghi lượt dùng hỏng), `[whats-new]` (125: chỉ lúc khởi động, file đợt lỗi `BATCH_INVALID`, `DIR_UNREADABLE`, tổng `LOADED`; chỉ tên file, đường dẫn trường và số đếm), `[catchup]` (slack-catchup, 173: đặt domain, thêm/xoá workspace, xác nhận gateway;
 - 176: bắt đầu, xong, huỷ, gián đoạn memo;
 - 177: xoá memo;
 - 178: dừng memo vì gỡ workspace; chỉ mã, số, userId, id workspace, id memo), `[jira]` (worklog-assistant, 088: đặt địa chỉ Jira, kết quả Kiểm tra;

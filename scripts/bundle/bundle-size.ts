@@ -13,10 +13,10 @@ export interface BundleBudget {
   readonly css: number;
 }
 
-// 205: worklog-assistant 280 -> 290 (đo 288,4) và css 34 -> 35 (đo 34,3): khối hẹn giờ tự log, dòng tự log ở bảng nháp.
+// 205: worklog-assistant 280 -> 295 (đo 291,4 sau khi phần chung thêm 2 kB báo lượt mở và trang hỏng, 220, 221) và css 34 -> 35 (đo 34,3): khối hẹn giờ tự log, dòng tự log ở bảng nháp.
 export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
   shared: 160,
-  tools: { admin: 210, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 290 },
+  tools: { admin: 210, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 295 },
   css: 35,
 };
 

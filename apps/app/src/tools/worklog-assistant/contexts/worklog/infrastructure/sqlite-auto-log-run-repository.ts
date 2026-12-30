@@ -58,7 +58,7 @@ const runOf = (r: RunRow): AutoLogRun => ({
         },
 });
 
-/** Bảng `worklog_auto_log_run`, `worklog_auto_log_failure` (migration 0055, 206). */
+/** Bảng `worklog_auto_log_run`, `worklog_auto_log_failure` (migration 0059, 206). */
 export class SqliteAutoLogRunRepository implements AutoLogRunRepository {
   constructor(private readonly db: Database) {}
 

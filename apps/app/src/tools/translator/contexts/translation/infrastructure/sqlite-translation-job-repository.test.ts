@@ -593,3 +593,38 @@ describe("116 AC-16 người yêu cầu + nguồn key (SQLite)", () => {
     expect(repo.get(b.id)).toMatchObject({ status: "failed", attempts: 1 });
   });
 });
+
+describe("waiting_since (222)", () => {
+  const since = (issueId = "A") => repo.listJobsForIssue(issueId)[0]?.waitingSince;
+
+  it("ghi lúc vào hàng, giờ hẹn thử lại, lúc khôi phục, lúc dịch lại; lấy job không đổi nó", () => {
+    repo.enqueue(change("A", ["a"], "new_issue"));
+    expect(since()).toBe(T("10:00"));
+    const id = repo.claimNext(T("10:05"))!.id;
+    expect(since()).toBe(T("10:00"));
+    repo.reschedule(id, { attempts: 1, nextAttemptAt: T("10:10"), lastError: "timeout" }, T("10:06"));
+    expect(since()).toBe(T("10:10"));
+    repo.claimNext(T("10:11"));
+    repo.recover(T("11:00"), 5);
+    expect(since()).toBe(T("11:00"));
+    repo.fail(repo.claimNext(T("11:01"))!.id, "timeout", T("11:02"));
+    repo.retryFailed(id, T("12:00"), ADMIN);
+    expect(since()).toBe(T("12:00"));
+    repo.requestTranslation({ projectId: "p", issueId: "B", contentIds: ["b"], occurredAt: T("12:30"), requester: MEM });
+    expect(since("B")).toBe(T("12:30"));
+  });
+
+  it("longestWaitingSince: chỉ job chạy được ngay; không có thì undefined", () => {
+    expect(repo.longestWaitingSince(T("10:00"))).toBeUndefined();
+    repo.enqueue(change("A", ["a"], "new_issue", T("10:00")));
+    repo.enqueue(change("B", ["b"], "new_issue", T("09:00")));
+    expect(repo.longestWaitingSince(T("10:30"))).toBe(T("09:00"));
+    const b = repo.claimNext(T("10:30"))!;
+    expect(b.issueId).toBe("B");
+    expect(repo.longestWaitingSince(T("10:30"))).toBe(T("10:00"));
+    repo.reschedule(b.id, { attempts: 1, nextAttemptAt: T("11:00"), lastError: "timeout" }, T("10:30"));
+    repo.fail(repo.claimNext(T("10:31"))!.id, "timeout", T("10:31"));
+    expect(repo.longestWaitingSince(T("10:40"))).toBeUndefined();
+    expect(repo.longestWaitingSince(T("11:05"))).toBe(T("11:00"));
+  });
+});

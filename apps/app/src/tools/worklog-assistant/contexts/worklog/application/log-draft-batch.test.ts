@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { AesGcmSecretCipher } from "../../../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { InMemoryMasterKeyStore } from "../../../../../shared/infrastructure/secrets/in-memory-master-key-store.ts";
@@ -396,6 +396,22 @@ describe("096 LogDraftBatch: ghi (D-9, D-10, D-11, AC-12)", () => {
     expect(s.stats().worklogWrites).toBe(1);
     expect(s.drafts.entriesOfDates(LB.MAI, [LB.TODAY]).map((e) => e.id)).toEqual(ids.slice(1));
     expect(s.batchLine()[0]).toContain("stopped=deadline");
+  });
+
+  it("221 AC-3 dòng Jira từ chối là lỗi thao tác; Jira đã ghi mà app không lưu được là lỗi hệ thống; không báo thông điệp của Jira", async () => {
+    const reported: unknown[] = [];
+    const s = setup({ errors: { report: (e) => void reported.push(e) } });
+    await s.connect();
+    const ids = s.seed(LB.TODAY, [{}, {}, {}]);
+    s.fake.setWrites(LB.T_MAI, { steps: [{ status: 400, errorMessages: ["Ticket đang ở kỳ đã khoá"] }, { status: 409 }] });
+    vi.spyOn(s.logged, "recordLogged").mockImplementation(() => {
+      throw new Error("disk");
+    });
+    await s.useCase.log(LB.MAI, { days: [{ date: "2026-12-11", version: 1 }], entryIds: ids });
+    expect(reported).toEqual([
+      { kind: "input", tool: "worklog-assistant", code: "worklog_refused", detail: "rejected", userId: LB.MAI },
+      { kind: "system", tool: "worklog-assistant", code: "worklog_not_saved", userId: LB.MAI },
+    ]);
   });
 
   it("ngoại lệ ở bước sau created (log ném lỗi) → uncertain + storage, dừng lô, dòng ở lại nháp; không ném 500", async () => {
