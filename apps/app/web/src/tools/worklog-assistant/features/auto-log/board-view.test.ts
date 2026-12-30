@@ -181,3 +181,22 @@ describe("dáng của kết quả ở trang ngày (206)", () => {
     expect(of({ uncertainLines: 0 }, false)).toBe("ok");
   });
 });
+
+describe("dáng dòng done ở bảng nháp và empty_draft (206)", () => {
+  const result = { outcome: "logged", loggedLines: 1, leftLines: 1, uncertainLines: 0, checkLines: 0, undoneLines: 0, loggedMinutes: 60, late: false, ranAt: "2026-12-30T03:00:00Z", dueAt: "2026-12-30T03:00:00Z", stopped: null } as unknown as AutoLogSummary;
+  const done = (patch: Partial<AutoLogSummary>, totalLines: number) => view({ preview: snapshot({ state: "done", totalLines, result: { ...result, ...patch } as never }) })!;
+
+  it("còn việc thì cảnh báo, log đủ thì ok, nháp đã hết thì trung tính", () => {
+    expect(done({}, 1)).toMatchObject({ warn: true });
+    expect(done({}, 0)).toMatchObject({ warn: false });
+    expect(done({}, 0).ok).toBeUndefined();
+    expect(done({ leftLines: 0 }, 0)).toMatchObject({ warn: false, ok: true });
+  });
+
+  it("empty_draft: ngày chưa có worklog thì cảnh báo, đã có thì trung tính", () => {
+    const r = { ...result, outcome: "empty_draft", loggedLines: 0, leftLines: 0 } as AutoLogSummary;
+    expect(resultTone(r, true, true)).toBe("warn");
+    expect(resultTone(r, true, false)).toBe("neutral");
+    expect(resultTone(r, false, false)).toBe("neutral");
+  });
+});

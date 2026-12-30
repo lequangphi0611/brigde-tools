@@ -1,7 +1,7 @@
 import type { AutoLogPreviewDto, AutoLogScheduleDto, AutoLogState } from "./api.ts";
 import { copy } from "./auto-log-copy.ts";
 import type { PreviewSnapshot } from "./preview-session.ts";
-import { resultText } from "./result-text.ts";
+import { resultText, resultTone } from "./result-text.ts";
 import type { AutoLogCheckDto } from "./day-result-api.ts";
 import { dayName, longWhen, minutesText, remaining, shortWhen, vnParts, weekdayOf } from "./time-logic.ts";
 
@@ -21,6 +21,8 @@ export interface BoardAutoView {
   /** `null` = không mở chi tiết được. */
   readonly detail: { readonly facts: ReadonlyArray<readonly [string, string]>; readonly holdDay: boolean; readonly settings: boolean } | null;
   readonly outcome?: string;
+  /** 206: tự log đã log đủ. */
+  readonly ok?: true;
 }
 
 export interface BoardAutoInput {
@@ -93,7 +95,12 @@ function viewOf({ schedule, scheduleFailed, preview: snapshot, version, enableFa
       case "retrying":
         return line("retrying", b.retrying(preview.retryAt === undefined ? "" : vnParts(preview.retryAt).time), null, true);
       case "done":
-        return preview.result === undefined ? null : { ...line("done", resultText(preview.result, checks)), outcome: preview.result.outcome };
+      {
+        const { result } = preview;
+        if (result === undefined) return null;
+        const tone = resultTone(result, preview.totalLines === 0);
+        return { ...line("done", resultText(result, checks), null, tone === "warn"), outcome: result.outcome, ...(tone === "ok" ? { ok: true as const } : {}) };
+      }
       case "passed":
         return {
           state: "passed",

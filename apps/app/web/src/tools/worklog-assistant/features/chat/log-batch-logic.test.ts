@@ -446,9 +446,21 @@ describe("206: dòng chưa rõ trong hộp log tay và nút Chưa có", () => {
     expect(previewReadOf({ status: 200, json: { ...PREVIEW, lines: [{ ...PREVIEW.lines[0], uncertain: false }] } }).ok).toBe(false);
   });
 
+  it("câu nhắc nêu ticket đã gửi (không có thì ticket của dòng), bỏ trùng; không ticket nào thì bỏ ngoặc", () => {
+    const marked = (patch: (id: number) => object) =>
+      selectionView({ ...PREVIEW, lines: PREVIEW.lines.map((l) => (l.blocks.length === 0 ? { ...l, uncertain: true as const, ...patch(l.entryId) } : l)) }, {}).uncertainText;
+    const n = PREVIEW.lines.filter((l) => l.blocks.length === 0).length;
+    expect(n).toBeGreaterThan(1);
+    expect(marked(() => ({ logTicket: "SM-9", uncertainTicket: "SM-2" }))).toBe(`${n} dòng chưa rõ đã ghi chưa (SM-2), kiểm trên Jira trước khi log.`);
+    expect(marked((id) => ({ logTicket: `SM-${id}` }))).toMatch(/\(SM-\d+(, SM-\d+)+\)/);
+    expect(marked(() => ({ logTicket: null }))).toBe(`${n} dòng chưa rõ đã ghi chưa, kiểm trên Jira trước khi log.`);
+    const read = previewReadOf({ status: 200, json: { ...PREVIEW, lines: [{ ...PREVIEW.lines[0], uncertain: true, uncertainTicket: "SM-2" }] } });
+    expect(read.ok && read.preview.lines[0]?.uncertainTicket).toBe("SM-2");
+  });
+
   it("dòng vẫn được chọn, có nhãn; câu nhắc đếm dòng sẽ log (không tính dòng bị chặn)", () => {
     const v = selectionView(MARKED, {});
-    expect(v.uncertainText).toBe("1 dòng chưa rõ đã ghi chưa, kiểm trên Jira trước khi log.");
+    expect(v.uncertainText).toBe(`1 dòng chưa rõ đã ghi chưa (${PREVIEW.lines[0]!.logTicket}), kiểm trên Jira trước khi log.`);
     expect(v.groups.flatMap((g) => g.lines).filter((l) => l.uncertain).map((l) => l.entryId).sort()).toEqual([1, 4]);
     expect(v.payload!.entryIds).toContain(1);
     expect(selectionView(PREVIEW, {}).uncertainText).toBeNull();

@@ -29,7 +29,7 @@
 .failed { color: var(--status-failed); }
 .muted { color: var(--ink-muted); }
 .jira { color: var(--ai); }
-.jira svg { margin-left: 2px; }
+.jira svg { margin-left: 2px; vertical-align: middle; }
 .choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* Dạng sửa */

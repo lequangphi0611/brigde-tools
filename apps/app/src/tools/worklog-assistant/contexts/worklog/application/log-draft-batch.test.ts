@@ -87,6 +87,7 @@ function logBatchFixture() {
 import type { JiraGateway } from "../../../shared/ports/jira-gateway.port.ts";
 import type { AiOrigin } from "../domain/worklog-draft.ts";
 import { LogBatchGate } from "./log-batch-gate.ts";
+import { PreviewLogBatch } from "./preview-log-batch.ts";
 import { GetDraftDay, SaveDraftDay } from "./save-draft-day.ts";
 import { DraftBatchWriter, LOG_BATCH_CALL_TIMEOUT_MS, LOG_BATCH_DEADLINE_MS, type DraftBatchWriterDeps } from "./draft-batch-writer.ts";
 import { LogDraftBatch, type LogDraftBatchDeps } from "./log-draft-batch.ts";
@@ -750,6 +751,43 @@ describe("206: đọc nháp giữa lô và ticket đã gửi của dòng chưa r
     const stale = during[1]!;
     const save = new SaveDraftDay(deps).save(LB.MAI, LB.TODAY, { baseVersion: stale.version, entries: stale.entries.map((e) => ({ id: e.id, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description })) });
     expect(save).toEqual({ ok: false, error: "version_conflict", current: { version: 2 } });
+  });
+
+  it("xem trước giữa lô mang phiên bản trước lô: POST theo nó là draft_changed, dòng chưa rõ không bị gửi lần hai", async () => {
+    const s = setup();
+    await s.connect();
+    const [a, b] = s.seed(LB.TODAY, [{ description: "a" }, { description: "b" }]) as [number, number];
+    const preview = new PreviewLogBatch({
+      credentials: s.credentials,
+      gateway: s.fake,
+      myWorklogs: { range: async () => ({ ok: false, error: "jira_unavailable" }) as never },
+      logged: s.logged,
+      drafts: s.drafts,
+      rules: rulesPort,
+      gate: s.gate,
+      unitOfWork: s.unitOfWork,
+      clock: s.clock,
+      log: () => {},
+    });
+    let sends = 0;
+    let during: Awaited<ReturnType<PreviewLogBatch["preview"]>> | undefined;
+    const add = s.fake.addWorklog.bind(s.fake);
+    s.fake.addWorklog = async (...args) => {
+      sends += 1;
+      if (sends === 2) {
+        during = await preview.preview(LB.MAI, [LB.TODAY]);
+        s.fake.setWrites(LB.T_MAI, { steps: [{ unreachable: "timeout" }] });
+      }
+      return add(...args);
+    };
+    await s.useCase.log(LB.MAI, { days: [{ date: LB.TODAY, version: 1 }], entryIds: [a, b] });
+    expect(s.drafts.entryOf(LB.MAI, b)).toMatchObject({ uncertain: true });
+    const after = await preview.preview(LB.MAI, [LB.TODAY]);
+    expect(after.ok && after.preview.lines[0]).toMatchObject({ uncertain: true, uncertainTicket: "SM-1" });
+    if (during?.ok !== true) throw new Error("preview");
+    const days = during.preview.days.map((d) => ({ date: d.date, version: d.version }));
+    expect(await s.useCase.log(LB.MAI, { days, entryIds: [b] })).toEqual({ ok: false, error: "draft_changed", dates: [LB.TODAY] });
+    expect(sends).toBe(2);
   });
 
   it("dấu chưa rõ giữ ticket đã gửi qua lần sửa; Jira từ chối lần gửi lại thì trả về ticket cũ", async () => {

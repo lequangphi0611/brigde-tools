@@ -737,7 +737,7 @@ test("206 AC-9 Hộp log tay nói rõ dòng chưa rõ; log tay thành công thì
   const uncertainLine = dialog.getByTestId("worklog-log-line").filter({ hasText: MEETING });
   await expect(uncertainLine).toContainText(UNCERTAIN_TITLE);
   await expect(dialog.getByTestId("worklog-log-line").filter({ hasText: REVIEW })).not.toContainText(UNCERTAIN_TITLE);
-  await expect(dialog.getByText("1 dòng chưa rõ đã ghi chưa, kiểm trên Jira trước khi log.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("1 dòng chưa rõ đã ghi chưa (SM-2), kiểm trên Jira trước khi log.", { exact: true })).toBeVisible();
 
   await page.getByTestId("worklog-log-confirm").click();
   await expect(dialog).toHaveAttribute("data-state", "done", T10);

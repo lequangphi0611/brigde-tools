@@ -27,7 +27,13 @@ export function resultText(r: AutoLogSummary, checks?: readonly AutoLogCheckDto[
 }
 
 /** Dáng của kết quả ở trang ngày: hết dòng nháp thì không còn việc nên không cảnh báo, trừ dòng lệch ngày, lệch người. */
-export function resultTone(r: Pick<AutoLogSummary, "loggedLines" | "leftLines" | "uncertainLines" | "checkLines">, draftEmpty: boolean): "ok" | "warn" | "neutral" {
+export function resultTone(
+  r: Pick<AutoLogSummary, "loggedLines" | "leftLines" | "uncertainLines" | "checkLines"> & { readonly outcome?: AutoLogSummary["outcome"] },
+  draftEmpty: boolean,
+  /** Chỉ trang ngày biết: ngày đã đọc được và chưa có worklog nào. */
+  noWorklogs?: boolean,
+): "ok" | "warn" | "neutral" {
+  if (r.outcome === "empty_draft" && noWorklogs !== undefined) return noWorklogs ? "warn" : "neutral";
   if (r.loggedLines > 0 && r.leftLines === 0 && r.uncertainLines === 0 && r.checkLines === 0) return "ok";
   return draftEmpty && r.checkLines === 0 ? "neutral" : "warn";
 }

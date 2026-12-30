@@ -43,7 +43,7 @@ export interface SendChatMessageDeps {
   /** Đồng hồ đo thời lượng lượt cho dòng log (mặc định `performance.now`); test cài để dòng log ổn định. */
   readonly elapsedMs?: () => number;
   /** 096 D-8: lô log của người này đang chạy → bước áp thao tác trả `batch_in_progress`, không lưu gì. Composition root luôn nối. */
-  readonly batchGate?: Pick<LogBatchGate, "isRunning">;
+  readonly batchGate?: Pick<LogBatchGate, "isRunning" | "publishedVersion">;
   /** (202) Chỉ app fake bật: kịch bản AI không khai `dateQuote` là không thử ngày đoán, coi như ngày rõ. Vắng = AI bỏ sót khoá là đoán. */
   readonly trustMissingDateQuote?: boolean;
 }
@@ -186,7 +186,7 @@ export class SendChatMessage {
       const thread = this.deps.chats.openThread(userId);
       return {
         drafts: this.deps.drafts.entriesBetween(userId, windowDates[0] ?? today, today),
-        versions: this.deps.drafts.versionsOf(userId, windowDates),
+        versions: this.publishedVersionsOf(userId, windowDates),
         recent: thread === null ? [] : this.deps.chats.recentMessagesOf(thread.id, 6),
         savedExamples: ruleSet === null ? [] : this.savedExamplesOf(userId, ruleSet.ruleSetId),
       };
@@ -291,6 +291,12 @@ export class SendChatMessage {
       const rows = rowsOf(ex.ruleVersion);
       return rows !== null && ruleMappingsCompatible(rows, ruleSet.rows);
     });
+  }
+
+  /** 206: đọc giữa lô thì lấy phiên bản trước lô, để bước áp sau lô thấy nháp đã đổi. */
+  private publishedVersionsOf(userId: number, dates: readonly VnDate[]): ReadonlyMap<VnDate, number> {
+    const real = this.deps.drafts.versionsOf(userId, dates);
+    return new Map(dates.map((d) => [d, this.deps.batchGate?.publishedVersion(userId, d, real.get(d) ?? 0) ?? real.get(d) ?? 0]));
   }
 
   /** Bước 6 cho `kind = operations`; chạy trong `UnitOfWork.run` của bên gọi. */

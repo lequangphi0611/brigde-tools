@@ -422,6 +422,21 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toMatchObject({ ok: true });
   });
 
+  it("206: lượt đọc nháp giữa lô, lô xong trước khi AI trả lời → draft_changed, không phải bad_output", async () => {
+    const [a, b] = seed(TODAY, [{ description: "a" }, { description: "b" }]) as [number, number];
+    const rest = (rows: number[]) => seed(TODAY, rows.map((id) => ({ id })), 2);
+    gate.tryEnter(MAI);
+    gate.hideVersion(MAI, TODAY, 1);
+    rest([a, b]);
+    const [a2, b2] = drafts.entriesOfDates(MAI, [TODAY]).map((e) => e.id) as [number, number];
+    ai.steps.push(async () => {
+      rest([b2]);
+      gate.leave(MAI);
+      return ops([{ op: "update", entryId: a2, entry: entry("2026-12-11") }]);
+    });
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "draft_changed" });
+  });
+
   it("nháp quá trần prompt: bỏ ngày cũ nhất, AI không sửa được dòng đã bỏ; chỉ ngày của bảng mà vẫn quá → ai_failed failed, không gọi AI", async () => {
     const long = "x".repeat(990);
     const [oldId] = seed(D("2026-12-01"), Array.from({ length: 30 }, () => ({ description: long })));

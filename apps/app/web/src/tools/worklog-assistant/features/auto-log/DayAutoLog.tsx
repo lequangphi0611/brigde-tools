@@ -11,10 +11,12 @@ interface DayAutoLogProps {
   readonly onRun: () => void;
   /** Ngày không còn dòng nháp nào. */
   readonly draftEmpty: boolean;
+  /** Ngày đã đọc được và chưa có worklog nào. */
+  readonly noWorklogs?: boolean | undefined;
 }
 
 /** Kết quả lần tự log của ngày đang xem (206 D-7); còn cả sau khi đóng banner. Đọc lỗi hay chưa chạy thì không có gì. */
-export function DayAutoLog({ date, onRun, draftEmpty }: DayAutoLogProps) {
+export function DayAutoLog({ date, onRun, draftEmpty, noWorklogs }: DayAutoLogProps) {
   const { data } = useQuery({ queryKey: autoLogResultQueryKey(date), queryFn: ({ signal }) => fetchAutoLogResult(date, signal), retry: false });
   const seen = useRef<number | null | undefined>(undefined);
   useEffect(() => {
@@ -25,7 +27,7 @@ export function DayAutoLog({ date, onRun, draftEmpty }: DayAutoLogProps) {
     if (before !== undefined && id !== null && id !== before) onRun();
   }, [data, onRun]);
   if (!data) return null;
-  const tone = resultTone(data, draftEmpty);
+  const tone = resultTone(data, draftEmpty, noWorklogs);
   const Icon = tone === "ok" ? IconCheck : tone === "warn" ? IconWarn : IconClock;
   return (
     <div className={`${styles.run} ${tone === "ok" ? styles.ran : tone === "neutral" ? styles.calm : ""} t-body`} data-testid="worklog-day-auto-log" data-outcome={data.outcome}>

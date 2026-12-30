@@ -294,7 +294,7 @@ export const copy = {
   },
   /** Hộp xác nhận và kết quả log lên Jira (spec 096, mục UI-3, nguyên văn). */
   logBatch: {
-    uncertainSummary: (n: number) => `${n} dòng chưa rõ đã ghi chưa, kiểm trên Jira trước khi log.`,
+    uncertainSummary: (n: number, tickets: string) => `${n} dòng chưa rõ đã ghi chưa${tickets === "" ? "" : ` (${tickets})`}, kiểm trên Jira trước khi log.`,
     uncertainLine: "Chưa rõ đã ghi chưa",
     title: "Log lên Jira",
     titleDone: "Kết quả log lên Jira",

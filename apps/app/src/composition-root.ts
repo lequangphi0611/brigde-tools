@@ -1172,7 +1172,7 @@ function wireWorklogAssistant(w: {
     sendChatMessage,
     // 097: xem trước đọc thêm worklog đã có qua ReadMyWorklogs.range và comment tool đã gửi để cảnh báo log trùng.
     previewLogBatch: new PreviewLogBatch({
-      credentials, gateway: w.jira, myWorklogs: readMyWorklogs, logged, drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+      credentials, gateway: w.jira, myWorklogs: readMyWorklogs, logged, drafts, gate: logBatchGate, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
     logDraftBatch: new LogDraftBatch({ credentials, gateway: w.jira, drafts, rules: activeRuleSet, gate: logBatchGate, writer: draftBatchWriter, unitOfWork: w.unitOfWork, clock: w.clock }),
     // 204: chuyển ngày một worklog đã log; bản ghi đã log (nếu do tool tạo) theo ngày mới.

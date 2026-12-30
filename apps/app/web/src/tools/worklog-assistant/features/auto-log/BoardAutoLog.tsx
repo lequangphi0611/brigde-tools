@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconChevron, IconClock, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { IconCheck, IconChevron, IconClock, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { copy } from "./auto-log-copy.ts";
 import styles from "./AutoLog.module.css";
 import type { BoardAutoView } from "./board-view.ts";
@@ -44,7 +44,7 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
   const detail = view?.detail ?? null;
   const toggles = detail !== null || panel;
   const open = panel || (expanded && detail !== null);
-  const Icon = view?.warn === true ? IconWarn : IconClock;
+  const Icon = view?.warn === true ? IconWarn : view?.ok === true ? IconCheck : IconClock;
   const text = (
     <span className="t-ui" data-testid="worklog-board-auto-log-text">
       {view?.text ?? copy.board.off}
@@ -59,7 +59,7 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
   return (
     <div
       ref={rootRef}
-      className={view?.warn === true ? `${styles.al} ${styles.warnLine}` : styles.al}
+      className={view?.warn === true ? `${styles.al} ${styles.warnLine}` : view?.ok === true ? `${styles.al} ${styles.okLine}` : styles.al}
       data-testid="worklog-board-auto-log"
       data-state={view?.state ?? "off"}
       {...(view?.outcome !== undefined ? { "data-outcome": view.outcome } : {})}

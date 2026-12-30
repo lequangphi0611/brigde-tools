@@ -471,6 +471,8 @@ export interface LogLineCheckDto {
   readonly uncertain?: true;
   /** (205) Dòng đang giữ lại: log tay vẫn ghi, hộp chỉ gắn nhãn nhắc. */
   readonly held?: true;
+  /** (206) Ticket đã gửi của dòng chưa rõ; thiếu thì dùng `logTicket`. */
+  readonly uncertainTicket?: string;
 }
 
 export interface LogPreviewDayDto {
@@ -586,7 +588,8 @@ function parseCheckLine(x: unknown): LogLineCheckDto | null {
   const duplicates = parseList(x.duplicates, parseDuplicate);
   if (blocks === null || warnings === null || duplicates === null) return null;
   if ([x.dateGuessed, x.held, x.uncertain].some((v) => v !== undefined && v !== true)) return null;
-  return { ...(x.uncertain === true ? { uncertain: true as const } : {}), entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...(x.held === true ? { held: true as const } : {}) };
+  if (x.uncertainTicket !== undefined && typeof x.uncertainTicket !== "string") return null;
+  return { ...(x.uncertain === true ? { uncertain: true as const } : {}), ...(typeof x.uncertainTicket === "string" ? { uncertainTicket: x.uncertainTicket } : {}), entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...(x.held === true ? { held: true as const } : {}) };
 }
 
 function parsePreviewDay(x: unknown): LogPreviewDayDto | null {

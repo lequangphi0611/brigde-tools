@@ -222,7 +222,7 @@ Mọi route dưới `/api/worklog-assistant`, theo người của phiên, `Cache
 **Đổi ở route đã có**
 - Dòng nháp (`GET /drafts`, xem trước `GET /log-batch/preview`) thêm `uncertain: true`, chỉ có khi đang chưa rõ, do tự log hay log tay. Dòng chưa rõ kèm `uncertainTicket` (ticket đã gửi, lưu cùng dấu, migration 0061) và `issueUrl` của ticket đó; dấu có từ trước không có hai khoá này. "Hoàn tác" gửi lại `uncertainTicket` (phải đúng dạng khoá Jira).
 - `PUT /drafts/:date`: như `held`, chỉ dòng mới (`id: null`) nhận `uncertain`. **"Hoàn tác" sau khi xoá phải gửi lại `uncertain: true`**, nếu không dòng đó có thể bị tự log.
-- Trong lúc một lô đang chạy, `GET /drafts` và `GET /auto-log/preview` trả phiên bản **trước lô** cho ngày đang ghi: bản đọc giữa chừng luôn gặp `409` khi lưu sau đó, dù phiên bản chỉ tăng một lần mỗi ngày mỗi lô.
+- Trong lúc một lô đang chạy, `GET /drafts`, `GET /auto-log/preview`, `GET /log-batch/preview` và bản đọc đầu lượt chat dùng phiên bản **trước lô** cho ngày đang ghi: bản đọc giữa chừng luôn gặp `409` khi lưu sau đó, dù phiên bản chỉ tăng một lần mỗi ngày mỗi lô.
 - `POST /log-batch`: đã gửi một dòng thì phiên bản ngày tăng, kể cả khi không dòng nào log được. Dòng chưa rõ vẫn log tay được; web nên hỏi rõ trước khi chọn nó.
 - `PUT /auto-log/schedule`, đánh dấu ngày nghỉ: không đổi hình dạng. `next` không còn hứa ngày đã chạy.
 

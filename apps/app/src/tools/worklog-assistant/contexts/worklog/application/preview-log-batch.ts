@@ -11,6 +11,7 @@ import type { DraftRepository } from "./draft-repository.port.ts";
 import { ISSUE_CHECK_TIMEOUT_MS, ISSUE_READ_TIMEOUT_MS, jiraCheckOf, type JiraCheckDto } from "./jira-issue-check.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
 import { jiraLine } from "./jira-line.ts";
+import type { LogBatchGate } from "./log-batch-gate.ts";
 import type { LoggedWorklogRepository } from "./logged-worklog-repository.port.ts";
 import type { ReadMyWorklogs } from "./read-my-worklogs.ts";
 
@@ -42,6 +43,8 @@ export interface LogLineCheckDto {
   readonly held?: true;
   /** (206) Chỉ có khi lần log trước chưa rõ đã ghi lên Jira chưa: người dùng nên mở Jira kiểm trước. Không chặn. */
   readonly uncertain?: true;
+  /** (206) Ticket đã gửi của dòng chưa rõ, để câu nhắc nêu đúng ticket cần kiểm. */
+  readonly uncertainTicket?: string;
 }
 
 /** Kết quả kiểm log trùng (097 D-2): `unavailable` khi không đọc được worklog đã có (không chặn). */
@@ -74,6 +77,8 @@ export interface PreviewLogBatchDeps {
   /** 097 D-3: comment tool đã gửi, chỉ để so description. */
   readonly logged: Pick<LoggedWorklogRepository, "commentsOf">;
   readonly drafts: Pick<DraftRepository, "versionsOf" | "entriesOfDates">;
+  /** 206: lô đang chạy thì trả phiên bản trước lô, `POST` theo nó là `draft_changed`. */
+  readonly gate?: Pick<LogBatchGate, "publishedVersion">;
   readonly rules: ActiveRuleSetReader;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
@@ -120,7 +125,7 @@ export class PreviewLogBatch {
     if (!credential.ok) return { ok: false, error: credential.reason };
 
     const ruleSet = this.deps.rules.current(userId);
-    const { versions, entries } = this.deps.unitOfWork.run(() => ({ versions: this.deps.drafts.versionsOf(userId, dates), entries: this.deps.drafts.entriesOfDates(userId, dates) }));
+    const { versions, entries } = this.deps.unitOfWork.run(() => ({ versions: this.publishedVersionsOf(userId, dates), entries: this.deps.drafts.entriesOfDates(userId, dates) }));
     const codeChecks = entries.map((e) => checkDraftLine(e, { today, ruleSet }));
     const ticketsOf = (blocked: boolean) => entries.flatMap((e, i) => (e.logTicket !== null && (codeChecks[i]?.blocks.length ?? 0) > 0 === blocked ? [e.logTicket] : []));
     const required = [...new Set(ticketsOf(false))];
@@ -154,12 +159,17 @@ export class PreviewLogBatch {
       duplicates: dup.byEntry.get(e.id) ?? [],
       ...(e.dateGuessed ? { dateGuessed: true as const } : {}),
       ...(e.held ? { held: true as const } : {}),
-      ...(e.uncertain ? { uncertain: true as const } : {}),
+      ...(e.uncertain ? { uncertain: true as const, ...(e.uncertainTicket ? { uncertainTicket: e.uncertainTicket } : {}) } : {}),
     }));
     return {
       ok: true,
       preview: { today, days: summary.days, lines, tickets: summary.tickets, loggableLines: summary.loggableLines, blockedLines: summary.blockedLines, maxLines: MAX_BATCH_LINES, duplicateCheck: dup.kind },
     };
+  }
+
+  private publishedVersionsOf(userId: number, dates: readonly VnDate[]): ReadonlyMap<VnDate, number> {
+    const real = this.deps.drafts.versionsOf(userId, dates);
+    return new Map(dates.map((d) => [d, this.deps.gate?.publishedVersion(userId, d, real.get(d) ?? 0) ?? real.get(d) ?? 0]));
   }
 
   /**

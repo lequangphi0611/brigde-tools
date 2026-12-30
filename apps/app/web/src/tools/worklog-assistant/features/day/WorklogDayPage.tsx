@@ -36,7 +36,7 @@ interface WorklogDayPageProps {
     readonly onUncertain: (update: (previous: ReadonlyMap<number, readonly string[]>) => ReadonlyMap<number, readonly string[]>) => void;
   }>;
   /** Kết quả lần tự log của ngày (của feature `auto-log`), route đưa vào. */
-  readonly AutoLogResult: ComponentType<{ readonly date: string; readonly onRun: () => void; readonly draftEmpty: boolean }>;
+  readonly AutoLogResult: ComponentType<{ readonly date: string; readonly onRun: () => void; readonly draftEmpty: boolean; readonly noWorklogs?: boolean | undefined }>;
 }
 
 /**
@@ -75,7 +75,7 @@ export function WorklogDayPage({ LogDialog, AutoLogResult }: WorklogDayPageProps
     rereadDrafts();
     void queryClient.invalidateQueries({ queryKey: pendingDraftsQueryKey });
   }, [reread, rereadDrafts, queryClient]);
-  const autoLog = draftDate === null || view.state === "invalid_date" ? null : <AutoLogResult key={draftDate} date={draftDate} onRun={onAutoRun} draftEmpty={drafts.read?.kind === "ok" && drafts.read.drafts.entries.length === 0} />;
+  const autoLog = draftDate === null || view.state === "invalid_date" ? null : <AutoLogResult key={draftDate} date={draftDate} onRun={onAutoRun} draftEmpty={drafts.read?.kind === "ok" && drafts.read.drafts.entries.length === 0} noWorklogs={view.day === null || view.day === undefined ? undefined : view.day.worklogs.length === 0} />;
   const pendingBar = <PendingDraftsBar page="/worklog-assistant/day" currentDate={draftDate} onLog={connected ? setLogDates : undefined} />;
   const draftBlock =
     draftView.kind === "hidden" || draftDate === null ? null : (

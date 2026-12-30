@@ -207,7 +207,8 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
   const loggableDays = chosen.filter((d) => loggable.some((l) => l.date === d.date));
   const duplicateCount = loggable.filter((l) => l.warnings.includes("possible_duplicate")).length;
 
-  const uncertainCount = loggable.filter((l) => l.uncertain === true).length;
+  const unsure = loggable.filter((l) => l.uncertain === true);
+  const uncertainTickets = [...new Set(unsure.flatMap((l) => l.uncertainTicket ?? l.logTicket ?? []))];
 
   const byTicket = new Map<string, { summary: string | null; lines: number; minutes: number }>();
   for (const l of loggable) {
@@ -231,7 +232,7 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
       sub: blocked > 0 ? t.summaryBlocked(blocked) : t.summaryNoBlocked,
     },
     duplicates: { count: duplicateCount, text: duplicateCount > 0 ? t.duplicate.summary(duplicateCount) : null },
-    uncertainText: uncertainCount > 0 ? t.uncertainSummary(uncertainCount) : null,
+    uncertainText: unsure.length > 0 ? t.uncertainSummary(unsure.length, uncertainTickets.join(", ")) : null,
     duplicateUnavailable: preview.duplicateCheck === "unavailable" ? t.duplicate.unavailable : null,
     days: preview.days.map((d) => ({
       ...dayMoveView(preview, d.date, uncertain),

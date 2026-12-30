@@ -113,13 +113,13 @@ export class PreviewAutoLog {
     return { ok: true, preview: asked ? this.compute(userId, date).preview : known.preview };
   }
 
-  /** Dựng câu trả lời từ dữ liệu đang có, không gọi Jira. `due: null` = có hỏi Jira cũng không đổi kết luận. */
   /** Cùng phiên bản với `GET /drafts`: lô đang chạy thì là phiên bản trước lô. */
   private publishedVersion(userId: number, date: VnDate): number {
     const version = this.deps.drafts.versionsOf(userId, [date]).get(date) ?? 0;
     return this.deps.gate?.publishedVersion(userId, date, version) ?? version;
   }
 
+  /** Dựng câu trả lời từ dữ liệu đang có, không gọi Jira. `due: null` = có hỏi Jira cũng không đổi kết luận. */
   private compute(userId: number, date: VnDate): { readonly preview: AutoLogPreviewDto; readonly due: Due | null } {
     const now = this.deps.clock.now();
     const today = vnDateOf(now);
