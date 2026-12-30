@@ -38,6 +38,8 @@ export interface LogLineCheckDto {
   readonly duplicates: readonly DuplicateDto[];
   /** (203) Chỉ có khi ngày của dòng do tool tự để (ngày đoán); không phải cảnh báo, không chặn. */
   readonly dateGuessed?: true;
+  /** (205) Chỉ có khi người dùng đang giữ lại dòng: chỉ chặn tự log, log tay vẫn ghi. */
+  readonly held?: true;
   /** (206) Chỉ có khi lần log trước chưa rõ đã ghi lên Jira chưa: người dùng nên mở Jira kiểm trước. Không chặn. */
   readonly uncertain?: true;
 }
@@ -151,6 +153,7 @@ export class PreviewLogBatch {
       warnings: [...withDuplicateWarning(checks[i]?.warnings ?? [], dup.byEntry.get(e.id) ?? []), ...(startOf.get(e.id)?.overlaps === true ? (["time_overlap"] as const) : [])],
       duplicates: dup.byEntry.get(e.id) ?? [],
       ...(e.dateGuessed ? { dateGuessed: true as const } : {}),
+      ...(e.held ? { held: true as const } : {}),
       ...(e.uncertain ? { uncertain: true as const } : {}),
     }));
     return {

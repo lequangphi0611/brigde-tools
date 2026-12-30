@@ -80,6 +80,8 @@ export interface LogLineView {
   readonly startTime: string | null;
   readonly description: string;
   readonly blocked: boolean;
+  /** (205) Đang giữ lại: chỉ để nhắc, không đổi số dòng sẽ log. */
+  readonly held: boolean;
   readonly blocks: ReadonlyArray<CodeView<LogBlock>>;
   /** Ô cần sửa của dòng bị chặn (192 "Sửa dòng này"); `null` = dòng không bị chặn. */
   readonly editField: RowField | null;
@@ -174,6 +176,7 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     blocks: line.blocks.map((code) => ({ code, label: t.block[code] })),
     editField: line.blocks[0] === undefined ? null : FIELD_OF_BLOCK[line.blocks[0]],
     warnings: line.warnings.map((code) => ({ code, label: t.warning[code] })),
+    held: line.held === true,
     duplicates: line.duplicates.map(duplicateView),
   };
 }

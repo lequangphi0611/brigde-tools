@@ -459,6 +459,8 @@ export interface LogLineCheckDto {
   /** 097: luôn có, tối đa 3 mục, thứ tự server. */
   readonly duplicates: readonly DuplicateDto[];
   /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
+  /** (205) Dòng đang giữ lại: log tay vẫn ghi, hộp chỉ gắn nhãn nhắc. */
+  readonly held?: true;
   readonly dateGuessed?: true;
 }
 
@@ -574,8 +576,8 @@ function parseCheckLine(x: unknown): LogLineCheckDto | null {
   const warnings = codesOf<LogWarning>(x.warnings, WARNINGS);
   const duplicates = parseList(x.duplicates, parseDuplicate);
   if (blocks === null || warnings === null || duplicates === null) return null;
-  if (x.dateGuessed !== undefined && x.dateGuessed !== true) return null;
-  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}) };
+  if ([x.dateGuessed, x.held].some((v) => v !== undefined && v !== true)) return null;
+  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...(x.held === true ? { held: true as const } : {}) };
 }
 
 function parsePreviewDay(x: unknown): LogPreviewDayDto | null {

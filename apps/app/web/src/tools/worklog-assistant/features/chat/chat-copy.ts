@@ -299,6 +299,7 @@ export const copy = {
     startsAt: (time: string) => `từ ${time}`,
     linesLabel: (day: string) => `Dòng nháp ${day}`,
     blockedLead: "Bị chặn:",
+    held: "Đang giữ",
     block: {
       future_date: "Ngày chưa tới",
       ticket_missing: "Thiếu ticket log",

@@ -122,6 +122,16 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     expect(s.reads()).toBe(0);
   });
 
+  it("205: dòng đang giữ lại có held, không bị chặn; dòng khác không có khoá đó", async () => {
+    const s = setup();
+    await s.connect();
+    s.seed(LB.TODAY, [{ held: true }, { description: "Việc khác" }]);
+    const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.preview.lines.map((l) => ("held" in l ? l.held : null))).toEqual([true, null]);
+    expect(r.preview.lines[0]!.blocks).toEqual(r.preview.lines[1]!.blocks);
+  });
+
   it("AC-2: kiểm bằng code rồi readIssue tuần tự mỗi ticket một lần chỉ cho dòng chưa bị chặn; 404 → ticket_not_found; tóm tắt; không whoAmI", async () => {
     const s = setup();
     await s.connect();

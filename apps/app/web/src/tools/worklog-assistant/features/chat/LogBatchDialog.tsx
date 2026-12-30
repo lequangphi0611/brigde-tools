@@ -547,7 +547,7 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
                         </IconButton>
                       </span>
                     </div>
-                    {l.blocks.length > 0 || l.warnings.length > 0 ? (
+                    {l.held || l.blocks.length > 0 || l.warnings.length > 0 ? (
                       <div className={styles.codes}>
                         {l.blocks.length > 0 ? <span className={`${styles.failed} t-label`}>{t.blockedLead}</span> : null}
                         {l.blocks.map((c) => (
@@ -560,6 +560,7 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
                             {c.label}
                           </StatusBadge>
                         ))}
+                        {l.held ? <StatusBadge tone="neutral" data-testid="worklog-log-held">{t.held}</StatusBadge> : null}
                         {l.editField !== null && canEdit(g.date) ? (
                           <Button variant="secondary" data-testid="worklog-log-edit-line" disabled={disabled} onClick={() => onEditLine({ date: g.date, entryId: l.entryId, field: l.editField! })}>
                             {t.editLine}

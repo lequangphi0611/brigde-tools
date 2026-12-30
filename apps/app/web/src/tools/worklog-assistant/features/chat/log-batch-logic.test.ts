@@ -64,6 +64,12 @@ const PREVIEW: LogBatchPreviewDto = {
 };
 
 describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)", () => {
+  it("205: dòng đang giữ được đánh dấu, vẫn nằm trong lô sẽ log", () => {
+    const v = selectionView({ ...PREVIEW, lines: PREVIEW.lines.map((l) => (l.entryId === 1 ? { ...l, held: true as const } : l)) }, {});
+    expect(v.groups.flatMap((g) => g.lines).filter((l) => l.held).map((l) => l.entryId)).toEqual([1]);
+    expect(v.payload).toEqual(selectionView(PREVIEW, {}).payload);
+  });
+
   it("mọi ngày chọn: số dòng, giờ, số ngày, ticket sắp theo phút rồi khoá, thân POST", () => {
     const v = selectionView(PREVIEW, {});
     expect(v.summary).toEqual({ loggable: 3, blocked: 1, text: "Sẽ log 3 dòng · 3h trong 2 ngày", sub: "1 dòng bị chặn: ở lại nháp để sửa." });

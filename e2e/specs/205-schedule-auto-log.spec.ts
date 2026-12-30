@@ -587,6 +587,9 @@ test("205 AC-9 Giữ lại một dòng: còn giữ sau tải lại, sửa, nhờ
   const dialog = page.getByTestId("worklog-log-dialog");
   await expect(dialog).toHaveAttribute("data-state", "ready", T10);
   await expect(dialog.locator(`[data-testid="worklog-log-line"][data-entry-id="${reviewId}"]`)).toHaveAttribute("data-blocked", "false");
+  // Nhắc là đang giữ, chỉ ở đúng dòng đó.
+  await expect(dialog.getByTestId("worklog-log-held")).toHaveCount(1);
+  await expect(dialog.locator(`[data-testid="worklog-log-line"][data-entry-id="${reviewId}"]`).getByTestId("worklog-log-held")).toHaveText("Đang giữ");
   await expect(dialog.getByTestId("worklog-log-confirm")).toHaveText("Log 3 dòng lên Jira");
 
   await harness.setClock(AFTER_DUE);

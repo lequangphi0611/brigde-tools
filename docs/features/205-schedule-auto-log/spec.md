@@ -114,7 +114,7 @@ Scenario: AC-9 Giữ lại dòng
   When mai giữ lại một dòng, hoặc cả ngày bằng một thao tác
   Then dòng đó không được tự log và không tính vào ngưỡng, cho tới khi mai bỏ giữ
   And tải lại trang, sửa dòng, nhờ AI sửa hay chuyển ngày thì vẫn đang giữ
-  And log tay không bị ảnh hưởng: hộp xác nhận vẫn có dòng đó
+  And log tay không bị ảnh hưởng: hộp xác nhận vẫn có dòng đó, kèm nhãn "Đang giữ"
 
 Scenario: AC-10 Giờ hẹn đã qua
   Given 14:00 ngày 29/12 mai mới bật hẹn
@@ -237,6 +237,7 @@ Mọi route dưới `/api/worklog-assistant`, theo người của phiên, `Cache
 **Đổi ở route đã có**
 - Dòng nháp (`GET /drafts`, `PUT /drafts/:date`) thêm khoá `held: true`, chỉ có khi đang giữ.
 - `PUT /drafts/:date`: dòng có `id` luôn giữ dấu đang có, và gửi `held` cho nó là `400 invalid_input` (dùng `POST /drafts/hold`). Dòng mới (`id: null`) nhận `held` tuỳ chọn, để "Hoàn tác" sau khi xoá một dòng đang giữ không làm nó thành dòng tự log.
+- `GET /log-batch/preview`: mỗi dòng thêm khoá `held: true`, chỉ có khi đang giữ; không chặn, chỉ để hộp log tay gắn nhãn.
 - `POST /drafts/move` với `toDate` = `fromDate`: không còn xoá dấu ngày đoán, trả `changed: false`.
 
 **Điều web phải lo**
@@ -293,7 +294,7 @@ Nguyên tắc: mỗi trạng thái một dòng; chi tiết bấm mới mở (dù
 **`data-testid`** (`worklog-board-auto-log-enable` là nút "Bật" ở bảng nháp; `worklog-auto-log-enable` là khung bật tại chỗ; `worklog-auto-log-on` là nút "Bật tự log" ở cả hai nơi)
 - `worklog-board-auto-log` kèm `-text`, `-toggle`, `-detail`, `-enable`, `-settings`, `-rules`, `-recheck`, `-connect`, `-reload`; `worklog-board-hold-day`, `worklog-board-entry-hold`, `worklog-board-entry-stay` (`data-reasons`).
 - Tiền tố `worklog-auto-log`: `-enable`, `-consent`, `-on`, `-hint`, `-hint-enable`, `-hint-dismiss`; `-settings` (`data-state`: first, on, dirty, off, not_connected, connection_lost, load_error), `-switch`, `-summary`, `-next`, `-edit`, `-form`, `-day` (`data-weekday`, `aria-pressed`), `-time`, `-when`, `-threshold`, `-threshold-error`, `-before-reminder`; `-exception` (`data-weekday`), `-exception-time`, `-exception-when`, `-exception-add`, `-exception-remove`; `-save`, `-cancel`, `-save-error`, `-load-error`, `-retry`, `-connect-link`.
-- `worklog-jira-token-auto-log-note`.
+- `worklog-jira-token-auto-log-note`; `worklog-log-held` (nhãn "Đang giữ" ở dòng trong hộp log tay).
 
 Chưa vẽ: khối cài đặt đang tải. Checkbox ở trang ngày nghĩa là "chọn để chuyển ngày" (204), không dùng cùng dáng. Bundle worklog-assistant 277,3/280 kB, CSS chung còn 19 byte (theo file campaign): ưu tiên `shared/ui`.
 
@@ -342,4 +343,5 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | 6 Review 205f | 2026-12-30 | Độc lập: reviewer — vòng 1 có 1 must-fix ("Thử lại" bật lịch khi không còn lời đồng ý trên màn), 6 should-fix, đã sửa, thêm 3 ca e2e; vòng 2 APPROVE, 1 should-fix và 5 nit |
 | 6b Có gì mới | 2026-12-30 | Có note (agent `whats-new-writer`) |
 | 5 Verify 205f | 2026-12-30 | Ở `9f130415`: typecheck, unit 10213, migration, bundle xanh; e2e cả bộ 1931/1931. Chỉ `e2e:lock:check` đỏ vì file 205 chưa khoá |
-| Đang chờ user | 2026-12-30 | (1) Cho chạy `pnpm e2e:lock` cho file 205 (27 test) không: phiên có luật chặn sửa file khoá. (2) Thêm nhãn "Đang giữ" vào hộp log tay không (khuyên thêm, vẫn log được như AC-9). Có trả lời: làm (2) nếu có, khoá, `pnpm e2e:lock:check`, đặt spec `done`, ✅ roadmap |
+| Đang chờ user | 2026-12-30 | Cho chạy `pnpm e2e:lock` cho file 205 (27 test) không: phiên có luật chặn sửa file khoá. Cho merge main và đổi số migration trước 206f không (file chiến dịch). Có trả lời: khoá, `pnpm e2e:lock:check`, đặt spec `done`, ✅ roadmap |
+| User chọn sau dùng thử | 2026-12-30 | Thêm nhãn "Đang giữ" ở dòng trong hộp log tay; dòng đó vẫn log như cũ (AC-9) |
