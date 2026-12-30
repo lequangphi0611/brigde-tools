@@ -296,6 +296,8 @@ function countReads(page: Page, match: (url: URL) => boolean): () => number {
   });
   return () => n;
 }
+/** Chờ đủ lâu cho một request thừa (nếu có) kịp gửi: app giả trả lời trong vài ms, request kế tiếp gửi ngay sau đó. */
+const settleRequests = (page: Page) => page.waitForTimeout(1_500);
 const isToday = (url: URL) => isWorklogs(url) && [null, TODAY].includes(url.searchParams.get("date"));
 
 // ---- Đo màn ----
@@ -747,7 +749,52 @@ test("AC-6 Mất trả lời từ app: tự đọc lại, thấy đã chuyển t
   expect((await harness.jiraWorklogEdits()).edits).toEqual([editTo(YESTERDAY)]);
 });
 
+test("AC-6 Trình duyệt mất mạng lúc bấm chuyển: báo chưa rõ ngay, có mạng lại không tự gửi", async ({ page, context, baseURL, harness }) => {
+  await givenWorklogs(harness, page, context, baseURL!);
+  await openReady(page);
+  await pickYesterday(page, [W.id!, W2.id!]);
+  await expect(part(page, "target")).toContainText("Chuyển xong thành", T10);
+  await context.setOffline(true);
+  await part(page, "confirm").click();
+
+  await expect(dialog(page)).toHaveAttribute("data-state", "result", { timeout: 5_000 });
+  await expectLine(page, W.id!, "uncertain", "Chưa rõ");
+  await expectLine(page, W2.id!, "not_sent", "Chưa gửi");
+  await expect(part(page, "reread")).toHaveText("Đọc lại", T10);
+
+  // Lệnh bị giữ (nếu có) được gửi ngay ở sự kiện `online`, nên 3 giây không thấy request nào là đủ.
+  const resent = page.waitForRequest((q) => q.method() === "POST" && new URL(q.url()).pathname === MOVE_API, { timeout: 3_000 }).then(
+    () => true,
+    () => false,
+  );
+  await context.setOffline(false);
+  expect(await resent, "có mạng lại thì không tự gửi").toBe(false);
+  expect((await harness.jiraWorklogEdits()).edits).toEqual([]);
+
+  await part(page, "reread").click();
+  await expect(inLine(page, W.id!, "reason")).toContainText(UNSURE_OLD, T10);
+  await part(page, "retry").click();
+  await expectDone(page, 2, "2h 30m");
+  expect((await harness.jiraWorklogEdits()).edits).toEqual([editTo(YESTERDAY, W), editTo(YESTERDAY, W2)]);
+});
+
 // ---- AC-11 ----
+
+test("AC-11 Mất trả lời từ app mà Jira đổi thêm số giờ: đọc lại vẫn phải nhắc", async ({ page, context, baseURL, harness }) => {
+  await givenWorklogs(harness, page, context, baseURL!);
+  await harness.setJiraWorklogEdits({ token: T_MAI, steps: [{ ok: true, timeSpentSeconds: 3600 }] });
+  await loseMoveResponse(page);
+  await openReady(page);
+  const reads = countReads(page, isToday);
+  await moveToYesterday(page);
+
+  await expectLine(page, W.id!, "check", "Đã chuyển, xem lại");
+  await expect(inLine(page, W.id!, "old-time")).toContainText("Số giờ: 1h 30m");
+  await expectOnlyClose(page);
+  await expect(row(page)).toHaveCount(0);
+  await settleRequests(page);
+  expect(reads(), "đọc lại dòng và đọc lại trang, mỗi việc một lần").toBe(2);
+});
 
 test("AC-11 Jira đổi thêm thứ khác", async ({ page, context, baseURL, harness }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -828,7 +875,9 @@ test("AC-14 Chọn nhiều worklog, chuyển một lần", async ({ page, contex
   expect(posts).toEqual([moveBody(W), moveBody(W2), moveBody(W3)]);
   expect((await harness.jiraWorklogEdits()).edits).toEqual([editTo(YESTERDAY, W), editTo(YESTERDAY, W2), editTo(YESTERDAY, W3)]);
   expect(await harness.jiraWorklogWrites()).toBe(0);
-  await expect.poll(reads, { message: "đọc lại trang sau cả lô" }).toBe(1);
+  await expect.poll(reads, { message: "đọc lại trang sau cả lô" }).toBeGreaterThan(0);
+  await settleRequests(page);
+  expect(reads(), "đọc lại trang đúng một lần").toBe(1);
 });
 
 test("AC-14 Chọn tất cả: ba trạng thái", async ({ page, context, baseURL, harness }) => {
@@ -936,6 +985,25 @@ test("AC-14 Lúc đang chuyển: thấy đang tới cái thứ mấy, không đ�
   await expectDone(page, 3, "4h 30m");
 });
 
+test("AC-14 Rời trang giữa lúc chuyển: các worklog chưa tới lượt không được gửi", async ({ page, context, baseURL, harness }) => {
+  await givenWorklogs(harness, page, context, baseURL!);
+  const moves = await gateMoves(page);
+  await page.goto("/worklog-assistant/calendar");
+  await page.getByTestId("nav-worklog-day").click();
+  await expect(rows(page).first()).toBeVisible(T10);
+  await moveToYesterday(page, THREE);
+  await expectState(page, "moving");
+  await expect.poll(() => moves.sent()).toBe(1);
+
+  await page.goBack();
+  await expect(page.getByTestId("nav-worklog-calendar")).toHaveAttribute("aria-current", "page", T10);
+  await moves.next();
+  await expect.poll(async () => (await harness.jiraWorklogEdits()).edits.length).toBe(1);
+  await settleRequests(page);
+  expect(moves.sent(), "dòng hai, ba không được gửi").toBe(1);
+  expect((await harness.jiraWorklogEdits()).edits).toEqual([editTo(YESTERDAY, W)]);
+});
+
 test("AC-14 Ngày đích: trống, có sẵn; đọc chậm hay không đọc được thì không chặn", async ({ page, context, baseURL, harness }) => {
   await givenWorklogs(harness, page, context, baseURL!);
   await openReady(page);
@@ -988,13 +1056,13 @@ test("AC-14 Ngày đích: nhắc ở dòng khi giống hệt, chồng giờ, cù
   await expect(hint(page, W.id!)).toHaveAttribute("data-kind", "same");
   await expect(hint(page, W.id!)).toHaveText("Hôm qua đã có worklog giống hệt, lúc 09:15.");
   await expect(hint(page, W2.id!)).toHaveAttribute("data-kind", "overlap");
-  await expect(hint(page, W2.id!)).toHaveText("Trùng giờ với SM-20, 11:00–12:30. Jira vẫn nhận.");
+  await expect(hint(page, W2.id!)).toHaveText("Trùng giờ với SM-20, 11:00–12:30.");
   await expect(hint(page, W3.id!)).toHaveAttribute("data-kind", "ticket");
   await expect(hint(page, W3.id!)).toHaveText("Hôm qua đã có SM-3: 1h.");
   await expect(part(page, "confirm")).toBeEnabled();
 
   await chooseDay(page, LAST_TUESDAY);
-  await expect(hint(page, W.id!)).toHaveText("Trùng giờ với SM-20 và 1 worklog khác. Jira vẫn nhận.", T10);
+  await expect(hint(page, W.id!)).toHaveText("Trùng giờ với SM-20 và 1 worklog khác.", T10);
   await expect(part(page, "same")).toHaveCount(0);
   await expect(hint(page, W2.id!)).toHaveCount(0);
   await expect(part(page, "confirm")).toBeEnabled();
@@ -1034,7 +1102,7 @@ test("AC-15 Một worklog bị từ chối thì các worklog sau vẫn chạy", 
 
   await part(page, "cancel").click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(movedNote(page)).toContainText("Đã chuyển 2 worklog, 2h, sang hôm qua, 28/12.");
+  await expect(movedNote(page)).toContainText("Đã chuyển 2 worklog, 2h, sang hôm qua, 28/12. Còn 3 worklog chưa chuyển, vẫn đang được chọn.");
   await expect(rows(page)).toHaveCount(3, T10);
   await expectTotal(page, "3h 30m");
   for (const id of [W2.id!, W3.id!, W4.id!]) await expect(box(page, id)).toBeChecked();
