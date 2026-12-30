@@ -142,7 +142,7 @@ undo: null                         // lần đó không log dòng nào
 
 **`POST /api/worklog-assistant/auto-log/results/undo`** (`self`), thân strict `{ id }` (id của kết quả). Có thể chạy tới khoảng hai phút; trang đóng giữa chừng thì server vẫn làm tiếp.
 ```
-200 { results: [{ issueKey, date, minutes, issueUrl,
+200 { results: [{ issueKey, date, minutes, description, issueUrl,   // description: mô tả lúc log (207f)
                   status: "undone" | "kept" | "failed" | "uncertain" | "not_attempted",
                   reason?: "changed" | "gone" | "draft_full",   // chỉ với kept
                   error? }],                                     // failed, uncertain: cùng dạng error của POST /log-batch
@@ -167,7 +167,7 @@ undo: null                         // lần đó không log dòng nào
 **E2E:** `POST /__test__/worklog-assistant/jira/worklog-edits` nhận thêm `deletes`; `GET /__test__/worklog-assistant/jira/worklog-deletes` (`testing-harness.md`).
 
 ## UI
-**Bản nháp, chờ user duyệt.** Canvas: https://claude.ai/artifact/AG5e25okyzZ5F5gPtQEQYs (12 khung)
+User duyệt 2026-12-30. Canvas: https://claude.ai/artifact/AG5e25okyzZ5F5gPtQEQYs (12 khung)
 
 Một hộp duy nhất, ở trang ngày.
 - **Banner một ngày**, khi `undo.available`: link "Hoàn tác" sau "Xem", sang trang ngày với hộp hỏi lại mở sẵn, banner đóng như khi bấm "Xem". Banner nhiều ngày không có Hoàn tác.
@@ -177,7 +177,7 @@ Một hộp duy nhất, ở trang ngày.
 
 **Đang chạy:** "Đang hoàn tác…" · "Có thể mất tới 2 phút. Đóng trang thì app vẫn làm tiếp." Không có nút, Escape không đóng.
 
-**Kết quả:** hết sạch thì hộp tự đóng. Còn lại chỉ liệt kê dòng chưa hoàn tác, mã ticket là link Jira. Mẫu số là `loggedLines`, tử số là tổng đã hoàn tác.
+**Kết quả:** hết sạch thì hộp tự đóng. Còn lại chỉ liệt kê dòng chưa hoàn tác, mã ticket là link Jira, kèm mô tả một dòng (cắt bớt khi dài, cách hiện như hộp chuyển ngày 204; chưa có trong bản vẽ, user duyệt thêm). "Hoàn tác tiếp" trong hộp kết quả chạy luôn; ở trang ngày thì qua bước hỏi lại. Mẫu số là `loggedLines`, tử số là tổng đã hoàn tác.
 - Tiêu đề: "Đã hoàn tác 2/5 dòng" / "Chưa hoàn tác được dòng nào". Có `uncertain`: "Chưa rõ SM-2 đã xoá trên Jira chưa" / "Chưa rõ 2 dòng đã xoá trên Jira chưa", dưới là "Đã hoàn tác 1/3 dòng, app đã dừng." (`stopped: null` thì bỏ ", app đã dừng").
 
 | `stopped` | Câu | Nút |
@@ -214,7 +214,9 @@ Một hộp duy nhất, ở trang ngày.
 
 **Dòng kết quả sau hoàn tác** (trang ngày và bảng nháp), dáng trung tính, có chưa rõ thì vàng: "Đã hoàn tác 3 dòng tự log, 7h" · "Đã hoàn tác 2/5 dòng tự log, 6h" · "Đã hoàn tác 1/3 dòng tự log, 1 dòng chưa rõ" · "Hoàn tác: 1 dòng chưa rõ".
 
-**`data-testid`:** `worklog-auto-log-banner-undo`, `worklog-day-auto-log-undo`; `worklog-undo-dialog` (`data-state`: confirm, running, result, error), `worklog-undo-title`, `-text`, `-progress`, `-line` (`data-status`, `data-reason`), `-reason`, `-jira`, `-confirm`, `-cancel`, `-retry`, `-connect`, `-again`.
+**Dòng tự log ở bảng nháp khi app dừng giữa chừng** (sót từ 206f, user duyệt): `stopped` là `uncertain`, `deadline`, `storage` hay `interrupted`, `leftLines > 0` và nháp còn dòng thì thêm cuối câu ", app đã dừng nên còn dòng chưa log". Vd. "Đã tự log 1 dòng, 1 dòng chưa rõ, app đã dừng nên còn dòng chưa log". Chỉ ở bảng nháp: câu trang ngày đã khoá ở e2e 206. Mất kết nối đã có câu riêng. Đã hoàn tác dòng nào thì không thêm.
+
+**`data-testid`:** `worklog-auto-log-banner-undo`, `worklog-day-auto-log-undo`; `worklog-undo-dialog` (`data-state`: confirm, running, result, error), `worklog-undo-title`, `-text`, `-progress`, `-line` (`data-status`, `data-reason`), `-description`, `-reason`, `-jira`, `-confirm`, `-cancel`, `-retry`, `-connect`, `-again`.
 
 **Cho implementer:** `resultTone`, `resultText` và `board-view.test.ts` đang coi đã hoàn tác là xong (tích xanh); parser web mới đọc `undoneLines`, thiếu `available`, `undoneMinutes`, `uncertainLines`. Hộp đóng thì focus về nút hoặc dòng kết quả. Dùng lại class của `MoveLoggedDialog.module.css` và `AutoLog.module.css`.
 
@@ -254,3 +256,5 @@ Chưa lần nào chạy với Jira thật. Làm được sau 207f, với một w
 | 6 Review (207b) | 2026-12-30 | Độc lập: 1 must-fix, 3 should-fix, 5 nit. Đã sửa cả 4 điểm đầu: mô tả Cloud thêm ảnh hay link vẫn bị coi là chưa sửa; hoàn tác lần hai bỏ nhầm dấu chưa rõ của dòng khác gộp vào; Jira báo lỗi mà thật ra đã xoá thì mất giờ công; 200 thân rỗng bị coi là đã xoá. Nit: sửa ba; hai điểm chấp nhận (phản biện 5, 6). Dấu giữ mất khi AI xoá rồi thêm lại dòng là hành vi của 205b, user đã duyệt giữ nguyên (2026-12-30). Lần hai trên bản sửa: APPROVE; sửa thêm: bỏ dấu chưa rõ thì tăng phiên bản ngày, để tab cũ không xoá mất dòng |
 | User duyệt điểm tự chốt 207b | 2026-12-30 | "Duyệt cả 25" (chung 205b, 206b, 207b): 9 điểm của 207b giữ nguyên. D-4 và D-6 là cách làm bên trong, không nằm trong danh sách hỏi. Danh sách ở file chiến dịch |
 | 2 Design (207f) | 2026-12-30 | Agent `designer`: canvas ở mục UI, orchestrator đã xem ảnh. **Chờ user duyệt.** Đang hỏi: (1) giữ Hoàn tác ở banner một ngày, đề xuất giữ; (2) thêm mô tả vào `results[]` để phân biệt hai dòng cùng ticket, đề xuất thêm; (3) dòng sạch chưa log vì app dừng giữa chừng: thêm một câu lý do (sót từ 206f), đề xuất thêm. Đề xuất giữ nguyên, không hỏi riêng: không liệt kê worklog trước khi xoá vì API chỉ trả số đếm; worklog đã đổi hay đã mất trên Jira làm nút "Hoàn tác tiếp" còn tới hết 7 ngày |
+| 2 Duyệt design (207f) | 2026-12-30 | User duyệt bản vẽ và cả ba đề xuất: giữ Hoàn tác ở banner một ngày; thêm mô tả vào `results[]`; thêm câu "app đã dừng". Hai câu cuối chưa có trong bản vẽ, copy ở mục UI |
+| 1b Tư vấn (207f) | 2026-12-30 | advisor: bỏ qua — chỉ giao diện theo giải pháp đã duyệt ở ADR-0077, thêm một trường có sẵn vào phản hồi |
