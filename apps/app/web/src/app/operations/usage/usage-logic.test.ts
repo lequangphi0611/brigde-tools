@@ -65,6 +65,10 @@ describe("câu đầu trang và khối Chưa đủ số liệu", () => {
     expect(isNotEnough(overview({ countedSince: "2026-11-02" }))).toBe(true);
   });
 
+  it("ngày bắt đầu đếm ở tương lai thì coi như đếm được 0 ngày", () => {
+    expect(notEnoughText(overview({ countedSince: "2026-12-03" }))).toContain("tới nay được 0 ngày.");
+  });
+
   it("chưa có số nào", () => {
     const o = overview({ people, countedSince: null });
     expect(summaryText(o)).toBe("Chưa ai trong 2 người có lượt dùng");
@@ -85,7 +89,7 @@ describe("cellView", () => {
   });
 
   it("không có số nào thì nói từ ngày bắt đầu đếm", () => {
-    expect(cellView(use({ state: "idle" }), since).title).toBe("Không dùng từ 02/10");
+    expect(cellView(use({ state: "idle" }), since)).toEqual({ state: "idle", title: "Không dùng từ 02/10", sub: "Ngày app bắt đầu đếm" });
     expect(cellView(use({ state: "unknown" }), since)).toEqual({ state: "unknown", title: "Chưa đủ số liệu", sub: "Không dùng từ 02/10" });
     expect(cellView(use({ state: "unknown" }), null).sub).toBeNull();
   });
@@ -125,6 +129,14 @@ describe("personNote", () => {
     expect(personNote(person({ group: "idle", lastUsedDaysAgo: 40, tools: [use({ state: "idle" })] }), "x")).toBeNull();
     expect(personNote(person({ group: "active", lastUsedDaysAgo: 0, tools: [use({ state: "active" })] }), "x")).toBeNull();
     expect(personNote(person({ group: "not_started", tools }), "x")).toBeNull();
+  });
+});
+
+describe("personNote, tool cấp lại", () => {
+  it("lần dùng cuối nằm ở một ô đang cấp thì không phải tool đã thu hồi", () => {
+    // Todo dùng 100 ngày trước, cấp lại 3 ngày trước; Worklog chưa dùng.
+    const tools = [use({ state: "new", lastUsedDaysAgo: 100, grantedDaysAgo: 3 }), use({ tool: "worklog-assistant", state: "not_started" })];
+    expect(personNote(person({ group: "idle", lastUsedDaysAgo: 100, tools }), "x")).toBeNull();
   });
 });
 

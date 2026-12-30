@@ -63,7 +63,7 @@ function useRevealOpened(navRef: RefObject<HTMLElement | null>) {
 
 /**
  * Menu của "Bridge Tools" (192). Nhóm theo tool chỉ còn trang dùng hằng ngày; kết nối và bộ rule gom ở "Thiết lập"; trang chỉ admin gom ở
- * "Vận hành" và "Quản trị" (gập sẵn). Ba dạng: đủ chữ, cột hình (nút đầu menu hoặc Ctrl+B, nhớ ở trình duyệt), và ngăn kéo khi cửa sổ < 900px.
+ * "Vận hành" và "Quản trị" (chỉ Quản trị gập sẵn). Ba dạng: đủ chữ, cột hình (nút đầu menu hoặc Ctrl+B, nhớ ở trình duyệt), và ngăn kéo khi cửa sổ < 900px.
  */
 export function Sidebar({ tools: allTools }: SidebarProps) {
   const session = useSession();

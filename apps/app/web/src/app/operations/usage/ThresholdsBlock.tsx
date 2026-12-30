@@ -3,15 +3,24 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import type { Thresholds } from "./api.ts";
 import { usageCopy } from "./usage-copy.ts";
 import { parseThreshold, THRESHOLD_LIMITS } from "./usage-logic.ts";
-import { useSaveThresholds } from "./use-usage.ts";
+import { useSaveThresholds, type SavedThresholds } from "./use-usage.ts";
 import styles from "./UsagePage.module.css";
 
 const copy = usageCopy.form;
 
+interface ThresholdsBlockProps {
+  /** Mốc của dữ liệu đang hiện. */
+  readonly thresholds: Thresholds;
+  /** Giờ của lần tải được gần nhất. */
+  readonly updatedAt: number;
+}
+
 /** Dòng nêu hai mốc; bấm "Đổi mốc" thì form thay đúng chỗ đó. */
-export function ThresholdsBlock({ thresholds }: { readonly thresholds: Thresholds }) {
+export function ThresholdsBlock({ thresholds, updatedAt }: ThresholdsBlockProps) {
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<SavedThresholds | null>(null);
+  // Câu đã lưu mất khi mở form lại.
+  const [announced, setAnnounced] = useState(false);
   const editButton = useRef<HTMLSpanElement>(null);
   const returnFocus = useRef(false);
   useEffect(() => {
@@ -19,26 +28,37 @@ export function ThresholdsBlock({ thresholds }: { readonly thresholds: Threshold
     returnFocus.current = false;
     editButton.current?.querySelector("button")?.focus();
   }, [open]);
-  const close = (reranked: boolean): void => {
+  const close = (): void => {
     returnFocus.current = true;
-    setSaved(reranked);
     setOpen(false);
   };
+  // Lưu được mà chưa tải lại được: dữ liệu còn mang mốc cũ, nên nêu mốc vừa lưu tới khi tải được bản mới.
+  const stale = saved !== null && saved.staleSince === updatedAt;
+  const current = stale ? saved.thresholds : thresholds;
   return (
     <div className={styles.thresholds} data-testid="usage-thresholds">
       {open ? (
-        <ThresholdsForm thresholds={thresholds} onSaved={close} onCancel={() => close(false)} />
+        <ThresholdsForm
+          thresholds={current}
+          onSaved={(result) => {
+            setSaved(result);
+            setAnnounced(true);
+            close();
+          }}
+          onCancel={close}
+        />
       ) : (
         <div className={styles.line}>
-          <p className="t-body">{usageCopy.thresholds(thresholds.startDays, thresholds.idleDays)}</p>
+          <p className={`${styles.muted} t-body`}>{usageCopy.thresholds(current.startDays, current.idleDays)}</p>
           <span ref={editButton}>
             <Button
               variant="ghost"
+              flush="start"
               aria-label={usageCopy.editLabel}
               aria-expanded={false}
               data-testid="usage-thresholds-edit"
               onClick={() => {
-                setSaved(false);
+                setAnnounced(false);
                 setOpen(true);
               }}
             >
@@ -47,9 +67,14 @@ export function ThresholdsBlock({ thresholds }: { readonly thresholds: Threshold
           </span>
         </div>
       )}
-      {saved ? (
+      {announced && saved?.reranked ? (
         <p className="t-meta" role="status" data-testid="usage-thresholds-saved">
           {copy.saved}
+        </p>
+      ) : null}
+      {announced && stale ? (
+        <p className="t-meta" role="status" data-testid="usage-thresholds-saved-stale">
+          {copy.savedStale}
         </p>
       ) : null}
     </div>
@@ -58,7 +83,7 @@ export function ThresholdsBlock({ thresholds }: { readonly thresholds: Threshold
 
 interface ThresholdsFormProps {
   readonly thresholds: Thresholds;
-  readonly onSaved: (reranked: boolean) => void;
+  readonly onSaved: (result: SavedThresholds) => void;
   readonly onCancel: () => void;
 }
 
@@ -78,7 +103,7 @@ function ThresholdsForm({ thresholds, onSaved, onCancel }: ThresholdsFormProps) 
     save.reset();
     if (startDays === null) return startRef.current?.focus();
     if (idleDays === null) return idleRef.current?.focus();
-    save.mutate({ startDays, idleDays }, { onSuccess: ({ reranked }) => onSaved(reranked) });
+    save.mutate({ startDays, idleDays }, { onSuccess: onSaved });
   };
   return (
     <form className={styles.form} data-testid="usage-thresholds-form" noValidate onSubmit={submit}>

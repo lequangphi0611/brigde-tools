@@ -8,6 +8,8 @@ const DAY_MS = 86_400_000;
 const epoch = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 export const addDays = (day: string, n: number): string => new Date(epoch(day) + n * DAY_MS).toISOString().slice(0, 10);
 export const daysBetween = (from: string, to: string): number => Math.round((epoch(to) - epoch(from)) / DAY_MS);
+/** Đồng hồ máy từng chạy trước thì ngày bắt đầu đếm có thể ở tương lai: coi như 0 ngày. */
+const countedDays = (since: string, today: string): number => Math.max(0, daysBetween(since, today));
 const shortDate = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const longDate = (day: string): string => `${shortDate(day)}/${day.slice(0, 4)}`;
 
@@ -15,7 +17,7 @@ const agoText = (n: number): string => (n === 0 ? copy.today : n === 1 ? copy.ye
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** App đếm chưa đủ `idleDays` ngày (hoặc chưa đếm được gì): chưa kết luận được ai lâu không dùng. */
-export const isNotEnough = ({ countedSince, today, thresholds }: UsageOverviewDto): boolean => countedSince === null || daysBetween(countedSince, today) < thresholds.idleDays;
+export const isNotEnough = ({ countedSince, today, thresholds }: UsageOverviewDto): boolean => countedSince === null || countedDays(countedSince, today) < thresholds.idleDays;
 
 export function summaryText(overview: UsageOverviewDto): string {
   const { people, countedSince, thresholds } = overview;
@@ -29,7 +31,7 @@ export function notEnoughText(overview: UsageOverviewDto): string | null {
   const { countedSince, today, thresholds } = overview;
   if (!isNotEnough(overview)) return null;
   if (countedSince === null) return copy.notEnoughNothing(thresholds.idleDays);
-  return copy.notEnough(longDate(countedSince), daysBetween(countedSince, today), longDate(addDays(countedSince, thresholds.idleDays)));
+  return copy.notEnough(longDate(countedSince), countedDays(countedSince, today), longDate(addDays(countedSince, thresholds.idleDays)));
 }
 
 export function emptyText(group: "not_started" | "idle" | "active", overview: UsageOverviewDto): string {
@@ -54,7 +56,8 @@ export function cellView(use: ToolUseDto | undefined, countedSince: string | nul
   switch (state) {
     case "active":
     case "idle": {
-      if (lastUsedDaysAgo === null) return { state, title: since ?? copy.cells.unknown, sub: null };
+      // Không có số nào: nói rõ ngày đó là ngày bắt đầu đếm, không phải lần dùng cuối.
+      if (lastUsedDaysAgo === null) return { state, title: since ?? copy.cells.unknown, sub: since === null ? null : copy.sinceNote };
       const last = capitalized(agoText(lastUsedDaysAgo));
       const days = uses.filter((n) => n > 0).length;
       return { state, title: days === 0 ? last : copy.usedDays(last, days), sub: null };
@@ -89,7 +92,7 @@ export function barsOf(uses: readonly number[]): readonly Bar[] | null {
 export function personNote(person: PersonDto, viewer: string | null): string | null {
   if (person.isAdmin) return person.username === viewer ? copy.adminYou : copy.admin;
   const { group, lastUsedDaysAgo, tools } = person;
-  if ((group !== "active" && group !== "idle") || lastUsedDaysAgo === null || tools.some((t) => t.state === group)) return null;
+  if ((group !== "active" && group !== "idle") || lastUsedDaysAgo === null || tools.some((t) => t.state === group || t.lastUsedDaysAgo === lastUsedDaysAgo)) return null;
   return copy.revoked(agoText(lastUsedDaysAgo));
 }
 

@@ -30,7 +30,7 @@ export function PeopleGroups({ overview, viewer, onAsk }: PeopleGroupsProps) {
         ) : (
           <>
             <div className={styles.lead}>
-              <p className={`${styles.muted} t-body`}>{lead}</p>
+              <p className={`${styles.sub} t-meta`}>{lead}</p>
               {group !== "active" && recipients.length > 0 ? (
                 <Button data-testid="usage-message" onClick={() => onAsk(recipients, copy.hello[group])}>
                   {copy.ask}
@@ -57,7 +57,7 @@ export function PeopleGroups({ overview, viewer, onAsk }: PeopleGroupsProps) {
       )}
       {undecided.length > 0 ? (
         <Group group="undecided" count={undecided.length}>
-          <p className={`${styles.muted} t-body`}>{copy.undecidedLead}</p>
+          <p className={`${styles.sub} t-meta`}>{copy.undecidedLead}</p>
           <ul className={styles.reasons}>
             {undecidedRows(undecided, overview).map((row) => (
               <Reason key={row.reason} row={row} />

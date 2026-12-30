@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  afterFailure,
   applyPrefill,
   bodyCount,
   EMPTY_DRAFT,
@@ -120,8 +121,7 @@ describe("lỗi của server khi soạn tiếp", () => {
     expect(outcomeAfterChange(to, { mode: "everyone" })).toBeNull();
   });
 
-  it("chưa rõ đã gửi thì giữ; lỗi khác mất khi soạn tiếp", () => {
-    expect(outcomeAfterChange({ kind: "unknown" }, { selected: [3] })).toEqual({ kind: "unknown" });
+  it("lỗi khác mất khi soạn tiếp", () => {
     expect(outcomeAfterChange({ kind: "rejected" }, { body: "a" })).toBeNull();
     expect(outcomeAfterChange(errorOutcome("body_required"), { body: "a" })).toBeNull();
     expect(outcomeAfterChange(null, { body: "a" })).toBeNull();
@@ -132,6 +132,27 @@ describe("lỗi của server khi soạn tiếp", () => {
     expect(visibleNotice(all, to)).toBeNull();
     expect(visibleNotice(all, null)).toBe(all);
     expect(visibleNotice("Đã bỏ cu: không gửi tin được cho người này.", to)).toBe("Đã bỏ cu: không gửi tin được cho người này.");
+  });
+});
+
+describe("afterFailure", () => {
+  const rejected = errorOutcome(null, 0, true);
+  const unknown = errorOutcome(null);
+  const to = errorOutcome("no_recipients");
+
+  it("mất câu trả lời thì chỉ báo chưa rõ", () => {
+    expect(afterFailure(false, unknown)).toEqual({ outcome: null, unsure: true });
+  });
+
+  it("chưa từng mất câu trả lời thì giữ nguyên lỗi của lần này", () => {
+    expect(afterFailure(false, rejected)).toEqual({ outcome: rejected, unsure: false });
+    expect(afterFailure(false, to)).toEqual({ outcome: to, unsure: false });
+  });
+
+  it("lần trước chưa rõ thì 4xx lần này không nói được là chưa ai nhận; lỗi ô vẫn hiện", () => {
+    expect(afterFailure(true, rejected)).toEqual({ outcome: null, unsure: true });
+    expect(afterFailure(true, to)).toEqual({ outcome: to, unsure: true });
+    expect(afterFailure(true, errorOutcome("body_required"))).toMatchObject({ outcome: { kind: "body" }, unsure: true });
   });
 });
 

@@ -263,11 +263,12 @@ Từ trên xuống, các khối cách nhau `--space-8`:
 | Dòng mốc, nút | Chưa bắt đầu: quá {s} ngày. Lâu không dùng: từ {d} ngày. / Đổi mốc (`aria-label` "Đổi hai mốc") |
 | Form, hàng 1 | Chưa bắt đầu / được cấp quá [ ] ngày mà chưa dùng / Từ 1 đến 90 ngày. |
 | Form, hàng 2 | Lâu không dùng / không dùng từ [ ] ngày trở lên / Từ 7 đến 180 ngày. |
-| Form, chú thích | Mọi admin dùng chung hai mốc này. Đổi xong, các danh sách bên dưới được xếp lại. |
+| Form, chú thích | Mọi admin dùng chung hai mốc này. Đổi xong, các danh sách bên dưới được xếp lại. Số người đang dùng cũng tính theo mốc mới. |
 | Form, nút | Lưu mốc / Đang lưu… / Huỷ |
 | Lỗi khoảng | Nhập số nguyên từ 1 đến 90. / Nhập số nguyên từ 7 đến 180. |
 | Lỗi lưu | Chưa lưu được mốc. Kiểm tra mạng rồi bấm lại. |
 | Lưu xong | Đã lưu mốc. Các danh sách đã xếp lại. |
+| Lưu xong, tải lại lỗi | Đã lưu mốc mới. Danh sách chưa xếp lại được, mở lại trang để xem. (dòng mốc nêu mốc vừa lưu; câu mất khi tải lại được) |
 | Chưa đủ: tiêu đề | Chưa đủ số liệu |
 | Chưa đủ: đã đếm N ngày | App đếm lượt dùng từ 20/12/2026, tới nay được 10 ngày. Từ 19/01/2027 mới biết được ai lâu không dùng. Trong lúc chờ, người chưa có lượt dùng nào nằm ở mục Chưa xếp. (ngày = countedSince + {d}) |
 | Chưa đủ: chưa có số | App chưa đếm được lượt dùng nào. Số liệu bắt đầu từ lần tới có người mở một tool. Sau đó {d} ngày mới biết được ai lâu không dùng. |
@@ -281,7 +282,7 @@ Từ trên xuống, các khối cách nhau `--space-8`:
 | Cột bảng người | Người dùng / {tên tool} / {tên tool} (chỉ admin) |
 | Dưới tên | Admin / Admin, là bạn / Dùng tool đã thu hồi, {cách đây} |
 | Ô active, idle có số | {Cách đây}, dùng N ngày (N = 0 thì chỉ {Cách đây}) |
-| Ô idle không có số | Không dùng từ {ngày bắt đầu đếm} |
+| Ô idle không có số | Không dùng từ {ngày bắt đầu đếm} / Ngày app bắt đầu đếm |
 | Ô unknown | Chưa đủ số liệu / Không dùng từ {ngày bắt đầu đếm} (countedSince null thì bỏ dòng hai) |
 | Ô not_started | Chưa bắt đầu / Được cấp {cách đây} |
 | Ô new | Mới được cấp / Được cấp {cách đây} |
@@ -307,7 +308,7 @@ Từ trên xuống, các khối cách nhau `--space-8`:
 ### data-testid
 - **Menu:** `nav-group-ops` (`data-nav-group="ops"`), `nav-usage`, `nav-messages` (giữ).
 - **Trang:** `usage-page`, `usage-summary`, `usage-not-enough`, `usage-loading`, `usage-error`, `usage-retry`, `usage-refresh-error`.
-- **Mốc:** `usage-thresholds`, `usage-thresholds-edit` (`aria-expanded`), `usage-thresholds-form`, `usage-start-days`, `usage-idle-days`, `usage-start-error`, `usage-idle-error`, `usage-thresholds-error`, `usage-thresholds-save`, `usage-thresholds-cancel`, `usage-thresholds-saved`.
+- **Mốc:** `usage-thresholds`, `usage-thresholds-edit` (`aria-expanded`), `usage-thresholds-form`, `usage-start-days`, `usage-idle-days`, `usage-start-error`, `usage-idle-error`, `usage-thresholds-error`, `usage-thresholds-save`, `usage-thresholds-cancel`, `usage-thresholds-saved`, `usage-thresholds-saved-stale`.
 - **Bảng tool:** `usage-tools`, `usage-tool` (`data-tool`), `usage-tool-granted`, `usage-tool-active`, `usage-tool-regular`.
 - **Danh sách:** `usage-group` (`data-group` = `not_started` | `idle` | `undecided` | `active`), `usage-count`, `usage-message`, `usage-empty`, `usage-members-link`, `usage-people`.
 - **Người:** `usage-person` (`data-user-id`), `usage-person-name`, `usage-person-note`.

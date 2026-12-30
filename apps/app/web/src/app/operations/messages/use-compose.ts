@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audiencesQueryKey, fetchAudiences, MessageCallError, postSendMessage, sentQueryKey, type PersonDto } from "./api.ts";
-import { applyPrefill, bodyCount, EMPTY_DRAFT, errorOutcome, outcomeAfterChange, pruneSelected, recipientsOf, validateDraft, visibleNotice, type Draft, type Outcome } from "./compose-logic.ts";
+import { afterFailure, applyPrefill, bodyCount, EMPTY_DRAFT, errorOutcome, outcomeAfterChange, pruneSelected, recipientsOf, validateDraft, visibleNotice, type Draft, type Outcome } from "./compose-logic.ts";
 import { readMessagePrefill, withoutMessagePrefill, type MessagePrefill } from "./prefill.ts";
 
 /** Form soạn tin (223): nháp, kiểm, gửi một lần một, điền sẵn. Đặt ở trang để mục Đã gửi điền được tin đính chính. */
@@ -27,6 +27,8 @@ export function useCompose() {
   const [attempted, setAttempted] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Đã có lần gửi mất câu trả lời (`afterFailure`).
+  const [unsure, setUnsure] = useState(false);
   const [pending, setPending] = useState(false);
   const sending = useRef(false);
   const refs = {
@@ -35,21 +37,22 @@ export function useCompose() {
     level: useRef<HTMLInputElement>(null),
     body: useRef<HTMLTextAreaElement>(null),
   };
-  // Focus vào nội dung sau khi form đã vẽ lại (và hộp thoại đã rời DOM).
-  const [bodyFocus, setBodyFocus] = useState(0);
+  // Focus sau khi form đã vẽ lại (và hộp thoại đã rời DOM).
+  const [focus, setFocus] = useState<{ readonly on: "to" | "body" } | null>(null);
   useEffect(() => {
-    if (bodyFocus > 0) refs.body.current?.focus();
+    if (focus !== null) refs[focus.on].current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bodyFocus]);
+  }, [focus]);
 
-  const fill = (base: Draft, prefill: MessagePrefill, people: readonly PersonDto[]): void => {
+  const fill = (base: Draft, prefill: MessagePrefill, people: readonly PersonDto[], on: "to" | "body"): void => {
     const applied = applyPrefill(base, prefill, people);
     setDraft(applied.draft);
     setNotice(applied.notice);
     setSearch("");
     setAttempted(false);
     setOutcome(null);
-    setBodyFocus((n) => n + 1);
+    setUnsure(false);
+    setFocus({ on });
   };
 
   // Khai trước effect điền sẵn: cùng một lượt vẽ thì điền sẵn đè lên.
@@ -76,7 +79,8 @@ export function useCompose() {
     if (key === null || people === undefined) return;
     if (applied.current !== key) {
       applied.current = key;
-      fill(draft, prefill!, people);
+      // Từ trang khác sang: đứng ở "Gửi tới" để trang mở từ đầu, thấy người nhận và câu dẫn; focus ở ô nội dung sẽ cuộn khuất chúng.
+      fill(draft, prefill!, people, "to");
     }
     void navigate({ to: "/admin/messages", replace: true, state: withoutMessagePrefill as never });
     // Chỉ điền một lần cho mỗi lần được điền sẵn.
@@ -108,13 +112,16 @@ export function useCompose() {
       setSearch("");
       setAttempted(false);
       setNotice(null);
+      setUnsure(false);
       setOutcome({ kind: "sent", count: message.recipients, skipped, body: message.body });
       void client.invalidateQueries({ queryKey: sentQueryKey });
     } catch (e) {
       const failure = e instanceof MessageCallError ? errorOutcome(e.code, bodyCount(draft.body), e.rejected) : errorOutcome(null);
-      setOutcome(failure);
-      if (failure.kind === "unknown") void client.invalidateQueries({ queryKey: sentQueryKey });
-      else if (failure.kind === "to") void audiences.refetch();
+      const next = afterFailure(unsure, failure);
+      setOutcome(next.outcome);
+      setUnsure(next.unsure);
+      if (next.unsure) void client.invalidateQueries({ queryKey: sentQueryKey });
+      if (failure.kind === "to") void audiences.refetch();
     } finally {
       sending.current = false;
       setPending(false);
@@ -137,12 +144,13 @@ export function useCompose() {
     errors,
     outcome,
     notice: visibleNotice(notice, outcome),
+    unsure,
     pending,
     refs,
     change,
     submit,
     /** "Soạn tin đính chính" (233): chọn sẵn đúng người, mức để trống, giữ nội dung đang soạn. */
-    correct: (targets: readonly PersonDto[]) => fill({ ...draft, level: null }, { people: targets }, audiences.data?.people ?? []),
+    correct: (targets: readonly PersonDto[]) => fill({ ...draft, level: null }, { people: targets }, audiences.data?.people ?? [], "body"),
   };
 }
 

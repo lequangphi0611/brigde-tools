@@ -141,7 +141,7 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
           <p>{copy.rejectedBody}</p>
         </Notice>
       ) : null}
-      {outcome?.kind === "unknown" ? (
+      {compose.unsure ? (
         <Notice variant="warning" role="alert" flush testId="message-send-unknown" title={copy.unknownTitle} actions={<Button data-testid="message-check-sent" onClick={onCheckSent}>{copy.checkSent}</Button>}>
           <p>{copy.unknownBody}</p>
         </Notice>

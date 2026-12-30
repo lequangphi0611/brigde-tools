@@ -13,7 +13,7 @@ export function ToolTotalsTable({ overview }: { readonly overview: UsageOverview
       <h2 id="usage-tools-heading" className="t-title-section">
         {copy.title}
       </h2>
-      <p className={`${styles.muted} t-body`}>{copy.lead(overview.thresholds.idleDays, overview.regularDays)}</p>
+      <p className={`${styles.sub} t-meta`}>{copy.lead(overview.thresholds.idleDays, overview.regularDays)}</p>
       <table className={styles.totals} data-testid="usage-tools">
         <thead className="t-label">
           <tr>

@@ -71,7 +71,7 @@ export const fetchRecipients = (id: number, signal: AbortSignal): Promise<FetchR
     return recipients;
   });
 
-/** `code` là mã `error` của server. `rejected`: server trả 4xx, chắc chắn chưa làm gì; ngược lại (mất mạng, 5xx, thân hỏng) là không rõ. */
+/** `code` là mã `error` của server. `rejected`: server trả 4xx, chắc chắn LẦN GỌI NÀY chưa làm gì (không nói được gì về lần gọi trước); ngược lại (mất mạng, 5xx, thân hỏng) là không rõ. */
 export class MessageCallError extends Error {
   readonly code: string | null;
   readonly rejected: boolean;

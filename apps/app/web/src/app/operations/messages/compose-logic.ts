@@ -103,9 +103,17 @@ export function errorOutcome(code: string | null, bodyLength = 0, rejected = fal
   }
 }
 
-/** Soạn tiếp thì câu báo cũ mất, trừ "chưa rõ đã gửi" (giữ tới lần gửi sau) và lỗi người nhận (giữ tới khi chọn lại). */
+/**
+ * Câu báo sau một lần gửi lỗi. `unsure`: từ tin này đã có lần mất câu trả lời, nên có thể đã gửi rồi: giữ cảnh báo "chưa rõ" tới khi gửi
+ * được hoặc bắt đầu tin mới, và không nói "chưa ai nhận" dù lần này bị từ chối (4xx chỉ chứng minh cho lần gọi đó). Lỗi ô vẫn hiện.
+ */
+export function afterFailure(unsureBefore: boolean, failure: ErrorOutcome): { readonly outcome: ErrorOutcome | null; readonly unsure: boolean } {
+  const unsure = unsureBefore || failure.kind === "unknown";
+  return { outcome: failure.kind === "unknown" || (unsure && failure.kind === "rejected") ? null : failure, unsure };
+}
+
+/** Soạn tiếp thì câu báo cũ mất, trừ lỗi người nhận (giữ tới khi chọn lại). Cảnh báo "chưa rõ đã gửi" không nằm ở đây (`afterFailure`). */
 export function outcomeAfterChange(outcome: Outcome | null, patch: Partial<Draft>): Outcome | null {
-  if (outcome?.kind === "unknown") return outcome;
   return outcome?.kind === "to" && patch.mode === undefined && patch.selected === undefined ? outcome : null;
 }
 

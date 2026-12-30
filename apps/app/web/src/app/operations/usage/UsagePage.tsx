@@ -20,7 +20,7 @@ export function UsagePage() {
   return (
     <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="usage-page">
       {usage.data !== undefined ? (
-        <Overview overview={usage.data} refreshError={usage.isError} />
+        <Overview overview={usage.data} updatedAt={usage.dataUpdatedAt} refreshError={usage.isError} />
       ) : usage.isError ? (
         <Notice variant="error" role="alert" flush testId="usage-error" title={copy.errorTitle} actions={<Button data-testid="usage-retry" onClick={() => void usage.refetch()}>{copy.retry}</Button>}>
           <p>{copy.errorBody}</p>
@@ -34,7 +34,7 @@ export function UsagePage() {
   );
 }
 
-function Overview({ overview, refreshError }: { readonly overview: UsageOverviewDto; readonly refreshError: boolean }) {
+function Overview({ overview, updatedAt, refreshError }: { readonly overview: UsageOverviewDto; readonly updatedAt: number; readonly refreshError: boolean }) {
   const viewer = useViewerName();
   const navigate = useNavigate();
   const notEnough = notEnoughText(overview);
@@ -50,7 +50,7 @@ function Overview({ overview, refreshError }: { readonly overview: UsageOverview
           {summaryText(overview)}
         </p>
         <p className={`${styles.muted} t-body`}>{copy.definition}</p>
-        <ThresholdsBlock thresholds={overview.thresholds} />
+        <ThresholdsBlock thresholds={overview.thresholds} updatedAt={updatedAt} />
       </div>
       {notEnough !== null ? (
         <Notice flush testId="usage-not-enough" title={copy.notEnoughTitle}>

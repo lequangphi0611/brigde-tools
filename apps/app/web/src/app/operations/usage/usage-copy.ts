@@ -13,12 +13,13 @@ export const usageCopy = {
     idle: { label: "Lâu không dùng", before: "không dùng từ", after: "ngày trở lên" },
     hint: (min: number, max: number) => `Từ ${min} đến ${max} ngày.`,
     error: (min: number, max: number) => `Nhập số nguyên từ ${min} đến ${max}.`,
-    note: "Mọi admin dùng chung hai mốc này. Đổi xong, các danh sách bên dưới được xếp lại.",
+    note: "Mọi admin dùng chung hai mốc này. Đổi xong, các danh sách bên dưới được xếp lại. Số người đang dùng cũng tính theo mốc mới.",
     save: "Lưu mốc",
     saving: "Đang lưu…",
     cancel: "Huỷ",
     failed: "Chưa lưu được mốc. Kiểm tra mạng rồi bấm lại.",
     saved: "Đã lưu mốc. Các danh sách đã xếp lại.",
+    savedStale: "Đã lưu mốc mới. Danh sách chưa xếp lại được, mở lại trang để xem.",
   },
   notEnoughTitle: "Chưa đủ số liệu",
   notEnough: (since: string, days: number, again: string) =>
@@ -48,6 +49,7 @@ export const usageCopy = {
   daysAgo: (n: number) => `${n} ngày trước`,
   usedDays: (ago: string, n: number) => `${ago}, dùng ${n} ngày`,
   notUsedSince: (since: string) => `Không dùng từ ${since}`,
+  sinceNote: "Ngày app bắt đầu đếm",
   cells: { unknown: "Chưa đủ số liệu", not_started: "Chưa bắt đầu", new: "Mới được cấp", unused: "Chưa dùng", none: "Chưa cấp" },
   granted: (ago: string) => `Được cấp ${ago}`,
   reasons: {
