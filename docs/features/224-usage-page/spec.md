@@ -366,3 +366,4 @@ Không.
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 3 should-fix (test ngày cấp không bắt được lỗi lấy ngày UTC, thiếu test vai trò admin thật, thiếu docs port), 2 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/TuU236cnCthYnY7yobaemr (19 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2". Dựng nhóm menu Vận hành ngay ở story này, thêm AC-15 |
+| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 17 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 088, 145, 173 chỉ thêm `"ops"` vào danh sách nhóm menu. GATE 3 tự duyệt theo quyền uỷ, đã khoá |

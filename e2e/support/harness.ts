@@ -397,6 +397,15 @@ export interface UsagePeak {
   at: string;
 }
 
+/** 224: số đếm lượt dùng cần dựng cho một người (theo username), một tool, một ngày VN. */
+export interface SeedUsageDay {
+  username: string;
+  tool: string;
+  day: string;
+  opens?: number;
+  actions?: number;
+}
+
 /** 221: một dòng chi tiết lỗi; `userId` là `null` khi lỗi không của ai, `source` là đường route, tên tiến trình hay vị trí trong file JS. */
 export interface ErrorEventRow {
   day: string;
@@ -930,6 +939,11 @@ export class Harness {
     const res = await this.api.get("/__test__/usage");
     pushOk(res, "GET /__test__/usage");
     return res.json();
+  }
+  /** 224: cộng số đếm lượt dùng của ngày VN bất kỳ. Ngày được cấp tool thì lấy theo đồng hồ lúc `setAccess`. */
+  async seedUsage(days: SeedUsageDay[]) {
+    const res = await this.api.post("/__test__/usage", { data: { days } });
+    pushOk(res, "POST /__test__/usage");
   }
   /** 221: mọi lỗi từ lần `reset` gần nhất (ghi ngay các lỗi đang chờ rồi mới đọc), mới nhất trước. */
   async errors(): Promise<{ events: ErrorEventRow[]; days: ErrorDayRow[] }> {

@@ -185,7 +185,7 @@ test("AC-10 Admin thấy tool trên shell", async ({ page, harness: _harness }) 
   await expect(group).toContainText("Slack Catchup");
   await expect
     .poll(() => sidebar.locator("li[data-tool], li[data-nav-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tool") ?? e.getAttribute("data-nav-group"))), T10)
-    .toEqual(["translator", "worklog-assistant", "todo", TOOL, "setup", "admin"]);
+    .toEqual(["translator", "worklog-assistant", "todo", TOOL, "setup", "ops", "admin"]);
   await expect
     .poll(() => page.getByTestId("app-sidebar").locator('[data-testid^="nav-catchup-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
     .toEqual(["nav-catchup-channels", "nav-catchup-memos", "nav-catchup-connections", "nav-catchup-settings"]);
