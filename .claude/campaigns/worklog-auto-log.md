@@ -29,7 +29,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 9 | 204f chọn nhiều worklog đã log, chuyển ngày một lần | Claude Code | ✅ | commit `docs(204): đóng story` |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
 | 10 | 205, 206: design trước backend, user duyệt | Claude Code | ✅ | commit `docs(205, 206): user duyệt design` |
-| 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn | duet | chờ | |
+| 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn (ADR-0077) | duet | ✅ | commit `feat(worklog): lịch tự log, giữ lại dòng, nhìn trước (205b)` |
 | 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | chờ | |
 | 13 | 207b hoàn tác | duet | chờ | |
 | 14 | 205f | Claude Code | chờ | |
@@ -39,12 +39,13 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (2026-12-30). Mục kế là 11 (205b), của **duet**: gõ `/campaign next` ở nhánh này. 205b viết hợp đồng API, migration, ADR log theo hẹn (gọi `/advise` chế độ `solution` trước) từ AC và mục UI của spec 205. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
+Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (2026-12-30). Mục 11 (205b) xong, chỉ có backend. Mục kế là 12 (206b), của **duet**, phiên mới: gõ `/campaign next` ở nhánh này; đọc ADR-0077 mục 4, 5 và "Hợp đồng API" của spec 206 trước. 205 và 206 chưa tới tay người dùng: 205f làm sau 206b. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
 **Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn, lặp thông tin hay nhiều chữ (nhắc lại 2026-12-30).
 **Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113 và 204 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
 
-**Cho 206b:** nháp tự lưu khi ngừng gõ (201 D-8), nên tới giờ hẹn có thể gặp dòng đang sửa dở; phải chốt cách chờ (vd. bỏ qua ngày vừa sửa trong vài phút) trước khi tự log.
+**Cho 206b:** cách nhận ngày tới hạn, thứ tự trước khi ghi và ca hỏng giữa chừng đã chốt ở ADR-0077 mục 4, 5; luật dòng sạch dùng lại `domain/auto-log-plan.ts`. Nếu vượt một phiên thì làm dấu "chưa rõ đã ghi" (206 AC-9) trước.
+**Cho 206b, từ trước:** nháp tự lưu khi ngừng gõ (201 D-8), nên tới giờ hẹn có thể gặp dòng đang sửa dở; phải chốt cách chờ (vd. bỏ qua ngày vừa sửa trong vài phút) trước khi tự log.
 **Cho 207b:** `worklog_logged_entry.date` và `started` theo lần chuyển ngày gần nhất (204), nên hoàn tác đưa dòng về đúng ngày. Kiểm danh tính trước khi xoá bằng `checkJiraIdentity`; đọc worklog trước khi xoá bằng `readWorklog`.
 **User chốt 2026-12-30 cho 205, 206:** dòng tool tự để ngày được tự log (205b bỏ nhánh `toDate` = `fromDate` của route); ticket ngoài rule không tự log; app tắt thì log bù trong 24 giờ.
 
@@ -75,6 +76,14 @@ Chưa duyệt:
 - 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
 - 203, từ dùng thử, chưa sửa: (1) hộp log chỉ bỏ được cả ngày, không bỏ được một dòng; (2) bảng trong chat vẫn ghi ngày cũ sau khi chuyển. Nhãn "Tool tự để ngày" đã bỏ khỏi mọi màn theo user (2026-12-29), chỉ giữ `dateGuessed` trong dữ liệu; design 205, 206 đừng vẽ lại nhãn này khi chưa hỏi.
 - 205, 206 (design đã duyệt; các con số này chưa hỏi riêng): đợi 5 phút không sửa rồi mới log; Jira lỗi thì thử lại mỗi 10 phút trong 1 giờ; ngưỡng đặt được 30m tới 12h, một số chung cho mọi ngày; mỗi ngày nháp chỉ tự chạy một lần, còn lại log tay; không dùng toast Windows.
+- 205b: bật tự log đòi Jira đang kết nối; "Lưu" giờ không bao giờ bật lại lịch đang tắt, chỉ nút "Bật tự log" (có lời đồng ý) mới bật.
+- 205b: giữ lại hay bỏ giữ dòng không làm được trong lúc đang log hàng loạt.
+- 205b: phần nhìn trước ở bảng nháp dùng kết quả đọc Jira tối đa 5 phút trước (vừa log hay chuyển ngày trong app thì đọc lại); Jira lỗi thì 60 giây sau mới tự hỏi lại, hoặc bấm "Kiểm lại". Lúc log thật luôn đọc Jira mới.
+- 205b: AI xoá một dòng đang giữ rồi thêm lại dòng mới thì mất dấu giữ, dòng mới có thể tự log. Sửa dòng thì vẫn giữ.
+- 205b: đổi lịch hay ngày nghỉ làm giờ hẹn của nháp cũ rơi vào tương lai thì nháp đó tự log theo giờ mới; rơi vào quá khứ thì log tay.
+- 205b: lô log tay có dòng chưa rõ kết quả giờ cũng làm mới số ngày thiếu giờ (trước đây chỉ khi có dòng log được).
+- 205b: nháp trống lúc nhìn trước chưa có câu trong bản vẽ; đề xuất chỉ nói giờ hẹn. 205f chốt.
+- 205b: số migration 0054 và ADR-0077 có thể trùng với PR #59 (0053 tới 0056) và PR #50 (ADR 0075, 0076): PR merge sau phải đổi số.
 - 205: đề xuất story riêng đổi tên trang "Kết nối Jira" (giờ có cả nhắc giờ và tự log), gợi ý "Cài đặt của tôi".
 
 ## Việc user phải làm tay
