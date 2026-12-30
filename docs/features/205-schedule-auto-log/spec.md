@@ -259,7 +259,7 @@ Nguyên tắc: mỗi trạng thái một dòng; chi tiết bấm mới mở (dù
 |---|---|---|
 | `off` | Tự log: tắt | Bật |
 | `off`, chưa kết nối | Kết nối Jira trước để bật | Kết nối |
-| `off`, bật lỗi | Chưa bật được | Thử lại |
+| `off`, bật lỗi | Chưa bật được | khung bật vẫn mở, nút trong khung là "Thử lại" (lời đồng ý phải còn trên màn) |
 | `ready` | Tự log 10:00 mai · 3/4 dòng (không phải ngày mai: "10:00 T2 28/12") | mở chi tiết |
 | `below_threshold` | Còn thiếu 2h để tự log | mở chi tiết |
 | `no_clean_line` | Chưa dòng nào tự log được | mở chi tiết |

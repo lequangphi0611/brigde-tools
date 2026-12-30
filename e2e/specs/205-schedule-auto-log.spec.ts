@@ -240,6 +240,44 @@ test("205 AC-1 Muốn giờ khác thì sang phần đặt hẹn", async ({ page,
   expect((await scheduleOf(page.request)).everEnabled).toBe(false);
 });
 
+test("205 AC-1, AC-12 Bật ở bảng nháp mà app không trả lời: nói chưa bật được, giữ khung bật, thử lại được", async ({ page, context, baseURL, harness }) => {
+  await readyMai(harness, page, context, baseURL!);
+  await addLines(page.request, TODAY, [line("SM-1", 360, LOGIN)]);
+  await openBoard(page);
+  await expectBoardState(page, "off", OFF);
+  await autoPart(page, "enable").click();
+
+  await page.route(`**${SCHEDULE_API}`, (route) => (route.request().method() === "PUT" ? route.abort("connectionreset") : route.continue()));
+  await part(page, "on").click();
+  await expectBoardState(page, "off", "Chưa bật được");
+  await expect(page.getByText(PREFILL_LINE)).toBeVisible();
+  await expect(page.getByText(CONSENT)).toBeVisible();
+  await expect(part(page, "on")).toHaveText("Thử lại");
+  expect((await scheduleOf(page.request)).enabled).toBe(false);
+
+  await page.unroute(`**${SCHEDULE_API}`);
+  await part(page, "on").click();
+  await expectBoardState(page, "ready", "Tự log 10:00 mai · 1/1 dòng");
+  expect((await scheduleOf(page.request)).enabled).toBe(true);
+});
+
+test("205 AC-2 Lưu ở tab cũ không bật lại lịch vừa tắt ở nơi khác", async ({ page, context, baseURL, harness }) => {
+  await readyMai(harness, page, context, baseURL!);
+  await enable(page.request);
+  // Tab này không được báo về thay đổi ở nơi khác.
+  await harness.refusePush(true);
+  await openSettings(page);
+  await part(page, "edit").click();
+  await api(page.request, "PUT", SCHEDULE_API, { enabled: false });
+
+  await part(page, "time").fill("11:30");
+  await part(page, "save").click();
+  await expect(settings(page)).toHaveAttribute("data-state", "off", T10);
+  const saved = await scheduleOf(page.request);
+  expect(saved.enabled).toBe(false);
+  expect(saved.days).toEqual(PREFILL_DAYS.map((d) => ({ ...d, time: "11:30" })));
+});
+
 test("205 AC-2 Đặt hẹn cho nhiều ngày một lần, thấy lần kế tiếp, tắt và bật lại giữ nguyên giờ", async ({ page, context, baseURL, harness }) => {
   await readyMai(harness, page, context, baseURL!);
   await openSettings(page);
@@ -555,6 +593,44 @@ test("205 AC-9 Giữ lại một dòng: còn giữ sau tải lại, sửa, nhờ
   await harness.runAutoLog();
   expect((await harness.jiraWrites()).map((w) => w.issueKey).sort()).toEqual(["SM-1", "SM-2"]);
   await expect.poll(async () => (await draftsOf(page.request, TODAY)).entries.map((e) => e.description)).toEqual([byAi]);
+});
+
+test("205 AC-9 Giữ lại lúc đang gõ dở rồi xoá và Hoàn tác: dòng vẫn đang giữ", async ({ page, context, baseURL, harness }) => {
+  await readyMai(harness, page, context, baseURL!);
+  await addLines(page.request, TODAY, [line("SM-1", 360, LOGIN), line("SM-1", 60, REVIEW)]);
+  await enable(page.request);
+  await openBoard(page);
+  await expectBoardState(page, "ready", "Tự log 10:00 mai · 2/2 dòng");
+
+  // App đã nhận "Giữ lại" nhưng câu trả lời tới sau khi người dùng đã gõ tiếp.
+  let release!: () => void;
+  let received!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const arrived = new Promise<void>((r) => (received = r));
+  await page.route(`**${API}/drafts/hold`, async (route) => {
+    const response = await route.fetch();
+    received();
+    await gate;
+    await route.fulfill({ response });
+  });
+  const row = entries(page).nth(1);
+  await openRow(row);
+  await row.getByTestId("worklog-board-entry-hold").click();
+  await arrived;
+  const edited = `${REVIEW}（追記）`;
+  await row.getByTestId("worklog-board-entry-description").fill(edited);
+  release();
+
+  // Nút giữ mở lại = bảng đã nhận xong câu trả lời. Xoá và Hoàn tác ngay, không đợi chữ vừa gõ tự lưu.
+  await expect(row.getByTestId("worklog-board-entry-hold")).toBeEnabled();
+  await row.getByTestId("worklog-board-entry-delete").click();
+  await page.getByTestId("worklog-board-undo").click();
+
+  const saved = async () => (await draftsOf(page.request, TODAY)).entries.map((e) => [e.description, e.held === true]);
+  await expect.poll(saved, T10).toEqual([[LOGIN, false], [edited, true]]);
+  await expect(page.getByTestId("worklog-board-save-state")).toHaveAttribute("data-state", "saved", T10);
+  await openBoard(page);
+  await expect(entryWith(page, edited)).toContainText("Đang giữ", T10);
 });
 
 test("205 AC-9 Giữ lại cả ngày bằng một thao tác, rồi bỏ giữ", async ({ page, context, baseURL, harness }) => {
