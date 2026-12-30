@@ -141,7 +141,8 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
           <p>{copy.rejectedBody}</p>
         </Notice>
       ) : null}
-      {compose.unsure ? (
+      {/* Ẩn trong lúc gửi lại: hỏng lần nữa thì khối mới được trình đọc màn hình đọc lại. */}
+      {compose.unsure && !pending ? (
         <Notice variant="warning" role="alert" flush testId="message-send-unknown" title={copy.unknownTitle} actions={<Button data-testid="message-check-sent" onClick={onCheckSent}>{copy.checkSent}</Button>}>
           <p>{copy.unknownBody}</p>
         </Notice>

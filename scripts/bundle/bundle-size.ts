@@ -17,9 +17,11 @@ export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
   // admin 210 → 216 (223, 233): trang Nhắn tin (soạn, Đã gửi, thu hồi) thêm khoảng 10 kB, tải sau cùng khu Quản trị; đo 214,4 kB.
   // admin 216 → 208, thêm operations (224): trang Nhắn tin chuyển sang `app/operations`, khu Quản trị không tải nó nữa; đo 205,3 kB và 170,7 kB.
   // operations 173 → 179 (224): trang Mức sử dụng thêm khoảng 6 kB, tải sau cùng nhóm Vận hành; đo 176,3 kB.
+  // operations 179 → 191 (225): hai trang Lỗi thêm khoảng 11 kB (bảng câu chữ mã lỗi, luật chọn câu, tin gợi ý, biểu đồ), tải sau cùng nhóm Vận hành; đo 176,6 → 188,0 kB.
+  // css 34 → 35 (225): lưới giờ, dải sự cố và cột của trang Lỗi, đã dùng chung bảng và khối của trang Mức sử dụng; đo 33,9 → 34,2 kB.
   shared: 160,
-  tools: { admin: 208, operations: 179, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 265 },
-  css: 34,
+  tools: { admin: 208, operations: 191, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 265 },
+  css: 35,
 };
 
 export type BundleSizes = BundleBudget;

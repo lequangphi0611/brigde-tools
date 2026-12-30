@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import { adviceText, appCopyText, codeEntry, headlineText, reasonOf, recipientsOf, sourceLines } from "./errors-logic.ts";
+import { at, group, outage, overview, repeated, source, toolName, who } from "./test-data.ts";
+
+describe("câu đầu trang (225 AC-10)", () => {
+  it("chưa có lỗi: hôm nay, rồi cả 7 ngày", () => {
+    expect(headlineText(overview({ total: 0, weekTotal: 2 }))).toBe("Hôm nay chưa có lỗi nào");
+    expect(headlineText(overview({ total: 0, weekTotal: 0, sources: [] }))).toBe("7 ngày qua chưa có lỗi nào");
+  });
+  it("một sự cố đang diễn ra, đã qua, không có hoặc nhiều đợt", () => {
+    expect(headlineText(overview())).toBe("3 lỗi hôm nay, đều vì Jira lỗi từ 16:20");
+    expect(headlineText(overview({ outages: [outage({ ongoing: false })] }))).toBe("3 lỗi hôm nay, đều vì Jira lỗi từ 16:20 tới 17:11");
+    expect(headlineText(overview({ outages: [] }))).toBe("3 lỗi hôm nay, đều vì Jira");
+    expect(headlineText(overview({ outages: [outage(), outage({ from: at("09:00"), to: at("09:30") })] }))).toBe("3 lỗi hôm nay, đều vì Jira");
+  });
+  it("sự cố bắt đầu từ hôm qua", () => {
+    expect(headlineText(overview({ outages: [outage({ from: at("22:10", "2026-12-29") })] }))).toBe("3 lỗi hôm nay, đều vì Jira lỗi từ 22:10 hôm qua");
+  });
+  it("app, thao tác, không ai quá nửa", () => {
+    const of = (a: number, b: number) => overview({ total: a + b, sources: [source({ source: "app", today: a }), source({ source: "input", today: b })] });
+    expect(headlineText(of(3, 1))).toBe("4 lỗi hôm nay, phần lớn là lỗi của app");
+    expect(headlineText(of(1, 3))).toBe("4 lỗi hôm nay, phần lớn là thao tác bị từ chối");
+    expect(headlineText(of(2, 2))).toBe("4 lỗi hôm nay, không nguồn nào chiếm quá nửa");
+  });
+  it("so theo lỗi có người gặp; toàn việc nền thì nói vậy", () => {
+    const github = source({ source: "github", today: 96, unattributed: 96, people: [] });
+    const ai = source({ source: "ai", today: 2 });
+    const input = source({ source: "input", today: 1 });
+    expect(headlineText(overview({ total: 99, sources: [github, ai, input], outages: [] }))).toBe("99 lỗi hôm nay, lỗi có người gặp phần lớn vì AI");
+    expect(headlineText(overview({ total: 96, sources: [github] }))).toBe("96 lỗi hôm nay, đều là việc app tự chạy");
+  });
+});
+
+describe("câu có nên nhắn ai", () => {
+  const ai = source({ source: "ai", people: [who("chi", 4)] });
+  const aiOutage = outage({ service: "ai", codes: [{ code: "ai_failed:key_rejected", count: 2 }] });
+  it("số người như ở nút báo: trừ chính admin và tài khoản khoá", () => {
+    const jira = source({ people: [who("an", 2), who("admin", 9), who("khoa", 8, true)] });
+    expect(adviceText(overview({ sources: [jira] }), "admin")).toBe("Nên báo 1 người đang bị Jira ảnh hưởng.");
+    expect(recipientsOf(jira.people, "admin")).toEqual([{ userId: 2, username: "an" }]);
+  });
+  it("nhiều hệ cùng đang lỗi, rồi key AI chung", () => {
+    expect(adviceText(overview({ sources: [source(), ai], outages: [outage(), aiOutage] }), "admin")).toBe("Nên báo những người đang bị Jira và AI ảnh hưởng. Cần kiểm tra key AI chung.");
+  });
+  it("sự cố đã qua, ít người tự gặp, hay không còn người nhận thì không bảo báo", () => {
+    for (const o of [outage({ ongoing: false }), outage({ directPeople: 1 })]) expect(adviceText(overview({ outages: [o] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");
+    expect(adviceText(overview({ sources: [source({ people: [who("admin", 9)] })] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");
+  });
+  it("hỏi thăm: tên tới 3 người, từ 4 người thì đếm; bỏ admin, người khoá, lỗi chung", () => {
+    const rows = ["a", "b", "c", "d"].map((n, i) => repeated({ person: who(n, i + 1) }));
+    const ask = (list: typeof rows) => adviceText(overview({ repeated: list, outages: [] }), "admin");
+    expect(ask(rows.slice(0, 2))).toBe("Nên hỏi thăm a, b.");
+    expect(ask([...rows, repeated({ person: who("a", 1), code: "lines_blocked" })])).toBe("Nên hỏi thăm 4 người gặp lỗi riêng.");
+    expect(
+      ask([
+        repeated({ person: who("admin", 9) }),
+        repeated({ person: who("khoa", 8, true) }),
+        repeated({ othersToday: 1 }),
+        repeated({ duringOutage: 1 }),
+        repeated({ kind: "system" }),
+      ]),
+    ).toBe("Chưa có ai cần nhắn ngay.");
+  });
+});
+
+describe("cột Có thể vì", () => {
+  it("đủ các nhánh", () => {
+    expect(reasonOf(repeated({ kind: "web" }))).toEqual({ main: "Lỗi của app", sub: "Không phải do người này." });
+    expect(reasonOf(repeated({ count: 5, duringOutage: 5, outage: "jira" }))).toEqual({ main: "Jira lỗi cùng lúc", sub: "Trùng cả 5 lần." });
+    expect(reasonOf(repeated({ count: 5, duringOutage: 4, outage: "jira" }))).toEqual({ main: "Jira lỗi cùng lúc", sub: "Trùng 4 trong 5 lần." });
+    expect(reasonOf(repeated({ othersToday: 9 }))).toEqual({ main: "Nguyên nhân chung", sub: "9 người khác cũng gặp hôm nay." });
+    expect(reasonOf(repeated({ count: 5, duringOutage: 2 }))).toEqual({ main: "Chưa rõ", sub: "Chỉ 2 trong 5 lần trùng lúc hệ ngoài lỗi." });
+    expect(reasonOf(repeated())).toEqual({ main: "Vấn đề riêng", sub: "Hôm nay chưa ai khác gặp." });
+  });
+});
+
+describe("cột Nên làm gì", () => {
+  const lines = (s: ReturnType<typeof source>, over: Parameters<typeof overview>[0] = {}) => sourceLines(s, overview(over)).map((l) => l.text);
+  it("đang lỗi, đã qua, tối đa 3 đợt gần nhất", () => {
+    expect(lines(source())).toEqual(["Đang lỗi từ 16:20, gần nhất lúc 17:11."]);
+    const past = (h: string) => outage({ ongoing: false, from: at(`${h}:00`), to: at(`${h}:30`) });
+    const four = lines(source(), { outages: ["14", "12", "10", "08"].map(past) });
+    expect(four).toHaveLength(3);
+    expect(four[0]).toBe("Lỗi từ 14:00 tới 14:30. Từ đó chưa ai gặp lại, nhưng app không biết chắc Jira đã chạy lại chưa.");
+  });
+  it("không thành sự cố: có người gặp, chỉ việc nền", () => {
+    expect(lines(source(), { outages: [] })).toEqual(["Lẻ tẻ, chưa thành sự cố. Chưa cần báo ai."]);
+    expect(lines(source({ today: 2, unattributed: 2, people: [] }), { outages: [] })).toEqual(["Chưa thành sự cố.", "Cả 2 lần là việc app tự chạy, không biết ai bị ảnh hưởng."]);
+  });
+  it("AI: key chung bị từ chối kèm chỗ thay key, AI chậm là câu khác; key riêng không tính", () => {
+    const of = (code: string, kind: "external" | "input" = "external") => sourceLines(source({ source: "ai", today: 14, unattributed: 12, errors: [group({ code, kind })] }), overview({ outages: [] }));
+    expect(of("ai_failed:key_rejected").map((l) => l.text)).toEqual([
+      "Lẻ tẻ, chưa thành sự cố. Chưa cần báo ai.",
+      "Key AI chung bị từ chối: thay key ở ",
+      "12 lần là việc app tự chạy, không biết ai bị ảnh hưởng.",
+    ]);
+    expect(of("ai_failed:key_rejected")[1]).toMatchObject({ fixLink: true });
+    expect(of("ai_failed:timeout").map((l) => l.text)).toContain("AI trả lời quá lâu, không phải do key.");
+    expect(of("ai_failed:key_rejected", "input").map((l) => l.text)).not.toContain("Key AI chung bị từ chối: thay key ở ");
+  });
+  it("thao tác bị từ chối: theo danh sách lặp lại", () => {
+    const input = source({ source: "input" });
+    const first = "Nhập chưa đúng, dữ liệu vừa đổi, hoặc token của họ hết hạn.";
+    expect(lines(input, { repeated: [repeated()] })).toEqual([first, "Người cần hỏi thăm có ở danh sách trên."]);
+    expect(lines(input, { repeated: [repeated({ kind: "web" })] })).toEqual([first, "Chưa cần làm gì, chưa ai gặp một lỗi từ 3 lần."]);
+    // Chỉ có dòng lặp lại đã đổ cho sự cố: không nói "chưa ai gặp từ 3 lần" khi danh sách đang có người.
+    expect(lines(input, { repeated: [repeated({ outage: "jira" })] })).toEqual([first]);
+  });
+  it("lỗi của app và hôm nay không có", () => {
+    const first = "Cần người viết app sửa. Mở ra để chép rồi gửi họ.";
+    expect(lines(source({ source: "app" }))).toEqual([first]);
+    expect(lines(source({ source: "app", unattributed: 1 }))).toEqual([first, "1 lần là việc app tự chạy, không của ai."]);
+    expect(lines(source({ today: 0 }))).toEqual(["Hôm nay không có."]);
+  });
+});
+
+describe("một loại lỗi và nội dung chép (225 AC-11)", () => {
+  const render = group({ tool: "todo", kind: "web", code: "render_failed", source: "a.js:1:2", count: 3, people: [who("a", 1), who("b", 2)], times: [at("08:14"), at("10:20")], lastAt: at("10:31") });
+  const backup = group({ tool: "app", kind: "system", code: "backup_failed:busy", source: "backup", count: 1, people: [], times: [at("03:00")], lastAt: at("03:00") });
+  it("dòng tóm tắt, câu chữ, giờ bắt đầu chỉ của lỗi app từ 2 lần", () => {
+    expect(codeEntry(render, "app", toolName)).toMatchObject({ label: "Màn hình không hiện được", meta: "Todo, 3 lần, 2 người, gần nhất lúc 10:31", starts: "Bắt đầu lúc 08:14, 10:20" });
+    expect(codeEntry(backup, "app", toolName)).toMatchObject({ meta: "Toàn app, 1 lần, việc app tự chạy, lúc 03:00", starts: null });
+    expect(codeEntry(render, "jira", toolName).starts).toBeNull();
+    expect(codeEntry(group({ code: "ma_la" }), "jira", toolName).label).toBeNull();
+  });
+  it("không có tên ai; mã lạ bỏ ngoặc; nói còn bao nhiêu loại không có", () => {
+    const text = appCopyText("2026-12-30", source({ source: "app", errors: [render, { ...backup, code: "ma_la" }], moreErrors: 5 }), toolName);
+    expect(text.split("\n")).toEqual([
+      "Lỗi của Bridge Tools, ngày 30/12/2026",
+      "1. render_failed (Màn hình không hiện được)",
+      "   Tool: Todo (todo)",
+      "   Chỗ: a.js:1:2",
+      "   Số lần: 3, số người: 2",
+      "   Lúc (giờ VN): 08:14, 10:20; lần cuối 10:31",
+      "2. ma_la",
+      "   Tool: Toàn app (app)",
+      "   Chỗ: backup",
+      "   Số lần: 1, việc app tự chạy",
+      "   Lúc (giờ VN): 03:00",
+      "Còn 5 loại lỗi khác không có trong danh sách này.",
+    ]);
+  });
+});

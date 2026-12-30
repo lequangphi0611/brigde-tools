@@ -1,0 +1,74 @@
+/** Trang lỗi của một người (225 AC-12): câu kết luận, lời khuyên, gom từng lần theo sự cố. */
+import type { OutageDto, PersonErrorDto, PersonErrorsDto } from "./api.ts";
+import { errorsCopy } from "./errors-copy.ts";
+import { joinNames, type ToolName } from "./errors-logic.ts";
+import { mostFrequent } from "./message-body.ts";
+import { clockText, vnDay } from "./time-text.ts";
+
+const copy = errorsCopy.person;
+/** Lỗi thao tác được tính cho một sự cố khi lệch không quá ngần này (spec 225, mục Luật). */
+const OUTAGE_MARGIN_MS = 15 * 60_000;
+
+export function personSummary({ person, total, duringOutage, errors }: PersonErrorsDto): string {
+  const { username } = person;
+  if (total === 0) return copy.none(username);
+  if (duringOutage === total) {
+    const services = joinNames([...new Set(errors.flatMap((e) => (e.outage === null ? [] : [errorsCopy.services[e.outage]])))]) || copy.someService;
+    return total === 1 ? copy.unsureOne(username, services) : copy.unsureAll(username, total, services);
+  }
+  if (!errors.some((e) => e.kind === "input" && e.outage === null)) return copy.notTheirs(username, total);
+  return duringOutage === 0 ? copy.noneDuring(total) : copy.mixed(total - duringOutage, total);
+}
+
+/** Câu giải thích vì sao không nhắn được người này; `null` khi nhắn được. */
+const blockedText = ({ person }: PersonErrorsDto, viewer: string | null): string | null => (person.username === viewer ? copy.self : person.locked ? copy.locked : null);
+
+export const canMessage = (data: PersonErrorsDto, viewer: string | null): boolean => data.total > 0 && blockedText(data, viewer) === null;
+
+export function personAdvice(data: PersonErrorsDto, viewer: string | null, toolName: ToolName): readonly string[] {
+  const { person, total, duringOutage, errors, outages, today } = data;
+  const name = person.username;
+  if (total === 0) return [copy.nothingHere(name)];
+  const blocked = blockedText(data, viewer);
+  const lines: string[] = [];
+  const own = errors.filter((e) => e.kind === "input" && e.outage === null);
+  const outage = outages.find((o) => o.ongoing) ?? outages[0];
+  if (own.length > 0) {
+    if (blocked === null) lines.push(copy.askAbout(name, toolName(mostFrequent(own, (e) => e.tool).row.tool)));
+  } else if (duringOutage > 0 && outage !== undefined) {
+    const service = errorsCopy.services[outage.service];
+    // Sự cố bắt đầu từ hôm qua thì câu "trước đó hôm nay không gặp gì" vô nghĩa.
+    if (duringOutage === total && outages.length === 1 && vnDay(outage.from) === today && errors[0]!.firstAt >= outage.from) {
+      lines.push(copy.quietBefore(clockText(outage.from, today), name));
+    }
+    if (blocked === null) lines.push(outage.ongoing ? copy.inGroup(name, outage.people.length, service) : copy.retry(name));
+    lines.push(copy.ownLater(service, name));
+  } else if (errors.every((e) => e.kind === "system" || e.kind === "web")) {
+    lines.push(copy.appOnly);
+  }
+  return blocked === null ? lines : [...lines, blocked];
+}
+
+export interface PersonGroup {
+  readonly outage: OutageDto | null;
+  readonly rows: readonly PersonErrorDto[];
+}
+
+function outageOfRow(row: PersonErrorDto, outages: readonly OutageDto[]): OutageDto | null {
+  if (row.outage === null) return null;
+  const [first, last] = [Date.parse(row.firstAt), Date.parse(row.lastAt)];
+  const matches = outages.filter((o) => o.service === row.outage && first >= Date.parse(o.from) - OUTAGE_MARGIN_MS && last <= Date.parse(o.to) + OUTAGE_MARGIN_MS);
+  return matches.reduce<OutageDto | null>((found, o) => (found === null || o.failures > found.failures ? o : found), null);
+}
+
+/** Dòng liền nhau cùng một sự cố (hoặc cùng không trùng) nằm một nhóm. Server đã xếp cũ trước. */
+export function personGroups({ errors, outages }: PersonErrorsDto): readonly PersonGroup[] {
+  const groups: { outage: OutageDto | null; rows: PersonErrorDto[] }[] = [];
+  for (const row of errors) {
+    const outage = outageOfRow(row, outages);
+    const last = groups.at(-1);
+    if (last !== undefined && last.outage === outage) last.rows.push(row);
+    else groups.push({ outage, rows: [row] });
+  }
+  return groups;
+}
