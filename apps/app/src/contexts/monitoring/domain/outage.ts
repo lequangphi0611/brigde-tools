@@ -7,6 +7,9 @@ export interface Outage {
   /** Lần hỏng đầu và lần hỏng cuối. */
   readonly from: string;
   readonly to: string;
+  /** Hai giờ đó tính bằng ms, để so hàng trăm nghìn dòng lỗi mà không phải đọc lại chuỗi. */
+  readonly fromMs: number;
+  readonly toMs: number;
   /** Lần hỏng cuối còn quá gần để coi là đã hết. Không ai gọi thì app không biết hệ ngoài đã ổn hay chưa. */
   readonly ongoing: boolean;
   readonly failures: number;
@@ -94,11 +97,12 @@ export function outagesOf(events: readonly ErrorEvent[], gapsMs: Readonly<Record
 
 function outageOf(service: ExternalService, run: readonly ErrorEvent[], to: string, ongoing: boolean): Outage | null {
   const from = run[0]!.firstAt;
-  if (new Set(run.map((e) => e.userId)).size < OUTAGE_MIN_PEOPLE && Date.parse(to) - Date.parse(from) < OUTAGE_MIN_MS) return null;
+  const [fromMs, toMs] = [Date.parse(from), Date.parse(to)];
+  if (new Set(run.map((e) => e.userId)).size < OUTAGE_MIN_PEOPLE && toMs - fromMs < OUTAGE_MIN_MS) return null;
   const codes = new Map<string, number>();
   for (const e of run) codes.set(e.code, (codes.get(e.code) ?? 0) + e.count);
   return {
-    service, from, to, ongoing,
+    service, from, to, fromMs, toMs, ongoing,
     failures: run.reduce((n, e) => n + e.count, 0),
     codes: [...codes].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count || (a.code < b.code ? -1 : 1)),
     tools: new Set(run.map((e) => e.tool)),
@@ -120,7 +124,7 @@ export function outageDuring(e: ErrorEvent, outages: readonly Outage[]): Outage 
   let found: Outage | null = null;
   for (const o of outages) {
     if (service === null ? !o.tools.has(e.tool) : o.service !== service) continue;
-    if (first < Date.parse(o.from) - margin || last > Date.parse(o.to) + margin) continue;
+    if (first < o.fromMs - margin || last > o.toMs + margin) continue;
     if (found === null || o.failures > found.failures) found = o;
   }
   return found;

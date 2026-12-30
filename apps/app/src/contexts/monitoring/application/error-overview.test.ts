@@ -80,11 +80,18 @@ describe("GetErrorOverview (225)", () => {
     expect(overview().repeated.map((r) => [r.person.username, r.kind, r.code, r.count, r.othersToday])).toEqual([["an-pham", "web", "render_failed", 3, 0], ["hoa-le", "input", "invalid_input", 3, 2]]);
   });
 
-  it("repeated: không do sự cố trước, dù ít lần hơn", () => {
+  it("AC-5 ngoài sự cố còn dưới 3 lần thì vẫn có thể vì Jira", () => {
     hit(2, JIRA, "16:20", "16:50");
-    hit(1, TOKEN, "16:21", "16:30", "16:40", "16:50");
+    hit(1, TOKEN, "09:00", "10:00", "16:30", "16:45");
+    expect(overview().repeated).toMatchObject([{ count: 4, duringOutage: 2, outage: "jira" }]);
+  });
+
+  it("repeated: không do sự cố trước dù ít lần hơn, rồi nhiều lần trước", () => {
+    hit(2, JIRA, "16:20", "16:50");
+    hit(1, TOKEN, "16:21", "16:30", "16:40", "16:50", "16:55");
     hit(3, TODO, "09:00", "10:00", "11:00");
-    expect(overview().repeated.map((r) => [r.person.username, r.outage])).toEqual([["Binh-do", null], ["hoa-le", "jira"]]);
+    hit(3, { ...TODO, code: "too_many" }, "09:00", "10:00", "11:00", "12:00");
+    expect(overview().repeated.map((r) => [r.person.username, r.count, r.outage])).toEqual([["Binh-do", 4, null], ["Binh-do", 3, null], ["hoa-le", 5, "jira"]]);
   });
 
   it("AC-6 mỗi lỗi thuộc đúng một nguồn; hôm nay và 7 ngày; việc nền đếm riêng", () => {
@@ -103,6 +110,13 @@ describe("GetErrorOverview (225)", () => {
     ]);
     expect(source("input", view)).toMatchObject({ errors: [], moreErrors: 0 });
     expect(view.outages).toEqual([]);
+  });
+
+  it("nguồn có số hôm nay bằng nhau: nhiều lần trong 7 ngày trước", () => {
+    row(1, JIRA, "2026-12-28", "09:00", "09:00", 2);
+    row(1, TODO, "2026-12-28", "09:00", "09:00", 5);
+    row(1, { ...JIRA, code: "slack_failed:timeout" }, "2026-12-28", "09:00", "09:00", 9);
+    expect(overview().sources.map((s) => s.source)).toEqual(["slack", "input", "jira"]);
   });
 
   it("nhóm mã và giờ có trần, giữ nhóm nhiều lần nhất và giờ gần nhất", () => {
@@ -130,6 +144,21 @@ describe("GetErrorOverview (225)", () => {
     row(1, JIRA, "2026-12-29", "23:50");
     row(1, JIRA, TODAY, "00:05");
     expect(overview().outages.map((o) => [o.from, o.to, o.ongoing])).toEqual([[iso("2026-12-29", "23:50"), iso(TODAY, "00:05"), false]]);
+  });
+
+  it("sự cố hỏng lần cuối trước nửa đêm vẫn có ở cả hai trang khi còn diễn ra, hoặc khi lỗi hôm nay được tính cho nó", () => {
+    row(1, JIRA, "2026-12-29", "23:30");
+    row(2, JIRA, "2026-12-29", "23:55");
+    clock.set(iso(TODAY, "00:20"));
+    expect(overview().outages).toMatchObject([{ service: "jira", ongoing: true }]);
+    clock.set(iso(TODAY, "08:00"));
+    expect(overview().outages).toEqual([]);
+    hit(3, TOKEN, "00:02", "00:03", "00:05");
+    const view = overview();
+    expect(view.outages).toMatchObject([{ service: "jira", from: iso("2026-12-29", "23:30"), ongoing: false }]);
+    expect(names(view.outages[0]!.people)).toEqual(["an-pham", "Binh-do", "hoa-le"]);
+    expect(view.repeated).toMatchObject([{ count: 3, outage: "jira" }]);
+    expect(personErrors(3)?.outages).toEqual(view.outages);
   });
 
   it("báo thiếu khi có người chạm trần dòng chi tiết trong một ngày", () => {

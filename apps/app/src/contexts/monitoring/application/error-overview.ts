@@ -167,7 +167,9 @@ export class GetErrorOverview {
       })
       .sort((a, b) => b.today - a.today || b.week - a.week || text(a.source, b.source));
 
-    const startOfToday = vnDayBounds(today).start.toISOString();
+    const startOfToday = vnDayBounds(today).start.getTime();
+    // Sự cố hỏng lần cuối trước nửa đêm vẫn là của hôm nay khi chưa chắc đã hết, hoặc khi có lỗi hôm nay được tính cho nó.
+    const blamedToday = new Set(todays.map((p) => p.outage));
     return {
       today,
       total: sum(todays),
@@ -177,7 +179,7 @@ export class GetErrorOverview {
         return account && !account.locked ? personOf(account) : null;
       }),
       sources,
-      outages: outages.filter((o) => o.to >= startOfToday).map(viewOf),
+      outages: outages.filter((o) => o.toMs >= startOfToday || o.ongoing || blamedToday.has(o)).map(viewOf),
       hours: hoursOf(placed, today),
       incomplete: [...groupBy(placed, (p) => `${p.event.day} ${p.event.userId}`).values()].some((rows) => rows.length >= MAX_ERROR_EVENTS_PER_DAY),
     };

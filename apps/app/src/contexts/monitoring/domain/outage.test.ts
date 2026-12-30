@@ -15,7 +15,7 @@ describe("outagesOf (225 AC-1, AC-2)", () => {
   it("ghép các lỗi gần nhau của một hệ, dù đưa vào theo thứ tự nào; đếm người, mã và tool", () => {
     const events = [event({ userId: 3, code: "jira_failed:http_503" }, "17:05", "17:05", 4), event({ userId: 1 }, "16:20"), event({ userId: 2, tool: "app" }, "16:30")];
     expect(outages(events, "17:40")).toEqual([
-      { service: "jira", from: at("16:20"), to: at("17:05"), ongoing: true, failures: 6, codes: [{ code: "jira_failed:http_503", count: 4 }, { code: "jira_failed:timeout", count: 2 }], tools: new Set(["worklog", "app"]), userIds: new Set([1, 2, 3]) },
+      { service: "jira", from: at("16:20"), to: at("17:05"), fromMs: Date.parse(at("16:20")), toMs: Date.parse(at("17:05")), ongoing: true, failures: 6, codes: [{ code: "jira_failed:http_503", count: 4 }, { code: "jira_failed:timeout", count: 2 }], tools: new Set(["worklog", "app"]), userIds: new Set([1, 2, 3]) },
     ]);
     expect(outages(events, "17:41")[0]!.ongoing).toBe(false);
   });
@@ -35,7 +35,12 @@ describe("outagesOf (225 AC-1, AC-2)", () => {
       ["jira", at("09:00"), at("09:35")],
     ]);
     // khoảng nối tính từ lần cuối muộn nhất, không phải của dòng ngay trước
-    expect(outages([event({}, "09:00", "10:00"), event({ userId: 2 }, "09:01"), event({ userId: 2 }, "10:30")])).toHaveLength(1);
+    expect(spans(outages([event({}, "09:00", "10:00"), event({ userId: 2 }, "09:01"), event({ userId: 2 }, "10:30")]))).toEqual([["jira", at("09:00"), at("10:30")]]);
+  });
+
+  it.each([["ai", "09:35", "09:36"], ["slack", "09:15", "09:16"]])("khoảng nối của %s", (service, joined, apart) => {
+    const second = (time: string) => outages([event({ code: `${service}_failed:timeout` }, "09:00"), event({ userId: 2, code: `${service}_failed:timeout` }, time)]);
+    expect([second(joined).length, second(apart).length]).toEqual([1, 0]);
   });
 
   it("GitHub: khoảng nối theo chu kỳ quét; board không còn trên GitHub không phải sự cố", () => {
@@ -82,6 +87,8 @@ describe("outageDuring (225 AC-3)", () => {
   it("lỗi của app và trang web không bao giờ do hệ ngoài; lỗi hệ ngoài thuộc sự cố của nó", () => {
     expect([during({ kind: "system", code: "unhandled" }, "16:30"), during({ kind: "web", code: "render_failed" }, "16:30")]).toEqual([null, null]);
     expect([during({ kind: "external", code: "jira_failed:timeout" }, "16:20"), during({ kind: "external", code: "slack_failed:timeout" }, "16:20")]).toEqual(["jira", null]);
+    const gone = { kind: "external", tool: "translator", code: "github_failed:project_not_found" } as const;
+    expect([during({ ...gone, code: "github_failed:timeout" }, "16:30"), during(gone, "16:30")]).toEqual(["github", null]);
   });
 });
 

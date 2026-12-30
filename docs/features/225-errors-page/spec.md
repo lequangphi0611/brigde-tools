@@ -133,6 +133,7 @@ Scenario: AC-13 Soạn tin (phần f)
 | AC-1 – AC-3 | unit | `apps/app/src/contexts/monitoring/domain/outage.test.ts`, `apps/app/src/contexts/monitoring/application/error-overview.test.ts` | b |
 | AC-4 – AC-8 | unit | `apps/app/src/contexts/monitoring/application/error-overview.test.ts` | b |
 | AC-8, AC-9 | unit | `apps/app/src/server/monitoring/error-overview-api.test.ts` | b |
+| AC-2 (chu kỳ quét thật) | unit | `apps/app/src/composition-root.error-overview.wiring.test.ts` | b |
 | AC-10 – AC-13 | e2e | `e2e/specs/225-errors-page.spec.ts` | f |
 
 ## Hợp đồng API
@@ -169,7 +170,7 @@ ErrorOverview = {
     }],
     moreErrors: number                     // còn bao nhiêu nhóm mã không nằm trong `errors`
   }],
-  outages: Outage[],                       // có phần trong hôm nay, bắt đầu muộn nhất trước
+  outages: Outage[],                       // của hôm nay (câu dưới), bắt đầu muộn nhất trước
   hours: [{ day: "YYYY-MM-DD", counts: number[24] }],   // 7 phần tử, hôm nay ở cuối, giờ VN
   incomplete: boolean                      // có người chạm trần 300 dòng một ngày (221): số thật cao hơn
 }
@@ -193,6 +194,7 @@ PersonErrors = {
 
 - `repeated`: không do sự cố (`outage: null`) trước, rồi nhiều lần trước.
 - `sources`: nhiều lần hôm nay trước, rồi nhiều lần 7 ngày trước.
+- `outages`: có lần hỏng trong hôm nay, còn đang diễn ra, hoặc có lỗi hôm nay được tính cho nó (sai token lúc 00:05 khi Jira hỏng tới 23:55).
 - Lỗi khác: `401`, `403` như mọi route `admin`.
 
 ### Để phần `f` lưu ý
@@ -213,6 +215,8 @@ PersonErrors = {
 - Trang không có tín hiệu đẩy: tải lại khi mở trang và khi quay lại tab. Lỗi vừa xảy ra hiện sau khoảng một giây.
 - Harness: `POST /__test__/errors` dựng lỗi ở giờ bất kỳ, chưa có hàm trong fixture `Harness` vì phần `b` không đụng `e2e/`.
 
+- Giới hạn đã biết: `gh` thiếu quyền mà xảy ra lúc người dùng bấm thì 221 ghi là lỗi của app, còn lúc quét thì ghi là GitHub. Đề xuất sửa nằm ở file chiến dịch, chờ user vì chạm điểm đã duyệt.
+
 ### Để 227 lưu ý
 - Người cần để ý lấy từ `repeated` có `kind: "input"` và `outage: null` (use case `GetErrorOverview`); `system`, `web` là lỗi app (job dịch thiếu cấu hình tự thử lại mỗi 30 phút, một lần bấm cũng thành 3 lần). Đừng tính lại luật ở chỗ khác.
 - Sự cố chỉ có một người chưa đủ để báo việc nặng: người đọc quá nhiều ticket có thể tự hết hạn chờ (spec 221).
@@ -228,8 +232,8 @@ PersonErrors = {
 Theo canvas của epic, artboard "Lỗi" và "Lỗi của một người". Bước design của phần `f` chốt chi tiết; hai chỗ canvas khác dữ liệu ghi ở "Để phần `f` lưu ý".
 
 ## Hiệu năng
-- Cỡ dữ liệu: đọc 7 ngày dòng chi tiết; dự kiến vài trăm tới vài nghìn hàng, trần 300 × 51 × 7 = 107 nghìn hàng. Lọc theo `day`, có index `error_event_day_user`. Ở trần, riêng đọc đã khoảng 0,6 giây (máy cloud, SQLite trong RAM) và app đứng trong lúc đó; chỉ tới được khi mọi người cùng chạm trần 300 dòng cả tuần.
-- Mở màn hoặc bấm nút phát bao nhiêu request: mỗi trang một `GET`. Không gọi hệ ngoài.
+- Cỡ dữ liệu: đọc 7 ngày dòng chi tiết; dự kiến vài trăm tới vài nghìn hàng, trần 300 × 51 × 7 = 107 nghìn hàng. Lọc theo `day`, có index `error_event_day_user`. Đo thử (máy cloud, SQLite trong RAM): 5 nghìn hàng khoảng 55 ms; ở trần khoảng 0,8 giây và app đứng trong lúc đó, chỉ tới được khi mọi người cùng chạm trần 300 dòng cả tuần.
+- Mở màn hoặc bấm nút phát bao nhiêu request: mỗi trang một `GET`, dưới 20 KB. Không gọi hệ ngoài.
 - Gọi AI: không.
 - Chờ quá 1 giây thì người dùng thấy gì: không có việc nào lâu tới vậy ở cỡ dữ liệu dự kiến.
 
@@ -252,3 +256,5 @@ Không.
 | 1 Phân tích | 2026-12-30 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 13 AC, phần b giữ AC-1 – AC-9 |
 | 1b Tư vấn | 2026-12-30 | advisor (solution, `general-purpose` theo `solution-advisor.md`): giữ cách ghép từ dòng lỗi, không dùng số đo tốc độ (chỉ theo giờ, sự cố mới bắt đầu sẽ bị giấu); 10 điểm. Quyết: nhận cả, trừ hai chỗ. Chỉ `project_not_found` không tạo sự cố; `scope_missing`, `gh_not_found`, `projects_v2_unsupported` hỏng với mọi board nên vẫn tạo. Trang của một người vẫn đọc 7 ngày để giờ bắt đầu sự cố khớp trang Lỗi; đường đọc hai ngày để 227 thêm khi cần |
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, luật ở `domain/outage.ts`, harness `POST /__test__/errors`. Không migration, không port mới |
+| 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — CHANGES_REQUESTED: 1 must-fix (sự cố hỏng lần cuối trước nửa đêm mất khỏi `outages` dù lỗi hôm nay được tính cho nó), 3 should-fix, 3 nit. Đã sửa hết trừ một should-fix ở `api-error.ts` (từ 221, chạm điểm user đã duyệt nên để user quyết); phần sửa orchestrator tự soát |
+| 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
