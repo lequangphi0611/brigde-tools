@@ -61,26 +61,14 @@ Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (202
 - 204: lúc chưa rõ Jira đã đổi chưa thì tool đọc lại một lần rồi báo, không tự gửi lại lệnh.
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
-Chưa duyệt:
-- 201 (design đã duyệt, gồm tự lưu, xoá sẵn, bảng hành vi cũ sẽ mất): báo lại lúc cuối là đã khoá lại e2e 095, 096, 099, 114, 144, 192, 203; hoàn tác xoá làm dòng mất nhãn "AI".
-- 201: nâng trần bundle worklog-assistant 265 lên 268 kB (đo 267,4); 204f gần như chắc chạm trần, cân nhắc tải sau hộp log và hộp chuyển ngày. PR phải ghi lý do.
-- 201: đổi sang tài khoản Jira khác cùng loại ở tab khác thì tab cũ vẫn hiện title cũ tới khi tải lại.
-- 201, từ dùng thử, chưa sửa: hộp log ở cửa sổ thấp phải cuộn mới soát hết dòng.
-- 204: nâng trần bundle worklog-assistant 268 lên 280 kB; CSS chung còn 19 byte dưới trần 34 kB, story có CSS kế tiếp phải dọn hoặc nâng.
-- 204: chuyển nhiều worklog thì đóng trang giữa chừng là phần còn lại không chạy tiếp (user duyệt 2026-12-30 cùng bản vẽ).
-- 204, từ dùng thử, chưa sửa: Jira từ chối một dòng thì chỉ có lý do và link mở Jira, không gợi ý bước kế.
-- 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
-- 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
-- 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
-- 203, từ dùng thử, chưa sửa: (1) hộp log chỉ bỏ được cả ngày, không bỏ được một dòng; (2) bảng trong chat vẫn ghi ngày cũ sau khi chuyển. Nhãn "Tool tự để ngày" đã bỏ khỏi mọi màn theo user (2026-12-29), chỉ giữ `dateGuessed` trong dữ liệu; design 205, 206 đừng vẽ lại nhãn này khi chưa hỏi.
-- 205, 206 (design đã duyệt; các con số này chưa hỏi riêng): đợi 5 phút không sửa rồi mới log; Jira lỗi thì thử lại mỗi 10 phút trong 1 giờ; ngưỡng đặt được 30m tới 12h, một số chung cho mọi ngày; mỗi ngày nháp chỉ tự chạy một lần, còn lại log tay; không dùng toast Windows.
+**Đợt 2: user đã duyệt cả 25 điểm của 205b, 206b, 207b ("Duyệt cả 25", 2026-12-30), giữ nguyên hành vi đang có.** Danh sách gửi user gộp ba điểm về số migration và ADR thành một, nên dưới đây là 27 dòng.
 - 205b: bật tự log đòi Jira đang kết nối; "Lưu" giờ không bao giờ bật lại lịch đang tắt, chỉ nút "Bật tự log" (có lời đồng ý) mới bật.
 - 205b: giữ lại hay bỏ giữ dòng không làm được trong lúc đang log hàng loạt.
 - 205b: phần nhìn trước ở bảng nháp dùng kết quả đọc Jira tối đa 5 phút trước (vừa log hay chuyển ngày trong app thì đọc lại); Jira lỗi thì 60 giây sau mới tự hỏi lại, hoặc bấm "Kiểm lại". Lúc log thật luôn đọc Jira mới.
 - 205b: AI xoá một dòng đang giữ rồi thêm lại dòng mới thì mất dấu giữ, dòng mới có thể tự log. Sửa dòng thì vẫn giữ.
 - 205b: đổi lịch hay ngày nghỉ làm giờ hẹn của nháp cũ rơi vào tương lai thì nháp đó tự log theo giờ mới; rơi vào quá khứ thì log tay.
 - 205b: lô log tay có dòng chưa rõ kết quả giờ cũng làm mới số ngày thiếu giờ (trước đây chỉ khi có dòng log được).
-- 205b: nháp trống lúc nhìn trước chưa có câu trong bản vẽ; đề xuất chỉ nói giờ hẹn. 205f chốt.
+- 205b: nháp trống lúc nhìn trước chưa có câu trong bản vẽ; chỉ nói giờ hẹn.
 - 205b: số migration 0054 và ADR-0077 có thể trùng với PR #59 (0053 tới 0056) và PR #50 (ADR 0075, 0076): PR merge sau phải đổi số.
 - 206b: hộp log tay mở **trước** khi app gửi một dòng thì bấm xác nhận sẽ bị báo nháp đã đổi, kể cả khi lần gửi đó hỏng hết. Đổi lại là không bao giờ gửi lần hai một dòng vừa thành chưa rõ mà người dùng chưa thấy.
 - 206b: dấu "chưa rõ" cũng dùng cho log tay, và đi theo khi AI viết lại, gộp, tách hay đổi ticket dòng đó trong cùng một lượt; AI thêm một việc khác vào đúng ngày đó trong cùng lượt thì dòng mới cũng mang dấu, phải xác nhận một lần.
@@ -101,6 +89,20 @@ Chưa duyệt:
 - 207b: hoàn tác xong thì banner của lần đó đóng ở mọi máy, và AI không học từ những dòng đã gỡ.
 - 207b: xoá thì trả lại Remaining Estimate cho ticket (cần thử trên Jira thật).
 - 207b: số migration 0056 trùng với PR #59: PR merge sau phải đổi số.
+
+Chưa duyệt:
+- 201 (design đã duyệt, gồm tự lưu, xoá sẵn, bảng hành vi cũ sẽ mất): báo lại lúc cuối là đã khoá lại e2e 095, 096, 099, 114, 144, 192, 203; hoàn tác xoá làm dòng mất nhãn "AI".
+- 201: nâng trần bundle worklog-assistant 265 lên 268 kB (đo 267,4); 204f gần như chắc chạm trần, cân nhắc tải sau hộp log và hộp chuyển ngày. PR phải ghi lý do.
+- 201: đổi sang tài khoản Jira khác cùng loại ở tab khác thì tab cũ vẫn hiện title cũ tới khi tải lại.
+- 201, từ dùng thử, chưa sửa: hộp log ở cửa sổ thấp phải cuộn mới soát hết dòng.
+- 204: nâng trần bundle worklog-assistant 268 lên 280 kB; CSS chung còn 19 byte dưới trần 34 kB, story có CSS kế tiếp phải dọn hoặc nâng.
+- 204: chuyển nhiều worklog thì đóng trang giữa chừng là phần còn lại không chạy tiếp (user duyệt 2026-12-30 cùng bản vẽ).
+- 204, từ dùng thử, chưa sửa: Jira từ chối một dòng thì chỉ có lý do và link mở Jira, không gợi ý bước kế.
+- 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
+- 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
+- 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
+- 203, từ dùng thử, chưa sửa: (1) hộp log chỉ bỏ được cả ngày, không bỏ được một dòng; (2) bảng trong chat vẫn ghi ngày cũ sau khi chuyển. Nhãn "Tool tự để ngày" đã bỏ khỏi mọi màn theo user (2026-12-29), chỉ giữ `dateGuessed` trong dữ liệu; design 205, 206 đừng vẽ lại nhãn này khi chưa hỏi.
+- 205, 206 (design đã duyệt; các con số này chưa hỏi riêng): đợi 5 phút không sửa rồi mới log; Jira lỗi thì thử lại mỗi 10 phút trong 1 giờ; ngưỡng đặt được 30m tới 12h, một số chung cho mọi ngày; mỗi ngày nháp chỉ tự chạy một lần, còn lại log tay; không dùng toast Windows.
 - 205: đề xuất story riêng đổi tên trang "Kết nối Jira" (giờ có cả nhắc giờ và tự log), gợi ý "Cài đặt của tôi".
 
 ## Việc user phải làm tay

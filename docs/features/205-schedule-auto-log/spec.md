@@ -240,7 +240,7 @@ Mọi route dưới `/api/worklog-assistant`, theo người của phiên, `Cache
 - `POST /drafts/move` với `toDate` = `fromDate`: không còn xoá dấu ngày đoán, trả `changed: false`.
 
 **Điều web phải lo**
-- Tên trạng thái trên màn: `weekday_off` là `data-state="day_off"`. Trạng thái tải (`checking`) và lỗi tải (`load_error`) do web tự thêm. `empty` chưa có câu trong bản vẽ: đề xuất chỉ nói giờ hẹn, không kèm số dòng.
+- Tên trạng thái trên màn: `weekday_off` là `data-state="day_off"`. Trạng thái tải (`checking`) và lỗi tải (`load_error`) do web tự thêm. `empty` chưa có câu trong bản vẽ: chỉ nói giờ hẹn, không kèm số dòng (user duyệt 2026-12-30).
 - Mở bảng: gọi preview không `check` để có câu ngay; khi title ticket và worklog của ngày đã đọc xong (hoặc lỗi) thì gọi `check=missing`. Làm theo thứ tự đó thì thường không tốn thêm lượt đọc Jira nào. Sau mỗi lần nháp lưu xong, giữ hay bỏ giữ: gọi `check=missing`.
 - `state: "unchecked"` từ lần gọi **không** `check` chỉ là chưa có gì để tính (hết 5 phút, hoặc app vừa ghi Jira): hiện `checking` rồi gọi `check=missing` một lần. Chỉ nói "chưa đọc được Jira" khi `missing` hoặc `fresh` trả `state` đó.
 - Form dựng lại từ `days`: nhóm giờ có nhiều thứ nhất là giờ chung (bằng nhau thì nhóm có thứ sớm nhất), còn lại là "Riêng".
@@ -332,3 +332,4 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | 4 Implement 205b | 2026-12-30 | Backend theo kế hoạch trên. Lô chưa rõ kết quả giờ cũng làm mới số ngày thiếu giờ. Hợp đồng API ở trên là bản đã cài |
 | 5 Verify 205b | 2026-12-30 | typecheck, unit, `e2e:lock:check`, `migrations:check`, `bundle:check` xanh. **e2e chưa chạy** (phiên duet không có trình duyệt). Chưa thử với Jira thật |
 | 6 Review 205b | 2026-12-30 | Độc lập: reviewer APPROVE (0 must-fix, 3 should-fix, 7 nit), đã sửa hết trừ một nit chỉ để ghi nhận (hai lần nhìn trước chạy song song đều hỏi Jira). advisor (`review`): đúng giải pháp, sửa chữ ADR-0077 mục 4, 5 (mốc theo từng người, xoá hàng đang đợi, đọc lại lịch trước khi ghi) và hai câu trong hợp đồng cho 205f |
+| User duyệt điểm tự chốt 205b | 2026-12-30 | "Duyệt cả 25" (chung 205b, 206b, 207b): 8 điểm của 205b giữ nguyên, gồm việc AI xoá dòng đang giữ rồi thêm lại thì mất dấu giữ, và nháp trống chỉ nói giờ hẹn. Danh sách ở file chiến dịch |

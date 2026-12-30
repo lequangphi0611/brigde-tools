@@ -108,7 +108,7 @@ Scenario: AC-9 Đúng người, đúng tài khoản, không lộ dữ liệu
 5. **Sửa giờ bắt đầu trên Jira rồi chuyển ngày bằng tool** thì tool nhận giờ mới là của mình, nên vẫn hoàn tác được. Chấp nhận: số giờ và mô tả vẫn được so.
 6. **Chuyển ngày worklog (204) ở tab khác đúng lúc worklog đó đang bị xoá** thì dòng về nháp của ngày cũ. Không mất giờ công, chuyển lại được ở bảng nháp.
 
-## Quyết định (orchestrator tự chốt theo quyền uỷ; user xác nhận cuối chiến dịch)
+## Quyết định (orchestrator tự chốt theo quyền uỷ; user duyệt 2026-12-30, xem Workflow log)
 - **D-1 Chỉ lần tự log, cả lần một lúc.** Log tay đã có hộp xác nhận. Cần gỡ lẻ thì hoàn tác rồi log lại dòng đúng, hoặc xoá trên Jira.
 - **D-2 Trong 7 ngày kể từ lúc tự log xong.** Đủ cho nghỉ cuối tuần rồi mới thấy; lâu hơn thì giờ công có thể đã được báo cáo, chốt kỳ.
 - **D-3 Chỉ xoá worklog còn y như tool đã ghi:** của chính mình, cùng thời điểm bắt đầu, số giờ, mô tả (khoảng trắng không tính), không giới hạn người xem, mô tả không có ảnh, link hay định dạng.
@@ -202,4 +202,5 @@ Chưa lần nào chạy với Jira thật. Làm được sau 207f, với một w
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Phiên duet viết spec cùng backend. Không có câu hỏi mở chặn; D-1 tới D-10 tự chốt theo quyền uỷ, chờ user xác nhận cuối chiến dịch |
 | 3–5 Backend (207b) | 2026-12-30 | AC-1 tới AC-9 phần server, migration 0056, hợp đồng API cho 207f. Typecheck, unit, khoá e2e, migration, bundle xanh. **e2e chưa chạy** (phiên không có Chromium), chưa thử với Jira thật |
-| 6 Review (207b) | 2026-12-30 | Độc lập: 1 must-fix, 3 should-fix, 5 nit. Đã sửa cả 4 điểm đầu: mô tả Cloud thêm ảnh hay link vẫn bị coi là chưa sửa; hoàn tác lần hai bỏ nhầm dấu chưa rõ của dòng khác gộp vào; Jira báo lỗi mà thật ra đã xoá thì mất giờ công; 200 thân rỗng bị coi là đã xoá. Nit: sửa ba; hai điểm chấp nhận (phản biện 5, 6). Dấu giữ mất khi AI xoá rồi thêm lại dòng là hành vi của 205b, đang chờ user. Lần hai trên bản sửa: APPROVE; sửa thêm: bỏ dấu chưa rõ thì tăng phiên bản ngày, để tab cũ không xoá mất dòng |
+| 6 Review (207b) | 2026-12-30 | Độc lập: 1 must-fix, 3 should-fix, 5 nit. Đã sửa cả 4 điểm đầu: mô tả Cloud thêm ảnh hay link vẫn bị coi là chưa sửa; hoàn tác lần hai bỏ nhầm dấu chưa rõ của dòng khác gộp vào; Jira báo lỗi mà thật ra đã xoá thì mất giờ công; 200 thân rỗng bị coi là đã xoá. Nit: sửa ba; hai điểm chấp nhận (phản biện 5, 6). Dấu giữ mất khi AI xoá rồi thêm lại dòng là hành vi của 205b, user đã duyệt giữ nguyên (2026-12-30). Lần hai trên bản sửa: APPROVE; sửa thêm: bỏ dấu chưa rõ thì tăng phiên bản ngày, để tab cũ không xoá mất dòng |
+| User duyệt điểm tự chốt 207b | 2026-12-30 | "Duyệt cả 25" (chung 205b, 206b, 207b): 9 điểm của 207b giữ nguyên. D-4 và D-6 là cách làm bên trong, không nằm trong danh sách hỏi. Danh sách ở file chiến dịch |
