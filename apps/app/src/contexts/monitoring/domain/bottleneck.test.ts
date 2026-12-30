@@ -25,6 +25,11 @@ describe("ngưỡng nghẽn (226)", () => {
     expect(windowNow(at("16", 90, 8), at("17", 0, 0), T)).toEqual(at("16", 90, 8));
   });
 
+  it("227 lúc này: hết hạn mức giữa giờ (chỉ bị bảo gọi chậm lại) cũng không bị giờ trước chạy tốt che; cần từ 3 lần và từ nửa số lần gọi", () => {
+    const now = (count: number, limited: number) => windowNow(at("16", 40, 0), { from: "17", totals: calls(count, 0, limited) }, T).from;
+    expect([now(3, 3), now(6, 3), now(7, 3), now(2, 2)]).toEqual(["17", "17", "16", "16"]);
+  });
+
   it("AC-4 khoảng tệ nhất: tỷ lệ cao nhất trong các giờ đủ 3 lần hỏng; cả ngày cũng là một khoảng, cũng phải đủ 3 lần", () => {
     expect(worstWindow([at("09", 40, 30), at("10", 2, 2), at("11", 1_958, 100)], calls(2_000, 132))?.from).toBe("09");
     expect(worstWindow([at("09", 1, 1), at("10", 1, 1), at("11", 1, 1)], calls(3, 3))).toEqual({ from: null, totals: calls(3, 3) });

@@ -5,7 +5,7 @@ const vn = (time: string, day = "2026-12-30"): string => new Date(`${day}T${time
 
 describe("isSevereOutage (227 AC-2)", () => {
   /** Hai người gặp, 16:20 tới 16:50, đúng nửa số lần gọi hỏng. */
-  const base: OutageFacts = { from: vn("16:20"), to: vn("16:50"), people: 2, unattributed: 0, now: { calls: 20, failed: 10, limited: 0 }, over: true };
+  const base: OutageFacts = { from: vn("16:20"), to: vn("16:50"), people: 2, unattributed: 0, now: { count: 20, failed: 10, limited: 0 }, over: true };
   const severe = (over: Partial<OutageFacts>): boolean => isSevereOutage({ ...base, ...over });
 
   it("đủ 30 phút giữa lần hỏng đầu và cuối", () => {
@@ -17,12 +17,12 @@ describe("isSevereOutage (227 AC-2)", () => {
   });
 
   it("từ nửa số lần gọi không được, tính cả bị bảo gọi chậm lại; không gọi lần nào thì không kết luận", () => {
-    const now = (calls: number, failed: number, limited = 0) => severe({ now: { calls, failed, limited }, over: false });
+    const now = (count: number, failed: number, limited = 0) => severe({ now: { count, failed, limited }, over: false });
     expect([now(20, 9), now(20, 9, 1), now(3, 0, 3), now(2, 2), now(0, 0), now(200, 2)]).toEqual([false, true, true, true, false, false]);
   });
 
   it("phần lớn lần gọi vẫn được: chỉ nặng khi vượt ngưỡng và từ 5 người gặp", () => {
-    const now = { calls: 100, failed: 9, limited: 0 };
+    const now = { count: 100, failed: 9, limited: 0 };
     expect([severe({ now, people: 11 }), severe({ now, people: 5 }), severe({ now, people: 4 }), severe({ now, people: 11, over: false })]).toEqual([true, true, false, false]);
   });
 });

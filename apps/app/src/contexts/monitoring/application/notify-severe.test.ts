@@ -14,7 +14,7 @@ const at = (time: string, day = "2026-12-30"): string => new Date(`${day}T${time
 const people: AffectedPerson[] = ["hoa-le", "an-pham"].map((username, i) => ({ userId: i + 1, username, locked: false }));
 const service = (name: "jira" | "github", over: Partial<ServiceSpeed["outage"] & object> = {}): ServiceSpeed => ({
   service: name, attention: true, over: true, now: { from: at("16:00"), calls: 10, failed: 9, limited: 0, percent: 90, averageMs: null, longestMs: null }, days: [],
-  outage: { service: name, from: at("16:20"), to: at("16:55"), ongoing: true, failures: 9, unattributed: 0, codes: [], people, ...over },
+  outage: { service: name, from: at("16:20"), to: at("16:55"), ongoing: true, failures: 9, unattributed: 0, codes: [], directPeople: 2, people, ...over },
 });
 
 let services: ServiceSpeed[];
@@ -61,7 +61,7 @@ beforeEach(() => {
 
 describe("NotifySevere (227 AC-7)", () => {
   it("không có việc nặng thì im lặng", async () => {
-    services = [service("jira", { people: people.slice(0, 1) })];
+    services = [service("jira", { directPeople: 1 })];
     expect(await notify.run(free(3 * GB))).toBe(0);
     expect([shown, lines]).toEqual([[], []]);
   });
@@ -74,7 +74,7 @@ describe("NotifySevere (227 AC-7)", () => {
   });
 
   it("chữ của từng loại việc; sự cố từ hôm qua có ngày; không có ai thì nói việc nền", async () => {
-    services = [service("github", { from: at("23:30", "2026-12-29"), people: [], unattributed: 9 })];
+    services = [service("github", { from: at("23:30", "2026-12-29"), people: [], directPeople: 0, unattributed: 9 })];
     await notify.run();
     services = [];
     await notify.run(free(1.96 * GB));
@@ -128,6 +128,14 @@ describe("NotifySevere (227 AC-7)", () => {
     expect(lines).toEqual(["[attention] FAIL check source=measures", "[attention] NOTIFIED count=2"]);
   });
 
+  it("chỉ ghi là hỏng (ổ đĩa đầy): dấu trong bộ nhớ thắng dấu cũ đã lưu, nên không báo lại mỗi nhịp", async () => {
+    settings.set(SEVERE_NOTICES_SETTING_KEY, JSON.stringify({ disk: at("08:00", "2026-12-29") }));
+    settings.set = () => {
+      throw new Error("disk full");
+    };
+    expect([await notify.run(free(GB)), await notify.run(free(GB))]).toEqual([1, 0]);
+  });
+
   it("số vừa đọc thắng số đã lưu; máy không cho đọc thì dùng số đã lưu", async () => {
     savedFree = GB;
     expect(await notify.run(free(200 * GB))).toBe(0);
@@ -164,6 +172,28 @@ describe("NotifySevere (227 AC-8)", () => {
     expect(await notify.run()).toBe(1);
     clock.set(at("19:30"));
     expect(await notify.run()).toBe(0);
+  });
+
+  it("gửi hỏng một thông báo gộp: mọi việc trong đó cùng chờ thử lại; gửi được thì mọi việc cùng có dấu, kể cả sau khi chạy lại", async () => {
+    services = [service("jira"), service("github")];
+    result = { kind: "failed", reason: "timeout" };
+    await notify.run();
+    result = { kind: "shown" };
+    clock.set(at("17:30"));
+    expect(await notify.run()).toBe(0);
+    clock.set(at("18:00"));
+    expect(await notify.run()).toBe(2);
+    notify = boot();
+    expect(await notify.run()).toBe(0);
+  });
+
+  it("đồng hồ bị chỉnh lùi sau khi gửi hỏng: không chờ mãi", async () => {
+    services = [service("jira")];
+    result = { kind: "failed", reason: "timeout" };
+    await notify.run();
+    result = { kind: "shown" };
+    clock.set(at("09:00"));
+    expect(await notify.run()).toBe(1);
   });
 
   it("máy không có thông báo: in một dòng mỗi ngày, không tính là lỗi của app, không lưu dấu", async () => {

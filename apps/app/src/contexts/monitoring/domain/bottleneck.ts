@@ -48,6 +48,8 @@ const exceeds = (part: number, total: number, percent: number): boolean => part 
 export const isSlowOver = (t: SpeedTotals, { slowMs, slowPercent }: SpeedThresholds): boolean => slowCount(t, slowMs) >= MIN_SLOW_REQUESTS && exceeds(slowCount(t, slowMs), t.count, slowPercent);
 /** Hệ ngoài vượt ngưỡng: quá `failedPercent` lần gọi hỏng, và đủ `MIN_FAILED_CALLS`. */
 export const isFailedOver = (t: SpeedTotals, { failedPercent }: SpeedThresholds): boolean => t.failed >= MIN_FAILED_CALLS && exceeds(t.failed, t.count, failedPercent);
+/** Từ nửa số lần gọi không được, kể cả bị bảo gọi chậm lại: key AI hết hạn mức thì lần nào cũng vậy mà tỷ lệ hỏng vẫn là 0. */
+export const isMostlyDown = ({ count, failed, limited }: Pick<SpeedTotals, "count" | "failed" | "limited">): boolean => count > 0 && (failed + limited) * 2 >= count;
 export const isWaitOver = (waitedMs: number | null, { waitMinutes }: SpeedThresholds): boolean => waitedMs !== null && waitedMs > waitMinutes * 60_000;
 
 /** Số đo của một khoảng, và lúc khoảng đó bắt đầu (ISO UTC); `null` là cả ngày. */
@@ -57,11 +59,13 @@ export interface CallWindow {
 }
 
 /**
- * Khoảng nói lên một hệ ngoài lúc này: giờ đang chạy nếu riêng nó đã vượt ngưỡng, để giờ trước chạy tốt không che sự cố vừa bắt đầu; không thì cộng
+ * Khoảng nói lên một hệ ngoài lúc này: giờ đang chạy nếu riêng nó đã vượt ngưỡng hoặc phần lớn lần gọi không được, để giờ trước chạy tốt không che sự cố vừa bắt đầu; không thì cộng
  * giờ tròn liền trước, vì đầu giờ chưa có gì để nói.
  */
 export function windowNow(previous: CallWindow, current: CallWindow, thresholds: SpeedThresholds): CallWindow {
-  return isFailedOver(current.totals, thresholds) ? current : { from: previous.from, totals: addTotals(previous.totals, current.totals) };
+  const { failed, limited } = current.totals;
+  const down = failed + limited >= MIN_FAILED_CALLS && isMostlyDown(current.totals);
+  return down || isFailedOver(current.totals, thresholds) ? current : { from: previous.from, totals: addTotals(previous.totals, current.totals) };
 }
 
 /**

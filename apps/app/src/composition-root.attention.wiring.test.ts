@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDeps, machineNotifierOf } from "./composition-root.ts";
+import { NodeMachineProbe } from "./shared/infrastructure/machine/node-machine-probe.ts";
 import { startup } from "./startup.ts";
 import { ToastFailure, type Notifier, type Toast } from "./tools/translator/shared/ports/notifier.port.ts";
 
@@ -47,6 +48,32 @@ describe("227 buildDeps: việc nặng", () => {
     };
     expect(await boot(1)).toEqual([{ title: "Sao lưu dữ liệu bị lỗi", body: "Chưa có bản sao lưu nào dùng được.", openUrl: "http://localhost:4317/admin/attention" }]);
     expect(await boot(0)).toEqual([]);
+  });
+
+  it("AC-7 DB không ghi được số của máy: vẫn báo ổ đĩa theo số vừa đọc trong nhịp đó", async () => {
+    const dataDir = mkdtempSync(path.join(tmpdir(), "attention-wiring-"));
+    dirs.push(dataDir);
+    writeFileSync(path.join(dataDir, "config.json"), "{}");
+    const started = startup({ env: { GH_HOST: "ghe.test", APP_DATA_DIR: dataDir }, platform: process.platform, homedir: dataDir });
+    if (!started.ok) throw new Error(started.lines.join("\n"));
+    const real = new NodeMachineProbe(dataDir).read();
+    const probe = vi.spyOn(NodeMachineProbe.prototype, "read").mockReturnValue({ ...real, diskFreeBytes: 1024 ** 3 });
+    try {
+      const beats: (() => void)[] = [];
+      const sent: Toast[] = [];
+      const deps = buildDeps("real", {
+        config: started.config, storage: started.storage, dataDir, ghHost: "ghe.test", port: 4317, log: () => {},
+        notifier: { notify: async (t) => void sent.push(t) }, measureSchedule: (fn) => (beats.push(fn), () => {}),
+      });
+      started.storage.raw.exec("DROP TABLE machine_day");
+      deps.speed.start();
+      beats[0]!();
+      await vi.waitFor(() => expect(sent.map((t) => t.title)).toEqual(["Ổ đĩa của máy chạy app chỉ còn 1,0 GB"]));
+    } finally {
+      probe.mockRestore();
+      started.storage.close();
+      started.instanceLock.release();
+    }
   });
 
   it.each([

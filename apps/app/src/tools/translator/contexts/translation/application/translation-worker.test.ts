@@ -1484,6 +1484,20 @@ describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi ngu
     expect(env.logs.at(-1)).toMatch(/^\[translate\] OK job=1 .* provider=anthropic-api requester=7 key=user$/);
   });
 
+  it("227 queueNow tách job hỏng vì key riêng của người yêu cầu bị từ chối hay hết hạn mức", async () => {
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.reader.set("C", [["title:C", "title", "題名C"]]);
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: env.cache, keySource: "user" });
+    for (const [id, failure] of [["A", ["process_failed", "x", "key_rejected"]], ["B", ["process_failed", "x", "rate_limited"]], ["C", ["input_too_large", "x"]]] as const) {
+      request(id, [`title:${id}`], MEM);
+      env.probe.failures.push(new TranslationFailure(...(failure as unknown as ConstructorParameters<typeof TranslationFailure>)));
+      await env.worker.drain();
+    }
+    expect(env.repo.failedCountsByReason()).toEqual({ key_rejected: 1, rate_limited: 1, input_too_large: 1 });
+    expect(env.worker.queueNow()).toMatchObject({ failed: 3, failedOwnKey: 2 });
+  });
+
   it("job của poll: requester=-; CLI → key=cli", async () => {
     setIssueA();
     env.enqueue("A", ["title:A"], "new_issue");
@@ -1501,7 +1515,7 @@ describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi ngu
     expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=key_unavailable attempt=1/3 ms=0 provider=anthropic-api requester=7");
     expect(env.engineRuns.value?.outcome).toBe("key_unavailable");
     expect(env.engineRuns.value?.keySource).toBeUndefined(); // bộ chọn không cho key: không có nguồn key
-    expect(env.worker.queueNow()).toMatchObject({ failed: 1, failedOwnKey: 1 }); // 227: việc của người yêu cầu, không phải của admin
+    expect(env.worker.queueNow()).toMatchObject({ failed: 1, failedOwnKey: 0 }); // 227: có thể do admin tắt key chung, nên admin phải thấy
   });
 
   it("job SKIP có job: dòng có requester=", async () => {

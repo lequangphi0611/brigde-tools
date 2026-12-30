@@ -50,7 +50,7 @@ describe("GetErrorOverview (225)", () => {
     hit(3, TODO, "16:30");
     const view = overview();
     expect(view.outages).toEqual([
-      { service: "jira", from: iso(TODAY, "16:20"), to: iso(TODAY, "17:12"), ongoing: true, failures: 3, unattributed: 0, codes: [{ code: "jira_failed:timeout", count: 3 }], people: [{ userId: 2, username: "an-pham", locked: false }, { userId: 1, username: "hoa-le", locked: false }] },
+      { service: "jira", from: iso(TODAY, "16:20"), to: iso(TODAY, "17:12"), ongoing: true, failures: 3, unattributed: 0, codes: [{ code: "jira_failed:timeout", count: 3 }], people: [{ userId: 2, username: "an-pham", locked: false }, { userId: 1, username: "hoa-le", locked: false }], directPeople: 1 },
     ]);
     expect([source("jira", view)?.today, names(source("jira", view)?.people)]).toEqual([8, ["an-pham", "hoa-le"]]);
     expect([source("input", view)?.today, names(source("input", view)?.people)]).toEqual([1, ["Binh-do"]]);

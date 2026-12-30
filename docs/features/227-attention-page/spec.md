@@ -27,7 +27,7 @@ Trang này **không có luật đo riêng**: lấy kết quả của trang Mức
 | `disk` ổ đĩa | ổ chứa dữ liệu còn dưới 5 GB | `now` khi dưới 2 GB, không thì `look` |
 | `backup` sao lưu | lần sao lưu gần nhất hỏng | `now` khi dữ liệu gốc hỏng (`corrupt`), chưa có bản tốt nào, hoặc bản tốt gần nhất đã quá 26 giờ; không thì `look` |
 | `stuck` nhiều lần bị từ chối | có người gặp cùng một lỗi thao tác từ 3 lần hôm nay mà không phải vì sự cố (225) | `look` |
-| `queue` hàng đợi dịch | vượt ngưỡng chờ (226), hoặc có job hỏng hẳn mà không phải vì key AI riêng của người yêu cầu | `look` |
+| `queue` hàng đợi dịch | vượt ngưỡng chờ (226), hoặc có job hỏng hẳn; không tính job hỏng vì key AI riêng của người yêu cầu bị từ chối hay hết hạn mức | `look` |
 | `app_slow` app chậm | app hôm nay, hoặc một route trong 7 ngày, vượt ngưỡng (226) | `look` khi là app hôm nay; chỉ có route thì `info` |
 | `app_error` lỗi của app | cùng một lỗi của app xảy ra từ 3 lần hôm nay | `look` |
 | `not_started` chưa bắt đầu | có người ở nhóm này (224) | `info` |
@@ -35,7 +35,7 @@ Trang này **không có luật đo riêng**: lấy kết quả của trang Mức
 
 - **Sự cố hỏng kéo dài** cần đủ ba điều:
   - lần hỏng đầu và lần hỏng cuối cách nhau từ 30 phút;
-  - có từ hai người gặp, hoặc có việc nền của app gặp. Một người đọc quá nhiều ticket có thể tự hết hạn chờ;
+  - có từ hai người gặp, hoặc có việc nền của app gặp. Một người đọc quá nhiều ticket có thể tự hết hạn chờ. Chỉ đếm người tự mình gặp hệ ngoài hỏng, không đếm người nhập sai trùng giờ;
   - lúc này từ nửa số lần gọi không được, **hoặc** hệ đó vượt ngưỡng và có từ 5 người gặp. Chỉ hỏi "có vượt 5% không" thì hai lần chập chờn cách nhau nửa giờ, hay một board hỏng trong nhiều board, đã thành việc nặng.
   - "Không được" tính cả lần bị bảo gọi chậm lại: key AI chung hết hạn mức thì mọi lần gọi đều là loại này và app ngừng dịch, mà trang Tốc độ vẫn ghi 0% hỏng.
 - **Sao lưu** hỏng thì app tự thử lại mỗi giờ. Hỏng một lần mà bản tốt gần nhất còn mới thì chưa phải việc nặng.
@@ -67,6 +67,8 @@ Scenario: AC-2 Hệ ngoài hỏng kéo dài
   When lần hỏng cuối là 16:49
   Then dòng Jira chỉ là việc cần xem
   When chỉ một người gặp, dù kéo dài
+  Then chỉ là việc cần xem
+  When một người gặp Jira hỏng, một người khác chỉ nhập sai trong lúc đó
   Then chỉ là việc cần xem
   When 9% lần gọi hỏng và 11 người bị
   Then là việc nặng
@@ -191,7 +193,7 @@ Item = { id: string, level: "now" | "look" | "info" } & (     // `id` ổn đị
 
 - Mỗi hệ ngoài một dòng, mỗi (tool, mã) bị kẹt một dòng; các loại khác nhiều nhất một dòng.
 - `queue.failed` ở đây không gồm job hỏng vì key riêng của người yêu cầu, nên có thể nhỏ hơn số ở trang Tốc độ.
-- Ba chỗ thêm hoặc đổi ở hợp đồng cũ (chưa có màn hình nào dùng): `Outage.unattributed` (225, 226), `sources[].errors[].people` thành danh sách tên và thêm `lastAt` (225), `queue.failedOwnKey` (226).
+- Ba chỗ thêm hoặc đổi ở hợp đồng cũ (chưa có màn hình nào dùng): `Outage.unattributed` và `Outage.directPeople` (225, 226), `sources[].errors[].people` thành danh sách tên và thêm `lastAt` (225), `queue.failedOwnKey` (226).
 - Lỗi khác: `401`, `403` như mọi route `admin`.
 
 ### Để phần `f` lưu ý
@@ -249,3 +251,5 @@ Không.
 | 1 Phân tích | 2026-12-30 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 12 AC, phần b giữ AC-1 – AC-9 |
 | 1b Tư vấn | 2026-12-30 | advisor (solution, `general-purpose` theo `solution-advisor.md`): giữ khung, sửa 8 chỗ. Quyết: nhận gần hết: xét ngay sau nhịp đo với số vừa đọc, đánh dấu sau khi gửi, tính cả lần bị bảo chậm lại, "từ nửa số lần gọi", mức `info` không tính vào số, bỏ job hỏng vì key riêng, 5 GB / 2 GB, danh sách tên. Khác hai chỗ: vẫn coi là nặng khi vượt ngưỡng và từ 5 người gặp (canvas: 9%, 11 người là "Nặng"); không đòi nặng ở hai nhịp liền nhau, vì sự cố đã phải kéo dài 30 phút |
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, luật ở `domain/attention.ts`, `NotifySevere`, harness `POST /__test__/attention/check`. Không migration |
+| 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 0 must-fix, 4 should-fix (đếm cả người nhập sai trùng giờ vào "từ hai người"; `key_unavailable` cũng có thể do admin; key AI hết hạn mức giữa giờ bị báo trễ tới một giờ; bảy đột biến còn sống), 1 nit. Đã sửa hết; phần sửa orchestrator tự soát |
+| 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |

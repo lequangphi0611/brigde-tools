@@ -63,6 +63,15 @@ describe("trang Cần xử lý (227)", () => {
     expect([count.status, count.headers.get("cache-control"), await count.json()]).toEqual([200, "no-store", { count: 3, severe: 1 }]);
   });
 
+  it("AC-2 chỉ một người gặp Jira hỏng, người kia nhập sai trùng giờ: chưa phải việc nặng, không thông báo", async () => {
+    const row = { tool: "worklog-assistant", at: "2026-12-01T03:40:00Z", until: "2026-12-01T04:15:00Z", count: 6 };
+    await harness("POST", "/errors", { events: [{ ...row, kind: "external", code: "jira_failed", detail: "timeout", username: "an" }, { tool: row.tool, kind: "input", code: "invalid_input", username: "binh", at: "2026-12-01T04:00:00Z" }] });
+    await harness("POST", "/speed", { timings: [{ tool: row.tool, kind: "external", name: "jira", at: "2026-12-01T04:05:00Z", ms: 300, outcome: "failed", times: 6 }] });
+    const [jira] = (await open()).items;
+    expect(jira).toMatchObject({ kind: "service", level: "look", outage: { directPeople: 1, people: [{ username: "an" }, { username: "binh" }] } });
+    expect(await check()).toEqual({ notified: 0 });
+  });
+
   it("AC-9 member 403, chưa đăng nhập 401", async () => {
     const an = await member("cam");
     for (const path of [PAGE, COUNT]) expect([(await get(path, an)).status, (await get(path, null)).status]).toEqual([403, 401]);

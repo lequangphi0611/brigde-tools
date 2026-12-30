@@ -29,7 +29,7 @@ Là admin, khi có người kêu chậm hoặc khi tôi sắp mời thêm ngư�
 **App** tính theo ngày: số request chậm chia tổng số request, đã trừ lúc chờ hệ ngoài (222). Vượt ngưỡng khi quá tỷ lệ **và có từ 10 request chậm**, để vài request đầu ngày không báo động. Request web tự hỏi lại rất nhiều và rất nhanh nên tỷ lệ chung luôn thấp; vì vậy trang kèm **route chậm nhiều nhất** trong 7 ngày, và mỗi route tự xét theo cùng ngưỡng (từ 10 lần chậm trong 7 ngày). Kèm lần **app đứng** lâu nhất của từng ngày và số nhịp 5 phút có lần đứng dài hơn mốc chậm, vì lúc đó route không tự thấy mình phải chờ.
 
 **Hệ ngoài** (GitHub, Jira, Slack, AI) tính theo giờ: số lần hỏng chia tổng số lần gọi. Bị bảo gọi chậm lại không phải là hỏng.
-- **Lúc này** là giờ đang chạy, nếu riêng nó đã vượt ngưỡng; không thì cộng thêm giờ tròn liền trước. Chỉ lấy giờ đang chạy thì lúc 17:01 chưa có gì để nói; luôn cộng cả hai thì giờ trước chạy tốt sẽ che một sự cố vừa bắt đầu.
+- **Lúc này** là giờ đang chạy, nếu riêng nó đã vượt ngưỡng, hoặc có từ 3 lần và từ nửa số lần gọi không được, tính cả bị bảo gọi chậm lại (227); không thì cộng thêm giờ tròn liền trước. Chỉ lấy giờ đang chạy thì lúc 17:01 chưa có gì để nói; luôn cộng cả hai thì giờ trước chạy tốt sẽ che một sự cố vừa bắt đầu.
 - Vượt ngưỡng khi quá tỷ lệ **và có từ 3 lần hỏng**: GitHub chỉ được gọi mỗi lượt quét, một lần hỏng đã là vài chục phần trăm.
 - Số của một ngày là **giờ tệ nhất** của ngày đó, xét các giờ có từ 3 lần hỏng. Lấy trung bình cả ngày thì một giờ Jira hỏng hẳn sẽ chìm mất. Cả ngày cũng được xét như một khoảng, để hệ được gọi thưa (không giờ nào đủ 3 lần) vẫn có số. Hôm nay còn xét thêm khoảng "lúc này", để biểu đồ không nói khác tình trạng.
 - Người bị ảnh hưởng lấy từ sự cố đang diễn ra của trang Lỗi (225), không tính lại ở đây.
@@ -181,7 +181,7 @@ SpeedOverview = {
     waiting: number,                        // chạy được, chưa tới lượt
     later: number,                          // hẹn giờ thử lại
     failed: number,                         // hết lượt thử
-    failedOwnKey: number,                   // trong `failed`: hỏng vì key AI riêng của người yêu cầu, không phải việc của admin
+    failedOwnKey: number,                   // trong `failed`: key AI riêng của người yêu cầu bị từ chối hoặc hết hạn mức, không phải việc của admin
     longestWaitMs: number | null,           // trong các job `waiting`; null: không có, hoặc đang tạm dừng
     days: [{ day, longestWaitMs: number | null, over }]
   },
@@ -272,4 +272,4 @@ Không.
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, luật ở `domain/bottleneck.ts`, port `TranslateQueue`, harness `POST /__test__/speed`. Không migration |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 1 must-fix (máy tắt đúng ngày đầu khoảng so sánh thì khoảng bị dời, hoặc báo sai là chưa đủ số đo), 3 should-fix (thiếu test chặn số theo giờ của route lẫn vào hệ ngoài; một giờ tỷ lệ thấp che cả ngày hỏng thưa; thêm test cho các đột biến còn sống), 4 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
-| Bổ sung | 2026-12-30 | 227b thêm `queue.failedOwnKey` vào hợp đồng, trước khi có màn hình |
+| Bổ sung | 2026-12-30 | 227b, trước khi có màn hình: thêm `queue.failedOwnKey`; "lúc này" lấy riêng giờ đang chạy cả khi phần lớn lần gọi bị bảo chậm lại, để key AI hết hạn mức giữa giờ không bị giờ trước che |

@@ -19,7 +19,7 @@ const QUIET_APP: SpeedOverview["app"] = { over: false, days: [{ day: TODAY, requ
 const QUIET_QUEUE: SpeedOverview["queue"] = { over: false, paused: false, waiting: 0, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null, days: [] };
 const jira = (over: Partial<ServiceSpeed> = {}): ServiceSpeed => ({
   service: "jira", attention: true, over: true, now: { from: at("16:00"), calls: 100, failed: 60, limited: 0, percent: 60, averageMs: 400, longestMs: 900 }, days: [],
-  outage: { service: "jira", from: at("16:20"), to: at("16:55"), ongoing: true, failures: 60, unattributed: 0, codes: [], people: [an, hoa] },
+  outage: { service: "jira", from: at("16:20"), to: at("16:55"), ongoing: true, failures: 60, unattributed: 0, codes: [], directPeople: 2, people: [an, hoa] },
   ...over,
 });
 const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({ tool: "todo", kind: "system", code: "unexpected", source: "GET /x", count: 3, people: [an], times: [at("09:00")], lastAt: at("09:30"), ...over });
@@ -79,8 +79,8 @@ describe("GetAttention (227)", () => {
   it("AC-2 dòng hệ ngoài mang ngưỡng, số lúc này và sự cố của trang Tốc độ", () => {
     speed = { ...speed, services: [jira()] };
     expect(read()).toEqual([{ id: "service:jira", kind: "service", level: "now", service: "jira", over: true, failedPercent: 5, now: { from: at("16:00"), calls: 100, failed: 60, limited: 0, percent: 60 }, outage: jira().outage }]);
-    speed = { ...speed, services: [jira({ outage: { ...jira().outage!, people: [an] } })] };
-    expect(read()).toMatchObject([{ level: "look" }]);
+    speed = { ...speed, services: [jira({ outage: { ...jira().outage!, directPeople: 1 } })] };
+    expect(read()).toMatchObject([{ level: "look" }]); // hai người trong danh sách, nhưng chỉ một người thật sự gặp Jira hỏng
   });
 
   it("AC-3 ổ đĩa và sao lưu", () => {

@@ -183,7 +183,8 @@ Outage = {
   failures: number,                        // số lỗi hệ ngoài, không gồm lỗi thao tác trùng
   unattributed: number,                    // trong `failures`, số lần không của ai (việc nền)
   codes: [{ code, count }],                // mã của các lỗi hệ ngoài đó, nhiều nhất trước
-  people: Person[]                         // gồm cả người có lỗi thao tác trùng
+  people: Person[],                        // gồm cả người có lỗi thao tác trùng
+  directPeople: number                     // số người tự mình gặp lần hỏng của hệ ngoài
 }
 
 PersonErrors = {
@@ -260,4 +261,4 @@ Không.
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, luật ở `domain/outage.ts`, harness `POST /__test__/errors`. Không migration, không port mới |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — CHANGES_REQUESTED: 1 must-fix (sự cố hỏng lần cuối trước nửa đêm mất khỏi `outages` dù lỗi hôm nay được tính cho nó), 3 should-fix, 3 nit. Đã sửa hết trừ một should-fix ở `api-error.ts` (từ 221, chạm điểm user đã duyệt nên để user quyết); phần sửa orchestrator tự soát |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
-| Bổ sung | 2026-12-30 | 227b thêm vào hợp đồng, trước khi có màn hình: `Outage.unattributed`, `errors[].lastAt`, và `errors[].people` thành danh sách tên |
+| Bổ sung | 2026-12-30 | 227b thêm vào hợp đồng, trước khi có màn hình: `Outage.unattributed`, `Outage.directPeople`, `errors[].lastAt`, và `errors[].people` thành danh sách tên |

@@ -1,4 +1,5 @@
 import { vnDateOf } from "../../../shared/vn-date.ts";
+import { isMostlyDown } from "./bottleneck.ts";
 
 /** Mức của một việc (227): `now` nên làm ngay (việc nặng, được báo trên máy chạy app); `look` cần xem; `info` để biết, không tính vào số ở menu. */
 export type AttentionLevel = "now" | "look" | "info";
@@ -24,11 +25,12 @@ export const APP_ERROR_MIN = 3;
 export interface OutageFacts {
   readonly from: string;
   readonly to: string;
+  /** Số người tự mình gặp lần hỏng của hệ ngoài. */
   readonly people: number;
   /** Số lần hỏng của việc nền. */
   readonly unattributed: number;
   /** Các lần gọi hệ đó lúc này. */
-  readonly now: { readonly calls: number; readonly failed: number; readonly limited: number };
+  readonly now: { readonly count: number; readonly failed: number; readonly limited: number };
   /** Hệ đó đang vượt ngưỡng (226). */
   readonly over: boolean;
 }
@@ -40,8 +42,7 @@ export interface OutageFacts {
 export function isSevereOutage({ from, to, people, unattributed, now, over }: OutageFacts): boolean {
   if (Date.parse(to) - Date.parse(from) < LASTING_OUTAGE_MS) return false;
   if (people < 2 && unattributed === 0) return false;
-  const mostlyDown = now.calls > 0 && (now.failed + now.limited) * 2 >= now.calls;
-  return mostlyDown || (over && people >= MANY_AFFECTED);
+  return isMostlyDown(now) || (over && people >= MANY_AFFECTED);
 }
 
 /** `null` khi còn đủ chỗ, hoặc chưa đọc được ổ đĩa. */

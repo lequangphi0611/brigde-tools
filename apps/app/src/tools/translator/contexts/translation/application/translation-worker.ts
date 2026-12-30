@@ -64,8 +64,11 @@ const runTail = (job: TranslationJob, state: RunState): { provider?: Translation
   ...(state.keySource !== undefined ? { keySource: state.keySource } : {}),
 });
 
-/** Job chỉ hỏng hẳn vì các lý do này khi key là của người yêu cầu (`retryDecision`): key của app thì chờ, không hỏng. */
-const OWN_KEY_FAILURES: readonly JobErrorCode[] = ["key_unavailable", "key_rejected", "rate_limited"];
+/**
+ * Job chỉ hỏng hẳn vì hai lý do này khi key là của người yêu cầu (`retryDecision`): key của app thì chờ, không hỏng. `key_unavailable` không có ở đây vì
+ * nó cũng là lúc admin tắt key chung hay địa chỉ AI của app chưa đặt.
+ */
+const OWN_KEY_FAILURES: readonly JobErrorCode[] = ["key_rejected", "rate_limited"];
 
 const MIN_ARM_MS = 1_000;
 /** Nhịp an toàn và trần của timer: bù lần bơm bị lỡ (lỗi lưu trữ, đồng hồ nhảy, máy ngủ). */

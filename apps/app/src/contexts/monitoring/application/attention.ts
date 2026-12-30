@@ -103,7 +103,7 @@ export function serviceItemsOf({ services, thresholds }: Pick<SpeedOverview, "se
     .filter((s) => s.attention)
     .map(({ service, over, now, outage }): ServiceItem => {
       const { from, calls, failed, limited, percent } = now;
-      const severe = outage !== null && isSevereOutage({ from: outage.from, to: outage.to, people: outage.people.length, unattributed: outage.unattributed, now, over });
+      const severe = outage !== null && isSevereOutage({ from: outage.from, to: outage.to, people: outage.directPeople, unattributed: outage.unattributed, now: { count: calls, failed, limited }, over });
       return { id: `service:${service}`, kind: "service", level: severe ? "now" : "look", service, over, failedPercent: thresholds.failedPercent, now: { from, calls, failed, limited, percent }, outage };
     });
 }

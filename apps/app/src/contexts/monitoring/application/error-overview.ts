@@ -27,6 +27,8 @@ export interface AffectedPerson {
 export interface OutageView extends Pick<Outage, "service" | "from" | "to" | "ongoing" | "failures" | "unattributed" | "codes"> {
   /** Cả người có lỗi thao tác trùng sự cố. */
   readonly people: readonly AffectedPerson[];
+  /** Số người tự mình gặp lần hỏng của hệ ngoài: trùng giờ thôi thì chưa phải bằng chứng là hệ ngoài hỏng. */
+  readonly directPeople: number;
 }
 
 export interface RepeatedError {
@@ -146,7 +148,7 @@ function readWeek({ errors, accounts, unitOfWork, clock, pollIntervalMin }: Erro
       .map(personOf)
       .sort((a, b) => text(a.username.toLowerCase(), b.username.toLowerCase()));
   const affected = groupBy(placed.filter((p) => p.outage !== null), (p) => p.outage!);
-  const viewOf = (o: Outage): OutageView => ({ service: o.service, from: o.from, to: o.to, ongoing: o.ongoing, failures: o.failures, unattributed: o.unattributed, codes: o.codes, people: people(new Set([...o.userIds, ...usersOf(affected.get(o) ?? [])])) });
+  const viewOf = (o: Outage): OutageView => ({ service: o.service, from: o.from, to: o.to, ongoing: o.ongoing, failures: o.failures, unattributed: o.unattributed, codes: o.codes, people: people(new Set([...o.userIds, ...usersOf(affected.get(o) ?? [])])), directPeople: o.userIds.size });
   return { today, outages, placed, byId, personOf, people, viewOf };
 }
 
