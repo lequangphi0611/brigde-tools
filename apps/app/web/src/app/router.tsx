@@ -2,6 +2,7 @@ import { createRouter, ErrorComponent, type ErrorComponentProps } from "@tanstac
 import { rootRoute, setRootGuard } from "../shared/router/root-route.ts";
 import { PageLoadError } from "../shared/router/lazy-pages.ts";
 import { AdminOnlyDenied, setAdminGuard, setToolGuard, ToolAccessDenied } from "../shared/router/tool-guard.ts";
+import { reportCaughtError } from "./client-errors/install-client-errors.ts";
 import { readSession } from "./identity/session-guard.ts";
 import { adminRouteTarget, toolAccessTarget } from "./identity/tool-access.ts";
 import { landingGuard, sessionGuard } from "./identity/root-guard.ts";
@@ -48,6 +49,8 @@ export const router = createRouter({
   context: { queryClient },
   defaultNotFoundComponent: NotFoundPage,
   defaultErrorComponent: RouteError,
+  // Lỗi boundary bắt được thì tự báo (221).
+  defaultOnCatch: reportCaughtError,
 });
 
 declare module "@tanstack/react-router" {

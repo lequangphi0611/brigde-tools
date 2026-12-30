@@ -36,7 +36,7 @@ Package độc lập, dùng chung với tool dịch chat Việt↔Nhật. **Khô
 Vị trí: `apps/app/src/tools/translator/contexts/translation/{domain,application,infrastructure}`. Không import domain của Tracking; `core-translate` không đổi.
 
 ### Model
-- `TranslationJob` (aggregate, bảng `job`): `id`, `projectId`, `issueId`, `status: queued|running|failed` (xong thì xoá hàng), `priority`, `attempts`, `nextAttemptAt`, `lastError` (mã `TranslationFailureReason` hoặc `internal`), `createdAt`, `updatedAt`, `startedAt`. Chứa `JobItem { contentId, reason }` (bảng `job_content`).
+- `TranslationJob` (aggregate, bảng `job`): `id`, `projectId`, `issueId`, `status: queued|running|failed` (xong thì xoá hàng), `priority`, `attempts`, `nextAttemptAt`, `waitingSince` (222: chạy được từ lúc nào, chỉ để đo thời gian chờ), `lastError` (mã `TranslationFailureReason` hoặc `internal`), `createdAt`, `updatedAt`, `startedAt`. Chứa `JobItem { contentId, reason }` (bảng `job_content`).
 - `ContentTranslation` (bảng `content_translation`): bản dịch hiện hành theo `contentId`, `sourceHash`, `text`, `model`, `translatedAt`.
 
 ### Invariant

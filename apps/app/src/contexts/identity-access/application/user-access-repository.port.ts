@@ -5,7 +5,7 @@ import type { ProjectRef, ToolGrant } from "../domain/tool-access.ts";
 export interface UserAccessRepository {
   /** Quyền đã lưu của tài khoản, sắp theo `tool` rồi `project_id`. Không có → `[]`. `projects` luôn là mảng (rỗng nếu không có hàng project; tool `scope: "none"` do `ReadUserAccess` chuẩn hoá về `null`). Chỉ đọc. */
   grantsOf(userId: UserId): ToolGrant[];
-  /** Thay toàn bộ quyền của tài khoản (xoá rồi ghi); `at` (ISO UTC từ `Clock`) là `granted_at` của mọi hàng. Gọi trong `UnitOfWork.run`. */
+  /** Thay toàn bộ quyền của tài khoản (xoá rồi ghi); `at` (ISO UTC từ `Clock`) là ngày cấp của tool chưa có; tool đã có giữ ngày cấp cũ (220). Gọi trong `UnitOfWork.run`. */
   replaceGrants(userId: UserId, grants: readonly ToolGrant[], at: string): void;
   /**
    * (118, ADR-0055 QĐ 4) Cộng thêm MỘT project vào quyền tool đã có (không đụng quyền khác): `added` khi ghi hàng mới, `exists` khi đã có,

@@ -67,6 +67,7 @@ interface IssueRow {
   url: string | null;
   assignees: string | null;
   listening?: number | null;
+  closed_since: string | null;
 }
 
 interface IssueCardRow {
@@ -150,6 +151,7 @@ const toIssue = (r: IssueRow): StoredIssue => ({
   url: r.url,
   assignees: r.assignees === null ? null : (JSON.parse(r.assignees) as string[]),
   ...(r.listening === 0 || r.listening === 1 ? { listening: r.listening === 1 } : {}),
+  ...(r.closed_since !== null ? { closedSince: r.closed_since } : {}),
 });
 
 const toContent = (r: ContentRow): Content & { issueId: string } => ({
@@ -523,8 +525,13 @@ export class SqliteTrackingRepository implements TrackingRepository {
     }));
   }
 
-  setIssueClosed(issueId: string, closed: boolean): void {
-    this.db.raw.prepare("UPDATE issue SET closed = ? WHERE id = ?").run(closed ? 1 : 0, issueId);
+  setIssueClosed(issueId: string, closed: boolean, at: string): void {
+    if (closed) this.db.raw.prepare("UPDATE issue SET closed = 1, closed_since = COALESCE(closed_since, ?) WHERE id = ?").run(at, issueId);
+    else this.db.raw.prepare("UPDATE issue SET closed = 0, closed_since = NULL WHERE id = ?").run(issueId);
+  }
+
+  startClosedSince(at: string): number {
+    return Number(this.db.raw.prepare("UPDATE issue SET closed_since = ? WHERE closed = 1 AND closed_since IS NULL").run(at).changes);
   }
 
   getIssue(id: string): StoredIssue | undefined {
@@ -559,7 +566,8 @@ export class SqliteTrackingRepository implements TrackingRepository {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET gh_updated_at = excluded.gh_updated_at,
            closed = excluded.closed, contents_loaded = excluded.contents_loaded, repo = excluded.repo,
-           number = excluded.number, url = excluded.url, assignees = excluded.assignees`,
+           number = excluded.number, url = excluded.url, assignees = excluded.assignees,
+           closed_since = CASE WHEN excluded.closed = 0 THEN NULL ELSE closed_since END`,
       )
       .run(
         issue.id,

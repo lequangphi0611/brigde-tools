@@ -307,6 +307,18 @@ describe("176 AC-9 thiếu một phần thì memo vẫn ra", () => {
     expect([latest().status, latest().reason, stored(id).content?.droppedPoints]).toEqual(["partial", "timeout", ["ch1-p1", "ch2-p1"]]);
   });
 
+  it("221 memo hỏng hay thiếu phần thì được báo cho chủ memo; memo đủ thì không", async () => {
+    const reported: unknown[] = [];
+    runs = new MemoRuns({ ...(runs as unknown as { deps: ConstructorParameters<typeof MemoRuns>[0] }).deps, errors: { report: (e) => void reported.push(e) } });
+    await begin();
+    await finished();
+    expect(reported).toEqual([]);
+    slack.unreachable = "dns";
+    await begin();
+    await finished();
+    expect(reported).toEqual([{ kind: "external", tool: "slack-catchup", source: "memo", userId: PHI, code: "slack_failed", detail: "slack_unreachable" }]);
+  });
+
   it("lỗi bất ngờ: failed internal, log chỉ có mã, tạo memo mới được", async () => {
     slack.history = () => Promise.reject(new Error(SECRET));
     await begin();

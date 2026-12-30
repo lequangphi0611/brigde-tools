@@ -134,6 +134,7 @@ export class PollCycle {
     if (scan.title !== null && scan.title !== ensured.title) repository.setProjectTitle(projectId, scan.title);
     if (!baselined) {
       unitOfWork.run(() => {
+        const at = now();
         // Đọc lại trong transaction: project khác có thể vừa ghi issue (013a Q-5).
         const current = repository.getIssues(scanIds);
         const inTx = splitBoards(repository.listBoardsOf(scanIds), projectId);
@@ -145,7 +146,8 @@ export class PollCycle {
           const closed = effectiveClosed(decision.closedHere, countedBoards(mine));
           if (write === "insert_mark") repository.saveIssue(markOnly(projectId, id, stamp.updatedAt, closed));
           else if (write === "advance_mark" && row) repository.saveIssue({ ...row, ghUpdatedAt: laterTimestamp(row.ghUpdatedAt, stamp.updatedAt), closed });
-          else repository.setIssueClosed(id, closed);
+          // 229: mọi nhánh đều qua đây để "Đóng từ lúc" được ghi hoặc xoá theo trạng thái mới.
+          repository.setIssueClosed(id, closed, at);
           repository.saveProjectIssue({ projectId, issueId: id, closed: decision.closedHere, onBoard: true, status: statusOf(stamp) });
         }
         repository.setOnBoard(projectId, scanIds);
@@ -174,7 +176,7 @@ export class PollCycle {
         // Riêng `discover` (bù hoặc mới) thì không: tạo hàng của project này sẽ khiến vòng sau coi như đã phát hiện.
         if (decision.kind !== "discover") {
           try {
-            unitOfWork.run(() => recordMembership(repository, projectId, stamp, decision.closedHere));
+            unitOfWork.run(() => recordMembership(repository, projectId, stamp, decision.closedHere, now()));
           } catch {
             counts.failed++;
           }
@@ -202,14 +204,14 @@ export class PollCycle {
                 : plannedAdded,
           });
           if (again.kind !== decision.kind) {
-            if (decision.kind !== "discover") recordMembership(repository, projectId, stamp, again.closedHere);
+            if (decision.kind !== "discover") recordMembership(repository, projectId, stamp, again.closedHere, now());
             return { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
           }
           const events: DomainEvent[] = [];
           const delta = { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
           apply({ repository, decision: again, projectId, stamp, previous: current, snapshot, events, delta, occurredAt: now(), heldByOthers: others.length > 0 });
           // 013a: hàng project_issue và đóng hiệu lực của issue (cùng transaction; chỉ ghi khi khác).
-          recordMembership(repository, projectId, stamp, again.closedHere);
+          recordMembership(repository, projectId, stamp, again.closedHere, now());
           if (events.length > 0) publisher.publish(events);
           return delta;
         });
@@ -269,8 +271,9 @@ function statusOf(stamp: ProjectScan["issues"][number]): string | null {
 /**
  * Ghi hàng thành viên `project_issue` (`onBoard = true`, 054a: Status trên board) và đóng hiệu lực của issue đã có trong DB; chỉ ghi
  * khi khác giá trị đang có (tránh fsync thừa). Đọc board và issue mới trong transaction. Issue chưa lưu thì không làm gì.
+ * `at` (229): "Đóng từ lúc" khi issue vừa thành đóng hiệu lực.
  */
-function recordMembership(repository: TrackingRepository, projectId: string, stamp: ProjectScan["issues"][number], closedHere: boolean): void {
+function recordMembership(repository: TrackingRepository, projectId: string, stamp: ProjectScan["issues"][number], closedHere: boolean, at: string): void {
   const issueId = stamp.nodeId;
   const issue = repository.getIssue(issueId);
   if (!issue) return;
@@ -279,7 +282,8 @@ function recordMembership(repository: TrackingRepository, projectId: string, sta
   const status = statusOf(stamp);
   if (!row || row.closed !== closedHere || !row.onBoard || row.status !== status) repository.saveProjectIssue({ projectId, issueId, closed: closedHere, onBoard: true, status });
   const closed = effectiveClosed(closedHere, countedBoards(others.get(issueId)));
-  if (issue.closed !== closed) repository.setIssueClosed(issueId, closed);
+  // 229: đang đóng mà chưa có "Đóng từ lúc" (vừa lưu ở `store_closed`) cũng phải ghi.
+  if (issue.closed !== closed || (closed && issue.closedSince === undefined)) repository.setIssueClosed(issueId, closed, at);
 }
 
 /**

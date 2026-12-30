@@ -1,4 +1,5 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import { vnDateOf, type VnDate } from "../../../../../shared/vn-date.ts";
 import type { SlackGateway } from "../../../shared/ports/slack-gateway.port.ts";
 import { mergeChannels, type CatchupChannel, type WorkspaceChannels } from "../domain/channel-list.ts";
@@ -47,6 +48,8 @@ export interface CatchupChannelsDeps {
   readonly wait: Wait;
   /** Mốc ms đơn điệu. */
   readonly now: () => number;
+  /** Báo danh sách channel không đọc được (221): route vẫn trả 200, hoặc 422 như người dùng chọn sai. */
+  readonly errors?: ErrorReporter;
   /** Chỉ nhận dòng dựng từ `catchupLine`. */
   readonly log: (line: string) => void;
 }
@@ -127,6 +130,9 @@ export class CatchupChannels {
 
   private failed(userId: number, workspaceId: number, source: ChannelSourceFailure): Loaded {
     this.deps.log(catchupLine.channelsFailed(userId, workspaceId, source.reason));
+    // Quá nhiều channel là giới hạn của app, không phải Slack hỏng.
+    const kind = source.reason === "too_many_channels" ? "system" : "external";
+    this.deps.errors?.report({ kind, tool: "slack-catchup", code: kind === "system" ? "channel_list_failed" : "slack_failed", detail: source.reason, userId });
     return { kind: "unavailable", source };
   }
 }

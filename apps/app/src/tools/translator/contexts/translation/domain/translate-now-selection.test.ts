@@ -5,7 +5,7 @@ import type { ContentTranslation, TranslationJob } from "./translation-job.ts";
 const content = (contentId: string, text = "本文", hash = `h-${contentId}`) => ({ contentId, hash, text });
 const tr = (contentId: string, sourceHash: string): ContentTranslation => ({ contentId, issueId: "A", sourceHash, text: "vi", model: null, translatedAt: "t" });
 const job = (status: TranslationJob["status"], ids: string[], lastError: TranslationJob["lastError"] = null): TranslationJob => ({
-  id: 1, projectId: "p", issueId: "A", status, priority: 1, attempts: 0, nextAttemptAt: null, lastError,
+  id: 1, projectId: "p", issueId: "A", status, priority: 1, attempts: 0, nextAttemptAt: null, waitingSince: "t", lastError,
   createdAt: "t", updatedAt: "t", startedAt: null, cancelRequestedAt: null, requester: null, lastKeySource: null, items: ids.map((contentId) => ({ contentId, reason: "new_comment" as const })),
 });
 

@@ -53,6 +53,19 @@ describe("095 draftAssistantAiOf", () => {
     expect(await draftAssistantAiOf({ credentials: ready, provider }).draft(7, REQUEST, {})).toEqual({ ok: false, reason, keySource: "user" });
   });
 
+  it("221 báo lần gọi hỏng với lý do thật: key riêng bị từ chối là việc của người đó, key chung là AI hỏng; người dùng bỏ thì không báo", async () => {
+    const reported: unknown[] = [];
+    const errors = { report: (e: unknown) => void reported.push(e) };
+    const call = (reason: ConstructorParameters<typeof AiCallFailure>[0], keySource: "user" | "app") =>
+      draftAssistantAiOf({ credentials: { resolveForUser: () => ({ ok: true, credential: CRED, keySource }) }, provider: { id: "x", call: async () => Promise.reject(new AiCallFailure(reason)) }, errors }).draft(7, REQUEST, {});
+    await call("key_rejected", "user");
+    await call("key_rejected", "app");
+    await call("timeout", "user");
+    await call("aborted", "user");
+    const base = { tool: "worklog-assistant", code: "ai_failed", userId: 7 };
+    expect(reported).toEqual([{ ...base, kind: "input", detail: "key_rejected" }, { ...base, kind: "external", detail: "key_rejected" }, { ...base, kind: "external", detail: "timeout" }]);
+  });
+
   it("signal đã huỷ → aborted", async () => {
     const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: {} }] });
     const ctl = new AbortController();

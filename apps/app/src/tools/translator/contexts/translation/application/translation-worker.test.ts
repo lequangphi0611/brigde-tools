@@ -110,6 +110,8 @@ class Env {
   engineRuns = new MemoryEngineRuns();
   paused = false;
   signals: Array<readonly string[]> = [];
+  /** (222) Thời gian chờ (giây) mà worker báo mỗi khi một job tới lượt. */
+  waits: number[] = [];
   concurrency = 2;
   concurrencyFn: (() => number) | null = null;
   logHook: ((line: string) => void) | null = null;
@@ -165,6 +167,7 @@ class Env {
       engineRuns: this.engineRuns, classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
       signals: { signal: (topics) => void this.signals.push([...topics]) },
       pause: { isPaused: () => this.paused, setPaused: (p) => void (this.paused = p) },
+      onJobStarted: (ms) => void this.waits.push(ms / 1000),
       schedule: (fn, delayMs) => {
         const t = { fn, delayMs, cancelled: false };
         this.timers.push(t);
@@ -840,6 +843,96 @@ describe("006c AC-2 worker đọc concurrency từ file mỗi lần bơm", () =>
     await env.worker.drain();
     expect(env.probe.calls).toHaveLength(3);
     expect(env.repo.list()).toEqual([]);
+  });
+});
+
+describe("222 AC-4 thời gian chờ tới lượt", () => {
+  const minutes = (hm: string) => env.clock.set(iso(hm));
+
+  it("tính từ lúc vào hàng; hẹn thử lại thì tính từ giờ hẹn; job lỗi được dịch lại thì tính từ lúc bấm", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    minutes("10:22");
+    expect(env.worker.longestWaitMs()).toBe(22 * 60_000);
+    env.probe.failures.push(new TranslationFailure("timeout", "x"), new TranslationFailure("input_too_large", "x"));
+    await env.worker.drain();
+    expect(env.worker.longestWaitMs()).toBeNull(); // hẹn 10:23, chưa tới giờ
+    minutes("10:25");
+    await env.worker.drain();
+    expect(env.repo.list()[0]!.status).toBe("failed");
+    minutes("15:00");
+    expect(env.worker.longestWaitMs()).toBeNull();
+    env.repo.retryFailed(env.repo.list()[0]!.id, iso("15:00"), { userId: 1, keyRule: "app" });
+    minutes("15:01");
+    await env.worker.drain();
+    expect(env.waits).toEqual([22 * 60, 2 * 60, 60]);
+  });
+
+  it("không tính lúc app tắt, lúc hàng đợi tạm dừng, lúc máy ngủ", async () => {
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.reader.set("C", [["title:C", "title", "題名C"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    minutes("12:00"); // app tắt từ 10:00
+    env.worker.start();
+    await flush();
+    env.paused = true;
+    env.enqueue("B", ["title:B"], "new_issue", iso("12:00"));
+    for (const hm of ["12:01", "12:02", "12:03"]) {
+      minutes(hm);
+      env.fire();
+      await flush();
+    }
+    expect(env.worker.longestWaitMs()).toBeNull();
+    env.paused = false;
+    minutes("12:04");
+    env.fire();
+    await flush();
+    env.enqueue("C", ["title:C"], "new_issue", iso("12:04"));
+    minutes("20:00"); // máy ngủ: timer 60 giây tới muộn gần 8 giờ
+    env.fire();
+    await flush();
+    expect(env.waits).toEqual([0, 60, 0]);
+    env.worker.stop();
+    expect(env.worker.longestWaitMs()).toBeNull();
+  });
+
+  it("máy ngủ dậy, nhịp đọc máy hỏi trước lần bơm: không tính lúc ngủ; tạm dừng rồi bật lại trong lúc hết slot cũng không tính", async () => {
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.concurrency = 1;
+    env.probe.hold = true;
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.worker.start();
+    await flush();
+    env.enqueue("B", ["title:B"], "new_issue");
+    minutes("10:01");
+    env.fire();
+    minutes("18:00");
+    expect(env.worker.longestWaitMs()).toBe(0);
+    env.fire();
+    env.paused = true;
+    for (const hm of ["18:01", "18:02", "18:03"]) {
+      minutes(hm);
+      env.fire();
+    }
+    env.paused = false;
+    minutes("18:04");
+    env.fire();
+    env.probe.hold = false;
+    env.probe.pending.shift()!.release();
+    await flush();
+    expect(env.waits).toEqual([0, 60]);
+    env.worker.stop();
+  });
+
+  it("nơi nhận số đo ném lỗi thì job vẫn được dịch", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.waits.push = () => {
+      throw new Error("x");
+    };
+    expect((await env.worker.drain()).ok).toBe(1);
   });
 });
 

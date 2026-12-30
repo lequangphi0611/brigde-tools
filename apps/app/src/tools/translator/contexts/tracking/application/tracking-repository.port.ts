@@ -114,8 +114,13 @@ export interface TrackingRepository {
   saveIssueCard(card: IssueCard): void;
   /** Chỉ đọc (023): hàng `project_issue` có `onBoard = true` của project đang theo dõi (`removedAt = null`), theo issue id; project không theo dõi → rỗng. */
   listOnBoard(projectId: string): OnBoardIssue[];
-  /** Ghi `issue.closed` (đóng hiệu lực), không đụng cột khác. */
-  setIssueClosed(issueId: string, closed: boolean): void;
+  /**
+   * Ghi `issue.closed` (đóng hiệu lực) kèm "Đóng từ lúc" (229): đóng → giữ mốc đang có, chưa có thì `at`; mở → xoá mốc. `at` ISO UTC từ
+   * `Clock`. Không đụng cột khác.
+   */
+  setIssueClosed(issueId: string, closed: boolean, at: string): void;
+  /** 229: đặt "Đóng từ lúc" = `at` cho mọi issue đang đóng hiệu lực mà chưa có mốc. Trả số issue đã đặt. Idempotent. */
+  startClosedSince(at: string): number;
   /**
    * Chỉ đọc (010): mọi issue đã tải nội dung (`contentsLoaded`) của mọi project, theo id (read model tự sắp).
    * Có `onBoardOfProject` thì chỉ issue có `project_issue` của project đó với `onBoard = true`, project đang theo dõi (`removedAt = null`).
@@ -123,7 +128,10 @@ export interface TrackingRepository {
   listLoadedIssues(filter?: { onBoardOfProject?: string }): StoredIssue[];
   /** Đặt `listening` (006b): `false` = không theo dõi, `null` = theo dõi (mặc định). Issue không tồn tại thì không làm gì. */
   setListening(issueId: string, listening: boolean | null): void;
-  /** Chèn hoặc ghi đè các trường của issue, trừ project gốc (`projectId` chỉ ghi lần chèn đầu), read state và `listening` (có hàm riêng). */
+  /**
+   * Chèn hoặc ghi đè các trường của issue, trừ project gốc (`projectId` chỉ ghi lần chèn đầu), read state và `listening` (có hàm riêng).
+   * (229) `closed = false` thì xoá "Đóng từ lúc"; `closed = true` thì giữ nguyên mốc: bên gọi làm issue thành đóng phải gọi thêm `setIssueClosed`.
+   */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
   /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua); chia lô 500 id mỗi câu truy vấn. */
