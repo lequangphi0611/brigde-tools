@@ -529,6 +529,9 @@ Mức Quan trọng, sửa được. Người nhận của "Báo N người" là 
 - **Nhận:** tên "Thao tác bị từ chối", cột Số người đứng trước, câu "có nên nhắn ai", link Cài đặt AI, gợi ý khi trang trống, tên người là link.
 - **Nhận thêm testid:** `person-errors-loading`, `person-errors-error`, `person-errors-retry`, `person-errors-refresh-error`.
 - **Làm kèm, việc sót của 224f:** `ComposeForm.tsx` ẩn khối cảnh báo mất kết nối trong lúc gửi lại, để trình đọc màn hình đọc lại khi hỏng lần nữa.
+- "Nên báo N người đang bị … ảnh hưởng": N bằng số ở nút "Báo N người", tức đã trừ chính admin và tài khoản khoá.
+- `errors-empty` chứa gợi ý "Có người báo app lỗi mà ở đây không thấy…", hiện cả khi chỉ hôm nay chưa có lỗi lẫn khi 7 ngày chưa có.
+- Loại lỗi của app chỉ có 1 lần thì không hiện thêm dòng "Bắt đầu lúc …", vì đã có "lúc 03:00".
 
 ## Hiệu năng
 - Cỡ dữ liệu: đọc 7 ngày dòng chi tiết; dự kiến vài trăm tới vài nghìn hàng, trần 300 × 51 × 7 = 107 nghìn hàng. Lọc theo `day`, có index `error_event_day_user`. Đo thử (máy cloud, SQLite trong RAM): 5 nghìn hàng khoảng 55 ms; ở trần khoảng 0,8 giây và app đứng trong lúc đó, chỉ tới được khi mọi người cùng chạm trần 300 dòng cả tuần.
@@ -566,3 +569,4 @@ Phần `f`:
 | Bổ sung | 2026-12-30 | 227b thêm vào hợp đồng, trước khi có màn hình: `Outage.unattributed`, `Outage.directPeople`, `errors[].lastAt`, và `errors[].people` thành danh sách tên |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/JbDWs51sG8rtGY6538QUyN (20 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
+| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 19 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 224 chỉ thêm `"nav-errors"` vào danh sách menu ở AC-15. GATE 3 tự duyệt theo quyền uỷ, đã khoá |

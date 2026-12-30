@@ -421,6 +421,19 @@ export interface ErrorEventRow {
 /** 221: số đếm lỗi của một ngày VN. */
 export type ErrorDayRow = Pick<ErrorEventRow, "day" | "userId" | "tool" | "kind" | "code" | "count">;
 
+/** 225: một dòng chi tiết lỗi dựng sẵn; `username: null` = việc nền của app; `at`, `until` là ISO UTC trong cùng một ngày VN. */
+export interface SeedError {
+  username: string | null;
+  tool: string;
+  kind: "system" | "external" | "web" | "input";
+  /** Mã đúng như lưu: `mã` hoặc `mã:lý_do`. */
+  code: string;
+  source?: string;
+  at: string;
+  until?: string;
+  count?: number;
+}
+
 /** 223: cách chọn người nhận khi test gửi tin; `people` theo username (harness đổi sang id). */
 export type SeedMessageTo = { kind: "people"; usernames: string[] } | { kind: "tool"; tool: string } | { kind: "everyone" };
 export interface SentMessageRow {
@@ -443,6 +456,15 @@ export class Harness {
   }
   async setClock(nowIso: string) {
     await this.api.post("/__test__/clock", { data: { now: nowIso } });
+  }
+  /** 225: thêm thẳng các dòng lỗi (và số đếm ngày) ở giờ bất kỳ, không gộp. Một dòng sai thì 400, không ghi gì → throw. */
+  async seedErrors(events: SeedError[]) {
+    const data = events.map(({ code: full, ...event }) => {
+      const [code, detail] = full.split(":");
+      return { ...event, code, ...(detail === undefined ? {} : { detail }) };
+    });
+    const res = await this.api.post("/__test__/errors", { data: { events: data } });
+    pushOk(res, "POST /__test__/errors");
   }
   /** Chạy một chu kỳ poll (005b); trả `PollReport`. Chu kỳ đầu sau reset là BASELINE. */
   async runPoll(): Promise<{ status: string; stats?: Record<string, unknown>; cause?: unknown; projects?: Array<{ seq: number; projectId: string; report: { status: string } }> }> {

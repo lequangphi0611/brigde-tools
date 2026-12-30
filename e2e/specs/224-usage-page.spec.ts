@@ -612,7 +612,7 @@ test("AC-15 Nhóm menu Vận hành: ngay trên Quản trị, gồm Mức sử d�
   await expect(head).toContainText("Vận hành");
   await expect(head).toHaveAttribute("aria-expanded", "true");
   const ops = sidebar.locator('[data-nav-group="ops"]');
-  await expect.poll(() => ops.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual(["nav-usage", "nav-messages"]);
+  await expect.poll(() => ops.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual(["nav-usage", "nav-errors", "nav-messages"]);
   await expect(sidebar.locator('[data-nav-group="admin"]').getByTestId("nav-messages")).toHaveCount(0);
 
   const usage = sidebar.getByTestId("nav-usage");

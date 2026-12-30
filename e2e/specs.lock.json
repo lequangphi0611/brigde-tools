@@ -109,7 +109,8 @@
   "e2e/specs/220-usage-counts.spec.ts": "5524b9fbcc440f2789e3cccbe4c667029585d6541610cad1981c530edad6cce1",
   "e2e/specs/221-error-log.spec.ts": "43350cf86d16c16fbbdf35eccc214edfc7c278251a86c56328e41aba6c39f3fa",
   "e2e/specs/223-member-messages.spec.ts": "3e5f55c06be7a33ad45666ef7525e3ced4f3abf101b5f48e39ad7b69891f982c",
-  "e2e/specs/224-usage-page.spec.ts": "56c42b31f4a2a0a0e7e7709a13ac07b48a46129facc17c7c241e6e163a8f4af1",
+  "e2e/specs/224-usage-page.spec.ts": "5e2f5978ccccff643903a759d2188df2c6893bc04c153061d8158b95c2317005",
+  "e2e/specs/225-errors-page.spec.ts": "9b6e34ad71cd41c4d7b39d9252357440a8b6e1b2d04157e15656288bec4654f9",
   "e2e/specs/233-recall-message.spec.ts": "97df2a1af6ba2e3285b344facc9483141c528ac9abfc1415431e36569641e491",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
