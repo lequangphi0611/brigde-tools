@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 9 (227b, duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; phần `b` xong hết, mục kế: 10 (223f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -32,12 +32,12 @@ Mọi mục chạy bằng `/feature <số>`.
 | 8a | 224b API trang Mức sử dụng | duet | ✅ (story còn mở, đóng ở 224f) | ff1f37e |
 | 8b | 225b API trang Lỗi | duet | ✅ (story còn mở, đóng ở 225f) | 9d657141 |
 | 8c | 226b API trang Tốc độ | duet | ✅ (story còn mở, đóng ở 226f) | 9b818db3 |
-| 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | **kế tiếp** | |
-| 10 | 223f (đọc "Để phần `f` lưu ý" trong spec 223) | Claude Code | chờ mục duet của đợt 2 | |
+| 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | ✅ (story còn mở, đóng ở 227f) | acfd1b6f |
+| 10 | 223f (đọc "Để phần `f` lưu ý" trong spec 223) | Claude Code | **kế tiếp** | |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | chờ (8, 10) | |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
-| 14 | 227f | Claude Code | chờ (9, 11–13) | |
+| 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | chờ (9, 11–13) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b, 018b | duet | chờ | |
@@ -49,7 +49,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. 226b xong. Phiên duet gõ `/campaign resume app-operations` để làm 227b, mục `b` cuối của đợt 2.
+Không hẹn. 227b xong, hết phần duet của đợt 2. Trước 223f: user trả lời có thêm mục thu hồi tin không (thêm thì là mục `b` cho duet, làm trước 223f). Phiên Claude Code gõ `/campaign resume app-operations` để làm 223f; chạy `pnpm verify` trước.
 
 ## Cần user xác nhận cuối chiến dịch
 - 223: "mọi người dùng một tool" là mọi người được cấp tool đó, kể cả chưa dùng lần nào, và cả admin khác.
@@ -78,6 +78,14 @@ Không hẹn. 226b xong. Phiên duet gõ `/campaign resume app-operations` để
 - 226: "số người dùng" là số người có dùng app trong ngày, không phải số tài khoản.
 - 226: khoảng chỉnh ngưỡng: mốc chậm 1, 2, 3, 5, 10 giây; hai tỷ lệ 1–50%; thời gian chờ 5–240 phút.
 - 226: câu "6 trong 9 issue là của board không ai mở" trên canvas chưa làm được, vì app chưa đo việc mở theo board (228).
+- 227: số ở menu chỉ đếm việc nên làm ngay và cần xem. Người chưa bắt đầu, lâu không dùng, và việc chậm chỉ tính theo 7 ngày nằm ở nhóm "Để biết", không vào số (canvas tính cả vào số 6), để số có thể về 0.
+- 227: hệ ngoài chỉ là việc nặng khi đủ ba điều: hỏng kéo dài từ 30 phút; từ hai người gặp hoặc việc nền của app gặp; và từ nửa số lần gọi không được, hoặc vượt ngưỡng với từ 5 người gặp. Bị bảo gọi chậm lại (AI hết hạn mức) cũng tính là không được.
+- 227: sao lưu hỏng một lần mà bản tốt gần nhất chưa quá 26 giờ thì chỉ là cần xem, chưa báo trên máy. Epic ghi "sao lưu lỗi" là việc nặng, nên đây là nới một chút.
+- 227: ổ đĩa còn dưới 5 GB thì nêu, dưới 2 GB thì báo. Hai số này cố định, không chỉnh trên màn hình.
+- 227: thông báo trên máy mỗi việc tối đa một lần mỗi ngày và cách nhau ít nhất 8 giờ; nhiều việc cùng lúc gộp một thông báo; không có tên người.
+- 227: chưa có thông báo trên macOS. Chuyển sang Mac mini (PR #50) thì việc nặng chỉ còn thấy trên trang, cho tới khi có bộ gửi thông báo cho Mac.
+- 227: lỗi của app chỉ nêu khi cùng một lỗi lặp từ 3 lần trong ngày; bỏ qua file trang không tải được (tab mở từ bản cũ) và lỗi không rõ vị trí.
+- 227: không có nút "đã xong" hay ẩn dòng; dòng tự mất khi hết nguyên nhân. Người bị kẹt và lỗi của app tính theo ngày nên mất lúc nửa đêm.
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
