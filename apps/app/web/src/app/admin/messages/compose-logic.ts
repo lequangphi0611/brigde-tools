@@ -73,3 +73,30 @@ export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: read
   const notice = dropped.length === 0 ? null : selected.length === 0 ? copy.droppedAll : copy.dropped(dropped.join(", "), dropped.length);
   return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body }, notice };
 }
+
+export type ErrorOutcome = { readonly kind: "unknown" } | { readonly kind: "to" | "body"; readonly text: string };
+
+/** Lỗi của lần gửi (`code` của server, `null` = không rõ kết quả). Mã ngoài danh sách cũng phải có câu báo: coi như chưa rõ đã gửi hay chưa. */
+export function errorOutcome(code: string | null): ErrorOutcome {
+  switch (code) {
+    case "no_recipients":
+      return { kind: "to", text: copy.noRecipients };
+    case "invalid_input":
+      return { kind: "to", text: copy.audienceChanged };
+    case "body_required":
+      return { kind: "body", text: copy.needBody };
+    case "body_too_long":
+      return { kind: "body", text: copy.tooLong(MAX_BODY_LABEL) };
+    default:
+      return { kind: "unknown" };
+  }
+}
+
+/** Danh sách người nhận vừa tải lại: bỏ người đã chọn mà không còn gửi được, và nói tên. `null` = không ai bị bỏ. */
+export function pruneSelected(draft: Draft, names: ReadonlyMap<number, string>, people: readonly PersonDto[]): { readonly draft: Draft; readonly notice: string | null } | null {
+  const known = new Set(people.map((p) => p.userId));
+  if (draft.selected.every((id) => known.has(id))) return null;
+  const chosen = draft.selected.map((userId) => ({ userId, username: names.get(userId) ?? String(userId) }));
+  const { draft: next, notice } = applyPrefill(draft, { people: chosen }, people);
+  return { draft: { ...next, mode: draft.mode }, notice };
+}

@@ -11,6 +11,12 @@ const KEY = "messagePrefill";
 /** Dùng: `navigate({ to: "/admin/messages", state: messagePrefillState(prefill) as never })`. */
 export const messagePrefillState = (prefill: MessagePrefill): object => ({ [KEY]: prefill });
 
+/** State lịch sử sau khi đã điền vào form: bỏ phần điền sẵn để menu không đưa lại người nhận, nội dung đã bỏ (192). */
+export function withoutMessagePrefill(state: object): object {
+  const { [KEY]: _used, ...rest } = state as Record<string, unknown>;
+  return rest;
+}
+
 export function readMessagePrefill(state: unknown): MessagePrefill | null {
   const value = (state as { readonly [KEY]?: unknown } | null | undefined)?.[KEY] as Partial<MessagePrefill> | null | undefined;
   const people = value?.people;

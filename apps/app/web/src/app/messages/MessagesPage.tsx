@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { formatTime } from "../../shared/lib/format-time.ts";
 import { Button } from "../../shared/ui/Button.tsx";
 import { IconCheck, IconWarn } from "../../shared/ui/Icons.tsx";
@@ -71,9 +72,15 @@ function MessageItem({ message, isNew }: { readonly message: MessageDto; readonl
 
 function Acknowledgement({ message }: { readonly message: MessageDto }) {
   const ack = useAckMessage();
+  // Nút bị thay bằng chữ sau khi ghi nhận: bấm bằng bàn phím thì focus đi theo, không rơi về body.
+  const pressed = useRef(false);
+  const acked = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (message.read && pressed.current && document.activeElement === document.body) acked.current?.focus();
+  }, [message.read]);
   if (message.read) {
     return (
-      <p className={`${styles.acked} t-meta`} data-testid="message-acked">
+      <p ref={acked} tabIndex={-1} className={`${styles.acked} t-meta`} data-testid="message-acked">
         <IconCheck />
         {messageCopy.ack}
       </p>
@@ -81,7 +88,11 @@ function Acknowledgement({ message }: { readonly message: MessageDto }) {
   }
   return (
     <div className={styles.ack}>
-      <Button data-testid="message-ack" aria-disabled={ack.isPending} onClick={() => (ack.isPending ? undefined : ack.mutate(message.id))}>
+      <Button data-testid="message-ack" aria-disabled={ack.isPending} onClick={() => {
+          if (ack.isPending) return;
+          pressed.current = true;
+          ack.mutate(message.id);
+        }}>
         {messageCopy.ack}
       </Button>
       {ack.isError ? (

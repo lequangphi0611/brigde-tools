@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useCopy } from "../../../shared/lib/use-copy.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { composeCopy } from "./message-copy.ts";
@@ -15,10 +15,13 @@ interface CopyButtonProps {
 
 /** Nút chép kèm dòng báo (223): "Đã sao chép", hoặc chọn sẵn chữ và nhắc Ctrl+C khi không chép được (HTTP qua LAN). */
 export function CopyButton({ label, testId, text, disabled = false, getTarget }: CopyButtonProps) {
-  let box: HTMLTextAreaElement | null = null;
+  const box = useRef<HTMLTextAreaElement>(null);
   const { state, copy, reset } = useCopy(() => getTarget?.() ?? null);
   useEffect(reset, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   const ownBox = state === "fallback" && getTarget === undefined;
+  useEffect(() => {
+    if (ownBox) box.current?.select();
+  }, [ownBox]);
   return (
     <>
       <Button data-testid={testId} disabled={disabled} onClick={() => void copy(text)}>
@@ -34,12 +37,7 @@ export function CopyButton({ label, testId, text, disabled = false, getTarget }:
           rows={3}
           value={text}
           aria-label={label}
-          ref={(el) => {
-            if (el !== null && el !== box) {
-              box = el;
-              el.select();
-            }
-          }}
+          ref={box}
         />
       ) : null}
     </>

@@ -67,7 +67,8 @@ function BarView({ message, others, locked, failed, onAck }: BarViewProps) {
       </span>
       <div className={styles.content}>
         <p className={`${styles.head} t-body`} role="status">
-          {messageCopy.barHead(formatTime(message.sentAt))}
+          {/* `key`: tin kế cùng phút có chữ giống hệt, phải là nút DOM mới thì trình đọc mới báo. */}
+          <span key={message.id}>{messageCopy.barHead(formatTime(message.sentAt))}</span>
         </p>
         <BarBody key={message.id} body={message.body} />
         {failed ? (

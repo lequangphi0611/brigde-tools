@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { IconWarn } from "../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { tools as registry } from "../../tool-registry.ts";
@@ -35,7 +36,10 @@ export function SentSection({ headingRef, sendable, onCorrect }: SentSectionProp
   /** Đóng hộp rồi trả focus về nút của hàng (nút "Thu hồi" mất sau khi thu hồi nên khi đó về "Ai đã đọc"). */
   const close = (id: number, button: "sent-readers" | "sent-recall"): void => {
     setOpen(null);
-    setTimeout(() => ref.current?.querySelector<HTMLElement>(`[data-message-id="${id}"] [data-testid="${button}"]`)?.focus(), 0);
+    setTimeout(() => {
+      const row = ref.current?.querySelector(`[data-message-id="${id}"]`);
+      (row?.querySelector<HTMLElement>(`[data-testid="${button}"]`) ?? row?.querySelector<HTMLElement>('[data-testid="sent-readers"]'))?.focus();
+    }, 0);
   };
   const correct = (people: readonly PersonDto[]): void => {
     setOpen(null);
@@ -53,6 +57,14 @@ export function SentSection({ headingRef, sendable, onCorrect }: SentSectionProp
       <h2 ref={headingRef} id="sent-heading" tabIndex={-1} className="t-title-section">
         {copy.title}
       </h2>
+      {sent.isRefetchError ? (
+        <p>
+          <StatusBadge tone="failed" role="status" data-testid="sent-refresh-error">
+            <IconWarn />
+            {copy.errorTitle}
+          </StatusBadge>
+        </p>
+      ) : null}
       {messages === undefined ? (
         sent.isError ? (
           <Notice variant="error" role="alert" flush testId="sent-error" title={copy.errorTitle} actions={<Button data-testid="sent-retry" onClick={() => void sent.refetch()}>{copy.retry}</Button>}>

@@ -29,7 +29,7 @@ export function usePolledQuery<T>(
   queryKey: QueryKey,
   load: (signal: AbortSignal) => Promise<FetchResult<T>>,
   options: { readonly keepPrevious?: boolean; readonly enabled?: boolean } = {},
-): { value: Polled<T>; retry: () => void; stale: boolean } {
+): { value: Polled<T>; retry: () => void; stale: boolean; readonly updatedAt: number } {
   const client = useQueryClient();
   const feedStatus = useFeedStatus();
   const query = useQuery<Loaded<T>>({
@@ -40,5 +40,13 @@ export function usePolledQuery<T>(
     ...(options.keepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
   const retry = (): void => void client.resetQueries({ queryKey, exact: true });
-  return { value: toPolled(query.data, query.isError), retry, stale: query.isPlaceholderData };
+  return {
+    value: toPolled(query.data, query.isError),
+    retry,
+    stale: query.isPlaceholderData,
+    /** Giờ của lần tải thành công gần nhất. Getter: chỉ nơi đọc nó mới vẽ lại theo mỗi lượt poll. */
+    get updatedAt() {
+      return query.dataUpdatedAt;
+    },
+  };
 }

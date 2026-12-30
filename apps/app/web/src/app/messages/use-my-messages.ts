@@ -11,11 +11,12 @@ const subscribeVisibility = (onChange: () => void): (() => void) => {
 
 /**
  * Danh sách của trang Tin nhắn. Mỗi khi danh sách có tin Thông tin chưa đọc mà tab đang hiện thì gọi `seen` (chia lượt 200); lỗi thì gửi lại
- * ở lần danh sách đổi hoặc tab hiện lại. `newIds`: các tin mang nhãn "Mới" tới khi rời trang.
+ * ở lượt tải danh sách kế hoặc khi tab hiện lại. `newIds`: các tin mang nhãn "Mới" tới khi rời trang.
  */
 export function useMyMessages() {
   const client = useQueryClient();
-  const { value, retry } = usePolledQuery(myMessagesQueryKey, fetchMyMessages);
+  const polled = usePolledQuery(myMessagesQueryKey, fetchMyMessages);
+  const { value, retry, updatedAt } = polled;
   const messages = value.state === "ok" ? value.data : null;
   const visible = useSyncExternalStore(subscribeVisibility, () => document.visibilityState === "visible");
 
@@ -35,7 +36,8 @@ export function useMyMessages() {
       chunk.forEach((id) => sent.current.add(id));
       mutate(chunk);
     }
-  }, [messages, visible, mutate]);
+    // `updatedAt`: lần gửi lỗi (vd. 5xx) được gửi lại ở lượt tải kế, kể cả khi danh sách không đổi; lỗi không tự kích lượt tải nên không dồn dập.
+  }, [messages, updatedAt, visible, mutate]);
 
   return { value, retry, newIds };
 }

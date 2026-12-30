@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { messagePrefillState, readMessagePrefill } from "./prefill.ts";
+import { visitState } from "../../../shared/router/nav-memory.ts";
+import { messagePrefillState, readMessagePrefill, withoutMessagePrefill } from "./prefill.ts";
 
 describe("điền sẵn qua router state (224–226)", () => {
   it("ghi rồi đọc lại", () => {
@@ -11,5 +12,11 @@ describe("điền sẵn qua router state (224–226)", () => {
     for (const state of [null, {}, { messagePrefill: 1 }, { messagePrefill: { people: [] } }, { messagePrefill: { people: [{ userId: "2", username: "an" }] } }]) {
       expect(readMessagePrefill(state)).toBeNull();
     }
+  });
+
+  it("đã điền vào form thì bỏ khỏi state, để menu không nhớ lại (192)", () => {
+    const state = { ...messagePrefillState({ people: [{ userId: 2, username: "an" }] }), navFrom: "/x" };
+    expect(withoutMessagePrefill(state)).toEqual({ navFrom: "/x" });
+    expect(readMessagePrefill(visitState(withoutMessagePrefill(state)))).toBeNull();
   });
 });

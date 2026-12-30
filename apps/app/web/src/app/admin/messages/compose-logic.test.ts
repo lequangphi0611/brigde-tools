@@ -3,7 +3,9 @@ import {
   applyPrefill,
   bodyCount,
   EMPTY_DRAFT,
+  errorOutcome,
   isDirty,
+  pruneSelected,
   recipientsOf,
   matchPeople,
   skippedSentence,
@@ -101,5 +103,31 @@ describe("isDirty", () => {
   it("chỉ tính nội dung chưa gửi", () => {
     expect(isDirty(draft({ mode: "everyone", level: "info", body: "  " }))).toBe(false);
     expect(isDirty(draft({ body: "a" }))).toBe(true);
+  });
+});
+
+describe("errorOutcome", () => {
+  it("lỗi của người nhận và của nội dung về đúng ô", () => {
+    expect(errorOutcome("no_recipients")).toEqual({ kind: "to", text: "Không còn ai nhận được tin này. Chọn người khác." });
+    expect(errorOutcome("invalid_input")).toEqual({ kind: "to", text: "Danh sách người nhận vừa đổi. Chọn lại người nhận." });
+    expect(errorOutcome("body_required")).toEqual({ kind: "body", text: "Nhập nội dung." });
+    expect(errorOutcome("body_too_long")).toEqual({ kind: "body", text: "Dài quá 1.000 ký tự. Rút gọn rồi gửi." });
+  });
+
+  it("mất câu trả lời hay mã ngoài danh sách thì vẫn có câu báo", () => {
+    for (const code of [null, "forbidden", "payload_too_large", "mã lạ"]) expect(errorOutcome(code)).toEqual({ kind: "unknown" });
+  });
+});
+
+describe("pruneSelected (danh sách người nhận tải lại)", () => {
+  const names = new Map([[2, "an"], [7, "cu"]]);
+
+  it("bỏ người không còn gửi được và nói tên", () => {
+    const pruned = pruneSelected(draft({ mode: "people", selected: [2, 7], body: "a" }), names, people);
+    expect(pruned).toEqual({ draft: draft({ mode: "people", selected: [2], body: "a" }), notice: "Đã bỏ cu: không gửi tin được cho người này." });
+  });
+
+  it("không ai bị bỏ thì không đổi gì", () => {
+    expect(pruneSelected(draft({ mode: "people", selected: [2] }), names, people)).toBeNull();
   });
 });

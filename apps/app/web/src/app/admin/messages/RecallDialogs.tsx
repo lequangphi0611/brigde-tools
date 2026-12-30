@@ -1,7 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dialog } from "../../../shared/ui/Dialog.tsx";
-import { postRecallMessage, type PersonDto, type SentMessageDto } from "./api.ts";
+import { postRecallMessage, sentQueryKey, type PersonDto, type SentMessageDto } from "./api.ts";
 import { recallCopy as copy } from "./message-copy.ts";
 import { consequence, correctionPeople } from "./sent-logic.ts";
 import { useRecipients } from "./use-sent.ts";
@@ -18,6 +19,7 @@ export function RecallDialog({ message, onDone, onClose }: RecallDialogProps) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const recalling = useRef(false);
+  const client = useQueryClient();
   const titleId = useId();
   const bodyId = useId();
 
@@ -29,6 +31,8 @@ export function RecallDialog({ message, onDone, onClose }: RecallDialogProps) {
     try {
       onDone((await postRecallMessage(message.id)).message);
     } catch {
+      // Có thể server đã thu hồi mà mất câu trả lời: đọc lại Đã gửi.
+      void client.invalidateQueries({ queryKey: sentQueryKey });
       setFailed(true);
       setPending(false);
       recalling.current = false;

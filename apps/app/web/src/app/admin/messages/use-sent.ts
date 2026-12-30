@@ -8,6 +8,7 @@ export function useSent() {
   return useInfiniteQuery({
     queryKey: sentQueryKey,
     networkMode: "always",
+    refetchOnReconnect: true,
     initialPageParam: null as number | null,
     queryFn: async ({ pageParam, signal }): Promise<SentPageDto> => {
       const r = await fetchSent(pageParam, signal);

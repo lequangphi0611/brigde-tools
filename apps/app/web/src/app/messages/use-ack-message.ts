@@ -6,6 +6,8 @@ export function useAckMessage() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: postAckMessage,
+    // Mất mạng thì báo lỗi ngay: mặc định TanStack treo lượt ghi, nút khoá mãi.
+    networkMode: "always",
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: unreadMessagesQueryKey }), client.invalidateQueries({ queryKey: myMessagesQueryKey })]),
   });
 }
