@@ -1,6 +1,6 @@
 # 233 — Thu hồi tin đã gửi
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Tin nhắn và góp ý (`contexts/messaging`)
 - Cần UI: có
@@ -197,3 +197,9 @@ Không.
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Chung canvas với 223. GATE 2 tự duyệt theo quyền uỷ. Thêm AC-9: gợi ý đính chính vốn chỉ nằm ở "Để phần `f` lưu ý", đưa thành AC để khoá được |
 | 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 7 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. Mốc trước khi sửa: 1829 e2e xanh. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
+| 4 Implement phần f | 2026-12-30 | Chung với 223f: `implementer`, `86640ce5` |
+| 5b Dùng thử | 2026-12-30 | Chung với 223f: admin mới thu hồi đúng tin, không kẹt |
+| 5c Soát màn thật | 2026-12-30 | Designer soát: chung với 223f, phần thu hồi chỉ có điểm nên sửa, đã sửa ở `7847908a` |
+| 6 Review phần f | 2026-12-30 | Độc lập: `reviewer`, chung với 223f, hai vòng — APPROVE, không còn must-fix hay should-fix |
+| 6b Có gì mới | 2026-12-30 | `whats-new-writer`: 2 câu. Câu cho mọi người nói tin bị thu hồi biến mất "không có thông báo nào": user xem lại trước khi phát hành |
+| 5 Verify phần f | 2026-12-30 | `pnpm verify` tại chỗ, bản cuối: 1852 e2e xanh, typecheck, unit, khoá, migration, bundle xanh. Đóng story |

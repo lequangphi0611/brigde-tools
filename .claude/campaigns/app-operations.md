@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b` đã xong; mục kế: 10 (223f chung với 233f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b` và mục 10 đã xong; mục kế: 11 (224f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -34,8 +34,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | 8c | 226b API trang Tốc độ | duet | ✅ (story còn mở, đóng ở 226f) | 9b818db3 |
 | 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | ✅ (story còn mở, đóng ở 227f) | acfd1b6f |
 | 9b | 233b thu hồi tin đã gửi (user duyệt thêm 2026-12-30) | duet | ✅ (story còn mở, đóng ở 233f) | edc68e50 |
-| 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | đang làm (nhánh `claude/relaxed-mayer-fk50bu`, từ 2026-12-30) | |
-| 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | chờ (8, 10) | |
+| 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | ✅ (đóng cả hai story; ở nhánh `claude/relaxed-mayer-fk50bu`, chưa gộp về nhánh chung) | 7847908a |
+| 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | **kế tiếp** | |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | chờ (9, 11–13) | |
@@ -50,7 +50,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phần duet của đợt 2 đã xong. Phiên Claude Code gõ `/campaign resume app-operations` để làm 223f và 233f; chạy `pnpm verify` trước. Mục kế của duet là 15 (đợt 3).
+Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) để làm 224f. Mục 10 nằm ở `claude/relaxed-mayer-fk50bu`, đi trước nhánh chung và fast-forward được: gộp về `claude/great-thompson-r5cdl9` khi user đồng ý, để PR #60 có phần này. Mục kế của duet là 15 (đợt 3).
 
 ## Cần user xác nhận cuối chiến dịch
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
@@ -58,6 +58,10 @@ Không hẹn. Phần duet của đợt 2 đã xong. Phiên Claude Code gõ `/cam
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
 - 223f: "Nhắn tin" nằm cuối nhóm Quản trị, chưa có nhóm "Vận hành" như canvas epic (e2e 088, 145, 173 khoá danh sách nhóm). Dựng nhóm này ở 224f hoặc 227f thì phải khoá lại ba file đó.
 - 233f: thêm AC-9, thu hồi xong gợi ý soạn tin đính chính cho người đã đọc.
+- 223f: trần bundle khu Quản trị 210 → 216 kB (ADR-0074 cho phép kèm lý do).
+- 223f: chờ user cho sửa `apps/app/web/CLAUDE.md`: `LeaveGuard` giờ dùng chung ở `shared/ui/LeaveGuard`, cây thư mục thêm `app/messages/`.
+- 223f, từ dùng thử, chờ user chọn (orchestrator khuyên để tới khi dùng thật): tên "Nhắn tin" và "Tin nhắn" gần giống nhau; xem trước nhóm nhận gồm ai; hỏi trước khi F5 lúc đang soạn.
+- 233f: câu "Có gì mới" cho mọi người nói tin bị thu hồi biến mất "không có thông báo nào": giữ, sửa hay bỏ.
 - Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
 
 ## User đã duyệt

@@ -1,6 +1,6 @@
 # 223 — Nhắn tin cho member
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Tin nhắn và góp ý (`contexts/messaging`)
 - Cần UI: có
@@ -302,7 +302,7 @@ Thứ tự: câu dẫn, Gửi tới, Mức, Nội dung, nút. Nút chính duy nh
 - Thanh: `shell-banners`, `message-bar` (`data-message-id`), `message-bar-body`, `message-bar-others` (`data-count`), `message-bar-toggle` (`aria-expanded`), `message-bar-ack`, `message-bar-error`.
 - Trang Tin nhắn: `messages-page`, `message-list`, `message` (`data-message-id`, `data-level`, `data-read`), `message-text`, `message-ack`, `message-acked`, `message-ack-error`, `messages-empty`, `messages-loading`, `messages-error`, `messages-retry`.
 - Form: `admin-messages-page`, `message-form`, `message-to`, `message-tool-hint`, `message-to-error`, `message-people`, `message-people-search`, `message-people-count`, `message-person` (`data-user-id`), `message-dropped`, `message-levels`, `message-level` (`data-level`), `message-level-error`, `message-body` (textarea), `message-counter`, `message-body-error`, `message-send`, `message-copy`, `message-sent`, `message-sent-copy`, `message-send-unknown`, `message-check-sent`, `message-no-people`, `message-no-people-link`, `message-form-error`, `message-form-retry`, `message-leave-dialog`, `message-leave-confirm`, `message-leave-stay`.
-- Đã gửi: `sent-section`, `sent-list`, `sent-row` (`data-message-id`), `sent-body`, `sent-body-toggle`, `sent-meta`, `sent-read`, `sent-readers`, `sent-more`, `sent-more-error`, `sent-loading`, `sent-empty`, `sent-error`, `sent-retry`.
+- Đã gửi: `sent-section`, `sent-list`, `sent-row` (`data-message-id`), `sent-body`, `sent-body-toggle`, `sent-meta`, `sent-read`, `sent-readers`, `sent-more`, `sent-more-error`, `sent-loading`, `sent-empty`, `sent-error`, `sent-retry`, `sent-refresh-error`.
 - Hộp ai đọc: `readers-dialog`, `readers-excerpt` (trích 3 dòng của tin, dưới tiêu đề), `readers-unread-names`, `readers-read-names`, `readers-locked`, `readers-copy`, `readers-close`, `readers-loading`, `readers-error`, `readers-retry`.
 
 Lỗi ô nhập nối bằng `aria-invalid` và `aria-describedby`. Câu lỗi hành động dùng `role="alert"`; câu đang tải và gửi xong dùng `role="status"`.
@@ -360,3 +360,10 @@ Không.
 | User duyệt | 2026-12-30 | Giữ nguyên cả 6 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/RTFw7HYzkH78DifzCfmZhi (16 artboard, chung với 233). GATE 2 tự duyệt theo quyền uỷ. Quyết: "Nhắn tin" ở cuối nhóm Quản trị vì e2e 088, 145, 173 khoá danh sách nhóm; nhóm "Vận hành" để 224f/227f. Giữ các phần thêm ngoài AC |
 | 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 16 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. Mốc trước khi sửa: 1829 e2e xanh. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
+| 4 Implement phần f | 2026-12-30 | `implementer` hai lượt: phía người nhận (`a5bd7016`), trang admin chung với 233 (`86640ce5`). Trần bundle khu Quản trị 210 → 216 kB (đo 214,9), chỉ tải khi mở khu này. `LeaveGuard` đưa ra `shared/ui` |
+| 5b Dùng thử | 2026-12-30 | `user-tester` hai vai (admin mới, member log work): cả hai xong hết việc chính, không kẹt. Đã sửa: hộp Ai chưa đọc trích tin đang nói tới. Để user chọn: tên "Nhắn tin" và "Tin nhắn" gần giống nhau; không xem trước nhóm nhận gồm ai; F5 mất tin đang soạn |
+| 5c Soát màn thật | 2026-12-30 | Designer soát: 2 phải sửa (các ô trong form dính nhau, câu giải thích mức xếp lệch), 14 nên sửa; sửa hết ở `7847908a`. Orchestrator tự xem lại các màn chính sau khi sửa. Chưa chụp: đang tải, đang gửi, đang thu hồi, Đã gửi trống, không có ai để nhắn, tải thêm tin cũ |
+| 6 Review phần f, vòng 1 | 2026-12-30 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 3 should-fix (Đã gửi cũ khi chưa rõ kết quả gửi, Đã hiểu kẹt khi mất mạng, menu nhớ điền sẵn đã bỏ), 10 nit. Sửa ở `2d27ea0d`, trừ hai nit chấp nhận và nit `CLAUDE.md` chờ user |
+| 6b Có gì mới | 2026-12-30 | `whats-new-writer`: 3 câu |
+| 6 Review phần f, vòng 2 | 2026-12-30 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 0 should-fix, 5 nit. Bốn nit về code để 224f (xem spec 224, "Để phần `f` lưu ý") |
+| 5 Verify phần f | 2026-12-30 | `pnpm verify` tại chỗ, bản cuối: 1852 e2e xanh, typecheck, unit, khoá, migration, bundle xanh. Đóng story |

@@ -179,6 +179,9 @@ UsageOverview = {
 - Lỗi khác: `401`, `403`, `415` như mọi route `admin`.
 
 ### Để phần `f` lưu ý
+- Mở form soạn tin (223) với người nhận chọn sẵn: `navigate({ to: "/admin/messages", state: messagePrefillState({ people, body }) as never })`. Chưa có e2e cho đường này, thêm ở story này.
+- Bốn nit còn lại của 223f, sửa cùng: `pruneSelected` chỉ báo khi đang chọn từng người; 409 ở "Chọn từng người" bị câu "Chọn ít nhất một người." đè; mã 4xx lạ đang dùng câu "Mất kết nối lúc đang gửi"; hộp Ai đã đọc không có nút chính khi không còn ai để đính chính.
+- Trần bundle khu Quản trị còn dư 1,1 kB (214,9/216): tính trước việc tách phần tải riêng hoặc nâng trần (ADR-0074).
 - Số ở câu đầu trang: người có `group: "active"` trên `people.length`. Số ngày trong câu là `idleDays`, không viết cứng 30.
 - Ô `idle` hoặc `unknown` có `lastUsedDaysAgo: null` thì ghi "không dùng từ <countedSince>", không ghi "chưa dùng lần nào".
 - Người ở nhóm `active` hay `idle` mà không ô nào giải thích được là vì họ dùng một tool nay đã thu hồi: hiện `people[].lastUsedDaysAgo`.

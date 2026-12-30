@@ -352,12 +352,12 @@ Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operati
 | 221 ✅ | Ghi lỗi có giờ, người, tool, mã lỗi; gồm trang web hỏng ở máy member; tự xoá sau 30 ngày | đo vận hành (mới) | – | M | – |
 | 222 ✅ | Đo tốc độ theo giờ: request chậm, lần gọi hệ ngoài lỗi, thời gian chờ dịch; CPU, RAM, ổ đĩa, dung lượng DB theo ngày | đo vận hành (mới) | – | M | – |
 | 229 ✅ | Ghi lúc issue đóng. Issue đã đóng từ trước thì tính từ ngày bắt đầu ghi, để không dọn nhầm | Tracking | – | S | – |
-| 223 | Nhắn tin cho member, hai mức, xem ai đã đọc. Đứng đầu vì ba trang sau đều có nút soạn tin | tin nhắn và góp ý (mới) | có | M | – |
+| 223 ✅ | Nhắn tin cho member, hai mức, xem ai đã đọc. Đứng đầu vì ba trang sau đều có nút soạn tin | tin nhắn và góp ý (mới) | có | M | – |
 | 224 | Trang Mức sử dụng: tổng theo tool, Chưa bắt đầu, Lâu không dùng, Đang dùng | đo vận hành (mới) | có | M | 220, 223 |
 | 225 | Trang Lỗi, và lỗi của một người đặt cạnh sự cố cùng lúc | đo vận hành (mới) | có | M | 221, 222, 223 |
 | 226 | Trang Tốc độ và khối Máy chủ | đo vận hành (mới) | có | M | 220, 222, 223 |
 | 227 | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | đo vận hành (mới) | có | M | 224, 225, 226 |
-| 233 | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Làm trước màn hình của 223 | tin nhắn và góp ý (mới) | có | S | 223 |
+| 233 ✅ | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Làm trước màn hình của 223 | tin nhắn và góp ý (mới) | có | S | 223 |
 | 228 | Trang Dữ liệu: loại nào chiếm chỗ, tốc độ tăng, board không ai mở | đo vận hành (mới) | có | M | 220, 222 |
 | 230 | Tự dọn nội dung issue đã đóng, có xem trước và xác nhận; đọc lại được từ GitHub | Tracking + Translation (phía app) | có | M | 228, 229 |
 | 231 | Dọn bộ đệm bản dịch cũ, theo cùng công tắc của 230 | Translation (phía app) | – | S | 230 |
