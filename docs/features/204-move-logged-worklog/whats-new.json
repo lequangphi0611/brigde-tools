@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn chọn nhiều worklog đã log trên Jira ở trang ngày, bấm \"Chuyển ngày…\" rồi xác nhận để đưa chúng sang ngày khác."
+    }
+  ]
+}
