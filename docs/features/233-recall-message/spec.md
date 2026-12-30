@@ -82,13 +82,20 @@ Scenario: AC-8 Thanh ngang biến mất (phần f)
   Given member đang mở app và thấy thanh ngang của một tin quan trọng
   When admin thu hồi tin đó
   Then thanh biến mất mà không cần tải lại trang, và mục Tin nhắn không còn tin đó
+
+Scenario: AC-9 Gửi đính chính cho người đã đọc (phần f)
+  Given tin có một người đã đọc và một người chưa đọc
+  When admin thu hồi tin rồi chọn Soạn tin đính chính
+  Then form soạn tin chọn sẵn đúng người đã đọc, và chưa có tin nào được gửi
+  When không ai đã đọc tin vừa thu hồi
+  Then không có gợi ý đính chính
 ```
 
 | AC | Khoá bằng | File | Phần |
 |---|---|---|---|
 | AC-1 – AC-4 | unit | `apps/app/src/contexts/messaging/application/recall-message.test.ts` | b |
 | AC-1, AC-2, AC-4 – AC-6 | unit | `apps/app/src/server/messaging/messages-api.test.ts` | b |
-| AC-7, AC-8 | e2e | `e2e/specs/233-recall-message.spec.ts` | f |
+| AC-7 – AC-9 | e2e | `e2e/specs/233-recall-message.spec.ts` | f |
 
 ## Hợp đồng API
 Nối tiếp hợp đồng của spec 223: cùng quy ước id, giờ, `Cache-Control: no-store`.
@@ -121,7 +128,43 @@ Dùng chủ đề `app.messages` có sẵn: tới mọi người nhận của ti
 - ADR: bổ sung mục 8 vào `docs/architecture/adr/0087-member-messages.md`.
 
 ## UI
-Chốt ở bước design của 223f. Hai điểm cần có: nút Thu hồi kèm câu hỏi lại, và cách hiện một tin đã thu hồi trong mục Đã gửi.
+Canvas, trang Nhắn tin, mục Đã gửi, hộp "Ai chưa đọc", component và ràng buộc e2e: mục "UI" của `docs/features/223-member-messages/spec.md`. Artboard riêng của story này: "Ai chưa đọc và thu hồi", "Tối: hộp thoại"; tin đã thu hồi nằm trong "Nhắn tin, admin". Dưới đây chỉ ghi phần thu hồi.
+
+### Nút và hộp hỏi lại
+- Mỗi tin chưa thu hồi có nút "Thu hồi" dạng ghost, cạnh "Ai chưa đọc".
+- Bấm mở `recall-dialog` (`ConfirmDialog`, nút xác nhận kiểu danger): trích tin 3 dòng, số người nhận, số đã đọc, câu không hoàn tác. Focus đầu ở "Để nguyên". Esc như "Để nguyên": không gọi API, tin không đổi, focus về nút Thu hồi.
+- Đang thu hồi: khoá các nút. Lỗi: hộp ở lại, câu lỗi trên hàng nút, bấm lại được.
+
+### Thu hồi xong
+- Số đã đọc lấy từ response, không lấy số đang có trên màn.
+- Có người đã đọc: chuyển sang `recall-done-dialog`. Chưa ai đọc: đóng hộp luôn, focus về nút "Ai đã đọc" của hàng đó.
+- "Soạn tin đính chính" chỉ hiện khi còn người có `read: true` nằm trong `audiences.people`; nếu không thì chỉ có "Đóng", và bỏ câu gợi ý đính chính. Bấm: form chuyển sang "Chọn từng người…" với những người đó, mức chưa chọn, focus vào nội dung, giữ nội dung đang soạn nếu có.
+
+### Tin đã thu hồi
+- Hàng ở lại mục Đã gửi: nội dung chuyển `--ink-muted`, nhãn trung tính ghi giờ và người thu hồi, mất nút Thu hồi, nút "Ai chưa đọc" thành "Ai đã đọc".
+- Hộp ai đọc của tin này: người đã đọc là danh sách chính và là danh sách "Chép tên" chép; người chưa đọc nằm trong phần mở thêm; có "Soạn tin đính chính" theo cùng điều kiện ở trên. Chưa ai đọc thì không có nút chép và nút đính chính.
+- Phía member: tin mất khỏi thanh ngang và trang Tin nhắn, không có câu báo nào; còn tin quan trọng khác thì thanh hiện tin kế.
+
+### Copy
+| Chỗ | Chữ |
+|---|---|
+| Nút trong hàng | Thu hồi / Ai đã đọc |
+| Tiêu đề hộp hỏi | Thu hồi tin này? |
+| Hậu quả | Tin sẽ biến mất với cả N người nhận. M người đã đọc và không được báo gì. |
+| Hậu quả khi M = 0 | Tin sẽ biến mất với cả N người nhận. Chưa ai đọc. |
+| Hậu quả khi N = 1 | Tin sẽ biến mất với người nhận. Người đó đã đọc và không được báo gì. (chưa đọc: Người đó chưa đọc.) |
+| Không hoàn tác | Không hoàn tác được. Muốn hiện lại thì phải gửi tin mới. |
+| Nút của hộp | Thu hồi tin / Đang thu hồi… / Để nguyên |
+| Lỗi | Chưa thu hồi được. Kiểm tra mạng rồi bấm lại. |
+| Xong | Đã thu hồi tin / N người đã đọc trước đó và không được báo gì. Nếu tin sai, hãy gửi tin đính chính cho họ. / Soạn tin đính chính / Đóng |
+| Nhãn trong hàng | Đã thu hồi {giờ} bởi {ai} (`by` là `null`: Đã thu hồi {giờ}) |
+| Hộp ai đọc của tin đã thu hồi | N người đã đọc trước khi thu hồi / Chưa ai đọc trước khi thu hồi / N người chưa đọc (phần mở thêm) |
+
+### data-testid
+`sent-recall`, `sent-recalled`, `data-recalled` trên `sent-row`, `recall-dialog`, `recall-confirm`, `recall-cancel`, `recall-error`, `recall-done-dialog`, `recall-correct`, `recall-close`, `readers-correct`.
+
+### Thêm ngoài AC (đã duyệt)
+Gợi ý "Soạn tin đính chính" sau khi thu hồi và trong hộp "Ai đã đọc" của tin đã thu hồi.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: như 223. Hai truy vấn của người nhận thêm một điều kiện trên bảng tin, tra theo khoá chính.
@@ -152,3 +195,4 @@ Không.
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 0 should-fix, 1 nit (lọc người nhận khi gợi ý gửi tin đính chính), đã sửa trong spec. Đã thử bỏ từng điều kiện lọc, bỏ cái nào cũng có test đỏ |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
+| 2 Design | 2026-12-30 | Chung canvas với 223. GATE 2 tự duyệt theo quyền uỷ. Thêm AC-9: gợi ý đính chính vốn chỉ nằm ở "Để phần `f` lưu ý", đưa thành AC để khoá được |

@@ -190,10 +190,145 @@ Không hiện số lần theo giờ của `PUT /api/messages/seen` và `POST /ap
 - ADR: `docs/architecture/adr/0087-member-messages.md`.
 
 ## UI
-Theo canvas của epic, artboard "Nhắn tin" (admin) và "Worklog theo ngày" (thanh ngang của member). Bước design của phần `f` chốt chi tiết; ba điểm canvas chưa có:
-- mục Tin nhắn của member: đề xuất đặt trong khối tài khoản ở menu, cùng chỗ canvas đặt "Góp ý của tôi", và hiện cả khi chưa được cấp tool nào;
-- nhiều tin quan trọng cùng lúc: không để các thanh đẩy hết nội dung trang;
-- nội dung là chữ thường: hiện đúng như đã gõ, giữ xuống dòng, không dựng Markdown hay HTML.
+Canvas: https://claude.ai/artifact/RTFw7HYzkH78DifzCfmZhi (16 artboard, làm chung cho 223f và 233f), dựa trên canvas của epic. Orchestrator duyệt 2026-12-30 theo quyền uỷ của chiến dịch. Phần thu hồi (nút, hộp hỏi lại, tin đã thu hồi, tin đính chính): mục "UI" của `docs/features/233-recall-message/spec.md`.
+
+### Người dùng
+- Member đang log work hoặc đọc issue thì bị chen ngang: cần biết ngay có phải làm gì không rồi quay lại việc. Xong khi bấm Đã hiểu và thanh mất. Người chưa có tool nào chỉ có mục Tin nhắn để nhận tin.
+- Admin vào từ menu hoặc từ trang 224–226 với người nhận điền sẵn: gửi nhanh đúng người, biết ai chưa đọc để nhắc qua chat.
+- Dễ làm sai: gửi nhầm nhóm, gửi hai lần khi mất mạng, bấm Đã hiểu nhầm sang tin kế.
+- Giả định: khoảng 20–50 người, vài tin mỗi tuần; tin quan trọng mới nhất đáng đọc trước; tên chép ra để dán vào chat.
+
+### Route
+| Route | Quyền | Ghi chú |
+|---|---|---|
+| `/messages` | mọi người đã đăng nhập, không `requireTool` | trang nền tảng, h1 "Tin nhắn" |
+| `/admin/messages` | `requireTool("admin")` | h1 "Nhắn tin"; mục menu cuối nhóm Quản trị |
+
+Điền sẵn form qua router state `{ people: [{ userId, username }], body? }`; kèm `username` để nói được đã bỏ ai.
+
+### Mục Tin nhắn trong menu
+- Một hàng riêng phía trên hàng tên/Tài khoản trong `UserBlock`: `IconChat`, "Tin nhắn", số chưa đọc bên phải. `aria-current="page"` khi ở `/messages`.
+- Số có dáng số của chuông: nền `--nav-ink`, chữ `--nav-bg`; quá 99 thì "99+"; chữ cho trình đọc màn hình "N tin nhắn chưa đọc". Bằng 0, đang tải hoặc lỗi: chỉ hiện mục, không hiện số.
+- Menu thu gọn: hình 36px, số ở góc, tooltip "Tin nhắn".
+- Màn hẹp: mục nằm trong ngăn kéo. Nút "Mở menu" có chấm `--nav-ink` khi còn tin chưa đọc, `aria-describedby` có câu "N tin nhắn chưa đọc", gộp với mô tả cảnh báo đã có ở nút này.
+- Chưa có tool nào: menu vẫn ghi "Không có tool", mục Tin nhắn vẫn hiện.
+
+### Trang Tin nhắn (`/messages`)
+- `PageLayout` rộng cỡ form. Mới nhất trước, vạch `--line` giữa các tin, không đóng thẻ. Mỗi tin: dòng phụ "Từ admin, {giờ}" kèm nhãn, rồi nội dung `white-space: pre-wrap`, `overflow-wrap: anywhere`, chữ thường.
+- Nhãn "Quan trọng" (`StatusBadge` tone warning) cho tin quan trọng. Nhãn "Mới" (tone accent) cho tin Thông tin chưa đọc lúc trang nạp tin đó, giữ tới khi rời trang dù `seen` đã làm số biến mất.
+- Tin quan trọng chưa đọc có nút "Đã hiểu" (lỗi hiện dưới nút); đã đọc thì icon check và chữ "Đã hiểu".
+- State: đang tải, trống, lỗi tải có nút thử lại. Làm mới nền bị lỗi: giữ danh sách, chỉ hiện `StatusBadge` nhỏ. Từ 100 tin trở lên, cuối danh sách ghi "Chỉ hiện 100 tin gần nhất."
+- Thanh ngang vẫn hiện ở trang này nếu còn tin quan trọng chưa đọc.
+
+### Thanh ngang
+- Khung chung `shell-banners` ở ô lưới dành cho phần không phải `main` của `AppShell`: thanh tin ở trên, banner Worklog ở dưới, vạch ngăn 1px. Cuộn theo trang, không dính đỉnh. Nền `--status-warning-bg`, icon `--status-warning-ink`, chữ `--ink`, padding như banner Worklog.
+- Chỉ một tin một lúc, là `important[0]`. Còn tin khác thì có link "Còn N tin khác" (N = số tin quan trọng chưa đọc trừ 1) tới `/messages`. Đã hiểu xong thì hiện tin kế; tin mới hơn tới thì thay chỗ.
+- Tin dài: cắt 3 dòng kèm "Xem hết", chỉ khi thật sự bị cắt (đo bằng ResizeObserver). Mở ra cao tối đa `min(40vh, 240px)` rồi cuộn bên trong, vùng cuộn có `tabindex="0"`. Đổi tin thì thu gọn lại.
+- "Đã hiểu" khoá khi đang ghi nhận, và khoá thêm 600 ms sau khi thanh đổi sang tin khác để không bấm nhầm tin chưa đọc. Lỗi: thanh ở lại, câu lỗi `--status-error-ink` dưới nội dung.
+- Hết tin (hoặc tin bị thu hồi): thanh mất, không thông báo; focus về `main h1` chỉ khi focus đang ở trong thanh. Query lỗi: không hiện thanh.
+- Màn hẹp: link và nút xuống hàng dưới nội dung.
+
+### Trang Nhắn tin, phần Soạn tin (`/admin/messages`)
+Thứ tự: câu dẫn, Gửi tới, Mức, Nội dung, nút. Nút chính duy nhất là "Gửi tin".
+- **Gửi tới:** một `select`; tool có 0 người thì lựa chọn bị khoá. "Chọn từng người…" mở khối nền `--surface` có ô tìm, số đã chọn và lưới ô chọn 3 cột (hẹp: 2 cột). Lọc không làm mất người đã chọn.
+- **Mức:** hai radio trong `fieldset`, không chọn sẵn, mỗi mức có câu nói người nhận sẽ thấy gì.
+- **Nội dung:** textarea 5 dòng, kéo cao được. Đếm `[...body.trim()].length`; không đặt `maxlength`. Quá 1.000 thì bộ đếm chuyển màu lỗi.
+- **Gửi tin** luôn bấm được, trừ lúc đang gửi. Bấm khi thiếu: hiện mọi lỗi cạnh ô, focus ô sai đầu tiên, không gọi API. Chống bấm đúp bằng cờ đồng bộ (ref), không chỉ dựa vào state. Đang gửi: khoá các ô, nút "Đang gửi…".
+- **Chép tin nhắn** khoá khi nội dung trống; chép đúng nội dung đã `trim` bằng `use-copy`. Khi clipboard bị chặn (HTTP qua LAN) thì chọn sẵn chữ và nói nhấn Ctrl+C; phần chọn sẵn cần hỗ trợ thêm `textarea`.
+- **Gửi xong:** form về trống, `Notice` thành công dưới nút, có nút chép tin vừa gửi; mất khi bắt đầu soạn tin mới. Tải lại Đã gửi.
+- **Mất mạng hoặc 5xx:** `Notice` cảnh báo, giữ nguyên form, không tự gửi lại, tự tải lại Đã gửi. Nút "Xem mục Đã gửi" đưa focus tới tiêu đề mục đó.
+- **Điền sẵn:** chọn "Chọn từng người…" với các id còn trong `audiences.people`, nêu tên người đã bỏ, focus vào nội dung. Xoá state sau khi gửi.
+- **Rời trang khi nội dung chưa gửi:** hỏi lại (luật 192), dùng `useBlocker`, `registerLeaveQuestion` và `ConfirmDialog`. `LeaveGuard` đang nằm trong tool worklog-assistant nên không import thẳng; đưa phần chung ra `shared` nếu cần.
+- Không có ai để nhắn, hoặc không tải được danh sách người nhận: `Notice` thay cho form; mục Đã gửi vẫn hiện.
+
+### Trang Nhắn tin, phần Đã gửi
+- Bảng: Nội dung 40%, Gửi tới 17%, Mức 12%, Đã đọc 11%, thao tác 20%. Dưới khoảng 1100px thì thành danh sách xếp dọc, một dòng gom "{Gửi tới}. {Mức}. Đã đọc {x} trong {y}.".
+- Nội dung cắt 2 dòng kèm "Xem hết" khi bị cắt. Dưới là "{sentBy} gửi {giờ}"; `sentBy` là `null` thì "Gửi {giờ}".
+- `hasMore` thì có "Tải thêm tin cũ"; lỗi tải thêm vẫn giữ danh sách. State: đang tải, trống, lỗi tải.
+- **Hộp "Ai chưa đọc"** (`Modal`): tải mới mỗi lần mở và làm mới số trong danh sách. Tên cách nhau ", ", mỗi tên không bẻ dòng. Có dòng nêu người đang bị khoá. "N người đã đọc" nằm trong phần mở thêm (`More`). "Chép tên" chép đúng danh sách tên chính, không gồm dòng phụ. Mọi người đã đọc: đổi tiêu đề, hiện tên người đã đọc, không có nút chép. Có state đang tải và lỗi.
+
+### Copy
+`{giờ}` theo `format-time.ts`: hôm nay "17:24", ngày khác "24/12 16:40".
+
+| Chỗ | Chữ |
+|---|---|
+| Mục menu, tên trang member | Tin nhắn |
+| Region của thanh (`aria-label`) | Tin quan trọng từ admin |
+| Đầu thanh, chữ đậm | Tin từ admin, {giờ}. |
+| Link, nút của thanh | Còn N tin khác / Đã hiểu / Xem hết / Thu gọn |
+| Lỗi Đã hiểu (thanh và trang Tin nhắn) | Chưa ghi nhận được. Kiểm tra mạng rồi bấm lại. |
+| Tin nhắn: nhãn | Quan trọng / Mới |
+| Tin nhắn: trống | Chưa có tin nào / Khi admin nhắn cho bạn, tin nằm ở đây. Tin quan trọng còn hiện ở đầu mọi trang tới khi bạn bấm Đã hiểu. |
+| Tin nhắn: đang tải | Đang tải tin nhắn… |
+| Tin nhắn: lỗi | Không tải được tin nhắn / Kiểm tra mạng rồi thử lại. / Thử lại |
+| Soạn: tiêu đề, câu dẫn | Nhắn tin / Soạn tin / Tin hiện trong app. Người không mở app sẽ không thấy: chép tin rồi gửi họ qua chat. |
+| Nhãn ô | Gửi tới / Mức / Nội dung |
+| Lựa chọn người nhận | Chọn người nhận… / Mọi người dùng {tên tool} (N) / Tất cả (N) / Chọn từng người… |
+| Dưới ô chọn, khi chọn một tool | Gồm mọi người được cấp tool này, kể cả admin khác và người chưa mở lần nào. |
+| Chọn từng người | Tìm người / Đã chọn N người |
+| Mức Thông tin | Nằm trong mục Tin nhắn của họ, có số chưa đọc. |
+| Mức Quan trọng | Thêm thanh ngang ở đầu mọi trang tới khi họ bấm Đã hiểu. |
+| Bộ đếm | 136/1.000 ký tự |
+| Nút | Gửi tin / Đang gửi… / Chép tin nhắn |
+| Đã chép (theo `use-copy`) | Đã sao chép |
+| Thiếu người nhận | Chọn người nhận. (chọn từng người mà trống: Chọn ít nhất một người.) |
+| Thiếu mức | Chọn mức. |
+| Lỗi nội dung | Nhập nội dung. / Dài quá N ký tự. Rút gọn rồi gửi. |
+| 409 `no_recipients`, tải lại audiences | Không còn ai nhận được tin này. Chọn người khác. |
+| 400 `invalid_input`, tải lại audiences | Danh sách người nhận vừa đổi. Chọn lại người nhận. |
+| Không rõ kết quả gửi | Chưa rõ tin đã gửi hay chưa / Mất kết nối lúc đang gửi. Xem mục Đã gửi bên dưới trước khi bấm gửi lại, để người nhận không thấy tin hai lần. / Xem mục Đã gửi |
+| Gửi xong | Đã gửi cho N người / Xem ai đã đọc ở mục Đã gửi bên dưới. |
+| Bỏ qua | Bỏ qua N người: tuan-vo (đang khoá), fake-user (chính bạn). |
+| Bỏ qua `not_found` | trong câu trên, thay tên bằng "1 người không còn trong app" |
+| Điền sẵn bị bỏ | Đã bỏ {tên, tên}: không gửi tin được cho người này. (nhiều người: cho những người này.) |
+| Điền sẵn bị bỏ hết | Không còn ai trong danh sách nhận được tin. Chọn người khác. |
+| Không có ai để nhắn | Chưa có ai để nhắn / App chưa có tài khoản nào khác đang dùng được. / Mở Link mời |
+| Lỗi tải người nhận | Không tải được danh sách người nhận / Kiểm tra app còn chạy rồi thử lại. / Thử lại |
+| Rời trang | Bỏ tin đang soạn? / Tin này chưa gửi. Rời trang thì nội dung đang soạn sẽ mất. / Rời trang, bỏ tin / Ở lại |
+| Đã gửi: tiêu đề, cột | Đã gửi / Nội dung, Gửi tới, Mức, Đã đọc |
+| Đã gửi: ô Gửi tới | {Tên tool}, N người / Tất cả, N người / N người |
+| Đã gửi: ô Đã đọc, nút | 9 trong 16 / Ai chưa đọc / Tải thêm tin cũ |
+| Đã gửi: đang tải | Đang tải tin đã gửi… |
+| Đã gửi: trống | Chưa có tin nào được gửi / Tin của mọi admin nằm ở đây, kèm số người đã đọc. |
+| Đã gửi: lỗi | Không tải được tin đã gửi / Kiểm tra app còn chạy rồi thử lại. / Thử lại |
+| Đã gửi: lỗi tải thêm | Chưa tải thêm được. Kiểm tra mạng rồi bấm lại. |
+| Hộp ai đọc: tiêu đề | N người chưa đọc / Mọi người đã đọc (đang tải hoặc lỗi: chữ của nút vừa bấm) |
+| Hộp ai đọc: người khoá, phần mở thêm | {tên} đang bị khoá nên không mở được app. / N người đã đọc |
+| Hộp ai đọc: nút | Chép tên / Đóng |
+| Hộp ai đọc: đang tải, lỗi | Đang tải danh sách… / Không tải được danh sách / Kiểm tra app còn chạy rồi thử lại. / Thử lại |
+
+### data-testid
+- Menu: `sidebar-messages`, `sidebar-messages-badge`, `nav-messages`. Có sẵn: `nav-open`, `nav-drawer`, `sidebar-account`, `sidebar-logout`, `worklog-reminder-banner`.
+- Thanh: `shell-banners`, `message-bar` (`data-message-id`), `message-bar-body`, `message-bar-others` (`data-count`), `message-bar-toggle` (`aria-expanded`), `message-bar-ack`, `message-bar-error`.
+- Trang Tin nhắn: `messages-page`, `message-list`, `message` (`data-message-id`, `data-level`, `data-read`), `message-text`, `message-ack`, `message-acked`, `message-ack-error`, `messages-empty`, `messages-loading`, `messages-error`, `messages-retry`.
+- Form: `admin-messages-page`, `message-form`, `message-to`, `message-tool-hint`, `message-to-error`, `message-people`, `message-people-search`, `message-people-count`, `message-person` (`data-user-id`), `message-dropped`, `message-levels`, `message-level` (`data-level`), `message-level-error`, `message-body` (textarea), `message-counter`, `message-body-error`, `message-send`, `message-copy`, `message-sent`, `message-sent-copy`, `message-send-unknown`, `message-check-sent`, `message-no-people`, `message-no-people-link`, `message-form-error`, `message-form-retry`, `message-leave-dialog`, `message-leave-confirm`, `message-leave-stay`.
+- Đã gửi: `sent-section`, `sent-list`, `sent-row` (`data-message-id`), `sent-body`, `sent-body-toggle`, `sent-meta`, `sent-read`, `sent-readers`, `sent-more`, `sent-more-error`, `sent-loading`, `sent-empty`, `sent-error`, `sent-retry`.
+- Hộp ai đọc: `readers-dialog`, `readers-unread-names`, `readers-read-names`, `readers-locked`, `readers-copy`, `readers-close`, `readers-loading`, `readers-error`, `readers-retry`.
+
+Lỗi ô nhập nối bằng `aria-invalid` và `aria-describedby`. Câu lỗi hành động dùng `role="alert"`; câu đang tải và gửi xong dùng `role="status"`.
+
+### Dùng lại
+`PageLayout`, `Button`, `Notice`, `StatusBadge`, `Modal`, `ConfirmDialog`, `More` và ô form trong `shared/ui`; `use-copy`, `format-time`, `bell-count-label`, `NavLink`, `UserBlock`. Mẫu có sẵn: form của `CreateInviteForm`, chọn nhiều người của `BulkGrantDialog`. Không thêm dependency, không thiếu token. Thêm một icon máy bay giấy (`IconSend`) vào `Icons.tsx`.
+
+### Ràng buộc từ e2e đã khoá
+- 088, 145, 173 khoá danh sách nhóm menu của admin: không thêm nhóm mới ở story này.
+- 068, 120a khoá các testid tiền tố `nav-admin-` đúng 4 mục: mục mới là `nav-messages`.
+- 192 AC-4: `nav-queue` đứng đầu nhóm Quản trị, và link cuối nhóm (giờ là Nhắn tin) nằm trong tầm nhìn khi mở nhóm.
+- 073 khoá thanh con `/account` đúng hai mục: Tin nhắn không nằm ở đó.
+- 220: khai hai route mới trong `ROUTE_USAGE` (`apps/app/web/src/app/usage/screen.ts`) với giá trị `null`.
+- 199: trần bundle ở `scripts/bundle/bundle-size.ts`; trang admin tải theo route.
+
+### Lệch canvas của epic
+- "Nhắn tin" nằm cuối nhóm Quản trị, không phải nhóm "Vận hành"; dời sang "Vận hành" ở 224f/227f, lúc đó xin khoá lại 088, 145, 173.
+- Xác nhận gửi là câu trong trang, không phải hộp thoại, để thấy ngay mục Đã gửi.
+- Tiêu đề và bố cục theo app thật; giờ và người gửi nằm dưới nội dung, không thành cột riêng.
+- Giữ hai tên "Tin nhắn" (tin mình nhận) và "Nhắn tin" (gửi đi).
+
+### Thêm ngoài AC (đã duyệt)
+- Ô tìm người; câu giải thích nhóm tool; nút chép tin vừa gửi; hộp hỏi khi rời trang lúc đang soạn.
+- Nhãn "Mới"; bấm Đã hiểu ngay trong danh sách; chấm trên nút menu ở màn hẹp.
+- Khoá 600 ms khi thanh đổi tin (e2e bấm liên tiếp phải chờ nút bật lại).
+- Dòng nêu người đang bị khoá trong hộp Ai chưa đọc.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: dự kiến vài tin mỗi tuần, mỗi tin tối đa vài chục người nhận. Một tin mỗi ngày cho 50 người là khoảng 18 nghìn hàng người nhận và dưới 2 MB một năm.
@@ -223,3 +358,4 @@ Không.
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR đợt 2 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 2 should-fix (thiếu test cho tin quan trọng đã xác nhận khi còn tin khác chưa đọc; số đo 222 cho suy ra giờ đọc), 6 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 6 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
+| 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/RTFw7HYzkH78DifzCfmZhi (16 artboard, chung với 233). GATE 2 tự duyệt theo quyền uỷ. Quyết: "Nhắn tin" ở cuối nhóm Quản trị vì e2e 088, 145, 173 khoá danh sách nhóm; nhóm "Vận hành" để 224f/227f. Giữ các phần thêm ngoài AC |
