@@ -241,11 +241,26 @@ export type JiraWorklogEditStep =
   | { unreachable: JiraUnreachable; applied?: true }
   | { notJira: true; applied?: true }
   | { redirect: number; applied?: true };
+/** Một bước xoá một worklog (207). Bước lỗi có `applied: true` = Jira **đã** xoá rồi mới lỗi. */
+export type JiraWorklogDeleteStep =
+  | { ok: true }
+  | { status: number; errorMessages?: string[]; errors?: Record<string, string>; applied?: true }
+  | { unreachable: JiraUnreachable; applied?: true }
+  | { notJira: true; applied?: true }
+  | { redirect: number; applied?: true };
+/** Một lần app gọi `deleteWorklog` (207), mọi kết quả. */
+export interface JiraWorklogDeleteRecord {
+  issueKey: string;
+  worklogId: string;
+  asKey: string | null;
+}
 /** Thân `POST /__test__/worklog-assistant/jira/worklog-edits` (204): thay **toàn bộ** kịch bản đọc/sửa của token; hàng đợi hết → `ok`. */
 export interface JiraWorklogEditsScript {
   token: string;
   reads?: JiraWorklogReadStep[];
   steps?: JiraWorklogEditStep[];
+  /** (207) */
+  deletes?: JiraWorklogDeleteStep[];
 }
 /** `GET` cùng đường dẫn (204): số lần đọc một worklog và mọi lần sửa từ lần reset gần nhất; `body` nguyên văn (`{ started }`). */
 export interface JiraWorklogEdits {
@@ -724,6 +739,14 @@ export class Harness {
     const body = (await res.json()) as Partial<JiraWorklogEdits>;
     if (typeof body.reads !== "number" || !Array.isArray(body.edits)) throw new Error("GET /__test__/worklog-assistant/jira/worklog-edits sai dạng");
     return { reads: body.reads, edits: body.edits };
+  }
+  /** 207: mọi lần app gọi `deleteWorklog` từ lần `reset` gần nhất, theo thứ tự. Route chưa có hoặc sai dạng → throw. */
+  async jiraWorklogDeletes(): Promise<JiraWorklogDeleteRecord[]> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira/worklog-deletes");
+    pushOk(res, "GET /__test__/worklog-assistant/jira/worklog-deletes");
+    const { deletes } = (await res.json()) as { deletes?: unknown };
+    if (!Array.isArray(deletes)) throw new Error("GET /__test__/worklog-assistant/jira/worklog-deletes sai dạng");
+    return deletes as JiraWorklogDeleteRecord[];
   }
   /**
    * 092 (D-11): bật/tắt tự đếm ngày thiếu của nhánh fake (`ShortDayTracker.autoRefresh`). Tắt: không bao giờ tự đọc Jira để
