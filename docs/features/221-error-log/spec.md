@@ -1,6 +1,6 @@
 # 221 — Ghi lỗi có giờ, người, tool, mã lỗi
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Số đo vận hành (`contexts/monitoring`)
 - Cần UI: không
@@ -212,3 +212,4 @@ Không.
 | 6 Review phần f, vòng 1 | 2026-12-30 | Độc lập: `reviewer` — CHANGES_REQUESTED: 1 must-fix (lỗi code trong `beforeLoad` làm hỏng màn mà không báo), 1 should-fix (đường lạ dưới route có thật tính nhầm cho tool), 5 nit. Đã sửa cả hai và ba nit; chạy lại kịch bản của reviewer trên Chromium đúng hết. Để lại: phần chống báo hai mã chỉ có tác dụng ở bản dev nên không có test |
 | 6b Có gì mới | 2026-12-30 | `whats-new-writer`: không có note; orchestrator sửa câu chữ |
 | 6 Review phần f, vòng 2 | 2026-12-30 | Độc lập: `reviewer` — APPROVED. Đã sửa 1 should-fix (khung stack Firefox, Safari có khoảng trắng trong tên hàm) và 2 nit; phần sửa này orchestrator tự soát |
+| 5 Verify phần f | 2026-12-30 | CI của PR #59 xanh toàn bộ ở `b54507d1`: typecheck, unit, khoá, migration, bundle, e2e. Đóng story |

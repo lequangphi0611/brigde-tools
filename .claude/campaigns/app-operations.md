@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 6 (Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: user merge PR #59 và deploy; rồi 7 (223b, duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -25,10 +25,10 @@ Mọi mục chạy bằng `/feature <số>`.
 | 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
 | 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
 | 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | ✅ (story đóng) | 4d9289ee |
-| 6 | 221f báo trang web hỏng | Claude Code | đang làm (code, review, khoá e2e xong; còn: xem CI, đóng story) | |
-| – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
+| 6 | 221f báo trang web hỏng | Claude Code | ✅ (story đóng) | a3d51d41 |
+| – | Deploy để số liệu bắt đầu tích | user | **kế tiếp** | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |
-| 7 | 223b nhắn tin | duet | chờ | |
+| 7 | 223b nhắn tin | duet | **kế tiếp** | |
 | 8 | 224b, 225b, 226b API ba trang | duet | chờ (1–3) | |
 | 9 | 227b việc cần xử lý, thông báo việc nặng | duet | chờ (8) | |
 | 10 | 223f | Claude Code | chờ (7) | |
@@ -47,8 +47,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-2026-12-30 07:59 UTC (14:59 giờ VN) · trig_01JsKCM29meyAyTJ3SXPeY3w · `/campaign resume app-operations` (user nhờ hẹn vì hết budget)
-Việc khi chạy lại: xem CI của PR #59 ở commit mới nhất; xanh thì spec 221 → `done`, ✅ ở roadmap, đóng mục 6, báo user merge và deploy đợt 1. Mục 7 (223b) của phiên duet: dừng, không hẹn tiếp.
+Không hẹn. Đợt 1 xong. User merge PR #59 và deploy; phiên duet gõ `/campaign resume app-operations` để làm 223b.
 
 ## Cần user xác nhận cuối chiến dịch
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
