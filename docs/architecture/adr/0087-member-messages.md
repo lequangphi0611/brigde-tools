@@ -1,0 +1,35 @@
+# ADR-0087: Tin nhắn cho member: ai nhận, thế nào là đã đọc, ranh giới riêng tư
+
+- Trạng thái: Accepted (2026-12-30, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; hai mức tin và "admin xem được ai đã đọc" do user chốt ở epic mục 4)
+- Ngày: 2026-12-30
+- Story: 223 (`docs/features/223-member-messages/spec.md`). 232 (góp ý) sẽ bổ sung vào ADR này.
+- Liên quan: ADR-0028 (context nền tảng), ADR-0031 (quyền theo tool), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 và ADR-0086 mục 4 (không lưu giờ theo người)
+
+## Bối cảnh
+Admin cần báo sự cố và nhắc việc ngay trong app. Đường duy nhất tới người dùng hiện nay là chuông, nhưng chuông thuộc translator và nói về issue; member không có translator thì không thấy chuông.
+
+## Quyết định
+1. **Context nền tảng mới `contexts/messaging`** (tên trong docs: Tin nhắn và góp ý). Không import tool, `server/` hay context khác. Danh sách tài khoản và quyền lấy qua port `RecipientDirectory`, composition root cài bằng Identity & Access.
+2. **Người nhận chốt lúc gửi,** mỗi người một hàng. Nhóm nhận (tool, tất cả) chỉ lưu để hiện lại, không tính lại.
+3. **Người dùng một tool = người được cấp tool.** Không dựa vào lượt dùng của ADR-0086: người chưa dùng lần nào vẫn cần nhận tin.
+4. **Đã đọc phụ thuộc mức tin, và server giữ luật này.** Hai route riêng: `seen` chỉ đánh dấu tin Thông tin, `ack` là nút "Đã hiểu". Web có gọi nhầm `seen` cho tin quan trọng thì thanh ngang vẫn còn.
+5. **Lưu đã đọc hay chưa, không lưu đọc lúc nào.** Admin cần biết ai chưa đọc để tìm cách khác báo cho họ; giờ đọc không giúp thêm gì cho việc đó.
+6. **Mục Tin nhắn thuộc nền tảng** (tool `app`), mọi tài khoản đều có. Chuông không đổi.
+7. **Tín hiệu đẩy có đích:** chủ đề `app.messages` chỉ tới người nhận, và tới các tab của chính người vừa đọc. Không báo cho tab admin khi có người đọc. Ba route ghi nằm trong danh sách im lặng của `route-signals.ts` và use case tự phát sau transaction: ngoại lệ của luật "route ghi không tự phát", vì chỉ use case biết ai nhận tin và có tin nào vừa đổi. Đọc lại một tin đã đọc thì không phát, nếu không một trang đánh dấu sau mỗi lần tải lại sẽ tự làm mình tải lại mãi.
+
+## Phương án đã loại
+- **Tính người nhận lúc đọc (theo quyền hiện tại):** không tốn hàng, nhưng "13 trong 16 đã đọc" đổi nghĩa mỗi lần sửa quyền, và người mới vào thấy lại tin sự cố cũ.
+- **Dùng chung chuông của translator:** hai thứ khác nghĩa vào một số đếm, phải sửa bảng `toast` và mọi luật đọc theo người của 103, và người không có translator vẫn không thấy.
+- **Một route đánh dấu đã đọc cho cả hai mức:** một lỗi nhỏ ở web là mất tin quan trọng mà không ai biết.
+- **Dùng "Có gì mới" (ADR-0059):** nội dung đó đi theo bản phát hành, không gửi được lúc đang chạy.
+
+## Hệ quả
+- Mỗi tin gửi cho mọi người tốn một hàng mỗi người. Với 50 người thì không đáng kể.
+- Không sửa, không thu hồi được tin đã gửi. Muốn thêm thì cần một story: hàng người nhận đã đủ để làm.
+- Tool mới cấp được cho member tự có trong danh sách nhóm nhận.
+- Số đo tốc độ (222) vẫn đếm hai route `seen` và `ack` theo giờ, không kèm tên. Tin chỉ gửi cho một người thì từ số đó suy ra được giờ đọc, nên trang Tốc độ (226) không hiện hai route này theo giờ. Không bỏ hẳn khỏi số đo, vì như vậy cũng mất luôn lỗi của chúng.
+- Nội dung tin nằm trong `app.db` và các bản sao lưu.
+
+## Khi nào phải đổi
+- Cần báo cho người không mở app: thêm kênh ngoài (Slack, email), epic đã hoãn.
+- Số tài khoản lên hàng nghìn: xem lại việc mỗi người một hàng.
