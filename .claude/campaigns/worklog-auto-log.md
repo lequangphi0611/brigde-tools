@@ -34,7 +34,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 13 | 207b hoàn tác | duet | ✅ | commit `feat(worklog): hoàn tác lần tự log (207b)` |
 | 14 | 205f | Claude Code | ✅ | commit `docs(205): đóng story` |
 | 15 | 206f | Claude Code | ✅ | commit `docs(206): đóng story` |
-| 16 | 207f | Claude Code | đang làm (design đã duyệt; xem Workflow log 207) | |
+| 16 | 207f | Claude Code | đang làm (code và review xong; chờ user: hai câu chữ và cho khoá e2e, xem Workflow log 207) | |
 
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
@@ -119,6 +119,9 @@ Chưa duyệt:
 - 206f: đang sửa dở một dòng mà app log bản đã lưu thì dòng bị bỏ khỏi nháp, báo "Dòng N đã log theo bản đã lưu".
 - 206f, câu mới ngoài bản vẽ: nhiều ngày đều xong "Đã tự log 3 ngày: 7 dòng, 18h"; "…1 dòng chưa rõ, còn 2 dòng chưa log"; "nháp đổi liên tục quá 24 giờ"; ba câu lỗi của "Chưa có, giữ để log".
 - 206f, từ dùng thử, chưa sửa: dòng sạch chưa log vì app dừng giữa chừng không nói lý do; hai nút của dòng chưa rõ nằm dưới mép màn ở cửa sổ thấp.
+- 207f: trần bundle worklog-assistant 300 lên 305 kB.
+- 207f: đang gõ dở ở bảng nháp tab khác lúc hoàn tác thì tự gộp dòng trả về; chỉ khi chắc an toàn, không thì vẫn ra hộp xung đột.
+- 207f, câu ngoài bản vẽ: "app đã dừng nên còn dòng chưa log" ở bảng nháp; mô tả ở dòng chưa hoàn tác.
 
 ## Việc user phải làm tay
 - DB nào đã chạy thử nhánh này trước khi đổi số migration (2026-12-30) thì phải xoá: app sẽ tưởng migration cùng số của main đã chạy rồi.
