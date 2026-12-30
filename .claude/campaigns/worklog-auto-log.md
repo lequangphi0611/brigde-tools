@@ -33,7 +33,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | ✅ | commit `feat(worklog): tự log tới giờ hẹn, báo kết quả (206b)` |
 | 13 | 207b hoàn tác | duet | ✅ | commit `feat(worklog): hoàn tác lần tự log (207b)` |
 | 14 | 205f | Claude Code | ✅ | commit `docs(205): đóng story` |
-| 15 | 206f | Claude Code | chờ | |
+| 15 | 206f | Claude Code | đang làm | |
 | 16 | 207f | Claude Code | chờ | |
 
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
