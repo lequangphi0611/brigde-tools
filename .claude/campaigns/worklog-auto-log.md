@@ -28,7 +28,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 8 | 201f title ticket, dạng đọc, tự lưu trên bảng nháp | Claude Code | ✅ | commit `docs(201): đóng story` |
 | 9 | 204f chọn nhiều worklog đã log, chuyển ngày một lần | Claude Code | ✅ | commit `docs(204): đóng story` |
 | | **Đợt 2: tự log theo giờ hẹn** | | | |
-| 10 | 205, 206: design trước backend, user duyệt | Claude Code | đang làm (canvas chờ user duyệt, link ở Workflow log 205) | |
+| 10 | 205, 206: design trước backend, user duyệt | Claude Code | đang làm (đang vẽ bản 2 theo góp ý user, link ở Workflow log 205) | |
 | 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn | duet | chờ | |
 | 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | chờ | |
 | 13 | 207b hoàn tác | duet | chờ | |
@@ -40,7 +40,7 @@ Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phi�
 
 ## Hẹn kế
 Không hẹn. Đợt 1 xong. Mục kế là 10 (design 205 và 206), của **Claude Code**: gõ `/campaign next` ở nhánh này. Mục này dừng chờ user duyệt design; duyệt xong thì tới 205b của duet. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
-**Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn hay lặp thông tin.
+**Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn, lặp thông tin hay nhiều chữ (nhắc lại 2026-12-30).
 **Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113 và 204 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
 

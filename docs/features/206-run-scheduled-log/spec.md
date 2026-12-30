@@ -219,3 +219,4 @@ Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần
 | 1b Tư vấn | 2026-12-30 | advisor: hoãn tới 205b — cơ chế hẹn giờ và ADR log theo hẹn viết ở phần `b`, gọi advisor chế độ `solution` lúc đó |
 | 1 Câu hỏi mở | 2026-12-30 | User đồng ý log bù 24 giờ. Còn chờ user duyệt design |
 | 2 Design | 2026-12-30 | Agent `designer`: canvas chung cho 205 và 206, bản vẽ 1, 26 khung: https://claude.ai/artifact/89XMBLSGBCZJyhAXL5w4KM (copy và `data-testid` nằm trong HTML của canvas). **Chờ user duyệt**; duyệt xong mới chép copy, testid vào mục UI |
+| 2 Góp ý bản vẽ 1 | 2026-12-30 | User: chữ quá nhiều, UI chưa tối ưu. **Chưa duyệt.** Bản vẽ 2 đang làm, xem Workflow log 205 |
