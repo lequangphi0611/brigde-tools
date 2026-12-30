@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b`, mục 10 và 11 đã xong; mục kế: 12 (225f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b`, mục 10 và 11 đã xong; đang làm: 12 (225f, Claude Code), ở bước design.
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -36,7 +36,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 9b | 233b thu hồi tin đã gửi (user duyệt thêm 2026-12-30) | duet | ✅ (story còn mở, đóng ở 233f) | edc68e50 |
 | 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | ✅ (đóng cả hai story) | 7847908a |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | ✅ (story đóng) | ee978f42 |
-| 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | **kế tiếp** | |
+| 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | **đang làm** | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | chờ (9, 11–13) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
@@ -50,7 +50,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) để làm 225f. Mục 10 và 11 làm ở `claude/relaxed-mayer-fk50bu`. Mục 10 đã fast-forward về nhánh chung (user đồng ý 2026-12-30); **mục 11 chưa đưa về nhánh chung, chờ user đồng ý**. Mục kế của duet là 15 (đợt 3).
+Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) để làm 225f. Mục 10 và 11 làm ở `claude/relaxed-mayer-fk50bu`. Mục 10 và 11 đã fast-forward về nhánh chung (user đồng ý từng mục, 2026-12-30); mục 12 xong thì hỏi lại trước khi đưa về. Mục kế của duet là 15 (đợt 3).
 
 ## Cần user xác nhận cuối chiến dịch
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
