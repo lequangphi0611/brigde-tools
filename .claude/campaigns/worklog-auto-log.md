@@ -122,6 +122,9 @@ Chưa duyệt:
 - 207f: trần bundle worklog-assistant 300 lên 305 kB.
 - 207f: đang gõ dở ở bảng nháp tab khác lúc hoàn tác thì tự gộp dòng trả về; chỉ khi chắc an toàn, không thì vẫn ra hộp xung đột.
 - 207f, câu ngoài bản vẽ: "app đã dừng nên còn dòng chưa log" ở bảng nháp; mô tả ở dòng chưa hoàn tác.
+- Audit cuối (2026-12-30): không có mục chặn. Đã bổ sung runbook khôi phục DB, dừng tự log, dòng log hoàn tác. Còn lại, đề xuất một story sau, trước lần deploy có migration kế tiếp: rollback tự tắt tự log, vòng đầu đợi health check, nút dừng chung cho admin, hoàn tác và chuyển ngày báo sổ lỗi 221 (kèm `PUT /drafts/:date`), chuyển ngày vào cùng cổng với hoàn tác.
+- Audit, cần user quyết: dòng vừa hoàn tác vẫn được chọn sẵn ở hộp log tay (chỉ có nhãn "Đang giữ"), nên dễ log lại nhầm.
+- Audit, ghi nhận: đổi địa chỉ Jira trong 7 ngày khi còn dòng hoàn tác chưa rõ thì "Hoàn tác tiếp" có thể báo sai.
 
 ## Việc user phải làm tay
 - DB nào đã chạy thử nhánh này trước khi đổi số migration (2026-12-30) thì phải xoá: app sẽ tưởng migration cùng số của main đã chạy rồi.

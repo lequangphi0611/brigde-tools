@@ -43,6 +43,7 @@ Từ 096, chỉ `POST /log-batch` ghi worklog mới lên Jira, sau hộp xác nh
 - Token của người dùng được dùng khi không ai ngồi trước máy. Nơi bật hẹn và nơi nhập token phải nói rõ (205 AC-13).
 - Bất biến của 096 "chỉ ghi sau hộp xác nhận" thành "chỉ ghi sau hộp xác nhận, hoặc theo lịch chính chủ đã bật".
 - App xoá được dữ liệu trên Jira, chỉ khi chính chủ bấm hoàn tác, và chỉ worklog do lần tự log đó tạo.
+- Lịch, mốc đã xét, dấu giữ và sổ đã log nằm trong `app.db` nên khôi phục DB là lùi cùng nhau, và app có thể tự log lại dòng đã hoàn tác hay theo lịch đã tắt. Hiện dựa vào runbook (`docs/operations/README.md`, "Dừng tự log của mọi người"). Trước lần deploy có migration kế tiếp cần code: `rollback` và tự rollback tắt tự log sau khi khôi phục, và vòng tự log đầu tiên đợi qua health check của deploy.
 - Không hứa đúng giờ: máy tắt hay ngủ thì trễ; 206 log bù trong 24 giờ và báo thật.
 - Bộ hẹn giờ chạy ở mọi bản thật từ 206b, nhưng lịch mặc định tắt và tới 205f mới có chỗ bật trên màn.
 - Một lô log tay hỏng hết cũng tăng phiên bản ngày, nên tab khác đang mở ngày đó phải đọc lại.
