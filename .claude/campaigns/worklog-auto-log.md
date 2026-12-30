@@ -113,7 +113,6 @@ Chưa duyệt:
 - 205f: trần bundle worklog-assistant 280 lên 295 kB (gồm 2 kB phần chung từ main), CSS 34 lên 35 kB; đồ giả Jira sửa cho giống gateway thật khi không tới được.
 - 205f, câu mới ngoài bản vẽ: "Chưa tắt được", "Chưa giữ được, thử lại.", "Chưa bỏ giữ được, thử lại.", "Chưa ẩn được, thử lại.", "Đang lưu…".
 - 205f, từ dùng thử, chưa sửa: trang ngày không nói gì về tự log (đúng D-8, xem lại sau 206f); "Đủ giờ" không nói đã cộng giờ có trên Jira; "Giữ lại" nằm sau nút bút; khối cài đặt ở cuối trang "Kết nối Jira" nên khó tìm.
-- 206f: `apps/app/web/CLAUDE.md` chạm trần 19.000 ký tự, chưa thêm được dòng ngoại lệ `result-dismissals.ts`, `worklog-auto-log-notified` (user đã cho thêm); cần user chọn rút gọn luật cũ hay nâng trần. 207f thêm ngoại lệ mới cũng vướng.
 - 206f: hộp log tay vẫn chọn sẵn dòng chưa rõ (e2e 097 đã khoá), chỉ thêm nhãn và câu "1 dòng chưa rõ đã ghi chưa (SM-2), kiểm trên Jira trước khi log."
 - 206f: trần bundle worklog-assistant 295 lên 300 kB; migration 0061 lưu ticket đã gửi của dòng chưa rõ.
 - 206f: ngày đã log 8h từ 09:00 thì dòng thêm không còn chỗ xếp giờ (muộn nhất 16:00), thành "Chồng giờ" và không tự log.
