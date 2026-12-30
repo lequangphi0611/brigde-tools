@@ -1,5 +1,5 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import type { InboxMessage, MessageRepository, NewMessage, StoredMessage, StoredTarget } from "../application/message-repository.port.ts";
+import type { InboxMessage, MessageRepository, NewMessage, Recall, StoredMessage, StoredTarget } from "../application/message-repository.port.ts";
 import type { MessageLevel } from "../domain/message.ts";
 
 interface SentRow {
@@ -10,6 +10,8 @@ interface SentRow {
   target: StoredTarget["kind"];
   tool: string | null;
   body: string;
+  recalled_at: string | null;
+  recalled_by: number | null;
   recipients: number;
   read: number;
 }
@@ -23,7 +25,7 @@ interface InboxRow {
 
 const SENT = `SELECT m.*, (SELECT count(*) FROM member_message_recipient r WHERE r.message_id = m.id) AS recipients,
   (SELECT count(*) FROM member_message_recipient r WHERE r.message_id = m.id AND r.read = 1) AS read FROM member_message m`;
-const INBOX = `SELECT m.id, m.level, m.body, m.sent_at, r.read FROM member_message_recipient r JOIN member_message m ON m.id = r.message_id WHERE r.user_id = ?`;
+const INBOX = `SELECT m.id, m.level, m.body, m.sent_at, r.read FROM member_message_recipient r JOIN member_message m ON m.id = r.message_id WHERE r.user_id = ? AND m.recalled_at IS NULL`;
 
 const sentOf = (r: SentRow): StoredMessage => ({
   id: r.id,
@@ -34,10 +36,11 @@ const sentOf = (r: SentRow): StoredMessage => ({
   body: r.body,
   recipients: r.recipients,
   read: r.read,
+  recalled: r.recalled_at !== null && r.recalled_by !== null ? { at: r.recalled_at, by: r.recalled_by } : null,
 });
 const inboxOf = (r: InboxRow): InboxMessage => ({ id: r.id, level: r.level, body: r.body, sentAt: r.sent_at, read: r.read === 1 });
 
-/** Bảng `member_message`, `member_message_recipient` (migration 0057, 223). Nơi duy nhất ngoài migration và harness nhắc hai bảng này. */
+/** Bảng `member_message`, `member_message_recipient` (migration 0057, 0058). Nơi duy nhất ngoài migration và harness nhắc hai bảng này. */
 export class SqliteMessageRepository implements MessageRepository {
   constructor(private readonly db: Database) {}
 
@@ -65,15 +68,19 @@ export class SqliteMessageRepository implements MessageRepository {
     return (rows as unknown as { user_id: number; read: number }[]).map((r) => ({ userId: r.user_id, read: r.read === 1 }));
   }
 
+  recall(id: number, { by, at }: Recall): boolean {
+    return Number(this.db.raw.prepare("UPDATE member_message SET recalled_at = ?, recalled_by = ? WHERE id = ? AND recalled_at IS NULL").run(at, by, id).changes) > 0;
+  }
+
   inbox(userId: number, latest: number): InboxMessage[] {
     const rows = this.db.raw
-      .prepare(`${INBOX} AND (r.read = 0 OR r.message_id IN (SELECT message_id FROM member_message_recipient WHERE user_id = ? ORDER BY message_id DESC LIMIT ?)) ORDER BY m.id DESC`)
+      .prepare(`${INBOX} AND (r.read = 0 OR m.id IN (SELECT id FROM (${INBOX} ORDER BY r.message_id DESC LIMIT ?))) ORDER BY m.id DESC`)
       .all(userId, userId, latest);
     return (rows as unknown as InboxRow[]).map(inboxOf);
   }
 
   unread(userId: number): { count: number; important: InboxMessage[] } {
-    const { n } = this.db.raw.prepare("SELECT count(*) AS n FROM member_message_recipient WHERE user_id = ? AND read = 0").get(userId) as unknown as { n: number };
+    const { n } = this.db.raw.prepare(`SELECT count(*) AS n FROM (${INBOX} AND r.read = 0)`).get(userId) as unknown as { n: number };
     if (n === 0) return { count: 0, important: [] };
     const rows = this.db.raw.prepare(`${INBOX} AND r.read = 0 AND m.level = 'important' ORDER BY m.id DESC`).all(userId);
     return { count: n, important: (rows as unknown as InboxRow[]).map(inboxOf) };
@@ -81,15 +88,17 @@ export class SqliteMessageRepository implements MessageRepository {
 
   markSeen(userId: number, ids: readonly number[]): number {
     const update = this.db.raw.prepare(
-      "UPDATE member_message_recipient SET read = 1 WHERE user_id = ? AND message_id = ? AND read = 0 AND EXISTS (SELECT 1 FROM member_message m WHERE m.id = message_id AND m.level = 'info')",
+      "UPDATE member_message_recipient SET read = 1 WHERE user_id = ? AND message_id = ? AND read = 0 AND EXISTS (SELECT 1 FROM member_message m WHERE m.id = message_id AND m.level = 'info' AND m.recalled_at IS NULL)",
     );
     return ids.reduce((changed, id) => changed + Number(update.run(userId, id).changes), 0);
   }
 
   markRead(userId: number, id: number): "changed" | "unchanged" | "not_found" {
-    const row = this.db.raw.prepare("SELECT read FROM member_message_recipient WHERE user_id = ? AND message_id = ?").get(userId, id) as unknown as { read: number } | undefined;
+    const row = this.db.raw.prepare("SELECT r.read, m.recalled_at FROM member_message_recipient r JOIN member_message m ON m.id = r.message_id WHERE r.user_id = ? AND r.message_id = ?").get(userId, id) as unknown as
+      | { read: number; recalled_at: string | null }
+      | undefined;
     if (!row) return "not_found";
-    if (row.read === 1) return "unchanged";
+    if (row.read === 1 || row.recalled_at !== null) return "unchanged";
     this.db.raw.prepare("UPDATE member_message_recipient SET read = 1 WHERE user_id = ? AND message_id = ?").run(userId, id);
     return "changed";
   }

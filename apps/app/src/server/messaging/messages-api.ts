@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { MyMessages } from "../../contexts/messaging/application/my-messages.ts";
+import type { RecallMessage } from "../../contexts/messaging/application/recall-message.ts";
 import type { ListAudiences, SendMessage } from "../../contexts/messaging/application/send-message.ts";
 import type { SentMessages } from "../../contexts/messaging/application/sent-messages.ts";
 import { jsonBodyOf, type ApiRouter } from "../api-route.ts";
@@ -10,26 +11,29 @@ import { currentUserOf } from "../identity/current-user.ts";
 export interface MessagesApiDeps {
   readonly mine: Pick<MyMessages, "list" | "unread" | "seen" | "acknowledge">;
   readonly send: Pick<SendMessage, "execute">;
+  readonly recall: Pick<RecallMessage, "execute">;
   readonly audiences: Pick<ListAudiences, "execute">;
   readonly sent: Pick<SentMessages, "list" | "recipients">;
 }
 
-/** Đường của ba route ghi; `route-signals.ts` dùng chung để không phát chủ đề quản trị. */
+/** Đường của bốn route ghi; `route-signals.ts` dùng chung để không phát chủ đề quản trị. */
 export const MESSAGES_SEEN_PATH = "/api/messages/seen";
 export const MESSAGE_ACK_PATH = "/api/messages/:id/ack";
 export const SEND_MESSAGE_PATH = "/api/admin/messages";
+export const RECALL_MESSAGE_PATH = "/api/admin/messages/:id/recall";
 
 /** Rộng hơn hẳn 1.000 ký tự, để dán quá dài vẫn nhận đúng `body_too_long`; vượt cả trần này thì router trả `invalid_input`. */
 export const SEND_MAX_BODY_BYTES = 64 * 1024;
 /** 200 id. */
 export const SEEN_MAX_BODY_BYTES = 8192;
-export const ACK_MAX_BODY_BYTES = 256;
+/** Thân `{}` của "Đã hiểu" và thu hồi. */
+export const EMPTY_MAX_BODY_BYTES = 256;
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const ids = z.array(id).min(1).max(200);
 /** `strict`: người gửi, người đọc và giờ luôn lấy từ phiên và đồng hồ server. */
 const seenSchema = z.object({ ids }).strict();
-const ackSchema = z.object({}).strict();
+const emptySchema = z.object({}).strict();
 const sendSchema = z
   .object({
     to: z.discriminatedUnion("kind", [
@@ -46,7 +50,7 @@ const sendSchema = z
 const idOf = (raw: string | undefined): number | null => (raw !== undefined && /^[1-9]\d{0,14}$/.test(raw) ? Number(raw) : null);
 
 /**
- * Route tin nhắn (223, ADR-0087). Phần của người nhận là tool nền tảng `app` nên member chưa được cấp tool nào cũng dùng được, và chỉ chạm
+ * Route tin nhắn (223, 233, ADR-0087). Phần của người nhận là tool nền tảng `app` nên member chưa được cấp tool nào cũng dùng được, và chỉ chạm
  * tin của chính người gọi. Phần gửi là tool `admin`. Response không cache; không log nội dung hay tên.
  */
 export function registerMessagesApi(api: ApiRouter, deps: MessagesApiDeps): void {
@@ -67,8 +71,8 @@ export function registerMessagesApi(api: ApiRouter, deps: MessagesApiDeps): void
     return c.json({ ok: true });
   }));
 
-  api.route("POST", MESSAGE_ACK_PATH, { tool: "app", access: "self", maxBodyBytes: ACK_MAX_BODY_BYTES }, handler(async (c, me) => {
-    if (!ackSchema.safeParse(await jsonBodyOf(c)).success) return c.json({ error: "invalid_input" }, 400);
+  api.route("POST", MESSAGE_ACK_PATH, { tool: "app", access: "self", maxBodyBytes: EMPTY_MAX_BODY_BYTES }, handler(async (c, me) => {
+    if (!emptySchema.safeParse(await jsonBodyOf(c)).success) return c.json({ error: "invalid_input" }, 400);
     const messageId = idOf(c.req.param("id"));
     if (messageId === null || !deps.mine.acknowledge(me, messageId)) return c.json({ error: "message_not_found" }, 404);
     return c.json({ ok: true });
@@ -104,5 +108,14 @@ export function registerMessagesApi(api: ApiRouter, deps: MessagesApiDeps): void
       default:
         return c.json({ error: result.error }, 400);
     }
+  }));
+
+  api.route("POST", RECALL_MESSAGE_PATH, { tool: "admin", access: "write", maxBodyBytes: EMPTY_MAX_BODY_BYTES }, handler(async (c, me) => {
+    if (!emptySchema.safeParse(await jsonBodyOf(c)).success) return c.json({ error: "invalid_input" }, 400);
+    const messageId = idOf(c.req.param("id"));
+    if (messageId === null) return c.json({ error: "message_not_found" }, 404);
+    const result = deps.recall.execute(me, messageId);
+    if (result.ok) return c.json({ message: result.message });
+    return result.error === "actor_not_admin" ? c.json({ error: "forbidden" }, 403) : c.json({ error: result.error }, 404);
   }));
 }

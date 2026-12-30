@@ -352,6 +352,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/admin/messages", "admin", "read", ""],
       ["GET", "/api/admin/messages/:id/recipients", "admin", "read", ""],
       ["POST", "/api/admin/messages", "admin", "write", ""],
+      ["POST", "/api/admin/messages/:id/recall", "admin", "write", ""],
       ["POST", "/api/usage", "app", "self", ""],
       ["GET", "/api/admin/usage", "admin", "read", ""],
       ["PUT", "/api/admin/usage/thresholds", "admin", "write", ""],

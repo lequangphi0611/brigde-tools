@@ -53,7 +53,7 @@ export class SendMessage {
       const message = { sentBy: actor, sentAt: clock.now().toISOString(), level: input.level, to: to.kind === "tool" ? to : { kind: to.kind }, body: checked.body };
       const id = messages.add(message, userIds);
       recipientIds = userIds;
-      return { ok: true, message: sentMessageView({ ...message, id, recipients: userIds.length, read: 0 }, people), skipped };
+      return { ok: true, message: sentMessageView({ ...message, id, recipients: userIds.length, read: 0, recalled: null }, people), skipped };
     });
     for (const userId of recipientIds) signals.signal([MESSAGES_TOPIC], { userId });
     return result;

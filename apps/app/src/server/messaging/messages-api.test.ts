@@ -46,7 +46,7 @@ describe("gửi tin (223)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await json(res)).toEqual({
-      message: { id: 1, level: "important", body: "Jira đang lỗi", sentAt: expect.stringMatching(/Z$/) as string, sentBy: expect.any(String) as string, to: { kind: "tool", tool: "worklog-assistant" }, recipients: 2, read: 0 },
+      message: { id: 1, level: "important", body: "Jira đang lỗi", sentAt: expect.stringMatching(/Z$/) as string, sentBy: expect.any(String) as string, to: { kind: "tool", tool: "worklog-assistant" }, recipients: 2, read: 0, recalled: null },
       skipped: [],
     });
     expect(await inbox(an)).toHaveLength(1);
@@ -110,7 +110,7 @@ describe("gửi tin (223)", () => {
   });
 
   it("AC-9 member 403, chưa đăng nhập 401 ở mọi route của phần gửi; không có gì được ghi", async () => {
-    const routes: [string, string, unknown?][] = [["GET", "/api/admin/messages"], ["GET", "/api/admin/messages/audiences"], ["GET", "/api/admin/messages/1/recipients"], ["POST", "/api/admin/messages", { to: { kind: "everyone" }, level: "info", body: "x" }]];
+    const routes: [string, string, unknown?][] = [["GET", "/api/admin/messages"], ["GET", "/api/admin/messages/audiences"], ["GET", "/api/admin/messages/1/recipients"], ["POST", "/api/admin/messages/1/recall", {}], ["POST", "/api/admin/messages", { to: { kind: "everyone" }, level: "info", body: "x" }]];
     for (const [method, path, body] of routes) {
       expect((await send(method, path, an.cookie, body)).status).toBe(403);
       expect((await send(method, path, null, body)).status).toBe(401);
@@ -148,7 +148,55 @@ describe("tin của tôi (223)", () => {
   });
 });
 
-describe("tín hiệu đẩy (223 AC-10)", () => {
+describe("thu hồi tin (233)", () => {
+  const recall = (id: number | string, cookie: string | null = admin(), body: unknown = {}) => send("POST", `/api/admin/messages/${id}/recall`, cookie, body);
+
+  it("AC-1, AC-2 người nhận không còn thấy tin; admin vẫn thấy, kèm ai thu hồi, lúc nào và ai đã đọc", async () => {
+    await post({ level: "important" });
+    await send("POST", "/api/messages/1/ack", an.cookie, {});
+    const res = await recall(1);
+    expect([res.status, res.headers.get("cache-control")]).toEqual([200, "no-store"]);
+    const { message } = await json<{ message: Record<string, unknown> }>(res);
+    expect(message).toMatchObject({ id: 1, body: "Jira đang lỗi", recipients: 2, read: 1, recalled: { at: expect.stringMatching(/Z$/) as string, by: expect.any(String) as string } });
+    for (const who of [an, binh]) {
+      expect(await inbox(who)).toEqual([]);
+      expect(await json(send("GET", "/api/messages/unread", who.cookie))).toEqual({ count: 0, important: [] });
+    }
+    expect(await json(send("GET", "/api/admin/messages", admin()))).toEqual({ messages: [message], hasMore: false });
+    expect(await json(send("GET", "/api/admin/messages/1/recipients", admin()))).toMatchObject({ recipients: [{ username: "an", read: true }, { username: "binh", read: false }] });
+    expect(await json(recall(1))).toEqual({ message });
+  });
+
+  it("AC-4 bấm Đã hiểu đúng lúc tin vừa bị thu hồi: 200, vẫn tính là chưa đọc, không thành lỗi thao tác của người đó", async () => {
+    await post({ to: { kind: "people", userIds: [an.id] }, level: "important" });
+    await recall(1);
+    expect((await send("POST", "/api/messages/1/ack", an.cookie, {})).status).toBe(200);
+    expect((await send("PUT", "/api/messages/seen", an.cookie, { ids: [1] })).status).toBe(200);
+    expect((await send("POST", "/api/messages/1/ack", binh.cookie, {})).status).toBe(404);
+    expect(await json(send("GET", "/api/admin/messages", admin()))).toMatchObject({ messages: [{ read: 0 }] });
+  });
+
+  it("AC-5 member 403, chưa đăng nhập 401, id lạ hay sai dạng 404, thân lạ 400; tin không đổi", async () => {
+    await post({});
+    expect((await recall(1, an.cookie)).status).toBe(403);
+    expect((await recall(1, null)).status).toBe(401);
+    for (const id of ["99", "0", "abc"]) {
+      const res = await recall(id);
+      expect([res.status, await json(res)]).toEqual([404, { error: "message_not_found" }]);
+    }
+    expect((await recall(1, admin(), { userId: 1 })).status).toBe(400);
+    expect(await inbox(an)).toHaveLength(1);
+  });
+
+  it("AC-5 người gọi bị hạ quyền giữa cổng và transaction → 403 forbidden như cổng phân quyền", async () => {
+    const execute = () => ({ ok: false, error: "actor_not_admin" }) as const;
+    app = createApp({ ...deps, messages: { ...deps.messages, recall: { execute } } });
+    const res = await recall(1);
+    expect([res.status, await json(res)]).toEqual([403, { error: "forbidden" }]);
+  });
+});
+
+describe("tín hiệu đẩy (223 AC-10, 233 AC-6)", () => {
   const listen = (userId: number, isAdmin = false) => {
     const chunks: string[] = [];
     const subject: PushSubject = { userId, username: `u${userId}`, role: isAdmin ? "admin" : "member", access: isAdmin ? { kind: "full" } : { kind: "granted", tools: [] }, sessionTokenHash: "h" };
@@ -169,6 +217,21 @@ describe("tín hiệu đẩy (223 AC-10)", () => {
     await send("POST", "/api/messages/1/ack", an.cookie, {});
     await settle();
     expect([toAn(), toBinh(), toAdmin()]).toEqual([[["app.messages"], ["app.messages"]], [], []]);
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+
+  it("233 AC-6 thu hồi báo mọi người nhận, kể cả người đã đọc, một lần; người khác và tab admin thì không", async () => {
+    const chi = await account("chi");
+    await post({ to: { kind: "people", userIds: [an.id, binh.id] } });
+    await send("PUT", "/api/messages/seen", an.cookie, { ids: [1] });
+    await settle();
+    const revalidate = vi.spyOn(deps.pushHub, "revalidate");
+    const all = [listen(an.id), listen(binh.id), listen(chi.id), listen(9999, true)];
+    await send("POST", "/api/admin/messages/1/recall", admin(), {});
+    await settle();
+    await send("POST", "/api/admin/messages/1/recall", admin(), {});
+    await settle();
+    expect(all.map((topics) => topics())).toEqual([[["app.messages"]], [["app.messages"]], [], []]);
     expect(revalidate).not.toHaveBeenCalled();
   });
 });

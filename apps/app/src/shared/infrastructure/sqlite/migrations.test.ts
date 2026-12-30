@@ -1739,3 +1739,20 @@ describe("223 migration 0057 member-message", () => {
     db.close();
   });
 });
+
+describe("233 migration 0058 message-recall", () => {
+  it("tin có sẵn là chưa thu hồi, người nhận còn nguyên; người và giờ thu hồi luôn đi cùng nhau", () => {
+    const all = loadMigrations();
+    expect(all.find((m) => m.number === 58)?.name).toBe("0058-message-recall");
+    const db = openDatabase(":memory:");
+    runMigrations(db, all.filter((m) => m.number <= 57));
+    db.raw.exec("INSERT INTO member_message (sent_by, sent_at, level, target, body) VALUES (1, 't', 'info', 'everyone', 'x'); INSERT INTO member_message_recipient (user_id, message_id, read) VALUES (2, 1, 1)");
+    expect(runMigrations(db, all.filter((m) => m.number <= 58))).toEqual([58]);
+    expect(db.raw.prepare("SELECT body, recalled_at, recalled_by FROM member_message").all()).toEqual([{ body: "x", recalled_at: null, recalled_by: null }]);
+    expect(db.raw.prepare("SELECT user_id, read FROM member_message_recipient").all()).toEqual([{ user_id: 2, read: 1 }]);
+    const set = (at: string | null, by: number | null) => db.raw.prepare("UPDATE member_message SET recalled_at = ?, recalled_by = ?").run(at, by);
+    for (const [at, by] of [["t", null], [null, 1], ["t", 0]] as const) expect(() => set(at, by)).toThrow(/CHECK/);
+    set("t", 1);
+    db.close();
+  });
+});

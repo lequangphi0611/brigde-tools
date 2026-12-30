@@ -323,6 +323,7 @@ import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
 import type { MessagesApiDeps } from "./server/messaging/messages-api.ts";
 import { MESSAGES_TOPIC } from "./contexts/messaging/application/messages-topic.ts";
 import { MyMessages } from "./contexts/messaging/application/my-messages.ts";
+import { RecallMessage } from "./contexts/messaging/application/recall-message.ts";
 import type { RecipientDirectory } from "./contexts/messaging/application/recipient-directory.port.ts";
 import { ListAudiences, SendMessage } from "./contexts/messaging/application/send-message.ts";
 import { SentMessages } from "./contexts/messaging/application/sent-messages.ts";
@@ -1524,7 +1525,7 @@ export function recipientDirectoryOf(w: { accounts: Pick<UserAccountRepository, 
   };
 }
 
-/** Tin nhắn cho member (223, ADR-0087). */
+/** Tin nhắn cho member (223, 233, ADR-0087). */
 function wireMessages(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; signals: ChangeSignals; accounts: Pick<UserAccountRepository, "list">; readAccess: Pick<ReadUserAccess, "of"> }): MessagesApiDeps {
   const messages = new SqliteMessageRepository(w.storage);
   const directory = recipientDirectoryOf(w);
@@ -1532,6 +1533,7 @@ function wireMessages(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clo
   return {
     mine: new MyMessages({ messages, unitOfWork: w.unitOfWork, signals: w.signals }),
     send: new SendMessage({ messages, directory, tools, unitOfWork: w.unitOfWork, clock: w.clock, signals: w.signals }),
+    recall: new RecallMessage({ messages, directory, unitOfWork: w.unitOfWork, clock: w.clock, signals: w.signals }),
     audiences: new ListAudiences({ directory, tools }),
     sent: new SentMessages({ messages, directory }),
   };

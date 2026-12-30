@@ -13,7 +13,7 @@ export interface MyMessagesDeps {
 }
 
 /**
- * Tin của chính người gọi (223, ADR-0087). Chỉ báo cho các tab của họ khi có tin thật sự đổi sang đã đọc: báo cả khi không đổi thì một
+ * Tin của chính người gọi (223, ADR-0087), không gồm tin đã thu hồi (233). Chỉ báo cho các tab của họ khi có tin thật sự đổi sang đã đọc: báo cả khi không đổi thì một
  * trang gọi `seen` sau mỗi lần tải lại sẽ tự làm mình tải lại mãi.
  */
 export class MyMessages {
@@ -33,7 +33,10 @@ export class MyMessages {
     if (changed > 0) this.deps.signals.signal([MESSAGES_TOPIC], { userId });
   }
 
-  /** Nút "Đã hiểu". `false` = không phải tin của người này. */
+  /**
+   * Nút "Đã hiểu". `false` = không phải tin của người này. Tin vừa bị thu hồi vẫn là `true` dù không đổi gì (233): người bấm không làm sai,
+   * trả lỗi thì họ bị ghi một lỗi thao tác ở trang Lỗi.
+   */
   acknowledge(userId: number, id: number): boolean {
     const outcome = this.deps.unitOfWork.run(() => this.deps.messages.markRead(userId, id));
     if (outcome === "changed") this.deps.signals.signal([MESSAGES_TOPIC], { userId });

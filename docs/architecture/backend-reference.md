@@ -89,7 +89,7 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 
 ### `contexts/messaging/`
 
-context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts` (`checkBody`: chuẩn hoá rồi đếm theo code point), `domain/recipients.ts` (`resolveRecipients`: ai nhận, ai bị bỏ qua); `application/` (`SendMessage`, `ListAudiences`, `SentMessages`, `MyMessages`, port `MessageRepository`, `RecipientDirectory`; use case tự phát `app.messages` có đích sau transaction, chỉ khi có gì đổi); `infrastructure/sqlite-message-repository.ts` là nơi duy nhất nhắc bảng `member_message*` (0057), trừ lệnh xoá của harness. `RecipientDirectory` cài ở composition root (`recipientDirectoryOf`). Luật L21: chỉ import chính nó và `shared/`, không log
+context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts` (`checkBody`: chuẩn hoá rồi đếm theo code point), `domain/recipients.ts` (`resolveRecipients`: ai nhận, ai bị bỏ qua); `application/` (`SendMessage`, `RecallMessage` (233), `ListAudiences`, `SentMessages`, `MyMessages`, port `MessageRepository`, `RecipientDirectory`; use case tự phát `app.messages` có đích sau transaction, chỉ khi có gì đổi); `infrastructure/sqlite-message-repository.ts` là nơi duy nhất nhắc bảng `member_message*` (0057, 0058), trừ lệnh xoá của harness. `RecipientDirectory` cài ở composition root (`recipientDirectoryOf`). Luật L21: chỉ import chính nó và `shared/`, không log
 
 ### `contexts/whats-new/`
 
@@ -114,7 +114,7 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 
 ### `server/messaging/messages-api.ts`
 
-(223, ADR-0087) Người nhận (`app`): `GET /api/messages/unread`, `GET /api/messages`, `PUT /api/messages/seen` (chỉ tin Thông tin), `POST /api/messages/:id/ack` (nút Đã hiểu). Admin (`admin`): `GET /api/admin/messages/audiences`, `GET /api/admin/messages?before=`, `GET /api/admin/messages/:id/recipients`, `POST /api/admin/messages`. Hợp đồng đầy đủ: spec 223. Ba route ghi nằm trong `SILENT_ROUTES`: use case tự báo đúng người
+(223, ADR-0087) Người nhận (`app`): `GET /api/messages/unread`, `GET /api/messages`, `PUT /api/messages/seen` (chỉ tin Thông tin), `POST /api/messages/:id/ack` (nút Đã hiểu). Admin (`admin`): `GET /api/admin/messages/audiences`, `GET /api/admin/messages?before=`, `GET /api/admin/messages/:id/recipients`, `POST /api/admin/messages`, `POST /api/admin/messages/:id/recall` (233). Hợp đồng đầy đủ: spec 223, 233. Bốn route ghi nằm trong `SILENT_ROUTES`: use case tự báo đúng người
 
 ### `server/monitoring/usage-api.ts`
 
@@ -349,7 +349,7 @@ Danh sách đủ và ngoại lệ của từng luật L1-L20 ở `apps/app/src/a
 
 ## Tín hiệu đẩy
 
-**Phát tín hiệu đẩy (052):** route ghi KHÔNG tự phát (ngoại lệ có tên: tin nhắn, 223, ADR-0087: ba route im lặng, use case phát có đích sau transaction); `createApiRouter` gọi `afterWrite` (`server/push/route-signals.ts`) sau 2xx của route `write`/`scoped`/`self` (`scoped` như `write`). Nguồn nền (poll, hàng đợi dịch) phát tín hiệu qua PushHub sau khi `UnitOfWork.run` trả về, không ghi socket trong transaction. Thêm chủ đề mới: cập nhật bảng D-3 trong spec 052 và `route-signals.test.ts`. Người nhận của chủ đề (`TopicAudience`, khai ở composition root): `admin`, `tool`, `target` (chỉ khi tín hiệu có đích) hoặc `toolTarget` (103: có đích → người đó nếu có tool; không đích → chỉ admin; dùng cho `translator.unread`). Route `self` 2xx phát có đích người gọi, nên chủ đề `toolTarget` chỉ tới các tab của chính người đó.
+**Phát tín hiệu đẩy (052):** route ghi KHÔNG tự phát (ngoại lệ có tên: tin nhắn, 223, 233, ADR-0087: bốn route im lặng, use case phát có đích sau transaction); `createApiRouter` gọi `afterWrite` (`server/push/route-signals.ts`) sau 2xx của route `write`/`scoped`/`self` (`scoped` như `write`). Nguồn nền (poll, hàng đợi dịch) phát tín hiệu qua PushHub sau khi `UnitOfWork.run` trả về, không ghi socket trong transaction. Thêm chủ đề mới: cập nhật bảng D-3 trong spec 052 và `route-signals.test.ts`. Người nhận của chủ đề (`TopicAudience`, khai ở composition root): `admin`, `tool`, `target` (chỉ khi tín hiệu có đích) hoặc `toolTarget` (103: có đích → người đó nếu có tool; không đích → chỉ admin; dùng cho `translator.unread`). Route `self` 2xx phát có đích người gọi, nên chủ đề `toolTarget` chỉ tới các tab của chính người đó.
 
 ## Đăng ký route và cổng phiên
 

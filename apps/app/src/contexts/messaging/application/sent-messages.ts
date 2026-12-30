@@ -16,10 +16,14 @@ export interface SentMessageView {
   readonly to: StoredTarget;
   readonly recipients: number;
   readonly read: number;
+  /** Đã thu hồi (233): lúc nào, và username người thu hồi (`null` khi tài khoản không còn). `null` = chưa thu hồi. */
+  readonly recalled: { readonly at: string; readonly by: string | null } | null;
 }
 
 export function sentMessageView(m: StoredMessage, people: readonly Person[]): SentMessageView {
-  return { id: m.id, level: m.level, body: m.body, sentAt: m.sentAt, sentBy: people.find((p) => p.userId === m.sentBy)?.username ?? null, to: m.to, recipients: m.recipients, read: m.read };
+  const usernameOf = (userId: number): string | null => people.find((p) => p.userId === userId)?.username ?? null;
+  const recalled = m.recalled && { at: m.recalled.at, by: usernameOf(m.recalled.by) };
+  return { id: m.id, level: m.level, body: m.body, sentAt: m.sentAt, sentBy: usernameOf(m.sentBy), to: m.to, recipients: m.recipients, read: m.read, recalled };
 }
 
 export interface RecipientView {
@@ -30,7 +34,7 @@ export interface RecipientView {
   readonly read: boolean;
 }
 
-/** Mục Đã gửi của admin (223): tin của mọi admin, và ai đã đọc. Không có giờ đọc. */
+/** Mục Đã gửi của admin (223): tin của mọi admin, kể cả tin đã thu hồi (233), và ai đã đọc. Không có giờ đọc. */
 export class SentMessages {
   constructor(private readonly deps: { messages: Pick<MessageRepository, "sent" | "find" | "recipientsOf">; directory: RecipientDirectory }) {}
 
