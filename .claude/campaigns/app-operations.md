@@ -25,7 +25,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
 | 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
 | 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | ✅ (story đóng) | 4d9289ee |
-| 6 | 221f báo trang web hỏng | Claude Code | đang làm | |
+| 6 | 221f báo trang web hỏng | Claude Code | đang làm (e2e nháp, chờ user duyệt khoá) | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |
 | 7 | 223b nhắn tin | duet | chờ | |

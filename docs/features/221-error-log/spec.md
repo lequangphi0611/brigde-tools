@@ -119,7 +119,7 @@ Scenario: AC-12 Báo hỏng thì im lặng
 | AC-5 | unit | `apps/app/src/server/monitoring/error-api.test.ts` | b |
 | AC-6 – AC-9 | unit | `apps/app/src/contexts/monitoring/application/record-errors.test.ts` | b |
 | AC-10 | unit | `apps/app/src/lifecycle.test.ts` | b |
-| AC-11, AC-12 | e2e | phần `f` viết và khoá | f |
+| AC-11, AC-12 | e2e | `e2e/specs/221-error-log.spec.ts` | f |
 
 ## Hợp đồng API
 `POST /api/client-errors` — `{ tool: "app", access: "self" }`, `Content-Type: application/json`, trần thân 512 byte.
@@ -203,3 +203,5 @@ Không.
 | 4 Implement | 2026-12-29 | Orchestrator tự viết (không giao `implementer`): model lỗi, migration 0054, `RecordErrors`, móc quanh route, `POST /api/client-errors`, bọc cổng Jira, các nơi tự báo, harness. Luật L17 thêm một ngoại lệ có tên cho lớp bọc cổng Jira |
 | 5 Verify | 2026-12-29 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR #59 chạy |
 | 6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 1 must-fix (móc đọc signal của request làm đứt kết nối của request kế tiếp khi thân bị từ chối lúc chưa đọc), 3 should-fix, 3 nit. Đã sửa hết, thêm test trên server HTTP thật; phần sửa do orchestrator tự soát, chưa review lại |
+| 1f Phạm vi phần f | 2026-12-30 | Không màn hình: bỏ bước 2, 5b, 5c. advisor: bỏ qua — ADR-0086 đã chốt. Làm rõ: tool là tool của màn đang mở (tải file hỏng thì của trang đang mở tới; trang cấu hình tính cho tool đó); không báo ResizeObserver loop, AbortError, lỗi từ file ngoài app |
+| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 8 test cho AC-11, AC-12, đỏ cả 8 vì web chưa báo. **Chưa khoá**, chờ user duyệt |

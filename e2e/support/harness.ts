@@ -397,6 +397,21 @@ export interface UsagePeak {
   at: string;
 }
 
+/** 221: một dòng chi tiết lỗi; `userId` là `null` khi lỗi không của ai, `source` là đường route, tên tiến trình hay vị trí trong file JS. */
+export interface ErrorEventRow {
+  day: string;
+  userId: number | null;
+  tool: string;
+  kind: "system" | "external" | "web" | "input";
+  code: string;
+  source: string;
+  firstAt: string;
+  lastAt: string;
+  count: number;
+}
+/** 221: số đếm lỗi của một ngày VN. */
+export type ErrorDayRow = Pick<ErrorEventRow, "day" | "userId" | "tool" | "kind" | "code" | "count">;
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -903,6 +918,12 @@ export class Harness {
   async usage(): Promise<{ days: UsageDay[]; peaks: UsagePeak[] }> {
     const res = await this.api.get("/__test__/usage");
     pushOk(res, "GET /__test__/usage");
+    return res.json();
+  }
+  /** 221: mọi lỗi từ lần `reset` gần nhất (ghi ngay các lỗi đang chờ rồi mới đọc), mới nhất trước. */
+  async errors(): Promise<{ events: ErrorEventRow[]; days: ErrorDayRow[] }> {
+    const res = await this.api.get("/__test__/errors");
+    pushOk(res, "GET /__test__/errors");
     return res.json();
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
