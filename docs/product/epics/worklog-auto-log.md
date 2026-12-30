@@ -116,3 +116,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 - 206: log bù trong 24 giờ, quá hạn thì báo (đã chốt 2026-12-30).
 
 Thứ tự chạy, quyền uỷ và trạng thái: file campaign `worklog-auto-log` trong `.claude/campaigns/`.
+
+## Đề xuất sau 207 (chưa đánh số, chưa chốt)
+- **Chọn từng dòng trong hộp log tay**, dòng "Đang giữ" không chọn sẵn. Nay hộp chỉ bỏ được cả ngày, nên log một dòng khác cùng ngày thì dòng vừa hoàn tác cũng lên lại Jira. Cần design.
+- **An toàn khi rollback**, nên xong trước lần deploy có migration kế tiếp (ADR-0077, Hệ quả): rollback tự tắt tự log sau khi khôi phục DB, vòng tự log đầu đợi qua health check, nút dừng chung cho admin, chuyển ngày vào cùng cổng với hoàn tác, chuyển ngày và hoàn tác báo sổ lỗi (221), chốt `PUT /drafts/:date` có khai `notUserAction` không.
