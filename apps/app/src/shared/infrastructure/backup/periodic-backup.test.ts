@@ -164,6 +164,17 @@ describe("PeriodicBackup: lỗi (156 AC-6, AC-7, AC-10)", () => {
     expect(s.changes()).toBe(1);
   });
 
+  it("221 lượt sao lưu hỏng được báo là lỗi hệ thống kèm mã; lượt tốt thì không", () => {
+    const reported: unknown[] = [];
+    let free = 1;
+    const s = setup({ freeBytes: () => free, errors: { report: (e) => void reported.push(e) } });
+    s.backup.run();
+    expect(reported).toEqual([{ kind: "system", tool: "app", code: "backup_failed", detail: "low_disk", source: "backup", userId: null }]);
+    free = 10_000 * MIB;
+    s.backup.run();
+    expect(reported).toHaveLength(1);
+  });
+
   it("ổ gần đầy: low_disk, không gọi snapshot, không tạo thư mục hay xoá gì; đủ chỗ thì chạy", () => {
     let free = 500 * MIB + 2 + 3 - 1; // app.db 2 byte + wal 3 byte
     const s = setup({ freeBytes: () => free });

@@ -15,6 +15,10 @@ export interface LifecycleDeps {
   readonly checkEnvironment?: (options: { shouldLog: () => boolean }) => Promise<unknown>;
   /** Trạm đẩy (052): đóng mọi luồng SSE trước khi đóng server HTTP để `server.close()` không chờ treo. */
   readonly pushHub?: { closeAll(): void };
+  /** Sổ lỗi của app (221): `stop` ghi nốt lỗi vừa xảy ra, ngay trước khi đóng DB. */
+  readonly errors?: { stop(): void };
+  /** Nhịp đo tốc độ và máy (222): `start` sau cùng, `stop` ghi nốt số đang gộp trong RAM, trước khi đóng DB. Ở app fake thì `start` không làm gì. */
+  readonly speed?: { start(): void; stop(): void };
   readonly storage: { close(): void };
   /** Khoá một instance (007a, chỉ nhánh thật); nhả sau khi đóng DB. */
   readonly instanceLock?: { release(): void };
@@ -39,7 +43,7 @@ export function formatListenError(error: unknown, port: number): string {
 }
 
 export interface Lifecycle {
-  /** Gọi khi server đã bind cổng: recover → worker.start → toastDispatcher.start → scheduler.start → periodicBackup.start → kiểm môi trường (không chờ). Chế độ fake (không có worker/scheduler): không làm gì. */
+  /** Gọi khi server đã bind cổng: recover → worker.start → toastDispatcher.start → scheduler.start → periodicBackup.start → catchupMemos.recover → speed.start → kiểm môi trường (không chờ). Chế độ fake (không có worker/scheduler): không làm gì. */
   onListening(): void;
   /** Gọi khi server lỗi bind cổng: in một dòng FAIL, đóng DB, thoát 1; không recover/worker/scheduler. */
   onServerError(error: unknown, port: number): void;
@@ -70,6 +74,8 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
       if (announceStop && deps.translationWorker) swallow(() => log(formatQueueStopLine({ running: deps.translationWorker!.running() })));
       swallow(() => deps.pushHub?.closeAll());
       swallow(closeServer);
+      swallow(() => deps.speed?.stop());
+      swallow(() => deps.errors?.stop());
       swallow(() => deps.storage.close());
       swallow(() => deps.instanceLock?.release());
       drain(() => exit(exitCode));
@@ -119,6 +125,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
       deps.scheduler?.start();
       deps.periodicBackup?.start();
       deps.catchupMemos?.recover();
+      deps.speed?.start();
       startEnvironmentCheck();
     },
     onServerError(error, port) {

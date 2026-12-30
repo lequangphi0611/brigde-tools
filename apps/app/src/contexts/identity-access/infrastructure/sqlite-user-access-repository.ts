@@ -18,12 +18,14 @@ export class SqliteUserAccessRepository implements UserAccessRepository {
 
   replaceGrants(userId: UserId, grants: readonly ToolGrant[], at: string): void {
     const { raw } = this.db;
+    const rows = raw.prepare("SELECT tool, granted_at FROM user_tool_grant WHERE user_id = ?").all(userId) as Array<{ tool: string; granted_at: string }>;
+    const grantedAt = new Map(rows.map((r) => [r.tool, r.granted_at]));
     raw.prepare("DELETE FROM user_project_grant WHERE user_id = ?").run(userId);
     raw.prepare("DELETE FROM user_tool_grant WHERE user_id = ?").run(userId);
     const addTool = raw.prepare("INSERT INTO user_tool_grant (user_id, tool, granted_at) VALUES (?, ?, ?)");
     const addProject = raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (?, ?, ?)");
     for (const g of grants) {
-      addTool.run(userId, g.tool, at);
+      addTool.run(userId, g.tool, grantedAt.get(g.tool) ?? at);
       for (const p of g.projects ?? []) addProject.run(userId, g.tool, p);
     }
   }

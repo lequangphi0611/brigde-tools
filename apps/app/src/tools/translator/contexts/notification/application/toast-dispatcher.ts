@@ -1,4 +1,5 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import { ToastFailure, type Notifier } from "../../../shared/ports/notifier.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { buildIssueToast } from "../domain/build-issue-toast.ts";
@@ -18,6 +19,8 @@ export interface ToastDispatcherDeps {
   readonly log: (line: string) => void;
   /** Phân loại lỗi lưu trữ (lắp ở composition root): `undefined` = không phải lỗi lưu trữ. */
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
+  /** Báo toast hỏng (221). */
+  readonly errors?: ErrorReporter;
   /** Đồng hồ đo thời gian gửi (ms); mặc định `performance.now`. */
   readonly elapsedClock?: () => number;
   /** Thời gian tối đa `stop()` chờ lần gửi đang chạy (mặc định bằng timeout gửi, 15 giây). */
@@ -137,11 +140,17 @@ export class ToastDispatcher {
       this.logStorage(e);
       return true;
     }
+    if (failure) this.reportFailure(failure.reason);
     log(failure ? formatToastFailLine({ kind: record.kind, ...failure }) : formatToastOkLine({ kind: record.kind, ms }));
     return true;
   }
 
+  private reportFailure(detail: string): void {
+    this.deps.errors?.report({ kind: "system", tool: "translator", code: "toast_failed", detail, source: "toast", userId: null });
+  }
+
   private logStorage(e: unknown): void {
+    this.reportFailure("storage");
     try {
       const info = this.deps.classifyStorageError(e);
       this.deps.log(formatToastStorageLine(info?.sqliteCode !== undefined ? { sqliteCode: info.sqliteCode } : {}));

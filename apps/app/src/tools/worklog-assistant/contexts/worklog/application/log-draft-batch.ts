@@ -1,4 +1,5 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import type { JiraGateway, JiraIdentity, JiraWhoAmI, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
 import { editExampleOf } from "../domain/edit-example.ts";
@@ -78,6 +79,8 @@ export interface LogDraftBatchDeps {
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   readonly log: (line: string) => void;
+  /** Báo dòng Jira từ chối và dòng không lưu được (221): route vẫn trả 200. Jira không trả lời thì cổng Jira tự báo. */
+  readonly errors?: ErrorReporter;
   /** Đồng hồ đơn điệu (ms) cho hạn tổng và trường `ms` của dòng log; mặc định `performance.now`. */
   readonly elapsedMs?: () => number;
 }
@@ -99,6 +102,8 @@ function startsOf(command: LogDraftBatchCommand): ReadonlyMap<number, number> | 
   return out.size === command.starts.length && out.size === command.entryIds.length && command.entryIds.every((id) => out.has(id)) ? out : null;
 }
 
+/** Jira trả lời và từ chối chính dòng này hoặc token này. */
+const REFUSED_LINE: ReadonlySet<LogLineError["kind"]> = new Set<LogLineError["kind"]>(["rejected", "forbidden", "not_found", "unauthorized"]);
 const VERIFY_CODE = { check_day: "day", check_author: "author" } as const;
 
 /**
@@ -241,6 +246,7 @@ export class LogDraftBatch {
         this.safeLog(jiraLine.worklogWrite(userId, write, elapsed() - writeStarted));
         const failure = writeFailureOf(write);
         if (failure.stop === "unauthorized") this.deps.credentials.reportUnauthorized(credential);
+        if (REFUSED_LINE.has(failure.error.kind)) this.deps.errors?.report({ kind: "input", tool: "worklog-assistant", code: "worklog_refused", detail: failure.error.kind, userId });
         results.push({ ...base, status: failure.status, error: withoutEmptyMessages(failure.error) });
         stopped = failure.stop;
         continue;
@@ -295,6 +301,7 @@ export class LogDraftBatch {
           ...(checks.length > 0 ? { warnings: checks } : {}),
         };
       } catch {
+        this.deps.errors?.report({ kind: "system", tool: "worklog-assistant", code: "worklog_not_saved", userId });
         results.push({ ...base, status: "uncertain", error: { kind: "storage" } });
         stopped = "storage";
         continue;

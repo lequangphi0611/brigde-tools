@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
-import { BODY_OPTIONAL_MAX_BYTES, createApiRouter, jsonBodyOf } from "./api-route.ts";
+import { afterWrites, BODY_OPTIONAL_MAX_BYTES, createApiRouter, jsonBodyOf } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
 import { ADMIN_ONLY_TOOLS, GRANTABLE_TOOLS, KNOWN_TOOLS, SCOPED_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
@@ -344,6 +344,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/account/ai-key/in-use", "app", "read", ""],
       ["GET", "/api/whats-new", "app", "read", ""],
       ["PUT", "/api/whats-new/seen", "app", "self", ""],
+      ["POST", "/api/usage", "app", "self", ""],
+      ["POST", "/api/client-errors", "app", "self", ""],
       ["GET", "/api/invites/:token", "app", "read", "public"],
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],
@@ -578,5 +580,24 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     const flavor = apiTable.find((r) => r.path === "/api/worklog-assistant/jira-flavor");
     expect(flavor).toMatchObject({ method: "GET", tool: "worklog-assistant", access: "read" });
     expect(flavor?.adminOnly ?? false).toBe(false);
+  });
+});
+
+describe("220 móc sau route ghi và notUserAction", () => {
+  it("móc đầu ném: móc sau vẫn chạy, response đã thành công giữ nguyên", async () => {
+    const ran: string[] = [];
+    const app = new Hono();
+    const boom = (): void => {
+      throw new Error("x");
+    };
+    const api = createApiRouter(app, { afterWrite: afterWrites(boom, (_c, route) => ran.push(route.path)) });
+    api.route("POST", "/api/x", { tool: "todo", access: "self" }, (c) => c.json({ ok: true }, 201));
+    const res = await app.request("/api/x", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    expect([res.status, ran]).toEqual([201, ["/api/x"]]);
+  });
+
+  it("notUserAction trên route read → ném lúc dựng", () => {
+    const api = createApiRouter(new Hono());
+    expect(() => api.route("GET", "/api/x", { tool: "todo", access: "read", notUserAction: true }, (c) => c.json({}))).toThrow("notUserAction");
   });
 });

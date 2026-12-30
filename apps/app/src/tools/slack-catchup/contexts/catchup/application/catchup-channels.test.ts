@@ -133,6 +133,10 @@ describe("175 AC-4 một workspace hỏng", () => {
     results.delete(2);
     expect(await build({ slack: endless(CHANNEL_LIST_DEADLINE_MS / 4) }).list(PHI)).toMatchObject({ sources: [{ state: "failed", reason: "timeout" }, {}, {}], channels: [] });
     at = 0;
+    const errors: unknown[] = [];
+    await build({ slack: endless(CHANNEL_LIST_DEADLINE_MS / MAX_CHANNEL_LIST_PAGES / 2), errors: { report: (e) => void errors.push(e) } }).list(PHI);
+    expect(errors[0]).toEqual({ kind: "system", tool: "slack-catchup", code: "channel_list_failed", detail: "too_many_channels", userId: PHI }); // 221: giới hạn của app
+    at = 0;
     expect(await build({ slack: endless(CHANNEL_LIST_DEADLINE_MS / MAX_CHANNEL_LIST_PAGES / 2) }).list(PHI)).toMatchObject({ sources: [{ state: "failed", reason: "too_many_channels" }, {}, {}], channels: [] });
   });
 

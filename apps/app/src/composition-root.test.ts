@@ -1000,6 +1000,22 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     third.deps.storage.close();
   });
 
+  it("229 AC-2: issue đã đóng từ trước được đặt 'Đóng từ lúc' ở lần khởi động đầu, lần sau giữ nguyên và không in", () => {
+    const first = bootNoProject({ project: { owner: "o", number: 1 } });
+    first.deps.storage.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I', 'org:o/1', 't', 1, 1)").run();
+    first.deps.storage.close();
+    const since = (deps: typeof first.deps) => (deps.storage.raw.prepare("SELECT closed_since FROM issue").get() as { closed_since: string | null }).closed_since;
+    const second = bootNoProject({ project: { owner: "o", number: 1 } });
+    expect(second.lines).toContain("[tracking] CLOSED_SINCE_STARTED count=1");
+    const at = since(second.deps);
+    expect(at).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+    second.deps.storage.close();
+    const third = bootNoProject({ project: { owner: "o", number: 1 } });
+    expect(third.lines.some((l) => l.startsWith("[tracking]"))).toBe(false);
+    expect(since(third.deps)).toBe(at);
+    third.deps.storage.close();
+  });
+
   it("AC-7 nhánh thật: onboarding theo AppConfig.project và configFile tuyệt đối", () => {
     const a = bootNoProject();
     expect(a.deps.queries.onboarding.get()).toEqual({ hasProject: false, configFile: path.join(dir, "config.json") });

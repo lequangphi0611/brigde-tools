@@ -318,8 +318,38 @@ describe("migration 0008 + read state (006b)", () => {
       expect(repo.listBoardsOf(["B"])[0]).toMatchObject({ projectActive: false });
       repo.setOnBoard(ref2.id, ["B"]);
       expect(repo.listBoardsOf(["A", "B"]).filter((b) => b.projectId === ref2.id).map((b) => [b.issueId, b.onBoard])).toEqual([["A", false], ["B", true]]);
-      repo.setIssueClosed("A", true);
+      repo.setIssueClosed("A", true, "2026-12-03T00:00:00.000Z");
       expect(repo.getIssue("A")?.closed).toBe(true);
+    });
+
+    it("229 đóng từ lúc: giữ mốc đầu tiên khi còn đóng, mở lại thì xoá, đóng lần nữa lấy mốc mới", () => {
+      const [t1, t2, t3] = ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z", "2026-12-03T00:00:00.000Z"] as const;
+      repo.saveIssue(issue({ id: "A" }));
+      expect(repo.getIssue("A")).not.toHaveProperty("closedSince");
+      repo.setIssueClosed("A", true, t1);
+      repo.setIssueClosed("A", true, t2);
+      expect(repo.getIssue("A")).toMatchObject({ closed: true, closedSince: t1 });
+      // Tải lại nội dung hay tiến mốc của issue đang đóng: không đụng "Đóng từ lúc", kể cả khi bên gọi đưa giá trị khác.
+      repo.saveIssue({ ...issue({ id: "A", closed: true }), closedSince: t2 });
+      expect(repo.getIssue("A")?.closedSince).toBe(t1);
+      repo.setIssueClosed("A", false, t2);
+      expect(repo.getIssue("A")).not.toHaveProperty("closedSince");
+      repo.setIssueClosed("A", true, t3);
+      expect(repo.getIssue("A")?.closedSince).toBe(t3);
+      // `refresh` ghi issue mở lại bằng `saveIssue`.
+      repo.saveIssue(issue({ id: "A", closed: false }));
+      expect(repo.getIssue("A")).not.toHaveProperty("closedSince");
+    });
+
+    it("229 startClosedSince: chỉ đặt cho issue đang đóng chưa có mốc; chạy lại không đổi gì", () => {
+      const [t1, t2, t3] = ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z", "2026-12-03T00:00:00.000Z"] as const;
+      repo.saveIssue(issue({ id: "OLD", closed: true }));
+      repo.saveIssue(issue({ id: "OPEN" }));
+      repo.saveIssue(issue({ id: "KNOWN" }));
+      repo.setIssueClosed("KNOWN", true, t1);
+      expect(repo.startClosedSince(t2)).toBe(1);
+      expect(repo.startClosedSince(t3)).toBe(0);
+      expect(["OLD", "OPEN", "KNOWN"].map((id) => repo.getIssue(id)?.closedSince)).toEqual([t2, undefined, t1]);
     });
   });
 });

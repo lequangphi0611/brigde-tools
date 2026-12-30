@@ -317,7 +317,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
   });
 
   // Response giữ đúng `{ baseUrl, insecure }` (088; e2e đã khoá so `toEqual`), kể cả khi có `flavor` (102 D-2).
-  api.route("PUT", `${base}/admin/jira`, { tool, access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES }, async (c: Context) => {
+  api.route("PUT", `${base}/admin/jira`, { tool, access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES, notUserAction: true }, async (c: Context) => {
     const parsed = baseUrlSchema.safeParse(await jsonBodyOf(c));
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     const { baseUrl, flavor } = parsed.data;
@@ -327,7 +327,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
   });
 
   // Kiểm tra không lưu gì (D-2). `write` vì gọi hệ ngoài; signal của request huỷ lời gọi Jira khi trình duyệt đóng kết nối.
-  api.route("POST", `${base}/admin/jira/check`, { tool, access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES }, async (c: Context) => {
+  api.route("POST", `${base}/admin/jira/check`, { tool, access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES, notUserAction: true }, async (c: Context) => {
     const parsed = checkSchema.safeParse(await jsonBodyOf(c));
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     const { baseUrl } = parsed.data;
@@ -381,7 +381,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     return c.json({ links: deps.listJiraLinks.list() });
   });
 
-  api.route("DELETE", `${base}/admin/links/:userId`, { tool, access: "write", maxBodyBytes: MAX_EMPTY_BODY_BYTES }, async (c: Context) => {
+  api.route("DELETE", `${base}/admin/links/:userId`, { tool, access: "write", maxBodyBytes: MAX_EMPTY_BODY_BYTES, notUserAction: true }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const raw = c.req.param("userId") ?? "";
     if (!USER_ID.test(raw) || (await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);

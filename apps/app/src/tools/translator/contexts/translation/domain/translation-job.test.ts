@@ -6,7 +6,7 @@ const MEM: TranslationRequester = { userId: 7, keyRule: "requester" };
 const MEM2: TranslationRequester = { userId: 8, keyRule: "requester" };
 
 const job = (over: Partial<TranslationJob> = {}): TranslationJob => ({
-  id: 1, projectId: "p", issueId: "A", status: "queued", priority: 1, attempts: 0, nextAttemptAt: null, lastError: null,
+  id: 1, projectId: "p", issueId: "A", status: "queued", priority: 1, attempts: 0, nextAttemptAt: null, waitingSince: "2026-11-20T10:00:00.000Z", lastError: null,
   createdAt: "2026-11-20T10:00:00.000Z", updatedAt: "2026-11-20T10:00:00.000Z", startedAt: null, cancelRequestedAt: null,
   requester: null, lastKeySource: null, items: [{ contentId: "comment:c1", reason: "new_comment" }], ...over,
 });
@@ -199,5 +199,23 @@ describe("116 AC-16 người yêu cầu trên job (bảng D-3)", () => {
     const ran = job({ status: "failed", lastError: "timeout", lastKeySource: "cli", requester: MEM });
     expect(applyChange(ran, [{ contentId: "c9", reason: "new_comment" }], "t").lastKeySource).toBe("cli");
     expect(applyRequest(ran, ["a"], "t", MEM).lastKeySource).toBe("cli");
+  });
+});
+
+describe("waitingSince (222)", () => {
+  const NOW = "2026-11-20T12:00:00.000Z";
+  const CREATED = "2026-11-20T10:00:00.000Z";
+  const items = [{ contentId: "comment:c2", reason: "edited" as const }];
+
+  it("thay đổi gộp vào job đang chờ không làm job chờ lại từ đầu; job lỗi được mở lại thì chờ từ lúc mở", () => {
+    expect(applyChange(job(), items, NOW).waitingSince).toBe(CREATED);
+    expect(applyRequest(job(), ["comment:c1"], NOW, ADMIN).waitingSince).toBe(CREATED);
+    expect(applyChange(job({ status: "failed" }), items, NOW).waitingSince).toBe(NOW);
+    expect(applyRequest(job({ status: "failed" }), ["comment:c1"], NOW, ADMIN).waitingSince).toBe(NOW);
+  });
+
+  it("gộp job hẹn thử lại: theo giờ hẹn nếu muộn hơn, vì job gộp cũng phải đợi tới giờ đó", () => {
+    expect(mergeRetried(job(), job({ id: 2, nextAttemptAt: NOW }), CREATED).waitingSince).toBe(NOW);
+    expect(mergeRetried(job({ waitingSince: NOW }), job({ id: 2, nextAttemptAt: null }), CREATED).waitingSince).toBe(NOW);
   });
 });

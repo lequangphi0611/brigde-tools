@@ -67,6 +67,8 @@ export interface TranslationJob {
   readonly priority: number;
   readonly attempts: number;
   readonly nextAttemptAt: string | null; // null = chạy được ngay
+  /** (222) Chạy được từ lúc nào, để đo thời gian chờ tới lượt: lúc vào hàng, lúc job lỗi được mở lại, hoặc giờ hẹn thử lại. Không ảnh hưởng thứ tự lấy job. */
+  readonly waitingSince: string;
   readonly lastError: JobErrorCode | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -131,7 +133,7 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
     items,
     priority: jobPriority(items),
     updatedAt: occurredAt,
-    ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null } : {}),
+    ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null, waitingSince: occurredAt } : {}),
     ...(dropOld ? { lastError: null } : {}),
     // Bỏ cả nguồn key của lần chạy trước (key riêng của người cũ): Hàng đợi hiện "Chưa chọn key" tới lần chạy kế tiếp.
     ...(reopened && isKeyErrorCode(job.lastError) ? { requester: null, lastKeySource: null } : {}),
@@ -164,7 +166,7 @@ export function applyRequest(job: TranslationJob, contentIds: readonly string[],
     updatedAt: occurredAt,
     requester: contentIds.length > 0 ? requester : job.requester,
     ...(contentIds.length > 0 && !sameRequester(job.requester, requester) ? { lastKeySource: null } : {}),
-    ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null, lastError: null } : {}),
+    ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null, lastError: null, waitingSince: occurredAt } : {}),
   };
 }
 
@@ -183,6 +185,7 @@ export function mergeRetried(target: TranslationJob, retried: TranslationJob, no
     priority: jobPriority(items),
     attempts: Math.max(target.attempts, retried.attempts),
     nextAttemptAt: later(target.nextAttemptAt, retried.nextAttemptAt),
+    waitingSince: later(target.waitingSince, retried.nextAttemptAt) ?? target.waitingSince,
     lastError: retried.lastError ?? target.lastError,
     requester: target.requester ?? retried.requester,
     updatedAt: now,

@@ -3,6 +3,7 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import { noChangeSignals, type ChangeSignals } from "../../../../../shared/ports/change-signals.port.ts";
 import { SIGNAL_JOB_CHANGED } from "../../../shared/change-topics.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
+import type { ErrorReporter } from "../../../../../shared/ports/error-reporter.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { classifyJobError, retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
 import type { EngineRunRecord } from "../domain/engine-run-record.ts";
@@ -10,6 +11,7 @@ import type { ContentTranslation, JobErrorCode, JobItem, JobKeySource, Translati
 import type { TranslationProviderId } from "../domain/translation-provider.ts";
 import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
 import type { IssueContentReader } from "./issue-content-reader.port.ts";
+import { translateErrorOf } from "./translate-errors.ts";
 import { formatQueueStartLine, formatTranslateLine, type TranslateOutcome, type TranslationReport } from "./translate-line.ts";
 import type { QueuePauseStore } from "./queue-pause-store.port.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
@@ -49,6 +51,10 @@ export interface TranslationWorkerDeps {
   readonly schedule?: (fn: () => void, delayMs: number) => () => void;
   /** Báo cho UI khi job đổi trạng thái (052): nhận chạy, xong, lỗi, hẹn thử lại, huỷ, bỏ. Chỉ ghi nhận trong bộ nhớ. */
   readonly signals?: ChangeSignals;
+  /** Báo job hỏng và lỗi của chính worker (221). */
+  readonly errors?: ErrorReporter;
+  /** Một job vừa tới lượt sau khi chờ chừng này (222). Chỉ ghi nhận trong bộ nhớ, không ném. */
+  readonly onJobStarted?: (waitedMs: number) => void;
 }
 
 /** Phần đuôi dòng `[translate]` của một lần chạy: provider (071) + người yêu cầu, nguồn key (116, D-5). */
@@ -61,6 +67,8 @@ const runTail = (job: TranslationJob, state: RunState): { provider?: Translation
 const MIN_ARM_MS = 1_000;
 /** Nhịp an toàn và trần của timer: bù lần bơm bị lỡ (lỗi lưu trữ, đồng hồ nhảy, máy ngủ). */
 const MAX_ARM_MS = 60_000;
+/** Vòng lặp im lâu hơn thế này thì máy đã ngủ: lần bơm luôn cách nhau không quá `MAX_ARM_MS`. */
+const ASLEEP_MS = 2 * MAX_ARM_MS;
 
 const defaultSchedule: NonNullable<TranslationWorkerDeps["schedule"]> = (fn, delayMs) => {
   const handle = setTimeout(fn, delayMs);
@@ -81,6 +89,9 @@ export class TranslationWorker {
   private readonly controllers = new Map<number, AbortController>();
   private cancelTimer: (() => void) | null = null;
   private nudgeHandle: NodeJS.Immediate | null = null;
+  /** (222) Hàng đợi chạy liên tục từ lúc này (epoch ms): thời gian chờ không gồm lúc app tắt, máy ngủ hay hàng đợi bị tạm dừng. */
+  private openSince = -Infinity;
+  private lastPumpAt = -Infinity;
 
   constructor(private readonly deps: TranslationWorkerDeps) {
     // Delay 0 làm job lỗi được lấy lại ngay trong cùng `drain()` (vòng lặp vô hạn).
@@ -145,6 +156,7 @@ export class TranslationWorker {
     if (this.looping) return;
     this.looping = true;
     this.stopped = false;
+    this.openSince = this.lastPumpAt = this.deps.clock.now().getTime();
     this.pump();
     this.arm();
   }
@@ -193,13 +205,45 @@ export class TranslationWorker {
     }, delay);
   }
 
+  /** (222) Lần bơm trước cách quá xa thì máy vừa ngủ dậy: thời gian chờ tính lại từ bây giờ. Gọi trước mọi lần tính thời gian chờ. */
+  private trackSleep(): void {
+    const now = this.deps.clock.now().getTime();
+    if (this.looping && now - this.lastPumpAt > ASLEEP_MS) this.openSince = now;
+    this.lastPumpAt = now;
+  }
+
+  private waitedMs(since: string, now: number): number {
+    return Math.max(0, now - Math.max(Date.parse(since), this.openSince));
+  }
+
+  private reportWait(job: TranslationJob): void {
+    try {
+      this.deps.onJobStarted?.(this.waitedMs(job.waitingSince, Date.parse(job.startedAt ?? job.waitingSince)));
+    } catch {
+      // số đo không bao giờ làm hỏng worker
+    }
+  }
+
+  /** (222) Job chạy được mà chưa tới lượt đã chờ lâu nhất bao lâu (ms); `null` khi không có, hoặc hàng đợi đang tạm dừng hay đã dừng. Không đổi hàng đợi. */
+  longestWaitMs(): number | null {
+    if (this.stopped || this.isPaused()) return null;
+    this.trackSleep(); // máy ngủ dậy thì nhịp hỏi có thể tới trước lần bơm
+    const now = this.deps.clock.now();
+    const since = this.deps.repository.longestWaitingSince(now.toISOString());
+    return since === undefined ? null : this.waitedMs(since, now.getTime());
+  }
+
   /** Lấp đầy slot rảnh bằng job chạy được ngay; không đợi job chạy xong. */
   pump(): void {
     if (this.stopped) return;
     const { repository, unitOfWork, clock } = this.deps;
+    this.trackSleep();
     for (;;) {
+      if (this.isPaused()) {
+        this.openSince = clock.now().getTime();
+        return;
+      }
       if (this.inFlight.size >= this.slots()) return;
-      if (this.isPaused()) return;
       let job: TranslationJob | undefined;
       try {
         job = unitOfWork.run(() => repository.claimNext(clock.now().toISOString()));
@@ -208,6 +252,7 @@ export class TranslationWorker {
         return;
       }
       if (!job) return;
+      this.reportWait(job);
       this.signalJobChanged(); // job vừa sang `running`
       const running = this.run(job).finally(() => {
         this.inFlight.delete(running);
@@ -277,7 +322,7 @@ export class TranslationWorker {
     else if (outcome.kind === "retry" || outcome.kind === "wait") this.tally.retried++;
     else if (outcome.kind === "fail") this.tally.failed++;
     else if (outcome.kind === "skip" || outcome.kind === "cancel") this.tally.skipped++;
-    this.safeLog(formatTranslateLine(outcome));
+    this.announce(outcome);
   }
 
   /**
@@ -292,10 +337,12 @@ export class TranslationWorker {
     }
   }
 
-  /** `log` ném lỗi không bao giờ làm worker dừng hay sinh unhandled rejection. */
-  private safeLog(line: string): void {
+  /** Dòng `[translate]` và báo lỗi (221). `log` ném lỗi không bao giờ làm worker dừng hay sinh unhandled rejection. */
+  private announce(outcome: TranslateOutcome): void {
+    const error = translateErrorOf(outcome);
+    if (error !== null) this.deps.errors?.report(error);
     try {
-      this.deps.log(line);
+      this.deps.log(formatTranslateLine(outcome));
     } catch {
       // nuốt
     }
@@ -304,9 +351,7 @@ export class TranslationWorker {
   /** Lỗi của chính worker (DB, event handler): không dừng vòng lặp; job có thể ở `running` tới lần khôi phục sau. */
   private logError(e: unknown): void {
     const storage = this.deps.classifyStorageError(e);
-    this.safeLog(
-      formatTranslateLine(storage ? { kind: "storage", ...(storage.sqliteCode !== undefined ? { sqliteCode: storage.sqliteCode } : {}) } : { kind: "internal" }),
-    );
+    this.announce(storage ? { kind: "storage", ...(storage.sqliteCode !== undefined ? { sqliteCode: storage.sqliteCode } : {}) } : { kind: "internal" });
   }
 
   /**

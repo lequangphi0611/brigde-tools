@@ -56,6 +56,20 @@ describe("installSessionExpiryInterceptor", () => {
     expect(cb).not.toHaveBeenCalled();
   });
 
+  it("không gọi khi /api/usage nhận 401 (220: tín hiệu nền hỏng thì im lặng)", async () => {
+    cb.mockClear();
+    stub.mockResolvedValueOnce(json(401, { error: "unauthenticated" }));
+    await fetch("/api/usage", { method: "POST" });
+    expect(cb).not.toHaveBeenCalled();
+  });
+
+  it("không gọi khi /api/client-errors nhận 401 (221)", async () => {
+    cb.mockClear();
+    stub.mockResolvedValueOnce(json(401, { error: "unauthenticated" }));
+    await fetch("/api/client-errors", { method: "POST" });
+    expect(cb).not.toHaveBeenCalled();
+  });
+
   it("403 forbidden từ /api/* gọi callback quyền, thân vẫn đọc được; 403 khác hoặc URL ngoài thì không", async () => {
     const access = vi.fn();
     onAccessLost(access);

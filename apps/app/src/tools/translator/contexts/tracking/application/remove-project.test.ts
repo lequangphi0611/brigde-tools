@@ -112,6 +112,9 @@ describe("RemoveProject (120a AC-10)", () => {
     ]);
     expect(repo.getIssue("I_BOTH")?.closed).toBe(false);
     expect(repo.getIssue("I_CLOSE")?.closed).toBe(true);
+    // 229: đóng hiệu lực vì board đang mở nó vừa bị gỡ → tính từ lúc gỡ.
+    expect(repo.getIssue("I_CLOSE")?.closedSince).toBe(NOW);
+    expect(repo.getIssue("I_BOTH")).not.toHaveProperty("closedSince");
     for (const table of ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_interest", "issue_inbox_pin"] as const) {
       expect(rows(table, "I_BOTH"), table).toBeGreaterThan(0);
     }

@@ -26,6 +26,9 @@ export const ADMIN_ONLY_TOOLS: readonly string[] = ["slack-catchup"];
 /** (116, ADR-0053) Tool được khai route `scoped`: tool cấp được có `scope: "project"` (hôm nay chỉ `translator`). */
 export const SCOPED_TOOLS: readonly string[] = GRANTABLE_TOOLS.filter((t) => t.scope === "project").map((t) => t.id);
 
+/** (220, ADR-0086) Tool được đếm lượt dùng: mọi tool có màn hình riêng. Không gồm `app` (Tài khoản) và khu Quản trị. */
+export const USAGE_TOOLS: readonly string[] = [...GRANTABLE_TOOLS.map((t) => t.id), ...ADMIN_ONLY_TOOLS];
+
 /** Mọi `tool` hợp lệ trong metadata route. */
 export const KNOWN_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id), ...SYSTEM_TOOLS, ...ADMIN_ONLY_TOOLS];
 
