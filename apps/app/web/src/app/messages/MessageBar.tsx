@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatTime } from "../../shared/lib/format-time.ts";
 import { Button } from "../../shared/ui/Button.tsx";
-import { IconWarn } from "../../shared/ui/Icons.tsx";
+import { IconChat } from "../../shared/ui/Icons.tsx";
 import type { MessageDto } from "./api.ts";
 import { messageCopy } from "./message-copy.ts";
 import { barOf, SWITCH_LOCK_MS, switchLocked } from "./message-logic.ts";
@@ -62,20 +62,22 @@ function BarView({ message, others, locked, failed, onAck }: BarViewProps) {
   }, []);
   return (
     <section ref={ref} className={styles.bar} data-testid="message-bar" data-message-id={message.id} aria-label={messageCopy.barRegion}>
-      <span className={styles.icon}>
-        <IconWarn />
-      </span>
-      <div className={styles.content}>
-        <p className={`${styles.head} t-body`} role="status">
-          {/* `key`: tin kế cùng phút có chữ giống hệt, phải là nút DOM mới thì trình đọc mới báo. */}
-          <span key={message.id}>{messageCopy.barHead(formatTime(message.sentAt))}</span>
-        </p>
-        <BarBody key={message.id} body={message.body} />
-        {failed ? (
-          <p className={`${styles.error} t-body`} role="alert" data-testid="message-bar-error">
-            {messageCopy.ackError}
+      <div className={styles.text}>
+        <span className={styles.icon}>
+          <IconChat />
+        </span>
+        <div className={styles.content}>
+          <p className={`${styles.head} t-body`} role="status">
+            {/* `key`: tin kế cùng phút có chữ giống hệt, phải là nút DOM mới thì trình đọc mới báo. */}
+            <span key={message.id}>{messageCopy.barHead(formatTime(message.sentAt))}</span>
           </p>
-        ) : null}
+          <BarBody key={message.id} body={message.body} />
+          {failed ? (
+            <p className={`${styles.error} t-body`} role="alert" data-testid="message-bar-error">
+              {messageCopy.ackError}
+            </p>
+          ) : null}
+        </div>
       </div>
       <div className={styles.actions}>
         {others > 0 ? (

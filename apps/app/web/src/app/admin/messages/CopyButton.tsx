@@ -9,12 +9,13 @@ interface CopyButtonProps {
   readonly testId: string;
   readonly text: string;
   readonly disabled?: boolean;
+  readonly variant?: "primary" | "secondary";
   /** Phần tử để chọn sẵn chữ khi clipboard bị chặn. Vắng thì hiện một ô chứa `text` rồi chọn sẵn. */
   readonly getTarget?: () => HTMLElement | null;
 }
 
 /** Nút chép kèm dòng báo (223): "Đã sao chép", hoặc chọn sẵn chữ và nhắc Ctrl+C khi không chép được (HTTP qua LAN). */
-export function CopyButton({ label, testId, text, disabled = false, getTarget }: CopyButtonProps) {
+export function CopyButton({ label, testId, text, disabled = false, variant = "secondary", getTarget }: CopyButtonProps) {
   const box = useRef<HTMLTextAreaElement>(null);
   const { state, copy, reset } = useCopy(() => getTarget?.() ?? null);
   useEffect(reset, [text]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -24,10 +25,10 @@ export function CopyButton({ label, testId, text, disabled = false, getTarget }:
   }, [ownBox]);
   return (
     <>
-      <Button data-testid={testId} disabled={disabled} onClick={() => void copy(text)}>
+      <Button variant={variant} data-testid={testId} disabled={disabled} onClick={() => void copy(text)}>
         {label}
       </Button>
-      <span className="t-meta" role="status">
+      <span className={`${styles.copyStatus} t-meta`} role="status">
         {state === "copied" ? composeCopy.copied : state === "fallback" ? composeCopy.copyFallback : ""}
       </span>
       {ownBox ? (

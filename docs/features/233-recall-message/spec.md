@@ -132,7 +132,7 @@ Canvas, trang Nhắn tin, mục Đã gửi, hộp "Ai chưa đọc", component v
 
 ### Nút và hộp hỏi lại
 - Mỗi tin chưa thu hồi có nút "Thu hồi" dạng ghost, cạnh "Ai chưa đọc".
-- Bấm mở `recall-dialog` (`ConfirmDialog`, nút xác nhận kiểu danger): trích tin 3 dòng, số người nhận, số đã đọc, câu không hoàn tác. Focus đầu ở "Để nguyên". Esc như "Để nguyên": không gọi API, tin không đổi, focus về nút Thu hồi.
+- Bấm mở `recall-dialog` (`ConfirmDialog`, nút xác nhận kiểu danger): trích tin 3 dòng (cùng khối trích với hộp ai đọc, `readers-excerpt`), số người nhận, số đã đọc, câu không hoàn tác. Focus đầu ở "Để nguyên". Esc như "Để nguyên": không gọi API, tin không đổi, focus về nút Thu hồi.
 - Đang thu hồi: khoá các nút. Lỗi: hộp ở lại, câu lỗi trên hàng nút, bấm lại được.
 
 ### Thu hồi xong

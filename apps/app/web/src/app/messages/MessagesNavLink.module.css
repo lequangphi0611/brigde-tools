@@ -1,5 +1,5 @@
 /* Mục "Tin nhắn" trong khối người dùng (223). Số có dáng số của chuông. */
-.link { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 var(--space-2) 0 var(--space-3); border-radius: var(--radius-md); color: var(--nav-ink-muted); text-decoration: none; }
+.link { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 var(--space-2) 0 10px; border-radius: var(--radius-md); color: var(--nav-ink-muted); text-decoration: none; }
 .link:hover { background: var(--nav-hover); color: var(--nav-ink); }
 .link[aria-current="page"] { background: var(--nav-active); color: var(--nav-ink); }
 .icon { flex: none; display: inline-flex; }

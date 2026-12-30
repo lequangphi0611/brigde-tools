@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audiencesQueryKey, fetchAudiences, MessageCallError, postSendMessage, sentQueryKey, type PersonDto, type SkippedDto } from "./api.ts";
-import { applyPrefill, EMPTY_DRAFT, errorOutcome, pruneSelected, recipientsOf, validateDraft, type Draft, type ErrorOutcome } from "./compose-logic.ts";
+import { applyPrefill, bodyCount, EMPTY_DRAFT, errorOutcome, pruneSelected, recipientsOf, validateDraft, type Draft, type ErrorOutcome } from "./compose-logic.ts";
 import { readMessagePrefill, withoutMessagePrefill, type MessagePrefill } from "./prefill.ts";
 
 /** Kết quả lần gửi gần nhất. */
@@ -118,7 +118,7 @@ export function useCompose() {
       void client.invalidateQueries({ queryKey: sentQueryKey });
     } catch (e) {
       const code = e instanceof MessageCallError ? e.code : null;
-      const failure = errorOutcome(code);
+      const failure = errorOutcome(code, bodyCount(draft.body));
       setOutcome(failure);
       if (failure.kind === "unknown") void client.invalidateQueries({ queryKey: sentQueryKey });
       else if (failure.kind === "to") void audiences.refetch();

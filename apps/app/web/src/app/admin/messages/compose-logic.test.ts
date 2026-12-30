@@ -36,9 +36,10 @@ describe("validateDraft (AC-13)", () => {
     expect(validateDraft(draft({ mode: "people", level: "info", body: "a" }))).toEqual({ to: "Chọn ít nhất một người." });
   });
 
-  it("quá 1.000 ký tự; đúng 1.000 emoji thì được", () => {
+  it("quá 1.000 ký tự thì nói số ký tự vượt; đúng 1.000 emoji thì được", () => {
     expect(validateDraft(draft({ mode: "everyone", level: "info", body: "😀".repeat(1000) }))).toEqual({});
-    expect(validateDraft(draft({ mode: "everyone", level: "info", body: "あ".repeat(1001) }))).toEqual({ body: "Dài quá 1.000 ký tự. Rút gọn rồi gửi." });
+    expect(validateDraft(draft({ mode: "everyone", level: "info", body: "あ".repeat(1001) }))).toEqual({ body: "Dài quá 1 ký tự. Rút gọn rồi gửi." });
+    expect(validateDraft(draft({ mode: "everyone", level: "info", body: "a".repeat(2234) }))).toEqual({ body: "Dài quá 1.234 ký tự. Rút gọn rồi gửi." });
   });
 });
 
@@ -111,7 +112,9 @@ describe("errorOutcome", () => {
     expect(errorOutcome("no_recipients")).toEqual({ kind: "to", text: "Không còn ai nhận được tin này. Chọn người khác." });
     expect(errorOutcome("invalid_input")).toEqual({ kind: "to", text: "Danh sách người nhận vừa đổi. Chọn lại người nhận." });
     expect(errorOutcome("body_required")).toEqual({ kind: "body", text: "Nhập nội dung." });
-    expect(errorOutcome("body_too_long")).toEqual({ kind: "body", text: "Dài quá 1.000 ký tự. Rút gọn rồi gửi." });
+    expect(errorOutcome("body_too_long", 1005)).toEqual({ kind: "body", text: "Dài quá 5 ký tự. Rút gọn rồi gửi." });
+    // Client đếm không vượt mà server vẫn từ chối: không biết số vượt thì nêu trần.
+    expect(errorOutcome("body_too_long", 900)).toEqual({ kind: "body", text: "Dài quá 1.000 ký tự. Rút gọn rồi gửi." });
   });
 
   it("mất câu trả lời hay mã ngoài danh sách thì vẫn có câu báo", () => {

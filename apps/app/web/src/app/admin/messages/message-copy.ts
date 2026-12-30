@@ -30,7 +30,7 @@ export const composeCopy = {
   needPerson: "Chọn ít nhất một người.",
   needLevel: "Chọn mức.",
   needBody: "Nhập nội dung.",
-  tooLong: (max: string) => `Dài quá ${max} ký tự. Rút gọn rồi gửi.`,
+  tooLong: (n: string) => `Dài quá ${n} ký tự. Rút gọn rồi gửi.`,
   noRecipients: "Không còn ai nhận được tin này. Chọn người khác.",
   audienceChanged: "Danh sách người nhận vừa đổi. Chọn lại người nhận.",
   unknownTitle: "Chưa rõ tin đã gửi hay chưa",

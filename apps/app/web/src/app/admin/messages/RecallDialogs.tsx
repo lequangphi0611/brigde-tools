@@ -4,6 +4,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { Dialog } from "../../../shared/ui/Dialog.tsx";
 import { postRecallMessage, sentQueryKey, type PersonDto, type SentMessageDto } from "./api.ts";
 import { recallCopy as copy } from "./message-copy.ts";
+import { MessageQuote } from "./MessageQuote.tsx";
 import { consequence, correctionPeople } from "./sent-logic.ts";
 import { useRecipients } from "./use-sent.ts";
 import styles from "./AdminMessagesPage.module.css";
@@ -44,8 +45,8 @@ export function RecallDialog({ message, onDone, onClose }: RecallDialogProps) {
       <h2 id={titleId} className={`${styles.title} t-title-section`}>
         {copy.title}
       </h2>
-      <blockquote className={`${styles.quote} t-body`}>{message.body}</blockquote>
-      <div id={bodyId} className="t-body">
+      <MessageQuote body={message.body} />
+      <div id={bodyId} className={`${styles.sentences} t-body`}>
         <p>{consequence(message.recipients, message.read)}</p>
         <p>{copy.irreversible}</p>
       </div>
@@ -91,11 +92,11 @@ export function RecallDoneDialog({ message, sendable, onCorrect, onClose }: Reca
       </p>
       <div className={styles.dialogActions}>
         {targets.length > 0 ? (
-          <Button data-testid="recall-correct" onClick={() => onCorrect(targets)}>
+          <Button variant="primary" data-testid="recall-correct" onClick={() => onCorrect(targets)}>
             {copy.correct}
           </Button>
         ) : null}
-        <Button variant="primary" data-testid="recall-close" onClick={onClose}>
+        <Button variant={targets.length > 0 ? "secondary" : "primary"} data-testid="recall-close" onClick={onClose}>
           {copy.close}
         </Button>
       </div>

@@ -29,12 +29,15 @@ export const bodyCount = (body: string): number => [...body.trim()].length;
 /** Nội dung chưa gửi thì hỏi trước khi rời trang. */
 export const isDirty = (draft: Draft): boolean => draft.body.trim() !== "";
 
+/** Câu lỗi quá dài nói số ký tự vượt trần; không tính ra số vượt thì nêu trần. */
+const tooLong = (count: number): string => copy.tooLong((count > MAX_BODY_CHARS ? count - MAX_BODY_CHARS : MAX_BODY_CHARS).toLocaleString("vi-VN"));
+
 export function validateDraft(draft: Draft): DraftErrors {
   const count = bodyCount(draft.body);
   return {
     ...(draft.mode === "" ? { to: copy.needRecipients } : draft.mode === "people" && draft.selected.length === 0 ? { to: copy.needPerson } : {}),
     ...(draft.level === null ? { level: copy.needLevel } : {}),
-    ...(count === 0 ? { body: copy.needBody } : count > MAX_BODY_CHARS ? { body: copy.tooLong(MAX_BODY_LABEL) } : {}),
+    ...(count === 0 ? { body: copy.needBody } : count > MAX_BODY_CHARS ? { body: tooLong(count) } : {}),
   };
 }
 
@@ -77,7 +80,7 @@ export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: read
 export type ErrorOutcome = { readonly kind: "unknown" } | { readonly kind: "to" | "body"; readonly text: string };
 
 /** Lỗi của lần gửi (`code` của server, `null` = không rõ kết quả). Mã ngoài danh sách cũng phải có câu báo: coi như chưa rõ đã gửi hay chưa. */
-export function errorOutcome(code: string | null): ErrorOutcome {
+export function errorOutcome(code: string | null, bodyLength = 0): ErrorOutcome {
   switch (code) {
     case "no_recipients":
       return { kind: "to", text: copy.noRecipients };
@@ -86,7 +89,7 @@ export function errorOutcome(code: string | null): ErrorOutcome {
     case "body_required":
       return { kind: "body", text: copy.needBody };
     case "body_too_long":
-      return { kind: "body", text: copy.tooLong(MAX_BODY_LABEL) };
+      return { kind: "body", text: tooLong(bodyLength) };
     default:
       return { kind: "unknown" };
   }

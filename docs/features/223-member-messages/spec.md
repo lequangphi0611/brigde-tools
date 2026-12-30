@@ -223,7 +223,7 @@ Canvas: https://claude.ai/artifact/RTFw7HYzkH78DifzCfmZhi (16 artboard, làm chu
 ### Thanh ngang
 - Khung chung `shell-banners` ở ô lưới dành cho phần không phải `main` của `AppShell`: thanh tin ở trên, banner Worklog ở dưới, vạch ngăn 1px. Cuộn theo trang, không dính đỉnh. Nền `--status-warning-bg`, icon `--status-warning-ink`, chữ `--ink`, padding như banner Worklog.
 - Chỉ một tin một lúc, là `important[0]`. Còn tin khác thì có link "Còn N tin khác" (N = số tin quan trọng chưa đọc trừ 1) tới `/messages`. Đã hiểu xong thì hiện tin kế; tin mới hơn tới thì thay chỗ.
-- Tin dài: cắt 3 dòng kèm "Xem hết", chỉ khi thật sự bị cắt (đo bằng ResizeObserver). Mở ra cao tối đa `min(40vh, 240px)` rồi cuộn bên trong, vùng cuộn có `tabindex="0"`. Đổi tin thì thu gọn lại.
+- Tin dài: cắt 3 dòng kèm "Xem hết", chỉ khi thật sự bị cắt (đo bằng ResizeObserver). Mở ra cao tối đa `min(40vh, 228px)` rồi cuộn bên trong, vùng cuộn có `tabindex="0"`. Đổi tin thì thu gọn lại.
 - "Đã hiểu" khoá khi đang ghi nhận, và khoá thêm 600 ms sau khi thanh đổi sang tin khác để không bấm nhầm tin chưa đọc. Lỗi: thanh ở lại, câu lỗi `--status-error-ink` dưới nội dung.
 - Hết tin (hoặc tin bị thu hồi): thanh mất, không thông báo; focus về `main h1` chỉ khi focus đang ở trong thanh. Query lỗi: không hiện thanh.
 - Màn hẹp: link và nút xuống hàng dưới nội dung.
@@ -242,7 +242,7 @@ Thứ tự: câu dẫn, Gửi tới, Mức, Nội dung, nút. Nút chính duy nh
 - Không có ai để nhắn, hoặc không tải được danh sách người nhận: `Notice` thay cho form; mục Đã gửi vẫn hiện.
 
 ### Trang Nhắn tin, phần Đã gửi
-- Bảng: Nội dung 40%, Gửi tới 17%, Mức 12%, Đã đọc 11%, thao tác 20%. Dưới khoảng 1100px thì thành danh sách xếp dọc, một dòng gom "{Gửi tới}. {Mức}. Đã đọc {x} trong {y}.".
+- Bảng: Nội dung 37%, Gửi tới 16%, Mức 12%, Đã đọc 11%, thao tác 24%. Dưới khoảng 1100px thì thành danh sách xếp dọc, một dòng gom "{Gửi tới}. {Mức}. Đã đọc {x} trong {y}.".
 - Nội dung cắt 2 dòng kèm "Xem hết" khi bị cắt. Dưới là "{sentBy} gửi {giờ}"; `sentBy` là `null` thì "Gửi {giờ}".
 - `hasMore` thì có "Tải thêm tin cũ"; lỗi tải thêm vẫn giữ danh sách. State: đang tải, trống, lỗi tải.
 - **Hộp "Ai chưa đọc"** (`Modal`): tải mới mỗi lần mở và làm mới số trong danh sách. Tên cách nhau ", ", mỗi tên không bẻ dòng. Có dòng nêu người đang bị khoá. "N người đã đọc" nằm trong phần mở thêm (`More`). "Chép tên" chép đúng danh sách tên chính, không gồm dòng phụ. Mọi người đã đọc: đổi tiêu đề, hiện tên người đã đọc, không có nút chép. Có state đang tải và lỗi.
@@ -273,7 +273,7 @@ Thứ tự: câu dẫn, Gửi tới, Mức, Nội dung, nút. Nút chính duy nh
 | Đã chép (theo `use-copy`) | Đã sao chép |
 | Thiếu người nhận | Chọn người nhận. (chọn từng người mà trống: Chọn ít nhất một người.) |
 | Thiếu mức | Chọn mức. |
-| Lỗi nội dung | Nhập nội dung. / Dài quá N ký tự. Rút gọn rồi gửi. |
+| Lỗi nội dung | Nhập nội dung. / Dài quá N ký tự. Rút gọn rồi gửi. (N là số ký tự vượt 1.000) |
 | 409 `no_recipients`, tải lại audiences | Không còn ai nhận được tin này. Chọn người khác. |
 | 400 `invalid_input`, tải lại audiences | Danh sách người nhận vừa đổi. Chọn lại người nhận. |
 | Không rõ kết quả gửi | Chưa rõ tin đã gửi hay chưa / Mất kết nối lúc đang gửi. Xem mục Đã gửi bên dưới trước khi bấm gửi lại, để người nhận không thấy tin hai lần. / Xem mục Đã gửi |
@@ -303,7 +303,7 @@ Thứ tự: câu dẫn, Gửi tới, Mức, Nội dung, nút. Nút chính duy nh
 - Trang Tin nhắn: `messages-page`, `message-list`, `message` (`data-message-id`, `data-level`, `data-read`), `message-text`, `message-ack`, `message-acked`, `message-ack-error`, `messages-empty`, `messages-loading`, `messages-error`, `messages-retry`.
 - Form: `admin-messages-page`, `message-form`, `message-to`, `message-tool-hint`, `message-to-error`, `message-people`, `message-people-search`, `message-people-count`, `message-person` (`data-user-id`), `message-dropped`, `message-levels`, `message-level` (`data-level`), `message-level-error`, `message-body` (textarea), `message-counter`, `message-body-error`, `message-send`, `message-copy`, `message-sent`, `message-sent-copy`, `message-send-unknown`, `message-check-sent`, `message-no-people`, `message-no-people-link`, `message-form-error`, `message-form-retry`, `message-leave-dialog`, `message-leave-confirm`, `message-leave-stay`.
 - Đã gửi: `sent-section`, `sent-list`, `sent-row` (`data-message-id`), `sent-body`, `sent-body-toggle`, `sent-meta`, `sent-read`, `sent-readers`, `sent-more`, `sent-more-error`, `sent-loading`, `sent-empty`, `sent-error`, `sent-retry`.
-- Hộp ai đọc: `readers-dialog`, `readers-unread-names`, `readers-read-names`, `readers-locked`, `readers-copy`, `readers-close`, `readers-loading`, `readers-error`, `readers-retry`.
+- Hộp ai đọc: `readers-dialog`, `readers-excerpt` (trích 3 dòng của tin, dưới tiêu đề), `readers-unread-names`, `readers-read-names`, `readers-locked`, `readers-copy`, `readers-close`, `readers-loading`, `readers-error`, `readers-retry`.
 
 Lỗi ô nhập nối bằng `aria-invalid` và `aria-describedby`. Câu lỗi hành động dùng `role="alert"`; câu đang tải và gửi xong dùng `role="status"`.
 

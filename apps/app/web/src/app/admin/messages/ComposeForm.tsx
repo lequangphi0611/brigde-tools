@@ -52,7 +52,7 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
   return (
     <form className={styles.form} data-testid="message-form" noValidate onSubmit={submit}>
       <p className={`${styles.muted} t-body`}>{copy.lead}</p>
-      <fieldset className={styles.group} disabled={pending}>
+      <fieldset className={styles.fields} disabled={pending}>
         <div className={styles.field}>
           <label className="t-label" htmlFor={`${id}-to`}>
             {copy.to}
@@ -78,31 +78,36 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
               {copy.toolHint}
             </p>
           ) : null}
+          {draft.mode === "people" ? <People compose={compose} audiences={audiences} /> : null}
+          {compose.notice !== null ? (
+            <p className="t-meta" role="status" data-testid="message-dropped">
+              {compose.notice}
+            </p>
+          ) : null}
+          <FieldError id={`${id}-to-error`} testId="message-to-error" text={errors.to} />
         </div>
-        {draft.mode === "people" ? <People compose={compose} audiences={audiences} /> : null}
-        {compose.notice !== null ? (
-          <p className="t-meta" role="status" data-testid="message-dropped">
-            {compose.notice}
-          </p>
-        ) : null}
-        <FieldError id={`${id}-to-error`} testId="message-to-error" text={errors.to} />
 
         <fieldset className={styles.group} data-testid="message-levels" aria-describedby={errors.level !== undefined ? `${id}-level-error` : undefined}>
           <legend className="t-label">{copy.level}</legend>
           {LEVELS.map((level, i) => (
-            <label key={level} className={styles.option} data-testid="message-level" data-level={level}>
+            <label key={level} className={styles.level} data-testid="message-level" data-level={level}>
               <input ref={i === 0 ? refs.level : undefined} type="radio" name={`${id}-level`} checked={draft.level === level} aria-invalid={errors.level !== undefined} onChange={() => change({ level })} />
-              <span className="t-body">{copy.levels[level].label}</span>
-              <span className={`${styles.muted} t-meta`}>{copy.levels[level].hint}</span>
+              <span className="t-body-strong">{copy.levels[level].label}</span>
+              <span className={`${styles.levelHint} ${styles.muted} t-meta`}>{copy.levels[level].hint}</span>
             </label>
           ))}
           <FieldError id={`${id}-level-error`} testId="message-level-error" text={errors.level} />
         </fieldset>
 
         <div className={styles.field}>
-          <label className="t-label" htmlFor={`${id}-body`}>
-            {copy.body}
-          </label>
+          <div className={styles.fieldHead}>
+            <label className="t-label" htmlFor={`${id}-body`}>
+              {copy.body}
+            </label>
+            <p id={`${id}-counter`} className={`${styles.counter} t-meta`} data-testid="message-counter" data-over={count > MAX_BODY_CHARS}>
+              {copy.counter(count, MAX_BODY_LABEL)}
+            </p>
+          </div>
           <textarea
             id={`${id}-body`}
             ref={refs.body}
@@ -114,9 +119,6 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
             aria-describedby={errors.body !== undefined ? `${id}-counter ${id}-body-error` : `${id}-counter`}
             onChange={(e) => change({ body: e.target.value })}
           />
-          <p id={`${id}-counter`} className={`${styles.counter} t-meta`} data-testid="message-counter" data-over={count > MAX_BODY_CHARS}>
-            {copy.counter(count, MAX_BODY_LABEL)}
-          </p>
           <FieldError id={`${id}-body-error`} testId="message-body-error" text={errors.body} />
         </div>
 
@@ -130,8 +132,8 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
 
       {outcome?.kind === "sent" ? (
         <Notice variant="success" role="status" flush testId="message-sent" title={copy.sentTitle(outcome.count)} actions={<CopyButton label={copy.copy} testId="message-sent-copy" text={outcome.body} />}>
-          <p>{copy.sentBody}</p>
           {outcome.skipped.length > 0 ? <p>{skippedSentence(outcome.skipped)}</p> : null}
+          <p>{copy.sentBody}</p>
         </Notice>
       ) : null}
       {outcome?.kind === "unknown" ? (

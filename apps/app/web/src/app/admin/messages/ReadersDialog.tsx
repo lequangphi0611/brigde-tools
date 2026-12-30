@@ -5,6 +5,7 @@ import { More } from "../../../shared/ui/More.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import type { PersonDto, SentMessageDto } from "./api.ts";
 import { CopyButton } from "./CopyButton.tsx";
+import { MessageQuote } from "./MessageQuote.tsx";
 import { readersCopy as copy, recallCopy, sentCopy } from "./message-copy.ts";
 import { correctionPeople, readersView } from "./sent-logic.ts";
 import { useRecipients } from "./use-sent.ts";
@@ -30,6 +31,7 @@ export function ReadersDialog({ message, sendable, onCorrect, onClose }: Readers
       <h2 id={titleId} className={`${styles.title} t-title-section`}>
         {view?.title ?? (recalled ? sentCopy.readButton : sentCopy.unreadButton)}
       </h2>
+      <MessageQuote body={message.body} testId="readers-excerpt" />
       {view === null ? (
         query.isError ? (
           <Notice variant="error" role="alert" flush testId="readers-error" title={copy.errorTitle} actions={<Button data-testid="readers-retry" onClick={() => void query.refetch()}>{copy.retry}</Button>}>
@@ -56,13 +58,13 @@ export function ReadersDialog({ message, sendable, onCorrect, onClose }: Readers
         </>
       )}
       <div className={styles.dialogActions}>
-        {view?.copy ? <CopyButton label={copy.copy} testId="readers-copy" text={view.main.names.join(", ")} getTarget={() => names.current} /> : null}
+        {view?.copy ? <CopyButton variant={recalled ? "secondary" : "primary"} label={copy.copy} testId="readers-copy" text={view.main.names.join(", ")} getTarget={() => names.current} /> : null}
         {targets.length > 0 ? (
-          <Button data-testid="readers-correct" onClick={() => onCorrect(targets)}>
+          <Button variant="primary" data-testid="readers-correct" onClick={() => onCorrect(targets)}>
             {recallCopy.correct}
           </Button>
         ) : null}
-        <Button variant="primary" data-testid="readers-close" onClick={onClose}>
+        <Button variant={view?.copy || targets.length > 0 ? "secondary" : "primary"} data-testid="readers-close" onClick={onClose}>
           {copy.close}
         </Button>
       </div>

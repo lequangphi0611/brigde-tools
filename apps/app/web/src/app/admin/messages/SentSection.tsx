@@ -150,7 +150,7 @@ function SentRow({ message, onReaders, onRecall }: { readonly message: SentMessa
       </td>
       <td>
         <div className={styles.rowActions}>
-          <Button variant="ghost" data-testid="sent-readers" onClick={onReaders}>
+          <Button data-testid="sent-readers" onClick={onReaders}>
             {recalled === null ? copy.unreadButton : copy.readButton}
           </Button>
           {recalled === null ? (
