@@ -53,13 +53,22 @@ describe("dòng tự log ở bảng nháp (205 AC-1, AC-4, AC-7, AC-8)", () => {
     expect(of({ state: "empty" })).toMatchObject({ text: "Tự log 10:00 mai", detail: null });
   });
 
-  it("tắt: Bật; chưa kết nối: Kết nối; bật lỗi: Thử lại; vừa bật mà bản cũ còn 'off' thì chưa nói gì", () => {
+  it("tắt: Bật; chưa kết nối: Kết nối; bật lỗi: nói chưa bật được, vẫn là off; vừa bật mà bản cũ còn 'off' thì chưa nói gì", () => {
     const off = snapshot({ state: "off", at: null });
     const disabled = { ...schedule, enabled: false };
     expect(view({ schedule: disabled, preview: off })).toMatchObject({ text: "Tự log: tắt", action: "enable" });
     expect(view({ schedule: { ...disabled, connection: "not_connected" }, preview: off })).toMatchObject({ text: "Kết nối Jira trước để bật", action: "connect" });
-    expect(view({ schedule: disabled, preview: off, enableFailed: true })).toMatchObject({ text: "Chưa bật được", action: "retry_enable" });
+    expect(view({ schedule: disabled, preview: off, enableFailed: true })).toMatchObject({ state: "off", text: "Chưa bật được", warn: true, action: "enable" });
+    // Lần nhìn trước sau đó cũng không đọc được: vẫn nói lỗi bật, khung bật còn đó.
+    expect(view({ schedule: disabled, preview: snapshot({ state: "off", at: null }, { failed: true }), enableFailed: true })).toMatchObject({ state: "off", text: "Chưa bật được" });
     expect(view({ preview: off })).toBeNull();
+  });
+
+  it("giờ hẹn không còn ở tương lai thì không nói 'Tự log <giờ>'", () => {
+    for (const patch of [{}, { state: "empty" as const }, { state: "unchecked" as const }])
+      expect(view({ preview: snapshot({ ...patch, now: preview.at! }) })).toBeNull();
+    expect(view({ version: 4, preview: snapshot({ now: preview.at! }) })).toBeNull();
+    expect(view({ preview: snapshot({ state: "passed", now: preview.at! }) })!.state).toBe("passed");
   });
 
   it("unchecked của lần không check là đang kiểm; của missing mới là chưa đọc được Jira", () => {

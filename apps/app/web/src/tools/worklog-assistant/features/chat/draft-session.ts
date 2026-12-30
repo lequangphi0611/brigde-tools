@@ -12,6 +12,7 @@ import {
   sameDay,
   sameText,
   textOf,
+  withMarks,
   type BoardAction,
   type BoardProblem,
   type BoardRow,
@@ -141,6 +142,9 @@ export function createDraftSession(deps: SessionDeps) {
   /** Chữ của dòng lúc mở (hay lúc người dùng làm việc khác gần nhất), để biết đóng dòng có gì để hoàn tác. */
   let opened: { readonly key: string; readonly text: RowText } | null = null;
   let flushing: Promise<boolean> | null = null;
+  /** 205: lần giữ, bỏ giữ gần nhất của từng dòng; `at` để biết câu trả lời của `PUT` nào gửi trước lúc đó. */
+  const marks = new Map<number, { readonly held: boolean; readonly at: number }>();
+  let markSeq = 0;
   let seq = 0;
 
   const set = (patch: Partial<SessionState>) => {
@@ -202,6 +206,7 @@ export function createDraftSession(deps: SessionDeps) {
     const slowTimer = setTimeout(() => set({ slow: true }), SAVING_SHOWN_AFTER_MS);
     set({ saving: true, slow: want !== null });
     const attempt: LostSave = { date, payload: body.payload, sent: body.sent, baseIds: state.board.base!.entries.map((e) => e.id) };
+    const since = markSeq;
     const run = (async (): Promise<boolean> => {
       let outcome = await timed<SaveDraftOutcome>((signal) => deps.put(date, attempt.payload, signal), { kind: "app_error" });
       let sent = attempt.sent;
@@ -218,7 +223,11 @@ export function createDraftSession(deps: SessionDeps) {
       }
       clearTimeout(slowTimer);
       inFlight = null;
-      if (outcome.kind === "ok") deps.onSaved(date, outcome.day);
+      if (outcome.kind === "ok") {
+        const later = new Map([...marks].flatMap(([id, m]) => (m.at > since ? [[id, m.held] as const] : [])));
+        outcome = { ...outcome, day: withMarks(outcome.day, later) };
+        deps.onSaved(date, outcome.day);
+      }
       // Đã sang ngày khác hay rời trang: câu trả lời chỉ còn giá trị cho cache.
       if (state.board.date !== date) {
         set({ saving: false, slow: false });
@@ -424,6 +433,13 @@ export function createDraftSession(deps: SessionDeps) {
       broken = false;
       lost = [];
       set({ board: boardReducer(initialBoard, { type: "reset", day }), openKey: null, unsure: false, failure: null, alert: null, undo: null, savedAt: null });
+    },
+
+    /** 205: app đã ghi dấu giữ; form nhận ngay, kể cả khi còn chữ chưa lưu (bản đọc lại lúc đó không dựng lại form). */
+    mark(ids: readonly number[], held: boolean) {
+      markSeq += 1;
+      for (const id of ids) marks.set(id, { held, at: markSeq });
+      apply({ type: "mark", ids, held });
     },
 
     edit(key: string, field: RowField, value: string) {

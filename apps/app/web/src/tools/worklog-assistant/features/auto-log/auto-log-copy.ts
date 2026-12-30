@@ -103,5 +103,6 @@ export const copy = {
     bar: "Lần sau để app tự log?",
     alone: (date: string) => `Nháp ${date} chưa log. Lần sau để app tự log?`,
     dismiss: "Không hiện nữa",
+    dismissFailed: "Chưa ẩn được, thử lại.",
   },
 } as const;

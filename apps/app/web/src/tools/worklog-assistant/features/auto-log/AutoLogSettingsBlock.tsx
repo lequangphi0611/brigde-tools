@@ -30,6 +30,15 @@ export function AutoLogSettingsBlock() {
   const headingId = useId();
   const blockRef = useRef<HTMLDivElement>(null);
   const data = query.data;
+  // Nút Sửa, Lưu, Huỷ biến mất khi bấm: focus sang chỗ kế tiếp, không rơi về body.
+  const [focusNext, setFocusNext] = useState<"day" | "edit" | null>(null);
+  useEffect(() => {
+    if (focusNext === null) return;
+    const target = blockRef.current?.querySelector<HTMLElement>(`[data-testid="worklog-auto-log-${focusNext}"]`);
+    if (target === null || target === undefined) return;
+    target.focus();
+    setFocusNext(null);
+  });
   const state = settingsStateOf(data, query.isError, draft !== null);
   const failed = save.data === null;
 
@@ -44,7 +53,13 @@ export function AutoLogSettingsBlock() {
     if (save.isPending) return;
     setSent(kind);
     // Tắt thì giữ form đang sửa dở.
-    save.mutate(change, { onSuccess: (saved) => saved !== null && kind !== "disable" && setDraft(null) });
+    save.mutate(change, {
+      onSuccess: (saved) => {
+        if (saved === null || kind === "disable") return;
+        setDraft(null);
+        if (kind === "save") setFocusNext("edit");
+      },
+    });
   };
 
   const saved = data === undefined ? null : formOf(data.days, data.thresholdMinutes);
@@ -73,11 +88,11 @@ export function AutoLogSettingsBlock() {
       </div>
       {data === undefined || form === null ? (
         state === "load_error" ? (
-          <div className={styles.split}>
+          <div className={styles.lead}>
             <p className={styles.bad} role="alert" data-testid="worklog-auto-log-load-error">
               {copy.loadError}
             </p>
-            <Button variant="ghost" data-testid="worklog-auto-log-retry" onClick={() => void query.refetch()}>
+            <Button variant="ghost" flush="end" data-testid="worklog-auto-log-retry" onClick={() => void query.refetch()}>
               {copy.reload}
             </Button>
           </div>
@@ -93,6 +108,10 @@ export function AutoLogSettingsBlock() {
           form={form}
           editing={draft !== null}
           onForm={setDraft}
+          onEdit={(next) => {
+            setDraft(next);
+            setFocusNext("day");
+          }}
           warnings={reminderWarnings(form, reminder.data?.times ?? [])}
         >
           {failed ? (
@@ -124,6 +143,7 @@ export function AutoLogSettingsBlock() {
                 onClick={() => {
                   setDraft(null);
                   save.reset();
+                  setFocusNext("edit");
                 }}
               >
                 {copy.settings.cancel}
@@ -154,21 +174,22 @@ interface BodyProps {
   readonly form: Form;
   readonly editing: boolean;
   readonly onForm: (form: Form) => void;
+  readonly onEdit: (form: Form) => void;
   readonly warnings: readonly string[];
   /** Lỗi lưu và hàng nút của form. */
   readonly children: React.ReactNode;
 }
 
-function Body({ data, state, form, editing, onForm, warnings, children }: BodyProps) {
+function Body({ data, state, form, editing, onForm, onEdit, warnings, children }: BodyProps) {
   const t = copy.settings;
   const connected = data.connection === "connected";
   const consent = (
-    <p className="t-meta" data-testid="worklog-auto-log-consent">
+    <p className={`${styles.consent} t-meta`} data-testid="worklog-auto-log-consent">
       {copy.consent}
     </p>
   );
   const toToken = (label: string) => (
-    <Button variant="ghost" data-testid="worklog-auto-log-connect-link" onClick={goToToken}>
+    <Button variant="ghost" flush="end" data-testid="worklog-auto-log-connect-link" onClick={goToToken}>
       {label}
     </Button>
   );
@@ -183,9 +204,9 @@ function Body({ data, state, form, editing, onForm, warnings, children }: BodyPr
   }
   const summary =
     data.everEnabled || data.enabled ? (
-      <div className={styles.split}>
+      <div className={styles.lead}>
         <p data-testid="worklog-auto-log-summary">{summaryText(data)}</p>
-        <Button variant="ghost" data-testid="worklog-auto-log-edit" onClick={() => onForm(formOf(data.days, data.thresholdMinutes))}>
+        <Button variant="ghost" flush="end" data-testid="worklog-auto-log-edit" onClick={() => onEdit(formOf(data.days, data.thresholdMinutes))}>
           {t.edit}
         </Button>
       </div>
@@ -193,7 +214,7 @@ function Body({ data, state, form, editing, onForm, warnings, children }: BodyPr
   if (state === "not_connected") {
     return (
       <>
-        <div className={styles.split}>
+        <div className={styles.lead}>
           <p className={styles.muted}>{t.notConnected}</p>
           {toToken(t.toToken)}
         </div>
@@ -206,7 +227,7 @@ function Body({ data, state, form, editing, onForm, warnings, children }: BodyPr
       {editing ? <ScheduleForm form={form} onChange={onForm} warnings={warnings} /> : summary}
       {data.enabled ? null : consent}
       {!connected ? (
-        <div className={styles.split}>
+        <div className={styles.lead}>
           <p className={styles.warn}>{t.paused}</p>
           {toToken(t.reconnect)}
         </div>

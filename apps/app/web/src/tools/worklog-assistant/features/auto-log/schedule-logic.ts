@@ -13,11 +13,14 @@ export interface TimeOfDay {
   readonly when: AutoLogWhen;
 }
 
+/** `key` ổn định cho hàng "Riêng": đổi thứ không dựng lại hàng. */
+export type OwnDay = AutoLogDay & { readonly key: number };
+
 export interface ScheduleForm extends TimeOfDay {
   /** Thứ được tự log, tăng dần. */
   readonly selected: readonly number[];
   /** Giờ riêng theo thứ. */
-  readonly exceptions: readonly AutoLogDay[];
+  readonly exceptions: readonly OwnDay[];
   readonly threshold: string;
 }
 
@@ -40,7 +43,7 @@ function splitDays(days: readonly AutoLogDay[]): { readonly common: TimeOfDay; r
 
 export function formOf(days: readonly AutoLogDay[], thresholdMinutes: number): ScheduleForm {
   const { common, exceptions } = splitDays(days);
-  return { ...common, selected: days.map((d) => d.weekday).sort((a, b) => a - b), exceptions, threshold: minutesText(thresholdMinutes) };
+  return { ...common, selected: days.map((d) => d.weekday).sort((a, b) => a - b), exceptions: exceptions.map((e) => ({ ...e, key: e.weekday })), threshold: minutesText(thresholdMinutes) };
 }
 
 export function daysOfForm(form: ScheduleForm): AutoLogDay[] {
@@ -70,12 +73,15 @@ export function toggleDay(form: ScheduleForm, weekday: number): ScheduleForm {
   return { ...form, selected: form.selected.filter((d) => d !== weekday), exceptions: form.exceptions.filter((e) => e.weekday !== weekday) };
 }
 
-/** "Giờ riêng cho một ngày": thứ đang chọn đầu tiên chưa có giờ riêng, không thì thứ đầu tiên còn lại; hết thứ thì giữ nguyên. */
+/** Thứ đang chọn đầu tiên chưa có giờ riêng; `undefined` = hết. */
+export const freeDay = (form: ScheduleForm): number | undefined => form.selected.find((d) => !form.exceptions.some((e) => e.weekday === d));
+
+/** "Giờ riêng cho một ngày": không tự bật thêm thứ. */
 export function addException(form: ScheduleForm): ScheduleForm {
-  const free = [...form.selected, 1, 2, 3, 4, 5, 6, 7].find((d) => !form.exceptions.some((e) => e.weekday === d));
-  if (free === undefined) return form;
-  const selected = form.selected.includes(free) ? form.selected : toggleDay(form, free).selected;
-  return { ...form, selected, exceptions: [...form.exceptions, { weekday: free, time: form.time, when: form.when }] };
+  const weekday = freeDay(form);
+  if (weekday === undefined) return form;
+  const key = Math.max(7, ...form.exceptions.map((e) => e.key)) + 1;
+  return { ...form, exceptions: [...form.exceptions, { key, weekday, time: form.time, when: form.when }] };
 }
 
 export function changeException(form: ScheduleForm, weekday: number, patch: Partial<AutoLogDay>): ScheduleForm {

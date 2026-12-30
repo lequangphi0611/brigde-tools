@@ -31,6 +31,7 @@ import type { MoveLineView } from "./MoveDayPanel.tsx";
 import { filledRows } from "./save-status.ts";
 import { useChat } from "./use-chat.ts";
 import { useBoardLogged, useDraftBoard } from "./use-draft-board.ts";
+import { titlesSettled } from "./ticket-titles.ts";
 import { useTicketTitles } from "./use-ticket-titles.ts";
 import styles from "./WorklogChatPage.module.css";
 
@@ -223,13 +224,13 @@ export function WorklogChatPage() {
   const lines = board.state === null ? 0 : filledRows(board.state.board);
 
   // 205: nhìn trước chỉ đọc Jira sau khi bảng đã đọc xong title ticket và worklog của ngày, để không tốn thêm lượt đọc.
-  const jiraRead =
-    base !== null && logged.read !== undefined && !logged.fetching && (titles.snapshot.needsReentry || titles.keys.every((k) => titles.snapshot.results.has(k)));
+  const jiraRead = base !== null && logged.read !== undefined && !logged.fetching && titlesSettled(titles.snapshot, titles.keys);
   const auto = useBoardAutoLog({
     date: boardDate,
     version: base?.version ?? null,
     settled: jiraRead,
     save: () => saveFirst(),
+    mark: session.mark,
     reread: (date) => client.refetchQueries({ queryKey: draftDayQueryKey(date), exact: true }),
   });
   const dayIds = () => session.get().board.rows.flatMap((r) => (r.id === null ? [] : [r.id]));
@@ -240,6 +241,8 @@ export function WorklogChatPage() {
     }, held);
   // Khung bật tại chỗ gắn với ngày đang mở.
   const [enableFor, setEnableFor] = useState<string | null>(null);
+  // Đổi ngày hay đóng khung thì bỏ câu "Chưa bật được".
+  useEffect(() => setEnableFor(null), [boardDate]);
   const pendingDrafts = usePendingDrafts();
   const hinted = auto.schedule?.hintAvailable === true && pastPendingDate(pendingDrafts.data) !== null;
 
@@ -393,7 +396,10 @@ export function WorklogChatPage() {
             key={boardDate ?? ""}
             auto={auto}
             enableOpen={enableFor !== null && enableFor === boardDate}
-            onEnableOpen={(open) => setEnableFor(open ? boardDate : null)}
+            onEnableOpen={(open) => {
+              if (!open) auto.resetEnable();
+              setEnableFor(open ? boardDate : null);
+            }}
             hinted={hinted}
             dayIds={dayIds}
           />
@@ -475,7 +481,11 @@ export function WorklogChatPage() {
           inputRef={chatInputRef}
         />
         <DraftBoard date={boardDate} nav={nav} onGo={goTo} total={total} logged={logged.read} loggedFetching={logged.fetching} onLoggedRetry={logged.retry}>
-          <PendingDraftsBar page="/worklog-assistant/chat" currentDate={boardDate} disabled={pending} onLog={(dates) => void openLog({ dates, from: "pending" })}
+          <PendingDraftsBar
+            page="/worklog-assistant/chat"
+            currentDate={boardDate}
+            disabled={pending}
+            onLog={(dates) => void openLog({ dates, from: "pending" })}
             extra={hinted ? (alone) => <AutoLogHint date={alone} onEnable={() => setEnableFor(boardDate)} /> : undefined}
           />
           {draftBlock}

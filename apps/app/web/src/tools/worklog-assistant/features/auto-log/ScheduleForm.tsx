@@ -1,10 +1,11 @@
+import { useId } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
-import { IconX } from "../../../../shared/ui/Icons.tsx";
+import { IconPlus, IconX } from "../../../../shared/ui/Icons.tsx";
 import type { AutoLogWhen } from "./api.ts";
 import { copy } from "./auto-log-copy.ts";
 import styles from "./AutoLog.module.css";
-import { addException, changeException, removeException, thresholdOf, toggleDay, type ScheduleForm as Form } from "./schedule-logic.ts";
+import { addException, changeException, freeDay, removeException, thresholdOf, toggleDay, type ScheduleForm as Form } from "./schedule-logic.ts";
 
 const WEEK = [1, 2, 3, 4, 5, 6, 7];
 
@@ -19,6 +20,7 @@ interface ScheduleFormProps {
 export function ScheduleForm({ form, onChange, warnings }: ScheduleFormProps) {
   const t = copy.settings;
   const badThreshold = thresholdOf(form.threshold) === null;
+  const errorId = useId();
   return (
     <div className={styles.stack} data-testid="worklog-auto-log-form">
       <div className={styles.acts}>
@@ -51,22 +53,23 @@ export function ScheduleForm({ form, onChange, warnings }: ScheduleFormProps) {
             type="text"
             aria-label={t.thresholdLabel}
             aria-invalid={badThreshold}
+            aria-describedby={badThreshold ? errorId : undefined}
             data-testid="worklog-auto-log-threshold"
             value={form.threshold}
             autoComplete="off"
             onChange={(e) => onChange({ ...form, threshold: e.target.value })}
           />
         </label>
+        {badThreshold ? (
+          <span id={errorId} className={`${styles.bad} t-meta`} role="alert" data-testid="worklog-auto-log-threshold-error">
+            {copy.thresholdError}
+          </span>
+        ) : null}
       </div>
-      {badThreshold ? (
-        <p className={`${styles.bad} t-meta`} role="alert" data-testid="worklog-auto-log-threshold-error">
-          {copy.thresholdError}
-        </p>
-      ) : null}
       {form.exceptions.map((own) => {
         const name = copy.longDays[own.weekday - 1]!;
         return (
-          <div key={own.weekday} className={styles.acts} data-testid="worklog-auto-log-exception" data-weekday={own.weekday}>
+          <div key={own.key} className={styles.acts} data-testid="worklog-auto-log-exception" data-weekday={own.weekday}>
             <span>{t.exception}</span>
             <select className={styles.input} aria-label={t.exceptionDay} value={own.weekday} onChange={(e) => onChange(changeException(form, own.weekday, { weekday: Number(e.target.value) }))}>
               {WEEK.filter((d) => d === own.weekday || !form.exceptions.some((e) => e.weekday === d)).map((d) => (
@@ -96,7 +99,8 @@ export function ScheduleForm({ form, onChange, warnings }: ScheduleFormProps) {
         </p>
       ) : null}
       <div>
-        <Button variant="ghost" flush="start" data-testid="worklog-auto-log-exception-add" disabled={form.exceptions.length >= WEEK.length} onClick={() => onChange(addException(form))}>
+        <Button variant="ghost" flush="start" data-testid="worklog-auto-log-exception-add" disabled={freeDay(form) === undefined} onClick={() => onChange(addException(form))}>
+          <IconPlus />
           {t.exceptionAdd}
         </Button>
       </div>

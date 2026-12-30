@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { postHold } from "./api.ts";
 import { boardAutoView, stayView, type StayView } from "./board-view.ts";
 import { useAutoLogPreview, useAutoLogSchedule, useSaveAutoLogSchedule } from "./use-auto-log.ts";
@@ -10,18 +10,23 @@ export interface BoardAutoLogInput {
   readonly settled: boolean;
   /** Lưu nháp trước khi giữ; `false` = chưa lưu được. */
   readonly save: () => Promise<boolean>;
+  /** App đã ghi dấu giữ: form nhận ngay. */
+  readonly mark: (ids: readonly number[], held: boolean) => void;
   /** Đọc lại nháp của ngày (dấu giữ đổi mà phiên bản không đổi). */
   readonly reread: (date: string) => Promise<unknown>;
 }
 
 /** Trạng thái tự log của bảng nháp: dòng ở thanh đáy, nhãn lý do, giữ và bỏ giữ, bật tại chỗ. */
-export function useBoardAutoLog({ date, version, settled, save, reread }: BoardAutoLogInput) {
+export function useBoardAutoLog({ date, version, settled, save, mark, reread }: BoardAutoLogInput) {
   const schedule = useAutoLogSchedule();
   const { snapshot, session } = useAutoLogPreview({ date, version, settled, stamp: schedule.dataUpdatedAt });
   const enable = useSaveAutoLogSchedule();
   const [holding, setHolding] = useState(false);
   const [holdError, setHoldError] = useState<{ readonly date: string; readonly held: boolean } | null>(null);
   const busy = useRef(false);
+  /** "Chưa bật được" chỉ của lần bấm trên ngày đang mở; đóng khung hay đổi ngày thì bỏ. */
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  useEffect(() => setFailedFor(null), [date]);
 
   const view =
     version === null
@@ -31,11 +36,12 @@ export function useBoardAutoLog({ date, version, settled, save, reread }: BoardA
           scheduleFailed: schedule.isError,
           preview: snapshot,
           version,
-          enableFailed: enable.data === null,
+          enableFailed: failedFor !== null && failedFor === date,
         });
 
   const data = schedule.data;
-  const reasons = new Map(snapshot.preview?.date === date ? snapshot.preview.lines.map((l) => [l.entryId, l.reasons]) : []);
+  const fresh = snapshot.preview?.date === date && snapshot.preview?.version === version ? snapshot.preview.lines : [];
+  const reasons = new Map(fresh.map((l) => [l.entryId, l.reasons]));
 
   const hold = async (pick: () => readonly number[], held: boolean): Promise<void> => {
     if (busy.current || date === null) return;
@@ -47,6 +53,7 @@ export function useBoardAutoLog({ date, version, settled, save, reread }: BoardA
       const ids = pick();
       if (ids.length === 0) return;
       const ok = await postHold(date, ids, held);
+      if (ok) mark(ids, held);
       await reread(date);
       if (ok) session.changed();
       else setHoldError({ date, held });
@@ -60,10 +67,13 @@ export function useBoardAutoLog({ date, version, settled, save, reread }: BoardA
     schedule: data,
     view,
     enabling: enable.isPending,
-    /** "Bật tự log" ở bảng: gửi đúng giờ và ngưỡng đang hiện. */
+    enableFailed: failedFor !== null && failedFor === date,
+    resetEnable: () => setFailedFor(null),
+    /** "Bật tự log" ở bảng: gửi đúng giờ và ngưỡng đang hiện. Không được thì khung ở lại. */
     turnOn: (onDone: () => void) => {
       if (data === undefined || enable.isPending) return;
-      enable.mutate({ enabled: true, days: data.days, thresholdMinutes: data.thresholdMinutes }, { onSettled: onDone });
+      setFailedFor(null);
+      enable.mutate({ enabled: true, days: data.days, thresholdMinutes: data.thresholdMinutes }, { onSuccess: (saved) => (saved === null ? setFailedFor(date) : onDone()) });
     },
     recheck: session.recheck,
     reload: () => {

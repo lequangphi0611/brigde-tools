@@ -615,3 +615,39 @@ describe("hoàn tác xoá dòng đang giữ (205)", () => {
     expect(puts[1]!.payload.entries[1]).not.toHaveProperty("held");
   });
 });
+
+describe("giữ, bỏ giữ khi form còn chữ chưa lưu (205 AC-9)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const row = (state: ReturnType<typeof setup>["state"], id: number) => state().board.rows.find((r) => r.id === id)!;
+
+  it("giữ lúc đang gõ, xoá, hoàn tác: dòng mới vẫn gửi dấu giữ", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "đang gõ");
+    session.mark([1], true);
+    expect(row(state, 1)).toMatchObject({ held: true, description: "đang gõ" });
+    session.remove("e1");
+    await puts[0]!.ok();
+    session.undo();
+    await puts[0]!.ok();
+    expect(puts.at(-1)!.payload.entries[0]).toMatchObject({ id: null, held: true });
+  });
+
+  it("PUT gửi trước lúc giữ mà về sau không xoá dấu; bỏ giữ cũng vậy", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "a1");
+    await idle();
+    session.mark([1], true);
+    await puts[0]!.ok();
+    expect(row(state, 1).held).toBe(true);
+    expect(state().board.base!.entries[0]!.held).toBe(true);
+
+    session.edit("e1", "description", "a2");
+    await idle();
+    session.mark([1], false);
+    await puts[1]!.reply({ kind: "ok", changed: true, day: { ...state().board.base!, version: 3, entries: state().board.base!.entries.map((e) => (e.id === 1 ? { ...e, description: "a2", held: true } : e)) } });
+    expect(row(state, 1).held).toBe(false);
+  });
+});

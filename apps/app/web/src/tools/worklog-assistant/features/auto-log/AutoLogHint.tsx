@@ -10,12 +10,16 @@ import styles from "./AutoLog.module.css";
 export function AutoLogHint({ date, onEnable }: { readonly date: string | null; readonly onEnable: () => void }) {
   const client = useQueryClient();
   const [dismissing, setDismissing] = useState(false);
+  const [failed, setFailed] = useState(false);
   const dismiss = async () => {
     setDismissing(true);
-    if (await postDismissHint()) {
+    setFailed(false);
+    const ok = await postDismissHint();
+    if (ok) {
       client.setQueryData<AutoLogScheduleDto>(autoLogScheduleQueryKey, (s) => (s === undefined ? s : { ...s, hintAvailable: false }));
       void client.invalidateQueries({ queryKey: autoLogScheduleQueryKey });
     }
+    setFailed(!ok);
     setDismissing(false);
   };
   return (
@@ -29,6 +33,11 @@ export function AutoLogHint({ date, onEnable }: { readonly date: string | null; 
           {copy.hint.dismiss}
         </Button>
       </span>
+      {failed ? (
+        <p className={`${styles.bad} t-meta`} role="alert">
+          {copy.hint.dismissFailed}
+        </p>
+      ) : null}
     </div>
   );
 }

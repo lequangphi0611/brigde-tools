@@ -7,6 +7,7 @@ import {
   dayListText,
   daysOfForm,
   formOf,
+  freeDay,
   reminderWarnings,
   settingsStateOf,
   summaryText,
@@ -21,7 +22,7 @@ describe("form giờ tự log (205 AC-2)", () => {
   it("dựng từ days: nhóm đông nhất là giờ chung, còn lại là Riêng; gửi lại đúng như đã lưu", () => {
     const form = formOf(withThursday, 360);
     expect(form).toMatchObject({ time: "10:00", when: "next_workday", threshold: "6h", selected: [1, 2, 3, 4, 5] });
-    expect(form.exceptions).toEqual([{ weekday: 4, time: "18:00", when: "same_day" }]);
+    expect(form.exceptions).toEqual([{ key: 4, weekday: 4, time: "18:00", when: "same_day" }]);
     expect(daysOfForm(form)).toEqual(withThursday);
   });
 
@@ -32,13 +33,24 @@ describe("form giờ tự log (205 AC-2)", () => {
 
   it("thêm giờ riêng, đổi thứ, bỏ chọn thứ thì giờ riêng của nó đi theo", () => {
     let form = addException(formOf(week, 360));
-    expect(form.exceptions).toEqual([{ weekday: 1, time: "10:00", when: "next_workday" }]);
+    expect(form.exceptions).toMatchObject([{ weekday: 1, time: "10:00", when: "next_workday" }]);
+    const key = form.exceptions[0]!.key;
     form = changeException(form, 1, { weekday: 6 });
     expect(form.selected).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(form.exceptions[0]!.weekday).toBe(6);
+    expect(form.exceptions[0]).toMatchObject({ weekday: 6, key });
     form = toggleDay(form, 6);
     expect(form.exceptions).toEqual([]);
     expect(form.selected).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("giờ riêng chỉ lấy thứ đang chọn chưa có giờ riêng; hết thì không tự bật thêm thứ", () => {
+    let form = formOf(week, 360);
+    for (let i = 0; i < 5; i += 1) form = addException(form);
+    expect(form.exceptions.map((e) => e.weekday)).toEqual([1, 2, 3, 4, 5]);
+    expect(new Set(form.exceptions.map((e) => e.key)).size).toBe(5);
+    expect(freeDay(form)).toBeUndefined();
+    expect(addException(form)).toEqual(form);
+    expect(daysOfForm(form).every((d) => !("key" in d))).toBe(true);
   });
 
   it("ngưỡng từ 30m tới 12h; ngoài khoảng, không thứ nào hay giờ trống thì chưa gửi được", () => {

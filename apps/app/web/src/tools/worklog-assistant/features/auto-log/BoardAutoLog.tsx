@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconChevron, IconClock } from "../../../../shared/ui/Icons.tsx";
+import { IconChevron, IconClock, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { copy } from "./auto-log-copy.ts";
 import styles from "./AutoLog.module.css";
 import type { BoardAutoView } from "./board-view.ts";
@@ -25,20 +25,23 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const refocus = useKeptFocus(rootRef);
-  const panel = enableOpen && view?.action === "enable";
+  const refocus = useKeptFocus(rootRef, auto.enabling || auto.holding);
+  // Khung bật mở được hễ lịch đang tắt và có kết nối, không chờ lần nhìn trước.
+  const panel = enableOpen && schedule?.enabled === false && schedule.connection === "connected";
 
   // Mở khung bật (kể cả từ gợi ý): đưa focus tới nút bật.
   useLayoutEffect(() => {
     if (panel) rootRef.current?.querySelector<HTMLElement>('[data-testid="worklog-auto-log-on"]')?.focus();
-  }, [panel]);
+  }, [panel, auto.enableFailed]);
 
-  if (view === null || (hinted && view.action === "enable" && !enableOpen)) return null;
-  const toggles = view.detail !== null || panel;
-  const open = panel || (expanded && view.detail !== null);
+  if ((view === null && !panel) || (hinted && view?.action === "enable" && !enableOpen)) return null;
+  const detail = view?.detail ?? null;
+  const toggles = detail !== null || panel;
+  const open = panel || (expanded && detail !== null);
+  const Icon = view?.warn === true ? IconWarn : IconClock;
   const text = (
     <span className="t-ui" data-testid="worklog-board-auto-log-text">
-      {view.text}
+      {view?.text ?? copy.board.off}
     </span>
   );
   const holdDay = (held: boolean, label: string, variant: "secondary" | "ghost") => (
@@ -50,10 +53,10 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
   return (
     <div
       ref={rootRef}
-      className={view.warn ? `${styles.al} ${styles.warnLine}` : styles.al}
+      className={view?.warn === true ? `${styles.al} ${styles.warnLine}` : styles.al}
       data-testid="worklog-board-auto-log"
-      data-state={view.state}
-      {...(view.outcome !== undefined ? { "data-outcome": view.outcome } : {})}
+      data-state={view?.state ?? "off"}
+      {...(view?.outcome !== undefined ? { "data-outcome": view.outcome } : {})}
       onClickCapture={refocus.arm}
       onBlur={refocus.blur}
     >
@@ -65,19 +68,19 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
             aria-expanded={open}
             aria-controls={open ? detailId : undefined}
             data-testid="worklog-board-auto-log-toggle"
-            onClick={() => (view.action === "enable" ? onEnableOpen(false) : setExpanded(!open))}
+            onClick={() => (panel ? onEnableOpen(false) : setExpanded(!open))}
           >
-            <IconClock size={16} />
+            <Icon size={16} />
             {text}
             <IconChevron />
           </button>
         ) : (
           <p className={styles.main} role="status">
-            <IconClock size={16} />
+            <Icon size={16} />
             {text}
           </p>
         )}
-        {view.action === "unhold" ? holdDay(false, copy.board.unhold, "ghost") : panel ? null : <RowAction view={view} auto={auto} onEnableOpen={onEnableOpen} />}
+        {panel || view === null ? null : view.action === "unhold" ? holdDay(false, copy.board.unhold, "ghost") : <RowAction view={view} auto={auto} onEnableOpen={onEnableOpen} />}
       </div>
       {panel && schedule !== undefined ? (
         <div id={detailId} className={styles.more} data-testid="worklog-auto-log-enable">
@@ -87,15 +90,15 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
           </p>
           <div className={styles.acts}>
             <Button variant="secondary" data-testid="worklog-auto-log-on" disabled={auto.enabling} aria-busy={auto.enabling} onClick={() => auto.turnOn(() => onEnableOpen(false))}>
-              {copy.on}
+              {auto.enableFailed ? copy.retry : copy.on}
             </Button>
             <SettingsLink label={copy.board.changeTime} />
           </div>
         </div>
-      ) : open && view.detail !== null ? (
+      ) : open && detail !== null ? (
         <div id={detailId} className={styles.more} data-testid="worklog-board-auto-log-detail">
           <dl className={`${styles.facts} t-ui`}>
-            {view.detail.facts.map(([term, value]) => (
+            {detail.facts.map(([term, value]) => (
               <div key={term}>
                 <dt>{term}</dt>
                 <dd>{value}</dd>
@@ -103,8 +106,8 @@ export function BoardAutoLog({ auto, enableOpen, onEnableOpen, hinted, dayIds }:
             ))}
           </dl>
           <div className={styles.acts}>
-            {view.detail.holdDay ? holdDay(true, copy.board.holdDay, "secondary") : null}
-            {view.detail.settings ? <SettingsLink label={copy.board.changeTime} /> : null}
+            {detail.holdDay ? holdDay(true, copy.board.holdDay, "secondary") : null}
+            {detail.settings ? <SettingsLink label={copy.board.changeTime} /> : null}
           </div>
         </div>
       ) : null}
@@ -135,8 +138,6 @@ function RowAction({ view, auto, onEnableOpen }: { readonly view: BoardAutoView;
   switch (view.action) {
     case "enable":
       return button("worklog-board-auto-log-enable", b.enable, () => onEnableOpen(true));
-    case "retry_enable":
-      return button("worklog-auto-log-on", copy.retry, () => auto.turnOn(() => {}));
     case "recheck":
       return button("worklog-board-auto-log-recheck", b.recheck, auto.recheck);
     case "reload":
@@ -161,12 +162,25 @@ function RowAction({ view, auto, onEnableOpen }: { readonly view: BoardAutoView;
   }
 }
 
-/** Bấm một nút mà nút đó biến mất (bật xong, giữ cả ngày): focus ở lại trong dòng tự log, không rơi về body. */
-function useKeptFocus(rootRef: React.RefObject<HTMLDivElement>) {
+/**
+ * Bấm một nút mà nút đó biến mất (bật xong, giữ cả ngày): focus ở lại trong dòng tự log, không rơi về body. Trả đúng một lần, sau khi
+ * việc xong; bấm ra ngoài dòng thì thôi.
+ */
+function useKeptFocus(rootRef: React.RefObject<HTMLDivElement>, busy: boolean) {
   const armed = useRef(false);
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (!(e.target instanceof Node) || rootRef.current?.contains(e.target) !== true) armed.current = false;
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [rootRef]);
   useLayoutEffect(() => {
-    if (!armed.current || document.activeElement !== document.body) return;
-    rootRef.current?.querySelector<HTMLElement>("button:not(:disabled), a")?.focus({ preventScroll: true });
+    if (!armed.current || busy || document.activeElement !== document.body) return;
+    const next = rootRef.current?.querySelector<HTMLElement>("button:not(:disabled), a");
+    if (next === null || next === undefined) return;
+    armed.current = false;
+    next.focus({ preventScroll: true });
   });
   return {
     arm: () => void (armed.current = true),

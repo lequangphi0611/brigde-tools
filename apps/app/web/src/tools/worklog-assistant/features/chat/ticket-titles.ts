@@ -14,6 +14,8 @@ export interface TitlesSnapshot {
   readonly loading: ReadonlySet<string>;
   /** Vừa bị Jira từ chối token: khối "Đã log" đang hiện dữ liệu thì đọc lại để thông báo hiện ra. */
   readonly needsReentry: boolean;
+  /** Lần hỏi vừa rồi bị chặn (chưa dùng được kết nối): khoá còn thiếu sẽ không có kết quả. */
+  readonly blocked: boolean;
 }
 
 /** Tiêu đề có kana thì khai `lang="ja"` để trình duyệt chọn font và ngắt dòng theo tiếng Nhật (201). */
@@ -30,11 +32,14 @@ export function titleOf(s: TitlesSnapshot, key: string): TitleState | null {
 
 export const uncheckedKeys = (s: TitlesSnapshot, keys: readonly string[]): string[] => keys.filter((k) => s.results.get(k)?.status === "unchecked");
 
+/** Không còn gì sắp tới cho `keys`: đủ kết quả, hay bị chặn và không còn gì đang đọc (205). */
+export const titlesSettled = (s: TitlesSnapshot, keys: readonly string[]): boolean => keys.every((k) => s.results.has(k)) || (s.blocked && s.loading.size === 0);
+
 /** `ok`, `not_found`, `forbidden` là đã có kết quả; chỉ `unchecked` và chưa hỏi là còn phải hỏi. */
 const settled = (r: TitleResult | undefined): boolean => r !== undefined && r.status !== "unchecked";
 
 export function createTitleLoader(fetchTitles: (keys: readonly string[], signal: AbortSignal) => Promise<TicketTitlesOutcome>) {
-  let snapshot: TitlesSnapshot = { results: new Map(), loading: new Set(), needsReentry: false };
+  let snapshot: TitlesSnapshot = { results: new Map(), loading: new Set(), needsReentry: false, blocked: false };
   let queue: string[] = [];
   let running: Promise<void> | null = null;
   let abort = new AbortController();
@@ -62,6 +67,7 @@ export function createTitleLoader(fetchTitles: (keys: readonly string[], signal:
       const known = (k: string): boolean => results.get(k)?.status === "ok";
       const giveUp = (keys: readonly string[]) => keys.forEach((k) => known(k) || results.set(k, { status: "unchecked" }));
       let needsReentry = false;
+      let blocked = false;
       if (outcome.kind === "ok") {
         for (const t of outcome.tickets) {
           if (t.status === "ok") results.set(t.key, { status: "ok", summary: t.summary });
@@ -76,8 +82,9 @@ export function createTitleLoader(fetchTitles: (keys: readonly string[], signal:
         for (const k of [...group, ...queue]) if (!known(k)) results.delete(k);
         queue = [];
         needsReentry = outcome.reason === "needs_reentry";
+        blocked = true;
       }
-      publish({ results, loading: loadingOf(), needsReentry });
+      publish({ results, loading: loadingOf(), needsReentry, blocked });
     }
   };
 
@@ -86,13 +93,13 @@ export function createTitleLoader(fetchTitles: (keys: readonly string[], signal:
     abort = new AbortController();
     queue = [];
     running = null;
-    publish({ loading: new Set(), needsReentry: false });
+    publish({ loading: new Set(), needsReentry: false, blocked: false });
   };
   const ask = (keys: readonly string[]): Promise<void> => {
     const todo = [...new Set(keys)].filter((k) => !settled(snapshot.results.get(k)) && !queue.includes(k));
     if (todo.length > 0) {
       queue = [...queue, ...todo];
-      publish({ loading: loadingOf() });
+      publish({ loading: loadingOf(), blocked: false });
       if (running === null) {
         const started = run(abort.signal).finally(() => {
           if (running === started) running = null;

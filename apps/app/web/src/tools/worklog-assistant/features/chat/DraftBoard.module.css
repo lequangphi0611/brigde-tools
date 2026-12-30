@@ -56,6 +56,8 @@
 
 /* 192: thanh dính đáy không che ô đang focus (bàn phím, "Tới dòng N"). */
 :global(html):has(.saveBar) { scroll-padding-bottom: 120px; }
+/* 205: chi tiết tự log đang mở thì thanh đáy cao hơn. */
+:global(html):has(.stick [aria-expanded="true"]) { scroll-padding-bottom: 320px; }
 
 /* Cột hẹp (điện thoại): nút đứng cạnh nút khác thì chỉ ghi "Hoàn tác". */
 @container (max-width: 439px) {

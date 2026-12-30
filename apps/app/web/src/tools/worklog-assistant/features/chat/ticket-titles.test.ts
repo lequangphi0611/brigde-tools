@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ticketTitlesOutcomeOf, type TicketTitlesOutcome } from "./api.ts";
-import { createTitleLoader, savedTicketKeys, titleLang, titleOf, uncheckedKeys } from "./ticket-titles.ts";
+import { createTitleLoader, savedTicketKeys, titlesSettled, titleLang, titleOf, uncheckedKeys } from "./ticket-titles.ts";
 
 const ok = (key: string, summary: string | null = `T ${key}`) => ({ key, status: "ok" as const, summary });
 
@@ -159,5 +159,29 @@ describe("titleLang", () => {
     expect(titleLang("ログイン画面の修正")).toBe("ja");
     expect(titleLang("Sửa form đăng nhập")).toBeUndefined();
     expect(titleLang("会議")).toBeUndefined();
+  });
+});
+
+describe("titlesSettled (205: khi nào được nhìn trước)", () => {
+  it("chưa hỏi hay đang đọc thì chưa; đủ kết quả thì rồi", async () => {
+    const f = fake();
+    const l = createTitleLoader(f.fetch);
+    expect(titlesSettled(l.get(), ["A-1"])).toBe(false);
+    void l.ask(["A-1"]);
+    expect(titlesSettled(l.get(), ["A-1"])).toBe(false);
+    await f.answer(0);
+    expect(titlesSettled(l.get(), ["A-1"])).toBe(true);
+  });
+
+  it("bị chặn (mất kết nối, rồi nối lại ở tab khác) và không còn gì đang đọc là đã dừng", async () => {
+    for (const reason of ["not_connected", "needs_reentry"] as const) {
+      const f = fake();
+      const l = createTitleLoader(f.fetch);
+      void l.ask(["A-1"]);
+      await f.calls[0]!.reply({ kind: "blocked", reason });
+      expect(titlesSettled(l.get(), ["A-1"])).toBe(true);
+      void l.ask(["A-1"]);
+      expect(titlesSettled(l.get(), ["A-1"])).toBe(false);
+    }
   });
 });

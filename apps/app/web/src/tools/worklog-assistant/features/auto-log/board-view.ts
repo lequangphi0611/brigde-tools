@@ -8,7 +8,7 @@ import { dayName, longWhen, minutesText, remaining, shortWhen, vnParts, weekdayO
 /** `data-state`: tên trên màn (`weekday_off` là `day_off`), thêm `checking`, `load_error` do web. */
 export type BoardAutoState = Exclude<AutoLogState, "weekday_off" | "unchecked"> | "day_off" | "unchecked" | "checking" | "load_error";
 
-export type BoardAutoAction = "enable" | "connect" | "reconnect" | "rules" | "recheck" | "reload" | "change" | "unhold" | "retry_enable";
+export type BoardAutoAction = "enable" | "connect" | "reconnect" | "rules" | "recheck" | "reload" | "change" | "unhold";
 
 export interface BoardAutoView {
   readonly state: BoardAutoState;
@@ -77,6 +77,8 @@ function factsOf(preview: AutoLogPreviewDto, at: string): Array<readonly [string
 /** `null` = chưa có gì để nói (đang tải lần đầu). */
 export function boardAutoView({ schedule, scheduleFailed, preview: snapshot, version, enableFailed }: BoardAutoInput): BoardAutoView | null {
   const b = copy.board;
+  // Bật lỗi: dòng vẫn là "tắt" và khung bật còn đó, kể cả khi lần nhìn trước sau đó cũng không đọc được.
+  if (enableFailed && schedule?.enabled === false) return line("off", copy.enableFailed, "enable", true);
   if ((schedule === undefined && scheduleFailed) || snapshot.failed) return line("load_error", copy.loadError, "reload", true);
   const preview = snapshot.preview;
   if (schedule === undefined || preview === null) return null;
@@ -89,7 +91,7 @@ export function boardAutoView({ schedule, scheduleFailed, preview: snapshot, ver
         // Vừa bật mà bản nhìn trước mới chưa về: đừng nói "tắt".
         if (schedule.enabled) return null;
         if (schedule.connection !== "connected") return line("off", b.notConnected, "connect");
-        return enableFailed ? line("off", copy.enableFailed, "retry_enable", true) : line("off", b.off, "enable");
+        return line("off", b.off, "enable");
       case "weekday_off":
         return line("day_off", b.dayOff(copy.longDays[weekdayOf(preview.date) - 1]!), "change");
       case "connection_lost":
@@ -126,7 +128,8 @@ export function boardAutoView({ schedule, scheduleFailed, preview: snapshot, ver
         };
     }
   }
-  if (at === null) return null;
+  // Giờ hẹn đã tới hay đã qua: không còn nói "Tự log <giờ>" như việc sắp làm.
+  if (at === null || Date.parse(at) <= Date.parse(preview.now)) return null;
   const short = shortWhen(at, today);
   const open = (shown: BoardAutoState, text: string, warn = false): BoardAutoView => ({
     state: shown,

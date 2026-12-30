@@ -75,6 +75,8 @@ export type BoardAction =
   /** Hoàn tác lần xoá: dòng mới (id mới) đúng chỗ cũ. */
   | { readonly type: "restore"; readonly index: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain"> }
   | { readonly type: "attempt" }
+  /** 205: giữ hay bỏ giữ đã ghi lên app; áp ngay theo id kể cả khi form còn chữ chưa lưu. */
+  | { readonly type: "mark"; readonly ids: readonly number[]; readonly held: boolean }
   | { readonly type: "merge"; readonly day: DraftDayDto; readonly sent: readonly SentRow[]; readonly openKey: string | null }
   | { readonly type: "invalid"; readonly sent: readonly SentRow[]; readonly issues: readonly DraftIssue[] }
   | { readonly type: "conflict"; readonly version: number | null };
@@ -172,6 +174,20 @@ const issuesLeft = (issues: readonly BoardIssue[], key: string | null, field?: R
 
 const mapRow = (state: BoardState, key: string, change: (r: BoardRow) => BoardRow): readonly BoardRow[] => state.rows.map((r) => (r.key === key ? change(r) : r));
 
+/** Bản đọc từ app mang dấu giữ theo `marks` (id → đang giữ): câu trả lời gửi trước lúc giữ không được xoá dấu. */
+export function withMarks(day: DraftDayDto, marks: ReadonlyMap<number, boolean>): DraftDayDto {
+  if (marks.size === 0) return day;
+  return {
+    ...day,
+    entries: day.entries.map((e) => {
+      const held = marks.get(e.id);
+      if (held === undefined) return e;
+      const { held: _before, ...rest } = e;
+      return held ? { ...rest, held: true as const } : rest;
+    }),
+  };
+}
+
 export function boardReducer(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
     case "reset":
@@ -202,6 +218,12 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       const row = { ...newRow(`n${state.nextKey}`, action.text), ...action.marks, durationTouched: true };
       return { ...state, rows: [...state.rows.slice(0, action.index), row, ...state.rows.slice(action.index)], nextKey: state.nextKey + 1, issues: issuesLeft(state.issues, null) };
     }
+    case "mark":
+      return {
+        ...state,
+        rows: state.rows.map((r) => (r.id !== null && action.ids.includes(r.id) ? { ...r, held: action.held } : r)),
+        base: state.base === null ? null : withMarks(state.base, new Map(action.ids.map((id) => [id, action.held]))),
+      };
     case "attempt":
       return { ...state, rows: state.rows.map((r) => ({ ...r, durationTouched: true })) };
     case "merge": {

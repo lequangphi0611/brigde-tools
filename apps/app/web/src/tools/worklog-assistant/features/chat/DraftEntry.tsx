@@ -311,16 +311,16 @@ export function DraftEntry(props: DraftEntryProps) {
               </Button>
             )}
             <Button
-            variant="ghost"
-            aria-label={copy.move.rowLabel(index)}
-            data-testid="worklog-board-entry-move"
-            disabled={props.moveLocked || (row.id === null && row.saved === null && ticket === "" && missingDuration && row.description.trim() === "")}
-            {...(props.moving ? { "aria-busy": true } : {})}
-            onClick={() => props.onMove(row.key)}
-          >
-            <IconCalendar />
-            {props.moving ? copy.board.save.saving : r.move}
-          </Button>
+              variant="ghost"
+              aria-label={copy.move.rowLabel(index)}
+              data-testid="worklog-board-entry-move"
+              disabled={props.moveLocked || (row.id === null && row.saved === null && ticket === "" && missingDuration && row.description.trim() === "")}
+              {...(props.moving ? { "aria-busy": true } : {})}
+              onClick={() => props.onMove(row.key)}
+            >
+              <IconCalendar />
+              {props.moving ? copy.board.save.saving : r.move}
+            </Button>
           </span>
         </div>
       ) : null}
