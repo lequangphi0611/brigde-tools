@@ -11,6 +11,8 @@ export interface UndoTarget {
   readonly undoneLines: number;
   /** Không còn đủ mọi dòng để thử, hay còn lệnh xoá chưa rõ: hỏi là hoàn tác phần còn lại. */
   readonly rest: boolean;
+  /** Không đọc được kết quả nên không biết gì để hỏi: hộp mở thẳng ở trạng thái lỗi. */
+  readonly failed?: true;
 }
 
 export function targetOf(r: AutoLogResultDto): UndoTarget {
@@ -154,10 +156,13 @@ export function errorView(o: Exclude<UndoOutcome, { readonly kind: "done" }>): U
 }
 
 /** Dấu của kết quả ngày: đổi thì bảng worklog, tổng và nháp đã cũ. */
-export const runKeyOf = (r: AutoLogResultDto | null): string => (r === null ? "" : `${r.id}:${r.undo?.undoneLines ?? 0}:${r.undo?.uncertainLines ?? 0}`);
+export const runKeyOf = (r: AutoLogResultDto | null): string => (r === null ? "" : `${r.id}:${undoKeyOf(r)}`);
 
 /** `run` = có lần tự log mới; `undo` = vẫn lần đó, có dòng vừa hoàn tác hay chưa rõ (tab khác, hay server làm xong muộn). */
 export function runChange(before: string | undefined, result: AutoLogResultDto | null): "run" | "undo" | null {
   if (before === undefined || result === null || before === runKeyOf(result)) return null;
   return before.startsWith(`${result.id}:`) ? "undo" : "run";
 }
+
+/** Đổi khi có dòng vừa hoàn tác hay chưa rõ: khối "Đã log" của bảng nháp đã cũ (tab khác). */
+export const undoKeyOf = (r: Pick<AutoLogResultDto, "undo">): string => `${r.undo?.undoneLines ?? 0}:${r.undo?.uncertainLines ?? 0}`;

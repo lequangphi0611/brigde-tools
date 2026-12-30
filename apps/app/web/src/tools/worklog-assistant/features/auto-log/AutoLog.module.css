@@ -39,6 +39,7 @@ button.main { cursor: pointer; }
 
 /* Kết quả ở trang ngày (206); Hoàn tác (207) sẽ đứng cuối dòng. */
 .run { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.run > button { flex: none; white-space: nowrap; }
 .run svg { flex: none; color: var(--status-warning); }
 .ran svg { color: var(--status-ok); }
 .calm svg { color: var(--ink-muted); }

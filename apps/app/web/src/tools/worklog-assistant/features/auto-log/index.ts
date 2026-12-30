@@ -4,6 +4,7 @@ export { BoardAutoLog } from "./BoardAutoLog.tsx";
 export { DayAutoLog } from "./DayAutoLog.tsx";
 export { UndoHost } from "./UndoHost.tsx";
 export { onUndoFinished } from "./undo-run.ts";
+export { undoKeyOf } from "./undo-logic.ts";
 export { WorklogBanner } from "./WorklogBanner.tsx";
 export { appRunOf, autoLogScheduleQueryKey, fetchAutoLogPreview } from "./api.ts";
 export { resultText } from "./result-text.ts";

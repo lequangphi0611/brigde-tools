@@ -212,13 +212,13 @@ export function withoutUncertain(day: DraftDayDto, ids: ReadonlySet<number>): Dr
 
 /**
  * 206: bản trên app chỉ khác bản gốc ở chỗ bớt dòng (đã log) thì trả id các dòng bị bớt; có dòng mới hay dòng đổi nội dung (nơi khác sửa)
- * → `null`.
+ * → `null`. Dòng còn lại vừa mất dấu chưa rõ (hoàn tác đã xoá worklog của nó, 207) cũng là `null`, như `onlyReturned`.
  */
 export function removedOnly(base: DraftDayDto, day: DraftDayDto): readonly number[] | null {
   const before = new Map(base.entries.map((e) => [e.id, e]));
   const same = day.entries.every((e) => {
     const was = before.get(e.id);
-    return was !== undefined && sameText(canonicalText(was), canonicalText(e));
+    return was !== undefined && !(was.uncertain === true && e.uncertain !== true) && sameText(canonicalText(was), canonicalText(e));
   });
   if (!same) return null;
   const left = new Set(day.entries.map((e) => e.id));
@@ -228,10 +228,17 @@ export function removedOnly(base: DraftDayDto, day: DraftDayDto): readonly numbe
 /**
  * 207: bản trên app chỉ thêm dòng đang giữ ở cuối, dòng cũ còn nguyên (hoàn tác trả dòng về nháp). Đòi dấu giữ vì dòng chat hay nơi khác thêm
  * thì không mang dấu đó, và những lần ấy vẫn là xung đột.
+ *
+ * Dòng cũ phải còn nguyên cả dấu: hoàn tác bỏ dấu "chưa rõ" rồi tăng phiên bản để tab còn thấy dấu cũ (đang bấm "Đã có, xoá khỏi nháp") bị
+ * từ chối. Gộp lúc đó là xoá một dòng mà worklog trên Jira vừa bị xoá: mất giờ công ở cả hai nơi.
  */
 export function onlyReturned(base: DraftDayDto, day: DraftDayDto): boolean {
   const n = base.entries.length;
-  const kept = base.entries.every((was, i) => day.entries[i]?.id === was.id && sameText(canonicalText(was), canonicalText(day.entries[i]!)));
+  const marks = (e: DraftEntryDto) => [e.held === true, e.uncertain === true, e.uncertainTicket ?? ""].join();
+  const kept = base.entries.every((was, i) => {
+    const now = day.entries[i];
+    return now !== undefined && now.id === was.id && marks(now) === marks(was) && sameText(canonicalText(was), canonicalText(now));
+  });
   return kept && day.entries.length > n && day.entries.slice(n).every((e) => e.held === true);
 }
 
@@ -290,11 +297,10 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
           const entry = id === null ? undefined : server.get(id);
           return entry === undefined ? r : { ...r, ...serverFields(entry), saved: canonicalText(entry) };
         });
-      // 207: dòng được trả về đứng sau các dòng đã lưu, trước dòng đang thêm ở trang.
+      // 207: dòng được trả về đứng sau mọi dòng đã lưu, trước các dòng đang thêm ở cuối bảng.
       const known = new Set(state.base?.entries.map((e) => e.id));
       const back = rowsOfDay({ ...initialBoard }, { ...action.day, entries: action.day.entries.filter((e) => !known.has(e.id) && !taken.has(e.id)) });
-      const at = rows.findIndex((r) => r.id === null);
-      rows.splice(at < 0 ? rows.length : at, 0, ...back);
+      rows.splice(rows.reduce((end, r, i) => (r.id === null ? end : i + 1), 0), 0, ...back);
       const keys = new Set(rows.map((r) => r.key));
       return { ...state, base: action.day, rows, issues: state.issues.filter((i) => i.rowKey === null || keys.has(i.rowKey)), conflict: null };
     }

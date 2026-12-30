@@ -8,11 +8,12 @@ import { isUndone, resultText, resultTone } from "./result-text.ts";
 import { undoCopy } from "./undo-copy.ts";
 import { runChange, runKeyOf, targetOf } from "./undo-logic.ts";
 import { requestUndo } from "./undo-request.ts";
+import { ownUndo } from "./undo-run.ts";
 
 interface DayAutoLogProps {
   readonly date: string;
   /** Kết quả đổi khi trang đang mở (lần chạy mới, hay vừa hoàn tác): đọc lại dữ liệu của ngày. */
-  readonly onRun: (change: "run" | "undo") => void;
+  readonly onRun: () => void;
   /** Ngày không còn dòng nháp nào. */
   readonly draftEmpty: boolean;
   /** Ngày đã đọc được và chưa có worklog nào. */
@@ -27,7 +28,8 @@ export function DayAutoLog({ date, onRun, draftEmpty, noWorklogs }: DayAutoLogPr
     if (data === undefined) return;
     const change = runChange(seen.current, data);
     seen.current = runKeyOf(data);
-    if (change !== null) onRun(change);
+    // Vừa hoàn tác ở chính tab này thì trang đã đọc lại lúc nhận trả lời.
+    if (change === "run" || (change === "undo" && !ownUndo(data))) onRun();
   }, [data, onRun]);
   if (!data) return null;
   const tone = resultTone(data, draftEmpty, noWorklogs);

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { appRunOf, fetchAutoLogPreview } from "../auto-log/index.ts";
-import { fetchWorklogDay, pendingDraftsQueryKey, type DayRead } from "../day/index.ts";
+import { fetchWorklogDay, pendingDraftsQueryKey, readAfterCurrent, type DayRead } from "../day/index.ts";
 import { draftDayQueryKey, fetchDraftDay, saveDraftDay, type DraftDayRead } from "./api.ts";
 import { createDraftSession, hasUnsaved } from "./draft-session.ts";
 
@@ -93,8 +93,14 @@ export function useBoardLogged(date: string | null) {
     refetchOnMount: false,
   });
   const { refetch } = query;
+  const client = useQueryClient();
+  /** Jira vừa đổi từ bên ngoài bảng (hoàn tác, 207): đọc một lần bắt đầu sau lúc gọi. */
+  const rereadAfter = useCallback(
+    () => void readAfterCurrent(refetch, () => client.isFetching({ queryKey: ["worklog-assistant", "chat-logged", date ?? ""], exact: true }) > 0),
+    [refetch, client, date],
+  );
   useEffect(() => {
     if (date !== null) void refetch();
   }, [refetch, date]);
-  return { read: query.data, fetching: query.isFetching, retry: () => void refetch() };
+  return { read: query.data, fetching: query.isFetching, retry: () => void refetch(), rereadAfter };
 }

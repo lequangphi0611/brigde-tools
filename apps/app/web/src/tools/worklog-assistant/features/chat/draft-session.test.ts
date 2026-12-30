@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DraftDayDto, DraftDayPayload, DraftEntryDto, SaveDraftOutcome } from "./api.ts";
 import type { AppRun } from "../auto-log/index.ts";
-import { isDirty } from "./board-logic.ts";
+import { boardReducer, isDirty } from "./board-logic.ts";
 import { BATCH_RETRY_MS, createDraftSession, hasUnsaved, IDLE_SAVE_MS, SAVE_TIMEOUT_MS, SAVING_SHOWN_AFTER_MS } from "./draft-session.ts";
 
 const DATE = "2026-12-29";
@@ -786,6 +786,8 @@ describe("app tự log lúc bảng mở (206)", () => {
       ["dòng cũ bị bớt", [entry(2, "SM-2", "b"), back(9, "x")]],
       ["dòng thêm không ở trạng thái giữ (chat, tab khác gõ)", [...DAY.entries, back(9, "x", false)]],
       ["không thêm dòng nào", [...DAY.entries]],
+      ["dòng cũ mất dấu chưa rõ hay đổi dấu giữ", [entry(1, "SM-1", "a"), { ...entry(2, "SM-2", "b"), held: true as const }, back(9, "x")]],
+      ["dòng cũ vừa mang dấu chưa rõ", [entry(1, "SM-1", "a"), { ...entry(2, "SM-2", "b"), uncertain: true as const }, back(9, "x")]],
     ])("%s: vẫn là xung đột", async (_what, entries) => {
       const { puts, state, server } = await editing();
       server.run = ran(1);
@@ -793,6 +795,44 @@ describe("app tự log lúc bảng mở (206)", () => {
       await puts[0]!.reply(CONFLICT);
       expect(state().board.conflict).toEqual({ version: 2 });
     });
+  });
+
+  it("207 xoá dòng chưa rõ ở tab này trong khi nơi khác hoàn tác đã bỏ dấu và trả thêm dòng: xung đột, không gửi lại", async () => {
+    const { session, puts, state, server } = setup();
+    session.noteAppRun(DATE, null);
+    const unsure = { ...entry(9, "SM-2", "MEETING"), held: true as const, uncertain: true as const };
+    session.adopt({ ...DAY, version: 2, entries: [entry(8, "SM-1", "LOGIN"), unsure] });
+    session.remove("e9");
+    await idle();
+    server.run = ran(3);
+    server.day = { ...DAY, version: 3, entries: [entry(8, "SM-1", "LOGIN"), { ...entry(9, "SM-2", "MEETING"), held: true }, { ...entry(10, "SM-1", "REVIEW"), held: true }] };
+    await puts[0]!.reply({ kind: "version_conflict", version: 3 });
+    expect(state().board.conflict).toEqual({ version: 3 });
+    expect(puts).toHaveLength(1);
+  });
+
+  it("207 có lần tự log nhưng dòng còn lại vừa mất dấu chưa rõ: xung đột, không gộp", async () => {
+    const { session, puts, state, server } = setup();
+    session.noteAppRun(DATE, null);
+    session.adopt({ ...DAY, version: 2, entries: [entry(1, "SM-1", "a"), { ...entry(2, "SM-2", "b"), uncertain: true as const }] });
+    session.remove("e2");
+    await idle();
+    server.run = ran(1, 3);
+    server.day = { ...DAY, version: 3, entries: [entry(2, "SM-2", "b")] };
+    await puts[0]!.reply({ kind: "version_conflict", version: 3 });
+    expect(state().board.conflict).toEqual({ version: 3 });
+    expect(puts).toHaveLength(1);
+  });
+
+  it("207 dòng trả về đứng sau mọi dòng cũ, không chen trước dòng mới nằm giữa bảng", async () => {
+    const { session, puts, state, server } = setup();
+    session.add();
+    session.edit(state().openKey!, "description", "giữa");
+    const [first, second, added] = state().board.rows;
+    const board = { ...state().board, rows: [first!, added!, second!] };
+    expect([puts.length, server.reads]).toEqual([0, 0]);
+    const next = boardReducer(board, { type: "logged", day: { ...DAY, version: 2, entries: [...DAY.entries, { ...entry(9, "SM-1", "trả về"), held: true }] }, removed: [] });
+    expect(next.rows.map((r) => r.description)).toEqual(["a", "giữa", "b", "trả về"]);
   });
 
   it("đã xác nhận chưa có: bỏ dấu, câu trả lời PUT gửi trước đó không dựng lại dấu", async () => {

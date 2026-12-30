@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AutoLogResultDto } from "../../shared/auto-log-result.ts";
-import { allUndone, confirmView, errorView, lineView, mayHaveChanged, parseUndo, resultView, runChange, runKeyOf, targetOf, type UndoLine, type UndoResponse } from "./undo-logic.ts";
+import { allUndone, confirmView, errorView, lineView, mayHaveChanged, parseUndo, resultView, runChange, runKeyOf, targetOf, undoKeyOf, type UndoLine, type UndoResponse } from "./undo-logic.ts";
 import { requestUndo, takeUndoRequest, UNDO_REQUEST_MS } from "./undo-request.ts";
-import { onUndoFinished, readUndoTarget, runningUndo, runUndo } from "./undo-run.ts";
+import { onUndoFinished, ownUndo, readUndoTarget, runningUndo, runUndo } from "./undo-run.ts";
 
 const result: AutoLogResultDto = {
   id: 7,
@@ -156,17 +156,31 @@ describe("207 mở hộp theo bản đọc sau yêu cầu", () => {
     expect(read).toHaveBeenCalledTimes(1);
     expect(takeUndoRequest(result.date)).toBe(false);
   });
-  it("không còn gì hay đọc lỗi: lấy yêu cầu, không mở; bị huỷ thì để yêu cầu lại", async () => {
-    for (const read of [() => Promise.resolve(null), () => Promise.reject(new Error("x"))]) {
-      requestUndo(result.date);
-      expect(await readUndoTarget(result.date, signal(), read)).toBeNull();
-      expect(takeUndoRequest(result.date)).toBe(false);
-    }
+  it("không còn gì: lấy yêu cầu, không mở; đọc lỗi: mở hộp báo lỗi; bị huỷ thì để yêu cầu lại", async () => {
+    requestUndo(result.date);
+    expect(await readUndoTarget(result.date, signal(), () => Promise.resolve(null))).toBeNull();
+    expect(takeUndoRequest(result.date)).toBe(false);
+    requestUndo(result.date);
+    expect(await readUndoTarget(result.date, signal(), () => Promise.reject(new Error("x")))).toMatchObject({ date: result.date, failed: true });
+    expect(takeUndoRequest(result.date)).toBe(false);
     requestUndo(result.date);
     const aborted = new AbortController();
     aborted.abort();
     expect(await readUndoTarget(result.date, aborted.signal, () => Promise.resolve(dayResult))).toBeNull();
     expect(takeUndoRequest(result.date)).toBe(true);
+  });
+});
+
+describe("207 kết quả đổi do chính tab này vừa hoàn tác", () => {
+  it("đúng số app vừa trả lời thì trang đã tự đọc lại; số khác là thay đổi từ nơi khác", async () => {
+    const after = { ...result, id: 21, undo: { ...result.undo!, undoneLines: 2, openLines: 1 } };
+    const body = { results: [], stopped: null, days: [], result: after };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 200, json: () => Promise.resolve(body) }));
+    await runUndo({ invalidateQueries: vi.fn().mockResolvedValue(undefined) }, 21);
+    vi.unstubAllGlobals();
+    expect(ownUndo(after)).toBe(true);
+    expect(ownUndo({ ...after, undo: { ...after.undo, undoneLines: 3 } })).toBe(false);
+    expect(ownUndo(result)).toBe(false);
   });
 });
 
@@ -181,5 +195,13 @@ describe("207 trang đọc lại khi kết quả đổi", () => {
     expect(runChange(runKeyOf(at(0)), at(0, 1))).toBe("undo");
     expect(runChange(runKeyOf(at(1)), at(1))).toBeNull();
     expect(runChange(runKeyOf(at(1)), null)).toBeNull();
+  });
+});
+
+describe("207 bảng nháp đọc lại khối Đã log", () => {
+  it("chỉ số đã hoàn tác và chưa rõ làm đổi dấu", () => {
+    const key = (undoneLines: number, uncertainLines: number) => undoKeyOf({ ...result, undo: { ...result.undo!, undoneLines, uncertainLines } });
+    expect(new Set([key(0, 0), key(1, 0), key(0, 1)]).size).toBe(3);
+    expect(undoKeyOf({ ...result, undo: null })).toBe(key(0, 0));
   });
 });

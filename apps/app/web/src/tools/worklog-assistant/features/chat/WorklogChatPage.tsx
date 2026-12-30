@@ -8,7 +8,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
-import { appRunOf, AutoLogHint, BoardAutoLog, onUndoFinished, useBoardAutoLog } from "../auto-log/index.ts";
+import { appRunOf, AutoLogHint, BoardAutoLog, onUndoFinished, undoKeyOf, useBoardAutoLog } from "../auto-log/index.ts";
 import { dayCopy, formatWorklogDuration, pastPendingDate, PendingDraftsBar, pendingDraftsQueryKey, usePendingDrafts } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey, postConfirmNotLogged, type DraftDayRead, type DraftEntryDto, type TurnError } from "./api.ts";
@@ -107,7 +107,7 @@ export function WorklogChatPage() {
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const rereadLogged = useCallback(() => logged.retry(), [logged.retry]);
   // 207: hoàn tác xong lúc đang ở bảng thì khối "Đã log trên Jira" (query tắt) phải đọc lại, không thì đếm đôi với dòng vừa về nháp.
-  useEffect(() => onUndoFinished(rereadLogged), [rereadLogged]);
+  useEffect(() => onUndoFinished(logged.rereadAfter), [logged.rereadAfter]);
   const client = useQueryClient();
   const serverToday = board.read?.kind === "ok" ? board.read.day.today : (reminder.data?.today ?? null);
   // "Log đi" tới khi chưa biết hôm nay của server: nhớ yêu cầu và mở hộp ngay khi biết (không bỏ qua lặng lẽ).
@@ -265,6 +265,17 @@ export function WorklogChatPage() {
     void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
     if (changed && run !== "running") logged.retry();
   }, [auto.preview, boardDate, session, client, logged.retry]);
+
+  // 207: hoàn tác ở tab khác chỉ thấy được qua số đã hoàn tác, chưa rõ của nhìn trước: đổi thì khối "Đã log trên Jira" đã cũ.
+  const seenUndo = useRef<{ readonly date: string; readonly key: string } | null>(null);
+  useEffect(() => {
+    const preview = auto.preview;
+    if (preview === null || preview.date !== boardDate || preview.result === undefined) return;
+    const before = seenUndo.current;
+    const key = undoKeyOf(preview.result);
+    seenUndo.current = { date: preview.date, key };
+    if (before !== null && before.date === preview.date && before.key !== key) logged.rereadAfter();
+  }, [auto.preview, boardDate, logged.rereadAfter]);
 
   // 206: "Chưa có, giữ để log".
   const [confirming, setConfirming] = useState<{ readonly key: string; readonly error: string | null } | null>(null);

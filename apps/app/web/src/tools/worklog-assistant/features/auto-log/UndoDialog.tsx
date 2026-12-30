@@ -24,8 +24,9 @@ export function UndoDialog({ target, onClose }: UndoDialogProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const client = useQueryClient();
   const navigate = useNavigate();
-  // Mở lại khi lần trước còn đang chạy: không hỏi lại.
-  const [step, setStep] = useState<Step>(() => (runningUndo(target.resultId) === undefined ? "confirm" : "running"));
+  // Mở lại khi lần trước còn đang chạy: không hỏi lại, đợi đúng lời gọi lấy lúc mở (kể cả khi nó xong ngay sau đó).
+  const [attached] = useState(() => runningUndo(target.resultId));
+  const [step, setStep] = useState<Step>(() => (target.failed ? { kind: "refused", error: "" } : attached === undefined ? "confirm" : "running"));
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -44,15 +45,17 @@ export function UndoDialog({ target, onClose }: UndoDialogProps) {
   const confirm = confirmView(target);
   const gone = typeof step !== "string" && step.kind === "done" && step.response.result?.undo?.available === false;
 
-  const run = async (): Promise<void> => {
-    setStep("running");
-    const outcome = await runUndo(client, target.resultId);
+  const settle = (outcome: UndoOutcome): void => {
     if (!alive.current) return;
     if (outcome.kind === "done" && allUndone(outcome.response)) onClose(true, false);
     else setStep(outcome);
   };
+  const run = (): void => {
+    setStep("running");
+    void runUndo(client, target.resultId).then(settle);
+  };
   useEffect(() => {
-    if (runningUndo(target.resultId) !== undefined) void run();
+    void attached?.then(settle);
     // Chỉ lúc mở.
   }, []);
   const close = (): void => onClose(gone, false);
@@ -102,7 +105,7 @@ export function UndoDialog({ target, onClose }: UndoDialogProps) {
           <div className={styles.buttons}>
             {step === "confirm" ? (
               <>
-                <Button variant="danger" data-testid="worklog-undo-confirm" onClick={() => void run()}>
+                <Button variant="danger" data-testid="worklog-undo-confirm" onClick={run}>
                   {confirm.action}
                 </Button>
                 <Button variant="secondary" data-testid="worklog-undo-cancel" onClick={close}>
@@ -112,12 +115,12 @@ export function UndoDialog({ target, onClose }: UndoDialogProps) {
             ) : (
               <>
                 {action === "again" ? (
-                  <Button variant="danger" data-testid="worklog-undo-again" onClick={() => void run()}>
+                  <Button variant="danger" data-testid="worklog-undo-again" onClick={run}>
                     {t.again}
                   </Button>
                 ) : null}
                 {action === "retry" ? (
-                  <Button variant="primary" data-testid="worklog-undo-retry" onClick={() => void run()}>
+                  <Button variant="primary" data-testid="worklog-undo-retry" onClick={run}>
                     {t.retry}
                   </Button>
                 ) : null}
