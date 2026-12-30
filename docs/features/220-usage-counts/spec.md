@@ -1,6 +1,6 @@
 # 220 — Đếm lượt dùng theo người, tool, ngày
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Số đo vận hành (`contexts/monitoring`, mới)
 - Cần UI: không
@@ -150,6 +150,7 @@ Không có màn hình.
 - Số chỉ có từ ngày deploy. Trong 30 ngày đầu chưa kết luận được "lâu không dùng".
 - Admin có mọi tool ngầm định nên không có ngày được cấp.
 - Ngày cấp của member đã bị sửa quyền trước khi 220 deploy là ngày sửa gần nhất, không phải ngày cấp đầu tiên.
+- Mỗi lần đổi đường dẫn hoặc sang một issue là một lượt mở: đọc issue trong khung, mở trang đầy đủ rồi Back là 3 lượt. Màn hiện "không tìm thấy" issue hay memo vẫn tính.
 - So các tool bằng số người và số ngày có dùng, không bằng lượt thao tác: kéo một sticky là một lượt, log cả lô lên Jira cũng là một.
 
 ## Câu hỏi mở
@@ -171,4 +172,8 @@ Không.
 | 5 Verify | 2026-12-29 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, migration xanh. e2e do CI của PR #59 chạy |
 | 6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 2 must-fix (thiếu cờ ở `status/checks`; gỡ board và sửa quy tắc đóng ở khu Quản trị vẫn bị đếm), 3 should-fix, 4 nit. Đã sửa hết ở `81071972`; phần sửa do orchestrator tự soát, chưa review lại |
 | 1f Phạm vi phần f | 2026-12-30 | Không màn hình: bỏ bước 2, 5b, 5c. advisor: bỏ qua — ADR-0086 đã chốt cách đo. Mốc trước khi làm: CI của PR #59 xanh ở `f36bce35`. Làm rõ: 5 phút của AC-11 tính từ lúc rời tab hoặc cửa sổ mất focus; trang bị chặn vì thiếu quyền không tính; đóng khung đọc không tính, mở lại hay chuyển sang issue khác thì tính |
-| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 16 test cho AC-9 – AC-12, đỏ cả 16 vì web chưa gửi tín hiệu. **Chưa khoá**: phiên auto chặn ghi `e2e/specs.lock.json`, chờ user |
+| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 16 test cho AC-9 – AC-12, đỏ cả 16 vì web chưa gửi tín hiệu. User duyệt, khoá ở `f810ff58` |
+| 4 Implement phần f | 2026-12-30 | `implementer` ở `4ef1bc3c`: `apps/app/web/src/app/usage/`, nghe router ở một chỗ, không sửa từng màn |
+| 5 Verify phần f | 2026-12-30 | Tại chỗ: typecheck, unit, khoá e2e, migration, bundle, 16 e2e của 220 xanh. CI của PR #59 xanh toàn bộ ở `4ef1bc3c`, gồm e2e. Sau khi sửa theo review: typecheck, unit web và docs, bundle, e2e 220 chạy lại xanh |
+| 6 Review phần f | 2026-12-30 | Độc lập: `reviewer` — APPROVED, không must-fix. Đã sửa: test cho điều kiện chặn, địa chỉ gõ tay khác dạng chuẩn, hằng `USAGE_PATH`. Để lại: cửa sổ chưa từng được chọn từ lúc tải, đổi người ở tab khác trong 5 phút (hiếm). Chưa thử trên Chrome, Edge thật ở Windows |
+| 6b Có gì mới | 2026-12-30 | `whats-new-writer`: không có note |
