@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226").
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226"), 227 (`docs/features/227-attention-page/spec.md`, mục "Bổ sung 227").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -73,6 +73,15 @@ Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và 
 31. **Máy so hai khoảng 7 ngày,** không so hai ngày: ngày đang chạy chưa đủ, và một ngày có thể là ngày nghỉ.
 
 Đã loại: đánh dấu request web tự hỏi lại để bỏ khỏi tỷ lệ chậm (phải sửa mọi chỗ gọi ở web, và số cũ không tính lại được; thay bằng xét từng route); đưa số theo giờ của từng route ra API (ADR-0087: giờ gọi của route tin nhắn có thể là giờ một người đọc).
+
+## Bổ sung 227: việc cần xử lý và thông báo (2026-12-30)
+32. **Trang Cần xử lý không đo gì thêm** (`contexts/monitoring/application/attention.ts`): gọi các use case đọc của 224, 225, 226 và chỉ xếp mức. Việc chỉ người khác mới làm mất được thì là "để biết" và không vào số ở menu.
+33. **Việc nặng cần nhiều bằng chứng hơn ngưỡng:** sự cố hệ ngoài phải kéo dài, không phải của riêng một người, và phần lớn lần gọi không được (hoặc nhiều người gặp). Ngưỡng 5% để nhìn ra vấn đề, không để gọi admin dậy. Lần bị bảo gọi chậm lại cũng tính là không được.
+34. **Xét ngay sau nhịp đo 222,** không có đồng hồ riêng, và đưa thẳng số vừa đọc của máy: lúc ổ đĩa đầy thì số đó không ghi được vào DB. Ba nguồn xét riêng, nguồn này hỏng không chặn nguồn kia.
+35. **Đánh dấu đã báo sau khi gửi được,** ở `SettingStore` và trong RAM. App Windows bị dừng cứng (ADR-0026): đánh dấu trước thì có thể mất báo cả ngày, đánh dấu sau thì tệ nhất là báo trùng một lần. Khác toast issue mới (ADR-0016), nơi báo trùng tệ hơn sót.
+36. **Thông báo đi qua port `MachineNotifier`,** nối sang `Notifier` có sẵn ở composition root. Không có tên người trong thông báo.
+
+Đã loại: nhịp riêng đọc lại số đã lưu (im đúng lúc DB hỏng); bảng ghi việc cần xử lý có trạng thái đã xong (dòng tự mất khi hết nguyên nhân, và phải thêm migration); tín hiệu đẩy cho số ở menu (nguồn là số đo 5 phút, hỏi lại là đủ).
 
 ## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
