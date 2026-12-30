@@ -295,6 +295,10 @@ Sau khi bấm Đọc lại xong, câu lỗi chung ở đầu biến mất vì l�
 
 ### Kèm theo
 - E2e 113 (khoảng dòng 420) đổi, user đã đồng ý: sau mô tả, Tab tới checkbox dòng sau rồi mới tới link của nó. AC của 113 không đổi.
+- `uncertain` có `error.kind` là `http`: câu đầu hộp là `Jira trả lỗi {status}. Thử lại sau.`, các loại khác dùng câu "Kết nối bị ngắt giữa chừng…"; dòng vẫn mang nhãn "Chưa rõ".
+- Đọc lại hoặc Chuyển lại xong mà mọi dòng đã chuyển: hộp tự đóng. Số ở tiêu đề và câu xanh tính cả lô.
+- Bảng không nhảy khi bắt đầu chọn, ở cả 390px. `worklog_changed` chỉ có link "Xem ngày".
+- `-confirm` giữ nguyên lúc đang chuyển (khoá); "Đóng" là `-cancel`. Hộp nằm ở mức trang: đọc lại trang hỏng thì hộp vẫn còn.
 - `move_in_progress` ở dòng: nhãn "Chưa rõ", đọc lại khi người dùng bấm.
 
 ## Hiệu năng
@@ -337,3 +341,4 @@ Chưa thử lần nào trên Jira thật; test chỉ dùng Jira giả. Làm K1, 
 | GATE 2 mở lại | 2026-12-30 | User góp ý trên canvas: "UI chỗ này khá lộn xộn" (cụm chọn ngày) và "Cho người ta chọn dòng bằng check box sau đó bấm chuyển hàng loạt thì ổn hơn không". Đang vẽ lại: chọn nhiều dòng, một hộp ba trạng thái (chọn ngày, đang chuyển, kết quả theo dòng), web gọi route tuần tự, backend không đổi. Thay điểm "từng worklog một" đã duyệt ở "Duyệt cả 12". Mục UI ở trên là bản cũ. **Chờ user duyệt bản vẽ mới**; duyệt xong mới sửa AC, mục UI và viết e2e |
 | 204f-4 AC-13 | 2026-12-30 | E2e AC-13 đỏ (hộp treo, có mạng lại thì tự gửi) rồi xanh sau khi thêm `networkMode: "always"` ở `use-log-batch.ts`; không phụ thuộc bản vẽ. Harness có hàm bọc `setJiraWorklogEdits`, `jiraWorklogEdits`, `visibility`. `e2e/specs/204-…` **chưa khoá**, còn phải thêm test luồng chuyển ngày sau khi user duyệt bản vẽ 2 |
 | GATE 2 | 2026-12-30 | User: "Duyệt" bản vẽ 2, gồm sửa test 113 theo thứ tự Tab mới. Đã sửa AC-2, thêm AC-14 tới AC-16, D-9 |
+| 204f-3 E2e | 2026-12-30 | Agent `e2e-writer`: thêm 31 test, đỏ vì chưa có ô chọn dòng (orchestrator tự chạy lại một phần); sửa một chỗ ở 113. GATE 3 orchestrator tự duyệt theo quyền uỷ; chỗ spec mơ hồ chốt ở "Kèm theo". **Chưa khoá**: khoá sau khi phần sau điểm đỏ đã chạy được; trong lúc đó `e2e:lock:check` đỏ |
