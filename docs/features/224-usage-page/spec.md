@@ -189,7 +189,7 @@ UsageOverview = {
 - Người nhận điền sẵn: lấy `userId` của nhóm, bỏ chính người đang xem, truyền bằng trạng thái của router (spec 223, "Để phần `f` lưu ý"). Nội dung gợi ý có số ngày thì lấy từ mốc.
 - Nhóm `undecided` không có trên canvas. Lý do lấy từ ô: `new`, `unknown`, `unused`, hoặc không có tool nào.
 - Trang không có tín hiệu đẩy: tải lại khi mở trang và khi quay lại tab. Lưu mốc xong thì tải lại `GET`.
-- Harness: `POST /__test__/usage` dựng số đếm của ngày bất kỳ (`docs/architecture/testing-harness.md`); ngày được cấp lấy theo đồng hồ harness lúc cấp quyền.
+- Harness: `POST /__test__/usage` dựng số đếm của ngày bất kỳ, chưa có hàm trong fixture `Harness` vì phần `b` không đụng `e2e/` (`docs/architecture/testing-harness.md`); ngày được cấp lấy theo đồng hồ harness lúc cấp quyền.
 
 ### Để 227 lưu ý
 Số người Chưa bắt đầu và Lâu không dùng lấy từ `UsageOverview` (use case `GetUsageOverview`), đừng tính lại luật ở chỗ khác.
@@ -206,7 +206,7 @@ Theo canvas của epic, artboard "Mức sử dụng". Bước design của phầ
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: 50 người × 4 tool × 365 ngày = tối đa khoảng 73 nghìn hàng. Lần dùng cuối tính bằng một câu gộp trong SQLite; chỉ số của 30 ngày gần nhất (tối đa 6 nghìn hàng) được đọc ra.
-- Mở màn hoặc bấm nút phát bao nhiêu request: mở trang một `GET`, lưu mốc một `PUT` và một `GET`. Không gọi hệ ngoài. Response khoảng 20 KB với 50 người.
+- Mở màn hoặc bấm nút phát bao nhiêu request: mở trang một `GET`, lưu mốc một `PUT` và một `GET`. Không gọi hệ ngoài. Response khoảng 20–35 KB với 50 người; đo thử 73 nghìn hàng, 50 người: `execute()` khoảng 35 ms (máy cloud, SQLite trong RAM).
 - Gọi AI: không.
 - Chờ quá 1 giây thì người dùng thấy gì: không có việc nào lâu tới vậy.
 
@@ -230,3 +230,5 @@ Không.
 | 1 Phân tích | 2026-12-30 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 14 AC, phần b giữ AC-1 – AC-10 |
 | 1b Tư vấn | 2026-12-30 | advisor (solution, `general-purpose` theo `solution-advisor.md`): hướng đúng, khuyên 9 điểm. Quyết: nhận cả. Hai điểm đổi hợp đồng: "mới được cấp" chỉ khi chưa dùng từ lúc được cấp (mốc 90/7 che mất người đã bỏ), thêm `people[].lastUsedDaysAgo`; bỏ `daysUsed` vì suy ra được. Đo thử: gộp lần dùng cuối trên 73 nghìn hàng khoảng 22 ms (máy cloud) |
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, port `AccountDirectory`, luật ở `domain/usage-status.ts`, harness `POST /__test__/usage`. Không migration |
+| 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR #60 chạy |
+| 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 3 should-fix (test ngày cấp không bắt được lỗi lấy ngày UTC, thiếu test vai trò admin thật, thiếu docs port), 2 nit. Đã sửa hết; phần sửa orchestrator tự soát |

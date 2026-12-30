@@ -64,6 +64,18 @@ describe("GET /api/admin/usage (224)", () => {
     expect(Object.keys(await groups())).not.toContain("an");
   });
 
+  it("AC-6 vai trò lấy từ Identity: admin có đủ ô mọi tool, không có ngày cấp, và được tính là được cấp", async () => {
+    await account("sep", [], "admin");
+    await account("an", ["todo"]);
+    const view = await read();
+    const boss = view.people.find((p) => p.username === "sep");
+    expect(boss).toMatchObject({ isAdmin: true, group: "undecided", lastUsedDaysAgo: null });
+    expect(boss?.tools.map((t) => [t.tool, t.state, t.grantedDaysAgo])).toEqual(USAGE_TOOLS.map((t) => [t, "unused", null]));
+    const admins = view.people.filter((p) => p.isAdmin).length;
+    expect(admins).toBe(2);
+    expect(view.tools.map((t) => t.granted)).toEqual(USAGE_TOOLS.map((t) => (t === "todo" ? admins + 1 : admins)));
+  });
+
   it("AC-9 đổi mốc: tính lại cho mọi admin; sai → 400, mốc cũ giữ nguyên", async () => {
     clock("2026-10-01T03:00:00Z");
     await account("an", ["todo"]);

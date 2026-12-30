@@ -17,8 +17,8 @@ let clock: ControllableClock;
 let accounts: Account[];
 let overview: () => UsageOverview;
 
-/** Cấp lúc 23:30 giờ VN của ngày đó: lệch ngày nếu lấy ngày UTC là sai. */
-const grant = (tool: string, daysAgo: number) => ({ tool, grantedAt: `${addVnDays(TODAY, -daysAgo)}T16:30:00.000Z` });
+/** Cấp lúc 00:30 giờ VN của ngày đó, còn là ngày hôm trước theo UTC: đọc nhầm ngày UTC thì lệch một ngày. */
+const grant = (tool: string, daysAgo: number) => ({ tool, grantedAt: `${addVnDays(TODAY, -daysAgo - 1)}T17:30:00.000Z` });
 const member = (userId: number, username: string, tools: Account["tools"], extra: Partial<Account> = {}): Account => ({ userId, username, isAdmin: false, locked: false, tools, ...extra });
 const used = (userId: number, tool: string, ...daysAgo: number[]) => {
   for (const n of daysAgo) usage.addUse(addVnDays(TODAY, -n), { userId, tool, kind: "open" });
