@@ -139,148 +139,147 @@ Phương án đã loại: xoá rồi tạo (D-1); chuyển nhiều worklog một
 - Cổng Jira: `readWorklog`, `updateWorklogStarted` (ADR-0044 "Bổ sung 204"). `LoggedWorklogRepository.recordMoved`. Không event, bảng hay migration mới.
 
 ## UI (nếu có)
-Canvas: https://claude.ai/artifact/LDpwvJPNZQvayiaeBXH5SV (23 artboard, thêm bảng câu). Không thêm token.
+**Bản 2, chờ user duyệt (2026-12-30).** Canvas: https://claude.ai/artifact/LDpwvJPNZQvayiaeBXH5SV (27 artboard). Không thêm token.
 
-### Một hộp, không hai bước
-Chọn ngày và xác nhận nằm chung một hộp `Dialog wide`.
-- Bấm "Hôm qua, 28/12" chỉ **chọn** (nền chàm nhạt, có dấu tích). Nút chính dưới cùng mới ghi, và đổi chữ thành "Chuyển sang hôm qua, 28/12".
-- Lý do: AC-2 cần thấy đồng thời ticket, số giờ, ngày cũ và ngày mới; hộp thứ hai chỉ lặp lại đúng những thứ đó. Đổi ý thì bấm ngày khác, không phải quay lại.
-- Không chọn sẵn ngày: đây là lệnh ghi Jira, và đọc ngày đích tốn một lần gọi Jira.
-- Tiêu đề là "Chuyển ngày worklog trên Jira", khác "Chuyển sang ngày khác" của nháp, để không lẫn hai màn.
+### Cụm chọn ngày
+Đã chọn: mọi lựa chọn là nút cùng dáng, cùng bề rộng, trên một hàng, mỗi nút hai dòng chữ (Hôm qua / 28/12). Ô ngày chỉ hiện ngay dưới khi bấm "Ngày khác". Bỏ dòng lặp lại ngày đã chọn và các đường kẻ giữa nhóm.
+
+Lý do: trước đây nút, ô nhập và chữ nằm lẫn nhau, cùng một ngày nói nhiều lần. Hai hướng không chọn, chỉ phác bằng lời:
+- Danh sách dọc kèm tổng giờ từng ngày: tốn thêm lần gọi Jira.
+- Hai cột từ → sang: chật ở 390px.
 
 ### Màn và hành vi
-**Trang ngày**
-- Thêm cột cuối 48px (hẹp: 36px và `.cDuration` còn 80px; `td.move` không có padding ngang).
-- Trong cột: `IconButton` + `IconCalendar`, luôn hiện, tooltip bên trái. Tiêu đề cột là `sr-only`.
-- Ô canh `vertical-align: top`.
+#### Trang ngày
+- Cột đầu là checkbox; tiêu đề cột là "chọn tất cả" ba trạng thái. Vùng bấm 40x40, màn hẹp rộng 28. Dòng chọn có nền `--surface-2`. Bỏ icon lịch từng dòng.
+- **Chỗ đặt nút:** góc phải hàng tổng. Khi có chọn, "Cập nhật lúc… / Làm mới" được thay bằng "Đã chọn 3 worklog, 4h 30m" và nút chính "Chuyển ngày…". Desktop cùng chiều cao nên bảng không nhảy. Bỏ chọn hết thì "Làm mới" trở lại.
+- Trong lúc có chọn, "Soạn log" chuyển sang dáng phụ để chỉ có một nút chính.
+- Câu đếm là `role="status"`. Đổi ngày thì xoá chọn; đọc lại thì giữ theo id còn tồn tại.
+- Bàn phím: Tab tới checkbox, Space để tick, Shift+Tab về nút.
 
-**Hộp, dáng A (`data-state="form"`)**, từ trên xuống:
-1. (Khi lỗi) `Notice`.
-2. Khối worklog nền `--surface-1`: ticket + tiêu đề, số giờ bên phải, mô tả tối đa 2 dòng, màu `--ink-muted`.
-3. "Đang ở" và "Chuyển sang", lưới nhãn 96px; hẹp thì nhãn lên trên.
-4. Thông tin ngày đích.
-5. Câu nhắc, rồi nút chính + Huỷ.
+#### Hộp: Dialog wide, ba trạng thái
+Mỗi lần đổi trạng thái, focus về tiêu đề hộp. Bấm Huỷ thì focus về nút "Chuyển ngày…".
 
-- Nút ngày là `aria-pressed`, cao 36px, viền `--border-strong`. Đang chọn: nền `--ai-soft`, viền và chữ `--ai`, thêm `IconCheck`.
-- Có ngày trong ô thì bỏ chọn nút nhanh, và ngược lại. Ẩn nút trùng ngày đang có. Dùng lại `pickedDateView`; riêng câu ngày đã chọn và câu trùng ngày đổi theo bảng dưới.
+1. **`choose`**
+   - Thứ tự: nguồn, danh sách, câu hỏi và cụm ngày, khối ngày đích, câu nhắc, nút.
+   - Mỗi dòng danh sách: ticket, giờ, mô tả một dòng (không có mô tả thì dùng tiêu đề ticket). Cao tối đa 204px rồi cuộn, focus được bằng bàn phím.
+   - Không chọn sẵn ngày. Đang xem hôm nay hay hôm qua thì bỏ nút của chính ngày đó.
+   - Ngày hợp lệ thì gọi `GET /worklogs?date=`; đọc chậm hay lỗi không chặn nút chính.
+   - Khối ngày đích nền `--surface-1`, chuyển vàng khi có dòng giống hệt.
+   - Mỗi dòng tối đa một nhắc, ưu tiên: giống hệt, chồng giờ, cùng ticket.
+2. **`moving`**
+   - Gửi tuần tự, có nhãn từng dòng và câu tiến độ.
+   - Nút chính khoá, không có Huỷ, Esc và bấm ngoài không đóng.
+3. **`result`**
+   - Tiêu đề đếm; lỗi chung nói một lần ở đầu; danh sách giữ thứ tự cũ, cao tối đa 420px, tự cuộn tới dòng đầu tiên không ổn; lý do và link nằm ở đúng dòng.
+   - Nút chính theo thứ tự ưu tiên: Đọc lại (còn dòng chưa rõ chưa đọc được), Chuyển lại N worklog, Mở trang Kết nối Jira. Chỉ có lỗi riêng dòng thì chỉ có Đóng.
+   - Chuyển lại chỉ gửi: dòng chưa gửi, dòng dính lỗi chung, dòng chưa rõ mà đã đọc thấy ở ngày cũ.
+   - `uncertain` không đọc lại được hoặc mất trả lời từ app: tự đọc cả hai ngày một lần, nút khoá "Đang đọc lại…". Riêng `move_in_progress` chờ người dùng bấm.
+   - Đọc lại thấy ở ngày đích: thành "Đã chuyển". Thấy ở ngày cũ: chuyển lại được.
+   - Đang hiện bản cũ (`check_*`) thì Esc không đóng, chỉ nút Đóng.
 
-**Thông tin ngày đích**
-- Chỉ đọc `GET /worklogs?date=` khi đã có ngày hợp lệ.
-- **Không chặn nút chính** trong lúc đọc, vì có thể mất tới 30 giây.
-- Giống hệt = cùng ticket, số giờ và mô tả, không xét giờ bắt đầu.
-
-**Đang chuyển (`moving`)**: khoá mọi thứ, `dismissible={false}` và `busy`, như 203. Trong hộp không có cách nào đóng.
-
-**Đã chuyển (thường)**
-- Hộp đóng, `Notice success` hiện dưới thanh ngày, focus vào đó.
-- Bỏ dòng và trừ tổng ngay trên bản đang có, rồi `reread()`. Không để dòng cũ nằm đó tới 30 giây.
-- Câu này mất khi đổi ngày hoặc mở lần chuyển mới.
-
-**Đã chuyển nhưng cần xem lại (`check`)**
-- Hộp ở lại, Esc không đóng, phải bấm Đóng để khỏi mất bản cũ. Đóng rồi vẫn hiện câu xanh ở trang.
-- Chỉ hiện phần đã đổi: `check_time` hiện số giờ, `check_description` hiện mô tả.
-- "Chép mô tả" dùng `useCopy`. Qua LAN (HTTP) không chép tự động được thì chữ được chọn sẵn.
-
-**Hộp, dáng B (`reread`, `stopped`)**: `Notice`, khối worklog, tối đa hai nút; không có phần chọn ngày.
-
-**"Đọc lại"**
-- Đọc cả ngày cũ lẫn ngày đích rồi tìm theo id:
-  - ở ngày đích → coi là đã chuyển
-  - ở ngày cũ → về dáng A với "Chuyển lại"
-  - không thấy ở cả hai → câu riêng
-- Đọc hỏng thì giữ nguyên màn.
-- Lúc mới gặp "chưa rõ" hoặc mất mạng, tự đọc một lần. Riêng `move_in_progress` thì chờ người dùng bấm.
-
-**Sau mỗi kết quả**: focus về tiêu đề hộp. Đổi ngày đích thì bỏ câu lỗi và nút trở lại chữ thường. Huỷ thì focus về nút của dòng.
+#### Xong
+- Tất cả đã chuyển và không `warnings`: hộp tự đóng, câu xanh ở trang. `changed:false` tính như đã chuyển.
+- Đóng màn kết quả khi có ít nhất một dòng đã chuyển: cũng hiện câu xanh với số đã chuyển.
+- Bỏ dòng và trừ tổng ngay, rồi đọc lại trang một lần sau cả lô, và làm mới lời nhắc ngày thiếu.
 
 ### Copy
-Tên ngày dùng `dayName()`: `hôm qua, 28/12`, `hôm nay, 29/12`, ngày khác `Thứ Ba, 22/12/2026`.
+#### Trang
+- Tên checkbox: `Chọn SM-1, Sửa form`; `Chọn tất cả worklog`
+- `Đã chọn 3 worklog, 4h 30m`; nút `Chuyển ngày…`
+- `Đã chuyển 3 worklog, 4h 30m, sang hôm qua, 28/12.` ("hôm qua, 28/12" là link sang ngày đó)
 
-| Chỗ | Chữ |
-|---|---|
-| Tooltip và aria của nút dòng | `Chuyển ngày SM-1, Sửa form`; không có mô tả: `Chuyển ngày SM-1` |
-| Tiêu đề cột (sr-only) | `Chuyển ngày` |
-| Tiêu đề hộp | `Chuyển ngày worklog trên Jira` |
-| Ngày nguồn | `Đang ở` · `Thứ Ba, 29/12/2026` · nhãn `Hôm nay`/`Hôm qua` · `lúc 09:15` |
-| Ngày đích | `Chuyển sang` · `Hôm qua, 28/12` · `Hôm nay, 29/12` · `Ngày khác` |
-| Gợi ý | `Chọn được từ 29/11/2026 tới hôm nay.` |
-| Đã chọn | `Thứ Hai, 28/12/2026, vẫn lúc 09:15.` |
-| Ngoài khoảng | `Chọn ngày từ 29/11/2026 tới hôm nay, 29/12/2026.` |
-| Trùng ngày | `Worklog đang ở ngày này rồi. Chọn ngày khác.` (không có artboard) |
-| Câu nhắc trên nút | `Tool sửa thẳng trên Jira. Số giờ, mô tả và giờ bắt đầu giữ nguyên.` |
-| Nút chính | chưa chọn: `Chuyển` (khoá) · `Chuyển sang hôm qua, 28/12` · `Chuyển sang Thứ Ba, 22/12/2026` · sau lỗi, cùng ngày đích: `Chuyển lại` |
-| Nút phụ | `Huỷ` (dáng A) · `Đóng` (dáng B và `check`) |
-| Đang chuyển | nút `Đang chuyển…` · `Đang chuyển trên Jira, có thể mất tới 40 giây. Lệnh đã gửi thì không dừng được; đợi ở đây để biết kết quả.` |
-| Đang đọc lại | nút `Đang đọc lại…` (không có artboard) |
-| Đã chuyển | `Đã chuyển SM-1 (1h 30m) sang hôm qua, 28/12.` (ngày là link) |
-| `changed: false` | `SM-1 (1h 30m) đã ở hôm qua, 28/12 từ trước.` (ngày là link; không có artboard) |
+#### Chọn ngày
+- Tiêu đề: `Chuyển ngày worklog trên Jira`
+- Nguồn: `3 worklog, 4h 30m, đang ở` **`Thứ Ba, 29/12/2026`** + nhãn `Hôm nay`
+- `Chuyển sang ngày nào?`; các nút `Hôm qua`/`28/12`, `Hôm nay`/`29/12`, `Ngày khác`/`Chọn ngày`
+- `Chọn được từ 29/11/2026 tới hôm nay.`
+- Lỗi: `Chọn ngày từ 29/11/2026 tới hôm nay, 29/12/2026.`; trùng ngày (không có artboard): `Worklog đang ở ngày này rồi. Chọn ngày khác.`
+- `Tool sửa thẳng trên Jira. Số giờ, mô tả và giờ bắt đầu giữ nguyên.`
+- Nút: `Chuyển` (khoá, chưa có ngày); `Chuyển 3 worklog sang Thứ Hai, 28/12` (thêm năm nếu khác năm hiện tại); `Huỷ`
 
-**Ngày đích đang có gì** (ngày không phải hôm nay/hôm qua: thay "Hôm qua" bằng "Ngày này")
+#### Ngày đích và nhắc ở dòng
+Ngày không phải hôm nay/hôm qua thì thay "Hôm qua" bằng "Ngày này".
 
 | Khi | Câu |
 |---|---|
 | Đang đọc | `Đang xem hôm qua có gì trên Jira…` |
-| Trống | `Hôm qua chưa có worklog nào. Chuyển xong thành **1h 30m**.` |
-| Có sẵn | `Hôm qua đang có 2 worklog, 5h 30m. Chuyển xong thành **7h**.` |
-| Cùng ticket | `Đã có SM-1 ở ngày này: 1h.` / `Đã có SM-1 ở ngày này: 2 worklog, 2h.` |
-| Chồng giờ | `Trùng giờ với SM-20, 09:00–13:30. Jira vẫn nhận.` / `Trùng giờ với SM-20 và 1 worklog khác. Jira vẫn nhận.` |
-| Giống hệt (Notice warning, thay hai dòng trên) | **Hôm qua đã có một worklog giống hệt** · `SM-1, 1h 30m, “Sửa form”, lúc 09:15. Có thể bạn đã log bù rồi: chuyển sang là thành hai.` |
+| Trống | `Hôm qua chưa có worklog nào. Chuyển xong thành 4h 30m.` |
+| Có sẵn | `Hôm qua đang có 1 worklog, 2h 30m. Chuyển xong thành 7h.` |
+| Có dòng giống hệt (thêm ở đầu khối) | `1 worklog có thể đã log bù rồi: chuyển sang là bị log hai lần.` |
 | Không đọc được | `Không xem được hôm qua có gì trên Jira. Vẫn chuyển được; tool không nhắc được nếu trùng.` |
+| Dòng: giống hệt | `Hôm qua đã có worklog giống hệt, lúc 09:15.` |
+| Dòng: chồng giờ | `Trùng giờ với SM-20, 09:00–11:30. Jira vẫn nhận.` / `Trùng giờ với SM-20 và 1 worklog khác. Jira vẫn nhận.` |
+| Dòng: cùng ticket | `Hôm qua đã có SM-1: 1h 30m.` |
 
-**Cần xem lại (`check`)**
-- Tiêu đề hộp: `Đã chuyển, cần xem lại trên Jira`
-- Tiêu đề câu: `Jira đổi luôn số giờ và mô tả` / `Jira đổi luôn số giờ` / `Jira đổi luôn mô tả`
-- Thân: `Worklog đã sang hôm qua, 28/12. Mở Jira xem lại; nếu sai thì chép lại bản cũ dưới đây. Đóng hộp là không xem lại được bản cũ.`
-- Khối cũ: `Trước khi chuyển` · `Số giờ: 1h 30m` · `Mô tả:` · nút `Chép mô tả`
-- Không có artboard: `Đã chép.` · `Trình duyệt không cho chép tự động. Mô tả đã được chọn sẵn, nhấn Ctrl+C.` · mô tả bị cắt: `Tool chỉ giữ 1000 ký tự đầu.` · trước đó trống: `Trước đó không có mô tả.` (ẩn nút chép)
-- Nút: **`Mở SM-1 trên Jira`**, `Đóng`
+#### Đang chuyển
+- `Đang chuyển 2/5 sang hôm qua, 28/12. Mỗi worklog có thể mất tới 40 giây. Đừng đóng trang: các worklog sau sẽ không được chuyển.`
+- Nút `Đang chuyển 2/5…`; nhãn dòng `Đã chuyển`, `Đang chuyển…`, `Đang chờ`
 
-**Lỗi và chưa rõ.** Nút in đậm là nút chính. "Link" = `Mở SM-1 trên Jira` nằm trong câu báo.
-- T = `Chưa chuyển được, worklog vẫn ở hôm nay, 29/12`
-- U = `Chưa rõ Jira đã chuyển chưa`
+#### Kết quả: tiêu đề và nút
+- `Đã chuyển 2/5 worklog sang hôm qua, 28/12`; `Chưa chuyển được worklog nào`; một worklog: `Chưa chuyển được worklog`; chưa dòng nào xong mà có dòng chưa rõ: `Chưa rõ Jira đã chuyển chưa`
+- Nút: `Chuyển lại 3 worklog`, `Đọc lại`, `Đang đọc lại…`, `Mở trang Kết nối Jira`, `Đóng`
 
-| Kết quả | Tiêu đề | Câu | Nút |
+#### Kết quả từng dòng
+Mọi câu có link `Mở SM-1 trên Jira`, trừ chỗ ghi link khác.
+
+| Mã | Nhãn | Câu | Chuyển lại |
 |---|---|---|---|
-| `failed`, có `messages` | T | `Jira báo: {câu}` | **Chuyển lại**, Huỷ, link |
-| `rejected`, không câu | T | `Jira không nói lý do. Ticket có thể đã đóng hoặc kỳ này đã khoá: mở Jira xem.` | như trên |
-| `forbidden`, `not_found`, không câu | T | `Jira không cho bạn sửa worklog này. Mở Jira xem bạn còn quyền sửa không.` | như trên |
-| `not_applied` | T | `Jira nhận lệnh nhưng không đổi ngày. Mở Jira để đổi ở đó.` | như trên |
-| `http` | T | `Jira trả lỗi {status}. Thử lại sau.` | như trên |
-| `unreachable` | T | `Không kết nối được tới Jira. Thử lại sau.` | như trên |
-| `redirect`, `not_jira` | T | `Địa chỉ Jira của app có thể chưa đúng. Báo admin.` | như trên |
-| `jira_check_failed` | T | theo `check`, dùng câu `http`/`unreachable`/`redirect` ở trên | như trên |
-| `uncertain`, `jiraDate` = ngày cũ | U | `Vừa đọc lại thì worklog vẫn ở hôm nay, 29/12. Bấm Chuyển lại được, không sinh thêm worklog.` | **Chuyển lại**, Huỷ, link |
-| `uncertain`, `null` | U | `Không đọc lại được từ Jira. Bấm Đọc lại để xem worklog đang ở ngày nào.` | **Đọc lại**, Đóng, link |
-| mất mạng, 5xx, thân lạ | U | `Không nhận được trả lời từ app. Bấm Đọc lại để xem worklog đang ở ngày nào.` | **Đọc lại**, Đóng, link |
-| `move_in_progress` | `Lần chuyển trước của bạn chưa xong` | `Có thể nó đang chạy ở tab khác. Đợi một lát rồi bấm Đọc lại.` | **Đọc lại**, Đóng |
-| `uncertain`, ngày thứ ba | U | `Jira đang ghi worklog ở Thứ Sáu, 25/12/2026. Xem ngày đó trước khi chuyển tiếp.` | **Xem ngày 25/12/2026**, Đóng, link |
-| `worklog_changed` | `Worklog này không còn ở hôm nay` | `Jira đang ghi nó ở Thứ Sáu, 25/12/2026, có thể vừa được sửa ở nơi khác. Tool chưa đổi gì.` | như trên |
-| `worklog_not_found` | `Không tìm thấy worklog này trên Jira` | `Có thể nó đã bị xoá, hoặc bạn không còn quyền xem. Tool chưa đổi gì.` | **Mở SM-1 trên Jira**, Đóng |
-| Đọc lại không thấy ở cả hai ngày | `Không thấy worklog ở cả hai ngày` | `Có thể nó đã bị xoá hoặc đang ở ngày khác. Mở Jira xem.` | như trên |
-| `worklog_restricted` | `Worklog này chỉ một nhóm được xem` | `Chuyển bằng tool có thể làm mất giới hạn đó, nên tool không chuyển. Hãy đổi ngày ngay trên Jira.` | như trên |
-| `needs_reentry` | `Cần nhập lại token Jira` | `Token Jira đã lưu của bạn không dùng được nữa. Nhập lại token rồi chuyển lại. Worklog chưa đổi.` | **Mở trang Kết nối Jira**, Đóng |
-| `identity_changed` | như trên | `Token Jira hiện thuộc một tài khoản Jira khác tài khoản đã liên kết. Nhập lại token rồi chuyển lại. Worklog chưa đổi.` | như trên |
-| `not_connected` | `Chưa kết nối Jira` | `Kết nối Jira rồi chuyển lại. Worklog chưa đổi.` | như trên |
-| `jira_url_not_set` | `Chưa đặt địa chỉ Jira` | `Báo admin đặt địa chỉ Jira của công ty. Worklog chưa đổi.` | Đóng |
-| `invalid_date`, `invalid_input` | T | `Ngày này không chọn được nữa. Đóng hộp, bấm Làm mới rồi thử lại.` | Đóng |
+| `moved` | Đã chuyển | | |
+| `moved` + `warnings` | Đã chuyển, xem lại | `Jira đổi luôn {số giờ và mô tả / số giờ / mô tả}. Mở Jira xem lại; nếu sai thì chép lại bản cũ dưới đây. Đóng hộp là mất bản cũ này.` | không |
+| Lỗi dòng, Jira có câu | Chưa chuyển | `Jira báo: {câu của Jira}` | không |
+| `rejected` | Chưa chuyển | `Jira không nói lý do. Ticket có thể đã đóng hoặc kỳ này đã khoá.` | không |
+| `forbidden`, `not_found` | Chưa chuyển | `Jira không cho bạn sửa worklog này.` | không |
+| `not_applied` | Chưa chuyển | `Jira nhận lệnh nhưng không đổi ngày. Đổi ngày trên Jira.` | không |
+| `worklog_changed` | Chưa chuyển | `Jira đang ghi ở Thứ Sáu, 25/12, có thể vừa được sửa ở nơi khác.` + link `Xem ngày 25/12` | không |
+| `worklog_not_found` | Chưa chuyển | `Không tìm thấy trên Jira: có thể đã bị xoá, hoặc bạn không còn quyền xem.` | không |
+| `worklog_restricted` | Chưa chuyển | `Chỉ một nhóm được xem worklog này; chuyển bằng tool có thể làm mất giới hạn đó. Đổi ngày trên Jira.` | không |
+| Dòng gặp lỗi chung, chắc chắn chưa đổi | Chưa chuyển | (không câu, không link) | có |
+| Chưa rõ, đọc thấy ngày cũ | Chưa rõ | `Vừa đọc lại thì vẫn ở hôm nay, 29/12. Chuyển lại được, không sinh thêm worklog.` | có |
+| Chưa rõ, chưa đọc được; `move_in_progress` | Chưa rõ | `Bấm Đọc lại để xem nó đang ở ngày nào.` | sau Đọc lại |
+| Chưa rõ, thấy ngày thứ ba | Chưa rõ | `Jira đang ghi ở Thứ Sáu, 25/12.` + link `Xem ngày 25/12` | không |
+| Đọc lại không thấy ở cả hai ngày | Chưa rõ | `Không thấy ở cả hai ngày: có thể đã bị xoá hoặc đang ở ngày khác.` | không |
+| Chưa tới lượt | Chưa gửi | (không câu, không link) | có |
 
-T dùng `variant="error"`, còn lại `warning`; đều `role="alert"`.
+#### Lỗi chung (đầu hộp)
+Tiêu đề là `Tool đã dừng ở SM-14`, trừ chỗ ghi khác.
+
+| Mã | Câu | Nút chính |
+|---|---|---|
+| `unreachable` | `Không kết nối được tới Jira. Thử lại sau.` | Chuyển lại |
+| `http` | `Jira trả lỗi {status}. Thử lại sau.` | Chuyển lại |
+| `redirect`, `not_jira` | `Địa chỉ Jira của app có thể chưa đúng. Báo admin.` | Chuyển lại |
+| `jira_check_failed` | theo `check`, dùng ba câu trên | Chuyển lại |
+| Bốn mã trên, Jira có câu | `Jira báo: {câu của Jira}` | Chuyển lại |
+| `uncertain` | `Kết nối bị ngắt giữa chừng, chưa rõ Jira đã chuyển chưa.` | Chuyển lại nếu đã đọc thấy ngày cũ; Đọc lại nếu chưa đọc được |
+| Mất trả lời, 5xx, thân lạ | `Không nhận được trả lời từ app, chưa rõ Jira đã chuyển chưa.` | Đọc lại |
+| `move_in_progress` | `Một lần chuyển khác của bạn chưa xong, có thể ở tab khác. Đợi một lát rồi bấm Đọc lại.` | Đọc lại |
+| `needs_reentry` | **`Cần nhập lại token Jira`** `Token Jira đã lưu của bạn không dùng được nữa. Nhập lại token rồi chuyển lại.` | Mở trang Kết nối Jira |
+| `identity_changed` | **`Cần nhập lại token Jira`** `Token Jira hiện thuộc một tài khoản Jira khác tài khoản đã liên kết. Nhập lại token rồi chuyển lại.` | Mở trang Kết nối Jira |
+| `not_connected` | **`Chưa kết nối Jira`** `Kết nối Jira rồi chuyển lại.` | Mở trang Kết nối Jira |
+| `jira_url_not_set` | **`Chưa đặt địa chỉ Jira`** `Báo admin đặt địa chỉ Jira của công ty.` | chỉ Đóng |
+| `invalid_date`, `invalid_input` | `Ngày này không chọn được nữa. Đóng hộp, bấm Làm mới rồi thử lại.` | chỉ Đóng |
+
+Sau khi bấm Đọc lại xong, câu lỗi chung ở đầu biến mất vì lý do đã nằm ở dòng (artboard 14).
+
+#### Khối bản cũ
+- `Trước khi chuyển`; `Số giờ: 1h 30m`; `Mô tả: …`; nút `Chép mô tả`
+- Không có artboard: `Đã chép.`; `Trình duyệt không cho chép tự động. Mô tả đã được chọn sẵn, nhấn Ctrl+C.`; `Tool chỉ giữ 1000 ký tự đầu.`; `Trước đó không có mô tả.`
+- Chỉ hiện phần Jira đã đổi.
 
 ### data-testid
-- **Trang:** `worklog-day-row-move`, `worklog-day-moved` (`data-changed`), `worklog-day-moved-link`.
-- **Hộp:** `worklog-day-move-dialog` (`data-state` = `form|moving|reread|stopped|check`).
-- **Trong hộp, tiền tố `worklog-day-move`:**
-  - Nội dung: `-title`, `-worklog`, `-from`.
-  - Chọn ngày: `-to-yesterday`, `-to-today` (đọc `aria-pressed`), `-date`, `-picked`, `-date-error`.
-  - Ngày đích: `-target`, `-hint` (`data-kind=ticket|overlap`), `-same`.
-  - Kết quả: `-notice` (`data-error` = `failed` thì là `kind`, còn lại là `uncertain` hoặc mã lỗi API; lỗi mạng và thân lạ là `uncertain`), `-jira`, `-check`, `-old`, `-old-time`, `-old-description`, `-copy`.
-  - Nút: `-confirm`, `-cancel` (cả Huỷ và Đóng), `-reread`, `-go`, `-connect`.
-- Trên canvas, khối "Chuyển sang" là `role="group"` có nhãn.
+- **Trang:** `worklog-day-select-all`, `worklog-day-row-select`, `worklog-day-row` (thêm `data-selected`), `worklog-day-selection` (`data-count`), `worklog-day-move-open`, `worklog-day-moved` (`data-count`), `worklog-day-moved-link`
+- **Hộp**, tiền tố `worklog-day-move`:
+  - `-dialog` (`data-state` = `choose|moving|result`), `-title`, `-from`
+  - `-line` (`data-worklog-id`, `data-status` = `waiting|moving|moved|check|failed|uncertain|not_sent`)
+  - trong dòng: `-hint` (`data-kind` = `same|overlap|ticket`), `-status`, `-reason`, `-jira`, `-go` (link Xem ngày), `-old`, `-old-time`, `-old-description`, `-copy`
+  - chọn ngày: `-to-yesterday`, `-to-today`, `-to-other` (`aria-pressed`), `-date`, `-date-error`, `-target`, `-same`
+  - `-progress`, `-stopped`; nút `-confirm`, `-cancel`, `-retry`, `-reread`, `-connect`
+- **Bỏ so với bản 1:** `worklog-day-row-move`, `-worklog`, `-picked`, `-notice`, `-check`
 
-### Quyết định ở GATE 2
-- Nhận cả bốn phần thêm ngoài AC: khối "ngày đích đang có gì"; dòng rời danh sách ngay; "Đọc lại" đọc cả hai ngày; nút "Chép mô tả".
-- E2e 113 (dòng 420) đổi theo: sau mô tả, Tab tới nút chuyển ngày của dòng đó rồi mới tới link dòng sau. AC của 113 không đổi.
-- Gộp vào story: hộp log (`use-log-batch.ts`) đang giữ lệnh khi trình duyệt mất mạng rồi tự gửi muộn; phải báo lỗi ngay và không tự gửi lại khi có mạng.
+### Kèm theo khi duyệt
+- Phải sửa AC: AC-1, AC-2 theo chọn nhiều dòng; AC-5 tới AC-11 thêm luật lỗi riêng dòng thì chạy tiếp, lỗi chung thì dừng. Bỏ "chuyển nhiều worklog" khỏi "Ngoài phạm vi".
+- E2e 113 (khoảng dòng 420) đổi: sau mô tả, Tab tới checkbox dòng sau rồi mới tới link của nó. AC của 113 không đổi.
+- Gộp vào story: AC-13 (`use-log-batch.ts`).
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: một worklog mỗi lần, thân Jira ≤ 1 MiB.
