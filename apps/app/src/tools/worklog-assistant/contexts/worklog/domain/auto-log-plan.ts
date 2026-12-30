@@ -9,8 +9,8 @@ import type { DraftEntry, DraftRuleSet } from "./worklog-draft.ts";
  * chạy thật (206). Thuần: không I/O, không đồng hồ.
  */
 
-/** Lý do một dòng ở lại nháp, theo thứ tự cố định: mã chặn, cảnh báo của lần log tay, rồi người dùng giữ lại. */
-export const AUTO_LOG_STAY_REASONS = [...LOG_BLOCKS, ...LOG_WARNINGS, "held"] as const;
+/** Lý do một dòng ở lại nháp, theo thứ tự cố định: mã chặn, cảnh báo của lần log tay, người dùng giữ lại, rồi chưa rõ đã ghi (206). */
+export const AUTO_LOG_STAY_REASONS = [...LOG_BLOCKS, ...LOG_WARNINGS, "held", "uncertain"] as const;
 export type AutoLogStayReason = (typeof AUTO_LOG_STAY_REASONS)[number];
 
 /** Kết quả đọc một ticket trên Jira. */
@@ -51,6 +51,7 @@ export function autoLogLinesOf(entries: readonly DraftEntry[], ctx: { readonly t
     const check = checkDraftLine(entry, { today: ctx.today, ruleSet: ctx.ruleSet, issueChecks });
     const found = new Set<AutoLogStayReason>([...check.blocks, ...check.warnings]);
     if (entry.held) found.add("held");
+    if (entry.uncertain) found.add("uncertain");
     if (worklogs !== null && duplicatesOf(entry, worklogs, toolComments).length > 0) found.add("possible_duplicate");
     const checked = worklogs !== null && entry.logTicket !== null && tickets.has(entry.logTicket);
     let start: number | null = null;

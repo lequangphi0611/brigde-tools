@@ -46,6 +46,21 @@ function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promi
   return { lifecycle, calls, exits };
 }
 
+describe("lifecycle: tự log worklog (206)", () => {
+  it("start sau khi server lên, stop trước khi đóng DB", () => {
+    const calls: string[] = [];
+    const lifecycle = createLifecycle({
+      deps: { worklogAutoLog: { start: () => calls.push("autoLog.start"), stop: () => calls.push("autoLog.stop") }, storage: { close: () => calls.push("db.close") } },
+      log: () => {},
+      closeServer: () => {},
+      exit: () => {},
+    });
+    lifecycle.onListening();
+    lifecycle.shutdown();
+    expect(calls).toEqual(["autoLog.start", "autoLog.stop", "db.close"]);
+  });
+});
+
 describe("lifecycle (006c AC-9)", () => {
   it("onListening: worker.recover → worker.start → scheduler.start", () => {
     const { lifecycle, calls } = setup();

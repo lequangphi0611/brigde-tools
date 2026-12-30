@@ -50,7 +50,7 @@ const draft = (over: Partial<DraftEntry> = {}): DraftEntry => ({
   ticketSource: "rules",
   aiOrigin: ORIGIN,
   dateGuessed: false,
-  held: false,
+  held: false, uncertain: false,
   ...over,
 });
 

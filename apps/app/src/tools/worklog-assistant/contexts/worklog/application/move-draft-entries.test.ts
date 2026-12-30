@@ -29,7 +29,7 @@ describe("202 MoveDraftEntries (AC-5, AC-6, AC-10, AC-11)", () => {
     drafts = new SqliteDraftRepository(db);
     running = false;
     useCase = new MoveDraftEntries({ drafts, unitOfWork: new SqliteUnitOfWork(db), clock, batchGate: { isRunning: () => running } });
-    const row = (position: number) => ({ id: null, date: TODAY, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules" as const, aiOrigin: null, dateGuessed: true, held: false });
+    const row = (position: number) => ({ id: null, date: TODAY, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules" as const, aiOrigin: null, dateGuessed: true, held: false, uncertain: false });
     ids = drafts.writeDays(MAI, [{ date: TODAY, version: 4, entries: [row(0), row(1)] }], "2026-12-29T02:00:00.000Z")[0] ?? [];
   });
 

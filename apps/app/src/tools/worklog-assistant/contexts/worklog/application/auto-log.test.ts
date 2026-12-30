@@ -6,10 +6,12 @@ import { FakeJiraGateway } from "../../../test-harness/fake-jira-gateway.ts";
 import { DEFAULT_AUTO_LOG_DAYS } from "../domain/auto-log-schedule.ts";
 import type { VnDate } from "../domain/vn-date.ts";
 import type { DraftEntryWrite, DraftRuleSet } from "../domain/worklog-draft.ts";
+import { SqliteAutoLogRunRepository } from "../infrastructure/sqlite-auto-log-run-repository.ts";
 import { SqliteAutoLogScheduleRepository } from "../infrastructure/sqlite-auto-log-schedule-repository.ts";
 import { SqliteDayOffRepository } from "../infrastructure/sqlite-day-off-repository.ts";
 import { SqliteDraftRepository } from "../infrastructure/sqlite-draft-repository.ts";
 import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection-fixture.ts";
+import { AutoLogClaims } from "./auto-log-claims.ts";
 import { DismissAutoLogHint, ReadAutoLogSchedule, SetAutoLogSchedule } from "./auto-log-schedule.ts";
 import { DeleteJiraToken, SaveJiraToken } from "./jira-connection.ts";
 import { JiraCredentials } from "./jira-credentials.ts";
@@ -51,24 +53,26 @@ function setup() {
   const schedules = new SqliteAutoLogScheduleRepository(f.db);
   const holder = { rules: RULES as DraftRuleSet | null };
   const deps = { schedules, dayOffs, credentials, unitOfWork, clock: f.clock };
-  const view = new ReadAutoLogSchedule(deps);
-  const set = new SetAutoLogSchedule({ ...deps, view, log });
+  const runs = new SqliteAutoLogRunRepository(f.db);
+  const claims = new AutoLogClaims({ schedules, dayOffs, runs, clock: f.clock });
+  const view = new ReadAutoLogSchedule({ ...deps, runs });
+  const set = new SetAutoLogSchedule({ ...deps, claims, view, log });
   let comment: string | null = null;
   const preview = new PreviewAutoLog({
-    ...deps, drafts, rules: { current: () => holder.rules }, logged: { commentsOf: (_userId, ids) => new Map(comment === null ? [] : ids.map((id) => [id, comment as string])) }, cache,
+    ...deps, runs, drafts, rules: { current: () => holder.rules }, logged: { commentsOf: (_userId, ids) => new Map(comment === null ? [] : ids.map((id) => [id, comment as string])) }, cache,
     myWorklogs: new ReadMyWorklogs({ credentials, gateway: jira, clock: f.clock, log, elapsedMs: () => 0, cache }),
     ticketTitles: new ReadTicketTitles({ credentials, gateway: jira, log, elapsedMs: () => 0, cache }),
   });
   let version = 0;
   const seed = (date: VnDate, rows: Partial<DraftEntryWrite>[]) =>
-    drafts.writeDays(MAI, [{ date, version: (version += 1), entries: rows.map((r, i) => ({ id: null, date, position: i, logTicket: "SM-1", workRef: null, durationMinutes: 120, description: `việc ${i}`, ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, ...r })) }], "2026-12-29T03:00:00.000Z")[0]!;
+    drafts.writeDays(MAI, [{ date, version: (version += 1), entries: rows.map((r, i) => ({ id: null, date, position: i, logTicket: "SM-1", workRef: null, durationMinutes: 120, description: `việc ${i}`, ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, uncertain: false, ...r })) }], "2026-12-29T03:00:00.000Z")[0]!;
   const see = async (date: string = TODAY, check: AutoLogPreviewCheck = "missing", signal?: AbortSignal): Promise<AutoLogPreviewDto> => {
     const r = await preview.preview(MAI, date, check, signal === undefined ? {} : { signal });
     if (!r.ok) throw new Error(r.error);
     return r.preview;
   };
   return {
-    ...f, comments: { set: (c: string) => void (comment = c) }, jira, cache, drafts, dayOffs, view, set, preview, seed, see, worklogs, holder,
+    ...f, runs, claims, unitOfWork, comments: { set: (c: string) => void (comment = c) }, jira, cache, drafts, dayOffs, view, set, preview, seed, see, worklogs, holder,
     connect: async () => {
       const r = await new SaveJiraToken({ ...f.deps, gateway: jira }).save(MAI, PAT);
       if (!r.ok) throw new Error(JSON.stringify(r));

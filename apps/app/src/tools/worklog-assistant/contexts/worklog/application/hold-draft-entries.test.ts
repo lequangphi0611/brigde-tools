@@ -24,7 +24,7 @@ describe("205 HoldDraftEntries (AC-9)", () => {
     drafts = new SqliteDraftRepository(db);
     running = false;
     useCase = new HoldDraftEntries({ drafts, unitOfWork: new SqliteUnitOfWork(db), clock, batchGate: { isRunning: () => running } });
-    const row = (position: number) => ({ id: null, date: TODAY, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules" as const, aiOrigin: null, dateGuessed: false, held: false });
+    const row = (position: number) => ({ id: null, date: TODAY, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules" as const, aiOrigin: null, dateGuessed: false, held: false, uncertain: false });
     ids = drafts.writeDays(MAI, [{ date: TODAY, version: 4, entries: [row(0), row(1)] }], "2026-12-29T02:00:00.000Z")[0]!;
   });
 

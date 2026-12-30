@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoLogAtOf, autoLogScheduleOf, DEFAULT_AUTO_LOG_DAYS, isAutoLogPassed, nextAutoLogOf, type AutoLogDay, type AutoLogSchedule, type AutoLogWhen } from "./auto-log-schedule.ts";
+import { autoLogAtOf, autoLogDueOf, autoLogScheduleOf, DEFAULT_AUTO_LOG_DAYS, isAutoLogPassed, nextAutoLogOf, type AutoLogDay, type AutoLogSchedule, type AutoLogWhen } from "./auto-log-schedule.ts";
 import type { ReminderTime } from "./reminder-time.ts";
 import type { VnDate } from "./vn-date.ts";
 import type { VnWeekday } from "./worklog-calendar.ts";
@@ -85,5 +85,28 @@ describe("nextAutoLogOf (205 AC-2)", () => {
   it("chỉ hẹn một thứ: tìm tới tuần sau; tắt → null", () => {
     expect(nextAutoLogOf(on([day(1, "08:00", "same_day")]), off(), vn("2026-12-29", "14:00"))).toEqual({ at: vn("2027-01-04", "08:00"), dates: ["2027-01-04"] });
     expect(nextAutoLogOf({ ...schedule, enabled: false }, off(), vn("2026-12-29", "14:00"))).toBeNull();
+  });
+});
+
+describe("autoLogDueOf (206, ADR-0077 mục 4): ngày tới giờ trong (mốc, bây giờ]", () => {
+  const due = (after: Date, until: Date, daysOff = off(), schedule = everyDay) => autoLogDueOf(schedule, daysOff, after, until).map((d) => d.date);
+
+  it("mốc không tính, bây giờ có tính; nhiều ngày cùng giờ hẹn thì từ cũ tới mới", () => {
+    expect(due(vn("2026-12-28", "09:00"), vn("2026-12-28", "09:59"))).toEqual([]);
+    expect(due(vn("2026-12-28", "09:59"), vn("2026-12-28", "10:00"))).toEqual(["2026-12-25", "2026-12-26", "2026-12-27"]);
+    expect(due(vn("2026-12-28", "10:00"), vn("2026-12-28", "23:00"))).toEqual([]);
+  });
+
+  it("app tắt vài ngày: đủ mọi ngày đã lỡ, kể cả qua chuỗi nghỉ dài; bây giờ trước mốc hoặc lịch tắt thì không gì", () => {
+    expect(due(vn("2026-12-28", "11:00"), vn("2026-12-31", "12:00"))).toEqual(["2026-12-28", "2026-12-29", "2026-12-30"]);
+    expect(due(vn("2026-12-30", "11:00"), vn("2027-01-05", "10:00"), off("2026-12-31", "2027-01-01", "2027-01-04"))).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"]);
+    expect(due(vn("2026-12-29", "10:00"), vn("2026-12-28", "10:00"))).toEqual([]);
+    expect(due(vn("2026-12-28", "09:00"), vn("2026-12-31", "10:00"), off(), { ...everyDay, enabled: false })).toEqual([]);
+  });
+});
+
+describe("nextAutoLogOf bỏ ngày đã xét (206)", () => {
+  it("ngày đã có lần chạy thì không hứa nữa", () => {
+    expect(nextAutoLogOf(everyDay, off(), vn("2026-12-28", "09:00"), off("2026-12-25", "2026-12-26"))).toEqual({ at: vn("2026-12-28", "10:00"), dates: ["2026-12-27"] });
   });
 });

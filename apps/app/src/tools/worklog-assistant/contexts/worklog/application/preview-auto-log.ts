@@ -1,14 +1,17 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { autoLogDayPlanOf, autoLogLinesOf, type AutoLogLine, type AutoLogOutlook, type AutoLogStayReason } from "../domain/auto-log-plan.ts";
-import { autoLogAtOf, isAutoLogPassed } from "../domain/auto-log-schedule.ts";
+import { AUTO_LOG_THRESHOLD, autoLogAtOf, isAutoLogPassed } from "../domain/auto-log-schedule.ts";
 import { isSameTicketAndDay, type ExistingWorklog } from "../domain/duplicate-check.ts";
+import type { LogLineError } from "../domain/log-batch.ts";
 import { vnDateOf, type VnDate } from "../domain/vn-date.ts";
 import { draftDateOf, type DraftEntry } from "../domain/worklog-draft.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
-import { allDaysOff } from "./auto-log-schedule.ts";
+import { autoLogResultOf, type AutoLogResultDto } from "./auto-log-results.ts";
+import type { AutoLogRun, AutoLogRunRepository } from "./auto-log-run-repository.port.ts";
 import type { AutoLogScheduleRepository } from "./auto-log-schedule-repository.port.ts";
 import type { DayOffRepository } from "./day-off-repository.port.ts";
+import { allDaysOff } from "./days-off.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
 import type { JiraReadCache } from "./jira-read-cache.ts";
@@ -19,7 +22,11 @@ import type { ReadTicketTitles } from "./read-ticket-titles.ts";
 /** `none`: không gọi Jira; `missing`: đọc phần còn thiếu; `fresh`: đọc lại hết ("Kiểm lại"). */
 export type AutoLogPreviewCheck = "none" | "missing" | "fresh";
 
-export type AutoLogPreviewState = "off" | "weekday_off" | "passed" | "connection_lost" | AutoLogOutlook;
+/**
+ * Bốn trạng thái cuối là của ngày đã tới giờ hẹn (206): `waiting_idle` đợi tới lượt hoặc đợi sửa xong, `running` đang log, `retrying` đợi thử lại
+ * Jira (`retryAt`), `done` đã có kết quả (`result`).
+ */
+export type AutoLogPreviewState = "off" | "weekday_off" | "passed" | "connection_lost" | AutoLogOutlook | "waiting_idle" | "running" | "retrying" | "done";
 
 /** Response `GET /auto-log/preview` (205). Không ticket, mô tả hay địa chỉ Jira: bảng nháp đã có. */
 export interface AutoLogPreviewDto {
@@ -38,13 +45,21 @@ export interface AutoLogPreviewDto {
   readonly missingMinutes: number | null;
   readonly cleanLines: number;
   readonly totalLines: number;
-  readonly lines: readonly { readonly entryId: number; readonly reasons: readonly AutoLogStayReason[] }[];
+  /** `failure`: câu Jira từ chối dòng này trong lần tự log, chỉ khi dòng chưa sửa từ lúc đó. */
+  readonly lines: readonly { readonly entryId: number; readonly reasons: readonly AutoLogStayReason[]; readonly failure?: LogLineError }[];
+  /** Chỉ có khi `retrying`. ISO UTC. */
+  readonly retryAt?: string;
+  /** Chỉ có khi `running` và đã tới bước ghi. */
+  readonly plannedLines?: number;
+  /** Chỉ có khi `done`. */
+  readonly result?: AutoLogResultDto;
 }
 
 export type PreviewAutoLogResult = { readonly ok: true; readonly preview: AutoLogPreviewDto } | { readonly ok: false; readonly error: "invalid_date" };
 
 export interface PreviewAutoLogDeps {
   readonly schedules: Pick<AutoLogScheduleRepository, "of">;
+  readonly runs: Pick<AutoLogRunRepository, "of" | "failuresOf">;
   readonly dayOffs: Pick<DayOffRepository, "listBetween">;
   readonly credentials: Pick<JiraCredentials, "forUser">;
   readonly drafts: Pick<DraftRepository, "versionsOf" | "entriesOfDates">;
@@ -61,6 +76,22 @@ export interface PreviewAutoLogDeps {
 interface Due {
   readonly credential: JiraCredential;
   readonly lines: readonly AutoLogLine[];
+}
+
+type ReachedPart = Pick<AutoLogPreviewDto, "state" | "retryAt" | "plannedLines" | "result">;
+
+/** Phần câu trả lời do hàng lần chạy quyết định. Đã xét mà không có gì để báo thì chỉ là ngày đã qua giờ. */
+function reachedOf(run: AutoLogRun): ReachedPart {
+  switch (run.status) {
+    case "waiting":
+      return run.nextTryAt === null ? { state: "waiting_idle" } : { state: "retrying", retryAt: run.nextTryAt };
+    case "running":
+      return { state: "running", ...(run.plannedLines === null ? {} : { plannedLines: run.plannedLines }) };
+    default: {
+      const result = autoLogResultOf(run);
+      return result === null ? { state: "passed" } : { state: "done", result };
+    }
+  }
 }
 
 /**
@@ -84,29 +115,44 @@ export class PreviewAutoLog {
   private compute(userId: number, date: VnDate): { readonly preview: AutoLogPreviewDto; readonly due: Due | null } {
     const now = this.deps.clock.now();
     const today = vnDateOf(now);
-    const { schedule, daysOff, version, entries } = this.deps.unitOfWork.run(() => ({
-      schedule: this.deps.schedules.of(userId).schedule,
-      daysOff: allDaysOff(this.deps.dayOffs, userId, today),
-      version: this.deps.drafts.versionsOf(userId, [date]).get(date) ?? 0,
-      entries: this.deps.drafts.entriesOfDates(userId, [date]),
-    }));
-    const at = schedule === null ? null : autoLogAtOf(date, schedule, daysOff);
+    const { schedule, checkedUntil, run, failures, daysOff, version, entries } = this.deps.unitOfWork.run(() => {
+      const row = this.deps.runs.of(userId, date);
+      return {
+        ...this.deps.schedules.of(userId),
+        run: row,
+        failures: row?.status === "done" ? this.deps.runs.failuresOf(row.id) : [],
+        daysOff: allDaysOff(this.deps.dayOffs, userId, today),
+        version: this.deps.drafts.versionsOf(userId, [date]).get(date) ?? 0,
+        entries: this.deps.drafts.entriesOfDates(userId, [date]),
+      };
+    });
+    const planned = schedule === null ? null : autoLogAtOf(date, schedule, daysOff);
+    // Ngày đã xét rồi thì hàng của nó thắng mọi thứ tính lại từ lịch, kể cả khi lịch nay đã tắt hay đổi giờ (206).
+    const reached = run === null ? null : reachedOf(run);
     const base = {
-      date, today, now: now.toISOString(), version, at: at?.toISOString() ?? null, jira: "unchecked" as const, thresholdMinutes: schedule?.thresholdMinutes ?? null,
+      date, today, now: now.toISOString(), version, at: run?.dueAt ?? planned?.toISOString() ?? null, jira: "unchecked" as const, thresholdMinutes: schedule?.thresholdMinutes ?? null,
       loggedMinutes: null, cleanMinutes: 0, missingMinutes: null, cleanLines: 0, totalLines: entries.length, lines: [],
     };
-    const only = (state: AutoLogPreviewState) => ({ preview: { ...base, state }, due: null });
-    if (schedule === null || !schedule.enabled) return only("off");
-    if (at === null) return only("weekday_off");
-    if (isAutoLogPassed(at, now)) return only("passed");
+    const only = (part: Partial<AutoLogPreviewDto> & Pick<AutoLogPreviewDto, "state">) => ({ preview: { ...base, ...part }, due: null });
+    let over: ReachedPart | null = reached;
+    if (over === null) {
+      if (schedule === null || !schedule.enabled) return only({ state: "off" });
+      if (planned === null) return only({ state: "weekday_off" });
+      // Vừa tới giờ mà bộ hẹn giờ chưa kịp nhận: mốc đã xét còn trước giờ hẹn.
+      if (isAutoLogPassed(planned, now)) {
+        if (checkedUntil === null || Date.parse(checkedUntil) >= planned.getTime()) return only({ state: "passed" });
+        over = { state: "waiting_idle" };
+      }
+    }
+    if (over?.state === "passed" || over?.state === "running") return only(over);
     const credential = this.deps.credentials.forUser(userId);
-    if (!credential.ok) return only("connection_lost");
-    if (entries.length === 0) return only("empty");
+    if (!credential.ok && over === null) return only({ state: "connection_lost" });
+    if (entries.length === 0) return only(over ?? { state: "empty" });
 
     const ruleSet = this.deps.rules.current(userId);
-    const worklogs = this.deps.cache.dayOf(credential, date);
+    const worklogs = credential.ok ? this.deps.cache.dayOf(credential, date) : null;
     const keys = new Set(entries.flatMap((e) => (e.logTicket === null ? [] : [e.logTicket])));
-    const tickets = this.deps.cache.ticketsOf(credential, keys);
+    const tickets = credential.ok ? this.deps.cache.ticketsOf(credential, keys) : new Map();
     const lines = autoLogLinesOf(entries, {
       today,
       ruleSet,
@@ -117,7 +163,7 @@ export class PreviewAutoLog {
       },
     });
     const loggedSeconds = worklogs === null ? null : worklogs.reduce((sum, w) => sum + w.timeSpentSeconds, 0);
-    const plan = autoLogDayPlanOf(lines, { hasRules: ruleSet !== null && ruleSet.rows.length > 0, thresholdMinutes: schedule.thresholdMinutes, loggedSeconds });
+    const plan = autoLogDayPlanOf(lines, { hasRules: ruleSet !== null && ruleSet.rows.length > 0, thresholdMinutes: schedule?.thresholdMinutes ?? AUTO_LOG_THRESHOLD.defaultMinutes, loggedSeconds });
     return {
       preview: {
         ...base,
@@ -127,9 +173,13 @@ export class PreviewAutoLog {
         cleanMinutes: plan.cleanMinutes,
         missingMinutes: plan.missingMinutes,
         cleanLines: plan.cleanLines,
-        lines: lines.map((l) => ({ entryId: l.entry.id, reasons: l.reasons })),
+        lines: lines.map((l) => {
+          const failure = failures.find((f) => f.entryId === l.entry.id && f.logTicket === l.entry.logTicket && f.durationMinutes === l.entry.durationMinutes && f.description === l.entry.description);
+          return { entryId: l.entry.id, reasons: l.reasons, ...(failure === undefined ? {} : { failure: failure.error }) };
+        }),
+        ...over,
       },
-      due: { credential, lines },
+      due: credential.ok ? { credential, lines } : null,
     };
   }
 

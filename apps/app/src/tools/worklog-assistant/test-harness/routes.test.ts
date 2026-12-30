@@ -45,11 +45,12 @@ function setup() {
   let forgets = 0;
   let gateClears = 0;
   let readForgets = 0;
+  let rounds = 0;
   const ai = new WorklogAiScript();
   const seed = seedDeps();
-  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) }, jiraReads: { forgetAll: () => (readForgets += 1) }, editExamples: seed.deps });
+  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) }, jiraReads: { forgetAll: () => (readForgets += 1) }, autoLog: { round: async () => void (rounds += 1) }, editExamples: seed.deps });
   const post = (body: unknown) => h.routes.request("/jira", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-  return { jira, h, post, reminder, ai, seed, forgets: () => forgets, gateClears: () => gateClears, readForgets: () => readForgets };
+  return { jira, h, post, reminder, ai, seed, forgets: () => forgets, gateClears: () => gateClears, readForgets: () => readForgets, rounds: () => rounds };
 }
 
 describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", () => {
@@ -726,4 +727,12 @@ describe("harness 204: /jira/worklog-edits", () => {
       expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
     },
   );
+});
+
+describe("206 harness tự log", () => {
+  it("POST /auto-log/run chạy đúng một vòng rồi mới trả", async () => {
+    const s = setup();
+    const res = await s.h.routes.request("/auto-log/run", { method: "POST" });
+    expect([res.status, await res.json(), s.rounds()]).toEqual([200, { ok: true }, 1]);
+  });
 });

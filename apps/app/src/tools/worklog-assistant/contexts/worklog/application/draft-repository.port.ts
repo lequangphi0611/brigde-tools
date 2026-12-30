@@ -29,6 +29,14 @@ export interface DraftRepository {
   writeDays(ownerUserId: number, days: readonly DraftDayWrite[], at: string): number[][];
   /** (205) Đặt dấu giữ lại cho các dòng của người này; dòng không thuộc người này không đổi. Không đổi phiên bản hay `updated_at` của ngày. */
   setHeld(ownerUserId: number, entryIds: readonly number[], held: boolean): void;
+  /** (206) Đặt phiên bản và lúc lưu của một ngày đã có nháp mà không đổi dòng nào (sắp gửi một dòng của ngày đó lên Jira). */
+  setVersion(ownerUserId: number, date: VnDate, version: number, at: string): void;
+  /** (206) Số dòng của một ngày; không đọc nội dung nên vẫn đếm được khi có dòng hỏng. */
+  countOf(ownerUserId: number, date: VnDate): number;
+  /** (206) Đặt dấu chưa rõ đã ghi lên Jira cho các dòng của người này. Như `setHeld`: không đổi phiên bản hay `updated_at` của ngày. */
+  setUncertain(ownerUserId: number, entryIds: readonly number[], uncertain: boolean): void;
+  /** (206) Lần cuối nội dung nháp của ngày đổi (ISO UTC), kể cả khi app gửi một dòng của ngày lên Jira; ngày chưa từng có nháp → `null`. */
+  savedAtOf(ownerUserId: number, date: VnDate): string | null;
   /**
    * 096 D-9: xoá một dòng nháp đã log (gọi trong transaction, cùng `recordLogged`) và đặt phiên bản của ngày đó thành `version` (bên gọi
    * truyền phiên bản ban đầu + 1 cho mọi dòng đã log của ngày trong lô: phiên bản tăng đúng một lần mỗi ngày mỗi lô). Trả `false` khi dòng

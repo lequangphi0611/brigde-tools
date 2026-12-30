@@ -47,7 +47,7 @@ async function setup(over: Partial<MoveLoggedWorklogDeps> = {}, seed: Partial<Fa
   const logged = new SqliteLoggedWorklogRepository(f.db);
   const record = (owner: number, jiraWorklogId: string) =>
     logged.recordLogged({
-      ownerUserId: owner, batchId: logged.startBatch(owner, NOW), draftEntryId: 1, date: TODAY as VnDate, issueKey: "SM-1", jiraWorklogId, started: "2026-12-29T09:15:00.000+0700",
+      ownerUserId: owner, batchId: logged.startBatch(owner, NOW, "manual"), draftEntryId: 1, date: TODAY as VnDate, issueKey: "SM-1", jiraWorklogId, started: "2026-12-29T09:15:00.000+0700",
       timeSpentSeconds: 5400, comment: SECRET_TEXT, workRef: null, ticketSource: null, ruleSetId: null, ruleVersion: null, aiOrigin: null, verify: [], loggedAt: NOW,
     });
   const invalidated: number[] = [];

@@ -25,6 +25,8 @@ import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "
 import type { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import { DRAFT_LIMITS } from "../contexts/worklog/domain/worklog-draft.ts";
 import type { DismissAutoLogHint, ReadAutoLogSchedule, SetAutoLogSchedule } from "../contexts/worklog/application/auto-log-schedule.ts";
+import type { AutoLogResults } from "../contexts/worklog/application/auto-log-results.ts";
+import type { ConfirmNotLogged } from "../contexts/worklog/application/confirm-not-logged.ts";
 import type { HoldDraftEntries } from "../contexts/worklog/application/hold-draft-entries.ts";
 import type { PreviewAutoLog } from "../contexts/worklog/application/preview-auto-log.ts";
 import { AUTO_LOG_WHENS } from "../contexts/worklog/domain/auto-log-schedule.ts";
@@ -86,6 +88,9 @@ export interface WorklogAssistantApiDeps {
   readonly setAutoLogSchedule: SetAutoLogSchedule;
   readonly dismissAutoLogHint: DismissAutoLogHint;
   readonly previewAutoLog: PreviewAutoLog;
+  /** 206: xác nhận dòng chưa rõ là chưa có trên Jira; kết quả tự log của chính người gọi. */
+  readonly confirmNotLogged: ConfirmNotLogged;
+  readonly autoLogResults: AutoLogResults;
   readonly getChat: GetChat;
   readonly startNewChat: StartNewChat;
   readonly sendChatMessage: SendChatMessage;
@@ -228,9 +233,11 @@ const draftEntryBodySchema = z
     description: z.string().max(MAX_RAW_DRAFT_DESCRIPTION),
     // 205: chỉ cho dòng mới; dòng đã có thì đổi qua `POST /drafts/hold`, để tab cũ không ghi đè dấu.
     held: z.boolean().optional(),
+    // 206: như `held`, cho Hoàn tác xoá dòng; dòng đã có thì bỏ dấu qua `POST /drafts/confirm-not-logged`.
+    uncertain: z.boolean().optional(),
   })
   .strict()
-  .refine((e) => e.held === undefined || e.id === null);
+  .refine((e) => (e.held === undefined && e.uncertain === undefined) || e.id === null);
 const draftDayBodySchema = z.object({ baseVersion: z.number().int().nonnegative(), entries: z.array(draftEntryBodySchema).max(MAX_RAW_DRAFT_ENTRIES) }).strict();
 /** Thân `POST /drafts/move` (202): 1–30 id nguyên dương, không lặp. */
 const draftMoveBodySchema = z
@@ -239,6 +246,8 @@ const draftMoveBodySchema = z
   .refine((b) => new Set(b.entryIds).size === b.entryIds.length);
 /** Trần byte thân `POST /drafts/move`: hai ngày đã escape + 30 id + khoá. */
 export const MAX_DRAFT_MOVE_BODY_BYTES = 1024 + 2 * 100 * 6 + DRAFT_LIMITS.entriesPerDay * 25;
+/** Banner hiện tối đa 31 ngày nháp gần nhất, dư gấp ba. */
+const MAX_AUTO_LOG_DISMISS_IDS = 100;
 /** Thân `POST /drafts/hold` (205). */
 const draftHoldBodySchema = z
   .object({ date: z.string().max(100), entryIds: z.array(z.number().int().positive()).min(1).max(DRAFT_LIMITS.entriesPerDay), held: z.boolean() })
@@ -246,6 +255,15 @@ const draftHoldBodySchema = z
   .refine((b) => new Set(b.entryIds).size === b.entryIds.length);
 /** Trần byte thân `POST /drafts/hold`: như `POST /drafts/move`. */
 export const MAX_DRAFT_HOLD_BODY_BYTES = MAX_DRAFT_MOVE_BODY_BYTES;
+/** Thân `POST /drafts/confirm-not-logged` (206), trần byte như `POST /drafts/hold`. */
+const confirmNotLoggedBodySchema = z
+  .object({ date: z.string().max(100), entryIds: z.array(z.number().int().positive()).min(1).max(DRAFT_LIMITS.entriesPerDay) })
+  .strict()
+  .refine((b) => new Set(b.entryIds).size === b.entryIds.length);
+/** Thân `POST /auto-log/results/dismiss` (206): id các kết quả banner đang hiện. */
+const autoLogDismissBodySchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_AUTO_LOG_DISMISS_IDS) }).strict();
+/** Tham số query của `GET /auto-log/result` (206): `date`, đúng một lần. */
+const AUTO_LOG_RESULT_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
 /** Thân `PUT /auto-log/schedule` (205): tắt, hoặc giờ + ngưỡng (kèm `enabled: true` khi bật). Giờ và ngưỡng do domain kiểm. */
 const autoLogWeekdaySchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]);
 const autoLogScheduleBodySchema = z.union([
@@ -886,6 +904,33 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     if (body === undefined) return c.json({ error: "invalid_input" }, 400);
     const outcome = deps.holdDraftEntries.hold(actorOf(c), body);
     return outcome.ok ? c.json({ changed: outcome.changed }) : c.json({ error: outcome.error }, outcome.error === "invalid_date" ? 400 : 409);
+  });
+
+  // 206: dòng chưa rõ, người dùng đã kiểm trên Jira và thấy chưa có.
+  api.route("POST", `${base}/drafts/confirm-not-logged`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_HOLD_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, confirmNotLoggedBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.confirmNotLogged.confirm(actorOf(c), body);
+    return outcome.ok ? c.json({ changed: outcome.changed }) : c.json({ error: outcome.error }, outcome.error === "invalid_date" ? 400 : 409);
+  });
+
+  // 206 AC-11: kết quả của một ngày cho trang ngày, còn cả sau khi đóng banner. Banner đọc phần chưa đóng ở `GET /reminder`.
+  api.route("GET", `${base}/auto-log/result`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const query = c.req.queries();
+    const date = query["date"]?.[0];
+    if (date === undefined || Object.keys(query).some((k) => !AUTO_LOG_RESULT_QUERY_KEYS.has(k) || (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.autoLogResults.ofDay(actorOf(c), date);
+    return outcome.ok ? c.json({ result: outcome.result }) : c.json({ error: outcome.error }, 400);
+  });
+
+  api.route("POST", `${base}/auto-log/results/dismiss`, { tool, access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, autoLogDismissBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    deps.autoLogResults.dismiss(actorOf(c), body.ids);
+    return c.json({ dismissed: true });
   });
 
   api.route("GET", `${base}/auto-log/schedule`, { tool, access: "read" }, (c: Context) => {

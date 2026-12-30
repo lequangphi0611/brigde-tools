@@ -77,6 +77,8 @@ export interface DraftEntry extends DraftEntryValue {
   readonly dateGuessed: boolean;
   /** (205) Người dùng giữ lại: không được tự log. Log tay không xét. */
   readonly held: boolean;
+  /** (206) Đã gửi lên Jira mà chưa rõ Jira ghi chưa: không bao giờ tự log. Chỉ người dùng bỏ được dấu, hoặc log tay thành công. */
+  readonly uncertain: boolean;
 }
 
 /** Dòng nháp thô (thân `PUT /drafts/:date` hoặc `entry` của thao tác AI), chưa chuẩn hoá. */
@@ -220,6 +222,8 @@ export interface ManualDraftEntryInput extends DraftEntryFields {
   readonly id: number | null;
   /** (205) Chỉ có nghĩa với dòng mới ("Hoàn tác" sau khi xoá dòng đang giữ); dòng đã có luôn giữ dấu đang lưu. */
   readonly held?: boolean | undefined;
+  /** (206) Như `held`: chỉ cho dòng mới, để "Hoàn tác" sau khi xoá dòng chưa rõ không làm nó tự log được. */
+  readonly uncertain?: boolean | undefined;
 }
 
 export type ManualDraftIssueCode = DraftEntryIssueCode | "unknown_entry" | "duplicate_entry" | "too_many_entries";
@@ -239,6 +243,7 @@ export interface DraftEntryWrite extends DraftEntryValue {
   readonly aiOrigin: AiOrigin | null;
   readonly dateGuessed: boolean;
   readonly held: boolean;
+  readonly uncertain: boolean;
 }
 
 export type ManualDraftReplace =
@@ -248,7 +253,7 @@ export type ManualDraftReplace =
 /**
  * Thay toàn bộ nháp của một ngày bằng danh sách người dùng gửi (095 D-11): `id` phải là dòng của ngày đó trong `current` (không thì
  * `unknown_entry`; lặp → `duplicate_entry`), dòng vắng bị xoá; kiểm từng dòng (D-2), ≤ 30 dòng. Nguồn ticket theo `manualTicketSourceOf`;
- * `aiOrigin`, `dateGuessed` (202 AC-8) và `held` (205 AC-9) giữ nguyên, dòng mới có ngày rõ. `changed` = khác bản hiện tại (số dòng, thứ tự, id hay nội dung). Thuần.
+ * `aiOrigin`, `dateGuessed` (202 AC-8), `held` (205 AC-9) và `uncertain` (206 AC-9) giữ nguyên, dòng mới có ngày rõ. `changed` = khác bản hiện tại (số dòng, thứ tự, id hay nội dung). Thuần.
  */
 export function replaceDraftDay(date: VnDate, current: readonly DraftEntry[], inputs: readonly ManualDraftEntryInput[], ruleTickets: ReadonlySet<string>): ManualDraftReplace {
   const issues: ManualDraftIssue[] = [];
@@ -279,6 +284,7 @@ export function replaceDraftDay(date: VnDate, current: readonly DraftEntry[], in
       aiOrigin: previous?.aiOrigin ?? null,
       dateGuessed: previous?.dateGuessed ?? false,
       held: previous?.held ?? input.held ?? false,
+      uncertain: previous?.uncertain ?? input.uncertain ?? false,
     });
   });
   if (issues.length > 0) return { ok: false, issues };

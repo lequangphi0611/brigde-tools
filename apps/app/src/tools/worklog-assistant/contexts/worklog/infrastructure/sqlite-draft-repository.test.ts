@@ -31,7 +31,7 @@ const w = (id: number | null, date: VnDate, position: number, over: Partial<Draf
   ticketSource: "rules",
   aiOrigin: null,
   dateGuessed: false,
-  held: false,
+  held: false, uncertain: false,
   ...over,
 });
 
@@ -54,8 +54,8 @@ describe("095 SqliteDraftRepository (D-9, AC-14)", () => {
     expect(repo.versionsOf(7, [TODAY, YESTERDAY])).toEqual(new Map([[TODAY, 1], [YESTERDAY, 0]]));
     expect(repo.versionsOf(8, [TODAY])).toEqual(new Map([[TODAY, 0]]));
     expect(repo.entriesOfDates(7, [TODAY])).toEqual([
-      { id: 1, date: TODAY, position: 0, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "d0", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: false, held: false },
-      { id: 2, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: null, description: "d1", ticketSource: null, aiOrigin: null, dateGuessed: false, held: false },
+      { id: 1, date: TODAY, position: 0, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "d0", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: false, held: false, uncertain: false },
+      { id: 2, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: null, description: "d1", ticketSource: null, aiOrigin: null, dateGuessed: false, held: false, uncertain: false },
     ]);
     expect(repo.entriesBetween(8, YESTERDAY, TODAY)).toEqual([]);
   });
@@ -78,6 +78,22 @@ describe("095 SqliteDraftRepository (D-9, AC-14)", () => {
     repo.setHeld(7, [a], false);
     expect(held(7)).toEqual([false, true]);
     expect(repo.versionsOf(7, [TODAY]).get(TODAY)).toBe(1);
+  });
+
+  it("206 AC-9: dấu chưa rõ lưu theo dòng, của đúng chủ; lúc lưu ngày gần nhất không đổi vì đặt dấu", () => {
+    const [[a = 0, b = 0] = []] = repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0), w(null, TODAY, 1, { uncertain: true })] }], T0);
+    const marks = () => repo.entriesOfDates(7, [TODAY]).map((e) => e.uncertain);
+    expect(marks()).toEqual([false, true]);
+    repo.setUncertain(8, [a], true);
+    expect(marks()).toEqual([false, true]);
+    repo.setUncertain(7, [a], true);
+    repo.setUncertain(7, [b], false);
+    expect(marks()).toEqual([true, false]);
+    expect([repo.savedAtOf(7, TODAY), repo.savedAtOf(8, TODAY)]).toEqual([T0, null]);
+    repo.setVersion(7, TODAY, 2, "2026-12-30T09:00:00.000Z");
+    repo.setVersion(8, TODAY, 2, "2026-12-30T09:00:00.000Z");
+    expect([repo.versionsOf(7, [TODAY]).get(TODAY), repo.versionsOf(8, [TODAY]).get(TODAY), repo.savedAtOf(7, TODAY)]).toEqual([2, 0, "2026-12-30T09:00:00.000Z"]);
+    expect([repo.countOf(7, TODAY), repo.countOf(8, TODAY)]).toEqual([2, 0]);
   });
 
   it("sửa, xoá, đổi ngày trong một lần ghi; dòng của người khác không bị đụng", () => {

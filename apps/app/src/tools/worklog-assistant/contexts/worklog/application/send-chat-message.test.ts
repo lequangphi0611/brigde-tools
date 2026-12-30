@@ -137,7 +137,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
   });
 
   const seed = (date: VnDate, rows: Partial<DraftEntryWrite>[], version = 1) =>
-    drafts.writeDays(MAI, [{ date, version, entries: rows.map((r, i) => ({ id: null, date, position: i, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `d${i}`, ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, ...r })) }], "2026-12-10T03:00:00.000Z")[0] ?? [];
+    drafts.writeDays(MAI, [{ date, version, entries: rows.map((r, i) => ({ id: null, date, position: i, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `d${i}`, ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, uncertain: false, ...r })) }], "2026-12-10T03:00:00.000Z")[0] ?? [];
   const messageCount = () => (db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_chat_message").get() as { n: number }).n;
 
   it("operations add: ghi nháp + aiOrigin, bảng trong chat là ảnh chụp, focusDate, changedDates, hai tin, một dòng log", async () => {

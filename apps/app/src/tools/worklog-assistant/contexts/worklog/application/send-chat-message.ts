@@ -166,6 +166,11 @@ export class SendChatMessage {
     return result;
   }
 
+  /** Người này có lượt đang chờ AI không: nháp có thể sắp đổi (206 AC-6). */
+  isBusy(userId: number): boolean {
+    return this.busy.has(userId);
+  }
+
   private async turn(userId: number, text: string, boardDate: VnDate, signal: AbortSignal | undefined, counter: TurnCounter): Promise<SendChatMessageResult> {
     const status = this.deps.ai.status(userId);
     if (status !== "ready") return { ok: false, error: "ai_unavailable", reason: status };

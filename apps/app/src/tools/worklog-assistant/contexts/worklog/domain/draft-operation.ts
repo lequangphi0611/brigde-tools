@@ -71,7 +71,8 @@ export type ApplyDraftResult = ApplyDraftSuccess | ApplyDraftFailure;
  * các dòng đã gửi cho AI trong prompt (chỉ được sửa/xoá các dòng đó). Kiểm theo thứ tự: > 30 thao tác → `too_many_operations`; mọi ngày
  * đúng dạng mà sau hôm nay → `future_date` (đủ danh sách, tăng dần); rồi từng thao tác: ngày sai dạng → `invalid_date`, `entryId` lạ (hoặc
  * đã bị xoá trước đó trong lượt) → `unknown_entry`, dòng sai → `invalid_entry`; cuối cùng ngày nào quá 30 dòng → `too_many_entries`.
- * Dòng thêm (hoặc đổi sang ngày khác) xếp cuối ngày đích. Thuần.
+ * Dòng thêm (hoặc đổi sang ngày khác) xếp cuối ngày đích. (206 AC-9) Lượt vừa xoá một dòng chưa rõ đã ghi vừa thêm dòng cùng ticket thì dòng thêm
+ * cũng chưa rõ: AI viết lại dòng không được làm mất dấu. Thuần.
  */
 export function applyDraftOperations(current: readonly DraftEntry[], visibleIds: ReadonlySet<number>, ops: readonly DraftOperation[], ctx: ApplyDraftContext): ApplyDraftResult {
   if (ops.length > MAX_DRAFT_OPERATIONS) return { ok: false, error: "too_many_operations", max: MAX_DRAFT_OPERATIONS };
@@ -100,6 +101,17 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
   let tempId = 0;
   let focusDate: VnDate | null = null;
 
+  // 206 AC-9: dòng chưa rõ bị xoá, hay bị đổi ticket hoặc giờ, thì việc của nó có thể đã sang dòng khác trong cùng lượt (viết lại, gộp, tách, đổi
+  // ticket). Dòng thêm vào ngày đó, và dòng cùng ticket, mang dấu theo: đánh dấu thừa chỉ tốn một lần xác nhận, sót thì ghi trùng.
+  const reworked = ops.flatMap((op) => {
+    if (op.op === "add") return [];
+    const before = original.get(op.entryId);
+    if (before?.uncertain !== true) return [];
+    return op.op === "delete" || op.entry.logTicket !== before.logTicket || op.entry.durationMinutes !== before.durationMinutes ? [before] : [];
+  });
+  const unsureTickets = new Set(reworked.map((e) => e.logTicket));
+  const unsureDates = new Set(reworked.map((e) => e.date));
+
   for (const [index, op] of ops.entries()) {
     if (op.op !== "add" && (!visibleIds.has(op.entryId) || !state.has(op.entryId))) return { ok: false, error: "unknown_entry", index };
     if (op.op === "delete") {
@@ -119,7 +131,7 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
     const fresh = ticketSourceOf(value.logTicket, ctx);
     if (op.op === "add") {
       tempId -= 1;
-      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin, dateGuessed, held: false });
+      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin, dateGuessed, held: false, uncertain: unsureTickets.has(value.logTicket) || unsureDates.has(date) });
       touch(tempId, date);
     } else {
       const before = state.get(op.entryId)!;
@@ -127,7 +139,7 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
       const position = before.date === date ? before.position : nextPosition(date);
       // 099 D-2: AI sửa dòng đã có nguồn gốc AI → giữ đề xuất đầu tiên; các trường gốc vẫn là của lần sửa này (G3 không đổi nghĩa).
       const updatedOrigin: AiOrigin = before.aiOrigin === null ? aiOrigin : { ...aiOrigin, firstProposal: firstProposalOf(before.aiOrigin) };
-      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin, dateGuessed, held: before.held });
+      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin, dateGuessed, held: before.held, uncertain: before.uncertain || unsureTickets.has(value.logTicket) });
       touch(op.entryId, before.date);
       touch(op.entryId, date);
     }

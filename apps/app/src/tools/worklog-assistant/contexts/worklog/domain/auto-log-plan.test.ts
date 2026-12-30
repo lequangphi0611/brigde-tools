@@ -10,7 +10,7 @@ const RULES: DraftRuleSet = {
   rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "họp", ticket: "SM-2" }], signals: { jiraPrefixes: [], repos: [], keywords: [] } }],
 };
 const e = (id: number, over: Partial<DraftEntry> = {}): DraftEntry => ({
-  id, date: DAY, position: id, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `việc ${id}`, ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, ...over,
+  id, date: DAY, position: id, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `việc ${id}`, ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, uncertain: false, ...over,
 });
 /** Worklog đã có trong ngày, giờ VN. */
 const w = (id: string, issueKey: string, start: string, minutes: number): ExistingWorklog => ({ id, issueKey, startedAt: new Date(`${DAY}T${start}:00+07:00`).toISOString(), timeSpentSeconds: minutes * 60 });

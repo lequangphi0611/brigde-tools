@@ -37,6 +37,11 @@ import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-u
 import { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import type { DraftAiCall, DraftAssistantAi } from "../contexts/worklog/application/draft-assistant-ai.port.ts";
 import { DismissAutoLogHint, ReadAutoLogSchedule, SetAutoLogSchedule } from "../contexts/worklog/application/auto-log-schedule.ts";
+import { AutoLogClaims } from "../contexts/worklog/application/auto-log-claims.ts";
+import { AutoLogResults } from "../contexts/worklog/application/auto-log-results.ts";
+import { ConfirmNotLogged } from "../contexts/worklog/application/confirm-not-logged.ts";
+import { DraftBatchWriter } from "../contexts/worklog/application/draft-batch-writer.ts";
+import { SqliteAutoLogRunRepository } from "../contexts/worklog/infrastructure/sqlite-auto-log-run-repository.ts";
 import { HoldDraftEntries } from "../contexts/worklog/application/hold-draft-entries.ts";
 import { JiraReadCache } from "../contexts/worklog/application/jira-read-cache.ts";
 import { PreviewAutoLog } from "../contexts/worklog/application/preview-auto-log.ts";
@@ -163,7 +168,11 @@ function build(cipher?: SecretCipher) {
   checkRuleTickets = new CheckRuleTickets({ ruleSets: ruleVersions, credentials, gateway: jira, unitOfWork, log, elapsedMs: () => 0 });
   readTicketTitles = new ReadTicketTitles({ credentials, gateway: jira, log, elapsedMs: () => 0, cache: jiraReads });
   const autoLogDeps = { schedules: new SqliteAutoLogScheduleRepository(fx.db), dayOffs, credentials, unitOfWork, clock: fx.clock };
-  const readAutoLogSchedule = new ReadAutoLogSchedule(autoLogDeps);
+  const autoLogRuns = new SqliteAutoLogRunRepository(fx.db);
+  const claims = new AutoLogClaims({ schedules: autoLogDeps.schedules, dayOffs, runs: autoLogRuns, clock: fx.clock });
+  const autoLogResults = new AutoLogResults({ runs: autoLogRuns, logged, unitOfWork, clock: fx.clock });
+  const readAutoLogSchedule = new ReadAutoLogSchedule({ ...autoLogDeps, runs: autoLogRuns });
+  const writer = new DraftBatchWriter({ credentials, gateway: jira, drafts, logged, examples: editExamples, ruleVersions, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 });
   ineligibleOwners.clear();
   const owners: ShareOwnerDirectory = { eligibleOwners: (ids) => new Map(ids.filter((id) => !ineligibleOwners.has(id)).map((id) => [id, `user${id}`])) };
   const api = createApiRouter(app);
@@ -181,8 +190,8 @@ function build(cipher?: SecretCipher) {
       removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
       readMyWorklogs,
       readWorklogCalendar: new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: fx.clock }),
-      setDayOff: new SetDayOff({ dayOffs, clock: fx.clock }),
-      readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker }),
+      setDayOff: new SetDayOff({ dayOffs, claims, unitOfWork, clock: fx.clock }),
+      readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker, autoLog: autoLogResults }),
       setReminderTimes: new SetReminderTimes({ clock: fx.clock, times: reminderTimes }),
       getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork }),
       saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
@@ -211,10 +220,12 @@ function build(cipher?: SecretCipher) {
       saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock, batchGate: gate }),
       moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
       holdDraftEntries: new HoldDraftEntries({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
+      confirmNotLogged: new ConfirmNotLogged({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
+      autoLogResults,
       readAutoLogSchedule,
-      setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, view: readAutoLogSchedule, log }),
+      setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, claims, view: readAutoLogSchedule, log }),
       dismissAutoLogHint: new DismissAutoLogHint(autoLogDeps),
-      previewAutoLog: new PreviewAutoLog({ ...autoLogDeps, drafts, rules: autoLogRules, logged, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles, cache: jiraReads }),
+      previewAutoLog: new PreviewAutoLog({ ...autoLogDeps, runs: autoLogRuns, drafts, rules: autoLogRules, logged, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles, cache: jiraReads }),
       getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),
       startNewChat: new StartNewChat({ chats, unitOfWork, clock: fx.clock }),
       sendChatMessage: new SendChatMessage({
@@ -233,7 +244,7 @@ function build(cipher?: SecretCipher) {
         batchGate: gate,
       }),
       previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, myWorklogs: readMyWorklogs, logged, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
-      logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, examples: editExamples, ruleVersions, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, rules: noRules, gate, writer, unitOfWork, clock: fx.clock }),
       moveLoggedWorklog: new MoveLoggedWorklog({ credentials, gateway: jira, logged, shortDays: tracker, clock: fx.clock, log, elapsedMs: () => 0 }),
       checkRuleTickets,
       readTicketTitles,
@@ -298,6 +309,9 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "PUT", path: "/api/worklog-assistant/drafts/:date", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES },
       { method: "POST", path: "/api/worklog-assistant/drafts/move", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_MOVE_BODY_BYTES },
       { method: "POST", path: "/api/worklog-assistant/drafts/hold", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_HOLD_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/drafts/confirm-not-logged", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_HOLD_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/auto-log/result", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/auto-log/results/dismiss", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/auto-log/schedule", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/auto-log/schedule", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES },
       { method: "POST", path: "/api/worklog-assistant/auto-log/hint/dismiss", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
@@ -2571,5 +2585,60 @@ describe("205 /drafts/hold, /auto-log/*", () => {
     await connect();
     for (const q of ["", "?check=fresh", `?date=${DAY}&check=none`, `?date=${DAY}&date=${DAY}`, `?date=${DAY}&userId=43`]) expect(await ask("GET", `/auto-log/preview${q}`), q).toEqual([400, { error: "invalid_input" }]);
     expect(await ask("GET", "/auto-log/preview?date=2026-12-30")).toEqual([400, { error: "invalid_date" }]);
+  });
+});
+
+describe("206 /drafts/confirm-not-logged, /auto-log/result*", () => {
+  const DAY = "2026-12-29";
+  const ask = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control"), `${method} ${path}`).toBe("no-store");
+    return [res.status, (await res.json()) as Record<string, unknown>] as const;
+  };
+  beforeEach(() => fx.clock.set("2026-12-30T03:00:00Z"));
+
+  it("xác nhận dòng chưa rõ là chưa có trên Jira; dòng mới mang dấu được, dòng đã có thì không", async () => {
+    const line = { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" };
+    await ask("PUT", `/drafts/${DAY}`, { baseVersion: 0, entries: [{ id: null, ...line, uncertain: true }, { id: null, ...line }] });
+    const entries = async () => (await ask("GET", `/drafts?date=${DAY}`))[1]["entries"] as { id: number; uncertain?: boolean }[];
+    const [a, b] = await entries();
+    expect([a!.uncertain, "uncertain" in b!]).toEqual([true, false]);
+    expect(await ask("PUT", `/drafts/${DAY}`, { baseVersion: 1, entries: [{ ...line, id: a!.id, uncertain: false }] })).toEqual([400, { error: "invalid_input" }]);
+    const confirm = (body: unknown) => ask("POST", "/drafts/confirm-not-logged", body);
+    for (const bad of [{}, { date: DAY, entryIds: [] }, { date: DAY, entryIds: [1, 1] }, { date: DAY, entryIds: [a!.id], userId: 43 }]) expect(await confirm(bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    expect(await confirm({ date: "2026-12-31", entryIds: [a!.id] })).toEqual([400, { error: "invalid_date" }]);
+    actor = 43;
+    expect(await confirm({ date: DAY, entryIds: [a!.id] })).toEqual([409, { error: "draft_changed" }]);
+    actor = 42;
+    gate.tryEnter(42);
+    expect(await confirm({ date: DAY, entryIds: [a!.id] })).toEqual([409, { error: "batch_in_progress" }]);
+    gate.leave(42);
+    expect(await confirm({ date: DAY, entryIds: [a!.id] })).toEqual([200, { changed: true }]);
+    expect("uncertain" in (await entries())[0]!).toBe(false);
+  });
+
+  it("kết quả của ngày và lời nhắc: chỉ của chính mình, đóng được, ngày đó vẫn giữ kết quả", async () => {
+    const runs = new SqliteAutoLogRunRepository(fx.db);
+    runs.claim(42, DAY as never, "2026-12-30T03:00:00.000Z", "2026-12-30T03:00:00.000Z");
+    const run = runs.of(42, DAY as never)!;
+    expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: null }]);
+    runs.finish(run.id, { outcome: "below_threshold", stopped: null, loggedLines: 0, loggedMinutes: 0, leftLines: 2, uncertainLines: 0, checkLines: 0, guessedLines: 0, missingMinutes: 30 }, [], "2026-12-30T03:00:00.000Z");
+    const result = { id: run.id, date: DAY, outcome: "below_threshold", dueAt: "2026-12-30T03:00:00.000Z", ranAt: "2026-12-30T03:00:00.000Z", late: false, loggedLines: 0, loggedMinutes: 0, leftLines: 2, uncertainLines: 0, checkLines: 0, missingMinutes: 30, stopped: null };
+    expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: { ...result, checks: [] } }]);
+    expect((await ask("GET", "/reminder"))[1]["autoLogResults"]).toEqual([result]);
+    actor = 43;
+    expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: null }]);
+    expect(await ask("POST", "/auto-log/results/dismiss", { ids: [run.id] })).toEqual([200, { dismissed: true }]);
+    actor = 42;
+    expect((await ask("GET", "/reminder"))[1]["autoLogResults"]).toHaveLength(1);
+    expect(await ask("POST", "/auto-log/results/dismiss", { ids: [run.id] })).toEqual([200, { dismissed: true }]);
+    expect("autoLogResults" in (await ask("GET", "/reminder"))[1]).toBe(false);
+    expect((await ask("GET", `/auto-log/result?date=${DAY}`))[1]["result"]).toMatchObject({ outcome: "below_threshold" });
+  });
+
+  it("đầu vào sai", async () => {
+    for (const q of ["", "?day=1", `?date=${DAY}&date=${DAY}`, `?date=${DAY}&userId=43`]) expect(await ask("GET", `/auto-log/result${q}`), q).toEqual([400, { error: "invalid_input" }]);
+    expect(await ask("GET", "/auto-log/result?date=2026-12-31")).toEqual([400, { error: "invalid_date" }]);
+    for (const bad of [{}, { ids: [] }, { ids: [0] }, { ids: ["1"] }, { ids: [1], userId: 43 }, { ids: Array.from({ length: 101 }, (_, i) => i + 1) }]) expect((await ask("POST", "/auto-log/results/dismiss", bad))[0], JSON.stringify(bad)).toBe(400);
   });
 });

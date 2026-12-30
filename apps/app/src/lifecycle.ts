@@ -11,6 +11,8 @@ export interface LifecycleDeps {
   readonly periodicBackup?: { start(): void; stop(): void };
   /** Memo Slack Catchup chạy nền (176): `recover` đánh dấu gián đoạn memo dở của lần chạy trước, `stop` dừng memo đang chạy trước khi đóng DB. */
   readonly catchupMemos?: { recover(): void; stop(): void };
+  /** Tự log worklog tới giờ hẹn (206, chỉ nhánh thật): `start` cuối cùng, `stop` trước khi đóng DB; dòng đang gửi dở thành chưa rõ ở lần chạy sau. */
+  readonly worklogAutoLog?: { start(): void; stop(): void };
   /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ. Việc in `[check]` do `checkEnvironment` lo (một chỗ); lifecycle chỉ truyền `shouldLog` để không in sau khi bắt đầu tắt. */
   readonly checkEnvironment?: (options: { shouldLog: () => boolean }) => Promise<unknown>;
   /** Trạm đẩy (052): đóng mọi luồng SSE trước khi đóng server HTTP để `server.close()` không chờ treo. */
@@ -39,7 +41,7 @@ export function formatListenError(error: unknown, port: number): string {
 }
 
 export interface Lifecycle {
-  /** Gọi khi server đã bind cổng: recover → worker.start → toastDispatcher.start → scheduler.start → periodicBackup.start → kiểm môi trường (không chờ). Chế độ fake (không có worker/scheduler): không làm gì. */
+  /** Gọi khi server đã bind cổng: recover → worker.start → toastDispatcher.start → scheduler.start → periodicBackup.start → worklogAutoLog.start → kiểm môi trường (không chờ). Chế độ fake (không có worker/scheduler): không làm gì. */
   onListening(): void;
   /** Gọi khi server lỗi bind cổng: in một dòng FAIL, đóng DB, thoát 1; không recover/worker/scheduler. */
   onServerError(error: unknown, port: number): void;
@@ -79,6 +81,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
     swallow(() => deps.scheduler?.stop());
     swallow(() => deps.periodicBackup?.stop());
     swallow(() => deps.catchupMemos?.stop());
+    swallow(() => deps.worklogAutoLog?.stop());
     // Chờ lần gửi toast đang chạy xong (tối đa timeout gửi) trước khi đóng DB; không có bộ gửi thì đi tiếp đồng bộ.
     let stopping: Promise<void> | undefined;
     swallow(() => {
@@ -119,6 +122,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
       deps.scheduler?.start();
       deps.periodicBackup?.start();
       deps.catchupMemos?.recover();
+      deps.worklogAutoLog?.start();
       startEnvironmentCheck();
     },
     onServerError(error, port) {

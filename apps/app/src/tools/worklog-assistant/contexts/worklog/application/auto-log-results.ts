@@ -1,0 +1,76 @@
+import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { isAutoLogLate, type AutoLogOutcome, type AutoLogStop } from "../domain/auto-log-run.ts";
+import { vnDateOf, type VnDate } from "../domain/vn-date.ts";
+import { draftDateOf } from "../domain/worklog-draft.ts";
+import type { AutoLogRun, AutoLogRunRepository } from "./auto-log-run-repository.port.ts";
+import type { LoggedMismatch, LoggedWorklogRepository } from "./logged-worklog-repository.port.ts";
+
+/** Kết quả chưa đóng cũ hơn mức này thì thôi hiện ở banner; trang ngày vẫn giữ. */
+export const AUTO_LOG_RESULT_SHOWN_MS = 31 * 24 * 60 * 60_000;
+
+/** Kết quả tự log của một ngày nháp (206). Chỉ mã, số đếm và thời điểm: không ticket, mô tả hay địa chỉ Jira. */
+export interface AutoLogResultDto {
+  readonly id: number;
+  readonly date: VnDate;
+  readonly outcome: AutoLogOutcome;
+  /** Giờ hẹn và lúc chạy thật, ISO UTC. */
+  readonly dueAt: string;
+  readonly ranAt: string;
+  /** App không chạy lúc tới giờ hẹn nên log bù. */
+  readonly late: boolean;
+  readonly loggedLines: number;
+  readonly loggedMinutes: number;
+  readonly leftLines: number;
+  readonly uncertainLines: number;
+  readonly checkLines: number;
+  readonly missingMinutes: number | null;
+  readonly stopped: AutoLogStop | null;
+}
+
+/** Kết quả cho trang ngày: thêm ticket mà Jira trả về sai ngày hay sai người. */
+export interface AutoLogDayResultDto extends AutoLogResultDto {
+  readonly checks: readonly LoggedMismatch[];
+}
+
+/** `null` khi chưa có kết quả, hoặc lần đó không có gì để báo. */
+export function autoLogResultOf(run: AutoLogRun | null): AutoLogResultDto | null {
+  if (run === null || run.result === null || run.finishedAt === null || run.result.outcome === "skipped") return null;
+  const { outcome, loggedLines, loggedMinutes, leftLines, uncertainLines, checkLines, missingMinutes, stopped } = run.result;
+  return {
+    id: run.id, date: run.date, outcome, dueAt: run.dueAt, ranAt: run.startedAt ?? run.finishedAt, late: isAutoLogLate(run.dueAt, run.claimedAt),
+    loggedLines, loggedMinutes, leftLines, uncertainLines, checkLines, missingMinutes, stopped,
+  };
+}
+
+export interface AutoLogResultsDeps {
+  readonly runs: Pick<AutoLogRunRepository, "of" | "unseen" | "dismiss">;
+  readonly logged: Pick<LoggedWorklogRepository, "mismatchesOf">;
+  readonly unitOfWork: UnitOfWork;
+  readonly clock: Clock;
+}
+
+/** Kết quả tự log của chính người gọi (206 AC-11): cho banner, trang ngày, và đóng banner ở mọi máy. Chỉ đọc và ghi DB. */
+export class AutoLogResults {
+  constructor(private readonly deps: AutoLogResultsDeps) {}
+
+  /** Các kết quả chưa đóng, ngày cũ trước. */
+  unseen(userId: number): AutoLogResultDto[] {
+    const since = new Date(this.deps.clock.now().getTime() - AUTO_LOG_RESULT_SHOWN_MS).toISOString();
+    return this.deps.runs.unseen(userId, since).flatMap((run) => autoLogResultOf(run) ?? []);
+  }
+
+  ofDay(userId: number, rawDate: string): { readonly ok: true; readonly result: AutoLogDayResultDto | null } | { readonly ok: false; readonly error: "invalid_date" } {
+    const date = draftDateOf(rawDate, vnDateOf(this.deps.clock.now()));
+    if (date === null) return { ok: false, error: "invalid_date" };
+    const run = this.deps.runs.of(userId, date);
+    const result = autoLogResultOf(run);
+    if (result === null || run === null) return { ok: true, result: null };
+    return { ok: true, result: { ...result, checks: run.batchId === null ? [] : this.deps.logged.mismatchesOf(userId, run.batchId) } };
+  }
+
+  /** Id lạ, của người khác hay đã đóng thì bỏ qua. */
+  dismiss(userId: number, ids: readonly number[]): void {
+    this.deps.unitOfWork.run(() => this.deps.runs.dismiss(userId, ids, this.deps.clock.now().toISOString()));
+  }
+}

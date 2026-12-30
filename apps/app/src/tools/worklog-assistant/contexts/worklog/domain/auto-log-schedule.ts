@@ -82,7 +82,7 @@ export function autoLogAtOf(date: VnDate, schedule: AutoLogSchedule, daysOff: Re
 
 /**
  * Giờ hẹn đã qua (205 AC-10): đúng giờ cũng là đã qua. Ngày đã qua giờ thì lần đổi lịch, đổi ngày nghỉ hay thêm dòng sau đó không làm nó tự log;
- * phân biệt với "tới hạn khi app tắt" là việc của mốc đã xét ở 206 (ADR-0077).
+ * phân biệt với "tới hạn khi app tắt" là việc của mốc đã xét (`autoLogDueOf`, 206).
  */
 export function isAutoLogPassed(at: Date, now: Date): boolean {
   return at.getTime() <= now.getTime();
@@ -95,20 +95,44 @@ export interface NextAutoLog {
 }
 
 /** Ngày nháp sớm nhất còn có thể tới hạn từ `today` trở đi: ngày làm việc không nghỉ gần nhất trước `today`. */
-function earliestOpenDate(today: VnDate, daysOff: ReadonlySet<VnDate>): VnDate {
+export function earliestOpenDate(today: VnDate, daysOff: ReadonlySet<VnDate>): VnDate {
   let day = addVnDays(today, -1);
   while (!isWorkday(day) || daysOff.has(day)) day = addVnDays(day, -1);
   return day;
 }
 
-/** Lần tự log kế tiếp sau `now` (205 AC-2), kể cả cho ngày chưa có nháp. Không có thứ nào đặt giờ hoặc lịch tắt → `null`. */
-export function nextAutoLogOf(schedule: AutoLogSchedule, daysOff: ReadonlySet<VnDate>, now: Date): NextAutoLog | null {
+/** Ngày nháp tới giờ hẹn. */
+export interface AutoLogDue {
+  readonly date: VnDate;
+  readonly at: Date;
+}
+
+/**
+ * Các ngày nháp có giờ hẹn trong `(after, until]`, ngày tăng dần (206, ADR-0077 mục 4). `after` = mốc đã xét của người đó, nên ngày đã qua giờ vì vừa
+ * đổi lịch hay ngày nghỉ không bao giờ lọt vào đây.
+ */
+export function autoLogDueOf(schedule: AutoLogSchedule, daysOff: ReadonlySet<VnDate>, after: Date, until: Date): AutoLogDue[] {
+  const out: AutoLogDue[] = [];
+  if (!schedule.enabled || after.getTime() >= until.getTime()) return out;
+  const last = vnDateOf(until); // giờ hẹn không bao giờ trước 00:00 của ngày nháp
+  for (let date = earliestOpenDate(vnDateOf(after), daysOff); date <= last; date = addVnDays(date, 1)) {
+    const at = autoLogAtOf(date, schedule, daysOff);
+    if (at !== null && at.getTime() > after.getTime() && at.getTime() <= until.getTime()) out.push({ date, at });
+  }
+  return out;
+}
+
+/**
+ * Lần tự log kế tiếp sau `now` (205 AC-2), kể cả cho ngày chưa có nháp. Không có thứ nào đặt giờ hoặc lịch tắt → `null`. `handled`: ngày đã xét
+ * (206), không hứa chạy lại dù giờ mới còn ở phía trước.
+ */
+export function nextAutoLogOf(schedule: AutoLogSchedule, daysOff: ReadonlySet<VnDate>, now: Date, handled: ReadonlySet<VnDate> = new Set()): NextAutoLog | null {
   if (!schedule.enabled || schedule.days.length === 0) return null;
   let best: { at: Date; dates: VnDate[] } | null = null;
   // Giờ hẹn của ngày `d` không bao giờ trước 00:00 ngày `d`, nên dừng được khi `d` sau ngày của giờ sớm nhất tìm thấy.
   for (let d = earliestOpenDate(vnDateOf(now), daysOff); best === null || d <= vnDateOf(best.at); d = addVnDays(d, 1)) {
     const at = autoLogAtOf(d, schedule, daysOff);
-    if (at === null || isAutoLogPassed(at, now)) continue;
+    if (at === null || isAutoLogPassed(at, now) || handled.has(d)) continue;
     if (best === null || at.getTime() < best.at.getTime()) best = { at, dates: [d] };
     else if (at.getTime() === best.at.getTime()) best.dates.push(d);
   }

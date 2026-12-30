@@ -1,10 +1,12 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
-import { AUTO_LOG_THRESHOLD, autoLogScheduleOf, DEFAULT_AUTO_LOG_DAYS, nextAutoLogOf, type AutoLogDay, type AutoLogDayInput, type AutoLogSchedule, type AutoLogScheduleResult } from "../domain/auto-log-schedule.ts";
-import { VN_DATE_MIN, vnDateOf, type VnDate } from "../domain/vn-date.ts";
-import { calendarMaxDateOf } from "../domain/worklog-calendar.ts";
+import { AUTO_LOG_THRESHOLD, autoLogScheduleOf, DEFAULT_AUTO_LOG_DAYS, earliestOpenDate, nextAutoLogOf, type AutoLogDay, type AutoLogDayInput, type AutoLogSchedule, type AutoLogScheduleResult } from "../domain/auto-log-schedule.ts";
+import { vnDateOf, type VnDate } from "../domain/vn-date.ts";
+import type { AutoLogClaims } from "./auto-log-claims.ts";
+import type { AutoLogRunRepository } from "./auto-log-run-repository.port.ts";
 import type { AutoLogScheduleRepository } from "./auto-log-schedule-repository.port.ts";
 import type { DayOffRepository } from "./day-off-repository.port.ts";
+import { allDaysOff } from "./days-off.ts";
 import type { JiraCredentials } from "./jira-credentials.ts";
 
 type ConnectionProblem = "jira_url_not_set" | "not_connected" | "needs_reentry";
@@ -32,22 +34,20 @@ export interface AutoLogScheduleDeps {
   readonly clock: Clock;
 }
 
-/** Mọi ngày nghỉ đã đánh dấu. Không cắt cửa sổ: "ngày làm việc kế tiếp" có thể nằm sau một chuỗi ngày nghỉ dài. */
-export function allDaysOff(dayOffs: Pick<DayOffRepository, "listBetween">, userId: number, today: VnDate): ReadonlySet<VnDate> {
-  return new Set(dayOffs.listBetween(userId, VN_DATE_MIN as VnDate, calendarMaxDateOf(today)));
-}
-
 /** Lịch tự log của chính người gọi (205 AC-1, AC-2, AC-5). Chỉ đọc DB, không gọi Jira. */
 export class ReadAutoLogSchedule {
-  constructor(private readonly deps: AutoLogScheduleDeps) {}
+  constructor(private readonly deps: AutoLogScheduleDeps & { readonly runs: Pick<AutoLogRunRepository, "datesFrom"> }) {}
 
   read(userId: number): AutoLogScheduleView {
     const now = this.deps.clock.now();
     const today = vnDateOf(now);
-    const { stored, daysOff } = this.deps.unitOfWork.run(() => ({ stored: this.deps.schedules.of(userId), daysOff: allDaysOff(this.deps.dayOffs, userId, today) }));
+    const { stored, daysOff, handled } = this.deps.unitOfWork.run(() => {
+      const off = allDaysOff(this.deps.dayOffs, userId, today);
+      return { stored: this.deps.schedules.of(userId), daysOff: off, handled: new Set(this.deps.runs.datesFrom(userId, earliestOpenDate(today, off))) };
+    });
     const schedule: AutoLogSchedule = stored.schedule ?? { enabled: false, days: DEFAULT_AUTO_LOG_DAYS, thresholdMinutes: AUTO_LOG_THRESHOLD.defaultMinutes };
     const credential = this.deps.credentials.forUser(userId);
-    const next = nextAutoLogOf(schedule, daysOff, now);
+    const next = nextAutoLogOf(schedule, daysOff, now, handled);
     return {
       today,
       now: now.toISOString(),
@@ -74,17 +74,18 @@ export type SetAutoLogScheduleResult = { readonly ok: true; readonly view: AutoL
 
 /**
  * Đặt, sửa, tắt lịch tự log của chính người gọi (205 AC-2, AC-5, AC-13). Bật là lời đồng ý ghi lên Jira khi không ai ngồi trước máy (ADR-0077), nên
- * chuyển từ tắt sang bật đòi Jira đang kết nối. Tắt luôn được và giữ giờ. Không gọi Jira, không log worklog nào.
+ * chuyển từ tắt sang bật đòi Jira đang kết nối. Tắt luôn được và giữ giờ. Không gọi Jira, không log worklog nào. Mỗi lần đổi nhận trước các ngày đã
+ * tới giờ theo lịch cũ (206, `AutoLogClaims`).
  */
 export class SetAutoLogSchedule {
-  constructor(private readonly deps: AutoLogScheduleDeps & { readonly view: Pick<ReadAutoLogSchedule, "read">; readonly log: (line: string) => void }) {}
+  constructor(private readonly deps: AutoLogScheduleDeps & { readonly claims: Pick<AutoLogClaims, "whileChanging">; readonly view: Pick<ReadAutoLogSchedule, "read">; readonly log: (line: string) => void }) {}
 
   set(userId: number, command: SetAutoLogScheduleCommand): SetAutoLogScheduleResult {
     const at = this.deps.clock.now().toISOString();
     if (command.enabled === false) {
       const wasOn = this.deps.unitOfWork.run(() => {
         const before = this.deps.schedules.of(userId).schedule?.enabled === true;
-        this.deps.schedules.turnOff(userId, at);
+        this.deps.claims.whileChanging(userId, () => this.deps.schedules.turnOff(userId, at));
         return before;
       });
       if (wasOn) this.deps.log(`[worklog] AUTO_LOG user=${userId} enabled=off`);
@@ -97,7 +98,7 @@ export class SetAutoLogSchedule {
       const wasOn = this.deps.schedules.of(userId).schedule?.enabled === true;
       const turnedOn = command.enabled === true && !wasOn;
       if (turnedOn && !credential.ok) return { error: credential.reason };
-      this.deps.schedules.save(userId, { ...parsed.schedule, enabled: wasOn || turnedOn }, at);
+      this.deps.claims.whileChanging(userId, () => this.deps.schedules.save(userId, { ...parsed.schedule, enabled: wasOn || turnedOn }, at));
       return { turnedOn };
     });
     if ("error" in saved) return { ok: false, error: saved.error };

@@ -68,7 +68,7 @@ function logBatchFixture() {
   const seed = (date: VnDate, rows: Partial<DraftEntryWrite>[], version = 1, owner: number = LB.MAI): number[] =>
     drafts.writeDays(
       owner,
-      [{ date, version, entries: rows.map((r) => ({ id: null, date, position: position++, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form sao-mai/web#12", ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, ...r })) }],
+      [{ date, version, entries: rows.map((r) => ({ id: null, date, position: position++, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form sao-mai/web#12", ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, uncertain: false, ...r })) }],
       "2026-12-10T03:00:00.000Z",
     )[0] ?? [];
   return { ...f, fake, credentials, drafts, logged, unitOfWork, rules, setRules: (r: DraftRuleSet | null) => (holder.rules = r), connect, seed };
@@ -297,7 +297,7 @@ const jiraOf = (sm1: Jw[], sm2: Jw[] = []) => ({
 });
 /** Bản ghi đã log của tool (096) cho một worklog id. */
 function recordTool(s: ReturnType<typeof setup>, jiraWorklogId: string, comment: string, owner: number = LB.MAI) {
-  const batchId = s.logged.startBatch(owner, LB.NOW);
+  const batchId = s.logged.startBatch(owner, LB.NOW, "manual");
   s.logged.recordLogged({
     ownerUserId: owner,
     batchId,

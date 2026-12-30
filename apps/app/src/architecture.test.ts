@@ -350,7 +350,7 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     // 096, 204: mọi use case ghi lên Jira kiểm danh tính một lần trước lần ghi, qua checkJiraIdentity, bằng PAT lấy qua JiraCredentials.forUser.
     expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`, `${APP}/jira-identity-check.ts`]);
     expect(read(`${APP}/check-jira-connection.ts`)).toMatch(/credentials\.forUser\(/);
-    for (const writer of ["log-draft-batch.ts", "move-logged-worklog.ts"]) {
+    for (const writer of ["log-draft-batch.ts", "run-auto-log.ts", "move-logged-worklog.ts"]) {
       expect(read(`${APP}/${writer}`), writer).toMatch(/credentials\.forUser\(/);
       expect(read(`${APP}/${writer}`), writer).toMatch(/await checkJiraIdentity\(/);
     }
@@ -370,7 +370,6 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
   });
 
   it.each([
-    ["addWorklog", ["log-draft-batch.ts"]],
     // 204: sửa worklog đã có chỉ ở use case chuyển ngày.
     ["readWorklog", ["move-logged-worklog.ts"]],
     ["updateWorklogStarted", ["move-logged-worklog.ts"]],
@@ -393,19 +392,32 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     ).toEqual([]);
   });
 
+  it("L17 (206, ADR-0077 mục 5) một đường ghi worklog: addWorklog chỉ ở draft-batch-writer.ts, chỉ log tay và tự log gọi nó, cả hai qua LogBatchGate; tự log không dùng JiraReadCache", () => {
+    const adds = codeFiles.map(rel).filter((p) => !isTest(p) && /\.addWorklog\s*\(/.test(read(p)) && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`));
+    expect(adds).toEqual([`${APP}/draft-batch-writer.ts`]);
+    const src = read(`${APP}/draft-batch-writer.ts`);
+    expect(src).toMatch(/addWorklog\(credential\.baseUrl, credential\.token,/);
+    expect(src).not.toMatch(/cipher|patOf\(|settings\./);
+    const callers = nonTest.filter((p) => /\bwriter\.write\s*\(/.test(read(p))).sort();
+    expect(callers).toEqual([`${APP}/log-draft-batch.ts`, `${APP}/run-auto-log.ts`]);
+    for (const caller of callers) expect(read(caller), caller).toMatch(/gate\.tryEnter\(/);
+    expect(read(`${APP}/run-auto-log.ts`)).not.toMatch(/import .*jira-read-cache/);
+  });
+
   it.each([
     [
-      "log-draft-batch.ts",
-      ["`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> examples=<v> ms=<v>`"],
+      "draft-batch-writer.ts",
+      ["`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> examples=<v> ms=<v> by=<v>`"],
     ],
+    ["run-auto-log.ts", ["`[worklog] AUTO_LOG_FAIL internal user=<v>`", "`[worklog] AUTO_LOG_RUN user=<v> outcome=<v> logged=<v> left=<v> uncertain=<v> guessed=<v> stopped=<v> late=<v>`"]],
     ["auto-log-schedule.ts", ["`[worklog] AUTO_LOG user=<v> enabled=off`", "`[worklog] AUTO_LOG user=<v> enabled=on weekdays=<v>`"]],
   ])("L17 (096 D-11, AC-14, 205) dòng [worklog] ở %s chỉ mang số đếm, mã, thời gian", (file, expected) => {
     expect([...read(`${APP}/${file}`).matchAll(/`\[worklog\] [A-Z_]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"))).toEqual(expected);
   });
 
-  it("L17 (096 D-11, 205) dòng [worklog] chỉ ghi ở hai use case trên", () => {
+  it("L17 (096 D-11, 205) dòng [worklog] chỉ ghi ở các file trên", () => {
     const writers = files.filter((p) => !isTest(p) && /`\[worklog\] [A-Z_]+ /.test(read(p)));
-    expect(writers).toEqual([`${APP}/auto-log-schedule.ts`, `${APP}/log-draft-batch.ts`]);
+    expect(writers).toEqual([`${APP}/auto-log-schedule.ts`, `${APP}/draft-batch-writer.ts`, `${APP}/run-auto-log.ts`]);
   });
 
   it("L17 (091 AC-18) ReadWorklogCalendar đọc Jira chỉ qua ReadMyWorklogs.range: không import cổng Jira, không dùng token hay cipher", () => {
@@ -522,6 +534,7 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     ["LoggedWorklogRepository", "logged-worklog-repository.port.ts", "sqlite-logged-worklog-repository.ts", "SqliteLoggedWorklogRepository"],
     ["EditExampleRepository", "edit-example-repository.port.ts", "sqlite-edit-example-repository.ts", "SqliteEditExampleRepository"],
     ["AutoLogScheduleRepository", "auto-log-schedule-repository.port.ts", "sqlite-auto-log-schedule-repository.ts", "SqliteAutoLogScheduleRepository"],
+    ["AutoLogRunRepository", "auto-log-run-repository.port.ts", "sqlite-auto-log-run-repository.ts", "SqliteAutoLogRunRepository"],
   ])("L17 (095 AC-14, 096 AC-14, 099 AC-11) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
     const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
     expect(declared).toEqual([`${APP}/${port}`]);

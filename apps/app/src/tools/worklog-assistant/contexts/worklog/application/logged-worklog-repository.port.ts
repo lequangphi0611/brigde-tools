@@ -41,10 +41,30 @@ export interface LogBatchCounts {
   readonly g2Seconds: number | null;
 }
 
+/** Cách log của một lô (206 AC-13): `manual` = sau hộp xác nhận, `scheduled` = tự log theo lịch. Số đo G2, G3 chỉ tính `manual`. */
+export type LogTrigger = "manual" | "scheduled";
+
+/** (206) Một lô đã làm tới đâu, đọc lại sau khi app tắt giữa chừng. */
+export interface LogBatchProgress {
+  readonly loggedLines: number;
+  readonly loggedMinutes: number;
+  /** Dòng đã log mà Jira trả về sai ngày hoặc sai người. */
+  readonly checkLines: number;
+  /** Dòng nháp đã gửi mà chưa biết kết quả. */
+  readonly sendingEntryId: number | null;
+}
+
+/** (206) Worklog của một lô mà Jira trả về lệch so với dòng nháp. */
+export interface LoggedMismatch {
+  readonly issueKey: string;
+  readonly checks: readonly ("day" | "author")[];
+}
+
 /** Một lô đã ghi (chỉ test đọc). */
 export interface LogBatchRow {
   readonly id: number;
   readonly ownerUserId: number;
+  readonly trigger: LogTrigger;
   readonly startedAt: string;
   /** `null` khi lô chưa xong. */
   readonly counts: LogBatchCounts | null;
@@ -54,12 +74,19 @@ export interface LogBatchRow {
 export const MAX_COMMENTS_LOOKUP = 200;
 
 /**
- * Lô log và dòng đã log (096 D-10). Đồng bộ (SQLite). `recordLogged` gọi trong cùng `UnitOfWork` với xoá dòng nháp. Không route nào đọc (097: `commentsOf` chỉ để so trùng lúc xem trước);
+ * Lô log và dòng đã log (096 D-10). Đồng bộ (SQLite). `recordLogged` gọi trong cùng `UnitOfWork` với xoá dòng nháp. Không route nào đọc nguyên bản ghi (097: `commentsOf` chỉ để so trùng lúc xem trước;
+ * 206: `mismatchesOf` cho chính chủ xem lại lần tự log);
  * `loggedEntriesOf`/`batchesOf` chỉ cho test. `aiOrigin` đọc ra hỏng → `StorageError("corrupt")`.
  */
 export interface LoggedWorklogRepository {
   /** Mở một lô (ngay sau khi kiểm định danh); trả id. `startedAt`: ISO UTC từ `Clock`. */
-  startBatch(ownerUserId: number, startedAt: string): number;
+  startBatch(ownerUserId: number, startedAt: string, trigger: LogTrigger): number;
+  /** (206) Dòng nháp sắp gửi lên Jira (`null` = đã biết kết quả). Gọi trong cùng `UnitOfWork` với dấu chưa rõ của dòng. */
+  setSending(batchId: number, draftEntryId: number | null): void;
+  /** (206) Đọc lại từ các bản ghi đã lưu, không từ số đếm của `finishBatch`. */
+  progressOf(batchId: number): LogBatchProgress;
+  /** (206) Theo thứ tự đã log; chỉ lô của chính người này. */
+  mismatchesOf(ownerUserId: number, batchId: number): LoggedMismatch[];
   /** Trả id của bản ghi (099: tham chiếu từ ví dụ sửa). */
   recordLogged(record: LoggedWorklogRecord): number;
   finishBatch(batchId: number, counts: LogBatchCounts): void;

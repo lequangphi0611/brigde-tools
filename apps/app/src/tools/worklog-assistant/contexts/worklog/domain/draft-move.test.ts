@@ -7,7 +7,7 @@ const D = (s: string) => s as VnDate;
 const FROM = D("2026-12-29");
 const TO = D("2026-12-28");
 const e = (id: number, date: VnDate, position: number, dateGuessed = false): DraftEntry => ({
-  id, date, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `d${id}`, ticketSource: "rules", aiOrigin: null, dateGuessed, held: false,
+  id, date, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `d${id}`, ticketSource: "rules", aiOrigin: null, dateGuessed, held: false, uncertain: false,
 });
 
 describe("moveDraftEntries (202 D-5, AC-5, AC-6, AC-10, AC-11)", () => {
@@ -30,6 +30,8 @@ describe("moveDraftEntries (202 D-5, AC-5, AC-6, AC-10, AC-11)", () => {
   it("205 AC-9: dấu giữ lại đi theo dòng", () => {
     const moved = moveDraftEntries([{ ...e(1, FROM, 0), held: true }, e(2, FROM, 1)], { fromDate: FROM, toDate: TO, entryIds: [1, 2] });
     expect(moved.ok && moved.days[0]?.entries.map((x) => x.held)).toEqual([true, false]);
+    const unsure = moveDraftEntries([{ ...e(1, FROM, 0), uncertain: true }, e(2, FROM, 1)], { fromDate: FROM, toDate: TO, entryIds: [1, 2] });
+    expect(unsure.ok && unsure.days[0]?.entries.map((x) => x.uncertain)).toEqual([true, false]); // 206 AC-9
   });
 
   it("một dòng không còn ở ngày nguồn → draft_changed cho cả lần chuyển", () => {

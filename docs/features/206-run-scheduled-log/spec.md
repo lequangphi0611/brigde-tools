@@ -182,19 +182,52 @@ Trạng thái tạm, chỉ ở bảng nháp: đang đợi sửa xong (AC-6), đa
 Luật cũ giữ nguyên: một lô mỗi người, kiểm danh tính trước khi ghi, không gửi lại dòng chưa rõ. ADR chung với 205b: ADR-0077.
 
 ## Hợp đồng API
-206b viết. Cơ chế nhận ngày tới hạn, thứ tự khi đổi lịch hay ngày nghỉ, ý định ghi từng dòng: ADR-0077 mục 4 và 5, bắt buộc theo. Ràng buộc đã biết:
-- Từ 205b đã có: `autoLogAtOf`, `autoLogLinesOf`, `autoLogDayPlanOf` (thuần, dùng chung với bảng nháp), `DraftEntry.held`, `AutoLogScheduleRepository`. Lần chạy thật không dùng `JiraReadCache`; thêm lý do `uncertain` vào `AUTO_LOG_STAY_REASONS`.
-- `SetAutoLogSchedule` và `SetDayOff` phải nhận ngày tới hạn theo cấu hình cũ trước khi lưu. Unit bắt buộc, bật 14:00 T2 28/12 (nháp T6 25/12 hẹn 10:00 T2, đã qua), sang T3 đánh dấu nghỉ T2 nên giờ hẹn thành 10:00 T3: đánh dấu **sau** 10:00 T3 thì không log; **trước** 10:00 T3 thì log lúc 10:00 T3 (205 AC-10).
-- `PreviewAutoLog` và `ReadAutoLogSchedule` phải xét hàng lần chạy trước giờ hẹn tính lại. Port nháp cần thêm hàm đọc lúc lưu gần nhất của ngày (`worklog_draft_day.updated_at`) cho luật đợi 5 phút.
-- Lượt chat không đổi nháp và việc giữ dòng không tăng phiên bản ngày: đừng dựa vào phiên bản để biết "vừa có thay đổi" (AC-6) hay "vừa giữ lại"; đọc lại dấu giữ sau khi vào cổng.
-- Unit nên có: ghi Jira xong mà transaction DB hỏng thì dòng ở lại và lần sau bị kiểm trùng giữ lại.
-- Dùng lại lõi ghi của `LogDraftBatch` và `LogBatchGate`; giờ bắt đầu xếp bằng `placeStarts` với worklog đã có, không dùng giá trị vắng của `starts`.
-- Phải chống mất dấu khi app tắt giữa lúc gửi: ghi ý định trước lần gửi, thấy ý định dở lúc khởi động thì coi là chưa rõ (AC-10).
-- Bộ hẹn giờ lấy giờ từ `Clock`, không chạy tự do ở nhánh fake; e2e cần một lệnh harness để chạy tới hạn.
-- Trước khi chạy phải kiểm tài khoản còn hoạt động và còn quyền tool. Context Worklog chưa có đường đọc hai điều này; Logging Rules đã có port cùng loại (`share-owner-directory.port.ts`, 100), làm theo mẫu đó.
-- Sau khi chạy phải báo các tab của người đó đọc lại nháp, kết quả và lời nhắc.
-- Kết quả của ngày phải trỏ tới lô để 207 hoàn tác đúng worklog.
-- Dòng log của app và bảng lô thêm cách log; số đo cũ của `worklog_log_batch` coi là log tay.
+Mọi route dưới `/api/worklog-assistant`, theo người của phiên, `Cache-Control: no-store`, thân strict (khoá lạ → `400 invalid_input`). Thời điểm là ISO UTC. Cách nhận ngày tới giờ, thứ tự khi đổi cấu hình, ý định ghi: ADR-0077 mục 4, 5.
+
+**Kết quả** (`AutoLogResultDto`), chỉ mã và số, không ticket:
+```
+{ id, date,
+  outcome: "logged" | "partial" | "uncertain" | "below_threshold" | "no_clean_line"
+         | "empty_draft" | "missed" | "connection" | "jira_error",
+  dueAt, ranAt,                    // giờ hẹn, lúc chạy thật
+  late,                            // app không chạy lúc tới giờ (trễ từ 10 phút)
+  loggedLines, loggedMinutes,
+  leftLines,                       // còn trong nháp, KHÔNG kể uncertainLines
+  uncertainLines,                  // dòng lần này gửi mà chưa rõ
+  checkLines,                      // dòng đã log mà Jira trả về sai ngày hay sai người
+  missingMinutes,                  // chỉ có ở below_threshold, empty_draft; còn lại null
+  stopped }                        // null | "unauthorized" | "unreachable" | "uncertain" | "deadline" | "storage" | "interrupted" (app tắt giữa lúc ghi)
+```
+- `uncertain` thắng `partial`: có dòng chưa rõ thì luôn là `uncertain`, kể cả đã log vài dòng.
+- `partial` kèm `stopped: "unauthorized"` là câu "Đã tự log 1 dòng rồi mất kết nối Jira".
+- `missed` với `late: false`: app không tắt, mà nháp bị sửa liên tục hết 24 giờ. Đừng nói "app tắt quá 24 giờ"; đề xuất "nháp đổi liên tục quá 24 giờ".
+- `no_clean_line` cũng là ngày giữ lại hết, chưa có bộ rule, hoặc Jira từ chối mọi dòng.
+
+**`GET /reminder`** thêm khoá `autoLogResults: AutoLogResultDto[]`, ngày cũ trước, **chỉ có khi có ít nhất một** kết quả chưa đóng (tối đa 31 ngày gần nhất). Banner dùng nhịp hỏi 60 giây sẵn có; app xong một ngày thì phát tín hiệu `worklog-assistant.reminder` cho đúng người đó, web nên đọc lại cả nháp, kết quả ngày và nhìn trước.
+
+**`POST /auto-log/results/dismiss`** (`self`), thân `{ ids }` 1–100 số → `200 { dismissed: true }`. Id lạ bị bỏ qua, gọi lại được. Dùng cho cả nút đóng và bấm lối vào; banner gộp thì gửi mọi id.
+
+**`GET /auto-log/result?date=`** (`read`) → `200 { result: null | AutoLogResultDto & { checks } }`; còn cả sau khi đóng banner. `checks: [{ issueKey, checks: ("day" | "author")[] }]` cho câu "SM-14 lệch ngày trên Jira". `null`: chưa có lần chạy, hoặc không có gì để báo. `400 invalid_input` · `400 invalid_date`.
+
+**`POST /drafts/confirm-not-logged`** (`self`), thân `{ date, entryIds }` 1–30 id không lặp → `200 { changed }`: "Chưa có, giữ để log". Tất cả hoặc không; không tăng phiên bản nháp. `400 invalid_date` · `409 draft_changed` · `409 batch_in_progress`. "Đã có, xoá khỏi nháp" là xoá dòng như thường.
+
+**`GET /auto-log/preview`** (205) thêm bốn `state`, xét **trước** các trạng thái cũ, kể cả khi lịch nay đã tắt; `at` là giờ hẹn của lần chạy:
+- `waiting_idle`: đã tới giờ, đang đợi (nháp chưa yên 5 phút, đang chờ AI, đang log tay, hoặc chưa tới lượt).
+- `running`, kèm `plannedLines` khi đã tới bước ghi; trước đó vắng, chỉ nói "Đang tự log…". `lines: []`.
+- `retrying`, kèm `retryAt`.
+- `done`, kèm `result`. `lines` vẫn tính cho các dòng còn lại, gồm lý do `uncertain`. Dòng Jira từ chối có `failure` (cùng dạng `error` của `POST /log-batch`), mất khi dòng được sửa.
+- Đã xét mà không có gì để báo thì vẫn là `passed`.
+
+**Đổi ở route đã có**
+- Dòng nháp (`GET /drafts`, xem trước `GET /log-batch/preview`) thêm `uncertain: true`, chỉ có khi đang chưa rõ, do tự log hay log tay.
+- `PUT /drafts/:date`: như `held`, chỉ dòng mới (`id: null`) nhận `uncertain`. **"Hoàn tác" sau khi xoá phải gửi lại `uncertain: true`**, nếu không dòng đó có thể bị tự log.
+- `POST /log-batch`: đã gửi một dòng thì phiên bản ngày tăng, kể cả khi không dòng nào log được. Dòng chưa rõ vẫn log tay được; web nên hỏi rõ trước khi chọn nó.
+- `PUT /auto-log/schedule`, đánh dấu ngày nghỉ: không đổi hình dạng. `next` không còn hứa ngày đã chạy.
+
+**Điều web phải lo**
+- Trong lúc `running` (có thể một, hai phút) lưu nháp, giữ dòng và lượt chat trả `batch_in_progress`: giữ chữ đang gõ rồi lưu lại, không báo lỗi. Xong thì phiên bản ngày đã tăng, tự lưu gặp `draft_changed`: đọc lại, bỏ dòng đã log, giữ dòng vừa thêm (AC-6).
+- `unsaved_error` và thông báo trình duyệt do web tự lo.
+- E2E: nhánh fake không có bộ hẹn giờ, gọi `POST /__test__/worklog-assistant/auto-log/run` sau khi dời đồng hồ (`testing-harness.md`).
 
 ## UI
 Canvas chung với 205 (user duyệt bản 2, 2026-12-30): https://claude.ai/artifact/89XMBLSGBCZJyhAXL5w4KM
@@ -244,7 +277,16 @@ Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần
 - [x] 1. App tắt lúc tới giờ: **log bù trong 24 giờ**, quá hạn thì báo lỡ (user 2026-12-30).
 
 ## Kế hoạch implement
-206b viết sau khi design duyệt.
+206b (xong): migration 0055 → dấu chưa rõ và ý định ghi (AC-9) → tách `DraftBatchWriter` khỏi `LogDraftBatch` → `autoLogDueOf`, `AutoLogClaims` nối vào lịch và ngày nghỉ → `RunAutoLog`, `AutoLogLoop` → kết quả, nhìn trước, HTTP, harness.
+206f: banner, trang ngày, bảng nháp, e2e AC-1 tới AC-12. Trang báo "còn dở" cho app (phản biện 5) không làm.
+
+| AC | Unit |
+|---|---|
+| AC-1 … AC-14 | `application/run-auto-log.test.ts` (Jira giả, SQLite thật), `domain/auto-log-run.test.ts`, `domain/auto-log-schedule.test.ts` |
+| AC-9, AC-10 | thêm `application/log-draft-batch.test.ts` (log tay), `domain/draft-operation.test.ts`, `domain/draft-move.test.ts`, `domain/worklog-draft.test.ts` |
+| AC-11 | thêm `http/worklog-assistant-api.test.ts`, `composition-root.auto-log.wiring.test.ts` |
+
+Chưa có ở số đo: lần bị cắt ngang (`stopped=interrupted`) luôn ghi `guessed=0`.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -256,3 +298,5 @@ Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần
 | 2 Góp ý bản vẽ 1 | 2026-12-30 | User: chữ quá nhiều, UI chưa tối ưu. **Chưa duyệt.** Bản vẽ 2 đang làm, xem Workflow log 205 |
 | 2 Design bản 2 | 2026-12-30 | Cùng canvas, **chờ user duyệt**; câu hỏi và AC cần chỉnh: Workflow log 205 |
 | 1, 2 Duyệt | 2026-12-30 | User duyệt bản vẽ 2; bấm "Xem" coi như đã xem. AC-5, 7, 8, 11, 12 chỉnh theo bản ngắn. Phần spec còn lại orchestrator duyệt theo quyền uỷ. Kế: 206b sau 205b |
+| 3–5 Backend (206b) | 2026-12-30 | Phiên duet: AC-1 tới AC-14 phần server, migration 0055, hợp đồng API cho 206f. Typecheck, unit, khoá e2e, migration, bundle xanh. **e2e chưa chạy** (phiên không có Chromium), chưa thử với Jira thật |
+| 6 Review (206b) | 2026-12-30 | Độc lập: 2 must-fix, 3 should-fix, 3 nit. Đã sửa cả 5 điểm đầu: hộp log tay mở từ trước gửi lại dòng vừa thành chưa rõ; nháp hỏng của một người chặn mọi người; token bị xoá lúc đang đọc Jira; lịch đổi giữa lúc chạy rồi Jira lỗi; AI gộp dòng làm mất dấu. Hai nit đã sửa, còn `guessed` của lần bị cắt ngang. Lần hai trên bản sửa: APPROVE, sửa thêm ca AI tách dòng hay đổi ticket |

@@ -1,6 +1,6 @@
 # ADR-0077: Log worklog theo giờ người dùng hẹn
 
-- Trạng thái: Accepted (2026-12-30, 205b cài mục 1, 2, 3, 6; mục 4, 5 do 206b cài)
+- Trạng thái: Accepted (2026-12-30; 205b cài mục 1, 2, 3, 6, 206b cài mục 4, 5)
 - Ngày: 2026-12-30
 - Story: 205 (`docs/features/205-schedule-auto-log/spec.md`), 206 (`docs/features/206-run-scheduled-log/spec.md`), 207
 - Liên quan: ADR-0044 (cổng Jira, "Bổ sung 096": ghi sau hộp xác nhận), ADR-0043 (niêm phong token), ADR-0015 (một instance), ADR-0012 và ADR-0073 (hai cách chạy nền đã có)
@@ -12,15 +12,16 @@ Từ 096, chỉ `POST /log-batch` ghi worklog mới lên Jira, sau hộp xác nh
 1. **Đặt hẹn là lần xác nhận.** Bật lịch, ngay dưới lời đồng ý, là đồng ý cho các lần ghi sau đó. Mặc định tắt; chỉ chính chủ bật, bằng token của mình; admin không bật thay. Bật đòi Jira đang kết nối. Tắt luôn làm được và không mất giờ đã đặt.
 2. **Chỉ ghi dòng sạch**: không mã chặn, không cảnh báo, không bị giữ lại. Luật nằm ở một hàm thuần (`autoLogLinesOf`), bảng nháp nhìn trước và lần chạy thật dùng chung. Không kiểm được với Jira là chưa biết, không phải sạch.
 3. **Giờ hẹn tính lại từ dữ liệu, không lưu theo ngày.** Giờ hẹn của một ngày nháp là hàm thuần của lịch, ngày nghỉ và ngày đó (`autoLogAtOf`). Đã tới hoặc đã qua thì bảng nháp nói log tay.
-4. **Mốc "đã xét tới lúc nào" của từng người thay cho hàng đợi** (206 cài). Mỗi nhịp, với mỗi người, app chỉ nhận những ngày có giờ hẹn trong khoảng (mốc của người đó, bây giờ], tạo hàng "lần chạy" cho từng ngày rồi dời mốc, cùng một transaction.
+4. **Mốc "đã xét tới lúc nào" của từng người thay cho hàng đợi** (`AutoLogClaims`). Mỗi nhịp, với mỗi người, app chỉ nhận những ngày có giờ hẹn trong khoảng (mốc của người đó, bây giờ], tạo hàng "lần chạy" cho từng ngày rồi dời mốc, cùng một transaction.
    - Chưa có mốc thì lấy bây giờ: giờ hẹn trước đó không log bù. Mốc ở tương lai (đồng hồ máy từng chạy sai) thì kéo về bây giờ. Khoá duy nhất (người, ngày nháp) chống nhận hai lần.
    - Lưu lịch, đánh dấu hay bỏ ngày nghỉ, trong một transaction: nhận các ngày tới hạn theo cấu hình **cũ**, dời mốc tới bây giờ, rồi mới lưu. Nhờ vậy một lần đổi không bao giờ làm một ngày tới hạn ngay lúc lưu; giờ mới còn ở tương lai thì theo giờ mới. Phân biệt được "đã qua vì app tắt" (log bù) với "đã qua vì vừa đổi" (log tay).
    - Sau khi lưu, hàng **còn đợi** (hoặc đợi thử lại) mà giờ mới khác hay lịch đã tắt thì **xoá**, để giờ mới nhận lại được. Hàng đang ghi hay đã chạy thì giữ, và nó thắng giờ hẹn tính lại ở cả bảng nháp lẫn "lần tới": ngày đã chạy không hứa chạy lại.
    - Luôn tạo hàng, kể cả khi không báo gì (nháp trống ở ngày nghỉ, tài khoản bị khoá, mất quyền tool), để một ngày chỉ được xét một lần.
-   - Lúc khởi động: nhận ngày tới hạn cho mọi người (chỉ đọc DB) trước, rồi mới chạy lần lượt với Jira. Hàng nhớ lúc thử đầu tiên để tính hạn thử lại 1 giờ.
-5. **Một đường ghi.** 206 dùng lại lõi ghi và cổng một lô của `LogDraftBatch`. Cổng không vào lại được, nên lõi ghi phải tách khỏi bước vào cổng.
-   - Thứ tự: vào cổng → đọc nháp, dấu giữ, bộ rule → đọc Jira, chọn dòng → `whoAmI` → **đọc lại lịch và dấu giữ lần nữa** (đọc Jira có thể mất 30 giây, người dùng có thể vừa tắt) → ghi. Đã gửi dòng đầu thì chạy tới hết lô.
-   - Trước **mỗi** lần gửi lưu ý định ghi của dòng đó. Khởi động lại mà còn ý định dở thì dòng là "chưa rõ", không tự gửi lại. Hàng đang chạy mà chưa có ý định nào thì về đợi; đã có thì đóng với kết quả một phần hoặc chưa rõ, phần còn lại log tay.
+   - Chưa có gì tới hạn thì không dời mốc, để nhịp 30 giây không ghi DB. Lịch đổi đúng lúc một hàng đang chạy mà chưa ghi gì thì hàng đó cũng bỏ, để giờ mới nhận lại được.
+   - Lúc khởi động: nhận ngày tới hạn cho mọi người (chỉ dùng DB, mỗi người một transaction) trước, rồi mới chạy lần lượt với Jira. Hàng nhớ lúc thử đầu tiên để tính hạn thử lại 1 giờ.
+5. **Một đường ghi.** Lõi ghi tách ra `DraftBatchWriter`; `LogDraftBatch` và `RunAutoLog` tự vào cổng một lô rồi gọi nó.
+   - Thứ tự: vào cổng → đọc nháp, dấu giữ, bộ rule → đọc Jira, chọn dòng → `whoAmI` → **đọc lại lịch, dấu giữ và token lần nữa** (đọc Jira có thể mất 30 giây, người dùng có thể vừa tắt) → ghi. Đã gửi dòng đầu thì chạy tới hết lô.
+   - Trước **mỗi** lần gửi lưu ý định ghi của dòng đó: đặt luôn dấu chưa rõ lên dòng nháp, và tăng phiên bản ngày một lần mỗi lô để hộp xác nhận mở từ trước không gửi lại dòng ấy. Áp dụng cho cả log tay. Khởi động lại mà còn ý định dở thì dòng là "chưa rõ", không tự gửi lại. Hàng đang chạy mà chưa có ý định nào thì về đợi; đã có thì đóng với kết quả một phần hoặc chưa rõ, phần còn lại log tay.
 6. **Nhìn trước không tốn lượt đọc Jira.** Kết quả đọc worklog của ngày và ticket (của bảng nháp, 090 và 201) được nhớ trong bộ nhớ 5 phút theo người và token (`JiraReadCache`); đọc lỗi nhớ 60 giây. Sau mỗi lần nháp tự lưu, server tính lại từ đó. App vừa ghi lên Jira, kể cả chưa rõ kết quả, thì worklog đã nhớ bị bỏ, cùng mọi lần đọc bắt đầu trước đó. Hộp xác nhận và lần chạy thật không dùng bộ nhớ này.
 
 ## Phương án đã loại
@@ -35,7 +36,8 @@ Từ 096, chỉ `POST /log-batch` ghi worklog mới lên Jira, sau hộp xác nh
 - Token của người dùng được dùng khi không ai ngồi trước máy. Nơi bật hẹn và nơi nhập token phải nói rõ (205 AC-13).
 - Bất biến của 096 "chỉ ghi sau hộp xác nhận" thành "chỉ ghi sau hộp xác nhận, hoặc theo lịch chính chủ đã bật".
 - Không hứa đúng giờ: máy tắt hay ngủ thì trễ; 206 log bù trong 24 giờ và báo thật.
-- Từ 205b tới khi 206 xong, lịch lưu được nhưng chưa ai chạy nó; giao diện (205f) chỉ làm sau 206b.
+- Bộ hẹn giờ chạy ở mọi bản thật từ 206b, nhưng lịch mặc định tắt và tới 205f mới có chỗ bật trên màn.
+- Một lô log tay hỏng hết cũng tăng phiên bản ngày, nên tab khác đang mở ngày đó phải đọc lại.
 
 ## Khi nào phải đổi
 - App chạy nhiều process: vòng lặp và cổng một lô trong bộ nhớ không còn đủ.

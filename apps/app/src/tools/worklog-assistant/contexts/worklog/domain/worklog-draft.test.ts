@@ -128,7 +128,7 @@ describe("replaceDraftDay (sửa tay, 095 AC-11)", () => {
     model: "m",
     at: "2026-12-11T03:00:00.000Z",
   };
-  const e = (id: number, over: Partial<DraftEntry> = {}): DraftEntry => ({ id, date: TODAY, position: id, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: false, held: false, ...over });
+  const e = (id: number, over: Partial<DraftEntry> = {}): DraftEntry => ({ id, date: TODAY, position: id, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: false, held: false, uncertain: false, ...over });
   const current = [e(1), e(2, { logTicket: "XY-9", durationMinutes: null, description: "Review PR", ticketSource: "user" })];
   const rt = ruleTicketsOf(RULES);
   const input = (id: number | null, over: Partial<{ logTicket: string | null; workRef: string | null; durationMinutes: number | null; description: string }> = {}) => ({
@@ -151,8 +151,8 @@ describe("replaceDraftDay (sửa tay, 095 AC-11)", () => {
       ok: true,
       changed: true,
       entries: [
-        { id: 2, date: TODAY, position: 0, logTicket: "XY-9", workRef: null, durationMinutes: 90, description: "Review PR", ticketSource: "user", aiOrigin: ORIGIN, dateGuessed: false, held: false },
-        { id: null, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: 45, description: "Họp daily", ticketSource: null, aiOrigin: null, dateGuessed: false, held: false },
+        { id: 2, date: TODAY, position: 0, logTicket: "XY-9", workRef: null, durationMinutes: 90, description: "Review PR", ticketSource: "user", aiOrigin: ORIGIN, dateGuessed: false, held: false, uncertain: false },
+        { id: null, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: 45, description: "Họp daily", ticketSource: null, aiOrigin: null, dateGuessed: false, held: false, uncertain: false },
       ],
     });
   });
@@ -165,6 +165,9 @@ describe("replaceDraftDay (sửa tay, 095 AC-11)", () => {
   it("205 AC-9: sửa tay giữ dấu giữ lại, kể cả khi thân cố đổi; dòng mới nhận dấu gửi kèm (hoàn tác xoá), vắng → không giữ", () => {
     const r = replaceDraftDay(TODAY, [e(1, { held: true }), e(2)], [input(1, { durationMinutes: 30 }), { ...input(2), held: true }, { ...input(null), held: true }, input(null)], rt);
     expect(r.ok && r.entries.map((x) => x.held)).toEqual([true, false, true, false]);
+    // 206 AC-9: sửa dòng không làm mất dấu chưa rõ; client không tự đặt được lên dòng đã có, chỉ mang theo khi Hoàn tác xoá.
+    const u = replaceDraftDay(TODAY, [e(1, { uncertain: true }), e(2)], [input(1, { durationMinutes: 30 }), { ...input(2), uncertain: true }, { ...input(null), uncertain: true }, input(null)], rt);
+    expect(u.ok && u.entries.map((x) => x.uncertain)).toEqual([true, false, true, false]);
   });
 
   it("đổi ticket sang ticket của bộ rule → rules", () => {

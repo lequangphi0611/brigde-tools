@@ -1,5 +1,5 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
-import { MAX_COMMENTS_LOOKUP, type LogBatchCounts, type LogBatchRow, type LoggedWorklogRecord, type LoggedWorklogRepository } from "../application/logged-worklog-repository.port.ts";
+import { MAX_COMMENTS_LOOKUP, type LogBatchCounts, type LogBatchProgress, type LogBatchRow, type LoggedMismatch, type LoggedWorklogRecord, type LoggedWorklogRepository, type LogTrigger } from "../application/logged-worklog-repository.port.ts";
 import type { LogBatchStop } from "../domain/log-batch.ts";
 import type { VnDate } from "../domain/vn-date.ts";
 import type { TicketSource } from "../domain/worklog-draft.ts";
@@ -39,14 +39,36 @@ type BatchRow = {
   ai_lines: number;
   kept_ticket: number;
   g2_seconds: number | null;
+  triggered_by: string;
 };
 
-/** Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026, 096 D-10). Chỉ composition root dựng. */
+const verifyOf = (raw: string | null): ("day" | "author")[] => (raw === null ? [] : (raw.split(",") as ("day" | "author")[]));
+
+/** Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026, 096 D-10; 0055, 206). Chỉ composition root dựng. */
 export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
   constructor(private readonly db: Database) {}
 
-  startBatch(ownerUserId: number, startedAt: string): number {
-    return Number(this.db.raw.prepare("INSERT INTO worklog_log_batch (owner_user_id, started_at) VALUES (?, ?)").run(ownerUserId, startedAt).lastInsertRowid);
+  startBatch(ownerUserId: number, startedAt: string, trigger: LogTrigger): number {
+    return Number(this.db.raw.prepare("INSERT INTO worklog_log_batch (owner_user_id, started_at, triggered_by) VALUES (?, ?, ?)").run(ownerUserId, startedAt, trigger).lastInsertRowid);
+  }
+
+  setSending(batchId: number, draftEntryId: number | null): void {
+    this.db.raw.prepare("UPDATE worklog_log_batch SET sending_entry_id = ? WHERE id = ?").run(draftEntryId, batchId);
+  }
+
+  progressOf(batchId: number): LogBatchProgress {
+    const logged = this.db.raw
+      .prepare("SELECT COUNT(*) AS lines, COALESCE(SUM(time_spent_seconds), 0) AS seconds, COUNT(verify) AS checks FROM worklog_logged_entry WHERE batch_id = ?")
+      .get(batchId) as { lines: number; seconds: number; checks: number };
+    const batch = this.db.raw.prepare("SELECT sending_entry_id FROM worklog_log_batch WHERE id = ?").get(batchId) as { sending_entry_id: number | null } | undefined;
+    return { loggedLines: logged.lines, loggedMinutes: Math.round(logged.seconds / 60), checkLines: logged.checks, sendingEntryId: batch?.sending_entry_id ?? null };
+  }
+
+  mismatchesOf(ownerUserId: number, batchId: number): LoggedMismatch[] {
+    const rows = this.db.raw
+      .prepare("SELECT issue_key, verify FROM worklog_logged_entry WHERE owner_user_id = ? AND batch_id = ? AND verify IS NOT NULL ORDER BY id")
+      .all(ownerUserId, batchId) as unknown as Array<{ issue_key: string; verify: string }>;
+    return rows.map((r) => ({ issueKey: r.issue_key, checks: verifyOf(r.verify) }));
   }
 
   recordLogged(r: LoggedWorklogRecord): number {
@@ -115,7 +137,7 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
       ruleSetId: row.rule_set_id,
       ruleVersion: row.rule_version,
       aiOrigin: aiOriginOf(row.ai_origin, "worklog_logged_entry.ai_origin"),
-      verify: row.verify === null ? [] : (row.verify.split(",") as ("day" | "author")[]),
+      verify: verifyOf(row.verify),
       loggedAt: row.logged_at,
     }));
   }
@@ -125,6 +147,7 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
     return rows.map((row) => ({
       id: row.id,
       ownerUserId: row.owner_user_id,
+      trigger: row.triggered_by as LogTrigger, // CHECK của bảng giữ miền giá trị
       startedAt: row.started_at,
       counts:
         row.finished_at === null

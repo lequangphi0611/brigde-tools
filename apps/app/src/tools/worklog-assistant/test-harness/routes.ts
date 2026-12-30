@@ -19,6 +19,8 @@ export interface WorklogAssistantHarnessDeps {
   readonly logBatchGate: { clear(): void };
   /** (205) `JiraReadCache` của app fake: `/reset` bỏ mọi kết quả đọc Jira đã nhớ. */
   readonly jiraReads: { forgetAll(): void };
+  /** (206) Một vòng tự log theo đồng hồ harness: nhánh fake không có bộ hẹn giờ. */
+  readonly autoLog: { round(): Promise<void> };
   /** (099) Gieo ví dụ sửa qua đúng `EditExampleRepository.add` (`POST /edit-examples`). */
   readonly editExamples: EditExampleSeedDeps;
 }
@@ -259,6 +261,7 @@ const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
  *   đợi giữ): thay cả hàng đợi, không xoá bộ đếm. Mỗi lần provider được gọi: `calls + 1`, `lastModel` = model của key; `{ output }` → trả
  *   `{ output, model }`, `{ fail }` → `AiCallFailure(fail)`, hết hàng đợi → `AiCallFailure("process_failed")`. `GET /ai` → `{ calls, lastModel,
  *   lastExamples }` (099: mảng `examples` của `content` lần gọi gần nhất, hoặc `null`).
+ * - (206) `POST /auto-log/run`: chạy một vòng tự log theo đồng hồ harness, trả khi xong. Mốc "đã xét" của mỗi người bắt đầu từ lúc họ lưu lịch.
  * - (099 D-8) `POST /edit-examples { username, examples }`: gieo ví dụ sửa (`seedEditExamples`); `200 { ids }`, `400 invalid_body`,
  *   `404 user_not_found`, `409 no_rule_set`, `413 payload_too_large` (thân > 2 MiB). Không phát tín hiệu đẩy.
  */
@@ -354,6 +357,11 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
     return c.json({ ok: true });
   });
   routes.get("/ai", (c) => c.json(deps.ai.stats()));
+  routes.post("/auto-log/run", async (c) => {
+    await deps.autoLog.round();
+    return c.json({ ok: true });
+  });
+
   routes.post("/edit-examples", async (c) => {
     const body = await readJsonCapped(c.req.raw, MAX_EDIT_EXAMPLE_SEED_BODY_BYTES);
     if (body.tooLarge) return c.json({ error: "payload_too_large" }, 413);

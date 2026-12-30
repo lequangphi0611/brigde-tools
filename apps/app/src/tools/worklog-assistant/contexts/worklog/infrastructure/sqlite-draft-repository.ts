@@ -78,9 +78,10 @@ type EntryRow = {
   ai_origin: string | null;
   date_guessed: number;
   held: number;
+  uncertain: number;
 };
 
-const ENTRY_COLUMNS = "id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held";
+const ENTRY_COLUMNS = "id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held, uncertain";
 
 const entryOf = (row: EntryRow): DraftEntry => ({
   id: row.id,
@@ -94,9 +95,10 @@ const entryOf = (row: EntryRow): DraftEntry => ({
   aiOrigin: aiOriginOf(row.ai_origin),
   dateGuessed: row.date_guessed === 1,
   held: row.held === 1,
+  uncertain: row.uncertain === 1,
 });
 
-/** Bảng `worklog_draft_day`, `worklog_draft_entry` (migration 0025, 095 D-9; 0053, 202; 0054, 205). */
+/** Bảng `worklog_draft_day`, `worklog_draft_entry` (migration 0025, 095 D-9; 0053, 202; 0054, 205; 0055, 206). */
 export class SqliteDraftRepository implements DraftRepository {
   constructor(private readonly db: Database) {}
 
@@ -124,15 +126,15 @@ export class SqliteDraftRepository implements DraftRepository {
 
   writeDays(ownerUserId: number, days: readonly DraftDayWrite[], at: string): number[][] {
     const update = this.db.raw.prepare(
-      "UPDATE worklog_draft_entry SET date = ?, position = ?, log_ticket = ?, work_ref = ?, duration_minutes = ?, description = ?, ticket_source = ?, ai_origin = ?, date_guessed = ?, held = ?, updated_at = ? WHERE id = ? AND owner_user_id = ?",
+      "UPDATE worklog_draft_entry SET date = ?, position = ?, log_ticket = ?, work_ref = ?, duration_minutes = ?, description = ?, ticket_source = ?, ai_origin = ?, date_guessed = ?, held = ?, uncertain = ?, updated_at = ? WHERE id = ? AND owner_user_id = ?",
     );
     const insert = this.db.raw.prepare(
-      "INSERT INTO worklog_draft_entry (owner_user_id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO worklog_draft_entry (owner_user_id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held, uncertain, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
     // Bước 1: sửa/thêm mọi dòng của mọi ngày trước (dòng đổi ngày đã mang ngày mới), rồi mới xoá phần còn lại của từng ngày.
     const ids = days.map((day) =>
       day.entries.map((e) => {
-        const values = [day.date, e.position, e.logTicket, e.workRef, e.durationMinutes, e.description, e.ticketSource, aiOriginJson(e.aiOrigin), e.dateGuessed ? 1 : 0, e.held ? 1 : 0] as const;
+        const values = [day.date, e.position, e.logTicket, e.workRef, e.durationMinutes, e.description, e.ticketSource, aiOriginJson(e.aiOrigin), e.dateGuessed ? 1 : 0, e.held ? 1 : 0, e.uncertain ? 1 : 0] as const;
         if (e.id !== null) {
           const changes = Number(update.run(...values, at, e.id, ownerUserId).changes);
           if (changes !== 1) throw new Error("dòng nháp không thuộc người này"); // bên gọi đã kiểm; lỗi lập trình → rollback
@@ -158,6 +160,24 @@ export class SqliteDraftRepository implements DraftRepository {
   setHeld(ownerUserId: number, entryIds: readonly number[], held: boolean): void {
     const stmt = this.db.raw.prepare("UPDATE worklog_draft_entry SET held = ? WHERE id = ? AND owner_user_id = ?");
     for (const id of entryIds) stmt.run(held ? 1 : 0, id, ownerUserId);
+  }
+
+  setUncertain(ownerUserId: number, entryIds: readonly number[], uncertain: boolean): void {
+    const stmt = this.db.raw.prepare("UPDATE worklog_draft_entry SET uncertain = ? WHERE id = ? AND owner_user_id = ?");
+    for (const id of entryIds) stmt.run(uncertain ? 1 : 0, id, ownerUserId);
+  }
+
+  setVersion(ownerUserId: number, date: VnDate, version: number, at: string): void {
+    this.db.raw.prepare("UPDATE worklog_draft_day SET version = ?, updated_at = ? WHERE owner_user_id = ? AND date = ?").run(version, at, ownerUserId, date);
+  }
+
+  countOf(ownerUserId: number, date: VnDate): number {
+    return (this.db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_draft_entry WHERE owner_user_id = ? AND date = ?").get(ownerUserId, date) as { n: number }).n;
+  }
+
+  savedAtOf(ownerUserId: number, date: VnDate): string | null {
+    const row = this.db.raw.prepare("SELECT updated_at FROM worklog_draft_day WHERE owner_user_id = ? AND date = ?").get(ownerUserId, date) as { updated_at: string } | undefined;
+    return row?.updated_at ?? null;
   }
 
   deleteEntry(ownerUserId: number, entryId: number, version: number, at: string): boolean {

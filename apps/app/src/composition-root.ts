@@ -163,6 +163,13 @@ import type { DraftAiFailureReason, DraftAssistantAi } from "./tools/worklog-ass
 import type { AiKeySource, SharedKeyFeatureId } from "./contexts/ai-secrets/domain/secret-state.ts";
 import { GetChat, StartNewChat } from "./tools/worklog-assistant/contexts/worklog/application/chat-thread.ts";
 import { DismissAutoLogHint, ReadAutoLogSchedule, SetAutoLogSchedule } from "./tools/worklog-assistant/contexts/worklog/application/auto-log-schedule.ts";
+import { AutoLogClaims } from "./tools/worklog-assistant/contexts/worklog/application/auto-log-claims.ts";
+import { AutoLogLoop } from "./tools/worklog-assistant/contexts/worklog/application/auto-log-loop.ts";
+import { AutoLogResults } from "./tools/worklog-assistant/contexts/worklog/application/auto-log-results.ts";
+import { RunAutoLog } from "./tools/worklog-assistant/contexts/worklog/application/run-auto-log.ts";
+import { SqliteAutoLogRunRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-auto-log-run-repository.ts";
+import { ConfirmNotLogged } from "./tools/worklog-assistant/contexts/worklog/application/confirm-not-logged.ts";
+import { DraftBatchWriter } from "./tools/worklog-assistant/contexts/worklog/application/draft-batch-writer.ts";
 import { HoldDraftEntries } from "./tools/worklog-assistant/contexts/worklog/application/hold-draft-entries.ts";
 import { JiraReadCache } from "./tools/worklog-assistant/contexts/worklog/application/jira-read-cache.ts";
 import { PreviewAutoLog } from "./tools/worklog-assistant/contexts/worklog/application/preview-auto-log.ts";
@@ -445,6 +452,8 @@ export interface Deps extends TranslatorApiDeps {
   scheduler?: { start(): void; stop(): void };
   /** Bản sao định kỳ của `app.db` (156): chỉ nhánh thật, lifecycle gọi start/stop. */
   periodicBackup?: PeriodicBackup;
+  /** Tự log worklog tới giờ hẹn (206): chỉ nhánh thật, lifecycle gọi start/stop. Fake chạy từng vòng qua harness. */
+  worklogAutoLog?: AutoLogLoop;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
   translationWorker?: TranslationWorker;
   /** Chỉ có ở nhánh thật (007): người gọi `start()` sau worker, `stop()` (chờ) trước khi đóng DB. Fake giữ trong `harness`. */
@@ -485,7 +494,7 @@ export interface Deps extends TranslatorApiDeps {
     /** Slack giả (174f): `/__test__/slack-catchup/slack*`; `/reset` về workspace giả ban đầu. */
     slackCatchup: SlackCatchupHarnessDeps;
     /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
-    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; jiraReads: JiraReadCache; editExamples: EditExampleSeedDeps };
+    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; jiraReads: JiraReadCache; autoLog: RunAutoLog; editExamples: EditExampleSeedDeps };
     /** Thư mục đợt "Có gì mới" giả (125, D-8): `POST /__test__/whats-new/batches` thay file rồi nạp lại catalog; `/reset` về rỗng. */
     whatsNew: WhatsNewHarness;
   };
@@ -977,6 +986,8 @@ function wireWorklogAssistant(w: {
   shortDays: ShortDayTracker;
   logBatchGate: LogBatchGate;
   jiraReads: JiraReadCache;
+  /** (206) Một vòng tự log: nhánh thật chạy bằng `AutoLogLoop`, nhánh fake qua harness. */
+  autoLog: RunAutoLog;
   /** (099) Cho harness gieo ví dụ sửa qua đúng kho và bộ đọc rule của app. */
   editExampleSeeding: Omit<EditExampleSeedDeps, "userIdOf" | "clock">;
 } {
@@ -1037,10 +1048,30 @@ function wireWorklogAssistant(w: {
   // 099 (D-4): ví dụ sửa (bảng worklog_edit_example, migration 0028), ghi khi log, đọc khi soạn prompt và trên trang bộ rule.
   const editExamples = new SqliteEditExampleRepository(w.storage);
   const readTicketTitles = new ReadTicketTitles({ credentials, gateway: w.jira, log: w.log, cache: jiraReads });
-  // 205: lịch tự log theo người (migration 0054). Chưa gì chạy theo lịch này; bộ hẹn giờ là của 206.
+  // 205, 206 (ADR-0077): lịch tự log theo người, các ngày đã tới giờ và kết quả (migration 0054, 0055). `autoLogClaims` nhận ngày tới giờ, cả khi
+  // người dùng đổi lịch hay ngày nghỉ.
   const autoLogSchedules = new SqliteAutoLogScheduleRepository(w.storage);
   const autoLogDeps = { schedules: autoLogSchedules, dayOffs, credentials, unitOfWork: w.unitOfWork, clock: w.clock };
-  const readAutoLogSchedule = new ReadAutoLogSchedule(autoLogDeps);
+  const autoLogRuns = new SqliteAutoLogRunRepository(w.storage);
+  const autoLogClaims = new AutoLogClaims({ schedules: autoLogSchedules, dayOffs, runs: autoLogRuns, clock: w.clock });
+  const autoLogResults = new AutoLogResults({ runs: autoLogRuns, logged, unitOfWork: w.unitOfWork, clock: w.clock });
+  const readAutoLogSchedule = new ReadAutoLogSchedule({ ...autoLogDeps, runs: autoLogRuns });
+  // 206: đường ghi worklog duy nhất, chung cho log tay và tự log.
+  const draftBatchWriter = new DraftBatchWriter({
+    credentials, gateway: w.jira, drafts, logged, examples: editExamples, ruleVersions: ruleSetVersions, shortDays: afterJiraWrite, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+  });
+  const sendChatMessage = new SendChatMessage({
+    drafts, chats, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
+    ...(w.trustMissingDateQuote === undefined ? {} : { trustMissingDateQuote: w.trustMissingDateQuote }),
+    // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
+    answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),
+  });
+  const autoLog = new RunAutoLog({
+    schedules: autoLogSchedules, runs: autoLogRuns, claims: autoLogClaims, dayOffs, credentials, gateway: w.jira, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles,
+    // 206 AC-14: cùng điều kiện với chủ bản share (100): còn tài khoản, không bị khoá, còn quyền tool.
+    accounts: { isActive: (userId) => shareOwners.eligibleOwners([userId]).has(userId) },
+    drafts, rules: activeRuleSet, logged, gate: logBatchGate, chat: sendChatMessage, writer: draftBatchWriter, signals: w.signals, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+  });
   const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     // 102 D-2: địa chỉ + Loại Jira ghi trong một UnitOfWork.
@@ -1054,8 +1085,8 @@ function wireWorklogAssistant(w: {
     removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
     readMyWorklogs,
     readWorklogCalendar: new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: w.clock }),
-    setDayOff: new SetDayOff({ dayOffs, clock: w.clock }),
-    readWorklogReminder: new ReadWorklogReminder({ clock: w.clock, times: reminderTimes, shortDays: tracker }),
+    setDayOff: new SetDayOff({ dayOffs, claims: autoLogClaims, unitOfWork: w.unitOfWork, clock: w.clock }),
+    readWorklogReminder: new ReadWorklogReminder({ clock: w.clock, times: reminderTimes, shortDays: tracker, autoLog: autoLogResults }),
     setReminderTimes: new SetReminderTimes({ clock: w.clock, times: reminderTimes }),
     getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
@@ -1076,25 +1107,20 @@ function wireWorklogAssistant(w: {
     saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     holdDraftEntries: new HoldDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
+    confirmNotLogged: new ConfirmNotLogged({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
+    autoLogResults,
     readAutoLogSchedule,
-    setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, view: readAutoLogSchedule, log: w.log }),
+    setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, claims: autoLogClaims, view: readAutoLogSchedule, log: w.log }),
     dismissAutoLogHint: new DismissAutoLogHint(autoLogDeps),
-    previewAutoLog: new PreviewAutoLog({ ...autoLogDeps, drafts, rules: activeRuleSet, logged, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles, cache: jiraReads }),
+    previewAutoLog: new PreviewAutoLog({ ...autoLogDeps, runs: autoLogRuns, drafts, rules: activeRuleSet, logged, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles, cache: jiraReads }),
     getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
     startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
-    sendChatMessage: new SendChatMessage({
-      drafts, chats, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
-      ...(w.trustMissingDateQuote === undefined ? {} : { trustMissingDateQuote: w.trustMissingDateQuote }),
-      // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
-      answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),
-    }),
+    sendChatMessage,
     // 097: xem trước đọc thêm worklog đã có qua ReadMyWorklogs.range và comment tool đã gửi để cảnh báo log trùng.
     previewLogBatch: new PreviewLogBatch({
       credentials, gateway: w.jira, myWorklogs: readMyWorklogs, logged, drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
-    logDraftBatch: new LogDraftBatch({
-      credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, gate: logBatchGate, shortDays: afterJiraWrite, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
-    }),
+    logDraftBatch: new LogDraftBatch({ credentials, gateway: w.jira, drafts, rules: activeRuleSet, gate: logBatchGate, writer: draftBatchWriter, unitOfWork: w.unitOfWork, clock: w.clock }),
     // 204: chuyển ngày một worklog đã log; bản ghi đã log (nếu do tool tạo) theo ngày mới.
     moveLoggedWorklog: new MoveLoggedWorklog({ credentials, gateway: w.jira, logged, shortDays: afterJiraWrite, clock: w.clock, log: w.log }),
     // 093b (D-1, D-4): kiểm ticket của một phiên bản bộ rule ở Worklog: phiên bản qua RuleSetVersionReader (Logging Rules không gọi Jira),
@@ -1105,7 +1131,7 @@ function wireWorklogAssistant(w: {
     listEditExamples: new ListEditExamples({ examples: editExamples, ruleVersions: ruleSetVersions, unitOfWork: w.unitOfWork }),
     deleteEditExample: new DeleteEditExample({ examples: editExamples, unitOfWork: w.unitOfWork }),
   };
-  return { api, shortDays: tracker, logBatchGate, jiraReads, editExampleSeeding: { rules: activeRuleSet, ruleVersions: ruleSetVersions, examples: editExamples, unitOfWork: w.unitOfWork } };
+  return { api, shortDays: tracker, logBatchGate, jiraReads, autoLog, editExampleSeeding: { rules: activeRuleSet, ruleVersions: ruleSetVersions, examples: editExamples, unitOfWork: w.unitOfWork } };
 }
 
 /** Bản chụp bộ rule của Logging Rules → hình dạng của Worklog (chỉ trường prompt và so ánh xạ cần; 095 D-7, 099 D-5). */
@@ -1397,6 +1423,8 @@ export interface RealWiring {
   gh?: Partial<GhCliConfig>;
   /** Hẹn giờ tiêm vào cho `PollScheduler` (test). */
   schedule?: (fn: () => void, delayMs: number) => () => void;
+  /** Hẹn giờ tiêm vào cho bộ tự log worklog (206, test). */
+  autoLogSchedule?: (fn: () => void, delayMs: number) => () => void;
   /** Đường dẫn tuyệt đối `<dataDir>/config.json` cho `/api/onboarding` (022). */
   configFile?: string;
   /** Thông tin bản dựng (020a); bỏ trống thì đọc `build-info.json` ở gốc mã nguồn. */
@@ -1799,7 +1827,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, jiraReads: worklog.jiraReads, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, jiraReads: worklog.jiraReads, autoLog: worklog.autoLog, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -1934,6 +1962,19 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage, settings, unitOfWork, clock, aiSettings: aiSecrets.api.getSettings, slack: buildRealSlackGateway(), cipher: secrets.cipher,
     ai: catchupMemoAiOf({ credentials: aiSecrets.catchupCredentials, settings, build: buildRealCatchupAi }), signals: pushHub, log,
   });
+  const worklog = wireWorklogAssistant({
+    settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+    readAccess: wiredIdentity.api.readAccess,
+    // 092 (D-3): tự đếm luôn bật; chỉ đọc Jira khi có tab hỏi mà bản đếm đã cũ.
+    signals: pushHub, autoRefresh: () => true,
+    // 095 (D-7): một `AnthropicApiProvider` cho mọi lượt chat; key cá nhân giải mỗi lần gọi.
+    draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: (real.createDraftAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(DRAFT_AI_PROVIDER_OPTIONS) }),
+    // 098 (D-4): một `AnthropicApiProvider` riêng (90 giây, 8192 token) cho mọi lần xem lại instruction; key cá nhân giải mỗi lần gọi.
+    instructionReviewAi: instructionReviewAiOf({
+      credentials: aiSecrets.userCredentials,
+      provider: (real.createInstructionReviewAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(INSTRUCTION_REVIEW_PROVIDER_OPTIONS),
+    }),
+  });
   return {
     identity: wiredIdentity.api,
     ...push,
@@ -1949,19 +1990,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     todo: wireTodo({ storage, unitOfWork, clock, log }),
     slackCatchup,
     catchupMemos: slackCatchup.memoRuns,
-    worklogAssistant: wireWorklogAssistant({
-      settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
-      readAccess: wiredIdentity.api.readAccess,
-      // 092 (D-3): tự đếm luôn bật; chỉ đọc Jira khi có tab hỏi mà bản đếm đã cũ.
-      signals: pushHub, autoRefresh: () => true,
-      // 095 (D-7): một `AnthropicApiProvider` cho mọi lượt chat; key cá nhân giải mỗi lần gọi.
-      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: (real.createDraftAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(DRAFT_AI_PROVIDER_OPTIONS) }),
-      // 098 (D-4): một `AnthropicApiProvider` riêng (90 giây, 8192 token) cho mọi lần xem lại instruction; key cá nhân giải mỗi lần gọi.
-      instructionReviewAi: instructionReviewAiOf({
-        credentials: aiSecrets.userCredentials,
-        provider: (real.createInstructionReviewAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(INSTRUCTION_REVIEW_PROVIDER_OPTIONS),
-      }),
-    }).api,
+    worklogAssistant: worklog.api,
+    // 206: chỉ nhánh thật có bộ hẹn giờ.
+    worklogAutoLog: new AutoLogLoop({ run: worklog.autoLog, log, ...(real.autoLogSchedule ? { schedule: real.autoLogSchedule } : {}) }),
     whatsNew: { ...whatsNew.api, batchDir: whatsNewBatchDir },
     aiCredentials: aiSecrets.credentials,
     userAiCredentials: aiSecrets.userCredentials,
