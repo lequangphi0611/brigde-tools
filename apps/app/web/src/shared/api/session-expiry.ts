@@ -34,6 +34,9 @@ export function onAccessLost(cb: () => void): void {
   accessHandler = cb;
 }
 
+/** Tín hiệu lượt mở (220). Khai ở đây vì `app/usage` gửi còn file này bỏ qua nó. */
+export const USAGE_PATH = "/api/usage";
+
 /**
  * Chỉ request cùng origin tới `/api/*`, trừ `DELETE /api/session` (đăng xuất phiên đã chết không báo mất phiên lần hai) và
  * `/api/usage` (220: tín hiệu nền, hỏng thì im lặng, không đẩy người dùng ra đăng nhập).
@@ -46,7 +49,7 @@ export function isWatchedRequest(input: RequestInfo | URL, init?: RequestInit): 
   } catch {
     return false;
   }
-  if (url.origin !== base || !url.pathname.startsWith("/api/") || url.pathname === "/api/usage") return false;
+  if (url.origin !== base || !url.pathname.startsWith("/api/") || url.pathname === USAGE_PATH) return false;
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   return !(method === "DELETE" && url.pathname === "/api/session");
 }

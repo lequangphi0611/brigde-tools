@@ -54,17 +54,43 @@ export interface ScreenMatch {
   readonly search: unknown;
 }
 
+/** Router khớp route không phân biệt hoa thường và mã hoá lại param, nên `/TODO` hay `/issues/I_x==` khác chuỗi với match của nó. */
+function samePath(a: string, b: string): boolean {
+  const plain = (path: string): string => {
+    try {
+      return decodeURIComponent(path).toLowerCase();
+    } catch {
+      return path.toLowerCase();
+    }
+  };
+  return plain(a) === plain(b);
+}
+
 /**
  * Màn đã hiện xong từ các match đã resolved; `null` = không báo: route không thuộc tool, không có quyền hay lỗi (match không
  * `success`), đường lạ (route lá không tiêu hết đường dẫn).
  */
 export function screenOf(pathname: string, matches: readonly ScreenMatch[]): Screen | null {
   const leaf = matches.at(-1);
-  if (leaf === undefined || leaf.pathname !== pathname || matches.some((m) => m.status !== "success")) return null;
+  if (leaf === undefined || !samePath(leaf.pathname, pathname) || matches.some((m) => m.status !== "success")) return null;
   const tool = ROUTE_USAGE[leaf.routeId];
   if (!tool) return null;
   const issue = (leaf.search as { issue?: unknown }).issue;
   return { tool, path: pathname, ...(typeof issue === "string" ? { issue } : {}) };
+}
+
+export interface PageState {
+  readonly session: { readonly state: string; readonly user?: { readonly mustChangePassword?: boolean } | null } | undefined;
+  /** File của trang tải hỏng: đang hiện "Không tải được trang". */
+  readonly loadFailed: boolean;
+  readonly pathname: string;
+  readonly matches: readonly ScreenMatch[];
+}
+
+/** Màn được báo: như `screenOf`, và chỉ khi đã đăng nhập, không bị buộc đổi mật khẩu, trang tải được. */
+export function reportedScreen({ session, loadFailed, pathname, matches }: PageState): Screen | null {
+  if (session?.state !== "authenticated" || session.user?.mustChangePassword || loadFailed) return null;
+  return screenOf(pathname, matches);
 }
 
 /** Chuyển từ `prev` sang `next` có phải mở màn mới: đổi đường dẫn, hoặc khung đọc đổi sang một issue. Đóng khung, đổi bộ lọc thì không. */

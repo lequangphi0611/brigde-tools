@@ -1,6 +1,5 @@
+import { USAGE_PATH } from "../../shared/api/session-expiry.ts";
 import type { UsageTool } from "./screen.ts";
-
-export const USAGE_PATH = "/api/usage";
 
 /**
  * Báo một lượt mở (220): gửi một lần rồi thôi, không dùng kết quả, không gửi lại, lỗi gì cũng nuốt (AC-12). Thân phản hồi vẫn được

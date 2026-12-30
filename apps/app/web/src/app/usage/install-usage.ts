@@ -4,7 +4,7 @@ import { sessionQueryKey } from "../../shared/api/viewer-role.ts";
 import type { SessionDto } from "../identity/api.ts";
 import type { router as appRouter } from "../router.tsx";
 import { sendUsage } from "./api.ts";
-import { screenOf } from "./screen.ts";
+import { reportedScreen } from "./screen.ts";
 import { createUsageTracker } from "./tracker.ts";
 
 /**
@@ -19,10 +19,9 @@ export function installUsageReporting(router: typeof appRouter, client: QueryCli
   router.subscribe("onResolved", () => {
     const { location, matches } = router.state;
     const session = client.getQueryData<SessionDto>(sessionQueryKey);
-    const signedIn = session?.state === "authenticated" && !session.user?.mustChangePassword;
     const leaf = matches.at(-1);
-    const broken = leaf !== undefined && pageLoadFailed(router.routesById[leaf.routeId].options.component);
-    tracker.screen(signedIn && !broken ? screenOf(location.pathname, matches) : null);
+    const loadFailed = leaf !== undefined && pageLoadFailed(router.routesById[leaf.routeId].options.component);
+    tracker.screen(reportedScreen({ session, loadFailed, pathname: location.pathname, matches }));
   });
 
   const back = () => {

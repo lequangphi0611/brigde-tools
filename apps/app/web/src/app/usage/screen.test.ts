@@ -2,7 +2,7 @@ import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 import { queryClient } from "../query-client.ts";
 import { routeTree } from "../router.tsx";
-import { isNewOpen, ROUTE_USAGE, screenOf } from "./screen.ts";
+import { isNewOpen, reportedScreen, ROUTE_USAGE, screenOf } from "./screen.ts";
 
 async function screenAt(path: string) {
   const router = createRouter({ routeTree, context: { queryClient }, history: createMemoryHistory({ initialEntries: [path] }) });
@@ -37,6 +37,11 @@ describe("screenOf", () => {
     expect(await screenAt("/slack-catchup/memos/3")).toEqual({ tool: "slack-catchup", path: "/slack-catchup/memos/3" });
   });
 
+  it("địa chỉ gõ tay khác dạng chuẩn vẫn báo", async () => {
+    expect(await screenAt("/issues/I_kwDO==")).toMatchObject({ tool: "translator" });
+    expect(await screenAt("/TODO")).toMatchObject({ tool: "todo" });
+  });
+
   it("đường lạ và trang ngoài tool không báo", async () => {
     for (const path of ["/khong-co", "/todo/", "/todo/thua", "/account", "/worklog-assistant/admin"]) {
       expect([path, await screenAt(path)]).toEqual([path, null]);
@@ -47,6 +52,20 @@ describe("screenOf", () => {
     const leaf = { routeId: "/todo", pathname: "/todo", search: {} };
     expect(screenOf("/todo", [{ ...leaf, status: "error" }])).toBeNull();
     expect(screenOf("/todo", [{ ...leaf, status: "notFound" }])).toBeNull();
+  });
+});
+
+describe("reportedScreen", () => {
+  const page = { pathname: "/todo", matches: [{ routeId: "/todo", pathname: "/todo", search: {}, status: "success" }], loadFailed: false };
+  const session = { state: "authenticated", user: { mustChangePassword: false } };
+  it("đã đăng nhập và trang tải được thì báo", () => {
+    expect(reportedScreen({ ...page, session })).toEqual({ tool: "todo", path: "/todo" });
+  });
+  it("chưa biết phiên, chưa đăng nhập, buộc đổi mật khẩu, trang tải hỏng thì không", () => {
+    expect(reportedScreen({ ...page, session: undefined })).toBeNull();
+    expect(reportedScreen({ ...page, session: { state: "anonymous" } })).toBeNull();
+    expect(reportedScreen({ ...page, session: { state: "authenticated", user: { mustChangePassword: true } } })).toBeNull();
+    expect(reportedScreen({ ...page, session, loadFailed: true })).toBeNull();
   });
 });
 
