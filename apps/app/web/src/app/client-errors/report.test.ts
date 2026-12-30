@@ -22,6 +22,17 @@ describe("vị trí trong file JS của app", () => {
     expect(appFrame(`[native code]\nglobal code@${FILE}:12:345`, ORIGIN)).toEqual({ foreign: false, at: AT });
   });
 
+  it("Firefox, Safari: tên hàm có khoảng trắng, dấu hai chấm", () => {
+    for (const name of ["foo/<", "async*foo", "promise callback*foo", "setTimeout handler*foo", "async foo", 'x["a b"]', 'x["a:b"]', "get total", "module code", ""]) {
+      expect([name, appFrame(`${name}@${FILE}:12:345\nz@${ORIGIN}/assets/khac-Ab12Cd34.js:1:1`, ORIGIN)]).toEqual([name, { foreign: false, at: AT }]);
+    }
+    expect(appFrame(`get x@moz-extension://abc/content.js:1:1\nz@${FILE}:12:345`, ORIGIN)).toEqual({ foreign: true });
+  });
+
+  it("dòng dài bất thường thì bỏ, không làm đứng tab", () => {
+    expect(appFrame(`Error: x\n    at ${"a".repeat(200_000)}\n    at f (${FILE}:12:345)`, ORIGIN)).toEqual({ foreign: false, at: AT });
+  });
+
   it("bỏ qua khung không phải file đã build; thông điệp không bao giờ thành vị trí", () => {
     expect(appFrame(`Error: x\n    at ${ORIGIN}/khong-bam.js:1:1\n    at f (${FILE}:12:345)`, ORIGIN)).toEqual({ foreign: false, at: AT });
     expect(appFrame(`Error: xem ${FILE}:9:9\n    at <anonymous>:1:1`, ORIGIN)).toEqual({ foreign: false });

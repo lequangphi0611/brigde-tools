@@ -25,7 +25,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
 | 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
 | 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | ✅ (story đóng) | 4d9289ee |
-| 6 | 221f báo trang web hỏng | Claude Code | đang làm (e2e nháp, chờ user duyệt khoá) | |
+| 6 | 221f báo trang web hỏng | Claude Code | đang làm (code và review xong; chờ user duyệt khoá 8 e2e, rồi đóng) | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |
 | 7 | 223b nhắn tin | duet | chờ | |
@@ -52,6 +52,8 @@ Không hẹn. Phần duet của đợt 1 đã xong. User mở Claude Code (có C
 ## Cần user xác nhận cuối chiến dịch
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
+- 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
+- Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
 
 ## User đã duyệt
 Đợt 1, phần `b`: user duyệt cả 22 điểm dưới đây (2026-12-30: "Duyệt cả 22"). Đổi điểm nào thì phải hỏi lại.

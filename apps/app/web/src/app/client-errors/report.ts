@@ -22,6 +22,9 @@ const ASSET = /^\/assets\/([A-Za-z0-9_.-]{1,80}-[A-Za-z0-9_-]{8}\.js)$/;
 /** Đuôi `<url>:<dòng>:<cột>` của một khung stack, kiểu Chrome (`at f (url:1:2)`) lẫn Firefox, Safari (`f@url:1:2`). */
 const FRAME = /([a-z][a-z0-9+.-]*:\/\/[^\s()]*?):(\d+):(\d+)\)?\s*$/i;
 
+/** Dòng dài hơn không phải khung thật, và `FRAME` chạy chậm theo bình phương độ dài. */
+const MAX_LINE = 2000;
+
 interface Position {
   /** Ném từ ngoài app (extension, origin khác). */
   readonly foreign: boolean;
@@ -44,10 +47,10 @@ const atOf = (url: URL, line: string | number, column: string | number): string 
 /** Khung đầu có địa chỉ cho biết lỗi của ai; vị trí là khung đầu thuộc file đã build của app. */
 export function appFrame(stack: unknown, origin: string): Position {
   if (typeof stack !== "string") return { foreign: false };
-  const lines = stack.split("\n");
+  const lines = stack.split("\n").filter((line) => line.length <= MAX_LINE);
   // Chỉ đọc dòng khung: Chrome mở đầu stack bằng thông điệp. Firefox, Safari: `f@url` hoặc chỉ có url.
   const chromeFrames = lines.filter((line) => /^\s*at /.test(line));
-  const frames = chromeFrames.length > 0 ? chromeFrames : lines.filter((line) => /^\s*([^@\s:]*( code)?@)?[a-z][a-z0-9+.-]*:\/\//i.test(line));
+  const frames = chromeFrames.length > 0 ? chromeFrames : lines.filter((line) => /^\s*(?:.*@)?[a-z][a-z0-9+.-]*:\/\//i.test(line));
   let first = true;
   for (const line of frames) {
     const match = FRAME.exec(line);

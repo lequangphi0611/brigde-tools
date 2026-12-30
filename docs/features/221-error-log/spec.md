@@ -186,7 +186,7 @@ Không có màn hình.
 - Vị trí trong file JS chỉ đọc được khi có bản build đúng phiên bản; `lastAt` cho biết lúc đó đang chạy bản nào.
 
 - `promise_rejected` không kèm vị trí có thể đến từ tiện ích trình duyệt, không chắc là lỗi của app.
-- `asset_failed` kèm vị trí là file tải được nhưng hỏng lúc chạy; không kèm vị trí mới là không tải được (tab mở từ bản cũ, mất mạng).
+- `asset_failed` trên Chrome, Edge: kèm vị trí là file tải được nhưng ném lúc chạy; không kèm vị trí là không tải được (tab mở từ bản cũ, mất mạng) hoặc file sai cú pháp. Trình duyệt khác chưa kiểm.
 
 ## Câu hỏi mở
 Không.
@@ -211,3 +211,4 @@ Không.
 | 4 Implement phần f | 2026-12-30 | `implementer` ở `34a77df1`: `apps/app/web/src/app/client-errors/` |
 | 6 Review phần f, vòng 1 | 2026-12-30 | Độc lập: `reviewer` — CHANGES_REQUESTED: 1 must-fix (lỗi code trong `beforeLoad` làm hỏng màn mà không báo), 1 should-fix (đường lạ dưới route có thật tính nhầm cho tool), 5 nit. Đã sửa cả hai và ba nit; chạy lại kịch bản của reviewer trên Chromium đúng hết. Để lại: phần chống báo hai mã chỉ có tác dụng ở bản dev nên không có test |
 | 6b Có gì mới | 2026-12-30 | `whats-new-writer`: không có note; orchestrator sửa câu chữ |
+| 6 Review phần f, vòng 2 | 2026-12-30 | Độc lập: `reviewer` — APPROVED. Đã sửa 1 should-fix (khung stack Firefox, Safari có khoảng trắng trong tên hàm) và 2 nit; phần sửa này orchestrator tự soát |
