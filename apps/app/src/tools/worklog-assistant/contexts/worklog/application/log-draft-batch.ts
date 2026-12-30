@@ -310,7 +310,8 @@ export class LogDraftBatch {
     this.deps.log(
       `[worklog] LOG_BATCH user=${userId} lines=${counts.lines} logged=${counts.logged} failed=${counts.failed} uncertain=${counts.uncertain} skipped=${counts.notAttempted} stopped=${stopped ?? "-"} verify=${verifyWarnings} aiLines=${metrics.aiLines} keptTicket=${metrics.keptTicket} g2s=${metrics.g2Seconds ?? "-"} examples=${examples} ms=${Math.max(0, Math.round(elapsed() - started))}`,
     );
-    if (counts.logged > 0) this.deps.shortDays.invalidate(userId);
+    // Dòng chưa rõ cũng có thể đã lên Jira (205): số đã đếm, đã nhớ trước đó đều thành cũ.
+    if (counts.logged + counts.uncertain > 0) this.deps.shortDays.invalidate(userId);
     return { results, stopped, days: dates.map((date) => ({ date, version: newVersions.get(date) ?? 0 })) };
   }
 

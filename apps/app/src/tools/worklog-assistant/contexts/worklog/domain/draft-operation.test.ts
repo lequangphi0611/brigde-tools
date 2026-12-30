@@ -24,6 +24,7 @@ const entry = (id: number, date: VnDate, position: number, over: Partial<DraftEn
   ticketSource: "rules",
   aiOrigin: null,
   dateGuessed: false,
+  held: false,
   ...over,
 });
 
@@ -57,6 +58,11 @@ describe("applyDraftOperations (095 AC-11)", () => {
     expect(r.touched[0]!.entry.position).toBe(1);
     expect(r.days).toEqual([{ date: TODAY, entries: [expect.objectContaining({ id: 2, durationMinutes: 30, description: "Review PR đăng nhập" })] }]);
     expect(r.focusDate).toBe(TODAY);
+  });
+
+  it("205 AC-9: AI sửa hay chuyển ngày một dòng đang giữ thì vẫn giữ; dòng AI thêm không giữ", () => {
+    const r = applyDraftOperations([{ ...current[0]!, held: true }, current[1]!], visible, [update(1, input(YESTERDAY, "SM-1", 30, "Đổi")), add(input(TODAY, "SM-1", 30, "Mới"))], ctx);
+    expect(r.ok && r.touched.map((t) => t.entry.held)).toEqual([true, false]);
   });
 
   it("update đổi ngày chạm cả hai ngày; dòng xếp cuối ngày đích; focusDate = ngày thao tác cuối", () => {

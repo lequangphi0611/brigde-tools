@@ -178,26 +178,76 @@ User chốt 2026-12-30: được tự log như dòng khác. Từ 202, tin nhắn
 - **D-7 Bảng nháp nói "dự kiến".** Kết quả thật tính lại lúc tới giờ, vì nháp, rule và Jira còn đổi được.
 - **D-8 Trang ngày không lặp phần nhìn trước:** chỉ bảng nháp có. Trang ngày dành cho kết quả (206).
 
-## Tác động domain (đề xuất, chưa sửa file domain)
+## Tác động domain (đã đưa vào file domain, 205b)
 
 | Thuật ngữ | Tên trong code | Nghĩa |
 |---|---|---|
 | Lịch tự log | `AutoLogSchedule` | Cấu hình của một người: bật/tắt, giờ theo từng thứ, ngưỡng |
-| Giờ hẹn | `autoLogAtOf` | Thời điểm tự log nháp của một ngày, `null` khi tắt hoặc đã qua lúc đặt |
-| Ngưỡng tự log | `AutoLogThreshold` | Giờ đã log trên Jira cộng dòng sạch phải đạt. Khác "Ngày thiếu giờ" (7h, cố định) |
+| Giờ hẹn | `autoLogAtOf` | Thời điểm tự log nháp của một ngày, `null` khi lịch tắt hoặc thứ đó không hẹn |
+| Ngưỡng tự log | `AutoLogSchedule.thresholdMinutes` | Giờ đã log trên Jira cộng dòng sạch phải đạt. Khác "Ngày thiếu giờ" (7h, cố định) |
 | Dòng sạch | `isCleanLine` | Bảng ở trên |
 | Giữ lại | `DraftEntry.held` | Người dùng không cho tự log dòng này |
 
-ADR log theo hẹn: 205b viết. Phải nêu: đặt hẹn là lần xác nhận, bổ sung GATE 1 "luôn có bước xác nhận"; sửa luôn dòng "ngoài phạm vi" của vision.
+ADR log theo hẹn: ADR-0077. Đặt hẹn là lần xác nhận, bổ sung GATE 1 "luôn có bước xác nhận".
 
 ## Hợp đồng API
-205b viết sau khi design duyệt. Ràng buộc đã biết:
-- Route theo người của phiên, không nhận `userId`; ghi là `self`. Đổi hẹn phải báo các tab khác của chính người đó.
-- Kiểm trước cho bảng nháp trả **mã lý do theo từng dòng** cùng nguồn luật với `checkDraftLine`, `duplicatesOf`, `placeStarts`; web không tự suy luật. Bảng nháp không được chờ Jira mới hiện.
-- Giờ còn lại tính theo giờ server, như `now` của `GET /reminder`.
-- `held` thêm vào nháp không được làm mất dấu khi `PUT /drafts/:date` từ tab cũ không gửi trường này.
-- Migration: cột mới của dòng nháp và bảng lịch, chỉ thêm file mới.
-- "Không hiện nữa" của gợi ý (AC-14) lưu ở app theo người, không ở trình duyệt.
+Mọi route dưới `/api/worklog-assistant`, theo người của phiên, `Cache-Control: no-store`, thân strict (khoá lạ → `400 invalid_input`). Giờ là giờ VN, thời điểm là ISO UTC. Không route nào nhận `userId`. ADR: `docs/architecture/adr/0077-scheduled-worklog-logging.md`.
+
+**`GET /auto-log/schedule`** (`read`, không query, chỉ đọc DB):
+```
+{ today, now,
+  enabled,                       // đang bật
+  everEnabled,                   // từng bật lần nào chưa
+  days: [{ weekday, time, when }],   // weekday 1 (T2) … 7 (CN), tăng dần; time "HH:mm"; when "same_day" | "next_workday"
+  thresholdMinutes,
+  connection: "connected" | "jira_url_not_set" | "not_connected" | "needs_reentry",
+  next: { at, dates } | null,    // lần tự log kế tiếp; dates: các ngày nháp cùng giờ đó, tăng dần
+  hintAvailable }                // AC-14, chưa xét còn nháp hay không
+```
+- Chưa lưu lần nào: `days` và `thresholdMinutes` là giá trị điền sẵn (D-3), `enabled: false`. Đang tắt: `days` là giờ đã đặt trước đó. Nút bật tại chỗ gửi lại đúng `days` đang hiện, để người dùng đồng ý với đúng điều họ thấy.
+- `next` là `null` khi đang tắt; mất kết nối thì vẫn có, web tự nói "Tạm dừng" theo `connection`. Có cả khi ngày đó chưa có nháp.
+
+**`PUT /auto-log/schedule`** (`self`), thân một trong ba, `200` trả như `GET`:
+- `{ enabled: true, days, thresholdMinutes }`: bật và thay toàn bộ giờ. Chỉ gửi từ nút có lời đồng ý ngay trên nó.
+- `{ days, thresholdMinutes }`: sửa giờ, **giữ nguyên** đang bật hay tắt. Nút "Lưu" dùng thân này, để tab mở từ trước không bật lại lịch vừa tắt ở nơi khác.
+- `{ enabled: false }`: tắt, giữ nguyên giờ và ngưỡng. Luôn được, kể cả khi chưa từng lưu.
+- `400 invalid_time` kèm `weekday` · `400 duplicate_weekday` kèm `weekday` · `400 no_days` (không có thứ nào; muốn bỏ hết thì tắt) · `400 invalid_threshold` kèm `min` (30), `max` (720), phút nguyên · `409 jira_url_not_set` / `not_connected` / `needs_reentry`, chỉ khi **chuyển từ tắt sang bật**. Lỗi thì hẹn cũ giữ nguyên.
+
+**`POST /auto-log/hint/dismiss`** (`self`, thân `{}`) → `200 { dismissed: true }`. Gọi lại được.
+
+**`POST /drafts/hold`** (`self`), thân `{ date, entryIds, held }`, `entryIds` 1–30 số không lặp → `200 { changed }`. Cả ngày = mọi id đang thấy. `400 invalid_date` · `409 draft_changed` (có dòng không còn ở ngày đó, không dòng nào đổi) · `409 batch_in_progress`. Không tăng phiên bản nháp, nên không đụng lần tự lưu đang chờ.
+
+**`GET /auto-log/preview?date=&check=`** (`read`): điều sẽ xảy ra với nháp của một ngày.
+```
+{ date, today, now, version,     // version của nháp đã dùng để tính
+  state, at,                     // at: giờ hẹn hoặc null
+  jira: "checked" | "unchecked", // unchecked: còn phần chưa đọc, hoặc đọc không được; kết luận của ngày thì theo state
+  thresholdMinutes,              // null khi chưa lưu lịch lần nào
+  loggedMinutes,                 // null khi chưa biết
+  cleanMinutes, missingMinutes,  // missingMinutes: null khi chưa biết, 0 khi đủ
+  cleanLines, totalLines,
+  lines: [{ entryId, reasons }] }    // reasons rỗng = chưa thấy lý do nào; chỉ chắc là sạch khi jira = "checked"
+```
+- `check` vắng: không gọi Jira, dùng kết quả đọc còn nhớ (5 phút). `check=missing`: đọc phần còn thiếu rồi tính. `check=fresh`: đọc lại hết (nút "Kiểm lại"). Đọc Jira lỗi vẫn `200` với `jira: "unchecked"`; trong 60 giây sau đó `missing` không hỏi lại, chỉ `fresh` hỏi ngay.
+- So ngưỡng theo giây; `loggedMinutes` làm tròn xuống, `missingMinutes` làm tròn lên.
+- `state`, xét theo thứ tự: `off` · `weekday_off` · `passed` · `connection_lost` · `empty` (nháp trống) · `no_rules` · `all_held` · `no_clean_line` · `unchecked` · `below_threshold` · `ready`. Bốn trạng thái đầu và `empty` có `lines: []`.
+- `reasons`, thứ tự cố định: `ticket_missing`, `duration_missing`, `description_missing`, `ticket_not_found`, `ticket_forbidden`, `outside_rules`, `ticket_from_ai_outside`, `possible_duplicate`, `time_overlap`, `held`. 206 thêm `uncertain`.
+- `400 invalid_input` · `400 invalid_date`.
+
+**Đổi ở route đã có**
+- Dòng nháp (`GET /drafts`, `PUT /drafts/:date`) thêm khoá `held: true`, chỉ có khi đang giữ.
+- `PUT /drafts/:date`: dòng có `id` luôn giữ dấu đang có, và gửi `held` cho nó là `400 invalid_input` (dùng `POST /drafts/hold`). Dòng mới (`id: null`) nhận `held` tuỳ chọn, để "Hoàn tác" sau khi xoá một dòng đang giữ không làm nó thành dòng tự log.
+- `POST /drafts/move` với `toDate` = `fromDate`: không còn xoá dấu ngày đoán, trả `changed: false`.
+
+**Điều web phải lo**
+- Tên trạng thái trên màn: `weekday_off` là `data-state="day_off"`. Trạng thái tải (`checking`) và lỗi tải (`load_error`) do web tự thêm. `empty` chưa có câu trong bản vẽ: đề xuất chỉ nói giờ hẹn, không kèm số dòng.
+- Mở bảng: gọi preview không `check` để có câu ngay; khi title ticket và worklog của ngày đã đọc xong (hoặc lỗi) thì gọi `check=missing`. Làm theo thứ tự đó thì thường không tốn thêm lượt đọc Jira nào. Sau mỗi lần nháp lưu xong, giữ hay bỏ giữ: gọi `check=missing`.
+- `state: "unchecked"` từ lần gọi **không** `check` chỉ là chưa có gì để tính (hết 5 phút, hoặc app vừa ghi Jira): hiện `checking` rồi gọi `check=missing` một lần. Chỉ nói "chưa đọc được Jira" khi `missing` hoặc `fresh` trả `state` đó.
+- Form dựng lại từ `days`: nhóm giờ có nhiều thứ nhất là giờ chung (bằng nhau thì nhóm có thứ sớm nhất), còn lại là "Riêng".
+- Bỏ kết quả có `version` khác bản nháp đang hiện. Giữ và bỏ giữ **không** đổi `version`, nên phải huỷ lần gọi preview đang chờ và chỉ nhận kết quả của lần gọi mới nhất.
+- AC-6: web tự so giờ trong form (chưa lưu) với `times` của `GET /reminder`: chỉ thứ đặt `same_day`, và chỉ khi giờ hẹn ≤ giờ nhắc **sớm nhất**.
+- AC-14: hiện gợi ý khi `hintAvailable` và `GET /drafts/pending` có ngày trước `today`.
+- Tab khác: route `self` đã phát chủ đề `worklog-assistant.reminder`; thêm khoá query của lịch vào chủ đề đó ở `apps/app/web/src/shared/api/change-feed/topics.ts`. Không gắn lần gọi preview có `check` vào chủ đề nào (file đó cấm query đọc Jira); nhận tín hiệu thì gọi preview không `check`. Đổi ngày nghỉ, kết nối Jira hay bộ rule cũng làm hỏng kết quả nhìn trước.
 
 ## UI
 Canvas (user duyệt bản 2, 2026-12-30): https://claude.ai/artifact/89XMBLSGBCZJyhAXL5w4KM
@@ -248,7 +298,7 @@ Chưa vẽ: khối cài đặt đang tải. Checkbox ở trang ngày nghĩa là 
 
 ## Hiệu năng
 - Cỡ dữ liệu: bảy ngày cấu hình mỗi người; nháp tối đa 30 dòng mỗi ngày, thường dưới 10 (giả định).
-- Mở bảng nháp: hiện đã đọc worklog một lần và title theo nhóm 5 ticket. Kiểm trước nên dùng lại các lần đọc đó, thêm tối đa một lần đọc worklog; 205b chốt cách. Không đọc lại Jira sau mỗi lần tự lưu.
+- Mở bảng nháp: hiện đã đọc worklog một lần và title theo nhóm 5 ticket. Nhìn trước dùng lại các lần đọc đó qua `JiraReadCache` (ADR-0077 mục 6): thứ tự gọi đúng thì không thêm lượt đọc nào; sau mỗi lần tự lưu chỉ hỏi ticket mới.
 - Gọi AI: không.
 - Chờ quá 1 giây: bảng nháp hiện trước, phần kiểm với Jira hiện sau và nói đang kiểm.
 
@@ -259,8 +309,13 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 - [x] 1. Dòng do tool tự để ngày có được tự log không? **Được** (user 2026-12-30).
 - [x] 2. Ticket ngoài bộ rule, kể cả tự gõ hoặc chưa có bộ rule: **không tự log**, màn nói rõ (user 2026-12-30).
 
-## Kế hoạch implement
-205b viết sau khi design duyệt.
+## Kế hoạch implement (205b)
+1. Domain: `auto-log-schedule.ts` (lịch, `autoLogAtOf`, `isAutoLogPassed`, lần kế tiếp), `auto-log-plan.ts` (`autoLogLinesOf`, trạng thái).
+2. Migration `0054-worklog-auto-log.sql`: cột `held`; bảng lịch, giờ theo thứ.
+3. `held` đi theo dòng qua sửa tay, AI, chuyển ngày; `POST /drafts/hold`; bỏ nhánh `toDate` = `fromDate`.
+4. `JiraReadCache`, `PreviewAutoLog`, `ReadAutoLogSchedule`, `SetAutoLogSchedule`; route; composition root.
+
+**Giới hạn đã biết:** AI xoá một dòng đang giữ rồi thêm lại dòng mới (thay vì sửa) thì dòng mới không còn dấu giữ. Từ 205b tới khi 206 xong, lịch lưu được nhưng chưa ai chạy.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -273,3 +328,7 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | 2 Góp ý bản vẽ 1 | 2026-12-30 | User: chữ quá nhiều, UI chưa tối ưu, và release thì làm sao người dùng biết có tính năng. **Chưa duyệt.** Giao designer bản vẽ 2 trên cùng canvas: mỗi trạng thái một dòng, đặt giờ gọn một câu, bớt nhãn trùng; thêm lối vào thường trực và gợi ý một lần khi còn nháp của ngày làm việc trước chưa log (gợi ý này ngoài AC, chờ user quyết). Modal "Có gì mới" dùng như hiện có |
 | 2 Design bản 2 | 2026-12-30 | Cùng link canvas, 15 khung, thay hẳn bản 1 (copy, `data-testid` trong HTML của canvas). Orchestrator đã xem ảnh cả 15 khung. **Chờ user duyệt** và trả lời: (1) gợi ý một lần "Lần sau để app tự log?" khi người chưa bật còn nháp ngày trước, ngoài AC, khuyên làm; (2) bấm "Xem" ở banner thì coi như đã xem, ngoài 206 AC-11, khuyên có; (3) nút giữ từng dòng nằm trong dạng sửa. Duyệt xong: chỉnh AC theo bản ngắn (205 AC-4, 5, 6, 7, 8, 10; 206 AC-5, 7, 8, 11, 12), chép copy và testid vào mục UI. Cần sửa câu: banner "3 dòng, còn 1 dòng" thành "3 dòng, còn 1 dòng chưa log" |
 | 1, 2 Duyệt | 2026-12-30 | User duyệt bản vẽ 2 và ba lựa chọn (gợi ý một lần, "Xem" là đã xem, giữ từng dòng trong dạng sửa). AC chỉnh theo bản ngắn, thêm AC-14. Phần spec còn lại orchestrator duyệt theo quyền uỷ. Kế: 205b |
+| 1b Tư vấn 205b | 2026-12-30 | advisor (`solution`): chấp nhận có sửa. Đổi hai chỗ trước khi code: bỏ mô hình "nhớ lúc đặt giờ" vì ghi nhầm khi đổi ngày nghỉ, thay bằng mốc đã xét (ADR-0077 mục 4); tách "Lưu" khỏi "Bật" ở `PUT`. Thêm: nhớ lần đọc Jira lỗi, bỏ kết quả đọc bắt đầu trước một lần ghi |
+| 4 Implement 205b | 2026-12-30 | Backend theo kế hoạch trên. Lô chưa rõ kết quả giờ cũng làm mới số ngày thiếu giờ. Hợp đồng API ở trên là bản đã cài |
+| 5 Verify 205b | 2026-12-30 | typecheck, unit, `e2e:lock:check`, `migrations:check`, `bundle:check` xanh. **e2e chưa chạy** (phiên duet không có trình duyệt). Chưa thử với Jira thật |
+| 6 Review 205b | 2026-12-30 | Độc lập: reviewer APPROVE (0 must-fix, 3 should-fix, 7 nit), đã sửa hết trừ một nit chỉ để ghi nhận (hai lần nhìn trước chạy song song đều hỏi Jira). advisor (`review`): đúng giải pháp, sửa chữ ADR-0077 mục 4, 5 (mốc theo từng người, xoá hàng đang đợi, đọc lại lịch trước khi ghi) và hai câu trong hợp đồng cho 205f |

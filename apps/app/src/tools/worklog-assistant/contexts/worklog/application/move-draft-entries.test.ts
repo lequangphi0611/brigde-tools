@@ -29,7 +29,7 @@ describe("202 MoveDraftEntries (AC-5, AC-6, AC-10, AC-11)", () => {
     drafts = new SqliteDraftRepository(db);
     running = false;
     useCase = new MoveDraftEntries({ drafts, unitOfWork: new SqliteUnitOfWork(db), clock, batchGate: { isRunning: () => running } });
-    const row = (position: number) => ({ id: null, date: TODAY, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules" as const, aiOrigin: null, dateGuessed: true });
+    const row = (position: number) => ({ id: null, date: TODAY, position, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules" as const, aiOrigin: null, dateGuessed: true, held: false });
     ids = drafts.writeDays(MAI, [{ date: TODAY, version: 4, entries: [row(0), row(1)] }], "2026-12-29T02:00:00.000Z")[0] ?? [];
   });
 
@@ -38,11 +38,10 @@ describe("202 MoveDraftEntries (AC-5, AC-6, AC-10, AC-11)", () => {
     expect(state()).toEqual({ versions: [1, 5], entries: [[ids[0], YESTERDAY, false], [ids[1], TODAY, true]] });
   });
 
-  it("xác nhận: chỉ ngày đó tăng phiên bản; xác nhận lần nữa → changed false, phiên bản giữ nguyên", () => {
-    const confirm = () => useCase.move(MAI, { fromDate: TODAY, toDate: TODAY, entryIds: ids });
-    expect(confirm()).toEqual({ ok: true, changed: true, changedDates: [TODAY] });
-    expect(confirm()).toEqual({ ok: true, changed: false, changedDates: [] });
-    expect(state()).toEqual({ versions: [0, 5], entries: [[ids[0], TODAY, false], [ids[1], TODAY, false]] });
+  it("205: ngày đích là ngày nguồn → changed false, dấu và phiên bản giữ nguyên", () => {
+    const before = state();
+    expect(useCase.move(MAI, { fromDate: TODAY, toDate: TODAY, entryIds: ids })).toEqual({ ok: true, changed: false, changedDates: [] });
+    expect(state()).toEqual(before);
   });
 
   it("203 AC-2, AC-8: chuyển cả ngày → ngày nguồn trống; dòng vừa thêm ở tab khác không nằm trong danh sách thì ở lại, dòng sửa ở tab khác đi cùng nội dung mới", () => {

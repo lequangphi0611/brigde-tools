@@ -17,6 +17,8 @@ export interface WorklogAssistantHarnessDeps {
   readonly ai: WorklogAiScript;
   /** (096) `LogBatchGate` của app fake: `/reset` làm rỗng (không lô nào được coi là đang chạy). */
   readonly logBatchGate: { clear(): void };
+  /** (205) `JiraReadCache` của app fake: `/reset` bỏ mọi kết quả đọc Jira đã nhớ. */
+  readonly jiraReads: { forgetAll(): void };
   /** (099) Gieo ví dụ sửa qua đúng `EditExampleRepository.add` (`POST /edit-examples`). */
   readonly editExamples: EditExampleSeedDeps;
 }
@@ -374,6 +376,7 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
       deps.shortDays.forgetAll();
       deps.ai.reset();
       deps.logBatchGate.clear();
+      deps.jiraReads.forgetAll();
     },
   };
 }

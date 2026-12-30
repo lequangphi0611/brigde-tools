@@ -179,10 +179,15 @@ Trạng thái tạm, chỉ ở bảng nháp: đang đợi sửa xong (AC-6), đa
 | Chưa rõ đã ghi | `DraftEntry.uncertain` | Dấu trên dòng nháp, hiện chỉ có ở kết quả của lô |
 | Cách log | `trigger` (`manual`, `scheduled`) | Phân biệt lô log để tách số đo |
 
-Luật cũ giữ nguyên: một lô mỗi người, kiểm danh tính trước khi ghi, không gửi lại dòng chưa rõ. ADR chung với 205b.
+Luật cũ giữ nguyên: một lô mỗi người, kiểm danh tính trước khi ghi, không gửi lại dòng chưa rõ. ADR chung với 205b: ADR-0077.
 
 ## Hợp đồng API
-206b viết sau khi design duyệt. Ràng buộc đã biết:
+206b viết. Cơ chế nhận ngày tới hạn, thứ tự khi đổi lịch hay ngày nghỉ, ý định ghi từng dòng: ADR-0077 mục 4 và 5, bắt buộc theo. Ràng buộc đã biết:
+- Từ 205b đã có: `autoLogAtOf`, `autoLogLinesOf`, `autoLogDayPlanOf` (thuần, dùng chung với bảng nháp), `DraftEntry.held`, `AutoLogScheduleRepository`. Lần chạy thật không dùng `JiraReadCache`; thêm lý do `uncertain` vào `AUTO_LOG_STAY_REASONS`.
+- `SetAutoLogSchedule` và `SetDayOff` phải nhận ngày tới hạn theo cấu hình cũ trước khi lưu. Unit bắt buộc, bật 14:00 T2 28/12 (nháp T6 25/12 hẹn 10:00 T2, đã qua), sang T3 đánh dấu nghỉ T2 nên giờ hẹn thành 10:00 T3: đánh dấu **sau** 10:00 T3 thì không log; **trước** 10:00 T3 thì log lúc 10:00 T3 (205 AC-10).
+- `PreviewAutoLog` và `ReadAutoLogSchedule` phải xét hàng lần chạy trước giờ hẹn tính lại. Port nháp cần thêm hàm đọc lúc lưu gần nhất của ngày (`worklog_draft_day.updated_at`) cho luật đợi 5 phút.
+- Lượt chat không đổi nháp và việc giữ dòng không tăng phiên bản ngày: đừng dựa vào phiên bản để biết "vừa có thay đổi" (AC-6) hay "vừa giữ lại"; đọc lại dấu giữ sau khi vào cổng.
+- Unit nên có: ghi Jira xong mà transaction DB hỏng thì dòng ở lại và lần sau bị kiểm trùng giữ lại.
 - Dùng lại lõi ghi của `LogDraftBatch` và `LogBatchGate`; giờ bắt đầu xếp bằng `placeStarts` với worklog đã có, không dùng giá trị vắng của `starts`.
 - Phải chống mất dấu khi app tắt giữa lúc gửi: ghi ý định trước lần gửi, thấy ý định dở lúc khởi động thì coi là chưa rõ (AC-10).
 - Bộ hẹn giờ lấy giờ từ `Clock`, không chạy tự do ở nhánh fake; e2e cần một lệnh harness để chạy tới hạn.

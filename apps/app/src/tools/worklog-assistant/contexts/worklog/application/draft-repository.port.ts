@@ -27,6 +27,8 @@ export interface DraftRepository {
    * `days[i].entries[j]`. `at`: ISO UTC từ `Clock`.
    */
   writeDays(ownerUserId: number, days: readonly DraftDayWrite[], at: string): number[][];
+  /** (205) Đặt dấu giữ lại cho các dòng của người này; dòng không thuộc người này không đổi. Không đổi phiên bản hay `updated_at` của ngày. */
+  setHeld(ownerUserId: number, entryIds: readonly number[], held: boolean): void;
   /**
    * 096 D-9: xoá một dòng nháp đã log (gọi trong transaction, cùng `recordLogged`) và đặt phiên bản của ngày đó thành `version` (bên gọi
    * truyền phiên bản ban đầu + 1 cho mọi dòng đã log của ngày trong lô: phiên bản tăng đúng một lần mỗi ngày mỗi lô). Trả `false` khi dòng

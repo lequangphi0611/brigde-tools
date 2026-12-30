@@ -108,7 +108,7 @@ AI có làm theo prompt hay không (không hỏi ngày, trích đúng chữ) ch�
 
 - **D-3 Lưu ở dòng nháp:** cột `date_guessed` (migration 0053, mặc định 0). Dòng cũ coi là rõ (AC-13): không biết nguồn ngày của chúng.
 - **D-4 (thay 2026-12-29) Không có lời báo trong chat.** Bảng trong chat đã ghi ngày của từng dòng; AI được dặn không hỏi và không nhắc ngày tự để. Chỗ thấy và sửa là hộp xác nhận (203).
-- **D-5 Một route chuyển ngày**, tất cả hoặc không; 203 dùng cho bảng nháp và hộp xác nhận. `toDate` = `fromDate` chỉ xoá dấu; hiện chưa màn nào dùng, giữ hay bỏ tuỳ việc 205/206 có cần xác nhận ngày không.
+- **D-5 Một route chuyển ngày**, tất cả hoặc không; 203 dùng cho bảng nháp và hộp xác nhận. `toDate` = `fromDate` không đổi gì (trước 205 thì xoá dấu; bỏ vì dòng tool tự để ngày được tự log, không cần xác nhận ngày).
 - **D-6** `recentMessages` trong prompt thêm `date` (ngày gửi), vì "hôm qua" trong tin hôm trước không phải hôm qua của bây giờ. `drafts` thêm `dateGuessed`; tin AI thêm `assumedDayEntryIds` = các dòng lượt đó đã thêm (lấy từ bảng trong chat đã lưu) mà vẫn còn ngày đoán, để AI hiểu "à hôm qua nhé" nói về dòng nào. Giờ của tin người dùng là lúc gửi, không phải lúc AI trả lời xong.
 
 ## Hợp đồng API
@@ -120,7 +120,7 @@ AI có làm theo prompt hay không (không hỏi ngày, trích đúng chữ) ch�
 
 | Status | Thân | Khi |
 |---|---|---|
-| 200 | `{ changed, changedDates }` | Xong. `toDate` = `fromDate` với dòng đã rõ sẵn: `changed: false`, `changedDates: []` |
+| 200 | `{ changed, changedDates }` | Xong. `toDate` = `fromDate`: `changed: false`, `changedDates: []` |
 | 400 | `{ error: "invalid_input" }` | Thân sai |
 | 400 | `{ error: "invalid_date" }` | Ngày sai dạng hoặc sau hôm nay |
 | 409 | `{ error: "draft_changed" }` | Có dòng không còn ở `fromDate` |
@@ -147,7 +147,7 @@ Không có màn riêng. Xem 203.
 
 ## Ngoài phạm vi
 - Đổi ngày ở bảng nháp và hộp xác nhận: 203.
-- Dòng ngày đoán có được tự log theo hẹn không: **chưa chốt**, hỏi user lúc duyệt design 205. Lúc tự log không có hộp xác nhận để đổi ngày.
+- Dòng ngày đoán có được tự log theo hẹn không: **được** (user 2026-12-30, 205 AC-11).
 - "Thứ 6" không nói tuần nào: code chỉ kiểm đúng thứ và trong 14 ngày gần nhất.
 
 ## Kế hoạch implement

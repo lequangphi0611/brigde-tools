@@ -16,6 +16,8 @@ export interface DraftEntryView {
   readonly fromAi: boolean;
   /** (202) Chỉ có khi ngày của dòng do tool tự để (ngày đoán). */
   readonly dateGuessed?: true;
+  /** (205) Chỉ có khi người dùng đang giữ lại dòng, không cho tự log. */
+  readonly held?: true;
 }
 
 /** Nháp một ngày gửi trình duyệt (`GET /drafts`, `PUT /drafts/:date`). */
@@ -28,7 +30,7 @@ export interface DraftDayView {
 }
 
 export function draftEntryViewOf(e: DraftEntry): DraftEntryView {
-  return { id: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description, ticketSource: e.ticketSource, fromAi: e.aiOrigin !== null, ...(e.dateGuessed ? { dateGuessed: true as const } : {}) };
+  return { id: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description, ticketSource: e.ticketSource, fromAi: e.aiOrigin !== null, ...(e.dateGuessed ? { dateGuessed: true as const } : {}), ...(e.held ? { held: true as const } : {}) };
 }
 
 /** Dòng bảng worklog đã log gửi trình duyệt (113 D-4): khoá `description` chỉ có khi khác `null`. */

@@ -24,6 +24,10 @@ import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruc
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
 import type { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import { DRAFT_LIMITS } from "../contexts/worklog/domain/worklog-draft.ts";
+import type { DismissAutoLogHint, ReadAutoLogSchedule, SetAutoLogSchedule } from "../contexts/worklog/application/auto-log-schedule.ts";
+import type { HoldDraftEntries } from "../contexts/worklog/application/hold-draft-entries.ts";
+import type { PreviewAutoLog } from "../contexts/worklog/application/preview-auto-log.ts";
+import { AUTO_LOG_WHENS } from "../contexts/worklog/domain/auto-log-schedule.ts";
 import type { MoveDraftEntries } from "../contexts/worklog/application/move-draft-entries.ts";
 import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
@@ -76,6 +80,12 @@ export interface WorklogAssistantApiDeps {
   readonly getDraftDay: GetDraftDay;
   readonly saveDraftDay: SaveDraftDay;
   readonly moveDraftEntries: MoveDraftEntries;
+  /** 205: giữ lại dòng nháp, lịch tự log và phần nhìn trước của chính người gọi. */
+  readonly holdDraftEntries: HoldDraftEntries;
+  readonly readAutoLogSchedule: ReadAutoLogSchedule;
+  readonly setAutoLogSchedule: SetAutoLogSchedule;
+  readonly dismissAutoLogHint: DismissAutoLogHint;
+  readonly previewAutoLog: PreviewAutoLog;
   readonly getChat: GetChat;
   readonly startNewChat: StartNewChat;
   readonly sendChatMessage: SendChatMessage;
@@ -216,8 +226,11 @@ const draftEntryBodySchema = z
     workRef: z.string().max(MAX_RAW_DRAFT_WORK_REF).nullable(),
     durationMinutes: z.number().nullable(),
     description: z.string().max(MAX_RAW_DRAFT_DESCRIPTION),
+    // 205: chỉ cho dòng mới; dòng đã có thì đổi qua `POST /drafts/hold`, để tab cũ không ghi đè dấu.
+    held: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .refine((e) => e.held === undefined || e.id === null);
 const draftDayBodySchema = z.object({ baseVersion: z.number().int().nonnegative(), entries: z.array(draftEntryBodySchema).max(MAX_RAW_DRAFT_ENTRIES) }).strict();
 /** Thân `POST /drafts/move` (202): 1–30 id nguyên dương, không lặp. */
 const draftMoveBodySchema = z
@@ -226,6 +239,29 @@ const draftMoveBodySchema = z
   .refine((b) => new Set(b.entryIds).size === b.entryIds.length);
 /** Trần byte thân `POST /drafts/move`: hai ngày đã escape + 30 id + khoá. */
 export const MAX_DRAFT_MOVE_BODY_BYTES = 1024 + 2 * 100 * 6 + DRAFT_LIMITS.entriesPerDay * 25;
+/** Thân `POST /drafts/hold` (205). */
+const draftHoldBodySchema = z
+  .object({ date: z.string().max(100), entryIds: z.array(z.number().int().positive()).min(1).max(DRAFT_LIMITS.entriesPerDay), held: z.boolean() })
+  .strict()
+  .refine((b) => new Set(b.entryIds).size === b.entryIds.length);
+/** Trần byte thân `POST /drafts/hold`: như `POST /drafts/move`. */
+export const MAX_DRAFT_HOLD_BODY_BYTES = MAX_DRAFT_MOVE_BODY_BYTES;
+/** Thân `PUT /auto-log/schedule` (205): tắt, hoặc giờ + ngưỡng (kèm `enabled: true` khi bật). Giờ và ngưỡng do domain kiểm. */
+const autoLogWeekdaySchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]);
+const autoLogScheduleBodySchema = z.union([
+  z.object({ enabled: z.literal(false) }).strict(),
+  z
+    .object({
+      enabled: z.literal(true).optional(),
+      days: z.array(z.object({ weekday: autoLogWeekdaySchema, time: z.string().max(20), when: z.enum(AUTO_LOG_WHENS) }).strict()).max(14),
+      thresholdMinutes: z.number(),
+    })
+    .strict(),
+]);
+/** Trần byte thân `PUT /auto-log/schedule`: 14 thứ đã escape + khoá. */
+export const MAX_AUTO_LOG_SCHEDULE_BODY_BYTES = 4 * 1024;
+/** Tham số query của `GET /auto-log/preview` (205): `date` bắt buộc, `check` tuỳ chọn, mỗi khoá một lần. */
+const AUTO_LOG_PREVIEW_QUERY_KEYS: ReadonlySet<string> = new Set(["date", "check"]);
 /** Trần byte thân `POST /chat/messages`: tin thô tối đa, mỗi đơn vị escape ≤ 6 byte (`\uXXXX`), cộng khoá + ngày. */
 export const MAX_CHAT_MESSAGE_BODY_BYTES = MAX_RAW_CHAT_TEXT * 6 + 1024;
 /** Trần byte thân `POST /chat/new` (`{}`). */
@@ -826,7 +862,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     }
   });
 
-  // 202 D-5: chuyển các dòng nháp sang ngày khác, hoặc chỉ xoá dấu ngày đoán (`toDate` = `fromDate`). Chỉ ghi DB của app, không gọi AI hay Jira.
+  // 202 D-5: chuyển các dòng nháp sang ngày khác (`toDate` = `fromDate`: không đổi gì). Chỉ ghi DB của app, không gọi AI hay Jira.
   api.route("POST", `${base}/drafts/move`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_MOVE_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const body = await readOpBody(c, draftMoveBodySchema);
@@ -841,6 +877,59 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
       default:
         return c.json({ error: outcome.error }, 409);
     }
+  });
+
+  // ---- 205: hẹn giờ tự log (ADR-0077). Chỉ của chính người gọi; không route nào ở đây ghi lên Jira. ----
+  api.route("POST", `${base}/drafts/hold`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_HOLD_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, draftHoldBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.holdDraftEntries.hold(actorOf(c), body);
+    return outcome.ok ? c.json({ changed: outcome.changed }) : c.json({ error: outcome.error }, outcome.error === "invalid_date" ? 400 : 409);
+  });
+
+  api.route("GET", `${base}/auto-log/schedule`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.readAutoLogSchedule.read(actorOf(c)));
+  });
+
+  api.route("PUT", `${base}/auto-log/schedule`, { tool, access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, autoLogScheduleBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.setAutoLogSchedule.set(actorOf(c), body);
+    if (outcome.ok) return c.json(outcome.view);
+    switch (outcome.error) {
+      case "invalid_time":
+      case "duplicate_weekday":
+        return c.json({ error: outcome.error, weekday: outcome.weekday }, 400);
+      case "invalid_threshold":
+        return c.json({ error: outcome.error, min: outcome.min, max: outcome.max }, 400);
+      case "no_days":
+        return c.json({ error: outcome.error }, 400);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
+  });
+
+  api.route("POST", `${base}/auto-log/hint/dismiss`, { tool, access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if ((await readOpBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
+    deps.dismissAutoLogHint.dismiss(actorOf(c));
+    return c.json({ dismissed: true });
+  });
+
+  // Vắng `check` thì không gọi Jira. Signal huỷ các lần đọc còn lại; Jira lỗi vẫn 200 với phần app tự biết.
+  api.route("GET", `${base}/auto-log/preview`, { tool, access: "read" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const query = c.req.queries();
+    const date = query["date"]?.[0];
+    const check = query["check"]?.[0] ?? "none";
+    if (date === undefined || Object.keys(query).some((k) => !AUTO_LOG_PREVIEW_QUERY_KEYS.has(k) || (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
+    if ((check !== "missing" && check !== "fresh" && check !== "none") || (check === "none" && query["check"] !== undefined)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.previewAutoLog.preview(actorOf(c), date, check, { signal: c.req.raw.signal });
+    return outcome.ok ? c.json(outcome.preview) : c.json({ error: outcome.error }, 400);
   });
 
   // 201: title ticket cho bảng nháp, chỉ đọc (không phát chủ đề đẩy). Tách khỏi `GET /drafts` để bảng mở ngay cả khi Jira chậm hay hỏng;

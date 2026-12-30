@@ -15,6 +15,7 @@ const e = (id: number, date: string, durationMinutes: number | null, description
   ticketSource: "rules",
   aiOrigin: null,
   dateGuessed: false,
+  held: false,
 });
 
 describe("chat-thread domain (095 D-6, D-8)", () => {

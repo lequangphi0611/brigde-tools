@@ -95,7 +95,7 @@ Scenario: AC-10 Dòng có thể đã có trên Jira
 
 **`GET /api/worklog-assistant/log-batch/preview`**: mỗi phần tử `lines` thêm khoá `dateGuessed: true` **chỉ khi** ngày của dòng đang là ngày đoán; vắng = rõ. Có ở cả dòng bị chặn. Các khoá khác, `today`, mã lỗi không đổi.
 
-**`POST /api/worklog-assistant/drafts/move`**: không đổi, xem "Hợp đồng API" ở `docs/features/202-guessed-date/spec.md`. `toDate` = `fromDate` chỉ xoá dấu ngày đoán, 203f không dùng (AC-7).
+**`POST /api/worklog-assistant/drafts/move`**: không đổi, xem "Hợp đồng API" ở `docs/features/202-guessed-date/spec.md`. `toDate` = `fromDate` không đổi gì (từ 205; trước đó xoá dấu ngày đoán, 203f không dùng, AC-7).
 
 Điều web phải lo:
 - **Cả ngày:** gửi id của mọi dòng đã lưu của ngày đó. Hộp nhiều ngày: mỗi ngày nguồn một lần gọi, chạy lần lượt; dừng ở lỗi đầu tiên và đọc lại, vì các lần trước đã chuyển xong.

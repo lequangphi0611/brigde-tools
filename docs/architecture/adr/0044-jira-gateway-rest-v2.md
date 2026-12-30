@@ -244,7 +244,7 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 1. Không endpoint Jira mới: `ReadTicketTitles` gọi `readIssue` tuần tự, tối đa 30 ticket mỗi lần, 10 giây mỗi request, hạn tổng 30 giây. Vòng đọc `readIssuesInOrder` dùng chung với `CheckRuleTickets`.
 2. Route riêng `GET /api/worklog-assistant/ticket-titles?keys=`, không gắn vào `GET /drafts`: Jira chậm hay hỏng không được làm mất bảng nháp.
 3. Lỗi không phải 404/403/401 dừng việc đọc nhưng giữ title đã đọc (096 thì không, vì ở đó sắp ghi). 401 đánh dấu kết nối cần nhập lại như mọi lần đọc.
-4. Server không lưu và không cache title: quyền xem khác nhau theo người. Trang giữ title trong lúc mở và chỉ hỏi ticket chưa biết.
+4. Server không lưu và không cache title: quyền xem khác nhau theo người. Trang giữ title trong lúc mở và chỉ hỏi ticket chưa biết. (205, ADR-0077: chỉ nhớ **trạng thái** ticket 5 phút theo người và token, cho phần nhìn trước của tự log.)
 5. Log: `[jira] TICKET_TITLES by=<id> tickets=<n> read=<n> ok=<n> notFound=<n> forbidden=<n> result=<kind> ms=<n>`; không mã ticket, title, host hay token.
 
 **Phương án đã loại.** Một `search` với `key in (…)`: ít request hơn nhưng thêm endpoint cho cả hai loại Jira, và một khoá không tồn tại có thể làm hỏng cả câu (cần kiểm chứng). Đọc song song: nhanh hơn, dồn tải lên Jira.

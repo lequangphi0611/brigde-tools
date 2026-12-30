@@ -6,6 +6,7 @@ import { FakeJiraGateway, type FakeJiraIssueSeed } from "../../../test-harness/f
 import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection-fixture.ts";
 import { JiraCredentials } from "./jira-credentials.ts";
 import { GetJiraConnection, SaveJiraToken } from "./jira-connection.ts";
+import { JiraReadCache } from "./jira-read-cache.ts";
 import { JIRA_WORKLOG_READ_TIMEOUT_MS, ReadMyWorklogs } from "./read-my-worklogs.ts";
 import { JIRA_FLAVOR_SETTING_KEY } from "./jira-setup.ts";
 
@@ -371,5 +372,34 @@ describe("ReadMyWorklogs trên Jira Cloud (102 D-6, AC-10)", () => {
     s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");
     expect(await s.reader.day(MAI, "2026-12-11")).toEqual({ ok: false, error: "needs_reentry" });
     expect(s.jira.stats().worklogReads).toBe(0);
+  });
+});
+
+describe("ReadMyWorklogs nạp JiraReadCache (205)", () => {
+  it("đọc xong thì nhớ worklog của mình; app ghi worklog trong lúc đang đọc thì bỏ kết quả đó", async () => {
+    const s = setup();
+    await s.connect();
+    s.jira.setWorklogs(T_MAI, { issues: DATA_MAI });
+    const cache = new JiraReadCache(s.clock);
+    let duringRead = () => {};
+    const gateway = new Proxy(s.jira, {
+      get: (target, key) => {
+        if (key === "listWorklogs") return async (...args: Parameters<JiraGateway["listWorklogs"]>) => (duringRead(), target.listWorklogs(...args));
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const reader = new ReadMyWorklogs({ credentials: s.credentials, gateway, clock: s.clock, log: s.deps.log, cache });
+    const remembered = () => {
+      const credential = s.credentials.forUser(MAI);
+      if (!credential.ok) throw new Error(credential.reason);
+      return cache.dayOf(credential, "2026-12-11" as Parameters<JiraReadCache["dayOf"]>[1])?.map((w) => w.id) ?? null;
+    };
+    duringRead = () => cache.forgetDays(MAI);
+    expect((await reader.day(MAI, undefined)).ok).toBe(true);
+    expect(remembered()).toBeNull();
+    duringRead = () => {};
+    await reader.day(MAI, undefined);
+    expect(remembered()).toEqual(["10001", "10002", "10004"]);
   });
 });

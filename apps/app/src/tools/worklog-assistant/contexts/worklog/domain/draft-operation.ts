@@ -119,7 +119,7 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
     const fresh = ticketSourceOf(value.logTicket, ctx);
     if (op.op === "add") {
       tempId -= 1;
-      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin, dateGuessed });
+      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin, dateGuessed, held: false });
       touch(tempId, date);
     } else {
       const before = state.get(op.entryId)!;
@@ -127,7 +127,7 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
       const position = before.date === date ? before.position : nextPosition(date);
       // 099 D-2: AI sửa dòng đã có nguồn gốc AI → giữ đề xuất đầu tiên; các trường gốc vẫn là của lần sửa này (G3 không đổi nghĩa).
       const updatedOrigin: AiOrigin = before.aiOrigin === null ? aiOrigin : { ...aiOrigin, firstProposal: firstProposalOf(before.aiOrigin) };
-      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin, dateGuessed });
+      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin, dateGuessed, held: before.held });
       touch(op.entryId, before.date);
       touch(op.entryId, date);
     }

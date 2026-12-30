@@ -44,11 +44,12 @@ function setup() {
   const reminder = new ReminderAutoRefreshSwitch();
   let forgets = 0;
   let gateClears = 0;
+  let readForgets = 0;
   const ai = new WorklogAiScript();
   const seed = seedDeps();
-  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) }, editExamples: seed.deps });
+  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) }, jiraReads: { forgetAll: () => (readForgets += 1) }, editExamples: seed.deps });
   const post = (body: unknown) => h.routes.request("/jira", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-  return { jira, h, post, reminder, ai, seed, forgets: () => forgets, gateClears: () => gateClears };
+  return { jira, h, post, reminder, ai, seed, forgets: () => forgets, gateClears: () => gateClears, readForgets: () => readForgets };
 }
 
 describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", () => {
@@ -372,13 +373,13 @@ describe("harness /reminder (092 D-11, AC-18)", () => {
     expect(s.reminder.autoRefresh()).toBe(true);
   });
 
-  it("reset(): tự đếm tắt, refreshes 0, xoá bản đếm trong bộ nhớ (forgetAll); fake Jira về mặc định", async () => {
+  it("reset(): tự đếm tắt, refreshes 0, xoá bản đếm và kết quả đọc Jira trong bộ nhớ (forgetAll); fake Jira về mặc định", async () => {
     const s = setup();
     await postReminder(s, { autoRefresh: true });
     s.reminder.recordRefresh();
     s.h.reset();
     expect(s.reminder.state()).toEqual({ autoRefresh: false, refreshes: 0 });
-    expect(s.forgets()).toBe(1);
+    expect([s.forgets(), s.readForgets()]).toEqual([1, 1]);
     expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
   });
 });

@@ -70,7 +70,7 @@ function logBatchFixture() {
   const seed = (date: VnDate, rows: Partial<DraftEntryWrite>[], version = 1, owner: number = LB.MAI): number[] =>
     drafts.writeDays(
       owner,
-      [{ date, version, entries: rows.map((r) => ({ id: null, date, position: position++, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form sao-mai/web#12", ticketSource: "rules", aiOrigin: null, dateGuessed: false, ...r })) }],
+      [{ date, version, entries: rows.map((r) => ({ id: null, date, position: position++, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form sao-mai/web#12", ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, ...r })) }],
       "2026-12-10T03:00:00.000Z",
     )[0] ?? [];
   /** (099) Phiên bản của bộ rule đọc qua `RuleSetVersionReader.of`: mặc định mọi phiên bản của bộ 3 có bảng như LB_RULES. */
@@ -441,10 +441,10 @@ describe("096 LogDraftBatch: ghi (D-9, D-10, D-11, AC-12)", () => {
     const r = await s.useCase.log(LB.MAI, { days: [{ date: "2026-12-11", version: 1 }], entryIds: ids });
     expect(r).toMatchObject({ ok: true, result: { stopped: "storage", results: [{ status: "uncertain", error: { kind: "storage" } }, { status: "not_attempted" }], days: [{ date: "2026-12-11", version: 1 }] } });
     expect(s0.logged.loggedEntriesOf(LB.MAI)).toEqual([]);
-    expect(s.invalidated).toEqual([]);
+    expect(s.invalidated).toEqual([LB.MAI]);
   });
 
-  it("lỗi DB sau khi Jira đã tạo → uncertain + storage, dòng ở lại nháp (rollback), phiên bản giữ; không invalidate khi không dòng nào logged", async () => {
+  it("lỗi DB sau khi Jira đã tạo → uncertain + storage, dòng ở lại nháp (rollback), phiên bản giữ; vẫn invalidate vì Jira đã có worklog", async () => {
     const s0 = logBatchFixture();
     const s = setup({
       logged: {
@@ -471,7 +471,7 @@ describe("096 LogDraftBatch: ghi (D-9, D-10, D-11, AC-12)", () => {
       },
     });
     expect(s.drafts.entriesOfDates(LB.MAI, [LB.TODAY]).map((e) => e.id)).toEqual(ids);
-    expect(s.invalidated).toEqual([]);
+    expect(s.invalidated).toEqual([LB.MAI]);
   });
 
   it("đọc lại response: ngày VN khác → check_day, tác giả khác → check_author; lưu verify; đếm verify", async () => {

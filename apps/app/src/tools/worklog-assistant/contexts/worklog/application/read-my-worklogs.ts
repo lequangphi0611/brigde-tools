@@ -5,6 +5,7 @@ import { dayTotalsOf, myWorklogsOf } from "../domain/my-worklogs.ts";
 import { jqlWindowOf, parseVnDate, vnDateOf, vnDateRangeOf, vnTimeOf, type VnDate } from "../domain/vn-date.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
 import { jiraLine } from "./jira-line.ts";
+import type { JiraReadCache } from "./jira-read-cache.ts";
 
 /** Hạn tổng của một lần đọc worklog (090 D-3, Câu hỏi 6); mỗi request còn bị adapter giới hạn 10 giây. */
 export const JIRA_WORKLOG_READ_TIMEOUT_MS = 30_000;
@@ -86,6 +87,8 @@ export interface ReadMyWorklogsDeps {
    * thiếu, không gọi Jira). Lỗi của hàm này không làm hỏng lần đọc.
    */
   readonly onDayTotals?: (credential: JiraCredential, today: VnDate, days: readonly DayTotal[]) => void;
+  /** (205) Nhớ worklog vừa đọc cho phần nhìn trước tự log. Chỉ được ghi vào từ đây, không bao giờ thay cho lần đọc. */
+  readonly cache?: Pick<JiraReadCache, "epochOf" | "recordDays">;
 }
 
 function failureDtoOf(read: Exclude<JiraWorklogRead, { readonly kind: "ok" }>): JiraReadFailureDto {
@@ -104,7 +107,8 @@ function failureDtoOf(read: Exclude<JiraWorklogRead, { readonly kind: "ok" }>): 
  * (3) PAT qua `JiraCredentials.forUser` (chưa đặt địa chỉ / chưa kết nối / cần nhập lại → không gọi Jira); (4) một lần `listWorklogs` tới
  * đúng địa chỉ đã gắn, cửa sổ `jqlWindowOf`, hạn tổng 30 giây, signal của request; (5) 401 → `reportUnauthorized` (PAT `jira_rejected`),
  * lỗi khác không đổi kết nối, không bao giờ trả tổng một phần; (6) lọc worklog của mình + tổng theo ngày; (7) một dòng
- * `[jira] WORKLOG_READ` mỗi lần gọi Jira. Không lưu, không cache.
+ * `[jira] WORKLOG_READ` mỗi lần gọi Jira. Không lưu; luôn đọc Jira. Đọc xong thì nạp
+ * `JiraReadCache` cho phần nhìn trước tự log (205).
  */
 export class ReadMyWorklogs {
   constructor(private readonly deps: ReadMyWorklogsDeps) {}
@@ -138,6 +142,7 @@ export class ReadMyWorklogs {
 
     const elapsed = this.deps.elapsedMs ?? (() => performance.now());
     const started = elapsed();
+    const epoch = this.deps.cache?.epochOf(userId) ?? 0;
     const read = await this.listWorklogs(credential, jqlWindowOf(range.from, range.to), signal);
     const ms = elapsed() - started;
     const days = dayTotalsOf(read.kind === "ok" ? myWorklogsOf(read.worklogs, credential.link, range) : [], range);
@@ -146,6 +151,7 @@ export class ReadMyWorklogs {
     this.deps.log(jiraLine.worklogRead(userId, days.length, read, ms, mine));
     if (read.kind !== "ok") return { ok: false, error: "jira_read_failed", read: failureDtoOf(read) };
     this.reportDayTotals(credential, today, days);
+    this.deps.cache?.recordDays(credential, epoch, days);
 
     const readAt = this.deps.clock.now();
     return {
