@@ -33,7 +33,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | ✅ | commit `feat(worklog): tự log tới giờ hẹn, báo kết quả (206b)` |
 | 13 | 207b hoàn tác | duet | ✅ | commit `feat(worklog): hoàn tác lần tự log (207b)` |
 | 14 | 205f | Claude Code | ✅ | commit `docs(205): đóng story` |
-| 15 | 206f | Claude Code | đang làm | |
+| 15 | 206f | Claude Code | đang làm (xong code, chờ user cho khoá e2e) | |
 | 16 | 207f | Claude Code | chờ | |
 
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
@@ -48,7 +48,7 @@ Không hẹn, chờ user gọi. Mục 14 (205f) xong 2026-12-30, đã merge main
 **Mục `b` nhỏ còn thiếu cho sổ lỗi (221):** chuyển ngày worklog đã log (`move-logged-worklog.ts`) và hoàn tác (`undo-auto-log.ts`) trả 200 khi Jira từ chối hoặc không lưu được, nhưng chưa báo `ErrorReporter`. Tự lưu nháp (`PUT /drafts/:date`) đang được đếm là lượt thao tác (220): cần chốt có khai `notUserAction` không.
 **Cho 206f:** bundle worklog-assistant 291,4/295 kB; bảng nháp đã có câu tối thiểu cho `waiting_idle`, `running`, `retrying`, `done`. Container không có lệnh `ip`: bật `lo` trong `unshare -n` bằng ioctl Python.
 
-**Cho 207f:** hợp đồng và "Điều web phải lo" ở spec 207. Ba chỗ dễ sai: chỉ nói đã hoàn tác theo `status: "undone"` của từng dòng; đọc lại nháp mọi ngày trong `days`; `loggedLines` của kết quả không trừ dòng đã hoàn tác, xem khoá `undo`. Màn hoàn tác chưa có bản vẽ, mới chừa chỗ ở canvas 206. Kịch bản xoá của Jira giả: `deletes` ở `testing-harness.md`.
+**Cho 207f:** kết quả đã hoàn tác thì `resultTone` (`auto-log/result-text.ts`) phải ra dáng trung tính, hiện còn dấu tích xanh. Bundle 297,0/300 kB, CSS 34,5/35. Hợp đồng và "Điều web phải lo" ở spec 207. Ba chỗ dễ sai: chỉ nói đã hoàn tác theo `status: "undone"` của từng dòng; đọc lại nháp mọi ngày trong `days`; `loggedLines` của kết quả không trừ dòng đã hoàn tác, xem khoá `undo`. Màn hoàn tác chưa có bản vẽ, mới chừa chỗ ở canvas 206. Kịch bản xoá của Jira giả: `deletes` ở `testing-harness.md`.
 **User chốt 2026-12-30 cho 205, 206:** dòng tool tự để ngày được tự log (205b bỏ nhánh `toDate` = `fromDate` của route); ticket ngoài rule không tự log; app tắt thì log bù trong 24 giờ.
 
 ## Cần user xác nhận cuối chiến dịch
@@ -113,6 +113,12 @@ Chưa duyệt:
 - 205f: trần bundle worklog-assistant 280 lên 295 kB (gồm 2 kB phần chung từ main), CSS 34 lên 35 kB; đồ giả Jira sửa cho giống gateway thật khi không tới được.
 - 205f, câu mới ngoài bản vẽ: "Chưa tắt được", "Chưa giữ được, thử lại.", "Chưa bỏ giữ được, thử lại.", "Chưa ẩn được, thử lại.", "Đang lưu…".
 - 205f, từ dùng thử, chưa sửa: trang ngày không nói gì về tự log (đúng D-8, xem lại sau 206f); "Đủ giờ" không nói đã cộng giờ có trên Jira; "Giữ lại" nằm sau nút bút; khối cài đặt ở cuối trang "Kết nối Jira" nên khó tìm.
+- 206f: hộp log tay vẫn chọn sẵn dòng chưa rõ (e2e 097 đã khoá), chỉ thêm nhãn và câu "1 dòng chưa rõ đã ghi chưa (SM-2), kiểm trên Jira trước khi log."
+- 206f: trần bundle worklog-assistant 295 lên 300 kB; migration 0061 lưu ticket đã gửi của dòng chưa rõ.
+- 206f: ngày đã log 8h từ 09:00 thì dòng thêm không còn chỗ xếp giờ (muộn nhất 16:00), thành "Chồng giờ" và không tự log.
+- 206f: đang sửa dở một dòng mà app log bản đã lưu thì dòng bị bỏ khỏi nháp, báo "Dòng N đã log theo bản đã lưu".
+- 206f, câu mới ngoài bản vẽ: nhiều ngày đều xong "Đã tự log 3 ngày: 7 dòng, 18h"; "…1 dòng chưa rõ, còn 2 dòng chưa log"; "nháp đổi liên tục quá 24 giờ"; ba câu lỗi của "Chưa có, giữ để log".
+- 206f, từ dùng thử, chưa sửa: dòng sạch chưa log vì app dừng giữa chừng không nói lý do; hai nút của dòng chưa rõ nằm dưới mép màn ở cửa sổ thấp.
 
 ## Việc user phải làm tay
 - DB nào đã chạy thử nhánh này trước khi đổi số migration (2026-12-30) thì phải xoá: app sẽ tưởng migration cùng số của main đã chạy rồi.

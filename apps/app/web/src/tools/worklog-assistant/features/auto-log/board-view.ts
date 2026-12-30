@@ -94,8 +94,7 @@ function viewOf({ schedule, scheduleFailed, preview: snapshot, version, enableFa
         return line("running", b.running(preview.plannedLines));
       case "retrying":
         return line("retrying", b.retrying(preview.retryAt === undefined ? "" : vnParts(preview.retryAt).time), null, true);
-      case "done":
-      {
+      case "done": {
         const { result } = preview;
         if (result === undefined) return null;
         const tone = resultTone(result, preview.totalLines === 0);
