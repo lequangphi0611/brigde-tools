@@ -9,7 +9,7 @@ import { createReporter, fromCaught, fromRejection, fromWindowError, toolOfScree
 const caught = new WeakSet<object>();
 let onCaught: ((error: unknown) => void) | null = null;
 
-/** `defaultOnCatch` của router: mọi lỗi lúc vẽ (cả sidebar, vốn là component của route gốc) đi qua đây. */
+/** `defaultOnCatch` của router: mọi lỗi lúc vẽ và lỗi `beforeLoad` (cả sidebar, vốn là component của route gốc) đi qua đây. */
 export function reportCaughtError(error: unknown): void {
   if (typeof error === "object" && error !== null) caught.add(error);
   onCaught?.(error);
@@ -38,7 +38,7 @@ export function installClientErrorReporting(router: typeof appRouter, client: Qu
       if (typeof error !== "object" || error === null || !caught.has(error)) safely(find);
     });
 
-  onCaught = (error) => safely(() => fromCaught(error, router.state.matches.map((m) => m.error), origin));
+  onCaught = (error) => safely(() => fromCaught(error, origin));
   window.addEventListener("error", (event) => uncaught(event.error, () => fromWindowError(event, origin)));
   window.addEventListener("unhandledrejection", (event) => uncaught(event.reason, () => fromRejection(event.reason, origin)));
 }

@@ -45,10 +45,11 @@ const atOf = (url: URL, line: string | number, column: string | number): string 
 export function appFrame(stack: unknown, origin: string): Position {
   if (typeof stack !== "string") return { foreign: false };
   const lines = stack.split("\n");
-  // Chrome mở đầu stack bằng thông điệp: chỉ đọc dòng khung. Firefox, Safari không có thông điệp.
-  const frames = lines.filter((line) => /^\s*at /.test(line));
+  // Chỉ đọc dòng khung: Chrome mở đầu stack bằng thông điệp. Firefox, Safari: `f@url` hoặc chỉ có url.
+  const chromeFrames = lines.filter((line) => /^\s*at /.test(line));
+  const frames = chromeFrames.length > 0 ? chromeFrames : lines.filter((line) => /^\s*([^@\s:]*( code)?@)?[a-z][a-z0-9+.-]*:\/\//i.test(line));
   let first = true;
-  for (const line of frames.length > 0 ? frames : lines) {
+  for (const line of frames) {
     const match = FRAME.exec(line);
     const url = match && urlOf(match[1]!);
     if (!url) continue;
@@ -64,6 +65,8 @@ export function appFrame(stack: unknown, origin: string): Position {
 }
 
 const field = (value: unknown, name: "name" | "stack"): unknown => (typeof value === "object" && value !== null ? (value as Error)[name] : undefined);
+/** Vị trí của lỗi tải trang là của lỗi gốc: file tải được nhưng ném lúc chạy thì có, không tải được thì không. */
+const loadFailure = (error: PageLoadError, origin: string): Found => found("asset_failed", appFrame(field(error.cause, "stack"), origin).at);
 const found = (code: ClientErrorCode, at: string | undefined): Found => (at === undefined ? { code } : { code, at });
 
 export interface WindowError {
@@ -80,33 +83,37 @@ export function fromWindowError({ message, filename, lineno, colno, error }: Win
   if (!filename && message.startsWith("Script error")) return null;
   const file = urlOf(filename);
   if (file && file.origin !== origin) return null;
+  if (error instanceof PageLoadError) return loadFailure(error, origin);
   const frame = appFrame(field(error, "stack"), origin);
   if (!file && frame.foreign) return null;
-  return found(error instanceof PageLoadError ? "asset_failed" : "script_error", frame.at ?? (file ? atOf(file, lineno, colno) : undefined));
+  return found("script_error", frame.at ?? (file ? atOf(file, lineno, colno) : undefined));
 }
 
 export function fromRejection(reason: unknown, origin: string): Found | null {
   if (field(reason, "name") === "AbortError") return null;
+  if (reason instanceof PageLoadError) return loadFailure(reason, origin);
   const frame = appFrame(field(reason, "stack"), origin);
   if (frame.foreign) return null;
-  return found(reason instanceof PageLoadError ? "asset_failed" : "promise_rejected", frame.at);
+  return found("promise_rejected", frame.at);
 }
 
 /**
- * Lỗi error boundary của router bắt được. `matchErrors` là lỗi `beforeLoad`/loader đang giữ ở các match: router cũng ném chúng vào
- * boundary nhưng đó không phải lỗi vẽ (thường là mạng).
+ * Lỗi error boundary của router bắt được, gồm cả lỗi `beforeLoad`: các guard tự nuốt lỗi mạng, nên thứ lọt tới đây là app hỏng và
+ * người dùng không thấy được màn hình.
  */
-export function fromCaught(error: unknown, matchErrors: readonly unknown[], origin: string): Found | null {
+export function fromCaught(error: unknown, origin: string): Found | null {
   if (error instanceof ToolAccessDenied || error instanceof AdminOnlyDenied) return null;
-  const at = appFrame(field(error, "stack"), origin).at;
-  if (error instanceof PageLoadError) return found("asset_failed", at);
-  return matchErrors.includes(error) ? null : found("render_failed", at);
+  if (error instanceof PageLoadError) return loadFailure(error, origin);
+  return found("render_failed", appFrame(field(error, "stack"), origin).at);
 }
 
-/** Tool của màn đang mở. Trang cấu hình tính cho tool của nó, khu Quản trị là `admin`, còn lại và đường lạ là `app`. */
-export function toolOfScreen(matches: ReadonlyArray<{ readonly routeId: string; readonly status: string }>): string {
+/**
+ * Tool của màn đang mở. Trang cấu hình tính cho tool của nó, khu Quản trị là `admin`, còn lại và đường lạ là `app`. Đường lạ dưới một
+ * route có thật (`/todo/x`) vẫn có match của route đó; router đánh dấu bằng `_notFound`, `status` vẫn là `success`.
+ */
+export function toolOfScreen(matches: ReadonlyArray<{ readonly routeId: string; readonly status: string; readonly _notFound?: boolean | undefined }>): string {
   const id = matches.at(-1)?.routeId;
-  if (id === undefined || !(id in ROUTE_USAGE) || matches.some((m) => m.status === "notFound")) return "app";
+  if (id === undefined || !(id in ROUTE_USAGE) || matches.some((m) => m._notFound || m.status === "notFound")) return "app";
   const area = id.split("/")[1] ?? "";
   return ROUTE_USAGE[id] ?? (area === "admin" || Object.values(ROUTE_USAGE).some((tool) => tool === area) ? area : "app");
 }

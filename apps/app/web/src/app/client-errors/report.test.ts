@@ -1,6 +1,9 @@
+import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 import { PageLoadError } from "../../shared/router/lazy-pages.ts";
 import { AdminOnlyDenied, ToolAccessDenied } from "../../shared/router/tool-guard.ts";
+import { queryClient } from "../query-client.ts";
+import { routeTree } from "../router.tsx";
 import { ROUTE_USAGE } from "../usage/screen.ts";
 import { appFrame, createReporter, fromCaught, fromRejection, fromWindowError, toolOfScreen, type ClientError, type ErrorSession } from "./report.ts";
 
@@ -22,6 +25,9 @@ describe("vị trí trong file JS của app", () => {
   it("bỏ qua khung không phải file đã build; thông điệp không bao giờ thành vị trí", () => {
     expect(appFrame(`Error: x\n    at ${ORIGIN}/khong-bam.js:1:1\n    at f (${FILE}:12:345)`, ORIGIN)).toEqual({ foreign: false, at: AT });
     expect(appFrame(`Error: xem ${FILE}:9:9\n    at <anonymous>:1:1`, ORIGIN)).toEqual({ foreign: false });
+    expect(appFrame(`Error: xem ${FILE}:9:9`, ORIGIN)).toEqual({ foreign: false });
+    expect(appFrame(`Error: a@b ${FILE}:9:9`, ORIGIN)).toEqual({ foreign: false });
+    expect(appFrame(`${FILE}:12:345`, ORIGIN)).toEqual({ foreign: false, at: AT });
     expect(appFrame(undefined, ORIGIN)).toEqual({ foreign: false });
   });
 
@@ -41,8 +47,8 @@ describe("window.error và unhandledrejection", () => {
     expect(fromWindowError({ ...event, filename: "" }, ORIGIN)).toEqual({ code: "script_error" });
     expect(fromRejection(chrome(FILE), ORIGIN)).toEqual({ code: "promise_rejected", at: AT });
     expect(fromRejection("bi-mat", ORIGIN)).toEqual({ code: "promise_rejected" });
-    const load = Object.assign(new PageLoadError(null), { stack: chrome(FILE).stack });
-    expect(fromRejection(load, ORIGIN)).toEqual({ code: "asset_failed", at: AT });
+    expect(fromRejection(new PageLoadError(chrome(FILE)), ORIGIN)).toEqual({ code: "asset_failed", at: AT });
+    expect(fromRejection(new PageLoadError(withStack(`TypeError: Failed to fetch dynamically imported module: ${FILE}`)), ORIGIN)).toEqual({ code: "asset_failed" });
   });
 
   it("không báo ResizeObserver, AbortError, lỗi ngoài app, Script error.", () => {
@@ -66,16 +72,14 @@ describe("window.error và unhandledrejection", () => {
 
 describe("lỗi boundary bắt được", () => {
   it("lỗi vẽ → render_failed, file trang không tải được → asset_failed", () => {
-    expect(fromCaught(chrome(FILE), [], ORIGIN)).toEqual({ code: "render_failed", at: AT });
-    expect(fromCaught(null, [], ORIGIN)).toEqual({ code: "render_failed" });
-    expect(fromCaught(new PageLoadError(null), [], ORIGIN)?.code).toBe("asset_failed");
+    expect(fromCaught(chrome(FILE), ORIGIN)).toEqual({ code: "render_failed", at: AT });
+    expect(fromCaught(null, ORIGIN)).toEqual({ code: "render_failed" });
+    expect(fromCaught(new PageLoadError(null), ORIGIN)?.code).toBe("asset_failed");
   });
 
-  it("lỗi có chủ đích và lỗi của beforeLoad/loader không phải lỗi vẽ", () => {
-    const loader = new TypeError("Failed to fetch");
-    expect(fromCaught(loader, [undefined, loader], ORIGIN)).toBeNull();
-    expect(fromCaught(new ToolAccessDenied("todo"), [], ORIGIN)).toBeNull();
-    expect(fromCaught(new AdminOnlyDenied("todo"), [], ORIGIN)).toBeNull();
+  it("lỗi có chủ đích (không có quyền) không báo", () => {
+    expect(fromCaught(new ToolAccessDenied("todo"), ORIGIN)).toBeNull();
+    expect(fromCaught(new AdminOnlyDenied("todo"), ORIGIN)).toBeNull();
   });
 });
 
@@ -91,6 +95,15 @@ describe("toolOfScreen", () => {
     for (const id of ["/account", "/account/ai-key", "/login", "/invite/$token", "__root__", "/khong-co"]) expect([id, at(id)]).toEqual([id, "app"]);
     expect(at("/todo", "notFound")).toBe("app");
     expect(toolOfScreen([])).toBe("app");
+  });
+
+  it("match thật của router: đường lạ là app, kể cả dưới route có thật", async () => {
+    const toolAt = async (path: string) => {
+      const router = createRouter({ routeTree, context: { queryClient }, history: createMemoryHistory({ initialEntries: [path] }) });
+      await router.load();
+      return toolOfScreen(router.state.matches);
+    };
+    expect([await toolAt("/todo"), await toolAt("/todo/xyz"), await toolAt("/khong-co")]).toEqual(["todo", "app", "app"]);
   });
 
   it("mọi route đã khai đều ra một tool server nhận", () => {

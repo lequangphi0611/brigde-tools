@@ -185,6 +185,9 @@ Không có màn hình.
 - `jira_failed:timeout` cũng gồm lần app tự hết hạn chờ khi đọc nhiều ticket.
 - Vị trí trong file JS chỉ đọc được khi có bản build đúng phiên bản; `lastAt` cho biết lúc đó đang chạy bản nào.
 
+- `promise_rejected` không kèm vị trí có thể đến từ tiện ích trình duyệt, không chắc là lỗi của app.
+- `asset_failed` kèm vị trí là file tải được nhưng hỏng lúc chạy; không kèm vị trí mới là không tải được (tab mở từ bản cũ, mất mạng).
+
 ## Câu hỏi mở
 Không.
 
@@ -205,3 +208,6 @@ Không.
 | 6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 1 must-fix (móc đọc signal của request làm đứt kết nối của request kế tiếp khi thân bị từ chối lúc chưa đọc), 3 should-fix, 3 nit. Đã sửa hết, thêm test trên server HTTP thật; phần sửa do orchestrator tự soát, chưa review lại |
 | 1f Phạm vi phần f | 2026-12-30 | Không màn hình: bỏ bước 2, 5b, 5c. advisor: bỏ qua — ADR-0086 đã chốt. Làm rõ: tool là tool của màn đang mở (tải file hỏng thì của trang đang mở tới; trang cấu hình tính cho tool đó); không báo ResizeObserver loop, AbortError, lỗi từ file ngoài app |
 | 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 8 test cho AC-11, AC-12, đỏ cả 8 vì web chưa báo. **Chưa khoá**, chờ user duyệt |
+| 4 Implement phần f | 2026-12-30 | `implementer` ở `34a77df1`: `apps/app/web/src/app/client-errors/` |
+| 6 Review phần f, vòng 1 | 2026-12-30 | Độc lập: `reviewer` — CHANGES_REQUESTED: 1 must-fix (lỗi code trong `beforeLoad` làm hỏng màn mà không báo), 1 should-fix (đường lạ dưới route có thật tính nhầm cho tool), 5 nit. Đã sửa cả hai và ba nit; chạy lại kịch bản của reviewer trên Chromium đúng hết. Để lại: phần chống báo hai mã chỉ có tác dụng ở bản dev nên không có test |
+| 6b Có gì mới | 2026-12-30 | `whats-new-writer`: không có note; orchestrator sửa câu chữ |
