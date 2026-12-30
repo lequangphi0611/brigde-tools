@@ -24,7 +24,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | ✅ (story còn mở, đóng ở 221f) | d9946dfa |
 | 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
 | 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
-| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | **kế tiếp** | |
+| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | đang làm (e2e nháp, chờ user duyệt khoá) | |
 | 6 | 221f báo trang web hỏng | Claude Code | chờ (2) | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |

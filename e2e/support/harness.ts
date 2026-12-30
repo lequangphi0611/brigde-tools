@@ -382,6 +382,21 @@ export interface SlackChannelSeed {
   isExtShared?: boolean | null;
 }
 
+/** 220: số đếm lượt dùng của một người, một tool, một ngày VN. */
+export interface UsageDay {
+  day: string;
+  userId: number;
+  tool: string;
+  opens: number;
+  actions: number;
+}
+/** 220: số người dùng cùng lúc cao nhất của một ngày VN, `at` là giờ đạt số đó. */
+export interface UsagePeak {
+  day: string;
+  users: number;
+  at: string;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -883,6 +898,12 @@ export class Harness {
     const res = await this.api.post("/__test__/slack-catchup/memos", { data: memo });
     pushOk(res, "POST /__test__/slack-catchup/memos");
     return ((await res.json()) as { id: number }).id;
+  }
+  /** 220: mọi số đếm lượt dùng từ lần `reset` gần nhất, mới nhất trước. */
+  async usage(): Promise<{ days: UsageDay[]; peaks: UsagePeak[] }> {
+    const res = await this.api.get("/__test__/usage");
+    pushOk(res, "GET /__test__/usage");
+    return res.json();
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

@@ -105,7 +105,7 @@ Scenario: AC-12 Báo hỏng thì im lặng
 | AC-4, AC-8 | unit | `apps/app/src/server/monitoring/usage-api.test.ts` | b |
 | AC-5, AC-6 | unit | `apps/app/src/contexts/monitoring/application/record-usage.test.ts` | b |
 | AC-7 | unit | `apps/app/src/server/monitoring/usage-api.test.ts`, `apps/app/src/contexts/monitoring/application/record-usage.test.ts` | b |
-| AC-9 – AC-12 | e2e | phần `f` viết và khoá | f |
+| AC-9 – AC-12 | e2e | `e2e/specs/220-usage-counts.spec.ts` | f |
 
 ## Hợp đồng API
 `POST /api/usage` — `{ tool: "app", access: "self" }`, `Content-Type: application/json`, trần thân 256 byte.
@@ -170,3 +170,5 @@ Không.
 | 4 Implement | 2026-12-29 | Orchestrator tự viết (không giao `implementer`): context `monitoring`, migration 0053, route, móc đếm, harness, luật L20 |
 | 5 Verify | 2026-12-29 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, migration xanh. e2e do CI của PR #59 chạy |
 | 6 Review | 2026-12-29 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 2 must-fix (thiếu cờ ở `status/checks`; gỡ board và sửa quy tắc đóng ở khu Quản trị vẫn bị đếm), 3 should-fix, 4 nit. Đã sửa hết ở `81071972`; phần sửa do orchestrator tự soát, chưa review lại |
+| 1f Phạm vi phần f | 2026-12-30 | Không màn hình: bỏ bước 2, 5b, 5c. advisor: bỏ qua — ADR-0086 đã chốt cách đo. Mốc trước khi làm: CI của PR #59 xanh ở `f36bce35`. Làm rõ: 5 phút của AC-11 tính từ lúc rời tab hoặc cửa sổ mất focus; trang bị chặn vì thiếu quyền không tính; đóng khung đọc không tính, mở lại hay chuyển sang issue khác thì tính |
+| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 16 test cho AC-9 – AC-12, đỏ cả 16 vì web chưa gửi tín hiệu. **Chưa khoá**: phiên auto chặn ghi `e2e/specs.lock.json`, chờ user |
