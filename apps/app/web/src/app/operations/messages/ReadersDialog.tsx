@@ -4,7 +4,7 @@ import { Dialog } from "../../../shared/ui/Dialog.tsx";
 import { More } from "../../../shared/ui/More.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import type { PersonDto, SentMessageDto } from "./api.ts";
-import { CopyButton } from "./CopyButton.tsx";
+import { CopyButton } from "../CopyButton.tsx";
 import { MessageQuote } from "./MessageQuote.tsx";
 import { readersCopy as copy, recallCopy, sentCopy } from "./message-copy.ts";
 import { correctionPeople, readersView } from "./sent-logic.ts";

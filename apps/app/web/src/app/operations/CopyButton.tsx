@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
-import { useCopy } from "../../../shared/lib/use-copy.ts";
-import { Button } from "../../../shared/ui/Button.tsx";
-import { composeCopy } from "./message-copy.ts";
-import styles from "./AdminMessagesPage.module.css";
+import { useCopy } from "../../shared/lib/use-copy.ts";
+import { Button } from "../../shared/ui/Button.tsx";
+import { composeCopy } from "./messages/message-copy.ts";
+import styles from "./Operations.module.css";
 
 interface CopyButtonProps {
   readonly label: string;
@@ -33,7 +33,7 @@ export function CopyButton({ label, testId, text, disabled = false, variant = "s
       </span>
       {ownBox ? (
         <textarea
-          className={styles.area}
+          className={styles.copyBox}
           readOnly
           rows={3}
           value={text}

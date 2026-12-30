@@ -1,36 +1,19 @@
-/* Trang Mức sử dụng (224). */
-.page { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
-.head, .section, .thresholds, .fields, .field { display: flex; flex-direction: column; min-width: 0; }
-.head, .section { gap: var(--space-3); }
-.page p, .page h2 { margin: 0; }
-.muted { color: var(--ink-muted); }
+/* Trang Mức sử dụng (224). Phần chung của nhóm Vận hành ở `../Operations.module.css`. */
+.thresholds, .fields, .field { display: flex; flex-direction: column; min-width: 0; }
 .error { color: var(--status-failed); }
-.block { display: block; }
-.head > span { align-self: flex-start; }
 
 .thresholds { gap: var(--space-2); align-items: flex-start; }
-.line, .actions, .lead, .sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.line, .sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .line { column-gap: var(--space-4); }
-.sub { max-width: 800px; color: var(--ink-muted); }
 .form { max-width: 100%; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
 .fields { gap: var(--space-4); margin: 0; padding: 0; border: 0; }
 .field { gap: var(--space-1); }
 .number { composes: control from "../../../shared/ui/TextControl.module.css"; }
 input.number { width: 72px; }
 
-.totals, .people { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .totals { max-width: 720px; }
-.totals thead th, .people thead th { color: var(--ink-muted); font-weight: 500; }
-.totals th, .totals td, .people th, .people td { padding: var(--space-2) var(--space-2) var(--space-2) 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
 .totals th:first-child { width: 37%; }
 .totals tbody th { font-weight: 400; }
-.nameColumn { width: 184px; }
-.name { font-weight: 400; }
-
-.lead { justify-content: space-between; align-items: flex-start; }
-.lead p { flex: 1 1 360px; }
-.toolLabel { display: none; color: var(--ink-muted); }
-.value { display: block; min-width: 0; }
 .state { display: block; }
 .cell[data-state="idle"] .state, .cell[data-state="not_started"] .state { color: var(--status-warning); }
 .cell[data-state="none"] .state, .cell[data-state="unused"] .state { color: var(--ink-muted); }
@@ -48,12 +31,7 @@ input.number { width: 72px; }
   .reason > :not(:first-child) { grid-column: 2; }
 }
 
-/* Cùng ngưỡng trang Nhắn tin: mỗi người một khối, tên tool bên trái, ẩn ô chưa cấp. */
+/* Cùng ngưỡng khối xếp dọc của `Operations.module.css`: ẩn ô chưa cấp. */
 @media (max-width: 1099px) {
-  .people, .people tbody, .people tr, .people th { display: block; }
-  .people thead, .people .blank, .people .cell[data-state="none"] { display: none; }
-  .people th, .people td { width: auto; padding: 0; border: 0; }
-  .people tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
-  .people .cell { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-2); margin-top: var(--space-2); }
-  .toolLabel { display: block; }
+  .people .blank, .people td[data-state="none"] { display: none; }
 }

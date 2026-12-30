@@ -4,6 +4,7 @@ import type { Thresholds } from "./api.ts";
 import { usageCopy } from "./usage-copy.ts";
 import { parseThreshold, THRESHOLD_LIMITS } from "./usage-logic.ts";
 import { useSaveThresholds, type SavedThresholds } from "./use-usage.ts";
+import ops from "../Operations.module.css";
 import styles from "./UsagePage.module.css";
 
 const copy = usageCopy.form;
@@ -49,7 +50,7 @@ export function ThresholdsBlock({ thresholds, updatedAt }: ThresholdsBlockProps)
         />
       ) : (
         <div className={styles.line}>
-          <p className={`${styles.muted} t-body`}>{usageCopy.thresholds(current.startDays, current.idleDays)}</p>
+          <p className={`${ops.muted} t-body`}>{usageCopy.thresholds(current.startDays, current.idleDays)}</p>
           <span ref={editButton}>
             <Button
               variant="ghost"
@@ -110,13 +111,13 @@ function ThresholdsForm({ thresholds, onSaved, onCancel }: ThresholdsFormProps) 
       <fieldset className={styles.fields} disabled={save.isPending}>
         <Field text={copy.start} limits={THRESHOLD_LIMITS.startDays} inputRef={startRef} value={start} onChange={setStart} invalid={invalid.start} testId="usage-start-days" errorTestId="usage-start-error" />
         <Field text={copy.idle} limits={THRESHOLD_LIMITS.idleDays} inputRef={idleRef} value={idle} onChange={setIdle} invalid={invalid.idle} testId="usage-idle-days" errorTestId="usage-idle-error" />
-        <p className={`${styles.muted} t-meta`}>{copy.note}</p>
+        <p className={`${ops.muted} t-meta`}>{copy.note}</p>
         {save.isError ? (
           <p className={`${styles.error} t-meta`} role="alert" data-testid="usage-thresholds-error">
             {copy.failed}
           </p>
         ) : null}
-        <div className={styles.actions}>
+        <div className={ops.actions}>
           <Button variant="primary" type="submit" data-testid="usage-thresholds-save">
             {save.isPending ? copy.saving : copy.save}
           </Button>
@@ -157,7 +158,7 @@ function Field({ text, limits, inputRef, value, onChange, invalid, testId, error
           {copy.error(limits.min, limits.max)}
         </p>
       ) : (
-        <p id={`${id}-help`} className={`${styles.muted} t-meta`}>
+        <p id={`${id}-help`} className={`${ops.muted} t-meta`}>
           {copy.hint(limits.min, limits.max)}
         </p>
       )}

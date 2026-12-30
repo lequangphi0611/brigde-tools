@@ -12,7 +12,7 @@ import { ToolTotalsTable } from "./ToolTotalsTable.tsx";
 import { usageCopy as copy } from "./usage-copy.ts";
 import { notEnoughText, summaryText } from "./usage-logic.ts";
 import { useUsage } from "./use-usage.ts";
-import styles from "./UsagePage.module.css";
+import ops from "../Operations.module.css";
 
 /** `/admin/usage` (224): ai chưa bắt đầu, ai lâu không dùng, ai đang dùng. */
 export function UsagePage() {
@@ -39,8 +39,8 @@ function Overview({ overview, updatedAt, refreshError }: { readonly overview: Us
   const navigate = useNavigate();
   const notEnough = notEnoughText(overview);
   return (
-    <div className={styles.page}>
-      <div className={styles.head}>
+    <div className={ops.page}>
+      <div className={ops.head}>
         {refreshError ? (
           <StatusBadge tone="warning" role="status" data-testid="usage-refresh-error">
             {copy.refreshError}
@@ -49,7 +49,7 @@ function Overview({ overview, updatedAt, refreshError }: { readonly overview: Us
         <p className="t-title-page" data-testid="usage-summary">
           {summaryText(overview)}
         </p>
-        <p className={`${styles.muted} t-body`}>{copy.definition}</p>
+        <p className={`${ops.muted} t-body`}>{copy.definition}</p>
         <ThresholdsBlock thresholds={overview.thresholds} updatedAt={updatedAt} />
       </div>
       {notEnough !== null ? (

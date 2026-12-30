@@ -6,7 +6,7 @@ import { tools as registry } from "../../tool-registry.ts";
 import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
 import type { AudiencesDto, MessageLevel } from "./api.ts";
 import { bodyCount, MAX_BODY_CHARS, MAX_BODY_LABEL, matchPeople, skippedSentence, toOptions, type ToMode } from "./compose-logic.ts";
-import { CopyButton } from "./CopyButton.tsx";
+import { CopyButton } from "../CopyButton.tsx";
 import { composeCopy as copy } from "./message-copy.ts";
 import type { Compose } from "./use-compose.ts";
 import styles from "./AdminMessagesPage.module.css";
