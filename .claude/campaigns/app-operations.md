@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 8b (225b, duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 8c (226b, duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -30,12 +30,12 @@ Mọi mục chạy bằng `/feature <số>`.
 | | **Đợt 2: nhìn thấy và báo được** | | | |
 | 7 | 223b nhắn tin | duet | ✅ (story còn mở, đóng ở 223f) | 7786f756 |
 | 8a | 224b API trang Mức sử dụng | duet | ✅ (story còn mở, đóng ở 224f) | ff1f37e |
-| 8b | 225b API trang Lỗi (dùng lại port `AccountDirectory` của 224) | duet | **kế tiếp** | |
-| 8c | 226b API trang Tốc độ (đọc "Để 226 lưu ý" trong spec 223) | duet | chờ | |
-| 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224) | duet | chờ (8) | |
+| 8b | 225b API trang Lỗi | duet | ✅ (story còn mở, đóng ở 225f) | 9d657141 |
+| 8c | 226b API trang Tốc độ (đọc "Để 226 lưu ý" trong spec 223) | duet | **kế tiếp** | |
+| 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225) | duet | chờ (8) | |
 | 10 | 223f (đọc "Để phần `f` lưu ý" trong spec 223) | Claude Code | chờ mục duet của đợt 2 | |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | chờ (8, 10) | |
-| 12 | 225f | Claude Code | chờ (8, 10) | |
+| 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
 | 13 | 226f | Claude Code | chờ (8, 10) | |
 | 14 | 227f | Claude Code | chờ (9, 11–13) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
@@ -49,7 +49,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. 224b xong. Phiên duet gõ `/campaign resume app-operations` để làm 225b.
+Không hẹn. 225b xong. Phiên duet gõ `/campaign resume app-operations` để làm 226b.
 
 ## Cần user xác nhận cuối chiến dịch
 - 223: "mọi người dùng một tool" là mọi người được cấp tool đó, kể cả chưa dùng lần nào, và cả admin khác.
@@ -64,6 +64,12 @@ Không hẹn. 224b xong. Phiên duet gõ `/campaign resume app-operations` để
 - 224: thêm nhóm "Chưa xếp" (canvas chưa có) cho người mới được cấp, chưa đủ số liệu, admin chưa dùng gì, và người không có tool nào.
 - 224: tài khoản đang khoá không có trong trang và không có trong số đếm. Admin tính là được cấp mọi tool.
 - 224: hai mốc chỉnh trong khoảng 1–90 ngày và 7–180 ngày, chung cho mọi admin. "Dùng đều" cố định là từ 10 trong 30 ngày (theo canvas).
+- 225: sai token hay nhập sai trong lúc hệ ngoài liên quan đang hỏng thì tính cho hệ ngoài, không tính người đó sai. Có thể tính lây vài lỗi nhập sai thật xảy ra đúng lúc đó.
+- 225: hệ ngoài coi là có sự cố khi từ hai người gặp lỗi gần nhau, hoặc một người gặp kéo dài từ 5 phút. Một lần chập chờn của một người chỉ được đếm.
+- 225: canvas ghi "chưa dùng lại được", trang sẽ chỉ nói lần cuối gặp lỗi lúc nào, vì app không ghi lúc người ta làm được việc. Cũng không nói hệ ngoài "đã ổn".
+- 225: danh sách người gặp lặp lại có thêm "bao nhiêu người khác cùng gặp" (canvas chưa có), và gồm cả lỗi của app chứ không riêng nhập sai.
+- 225: trang của một người chỉ xem được hôm nay, không chọn ngày khác.
+- Đề xuất sửa nhỏ ở 221: tài khoản GitHub của app bị thiếu quyền lúc người dùng bấm thì đang ghi là lỗi của app; nên ghi là GitHub như lúc quét. Chưa sửa vì điểm 221 đã duyệt nói token GitHub bị từ chối là lỗi của người đó, mà app chỉ có tài khoản GitHub chung.
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
