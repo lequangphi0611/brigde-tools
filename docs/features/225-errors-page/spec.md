@@ -124,8 +124,16 @@ Scenario: AC-12 Trang lỗi của một người (phần f)
   Then trang nói chưa chắc hoa-le sai, và đặt từng lần cạnh khoảng thời gian Jira lỗi
 
 Scenario: AC-13 Soạn tin (phần f)
-  When admin bấm "Báo N người" ở một hệ ngoài, hoặc "Soạn tin" ở trang của một người
+  When admin bấm "Báo N người" ở một hệ ngoài có sự cố trong hôm nay (đang diễn ra hoặc đã qua), hoặc "Soạn tin" ở trang của một người
   Then hộp soạn tin mở với đúng những người đó, trừ chính admin và tài khoản khoá, mức Quan trọng và nội dung gợi ý sửa được
+  When hệ ngoài hôm nay chỉ có lỗi lẻ tẻ, không thành sự cố
+  Then không có nút "Báo N người"
+
+Scenario: AC-14 Menu (phần f)
+  When admin mở nhóm Vận hành
+  Then mục Lỗi nằm giữa Mức sử dụng và Nhắn tin, và sáng ở cả trang Lỗi lẫn trang lỗi của một người
+  When member mở app
+  Then không thấy mục Lỗi
 ```
 
 | AC | Khoá bằng | File | Phần |
@@ -134,7 +142,7 @@ Scenario: AC-13 Soạn tin (phần f)
 | AC-4 – AC-8 | unit | `apps/app/src/contexts/monitoring/application/error-overview.test.ts` | b |
 | AC-8, AC-9 | unit | `apps/app/src/server/monitoring/error-overview-api.test.ts` | b |
 | AC-2 (chu kỳ quét thật) | unit | `apps/app/src/composition-root.error-overview.wiring.test.ts` | b |
-| AC-10 – AC-13 | e2e | `e2e/specs/225-errors-page.spec.ts` | f |
+| AC-10 – AC-14 | e2e | `e2e/specs/225-errors-page.spec.ts` | f |
 
 ## Hợp đồng API
 Hai route `GET` của tool `admin`, `Cache-Control: no-store`. Giờ là ISO UTC.
@@ -234,7 +242,293 @@ PersonErrors = {
 - ADR: bổ sung 225 trong `docs/architecture/adr/0086-operations-metrics.md`.
 
 ## UI
-Theo canvas của epic, artboard "Lỗi" và "Lỗi của một người". Bước design của phần `f` chốt chi tiết; hai chỗ canvas khác dữ liệu ghi ở "Để phần `f` lưu ý".
+Canvas: https://claude.ai/artifact/JbDWs51sG8rtGY6538QUyN (20 artboard; cuối `project/app.css` là CSS gợi ý). Đường dẫn trang: `/admin/errors`, `/admin/errors/$userId`.
+
+Dữ liệu trên canvas là giả, giá trị "chỗ xảy ra" (route, `poll`, `translate`, `memo`) chỉ minh hoạ, đừng chép vào test. Chưa có artboard: trang của chính admin; đang tải, lỗi tải, tải lại lỗi ở trang của một người (cùng dáng trang Lỗi).
+
+### Menu và focus
+- **Mục menu:** nhãn Lỗi, sáng ở cả hai trang. Thứ tự trong nhóm Vận hành: Mức sử dụng, Lỗi, Nhắn tin.
+- **Icon:** tam giác cảnh báo 16px, nét 1,5 (cùng dáng `IconWarn`).
+- **`ROUTE_USAGE`** (`apps/app/web/src/app/usage/screen.ts`): thêm hai đường dẫn với giá trị `null`, không thì `screen.test.ts` đỏ.
+- **Mở trang của một người:** focus vào h1.
+- **Quay về trang Lỗi:** focus vào link "Xem từng lần" của người vừa xem; không còn thì vào h1.
+- **"Xem cả N dòng" / "Thu gọn":** `aria-expanded`, focus ở lại nút.
+- **"Xem tên", "Xem loại lỗi":** `More` (`<details>`), Enter hoặc Space để mở.
+- **Báo, soạn tin:** sang Nhắn tin, focus ở "Gửi tới" (có từ 224). Chỉ điền sẵn, chưa gửi.
+- **Chép xong:** focus ở lại nút, câu "Đã sao chép" có `role="status"`.
+- **Thử lại:** tải xong mà nút biến mất thì focus về h1.
+- **Tải lại** khi mở trang và khi quay lại tab; không tự chạy định kỳ.
+
+### Trang Lỗi: bố cục
+Từ trên xuống, các khối cách nhau `--space-8`:
+1. **Đầu trang:** huy hiệu lỗi cập nhật (nếu có), câu chính (`t-title-page`), câu "có nên nhắn ai" (`t-body`), dòng phụ. `incomplete` thì thêm `Notice` thường ngay dưới.
+2. **Ai gặp đi gặp lại một lỗi hôm nay:** Người dùng 184px, Tool 160px, Lỗi, Có thể vì, link 104px. Quá 10 dòng thì có nút "Xem cả N dòng". Hôm nay không có lỗi thì ẩn khối.
+3. **Lỗi hôm nay đến từ đâu:** Nguồn 184px; Số người, Hôm nay, 7 ngày mỗi cột 88px; Nên làm gì. Trong ô cuối: câu, nút báo, rồi hai `More` cạnh nhau, cái nào mở thì chiếm cả hàng.
+4. **Lỗi hay xảy ra lúc nào:** lưới ngày × giờ, trong ô in số.
+   - Dưới 900px thì xoay lại: giờ là hàng, ngày là cột.
+   - Hiện 8h–18h, nới ra nếu có lỗi ngoài khoảng đó.
+   - Mức đậm `ceil(3 × số / số lớn nhất)`, nền `color-mix(in srgb, var(--status-failed) mức × 13%, var(--surface-1))`, chữ `--ink`.
+   - Lưới `aria-hidden`, kèm danh sách `sr-only` cho từng ngày.
+
+Bảng dưới 1100px thành khối có nhãn 120px, như trang Mức sử dụng. Mọi nút trên hai trang là loại phụ.
+
+### Trang Lỗi: câu chính
+Số so sánh của mỗi nguồn là `today − unattributed`; "quá nửa" là lớn hơn nửa tổng các số đó. Nguồn chiếm toàn bộ thì thay "phần lớn" bằng "đều".
+
+| Khi | Câu |
+|---|---|
+| Hệ ngoài quá nửa, đúng 1 sự cố đang diễn ra | 24 lỗi hôm nay, phần lớn vì Jira lỗi từ 16:20 |
+| Như trên, sự cố đã qua | …phần lớn vì Jira lỗi từ 16:20 tới 17:11 |
+| Hệ ngoài quá nửa, không có sự cố hoặc có từ 2 | …phần lớn vì Jira |
+| App quá nửa | …phần lớn là lỗi của app |
+| `input` quá nửa | …phần lớn là thao tác bị từ chối |
+| Không nguồn nào quá nửa | 6 lỗi hôm nay, không nguồn nào chiếm quá nửa |
+| Có lỗi việc nền | 197 lỗi hôm nay, lỗi có người gặp phần lớn vì AI lỗi từ 09:05 tới 10:52 |
+| Toàn việc nền | N lỗi hôm nay, đều là việc app tự chạy |
+| Hôm nay không có | Hôm nay chưa có lỗi nào |
+| Cả 7 ngày không có | 7 ngày qua chưa có lỗi nào |
+
+Giờ của hôm qua: "22:10 hôm qua"; xa hơn: "22:10 ngày 28/12".
+
+### Trang Lỗi: câu "có nên nhắn ai"
+Ghép theo thứ tự bảng, cách nhau một dấu cách. Chính admin và tài khoản khoá không được tính vào các câu "Nên hỏi thăm".
+
+| Khi | Câu |
+|---|---|
+| Một hệ đang lỗi, `directPeople` ≥ 2, có người nhận | Nên báo 11 người đang bị Jira ảnh hưởng. |
+| Nhiều hệ đang lỗi | Nên báo những người đang bị Jira và AI ảnh hưởng. |
+| Sự cố AI hôm nay có mã đầu là `ai_failed:key_rejected` | Cần kiểm tra key AI chung. |
+| `repeated` có `kind=input`, `outage=null`, `othersToday=0`, `duringOutage=0`, 1–3 người | Nên hỏi thăm nam-tran. (nhiều người thì cách nhau dấu phẩy) |
+| Như trên, từ 4 người | Nên hỏi thăm 5 người gặp lỗi riêng. |
+| Không có gì | Chưa có ai cần nhắn ngay. |
+
+### Trang Lỗi: cột "Có thể vì"
+| Khi | Dòng chính | Dòng phụ |
+|---|---|---|
+| `system`, `web` | Lỗi của app | Không phải do người này. |
+| `outage=jira`, trùng hết | Jira lỗi cùng lúc | Trùng cả 5 lần. |
+| `outage=jira`, trùng một phần | Jira lỗi cùng lúc | Trùng 4 trong 5 lần. |
+| `othersToday` > 0 | Nguyên nhân chung | 9 người khác cũng gặp hôm nay. |
+| `outage=null`, `duringOutage` > 0 | Chưa rõ | Chỉ 2 trong 5 lần trùng lúc hệ ngoài lỗi. |
+| Còn lại | Vấn đề riêng | Hôm nay chưa ai khác gặp. |
+
+### Trang Lỗi: cột "Nên làm gì"
+Mỗi hệ hiện tối đa 3 sự cố gần nhất. Nút "Báo N người" chỉ có khi hệ đó có sự cố trong hôm nay và còn người nhận.
+
+| Khi | Câu |
+|---|---|
+| Đang lỗi | Đang lỗi từ 16:20, gần nhất lúc 17:11. |
+| Đã qua | Lỗi từ 16:20 tới 17:11. Từ đó chưa ai gặp lại, nhưng app không biết chắc Jira đã chạy lại chưa. |
+| Không có sự cố, có người gặp | Lẻ tẻ, chưa thành sự cố. Chưa cần báo ai. |
+| Không có sự cố, chỉ việc nền | Chưa thành sự cố. |
+| `ai_failed:key_rejected` | Key AI chung bị từ chối: thay key ở [Cài đặt AI]. (link `/admin/ai-settings`) |
+| `ai_failed:timeout` | AI trả lời quá lâu, không phải do key. |
+| Hệ ngoài, có việc nền | 12 lần là việc app tự chạy, không biết ai bị ảnh hưởng. / Cả 96 lần là việc app tự chạy, không biết ai bị ảnh hưởng. |
+| `input` | Nhập chưa đúng, dữ liệu vừa đổi, hoặc token của họ hết hạn. |
+| `input`, có người lặp lại | thêm: Người cần hỏi thăm có ở danh sách trên. |
+| `input`, không ai lặp lại | thêm: Chưa cần làm gì, chưa ai gặp một lỗi từ 3 lần. |
+| `app` | Cần người viết app sửa. Mở ra để chép rồi gửi họ. |
+| `app`, có việc nền | thêm: 1 lần là việc app tự chạy, không của ai. |
+| `today` = 0 | Hôm nay không có. |
+
+### Trang Lỗi: copy cố định
+Tên tool lấy từ registry; `app` hiện "Toàn app".
+
+| Chỗ | Chữ |
+|---|---|
+| Mục menu, h1 | Lỗi / Lỗi |
+| Tên nguồn | GitHub, Jira, Slack, AI, Thao tác bị từ chối, Lỗi của app |
+| Dòng phụ đầu trang | Chỉ ghi mã lỗi, không ghi nội dung. |
+| `incomplete` | **Số thật cao hơn số ở trang này** / Trong 7 ngày qua có người gặp quá nhiều lỗi trong một ngày. App chỉ giữ chi tiết 300 dòng đầu của mỗi người mỗi ngày. |
+| Tiêu đề khối 2 | Ai gặp đi gặp lại một lỗi hôm nay |
+| Phụ khối 2 | Gặp cùng một lỗi từ 3 lần trong hôm nay. App chỉ biết lần cuối gặp lúc nào, không biết họ đã qua được chưa. |
+| Cột khối 2 | Người dùng, Tool, Lỗi, Có thể vì, (sr-only) Chi tiết |
+| Dưới tên lỗi | 5 lần, lần cuối lúc 17:12 |
+| Link / `aria-label` | Xem từng lần / Xem từng lần lỗi của hoa-le |
+| Nút khối 2 | Xem cả 13 dòng / Thu gọn |
+| Khối 2 trống | Hôm nay chưa ai gặp một lỗi từ 3 lần. |
+| Tiêu đề khối 3 | Lỗi hôm nay đến từ đâu (hôm nay 0 lỗi: Lỗi 7 ngày qua đến từ đâu) |
+| Phụ khối 3 | Số lỗi là số lần. Một lần hệ ngoài hỏng có thể thành nhiều lần ở cùng một người, nên nhìn số người trước. |
+| Cột khối 3 | Nguồn, Số người, Hôm nay, 7 ngày, Nên làm gì |
+| Nút báo / `aria-label` | Báo 11 người / Báo 11 người bị Jira ảnh hưởng |
+| Mở danh sách | Xem tên 11 người / Xem 3 loại lỗi |
+| Sau tên (tên là link sang trang của người đó) | (bạn) / (đã khoá) |
+| Dưới tên của Jira | Gồm cả người chỉ mở Worklog Assistant: app tự đọc Jira để nhắc log giờ. |
+| Một loại lỗi | Jira không trả lời kịp / Worklog Assistant, 9 lần, 7 người, gần nhất lúc 17:08 / mã / chỗ xảy ra |
+| Loại lỗi không của ai | …, 96 lần, việc app tự chạy, gần nhất lúc 07:40 |
+| Loại lỗi chỉ 1 lần | "lúc 10:05" thay cho "gần nhất lúc" |
+| Lỗi của app, thêm giờ (AC-11) | Bắt đầu lúc 08:14, 10:20 |
+| `moreErrors` | Còn 5 loại lỗi khác, ít lần hơn, không hiện ở đây. |
+| Nút chép | Chép để gửi người viết app → Đã sao chép; máy không chép được: câu sẵn có của `CopyButton` |
+| Tiêu đề khối 4 | Lỗi hay xảy ra lúc nào |
+| Câu khối 4 | 65 lỗi trong 7 ngày. Nhiều nhất từ 16:00 tới trước 18:00: 42 lỗi. |
+| Khối 4, không rõ giờ (dưới 10 lỗi, hoặc 2 giờ liền cao nhất chưa tới nửa) | 65 lỗi trong 7 ngày. Chưa thấy giờ nào nhiều hẳn. |
+| Phụ khối 4 | Lỗi lặp lại tính vào giờ của lần đầu. Ô trống là không có lỗi, hoặc hôm đó app chưa bắt đầu ghi lỗi. |
+| sr-only từng ngày | T3 29/12: 15 lỗi. 8 giờ 2 lỗi, 9 giờ 1 lỗi, … / T2 28/12: không có lỗi. |
+| Trang trống | Có người báo app lỗi mà ở đây không thấy: có thể họ chưa đăng nhập, hoặc máy họ không kết nối được tới app. Hai trường hợp đó app không ghi được. |
+| Đang tải | Đang tải số liệu… |
+| Lỗi tải | **Không tải được số liệu** / Kiểm tra app còn chạy rồi thử lại. / Thử lại |
+| Tải lại lỗi | Chưa cập nhật được. Đang hiện số liệu của lần tải trước. |
+
+### Trang Lỗi: nội dung chép
+Không có tên người. Mã lạ thì bỏ phần trong ngoặc. Có `moreErrors` thì thêm dòng cuối: `Còn 5 loại lỗi khác không có trong danh sách này.`
+```
+Lỗi của Bridge Tools, ngày 30/12/2026
+1. render_failed (Màn hình không hiện được)
+   Tool: Todo (todo)
+   Chỗ: pages-C1a2B3d4.js:14:8812
+   Số lần: 3, số người: 2
+   Lúc (giờ VN): 08:14, 10:20; lần cuối 10:31
+2. backup_failed:busy (Sao lưu hỏng vì dữ liệu đang bận)
+   Tool: Toàn app (app)
+   Chỗ: backup
+   Số lần: 1, việc app tự chạy
+   Lúc (giờ VN): 03:00
+```
+
+### Trang lỗi của một người
+Từ trên xuống: `Lỗi / Lỗi của hoa-le hôm nay` ("Lỗi" là link về), câu kết luận, lời khuyên, nút soạn tin, bảng từng lần (Lúc, Tool, Lỗi).
+
+Dòng liền nhau cùng sự cố nằm dưới một dải (`--status-failed-bg`). Ghép dòng với sự cố theo `outage` cùng hệ và giờ lệch tối đa 15 phút. Có `duringOutage` > 0 mà mọi `outage` là null thì viết "một hệ ngoài", không đoán tên.
+
+| Khi | Câu kết luận |
+|---|---|
+| Mọi lần trùng sự cố | Chưa chắc hoa-le làm sai: cả 5 lần lỗi hôm nay đều trùng lúc Jira lỗi |
+| Như trên, 1 lần | Chưa chắc hoa-le làm sai: lần lỗi hôm nay trùng lúc Jira lỗi |
+| Không có lỗi `input` ngoài sự cố, nhưng không phải lần nào cũng trùng | Cả 3 lần lỗi hôm nay đều không phải do binh-do (1 lần: Lần lỗi hôm nay không phải do binh-do) |
+| `duringOutage` = 0, có lỗi `input` | 5 lần lỗi hôm nay, không lần nào trùng lúc hệ ngoài lỗi |
+| Lẫn lộn | 5 trong 7 lần lỗi hôm nay không trùng lúc hệ ngoài lỗi (5 = `total − duringOutage`) |
+| Không có lỗi | Hôm nay chi-vu chưa gặp lỗi nào |
+
+| Lời khuyên, khi | Câu |
+|---|---|
+| Trùng hết, 1 sự cố, lỗi đầu sau giờ bắt đầu | Trước 16:20 hoa-le không gặp lỗi nào hôm nay. |
+| Sự cố đang diễn ra | hoa-le nằm trong 11 người bị Jira ảnh hưởng. Đã báo cả nhóm thì không cần nhắn riêng. |
+| Sự cố đã qua | Có thể nhắn hoa-le thử lại. |
+| Sau một trong hai câu trên | Khi Jira chạy lại mà hoa-le vẫn gặp lỗi này thì mới là vấn đề riêng. |
+| Có lỗi riêng | Nên hỏi nam-tran đang vướng gì ở Worklog Assistant. (tool nhiều lần nhất) |
+| Chỉ lỗi của app | Lỗi của app thì cần người viết app sửa. Chép lỗi ở trang Lỗi, mục Lỗi của app. |
+| Đang khoá (ẩn nút) | Tài khoản này đang khoá nên không nhận được tin. |
+| Chính admin (ẩn nút) | Đây là tài khoản của bạn. |
+| Không có lỗi (ẩn nút) | chi-vu báo lỗi mà ở đây không thấy: có thể chi-vu chưa đăng nhập, hoặc máy của chi-vu không kết nối được tới app. Hai trường hợp đó app không ghi được. |
+
+| Chỗ khác | Chữ |
+|---|---|
+| Nút | Soạn tin cho hoa-le |
+| Tiêu đề bảng | Từng lần lỗi, cạnh lúc hệ ngoài lỗi / không có sự cố: Từng lần lỗi hôm nay |
+| Dải sự cố | Jira đang lỗi từ 16:20, gần nhất lúc 17:11 / Jira lỗi từ 16:20 tới 17:11 / phụ: 11 người bị ảnh hưởng |
+| Nhóm không trùng | Không trùng lúc hệ ngoài nào lỗi |
+| Dòng gộp | 09:10 – 09:17 / 3 lần |
+| Dòng `system`, `web` | thêm "Lỗi của app" |
+| 404 | **Không tìm thấy người này** / Đường dẫn có thể sai, hoặc tài khoản không còn. / Về trang Lỗi |
+| Đang tải, lỗi tải, tải lại lỗi | cùng chữ với trang Lỗi |
+
+### Câu chữ cho mã lỗi
+Tra `code` đầy đủ, rồi tới phần trước dấu `:`, cuối cùng hiện nguyên mã bằng `t-code`. Mã máy luôn hiện ở "Xem loại lỗi" và trang của một người. Mã không có trong bảng hiện nguyên mã, không cần phủ hết trong story này.
+
+| Mã | Câu |
+|---|---|
+| `jira_failed:timeout` | Jira không trả lời kịp |
+| `jira_failed:network`, `:dns`, `:refused`, `:tls` | Không kết nối được tới Jira |
+| `jira_failed:http_429` | Jira bảo gọi chậm lại |
+| `jira_failed:http_NNN` | Jira báo lỗi NNN |
+| `jira_failed:redirect`, `:not_jira` | Địa chỉ Jira trả về trang khác, không phải Jira |
+| `jira_failed:incomplete` | Jira trả thiếu dữ liệu |
+| `jira_failed` | Gọi Jira không được |
+| `github_failed:timeout` | GitHub không trả lời kịp |
+| `github_failed:network` | Không kết nối được tới GitHub |
+| `github_failed:gh_not_found` | Máy chạy app thiếu công cụ gh |
+| `github_failed:not_authenticated` | Tài khoản GitHub chung mất đăng nhập |
+| `github_failed:scope_missing` | Tài khoản GitHub chung thiếu quyền |
+| `github_failed:project_not_found` | Không còn thấy board trên GitHub |
+| `github_failed` | Gọi GitHub không được |
+| `slack_failed:timeout` | Slack không trả lời kịp |
+| `slack_failed:slack_unreachable` | Không kết nối được tới Slack |
+| `slack_failed:slack_rate_limited` | Slack bảo gọi chậm lại |
+| `slack_failed` | Gọi Slack không được |
+| `ai_failed:timeout` | AI trả lời quá lâu |
+| `ai_failed:key_rejected` | `external`: Key AI chung bị từ chối; `input`: Key AI riêng bị từ chối |
+| `ai_failed:access_denied` | `external`: Key AI chung thiếu quyền; `input`: Key AI riêng thiếu quyền |
+| `ai_failed:rate_limited` | `external`: Key AI chung bị giới hạn hoặc hết hạn mức; `input`: Key AI riêng bị giới hạn hoặc hết hạn mức |
+| `ai_failed:unreachable` | Không kết nối được tới AI |
+| `ai_failed:bad_output` | AI trả về kết quả không dùng được |
+| `ai_failed` | `external`: Gọi AI không được; `system`: App không soạn được yêu cầu cho AI |
+| `needs_reentry` | Token Jira đã lưu không dùng được nữa |
+| `jira_check_failed:unauthorized`, `identity_check_failed:unauthorized`, `worklog_refused:unauthorized` | Jira không nhận token |
+| `jira_check_failed:forbidden`, `identity_check_failed:forbidden`, `worklog_refused:forbidden` | Jira báo không có quyền |
+| `worklog_refused:not_found` | Jira không tìm thấy ticket |
+| `worklog_refused:rejected` | Jira không nhận dòng log |
+| `jira_read_failed`, `jira_check_failed` + `:too_large`, `:too_many_issues`, `:too_many_worklogs` | Jira trả nhiều dữ liệu hơn giới hạn của app |
+| `not_connected`, `jira_url_not_set` | Chưa kết nối Jira |
+| `identity_mismatch`, `identity_linked_elsewhere` | Tài khoản Jira không khớp |
+| `lines_blocked` | Dòng log chưa đủ điều kiện để gửi |
+| `draft_changed`, `place_changed` | Dữ liệu vừa đổi ở tab khác |
+| `batch_in_progress`, `turn_in_progress` | Lần bấm trước chưa xong |
+| `future_date` | Log cho ngày chưa tới |
+| `invalid_input` | Dữ liệu gửi lên không hợp lệ |
+| `ai_unavailable:key_not_set`, `:key_needs_reentry` | Key AI chưa dùng được |
+| `ai_unavailable:shared_key_off` | Key AI chung đang tắt |
+| `translate_failed:key_unavailable` | Key AI chưa dùng được |
+| `translate_failed:key_rejected`, `:rate_limited` | như câu key AI riêng của `ai_failed` |
+| `translate_failed` | App không dịch được |
+| `token_invalid`, `token_not_user`, `slack_check_failed` | Slack không nhận token |
+| `sticky_name_taken` | Tên sticky đã có |
+| `already_tracked` | Board đã được theo dõi |
+| `render_failed` | Màn hình không hiện được |
+| `script_error` | Lỗi trong mã trang web |
+| `promise_rejected` | Trang gặp lỗi ngầm. Nếu `source` là `web`, thêm: Có thể do tiện ích trình duyệt. |
+| `asset_failed` | Không tải được file của trang. Thêm: Thường do tab mở từ bản cũ. Tải lại trang là hết. |
+| `worklog_not_saved` | Jira đã nhận nhưng app không lưu được |
+| `backup_failed:low_disk` | Sao lưu hỏng vì ổ đĩa sắp đầy |
+| `backup_failed:busy` | Sao lưu hỏng vì dữ liệu đang bận |
+| `backup_failed:corrupt` | Sao lưu hỏng vì file dữ liệu bị lỗi |
+| `backup_failed` | Sao lưu không được |
+| `toast_failed` | Không hiện được thông báo Windows |
+| `poll_failed`, `poll_partial` | App quét GitHub không trọn |
+| `secret_store_unavailable` | Không mở được kho lưu key |
+| `unhandled`, `internal`, `http_5xx` | App gặp lỗi ngoài dự tính |
+
+### Tin gợi ý
+Mức Quan trọng, sửa được. Người nhận của "Báo N người" là `sources[].people`, của "Soạn tin" là chính người đó; luôn trừ admin đang xem và người khoá. Luôn ghi ngày vì người nhận có thể đọc muộn. Trang của một người chọn theo thứ tự: có lỗi riêng, rồi sự cố, rồi lỗi của app.
+
+| Tình huống | Nội dung |
+|---|---|
+| Jira đang lỗi | Chào bạn, Jira đang lỗi từ 16:20 ngày 30/12 nên Worklog Assistant có thể báo lỗi. Đây không phải lỗi của bạn, chưa cần đổi token hay làm gì thêm. Lát nữa bạn thử lại nhé. |
+| GitHub, Slack đang lỗi | Chào bạn, GitHub đang lỗi từ {giờ} ngày {ngày} nên Issue Translator có thể báo lỗi. Đây không phải lỗi của bạn. Lát nữa bạn thử lại nhé. (Slack → Slack Catchup) |
+| Hệ ngoài đã qua | Chào bạn, từ 16:20 tới 17:11 ngày 30/12 Jira bị lỗi nên có thể bạn đã gặp lỗi ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. |
+| Nhiều đợt trong ngày, không còn đợt nào diễn ra | Chào bạn, hôm nay 30/12 Jira lỗi vài lần nên có thể bạn đã gặp lỗi ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. |
+| Key AI chung bị từ chối hoặc hết hạn mức | Chào bạn, phần AI của Bridge Tools đang trục trặc từ {giờ} ngày {ngày} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI. |
+| AI chậm (`timeout`) | Chào bạn, AI đang trả lời chậm từ {giờ} ngày {ngày} nên phần dịch và soạn nháp có thể báo lỗi. Đây không phải lỗi của bạn. Bạn chờ vài phút rồi thử lại nhé. |
+| Vấn đề riêng | Chào nam-tran, mình thấy ngày 30/12 bạn gặp lỗi "Jira không tìm thấy ticket" 3 lần ở Worklog Assistant. Bạn có đang vướng không? Nhắn mình qua chat nếu cần giúp nhé. |
+| Vấn đề riêng về token Jira | thêm trước câu cuối: Nếu Jira không nhận token, bạn tạo token mới rồi dán lại ở trang Kết nối Jira. |
+| Vấn đề riêng, mã lạ | bỏ phần trong ngoặc kép: "…bạn gặp lỗi 3 lần ở…" |
+| Lỗi của app, một người | Chào thao-vy, ngày 30/12 bạn gặp lỗi ở Todo. Đây là lỗi của app, không phải do bạn, mình đang nhờ sửa. Bạn thử tải lại trang giúp mình nhé. |
+
+### `data-testid`
+- **Trang Lỗi, khung:** `nav-errors`, `errors-page`, `errors-loading`, `errors-error`, `errors-retry`, `errors-refresh-error`.
+- **Đầu trang:** `errors-summary`, `errors-advice`, `errors-empty`, `errors-incomplete`.
+- **Lặp lại:** `errors-repeated`, `errors-repeated-row` (`data-user-id`, `data-code`), `errors-repeated-reason`, `errors-repeated-all`, `errors-repeated-empty`, `errors-person-open`.
+- **Nguồn:** `errors-sources`, `errors-source` (`data-source`), `errors-source-people`, `errors-source-today`, `errors-source-week`, `errors-source-text`, `errors-fix-link`, `errors-message` (`data-source`).
+- **Danh sách mở ra:** `errors-people-toggle`, `errors-people`, `errors-person-link`, `errors-codes`, `errors-code` (`data-code`), `errors-more-codes`, `errors-copy`.
+- **Biểu đồ:** `errors-hours-summary`, `errors-hours`, `errors-hours-text`.
+- **Trang của một người:** `person-errors-page`, `errors-back`, `person-errors-summary`, `person-errors-advice`, `person-errors-message`, `person-errors`, `person-errors-group` (`data-service`), `person-error` (`data-code`, `data-outage`), `person-errors-not-found`, `person-errors-loading`, `person-errors-error`, `person-errors-retry`, `person-errors-refresh-error`.
+
+### Dùng lại và CSS
+- **Dùng lại nguyên:** `PageLayout`, `TopbarTitle`, `Notice`, `StatusBadge`, `Button`, `More`, `PageMessage`, `messagePrefillState`, `loadWithTimeout`, `toolDisplayName`. `CopyButton` chuyển từ `messages/` lên `app/operations/`.
+- **CSS của 224:** đưa các lớp chung của `UsagePage.module.css` (page, head, section, sub, people, cell, toolLabel, value, reasons, lead, actions) thành `Operations.module.css` trong `app/operations/`, cả hai trang import, để không nhân đôi.
+- **CSS mới:** cột số, tool, link; xếp dọc trong ô; hàng hai `More`; dải sự cố; lưới giờ kèm bản hẹp; đường dẫn `Lỗi /`. Ước 0,3–0,5 kB gz, chưa đo.
+- **Dung lượng trước story:** CSS 33.816 B gz (trần 34 kB), JS operations 176,3 kB (trần 179). Bảng mã lỗi có thể làm vượt trần JS, nên đo sớm.
+- Không thiếu token nào.
+
+### Quyết ở GATE 2
+- **e2e 224:** `e2e/specs/224-usage-page.spec.ts:615`, danh sách mục menu Vận hành thêm `"nav-errors"` ở giữa: `["nav-usage","nav-errors","nav-messages"]`. Chỉ đổi đúng chỗ đó.
+- **Trần CSS:** 34 → 35 là mức tối đa. Dùng chung CSS của 224 trước, đo rồi mới nâng, kèm lý do (ADR-0074).
+- **Trần JS operations:** chỉ nâng khi đo thấy vượt, kèm lý do.
+- **Khác canvas của epic:** bảng từng lần dưới dải sự cố thay cho dòng thời gian có chấm.
+- **"Báo N người":** chỉ khi hệ đó có sự cố trong hôm nay (AC-13).
+- **Nhận:** tên "Thao tác bị từ chối", cột Số người đứng trước, câu "có nên nhắn ai", link Cài đặt AI, gợi ý khi trang trống, tên người là link.
+- **Nhận thêm testid:** `person-errors-loading`, `person-errors-error`, `person-errors-retry`, `person-errors-refresh-error`.
+- **Làm kèm, việc sót của 224f:** `ComposeForm.tsx` ẩn khối cảnh báo mất kết nối trong lúc gửi lại, để trình đọc màn hình đọc lại khi hỏng lần nữa.
 
 ## Hiệu năng
 - Cỡ dữ liệu: đọc 7 ngày dòng chi tiết; dự kiến vài trăm tới vài nghìn hàng, trần 300 × 51 × 7 = 107 nghìn hàng. Lọc theo `day`, có index `error_event_day_user`. Đo thử (máy cloud, SQLite trong RAM): 5 nghìn hàng khoảng 55 ms; ở trần khoảng 0,8 giây và app đứng trong lúc đó, chỉ tới được khi mọi người cùng chạm trần 300 dòng cả tuần.
@@ -255,6 +549,12 @@ Không.
 2. `GetErrorOverview`, `GetPersonErrors`; route; lắp ở `composition-root.ts`; harness.
 3. Docs.
 
+Phần `f`:
+1. Dùng chung CSS và `CopyButton` trong `app/operations`; bảng câu chữ mã lỗi và luật chọn câu là hàm thuần có unit test.
+2. Trang Lỗi: route, menu, đầu trang, danh sách lặp lại, bảng nguồn, chép lỗi, biểu đồ giờ, các state tải.
+3. Trang lỗi của một người; soạn tin điền sẵn; focus khi đi và về; nit `ComposeForm`.
+4. Đo bundle, docs.
+
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
@@ -265,3 +565,4 @@ Không.
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | Bổ sung | 2026-12-30 | 227b thêm vào hợp đồng, trước khi có màn hình: `Outage.unattributed`, `Outage.directPeople`, `errors[].lastAt`, và `errors[].people` thành danh sách tên |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
+| 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/JbDWs51sG8rtGY6538QUyN (20 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
