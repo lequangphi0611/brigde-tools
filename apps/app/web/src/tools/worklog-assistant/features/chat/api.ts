@@ -98,7 +98,17 @@ export interface DraftEntryDto {
   readonly fromAi: boolean;
   /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
   readonly dateGuessed?: true;
+  /** 205: chỉ có khi người dùng đang giữ, không cho tự log. */
+  readonly held?: true;
+  /** 206: chỉ có khi chưa rõ dòng đã ghi lên Jira chưa. */
+  readonly uncertain?: true;
 }
+
+/** Hai dấu của dòng nháp đi theo dòng: chỉ mang khoá đang bật. */
+export const marksOf = (row: { readonly held?: boolean | undefined; readonly uncertain?: boolean | undefined }): { readonly held?: true; readonly uncertain?: true } => ({
+  ...(row.held === true ? { held: true as const } : {}),
+  ...(row.uncertain === true ? { uncertain: true as const } : {}),
+});
 
 export interface DraftDayDto {
   readonly date: string;
@@ -116,6 +126,9 @@ export interface DraftDayPayload {
     readonly workRef: string | null;
     readonly durationMinutes: number | null;
     readonly description: string;
+    /** Chỉ dòng mới (`id: null`): giữ dấu của dòng vừa xoá khi "Hoàn tác" (205, 206). */
+    readonly held?: true;
+    readonly uncertain?: true;
   }>;
 }
 
@@ -283,8 +296,9 @@ function parseEntry(x: unknown): DraftEntryDto | null {
   const { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi } = x;
   if (!isInt(id) || !isDay(date) || !isStrOrNull(logTicket) || !isStrOrNull(workRef) || !isIntOrNull(durationMinutes)) return null;
   if (typeof description !== "string" || !isSource(ticketSource) || typeof fromAi !== "boolean") return null;
-  if (x.dateGuessed !== undefined && x.dateGuessed !== true) return null;
-  return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}) };
+  if ([x.dateGuessed, x.held, x.uncertain].some((v) => v !== undefined && v !== true)) return null;
+  const marks = { ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...marksOf({ held: x.held === true, uncertain: x.uncertain === true }) };
+  return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi, ...marks };
 }
 
 /** JSON thô của nháp một ngày (`GET /drafts` 200, `PUT /drafts/:date` 200) → `DraftDayDto`; sai dạng → `null`. */

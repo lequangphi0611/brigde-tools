@@ -237,3 +237,27 @@ describe("192 khi AI trả lời", () => {
     expect(chatFocusDate(null, TODAY, false)).toBeNull();
   });
 });
+
+describe("dấu giữ lại và chưa rõ đi theo dòng (205, 206)", () => {
+  const marked: DraftDayDto = { ...DAY, entries: [entry(1, { held: true, uncertain: true }), DAY.entries[1]!] };
+
+  it("dòng đã có không gửi dấu (server giữ, đổi qua POST /drafts/hold)", () => {
+    const s = edit(loaded(marked), "e1", "description", "Sửa");
+    expect(payloadOf(s)!.payload.entries[0]).not.toHaveProperty("held");
+    expect(payloadOf(s)!.payload.entries[0]).not.toHaveProperty("uncertain");
+  });
+
+  it("hoàn tác xoá: dòng mới (id null) gửi lại dấu; dòng không dấu thì không gửi khoá", () => {
+    const s = loaded(marked);
+    const removed = boardReducer(s, { type: "remove", key: "e1" });
+    const restored = boardReducer(removed, { type: "restore", index: 0, text: textOf(s.rows[0]!), marks: { held: true, uncertain: true } });
+    expect(payloadOf(restored)!.payload.entries[0]).toMatchObject({ id: null, held: true, uncertain: true });
+    const plain = boardReducer(removed, { type: "restore", index: 0, text: textOf(s.rows[0]!) });
+    expect(payloadOf(plain)!.payload.entries[0]).not.toHaveProperty("held");
+  });
+
+  it("đọc lại sau khi bỏ giữ thì dấu mất", () => {
+    const again = boardReducer(loaded(marked), { type: "reset", day: DAY });
+    expect(again.rows[0]!.held).toBe(false);
+  });
+});

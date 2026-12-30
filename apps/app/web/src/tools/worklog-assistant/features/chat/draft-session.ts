@@ -14,6 +14,7 @@ import {
   textOf,
   type BoardAction,
   type BoardProblem,
+  type BoardRow,
   type BoardState,
   type RowField,
   type RowText,
@@ -39,7 +40,7 @@ export type SaveFailure =
 
 export type UndoStep =
   | { readonly kind: "edit"; readonly key: string; readonly no: number; readonly before: RowText }
-  | { readonly kind: "delete"; readonly index: number; readonly no: number; readonly text: RowText };
+  | { readonly kind: "delete"; readonly index: number; readonly no: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain"> };
 
 export type FocusTarget = { readonly key: string; readonly field: RowField | "pen" } | { readonly field: "add" };
 
@@ -474,7 +475,7 @@ export function createDraftSession(deps: SessionDeps) {
         opened = null;
         leaveTicket();
       } else rebase();
-      const undo: UndoStep | null = isBlankNew(row) || state.board.conflict !== null ? null : { kind: "delete", index, no: index + 1, text: textOf(row) };
+      const undo: UndoStep | null = isBlankNew(row) || state.board.conflict !== null ? null : { kind: "delete", index, no: index + 1, text: textOf(row), marks: { held: row.held === true, uncertain: row.uncertain === true } };
       apply({ type: "remove", key }, { openKey: state.openKey === key ? null : state.openKey, undo, failure: null });
       if (undo !== null) say({ kind: "deleted", no: index + 1 });
       const next = state.board.rows[index] ?? state.board.rows[index - 1];
@@ -490,7 +491,7 @@ export function createDraftSession(deps: SessionDeps) {
         if (state.openKey === key) closeOpen();
         apply({ type: "revert", key, text: step.before }, { undo: null, failure: null });
       } else {
-        apply({ type: "restore", index: step.index, text: step.text }, { undo: null, failure: null });
+        apply({ type: "restore", index: step.index, text: step.text, ...(step.marks === undefined ? {} : { marks: step.marks }) }, { undo: null, failure: null });
         key = state.board.rows[step.index]!.key;
         rebase();
       }

@@ -1,7 +1,7 @@
 import { addDays, dayLabel, formatWorklogDuration, isCalendarDay, MIN_DAY } from "../day/index.ts";
-import type { DraftDayDto, DraftDayPayload, DraftEntryDto, DraftIssue, TicketSource } from "./api.ts";
+import { marksOf, type DraftDayDto, type DraftDayPayload, type DraftEntryDto, type DraftIssue, type TicketSource } from "./api.ts";
 import { copy } from "./chat-copy.ts";
-import { parseDurationInput } from "./duration-logic.ts";
+import { parseDurationInput } from "../../shared/duration-logic.ts";
 
 /**
  * Logic thuần của bảng ngày (095 D-12; 201): nháp một ngày giữ trong reducer (ngoại lệ có tên như form bộ rule 093), khởi tạo từ một lần
@@ -31,6 +31,9 @@ export interface BoardRow extends RowText {
   readonly savedTicket: string | null;
   readonly ticketSource: TicketSource | null;
   readonly fromAi: boolean;
+  /** 205, 206: dấu của dòng (giữ lại, chưa rõ đã ghi chưa). */
+  readonly held?: boolean;
+  readonly uncertain?: boolean;
   /** Ô Giờ đã rời một lần (hoặc đã tới lúc lưu): lỗi phía client hiện từ đó. */
   readonly durationTouched: boolean;
 }
@@ -70,7 +73,7 @@ export type BoardAction =
   /** Hoàn tác lần sửa: trả chữ của dòng về như cũ. */
   | { readonly type: "revert"; readonly key: string; readonly text: RowText }
   /** Hoàn tác lần xoá: dòng mới (id mới) đúng chỗ cũ. */
-  | { readonly type: "restore"; readonly index: number; readonly text: RowText }
+  | { readonly type: "restore"; readonly index: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain"> }
   | { readonly type: "attempt" }
   | { readonly type: "merge"; readonly day: DraftDayDto; readonly sent: readonly SentRow[]; readonly openKey: string | null }
   | { readonly type: "invalid"; readonly sent: readonly SentRow[]; readonly issues: readonly DraftIssue[] }
@@ -104,7 +107,7 @@ export function isDirty(state: BoardState): boolean {
   return rows.length !== saved.length || rows.some((r, i) => r.id !== saved[i]!.id || rowDirty(r));
 }
 
-const serverFields = (e: DraftEntryDto) => ({ id: e.id, savedTicket: e.logTicket, ticketSource: e.ticketSource, fromAi: e.fromAi });
+const serverFields = (e: DraftEntryDto) => ({ id: e.id, savedTicket: e.logTicket, ticketSource: e.ticketSource, fromAi: e.fromAi, held: e.held === true, uncertain: e.uncertain === true });
 
 const newRow = (key: string, text: RowText): BoardRow => ({ key, ...text, id: null, saved: null, savedTicket: null, ticketSource: null, fromAi: false, durationTouched: false });
 
@@ -196,7 +199,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
     case "revert":
       return { ...state, rows: mapRow(state, action.key, (r) => ({ ...r, ...action.text })), issues: issuesLeft(state.issues, action.key) };
     case "restore": {
-      const row = { ...newRow(`n${state.nextKey}`, action.text), durationTouched: true };
+      const row = { ...newRow(`n${state.nextKey}`, action.text), ...action.marks, durationTouched: true };
       return { ...state, rows: [...state.rows.slice(0, action.index), row, ...state.rows.slice(action.index)], nextKey: state.nextKey + 1, issues: issuesLeft(state.issues, null) };
     }
     case "attempt":
@@ -265,7 +268,7 @@ export function payloadOf(state: BoardState): { readonly payload: DraftDayPayloa
     if (isBlankNew(r)) continue;
     const d = parseDurationInput(r.duration);
     if (!d.ok) return null;
-    entries.push({ id: r.id, logTicket: r.ticket.trim() === "" ? null : r.ticket, workRef: r.ref.trim() === "" ? null : r.ref, durationMinutes: d.minutes, description: r.description });
+    entries.push({ id: r.id, logTicket: r.ticket.trim() === "" ? null : r.ticket, workRef: r.ref.trim() === "" ? null : r.ref, durationMinutes: d.minutes, description: r.description, ...(r.id === null ? marksOf(r) : {}) });
     sent.push({ key: r.key, text: textOf(r) });
   }
   return { payload: { baseVersion: state.base.version, entries }, sent };

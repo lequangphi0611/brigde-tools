@@ -599,3 +599,19 @@ describe("câu cho trình đọc màn hình khi không lưu được", () => {
     expect(state().alert).toBeNull();
   });
 });
+
+describe("hoàn tác xoá dòng đang giữ (205)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("lần lưu sau hoàn tác gửi dòng mới kèm dấu giữ và chưa rõ", async () => {
+    const { session, puts } = setup();
+    session.adopt({ ...DAY, version: 2, entries: [{ ...DAY.entries[0]!, held: true, uncertain: true }, DAY.entries[1]!] });
+    session.remove("e1");
+    await puts[0]!.ok();
+    session.undo();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(puts[1]!.payload.entries[0]).toMatchObject({ id: null, held: true, uncertain: true });
+    expect(puts[1]!.payload.entries[1]).not.toHaveProperty("held");
+  });
+});

@@ -1,7 +1,7 @@
 import type { LogBatchPreviewDto, LogBatchResultDto, LogBlock, LogLineCheckDto, LogLineStatus } from "./api.ts";
 import type { BoardRow, RowField } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
-import { parseDurationInput } from "./duration-logic.ts";
+import { parseDurationInput } from "../../shared/duration-logic.ts";
 import { FIELD_OF_BLOCK, lineErrorText } from "./log-batch-logic.ts";
 
 /**
