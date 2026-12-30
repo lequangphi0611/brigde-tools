@@ -341,3 +341,5 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | 5c Soát màn thật | 2026-12-30 | Designer soát: ĐẠT, 0 phải sửa, 8 nên sửa đã làm hết; orchestrator xem lại ảnh sau khi sửa |
 | 6 Review 205f | 2026-12-30 | Độc lập: reviewer — vòng 1 có 1 must-fix ("Thử lại" bật lịch khi không còn lời đồng ý trên màn), 6 should-fix, đã sửa, thêm 3 ca e2e; vòng 2 APPROVE, 1 should-fix và 5 nit |
 | 6b Có gì mới | 2026-12-30 | Có note (agent `whats-new-writer`) |
+| 5 Verify 205f | 2026-12-30 | Ở `9f130415`: typecheck, unit 10213, migration, bundle xanh; e2e cả bộ 1931/1931. Chỉ `e2e:lock:check` đỏ vì file 205 chưa khoá |
+| Đang chờ user | 2026-12-30 | (1) Cho chạy `pnpm e2e:lock` cho file 205 (27 test) không: phiên có luật chặn sửa file khoá. (2) Thêm nhãn "Đang giữ" vào hộp log tay không (khuyên thêm, vẫn log được như AC-9). Có trả lời: làm (2) nếu có, khoá, `pnpm e2e:lock:check`, đặt spec `done`, ✅ roadmap |
