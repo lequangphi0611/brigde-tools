@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225").
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -64,6 +64,15 @@ Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và 
 26. **Không kết luận điều app không ghi:** không nói hệ ngoài "đã ổn" hay người dùng "đã qua được lỗi", vì app chỉ ghi lần hỏng.
 
 Đã loại: dựa vào tỷ lệ gọi hỏng của số đo tốc độ (222): chỉ có theo giờ, không có người và mã, và một sự cố vừa bắt đầu trong giờ đã có nhiều lần gọi được sẽ bị giấu đúng lúc cần. Tỷ lệ đó là của ngưỡng cảnh báo (226).
+
+## Bổ sung 226: ngưỡng nghẽn (2026-12-30)
+27. **Xét vượt ngưỡng ở một chỗ phía server** (`contexts/monitoring/domain/bottleneck.ts`), lúc đọc, theo ngưỡng hiện tại; không lưu kết quả. Ngưỡng nằm ở `SettingStore`. Đổi ngưỡng thì ngày cũ tính lại được, vì 222 đã đếm theo mọi mốc.
+28. **Tỷ lệ luôn đi kèm số lần tối thiểu** (3 lần gọi hỏng, 10 request chậm): ít mẫu thì một lần hỏng đã vượt 5%.
+29. **Hệ ngoài xét theo giờ, và giờ đang chạy được xét riêng trước.** Số của một ngày là giờ tệ nhất. Trung bình dài hơn sẽ che một sự cố ngắn hoặc vừa bắt đầu.
+30. **Ngưỡng và sự cố (mục 24) trả lời hai câu khác nhau** nên giữ cả hai, nhưng ghép ở server thành một cờ "cần để ý", để web và 227 không tự ghép.
+31. **Máy so hai khoảng 7 ngày,** không so hai ngày: ngày đang chạy chưa đủ, và một ngày có thể là ngày nghỉ.
+
+Đã loại: đánh dấu request web tự hỏi lại để bỏ khỏi tỷ lệ chậm (phải sửa mọi chỗ gọi ở web, và số cũ không tính lại được; thay bằng xét từng route); đưa số theo giờ của từng route ra API (ADR-0087: giờ gọi của route tin nhắn có thể là giờ một người đọc).
 
 ## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
