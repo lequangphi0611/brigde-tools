@@ -110,5 +110,6 @@
   "e2e/specs/201-draft-ticket-titles.spec.ts": "b387578a9efbf175fda74675ff3f2d0c0bce0c5a3b55c378b3e331a41aafaa1d",
   "e2e/specs/203-move-draft-day.spec.ts": "bfab3a48b4b0b7c25eac934ab779f56ef669a61b7eaa1d5101dcdb13c89df823",
   "e2e/specs/204-move-logged-worklog.spec.ts": "236b24880bcbc7a8dbaa89a7a7b348368dfe22a862feb09d5841b6d3670123a5",
+  "e2e/specs/205-schedule-auto-log.spec.ts": "9c118094f93130764cf18f3c55f7277bf3ee7a3a1cbf4e13b4c5a2b9cbc189f6",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
