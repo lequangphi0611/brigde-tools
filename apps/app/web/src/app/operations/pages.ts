@@ -1,2 +1,3 @@
 /** Trang của nhóm Vận hành, tải sau (199, 224): chỉ `routes.ts` cùng thư mục tới đây bằng `import()`. */
 export { AdminMessagesPage } from "./messages/AdminMessagesPage.tsx";
+export { UsagePage } from "./usage/UsagePage.tsx";

@@ -8,6 +8,13 @@ const page = lazyPages(() => import("./pages.ts"));
 /** Route nhóm Vận hành (224). Khi kiểm quyền vẫn là tool `admin`; tách khỏi `app/admin` để có file tải sau riêng (ADR-0074). */
 const requireAdmin = ({ context }: { readonly context: RouterContext }) => requireTool("admin", context);
 
+export const adminUsageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/usage",
+  beforeLoad: requireAdmin,
+  component: page("UsagePage"),
+});
+
 export const adminMessagesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin/messages",
@@ -15,4 +22,4 @@ export const adminMessagesRoute = createRoute({
   component: page("AdminMessagesPage"),
 });
 
-export const operationsRoutes = [adminMessagesRoute];
+export const operationsRoutes = [adminUsageRoute, adminMessagesRoute];

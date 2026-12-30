@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
-import { IconKey, IconFolder, IconLink, IconSend, IconShield, IconUsers } from "../../shared/ui/Icons.tsx";
+import { IconKey, IconFolder, IconLink, IconSend, IconShield, IconUsage, IconUsers } from "../../shared/ui/Icons.tsx";
 import { useProjectsNewBadge } from "./projects/use-project-manage.ts";
 
 /** Khu Quản trị (058): tool hệ thống (`system`), chỉ admin thấy, không cấp được qua link hay quyền. */
@@ -16,6 +16,7 @@ export const adminTool: ToolDefinition = {
     // (tông `info`, testid `admin-projects-new-badge`: không mang tiền tố `nav-admin-`, e2e 068 AC-1).
     { label: "Project", icon: IconFolder, to: "/admin/projects", testId: "nav-admin-projects", activeOn: ["/admin/projects"], section: "admin", useBadge: useProjectsNewBadge },
     // 224: nhóm Vận hành (trang ở `app/operations`), Nhắn tin luôn cuối; testid không mang tiền tố `nav-admin-` (e2e 068, 120a khoá đúng 4 mục).
+    { label: "Mức sử dụng", icon: IconUsage, to: "/admin/usage", testId: "nav-usage", activeOn: ["/admin/usage"], section: "ops" },
     { label: "Nhắn tin", icon: IconSend, to: "/admin/messages", testId: "nav-messages", activeOn: ["/admin/messages"], section: "ops" },
   ],
 };
