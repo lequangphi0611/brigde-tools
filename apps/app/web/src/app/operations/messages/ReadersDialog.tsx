@@ -58,7 +58,7 @@ export function ReadersDialog({ message, sendable, onCorrect, onClose }: Readers
         </>
       )}
       <div className={styles.dialogActions}>
-        {view?.copy ? <CopyButton variant={recalled ? "secondary" : "primary"} label={copy.copy} testId="readers-copy" text={view.main.names.join(", ")} getTarget={() => names.current} /> : null}
+        {view?.copy ? <CopyButton variant={recalled && targets.length > 0 ? "secondary" : "primary"} label={copy.copy} testId="readers-copy" text={view.main.names.join(", ")} getTarget={() => names.current} /> : null}
         {targets.length > 0 ? (
           <Button variant="primary" data-testid="readers-correct" onClick={() => onCorrect(targets)}>
             {recallCopy.correct}

@@ -2,11 +2,11 @@
 import type { ComponentType } from "react";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 
-/** Nhóm của tool (việc hằng ngày), rồi "Thiết lập" và "Quản trị" gom từ mọi tool. */
+/** Nhóm của tool (việc hằng ngày), rồi "Thiết lập", "Vận hành" và "Quản trị" gom từ mọi tool. */
 export interface NavGroup {
   readonly id: string;
-  readonly kind: "tool" | "setup" | "admin";
-  /** Tên nhóm tool; `setup` và `admin` lấy chữ ở `nav-copy.ts`. */
+  readonly kind: "tool" | "setup" | "ops" | "admin";
+  /** Tên nhóm tool; `setup`, `ops` và `admin` lấy chữ ở `nav-copy.ts`. */
   readonly toolName?: string;
   readonly icon: ComponentType;
   readonly items: readonly ToolNavItem[];
@@ -16,13 +16,14 @@ export interface NavGroup {
 export function navGroups(
   tools: readonly ToolDefinition[],
   itemsOf: (tool: ToolDefinition) => readonly ToolNavItem[],
-  icons: { readonly setup: ComponentType; readonly admin: ComponentType },
+  icons: { readonly setup: ComponentType; readonly ops: ComponentType; readonly admin: ComponentType },
 ): readonly NavGroup[] {
   const visible = tools.map((tool) => ({ tool, items: itemsOf(tool) }));
-  const gather = (section: "setup" | "admin") => visible.flatMap((t) => t.items.filter((i) => i.section === section));
+  const gather = (section: "setup" | "ops" | "admin") => visible.flatMap((t) => t.items.filter((i) => i.section === section));
   const groups: NavGroup[] = [
     ...visible.map(({ tool, items }): NavGroup => ({ id: tool.id, kind: "tool", toolName: tool.name, icon: tool.icon, items: items.filter((i) => i.section === undefined) })),
     { id: "setup", kind: "setup", icon: icons.setup, items: gather("setup") },
+    { id: "ops", kind: "ops", icon: icons.ops, items: gather("ops") },
     { id: "admin", kind: "admin", icon: icons.admin, items: gather("admin") },
   ];
   return groups.filter((g) => g.items.length > 0);

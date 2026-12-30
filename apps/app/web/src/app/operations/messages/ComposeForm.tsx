@@ -3,7 +3,7 @@ import { useId, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { tools as registry } from "../../tool-registry.ts";
-import { toolDisplayName } from "../invites/invite-logic.ts";
+import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
 import type { AudiencesDto, MessageLevel } from "./api.ts";
 import { bodyCount, MAX_BODY_CHARS, MAX_BODY_LABEL, matchPeople, skippedSentence, toOptions, type ToMode } from "./compose-logic.ts";
 import { CopyButton } from "./CopyButton.tsx";
@@ -134,6 +134,11 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
         <Notice variant="success" role="status" flush testId="message-sent" title={copy.sentTitle(outcome.count)} actions={<CopyButton label={copy.copy} testId="message-sent-copy" text={outcome.body} />}>
           {outcome.skipped.length > 0 ? <p>{skippedSentence(outcome.skipped)}</p> : null}
           <p>{copy.sentBody}</p>
+        </Notice>
+      ) : null}
+      {outcome?.kind === "rejected" ? (
+        <Notice variant="error" role="alert" flush testId="message-send-rejected" title={copy.rejectedTitle}>
+          <p>{copy.rejectedBody}</p>
         </Notice>
       ) : null}
       {outcome?.kind === "unknown" ? (

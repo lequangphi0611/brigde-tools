@@ -8,6 +8,8 @@ import {
   pruneSelected,
   recipientsOf,
   matchPeople,
+  outcomeAfterChange,
+  visibleNotice,
   skippedSentence,
   toOptions,
   validateDraft,
@@ -100,6 +102,39 @@ describe("applyPrefill (điền sẵn của 224–226)", () => {
   });
 });
 
+describe("điền sẵn mức (224)", () => {
+  it("có mức thì chọn sẵn, không có thì giữ mức của nháp", () => {
+    const one = { people: [people[0]!] };
+    expect(applyPrefill(EMPTY_DRAFT, { ...one, level: "info" }, people).draft.level).toBe("info");
+    expect(applyPrefill(draft({ level: "important" }), one, people).draft.level).toBe("important");
+    expect(applyPrefill(EMPTY_DRAFT, one, people).draft.level).toBeNull();
+  });
+});
+
+describe("lỗi của server khi soạn tiếp", () => {
+  const to = errorOutcome("no_recipients");
+
+  it("lỗi người nhận ở lại tới khi chọn lại", () => {
+    expect(outcomeAfterChange(to, { body: "a" })).toEqual(to);
+    expect(outcomeAfterChange(to, { selected: [3] })).toBeNull();
+    expect(outcomeAfterChange(to, { mode: "everyone" })).toBeNull();
+  });
+
+  it("chưa rõ đã gửi thì giữ; lỗi khác mất khi soạn tiếp", () => {
+    expect(outcomeAfterChange({ kind: "unknown" }, { selected: [3] })).toEqual({ kind: "unknown" });
+    expect(outcomeAfterChange({ kind: "rejected" }, { body: "a" })).toBeNull();
+    expect(outcomeAfterChange(errorOutcome("body_required"), { body: "a" })).toBeNull();
+    expect(outcomeAfterChange(null, { body: "a" })).toBeNull();
+  });
+
+  it("đang báo lỗi người nhận thì không thêm câu 'không còn ai trong danh sách'; câu bỏ một phần vẫn hiện", () => {
+    const all = applyPrefill(EMPTY_DRAFT, { people: [{ userId: 7, username: "cu" }] }, people).notice;
+    expect(visibleNotice(all, to)).toBeNull();
+    expect(visibleNotice(all, null)).toBe(all);
+    expect(visibleNotice("Đã bỏ cu: không gửi tin được cho người này.", to)).toBe("Đã bỏ cu: không gửi tin được cho người này.");
+  });
+});
+
 describe("isDirty", () => {
   it("chỉ tính nội dung chưa gửi", () => {
     expect(isDirty(draft({ mode: "everyone", level: "info", body: "  " }))).toBe(false);
@@ -120,6 +155,11 @@ describe("errorOutcome", () => {
   it("mất câu trả lời hay mã ngoài danh sách thì vẫn có câu báo", () => {
     for (const code of [null, "forbidden", "payload_too_large", "mã lạ"]) expect(errorOutcome(code)).toEqual({ kind: "unknown" });
   });
+
+  it("server từ chối bằng 4xx thì biết chắc chưa ai nhận, kể cả khi thân không có mã", () => {
+    for (const code of [null, "mã lạ"]) expect(errorOutcome(code, 0, true)).toEqual({ kind: "rejected" });
+    expect(errorOutcome("no_recipients", 0, true).kind).toBe("to");
+  });
 });
 
 describe("pruneSelected (danh sách người nhận tải lại)", () => {
@@ -128,6 +168,11 @@ describe("pruneSelected (danh sách người nhận tải lại)", () => {
   it("bỏ người không còn gửi được và nói tên", () => {
     const pruned = pruneSelected(draft({ mode: "people", selected: [2, 7], body: "a" }), names, people);
     expect(pruned).toEqual({ draft: draft({ mode: "people", selected: [2], body: "a" }), notice: "Đã bỏ cu: không gửi tin được cho người này." });
+  });
+
+  it("không chọn từng người thì bỏ lặng lẽ", () => {
+    const pruned = pruneSelected(draft({ mode: "everyone", selected: [2, 7] }), names, people);
+    expect(pruned).toEqual({ draft: draft({ mode: "everyone", selected: [2] }), notice: null });
   });
 
   it("không ai bị bỏ thì không đổi gì", () => {

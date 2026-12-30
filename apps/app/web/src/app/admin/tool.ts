@@ -15,7 +15,7 @@ export const adminTool: ToolDefinition = {
     // 118: trang Project (danh sách owner member được thêm board). 120a: danh sách board + huy hiệu số board mới do người khác thêm
     // (tông `info`, testid `admin-projects-new-badge`: không mang tiền tố `nav-admin-`, e2e 068 AC-1).
     { label: "Project", icon: IconFolder, to: "/admin/projects", testId: "nav-admin-projects", activeOn: ["/admin/projects"], section: "admin", useBadge: useProjectsNewBadge },
-    // 223: cuối nhóm Quản trị; testid không mang tiền tố `nav-admin-` (e2e 068, 120a khoá đúng 4 mục).
-    { label: "Nhắn tin", icon: IconSend, to: "/admin/messages", testId: "nav-messages", activeOn: ["/admin/messages"], section: "admin" },
+    // 224: nhóm Vận hành (trang ở `app/operations`), Nhắn tin luôn cuối; testid không mang tiền tố `nav-admin-` (e2e 068, 120a khoá đúng 4 mục).
+    { label: "Nhắn tin", icon: IconSend, to: "/admin/messages", testId: "nav-messages", activeOn: ["/admin/messages"], section: "ops" },
   ],
 };

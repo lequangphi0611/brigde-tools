@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { NavBadge, ToolDefinition } from "../../shared/router/tool-definition.ts";
-import { IconMenu, IconShield, IconSidebar, IconWrench, IconX } from "../../shared/ui/Icons.tsx";
+import { IconActivity, IconMenu, IconShield, IconSidebar, IconWrench, IconX } from "../../shared/ui/Icons.tsx";
 import { visibleBell, visibleNavItems, visibleTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
 import { UserBlock } from "../identity/UserBlock.tsx";
@@ -63,7 +63,7 @@ function useRevealOpened(navRef: RefObject<HTMLElement | null>) {
 
 /**
  * Menu của "Bridge Tools" (192). Nhóm theo tool chỉ còn trang dùng hằng ngày; kết nối và bộ rule gom ở "Thiết lập"; trang chỉ admin gom ở
- * "Quản trị" (gập sẵn). Ba dạng: đủ chữ, cột hình (nút đầu menu hoặc Ctrl+B, nhớ ở trình duyệt), và ngăn kéo khi cửa sổ < 900px.
+ * "Vận hành" và "Quản trị" (gập sẵn). Ba dạng: đủ chữ, cột hình (nút đầu menu hoặc Ctrl+B, nhớ ở trình duyệt), và ngăn kéo khi cửa sổ < 900px.
  */
 export function Sidebar({ tools: allTools }: SidebarProps) {
   const session = useSession();
@@ -71,7 +71,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
   const tools = visibleTools(allTools, session);
   const bell = visibleBell(tools, session) ?? undefined;
   const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
-  const groups = navGroups(tools, (t) => visibleNavItems(t, session), { setup: IconWrench, admin: IconShield });
+  const groups = navGroups(tools, (t) => visibleNavItems(t, session), { setup: IconWrench, ops: IconActivity, admin: IconShield });
   const items = groups.flatMap((g) => g.items);
   const [prefs, update] = useNavPrefs();
   const narrow = useNarrow();

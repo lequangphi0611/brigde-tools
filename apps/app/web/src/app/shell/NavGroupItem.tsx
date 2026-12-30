@@ -1,4 +1,4 @@
-/** Một nhóm của menu (192): tiêu đề gập/mở; khi thu gọn, nhóm "Thiết lập", "Quản trị" và nhóm đang gập thành một hình, bấm thì mở khung cạnh menu. */
+/** Một nhóm của menu (192): tiêu đề gập/mở; khi thu gọn, nhóm "Thiết lập", "Vận hành", "Quản trị" và nhóm đang gập thành một hình, bấm thì mở khung cạnh menu. */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { NavBadge, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { IconChevron } from "../../shared/ui/Icons.tsx";

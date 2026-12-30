@@ -33,6 +33,8 @@ export const composeCopy = {
   tooLong: (n: string) => `Dài quá ${n} ký tự. Rút gọn rồi gửi.`,
   noRecipients: "Không còn ai nhận được tin này. Chọn người khác.",
   audienceChanged: "Danh sách người nhận vừa đổi. Chọn lại người nhận.",
+  rejectedTitle: "Chưa gửi được tin",
+  rejectedBody: "Chưa ai nhận được tin này. Nội dung vẫn còn nguyên, bấm Gửi tin để thử lại. Vẫn không được thì chép tin rồi gửi qua chat.",
   unknownTitle: "Chưa rõ tin đã gửi hay chưa",
   unknownBody: "Mất kết nối lúc đang gửi. Xem mục Đã gửi bên dưới trước khi bấm gửi lại, để người nhận không thấy tin hai lần.",
   checkSent: "Xem mục Đã gửi",

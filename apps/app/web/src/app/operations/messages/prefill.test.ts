@@ -8,6 +8,12 @@ describe("điền sẵn qua router state (224–226)", () => {
     expect(readMessagePrefill(messagePrefillState(prefill))).toEqual(prefill);
   });
 
+  it("mang theo mức khi có (224); mức lạ thì bỏ", () => {
+    const people = [{ userId: 2, username: "an" }];
+    expect(readMessagePrefill(messagePrefillState({ people, level: "info" }))).toEqual({ people, level: "info" });
+    expect(readMessagePrefill({ messagePrefill: { people, level: "khẩn" } })).toEqual({ people });
+  });
+
   it("state sai dạng hay không có người thì bỏ qua", () => {
     for (const state of [null, {}, { messagePrefill: 1 }, { messagePrefill: { people: [] } }, { messagePrefill: { people: [{ userId: "2", username: "an" }] } }]) {
       expect(readMessagePrefill(state)).toBeNull();

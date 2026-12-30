@@ -71,12 +71,14 @@ export const fetchRecipients = (id: number, signal: AbortSignal): Promise<FetchR
     return recipients;
   });
 
-/** `code` là mã `error` của server; `null` khi không rõ server đã làm gì (mất mạng, 5xx, thân hỏng). */
+/** `code` là mã `error` của server. `rejected`: server trả 4xx, chắc chắn chưa làm gì; ngược lại (mất mạng, 5xx, thân hỏng) là không rõ. */
 export class MessageCallError extends Error {
   readonly code: string | null;
-  constructor(code: string | null) {
+  readonly rejected: boolean;
+  constructor(code: string | null, rejected = false) {
     super(`admin messages ${code ?? "unknown"}`);
     this.code = code;
+    this.rejected = rejected;
   }
 }
 
@@ -89,7 +91,8 @@ async function post(url: string, body: unknown): Promise<{ readonly message: Sen
   }
   const json = (await res.json().catch(() => null)) as { message?: SentMessageDto; skipped?: readonly SkippedDto[]; error?: unknown } | null;
   if (res.ok && json?.message) return { message: json.message, ...(json.skipped ? { skipped: json.skipped } : {}) };
-  throw new MessageCallError(res.status < 500 && typeof json?.error === "string" ? json.error : null);
+  const rejected = res.status >= 400 && res.status < 500;
+  throw new MessageCallError(rejected && typeof json?.error === "string" ? json.error : null, rejected);
 }
 
 export const postSendMessage = (input: unknown) => post("/api/admin/messages", input);

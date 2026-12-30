@@ -1,9 +1,10 @@
-import type { PersonDto } from "./api.ts";
+import type { MessageLevel, PersonDto } from "./api.ts";
 
-/** Người nhận (và nội dung) điền sẵn cho form soạn tin, truyền bằng router state để không nằm trên địa chỉ (223, cho 224–226). */
+/** Người nhận (và nội dung, mức) điền sẵn cho form soạn tin, truyền bằng router state để không nằm trên địa chỉ (223, cho 224–226). Vắng `level` thì giữ mức của nháp. */
 export interface MessagePrefill {
   readonly people: readonly PersonDto[];
   readonly body?: string;
+  readonly level?: MessageLevel;
 }
 
 const KEY = "messagePrefill";
@@ -21,5 +22,6 @@ export function readMessagePrefill(state: unknown): MessagePrefill | null {
   const value = (state as { readonly [KEY]?: unknown } | null | undefined)?.[KEY] as Partial<MessagePrefill> | null | undefined;
   const people = value?.people;
   if (!Array.isArray(people) || people.length === 0 || !people.every((p) => typeof p?.userId === "number" && typeof p.username === "string")) return null;
-  return { people, ...(typeof value?.body === "string" ? { body: value.body } : {}) };
+  const level = value?.level;
+  return { people, ...(typeof value?.body === "string" ? { body: value.body } : {}), ...(level === "info" || level === "important" ? { level } : {}) };
 }

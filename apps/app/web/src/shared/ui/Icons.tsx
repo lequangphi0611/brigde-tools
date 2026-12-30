@@ -73,6 +73,12 @@ export const IconActivity = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   </svg>
 );
 
+export const IconUsage = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.25 13.75h11.5M4.5 13.75V9M8 13.75V3M11.5 13.75V6.5" />
+  </svg>
+);
+
 export const IconBell = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
     <path d="M3.5 11.5h9l-1-1.5V7a3.5 3.5 0 0 0-7 0v3z" />

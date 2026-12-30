@@ -32,7 +32,7 @@
 /* Mục đang mở có nền gần bằng `--nav-border`: đổi nền để viên số không chìm (196). Cột hình đã có viền tách. */
 .sidebar:not([data-rail="true"]) .item[aria-current="page"] .badgeInfo, .drawer .item[aria-current="page"] .badgeInfo { background: var(--nav-bg); }
 /* Nhóm không thuộc tool nào đứng tách khỏi việc hằng ngày. */
-.group[data-nav-group="setup"], .group[data-nav-group="admin"] { padding-top: var(--space-3); border-top: 1px solid var(--nav-border); }
+.group[data-nav-group="setup"], .group[data-nav-group="ops"], .group[data-nav-group="admin"] { padding-top: var(--space-3); border-top: 1px solid var(--nav-border); }
 
 /* Thu gọn: cột hình. Tên vẫn trong DOM (tên truy cập), hiện bằng chú thích khi rê chuột hoặc focus. */
 .sidebar[data-rail="true"] .top { flex-direction: column; gap: var(--space-1); padding: 14px 14px var(--space-2); }

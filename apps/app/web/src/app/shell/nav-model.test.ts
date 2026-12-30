@@ -3,31 +3,33 @@ import type { ToolDefinition, ToolNavItem } from "../../shared/router/tool-defin
 import { DEFAULT_PREFS, groupOpen, isToggleKey, navGroups, parsePrefs, railState, rollUp, toggleGroup } from "./nav-model.ts";
 
 const Icon = () => null;
-const item = (testId: string, section?: "setup" | "admin"): ToolNavItem => ({ label: testId, icon: Icon, to: "/", testId, activeOn: ["/"], ...(section ? { section } : {}) });
+const item = (testId: string, section?: "setup" | "ops" | "admin"): ToolNavItem => ({ label: testId, icon: Icon, to: "/", testId, activeOn: ["/"], ...(section ? { section } : {}) });
 const tool = (id: string, ...nav: ToolNavItem[]): ToolDefinition => ({ id, name: id.toUpperCase(), icon: Icon, nav });
-const icons = { setup: Icon, admin: Icon };
+const icons = { setup: Icon, ops: Icon, admin: Icon };
 
 describe("navGroups", () => {
-  const tools = [tool("a", item("a1"), item("a2", "admin")), tool("b", item("b1", "setup")), tool("c", item("c1"))];
+  const tools = [tool("a", item("a1"), item("a2", "admin"), item("a3", "ops")), tool("b", item("b1", "setup")), tool("c", item("c1"))];
 
-  it("nhóm của tool, rồi Thiết lập, rồi Quản trị; nhóm không còn mục thì bỏ", () => {
+  it("nhóm của tool, rồi Thiết lập, Vận hành, Quản trị; nhóm không còn mục thì bỏ", () => {
     const groups = navGroups(tools, (t) => t.nav, icons);
     expect(groups.map((g) => [g.id, g.kind, g.items.map((i) => i.testId)])).toEqual([
       ["a", "tool", ["a1"]],
       ["c", "tool", ["c1"]],
       ["setup", "setup", ["b1"]],
+      ["ops", "ops", ["a3"]],
       ["admin", "admin", ["a2"]],
     ]);
   });
 
   it("chỉ tính mục người xem thấy", () => {
-    expect(navGroups(tools, (t) => t.nav.filter((i) => i.section !== "admin"), icons).map((g) => g.id)).toEqual(["a", "c", "setup"]);
+    expect(navGroups(tools, (t) => t.nav.filter((i) => i.section !== "admin" && i.section !== "ops"), icons).map((g) => g.id)).toEqual(["a", "c", "setup"]);
   });
 });
 
 describe("lựa chọn gập/mở", () => {
   it("mặc định chỉ Quản trị gập", () => {
     expect(groupOpen(DEFAULT_PREFS, "setup")).toBe(true);
+    expect(groupOpen(DEFAULT_PREFS, "ops")).toBe(true);
     expect(groupOpen(DEFAULT_PREFS, "admin")).toBe(false);
   });
 

@@ -5,7 +5,7 @@ import { IconWarn } from "../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { tools as registry } from "../../tool-registry.ts";
-import { toolDisplayName } from "../invites/invite-logic.ts";
+import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
 import type { PersonDto, SentMessageDto } from "./api.ts";
 import { composeCopy, sentCopy as copy } from "./message-copy.ts";
 import { ReadersDialog } from "./ReadersDialog.tsx";

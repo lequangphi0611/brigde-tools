@@ -74,13 +74,21 @@ export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: read
   const selected = prefill.people.filter((p) => known.has(p.userId)).map((p) => p.userId);
   const dropped = prefill.people.filter((p) => !known.has(p.userId)).map((p) => p.username);
   const notice = dropped.length === 0 ? null : selected.length === 0 ? copy.droppedAll : copy.dropped(dropped.join(", "), dropped.length);
-  return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body }, notice };
+  return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body, level: prefill.level ?? draft.level }, notice };
 }
 
-export type ErrorOutcome = { readonly kind: "unknown" } | { readonly kind: "to" | "body"; readonly text: string };
+export type ErrorOutcome = { readonly kind: "unknown" } | { readonly kind: "rejected" } | { readonly kind: "to" | "body"; readonly text: string };
 
-/** Lỗi của lần gửi (`code` của server, `null` = không rõ kết quả). Mã ngoài danh sách cũng phải có câu báo: coi như chưa rõ đã gửi hay chưa. */
-export function errorOutcome(code: string | null, bodyLength = 0): ErrorOutcome {
+/** Kết quả lần gửi gần nhất. */
+export type Outcome =
+  | { readonly kind: "sent"; readonly count: number; readonly skipped: readonly SkippedDto[]; readonly body: string }
+  | ErrorOutcome;
+
+/**
+ * Lỗi của lần gửi (`code` của server; `rejected` = server trả 4xx nên chắc chắn chưa ai nhận). Mã ngoài danh sách cũng phải có câu báo:
+ * 4xx thì "chưa gửi được", còn lại coi như chưa rõ đã gửi hay chưa.
+ */
+export function errorOutcome(code: string | null, bodyLength = 0, rejected = false): ErrorOutcome {
   switch (code) {
     case "no_recipients":
       return { kind: "to", text: copy.noRecipients };
@@ -91,15 +99,24 @@ export function errorOutcome(code: string | null, bodyLength = 0): ErrorOutcome 
     case "body_too_long":
       return { kind: "body", text: tooLong(bodyLength) };
     default:
-      return { kind: "unknown" };
+      return { kind: rejected ? "rejected" : "unknown" };
   }
 }
 
-/** Danh sách người nhận vừa tải lại: bỏ người đã chọn mà không còn gửi được, và nói tên. `null` = không ai bị bỏ. */
+/** Soạn tiếp thì câu báo cũ mất, trừ "chưa rõ đã gửi" (giữ tới lần gửi sau) và lỗi người nhận (giữ tới khi chọn lại). */
+export function outcomeAfterChange(outcome: Outcome | null, patch: Partial<Draft>): Outcome | null {
+  if (outcome?.kind === "unknown") return outcome;
+  return outcome?.kind === "to" && patch.mode === undefined && patch.selected === undefined ? outcome : null;
+}
+
+/** Ô người nhận đang báo lỗi của server thì câu "không còn ai trong danh sách" nói trùng ý: ẩn. */
+export const visibleNotice = (notice: string | null, outcome: Outcome | null): string | null => (outcome?.kind === "to" && notice === copy.droppedAll ? null : notice);
+
+/** Danh sách người nhận vừa tải lại: bỏ người đã chọn mà không còn gửi được; đang chọn từng người thì nói tên. `null` = không ai bị bỏ. */
 export function pruneSelected(draft: Draft, names: ReadonlyMap<number, string>, people: readonly PersonDto[]): { readonly draft: Draft; readonly notice: string | null } | null {
   const known = new Set(people.map((p) => p.userId));
   if (draft.selected.every((id) => known.has(id))) return null;
   const chosen = draft.selected.map((userId) => ({ userId, username: names.get(userId) ?? String(userId) }));
   const { draft: next, notice } = applyPrefill(draft, { people: chosen }, people);
-  return { draft: { ...next, mode: draft.mode }, notice };
+  return { draft: { ...next, mode: draft.mode }, notice: draft.mode === "people" ? notice : null };
 }

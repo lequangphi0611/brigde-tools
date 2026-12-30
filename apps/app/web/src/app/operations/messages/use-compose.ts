@@ -1,14 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { audiencesQueryKey, fetchAudiences, MessageCallError, postSendMessage, sentQueryKey, type PersonDto, type SkippedDto } from "./api.ts";
-import { applyPrefill, bodyCount, EMPTY_DRAFT, errorOutcome, pruneSelected, recipientsOf, validateDraft, type Draft, type ErrorOutcome } from "./compose-logic.ts";
+import { audiencesQueryKey, fetchAudiences, MessageCallError, postSendMessage, sentQueryKey, type PersonDto } from "./api.ts";
+import { applyPrefill, bodyCount, EMPTY_DRAFT, errorOutcome, outcomeAfterChange, pruneSelected, recipientsOf, validateDraft, visibleNotice, type Draft, type Outcome } from "./compose-logic.ts";
 import { readMessagePrefill, withoutMessagePrefill, type MessagePrefill } from "./prefill.ts";
-
-/** Kết quả lần gửi gần nhất. */
-export type Outcome =
-  | { readonly kind: "sent"; readonly count: number; readonly skipped: readonly SkippedDto[]; readonly body: string }
-  | ErrorOutcome;
 
 /** Form soạn tin (223): nháp, kiểm, gửi một lần một, điền sẵn. Đặt ở trang để mục Đã gửi điền được tin đính chính. */
 export function useCompose() {
@@ -90,8 +85,7 @@ export function useCompose() {
 
   const change = (patch: Partial<Draft>): void => {
     setDraft((d) => ({ ...d, ...patch }));
-    // "Chưa rõ đã gửi hay chưa" giữ tới lần bấm gửi sau; câu gửi xong và lỗi của server thì mất khi soạn tiếp.
-    setOutcome((o) => (o?.kind === "unknown" ? o : null));
+    setOutcome((o) => outcomeAfterChange(o, patch));
     if (patch.selected !== undefined || patch.mode !== undefined) setNotice(null);
   };
 
@@ -117,8 +111,7 @@ export function useCompose() {
       setOutcome({ kind: "sent", count: message.recipients, skipped, body: message.body });
       void client.invalidateQueries({ queryKey: sentQueryKey });
     } catch (e) {
-      const code = e instanceof MessageCallError ? e.code : null;
-      const failure = errorOutcome(code, bodyCount(draft.body));
+      const failure = e instanceof MessageCallError ? errorOutcome(e.code, bodyCount(draft.body), e.rejected) : errorOutcome(null);
       setOutcome(failure);
       if (failure.kind === "unknown") void client.invalidateQueries({ queryKey: sentQueryKey });
       else if (failure.kind === "to") void audiences.refetch();
@@ -130,7 +123,8 @@ export function useCompose() {
 
   const local = attempted ? validateDraft(draft) : {};
   const errors = {
-    to: local.to ?? (outcome?.kind === "to" ? outcome.text : undefined),
+    // Lỗi của server đứng trước lỗi tại chỗ tới khi người dùng chọn lại.
+    to: outcome?.kind === "to" ? outcome.text : local.to,
     level: local.level,
     body: local.body ?? (outcome?.kind === "body" ? outcome.text : undefined),
   };
@@ -142,7 +136,7 @@ export function useCompose() {
     setSearch,
     errors,
     outcome,
-    notice,
+    notice: visibleNotice(notice, outcome),
     pending,
     refs,
     change,

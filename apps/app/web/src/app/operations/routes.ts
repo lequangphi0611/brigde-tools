@@ -1,0 +1,18 @@
+import { createRoute } from "@tanstack/react-router";
+import { lazyPages } from "../../shared/router/lazy-pages.ts";
+import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
+import { requireTool } from "../../shared/router/tool-guard.ts";
+
+const page = lazyPages(() => import("./pages.ts"));
+
+/** Route nhóm Vận hành (224). Khi kiểm quyền vẫn là tool `admin`; tách khỏi `app/admin` để có file tải sau riêng (ADR-0074). */
+const requireAdmin = ({ context }: { readonly context: RouterContext }) => requireTool("admin", context);
+
+export const adminMessagesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/messages",
+  beforeLoad: requireAdmin,
+  component: page("AdminMessagesPage"),
+});
+
+export const operationsRoutes = [adminMessagesRoute];
