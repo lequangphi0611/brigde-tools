@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đặt được lịch để app tự đưa nháp lên Jira: ở \"Soạn log\", bấm \"Bật\" cạnh \"Tự log: tắt\" cuối bảng nháp."
+    }
+  ]
+}

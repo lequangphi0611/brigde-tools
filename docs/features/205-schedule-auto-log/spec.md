@@ -336,3 +336,8 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | User duyệt điểm tự chốt 205b | 2026-12-30 | "Duyệt cả 25" (chung 205b, 206b, 207b): 8 điểm của 205b giữ nguyên, gồm việc AI xoá dòng đang giữ rồi thêm lại thì mất dấu giữ, và nháp trống chỉ nói giờ hẹn. Danh sách ở file chiến dịch |
 | 0 Nền 205f | 2026-12-30 | Trước khi làm web: typecheck, unit, khoá, migration, bundle xanh; e2e cả bộ 1904/1904 (lần đầu chạy từ 205b) |
 | 3 E2E | 2026-12-30 | Agent `e2e-writer`: `e2e/specs/205-schedule-auto-log.spec.ts`, 24 test, đỏ vì thiếu giao diện. Orchestrator đối chiếu canvas, sửa testid nút bật và ca bật lại. **Chưa khoá:** phiên có luật chặn sửa file khoá, hỏi user lúc đóng |
+| 4 Implement 205f | 2026-12-30 | Agent `implementer`: feature `auto-log`, bảng nháp, khối cài đặt. Trần bundle worklog-assistant 280 → 290 kB, CSS 34 → 35 kB (hai màn mới). Sửa đồ giả: Jira không tới được thì `readIssue` trả `unreachable` như gateway thật |
+| 5b Dùng thử | 2026-12-30 | Vai member log work: làm được cả 4 việc (đặt giờ, giữ dòng, nói lại lịch, tắt rồi bật). Còn để user chọn: hộp log tay không ghi "Đang giữ"; trang ngày không nói gì về tự log; "Đủ giờ" không nói đã cộng giờ trên Jira; "Giữ lại" nằm sau nút bút |
+| 5c Soát màn thật | 2026-12-30 | Designer soát: ĐẠT, 0 phải sửa, 8 nên sửa đã làm hết; orchestrator xem lại ảnh sau khi sửa |
+| 6 Review 205f | 2026-12-30 | Độc lập: reviewer — vòng 1 có 1 must-fix ("Thử lại" bật lịch khi không còn lời đồng ý trên màn), 6 should-fix, đã sửa, thêm 3 ca e2e; vòng 2 APPROVE, 1 should-fix và 5 nit |
+| 6b Có gì mới | 2026-12-30 | Có note (agent `whats-new-writer`) |
