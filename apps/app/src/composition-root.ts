@@ -2322,10 +2322,12 @@ export interface CatchupAiWiring {
 export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
   return {
     call: async (request, options) => {
+      let keySource: AiKeySource | undefined;
       try {
         // Giải credential đúng MỘT lần; dấu vân tính từ chính credential sẽ dùng để gọi (không có khoảng hở giữa kiểm và dùng).
         const r = w.credential();
         if (!r.ok) return { ok: false, reason: r.reason };
+        keySource = r.keySource;
         const { token, baseUrl, model, authHeader } = r.credential;
         const lock = gatewayLockVerdict(w.confirmedGateway(), baseUrlFingerprint(baseUrl));
         if (!lock.ok) return { ok: false, reason: lock.reason };
@@ -2339,7 +2341,7 @@ export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
         return { ok: true, output: result.output, model: result.model, ...(usage ? { usage } : {}) };
       } catch (error) {
         const retryAfterSec = error instanceof AiCallFailure ? error.retryAfterSec : null;
-        return { ok: false, reason: catchupAiReasonOf(error), ...(retryAfterSec !== null ? { retryAfterSec } : {}) };
+        return { ok: false, reason: catchupAiReasonOf(error), ...(keySource ? { keySource } : {}), ...(retryAfterSec !== null ? { retryAfterSec } : {}) };
       }
     },
   };
