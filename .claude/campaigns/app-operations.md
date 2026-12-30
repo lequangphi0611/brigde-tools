@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 8 (224b, 225b, 226b, duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 8b (225b, duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -29,10 +29,12 @@ Mọi mục chạy bằng `/feature <số>`.
 | – | Deploy để số liệu bắt đầu tích | user | PR #59 đã merge; chờ user deploy (không chặn đợt 2) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |
 | 7 | 223b nhắn tin | duet | ✅ (story còn mở, đóng ở 223f) | 7786f756 |
-| 8 | 224b, 225b, 226b API ba trang (226: đọc "Để 226 lưu ý" trong spec 223) | duet | **kế tiếp** | |
-| 9 | 227b việc cần xử lý, thông báo việc nặng | duet | chờ (8) | |
+| 8a | 224b API trang Mức sử dụng | duet | ✅ (story còn mở, đóng ở 224f) | ff1f37e |
+| 8b | 225b API trang Lỗi (dùng lại port `AccountDirectory` của 224) | duet | **kế tiếp** | |
+| 8c | 226b API trang Tốc độ (đọc "Để 226 lưu ý" trong spec 223) | duet | chờ | |
+| 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224) | duet | chờ (8) | |
 | 10 | 223f (đọc "Để phần `f` lưu ý" trong spec 223) | Claude Code | chờ mục duet của đợt 2 | |
-| 11 | 224f | Claude Code | chờ (8, 10) | |
+| 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | chờ (8, 10) | |
 | 12 | 225f | Claude Code | chờ (8, 10) | |
 | 13 | 226f | Claude Code | chờ (8, 10) | |
 | 14 | 227f | Claude Code | chờ (9, 11–13) | |
@@ -47,7 +49,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. 223b xong. Phiên duet gõ `/campaign resume app-operations` để làm 224b.
+Không hẹn. 224b xong. Phiên duet gõ `/campaign resume app-operations` để làm 225b.
 
 ## Cần user xác nhận cuối chiến dịch
 - 223: "mọi người dùng một tool" là mọi người được cấp tool đó, kể cả chưa dùng lần nào, và cả admin khác.
@@ -57,6 +59,11 @@ Không hẹn. 223b xong. Phiên duet gõ `/campaign resume app-operations` để
 - 223: người nhận thấy tin từ "admin", không thấy tên người gửi.
 - 223: nội dung là chữ thường, tối đa 1.000 ký tự; tin không tự xoá.
 - Đề xuất story riêng: thu hồi tin đã gửi. Epic không có, nên tin quan trọng gửi nhầm sẽ còn hiện tới khi từng người bấm "Đã hiểu".
+- 224: hai danh sách xếp theo người. Ai còn dùng một tool thì không vào "Chưa bắt đầu" hay "Lâu không dùng"; tool họ chưa mở chỉ thấy ở ô của tool đó.
+- 224: người được cấp tool từ trước lần deploy 220 mà chưa từng dùng sẽ vào "Lâu không dùng" sau 30 ngày đếm, không vào "Chưa bắt đầu", vì app không biết trước đó họ có dùng không.
+- 224: thêm nhóm "Chưa xếp" (canvas chưa có) cho người mới được cấp, chưa đủ số liệu, admin chưa dùng gì, và người không có tool nào.
+- 224: tài khoản đang khoá không có trong trang và không có trong số đếm. Admin tính là được cấp mọi tool.
+- 224: hai mốc chỉnh trong khoảng 1–90 ngày và 7–180 ngày, chung cho mọi admin. "Dùng đều" cố định là từ 10 trong 30 ngày (theo canvas).
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
