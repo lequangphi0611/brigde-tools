@@ -15,7 +15,7 @@ import { SPEED_THRESHOLDS_SETTING_KEY, SpeedThresholdSetting } from "./speed-thr
 import type { TranslateQueueNow } from "./translate-queue.port.ts";
 
 const TODAY = "2026-12-10" as VnDate;
-const IDLE: TranslateQueueNow = { paused: false, waiting: 0, later: 0, failed: 0, longestWaitMs: null };
+const IDLE: TranslateQueueNow = { paused: false, waiting: 0, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null };
 const MINUTE = 60_000;
 
 let db: Database;
@@ -167,12 +167,12 @@ describe("GetSpeedOverview (226): hệ ngoài", () => {
     jira("2026-12-10T17:00", 1, 2);
     add("2026-12-10T17:00", "external", "slack", 100, 90, "ok", "slack-catchup");
     add("2026-12-10T17:00", "external", "slack", 100, 10, "failed", "slack-catchup");
-    outages = [{ service: "jira", from: vn("2026-12-10T17:00"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, codes: [], people: [] }];
+    outages = [{ service: "jira", from: vn("2026-12-10T17:00"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, unattributed: 0, codes: [], people: [] }];
     expect(overview.execute().services.map((s) => [s.service, s.now.percent])).toEqual([["slack", 10], ["jira", 66.7]]);
   });
 
   it("AC-5 sự cố đang diễn ra thì cần để ý dù chưa vượt ngưỡng hay chưa có số đo; hệ cần để ý đứng trước", () => {
-    const outage = (name: OutageView["service"]): OutageView => ({ service: name, from: vn("2026-12-10T16:20"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, codes: [], people: [{ userId: 1, username: "an", locked: false }] });
+    const outage = (name: OutageView["service"]): OutageView => ({ service: name, from: vn("2026-12-10T16:20"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, unattributed: 0, codes: [], people: [{ userId: 1, username: "an", locked: false }] });
     add("2026-12-10T17:00", "external", "ai", 100, 10);
     jira("2026-12-10T17:00", 10, 1);
     add("2026-12-10T17:00", "external", "slack", 100, 5, "failed", "slack-catchup");
@@ -188,7 +188,7 @@ describe("GetSpeedOverview (226): hàng đợi dịch", () => {
   it("AC-6 job đang chờ quá mốc thì vượt, và có trong số của hôm nay dù số đo chưa kịp ghi", () => {
     speed.add({ hour: vn("2026-12-10T09:00"), kind: "wait", tool: "translator", name: "translate", ...raiseMax(NO_TIMINGS, 5 * MINUTE) });
     add("2026-12-08T09:00", "wait", "translate", 40 * MINUTE, 1, "ok", "translator");
-    queue = { paused: false, waiting: 9, later: 2, failed: 1, longestWaitMs: 22 * MINUTE };
+    queue = { paused: false, waiting: 9, later: 2, failed: 1, failedOwnKey: 0, longestWaitMs: 22 * MINUTE };
     add("2026-12-10T09:00", "wait", "stall", 30 * MINUTE, 1, "ok", "app"); // chuỗi khác cùng loại, cùng ngày
     const { queue: view, app } = overview.execute();
     expect(app.days.at(-1)!.longestStallMs).toBe(30 * MINUTE);
@@ -200,7 +200,7 @@ describe("GetSpeedOverview (226): hàng đợi dịch", () => {
   });
 
   it("AC-6 tạm dừng thì không vượt", () => {
-    queue = { paused: true, waiting: 9, later: 0, failed: 0, longestWaitMs: null };
+    queue = { paused: true, waiting: 9, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null };
     expect(overview.execute().queue).toMatchObject({ paused: true, waiting: 9, over: false });
   });
 });

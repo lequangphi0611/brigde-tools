@@ -50,7 +50,7 @@ describe("GetErrorOverview (225)", () => {
     hit(3, TODO, "16:30");
     const view = overview();
     expect(view.outages).toEqual([
-      { service: "jira", from: iso(TODAY, "16:20"), to: iso(TODAY, "17:12"), ongoing: true, failures: 3, codes: [{ code: "jira_failed:timeout", count: 3 }], people: [{ userId: 2, username: "an-pham", locked: false }, { userId: 1, username: "hoa-le", locked: false }] },
+      { service: "jira", from: iso(TODAY, "16:20"), to: iso(TODAY, "17:12"), ongoing: true, failures: 3, unattributed: 0, codes: [{ code: "jira_failed:timeout", count: 3 }], people: [{ userId: 2, username: "an-pham", locked: false }, { userId: 1, username: "hoa-le", locked: false }] },
     ]);
     expect([source("jira", view)?.today, names(source("jira", view)?.people)]).toEqual([8, ["an-pham", "hoa-le"]]);
     expect([source("input", view)?.today, names(source("input", view)?.people)]).toEqual([1, ["Binh-do"]]);
@@ -105,8 +105,8 @@ describe("GetErrorOverview (225)", () => {
     expect(view.sources.map((s) => [s.source, s.today, s.week, names(s.people), s.unattributed])).toEqual([["app", 3, 3, ["an-pham"], 1], ["jira", 1, 3, ["hoa-le"], 0], ["input", 0, 4, [], 0]]);
     expect([view.total, view.weekTotal]).toEqual([4, 10]);
     expect(source("app", view)?.errors).toEqual([
-      { tool: "translator", kind: "web", code: "render_failed", source: "translator-AbCd1234.js:1:2", count: 2, people: 1, times: [iso(TODAY, "08:14")] },
-      { tool: "app", kind: "system", code: "backup_failed:storage", source: "backup", count: 1, people: 0, times: [iso(TODAY, "03:00")] },
+      { tool: "translator", kind: "web", code: "render_failed", source: "translator-AbCd1234.js:1:2", count: 2, people: [{ userId: 2, username: "an-pham", locked: false }], times: [iso(TODAY, "08:14")], lastAt: iso(TODAY, "08:20") },
+      { tool: "app", kind: "system", code: "backup_failed:storage", source: "backup", count: 1, people: [], times: [iso(TODAY, "03:00")], lastAt: iso(TODAY, "03:00") },
     ]);
     expect(source("input", view)).toMatchObject({ errors: [], moreErrors: 0 });
     expect(view.outages).toEqual([]);
@@ -125,7 +125,7 @@ describe("GetErrorOverview (225)", () => {
     const { errors: groups, moreErrors } = source("input")!;
     expect([groups.length, moreErrors, groups[0]!.count]).toEqual([MAX_ERROR_GROUPS, 3, MAX_ERROR_GROUPS + 3]);
     const { times, people } = groups.find((g) => g.source === "s0")!;
-    expect([times.length, times[0], times.at(-1), people]).toEqual([MAX_GROUP_TIMES, iso(TODAY, "10:12"), iso(TODAY, "10:21"), 2]);
+    expect([times.length, times[0], times.at(-1), names(people)]).toEqual([MAX_GROUP_TIMES, iso(TODAY, "10:12"), iso(TODAY, "10:21"), ["an-pham", "hoa-le"]]);
   });
 
   it("AC-7 theo giờ VN trong 7 ngày, ngày cũ trước", () => {

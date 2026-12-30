@@ -7,6 +7,8 @@ export interface TranslateQueueNow {
   readonly later: number;
   /** Job đã hết lượt thử, chờ admin. */
   readonly failed: number;
+  /** Trong `failed`, số job hỏng vì key AI riêng của người yêu cầu: việc của họ, admin không làm gì được. */
+  readonly failedOwnKey: number;
   /** Job `waiting` chờ lâu nhất đã chờ bao lâu, không gồm lúc app tắt, máy ngủ hay tạm dừng; `null` khi không có, hoặc hàng đợi đang tạm dừng. */
   readonly longestWaitMs: number | null;
 }

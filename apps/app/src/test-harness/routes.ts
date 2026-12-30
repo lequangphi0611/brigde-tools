@@ -6,6 +6,7 @@ import type { ControllableClock } from "../shared/testing/controllable-clock.ts"
 import { slackCatchupHarness, type SlackCatchupHarnessDeps } from "../tools/slack-catchup/test-harness/routes.ts";
 import { translatorHarness, type TranslatorHarnessDeps } from "../tools/translator/test-harness/routes.ts";
 import { worklogAssistantHarness, type WorklogAssistantHarnessDeps } from "../tools/worklog-assistant/test-harness/routes.ts";
+import type { AttentionHarness } from "./attention.ts";
 import type { HarnessBackupStatus } from "./harness-backup-status.ts";
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
 import type { AiSecretsHarness } from "./ai-secrets.ts";
@@ -52,6 +53,8 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   errors: ErrorsHarness;
   /** Số đo tốc độ (222, 226): `GET`, `POST /__test__/speed`. */
   speed: SpeedHarness;
+  /** Thông báo việc nặng (227): `POST /__test__/attention/check`. */
+  attention: AttentionHarness;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
@@ -84,6 +87,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     deps.usage.reset(); // 220: quên ai đang dùng; hai bảng số đếm đã bị clearAllTables xoá
     deps.errors.reset(); // 221: bỏ lỗi đang chờ ghi; hai bảng lỗi đã bị clearAllTables xoá
     deps.speed.reset(); // 222: bỏ số đo đang gộp; các bảng số đo đã bị clearAllTables xoá
+    deps.attention.reset(); // 227: quên việc nào đã báo; dấu đã lưu đã bị clearAllTables xoá
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
@@ -133,6 +137,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   r.route("/usage", deps.usage.routes);
   r.route("/errors", deps.errors.routes);
   r.route("/speed", deps.speed.routes);
+  r.route("/attention", deps.attention.routes);
   r.route("/", networkRoutes(deps.network));
   r.route("/", translator.routes);
   return r;

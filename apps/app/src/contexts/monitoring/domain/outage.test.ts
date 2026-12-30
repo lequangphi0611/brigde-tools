@@ -15,7 +15,7 @@ describe("outagesOf (225 AC-1, AC-2)", () => {
   it("ghép các lỗi gần nhau của một hệ, dù đưa vào theo thứ tự nào; đếm người, mã và tool", () => {
     const events = [event({ userId: 3, code: "jira_failed:http_503" }, "17:05", "17:05", 4), event({ userId: 1 }, "16:20"), event({ userId: 2, tool: "app" }, "16:30")];
     expect(outages(events, "17:40")).toEqual([
-      { service: "jira", from: at("16:20"), to: at("17:05"), fromMs: Date.parse(at("16:20")), toMs: Date.parse(at("17:05")), ongoing: true, failures: 6, codes: [{ code: "jira_failed:http_503", count: 4 }, { code: "jira_failed:timeout", count: 2 }], tools: new Set(["worklog", "app"]), userIds: new Set([1, 2, 3]) },
+      { service: "jira", from: at("16:20"), to: at("17:05"), fromMs: Date.parse(at("16:20")), toMs: Date.parse(at("17:05")), ongoing: true, failures: 6, codes: [{ code: "jira_failed:http_503", count: 4 }, { code: "jira_failed:timeout", count: 2 }], tools: new Set(["worklog", "app"]), userIds: new Set([1, 2, 3]), unattributed: 0 },
     ]);
     expect(outages(events, "17:41")[0]!.ongoing).toBe(false);
   });
@@ -24,7 +24,7 @@ describe("outagesOf (225 AC-1, AC-2)", () => {
     expect(outages([event({}, "09:00"), event({ source: "khác" }, "09:04")])).toEqual([]);
     expect(outages([event({}, "09:00"), event({}, "09:05")])).toHaveLength(1);
     expect(outages([event({}, "09:00", "09:05", 3)])).toHaveLength(1);
-    expect(outages([event({}, "09:00"), event({ userId: null }, "09:00")])).toMatchObject([{ userIds: new Set([1]) }]);
+    expect(outages([event({}, "09:00"), event({ userId: null }, "09:00", "09:00", 2)])).toMatchObject([{ userIds: new Set([1]), failures: 3, unattributed: 2 }]);
   });
 
   it("cách nhau quá khoảng nối thì là hai sự cố, muộn nhất trước; hai hệ không ghép với nhau", () => {

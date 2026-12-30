@@ -180,7 +180,8 @@ SpeedOverview = {
     paused: boolean,
     waiting: number,                        // chạy được, chưa tới lượt
     later: number,                          // hẹn giờ thử lại
-    failed: number,                         // hết lượt thử, chờ admin
+    failed: number,                         // hết lượt thử
+    failedOwnKey: number,                   // trong `failed`: hỏng vì key AI riêng của người yêu cầu, không phải việc của admin
     longestWaitMs: number | null,           // trong các job `waiting`; null: không có, hoặc đang tạm dừng
     days: [{ day, longestWaitMs: number | null, over }]
   },
@@ -271,3 +272,4 @@ Không.
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, luật ở `domain/bottleneck.ts`, port `TranslateQueue`, harness `POST /__test__/speed`. Không migration |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 1 must-fix (máy tắt đúng ngày đầu khoảng so sánh thì khoảng bị dời, hoặc báo sai là chưa đủ số đo), 3 should-fix (thiếu test chặn số theo giờ của route lẫn vào hệ ngoài; một giờ tỷ lệ thấp che cả ngày hỏng thưa; thêm test cho các đột biến còn sống), 4 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
+| Bổ sung | 2026-12-30 | 227b thêm `queue.failedOwnKey` vào hợp đồng, trước khi có màn hình |

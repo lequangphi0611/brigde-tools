@@ -18,6 +18,8 @@ export interface Outage {
   readonly tools: ReadonlySet<string>;
   /** Người gặp lỗi hệ ngoài; việc nền của app không có tên. */
   readonly userIds: ReadonlySet<number>;
+  /** Trong `failures`, số lần của việc nền. */
+  readonly unattributed: number;
 }
 
 const MINUTE_MS = 60_000;
@@ -107,6 +109,7 @@ function outageOf(service: ExternalService, run: readonly ErrorEvent[], to: stri
     codes: [...codes].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count || (a.code < b.code ? -1 : 1)),
     tools: new Set(run.map((e) => e.tool)),
     userIds: new Set(run.flatMap((e) => (e.userId === null ? [] : [e.userId]))),
+    unattributed: run.reduce((n, e) => n + (e.userId === null ? e.count : 0), 0),
   };
 }
 

@@ -873,17 +873,17 @@ describe("222 AC-4 thời gian chờ tới lượt", () => {
     env.reader.set("B", [["title:B", "title", "題名B"]]);
     env.enqueue("A", ["title:A"], "new_issue");
     minutes("10:22");
-    expect(env.worker.queueNow()).toEqual({ paused: false, waiting: 1, later: 0, failed: 0, longestWaitMs: 22 * 60_000 });
+    expect(env.worker.queueNow()).toEqual({ paused: false, waiting: 1, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: 22 * 60_000 });
     env.probe.failures.push(new TranslationFailure("timeout", "x"));
     await env.worker.drain();
     env.enqueue("B", ["title:B"], "new_issue", iso("10:22"));
-    expect(env.worker.queueNow()).toEqual({ paused: false, waiting: 1, later: 1, failed: 0, longestWaitMs: 0 });
+    expect(env.worker.queueNow()).toEqual({ paused: false, waiting: 1, later: 1, failed: 0, failedOwnKey: 0, longestWaitMs: 0 });
     env.paused = true;
-    expect(env.worker.queueNow()).toEqual({ paused: true, waiting: 1, later: 1, failed: 0, longestWaitMs: null });
+    expect(env.worker.queueNow()).toEqual({ paused: true, waiting: 1, later: 1, failed: 0, failedOwnKey: 0, longestWaitMs: null });
     env.paused = false;
     env.probe.failures.push(new TranslationFailure("input_too_large", "x"));
     await env.worker.drain();
-    expect(env.worker.queueNow()).toMatchObject({ waiting: 0, later: 1, failed: 1, longestWaitMs: null });
+    expect(env.worker.queueNow()).toMatchObject({ waiting: 0, later: 1, failed: 1, failedOwnKey: 0, longestWaitMs: null });
   });
 
   it("không tính lúc app tắt, lúc hàng đợi tạm dừng, lúc máy ngủ", async () => {
@@ -1501,6 +1501,7 @@ describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi ngu
     expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=key_unavailable attempt=1/3 ms=0 provider=anthropic-api requester=7");
     expect(env.engineRuns.value?.outcome).toBe("key_unavailable");
     expect(env.engineRuns.value?.keySource).toBeUndefined(); // bộ chọn không cho key: không có nguồn key
+    expect(env.worker.queueNow()).toMatchObject({ failed: 1, failedOwnKey: 1 }); // 227: việc của người yêu cầu, không phải của admin
   });
 
   it("job SKIP có job: dòng có requester=", async () => {

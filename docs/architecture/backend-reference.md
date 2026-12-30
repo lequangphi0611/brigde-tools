@@ -81,7 +81,7 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 
 ### `contexts/monitoring/`
 
-context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). (226) `domain/bottleneck.ts` (ngưỡng nghẽn, `isSlowOver`, `isFailedOver`, `windowNow`, `worstWindow`), `application/speed-overview.ts` `GetSpeedOverview` (nơi duy nhất ghép số đo, ngưỡng, sự cố từ `GetOngoingOutages`), `SpeedThresholdSetting` (khoá `monitoring.speedThresholds`), port `TranslateQueue` cài ở composition root bằng `TranslationWorker.queueNow`. Luật L20: chỉ import chính nó và `shared/`
+context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). (226) `domain/bottleneck.ts` (ngưỡng nghẽn, `isSlowOver`, `isFailedOver`, `windowNow`, `worstWindow`), `application/speed-overview.ts` `GetSpeedOverview` (nơi duy nhất ghép số đo, ngưỡng, sự cố từ `GetOngoingOutages`), `SpeedThresholdSetting` (khoá `monitoring.speedThresholds`), port `TranslateQueue` cài ở composition root bằng `TranslationWorker.queueNow`. (227) `domain/attention.ts` (mức của việc, `isSevereOutage`, `isNoticeDue`), `application/attention.ts` (`GetAttention` gom ba use case đọc, `AttentionBoard` giữ số ở menu 2 phút; app fake không giữ), `application/notify-severe.ts` `NotifySevere` (chạy từ `MeasureMachine.afterBeat`, dòng `[attention]`), port `BackupHealth`, `MachineNotifier` (`machineNotifierOf` ở composition root). Luật L20: chỉ import chính nó và `shared/`
 
 (221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
 
@@ -134,6 +134,10 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 ### `server/monitoring/speed-overview-api.ts`
 
 (226) `GET /api/admin/speed` (`admin`, `read`), `PUT /api/admin/speed/thresholds` (`admin`, `write`, trần 256 byte): hợp đồng đầy đủ ở spec 226. Không trả số theo giờ hay theo ngày của từng route (ADR-0087)
+
+### `server/monitoring/attention-api.ts`
+
+(227) `GET /api/admin/attention`, `GET /api/admin/attention/count` (`admin`, `read`): hợp đồng đầy đủ ở spec 227
 
 ### `server/monitoring/speed-watch.ts`
 
@@ -300,6 +304,10 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 ### `test-harness/speed.ts`
 
 (226) `POST /__test__/speed` dựng số đo và số của máy ở giờ bất kỳ. (222) `GET /__test__/speed` → `{ hours, days, machine }`: ghi ngay số đang gộp rồi đọc; `/reset` gọi `RecordSpeed.restart()`. App fake không đọc máy
+
+### `test-harness/attention.ts`
+
+(227) `POST /__test__/attention/check` → `{ notified }`: chạy một lượt `NotifySevere.run()`; `/reset` gọi `restart()`
 
 ### `test-harness/whats-new.ts`
 

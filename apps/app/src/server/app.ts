@@ -13,6 +13,7 @@ import { registerWorklogAssistantApi } from "../tools/worklog-assistant/http/wor
 import { afterWrites, aroundAll, createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
+import { registerAttentionApi } from "./monitoring/attention-api.ts";
 import { registerErrorApi } from "./monitoring/error-api.ts";
 import { registerErrorOverviewApi } from "./monitoring/error-overview-api.ts";
 import { registerSpeedOverviewApi } from "./monitoring/speed-overview-api.ts";
@@ -104,6 +105,8 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   registerErrorOverviewApi(api, deps.errorOverview);
   // 226: trang Tốc độ (tool `admin`): chỗ nghẽn, máy chủ, và bốn ngưỡng.
   registerSpeedOverviewApi(api, deps.speedOverview);
+  // 227: trang Cần xử lý và số ở menu (tool `admin`).
+  registerAttentionApi(api, deps.attention);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   // 104: GitHub identity của người gọi cho dòng trạng thái chuông (tra lười, D-2).

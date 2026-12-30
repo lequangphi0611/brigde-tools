@@ -292,6 +292,9 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Ngưỡng nghẽn | `SpeedThresholds { slowMs, slowPercent, failedPercent, waitMinutes }` | Số đo vận hành | (226, ADR-0086) Bốn con số admin chỉnh được: request chậm là bao lâu, và từ đâu thì app, hệ ngoài, hàng đợi dịch bị coi là nghẽn |
 | Vượt ngưỡng | `over` | Số đo vận hành | (226) Một chỗ đang nghẽn: quá tỷ lệ và đủ số lần tối thiểu. Với hệ ngoài, **cần để ý** (`attention`) là vượt ngưỡng hoặc đang có Sự cố hệ ngoài |
 | Giờ tệ nhất | `worstHour`, `worstWindow` | Số đo vận hành | (226) Giờ có tỷ lệ gọi hỏng cao nhất trong ngày của một hệ ngoài, xét các giờ có từ 3 lần hỏng. Là số đại diện cho ngày đó |
+| Việc cần xử lý | `AttentionItem`, `GetAttention` | Số đo vận hành | (227) Một chuyện đang cần admin quyết, suy ra từ số liệu của các trang vận hành. Hết nguyên nhân thì tự mất |
+| Mức của việc | `AttentionLevel` = `now` \| `look` \| `info` | Số đo vận hành | (227) Nên làm ngay, cần xem, để biết. Số ở menu không tính `info` |
+| Việc nặng | `level: "now"`, `isSevereOutage`, `NotifySevere` | Số đo vận hành | (227) Hệ ngoài hỏng kéo dài, sao lưu hỏng mà không còn bản đủ mới, ổ đĩa sắp đầy. Được báo trên máy chạy app, tối đa một lần mỗi ngày cho mỗi việc |
 | Tin nhắn | `StoredMessage`, `InboxMessage`, bảng `member_message` | Tin nhắn và góp ý (`contexts/messaging`, nền tảng) | (223, ADR-0087) Lời admin gửi cho member trong app. Không phải toast, chuông hay Có gì mới |
 | Mức tin | `MessageLevel` = `info` \| `important` | Tin nhắn và góp ý | (223) Thông tin: nằm trong mục Tin nhắn. Quan trọng: thêm thanh ngang ở mọi trang tới khi bấm "Đã hiểu" |
 | Nhóm nhận | `MessageTarget` = `people` \| `tool` \| `everyone` | Tin nhắn và góp ý | (223) Cách admin chọn người nhận. "Người dùng một tool" là người được cấp tool, kể cả chưa dùng; admin có mọi tool |

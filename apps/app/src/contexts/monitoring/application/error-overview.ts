@@ -24,7 +24,7 @@ export interface AffectedPerson {
   readonly locked: boolean;
 }
 
-export interface OutageView extends Pick<Outage, "service" | "from" | "to" | "ongoing" | "failures" | "codes"> {
+export interface OutageView extends Pick<Outage, "service" | "from" | "to" | "ongoing" | "failures" | "unattributed" | "codes"> {
   /** Cả người có lỗi thao tác trùng sự cố. */
   readonly people: readonly AffectedPerson[];
 }
@@ -52,9 +52,11 @@ export interface ErrorGroup {
   /** Chỗ xảy ra: route, việc nền, hoặc vị trí trong file JS. */
   readonly source: string;
   readonly count: number;
-  readonly people: number;
+  /** Theo tên. Lần không của ai thì không có ở đây. */
+  readonly people: readonly AffectedPerson[];
   /** Lúc bắt đầu của các dòng gần nhất, cũ trước. */
   readonly times: readonly string[];
+  readonly lastAt: string;
 }
 
 export interface SourceErrors {
@@ -144,7 +146,7 @@ function readWeek({ errors, accounts, unitOfWork, clock, pollIntervalMin }: Erro
       .map(personOf)
       .sort((a, b) => text(a.username.toLowerCase(), b.username.toLowerCase()));
   const affected = groupBy(placed.filter((p) => p.outage !== null), (p) => p.outage!);
-  const viewOf = (o: Outage): OutageView => ({ service: o.service, from: o.from, to: o.to, ongoing: o.ongoing, failures: o.failures, codes: o.codes, people: people(new Set([...o.userIds, ...usersOf(affected.get(o) ?? [])])) });
+  const viewOf = (o: Outage): OutageView => ({ service: o.service, from: o.from, to: o.to, ongoing: o.ongoing, failures: o.failures, unattributed: o.unattributed, codes: o.codes, people: people(new Set([...o.userIds, ...usersOf(affected.get(o) ?? [])])) });
   return { today, outages, placed, byId, personOf, people, viewOf };
 }
 
@@ -159,7 +161,7 @@ export class GetErrorOverview {
     const sources = [...groupBy(placed, sourceOf)]
       .map(([source, week]): SourceErrors => {
         const rows = week.filter((p) => p.event.day === today);
-        const groups = groupsOf(rows);
+        const groups = groupsOf(rows, people);
         return {
           source, today: sum(rows), week: sum(week), people: people(usersOf(rows)), unattributed: sum(rows.filter((p) => p.event.userId === null)),
           errors: groups.slice(0, MAX_ERROR_GROUPS), moreErrors: Math.max(0, groups.length - MAX_ERROR_GROUPS),
@@ -217,11 +219,11 @@ export class GetPersonErrors {
   }
 }
 
-function groupsOf(rows: readonly PlacedError[]): ErrorGroup[] {
+function groupsOf(rows: readonly PlacedError[], peopleOf: (ids: Iterable<number>) => AffectedPerson[]): ErrorGroup[] {
   return [...groupBy(rows, ({ event: e }) => JSON.stringify([e.tool, e.kind, e.code, e.source])).values()]
     .map((group): ErrorGroup => {
       const { tool, kind, code, source } = group[0]!.event;
-      return { tool, kind, code, source, count: sum(group), people: usersOf(group).size, times: group.map((p) => p.event.firstAt).sort(text).slice(-MAX_GROUP_TIMES) };
+      return { tool, kind, code, source, count: sum(group), people: peopleOf(usersOf(group)), times: group.map((p) => p.event.firstAt).sort(text).slice(-MAX_GROUP_TIMES), lastAt: group.map((p) => p.event.lastAt).sort(text).at(-1)! };
     })
     .sort((a, b) => b.count - a.count || text(a.code, b.code) || text(a.source, b.source));
 }
