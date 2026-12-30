@@ -9,6 +9,8 @@ export interface UndoTarget {
   readonly date: string;
   readonly loggedLines: number;
   readonly undoneLines: number;
+  /** Số worklog server còn thử, kể cả dòng chưa rõ. */
+  readonly openLines: number;
   /** Không còn đủ mọi dòng để thử, hay còn lệnh xoá chưa rõ: hỏi là hoàn tác phần còn lại. */
   readonly rest: boolean;
   /** Không đọc được kết quả nên không biết gì để hỏi: hộp mở thẳng ở trạng thái lỗi. */
@@ -17,12 +19,12 @@ export interface UndoTarget {
 
 export function targetOf(r: AutoLogResultDto): UndoTarget {
   const undoneLines = r.undo?.undoneLines ?? 0;
-  return { resultId: r.id, date: r.date, loggedLines: r.loggedLines, undoneLines, rest: r.undo !== null && (r.undo.openLines < r.loggedLines || r.undo.uncertainLines > 0) };
+  return { resultId: r.id, date: r.date, loggedLines: r.loggedLines, undoneLines, openLines: r.undo?.openLines ?? 0, rest: r.undo !== null && (r.undo.openLines < r.loggedLines || r.undo.uncertainLines > 0) };
 }
 
 export function confirmView(target: UndoTarget): { readonly title: string; readonly action: string } {
   return target.rest
-    ? { title: t.restTitle, action: t.confirmRest }
+    ? { title: t.restTitle, action: t.confirmRest(target.openLines) }
     : { title: t.confirmTitle(shortDayLabel(target.date)), action: t.confirmAll(target.loggedLines) };
 }
 

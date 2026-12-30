@@ -6,7 +6,7 @@ export const undoCopy = {
   restTitle: "Hoàn tác phần còn lại?",
   confirmText: "Xoá trên Jira rồi không lấy lại được. Các dòng về nháp và được giữ lại.",
   confirmAll: (n: number) => `Xoá ${n} worklog trên Jira`,
-  confirmRest: "Xoá phần còn lại trên Jira",
+  confirmRest: (n: number) => `Xoá ${n} worklog còn lại trên Jira`,
   cancel: "Huỷ",
   running: "Đang hoàn tác…",
   progress: "Có thể mất tới 2 phút. Đóng trang thì app vẫn làm tiếp.",

@@ -35,7 +35,7 @@ Scenario: AC-1 Hoàn tác hết
   Then ba worklog đó không còn trên Jira; worklog khác của mai, kể cả cùng ngày cùng ticket, không đổi
   And ba dòng về cuối nháp 29/12 với đúng ticket, tham chiếu, giờ, mô tả
   And tổng giờ ngày và số ngày thiếu giờ tính lại
-  And màn nói đã hoàn tác mấy dòng, bao nhiêu giờ
+  And màn nói đã hoàn tác mấy dòng
 
 Scenario: AC-2 Không tự log lại
   Then các dòng trả về đang giữ lại, không lịch nào tự log chúng cho tới khi mai bỏ giữ
@@ -163,7 +163,7 @@ undo: null                         // lần đó không log dòng nào
 - Hoàn tác lần nữa mà ra `failed`: dòng trả về từ lần trước vẫn ở nháp với dấu chưa rõ (người dùng có thể đã sửa nó); nói câu của Jira và giữ câu hỏi của 206.
 - Dòng `uncertain` dùng nguyên giao diện dòng chưa rõ của 206; `error` không phải lúc nào cũng có câu của Jira.
 - Kết quả lỗi mạng của chính lời gọi này: đọc lại kết quả ngày rồi mới nói, đừng tự gọi lại.
-- Banner và trang ngày: đã hoàn tác hết thì câu cũ "Đã tự log 3 dòng" gây hiểu nhầm; đề xuất "Đã hoàn tác 3 dòng tự log, 6h".
+- Banner và trang ngày: đã hoàn tác hết thì câu cũ "Đã tự log 3 dòng" gây hiểu nhầm; câu mới ở mục UI.
 
 **E2E:** `POST /__test__/worklog-assistant/jira/worklog-edits` nhận thêm `deletes`; `GET /__test__/worklog-assistant/jira/worklog-deletes` (`testing-harness.md`).
 
@@ -174,7 +174,7 @@ Một hộp duy nhất, ở trang ngày.
 - **Banner một ngày**, khi `undo.available`: link "Hoàn tác" sau "Xem", sang trang ngày với hộp hỏi lại mở sẵn, banner đóng như khi bấm "Xem". Banner nhiều ngày không có Hoàn tác.
 - **Trang ngày**, cuối dòng kết quả: nút "Hoàn tác"; đã có dòng hoàn tác hay chưa rõ thì "Hoàn tác tiếp".
 
-**Hỏi lại:** "Hoàn tác lần tự log T3 29/12?" · "Xoá trên Jira rồi không lấy lại được. Các dòng về nháp và được giữ lại." · [Xoá 3 worklog trên Jira] [Huỷ]. Hoàn tác tiếp: "Hoàn tác phần còn lại?" · cùng câu · [Xoá phần còn lại trên Jira] [Huỷ].
+**Hỏi lại:** "Hoàn tác lần tự log T3 29/12?" · "Xoá trên Jira rồi không lấy lại được. Các dòng về nháp và được giữ lại." · [Xoá 3 worklog trên Jira] [Huỷ]. Hoàn tác tiếp: "Hoàn tác phần còn lại?" · cùng câu · [Xoá 1 worklog còn lại trên Jira] [Huỷ].
 
 **Đang chạy:** "Đang hoàn tác…" · "Có thể mất tới 2 phút. Đóng trang thì app vẫn làm tiếp." Không có nút, Escape không đóng.
 
@@ -213,7 +213,7 @@ Một hộp duy nhất, ở trang ngày.
 | `invalid_input`, 5xx | App gặp lỗi. Tải lại trang rồi thử lại. | Đóng |
 | mất mạng khi đang gọi | Tiêu đề "Chưa rõ đã hoàn tác chưa": "Mất kết nối với app. App có thể vẫn đang làm." | Xem lại (đọc lại kết quả ngày, không gọi lại hoàn tác) |
 
-**Dòng kết quả sau hoàn tác** (trang ngày và bảng nháp), dáng trung tính, có chưa rõ thì vàng: "Đã hoàn tác 3 dòng tự log, 7h" · "Đã hoàn tác 2/5 dòng tự log, 6h" · "Đã hoàn tác 1/3 dòng tự log, 1 dòng chưa rõ" · "Hoàn tác: 1 dòng chưa rõ".
+**Dòng kết quả sau hoàn tác** (trang ngày và bảng nháp), dáng trung tính, có chưa rõ thì vàng: "Đã hoàn tác 3 dòng tự log" · "Đã hoàn tác 2/5 dòng tự log" (không ghi số giờ) · "Đã hoàn tác 1/3 dòng tự log, 1 dòng chưa rõ" · "Hoàn tác: 1 dòng chưa rõ".
 
 **Dòng tự log ở bảng nháp khi app dừng giữa chừng** (sót từ 206f, user duyệt): `stopped` là `uncertain`, `deadline`, `storage` hay `interrupted`, `leftLines > 0` và nháp còn dòng thì thêm cuối câu ", app đã dừng nên còn dòng chưa log". Vd. "Đã tự log 1 dòng, 1 dòng chưa rõ, app đã dừng nên còn dòng chưa log". Chỉ ở bảng nháp: câu trang ngày đã khoá ở e2e 206. Mất kết nối đã có câu riêng. Đã hoàn tác dòng nào thì không thêm.
 
@@ -261,7 +261,7 @@ Chưa lần nào chạy với Jira thật. Làm được sau 207f, với một w
 | 1b Tư vấn (207f) | 2026-12-30 | advisor: bỏ qua — chỉ giao diện theo giải pháp đã duyệt ở ADR-0077, thêm một trường có sẵn vào phản hồi |
 | 3 E2E (207f) | 2026-12-30 | Agent `e2e-writer`: `e2e/specs/207-undo-scheduled-log.spec.ts`, 37 test, đỏ vì thiếu giao diện; orchestrator đã đọc hết và chạy lại một phần. **Chưa khoá**, hỏi user lúc đóng. `batch_in_progress` và lỗi 5xx giả bằng `page.route` vì Jira giả không treo được. Số giờ ở câu sau hoàn tác là giờ của các dòng đã hoàn tác |
 | 4 Implement (207f) | 2026-12-30 | Agent `implementer`: hộp hoàn tác, nút ở banner và trang ngày, `results[].description`, `undo.openLines` (hợp đồng thêm khoá), tự gộp nháp đang gõ ở tab khác. Trần bundle worklog-assistant 300 → 305 kB (đo 301,5) |
-| 5b Dùng thử | 2026-12-30 | Vai member log work: làm được cả việc chính (gỡ, sửa ticket, log lại, không thiếu, không trùng), 12 thao tác. **Đang hỏi user:** (1) log lại xong mà trang ngày vẫn ghi "Đã hoàn tác 3/4 dòng tự log, 6h 30m", tưởng còn dở: đề xuất bỏ số giờ khỏi câu; (2) hộp "Hoàn tác phần còn lại?" không nói mấy dòng: đề xuất nút "Xoá 1 worklog còn lại trên Jira". Để nguyên: câu "Ghi lên Jira không hoàn tác được trong tool" ở hộp log tay (096 đã khoá, vẫn đúng với log tay); hộp hỏi lại không báo trước dòng đã sửa trên Jira |
+| 5b Dùng thử | 2026-12-30 | Vai member log work: làm được cả việc chính (gỡ, sửa ticket, log lại, không thiếu, không trùng), 12 thao tác. User duyệt hai chỗ đổi 2026-12-30: (1) log lại xong mà trang ngày vẫn ghi "Đã hoàn tác 3/4 dòng tự log, 6h 30m", tưởng còn dở: đề xuất bỏ số giờ khỏi câu; (2) hộp "Hoàn tác phần còn lại?" không nói mấy dòng: đề xuất nút "Xoá 1 worklog còn lại trên Jira". Để nguyên: câu "Ghi lên Jira không hoàn tác được trong tool" ở hộp log tay (096 đã khoá, vẫn đúng với log tay); hộp hỏi lại không báo trước dòng đã sửa trên Jira |
 | 5c Soát màn thật | 2026-12-30 | Designer soát: ĐẠT, 1 nên sửa (nút "Hoàn tác tiếp" xuống dòng ở màn hẹp), đã sửa và chụp lại. Chưa có ảnh: banner nhiều ngày, dừng vì `deadline`, `storage`, `unreachable`, các lỗi trước khi chạy ngoài `needs_reentry` |
 | 6 Review 207f | 2026-12-30 | Độc lập: reviewer — vòng 1 có 3 must-fix (hộp kẹt, sai số worklog trên nút, hộp nhắm ngày cũ), vòng 2 có 1 (tự gộp làm mất dòng chưa rõ), đã sửa kèm test; vòng 3 APPROVE, 2 nit để lại (đôi khi đọc Jira thừa một lần) |
 | 6b Có gì mới | 2026-12-30 | Có note (agent `whats-new-writer`) |

@@ -22,7 +22,7 @@ describe("206 AutoLogResultDto", () => {
     expect(parseAutoLogResult({ ...raw, extra: 1, undo: { x: 1 } })).toEqual({ ...raw, undo: null });
   });
   it("207 đọc đủ khoá `undo`", () => {
-    const undo = { available: true, undoneLines: 1, undoneMinutes: 120, uncertainLines: 1, openLines: 2 };
+    const undo = { available: true, undoneLines: 1, uncertainLines: 1, openLines: 2 };
     expect(parseAutoLogResult({ ...raw, undo })?.undo).toEqual(undo);
   });
   it("thiếu id, ngày, mã lạ, số âm, stopped lạ → null", () => {

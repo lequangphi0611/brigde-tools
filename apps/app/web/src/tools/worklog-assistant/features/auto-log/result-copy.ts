@@ -23,7 +23,7 @@ export const resultCopy = {
     checkAuthor: "lệch người",
     checkTickets: (list: string) => `${list} trên Jira`,
     lostConnection: (logged: number) => `Đã tự log ${logged} dòng rồi mất kết nối Jira`,
-    undone: (lines: number, of: number, time: string) => `Đã hoàn tác ${lines === of ? lines : `${lines}/${of}`} dòng tự log, ${time}`,
+    undone: (lines: number, of: number) => `Đã hoàn tác ${lines === of ? lines : `${lines}/${of}`} dòng tự log`,
     undoUnsure: (lines: number, of: number, unsure: number) =>
       lines > 0 ? `Đã hoàn tác ${lines}/${of} dòng tự log, ${unsure} dòng chưa rõ` : `Hoàn tác: ${unsure} dòng chưa rõ`,
     not: (why: string) => `Không tự log: ${why}`,

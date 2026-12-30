@@ -103,12 +103,12 @@ describe("206 câu trang ngày", () => {
 });
 
 describe("207 câu và dáng sau hoàn tác", () => {
-  const undone = (undoneLines: number, uncertainLines = 0) => ({ available: true, undoneLines, undoneMinutes: undoneLines * 120, uncertainLines, openLines: 3 - undoneLines });
+  const undone = (undoneLines: number, uncertainLines = 0) => ({ available: true, undoneLines, uncertainLines, openLines: 3 - undoneLines });
   const of = (patch: Partial<AutoLogResultDto>) => resultText({ ...base, loggedLines: 3, ...patch });
 
   it("hết thì không có tử/mẫu; một phần; có chưa rõ; dấu chưa rõ của lúc tự log là số khác", () => {
-    expect(of({ undo: undone(3) })).toBe("Đã hoàn tác 3 dòng tự log, 6h");
-    expect(of({ undo: undone(2) })).toBe("Đã hoàn tác 2/3 dòng tự log, 4h");
+    expect(of({ undo: undone(3) })).toBe("Đã hoàn tác 3 dòng tự log");
+    expect(of({ undo: undone(2) })).toBe("Đã hoàn tác 2/3 dòng tự log");
     expect(of({ undo: undone(1, 1) })).toBe("Đã hoàn tác 1/3 dòng tự log, 1 dòng chưa rõ");
     expect(of({ undo: undone(0, 1) })).toBe("Hoàn tác: 1 dòng chưa rõ");
     expect(of({ uncertainLines: 1, undo: undone(0) })).toBe("Đã tự log 3 dòng, 1 dòng chưa rõ");
@@ -120,7 +120,7 @@ describe("207 câu và dáng sau hoàn tác", () => {
 });
 
 describe("207 dòng chưa rõ đã tự quyết, chưa dòng nào hoàn tác", () => {
-  const r = { ...base, loggedLines: 3, leftLines: 0, undo: { available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 2 } };
+  const r = { ...base, loggedLines: 3, leftLines: 0, undo: { available: true, undoneLines: 0, uncertainLines: 0, openLines: 2 } };
 
   it("giữ câu tự log, dáng trung tính; đang cảnh báo thì vẫn cảnh báo", () => {
     expect(resultText(r)).toBe(resultText({ ...r, undo: null }));

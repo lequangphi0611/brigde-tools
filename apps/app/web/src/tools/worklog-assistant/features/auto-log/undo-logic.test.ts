@@ -18,7 +18,7 @@ const result: AutoLogResultDto = {
   checkLines: 0,
   missingMinutes: null,
   stopped: null,
-  undo: { available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 3 },
+  undo: { available: true, undoneLines: 0, uncertainLines: 0, openLines: 3 },
 };
 const line = (patch: Partial<UndoLine> = {}): UndoLine => ({
   issueKey: "SM-2",
@@ -32,7 +32,7 @@ const line = (patch: Partial<UndoLine> = {}): UndoLine => ({
 const response = (results: UndoLine[], stopped: UndoResponse["stopped"] = null, undone = 1): UndoResponse => ({
   results,
   stopped,
-  result: { ...result, undo: { available: true, undoneLines: undone, undoneMinutes: 180, uncertainLines: 0, openLines: 2 } },
+  result: { ...result, undo: { available: true, undoneLines: undone, uncertainLines: 0, openLines: 2 } },
 });
 
 describe("207 hỏi lại", () => {
@@ -40,7 +40,7 @@ describe("207 hỏi lại", () => {
     expect(confirmView(targetOf(result))).toEqual({ title: "Hoàn tác lần tự log T3 29/12?", action: "Xoá 3 worklog trên Jira" });
     // Dòng chưa rõ người dùng đã tự quyết: chưa dòng nào `undone` mà chỉ còn 2 để thử.
     for (const undo of [{ undoneLines: 1, uncertainLines: 0, openLines: 2 }, { undoneLines: 0, uncertainLines: 1, openLines: 3 }, { undoneLines: 0, uncertainLines: 0, openLines: 2 }])
-      expect(confirmView(targetOf({ ...result, undo: { available: true, undoneMinutes: 0, ...undo } }))).toEqual({ title: "Hoàn tác phần còn lại?", action: "Xoá phần còn lại trên Jira" });
+      expect(confirmView(targetOf({ ...result, undo: { available: true, ...undo } }))).toEqual({ title: "Hoàn tác phần còn lại?", action: `Xoá ${undo.openLines} worklog còn lại trên Jira` });
   });
 });
 

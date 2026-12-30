@@ -69,6 +69,6 @@ export async function readUndoTarget(date: string, signal: AbortSignal, read: ty
   const result = await read(date, signal).catch(() => "failed" as const);
   if (signal.aborted || !takeUndoRequest(date)) return null;
   // Bấm mà không có gì xảy ra thì tệ hơn một câu lỗi.
-  if (result === "failed") return { resultId: 0, date, loggedLines: 0, undoneLines: 0, rest: false, failed: true };
+  if (result === "failed") return { resultId: 0, date, loggedLines: 0, undoneLines: 0, openLines: 0, rest: false, failed: true };
   return result?.undo?.available === true ? targetOf(result) : null;
 }

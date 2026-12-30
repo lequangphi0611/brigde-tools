@@ -20,8 +20,8 @@ function checkText(r: AutoLogSummary, checks: readonly AutoLogCheckDto[] | undef
 export function resultText(r: AutoLogSummary, checks?: readonly AutoLogCheckDto[]): string {
   const t = resultCopy.result;
   if (isUndone(r)) {
-    const { undoneLines, undoneMinutes, uncertainLines } = r.undo!;
-    return uncertainLines > 0 ? t.undoUnsure(undoneLines, r.loggedLines, uncertainLines) : t.undone(undoneLines, r.loggedLines, minutesText(undoneMinutes));
+    const { undoneLines, uncertainLines } = r.undo!;
+    return uncertainLines > 0 ? t.undoUnsure(undoneLines, r.loggedLines, uncertainLines) : t.undone(undoneLines, r.loggedLines);
   }
   const withCheck = (text: string): string => (r.checkLines > 0 ? `${text}, ${checkText(r, checks)}` : text);
   if (r.uncertainLines > 0) return withCheck(t.uncertain(r.loggedLines, r.uncertainLines));

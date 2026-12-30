@@ -9,7 +9,6 @@ export type AutoLogOutcome = (typeof OUTCOMES)[number];
 export interface AutoLogUndo {
   readonly available: boolean;
   readonly undoneLines: number;
-  readonly undoneMinutes: number;
   /** Lệnh XOÁ chưa rõ kết quả; khác `uncertainLines` của lúc tự log. */
   readonly uncertainLines: number;
   /** Số dòng còn để thử. */
@@ -45,8 +44,8 @@ const isCount = (x: unknown): x is number => typeof x === "number" && Number.isS
 
 function parseUndo(x: unknown): AutoLogUndo | null {
   if (!isObject(x)) return null;
-  const { available, undoneLines, undoneMinutes, uncertainLines, openLines } = x;
-  return typeof available === "boolean" && isCount(undoneLines) && isCount(undoneMinutes) && isCount(uncertainLines) && isCount(openLines) ? { available, undoneLines, undoneMinutes, uncertainLines, openLines } : null;
+  const { available, undoneLines, uncertainLines, openLines } = x;
+  return typeof available === "boolean" && isCount(undoneLines) && isCount(uncertainLines) && isCount(openLines) ? { available, undoneLines, uncertainLines, openLines } : null;
 }
 
 export function parseAutoLogSummary(x: unknown): AutoLogSummary | null {
