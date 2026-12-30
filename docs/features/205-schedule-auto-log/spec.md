@@ -42,7 +42,6 @@ Dòng nháp được tự log khi **không có lý do nào** dưới đây. Đã
 | Chồng giờ với worklog khác | `time_overlap` | sau khi đọc worklog của ngày |
 | Người dùng giữ lại | mới (205) | ngay |
 | Chưa rõ lần trước đã ghi lên Jira chưa | mới (206 AC-9) | ngay |
-| Ngày chưa được xác nhận | chỉ ở nhánh B của AC-11 | ngay |
 
 - `future_date` không xảy ra vì nháp không có ngày tương lai.
 - `check_day`, `check_author` là cảnh báo **sau** khi ghi, không quyết định dòng sạch (206 AC-2).
@@ -123,7 +122,8 @@ Scenario: AC-10 Giờ hẹn đã qua
   And soạn hay chuyển dòng vào một ngày đã qua giờ hẹn thì phải log tay
 
 Scenario: AC-11 Dòng do tool tự để ngày
-  # Chờ user chọn nhánh A hoặc B, xem mục riêng bên dưới.
+  Given mai kể "làm SM-1 2 tiếng" ở bảng 29/12, không nói ngày
+  Then dòng đó tự log vào 29/12 như dòng khác, và bảng nói rõ sẽ log vào Thứ Ba, 29/12
 
 Scenario: AC-12 Lưu và tải lỗi
   When lưu hẹn mà app không trả lời
@@ -141,30 +141,12 @@ Scenario: AC-13 Của riêng từng người
 | AC-3, AC-4, AC-10 | thêm unit: hàm thuần tính giờ hẹn, ngưỡng và giờ đã qua |
 | AC-13 | thêm unit HTTP: quyền theo người |
 
-## AC-11: hai nhánh, user chọn khi duyệt design
-Từ 202, tin nhắn không nói ngày thì dòng vào ngày của bảng đang mở và mang dấu `dateGuessed`; không màn nào hiện dấu này. Đây là ca **thường gặp**, không phải ngoại lệ: kể việc hôm nay mà không nói "hôm nay" là có dấu.
-
-| | **A. Được tự log (khuyến nghị)** | B. Không được, phải xác nhận ngày |
-|---|---|---|
-| Hành vi | Dòng tool tự để ngày như dòng khác. Dòng nói giờ tự log ghi đủ "vào Thứ Ba, 29/12" để thấy ngày trước khi log | Dòng ở lại với lý do "chưa xác nhận ngày". Một nút xác nhận cho cả ngày: "Đúng là việc của Thứ Ba, 29/12" |
-| Được | Đúng ý "không phải nhớ bấm". Không thêm nút, không đưa lại nhãn user đã bỏ | Không dòng nào lên sai ngày vì quên nói ngày |
-| Mất | Sáng 30/12 kể việc hôm qua mà quên nói ngày và không nhìn bảng: dòng vào 30/12 rồi tự log sai ngày. Sửa bằng 204, hoặc 207 | Phần lớn dòng chat phải bấm xác nhận mỗi ngày: thành hướng "chốt từng ngày" mà epic đã loại vì gần như không hơn hiện tại |
-| Nháp có trước 202 | Không cần luật riêng | Vẫn là ngày rõ (không biết nguồn). Ảnh hưởng nhỏ vì AC-10 đã loại nháp có giờ hẹn trước lúc bật |
-| Việc backend | Bỏ nhánh `toDate` = `fromDate` của `POST /drafts/move` (202 D-5) | Dùng chính nhánh đó để xác nhận; mở lại 203 AC-7. Dòng AI thêm sau khi đã xác nhận phải xác nhận tiếp |
-
-```gherkin
-Scenario: AC-11A Được tự log
-  Given mai kể "làm SM-1 2 tiếng" ở bảng 29/12, không nói ngày
-  Then dòng đó tự log vào 29/12 như dòng khác, và bảng nói rõ sẽ log vào Thứ Ba, 29/12
-
-Scenario: AC-11B Phải xác nhận ngày
-  Given như trên
-  Then dòng đó ở lại, không tính vào ngưỡng, có lý do chưa xác nhận ngày
-  When mai xác nhận cho cả ngày một lần, hoặc chuyển dòng sang ngày khác
-  Then các dòng đang có của ngày đó được tự log; dòng AI thêm sau mà không nói ngày thì lại phải xác nhận
-```
-
-Lý do khuyến nghị A: có ba chỗ chặn (nhìn trước ở bảng, giữ lại, ngưỡng 6h) và hai đường sửa (204, 207). Đo được để đổi ý: 206 đếm số dòng tool tự để ngày đã tự log.
+## AC-11: dòng do tool tự để ngày được tự log
+User chốt 2026-12-30: được tự log như dòng khác. Từ 202, tin nhắn không nói ngày thì dòng vào ngày của bảng đang mở và mang dấu `dateGuessed`; đây là ca thường gặp.
+- **Đã loại:** bắt xác nhận ngày trước. Phần lớn dòng chat sẽ phải bấm mỗi ngày, thành hướng "chốt từng ngày" mà epic đã loại.
+- **Rủi ro đã chấp nhận:** sáng hôm sau kể việc hôm qua mà quên nói ngày thì dòng có thể lên Jira sai ngày; sửa bằng 204 hoặc 207.
+- Nháp có trước 202 không cần luật riêng. 205b bỏ nhánh `toDate` = `fromDate` của `POST /drafts/move` (202 D-5).
+- Đo để đổi ý: 206 đếm số dòng tool tự để ngày đã tự log.
 
 ## Phản biện
 1. **Không chữa "quên soạn nháp".** Người không soạn gì vẫn chỉ được nhắc (206 AC-4).
@@ -208,7 +190,6 @@ ADR log theo hẹn: 205b viết. Phải nêu: đặt hẹn là lần xác nhận
 Chờ designer. Cần vẽ:
 - Phần đặt hẹn: chưa kết nối, tắt, lần đầu bật, đang bật với một ngày khác các ngày còn lại, chưa lưu, lỗi lưu, mất kết nối sau khi bật, giờ hẹn không sau giờ nhắc.
 - Bảng nháp: chưa đặt hẹn, đủ ngưỡng, còn thiếu, không dòng nào sạch, giữ lại một dòng và cả ngày, chưa có bộ rule, chưa kiểm được với Jira, giờ hẹn đã qua, ngày này tắt, mất kết nối, đang đợi sửa xong (206 AC-6).
-- AC-11 vẽ cả A và B trên cùng dữ liệu.
 - Lưu ý: thao tác hàng loạt trước, từng dòng sau; mỗi thông tin nói một lần; không vẽ lại nhãn "Tool tự để ngày". Checkbox ở trang ngày đang nghĩa là "chọn để chuyển ngày" (204), tránh dùng cùng dáng cho nghĩa khác. Màn 390px.
 - Bundle worklog-assistant 277,3/280 kB và CSS chung còn 19 byte (theo file campaign): ưu tiên dùng lại `shared/ui`.
 
@@ -222,8 +203,8 @@ Chờ designer. Cần vẽ:
 Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riêng từng ngày; nhiều giờ hẹn một ngày; danh sách ngày lễ chung; admin đặt hẹn thay; đổi tên hay gộp các trang của tool.
 
 ## Câu hỏi mở
-- [ ] 1. Dòng do tool tự để ngày có được tự log không? A được (khuyến nghị) hay B phải xác nhận ngày.
-- [ ] 2. Ai chưa có bộ rule, hoặc tự gõ ticket ngoài rule, thì dòng đó không tự log. Giữ vậy (khuyến nghị, đúng luật "không cảnh báo" đã chốt) hay cho ticket người dùng tự gõ được tính là sạch?
+- [x] 1. Dòng do tool tự để ngày có được tự log không? **Được** (user 2026-12-30).
+- [x] 2. Ticket ngoài bộ rule, kể cả tự gõ hoặc chưa có bộ rule: **không tự log**, màn nói rõ (user 2026-12-30).
 
 ## Kế hoạch implement
 205b viết sau khi design duyệt.
@@ -233,3 +214,4 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Agent `analyst`: spec nháp cùng lúc với 206 để design vẽ trước backend. Chờ user trả lời 2 câu hỏi mở khi duyệt màn |
 | 1b Tư vấn | 2026-12-30 | advisor: hoãn tới 205b — cơ chế hẹn giờ và ADR log theo hẹn viết ở phần `b`, gọi advisor chế độ `solution` lúc đó |
+| 1 Câu hỏi mở | 2026-12-30 | User đồng ý cả hai khuyến nghị. Còn chờ user duyệt design |

@@ -149,7 +149,7 @@ Scenario: AC-14 Đúng người, không lộ dữ liệu
 Trạng thái tạm, chỉ ở bảng nháp: đang đợi sửa xong (AC-6), đang log, Jira lỗi sẽ thử lại lúc mấy giờ (AC-8).
 
 ## Dòng do tool tự để ngày
-Theo câu trả lời cho 205 AC-11. **A:** log như dòng khác, kết quả luôn ghi rõ ngày để thấy ngay nếu sai. **B:** ở lại với lý do chưa xác nhận ngày, không tính vào ngưỡng; ngày toàn dòng như vậy rơi vào "không dòng nào sạch".
+Được tự log như dòng khác (user 2026-12-30, 205 AC-11). Kết quả luôn ghi rõ ngày để thấy ngay nếu sai.
 
 ## Phản biện
 1. **Không hứa đúng giờ.** App ở trên một máy; máy ngủ thì mọi người trễ. AC-5 báo thật, không che.
@@ -207,8 +207,7 @@ Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần
 - Máy Windows ngủ rồi thức: bộ hẹn giờ có chạy ngay không. Kiểm tay: đặt hẹn sau 5 phút, cho máy ngủ 10 phút, mở lại, xem có log bù không.
 
 ## Câu hỏi mở
-- [ ] 1. App tắt lúc tới giờ thì log bù trong 24 giờ rồi thôi (khuyến nghị)? Lựa chọn khác: hết ngày hẹn, hoặc 72 giờ để qua được cuối tuần.
-- Câu về dòng do tool tự để ngày: hỏi chung ở 205, câu 1.
+- [x] 1. App tắt lúc tới giờ: **log bù trong 24 giờ**, quá hạn thì báo lỡ (user 2026-12-30).
 
 ## Kế hoạch implement
 206b viết sau khi design duyệt.
@@ -218,3 +217,4 @@ Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Agent `analyst`: spec nháp cùng lúc với 205 để design vẽ trước backend. Chờ user trả lời câu hỏi mở khi duyệt màn |
 | 1b Tư vấn | 2026-12-30 | advisor: hoãn tới 205b — cơ chế hẹn giờ và ADR log theo hẹn viết ở phần `b`, gọi advisor chế độ `solution` lúc đó |
+| 1 Câu hỏi mở | 2026-12-30 | User đồng ý log bù 24 giờ. Còn chờ user duyệt design |

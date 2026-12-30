@@ -13,6 +13,7 @@ Loại: epic trong tool Worklog Assistant đã có. Lộ trình gốc: `docs/pro
 | 2026-12-29 | Giờ hẹn cấu hình theo từng người. Nháp hiện rõ sẽ tự log lúc nào. Điều kiện chạy: tổng giờ **nháp sạch** phải đạt ngưỡng, mặc định 6h, người dùng sửa được | user |
 | 2026-12-29 | Ngưỡng so với **giờ đã log trên Jira + nháp sạch** của ngày (thay "chỉ nháp sạch" ở dòng trên); đạt từ đúng ngưỡng trở lên, vd. đúng 6h thì log | user |
 | 2026-12-29 | Tin nhắn không nói ngày thì cứ để hôm nay, không xét giờ; đổi ngày ở hộp xác nhận khi bấm log. Bảng nháp đang mở một ngày khác thì vào ngày của bảng. Thay hướng "đoán, nói rõ, đổi bằng một lần bấm" ở mục 5 và luật "trước 04:00 thì hỏi lại" của 095 | user |
+| 2026-12-30 | Dòng do tool tự để ngày được tự log. Ticket ngoài bộ rule, kể cả tự gõ, không tự log. App tắt lúc tới giờ thì log bù trong 24 giờ, quá hạn thì báo | user |
 
 ## 1. Vấn đề
 
@@ -95,7 +96,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 | 206 | Tới giờ hẹn, tổng giờ của ngày (đã log + nháp sạch) đạt ngưỡng thì log các dòng sạch lên Jira, mỗi dòng một worklog, rồi báo kết quả; chưa đạt thì không log dòng nào và báo còn thiếu bao nhiêu; dòng không sạch ở lại nháp kèm lý do, nháp trống thì nhắc. App tắt, token hỏng hay Jira lỗi đều phải báo; không tự ghi lại dòng chưa rõ đã ghi hay chưa. Tách số đo log theo hẹn và log tay | Worklog | có | M | 204, 205 |
 | 207 | Hoàn tác lần tự log vừa rồi: xoá đúng worklog tool vừa tạo, đưa dòng về nháp | Worklog | có | M | 206 |
 
-**Dòng sạch** = không bị chặn, không cảnh báo, ngày rõ ràng (**chưa chốt**: dòng do tool tự để ngày có được tự log không, xem mục 8), không bị giữ lại.
+**Dòng sạch** = không bị chặn, không cảnh báo, không bị giữ lại (dòng do tool tự để ngày vẫn là dòng sạch, user 2026-12-30).
 
 **Xong khi:** người dùng đặt được giờ log cho từng ngày trong tuần, chỉ dòng sạch được log, và lần chạy lỗi nào cũng được báo.
 
@@ -110,7 +111,7 @@ Các mục tiêu G1–G3 của vision giữ nguyên.
 ## 8. Để analyst chốt ở spec
 
 - 205: hẹn "ngày hôm sau" cho nháp thứ Sáu, hoặc khi hôm sau là ngày nghỉ. Mặc định đề xuất: ngày làm việc kế tiếp.
-- 205/206: dòng do tool tự để ngày (người dùng không nói) có được tự log không. Lúc tự log không có hộp xác nhận để đổi ngày. Hỏi user khi duyệt design 205. Nếu không được tự log thì cần thêm chỗ xác nhận ngày ở bảng nháp (203 AC-7, đang hoãn), và chốt luôn dòng nháp có từ trước 202 (hiện coi là ngày rõ).
-- 206: app mở lại sau giờ hẹn thì log bù trong bao lâu; quá hạn thì báo, không log.
+- 205/206: dòng do tool tự để ngày: đã chốt được tự log (2026-12-30).
+- 206: log bù trong 24 giờ, quá hạn thì báo (đã chốt 2026-12-30).
 
 Thứ tự chạy, quyền uỷ và trạng thái: file campaign `worklog-auto-log` trong `.claude/campaigns/`.
