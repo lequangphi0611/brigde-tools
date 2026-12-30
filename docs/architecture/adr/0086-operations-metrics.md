@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224").
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -57,6 +57,13 @@ Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và 
 23. **Tài khoản và ngày được cấp đọc qua port `AccountDirectory`** do composition root cài, vì context không import Identity.
 
 Đã loại: web tự xếp nhóm từ số thô (227 phải viết lại luật); bảng "lần dùng cuối" riêng (cần migration, mà gộp 73 nghìn hàng chỉ mất vài chục ms).
+
+## Bổ sung 225: đọc lỗi ra (2026-12-30)
+24. **Sự cố hệ ngoài suy ra lúc đọc,** từ các dòng chi tiết lỗi, không lưu bảng riêng: các lỗi gần nhau của một hệ, từ hai người gặp hoặc kéo dài từ 5 phút. Khoảng nối dài hơn nhịp app tự gọi lại hệ đó (GitHub theo chu kỳ quét, Jira và AI 30 phút), nếu không một sự cố lúc vắng người sẽ vỡ thành nhiều lỗi lẻ.
+25. **Lỗi thao tác trùng sự cố thì tính cho hệ ngoài.** Phải nằm trọn trong sự cố. Mã lỗi nói tên hệ nào thì chỉ so với hệ đó, nên cần bảng mã → hệ (`contexts/monitoring/domain/outage.ts`); mã thao tác mới về một hệ ngoài mà không có tên hệ ở đầu thì phải thêm vào bảng.
+26. **Không kết luận điều app không ghi:** không nói hệ ngoài "đã ổn" hay người dùng "đã qua được lỗi", vì app chỉ ghi lần hỏng.
+
+Đã loại: dựa vào tỷ lệ gọi hỏng của số đo tốc độ (222): chỉ có theo giờ, không có người và mã, và một sự cố vừa bắt đầu trong giờ đã có nhiều lần gọi được sẽ bị giấu đúng lúc cần. Tỷ lệ đó là của ngưỡng cảnh báo (226).
 
 ## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
