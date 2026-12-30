@@ -36,10 +36,13 @@ export function onAccessLost(cb: () => void): void {
 
 /** Tín hiệu lượt mở (220). Khai ở đây vì `app/usage` gửi còn file này bỏ qua nó. */
 export const USAGE_PATH = "/api/usage";
+/** Báo trang hỏng (221), `app/client-errors` gửi; bỏ qua như trên. */
+export const CLIENT_ERRORS_PATH = "/api/client-errors";
+const SILENT_PATHS: readonly string[] = [USAGE_PATH, CLIENT_ERRORS_PATH];
 
 /**
  * Chỉ request cùng origin tới `/api/*`, trừ `DELETE /api/session` (đăng xuất phiên đã chết không báo mất phiên lần hai) và
- * `/api/usage` (220: tín hiệu nền, hỏng thì im lặng, không đẩy người dùng ra đăng nhập).
+ * `SILENT_PATHS` (tín hiệu nền của 220, 221: hỏng thì im lặng, không đẩy người dùng ra đăng nhập).
  */
 export function isWatchedRequest(input: RequestInfo | URL, init?: RequestInit): boolean {
   const base = globalThis.location?.origin ?? "http://localhost";
@@ -49,7 +52,7 @@ export function isWatchedRequest(input: RequestInfo | URL, init?: RequestInit): 
   } catch {
     return false;
   }
-  if (url.origin !== base || !url.pathname.startsWith("/api/") || url.pathname === USAGE_PATH) return false;
+  if (url.origin !== base || !url.pathname.startsWith("/api/") || SILENT_PATHS.includes(url.pathname)) return false;
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   return !(method === "DELETE" && url.pathname === "/api/session");
 }
