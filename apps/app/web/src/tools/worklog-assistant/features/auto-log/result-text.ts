@@ -6,6 +6,9 @@ import { minutesText, notLoggedWhy, shortDayLabel } from "./result-parts.ts";
 
 /** Câu "trang ngày" (206): dùng chung cho trang ngày và dòng tự log ở bảng nháp. Thuần. */
 
+/** Đã hoàn tác, hay có lệnh xoá chưa rõ (207): câu và dáng nói về hoàn tác. */
+export const isUndone = (r: Pick<AutoLogSummary, "undo">): boolean => r.undo !== null && r.undo.undoneLines + r.undo.uncertainLines > 0;
+
 /** "SM-14 lệch ngày trên Jira"; chưa có danh sách ticket thì chỉ đếm dòng. */
 function checkText(r: AutoLogSummary, checks: readonly AutoLogCheckDto[] | undefined): string {
   const t = resultCopy.result;
@@ -16,7 +19,10 @@ function checkText(r: AutoLogSummary, checks: readonly AutoLogCheckDto[] | undef
 
 export function resultText(r: AutoLogSummary, checks?: readonly AutoLogCheckDto[]): string {
   const t = resultCopy.result;
-  if (r.undoneLines > 0) return t.undone(r.undoneLines);
+  if (isUndone(r)) {
+    const { undoneLines, undoneMinutes, uncertainLines } = r.undo!;
+    return uncertainLines > 0 ? t.undoUnsure(undoneLines, r.loggedLines, uncertainLines) : t.undone(undoneLines, r.loggedLines, minutesText(undoneMinutes));
+  }
   const withCheck = (text: string): string => (r.checkLines > 0 ? `${text}, ${checkText(r, checks)}` : text);
   if (r.uncertainLines > 0) return withCheck(t.uncertain(r.loggedLines, r.uncertainLines));
   if (r.loggedLines === 0) return t.not(notLoggedWhy(r));
@@ -28,11 +34,12 @@ export function resultText(r: AutoLogSummary, checks?: readonly AutoLogCheckDto[
 
 /** Dáng của kết quả ở trang ngày: hết dòng nháp thì không còn việc nên không cảnh báo, trừ dòng lệch ngày, lệch người. */
 export function resultTone(
-  r: Pick<AutoLogSummary, "loggedLines" | "leftLines" | "uncertainLines" | "checkLines"> & { readonly outcome?: AutoLogSummary["outcome"] },
+  r: Pick<AutoLogSummary, "loggedLines" | "leftLines" | "uncertainLines" | "checkLines" | "undo"> & { readonly outcome?: AutoLogSummary["outcome"] },
   draftEmpty: boolean,
   /** Chỉ trang ngày biết: ngày đã đọc được và chưa có worklog nào. */
   noWorklogs?: boolean,
 ): "ok" | "warn" | "neutral" {
+  if (isUndone(r)) return r.undo!.uncertainLines > 0 ? "warn" : "neutral";
   if (r.outcome === "empty_draft" && noWorklogs !== undefined) return noWorklogs ? "warn" : "neutral";
   if (r.loggedLines > 0 && r.leftLines === 0 && r.uncertainLines === 0 && r.checkLines === 0) return "ok";
   return draftEmpty && r.checkLines === 0 ? "neutral" : "warn";

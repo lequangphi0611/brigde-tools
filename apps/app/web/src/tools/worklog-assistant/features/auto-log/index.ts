@@ -2,6 +2,7 @@ export { AutoLogHint } from "./AutoLogHint.tsx";
 export { AutoLogSettingsBlock } from "./AutoLogSettingsBlock.tsx";
 export { BoardAutoLog } from "./BoardAutoLog.tsx";
 export { DayAutoLog } from "./DayAutoLog.tsx";
+export { UndoHost } from "./UndoHost.tsx";
 export { WorklogBanner } from "./WorklogBanner.tsx";
 export { appRunOf, autoLogScheduleQueryKey, fetchAutoLogPreview } from "./api.ts";
 export { resultText } from "./result-text.ts";

@@ -9,6 +9,8 @@ export interface AutoLogBannerView {
   readonly tone: "ok" | "warn";
   readonly text: string;
   readonly link: { readonly label: string; readonly to: "day" | "chat" | "connection"; readonly date: string };
+  /** Ngày hoàn tác được từ banner (207): chỉ banner một ngày. */
+  readonly undoDate?: string;
   /** Mọi kết quả banner này nói tới: đóng là đóng hết. */
   readonly ids: readonly number[];
 }
@@ -45,7 +47,7 @@ export function autoLogBannerOf(results: readonly AutoLogResultDto[]): AutoLogBa
   if (first === undefined) return null;
   const t = resultCopy.banner;
   const ids = days.map((r) => r.id);
-  if (days.length === 1) return { outcome: first.outcome, tone: isClean(first) ? "ok" : "warn", text: sentenceOf(first), link: linkOf(first), ids };
+  if (days.length === 1) return { outcome: first.outcome, tone: isClean(first) ? "ok" : "warn", text: sentenceOf(first), link: linkOf(first), ids, ...(first.undo?.available === true ? { undoDate: first.date } : {}) };
   const multi = (tone: AutoLogBannerView["tone"], text: string, link: AutoLogBannerView["link"]): AutoLogBannerView => ({ outcome: "multi", tone, text, link, ids });
   if (days.every((r) => r.outcome === "connection")) return multi("warn", t.not(t.days(days.length), resultCopy.why.connection), linkOf(first));
   const open = (r: AutoLogResultDto): AutoLogBannerView["link"] => ({ label: t.view, to: isDone(r) ? "day" : "chat", date: r.date });

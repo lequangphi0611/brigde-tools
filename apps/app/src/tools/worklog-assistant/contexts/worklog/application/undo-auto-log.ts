@@ -34,6 +34,8 @@ export interface UndoLineResultDto {
   /** Ngày của worklog, cũng là ngày nháp nhận lại dòng. */
   readonly date: VnDate;
   readonly minutes: number;
+  /** Mô tả lúc log, để phân biệt hai dòng cùng ticket trên màn (207f). Không ghi vào log. */
+  readonly description: string;
   readonly issueUrl: string;
   readonly status: "undone" | "kept" | "failed" | "uncertain" | "not_attempted";
   readonly reason?: UndoKeptReason;
@@ -126,7 +128,7 @@ export class UndoAutoLog {
       // Đọc lại bản ghi: chuyển ngày worklog (204) không vào cổng này, có thể vừa xong ở tab khác.
       const line = this.deps.logged.undoLinesOf(userId, run.batchId).find((l) => l.loggedEntryId === loggedEntryId)!;
       const { record } = line;
-      const base = { issueKey: record.issueKey, date: record.date, minutes: Math.round(record.timeSpentSeconds / 60), issueUrl: jiraBrowseUrlOf(credential.baseUrl, record.issueKey) };
+      const base = { issueKey: record.issueKey, date: record.date, minutes: Math.round(record.timeSpentSeconds / 60), description: record.comment, issueUrl: jiraBrowseUrlOf(credential.baseUrl, record.issueKey) };
       // Phải còn đủ giờ cho trọn lần đọc và lần xoá.
       if (stopped === null && LOG_BATCH_DEADLINE_MS - (elapsed() - started) < 2 * LOG_BATCH_CALL_TIMEOUT_MS) stopped = "deadline";
       if (stopped !== null) {

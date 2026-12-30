@@ -134,8 +134,8 @@ describe("207 AC-1, AC-2: hoàn tác hết", () => {
     expect(r).toMatchObject({
       stopped: null,
       results: [
-        { issueKey: "SM-1", date: TUE, minutes: 90, issueUrl: "https://jira.e2e.test/browse/SM-1", status: "undone" },
-        { issueKey: "SM-2", date: TUE, minutes: 30, status: "undone" },
+        { issueKey: "SM-1", date: TUE, minutes: 90, description: "Sửa form", issueUrl: "https://jira.e2e.test/browse/SM-1", status: "undone" },
+        { issueKey: "SM-2", date: TUE, minutes: 30, description: "Họp", status: "undone" },
       ],
       days: [{ date: TUE, version: s.versionOf() }],
       result: { id, loggedLines: 2, undo: { available: false, undoneLines: 2, undoneMinutes: 120, uncertainLines: 0 } },

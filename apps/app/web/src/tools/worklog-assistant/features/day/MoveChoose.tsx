@@ -3,7 +3,7 @@ import { IconCheck } from "../../../../shared/ui/Icons.tsx";
 import { addDays, shortDate, type RelativeDay } from "./day-logic.ts";
 import { moveCopy as t } from "./move-copy.ts";
 import type { PickedDay, TargetView } from "./move-logic.ts";
-import styles from "./MoveLoggedDialog.module.css";
+import styles from "../../shared/LineDialog.module.css";
 
 export type DayChoice = RelativeDay | "other";
 

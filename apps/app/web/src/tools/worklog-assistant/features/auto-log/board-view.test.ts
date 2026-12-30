@@ -126,7 +126,7 @@ describe("câu kết quả không nói sai (206)", () => {
     checkLines: 0,
     missingMinutes: null,
     stopped: null,
-    undoneLines: 0,
+    undo: null,
   };
   const of = (patch: Partial<AutoLogSummary>) => resultText({ ...result, ...patch });
 
@@ -136,7 +136,8 @@ describe("câu kết quả không nói sai (206)", () => {
     expect(of({ outcome: "uncertain", loggedLines: 1, uncertainLines: 1 })).toBe("Đã tự log 1 dòng, 1 dòng chưa rõ");
     expect(of({ outcome: "uncertain", loggedLines: 0, uncertainLines: 1 })).toBe("Tự log: 1 dòng chưa rõ đã ghi chưa");
     expect(of({ outcome: "partial", loggedLines: 1, stopped: "unauthorized" })).toBe("Đã tự log 1 dòng rồi mất kết nối Jira");
-    expect(of({ undoneLines: 3 })).toBe("Đã hoàn tác 3 dòng đã tự log");
+    const undo = { available: true, undoneLines: 3, undoneMinutes: 360, uncertainLines: 0 };
+    expect(of({ undo })).toBe("Đã hoàn tác 3 dòng tự log, 6h");
     expect(of({ outcome: "below_threshold", loggedLines: 0, missingMinutes: 30 })).toBe("Không tự log: còn thiếu 30m");
     expect(of({ outcome: "no_clean_line", loggedLines: 0, leftLines: 2 })).toBe("Không tự log: 2 dòng cần xem");
     expect(of({ outcome: "missed", loggedLines: 0, late: true })).toBe("Không tự log: app tắt quá 24 giờ");
@@ -172,7 +173,7 @@ describe("chữ chưa lưu lúc sắp tự log (206)", () => {
 });
 
 describe("dáng của kết quả ở trang ngày (206)", () => {
-  const of = (patch: Partial<AutoLogSummary>, empty: boolean) => resultTone({ loggedLines: 1, leftLines: 0, uncertainLines: 1, checkLines: 0, ...patch } as AutoLogSummary, empty);
+  const of = (patch: Partial<AutoLogSummary>, empty: boolean) => resultTone({ loggedLines: 1, leftLines: 0, uncertainLines: 1, checkLines: 0, undo: null, ...patch } as AutoLogSummary, empty);
 
   it("không còn dòng nháp thì không vàng nữa; lệch ngày, lệch người vẫn vàng; xong trọn thì xanh", () => {
     expect(of({}, false)).toBe("warn");
@@ -183,7 +184,7 @@ describe("dáng của kết quả ở trang ngày (206)", () => {
 });
 
 describe("dáng dòng done ở bảng nháp và empty_draft (206)", () => {
-  const result = { outcome: "logged", loggedLines: 1, leftLines: 1, uncertainLines: 0, checkLines: 0, undoneLines: 0, loggedMinutes: 60, late: false, ranAt: "2026-12-30T03:00:00Z", dueAt: "2026-12-30T03:00:00Z", stopped: null } as unknown as AutoLogSummary;
+  const result = { outcome: "logged", loggedLines: 1, leftLines: 1, uncertainLines: 0, checkLines: 0, undo: null, loggedMinutes: 60, late: false, ranAt: "2026-12-30T03:00:00Z", dueAt: "2026-12-30T03:00:00Z", stopped: null } as unknown as AutoLogSummary;
   const done = (patch: Partial<AutoLogSummary>, totalLines: number) => view({ preview: snapshot({ state: "done", totalLines, result: { ...result, ...patch } as never }) })!;
 
   it("còn việc thì cảnh báo, log đủ thì ok, nháp đã hết thì trung tính", () => {
@@ -198,5 +199,17 @@ describe("dáng dòng done ở bảng nháp và empty_draft (206)", () => {
     expect(resultTone(r, true, true)).toBe("warn");
     expect(resultTone(r, true, false)).toBe("neutral");
     expect(resultTone(r, false, false)).toBe("neutral");
+  });
+});
+
+describe("207 bảng nháp nói app đã dừng (206f)", () => {
+  const result = { outcome: "uncertain", loggedLines: 1, leftLines: 1, uncertainLines: 1, checkLines: 0, undo: null, loggedMinutes: 180, late: false, ranAt: "2026-12-30T03:00:00Z", dueAt: "2026-12-30T03:00:00Z", stopped: "uncertain" } as unknown as AutoLogSummary;
+  const text = (patch: Partial<AutoLogSummary>, totalLines = 2) => view({ preview: snapshot({ state: "done", totalLines, result: { ...result, ...patch } as never }) })!.text;
+
+  it("thêm khi dừng giữa chừng, còn dòng chưa log và nháp còn dòng", () => {
+    for (const stopped of ["uncertain", "deadline", "storage", "interrupted"]) expect(text({ stopped })).toContain(", app đã dừng nên còn dòng chưa log");
+    for (const patch of [{ stopped: null }, { stopped: "unreachable" }, { leftLines: 0 }]) expect(text(patch)).not.toContain("app đã dừng");
+    expect(text({}, 0)).not.toContain("app đã dừng");
+    expect(text({ undo: { available: true, undoneLines: 1, undoneMinutes: 180, uncertainLines: 0 } })).toBe("Đã hoàn tác 1 dòng tự log, 3h");
   });
 });

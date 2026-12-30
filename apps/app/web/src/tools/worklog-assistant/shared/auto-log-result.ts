@@ -5,6 +5,15 @@ const STOPS: readonly unknown[] = [null, "unauthorized", "unreachable", "uncerta
 
 export type AutoLogOutcome = (typeof OUTCOMES)[number];
 
+/** Hoàn tác (207). `available` = còn trong hạn và còn worklog để thử. */
+export interface AutoLogUndo {
+  readonly available: boolean;
+  readonly undoneLines: number;
+  readonly undoneMinutes: number;
+  /** Lệnh XOÁ chưa rõ kết quả; khác `uncertainLines` của lúc tự log. */
+  readonly uncertainLines: number;
+}
+
 /** Phần đủ để viết một câu (cũng là `result` của nhìn trước ở bảng nháp). */
 export interface AutoLogSummary {
   readonly outcome: string;
@@ -18,7 +27,8 @@ export interface AutoLogSummary {
   readonly checkLines: number;
   readonly missingMinutes: number | null;
   readonly stopped: string | null;
-  readonly undoneLines: number;
+  /** `null` = lần đó không log dòng nào. */
+  readonly undo: AutoLogUndo | null;
 }
 
 export interface AutoLogResultDto extends AutoLogSummary {
@@ -31,13 +41,18 @@ const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "obj
 const isAt = (x: unknown): x is string => typeof x === "string" && !Number.isNaN(Date.parse(x));
 const isCount = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 
+function parseUndo(x: unknown): AutoLogUndo | null {
+  if (!isObject(x)) return null;
+  const { available, undoneLines, undoneMinutes, uncertainLines } = x;
+  return typeof available === "boolean" && isCount(undoneLines) && isCount(undoneMinutes) && isCount(uncertainLines) ? { available, undoneLines, undoneMinutes, uncertainLines } : null;
+}
+
 export function parseAutoLogSummary(x: unknown): AutoLogSummary | null {
   if (!isObject(x)) return null;
   const { outcome, dueAt, ranAt, late, loggedLines, loggedMinutes, leftLines, uncertainLines, checkLines, missingMinutes, stopped, undo } = x;
   if (typeof outcome !== "string" || !isAt(dueAt) || !isAt(ranAt) || typeof late !== "boolean" || !(missingMinutes === null || isCount(missingMinutes))) return null;
   if (!isCount(loggedLines) || !isCount(loggedMinutes) || !isCount(leftLines) || !isCount(uncertainLines) || !isCount(checkLines)) return null;
-  const undoneLines = isObject(undo) && isCount(undo.undoneLines) ? undo.undoneLines : 0;
-  return { outcome, dueAt, ranAt, late, loggedLines, loggedMinutes, leftLines, uncertainLines, checkLines, missingMinutes, stopped: typeof stopped === "string" ? stopped : null, undoneLines };
+  return { outcome, dueAt, ranAt, late, loggedLines, loggedMinutes, leftLines, uncertainLines, checkLines, missingMinutes, stopped: typeof stopped === "string" ? stopped : null, undo: parseUndo(undo) };
 }
 
 export function parseAutoLogResult(x: unknown): AutoLogResultDto | null {

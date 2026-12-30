@@ -8,7 +8,7 @@ import type { MyWorklogDto } from "./api.ts";
 import { formatWorklogDuration, shortDate } from "./day-logic.ts";
 import { moveCopy as t } from "./move-copy.ts";
 import { lineView, type LineHint, type MoveLine, type OldCopyView } from "./move-logic.ts";
-import styles from "./MoveLoggedDialog.module.css";
+import styles from "../../shared/LineDialog.module.css";
 
 interface MoveLinesProps {
   /** Màn chọn: dòng chưa có trạng thái. */

@@ -59,6 +59,6 @@ describe("206 autoLogResults trong GET /reminder", () => {
 
   it("vắng = rỗng; mục sai dạng bị bỏ, không làm hỏng phần nhắc", () => {
     expect(parseWorklogReminder(body)!.autoLogResults).toBeUndefined();
-    expect(parseWorklogReminder({ ...body, autoLogResults: [item, { id: 2 }] })!.autoLogResults).toEqual([{ ...item, undoneLines: 0 }]);
+    expect(parseWorklogReminder({ ...body, autoLogResults: [item, { id: 2 }] })!.autoLogResults).toEqual([{ ...item, undo: null }]);
   });
 });

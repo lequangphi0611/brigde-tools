@@ -25,7 +25,7 @@ import {
 import { MoveChoose, type DayChoice } from "./MoveChoose.tsx";
 import { MoveLines } from "./MoveLines.tsx";
 import { useMoveLogged, useTargetDay } from "./use-move-logged.ts";
-import styles from "./MoveLoggedDialog.module.css";
+import styles from "../../shared/LineDialog.module.css";
 
 export interface MovedNote {
   readonly ids: readonly string[];

@@ -53,6 +53,7 @@ export const copy = {
     reconnect: "Kết nối lại",
   },
   board: {
+    halted: ", app đã dừng nên còn dòng chưa log",
     off: "Tự log: tắt",
     notConnected: "Kết nối Jira trước để bật",
     connect: "Kết nối",

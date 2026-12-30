@@ -23,7 +23,9 @@ export const resultCopy = {
     checkAuthor: "lệch người",
     checkTickets: (list: string) => `${list} trên Jira`,
     lostConnection: (logged: number) => `Đã tự log ${logged} dòng rồi mất kết nối Jira`,
-    undone: (lines: number) => `Đã hoàn tác ${lines} dòng đã tự log`,
+    undone: (lines: number, of: number, time: string) => `Đã hoàn tác ${lines === of ? lines : `${lines}/${of}`} dòng tự log, ${time}`,
+    undoUnsure: (lines: number, of: number, unsure: number) =>
+      lines > 0 ? `Đã hoàn tác ${lines}/${of} dòng tự log, ${unsure} dòng chưa rõ` : `Hoàn tác: ${unsure} dòng chưa rõ`,
     not: (why: string) => `Không tự log: ${why}`,
   },
   banner: {
@@ -38,6 +40,7 @@ export const resultCopy = {
     days: (n: number) => `${n} ngày`,
     look: (days: number, names: string) => `Tự log ${days} ngày, cần xem ${names}`,
     view: "Xem",
+    undo: "Hoàn tác",
     compose: "Soạn log",
     reconnect: "Kết nối lại",
     close: "Đóng kết quả tự log",

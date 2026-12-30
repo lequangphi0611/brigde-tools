@@ -7,7 +7,7 @@ describe("206 GET /auto-log/result", () => {
   it("GET /auto-log/result: null là không có; checks bắt buộc đúng dạng", () => {
     expect(parseAutoLogDayResult({ result: null })).toEqual({ result: null });
     const checks = [{ issueKey: "SM-2", checks: ["day", "author"] }];
-    expect(parseAutoLogDayResult({ result: { ...raw, checks } })).toEqual({ result: { ...raw, undoneLines: 0, checks } });
+    expect(parseAutoLogDayResult({ result: { ...raw, checks } })).toEqual({ result: { ...raw, undo: null, checks } });
     expect(parseAutoLogDayResult({ result: raw })).toBeNull();
     expect(parseAutoLogDayResult({ result: { ...raw, checks: [{ issueKey: "SM-2", checks: ["x"] }] } })).toBeNull();
     expect(parseAutoLogDayResult({})).toBeNull();

@@ -1,7 +1,7 @@
 import type { AutoLogPreviewDto, AutoLogScheduleDto, AutoLogState } from "./api.ts";
 import { copy } from "./auto-log-copy.ts";
 import type { PreviewSnapshot } from "./preview-session.ts";
-import { resultText, resultTone } from "./result-text.ts";
+import { isUndone, resultText, resultTone } from "./result-text.ts";
 import type { AutoLogCheckDto } from "./day-result-api.ts";
 import { dayName, longWhen, minutesText, remaining, shortWhen, vnParts, weekdayOf } from "./time-logic.ts";
 
@@ -23,6 +23,8 @@ export interface BoardAutoView {
   readonly outcome?: string;
   /** 206: tự log đã log đủ. */
   readonly ok?: true;
+  /** 207: câu nói về dòng đã hoàn tác (icon hoàn tác). */
+  readonly undone?: true;
 }
 
 export interface BoardAutoInput {
@@ -40,6 +42,8 @@ export interface BoardAutoInput {
 
 /** Còn sắp tự log: chữ chưa lưu được thì nói bản cũ sẽ được log. */
 const UPCOMING: ReadonlySet<BoardAutoState> = new Set(["checking", "ready", "no_clean_line", "below_threshold", "unchecked", "waiting_idle", "retrying"]);
+
+const HALTS: ReadonlyArray<string | null> = ["uncertain", "deadline", "storage", "interrupted"];
 
 const line = (state: BoardAutoState, text: string, action: BoardAutoAction | null = null, warn = false): BoardAutoView => ({ state, text, warn, action, detail: null });
 
@@ -98,7 +102,14 @@ function viewOf({ schedule, scheduleFailed, preview: snapshot, version, enableFa
         const { result } = preview;
         if (result === undefined) return null;
         const tone = resultTone(result, preview.totalLines === 0);
-        return { ...line("done", resultText(result, checks), null, tone === "warn"), outcome: result.outcome, ...(tone === "ok" ? { ok: true as const } : {}) };
+        // App dừng giữa chừng mà nháp còn dòng chưa log (206f): chỉ bảng nháp nói thêm.
+        const halted = !isUndone(result) && HALTS.includes(result.stopped) && result.leftLines > 0 && preview.totalLines > 0;
+        return {
+          ...line("done", `${resultText(result, checks)}${halted ? b.halted : ""}`, null, tone === "warn"),
+          outcome: result.outcome,
+          ...(tone === "ok" ? { ok: true as const } : {}),
+          ...(isUndone(result) && tone === "neutral" ? { undone: true as const } : {}),
+        };
       }
       case "passed":
         return {

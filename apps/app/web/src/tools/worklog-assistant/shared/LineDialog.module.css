@@ -1,4 +1,4 @@
-/* Hộp chuyển ngày worklog (204): các nhóm cách nhau 24px, không đường kẻ giữa nhóm. Chỉ token. */
+/* Hộp có danh sách worklog (chuyển ngày 204, hoàn tác 207): các nhóm cách nhau 24px, không đường kẻ giữa nhóm. Chỉ token. */
 .content { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .head { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .title { margin: 0; outline: none; }
@@ -30,7 +30,7 @@
 .optSub { font-size: 13px; line-height: 18px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .opt[aria-pressed="true"] .optSub { color: inherit; }
 .dateRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
-.date { composes: control from "../../../../shared/ui/TextControl.module.css"; }
+.date { composes: control from "../../../shared/ui/TextControl.module.css"; }
 .target { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
 .target[data-same="true"] { background: var(--status-warning-bg); }
 .sameTitle { color: var(--status-warning); }

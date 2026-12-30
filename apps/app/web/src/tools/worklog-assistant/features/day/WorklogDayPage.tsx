@@ -37,6 +37,8 @@ interface WorklogDayPageProps {
   }>;
   /** Kết quả lần tự log của ngày (của feature `auto-log`), route đưa vào. */
   readonly AutoLogResult: ComponentType<{ readonly date: string; readonly onRun: () => void; readonly draftEmpty: boolean; readonly noWorklogs?: boolean | undefined }>;
+  /** Hộp hoàn tác lần tự log (207), ở mức trang để trang đọc lại không làm mất hộp. `onSettled`: Jira có thể vừa đổi. */
+  readonly AutoLogUndo: ComponentType<{ readonly date: string | null; readonly onSettled: () => void }>;
 }
 
 /**
@@ -44,7 +46,7 @@ interface WorklogDayPageProps {
  * "hôm nay" do server quyết; trang không dùng đồng hồ hay múi giờ của trình duyệt. Mỗi lần mở trang, đổi ngày, Làm mới, Thử lại đọc Jira
  * đúng một lần (`useWorklogDay`). Log xong một lô thì đọc lại một lần.
  */
-export function WorklogDayPage({ LogDialog, AutoLogResult }: WorklogDayPageProps) {
+export function WorklogDayPage({ LogDialog, AutoLogResult, AutoLogUndo }: WorklogDayPageProps) {
   const date = dayParamOf(route.useSearch().date);
   const navigate = useNavigate();
   const { read, fetching, reread } = useWorklogDay(date);
@@ -233,6 +235,7 @@ export function WorklogDayPage({ LogDialog, AutoLogResult }: WorklogDayPageProps
     >
       <div className={styles.body}>{body}</div>
       {move.dialog}
+      <AutoLogUndo date={view.state === "invalid_date" ? null : draftDate} onSettled={reread} />
       {logDates !== null ? <LogDialog dates={logDates} onClose={closeLog} onRefresh={() => { reread(); drafts.reread(); }} uncertain={uncertain} onUncertain={setUncertain} /> : null}
     </PageLayout>
   );

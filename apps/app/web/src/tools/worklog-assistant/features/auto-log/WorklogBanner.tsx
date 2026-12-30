@@ -17,6 +17,7 @@ import { autoLogBannerOf, notifyPlanOf, type AutoLogBannerView } from "./banner-
 import { postDismissResults } from "./result-api.ts";
 import { resultCopy } from "./result-copy.ts";
 import { dismissResults, useHiddenResults, visibleResults } from "./result-dismissals.ts";
+import { requestUndo } from "./undo-request.ts";
 
 const NOTIFIED_KEY = "worklog-auto-log-notified";
 const TARGETS = { day: "/worklog-assistant/day", chat: "/worklog-assistant/chat", connection: "/worklog-assistant" } as const;
@@ -82,6 +83,21 @@ function ResultBanner({ view, reminder, onDismiss }: ResultBannerProps) {
       <Link to={TARGETS[to]} search={to === "connection" ? {} : { date }} className="t-ui" data-testid="worklog-auto-log-banner-link" onClick={onDismiss}>
         {label}
       </Link>
+      {view.undoDate === undefined ? null : (
+        <Link
+          to={TARGETS.day}
+          search={{ date: view.undoDate }}
+          className="t-ui"
+          data-testid="worklog-auto-log-banner-undo"
+          onClick={(e) => {
+            // Mở ở tab khác thì tab này không mở hộp.
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey) requestUndo(view.undoDate!);
+            onDismiss();
+          }}
+        >
+          {t.undo}
+        </Link>
+      )}
       <IconButton label={t.close} data-testid="worklog-auto-log-banner-close" onClick={close}>
         <IconX />
       </IconButton>

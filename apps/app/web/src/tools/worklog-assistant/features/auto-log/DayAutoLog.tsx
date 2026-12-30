@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { IconCheck, IconClock, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { IconCheck, IconClock, IconUndo, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import styles from "./AutoLog.module.css";
 import { autoLogResultQueryKey, fetchAutoLogResult } from "./day-result-api.ts";
-import { resultText, resultTone } from "./result-text.ts";
+import { isUndone, resultText, resultTone } from "./result-text.ts";
+import { undoCopy } from "./undo-copy.ts";
+import { targetOf } from "./undo-logic.ts";
+import { requestUndo } from "./undo-request.ts";
 
 interface DayAutoLogProps {
   readonly date: string;
@@ -28,11 +32,16 @@ export function DayAutoLog({ date, onRun, draftEmpty, noWorklogs }: DayAutoLogPr
   }, [data, onRun]);
   if (!data) return null;
   const tone = resultTone(data, draftEmpty, noWorklogs);
-  const Icon = tone === "ok" ? IconCheck : tone === "warn" ? IconWarn : IconClock;
+  const Icon = tone === "ok" ? IconCheck : tone === "warn" ? IconWarn : isUndone(data) ? IconUndo : IconClock;
   return (
-    <div className={`${styles.run} ${tone === "ok" ? styles.ran : tone === "neutral" ? styles.calm : ""} t-body`} data-testid="worklog-day-auto-log" data-outcome={data.outcome}>
+    <div className={`${styles.run} ${tone === "ok" ? styles.ran : tone === "neutral" ? styles.calm : ""} t-body`} data-testid="worklog-day-auto-log" data-outcome={data.outcome} role="status" tabIndex={-1}>
       <Icon />
       <span>{resultText(data, data.checks)}</span>
+      {data.undo?.available === true ? (
+        <Button variant="ghost" size="compact" data-testid="worklog-day-auto-log-undo" onClick={() => requestUndo(date)}>
+          {targetOf(data).rest ? undoCopy.again : undoCopy.undo}
+        </Button>
+      ) : null}
     </div>
   );
 }
