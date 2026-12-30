@@ -35,7 +35,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | ✅ (story còn mở, đóng ở 227f) | acfd1b6f |
 | 9b | 233b thu hồi tin đã gửi (user duyệt thêm 2026-12-30) | duet | ✅ (story còn mở, đóng ở 233f) | edc68e50 |
 | 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | ✅ (đóng cả hai story) | 7847908a |
-| 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | **kế tiếp** | |
+| 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | đang làm | |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | chờ (9, 11–13) | |
@@ -56,7 +56,8 @@ Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) đ
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
-- 223f: "Nhắn tin" nằm cuối nhóm Quản trị, chưa có nhóm "Vận hành" như canvas epic (e2e 088, 145, 173 khoá danh sách nhóm). Dựng nhóm này ở 224f hoặc 227f thì phải khoá lại ba file đó.
+- 224f: dựng nhóm menu "Vận hành" (Mức sử dụng, Nhắn tin) ngay trên Quản trị; khoá lại e2e 088, 145, 173 vì ba file này khoá danh sách nhóm.
+- 224f: tin hỏi thăm gợi ý mời người nhận "nhắn lại qua chat" (app chưa có chỗ trả lời) và không nêu số ngày.
 - 233f: thêm AC-9, thu hồi xong gợi ý soạn tin đính chính cho người đã đọc.
 - 223f: trần bundle khu Quản trị 210 → 216 kB (ADR-0074 cho phép kèm lý do).
 - 223f, từ dùng thử, chờ user chọn (orchestrator khuyên để tới khi dùng thật): tên "Nhắn tin" và "Tin nhắn" gần giống nhau; xem trước nhóm nhận gồm ai; hỏi trước khi F5 lúc đang soạn.

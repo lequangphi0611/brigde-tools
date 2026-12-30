@@ -129,6 +129,10 @@ Scenario: AC-13 Soạn tin hỏi thăm (phần f)
   Then hộp soạn tin mở với đúng những người trong danh sách đó, trừ chính admin, mức Thông tin và nội dung gợi ý sửa được
   And danh sách không còn ai để gửi thì không có nút này
 
+Scenario: AC-15 Nhóm menu Vận hành (phần f)
+  Then admin thấy nhóm Vận hành đứng ngay trên nhóm Quản trị, gồm Mức sử dụng rồi Nhắn tin
+  And member không thấy nhóm này, và mở thẳng đường dẫn thì thấy trang chưa được cấp quyền
+
 Scenario: AC-14 Chỉnh mốc trên trang (phần f)
   When admin đổi mốc rồi lưu
   Then các danh sách và câu chữ có số ngày đổi theo
@@ -141,7 +145,7 @@ Scenario: AC-14 Chỉnh mốc trên trang (phần f)
 | AC-1 – AC-6 | unit | `apps/app/src/contexts/monitoring/domain/usage-status.test.ts`, `apps/app/src/contexts/monitoring/application/usage-overview.test.ts` | b |
 | AC-7, AC-8 | unit | `apps/app/src/contexts/monitoring/application/usage-overview.test.ts` | b |
 | AC-9, AC-10 | unit | `apps/app/src/server/monitoring/usage-overview-api.test.ts` | b |
-| AC-11 – AC-14 | e2e | `e2e/specs/224-usage-page.spec.ts` | f |
+| AC-11 – AC-15 | e2e | `e2e/specs/224-usage-page.spec.ts` | f |
 
 ## Hợp đồng API
 Hai route của tool `admin`, `Cache-Control: no-store`. "Cách đây N ngày": 0 là hôm nay, 1 là hôm qua, theo ngày VN.
@@ -205,7 +209,132 @@ Số người Chưa bắt đầu và Lâu không dùng lấy từ `UsageOverview
 - ADR: bổ sung 224 trong `docs/architecture/adr/0086-operations-metrics.md`.
 
 ## UI
-Theo canvas của epic, artboard "Mức sử dụng". Bước design của phần `f` chốt chi tiết; ba điểm canvas chưa có: nhóm chưa xếp, lúc chưa đủ số liệu, và chỗ chỉnh hai mốc.
+Canvas: https://claude.ai/artifact/TuU236cnCthYnY7yobaemr (19 artboard; nửa sau `project/app.css` là CSS gợi ý). Đường dẫn trang: `/admin/usage`.
+
+### Menu
+- **Thứ tự nhóm:** các tool, Thiết lập, **Vận hành** (`ops`), Quản trị. Giữ Quản trị cuối cùng.
+- **Khoá lại e2e:** 088, 145, 173 thêm `"ops"` vào giữa `"setup"` và `"admin"`.
+- **Thứ tự mục:** Mức sử dụng, Nhắn tin. Nhắn tin luôn cuối; các trang sau chen vào trên nó.
+- **Mặc định mở.** `groupOpen` hiện chỉ gập `admin` nên không phải sửa. Nếu gập thì e2e 223 đã khoá sẽ hỏng: nó bấm `nav-messages`, còn fixture `NAV_ALL_OPEN` không có `ops`.
+- **Icon:** nhóm dùng `IconActivity`. Mục Mức sử dụng cần icon mới `IconUsage`, path: `M2.25 13.75h11.5M4.5 13.75V9M8 13.75V3M11.5 13.75V6.5`.
+- **Code phải đụng:**
+  - `section` thêm `"ops"`; `NavGroup.kind`, `navGroups`, `navCopy.ops`.
+  - Vạch ngăn `[data-nav-group="ops"]` trong `Sidebar.module.css`.
+  - `ROUTE_USAGE` thêm `/admin/usage: null`.
+
+### Bố cục từng phần
+Từ trên xuống, các khối cách nhau `--space-8`:
+1. **Đầu trang:** h1 "Mức sử dụng" ở thanh trên. Câu trả lời bằng `t-title-page`, câu định nghĩa lượt `--ink-muted`, rồi dòng nêu hai mốc kèm nút ghost "Đổi mốc".
+2. **Khối Chưa đủ số liệu:** `Notice` mặc định, chỉ hiện khi `countedSince` là null hoặc số ngày đã đếm < `idleDays`.
+3. **Số người theo tool:** bảng rộng tối đa 720px, 4 cột.
+4. **Chưa bắt đầu**, 5. **Lâu không dùng:** tiêu đề kèm số người, câu giải thích, nút secondary "Soạn tin hỏi thăm" bên phải (màn hẹp thì xuống dưới câu giải thích), bảng người × tool.
+6. **Chưa xếp:** gom theo lý do, mỗi lý do một hàng chứa danh sách tên. Tuần đầu có 40 người vẫn chỉ tối đa 4 hàng. Trống thì ẩn cả mục.
+7. **Đang dùng:** cùng bảng, dài nhất nên đứng cuối.
+
+**Bảng người × tool** (một component dùng 3 lần):
+- `table-layout: fixed`, cột tên 184px, các cột tool chia đều nên thẳng hàng suốt trang.
+- Cột tool chỉ admin bỏ khỏi danh sách không có admin nào, giữ chỗ trống ở cuối. Ô của member ở cột đó để trống, chỉ có chữ cho trình đọc màn hình.
+- Dưới 1100px (cùng ngưỡng trang Nhắn tin): mỗi người một khối, tên tool bên trái; ẩn ô chưa cấp.
+
+**Vạch:**
+- SVG 150×19, 30 vị trí cách 5px, dày 3px, màu `--ai`, trục `--border`, `aria-hidden`.
+- Cao = 17 × lượt / lượt cao nhất **của ô đó**, thấp nhất 3px. Cả 30 ngày bằng 0 thì không vẽ.
+
+**Token:** `--status-warning` cho ô idle và not_started (luôn có chữ), `--ink-muted` cho phần phụ, `--border-subtle` giữa hàng, `--surface-1` cho khối đổi mốc.
+
+**Đổi mốc:**
+- Khối form thay đúng chỗ dòng nêu mốc, focus vào ô đầu.
+- Ô `type="text" inputmode="numeric"`, để "1,5" hay "abc" còn nguyên cho người dùng sửa.
+- Lỗi khoảng hiện khi bấm Lưu, thay dòng gợi ý khoảng, focus ô sai đầu tiên, không gọi API.
+- Đang lưu: `fieldset disabled`.
+- Lỗi mạng (và mọi lỗi khác): giữ số đã nhập.
+- Huỷ hoặc lưu xong: focus về "Đổi mốc". Câu đã lưu mất khi mở form lại hoặc rời trang.
+
+### Copy
+`{d}` = idleDays, `{s}` = startDays, `{r}` = regularDays. Ngày `dd/MM`, trong khối Chưa đủ số liệu là `dd/MM/yyyy`. `{cách đây}` = hôm nay / hôm qua / N ngày trước (viết hoa khi đầu câu). Tên tool lấy theo registry.
+
+| Chỗ | Chữ |
+|---|---|
+| Nhóm, mục, h1 | Vận hành / Mức sử dụng / Mức sử dụng |
+| Câu đầu, đủ số liệu | {a} trong {n} người có dùng trong {d} ngày qua |
+| Câu đầu, chưa đủ | {a} trong {n} người có dùng từ {ngày bắt đầu đếm} tới nay |
+| Câu đầu, chưa có số | Chưa ai trong {n} người có lượt dùng |
+| Dưới câu đầu | Mỗi lần mở màn hình hoặc thao tác trong một tool là một lượt. Tab để quên và khu Quản trị không tính. |
+| Dòng mốc, nút | Chưa bắt đầu: quá {s} ngày. Lâu không dùng: từ {d} ngày. / Đổi mốc (`aria-label` "Đổi hai mốc") |
+| Form, hàng 1 | Chưa bắt đầu / được cấp quá [ ] ngày mà chưa dùng / Từ 1 đến 90 ngày. |
+| Form, hàng 2 | Lâu không dùng / không dùng từ [ ] ngày trở lên / Từ 7 đến 180 ngày. |
+| Form, chú thích | Mọi admin dùng chung hai mốc này. Đổi xong, các danh sách bên dưới được xếp lại. |
+| Form, nút | Lưu mốc / Đang lưu… / Huỷ |
+| Lỗi khoảng | Nhập số nguyên từ 1 đến 90. / Nhập số nguyên từ 7 đến 180. |
+| Lỗi lưu | Chưa lưu được mốc. Kiểm tra mạng rồi bấm lại. |
+| Lưu xong | Đã lưu mốc. Các danh sách đã xếp lại. |
+| Chưa đủ: tiêu đề | Chưa đủ số liệu |
+| Chưa đủ: đã đếm N ngày | App đếm lượt dùng từ 20/12/2026, tới nay được 10 ngày. Từ 19/01/2027 mới biết được ai lâu không dùng. Trong lúc chờ, người chưa có lượt dùng nào nằm ở mục Chưa xếp. (ngày = countedSince + {d}) |
+| Chưa đủ: chưa có số | App chưa đếm được lượt dùng nào. Số liệu bắt đầu từ lần tới có người mở một tool. Sau đó {d} ngày mới biết được ai lâu không dùng. |
+| Bảng tool: tiêu đề, câu | Số người theo tool / Đang dùng là có dùng trong {d} ngày qua. Dùng đều là đang dùng và có dùng từ {r} ngày trở lên trong 30 ngày qua. |
+| Bảng tool: cột | Tool / Được cấp / Đang dùng / Dùng đều. Dưới tên tool chỉ admin: Chỉ admin |
+| Tiêu đề danh sách | Chưa bắt đầu, N người / Lâu không dùng, N người / Chưa xếp, N người / Đang dùng, N người (trống thì bỏ ", N người") |
+| Câu Chưa bắt đầu | Được cấp tool quá {s} ngày mà chưa dùng tool nào. |
+| Câu Lâu không dùng | Không dùng tool nào từ {d} ngày trở lên. Có thể họ đang nghỉ hoặc đã chuyển nhóm, nên hãy hỏi trước. Ai không cần nữa thì khoá ở trang [Thành viên], dữ liệu của họ vẫn giữ nguyên. |
+| Câu Chưa xếp | Chưa kết luận được gì về những người này, nên chưa cần hỏi thăm. |
+| Câu Đang dùng | Mỗi vạch là một ngày trong 30 ngày qua, hôm nay ở bên phải. Vạch cao là hôm đó dùng nhiều. Chỉ so các ngày trong cùng một ô, không so giữa các tool. |
+| Cột bảng người | Người dùng / {tên tool} / {tên tool} (chỉ admin) |
+| Dưới tên | Admin / Admin, là bạn / Dùng tool đã thu hồi, {cách đây} |
+| Ô active, idle có số | {Cách đây}, dùng N ngày (N = 0 thì chỉ {Cách đây}) |
+| Ô idle không có số | Không dùng từ {ngày bắt đầu đếm} |
+| Ô unknown | Chưa đủ số liệu / Không dùng từ {ngày bắt đầu đếm} (countedSince null thì bỏ dòng hai) |
+| Ô not_started | Chưa bắt đầu / Được cấp {cách đây} |
+| Ô new | Mới được cấp / Được cấp {cách đây} |
+| Ô unused, chưa cấp | Chưa dùng / Chưa cấp |
+| Lý do `unknown` | Chưa đủ số liệu / Được cấp tool từ trước khi app bắt đầu đếm và chưa có lượt dùng nào từ đó tới nay. (countedSince null: App chưa đếm được lượt dùng nào.) |
+| Lý do `new` | Mới được cấp / tên kèm ({cách đây}), lấy `grantedDaysAgo` lớn nhất / Được cấp chưa quá {s} ngày và chưa dùng. |
+| Lý do `no_tool` | Chưa được cấp tool / Cấp tool ở trang [Thành viên]. |
+| Lý do `admin` | Admin chưa dùng / Admin có sẵn mọi tool nên không tính là chưa bắt đầu. |
+| Trống: Chưa bắt đầu | Không có ai được cấp tool quá {s} ngày mà chưa dùng. |
+| Trống: Lâu không dùng | Không có ai ngừng dùng từ {d} ngày trở lên. |
+| Trống: Lâu không dùng, chưa đủ số | Chưa biết được. Xem lại từ 19/01/2027. |
+| Trống: Đang dùng | Không có ai dùng trong {d} ngày qua. |
+| Trống khi chưa có số nào | Chưa bắt đầu và Lâu không dùng: Chưa biết được, vì app chưa đếm được lượt dùng nào. Đang dùng: Chưa ai có lượt dùng. |
+| Nút | Soạn tin hỏi thăm |
+| Tin gợi ý, Chưa bắt đầu | Chào bạn, bạn đã được cấp tool trong Bridge Tools nhưng chưa dùng lần nào. Bạn có vướng gì lúc bắt đầu không? Nhắn lại cho mình qua chat nhé. |
+| Tin gợi ý, Lâu không dùng | Chào bạn, lâu rồi bạn chưa dùng Bridge Tools. Bạn còn cần app không, hay đang vướng chỗ nào? Nhắn lại cho mình qua chat nhé. |
+| Đang tải | Đang tải số liệu… |
+| Lỗi tải | Không tải được số liệu / Kiểm tra app còn chạy rồi thử lại. / Thử lại |
+| Tải lại lỗi, còn số cũ | Chưa cập nhật được. Đang hiện số liệu của lần tải trước. |
+
+**Thứ tự xét lý do Chưa xếp:** không có tool; có `unknown`; mọi tool `new`; còn lại là `admin`.
+
+### data-testid
+- **Menu:** `nav-group-ops` (`data-nav-group="ops"`), `nav-usage`, `nav-messages` (giữ).
+- **Trang:** `usage-page`, `usage-summary`, `usage-not-enough`, `usage-loading`, `usage-error`, `usage-retry`, `usage-refresh-error`.
+- **Mốc:** `usage-thresholds`, `usage-thresholds-edit` (`aria-expanded`), `usage-thresholds-form`, `usage-start-days`, `usage-idle-days`, `usage-start-error`, `usage-idle-error`, `usage-thresholds-error`, `usage-thresholds-save`, `usage-thresholds-cancel`, `usage-thresholds-saved`.
+- **Bảng tool:** `usage-tools`, `usage-tool` (`data-tool`), `usage-tool-granted`, `usage-tool-active`, `usage-tool-regular`.
+- **Danh sách:** `usage-group` (`data-group` = `not_started` | `idle` | `undecided` | `active`), `usage-count`, `usage-message`, `usage-empty`, `usage-members-link`, `usage-people`.
+- **Người:** `usage-person` (`data-user-id`), `usage-person-name`, `usage-person-note`.
+- **Ô:** `usage-cell` (`data-tool`, `data-state` = state của API hoặc `none`).
+- **Lý do:** `usage-undecided-reason` (`data-reason` = `unknown` | `new` | `no_tool` | `admin`).
+- **Nhắn tin, mới:** `message-send-rejected`.
+- **ARIA:** lỗi ô nối bằng `aria-invalid` và `aria-describedby`; lỗi dùng `role="alert"`; đang tải và đã lưu dùng `role="status"`.
+
+### Bốn nit trang Nhắn tin
+1. **`pruneSelected`:** không có copy; chỉ báo khi `mode === "people"`.
+2. **(a) 409 khi Chọn từng người:** giữ câu cũ "Không còn ai nhận được tin này. Chọn người khác." ở `message-to-error`.
+   - Lỗi server đứng trước lỗi tại chỗ (`outcome.to ?? local.to`) tới khi người dùng chọn lại.
+   - Lúc này không hiện thêm `message-dropped` "Không còn ai trong danh sách…", vì hai câu gần trùng.
+   - Chỉ bỏ một phần người thì vẫn hiện câu "Đã bỏ {tên}…".
+3. **(b) Mã 4xx lạ:** `Notice` error, `role="alert"`, testid `message-send-rejected`.
+   - Tiêu đề: "Chưa gửi được tin".
+   - Thân: "Chưa ai nhận được tin này. Nội dung vẫn còn nguyên, bấm Gửi tin để thử lại. Vẫn không được thì chép tin rồi gửi qua chat."
+   - Không có nút "Xem mục Đã gửi". Mất mạng, 5xx và thân hỏng giữ câu cũ.
+   - `MessageCallError` cần phân biệt được 4xx, kể cả khi thân không có `error`.
+4. **(c) Hộp Ai đã đọc, tin đã thu hồi, không còn ai để đính chính:** không đổi chữ. "Chép tên" thành nút chính, vì chỉ còn cách báo họ qua chat; "Đóng" là phụ. Còn người để đính chính thì như cũ.
+
+### Quyết ở GATE 2
+- AC-13: thêm `level?` vào `MessagePrefill`; tin hỏi thăm chọn sẵn Thông tin, tin đính chính vẫn để trống mức.
+- Chưa đủ số liệu thì câu đầu trang nói "từ {ngày bắt đầu đếm} tới nay". Mục Chưa xếp ẩn khi không có ai.
+- Giữ ba phần thêm ngoài AC: câu "Đã lưu mốc…", nhãn "Admin, là bạn", trạng thái tải lại lỗi mà còn số cũ.
+- Tin gợi ý Lâu không dùng không nêu số ngày: mốc 30 ngày sai với người đã bỏ 67 ngày.
+- Trang của nhóm Vận hành ở `apps/app/web/src/app/operations/` với `pages.ts` riêng, gồm cả trang Nhắn tin chuyển từ `app/admin/messages`, để khu Quản trị không phải tải và có trần bundle riêng (ADR-0074). Vẫn là tool `admin` khi kiểm quyền.
 
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: 50 người × 4 tool × 365 ngày = tối đa khoảng 73 nghìn hàng. Lần dùng cuối tính bằng một câu gộp trong SQLite; chỉ số của 30 ngày gần nhất (tối đa 6 nghìn hàng) được đọc ra.
@@ -236,3 +365,4 @@ Không.
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR #60 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 3 should-fix (test ngày cấp không bắt được lỗi lấy ngày UTC, thiếu test vai trò admin thật, thiếu docs port), 2 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
+| 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/TuU236cnCthYnY7yobaemr (19 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2". Dựng nhóm menu Vận hành ngay ở story này, thêm AC-15 |
