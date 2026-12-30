@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-30, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; hai mức tin và "admin xem được ai đã đọc" do user chốt ở epic mục 4)
 - Ngày: 2026-12-30
-- Story: 223 (`docs/features/223-member-messages/spec.md`). 232 (góp ý) sẽ bổ sung vào ADR này.
+- Story: 223 (`docs/features/223-member-messages/spec.md`), 233 (`docs/features/233-recall-message/spec.md`, mục 8). 232 (góp ý) sẽ bổ sung vào ADR này.
 - Liên quan: ADR-0028 (context nền tảng), ADR-0031 (quyền theo tool), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 và ADR-0086 mục 4 (không lưu giờ theo người)
 
 ## Bối cảnh
@@ -17,15 +17,19 @@ Admin cần báo sự cố và nhắc việc ngay trong app. Đường duy nhấ
 6. **Mục Tin nhắn thuộc nền tảng** (tool `app`), mọi tài khoản đều có. Chuông không đổi.
 7. **Tín hiệu đẩy có đích:** chủ đề `app.messages` chỉ tới người nhận, và tới các tab của chính người vừa đọc. Không báo cho tab admin khi có người đọc. Ba route ghi nằm trong danh sách im lặng của `route-signals.ts` và use case tự phát sau transaction: ngoại lệ của luật "route ghi không tự phát", vì chỉ use case biết ai nhận tin và có tin nào vừa đổi. Đọc lại một tin đã đọc thì không phát, nếu không một trang đánh dấu sau mỗi lần tải lại sẽ tự làm mình tải lại mãi.
 
+8. **Thu hồi (233): tin biến mất hẳn với mọi người nhận, admin vẫn xem lại được.** Admin nào cũng thu hồi được tin của nhau, vì tin sai phải gỡ được cả khi người gửi vắng mặt. Lưu ai thu hồi và lúc nào ngay trên hàng tin; hàng người nhận giữ nguyên, và từ lúc đó không ai chuyển sang đã đọc nữa, nên admin biết ai đã kịp đọc tin sai. Không hoàn tác. "Đã hiểu" đúng lúc tin vừa bị thu hồi vẫn trả thành công: trả 404 thì người bấm bị ghi một lỗi thao tác ở trang Lỗi (221) dù không làm sai gì. Route thu hồi cũng im lặng như ba route ghi ở mục 7; use case báo mọi người nhận.
+
 ## Phương án đã loại
 - **Tính người nhận lúc đọc (theo quyền hiện tại):** không tốn hàng, nhưng "13 trong 16 đã đọc" đổi nghĩa mỗi lần sửa quyền, và người mới vào thấy lại tin sự cố cũ.
 - **Dùng chung chuông của translator:** hai thứ khác nghĩa vào một số đếm, phải sửa bảng `toast` và mọi luật đọc theo người của 103, và người không có translator vẫn không thấy.
 - **Một route đánh dấu đã đọc cho cả hai mức:** một lỗi nhỏ ở web là mất tin quan trọng mà không ai biết.
+- **Thu hồi thì hiện dòng "tin đã thu hồi" cho người nhận:** với người chưa đọc thì đó là một thứ nữa phải để ý mà không giúp gì. Người đã đọc tin sai cần tin đính chính có nội dung, admin gửi được ngay. Hàng người nhận còn nguyên nên thêm sau không phải đổi dữ liệu.
+- **Thu hồi thì xoá hẳn tin và người nhận:** không còn biết ai đã đọc tin sai để đính chính, và admin khác không biết chuyện gì đã xảy ra.
 - **Dùng "Có gì mới" (ADR-0059):** nội dung đó đi theo bản phát hành, không gửi được lúc đang chạy.
 
 ## Hệ quả
 - Mỗi tin gửi cho mọi người tốn một hàng mỗi người. Với 50 người thì không đáng kể.
-- Không sửa, không thu hồi được tin đã gửi. Thu hồi là story 233 (user duyệt 2026-12-30), sẽ bổ sung vào ADR này.
+- Không sửa được tin đã gửi: thu hồi rồi gửi tin mới. Thu hồi không báo cho người đã đọc, và không xoá nội dung khỏi `app.db`.
 - Tool mới cấp được cho member tự có trong danh sách nhóm nhận.
 - Số đo tốc độ (222) vẫn đếm hai route `seen` và `ack` theo giờ, không kèm tên. Tin chỉ gửi cho một người thì từ số đó suy ra được giờ đọc, nên trang Tốc độ (226) không hiện hai route này theo giờ. Không bỏ hẳn khỏi số đo, vì như vậy cũng mất luôn lỗi của chúng.
 - Nội dung tin nằm trong `app.db` và các bản sao lưu.

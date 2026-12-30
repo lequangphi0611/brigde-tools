@@ -31,7 +31,7 @@ Là member, tôi muốn thấy tin quan trọng ở bất cứ trang nào cho t�
 - **Nội dung** là chữ thường, giữ xuống dòng, tối đa 1.000 ký tự, không định dạng. Đếm sau khi cắt khoảng trắng hai đầu, và một emoji đơn là một ký tự (`[...text].length`, không phải `text.length`).
 - **Admin xem được ai đã đọc, không xem được đọc lúc nào** (cùng ranh giới với ADR-0086: chỉ lỗi mới có giờ theo người). Mọi admin thấy tin của nhau.
 - **Người nhận chỉ thấy tin của mình,** không thấy ai khác cũng nhận, và thấy người gửi là "admin", không kèm tên.
-- Tin không tự xoá.
+- Tin không tự xoá. Admin thu hồi được tin (233).
 
 ## Acceptance criteria
 
@@ -148,7 +148,7 @@ Mọi response do route trả, và 400 vì thân quá lớn, có `Cache-Control:
 - `unread`: dùng cho menu và thanh ngang, gọi ở mọi trang. `count` là số tin chưa đọc cả hai mức; `important` là mọi tin quan trọng chưa đọc, mới nhất trước.
 - `GET /api/messages`: mọi tin chưa đọc và 100 tin gần nhất, mới nhất trước.
 - `seen`: web gọi khi mục Tin nhắn đang mở và tab đang hiện, với id các tin `info` có `read: false`; không có tin nào như vậy thì không gọi, quá 200 thì chia lượt. Tin mới tới lúc mục đang mở cũng phải được gọi. Server chỉ đánh dấu tin `info` của người gọi; tin quan trọng và id lạ bị bỏ qua.
-- `ack`: nút "Đã hiểu". Id không phải tin của người gọi → `404 message_not_found`. Đã đọc rồi vẫn `200`.
+- `ack`: nút "Đã hiểu". Id không phải tin của người gọi → `404 message_not_found`. Đã đọc rồi, hoặc tin vừa bị thu hồi (233), vẫn `200`.
 
 ### Admin (tool `admin`)
 
@@ -156,11 +156,12 @@ Mọi response do route trả, và 400 vì thân quá lớn, có `Cache-Control:
 |---|---|---|
 | `GET /api/admin/messages/audiences` | | `{ people: [{ userId, username }], tools: [{ tool, userIds }] }` |
 | `POST /api/admin/messages` | `{ to, level, body }` | `{ message: SentMessage, skipped: [{ userId, username, reason }] }` |
+| `POST /api/admin/messages/:id/recall` (233) | `{}` | `{ message: SentMessage }`, chi tiết ở spec 233 |
 | `GET /api/admin/messages?before=<id>` | | `{ messages: SentMessage[], hasMore }` |
 | `GET /api/admin/messages/:id/recipients` | | `{ recipients: [{ userId, username, locked, read }] }` |
 
 - `to` = `{ "kind": "people", "userIds": [1–200 id] }` | `{ "kind": "tool", "tool": "<id>" }` | `{ "kind": "everyone" }`.
-- `SentMessage` = `{ id, level, body, sentAt, sentBy, to: { kind, tool? }, recipients, read }`; `sentBy` là username (`null` nếu tài khoản không còn), `recipients` và `read` là số người.
+- `SentMessage` = `{ id, level, body, sentAt, sentBy, to: { kind, tool? }, recipients, read, recalled }`; `sentBy` là username (`null` nếu tài khoản không còn), `recipients` và `read` là số người; `recalled` (233) là `null` hoặc `{ at, by }`.
 - `audiences`: `people` là mọi người gửi được lúc này (đã bỏ người gọi và tài khoản khoá), cũng là nhóm "Tất cả"; `tools` theo thứ tự danh mục, `userIds` có thể rỗng. Số và tên trên form lấy từ đây.
 - `skipped.reason` = `self` | `locked` | `not_found`; `username` là `null` khi `not_found`. Chỉ có với `kind: "people"`.
 - Danh sách đã gửi: 50 tin một trang; `before` là id tin cuối của trang trước.
@@ -169,14 +170,15 @@ Mọi response do route trả, và 400 vì thân quá lớn, có `Cache-Control:
 Các trang 224, 225, 226 mở hộp soạn tin của chính trang Nhắn tin, với `to: people` điền sẵn, và gửi qua cùng route.
 
 ### Tín hiệu đẩy
-Chủ đề `app.messages`, chỉ tới đúng người nhận khi có tin mới, và tới mọi tab của chính người đọc khi `seen`, `ack` thật sự đổi một tin sang đã đọc (gọi lại không phát, nên không tự kích vòng tải lại). Tab admin không được báo khi có người đọc: số ở mục Đã gửi cập nhật khi tải lại hoặc quay lại tab.
+Chủ đề `app.messages`, chỉ tới đúng người nhận khi có tin mới hoặc tin bị thu hồi (233), và tới mọi tab của chính người đọc khi `seen`, `ack` thật sự đổi một tin sang đã đọc (gọi lại không phát, nên không tự kích vòng tải lại). Tab admin không được báo khi có người đọc: số ở mục Đã gửi cập nhật khi tải lại hoặc quay lại tab.
 
 ### Để phần `f` lưu ý
 - Thêm `app.messages` vào cả hai bảng của `apps/app/web/src/shared/api/change-feed/topics.ts` (`REREAD_AFTER_IN_FLIGHT` nữa), cho query số chưa đọc và query danh sách; thiếu thì tin quan trọng tới lúc query đang tải bị lỡ.
 - Không gọi các route này khi phiên đang buộc đổi mật khẩu (server trả 403), như `use-whats-new.ts`.
 - Mọi thứ không phải `main` đang vào cùng một ô lưới của `AppShell`: thanh ngang và banner của Worklog cần một khung chung.
 - Người nhận điền sẵn (224–226) có thể không còn trong `audiences.people`: form chỉ chọn id có trong đó và nói đã bỏ ai. Truyền người nhận và nội dung bằng trạng thái của router, không để trên địa chỉ.
-- `POST` không chống trùng và tin không thu hồi được: khoá nút lúc đang gửi, lỗi mạng thì không tự gửi lại mà nhắc admin xem mục Đã gửi.
+- `POST` không chống trùng: khoá nút lúc đang gửi, lỗi mạng thì không tự gửi lại mà nhắc admin xem mục Đã gửi. Gửi trùng thì thu hồi được một bản (233).
+- Làm chung với 233f: đọc cả "Hợp đồng API" và "Để phần `f` lưu ý" của `docs/features/233-recall-message/spec.md`. Tin đã thu hồi vẫn nằm trong mục Đã gửi (`SentMessage.recalled`).
 
 ### Để 226 lưu ý
 Không hiện số lần theo giờ của `PUT /api/messages/seen` và `POST /api/messages/:id/ack`: tin chỉ gửi một người thì đó là giờ người ấy đọc (ADR-0087, Hệ quả).
@@ -200,7 +202,7 @@ Theo canvas của epic, artboard "Nhắn tin" (admin) và "Worklog theo ngày" (
 - Chờ quá 1 giây thì người dùng thấy gì: không có việc nào lâu tới vậy; gửi cho 200 người là một transaction ngắn.
 
 ## Ngoài phạm vi
-- Thu hồi tin đã gửi: story 233, phần `f` làm chung với phần `f` của story này. Sửa tin đã gửi: không làm, gửi tin mới.
+- Thu hồi tin đã gửi: story 233 (`docs/features/233-recall-message/spec.md`), phần `f` làm chung với phần `f` của story này. Sửa tin đã gửi: không làm, gửi tin mới.
 - Member trả lời tin (góp ý là 232). Hẹn giờ gửi. Gửi qua Slack hay email.
 
 ## Câu hỏi mở
