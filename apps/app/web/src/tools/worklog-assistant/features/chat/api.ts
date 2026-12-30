@@ -102,6 +102,8 @@ export interface DraftEntryDto {
   readonly held?: true;
   /** 206: chỉ có khi chưa rõ dòng đã ghi lên Jira chưa. */
   readonly uncertain?: true;
+  /** 206: link ticket đã gửi; chỉ có khi `uncertain`. */
+  readonly issueUrl?: string;
 }
 
 /** Hai dấu của dòng nháp đi theo dòng: chỉ mang khoá đang bật. */
@@ -297,7 +299,8 @@ function parseEntry(x: unknown): DraftEntryDto | null {
   if (!isInt(id) || !isDay(date) || !isStrOrNull(logTicket) || !isStrOrNull(workRef) || !isIntOrNull(durationMinutes)) return null;
   if (typeof description !== "string" || !isSource(ticketSource) || typeof fromAi !== "boolean") return null;
   if ([x.dateGuessed, x.held, x.uncertain].some((v) => v !== undefined && v !== true)) return null;
-  const marks = { ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...marksOf({ held: x.held === true, uncertain: x.uncertain === true }) };
+  if (x.issueUrl !== undefined && (typeof x.issueUrl !== "string" || !/^https?:\/\//.test(x.issueUrl))) return null;
+  const marks = { ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...marksOf({ held: x.held === true, uncertain: x.uncertain === true }), ...(typeof x.issueUrl === "string" ? { issueUrl: x.issueUrl } : {}) };
   return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi, ...marks };
 }
 
@@ -461,6 +464,8 @@ export interface LogLineCheckDto {
   /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
   readonly dateGuessed?: true;
   /** (205) Dòng đang giữ lại: log tay vẫn ghi, hộp chỉ gắn nhãn nhắc. */
+  /** 206: chưa rõ dòng đã lên Jira chưa. */
+  readonly uncertain?: true;
   readonly held?: true;
 }
 
@@ -576,8 +581,8 @@ function parseCheckLine(x: unknown): LogLineCheckDto | null {
   const warnings = codesOf<LogWarning>(x.warnings, WARNINGS);
   const duplicates = parseList(x.duplicates, parseDuplicate);
   if (blocks === null || warnings === null || duplicates === null) return null;
-  if ([x.dateGuessed, x.held].some((v) => v !== undefined && v !== true)) return null;
-  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...(x.held === true ? { held: true as const } : {}) };
+  if ([x.dateGuessed, x.held, x.uncertain].some((v) => v !== undefined && v !== true)) return null;
+  return { ...(x.uncertain === true ? { uncertain: true as const } : {}), entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, startTime, blocks, warnings, duplicates, ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...(x.held === true ? { held: true as const } : {}) };
 }
 
 function parsePreviewDay(x: unknown): LogPreviewDayDto | null {
@@ -617,7 +622,7 @@ function parseCheck(x: unknown): JiraCheckDto | null {
   return { kind: x.kind, ...(x.status !== undefined ? { status: x.status as number } : {}), ...(x.reason !== undefined ? { reason: x.reason as string } : {}) };
 }
 
-function parseLineError(x: unknown): LogLineErrorDto | null {
+export function parseLineError(x: unknown): LogLineErrorDto | null {
   if (!isObject(x) || typeof x.kind !== "string" || !ERROR_KINDS.includes(x.kind)) return null;
   if (x.status !== undefined && !isInt(x.status)) return null;
   if (x.reason !== undefined && typeof x.reason !== "string") return null;
@@ -807,4 +812,20 @@ export function ticketTitlesOutcomeOf(r: { readonly status: number; readonly jso
 
 export async function fetchTicketTitles(keys: readonly string[], signal: AbortSignal): Promise<TicketTitlesOutcome> {
   return ticketTitlesOutcomeOf(await call(`${BASE}/ticket-titles?keys=${keys.map(encodeURIComponent).join(",")}`, { headers: { accept: "application/json" } }, signal));
+}
+
+// ---- 206: "Chưa có, giữ để log" (`POST /drafts/confirm-not-logged`) ----
+
+export type ConfirmNotLoggedOutcome = "ok" | "batch" | "changed" | "failed";
+
+export async function postConfirmNotLogged(date: string, entryIds: readonly number[]): Promise<ConfirmNotLoggedOutcome> {
+  try {
+    const res = await fetch("/api/worklog-assistant/drafts/confirm-not-logged", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, entryIds }) });
+    if (res.status === 200) return "ok";
+    if (res.status !== 409) return "failed";
+    const json: unknown = await res.json().catch(() => null);
+    return isObject(json) && json.error === "batch_in_progress" ? "batch" : "changed";
+  } catch {
+    return "failed";
+  }
 }

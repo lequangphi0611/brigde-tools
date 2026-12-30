@@ -122,6 +122,17 @@ export const copy = {
     appError: "Không gửi được tin. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
   },
   board: {
+    /** 206 AC-9: dòng tự log hay log tay mà chưa rõ đã lên Jira chưa. */
+    uncertain: {
+      title: "Chưa rõ đã ghi chưa",
+      why: "Mất kết nối khi đang gửi, app không tự gửi lại.",
+      thenChoose: " kiểm rồi chọn:",
+      noTicket: "Kiểm trên Jira rồi chọn:",
+      jira: (ticket: string) => `Mở ${ticket} trên Jira`,
+      logged: "Đã có, xoá khỏi nháp",
+      notLogged: "Chưa có, giữ để log",
+      failed: { batch: "App đang log, chưa bỏ được dấu. Thử lại sau một lát.", changed: "Nháp vừa đổi, chưa bỏ được dấu. Thử lại.", failed: "Chưa bỏ được dấu. Thử lại." },
+    },
     /** 192: lý do của lần kiểm / lần log gần nhất, hiện trên dòng nháp sau khi đóng hộp log. */
     checkBlocked: "Lần kiểm vừa rồi bị chặn:",
     checkFailed: "Lần log vừa rồi:",
@@ -282,6 +293,8 @@ export const copy = {
   },
   /** Hộp xác nhận và kết quả log lên Jira (spec 096, mục UI-3, nguyên văn). */
   logBatch: {
+    uncertainSummary: (n: number) => `${n} dòng chưa rõ đã ghi chưa, kiểm trên Jira trước khi log.`,
+    uncertainLine: "Chưa rõ đã ghi chưa",
     title: "Log lên Jira",
     titleDone: "Kết quả log lên Jira",
     checking: "Đang kiểm nháp, ticket và worklog đã có trên Jira… Có thể mất tới 1 phút.",

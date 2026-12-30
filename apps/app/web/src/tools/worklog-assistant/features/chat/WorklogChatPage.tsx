@@ -8,24 +8,24 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
-import { AutoLogHint, BoardAutoLog, useBoardAutoLog } from "../auto-log/index.ts";
+import { appRunOf, AutoLogHint, BoardAutoLog, useBoardAutoLog } from "../auto-log/index.ts";
 import { dayCopy, formatWorklogDuration, pastPendingDate, PendingDraftsBar, pendingDraftsQueryKey, usePendingDrafts } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
-import { draftDayQueryKey, type DraftDayRead, type DraftEntryDto, type TurnError } from "./api.ts";
+import { draftDayQueryKey, postConfirmNotLogged, type DraftDayRead, type DraftEntryDto, type TurnError } from "./api.ts";
 import { BoardMoveDialog, type BoardMoveResult } from "./BoardMoveDialog.tsx";
 import { SINGLE_COLUMN_QUERY, takeBoardFocus } from "./board-focus.ts";
-import { boardNav, boardTotalView, chatFocusDate } from "./board-logic.ts";
+import { boardNav, boardProblem, boardTotalView, chatFocusDate } from "./board-logic.ts";
 import { chatTextStore } from "./chat-text-store.ts";
 import { copy } from "./chat-copy.ts";
 import { aiNoticeView, canSend, composerLocked, countView, turnErrorView, type AiNoticeReason, type TurnErrorView } from "./chat-logic.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { DraftBoard } from "./DraftBoard.tsx";
 import { DraftForm } from "./DraftForm.tsx";
-import { entryIdOf } from "./draft-session.ts";
+import { entryIdOf, type SessionState } from "./draft-session.ts";
 import { dropEditRequest, readEditRequest, type EditTarget } from "./edit-request.ts";
 import { boardLogView, lastDays, opensLogDialog } from "./log-batch-logic.ts";
 import { LogBatchDialog, type MovedDrafts } from "./LogBatchDialog.tsx";
-import { checksAfterPreview, checksAfterResult, jiraWarnDates, NO_CHECKS, uncertainAfterResult, type LineChecks, type UncertainLines } from "./line-check.ts";
+import { checksAfterPreview, checksAfterResult, forgetUncertain, jiraWarnDates, NO_CHECKS, uncertainAfterResult, type LineChecks, type UncertainLines } from "./line-check.ts";
 import { boardMoveView, dayName, moveTodayOf } from "./move-day-logic.ts";
 import type { MoveLineView } from "./MoveDayPanel.tsx";
 import { filledRows } from "./save-status.ts";
@@ -36,6 +36,13 @@ import { useTicketTitles } from "./use-ticket-titles.ts";
 import styles from "./WorklogChatPage.module.css";
 
 const route = getRouteApi("/worklog-assistant/chat");
+
+/** 206: dòng lỗi làm cả ngày chưa lưu được (chỉ sau khi lần lưu đã báo). */
+function unsavedRowOf(state: SessionState | null): number | null {
+  if (state === null || state.failure?.kind !== "problem") return null;
+  const problem = boardProblem(state.board);
+  return problem?.kind === "rows" ? problem.no : null;
+}
 
 /** Hộp log đang mở: ngày gửi cho preview, và mở từ đâu để trả focus khi đóng. */
 interface LogDialogRequest {
@@ -229,10 +236,47 @@ export function WorklogChatPage() {
     date: boardDate,
     version: base?.version ?? null,
     settled: jiraRead,
-    save: () => saveFirst(),
+    save: () => (board.state === null ? Promise.resolve(true) : session.flush(null, true, false, true)),
+    waitingBatch: () => session.get().waitingBatch,
+    unsavedRow: unsavedRowOf(board.state),
     mark: session.mark,
     reread: (date) => client.refetchQueries({ queryKey: draftDayQueryKey(date), exact: true }),
   });
+  // 206: app tự log lúc bảng mở (tín hiệu làm nhìn trước đọc lại): đọc lại nháp; có kết quả mới thì đọc lại khối Đã log đúng một lần.
+  const seenRun = useRef<{ readonly date: string; readonly run: string | null } | null>(null);
+  useEffect(() => {
+    const preview = auto.preview;
+    if (preview === null || preview.date !== boardDate) return;
+    const run = appRunOf(preview);
+    session.noteAppRun(preview.date, run);
+    const before = seenRun.current;
+    seenRun.current = { date: preview.date, run };
+    if (before === null || before.date !== preview.date || before.run === run || run === null) return;
+    void client.invalidateQueries({ queryKey: draftDayQueryKey(preview.date), exact: true });
+    void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
+    if (run !== "running") logged.retry();
+  }, [auto.preview, boardDate, session, client, logged.retry]);
+
+  // 206: "Chưa có, giữ để log".
+  const [confirming, setConfirming] = useState<{ readonly key: string; readonly error: string | null } | null>(null);
+  useEffect(() => setConfirming(null), [boardDate]);
+  const onNotLogged = async (key: string) => {
+    if (boardDate === null) return;
+    setConfirming({ key, error: null });
+    const fail = (kind: "batch" | "changed" | "failed") => setConfirming({ key, error: copy.board.uncertain.failed[kind] });
+    // Dòng vừa "Hoàn tác" chưa có id: lưu trước.
+    if (!(await saveFirst())) return fail("failed");
+    const id = entryIdOf(session.get(), key);
+    if (id === null) return fail("failed");
+    const outcome = await postConfirmNotLogged(boardDate, [id]);
+    if (outcome !== "failed") void client.invalidateQueries({ queryKey: draftDayQueryKey(boardDate), exact: true });
+    if (outcome !== "ok") return fail(outcome);
+    session.confirmed([id]);
+    setChecks((previous) => forgetUncertain(previous, id));
+    setUncertain((previous) => new Map([...previous].filter(([entry]) => entry !== id)));
+    setConfirming(null);
+    auto.changed();
+  };
   const dayIds = () => session.get().board.rows.flatMap((r) => (r.id === null ? [] : [r.id]));
   const onHold = (key: string, held: boolean) =>
     void auto.hold(() => {
@@ -395,6 +439,8 @@ export function WorklogChatPage() {
         logButtonRef={boardLogRef}
         auto={auto}
         onHold={onHold}
+        onNotLogged={(key) => void onNotLogged(key)}
+        confirming={confirming}
         autoLine={
           <BoardAutoLog
             key={boardDate ?? ""}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LogBatchPreviewDto, LogBatchResultDto, LogLineCheckDto } from "./api.ts";
 import type { BoardRow } from "./board-logic.ts";
 import { selectionView } from "./log-batch-logic.ts";
-import { checksAfterPreview, checksAfterResult, jiraWarnDates, lineCheckView, NO_CHECKS, NO_UNCERTAIN, uncertainAfterResult } from "./line-check.ts";
+import { checksAfterPreview, checksAfterResult, forgetUncertain, jiraWarnDates, lineCheckView, NO_CHECKS, NO_UNCERTAIN, uncertainAfterResult } from "./line-check.ts";
 
 const line = (entryId: number, date: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
   entryId,
@@ -135,5 +135,19 @@ describe("203: cảnh báo trùng giữ lại để nhắc trước khi chuyển
   });
   it("lần kiểm mới thay kết quả cũ của cùng dòng dù dòng đã sang ngày khác", () => {
     expect(checksAfterPreview(checks, preview(["2026-12-10"], [line(1, "2026-12-10")])).has(1)).toBe(false);
+  });
+});
+
+describe("206: dòng chưa rõ và dòng Jira từ chối", () => {
+  const sent = preview(["2026-12-11"], [line(1, "2026-12-11")]);
+  const after = checksAfterResult(NO_CHECKS, sent, { results: [{ entryId: 1, date: "2026-12-11", logTicket: "SM-1", status: "uncertain", error: { kind: "unreachable", reason: "timeout" } }] } as unknown as LogBatchResultDto);
+
+  it("dòng mang dấu chưa rõ không nói lần nữa; xác nhận chưa có thì bỏ luôn câu cũ", () => {
+    expect(lineCheckView(after, row({ uncertain: true }))).toBeNull();
+    expect(lineCheckView(forgetUncertain(after, 1), row())).toBeNull();
+  });
+
+  it("câu Jira từ chối của lần tự log dùng đúng chữ của hộp log", () => {
+    expect(lineCheckView(NO_CHECKS, row(), { kind: "rejected", messages: ["Ticket đóng"] })!.failure).toEqual({ status: "failed", lines: ["Jira từ chối ghi dòng này.", "Jira báo: Ticket đóng"] });
   });
 });

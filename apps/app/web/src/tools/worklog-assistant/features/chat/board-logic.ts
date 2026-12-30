@@ -34,6 +34,10 @@ export interface BoardRow extends RowText {
   /** 205, 206: dấu của dòng (giữ lại, chưa rõ đã ghi chưa). */
   readonly held?: boolean;
   readonly uncertain?: boolean;
+  /** 206: link ticket đã gửi mà chưa rõ, chỉ có khi `uncertain`. */
+  readonly issueUrl?: string | null;
+  /** Dòng dựng lại bằng "Hoàn tác": id của dòng đã xoá, để không gửi lại dòng app vừa log thành dòng mới. */
+  readonly was?: number;
   /** Ô Giờ đã rời một lần (hoặc đã tới lúc lưu): lỗi phía client hiện từ đó. */
   readonly durationTouched: boolean;
 }
@@ -73,10 +77,14 @@ export type BoardAction =
   /** Hoàn tác lần sửa: trả chữ của dòng về như cũ. */
   | { readonly type: "revert"; readonly key: string; readonly text: RowText }
   /** Hoàn tác lần xoá: dòng mới (id mới) đúng chỗ cũ. */
-  | { readonly type: "restore"; readonly index: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain"> }
+  | { readonly type: "restore"; readonly index: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain">; readonly was?: number | null }
   | { readonly type: "attempt" }
   /** 205: giữ hay bỏ giữ đã ghi lên app; áp ngay theo id kể cả khi form còn chữ chưa lưu. */
   | { readonly type: "mark"; readonly ids: readonly number[]; readonly held: boolean }
+  /** 206: người dùng xác nhận các dòng chưa có trên Jira. */
+  | { readonly type: "confirmed"; readonly ids: readonly number[] }
+  /** 206: app vừa tự log: bỏ các dòng đã log, giữ chữ đang gõ ở dòng còn lại. */
+  | { readonly type: "logged"; readonly day: DraftDayDto; readonly removed: readonly number[] }
   | { readonly type: "merge"; readonly day: DraftDayDto; readonly sent: readonly SentRow[]; readonly openKey: string | null }
   | { readonly type: "invalid"; readonly sent: readonly SentRow[]; readonly issues: readonly DraftIssue[] }
   | { readonly type: "conflict"; readonly version: number | null };
@@ -109,7 +117,7 @@ export function isDirty(state: BoardState): boolean {
   return rows.length !== saved.length || rows.some((r, i) => r.id !== saved[i]!.id || rowDirty(r));
 }
 
-const serverFields = (e: DraftEntryDto) => ({ id: e.id, savedTicket: e.logTicket, ticketSource: e.ticketSource, fromAi: e.fromAi, held: e.held === true, uncertain: e.uncertain === true });
+const serverFields = (e: DraftEntryDto) => ({ id: e.id, savedTicket: e.logTicket, ticketSource: e.ticketSource, fromAi: e.fromAi, held: e.held === true, uncertain: e.uncertain === true, issueUrl: e.issueUrl ?? null });
 
 const newRow = (key: string, text: RowText): BoardRow => ({ key, ...text, id: null, saved: null, savedTicket: null, ticketSource: null, fromAi: false, durationTouched: false });
 
@@ -188,6 +196,34 @@ export function withMarks(day: DraftDayDto, marks: ReadonlyMap<number, boolean>)
   };
 }
 
+/** Bản đọc bỏ dấu "chưa rõ" (và link) của các dòng `ids`. */
+export function withoutUncertain(day: DraftDayDto, ids: ReadonlySet<number>): DraftDayDto {
+  if (ids.size === 0) return day;
+  return {
+    ...day,
+    entries: day.entries.map((e) => {
+      if (!ids.has(e.id)) return e;
+      const { uncertain: _uncertain, issueUrl: _url, ...rest } = e;
+      return rest;
+    }),
+  };
+}
+
+/**
+ * 206: bản trên app chỉ khác bản gốc ở chỗ bớt dòng (đã log) thì trả id các dòng bị bớt; có dòng mới hay dòng đổi nội dung (nơi khác sửa)
+ * → `null`.
+ */
+export function removedOnly(base: DraftDayDto, day: DraftDayDto): readonly number[] | null {
+  const before = new Map(base.entries.map((e) => [e.id, e]));
+  const same = day.entries.every((e) => {
+    const was = before.get(e.id);
+    return was !== undefined && sameText(canonicalText(was), canonicalText(e));
+  });
+  if (!same) return null;
+  const left = new Set(day.entries.map((e) => e.id));
+  return base.entries.flatMap((e) => (left.has(e.id) ? [] : [e.id]));
+}
+
 export function boardReducer(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
     case "reset":
@@ -215,7 +251,8 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
     case "revert":
       return { ...state, rows: mapRow(state, action.key, (r) => ({ ...r, ...action.text })), issues: issuesLeft(state.issues, action.key) };
     case "restore": {
-      const row = { ...newRow(`n${state.nextKey}`, action.text), ...action.marks, durationTouched: true };
+      const was = typeof action.was === "number" ? { was: action.was } : {};
+      const row = { ...newRow(`n${state.nextKey}`, action.text), ...action.marks, ...was, durationTouched: true };
       return { ...state, rows: [...state.rows.slice(0, action.index), row, ...state.rows.slice(action.index)], nextKey: state.nextKey + 1, issues: issuesLeft(state.issues, null) };
     }
     case "mark":
@@ -224,6 +261,24 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         rows: state.rows.map((r) => (r.id !== null && action.ids.includes(r.id) ? { ...r, held: action.held } : r)),
         base: state.base === null ? null : withMarks(state.base, new Map(action.ids.map((id) => [id, action.held]))),
       };
+    case "confirmed":
+      return {
+        ...state,
+        rows: state.rows.map((r) => ((r.id !== null && action.ids.includes(r.id)) || (r.id === null && r.was !== undefined && action.ids.includes(r.was)) ? { ...r, uncertain: false, issueUrl: null } : r)),
+        base: state.base === null ? null : withoutUncertain(state.base, new Set(action.ids)),
+      };
+    case "logged": {
+      const removed = new Set(action.removed);
+      const server = new Map(action.day.entries.map((e) => [e.id, e]));
+      const rows = state.rows
+        .filter((r) => !(r.id !== null ? removed.has(r.id) : r.was !== undefined && removed.has(r.was)))
+        .map((r) => {
+          const entry = r.id === null ? undefined : server.get(r.id);
+          return entry === undefined ? r : { ...r, ...serverFields(entry), saved: canonicalText(entry) };
+        });
+      const keys = new Set(rows.map((r) => r.key));
+      return { ...state, base: action.day, rows, issues: state.issues.filter((i) => i.rowKey === null || keys.has(i.rowKey)), conflict: null };
+    }
     case "attempt":
       return { ...state, rows: state.rows.map((r) => ({ ...r, durationTouched: true })) };
     case "merge": {

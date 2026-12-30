@@ -399,6 +399,12 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
             <span>{view.duplicates.text}</span>
           </p>
         ) : null}
+        {view.uncertainText !== null ? (
+          <p className={`${styles.summarySub} ${styles.warning} t-meta`} data-testid="worklog-log-uncertain-summary">
+            <IconWarn />
+            <span>{view.uncertainText}</span>
+          </p>
+        ) : null}
         {view.duplicateUnavailable !== null ? (
           <p className={`${styles.summarySub} ${styles.warning} t-meta`} data-testid="worklog-log-duplicate-unavailable">
             <IconWarn />
@@ -547,7 +553,7 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
                         </IconButton>
                       </span>
                     </div>
-                    {l.held || l.blocks.length > 0 || l.warnings.length > 0 ? (
+                    {l.held || l.uncertain || l.blocks.length > 0 || l.warnings.length > 0 ? (
                       <div className={styles.codes}>
                         {l.blocks.length > 0 ? <span className={`${styles.failed} t-label`}>{t.blockedLead}</span> : null}
                         {l.blocks.map((c) => (
@@ -555,6 +561,7 @@ function SelectionBody({ view, summaryId, disabled, joined, canEdit, onEditLine,
                             {c.label}
                           </StatusBadge>
                         ))}
+                        {l.uncertain ? <StatusBadge tone="warning" data-testid="worklog-log-uncertain">{t.uncertainLine}</StatusBadge> : null}
                         {l.warnings.map((c) => (
                           <StatusBadge key={c.code} tone="warning" data-testid="worklog-log-warning" data-code={c.code}>
                             {c.label}

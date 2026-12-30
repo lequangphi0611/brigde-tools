@@ -3,7 +3,7 @@ export { AutoLogSettingsBlock } from "./AutoLogSettingsBlock.tsx";
 export { BoardAutoLog } from "./BoardAutoLog.tsx";
 export { DayAutoLog } from "./DayAutoLog.tsx";
 export { WorklogBanner } from "./WorklogBanner.tsx";
-export { autoLogScheduleQueryKey } from "./api.ts";
+export { appRunOf, autoLogScheduleQueryKey, fetchAutoLogPreview } from "./api.ts";
 export { resultText } from "./result-text.ts";
 export type { StayView } from "./board-view.ts";
 export type { BoardAutoLogState } from "./use-board-auto-log.ts";

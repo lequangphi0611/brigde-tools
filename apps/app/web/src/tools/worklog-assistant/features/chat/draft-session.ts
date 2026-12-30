@@ -8,11 +8,13 @@ import {
   isDirty,
   MAX_ENTRIES_PER_DAY,
   payloadOf,
+  removedOnly,
   sameContent,
   sameDay,
   sameText,
   textOf,
   withMarks,
+  withoutUncertain,
   type BoardAction,
   type BoardProblem,
   type BoardRow,
@@ -31,6 +33,8 @@ export const IDLE_SAVE_MS = 1500;
 export const SAVING_SHOWN_AFTER_MS = 400;
 /** `PUT` (và lần đọc lại sau `409`) không trả lời quá hạn này thì huỷ và coi là app không phản hồi. */
 export const SAVE_TIMEOUT_MS = 15_000;
+/** 206: app đang log (`batch_in_progress`) thì lần tự lưu thử lại sau chừng này, không báo lỗi. */
+export const BATCH_RETRY_MS = 3000;
 
 /** Nút đang đợi lưu xong: quyết chữ "Chưa log" / "Chưa chuyển". */
 export type SaveWant = "log" | "move";
@@ -41,7 +45,7 @@ export type SaveFailure =
 
 export type UndoStep =
   | { readonly kind: "edit"; readonly key: string; readonly no: number; readonly before: RowText }
-  | { readonly kind: "delete"; readonly id?: number | null; readonly index: number; readonly no: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain"> };
+  | { readonly kind: "delete"; readonly id?: number | null; readonly index: number; readonly no: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain">; readonly was?: number | null };
 
 export type FocusTarget = { readonly key: string; readonly field: RowField | "pen" } | { readonly field: "add" };
 
@@ -59,6 +63,8 @@ export interface SessionState {
   readonly slow: boolean;
   /** Lần gửi không có câu trả lời: không biết app đã ghi chưa, nên chưa coi là đã lưu kể cả khi form về bản gốc. */
   readonly unsure: boolean;
+  /** 206: lần lưu vừa rồi gặp app đang log, đang đợi thử lại. */
+  readonly waitingBatch: boolean;
   readonly failure: SaveFailure | null;
   /** Lỗi cho trình đọc màn hình: còn tới khi lưu được, để gõ tiếp không làm đọc lại cùng một câu. */
   readonly alert: SaveFailure | null;
@@ -76,6 +82,7 @@ export const initialSession: SessionState = {
   saving: false,
   slow: false,
   unsure: false,
+  waitingBatch: false,
   failure: null,
   alert: null,
   savedAt: null,
@@ -92,6 +99,8 @@ export interface SessionDeps {
   readonly read: (date: string, signal: AbortSignal) => Promise<DraftDayDto | null>;
   /** `PUT` 200: cập nhật cache nháp và nhắc còn nháp. */
   readonly onSaved: (date: string, day: DraftDayDto) => void;
+  /** 206: lần tự log của ngày (`"running"`, `"done:<lúc chạy>"`); `null` = chưa log gì. Hỏi khi gặp `409` để biết có phải app vừa log. */
+  readonly appRun?: (date: string, signal: AbortSignal) => Promise<string | null>;
 }
 
 /** `idle` = ngừng gõ; `commit` = đóng, thêm, xoá, hoàn tác, thử lại; `blur` = vừa rời ô mã ticket. */
@@ -144,7 +153,12 @@ export function createDraftSession(deps: SessionDeps) {
   let flushing: Promise<boolean> | null = null;
   /** 205: lần giữ, bỏ giữ gần nhất của từng dòng; `at` để biết câu trả lời của `PUT` nào gửi trước lúc đó. */
   const marks = new Map<number, { readonly held: boolean; readonly at: number }>();
+  /** 206: dòng đã xác nhận chưa có trên Jira, như `marks`. */
+  const confirmations = new Map<number, number>();
   let markSeq = 0;
+  let batchTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 206: lần tự log đã biết của từng ngày; khác đi nghĩa là app vừa log. */
+  const knownRuns = new Map<string, string | null>();
   let seq = 0;
 
   const set = (patch: Partial<SessionState>) => {
@@ -159,6 +173,10 @@ export function createDraftSession(deps: SessionDeps) {
   const clearIdle = () => {
     if (idleTimer !== null) clearTimeout(idleTimer);
     idleTimer = null;
+  };
+  const clearBatch = () => {
+    if (batchTimer !== null) clearTimeout(batchTimer);
+    batchTimer = null;
   };
   const clearBlur = () => {
     if (blurTimer !== null) clearTimeout(blurTimer);
@@ -190,8 +208,9 @@ export function createDraftSession(deps: SessionDeps) {
   };
 
   /** Gửi ngay (một request). `true` = lần này lưu được. */
-  const send = (want: SaveWant | null): Promise<boolean> => {
+  const send = (want: SaveWant | null, quiet = false): Promise<boolean> => {
     clearIdle();
+    clearBatch();
     again = false;
     held = false;
     const problemNow = boardProblem(state.board);
@@ -205,7 +224,8 @@ export function createDraftSession(deps: SessionDeps) {
     if (body === null || date === null) return Promise.resolve(false);
     const slowTimer = setTimeout(() => set({ slow: true }), SAVING_SHOWN_AFTER_MS);
     set({ saving: true, slow: want !== null });
-    const attempt: LostSave = { date, payload: body.payload, sent: body.sent, baseIds: state.board.base!.entries.map((e) => e.id) };
+    const base = state.board.base!;
+    const attempt: LostSave = { date, payload: body.payload, sent: body.sent, baseIds: base.entries.map((e) => e.id) };
     const since = markSeq;
     const run = (async (): Promise<boolean> => {
       let outcome = await timed<SaveDraftOutcome>((signal) => deps.put(date, attempt.payload, signal), { kind: "app_error" });
@@ -221,11 +241,25 @@ export function createDraftSession(deps: SessionDeps) {
           again = true;
         }
       }
+      // 206: `409` vì app vừa tự log thì không phải xung đột: bỏ dòng đã log, giữ phần người dùng đang sửa.
+      let logged: { readonly day: DraftDayDto; readonly removed: readonly number[] } | null = null;
+      if (outcome.kind === "version_conflict" && deps.appRun !== undefined && knownRuns.has(date)) {
+        const run = await timed((signal) => deps.appRun!(date, signal), null);
+        if (run !== null && run !== knownRuns.get(date)) {
+          const day = await timed((signal) => deps.read(date, signal), null);
+          const removed = day === null ? null : removedOnly(base, day);
+          if (day !== null && removed !== null) {
+            logged = { day, removed };
+            knownRuns.set(date, run);
+          }
+        }
+      }
       clearTimeout(slowTimer);
       inFlight = null;
       if (outcome.kind === "ok") {
         const later = new Map([...marks].flatMap(([id, m]) => (m.at > since ? [[id, m.held] as const] : [])));
-        outcome = { ...outcome, day: withMarks(outcome.day, later) };
+        const confirmed = new Set([...confirmations].flatMap(([id, at]) => (at > since ? [id] : [])));
+        outcome = { ...outcome, day: withoutUncertain(withMarks(outcome.day, later), confirmed) };
         deps.onSaved(date, outcome.day);
       }
       // Đã sang ngày khác hay rời trang: câu trả lời chỉ còn giá trị cho cache.
@@ -234,7 +268,7 @@ export function createDraftSession(deps: SessionDeps) {
         if (again) trigger("idle");
         return outcome.kind === "ok";
       }
-      const idle = { saving: false, slow: false } as const;
+      const idle = { saving: false, slow: false, waitingBatch: false } as const;
       let saved = false;
       switch (outcome.kind) {
         case "ok":
@@ -258,13 +292,38 @@ export function createDraftSession(deps: SessionDeps) {
           } else fail({ kind: "app", want: state.want ?? want });
           break;
         }
-        case "version_conflict":
+        case "version_conflict": {
           forgetLost();
+          if (logged !== null) {
+            const gone = new Set(logged.removed);
+            const openId = state.openKey === null ? null : (rowOf(state.openKey)?.id ?? null);
+            const dropOpen = openId !== null && gone.has(openId);
+            if (dropOpen) {
+              opened = null;
+              leaveTicket();
+            }
+            deps.onSaved(date, logged.day);
+            apply({ type: "logged", ...logged }, { ...idle, failure: null, alert: null, undo: null, ...(dropOpen ? { openKey: null } : {}) });
+            again = true;
+            saved = true;
+            break;
+          }
           again = false;
           apply({ type: "conflict", version: outcome.version }, { ...idle, failure: null, alert: null, undo: null });
           break;
+        }
         case "batch_in_progress":
-          fail({ kind: "batch", want: state.want ?? want }, idle);
+          if (!quiet) {
+            fail({ kind: "batch", want: state.want ?? want }, idle);
+            break;
+          }
+          set({ ...idle, waitingBatch: true, failure: null, alert: null });
+          again = false;
+          if (!stopped)
+            batchTimer = setTimeout(() => {
+              batchTimer = null;
+              trigger("idle");
+            }, BATCH_RETRY_MS);
           break;
         default:
           lost = [...mine, attempt];
@@ -298,7 +357,7 @@ export function createDraftSession(deps: SessionDeps) {
     if (typingTicket()) return;
     // Rời ô không đổi câu "Chưa log" của lần bấm trước đó.
     const want = mode === "blur" && state.failure !== null ? state.failure.want : null;
-    void send(want);
+    void send(want, want === null);
   };
 
   /** Đóng dòng đang mở (không lưu, không đặt focus). Trả `true` khi dòng bị bỏ vì còn trống. */
@@ -351,7 +410,7 @@ export function createDraftSession(deps: SessionDeps) {
     if (problem?.kind === "rows") reveal(problem.key, problem.field);
   };
 
-  const flushAll = async (want: SaveWant | null, show: boolean): Promise<boolean> => {
+  const flushAll = async (want: SaveWant | null, show: boolean, quiet: boolean): Promise<boolean> => {
     clearIdle();
     clearBlur();
     const date = state.board.date;
@@ -371,7 +430,7 @@ export function createDraftSession(deps: SessionDeps) {
           }
           return true;
         }
-        if (stopped || !(await send(want))) break;
+        if (stopped || !(await send(want, quiet))) break;
       }
       const problem = state.failure?.kind === "problem" ? state.failure.problem : null;
       if (show && problem?.kind === "rows") {
@@ -397,6 +456,7 @@ export function createDraftSession(deps: SessionDeps) {
     /** Trang gỡ: không còn lần lưu nào được đặt lịch. */
     stop() {
       stopped = true;
+      clearBatch();
       clearIdle();
       clearBlur();
       leaveTicket();
@@ -406,13 +466,14 @@ export function createDraftSession(deps: SessionDeps) {
     adopt(day: DraftDayDto) {
       const { board } = state;
       if (board.date !== day.date) {
+        clearBatch();
         clearIdle();
         clearBlur();
         opened = null;
         leaveTicket();
         broken = false;
         lost = [];
-        apply({ type: "reset", day }, { openKey: null, unsure: false, failure: null, alert: null, savedAt: null, undo: null, saving: false, slow: false, focus: null, announce: null });
+        apply({ type: "reset", day }, { openKey: null, unsure: false, failure: null, alert: null, savedAt: null, undo: null, saving: false, slow: false, waitingBatch: false, focus: null, announce: null });
         return;
       }
       if (hasUnsaved(state) || board.conflict !== null || sameDay(board.base, day)) return;
@@ -427,12 +488,13 @@ export function createDraftSession(deps: SessionDeps) {
     },
     /** "Tải bản mới nhất" sau `409`: bỏ thay đổi chưa lưu. */
     reload(day: DraftDayDto) {
+      clearBatch();
       clearIdle();
       opened = null;
       leaveTicket();
       broken = false;
       lost = [];
-      set({ board: boardReducer(initialBoard, { type: "reset", day }), openKey: null, unsure: false, failure: null, alert: null, undo: null, savedAt: null });
+      set({ board: boardReducer(initialBoard, { type: "reset", day }), openKey: null, unsure: false, waitingBatch: false, failure: null, alert: null, undo: null, savedAt: null });
     },
 
     /** 205: app đã ghi dấu giữ; form nhận ngay, kể cả khi còn chữ chưa lưu (bản đọc lại lúc đó không dựng lại form). */
@@ -445,9 +507,24 @@ export function createDraftSession(deps: SessionDeps) {
       apply({ type: "mark", ids, held }, { undo: patched });
     },
 
+    /** 206: lần tự log của ngày mà màn đang thấy; chỉ lần đầu mỗi ngày làm mốc. */
+    noteAppRun(date: string, run: string | null) {
+      if (!knownRuns.has(date)) knownRuns.set(date, run);
+    },
+
+    /** 206: app đã bỏ dấu "chưa rõ" của các dòng (không tăng phiên bản). */
+    confirmed(ids: readonly number[]) {
+      markSeq += 1;
+      for (const id of ids) confirmations.set(id, markSeq);
+      const undo = state.undo;
+      const patched = undo?.kind === "delete" && typeof undo.id === "number" && ids.includes(undo.id) ? { ...undo, marks: { ...undo.marks, uncertain: false } } : undo;
+      apply({ type: "confirmed", ids }, { undo: patched });
+    },
+
     edit(key: string, field: RowField, value: string) {
       // Gõ ở ô mã huỷ hẹn giờ của ô trước: giữ lại để rời ô vẫn lưu.
-      if (field === "ticket" && idleTimer !== null) held = true;
+      if (field === "ticket" && (idleTimer !== null || batchTimer !== null)) held = true;
+      clearBatch();
       clearIdle();
       apply({ type: "edit", key, field, value }, { undo: null, failure: null });
       if (field !== "ticket")
@@ -494,7 +571,7 @@ export function createDraftSession(deps: SessionDeps) {
         opened = null;
         leaveTicket();
       } else rebase();
-      const undo: UndoStep | null = isBlankNew(row) || state.board.conflict !== null ? null : { kind: "delete", id: row.id, index, no: index + 1, text: textOf(row), marks: { held: row.held === true, uncertain: row.uncertain === true } };
+      const undo: UndoStep | null = isBlankNew(row) || state.board.conflict !== null ? null : { kind: "delete", id: row.id, index, no: index + 1, text: textOf(row), marks: { held: row.held === true, uncertain: row.uncertain === true }, was: row.id ?? row.was ?? null };
       apply({ type: "remove", key }, { openKey: state.openKey === key ? null : state.openKey, undo, failure: null });
       if (undo !== null) say({ kind: "deleted", no: index + 1 });
       const next = state.board.rows[index] ?? state.board.rows[index - 1];
@@ -510,7 +587,7 @@ export function createDraftSession(deps: SessionDeps) {
         if (state.openKey === key) closeOpen();
         apply({ type: "revert", key, text: step.before }, { undo: null, failure: null });
       } else {
-        apply({ type: "restore", index: step.index, text: step.text, ...(step.marks === undefined ? {} : { marks: step.marks }) }, { undo: null, failure: null });
+        apply({ type: "restore", index: step.index, text: step.text, ...(step.marks === undefined ? {} : { marks: step.marks }), ...(step.was === undefined ? {} : { was: step.was }) }, { undo: null, failure: null });
         key = state.board.rows[step.index]!.key;
         rebase();
       }
@@ -537,7 +614,7 @@ export function createDraftSession(deps: SessionDeps) {
      * ô (`show`). Đang bận một lần khác: nút trả `false` để bấm hai lần không làm hai lần; rời trang (`show = false`) thì đợi lần đó.
      * `waitTicket` (lượt chat bảo log, không có cú bấm nào làm rời ô): đang gõ dở mã thì đợi rời ô rồi mới lưu và làm tiếp.
      */
-    async flush(want: SaveWant | null, show = true, waitTicket = false): Promise<boolean> {
+    async flush(want: SaveWant | null, show = true, waitTicket = false, quiet = false): Promise<boolean> {
       if (waitTicket && typingTicket()) {
         const date = state.board.date;
         // Đợi ngoài `flushing`: rời trang trong lúc này không được kẹt theo.
@@ -548,7 +625,7 @@ export function createDraftSession(deps: SessionDeps) {
         if (show) return false;
         await flushing;
       }
-      const run = flushAll(want, show);
+      const run = flushAll(want, show, quiet);
       flushing = run;
       try {
         return await run;

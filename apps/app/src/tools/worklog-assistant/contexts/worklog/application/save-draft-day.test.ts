@@ -61,6 +61,19 @@ describe("095 GetDraftDay / SaveDraftDay (D-2, D-11, AC-13)", () => {
     expect(save.save(MAI, "2026-12-12", { baseVersion: 0, entries: [] })).toEqual({ ok: false, error: "invalid_date" });
   });
 
+  it("206: chỉ dòng chưa rõ mang issueUrl của ticket, ở cả PUT và GET; chưa đặt địa chỉ Jira thì không", () => {
+    const issueUrlOf = (key: string) => `https://jira.e2e.test/browse/${key}`;
+    const deps = { drafts, rules: { current: () => RULES }, unitOfWork: new SqliteUnitOfWork(db), clock, issueUrlOf };
+    const saved = new SaveDraftDay(deps).save(MAI, "2026-12-11", { baseVersion: 0, entries: [input({ uncertain: true }), input({ logTicket: null, uncertain: true }), input()] });
+    if (!saved.ok) throw new Error(JSON.stringify(saved));
+    const urls = ["https://jira.e2e.test/browse/SM-1", undefined, undefined];
+    expect(saved.entries.map((e) => e.issueUrl)).toEqual(urls);
+    const read = new GetDraftDay(deps).read(MAI, "2026-12-11");
+    expect(read.ok && read.entries.map((e) => e.issueUrl)).toEqual(urls);
+    const unset = get.read(MAI, "2026-12-11");
+    expect(unset.ok && unset.entries.some((e) => "issueUrl" in e)).toBe(false);
+  });
+
   it("PUT: sửa tay dòng do AI soạn giữ aiOrigin (fromAi true), xoá dòng = bỏ khỏi danh sách", () => {
     const [id1] = drafts.writeDays(MAI, [{ date: TODAY, version: 1, entries: [{ id: null, date: TODAY, position: 0, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a", ticketSource: "rules", aiOrigin: ORIGIN, dateGuessed: true, held: false, uncertain: false }, { id: null, date: TODAY, position: 1, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "b", ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, uncertain: false }] }], "2026-12-11T02:00:00.000Z")[0] ?? [];
     const r = save.save(MAI, "2026-12-11", { baseVersion: 1, entries: [input({ id: id1, durationMinutes: 90 })] });

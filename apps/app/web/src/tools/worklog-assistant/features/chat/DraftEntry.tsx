@@ -11,6 +11,7 @@ import type { DraftSession } from "./draft-session.ts";
 import type { LineCheckView } from "./line-check.ts";
 import { animateHeight, reducedMotion } from "./row-motion.ts";
 import { TicketTitle } from "./TicketTitle.tsx";
+import { UncertainNote } from "./UncertainNote.tsx";
 import type { TitleState } from "./ticket-titles.ts";
 
 export interface DraftEntryProps {
@@ -38,6 +39,10 @@ export interface DraftEntryProps {
   /** 205: nút "Giữ lại" / "Bỏ giữ" của dạng sửa; `null` = không hiện. */
   readonly onHold: ((key: string, held: boolean) => void) | null;
   readonly holding: boolean;
+  /** 206: "Chưa có, giữ để log" của dòng chưa rõ. */
+  readonly onNotLogged: (key: string) => void;
+  readonly confirming: boolean;
+  readonly confirmError: string | null;
 }
 
 interface FieldError {
@@ -298,6 +303,20 @@ export function DraftEntry(props: DraftEntryProps) {
         </>
       )}
       {errorFields.filter((f) => !headFields.includes(f)).map((f) => errorLine(f))}
+      {row.uncertain === true ? (
+        <UncertainNote
+          key="uncertain"
+          jira={row.issueUrl && row.savedTicket !== null ? { ticket: row.savedTicket, href: row.issueUrl } : null}
+          busy={props.confirming}
+          error={props.confirmError}
+          onLogged={() => session.remove(row.key)}
+          onNotLogged={() => {
+            // Khối này biến mất khi xong: focus sang bút của dòng trước, không rơi về body.
+            ref.current?.querySelector<HTMLElement>('[data-testid="worklog-board-entry-edit"]')?.focus({ preventScroll: true });
+            props.onNotLogged(row.key);
+          }}
+        />
+      ) : null}
       {check !== null ? <CheckNote key="check" id={ids.check} check={check} /> : null}
       {open ? (
         <div key="foot" className={`${styles.foot} ${styles.fresh}`}>

@@ -62,7 +62,7 @@ export interface AutoLogPreviewDto {
   readonly missingMinutes: number | null;
   readonly cleanLines: number;
   readonly totalLines: number;
-  readonly lines: ReadonlyArray<{ readonly entryId: number; readonly reasons: readonly string[] }>;
+  readonly lines: ReadonlyArray<{ readonly entryId: number; readonly reasons: readonly string[]; /** 206: lỗi Jira của lần tự log (dạng `error` của `POST /log-batch`); người dùng đọc nó tự parse. */ readonly failure?: unknown }>;
   readonly retryAt?: string;
   readonly plannedLines?: number;
   readonly result?: AutoLogSummary;
@@ -175,7 +175,15 @@ export async function postDismissHint(): Promise<boolean> {
   return (await send("POST", "/auto-log/hint/dismiss", {}))?.status === 200;
 }
 
-/** `false` = không đổi được dòng nào. */
-export async function postHold(date: string, entryIds: readonly number[], held: boolean): Promise<boolean> {
-  return (await send("POST", "/drafts/hold", { date, entryIds, held }))?.status === 200;
+/** `batch` = app đang log (thử lại được); `failed` = không đổi được dòng nào. */
+export async function postHold(date: string, entryIds: readonly number[], held: boolean): Promise<"ok" | "batch" | "failed"> {
+  const r = await send("POST", "/drafts/hold", { date, entryIds, held });
+  if (r?.status === 200) return "ok";
+  return r?.status === 409 && isObject(r.json) && r.json.error === "batch_in_progress" ? "batch" : "failed";
+}
+
+/** Lần tự log mà bản nhìn trước đang thấy: `"running"`, `"done:<lúc chạy>"`; `null` = chưa log gì. */
+export function appRunOf(preview: AutoLogPreviewDto): string | null {
+  if (preview.state === "running") return "running";
+  return preview.state === "done" && preview.result !== undefined ? `done:${preview.result.ranAt}` : null;
 }

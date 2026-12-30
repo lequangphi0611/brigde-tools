@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { appRunOf, fetchAutoLogPreview } from "../auto-log/index.ts";
 import { fetchWorklogDay, pendingDraftsQueryKey, type DayRead } from "../day/index.ts";
 import { draftDayQueryKey, fetchDraftDay, saveDraftDay, type DraftDayRead } from "./api.ts";
 import { createDraftSession, hasUnsaved } from "./draft-session.ts";
@@ -24,6 +25,10 @@ export function useDraftBoard(date: string | null) {
       read: async (day, signal) => {
         const r = await fetchDraftDay(day, signal);
         return r.kind === "ok" ? r.day : null;
+      },
+      appRun: async (day, signal) => {
+        const preview = await fetchAutoLogPreview(day, "none", signal);
+        return preview === null ? null : appRunOf(preview);
       },
       onSaved: (day, saved) => {
         // Bản đọc đang bay có thể cũ hơn bản vừa lưu: huỷ rồi đặt response vào cache.

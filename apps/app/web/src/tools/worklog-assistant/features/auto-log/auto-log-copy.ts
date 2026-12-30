@@ -81,11 +81,12 @@ export const copy = {
     facts: { at: "Lúc", into: "Ghi vào", enough: "Đủ giờ", planned: "Giờ hẹn", why: "Vì sao", will: "Sẽ log" },
     enough: (total: string, need: string) => `${total}, cần ${need}`,
     waiting: "Tới giờ, đợi bạn sửa xong",
+    unsaved: (row: number) => `Dòng ${row} chưa lưu, sẽ log bản cũ`,
     waitingWhen: "sau 5 phút không có thay đổi",
     running: (lines: number | undefined) => (lines === undefined ? "Đang tự log…" : `Đang tự log ${lines} dòng…`),
     retrying: (at: string) => `Jira chưa trả lời, thử lại ${at}`,
   },
-  stay: { outside_rules: "Ngoài bộ rule", possible_duplicate: "Có thể trùng", time_overlap: "Chồng giờ", held: "Đang giữ", uncertain: "Chưa rõ đã ghi chưa" },
+  stay: { outside_rules: "Ngoài bộ rule", possible_duplicate: "Có thể trùng", time_overlap: "Chồng giờ", held: "Đang giữ" },
   hint: {
     bar: "Lần sau để app tự log?",
     alone: (date: string) => `Nháp ${date} chưa log. Lần sau để app tự log?`,

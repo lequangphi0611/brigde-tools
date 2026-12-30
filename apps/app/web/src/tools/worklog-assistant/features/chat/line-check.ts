@@ -1,4 +1,4 @@
-import type { LogBatchPreviewDto, LogBatchResultDto, LogBlock, LogLineCheckDto, LogLineStatus } from "./api.ts";
+import type { LogBatchPreviewDto, LogBatchResultDto, LogBlock, LogLineCheckDto, LogLineErrorDto, LogLineStatus } from "./api.ts";
 import type { BoardRow, RowField } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
 import { parseDurationInput } from "../../shared/duration-logic.ts";
@@ -88,12 +88,28 @@ export interface LineCheckView {
   readonly fields: ReadonlySet<RowField>;
 }
 
-export function lineCheckView(checks: LineChecks, row: BoardRow): LineCheckView | null {
-  const check = row.id === null ? undefined : checks.get(row.id);
-  if (check === undefined || !unchanged(row, check.checked) || (check.blocks.length === 0 && check.failure === null)) return null;
+/** `rejected`: Jira từ chối dòng này trong lần tự log (206, từ nhìn trước; server bỏ khi dòng đã sửa). */
+export function lineCheckView(checks: LineChecks, row: BoardRow, rejected: LogLineErrorDto | null = null): LineCheckView | null {
+  const found = row.id === null ? undefined : checks.get(row.id);
+  const check = found !== undefined && unchanged(row, found.checked) ? found : undefined;
+  // Dòng chưa rõ có khối riêng (206): không nói lần nữa ở đây.
+  let failure = check?.failure ?? null;
+  if (failure?.status === "uncertain" && row.uncertain === true) failure = null;
+  if (failure === null && rejected !== null) {
+    const reason = lineErrorText({ status: "failed", error: rejected });
+    if (reason !== null) failure = { status: "failed", lines: [reason, ...(rejected.messages ?? []).map(copy.logBatch.jiraSays)] };
+  }
+  const blocks = check?.blocks ?? [];
+  if (blocks.length === 0 && failure === null) return null;
   return {
-    blocks: check.blocks.map((code) => ({ code, label: copy.logBatch.block[code] })),
-    failure: check.failure,
-    fields: new Set(check.blocks.map((code) => FIELD_OF_BLOCK[code])),
+    blocks: blocks.map((code) => ({ code, label: copy.logBatch.block[code] })),
+    failure,
+    fields: new Set(blocks.map((code) => FIELD_OF_BLOCK[code])),
   };
+}
+
+/** 206: "Chưa có": bỏ câu của lần log không rõ. */
+export function forgetUncertain(checks: LineChecks, id: number): LineChecks {
+  if (checks.get(id)?.failure?.status !== "uncertain") return checks;
+  return new Map([...checks].filter(([k]) => k !== id));
 }

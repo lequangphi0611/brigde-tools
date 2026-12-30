@@ -83,6 +83,8 @@ export interface LogLineView {
   /** (205) Đang giữ lại: chỉ để nhắc, không đổi số dòng sẽ log. */
   readonly held: boolean;
   readonly blocks: ReadonlyArray<CodeView<LogBlock>>;
+  /** (206) Chưa rõ đã ghi chưa: vẫn log được (khoá ở 097), nhưng hộp nói rõ trước khi bấm. */
+  readonly uncertain: boolean;
   /** Ô cần sửa của dòng bị chặn (192 "Sửa dòng này"); `null` = dòng không bị chặn. */
   readonly editField: RowField | null;
   readonly warnings: ReadonlyArray<CodeView<LogWarning>>;
@@ -142,6 +144,8 @@ export interface SelectionView {
   readonly summary: { readonly loggable: number; readonly blocked: number; readonly text: string; readonly sub: string };
   /** 097 UI-2: k = dòng sẽ log của ngày đang chọn mang `possible_duplicate`; `text` = `null` khi k = 0. */
   readonly duplicates: { readonly count: number; readonly text: string | null };
+  /** 206: câu nhắc khi trong số dòng sẽ log có dòng chưa rõ; `null` khi không. */
+  readonly uncertainText: string | null;
   /** 097 UI-2: không kiểm được log trùng (theo `duplicateCheck`, không theo ngày đang chọn). */
   readonly duplicateUnavailable: string | null;
   readonly days: readonly LogDayView[];
@@ -177,6 +181,7 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     editField: line.blocks[0] === undefined ? null : FIELD_OF_BLOCK[line.blocks[0]],
     warnings: line.warnings.map((code) => ({ code, label: t.warning[code] })),
     held: line.held === true,
+    uncertain: line.uncertain === true,
     duplicates: line.duplicates.map(duplicateView),
   };
 }
@@ -187,7 +192,7 @@ function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: Reado
   return {
     relative,
     entryIds: lines.map((l) => l.entryId),
-    canMoveToYesterday: relative === "today" && lines.length > 0 && !lines.some((l) => l.duplicates.length > 0 || uncertain.has(l.entryId)),
+    canMoveToYesterday: relative === "today" && lines.length > 0 && !lines.some((l) => l.duplicates.length > 0 || l.uncertain === true || uncertain.has(l.entryId)),
   };
 }
 
@@ -201,6 +206,8 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
   const minutes = loggable.reduce((sum, l) => sum + (l.durationMinutes ?? 0), 0);
   const loggableDays = chosen.filter((d) => loggable.some((l) => l.date === d.date));
   const duplicateCount = loggable.filter((l) => l.warnings.includes("possible_duplicate")).length;
+
+  const uncertainCount = loggable.filter((l) => l.uncertain === true).length;
 
   const byTicket = new Map<string, { summary: string | null; lines: number; minutes: number }>();
   for (const l of loggable) {
@@ -224,6 +231,7 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
       sub: blocked > 0 ? t.summaryBlocked(blocked) : t.summaryNoBlocked,
     },
     duplicates: { count: duplicateCount, text: duplicateCount > 0 ? t.duplicate.summary(duplicateCount) : null },
+    uncertainText: uncertainCount > 0 ? t.uncertainSummary(uncertainCount) : null,
     duplicateUnavailable: preview.duplicateCheck === "unavailable" ? t.duplicate.unavailable : null,
     days: preview.days.map((d) => ({
       ...dayMoveView(preview, d.date, uncertain),
@@ -427,7 +435,7 @@ export interface ResultView {
 const TONE: Readonly<Record<LogLineStatus, ResultTone>> = { logged: "ok", failed: "failed", uncertain: "warning", not_attempted: "neutral" };
 
 /** Câu lỗi của một dòng theo trạng thái và `kind` (UI-3). */
-export function lineErrorText(r: LogLineResultDto): string | null {
+export function lineErrorText(r: Pick<LogLineResultDto, "status" | "error">): string | null {
   const e = r.error;
   if (e === undefined || (r.status !== "failed" && r.status !== "uncertain")) return null;
   const u = t.uncertain;

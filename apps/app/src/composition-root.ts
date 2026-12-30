@@ -130,7 +130,8 @@ import { SqliteTodayRepository } from "./tools/todo/contexts/task-board/infrastr
 import { TODO_BOARD_TOPIC, TODO_TOOL, type TodoApiDeps } from "./tools/todo/http/todo-api.ts";
 import { WORKLOG_ASSISTANT_TOOL, type WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
 import type { JiraGateway } from "./tools/worklog-assistant/shared/ports/jira-gateway.port.ts";
-import { GetJiraSetup, SetJiraBaseUrl } from "./tools/worklog-assistant/contexts/worklog/application/jira-setup.ts";
+import { isJiraIssueKey, jiraBrowseUrlOf } from "./tools/worklog-assistant/contexts/worklog/domain/jira-issue-key.ts";
+import { GetJiraSetup, readCurrentJira, SetJiraBaseUrl } from "./tools/worklog-assistant/contexts/worklog/application/jira-setup.ts";
 import { ListAccounts } from "./contexts/identity-access/application/list-accounts.ts";
 import type { AppAccountNames } from "./tools/worklog-assistant/contexts/worklog/application/app-account-names.port.ts";
 import { CheckJiraConnection } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-connection.ts";
@@ -1116,6 +1117,11 @@ function wireWorklogAssistant(w: {
     drafts, rules: activeRuleSet, logged, gate: logBatchGate, chat: sendChatMessage, writer: draftBatchWriter, signals: w.signals, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     errors: w.errors, within: w.errorsWithin,
   });
+  // 206: link của dòng nháp chưa rõ, theo địa chỉ Jira đang lưu.
+  const issueUrlOf = (key: string): string | null => {
+    const jira = readCurrentJira(w.settings);
+    return jira !== null && isJiraIssueKey(key) ? jiraBrowseUrlOf(jira.url, key) : null;
+  };
   const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     // 102 D-2: địa chỉ + Loại Jira ghi trong một UnitOfWork.
@@ -1147,8 +1153,8 @@ function wireWorklogAssistant(w: {
     copySharedRuleSet: new CopySharedRuleSet({ repository: ruleSets, owners: shareOwners, unitOfWork: w.unitOfWork, clock: w.clock }),
     // 098: xem lại instruction bằng AI, không trạng thái (không đọc/ghi bộ rule); dòng log `[worklog-ai] REVIEW` chỉ mã/số.
     reviewInstruction: new ReviewInstruction({ ai: w.instructionReviewAi, log: w.log }),
-    getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock }),
-    saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
+    getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, issueUrlOf }),
+    saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate, issueUrlOf }),
     moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     holdDraftEntries: new HoldDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     confirmNotLogged: new ConfirmNotLogged({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),

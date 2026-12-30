@@ -4,6 +4,7 @@ import { IconCalendar, IconPlus, IconRetry } from "../../../../shared/ui/Icons.t
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import type { BoardAutoLogState } from "../auto-log/index.ts";
 import { changingFrom, MAX_ENTRIES_PER_DAY, rowDirty, showOutside, ticketCount } from "./board-logic.ts";
+import { parseLineError } from "./api.ts";
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftBoard.module.css";
 import { DraftEntry } from "./DraftEntry.tsx";
@@ -39,6 +40,9 @@ interface DraftFormProps {
   /** 205: nhãn lý do ở dòng và giữ, bỏ giữ. */
   readonly auto: BoardAutoLogState;
   readonly onHold: (key: string, held: boolean) => void;
+  /** 206: "Chưa có, giữ để log"; dòng đang gửi và câu lỗi của lần vừa rồi. */
+  readonly onNotLogged: (key: string) => void;
+  readonly confirming: { readonly key: string; readonly error: string | null } | null;
   /** 205: dòng tự log, đứng trên nút log. */
   readonly autoLine: ReactNode;
 }
@@ -47,7 +51,7 @@ interface DraftFormProps {
  * Khối Nháp của bảng ngày (095 UI-1; 192; 201): mỗi dòng ở dạng đọc, bấm bút thì sửa tại chỗ (mỗi lúc một dòng); nháp tự lưu nên không có
  * nút Lưu; thanh dưới nói tình trạng lưu, cho Hoàn tác và log.
  */
-export function DraftForm({ state, session, checks, titles, reloading, onReload, log, logButtonRef, onLog, move, onMove, moved, auto, onHold, autoLine }: DraftFormProps) {
+export function DraftForm({ state, session, checks, titles, reloading, onReload, log, logButtonRef, onLog, move, onMove, moved, auto, onHold, autoLine, onNotLogged, confirming }: DraftFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const headingId = useId();
   const moveHintId = useId();
@@ -111,7 +115,7 @@ export function DraftForm({ state, session, checks, titles, reloading, onReload,
               unchecked={unchecked}
               count={ticketCount(board.rows, row)}
               unsaved={notSaved && rowDirty(row)}
-              check={lineCheckView(checks, row)}
+              check={lineCheckView(checks, row, parseLineError(auto.failureOf(row.id, rowDirty(row))))}
               moveLocked={move.hint !== null}
               moving={state.want === "move"}
               session={session}
@@ -121,9 +125,12 @@ export function DraftForm({ state, session, checks, titles, reloading, onReload,
               }}
               onMove={onMove}
               onRetryTitles={titles.retry}
-              stay={auto.stayOf({ id: row.id, held: row.held === true, uncertain: row.uncertain === true, dirty: rowDirty(row), outsideShown: showOutside(row) })}
+              stay={auto.stayOf({ id: row.id, held: row.held === true, dirty: rowDirty(row), outsideShown: showOutside(row) })}
               onHold={auto.canHold(row.held === true) ? onHold : null}
               holding={auto.holding}
+              onNotLogged={onNotLogged}
+              confirming={confirming !== null && confirming.key === row.key && confirming.error === null}
+              confirmError={confirming?.key === row.key ? confirming.error : null}
             />
           ))}
         </div>

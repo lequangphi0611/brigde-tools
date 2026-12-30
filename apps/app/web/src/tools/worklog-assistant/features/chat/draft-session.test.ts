@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DraftDayDto, DraftDayPayload, DraftEntryDto, SaveDraftOutcome } from "./api.ts";
 import { isDirty } from "./board-logic.ts";
-import { createDraftSession, hasUnsaved, IDLE_SAVE_MS, SAVE_TIMEOUT_MS, SAVING_SHOWN_AFTER_MS } from "./draft-session.ts";
+import { BATCH_RETRY_MS, createDraftSession, hasUnsaved, IDLE_SAVE_MS, SAVE_TIMEOUT_MS, SAVING_SHOWN_AFTER_MS } from "./draft-session.ts";
 
 const DATE = "2026-12-29";
 const entry = (id: number, logTicket: string | null, description: string, durationMinutes: number | null = 60): DraftEntryDto => ({
@@ -21,7 +21,7 @@ function setup() {
   const puts: Array<{ payload: DraftDayPayload; reply: (o: SaveDraftOutcome) => Promise<void>; ok: () => Promise<void> }> = [];
   let nextId = 3;
   /** Bản mà `GET /drafts` sẽ trả (dùng khi 409 sau lần mất phản hồi). */
-  const server: { day: DraftDayDto | null; reads: number } = { day: null, reads: 0 };
+  const server: { day: DraftDayDto | null; reads: number; run: string | null } = { day: null, reads: 0, run: null };
   const session = createDraftSession({
     read: async () => {
       server.reads += 1;
@@ -50,6 +50,7 @@ function setup() {
         });
       }),
     onSaved: () => {},
+    appRun: async () => server.run,
   });
   session.adopt(DAY);
   const state = () => session.get();
@@ -664,5 +665,115 @@ describe("giữ còn đang bay thì dòng bị xoá (205 AC-9)", () => {
     session.undo();
     await puts.at(-1)!.ok();
     expect(puts.at(-1)!.payload.entries[0]).toMatchObject({ id: null, held: true });
+  });
+});
+
+describe("app tự log lúc bảng mở (206)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const BATCH: SaveDraftOutcome = { kind: "batch_in_progress" };
+  const CONFLICT: SaveDraftOutcome = { kind: "version_conflict", version: 2 };
+  const after = (...entries: DraftEntryDto[]): DraftDayDto => ({ ...DAY, version: 2, entries });
+
+  /** Người dùng đang sửa dòng 2 và vừa thêm một dòng thì app log. */
+  async function editing() {
+    const h = setup();
+    h.session.noteAppRun(DATE, null);
+    h.session.add();
+    const added = h.state().openKey!;
+    h.session.edit(added, "description", "thêm");
+    h.session.toggle("e2");
+    h.session.edit("e2", "description", "b đang sửa");
+    await idle();
+    return { ...h, added };
+  }
+
+  it("tự lưu gặp app đang log: không báo lỗi, giữ chữ, đợi rồi lưu lại", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "a1");
+    await idle();
+    await puts[0]!.reply(BATCH);
+    expect(state()).toMatchObject({ failure: null, alert: null, waitingBatch: true });
+    expect(state().board.rows[0]!.description).toBe("a1");
+    await vi.advanceTimersByTimeAsync(BATCH_RETRY_MS);
+    expect(puts).toHaveLength(2);
+    await puts[1]!.ok();
+    expect(state().waitingBatch).toBe(false);
+    expect(hasUnsaved(state())).toBe(false);
+  });
+
+  it("bấm Log lúc app đang log thì nói; giữ dòng (quiet) thì không", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "a1");
+    const quiet = session.flush(null, true, false, true);
+    await puts[0]!.reply(BATCH);
+    await expect(quiet).resolves.toBe(false);
+    expect(state()).toMatchObject({ failure: null, waitingBatch: true });
+    const loud = session.flush("log");
+    await puts[1]!.reply(BATCH);
+    await expect(loud).resolves.toBe(false);
+    expect(state().failure).toEqual({ kind: "batch", want: "log" });
+  });
+
+  it("409 do app vừa log: bỏ dòng đã log, giữ dòng vừa thêm và chữ đang sửa, không xung đột", async () => {
+    const { puts, state, server, added } = await editing();
+    server.run = "done:x";
+    server.day = after(entry(2, "SM-2", "b"));
+    await puts[0]!.reply(CONFLICT);
+    expect(state().board.conflict).toBeNull();
+    expect(state().board.rows.map((r) => [r.key, r.description])).toEqual([["e2", "b đang sửa"], [added, "thêm"]]);
+    expect(puts[1]!.payload).toMatchObject({ baseVersion: 2, entries: [{ id: 2, description: "b đang sửa" }, { id: null, description: "thêm" }] });
+  });
+
+  it("dòng đã log mà đang sửa dở: bỏ đi, không gửi lại thành dòng mới", async () => {
+    const { puts, state, server } = await editing();
+    server.run = "done:x";
+    server.day = after(entry(1, "SM-1", "a"));
+    await puts[0]!.reply(CONFLICT);
+    expect(state().openKey).toBeNull();
+    expect(puts[1]!.payload.entries.map((e) => [e.id, e.description])).toEqual([[1, "a"], [null, "thêm"]]);
+  });
+
+  it("dòng xoá rồi Hoàn tác mà app đã log: không gửi lại thành dòng mới", async () => {
+    const { session, puts, server } = setup();
+    session.noteAppRun(DATE, null);
+    session.remove("e1");
+    session.undo();
+    server.run = "done:x";
+    server.day = after(entry(2, "SM-2", "b"));
+    await puts[0]!.reply(CONFLICT);
+    expect(puts).toHaveLength(1);
+    expect(session.get().board.rows.map((r) => r.id)).toEqual([2]);
+    expect(session.get().undo).toBeNull();
+  });
+
+  it("app không log thêm lần nào từ lúc mở: vẫn là xung đột", async () => {
+    const { puts, state, server } = await editing();
+    server.day = after(entry(2, "SM-2", "b"));
+    await puts[0]!.reply(CONFLICT);
+    expect(state().board.conflict).toEqual({ version: 2 });
+  });
+
+  it("app vừa log nhưng nơi khác cũng sửa nội dung: vẫn là xung đột", async () => {
+    const { puts, state, server } = await editing();
+    server.run = "done:x";
+    server.day = after(entry(2, "SM-2", "tab khác sửa"));
+    await puts[0]!.reply(CONFLICT);
+    expect(state().board.conflict).toEqual({ version: 2 });
+  });
+
+  it("đã xác nhận chưa có: bỏ dấu, câu trả lời PUT gửi trước đó không dựng lại dấu", async () => {
+    const { session, puts, state } = setup();
+    session.adopt({ ...DAY, version: 2, entries: [{ ...entry(1, "SM-1", "a"), uncertain: true }, entry(2, "SM-2", "b")] });
+    session.toggle("e2");
+    session.edit("e2", "description", "b1");
+    await idle();
+    session.confirmed([1]);
+    expect(state().board.rows[0]!.uncertain).toBe(false);
+    await puts[0]!.reply({ kind: "ok", changed: true, day: { ...DAY, version: 3, entries: [{ ...entry(1, "SM-1", "a"), uncertain: true }, entry(2, "SM-2", "b1")] } });
+    expect(state().board.rows[0]!.uncertain).toBe(false);
   });
 });

@@ -2,12 +2,13 @@ import type { AutoLogPreviewDto, AutoLogScheduleDto, AutoLogState } from "./api.
 import { copy } from "./auto-log-copy.ts";
 import type { PreviewSnapshot } from "./preview-session.ts";
 import { resultText } from "./result-text.ts";
+import type { AutoLogCheckDto } from "./day-result-api.ts";
 import { dayName, longWhen, minutesText, remaining, shortWhen, vnParts, weekdayOf } from "./time-logic.ts";
 
 /** Dòng tự log ở bảng nháp và nhãn lý do ở từng dòng (205 mục UI). Thuần. */
 
-/** `data-state`: tên trên màn (`weekday_off` là `day_off`), thêm `checking`, `load_error` do web. */
-export type BoardAutoState = Exclude<AutoLogState, "weekday_off" | "unchecked"> | "day_off" | "unchecked" | "checking" | "load_error";
+/** `data-state`: tên trên màn (`weekday_off` là `day_off`), thêm `checking`, `load_error`, `unsaved_error` do web. */
+export type BoardAutoState = Exclude<AutoLogState, "weekday_off" | "unchecked"> | "day_off" | "unchecked" | "checking" | "load_error" | "unsaved_error";
 
 export type BoardAutoAction = "enable" | "connect" | "reconnect" | "rules" | "recheck" | "reload" | "change" | "unhold";
 
@@ -29,7 +30,14 @@ export interface BoardAutoInput {
   /** Phiên bản nháp đang hiện. */
   readonly version: number;
   readonly enableFailed: boolean;
+  /** 206: số dòng đang lỗi chưa lưu được (`null` = lưu được). */
+  readonly unsavedRow?: number | null;
+  /** 206: dòng lệch ngày, lệch người của kết quả, cho câu "đã xong". */
+  readonly checks?: readonly AutoLogCheckDto[];
 }
+
+/** Còn sắp tự log: chữ chưa lưu được thì nói bản cũ sẽ được log. */
+const UPCOMING: ReadonlySet<BoardAutoState> = new Set(["checking", "ready", "no_clean_line", "below_threshold", "unchecked", "waiting_idle", "retrying"]);
 
 const line = (state: BoardAutoState, text: string, action: BoardAutoAction | null = null, warn = false): BoardAutoView => ({ state, text, warn, action, detail: null });
 
@@ -49,7 +57,13 @@ function factsOf(preview: AutoLogPreviewDto, at: string): Array<readonly [string
 }
 
 /** `null` = chưa có gì để nói (đang tải lần đầu). */
-export function boardAutoView({ schedule, scheduleFailed, preview: snapshot, version, enableFailed }: BoardAutoInput): BoardAutoView | null {
+export function boardAutoView(input: BoardAutoInput): BoardAutoView | null {
+  const view = viewOf(input);
+  const row = input.unsavedRow ?? null;
+  return view !== null && row !== null && UPCOMING.has(view.state) ? line("unsaved_error", copy.board.unsaved(row), null, true) : view;
+}
+
+function viewOf({ schedule, scheduleFailed, preview: snapshot, version, enableFailed, checks }: BoardAutoInput): BoardAutoView | null {
   const b = copy.board;
   // Bật lỗi: dòng vẫn là "tắt" và khung bật còn đó, kể cả khi lần nhìn trước sau đó cũng không đọc được.
   if (enableFailed && schedule?.enabled === false) return line("off", copy.enableFailed, "enable", true);
@@ -79,7 +93,7 @@ export function boardAutoView({ schedule, scheduleFailed, preview: snapshot, ver
       case "retrying":
         return line("retrying", b.retrying(preview.retryAt === undefined ? "" : vnParts(preview.retryAt).time), null, true);
       case "done":
-        return preview.result === undefined ? null : { ...line("done", resultText(preview.result)), outcome: preview.result.outcome };
+        return preview.result === undefined ? null : { ...line("done", resultText(preview.result, checks)), outcome: preview.result.outcome };
       case "passed":
         return {
           state: "passed",
@@ -135,12 +149,11 @@ export interface StayView {
 
 /**
  * Nhãn lý do ở một dòng: chỉ lý do dòng chưa tự nói (thiếu ticket, giờ, mô tả, ticket không thấy đã hiện sẵn). `reasons` là của bản nhìn
- * trước đã nhận; `held`, `uncertain` theo nháp đang hiện. `dirty`: dòng đã sửa sau lần kiểm, lý do cũ không còn đúng.
+ * trước đã nhận; `held` theo nháp đang hiện. `dirty`: dòng đã sửa sau lần kiểm, lý do cũ không còn đúng.
  */
 export function stayView(input: {
   readonly reasons: readonly string[];
   readonly held: boolean;
-  readonly uncertain: boolean;
   readonly dirty: boolean;
   /** Dòng đã có nhãn "Ngoài bộ rule" của riêng nó. */
   readonly outsideShown: boolean;
@@ -149,20 +162,19 @@ export function stayView(input: {
 }): StayView | null {
   const codes = new Set(input.dirty ? [] : input.reasons);
   codes.delete("held");
+  // 206: dòng chưa rõ có khối riêng.
   codes.delete("uncertain");
   if (input.noRules) {
     codes.delete("outside_rules");
     codes.delete("ticket_from_ai_outside");
   }
   if (input.held) codes.add("held");
-  if (input.uncertain) codes.add("uncertain");
   const t = copy.stay;
   const labels: Array<StayView["labels"][number]> = [];
   const add = (text: string, tone: "warning" | "neutral" = "warning") => labels.push({ text, tone });
   if (!input.outsideShown && (codes.has("outside_rules") || codes.has("ticket_from_ai_outside"))) add(t.outside_rules);
   if (codes.has("possible_duplicate")) add(t.possible_duplicate);
   if (codes.has("time_overlap")) add(t.time_overlap);
-  if (codes.has("uncertain")) add(t.uncertain);
   if (codes.has("held")) add(t.held, "neutral");
   return labels.length === 0 ? null : { codes: [...codes].join(" "), labels };
 }

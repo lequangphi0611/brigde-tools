@@ -144,7 +144,7 @@ describe("câu kết quả không nói sai (206)", () => {
 });
 
 describe("nhãn lý do ở dòng (205 AC-7, AC-9)", () => {
-  const of = (patch: Partial<Parameters<typeof stayView>[0]>) => stayView({ reasons: [], held: false, uncertain: false, dirty: false, outsideShown: false, noRules: false, ...patch });
+  const of = (patch: Partial<Parameters<typeof stayView>[0]>) => stayView({ reasons: [], held: false, dirty: false, outsideShown: false, noRules: false, ...patch });
 
   it("lý do đã hiện sẵn không gắn nhãn; ngoài rule, trùng, chồng giờ, đang giữ thì có", () => {
     expect(of({ reasons: ["duration_missing", "ticket_not_found"] })).toBeNull();
@@ -159,5 +159,14 @@ describe("nhãn lý do ở dòng (205 AC-7, AC-9)", () => {
     expect(of({ dirty: true, held: true })!.codes).toBe("held");
     expect(of({ reasons: ["outside_rules"], outsideShown: true })).toBeNull();
     expect(of({ reasons: ["outside_rules"], noRules: true })).toBeNull();
+  });
+});
+
+describe("chữ chưa lưu lúc sắp tự log (206)", () => {
+  it("còn sắp tự log thì nói sẽ log bản cũ; đang tắt hay đã xong thì không đè", () => {
+    expect(view({ unsavedRow: 2 })).toMatchObject({ state: "unsaved_error", text: "Dòng 2 chưa lưu, sẽ log bản cũ" });
+    expect(view({ unsavedRow: 2, preview: snapshot({ state: "waiting_idle" }) })!.state).toBe("unsaved_error");
+    expect(view({ unsavedRow: 2, preview: snapshot({ state: "off" }), schedule: { ...schedule, enabled: false } })!.state).toBe("off");
+    expect(view({ unsavedRow: 2, preview: snapshot({ state: "running" }) })!.state).toBe("running");
   });
 });

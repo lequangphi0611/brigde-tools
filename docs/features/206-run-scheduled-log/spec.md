@@ -220,7 +220,7 @@ Mọi route dưới `/api/worklog-assistant`, theo người của phiên, `Cache
 - Đã xét mà không có gì để báo thì vẫn là `passed`.
 
 **Đổi ở route đã có**
-- Dòng nháp (`GET /drafts`, xem trước `GET /log-batch/preview`) thêm `uncertain: true`, chỉ có khi đang chưa rõ, do tự log hay log tay.
+- Dòng nháp (`GET /drafts`, xem trước `GET /log-batch/preview`) thêm `uncertain: true`, chỉ có khi đang chưa rõ, do tự log hay log tay. Dòng chưa rõ có ticket kèm `issueUrl` (link "Mở SM-14 trên Jira").
 - `PUT /drafts/:date`: như `held`, chỉ dòng mới (`id: null`) nhận `uncertain`. **"Hoàn tác" sau khi xoá phải gửi lại `uncertain: true`**, nếu không dòng đó có thể bị tự log.
 - `POST /log-batch`: đã gửi một dòng thì phiên bản ngày tăng, kể cả khi không dòng nào log được. Dòng chưa rõ vẫn log tay được; web nên hỏi rõ trước khi chọn nó.
 - `PUT /auto-log/schedule`, đánh dấu ngày nghỉ: không đổi hình dạng. `next` không còn hứa ngày đã chạy.
