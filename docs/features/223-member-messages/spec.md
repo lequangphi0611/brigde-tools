@@ -237,7 +237,7 @@ Thứ tự: câu dẫn, Gửi tới, Mức, Nội dung, nút. Nút chính duy nh
 - **Chép tin nhắn** khoá khi nội dung trống; chép đúng nội dung đã `trim` bằng `use-copy`. Khi clipboard bị chặn (HTTP qua LAN) thì chọn sẵn chữ và nói nhấn Ctrl+C; phần chọn sẵn cần hỗ trợ thêm `textarea`.
 - **Gửi xong:** form về trống, `Notice` thành công dưới nút, có nút chép tin vừa gửi; mất khi bắt đầu soạn tin mới. Tải lại Đã gửi.
 - **Mất mạng hoặc 5xx:** `Notice` cảnh báo, giữ nguyên form, không tự gửi lại, tự tải lại Đã gửi. Nút "Xem mục Đã gửi" đưa focus tới tiêu đề mục đó.
-- **Điền sẵn:** chọn "Chọn từng người…" với các id còn trong `audiences.people`, nêu tên người đã bỏ, focus vào nội dung. Xoá state sau khi gửi.
+- **Điền sẵn:** chọn "Chọn từng người…" với các id còn trong `audiences.people`, nêu tên người đã bỏ, focus vào nội dung (tin hỏi thăm từ trang Mức sử dụng thì focus vào ô Gửi tới, 224). Xoá state sau khi gửi.
 - **Rời trang khi nội dung chưa gửi:** hỏi lại (luật 192), dùng `useBlocker`, `registerLeaveQuestion` và `ConfirmDialog`. `LeaveGuard` đang nằm trong tool worklog-assistant nên không import thẳng; đưa phần chung ra `shared` nếu cần.
 - Không có ai để nhắn, hoặc không tải được danh sách người nhận: `Notice` thay cho form; mục Đã gửi vẫn hiện.
 
