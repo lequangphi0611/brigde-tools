@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 5 (Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Mục kế: 6 (Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -24,8 +24,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | 2 | 221b ghi lỗi (đọc ADR-0086 "Ràng buộc cho 221 và 222") | duet | ✅ (story còn mở, đóng ở 221f) | d9946dfa |
 | 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
 | 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
-| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | đang làm (e2e nháp, chờ user duyệt khoá) | |
-| 6 | 221f báo trang web hỏng | Claude Code | chờ (2) | |
+| 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | ✅ (story đóng) | 4d9289ee |
+| 6 | 221f báo trang web hỏng | Claude Code | đang làm | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |
 | 7 | 223b nhắn tin | duet | chờ | |
@@ -47,10 +47,11 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phần duet của đợt 1 đã xong. User mở Claude Code (có Chromium) trên nhánh ở trên và gõ `/campaign resume app-operations` để làm 220f, 221f.
+Không hẹn. Phần duet của đợt 1 đã xong. User mở Claude Code (có Chromium) trên nhánh ở trên và gõ `/campaign resume app-operations` để làm 221f.
 
 ## Cần user xác nhận cuối chiến dịch
-Chưa có điểm nào chờ. Mục nào tự chốt thêm thì ghi ở đây.
+- 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
+- 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 
 ## User đã duyệt
 Đợt 1, phần `b`: user duyệt cả 22 điểm dưới đây (2026-12-30: "Duyệt cả 22"). Đổi điểm nào thì phải hỏi lại.
@@ -78,5 +79,5 @@ Chưa có điểm nào chờ. Mục nào tự chốt thêm thì ghi ở đây.
 - 229: issue rời board lúc đang đóng vẫn giữ mốc. App không biết issue đó có được mở lại trên GitHub không, nên 230 phải hỏi lại GitHub trước khi dọn loại này.
 
 ## Việc user phải làm tay
-- Deploy sau đợt 1.
+- Deploy sau đợt 1. Sau đó thử trên Chrome/Edge thật: rời tab hơn 5 phút rồi quay lại, app vẫn dùng bình thường.
 - Bật dọn dữ liệu lần đầu trên máy thật, sau khi xem danh sách.
