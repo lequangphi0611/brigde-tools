@@ -8,7 +8,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout } from "../../../../shared/ui/PageLayout.tsx";
 import { LeaveGuard } from "../../shared/LeaveGuard.tsx";
 import { WorklogTrail } from "../../shared/WorklogTrail.tsx";
-import { appRunOf, AutoLogHint, BoardAutoLog, useBoardAutoLog } from "../auto-log/index.ts";
+import { appRunOf, AutoLogHint, BoardAutoLog, onUndoFinished, useBoardAutoLog } from "../auto-log/index.ts";
 import { dayCopy, formatWorklogDuration, pastPendingDate, PendingDraftsBar, pendingDraftsQueryKey, usePendingDrafts } from "../day/index.ts";
 import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { draftDayQueryKey, postConfirmNotLogged, type DraftDayRead, type DraftEntryDto, type TurnError } from "./api.ts";
@@ -106,6 +106,8 @@ export function WorklogChatPage() {
   const [uncertain, setUncertain] = useState<UncertainLines>(() => new Map(editRequest?.uncertain ?? []));
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const rereadLogged = useCallback(() => logged.retry(), [logged.retry]);
+  // 207: hoàn tác xong lúc đang ở bảng thì khối "Đã log trên Jira" (query tắt) phải đọc lại, không thì đếm đôi với dòng vừa về nháp.
+  useEffect(() => onUndoFinished(rereadLogged), [rereadLogged]);
   const client = useQueryClient();
   const serverToday = board.read?.kind === "ok" ? board.read.day.today : (reminder.data?.today ?? null);
   // "Log đi" tới khi chưa biết hôm nay của server: nhớ yêu cầu và mở hộp ngay khi biết (không bỏ qua lặng lẽ).

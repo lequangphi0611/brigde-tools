@@ -225,6 +225,16 @@ export function removedOnly(base: DraftDayDto, day: DraftDayDto): readonly numbe
   return base.entries.flatMap((e) => (left.has(e.id) ? [] : [e.id]));
 }
 
+/**
+ * 207: bản trên app chỉ thêm dòng đang giữ ở cuối, dòng cũ còn nguyên (hoàn tác trả dòng về nháp). Đòi dấu giữ vì dòng chat hay nơi khác thêm
+ * thì không mang dấu đó, và những lần ấy vẫn là xung đột.
+ */
+export function onlyReturned(base: DraftDayDto, day: DraftDayDto): boolean {
+  const n = base.entries.length;
+  const kept = base.entries.every((was, i) => day.entries[i]?.id === was.id && sameText(canonicalText(was), canonicalText(day.entries[i]!)));
+  return kept && day.entries.length > n && day.entries.slice(n).every((e) => e.held === true);
+}
+
 export function boardReducer(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
     case "reset":
@@ -280,6 +290,11 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
           const entry = id === null ? undefined : server.get(id);
           return entry === undefined ? r : { ...r, ...serverFields(entry), saved: canonicalText(entry) };
         });
+      // 207: dòng được trả về đứng sau các dòng đã lưu, trước dòng đang thêm ở trang.
+      const known = new Set(state.base?.entries.map((e) => e.id));
+      const back = rowsOfDay({ ...initialBoard }, { ...action.day, entries: action.day.entries.filter((e) => !known.has(e.id) && !taken.has(e.id)) });
+      const at = rows.findIndex((r) => r.id === null);
+      rows.splice(at < 0 ? rows.length : at, 0, ...back);
       const keys = new Set(rows.map((r) => r.key));
       return { ...state, base: action.day, rows, issues: state.issues.filter((i) => i.rowKey === null || keys.has(i.rowKey)), conflict: null };
     }

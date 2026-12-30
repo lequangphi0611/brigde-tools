@@ -9,13 +9,13 @@ export interface UndoTarget {
   readonly date: string;
   readonly loggedLines: number;
   readonly undoneLines: number;
-  /** Đã có lần hoàn tác trước để lại dòng đã gỡ hay chưa rõ. */
+  /** Không còn đủ mọi dòng để thử, hay còn lệnh xoá chưa rõ: hỏi là hoàn tác phần còn lại. */
   readonly rest: boolean;
 }
 
 export function targetOf(r: AutoLogResultDto): UndoTarget {
   const undoneLines = r.undo?.undoneLines ?? 0;
-  return { resultId: r.id, date: r.date, loggedLines: r.loggedLines, undoneLines, rest: undoneLines + (r.undo?.uncertainLines ?? 0) > 0 };
+  return { resultId: r.id, date: r.date, loggedLines: r.loggedLines, undoneLines, rest: r.undo !== null && (r.undo.openLines < r.loggedLines || r.undo.uncertainLines > 0) };
 }
 
 export function confirmView(target: UndoTarget): { readonly title: string; readonly action: string } {
@@ -83,7 +83,8 @@ export function resultView({ results, stopped, result }: UndoResponse, target: U
   const unsure = results.filter((l) => l.status === "uncertain");
   const stop = stopped === null || stopped === "uncertain" ? null : t.stops[stopped];
   const texts: string[] = [];
-  if (unsure.length > 0 && done > 0) texts.push(`${t.done(done, of)}${stopped === "uncertain" ? t.halted : ""}.`);
+  // Chưa rõ ngay dòng đầu mà còn dòng chưa tới lượt thì vẫn phải nói app đã dừng.
+  if (unsure.length > 0 && (done > 0 || (stopped === "uncertain" && results.some((l) => l.status === "not_attempted")))) texts.push(`${t.done(done, of)}${stopped === "uncertain" ? t.halted : ""}.`);
   if (stop !== null) texts.push(stop);
   const first = unsure[0];
   return {
@@ -150,4 +151,13 @@ export function errorView(o: Exclude<UndoOutcome, { readonly kind: "done" }>): U
   const code = o.reason === "identity_changed" ? o.reason : kind === "redirect" || kind === "not_jira" ? "bad_address" : o.error;
   const [text, action] = ERRORS[code] ?? [t.errors.app];
   return { title: t.errorTitle, text, action: action ?? null };
+}
+
+/** Dấu của kết quả ngày: đổi thì bảng worklog, tổng và nháp đã cũ. */
+export const runKeyOf = (r: AutoLogResultDto | null): string => (r === null ? "" : `${r.id}:${r.undo?.undoneLines ?? 0}:${r.undo?.uncertainLines ?? 0}`);
+
+/** `run` = có lần tự log mới; `undo` = vẫn lần đó, có dòng vừa hoàn tác hay chưa rõ (tab khác, hay server làm xong muộn). */
+export function runChange(before: string | undefined, result: AutoLogResultDto | null): "run" | "undo" | null {
+  if (before === undefined || result === null || before === runKeyOf(result)) return null;
+  return before.startsWith(`${result.id}:`) ? "undo" : "run";
 }

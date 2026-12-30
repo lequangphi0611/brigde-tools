@@ -136,7 +136,8 @@ Port đổi: `JiraGateway.deleteWorklog`; `LoggedWorklogRepository` thêm `undoL
 undo: null                         // lần đó không log dòng nào
     | { available,                 // còn trong hạn và còn worklog để thử: chỉ hiện nút khi true
         undoneLines, undoneMinutes,
-        uncertainLines }           // lệnh xoá chưa rõ kết quả; bấm Hoàn tác lần nữa thì app kiểm lại
+        uncertainLines,            // lệnh xoá chưa rõ kết quả; bấm Hoàn tác lần nữa thì app kiểm lại
+        openLines }                // số dòng còn để thử; ít hơn loggedLines thì bước hỏi lại là "phần còn lại"
 ```
 `loggedLines`, `loggedMinutes`, `outcome` vẫn là của lúc tự log, không trừ đi. Worklog đã đổi trên Jira vẫn tính là "còn để thử" (bấm lại thì lại báo `changed`). `checks` bỏ worklog đã hoàn tác.
 

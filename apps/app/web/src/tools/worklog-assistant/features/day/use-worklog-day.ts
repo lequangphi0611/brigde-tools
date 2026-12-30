@@ -31,5 +31,7 @@ export function useWorklogDay(date: string | undefined) {
     fetching: query.isFetching,
     /** Làm mới / Thử lại: đọc lại cùng ngày (một lần gọi Jira). */
     reread: () => void refetch(),
+    /** Như `reread` nhưng nhập vào lần đọc đang chạy, không thêm lời gọi Jira. */
+    rereadJoin: () => void refetch({ cancelRefetch: false }),
   };
 }

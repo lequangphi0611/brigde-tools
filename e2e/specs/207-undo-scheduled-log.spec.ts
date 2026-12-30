@@ -666,6 +666,7 @@ test("207 AC-6 Chưa rõ ngay dòng đầu; worklog hoá ra đã mất thì Hoà
   await undoFromDay(page);
   await expectState(page, "result");
   await expect(part(page, "title")).toHaveText("Chưa rõ SM-1 đã xoá trên Jira chưa");
+  await expect(dialog(page)).toContainText("Đã hoàn tác 0/3 dòng, app đã dừng.");
   await closeButton(page).click();
   await expectDayResult(page, "Hoàn tác: 1 dòng chưa rõ");
   await expect(dayResult(page)).not.toContainText("Đã hoàn tác");
@@ -707,6 +708,29 @@ for (const d of DECIDED) {
     await expect(dayUndo(page)).toHaveCount(0);
     expect(await deletedIds(harness)).toEqual(["700001", "700002", "700003"]);
     expect(await descriptionsOf(page.request, TUE)).toEqual(d.draft);
+  });
+}
+
+for (const d of DECIDED) {
+  test(`207 AC-6 Chưa dòng nào hoàn tác, mai tự quyết dòng chưa rõ (${d.name}): hoàn tác tiếp chỉ nói và xoá phần còn lại`, async ({ page, context, baseURL, harness }) => {
+    await autoLogged(harness, page, context, baseURL!);
+    await harness.setJiraWorklogEdits({ token: T_MAI, deletes: [{ unreachable: "timeout" }] });
+    await undoFromDay(page);
+    await expectState(page, "result");
+    await openBoard(page);
+    await page.getByTestId(d.choice).click();
+    await expect(uncertainBlocks(page)).toHaveCount(0, T10);
+    await expect.poll(async () => (await draftsOf(page.request, TUE)).entries.some((e) => e.uncertain === true), T10).toBe(false);
+
+    await openDay(page);
+    await expect(dayUndo(page)).toHaveText(AGAIN, T10);
+    await askUndo(page);
+    await expect(part(page, "title")).toHaveText(REST_TITLE);
+    await expect(part(page, "confirm")).toHaveText(CONFIRM_REST);
+    await part(page, "confirm").click();
+    await expect(dialog(page)).toHaveCount(0, T10);
+    await expectDayResult(page, "Đã hoàn tác 2/3 dòng tự log, 3h");
+    expect(await deletedIds(harness)).toEqual(["700001", "700002", "700003"]);
   });
 }
 
@@ -833,9 +857,12 @@ test("207 AC-8 Máy khác đã hoàn tác hết: không còn dòng nào để ho
   await expectState(page, "error");
   await expect(dialog(page)).toContainText("Không còn dòng nào để hoàn tác.");
   await closeButton(page).click();
-  await page.reload();
+  // Đóng hộp là trang đã tự làm mới, không cần tải lại.
   await expectDayResult(page, DONE_6H);
   await expect(dayUndo(page)).toHaveCount(0);
+  await expect(dayRows(page)).toHaveCount(0, T10);
+  await page.reload();
+  await expectDayResult(page, DONE_6H);
   expect(await harness.jiraWorklogDeletes()).toHaveLength(3);
 });
 
@@ -942,4 +969,142 @@ test("207 Bảng nháp nói app đã dừng nên còn dòng chưa log; trang ng�
   await openBoard(page);
   await expect(autoText(page)).toContainText("Đã hoàn tác 1 dòng tự log, 3h", T10);
   await expect(autoText(page)).not.toContainText("app đã dừng");
+});
+
+/** Đi trong app bằng thanh bên, không tải lại trang: dữ liệu đã đọc còn trong bộ nhớ trình duyệt. */
+const goByNav = (page: Page, testId: string) => page.getByTestId(testId).click();
+
+test("207 AC-5 Đang chạy mà rời trang bằng Back rồi quay lại: hộp không kẹt, chỉ một lời gọi", async ({ page, context, baseURL, harness }) => {
+  await autoLogged(harness, page, context, baseURL!);
+  await page.goto(HOME_PATH);
+  await bannerLink(page).click();
+  await expect(dayRows(page)).toHaveCount(3, T10);
+  let calls = 0;
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(UNDO_API, async (route) => {
+    calls += 1;
+    await released;
+    await route.continue();
+  });
+  await askUndo(page);
+  await part(page, "confirm").click();
+  await expectState(page, "running");
+  await expect.poll(() => calls, T10).toBe(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`${HOME_PATH}$`), T10);
+  await expect(dialog(page)).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(new RegExp(`${DAY_PATH}\\?.*date=${TUE}`), T10);
+  await expect(dayUndo(page).or(dialog(page)).first()).toBeVisible(T10);
+  if ((await dialog(page).count()) === 0) await dayUndo(page).click();
+  // Hộp có thể hỏi lại hoặc vào thẳng trạng thái đang chạy.
+  await expect(dialog(page)).toHaveAttribute("data-state", /^(confirm|running)$/, T10);
+  if ((await dialog(page).getAttribute("data-state")) === "confirm") await part(page, "confirm").click();
+
+  release();
+  await expect(dialog(page)).toHaveCount(0, T10);
+  await expectDayResult(page, DONE_6H);
+  await expect(dayUndo(page)).toHaveCount(0);
+  await expect(dayRows(page)).toHaveCount(0, T10);
+  expect(calls).toBe(1);
+  expect(await harness.jiraWorklogDeletes()).toHaveLength(3);
+});
+
+test("207 AC-1 Đổi sang 29/12, mở hộp rồi Back: hộp đóng, không xoá gì", async ({ page, context, baseURL, harness }) => {
+  await autoLogged(harness, page, context, baseURL!);
+  await openDay(page, WED);
+  await page.getByTestId("worklog-day-prev").click();
+  await expect(page).toHaveURL(new RegExp(`date=${TUE}`), T10);
+  await askUndo(page);
+
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`date=${WED}`), T10);
+  await expect(page.getByTestId("worklog-day")).toHaveAttribute("data-date", WED, T10);
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await harness.jiraWorklogDeletes()).toEqual([]);
+});
+
+test("207 AC-2 Trang ngày mở từ trước giờ hẹn, app tự log, bấm Hoàn tác ở banner: hộp mở", async ({ page, context, baseURL, harness }) => {
+  await readyMai(harness, page, context, baseURL!);
+  await enable(page.request);
+  await addLines(page.request, TUE, SIX_H);
+  // Đồng hồ trình duyệt giả để đi qua nhịp hỏi 60 giây mà không phải đợi.
+  await page.clock.install();
+  await openDay(page);
+  await expect(page.getByTestId("worklog-day-draft-row")).toHaveCount(3, T10);
+  await expect(dayResult(page)).toHaveCount(0);
+  await goByNav(page, "nav-worklog-rules");
+  await expect(page).toHaveURL(new RegExp(`${HOME_PATH}/rules`), T10);
+
+  await runAt(harness, DUE);
+  await harness.setClock(AFTER);
+  expect(await harness.jiraWrites()).toHaveLength(3);
+  await page.clock.fastForward("01:01");
+  await bannerUndo(page).click();
+
+  await expect(page).toHaveURL(new RegExp(`${DAY_PATH}\\?.*date=${TUE}`), T10);
+  await expectState(page, "confirm");
+  await expect(part(page, "title")).toHaveText(CONFIRM_TITLE);
+  await expect(part(page, "confirm")).toHaveText(confirmAll(3));
+  expect(await harness.jiraWorklogDeletes()).toEqual([]);
+});
+
+test("207 AC-1 Tab khác đang mở trang ngày tự cập nhật worklog, tổng giờ và khối nháp", async ({ page, context, baseURL, harness }) => {
+  await autoLogged(harness, page, context, baseURL!, { own: true, lines: [...SIX_H, line(null, 60, DOCS)] });
+  const other = await context.newPage();
+  await other.clock.install();
+  await openDay(other);
+  await expect(dayRows(other)).toHaveCount(4, T10);
+  await expect(dayTotal(other)).toHaveAttribute("data-seconds", "25200");
+  await expect(other.getByTestId("worklog-day-draft-row")).toHaveCount(1);
+  await expect(banner(other)).toBeVisible(T10);
+
+  await undoFromDay(page);
+  await expectDayResult(page, DONE_6H);
+
+  await other.clock.fastForward("01:01");
+  await expect(dayRows(other)).toHaveCount(1, T10);
+  await expect(dayTotal(other)).toHaveAttribute("data-seconds", "3600");
+  await expect(other.getByTestId("worklog-day-draft-row")).toHaveCount(4, T10);
+  await expectDayResult(other, DONE_6H);
+  await expect(dayUndo(other)).toHaveCount(0);
+});
+
+test("207 AC-1 Đang gõ dở ở bảng nháp tab khác lúc hoàn tác: chữ còn nguyên, dòng trả về không mất", async ({ page, context, baseURL, harness }) => {
+  await autoLogged(harness, page, context, baseURL!);
+  const other = await context.newPage();
+  await openBoard(other);
+  await expect(entries(other)).toHaveCount(0);
+
+  // Lần tự lưu của dòng đang gõ bị giữ lại trên đường đi, tới sau khi hoàn tác xong.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held = false;
+  await other.route(`**${API}/drafts/${TUE}`, async (route) => {
+    if (route.request().method() === "PUT" && !held) {
+      held = true;
+      await released;
+    }
+    await route.continue();
+  });
+  await other.getByTestId("worklog-board-add").click();
+  const added = entries(other).last();
+  await added.getByTestId("worklog-board-entry-ticket").fill("SM-1");
+  await added.getByTestId("worklog-board-entry-duration").fill("30m");
+  await added.getByTestId("worklog-board-entry-description").fill(DOCS);
+  await expect.poll(() => held, T10).toBe(true);
+
+  await undoFromDay(page);
+  await expectDayResult(page, DONE_6H);
+  release();
+
+  const all = [DOCS, LOGIN, MEETING, REVIEW].sort();
+  await expect.poll(async () => (await descriptionsOf(page.request, TUE)).sort(), T10).toEqual(all);
+  await expect(entries(other)).toHaveCount(4, T10);
+  await expect(other.getByTestId("worklog-board-conflict")).toHaveCount(0);
+  await expect(other.getByTestId("worklog-board-save-state")).toHaveAttribute("data-state", "saved", T10);
+  await other.reload();
+  await expect(entries(other)).toHaveCount(4, T10);
 });

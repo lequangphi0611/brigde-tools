@@ -7,6 +7,7 @@ import {
   isBlankNew,
   isBlankText,
   isDirty,
+  onlyReturned,
   MAX_ENTRIES_PER_DAY,
   payloadOf,
   removedOnly,
@@ -252,17 +253,19 @@ export function createDraftSession(deps: SessionDeps) {
       }
       // 206: `409` vì app vừa tự log thì không phải xung đột: bỏ dòng đã log, giữ phần người dùng đang sửa. Chỉ khi chắc: có dòng đã log, form
       // chưa nhận bản sau lần log, số dòng bị bớt khớp, và không có lần lưu mất phản hồi (dòng mới của nó có thể đã ghi rồi đã log).
+      // 207: ngày đã tự log mà app chỉ thêm dòng đang giữ (hoàn tác trả về) thì thêm vào form, cũng giữ chữ đang gõ.
       let logged: { readonly day: DraftDayDto; readonly removed: readonly number[] } | null = null;
       if (outcome.kind === "version_conflict" && deps.appRun !== undefined && !lost.some((l) => l.date === date)) {
         const run = await timed((signal) => deps.appRun!(date, signal), null);
         if (run === "running") outcome = { kind: "batch_in_progress" };
-        else if (run !== null && run.loggedLines > 0 && base.version < (runVersions.get(`${date} ${run.run}`) ?? run.version)) {
+        else if (run !== null && run.loggedLines > 0) {
           const day = await timed((signal) => deps.read(date, signal), null);
-          const removed = day === null ? null : removedOnly(base, day);
+          const unseen = base.version < (runVersions.get(`${date} ${run.run}`) ?? run.version);
+          const removed = day === null || !unseen ? null : removedOnly(base, day);
           if (day !== null && removed !== null && (removed.length === run.loggedLines || (seenRunning.has(date) && removed.length < run.loggedLines))) {
             logged = { day, removed };
             runVersions.set(`${date} ${run.run}`, day.version);
-          }
+          } else if (day !== null && onlyReturned(base, day)) logged = { day, removed: [] }; // 207: hoàn tác trả dòng về
         }
       }
       clearTimeout(slowTimer);

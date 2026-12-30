@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { parseUndo, mayHaveChanged, type UndoOutcome } from "./undo-logic.ts";
+import { fetchAutoLogResult } from "./day-result-api.ts";
+import { mayHaveChanged, parseUndo, targetOf, type UndoOutcome, type UndoTarget } from "./undo-logic.ts";
+import { takeUndoRequest } from "./undo-request.ts";
 
 /**
  * Lời gọi hoàn tác (207) và việc làm mới sau đó, ngoài component: rời trang giữa chừng thì server vẫn làm tiếp và màn vẫn được làm mới.
@@ -32,17 +34,31 @@ export function refreshAfterUndo(client: Pick<QueryClient, "invalidateQueries">,
   if (changed) for (const l of finished) l();
 }
 
-const running = new Set<number>();
+const running = new Map<number, Promise<UndoOutcome>>();
 
-/** `null` = đang chạy rồi (bấm hai lần). */
-export async function runUndo(client: Pick<QueryClient, "invalidateQueries">, id: number): Promise<UndoOutcome | null> {
-  if (running.has(id)) return null;
-  running.add(id);
-  try {
-    const outcome = await postUndo(id);
-    refreshAfterUndo(client, mayHaveChanged(outcome));
-    return outcome;
-  } finally {
-    running.delete(id);
-  }
+/** Lần hoàn tác của kết quả đó đang chạy (rời trang rồi quay lại): hộp vào thẳng "đang chạy". */
+export const runningUndo = (id: number): Promise<UndoOutcome> | undefined => running.get(id);
+
+/** Đang chạy thì nhận lại đúng lời gọi đó: bấm hai lần hay mở lại hộp vẫn chỉ một `POST`. */
+export function runUndo(client: Pick<QueryClient, "invalidateQueries">, id: number): Promise<UndoOutcome> {
+  const current = running.get(id);
+  if (current !== undefined) return current;
+  const call = postUndo(id)
+    .then((outcome) => {
+      refreshAfterUndo(client, mayHaveChanged(outcome));
+      return outcome;
+    })
+    .finally(() => running.delete(id));
+  running.set(id, call);
+  return call;
+}
+
+/**
+ * Kết quả đọc **sau** yêu cầu mở hộp, đúng một lần cho mỗi yêu cầu (cache từ trước giờ hẹn hay lỗi cũ không được nuốt yêu cầu). Đọc xong,
+ * kể cả lỗi, thì lấy yêu cầu đi; `signal` bị huỷ (đổi ngày) thì không lấy. `null` = không mở hộp.
+ */
+export async function readUndoTarget(date: string, signal: AbortSignal, read: typeof fetchAutoLogResult = fetchAutoLogResult): Promise<UndoTarget | null> {
+  const result = await read(date, signal).catch(() => null);
+  if (signal.aborted || !takeUndoRequest(date) || result?.undo?.available !== true) return null;
+  return targetOf(result);
 }

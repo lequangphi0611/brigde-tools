@@ -768,6 +768,33 @@ describe("app tự log lúc bảng mở (206)", () => {
     expect(state().board.conflict).toEqual({ version: 2 });
   });
 
+  describe("207 hoàn tác ở nơi khác trả dòng về nháp", () => {
+    const back = (id: number, description: string, held = true): DraftEntryDto => ({ ...entry(id, "SM-1", description), ...(held ? { held: true as const } : {}) });
+
+    it("server chỉ thêm dòng đang giữ ở cuối: thêm vào form, giữ chữ đang gõ rồi lưu lại, không xung đột", async () => {
+      const { puts, state, server, added } = await editing();
+      server.run = ran(1);
+      server.day = { ...DAY, version: 2, entries: [...DAY.entries, back(9, "trả về")] };
+      await puts[0]!.reply(CONFLICT);
+      expect(state().board.conflict).toBeNull();
+      expect(state().board.rows.map((r) => [r.key, r.description, r.held === true])).toEqual([["e1", "a", false], ["e2", "b đang sửa", false], ["e9", "trả về", true], [added, "thêm", false]]);
+      expect(puts[1]!.payload).toMatchObject({ baseVersion: 2, entries: [{ id: 1 }, { id: 2, description: "b đang sửa" }, { id: 9 }, { id: null, description: "thêm" }] });
+    });
+
+    it.each([
+      ["dòng cũ cũng bị sửa", [entry(1, "SM-1", "tab khác sửa"), entry(2, "SM-2", "b"), back(9, "x")]],
+      ["dòng cũ bị bớt", [entry(2, "SM-2", "b"), back(9, "x")]],
+      ["dòng thêm không ở trạng thái giữ (chat, tab khác gõ)", [...DAY.entries, back(9, "x", false)]],
+      ["không thêm dòng nào", [...DAY.entries]],
+    ])("%s: vẫn là xung đột", async (_what, entries) => {
+      const { puts, state, server } = await editing();
+      server.run = ran(1);
+      server.day = { ...DAY, version: 2, entries };
+      await puts[0]!.reply(CONFLICT);
+      expect(state().board.conflict).toEqual({ version: 2 });
+    });
+  });
+
   it("đã xác nhận chưa có: bỏ dấu, câu trả lời PUT gửi trước đó không dựng lại dấu", async () => {
     const { session, puts, state } = setup();
     session.adopt({ ...DAY, version: 2, entries: [{ ...entry(1, "SM-1", "a"), uncertain: true }, entry(2, "SM-2", "b")] });

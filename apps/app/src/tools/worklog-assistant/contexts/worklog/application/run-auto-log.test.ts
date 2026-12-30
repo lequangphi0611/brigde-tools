@@ -199,7 +199,7 @@ describe("206 AC-1, AC-2: log đủ, log một phần", () => {
     expect(s.entries()).toEqual([]);
     expect(s.result()).toEqual({
       id: 1, date: TUE, outcome: "logged", dueAt: "2026-12-30T03:00:00.000Z", ranAt: "2026-12-30T03:00:00.000Z", late: false, loggedLines: 3, loggedMinutes: 420, leftLines: 0, uncertainLines: 0, checkLines: 0,
-      missingMinutes: null, stopped: null, undo: { available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0 }, checks: [],
+      missingMinutes: null, stopped: null, undo: { available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 3 }, checks: [],
     });
     expect(s.invalidated).toEqual([MAI]);
     expect(new Set(s.signals)).toEqual(new Set([MAI]));

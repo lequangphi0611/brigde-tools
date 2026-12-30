@@ -1,10 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { autoLogResultQueryKey, fetchAutoLogResult } from "./day-result-api.ts";
 import { UndoDialog } from "./UndoDialog.tsx";
-import { targetOf, type UndoTarget } from "./undo-logic.ts";
+import type { UndoTarget } from "./undo-logic.ts";
 import { takeUndoRequest, useUndoRequest } from "./undo-request.ts";
-import { onUndoFinished } from "./undo-run.ts";
+import { onUndoFinished, readUndoTarget } from "./undo-run.ts";
 
 interface UndoHostProps {
   /** Ngày của trang; `null` = chưa biết. */
@@ -24,17 +22,17 @@ const focusAfterClose = (gone: boolean): void => {
 export function UndoHost({ date, onSettled }: UndoHostProps) {
   const requested = useUndoRequest();
   const [target, setTarget] = useState<UndoTarget | null>(null);
-  const { data, isError } = useQuery({
-    queryKey: autoLogResultQueryKey(date ?? ""),
-    queryFn: ({ signal }) => fetchAutoLogResult(date ?? "", signal),
-    enabled: date !== null && requested === date,
-    retry: false,
-  });
+  // Hộp là của một ngày: đổi ngày (Back khi hộp đang mở) thì đóng ở mọi bước. Lời gọi đang chạy tự xong và vẫn làm mới.
+  if (target !== null && target.date !== date) setTarget(null);
 
   useEffect(() => {
-    if (date === null || requested !== date || (data === undefined && !isError)) return;
-    if (takeUndoRequest(date) && data?.undo?.available === true) setTarget(targetOf(data));
-  }, [requested, date, data, isError]);
+    if (date === null || requested !== date) return;
+    const abort = new AbortController();
+    void readUndoTarget(date, abort.signal).then((found) => {
+      if (found !== null) setTarget(found);
+    });
+    return () => abort.abort();
+  }, [requested, date]);
 
   // Đổi ngày hay rời trang trước khi kịp mở thì bỏ yêu cầu. Đợi một nhịp: StrictMode gỡ rồi gắn lại ngay.
   const live = useRef<string | null>(null);

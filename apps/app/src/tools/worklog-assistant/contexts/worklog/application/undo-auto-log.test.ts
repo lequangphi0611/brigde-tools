@@ -138,7 +138,7 @@ describe("207 AC-1, AC-2: hoàn tác hết", () => {
         { issueKey: "SM-2", date: TUE, minutes: 30, description: "Họp", status: "undone" },
       ],
       days: [{ date: TUE, version: s.versionOf() }],
-      result: { id, loggedLines: 2, undo: { available: false, undoneLines: 2, undoneMinutes: 120, uncertainLines: 0 } },
+      result: { id, loggedLines: 2, undo: { available: false, undoneLines: 2, undoneMinutes: 120, uncertainLines: 0, openLines: 0 } },
     });
     expect(s.versionOf()).toBeGreaterThan(before);
     expect(s.jira.deletes().map((d) => [d.issueKey, d.asKey])).toEqual([["SM-1", ME.key], ["SM-2", ME.key]]);
@@ -160,7 +160,7 @@ describe("207 AC-1, AC-2: hoàn tác hết", () => {
 
   it("banner đóng ở mọi máy, trang ngày vẫn giữ kết quả kèm số đã hoàn tác; làm lại lần nữa → nothing_to_undo", async () => {
     const id = await s.autoLogged(TWO);
-    expect(s.results.unseen(MAI)).toMatchObject([{ id, undo: { available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0 } }]);
+    expect(s.results.unseen(MAI)).toMatchObject([{ id, undo: { available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 2 } }]);
     await s.undo(id);
     expect(s.results.unseen(MAI)).toEqual([]);
     expect(s.day()).toMatchObject({ outcome: "logged", loggedLines: 2, undo: { available: false, undoneLines: 2, undoneMinutes: 90 } });
@@ -206,7 +206,7 @@ describe("207 AC-3, AC-4: không xoá thứ tool không chắc là của lần t
     const version = s.versionOf();
     const r = await s.undo(id);
     expect([statuses(r), r.days, s.jira.deletes(), s.entries(), s.versionOf()]).toEqual([["kept:changed"], [], [], [], version]);
-    expect(r.result?.undo).toEqual({ available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0 });
+    expect(r.result?.undo).toEqual({ available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 1 });
     expect([s.invalidated, s.results.unseen(MAI).length]).toEqual([[], 1]);
   });
 
@@ -253,7 +253,7 @@ describe("207 AC-5, AC-6: Jira từ chối, mất kết nối", () => {
     const r = await s.undo(id);
     expect([statuses(r), r.stopped, s.jira.deletes().length]).toEqual([["uncertain", "not_attempted"], "uncertain", 1]);
     expect(s.entries().map((e) => [e.logTicket, e.held, e.uncertain])).toEqual([["SM-1", true, true]]);
-    expect(r.result?.undo).toEqual({ available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 1 });
+    expect(r.result?.undo).toEqual({ available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 1, openLines: 2 });
     expect(s.invalidated).toEqual([MAI]);
   });
 
@@ -351,7 +351,7 @@ describe("207 AC-5, AC-6: Jira từ chối, mất kết nối", () => {
     };
     const closed = async (id: number) => {
       expect(await s.undoWith().undo(MAI, id)).toEqual({ ok: false, error: "nothing_to_undo" });
-      expect(s.day()?.undo).toEqual({ available: false, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0 });
+      expect(s.day()?.undo).toEqual({ available: false, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 0 });
     };
     const a = await unsure();
     new ConfirmNotLogged({ drafts: s.drafts, unitOfWork: s.unitOfWork, clock: s.clock, batchGate: s.gate }).confirm(MAI, { date: TUE, entryIds: [a.entry] });
@@ -365,6 +365,14 @@ describe("207 AC-5, AC-6: Jira từ chối, mất kết nối", () => {
     expect(await s.logByHand(c.entry)).toMatchObject({ ok: true, result: { results: [{ status: "uncertain" }] } });
     await closed(c.id);
     expect(s.entries()).toMatchObject([{ uncertain: true }]);
+  });
+
+  it("tự quyết dòng chưa rõ khi chưa dòng nào hoàn tác → openLines cho biết chỉ còn một dòng để thử", async () => {
+    const id = await s.autoLogged(TWO);
+    s.script({ deletes: [{ unreachable: "timeout" }] });
+    await s.undo(id);
+    new ConfirmNotLogged({ drafts: s.drafts, unitOfWork: s.unitOfWork, clock: s.clock, batchGate: s.gate }).confirm(MAI, { date: TUE, entryIds: [s.entries()[0]!.id] });
+    expect(s.day()).toMatchObject({ loggedLines: 2, undo: { available: true, undoneLines: 0, uncertainLines: 0, openLines: 1 } });
   });
 
   it("không đọc được worklog trước khi xoá → không gửi gì, dừng; 403 thì chỉ bỏ qua dòng đó", async () => {

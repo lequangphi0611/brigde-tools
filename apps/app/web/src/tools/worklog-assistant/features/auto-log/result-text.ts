@@ -41,6 +41,7 @@ export function resultTone(
 ): "ok" | "warn" | "neutral" {
   if (isUndone(r)) return r.undo!.uncertainLines > 0 ? "warn" : "neutral";
   if (r.outcome === "empty_draft" && noWorklogs !== undefined) return noWorklogs ? "warn" : "neutral";
-  if (r.loggedLines > 0 && r.leftLines === 0 && r.uncertainLines === 0 && r.checkLines === 0) return "ok";
+  // Người dùng đã tự quyết dòng chưa rõ mà chưa dòng nào hoàn tác (207): câu tự log giữ nguyên nhưng không còn là "xong trọn".
+  if (r.loggedLines > 0 && r.leftLines === 0 && r.uncertainLines === 0 && r.checkLines === 0) return r.undo !== null && r.undo.openLines < r.loggedLines ? "neutral" : "ok";
   return draftEmpty && r.checkLines === 0 ? "neutral" : "warn";
 }

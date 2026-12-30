@@ -8,7 +8,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import styles from "../../shared/LineDialog.module.css";
 import { undoCopy as t } from "./undo-copy.ts";
 import { allUndone, confirmView, errorView, lineView, resultView, type UndoLine, type UndoOutcome, type UndoTarget } from "./undo-logic.ts";
-import { refreshAfterUndo, runUndo } from "./undo-run.ts";
+import { refreshAfterUndo, runningUndo, runUndo } from "./undo-run.ts";
 
 interface UndoDialogProps {
   readonly target: UndoTarget;
@@ -24,7 +24,8 @@ export function UndoDialog({ target, onClose }: UndoDialogProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const client = useQueryClient();
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>("confirm");
+  // Mở lại khi lần trước còn đang chạy: không hỏi lại.
+  const [step, setStep] = useState<Step>(() => (runningUndo(target.resultId) === undefined ? "confirm" : "running"));
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -46,10 +47,14 @@ export function UndoDialog({ target, onClose }: UndoDialogProps) {
   const run = async (): Promise<void> => {
     setStep("running");
     const outcome = await runUndo(client, target.resultId);
-    if (outcome === null || !alive.current) return;
+    if (!alive.current) return;
     if (outcome.kind === "done" && allUndone(outcome.response)) onClose(true, false);
     else setStep(outcome);
   };
+  useEffect(() => {
+    if (runningUndo(target.resultId) !== undefined) void run();
+    // Chỉ lúc mở.
+  }, []);
   const close = (): void => onClose(gone, false);
   const connect = (): void => {
     onClose(false, true);

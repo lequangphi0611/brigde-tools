@@ -103,7 +103,7 @@ describe("206 câu trang ngày", () => {
 });
 
 describe("207 câu và dáng sau hoàn tác", () => {
-  const undone = (undoneLines: number, uncertainLines = 0) => ({ available: true, undoneLines, undoneMinutes: undoneLines * 120, uncertainLines });
+  const undone = (undoneLines: number, uncertainLines = 0) => ({ available: true, undoneLines, undoneMinutes: undoneLines * 120, uncertainLines, openLines: 3 - undoneLines });
   const of = (patch: Partial<AutoLogResultDto>) => resultText({ ...base, loggedLines: 3, ...patch });
 
   it("hết thì không có tử/mẫu; một phần; có chưa rõ; dấu chưa rõ của lúc tự log là số khác", () => {
@@ -116,5 +116,15 @@ describe("207 câu và dáng sau hoàn tác", () => {
   it("trung tính; có lệnh xoá chưa rõ thì cảnh báo", () => {
     expect(resultTone({ ...base, undo: undone(3) }, false)).toBe("neutral");
     expect(resultTone({ ...base, undo: undone(1, 1) }, true)).toBe("warn");
+  });
+});
+
+describe("207 dòng chưa rõ đã tự quyết, chưa dòng nào hoàn tác", () => {
+  const r = { ...base, loggedLines: 3, leftLines: 0, undo: { available: true, undoneLines: 0, undoneMinutes: 0, uncertainLines: 0, openLines: 2 } };
+
+  it("giữ câu tự log, dáng trung tính; đang cảnh báo thì vẫn cảnh báo", () => {
+    expect(resultText(r)).toBe(resultText({ ...r, undo: null }));
+    expect(resultTone(r, false)).toBe("neutral");
+    expect(resultTone({ ...r, checkLines: 1 }, false)).toBe("warn");
   });
 });

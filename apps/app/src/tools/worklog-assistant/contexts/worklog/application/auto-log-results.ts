@@ -39,6 +39,8 @@ export interface AutoLogUndoDto {
   readonly undoneMinutes: number;
   /** Đã gửi lệnh xoá mà chưa rõ Jira đã xoá chưa. */
   readonly uncertainLines: number;
+  /** Số dòng còn để thử: chưa đụng tới và chưa rõ. Ít hơn `loggedLines` khi đã hoàn tác bớt hay người dùng đã tự quyết dòng chưa rõ. */
+  readonly openLines: number;
 }
 
 /** Kết quả cho trang ngày: thêm ticket mà Jira trả về sai ngày hay sai người. */
@@ -57,7 +59,7 @@ export function autoLogResultOf(run: AutoLogRun | null, logged: Pick<LoggedWorkl
   };
 }
 
-const undoOf = (c: LoggedUndoCounts, open: boolean): AutoLogUndoDto => ({ available: open && c.openLines > 0, undoneLines: c.undoneLines, undoneMinutes: c.undoneMinutes, uncertainLines: c.uncertainLines });
+const undoOf = (c: LoggedUndoCounts, open: boolean): AutoLogUndoDto => ({ available: open && c.openLines > 0, undoneLines: c.undoneLines, undoneMinutes: c.undoneMinutes, uncertainLines: c.uncertainLines, openLines: c.openLines });
 
 export interface AutoLogResultsDeps {
   readonly runs: Pick<AutoLogRunRepository, "of" | "unseen" | "dismiss">;

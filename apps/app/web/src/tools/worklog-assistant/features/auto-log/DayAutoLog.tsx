@@ -6,13 +6,13 @@ import styles from "./AutoLog.module.css";
 import { autoLogResultQueryKey, fetchAutoLogResult } from "./day-result-api.ts";
 import { isUndone, resultText, resultTone } from "./result-text.ts";
 import { undoCopy } from "./undo-copy.ts";
-import { targetOf } from "./undo-logic.ts";
+import { runChange, runKeyOf, targetOf } from "./undo-logic.ts";
 import { requestUndo } from "./undo-request.ts";
 
 interface DayAutoLogProps {
   readonly date: string;
-  /** Vừa có lần chạy mới khi trang đang mở: đọc lại dữ liệu của ngày. */
-  readonly onRun: () => void;
+  /** Kết quả đổi khi trang đang mở (lần chạy mới, hay vừa hoàn tác): đọc lại dữ liệu của ngày. */
+  readonly onRun: (change: "run" | "undo") => void;
   /** Ngày không còn dòng nháp nào. */
   readonly draftEmpty: boolean;
   /** Ngày đã đọc được và chưa có worklog nào. */
@@ -22,13 +22,12 @@ interface DayAutoLogProps {
 /** Kết quả lần tự log của ngày đang xem (206 D-7); còn cả sau khi đóng banner. Đọc lỗi hay chưa chạy thì không có gì. */
 export function DayAutoLog({ date, onRun, draftEmpty, noWorklogs }: DayAutoLogProps) {
   const { data } = useQuery({ queryKey: autoLogResultQueryKey(date), queryFn: ({ signal }) => fetchAutoLogResult(date, signal), retry: false });
-  const seen = useRef<number | null | undefined>(undefined);
+  const seen = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (data === undefined) return;
-    const id = data?.id ?? null;
-    const before = seen.current;
-    seen.current = id;
-    if (before !== undefined && id !== null && id !== before) onRun();
+    const change = runChange(seen.current, data);
+    seen.current = runKeyOf(data);
+    if (change !== null) onRun(change);
   }, [data, onRun]);
   if (!data) return null;
   const tone = resultTone(data, draftEmpty, noWorklogs);

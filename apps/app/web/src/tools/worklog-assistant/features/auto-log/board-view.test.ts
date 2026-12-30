@@ -136,7 +136,7 @@ describe("câu kết quả không nói sai (206)", () => {
     expect(of({ outcome: "uncertain", loggedLines: 1, uncertainLines: 1 })).toBe("Đã tự log 1 dòng, 1 dòng chưa rõ");
     expect(of({ outcome: "uncertain", loggedLines: 0, uncertainLines: 1 })).toBe("Tự log: 1 dòng chưa rõ đã ghi chưa");
     expect(of({ outcome: "partial", loggedLines: 1, stopped: "unauthorized" })).toBe("Đã tự log 1 dòng rồi mất kết nối Jira");
-    const undo = { available: true, undoneLines: 3, undoneMinutes: 360, uncertainLines: 0 };
+    const undo = { available: true, undoneLines: 3, undoneMinutes: 360, uncertainLines: 0, openLines: 0 };
     expect(of({ undo })).toBe("Đã hoàn tác 3 dòng tự log, 6h");
     expect(of({ outcome: "below_threshold", loggedLines: 0, missingMinutes: 30 })).toBe("Không tự log: còn thiếu 30m");
     expect(of({ outcome: "no_clean_line", loggedLines: 0, leftLines: 2 })).toBe("Không tự log: 2 dòng cần xem");
@@ -210,6 +210,6 @@ describe("207 bảng nháp nói app đã dừng (206f)", () => {
     for (const stopped of ["uncertain", "deadline", "storage", "interrupted"]) expect(text({ stopped })).toContain(", app đã dừng nên còn dòng chưa log");
     for (const patch of [{ stopped: null }, { stopped: "unreachable" }, { leftLines: 0 }]) expect(text(patch)).not.toContain("app đã dừng");
     expect(text({}, 0)).not.toContain("app đã dừng");
-    expect(text({ undo: { available: true, undoneLines: 1, undoneMinutes: 180, uncertainLines: 0 } })).toBe("Đã hoàn tác 1 dòng tự log, 3h");
+    expect(text({ undo: { available: true, undoneLines: 1, undoneMinutes: 180, uncertainLines: 0, openLines: 0 } })).toBe("Đã hoàn tác 1 dòng tự log, 3h");
   });
 });
