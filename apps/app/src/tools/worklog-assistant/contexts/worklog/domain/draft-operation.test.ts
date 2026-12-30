@@ -84,6 +84,16 @@ describe("applyDraftOperations (095 AC-11)", () => {
     expect(added([update(1, input(TODAY, "SM-1", 60, "Rõ hơn")), add(input(TODAY, "XY-9", 30, "Việc mới"))])).toEqual([false]);
   });
 
+  it("206: ticket đã gửi đi theo dấu chưa rõ khi AI sửa, viết lại hay gộp", () => {
+    const rows = [{ ...current[0]!, uncertain: true, uncertainTicket: "SM-7" }, current[1]!];
+    const sent = (ops: DraftOperation[]) => {
+      const r = applyDraftOperations(rows, visible, ops, ctx);
+      return r.ok && r.touched.filter((t) => t.entry.uncertain && t.change !== "deleted").map((t) => t.entry.uncertainTicket);
+    };
+    expect(sent([update(1, input(YESTERDAY, "XY-9", 30, "Đổi"))])).toEqual(["SM-7"]);
+    expect(sent([del(1), add(input(TODAY, "SM-1", 60, "Viết lại"))])).toEqual(["SM-7"]);
+  });
+
   it("update đổi ngày chạm cả hai ngày; dòng xếp cuối ngày đích; focusDate = ngày thao tác cuối", () => {
     const withYesterday = [...current, entry(3, YESTERDAY, 0)];
     const r = applyDraftOperations(withYesterday, new Set([1, 2, 3]), [update(1, input(YESTERDAY, "SM-1", 60, "Dòng 1"))], ctx);

@@ -79,9 +79,10 @@ type EntryRow = {
   date_guessed: number;
   held: number;
   uncertain: number;
+  uncertain_ticket: string | null;
 };
 
-const ENTRY_COLUMNS = "id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held, uncertain";
+const ENTRY_COLUMNS = "id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held, uncertain, uncertain_ticket";
 
 const entryOf = (row: EntryRow): DraftEntry => ({
   id: row.id,
@@ -96,6 +97,7 @@ const entryOf = (row: EntryRow): DraftEntry => ({
   dateGuessed: row.date_guessed === 1,
   held: row.held === 1,
   uncertain: row.uncertain === 1,
+  ...(row.uncertain_ticket === null ? {} : { uncertainTicket: row.uncertain_ticket }),
 });
 
 /** Bảng `worklog_draft_day`, `worklog_draft_entry` (migration 0025, 095 D-9; 0057, 202; 0058, 205; 0059, 206). */
@@ -131,21 +133,22 @@ export class SqliteDraftRepository implements DraftRepository {
 
   writeDays(ownerUserId: number, days: readonly DraftDayWrite[], at: string): number[][] {
     const update = this.db.raw.prepare(
-      "UPDATE worklog_draft_entry SET date = ?, position = ?, log_ticket = ?, work_ref = ?, duration_minutes = ?, description = ?, ticket_source = ?, ai_origin = ?, date_guessed = ?, held = ?, uncertain = ?, updated_at = ? WHERE id = ? AND owner_user_id = ?",
+      "UPDATE worklog_draft_entry SET date = ?, position = ?, log_ticket = ?, work_ref = ?, duration_minutes = ?, description = ?, ticket_source = ?, ai_origin = ?, date_guessed = ?, held = ?, uncertain = ?, uncertain_ticket = CASE WHEN ? = 1 THEN COALESCE(?, uncertain_ticket) END, updated_at = ? WHERE id = ? AND owner_user_id = ?",
     );
     const insert = this.db.raw.prepare(
-      "INSERT INTO worklog_draft_entry (owner_user_id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held, uncertain, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO worklog_draft_entry (owner_user_id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, date_guessed, held, uncertain, uncertain_ticket, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
     // Bước 1: sửa/thêm mọi dòng của mọi ngày trước (dòng đổi ngày đã mang ngày mới), rồi mới xoá phần còn lại của từng ngày.
     const ids = days.map((day) =>
       day.entries.map((e) => {
         const values = [day.date, e.position, e.logTicket, e.workRef, e.durationMinutes, e.description, e.ticketSource, aiOriginJson(e.aiOrigin), e.dateGuessed ? 1 : 0, e.held ? 1 : 0, e.uncertain ? 1 : 0] as const;
         if (e.id !== null) {
-          const changes = Number(update.run(...values, at, e.id, ownerUserId).changes);
+          const changes = Number(update.run(...values, e.uncertain ? 1 : 0, e.uncertainTicket ?? null, at, e.id, ownerUserId).changes);
           if (changes !== 1) throw new Error("dòng nháp không thuộc người này"); // bên gọi đã kiểm; lỗi lập trình → rollback
           return e.id;
         }
-        return Number(insert.run(ownerUserId, ...values, at, at).lastInsertRowid);
+        const sent = !e.uncertain ? null : e.uncertainTicket === undefined ? e.logTicket : e.uncertainTicket;
+        return Number(insert.run(ownerUserId, ...values, sent, at, at).lastInsertRowid);
       }),
     );
     const upsertVersion = this.db.raw.prepare(
@@ -167,9 +170,10 @@ export class SqliteDraftRepository implements DraftRepository {
     for (const id of entryIds) stmt.run(held ? 1 : 0, id, ownerUserId);
   }
 
-  setUncertain(ownerUserId: number, entryIds: readonly number[], uncertain: boolean): void {
-    const stmt = this.db.raw.prepare("UPDATE worklog_draft_entry SET uncertain = ? WHERE id = ? AND owner_user_id = ?");
-    for (const id of entryIds) stmt.run(uncertain ? 1 : 0, id, ownerUserId);
+  setUncertain(ownerUserId: number, entryIds: readonly number[], uncertain: boolean, sentTicket?: string | null): void {
+    // Không truyền ticket thì ticket đang có trên dòng là ticket đã gửi.
+    const stmt = this.db.raw.prepare(`UPDATE worklog_draft_entry SET uncertain = ?, uncertain_ticket = ${!uncertain ? "NULL" : sentTicket === undefined ? "log_ticket" : "?"} WHERE id = ? AND owner_user_id = ?`);
+    for (const id of entryIds) stmt.run(uncertain ? 1 : 0, ...(uncertain && sentTicket !== undefined ? [sentTicket] : []), id, ownerUserId);
   }
 
   setVersion(ownerUserId: number, date: VnDate, version: number, at: string): void {

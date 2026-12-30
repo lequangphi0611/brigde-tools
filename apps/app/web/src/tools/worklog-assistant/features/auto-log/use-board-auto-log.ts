@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { postHold } from "./api.ts";
+import { runHold } from "./hold-flow.ts";
 import { autoLogResultQueryKey, fetchAutoLogResult } from "./day-result-api.ts";
 import { boardAutoView, stayView, type StayView } from "./board-view.ts";
 import { useAutoLogPreview, useAutoLogSchedule, useSaveAutoLogSchedule } from "./use-auto-log.ts";
@@ -84,28 +85,20 @@ export function useBoardAutoLog({ date, version, settled, save, waitingBatch, un
     busy.current = true;
     setHolding(true);
     setHoldError(null);
-    const later = () => new Promise<void>((resume) => setTimeout(resume, HOLD_RETRY_MS));
     try {
-      // App đang log: đợi rồi làm lại, không báo lỗi.
-      while (current.current === date) {
-        if (!(await save())) {
-          if (!waitingBatch()) return;
-          await later();
-          continue;
-        }
-        const ids = pick();
-        if (ids.length === 0) return;
-        const outcome = await postHold(date, ids, held);
-        if (outcome === "batch") {
-          await later();
-          continue;
-        }
-        if (outcome === "ok") mark(ids, held);
-        await reread(date);
-        if (outcome === "ok") session.changed();
-        else setHoldError({ date, held });
-        return;
-      }
+      const done = await runHold({
+        alive: () => current.current === date,
+        save,
+        waitingBatch,
+        pick,
+        post: (ids) => postHold(date, ids, held),
+        wait: () => new Promise<void>((resume) => setTimeout(resume, HOLD_RETRY_MS)),
+      });
+      if (done === null) return;
+      if (done.outcome === "ok") mark(done.ids, held);
+      await reread(date);
+      if (done.outcome === "ok") session.changed();
+      else setHoldError({ date, held });
     } finally {
       busy.current = false;
       setHolding(false);

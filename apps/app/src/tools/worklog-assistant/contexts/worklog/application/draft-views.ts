@@ -22,6 +22,8 @@ export interface DraftEntryView {
   readonly uncertain?: true;
   /** (206) Link ticket của dòng chưa rõ, để người dùng kiểm trên Jira; chỉ khi có ticket và đã đặt địa chỉ. */
   readonly issueUrl?: string;
+  /** (206) Ticket đã gửi (ticket của `issueUrl`); "Hoàn tác" gửi lại nó. */
+  readonly uncertainTicket?: string;
 }
 
 /** Nháp một ngày gửi trình duyệt (`GET /drafts`, `PUT /drafts/:date`). */
@@ -37,8 +39,9 @@ export interface DraftDayView {
 export type IssueUrlOf = (ticket: string) => string | null;
 
 export function draftEntryViewOf(e: DraftEntry, issueUrlOf?: IssueUrlOf): DraftEntryView {
-  const url = e.uncertain && e.logTicket !== null ? (issueUrlOf?.(e.logTicket) ?? null) : null;
-  return { ...(url === null ? {} : { issueUrl: url }), id: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description, ticketSource: e.ticketSource, fromAi: e.aiOrigin !== null, ...(e.dateGuessed ? { dateGuessed: true as const } : {}), ...(e.held ? { held: true as const } : {}), ...(e.uncertain ? { uncertain: true as const } : {}) };
+  const sent = e.uncertain ? (e.uncertainTicket ?? null) : null;
+  const url = sent === null ? null : (issueUrlOf?.(sent) ?? null);
+  return { ...(sent === null ? {} : { uncertainTicket: sent }), ...(url === null ? {} : { issueUrl: url }), id: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description, ticketSource: e.ticketSource, fromAi: e.aiOrigin !== null, ...(e.dateGuessed ? { dateGuessed: true as const } : {}), ...(e.held ? { held: true as const } : {}), ...(e.uncertain ? { uncertain: true as const } : {}) };
 }
 
 /** Dòng bảng worklog đã log gửi trình duyệt (113 D-4): khoá `description` chỉ có khi khác `null`. */

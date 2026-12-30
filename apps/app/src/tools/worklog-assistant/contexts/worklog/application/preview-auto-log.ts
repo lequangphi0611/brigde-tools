@@ -15,6 +15,7 @@ import { allDaysOff } from "./days-off.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
 import type { JiraReadCache } from "./jira-read-cache.ts";
+import type { LogBatchGate } from "./log-batch-gate.ts";
 import type { LoggedWorklogRepository } from "./logged-worklog-repository.port.ts";
 import type { ReadMyWorklogs } from "./read-my-worklogs.ts";
 import type { ReadTicketTitles } from "./read-ticket-titles.ts";
@@ -70,6 +71,7 @@ export interface PreviewAutoLogDeps {
   readonly cache: Pick<JiraReadCache, "dayOf" | "ticketsOf" | "failedRecently" | "recordFailure" | "forget">;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
+  readonly gate?: Pick<LogBatchGate, "publishedVersion">;
 }
 
 /** Ngày sẽ tự log nếu không gì đổi: đủ dữ liệu để xét từng dòng và để biết còn phải hỏi Jira điều gì. */
@@ -112,6 +114,12 @@ export class PreviewAutoLog {
   }
 
   /** Dựng câu trả lời từ dữ liệu đang có, không gọi Jira. `due: null` = có hỏi Jira cũng không đổi kết luận. */
+  /** Cùng phiên bản với `GET /drafts`: lô đang chạy thì là phiên bản trước lô. */
+  private publishedVersion(userId: number, date: VnDate): number {
+    const version = this.deps.drafts.versionsOf(userId, [date]).get(date) ?? 0;
+    return this.deps.gate?.publishedVersion(userId, date, version) ?? version;
+  }
+
   private compute(userId: number, date: VnDate): { readonly preview: AutoLogPreviewDto; readonly due: Due | null } {
     const now = this.deps.clock.now();
     const today = vnDateOf(now);
@@ -122,7 +130,7 @@ export class PreviewAutoLog {
         run: row,
         failures: row?.status === "done" ? this.deps.runs.failuresOf(row.id) : [],
         daysOff: allDaysOff(this.deps.dayOffs, userId, today),
-        version: this.deps.drafts.versionsOf(userId, [date]).get(date) ?? 0,
+        version: this.publishedVersion(userId, date),
         entries: this.deps.drafts.entriesOfDates(userId, [date]),
       };
     });

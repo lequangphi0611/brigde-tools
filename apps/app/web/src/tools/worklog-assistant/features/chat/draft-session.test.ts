@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DraftDayDto, DraftDayPayload, DraftEntryDto, SaveDraftOutcome } from "./api.ts";
+import type { AppRun } from "../auto-log/index.ts";
 import { isDirty } from "./board-logic.ts";
 import { BATCH_RETRY_MS, createDraftSession, hasUnsaved, IDLE_SAVE_MS, SAVE_TIMEOUT_MS, SAVING_SHOWN_AFTER_MS } from "./draft-session.ts";
 
@@ -21,7 +22,7 @@ function setup() {
   const puts: Array<{ payload: DraftDayPayload; reply: (o: SaveDraftOutcome) => Promise<void>; ok: () => Promise<void> }> = [];
   let nextId = 3;
   /** Bản mà `GET /drafts` sẽ trả (dùng khi 409 sau lần mất phản hồi). */
-  const server: { day: DraftDayDto | null; reads: number; run: string | null } = { day: null, reads: 0, run: null };
+  const server: { day: DraftDayDto | null; reads: number; run: AppRun } = { day: null, reads: 0, run: null };
   const session = createDraftSession({
     read: async () => {
       server.reads += 1;
@@ -676,6 +677,8 @@ describe("app tự log lúc bảng mở (206)", () => {
   const CONFLICT: SaveDraftOutcome = { kind: "version_conflict", version: 2 };
   const after = (...entries: DraftEntryDto[]): DraftDayDto => ({ ...DAY, version: 2, entries });
 
+  const ran = (loggedLines: number, version = 2): AppRun => ({ run: "done:x", version, loggedLines });
+
   /** Người dùng đang sửa dòng 2 và vừa thêm một dòng thì app log. */
   async function editing() {
     const h = setup();
@@ -720,7 +723,7 @@ describe("app tự log lúc bảng mở (206)", () => {
 
   it("409 do app vừa log: bỏ dòng đã log, giữ dòng vừa thêm và chữ đang sửa, không xung đột", async () => {
     const { puts, state, server, added } = await editing();
-    server.run = "done:x";
+    server.run = ran(1);
     server.day = after(entry(2, "SM-2", "b"));
     await puts[0]!.reply(CONFLICT);
     expect(state().board.conflict).toBeNull();
@@ -730,7 +733,7 @@ describe("app tự log lúc bảng mở (206)", () => {
 
   it("dòng đã log mà đang sửa dở: bỏ đi, không gửi lại thành dòng mới", async () => {
     const { puts, state, server } = await editing();
-    server.run = "done:x";
+    server.run = ran(1);
     server.day = after(entry(1, "SM-1", "a"));
     await puts[0]!.reply(CONFLICT);
     expect(state().openKey).toBeNull();
@@ -742,7 +745,7 @@ describe("app tự log lúc bảng mở (206)", () => {
     session.noteAppRun(DATE, null);
     session.remove("e1");
     session.undo();
-    server.run = "done:x";
+    server.run = ran(1);
     server.day = after(entry(2, "SM-2", "b"));
     await puts[0]!.reply(CONFLICT);
     expect(puts).toHaveLength(1);
@@ -759,7 +762,7 @@ describe("app tự log lúc bảng mở (206)", () => {
 
   it("app vừa log nhưng nơi khác cũng sửa nội dung: vẫn là xung đột", async () => {
     const { puts, state, server } = await editing();
-    server.run = "done:x";
+    server.run = ran(1);
     server.day = after(entry(2, "SM-2", "tab khác sửa"));
     await puts[0]!.reply(CONFLICT);
     expect(state().board.conflict).toEqual({ version: 2 });
@@ -775,5 +778,108 @@ describe("app tự log lúc bảng mở (206)", () => {
     expect(state().board.rows[0]!.uncertain).toBe(false);
     await puts[0]!.reply({ kind: "ok", changed: true, day: { ...DAY, version: 3, entries: [{ ...entry(1, "SM-1", "a"), uncertain: true }, entry(2, "SM-2", "b1")] } });
     expect(state().board.rows[0]!.uncertain).toBe(false);
+  });
+
+  it("lần lưu mất phản hồi rồi app log: không coi là app log, không gửi lại dòng thành dòng mới", async () => {
+    const { session, puts, state, server } = setup();
+    session.add();
+    session.edit(state().openKey!, "description", "N");
+    session.close();
+    await puts[0]!.reply({ kind: "app_error" });
+    server.run = ran(2, 3);
+    server.day = { ...DAY, version: 3, entries: [entry(2, "SM-2", "b")] };
+    session.retry();
+    await puts[1]!.reply({ kind: "version_conflict", version: 3 });
+    expect(state().board.conflict).toEqual({ version: 3 });
+    expect(puts).toHaveLength(2);
+  });
+
+  it("dòng Hoàn tác mà server còn (app không log nó): nhận lại id, dấu chưa rõ và giữ; chữ giữ nguyên", async () => {
+    const { session, puts, state, server } = setup();
+    session.remove("e1");
+    await puts[0]!.reply(BATCH);
+    session.undo();
+    server.run = ran(1);
+    server.day = after({ ...entry(1, "SM-1", "a"), uncertain: true, held: true, uncertainTicket: "SM-1" });
+    await puts[1]!.reply(CONFLICT);
+    expect(state().board.rows).toMatchObject([{ id: 1, description: "a", uncertain: true, held: true, uncertainTicket: "SM-1" }]);
+    expect(puts.slice(2).flatMap((p) => p.payload.entries.map((e) => e.id))).not.toContain(null);
+  });
+
+  it("form đã nhận bản sau lần log: tab khác xoá dòng sau đó vẫn là xung đột", async () => {
+    const { session, puts, state, server } = setup();
+    session.adopt({ ...DAY, version: 2, entries: [entry(2, "SM-2", "b"), entry(4, "SM-4", "d")] });
+    session.noteAppRun(DATE, ran(1));
+    session.toggle("e2");
+    session.edit("e2", "description", "b sửa");
+    session.close();
+    server.run = ran(1, 3);
+    server.day = { ...DAY, version: 3, entries: [entry(4, "SM-4", "d")] };
+    await puts[0]!.reply({ kind: "version_conflict", version: 3 });
+    expect(state().board.conflict).toEqual({ version: 3 });
+  });
+
+  it("số dòng bị bớt không khớp lần log, hay lần chạy không log dòng nào: xung đột", async () => {
+    for (const loggedLines of [0, 2]) {
+      const { puts, state, server } = await editing();
+      server.run = ran(loggedLines);
+      server.day = after(entry(2, "SM-2", "b"));
+      await puts[0]!.reply(CONFLICT);
+      expect(state().board.conflict).toEqual({ version: 2 });
+    }
+  });
+
+  it("từng thấy app đang chạy thì form có thể đã đọc giữa chừng: bớt ít hơn số đã log vẫn nhận", async () => {
+    const { session, puts, state, server } = await editing();
+    session.noteAppRun(DATE, "running");
+    server.run = ran(3);
+    server.day = after(entry(2, "SM-2", "b"));
+    await puts[0]!.reply(CONFLICT);
+    expect(state().board.conflict).toBeNull();
+  });
+
+  it("409 mà app còn đang chạy: chưa kết luận, đợi rồi lưu lại", async () => {
+    const { puts, state, server } = await editing();
+    server.run = "running";
+    await puts[0]!.reply(CONFLICT);
+    expect(state()).toMatchObject({ waitingBatch: true, failure: null });
+    expect(state().board.conflict).toBeNull();
+    await vi.advanceTimersByTimeAsync(BATCH_RETRY_MS);
+    expect(puts).toHaveLength(2);
+  });
+
+  it("dòng đang sửa dở bị bỏ vì app đã log bản cũ thì nói một câu; gõ tiếp thì hết", async () => {
+    const { session, puts, state, server } = await editing();
+    server.run = ran(1);
+    server.day = after(entry(1, "SM-1", "a"));
+    await puts[0]!.reply(CONFLICT);
+    expect(state().dropped).toBe(2);
+    expect(state().announce).toMatchObject({ kind: "logged_old", no: 2 });
+    session.add();
+    expect(state().dropped).toBeNull();
+  });
+
+  it("dòng Hoàn tác (chưa có id) đang mở mà app đã log: đóng hẳn", async () => {
+    const { session, puts, state, server } = setup();
+    session.remove("e1");
+    await puts[0]!.reply(BATCH);
+    session.undo();
+    session.toggle(state().board.rows[0]!.key);
+    server.run = ran(1);
+    server.day = after(entry(2, "SM-2", "b"));
+    await puts[1]!.reply(CONFLICT);
+    expect(state().openKey).toBeNull();
+  });
+
+  it("thoát sớm vì ô sai thì hạ cờ đợi app log", async () => {
+    const { session, puts, state } = setup();
+    session.toggle("e1");
+    session.edit("e1", "description", "a1");
+    const first = session.flush(null, true, false, true);
+    await puts[0]!.reply(BATCH);
+    await first;
+    session.edit("e1", "duration", "abc");
+    await expect(session.flush(null, true, false, true)).resolves.toBe(false);
+    expect(state().waitingBatch).toBe(false);
   });
 });

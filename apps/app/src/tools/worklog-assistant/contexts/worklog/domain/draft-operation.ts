@@ -111,6 +111,10 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
   });
   const unsureTickets = new Set(reworked.map((e) => e.logTicket));
   const unsureDates = new Set(reworked.map((e) => e.date));
+  // Ticket đã gửi đi theo dấu: của dòng viết lại cùng ticket, không thì cùng ngày.
+  const sentOf = (ticket: string | null, date: VnDate): { uncertainTicket: string | null } => ({
+    uncertainTicket: (reworked.find((e) => e.logTicket === ticket) ?? reworked.find((e) => e.date === date))?.uncertainTicket ?? null,
+  });
 
   for (const [index, op] of ops.entries()) {
     if (op.op !== "add" && (!visibleIds.has(op.entryId) || !state.has(op.entryId))) return { ok: false, error: "unknown_entry", index };
@@ -131,7 +135,7 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
     const fresh = ticketSourceOf(value.logTicket, ctx);
     if (op.op === "add") {
       tempId -= 1;
-      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin, dateGuessed, held: false, uncertain: unsureTickets.has(value.logTicket) || unsureDates.has(date) });
+      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin, dateGuessed, held: false, ...(unsureTickets.has(value.logTicket) || unsureDates.has(date) ? { uncertain: true, ...sentOf(value.logTicket, date) } : { uncertain: false }) });
       touch(tempId, date);
     } else {
       const before = state.get(op.entryId)!;
@@ -139,7 +143,7 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
       const position = before.date === date ? before.position : nextPosition(date);
       // 099 D-2: AI sửa dòng đã có nguồn gốc AI → giữ đề xuất đầu tiên; các trường gốc vẫn là của lần sửa này (G3 không đổi nghĩa).
       const updatedOrigin: AiOrigin = before.aiOrigin === null ? aiOrigin : { ...aiOrigin, firstProposal: firstProposalOf(before.aiOrigin) };
-      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin, dateGuessed, held: before.held, uncertain: before.uncertain || unsureTickets.has(value.logTicket) });
+      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin, dateGuessed, held: before.held, ...(before.uncertain ? { uncertain: true, uncertainTicket: before.uncertainTicket ?? null } : unsureTickets.has(value.logTicket) ? { uncertain: true, ...sentOf(value.logTicket, date) } : { uncertain: false }) });
       touch(op.entryId, before.date);
       touch(op.entryId, date);
     }

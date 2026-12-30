@@ -36,7 +36,8 @@ export interface DraftRepository {
   /** (206) Số dòng của một ngày; không đọc nội dung nên vẫn đếm được khi có dòng hỏng. */
   countOf(ownerUserId: number, date: VnDate): number;
   /** (206) Đặt dấu chưa rõ đã ghi lên Jira cho các dòng của người này. Như `setHeld`: không đổi phiên bản hay `updated_at` của ngày. */
-  setUncertain(ownerUserId: number, entryIds: readonly number[], uncertain: boolean): void;
+  /** `sentTicket`: ticket đã gửi; vắng = ticket đang có trên dòng. Bỏ dấu thì bỏ luôn ticket. */
+  setUncertain(ownerUserId: number, entryIds: readonly number[], uncertain: boolean, sentTicket?: string | null): void;
   /** (206) Lần cuối nội dung nháp của ngày đổi (ISO UTC), kể cả khi app gửi một dòng của ngày lên Jira; ngày chưa từng có nháp → `null`. */
   savedAtOf(ownerUserId: number, date: VnDate): string | null;
   /**

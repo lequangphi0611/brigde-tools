@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AutoLogSummary } from "../../shared/auto-log-result.ts";
 import type { AutoLogPreviewDto, AutoLogScheduleDto } from "./api.ts";
 import { boardAutoView, stayView, type BoardAutoInput } from "./board-view.ts";
-import { resultText } from "./result-text.ts";
+import { resultText, resultTone } from "./result-text.ts";
 import type { PreviewSnapshot } from "./preview-session.ts";
 
 const schedule: AutoLogScheduleDto = {
@@ -168,5 +168,16 @@ describe("chữ chưa lưu lúc sắp tự log (206)", () => {
     expect(view({ unsavedRow: 2, preview: snapshot({ state: "waiting_idle" }) })!.state).toBe("unsaved_error");
     expect(view({ unsavedRow: 2, preview: snapshot({ state: "off" }), schedule: { ...schedule, enabled: false } })!.state).toBe("off");
     expect(view({ unsavedRow: 2, preview: snapshot({ state: "running" }) })!.state).toBe("running");
+  });
+});
+
+describe("dáng của kết quả ở trang ngày (206)", () => {
+  const of = (patch: Partial<AutoLogSummary>, empty: boolean) => resultTone({ loggedLines: 1, leftLines: 0, uncertainLines: 1, checkLines: 0, ...patch } as AutoLogSummary, empty);
+
+  it("không còn dòng nháp thì không vàng nữa; lệch ngày, lệch người vẫn vàng; xong trọn thì xanh", () => {
+    expect(of({}, false)).toBe("warn");
+    expect(of({}, true)).toBe("neutral");
+    expect(of({ checkLines: 1 }, true)).toBe("warn");
+    expect(of({ uncertainLines: 0 }, false)).toBe("ok");
   });
 });

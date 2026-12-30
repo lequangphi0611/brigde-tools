@@ -2600,6 +2600,16 @@ describe("206 /drafts/confirm-not-logged, /auto-log/result*", () => {
   };
   beforeEach(() => fx.clock.set("2026-12-30T03:00:00Z"));
 
+  it("206: ticket đã gửi chỉ nhận khoá ticket, cùng uncertain, trên dòng mới; không nhận địa chỉ", async () => {
+    const line = { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" };
+    const put = async (entry: Record<string, unknown>) => (await ask("PUT", `/drafts/${DAY}`, { baseVersion: 0, entries: [{ id: null, ...line, ...entry }] }))[0];
+    expect(await put({ uncertain: true, uncertainTicket: "https://x.test/browse/SM-1" })).toBe(400);
+    expect(await put({ uncertain: true, uncertainTicket: "../SM-1" })).toBe(400);
+    expect(await put({ uncertainTicket: "SM-1" })).toBe(400);
+    expect(await put({ uncertain: true, issueUrl: "https://x.test/browse/SM-1" })).toBe(400);
+    expect(await put({ uncertain: true, uncertainTicket: "SM-9" })).toBe(200);
+  });
+
   it("xác nhận dòng chưa rõ là chưa có trên Jira; dòng mới mang dấu được, dòng đã có thì không", async () => {
     const line = { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" };
     await ask("PUT", `/drafts/${DAY}`, { baseVersion: 0, entries: [{ id: null, ...line, uncertain: true }, { id: null, ...line }] });

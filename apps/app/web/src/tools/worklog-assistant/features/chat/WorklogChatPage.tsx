@@ -16,7 +16,7 @@ import { BoardMoveDialog, type BoardMoveResult } from "./BoardMoveDialog.tsx";
 import { SINGLE_COLUMN_QUERY, takeBoardFocus } from "./board-focus.ts";
 import { boardNav, boardProblem, boardTotalView, chatFocusDate } from "./board-logic.ts";
 import { chatTextStore } from "./chat-text-store.ts";
-import { copy } from "./chat-copy.ts";
+import { confirmErrorText, copy } from "./chat-copy.ts";
 import { aiNoticeView, canSend, composerLocked, countView, turnErrorView, type AiNoticeReason, type TurnErrorView } from "./chat-logic.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { DraftBoard } from "./DraftBoard.tsx";
@@ -244,17 +244,24 @@ export function WorklogChatPage() {
   });
   // 206: app tự log lúc bảng mở (tín hiệu làm nhìn trước đọc lại): đọc lại nháp; có kết quả mới thì đọc lại khối Đã log đúng một lần.
   const seenRun = useRef<{ readonly date: string; readonly run: string | null } | null>(null);
+  const baseVersion = useRef<number | null>(null);
+  baseVersion.current = board.state?.board.base?.version ?? null;
   useEffect(() => {
     const preview = auto.preview;
     if (preview === null || preview.date !== boardDate) return;
-    const run = appRunOf(preview);
-    session.noteAppRun(preview.date, run);
+    const appRun = appRunOf(preview);
+    session.noteAppRun(preview.date, appRun);
+    const run = appRun === null || appRun === "running" ? appRun : appRun.run;
     const before = seenRun.current;
     seenRun.current = { date: preview.date, run };
-    if (before === null || before.date !== preview.date || before.run === run || run === null) return;
+    if (run === null) return;
+    const changed = before !== null && before.date === preview.date && before.run !== run;
+    // Lần log xong trước khi nhìn trước đầu tiên về: form còn ở bản cũ hơn thì cũng đọc lại.
+    const behind = baseVersion.current !== null && preview.version > baseVersion.current;
+    if (!changed && !behind) return;
     void client.invalidateQueries({ queryKey: draftDayQueryKey(preview.date), exact: true });
     void client.invalidateQueries({ queryKey: pendingDraftsQueryKey, exact: true });
-    if (run !== "running") logged.retry();
+    if (changed && run !== "running") logged.retry();
   }, [auto.preview, boardDate, session, client, logged.retry]);
 
   // 206: "Chưa có, giữ để log".
@@ -263,7 +270,7 @@ export function WorklogChatPage() {
   const onNotLogged = async (key: string) => {
     if (boardDate === null) return;
     setConfirming({ key, error: null });
-    const fail = (kind: "batch" | "changed" | "failed") => setConfirming({ key, error: copy.board.uncertain.failed[kind] });
+    const fail = (kind: "batch" | "changed" | "failed") => setConfirming({ key, error: confirmErrorText(kind) });
     // Dòng vừa "Hoàn tác" chưa có id: lưu trước.
     if (!(await saveFirst())) return fail("failed");
     const id = entryIdOf(session.get(), key);

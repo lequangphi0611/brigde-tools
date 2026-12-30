@@ -87,6 +87,7 @@ function logBatchFixture() {
 import type { JiraGateway } from "../../../shared/ports/jira-gateway.port.ts";
 import type { AiOrigin } from "../domain/worklog-draft.ts";
 import { LogBatchGate } from "./log-batch-gate.ts";
+import { GetDraftDay, SaveDraftDay } from "./save-draft-day.ts";
 import { DraftBatchWriter, LOG_BATCH_CALL_TIMEOUT_MS, LOG_BATCH_DEADLINE_MS, type DraftBatchWriterDeps } from "./draft-batch-writer.ts";
 import { LogDraftBatch, type LogDraftBatchDeps } from "./log-draft-batch.ts";
 
@@ -721,5 +722,62 @@ describe("206 AC-9, ADR-0077 mục 5: ý định ghi và dấu chưa rõ, cả k
     const ids = s0.seed(LB.TODAY, [{}]);
     expect(await s.useCase.log(LB.MAI, command(ids))).toMatchObject({ ok: true, result: { stopped: "storage", results: [{ status: "not_attempted" }] } });
     expect(s.stats().worklogWrites).toBe(0);
+  });
+});
+
+describe("206: đọc nháp giữa lô và ticket đã gửi của dòng chưa rõ", () => {
+  const rulesPort = { current: () => LB_RULES };
+
+  it("bản đọc giữa lô mang phiên bản trước lô: lưu theo nó sau lô là version_conflict, không unknown_entry, không dựng lại dòng đã log", async () => {
+    const s = setup();
+    await s.connect();
+    const [a, b] = s.seed(LB.TODAY, [{ description: "a" }, { description: "b" }]) as [number, number];
+    const deps = { drafts: s.drafts, rules: rulesPort, unitOfWork: s.unitOfWork, clock: s.clock, batchGate: s.gate };
+    const read = () => {
+      const r = new GetDraftDay(deps).read(LB.MAI, LB.TODAY);
+      if (!r.ok) throw new Error("read");
+      return r;
+    };
+    const during: ReturnType<typeof read>[] = [];
+    const add = s.fake.addWorklog.bind(s.fake);
+    s.fake.addWorklog = async (...args) => {
+      during.push(read());
+      return add(...args);
+    };
+    await s.useCase.log(LB.MAI, { days: [{ date: LB.TODAY, version: 1 }], entryIds: [a, b] });
+    expect(during.map((d) => [d.version, d.entries.map((e) => e.id)])).toEqual([[1, [a, b]], [1, [b]]]);
+    expect(read()).toMatchObject({ version: 2, entries: [] });
+    const stale = during[1]!;
+    const save = new SaveDraftDay(deps).save(LB.MAI, LB.TODAY, { baseVersion: stale.version, entries: stale.entries.map((e) => ({ id: e.id, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description })) });
+    expect(save).toEqual({ ok: false, error: "version_conflict", current: { version: 2 } });
+  });
+
+  it("dấu chưa rõ giữ ticket đã gửi qua lần sửa; Jira từ chối lần gửi lại thì trả về ticket cũ", async () => {
+    const s = setup();
+    await s.connect();
+    const [a] = s.seed(LB.TODAY, [{}]) as [number];
+    const entry = () => s.drafts.entryOf(LB.MAI, a)!;
+    const issueUrlOf = (k: string) => `${LB.URL}/browse/${k}`;
+    const deps = { drafts: s.drafts, rules: rulesPort, unitOfWork: s.unitOfWork, clock: s.clock, issueUrlOf };
+    s.fake.setWrites(LB.T_MAI, { steps: [{ unreachable: "timeout" }, { status: 400 }] });
+    await s.useCase.log(LB.MAI, { days: [{ date: LB.TODAY, version: 1 }], entryIds: [a] });
+    const saved = new SaveDraftDay(deps).save(LB.MAI, LB.TODAY, { baseVersion: 2, entries: [{ id: a, logTicket: "SM-2", workRef: null, durationMinutes: 60, description: "đổi" }] });
+    expect(saved.ok && saved.entries[0]).toMatchObject({ logTicket: "SM-2", uncertain: true, uncertainTicket: "SM-1", issueUrl: `${LB.URL}/browse/SM-1` });
+    await s.useCase.log(LB.MAI, { days: [{ date: LB.TODAY, version: 3 }], entryIds: [a] });
+    expect(entry()).toMatchObject({ uncertain: true, uncertainTicket: "SM-1" });
+  });
+
+  it("dấu cũ không có ticket thì không có link; xác nhận chưa có thì bỏ cả ticket", async () => {
+    const s = setup();
+    await s.connect();
+    const [a] = s.seed(LB.TODAY, [{ uncertain: true, uncertainTicket: null }]) as [number];
+    const get = () => new GetDraftDay({ drafts: s.drafts, unitOfWork: s.unitOfWork, clock: s.clock, issueUrlOf: (k) => `u/${k}` }).read(LB.MAI, LB.TODAY);
+    const before = get();
+    expect(before.ok && before.entries[0]).toMatchObject({ uncertain: true });
+    expect(before.ok && ["issueUrl" in before.entries[0]!, "uncertainTicket" in before.entries[0]!]).toEqual([false, false]);
+    s.drafts.setUncertain(LB.MAI, [a], true);
+    expect(s.drafts.entryOf(LB.MAI, a)!.uncertainTicket).toBe("SM-1");
+    s.drafts.setUncertain(LB.MAI, [a], false);
+    expect("uncertainTicket" in s.drafts.entryOf(LB.MAI, a)!).toBe(false);
   });
 });

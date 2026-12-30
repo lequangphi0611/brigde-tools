@@ -10,6 +10,7 @@ import { firstProposalOf, type AiOrigin, type DraftEntry, type DraftRuleRow, typ
 import type { DraftRepository } from "./draft-repository.port.ts";
 import type { EditExampleRepository } from "./edit-example-repository.port.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
+import type { LogBatchGate } from "./log-batch-gate.ts";
 import { jiraLine } from "./jira-line.ts";
 import type { LoggedWorklogRepository, LogTrigger } from "./logged-worklog-repository.port.ts";
 import type { RuleSetVersionReader } from "./rule-set-version-reader.port.ts";
@@ -73,6 +74,8 @@ export interface DraftBatchWriterDeps {
   /** (099 D-5) Bảng của phiên bản đề xuất đầu tiên, đọc trước vòng ghi Jira. */
   readonly ruleVersions: Pick<RuleSetVersionReader, "of">;
   readonly shortDays: Pick<ShortDayTracker, "invalidate">;
+  /** 206: trong lúc lô chạy, người đọc nháp chỉ thấy phiên bản trước lô. Composition root luôn nối. */
+  readonly gate?: Pick<LogBatchGate, "hideVersion">;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   readonly log: (line: string) => void;
@@ -159,6 +162,8 @@ export class DraftBatchWriter {
       // Ý định ghi lưu trước lần gửi (206 AC-9, AC-10): app tắt lúc đang gửi thì dòng còn mang dấu chưa rõ. Phiên bản ngày tăng cùng lúc (một lần mỗi
       // ngày mỗi lô), nên hộp xác nhận mở từ trước lần gửi này không gửi lại được dòng mà nó chưa biết là chưa rõ.
       const next = (versions.get(entry.date) ?? 0) + 1;
+      // Bản đọc giữa lô mang phiên bản cũ, nên lưu theo nó sau lô luôn là `version_conflict` dù phiên bản chỉ tăng một lần.
+      this.deps.gate?.hideVersion(userId, entry.date, versions.get(entry.date) ?? 0);
       try {
         const at = this.deps.clock.now().toISOString();
         this.deps.unitOfWork.run(() => {
@@ -275,7 +280,8 @@ export class DraftBatchWriter {
   private forgetIntent(userId: number, batchId: number, entry: LoggableEntry): boolean {
     try {
       this.deps.unitOfWork.run(() => {
-        if (!entry.uncertain) this.deps.drafts.setUncertain(userId, [entry.id], false);
+        // Dòng vốn đã chưa rõ: lần gửi này không ghi, ticket cần kiểm vẫn là của lần trước.
+        this.deps.drafts.setUncertain(userId, [entry.id], entry.uncertain, entry.uncertainTicket ?? null);
         this.deps.logged.setSending(batchId, null);
       });
       return true;

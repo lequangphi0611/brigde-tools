@@ -182,8 +182,10 @@ export async function postHold(date: string, entryIds: readonly number[], held: 
   return r?.status === 409 && isObject(r.json) && r.json.error === "batch_in_progress" ? "batch" : "failed";
 }
 
-/** Lần tự log mà bản nhìn trước đang thấy: `"running"`, `"done:<lúc chạy>"`; `null` = chưa log gì. */
-export function appRunOf(preview: AutoLogPreviewDto): string | null {
+/** Lần tự log mà bản nhìn trước đang thấy; `null` = chưa log gì. `version`: phiên bản nháp lúc trả lời. */
+export type AppRun = "running" | { readonly run: string; readonly version: number; readonly loggedLines: number } | null;
+
+export function appRunOf(preview: AutoLogPreviewDto): AppRun {
   if (preview.state === "running") return "running";
-  return preview.state === "done" && preview.result !== undefined ? `done:${preview.result.ranAt}` : null;
+  return preview.state === "done" && preview.result !== undefined ? { run: preview.result.ranAt, version: preview.version, loggedLines: preview.result.loggedLines } : null;
 }

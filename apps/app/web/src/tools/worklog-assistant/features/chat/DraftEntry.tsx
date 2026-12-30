@@ -306,7 +306,7 @@ export function DraftEntry(props: DraftEntryProps) {
       {row.uncertain === true ? (
         <UncertainNote
           key="uncertain"
-          jira={row.issueUrl && row.savedTicket !== null ? { ticket: row.savedTicket, href: row.issueUrl } : null}
+          jira={row.issueUrl && row.uncertainTicket ? { ticket: row.uncertainTicket, href: row.issueUrl } : null}
           busy={props.confirming}
           error={props.confirmError}
           onLogged={() => session.remove(row.key)}

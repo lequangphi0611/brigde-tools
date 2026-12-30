@@ -36,6 +36,7 @@ export interface BoardRow extends RowText {
   readonly uncertain?: boolean;
   /** 206: link ticket đã gửi mà chưa rõ, chỉ có khi `uncertain`. */
   readonly issueUrl?: string | null;
+  readonly uncertainTicket?: string | null;
   /** Dòng dựng lại bằng "Hoàn tác": id của dòng đã xoá, để không gửi lại dòng app vừa log thành dòng mới. */
   readonly was?: number;
   /** Ô Giờ đã rời một lần (hoặc đã tới lúc lưu): lỗi phía client hiện từ đó. */
@@ -77,7 +78,7 @@ export type BoardAction =
   /** Hoàn tác lần sửa: trả chữ của dòng về như cũ. */
   | { readonly type: "revert"; readonly key: string; readonly text: RowText }
   /** Hoàn tác lần xoá: dòng mới (id mới) đúng chỗ cũ. */
-  | { readonly type: "restore"; readonly index: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain">; readonly was?: number | null }
+  | { readonly type: "restore"; readonly index: number; readonly text: RowText; readonly marks?: Pick<BoardRow, "held" | "uncertain" | "uncertainTicket">; readonly was?: number | null }
   | { readonly type: "attempt" }
   /** 205: giữ hay bỏ giữ đã ghi lên app; áp ngay theo id kể cả khi form còn chữ chưa lưu. */
   | { readonly type: "mark"; readonly ids: readonly number[]; readonly held: boolean }
@@ -117,7 +118,7 @@ export function isDirty(state: BoardState): boolean {
   return rows.length !== saved.length || rows.some((r, i) => r.id !== saved[i]!.id || rowDirty(r));
 }
 
-const serverFields = (e: DraftEntryDto) => ({ id: e.id, savedTicket: e.logTicket, ticketSource: e.ticketSource, fromAi: e.fromAi, held: e.held === true, uncertain: e.uncertain === true, issueUrl: e.issueUrl ?? null });
+const serverFields = (e: DraftEntryDto) => ({ id: e.id, savedTicket: e.logTicket, ticketSource: e.ticketSource, fromAi: e.fromAi, held: e.held === true, uncertain: e.uncertain === true, issueUrl: e.issueUrl ?? null, uncertainTicket: e.uncertainTicket ?? null });
 
 const newRow = (key: string, text: RowText): BoardRow => ({ key, ...text, id: null, saved: null, savedTicket: null, ticketSource: null, fromAi: false, durationTouched: false });
 
@@ -203,7 +204,7 @@ export function withoutUncertain(day: DraftDayDto, ids: ReadonlySet<number>): Dr
     ...day,
     entries: day.entries.map((e) => {
       if (!ids.has(e.id)) return e;
-      const { uncertain: _uncertain, issueUrl: _url, ...rest } = e;
+      const { uncertain: _uncertain, issueUrl: _url, uncertainTicket: _sent, ...rest } = e;
       return rest;
     }),
   };
@@ -264,16 +265,19 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
     case "confirmed":
       return {
         ...state,
-        rows: state.rows.map((r) => ((r.id !== null && action.ids.includes(r.id)) || (r.id === null && r.was !== undefined && action.ids.includes(r.was)) ? { ...r, uncertain: false, issueUrl: null } : r)),
+        rows: state.rows.map((r) => ((r.id !== null && action.ids.includes(r.id)) || (r.id === null && r.was !== undefined && action.ids.includes(r.was)) ? { ...r, uncertain: false, issueUrl: null, uncertainTicket: null } : r)),
         base: state.base === null ? null : withoutUncertain(state.base, new Set(action.ids)),
       };
     case "logged": {
       const removed = new Set(action.removed);
       const server = new Map(action.day.entries.map((e) => [e.id, e]));
+      const taken = new Set(state.rows.flatMap((r) => (r.id === null ? [] : [r.id])));
       const rows = state.rows
         .filter((r) => !(r.id !== null ? removed.has(r.id) : r.was !== undefined && removed.has(r.was)))
         .map((r) => {
-          const entry = r.id === null ? undefined : server.get(r.id);
+          // Dòng "Hoàn tác" mà lần xoá chưa tới app: dòng cũ còn đó, nhận lại id và dấu của nó thay vì thêm dòng mới.
+          const id = r.id ?? (r.was !== undefined && !taken.has(r.was) ? r.was : null);
+          const entry = id === null ? undefined : server.get(id);
           return entry === undefined ? r : { ...r, ...serverFields(entry), saved: canonicalText(entry) };
         });
       const keys = new Set(rows.map((r) => r.key));

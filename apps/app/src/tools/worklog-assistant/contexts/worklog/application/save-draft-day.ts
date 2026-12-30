@@ -14,7 +14,7 @@ export interface DraftDayDeps {
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   /** 096 D-8: lô log của người này đang chạy → `SaveDraftDay` trả `batch_in_progress`, không ghi. Composition root luôn nối. */
-  readonly batchGate?: Pick<LogBatchGate, "isRunning">;
+  readonly batchGate?: Pick<LogBatchGate, "isRunning" | "publishedVersion">;
   /** 206: link ticket cho dòng chưa rõ. Composition root luôn nối. */
   readonly issueUrlOf?: IssueUrlOf;
 }
@@ -32,7 +32,7 @@ export class GetDraftDay {
     return this.deps.unitOfWork.run(() => {
       const version = this.deps.drafts.versionsOf(userId, [date]).get(date) ?? 0;
       const entries = this.viewsOf(this.deps.drafts.entriesOfDates(userId, [date]));
-      return { ok: true, date, today, version, entries };
+      return { ok: true, date, today, version: this.deps.batchGate?.publishedVersion(userId, date, version) ?? version, entries };
     });
   }
 

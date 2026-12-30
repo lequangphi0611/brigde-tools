@@ -1,3 +1,4 @@
+import { isJiraIssueKey } from "../contexts/worklog/domain/jira-issue-key.ts";
 import type { Context } from "hono";
 import { z } from "zod";
 import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
@@ -238,9 +239,12 @@ const draftEntryBodySchema = z
     held: z.boolean().optional(),
     // 206: như `held`, cho Hoàn tác xoá dòng; dòng đã có thì bỏ dấu qua `POST /drafts/confirm-not-logged`.
     uncertain: z.boolean().optional(),
+    // 206: ticket đã gửi đi cùng `uncertain` khi Hoàn tác. Chỉ nhận khoá ticket (server tự dựng link, không nhận địa chỉ).
+    uncertainTicket: z.string().refine(isJiraIssueKey).optional(),
   })
   .strict()
-  .refine((e) => (e.held === undefined && e.uncertain === undefined) || e.id === null);
+  .refine((e) => (e.held === undefined && e.uncertain === undefined) || e.id === null)
+  .refine((e) => e.uncertainTicket === undefined || e.uncertain === true);
 const draftDayBodySchema = z.object({ baseVersion: z.number().int().nonnegative(), entries: z.array(draftEntryBodySchema).max(MAX_RAW_DRAFT_ENTRIES) }).strict();
 /** Thân `POST /drafts/move` (202): 1–30 id nguyên dương, không lặp. */
 const draftMoveBodySchema = z

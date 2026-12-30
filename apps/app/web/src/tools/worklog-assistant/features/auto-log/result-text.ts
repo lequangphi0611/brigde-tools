@@ -25,3 +25,9 @@ export function resultText(r: AutoLogSummary, checks?: readonly AutoLogCheckDto[
   const { date, time } = vnParts(r.late ? r.ranAt : r.dueAt);
   return t.logged(r.late, `${time} ${shortDayLabel(date)}`, r.loggedLines, minutesText(r.loggedMinutes));
 }
+
+/** Dáng của kết quả ở trang ngày: hết dòng nháp thì không còn việc nên không cảnh báo, trừ dòng lệch ngày, lệch người. */
+export function resultTone(r: Pick<AutoLogSummary, "loggedLines" | "leftLines" | "uncertainLines" | "checkLines">, draftEmpty: boolean): "ok" | "warn" | "neutral" {
+  if (r.loggedLines > 0 && r.leftLines === 0 && r.uncertainLines === 0 && r.checkLines === 0) return "ok";
+  return draftEmpty && r.checkLines === 0 ? "neutral" : "warn";
+}

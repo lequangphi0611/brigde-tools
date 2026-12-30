@@ -1,3 +1,5 @@
+import { confirmOutcomeOf } from "./api.ts";
+import { confirmErrorText } from "./chat-copy.ts";
 import { describe, expect, it } from "vitest";
 import {
   batchOutcomeOf,
@@ -432,5 +434,35 @@ describe("203: thẻ ngày của hộp", () => {
   it("có dòng cảnh báo trùng thì ẩn nút một bấm", () => {
     const dup = { worklogId: "1", startTime: "09:00", timeSpentSeconds: 60, source: "jira" as const, match: ["duration" as const] };
     expect(dayOf("2026-12-11", [{ ...lines[0]!, duplicates: [dup] }]).canMoveToYesterday).toBe(false);
+  });
+});
+
+describe("206: dòng chưa rõ trong hộp log tay và nút Chưa có", () => {
+  const MARKED: LogBatchPreviewDto = { ...PREVIEW, lines: PREVIEW.lines.map((l) => (l.entryId === 1 || l.entryId === 4 ? { ...l, uncertain: true as const } : l)) };
+
+  it("xem trước đọc được uncertain; giá trị lạ là hỏng", () => {
+    const read = previewReadOf({ status: 200, json: MARKED });
+    expect(read.ok && read.preview.lines.filter((l) => l.uncertain).map((l) => l.entryId)).toEqual([1, 4]);
+    expect(previewReadOf({ status: 200, json: { ...PREVIEW, lines: [{ ...PREVIEW.lines[0], uncertain: false }] } }).ok).toBe(false);
+  });
+
+  it("dòng vẫn được chọn, có nhãn; câu nhắc đếm dòng sẽ log (không tính dòng bị chặn)", () => {
+    const v = selectionView(MARKED, {});
+    expect(v.uncertainText).toBe("1 dòng chưa rõ đã ghi chưa, kiểm trên Jira trước khi log.");
+    expect(v.groups.flatMap((g) => g.lines).filter((l) => l.uncertain).map((l) => l.entryId).sort()).toEqual([1, 4]);
+    expect(v.payload!.entryIds).toContain(1);
+    expect(selectionView(PREVIEW, {}).uncertainText).toBeNull();
+  });
+
+  it("ba câu lỗi của Chưa có theo trả lời của app", () => {
+    const say = (status: number | null, error?: string) => {
+      const outcome = confirmOutcomeOf(status === null ? null : { status, json: { error } });
+      return outcome === "ok" ? null : confirmErrorText(outcome);
+    };
+    expect(say(200)).toBeNull();
+    expect(say(409, "batch_in_progress")).toBe("App đang log, chưa bỏ được dấu. Thử lại sau một lát.");
+    expect(say(409, "draft_changed")).toBe("Nháp vừa đổi, chưa bỏ được dấu. Thử lại.");
+    expect(say(500)).toBe("Chưa bỏ được dấu. Thử lại.");
+    expect(say(null)).toBe("Chưa bỏ được dấu. Thử lại.");
   });
 });

@@ -64,7 +64,7 @@ describe("095 GetDraftDay / SaveDraftDay (D-2, D-11, AC-13)", () => {
   it("206: chỉ dòng chưa rõ mang issueUrl của ticket, ở cả PUT và GET; chưa đặt địa chỉ Jira thì không", () => {
     const issueUrlOf = (key: string) => `https://jira.e2e.test/browse/${key}`;
     const deps = { drafts, rules: { current: () => RULES }, unitOfWork: new SqliteUnitOfWork(db), clock, issueUrlOf };
-    const saved = new SaveDraftDay(deps).save(MAI, "2026-12-11", { baseVersion: 0, entries: [input({ uncertain: true }), input({ logTicket: null, uncertain: true }), input()] });
+    const saved = new SaveDraftDay(deps).save(MAI, "2026-12-11", { baseVersion: 0, entries: [input({ uncertain: true, uncertainTicket: "SM-1", logTicket: "SM-2" }), input({ uncertain: true }), input()] });
     if (!saved.ok) throw new Error(JSON.stringify(saved));
     const urls = ["https://jira.e2e.test/browse/SM-1", undefined, undefined];
     expect(saved.entries.map((e) => e.issueUrl)).toEqual(urls);

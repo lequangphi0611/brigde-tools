@@ -53,6 +53,7 @@ export function saveStatusView(state: SessionState): SaveStatusView {
   if (state.chatPending && filledRows(state.board) > 0) return { ...actions, state: dirty ? "waiting" : "saved", text: copy.board.logHint.chat_pending, chatHint: true };
   if (state.saving && state.slow) return { ...actions, state: "saving", text: s.saving };
   if (state.failure !== null) return { ...actions, state: "failed", text: failureText(state.failure) };
+  if (state.dropped !== null) return { ...actions, state: dirty ? "editing" : "saved", text: s.loggedOld(state.dropped) };
   if (dirty) return { ...actions, state: "editing", text: s.editing };
   return { ...actions, state: "saved", text: state.savedAt === null ? s.saved : s.savedAt(formatClockTime(new Date(state.savedAt).toISOString())) };
 }
@@ -60,5 +61,6 @@ export function saveStatusView(state: SessionState): SaveStatusView {
 export function announcementText(a: Announcement): string {
   const s = copy.board.save;
   if (a.kind === "recovered") return s.recovered;
+  if (a.kind === "logged_old") return s.loggedOld(a.no);
   return a.kind === "deleted" ? s.deleted(a.no) : s.undone(undoWhat(a.step));
 }

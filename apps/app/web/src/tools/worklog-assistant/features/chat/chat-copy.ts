@@ -219,6 +219,7 @@ export const copy = {
       undoEdit: (no: number) => `sửa dòng ${no}`,
       undoDelete: (what: string) => `xoá ${what}`,
       rowName: (no: number) => `dòng ${no}`,
+      loggedOld: (row: number) => `Dòng ${row} đã log theo bản đã lưu`,
       recovered: "Đã lưu được nháp.",
       deleted: (no: number) => `Đã xoá dòng ${no}. Có nút Hoàn tác ở cuối bảng.`,
       undone: (what: string) => `Đã hoàn tác ${what}.`,
@@ -413,3 +414,6 @@ export const copy = {
     },
   },
 } as const;
+
+/** 206: câu khi "Chưa có, giữ để log" không được. */
+export const confirmErrorText = (kind: "batch" | "changed" | "failed"): string => copy.board.uncertain.failed[kind];

@@ -104,12 +104,14 @@ export interface DraftEntryDto {
   readonly uncertain?: true;
   /** 206: link ticket đã gửi; chỉ có khi `uncertain`. */
   readonly issueUrl?: string;
+  /** 206: ticket đã gửi (không phải ticket đang sửa). */
+  readonly uncertainTicket?: string;
 }
 
-/** Hai dấu của dòng nháp đi theo dòng: chỉ mang khoá đang bật. */
-export const marksOf = (row: { readonly held?: boolean | undefined; readonly uncertain?: boolean | undefined }): { readonly held?: true; readonly uncertain?: true } => ({
+/** Hai dấu của dòng nháp đi theo dòng: chỉ mang khoá đang bật; dấu chưa rõ kèm ticket đã gửi. */
+export const marksOf = (row: { readonly held?: boolean | undefined; readonly uncertain?: boolean | undefined; readonly uncertainTicket?: string | null | undefined }): { readonly held?: true; readonly uncertain?: true; readonly uncertainTicket?: string } => ({
   ...(row.held === true ? { held: true as const } : {}),
-  ...(row.uncertain === true ? { uncertain: true as const } : {}),
+  ...(row.uncertain === true ? { uncertain: true as const, ...(row.uncertainTicket ? { uncertainTicket: row.uncertainTicket } : {}) } : {}),
 });
 
 export interface DraftDayDto {
@@ -131,6 +133,7 @@ export interface DraftDayPayload {
     /** Chỉ dòng mới (`id: null`): giữ dấu của dòng vừa xoá khi "Hoàn tác" (205, 206). */
     readonly held?: true;
     readonly uncertain?: true;
+    readonly uncertainTicket?: string;
   }>;
 }
 
@@ -300,7 +303,8 @@ function parseEntry(x: unknown): DraftEntryDto | null {
   if (typeof description !== "string" || !isSource(ticketSource) || typeof fromAi !== "boolean") return null;
   if ([x.dateGuessed, x.held, x.uncertain].some((v) => v !== undefined && v !== true)) return null;
   if (x.issueUrl !== undefined && (typeof x.issueUrl !== "string" || !/^https?:\/\//.test(x.issueUrl))) return null;
-  const marks = { ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...marksOf({ held: x.held === true, uncertain: x.uncertain === true }), ...(typeof x.issueUrl === "string" ? { issueUrl: x.issueUrl } : {}) };
+  if (x.uncertainTicket !== undefined && typeof x.uncertainTicket !== "string") return null;
+  const marks = { ...(x.dateGuessed === true ? { dateGuessed: true as const } : {}), ...marksOf({ held: x.held === true, uncertain: x.uncertain === true, uncertainTicket: x.uncertainTicket as string | undefined }), ...(typeof x.issueUrl === "string" ? { issueUrl: x.issueUrl } : {}) };
   return { id, date, logTicket, workRef, durationMinutes, description, ticketSource, fromAi, ...marks };
 }
 
@@ -463,9 +467,9 @@ export interface LogLineCheckDto {
   readonly duplicates: readonly DuplicateDto[];
   /** 202: chỉ có khi ngày của dòng đang là ngày đoán. */
   readonly dateGuessed?: true;
-  /** (205) Dòng đang giữ lại: log tay vẫn ghi, hộp chỉ gắn nhãn nhắc. */
   /** 206: chưa rõ dòng đã lên Jira chưa. */
   readonly uncertain?: true;
+  /** (205) Dòng đang giữ lại: log tay vẫn ghi, hộp chỉ gắn nhãn nhắc. */
   readonly held?: true;
 }
 
@@ -818,13 +822,17 @@ export async function fetchTicketTitles(keys: readonly string[], signal: AbortSi
 
 export type ConfirmNotLoggedOutcome = "ok" | "batch" | "changed" | "failed";
 
+export function confirmOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): ConfirmNotLoggedOutcome {
+  if (r === null) return "failed";
+  if (r.status === 200) return "ok";
+  if (r.status !== 409) return "failed";
+  return isObject(r.json) && r.json.error === "batch_in_progress" ? "batch" : "changed";
+}
+
 export async function postConfirmNotLogged(date: string, entryIds: readonly number[]): Promise<ConfirmNotLoggedOutcome> {
   try {
     const res = await fetch("/api/worklog-assistant/drafts/confirm-not-logged", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, entryIds }) });
-    if (res.status === 200) return "ok";
-    if (res.status !== 409) return "failed";
-    const json: unknown = await res.json().catch(() => null);
-    return isObject(json) && json.error === "batch_in_progress" ? "batch" : "changed";
+    return confirmOutcomeOf({ status: res.status, json: await res.json().catch(() => null) });
   } catch {
     return "failed";
   }

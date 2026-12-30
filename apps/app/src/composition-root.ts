@@ -1102,7 +1102,7 @@ function wireWorklogAssistant(w: {
   const readAutoLogSchedule = new ReadAutoLogSchedule({ ...autoLogDeps, runs: autoLogRuns });
   // 206: đường ghi worklog duy nhất, chung cho log tay và tự log.
   const draftBatchWriter = new DraftBatchWriter({
-    credentials, gateway: w.jira, drafts, logged, examples: editExamples, ruleVersions: ruleSetVersions, shortDays: afterJiraWrite, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, errors: w.errors,
+    credentials, gateway: w.jira, drafts, logged, examples: editExamples, ruleVersions: ruleSetVersions, shortDays: afterJiraWrite, gate: logBatchGate, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, errors: w.errors,
   });
   const sendChatMessage = new SendChatMessage({
     drafts, chats, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, errors: w.errors, batchGate: logBatchGate,
@@ -1153,7 +1153,7 @@ function wireWorklogAssistant(w: {
     copySharedRuleSet: new CopySharedRuleSet({ repository: ruleSets, owners: shareOwners, unitOfWork: w.unitOfWork, clock: w.clock }),
     // 098: xem lại instruction bằng AI, không trạng thái (không đọc/ghi bộ rule); dòng log `[worklog-ai] REVIEW` chỉ mã/số.
     reviewInstruction: new ReviewInstruction({ ai: w.instructionReviewAi, log: w.log }),
-    getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, issueUrlOf }),
+    getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, issueUrlOf, batchGate: logBatchGate }),
     saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate, issueUrlOf }),
     moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     holdDraftEntries: new HoldDraftEntries({ drafts, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
@@ -1166,7 +1166,7 @@ function wireWorklogAssistant(w: {
     readAutoLogSchedule,
     setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, claims: autoLogClaims, view: readAutoLogSchedule, log: w.log }),
     dismissAutoLogHint: new DismissAutoLogHint(autoLogDeps),
-    previewAutoLog: new PreviewAutoLog({ ...autoLogDeps, runs: autoLogRuns, drafts, rules: activeRuleSet, logged, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles, cache: jiraReads }),
+    previewAutoLog: new PreviewAutoLog({ ...autoLogDeps, gate: logBatchGate, runs: autoLogRuns, drafts, rules: activeRuleSet, logged, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles, cache: jiraReads }),
     getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
     startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
     sendChatMessage,

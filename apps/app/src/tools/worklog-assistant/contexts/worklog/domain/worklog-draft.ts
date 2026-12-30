@@ -79,6 +79,8 @@ export interface DraftEntry extends DraftEntryValue {
   readonly held: boolean;
   /** (206) Đã gửi lên Jira mà chưa rõ Jira ghi chưa: không bao giờ tự log. Chỉ người dùng bỏ được dấu, hoặc log tay thành công. */
   readonly uncertain: boolean;
+  /** (206) Ticket đã gửi lên Jira lúc thành chưa rõ; vắng = không chưa rõ, hoặc dấu có từ trước khi lưu ticket. */
+  readonly uncertainTicket?: string | null;
 }
 
 /** Dòng nháp thô (thân `PUT /drafts/:date` hoặc `entry` của thao tác AI), chưa chuẩn hoá. */
@@ -224,6 +226,8 @@ export interface ManualDraftEntryInput extends DraftEntryFields {
   readonly held?: boolean | undefined;
   /** (206) Như `held`: chỉ cho dòng mới, để "Hoàn tác" sau khi xoá dòng chưa rõ không làm nó tự log được. */
   readonly uncertain?: boolean | undefined;
+  /** (206) Đi cùng `uncertain` của dòng mới: ticket đã gửi (đã kiểm dạng khoá Jira ở cổng HTTP). */
+  readonly uncertainTicket?: string | undefined;
 }
 
 export type ManualDraftIssueCode = DraftEntryIssueCode | "unknown_entry" | "duplicate_entry" | "too_many_entries";
@@ -244,6 +248,8 @@ export interface DraftEntryWrite extends DraftEntryValue {
   readonly dateGuessed: boolean;
   readonly held: boolean;
   readonly uncertain: boolean;
+  /** (206) `undefined`: dòng mới lấy ticket hiện tại, dòng cũ giữ ticket đang lưu; `null`: không biết. */
+  readonly uncertainTicket?: string | null;
 }
 
 export type ManualDraftReplace =
@@ -285,6 +291,7 @@ export function replaceDraftDay(date: VnDate, current: readonly DraftEntry[], in
       dateGuessed: previous?.dateGuessed ?? false,
       held: previous?.held ?? input.held ?? false,
       uncertain: previous?.uncertain ?? input.uncertain ?? false,
+      ...(previous === null && input.uncertain === true ? { uncertainTicket: input.uncertainTicket ?? null } : {}),
     });
   });
   if (issues.length > 0) return { ok: false, issues };
