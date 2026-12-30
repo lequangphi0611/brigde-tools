@@ -34,7 +34,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 8c | 226b API trang Tốc độ | duet | ✅ (story còn mở, đóng ở 226f) | 9b818db3 |
 | 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | ✅ (story còn mở, đóng ở 227f) | acfd1b6f |
 | 9b | 233b thu hồi tin đã gửi (user duyệt thêm 2026-12-30) | duet | ✅ (story còn mở, đóng ở 233f) | edc68e50 |
-| 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | ✅ (đóng cả hai story; ở nhánh `claude/relaxed-mayer-fk50bu`, chưa gộp về nhánh chung) | 7847908a |
+| 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | ✅ (đóng cả hai story) | 7847908a |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | **kế tiếp** | |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
@@ -50,7 +50,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) để làm 224f. Mục 10 nằm ở `claude/relaxed-mayer-fk50bu`, đi trước nhánh chung và fast-forward được: gộp về `claude/great-thompson-r5cdl9` khi user đồng ý, để PR #60 có phần này. Mục kế của duet là 15 (đợt 3).
+Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) để làm 224f. Mục 10 làm ở `claude/relaxed-mayer-fk50bu`, đã fast-forward về nhánh chung (user đồng ý 2026-12-30). Mục kế của duet là 15 (đợt 3).
 
 ## Cần user xác nhận cuối chiến dịch
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
@@ -59,7 +59,6 @@ Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) đ
 - 223f: "Nhắn tin" nằm cuối nhóm Quản trị, chưa có nhóm "Vận hành" như canvas epic (e2e 088, 145, 173 khoá danh sách nhóm). Dựng nhóm này ở 224f hoặc 227f thì phải khoá lại ba file đó.
 - 233f: thêm AC-9, thu hồi xong gợi ý soạn tin đính chính cho người đã đọc.
 - 223f: trần bundle khu Quản trị 210 → 216 kB (ADR-0074 cho phép kèm lý do).
-- 223f: chờ user cho sửa `apps/app/web/CLAUDE.md`: `LeaveGuard` giờ dùng chung ở `shared/ui/LeaveGuard`, cây thư mục thêm `app/messages/`.
 - 223f, từ dùng thử, chờ user chọn (orchestrator khuyên để tới khi dùng thật): tên "Nhắn tin" và "Tin nhắn" gần giống nhau; xem trước nhóm nhận gồm ai; hỏi trước khi F5 lúc đang soạn.
 - 233f: câu "Có gì mới" cho mọi người nói tin bị thu hồi biến mất "không có thông báo nào": giữ, sửa hay bỏ.
 - Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
