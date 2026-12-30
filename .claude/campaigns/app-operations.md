@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 8c (226b, duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 9 (227b, duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -31,12 +31,12 @@ Mọi mục chạy bằng `/feature <số>`.
 | 7 | 223b nhắn tin | duet | ✅ (story còn mở, đóng ở 223f) | 7786f756 |
 | 8a | 224b API trang Mức sử dụng | duet | ✅ (story còn mở, đóng ở 224f) | ff1f37e |
 | 8b | 225b API trang Lỗi | duet | ✅ (story còn mở, đóng ở 225f) | 9d657141 |
-| 8c | 226b API trang Tốc độ (đọc "Để 226 lưu ý" trong spec 223) | duet | **kế tiếp** | |
-| 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225) | duet | chờ (8) | |
+| 8c | 226b API trang Tốc độ | duet | ✅ (story còn mở, đóng ở 226f) | 9b818db3 |
+| 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | **kế tiếp** | |
 | 10 | 223f (đọc "Để phần `f` lưu ý" trong spec 223) | Claude Code | chờ mục duet của đợt 2 | |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | chờ (8, 10) | |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
-| 13 | 226f | Claude Code | chờ (8, 10) | |
+| 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
 | 14 | 227f | Claude Code | chờ (9, 11–13) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
@@ -49,7 +49,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. 225b xong. Phiên duet gõ `/campaign resume app-operations` để làm 226b.
+Không hẹn. 226b xong. Phiên duet gõ `/campaign resume app-operations` để làm 227b, mục `b` cuối của đợt 2.
 
 ## Cần user xác nhận cuối chiến dịch
 - 223: "mọi người dùng một tool" là mọi người được cấp tool đó, kể cả chưa dùng lần nào, và cả admin khác.
@@ -70,6 +70,14 @@ Không hẹn. 225b xong. Phiên duet gõ `/campaign resume app-operations` để
 - 225: danh sách người gặp lặp lại có thêm "bao nhiêu người khác cùng gặp" (canvas chưa có), và gồm cả lỗi của app chứ không riêng nhập sai.
 - 225: trang của một người chỉ xem được hôm nay, không chọn ngày khác.
 - Đề xuất sửa nhỏ ở 221: tài khoản GitHub của app bị thiếu quyền lúc người dùng bấm thì đang ghi là lỗi của app; nên ghi là GitHub như lúc quét. Chưa sửa vì điểm 221 đã duyệt nói token GitHub bị từ chối là lỗi của người đó, mà app chỉ có tài khoản GitHub chung.
+- 226: bảng Máy chủ so **ngày cao nhất của 7 ngày qua** với 7 ngày kết thúc 30 ngày trước, không so "hôm nay" với "30 ngày trước" như canvas: sáng sớm chưa có mấy người, và ngày cũ có thể là ngày nghỉ. Cần ít nhất 14 ngày số đo mới so được.
+- 226: ngoài tỷ lệ 5%, app cần từ 10 request chậm và hệ ngoài cần từ 3 lần gọi hỏng mới coi là vượt ngưỡng, để vài lần lẻ không báo động.
+- 226: hệ ngoài đang có sự cố (theo trang Lỗi) vẫn được nêu là cần để ý dù chưa vượt 5%.
+- 226: tỷ lệ chậm chung của app luôn thấp vì trang web tự hỏi lại liên tục, nên trang có thêm danh sách tối đa 10 việc chậm nhiều nhất trong 7 ngày (canvas chưa có), mỗi việc tự xét theo cùng ngưỡng.
+- 226: hàng đợi dịch chỉ "vượt ngưỡng" khi ngay lúc này có issue chờ quá 15 phút. Đang tạm dừng thì không tính. Số job hỏng và job hẹn thử lại hiện riêng.
+- 226: "số người dùng" là số người có dùng app trong ngày, không phải số tài khoản.
+- 226: khoảng chỉnh ngưỡng: mốc chậm 1, 2, 3, 5, 10 giây; hai tỷ lệ 1–50%; thời gian chờ 5–240 phút.
+- 226: câu "6 trong 9 issue là của board không ai mở" trên canvas chưa làm được, vì app chưa đo việc mở theo board (228).
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
