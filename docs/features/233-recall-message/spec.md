@@ -196,3 +196,4 @@ Không.
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 0 should-fix, 1 nit (lọc người nhận khi gợi ý gửi tin đính chính), đã sửa trong spec. Đã thử bỏ từng điều kiện lọc, bỏ cái nào cũng có test đỏ |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Chung canvas với 223. GATE 2 tự duyệt theo quyền uỷ. Thêm AC-9: gợi ý đính chính vốn chỉ nằm ở "Để phần `f` lưu ý", đưa thành AC để khoá được |
+| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 7 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. Mốc trước khi sửa: 1829 e2e xanh. GATE 3 tự duyệt theo quyền uỷ, đã khoá |

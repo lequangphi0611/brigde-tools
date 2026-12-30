@@ -359,3 +359,4 @@ Không.
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 2 should-fix (thiếu test cho tin quan trọng đã xác nhận khi còn tin khác chưa đọc; số đo 222 cho suy ra giờ đọc), 6 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 6 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/RTFw7HYzkH78DifzCfmZhi (16 artboard, chung với 233). GATE 2 tự duyệt theo quyền uỷ. Quyết: "Nhắn tin" ở cuối nhóm Quản trị vì e2e 088, 145, 173 khoá danh sách nhóm; nhóm "Vận hành" để 224f/227f. Giữ các phần thêm ngoài AC |
+| 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 16 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. Mốc trước khi sửa: 1829 e2e xanh. GATE 3 tự duyệt theo quyền uỷ, đã khoá |

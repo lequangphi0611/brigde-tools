@@ -412,6 +412,17 @@ export interface ErrorEventRow {
 /** 221: số đếm lỗi của một ngày VN. */
 export type ErrorDayRow = Pick<ErrorEventRow, "day" | "userId" | "tool" | "kind" | "code" | "count">;
 
+/** 223: cách chọn người nhận khi test gửi tin; `people` theo username (harness đổi sang id). */
+export type SeedMessageTo = { kind: "people"; usernames: string[] } | { kind: "tool"; tool: string } | { kind: "everyone" };
+export interface SentMessageRow {
+  id: number;
+  level: "info" | "important";
+  body: string;
+  recipients: number;
+  read: number;
+  recalled: { at: string; by: string | null } | null;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -925,6 +936,51 @@ export class Harness {
     const res = await this.api.get("/__test__/errors");
     pushOk(res, "GET /__test__/errors");
     return res.json();
+  }
+  // 223, 233: Given về tin nhắn đi qua đúng API thật của app, bằng một phiên mới của người làm (không phải route `/__test__`).
+  private async messagingCall<T>(username: string, method: "GET" | "POST" | "PUT", path: string, data?: unknown): Promise<T> {
+    const { cookieName, token } = await this.createSession(username);
+    const res = await this.api.fetch(path, { method, headers: { cookie: `${cookieName}=${token}` }, ...(data === undefined ? {} : { data }) });
+    if (!res.ok()) throw new Error(`${method} ${path} (${username}) failed: ${res.status()} ${await res.text()}`);
+    return res.json() as Promise<T>;
+  }
+  /** Id của một tài khoản chưa khoá, khác `fake-user` (lấy từ danh sách người gửi được). */
+  async userIdOf(username: string): Promise<number> {
+    const { people } = await this.messagingCall<{ people: Array<{ userId: number; username: string }> }>("fake-user", "GET", "/api/admin/messages/audiences");
+    const found = people.find((p) => p.username === username);
+    if (!found) throw new Error(`không có tài khoản gửi được tên ${username}`);
+    return found.userId;
+  }
+  /** Gửi tin thật bằng admin `from` (mặc định `fake-user`); trả id tin. */
+  async sendMessage(input: { to: SeedMessageTo; level: "info" | "important"; body: string }, from = "fake-user"): Promise<number> {
+    const to = input.to.kind === "people" ? { kind: "people", userIds: await Promise.all(input.to.usernames.map((u) => this.userIdOf(u))) } : input.to;
+    const { message } = await this.messagingCall<{ message: SentMessageRow }>(from, "POST", "/api/admin/messages", { to, level: input.level, body: input.body });
+    return message.id;
+  }
+  /** Người nhận `username` bấm "Đã hiểu" tin quan trọng `id`. */
+  async ackMessage(username: string, id: number): Promise<void> {
+    await this.messagingCall(username, "POST", `/api/messages/${id}/ack`, {});
+  }
+  async recallMessage(id: number, by = "fake-user"): Promise<void> {
+    await this.messagingCall(by, "POST", `/api/admin/messages/${id}/recall`, {});
+  }
+  /** Mục Đã gửi như server đang giữ (mới nhất trước). */
+  async sentMessages(): Promise<SentMessageRow[]> {
+    return (await this.messagingCall<{ messages: SentMessageRow[] }>("fake-user", "GET", "/api/admin/messages")).messages;
+  }
+  /** Username những người nhận tin `id`, tách theo đã đọc hay chưa (đã xếp theo chữ). */
+  async messageReaders(id: number): Promise<{ read: string[]; unread: string[] }> {
+    const { recipients } = await this.messagingCall<{ recipients: Array<{ username: string; read: boolean }> }>("fake-user", "GET", `/api/admin/messages/${id}/recipients`);
+    const pick = (read: boolean) => recipients.filter((r) => r.read === read).map((r) => r.username).sort();
+    return { read: pick(true), unread: pick(false) };
+  }
+  /** Số tin chưa đọc server đang tính cho `username`. */
+  async unreadMessageCount(username: string): Promise<number> {
+    return (await this.messagingCall<{ count: number }>(username, "GET", "/api/messages/unread")).count;
+  }
+  /** Admin khoá tài khoản (route thật của màn Thành viên). */
+  async lockAccount(username: string): Promise<void> {
+    await this.messagingCall("fake-user", "POST", `/api/admin/members/${await this.userIdOf(username)}/lock`, {});
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
