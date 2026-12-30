@@ -34,7 +34,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 13 | 207b hoàn tác | duet | ✅ | commit `feat(worklog): hoàn tác lần tự log (207b)` |
 | 14 | 205f | Claude Code | ✅ | commit `docs(205): đóng story` |
 | 15 | 206f | Claude Code | ✅ | commit `docs(206): đóng story` |
-| 16 | 207f | Claude Code | chờ | |
+| 16 | 207f | Claude Code | đang làm (chờ user duyệt design, xem Workflow log 207) | |
 
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
@@ -48,7 +48,7 @@ Không hẹn, chờ user gọi. Mục 15 (206f) xong 2026-12-30; nền: mọi c�
 **Mục `b` nhỏ còn thiếu cho sổ lỗi (221):** chuyển ngày worklog đã log (`move-logged-worklog.ts`) và hoàn tác (`undo-auto-log.ts`) trả 200 khi Jira từ chối hoặc không lưu được, nhưng chưa báo `ErrorReporter`. Tự lưu nháp (`PUT /drafts/:date`) đang được đếm là lượt thao tác (220): cần chốt có khai `notUserAction` không.
 **Ghi chú môi trường:** container không có lệnh `ip`: bật `lo` trong `unshare -n` bằng ioctl Python.
 
-**Cho 207f:** đã đề xuất với user, chưa trả lời: thêm một câu lý do ở dòng sạch chưa log vì app dừng giữa chừng. Kết quả đã hoàn tác thì `resultTone` (`auto-log/result-text.ts`) phải ra dáng trung tính, hiện còn dấu tích xanh. Bundle 297,0/300 kB, CSS 34,5/35. Hợp đồng và "Điều web phải lo" ở spec 207. Ba chỗ dễ sai: chỉ nói đã hoàn tác theo `status: "undone"` của từng dòng; đọc lại nháp mọi ngày trong `days`; `loggedLines` của kết quả không trừ dòng đã hoàn tác, xem khoá `undo`. Màn hoàn tác chưa có bản vẽ, mới chừa chỗ ở canvas 206. Kịch bản xoá của Jira giả: `deletes` ở `testing-harness.md`.
+**Cho 207f:** đã đề xuất với user, chưa trả lời: thêm một câu lý do ở dòng sạch chưa log vì app dừng giữa chừng. Kết quả đã hoàn tác thì `resultTone` (`auto-log/result-text.ts`) phải ra dáng trung tính, hiện còn dấu tích xanh. Bundle 297,0/300 kB, CSS 34,5/35. Hợp đồng và "Điều web phải lo" ở spec 207. Ba chỗ dễ sai: chỉ nói đã hoàn tác theo `status: "undone"` của từng dòng; đọc lại nháp mọi ngày trong `days`; `loggedLines` của kết quả không trừ dòng đã hoàn tác, xem khoá `undo`. Bản vẽ màn hoàn tác và câu đang hỏi user: mục UI và Workflow log của spec 207. Kịch bản xoá của Jira giả: `deletes` ở `testing-harness.md`.
 **User chốt 2026-12-30 cho 205, 206:** dòng tool tự để ngày được tự log (205b bỏ nhánh `toDate` = `fromDate` của route); ticket ngoài rule không tự log; app tắt thì log bù trong 24 giờ.
 
 ## Cần user xác nhận cuối chiến dịch
