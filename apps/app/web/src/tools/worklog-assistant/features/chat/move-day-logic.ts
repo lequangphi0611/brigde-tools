@@ -1,4 +1,4 @@
-import { addDays, dayLabel } from "../day/index.ts";
+import { addDays, dayLabel, PICKABLE_BACK_DAYS, relativeDayOf, shortDate, type RelativeDay } from "../day/index.ts";
 import type { MoveFailure } from "./api.ts";
 import { copy } from "./chat-copy.ts";
 
@@ -10,17 +10,10 @@ const t = copy.move;
 
 /** Trần ngày của một lần `GET /log-batch/preview`. */
 export const MAX_PREVIEW_DAYS = 31;
-/** Ô chọn ngày nhận từ hôm nay lùi 30 ngày (cùng cửa sổ với "Log đi" và "Còn nháp chưa log"). */
-const PICKABLE_BACK_DAYS = 30;
+// Cửa sổ chọn ngày (cùng với "Log đi" và "Còn nháp chưa log") và phép tính ngày dùng chung với trang ngày (204).
+export { relativeDayOf, shortDate, type RelativeDay };
 
-export type RelativeDay = "today" | "yesterday";
-
-export function relativeDayOf(date: string, today: string): RelativeDay | null {
-  return date === today ? "today" : date === addDays(today, -1) ? "yesterday" : null;
-}
-
-/** `DD/MM` và `DD/MM/YYYY` từ `YYYY-MM-DD`. */
-export const shortDate = (date: string): string => `${date.slice(8)}/${date.slice(5, 7)}`;
+/** `DD/MM/YYYY` từ `YYYY-MM-DD`. */
 const fullDate = (date: string): string => `${shortDate(date)}/${date.slice(0, 4)}`;
 
 /** Tên ngày giữa câu: "hôm nay, 29/12", "hôm qua, 28/12", còn lại "Thứ Năm, 24/12/2026". */

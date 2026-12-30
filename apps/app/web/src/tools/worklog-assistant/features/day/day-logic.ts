@@ -40,6 +40,19 @@ export function addDays(day: string, n: number): string {
   return `${String(d.getUTCFullYear()).padStart(4, "0")}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
 }
 
+/** Ô chọn ngày đích (203, 204) nhận từ hôm nay lùi 30 ngày. */
+export const PICKABLE_BACK_DAYS = 30;
+
+export type RelativeDay = "today" | "yesterday";
+
+/** `today` luôn là hôm nay của server. */
+export function relativeDayOf(date: string, today: string): RelativeDay | null {
+  return date === today ? "today" : date === addDays(today, -1) ? "yesterday" : null;
+}
+
+/** `DD/MM` từ `YYYY-MM-DD`. */
+export const shortDate = (date: string): string => `${date.slice(8)}/${date.slice(5, 7)}`;
+
 /** Nhãn ngày "<Thứ>, DD/MM/YYYY" (vd. "Thứ Sáu, 11/12/2026"). `day` phải là ngày có thật. */
 export function dayLabel(day: string): string {
   const ms = utcMsOf(day);
