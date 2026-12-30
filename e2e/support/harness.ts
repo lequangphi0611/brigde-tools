@@ -780,6 +780,13 @@ export class Harness {
     return ids as number[];
   }
   /**
+   * 205/206: chạy một vòng tự log tại giờ hiện tại của đồng hồ (app fake không có bộ hẹn giờ riêng). Chờ vòng xong. Route chưa có → throw.
+   */
+  async runAutoLog() {
+    const res = await this.api.post("/__test__/worklog-assistant/auto-log/run");
+    pushOk(res, "POST /__test__/worklog-assistant/auto-log/run");
+  }
+  /**
    * 096 (Harness 1): thêm ticket vào tập ticket của một token (`{ token, issues }`) hoặc đặt kịch bản `readIssue` cho một khoá
    * (`{ token, script }`). Không xoá bộ đếm, không phát tín hiệu đẩy. `reset` xoá tập ticket thêm và kịch bản.
    * Route chưa có hoặc body sai → throw (không nhầm với thành công).

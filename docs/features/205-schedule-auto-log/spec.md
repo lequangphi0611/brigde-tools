@@ -281,6 +281,7 @@ Nguyên tắc: mỗi trạng thái một dòng; chi tiết bấm mới mở (dù
 
 **Khối "Tự log lên Jira"** ở `/worklog-assistant`, sau "Nhắc log work":
 - Form: "Nháp của [T2…CN] tự log lúc [10:00] [ngày làm việc kế tiếp | cùng ngày] khi ngày đủ [6h]"; "Riêng [Thứ Năm] [17:00] [cùng ngày]"; nút "Giờ riêng cho một ngày", "Bật tự log", "Lưu", "Huỷ".
+- Đang tắt (đã từng bật): vẫn thấy giờ đã đặt, kèm lời đồng ý; gạt công tắc là bật lại ngay.
 - Đang bật: công tắc "Đang bật" / "Đang tắt", "T2 tới T6, lúc 10:00 ngày làm việc kế tiếp, đủ 6h. T5: 18:00 cùng ngày.", "Lần tới 10:00 mai, cho nháp 29/12", nút "Sửa".
 - Giờ nhắc: "T5 tự log trước giờ nhắc 17:30." / "T5 tự log đúng giờ nhắc 17:30."
 - Chưa kết nối: "Kết nối Jira trước để bật." [Tới chỗ nhập token]. Mất kết nối: "Tạm dừng: mất kết nối Jira" [Kết nối lại].
@@ -289,7 +290,7 @@ Nguyên tắc: mỗi trạng thái một dòng; chi tiết bấm mới mở (dù
 
 **Có gì mới** (gợi ý cho bước 6b, modal hiện có): Nháp worklog có thể tự lên Jira theo giờ bạn hẹn: ở "Soạn log", bấm "Bật" cạnh "Tự log: tắt" cuối bảng nháp.
 
-**`data-testid`**
+**`data-testid`** (`worklog-board-auto-log-enable` là nút "Bật" ở bảng nháp; `worklog-auto-log-enable` là khung bật tại chỗ; `worklog-auto-log-on` là nút "Bật tự log" ở cả hai nơi)
 - `worklog-board-auto-log` kèm `-text`, `-toggle`, `-detail`, `-enable`, `-settings`, `-rules`, `-recheck`, `-connect`, `-reload`; `worklog-board-hold-day`, `worklog-board-entry-hold`, `worklog-board-entry-stay` (`data-reasons`).
 - Tiền tố `worklog-auto-log`: `-enable`, `-consent`, `-on`, `-hint`, `-hint-enable`, `-hint-dismiss`; `-settings` (`data-state`: first, on, dirty, off, not_connected, connection_lost, load_error), `-switch`, `-summary`, `-next`, `-edit`, `-form`, `-day` (`data-weekday`, `aria-pressed`), `-time`, `-when`, `-threshold`, `-threshold-error`, `-before-reminder`; `-exception` (`data-weekday`), `-exception-time`, `-exception-when`, `-exception-add`, `-exception-remove`; `-save`, `-cancel`, `-save-error`, `-load-error`, `-retry`, `-connect-link`.
 - `worklog-jira-token-auto-log-note`.
@@ -333,3 +334,5 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | 5 Verify 205b | 2026-12-30 | typecheck, unit, `e2e:lock:check`, `migrations:check`, `bundle:check` xanh. **e2e chưa chạy** (phiên duet không có trình duyệt). Chưa thử với Jira thật |
 | 6 Review 205b | 2026-12-30 | Độc lập: reviewer APPROVE (0 must-fix, 3 should-fix, 7 nit), đã sửa hết trừ một nit chỉ để ghi nhận (hai lần nhìn trước chạy song song đều hỏi Jira). advisor (`review`): đúng giải pháp, sửa chữ ADR-0077 mục 4, 5 (mốc theo từng người, xoá hàng đang đợi, đọc lại lịch trước khi ghi) và hai câu trong hợp đồng cho 205f |
 | User duyệt điểm tự chốt 205b | 2026-12-30 | "Duyệt cả 25" (chung 205b, 206b, 207b): 8 điểm của 205b giữ nguyên, gồm việc AI xoá dòng đang giữ rồi thêm lại thì mất dấu giữ, và nháp trống chỉ nói giờ hẹn. Danh sách ở file chiến dịch |
+| 0 Nền 205f | 2026-12-30 | Trước khi làm web: typecheck, unit, khoá, migration, bundle xanh; e2e cả bộ 1904/1904 (lần đầu chạy từ 205b) |
+| 3 E2E | 2026-12-30 | Agent `e2e-writer`: `e2e/specs/205-schedule-auto-log.spec.ts`, 24 test, đỏ vì thiếu giao diện. Orchestrator đối chiếu canvas, sửa testid nút bật và ca bật lại. **Chưa khoá:** phiên có luật chặn sửa file khoá, hỏi user lúc đóng |
