@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222").
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -50,6 +50,14 @@ Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) t
 
 Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và mọi lần chờ vì hệ ngoài mà không phải lần gọi (đợi `Retry-After`, chờ tiến trình con, dùng chung lần gọi của request khác) phải bọc bằng `waitedCall`. Quên thì lúc chờ đó bị tính là app chậm. Trên macOS, RAM đang dùng có thể cao hơn thực tế vì Node không trừ phần hệ điều hành giữ tạm.
 
+## Bổ sung 224: đọc lượt dùng ra (2026-12-30)
+20. **Không có số không có nghĩa là không dùng.** App chỉ biết từ ngày cũ nhất còn số đếm, và lấy ngày đó thẳng từ bảng, không lưu riêng ngày deploy. Được cấp tool sau ngày đó mà không có số nào thì là chưa dùng từ lần được cấp gần nhất. Được cấp từ trước thì chỉ nói "không dùng từ ngày đó", và chỉ coi là lâu không dùng khi đã đếm đủ lâu. Một luật này lo cả những tuần đầu sau deploy lẫn người có số đã quá 365 ngày.
+21. **Tình trạng tính theo từng tool, nhóm tính theo người.** Người còn dùng một tool là đang dùng app; lần dùng ở tool nay đã thu hồi vẫn tính cho người đó.
+22. **Luật nằm ở một chỗ phía server** (`contexts/monitoring/domain/usage-status.ts`). Web chỉ hiện; 227 dùng lại use case `GetUsageOverview`.
+23. **Tài khoản và ngày được cấp đọc qua port `AccountDirectory`** do composition root cài, vì context không import Identity.
+
+Đã loại: web tự xếp nhóm từ số thô (227 phải viết lại luật); bảng "lần dùng cuối" riêng (cần migration, mà gộp 73 nghìn hàng chỉ mất vài chục ms).
+
 ## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
 - 222 phải gộp trong RAM theo giờ rồi mới ghi: `GET` hỏi lại định kỳ nhiều hơn lượt dùng rất nhiều. Tách riêng các route chờ GitHub hay AI, nếu không ngưỡng "chậm hơn 2 giây" luôn vượt.
@@ -66,7 +74,7 @@ Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và 
 
 ## Hệ quả
 - Người mở một màn hình rồi chỉ đọc lâu được tính một lượt, và sau 5 phút không còn tính là "đang dùng". Số cùng lúc vì vậy hơi thấp hơn thực tế, nhưng so được giữa các ngày.
-- Người dùng lần cuối cách đây hơn 365 ngày thì không còn hàng nào. Trang Mức sử dụng (224) phải phân biệt với "chưa bắt đầu" bằng ngày được cấp quyền.
+- Người dùng lần cuối cách đây hơn 365 ngày thì không còn hàng nào. Trang Mức sử dụng (224) phân biệt với "chưa bắt đầu" bằng ngày được cấp quyền (mục 20).
 - App chạy lại thì danh sách "đang dùng" bắt đầu từ 0; số cao nhất đã ghi của ngày vẫn giữ.
 - Tiến trình khác giữ khoá ghi DB (vd lệnh `service user`) thì một lượt dùng có thể chặn cả app tới 5 giây (`busy_timeout`) rồi mới bỏ, như mọi route ghi khác. Khác trước ở chỗ mở màn hình nay cũng ghi. Hiếm, chấp nhận.
 - Thêm route ghi mà web tự gọi thì phải khai `notUserAction`; quên thì số thao tác cao hơn thật, không test nào bắt được.
