@@ -253,3 +253,4 @@ Không.
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, luật ở `domain/attention.ts`, `NotifySevere`, harness `POST /__test__/attention/check`. Không migration |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 0 must-fix, 4 should-fix (đếm cả người nhập sai trùng giờ vào "từ hai người"; `key_unavailable` cũng có thể do admin; key AI hết hạn mức giữa giờ bị báo trễ tới một giờ; bảy đột biến còn sống), 1 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
+| User duyệt | 2026-12-30 | Giữ nguyên cả 8 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

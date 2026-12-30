@@ -232,3 +232,4 @@ Không.
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): hai route, port `AccountDirectory`, luật ở `domain/usage-status.ts`, harness `POST /__test__/usage`. Không migration |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR #60 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 3 should-fix (test ngày cấp không bắt được lỗi lấy ngày UTC, thiếu test vai trò admin thật, thiếu docs port), 2 nit. Đã sửa hết; phần sửa orchestrator tự soát |
+| User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

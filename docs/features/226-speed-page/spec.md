@@ -273,3 +273,4 @@ Không.
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 1 must-fix (máy tắt đúng ngày đầu khoảng so sánh thì khoảng bị dời, hoặc báo sai là chưa đủ số đo), 3 should-fix (thiếu test chặn số theo giờ của route lẫn vào hệ ngoài; một giờ tỷ lệ thấp che cả ngày hỏng thưa; thêm test cho các đột biến còn sống), 4 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | Bổ sung | 2026-12-30 | 227b, trước khi có màn hình: thêm `queue.failedOwnKey`; "lúc này" lấy riêng giờ đang chạy cả khi phần lớn lần gọi bị bảo chậm lại, để key AI hết hạn mức giữa giờ không bị giờ trước che |
+| User duyệt | 2026-12-30 | Giữ nguyên cả 8 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

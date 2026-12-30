@@ -1,6 +1,6 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; phần `b` xong hết, mục kế: 10 (223f, Claude Code).
-- Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–232 và 018).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2; mục kế: 9b (233b, duet), rồi 10 (Claude Code).
+- Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
 - Nhánh: `claude/great-thompson-r5cdl9` (dựng lại từ `main` sau khi đợt 1 merge) · PR đợt 1: #59 (đã merge) · PR đợt 2: #60 (nháp) · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
@@ -33,7 +33,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | 8b | 225b API trang Lỗi | duet | ✅ (story còn mở, đóng ở 225f) | 9d657141 |
 | 8c | 226b API trang Tốc độ | duet | ✅ (story còn mở, đóng ở 226f) | 9b818db3 |
 | 9 | 227b việc cần xử lý, thông báo việc nặng (đọc "Để 227 lưu ý" trong spec 224, 225, 226) | duet | ✅ (story còn mở, đóng ở 227f) | acfd1b6f |
-| 10 | 223f (đọc "Để phần `f` lưu ý" trong spec 223) | Claude Code | **kế tiếp** | |
+| 9b | 233b thu hồi tin đã gửi (user duyệt thêm 2026-12-30; đọc spec 223, ADR-0087, và "233" ở mục 8 của epic) | duet | **kế tiếp** | |
+| 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | chờ (9b) | |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | chờ (8, 10) | |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | chờ (8, 10) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | chờ (8, 10) | |
@@ -49,16 +50,26 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. 227b xong, hết phần duet của đợt 2. Trước 223f: user trả lời có thêm mục thu hồi tin không (thêm thì là mục `b` cho duet, làm trước 223f). Phiên Claude Code gõ `/campaign resume app-operations` để làm 223f; chạy `pnpm verify` trước.
+Không hẹn. Duet làm 233b ở một phiên riêng. Xong 233b thì phiên Claude Code gõ `/campaign resume app-operations` để làm 223f và 233f; chạy `pnpm verify` trước.
 
 ## Cần user xác nhận cuối chiến dịch
+- 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
+- 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
+- 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
+- Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
+
+## User đã duyệt
+Đợt 2, phần `b`: user duyệt cả gói 34 điểm (2026-12-30: "Đồng ý cả gói"). Hai điểm có việc phải làm:
+- Thu hồi tin đã gửi: thêm story **233**, phần `b` làm trước 223f, phần `f` làm chung với 223f.
+- 221: tài khoản GitHub chung bị thiếu quyền lúc người dùng bấm thì tính cho GitHub, không tính cho app, như lúc quét. Thay cách ghi trước đó; đã sửa. Lỗi ghi từ trước bản này vẫn nằm ở nguồn "app".
+
+32 điểm giữ nguyên. Đổi điểm nào thì phải hỏi lại.
 - 223: "mọi người dùng một tool" là mọi người được cấp tool đó, kể cả chưa dùng lần nào, và cả admin khác.
 - 223: người nhận chốt lúc gửi. Người được cấp tool sau đó không thấy tin cũ. Không gửi cho chính mình và tài khoản đang khoá.
 - 223: tin Thông tin nằm ở mục Tin nhắn mới trong khối tài khoản, mọi người đều có; chuông vẫn chỉ của translator. Mở mục đó là tính đã đọc.
 - 223: admin xem được ai đã đọc, không xem được đọc lúc nào.
 - 223: người nhận thấy tin từ "admin", không thấy tên người gửi.
 - 223: nội dung là chữ thường, tối đa 1.000 ký tự; tin không tự xoá.
-- Đề xuất story riêng: thu hồi tin đã gửi. Epic không có, nên tin quan trọng gửi nhầm sẽ còn hiện tới khi từng người bấm "Đã hiểu".
 - 224: hai danh sách xếp theo người. Ai còn dùng một tool thì không vào "Chưa bắt đầu" hay "Lâu không dùng"; tool họ chưa mở chỉ thấy ở ô của tool đó.
 - 224: người được cấp tool từ trước lần deploy 220 mà chưa từng dùng sẽ vào "Lâu không dùng" sau 30 ngày đếm, không vào "Chưa bắt đầu", vì app không biết trước đó họ có dùng không.
 - 224: thêm nhóm "Chưa xếp" (canvas chưa có) cho người mới được cấp, chưa đủ số liệu, admin chưa dùng gì, và người không có tool nào.
@@ -69,7 +80,6 @@ Không hẹn. 227b xong, hết phần duet của đợt 2. Trước 223f: user t
 - 225: canvas ghi "chưa dùng lại được", trang sẽ chỉ nói lần cuối gặp lỗi lúc nào, vì app không ghi lúc người ta làm được việc. Cũng không nói hệ ngoài "đã ổn".
 - 225: danh sách người gặp lặp lại có thêm "bao nhiêu người khác cùng gặp" (canvas chưa có), và gồm cả lỗi của app chứ không riêng nhập sai.
 - 225: trang của một người chỉ xem được hôm nay, không chọn ngày khác.
-- Đề xuất sửa nhỏ ở 221: tài khoản GitHub của app bị thiếu quyền lúc người dùng bấm thì đang ghi là lỗi của app; nên ghi là GitHub như lúc quét. Chưa sửa vì điểm 221 đã duyệt nói token GitHub bị từ chối là lỗi của người đó, mà app chỉ có tài khoản GitHub chung.
 - 226: bảng Máy chủ so **ngày cao nhất của 7 ngày qua** với 7 ngày kết thúc 30 ngày trước, không so "hôm nay" với "30 ngày trước" như canvas: sáng sớm chưa có mấy người, và ngày cũ có thể là ngày nghỉ. Cần ít nhất 14 ngày số đo mới so được.
 - 226: ngoài tỷ lệ 5%, app cần từ 10 request chậm và hệ ngoài cần từ 3 lần gọi hỏng mới coi là vượt ngưỡng, để vài lần lẻ không báo động.
 - 226: hệ ngoài đang có sự cố (theo trang Lỗi) vẫn được nêu là cần để ý dù chưa vượt 5%.
@@ -86,19 +96,14 @@ Không hẹn. 227b xong, hết phần duet của đợt 2. Trước 223f: user t
 - 227: chưa có thông báo trên macOS. Chuyển sang Mac mini (PR #50) thì việc nặng chỉ còn thấy trên trang, cho tới khi có bộ gửi thông báo cho Mac.
 - 227: lỗi của app chỉ nêu khi cùng một lỗi lặp từ 3 lần trong ngày; bỏ qua file trang không tải được (tab mở từ bản cũ) và lỗi không rõ vị trí.
 - 227: không có nút "đã xong" hay ẩn dòng; dòng tự mất khi hết nguyên nhân. Người bị kẹt và lỗi của app tính theo ngày nên mất lúc nửa đêm.
-- 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
-- 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
-- 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
-- Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
 
-## User đã duyệt
 Đợt 1, phần `b`: user duyệt cả 22 điểm dưới đây (2026-12-30: "Duyệt cả 22"). Đổi điểm nào thì phải hỏi lại.
 - 220: web chỉ báo mở màn hình, server tự đếm thao tác; người mở một màn rồi đọc lâu chỉ tính một lượt.
 - 220: "cùng lúc" = có lượt dùng trong 5 phút gần nhất; tab để quên không tính nên số hơi thấp hơn thực tế.
 - 220: việc ở khu Quản trị, gỡ board và sửa quy tắc đóng không tính là dùng tool.
 - 220 (sửa kèm, Identity): lưu quyền của member không còn làm mới ngày cấp của tool đã có. Ngày cấp đã bị ghi đè trước lần deploy này thì không khôi phục được.
 - 221: không ghi khi người dùng xem thứ không có hoặc gõ sai lúc xem, khi chưa đăng nhập, thiếu quyền, hay đăng nhập sai. Chỉ ghi lần bấm làm việc gì đó mà bị từ chối.
-- 221: token GitHub hoặc Jira, key AI riêng, số ticket bị từ chối thì tính là lỗi thao tác của người đó, không tính GitHub, Jira hay AI hỏng.
+- 221: token GitHub hoặc Jira, key AI riêng, số ticket bị từ chối thì tính là lỗi thao tác của người đó, không tính GitHub, Jira hay AI hỏng. (Riêng GitHub đã đổi 2026-12-30: tính cho GitHub, xem đợt 2 ở trên.)
 - 221: job dịch đang tự thử lại thì chưa ghi, hết lượt thử mới ghi; job chờ key AI thì ghi ngay.
 - 221: cùng một lỗi của cùng một người trong 10 phút gộp thành một dòng có số lần; mỗi người tối đa 300 dòng chi tiết mỗi ngày, số đếm theo ngày vẫn tăng.
 - 221: báo trang web hỏng lưu thêm vị trí trong file JS của app (tên file, dòng, cột), không lưu câu báo lỗi.

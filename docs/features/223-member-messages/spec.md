@@ -200,7 +200,7 @@ Theo canvas của epic, artboard "Nhắn tin" (admin) và "Worklog theo ngày" (
 - Chờ quá 1 giây thì người dùng thấy gì: không có việc nào lâu tới vậy; gửi cho 200 người là một transaction ngắn.
 
 ## Ngoài phạm vi
-- Thu hồi hay sửa tin đã gửi: epic không có. Tin sai hoặc đã cũ thì gửi tin mới; thanh ngang có giờ gửi để người đọc tự biết. Đã đề xuất cho user.
+- Thu hồi tin đã gửi: story 233, phần `f` làm chung với phần `f` của story này. Sửa tin đã gửi: không làm, gửi tin mới.
 - Member trả lời tin (góp ý là 232). Hẹn giờ gửi. Gửi qua Slack hay email.
 
 ## Câu hỏi mở
@@ -220,3 +220,4 @@ Không.
 | 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): context `messaging`, migration 0057, tám route, chủ đề `app.messages`, luật L21 |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR đợt 2 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 2 should-fix (thiếu test cho tin quan trọng đã xác nhận khi còn tin khác chưa đọc; số đo 222 cho suy ra giờ đọc), 6 nit. Đã sửa hết; phần sửa orchestrator tự soát |
+| User duyệt | 2026-12-30 | Giữ nguyên cả 6 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

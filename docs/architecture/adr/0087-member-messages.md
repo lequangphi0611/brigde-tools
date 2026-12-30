@@ -25,7 +25,7 @@ Admin cần báo sự cố và nhắc việc ngay trong app. Đường duy nhấ
 
 ## Hệ quả
 - Mỗi tin gửi cho mọi người tốn một hàng mỗi người. Với 50 người thì không đáng kể.
-- Không sửa, không thu hồi được tin đã gửi. Muốn thêm thì cần một story: hàng người nhận đã đủ để làm.
+- Không sửa, không thu hồi được tin đã gửi. Thu hồi là story 233 (user duyệt 2026-12-30), sẽ bổ sung vào ADR này.
 - Tool mới cấp được cho member tự có trong danh sách nhóm nhận.
 - Số đo tốc độ (222) vẫn đếm hai route `seen` và `ack` theo giờ, không kèm tên. Tin chỉ gửi cho một người thì từ số đó suy ra được giờ đọc, nên trang Tốc độ (226) không hiện hai route này theo giờ. Không bỏ hẳn khỏi số đo, vì như vậy cũng mất luôn lỗi của chúng.
 - Nội dung tin nằm trong `app.db` và các bản sao lưu.
