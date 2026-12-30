@@ -190,13 +190,13 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
               {copy.move.moved(move.note.ids.length, formatWorklogDuration(move.note.seconds))}
               <Link
                 to="/worklog-assistant/day"
-                search={move.note.to === move.note.today ? {} : { date: move.note.to }}
+                search={{ date: move.note.to }}
                 className={styles.movedLink}
                 data-testid="worklog-day-moved-link"
               >
                 {move.note.label}
               </Link>
-              .
+              .{move.left === null ? null : ` ${move.left}`}
             </p>
           </Notice>
         ) : null}

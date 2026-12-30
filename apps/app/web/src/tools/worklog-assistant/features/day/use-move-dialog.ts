@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createElement, useState } from "react";
 import { worklogDayQueryKey, type DayRead, type MyWorklogDayDto, type MyWorklogDto } from "./api.ts";
 import { MoveLoggedDialog, type MovedNote } from "./MoveLoggedDialog.tsx";
+import { leftoverSentence } from "./move-logic.ts";
 import { selectedOf } from "./selection.ts";
 import { withoutWorklogs } from "./without-worklogs.ts";
 
@@ -26,7 +27,11 @@ const NONE: ReadonlySet<string> = new Set();
 
 const focusAfterClose = (): void => {
   setTimeout(() => {
-    const back = document.querySelector<HTMLElement>('[data-testid="worklog-day-move-open"]') ?? document.querySelector<HTMLElement>('[data-testid="worklog-day-moved-link"]');
+    // Không còn nút lẫn câu xanh: về "Soạn log".
+    const back =
+      document.querySelector<HTMLElement>('[data-testid="worklog-day-move-open"]') ??
+      document.querySelector<HTMLElement>('[data-testid="worklog-day-moved-link"]') ??
+      document.querySelector<HTMLElement>('[data-testid="worklog-day-chat-link"]');
     back?.focus();
   }, 0);
 };
@@ -64,6 +69,7 @@ export function useMoveDialog({ urlDate, day, reread, onMoved }: UseMoveDialogOp
           onSettled: (movedIds) => {
             // Bỏ dòng và trừ tổng ngay (giá trị lấy từ response của lệnh chuyển), rồi vẫn đọc lại Jira.
             queryClient.setQueryData<DayRead>(worklogDayQueryKey(opened.urlDate), (read) => withoutWorklogs(read, movedIds));
+            setState((s) => ({ ...s, ids: new Set([...s.ids].filter((id) => !movedIds.includes(id))) }));
             reread();
             onMoved();
           },
@@ -78,6 +84,8 @@ export function useMoveDialog({ urlDate, day, reread, onMoved }: UseMoveDialogOp
     selection: current.ids,
     selecting: selected.length > 0,
     note: current.note,
+    /** "Còn N worklog …" theo những dòng đang thấy và đang chọn. */
+    left: current.note === null ? null : leftoverSentence(current.note.left, selected.map((w) => w.id)),
     select: (ids: ReadonlySet<string>) => setState((s) => ({ ...s, ids })),
     open,
     dialog,

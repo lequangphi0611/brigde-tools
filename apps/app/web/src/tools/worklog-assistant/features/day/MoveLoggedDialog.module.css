@@ -7,7 +7,7 @@
 .bad { color: var(--status-failed); }
 
 /* `position: relative`: `offsetTop` của dòng tính từ danh sách (cuộn tới dòng đầu tiên không ổn). */
-.lines { position: relative; margin: 0; padding: 0; list-style: none; flex: none; max-height: 204px; overflow-y: auto; border-block: 1px solid var(--border-subtle); }
+.lines { position: relative; margin: 0; padding: 0; list-style: none; flex: none; max-height: 204px; overflow-y: auto; scrollbar-width: thin; border-block: 1px solid var(--border-subtle); }
 .tall { max-height: 420px; }
 .line { display: grid; grid-template-columns: 80px 64px minmax(0, 1fr) auto; gap: 0 var(--space-2); align-items: baseline; padding: var(--space-2) 0; font-size: 14px; line-height: 20px; }
 .line + .line { border-top: 1px solid var(--border-subtle); }

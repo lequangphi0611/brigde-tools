@@ -204,6 +204,7 @@ Mỗi lần đổi trạng thái, focus về tiêu đề hộp. Bấm Huỷ thì
 - Tên checkbox: `Chọn SM-1, Sửa form`; `Chọn tất cả worklog`
 - `Đã chọn 3 worklog, 4h 30m`; nút `Chuyển ngày…`
 - `Đã chuyển 3 worklog, 4h 30m, sang hôm qua, 28/12.` ("hôm qua, 28/12" là link sang ngày đó)
+- Đóng màn kết quả mà còn dòng chưa xong, câu xanh có thêm câu hai `Còn 2 worklog chưa chuyển, vẫn đang được chọn.`; trong số còn lại có dòng "Chưa rõ" thì `Còn 2 worklog chưa xong, vẫn đang được chọn.` Chỉ đếm dòng còn trên trang và còn được chọn (đã biết bị xoá hay ở ngày khác thì không tính).
 
 #### Chọn ngày
 - Tiêu đề: `Chuyển ngày worklog trên Jira`
@@ -225,7 +226,7 @@ Ngày không phải hôm nay/hôm qua thì thay "Hôm qua" bằng "Ngày này".
 | Có dòng giống hệt (thêm ở đầu khối) | `1 worklog có thể đã log bù rồi: chuyển sang là bị log hai lần.` |
 | Không đọc được | `Không xem được hôm qua có gì trên Jira. Vẫn chuyển được; tool không nhắc được nếu trùng.` |
 | Dòng: giống hệt | `Hôm qua đã có worklog giống hệt, lúc 09:15.` |
-| Dòng: chồng giờ | `Trùng giờ với SM-20, 09:00–11:30. Jira vẫn nhận.` / `Trùng giờ với SM-20 và 1 worklog khác. Jira vẫn nhận.` |
+| Dòng: chồng giờ | `Trùng giờ với SM-20, 09:00–11:30.` / `Trùng giờ với SM-20 và 1 worklog khác.` |
 | Dòng: cùng ticket | `Hôm qua đã có SM-1: 1h 30m.` |
 
 #### Đang chuyển

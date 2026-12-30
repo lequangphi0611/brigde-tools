@@ -58,15 +58,16 @@ export function useMoveLogged({ onSettled, onDone }: UseMoveLoggedOptions) {
     mutationFn: postMove,
   });
 
+  /** Tự đọc (`auto`) là phần cuối của lô: báo trang đúng một lần, kể cả khi không dòng nào chuyển hay hộp đã bị gỡ. */
   const reread = async (current: MoveBatch, by: "auto" | "user") => {
     setRereading(true);
     const [from, to] = await Promise.all([fetchWorklogDay(current.from), fetchWorklogDay(current.to)]);
-    if (!alive.current) return;
     const next = applyReread(current, { from, to }, by);
+    const moved = movedSummary(next).ids;
+    if (by === "auto" || (alive.current && moved.length > movedSummary(current).ids.length)) onSettled(moved);
+    if (!alive.current) return;
     setBatch(next);
     setRereading(false);
-    const moved = movedSummary(next).ids;
-    if (moved.length > movedSummary(current).ids.length) onSettled(moved);
     if (allDone(next)) onDone(next);
   };
 
@@ -82,12 +83,14 @@ export function useMoveLogged({ onSettled, onDone }: UseMoveLoggedOptions) {
       const outcome = await mutation.mutateAsync({ worklogId: id, issueKey, fromDate: current.from, toDate: current.to });
       current = applyOutcome(current, id, outcome);
     }
-    onSettled(movedSummary(current).ids);
+    // Sắp tự đọc lại thì hoãn báo trang tới sau lần đọc đó, để trang chỉ đọc lại một lần.
+    const rereadNext = alive.current && autoRereads(current);
+    if (!rereadNext) onSettled(movedSummary(current).ids);
     if (!alive.current) return;
     setBatch(current);
     setSending(null);
     if (allDone(current)) onDone(current);
-    else if (autoRereads(current)) await reread(current, "auto");
+    else if (rereadNext) await reread(current, "auto");
   };
 
   /** Một việc một lúc: cú bấm thứ hai trong cùng nhịp bị bỏ. */

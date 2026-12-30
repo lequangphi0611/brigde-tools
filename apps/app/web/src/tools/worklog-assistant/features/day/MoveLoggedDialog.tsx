@@ -11,6 +11,7 @@ import { moveCopy as t } from "./move-copy.ts";
 import {
   dayPhrase,
   hasOldCopy,
+  leftoverOf,
   mainAction,
   movedSummary,
   pickedMoveDay,
@@ -18,6 +19,7 @@ import {
   stopView,
   targetCheck,
   weekdayDate,
+  type Leftover,
   type MoveBatch,
 } from "./move-logic.ts";
 import { MoveChoose, type DayChoice } from "./MoveChoose.tsx";
@@ -32,6 +34,8 @@ export interface MovedNote {
   readonly today: string;
   /** "hôm qua, 28/12". */
   readonly label: string;
+  /** Dòng chưa xong lúc đóng hộp. */
+  readonly left: Leftover;
 }
 
 export interface MoveLoggedDialogProps {
@@ -47,7 +51,7 @@ export interface MoveLoggedDialogProps {
 const noteOf = (batch: MoveBatch | null): MovedNote | null => {
   if (batch === null) return null;
   const summary = movedSummary(batch);
-  return summary.ids.length === 0 ? null : { ...summary, label: dayPhrase(summary.to, summary.today) };
+  return summary.ids.length === 0 ? null : { ...summary, label: dayPhrase(summary.to, summary.today), left: leftoverOf(batch) };
 };
 
 /**

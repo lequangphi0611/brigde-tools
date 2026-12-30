@@ -30,8 +30,8 @@ export const moveCopy = {
   },
   hint: {
     same: (day: string, time: string) => `${capital(day)} đã có worklog giống hệt, lúc ${time}.`,
-    overlap: (key: string, start: string, end: string) => `Trùng giờ với ${key}, ${start}–${end}. Jira vẫn nhận.`,
-    overlapMany: (key: string, more: number) => `Trùng giờ với ${key} và ${more} worklog khác. Jira vẫn nhận.`,
+    overlap: (key: string, start: string, end: string) => `Trùng giờ với ${key}, ${start}–${end}.`,
+    overlapMany: (key: string, more: number) => `Trùng giờ với ${key} và ${more} worklog khác.`,
     ticket: (day: string, key: string, duration: string) => `${capital(day)} đã có ${key}: ${duration}.`,
   },
   progress: (n: number, of: number, day: string) =>
@@ -58,6 +58,8 @@ export const moveCopy = {
     rereading: "Đang đọc lại…",
     connect: "Mở trang Kết nối Jira",
   },
+  /** Câu thứ hai của câu xanh ở trang. */
+  left: (n: number, unsure: boolean) => `Còn ${n} worklog ${unsure ? "chưa xong" : "chưa chuyển"}, vẫn đang được chọn.`,
   jiraLink: (key: string) => `Mở ${key} trên Jira`,
   goLink: (day: string) => `Xem ngày ${day}`,
   reason: {

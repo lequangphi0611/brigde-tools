@@ -8,6 +8,8 @@ import {
   autoRereads,
   dayPhrase,
   hasOldCopy,
+  leftoverOf,
+  leftoverSentence,
   lineHint,
   lineView,
   mainAction,
@@ -145,6 +147,23 @@ describe("lô chuyển ngày (204 D-9)", () => {
       }
     });
 
+    it("AC-11 thấy ở ngày đích nhưng Jira đổi số giờ hay mô tả: xem lại, giữ bản trước khi chuyển", () => {
+      const start = newBatch([wl("1", "SM-1", "09:15", 5400, "Sửa form")], FROM, TO, TODAY);
+      const at = (there: MyWorklogDto) => {
+        const to = read(TO, []);
+        const reads = { from: failedRead, to: to.kind === "ok" ? { ...to, day: { ...to.day, worklogs: [there] } } : to };
+        return applyReread(run(start, [lost]).batch, reads, "auto");
+      };
+      const both = at(wl("1", "SM-1", "09:15", 3600, "Khác"));
+      expect(both.lines[0]!.state).toEqual({ kind: "check", warnings: ["check_time", "check_description"] });
+      expect(both.lines[0]!.worklog.timeSpentSeconds).toBe(5400);
+      expect(both.stop).toBeNull();
+      expect(movedSummary(both).ids).toEqual(["1"]);
+      expect(at(wl("1", "SM-1", "09:15", 3600, "Sửa form")).lines[0]!.state).toEqual({ kind: "check", warnings: ["check_time"] });
+      expect(at(wl("1", "SM-1", "09:15", 5400)).lines[0]!.state).toEqual({ kind: "check", warnings: ["check_description"] });
+      expect(allDone(at(wl("1", "SM-1", "09:15", 5400, "Sửa form")))).toBe(true);
+    });
+
     it("thấy ở ngày cũ: chuyển lại được; chỉ người bấm mới bỏ câu lỗi", () => {
       const reads = { from: read(FROM, ["2", "3"]), to: read(TO, ["1"]) };
       expect(applyReread(b(), reads, "auto").stop).not.toBeNull();
@@ -205,15 +224,55 @@ describe("câu ở dòng (204, bảng copy)", () => {
   });
 
   it("AC-11 chỉ hiện phần Jira đã đổi; giữ bản trước khi chuyển", () => {
-    const start = newBatch([wl("1", "SM-1", "09:15", 5400, "x".repeat(1000))], FROM, TO, TODAY);
+    const long = `${"x".repeat(1000)}…`;
+    const start = newBatch([wl("1", "SM-1", "09:15", 5400, long)], FROM, TO, TODAY);
     const check = (warnings: unknown) => run(start, [post(200, { status: "moved", warnings })]).batch;
     const both = check(["check_time", "check_description"]);
     expect(hasOldCopy(both)).toBe(true);
     expect(allDone(both)).toBe(false);
-    expect(lineView(both.lines[0]!, FROM, TODAY).old).toEqual({ duration: "1h 30m", description: { text: "x".repeat(1000), truncated: true } });
+    expect(lineView(both.lines[0]!, FROM, TODAY).old).toEqual({ duration: "1h 30m", description: { text: long, truncated: true } });
     expect(lineView(both.lines[0]!, FROM, TODAY).reason).toContain("Jira đổi luôn số giờ và mô tả.");
     expect(lineView(check(["check_time"]).lines[0]!, FROM, TODAY).old).toEqual({ duration: "1h 30m", description: null });
     expect(lineView(check(["check_description"]).lines[0]!, FROM, TODAY).reason).toContain("Jira đổi luôn mô tả.");
+  });
+
+  it("chỉ báo cắt khi quá 1000 điểm mã (server thêm …)", () => {
+    const truncated = (description: string) => {
+      const start = newBatch([wl("1", "SM-1", "09:15", 5400, description)], FROM, TO, TODAY);
+      const b = run(start, [post(200, { status: "moved", warnings: ["check_description"] })]).batch;
+      return lineView(b.lines[0]!, FROM, TODAY).old?.description?.truncated;
+    };
+    expect(truncated("x".repeat(1000))).toBe(false);
+    expect(truncated("😀".repeat(1000))).toBe(false);
+    expect(truncated(`${"😀".repeat(1000)}…`)).toBe(true);
+  });
+});
+
+describe("worklog còn lại sau khi đóng hộp", () => {
+  const rejected = post(200, { status: "failed", error: { kind: "rejected" } });
+
+  it("chỉ đếm dòng còn trên trang và còn được chọn", () => {
+    const left = leftoverOf(run(batch(), [moved, rejected, rejected]).batch);
+    expect(leftoverSentence(left, ["2", "3", "9"])).toBe("Còn 2 worklog chưa chuyển, vẫn đang được chọn.");
+    expect(leftoverSentence(left, ["3"])).toBe("Còn 1 worklog chưa chuyển, vẫn đang được chọn.");
+    expect(leftoverSentence(left, ["1", "9"])).toBeNull();
+  });
+
+  it("có dòng Chưa rõ trong số còn lại thì nói chưa xong", () => {
+    const left = leftoverOf(run(batch(), [moved, lost]).batch);
+    expect(leftoverSentence(left, ["2", "3"])).toBe("Còn 2 worklog chưa xong, vẫn đang được chọn.");
+    expect(leftoverSentence(left, ["3"])).toBe("Còn 1 worklog chưa chuyển, vẫn đang được chọn.");
+  });
+
+  it("đã biết bị xoá hay đang ở ngày khác thì không tính", () => {
+    const outcomes = [
+      post(404, { error: "worklog_not_found" }),
+      post(409, { error: "worklog_changed", date: "2026-12-25" }),
+      post(200, { status: "uncertain", error: { kind: "unreachable" }, jiraDate: "2026-12-25" }),
+    ];
+    expect(leftoverSentence(leftoverOf(run(batch(), outcomes).batch), ["1", "2", "3"])).toBeNull();
+    const gone = applyReread(run(batch(1), [lost]).batch, { from: read(FROM, []), to: read(TO, []) }, "user");
+    expect(leftoverSentence(leftoverOf(gone), ["1"])).toBeNull();
   });
 });
 
@@ -269,9 +328,9 @@ describe("soát ngày đích", () => {
   it("mỗi dòng một nhắc: giống hệt, chồng giờ, cùng ticket", () => {
     const twin = wl("9", "SM-1", "13:00", 5400, "Sửa form");
     expect(lineHint(line, [wl("8", "SM-2", "09:00", 9000), twin], "hôm qua")).toEqual({ kind: "same", text: "Hôm qua đã có worklog giống hệt, lúc 13:00." });
-    expect(lineHint(line, [wl("8", "SM-20", "09:00", 9000)], "hôm qua")?.text).toBe("Trùng giờ với SM-20, 09:00–11:30. Jira vẫn nhận.");
+    expect(lineHint(line, [wl("8", "SM-20", "09:00", 9000)], "hôm qua")?.text).toBe("Trùng giờ với SM-20, 09:00–11:30.");
     expect(lineHint(line, [wl("8", "SM-20", "09:00", 3600), wl("7", "SM-2", "10:00", 1800)], "hôm qua")?.text).toBe(
-      "Trùng giờ với SM-20 và 1 worklog khác. Jira vẫn nhận.",
+      "Trùng giờ với SM-20 và 1 worklog khác.",
     );
     expect(lineHint(line, [wl("8", "SM-1", "14:00", 3600)], "hôm qua")?.text).toBe("Hôm qua đã có SM-1: 1h.");
     // Kề nhau thì không chồng.

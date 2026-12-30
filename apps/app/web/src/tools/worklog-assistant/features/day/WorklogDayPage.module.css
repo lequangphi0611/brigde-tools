@@ -38,7 +38,7 @@ input.picker { color: var(--ink-muted); }
 .tick { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; cursor: pointer; }
 .thead .tick { height: 36px; }
 .tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--ai); }
-.row[data-selected="true"] { background: var(--surface-2); }
+.row[data-selected="true"] { background: var(--surface-2); border-bottom-color: var(--border); }
 .selectionBar { margin-left: auto; min-height: var(--control-h); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .selectionBar p { margin: 0; }
 .movedLink { color: var(--ai); }

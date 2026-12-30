@@ -97,6 +97,14 @@ export const hasUnread = (batch: MoveBatch): boolean => batch.lines.some((l) => 
 /** Lỗi chung cho phép tự đọc lại ngay; `move_in_progress` thì chờ người dùng bấm (lần trước có thể vẫn đang đổi). */
 export const autoRereads = (batch: MoveBatch): boolean => hasUnread(batch) && batch.stop?.reason.kind !== "move_in_progress";
 
+/** Phần Jira đã đổi so với bản trước khi chuyển (AC-11), như server soát lúc chuyển. */
+function changesOf(before: MyWorklogDto, after: MyWorklogDto): readonly MoveWarning[] {
+  const warnings: MoveWarning[] = [];
+  if (after.timeSpentSeconds !== before.timeSpentSeconds) warnings.push("check_time");
+  if ((after.description ?? "") !== (before.description ?? "")) warnings.push("check_description");
+  return warnings;
+}
+
 /**
  * Áp kết quả đọc cả hai ngày lên các dòng chưa đọc được. `by: "user"` đọc xong hết thì câu lỗi chung ở đầu mất (lý do đã nằm ở dòng);
  * tự đọc mà thấy đã chuyển thì câu "chưa rõ" cũng mất.
@@ -106,11 +114,13 @@ export function applyReread(batch: MoveBatch, reads: { readonly from: DayRead; r
   let found = false;
   const lines = batch.lines.map((l): MoveLine => {
     if (!isUnread(l.state)) return l;
+    const there = reads.to.kind === "ok" ? reads.to.day.worklogs.find((w) => w.id === l.worklog.id) : undefined;
     const atTo = has(reads.to, l.worklog.id);
     const atFrom = has(reads.from, l.worklog.id);
-    if (atTo === true) {
+    if (there !== undefined) {
       found = true;
-      return { ...l, state: { kind: "moved" } };
+      const warnings = changesOf(l.worklog, there);
+      return { ...l, state: warnings.length === 0 ? { kind: "moved" } : { kind: "check", warnings } };
     }
     if (atFrom === true) return { ...l, state: { kind: "uncertain", seen: { at: "old" } } };
     if (atTo === false && atFrom === false) return { ...l, state: { kind: "uncertain", seen: { at: "gone" } } };
@@ -141,6 +151,30 @@ export interface MovedSummary {
 export function movedSummary(batch: MoveBatch): MovedSummary {
   const moved = movedLines(batch);
   return { ids: moved.map((l) => l.worklog.id), seconds: moved.reduce((s, l) => s + l.worklog.timeSpentSeconds, 0), to: batch.to, today: batch.today };
+}
+
+export interface Leftover {
+  readonly ids: readonly string[];
+  /** Trong số đó, dòng đang mang nhãn "Chưa rõ". */
+  readonly unsure: readonly string[];
+}
+
+/** Đã biết là không còn ở ngày này: bị xoá hay đang ở ngày khác. */
+const isElsewhere = (s: LineState): boolean =>
+  (s.kind === "failed" && (s.refusal?.kind === "worklog_not_found" || s.refusal?.kind === "worklog_changed")) ||
+  (s.kind === "uncertain" && (s.seen.at === "gone" || s.seen.at === "third"));
+
+/** Dòng chưa xong của lô, để câu xanh nhắc sau khi đóng màn kết quả. */
+export function leftoverOf(batch: MoveBatch): Leftover {
+  const left = batch.lines.filter((l) => !isMoved(l) && !isElsewhere(l.state));
+  return { ids: left.map((l) => l.worklog.id), unsure: left.filter((l) => l.state.kind === "uncertain").map((l) => l.worklog.id) };
+}
+
+/** Chỉ nói về dòng còn trên trang và còn được chọn (`selected`). */
+export function leftoverSentence({ ids, unsure }: Leftover, selected: readonly string[]): string | null {
+  const still = ids.filter((id) => selected.includes(id));
+  if (still.length === 0) return null;
+  return t.left(still.length, still.some((id) => unsure.includes(id)));
 }
 
 // ---- Tên ngày ----
@@ -282,7 +316,7 @@ const TONE: Record<LineStatus, LineView["tone"]> = {
   not_sent: "neutral",
 };
 
-/** Mô tả giữ tối đa chừng này ký tự (server cắt). */
+/** Server giữ tối đa chừng này điểm mã rồi thêm "…" (`worklogDescriptionOf`). */
 const DESCRIPTION_MAX = 1000;
 
 function refusalText(refusal: RowRefusal, today: string): string {
@@ -311,7 +345,7 @@ export function lineView({ worklog, state }: MoveLine, from: string, today: stri
       jira: true,
       old: {
         duration: time ? formatWorklogDuration(worklog.timeSpentSeconds) : null,
-        description: text ? { text: description, truncated: description.length >= DESCRIPTION_MAX } : null,
+        description: text ? { text: description, truncated: [...description].length > DESCRIPTION_MAX } : null,
       },
     };
   }

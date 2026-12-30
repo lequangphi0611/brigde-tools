@@ -66,7 +66,7 @@ export function MoveLines({ worklogs, hints, run }: MoveLinesProps) {
                 {view.go !== null && run !== undefined ? (
                   <Link
                     to="/worklog-assistant/day"
-                    search={view.go === run.today ? {} : { date: view.go }}
+                    search={{ date: view.go }}
                     className={styles.link}
                     data-testid="worklog-day-move-go"
                     onClick={run.onGo}
