@@ -270,6 +270,11 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Lượt mở | `Use { kind: "open" }`, `POST /api/usage`, cột `opens` | Số đo vận hành | (220) Một màn hình của tool được mở lúc tab đang hiện; web báo. Tab ẩn hay để quên không tính |
 | Lượt thao tác | `Use { kind: "action" }`, `createUsageActions`, cột `actions` | Số đo vận hành | (220) Một route ghi của tool trả 2xx; server tự đếm. Route khai `notUserAction` không tính. Không so được giữa các tool: kéo một sticky là một lượt, log cả lô lên Jira cũng là một |
 | Người đang dùng | `ActiveUsers`, `ACTIVE_WINDOW_MS` | Số đo vận hành | (220) Có lượt dùng trong 5 phút gần nhất, ở bất kỳ tool nào; chỉ giữ trong RAM |
+| Bắt đầu đếm từ | `countedSince`, `UsageRepository.firstDay` | Số đo vận hành | (224) Ngày cũ nhất còn số đếm của bất kỳ ai. Trước ngày đó app không biết ai có dùng hay không |
+| Mốc sử dụng | `UsageThresholds { startDays, idleDays }` | Số đo vận hành | (224) Hai số ngày admin chỉnh được: được cấp quá bao lâu mà chưa dùng, và không dùng bao lâu thì là lâu không dùng |
+| Tình trạng dùng | `ToolUseState` = `active` \| `idle` \| `not_started` \| `new` \| `unknown` \| `unused` | Số đo vận hành | (224) Của một người ở một tool được cấp. `new`: mới được cấp; `unknown`: chưa đủ số liệu; `unused`: admin chưa dùng |
+| Nhóm sử dụng | `UsageGroup` = `active` \| `idle` \| `not_started` \| `undecided` | Số đo vận hành | (224) Của một người: Đang dùng, Lâu không dùng, Chưa bắt đầu, Chưa xếp. Khác Người đang dùng (5 phút gần nhất, 220) |
+| Dùng đều | `regular`, `REGULAR_DAYS` | Số đo vận hành | (224) Đang dùng, và có dùng từ 10 ngày trở lên trong 30 ngày gần nhất |
 | Số cùng lúc cao nhất | `UsagePeak { day, users, at }`, bảng `usage_peak` | Số đo vận hành | (220) Số người đang dùng cao nhất của một ngày VN và lúc đạt số đó; không kèm tên |
 | Lỗi của app | `AppError { userId, tool, kind, code, source }`, port `ErrorReporter` | Số đo vận hành | (221, ADR-0086) Một lần app hoặc người dùng gặp trục trặc, chỉ ghi bằng mã. Không của ai (`userId` null) khi việc nền hỏng |
 | Loại lỗi | `AppErrorKind` = `system` \| `external` \| `web` \| `input` | Số đo vận hành | (221) Lỗi hệ thống (app tự hỏng), lỗi hệ ngoài (GitHub, Jira, Slack, AI không trả lời dùng được), trang web hỏng (ở máy người dùng), lỗi thao tác (người dùng bị từ chối, gồm cả vì token hay ticket của chính họ) |

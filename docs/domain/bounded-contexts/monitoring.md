@@ -1,16 +1,18 @@
-# Bounded Context: Số đo vận hành (220, 221, 222)
+# Bounded Context: Số đo vận hành (220, 221, 222, 224)
 
 Vị trí: `apps/app/src/contexts/monitoring/` (context **nền tảng**, ADR-0028). Quyết định: `docs/architecture/adr/0086-operations-metrics.md`. Epic: `docs/product/epics/app-operations.md`.
 
 Mục đích: cho admin biết app được dùng ra sao và đang gánh bao nhiêu. Gồm lượt dùng (220), lỗi (221), tốc độ và máy (222).
 
-Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào.
+Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào; tài khoản và ngày được cấp tool đọc qua port `AccountDirectory` (224).
 
 ## Model
 - `Use { userId, tool, kind }`: một lượt dùng, `open` (web báo mở màn hình) hoặc `action` (route ghi 2xx, server đếm).
 - `UsageDay { day, userId, tool, opens, actions }`: số đếm một ngày VN. Có hàng = có dùng trong ngày.
 - `UsagePeak { day, users, at }`: số người dùng cùng lúc cao nhất của ngày.
 - `ActiveUsers`: người có lượt dùng trong 5 phút gần nhất, chỉ trong RAM.
+- `UsageThresholds { startDays, idleDays }` (224): hai mốc admin chỉnh được, mặc định 7 và 30 ngày.
+- `ToolUseState`, `UsageGroup` (224): tình trạng của một người ở một tool được cấp, và nhóm của người đó. Luật đầy đủ: `docs/features/224-usage-page/spec.md`.
 - `AppError { userId, tool, kind, code, source }` (221): một lỗi của app. `kind`: `system` (app tự hỏng), `external` (hệ ngoài hỏng), `web` (trang hỏng ở máy người dùng), `input` (người dùng bị từ chối). `userId` là `null` khi không của ai.
 - `ErrorEvent`: dòng chi tiết, một lỗi và các lần lặp gần nhau của nó trong một ngày VN (`firstAt`, `lastAt`, `count`).
 - `ErrorDay`: số lỗi theo (ngày VN, người, tool, loại, mã).
@@ -20,6 +22,8 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 
 ## Invariant
 - Lượt dùng: không lưu giờ theo người, không lưu màn hình. Chỉ lỗi mới có giờ.
+- Không nói một người "chưa dùng" cho khoảng thời gian app chưa đếm (224): mốc là ngày cũ nhất còn số đếm.
+- Mỗi người thuộc đúng một nhóm sử dụng; admin không bao giờ là "chưa bắt đầu"; tài khoản bị khoá không được tính.
 - Không lưu nội dung, thông điệp lỗi, tên hay địa chỉ. Mã lỗi dựng bằng `errorCodeOf`, bỏ thứ không đúng dạng mã.
 - Dòng chi tiết lỗi giữ 30 ngày, tối đa 300 dòng mỗi người mỗi ngày; số đếm lỗi giữ 365 ngày và không có trần. Hơn 500 dòng chờ ghi trong RAM (DB hỏng lâu) thì phần thừa bị bỏ hẳn.
 - Số đo tốc độ không gắn với người dùng. Theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. Hơn 2.000 chuỗi chờ ghi (DB hỏng nhiều giờ) thì chuỗi mới bị bỏ.
@@ -34,7 +38,10 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - `RecordSpeed` (222): `record`, `raise`, `machine` chỉ gộp trong RAM, gọi được ở mọi nơi; `flush` ghi. Nguồn: `apps/app/src/server/monitoring/speed-watch.ts` (route, và port `ExternalCalls` cho hệ ngoài), `TranslationWorker.onJobStarted` (thời gian chờ).
 - `MeasureMachine` (222): nhịp 5 phút ở app thật: đọc máy qua `MachineProbe`, hỏi job đang chờ lâu nhất, rồi `flush`. `lifecycle.ts` gọi `start` và `stop`.
 
-Chưa có use case đọc: 224, 225, 226 và 228 thêm.
+- `GetUsageOverview` (224): đọc lượt dùng ra theo tool và theo người, trong một `UnitOfWork`. Route `GET /api/admin/usage` (`apps/app/src/server/monitoring/usage-overview-api.ts`).
+- `UsageThresholdSetting` (224): hai mốc ở `SettingStore`, khoá `monitoring.usageThresholds`.
+
+Lỗi và tốc độ chưa có use case đọc: 225, 226 và 228 thêm.
 
 ## Lưu trữ
 Bảng `usage_day`, `usage_peak` (migration `0053-usage-counts.sql`), port `UsageRepository`. Bảng `error_event`, `error_day` (migration `0054-error-log.sql`), port `ErrorLogRepository`. Bảng `speed_hour`, `speed_day`, `machine_day` (migration `0055-speed-machine.sql`), port `SpeedRepository`.

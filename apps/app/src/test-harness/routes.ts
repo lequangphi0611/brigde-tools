@@ -46,7 +46,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   slackCatchup: SlackCatchupHarnessDeps;
   /** Thư mục đợt "Có gì mới" giả (125): `POST /__test__/whats-new/batches`; `/reset` về rỗng (0 đợt). */
   whatsNew: WhatsNewHarness;
-  /** Số đếm lượt dùng (220): `GET /__test__/usage`. */
+  /** Số đếm lượt dùng (220): `GET`, `POST /__test__/usage`. */
   usage: UsageHarness;
   /** Sổ lỗi của app (221): `GET /__test__/errors`. */
   errors: ErrorsHarness;

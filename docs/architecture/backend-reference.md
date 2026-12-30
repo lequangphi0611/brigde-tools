@@ -81,7 +81,7 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 
 ### `contexts/monitoring/`
 
-context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). Luật L20: chỉ import chính nó và `shared/`
+context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). Luật L20: chỉ import chính nó và `shared/`
 
 (221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
 
@@ -118,7 +118,7 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 
 ### `server/monitoring/usage-api.ts`
 
-(220, ADR-0086) `POST /api/usage { tool }` (`app`, `self`, trần 256 byte, strict, `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác
+(220, ADR-0086) `POST /api/usage { tool }` (`app`, `self`, trần 256 byte, strict, `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác. (224) `GET /api/admin/usage`, `PUT /api/admin/usage/thresholds { startDays, idleDays }` (`admin`, `server/monitoring/usage-overview-api.ts`): hợp đồng đầy đủ ở spec 224
 
 ### `server/monitoring/error-api.ts`
 
@@ -283,7 +283,7 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 
 ### `test-harness/usage.ts`
 
-(220) `GET /__test__/usage` → `{ days, peaks }` đọc thẳng số đếm lượt dùng; `/reset` gọi `RecordUsage.restart()` (quên ai đang dùng)
+(220) `GET /__test__/usage` → `{ days, peaks }` đọc thẳng số đếm lượt dùng; `/reset` gọi `RecordUsage.restart()` (quên ai đang dùng). (224) `POST /__test__/usage` dựng số đếm của ngày bất kỳ
 
 ### `test-harness/errors.ts`
 

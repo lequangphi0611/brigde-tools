@@ -74,6 +74,7 @@ describe("118 AC-11 wireProjectAddedGrant", () => {
   it("handler của Identity ném → rollback: không có hàng project, không quyền nào được ghi", () => {
     const throwing: UserAccessRepository = {
       grantsOf: (u) => access.grantsOf(u),
+      toolGrantDates: () => access.toolGrantDates(),
       replaceGrants: (u, g, at) => access.replaceGrants(u, g, at),
       addToolGrant: (u, tool, p, at) => access.addToolGrant(u, tool, p, at),
       addProjectGrant: (u, tool, p) => {

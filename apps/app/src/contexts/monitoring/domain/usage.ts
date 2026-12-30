@@ -19,6 +19,13 @@ export interface UsageDay {
   readonly actions: number;
 }
 
+/** Ngày cuối cùng một người có dùng một tool (224). */
+export interface LastUse {
+  readonly userId: number;
+  readonly tool: string;
+  readonly day: VnDate;
+}
+
 /** Số cùng lúc cao nhất của một ngày VN; `at` (ISO UTC) là lúc đạt số đó. */
 export interface UsagePeak {
   readonly day: VnDate;
