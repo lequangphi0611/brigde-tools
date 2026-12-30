@@ -28,8 +28,10 @@ export function useTargetDay(date: string | null): DayRead | undefined {
 export type MovePhase = "choose" | "moving" | "result";
 
 interface UseMoveLoggedOptions {
-  /** Có kết quả từ Jira (hay không rõ): trang bỏ dòng đã chuyển, đọc lại một lần, làm mới lời nhắc. */
-  readonly onSettled: (movedIds: readonly string[]) => void;
+  /** Các worklog đã chuyển: trang bỏ dòng, bỏ chọn và trừ tổng **ngay**, không gọi Jira. */
+  readonly onMovedIds: (movedIds: readonly string[]) => void;
+  /** Lô đã xong phần gọi Jira: trang đọc lại một lần, làm mới lời nhắc. */
+  readonly onSettled: () => void;
   /** Mọi worklog đã chuyển và không có gì phải xem lại: đóng hộp. */
   readonly onDone: (batch: MoveBatch) => void;
 }
@@ -38,7 +40,7 @@ interface UseMoveLoggedOptions {
  * Chạy lô chuyển ngày (204 D-9): gửi **tuần tự**, mỗi lần một worklog, khoá bằng cờ đồng bộ, không bao giờ tự gửi lại. Hộp bị gỡ (rời
  * trang) thì request đang chạy vẫn tới cùng, các worklog sau không được gửi.
  */
-export function useMoveLogged({ onSettled, onDone }: UseMoveLoggedOptions) {
+export function useMoveLogged({ onMovedIds, onSettled, onDone }: UseMoveLoggedOptions) {
   const [batch, setBatch] = useState<MoveBatch | null>(null);
   const [sending, setSending] = useState<{ readonly n: number; readonly of: number } | null>(null);
   const [rereading, setRereading] = useState(false);
@@ -64,7 +66,9 @@ export function useMoveLogged({ onSettled, onDone }: UseMoveLoggedOptions) {
     const [from, to] = await Promise.all([fetchWorklogDay(current.from), fetchWorklogDay(current.to)]);
     const next = applyReread(current, { from, to }, by);
     const moved = movedSummary(next).ids;
-    if (by === "auto" || (alive.current && moved.length > movedSummary(current).ids.length)) onSettled(moved);
+    const more = moved.length > movedSummary(current).ids.length;
+    if (more) onMovedIds(moved);
+    if (by === "auto" || (alive.current && more)) onSettled();
     if (!alive.current) return;
     setBatch(next);
     setRereading(false);
@@ -83,9 +87,10 @@ export function useMoveLogged({ onSettled, onDone }: UseMoveLoggedOptions) {
       const outcome = await mutation.mutateAsync({ worklogId: id, issueKey, fromDate: current.from, toDate: current.to });
       current = applyOutcome(current, id, outcome);
     }
-    // Sắp tự đọc lại thì hoãn báo trang tới sau lần đọc đó, để trang chỉ đọc lại một lần.
+    onMovedIds(movedSummary(current).ids);
+    // Sắp tự đọc lại thì trang đợi lần đọc đó xong mới đọc lại, để chỉ đọc một lần.
     const rereadNext = alive.current && autoRereads(current);
-    if (!rereadNext) onSettled(movedSummary(current).ids);
+    if (!rereadNext) onSettled();
     if (!alive.current) return;
     setBatch(current);
     setSending(null);

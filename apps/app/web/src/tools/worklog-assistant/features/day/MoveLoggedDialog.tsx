@@ -43,7 +43,8 @@ export interface MoveLoggedDialogProps {
   readonly worklogs: readonly MyWorklogDto[];
   readonly from: string;
   readonly today: string;
-  readonly onSettled: (movedIds: readonly string[]) => void;
+  readonly onMovedIds: (movedIds: readonly string[]) => void;
+  readonly onSettled: () => void;
   /** `note` = `null` khi không worklog nào chuyển. `left`: đang đi sang trang khác, đừng trả focus. */
   readonly onClose: (note: MovedNote | null, left: boolean) => void;
 }
@@ -58,13 +59,13 @@ const noteOf = (batch: MoveBatch | null): MovedNote | null => {
  * Hộp "Chuyển ngày worklog trên Jira" (204): một hộp ba trạng thái (chọn ngày, đang chuyển, kết quả theo dòng). Nằm ở mức trang nên trang
  * đọc lại hỏng thì hộp vẫn còn. Đang chuyển, hay đang hiện bản cũ, thì Escape không đóng.
  */
-export function MoveLoggedDialog({ worklogs, from, today, onSettled, onClose }: MoveLoggedDialogProps) {
+export function MoveLoggedDialog({ worklogs, from, today, onMovedIds, onSettled, onClose }: MoveLoggedDialogProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const [choice, setChoice] = useState<DayChoice | null>(null);
   const [value, setValue] = useState("");
-  const { batch, phase, sending, rereading, start, retry, reread } = useMoveLogged({ onSettled, onDone: (done) => onClose(noteOf(done), false) });
+  const { batch, phase, sending, rereading, start, retry, reread } = useMoveLogged({ onMovedIds, onSettled, onDone: (done) => onClose(noteOf(done), false) });
 
   const picked = pickedMoveDay(value, from, today);
   const to = choice === null ? null : choice === "other" ? picked.date : choice === "today" ? today : addDays(today, -1);

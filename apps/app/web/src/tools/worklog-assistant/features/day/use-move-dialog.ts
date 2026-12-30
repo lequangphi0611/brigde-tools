@@ -66,10 +66,12 @@ export function useMoveDialog({ urlDate, day, reread, onMoved }: UseMoveDialogOp
           worklogs: opened.worklogs,
           from: opened.from,
           today: opened.today,
-          onSettled: (movedIds) => {
-            // Bỏ dòng và trừ tổng ngay (giá trị lấy từ response của lệnh chuyển), rồi vẫn đọc lại Jira.
+          onMovedIds: (movedIds) => {
+            // Giá trị lấy từ response của lệnh chuyển; `onSettled` vẫn đọc lại Jira sau đó.
             queryClient.setQueryData<DayRead>(worklogDayQueryKey(opened.urlDate), (read) => withoutWorklogs(read, movedIds));
             setState((s) => ({ ...s, ids: new Set([...s.ids].filter((id) => !movedIds.includes(id))) }));
+          },
+          onSettled: () => {
             reread();
             onMoved();
           },

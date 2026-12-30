@@ -1222,6 +1222,27 @@ test("AC-16 Lỗi chung thì dừng: mất trả lời từ app, phải đọc l
   expect((await harness.jiraWorklogEdits()).edits).toEqual([editTo(YESTERDAY, W), editTo(YESTERDAY, W2), editTo(YESTERDAY, W3)]);
 });
 
+test("AC-16 Đang tự đọc lại mà đóng hộp: worklog đã chuyển rời trang ngay, không còn được chọn", async ({ page, context, baseURL, harness }) => {
+  await givenWorklogs(harness, page, context, baseURL!);
+  await loseMoveResponse(page, 2);
+  await openReady(page);
+  await pickYesterday(page, THREE);
+  await expect(part(page, "target")).toContainText("Chuyển xong thành 7h.", T10);
+  const reads = await hold(page, isWorklogs);
+  await part(page, "confirm").click();
+  await expect(part(page, "reread")).toHaveText("Đang đọc lại…", T10);
+
+  await part(page, "cancel").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(row(page)).toHaveCount(0);
+  await expectTotal(page, "4h");
+  await expect(selection(page)).toHaveAttribute("data-count", "2");
+  reads.release();
+  // Dòng hai thật ra đã chuyển: đọc lại xong thì cũng rời trang.
+  await expect(row(page, W2.id!)).toHaveCount(0, T10);
+  await expect(row(page, W3.id!)).toHaveCount(1);
+});
+
 // ---- Bàn phím, màn hẹp ----
 
 test("AC-14 Làm được cả bằng bàn phím", async ({ page, context, baseURL, harness }) => {
