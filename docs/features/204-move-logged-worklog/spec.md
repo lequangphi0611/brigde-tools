@@ -1,4 +1,4 @@
-# 204 — Chuyển ngày một worklog đã log
+# 204 — Chuyển ngày worklog đã log
 
 - Trạng thái: in-progress
 - Tool: worklog-assistant
@@ -7,10 +7,10 @@
 - Epic: `docs/product/epics/worklog-auto-log.md` (V3 lỗ hổng c, mốc 1). Chiến dịch: `worklog-auto-log`, mục 204b (backend) và 204f
 
 ## User story
-Là người vừa nhận ra một worklog đã nằm sai ngày trên Jira, tôi muốn chuyển nó sang ngày đúng ngay trong tool và biết chắc Jira đã đổi, để không phải mở Jira tìm rồi sửa tay.
+Là người vừa nhận ra một hay nhiều worklog đã nằm sai ngày trên Jira, tôi muốn chuyển chúng sang ngày đúng một lần ngay trong tool và biết chắc Jira đã đổi, để không phải mở Jira tìm rồi sửa tay.
 
 ## Hành trình
-Vai: member log work (`docs/product/users.md`). Sáng thứ Ba xem "Đã log trên Jira" của hôm nay, thấy một dòng 1h30 vốn là việc thứ Hai → bấm chuyển, chọn Hôm qua → hộp xác nhận nói rõ ticket, số giờ, mô tả, từ ngày nào sang ngày nào → xác nhận → dòng rời hôm nay, hiện ở hôm qua, giờ bắt đầu và mô tả như cũ. Lỗi (Jira từ chối): dòng ở nguyên chỗ, có câu nói lý do của Jira và link mở ticket. Mất mạng giữa chừng: tool nói chưa rõ và cho đọc lại, không đoán.
+Vai: member log work (`docs/product/users.md`). Sáng thứ Ba xem "Đã log trên Jira" của hôm nay, thấy ba dòng vốn là việc thứ Hai → tick ba dòng, bấm "Chuyển ngày…", chọn Hôm qua → hộp nói rõ ticket, số giờ, mô tả, từ ngày nào sang ngày nào → xác nhận một lần → ba dòng rời hôm nay, hiện ở hôm qua, giờ bắt đầu và mô tả như cũ. Lỗi (Jira từ chối một dòng): dòng đó ở nguyên chỗ, các dòng khác vẫn chuyển, có câu nói lý do của Jira và link mở ticket. Mất mạng giữa chừng: tool nói chưa rõ và cho đọc lại, không đoán.
 
 ## Acceptance criteria
 
@@ -26,7 +26,7 @@ Scenario: AC-1 Chuyển sang ngày khác
   And tổng giờ 29/12 giảm 1h30, 28/12 tăng 1h30; lời nhắc ngày thiếu tính lại
 
 Scenario: AC-2 Phải xác nhận
-  When mai chọn 28/12 cho W
+  When mai tick W, mở hộp và chọn 28/12
   Then hộp nói rõ ticket, số giờ, mô tả, ngày đang có và ngày đích (kèm "Hôm nay", "Hôm qua")
   And chưa xác nhận thì chưa gì lên Jira; bấm Huỷ thì không gì đổi
 
@@ -79,6 +79,22 @@ Scenario: AC-13 Mất mạng lúc bấm log (hộp log lên Jira, 096)
   When mai bấm log lên Jira
   Then hộp báo lỗi ngay, không treo
   And có mạng lại thì không tự gửi: chưa gì lên Jira cho tới khi mai bấm lại
+
+Scenario: AC-14 Chọn nhiều worklog, chuyển một lần
+  Given ngày 29/12 của mai có năm worklog
+  When mai tick ba worklog (hoặc chọn tất cả), chọn 28/12 và xác nhận một lần
+  Then các worklog đã tick chuyển lần lượt, từng cái theo AC-1; worklog không tick ở nguyên
+  And lúc đang chạy: thấy đang chuyển tới cái thứ mấy, không đóng được hộp
+  And xong hết thì hộp đóng, trang nói số worklog, tổng giờ và ngày đích
+
+Scenario: AC-15 Một worklog bị từ chối thì các worklog sau vẫn chạy
+  Given Jira chỉ từ chối worklog thứ hai trong ba (AC-5, AC-7, AC-8, AC-10)
+  Then cái thứ nhất và thứ ba đã chuyển; cái thứ hai ghi lý do ngay ở dòng của nó
+
+Scenario: AC-16 Lỗi chung thì dừng
+  Given ở worklog thứ hai trong ba: Jira không tới được, trả lỗi máy chủ, token hỏng, kết quả chưa rõ, hoặc mất trả lời từ app
+  Then worklog thứ ba không được gửi và được báo là chưa gửi
+  And chuyển lại chỉ gửi các worklog chưa chuyển; cái chưa rõ phải đọc lại trước, không gửi lại khi chưa biết
 ```
 
 | AC | Khoá bằng | File |
@@ -87,7 +103,7 @@ Scenario: AC-13 Mất mạng lúc bấm log (hộp log lên Jira, 096)
 | AC-1 (thân gửi đi), AC-6 | hợp đồng cổng, cả Server lẫn Cloud | `shared/ports/testing/jira-gateway.contract.ts` (`runJiraEntryContract`), `infrastructure/jira-http/http-jira-gateway.entry.test.ts` |
 | AC-2 | e2e (204f) + unit web | như trên |
 | AC-4 | unit | `application/move-logged-worklog.test.ts` (worklog không có bản ghi của tool) |
-| AC-13 | e2e (204f) | như AC-1 |
+| AC-13 … AC-16 | e2e (204f); AC-15, AC-16 thêm unit web | `e2e/specs/204-move-logged-worklog.spec.ts` |
 | AC-12 | unit | `application/move-logged-worklog.test.ts` |
 
 ## Quyết định thiết kế
@@ -99,8 +115,9 @@ Scenario: AC-13 Mất mạng lúc bấm log (hộp log lên Jira, 096)
 - **D-6 Bản ghi đã log của tool theo ngày mới** (`worklog_logged_entry.date`, `started`), để hoàn tác (207) đưa dòng về đúng ngày. Lỗi ở bước này không đổi kết quả, vì Jira đã đổi xong; chỉ in một dòng log. Không migration.
 - **D-7 Không chuyển worklog giới hạn người xem** (AC-10): tài liệu không nói Jira giữ hay bỏ giới hạn khi lệnh sửa không nhắc tới nó. Đoán sai là lộ worklog cho cả dự án, nên từ chối. Trường hợp hiếm.
 - **D-8 Một lần chuyển mỗi người tại một lúc,** cổng riêng, không dùng chung cổng của lô log: giữ cổng đó sẽ làm Lưu nháp và lượt chat bị từ chối trong lúc chờ Jira. Một lô log đang chạy chỉ tạo worklog mới nên không vướng.
+- **D-9 Chuyển nhiều worklog một lần (user, 2026-12-30):** web gọi route tuần tự, mỗi lần một worklog. Đóng trang giữa chừng thì phần chưa tới lượt không chuyển, vẫn nằm ở ngày cũ; hộp nhắc trước. Route chạy cả lô ở server bị loại: thêm trạng thái lô và khôi phục khi app tắt, cho một ngày thường dưới 10 dòng. Lỗi riêng dòng chạy tiếp, lỗi chung dừng (AC-15, AC-16).
 
-Phương án đã loại: xoá rồi tạo (D-1); chuyển nhiều worklog một lần (chưa ai cần, và mỗi dòng một kết quả làm phần báo lỗi phức tạp như 096); lấy ngày hiện tại từ màn của người dùng mà không đọc Jira (không phát hiện được AC-3, AC-8, AC-10).
+Phương án đã loại: xoá rồi tạo (D-1); lấy ngày hiện tại từ màn của người dùng mà không đọc Jira (không phát hiện được AC-3, AC-8, AC-10).
 
 ## Hợp đồng API (cho 204f)
 
@@ -139,7 +156,7 @@ Phương án đã loại: xoá rồi tạo (D-1); chuyển nhiều worklog một
 - Cổng Jira: `readWorklog`, `updateWorklogStarted` (ADR-0044 "Bổ sung 204"). `LoggedWorklogRepository.recordMoved`. Không event, bảng hay migration mới.
 
 ## UI (nếu có)
-**Bản 2, chờ user duyệt (2026-12-30).** Canvas: https://claude.ai/artifact/LDpwvJPNZQvayiaeBXH5SV (27 artboard). Không thêm token.
+**User duyệt 2026-12-30.** Canvas: https://claude.ai/artifact/LDpwvJPNZQvayiaeBXH5SV (27 artboard). Không thêm token.
 
 ### Cụm chọn ngày
 Đã chọn: mọi lựa chọn là nút cùng dáng, cùng bề rộng, trên một hàng, mỗi nút hai dòng chữ (Hôm qua / 28/12). Ô ngày chỉ hiện ngay dưới khi bấm "Ngày khác". Bỏ dòng lặp lại ngày đã chọn và các đường kẻ giữa nhóm.
@@ -276,19 +293,18 @@ Sau khi bấm Đọc lại xong, câu lỗi chung ở đầu biến mất vì l�
   - `-progress`, `-stopped`; nút `-confirm`, `-cancel`, `-retry`, `-reread`, `-connect`
 - **Bỏ so với bản 1:** `worklog-day-row-move`, `-worklog`, `-picked`, `-notice`, `-check`
 
-### Kèm theo khi duyệt
-- Phải sửa AC: AC-1, AC-2 theo chọn nhiều dòng; AC-5 tới AC-11 thêm luật lỗi riêng dòng thì chạy tiếp, lỗi chung thì dừng. Bỏ "chuyển nhiều worklog" khỏi "Ngoài phạm vi".
-- E2e 113 (khoảng dòng 420) đổi: sau mô tả, Tab tới checkbox dòng sau rồi mới tới link của nó. AC của 113 không đổi.
-- Gộp vào story: AC-13 (`use-log-batch.ts`).
+### Kèm theo
+- E2e 113 (khoảng dòng 420) đổi, user đã đồng ý: sau mô tả, Tab tới checkbox dòng sau rồi mới tới link của nó. AC của 113 không đổi.
+- `move_in_progress` ở dòng: nhãn "Chưa rõ", đọc lại khi người dùng bấm.
 
 ## Hiệu năng
-- Cỡ dữ liệu thật và trần: một worklog mỗi lần, thân Jira ≤ 1 MiB.
-- Mở màn hoặc bấm nút: không thêm request nào khi mở màn; bấm xác nhận là ba lần gọi Jira tuần tự, bốn khi phải đọc lại. Bản ghi của tool sửa qua index `(owner_user_id, jira_worklog_id)`.
+- Cỡ dữ liệu thật và trần: một worklog mỗi request, một ngày thường dưới 10 worklog; thân Jira ≤ 1 MiB.
+- Mở màn hoặc bấm nút: không thêm request nào khi mở màn; mỗi worklog là ba lần gọi Jira tuần tự, bốn khi phải đọc lại; N worklog chạy lần lượt. Chọn ngày đích đọc ngày đó một lần. Bản ghi của tool sửa qua index `(owner_user_id, jira_worklog_id)`.
 - Gọi AI: không.
 - Chờ quá 1 giây: có thể, tuỳ Jira. Độ trễ thật chưa đo.
 
 ## Ngoài phạm vi
-- Chuyển nhiều worklog hay cả ngày một lần; sửa giờ bắt đầu, số giờ, mô tả, ticket; xoá worklog (207 chỉ xoá worklog tool vừa tự log).
+- Chuyển worklog của nhiều ngày trong một lần; sửa giờ bắt đầu, số giờ, mô tả, ticket; xoá worklog (207 chỉ xoá worklog tool vừa tự log).
 - Chuyển worklog sang ngày tương lai, hoặc worklog đang ở ngày tương lai (tool không hiện ngày đó).
 - Nút hoàn tác: chuyển ngược lại bằng cùng nút.
 
@@ -320,3 +336,4 @@ Chưa thử lần nào trên Jira thật; test chỉ dùng Jira giả. Làm K1, 
 | 204f-2 Design | 2026-12-29 | Agent `designer`, canvas ở mục UI. GATE 2 orchestrator tự duyệt theo quyền uỷ (ngoại lệ chỉ có 205, 206); quyết định ghi cuối mục UI. Thêm AC-13 từ việc user đã đồng ý gộp |
 | GATE 2 mở lại | 2026-12-30 | User góp ý trên canvas: "UI chỗ này khá lộn xộn" (cụm chọn ngày) và "Cho người ta chọn dòng bằng check box sau đó bấm chuyển hàng loạt thì ổn hơn không". Đang vẽ lại: chọn nhiều dòng, một hộp ba trạng thái (chọn ngày, đang chuyển, kết quả theo dòng), web gọi route tuần tự, backend không đổi. Thay điểm "từng worklog một" đã duyệt ở "Duyệt cả 12". Mục UI ở trên là bản cũ. **Chờ user duyệt bản vẽ mới**; duyệt xong mới sửa AC, mục UI và viết e2e |
 | 204f-4 AC-13 | 2026-12-30 | E2e AC-13 đỏ (hộp treo, có mạng lại thì tự gửi) rồi xanh sau khi thêm `networkMode: "always"` ở `use-log-batch.ts`; không phụ thuộc bản vẽ. Harness có hàm bọc `setJiraWorklogEdits`, `jiraWorklogEdits`, `visibility`. `e2e/specs/204-…` **chưa khoá**, còn phải thêm test luồng chuyển ngày sau khi user duyệt bản vẽ 2 |
+| GATE 2 | 2026-12-30 | User: "Duyệt" bản vẽ 2, gồm sửa test 113 theo thứ tự Tab mới. Đã sửa AC-2, thêm AC-14 tới AC-16, D-9 |

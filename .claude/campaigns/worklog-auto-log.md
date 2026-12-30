@@ -56,7 +56,7 @@ Không hẹn. Mục kế là 9 (204f), của **Claude Code**: gõ `/campaign nex
 - 201: title đọc từng ticket một sau khi bảng đã hiện, nên ngày nhiều ticket thì title hiện dần; server không lưu title.
 - 204: chuyển worklog giữ nguyên giờ bắt đầu, kể cả khi trùng giờ một worklog có sẵn ở ngày đích; không tự xếp lại giờ.
 - 204: worklog bị giới hạn người xem (chỉ một nhóm hay vai trò) thì tool không chuyển, đưa link để sửa trên Jira, vì chưa chắc Jira giữ giới hạn đó.
-- 204: chuyển được cả worklog log tay, từng worklog một; không chuyển cả ngày một lần.
+- 204 (user đổi sau, 2026-12-30): chuyển được cả worklog log tay; tick nhiều worklog rồi chuyển một lần, web gửi lần lượt.
 - 204: lúc chưa rõ Jira đã đổi chưa thì tool đọc lại một lần rồi báo, không tự gửi lại lệnh.
 - Số story 200–207 trùng với chiến dịch session-coach (PR #57, thư mục spec 200, 201 đã có ở cả hai): PR merge sau phải đổi số.
 
