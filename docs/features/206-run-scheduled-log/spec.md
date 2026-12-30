@@ -1,6 +1,6 @@
 # 206 — Tự log tới giờ hẹn và báo kết quả
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`)
 - Cần UI: có (design làm trước backend, user duyệt màn)
@@ -310,4 +310,5 @@ Chưa có ở số đo: lần bị cắt ngang (`stopped=interrupted`) luôn ghi
 | 5c Soát màn thật | 2026-12-30 | Designer soát: 1 phải sửa (dòng kết quả ở bảng nháp trông như lịch hẹn), 3 nên sửa, đã làm hết; orchestrator xem lại ảnh sau khi sửa. Chưa có ảnh: `running`, `unsaved_error`, lỗi của "Chưa có" |
 | 6 Review 206f | 2026-12-30 | Độc lập: reviewer — vòng 1 có 4 must-fix (dòng đã log quay lại nháp, mất dấu chưa rõ, nhầm xung đột tab), vòng 2 có 1 (hộp log mở giữa lúc app log), đã sửa kèm test; vòng 3 APPROVE, 4 nit |
 | 6b Có gì mới | 2026-12-30 | Có note (agent `whats-new-writer`) |
-| 5 Verify 206f | 2026-12-30 | Ở `524c6d18`: typecheck, migration, bundle xanh; e2e cả bộ 1988/1988 (206: 33 test). **Đang chờ user:** cho khoá e2e 206; thêm một dòng vào `apps/app/web/CLAUDE.md` |
+| 5 Verify 206f | 2026-12-30 | Ở `524c6d18`: typecheck, migration, bundle xanh; e2e cả bộ 1988/1988 (206: 33 test). |
+| 3 Khoá e2e | 2026-12-30 | User cho phép; `pnpm e2e:lock` thêm đúng một dòng cho file 206 (33 test). User cũng cho thêm một dòng vào `apps/app/web/CLAUDE.md`, nhưng file đã chạm trần 19.000 ký tự nên chưa thêm; ghi chú nằm ở `docs/architecture/web-reference.md` |
