@@ -1716,3 +1716,26 @@ describe("229 migration 0056 issue-closed-since", () => {
     db.close();
   });
 });
+
+describe("223 migration 0057 member-message", () => {
+  const all = loadMigrations();
+
+  it("hai bảng rỗng; ràng buộc mức, nhóm nhận đi với tool, nội dung khác rỗng, người nhận phải có tin; id không cấp lại", () => {
+    expect(all.find((m) => m.number === 57)?.name).toBe("0057-member-message");
+    const db = openDatabase(":memory:");
+    runMigrations(db, all.filter((m) => m.number <= 56));
+    expect(runMigrations(db, all.filter((m) => m.number <= 57))).toEqual([57]);
+    const add = (level: string, target: string, tool: string | null, body: string) =>
+      db.raw.prepare("INSERT INTO member_message (sent_by, sent_at, level, target, tool, body) VALUES (1, 't', ?, ?, ?, ?)").run(level, target, tool, body);
+    add("info", "everyone", null, "x");
+    add("important", "tool", "todo", "x");
+    expect(() => add("urgent", "everyone", null, "x")).toThrow(/CHECK/);
+    expect(() => add("info", "tool", null, "x")).toThrow(/CHECK/);
+    expect(() => add("info", "people", "todo", "x")).toThrow(/CHECK/);
+    expect(() => add("info", "everyone", null, "")).toThrow(/CHECK/);
+    expect(() => db.raw.exec("INSERT INTO member_message_recipient (user_id, message_id) VALUES (1, 99)")).toThrow(/FOREIGN KEY/);
+    db.raw.exec("DELETE FROM member_message WHERE id = 2");
+    expect(Number(add("info", "everyone", null, "x").lastInsertRowid)).toBe(3);
+    db.close();
+  });
+});

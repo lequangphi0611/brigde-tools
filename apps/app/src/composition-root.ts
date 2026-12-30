@@ -320,6 +320,13 @@ import type { Context } from "hono";
 import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
 import { FakeWhatsNewBatchDir, whatsNewHarness, type WhatsNewHarness } from "./test-harness/whats-new.ts";
 import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
+import type { MessagesApiDeps } from "./server/messaging/messages-api.ts";
+import { MESSAGES_TOPIC } from "./contexts/messaging/application/messages-topic.ts";
+import { MyMessages } from "./contexts/messaging/application/my-messages.ts";
+import type { RecipientDirectory } from "./contexts/messaging/application/recipient-directory.port.ts";
+import { ListAudiences, SendMessage } from "./contexts/messaging/application/send-message.ts";
+import { SentMessages } from "./contexts/messaging/application/sent-messages.ts";
+import { SqliteMessageRepository } from "./contexts/messaging/infrastructure/sqlite-message-repository.ts";
 import { errorsHarness, type ErrorsHarness } from "./test-harness/errors.ts";
 import { speedHarness, type SpeedHarness } from "./test-harness/speed.ts";
 import { usageHarness, type UsageHarness } from "./test-harness/usage.ts";
@@ -426,6 +433,8 @@ export interface Deps extends TranslatorApiDeps {
   catchupMemos: MemoRuns;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
+  /** Tin nhắn cho member (223): tin của người gọi, và phần gửi của admin. */
+  messages: MessagesApiDeps;
   /** Đếm lượt dùng (220): `POST /api/usage` và móc sau route ghi. */
   usage: { readonly record: RecordUsage };
   /** Ghi lỗi của app (221): móc quanh route, cổng để nơi khác tự báo, `stop` ghi nốt lúc tắt. */
@@ -536,6 +545,8 @@ export function createPushHub(options: PushHubOptions = {}): PushHub {
     { topic: "admin.invites", audience: { kind: "admin" } },
     { topic: "admin.aiSettings", audience: { kind: "admin" } },
     { topic: SESSION_TOPIC, audience: { kind: "target" } },
+    // 223: tin nhắn: chỉ người nhận tin mới, hoặc các tab của chính người vừa đọc.
+    { topic: MESSAGES_TOPIC, audience: { kind: "target" } },
     // 092 (D-7): nhắc log work (badge, banner, giờ nhắc); bản đếm ngày thiếu phát có đích theo người, route `self` của tool tự phát.
     { topic: WORKLOG_REMINDER_TOPIC, audience: { kind: "tool", tool: "worklog-assistant" } },
     // 145: bảng việc riêng: route `self` phát có đích tới đúng người ghi.
@@ -1475,6 +1486,30 @@ function wireWhatsNew(w: { dir: string; storage: Database; unitOfWork: UnitOfWor
   };
 }
 
+/** Tài khoản và quyền tool cho context Tin nhắn và góp ý (223): context đó không import Identity. */
+export function recipientDirectoryOf(w: { accounts: Pick<UserAccountRepository, "list">; readAccess: Pick<ReadUserAccess, "of"> }): RecipientDirectory {
+  return {
+    list: () =>
+      w.accounts.list().map((a) => {
+        const access = w.readAccess.of({ userId: a.id, role: a.role });
+        return { userId: a.id, username: a.username, isAdmin: a.role === "admin", locked: a.lockedAt !== null, tools: access.kind === "full" ? [] : access.tools.map((g) => g.tool) };
+      }),
+  };
+}
+
+/** Tin nhắn cho member (223, ADR-0087). */
+function wireMessages(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; signals: ChangeSignals; accounts: Pick<UserAccountRepository, "list">; readAccess: Pick<ReadUserAccess, "of"> }): MessagesApiDeps {
+  const messages = new SqliteMessageRepository(w.storage);
+  const directory = recipientDirectoryOf(w);
+  const tools = GRANTABLE_TOOLS.map((t) => t.id);
+  return {
+    mine: new MyMessages({ messages, unitOfWork: w.unitOfWork, signals: w.signals }),
+    send: new SendMessage({ messages, directory, tools, unitOfWork: w.unitOfWork, clock: w.clock, signals: w.signals }),
+    audiences: new ListAudiences({ directory, tools }),
+    sent: new SentMessages({ messages, directory }),
+  };
+}
+
 /** Đếm lượt dùng (220, ADR-0086). `log` của nhánh fake là rỗng. */
 function wireUsage(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): { record: RecordUsage; repository: SqliteUsageRepository } {
   const repository = new SqliteUsageRepository(w.storage);
@@ -1841,6 +1876,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       slackCatchup,
       catchupMemos: slackCatchup.memoRuns,
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
+      messages: wireMessages({ storage, unitOfWork, clock, signals: pushHub, accounts: wiredIdentity.accounts, readAccess: wiredIdentity.api.readAccess }),
       usage: { record: usage.record },
       errors: errors.api,
       speed: { around: speed.around, start: () => {}, stop: () => {} },
@@ -2059,6 +2095,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       }),
     }).api,
     whatsNew: { ...whatsNew.api, batchDir: whatsNewBatchDir },
+    messages: wireMessages({ storage, unitOfWork, clock, signals: pushHub, accounts: wiredIdentity.accounts, readAccess: wiredIdentity.api.readAccess }),
     usage: { record: wireUsage({ storage, unitOfWork, clock, log }).record },
     errors: errors.api,
     speed: { around: speed.around, ...measure },

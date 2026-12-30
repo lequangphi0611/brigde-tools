@@ -87,6 +87,10 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 
 (222) Tốc độ và máy: `domain/speed.ts` (chuỗi số đo, mốc chậm, giờ, thời gian giữ), `domain/machine.ts` (`mergeMachineDay`); `application/record-speed.ts` `RecordSpeed` (gộp trong RAM, `flush` ghi), `application/measure-machine.ts` `MeasureMachine` (nhịp 5 phút, chỉ app thật), port `SpeedRepository`, dòng `[speed]`; `infrastructure/sqlite-speed-repository.ts` là nơi duy nhất nhắc bảng `speed_hour`, `speed_day`, `machine_day` (0055). Đọc máy: `shared/infrastructure/machine/node-machine-probe.ts` (port `MachineProbe`, vì L20 cấm context import `node:`)
 
+### `contexts/messaging/`
+
+context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts` (`checkBody`: chuẩn hoá rồi đếm theo code point), `domain/recipients.ts` (`resolveRecipients`: ai nhận, ai bị bỏ qua); `application/` (`SendMessage`, `ListAudiences`, `SentMessages`, `MyMessages`, port `MessageRepository`, `RecipientDirectory`; use case tự phát `app.messages` có đích sau transaction, chỉ khi có gì đổi); `infrastructure/sqlite-message-repository.ts` là nơi duy nhất nhắc bảng `member_message*` (0057), trừ lệnh xoá của harness. `RecipientDirectory` cài ở composition root (`recipientDirectoryOf`). Luật L21: chỉ import chính nó và `shared/`, không log
+
 ### `contexts/whats-new/`
 
 - context NỀN TẢNG Có gì mới (122, ADR-0059): `domain/` thuần (không zod, không I/O: `whats-new.ts` kiểu `WhatsNewEntry`/`WhatsNewDraft`/`WhatsNewBatch` + luật text/lý do noNote/id/date/số story, `forbidden-terms.ts` từ cấm G5 (ranh giới từ Unicode, không `\b`) `WHATS_NEW_FORBIDDEN_TERMS`/`WHATS_NEW_FORBIDDEN_PATTERNS`/`forbiddenTermsIn`, `release-rules.ts` `unreleasedStories`/`batchReferenceProblems`, (124) đầu vào gom `whatsNewGatherPlan`/`mergedFixEntry`); `infrastructure/` (`whats-new-schema.ts` zod strict `parseWhatsNewDraft`/`parseWhatsNewBatch`, `whats-new-files.ts` `WHATS_NEW_BATCH_DIR`/`readWhatsNewBatchDir`/`readWhatsNewDrafts`/`whatsNewRepoProblems` (dòng lỗi kiểm toàn repo), (124) `readWhatsNewGatherInput` (đầu vào gom cho `pnpm -s whats-new-unreleased`): không ném, không log);
@@ -107,6 +111,10 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 - `/api/account/ai-key*` (073): key AI cá nhân của chính người dùng, tool `app` (`read` cho GET, `self` cho PUT/DELETE/POST check; mọi người đã đăng nhập, kể cả member chưa được cấp tool nào); chủ key lấy từ phiên, zod strict (trường thừa `owner`/`userId` → 400 `invalid_input`), thân đọc có trần 16 KiB, DELETE đòi thân `{}`, `Cache-Control: no-store`; `registerAccountAiKeyApi(api, AccountAiKeyApiDeps { getKey, saveKey, deleteKey, checkKey, getKeyInUse })`;
 - (114) `GET /api/account/ai-key/in-use` (tool `app`, `read`, no-store) → `{ source: user | app } | { source: none, reason }` (route riêng để body `AccountAiKeyView` giữ dạng 073);
 - (115) `source: app` mang thêm `excludedFeatures` chỉ khi admin tắt key chung cho ít nhất một tính năng
+
+### `server/messaging/messages-api.ts`
+
+(223, ADR-0087) Người nhận (`app`): `GET /api/messages/unread`, `GET /api/messages`, `PUT /api/messages/seen` (chỉ tin Thông tin), `POST /api/messages/:id/ack` (nút Đã hiểu). Admin (`admin`): `GET /api/admin/messages/audiences`, `GET /api/admin/messages?before=`, `GET /api/admin/messages/:id/recipients`, `POST /api/admin/messages`. Hợp đồng đầy đủ: spec 223. Ba route ghi nằm trong `SILENT_ROUTES`: use case tự báo đúng người
 
 ### `server/monitoring/usage-api.ts`
 
@@ -325,7 +333,7 @@ Danh sách đủ và ngoại lệ của từng luật L1-L20 ở `apps/app/src/a
 
 ## Tín hiệu đẩy
 
-**Phát tín hiệu đẩy (052):** route ghi KHÔNG tự phát; `createApiRouter` gọi `afterWrite` (`server/push/route-signals.ts`) sau 2xx của route `write`/`scoped`/`self` (`scoped` như `write`). Nguồn nền (poll, hàng đợi dịch) phát tín hiệu qua PushHub sau khi `UnitOfWork.run` trả về, không ghi socket trong transaction. Thêm chủ đề mới: cập nhật bảng D-3 trong spec 052 và `route-signals.test.ts`. Người nhận của chủ đề (`TopicAudience`, khai ở composition root): `admin`, `tool`, `target` (chỉ khi tín hiệu có đích) hoặc `toolTarget` (103: có đích → người đó nếu có tool; không đích → chỉ admin; dùng cho `translator.unread`). Route `self` 2xx phát có đích người gọi, nên chủ đề `toolTarget` chỉ tới các tab của chính người đó.
+**Phát tín hiệu đẩy (052):** route ghi KHÔNG tự phát (ngoại lệ có tên: tin nhắn, 223, ADR-0087: ba route im lặng, use case phát có đích sau transaction); `createApiRouter` gọi `afterWrite` (`server/push/route-signals.ts`) sau 2xx của route `write`/`scoped`/`self` (`scoped` như `write`). Nguồn nền (poll, hàng đợi dịch) phát tín hiệu qua PushHub sau khi `UnitOfWork.run` trả về, không ghi socket trong transaction. Thêm chủ đề mới: cập nhật bảng D-3 trong spec 052 và `route-signals.test.ts`. Người nhận của chủ đề (`TopicAudience`, khai ở composition root): `admin`, `tool`, `target` (chỉ khi tín hiệu có đích) hoặc `toolTarget` (103: có đích → người đó nếu có tool; không đích → chỉ admin; dùng cho `translator.unread`). Route `self` 2xx phát có đích người gọi, nên chủ đề `toolTarget` chỉ tới các tab của chính người đó.
 
 ## Đăng ký route và cổng phiên
 

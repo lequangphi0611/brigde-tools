@@ -1,5 +1,6 @@
 import type { ApiAfterWrite } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
+import { MESSAGE_ACK_PATH, MESSAGES_SEEN_PATH, SEND_MESSAGE_PATH } from "../messaging/messages-api.ts";
 import { CLIENT_ERROR_PATH } from "../monitoring/error-api.ts";
 import { USAGE_PATH } from "../monitoring/usage-api.ts";
 import { WHATS_NEW_SEEN_PATH } from "../whats-new/whats-new-api.ts";
@@ -20,9 +21,17 @@ const EXTRA_TOPICS: Readonly<Record<string, readonly string[]>> = {
 /**
  * Route ghi không phát tín hiệu nào (125, D-9), theo `<METHOD> <đường khai báo>`: đánh dấu "Có gì mới" đã xem chỉ là dữ liệu của chính
  * người gọi; phát chủ đề quản trị + kiểm lại kết nối sẽ cho tab admin biết "ai vừa xem" qua thời điểm tải lại. Báo mở màn hình (220) và
- * báo trang hỏng (221) cũng vậy.
+ * báo trang hỏng (221) cũng vậy. Ba route ghi của tin nhắn (223, ADR-0087) cũng im lặng ở đây: chỉ use case biết ai nhận tin và có gì đổi
+ * không, nên use case tự phát chủ đề có đích sau transaction.
  */
-const SILENT_ROUTES: ReadonlySet<string> = new Set([`PUT ${WHATS_NEW_SEEN_PATH}`, `POST ${USAGE_PATH}`, `POST ${CLIENT_ERROR_PATH}`]);
+const SILENT_ROUTES: ReadonlySet<string> = new Set([
+  `PUT ${WHATS_NEW_SEEN_PATH}`,
+  `POST ${USAGE_PATH}`,
+  `POST ${CLIENT_ERROR_PATH}`,
+  `PUT ${MESSAGES_SEEN_PATH}`,
+  `POST ${MESSAGE_ACK_PATH}`,
+  `POST ${SEND_MESSAGE_PATH}`,
+]);
 
 /**
  * Nguồn tín hiệu "route ghi thành công" (052, D-3), gắn vào `createApiRouter` (`afterWrite`):
@@ -30,7 +39,7 @@ const SILENT_ROUTES: ReadonlySet<string> = new Set([`PUT ${WHATS_NEW_SEEN_PATH}`
  * - route `self` 2xx của tool T → mọi chủ đề của T, chỉ tới kết nối của chính người gọi;
  * - route ghi 2xx của tool `app` hoặc `admin` → `admin.members`, `admin.invites`, `admin.aiSettings` (068) và kiểm lại mọi kết nối (D-6);
  * - route có trong `EXTRA_TOPICS` (120a `DELETE /api/projects/:seq`; 119 `POST /api/projects/self-grant`: quyền member đổi) phát thêm các chủ đề đó cùng lần tín hiệu của tool;
- * - route có trong `SILENT_ROUTES` (125 `PUT /api/whats-new/seen`, 220 `POST /api/usage`, 221 `POST /api/client-errors`) không phát gì, không kiểm lại kết nối.
+ * - route có trong `SILENT_ROUTES` (125 `PUT /api/whats-new/seen`, 220 `POST /api/usage`, 221 `POST /api/client-errors`, 223 ba route ghi của tin nhắn) không phát gì, không kiểm lại kết nối.
  * `GET` và response 4xx/5xx không tới đây (kiểm trong `createApiRouter`).
  */
 export function createRouteSignals(hub: Pick<PushHub, "signal" | "topicsOf" | "revalidate">): ApiAfterWrite {

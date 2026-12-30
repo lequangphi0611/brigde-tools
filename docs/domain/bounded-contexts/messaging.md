@@ -1,0 +1,36 @@
+# Bounded Context: Tin nhắn và góp ý (223)
+
+Vị trí: `apps/app/src/contexts/messaging/` (context **nền tảng**, ADR-0028). Quyết định: `docs/architecture/adr/0087-member-messages.md`. Epic: `docs/product/epics/app-operations.md`.
+
+Mục đích: admin nhắn cho member ngay trong app và biết ai chưa đọc (223). Góp ý của member cho admin là 232, chưa có.
+
+Phụ thuộc (luật L21 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Tài khoản và quyền tool đọc qua port `RecipientDirectory`; danh sách tool chọn được là dữ liệu nền tảng truyền vào.
+
+## Model
+- `MessageLevel`: `info` (Thông tin) hoặc `important` (Quan trọng).
+- `MessageTarget`: nhóm nhận đã chọn: `people` (từng người), `tool` (mọi người được cấp tool), `everyone`.
+- `Person`: một tài khoản dưới mắt context: id, username, có phải admin, có bị khoá, các tool được cấp.
+- `StoredMessage`: tin đã gửi, kèm số người nhận và số người đã đọc.
+- `InboxMessage`: tin dưới mắt người nhận; không có người gửi hay người nhận khác.
+
+## Invariant
+- Người nhận chốt lúc gửi. Đổi quyền, khoá tài khoản sau đó không thêm bớt người nhận.
+- Người gửi và tài khoản đang khoá không bao giờ là người nhận mới. Tin luôn có ít nhất một người nhận.
+- Tin Quan trọng chỉ thành đã đọc qua "Đã hiểu"; mở danh sách không tính.
+- Đã đọc chỉ đi một chiều, và không lưu giờ đọc.
+- Nội dung là chữ thường, 1 đến 1.000 ký tự (`checkBody`), không vào log.
+- Tin không sửa, không thu hồi, không tự xoá.
+
+## Use case
+- `SendMessage.execute(actor, { to, level, body })`: đọc lại quyền người gửi, chốt người nhận và ghi trong một transaction, rồi báo từng người nhận.
+- `ListAudiences.execute(actor)`: ai chọn được làm người nhận lúc này.
+- `SentMessages.list(before)`, `.recipients(id)`: mục Đã gửi, ai đã đọc.
+- `MyMessages`: `list`, `unread`, `seen` (chỉ tin Thông tin), `acknowledge` ("Đã hiểu").
+
+HTTP: `apps/app/src/server/messaging/messages-api.ts`.
+
+## Lưu trữ
+Bảng `member_message`, `member_message_recipient` (migration `0057-member-message.sql`), port `MessageRepository`.
+
+## Event
+Không. Tín hiệu đẩy `app.messages` luôn có đích.

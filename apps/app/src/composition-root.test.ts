@@ -1341,11 +1341,11 @@ describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhậ
     expect(spy).toHaveBeenCalledWith(["translator.issues", "translator.projects", "translator.queue", "translator.status"]);
   });
 
-  it("khai báo chủ đề: 5 chủ đề translator, 3 chủ đề admin, app.session, worklog-assistant.reminder (092)", () => {
+  it("khai báo chủ đề: 5 chủ đề translator, 3 chủ đề admin, app.session, app.messages (223), worklog-assistant.reminder (092)", () => {
     const deps = buildDeps("fake");
     expect(deps.pushHub.topicsOf("translator")).toEqual(["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status"]);
     expect(deps.pushHub.topicsOf("admin")).toEqual(["admin.members", "admin.invites", "admin.aiSettings"]);
-    expect(deps.pushHub.topicsOf("app")).toEqual(["app.session"]);
+    expect(deps.pushHub.topicsOf("app")).toEqual(["app.session", "app.messages"]);
     expect(deps.pushHub.topicsOf("worklog-assistant")).toEqual(["worklog-assistant.reminder"]);
   });
 

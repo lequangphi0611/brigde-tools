@@ -15,6 +15,7 @@ import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
 import { registerErrorApi } from "./monitoring/error-api.ts";
 import { createUsageActions, registerUsageApi } from "./monitoring/usage-api.ts";
+import { registerMessagesApi } from "./messaging/messages-api.ts";
 import { registerWhatsNewApi } from "./whats-new/whats-new-api.ts";
 import { registerMemberApi } from "./identity/member-api.ts";
 import { registerInviteApi } from "./identity/invite-api.ts";
@@ -88,6 +89,8 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   registerAccountAiKeyApi(api, deps.accountAiKey);
   // 125: đợt "Có gì mới" chưa xem của người gọi + dấu đã xem (tool nền tảng `app`; PUT không phát tín hiệu đẩy).
   registerWhatsNewApi(api, deps.whatsNew);
+  // 223: tin admin gửi cho member: phần của người nhận (tool `app`) và phần gửi (tool `admin`).
+  registerMessagesApi(api, deps.messages);
   // 220: web báo mở màn hình của tool; lượt thao tác do `createUsageActions` đếm sau route ghi.
   registerUsageApi(api, deps.usage);
   // 221: web báo trang hỏng; lỗi của route do `deps.errors.around` ghi.

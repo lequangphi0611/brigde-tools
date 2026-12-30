@@ -1,0 +1,48 @@
+import type { MessageLevel } from "../domain/message.ts";
+
+/** Nhóm nhận đã lưu: chỉ để hiện lại, người nhận thật nằm ở từng hàng người nhận. */
+export type StoredTarget = { readonly kind: "people" | "everyone" } | { readonly kind: "tool"; readonly tool: string };
+
+export interface NewMessage {
+  readonly sentBy: number;
+  /** ISO UTC từ `Clock`. */
+  readonly sentAt: string;
+  readonly level: MessageLevel;
+  readonly to: StoredTarget;
+  readonly body: string;
+}
+
+export interface StoredMessage extends NewMessage {
+  readonly id: number;
+  /** Số người nhận, và số người đã đọc. */
+  readonly recipients: number;
+  readonly read: number;
+}
+
+/** Một tin dưới mắt người nhận: không người gửi, không người nhận khác. */
+export interface InboxMessage {
+  readonly id: number;
+  readonly level: MessageLevel;
+  readonly body: string;
+  readonly sentAt: string;
+  readonly read: boolean;
+}
+
+/** Port: tin nhắn và người nhận (223, ADR-0087). Đồng bộ (SQLite). Không lưu giờ đọc. */
+export interface MessageRepository {
+  /** Thêm tin và một hàng cho mỗi người nhận (id không trùng), trả id tin. Gọi trong `UnitOfWork.run`. */
+  add(message: NewMessage, recipientIds: readonly number[]): number;
+  find(id: number): StoredMessage | null;
+  /** Tin đã gửi, mới nhất trước; `before` = chỉ tin có id nhỏ hơn. */
+  sent(before: number | null, limit: number): StoredMessage[];
+  /** Người nhận của một tin, theo `userId`. Không có tin → rỗng. */
+  recipientsOf(id: number): { readonly userId: number; readonly read: boolean }[];
+  /** Mọi tin chưa đọc và `latest` tin gần nhất của một người, mới nhất trước. */
+  inbox(userId: number, latest: number): InboxMessage[];
+  /** Số tin chưa đọc cả hai mức, và mọi tin quan trọng chưa đọc, mới nhất trước. */
+  unread(userId: number): { readonly count: number; readonly important: InboxMessage[] };
+  /** Đánh dấu đã đọc các tin `info` của người này; tin quan trọng và id không phải của họ bị bỏ qua. Trả số tin vừa đổi. Gọi trong `UnitOfWork.run`. */
+  markSeen(userId: number, ids: readonly number[]): number;
+  /** Đánh dấu đã đọc một tin ở bất kỳ mức nào. `unchanged` = đã đọc từ trước. Gọi trong `UnitOfWork.run`. */
+  markRead(userId: number, id: number): "changed" | "unchanged" | "not_found";
+}
