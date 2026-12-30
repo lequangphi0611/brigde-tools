@@ -63,7 +63,7 @@
   "e2e/specs/109-bell-item-reasons.spec.ts": "16b336480b482e55b3667932687b250c5d5982e11c467c081e9bb8d39953c41f",
   "e2e/specs/111-inbox-pin.spec.ts": "1567c8a24b0c7ffda1f312c2adb0f1cbf09a76eb7956f13aa506013ea053c0f0",
   "e2e/specs/112-issue-panel-non-modal.spec.ts": "65c60e8187341affe6a4c54c94287595dc1f3ccc7160963f65ad4f6915c7b71b",
-  "e2e/specs/113-worklog-description.spec.ts": "52c5948b898df6f970553728bf2c0e26433259d362b7911f478735a504bdcdd6",
+  "e2e/specs/113-worklog-description.spec.ts": "8193694b7410dbcfdff67a21aba35cfe46000fc3b5963cbd7cdc49e7bc6af801",
   "e2e/specs/114-shared-app-key.spec.ts": "b6a65143b7a3de200b2f6054dbb526274bb8aa888c16e37ebc07a11ae564ba59",
   "e2e/specs/115-shared-key-scope.spec.ts": "cfacf9b36ef854801f133e15e9641c8b7e302281d124c0aef04a13e443959d60",
   "e2e/specs/116-member-translate.spec.ts": "9cebd9d17603652e5b40b78853a08868bf0ce16db3c5b6e0b5005197bc6c28e9",
@@ -109,5 +109,6 @@
   "e2e/specs/200-chat-table-blank-scroll.spec.ts": "a41f4bc3b6208cf45c403a06fe30e681a48b6e3b492e935e8cf424108eafd17d",
   "e2e/specs/201-draft-ticket-titles.spec.ts": "b387578a9efbf175fda74675ff3f2d0c0bce0c5a3b55c378b3e331a41aafaa1d",
   "e2e/specs/203-move-draft-day.spec.ts": "bfab3a48b4b0b7c25eac934ab779f56ef669a61b7eaa1d5101dcdb13c89df823",
+  "e2e/specs/204-move-logged-worklog.spec.ts": "236b24880bcbc7a8dbaa89a7a7b348368dfe22a862feb09d5841b6d3670123a5",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
