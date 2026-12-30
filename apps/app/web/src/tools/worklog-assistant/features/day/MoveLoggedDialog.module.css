@@ -1,0 +1,53 @@
+/* Hộp chuyển ngày worklog (204): các nhóm cách nhau 24px, không đường kẻ giữa nhóm. Chỉ token. */
+.content { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.head { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.title { margin: 0; outline: none; }
+.from { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
+.muted { color: var(--ink-muted); }
+.bad { color: var(--status-failed); }
+
+/* `position: relative`: `offsetTop` của dòng tính từ danh sách (cuộn tới dòng đầu tiên không ổn). */
+.lines { position: relative; margin: 0; padding: 0; list-style: none; flex: none; max-height: 204px; overflow-y: auto; border-block: 1px solid var(--border-subtle); }
+.tall { max-height: 420px; }
+.line { display: grid; grid-template-columns: 80px 64px minmax(0, 1fr) auto; gap: 0 var(--space-2); align-items: baseline; padding: var(--space-2) 0; font-size: 14px; line-height: 20px; }
+.line + .line { border-top: 1px solid var(--border-subtle); }
+.key { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { grid-column: 4; }
+.more { grid-column: 3 / -1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; color: var(--ink-muted); }
+.more[data-kind="same"] { color: var(--status-warning); font-weight: 500; }
+.link { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
+.old { grid-column: 3 / -1; margin-top: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; font-size: 13px; line-height: 20px; }
+.oldText { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; }
+.old [role="status"]:empty { display: none; }
+
+.pick { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.opts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+.opt { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); font-family: var(--font-sans); cursor: pointer; }
+.opt[aria-pressed="true"] { background: var(--ai-soft); border-color: var(--ai); color: var(--ai); }
+.optName { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.optSub { font-size: 13px; line-height: 18px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.opt[aria-pressed="true"] .optSub { color: inherit; }
+.dateRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.date { composes: control from "../../../../shared/ui/TextControl.module.css"; }
+.target { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
+.target[data-same="true"] { background: var(--status-warning-bg); }
+.sameTitle { color: var(--status-warning); }
+
+.foot { display: flex; flex-direction: column; gap: var(--space-3); }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.waiting { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--ink-muted); }
+.waiting svg { flex: none; margin-top: 1px; color: var(--ai); }
+
+@media (max-width: 599px) {
+  /* Lề hộp còn 16px (bản vẽ màn hẹp): đủ chỗ cho hai nút chân cùng hàng. */
+  .content { margin-inline: calc(-1 * var(--space-2)); }
+  .content, .head { gap: var(--space-4); }
+  .buttons button { padding-inline: var(--space-2); }
+  .line { grid-template-columns: 80px minmax(0, 1fr) auto; }
+  .status { grid-column: 3; grid-row: 1; }
+  .text, .more, .old { grid-column: 1 / -1; }
+  .opts { gap: var(--space-1); }
+  .opt { padding-inline: var(--space-1); }
+}

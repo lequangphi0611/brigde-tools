@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ComponentType } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -6,14 +7,15 @@ import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { dayBar, dayParamOf } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
-import { useWorklogReminder } from "../reminder/index.ts";
+import { useWorklogReminder, worklogReminderQueryKey } from "../reminder/index.ts";
 import { DayDrafts } from "./DayDrafts.tsx";
 import { draftBlockView, draftDateOf } from "./day-drafts-logic.ts";
 import { useDayDrafts } from "./use-day-drafts.ts";
-import { connectionNoticeOf, dayPageDate, dayView, errorCopyOf, errorDataOf } from "./day-logic.ts";
+import { connectionNoticeOf, dayPageDate, dayView, errorCopyOf, errorDataOf, formatWorklogDuration } from "./day-logic.ts";
 import { DayBar } from "./DayBar.tsx";
 import { PendingDraftsBar } from "./PendingDraftsBar.tsx";
 import { DaySummary } from "./DaySummary.tsx";
+import { useMoveDialog } from "./use-move-dialog.ts";
 import { useWorklogDay } from "./use-worklog-day.ts";
 import styles from "./WorklogDayPage.module.css";
 
@@ -55,6 +57,14 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
   // Hộp ở mức trang, không trong khối nháp: log xong khối nháp mất mà kết quả vẫn phải còn.
   const [logDates, setLogDates] = useState<readonly string[] | null>(null);
   const [uncertain, setUncertain] = useState<ReadonlyMap<number, readonly string[]>>(() => new Map());
+  // 204: chọn dòng và hộp chuyển ngày.
+  const queryClient = useQueryClient();
+  const move = useMoveDialog({
+    urlDate: date,
+    day: view.day,
+    reread,
+    onMoved: () => void queryClient.invalidateQueries({ queryKey: worklogReminderQueryKey }),
+  });
   const pendingBar = <PendingDraftsBar page="/worklog-assistant/day" currentDate={draftDate} onLog={connected ? setLogDates : undefined} />;
   const draftBlock =
     draftView.kind === "hidden" || draftDate === null ? null : (
@@ -62,6 +72,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
         view={draftView}
         date={draftView.kind === "list" ? draftView.date : draftDate}
         onRetry={drafts.reread}
+        quiet={move.selecting}
         {...(connected && draftView.kind === "list" ? { onLog: () => setLogDates([draftView.date]) } : {})}
       />
     );
@@ -149,7 +160,18 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
     } else if (view.day !== null) {
       // 190 B5: ngày trống và chưa có nháp thì chỉ chỗ bấm. Ngày tương lai: đọc nháp trả `invalid_date`, không hiện.
       const noDrafts = drafts.read?.kind === "ok" && drafts.read.drafts.entries.length === 0;
-      content = <DaySummary day={view.day} labelId={LABEL_ID} refreshing={view.refreshing} onRefresh={reread} showEmptyHint={noDrafts} />;
+      content = (
+        <DaySummary
+          day={view.day}
+          labelId={LABEL_ID}
+          refreshing={view.refreshing}
+          onRefresh={reread}
+          showEmptyHint={noDrafts}
+          selection={move.selection}
+          onSelection={move.select}
+          onMove={move.open}
+        />
+      );
     } else {
       content = (
         <div className={styles.block}>
@@ -161,7 +183,23 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
     }
     body = (
       <>
-        <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} hasDrafts={draftView.kind === "list"} />
+        <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} quietChat={draftView.kind === "list" || move.selecting} />
+        {move.note !== null ? (
+          <Notice variant="success" role="status" flush testId="worklog-day-moved" data-count={String(move.note.ids.length)}>
+            <p>
+              {copy.move.moved(move.note.ids.length, formatWorklogDuration(move.note.seconds))}
+              <Link
+                to="/worklog-assistant/day"
+                search={move.note.to === move.note.today ? {} : { date: move.note.to }}
+                className={styles.movedLink}
+                data-testid="worklog-day-moved-link"
+              >
+                {move.note.label}
+              </Link>
+              .
+            </p>
+          </Notice>
+        ) : null}
         {pendingBar}
         {content}
         {draftBlock}
@@ -180,6 +218,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
       {...(pageDate === undefined ? {} : { "data-date": pageDate })}
     >
       <div className={styles.body}>{body}</div>
+      {move.dialog}
       {logDates !== null ? <LogDialog dates={logDates} onClose={closeLog} onRefresh={() => { reread(); drafts.reread(); }} uncertain={uncertain} onUncertain={setUncertain} /> : null}
     </PageLayout>
   );

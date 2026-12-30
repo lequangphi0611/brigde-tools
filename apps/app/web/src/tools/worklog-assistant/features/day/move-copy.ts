@@ -1,4 +1,4 @@
-/** Copy của việc chuyển ngày worklog đã log (spec 204, mục UI, nguyên văn). Tải sau cùng hộp. */
+/** Copy của việc chuyển ngày worklog đã log (spec 204, mục UI, nguyên văn). */
 
 /** Hai cụm đổi theo ngày đích: "hôm nay", "hôm qua", còn lại "ngày này". */
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
