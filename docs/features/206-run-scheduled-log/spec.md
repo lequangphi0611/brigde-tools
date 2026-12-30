@@ -1,0 +1,220 @@
+# 206 — Tự log tới giờ hẹn và báo kết quả
+
+- Trạng thái: draft
+- Tool: worklog-assistant
+- Context: Worklog (`tools/worklog-assistant/contexts/worklog`)
+- Cần UI: có (design làm trước backend, user duyệt màn)
+- Epic: `docs/product/epics/worklog-auto-log.md` (V1, hướng C, mốc 2). Chiến dịch `worklog-auto-log`, mục 10 (design), 206b, 206f
+- Dựa trên `docs/features/205-schedule-auto-log/spec.md`: lịch, giờ hẹn, ngưỡng, **dòng sạch**, giữ lại.
+
+## User story
+Là người đã hẹn giờ, tôi muốn tới giờ app tự log các dòng sạch và nói rõ đã log gì, còn lại gì, vì sao, để tin được là giờ công đã lên Jira đúng mà không phải mở Jira kiểm.
+
+## Hành trình
+Vai: member log work. Nháp thứ Ba hẹn 10:00 thứ Tư, 10:05 mở app → banner nói đã tự log 7h của thứ Ba, còn một dòng → bấm vào, thấy worklog mới và lý do dòng còn lại → sửa, log tay. Xong khi trang ngày có đủ giờ và không còn nháp. Lỗi: banner nói chưa log và việc cần làm, vd. nhập lại token. Không mở app thì lần mở sau vẫn thấy kết quả.
+
+## Hiện trạng code (đã đọc)
+
+| Điều | Ở đâu | Hệ quả |
+|---|---|---|
+| Lõi ghi lô: kiểm danh tính, ghi tuần tự, dừng khi lỗi chung hoặc chưa rõ, xoá dòng nháp cùng lúc ghi bản ghi | `application/log-draft-batch.ts` trong context Worklog | Dùng lại, không viết đường ghi thứ hai |
+| **"Chưa rõ đã ghi chưa" không được lưu.** DB chỉ có số đếm của lô; dòng nào chưa rõ chỉ nằm trong bộ nhớ trang web | migration `0026-worklog-log-batch.sql`, web `features/chat/line-check.ts` | Tải lại trang là mất dấu. Không lưu thì tự log có thể ghi trùng (AC-9) |
+| Worklog chưa có hẹn giờ chạy nền nào; nhắc giờ chỉ tính khi trình duyệt hỏi | `application/worklog-reminder.ts` | 206b thêm bộ hẹn giờ |
+| **Toast Windows thuộc translator**, hiện trên máy chạy app | `tools/translator/shared/ports/notifier.port.ts` | Member không thấy, và lộ việc của member trên máy admin (D-1) |
+| Banner của tool: mọi trang có menu, hỏi lại mỗi 60 giây kể cả tab ẩn; đóng thì chỉ nhớ ở trình duyệt đó | web `features/reminder/WorklogReminderBanner.tsx` | Chỗ báo kết quả cho từng người |
+| Thông báo trình duyệt chỉ chạy ở origin an toàn: thực tế là admin mở `localhost`. Member qua HTTP trong LAN không có | web `features/reminder/browser-notification.ts` | Chỉ là phần thêm |
+| Nháp tự lưu sau khoảng 1,5 giây ngừng gõ. Một ô sai làm cả ngày chưa lưu được, app giữ bản lưu trước | web `features/chat/draft-session.ts` | AC-6 |
+| Mỗi người một lô một lúc; đang log thì lưu nháp và lượt chat bị từ chối | `application/log-batch-gate.ts` | Tự log phải đợi, không chen |
+
+## Acceptance criteria
+
+```gherkin
+Background:
+  Given mai đã hẹn nháp thứ Ba 29/12/2026 lúc 10:00 thứ Tư 30/12, ngưỡng 6h
+  And bây giờ là 10:00 ngày 30/12, giờ Việt Nam
+
+Scenario: AC-1 Log đủ
+  Given nháp 29/12 có ba dòng sạch, tổng 7h
+  Then Jira có thêm ba worklog ở 29/12, mỗi dòng một worklog, đúng ticket, giờ, mô tả
+  And ba dòng rời nháp; mai được báo số dòng, tổng giờ và ngày
+  And tổng giờ ngày và số ngày thiếu giờ tính lại
+
+Scenario: AC-2 Log một phần
+  Given ngoài ba dòng sạch còn một dòng thiếu ticket và một dòng đang giữ lại
+  Then ba dòng sạch được log; hai dòng kia ở lại, mỗi dòng nói lý do
+  And kết quả nói đã log mấy dòng, còn mấy dòng, và dẫn tới bảng nháp ngày đó
+  And worklog Jira trả về sai ngày hoặc sai người thì vẫn tính đã log, kèm lời nhắc kiểm trên Jira
+
+Scenario Outline: AC-3 So với ngưỡng
+  Given Jira đã có <đã log>, dòng sạch <sạch>, dòng khác <khác>
+  Then <kết quả>
+  Examples:
+    | đã log | sạch  | khác | kết quả                                              |
+    | 1h     | 5h    | 0h   | log các dòng sạch (đúng 6h là đủ)                     |
+    | 0h     | 5h30  | 2h   | không log dòng nào, báo còn thiếu 30 phút             |
+    | 8h     | 1h    | 0h   | log dòng sạch                                        |
+    | 8h     | 0h    | 2h   | không log, báo không có dòng nào sạch và lý do từng dòng |
+
+Scenario: AC-4 Nháp trống
+  Given nháp 29/12 không có dòng nào
+  Then giờ đã log dưới ngưỡng thì mai được nhắc ngày đó chưa có nháp và còn thiếu bao nhiêu, kèm lối vào soạn
+  But đã log đủ ngưỡng, hoặc ngày đó là T7, CN hay ngày mai đánh dấu nghỉ, thì không nhắc
+
+Scenario: AC-5 App tắt lúc tới giờ
+  Given app tắt từ 09:00
+  When app chạy lại trong vòng 24 giờ sau giờ hẹn
+  Then app log bù theo đúng luật như lúc 10:00, kết quả nói rõ đã log muộn lúc mấy giờ
+  When app chạy lại sau hơn 24 giờ
+  Then không log gì, nháp còn nguyên, mai được báo đã lỡ hẹn và lối vào log tay
+
+Scenario: AC-6 Đang soạn hay đang log lúc tới giờ
+  Given nháp 29/12 vừa được lưu, hoặc đang chờ AI trả lời, trong 5 phút gần nhất
+  Then app đợi tới khi 5 phút liền không có thay đổi rồi mới log bản mới nhất; bảng nháp nói đang đợi
+  And mai đang bấm log tay thì app đợi xong rồi mới xét phần còn lại
+  And tắt hẹn hoặc giữ lại dòng trong lúc đợi có hiệu lực ngay
+  And ô sai chưa lưu được thì bảng nháp cảnh báo trước: tới giờ sẽ log bản đã lưu gần nhất
+  When app log xong lúc trang bảng nháp đang mở
+  Then bảng tự bỏ dòng đã log, không hiện lỗi xung đột; dòng mai vừa gõ thêm không mất
+
+Scenario: AC-7 Không dùng được kết nối Jira
+  Given token hỏng, đã bị xoá, hoặc thuộc tài khoản Jira khác
+  Then không ghi gì, mai được báo chưa log vì sao và lối vào kết nối lại
+  And kết nối lại xong thì ngày đã lỡ phải log tay; các ngày sau tự log như thường
+
+Scenario: AC-8 Jira lỗi
+  Given Jira không trả lời hoặc lỗi khi app còn đang kiểm, chưa ghi dòng nào
+  Then app thử lại mỗi 10 phút trong 1 giờ; hết 1 giờ thì báo chưa log dòng nào
+  Given Jira từ chối riêng một dòng
+  Then các dòng khác vẫn log, dòng đó ở lại kèm câu của Jira
+  Given Jira mất kết nối sau khi đã ghi một dòng
+  Then app dừng, không thử lại, báo dòng đã log và dòng chưa gửi
+
+Scenario: AC-9 Dòng chưa rõ đã ghi hay chưa
+  Given mất kết nối ngay sau khi gửi một dòng, do tự log hoặc log tay
+  Then dòng đó ở lại nháp, ghi rõ là chưa rõ đã lên Jira chưa, kèm lối mở Jira kiểm
+  And tải lại trang, khởi động lại app, sửa hay chuyển ngày thì dấu vẫn còn, và app không bao giờ tự log dòng đó
+  And mai kiểm xong thì xoá dòng (đã có trên Jira) hoặc xác nhận chưa có để dùng tiếp như dòng thường
+
+Scenario: AC-10 Không ghi hai lần
+  Given mai đã log tay hết nháp 29/12 lúc 09:00
+  Then lúc 10:00 không có worklog nào thêm
+  And app khởi động lại giữa lúc đang log thì không tự ghi lại dòng đang gửi dở; dòng đó thành chưa rõ
+  And mỗi ngày nháp chỉ có một lần chạy có kết quả; phần còn lại log tay
+
+Scenario: AC-11 Thấy kết quả ở đâu
+  When mai mở bất kỳ trang nào có menu, ở máy nào, sau khi app chạy xong
+  Then một banner nói kết quả và dẫn tới ngày đó; đóng rồi thì không hiện lại ở tab hay máy khác
+  And chưa đóng thì vẫn còn ở lần mở sau, kể cả hôm sau
+  And trang ngày giữ kết quả của lần tự log sau khi đóng banner
+  And trùng lúc với giờ nhắc thì chỉ có một banner, kết quả tự log đứng trước
+  And trình duyệt đã cho phép thông báo thì có thêm thông báo trình duyệt; không có toast Windows
+
+Scenario: AC-12 Nhiều ngày cùng giờ hẹn
+  Given nháp T6, T7 và CN cùng hẹn 10:00 thứ Hai
+  Then mỗi ngày xét ngưỡng riêng, chạy từ ngày cũ tới ngày mới
+  And một banner gộp cả ba ngày; ngày không trọn vẹn được nói trước
+  And lỗi chung ở một ngày (token, Jira không tới được) thì các ngày sau không gửi và được báo cùng lý do
+
+Scenario: AC-13 Tách số đo
+  Then số đo phân biệt được lần tự log và lần log tay
+  And tỷ lệ giữ ticket AI đề xuất (G3) và thời gian soạn tới log (G2) chỉ tính log tay
+  And tự log có số đo riêng: số lần theo từng kết quả, số dòng đã log, số dòng ở lại, số dòng tool tự để ngày
+
+Scenario: AC-14 Đúng người, không lộ dữ liệu
+  Given mai bị khoá tài khoản hoặc bị thu quyền dùng tool
+  Then app không log gì cho mai
+  And log của app không có ticket, ngày, mô tả, câu lỗi của Jira hay token; không ai khác thấy kết quả của mai
+```
+
+| AC | Khoá bằng |
+|---|---|
+| AC-1 … AC-12 | e2e (206f), dùng đồng hồ và Jira giả của harness |
+| AC-3 … AC-10, AC-12 | thêm unit: luật quyết định và luồng chạy |
+| AC-13, AC-14 | unit |
+
+## Kết quả của một lần chạy (cho designer)
+
+| Kết quả | Màn phải nói | Việc kế tiếp |
+|---|---|---|
+| Log đủ | ngày, số dòng, tổng giờ | xem ngày đó; hoàn tác sẽ thêm ở 207, chừa chỗ |
+| Log một phần | đã log bao nhiêu, còn mấy dòng | mở bảng nháp, lý do ở từng dòng |
+| Có dòng chưa rõ | dòng nào chưa rõ | mở Jira kiểm |
+| Chưa đạt ngưỡng | còn thiếu bao nhiêu, chưa log dòng nào | mở bảng nháp |
+| Không dòng nào sạch | mấy dòng ở lại | mở bảng nháp |
+| Nháp trống | ngày nào, còn thiếu bao nhiêu | soạn log |
+| Lỡ hẹn | app tắt quá 24 giờ | mở bảng nháp, log tay |
+| Mất kết nối Jira | chưa log vì token | kết nối lại |
+| Jira lỗi | chưa log dòng nào, hoặc dừng ở đâu | mở bảng nháp, log tay |
+
+Trạng thái tạm, chỉ ở bảng nháp: đang đợi sửa xong (AC-6), đang log, Jira lỗi sẽ thử lại lúc mấy giờ (AC-8).
+
+## Dòng do tool tự để ngày
+Theo câu trả lời cho 205 AC-11. **A:** log như dòng khác, kết quả luôn ghi rõ ngày để thấy ngay nếu sai. **B:** ở lại với lý do chưa xác nhận ngày, không tính vào ngưỡng; ngày toàn dòng như vậy rơi vào "không dòng nào sạch".
+
+## Phản biện
+1. **Không hứa đúng giờ.** App ở trên một máy; máy ngủ thì mọi người trễ. AC-5 báo thật, không che.
+2. **Log bù có thể rơi vào lúc không ngờ.** App mở lại lúc 08:30 là ghi ngay phần hẹn tối qua. Chấp nhận trong 24 giờ vì nháp là bản người dùng đã để đó, và AC-6 vẫn đợi nếu họ đang sửa.
+3. **Kiểm trùng không bắt hết.** Nó chỉ thấy worklog cùng ticket, giờ gần bằng hoặc cùng mô tả. Vì vậy AC-9 phải lưu dấu, không dựa vào kiểm trùng.
+4. **Nhắc nháp trống chồng với badge ngày thiếu giờ.** Epic yêu cầu nhắc; AC-4 bỏ cuối tuần, ngày nghỉ và ngày đã đủ để đỡ phiền.
+5. **Bản đã lưu có thể cũ hơn chữ trên màn** (ô sai rồi bỏ đi). Chỉ cảnh báo trước ở bảng nháp. Chặn hẳn cần trang báo "còn dở" cho app; 206b cân nhắc, mặc định không làm.
+6. **Cỡ:** nặng nhất epic. Nếu 206b vượt một phiên thì tách AC-9 (lưu dấu chưa rõ) làm trước, vì nó độc lập và có ích cho cả log tay.
+
+## Quyết định đề xuất
+- **D-1 Báo bằng banner trong app,** cộng thông báo trình duyệt khi có. Không toast Windows, kể cả cho admin: toast hiện trên máy admin cho việc của mọi người.
+- **D-2 Log bù trong 24 giờ kể từ giờ hẹn.** Đủ cho máy tắt qua đêm; tắt cả cuối tuần thì báo lỡ. Chỉ dành cho lúc app không chạy, không dành cho giờ hẹn vừa bị đổi về quá khứ (205 D-6).
+- **D-3 Đợi 5 phút không thay đổi** tính theo lần lưu nháp gần nhất của ngày đó. Soạn liên tục thì đợi tiếp, tối đa hết 24 giờ của D-2.
+- **D-4 Chỉ tự thử lại khi chắc chắn chưa ghi gì:** mỗi 10 phút, trong 1 giờ. Đã gửi một lần ghi thì không tự thử lại.
+- **D-5 Dấu "chưa rõ" lưu ở app, dùng chung cho log tay.** Chỉ người dùng bỏ được, hoặc log tay thành công.
+- **D-6 Kết quả và "đã đóng" lưu ở app theo người,** để thấy được ở máy khác và sau khi khởi động lại.
+- **D-7 Banner nói tóm tắt, trang ngày giữ kết quả, bảng nháp giữ lý do từng dòng.** Mỗi chỗ một việc, không lặp.
+- **D-8 Kiểm lại toàn bộ với Jira lúc chạy,** không dùng kết quả nhìn trước của 205. Không kiểm được trùng thì coi là Jira lỗi (AC-8).
+
+## Tác động domain (đề xuất, chưa sửa file domain)
+
+| Thuật ngữ | Tên trong code | Nghĩa |
+|---|---|---|
+| Lần tự log | `AutoLogRun` | Một lần app xét nháp của một ngày khi tới giờ hẹn; tối đa một lần có kết quả cho mỗi người mỗi ngày nháp |
+| Kết quả tự log | `AutoLogOutcome` | Các dòng của bảng kết quả ở trên |
+| Log bù | `catchUp` | Chạy muộn vì app tắt, trong 24 giờ |
+| Chưa rõ đã ghi | `DraftEntry.uncertain` | Dấu trên dòng nháp, hiện chỉ có ở kết quả của lô |
+| Cách log | `trigger` (`manual`, `scheduled`) | Phân biệt lô log để tách số đo |
+
+Luật cũ giữ nguyên: một lô mỗi người, kiểm danh tính trước khi ghi, không gửi lại dòng chưa rõ. ADR chung với 205b.
+
+## Hợp đồng API
+206b viết sau khi design duyệt. Ràng buộc đã biết:
+- Dùng lại lõi ghi của `LogDraftBatch` và `LogBatchGate`; giờ bắt đầu xếp bằng `placeStarts` với worklog đã có, không dùng giá trị vắng của `starts`.
+- Phải chống mất dấu khi app tắt giữa lúc gửi: ghi ý định trước lần gửi, thấy ý định dở lúc khởi động thì coi là chưa rõ (AC-10).
+- Bộ hẹn giờ lấy giờ từ `Clock`, không chạy tự do ở nhánh fake; e2e cần một lệnh harness để chạy tới hạn.
+- Trước khi chạy phải kiểm tài khoản còn hoạt động và còn quyền tool. Context Worklog chưa có đường đọc hai điều này; Logging Rules đã có port cùng loại (`share-owner-directory.port.ts`, 100), làm theo mẫu đó.
+- Sau khi chạy phải báo các tab của người đó đọc lại nháp, kết quả và lời nhắc.
+- Kết quả của ngày phải trỏ tới lô để 207 hoàn tác đúng worklog.
+- Dòng log của app và bảng lô thêm cách log; số đo cũ của `worklog_log_batch` coi là log tay.
+
+## UI
+Chờ designer. Vẽ banner và chỗ giữ kết quả cho từng hàng của bảng kết quả (gộp hàng nào cùng dáng), banner nhiều ngày, banner khi trùng giờ nhắc, dòng "chưa rõ" ở bảng nháp, ba trạng thái tạm. Màn 390px. Trần bundle và CSS: xem 205.
+
+## Hiệu năng
+- Cỡ dữ liệu: một lần chạy là một ngày, tối đa 30 dòng, thường dưới 10; dưới 10 người (giả định, hỏi user khi có số thật).
+- Gọi Jira mỗi lần chạy: đọc mỗi ticket khác nhau một lần, đọc worklog của ngày, kiểm danh tính một lần, ghi mỗi dòng một lần. Trần thời gian có sẵn: 30 giây đọc ticket, 120 giây ghi.
+- Nhiều người cùng giờ hẹn: chạy lần lượt để không dồn tải lên Jira, nên người cuối có thể trễ vài phút. Bảng nháp nói "đang log" chỉ khi tới lượt.
+- Gọi AI: không. Banner dùng nhịp hỏi 60 giây sẵn có, không gọi Jira.
+
+## Ngoài phạm vi
+Hoàn tác (207); email hay chat báo kết quả; trang lịch sử mọi lần chạy; đánh thức máy đang ngủ; tự log lại sau khi người dùng sửa dòng còn lại; admin xem kết quả của người khác.
+
+## Cần kiểm chứng
+- Máy Windows ngủ rồi thức: bộ hẹn giờ có chạy ngay không. Kiểm tay: đặt hẹn sau 5 phút, cho máy ngủ 10 phút, mở lại, xem có log bù không.
+
+## Câu hỏi mở
+- [ ] 1. App tắt lúc tới giờ thì log bù trong 24 giờ rồi thôi (khuyến nghị)? Lựa chọn khác: hết ngày hẹn, hoặc 72 giờ để qua được cuối tuần.
+- Câu về dòng do tool tự để ngày: hỏi chung ở 205, câu 1.
+
+## Kế hoạch implement
+206b viết sau khi design duyệt.
+
+## Workflow log
+| Bước | Thời điểm | Kết quả |
+|---|---|---|
+| 1 Phân tích | 2026-12-30 | Agent `analyst`: spec nháp cùng lúc với 205 để design vẽ trước backend. Chờ user trả lời câu hỏi mở khi duyệt màn |
+| 1b Tư vấn | 2026-12-30 | advisor: hoãn tới 205b — cơ chế hẹn giờ và ADR log theo hẹn viết ở phần `b`, gọi advisor chế độ `solution` lúc đó |
