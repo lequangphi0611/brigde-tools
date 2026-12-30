@@ -52,3 +52,13 @@ describe("092 AC-8 saveTimesOutcomeOf", () => {
     expect(saveTimesOutcomeOf({ status: 200, json: { times: ["9:00"] } })).toEqual({ ok: false, error: "app_error" });
   });
 });
+
+describe("206 autoLogResults trong GET /reminder", () => {
+  const body = { today: "2026-12-30", now: "2026-12-30T03:00:00Z", times: [], due: null, shortDays: { state: "counting" } };
+  const item = { id: 1, date: "2026-12-29", outcome: "logged", dueAt: body.now, ranAt: body.now, late: false, loggedLines: 3, loggedMinutes: 420, leftLines: 0, uncertainLines: 0, checkLines: 0, missingMinutes: null, stopped: null };
+
+  it("vắng = rỗng; mục sai dạng bị bỏ, không làm hỏng phần nhắc", () => {
+    expect(parseWorklogReminder(body)!.autoLogResults).toBeUndefined();
+    expect(parseWorklogReminder({ ...body, autoLogResults: [item, { id: 2 }] })!.autoLogResults).toEqual([{ ...item, undoneLines: 0 }]);
+  });
+});

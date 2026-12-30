@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconCalendar, IconExternal, IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { TruncatedText } from "../../../../shared/ui/TruncatedText.tsx";
@@ -21,6 +21,8 @@ interface DaySummaryProps {
   readonly selection: ReadonlySet<string>;
   readonly onSelection: (ids: ReadonlySet<string>) => void;
   readonly onMove: () => void;
+  /** Dòng ngay dưới tổng giờ (kết quả tự log, 206). */
+  readonly note?: ReactNode;
 }
 
 /**
@@ -29,7 +31,7 @@ interface DaySummaryProps {
  * Có dòng được chọn (204) thì "Cập nhật lúc / Làm mới" nhường chỗ cho số đã chọn và "Chuyển ngày…", cùng chiều cao nên bảng không nhảy.
  * Ô Ticket (113): dòng 1 link khoá + summary, dòng 2 description một dòng + tooltip (`TruncatedText`, chỉ khi có).
  */
-export function DaySummary({ day, labelId, refreshing, onRefresh, showEmptyHint, selection, onSelection, onMove }: DaySummaryProps) {
+export function DaySummary({ day, labelId, refreshing, onRefresh, showEmptyHint, selection, onSelection, onMove, note }: DaySummaryProps) {
   const totalId = useId();
   const newTabId = useId();
   const selected = selectedOf(day.worklogs, selection);
@@ -72,6 +74,7 @@ export function DaySummary({ day, labelId, refreshing, onRefresh, showEmptyHint,
           </div>
         )}
       </div>
+      {note}
       {day.worklogs.length === 0 ? (
         <>
           <p className={`${styles.muted} t-body`} data-testid="worklog-day-empty">

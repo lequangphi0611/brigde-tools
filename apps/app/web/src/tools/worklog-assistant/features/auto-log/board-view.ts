@@ -1,6 +1,7 @@
-import type { AutoLogPreviewDto, AutoLogResultDto, AutoLogScheduleDto, AutoLogState } from "./api.ts";
+import type { AutoLogPreviewDto, AutoLogScheduleDto, AutoLogState } from "./api.ts";
 import { copy } from "./auto-log-copy.ts";
 import type { PreviewSnapshot } from "./preview-session.ts";
+import { resultText } from "./result-text.ts";
 import { dayName, longWhen, minutesText, remaining, shortWhen, vnParts, weekdayOf } from "./time-logic.ts";
 
 /** Dòng tự log ở bảng nháp và nhãn lý do ở từng dòng (205 mục UI). Thuần. */
@@ -34,33 +35,6 @@ const line = (state: BoardAutoState, text: string, action: BoardAutoAction | nul
 
 /** Trạng thái không đổi khi nháp đổi phiên bản: bản nhìn trước cũ vẫn nói đúng. */
 const ANY_VERSION: ReadonlySet<AutoLogState> = new Set(["off", "weekday_off", "passed", "connection_lost", "no_rules", "running", "waiting_idle", "retrying"]);
-
-export function resultText(result: AutoLogResultDto): string {
-  const t = copy.result;
-  if (result.undoneLines > 0) return t.undone(result.undoneLines);
-  if (result.uncertainLines > 0) return t.uncertain(result.loggedLines, result.uncertainLines);
-  if (result.loggedLines > 0) {
-    if (result.stopped === "unauthorized") return t.lostConnection(result.loggedLines);
-    if (result.checkLines > 0) return t.check(result.loggedLines, result.checkLines);
-    const at = result.late ? result.ranAt : result.dueAt;
-    const { date, time } = vnParts(at);
-    return t.logged(result.late, `${time} ${copy.shortDays[weekdayOf(date) - 1]} ${date.slice(8)}/${date.slice(5, 7)}`, result.loggedLines, minutesText(result.loggedMinutes));
-  }
-  switch (result.outcome) {
-    case "below_threshold":
-      return t.not(t.below(minutesText(result.missingMinutes ?? 0)));
-    case "empty_draft":
-      return t.not(t.empty);
-    case "missed":
-      return t.not(result.late ? t.missedOff : t.missedBusy);
-    case "connection":
-      return t.not(t.connection);
-    case "jira_error":
-      return t.not(t.jira);
-    default:
-      return t.not(t.left(result.leftLines));
-  }
-}
 
 function factsOf(preview: AutoLogPreviewDto, at: string): Array<readonly [string, string]> {
   const b = copy.board;

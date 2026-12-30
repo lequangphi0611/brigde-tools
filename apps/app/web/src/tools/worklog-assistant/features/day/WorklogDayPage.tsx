@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { useState, type ComponentType } from "react";
+import { useCallback, useState, type ComponentType } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
@@ -14,6 +14,7 @@ import { useDayDrafts } from "./use-day-drafts.ts";
 import { connectionNoticeOf, dayPageDate, dayView, errorCopyOf, errorDataOf, formatWorklogDuration } from "./day-logic.ts";
 import { DayBar } from "./DayBar.tsx";
 import { PendingDraftsBar } from "./PendingDraftsBar.tsx";
+import { pendingDraftsQueryKey } from "./pending-drafts.ts";
 import { DaySummary } from "./DaySummary.tsx";
 import { useMoveDialog } from "./use-move-dialog.ts";
 import { useWorklogDay } from "./use-worklog-day.ts";
@@ -34,6 +35,8 @@ interface WorklogDayPageProps {
     readonly uncertain: ReadonlyMap<number, readonly string[]>;
     readonly onUncertain: (update: (previous: ReadonlyMap<number, readonly string[]>) => ReadonlyMap<number, readonly string[]>) => void;
   }>;
+  /** Kết quả lần tự log của ngày (của feature `auto-log`), route đưa vào. */
+  readonly AutoLogResult: ComponentType<{ readonly date: string; readonly onRun: () => void }>;
 }
 
 /**
@@ -41,7 +44,7 @@ interface WorklogDayPageProps {
  * "hôm nay" do server quyết; trang không dùng đồng hồ hay múi giờ của trình duyệt. Mỗi lần mở trang, đổi ngày, Làm mới, Thử lại đọc Jira
  * đúng một lần (`useWorklogDay`). Log xong một lô thì đọc lại một lần.
  */
-export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
+export function WorklogDayPage({ LogDialog, AutoLogResult }: WorklogDayPageProps) {
   const date = dayParamOf(route.useSearch().date);
   const navigate = useNavigate();
   const { read, fetching, reread } = useWorklogDay(date);
@@ -56,15 +59,23 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
   const connected = view.state !== "unset" && view.state !== "not_connected" && view.state !== "needs_reentry";
   // Hộp ở mức trang, không trong khối nháp: log xong khối nháp mất mà kết quả vẫn phải còn.
   const [logDates, setLogDates] = useState<readonly string[] | null>(null);
+  const queryClient = useQueryClient();
   const [uncertain, setUncertain] = useState<ReadonlyMap<number, readonly string[]>>(() => new Map());
   // 204: chọn dòng và hộp chuyển ngày.
-  const queryClient = useQueryClient();
   const move = useMoveDialog({
     urlDate: date,
     day: view.day,
     reread,
     onMoved: () => void queryClient.invalidateQueries({ queryKey: worklogReminderQueryKey }),
   });
+  // 206: app vừa tự log khi trang đang mở → đọc lại worklog, nháp và thanh nhiều ngày.
+  const rereadDrafts = drafts.reread;
+  const onAutoRun = useCallback(() => {
+    reread();
+    rereadDrafts();
+    void queryClient.invalidateQueries({ queryKey: pendingDraftsQueryKey });
+  }, [reread, rereadDrafts, queryClient]);
+  const autoLog = draftDate === null || view.state === "invalid_date" ? null : <AutoLogResult key={draftDate} date={draftDate} onRun={onAutoRun} />;
   const pendingBar = <PendingDraftsBar page="/worklog-assistant/day" currentDate={draftDate} onLog={connected ? setLogDates : undefined} />;
   const draftBlock =
     draftView.kind === "hidden" || draftDate === null ? null : (
@@ -112,6 +123,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
     body = (
       <>
         {connectionNotice}
+        {autoLog}
         {pendingBar}
         {draftBlock}
       </>
@@ -170,6 +182,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
           selection={move.selection}
           onSelection={move.select}
           onMove={move.open}
+          note={autoLog}
         />
       );
     } else {
@@ -201,6 +214,7 @@ export function WorklogDayPage({ LogDialog }: WorklogDayPageProps) {
           </Notice>
         ) : null}
         {pendingBar}
+        {view.state === "error" ? autoLog : null}
         {content}
         {draftBlock}
         <p className={`${styles.muted} t-meta`} data-testid="worklog-day-tz-note">

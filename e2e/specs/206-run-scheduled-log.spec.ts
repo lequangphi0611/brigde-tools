@@ -347,23 +347,24 @@ for (const c of THRESHOLD_CASES) {
 
 test("206 AC-4 Nháp trống: nhắc ngày còn thiếu; ngày đã đủ và ngày đánh dấu nghỉ thì không", async ({ page, context, baseURL, harness }) => {
   await readyMai(harness, page, context, baseURL!, "2026-12-27T07:00:00Z");
-  // 28/12 đánh dấu nghỉ, 29/12 đã log đủ 6h, 30/12 mới log 1h; cả ba không có nháp.
+  // 25/12 (cũng hẹn 10:00 thứ Hai) và 28/12 đánh dấu nghỉ, 29/12 đã log đủ 6h, 30/12 mới log 1h; không ngày nào có nháp.
   const seed = jiraWithLogged(TUE, 21_600).map((i) =>
     i.key === "SM-1" ? { ...i, worklogs: [{ author: { key: J_MAI.key, name: J_MAI.name }, started: `${WED}T09:00:00.000+0700`, timeSpentSeconds: 3600 }] } : i,
   );
   await harness.setJiraWorklogs({ token: T_MAI, issues: seed });
   await enable(page.request);
-  await api(page.request, "PUT", `${API}/days-off/${MON}`);
+  for (const off of [FRI, MON]) await api(page.request, "PUT", `${API}/days-off/${off}`);
   await runAt(harness, "2026-12-29T03:00:00Z");
   await runAt(harness, DUE);
   await runAt(harness, NEXT_DUE);
   expect(await harness.jiraWrites()).toEqual([]);
+  expect(await resultOf(page.request, FRI)).toBeNull();
   expect(await resultOf(page.request, MON)).toBeNull();
   expect(await resultOf(page.request, TUE)).toBeNull();
   expect(await resultOf(page.request, WED)).toMatchObject({ outcome: "empty_draft", missingMinutes: 300 });
 
   await page.goto(HOME_PATH);
-  // Không phải banner gộp: hai ngày kia không được nhắc.
+  // Không phải banner gộp: các ngày kia không được nhắc.
   await expectBanner(page, "empty_draft", "Chưa tự log T4 30/12: chưa có nháp, thiếu 5h", "Soạn log");
   await bannerLink(page).click();
   await expectOnBoard(page, WED);

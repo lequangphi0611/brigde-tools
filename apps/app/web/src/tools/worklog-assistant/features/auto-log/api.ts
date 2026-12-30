@@ -1,4 +1,5 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import { parseAutoLogSummary, type AutoLogSummary } from "../../shared/auto-log-result.ts";
 
 /**
  * DTO và lời gọi của "Tự log" (205; khai báo lại, web không import server). Lịch chỉ đọc DB nên query của nó được bật và nằm trong chủ đề
@@ -48,22 +49,6 @@ export const AUTO_LOG_STATES = [
 ] as const;
 export type AutoLogState = (typeof AUTO_LOG_STATES)[number];
 
-/** Phần kết quả (206) mà bảng nháp dùng cho một câu. */
-export interface AutoLogResultDto {
-  readonly outcome: string;
-  readonly dueAt: string;
-  readonly ranAt: string;
-  readonly late: boolean;
-  readonly loggedLines: number;
-  readonly loggedMinutes: number;
-  readonly leftLines: number;
-  readonly uncertainLines: number;
-  readonly checkLines: number;
-  readonly missingMinutes: number | null;
-  readonly stopped: string | null;
-  readonly undoneLines: number;
-}
-
 export interface AutoLogPreviewDto {
   readonly date: string;
   readonly today: string;
@@ -80,7 +65,7 @@ export interface AutoLogPreviewDto {
   readonly lines: ReadonlyArray<{ readonly entryId: number; readonly reasons: readonly string[] }>;
   readonly retryAt?: string;
   readonly plannedLines?: number;
-  readonly result?: AutoLogResultDto;
+  readonly result?: AutoLogSummary;
 }
 
 export const autoLogScheduleQueryKey = ["worklog-assistant", "auto-log-schedule"] as const;
@@ -120,15 +105,6 @@ export function parseSchedule(json: unknown): AutoLogScheduleDto | null {
   };
 }
 
-function parseResult(x: unknown): AutoLogResultDto | null {
-  if (!isObject(x)) return null;
-  const { outcome, dueAt, ranAt, late, loggedLines, loggedMinutes, leftLines, uncertainLines, checkLines, missingMinutes, stopped, undo } = x;
-  if (typeof outcome !== "string" || !isAt(dueAt) || !isAt(ranAt) || typeof late !== "boolean" || !isCountOrNull(missingMinutes)) return null;
-  if (!isCount(loggedLines) || !isCount(loggedMinutes) || !isCount(leftLines) || !isCount(uncertainLines) || !isCount(checkLines)) return null;
-  const undoneLines = isObject(undo) && isCount(undo.undoneLines) ? undo.undoneLines : 0;
-  return { outcome, dueAt, ranAt, late, loggedLines, loggedMinutes, leftLines, uncertainLines, checkLines, missingMinutes, stopped: typeof stopped === "string" ? stopped : null, undoneLines };
-}
-
 export function parsePreview(json: unknown): AutoLogPreviewDto | null {
   if (!isObject(json)) return null;
   const { date, today, now, version, state, at, thresholdMinutes, loggedMinutes, cleanMinutes, missingMinutes, cleanLines, totalLines, lines, retryAt, plannedLines, result } = json;
@@ -136,7 +112,7 @@ export function parsePreview(json: unknown): AutoLogPreviewDto | null {
   if (!(at === null || isAt(at)) || !isCountOrNull(thresholdMinutes) || !isCountOrNull(loggedMinutes) || !isCountOrNull(missingMinutes)) return null;
   if (!isCount(cleanMinutes) || !isCount(cleanLines) || !isCount(totalLines) || !Array.isArray(lines)) return null;
   if (!lines.every((l) => isObject(l) && isCount(l.entryId) && Array.isArray(l.reasons) && l.reasons.every((r) => typeof r === "string"))) return null;
-  const parsed = result === undefined ? undefined : parseResult(result);
+  const parsed = result === undefined ? undefined : parseAutoLogSummary(result);
   if (parsed === null) return null;
   return {
     date,

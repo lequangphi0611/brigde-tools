@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { AutoLogPreviewDto, AutoLogResultDto, AutoLogScheduleDto } from "./api.ts";
-import { boardAutoView, resultText, stayView, type BoardAutoInput } from "./board-view.ts";
+import type { AutoLogSummary } from "../../shared/auto-log-result.ts";
+import type { AutoLogPreviewDto, AutoLogScheduleDto } from "./api.ts";
+import { boardAutoView, stayView, type BoardAutoInput } from "./board-view.ts";
+import { resultText } from "./result-text.ts";
 import type { PreviewSnapshot } from "./preview-session.ts";
 
 const schedule: AutoLogScheduleDto = {
@@ -112,7 +114,7 @@ describe("dòng tự log ở bảng nháp (205 AC-1, AC-4, AC-7, AC-8)", () => {
 });
 
 describe("câu kết quả không nói sai (206)", () => {
-  const result: AutoLogResultDto = {
+  const result: AutoLogSummary = {
     outcome: "logged",
     dueAt: "2026-12-30T03:00:00Z",
     ranAt: "2026-12-30T06:20:00Z",
@@ -126,7 +128,7 @@ describe("câu kết quả không nói sai (206)", () => {
     stopped: null,
     undoneLines: 0,
   };
-  const of = (patch: Partial<AutoLogResultDto>) => resultText({ ...result, ...patch });
+  const of = (patch: Partial<AutoLogSummary>) => resultText({ ...result, ...patch });
 
   it("theo số đếm trước, rồi mới theo mã", () => {
     expect(of({})).toBe("Tự log 10:00 T4 30/12: 3 dòng, 6h");

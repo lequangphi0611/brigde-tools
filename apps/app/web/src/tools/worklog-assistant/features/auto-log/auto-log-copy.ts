@@ -1,3 +1,5 @@
+import { resultCopy } from "./result-copy.ts";
+
 /** Copy của "Tự log" (mục UI của spec 205; câu lúc tới giờ theo spec 206). Nguyên văn. */
 export const copy = {
   title: "Tự log lên Jira",
@@ -13,7 +15,7 @@ export const copy = {
   thresholdError: "Từ 30m tới 12h.",
   when: { next_workday: "ngày làm việc kế tiếp", same_day: "cùng ngày" },
   /** Theo thứ 1 (T2) … 7 (CN). */
-  shortDays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
+  shortDays: resultCopy.shortDays,
   longDays: ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
   tomorrow: "mai",
   range: (from: string, to: string) => `${from} tới ${to}`,
@@ -82,21 +84,6 @@ export const copy = {
     waitingWhen: "sau 5 phút không có thay đổi",
     running: (lines: number | undefined) => (lines === undefined ? "Đang tự log…" : `Đang tự log ${lines} dòng…`),
     retrying: (at: string) => `Jira chưa trả lời, thử lại ${at}`,
-  },
-  result: {
-    logged: (late: boolean, at: string, lines: number, time: string) => `Tự log ${late ? "muộn " : ""}${at}: ${lines} dòng, ${time}`,
-    uncertain: (logged: number, uncertain: number) => (logged > 0 ? `Đã tự log ${logged} dòng, ${uncertain} dòng chưa rõ` : `Tự log: ${uncertain} dòng chưa rõ đã ghi chưa`),
-    check: (logged: number, check: number) => `Đã tự log ${logged} dòng, ${check} dòng cần kiểm`,
-    lostConnection: (logged: number) => `Đã tự log ${logged} dòng rồi mất kết nối Jira`,
-    undone: (lines: number) => `Đã hoàn tác ${lines} dòng đã tự log`,
-    not: (why: string) => `Không tự log: ${why}`,
-    below: (missing: string) => `còn thiếu ${missing}`,
-    left: (lines: number) => `${lines} dòng cần xem`,
-    empty: "chưa có nháp",
-    missedOff: "app tắt quá 24 giờ",
-    missedBusy: "nháp đổi liên tục quá 24 giờ",
-    connection: "mất kết nối Jira",
-    jira: "Jira không trả lời",
   },
   stay: { outside_rules: "Ngoài bộ rule", possible_duplicate: "Có thể trùng", time_overlap: "Chồng giờ", held: "Đang giữ", uncertain: "Chưa rõ đã ghi chưa" },
   hint: {
