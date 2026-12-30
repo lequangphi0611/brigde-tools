@@ -14,6 +14,7 @@ import { afterWrites, aroundAll, createApiRouter, type ApiRouteEntry } from "./a
 import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
 import { registerErrorApi } from "./monitoring/error-api.ts";
+import { registerErrorOverviewApi } from "./monitoring/error-overview-api.ts";
 import { createUsageActions, registerUsageApi } from "./monitoring/usage-api.ts";
 import { registerUsageOverviewApi } from "./monitoring/usage-overview-api.ts";
 import { registerMessagesApi } from "./messaging/messages-api.ts";
@@ -98,6 +99,8 @@ export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { a
   registerUsageOverviewApi(api, deps.usage);
   // 221: web báo trang hỏng; lỗi của route do `deps.errors.around` ghi.
   registerErrorApi(api, deps.errors);
+  // 225: trang Lỗi và trang lỗi của một người (tool `admin`).
+  registerErrorOverviewApi(api, deps.errorOverview);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   // 104: GitHub identity của người gọi cho dòng trạng thái chuông (tra lười, D-2).

@@ -280,6 +280,10 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Loại lỗi | `AppErrorKind` = `system` \| `external` \| `web` \| `input` | Số đo vận hành | (221) Lỗi hệ thống (app tự hỏng), lỗi hệ ngoài (GitHub, Jira, Slack, AI không trả lời dùng được), trang web hỏng (ở máy người dùng), lỗi thao tác (người dùng bị từ chối, gồm cả vì token hay ticket của chính họ) |
 | Dòng chi tiết lỗi | `ErrorEvent`, bảng `error_event` | Số đo vận hành | (221) Một lỗi và các lần lặp cách nhau không quá 10 phút trong một ngày VN: lần đầu, lần cuối, số lần. Giữ 30 ngày |
 | Số lỗi theo ngày | `ErrorDay`, bảng `error_day` | Số đo vận hành | (221) Số lỗi theo ngày VN, người, tool, loại, mã. Giữ 365 ngày |
+| Sự cố hệ ngoài | `Outage`, `outagesOf` | Số đo vận hành | (225) Khoảng thời gian một hệ ngoài liên tục hỏng với từ hai người, hoặc từ 5 phút. Suy ra từ dòng chi tiết lỗi, không lưu |
+| Trùng sự cố | `outageDuring` | Số đo vận hành | (225) Lỗi thao tác nằm trọn trong một sự cố có liên quan: tính cho hệ ngoài, không kết luận người dùng sai |
+| Nguồn lỗi | `ErrorSource` = `github` \| `jira` \| `slack` \| `ai` \| `input` \| `app` | Số đo vận hành | (225) Lỗi đến từ đâu; mỗi lỗi một nguồn. Khác Loại lỗi ở chỗ lỗi thao tác trùng sự cố thuộc hệ ngoài |
+| Lỗi lặp lại | `RepeatedError`, `REPEATED_ERROR_MIN` | Số đo vận hành | (225) Một người gặp cùng một mã ở cùng một tool từ 3 lần trong ngày VN, không tính lỗi hệ ngoài |
 | Số đo tốc độ | `SpeedSeries`, `SpeedTotals`, bảng `speed_hour`, `speed_day` | Số đo vận hành | (222, ADR-0086) Số lần, số lần hỏng, tổng, lâu nhất, số lần chậm hơn từng mốc của một route, một hệ ngoài hoặc một hàng chờ. Không gắn với người dùng |
 | Lần gọi hệ ngoài | port `ExternalCalls`, `SpeedKind` = `external` | Số đo vận hành | (222) Một việc nhờ GitHub, Jira, Slack hoặc AI. Hỏng = hệ ngoài không trả lời dùng được; từ chối token hay key riêng của người dùng thì không hỏng |
 | Thời gian chờ dịch | `TranslationJob.waitingSince`, chuỗi `translate` | Translation, Số đo vận hành | (222) Từ lúc job chạy được tới lúc tới lượt. Không gồm lúc app tắt, máy ngủ, hàng đợi tạm dừng |

@@ -81,7 +81,7 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 
 ### `contexts/monitoring/`
 
-context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). Luật L20: chỉ import chính nó và `shared/`
+context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). Luật L20: chỉ import chính nó và `shared/`
 
 (221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
 
@@ -123,9 +123,13 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 ### `server/monitoring/error-api.ts`
 
 - (221, ADR-0086) `createErrorWatch` → `around` (móc `ApiAround` bao quanh cổng và handler của mọi route, trừ `/api/events`, `/api/usage`, `/api/client-errors`) và `reporter` (`ErrorReporter` đưa cho tool và việc nền). Báo mà vắng `userId` hay `source` thì lấy của request đang xử lý (`AsyncLocalStorage`); **việc chạy nền phải khai cả hai**, vì timer do request đánh thức vẫn thấy request đó;
-- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`;
+- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`; mã thao tác mới nói về một hệ ngoài mà không bắt đầu bằng tên hệ thì thêm vào `SERVICE_OF_CODE` (`contexts/monitoring/domain/outage.ts`, 225);
 - `POST /api/client-errors { tool, code, at? }` (`app`, `self`, trần 512 byte, strict, không nhận chữ tự do): web báo trang hỏng; không phát tín hiệu đẩy;
 - nơi tự báo: `poll-errors.ts`, `translate-errors.ts`, `ToastDispatcher`, `PeriodicBackup`, `LogDraftBatch`, `CatchupChannels`, `memo-errors.ts`, `callWithUserAiKey` (composition root), và cổng Jira bọc bằng `watchJiraErrors` (`tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`, ngoại lệ có tên của L17)
+
+### `server/monitoring/error-overview-api.ts`
+
+(225) `GET /api/admin/errors`, `GET /api/admin/errors/people/:userId` (`admin`, `read`): hợp đồng đầy đủ ở spec 225
 
 ### `server/monitoring/speed-watch.ts`
 
@@ -287,7 +291,7 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 
 ### `test-harness/errors.ts`
 
-(221) `GET /__test__/errors` → `{ events, days }`: ghi ngay lỗi đang chờ rồi đọc sổ lỗi; `/reset` gọi `RecordErrors.restart()` (bỏ lỗi đang chờ)
+(225) `POST /__test__/errors` dựng dòng lỗi ở giờ bất kỳ. (221) `GET /__test__/errors` → `{ events, days }`: ghi ngay lỗi đang chờ rồi đọc sổ lỗi; `/reset` gọi `RecordErrors.restart()` (bỏ lỗi đang chờ)
 
 ### `test-harness/speed.ts`
 
