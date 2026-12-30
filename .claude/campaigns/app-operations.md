@@ -25,7 +25,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 3 | 222b đo tốc độ và máy (đọc ADR-0086 "Bổ sung 222") | duet | ✅ (story đóng, chỉ có phần b) | 826caf31 |
 | 4 | 229b ghi lúc issue đóng | duet | ✅ (story đóng, chỉ có phần b) | fdba9fba |
 | 5 | 220f gửi tín hiệu dùng (không có màn hình) | Claude Code | ✅ (story đóng) | 4d9289ee |
-| 6 | 221f báo trang web hỏng | Claude Code | đang làm (code và review xong; chờ user duyệt khoá 8 e2e, rồi đóng) | |
+| 6 | 221f báo trang web hỏng | Claude Code | đang làm (code, review, khoá e2e xong; còn: xem CI, đóng story) | |
 | – | Deploy để số liệu bắt đầu tích | user | chờ (6) | |
 | | **Đợt 2: nhìn thấy và báo được** | | | |
 | 7 | 223b nhắn tin | duet | chờ | |
@@ -47,7 +47,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phần duet của đợt 1 đã xong. User mở Claude Code (có Chromium) trên nhánh ở trên và gõ `/campaign resume app-operations` để làm 221f.
+2026-12-30 07:59 UTC (14:59 giờ VN) · trig_01JsKCM29meyAyTJ3SXPeY3w · `/campaign resume app-operations` (user nhờ hẹn vì hết budget)
+Việc khi chạy lại: xem CI của PR #59 ở commit mới nhất; xanh thì spec 221 → `done`, ✅ ở roadmap, đóng mục 6, báo user merge và deploy đợt 1. Mục 7 (223b) của phiên duet: dừng, không hẹn tiếp.
 
 ## Cần user xác nhận cuối chiến dịch
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
