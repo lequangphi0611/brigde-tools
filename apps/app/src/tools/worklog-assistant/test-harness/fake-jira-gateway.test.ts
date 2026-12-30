@@ -593,3 +593,12 @@ describe("FakeJiraGateway.updateWorklogStarted: kịch bản (204)", () => {
     expect(g.edits()).toEqual({ reads: 0, edits: [] });
   });
 });
+
+describe("FakeJiraGateway: Jira không gọi được (205 AC-8)", () => {
+  it("kịch bản worklog unreachable thì đọc ticket cũng unreachable, không phải not_found", async () => {
+    const g = new FakeJiraGateway();
+    g.setMyself(TOKEN, { user: { key: "k", name: "n", displayName: "N" } });
+    g.setWorklogs(TOKEN, { unreachable: "timeout" });
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", opts)).toEqual({ kind: "unreachable", reason: "timeout" });
+  });
+});

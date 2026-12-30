@@ -498,7 +498,10 @@ export class FakeJiraGateway implements JiraGateway {
     if (script) return issueReadOf(script);
     if (this.identityOf(auth) === null) return { kind: "unauthorized" };
     const issue = this.issueOf(token, key);
-    return issue ? { kind: "ok", key, summary: issue.summary } : { kind: "not_found" };
+    if (issue) return { kind: "ok", key, summary: issue.summary };
+    // Jira đang không gọi được (kịch bản worklog `unreachable`) thì không thể trả lời "không có ticket".
+    const data = this.worklogData.get(token);
+    return data !== undefined && "unreachable" in data ? { kind: "unreachable", reason: data.unreachable } : { kind: "not_found" };
   }
 
   async addWorklog(_baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite> {
