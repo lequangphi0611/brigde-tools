@@ -39,7 +39,7 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Mọi mục đã xong (2026-12-30; e2e 2032/2032, audit không có mục chặn). Còn bước kết thúc: "Có gì mới" đã gom; báo user, hỏi PR, xoá file này. Đang hỏi user: bỏ tick sẵn dòng "Đang giữ" ở hộp log tay (có thể đụng e2e 097, 206 đã khoá).
+Không hẹn. Mọi mục đã xong (2026-12-30; e2e 2032/2032, audit không có mục chặn). Còn bước kết thúc: "Có gì mới" đã gom; báo user, hỏi PR, xoá file này. Đang hỏi user: duyệt danh sách "Chưa duyệt", tạo PR; đã xếp hai story sau (ô chọn từng dòng ở hộp log tay; rollback an toàn và nút dừng tự log).
 **Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn, lặp thông tin hay nhiều chữ (nhắc lại 2026-12-30).
 **Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113, 204, 205 và 206 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
@@ -123,7 +123,7 @@ Chưa duyệt:
 - 207f: đang gõ dở ở bảng nháp tab khác lúc hoàn tác thì tự gộp dòng trả về; chỉ khi chắc an toàn, không thì vẫn ra hộp xung đột.
 - 207f, câu ngoài bản vẽ: "app đã dừng nên còn dòng chưa log" ở bảng nháp; mô tả ở dòng chưa hoàn tác.
 - Audit cuối (2026-12-30): không có mục chặn. Đã bổ sung runbook khôi phục DB, dừng tự log, dòng log hoàn tác. Còn lại, đề xuất một story sau, trước lần deploy có migration kế tiếp: rollback tự tắt tự log, vòng đầu đợi health check, nút dừng chung cho admin, hoàn tác và chuyển ngày báo sổ lỗi 221 (kèm `PUT /drafts/:date`), chuyển ngày vào cùng cổng với hoàn tác.
-- Audit, cần user quyết: dòng vừa hoàn tác vẫn được chọn sẵn ở hộp log tay (chỉ có nhãn "Đang giữ"), nên dễ log lại nhầm.
+- Audit, cần user quyết: hộp log tay chỉ bỏ được **cả ngày**, không bỏ được từng dòng, nên log một dòng khác cùng ngày thì dòng vừa hoàn tác ("Đang giữ") cũng lên lại Jira. Đề xuất story sau: ô chọn từng dòng, dòng "Đang giữ" không chọn sẵn (cần design, khoá lại e2e). Tránh tạm: xoá dòng hoặc chuyển sang ngày khác.
 - Audit, ghi nhận: đổi địa chỉ Jira trong 7 ngày khi còn dòng hoàn tác chưa rõ thì "Hoàn tác tiếp" có thể báo sai.
 - "Có gì mới": đã gom đợt 2026-12-30-worklog-auto-log, cờ phát hành (orchestrator tự quyết theo quyền uỷ).
 
