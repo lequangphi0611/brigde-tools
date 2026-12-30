@@ -65,6 +65,9 @@ Chưa duyệt:
 - 201: nâng trần bundle worklog-assistant 265 lên 268 kB (đo 267,4); 204f gần như chắc chạm trần, cân nhắc tải sau hộp log và hộp chuyển ngày. PR phải ghi lý do.
 - 201: đổi sang tài khoản Jira khác cùng loại ở tab khác thì tab cũ vẫn hiện title cũ tới khi tải lại.
 - 201, từ dùng thử, chưa sửa: hộp log ở cửa sổ thấp phải cuộn mới soát hết dòng.
+- 204: nâng trần bundle worklog-assistant 268 lên 280 kB; CSS chung còn 19 byte dưới trần 34 kB, story có CSS kế tiếp phải dọn hoặc nâng.
+- 204: chuyển nhiều worklog thì đóng trang giữa chừng là phần còn lại không chạy tiếp (user duyệt 2026-12-30 cùng bản vẽ).
+- 204, từ dùng thử, chưa sửa: Jira từ chối một dòng thì chỉ có lý do và link mở Jira, không gợi ý bước kế.
 - 203: hộp log có nút một bấm "Chuyển cả N dòng sang hôm qua" ở thẻ hôm nay, không hỏi lại (chuyển ngược được).
 - 203: chuyển cả ngày ngay trong hộp thì bảng nháp phía sau nhảy theo ngày đích.
 - 203: ô chọn ngày chỉ nhận từ hôm nay lùi 30 ngày. Canvas (user chưa xem): https://claude.ai/artifact/KAK3UZV9aqdyVXxDRiCtzF
