@@ -151,3 +151,4 @@ Không.
 | 4 Implement | 2026-12-30 | Orchestrator tự viết, test trước: `RecallMessage`, migration 0058, route thứ chín của tin nhắn |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 0 should-fix, 1 nit (lọc người nhận khi gợi ý gửi tin đính chính), đã sửa trong spec. Đã thử bỏ từng điều kiện lọc, bỏ cái nào cũng có test đỏ |
+| User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

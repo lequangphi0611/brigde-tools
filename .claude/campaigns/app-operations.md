@@ -53,17 +53,19 @@ Mọi mục chạy bằng `/feature <số>`.
 Không hẹn. Phần duet của đợt 2 đã xong. Phiên Claude Code gõ `/campaign resume app-operations` để làm 223f và 233f; chạy `pnpm verify` trước. Mục kế của duet là 15 (đợt 3).
 
 ## Cần user xác nhận cuối chiến dịch
-- 233: tin thu hồi biến mất với mọi người nhận, kể cả người đã đọc, và không để lại dòng "đã thu hồi". Người đã đọc tin sai không được báo; admin phải gửi tin đính chính.
-- 233: admin nào cũng thu hồi được tin của admin khác, cả hai mức, không giới hạn thời gian.
-- 233: admin vẫn thấy tin đã thu hồi trong mục Đã gửi, đủ nội dung, kèm ai thu hồi, lúc nào, và ai đã đọc trước đó. Nội dung không bị xoá khỏi DB và bản sao lưu.
-- 233: không hoàn tác được, và không thu hồi riêng cho một người.
-- 233: bấm "Đã hiểu" đúng lúc tin vừa bị thu hồi thì không báo lỗi, nhưng admin vẫn thấy người đó là chưa đọc.
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
 - Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
 
 ## User đã duyệt
+233, phần `b`: user duyệt cả 5 điểm dưới đây (2026-12-30: "Giữ cả năm"). Đổi điểm nào thì phải hỏi lại.
+- 233: tin thu hồi biến mất với mọi người nhận, kể cả người đã đọc, và không để lại dòng "đã thu hồi". Người đã đọc tin sai không được báo; admin phải gửi tin đính chính.
+- 233: admin nào cũng thu hồi được tin của admin khác, cả hai mức, không giới hạn thời gian.
+- 233: admin vẫn thấy tin đã thu hồi trong mục Đã gửi, đủ nội dung, kèm ai thu hồi, lúc nào, và ai đã đọc trước đó. Nội dung không bị xoá khỏi DB và bản sao lưu.
+- 233: không hoàn tác được, và không thu hồi riêng cho một người.
+- 233: bấm "Đã hiểu" đúng lúc tin vừa bị thu hồi thì không báo lỗi, nhưng admin vẫn thấy người đó là chưa đọc.
+
 Đợt 2, phần `b`: user duyệt cả gói 34 điểm (2026-12-30: "Đồng ý cả gói"). Hai điểm có việc phải làm:
 - Thu hồi tin đã gửi: thêm story **233**, phần `b` làm trước 223f, phần `f` làm chung với 223f.
 - 221: tài khoản GitHub chung bị thiếu quyền lúc người dùng bấm thì tính cho GitHub, không tính cho app, như lúc quét. Thay cách ghi trước đó; đã sửa. Lỗi ghi từ trước bản này vẫn nằm ở nguồn "app".
