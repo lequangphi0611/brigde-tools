@@ -1,6 +1,6 @@
 # 205 — Hẹn giờ tự log nháp
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: Worklog (`tools/worklog-assistant/contexts/worklog`)
 - Cần UI: có (design làm trước backend, user duyệt màn)
@@ -343,5 +343,8 @@ Chạy lúc tới giờ và kết quả (206); hoàn tác (207); ngưỡng riên
 | 6 Review 205f | 2026-12-30 | Độc lập: reviewer — vòng 1 có 1 must-fix ("Thử lại" bật lịch khi không còn lời đồng ý trên màn), 6 should-fix, đã sửa, thêm 3 ca e2e; vòng 2 APPROVE, 1 should-fix và 5 nit |
 | 6b Có gì mới | 2026-12-30 | Có note (agent `whats-new-writer`) |
 | 5 Verify 205f | 2026-12-30 | Ở `9f130415`: typecheck, unit 10213, migration, bundle xanh; e2e cả bộ 1931/1931. Chỉ `e2e:lock:check` đỏ vì file 205 chưa khoá |
-| Đang chờ user | 2026-12-30 | Cho chạy `pnpm e2e:lock` cho file 205 (27 test) không: phiên có luật chặn sửa file khoá. Cho merge main và đổi số migration trước 206f không (file chiến dịch). Có trả lời: khoá, `pnpm e2e:lock:check`, đặt spec `done`, ✅ roadmap |
 | User chọn sau dùng thử | 2026-12-30 | Thêm nhãn "Đang giữ" ở dòng trong hộp log tay; dòng đó vẫn log như cũ (AC-9) |
+| 6 Review 205f vòng 3 | 2026-12-30 | Độc lập: reviewer — phần sửa sau vòng 2 và nhãn "Đang giữ" APPROVE, 2 nit (sửa một; còn: xoá rồi Hoàn tác trước khi lệnh giữ lại trả lời thì mất dấu giữ) |
+| Merge main | 2026-12-30 | User cho phép. Migration 0053–0056 của nhánh thành 0057–0060; tự log báo lỗi vào sổ lỗi 221 với nguồn `auto-log`; trần bundle 295 kB. Reviewer APPROVE sau một vòng sửa |
+| 3 Khoá e2e | 2026-12-30 | User cho phép; `pnpm e2e:lock` thêm đúng một dòng cho file 205 (27 test) |
+| 5 Verify cuối | 2026-12-30 | Trên bản đã merge main: typecheck, unit, khoá, migration, bundle xanh; e2e cả bộ 1955/1955 |

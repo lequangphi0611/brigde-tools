@@ -32,16 +32,16 @@ Trước mỗi mục: `git fetch`, `git pull`. Biết mình là phiên nào bằ
 | 11 | 205b cấu hình giờ hẹn, ngưỡng, giữ lại dòng; ADR log theo hẹn (ADR-0077) | duet | ✅ | commit `feat(worklog): lịch tự log, giữ lại dòng, nhìn trước (205b)` |
 | 12 | 206b chạy lúc tới giờ, kết quả, lỗi | duet | ✅ | commit `feat(worklog): tự log tới giờ hẹn, báo kết quả (206b)` |
 | 13 | 207b hoàn tác | duet | ✅ | commit `feat(worklog): hoàn tác lần tự log (207b)` |
-| 14 | 205f | Claude Code | đang làm: code, review, verify xong; chờ user cho khoá e2e (Workflow log 205) | |
+| 14 | 205f | Claude Code | ✅ | commit `docs(205): đóng story` |
 | 15 | 206f | Claude Code | chờ | |
 | 16 | 207f | Claude Code | chờ | |
 
 Mọi mục còn lại chạy bằng `/feature <số>`, đúng phần của phiên mình. Design 205, 206 làm trước backend vì user còn duyệt màn, tránh sửa lại API.
 
 ## Hẹn kế
-Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (2026-12-30). Mục 11, 12, 13 (205b, 206b, 207b) xong, chỉ có backend; phần của duet trong chiến dịch này hết. Mục kế là 14 (205f), của **Claude Code**: `git pull` rồi `/campaign next` ở nhánh này. 205, 206, 207 chưa tới tay người dùng. **Phiên `f` đầu tiên của đợt 2 chạy `pnpm verify` trước:** e2e chưa chạy từ 205b. Typecheck, unit, migration, bundle xanh ở bản đóng 204; e2e cả bộ 1903/1903 ngay trước lần sửa cuối, 38 file worklog 571/571 trên bản cuối.
+Không hẹn, chờ user gọi. Mục 14 (205f) xong 2026-12-30, đã merge main; nền: mọi cổng xanh, e2e 1955/1955. Mục kế là 15 (206f), của **Claude Code**: `git pull` rồi `/campaign next` ở nhánh này. 205, 206, 207 chưa tới tay người dùng.
 **Cách user duyệt design:** user xem và ghi góp ý thẳng trên canvas, nên gửi link sớm và đợi góp ý trước khi viết e2e. Ý đã nói: thích thao tác hàng loạt hơn từng dòng, không thích cụm nút lộn xộn, lặp thông tin hay nhiều chữ (nhắc lại 2026-12-30).
-**Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113 và 204 (2026-12-30). Story sau: hỏi lại nếu luật còn.
+**Khoá e2e:** phiên có luật chặn sửa `e2e/specs.lock.json`; user cho chạy `pnpm e2e:lock` cho 113, 204 và 205 (2026-12-30). Story sau: hỏi lại nếu luật còn.
 **Chạy e2e song song:** chép repo ra scratchpad, mỗi bản chạy `--shard=i/3` trong `unshare -n` (bật `lo`), cả bộ mất khoảng 10 phút.
 
 **Merge main (user cho 2026-12-30):** PR #59 đã vào nhánh; bốn migration chưa phát hành của nhánh đổi số 0053 tới 0056 thành 0057 tới 0060. Nhánh PR app-operations đang có 0057-member-message chưa merge: PR merge sau phải đổi số.
@@ -95,6 +95,7 @@ Không hẹn. Đợt 1 xong. Mục 10 xong, user duyệt design 205 và 206 (202
 - 207b: số migration 0056 trùng với PR #59: PR merge sau phải đổi số.
 
 Chưa duyệt:
+- 205f: nhãn "Đang giữ" ở hộp log tay (user chọn); còn hở rất hẹp: xoá rồi Hoàn tác một dòng trước khi lệnh giữ lại kịp trả lời thì dòng mất dấu giữ.
 - 201 (design đã duyệt, gồm tự lưu, xoá sẵn, bảng hành vi cũ sẽ mất): báo lại lúc cuối là đã khoá lại e2e 095, 096, 099, 114, 144, 192, 203; hoàn tác xoá làm dòng mất nhãn "AI".
 - 201: nâng trần bundle worklog-assistant 265 lên 268 kB (đo 267,4); 204f gần như chắc chạm trần, cân nhắc tải sau hộp log và hộp chuyển ngày. PR phải ghi lý do.
 - 201: đổi sang tài khoản Jira khác cùng loại ở tab khác thì tab cũ vẫn hiện title cũ tới khi tải lại.
