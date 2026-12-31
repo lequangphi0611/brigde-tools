@@ -24,6 +24,9 @@ describe("câu chữ cho mã lỗi (225)", () => {
     expect(codeLabel("worklog_changed", "input", "worklog-assistant")).toBe("Dòng log trên Jira đã đổi ngày");
     expect(codeLabel("undo_expired", "input", "worklog-assistant")).toBe("Hoàn tác tự log khi đã quá hạn");
   });
+  it("thông báo việc nặng không gửi được (227)", () => {
+    expect(codeLabel("notice_failed", "system", "app")).toBe("Không hiện được thông báo trên máy chạy app");
+  });
   it("hoàn tác, chuyển ngày và lịch tự log", () => {
     expect(codeLabel("invalid_time", "input", "worklog-assistant")).toBe("Giờ đặt không hợp lệ");
     expect(["nothing_to_undo", "result_not_found", "worklog_restricted", "invalid_threshold", "duplicate_weekday", "no_days"].map((c) => codeLabel(c, "input", "worklog-assistant"))).toEqual([

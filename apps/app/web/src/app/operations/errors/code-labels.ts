@@ -99,6 +99,7 @@ const LABELS: Readonly<Record<string, string>> = {
   "backup_failed:corrupt": "Sao lưu hỏng vì file dữ liệu bị lỗi",
   backup_failed: "Sao lưu không được",
   toast_failed: "Không hiện được thông báo Windows",
+  notice_failed: "Không hiện được thông báo trên máy chạy app",
   poll_failed: POLL,
   poll_partial: POLL,
   secret_store_unavailable: "Không mở được kho lưu key",

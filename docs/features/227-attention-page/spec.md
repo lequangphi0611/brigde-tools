@@ -422,7 +422,7 @@ Orchestrator duyệt 2026-12-31 theo quyền uỷ của chiến dịch.
 ### Luật ghép câu
 - Ghép tên: "a", "a và b", "a, b và c". Quá giới hạn thì "a, b, c, d, e và {k} người khác". Tiêu đề nêu tên khi có tối đa 3 người, từ 4 người thì ghi "{n} người".
 - T, L, V mỗi phần là một phần tử; các câu trong một phần nối bằng một dấu cách. V rỗng thì không vẽ.
-- `{tool}` khi có nhiều route: tên các tool khác nhau theo thứ tự API, ghép như tên người.
+- `{tool}` khi có nhiều route: tên các tool khác nhau theo thứ tự API, ghép như tên người. Riêng "Hay chậm nhất là ở {tool}" chỉ nêu tool của route đứng đầu (làm theo e2e).
 - `app_error` lẫn loại: số lần, số lỗi và "Lần cuối" chỉ tính các lỗi thường.
 - Chỉ có việc để biết vẫn dùng dòng ghi chú đầy đủ. Số GB tròn thì không có số lẻ.
 
