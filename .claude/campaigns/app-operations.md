@@ -40,7 +40,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 12b | 234b trang Lỗi và trang Tốc độ biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | chờ (làm được ngay) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | ✅ (story đóng) | c45f34ec |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | ✅ (story đóng) | ce19437a |
-| 14b | 234f, xong trước khi deploy đợt 2 | Claude Code | chờ (12b, 14) | |
+| 14b | 234f, xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | chờ (12b, 14) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b, 018b | duet | chờ | |
@@ -57,7 +57,7 @@ Không hẹn. Phiên Claude Code hết việc cho tới khi duet xong 234b (mụ
 Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; migration mới lấy từ 0064.
 
 ## Cần user xác nhận cuối chiến dịch
-- 227f, từ dùng thử, chờ user chọn: (1) cửa sổ thấp (khoảng 600px) thì số ở menu nằm dưới mép, trang chủ không cho thấy có việc gấp (orchestrator khuyên: có việc nên làm ngay thì hiện dấu ở đầu menu, làm cùng 234f); (2) trang Tình trạng có vấn đề của translator mà Cần xử lý không nhắc, và menu có hai số riêng.
+- 227f, từ dùng thử, chờ user chọn: trang Tình trạng có vấn đề của translator mà Cần xử lý không nhắc, và menu có hai số riêng.
 - 227f: mục Cần xử lý đứng đầu nhóm Vận hành; khoá lại e2e 224, 225, 226, chỉ thêm mục này vào danh sách menu. Khoá lại e2e 227 một lần sau review (câu chưa cấu hình AI, câu khi việc nền cũng hỏng).
 - 227f: câu đầu trang nói "cần xử lý" khi có cả hai mức; trang và số ở menu tự hỏi lại mỗi 5 phút.
 - 227f: "Dữ liệu của app có thể đã hỏng" đứng sau hệ ngoài và ổ đĩa trong nhóm Nên làm ngay (thứ tự của API).
@@ -90,6 +90,8 @@ Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước 
 - Đề xuất story riêng: màn lỗi "Something went wrong!" đang là tiếng Anh; đổi sẽ phải khoá lại e2e 221.
 
 ## User đã duyệt
+- 227f, dùng thử (2026-12-31): cửa sổ thấp (khoảng 600px) thì số ở mục Cần xử lý nằm dưới mép menu, trang chủ không cho thấy có việc gấp. Thêm dấu ở đầu menu, chỉ khi `severe` > 0, làm cùng 234f. Kiểu dấu và chỗ đặt do bước design của 234f chốt.
+
 233, phần `b`: user duyệt cả 5 điểm dưới đây (2026-12-30: "Giữ cả năm"). Đổi điểm nào thì phải hỏi lại.
 - 233: tin thu hồi biến mất với mọi người nhận, kể cả người đã đọc, và không để lại dòng "đã thu hồi". Người đã đọc tin sai không được báo; admin phải gửi tin đính chính.
 - 233: admin nào cũng thu hồi được tin của admin khác, cả hai mức, không giới hạn thời gian.

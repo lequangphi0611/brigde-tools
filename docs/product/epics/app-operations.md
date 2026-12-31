@@ -96,7 +96,7 @@ Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, L�
 | 226 | Trang Tốc độ và khối Máy chủ | b, f | M | 220, 222, 223 |
 | 227 | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | b, f | M | 224, 225, 226 |
 | 233 | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Phần `b` làm trước 223f, phần `f` làm chung với 223f | b, f | S | 223 (phần `b`) |
-| 234 | Trang Lỗi, trang Tốc độ và trang Cần xử lý (227) biết sự cố đã được báo cho ai, lúc nào, để không báo trùng (cả ba lượt dùng thử 225, 226, 227 đều vấp) | b, f | S | 223, 225 |
+| 234 | Trang Lỗi, trang Tốc độ và trang Cần xử lý (227) biết sự cố đã được báo cho ai, lúc nào, để không báo trùng; kèm dấu ở đầu menu khi có việc nên làm ngay (cả ba lượt dùng thử 225, 226, 227 đều vấp) | b, f | S | 223, 225 |
 
 **Cổng dùng thật:** hai tuần, rồi xem lại ngưỡng ở mục 4.
 
