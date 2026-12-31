@@ -73,6 +73,14 @@ export interface DraftEntry extends DraftEntryValue {
   readonly position: number;
   readonly ticketSource: TicketSource | null;
   readonly aiOrigin: AiOrigin | null;
+  /** (202) Ngày do tool tự để vì người dùng không nói. */
+  readonly dateGuessed: boolean;
+  /** (205) Người dùng giữ lại: không được tự log. Log tay không xét. */
+  readonly held: boolean;
+  /** (206) Đã gửi lên Jira mà chưa rõ Jira ghi chưa: không bao giờ tự log. Chỉ người dùng bỏ được dấu, hoặc log tay thành công. */
+  readonly uncertain: boolean;
+  /** (206) Ticket đã gửi lên Jira lúc thành chưa rõ; vắng = không chưa rõ, hoặc dấu có từ trước khi lưu ticket. */
+  readonly uncertainTicket?: string | null;
 }
 
 /** Dòng nháp thô (thân `PUT /drafts/:date` hoặc `entry` của thao tác AI), chưa chuẩn hoá. */
@@ -214,6 +222,12 @@ export function compareEntries(a: DraftEntry, b: DraftEntry): number {
 /** Một dòng của thân `PUT /drafts/:date`: `id` có → sửa dòng đó; `null` → thêm. */
 export interface ManualDraftEntryInput extends DraftEntryFields {
   readonly id: number | null;
+  /** (205) Chỉ có nghĩa với dòng mới ("Hoàn tác" sau khi xoá dòng đang giữ); dòng đã có luôn giữ dấu đang lưu. */
+  readonly held?: boolean | undefined;
+  /** (206) Như `held`: chỉ cho dòng mới, để "Hoàn tác" sau khi xoá dòng chưa rõ không làm nó tự log được. */
+  readonly uncertain?: boolean | undefined;
+  /** (206) Đi cùng `uncertain` của dòng mới: ticket đã gửi (đã kiểm dạng khoá Jira ở cổng HTTP). */
+  readonly uncertainTicket?: string | undefined;
 }
 
 export type ManualDraftIssueCode = DraftEntryIssueCode | "unknown_entry" | "duplicate_entry" | "too_many_entries";
@@ -231,6 +245,11 @@ export interface DraftEntryWrite extends DraftEntryValue {
   readonly position: number;
   readonly ticketSource: TicketSource | null;
   readonly aiOrigin: AiOrigin | null;
+  readonly dateGuessed: boolean;
+  readonly held: boolean;
+  readonly uncertain: boolean;
+  /** (206) `undefined`: dòng mới lấy ticket hiện tại, dòng cũ giữ ticket đang lưu; `null`: không biết. */
+  readonly uncertainTicket?: string | null;
 }
 
 export type ManualDraftReplace =
@@ -240,7 +259,7 @@ export type ManualDraftReplace =
 /**
  * Thay toàn bộ nháp của một ngày bằng danh sách người dùng gửi (095 D-11): `id` phải là dòng của ngày đó trong `current` (không thì
  * `unknown_entry`; lặp → `duplicate_entry`), dòng vắng bị xoá; kiểm từng dòng (D-2), ≤ 30 dòng. Nguồn ticket theo `manualTicketSourceOf`;
- * `aiOrigin` giữ nguyên (sửa tay không đổi). `changed` = khác bản hiện tại (số dòng, thứ tự, id hay nội dung). Thuần.
+ * `aiOrigin`, `dateGuessed` (202 AC-8), `held` (205 AC-9) và `uncertain` (206 AC-9) giữ nguyên, dòng mới có ngày rõ. `changed` = khác bản hiện tại (số dòng, thứ tự, id hay nội dung). Thuần.
  */
 export function replaceDraftDay(date: VnDate, current: readonly DraftEntry[], inputs: readonly ManualDraftEntryInput[], ruleTickets: ReadonlySet<string>): ManualDraftReplace {
   const issues: ManualDraftIssue[] = [];
@@ -269,6 +288,10 @@ export function replaceDraftDay(date: VnDate, current: readonly DraftEntry[], in
       position: i,
       ticketSource: manualTicketSourceOf(parsed.value.logTicket, previous, ruleTickets),
       aiOrigin: previous?.aiOrigin ?? null,
+      dateGuessed: previous?.dateGuessed ?? false,
+      held: previous?.held ?? input.held ?? false,
+      uncertain: previous?.uncertain ?? input.uncertain ?? false,
+      ...(previous === null && input.uncertain === true ? { uncertainTicket: input.uncertainTicket ?? null } : {}),
     });
   });
   if (issues.length > 0) return { ok: false, issues };

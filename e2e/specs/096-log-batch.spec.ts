@@ -7,7 +7,7 @@ import {
   type JiraWriteRecord,
   type WorklogAiStep,
 } from "../support/harness";
-import type { APIRequestContext, APIResponse, BrowserContext, Page, PlaywrightWorkerArgs, Request, Response } from "@playwright/test";
+import type { APIRequestContext, APIResponse, BrowserContext, Locator, Page, PlaywrightWorkerArgs, Request, Response } from "@playwright/test";
 
 type Playwright = PlaywrightWorkerArgs["playwright"];
 
@@ -135,7 +135,6 @@ const D11: DraftLine[] = [line("SM-1", 90, "Sửa form đăng nhập sao-mai/web
 // ---- Copy chính xác (mục UI của spec, UI-3, GATE 2) ----
 
 const BOARD_LOG = "Log ngày này lên Jira";
-const HINT_DIRTY = "Lưu hoặc huỷ thay đổi nháp trước khi log.";
 const LOG_REQUEST_TEXT = "Mình mở hộp xác nhận để bạn kiểm rồi log lên Jira.";
 const TITLE = "Log lên Jira";
 const TITLE_DONE = "Kết quả log lên Jira";
@@ -356,6 +355,22 @@ const lineRow = (page: Page, entryId: number) => dialog(page).locator(`[data-tes
 const resultRow = (page: Page, entryId: number) => dialog(page).locator(`[data-testid="worklog-log-result"][data-entry-id="${entryId}"]`);
 const noticeOf = (page: Page) => dialog(page).getByTestId("worklog-log-notice");
 
+/** 201 (D-7): dòng nháp mặc định ở dạng đọc; bấm bút thì mới có ô. Dòng đang mở thì thôi (bấm bút lần nữa là đóng). */
+async function openRow(row: Locator) {
+  if ((await row.getAttribute("data-mode")) !== "edit") await row.getByTestId("worklog-board-entry-edit").click();
+  await expect(row).toHaveAttribute("data-mode", "edit");
+}
+/** 201 (D-8): nháp tự lưu, không còn nút Lưu. */
+const saveState = (page: Page) => page.getByTestId("worklog-board-save-state");
+async function expectSaved(page: Page) {
+  await expect(saveState(page)).toHaveAttribute("data-state", "saved", T10);
+}
+/** 201: bảng tự đọc tiêu đề ticket. Chờ xong `rows` dòng có ticket rồi mới đếm lần đọc của riêng hộp log. */
+async function boardTitlesRead(page: Page, rows: number) {
+  await expect(page.getByTestId("worklog-board-title")).toHaveCount(rows, T10);
+  await expect(page.locator('[data-testid="worklog-board-title"][data-status="loading"]')).toHaveCount(0, T10);
+}
+
 /** Mở trang chat ngày `date` và chờ khung chat + bảng nháp + khối Đã log tải xong. */
 async function openChat(page: Page, date: string = TODAY) {
   await page.goto(chatUrl(date));
@@ -472,6 +487,8 @@ test("AC-1 Log một ngày từ bảng ngày: hộp tóm tắt, ghi đúng, kế
 
   await openChat(page, TODAY);
   await expect(dialog(page)).toHaveCount(0);
+  await boardTitlesRead(page, 2);
+  const readsBeforeDialog = await harness.jiraIssueReads();
   const preview = await openLogFromBoard(page);
   expectStatus(preview, 200, "GET /log-batch/preview");
 
@@ -509,7 +526,7 @@ test("AC-1 Log một ngày từ bảng ngày: hộp tóm tắt, ghi đúng, kế
   // Xem trước: đọc 2 ticket, không ghi, không gọi myself.
   expect(await harness.jiraWrites()).toEqual([]);
   expect(await harness.jiraWorklogWrites()).toBe(0);
-  expect(await harness.jiraIssueReads()).toBe(2);
+  expect((await harness.jiraIssueReads()) - readsBeforeDialog).toBe(2);
   expect(await harness.jiraMyselfCalls()).toBe(myselfBefore);
 
   // Xác nhận.
@@ -586,6 +603,8 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await harness.setJiraIssues({ token: T_MAI, issues: [{ key: "QQ-5", summary: "Việc ngoài bộ rule" }] });
 
   await openChat(page, TODAY);
+  await boardTitlesRead(page, 6);
+  const readsBeforeDialog = await harness.jiraIssueReads();
   expectStatus(await openLogFromBoard(page), 200, "GET /log-batch/preview");
   await expectDialogState(page, "ready");
   await expect(dialog(page).getByTestId("worklog-log-line")).toHaveCount(7);
@@ -605,7 +624,7 @@ test("AC-2 Kiểm bằng code chặn dòng; chỉ dòng hợp lệ được log"
   await expect(dialog(page).getByTestId("worklog-log-ticket")).toHaveCount(3);
   await expect(ticketRow(page, "SM-404")).toHaveCount(0);
   // Mỗi ticket của dòng chưa bị chặn bằng code đọc đúng một lần: SM-1, SM-2, QQ-5, SM-404.
-  expect(await harness.jiraIssueReads()).toBe(4);
+  expect((await harness.jiraIssueReads()) - readsBeforeDialog).toBe(4);
   expect(await harness.jiraWrites()).toEqual([]);
 
   const { body: res, sent } = await clickConfirm(page);
@@ -838,10 +857,11 @@ test("AC-6 Chống bấm hai lần và lô dựa trên nháp cũ", async ({ page
   const tabB = await context.newPage();
   await openChat(tabB, TODAY);
   await expect(entries(tabB)).toHaveCount(2, T10);
-  await entries(tabB).nth(1).getByTestId("worklog-board-entry-duration").fill("45m");
-  const saved = await waitFor(tabB, "PUT", `${DRAFTS_API}/${TODAY}`, () => tabB.getByTestId("worklog-board-save").click());
+  await openRow(entries(tabB).nth(1));
+  const saved = await waitFor(tabB, "PUT", `${DRAFTS_API}/${TODAY}`, () => entries(tabB).nth(1).getByTestId("worklog-board-entry-duration").fill("45m"));
   expectStatus(saved.body, 200, "tab B lưu nháp");
   expect((saved.body.json as { version: number }).version).toBe(2);
+  await expectSaved(tabB);
   await tabB.close();
 
   // Tab A xác nhận: 409 draft_changed, Notice, hộp tự kiểm lại theo nháp mới.
@@ -999,7 +1019,7 @@ test("AC-8 Đọc lại response của lần ghi: lệch ngày hoặc tác giả
   expect((await draftsOf(page.request, TODAY)).entries).toEqual([]);
 });
 
-test("AC-9 Điều kiện trước: chưa kết nối, cần nhập lại, chưa có bộ rule, bảng bẩn", async ({ page, context, baseURL, harness }) => {
+test("AC-9 Điều kiện trước: chưa kết nối, cần nhập lại, chưa có bộ rule; còn chữ chưa lưu thì bấm Log lưu rồi mở hộp", async ({ page, context, baseURL, harness }) => {
   await standard(harness, page);
   // mai có D11 (entryId 1, 2) — dùng ở phần bảng bẩn cuối test.
   await asReadyMai(harness, page, context, baseURL!, [[TODAY, D11]]);
@@ -1034,21 +1054,30 @@ test("AC-9 Điều kiện trước: chưa kết nối, cần nhập lại, chưa
   expect(await harness.jiraWrites()).toEqual([write("AB-1", "2026-12-11T09:00:00.000+0700", 60, "Việc A", J_AN.key)]);
   await closeDialog(page);
 
-  // mai: bảng bẩn → nút vô hiệu kèm câu nhắc; ngày tương lai không mở được.
+  // mai: còn chữ chưa lưu → nút log không khoá; bấm thì lưu xong mới mở hộp. Ngày tương lai không mở được.
   await actAs(harness, context, baseURL!, MAI);
   await openChat(page, TODAY);
   await expect(entries(page)).toHaveCount(2, T10);
   await expect(boardLog(page)).toBeEnabled();
   await expect(page.getByTestId("worklog-board-log-hint")).toHaveCount(0);
+  await openRow(entries(page).nth(0));
   await entries(page).nth(0).getByTestId("worklog-board-entry-duration").fill("2h");
-  await expect(boardLog(page)).toBeDisabled(T10);
-  const hint = page.getByTestId("worklog-board-log-hint");
-  await expect(hint).toHaveAttribute("data-reason", "draft_dirty");
-  await expect(hint).toHaveText(HINT_DIRTY);
+  await expect(boardLog(page)).toBeEnabled();
+  await expect(page.getByTestId("worklog-board-log-hint")).toHaveCount(0);
+  await boardLog(page).click();
+  await expectDialogState(page, "ready");
+  // Hộp kiểm trên nháp vừa lưu: 2h + 1h.
+  await expect(dayRow(page, TODAY)).toHaveAttribute("data-minutes", "180");
+  await dialog(page).getByTestId("worklog-log-cancel").click();
+  await expect(dialog(page)).toHaveCount(0, T10);
+  await expectSaved(page);
   const future = await send(page.request, "GET", previewUrl([TOMORROW]));
   expectStatus(future, 400, "GET /log-batch/preview ngày tương lai");
   expect(future.json).toEqual({ error: "invalid_date" });
-  await expectDraft(page.request, TODAY, 1, d11Lines());
+  await expectDraft(page.request, TODAY, 2, [
+    [1, "SM-1", 120, "Sửa form đăng nhập sao-mai/web#12"],
+    [2, "SM-2", 60, "Họp daily"],
+  ]);
   expect(await harness.jiraWorklogWrites()).toBe(1);
 });
 

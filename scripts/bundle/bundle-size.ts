@@ -13,15 +13,20 @@ export interface BundleBudget {
   readonly css: number;
 }
 
+// 205: worklog-assistant 280 -> 295 (đo 291,4 sau khi phần chung thêm 2 kB báo lượt mở và trang hỏng, 220, 221) và css 34 -> 35 (đo 34,3): khối hẹn giờ tự log, dòng tự log ở bảng nháp.
+// 206: worklog-assistant 295 -> 300 (đo 296,3): banner kết quả ở mọi trang, kết quả ở trang ngày, dòng chưa rõ và lúc app đang log ở bảng nháp.
+// 207: worklog-assistant 300 -> 305 (đo 300,9): hộp hoàn tác lần tự log. Tách tải sau không giảm số đo vì phép đo cộng cả `import()` của tool.
 export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
   // admin 210 → 216 (223, 233): trang Nhắn tin (soạn, Đã gửi, thu hồi) thêm khoảng 10 kB, tải sau cùng khu Quản trị; đo 214,4 kB.
   // admin 216 → 208, thêm operations (224): trang Nhắn tin chuyển sang `app/operations`, khu Quản trị không tải nó nữa; đo 205,3 kB và 170,7 kB.
   // operations 173 → 179 (224): trang Mức sử dụng thêm khoảng 6 kB, tải sau cùng nhóm Vận hành; đo 176,3 kB.
   // operations 179 → 191 (225): hai trang Lỗi thêm khoảng 11 kB (bảng câu chữ mã lỗi, luật chọn câu, tin gợi ý, biểu đồ), tải sau cùng nhóm Vận hành; đo 176,6 → 188,0 kB.
   // css 34 → 35 (225): lưới giờ, dải sự cố và cột của trang Lỗi, đã dùng chung bảng và khối của trang Mức sử dụng; đo 33,9 → 34,2 kB.
-  shared: 160,
-  tools: { admin: 208, operations: 191, identity: 178, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 265 },
-  css: 35,
+  // Gộp PR #61 (201–207) với đợt 2 vận hành (223–225, 233), hai nhánh cùng tăng từ một gốc: shared 160 → 162 (đo 160,9), admin 208 → 210 (208,7),
+  // identity 178 → 180 (179,2), operations 191 → 194 (192,8), css 35 → 37 (36,7).
+  shared: 162,
+  tools: { admin: 210, operations: 194, identity: 180, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 305 },
+  css: 37,
 };
 
 export type BundleSizes = BundleBudget;

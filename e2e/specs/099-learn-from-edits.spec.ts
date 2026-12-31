@@ -332,11 +332,14 @@ async function sendChat(page: Page, text: string) {
   const res = await waitFor(page, "POST", CHAT_MESSAGES_API, () => page.getByTestId("worklog-chat-send").click());
   expectStatus(res, 200, `POST /chat/messages "${text}"`);
 }
-/** Bấm "Lưu nháp" trên bảng ngày; lưu phải thành công. */
-async function saveBoard(page: Page, date: string = TODAY) {
-  const res = await waitFor(page, "PUT", `${DRAFTS_API}/${date}`, () => page.getByTestId("worklog-board-save").click());
-  expectStatus(res, 200, `PUT /drafts/${date}`);
-  await expect(page.getByTestId("worklog-board-dirty")).toHaveCount(0, T10);
+/** 201 (D-7): dòng nháp mặc định ở dạng đọc; bấm bút thì mới có ô. Dòng đang mở thì thôi (bấm bút lần nữa là đóng). */
+async function openRow(row: Locator) {
+  if ((await row.getAttribute("data-mode")) !== "edit") await row.getByTestId("worklog-board-entry-edit").click();
+  await expect(row).toHaveAttribute("data-mode", "edit");
+}
+/** 201 (D-8): nháp tự lưu; chờ bảng nói đã lưu. */
+async function expectSaved(page: Page) {
+  await expect(page.getByTestId("worklog-board-save-state")).toHaveAttribute("data-state", "saved", T10);
 }
 /** "Log ngày này lên Jira" → hộp `ready` với `n` dòng không bị chặn → xác nhận → `done` "Đã log n/n dòng." → Đóng. */
 async function logToday(page: Page, n: number) {
@@ -459,12 +462,13 @@ test("AC-1 Sửa trong bảng → ví dụ được lưu, hiện trên trang rul
   // Chưa có ví dụ nào: prompt vẫn có khoá `examples`, rỗng.
   expect(await harness.worklogAiLastExamples(), "lượt đầu: examples rỗng").toEqual([]);
 
-  // Sửa trên bảng: Description; Lưu; log lên Jira.
+  // Sửa trên bảng: Description; tự lưu; log lên Jira.
   await expect(entries(page)).toHaveCount(1, T10);
   const row = entries(page).nth(0);
   await expect(row).toHaveAttribute("data-from-ai", "true");
+  await openRow(row);
   await row.getByTestId("worklog-board-entry-description").fill("Fix lỗi đăng nhập");
-  await saveBoard(page);
+  await expectSaved(page);
   await logToday(page, 1);
   expect((await harness.jiraWrites()).map((w) => w.issueKey), "đã ghi SM-1 lên Jira giả").toEqual(["SM-1"]);
 
@@ -526,7 +530,7 @@ test("AC-2 Sửa bằng chat → ví dụ giữ câu chat gốc và bản AI đ�
   await sendChat(page, "họp thì log vào ticket họp");
   expect(await harness.worklogAiLastExamples(), "trước khi log: examples rỗng").toEqual([]);
   await expect(entries(page)).toHaveCount(1, T10);
-  await expect(entries(page).nth(0).getByTestId("worklog-board-entry-ticket")).toHaveValue("SM-2");
+  await expect(entries(page).nth(0).getByTestId("worklog-board-entry-ticket-text")).toHaveText("SM-2");
 
   // Log nguyên dòng AI đã sửa (không sửa trên bảng).
   await logToday(page, 1);
@@ -571,7 +575,7 @@ test("AC-3 Không lưu ví dụ khi không có gì để học", async ({ page, 
   await added.getByTestId("worklog-board-entry-ticket").fill("SM-2");
   await added.getByTestId("worklog-board-entry-duration").fill("30m");
   await added.getByTestId("worklog-board-entry-description").fill("Họp daily");
-  await saveBoard(page);
+  await expectSaved(page);
   // Log cả hai dòng: dòng AI nguyên văn, dòng gõ tay.
   await logToday(page, 2);
   expect((await harness.jiraWrites()).map((w) => w.issueKey).sort(), "đã ghi cả hai dòng").toEqual(["SM-1", "SM-2"]);

@@ -5,7 +5,7 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-function read(key: string, storage: () => StorageLike): string | null {
+export function readStored(key: string, storage: () => StorageLike = () => localStorage): string | null {
   try {
     return storage().getItem(key);
   } catch {
@@ -13,7 +13,7 @@ function read(key: string, storage: () => StorageLike): string | null {
   }
 }
 
-function write(key: string, value: string, storage: () => StorageLike): void {
+export function writeStored(key: string, value: string, storage: () => StorageLike = () => localStorage): void {
   try {
     storage().setItem(key, value);
   } catch {
@@ -21,7 +21,7 @@ function write(key: string, value: string, storage: () => StorageLike): void {
   }
 }
 
-export const loadDismissed = (storage: () => StorageLike = () => localStorage): string | null => read(DISMISSED_KEY, storage);
-export const saveDismissed = (key: string, storage: () => StorageLike = () => localStorage): void => write(DISMISSED_KEY, key, storage);
-export const loadNotified = (storage: () => StorageLike = () => localStorage): string | null => read(NOTIFIED_KEY, storage);
-export const saveNotified = (key: string, storage: () => StorageLike = () => localStorage): void => write(NOTIFIED_KEY, key, storage);
+export const loadDismissed = (storage: () => StorageLike = () => localStorage): string | null => readStored(DISMISSED_KEY, storage);
+export const saveDismissed = (key: string, storage: () => StorageLike = () => localStorage): void => writeStored(DISMISSED_KEY, key, storage);
+export const loadNotified = (storage: () => StorageLike = () => localStorage): string | null => readStored(NOTIFIED_KEY, storage);
+export const saveNotified = (key: string, storage: () => StorageLike = () => localStorage): void => writeStored(NOTIFIED_KEY, key, storage);

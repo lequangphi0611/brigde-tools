@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { copy } from "./day-copy.ts";
-import { fetchPendingDrafts, pendingDraftsQueryKey, pendingDraftsView, type PendingDraftsDto } from "./pending-drafts.ts";
+import { fetchPendingDrafts, pastPendingDate, pendingDraftsQueryKey, pendingDraftsView, type PendingDraftsDto } from "./pending-drafts.ts";
 import styles from "./PendingDraftsBar.module.css";
 
 interface PendingDraftsBarProps {
@@ -12,11 +13,13 @@ interface PendingDraftsBarProps {
   /** Mở hộp log cho mọi ngày còn nháp; vắng (chưa kết nối Jira) thì không có nút. */
   readonly onLog?: ((dates: readonly string[]) => void) | undefined;
   readonly disabled?: boolean;
+  /** Gợi ý của tính năng khác (205 AC-14), nằm trong thanh; chưa đủ hai ngày có nháp thì đứng riêng. `alone` = ngày cần nói tên. */
+  readonly extra?: ((alone: string | null) => ReactNode) | undefined;
 }
 
-/** "Còn nháp ở N ngày" (192 AC-32): chỉ hiện từ hai ngày có nháp. Đọc lỗi thì im lặng: đây là lời nhắc, không phải dữ liệu của trang. */
-export function PendingDraftsBar({ page, currentDate, onLog, disabled = false }: PendingDraftsBarProps) {
-  const query = useQuery<PendingDraftsDto>({
+/** Nháp còn chưa log (`GET /drafts/pending`, đọc DB). Lỗi thì không có dữ liệu. */
+export function usePendingDrafts() {
+  return useQuery<PendingDraftsDto>({
     queryKey: pendingDraftsQueryKey,
     queryFn: async ({ signal }) => {
       const r = await fetchPendingDrafts(signal);
@@ -26,8 +29,20 @@ export function PendingDraftsBar({ page, currentDate, onLog, disabled = false }:
     gcTime: 0,
     retry: false,
   });
+}
+
+/** "Còn nháp ở N ngày" (192 AC-32): chỉ hiện từ hai ngày có nháp. Đọc lỗi thì im lặng: đây là lời nhắc, không phải dữ liệu của trang. */
+export function PendingDraftsBar({ page, currentDate, onLog, disabled = false, extra }: PendingDraftsBarProps) {
+  const query = usePendingDrafts();
   const view = pendingDraftsView(query.data, currentDate);
-  if (view === null) return null;
+  if (view === null) {
+    const past = pastPendingDate(query.data);
+    return extra === undefined || past === null ? null : (
+      <div className={styles.bar}>
+        <div className={styles.extra}>{extra(past)}</div>
+      </div>
+    );
+  }
   return (
     <section className={styles.bar} aria-label={copy.pending.region} data-testid="worklog-pending-drafts" data-days={String(view.dates.length)}>
       <div className={styles.text}>
@@ -52,6 +67,7 @@ export function PendingDraftsBar({ page, currentDate, onLog, disabled = false }:
           {view.logLabel}
         </Button>
       ) : null}
+      {extra === undefined ? null : <div className={styles.extra}>{extra(null)}</div>}
     </section>
   );
 }

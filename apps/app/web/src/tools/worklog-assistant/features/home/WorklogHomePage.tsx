@@ -4,6 +4,7 @@ import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { AutoLogSettingsBlock } from "../auto-log/index.ts";
 import { JiraConnectionBlock, useJiraConnection } from "../jira-connection/index.ts";
 import { ReminderSettingsBlock } from "../reminder/index.ts";
 import { RulesHomeLink } from "../rules/index.ts";
@@ -16,7 +17,7 @@ import styles from "./WorklogHomePage.module.css";
 /**
  * `/worklog-assistant` (088 UI-1): lời dẫn + trạng thái địa chỉ Jira (chưa đặt / đã có). Admin có link tới Cài đặt Jira;
  * member không thấy link và trang không gọi API chỉ admin. Đã có địa chỉ: thêm khối "Kết nối Jira của bạn" (089) cho mọi người dùng,
- * kể cả admin; chưa đặt / đang tải / lỗi thì không có khối, không có ô token. Sau khối đó là khối "Nhắc log work" (092), cùng điều kiện.
+ * kể cả admin; chưa đặt / đang tải / lỗi thì không có khối, không có ô token. Sau khối đó là khối "Nhắc log work" (092) rồi "Tự log lên Jira" (205), cùng điều kiện.
  * Khối link "Bộ rule log work" (093) ở `unset` (sau Notice) và `ready` khi chưa kết nối (sau khối Nhắc log work), không ở `loading`/`error`.
  * 192: đã kết nối thì bỏ lời dẫn, Notice đã có địa chỉ và khối link (đã ở menu).
  */
@@ -90,6 +91,7 @@ function ReadyBlocks({ onUrlNotSet, intro }: { readonly onUrlNotSet: () => void;
         connectedAtOpen === false ? intro : null,
         <JiraConnectionBlock key="connection" onUrlNotSet={onUrlNotSet} />,
         <ReminderSettingsBlock key="reminder" />,
+        <AutoLogSettingsBlock key="auto-log" />,
         connectedAtOpen === false ? <RulesHomeLink key="rules" /> : null,
       ]}
     </>

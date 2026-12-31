@@ -40,15 +40,14 @@ export interface SendState {
   /** `ai` của `GET /chat` (hoặc `ai_unavailable` vừa nhận); `null` khi chưa tải xong. */
   readonly ai: ChatDto["ai"] | null;
   readonly pending: boolean;
-  readonly boardDirty: boolean;
   /** Ngày của bảng đã biết (gửi kèm `boardDate`). */
   readonly hasBoardDate: boolean;
   readonly text: string;
 }
 
-/** "Gửi" bật khi: AI sẵn sàng, không chờ lượt, bảng nháp sạch, biết ngày của bảng, chữ (sau trim) 1–2000 ký tự. */
+/** "Gửi" bật khi: AI sẵn sàng, không chờ lượt, biết ngày của bảng, chữ (sau trim) 1–2000 ký tự. */
 export function canSend(s: SendState): boolean {
-  if (s.ai !== "ready" || s.pending || s.boardDirty || !s.hasBoardDate) return false;
+  if (s.ai !== "ready" || s.pending || !s.hasBoardDate) return false;
   const trimmed = s.text.normalize("NFC").trim();
   return trimmed !== "" && charCount(s.text) <= MAX_CHAT_LENGTH;
 }

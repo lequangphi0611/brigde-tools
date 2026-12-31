@@ -26,6 +26,8 @@ export const copy = {
       "Chép token ngay và dán vào ô bên dưới.",
     ],
   },
+  /** 205 AC-13. */
+  autoLogNote: "Bật tự log thì app cũng dùng token này để ghi lên Jira khi bạn không ngồi máy.",
   commitment: "Token được mã hoá khi lưu. Admin server cam kết không truy cập token của bạn.",
   facts: {
     account: "Tài khoản Jira",

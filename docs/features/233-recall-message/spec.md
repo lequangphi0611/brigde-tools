@@ -124,7 +124,7 @@ Dùng chủ đề `app.messages` có sẵn: tới mọi người nhận của ti
 
 ## Tác động domain
 - Thuật ngữ mới: Thu hồi tin (`docs/domain/ubiquitous-language.md`). Bỏ invariant "không thu hồi" ở `docs/domain/bounded-contexts/messaging.md`.
-- Port đổi: `MessageRepository.recall`, `StoredMessage.recalled`. Migration `0058-message-recall`: thêm hai cột, tin có sẵn là chưa thu hồi. Không event.
+- Port đổi: `MessageRepository.recall`, `StoredMessage.recalled`. Migration `0063-message-recall`: thêm hai cột, tin có sẵn là chưa thu hồi. Không event.
 - ADR: bổ sung mục 8 vào `docs/architecture/adr/0087-member-messages.md`.
 
 ## UI
@@ -181,7 +181,7 @@ Gợi ý "Soạn tin đính chính" sau khi thu hồi và trong hộp "Ai đã �
 Không.
 
 ## Kế hoạch implement
-1. Migration 0058, port và adapter SQLite.
+1. Migration 0063, port và adapter SQLite.
 2. Use case `RecallMessage`; người nhận không còn thấy tin đã thu hồi.
 3. Route, route im lặng, lắp ở `composition-root.ts`.
 4. Docs.
@@ -191,7 +191,7 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Phiên duet, orchestrator tự viết spec. GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 8 AC, phần b giữ AC-1 – AC-6. Trả lời bốn câu hỏi ở mục 8 của epic bằng cách đơn giản nhất mà sau này nới được: hàng người nhận còn nguyên, nên thêm dòng "đã thu hồi" không cần đổi dữ liệu |
 | 1b Tư vấn | 2026-12-30 | advisor: bỏ qua — cỡ S, theo khuôn của 223, migration chỉ thêm hai cột |
-| 4 Implement | 2026-12-30 | Orchestrator tự viết, test trước: `RecallMessage`, migration 0058, route thứ chín của tin nhắn |
+| 4 Implement | 2026-12-30 | Orchestrator tự viết, test trước: `RecallMessage`, migration 0063 (lúc đó là 0058), route thứ chín của tin nhắn |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 0 should-fix, 1 nit (lọc người nhận khi gợi ý gửi tin đính chính), đã sửa trong spec. Đã thử bỏ từng điều kiện lọc, bỏ cái nào cũng có test đỏ |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

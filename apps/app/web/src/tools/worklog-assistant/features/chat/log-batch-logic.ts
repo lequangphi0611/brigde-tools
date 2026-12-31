@@ -21,6 +21,7 @@ import type {
   PreviewRead,
 } from "./api.ts";
 import { copy } from "./chat-copy.ts";
+import { relativeDayOf, type RelativeDay } from "./move-day-logic.ts";
 
 /**
  * Logic thuần của hộp xác nhận và kết quả log lên Jira (096 D-13, UI-1…UI-5). Preview là dữ liệu server (query tắt vì mỗi lần là một lần
@@ -45,18 +46,17 @@ export function opensLogDialog(messages: readonly ChatMessageDto[]): boolean {
   return messages.some((m) => m.role === "assistant" && m.kind === "log_request");
 }
 
-export type BoardLogHint = "draft_dirty" | "chat_pending";
+export type BoardLogHint = "chat_pending";
 
 export interface BoardLogView {
   readonly enabled: boolean;
-  /** Câu nhắc dưới hàng tiêu đề khối Nháp khi nút vô hiệu; nháp trống và không có thay đổi thì không câu (UI-5 làm rõ 14, 144). */
+  /** Câu nhắc khi nút vô hiệu; nháp không có dòng nào thì không câu (UI-5 làm rõ 14, 144). */
   readonly hint: BoardLogHint | null;
 }
 
-/** Nút "Log ngày này lên Jira": vô hiệu khi nháp đã lưu của ngày không có dòng, bảng bẩn, đang chờ lượt chat. */
-export function boardLogView(input: { readonly savedEntries: number; readonly dirty: boolean; readonly chatPending: boolean }): BoardLogView {
-  if (input.dirty) return { enabled: false, hint: "draft_dirty" };
-  if (input.savedEntries === 0) return { enabled: false, hint: null };
+/** Nút "Log ngày này lên Jira": vô hiệu khi bảng không có dòng nào và khi đang chờ lượt chat. Còn chữ chưa lưu thì bấm là lưu trước (201). */
+export function boardLogView(input: { readonly lines: number; readonly chatPending: boolean }): BoardLogView {
+  if (input.lines === 0) return { enabled: false, hint: null };
   if (input.chatPending) return { enabled: false, hint: "chat_pending" };
   return { enabled: true, hint: null };
 }
@@ -80,7 +80,11 @@ export interface LogLineView {
   readonly startTime: string | null;
   readonly description: string;
   readonly blocked: boolean;
+  /** (205) Đang giữ lại: chỉ để nhắc, không đổi số dòng sẽ log. */
+  readonly held: boolean;
   readonly blocks: ReadonlyArray<CodeView<LogBlock>>;
+  /** (206) Chưa rõ đã ghi chưa: vẫn log được (khoá ở 097), nhưng hộp nói rõ trước khi bấm. */
+  readonly uncertain: boolean;
   /** Ô cần sửa của dòng bị chặn (192 "Sửa dòng này"); `null` = dòng không bị chặn. */
   readonly editField: RowField | null;
   readonly warnings: ReadonlyArray<CodeView<LogWarning>>;
@@ -113,6 +117,11 @@ export interface LogDayView {
   readonly loggableLines: number;
   readonly loggableMinutes: number;
   readonly stats: string;
+  readonly relative: RelativeDay | null;
+  /** 203: mọi dòng của ngày (kể cả bị chặn). */
+  readonly entryIds: readonly number[];
+  /** 203: nút một bấm chỉ ở thẻ hôm nay, ẩn khi có dòng đang cảnh báo trùng. */
+  readonly canMoveToYesterday: boolean;
 }
 
 export interface LogTicketView {
@@ -135,6 +144,8 @@ export interface SelectionView {
   readonly summary: { readonly loggable: number; readonly blocked: number; readonly text: string; readonly sub: string };
   /** 097 UI-2: k = dòng sẽ log của ngày đang chọn mang `possible_duplicate`; `text` = `null` khi k = 0. */
   readonly duplicates: { readonly count: number; readonly text: string | null };
+  /** 206: câu nhắc khi trong số dòng sẽ log có dòng chưa rõ; `null` khi không. */
+  readonly uncertainText: string | null;
   /** 097 UI-2: không kiểm được log trùng (theo `duplicateCheck`, không theo ngày đang chọn). */
   readonly duplicateUnavailable: string | null;
   readonly days: readonly LogDayView[];
@@ -158,11 +169,6 @@ export const FIELD_OF_BLOCK: Readonly<Record<LogBlock, RowField>> = {
   ticket_forbidden: "ticket",
 };
 
-/** Có hiện "Sửa dòng này" không (192): không khi đang ghi Jira; bảng còn thay đổi thì chỉ dòng của ngày đang sửa, sang ngày khác là mất nháp. */
-export function canEditLine(input: { readonly logging: boolean; readonly lineDate: string; readonly boardDate: string | null; readonly boardDirty: boolean }): boolean {
-  return !input.logging && (!input.boardDirty || input.lineDate === input.boardDate);
-}
-
 function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
   return {
     entryId: line.entryId,
@@ -174,12 +180,24 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     blocks: line.blocks.map((code) => ({ code, label: t.block[code] })),
     editField: line.blocks[0] === undefined ? null : FIELD_OF_BLOCK[line.blocks[0]],
     warnings: line.warnings.map((code) => ({ code, label: t.warning[code] })),
+    held: line.held === true,
+    uncertain: line.uncertain === true,
     duplicates: line.duplicates.map(duplicateView),
   };
 }
 
+function dayMoveView(preview: LogBatchPreviewDto, date: string, uncertain: ReadonlyMap<number, readonly string[]>): Pick<LogDayView, "relative" | "entryIds" | "canMoveToYesterday"> {
+  const lines = preview.lines.filter((l) => l.date === date);
+  const relative = relativeDayOf(date, preview.today);
+  return {
+    relative,
+    entryIds: lines.map((l) => l.entryId),
+    canMoveToYesterday: relative === "today" && lines.length > 0 && !lines.some((l) => l.duplicates.length > 0 || l.uncertain === true || uncertain.has(l.entryId)),
+  };
+}
+
 /** Tóm tắt, ngày, ticket, dòng và nút của hộp theo các ngày đang chọn (UI-2, UI-5 làm rõ 3–4). */
-export function selectionView(preview: LogBatchPreviewDto, selection: DaySelection): SelectionView {
+export function selectionView(preview: LogBatchPreviewDto, selection: DaySelection, uncertain: ReadonlyMap<number, readonly string[]> = new Map()): SelectionView {
   const chosen = preview.days.filter((d) => isSelected(selection, d.date));
   const chosenDates = new Set(chosen.map((d) => d.date));
   const lines = preview.lines.filter((l) => chosenDates.has(l.date));
@@ -188,6 +206,9 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
   const minutes = loggable.reduce((sum, l) => sum + (l.durationMinutes ?? 0), 0);
   const loggableDays = chosen.filter((d) => loggable.some((l) => l.date === d.date));
   const duplicateCount = loggable.filter((l) => l.warnings.includes("possible_duplicate")).length;
+
+  const unsure = loggable.filter((l) => l.uncertain === true);
+  const uncertainTickets = [...new Set(unsure.flatMap((l) => l.uncertainTicket ?? l.logTicket ?? []))];
 
   const byTicket = new Map<string, { summary: string | null; lines: number; minutes: number }>();
   for (const l of loggable) {
@@ -211,8 +232,10 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
       sub: blocked > 0 ? t.summaryBlocked(blocked) : t.summaryNoBlocked,
     },
     duplicates: { count: duplicateCount, text: duplicateCount > 0 ? t.duplicate.summary(duplicateCount) : null },
+    uncertainText: unsure.length > 0 ? t.uncertainSummary(unsure.length, uncertainTickets.join(", ")) : null,
     duplicateUnavailable: preview.duplicateCheck === "unavailable" ? t.duplicate.unavailable : null,
     days: preview.days.map((d) => ({
+      ...dayMoveView(preview, d.date, uncertain),
       date: d.date,
       label: dayLabel(d.date),
       selected: chosenDates.has(d.date),
@@ -413,7 +436,7 @@ export interface ResultView {
 const TONE: Readonly<Record<LogLineStatus, ResultTone>> = { logged: "ok", failed: "failed", uncertain: "warning", not_attempted: "neutral" };
 
 /** Câu lỗi của một dòng theo trạng thái và `kind` (UI-3). */
-export function lineErrorText(r: LogLineResultDto): string | null {
+export function lineErrorText(r: Pick<LogLineResultDto, "status" | "error">): string | null {
   const e = r.error;
   if (e === undefined || (r.status !== "failed" && r.status !== "uncertain")) return null;
   const u = t.uncertain;

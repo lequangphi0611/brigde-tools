@@ -206,6 +206,27 @@ describe("createErrorWatch: response và lỗi tự báo của cùng một reque
     return w.codes();
   };
 
+  it("206: việc nền chạy trong `within` thì lỗi thuộc về người và chỗ đã khai, mỗi lỗi như nhau một lần; lần chạy sau tính lại", async () => {
+    const recorded: AppError[] = [];
+    const watch = createErrorWatch({ record: { record: (e) => void recorded.push(e) }, sqliteCodeOf: () => undefined });
+    const round = () =>
+      watch.within({ source: "auto-log", userId: 7 }, async () => {
+        watch.reporter.report(jira);
+        await Promise.resolve();
+        watch.reporter.report(jira);
+        watch.reporter.report({ kind: "input", tool: "todo", code: "worklog_refused", detail: "rejected", userId: 7 });
+        return "xong";
+      });
+    expect(await round()).toBe("xong");
+    const once = [
+      { userId: 7, tool: "todo", kind: "external", code: "jira_failed:timeout", source: "auto-log" },
+      { userId: 7, tool: "todo", kind: "input", code: "worklog_refused:rejected", source: "auto-log" },
+    ];
+    expect(recorded).toEqual(once);
+    await round();
+    expect(recorded).toEqual([...once, ...once]);
+  });
+
   it("cùng hệ ngoài thì không ghi lại; hệ ngoài khác hỏng trong cùng request thì ghi cả hai", async () => {
     expect(await run([jira], 502, { error: "jira_read_failed", read: { kind: "unreachable", reason: "timeout" } })).toEqual(["external jira_failed:timeout"]);
     expect(await run([jira], 502, { error: "ai_failed", reason: "bad_output" })).toEqual(["external jira_failed:timeout", "external ai_failed:bad_output"]);

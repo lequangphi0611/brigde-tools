@@ -438,3 +438,10 @@ export const IconGear = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <circle cx="8" cy="8" r="2" /><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6L5 5M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4" />
   </svg>
 );
+
+/** Mũi tên quay lại: "Hoàn tác" (201). */
+export const IconUndo = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M5 2.5L2.25 5.25 5 8M2.5 5.25h5.25a3.25 3.25 0 0 1 0 6.5H5" />
+  </svg>
+);

@@ -31,6 +31,17 @@ input.picker { color: var(--ink-muted); }
 .table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .cStart { width: 88px; }
 .cDuration { width: 112px; }
+/* 204: cột chọn dòng, vùng bấm 40x40 (màn hẹp rộng 28). */
+.cPick { width: 40px; }
+.pickCell, .thead th.pickCell { padding: 0; vertical-align: top; }
+.thead th.pickCell { vertical-align: middle; }
+.tick { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; cursor: pointer; }
+.thead .tick { height: 36px; }
+.tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--ai); }
+.row[data-selected="true"] { background: var(--surface-2); border-bottom-color: var(--border); }
+.selectionBar { margin-left: auto; min-height: var(--control-h); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.selectionBar p { margin: 0; }
+.movedLink { color: var(--ai); }
 .thead tr { border-bottom: 1px solid var(--border); }
 .thead th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-size: 13px; line-height: 20px; font-weight: 500; }
 .row { border-bottom: 1px solid var(--border-subtle); }
@@ -67,10 +78,17 @@ input.picker { color: var(--ink-muted); }
   .chatLink { flex: 1; justify-content: center; }
   .draftsTitle { flex: 1 1 100%; }
   .draftsLink { margin-left: 0; }
+  .cPick { width: 28px; }
+  .tick { width: 28px; justify-content: flex-start; padding-left: var(--space-1); }
+  .readAt, .selectionBar { flex-basis: 100%; margin-left: 0; justify-content: flex-end; }
+  /* Luôn một hàng: chữ dài thì tự gãy trong đúng chiều cao nút (2 x 16px), không đẩy bảng xuống. */
+  .selectionBar { justify-content: space-between; flex-wrap: nowrap; gap: var(--space-2); }
+  .selectionBar p { min-width: 0; font-size: 13px; line-height: 16px; }
+  .selectionBar button { flex: none; white-space: nowrap; }
   .cStart { width: 56px; }
   .cDuration { width: 88px; }
   .thead th { white-space: nowrap; }
-  .thead th, .cell { padding-left: var(--space-1); padding-right: var(--space-1); }
+  .thead th:not(.pickCell), .cell { padding-left: var(--space-1); padding-right: var(--space-1); }
   .ticket { flex-wrap: wrap; row-gap: 0; }
   .summary { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
 

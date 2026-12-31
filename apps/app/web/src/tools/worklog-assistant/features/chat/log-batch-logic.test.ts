@@ -1,3 +1,5 @@
+import { confirmOutcomeOf } from "./api.ts";
+import { confirmErrorText } from "./chat-copy.ts";
 import { describe, expect, it } from "vitest";
 import {
   batchOutcomeOf,
@@ -10,7 +12,6 @@ import {
   type LogLineCheckDto,
   type LogLineResultDto,
 } from "./api.ts";
-import { boardReducer, initialBoard } from "./board-logic.ts";
 import { turnErrorView } from "./chat-logic.ts";
 import {
   batchFailureView,
@@ -25,8 +26,8 @@ import {
   resultView,
   selectionView,
   duplicateView,
-  canEditLine,
 } from "./log-batch-logic.ts";
+import { failureText } from "./save-status.ts";
 
 const line = (entryId: number, date: string, logTicket: string | null, minutes: number | null, description: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
   entryId,
@@ -65,6 +66,12 @@ const PREVIEW: LogBatchPreviewDto = {
 };
 
 describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)", () => {
+  it("205: dòng đang giữ được đánh dấu, vẫn nằm trong lô sẽ log", () => {
+    const v = selectionView({ ...PREVIEW, lines: PREVIEW.lines.map((l) => (l.entryId === 1 ? { ...l, held: true as const } : l)) }, {});
+    expect(v.groups.flatMap((g) => g.lines).filter((l) => l.held).map((l) => l.entryId)).toEqual([1]);
+    expect(v.payload).toEqual(selectionView(PREVIEW, {}).payload);
+  });
+
   it("mọi ngày chọn: số dòng, giờ, số ngày, ticket sắp theo phút rồi khoá, thân POST", () => {
     const v = selectionView(PREVIEW, {});
     expect(v.summary).toEqual({ loggable: 3, blocked: 1, text: "Sẽ log 3 dòng · 3h trong 2 ngày", sub: "1 dòng bị chặn: ở lại nháp để sửa." });
@@ -138,12 +145,10 @@ describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)"
 });
 
 describe("điểm vào (096 AC-15, UI-1)", () => {
-  it("'Log ngày này lên Jira' vô hiệu khi nháp trống (không câu), bảng bẩn, đang chờ lượt chat", () => {
-    expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: false })).toEqual({ enabled: true, hint: null });
-    expect(boardLogView({ savedEntries: 0, dirty: false, chatPending: true })).toEqual({ enabled: false, hint: null });
-    expect(boardLogView({ savedEntries: 0, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: "draft_dirty" });
-    expect(boardLogView({ savedEntries: 2, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: "draft_dirty" });
-    expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: true })).toEqual({ enabled: false, hint: "chat_pending" });
+  it("nút log vô hiệu khi bảng không có dòng hoặc đang chờ AI; chỉ chờ AI mới có câu nhắc", () => {
+    expect(boardLogView({ lines: 2, chatPending: false })).toEqual({ enabled: true, hint: null });
+    expect(boardLogView({ lines: 0, chatPending: true })).toEqual({ enabled: false, hint: null });
+    expect(boardLogView({ lines: 2, chatPending: true })).toEqual({ enabled: false, hint: "chat_pending" });
   });
 
   it("tin log_request vừa nhận mở hộp; tin khác thì không; 31 ngày tới hôm nay", () => {
@@ -192,9 +197,7 @@ describe("đọc response (096 D-12)", () => {
 
   it("batch_in_progress ở lưu nháp và lượt chat (D-8): câu UI-3, data-error", () => {
     expect(saveDraftOutcomeOf({ status: 409, json: { error: "batch_in_progress" } })).toEqual({ kind: "batch_in_progress" });
-    const s = boardReducer(initialBoard, { type: "save_error", code: "batch_in_progress" });
-    expect(s.saveError).toBe("batch_in_progress");
-    expect(boardReducer(s, { type: "attempt" }).saveError).toBeNull();
+    expect(failureText({ kind: "batch", want: null })).toBe("Chưa lưu: Một lô log khác của bạn đang chạy (có thể ở tab khác).");
     const turn = turnOutcomeOf({ status: 409, json: { error: "batch_in_progress" } });
     expect(turn).toEqual({ ok: false, failure: { error: "batch_in_progress" } });
     expect(turnErrorView({ error: "batch_in_progress" })).toEqual({ kind: "error", error: "batch_in_progress", text: "Một lô log khác của bạn đang chạy (có thể ở tab khác)." });
@@ -410,11 +413,68 @@ describe("192 từ hộp log về đúng ô", () => {
     expect(fieldOf(["ticket_missing", "duration_missing"])).toBe("ticket");
   });
 
-  it('"Sửa dòng này" không hiện khi đang ghi Jira, hay khi phải bỏ bảng chưa lưu để sang ngày khác', () => {
-    const base = { logging: false, lineDate: "2026-12-10", boardDate: "2026-12-11", boardDirty: false };
-    expect(canEditLine(base)).toBe(true);
-    expect(canEditLine({ ...base, logging: true })).toBe(false);
-    expect(canEditLine({ ...base, boardDirty: true })).toBe(false);
-    expect(canEditLine({ ...base, boardDirty: true, lineDate: "2026-12-11" })).toBe(true);
+});
+
+describe("203: thẻ ngày của hộp", () => {
+  const base = PREVIEW.lines[0]!;
+  const dayOf = (date: string, lines: LogBatchPreviewDto["lines"], today = "2026-12-11") =>
+    selectionView({ ...PREVIEW, today, days: [{ date, version: 1, loggableMinutes: 0, loggableLines: 0, blockedLines: 0 }], lines }, {}).days[0]!;
+  const lines = [
+    { ...base, entryId: 1, date: "2026-12-11", blocks: [], duplicates: [] },
+    { ...base, entryId: 2, date: "2026-12-11", blocks: ["ticket_missing" as const], duplicates: [] },
+  ];
+
+  it("hôm nay: nút một bấm, mọi dòng kể cả bị chặn", () => {
+    expect(dayOf("2026-12-11", lines)).toMatchObject({ relative: "today", entryIds: [1, 2], canMoveToYesterday: true });
+  });
+  it("relative theo today của preview; ngày khác hôm nay không có nút một bấm", () => {
+    expect(dayOf("2026-12-11", lines, "2026-12-12")).toMatchObject({ relative: "yesterday", canMoveToYesterday: false });
+    expect(dayOf("2026-12-11", lines, "2026-12-20")).toMatchObject({ relative: null, canMoveToYesterday: false });
+  });
+  it("có dòng cảnh báo trùng thì ẩn nút một bấm", () => {
+    const dup = { worklogId: "1", startTime: "09:00", timeSpentSeconds: 60, source: "jira" as const, match: ["duration" as const] };
+    expect(dayOf("2026-12-11", [{ ...lines[0]!, duplicates: [dup] }]).canMoveToYesterday).toBe(false);
+  });
+});
+
+describe("206: dòng chưa rõ trong hộp log tay và nút Chưa có", () => {
+  const MARKED: LogBatchPreviewDto = { ...PREVIEW, lines: PREVIEW.lines.map((l) => (l.entryId === 1 || l.entryId === 4 ? { ...l, uncertain: true as const } : l)) };
+
+  it("xem trước đọc được uncertain; giá trị lạ là hỏng", () => {
+    const read = previewReadOf({ status: 200, json: MARKED });
+    expect(read.ok && read.preview.lines.filter((l) => l.uncertain).map((l) => l.entryId)).toEqual([1, 4]);
+    expect(previewReadOf({ status: 200, json: { ...PREVIEW, lines: [{ ...PREVIEW.lines[0], uncertain: false }] } }).ok).toBe(false);
+  });
+
+  it("câu nhắc nêu ticket đã gửi (không có thì ticket của dòng), bỏ trùng; không ticket nào thì bỏ ngoặc", () => {
+    const marked = (patch: (id: number) => object) =>
+      selectionView({ ...PREVIEW, lines: PREVIEW.lines.map((l) => (l.blocks.length === 0 ? { ...l, uncertain: true as const, ...patch(l.entryId) } : l)) }, {}).uncertainText;
+    const n = PREVIEW.lines.filter((l) => l.blocks.length === 0).length;
+    expect(n).toBeGreaterThan(1);
+    expect(marked(() => ({ logTicket: "SM-9", uncertainTicket: "SM-2" }))).toBe(`${n} dòng chưa rõ đã ghi chưa (SM-2), kiểm trên Jira trước khi log.`);
+    expect(marked((id) => ({ logTicket: `SM-${id}` }))).toMatch(/\(SM-\d+(, SM-\d+)+\)/);
+    expect(marked(() => ({ logTicket: null }))).toBe(`${n} dòng chưa rõ đã ghi chưa, kiểm trên Jira trước khi log.`);
+    const read = previewReadOf({ status: 200, json: { ...PREVIEW, lines: [{ ...PREVIEW.lines[0], uncertain: true, uncertainTicket: "SM-2" }] } });
+    expect(read.ok && read.preview.lines[0]?.uncertainTicket).toBe("SM-2");
+  });
+
+  it("dòng vẫn được chọn, có nhãn; câu nhắc đếm dòng sẽ log (không tính dòng bị chặn)", () => {
+    const v = selectionView(MARKED, {});
+    expect(v.uncertainText).toBe(`1 dòng chưa rõ đã ghi chưa (${PREVIEW.lines[0]!.logTicket}), kiểm trên Jira trước khi log.`);
+    expect(v.groups.flatMap((g) => g.lines).filter((l) => l.uncertain).map((l) => l.entryId).sort()).toEqual([1, 4]);
+    expect(v.payload!.entryIds).toContain(1);
+    expect(selectionView(PREVIEW, {}).uncertainText).toBeNull();
+  });
+
+  it("ba câu lỗi của Chưa có theo trả lời của app", () => {
+    const say = (status: number | null, error?: string) => {
+      const outcome = confirmOutcomeOf(status === null ? null : { status, json: { error } });
+      return outcome === "ok" ? null : confirmErrorText(outcome);
+    };
+    expect(say(200)).toBeNull();
+    expect(say(409, "batch_in_progress")).toBe("App đang log, chưa bỏ được dấu. Thử lại sau một lát.");
+    expect(say(409, "draft_changed")).toBe("Nháp vừa đổi, chưa bỏ được dấu. Thử lại.");
+    expect(say(500)).toBe("Chưa bỏ được dấu. Thử lại.");
+    expect(say(null)).toBe("Chưa bỏ được dấu. Thử lại.");
   });
 });

@@ -31,6 +31,17 @@ describe("watchJiraErrors (221)", () => {
     expect((await call(result)).reported).toEqual([]);
   });
 
+  it.each(["readWorklog", "updateWorklogStarted", "deleteWorklog"] as const)("204, 207: %s cũng được theo dõi, tham số và kết quả giữ nguyên", async (name) => {
+    const reported: unknown[] = [];
+    const seen: unknown[][] = [];
+    const down = { kind: "http", status: 503 };
+    const watched = watchJiraErrors({ [name]: async (...args: unknown[]) => (seen.push(args), down) } as unknown as JiraGateway, { report: (e) => void reported.push(e) });
+    const args = [URL_, AUTH, "SM-1", "700", ...(name === "updateWorklogStarted" ? ["2026-12-11T09:00:00.000+0700"] : []), { timeoutMs: 1 }];
+    expect(await (watched[name] as unknown as (...a: unknown[]) => Promise<unknown>)(...args)).toBe(down);
+    expect(seen).toEqual([args]);
+    expect(reported).toEqual(failed("http_503"));
+  });
+
   it("người dùng bỏ request thì không báo, kể cả khi signal đó được ghép với hạn chờ; hết hạn chờ thì vẫn báo", async () => {
     const timeout: JiraWhoAmI = { kind: "unreachable", reason: "timeout" };
     const gone = AbortSignal.abort();

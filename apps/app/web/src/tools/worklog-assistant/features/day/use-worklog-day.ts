@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { fetchWorklogDay, worklogDayQueryKey, type DayRead } from "./api.ts";
+import { readAfterCurrent } from "./read-after-current.ts";
 
 /**
  * Đọc worklog một ngày (`GET /api/worklog-assistant/worklogs`, 090 D-7, D-8). Mỗi lần đọc là một lần gọi Jira, nên đọc **đúng một lần**
@@ -22,6 +23,7 @@ export function useWorklogDay(date: string | undefined) {
     refetchOnMount: false,
   });
   const { refetch } = query;
+  const client = useQueryClient();
   // Một lần đọc cho mỗi ngày đang xem (mount, đổi `?date=`). Hiệu ứng của `useQuery` (nạp options mới) chạy trước hiệu ứng này.
   useEffect(() => {
     void refetch();
@@ -31,5 +33,7 @@ export function useWorklogDay(date: string | undefined) {
     fetching: query.isFetching,
     /** Làm mới / Thử lại: đọc lại cùng ngày (một lần gọi Jira). */
     reread: () => void refetch(),
+    /** Jira vừa đổi (hoàn tác, tự log): đọc một lần bắt đầu **sau** lúc gọi, kể cả khi đang tải lần đầu. */
+    rereadAfter: () => void readAfterCurrent(refetch, () => client.isFetching({ queryKey: worklogDayQueryKey(date), exact: true }) > 0),
   };
 }

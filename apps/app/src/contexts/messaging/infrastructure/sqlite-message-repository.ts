@@ -40,7 +40,7 @@ const sentOf = (r: SentRow): StoredMessage => ({
 });
 const inboxOf = (r: InboxRow): InboxMessage => ({ id: r.id, level: r.level, body: r.body, sentAt: r.sent_at, read: r.read === 1 });
 
-/** Bảng `member_message`, `member_message_recipient` (migration 0057, 0058). Nơi duy nhất ngoài migration và harness nhắc hai bảng này. */
+/** Bảng `member_message`, `member_message_recipient` (migration 0062, 0063). Nơi duy nhất ngoài migration và harness nhắc hai bảng này. */
 export class SqliteMessageRepository implements MessageRepository {
   constructor(private readonly db: Database) {}
 

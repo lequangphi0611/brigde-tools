@@ -153,7 +153,8 @@ Mã lỗi (`code`) là `mã` hoặc `mã:lý_do`. Lỗi hệ ngoài luôn là `g
 | Dịch (`TranslationWorker`) | job hỏng hẳn; job phải chờ vì key; worker không đọc/ghi được DB. Lần hẹn thử lại thì không báo |
 | Toast (`ToastDispatcher`) | gửi hỏng |
 | Sao lưu (`PeriodicBackup`) | lượt sao lưu hỏng |
-| Log lô lên Jira (`LogDraftBatch`) | dòng Jira từ chối; dòng Jira đã ghi mà app không lưu được |
+| Log lô lên Jira (`DraftBatchWriter`, log tay và tự log) | dòng Jira từ chối; app không lưu được trước hay sau lần gửi |
+| Tự log tới giờ hẹn (`RunAutoLog`, 206) | mỗi ngày của một người chạy trong `within({ source: "auto-log", userId })`: mỗi lỗi một lần; lỗi bất ngờ là `auto_log_failed` |
 | AI của Worklog Assistant | lần gọi hỏng, với lý do thật (màn hình chỉ nói "hỏng" khi do key chung); nháp quá trần nên app không gọi AI (`ai_failed` loại hệ thống) |
 | Danh sách channel, memo của Slack Catchup | Slack hoặc AI hỏng; memo hỏng hoặc chỉ xong một phần |
 

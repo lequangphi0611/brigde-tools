@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { IconChevronRight } from "../../../../shared/ui/Icons.tsx";
 import type { ChatMessageDto, QuestionAnswerDto } from "./api.ts";
@@ -9,15 +8,13 @@ import { LoggedTable } from "./LoggedTable.tsx";
 interface ChatAnswerProps {
   readonly message: ChatMessageDto;
   readonly answer: QuestionAnswerDto;
-  /** Bảng nháp còn thay đổi chưa lưu: link câu trả lời khoá (101 UI-5 làm rõ 4). */
-  readonly linkLocked: boolean;
 }
 
 /**
  * Câu trả lời câu hỏi trong chat (101 UI-1): chữ của server (chữ thuần, nhiều dòng) + bảng worklog đã log (nếu có) + một link (nếu có).
  * Câu trả lời lỗi hiện như chữ thường: không Notice, không màu trạng thái (lượt vẫn thành công).
  */
-export function ChatAnswer({ message, answer, linkLocked }: ChatAnswerProps) {
+export function ChatAnswer({ message, answer }: ChatAnswerProps) {
   const link = answerLinkView(answer.link);
   return (
     <div
@@ -35,7 +32,6 @@ export function ChatAnswer({ message, answer, linkLocked }: ChatAnswerProps) {
           className={`${styles.answerLink} t-ui`}
           data-testid="worklog-chat-answer-link"
           data-link={link.link}
-          {...(linkLocked ? { "aria-disabled": "true", onClick: (e: MouseEvent) => e.preventDefault() } : {})}
         >
           {link.label}
           <IconChevronRight />

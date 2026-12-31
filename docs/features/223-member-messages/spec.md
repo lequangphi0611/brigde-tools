@@ -186,7 +186,7 @@ Không hiện số lần theo giờ của `PUT /api/messages/seen` và `POST /ap
 ## Tác động domain
 - Thuật ngữ mới: Tin nhắn, Mức tin, Nhóm nhận, Người nhận, Đã đọc (`docs/domain/ubiquitous-language.md`).
 - Context nền tảng mới `contexts/messaging` (`docs/domain/bounded-contexts/messaging.md`), 232 thêm góp ý vào đây. Không event.
-- Port mới: `MessageRepository`, `RecipientDirectory` (composition root cài bằng Identity & Access), adapter SQLite, migration `0057-member-message`.
+- Port mới: `MessageRepository`, `RecipientDirectory` (composition root cài bằng Identity & Access), adapter SQLite, migration `0062-member-message`.
 - ADR: `docs/architecture/adr/0087-member-messages.md`.
 
 ## UI
@@ -344,7 +344,7 @@ Lỗi ô nhập nối bằng `aria-invalid` và `aria-describedby`. Câu lỗi h
 Không.
 
 ## Kế hoạch implement
-1. Domain: kiểm nội dung, chọn người nhận; migration 0057; port và adapter SQLite.
+1. Domain: kiểm nội dung, chọn người nhận; migration 0062; port và adapter SQLite.
 2. Use case gửi, đọc danh sách đã gửi, đọc và đánh dấu tin của mình.
 3. Route, chủ đề đẩy, route im lặng; lắp ở `composition-root.ts`.
 4. Test kiến trúc, docs.
@@ -354,7 +354,7 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2026-12-30 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 14 AC, phần b giữ AC-1 – AC-10. Trả lời câu hỏi mở của epic: tin Thông tin nằm ở mục Tin nhắn của nền tảng, không dùng chuông của translator |
 | 1b Tư vấn | 2026-12-30 | advisor (solution, `general-purpose` theo `solution-advisor.md`): hướng đúng, khuyên 8 điểm. Quyết: nhận cả. Ở b: chỉ phát tín hiệu khi có tin đổi, ba route ghi im lặng, đọc lại quyền người gửi trong transaction, định nghĩa cách đếm ký tự và trần thân 64 KiB, thêm hai bảng vào lệnh xoá của harness. Phần còn lại ghi ở "Để phần `f` lưu ý". Nhóm "Tất cả" có trên canvas user đã duyệt nên giữ |
-| 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): context `messaging`, migration 0057, tám route, chủ đề `app.messages`, luật L21 |
+| 4 Implement | 2026-12-30 | Orchestrator tự viết (không giao `implementer`): context `messaging`, migration 0062 (lúc đó là 0057), tám route, chủ đề `app.messages`, luật L21 |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e xanh. Kiểm migration và e2e do CI của PR đợt 2 chạy |
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVED: 0 must-fix, 2 should-fix (thiếu test cho tin quan trọng đã xác nhận khi còn tin khác chưa đọc; số đo 222 cho suy ra giờ đọc), 6 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 6 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |

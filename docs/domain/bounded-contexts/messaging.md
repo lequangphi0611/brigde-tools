@@ -32,7 +32,7 @@ Phụ thuộc (luật L21 ở `apps/app/src/architecture.test.ts`): chỉ import
 HTTP: `apps/app/src/server/messaging/messages-api.ts`.
 
 ## Lưu trữ
-Bảng `member_message`, `member_message_recipient` (migration `0057-member-message.sql`, cột thu hồi ở `0058-message-recall.sql`), port `MessageRepository`.
+Bảng `member_message`, `member_message_recipient` (migration `0062-member-message.sql`, cột thu hồi ở `0063-message-recall.sql`), port `MessageRepository`.
 
 ## Event
 Không. Tín hiệu đẩy `app.messages` luôn có đích.

@@ -9,7 +9,9 @@ import { batchFailureView, datesToRefresh, dialogPhase, type BatchPanel, type Da
  * + trạng thái `logging` trước khi gửi request: chống bấm hai lần; server vẫn là chốt chặn, D-8). Có response (200, `draft_changed`,
  * `lines_blocked`, không response) thì `onRefresh(ngày)` làm mới bảng phía sau hộp ngay, không đợi đóng.
  */
-export function useLogBatch(dates: readonly string[], onRefresh: (dates: readonly string[]) => void) {
+export function useLogBatch(initialDates: readonly string[], onRefresh: (dates: readonly string[]) => void) {
+  // 203: chuyển ngày trong hộp thêm ngày đích vào lần kiểm sau.
+  const [dates, setDates] = useState(initialDates);
   const query = useQuery<PreviewRead>({
     queryKey: logBatchPreviewQueryKey(dates),
     queryFn: ({ signal }) => fetchLogBatchPreview(dates, signal),
@@ -28,15 +30,22 @@ export function useLogBatch(dates: readonly string[], onRefresh: (dates: readonl
   const [sending, setSending] = useState(false);
   const guard = useRef(false);
   // Chỉ tin preview tải SAU khi hộp mở (bản cũ cùng khoá lỡ còn trong cache không được hiện như bản mới).
-  const [openedAt] = useState(() => Date.now());
+  // 203: sau khi chuyển ngày, bản kiểm trước đó cũng là bản cũ.
+  const [since, setSince] = useState(() => Date.now());
   const refresh = useRef(onRefresh);
   refresh.current = onRefresh;
 
+  // Khoá đổi (ngày gửi đổi sau khi chuyển) hay vừa đánh dấu bản cũ thì kiểm lại.
+  const datesKey = dates.join(",");
   useEffect(() => {
     void refetch();
-  }, [refetch]);
+  }, [refetch, datesKey, since]);
 
-  const mutation = useMutation<BatchOutcome, Error, LogBatchPayload>({ mutationFn: (payload) => postLogBatch(payload) });
+  const mutation = useMutation<BatchOutcome, Error, LogBatchPayload>({
+    // 204 AC-13: mất mạng thì báo lỗi ngay. Mặc định react-query giữ lệnh rồi tự gửi khi có mạng lại.
+    networkMode: "always",
+    mutationFn: (payload) => postLogBatch(payload),
+  });
 
   const settle = (outcome: BatchOutcome, payload: LogBatchPayload) => {
     guard.current = false;
@@ -56,7 +65,7 @@ export function useLogBatch(dates: readonly string[], onRefresh: (dates: readonl
     if (view.recheck) void refetch();
   };
 
-  const read = query.dataUpdatedAt >= openedAt ? query.data : undefined;
+  const read = query.dataUpdatedAt >= since ? query.data : undefined;
   const phase = dialogPhase({ sending: sending || mutation.isPending, batch, fetching: query.isFetching, read });
 
   return {
@@ -83,6 +92,15 @@ export function useLogBatch(dates: readonly string[], onRefresh: (dates: readonl
       setNotice(null);
       mutation.reset();
       void refetch();
+    },
+    /** 203: sau một lần chuyển ngày (xong, hay hộp đã cũ): kiểm lại từ đầu với `dates`; `select` đặt lựa chọn của ngày đích. */
+    recheckAfterMove: (next: { readonly dates?: readonly string[]; readonly select?: { readonly date: string; readonly selected: boolean }; readonly notice: LogNoticeView | null }) => {
+      setNotice(next.notice);
+      const select = next.select;
+      if (select !== undefined) setSelection((s) => ({ ...s, [select.date]: select.selected }));
+      if (next.dates !== undefined) setDates(next.dates);
+      // Lớn hơn mọi `dataUpdatedAt` đã có, kể cả cùng mili giây.
+      setSince((v) => Math.max(Date.now(), v, query.dataUpdatedAt) + 1);
     },
   };
 }

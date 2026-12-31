@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn bấm \"Hoàn tác\" ở banner hoặc trang ngày để gỡ khỏi Jira các dòng app vừa tự log, và các dòng về lại nháp."
+    }
+  ]
+}
