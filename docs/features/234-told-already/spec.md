@@ -316,3 +316,4 @@ Không.
 | 4 Sửa theo review | 2026-12-31 | `implementer`: `d5ce944f` (nhãn key AI chung, dấu tích), `be880b28` (3 should-fix, nit 1, 4, 5) |
 | 5b Dùng thử | 2026-12-31 | `user-tester` vai admin thứ hai: xong cả 5 việc, không gửi trùng tin nào. Để user chọn: thay hết nội dung mà ô "Ghi là đã báo" vẫn tick; bảng Đã gửi không nói tin được ghi là gì; Cần xử lý và Lỗi không ghi ai đã hỏi; menu "Lỗi" mở lại trang một người vừa xem (có từ trước); tiêu đề tab không báo việc gấp |
 | 6b Có gì mới | 2026-12-31 | `whats-new-writer`: 3 câu; orchestrator thay câu thứ hai vì trùng ý câu đầu |
+| 5c Soát màn thật | 2026-12-31 | Designer soát: ĐẠT, 0 phải sửa, 2 nên sửa (gợi ý của ô Ghi là đã báo không thụt dưới nhãn; dấu đầu menu sát ô project), nhận cả 2 ở `6d0f347c`. Chụp lại sau sửa, orchestrator xem, thêm: tên có "(chưa báo)", người chưa được báo, hỏi rồi vẫn gặp, đính chính. Chưa chụp: nhiều hệ cùng lỗi, nhiều người cùng kẹt |
