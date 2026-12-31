@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ trang \"Cần xử lý\", \"Lỗi\" và \"Tốc độ\" ghi ai đã được báo về sự cố, và lúc nào, để bạn không nhắn hai lần."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Có thêm người bị ảnh hưởng thì nút báo chỉ chọn sẵn những người chưa nhận tin."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Đầu menu hiện số việc nên làm ngay khi có việc gấp; bấm vào là mở trang \"Cần xử lý\"."
+    }
+  ]
+}

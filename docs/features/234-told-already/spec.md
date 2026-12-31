@@ -315,3 +315,4 @@ Không.
 | 6 Review phần f | 2026-12-31 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 3 should-fix (trang Lỗi nói hết người trong khi một đợt đã qua còn báo dở; người gửi tin đợt sáng bị loại khỏi số đã báo đợt chiều; 10/33 đột biến còn sống), 5 nit. Nhận 3 should-fix và nit 1, 4, 5; luật K và câu ở trang Lỗi đã sửa trong mục UI |
 | 4 Sửa theo review | 2026-12-31 | `implementer`: `d5ce944f` (nhãn key AI chung, dấu tích), `be880b28` (3 should-fix, nit 1, 4, 5) |
 | 5b Dùng thử | 2026-12-31 | `user-tester` vai admin thứ hai: xong cả 5 việc, không gửi trùng tin nào. Để user chọn: thay hết nội dung mà ô "Ghi là đã báo" vẫn tick; bảng Đã gửi không nói tin được ghi là gì; Cần xử lý và Lỗi không ghi ai đã hỏi; menu "Lỗi" mở lại trang một người vừa xem (có từ trước); tiêu đề tab không báo việc gấp |
+| 6b Có gì mới | 2026-12-31 | `whats-new-writer`: 3 câu; orchestrator thay câu thứ hai vì trùng ý câu đầu |
