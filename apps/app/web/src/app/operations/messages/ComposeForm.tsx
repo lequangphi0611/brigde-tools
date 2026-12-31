@@ -125,18 +125,21 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
 
         {draft.about !== null ? (
           <div className={styles.field} data-testid="message-about">
-            <label className={styles.option}>
+            <label className={styles.level}>
               <input
                 type="checkbox"
                 checked={draft.about.on}
+                aria-labelledby={`${id}-about-label`}
                 aria-describedby={`${id}-about-hint`}
                 onChange={(e) => change({ about: { ...draft.about!, on: e.target.checked } })}
               />
-              <span className="t-body">{aboutLabel(draft.about.value, toolName, draft.about.errorKind)}</span>
+              <span id={`${id}-about-label`} className="t-body-strong">
+                {aboutLabel(draft.about.value, toolName, draft.about.errorKind)}
+              </span>
+              <span id={`${id}-about-hint`} className={`${styles.levelHint} ${styles.muted} t-meta`}>
+                {aboutHint(draft.about.value)}
+              </span>
             </label>
-            <p id={`${id}-about-hint`} className={`${styles.muted} t-meta`}>
-              {aboutHint(draft.about.value)}
-            </p>
           </div>
         ) : null}
 
