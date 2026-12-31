@@ -6,11 +6,11 @@ import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { tools as registry } from "../../tool-registry.ts";
 import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
-import type { PersonDto, SentMessageDto } from "./api.ts";
+import type { About, PersonDto, SentMessageDto } from "./api.ts";
 import { composeCopy, sentCopy as copy } from "./message-copy.ts";
 import { ReadersDialog } from "./ReadersDialog.tsx";
 import { RecallDialog, RecallDoneDialog } from "./RecallDialogs.tsx";
-import { recalledLabel, sentByLine, summaryLine, targetLabel } from "./sent-logic.ts";
+import { correctionAbout, recalledLabel, sentByLine, summaryLine, targetLabel } from "./sent-logic.ts";
 import { useApplyRecalled, useSent } from "./use-sent.ts";
 import styles from "./AdminMessagesPage.module.css";
 
@@ -22,7 +22,7 @@ interface SentSectionProps {
   readonly headingRef: Ref<HTMLHeadingElement>;
   /** Người gửi được lúc này (để gợi ý tin đính chính). */
   readonly sendable: readonly PersonDto[];
-  readonly onCorrect: (people: readonly PersonDto[]) => void;
+  readonly onCorrect: (people: readonly PersonDto[], about: About | null) => void;
 }
 
 /** Mục "Đã gửi" (223 AC-14, 233): tin của mọi admin, ai đã đọc, thu hồi. */
@@ -41,9 +41,11 @@ export function SentSection({ headingRef, sendable, onCorrect }: SentSectionProp
       (row?.querySelector<HTMLElement>(`[data-testid="${button}"]`) ?? row?.querySelector<HTMLElement>('[data-testid="sent-readers"]'))?.focus();
     }, 0);
   };
+  /** Chỉ hộp của tin đã thu hồi mới gợi ý đính chính. */
   const correct = (people: readonly PersonDto[]): void => {
+    const about = current === null ? null : correctionAbout(current);
     setOpen(null);
-    onCorrect(people);
+    onCorrect(people, about);
   };
   const recalled = (message: SentMessageDto): void => {
     applyRecalled(message);

@@ -1,4 +1,4 @@
-import type { PersonDto, Recipients, SentMessageDto } from "./api.ts";
+import type { About, PersonDto, Recipients, SentMessageDto } from "./api.ts";
 import { composeCopy, readersCopy, recallCopy, sentCopy } from "./message-copy.ts";
 
 type ToolName = (id: string) => string;
@@ -28,6 +28,12 @@ export function consequence(recipients: number, read: number): string {
 export function correctionPeople(recipients: Recipients, sendable: readonly PersonDto[]): readonly PersonDto[] {
   const read = new Set(recipients.filter((r) => r.read).map((r) => r.userId));
   return sendable.filter((p) => read.has(p.userId));
+}
+
+/** Việc của tin đính chính (234): như tin đã thu hồi; lúc đó "đang hỏng" thì chốt ở giờ gửi tin đó, để đợt hỏng sau không thành đã báo. */
+export function correctionAbout({ about, sentAt }: SentMessageDto): About | null {
+  if (!about) return null;
+  return about.kind === "outage" && about.to === null ? { ...about, to: sentAt } : about;
 }
 
 interface NameList {

@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { audiencesQueryKey, fetchAudiences, MessageCallError, postSendMessage, sentQueryKey, type PersonDto } from "./api.ts";
-import { afterFailure, applyPrefill, bodyCount, EMPTY_DRAFT, errorOutcome, outcomeAfterChange, pruneSelected, recipientsOf, validateDraft, visibleNotice, type Draft, type Outcome } from "./compose-logic.ts";
+import { audiencesQueryKey, fetchAudiences, MessageCallError, postSendMessage, sentQueryKey, type About, type PersonDto } from "./api.ts";
+import { afterFailure, applyPrefill, bodyCount, EMPTY_DRAFT, errorOutcome, outcomeAfterChange, pruneSelected, sendInput, validateDraft, visibleNotice, type Draft, type Outcome } from "./compose-logic.ts";
 import { readMessagePrefill, withoutMessagePrefill, type MessagePrefill } from "./prefill.ts";
 
 /** Form soạn tin (223): nháp, kiểm, gửi một lần một, điền sẵn. Đặt ở trang để mục Đã gửi điền được tin đính chính. */
@@ -107,7 +107,7 @@ export function useCompose() {
     setPending(true);
     setOutcome(null);
     try {
-      const { message, skipped = [] } = await postSendMessage({ to: recipientsOf(draft), level: draft.level, body: draft.body.trim() });
+      const { message, skipped = [] } = await postSendMessage(sendInput(draft));
       setDraft(EMPTY_DRAFT);
       setSearch("");
       setAttempted(false);
@@ -149,8 +149,8 @@ export function useCompose() {
     refs,
     change,
     submit,
-    /** "Soạn tin đính chính" (233): chọn sẵn đúng người, mức để trống, giữ nội dung đang soạn. */
-    correct: (targets: readonly PersonDto[]) => fill({ ...draft, level: null }, { people: targets }, audiences.data?.people ?? [], "body"),
+    /** "Soạn tin đính chính" (233): chọn sẵn đúng người, mức để trống, giữ nội dung đang soạn; mang theo việc của tin đã thu hồi (234). */
+    correct: (targets: readonly PersonDto[], about: About | null) => fill({ ...draft, level: null }, { people: targets, ...(about === null ? {} : { about }) }, audiences.data?.people ?? [], "body"),
   };
 }
 

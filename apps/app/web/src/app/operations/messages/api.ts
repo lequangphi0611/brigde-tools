@@ -2,6 +2,11 @@ import { getJson, type FetchResult } from "../../../shared/api/get-json.ts";
 
 export type MessageLevel = "info" | "important";
 
+/** Việc một tin nói tới (234): hệ ngoài hỏng trong một khoảng giờ (`to` null: lúc gửi vẫn đang hỏng), hoặc một mã lỗi ở một tool. */
+export type About =
+  | { readonly kind: "outage"; readonly service: "github" | "jira" | "slack" | "ai"; readonly from: string; readonly to: string | null }
+  | { readonly kind: "error"; readonly tool: string; readonly code: string };
+
 export interface PersonDto {
   readonly userId: number;
   readonly username: string;
@@ -34,6 +39,8 @@ export interface SentMessageDto {
   readonly recipients: number;
   readonly read: number;
   readonly recalled: { readonly at: string; readonly by: string | null } | null;
+  /** Vắng như `null`: tin không kèm việc. */
+  readonly about?: About | null;
 }
 
 export interface SentPageDto {

@@ -14,6 +14,13 @@ describe("điền sẵn qua router state (224–226)", () => {
     expect(readMessagePrefill({ messagePrefill: { people, level: "khẩn" } })).toEqual({ people });
   });
 
+  it("mang theo việc tin nói tới (234); sai dạng thì bỏ", () => {
+    const people = [{ userId: 2, username: "an" }];
+    const about = { kind: "error", tool: "todo", code: "internal" } as const;
+    expect(readMessagePrefill(messagePrefillState({ people, about }))).toEqual({ people, about });
+    expect(readMessagePrefill({ messagePrefill: { people, about: { kind: "lạ" } } })).toEqual({ people });
+  });
+
   it("state sai dạng hay không có người thì bỏ qua", () => {
     for (const state of [null, {}, { messagePrefill: 1 }, { messagePrefill: { people: [] } }, { messagePrefill: { people: [{ userId: "2", username: "an" }] } }]) {
       expect(readMessagePrefill(state)).toBeNull();

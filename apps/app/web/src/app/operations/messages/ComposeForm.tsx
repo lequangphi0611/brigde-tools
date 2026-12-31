@@ -5,7 +5,8 @@ import { Notice } from "../../../shared/ui/Notice.tsx";
 import { tools as registry } from "../../tool-registry.ts";
 import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
 import type { AudiencesDto, MessageLevel } from "./api.ts";
-import { bodyCount, MAX_BODY_CHARS, MAX_BODY_LABEL, matchPeople, skippedSentence, toOptions, type ToMode } from "./compose-logic.ts";
+import { toolName } from "../errors/tool-name.ts";
+import { aboutHint, aboutLabel, bodyCount, MAX_BODY_CHARS, MAX_BODY_LABEL, matchPeople, skippedSentence, toOptions, type ToMode } from "./compose-logic.ts";
 import { CopyButton } from "../CopyButton.tsx";
 import { composeCopy as copy } from "./message-copy.ts";
 import type { Compose } from "./use-compose.ts";
@@ -121,6 +122,23 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
           />
           <FieldError id={`${id}-body-error`} testId="message-body-error" text={errors.body} />
         </div>
+
+        {draft.about !== null ? (
+          <div className={styles.field} data-testid="message-about">
+            <label className={styles.option}>
+              <input
+                type="checkbox"
+                checked={draft.about.on}
+                aria-describedby={`${id}-about-hint`}
+                onChange={(e) => change({ about: { value: draft.about!.value, on: e.target.checked } })}
+              />
+              <span className="t-body">{aboutLabel(draft.about.value, toolName)}</span>
+            </label>
+            <p id={`${id}-about-hint`} className={`${styles.muted} t-meta`}>
+              {aboutHint(draft.about.value)}
+            </p>
+          </div>
+        ) : null}
 
         <div className={styles.actions}>
           <Button variant="primary" type="submit" data-testid="message-send" aria-busy={pending}>

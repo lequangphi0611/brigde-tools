@@ -41,8 +41,8 @@ function Overview({ attention, refreshError }: { readonly attention: AttentionDt
   const report = ({ service, people }: Report): void => {
     const item = attention.items.find((i) => i.kind === "service" && i.service === service);
     if (item?.kind !== "service" || item.outage === null) return;
-    const body = outageMessage(service, [item.outage], attention.today, []);
-    void navigate({ to: "/admin/messages", state: messagePrefillState({ people, body, level: "important" }) as never });
+    const suggested = outageMessage(service, [item.outage], attention.today, []);
+    void navigate({ to: "/admin/messages", state: messagePrefillState({ people, ...suggested, level: "important" }) as never });
   };
   return (
     <div className={ops.page}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RecipientDto, SentMessageDto } from "./api.ts";
-import { consequence, correctionPeople, readersView, recalledLabel, sentByLine, summaryLine, targetLabel } from "./sent-logic.ts";
+import { consequence, correctionAbout, correctionPeople, readersView, recalledLabel, sentByLine, summaryLine, targetLabel } from "./sent-logic.ts";
 
 const name = (id: string) => (id === "todo" ? "Todo" : id);
 const message: SentMessageDto = { id: 1, level: "info", body: "x", sentAt: "2026-12-01T03:00:00Z", sentBy: "sep", to: { kind: "people" }, recipients: 16, read: 9, recalled: null };
@@ -59,5 +59,20 @@ describe("readersView (AC-14)", () => {
   it("đã thu hồi: danh sách chính là người đã đọc", () => {
     expect(readersView(recipients, true)).toMatchObject({ title: "1 người đã đọc trước khi thu hồi", main: { kind: "read", names: ["u2"] }, more: { kind: "unread", summary: "2 người chưa đọc" }, locked: [], copy: true });
     expect(readersView([recipient(3, false)], true)).toMatchObject({ title: "Chưa ai đọc trước khi thu hồi", main: { kind: "read", names: [] }, copy: false });
+  });
+});
+
+describe("việc của tin đính chính (234)", () => {
+  const sent = (about: SentMessageDto["about"]) => ({ sentAt: "2026-12-30T10:20:00.000Z", about }) as SentMessageDto;
+  const outage = { kind: "outage", service: "jira", from: "2026-12-30T09:20:00.000Z", to: null } as const;
+
+  it("đang hỏng lúc gửi thì chốt ở giờ gửi tin đã thu hồi", () => {
+    expect(correctionAbout(sent(outage))).toEqual({ ...outage, to: "2026-12-30T10:20:00.000Z" });
+  });
+  it("còn lại giữ nguyên; tin không kèm việc thì không có", () => {
+    const past = { ...outage, to: "2026-12-30T09:30:00.000Z" };
+    const error = { kind: "error", tool: "todo", code: "internal" } as const;
+    expect([correctionAbout(sent(past)), correctionAbout(sent(error))]).toEqual([past, error]);
+    expect([correctionAbout(sent(null)), correctionAbout(sent(undefined))]).toEqual([null, null]);
   });
 });

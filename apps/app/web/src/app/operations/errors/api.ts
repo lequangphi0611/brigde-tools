@@ -9,6 +9,16 @@ export interface AffectedPersonDto {
   readonly userId: number;
   readonly username: string;
   readonly locked: boolean;
+  /** Giờ của tin gần nhất đã báo/hỏi người này (234). Vắng như `null`: chưa. */
+  readonly toldAt?: string | null;
+}
+
+/** Một lần báo (234). */
+export interface ToldDto {
+  readonly messageId: number;
+  readonly sentAt: string;
+  readonly sentBy: string | null;
+  readonly recipients: number;
 }
 
 export interface OutageDto {
@@ -21,6 +31,8 @@ export interface OutageDto {
   readonly codes: readonly { readonly code: string; readonly count: number }[];
   readonly people: readonly AffectedPersonDto[];
   readonly directPeople: number;
+  /** Mới nhất trước (234). */
+  readonly told?: readonly ToldDto[];
 }
 
 export interface RepeatedErrorDto {
@@ -34,6 +46,7 @@ export interface RepeatedErrorDto {
   readonly duringOutage: number;
   readonly outage: Service | null;
   readonly othersToday: number;
+  readonly toldAt?: string | null;
 }
 
 export interface ErrorGroupDto {
@@ -91,6 +104,8 @@ export interface PersonErrorsDto {
   readonly duringOutage: number;
   readonly errors: readonly PersonErrorDto[];
   readonly outages: readonly OutageDto[];
+  /** Tin hôm nay hỏi người này về một lỗi, mới nhất trước (234). */
+  readonly told?: readonly (ToldDto & { readonly tool: string; readonly code: string })[];
 }
 
 export const errorsQueryKey = ["admin", "errors"] as const;

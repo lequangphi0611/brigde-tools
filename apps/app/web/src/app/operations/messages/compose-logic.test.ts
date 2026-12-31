@@ -3,7 +3,9 @@ import {
   afterFailure,
   applyPrefill,
   bodyCount,
+  aboutLabel,
   EMPTY_DRAFT,
+  sendInput,
   errorOutcome,
   isDirty,
   pruneSelected,
@@ -198,5 +200,39 @@ describe("pruneSelected (danh sách người nhận tải lại)", () => {
 
   it("không ai bị bỏ thì không đổi gì", () => {
     expect(pruneSelected(draft({ mode: "people", selected: [2] }), names, people)).toBeNull();
+  });
+});
+
+describe('ô "Ghi là đã …" (234)', () => {
+  const at = (time: string, day = "30") => new Date(`2026-12-${day}T${time}:00+07:00`).toISOString();
+  const toolName = (id: string) => ({ "worklog-assistant": "Worklog Assistant" })[id] ?? id;
+  const outage = { kind: "outage", service: "jira", from: at("16:20"), to: null } as const;
+  const one = { people: [people[0]!] };
+
+  it("điền sẵn có việc thì tick sẵn; không có việc thì ô mất", () => {
+    const filled = applyPrefill(EMPTY_DRAFT, { ...one, about: outage }, people).draft;
+    expect(filled.about).toEqual({ value: outage, on: true });
+    expect(applyPrefill(filled, one, people).draft.about).toBeNull();
+  });
+
+  it("chỉ gửi việc khi đang chọn", () => {
+    const base = draft({ mode: "everyone", level: "info", body: " a " });
+    expect(sendInput(base)).toEqual({ to: { kind: "everyone" }, level: "info", body: "a" });
+    expect(sendInput({ ...base, about: { value: outage, on: false } })).not.toHaveProperty("about");
+    expect(sendInput({ ...base, about: { value: outage, on: true } })).toMatchObject({ about: outage });
+  });
+
+  it("danh sách người nhận tải lại thì ô vẫn còn, kể cả khi đang bỏ chọn", () => {
+    const about = { value: outage, on: false };
+    const pruned = pruneSelected(draft({ mode: "people", selected: [2, 7], about }), new Map([[2, "an"], [7, "cu"]]), people);
+    expect(pruned?.draft.about).toEqual(about);
+  });
+
+  it("nhãn theo loại việc, cùng ngày hay khác ngày", () => {
+    expect(aboutLabel(outage, toolName)).toBe("Ghi là đã báo lần Jira lỗi từ 16:20 ngày 30/12");
+    expect(aboutLabel({ ...outage, to: at("16:40") }, toolName)).toBe("Ghi là đã báo lần Jira lỗi từ 16:20 tới 16:40 ngày 30/12");
+    expect(aboutLabel({ ...outage, service: "ai", from: at("23:10", "29"), to: at("00:40") }, toolName)).toBe("Ghi là đã báo lần AI lỗi từ 23:10 ngày 29/12 tới 00:40 ngày 30/12");
+    expect(aboutLabel({ kind: "error", tool: "worklog-assistant", code: "jira_check_failed:unauthorized" }, toolName)).toBe("Ghi là đã hỏi về lỗi “Jira không nhận token” ở Worklog Assistant");
+    expect(aboutLabel({ kind: "error", tool: "app", code: "ma_la" }, toolName)).toBe("Ghi là đã hỏi về lỗi “ma_la” ở Bridge Tools");
   });
 });

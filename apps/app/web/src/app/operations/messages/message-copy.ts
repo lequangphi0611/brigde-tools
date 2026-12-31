@@ -3,6 +3,12 @@ import type { SkippedDto } from "./api.ts";
 
 /** Chữ của trang Nhắn tin (223, 233, mục UI "Copy"). */
 export const composeCopy = {
+  aboutOngoing: (service: string, from: string, day: string) => `Ghi là đã báo lần ${service} lỗi từ ${from} ngày ${day}`,
+  aboutSpan: (service: string, from: string, to: string, day: string) => `Ghi là đã báo lần ${service} lỗi từ ${from} tới ${to} ngày ${day}`,
+  aboutDays: (service: string, from: string, fromDay: string, to: string, toDay: string) => `Ghi là đã báo lần ${service} lỗi từ ${from} ngày ${fromDay} tới ${to} ngày ${toDay}`,
+  aboutError: (label: string, tool: string) => `Ghi là đã hỏi về lỗi “${label}” ở ${tool}`,
+  aboutOutageHint: "Trang Cần xử lý, Lỗi và Tốc độ sẽ thôi nhắc báo những người nhận. Viết chuyện khác thì bỏ chọn.",
+  aboutErrorHint: "Trang Cần xử lý và Lỗi sẽ thôi nhắc hỏi những người nhận. Viết chuyện khác thì bỏ chọn.",
   title: "Nhắn tin",
   heading: "Soạn tin",
   lead: "Tin hiện trong app. Người không mở app sẽ không thấy: chép tin rồi gửi họ qua chat.",

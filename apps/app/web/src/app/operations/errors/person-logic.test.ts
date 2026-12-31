@@ -50,10 +50,10 @@ describe("lời khuyên", () => {
     const small = outage({ failures: 2 });
     const data = personErrors([row({ count: 9, outage: "ai" }), row()], { outages: [past, small] });
     expect(advice(data).join(" ")).toContain("bị Jira ảnh hưởng");
-    expect(personMessage(data, toolName)).toContain("Jira đang lỗi");
+    expect(personMessage(data, toolName)?.body).toContain("Jira đang lỗi");
     const bothPast = personErrors([row({ outage: "ai" }), row({ count: 5 })], { outages: [outage({ ongoing: false, failures: 2 }), past] });
     expect(advice(bothPast).join(" ")).toContain("Khi AI chạy lại");
-    expect(personMessage(bothPast, toolName)).toContain("AI bị lỗi");
+    expect(personMessage(bothPast, toolName)?.body).toContain("AI bị lỗi");
   });
   it("sự cố do key AI chung hay tài khoản GitHub chung: không khuyên thử lại, cần admin", () => {
     for (const code of ADMIN_CODES) {
@@ -94,7 +94,7 @@ describe("lời khuyên", () => {
   });
   it("lỗi không thuộc tool nào thì nói Bridge Tools", () => {
     expect(advice(personErrors([own({ tool: "app" })]))).toEqual(["Nên hỏi hoa đang vướng gì ở Bridge Tools."]);
-    expect(personMessage(personErrors([own({ tool: "app" })]), toolName)).toContain("1 lần ở Bridge Tools.");
+    expect(personMessage(personErrors([own({ tool: "app" })]), toolName)?.body).toContain("1 lần ở Bridge Tools.");
   });
   it("đang khoá, chính mình: không bảo hỏi hay nhắn, không có nút", () => {
     const locked = personErrors([own()], { person: who("hoa", 1, true) });
@@ -117,7 +117,7 @@ describe("gom từng lần theo sự cố", () => {
 
 describe("tin gợi ý (225 AC-13)", () => {
   const msg = (service: "jira" | "slack" | "github" | "ai", over: Parameters<typeof outage>[0] = {}, more: Parameters<typeof outage>[0][] = []) =>
-    outageMessage(service, [outage({ service, ...over }), ...more.map((m) => outage({ service, ...m }))], TODAY, ["Issue Translator"]);
+    outageMessage(service, [outage({ service, ...over }), ...more.map((m) => outage({ service, ...m }))], TODAY, ["Issue Translator"]).body;
   it("đang lỗi theo từng hệ", () => {
     expect(msg("jira")).toBe(HELLO + "Jira đang lỗi từ 16:20 ngày 30/12 nên Worklog Assistant có thể báo lỗi. Đây không phải lỗi của bạn, chưa cần đổi token hay làm gì thêm. Lát nữa bạn thử lại nhé.");
     expect(msg("slack")).toBe(HELLO + "Slack đang lỗi từ 16:20 ngày 30/12 nên Slack Catchup có thể báo lỗi. Đây không phải lỗi của bạn. Lát nữa bạn thử lại nhé.");
@@ -156,14 +156,14 @@ describe("tin gợi ý (225 AC-13)", () => {
     }
   });
   it("một người: lỗi riêng trước, kèm câu token và mã lạ", () => {
-    const of = (rows: Parameters<typeof personErrors>[0]) => personMessage(personErrors(rows), toolName);
+    const of = (rows: Parameters<typeof personErrors>[0]) => personMessage(personErrors(rows), toolName)?.body;
     expect(of([own({ count: 3 }), row({ count: 9 })])).toBe('Chào hoa, mình thấy ngày 30/12 bạn gặp lỗi "Jira không tìm thấy ticket" 3 lần ở Worklog Assistant. Bạn có đang vướng không? Nhắn mình qua chat nếu cần giúp nhé.');
     expect(of([own({ code: "jira_check_failed:unauthorized", count: 3 })])).toContain("Bạn có đang vướng không? Nếu Jira không nhận token, bạn tạo token mới rồi dán lại ở trang Kết nối Jira. Nhắn mình");
     expect(of([own({ code: "ma_la", count: 3 })])).toContain("bạn gặp lỗi 3 lần ở Worklog Assistant.");
   });
   it("một người: rồi sự cố, rồi lỗi của app", () => {
-    expect(personMessage(personErrors([row(), appRow]), toolName)).toContain("Jira đang lỗi từ 16:20");
-    expect(personMessage(personErrors([appRow]), toolName)).toBe("Chào hoa, ngày 30/12 bạn gặp lỗi ở Todo. Đây là lỗi của app, không phải do bạn, mình đang nhờ sửa. Bạn thử tải lại trang giúp mình nhé.");
+    expect(personMessage(personErrors([row(), appRow]), toolName)?.body).toContain("Jira đang lỗi từ 16:20");
+    expect(personMessage(personErrors([appRow]), toolName)?.body).toBe("Chào hoa, ngày 30/12 bạn gặp lỗi ở Todo. Đây là lỗi của app, không phải do bạn, mình đang nhờ sửa. Bạn thử tải lại trang giúp mình nhé.");
   });
 });
 
@@ -176,20 +176,20 @@ describe("chỉ có lỗi hệ ngoài lẻ tẻ", () => {
     const rows = [ext("jira_failed:timeout", { count: 2 }), ext("slack_failed:timeout", { tool: "slack-catchup" })];
     expect(personAdvice(personErrors(rows), "admin", toolName)).toEqual(["Lỗi của hệ ngoài, chưa thành sự cố. Có thể nhắn hoa thử lại."]);
     expect(personAdvice(personErrors([...rows, appRow]), "admin", toolName)).toEqual(["Lỗi của hệ ngoài, chưa thành sự cố. Có thể nhắn hoa thử lại.", APP_ONLY]);
-    expect(personMessage(personErrors([...rows, appRow]), toolName)).toBe(`Chào hoa, ngày 30/12 bạn gặp lỗi "Jira không trả lời kịp" ở Worklog Assistant. ${tail}`);
-    expect(personMessage(personErrors([ext("ma_la", { tool: "app" })]), toolName)).toBe(`Chào hoa, ngày 30/12 bạn gặp lỗi ở Bridge Tools. ${tail}`);
+    expect(personMessage(personErrors([...rows, appRow]), toolName)?.body).toBe(`Chào hoa, ngày 30/12 bạn gặp lỗi "Jira không trả lời kịp" ở Worklog Assistant. ${tail}`);
+    expect(personMessage(personErrors([ext("ma_la", { tool: "app" })]), toolName)?.body).toBe(`Chào hoa, ngày 30/12 bạn gặp lỗi ở Bridge Tools. ${tail}`);
   });
   it("thử lại cũng vô ích: key AI chung, board hay tài khoản GitHub", () => {
     for (const code of ["ai_failed:key_rejected", "ai_failed:access_denied", "github_failed:project_not_found", "github_failed:scope_missing", "github_failed:not_authenticated", "github_failed:gh_not_found"]) {
       const data = personErrors([ext("jira_failed:timeout", { count: 9 }), ext(code)]);
       expect([code, personAdvice(data, "admin", toolName)]).toEqual([code, ["Lỗi của hệ ngoài, hoa thử lại cũng chưa được. Cần admin xử lý trước."]]);
-      expect(personMessage(data, toolName)).toMatch(/Đây không phải lỗi của bạn\. Bạn không cần làm gì, mình đang xử lý\.$/);
+      expect(personMessage(data, toolName)?.body).toMatch(/Đây không phải lỗi của bạn\. Bạn không cần làm gì, mình đang xử lý\.$/);
     }
   });
   it("giới hạn nhịp lẻ tẻ: thử lại được", () => {
     const data = personErrors([ext("ai_failed:rate_limited")]);
     expect(personAdvice(data, "admin", toolName)).toEqual(["Lỗi của hệ ngoài, chưa thành sự cố. Có thể nhắn hoa thử lại."]);
-    expect(personMessage(data, toolName)).toContain(tail);
+    expect(personMessage(data, toolName)?.body).toContain(tail);
   });
   it("đang khoá hay chính mình thì không bảo nhắn", () => {
     expect(personAdvice(personErrors([ext("jira_failed:timeout")]), "hoa", toolName)).toEqual(["Đây là tài khoản của bạn."]);
@@ -199,5 +199,42 @@ describe("chỉ có lỗi hệ ngoài lẻ tẻ", () => {
 describe("tiêu đề trang của một người", () => {
   it("chưa biết tên thì vẫn có tiêu đề", () => {
     expect([personTitle(null), personTitle(personErrors([]))]).toEqual(["Lỗi của một người", "Lỗi của hoa hôm nay"]);
+  });
+});
+
+describe("việc tin nói tới đi theo đúng câu chữ (234)", () => {
+  const outageAbout = (outages: Parameters<typeof outageMessage>[1], service: "jira" | "ai" | "github" = "jira") => outageMessage(service, outages, TODAY, []).about;
+  const jira = (from: string, to: string | null) => ({ kind: "outage", service: "jira", from, to });
+  const past = (from: string, to: string, fromDay?: string) => outage({ ongoing: false, from: at(from, fromDay), to: at(to) });
+
+  it("câu nói đang lỗi thì không có giờ kết thúc", () => {
+    expect(outageAbout([outage()])).toEqual(jira(at("16:20"), null));
+    expect(outageAbout([outage({ service: "ai", codes: [{ code: "ai_failed:timeout", count: 3 }] })], "ai")).toEqual({ kind: "outage", service: "ai", from: at("16:20"), to: null });
+  });
+  it("key AI và tài khoản GitHub chung: kể cả khi đợt đó đã qua", () => {
+    for (const [service, code] of [["ai", "ai_failed:key_rejected"], ["github", "github_failed:gh_not_found"]] as const) {
+      expect(outageAbout([outage({ service, ongoing: false, codes: [{ code, count: 3 }] })], service)).toEqual({ kind: "outage", service, from: at("16:20"), to: null });
+    }
+  });
+  it("câu từ … tới … lấy đúng hai giờ được nêu, kể cả khác ngày", () => {
+    expect(outageAbout([past("23:10", "09:30", "2026-12-29")])).toEqual(jira(at("23:10", "2026-12-29"), at("09:30")));
+  });
+  it("câu lỗi vài lần: từ đầu đợt đầu tới cuối đợt cuối", () => {
+    expect(outageAbout([past("14:00", "14:30"), past("11:00", "11:10"), past("09:00", "09:30")])).toEqual(jira(at("09:00"), at("14:30")));
+  });
+  it("lỗi riêng, lỗi lẻ: tool và mã của dòng được nêu; lỗi app: mã nhiều nhất ở tool đó", () => {
+    const about = (rows: Parameters<typeof personErrors>[0]) => personMessage(personErrors(rows), toolName)?.about;
+    const app = (code: string, count: number) => row({ kind: "system", tool: "todo", code, count, outage: null });
+    expect(about([row({ outage: null, code: "worklog_refused:not_found" })])).toEqual({ kind: "error", tool: "worklog-assistant", code: "worklog_refused:not_found" });
+    expect(about([row({ kind: "external", code: "jira_failed:timeout", outage: null })])).toEqual({ kind: "error", tool: "worklog-assistant", code: "jira_failed:timeout" });
+    expect(about([app("internal", 1), app("unhandled", 4)])).toEqual({ kind: "error", tool: "todo", code: "unhandled" });
+    expect(about([row({ kind: "external", code: "jira_failed:timeout" })])).toEqual(jira(at("16:20"), null));
+  });
+  it("bị kẹt hai mã: nháp ưu tiên mã chưa hỏi", () => {
+    const rows = [row({ outage: null, count: 5 }), row({ outage: null, code: "worklog_refused:not_found", count: 3 })];
+    const told = [{ messageId: 1, sentAt: at("17:00"), sentBy: "admin", recipients: 1, tool: "worklog-assistant", code: "jira_check_failed:unauthorized" }];
+    const message = personMessage(personErrors(rows, { told }), toolName)!;
+    expect(message.about).toEqual({ kind: "error", tool: "worklog-assistant", code: "worklog_refused:not_found" });
+    expect(message.body).toContain('"Jira không tìm thấy ticket" 3 lần');
   });
 });

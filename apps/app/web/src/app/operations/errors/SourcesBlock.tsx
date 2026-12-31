@@ -104,8 +104,8 @@ function Report({ source, overview, viewer }: { readonly source: SourceErrorsDto
   const people = recipientsOf(source.people, viewer);
   if (outages.length === 0 || people.length === 0) return null;
   const report = (): void => {
-    const body = outageMessage(service, outages, overview.today, [...new Set(source.errors.map((e) => placeName(e.tool, toolName)))]);
-    void navigate({ to: "/admin/messages", state: messagePrefillState({ people, body, level: "important" }) as never });
+    const suggested = outageMessage(service, outages, overview.today, [...new Set(source.errors.map((e) => placeName(e.tool, toolName)))]);
+    void navigate({ to: "/admin/messages", state: messagePrefillState({ people, ...suggested, level: "important" }) as never });
   };
   return (
     <div>

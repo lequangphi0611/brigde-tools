@@ -27,8 +27,8 @@ export function PlacesBlock({ overview, updatedAt, viewer }: PlacesBlockProps) {
   const report = ({ message }: PlaceView): void => {
     const outage = overview.services.find((s) => s.service === message?.service)?.outage;
     if (message === null || outage === null || outage === undefined) return;
-    const body = outageMessage(message.service, [outage], overview.today, []);
-    void navigate({ to: "/admin/messages", state: messagePrefillState({ people: message.people, body, level: "important" }) as never });
+    const suggested = outageMessage(message.service, [outage], overview.today, []);
+    void navigate({ to: "/admin/messages", state: messagePrefillState({ people: message.people, ...suggested, level: "important" }) as never });
   };
   return (
     <section className={ops.section} data-testid="speed-places" aria-labelledby="speed-places-heading">

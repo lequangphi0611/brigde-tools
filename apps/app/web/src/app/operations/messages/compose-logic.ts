@@ -1,4 +1,8 @@
-import type { AudiencesDto, MessageLevel, PersonDto, SkippedDto } from "./api.ts";
+import { codeLabel } from "../errors/code-labels.ts";
+import { errorsCopy } from "../errors/errors-copy.ts";
+import { placeName, type ToolName } from "../errors/errors-logic.ts";
+import { dayMonth, timeOf, vnDay } from "../errors/time-text.ts";
+import type { About, AudiencesDto, MessageLevel, PersonDto, SkippedDto } from "./api.ts";
 import { composeCopy as copy } from "./message-copy.ts";
 import type { MessagePrefill } from "./prefill.ts";
 
@@ -14,9 +18,26 @@ export interface Draft {
   readonly selected: readonly number[];
   readonly level: MessageLevel | null;
   readonly body: string;
+  /** Việc đi kèm tin được điền sẵn (234); `on`: ô "Ghi là đã …" đang chọn. `null` thì không có ô. */
+  readonly about: { readonly value: About; readonly on: boolean } | null;
 }
 
-export const EMPTY_DRAFT: Draft = { mode: "", selected: [], level: null, body: "" };
+export const EMPTY_DRAFT: Draft = { mode: "", selected: [], level: null, body: "", about: null };
+
+/** Nhãn của ô "Ghi là đã …" (234). Giờ VN, luôn ghi ngày; khoảng qua hai ngày thì ghi cả hai. */
+export function aboutLabel(about: About, toolName: ToolName): string {
+  if (about.kind === "error") {
+    // Việc không ghi loại lỗi; chỉ mã key AI có chữ khác theo loại, lấy chữ của lỗi thao tác (key riêng) vì đó là lỗi hay được hỏi.
+    return copy.aboutError(codeLabel(about.code, "input", about.tool) ?? about.code, placeName(about.tool, toolName));
+  }
+  const service = errorsCopy.services[about.service];
+  const day = (iso: string): string => dayMonth(vnDay(iso));
+  const { from, to } = about;
+  if (to === null) return copy.aboutOngoing(service, timeOf(from), day(from));
+  return day(from) === day(to) ? copy.aboutSpan(service, timeOf(from), timeOf(to), day(to)) : copy.aboutDays(service, timeOf(from), day(from), timeOf(to), day(to));
+}
+
+export const aboutHint = (about: About): string => (about.kind === "outage" ? copy.aboutOutageHint : copy.aboutErrorHint);
 
 export interface DraftErrors {
   readonly to?: string;
@@ -74,7 +95,8 @@ export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: read
   const selected = prefill.people.filter((p) => known.has(p.userId)).map((p) => p.userId);
   const dropped = prefill.people.filter((p) => !known.has(p.userId)).map((p) => p.username);
   const notice = dropped.length === 0 ? null : selected.length === 0 ? copy.droppedAll : copy.dropped(dropped.join(", "), dropped.length);
-  return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body, level: prefill.level ?? draft.level }, notice };
+  const about = prefill.about === undefined ? null : { value: prefill.about, on: true };
+  return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body, level: prefill.level ?? draft.level, about }, notice };
 }
 
 export type ErrorOutcome = { readonly kind: "unknown" } | { readonly kind: "rejected" } | { readonly kind: "to" | "body"; readonly text: string };
@@ -120,11 +142,20 @@ export function outcomeAfterChange(outcome: Outcome | null, patch: Partial<Draft
 /** Ô người nhận đang báo lỗi của server thì câu "không còn ai trong danh sách" nói trùng ý: ẩn. */
 export const visibleNotice = (notice: string | null, outcome: Outcome | null): string | null => (outcome?.kind === "to" && notice === copy.droppedAll ? null : notice);
 
+/** Thân gửi đi: bỏ chọn ô thì không kèm việc (234). */
+export const sendInput = (draft: Draft) => ({
+  to: recipientsOf(draft),
+  level: draft.level,
+  body: draft.body.trim(),
+  ...(draft.about?.on ? { about: draft.about.value } : {}),
+});
+
 /** Danh sách người nhận vừa tải lại: bỏ người đã chọn mà không còn gửi được; đang chọn từng người thì nói tên. `null` = không ai bị bỏ. */
 export function pruneSelected(draft: Draft, names: ReadonlyMap<number, string>, people: readonly PersonDto[]): { readonly draft: Draft; readonly notice: string | null } | null {
   const known = new Set(people.map((p) => p.userId));
   if (draft.selected.every((id) => known.has(id))) return null;
   const chosen = draft.selected.map((userId) => ({ userId, username: names.get(userId) ?? String(userId) }));
   const { draft: next, notice } = applyPrefill(draft, { people: chosen }, people);
-  return { draft: { ...next, mode: draft.mode }, notice: draft.mode === "people" ? notice : null };
+  // Chỉ người nhận đổi: việc đi kèm giữ nguyên (234).
+  return { draft: { ...next, mode: draft.mode, about: draft.about }, notice: draft.mode === "people" ? notice : null };
 }

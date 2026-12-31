@@ -96,8 +96,8 @@ function Person({ data, refreshError }: { readonly data: PersonErrorsDto; readon
   const groups = personGroups(data);
   const withOutage = groups.some((g) => g.outage !== null);
   const message = (): void => {
-    const body = personMessage(data, toolName);
-    void navigate({ to: "/admin/messages", state: messagePrefillState({ people: [{ userId, username }], level: "important", ...(body === null ? {} : { body }) }) as never });
+    const suggested = personMessage(data, toolName);
+    void navigate({ to: "/admin/messages", state: messagePrefillState({ people: [{ userId, username }], level: "important", ...(suggested ?? {}) }) as never });
   };
   return (
     <div className={ops.page}>

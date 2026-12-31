@@ -31,7 +31,7 @@ export interface BackupItemDto extends Base<"backup"> {
 export interface StuckItemDto extends Base<"stuck"> {
   readonly tool: string;
   readonly code: string;
-  readonly people: readonly { readonly person: AffectedPersonDto; readonly count: number; readonly firstAt: string; readonly lastAt: string }[];
+  readonly people: readonly { readonly person: AffectedPersonDto; readonly count: number; readonly firstAt: string; readonly lastAt: string; readonly toldAt?: string | null }[];
   readonly others: readonly AffectedPersonDto[];
 }
 export interface QueueItemDto extends Base<"queue"> {
