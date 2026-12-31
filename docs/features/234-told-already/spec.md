@@ -184,7 +184,7 @@ Canvas: https://claude.ai/artifact/RfxDqZQWdCfnQKDfbkEWJe (21 artboard). Chỉ t
 5. Trang một người: "Nên hỏi thêm về lỗi…" chỉ hiện khi mã chưa hỏi gặp từ 3 lần.
 
 ### Luật chung cho ba trang
-- **N** = `recipientsOf` của những người có `toldAt` null. **K** = số người có `toldAt`, trừ người chính là người gửi một tin trong `told`.
+- **N** = `recipientsOf` của những người có `toldAt` null. **K** = số người có `toldAt`, trừ người có `toldAt` chính là giờ của tin do họ gửi (người từng gửi tin về đợt trước rồi được báo về đợt sau thì vẫn tính).
 - K = 0: chưa báo. K > 0 và N = 0: báo hết. K > 0 và N > 0: báo một phần.
 - Giờ là `toldAt` mới nhất; người gửi là của tin có `sentAt` đó. Bảng nguồn gộp `outages[].told` của hệ, lọc trùng theo `messageId`.
 - Thiếu `told` hoặc `toldAt` thì coi là chưa báo.
@@ -225,7 +225,7 @@ Câu chính không đổi. Câu khuyên (`errors-advice`):
 | Nhiều hệ, có hệ báo một phần | `Còn người bị {Jira và AI} ảnh hưởng chưa được báo.` |
 | Hệ đã báo hết | không góp câu |
 | Còn người chưa hỏi | giữ `Nên hỏi thăm {tên}.`, bỏ người đã có `toldAt` |
-| Hết việc, đã từng báo hoặc hỏi | `Không còn ai cần nhắn ngay.` |
+| Hết việc, đã từng báo hoặc hỏi, và không hệ nào còn đang báo dở | `Không còn ai cần nhắn ngay.` |
 | Chưa từng có việc | giữ `Chưa có ai cần nhắn ngay.` |
 
 - Bảng nguồn: dòng "đã báo" rồi tới nút, ngay dưới "Đang lỗi từ…". Danh sách tên khi báo một phần: `minh-vu (chưa báo)`.
@@ -312,3 +312,4 @@ Không.
 | 3 Khoá hành vi | 2026-12-31 | `e2e-writer`: 20 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. Không spec cũ nào đổi. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
 | 4 Implement phần f | 2026-12-31 | `implementer`: tin mang việc và ô Ghi là đã báo (`8f677783`), bốn trang (`9526be24`), dấu đầu menu (`72142013`), docs và trần bundle operations 211 → 213 (`7809bbc4`) |
 | 3 Khoá lại e2e | 2026-12-31 | Sửa mốc chờ trong helper `openElsewhere`: menu thu gọn không có link trong DOM (192) nên test AC-13 không bao giờ qua. Không bước hay câu nào của AC đổi. Theo quyền uỷ |
+| 6 Review phần f | 2026-12-31 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 3 should-fix (trang Lỗi nói hết người trong khi một đợt đã qua còn báo dở; người gửi tin đợt sáng bị loại khỏi số đã báo đợt chiều; 10/33 đột biến còn sống), 5 nit. Nhận 3 should-fix và nit 1, 4, 5; luật K và câu ở trang Lỗi đã sửa trong mục UI |
