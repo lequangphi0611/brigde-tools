@@ -257,7 +257,7 @@ Các khối cách nhau `--space-8`:
 2. **Từng chỗ trong 7 ngày qua:** dòng ngưỡng kèm nút ghost "Đổi ngưỡng", dòng cách đọc biểu đồ, rồi `<ul>` mỗi chỗ một hàng. Bên trái: tên (h3), huy hiệu, chữ, nút. Bên phải: biểu đồ. Dưới 900px biểu đồ xuống dưới chữ.
    - Thứ tự: chỗ có huy hiệu đỏ hoặc "Đang có sự cố" trước; rồi chỗ có cảnh báo hay đang tạm dừng; rồi chỗ còn lại. Trong mỗi nhóm: hệ ngoài (theo thứ tự API), hàng đợi, app.
 3. **Máy chủ khi có thêm người dùng:** bảng, cột đầu 184px, ba cột còn lại chia đều.
-4. **Việc chậm nhiều nhất trong app:** bảng, bốn cột số mỗi cột 120px, kèm nút chép.
+4. **Việc chậm nhiều nhất trong app:** bảng, cột "Số lần chậm" 160px, ba cột số còn lại 120px, kèm nút chép.
 
 Hai bảng dưới 1100px xếp thành khối có nhãn (`ops.stack`). Màn này không có nút chính, trừ "Lưu ngưỡng" trong form.
 
@@ -286,7 +286,7 @@ Hai bảng dưới 1100px xếp thành khối có nhãn (`ops.stack`). Màn này
 | 6 | Hệ ngoài chậm hơn thường ngày (mục dưới) | Không chỗ nào vượt ngưỡng, nhưng Jira trả lời chậm hơn thường ngày |
 | 7 | Hàng đợi tạm dừng | Hàng đợi dịch đang tạm dừng, các chỗ khác không nghẽn |
 | 8 | `later` > 0 | Không chỗ nào vượt ngưỡng, nhưng 7 bản dịch chưa chạy được |
-| 9 | Còn lại | Không chỗ nào nghẽn, app và máy vẫn nhẹ (chưa đọc được máy: "…, app vẫn nhẹ") |
+| 9 | Còn lại | Không chỗ nào nghẽn, app và máy vẫn nhẹ (chưa đọc được CPU: "…, app vẫn nhẹ") |
 
 - **Máy nặng** (số cố định), xét theo thứ tự: `cpuUsualPercent` ≥ 80 → "CPU thường lên 88%"; RAM ≥ 90% tổng → "RAM lên 30,1 GB trên 32 GB"; ổ đĩa < 5 GB (cùng mốc 227) → "ổ đĩa chỉ còn 4,2 GB".
 - **Chậm hơn thường ngày:** `now.calls` ≥ 3, `now.averageMs` ≥ 1 giây và ≥ 2 lần trung vị `averageMs` của 6 ngày trước, có ít nhất 3 ngày có số.
@@ -303,7 +303,7 @@ Hai bảng dưới 1100px xếp thành khối có nhãn (`ops.stack`). Màn này
 | Khi | Câu |
 |---|---|
 | Chưa có số đo tốc độ nào (dòng 1 của câu chính) | App ghi số đo 5 phút một lần. Mở lại trang sau vài phút. |
-| Chưa đọc được máy | Chưa đọc được số của máy, nên chưa biết có mời thêm người được không. |
+| Chưa đọc được CPU (máy không nặng vì RAM hay ổ đĩa) | Chưa đọc được số của máy, nên chưa biết có mời thêm người được không. |
 | Máy nặng | Chưa nên mời thêm người: CPU thường lên 88%, RAM lên 30,1 GB trên 32 GB và ổ đĩa chỉ còn 4,2 GB. |
 | App vượt ngưỡng | Chưa nên mời thêm người khi app còn nghẽn. |
 | Hôm nay `stalls` ≥ 3 | Chưa nên mời thêm người khi app còn bị đứng. |
@@ -341,7 +341,7 @@ Dòng đầu `t-body`, các dòng sau `t-meta` mờ, theo thứ tự bảng.
 | `over`, 6 ngày trước chưa vượt | Mới vượt hôm nay, 6 ngày trước chưa vượt lần nào. / thiếu ngày: Mới vượt hôm nay, 5 ngày có số đo trước đó chưa vượt lần nào. |
 | `over`, trước đó đã vượt | Đã vượt 2 trong 6 ngày trước. / Đã vượt 2 trong 5 ngày có số đo trước đó. |
 | `over`, không ngày nào trước đó có số | bỏ câu trên |
-| `over` mà cột hôm nay chưa vượt | Lần hỏng nằm ở hai bên nửa đêm, nên chưa hiện trên biểu đồ. |
+| `over` mà cả cột hôm nay lẫn hôm qua đều chưa vượt | Lần hỏng nằm ở hai bên nửa đêm, nên chưa hiện trên biểu đồ. |
 | Nút, chỉ khi có `outage` và còn người nhận | Báo 11 người (`aria-label` "Báo 11 người bị Jira ảnh hưởng") |
 | Link, khi có `outage` | Xem nguyên nhân ở trang Lỗi (`aria-label` "Xem nguyên nhân Jira lỗi ở trang Lỗi") → `/admin/errors` |
 
@@ -381,7 +381,7 @@ Dòng đầu `t-body`, các dòng sau `t-meta` mờ, theo thứ tự bảng.
 | Hàng đợi | Số phút của lần chờ lâu nhất mỗi ngày, ngưỡng 15 phút. |
 | App | Tỷ lệ request chậm mỗi ngày, ngưỡng 5%. |
 | App, có ngày trên đường mà không `over` | thêm: 26/12 cao hơn đường nhưng chưa đủ 10 request chậm, nên không tính là vượt. |
-| `over` mà số làm tròn bằng ngưỡng | hơn 5% (dùng ở mọi chỗ hiện tỷ lệ) |
+| `over` mà số làm tròn bằng ngưỡng | hơn 5%, hơn 15 phút (dùng ở mọi chỗ hiện số đó) |
 
 **sr-only từng ngày**
 - Hệ ngoài: "29/12: 75%, tệ nhất lúc 9 giờ, vượt ngưỡng." / "28/12: 100%, tính cả ngày, vượt ngưỡng." / "27/12: hỏng 2 lần, chưa đủ 3 lần để tính tỷ lệ." / "26/12: 0%."
@@ -451,7 +451,7 @@ Dòng "App đứng" chỉ có khi hôm nay `stalls` > 0. Việc chưa vượt th
 
 ### Định dạng số
 - Dấu phẩy thập phân, tối đa 1 số lẻ, bỏ ",0"; hàng nghìn dấu chấm.
-- Thời gian đo: "6,2 giây", từ 60 giây "1 phút 15 giây". Thời gian chờ: "chưa tới 1 phút", "22 phút", "1 giờ 20 phút".
+- Thời gian đo: "6,2 giây", trên 0 mà làm tròn thành 0 thì "dưới 0,1 giây", từ 60 giây "1 phút 15 giây". Thời gian chờ: "chưa tới 1 phút", "22 phút", "1 giờ 20 phút".
 - GB: dưới 100 thì 1 số lẻ, từ 100 thì số nguyên. Giờ và ngày theo `clockText`.
 
 ### Focus và a11y
@@ -516,3 +516,7 @@ Không.
 | User duyệt | 2026-12-30 | Giữ nguyên cả 8 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/D588f5YdAAaFToo9aeork4 (19 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
 | 3 Khoá hành vi | 2026-12-31 | `e2e-writer`: 21 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 224, 225 chỉ thêm `"nav-speed"` vào danh sách menu. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
+| 4 Implement phần f | 2026-12-31 | `implementer`: form ngưỡng dùng chung với 224 (`ed3728c0`), luật chọn câu (`4189f21d`), trang (`bcdfee81`) |
+| 5b Dùng thử | 2026-12-31 | `user-tester` vai admin: xong cả 5 việc, không kẹt. Báo rồi mà trang vẫn ghi "Nên báo N người": đưa vào 234. Để user chọn: câu "App bị đứng ở 4 lượt đo 5 phút" dễ hiểu nhầm là đứng 5 phút bốn lần; người chỉ bị app chậm thì không có nút báo; AI hỏng 2 trong 4 lần vẫn ghi "Bình thường" |
+| 5c Soát màn thật | 2026-12-31 | Designer soát: ĐẠT, 0 phải sửa, 7 nên sửa, nhận cả 7 |
+| 6 Review phần f, vòng 1 | 2026-12-31 | Độc lập: `reviewer` — CHANGES_REQUESTED: 1 must-fix (câu "hai bên nửa đêm" sai khi hôm qua đã vượt), 3 should-fix, 4 nit. Nhận hết. Phần gộp `main` không mất gì của bên nào |
