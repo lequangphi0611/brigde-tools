@@ -2,6 +2,8 @@
 import type { PersonDto, ToolState, ToolUseDto, UsageOverviewDto } from "./api.ts";
 import { usageCopy as copy } from "./usage-copy.ts";
 
+export { parseThreshold } from "../parse-threshold.ts";
+
 export const THRESHOLD_LIMITS = { startDays: { min: 1, max: 90 }, idleDays: { min: 7, max: 180 } } as const;
 
 const DAY_MS = 86_400_000;
@@ -136,11 +138,3 @@ export const askRecipients = (people: readonly PersonDto[], viewer: string | nul
   people.filter((p) => p.username !== viewer).map(({ userId, username }) => ({ userId, username }));
 
 export const hasAdmin = (people: readonly PersonDto[]): boolean => people.some((p) => p.isAdmin);
-
-/** Số nguyên trong khoảng, hoặc `null`. */
-export function parseThreshold(text: string, { min, max }: { readonly min: number; readonly max: number }): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const n = Number(trimmed);
-  return n >= min && n <= max ? n : null;
-}

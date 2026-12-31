@@ -1,16 +1,4 @@
 /* Trang Mức sử dụng (224). Phần chung của nhóm Vận hành ở `../Operations.module.css`. */
-.thresholds, .fields, .field { display: flex; flex-direction: column; min-width: 0; }
-.error { color: var(--status-failed); }
-
-.thresholds { gap: var(--space-2); align-items: flex-start; }
-.line, .sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.line { column-gap: var(--space-4); }
-.form { max-width: 100%; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
-.fields { gap: var(--space-4); margin: 0; padding: 0; border: 0; }
-.field { gap: var(--space-1); }
-.number { composes: control from "../../../shared/ui/TextControl.module.css"; }
-input.number { width: 72px; }
-
 .totals { max-width: 720px; }
 .totals th:first-child { width: 37%; }
 .totals tbody th { font-weight: 400; }
