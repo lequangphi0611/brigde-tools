@@ -63,6 +63,7 @@ const LABELS: Readonly<Record<string, string>> = {
   batch_in_progress: UNFINISHED,
   turn_in_progress: UNFINISHED,
   future_date: "Log cho ngày chưa tới",
+  not_a_workday: "Ngày này không phải ngày làm việc",
   invalid_input: "Dữ liệu gửi lên không hợp lệ",
   "ai_unavailable:key_not_set": AI_KEY_UNUSABLE,
   "ai_unavailable:key_needs_reentry": AI_KEY_UNUSABLE,
@@ -103,7 +104,9 @@ const AI_BASE: Partial<Record<ErrorKind, string>> = { external: "Gọi AI không
 
 const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
-export function codeLabel(code: string, kind: ErrorKind): string | null {
+export function codeLabel(code: string, kind: ErrorKind, tool: string): string | null {
+  // Slack Catchup dùng chung mã này cho kết nối Slack của nó.
+  if (code === "not_connected" && tool === "slack-catchup") return "Chưa kết nối Slack";
   const base = code.split(":", 1)[0]!;
   const key = own(AI_KEY, code);
   if (key !== undefined && (kind === "external" || kind === "input")) return `Key AI ${kind === "external" ? "chung" : "riêng"} ${key}`;

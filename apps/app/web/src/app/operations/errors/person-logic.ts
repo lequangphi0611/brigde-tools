@@ -1,22 +1,32 @@
 /** Trang lỗi của một người (225 AC-12): câu kết luận, lời khuyên, gom từng lần theo sự cố. */
 import type { OutageDto, PersonErrorDto, PersonErrorsDto } from "./api.ts";
 import { errorsCopy } from "./errors-copy.ts";
-import { joinNames, type ToolName } from "./errors-logic.ts";
-import { mostFrequent } from "./message-body.ts";
+import { joinNames, placeName, type ToolName } from "./errors-logic.ts";
+import { mostFrequent, pickOutage, scatteredOutside } from "./message-body.ts";
 import { clockText, vnDay } from "./time-text.ts";
 
 const copy = errorsCopy.person;
 /** Lỗi thao tác được tính cho một sự cố khi lệch không quá ngần này (spec 225, mục Luật). */
 const OUTAGE_MARGIN_MS = 15 * 60_000;
 
+export const personTitle = (data: PersonErrorsDto | null): string => (data === null ? copy.unknownTitle : copy.title(data.person.username));
+
+const servicesOf = (errors: readonly PersonErrorDto[]): readonly string[] => [...new Set(errors.flatMap((e) => (e.outage === null ? [] : [errorsCopy.services[e.outage]])))];
+/** Đúng một hệ thì nêu tên; nhiều hệ hoặc không rõ hệ nào thì không đoán. */
+const oneService = (services: readonly string[]): string => (services.length === 1 ? services[0]! : copy.someService);
+
 export function personSummary({ person, total, duringOutage, errors }: PersonErrorsDto): string {
   const { username } = person;
   if (total === 0) return copy.none(username);
+  const services = servicesOf(errors);
   if (duringOutage === total) {
-    const services = joinNames([...new Set(errors.flatMap((e) => (e.outage === null ? [] : [errorsCopy.services[e.outage]])))]) || copy.someService;
-    return total === 1 ? copy.unsureOne(username, services) : copy.unsureAll(username, total, services);
+    const names = joinNames(services) || copy.someService;
+    return total === 1 ? copy.unsureOne(username, names) : copy.unsureAll(username, total, names);
   }
-  if (!errors.some((e) => e.kind === "input" && e.outage === null)) return copy.notTheirs(username, total);
+  const inputs = errors.filter((e) => e.kind === "input");
+  if (inputs.length === 0) return copy.notTheirs(username, total);
+  // Lỗi thao tác đều trùng sự cố, phần còn lại không phải lỗi thao tác.
+  if (inputs.every((e) => e.outage !== null)) return copy.unsureSome(username, duringOutage, total, oneService(services));
   return duringOutage === 0 ? copy.noneDuring(total) : copy.mixed(total - duringOutage, total);
 }
 
@@ -32,18 +42,32 @@ export function personAdvice(data: PersonErrorsDto, viewer: string | null, toolN
   const blocked = blockedText(data, viewer);
   const lines: string[] = [];
   const own = errors.filter((e) => e.kind === "input" && e.outage === null);
-  const outage = outages.find((o) => o.ongoing) ?? outages[0];
+  const outage = pickOutage(outages);
+  const scattered = scatteredOutside(data);
+  const fromApp = errors.some((e) => e.kind === "system" || e.kind === "web");
   if (own.length > 0) {
-    if (blocked === null) lines.push(copy.askAbout(name, toolName(mostFrequent(own, (e) => e.tool).row.tool)));
+    if (blocked === null) {
+      lines.push(copy.askAbout(name, placeName(mostFrequent(own, (e) => e.tool).row.tool, toolName)));
+      // Đọc mỗi câu trên thì tưởng người này không dính tới sự cố.
+      const rest = own.reduce((n, e) => n + e.count, 0) + duringOutage === total;
+      if (duringOutage > 0) lines.push(copy.restDuring(duringOutage, rest, oneService(servicesOf(errors))));
+    }
   } else if (duringOutage > 0 && outage !== undefined) {
     const service = errorsCopy.services[outage.service];
     // Sự cố bắt đầu từ hôm qua thì câu "trước đó hôm nay không gặp gì" vô nghĩa.
     if (duringOutage === total && outages.length === 1 && vnDay(outage.from) === today && errors[0]!.firstAt >= outage.from) {
       lines.push(copy.quietBefore(clockText(outage.from, today), name));
     }
-    if (blocked === null) lines.push(outage.ongoing ? copy.inGroup(name, outage.people.length, service) : copy.retry(name));
+    if (blocked === null) {
+      if (!outage.ongoing) lines.push(copy.retry(name));
+      else if (outage.people.length > 1) lines.push(copy.inGroup(name, outage.people.length, service));
+    }
     lines.push(copy.ownLater(service, name));
-  } else if (errors.every((e) => e.kind === "system" || e.kind === "web")) {
+  } else if (scattered !== null) {
+    if (scattered.useless) lines.push(copy.outsideBlocked(name));
+    else if (blocked === null) lines.push(copy.outsideRetry(name));
+    if (fromApp) lines.push(copy.appOnly);
+  } else if (fromApp) {
     lines.push(copy.appOnly);
   }
   return blocked === null ? lines : [...lines, blocked];

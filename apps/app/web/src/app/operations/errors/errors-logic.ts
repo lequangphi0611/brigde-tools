@@ -5,6 +5,8 @@ import { errorsCopy as copy } from "./errors-copy.ts";
 import { clockText, fullDay, timeOf } from "./time-text.ts";
 
 export type ToolName = (id: string) => string;
+/** Tên tool trong câu "ở …": lỗi không thuộc tool nào thì là cả Bridge Tools. */
+export const placeName = (id: string, toolName: ToolName): string => (id === "app" ? "Bridge Tools" : toolName(id));
 
 /** Mỗi hệ hiện tối đa ngần này sự cố, gần nhất trước. */
 const MAX_OUTAGES_SHOWN = 3;
@@ -124,7 +126,7 @@ export function codeEntry(group: ErrorGroupDto, source: ErrorSource, toolName: T
     (count > 1 ? copy.code.latest : copy.code.at)(timeOf(lastAt)),
   ].join(", ");
   return {
-    label: codeLabel(code, group.kind),
+    label: codeLabel(code, group.kind, group.tool),
     note: codeNote(code, group.source),
     meta,
     starts: source === "app" && count > 1 ? copy.code.starts(group.times.map(timeOf).join(", ")) : null,
@@ -135,7 +137,7 @@ export function codeEntry(group: ErrorGroupDto, source: ErrorSource, toolName: T
 export function appCopyText(today: string, source: SourceErrorsDto, toolName: ToolName): string {
   const text = copy.report;
   const groups = source.errors.flatMap((g, i) => {
-    const label = codeLabel(g.code, g.kind);
+    const label = codeLabel(g.code, g.kind, g.tool);
     const times = g.times.map(timeOf);
     const last = timeOf(g.lastAt);
     return [

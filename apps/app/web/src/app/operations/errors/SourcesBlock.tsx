@@ -1,19 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { More } from "../../../shared/ui/More.tsx";
-import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
-import { tools as registry } from "../../tool-registry.ts";
 import { CopyButton } from "../CopyButton.tsx";
 import { messagePrefillState } from "../messages/prefill.ts";
 import ops from "../Operations.module.css";
 import type { ErrorOverviewDto, SourceErrorsDto } from "./api.ts";
 import { errorsCopy } from "./errors-copy.ts";
-import { appCopyText, codeEntry, isService, recipientsOf, sourceLines } from "./errors-logic.ts";
+import { appCopyText, codeEntry, isService, placeName, recipientsOf, sourceLines } from "./errors-logic.ts";
 import styles from "./Errors.module.css";
 import { outageMessage } from "./message-body.ts";
+import { toolName } from "./tool-name.ts";
 
 const copy = errorsCopy.from;
-const toolName = (id: string): string => (id === "app" ? "Toàn app" : toolDisplayName(registry, id));
 
 /** Lỗi đến từ đâu: hệ ngoài, người dùng thao tác bị từ chối, hay app. */
 export function SourcesBlock({ overview, viewer }: { readonly overview: ErrorOverviewDto; readonly viewer: string | null }) {
@@ -106,7 +104,7 @@ function Report({ source, overview, viewer }: { readonly source: SourceErrorsDto
   const people = recipientsOf(source.people, viewer);
   if (outages.length === 0 || people.length === 0) return null;
   const report = (): void => {
-    const body = outageMessage(service, outages, overview.today, [...new Set(source.errors.map((e) => toolName(e.tool)))]);
+    const body = outageMessage(service, outages, overview.today, [...new Set(source.errors.map((e) => placeName(e.tool, toolName)))]);
     void navigate({ to: "/admin/messages", state: messagePrefillState({ people, body, level: "important" }) as never });
   };
   return (

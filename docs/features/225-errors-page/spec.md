@@ -332,7 +332,7 @@ Mỗi hệ hiện tối đa 3 sự cố gần nhất. Nút "Báo N người" ch�
 | `today` = 0 | Hôm nay không có. |
 
 ### Trang Lỗi: copy cố định
-Tên tool lấy từ registry; `app` hiện "Toàn app".
+Tên tool lấy từ registry; `app` hiện "Toàn app", riêng trong câu "ở …" của lời khuyên và tin gợi ý thì viết "Bridge Tools".
 
 | Chỗ | Chữ |
 |---|---|
@@ -387,7 +387,7 @@ Lỗi của Bridge Tools, ngày 30/12/2026
 ```
 
 ### Trang lỗi của một người
-Từ trên xuống: `Lỗi / Lỗi của hoa-le hôm nay` ("Lỗi" là link về), câu kết luận, lời khuyên, nút soạn tin, bảng từng lần (Lúc, Tool, Lỗi).
+Từ trên xuống: `Lỗi / Lỗi của hoa-le hôm nay` ("Lỗi" là link về; đang tải hay tải lỗi mà chưa biết tên: "Lỗi của một người"), câu kết luận, lời khuyên, nút soạn tin, bảng từng lần (Lúc, Tool, Lỗi).
 
 Dòng liền nhau cùng sự cố nằm dưới một dải (`--status-failed-bg`). Ghép dòng với sự cố theo `outage` cùng hệ và giờ lệch tối đa 15 phút. Có `duringOutage` > 0 mà mọi `outage` là null thì viết "một hệ ngoài", không đoán tên.
 
@@ -395,18 +395,24 @@ Dòng liền nhau cùng sự cố nằm dưới một dải (`--status-failed-bg
 |---|---|
 | Mọi lần trùng sự cố | Chưa chắc hoa-le làm sai: cả 5 lần lỗi hôm nay đều trùng lúc Jira lỗi |
 | Như trên, 1 lần | Chưa chắc hoa-le làm sai: lần lỗi hôm nay trùng lúc Jira lỗi |
-| Không có lỗi `input` ngoài sự cố, nhưng không phải lần nào cũng trùng | Cả 3 lần lỗi hôm nay đều không phải do binh-do (1 lần: Lần lỗi hôm nay không phải do binh-do) |
+| Có lỗi `input`, lỗi `input` nào cũng trùng sự cố, còn lại là lỗi khác | Chưa chắc hoa-le làm sai: 5 trong 6 lần lỗi hôm nay trùng lúc Jira lỗi, còn lại không phải do hoa-le (nhiều hệ hoặc không rõ hệ: "một hệ ngoài") |
+| Không có lỗi `input` nào, và không phải lần nào cũng trùng | Cả 3 lần lỗi hôm nay đều không phải do binh-do (1 lần: Lần lỗi hôm nay không phải do binh-do) |
 | `duringOutage` = 0, có lỗi `input` | 5 lần lỗi hôm nay, không lần nào trùng lúc hệ ngoài lỗi |
 | Lẫn lộn | 5 trong 7 lần lỗi hôm nay không trùng lúc hệ ngoài lỗi (5 = `total − duringOutage`) |
 | Không có lỗi | Hôm nay chi-vu chưa gặp lỗi nào |
 
+Lời khuyên và tin gợi ý nói về cùng một sự cố: đang diễn ra trước, rồi nhiều lần hỏng nhất.
+
 | Lời khuyên, khi | Câu |
 |---|---|
 | Trùng hết, 1 sự cố, lỗi đầu sau giờ bắt đầu | Trước 16:20 hoa-le không gặp lỗi nào hôm nay. |
-| Sự cố đang diễn ra | hoa-le nằm trong 11 người bị Jira ảnh hưởng. Đã báo cả nhóm thì không cần nhắn riêng. |
+| Sự cố đang diễn ra (sự cố chỉ có một người thì bỏ câu này) | hoa-le nằm trong 11 người bị Jira ảnh hưởng. Đã báo cả nhóm thì không cần nhắn riêng. |
 | Sự cố đã qua | Có thể nhắn hoa-le thử lại. |
 | Sau một trong hai câu trên | Khi Jira chạy lại mà hoa-le vẫn gặp lỗi này thì mới là vấn đề riêng. |
 | Có lỗi riêng | Nên hỏi nam-tran đang vướng gì ở Worklog Assistant. (tool nhiều lần nhất) |
+| Có lỗi riêng và lần trùng sự cố, thêm sau câu trên | 2 lần còn lại trùng lúc Jira lỗi, không cần hỏi về phần đó. (còn lỗi app hay lỗi hệ ngoài lẻ tẻ thì bỏ chữ "còn lại"; nhiều hệ hoặc không rõ hệ: "một hệ ngoài") |
+| Chỉ lỗi hệ ngoài lẻ tẻ (không sự cố, không lỗi `input`), có hay không kèm lỗi app | Lỗi của hệ ngoài, chưa thành sự cố. Có thể nhắn hoa-le thử lại. (có lỗi app thì thêm câu "Chỉ lỗi của app") |
+| Như trên, thử lại cũng vô ích: key AI chung, `github_failed:project_not_found`, `scope_missing`, `not_authenticated`, `gh_not_found` | Lỗi của hệ ngoài, hoa-le thử lại cũng chưa được. Cần admin xử lý trước. |
 | Chỉ lỗi của app | Lỗi của app thì cần người viết app sửa. Chép lỗi ở trang Lỗi, mục Lỗi của app. |
 | Đang khoá (ẩn nút) | Tài khoản này đang khoá nên không nhận được tin. |
 | Chính admin (ẩn nút) | Đây là tài khoản của bạn. |
@@ -459,7 +465,8 @@ Tra `code` đầy đủ, rồi tới phần trước dấu `:`, cuối cùng hi�
 | `worklog_refused:not_found` | Jira không tìm thấy ticket |
 | `worklog_refused:rejected` | Jira không nhận dòng log |
 | `jira_read_failed`, `jira_check_failed` + `:too_large`, `:too_many_issues`, `:too_many_worklogs` | Jira trả nhiều dữ liệu hơn giới hạn của app |
-| `not_connected`, `jira_url_not_set` | Chưa kết nối Jira |
+| `not_connected`, `jira_url_not_set` | Chưa kết nối Jira (`not_connected` của Slack Catchup: Chưa kết nối Slack) |
+| `not_a_workday` | Ngày này không phải ngày làm việc |
 | `identity_mismatch`, `identity_linked_elsewhere` | Tài khoản Jira không khớp |
 | `lines_blocked` | Dòng log chưa đủ điều kiện để gửi |
 | `draft_changed`, `place_changed` | Dữ liệu vừa đổi ở tab khác |
@@ -489,19 +496,21 @@ Tra `code` đầy đủ, rồi tới phần trước dấu `:`, cuối cùng hi�
 | `unhandled`, `internal`, `http_5xx` | App gặp lỗi ngoài dự tính |
 
 ### Tin gợi ý
-Mức Quan trọng, sửa được. Người nhận của "Báo N người" là `sources[].people`, của "Soạn tin" là chính người đó; luôn trừ admin đang xem và người khoá. Luôn ghi ngày vì người nhận có thể đọc muộn. Trang của một người chọn theo thứ tự: có lỗi riêng, rồi sự cố, rồi lỗi của app.
+Mức Quan trọng, sửa được. Người nhận của "Báo N người" là `sources[].people`, của "Soạn tin" là chính người đó; luôn trừ admin đang xem và người khoá. Luôn ghi ngày vì người nhận có thể đọc muộn. Trang của một người chọn theo thứ tự: có lỗi riêng, rồi sự cố, rồi lỗi hệ ngoài lẻ tẻ, rồi lỗi của app.
 
 | Tình huống | Nội dung |
 |---|---|
 | Jira đang lỗi | Chào bạn, Jira đang lỗi từ 16:20 ngày 30/12 nên Worklog Assistant có thể báo lỗi. Đây không phải lỗi của bạn, chưa cần đổi token hay làm gì thêm. Lát nữa bạn thử lại nhé. |
 | GitHub, Slack đang lỗi | Chào bạn, GitHub đang lỗi từ {giờ} ngày {ngày} nên Issue Translator có thể báo lỗi. Đây không phải lỗi của bạn. Lát nữa bạn thử lại nhé. (Slack → Slack Catchup) |
 | Hệ ngoài đã qua | Chào bạn, từ 16:20 tới 17:11 ngày 30/12 Jira bị lỗi nên có thể bạn đã gặp lỗi ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. |
-| Nhiều đợt trong ngày, không còn đợt nào diễn ra | Chào bạn, hôm nay 30/12 Jira lỗi vài lần nên có thể bạn đã gặp lỗi ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. |
-| Key AI chung bị từ chối hoặc hết hạn mức | Chào bạn, phần AI của Bridge Tools đang trục trặc từ {giờ} ngày {ngày} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI. |
+| Nhiều đợt kết thúc trong hôm nay, không còn đợt nào diễn ra | Chào bạn, hôm nay 30/12 Jira lỗi vài lần nên có thể bạn đã gặp lỗi ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. |
+| Key AI chung bị từ chối, thiếu quyền (`access_denied`) hoặc hết hạn mức | Chào bạn, phần AI của Bridge Tools đang trục trặc từ {giờ} ngày {ngày} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI. |
 | AI chậm (`timeout`) | Chào bạn, AI đang trả lời chậm từ {giờ} ngày {ngày} nên phần dịch và soạn nháp có thể báo lỗi. Đây không phải lỗi của bạn. Bạn chờ vài phút rồi thử lại nhé. |
 | Vấn đề riêng | Chào nam-tran, mình thấy ngày 30/12 bạn gặp lỗi "Jira không tìm thấy ticket" 3 lần ở Worklog Assistant. Bạn có đang vướng không? Nhắn mình qua chat nếu cần giúp nhé. |
 | Vấn đề riêng về token Jira | thêm trước câu cuối: Nếu Jira không nhận token, bạn tạo token mới rồi dán lại ở trang Kết nối Jira. |
 | Vấn đề riêng, mã lạ | bỏ phần trong ngoặc kép: "…bạn gặp lỗi 3 lần ở…" |
+| Lỗi hệ ngoài lẻ tẻ, một người | Chào an-pham, ngày 30/12 bạn gặp lỗi "Jira không trả lời kịp" ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. (mã lạ: "bạn gặp lỗi ở …") |
+| Như trên, thử lại cũng vô ích | câu cuối thành: Bạn không cần làm gì, mình đang xử lý. |
 | Lỗi của app, một người | Chào thao-vy, ngày 30/12 bạn gặp lỗi ở Todo. Đây là lỗi của app, không phải do bạn, mình đang nhờ sửa. Bạn thử tải lại trang giúp mình nhé. |
 
 ### `data-testid`

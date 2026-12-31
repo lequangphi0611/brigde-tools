@@ -5,8 +5,6 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { PageLayout, TopbarTitle } from "../../../shared/ui/PageLayout.tsx";
 import { PageMessage } from "../../../shared/ui/PageMessage.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
-import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
-import { tools as registry } from "../../tool-registry.ts";
 import { messagePrefillState } from "../messages/prefill.ts";
 import ops from "../Operations.module.css";
 import type { PersonErrorDto, PersonErrorsDto } from "./api.ts";
@@ -15,14 +13,14 @@ import { errorsCopy } from "./errors-copy.ts";
 import styles from "./Errors.module.css";
 import { LoadState } from "./LoadState.tsx";
 import { personMessage } from "./message-body.ts";
-import { canMessage, personAdvice, personGroups, personSummary, type PersonGroup } from "./person-logic.ts";
+import { canMessage, personAdvice, personGroups, personSummary, personTitle, type PersonGroup } from "./person-logic.ts";
 import { rememberViewed } from "./return-focus.ts";
 import { clockText, timeOf } from "./time-text.ts";
+import { toolName } from "./tool-name.ts";
 import { usePersonErrors } from "./use-errors.ts";
 
 const route = getRouteApi("/admin/errors/$userId");
 const copy = errorsCopy.person;
-const toolName = (id: string): string => (id === "app" ? "Toàn app" : toolDisplayName(registry, id));
 
 /** `/admin/errors/$userId` (225): từng lần lỗi hôm nay của một người, cạnh lúc hệ ngoài lỗi. */
 export function PersonErrorsPage() {
@@ -32,6 +30,13 @@ export function PersonErrorsPage() {
   const title = useRef<HTMLHeadingElement>(null);
   const focused = useRef<string | null>(null);
   const data = query.data?.kind === "ok" ? query.data.data : null;
+  const notFound = query.data?.kind === "not_found" && !query.isError;
+  const missing = useRef<HTMLDivElement>(null);
+  const retried = useRef(false);
+  // Thử lại mà không còn người này: nút vừa biến mất, đưa focus vào thông báo.
+  useEffect(() => {
+    if (notFound && retried.current) missing.current?.focus();
+  }, [notFound]);
   // Mở trang: focus vào tiêu đề, khi đã biết tên người.
   useEffect(() => {
     if (data === null || focused.current === userId) return;
@@ -53,19 +58,28 @@ export function PersonErrorsPage() {
       <span className={ops.muted} aria-hidden="true">
         /
       </span>
-      {data !== null ? <TopbarTitle titleRef={title}>{copy.title(data.person.username)}</TopbarTitle> : null}
+      {notFound ? null : <TopbarTitle titleRef={title}>{personTitle(data)}</TopbarTitle>}
     </>
   );
   return (
     <PageLayout topbar={trail} data-testid="person-errors-page">
       {data !== null ? (
         <Person data={data} refreshError={query.isError} />
-      ) : query.data?.kind === "not_found" && !query.isError ? (
-        <PageMessage title={copy.notFoundTitle} testId="person-errors-not-found" action={<Link to="/admin/errors">{copy.back}</Link>}>
-          <p>{copy.notFoundBody}</p>
-        </PageMessage>
+      ) : notFound ? (
+        <div ref={missing} tabIndex={-1}>
+          <PageMessage title={copy.notFoundTitle} testId="person-errors-not-found" action={<Link to="/admin/errors">{copy.back}</Link>}>
+            <p>{copy.notFoundBody}</p>
+          </PageMessage>
+        </div>
       ) : (
-        <LoadState testId="person-errors" failed={query.isError} onRetry={() => void query.refetch()} />
+        <LoadState
+          testId="person-errors"
+          failed={query.isError}
+          onRetry={() => {
+            retried.current = true;
+            void query.refetch();
+          }}
+        />
       )}
     </PageLayout>
   );
@@ -161,7 +175,7 @@ function Group({ group, today, label }: { readonly group: PersonGroup; readonly 
 
 function Line({ row }: { readonly row: PersonErrorDto }) {
   const [first, last] = [timeOf(row.firstAt), timeOf(row.lastAt)];
-  const label = codeLabel(row.code, row.kind);
+  const label = codeLabel(row.code, row.kind, row.tool);
   const note = codeNote(row.code, row.source);
   return (
     <tr data-testid="person-error" data-code={row.code} data-outage={row.outage ?? "none"}>

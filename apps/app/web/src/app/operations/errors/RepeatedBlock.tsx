@@ -1,8 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
-import { tools as registry } from "../../tool-registry.ts";
 import ops from "../Operations.module.css";
 import type { RepeatedErrorDto } from "./api.ts";
 import { codeLabel } from "./code-labels.ts";
@@ -10,6 +8,7 @@ import { errorsCopy } from "./errors-copy.ts";
 import { reasonOf } from "./errors-logic.ts";
 import styles from "./Errors.module.css";
 import { timeOf } from "./time-text.ts";
+import { toolName } from "./tool-name.ts";
 
 const copy = errorsCopy.repeated;
 const SHOWN = 10;
@@ -65,7 +64,7 @@ export function RepeatedBlock({ rows }: { readonly rows: readonly RepeatedErrorD
 function Row({ row }: { readonly row: RepeatedErrorDto }) {
   const { person, code } = row;
   const reason = reasonOf(row);
-  const label = codeLabel(code, row.kind);
+  const label = codeLabel(code, row.kind, row.tool);
   return (
     <tr data-testid="errors-repeated-row" data-user-id={person.userId} data-code={code}>
       <th scope="row" className={`${ops.name} t-body-strong`}>
@@ -73,7 +72,7 @@ function Row({ row }: { readonly row: RepeatedErrorDto }) {
       </th>
       <td className={ops.cell}>
         <span className={`${ops.toolLabel} t-meta`}>{copy.columns.tool}</span>
-        <span className={ops.value}>{toolDisplayName(registry, row.tool)}</span>
+        <span className={ops.value}>{toolName(row.tool)}</span>
       </td>
       <td className={ops.cell}>
         <span className={`${ops.toolLabel} t-meta`}>{copy.columns.error}</span>
@@ -89,7 +88,7 @@ function Row({ row }: { readonly row: RepeatedErrorDto }) {
           <span className={`${ops.block} ${ops.muted} t-meta`}>{reason.sub}</span>
         </span>
       </td>
-      <td className={styles.linkCell}>
+      <td>
         <Link to="/admin/errors/$userId" params={{ userId: String(person.userId) }} className="t-ui" data-testid="errors-person-open" data-user-id={person.userId} aria-label={copy.openLabel(person.username)}>
           {copy.open}
         </Link>

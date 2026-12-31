@@ -116,6 +116,10 @@ export const errorsCopy = {
 
   person: {
     title: (name: string) => `Lỗi của ${name} hôm nay`,
+    unknownTitle: "Lỗi của một người",
+    unsureSome: (name: string, k: number, n: number, service: string) => `Chưa chắc ${name} làm sai: ${k} trong ${n} lần lỗi hôm nay trùng lúc ${service} lỗi, còn lại không phải do ${name}`,
+    outsideRetry: (name: string) => `Lỗi của hệ ngoài, chưa thành sự cố. Có thể nhắn ${name} thử lại.`,
+    outsideBlocked: (name: string) => `Lỗi của hệ ngoài, ${name} thử lại cũng chưa được. Cần admin xử lý trước.`,
     unsureAll: (name: string, n: number, services: string) => `Chưa chắc ${name} làm sai: cả ${n} lần lỗi hôm nay đều trùng lúc ${services} lỗi`,
     unsureOne: (name: string, services: string) => `Chưa chắc ${name} làm sai: lần lỗi hôm nay trùng lúc ${services} lỗi`,
     notTheirs: (name: string, n: number) => (n === 1 ? `Lần lỗi hôm nay không phải do ${name}` : `Cả ${n} lần lỗi hôm nay đều không phải do ${name}`),
@@ -128,6 +132,7 @@ export const errorsCopy = {
     retry: (name: string) => `Có thể nhắn ${name} thử lại.`,
     ownLater: (service: string, name: string) => `Khi ${service} chạy lại mà ${name} vẫn gặp lỗi này thì mới là vấn đề riêng.`,
     askAbout: (name: string, tool: string) => `Nên hỏi ${name} đang vướng gì ở ${tool}.`,
+    restDuring: (n: number, rest: boolean, service: string) => `${n} lần ${rest ? "còn lại " : ""}trùng lúc ${service} lỗi, không cần hỏi về phần đó.`,
     appOnly: "Lỗi của app thì cần người viết app sửa. Chép lỗi ở trang Lỗi, mục Lỗi của app.",
     locked: "Tài khoản này đang khoá nên không nhận được tin.",
     self: "Đây là tài khoản của bạn.",
