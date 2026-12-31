@@ -297,7 +297,9 @@ Ghép theo thứ tự bảng, cách nhau một dấu cách. Chính admin và tà
 |---|---|
 | Một hệ đang lỗi, `directPeople` ≥ 2, có người nhận | Nên báo 11 người đang bị Jira ảnh hưởng. |
 | Nhiều hệ đang lỗi | Nên báo những người đang bị Jira và AI ảnh hưởng. |
-| Sự cố AI hôm nay có mã đầu là `ai_failed:key_rejected` | Cần kiểm tra key AI chung. |
+| Sự cố AI hôm nay có mã đầu là `ai_failed:key_rejected` hay `access_denied` | Cần kiểm tra key AI chung. |
+| Sự cố GitHub hôm nay có mã đầu là `not_authenticated` hay `scope_missing` (kể cả toàn việc nền) | Cần kiểm tra tài khoản GitHub chung. |
+| Như trên, mã đầu là `gh_not_found` | Cần cài lại công cụ gh trên máy chạy app. |
 | `repeated` có `kind=input`, `outage=null`, `othersToday=0`, `duringOutage=0`, 1–3 người | Nên hỏi thăm nam-tran. (nhiều người thì cách nhau dấu phẩy) |
 | Như trên, từ 4 người | Nên hỏi thăm 5 người gặp lỗi riêng. |
 | Không có gì | Chưa có ai cần nhắn ngay. |
@@ -321,7 +323,10 @@ Mỗi hệ hiện tối đa 3 sự cố gần nhất. Nút "Báo N người" ch�
 | Đã qua | Lỗi từ 16:20 tới 17:11. Từ đó chưa ai gặp lại, nhưng app không biết chắc Jira đã chạy lại chưa. |
 | Không có sự cố, có người gặp | Lẻ tẻ, chưa thành sự cố. Chưa cần báo ai. |
 | Không có sự cố, chỉ việc nền | Chưa thành sự cố. |
-| `ai_failed:key_rejected` | Key AI chung bị từ chối: thay key ở [Cài đặt AI]. (link `/admin/ai-settings`) |
+| `ai_failed:key_rejected`, `access_denied` | Key AI chung bị từ chối: thay key ở [Cài đặt AI]. (link `/admin/ai-settings`) |
+| `github_failed:not_authenticated` | GitHub CLI trên máy chạy app chưa đăng nhập. Đăng nhập lại trên máy đó. |
+| `github_failed:scope_missing` | Token của GitHub CLI trên máy chạy app thiếu quyền. Cấp lại quyền trên máy đó. |
+| `github_failed:gh_not_found` | Máy chạy app chưa cài GitHub CLI. Cài, đăng nhập rồi khởi động lại app. |
 | `ai_failed:timeout` | AI trả lời quá lâu, không phải do key. |
 | Hệ ngoài, có việc nền | 12 lần là việc app tự chạy, không biết ai bị ảnh hưởng. / Cả 96 lần là việc app tự chạy, không biết ai bị ảnh hưởng. |
 | `input` | Nhập chưa đúng, dữ liệu vừa đổi, hoặc token của họ hết hạn. |
@@ -408,7 +413,8 @@ Lời khuyên và tin gợi ý nói về cùng một sự cố: đang diễn ra 
 | Trùng hết, 1 sự cố, lỗi đầu sau giờ bắt đầu | Trước 16:20 hoa-le không gặp lỗi nào hôm nay. |
 | Sự cố đang diễn ra (sự cố chỉ có một người thì bỏ câu này) | hoa-le nằm trong 11 người bị Jira ảnh hưởng. Đã báo cả nhóm thì không cần nhắn riêng. |
 | Sự cố đã qua | Có thể nhắn hoa-le thử lại. |
-| Sau một trong hai câu trên | Khi Jira chạy lại mà hoa-le vẫn gặp lỗi này thì mới là vấn đề riêng. |
+| Sự cố có mã đầu là key AI chung (`key_rejected`, `access_denied`, `rate_limited`) hay `not_authenticated`, `scope_missing`, `gh_not_found` | Bỏ câu "Có thể nhắn … thử lại.", thêm: Cần admin xử lý trước. |
+| Mọi trường hợp lời khuyên về sự cố (đứng được một mình, kể cả khi không có hai câu trên) | Khi Jira chạy lại mà hoa-le vẫn gặp lỗi này thì mới là vấn đề riêng. |
 | Có lỗi riêng | Nên hỏi nam-tran đang vướng gì ở Worklog Assistant. (tool nhiều lần nhất) |
 | Có lỗi riêng và lần trùng sự cố, thêm sau câu trên | 2 lần còn lại trùng lúc Jira lỗi, không cần hỏi về phần đó. (còn lỗi app hay lỗi hệ ngoài lẻ tẻ thì bỏ chữ "còn lại"; nhiều hệ hoặc không rõ hệ: "một hệ ngoài") |
 | Chỉ lỗi hệ ngoài lẻ tẻ (không sự cố, không lỗi `input`), có hay không kèm lỗi app | Lỗi của hệ ngoài, chưa thành sự cố. Có thể nhắn hoa-le thử lại. (có lỗi app thì thêm câu "Chỉ lỗi của app") |
@@ -504,7 +510,8 @@ Mức Quan trọng, sửa được. Người nhận của "Báo N người" là 
 | GitHub, Slack đang lỗi | Chào bạn, GitHub đang lỗi từ {giờ} ngày {ngày} nên Issue Translator có thể báo lỗi. Đây không phải lỗi của bạn. Lát nữa bạn thử lại nhé. (Slack → Slack Catchup) |
 | Hệ ngoài đã qua | Chào bạn, từ 16:20 tới 17:11 ngày 30/12 Jira bị lỗi nên có thể bạn đã gặp lỗi ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. |
 | Nhiều đợt kết thúc trong hôm nay, không còn đợt nào diễn ra | Chào bạn, hôm nay 30/12 Jira lỗi vài lần nên có thể bạn đã gặp lỗi ở Worklog Assistant. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé. |
-| Key AI chung bị từ chối, thiếu quyền (`access_denied`) hoặc hết hạn mức | Chào bạn, phần AI của Bridge Tools đang trục trặc từ {giờ} ngày {ngày} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI. |
+| Key AI chung bị từ chối, thiếu quyền (`access_denied`) hoặc hết hạn mức; sự cố đang diễn ra hay đã qua đều dùng câu này | Chào bạn, phần AI của Bridge Tools đang trục trặc từ {giờ} ngày {ngày} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI. |
+| Sự cố GitHub có mã đầu là `not_authenticated`, `scope_missing`, `gh_not_found`; đang diễn ra hay đã qua | Chào bạn, phần GitHub của Bridge Tools đang trục trặc từ {giờ} ngày {ngày}. Đây không phải lỗi của bạn. Bạn không cần làm gì, mình đang xử lý. |
 | AI chậm (`timeout`) | Chào bạn, AI đang trả lời chậm từ {giờ} ngày {ngày} nên phần dịch và soạn nháp có thể báo lỗi. Đây không phải lỗi của bạn. Bạn chờ vài phút rồi thử lại nhé. |
 | Vấn đề riêng | Chào nam-tran, mình thấy ngày 30/12 bạn gặp lỗi "Jira không tìm thấy ticket" 3 lần ở Worklog Assistant. Bạn có đang vướng không? Nhắn mình qua chat nếu cần giúp nhé. |
 | Vấn đề riêng về token Jira | thêm trước câu cuối: Nếu Jira không nhận token, bạn tạo token mới rồi dán lại ở trang Kết nối Jira. |

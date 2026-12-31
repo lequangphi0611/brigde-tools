@@ -88,7 +88,7 @@ function Row({ row }: { readonly row: RepeatedErrorDto }) {
           <span className={`${ops.block} ${ops.muted} t-meta`}>{reason.sub}</span>
         </span>
       </td>
-      <td>
+      <td className={styles.linkCell}>
         <Link to="/admin/errors/$userId" params={{ userId: String(person.userId) }} className="t-ui" data-testid="errors-person-open" data-user-id={person.userId} aria-label={copy.openLabel(person.username)}>
           {copy.open}
         </Link>

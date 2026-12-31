@@ -2,13 +2,12 @@
 import type { OutageDto, PersonErrorDto, PersonErrorsDto, Service } from "./api.ts";
 import { codeLabel } from "./code-labels.ts";
 import { errorsCopy } from "./errors-copy.ts";
-import { joinNames, KEY_REJECTED, placeName, type ToolName } from "./errors-logic.ts";
+import { GITHUB_SETUP, joinNames, KEY_PROBLEMS, placeName, type ToolName } from "./errors-logic.ts";
 import { dayMonth, timeOf, vnDay } from "./time-text.ts";
 
 const SERVICE_TOOL: Readonly<Record<Exclude<Service, "ai">, string>> = { github: "Issue Translator", jira: "Worklog Assistant", slack: "Slack Catchup" };
-const KEY_PROBLEMS = new Set([KEY_REJECTED, "ai_failed:rate_limited", "ai_failed:access_denied"]);
 /** Lỗi hệ ngoài mà người dùng thử lại cũng không được: key chung, board hay tài khoản GitHub chung. */
-const RETRY_USELESS = new Set([...KEY_PROBLEMS, ...["project_not_found", "scope_missing", "not_authenticated", "gh_not_found"].map((r) => `github_failed:${r}`)]);
+const RETRY_USELESS = new Set([...KEY_PROBLEMS, ...GITHUB_SETUP, "github_failed:project_not_found"]);
 const TOKEN_LABEL = codeLabel("jira_check_failed:unauthorized", "input", "worklog-assistant");
 
 /** Sự cố nói tới khi có nhiều: đang diễn ra trước, rồi nhiều lần hỏng nhất; bằng nhau thì đợt đứng trước (gần nhất). */
@@ -17,14 +16,19 @@ export const pickOutage = (outages: readonly OutageDto[]): OutageDto | undefined
 
 /**
  * Tin cho một hệ ngoài. `outages` là các đợt của hệ đó, gần nhất trước (không rỗng); `aiTools` là tên tool đã gặp lỗi AI.
- * Còn đợt đang diễn ra thì nói về đợt đó.
+ * Còn đợt đang diễn ra thì nói về đợt đó. Xét mã trước: key chung hay tài khoản GitHub chung thì đã qua hay chưa cũng nói như nhau.
  */
 export function outageMessage(service: Service, outages: readonly OutageDto[], today: string, aiTools: readonly string[]): string {
   const name = errorsCopy.services[service];
   const tool = service === "ai" ? joinNames(aiTools) || "Bridge Tools" : SERVICE_TOOL[service];
   const picked = pickOutage(outages)!;
-  const ongoing = picked.ongoing ? picked : undefined;
-  if (ongoing === undefined) {
+  const code = picked.codes[0]?.code ?? "";
+  const since = `từ ${timeOf(picked.from)} ngày ${dayMonth(vnDay(picked.from))}`;
+  if (KEY_PROBLEMS.has(code)) {
+    return `Chào bạn, phần AI của Bridge Tools đang trục trặc ${since} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI.`;
+  }
+  if (GITHUB_SETUP.has(code)) return `Chào bạn, phần GitHub của Bridge Tools đang trục trặc ${since}. Đây không phải lỗi của bạn. Bạn không cần làm gì, mình đang xử lý.`;
+  if (!picked.ongoing) {
     const after = `nên có thể bạn đã gặp lỗi ở ${tool}. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé.`;
     const endedToday = outages.filter((o) => vnDay(o.to) === today);
     if (endedToday.length > 1) return `Chào bạn, hôm nay ${dayMonth(today)} ${name} lỗi vài lần ${after}`;
@@ -32,11 +36,6 @@ export function outageMessage(service: Service, outages: readonly OutageDto[], t
     const [fromDay, toDay] = [dayMonth(vnDay(from)), dayMonth(vnDay(to))];
     const span = fromDay === toDay ? `từ ${timeOf(from)} tới ${timeOf(to)} ngày ${toDay}` : `từ ${timeOf(from)} ngày ${fromDay} tới ${timeOf(to)} ngày ${toDay}`;
     return `Chào bạn, ${span} ${name} bị lỗi ${after}`;
-  }
-  const since = `từ ${timeOf(ongoing.from)} ngày ${dayMonth(vnDay(ongoing.from))}`;
-  const code = service === "ai" ? ongoing.codes[0]?.code : undefined;
-  if (code !== undefined && KEY_PROBLEMS.has(code)) {
-    return `Chào bạn, phần AI của Bridge Tools đang trục trặc ${since} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI.`;
   }
   if (code === "ai_failed:timeout") {
     return `Chào bạn, AI đang trả lời chậm ${since} nên phần dịch và soạn nháp có thể báo lỗi. Đây không phải lỗi của bạn. Bạn chờ vài phút rồi thử lại nhé.`;

@@ -1,7 +1,7 @@
 /** Trang lỗi của một người (225 AC-12): câu kết luận, lời khuyên, gom từng lần theo sự cố. */
 import type { OutageDto, PersonErrorDto, PersonErrorsDto } from "./api.ts";
 import { errorsCopy } from "./errors-copy.ts";
-import { joinNames, placeName, type ToolName } from "./errors-logic.ts";
+import { joinNames, needsAdmin, placeName, type ToolName } from "./errors-logic.ts";
 import { mostFrequent, pickOutage, scatteredOutside } from "./message-body.ts";
 import { clockText, vnDay } from "./time-text.ts";
 
@@ -58,10 +58,13 @@ export function personAdvice(data: PersonErrorsDto, viewer: string | null, toolN
     if (duringOutage === total && outages.length === 1 && vnDay(outage.from) === today && errors[0]!.firstAt >= outage.from) {
       lines.push(copy.quietBefore(clockText(outage.from, today), name));
     }
+    const admin = needsAdmin(outage);
     if (blocked === null) {
-      if (!outage.ongoing) lines.push(copy.retry(name));
-      else if (outage.people.length > 1) lines.push(copy.inGroup(name, outage.people.length, service));
+      if (outage.ongoing) {
+        if (outage.people.length > 1) lines.push(copy.inGroup(name, outage.people.length, service));
+      } else if (!admin) lines.push(copy.retry(name));
     }
+    if (admin) lines.push(copy.needsAdmin);
     lines.push(copy.ownLater(service, name));
   } else if (scattered !== null) {
     if (scattered.useless) lines.push(copy.outsideBlocked(name));

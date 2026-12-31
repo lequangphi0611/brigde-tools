@@ -27,6 +27,8 @@ describe("câu kết luận của một người (225 AC-12)", () => {
   });
 });
 
+const ADMIN_CODES = ["ai_failed:key_rejected", "ai_failed:rate_limited", "ai_failed:access_denied", "github_failed:not_authenticated", "github_failed:scope_missing", "github_failed:gh_not_found"];
+
 describe("lời khuyên", () => {
   const advice = (data: ReturnType<typeof personErrors>, viewer = "admin") => personAdvice(data, viewer, toolName);
   it("sự cố đang diễn ra và đã qua", () => {
@@ -51,7 +53,20 @@ describe("lời khuyên", () => {
     expect(personMessage(data, toolName)).toContain("Jira đang lỗi");
     const bothPast = personErrors([row({ outage: "ai" }), row({ count: 5 })], { outages: [outage({ ongoing: false, failures: 2 }), past] });
     expect(advice(bothPast).join(" ")).toContain("Khi AI chạy lại");
-    expect(personMessage(bothPast, toolName)).toContain("AI bị lỗi");  });
+    expect(personMessage(bothPast, toolName)).toContain("AI bị lỗi");
+  });
+  it("sự cố do key AI chung hay tài khoản GitHub chung: không khuyên thử lại, cần admin", () => {
+    for (const code of ADMIN_CODES) {
+      const service = code.startsWith("ai_") ? "ai" : "github";
+      for (const ongoing of [true, false]) {
+        const data = personErrors([row({ outage: service })], { outages: [outage({ service, ongoing, codes: [{ code, count: 3 }], people: [who("hoa", 1)] })] });
+        const lines = advice(data);
+        expect([code, lines]).toEqual([code, expect.arrayContaining(["Cần admin xử lý trước."])]);
+        expect(lines.join(" ")).not.toContain("thử lại");
+        expect(advice(data, "hoa")).toContain("Cần admin xử lý trước.");
+      }
+    }
+  });
   it("lỗi có trước giờ sự cố, hay sự cố từ hôm qua, thì không nói trước đó không gặp gì", () => {
     expect(advice(personErrors([row({ firstAt: at("16:10") })]))[0]).toContain("nằm trong");
     expect(advice(personErrors([row()], { outages: [outage({ from: at("23:50", "2026-12-29") })] }))[0]).toContain("nằm trong");
@@ -119,6 +134,17 @@ describe("tin gợi ý (225 AC-13)", () => {
     expect(msg("ai", code("ai_failed:access_denied"))).toBe(key);
     expect(msg("ai", code("ai_failed:timeout"))).toBe(HELLO + "AI đang trả lời chậm từ 16:20 ngày 30/12 nên phần dịch và soạn nháp có thể báo lỗi. Đây không phải lỗi của bạn. Bạn chờ vài phút rồi thử lại nhé.");
     expect(msg("ai", code("ai_failed:unreachable"))).toBe(HELLO + "AI đang lỗi từ 16:20 ngày 30/12 nên Issue Translator có thể báo lỗi. Đây không phải lỗi của bạn. Lát nữa bạn thử lại nhé.");
+  });
+  it("key AI chung đã qua vẫn nói như đang lỗi, vì key có thể vẫn hỏng", () => {
+    for (const c of ["ai_failed:key_rejected", "ai_failed:rate_limited", "ai_failed:access_denied"]) {
+      expect(msg("ai", { ongoing: false, codes: [{ code: c, count: 2 }] })).toBe(msg("ai", { codes: [{ code: c, count: 2 }] }));
+    }
+  });
+  it("tài khoản GitHub chung hay gh trên máy: không bảo thử lại, đang lỗi hay đã qua", () => {
+    const text = HELLO + "phần GitHub của Bridge Tools đang trục trặc từ 16:20 ngày 30/12. Đây không phải lỗi của bạn. Bạn không cần làm gì, mình đang xử lý.";
+    for (const reason of ["not_authenticated", "scope_missing", "gh_not_found"]) {
+      for (const ongoing of [true, false]) expect(msg("github", { ongoing, codes: [{ code: `github_failed:${reason}`, count: 2 }] })).toBe(text);
+    }
   });
   it("một người: lỗi riêng trước, kèm câu token và mã lạ", () => {
     const of = (rows: Parameters<typeof personErrors>[0]) => personMessage(personErrors(rows), toolName);

@@ -42,6 +42,15 @@ describe("câu có nên nhắn ai", () => {
   it("nhiều hệ cùng đang lỗi, rồi key AI chung", () => {
     expect(adviceText(overview({ sources: [source(), ai], outages: [outage(), aiOutage] }), "admin")).toBe("Nên báo những người đang bị Jira và AI ảnh hưởng. Cần kiểm tra key AI chung.");
   });
+  it("tài khoản GitHub chung, gh trên máy, key AI thiếu quyền: nhắc kiểm tra, kể cả toàn việc nền", () => {
+    const background = (code: string, service: "github" | "ai" = "github") =>
+      adviceText(overview({ sources: [source({ source: service, people: [], unattributed: 3 })], outages: [outage({ service, ongoing: false, people: [], directPeople: 0, unattributed: 3, codes: [{ code, count: 3 }] })] }), "admin");
+    expect(background("github_failed:not_authenticated")).toBe("Cần kiểm tra tài khoản GitHub chung.");
+    expect(background("github_failed:scope_missing")).toBe("Cần kiểm tra tài khoản GitHub chung.");
+    expect(background("github_failed:gh_not_found")).toBe("Cần cài lại công cụ gh trên máy chạy app.");
+    expect(background("ai_failed:access_denied", "ai")).toBe("Cần kiểm tra key AI chung.");
+    expect(background("github_failed:timeout")).toBe("Chưa có ai cần nhắn ngay.");
+  });
   it("sự cố đã qua, ít người tự gặp, hay không còn người nhận thì không bảo báo", () => {
     for (const o of [outage({ ongoing: false }), outage({ directPeople: 1 })]) expect(adviceText(overview({ outages: [o] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");
     expect(adviceText(overview({ sources: [source({ people: [who("admin", 9)] })] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");
@@ -97,6 +106,14 @@ describe("cột Nên làm gì", () => {
     expect(of("ai_failed:key_rejected")[1]).toMatchObject({ fixLink: true });
     expect(of("ai_failed:timeout").map((l) => l.text)).toContain("AI trả lời quá lâu, không phải do key.");
     expect(of("ai_failed:key_rejected", "input").map((l) => l.text)).not.toContain("Key AI chung bị từ chối: thay key ở ");
+  });
+  it("GitHub: thêm việc cần làm với tài khoản chung và gh; AI thiếu quyền dùng chung câu key", () => {
+    const of = (name: "github" | "ai", code: string) => lines(source({ source: name, errors: [group({ code })] }), { outages: [] }).slice(1);
+    expect(of("github", "github_failed:not_authenticated")).toEqual(["GitHub CLI trên máy chạy app chưa đăng nhập. Đăng nhập lại trên máy đó."]);
+    expect(of("github", "github_failed:scope_missing")).toEqual(["Token của GitHub CLI trên máy chạy app thiếu quyền. Cấp lại quyền trên máy đó."]);
+    expect(of("github", "github_failed:gh_not_found")).toEqual(["Máy chạy app chưa cài GitHub CLI. Cài, đăng nhập rồi khởi động lại app."]);
+    expect(of("github", "github_failed:timeout")).toEqual([]);
+    expect(of("ai", "ai_failed:access_denied")).toEqual(["Key AI chung bị từ chối: thay key ở "]);
   });
   it("thao tác bị từ chối: theo danh sách lặp lại", () => {
     const input = source({ source: "input" });

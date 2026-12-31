@@ -1,5 +1,5 @@
 /** Luật chọn câu của trang Lỗi (225, mục UI). Thuần: giờ lấy từ dữ liệu server, tên tool do nơi gọi đưa vào. */
-import type { AffectedPersonDto, ErrorGroupDto, ErrorOverviewDto, ErrorSource, RepeatedErrorDto, Service, SourceErrorsDto } from "./api.ts";
+import type { AffectedPersonDto, ErrorGroupDto, ErrorOverviewDto, ErrorSource, OutageDto, RepeatedErrorDto, Service, SourceErrorsDto } from "./api.ts";
 import { codeLabel, codeNote } from "./code-labels.ts";
 import { errorsCopy as copy } from "./errors-copy.ts";
 import { clockText, fullDay, timeOf } from "./time-text.ts";
@@ -13,6 +13,18 @@ const MAX_OUTAGES_SHOWN = 3;
 /** Người hỏi thăm nêu tên tới ngần này; đông hơn thì đếm. */
 const MAX_ASK_NAMES = 3;
 export const KEY_REJECTED = "ai_failed:key_rejected";
+const KEY_DENIED = "ai_failed:access_denied";
+/** Key AI chung có vấn đề: chỉ admin sửa được, và sự cố đã qua chưa chắc là key đã ổn. */
+export const KEY_PROBLEMS: ReadonlySet<string> = new Set([KEY_REJECTED, KEY_DENIED, "ai_failed:rate_limited"]);
+const GH_MISSING = "github_failed:gh_not_found";
+const GH_SIGN_IN = ["github_failed:not_authenticated", "github_failed:scope_missing"];
+/** Tài khoản GitHub chung hay công cụ gh trên máy chạy app: chỉ admin sửa được. */
+export const GITHUB_SETUP: ReadonlySet<string> = new Set([...GH_SIGN_IN, GH_MISSING]);
+/** Sự cố (xét mã nhiều nhất) mà người dùng chờ hay thử lại cũng không hết. */
+export const needsAdmin = (outage: OutageDto): boolean => {
+  const code = outage.codes[0]?.code ?? "";
+  return KEY_PROBLEMS.has(code) || GITHUB_SETUP.has(code);
+};
 
 export const isService = (source: ErrorSource): source is Service => source !== "input" && source !== "app";
 
@@ -57,7 +69,10 @@ export function adviceText(overview: ErrorOverviewDto, viewer: string | null): s
   });
   if (hit.length === 1) sentences.push(copy.tellOne(hit[0]!.count, hit[0]!.service));
   else if (hit.length > 1) sentences.push(copy.tellMany(joinNames(hit.map((h) => h.service))));
-  if (overview.outages.some((o) => o.service === "ai" && o.codes[0]?.code === KEY_REJECTED)) sentences.push(copy.checkKey);
+  const topCodes = overview.outages.map((o) => o.codes[0]?.code ?? "");
+  if (topCodes.some((c) => c === KEY_REJECTED || c === KEY_DENIED)) sentences.push(copy.checkKey);
+  if (topCodes.some((c) => GH_SIGN_IN.includes(c))) sentences.push(copy.checkGithub);
+  if (topCodes.includes(GH_MISSING)) sentences.push(copy.installGh);
   const own = overview.repeated.filter((r) => r.kind === "input" && r.outage === null && r.othersToday === 0 && r.duringOutage === 0);
   const names = [...new Set(recipientsOf(own.map((r) => r.person), viewer).map((p) => p.username))];
   if (names.length > 0) sentences.push(names.length > MAX_ASK_NAMES ? copy.askCount(names.length) : copy.ask(names.join(", ")));
@@ -99,11 +114,10 @@ export function sourceLines(source: SourceErrorsDto, overview: ErrorOverviewDto)
     .slice(0, MAX_OUTAGES_SHOWN)
     .map((o) => ({ text: o.ongoing ? text.ongoing(at(o.from), at(o.to)) : text.past(at(o.from), at(o.to), copy.services[service]) }));
   if (lines.length === 0) lines.push({ text: source.people.length > 0 ? text.scattered : text.backgroundOnly });
-  if (service === "ai") {
-    const codes = new Set(source.errors.filter((e) => e.kind === "external").map((e) => e.code));
-    if (codes.has(KEY_REJECTED)) lines.push({ text: text.keyRejected, fixLink: true });
-    if (codes.has("ai_failed:timeout")) lines.push({ text: text.aiSlow });
-  }
+  const codes = new Set(source.errors.filter((e) => e.kind === "external").map((e) => e.code));
+  if (codes.has(KEY_REJECTED) || codes.has(KEY_DENIED)) lines.push({ text: text.keyRejected, fixLink: true });
+  if (codes.has("ai_failed:timeout")) lines.push({ text: text.aiSlow });
+  for (const [code, line] of Object.entries(text.github)) if (codes.has(code)) lines.push({ text: line });
   if (unattributed > 0) lines.push({ text: unattributed === today ? text.allBackground(unattributed) : text.background(unattributed) });
   return lines;
 }
