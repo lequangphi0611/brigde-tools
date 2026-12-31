@@ -63,13 +63,6 @@ Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nh�
 - 227f: "Dữ liệu của app có thể đã hỏng" đứng sau hệ ngoài và ổ đĩa trong nhóm Nên làm ngay (thứ tự của API).
 - 227f: trần bundle operations 204 → 211, worklog-assistant 305 → 306, css 37 → 38.
 - 234b: gồm cả trang Cần xử lý và tin hỏi thăm một người bị kẹt.
-- 234b: chỉ tính tin soạn từ nút Báo hoặc Soạn tin ở các trang vận hành. Tin gõ tay ở trang Nhắn tin không tính, dù nói về Jira.
-- 234b: đã gửi là đã báo, không đợi người nhận đọc. Tin đã thu hồi không tính, kể cả với người đã kịp đọc.
-- 234b: hệ ngoài hỏng thêm trong cùng đợt thì vẫn là đã báo; hỏng một đợt mới thì phải báo lại. Đã hỏi một người thì tính cho đúng lỗi đó, trong ngày đó.
-- 234b: báo hết mọi người rồi thì dòng ở Cần xử lý, mức và số ở menu vẫn giữ nguyên, vì hệ ngoài vẫn đang hỏng.
-- 234b: admin gửi tin mà chính họ cũng bị ảnh hưởng thì tính là đã biết, admin khác không bị nhắc báo cho họ.
-- 234b: hai admin cùng soạn một lúc vẫn gửi trùng được; server không chặn, thu hồi một bản.
-- 234b: tin hỏi thăm ở trang Mức sử dụng chưa có dấu "đã hỏi" (ngoài phạm vi story này).
 - E2e 145 AC-6 "Phiên hết hạn lúc đang lưu" đỏ 1 lần khi máy bận, chạy lại xanh; chưa rõ nguyên nhân.
 - Gộp `main` (2026-12-31): nâng trần bundle theo tổng phần tăng của hai nhánh (shared 162, admin 210, identity 180, operations 194, css 37). Trang Lỗi thêm câu chữ cho 5 mã lỗi của phần tự log.
 - E2e 220 AC-9 "đăng nhập không tính" (dòng 213) chập chờn: đọc danh sách tín hiệu trước khi sự kiện của Playwright kịp tới; đỏ 1 lần trong bộ đầy đủ, chạy lại 83 lần đều xanh. Đề xuất đổi sang `expect.poll`, phải khoá lại.
@@ -98,6 +91,15 @@ Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nh�
 
 ## User đã duyệt
 - 227f, dùng thử (2026-12-31): cửa sổ thấp (khoảng 600px) thì số ở mục Cần xử lý nằm dưới mép menu, trang chủ không cho thấy có việc gấp. Thêm dấu ở đầu menu, chỉ khi `severe` > 0, làm cùng 234f. Kiểu dấu và chỗ đặt do bước design của 234f chốt.
+
+234, phần `b`: user duyệt cả 7 điểm dưới đây (2026-12-31: "Giữ cả bảy"). Đổi điểm nào thì phải hỏi lại.
+- 234: chỉ tính tin soạn từ nút Báo hoặc Soạn tin ở các trang vận hành. Tin gõ tay ở trang Nhắn tin không tính, dù nói về Jira.
+- 234: đã gửi là đã báo, không đợi người nhận đọc. Tin đã thu hồi không tính, kể cả với người đã kịp đọc.
+- 234: hệ ngoài hỏng thêm trong cùng đợt thì vẫn là đã báo; hỏng một đợt mới thì phải báo lại. Đã hỏi một người thì tính cho đúng lỗi đó, trong ngày đó.
+- 234: báo hết mọi người rồi thì dòng ở Cần xử lý, mức và số ở menu vẫn giữ nguyên, vì hệ ngoài vẫn đang hỏng.
+- 234: admin gửi tin mà chính họ cũng bị ảnh hưởng thì tính là đã biết, admin khác không bị nhắc báo cho họ.
+- 234: hai admin cùng soạn một lúc vẫn gửi trùng được; server không chặn, thu hồi một bản.
+- 234: tin hỏi thăm ở trang Mức sử dụng chưa có dấu "đã hỏi" (ngoài phạm vi story này).
 
 233, phần `b`: user duyệt cả 5 điểm dưới đây (2026-12-30: "Giữ cả năm"). Đổi điểm nào thì phải hỏi lại.
 - 233: tin thu hồi biến mất với mọi người nhận, kể cả người đã đọc, và không để lại dòng "đã thu hồi". Người đã đọc tin sai không được báo; admin phải gửi tin đính chính.

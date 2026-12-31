@@ -203,3 +203,4 @@ Không.
 | 4 Implement | 2026-12-31 | Orchestrator tự viết (không giao `implementer`): `about` ở Tin nhắn, migration 0064, port `ToldLog`, luật ở `domain/told.ts`. Không route mới, không route harness mới |
 | 6 Review phần b | 2026-12-31 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 1 should-fix (test chưa khoá đủ bốn hệ ngoài), 4 nit; thử 47 đột biến, 6 còn sống. Đã sửa cả 5 điểm; phần sửa orchestrator tự soát |
 | 5 Verify phần b | 2026-12-31 | Tại chỗ: typecheck, unit, khoá e2e, kiểm migration xanh; hai test `github-check` hết giờ khi máy chạy nhiều việc cùng lúc, chạy riêng thì xanh. e2e do CI của PR #60 chạy |
+| User duyệt | 2026-12-31 | Giữ nguyên cả 7 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
