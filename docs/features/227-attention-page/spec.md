@@ -280,8 +280,8 @@ T = chuyện gì, L = cần làm gì, V = vì sao, N = nút và đích. Giờ: "
   - `scope_missing`: "Token của GitHub CLI trên máy chạy app thiếu quyền. Cấp lại quyền trên máy đó."
   - `gh_not_found`: "Máy chạy app chưa cài GitHub CLI. Cài, đăng nhập rồi khởi động lại app."
 - **L, phần báo người** (N là số người còn lại sau khi bỏ mình và tài khoản khoá):
-  - N ≥ 1 và `directPeople` ≥ 2: "Chưa báo thì nên báo {N} người bị ảnh hưởng, để họ biết không phải lỗi của mình."
-  - N ≥ 1 và `directPeople` < 2: "Mới một người gặp: xem nguyên nhân trước rồi hãy quyết có báo không."
+  - N ≥ 1 và (`directPeople` ≥ 2 hoặc `unattributed` > 0, tức việc app tự chạy cũng hỏng nên không riêng ai): "Chưa báo thì nên báo {N} người bị ảnh hưởng, để họ biết không phải lỗi của mình."
+  - N ≥ 1, `directPeople` < 2 và `unattributed` = 0: "Mới một người gặp: xem nguyên nhân trước rồi hãy quyết có báo không."
   - N = 0: "Thử mở {Hệ} trên máy chạy app. Không vào được thì do {Hệ} hoặc do mạng." Riêng AI: "Xem nguyên nhân ở trang Lỗi."
   - Hai câu cuối bỏ đi nếu nguyên nhân đã có đích riêng (Cài đặt AI hoặc Tình trạng).
 - **V, câu 1:**
@@ -356,16 +356,16 @@ T = chuyện gì, L = cần làm gì, V = vì sao, N = nút và đích. Giờ: "
 - **Lỗi thường** (N: "Mở trang Lỗi" → `/admin/errors`):
   - T: "Lỗi “{nhãn}” lặp lại {n} lần hôm nay" hoặc "{k} lỗi của app lặp lại hôm nay, tổng cộng {n} lần"
   - L: "Cần người viết app sửa. Mở trang Lỗi, dòng Lỗi của app, để chép rồi gửi họ."
-  - V: "Ở {tool}." hoặc "“{nhãn}” {n} lần, …" (tối đa 3, rồi " và {k} lỗi khác"); "Lần cuối lúc {giờ}."; "Người gặp: {tối đa 5 tên}." hoặc "Đều là việc app tự chạy."; "Dòng này tự mất lúc nửa đêm, kể cả khi chưa sửa."
-- **`translate_failed:not_configured`** (N: "Mở Cài đặt AI" → `/admin/ai-settings`):
+  - V: "Ở {tool}." hoặc "“{nhãn}” {n} lần, …" (tối đa 3, rồi " và {k} lỗi khác"); "Lần cuối lúc {giờ}."; "Người gặp: {tối đa 5 tên}." hoặc "Không gắn với tài khoản nào."; "Dòng này tự mất lúc nửa đêm, kể cả khi chưa sửa."
+- **`translate_failed:not_configured`** (N: "Mở Cài đặt AI" → `/admin/ai-settings`, rồi "Mở Tình trạng" → `/status`; mã này cũng phát ra khi file cấu hình Claude CLI thiếu hoặc sai):
   - T: "Chưa cấu hình xong AI nên app chưa dịch được"
-  - L: "Điền cho đủ ở Cài đặt AI. Xong thì app tự dịch tiếp."
+  - L: "Điền cho đủ ở Cài đặt AI. Nếu dịch bằng Claude CLI thì xem khối Claude CLI ở trang Tình trạng. Xong thì app tự dịch tiếp."
   - V: "App thử {n} lần hôm nay đều không được, lần cuối lúc {giờ}. Cấu hình xong thì dòng này vẫn còn tới nửa đêm."
 - **`notice_failed`** (và `toast_failed`) (N: "Mở trang Lỗi"):
   - T: "Máy chạy app không hiện được thông báo"
   - L: "Xem thông báo của Windows có đang tắt trên máy đó không. Khi chưa sửa, việc nên làm ngay chỉ hiện ở trang này và ở số trên menu."
   - V: "Hỏng {n} lần hôm nay, lần cuối lúc {giờ}. Dòng này tự mất lúc nửa đêm, kể cả khi chưa sửa."
-- **Lẫn nhau:** ưu tiên lỗi thường, rồi cấu hình AI, rồi thông báo. Loại còn lại nối vào cuối L: "AI cũng chưa cấu hình xong nên app chưa dịch được." và "Máy chạy app cũng không hiện được thông báo." Nếu lỗi thường đi kèm cấu hình AI thì có thêm link "Mở Cài đặt AI".
+- **Lẫn nhau:** ưu tiên lỗi thường, rồi cấu hình AI, rồi thông báo. Loại còn lại nối vào cuối L: "AI cũng chưa cấu hình xong nên app chưa dịch được." và "Máy chạy app cũng không hiện được thông báo." Nếu lỗi thường đi kèm cấu hình AI thì có thêm link "Mở Tình trạng" (trang đó nói cả hai nguyên nhân).
 
 #### not_started, idle (N: "Mở trang Mức sử dụng" → `/admin/usage`)
 - **not_started:**

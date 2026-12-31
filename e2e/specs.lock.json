@@ -119,7 +119,7 @@
   "e2e/specs/224-usage-page.spec.ts": "4bf8f9a31c0cf7658b41725392131fa337330b0c45b0cee8ec04171dd2c41b79",
   "e2e/specs/225-errors-page.spec.ts": "4d9d1c92f6017b7f77fe41e9c3e70c58d948418dc63c962c182b5f6990af0e28",
   "e2e/specs/226-speed-page.spec.ts": "8c0b12c71efbd6cac11e3e197f7198e6a730891d8bb2ab16510d7e115983480f",
-  "e2e/specs/227-attention-page.spec.ts": "0be5150a832f4cbe91b8a7e5a892043276ab6895287bd5f920c0fabde7483453",
+  "e2e/specs/227-attention-page.spec.ts": "c5e43e48f270bc682ac2cbcd753ef221942f630e658c9a5705f436fde0beaef6",
   "e2e/specs/233-recall-message.spec.ts": "97df2a1af6ba2e3285b344facc9483141c528ac9abfc1415431e36569641e491",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

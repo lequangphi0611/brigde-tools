@@ -534,6 +534,11 @@ test("AC-10 Hệ ngoài: chỉ việc nền gặp, chỉ một người gặp, k
     links: [ERRORS_CAUSE],
   });
   await expect(messageButtons(page)).toHaveCount(1);
+
+  // Một người gặp trực tiếp nhưng việc app tự chạy cũng hỏng: không riêng ai, nên vẫn nên báo.
+  await show(page, [service("jira", { level: "now", outage: { people: [person(AN)], directPeople: 1, unattributed: 4 } })]);
+  await expect(todo(page, "service:jira")).toHaveText("Chưa báo thì nên báo 1 người bị ảnh hưởng, để họ biết không phải lỗi của mình.", T10);
+  await expect(messageButton(page, "jira")).toHaveText("Báo 1 người");
 });
 
 test("AC-10 Hệ ngoài: tài khoản khoá được nói rõ; tỷ lệ làm tròn bằng ngưỡng thì ghi hơn 5%", async ({ page }) => {
@@ -690,7 +695,7 @@ test("AC-10 Lỗi của app: nhiều lỗi, chưa cấu hình AI, không hiện 
   const fix = "Cần người viết app sửa. Mở trang Lỗi, dòng Lỗi của app, để chép rồi gửi họ.";
   await show(page, [appError([["render_failed", 9, "web", TODO], ["poll_failed", 7], ["auto_log_failed", 5], ["unhandled", 3]])]);
   await expectRow(page, "app_error", { title: "4 lỗi của app lặp lại hôm nay, tổng cộng 24 lần", todo: fix, links: [ERRORS] });
-  for (const text of ["“Màn hình không hiện được” 9 lần", "“App quét GitHub không trọn” 7 lần", "“App không tự log được theo lịch” 5 lần", "và 1 lỗi khác", "Lần cuối lúc 10:20.", "Đều là việc app tự chạy.", "Dòng này tự mất lúc nửa đêm, kể cả khi chưa sửa."]) {
+  for (const text of ["“Màn hình không hiện được” 9 lần", "“App quét GitHub không trọn” 7 lần", "“App không tự log được theo lịch” 5 lần", "và 1 lỗi khác", "Lần cuối lúc 10:20.", "Không gắn với tài khoản nào.", "Dòng này tự mất lúc nửa đêm, kể cả khi chưa sửa."]) {
     await expect(why(page, "app_error")).toContainText(text);
   }
   await expect(why(page, "app_error")).not.toContainText("App gặp lỗi ngoài dự tính");
@@ -698,9 +703,9 @@ test("AC-10 Lỗi của app: nhiều lỗi, chưa cấu hình AI, không hiện 
   await show(page, [appError([["translate_failed:not_configured", 6]])]);
   await expectRow(page, "app_error", {
     title: "Chưa cấu hình xong AI nên app chưa dịch được",
-    todo: "Điền cho đủ ở Cài đặt AI. Xong thì app tự dịch tiếp.",
+    todo: "Điền cho đủ ở Cài đặt AI. Nếu dịch bằng Claude CLI thì xem khối Claude CLI ở trang Tình trạng. Xong thì app tự dịch tiếp.",
     why: "App thử 6 lần hôm nay đều không được, lần cuối lúc 10:20. Cấu hình xong thì dòng này vẫn còn tới nửa đêm.",
-    links: [AI_SETTINGS],
+    links: [AI_SETTINGS, STATUS],
   });
   await expect(item(page, "app_error")).not.toContainText("app lỗi");
 
@@ -717,14 +722,14 @@ test("AC-10 Lỗi của app: nhiều lỗi, chưa cấu hình AI, không hiện 
   await show(page, [appError([["render_failed", 3, "web", TODO], ["translate_failed:not_configured", 6], ["notice_failed", 4]])]);
   await expect(todo(page, "app_error")).toHaveText(`${fix} AI cũng chưa cấu hình xong nên app chưa dịch được. Máy chạy app cũng không hiện được thông báo.`, T10);
   await expect(title(page, "app_error")).toContainText("Lỗi “Màn hình không hiện được” lặp lại");
-  await expect(links(page, "app_error")).toHaveText(["Mở trang Lỗi", "Mở Cài đặt AI"]);
-  await expect(links(page, "app_error").nth(1)).toHaveAttribute("href", "/admin/ai-settings");
+  await expect(links(page, "app_error")).toHaveText(["Mở trang Lỗi", "Mở Tình trạng"]);
+  await expect(links(page, "app_error").nth(1)).toHaveAttribute("href", "/status");
   await links(page, "app_error").nth(1).click();
-  await expect(page).toHaveURL(/\/admin\/ai-settings$/, T10);
+  await expect(page).toHaveURL(/\/status$/, T10);
 
   await show(page, [appError([["translate_failed:not_configured", 6], ["notice_failed", 4]])]);
-  await expect(todo(page, "app_error")).toHaveText("Điền cho đủ ở Cài đặt AI. Xong thì app tự dịch tiếp. Máy chạy app cũng không hiện được thông báo.", T10);
-  await expect(links(page, "app_error")).toHaveText(["Mở Cài đặt AI"]);
+  await expect(todo(page, "app_error")).toHaveText("Điền cho đủ ở Cài đặt AI. Nếu dịch bằng Claude CLI thì xem khối Claude CLI ở trang Tình trạng. Xong thì app tự dịch tiếp. Máy chạy app cũng không hiện được thông báo.", T10);
+  await expect(links(page, "app_error")).toHaveText(["Mở Cài đặt AI", "Mở Tình trạng"]);
 });
 
 test("AC-10 Chưa bắt đầu và lâu không dùng: đông người thì gộp tên; chỉ có chính mình thì không cần nhắn ai", async ({ page }) => {
