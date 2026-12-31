@@ -144,6 +144,7 @@ describe("đã hỏi về một lỗi (234 AC-7, AC-8)", () => {
     const asked = () => Object.fromEntries(overview().repeated.map((r) => [`${r.person.username} ${r.tool} ${r.code}`, r.toldAt]));
     expect(Object.values(asked())).toEqual([null, null, null, null]);
     tell(iso("00:00"), askedToken, [HOA]);
+    expect(asked()[`hoa-le worklog ${TOKEN.code}`]).toBe(iso("00:00"));
     tell(iso("10:05"), askedToken, [HOA]);
     expect(asked()).toEqual({ [`hoa-le worklog ${TOKEN.code}`]: iso("10:05"), "hoa-le worklog invalid_input": null, [`hoa-le todo ${TOKEN.code}`]: null, [`an worklog ${TOKEN.code}`]: null });
   });

@@ -145,7 +145,7 @@ Told  = { messageId: number, sentAt: string, sentBy: string | null, recipients: 
 - `toldAt` là giờ của tin gần nhất. `recipients` là số người nhận tin, gồm cả người không bị ảnh hưởng, nên có thể lớn hơn số người có `toldAt`.
 - `repeated[].toldAt` và `stuck.people[].toldAt`: tin hôm nay về đúng tool và mã của dòng đó, không tính tin về sự cố.
 - Người gửi có `toldAt` ở sự cố dù không phải người nhận; ở `repeated`, `stuck` và `told` của trang một người thì không.
-- `from`, `to` nhận mọi giờ ISO UTC có `Z`. `tool`, `code` tối đa 200 ký tự, server không kiểm có tồn tại không.
+- `from`, `to` nhận mọi giờ ISO UTC có `Z`. `tool`, `code` tối đa 200 ký tự, server không kiểm có tồn tại không. `to` sau lúc gửi thì chỉ tính tới lúc gửi.
 - Phía người nhận (`GET /api/messages`, `unread`) không đổi.
 
 ### Để phần `f` lưu ý
@@ -178,7 +178,7 @@ Chưa design: bước 2 của phần `f`.
 
 ## Hiệu năng
 - Cỡ dữ liệu: đọc tin có kèm việc của 7 ngày và người nhận của chúng; vài tin mỗi tuần, mỗi tin tối đa vài chục người.
-- Mở màn hoặc bấm nút phát bao nhiêu request: không thêm request nào. Mỗi lần đọc sổ lỗi thêm một truy vấn tin.
+- Mở màn hoặc bấm nút phát bao nhiêu request: không thêm request nào. Mỗi lần đọc sổ lỗi thêm một truy vấn tin, và một truy vấn người nhận cho mỗi tin có kèm việc.
 - Gọi AI: không.
 - Chờ quá 1 giây thì người dùng thấy gì: không có việc nào lâu tới vậy.
 
@@ -201,3 +201,5 @@ Không.
 | 1 Phân tích | 2026-12-31 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 13 AC, phần b giữ AC-1 – AC-10 |
 | 1b Tư vấn | 2026-12-31 | advisor (solution, `general-purpose` theo `solution-advisor.md`): giữ cách khớp theo khoảng giờ và cột JSON; 1 `chặn`, 4 `nên đổi`, 6 `gợi ý`. Quyết: nhận hết. Luật bảng nguồn đổi thành "đợt gần nhất họ gặp, hoặc đợt sau đó"; `told` ở trang một người chỉ còn tin hỏi về lỗi; ba lưu ý phần f viết lại |
 | 4 Implement | 2026-12-31 | Orchestrator tự viết (không giao `implementer`): `about` ở Tin nhắn, migration 0064, port `ToldLog`, luật ở `domain/told.ts`. Không route mới, không route harness mới |
+| 6 Review phần b | 2026-12-31 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 1 should-fix (test chưa khoá đủ bốn hệ ngoài), 4 nit; thử 47 đột biến, 6 còn sống. Đã sửa cả 5 điểm; phần sửa orchestrator tự soát |
+| 5 Verify phần b | 2026-12-31 | Tại chỗ: typecheck, unit, khoá e2e, kiểm migration xanh; hai test `github-check` hết giờ khi máy chạy nhiều việc cùng lúc, chạy riêng thì xanh. e2e do CI của PR #60 chạy |

@@ -21,6 +21,11 @@ describe("tin nói tới sự cố nào (234)", () => {
     expect(isAboutOutage(about("08:00:00", null, at("08:59:59")), outage)).toBe(false);
   });
 
+  it("giờ kết thúc sau lúc gửi thì chỉ tính tới lúc gửi", () => {
+    expect(isAboutOutage(about("08:00:00", "23:00:00", at("08:59:59")), outage)).toBe(false);
+    expect(isAboutOutageOrLater(about("08:00:00", "23:00:00", at("08:59:59")), outage)).toBe(false);
+  });
+
   it("khác hệ, hoặc tin hỏi về một lỗi, thì không", () => {
     const other = message({ kind: "outage", service: "ai", from: at("09:00:00"), to: null });
     const error = message({ kind: "error", tool: "worklog", code: "jira_failed:timeout" });

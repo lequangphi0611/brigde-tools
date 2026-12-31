@@ -4,6 +4,7 @@ import type { MyMessages } from "../../contexts/messaging/application/my-message
 import type { RecallMessage } from "../../contexts/messaging/application/recall-message.ts";
 import type { ListAudiences, SendMessage } from "../../contexts/messaging/application/send-message.ts";
 import type { SentMessages } from "../../contexts/messaging/application/sent-messages.ts";
+import type { ExternalService } from "../../shared/ports/external-calls.port.ts";
 import { jsonBodyOf, type ApiRouter } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
 
@@ -36,10 +37,12 @@ const seenSchema = z.object({ ids }).strict();
 const emptySchema = z.object({}).strict();
 /** Chuẩn hoá về dạng `Clock` ghi, để mọi giờ đã lưu cùng một dạng. */
 const instant = z.string().datetime().transform((iso) => new Date(iso).toISOString());
+/** `Record` để thêm hệ ngoài mới mà quên ở đây thì typecheck đỏ, thay vì tin về hệ đó bị từ chối. */
+const SERVICES = Object.keys({ github: true, jira: true, slack: true, ai: true } satisfies Record<ExternalService, true>) as [ExternalService, ...ExternalService[]];
 const aboutText = z.string().min(1).max(200);
 /** Việc tin nói tới (234). Tool và mã không kiểm có thật: sai thì chỉ là không khớp dòng nào. */
 const aboutSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("outage"), service: z.enum(["github", "jira", "slack", "ai"]), from: instant, to: instant.nullable() }).strict(),
+  z.object({ kind: z.literal("outage"), service: z.enum(SERVICES), from: instant, to: instant.nullable() }).strict(),
   z.object({ kind: z.literal("error"), tool: aboutText, code: aboutText }).strict(),
 ]).refine((a) => a.kind !== "outage" || a.to === null || a.from <= a.to);
 const sendSchema = z

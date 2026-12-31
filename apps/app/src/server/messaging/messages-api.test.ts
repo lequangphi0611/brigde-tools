@@ -95,12 +95,15 @@ describe("gửi tin (223)", () => {
     expect(messages.map((m) => m.about)).toEqual([null, { ...stored, to: stored.from }, error, stored]);
     expect(Object.keys((await inbox(an))[0]!)).toEqual(["id", "level", "body", "sentAt", "read"]);
     expect(await json(send("POST", "/api/admin/messages/1/recall", admin(), {}))).toMatchObject({ message: { about: stored } });
+    for (const about of [...["github", "jira", "slack", "ai"].map((service) => ({ ...stored, service })), { ...error, tool: "a".repeat(200), code: "b".repeat(200) }]) {
+      expect(await json(post({ about }))).toMatchObject({ message: { about } });
+    }
   });
 
   it("234 AC-9 việc sai → 400, không có tin", async () => {
     const outage = { kind: "outage", service: "jira", from: "2026-12-30T09:20:00Z", to: null };
     const error = { kind: "error", tool: "todo", code: "invalid_input" };
-    const wrong = [null, {}, { kind: "khac" }, { ...outage, service: "todo" }, { ...outage, from: "hôm nay" }, { ...outage, to: undefined }, { ...outage, to: "2026-12-30T09:19:59Z" }, { ...outage, x: 1 }, { ...error, code: "" }, { ...error, tool: "a".repeat(201) }, { ...error, service: "jira" }];
+    const wrong = [null, {}, { kind: "khac" }, { ...outage, service: "todo" }, { ...outage, from: "hôm nay" }, { ...outage, to: undefined }, { ...outage, to: "2026-12-30T09:19:59Z" }, { ...outage, x: 1 }, { ...error, code: "" }, { ...error, tool: "a".repeat(201) }, { ...error, code: "a".repeat(201) }, { ...error, service: "jira" }];
     for (const about of wrong) {
       const res = await post({ about });
       expect([about, res.status, await json(res)]).toEqual([about, 400, { error: "invalid_input" }]);

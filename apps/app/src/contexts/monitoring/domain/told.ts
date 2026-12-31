@@ -17,8 +17,8 @@ export interface ToldMessage {
 
 type OutageSpan = Pick<Outage, "service" | "fromMs" | "toMs">;
 
-/** Khoảng giờ tin nói tới: hệ ngoài còn hỏng lúc gửi thì kéo tới lúc gửi. */
-const endMs = (about: Extract<ToldAbout, { kind: "outage" }>, sentAt: string): number => Date.parse(about.to ?? sentAt);
+/** Cuối khoảng giờ tin nói tới: hệ ngoài còn hỏng lúc gửi thì là lúc gửi. Không bao giờ sau lúc gửi, vì tin không nói được về đợt hỏng chưa xảy ra. */
+const endMs = (about: Extract<ToldAbout, { kind: "outage" }>, sentAt: string): number => Math.min(Date.parse(about.to ?? sentAt), Date.parse(sentAt));
 
 /**
  * Tin có nói tới sự cố này không: cùng hệ, và hai khoảng giờ chạm nhau. Không so đúng giờ bắt đầu, vì sự cố suy ra lúc đọc nên giờ đó đổi được (cửa sổ
