@@ -84,7 +84,7 @@ describe("cột Có thể vì", () => {
 });
 
 describe("cột Nên làm gì", () => {
-  const lines = (s: ReturnType<typeof source>, over: Parameters<typeof overview>[0] = {}) => sourceLines(s, overview(over)).map((l) => l.text);
+  const lines = (s: ReturnType<typeof source>, over: Parameters<typeof overview>[0] = {}) => sourceLines(s, overview(over), "admin").map((l) => l.text);
   it("đang lỗi, đã qua, tối đa 3 đợt gần nhất", () => {
     expect(lines(source())).toEqual(["Đang lỗi từ 16:20, gần nhất lúc 17:11."]);
     const past = (h: string) => outage({ ongoing: false, from: at(`${h}:00`), to: at(`${h}:30`) });
@@ -97,7 +97,7 @@ describe("cột Nên làm gì", () => {
     expect(lines(source({ today: 2, unattributed: 2, people: [] }), { outages: [] })).toEqual(["Chưa thành sự cố.", "Cả 2 lần là việc app tự chạy, không biết ai bị ảnh hưởng."]);
   });
   it("AI: key chung bị từ chối kèm chỗ thay key, AI chậm là câu khác; key riêng không tính", () => {
-    const of = (code: string, kind: "external" | "input" = "external") => sourceLines(source({ source: "ai", today: 14, unattributed: 12, errors: [group({ code, kind })] }), overview({ outages: [] }));
+    const of = (code: string, kind: "external" | "input" = "external") => sourceLines(source({ source: "ai", today: 14, unattributed: 12, errors: [group({ code, kind })] }), overview({ outages: [] }), "admin");
     expect(of("ai_failed:key_rejected").map((l) => l.text)).toEqual([
       "Lẻ tẻ, chưa thành sự cố. Chưa cần báo ai.",
       "Key AI chung bị từ chối: thay key ở ",
@@ -119,9 +119,22 @@ describe("cột Nên làm gì", () => {
     const input = source({ source: "input" });
     const first = "Nhập chưa đúng, dữ liệu vừa đổi, hoặc token của họ hết hạn.";
     expect(lines(input, { repeated: [repeated()] })).toEqual([first, "Người cần hỏi thăm có ở danh sách trên."]);
-    expect(lines(input, { repeated: [repeated({ kind: "web" })] })).toEqual([first, "Chưa cần làm gì, chưa ai gặp một lỗi từ 3 lần."]);
-    // Chỉ có dòng lặp lại đã đổ cho sự cố: không nói "chưa ai gặp từ 3 lần" khi danh sách đang có người.
-    expect(lines(input, { repeated: [repeated({ outage: "jira" })] })).toEqual([first]);
+    expect(lines(input, { repeated: [] })).toEqual([first, "Chưa cần làm gì, chưa ai gặp một lỗi từ 3 lần."]);
+  });
+  it("thao tác bị từ chối: danh sách lặp lại có người mà đầu trang không bảo hỏi thăm ai thì không thêm câu nào", () => {
+    const input = source({ source: "input" });
+    for (const row of [
+      repeated({ kind: "web" }),
+      repeated({ outage: "jira" }),
+      repeated({ othersToday: 1 }),
+      repeated({ duringOutage: 1 }),
+      repeated({ person: who("admin", 9) }),
+      repeated({ person: who("khoa", 8, true) }),
+    ]) {
+      const data = overview({ repeated: [row], outages: [] });
+      expect(adviceText(data, "admin")).not.toContain("Nên hỏi thăm");
+      expect(sourceLines(input, data, "admin").map((l) => l.text)).toEqual(["Nhập chưa đúng, dữ liệu vừa đổi, hoặc token của họ hết hạn."]);
+    }
   });
   it("lỗi của app và hôm nay không có", () => {
     const first = "Cần người viết app sửa. Mở ra để chép rồi gửi họ.";

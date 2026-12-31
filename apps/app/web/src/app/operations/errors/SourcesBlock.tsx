@@ -70,7 +70,7 @@ function Row({ source, overview, viewer }: { readonly source: SourceErrorsDto; r
         <span className={`${ops.toolLabel} t-meta`}>{copy.columns.todo}</span>
         <div className={styles.todo}>
           <div data-testid="errors-source-text">
-            {sourceLines(source, overview).map((line) => (
+            {sourceLines(source, overview, viewer).map((line) => (
               <p key={line.text}>
                 {line.text}
                 {line.fixLink ? (
@@ -140,6 +140,11 @@ function Codes({ source, today }: { readonly source: SourceErrorsDto; readonly t
   if (source.errors.length === 0) return null;
   return (
     <More summary={copy.showCodes(source.errors.length + source.moreErrors)}>
+      {source.source === "app" ? (
+        <div className={ops.actions}>
+          <CopyButton label={errorsCopy.code.copy} testId="errors-copy" text={appCopyText(today, source, toolName)} />
+        </div>
+      ) : null}
       <ul className={styles.codes} data-testid="errors-codes">
         {source.errors.map((group) => {
           const entry = codeEntry(group, source.source, toolName);
@@ -159,11 +164,6 @@ function Codes({ source, today }: { readonly source: SourceErrorsDto; readonly t
         <p className={`${ops.muted} t-meta`} data-testid="errors-more-codes">
           {errorsCopy.code.more(source.moreErrors)}
         </p>
-      ) : null}
-      {source.source === "app" ? (
-        <div className={ops.actions}>
-          <CopyButton label={errorsCopy.code.copy} testId="errors-copy" text={appCopyText(today, source, toolName)} />
-        </div>
       ) : null}
     </More>
   );

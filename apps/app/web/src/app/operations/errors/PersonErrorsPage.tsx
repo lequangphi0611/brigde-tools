@@ -55,10 +55,14 @@ export function PersonErrorsPage() {
       <Link to="/admin/errors" className="t-ui" data-testid="errors-back">
         {errorsCopy.title}
       </Link>
-      <span className={ops.muted} aria-hidden="true">
-        /
-      </span>
-      {notFound ? null : <TopbarTitle titleRef={title}>{personTitle(data)}</TopbarTitle>}
+      {notFound ? null : (
+        <>
+          <span className={ops.muted} aria-hidden="true">
+            /
+          </span>
+          <TopbarTitle titleRef={title}>{personTitle(data)}</TopbarTitle>
+        </>
+      )}
     </>
   );
   return (
@@ -161,7 +165,7 @@ function Group({ group, today, label }: { readonly group: PersonGroup; readonly 
         </tr>
       ) : label ? (
         <tr>
-          <th scope="colgroup" colSpan={3} className={`${ops.muted} t-label`}>
+          <th scope="colgroup" colSpan={3} className="t-body-strong">
             {copy.outside}
           </th>
         </tr>

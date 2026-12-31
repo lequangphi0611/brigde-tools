@@ -59,6 +59,12 @@ export function headlineText(overview: ErrorOverviewDto): string {
   return `${total}, ${prefix}${top.n === sum ? copy.all : copy.most} ${causeText(top.source, overview)}`;
 }
 
+/** Người đầu trang bảo nên hỏi thăm: gặp lỗi thao tác của riêng họ, nhắn được. Cột "Nên làm gì" dùng cùng điều kiện. */
+function peopleToAsk(overview: ErrorOverviewDto, viewer: string | null): readonly string[] {
+  const own = overview.repeated.filter((r) => r.kind === "input" && r.outage === null && r.othersToday === 0 && r.duringOutage === 0);
+  return [...new Set(recipientsOf(own.map((r) => r.person), viewer).map((p) => p.username))];
+}
+
 export function adviceText(overview: ErrorOverviewDto, viewer: string | null): string {
   const sentences: string[] = [];
   const hit = overview.sources.flatMap((s) => {
@@ -73,8 +79,7 @@ export function adviceText(overview: ErrorOverviewDto, viewer: string | null): s
   if (topCodes.some((c) => c === KEY_REJECTED || c === KEY_DENIED)) sentences.push(copy.checkKey);
   if (topCodes.some((c) => GH_SIGN_IN.includes(c))) sentences.push(copy.checkGithub);
   if (topCodes.includes(GH_MISSING)) sentences.push(copy.installGh);
-  const own = overview.repeated.filter((r) => r.kind === "input" && r.outage === null && r.othersToday === 0 && r.duringOutage === 0);
-  const names = [...new Set(recipientsOf(own.map((r) => r.person), viewer).map((p) => p.username))];
+  const names = peopleToAsk(overview, viewer);
   if (names.length > 0) sentences.push(names.length > MAX_ASK_NAMES ? copy.askCount(names.length) : copy.ask(names.join(", ")));
   return sentences.length > 0 ? sentences.join(" ") : copy.nobody;
 }
@@ -96,13 +101,13 @@ export interface TodoLine {
 }
 
 /** Ô "Nên làm gì" của một nguồn. */
-export function sourceLines(source: SourceErrorsDto, overview: ErrorOverviewDto): readonly TodoLine[] {
+export function sourceLines(source: SourceErrorsDto, overview: ErrorOverviewDto, viewer: string | null): readonly TodoLine[] {
   const text = copy.todo;
   const { today, unattributed } = source;
   if (today === 0) return [{ text: text.none }];
   if (source.source === "input") {
-    const inputs = overview.repeated.filter((r) => r.kind === "input");
-    const next = inputs.some((r) => r.outage === null) ? text.inputAsk : inputs.length === 0 ? text.inputNone : null;
+    // Danh sách lặp lại có người mà không ai cần hỏi thăm thì không nói gì thêm.
+    const next = peopleToAsk(overview, viewer).length > 0 ? text.inputAsk : overview.repeated.length === 0 ? text.inputNone : null;
     return [{ text: text.input }, ...(next === null ? [] : [{ text: next }])];
   }
   if (source.source === "app") return [{ text: text.app }, ...(unattributed > 0 ? [{ text: text.appBackground(unattributed) }] : [])];

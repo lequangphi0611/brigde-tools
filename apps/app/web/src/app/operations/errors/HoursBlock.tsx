@@ -27,7 +27,7 @@ export function HoursBlock({ days }: { readonly days: readonly HourRowDto[] }) {
           </span>
         ))}
         {view.rows.map((row, i) => (
-          <span key={row.day} className={`${styles.axis} ${ops.muted}`} style={place(i + 2, 1)}>
+          <span key={row.day} className={`${styles.axis} ${styles.day} ${ops.muted}`} style={place(i + 2, 1)}>
             {row.label}
           </span>
         ))}

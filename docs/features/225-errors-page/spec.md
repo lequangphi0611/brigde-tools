@@ -263,9 +263,9 @@ Dữ liệu trên canvas là giả, giá trị "chỗ xảy ra" (route, `poll`, 
 Từ trên xuống, các khối cách nhau `--space-8`:
 1. **Đầu trang:** huy hiệu lỗi cập nhật (nếu có), câu chính (`t-title-page`), câu "có nên nhắn ai" (`t-body`), dòng phụ. `incomplete` thì thêm `Notice` thường ngay dưới.
 2. **Ai gặp đi gặp lại một lỗi hôm nay:** Người dùng 184px, Tool 160px, Lỗi, Có thể vì, link 104px. Quá 10 dòng thì có nút "Xem cả N dòng". Hôm nay không có lỗi thì ẩn khối.
-3. **Lỗi hôm nay đến từ đâu:** Nguồn 184px; Số người, Hôm nay, 7 ngày mỗi cột 88px; Nên làm gì. Trong ô cuối: câu, nút báo, rồi hai `More` cạnh nhau, cái nào mở thì chiếm cả hàng.
+3. **Lỗi hôm nay đến từ đâu:** Nguồn 184px; Số người, Hôm nay, 7 ngày mỗi cột 88px; Nên làm gì. Trong ô cuối: câu, nút báo, rồi hai `More` cạnh nhau, cái nào mở thì chiếm cả hàng. Trong "Xem loại lỗi" của app, nút chép đứng trước danh sách.
 4. **Lỗi hay xảy ra lúc nào:** lưới ngày × giờ, trong ô in số.
-   - Dưới 900px thì xoay lại: giờ là hàng, ngày là cột.
+   - Dưới 900px thì xoay lại: giờ là hàng, ngày là cột; nhãn ngày xuống hai dòng (thứ / ngày).
    - Hiện 8h–18h, nới ra nếu có lỗi ngoài khoảng đó.
    - Mức đậm `ceil(3 × số / số lớn nhất)`, nền `color-mix(in srgb, var(--status-failed) mức × 13%, var(--surface-1))`, chữ `--ink`.
    - Lưới `aria-hidden`, kèm danh sách `sr-only` cho từng ngày.
@@ -330,7 +330,8 @@ Mỗi hệ hiện tối đa 3 sự cố gần nhất. Nút "Báo N người" ch�
 | `ai_failed:timeout` | AI trả lời quá lâu, không phải do key. |
 | Hệ ngoài, có việc nền | 12 lần là việc app tự chạy, không biết ai bị ảnh hưởng. / Cả 96 lần là việc app tự chạy, không biết ai bị ảnh hưởng. |
 | `input` | Nhập chưa đúng, dữ liệu vừa đổi, hoặc token của họ hết hạn. |
-| `input`, có người lặp lại | thêm: Người cần hỏi thăm có ở danh sách trên. |
+| `input`, đầu trang có câu "Nên hỏi thăm …" (cùng một điều kiện) | thêm: Người cần hỏi thăm có ở danh sách trên. |
+| `input`, danh sách lặp lại có người mà không ai cần hỏi thăm | không thêm câu nào |
 | `input`, không ai lặp lại | thêm: Chưa cần làm gì, chưa ai gặp một lỗi từ 3 lần. |
 | `app` | Cần người viết app sửa. Mở ra để chép rồi gửi họ. |
 | `app`, có việc nền | thêm: 1 lần là việc app tự chạy, không của ai. |
@@ -429,10 +430,10 @@ Lời khuyên và tin gợi ý nói về cùng một sự cố: đang diễn ra 
 | Nút | Soạn tin cho hoa-le |
 | Tiêu đề bảng | Từng lần lỗi, cạnh lúc hệ ngoài lỗi / không có sự cố: Từng lần lỗi hôm nay |
 | Dải sự cố | Jira đang lỗi từ 16:20, gần nhất lúc 17:11 / Jira lỗi từ 16:20 tới 17:11 / phụ: 11 người bị ảnh hưởng |
-| Nhóm không trùng | Không trùng lúc hệ ngoài nào lỗi |
+| Nhóm không trùng | Không trùng lúc hệ ngoài nào lỗi (`t-body-strong`) |
 | Dòng gộp | 09:10 – 09:17 / 3 lần |
 | Dòng `system`, `web` | thêm "Lỗi của app" |
-| 404 | **Không tìm thấy người này** / Đường dẫn có thể sai, hoặc tài khoản không còn. / Về trang Lỗi |
+| 404 | **Không tìm thấy người này** / Đường dẫn có thể sai, hoặc tài khoản không còn. / Về trang Lỗi (đường dẫn trên đầu chỉ còn link "Lỗi", không có dấu "/") |
 | Đang tải, lỗi tải, tải lại lỗi | cùng chữ với trang Lỗi |
 
 ### Câu chữ cho mã lỗi
