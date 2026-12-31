@@ -24,7 +24,7 @@ import type {
 import { attentionCopy as copy } from "./attention-copy.ts";
 
 export type RowLink =
-  | { readonly label: string; readonly to: "/admin/errors" | "/admin/speed" | "/admin/usage" | "/admin/ai-settings" | "/queue" | "/status" }
+  | { readonly label: string; readonly ariaLabel?: string; readonly to: "/admin/errors" | "/admin/speed" | "/admin/usage" | "/admin/ai-settings" | "/queue" | "/status" }
   | { readonly label: string; readonly to: "/admin/errors/$userId"; readonly userId: number };
 
 export interface Report {
@@ -142,10 +142,11 @@ function serviceRow(item: ServiceItemDto, ctx: RowContext): Content {
   const next = link !== LINKS.cause ? null : people.length > 0 ? text.onePerson : service === "ai" ? text.seeErrors : text.tryIt(name);
   return {
     title: titleOf(name, clockText(outage.from, ctx.today), clockText(outage.to, ctx.today)),
-    todo: sentences(cause, people.length > 0 && outage.directPeople >= 2 ? text.tell(people.length) : next),
+    // Việc app tự chạy cũng hỏng thì không riêng ai, dù mới một người gặp.
+    todo: sentences(cause, people.length > 0 && (outage.directPeople >= 2 || outage.unattributed > 0) ? text.tell(people.length) : next),
     why: serviceWhy(item, ctx, people.length),
     report: people.length > 0 ? { service, name, people } : null,
-    links: [link],
+    links: [link === LINKS.cause ? { ...link, ariaLabel: speedCopy.places.errorsLinkLabel(name) } : link],
   };
 }
 
@@ -270,11 +271,12 @@ function appErrorRow({ errors, people }: AppErrorItemDto, ctx: RowContext): Cont
         text.midnight,
       ),
       report: null,
-      links: config.length > 0 ? [LINKS.errors, LINKS.ai] : [LINKS.errors],
+      // Trang Tình trạng nói cả hai nguyên nhân chưa cấu hình được.
+      links: config.length > 0 ? [LINKS.errors, LINKS.status] : [LINKS.errors],
     };
   }
   if (config.length > 0) {
-    return { title: text.configTitle, todo: sentences(text.configTodo, alsoNotice), why: text.configWhy(total(config), lastOf(config)), report: null, links: [LINKS.ai] };
+    return { title: text.configTitle, todo: sentences(text.configTodo, alsoNotice), why: text.configWhy(total(config), lastOf(config)), report: null, links: [LINKS.ai, LINKS.status] };
   }
   return {
     title: text.noticeTitle,

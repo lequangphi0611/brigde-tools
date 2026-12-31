@@ -105,6 +105,16 @@ describe("hệ ngoài", () => {
     expect(row(ok).todo).toBe("Xem nguyên nhân ở trang Lỗi.");
     expect(row(ok).why).toMatch(/^8 lần gọi từ 16:00 tới giờ đều được\./);
   });
+  it("nên báo khi từ 2 người tự gặp hoặc việc app tự chạy cũng hỏng; số trên câu là người nhận được", () => {
+    const todoOf = (directPeople: number, unattributed: number) => row(service({ outageOver: { people: people("an", "binh", "chi"), directPeople, unattributed } })).todo;
+    const tell = "Chưa báo thì nên báo 3 người bị ảnh hưởng, để họ biết không phải lỗi của mình.";
+    expect(todoOf(2, 0)).toBe(tell);
+    expect(todoOf(1, 4)).toBe(tell);
+    expect(todoOf(1, 0)).toBe("Mới một người gặp: xem nguyên nhân trước rồi hãy quyết có báo không.");
+  });
+  it("link xem nguyên nhân nói rõ hệ nào cho trình đọc màn hình", () => {
+    expect(row(service()).links[0]).toMatchObject({ label: "Xem nguyên nhân ở trang Lỗi", ariaLabel: "Xem nguyên nhân Jira lỗi ở trang Lỗi" });
+  });
   it("tỷ lệ làm tròn bằng ngưỡng mà đã vượt thì ghi hơn 5%", () => {
     expect(row(service({ nowOver: { calls: 419, failed: 21, percent: 5 } })).why).toMatch(/\(hơn 5%, ngưỡng 5%\)/);
   });
@@ -223,7 +233,7 @@ describe("lỗi của app", () => {
     expect(one.why).toBe(`Ở Todo. Lần cuối lúc 10:20. Người gặp: an và quan-tri (bạn). ${tail}`);
     const many = row(appError([["render_failed", 9], ["poll_failed", 7], ["auto_log_failed", 5], ["ma_la", 3]]));
     expect(many.title).toBe("4 lỗi của app lặp lại hôm nay, tổng cộng 24 lần");
-    expect(many.why).toBe(`“Màn hình không hiện được” 9 lần, “App quét GitHub không trọn” 7 lần, “App không tự log được theo lịch” 5 lần và 1 lỗi khác. Lần cuối lúc 10:20. Đều là việc app tự chạy. ${tail}`);
+    expect(many.why).toBe(`“Màn hình không hiện được” 9 lần, “App quét GitHub không trọn” 7 lần, “App không tự log được theo lịch” 5 lần và 1 lỗi khác. Lần cuối lúc 10:20. Không gắn với tài khoản nào. ${tail}`);
     expect(row(appError([["render_failed", 3]])).why).toMatch(/^Ở Bridge Tools\./);
   });
   it("chưa cấu hình AI, không hiện được thông báo, và lẫn nhau", () => {
@@ -237,10 +247,10 @@ describe("lỗi của app", () => {
     const all = row(appError([["render_failed", 3], ["translate_failed:not_configured", 6], ["notice_failed", 4]]));
     expect(all.title).toContain("lặp lại 3 lần");
     expect(all.todo).toMatch(/AI cũng chưa cấu hình xong nên app chưa dịch được\. Máy chạy app cũng không hiện được thông báo\.$/);
-    expect(all.links.map((l) => l.label)).toEqual(["Mở trang Lỗi", "Mở Cài đặt AI"]);
+    expect(all.links.map((l) => l.label)).toEqual(["Mở trang Lỗi", "Mở Tình trạng"]);
     const both = row(appError([["translate_failed:not_configured", 6], ["notice_failed", 4]]));
-    expect(both.todo).toBe("Điền cho đủ ở Cài đặt AI. Xong thì app tự dịch tiếp. Máy chạy app cũng không hiện được thông báo.");
-    expect(both.links.map((l) => l.label)).toEqual(["Mở Cài đặt AI"]);
+    expect(both.todo).toBe("Điền cho đủ ở Cài đặt AI. Nếu dịch bằng Claude CLI thì xem khối Claude CLI ở trang Tình trạng. Xong thì app tự dịch tiếp. Máy chạy app cũng không hiện được thông báo.");
+    expect(both.links.map((l) => l.label)).toEqual(["Mở Cài đặt AI", "Mở Tình trạng"]);
   });
 });
 

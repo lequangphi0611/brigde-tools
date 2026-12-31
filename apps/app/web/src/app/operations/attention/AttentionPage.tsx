@@ -106,7 +106,7 @@ function AttentionRow({ row, onReport }: { readonly row: Row; readonly onReport:
       </div>
       <div className={styles.actions}>
         {report !== null ? (
-          <Button size="compact" data-testid="attention-message" data-service={report.service} aria-label={speedCopy.places.reportLabel(report.people.length, report.name)} onClick={() => onReport(report)}>
+          <Button data-testid="attention-message" data-service={report.service} aria-label={speedCopy.places.reportLabel(report.people.length, report.name)} onClick={() => onReport(report)}>
             {speedCopy.places.report(report.people.length)}
           </Button>
         ) : null}
@@ -120,11 +120,11 @@ function AttentionRow({ row, onReport }: { readonly row: Row; readonly onReport:
 
 function Destination({ link }: { readonly link: RowLink }) {
   return link.to === "/admin/errors/$userId" ? (
-    <Link to={link.to} params={{ userId: String(link.userId) }} className="t-body" data-testid="attention-link">
+    <Link to={link.to} params={{ userId: String(link.userId) }} className="t-ui" data-testid="attention-link">
       {link.label}
     </Link>
   ) : (
-    <Link to={link.to} className="t-body" data-testid="attention-link">
+    <Link to={link.to} className="t-ui" data-testid="attention-link" aria-label={link.ariaLabel}>
       {link.label}
     </Link>
   );
