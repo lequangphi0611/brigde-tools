@@ -117,18 +117,20 @@ const AI_BASE: Partial<Record<ErrorKind, string>> = { external: "Gọi AI không
 
 const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
-export function codeLabel(code: string, kind: ErrorKind, tool: string): string | null {
+/** `kind` `null`: không rõ loại lỗi (234), thì chữ không khẳng định key AI là chung hay riêng. */
+export function codeLabel(code: string, kind: ErrorKind | null, tool: string): string | null {
   // Slack Catchup dùng chung mã này cho kết nối Slack của nó.
   if (code === "not_connected" && tool === "slack-catchup") return "Chưa kết nối Slack";
   const base = code.split(":", 1)[0]!;
   const key = own(AI_KEY, code);
   if (key !== undefined && (kind === "external" || kind === "input")) return `Key AI ${kind === "external" ? "chung" : "riêng"} ${key}`;
+  if (key !== undefined && kind === null) return `Key AI ${key}`;
   const exact = own(LABELS, code);
   if (exact !== undefined) return exact;
   const status = /^jira_failed:http_(\d{3})$/.exec(code)?.[1];
   if (status !== undefined) return `Jira báo lỗi ${status}`;
   if (/^http_5\d\d$/.test(code)) return UNEXPECTED;
-  if (base === "ai_failed") return AI_BASE[kind] ?? null;
+  if (base === "ai_failed") return kind === null ? null : (AI_BASE[kind] ?? null);
   return own(LABELS, base) ?? null;
 }
 

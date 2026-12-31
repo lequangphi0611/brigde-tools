@@ -286,3 +286,22 @@ describe("trang một người khi đã hỏi, đã báo (234)", () => {
     expect(of(during([hit("hoa", at("17:00"))], { ongoing: false }))).not.toContain("thử lại");
   });
 });
+
+describe("nhãn lỗi lấy của đúng dòng đang hiện (234)", () => {
+  const CODE = "ai_failed:key_rejected";
+  const shared = row({ kind: "external", code: CODE, tool: "translator", outage: null });
+  const mine = row({ kind: "input", code: CODE, tool: "translator", outage: null });
+  const told = [{ messageId: 1, sentAt: at("17:00"), sentBy: "sep", recipients: 1, tool: "translator", code: CODE }];
+  const first = (rows: Parameters<typeof personErrors>[0]) => personAdvice(personErrors(rows, { told }), "admin", toolName)[0];
+
+  it("câu đã hỏi: key chung, key riêng; có cả hai hoặc không còn dòng nào thì không khẳng định", () => {
+    expect(first([shared])).toContain("“Key AI chung bị từ chối”");
+    expect(first([mine])).toContain("“Key AI riêng bị từ chối”");
+    expect(first([shared, mine])).toContain("“Key AI bị từ chối”");
+    expect(first([row({ outage: null })])).toContain("“Key AI bị từ chối”");
+  });
+  it("tin gợi ý mang loại lỗi của dòng được nêu", () => {
+    expect(personMessage(personErrors([shared]), toolName)?.errorKind).toBe("external");
+    expect(personMessage(personErrors([mine]), toolName)?.errorKind).toBe("input");
+  });
+});

@@ -9,6 +9,7 @@ import { outageMessage } from "../errors/message-body.ts";
 import { toolName } from "../errors/tool-name.ts";
 import { messagePrefillState } from "../messages/prefill.ts";
 import ops from "../Operations.module.css";
+import { ToldLine } from "../ToldLine.tsx";
 import { reportAria, reportLabel } from "../told.ts";
 import type { AttentionDto } from "./api.ts";
 import { attentionCopy as copy } from "./attention-copy.ts";
@@ -105,11 +106,7 @@ function AttentionRow({ row, onReport }: { readonly row: Row; readonly onReport:
         ) : null}
       </div>
       <div className={styles.actions}>
-        {row.told ? (
-          <p className={`${ops.told} t-meta`} data-testid="attention-told">
-            {row.told}
-          </p>
-        ) : null}
+        {row.told ? <ToldLine text={row.told} testId="attention-told" /> : null}
         {report !== null ? (
           <Button data-testid="attention-message" data-service={report.service} aria-label={reportAria(report.people.length, report.name, report.partial)} onClick={() => onReport(report)}>
             {reportLabel(report.people.length, report.partial)}

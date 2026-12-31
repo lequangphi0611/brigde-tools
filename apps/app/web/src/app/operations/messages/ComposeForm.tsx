@@ -130,9 +130,9 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
                 type="checkbox"
                 checked={draft.about.on}
                 aria-describedby={`${id}-about-hint`}
-                onChange={(e) => change({ about: { value: draft.about!.value, on: e.target.checked } })}
+                onChange={(e) => change({ about: { ...draft.about!, on: e.target.checked } })}
               />
-              <span className="t-body">{aboutLabel(draft.about.value, toolName)}</span>
+              <span className="t-body">{aboutLabel(draft.about.value, toolName, draft.about.errorKind)}</span>
             </label>
             <p id={`${id}-about-hint`} className={`${styles.muted} t-meta`}>
               {aboutHint(draft.about.value)}

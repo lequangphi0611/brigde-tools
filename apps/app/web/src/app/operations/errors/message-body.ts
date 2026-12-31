@@ -1,6 +1,6 @@
 /** Tin gợi ý (225 AC-13, mục UI "Tin gợi ý"). Luôn ghi ngày vì người nhận có thể đọc muộn. */
 import type { About } from "../messages/api.ts";
-import type { OutageDto, PersonErrorDto, PersonErrorsDto, Service } from "./api.ts";
+import type { ErrorKind, OutageDto, PersonErrorDto, PersonErrorsDto, Service } from "./api.ts";
 import { codeLabel } from "./code-labels.ts";
 import { errorsCopy } from "./errors-copy.ts";
 import { GITHUB_SETUP, joinNames, KEY_PROBLEMS, needsAdmin, placeName, type ToolName } from "./errors-logic.ts";
@@ -19,6 +19,8 @@ export const pickOutage = (outages: readonly OutageDto[]): OutageDto | undefined
 export interface Suggested {
   readonly body: string;
   readonly about: About;
+  /** Loại lỗi của dòng được nêu, khi `about` là một lỗi. */
+  readonly errorKind?: ErrorKind;
 }
 
 /**
@@ -90,14 +92,14 @@ export function personMessage(data: PersonErrorsDto, toolName: ToolName): Sugges
   const day = dayMonth(data.today);
   const place = (tool: string): string => placeName(tool, toolName);
   const own = data.errors.filter((e) => e.kind === "input" && e.outage === null);
-  const about = ({ tool, code }: PersonErrorDto): About => ({ kind: "error", tool, code });
+  const about = ({ tool, code, kind }: PersonErrorDto) => ({ about: { kind: "error", tool, code } satisfies About, errorKind: kind });
   if (own.length > 0) {
     // Hỏi xong một mã thì nháp chuyển sang mã chưa hỏi (234).
     const unasked = own.filter((e) => !isAsked(data, e));
     const { row, count } = mostFrequent(unasked.length > 0 ? unasked : own, (e) => `${e.tool} ${e.code}`);
     const label = codeLabel(row.code, row.kind, row.tool);
     const token = label === TOKEN_LABEL || row.code === "needs_reentry" ? "Nếu Jira không nhận token, bạn tạo token mới rồi dán lại ở trang Kết nối Jira. " : "";
-    return { body: `Chào ${username}, mình thấy ngày ${day} bạn gặp lỗi ${label === null ? "" : `"${label}" `}${count} lần ở ${place(row.tool)}. Bạn có đang vướng không? ${token}Nhắn mình qua chat nếu cần giúp nhé.`, about: about(row) };
+    return { body: `Chào ${username}, mình thấy ngày ${day} bạn gặp lỗi ${label === null ? "" : `"${label}" `}${count} lần ở ${place(row.tool)}. Bạn có đang vướng không? ${token}Nhắn mình qua chat nếu cần giúp nhé.`, ...about(row) };
   }
   const during = data.errors.filter((e) => e.outage !== null);
   const outage = during.length > 0 ? pickOutage(data.outages) : undefined;
@@ -111,12 +113,12 @@ export function personMessage(data: PersonErrorsDto, toolName: ToolName): Sugges
     const { row, useless } = scattered;
     const label = codeLabel(row.code, row.kind, row.tool);
     const next = useless ? "Bạn không cần làm gì, mình đang xử lý." : "Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé.";
-    return { body: `Chào ${username}, ngày ${day} bạn gặp lỗi ${label === null ? "" : `"${label}" `}ở ${place(row.tool)}. Đây không phải lỗi của bạn. ${next}`, about: about(row) };
+    return { body: `Chào ${username}, ngày ${day} bạn gặp lỗi ${label === null ? "" : `"${label}" `}ở ${place(row.tool)}. Đây không phải lỗi của bạn. ${next}`, ...about(row) };
   }
   const app = data.errors.filter((e) => e.kind === "system" || e.kind === "web");
   if (app.length === 0) return null;
   const { tool } = mostFrequent(app, (e) => e.tool).row;
   // Tin chỉ nêu tool: ghi theo mã nhiều lần nhất ở tool đó.
   const { row } = mostFrequent(app.filter((e) => e.tool === tool), (e) => e.code);
-  return { body: `Chào ${username}, ngày ${day} bạn gặp lỗi ở ${place(tool)}. Đây là lỗi của app, không phải do bạn, mình đang nhờ sửa. Bạn thử tải lại trang giúp mình nhé.`, about: about(row) };
+  return { body: `Chào ${username}, ngày ${day} bạn gặp lỗi ở ${place(tool)}. Đây là lỗi của app, không phải do bạn, mình đang nhờ sửa. Bạn thử tải lại trang giúp mình nhé.`, ...about(row) };
 }

@@ -1,3 +1,4 @@
+import type { ErrorKind } from "../errors/api.ts";
 import { codeLabel } from "../errors/code-labels.ts";
 import { errorsCopy } from "../errors/errors-copy.ts";
 import { placeName, type ToolName } from "../errors/errors-logic.ts";
@@ -19,16 +20,16 @@ export interface Draft {
   readonly level: MessageLevel | null;
   readonly body: string;
   /** Việc đi kèm tin được điền sẵn (234); `on`: ô "Ghi là đã …" đang chọn. `null` thì không có ô. */
-  readonly about: { readonly value: About; readonly on: boolean } | null;
+  readonly about: { readonly value: About; readonly on: boolean; readonly errorKind?: ErrorKind } | null;
 }
 
 export const EMPTY_DRAFT: Draft = { mode: "", selected: [], level: null, body: "", about: null };
 
 /** Nhãn của ô "Ghi là đã …" (234). Giờ VN, luôn ghi ngày; khoảng qua hai ngày thì ghi cả hai. */
-export function aboutLabel(about: About, toolName: ToolName): string {
+export function aboutLabel(about: About, toolName: ToolName, errorKind?: ErrorKind): string {
   if (about.kind === "error") {
-    // Việc không ghi loại lỗi; chỉ mã key AI có chữ khác theo loại, lấy chữ của lỗi thao tác (key riêng) vì đó là lỗi hay được hỏi.
-    return copy.aboutError(codeLabel(about.code, "input", about.tool) ?? about.code, placeName(about.tool, toolName));
+    // Việc không ghi loại lỗi: tin đính chính không có, nên chữ để trung tính.
+    return copy.aboutError(codeLabel(about.code, errorKind ?? null, about.tool) ?? about.code, placeName(about.tool, toolName));
   }
   const service = errorsCopy.services[about.service];
   const day = (iso: string): string => dayMonth(vnDay(iso));
@@ -95,7 +96,7 @@ export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: read
   const selected = prefill.people.filter((p) => known.has(p.userId)).map((p) => p.userId);
   const dropped = prefill.people.filter((p) => !known.has(p.userId)).map((p) => p.username);
   const notice = dropped.length === 0 ? null : selected.length === 0 ? copy.droppedAll : copy.dropped(dropped.join(", "), dropped.length);
-  const about = prefill.about === undefined ? null : { value: prefill.about, on: true };
+  const about = prefill.about === undefined ? null : { value: prefill.about, on: true, ...(prefill.errorKind === undefined ? {} : { errorKind: prefill.errorKind }) };
   return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body, level: prefill.level ?? draft.level, about }, notice };
 }
 

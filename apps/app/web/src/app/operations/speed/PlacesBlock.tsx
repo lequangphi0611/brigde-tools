@@ -4,6 +4,7 @@ import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { outageMessage } from "../errors/message-body.ts";
 import { messagePrefillState } from "../messages/prefill.ts";
 import ops from "../Operations.module.css";
+import { ToldLine } from "../ToldLine.tsx";
 import { reportAria, reportLabel } from "../told.ts";
 import type { SpeedOverviewDto } from "./api.ts";
 import { placesOf, type PlaceView } from "./places-logic.ts";
@@ -66,11 +67,7 @@ function Place({ place, onReport }: { readonly place: PlaceView; readonly onRepo
             </p>
           ))}
         </div>
-        {place.told ? (
-          <p className={`${ops.told} t-meta`} data-testid="speed-told">
-            {place.told}
-          </p>
-        ) : null}
+        {place.told ? <ToldLine text={place.told} testId="speed-told" /> : null}
         {message !== null || place.errorsLink || place.queueLink ? (
           <div className={ops.actions}>
             {message !== null ? (

@@ -4,6 +4,7 @@ import { More } from "../../../shared/ui/More.tsx";
 import { CopyButton } from "../CopyButton.tsx";
 import { messagePrefillState } from "../messages/prefill.ts";
 import ops from "../Operations.module.css";
+import { ToldLine } from "../ToldLine.tsx";
 import { reportAria, reportLabel, toldCopy } from "../told.ts";
 import type { ErrorOverviewDto, SourceErrorsDto } from "./api.ts";
 import { errorsCopy } from "./errors-copy.ts";
@@ -110,11 +111,7 @@ function Report({ source, overview, viewer }: { readonly source: SourceErrorsDto
   };
   return (
     <>
-      {line !== null ? (
-        <p className={`${ops.told} t-meta`} data-testid="errors-told">
-          {line}
-        </p>
-      ) : null}
+      {line !== null ? <ToldLine text={line} testId="errors-told" /> : null}
       {people.length > 0 ? (
         <div>
           <Button data-testid="errors-message" data-source={service} aria-label={reportAria(people.length, errorsCopy.services[service], told > 0)} onClick={report}>

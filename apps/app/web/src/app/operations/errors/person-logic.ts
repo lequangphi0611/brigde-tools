@@ -45,7 +45,9 @@ function askedLines({ person, errors, today, told = [] }: PersonErrorsDto, viewe
   const latest = told.filter((t, i) => told.findIndex((o) => o.tool === t.tool && o.code === t.code) === i);
   return latest.map(({ tool, code, sentAt, sentBy }) => {
     const rows = errors.filter((e) => e.tool === tool && e.code === code);
-    const label = codeLabel(code, rows[0]?.kind ?? "input", tool) ?? code;
+    // Chữ của dòng đang hiện; cùng mã mà hai loại, hay không còn dòng nào, thì không khẳng định.
+    const kind = rows.every((e) => e.kind === rows[0]?.kind) ? (rows[0]?.kind ?? null) : null;
+    const label = codeLabel(code, kind, tool) ?? code;
     const at = clockText(sentAt, today);
     const line = sentBy === null ? copy.asked(person.username, at, label) : copy.askedBy(sentBy === viewer ? toldCopy.you : sentBy, person.username, at, label);
     const last = rows.map((e) => e.lastAt).reduce((a, b) => (b > a ? b : a), "");

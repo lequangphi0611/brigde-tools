@@ -236,3 +236,19 @@ describe('ô "Ghi là đã …" (234)', () => {
     expect(aboutLabel({ kind: "error", tool: "app", code: "ma_la" }, toolName)).toBe("Ghi là đã hỏi về lỗi “ma_la” ở Bridge Tools");
   });
 });
+
+describe("nhãn ô hỏi thăm theo loại lỗi của dòng được nêu (234)", () => {
+  const about = { kind: "error", tool: "translator", code: "ai_failed:key_rejected" } as const;
+  const label = (errorKind?: "input" | "external") => aboutLabel(about, () => "Issue Translator", errorKind);
+
+  it("key chung, key riêng, và không rõ (tin đính chính)", () => {
+    expect(label("external")).toBe("Ghi là đã hỏi về lỗi “Key AI chung bị từ chối” ở Issue Translator");
+    expect(label("input")).toBe("Ghi là đã hỏi về lỗi “Key AI riêng bị từ chối” ở Issue Translator");
+    expect(label()).toBe("Ghi là đã hỏi về lỗi “Key AI bị từ chối” ở Issue Translator");
+  });
+  it("loại lỗi đi theo phần điền sẵn, không nằm trong thân gửi đi", () => {
+    const filled = applyPrefill(EMPTY_DRAFT, { people: [people[0]!], about, errorKind: "external" }, people).draft;
+    expect(filled.about).toEqual({ value: about, on: true, errorKind: "external" });
+    expect(sendInput({ ...filled, level: "info", body: "a" })).toMatchObject({ about });
+  });
+});

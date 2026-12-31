@@ -60,3 +60,12 @@ describe("câu chữ cho mã lỗi (225)", () => {
     expect(codeNote("render_failed", "web")).toBeNull();
   });
 });
+
+describe("không rõ loại lỗi (234)", () => {
+  it("mã key AI không nói là key riêng hay chung; mã khác giữ nguyên chữ", () => {
+    expect(codeLabel("ai_failed:key_rejected", null, "translator")).toBe("Key AI bị từ chối");
+    expect(codeLabel("ai_failed:rate_limited", null, "translator")).toBe("Key AI bị giới hạn hoặc hết hạn mức");
+    expect(codeLabel("ai_failed:ma_la", null, "translator")).toBeNull();
+    expect(codeLabel("jira_check_failed:unauthorized", null, "worklog-assistant")).toBe("Jira không nhận token");
+  });
+});
