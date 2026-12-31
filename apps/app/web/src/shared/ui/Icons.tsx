@@ -85,6 +85,12 @@ export const IconUsage = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   </svg>
 );
 
+export const IconNavFlag = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 14V2.75M3.5 3h9l-2 3.25 2 3.25h-9" />
+  </svg>
+);
+
 export const IconBell = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
     <path d="M3.5 11.5h9l-1-1.5V7a3.5 3.5 0 0 0-7 0v3z" />
