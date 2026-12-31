@@ -113,7 +113,7 @@ describe("hệ ngoài", () => {
     expect(todoOf(1, 0)).toBe("Mới một người gặp: xem nguyên nhân trước rồi hãy quyết có báo không.");
   });
   it("link xem nguyên nhân nói rõ hệ nào cho trình đọc màn hình", () => {
-    expect(row(service()).links[0]).toMatchObject({ label: "Xem nguyên nhân ở trang Lỗi", ariaLabel: "Xem nguyên nhân Jira lỗi ở trang Lỗi" });
+    expect(row(service()).links[0]).toMatchObject({ label: "Xem nguyên nhân ở trang Lỗi", ariaLabel: "Xem nguyên nhân ở trang Lỗi: Jira" });
   });
   it("tỷ lệ làm tròn bằng ngưỡng mà đã vượt thì ghi hơn 5%", () => {
     expect(row(service({ nowOver: { calls: 419, failed: 21, percent: 5 } })).why).toMatch(/\(hơn 5%, ngưỡng 5%\)/);
