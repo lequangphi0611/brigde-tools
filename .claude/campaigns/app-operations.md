@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b`, mục 10–14 đã xong; mục kế: 12b (234b, duet), rồi 14b (234f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, còn đúng mục 14b (234f, Claude Code) rồi deploy. Duet làm được ngay mục 15 (đợt 3).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -37,10 +37,10 @@ Mọi mục chạy bằng `/feature <số>`.
 | 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | ✅ (đóng cả hai story) | 7847908a |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | ✅ (story đóng) | ee978f42 |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | ✅ (story đóng) | 8c703e92 |
-| 12b | 234b trang Lỗi và trang Tốc độ biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | chờ (làm được ngay) | |
+| 12b | 234b ba trang Lỗi, Tốc độ, Cần xử lý biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | ✅ (story còn mở, đóng ở 234f) | 0ee64d1d |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | ✅ (story đóng) | c45f34ec |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | ✅ (story đóng) | ce19437a |
-| 14b | 234f, xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | chờ (12b, 14) | |
+| 14b | 234f (đọc "Để phần `f` lưu ý" trong spec 234), xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | chờ (làm được ngay) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b, 018b | duet | chờ | |
@@ -52,9 +52,9 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phiên Claude Code hết việc cho tới khi duet xong 234b (mục 12b); xong thì gõ `/campaign next` (chọn app-operations) để làm 234f. 227f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
+Không hẹn. 234b đã xong: phiên Claude Code `git pull` rồi gõ `/campaign next` (chọn app-operations) để làm 234f. 227f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
 
-Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; migration mới lấy từ 0064.
+Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; 234b dùng 0064, migration mới lấy từ 0065.
 
 ## Cần user xác nhận cuối chiến dịch
 - 227f, từ dùng thử, chờ user chọn: trang Tình trạng có vấn đề của translator mà Cần xử lý không nhắc, và menu có hai số riêng.
@@ -62,7 +62,14 @@ Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước 
 - 227f: câu đầu trang nói "cần xử lý" khi có cả hai mức; trang và số ở menu tự hỏi lại mỗi 5 phút.
 - 227f: "Dữ liệu của app có thể đã hỏng" đứng sau hệ ngoài và ổ đĩa trong nhóm Nên làm ngay (thứ tự của API).
 - 227f: trần bundle operations 204 → 211, worklog-assistant 305 → 306, css 37 → 38.
-- 234 mở rộng: gồm cả trang Cần xử lý. Tin hỏi một người bị kẹt cũng không để lại dấu, duet xét khi viết spec.
+- 234b: gồm cả trang Cần xử lý và tin hỏi thăm một người bị kẹt.
+- 234b: chỉ tính tin soạn từ nút Báo hoặc Soạn tin ở các trang vận hành. Tin gõ tay ở trang Nhắn tin không tính, dù nói về Jira.
+- 234b: đã gửi là đã báo, không đợi người nhận đọc. Tin đã thu hồi không tính, kể cả với người đã kịp đọc.
+- 234b: hệ ngoài hỏng thêm trong cùng đợt thì vẫn là đã báo; hỏng một đợt mới thì phải báo lại. Đã hỏi một người thì tính cho đúng lỗi đó, trong ngày đó.
+- 234b: báo hết mọi người rồi thì dòng ở Cần xử lý, mức và số ở menu vẫn giữ nguyên, vì hệ ngoài vẫn đang hỏng.
+- 234b: admin gửi tin mà chính họ cũng bị ảnh hưởng thì tính là đã biết, admin khác không bị nhắc báo cho họ.
+- 234b: hai admin cùng soạn một lúc vẫn gửi trùng được; server không chặn, thu hồi một bản.
+- 234b: tin hỏi thăm ở trang Mức sử dụng chưa có dấu "đã hỏi" (ngoài phạm vi story này).
 - E2e 145 AC-6 "Phiên hết hạn lúc đang lưu" đỏ 1 lần khi máy bận, chạy lại xanh; chưa rõ nguyên nhân.
 - Gộp `main` (2026-12-31): nâng trần bundle theo tổng phần tăng của hai nhánh (shared 162, admin 210, identity 180, operations 194, css 37). Trang Lỗi thêm câu chữ cho 5 mã lỗi của phần tự log.
 - E2e 220 AC-9 "đăng nhập không tính" (dòng 213) chập chờn: đọc danh sách tín hiệu trước khi sự kiện của Playwright kịp tới; đỏ 1 lần trong bộ đầy đủ, chạy lại 83 lần đều xanh. Đề xuất đổi sang `expect.poll`, phải khoá lại.
