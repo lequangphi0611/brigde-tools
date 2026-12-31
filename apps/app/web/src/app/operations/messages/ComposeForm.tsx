@@ -7,7 +7,7 @@ import { toolDisplayName } from "../../admin/invites/invite-logic.ts";
 import { CopyButton } from "../CopyButton.tsx";
 import { toolName } from "../errors/tool-name.ts";
 import type { AudiencesDto, MessageLevel } from "./api.ts";
-import { aboutHint, aboutLabel, bodyCount, MAX_BODY_CHARS, MAX_BODY_LABEL, matchPeople, skippedSentence, toOptions, type ToMode } from "./compose-logic.ts";
+import { aboutHint, aboutLabel, bodyCount, editBody, MAX_BODY_CHARS, MAX_BODY_LABEL, matchPeople, skippedSentence, toOptions, type ToMode } from "./compose-logic.ts";
 import { composeCopy as copy } from "./message-copy.ts";
 import type { Compose } from "./use-compose.ts";
 import styles from "./AdminMessagesPage.module.css";
@@ -118,7 +118,7 @@ function Fields({ compose, audiences, onCheckSent }: { readonly compose: Compose
             value={draft.body}
             aria-invalid={errors.body !== undefined}
             aria-describedby={errors.body !== undefined ? `${id}-counter ${id}-body-error` : `${id}-counter`}
-            onChange={(e) => change({ body: e.target.value })}
+            onChange={(e) => change(editBody(draft, e.target.value))}
           />
           <FieldError id={`${id}-body-error`} testId="message-body-error" text={errors.body} />
         </div>

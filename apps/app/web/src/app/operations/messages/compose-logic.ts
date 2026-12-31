@@ -19,8 +19,8 @@ export interface Draft {
   readonly selected: readonly number[];
   readonly level: MessageLevel | null;
   readonly body: string;
-  /** Việc đi kèm tin được điền sẵn (234); `on`: ô "Ghi là đã …" đang chọn. `null` thì không có ô. */
-  readonly about: { readonly value: About; readonly on: boolean; readonly errorKind?: ErrorKind } | null;
+  /** Việc đi kèm tin được điền sẵn (234); `on`: ô "Ghi là đã …" đang chọn; `drafted`: còn chữ soạn sẵn (`editBody`). `null` thì không có ô. */
+  readonly about: { readonly value: About; readonly on: boolean; readonly errorKind?: ErrorKind; readonly drafted?: true } | null;
 }
 
 export const EMPTY_DRAFT: Draft = { mode: "", selected: [], level: null, body: "", about: null };
@@ -98,8 +98,30 @@ export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: read
   const notice = dropped.length === 0 ? null : selected.length === 0 ? copy.droppedAll : copy.dropped(dropped.join(", "), dropped.length);
   // Đính chính không mang nội dung: nháp đang có chữ của chuyện khác thì ô không tick sẵn (234).
   const on = prefill.body !== undefined || draft.body.trim() === "";
-  const about = prefill.about === undefined ? null : { value: prefill.about, on, ...(prefill.errorKind === undefined ? {} : { errorKind: prefill.errorKind }) };
+  const about = prefill.about === undefined ? null : { value: prefill.about, on, ...(prefill.errorKind === undefined ? {} : { errorKind: prefill.errorKind }), ...(prefill.body === undefined ? {} : { drafted: true as const }) };
   return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body, level: prefill.level ?? draft.level, about }, notice };
+}
+
+/** Số ký tự của `before` còn nguyên ở hai đầu sau một lần sửa. */
+function keptChars(before: string, after: string): number {
+  const max = Math.min(before.length, after.length);
+  let head = 0;
+  while (head < max && before[head] === after[head]) head++;
+  let tail = 0;
+  while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+  return head + tail;
+}
+
+/**
+ * Sửa nội dung. Chữ soạn sẵn bị xoá hết hoặc gõ, dán đè (một lần sửa giữ dưới 1/10) là đang viết chuyện khác: tự bỏ chọn ô "Ghi là đã …"
+ * (234, AC-14). Chỉ một lần cho mỗi lần điền sẵn, nên người dùng tick lại thì giữ.
+ */
+export function editBody(draft: Draft, body: string): Pick<Draft, "body" | "about"> {
+  const { about } = draft;
+  if (about?.drafted === undefined) return { body, about };
+  if (body.trim() !== "" && keptChars(draft.body, body) * 10 >= draft.body.length) return { body, about };
+  const { drafted: _gone, ...rest } = about;
+  return { body, about: { ...rest, on: false } };
 }
 
 export type ErrorOutcome = { readonly kind: "unknown" } | { readonly kind: "rejected" } | { readonly kind: "to" | "body"; readonly text: string };

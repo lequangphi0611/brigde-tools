@@ -3,6 +3,7 @@ import {
   afterFailure,
   applyPrefill,
   bodyCount,
+  editBody,
   aboutLabel,
   EMPTY_DRAFT,
   sendInput,
@@ -263,5 +264,43 @@ describe("tin đính chính khi nháp đang có chữ (234)", () => {
   });
   it("điền sẵn có nội dung riêng thì tick, dù nháp đang có chữ", () => {
     expect(applyPrefill(draft({ body: "cũ" }), { ...correction, body: "mới" }, people).draft.about?.on).toBe(true);
+  });
+});
+
+describe("viết chuyện khác từ nháp soạn sẵn (234, AC-14)", () => {
+  const about = { kind: "outage", service: "jira", from: "2026-12-30T09:20:00.000Z", to: null } as const;
+  const body = "Chào bạn, Jira đang lỗi từ 16:20 ngày 30/12 nên Worklog Assistant có thể báo lỗi. Lát nữa bạn thử lại nhé.";
+  const filled = applyPrefill(EMPTY_DRAFT, { people: [people[0]!], about, body }, people).draft;
+  const edit = (from: typeof filled, next: string) => ({ ...from, ...editBody(from, next) });
+
+  it.each([
+    ["xoá hết", ""],
+    ["chỉ còn khoảng trắng", " \n"],
+    ["gõ đè", "M"],
+    ["dán đè, trùng lời chào", "Chào bạn, mai họp lúc 9 giờ"],
+  ])("%s thì bỏ tick, ô vẫn còn", (_name, next) => {
+    expect(edit(filled, next)).toMatchObject({ body: next, about: { value: about, on: false } });
+  });
+  it.each([
+    ["thêm chữ", `${body} Cảm ơn bạn.`],
+    ["sửa ở giữa", body.replace("16:20", "16:30")],
+    ["bỏ câu cuối", body.slice(0, 80)],
+  ])("%s thì vẫn tick", (_name, next) => {
+    expect(edit(filled, next).about?.on).toBe(true);
+  });
+  it("xoá dần từng chữ tới hết thì cũng bỏ tick", () => {
+    let d = filled;
+    while (d.body !== "") d = edit(d, d.body.slice(0, -1));
+    expect(d.about?.on).toBe(false);
+  });
+  it("tick lại rồi viết hay xoá tiếp thì giữ", () => {
+    const again = edit(filled, "");
+    const on = { ...again, about: { ...again.about!, on: true } };
+    expect(edit(edit(edit(on, "d"), ""), "đ").about?.on).toBe(true);
+  });
+  it("tin đính chính và tin gõ tay không áp dụng", () => {
+    const correction = applyPrefill(EMPTY_DRAFT, { people: [people[0]!], about }, people).draft;
+    expect(edit(edit(correction, "d"), "").about?.on).toBe(true);
+    expect(editBody(draft({ body: "a" }), "")).toEqual({ body: "", about: null });
   });
 });
