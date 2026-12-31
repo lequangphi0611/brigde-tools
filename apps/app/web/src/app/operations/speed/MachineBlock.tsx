@@ -3,6 +3,7 @@ import ops from "../Operations.module.css";
 import type { SpeedOverviewDto } from "./api.ts";
 import { machineView, type ColumnHead, type MachineCell, type MachineRow } from "./machine-logic.ts";
 import { speedCopy } from "./speed-copy.ts";
+import styles from "./Speed.module.css";
 
 const copy = speedCopy.machine;
 
@@ -32,9 +33,9 @@ export function MachineBlock({ overview }: { readonly overview: SpeedOverviewDto
           </tr>
         </thead>
         <tbody className="t-body">
-          {rows.map((row, i) => (
-            // Màn hẹp ẩn hàng tiêu đề: dòng "chỉ N ngày có số đo" theo nhãn của hàng đầu.
-            <Row key={row.metric} row={row} beforeSub={i === 0 ? (beforeHead?.sub ?? null) : null} recentSub={i === 0 ? recentHead.sub : null} />
+          {rows.map((row) => (
+            // Màn hẹp ẩn hàng tiêu đề: dòng "chỉ N ngày có số đo" theo nhãn của hàng CPU (số của máy, không phải số người).
+            <Row key={row.metric} row={row} beforeSub={row.metric === "cpu" ? (beforeHead?.sub ?? null) : null} recentSub={row.metric === "cpu" ? recentHead.sub : null} />
           ))}
         </tbody>
       </table>
@@ -66,7 +67,11 @@ function Row({ row, beforeSub, recentSub }: { readonly row: MachineRow; readonly
       </th>
       {row.before !== null ? <Cell label={copy.labels.before} sub={beforeSub} testId="speed-machine-before" cell={row.before} /> : null}
       <Cell label={copy.labels.recent} sub={recentSub} testId="speed-machine-recent" cell={row.recent} />
-      <Cell label={copy.labels.limit} sub={null} testId="speed-machine-limit" cell={{ value: row.limit, detail: row.limitBefore }} />
+      {row.limit === null ? (
+        <td className={styles.noLimit} />
+      ) : (
+        <Cell label={copy.labels.limit} sub={null} testId="speed-machine-limit" cell={{ value: row.limit, detail: row.limitBefore }} />
+      )}
     </tr>
   );
 }

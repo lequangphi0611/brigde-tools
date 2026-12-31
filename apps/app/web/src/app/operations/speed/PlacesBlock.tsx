@@ -51,10 +51,12 @@ function Place({ place, onReport }: { readonly place: PlaceView; readonly onRepo
   return (
     <li className={styles.place} data-testid="speed-place" data-place={id} data-attention={place.attention}>
       <div className={styles.side}>
-        <h3 className="t-body-strong">{name}</h3>
-        <StatusBadge tone={badge.tone} data-testid="speed-place-state">
-          {badge.text}
-        </StatusBadge>
+        <div className={ops.actions}>
+          <h3 className="t-body-strong">{name}</h3>
+          <StatusBadge tone={badge.tone} data-testid="speed-place-state">
+            {badge.text}
+          </StatusBadge>
+        </div>
         <div data-testid="speed-place-text">
           {lines.map((line, i) => (
             <p key={line.text} className={i === 0 ? "t-body" : `${ops.muted} t-meta`}>

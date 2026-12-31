@@ -10,11 +10,11 @@ describe("bảng Máy chủ", () => {
     expect(view.beforeHead).toEqual({ text: "7 ngày, từ 24/11 tới 30/11", sub: null });
     expect(view.recentHead.sub).toBeNull();
     expect(view.rows.map((r) => [r.metric, r.before?.value, r.recent.value, r.limit])).toEqual([
-      ["users", "2", "20", "–"],
-      ["together", "5", "5", "–"],
+      ["users", "2", "20", null],
+      ["together", "5", "5", null],
       ["cpu", "34%", "34%", "100%"],
       ["ram", "6,8 GB", "7,3 GB", "16 GB"],
-      ["app-ram", "0,5 GB", "0,5 GB", "–"],
+      ["app-ram", "0,5 GB", "0,5 GB", null],
       ["disk", "120 GB", "120 GB", "256 GB"],
     ]);
     expect(view.rows[2]!.recent.detail).toBe("lúc 16:35 ngày 28/12. Thường ngày 21%");
@@ -26,11 +26,11 @@ describe("bảng Máy chủ", () => {
   it("mọi trường của máy trống: dấu –, số người vẫn có", () => {
     const view = of(unread(), null);
     expect(view.rows.map((r) => [r.recent.value, r.recent.detail, r.limit])).toEqual([
-      ["20", null, "–"],
-      ["5", null, "–"],
+      ["20", null, null],
+      ["5", null, null],
       ["–", null, "100%"],
       ["–", null, "–"],
-      ["–", null, "–"],
+      ["–", null, null],
       ["–", null, "–"],
     ]);
     expect(view.recentHead.sub).toBe("chưa có số đo của máy");
@@ -59,5 +59,17 @@ describe("bảng Máy chủ", () => {
       "App không đoán được máy chịu được bao nhiêu người.",
     ]);
     expect(of(period({ measuredDays: 4 }), earlier({ measuredDays: 4 })).notes).toHaveLength(1);
+  });
+
+  it("khoảng trước ít ngày đo cũng báo so chưa chắc", () => {
+    const view = of(period(), earlier({ measuredDays: 2 }));
+    expect(view.beforeHead?.sub).toBe("chỉ 2 ngày có số đo");
+    expect(view.notes).toContain("Có khoảng chỉ vài ngày số đo, nên so chưa chắc.");
+  });
+
+  it("tuần này chưa đọc được giới hạn mà khoảng trước có: dấu –, không nói máy đã đổi", () => {
+    const view = of(period({ ramTotalBytes: null, diskTotalBytes: null }), earlier());
+    expect([view.rows[3]!.limit, view.rows[3]!.limitBefore, view.rows[5]!.limit, view.rows[5]!.limitBefore]).toEqual(["–", null, "–", null]);
+    expect(view.notes).toHaveLength(1);
   });
 });

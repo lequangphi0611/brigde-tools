@@ -30,7 +30,10 @@ export function RoutesBlock({ overview }: { readonly overview: SpeedOverviewDto 
             <thead className="t-label">
               <tr>
                 <th scope="col">{copy.columns.route}</th>
-                {[copy.columns.slow, copy.columns.percent, copy.columns.average, copy.columns.longest].map((label) => (
+                <th scope="col" className={styles.countColumn}>
+                  {copy.columns.slow}
+                </th>
+                {[copy.columns.percent, copy.columns.average, copy.columns.longest].map((label) => (
                   <th key={label} scope="col" className={styles.numberColumn}>
                     {label}
                   </th>

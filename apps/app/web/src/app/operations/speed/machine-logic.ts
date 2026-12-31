@@ -23,7 +23,8 @@ export interface MachineRow {
   /** `null`: bảng không có cột khoảng trước. */
   readonly before: MachineCell | null;
   readonly recent: MachineCell;
-  readonly limit: string;
+  /** `null`: chỉ số này không có giới hạn; "–" là chưa đọc được. */
+  readonly limit: string | null;
   readonly limitBefore: string | null;
 }
 
@@ -65,7 +66,8 @@ function cell(metric: Metric, period: MachinePeriodDto, today: string): MachineC
   }
 }
 
-/** Giới hạn của máy trong một khoảng; `null` là dòng không có giới hạn hay chưa đọc được. */
+const LIMITED: ReadonlySet<Metric> = new Set(["cpu", "ram", "disk"]);
+/** Giới hạn của máy trong một khoảng; `null` là chưa đọc được. */
 function limitOf(metric: Metric, period: MachinePeriodDto): string | null {
   if (metric === "cpu") return "100%";
   const bytes = metric === "ram" ? period.ramTotalBytes : metric === "disk" ? period.diskTotalBytes : null;
@@ -83,7 +85,7 @@ export function machineView({ recent, before }: SpeedOverviewDto["machine"], tod
       label: copy.metrics[metric],
       before: compared === null ? null : cell(metric, compared, today),
       recent: cell(metric, recent, today),
-      limit: limit ?? copy.none,
+      limit: LIMITED.has(metric) ? (limit ?? copy.none) : null,
       limitBefore: old !== null && limit !== null && old !== limit ? copy.limitBefore(old) : null,
     };
   });
