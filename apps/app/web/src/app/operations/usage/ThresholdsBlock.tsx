@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { NumberField } from "../NumberField.tsx";
+import { parseThreshold } from "../parse-threshold.ts";
 import { ThresholdsForm, ThresholdsFrame } from "../ThresholdsFrame.tsx";
 import type { SavedThresholds } from "../use-save-thresholds.ts";
 import type { Thresholds } from "./api.ts";
 import { usageCopy } from "./usage-copy.ts";
-import { parseThreshold, THRESHOLD_LIMITS } from "./usage-logic.ts";
+import { THRESHOLD_LIMITS } from "./usage-logic.ts";
 import { useSaveUsageThresholds } from "./use-usage.ts";
 
 const copy = usageCopy.form;

@@ -2,8 +2,6 @@
 import type { PersonDto, ToolState, ToolUseDto, UsageOverviewDto } from "./api.ts";
 import { usageCopy as copy } from "./usage-copy.ts";
 
-export { parseThreshold } from "../parse-threshold.ts";
-
 export const THRESHOLD_LIMITS = { startDays: { min: 1, max: 90 }, idleDays: { min: 7, max: 180 } } as const;
 
 const DAY_MS = 86_400_000;
