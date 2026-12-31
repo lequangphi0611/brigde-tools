@@ -27,7 +27,7 @@ describe("câu kết luận của một người (225 AC-12)", () => {
   });
 });
 
-const ADMIN_CODES = ["ai_failed:key_rejected", "ai_failed:rate_limited", "ai_failed:access_denied", "github_failed:not_authenticated", "github_failed:scope_missing", "github_failed:gh_not_found"];
+const ADMIN_CODES = ["ai_failed:key_rejected", "ai_failed:access_denied", "github_failed:not_authenticated", "github_failed:scope_missing", "github_failed:gh_not_found"];
 
 describe("lời khuyên", () => {
   const advice = (data: ReturnType<typeof personErrors>, viewer = "admin") => personAdvice(data, viewer, toolName);
@@ -66,6 +66,12 @@ describe("lời khuyên", () => {
         expect(advice(data, "hoa")).toContain("Cần admin xử lý trước.");
       }
     }
+  });
+  it("key AI chung bị giới hạn nhịp: đang lỗi thì cần admin, đã qua thì thử lại được", () => {
+    const of = (ongoing: boolean) => advice(personErrors([row({ outage: "ai" })], { outages: [outage({ service: "ai", ongoing, codes: [{ code: "ai_failed:rate_limited", count: 3 }], people: [who("hoa", 1)] })] }));
+    expect(of(true)).toContain("Cần admin xử lý trước.");
+    expect(of(false)).toContain("Có thể nhắn hoa thử lại.");
+    expect(of(false)).not.toContain("Cần admin xử lý trước.");
   });
   it("lỗi có trước giờ sự cố, hay sự cố từ hôm qua, thì không nói trước đó không gặp gì", () => {
     expect(advice(personErrors([row({ firstAt: at("16:10") })]))[0]).toContain("nằm trong");
@@ -135,8 +141,11 @@ describe("tin gợi ý (225 AC-13)", () => {
     expect(msg("ai", code("ai_failed:timeout"))).toBe(HELLO + "AI đang trả lời chậm từ 16:20 ngày 30/12 nên phần dịch và soạn nháp có thể báo lỗi. Đây không phải lỗi của bạn. Bạn chờ vài phút rồi thử lại nhé.");
     expect(msg("ai", code("ai_failed:unreachable"))).toBe(HELLO + "AI đang lỗi từ 16:20 ngày 30/12 nên Issue Translator có thể báo lỗi. Đây không phải lỗi của bạn. Lát nữa bạn thử lại nhé.");
   });
+  it("giới hạn nhịp đã qua thì dùng tin đã qua thường", () => {
+    expect(msg("ai", { ongoing: false, codes: [{ code: "ai_failed:rate_limited", count: 2 }] })).toContain("AI bị lỗi nên có thể bạn đã gặp lỗi ở Issue Translator.");
+  });
   it("key AI chung đã qua vẫn nói như đang lỗi, vì key có thể vẫn hỏng", () => {
-    for (const c of ["ai_failed:key_rejected", "ai_failed:rate_limited", "ai_failed:access_denied"]) {
+    for (const c of ["ai_failed:key_rejected", "ai_failed:access_denied"]) {
       expect(msg("ai", { ongoing: false, codes: [{ code: c, count: 2 }] })).toBe(msg("ai", { codes: [{ code: c, count: 2 }] }));
     }
   });
@@ -171,11 +180,16 @@ describe("chỉ có lỗi hệ ngoài lẻ tẻ", () => {
     expect(personMessage(personErrors([ext("ma_la", { tool: "app" })]), toolName)).toBe(`Chào hoa, ngày 30/12 bạn gặp lỗi ở Bridge Tools. ${tail}`);
   });
   it("thử lại cũng vô ích: key AI chung, board hay tài khoản GitHub", () => {
-    for (const code of ["ai_failed:key_rejected", "ai_failed:rate_limited", "ai_failed:access_denied", "github_failed:project_not_found", "github_failed:scope_missing", "github_failed:not_authenticated", "github_failed:gh_not_found"]) {
+    for (const code of ["ai_failed:key_rejected", "ai_failed:access_denied", "github_failed:project_not_found", "github_failed:scope_missing", "github_failed:not_authenticated", "github_failed:gh_not_found"]) {
       const data = personErrors([ext("jira_failed:timeout", { count: 9 }), ext(code)]);
       expect([code, personAdvice(data, "admin", toolName)]).toEqual([code, ["Lỗi của hệ ngoài, hoa thử lại cũng chưa được. Cần admin xử lý trước."]]);
       expect(personMessage(data, toolName)).toMatch(/Đây không phải lỗi của bạn\. Bạn không cần làm gì, mình đang xử lý\.$/);
     }
+  });
+  it("giới hạn nhịp lẻ tẻ: thử lại được", () => {
+    const data = personErrors([ext("ai_failed:rate_limited")]);
+    expect(personAdvice(data, "admin", toolName)).toEqual(["Lỗi của hệ ngoài, chưa thành sự cố. Có thể nhắn hoa thử lại."]);
+    expect(personMessage(data, toolName)).toContain(tail);
   });
   it("đang khoá hay chính mình thì không bảo nhắn", () => {
     expect(personAdvice(personErrors([ext("jira_failed:timeout")]), "hoa", toolName)).toEqual(["Đây là tài khoản của bạn."]);

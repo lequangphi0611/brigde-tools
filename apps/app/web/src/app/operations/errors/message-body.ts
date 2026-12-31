@@ -2,7 +2,7 @@
 import type { OutageDto, PersonErrorDto, PersonErrorsDto, Service } from "./api.ts";
 import { codeLabel } from "./code-labels.ts";
 import { errorsCopy } from "./errors-copy.ts";
-import { GITHUB_SETUP, joinNames, KEY_PROBLEMS, placeName, type ToolName } from "./errors-logic.ts";
+import { GITHUB_SETUP, joinNames, KEY_PROBLEMS, needsAdmin, placeName, type ToolName } from "./errors-logic.ts";
 import { dayMonth, timeOf, vnDay } from "./time-text.ts";
 
 const SERVICE_TOOL: Readonly<Record<Exclude<Service, "ai">, string>> = { github: "Issue Translator", jira: "Worklog Assistant", slack: "Slack Catchup" };
@@ -24,10 +24,11 @@ export function outageMessage(service: Service, outages: readonly OutageDto[], t
   const picked = pickOutage(outages)!;
   const code = picked.codes[0]?.code ?? "";
   const since = `từ ${timeOf(picked.from)} ngày ${dayMonth(vnDay(picked.from))}`;
-  if (KEY_PROBLEMS.has(code)) {
+  if (GITHUB_SETUP.has(code)) return `Chào bạn, phần GitHub của Bridge Tools đang trục trặc ${since}. Đây không phải lỗi của bạn. Bạn không cần làm gì, mình đang xử lý.`;
+  // Còn lại của `needsAdmin` là chuyện key AI chung.
+  if (needsAdmin(picked)) {
     return `Chào bạn, phần AI của Bridge Tools đang trục trặc ${since} vì key AI chung có vấn đề. Bạn không cần làm gì, mình đang xử lý. Trong lúc chờ, bạn vẫn dùng được các phần không cần AI.`;
   }
-  if (GITHUB_SETUP.has(code)) return `Chào bạn, phần GitHub của Bridge Tools đang trục trặc ${since}. Đây không phải lỗi của bạn. Bạn không cần làm gì, mình đang xử lý.`;
   if (!picked.ongoing) {
     const after = `nên có thể bạn đã gặp lỗi ở ${tool}. Đây không phải lỗi của bạn. Bạn thử lại giúp mình, vẫn lỗi thì nhắn mình qua chat nhé.`;
     const endedToday = outages.filter((o) => vnDay(o.to) === today);

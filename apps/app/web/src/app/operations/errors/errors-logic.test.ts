@@ -51,6 +51,14 @@ describe("câu có nên nhắn ai", () => {
     expect(background("ai_failed:access_denied", "ai")).toBe("Cần kiểm tra key AI chung.");
     expect(background("github_failed:timeout")).toBe("Chưa có ai cần nhắn ngay.");
   });
+  it("key AI chung bị giới hạn nhịp: chỉ nhắc khi sự cố còn đang diễn ra", () => {
+    const of = (ongoing: boolean) => {
+      const data = overview({ sources: [source({ source: "ai", people: [], errors: [group({ code: "ai_failed:rate_limited" })] })], outages: [outage({ service: "ai", ongoing, directPeople: 0, codes: [{ code: "ai_failed:rate_limited", count: 3 }] })] });
+      return [adviceText(data, "admin"), sourceLines(data.sources[0]!, data, "admin").slice(1).map((l) => l.text)];
+    };
+    expect(of(true)).toEqual(["Cần kiểm tra key AI chung.", ["Key AI chung bị giới hạn hoặc hết hạn mức: kiểm tra hạn mức."]]);
+    expect(of(false)).toEqual(["Chưa có ai cần nhắn ngay.", []]);
+  });
   it("sự cố đã qua, ít người tự gặp, hay không còn người nhận thì không bảo báo", () => {
     for (const o of [outage({ ongoing: false }), outage({ directPeople: 1 })]) expect(adviceText(overview({ outages: [o] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");
     expect(adviceText(overview({ sources: [source({ people: [who("admin", 9)] })] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");

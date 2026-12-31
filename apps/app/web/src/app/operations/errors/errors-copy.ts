@@ -75,6 +75,7 @@ export const errorsCopy = {
     backgroundOnly: "Chưa thành sự cố.",
     keyRejected: "Key AI chung bị từ chối: thay key ở ",
     fixLink: "Cài đặt AI",
+    rateLimited: "Key AI chung bị giới hạn hoặc hết hạn mức: kiểm tra hạn mức.",
     aiSlow: "AI trả lời quá lâu, không phải do key.",
     github: {
       "github_failed:not_authenticated": "GitHub CLI trên máy chạy app chưa đăng nhập. Đăng nhập lại trên máy đó.",
