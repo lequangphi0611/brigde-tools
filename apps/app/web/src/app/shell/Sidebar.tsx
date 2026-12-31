@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Link } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition } from "../../shared/router/tool-definition.ts";
 import { IconActivity, IconMenu, IconShield, IconSidebar, IconWrench, IconX } from "../../shared/ui/Icons.tsx";
 import { visibleBell, visibleNavItems, visibleTools } from "../identity/tool-access.ts";
@@ -151,6 +152,30 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
       )}
     </nav>
   );
+  // Việc gấp (234): số ở mục menu có thể nằm dưới mép cửa sổ thấp, nên có thêm một hàng ngoài vùng cuộn.
+  const urgent = items.find((i) => badges[i.testId]?.urgent !== undefined);
+  const urgentText = urgent === undefined ? "" : badges[urgent.testId]!.urgent!;
+  const severe =
+    urgent === undefined ? null : (
+      <div className={styles.severeBox}>
+        <Link
+          to={urgent.to}
+          className="t-ui"
+          data-testid="nav-severe"
+          activeOptions={{ exact: true }}
+          activeProps={{}}
+          {...(isCurrent(urgent) ? { "aria-current": "page" as const } : { "aria-current": undefined })}
+          {...(rail ? tipHandlers(urgentText, setTip) : {})}
+          onClick={(e) => {
+            setTip(null);
+            onOpen(urgent, e);
+          }}
+        >
+          <urgent.icon />
+          <span>{urgentText}</span>
+        </Link>
+      </div>
+    );
   const probes = items.map((i) => (i.useBadge ? <BadgeProbe key={i.testId} id={i.testId} useBadge={i.useBadge} onBadge={onBadge} /> : null));
   const bellSlot = bell ? <Bell bell={bell} /> : null;
   const header = Header ? (
@@ -209,6 +234,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
                 <IconX size={16} />
               </button>
             </div>
+            {severe}
             {header}
             {navList}
             <UserBlock />
@@ -237,6 +263,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
         <span className={`${styles.brandName} t-ui`}>{navCopy.brand}</span>
         {bellSlot}
       </div>
+      {severe}
       {header}
       {navList}
       <UserBlock />

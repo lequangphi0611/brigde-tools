@@ -10,6 +10,16 @@
 .header { flex: none; padding: var(--space-1) var(--space-3) 0; }
 .header:empty { display: none; }
 
+/* Việc gấp (234): hàng nền cảnh báo dưới tên app, ngoài vùng cuộn. */
+.severeBox { flex: none; padding: var(--space-1) var(--space-3) 0; }
+.severeBox a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 var(--space-2) 0 10px; border-radius: var(--radius-md); background: var(--nav-alert); color: var(--nav-alert-ink); font-weight: 600; text-decoration: none; }
+.severeBox svg { flex: none; }
+.sidebar .severeBox a:focus-visible, .bar .severeBox a:focus-visible { outline-color: var(--nav-alert-ink); }
+.sidebar[data-rail="true"] .severeBox { padding: var(--space-1) 14px 0; }
+.sidebar[data-rail="true"] .severeBox a { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.sidebar[data-rail="true"] .severeBox span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.drawer .severeBox a { min-height: 44px; }
+
 .nav { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-3); scrollbar-width: thin; scrollbar-color: var(--nav-border) transparent; }
 .empty { margin: 0; padding: 0 var(--space-3); color: var(--nav-ink-muted); }
 .list, .sub { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

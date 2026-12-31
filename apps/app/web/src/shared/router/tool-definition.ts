@@ -12,6 +12,8 @@ export interface NavBadge {
   readonly description: string;
   readonly tone?: "warning" | "neutral" | "info";
   readonly testId?: string;
+  /** Việc gấp (234): sidebar vẽ thêm một hàng ở đầu menu dẫn tới mục này, chữ là câu này. */
+  readonly urgent?: string;
 }
 
 /** Mục điều hướng của một tool trong sidebar. */
