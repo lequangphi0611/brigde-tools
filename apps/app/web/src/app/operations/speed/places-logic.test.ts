@@ -121,8 +121,11 @@ describe("chữ của hệ ngoài", () => {
     expect(lines(jira({ over: true, days }, { failed: 9, percent: 9 }))).toContain(text);
   });
 
-  it("hôm qua đã vượt thì không nói lần hỏng ở hai bên nửa đêm", () => {
-    const view = jira({ over: true, days: serviceDays({ 5: { percent: 50, over: true } }) }, { failed: 9, percent: 9 });
+  it.each([
+    ["hôm qua", 5],
+    ["hôm nay", 6],
+  ])("%s đã vượt thì không nói lần hỏng ở hai bên nửa đêm", (_, day) => {
+    const view = jira({ over: true, days: serviceDays({ [day]: { percent: 50, over: true } }) }, { failed: 9, percent: 9 });
     expect(lines(view).join(" ")).not.toContain("nửa đêm");
   });
 

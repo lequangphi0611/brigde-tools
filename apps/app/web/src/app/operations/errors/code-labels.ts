@@ -70,6 +70,7 @@ const LABELS: Readonly<Record<string, string>> = {
   result_not_found: "Không còn thấy kết quả tự log",
   worklog_restricted: "Worklog bị giới hạn người xem nên không chuyển được",
   invalid_threshold: "Số giờ tối thiểu để tự log ngoài khoảng cho phép",
+  invalid_time: "Giờ đặt không hợp lệ",
   duplicate_weekday: "Lịch tự log bị lặp ngày trong tuần",
   no_days: "Lịch tự log chưa chọn ngày nào",
   future_date: "Log cho ngày chưa tới",

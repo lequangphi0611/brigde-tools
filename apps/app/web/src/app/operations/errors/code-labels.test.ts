@@ -25,6 +25,7 @@ describe("câu chữ cho mã lỗi (225)", () => {
     expect(codeLabel("undo_expired", "input", "worklog-assistant")).toBe("Hoàn tác tự log khi đã quá hạn");
   });
   it("hoàn tác, chuyển ngày và lịch tự log", () => {
+    expect(codeLabel("invalid_time", "input", "worklog-assistant")).toBe("Giờ đặt không hợp lệ");
     expect(["nothing_to_undo", "result_not_found", "worklog_restricted", "invalid_threshold", "duplicate_weekday", "no_days"].map((c) => codeLabel(c, "input", "worklog-assistant"))).toEqual([
       "Không còn dòng nào để hoàn tác",
       "Không còn thấy kết quả tự log",
