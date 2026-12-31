@@ -52,7 +52,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phiên Claude Code hết việc cho tới khi duet xong 234b (mục 12b); xong thì gõ `/campaign next` (chọn app-operations) để làm 234f. 227f làm ở `claude/relaxed-mayer-fk50bu`, **chưa đưa về nhánh chung, đang chờ user đồng ý** (fast-forward được) kèm cập nhật mô tả PR #60. Duet làm 234b thì cần 227f đã ở nhánh chung.
+Không hẹn. Phiên Claude Code hết việc cho tới khi duet xong 234b (mục 12b); xong thì gõ `/campaign next` (chọn app-operations) để làm 234f. 227f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
 
 Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; migration mới lấy từ 0064.
 
