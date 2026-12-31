@@ -211,6 +211,7 @@ Period = {
 - `PUT` đòi đủ bốn số, sai → `400 invalid_input`. Lỗi khác: `401`, `403`, `415` như mọi route `admin`.
 
 ### Để phần `f` lưu ý
+- Từ 225f: trang đặt ở `apps/app/web/src/app/operations/`, dùng `Operations.module.css`, `CopyButton`, `toolName` chung; mục menu nằm giữa Lỗi và Nhắn tin (e2e 224 và 225 khoá danh sách này). Trần còn dư ít: operations 189,1/191 kB, CSS 34,3/35 kB.
 - Cột của bảng Máy chủ: "7 ngày qua" và "7 ngày, từ <from> tới <to>", không ghi "Hôm nay" và "30 ngày trước" như canvas. Ghi "cao nhất trong một ngày". `before: null` thì nói cần ít nhất 14 ngày số đo.
 - Câu đầu trang: hệ ngoài lấy `attention`, app lấy `over` **hoặc** có route `over` (nói tên việc chậm, không nói cả app chậm), hàng đợi lấy `over`. `later` hay `failed` lớn hơn 0 thì không nói "hàng đợi nhẹ": AI thiếu cấu hình hay hỏng hẳn làm hàng chờ trống. `failed` có thể là job cũ từ lâu, dẫn sang `/queue`.
 - `services[].now.from` là đầu giờ đang chạy hoặc đầu giờ liền trước, nên khoảng này dài từ vài phút tới gần 2 giờ: ghi "từ 16:00 tới giờ", không ghi "trong 1 giờ qua".

@@ -1,6 +1,6 @@
 # 225 — Trang Lỗi
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Số đo vận hành (`contexts/monitoring`)
 - Cần UI: có
@@ -588,3 +588,10 @@ Phần `f`:
 | User duyệt | 2026-12-30 | Giữ nguyên cả 5 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-30 | Designer dựng canvas https://claude.ai/artifact/JbDWs51sG8rtGY6538QUyN (20 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
 | 3 Khoá hành vi | 2026-12-30 | `e2e-writer`: 19 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 224 chỉ thêm `"nav-errors"` vào danh sách menu ở AC-15. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
+| 4 Implement phần f | 2026-12-31 | `implementer`: tách CSS chung (`d176aab0`), hai trang (`e4d9bfc9`), sửa theo góp ý (`0243bde2`, `b565a040`, `59bbb555`, `8c703e92`). Đụng backend một chỗ: key AI riêng bị từ chối ở Slack Catchup ghi nhầm là lỗi key chung, từ 221 (`8dfc2b30`); dòng cũ không sửa lại. Trần bundle: operations 179 → 191, CSS 34 → 35 |
+| 5b Dùng thử | 2026-12-31 | `user-tester` vai admin: xong cả 5 việc, không kẹt. Đã sửa: trang người có lỗi riêng lẫn lỗi trùng sự cố không nhắc Jira; `not_a_workday` hiện nguyên mã. Để user chọn: báo rồi mà trang vẫn ghi "Nên báo N người" (phải đổi API); câu "Chưa thấy giờ nào nhiều hẳn" khi một cột khá đậm. Menu Lỗi mở lại trang của một người là cách nhớ trang chung (192), để nguyên |
+| 5c Soát màn thật | 2026-12-31 | Designer soát: ĐẠT, 6 nên sửa, sửa hết ở `59bbb555`; orchestrator tự xem lại các màn chính. Chưa chụp: vừa chép xong, danh sách sau "Xem cả N dòng", bề rộng 900–1100px |
+| 6 Review phần f, vòng 1 | 2026-12-31 | Độc lập: `reviewer` — CHANGES_REQUESTED: 2 must-fix, 6 should-fix, 6 nit. Sửa hết trừ 3 nit để nguyên (chữ "đang bị" ở lời khuyên, focus của dòng lặp thứ hai và từ dòng 11, câu "chưa ai gặp" khi chỉ có tài khoản khoá) |
+| 6 Review phần f, vòng 2 | 2026-12-31 | Độc lập: `reviewer` — APPROVE ở `8c703e92`: 0 must-fix, 0 should-fix (should-fix của các lượt sau vòng 1 đã sửa); còn 2 nit hiếm quanh nhiều đợt GitHub hỏng và lúc nửa đêm |
+| 6b Có gì mới | 2026-12-31 | `whats-new-writer`: 2 câu |
+| 5 Verify phần f | 2026-12-31 | Đủ các bước của `pnpm verify` tại chỗ, bản cuối, e2e chia ba phần chạy song song: 1888 e2e, 9943 unit, typecheck, khoá, migration, bundle xanh. Đóng story |
