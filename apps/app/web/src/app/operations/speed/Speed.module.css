@@ -16,6 +16,5 @@
 .countColumn { width: 160px; }
 .numberColumn { width: 120px; }
 .select { composes: control from "../../../shared/ui/TextControl.module.css"; }
-@media (max-width: 899px) { .place { grid-template-columns: minmax(0, 1fr); } }
-/* Cùng ngưỡng khối xếp dọc của `Operations.module.css`: bỏ ô giới hạn trống. */
-@media (max-width: 1099px) { .noLimit { display: none; } }
+/* Cùng ngưỡng khối xếp dọc của `Operations.module.css`: biểu đồ xuống dưới chữ, bỏ ô giới hạn trống. */
+@media (max-width: 1099px) { .place { grid-template-columns: minmax(0, 1fr); } .noLimit { display: none; } }

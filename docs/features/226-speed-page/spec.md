@@ -254,7 +254,7 @@ Canvas: https://claude.ai/artifact/D588f5YdAAaFToo9aeork4 (19 artboard). Đườ
 ### Bố cục
 Các khối cách nhau `--space-8`:
 1. **Đầu trang:** huy hiệu lỗi cập nhật (nếu có); câu chính `t-title-page`; câu "nên làm gì" `t-body` (không có gì thì ẩn); câu "mời thêm người" `t-body`; dòng phụ `t-meta` mờ.
-2. **Từng chỗ trong 7 ngày qua:** dòng ngưỡng kèm nút ghost "Đổi ngưỡng", dòng cách đọc biểu đồ, rồi `<ul>` mỗi chỗ một hàng. Bên trái: tên (h3), huy hiệu, chữ, nút. Bên phải: biểu đồ. Dưới 900px biểu đồ xuống dưới chữ.
+2. **Từng chỗ trong 7 ngày qua:** dòng ngưỡng kèm nút ghost "Đổi ngưỡng", dòng cách đọc biểu đồ, rồi `<ul>` mỗi chỗ một hàng. Bên trái: tên (h3), huy hiệu, chữ, nút. Bên phải: biểu đồ. Dưới 1100px biểu đồ xuống dưới chữ (cùng mốc với hai bảng).
    - Thứ tự: chỗ có huy hiệu đỏ hoặc "Đang có sự cố" trước; rồi chỗ có cảnh báo hay đang tạm dừng; rồi chỗ còn lại. Trong mỗi nhóm: hệ ngoài (theo thứ tự API), hàng đợi, app.
 3. **Máy chủ khi có thêm người dùng:** bảng, cột đầu 184px, ba cột còn lại chia đều.
 4. **Việc chậm nhiều nhất trong app:** bảng, cột "Số lần chậm" 160px, ba cột số còn lại 120px, kèm nút chép.
