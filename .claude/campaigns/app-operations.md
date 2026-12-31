@@ -39,7 +39,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | ✅ (story đóng) | 8c703e92 |
 | 12b | 234b trang Lỗi và trang Tốc độ biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | chờ (làm được ngay) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | ✅ (story đóng) | c45f34ec |
-| 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | **kế tiếp** | |
+| 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | đang làm (nhánh `claude/relaxed-mayer-fk50bu`) | |
 | 14b | 234f, xong trước khi deploy đợt 2 | Claude Code | chờ (12b, 14) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |

@@ -138,8 +138,8 @@ Scenario: AC-9 Chỉ admin
 
 Scenario: AC-10 Trang Cần xử lý (phần f)
   When admin mở trang
-  Then câu đầu trang nói có bao nhiêu việc cần xem, mấy việc nên làm ngay
-  And mỗi dòng nói chuyện gì, vì sao được nêu, và một nút dẫn tới chỗ xử lý
+  Then câu đầu trang nói có bao nhiêu việc cần xử lý, mấy việc nên làm ngay
+  And mỗi dòng nói chuyện gì, cần làm gì, vì sao được nêu, và có nút dẫn tới chỗ xử lý
   And việc để biết nằm ở nhóm riêng cuối trang
   And không có việc nào thì nói rõ là không có
 
@@ -223,7 +223,201 @@ Item = { id: string, level: "now" | "look" | "info" } & (     // `id` ổn đị
 - ADR: bổ sung 227 trong `docs/architecture/adr/0086-operations-metrics.md`.
 
 ## UI
-Theo canvas của epic, artboard "Cần xử lý". Bước design của phần `f` chốt chi tiết; các chỗ canvas khác dữ liệu ghi ở "Để phần `f` lưu ý".
+Canvas: https://claude.ai/artifact/QFHxRZKm57jhNW4CRanHmP (17 artboard). Đường dẫn trang: `/admin/attention`. Số liệu và tên trên canvas là giả. Chỗ nào canvas khác bảng dưới đây thì theo bảng.
+
+### Bố cục
+- Topbar h1 "Cần xử lý", rồi câu đầu trang (`t-title-page`), câu khuyên nếu có (`t-body`), dòng ghi chú mờ (`t-meta`).
+- Ba nhóm h2, nhóm trống thì ẩn:
+  - **Nên làm ngay:** khối nền `--status-failed-bg`, điểm nhấn màu duy nhất của trang.
+  - **Cần xem**
+  - **Để biết:** cuối trang, có dòng "Không cần làm ngay, nên không tính vào số ở menu."
+- Mỗi dòng có hai cột. Trái: chuyện gì (h3 `t-body-strong`), cần làm gì (`t-body`), vì sao (`t-meta`, `--ink-muted`). Phải: nút "Báo N người" nếu có, rồi link đích. Dưới 900px xếp dọc.
+- Không gắn huy hiệu mức trên từng dòng vì tên nhóm đã nói bằng chữ.
+- Chừa chỗ cho story 234: dòng "đã báo" nằm ở cột phải, phía trên nút.
+- Giữ thứ tự API trả về trong mỗi nhóm.
+
+**Artboard:**
+
+| Nhóm | Tên |
+|---|---|
+| Trang đủ loại việc | `Main`, `Toi`, `Hep` (480), `HepToi` |
+| Câu đầu trang | `NhieuHe`, `KhongGap`, `ChiDeBiet`, `Trong` |
+| Tải và lỗi | `LoiCapNhat`, `DangTai`, `LoiTai` |
+| Mọi biến thể câu chữ | `BienTheHeNgoai`, `BienTheMay`, `BienTheApp`, `BienTheDeBiet` |
+| Số ở menu | `Menu`, `MenuToi` |
+
+### Copy đầu trang
+
+| Trường hợp | Câu chính |
+|---|---|
+| count = 0 | Không có việc nào cần xử lý |
+| severe = 0 | {count} việc cần xem, chưa việc nào phải làm ngay |
+| severe = count | {count} việc nên làm ngay |
+| còn lại | {count} việc cần xử lý, trong đó {severe} việc nên làm ngay |
+
+**Câu khuyên (tối đa một):**
+- Trống hẳn: "App tự xem GitHub, Jira, Slack, AI, ổ đĩa, sao lưu, lỗi, tốc độ và người dùng. Có việc thì trang này và số trên menu sẽ báo."
+- count = 0 nhưng còn việc để biết: "Bên dưới là vài điều nên biết, lúc nào rảnh thì xem."
+- Từ 2 hệ ngoài trở lên cùng mức `now`: "Nhiều hệ cùng hỏng một lúc thường do mạng của máy chạy app, nên kiểm tra mạng trước." Không tính hệ bị bảo gọi chậm lại nhiều hơn hỏng, key AI bị từ chối, hay GitHub CLI chưa cài, chưa đăng nhập, thiếu quyền.
+
+**Dòng ghi chú:** "Tính lúc HH:mm. Hết nguyên nhân thì dòng tự mất, không cần đánh dấu đã xong. Số đo trễ tối đa 5 phút." Khi trống hẳn: "Tính lúc HH:mm. Số đo trễ tối đa 5 phút."
+
+**Tải và lỗi:**
+- Đang tải: "Đang tải số liệu…"
+- Tải lỗi: "Không tải được số liệu" / "Kiểm tra app còn chạy rồi thử lại." / nút "Thử lại"
+- Cập nhật lỗi: "Chưa cập nhật được. Đang hiện số liệu của lần tải trước."
+
+### Copy từng dòng
+T = chuyện gì, L = cần làm gì, V = vì sao, N = nút và đích. Giờ: "HH:mm", "HH:mm hôm qua", hoặc "HH:mm ngày dd/MM".
+
+#### service, đang có sự cố
+- **T:** "{Hệ} lỗi từ {from}, lần lỗi gần nhất lúc {to}". Khi `limited > failed`, hoặc `failed = 0` và mã đầu kết thúc bằng `rate_limited`: "{Hệ} bảo app gọi chậm lại từ {from}, lần gần nhất lúc {to}".
+- **L, phần nguyên nhân** (nếu có, đứng trước):
+  - Key AI (`key_rejected`, `access_denied`): "Key AI chung bị từ chối hoặc thiếu quyền: kiểm tra hay thay key ở Cài đặt AI."
+  - AI bị giới hạn: "Thường là key AI chung hết hạn mức: kiểm tra hạn mức, hoặc thay key ở Cài đặt AI."
+  - Hệ khác bị giới hạn: "{Hệ} đang giới hạn số lần app được gọi."
+  - `not_authenticated`: "GitHub CLI trên máy chạy app chưa đăng nhập. Đăng nhập lại trên máy đó."
+  - `scope_missing`: "Token của GitHub CLI trên máy chạy app thiếu quyền. Cấp lại quyền trên máy đó."
+  - `gh_not_found`: "Máy chạy app chưa cài GitHub CLI. Cài, đăng nhập rồi khởi động lại app."
+- **L, phần báo người** (N là số người còn lại sau khi bỏ mình và tài khoản khoá):
+  - N ≥ 1 và `directPeople` ≥ 2: "Chưa báo thì nên báo {N} người bị ảnh hưởng, để họ biết không phải lỗi của mình."
+  - N ≥ 1 và `directPeople` < 2: "Mới một người gặp: xem nguyên nhân trước rồi hãy quyết có báo không."
+  - N = 0: "Thử mở {Hệ} trên máy chạy app. Không vào được thì do {Hệ} hoặc do mạng." Riêng AI: "Xem nguyên nhân ở trang Lỗi."
+  - Hai câu cuối bỏ đi nếu nguyên nhân đã có đích riêng (Cài đặt AI hoặc Tình trạng).
+- **V, câu 1:**
+  - "Hỏng {failed} trong {calls} lần gọi từ {now.from} tới giờ ({percent}%, ngưỡng {failedPercent}%)." Ngoặc chỉ có khi `over`; nếu số làm tròn bằng ngưỡng thì ghi "hơn 5%".
+  - Bị giới hạn: "{limited} trong {calls} lần gọi từ … tới giờ bị bảo chậm lại." và nếu có, "{failed} lần khác bị hỏng."
+  - Hỏng là chính mà cũng có lần bị giới hạn: thêm "{limited} lần khác bị bảo gọi chậm lại."
+  - calls = 0: "Chưa có lần gọi nào từ … tới giờ."
+  - Không lần nào hỏng: "{calls} lần gọi từ … tới giờ đều được."
+- **V, câu 2:** "{n} người bị ảnh hưởng[, tính cả bạn][, tính cả {k} người đã khoá][, tính cả bạn và {k} người đã khoá]." Nếu N = 0 thêm "Không có ai khác để báo." Chỉ việc nền gặp thì thay bằng "Chỉ việc app tự chạy bị ảnh hưởng, không có ai để báo."
+- **N:** "Báo {N} người" (chỉ khi N ≥ 1), rồi link "Xem nguyên nhân ở trang Lỗi" → `/admin/errors`. Key hoặc giới hạn AI: "Mở Cài đặt AI" → `/admin/ai-settings`. Ba lỗi GitHub CLI: "Mở Tình trạng" → `/status`.
+
+#### service, vượt ngưỡng nhưng chưa thành sự cố
+- **T:** "{Hệ} hỏng {failed} trong {calls} lần gọi từ {now.from} tới giờ"
+- **L:** "Chưa thành sự cố nên chưa cần báo ai. Xem mấy ngày trước có bị không ở trang Tốc độ."
+- **V:** "Tỷ lệ hỏng {percent}%, ngưỡng {failedPercent}%." (cộng câu "lần khác bị bảo gọi chậm lại" nếu có)
+- **N:** "Mở trang Tốc độ" → `/admin/speed`
+
+#### disk
+- **T:** "Ổ đĩa của máy chạy app chỉ còn {x} GB" (làm tròn **xuống** 1 số lẻ)
+- **L:** "Xoá bớt file không cần trên ổ chứa dữ liệu của app cho tới khi trống hơn {limit} GB. Đừng xoá gì trong thư mục dữ liệu của app."
+- **V:** "Cả ổ {total} GB, app nhắc từ khi còn dưới {limit} GB. Hết chỗ thì app không lưu và không sao lưu được dữ liệu. Dòng “File log” ở cuối trang Tình trạng cho biết đó là ổ nào." Không có `totalBytes` thì bắt đầu bằng "App nhắc từ khi…".
+- **N:** "Mở Tình trạng" → `/status`
+
+#### backup (N: "Mở Tình trạng" → `/status`)
+
+| Lý do | T | L |
+|---|---|---|
+| `corrupt` | Dữ liệu của app có thể đã hỏng | Chưa khởi động lại app hay máy, chưa deploy, và đừng xoá các bản sao lưu cũ. Mở Tình trạng để xem cách khôi phục. |
+| `low_disk` | Không sao lưu được dữ liệu vì ổ đĩa gần đầy | Xoá bớt file không cần trên ổ chứa dữ liệu của app, đừng xoá gì trong thư mục dữ liệu của app. App tự thử lại mỗi giờ. |
+| `busy` | Không sao lưu được vì chương trình khác đang giữ file dữ liệu của app | Đóng chương trình đang mở file đó trên máy chạy app, ví dụ phần mềm xem SQLite. App tự thử lại mỗi giờ. |
+| khác, `look` | Lần sao lưu dữ liệu gần nhất bị lỗi | Chưa cần làm gì: app tự thử lại mỗi giờ. Vài giờ nữa vẫn còn dòng này thì mở Tình trạng xem mã lỗi. |
+| khác, `now` | như trên | Mở Tình trạng để xem mã lỗi và cách sửa. App vẫn tự thử lại mỗi giờ. |
+
+**V:** "Bản sao lưu tốt gần nhất: {giờ}." Mức `now` và không phải `corrupt` thì thêm ", đã hơn một ngày" trước dấu chấm. Chưa có bản nào: "Chưa có bản sao lưu định kỳ nào."; riêng `corrupt` thêm "Có thể còn bản sao lưu lúc deploy."
+
+#### stuck
+- **T, một người:** "{tên} gặp lỗi “{nhãn}” {n} lần hôm nay". Chính mình thì "{tên} (bạn)".
+- **T, nhiều người:** "{a} và {b} gặp đi gặp lại lỗi “{nhãn}” hôm nay". Trên 3 người: "{n} người gặp đi gặp lại lỗi…".
+- **L:**
+  - Một người, không có `others`: "Nên hỏi {tên} đang vướng gì ở {tool}."
+  - Chính mình: "Đây là tài khoản của bạn, không cần nhắn ai."
+  - Tài khoản khoá: "Tài khoản này đang khoá nên không nhận được tin."
+  - Có `others`: "{k} người khác cũng gặp hôm nay, nên có thể không phải lỗi riêng của ai. Tìm nguyên nhân chung ở trang Lỗi trước khi hỏi từng người."
+  - Nhiều người, không có `others`: "Nhiều người cùng gặp nên có thể không phải lỗi riêng của ai. Tìm nguyên nhân chung ở trang Lỗi trước khi hỏi từng người."
+- **V, một người:** "Ở {tool}, lần cuối lúc {giờ}."
+- **V, nhiều người:** "Ở {tool}: {a} {n} lần, lần cuối lúc {giờ}; {b} …" (tối đa 3 người, rồi "; và {k} người khác").
+- **V, nối tiếp:** nếu có `others`, "Cũng gặp: {tối đa 5 tên} và {k} người khác."; luôn kết bằng "App không biết sau đó đã được chưa. Dòng này tự mất lúc nửa đêm."
+- **N:** một người, không có `others`: "Xem từng lần của {tên}" → `/admin/errors/{userId}`. Còn lại: "Mở trang Lỗi" → `/admin/errors`.
+
+#### queue (N: "Mở Hàng đợi dịch" → `/queue`)
+- **Vượt ngưỡng:**
+  - T: "{waiting} bản dịch đang chờ, lâu nhất {thời gian}" (bằng đúng ngưỡng sau làm tròn thì "hơn 15 phút")
+  - L: "Mở Hàng đợi dịch để xem đang kẹt ở bản nào." Nếu trang cũng có dòng AI: "Có thể do AI đang lỗi, xem dòng AI ở trên. AI chạy lại thì app tự dịch tiếp."
+  - V: "App nhắc khi có bản chờ quá {waitMinutes} phút." Có `later` thì thêm "{later} bản dịch chưa được, app đang hẹn giờ thử lại." Có `failed` thì thêm "Ngoài ra {failed} bản đã hỏng hẳn, có thể từ lâu."
+- **Chỉ có bản hỏng:**
+  - T: "{failed} bản dịch hỏng hẳn"
+  - L: "Bấm “Dịch lại” ở Hàng đợi dịch. Bản nào huỷ thì app cũng thôi tự dịch issue đó."
+  - L khi đang tạm dừng: "Bấm “Dịch lại” ở Hàng đợi dịch. Hàng đợi đang tạm dừng, nên phải bật lại thì app mới dịch."
+  - V: "Có thể từ lâu, không chắc là hôm nay. App chỉ tự dịch lại khi issue trên GitHub đổi. Không tính bản hỏng vì key AI riêng của người yêu cầu." Có `later` thì thêm câu `later` như trên.
+
+#### app_slow (N: "Mở trang Tốc độ" → `/admin/speed`)
+- **`over` đúng:**
+  - T: "Hôm nay app chậm: {percent}% request lâu hơn {s} giây" (bằng ngưỡng sau làm tròn thì "hơn 5%")
+  - L: "Chép bảng Việc chậm nhiều nhất ở trang Tốc độ rồi gửi người viết app."
+  - V: "App nhắc khi quá {slowPercent}%. Không tính lúc app chờ GitHub, Jira, Slack và AI." Có `routes` thì thêm "Hay chậm nhất là ở {tool}."
+- **`over` sai:**
+  - T: "Một việc của {tool} hay chậm" hoặc "{n} việc trong app hay chậm"
+  - L: "App nói chung vẫn nhanh. Khi rảnh, chép bảng Việc chậm nhiều nhất ở trang Tốc độ gửi người viết app."
+  - V: "[Ở {tool}. ]Tính trong 7 ngày qua, nên sửa xong dòng này vẫn còn vài ngày." (phần trong ngoặc chỉ khi nhiều việc)
+
+#### app_error
+- **Lỗi thường** (N: "Mở trang Lỗi" → `/admin/errors`):
+  - T: "Lỗi “{nhãn}” lặp lại {n} lần hôm nay" hoặc "{k} lỗi của app lặp lại hôm nay, tổng cộng {n} lần"
+  - L: "Cần người viết app sửa. Mở trang Lỗi, dòng Lỗi của app, để chép rồi gửi họ."
+  - V: "Ở {tool}." hoặc "“{nhãn}” {n} lần, …" (tối đa 3, rồi " và {k} lỗi khác"); "Lần cuối lúc {giờ}."; "Người gặp: {tối đa 5 tên}." hoặc "Đều là việc app tự chạy."; "Dòng này tự mất lúc nửa đêm, kể cả khi chưa sửa."
+- **`translate_failed:not_configured`** (N: "Mở Cài đặt AI" → `/admin/ai-settings`):
+  - T: "Chưa cấu hình xong AI nên app chưa dịch được"
+  - L: "Điền cho đủ ở Cài đặt AI. Xong thì app tự dịch tiếp."
+  - V: "App thử {n} lần hôm nay đều không được, lần cuối lúc {giờ}. Cấu hình xong thì dòng này vẫn còn tới nửa đêm."
+- **`notice_failed`** (và `toast_failed`) (N: "Mở trang Lỗi"):
+  - T: "Máy chạy app không hiện được thông báo"
+  - L: "Xem thông báo của Windows có đang tắt trên máy đó không. Khi chưa sửa, việc nên làm ngay chỉ hiện ở trang này và ở số trên menu."
+  - V: "Hỏng {n} lần hôm nay, lần cuối lúc {giờ}. Dòng này tự mất lúc nửa đêm, kể cả khi chưa sửa."
+- **Lẫn nhau:** ưu tiên lỗi thường, rồi cấu hình AI, rồi thông báo. Loại còn lại nối vào cuối L: "AI cũng chưa cấu hình xong nên app chưa dịch được." và "Máy chạy app cũng không hiện được thông báo." Nếu lỗi thường đi kèm cấu hình AI thì có thêm link "Mở Cài đặt AI".
+
+#### not_started, idle (N: "Mở trang Mức sử dụng" → `/admin/usage`)
+- **not_started:**
+  - T: "{tên / n người} được cấp tool quá {startDays} ngày mà chưa dùng"
+  - L: "Có thể họ vướng lúc bắt đầu. Soạn tin hỏi thăm ở trang Mức sử dụng."
+  - V: chỉ khi trên 3 người, "Gồm {tối đa 5 tên} và {k} người khác."
+- **idle:**
+  - T: "{tên / n người} không dùng app từ {idleDays} ngày trở lên"
+  - L: "Có thể họ đang nghỉ hoặc đã chuyển nhóm. Soạn tin hỏi thăm ở trang Mức sử dụng trước khi khoá ai."
+  - V: "Lần cuối dùng: {tên} {n} ngày trước; {tên} chưa thấy dùng từ lúc app bắt đầu đếm." (tối đa 5, rồi "; và {k} người khác")
+- **Chỉ có chính admin:** L là "Chỉ có bạn, không cần nhắn ai."
+
+### Báo N người (AC-12)
+- Mở hộp soạn tin có sẵn bằng `messagePrefillState({ people, body, level: "important" })`.
+- `people` là `outage.people` bỏ chính mình và tài khoản khoá; N trên nút đúng bằng số này.
+- `body` lấy từ `outageMessage(service, [outage], today, [])` của trang Lỗi và Tốc độ, không viết câu mới.
+- N = 0 thì không vẽ nút (không để nút mờ) và nói lý do ở V.
+- `aria-label`: "Báo {N} người bị {Hệ} ảnh hưởng".
+
+### Số ở menu (AC-11)
+- Mục "Cần xử lý" đứng **đầu** nhóm Vận hành. Icon mới, lá cờ 16px nét 1,5: `M3.5 14V2.75M3.5 3h9l-2 3.25 2 3.25h-9`.
+- Số = `count`. severe = 0 thì tone `info`; severe > 0 thì tone `warning`; count = 0 hoặc chưa tải được lần nào thì không có viên số. Hỏi lại bị lỗi thì giữ số gần nhất.
+- Mô tả cho trình đọc màn hình: "{count} việc cần xem" / "{count} việc nên làm ngay" / "{count} việc cần xử lý, trong đó {severe} việc nên làm ngay".
+- Nhóm gập, menu thu gọn và khung mở ra dùng cơ chế gộp sẵn có. Màn hẹp: chấm ở nút menu chỉ khi có việc nên làm ngay.
+
+### testid
+- **Trang:** `attention-page`, `attention-summary`, `attention-advice`, `attention-note`, `attention-refresh-error`, `attention-loading`, `attention-error`, `attention-retry`
+- **Nhóm:** `attention-group` (`data-level`)
+- **Dòng:** `attention-item` (`data-kind`, `data-level`, `data-id`), `attention-item-title`, `attention-item-todo`, `attention-item-why`, `attention-message` (`data-service`), `attention-link`
+- **Menu:** `nav-attention`, `nav-attention-alert` (`data-tone`, thuộc tính mới)
+
+### Tái dùng và CSS
+- **Dùng lại:** `Operations.module.css`, `LoadState testId="attention"`, `StatusBadge tone="warning" role="status"`, `Button`, `recipientsOf`, `joinNames`, `codeLabel`, `clockText`, `toolName`, các hàm định dạng số.
+- **CSS mới**, chỉ một file nhỏ:
+```css
+.now { padding: var(--space-4) var(--space-4) 0; border-radius: var(--radius-lg); background: var(--status-failed-bg); }
+.items { list-style: none; margin: 0; padding: 0; }
+.att { display: grid; grid-template-columns: minmax(0, 720px) minmax(176px, 1fr); gap: var(--space-3) var(--space-8); padding: var(--space-4) 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.att > div:first-child { display: flex; flex-direction: column; gap: var(--space-1); }
+.att > .actions { align-self: start; }
+@media (max-width: 899px) { .att { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 900px) { .now { margin-inline: calc(-1 * var(--space-4)); } }
+```
+- **Token:** không thiếu.
+
+### Quyết ở GATE 2
+Orchestrator duyệt 2026-12-31 theo quyền uỷ của chiến dịch.
+- Nhận: mục Cần xử lý đứng đầu nhóm Vận hành (khoá lại danh sách menu ở e2e 224, 225, 226, chỉ thêm `"nav-attention"`); câu đầu trang nói "cần xử lý" khi có cả hai mức; trang tự tải lại mỗi 5 phút, và khi đang ở trang thì số ở menu lấy theo trang; "Tính lúc" lấy từ `checkedAt`; câu khuyên kiểm tra mạng; hai link khi `app_error` lẫn cấu hình AI.
+- Nhận: thêm nhãn `notice_failed` "Không hiện được thông báo trên máy chạy app"; thêm `/admin/attention: null` vào `ROUTE_USAGE`; nâng trần bundle theo số đo thật.
+- Sửa so với canvas: "App lỗi “…” n lần hôm nay" thành "Lỗi “…” lặp lại n lần hôm nay" (nhãn "App gặp lỗi ngoài dự tính" làm câu bị lặp); "đang bị ảnh hưởng" thành "bị ảnh hưởng" (sự cố có thể đã ngớt).
+- Giữ thứ tự của API: "Dữ liệu của app có thể đã hỏng" đứng sau hệ ngoài và ổ đĩa trong nhóm Nên làm ngay.
+- Không làm: "đã báo ai, lúc nào" (234).
 
 ## Hiệu năng
 - Cỡ dữ liệu: đọc 7 ngày số đo và sổ lỗi, 30 ngày lượt dùng, như ba trang kia cộng lại (sổ lỗi đọc hai lần). Đo thử trên máy cloud, SQLite trong RAM, 5 nghìn dòng lỗi, chưa có lượt dùng: mở trang khoảng 45 ms, một lượt xét việc nặng khoảng 25 ms. Ở 100 nghìn dòng lỗi (gần trần): khoảng 1 giây và 0,4 giây, app đứng trong lúc đó.
@@ -254,3 +448,4 @@ Không.
 | 6 Review phần b | 2026-12-30 | Độc lập: `general-purpose` theo `reviewer.md`, kèm vai solution-advisor. CHANGES_REQUESTED: 0 must-fix, 4 should-fix (đếm cả người nhập sai trùng giờ vào "từ hai người"; `key_unavailable` cũng có thể do admin; key AI hết hạn mức giữa giờ bị báo trễ tới một giờ; bảy đột biến còn sống), 1 nit. Đã sửa hết; phần sửa orchestrator tự soát |
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 8 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
+| 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/QFHxRZKm57jhNW4CRanHmP (17 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
