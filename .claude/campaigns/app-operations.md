@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b`, mục 10–13 đã xong; mục kế: 14 (227f, Claude Code) và 12b (234b, duet), làm song song được.
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b`, mục 10–14 đã xong; mục kế: 12b (234b, duet), rồi 14b (234f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -39,7 +39,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | ✅ (story đóng) | 8c703e92 |
 | 12b | 234b trang Lỗi và trang Tốc độ biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | chờ (làm được ngay) | |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | ✅ (story đóng) | c45f34ec |
-| 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | đang làm (nhánh `claude/relaxed-mayer-fk50bu`) | |
+| 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | ✅ (story đóng) | ce19437a |
 | 14b | 234f, xong trước khi deploy đợt 2 | Claude Code | chờ (12b, 14) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
@@ -52,14 +52,21 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) để làm 227f. 226f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung. User đồng ý (2026-12-31): đưa mục 12, phần gộp `main` và cả 226f về nhánh chung bằng fast-forward khi verify xanh, và cập nhật mô tả PR #60. Mục 14 trở đi thì hỏi lại.
+Không hẹn. Phiên Claude Code hết việc cho tới khi duet xong 234b (mục 12b); xong thì gõ `/campaign next` (chọn app-operations) để làm 234f. 227f làm ở `claude/relaxed-mayer-fk50bu`, **chưa đưa về nhánh chung, đang chờ user đồng ý** (fast-forward được) kèm cập nhật mô tả PR #60. Duet làm 234b thì cần 227f đã ở nhánh chung.
 
 Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; migration mới lấy từ 0064.
 
 ## Cần user xác nhận cuối chiến dịch
+- 227f, từ dùng thử, chờ user chọn: (1) cửa sổ thấp (khoảng 600px) thì số ở menu nằm dưới mép, trang chủ không cho thấy có việc gấp (orchestrator khuyên: có việc nên làm ngay thì hiện dấu ở đầu menu, làm cùng 234f); (2) trang Tình trạng có vấn đề của translator mà Cần xử lý không nhắc, và menu có hai số riêng.
+- 227f: mục Cần xử lý đứng đầu nhóm Vận hành; khoá lại e2e 224, 225, 226, chỉ thêm mục này vào danh sách menu. Khoá lại e2e 227 một lần sau review (câu chưa cấu hình AI, câu khi việc nền cũng hỏng).
+- 227f: câu đầu trang nói "cần xử lý" khi có cả hai mức; trang và số ở menu tự hỏi lại mỗi 5 phút.
+- 227f: "Dữ liệu của app có thể đã hỏng" đứng sau hệ ngoài và ổ đĩa trong nhóm Nên làm ngay (thứ tự của API).
+- 227f: trần bundle operations 204 → 211, worklog-assistant 305 → 306, css 37 → 38.
+- 234 mở rộng: gồm cả trang Cần xử lý. Tin hỏi một người bị kẹt cũng không để lại dấu, duet xét khi viết spec.
+- E2e 145 AC-6 "Phiên hết hạn lúc đang lưu" đỏ 1 lần khi máy bận, chạy lại xanh; chưa rõ nguyên nhân.
 - Gộp `main` (2026-12-31): nâng trần bundle theo tổng phần tăng của hai nhánh (shared 162, admin 210, identity 180, operations 194, css 37). Trang Lỗi thêm câu chữ cho 5 mã lỗi của phần tự log.
 - E2e 220 AC-9 "đăng nhập không tính" (dòng 213) chập chờn: đọc danh sách tín hiệu trước khi sự kiện của Playwright kịp tới; đỏ 1 lần trong bộ đầy đủ, chạy lại 83 lần đều xanh. Đề xuất đổi sang `expect.poll`, phải khoá lại.
-- 226f: trần JS nhóm Vận hành 194 → 204 kB. Còn rất sát trần: operations 203,7/204, css 36,9/37, worklog 304,6/305; 227f gần như chắc chắn phải nâng.
+- 226f: trần JS nhóm Vận hành 194 → 204 kB. Đã nâng tiếp ở 227f.
 - 226f: khoá lại e2e 224, 225, chỉ thêm mục Tốc độ vào danh sách menu Vận hành.
 - 226f: khối "Từng chỗ" đứng trước "Máy chủ" (ngược canvas epic).
 - 226f: thêm câu "mời thêm người" ở đầu trang; mốc máy nặng cố định: CPU thường gặp từ 80%, RAM từ 90%, ổ đĩa dưới 5 GB.

@@ -1,6 +1,6 @@
 # 227 — Trang Cần xử lý và thông báo việc nặng
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Số đo vận hành (`contexts/monitoring`)
 - Cần UI: có
@@ -457,3 +457,10 @@ Không.
 | User duyệt | 2026-12-30 | Giữ nguyên cả 8 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/QFHxRZKm57jhNW4CRanHmP (17 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
 | 3 Khoá hành vi | 2026-12-31 | `e2e-writer`: 26 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 224, 225, 226 chỉ thêm `"nav-attention"` vào đầu danh sách menu Vận hành. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
+| 4 Implement phần f | 2026-12-31 | `implementer`: luật chọn câu (`b5e28f66`), trang, số ở menu, nút Báo (`5f12e721`), docs và trần bundle (`1efcf0e7`) |
+| 5b Dùng thử | 2026-12-31 | `user-tester` vai admin: xong cả 5 việc. Báo rồi mà dòng vẫn giục báo: đưa vào 234. Để user chọn: cửa sổ thấp thì số ở menu nằm dưới mép; Tình trạng có vấn đề mà trang này không nhắc. "File log" không thấy là do app giả |
+| 5c Soát màn thật | 2026-12-31 | Designer soát: ĐẠT, 0 phải sửa, 3 nên sửa, nhận cả 3; chụp lại sau sửa, orchestrator xem. Chưa chụp: nhiều hệ cùng nặng, menu thu gọn, focus |
+| 6 Review phần f, vòng 1 | 2026-12-31 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 4 should-fix (câu "Mới một người gặp" ở việc nặng; chưa cấu hình AI khi dùng Claude CLI; số ở menu đứng yên khi mất mạng; hai hành vi thiếu test), sửa cả 4. Khoá lại e2e 227 theo quyền uỷ (`ef018c2d`) |
+| 6 Review phần f, vòng 2 | 2026-12-31 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 0 should-fix, 2 nit đã sửa ở `4b7b6bdf` |
+| 6b Có gì mới | 2026-12-31 | `whats-new-writer`: 2 câu; orchestrator sửa tên nhóm menu |
+| 5 Verify phần f | 2026-12-31 | Đủ các bước của `pnpm verify` tại chỗ, e2e chia ba phần chạy song song: 2138 e2e (trên `31c56a64`; sau đó chỉ thêm test và docs), 10953 unit, typecheck, khoá, migration, bundle xanh. Trần operations 204 → 211, worklog-assistant 305 → 306, css 37 → 38. E2e 145 AC-6 đỏ một lần ở lượt trước, lượt này xanh. Đóng story |
