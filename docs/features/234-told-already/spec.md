@@ -25,7 +25,8 @@ Là admin, khi mở trang Lỗi, Tốc độ hay Cần xử lý, tôi muốn th�
 - **Tin đã thu hồi (233) không tính.** Người nhận không còn thấy nó, và tin sai thì phải báo lại.
 - **Đã báo không làm mất dòng và không đổi mức hay số ở menu** (227): hệ ngoài vẫn đang hỏng. Chỉ lời khuyên và nút báo thay đổi.
 - Người nhận không thấy tin nói tới việc gì ngoài nội dung.
-- Bảng nguồn của trang Lỗi có một dòng cho cả hệ ngoài, dù hôm nay có nhiều đợt hỏng. Ở đó một người được tính theo **đợt gần nhất họ gặp**: đã báo đợt đó là đủ, không giục báo lại đợt cũ. Người chỉ có lỗi lẻ, không thuộc đợt nào, thì tính theo đợt gần nhất của hệ đó.
+- **Bảng nguồn của trang Lỗi** có một dòng cho cả hệ ngoài, dù hôm nay có nhiều đợt hỏng, và nút ở đó luôn soạn tin về đợt mới nhất cho mọi người. Nên ở đó một người đã được báo khi có tin về **đợt gần nhất họ gặp, hoặc về một đợt sau đó**; đòi báo đúng đợt cũ thì trang giục mãi không hết. Người chỉ có lỗi lẻ thì tính theo đợt gần nhất của hệ. Hệ không có đợt nào hôm nay thì là chưa báo.
+- App đọc tin và lỗi của 7 ngày: sự cố dài hơn thế thì sau một tuần lại thành chưa báo.
 
 ## Acceptance criteria
 
@@ -71,6 +72,8 @@ Scenario: AC-6 Bảng nguồn của trang Lỗi
   Then ở dòng Jira, binh đã được báo, an thì chưa
   When admin báo cho an về đợt chiều
   Then cả hai đã được báo
+  When binh chưa nhận tin nào về đợt sáng nhưng nhận tin về đợt chiều
+  Then binh đã được báo
 
 Scenario: AC-7 Hỏi thăm người bị kẹt
   Given hoa-le bị báo sai token 5 lần hôm nay
@@ -80,8 +83,8 @@ Scenario: AC-7 Hỏi thăm người bị kẹt
   Then là chưa hỏi
 
 Scenario: AC-8 Trang lỗi của một người
-  Then có mọi tin kèm việc mà người đó nhận hôm nay, và tin về các sự cố đang nêu ở trang đó, mới nhất trước
-  And không có tin của người khác
+  Then có mọi tin hôm nay hỏi người đó về một lỗi, mới nhất trước, và không có tin của người khác
+  And các sự cố nêu ở trang đó cho biết người này đã được báo chưa
 
 Scenario: AC-9 Gửi tin kèm việc
   When admin gửi tin kèm việc
@@ -134,25 +137,28 @@ Told  = { messageId: number, sentAt: string, sentBy: string | null, recipients: 
 | `POST /api/admin/messages` | thân có thêm `about?: About`; vắng là tin thường. Sai → `400 invalid_input` |
 | `SentMessage` (223) | `about: About \| null` |
 | `Outage` (225, 226, 227) | `told: Told[]`, mới nhất trước; `people[]` thêm `toldAt: string \| null` |
-| `GET /api/admin/errors` | `sources[].people[].toldAt` (mục Luật, câu cuối; nguồn `input` và `app` luôn `null`); `repeated[].toldAt` |
-| `GET /api/admin/errors/people/:userId` | `told: (Told & { about: About })[]`, mới nhất trước |
+| `GET /api/admin/errors` | `sources[].people[].toldAt` (mục Luật, "Bảng nguồn"; nguồn `input` và `app` luôn `null`); `repeated[].toldAt` |
+| `GET /api/admin/errors/people/:userId` | `told: (Told & { tool: string, code: string })[]`: tin hôm nay hỏi người này về một lỗi, mới nhất trước. Tin về sự cố thì xem `outages[]` |
 | `GET /api/admin/attention` | `stuck.people[].toldAt`; dòng `service` có sẵn qua `outage` |
 | `GET /api/admin/attention/count` | không đổi: `severe` đã đủ cho dấu ở đầu menu |
 
 - `toldAt` là giờ của tin gần nhất. `recipients` là số người nhận tin, gồm cả người không bị ảnh hưởng, nên có thể lớn hơn số người có `toldAt`.
 - `repeated[].toldAt` và `stuck.people[].toldAt`: tin hôm nay về đúng tool và mã của dòng đó, không tính tin về sự cố.
+- Người gửi có `toldAt` ở sự cố dù không phải người nhận; ở `repeated`, `stuck` và `told` của trang một người thì không.
 - `from`, `to` nhận mọi giờ ISO UTC có `Z`. `tool`, `code` tối đa 200 ký tự, server không kiểm có tồn tại không.
 - Phía người nhận (`GET /api/messages`, `unread`) không đổi.
 
 ### Để phần `f` lưu ý
 - **Người cần báo** = `people` có `toldAt: null`, rồi bỏ chính mình và người khoá như trước (`recipientsOf`). Còn 0 người thì không giục và không có nút chính; muốn cho "báo lại" thì design chốt.
-- **`about` đi cùng tin gợi ý:** thêm vào `MessagePrefill`, và phải khớp sự cố mà `outageMessage` đang nói tới (`pickOutage`):
-  - còn đang hỏng: `{ from: outage.from, to: null }`;
-  - đã qua: `{ from: outage.from, to: outage.to }`;
-  - câu "lỗi vài lần": `from` của đợt đầu, `to` của đợt cuối trong các đợt đang nói tới.
-- **Tin của trang một người** (`personMessage`): lỗi riêng, lỗi lẻ và lỗi app thì `about` là `error` với tool và mã của dòng được nêu; nói về sự cố thì là `outage`.
+- **`about` phải nói đúng điều câu chữ nói.** Cho `outageMessage` và `personMessage` trả `{ body, about }` từ cùng một nhánh, đừng tính `about` riêng bằng `pickOutage`; thêm `about` vào `MessagePrefill`:
+  - câu nói "đang lỗi", "đang trục trặc", "đang trả lời chậm": `{ from, to: null }`, kể cả khi đợt đó đã qua (key AI, tài khoản GitHub);
+  - câu nói "từ … tới …": đúng hai giờ được nêu (là `endedToday[0] ?? picked`, không phải lúc nào cũng là `picked`);
+  - câu "lỗi vài lần": `from` của đợt đầu, `to` của đợt cuối trong các đợt đó.
+- **Tin của trang một người:** lỗi riêng, lỗi lẻ và lỗi app thì `about` là `error` với tool và mã của dòng được nêu. Lỗi app chỉ nêu tool, thì lấy mã nhiều lần nhất ở tool đó. Nói về sự cố thì là `outage`.
+- **Một người bị kẹt ở hai mã:** `personMessage` đang luôn chọn mã nhiều lần nhất, nên hỏi xong mã đầu thì mã thứ hai không bao giờ được hỏi và câu "Nên hỏi thăm" không hết. Ưu tiên mã chưa có trong `told`.
+- **Câu "Đã báo N người"** đếm người có `toldAt`, không dùng `recipients`. Ai gửi ở bảng nguồn lấy từ `outages[].told` của hệ đó, lọc trùng theo `messageId`.
 - Admin đổi người nhận hay sửa chữ thì `about` vẫn giữ. Form nên nói tin này sẽ được ghi là đã báo việc gì, và cho bỏ, vì admin có thể xoá hết chữ để viết chuyện khác. Bỏ nháp hoặc gửi xong thì xoá.
-- **Soạn tin đính chính** sau khi thu hồi (233): mang theo `about` của tin vừa thu hồi, lấy từ `SentMessage.about`.
+- **Soạn tin đính chính** sau khi thu hồi (233): mang theo `about` của tin vừa thu hồi, nhưng `to: null` thì đổi thành `sentAt` của tin đó. Để nguyên thì khoảng kéo tới lúc gửi đính chính, và một đợt hỏng mới ở giữa bị coi là đã báo.
 - `toldAt` sớm hơn `lastAt` của một dòng lặp lại: đã hỏi mà sau đó họ vẫn gặp, nên nói cả hai giờ.
 - Nói "đã báo", không nói "đã biết": app chỉ biết tin đã gửi. Ai chưa đọc nằm ở mục Đã gửi.
 - Hai admin cùng soạn một lúc thì vẫn gửi trùng được: server không chặn. Trang soạn tin có thể tải lại số liệu ngay trước khi gửi; nếu không thì thu hồi một bản.
@@ -193,3 +199,5 @@ Không.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-31 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 13 AC, phần b giữ AC-1 – AC-10 |
+| 1b Tư vấn | 2026-12-31 | advisor (solution, `general-purpose` theo `solution-advisor.md`): giữ cách khớp theo khoảng giờ và cột JSON; 1 `chặn`, 4 `nên đổi`, 6 `gợi ý`. Quyết: nhận hết. Luật bảng nguồn đổi thành "đợt gần nhất họ gặp, hoặc đợt sau đó"; `told` ở trang một người chỉ còn tin hỏi về lỗi; ba lưu ý phần f viết lại |
+| 4 Implement | 2026-12-31 | Orchestrator tự viết (không giao `implementer`): `about` ở Tin nhắn, migration 0064, port `ToldLog`, luật ở `domain/told.ts`. Không route mới, không route harness mới |

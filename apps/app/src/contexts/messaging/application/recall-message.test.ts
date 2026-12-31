@@ -27,7 +27,7 @@ let mine: MyMessages;
 let sent: SentMessages;
 
 const add = (level: MessageLevel, to: number[] = [AN, BINH]): number =>
-  messages.add({ sentBy: BOSS, sentAt: "2026-12-30T09:20:00.000Z", level, to: { kind: "people" }, body: `tin ${level}` }, to);
+  messages.add({ sentBy: BOSS, sentAt: "2026-12-30T09:20:00.000Z", level, to: { kind: "people" }, body: `tin ${level}`, about: null }, to);
 const inbox = (userId: number) => mine.list(userId).map((m) => m.id);
 
 beforeEach(() => {
@@ -76,7 +76,7 @@ describe("RecallMessage (233)", () => {
     const kept = add("info");
     mine.acknowledge(AN, wrong);
     const result = recall.execute(BOSS, wrong);
-    const expected = { id: wrong, level: "important", body: "tin important", sentAt: "2026-12-30T09:20:00.000Z", sentBy: "chu-app", to: { kind: "people" }, recipients: 2, read: 1, recalled: { at: RECALLED_AT, by: "chu-app" } };
+    const expected = { id: wrong, level: "important", body: "tin important", sentAt: "2026-12-30T09:20:00.000Z", sentBy: "chu-app", to: { kind: "people" }, recipients: 2, read: 1, recalled: { at: RECALLED_AT, by: "chu-app" }, about: null };
     expect(result).toEqual({ ok: true, message: expected });
     expect(sent.list(null).messages).toEqual([expect.objectContaining({ id: kept, recalled: null }), expected]);
     expect(sent.recipients(wrong)?.map((r) => [r.username, r.read])).toEqual([["an", true], ["binh", false]]);
@@ -87,6 +87,21 @@ describe("RecallMessage (233)", () => {
     recall.execute(BOSS_TWO, wrong);
     people = people.filter((p) => p.userId !== BOSS_TWO);
     expect(sent.list(null).messages[0]?.recalled).toEqual({ at: RECALLED_AT, by: null });
+  });
+
+  it("234 AC-4 tin kèm việc thôi được tính là đã báo; tin thường và tin trước mốc không có, mới nhất trước", () => {
+    const about = { kind: "error", tool: "todo", code: "invalid_input" } as const;
+    const tell = (sentAt: string) => messages.add({ sentBy: BOSS, sentAt, level: "info", to: { kind: "people" }, body: "x", about }, [AN, BINH]);
+    add("info");
+    tell("2026-12-30T08:59:59.999Z");
+    const [first, second] = [tell("2026-12-30T09:00:00.000Z"), tell("2026-12-30T09:05:00.000Z")];
+    const found = () => messages.aboutSince("2026-12-30T09:00:00.000Z");
+    expect(found()).toEqual([
+      { id: second, sentAt: "2026-12-30T09:05:00.000Z", sentBy: BOSS, about, recipientIds: [AN, BINH] },
+      { id: first, sentAt: "2026-12-30T09:00:00.000Z", sentBy: BOSS, about, recipientIds: [AN, BINH] },
+    ]);
+    recall.execute(BOSS, second!);
+    expect(found().map((m) => m.id)).toEqual([first]);
   });
 
   it("AC-3 admin khác thu hồi được, kể cả khi người gửi đã bị khoá; lần hai giữ người và giờ lần đầu, không báo lại", () => {

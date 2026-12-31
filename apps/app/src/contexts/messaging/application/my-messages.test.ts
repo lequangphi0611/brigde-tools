@@ -11,7 +11,7 @@ let messages: SqliteMessageRepository;
 let signalled: (number | undefined)[];
 let mine: MyMessages;
 const add = (level: MessageLevel, to: number[] = [ME, OTHER]): number =>
-  messages.add({ sentBy: 1, sentAt: "2026-12-30T09:20:00.000Z", level, to: { kind: "people" }, body: `tin ${level}` }, to);
+  messages.add({ sentBy: 1, sentAt: "2026-12-30T09:20:00.000Z", level, to: { kind: "people" }, body: `tin ${level}`, about: null }, to);
 const state = (userId = ME) => mine.list(userId).map((m) => [m.id, m.level, m.read]);
 
 beforeEach(() => {

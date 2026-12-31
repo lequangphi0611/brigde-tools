@@ -4,8 +4,10 @@ import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { addVnDays, vnDateOf, vnDayBounds, vnTimeOf, type VnDate } from "../../../shared/vn-date.ts";
 import { MAX_ERROR_EVENTS_PER_DAY, type AppErrorKind, type ErrorEvent } from "../domain/app-error.ts";
 import { failedServiceOf, outageDuring, outageGapsMs, outagesOf, type Outage } from "../domain/outage.ts";
+import { isAboutError, isAboutOutage, isAboutOutageOrLater, toldAtOf, type ToldMessage } from "../domain/told.ts";
 import type { Account, AccountDirectory } from "./account-directory.port.ts";
 import type { ErrorLogRepository } from "./error-log-repository.port.ts";
+import type { ToldLog } from "./told-log.port.ts";
 
 /** Số ngày của cột tuần và biểu đồ theo giờ, tính cả hôm nay. */
 export const ERROR_WEEK_DAYS = 7;
@@ -24,11 +26,26 @@ export interface AffectedPerson {
   readonly locked: boolean;
 }
 
+/** Người bị ảnh hưởng, và lần gần nhất họ được báo (234); `null` = chưa. */
+export interface ToldPerson extends AffectedPerson {
+  readonly toldAt: string | null;
+}
+
+/** Một lần báo (234): tin nào, lúc nào, ai gửi (`null` khi tài khoản không còn), cho bao nhiêu người, kể cả người không bị ảnh hưởng. */
+export interface Told {
+  readonly messageId: number;
+  readonly sentAt: string;
+  readonly sentBy: string | null;
+  readonly recipients: number;
+}
+
 export interface OutageView extends Pick<Outage, "service" | "from" | "to" | "ongoing" | "failures" | "unattributed" | "codes"> {
   /** Cả người có lỗi thao tác trùng sự cố. */
-  readonly people: readonly AffectedPerson[];
+  readonly people: readonly ToldPerson[];
   /** Số người tự mình gặp lần hỏng của hệ ngoài: trùng giờ thôi thì chưa phải bằng chứng là hệ ngoài hỏng. */
   readonly directPeople: number;
+  /** Các tin nói tới sự cố này, mới nhất trước. */
+  readonly told: readonly Told[];
 }
 
 export interface RepeatedError {
@@ -45,6 +62,8 @@ export interface RepeatedError {
   readonly outage: ExternalService | null;
   /** Số người khác gặp cùng tool và mã hôm nay. */
   readonly othersToday: number;
+  /** Lần gần nhất hôm nay người này được hỏi về đúng tool và mã này (234); `null` = chưa. */
+  readonly toldAt: string | null;
 }
 
 export interface ErrorGroup {
@@ -65,7 +84,8 @@ export interface SourceErrors {
   readonly source: ErrorSource;
   readonly today: number;
   readonly week: number;
-  readonly people: readonly AffectedPerson[];
+  /** `toldAt` chỉ có ở nguồn là hệ ngoài: đã được báo về đợt gần nhất họ gặp, hoặc về một đợt sau đó. */
+  readonly people: readonly ToldPerson[];
   /** Số lần hôm nay không của ai. */
   readonly unattributed: number;
   readonly errors: readonly ErrorGroup[];
@@ -92,11 +112,14 @@ export interface PersonErrors {
   readonly duringOutage: number;
   readonly errors: readonly (Pick<ErrorEvent, "tool" | "kind" | "code" | "source" | "firstAt" | "lastAt" | "count"> & { readonly outage: ExternalService | null })[];
   readonly outages: readonly OutageView[];
+  /** Tin hôm nay hỏi người này về một lỗi (234), mới nhất trước. Tin về sự cố nằm ở `outages`. */
+  readonly told: readonly (Told & { readonly tool: string; readonly code: string })[];
 }
 
 export interface ErrorInsightDeps {
   readonly errors: Pick<ErrorLogRepository, "eventsSince">;
   readonly accounts: AccountDirectory;
+  readonly told: ToldLog;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   /** Chu kỳ quét GitHub (phút): lỗi quét thưa như vậy vẫn là một sự cố. */
@@ -131,11 +154,14 @@ function sourceOf({ event, outage }: PlacedError): ErrorSource {
   return "app";
 }
 
-/** Đọc các dòng lỗi của 7 ngày và đặt từng dòng cạnh sự cố cùng lúc. Trang Lỗi và trang của một người dùng chung để hai trang không nói khác nhau. */
-function readWeek({ errors, accounts, unitOfWork, clock, pollIntervalMin }: ErrorInsightDeps) {
+/**
+ * Đọc các dòng lỗi của 7 ngày, đặt từng dòng cạnh sự cố cùng lúc, và mỗi sự cố cạnh các tin đã báo về nó. Mọi trang dùng chung để không nói khác nhau.
+ */
+function readWeek({ errors, accounts, told, unitOfWork, clock, pollIntervalMin }: ErrorInsightDeps) {
   const now = clock.now();
   const today = vnDateOf(now);
-  const read = unitOfWork.run(() => ({ events: errors.eventsSince(addVnDays(today, 1 - ERROR_WEEK_DAYS)), accounts: accounts.list() }));
+  const firstDay = addVnDays(today, 1 - ERROR_WEEK_DAYS);
+  const read = unitOfWork.run(() => ({ events: errors.eventsSince(firstDay), accounts: accounts.list(), messages: told.since(vnDayBounds(firstDay).start.toISOString()) }));
   const outages = outagesOf(read.events, outageGapsMs(pollIntervalMin), now);
   const placed = read.events.map((event): PlacedError => ({ event, outage: outageDuring(event, outages) }));
   const byId = new Map(read.accounts.map((a) => [a.userId, a]));
@@ -148,8 +174,19 @@ function readWeek({ errors, accounts, unitOfWork, clock, pollIntervalMin }: Erro
       .map(personOf)
       .sort((a, b) => text(a.username.toLowerCase(), b.username.toLowerCase()));
   const affected = groupBy(placed.filter((p) => p.outage !== null), (p) => p.outage!);
-  const viewOf = (o: Outage): OutageView => ({ service: o.service, from: o.from, to: o.to, ongoing: o.ongoing, failures: o.failures, unattributed: o.unattributed, codes: o.codes, people: people(new Set([...o.userIds, ...usersOf(affected.get(o) ?? [])])), directPeople: o.userIds.size });
-  return { today, outages, placed, byId, personOf, people, viewOf };
+  const toldOf = (m: ToldMessage): Told => ({ messageId: m.id, sentAt: m.sentAt, sentBy: byId.get(m.sentBy)?.username ?? null, recipients: m.recipientIds.length });
+  const viewOf = (o: Outage): OutageView => {
+    const messages = read.messages.filter((m) => isAboutOutage(m, o));
+    return {
+      service: o.service, from: o.from, to: o.to, ongoing: o.ongoing, failures: o.failures, unattributed: o.unattributed, codes: o.codes,
+      people: people(new Set([...o.userIds, ...usersOf(affected.get(o) ?? [])])).map((p) => ({ ...p, toldAt: toldAtOf(p.userId, messages) })),
+      directPeople: o.userIds.size, told: messages.map(toldOf),
+    };
+  };
+  const startOfToday = vnDayBounds(today).start;
+  /** Tin hôm nay hỏi về một lỗi; lỗi lặp lại cũng tính theo ngày. */
+  const askedToday = read.messages.filter((m) => m.about.kind === "error" && m.sentAt >= startOfToday.toISOString());
+  return { today, startOfToday, outages, placed, byId, personOf, people, messages: read.messages, askedToday, toldOf, viewOf };
 }
 
 /** Lỗi hôm nay và 7 ngày: từ đâu, ai đang gặp đi gặp lại, sự cố nào, lúc nào (225, spec mục Luật). 227 đọc cùng chỗ này. */
@@ -157,33 +194,33 @@ export class GetErrorOverview {
   constructor(private readonly deps: ErrorInsightDeps) {}
 
   execute(): ErrorOverview {
-    const { today, outages, placed, byId, personOf, people, viewOf } = readWeek(this.deps);
+    const { today, startOfToday, outages, placed, byId, personOf, people, messages, askedToday, viewOf } = readWeek(this.deps);
     const todays = placed.filter((p) => p.event.day === today);
+    // Sự cố hỏng lần cuối trước nửa đêm vẫn là của hôm nay khi chưa chắc đã hết, hoặc khi có lỗi hôm nay được tính cho nó.
+    const blamedToday = new Set(todays.map((p) => p.outage));
+    const shown = outages.filter((o) => o.toMs >= startOfToday.getTime() || o.ongoing || blamedToday.has(o));
 
     const sources = [...groupBy(placed, sourceOf)]
       .map(([source, week]): SourceErrors => {
         const rows = week.filter((p) => p.event.day === today);
         const groups = groupsOf(rows, people);
         return {
-          source, today: sum(rows), week: sum(week), people: people(usersOf(rows)), unattributed: sum(rows.filter((p) => p.event.userId === null)),
+          source, today: sum(rows), week: sum(week), people: toldBySource(source, rows, people(usersOf(rows)), shown, messages), unattributed: sum(rows.filter((p) => p.event.userId === null)),
           errors: groups.slice(0, MAX_ERROR_GROUPS), moreErrors: Math.max(0, groups.length - MAX_ERROR_GROUPS),
         };
       })
       .sort((a, b) => b.today - a.today || b.week - a.week || text(a.source, b.source));
 
-    const startOfToday = vnDayBounds(today).start.getTime();
-    // Sự cố hỏng lần cuối trước nửa đêm vẫn là của hôm nay khi chưa chắc đã hết, hoặc khi có lỗi hôm nay được tính cho nó.
-    const blamedToday = new Set(todays.map((p) => p.outage));
     return {
       today,
       total: sum(todays),
       weekTotal: sum(placed),
-      repeated: repeatedOf(todays, (id) => {
+      repeated: repeatedOf(todays, askedToday, (id) => {
         const account = byId.get(id);
         return account && !account.locked ? personOf(account) : null;
       }),
       sources,
-      outages: outages.filter((o) => o.toMs >= startOfToday || o.ongoing || blamedToday.has(o)).map(viewOf),
+      outages: shown.map(viewOf),
       hours: hoursOf(placed, today),
       incomplete: [...groupBy(placed, (p) => `${p.event.day} ${p.event.userId}`).values()].some((rows) => rows.length >= MAX_ERROR_EVENTS_PER_DAY),
     };
@@ -205,7 +242,7 @@ export class GetPersonErrors {
   constructor(private readonly deps: ErrorInsightDeps) {}
 
   execute(userId: number): PersonErrors | null {
-    const { today, outages, placed, byId, personOf, viewOf } = readWeek(this.deps);
+    const { today, outages, placed, byId, personOf, askedToday, toldOf, viewOf } = readWeek(this.deps);
     const account = byId.get(userId);
     if (!account) return null;
     const mine = placed.filter((p) => p.event.userId === userId && p.event.day === today).sort((a, b) => text(a.event.firstAt, b.event.firstAt));
@@ -217,8 +254,22 @@ export class GetPersonErrors {
       duringOutage: sum(during),
       errors: mine.map(({ event: { tool, kind, code, source, firstAt, lastAt, count }, outage }) => ({ tool, kind, code, source, firstAt, lastAt, count, outage: outage?.service ?? null })),
       outages: outages.filter((o) => during.some((p) => p.outage === o)).map(viewOf),
+      told: askedToday.flatMap((m) => (m.about.kind === "error" && m.recipientIds.includes(userId) ? [{ ...toldOf(m), tool: m.about.tool, code: m.about.code }] : [])),
     };
   }
+}
+
+/**
+ * Người gặp lỗi hôm nay ở một nguồn, kèm đã được báo chưa. Một dòng gộp mọi đợt hỏng của hệ đó nên xét theo đợt gần nhất từng người gặp; tin về đợt sau
+ * cũng tính, vì nút báo ở dòng này luôn soạn tin về đợt mới nhất cho mọi người. Người chỉ gặp lỗi lẻ thì xét theo đợt gần nhất của hệ.
+ */
+function toldBySource(source: ErrorSource, rows: readonly PlacedError[], people: readonly AffectedPerson[], shown: readonly Outage[], messages: readonly ToldMessage[]): ToldPerson[] {
+  const latest = shown.find((o) => o.service === source); // `outagesOf`: bắt đầu muộn nhất trước
+  return people.map((p) => {
+    const met = new Set(rows.filter((r) => r.event.userId === p.userId).map((r) => r.outage));
+    const outage = shown.find((o) => met.has(o)) ?? latest;
+    return { ...p, toldAt: outage === undefined ? null : toldAtOf(p.userId, messages.filter((m) => isAboutOutageOrLater(m, outage))) };
+  });
 }
 
 function groupsOf(rows: readonly PlacedError[], peopleOf: (ids: Iterable<number>) => AffectedPerson[]): ErrorGroup[] {
@@ -230,7 +281,7 @@ function groupsOf(rows: readonly PlacedError[], peopleOf: (ids: Iterable<number>
     .sort((a, b) => b.count - a.count || text(a.code, b.code) || text(a.source, b.source));
 }
 
-function repeatedOf(todays: readonly PlacedError[], personOf: (userId: number) => AffectedPerson | null): RepeatedError[] {
+function repeatedOf(todays: readonly PlacedError[], askedToday: readonly ToldMessage[], personOf: (userId: number) => AffectedPerson | null): RepeatedError[] {
   const candidates = todays.filter((p) => p.event.kind !== "external" && p.event.userId !== null);
   const usersByCode = new Map([...groupBy(candidates, codeKey)].map(([key, rows]) => [key, usersOf(rows).size]));
   return [...groupBy(candidates, (p) => `${p.event.userId} ${codeKey(p)}`).values()]
@@ -248,6 +299,7 @@ function repeatedOf(todays: readonly PlacedError[], personOf: (userId: number) =
         duringOutage,
         outage: count - duringOutage < REPEATED_ERROR_MIN ? (byService[0]?.service ?? null) : null,
         othersToday: usersByCode.get(codeKey(rows[0]!))! - 1,
+        toldAt: askedToday.find((m) => isAboutError(m, tool, code) && m.recipientIds.includes(person.userId))?.sentAt ?? null,
       }];
     })
     .sort((a, b) => Number(a.outage !== null) - Number(b.outage !== null) || b.count - a.count || text(a.person.username, b.person.username) || text(a.code, b.code));

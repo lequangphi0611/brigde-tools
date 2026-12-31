@@ -161,7 +161,7 @@ Scenario: AC-12 Báo người bị ảnh hưởng (phần f)
 | AC-10 – AC-12 | e2e | `e2e/specs/227-attention-page.spec.ts` | f |
 
 ## Hợp đồng API
-Hai route `GET` của tool `admin`, `Cache-Control: no-store`. Giờ là ISO UTC, dung lượng là byte. `Person`, `Outage`, `Service` ở spec 225; `SlowRoute` là phần tử của `app.routes` ở spec 226.
+Hai route `GET` của tool `admin`, `Cache-Control: no-store`. Giờ là ISO UTC, dung lượng là byte. `Person`, `Outage`, `Service` ở spec 225; `SlowRoute` là phần tử của `app.routes` ở spec 226. `stuck.people[].toldAt` và phần đã báo ai của `Outage` thêm ở spec 234.
 
 | Route | 200 |
 |---|---|

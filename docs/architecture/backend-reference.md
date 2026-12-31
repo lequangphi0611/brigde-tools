@@ -81,7 +81,7 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 
 ### `contexts/monitoring/`
 
-context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). (226) `domain/bottleneck.ts` (ngưỡng nghẽn, `isSlowOver`, `isFailedOver`, `windowNow`, `worstWindow`), `application/speed-overview.ts` `GetSpeedOverview` (nơi duy nhất ghép số đo, ngưỡng, sự cố từ `GetOngoingOutages`), `SpeedThresholdSetting` (khoá `monitoring.speedThresholds`), port `TranslateQueue` cài ở composition root bằng `TranslationWorker.queueNow`. (227) `domain/attention.ts` (mức của việc, `isSevereOutage`, `isNoticeDue`), `application/attention.ts` (`GetAttention` gom ba use case đọc, `AttentionBoard` giữ số ở menu 2 phút; app fake không giữ), `application/notify-severe.ts` `NotifySevere` (chạy từ `MeasureMachine.afterBeat`, dòng `[attention]`), port `BackupHealth`, `MachineNotifier` (`machineNotifierOf` ở composition root). Luật L20: chỉ import chính nó và `shared/`
+context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). (226) `domain/bottleneck.ts` (ngưỡng nghẽn, `isSlowOver`, `isFailedOver`, `windowNow`, `worstWindow`), `application/speed-overview.ts` `GetSpeedOverview` (nơi duy nhất ghép số đo, ngưỡng, sự cố từ `GetOngoingOutages`), `SpeedThresholdSetting` (khoá `monitoring.speedThresholds`), port `TranslateQueue` cài ở composition root bằng `TranslationWorker.queueNow`. (227) `domain/attention.ts` (mức của việc, `isSevereOutage`, `isNoticeDue`), `application/attention.ts` (`GetAttention` gom ba use case đọc, `AttentionBoard` giữ số ở menu 2 phút; app fake không giữ), `application/notify-severe.ts` `NotifySevere` (chạy từ `MeasureMachine.afterBeat`, dòng `[attention]`), port `BackupHealth`, `MachineNotifier` (`machineNotifierOf` ở composition root). (234) `domain/told.ts` (`isAboutOutage`, `isAboutOutageOrLater`, `toldAtOf`: tin nào nói tới sự cố nào, ai đã được báo), ghép vào kết quả ở `readWeek` của `error-overview.ts` nên mọi trang cùng có; port `ToldLog` cài ở composition root bằng `MessageRepository.aboutSince`. Luật L20: chỉ import chính nó và `shared/`
 
 (221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
 
@@ -89,7 +89,7 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 
 ### `contexts/messaging/`
 
-context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts` (`checkBody`: chuẩn hoá rồi đếm theo code point), `domain/recipients.ts` (`resolveRecipients`: ai nhận, ai bị bỏ qua); `application/` (`SendMessage`, `RecallMessage` (233), `ListAudiences`, `SentMessages`, `MyMessages`, port `MessageRepository`, `RecipientDirectory`; use case tự phát `app.messages` có đích sau transaction, chỉ khi có gì đổi); `infrastructure/sqlite-message-repository.ts` là nơi duy nhất nhắc bảng `member_message*` (0062, 0063), trừ lệnh xoá của harness. `RecipientDirectory` cài ở composition root (`recipientDirectoryOf`). Luật L21: chỉ import chính nó và `shared/`, không log
+context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts` (`checkBody`: chuẩn hoá rồi đếm theo code point), `domain/recipients.ts` (`resolveRecipients`: ai nhận, ai bị bỏ qua); `application/` (`SendMessage`, `RecallMessage` (233), `ListAudiences`, `SentMessages`, `MyMessages`, port `MessageRepository`, `RecipientDirectory`; use case tự phát `app.messages` có đích sau transaction, chỉ khi có gì đổi); `infrastructure/sqlite-message-repository.ts` là nơi duy nhất nhắc bảng `member_message*` (0062, 0063, 0064), trừ lệnh xoá của harness. `RecipientDirectory` cài ở composition root (`recipientDirectoryOf`). Luật L21: chỉ import chính nó và `shared/`, không log
 
 ### `contexts/whats-new/`
 
@@ -114,7 +114,7 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 
 ### `server/messaging/messages-api.ts`
 
-(223, ADR-0087) Người nhận (`app`): `GET /api/messages/unread`, `GET /api/messages`, `PUT /api/messages/seen` (chỉ tin Thông tin), `POST /api/messages/:id/ack` (nút Đã hiểu). Admin (`admin`): `GET /api/admin/messages/audiences`, `GET /api/admin/messages?before=`, `GET /api/admin/messages/:id/recipients`, `POST /api/admin/messages`, `POST /api/admin/messages/:id/recall` (233). Hợp đồng đầy đủ: spec 223, 233. Bốn route ghi nằm trong `SILENT_ROUTES`: use case tự báo đúng người
+(223, ADR-0087) Người nhận (`app`): `GET /api/messages/unread`, `GET /api/messages`, `PUT /api/messages/seen` (chỉ tin Thông tin), `POST /api/messages/:id/ack` (nút Đã hiểu). Admin (`admin`): `GET /api/admin/messages/audiences`, `GET /api/admin/messages?before=`, `GET /api/admin/messages/:id/recipients`, `POST /api/admin/messages`, `POST /api/admin/messages/:id/recall` (233). Hợp đồng đầy đủ: spec 223, 233, 234 (`about`). Bốn route ghi nằm trong `SILENT_ROUTES`: use case tự báo đúng người
 
 ### `server/monitoring/usage-api.ts`
 
@@ -129,7 +129,7 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 
 ### `server/monitoring/error-overview-api.ts`
 
-(225) `GET /api/admin/errors`, `GET /api/admin/errors/people/:userId` (`admin`, `read`): hợp đồng đầy đủ ở spec 225
+(225) `GET /api/admin/errors`, `GET /api/admin/errors/people/:userId` (`admin`, `read`): hợp đồng đầy đủ ở spec 225, phần đã báo ai ở spec 234
 
 ### `server/monitoring/speed-overview-api.ts`
 

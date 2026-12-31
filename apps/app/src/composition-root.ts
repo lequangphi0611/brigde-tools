@@ -380,6 +380,7 @@ import { RecordUsage } from "./contexts/monitoring/application/record-usage.ts";
 import { GetUsageOverview } from "./contexts/monitoring/application/usage-overview.ts";
 import { UsageThresholdSetting } from "./contexts/monitoring/application/usage-thresholds.ts";
 import type { AccountDirectory } from "./contexts/monitoring/application/account-directory.port.ts";
+import type { ToldLog } from "./contexts/monitoring/application/told-log.port.ts";
 import type { UsageOverviewApiDeps } from "./server/monitoring/usage-overview-api.ts";
 import type { ToolGrantDates } from "./contexts/identity-access/application/user-access-repository.port.ts";
 import { SqliteUsageRepository } from "./contexts/monitoring/infrastructure/sqlite-usage-repository.ts";
@@ -1649,8 +1650,11 @@ function wireErrors(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock
 }
 
 /** Đọc sổ lỗi cho trang Lỗi (225). `pollIntervalMin`: lỗi quét GitHub thưa theo chu kỳ này vẫn là một sự cố. */
-function wireErrorOverview(w: { errors: SqliteErrorLogRepository; unitOfWork: UnitOfWork; clock: Clock; accounts: Pick<UserAccountRepository, "list">; toolGrantDates: ToolGrantDates; pollIntervalMin: number }): ErrorOverviewApiDeps & { ongoing: GetOngoingOutages } {
-  const deps = { errors: w.errors, accounts: accountDirectoryOf(w), unitOfWork: w.unitOfWork, clock: w.clock, pollIntervalMin: w.pollIntervalMin };
+function wireErrorOverview(w: { storage: Database; errors: SqliteErrorLogRepository; unitOfWork: UnitOfWork; clock: Clock; accounts: Pick<UserAccountRepository, "list">; toolGrantDates: ToolGrantDates; pollIntervalMin: number }): ErrorOverviewApiDeps & { ongoing: GetOngoingOutages } {
+  // Đã báo ai (234): kho tin nhắn của context Tin nhắn và góp ý, chỉ đọc.
+  const messages = new SqliteMessageRepository(w.storage);
+  const told: ToldLog = { since: (since) => messages.aboutSince(since) };
+  const deps = { errors: w.errors, accounts: accountDirectoryOf(w), told, unitOfWork: w.unitOfWork, clock: w.clock, pollIntervalMin: w.pollIntervalMin };
   return { overview: new GetErrorOverview(deps), person: new GetPersonErrors(deps), ongoing: new GetOngoingOutages(deps) };
 }
 
@@ -2002,7 +2006,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const whatsNewDir = new FakeWhatsNewBatchDir();
     const whatsNew = wireWhatsNew({ dir: whatsNewDir.dir, storage, unitOfWork, accounts: wiredIdentity.accounts, log: () => {} });
     const usage = wireUsage({ storage, unitOfWork, clock, settings, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, log: () => {} });
-    const errorOverview = wireErrorOverview({ errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: FAKE_POLL_INTERVAL_MIN });
+    const errorOverview = wireErrorOverview({ storage, errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: FAKE_POLL_INTERVAL_MIN });
     const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => translationWorker.queueNow() }, unitOfWork, clock });
     // Số ở menu luôn tính lại: e2e dựng số liệu rồi đọc ngay.
     const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, backupStatus: () => harnessBackupStatus.get(), notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log: () => {}, maxAgeMs: 0 });
@@ -2251,7 +2255,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     : undefined;
   const measure = { start: () => machine?.start(), stop: () => (machine ? machine.stop() : speed.record.flush()) };
   const usage = wireUsage({ storage, unitOfWork, clock, settings, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, log });
-  const errorOverview = wireErrorOverview({ errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: config.pollIntervalMin });
+  const errorOverview = wireErrorOverview({ storage, errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: config.pollIntervalMin });
   const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => translationWorker.queueNow() }, unitOfWork, clock });
   const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, backupStatus: () => periodicBackup?.status() ?? null, notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log });
   return {

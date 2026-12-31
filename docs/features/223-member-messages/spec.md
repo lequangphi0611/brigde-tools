@@ -161,7 +161,7 @@ Mọi response do route trả, và 400 vì thân quá lớn, có `Cache-Control:
 | `GET /api/admin/messages/:id/recipients` | | `{ recipients: [{ userId, username, locked, read }] }` |
 
 - `to` = `{ "kind": "people", "userIds": [1–200 id] }` | `{ "kind": "tool", "tool": "<id>" }` | `{ "kind": "everyone" }`.
-- `SentMessage` = `{ id, level, body, sentAt, sentBy, to: { kind, tool? }, recipients, read, recalled }`; `sentBy` là username (`null` nếu tài khoản không còn), `recipients` và `read` là số người; `recalled` (233) là `null` hoặc `{ at, by }`.
+- `SentMessage` = `{ id, level, body, sentAt, sentBy, to: { kind, tool? }, recipients, read, recalled }`; `sentBy` là username (`null` nếu tài khoản không còn), `recipients` và `read` là số người; `recalled` (233) là `null` hoặc `{ at, by }`. Thân gửi tin có thêm `about?`, `SentMessage` có thêm `about` (234).
 - `audiences`: `people` là mọi người gửi được lúc này (đã bỏ người gọi và tài khoản khoá), cũng là nhóm "Tất cả"; `tools` theo thứ tự danh mục, `userIds` có thể rỗng. Số và tên trên form lấy từ đây.
 - `skipped.reason` = `self` | `locked` | `not_found`; `username` là `null` khi `not_found`. Chỉ có với `kind: "people"`.
 - Danh sách đã gửi: 50 tin một trang; `before` là id tin cuối của trang trước.

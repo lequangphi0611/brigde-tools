@@ -39,7 +39,7 @@ export interface BackupItem extends Item<"backup">, BackupFailure {}
 export interface StuckItem extends Item<"stuck"> {
   readonly tool: string;
   readonly code: string;
-  readonly people: readonly { readonly person: AffectedPerson; readonly count: number; readonly firstAt: string; readonly lastAt: string }[];
+  readonly people: readonly { readonly person: AffectedPerson; readonly count: number; readonly firstAt: string; readonly lastAt: string; readonly toldAt: string | null }[];
   /** Người khác cũng gặp lỗi này hôm nay nhưng chưa đủ số lần. */
   readonly others: readonly AffectedPerson[];
 }
@@ -134,7 +134,7 @@ function stuckItemsOf(errors: ErrorOverview): StuckItem[] {
     const named = new Set(mine.map((r) => r.person.userId));
     return {
       id: `stuck:${tool}:${code}`, kind: "stuck", level: "look", tool, code,
-      people: mine.map(({ person, count, firstAt, lastAt }) => ({ person, count, firstAt, lastAt })),
+      people: mine.map(({ person, count, firstAt, lastAt, toldAt }) => ({ person, count, firstAt, lastAt, toldAt })),
       others: peopleOf(input.filter((g) => byTool(g.tool, g.code) === key)).filter((p) => !named.has(p.userId)),
     };
   });

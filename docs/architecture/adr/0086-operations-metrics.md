@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226"), 227 (`docs/features/227-attention-page/spec.md`, mục "Bổ sung 227").
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226"), 227 (`docs/features/227-attention-page/spec.md`, mục "Bổ sung 227"), 234 (`docs/features/234-told-already/spec.md`, mục "Bổ sung 234").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -84,6 +84,13 @@ Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và 
 36. **Thông báo đi qua port `MachineNotifier`,** nối sang `Notifier` có sẵn ở composition root. Không có tên người trong thông báo.
 
 Đã loại: nhịp riêng đọc lại số đã lưu (im đúng lúc DB hỏng); bảng ghi việc cần xử lý có trạng thái đã xong (dòng tự mất khi hết nguyên nhân, và phải thêm migration); tín hiệu đẩy cho số ở menu (nguồn là số đo 5 phút, hỏi lại là đủ).
+
+## Bổ sung 234: đã báo ai (2026-12-31)
+37. **Tin khớp với sự cố bằng khoảng giờ, tính lúc đọc.** Sự cố không được lưu (mục 24) nên không có id để tin trỏ tới, và giờ bắt đầu của nó đổi được khi cửa sổ 7 ngày trôi qua hay admin đổi chu kỳ quét. Tin về cùng hệ ngoài có khoảng giờ chạm khoảng của sự cố là đã báo sự cố đó. Luật ở `contexts/monitoring/domain/told.ts`, ghép ở một chỗ (`readWeek`) nên ba trang không nói khác nhau.
+38. **Bảng nguồn của trang Lỗi nới hơn:** tin về một đợt sau cũng tính cho người chỉ gặp đợt trước, vì ở đó mọi đợt của một hệ nằm chung một dòng với một nút báo.
+39. **Đã báo không phải đã xử lý:** không đổi mức của việc, số ở menu, hay thông báo việc nặng (mục 32–35).
+
+Đã loại: lưu sự cố thành bảng có id và trạng thái (cần khi có ghi chú hay người phụ trách cho từng sự cố, hiện chưa ai cần).
 
 ## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).

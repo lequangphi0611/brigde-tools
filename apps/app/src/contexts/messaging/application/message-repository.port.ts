@@ -1,4 +1,4 @@
-import type { MessageLevel } from "../domain/message.ts";
+import type { MessageAbout, MessageLevel } from "../domain/message.ts";
 
 /** Nhóm nhận đã lưu: chỉ để hiện lại, người nhận thật nằm ở từng hàng người nhận. */
 export type StoredTarget = { readonly kind: "people" | "everyone" } | { readonly kind: "tool"; readonly tool: string };
@@ -10,6 +10,8 @@ export interface NewMessage {
   readonly level: MessageLevel;
   readonly to: StoredTarget;
   readonly body: string;
+  /** Việc tin nói tới (234); `null` = tin thường. Người nhận không thấy. */
+  readonly about: MessageAbout | null;
 }
 
 /** Lần thu hồi (233): tin thôi hiện với mọi người nhận, không hoàn tác. */
@@ -37,6 +39,12 @@ export interface InboxMessage {
   readonly read: boolean;
 }
 
+/** Một tin có kèm việc nó nói tới (234), cùng những người đã nhận. */
+export interface MessageAboutSomething extends Pick<StoredMessage, "id" | "sentAt" | "sentBy"> {
+  readonly about: MessageAbout;
+  readonly recipientIds: readonly number[];
+}
+
 /**
  * Port: tin nhắn và người nhận (223, ADR-0087). Đồng bộ (SQLite). Không lưu giờ đọc. Tin đã thu hồi (233) không có trong `inbox`, `unread` và
  * không ai chuyển nó sang đã đọc được nữa; `find`, `sent`, `recipientsOf` vẫn trả.
@@ -49,6 +57,8 @@ export interface MessageRepository {
   sent(before: number | null, limit: number): StoredMessage[];
   /** Người nhận của một tin, theo `userId`. Không có tin → rỗng. */
   recipientsOf(id: number): { readonly userId: number; readonly read: boolean }[];
+  /** Tin có kèm việc, gửi từ `since` (ISO UTC), chưa thu hồi; mới nhất trước. */
+  aboutSince(since: string): MessageAboutSomething[];
   /** Thu hồi tin. `false` = không có tin, hoặc đã thu hồi từ trước (giữ người và giờ của lần đầu). Gọi trong `UnitOfWork.run`. */
   recall(id: number, recall: Recall): boolean;
   /** Mọi tin chưa đọc và `latest` tin gần nhất của một người, mới nhất trước. */

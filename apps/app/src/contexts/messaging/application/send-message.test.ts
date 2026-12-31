@@ -56,7 +56,7 @@ describe("SendMessage (223)", () => {
     expect(result).toEqual({
       ok: true,
       skipped: [],
-      message: { id: 1, level: "info", body: "Nhớ log giờ \n nhé", sentAt: "2026-12-30T09:20:00.000Z", sentBy: "chu-app", to: { kind: "people" }, recipients: 2, read: 0, recalled: null },
+      message: { id: 1, level: "info", body: "Nhớ log giờ \n nhé", sentAt: "2026-12-30T09:20:00.000Z", sentBy: "chu-app", to: { kind: "people" }, recipients: 2, read: 0, recalled: null, about: null },
     });
     expect(recipientsOf(result)).toEqual([2, 3]);
     expect(messages.inbox(2, 100)).toEqual([{ id: 1, level: "info", body: "Nhớ log giờ \n nhé", sentAt: "2026-12-30T09:20:00.000Z", read: false }]);

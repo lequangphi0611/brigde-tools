@@ -1,7 +1,7 @@
 import type { ChangeSignals } from "../../../shared/ports/change-signals.port.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
-import { checkBody, type MessageLevel } from "../domain/message.ts";
+import { checkBody, type MessageAbout, type MessageLevel } from "../domain/message.ts";
 import { canReceive, resolveRecipients, usesTool, type MessageTarget, type SkippedRecipient } from "../domain/recipients.ts";
 import type { MessageRepository } from "./message-repository.port.ts";
 import { MESSAGES_TOPIC } from "./messages-topic.ts";
@@ -12,6 +12,8 @@ export interface SendMessageInput {
   readonly to: MessageTarget;
   readonly level: MessageLevel;
   readonly body: string;
+  /** Việc tin nói tới (234); vắng = tin thường. */
+  readonly about?: MessageAbout | undefined;
 }
 
 export type SendMessageError = "body_required" | "body_too_long" | "unknown_tool" | "actor_not_admin" | "no_recipients";
@@ -50,7 +52,7 @@ export class SendMessage {
       if (!sender || !sender.isAdmin || sender.locked) return { ok: false, error: "actor_not_admin" };
       const { userIds, skipped } = resolveRecipients(to, people, actor);
       if (userIds.length === 0) return { ok: false, error: "no_recipients" };
-      const message = { sentBy: actor, sentAt: clock.now().toISOString(), level: input.level, to: to.kind === "tool" ? to : { kind: to.kind }, body: checked.body };
+      const message = { sentBy: actor, sentAt: clock.now().toISOString(), level: input.level, to: to.kind === "tool" ? to : { kind: to.kind }, body: checked.body, about: input.about ?? null };
       const id = messages.add(message, userIds);
       recipientIds = userIds;
       return { ok: true, message: sentMessageView({ ...message, id, recipients: userIds.length, read: 0, recalled: null }, people), skipped };

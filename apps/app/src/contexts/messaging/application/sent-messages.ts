@@ -1,4 +1,4 @@
-import type { MessageLevel } from "../domain/message.ts";
+import type { MessageAbout, MessageLevel } from "../domain/message.ts";
 import type { Person } from "../domain/recipients.ts";
 import type { MessageRepository, StoredMessage, StoredTarget } from "./message-repository.port.ts";
 import type { RecipientDirectory } from "./recipient-directory.port.ts";
@@ -18,12 +18,14 @@ export interface SentMessageView {
   readonly read: number;
   /** Đã thu hồi (233): lúc nào, và username người thu hồi (`null` khi tài khoản không còn). `null` = chưa thu hồi. */
   readonly recalled: { readonly at: string; readonly by: string | null } | null;
+  /** Việc tin nói tới (234). */
+  readonly about: MessageAbout | null;
 }
 
 export function sentMessageView(m: StoredMessage, people: readonly Person[]): SentMessageView {
   const usernameOf = (userId: number): string | null => people.find((p) => p.userId === userId)?.username ?? null;
   const recalled = m.recalled && { at: m.recalled.at, by: usernameOf(m.recalled.by) };
-  return { id: m.id, level: m.level, body: m.body, sentAt: m.sentAt, sentBy: usernameOf(m.sentBy), to: m.to, recipients: m.recipients, read: m.read, recalled };
+  return { id: m.id, level: m.level, body: m.body, sentAt: m.sentAt, sentBy: usernameOf(m.sentBy), to: m.to, recipients: m.recipients, read: m.read, recalled, about: m.about };
 }
 
 export interface RecipientView {

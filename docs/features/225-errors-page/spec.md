@@ -145,7 +145,7 @@ Scenario: AC-14 Menu (phần f)
 | AC-10 – AC-14 | e2e | `e2e/specs/225-errors-page.spec.ts` | f |
 
 ## Hợp đồng API
-Hai route `GET` của tool `admin`, `Cache-Control: no-store`. Giờ là ISO UTC.
+Hai route `GET` của tool `admin`, `Cache-Control: no-store`. Giờ là ISO UTC. Các trường nói đã báo ai (`told`, `toldAt`) thêm ở spec 234.
 
 | Route | 200 |
 |---|---|

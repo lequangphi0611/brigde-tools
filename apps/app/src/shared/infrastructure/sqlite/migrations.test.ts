@@ -1756,3 +1756,19 @@ describe("233 migration 0063 message-recall", () => {
     db.close();
   });
 });
+
+describe("234 migration 0064 message-about", () => {
+  it("tin có sẵn không kèm việc; chỉ nhận JSON", () => {
+    const all = loadMigrations();
+    expect(all.find((m) => m.number === 64)?.name).toBe("0064-message-about");
+    const db = openDatabase(":memory:");
+    runMigrations(db, all.filter((m) => m.number <= 63));
+    db.raw.exec("INSERT INTO member_message (sent_by, sent_at, level, target, body, recalled_at, recalled_by) VALUES (1, 't', 'info', 'everyone', 'x', 't', 1)");
+    expect(runMigrations(db, all.filter((m) => m.number <= 64))).toEqual([64]);
+    expect(db.raw.prepare("SELECT body, recalled_at, about FROM member_message").all()).toEqual([{ body: "x", recalled_at: "t", about: null }]);
+    const set = (about: string) => db.raw.prepare("UPDATE member_message SET about = ?").run(about);
+    expect(() => set("jira")).toThrow(/CHECK/);
+    set('{"kind":"error"}');
+    db.close();
+  });
+});

@@ -1,10 +1,10 @@
-# Bounded Context: Số đo vận hành (220, 221, 222, 224, 225, 226, 227)
+# Bounded Context: Số đo vận hành (220, 221, 222, 224, 225, 226, 227, 234)
 
 Vị trí: `apps/app/src/contexts/monitoring/` (context **nền tảng**, ADR-0028). Quyết định: `docs/architecture/adr/0086-operations-metrics.md`. Epic: `docs/product/epics/app-operations.md`.
 
 Mục đích: cho admin biết app được dùng ra sao và đang gánh bao nhiêu. Gồm lượt dùng (220), lỗi (221), tốc độ và máy (222).
 
-Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào; tài khoản và ngày được cấp tool đọc qua port `AccountDirectory` (224, 225); hàng đợi dịch hỏi qua port `TranslateQueue` (226); tình trạng sao lưu qua `BackupHealth`, thông báo trên máy qua `MachineNotifier` (227).
+Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import chính nó và `shared/`. Id người dùng và id tool là dữ liệu mờ do `server/` đưa vào; tài khoản và ngày được cấp tool đọc qua port `AccountDirectory` (224, 225); hàng đợi dịch hỏi qua port `TranslateQueue` (226); tình trạng sao lưu qua `BackupHealth`, thông báo trên máy qua `MachineNotifier` (227); tin đã báo về sự cố hay lỗi qua `ToldLog` (234).
 
 ## Model
 - `Use { userId, tool, kind }`: một lượt dùng, `open` (web báo mở màn hình) hoặc `action` (route ghi 2xx, server đếm).
@@ -18,6 +18,7 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - `ErrorDay`: số lỗi theo (ngày VN, người, tool, loại, mã).
 - `SpeedThresholds` (226): bốn ngưỡng nghẽn. Vượt ngưỡng hay không được tính lúc đọc (`domain/bottleneck.ts`), không lưu. Luật đầy đủ: `docs/features/226-speed-page/spec.md`.
 - `Outage` (225): sự cố hệ ngoài, suy ra từ `ErrorEvent` lúc đọc, không lưu. Luật đầy đủ: `docs/features/225-errors-page/spec.md`.
+- `ToldMessage` (234): một tin admin đã gửi về một sự cố hoặc một mã lỗi. Khớp với `Outage` theo khoảng giờ lúc đọc (`domain/told.ts`). Luật đầy đủ: `docs/features/234-told-already/spec.md`.
 - `AttentionItem` (227): một việc cần admin quyết, có mức `now` (việc nặng), `look`, `info`. Suy ra lúc đọc, không lưu, không có trạng thái "đã xong". Luật đầy đủ: `docs/features/227-attention-page/spec.md`.
 - `SpeedSeries { kind, tool, name }` (222): một chuỗi số đo thời gian. `kind`: `request` (route, đã trừ lúc chờ hệ ngoài), `external` (lần gọi GitHub, Jira, Slack, AI), `wait` (`translate` job dịch chờ tới lượt, `stall` cả app đứng).
 - `SpeedTotals { count, failed, limited, totalMs, maxMs, slower }`: số đo gộp; `slower` đếm số lần chậm hơn từng mốc của `SLOW_MARKS_MS`. `SpeedHour`, `SpeedDay`: gộp theo giờ và theo ngày VN.
@@ -31,6 +32,7 @@ Phụ thuộc (luật L20 ở `apps/app/src/architecture.test.ts`): chỉ import
 - Mỗi lỗi thuộc đúng một nguồn (225); lỗi thao tác trùng sự cố hệ ngoài không bao giờ tính là người dùng sai.
 - Dòng chi tiết lỗi giữ 30 ngày, tối đa 300 dòng mỗi người mỗi ngày; số đếm lỗi giữ 365 ngày và không có trần. Hơn 500 dòng chờ ghi trong RAM (DB hỏng lâu) thì phần thừa bị bỏ hẳn.
 - Tỷ lệ chỉ được coi là vượt ngưỡng khi đủ số lần tối thiểu (226).
+- Đã báo người bị ảnh hưởng (234) không đổi mức của việc, số ở menu hay thông báo trên máy.
 - Mỗi việc nặng được báo tối đa một lần mỗi ngày VN; thông báo không có tên người (227).
 - Số đo tốc độ không gắn với người dùng, và số theo giờ hay theo ngày của từng route không ra khỏi server (226, ADR-0087). Theo giờ giữ 30 ngày, theo ngày và số của máy giữ 365 ngày. Hơn 2.000 chuỗi chờ ghi (DB hỏng nhiều giờ) thì chuỗi mới bị bỏ.
 - Thời gian không thể có thật vì máy đã ngủ thì bị bỏ (`MAX_BELIEVABLE_MS`, `MAX_STALL_MS`).

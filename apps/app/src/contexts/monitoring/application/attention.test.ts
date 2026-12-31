@@ -19,12 +19,12 @@ const QUIET_APP: SpeedOverview["app"] = { over: false, days: [{ day: TODAY, requ
 const QUIET_QUEUE: SpeedOverview["queue"] = { over: false, paused: false, waiting: 0, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null, days: [] };
 const jira = (over: Partial<ServiceSpeed> = {}): ServiceSpeed => ({
   service: "jira", attention: true, over: true, now: { from: at("16:00"), calls: 100, failed: 60, limited: 0, percent: 60, averageMs: 400, longestMs: 900 }, days: [],
-  outage: { service: "jira", from: at("16:20"), to: at("16:55"), ongoing: true, failures: 60, unattributed: 0, codes: [], directPeople: 2, people: [an, hoa] },
+  outage: { service: "jira", from: at("16:20"), to: at("16:55"), ongoing: true, failures: 60, unattributed: 0, codes: [], directPeople: 2, people: [{ ...an, toldAt: null }, { ...hoa, toldAt: null }], told: [] },
   ...over,
 });
 const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({ tool: "todo", kind: "system", code: "unexpected", source: "GET /x", count: 3, people: [an], times: [at("09:00")], lastAt: at("09:30"), ...over });
 const source = (name: "app" | "input", ...errors: ErrorGroup[]) => ({ source: name, today: 1, week: 1, people: [], unattributed: 0, errors, moreErrors: 0 });
-const repeated = (who: AffectedPerson, over: Partial<RepeatedError> = {}): RepeatedError => ({ person: who, tool: "worklog", kind: "input", code: "jira_check_failed:unauthorized", count: 5, firstAt: at("16:00"), lastAt: at("16:40"), duringOutage: 0, outage: null, othersToday: 0, ...over });
+const repeated = (who: AffectedPerson, over: Partial<RepeatedError> = {}): RepeatedError => ({ person: who, tool: "worklog", kind: "input", code: "jira_check_failed:unauthorized", count: 5, firstAt: at("16:00"), lastAt: at("16:40"), duringOutage: 0, outage: null, othersToday: 0, toldAt: null, ...over });
 const usage = (userId: number, username: string, over: Partial<PersonUsage>): PersonUsage => ({ userId, username, isAdmin: false, group: "active", lastUsedDaysAgo: 0, tools: [], ...over });
 
 let speed: SpeedOverview;
@@ -102,10 +102,10 @@ describe("GetAttention (227)", () => {
     expect(read()).toEqual([
       {
         id: "stuck:worklog:jira_check_failed:unauthorized", kind: "stuck", level: "look", tool: "worklog", code: TOKEN.code,
-        people: [{ person: hoa, count: 5, firstAt: at("16:00"), lastAt: at("16:40") }, { person: binh, count: 3, firstAt: at("16:00"), lastAt: at("16:40") }],
+        people: [{ person: hoa, count: 5, firstAt: at("16:00"), lastAt: at("16:40"), toldAt: null }, { person: binh, count: 3, firstAt: at("16:00"), lastAt: at("16:40"), toldAt: null }],
         others: [person(8, "Cam"), person(9, "z-an")],
       },
-      { id: "stuck:todo:invalid_input", kind: "stuck", level: "look", tool: "todo", code: "invalid_input", people: [{ person: an, count: 4, firstAt: at("16:00"), lastAt: at("16:40") }], others: [] },
+      { id: "stuck:todo:invalid_input", kind: "stuck", level: "look", tool: "todo", code: "invalid_input", people: [{ person: an, count: 4, firstAt: at("16:00"), lastAt: at("16:40"), toldAt: null }], others: [] },
     ]);
   });
 

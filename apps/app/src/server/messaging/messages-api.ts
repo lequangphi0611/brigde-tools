@@ -34,6 +34,14 @@ const ids = z.array(id).min(1).max(200);
 /** `strict`: người gửi, người đọc và giờ luôn lấy từ phiên và đồng hồ server. */
 const seenSchema = z.object({ ids }).strict();
 const emptySchema = z.object({}).strict();
+/** Chuẩn hoá về dạng `Clock` ghi, để mọi giờ đã lưu cùng một dạng. */
+const instant = z.string().datetime().transform((iso) => new Date(iso).toISOString());
+const aboutText = z.string().min(1).max(200);
+/** Việc tin nói tới (234). Tool và mã không kiểm có thật: sai thì chỉ là không khớp dòng nào. */
+const aboutSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("outage"), service: z.enum(["github", "jira", "slack", "ai"]), from: instant, to: instant.nullable() }).strict(),
+  z.object({ kind: z.literal("error"), tool: aboutText, code: aboutText }).strict(),
+]).refine((a) => a.kind !== "outage" || a.to === null || a.from <= a.to);
 const sendSchema = z
   .object({
     to: z.discriminatedUnion("kind", [
@@ -43,6 +51,7 @@ const sendSchema = z
     ]),
     level: z.enum(["info", "important"]),
     body: z.string(),
+    about: aboutSchema.optional(),
   })
   .strict();
 

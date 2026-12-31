@@ -1,6 +1,6 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import type { InboxMessage, MessageRepository, NewMessage, Recall, StoredMessage, StoredTarget } from "../application/message-repository.port.ts";
-import type { MessageLevel } from "../domain/message.ts";
+import type { InboxMessage, MessageAboutSomething, MessageRepository, NewMessage, Recall, StoredMessage, StoredTarget } from "../application/message-repository.port.ts";
+import type { MessageAbout, MessageLevel } from "../domain/message.ts";
 
 interface SentRow {
   id: number;
@@ -12,6 +12,7 @@ interface SentRow {
   body: string;
   recalled_at: string | null;
   recalled_by: number | null;
+  about: string | null;
   recipients: number;
   read: number;
 }
@@ -37,16 +38,17 @@ const sentOf = (r: SentRow): StoredMessage => ({
   recipients: r.recipients,
   read: r.read,
   recalled: r.recalled_at !== null && r.recalled_by !== null ? { at: r.recalled_at, by: r.recalled_by } : null,
+  about: r.about === null ? null : (JSON.parse(r.about) as MessageAbout), // chỉ `add` ghi cột này, và DB kiểm là JSON
 });
 const inboxOf = (r: InboxRow): InboxMessage => ({ id: r.id, level: r.level, body: r.body, sentAt: r.sent_at, read: r.read === 1 });
 
-/** Bảng `member_message`, `member_message_recipient` (migration 0062, 0063). Nơi duy nhất ngoài migration và harness nhắc hai bảng này. */
+/** Bảng `member_message`, `member_message_recipient` (migration 0062, 0063, 0064). Nơi duy nhất ngoài migration và harness nhắc hai bảng này. */
 export class SqliteMessageRepository implements MessageRepository {
   constructor(private readonly db: Database) {}
 
   add(m: NewMessage, recipientIds: readonly number[]): number {
     const tool = m.to.kind === "tool" ? m.to.tool : null;
-    const { lastInsertRowid } = this.db.raw.prepare("INSERT INTO member_message (sent_by, sent_at, level, target, tool, body) VALUES (?, ?, ?, ?, ?, ?)").run(m.sentBy, m.sentAt, m.level, m.to.kind, tool, m.body);
+    const { lastInsertRowid } = this.db.raw.prepare("INSERT INTO member_message (sent_by, sent_at, level, target, tool, body, about) VALUES (?, ?, ?, ?, ?, ?, ?)").run(m.sentBy, m.sentAt, m.level, m.to.kind, tool, m.body, m.about === null ? null : JSON.stringify(m.about));
     const id = Number(lastInsertRowid);
     const insert = this.db.raw.prepare("INSERT INTO member_message_recipient (user_id, message_id) VALUES (?, ?)");
     for (const userId of recipientIds) insert.run(userId, id);
@@ -66,6 +68,13 @@ export class SqliteMessageRepository implements MessageRepository {
   recipientsOf(id: number): { userId: number; read: boolean }[] {
     const rows = this.db.raw.prepare("SELECT user_id, read FROM member_message_recipient WHERE message_id = ? ORDER BY user_id").all(id);
     return (rows as unknown as { user_id: number; read: number }[]).map((r) => ({ userId: r.user_id, read: r.read === 1 }));
+  }
+
+  aboutSince(since: string): MessageAboutSomething[] {
+    const rows = this.db.raw.prepare("SELECT id, sent_at, sent_by, about FROM member_message WHERE about IS NOT NULL AND recalled_at IS NULL AND sent_at >= ? ORDER BY id DESC").all(since);
+    return (rows as unknown as { id: number; sent_at: string; sent_by: number; about: string }[]).map((r) => ({
+      id: r.id, sentAt: r.sent_at, sentBy: r.sent_by, about: JSON.parse(r.about) as MessageAbout, recipientIds: this.recipientsOf(r.id).map((p) => p.userId),
+    }));
   }
 
   recall(id: number, { by, at }: Recall): boolean {

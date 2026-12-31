@@ -3,7 +3,7 @@ import type { ErrorReport } from "../../../shared/ports/error-reporter.port.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { MemorySettingStore } from "../../../shared/testing/memory-setting-store.ts";
 import type { BackupFailure } from "./backup-health.port.ts";
-import type { AffectedPerson } from "./error-overview.ts";
+import type { ToldPerson } from "./error-overview.ts";
 import type { MachineNotice, NoticeResult } from "./machine-notifier.port.ts";
 import { ATTENTION_PAGE_PATH, NotifySevere, SEVERE_NOTICES_SETTING_KEY } from "./notify-severe.ts";
 import { DEFAULT_SPEED_THRESHOLDS } from "../domain/bottleneck.ts";
@@ -11,10 +11,10 @@ import type { ServiceSpeed, SpeedOverview } from "./speed-overview.ts";
 
 const GB = 1024 ** 3;
 const at = (time: string, day = "2026-12-30"): string => new Date(`${day}T${time}:00+07:00`).toISOString();
-const people: AffectedPerson[] = ["hoa-le", "an-pham"].map((username, i) => ({ userId: i + 1, username, locked: false }));
+const people: ToldPerson[] = ["hoa-le", "an-pham"].map((username, i) => ({ userId: i + 1, username, locked: false, toldAt: null }));
 const service = (name: "jira" | "github", over: Partial<ServiceSpeed["outage"] & object> = {}): ServiceSpeed => ({
   service: name, attention: true, over: true, now: { from: at("16:00"), calls: 10, failed: 9, limited: 0, percent: 90, averageMs: null, longestMs: null }, days: [],
-  outage: { service: name, from: at("16:20"), to: at("16:55"), ongoing: true, failures: 9, unattributed: 0, codes: [], directPeople: 2, people, ...over },
+  outage: { service: name, from: at("16:20"), to: at("16:55"), ongoing: true, failures: 9, unattributed: 0, codes: [], directPeople: 2, people, told: [], ...over },
 });
 
 let services: ServiceSpeed[];

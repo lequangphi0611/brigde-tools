@@ -1,5 +1,15 @@
+import type { ExternalService } from "../../../shared/ports/external-calls.port.ts";
+
 /** Mức tin (223, ADR-0087): `info` nằm trong mục Tin nhắn; `important` còn hiện thanh ngang tới khi người nhận bấm "Đã hiểu". */
 export type MessageLevel = "info" | "important";
+
+/**
+ * Việc tin nói tới (234), do nơi soạn tin khai: một hệ ngoài hỏng trong một khoảng giờ, hoặc một mã lỗi ở một tool. Context này chỉ giữ hộ, không
+ * hiểu và không kiểm có thật không. Giờ là ISO UTC; `to` là `null` khi lúc gửi vẫn đang hỏng.
+ */
+export type MessageAbout =
+  | { readonly kind: "outage"; readonly service: ExternalService; readonly from: string; readonly to: string | null }
+  | { readonly kind: "error"; readonly tool: string; readonly code: string };
 
 /** Trần nội dung, đếm theo code point sau khi chuẩn hoá: một emoji thường là một ký tự, không phải hai như `length`. */
 export const MAX_BODY_CHARS = 1000;

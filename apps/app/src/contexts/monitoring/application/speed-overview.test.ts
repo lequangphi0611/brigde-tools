@@ -167,12 +167,12 @@ describe("GetSpeedOverview (226): hệ ngoài", () => {
     jira("2026-12-10T17:00", 1, 2);
     add("2026-12-10T17:00", "external", "slack", 100, 90, "ok", "slack-catchup");
     add("2026-12-10T17:00", "external", "slack", 100, 10, "failed", "slack-catchup");
-    outages = [{ service: "jira", from: vn("2026-12-10T17:00"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, unattributed: 0, codes: [], directPeople: 2, people: [] }];
+    outages = [{ service: "jira", from: vn("2026-12-10T17:00"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, unattributed: 0, codes: [], directPeople: 2, people: [], told: [] }];
     expect(overview.execute().services.map((s) => [s.service, s.now.percent])).toEqual([["slack", 10], ["jira", 66.7]]);
   });
 
   it("AC-5 sự cố đang diễn ra thì cần để ý dù chưa vượt ngưỡng hay chưa có số đo; hệ cần để ý đứng trước", () => {
-    const outage = (name: OutageView["service"]): OutageView => ({ service: name, from: vn("2026-12-10T16:20"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, unattributed: 0, codes: [], directPeople: 2, people: [{ userId: 1, username: "an", locked: false }] });
+    const outage = (name: OutageView["service"]): OutageView => ({ service: name, from: vn("2026-12-10T16:20"), to: vn("2026-12-10T17:15"), ongoing: true, failures: 2, unattributed: 0, codes: [], directPeople: 2, people: [{ userId: 1, username: "an", locked: false, toldAt: null }], told: [] });
     add("2026-12-10T17:00", "external", "ai", 100, 10);
     jira("2026-12-10T17:00", 10, 1);
     add("2026-12-10T17:00", "external", "slack", 100, 5, "failed", "slack-catchup");
