@@ -26,9 +26,11 @@ export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
   // identity 178 → 180 (179,2), operations 191 → 194 (192,8), css 35 → 37 (36,7).
   // operations 194 → 204 (226): trang Tốc độ thêm khoảng 10 kB (câu chữ, luật chọn câu, biểu đồ, bảng), tải sau cùng nhóm Vận hành; form ngưỡng, tải lỗi,
   // nút chép đã dùng chung với trang 224, 225. Đo 203,3 kB.
+  // operations 204 → 211, css 37 → 38 (227): trang Cần xử lý thêm khoảng 6 kB (câu chữ và luật chọn câu của chín loại việc), tải sau cùng nhóm Vận hành;
+  // phần chung chỉ thêm mục menu, icon và câu hỏi số ở menu (161,0 → 161,3 kB). Đo operations 209,6 kB, css 37,0 kB.
   shared: 162,
-  tools: { admin: 210, operations: 204, identity: 180, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 305 },
-  css: 37,
+  tools: { admin: 210, operations: 211, identity: 180, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 305 },
+  css: 38,
 };
 
 export type BundleSizes = BundleBudget;
