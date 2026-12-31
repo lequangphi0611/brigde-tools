@@ -59,6 +59,7 @@ Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước 
 ## Cần user xác nhận cuối chiến dịch
 - Gộp `main` (2026-12-31): nâng trần bundle theo tổng phần tăng của hai nhánh (shared 162, admin 210, identity 180, operations 194, css 37). Trang Lỗi thêm câu chữ cho 5 mã lỗi của phần tự log.
 - E2e 220 AC-9 "đăng nhập không tính" (dòng 213) chập chờn: đọc danh sách tín hiệu trước khi sự kiện của Playwright kịp tới; đỏ 1 lần trong bộ đầy đủ, chạy lại 83 lần đều xanh. Đề xuất đổi sang `expect.poll`, phải khoá lại.
+- 226f: khoá lại e2e 224, 225, chỉ thêm mục Tốc độ vào danh sách menu Vận hành.
 - 226f: khối "Từng chỗ" đứng trước "Máy chủ" (ngược canvas epic).
 - 226f: thêm câu "mời thêm người" ở đầu trang; mốc máy nặng cố định: CPU thường gặp từ 80%, RAM từ 90%, ổ đĩa dưới 5 GB.
 - 226f: app đứng từ 3 lượt đo trong ngày thì nêu ở câu chính; hệ ngoài chậm từ 2 lần thường ngày thì có huy hiệu. Trang Cần xử lý không tính hai điều này.

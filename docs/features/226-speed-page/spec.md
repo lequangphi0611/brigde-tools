@@ -413,7 +413,7 @@ Dòng đầu `t-body`, các dòng sau `t-meta` mờ, theo thứ tự bảng.
 | Nhãn màn hẹp | Trước đó / 7 ngày qua / Giới hạn |
 | Dưới tên cột, `measuredDays` < 7 | chỉ 3 ngày có số đo / bằng 0: chưa có số đo của máy |
 | Hàng | Số người dùng, Cùng lúc, CPU cả máy, RAM cả máy, RAM của app, Ổ đĩa còn trống |
-| Dưới số CPU | lúc 16:35 ngày 29/12. Thường ngày 21% |
+| Dưới số CPU | lúc 16:35 ngày 28/12. Thường ngày 21% (hôm nay, hôm qua: theo `clockText`) |
 | Giới hạn | CPU 100%; RAM 16 GB; ổ đĩa 256 GB; khác khoảng trước thì thêm dòng "trước đó 8 GB" |
 | Không có số | – |
 | `before` null (bỏ cột trước đó) | `Notice` **Chưa đủ số đo để so** / Cần ít nhất 14 ngày số đo. Khi đủ, bảng có thêm cột của tuần trước đó. |
@@ -442,7 +442,7 @@ App đứng hôm nay: 4 lượt đo 5 phút, lâu nhất 6,2 giây
    Trung bình 1,4 giây, lâu nhất 8,2 giây
 Còn 6 việc khác không có trong danh sách này.
 ```
-Dòng "App đứng" chỉ có khi hôm nay `stalls` > 0.
+Dòng "App đứng" chỉ có khi hôm nay `stalls` > 0. Việc chưa vượt thì bỏ ", vượt ngưỡng".
 
 ### Tải
 - Đang tải số liệu…
@@ -476,6 +476,9 @@ Dòng "App đứng" chỉ có khi hôm nay `stalls` > 0.
 | Ô nhập, lỗi | `speed-slow-ms`, `speed-slow-percent`, `speed-failed-percent`, `speed-wait-minutes`; `speed-slow-percent-error`, `speed-failed-percent-error`, `speed-wait-minutes-error` |
 | Máy chủ | `speed-machine`; `speed-machine-row` (`data-metric="users\|together\|cpu\|ram\|app-ram\|disk"`); `speed-machine-before`, `-recent`, `-limit`, `-not-enough`, `-note` |
 | Việc chậm | `speed-routes`; `speed-route` (`data-route`); `speed-route-slow`, `-percent`, `-average`, `-longest`, `-over`; `speed-routes-more`, `-copy`, `-empty` |
+
+### Quy ước e2e dựa vào
+`speed-chart-text` là `ul` đủ 7 `li`; `speed-machine-note` và `speed-machine-not-enough` mỗi cái một phần tử chứa mọi câu; `speed-advice` không có trong DOM khi không có câu; `speed-route-over` chỉ có khi vượt; 1 GB = 1024³ byte; hai bảng giữ role `columnheader`.
 
 ### Quyết ở GATE 2
 - **Nhận:** khối "Từng chỗ" đứng trước "Máy chủ"; câu "mời thêm người" ở đầu trang (không đoán số người); mốc "máy nặng" cố định (CPU thường gặp ≥ 80%, RAM ≥ 90%, ổ đĩa < 5 GB); app đứng từ 3 nhịp mới lên câu chính; huy hiệu "Chậm hơn thường ngày" khi hệ ngoài chậm từ 2 lần.
@@ -512,3 +515,4 @@ Không.
 | Bổ sung | 2026-12-30 | 227b, trước khi có màn hình: thêm `queue.failedOwnKey`; "lúc này" lấy riêng giờ đang chạy cả khi phần lớn lần gọi bị bảo chậm lại, để key AI hết hạn mức giữa giờ không bị giờ trước che |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 8 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/D588f5YdAAaFToo9aeork4 (19 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
+| 3 Khoá hành vi | 2026-12-31 | `e2e-writer`: 21 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 224, 225 chỉ thêm `"nav-speed"` vào danh sách menu. GATE 3 tự duyệt theo quyền uỷ, đã khoá |

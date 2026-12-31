@@ -588,7 +588,7 @@ test("AC-14 Menu: mục Lỗi nằm giữa Mức sử dụng và Nhắn tin, sá
 
   const sidebar = page.getByTestId("app-sidebar");
   const ops = sidebar.locator('[data-nav-group="ops"]');
-  await expect.poll(() => ops.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10).toEqual(["nav-usage", "nav-errors", "nav-messages"]);
+  await expect.poll(() => ops.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10).toEqual(["nav-usage", "nav-errors", "nav-speed", "nav-messages"]);
   const nav = sidebar.getByTestId("nav-errors");
   await expect(nav).toHaveText("Lỗi");
   await nav.click();
