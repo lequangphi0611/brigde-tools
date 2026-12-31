@@ -146,7 +146,7 @@ function serviceRow(item: ServiceItemDto, ctx: RowContext): Content {
     todo: sentences(cause, people.length > 0 && (outage.directPeople >= 2 || outage.unattributed > 0) ? text.tell(people.length) : next),
     why: serviceWhy(item, ctx, people.length),
     report: people.length > 0 ? { service, name, people } : null,
-    links: [link === LINKS.cause ? { ...link, ariaLabel: speedCopy.places.errorsLinkLabel(name) } : link],
+    links: [link === LINKS.cause ? { ...link, ariaLabel: copy.links.causeLabel(name) } : link],
   };
 }
 

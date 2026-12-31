@@ -27,6 +27,8 @@ export const attentionCopy = {
   links: {
     errors: "Mở trang Lỗi",
     cause: speedCopy.places.errorsLink,
+    /** Chứa nguyên chữ nhìn thấy, thêm tên hệ để phân biệt khi nhiều hệ cùng hỏng. */
+    causeLabel: (service: string) => `Xem nguyên nhân ở trang Lỗi: ${service}`,
     speed: "Mở trang Tốc độ",
     usage: "Mở trang Mức sử dụng",
     queue: speedCopy.places.queueLink,
