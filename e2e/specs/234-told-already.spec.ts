@@ -552,7 +552,8 @@ async function openElsewhere(page: Page) {
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/admin/attention/count", T10);
   await page.goto("/admin/members");
   await answered;
-  await expect(page.getByTestId("nav-attention")).toBeAttached(T10);
+  // Menu thu gọn không có sẵn các mục trong DOM (192), nên chờ khung menu.
+  await expect(page.getByTestId("app-sidebar")).toBeVisible(T10);
 }
 
 test("AC-13 Dấu ở đầu menu: chỉ khi có việc nên làm ngay, không có khi không có việc hay chỉ có việc cần xem", async ({ page, context, harness, baseURL }) => {

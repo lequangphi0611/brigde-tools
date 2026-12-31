@@ -57,6 +57,8 @@ Không hẹn. 234b đã xong: phiên Claude Code `git pull` rồi gõ `/campaign
 Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; 234b dùng 0064, migration mới lấy từ 0065.
 
 ## Cần user xác nhận cuối chiến dịch
+- 234f: không có nút "Báo lại"; số "đã báo" không tính người gửi; dấu ở đầu menu là một hàng có chữ; form soạn tin có ô "Ghi là đã báo…" tick sẵn, bỏ chọn được.
+- 234f: khoá lại e2e 234 một lần, chỉ sửa mốc chờ trong helper của test menu thu gọn, không đổi hành vi. Trần bundle operations 211 → 213.
 - 227f, từ dùng thử, chờ user chọn: trang Tình trạng có vấn đề của translator mà Cần xử lý không nhắc, và menu có hai số riêng.
 - 227f: mục Cần xử lý đứng đầu nhóm Vận hành; khoá lại e2e 224, 225, 226, chỉ thêm mục này vào danh sách menu. Khoá lại e2e 227 một lần sau review (câu chưa cấu hình AI, câu khi việc nền cũng hỏng).
 - 227f: câu đầu trang nói "cần xử lý" khi có cả hai mức; trang và số ở menu tự hỏi lại mỗi 5 phút.

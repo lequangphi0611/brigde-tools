@@ -310,3 +310,5 @@ Không.
 | User duyệt | 2026-12-31 | Giữ nguyên cả 7 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/RfxDqZQWdCfnQKDfbkEWJe (21 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
 | 3 Khoá hành vi | 2026-12-31 | `e2e-writer`: 20 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. Không spec cũ nào đổi. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
+| 4 Implement phần f | 2026-12-31 | `implementer`: tin mang việc và ô Ghi là đã báo (`8f677783`), bốn trang (`9526be24`), dấu đầu menu (`72142013`), docs và trần bundle operations 211 → 213 (`7809bbc4`) |
+| 3 Khoá lại e2e | 2026-12-31 | Sửa mốc chờ trong helper `openElsewhere`: menu thu gọn không có link trong DOM (192) nên test AC-13 không bao giờ qua. Không bước hay câu nào của AC đổi. Theo quyền uỷ |
