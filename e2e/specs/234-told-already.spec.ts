@@ -3,7 +3,7 @@ import { test, expect, type Harness, type SeedAbout, type SeedError, type SeedMa
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
 /**
- * Biết đã báo ai, lúc nào, phần màn hình (AC-11 – AC-13). Given (tài khoản, sổ lỗi, số đo, giờ, tin do người khác gửi) dựng bằng harness qua
+ * Biết đã báo ai, lúc nào, phần màn hình (AC-11 – AC-14). Given (tài khoản, sổ lỗi, số đo, giờ, tin do người khác gửi) dựng bằng harness qua
  * API thật; hành vi cần khoá chỉ đi qua giao diện. Không chặn hay giả response nào.
  *
  * Giờ: "hôm nay" là thứ Tư 30/12/2026 giờ VN; mọi giờ trong file là giờ VN. 1 GB = 1024^3 byte.
@@ -361,6 +361,51 @@ test("AC-11 Báo xong quay lại: ô Ghi là đã báo tick sẵn; bỏ chọn r
     await open(page, surface);
     await expectNotTold(page, surface, 2);
   }
+});
+
+test("AC-14 Viết chuyện khác từ nháp soạn sẵn: xoá hết chữ thì ô tự bỏ tick; tick lại rồi viết tiếp thì giữ", async ({ page, context, harness, baseURL }) => {
+  await givenJiraOutage(harness, context, baseURL!);
+  await open(page, ATTENTION);
+  await ATTENTION.button(page).click();
+  await expectPrefilled(page, [AN, BINH], [CHI], JIRA_MESSAGE);
+  await expectAboutBox(page, ABOUT_JIRA, OUTAGE_HINT);
+
+  await bodyBox(page).press("ControlOrMeta+a");
+  await bodyBox(page).press("Delete");
+  await expect(bodyBox(page)).toHaveValue("");
+  await expect(aboutBox(page)).not.toBeChecked();
+
+  await aboutBox(page).check();
+  await bodyBox(page).pressSequentially("J");
+  await bodyBox(page).press("Backspace");
+  await bodyBox(page).pressSequentially("Jira hỏng, lát nữa thử lại nhé.");
+  await expect(aboutBox(page)).toBeChecked();
+  await send(page, 2);
+  await open(page, ATTENTION);
+  await expectAllTold(page, ATTENTION, "Bạn đã báo 2 người lúc 17:20.");
+});
+
+test("AC-14 Viết chuyện khác từ nháp soạn sẵn: chọn hết rồi gõ đè thì ô tự bỏ tick, gửi xong vẫn là chưa báo", async ({ page, context, harness, baseURL }) => {
+  await givenJiraOutage(harness, context, baseURL!);
+  await open(page, ATTENTION);
+  await ATTENTION.button(page).click();
+  await expectPrefilled(page, [AN, BINH], [CHI], JIRA_MESSAGE);
+  await expectAboutBox(page, ABOUT_JIRA, OUTAGE_HINT);
+
+  // Thêm chữ thì ô vẫn tick.
+  await bodyBox(page).press("ControlOrMeta+End");
+  await bodyBox(page).pressSequentially(" Cảm ơn bạn.");
+  await expect(bodyBox(page)).toHaveValue(`${JIRA_MESSAGE} Cảm ơn bạn.`);
+  await expect(aboutBox(page)).toBeChecked();
+
+  await bodyBox(page).press("ControlOrMeta+a");
+  await bodyBox(page).pressSequentially("Mai họp lúc 9 giờ nhé");
+  await expect(bodyBox(page)).toHaveValue("Mai họp lúc 9 giờ nhé");
+  await expect(aboutBox(page)).not.toBeChecked();
+  await send(page, 2);
+  await expect.poll(async () => (await harness.sentMessages()).map((m) => m.about)).toEqual([null]);
+  await open(page, ATTENTION);
+  await expectNotTold(page, ATTENTION, 2);
 });
 
 test("AC-11 Báo xong quay lại: tin gõ tay không có ô và không tính là đã báo; tin từ nút Báo thì có", async ({ page, context, harness, baseURL }) => {

@@ -103,6 +103,15 @@ Scenario: AC-11 Báo xong quay lại (phần f)
   When có thêm người bị ảnh hưởng
   Then trang nói còn bao nhiêu người chưa được báo, và nút chỉ điền sẵn những người đó
 
+Scenario: AC-14 Viết chuyện khác từ nháp soạn sẵn (phần f)
+  Given nháp soạn sẵn có ô "Ghi là đã báo" hoặc "Ghi là đã hỏi" đang tick
+  When admin xoá hết chữ, hoặc chọn hết rồi gõ hay dán đè chuyện khác
+  Then ô tự bỏ tick, và gửi đi thì không tính là đã báo
+  When admin tick lại rồi viết tiếp
+  Then ô giữ nguyên
+  When admin chỉ sửa hay thêm chữ
+  Then ô vẫn tick
+
 Scenario: AC-12 Đã hỏi thăm (phần f)
   When admin soạn tin từ trang lỗi của một người rồi gửi
   Then trang đó, trang Lỗi và trang Cần xử lý ghi đã hỏi lúc nào, và câu "Nên hỏi thăm" không còn tên người đó
@@ -120,7 +129,7 @@ Scenario: AC-13 Dấu ở đầu menu (phần f)
 | AC-1 – AC-8 | unit | `apps/app/src/contexts/monitoring/application/told.test.ts` | b |
 | AC-2, AC-3 | unit | `apps/app/src/contexts/monitoring/domain/told.test.ts` | b |
 | AC-1, AC-4, AC-7, AC-9, AC-10 | unit | `apps/app/src/server/monitoring/told-api.test.ts`, `apps/app/src/server/messaging/messages-api.test.ts` | b |
-| AC-11 – AC-13 | e2e | `e2e/specs/234-told-already.spec.ts` | f |
+| AC-11 – AC-14 | e2e | `e2e/specs/234-told-already.spec.ts` | f |
 
 ## Hợp đồng API
 Không có route mới. Mọi trường dưới đây là thêm vào response đã có (spec 223, 225, 226, 227); giờ là ISO UTC.
@@ -261,6 +270,7 @@ Câu khuyên theo cùng luật và copy với trang Lỗi; báo hết thì câu 
 | Sự cố có `to` | `Ghi là đã báo lần {Hệ} lỗi từ 16:20 tới 16:40 ngày 30/12` (khác ngày thì ghi cả hai ngày) | như trên |
 | Hỏi thăm | `Ghi là đã hỏi về lỗi “{nhãn}” ở {tool}` | `Trang Cần xử lý và Lỗi sẽ thôi nhắc hỏi những người nhận. Viết chuyện khác thì bỏ chọn.` |
 
+- Tự bỏ chọn (AC-14, user duyệt 2026-12-31): nháp soạn sẵn bị xoá hết, hoặc một lần sửa chỉ giữ lại dưới 1/10 chữ đang có (chọn hết rồi gõ hay dán đè). Chỉ tự bỏ một lần; admin tick lại thì giữ. Tin đính chính không có chữ soạn sẵn nên không áp dụng.
 - Bỏ chọn: gửi không kèm `about`, tick lại được. Đổi người hoặc sửa chữ vẫn giữ ô. Gửi xong, bỏ nháp, hoặc điền sẵn không có `about` thì ô mất.
 - Đính chính: mang `about` của tin đã thu hồi, tick sẵn, trừ khi nháp đang có chữ; `to: null` thì lấy `sentAt` của tin đó làm `to`. Tin không có `about` thì không có ô.
 
