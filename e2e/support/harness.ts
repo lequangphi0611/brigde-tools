@@ -1116,6 +1116,12 @@ export class Harness {
   async lockAccount(username: string): Promise<void> {
     await this.messagingCall("fake-user", "POST", `/api/admin/members/${await this.userIdOf(username)}/lock`, {});
   }
+  /** 227: chạy một lượt xét việc nặng như nhịp 5 phút của app thật; trả số việc vừa báo. Thông báo đọc bằng `toasts()`. */
+  async checkAttention(): Promise<number> {
+    const res = await this.api.post("/__test__/attention/check");
+    pushOk(res, "POST /__test__/attention/check");
+    return ((await res.json()) as { notified: number }).notified;
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }

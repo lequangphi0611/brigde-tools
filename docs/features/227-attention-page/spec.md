@@ -419,6 +419,13 @@ Orchestrator duyệt 2026-12-31 theo quyền uỷ của chiến dịch.
 - Giữ thứ tự của API: "Dữ liệu của app có thể đã hỏng" đứng sau hệ ngoài và ổ đĩa trong nhóm Nên làm ngay.
 - Không làm: "đã báo ai, lúc nào" (234).
 
+### Luật ghép câu
+- Ghép tên: "a", "a và b", "a, b và c". Quá giới hạn thì "a, b, c, d, e và {k} người khác". Tiêu đề nêu tên khi có tối đa 3 người, từ 4 người thì ghi "{n} người".
+- T, L, V mỗi phần là một phần tử; các câu trong một phần nối bằng một dấu cách. V rỗng thì không vẽ.
+- `{tool}` khi có nhiều route: tên các tool khác nhau theo thứ tự API, ghép như tên người.
+- `app_error` lẫn loại: số lần, số lỗi và "Lần cuối" chỉ tính các lỗi thường.
+- Chỉ có việc để biết vẫn dùng dòng ghi chú đầy đủ. Số GB tròn thì không có số lẻ.
+
 ## Hiệu năng
 - Cỡ dữ liệu: đọc 7 ngày số đo và sổ lỗi, 30 ngày lượt dùng, như ba trang kia cộng lại (sổ lỗi đọc hai lần). Đo thử trên máy cloud, SQLite trong RAM, 5 nghìn dòng lỗi, chưa có lượt dùng: mở trang khoảng 45 ms, một lượt xét việc nặng khoảng 25 ms. Ở 100 nghìn dòng lỗi (gần trần): khoảng 1 giây và 0,4 giây, app đứng trong lúc đó.
 - Mở màn hoặc bấm nút phát bao nhiêu request: mở trang một `GET`. Mỗi tab admin hỏi số ở menu mỗi 5 phút; server tính lại nhiều nhất 2 phút một lần dù bao nhiêu tab. Không gọi hệ ngoài. Response dưới 20 KB.
@@ -449,3 +456,4 @@ Không.
 | 5 Verify | 2026-12-30 | Tại chỗ: typecheck, toàn bộ unit, khoá e2e, kiểm migration xanh. e2e do CI của PR #60 chạy |
 | User duyệt | 2026-12-30 | Giữ nguyên cả 8 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/QFHxRZKm57jhNW4CRanHmP (17 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
+| 3 Khoá hành vi | 2026-12-31 | `e2e-writer`: 26 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. 224, 225, 226 chỉ thêm `"nav-attention"` vào đầu danh sách menu Vận hành. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
