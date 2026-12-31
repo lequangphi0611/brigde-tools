@@ -19,6 +19,7 @@ Loại: epic nền tảng, dùng chung mọi tool. Bản thiết kế: canvas "K
 | 2026-12-29 | **Bỏ** trang "App ghi gì về tôi" cho member (thay ý "công khai với member app đo gì" đã đồng ý trước đó). Phạm vi đo mức B không đổi | user |
 | 2026-12-29 | Duyệt lộ trình mục 6 (bốn mốc), chạy bằng `/campaign` với hai phiên | user |
 | 2026-12-30 | Thêm story 233: thu hồi tin đã gửi, làm trước màn hình của 223 | user |
+| 2026-12-31 | Thêm story 234: trang Lỗi biết đã báo ai, lúc nào; làm trước khi deploy mốc 2 | user |
 | 2026-12-30 | Sao lưu hỏng một lần mà còn bản tốt chưa quá 26 giờ thì chỉ nêu ở trang Cần xử lý, chưa thông báo (nới so với mục 4) | user đồng ý |
 
 ## 1. Vấn đề
@@ -95,6 +96,7 @@ Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, L�
 | 226 | Trang Tốc độ và khối Máy chủ | b, f | M | 220, 222, 223 |
 | 227 | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | b, f | M | 224, 225, 226 |
 | 233 | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Phần `b` làm trước 223f, phần `f` làm chung với 223f | b, f | S | 223 (phần `b`) |
+| 234 | Trang Lỗi biết sự cố đã được báo cho ai, lúc nào, để không báo trùng | b, f | S | 223, 225 |
 
 **Cổng dùng thật:** hai tuần, rồi xem lại ngưỡng ở mục 4.
 

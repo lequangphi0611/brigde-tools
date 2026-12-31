@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b`, mục 10, 11, 12 đã xong; mục kế: 13 (226f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đang ở đợt 2, phần `b`, mục 10, 11, 12 đã xong; đang làm 13 (226f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -37,8 +37,10 @@ Mọi mục chạy bằng `/feature <số>`.
 | 10 | 223f, làm chung với 233f: một lần dựng màn Nhắn tin, mỗi story vẫn có spec và file e2e riêng (đọc "Để phần `f` lưu ý" trong hai spec) | Claude Code | ✅ (đóng cả hai story) | 7847908a |
 | 11 | 224f (đọc "Để phần `f` lưu ý" trong spec 224) | Claude Code | ✅ (story đóng) | ee978f42 |
 | 12 | 225f (đọc "Để phần `f` lưu ý" trong spec 225) | Claude Code | ✅ (story đóng) | 8c703e92 |
-| 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | **kế tiếp** | |
+| 12b | 234b trang Lỗi biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | chờ (làm được ngay) | |
+| 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | đang làm | |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | chờ (9, 11–13) | |
+| 14b | 234f, xong trước khi deploy đợt 2 | Claude Code | chờ (12b, 14) | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b, 018b | duet | chờ | |
@@ -50,11 +52,16 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) để làm 226f. Mục 10, 11, 12 làm ở `claude/relaxed-mayer-fk50bu`. Mục 10 và 11 đã fast-forward về nhánh chung (user đồng ý từng mục, 2026-12-30); **mục 12 chưa đưa về nhánh chung, chờ user đồng ý**. Lúc đưa về thì cập nhật luôn mô tả PR #60 (vẫn ghi chưa có màn hình nào). Mục kế của duet là 15 (đợt 3).
+Không hẹn. Đang làm 226f ở `claude/relaxed-mayer-fk50bu`. User đồng ý (2026-12-31): đưa mục 12, phần gộp `main` và cả 226f về nhánh chung bằng fast-forward khi verify xanh, và cập nhật mô tả PR #60. Mục 14 trở đi thì hỏi lại.
 
-**Việc chen trước mục 13, chờ user đồng ý:** `main` có PR #61 (Worklog tự động log, merge 2026-12-31), PR #60 báo xung đột. Gộp `main` vào nhánh, gỡ 7 file xung đột, đổi số migration của đợt 2: 0057-member-message → 0062, 0058-message-recall → 0063 (PR #61 đã dùng 0057–0061; hai file của đợt 2 chưa merge, chưa deploy), sinh lại khoá e2e theo hai bên, chạy đủ verify. Phiên duet không làm trên bản cũ trong lúc này.
+Phiên duet làm được ngay 234b (mục 12b), rồi tới mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; migration mới lấy từ 0064.
 
 ## Cần user xác nhận cuối chiến dịch
+- Gộp `main` (2026-12-31): nâng trần bundle theo tổng phần tăng của hai nhánh (shared 162, admin 210, identity 180, operations 194, css 37). Trang Lỗi thêm câu chữ cho 5 mã lỗi của phần tự log.
+- E2e 220 AC-9 "đăng nhập không tính" (dòng 213) chập chờn: đọc danh sách tín hiệu trước khi sự kiện của Playwright kịp tới; đỏ 1 lần trong bộ đầy đủ, chạy lại 83 lần đều xanh. Đề xuất đổi sang `expect.poll`, phải khoá lại.
+- 226f: khối "Từng chỗ" đứng trước "Máy chủ" (ngược canvas epic).
+- 226f: thêm câu "mời thêm người" ở đầu trang; mốc máy nặng cố định: CPU thường gặp từ 80%, RAM từ 90%, ổ đĩa dưới 5 GB.
+- 226f: app đứng từ 3 lượt đo trong ngày thì nêu ở câu chính; hệ ngoài chậm từ 2 lần thường ngày thì có huy hiệu. Trang Cần xử lý không tính hai điều này.
 - 220f: 5 phút "quay lại" tính từ lúc rời tab hoặc cửa sổ mất focus. Trang bị chặn vì thiếu quyền không tính.
 - 220f: đọc issue trong khung, mở trang đầy đủ rồi Back tính 3 lượt; màn báo "không tìm thấy" issue hay memo vẫn tính.
 - 221f: lỗi code ở bước vào trang (`beforeLoad`) tính là trang hỏng. Mỗi lỗi báo một lần cho mỗi lần tải trang, tối đa 50.
@@ -62,7 +69,6 @@ Không hẹn. Phiên Claude Code gõ `/campaign next` (chọn app-operations) đ
 - 225f: khoá lại e2e 224, chỉ thêm mục Lỗi vào danh sách menu Vận hành.
 - 225f: trần JS nhóm Vận hành 179 → 191 kB, trần CSS 34 → 35 kB.
 - 225f: sửa backend Slack Catchup: key AI riêng bị từ chối tính cho người đó, không tính là key chung hỏng (theo luật 221). Lỗi ghi trước bản này giữ nguyên.
-- 225f, từ dùng thử, đã hỏi user, chờ trả lời: thêm mục "trang Lỗi biết đã báo ai, lúc nào" cho duet, trước khi deploy đợt 2 (orchestrator khuyên làm).
 - 224f: dựng nhóm menu "Vận hành" (Mức sử dụng, Nhắn tin) ngay trên Quản trị; khoá lại e2e 088, 145, 173 vì ba file này khoá danh sách nhóm.
 - 224f: tin hỏi thăm gợi ý mời người nhận "nhắn lại qua chat" (app chưa có chỗ trả lời) và không nêu số ngày.
 - 224f: trang Nhắn tin chuyển code sang `app/operations`, khu Quản trị nhẹ đi 9 kB. URL không đổi.
