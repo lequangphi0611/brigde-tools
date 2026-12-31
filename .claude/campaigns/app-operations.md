@@ -40,7 +40,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 12b | 234b ba trang Lỗi, Tốc độ, Cần xử lý biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | ✅ (story còn mở, đóng ở 234f) | 0ee64d1d |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | ✅ (story đóng) | c45f34ec |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | ✅ (story đóng) | ce19437a |
-| 14b | 234f (đọc "Để phần `f` lưu ý" trong spec 234), xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | chờ (làm được ngay) | |
+| 14b | 234f (đọc "Để phần `f` lưu ý" trong spec 234), xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | đang làm | |
 | – | Dùng thật hai tuần, xem lại ngưỡng | user | chờ (14) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b, 018b | duet | chờ | |

@@ -174,7 +174,106 @@ Told  = { messageId: number, sentAt: string, sentBy: string | null, recipients: 
 - ADR: thêm mục 9 vào `docs/architecture/adr/0087-member-messages.md`, "Bổ sung 234" vào `docs/architecture/adr/0086-operations-metrics.md`.
 
 ## UI
-Chưa design: bước 2 của phần `f`.
+Canvas: https://claude.ai/artifact/RfxDqZQWdCfnQKDfbkEWJe (21 artboard). Chỉ thêm vào màn đã có; mọi câu "chưa báo", "chưa hỏi" giữ nguyên chữ. Dữ liệu mẫu ở canvas có hai chỗ sai, đừng chép: danh sách Đã gửi trống ở `DinhChinh`, chữ "F" ở menu thu gọn.
+
+### Quyết ở GATE 2 (theo quyền uỷ của chiến dịch)
+1. Không có nút "Báo lại": muốn nhắn thêm thì vào Nhắn tin. Thu hồi tin thì tự về chưa báo.
+2. Dấu ở đầu menu là một hàng có chữ, không phải chấm; có cả ở đầu ngăn kéo màn hẹp.
+3. Số "đã báo" không tính người gửi (thay câu "đếm người có `toldAt`" ở mục "Để phần `f` lưu ý"), để bấm "Báo 10 người" xong thấy đúng 10.
+4. Thêm "(chưa báo)" cạnh tên trong danh sách khi báo một phần, và "còn lại" trên nút.
+5. Trang một người: "Nên hỏi thêm về lỗi…" chỉ hiện khi mã chưa hỏi gặp từ 3 lần.
+
+### Luật chung cho ba trang
+- **N** = `recipientsOf` của những người có `toldAt` null. **K** = số người có `toldAt`, trừ người chính là người gửi một tin trong `told`.
+- K = 0: chưa báo. K > 0 và N = 0: báo hết. K > 0 và N > 0: báo một phần.
+- Giờ là `toldAt` mới nhất; người gửi là của tin có `sentAt` đó. Bảng nguồn gộp `outages[].told` của hệ, lọc trùng theo `messageId`.
+- Thiếu `told` hoặc `toldAt` thì coi là chưa báo.
+
+| Dòng "đã báo" khi | Copy |
+|---|---|
+| Mọi người cùng một giờ | `{tên} đã báo {K} người lúc {giờ}.` |
+| Như trên, mình gửi | `Bạn đã báo {K} người lúc {giờ}.` |
+| Như trên, `sentBy` null | `Đã báo {K} người lúc {giờ}.` |
+| Nhiều giờ khác nhau | `Đã báo {K} người, lần cuối do {tên} gửi lúc {giờ}.` (mình: `do bạn gửi`; null: `lần cuối lúc {giờ}.`) |
+
+| Nút (`secondary`) khi | Copy |
+|---|---|
+| Chưa báo | giữ `Báo {N} người` |
+| Một phần | `Báo {N} người còn lại`, aria-label `Báo {N} người còn lại bị {Hệ} ảnh hưởng`, chỉ điền N người đó |
+| Báo hết | không có nút |
+
+### Trang Cần xử lý
+Câu chính, mức và số không đổi. Dòng "đã báo" ở cột phải, trên nút và link; màn hẹp thì dưới phần chữ.
+
+| Khi | Câu việc cần làm |
+|---|---|
+| Chưa báo | giữ nguyên |
+| Một phần | câu nguyên nhân (nếu có) + `Còn {N} người chưa được báo, nên báo nốt để họ biết không phải lỗi của mình.` |
+| Báo hết, hệ khác AI | câu sẵn có `Thử mở Jira trên máy chạy app. Không vào được thì do Jira hoặc do mạng.` |
+| Báo hết, AI | câu sẵn có `Xem nguyên nhân ở trang Lỗi.` |
+| Báo hết, nguyên nhân có chỗ sửa riêng | chỉ câu nguyên nhân |
+
+`Không có ai khác để báo.` chỉ hiện khi N = 0 và K = 0.
+
+### Trang Lỗi
+Câu chính không đổi. Câu khuyên (`errors-advice`):
+
+| Khi | Copy |
+|---|---|
+| Chưa báo | giữ `Nên báo {N} người đang bị {Hệ} ảnh hưởng.` |
+| Một hệ, báo một phần | `Còn {N} người bị {Hệ} ảnh hưởng chưa được báo.` |
+| Nhiều hệ, có hệ báo một phần | `Còn người bị {Jira và AI} ảnh hưởng chưa được báo.` |
+| Hệ đã báo hết | không góp câu |
+| Còn người chưa hỏi | giữ `Nên hỏi thăm {tên}.`, bỏ người đã có `toldAt` |
+| Hết việc, đã từng báo hoặc hỏi | `Không còn ai cần nhắn ngay.` |
+| Chưa từng có việc | giữ `Chưa có ai cần nhắn ngay.` |
+
+- Bảng nguồn: dòng "đã báo" rồi tới nút, ngay dưới "Đang lỗi từ…". Danh sách tên khi báo một phần: `minh-vu (chưa báo)`.
+- Câu "Người cần hỏi thăm có ở danh sách trên." mất khi không còn ai cần hỏi.
+
+### Trang Tốc độ
+Câu khuyên theo cùng luật và copy với trang Lỗi; báo hết thì câu đó ẩn. Dòng "đã báo" nằm trên nút và link của hệ đó.
+
+### Đã hỏi thăm
+| Chỗ | Chưa gặp lại | Sau đó vẫn gặp (`toldAt` < `lastAt`) |
+|---|---|---|
+| Lỗi, dưới số lần của dòng lặp lại | `Đã hỏi lúc {giờ}.` | `Đã hỏi lúc {giờ}, sau đó vẫn gặp.` |
+| Cần xử lý, một người kẹt | `Đã hỏi {tên} lúc {giờ}. Chưa thấy trả lời thì nhắn qua chat.` | `Đã hỏi {tên} lúc {giờ}, sau đó vẫn gặp. Chưa thấy trả lời thì nhắn qua chat.` |
+| Trang một người | `{người gửi} đã hỏi {tên} lúc {giờ} về lỗi “{nhãn}”.` | thêm ` Sau đó vẫn gặp, lần cuối lúc {giờ}.` |
+
+- Cần xử lý, nhiều người cùng kẹt: câu chính giữ; dòng phụ thêm `, đã hỏi lúc {giờ}` sau "lần cuối lúc…" của người đó. Dòng về chính mình hoặc tài khoản khoá giữ câu cũ.
+- Trang một người: mình gửi thì `Bạn đã hỏi…`; `sentBy` null thì `Đã hỏi {tên} lúc…`. Mỗi mã một câu, lấy tin mới nhất. `Nên hỏi {tên} đang vướng gì` mất khi đã hỏi; còn mã chưa hỏi gặp từ 3 lần thì `Nên hỏi thêm về lỗi “{nhãn}”.`, nháp ưu tiên mã chưa hỏi. Lỗi hệ ngoài lẻ đã hỏi thì bỏ vế "Có thể nhắn … thử lại.". Nút `Soạn tin cho {tên}` luôn giữ.
+
+| Trang một người, lỗi do sự cố | Copy |
+|---|---|
+| Người này đã được báo | `Đã báo {tên} về lần {Hệ} lỗi này, không cần nhắn riêng.` |
+| Người khác đã được báo, người này chưa | `{tên} nằm trong {n} người bị {Hệ} ảnh hưởng, nhưng chưa được báo.` |
+| Chưa báo ai | giữ câu cũ |
+| Người này là người gửi | bỏ câu |
+| Dải sự cố trong bảng, đã báo | `{n} người bị ảnh hưởng. Đã báo {tên} lúc {giờ}.` |
+
+### Form soạn tin
+Ô chọn giữa Nội dung và hàng nút, tick sẵn, chỉ có khi nháp mang `about`.
+
+| Loại | Nhãn | Gợi ý |
+|---|---|---|
+| Sự cố đang diễn ra | `Ghi là đã báo lần {Hệ} lỗi từ 16:20 ngày 30/12` | `Trang Cần xử lý, Lỗi và Tốc độ sẽ thôi nhắc báo những người nhận. Viết chuyện khác thì bỏ chọn.` |
+| Sự cố có `to` | `Ghi là đã báo lần {Hệ} lỗi từ 16:20 tới 16:40 ngày 30/12` (khác ngày thì ghi cả hai ngày) | như trên |
+| Hỏi thăm | `Ghi là đã hỏi về lỗi “{nhãn}” ở {tool}` | `Trang Cần xử lý và Lỗi sẽ thôi nhắc hỏi những người nhận. Viết chuyện khác thì bỏ chọn.` |
+
+- Bỏ chọn: gửi không kèm `about`, tick lại được. Đổi người hoặc sửa chữ vẫn giữ ô. Gửi xong, bỏ nháp, hoặc điền sẵn không có `about` thì ô mất.
+- Đính chính: mang `about` của tin đã thu hồi, tick sẵn; `to: null` thì lấy `sentAt` của tin đó làm `to`. Tin không có `about` thì không có ô.
+
+### Dấu ở đầu menu
+- Hàng link icon cờ + `{severe} việc nên làm ngay`, nền `--nav-alert`, chữ `--nav-alert-ink`, tới `/admin/attention`; chỉ khi `severe` > 0. Dưới hàng tên app và chuông, trên ô project, ngoài vùng cuộn nên cửa sổ cao 600px vẫn thấy. Đang ở trang đó thì có `aria-current`.
+- Menu thu gọn: ô cờ 36px, chữ ở tooltip và cho trình đọc màn hình. Màn hẹp: giữ chấm ở nút menu (227), thêm hàng này cao 44px ở đầu ngăn kéo.
+- Số lấy từ query số ở menu đã có, không thêm request. Lần tải đầu hoặc lần đầu lỗi thì chưa có dấu; tải lại lỗi thì giữ số cũ.
+
+### testid và a11y
+- Mới: `attention-told`, `errors-told`, `speed-told`, `errors-repeated-told`, `message-about`, `nav-severe`.
+- Tái dùng: `attention-item-todo`, `attention-item-why`, `attention-message`, `errors-advice`, `errors-message`, `errors-people`, `speed-advice`, `speed-message`, `person-errors-advice`, `person-errors-message`, `person-errors-group`, `nav-attention-alert`.
+- Trạng thái luôn có chữ, icon `aria-hidden`; ô chọn là `label` thật, gợi ý nối bằng `aria-describedby`; viền focus trên nền hồng dùng `--nav-alert-ink`. State đang tải, lỗi, trống của các trang không đổi.
+- CSS mới chỉ có `.told` (Vận hành) và `.severeBox` (Sidebar); còn lại dùng lại lớp có sẵn.
 
 ## Hiệu năng
 - Cỡ dữ liệu: đọc tin có kèm việc của 7 ngày và người nhận của chúng; vài tin mỗi tuần, mỗi tin tối đa vài chục người.
@@ -204,3 +303,4 @@ Không.
 | 6 Review phần b | 2026-12-31 | Độc lập: `general-purpose` theo `reviewer.md` — APPROVE: 0 must-fix, 1 should-fix (test chưa khoá đủ bốn hệ ngoài), 4 nit; thử 47 đột biến, 6 còn sống. Đã sửa cả 5 điểm; phần sửa orchestrator tự soát |
 | 5 Verify phần b | 2026-12-31 | Tại chỗ: typecheck, unit, khoá e2e, kiểm migration xanh; hai test `github-check` hết giờ khi máy chạy nhiều việc cùng lúc, chạy riêng thì xanh. e2e do CI của PR #60 chạy |
 | User duyệt | 2026-12-31 | Giữ nguyên cả 7 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
+| 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/RfxDqZQWdCfnQKDfbkEWJe (21 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
