@@ -24,6 +24,26 @@ describe("huy hiệu và thứ tự", () => {
     ]);
   });
 
+  it.each([
+    ["Chậm hơn thường ngày", { services: [service({ service: "github" }), service({ service: "slack", days: serviceDays({ 3: { averageMs: 500 }, 4: { averageMs: 500 }, 5: { averageMs: 500 } }) }, { averageMs: 2_000 })] }, "slack"],
+    ["Đang thử lại", { services: [service()], queue: queue({ later: 1 }) }, "queue"],
+    ["Có việc chậm", { services: [service()], app: app({ routes: [route()] }) }, "app"],
+    ["Có lúc bị đứng", { services: [service()], app: app({ days: appDays({ 6: { stalls: 3 } }) }) }, "app"],
+  ] as const)("%s đứng trước chỗ bình thường, sau chỗ đỏ", (text, patch, id) => {
+    const places = placesOf(overview({ ...patch, services: [...patch.services, service({ service: "ai", over: true })] }), "admin");
+    expect(places.map((p) => p.id).slice(0, 2)).toEqual(["ai", id]);
+    expect(places[1]!.badge.text).toBe(text);
+  });
+
+  it("Có bản dịch hỏng đứng cùng nhóm bình thường: sau hệ ngoài, trước app", () => {
+    const places = placesOf(overview({ services: [service()], queue: queue({ failed: 1 }) }), "admin");
+    expect(places.map((p) => [p.id, p.badge.text])).toEqual([["jira", "Bình thường"], ["queue", "Có bản dịch hỏng"], ["app", "Bình thường"]]);
+  });
+
+  it("vượt ngưỡng đứng trên đang có sự cố", () => {
+    expect(jira({ over: true, outage: outage() }).badge.text).toBe("Vượt ngưỡng");
+  });
+
   it("hàng đợi: thử lại, có bản hỏng của admin; hỏng toàn do key riêng thì bình thường", () => {
     const badge = (patch: Parameters<typeof queue>[0]) => placeOf(overview({ queue: queue(patch) }), "queue").badge.text;
     expect([badge({ over: true, paused: false }), badge({ later: 2, failed: 3 }), badge({ failed: 3, failedOwnKey: 2 }), badge({ failed: 3, failedOwnKey: 3 })]).toEqual([
@@ -47,6 +67,11 @@ describe("huy hiệu và thứ tự", () => {
     expect(badge({ calls: 3, averageMs: 999 })).toBe("Bình thường");
     expect(badge({ calls: 3, averageMs: 1_199 })).toBe("Bình thường");
     expect(badge({ calls: 3, averageMs: 9_000 }, serviceDays({ 4: { averageMs: 500 }, 5: { averageMs: 500 } }))).toBe("Bình thường");
+    const fast = serviceDays({ 3: { averageMs: 400 }, 4: { averageMs: 400 }, 5: { averageMs: 400 } });
+    expect([badge({ calls: 3, averageMs: 999 }, fast), badge({ calls: 3, averageMs: 1_000 }, fast)]).toEqual(["Bình thường", "Chậm hơn thường ngày"]);
+    // Số ngày chẵn: trung vị của 500, 600, 900, 1.000 là 750.
+    const even = serviceDays({ 2: { averageMs: 500 }, 3: { averageMs: 1_000 }, 4: { averageMs: 600 }, 5: { averageMs: 900 } });
+    expect([badge({ calls: 3, averageMs: 1_499 }, even), badge({ calls: 3, averageMs: 1_500 }, even)]).toEqual(["Bình thường", "Chậm hơn thường ngày"]);
   });
 });
 
@@ -96,7 +121,12 @@ describe("chữ của hệ ngoài", () => {
     expect(lines(jira({ over: true, days }, { failed: 9, percent: 9 }))).toContain(text);
   });
 
-  it("không ngày nào trước đó có số thì bỏ câu lịch sử; hôm nay chưa vượt thì nói lần hỏng ở hai bên nửa đêm", () => {
+  it("hôm qua đã vượt thì không nói lần hỏng ở hai bên nửa đêm", () => {
+    const view = jira({ over: true, days: serviceDays({ 5: { percent: 50, over: true } }) }, { failed: 9, percent: 9 });
+    expect(lines(view).join(" ")).not.toContain("nửa đêm");
+  });
+
+  it("không ngày nào trước đó có số thì bỏ câu lịch sử; hôm nay, hôm qua chưa vượt thì nói lần hỏng ở hai bên nửa đêm", () => {
     const view = jira({ over: true, days: serviceDays() }, { failed: 9, percent: 9 });
     expect(lines(view)).toEqual(["9% lần gọi hỏng từ 16:00 tới giờ: 9 trong 100 lần.", "Chưa thành sự cố, không có ai để báo.", "Lần hỏng nằm ở hai bên nửa đêm, nên chưa hiện trên biểu đồ."]);
   });
@@ -113,6 +143,14 @@ describe("chữ của hàng đợi dịch", () => {
     expect(over.lines[0]).toEqual({ strong: "22 phút", text: " là lần chờ lâu nhất, 9 bản dịch đang chờ." });
     expect(lines(over)[1]).toBe("Mới vượt hôm nay, 1 ngày có số đo trước đó chưa vượt lần nào.");
     expect(over.queueLink).toBe(true);
+  });
+
+  it("chỉ có bản hỏng hoặc chỉ có bản đang thử lại cũng có link", () => {
+    expect([of({ failed: 1 }).queueLink, of({ later: 1 }).queueLink]).toEqual([true, true]);
+  });
+
+  it("vượt mà số phút bằng ngưỡng thì ghi hơn", () => {
+    expect(of({ over: true, waiting: 2, longestWaitMs: 15.5 * 60_000 }).lines[0]).toEqual({ strong: "hơn 15 phút", text: " là lần chờ lâu nhất, 2 bản dịch đang chờ." });
   });
 
   it("tạm dừng, có và không có gì chờ", () => {
@@ -141,6 +179,15 @@ describe("chữ của app", () => {
       "App bị đứng ở 4 lượt đo 5 phút hôm nay, lâu nhất 6,2 giây. Lúc đó mọi người cùng phải chờ.",
       tail,
     ]);
+  });
+
+  it.each([1, 2])("app đứng %i nhịp vẫn có câu", (stalls) => {
+    expect(lines(of({ days: appDays({ 6: { stalls, longestStallMs: 3_000 } }) }))).toContain(`App bị đứng ở ${stalls} lượt đo 5 phút hôm nay, lâu nhất 3 giây. Lúc đó mọi người cùng phải chờ.`);
+  });
+
+  it("lịch sử của app bỏ ngày không có số đo", () => {
+    const days = appDays({ 1: { percent: null }, 2: { over: true }, 6: { slow: 60, percent: 6, over: true } });
+    expect(lines(of({ over: true, days }))).toContain("Đã vượt 1 trong 5 ngày có số đo trước đó.");
   });
 
   it("trên ngưỡng mà chưa đủ 10 request chậm", () => {

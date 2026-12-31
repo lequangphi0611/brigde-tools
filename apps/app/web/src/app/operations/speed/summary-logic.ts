@@ -3,7 +3,7 @@ import { joinNames, recipientsOf } from "../errors/errors-logic.ts";
 import type { SpeedOverviewDto } from "./api.ts";
 import { gbText, measuredText, numberText } from "./format.ts";
 import { speedCopy as copy } from "./speed-copy.ts";
-import { heavyReasons, machineRead, noData, slowerThanUsual, slowRoutes, stalledToday, todayOf } from "./speed-logic.ts";
+import { cpuRead, heavyReasons, noData, slowerThanUsual, slowRoutes, stalledToday, todayOf } from "./speed-logic.ts";
 
 export type ToolName = (id: string) => string;
 
@@ -23,7 +23,7 @@ export function headlineText(data: SpeedOverviewDto, toolName: ToolName): string
   if (slower.length > 0) return text.slower(joinNames(slower.map((s) => copy.services[s.service])));
   if (queue.paused) return text.paused;
   if (queue.later > 0) return text.later(numberText(queue.later));
-  return machineRead(machine.recent) ? text.light : text.lightUnread;
+  return cpuRead(machine.recent) ? text.light : text.lightUnread;
 }
 
 /** `null`: không có gì nên làm, ẩn câu. */
@@ -47,15 +47,16 @@ export function capacityText(data: SpeedOverviewDto): string {
   const text = copy.capacity;
   const { recent, before } = data.machine;
   if (noData(data)) return text.none;
-  if (!machineRead(recent)) return text.unread;
   const reasons = heavyReasons(recent);
   if (reasons.length > 0) return text.heavy(joinNames(reasons));
+  const { cpuPercent } = recent;
+  if (cpuPercent === null) return text.unread;
   if (data.app.over) return text.appOver;
   if (stalledToday(data)) return text.stalled;
   const compared = before !== null && before.measuredDays > 0;
   const facts = [
     ...(compared ? [text.users(numberText(recent.users))] : []),
-    ...(recent.cpuPercent === null ? [] : [text.cpu(`${numberText(recent.cpuPercent)}%`)]),
+    text.cpu(`${numberText(cpuPercent)}%`),
     ...(recent.ramBytes === null ? [] : [text.ram(gbText(recent.ramBytes), recent.ramTotalBytes === null ? null : gbText(recent.ramTotalBytes))]),
   ].join(", ");
   return compared ? text.room(facts) : text.nothingToCompare(facts);

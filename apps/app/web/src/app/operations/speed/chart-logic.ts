@@ -2,7 +2,7 @@
 import { joinNames } from "../errors/errors-logic.ts";
 import { dayMonth, timeOf } from "../errors/time-text.ts";
 import type { AppDayDto, QueueDto, ServiceDayDto, ServiceDto, SpeedThresholds } from "./api.ts";
-import { numberText, percentText, waitText } from "./format.ts";
+import { numberText, percentText, queueWaitText } from "./format.ts";
 import { speedCopy } from "./speed-copy.ts";
 
 const copy = speedCopy.chart;
@@ -63,8 +63,10 @@ export function serviceChart({ days }: ServiceDto, { failedPercent }: SpeedThres
 
 export function queueChart({ days }: QueueDto, { waitMinutes }: SpeedThresholds): Chart | null {
   return chartOf(days, [copy.queueCaption(waitMinutes)], (d) => (d.longestWaitMs === null ? null : d.longestWaitMs / 60_000), waitMinutes, (d, minutes, label) => {
-    const text = waitText(minutes * 60_000);
-    return { value: minutes < 1 ? copy.underMinute : text, sr: copy.plain(label, text, overText(d.over)) };
+    const ms = d.longestWaitMs!;
+    const text = queueWaitText(ms, d.over, waitMinutes);
+    // Dưới cột hẹp nên rút gọn "chưa tới 1 phút" và "hơn N phút".
+    return { value: minutes < 1 ? copy.underMinute : text.replace(/^hơn /, ">"), sr: copy.plain(label, text, overText(d.over)) };
   });
 }
 
@@ -72,7 +74,9 @@ export function appChart(days: readonly AppDayDto[], { slowPercent }: SpeedThres
   // Trên đường mà chưa vượt: server còn đòi đủ 10 request chậm.
   const aboveLine = (d: AppDayDto): boolean => !d.over && d.slow * 100 > slowPercent * d.requests;
   const above = days.flatMap((d, i) => (aboveLine(d) ? [i === days.length - 1 ? copy.today : dayMonth(d.day)] : []));
-  const captions = [copy.appCaption(slowPercent), ...(above.length > 0 ? [copy.aboveLine(joinNames(above))] : [])];
+  // "Hôm nay" không đứng đầu câu thì viết thường.
+  const named = above.map((label, i) => (i > 0 && label === copy.today ? label.toLowerCase() : label));
+  const captions = [copy.appCaption(slowPercent), ...(above.length > 0 ? [copy.aboveLine(joinNames(named))] : [])];
   return chartOf(days, captions, (d) => d.percent, slowPercent, (d, percent, label) => {
     const value = percentText(percent, d.over, slowPercent);
     return { value, sr: copy.appDay(label, value, numberText(d.slow), d.over ? copy.over : aboveLine(d) ? copy.appTooFew : "") };

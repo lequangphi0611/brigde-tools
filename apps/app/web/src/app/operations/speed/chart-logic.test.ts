@@ -49,12 +49,21 @@ describe("biểu đồ của hàng đợi và app", () => {
     expect(queueChart(queue(), thresholds)).toBeNull();
   });
 
+  it("hàng đợi vượt mà số phút bằng ngưỡng: hơn, rút gọn dưới cột", () => {
+    const today = queueChart(queue({ days: queueDays({ 6: { longestWaitMs: 15.5 * 60_000, over: true } }) }), thresholds)!.columns[6]!;
+    expect([today.value, today.sr]).toEqual([">15 phút", "Hôm nay: hơn 15 phút, vượt ngưỡng."]);
+  });
+
+  it("chỉ hôm nay trên đường thì Hôm nay đứng đầu câu, viết hoa", () => {
+    expect(appChart(appDays({ 6: { requests: 20, slow: 9, percent: 45 } }), thresholds)!.captions[1]).toBe("Hôm nay cao hơn đường nhưng chưa đủ 10 request chậm, nên không tính là vượt.");
+  });
+
   it("app: ngày trên đường mà chưa đủ 10 request chậm thì nói rõ", () => {
     const days = appDays({ 2: { requests: 120, slow: 9, percent: 7.5 }, 6: { requests: 20, slow: 9, percent: 45 } });
     const chart = appChart(days, thresholds)!;
     expect(chart.columns[2]!.sr).toBe("26/12: 7,5%, 9 request chậm, chưa đủ 10 request chậm nên không tính là vượt.");
     expect(chart.columns[0]!.sr).toBe("24/12: 1,2%, 12 request chậm.");
-    expect(chart.captions).toEqual(["Tỷ lệ request chậm mỗi ngày, ngưỡng 5%.", "26/12 và Hôm nay cao hơn đường nhưng chưa đủ 10 request chậm, nên không tính là vượt."]);
+    expect(chart.captions).toEqual(["Tỷ lệ request chậm mỗi ngày, ngưỡng 5%.", "26/12 và hôm nay cao hơn đường nhưng chưa đủ 10 request chậm, nên không tính là vượt."]);
     expect(appChart(appDays({ 6: { slow: 60, percent: 6, over: true } }), thresholds)!.columns[6]!.sr).toBe("Hôm nay: 6%, 60 request chậm, vượt ngưỡng.");
   });
 });

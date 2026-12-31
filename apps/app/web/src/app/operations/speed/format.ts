@@ -6,6 +6,7 @@ const minutesAndSeconds = (seconds: number): string => `${Math.floor(seconds / 6
 /** Thời gian đo: "6,2 giây", từ 60 giây "1 phút 15 giây". */
 export function measuredText(ms: number): string {
   const tenths = Math.round(ms / 100) / 10;
+  if (ms > 0 && tenths === 0) return "dưới 0,1 giây";
   return tenths < 60 ? `${numberText(tenths)} giây` : minutesAndSeconds(Math.round(ms / 1_000));
 }
 
@@ -16,6 +17,9 @@ export function waitText(ms: number): string {
   if (minutes < 60) return `${minutes} phút`;
   return `${Math.floor(minutes / 60)} giờ${minutes % 60 === 0 ? "" : ` ${minutes % 60} phút`}`;
 }
+
+/** Chỉ hiện tới phút, nên vượt ngưỡng 15 phút mà chờ 15 phút rưỡi thì ghi "hơn 15 phút". */
+export const queueWaitText = (ms: number, over: boolean, limitMinutes: number): string => (over && Math.floor(ms / 60_000) === limitMinutes ? `hơn ${waitText(ms)}` : waitText(ms));
 
 export const GIGABYTE = 1024 ** 3;
 export function gbText(bytes: number): string {

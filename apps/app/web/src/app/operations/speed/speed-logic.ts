@@ -35,7 +35,8 @@ export function slowerThanUsual({ now, days }: ServiceDto): { readonly now: numb
   return now.averageMs >= SLOWER_TIMES * usual ? { now: now.averageMs, usual } : null;
 }
 
-export const machineRead = (recent: MachinePeriodDto): boolean => recent.cpuPercent !== null || recent.ramBytes !== null;
+/** Chưa đọc được CPU thì không kết luận được máy còn nhẹ hay còn chỗ (RAM, ổ đĩa đầy thì vẫn nói được là nặng). */
+export const cpuRead = (recent: MachinePeriodDto): boolean => recent.cpuPercent !== null;
 
 /** Lý do máy đang nặng, theo thứ tự xét; rỗng là còn chỗ. */
 export function heavyReasons({ cpuUsualPercent, ramBytes, ramTotalBytes, diskFreeBytes }: MachinePeriodDto): string[] {

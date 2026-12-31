@@ -5,7 +5,7 @@ import { recipientsOf } from "../errors/errors-logic.ts";
 import { clockText } from "../errors/time-text.ts";
 import type { ServiceDto, SpeedOverviewDto } from "./api.ts";
 import { appChart, queueChart, serviceChart, type Chart } from "./chart-logic.ts";
-import { measuredText, numberText, percentText, waitText } from "./format.ts";
+import { measuredText, numberText, percentText, queueWaitText } from "./format.ts";
 import { speedCopy as copy } from "./speed-copy.ts";
 import { slowerThanUsual, slowRoutes, stalledToday, todayOf } from "./speed-logic.ts";
 
@@ -84,7 +84,8 @@ function servicePlace(service: ServiceDto, data: SpeedOverviewDto, viewer: strin
   } else if (service.over) lines.push({ text: text.noOutage });
   if (service.over) {
     lines.push(...historyLines(days, days.map((d) => d.percent !== null)));
-    if (!todayOf(days).over) lines.push({ text: text.midnight });
+    // Hôm qua đã vượt thì lần hỏng đó đã có trên biểu đồ.
+    if (!todayOf(days).over && days.at(-2)?.over !== true) lines.push({ text: text.midnight });
   }
   return {
     id,
@@ -103,7 +104,7 @@ function queuePlace({ queue, thresholds }: SpeedOverviewDto): PlaceView {
   const text = copy.queueText;
   const { paused, waiting, later, failed, failedOwnKey, longestWaitMs, days } = queue;
   const count = numberText(waiting);
-  const longest = longestWaitMs === null ? null : waitText(longestWaitMs);
+  const longest = longestWaitMs === null ? null : queueWaitText(longestWaitMs, queue.over, thresholds.waitMinutes);
   const lines: PlaceLine[] = [];
   if (paused) lines.push({ text: text.paused(waiting === 0 ? null : count) });
   else if (queue.over && longest !== null) lines.push({ strong: longest, text: text.over(count) });

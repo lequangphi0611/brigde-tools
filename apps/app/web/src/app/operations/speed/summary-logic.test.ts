@@ -20,6 +20,15 @@ describe("câu chính: dòng đúng đầu tiên", () => {
     expect(headline(overview({ app: app({ days: noRequests }), queue: queue({ days: queueDays({ 2: { longestWaitMs: 60_000 } }) }) }))).not.toBe("Chưa có số đo tốc độ nào");
   });
 
+  it.each([
+    ["tạm dừng", { queue: queue({ paused: true }) }],
+    ["có job chờ", { queue: queue({ waiting: 1 }) }],
+    ["có bản hỏng", { queue: queue({ failed: 1 }) }],
+    ["có hệ ngoài", { services: [service()] }],
+  ])("%s thì không còn là chưa có số đo", (_, patch) => {
+    expect(headline(overview({ app: app({ days: noRequests }), ...patch }))).not.toBe("Chưa có số đo tốc độ nào");
+  });
+
   it("nêu chỗ nghẽn, nói app vẫn nhẹ khi app không có gì", () => {
     const jira = service({ over: true });
     expect(headline(overview({ services: [jira], queue: queue({ over: true }) }))).toBe("Đang nghẽn ở Jira và hàng đợi dịch, app vẫn nhẹ");
@@ -49,6 +58,12 @@ describe("câu chính: dòng đúng đầu tiên", () => {
 describe("câu nên làm gì", () => {
   it("không có gì thì ẩn", () => expect(adviceText(overview(), "admin")).toBeNull());
 
+  it("khuyên kiểm tra mạng theo số hệ cần để ý, có sự cố hay không", () => {
+    const network = "Nhiều hệ cùng hỏng một lúc thường do mạng của máy chạy app, nên kiểm tra mạng trước.";
+    expect(adviceText(overview({ services: [service({ over: true }), service({ service: "ai", over: true })] }), "admin")).toBe(network);
+    expect(adviceText(overview({ services: [service({ over: true }), service({ service: "ai" })] }), "admin")).toBeNull();
+  });
+
   it("hai hệ cùng lỗi, báo người, bản dịch hỏng hẳn", () => {
     const services = [service({ outage: outage() }), service({ service: "ai", outage: outage({ service: "ai" }) })];
     expect(adviceText(overview({ services, queue: queue({ failed: 5, failedOwnKey: 1 }) }), "admin")).toBe(
@@ -77,6 +92,7 @@ describe("câu mời thêm người: dòng đúng đầu tiên", () => {
     );
     expect(capacityText(overview({ app: app({ over: true }) }))).toBe("Chưa nên mời thêm người khi app còn nghẽn.");
     expect(capacityText(overview({ app: stalled }))).toBe("Chưa nên mời thêm người khi app còn bị đứng.");
+    expect(capacityText(overview({ app: app({ over: true, days: stalled.days }) }))).toBe("Chưa nên mời thêm người khi app còn nghẽn.");
   });
 
   it("chưa có gì để so: chưa đủ ngày, hoặc khoảng trước không có số đo", () => {
@@ -85,13 +101,21 @@ describe("câu mời thêm người: dòng đúng đầu tiên", () => {
     expect(capacityText(overview({ machine: { recent: period(), before: earlier({ measuredDays: 0 }) } }))).toBe(expected);
   });
 
-  it("còn chỗ; số nào của máy trống thì bỏ phần đó", () => {
+  it("còn chỗ; chưa có RAM thì bỏ phần đó", () => {
     expect(capacityText(overview())).toBe(
       "Máy còn chỗ: ngày đông nhất tuần này có 20 người dùng, CPU cao nhất 34%, RAM 7,3 GB trên 16 GB. Có thể mời thêm từng nhóm nhỏ rồi xem lại bảng Máy chủ.",
     );
-    expect(capacityText(overview({ machine: { recent: period({ cpuPercent: null }), before: null } }))).toBe(
-      "Máy còn chỗ: RAM 7,3 GB trên 16 GB. Chưa có gì để so nên chưa biết thêm người thì máy nặng lên bao nhiêu.",
+    expect(capacityText(overview({ machine: { recent: period({ ramBytes: null }), before: null } }))).toBe(
+      "Máy còn chỗ: CPU cao nhất 34%. Chưa có gì để so nên chưa biết thêm người thì máy nặng lên bao nhiêu.",
     );
+  });
+
+  it("cả tuần không đọc được CPU: chưa biết, app vẫn nhẹ; nặng vì RAM hay ổ đĩa thì vẫn nêu", () => {
+    const noCpu = (patch: Parameters<typeof period>[0] = {}) => overview({ machine: { recent: period({ cpuPercent: null, cpuPeakAt: null, cpuUsualPercent: null, ...patch }), before: earlier() } });
+    expect(capacityText(noCpu())).toBe("Chưa đọc được số của máy, nên chưa biết có mời thêm người được không.");
+    expect(headline(noCpu())).toBe("Không chỗ nào nghẽn, app vẫn nhẹ");
+    expect(capacityText(noCpu({ diskFreeBytes: 4 * GB }))).toBe("Chưa nên mời thêm người: ổ đĩa chỉ còn 4 GB.");
+    expect(headline(noCpu({ ramBytes: 15 * GB }))).toBe("Không chỗ nào vượt ngưỡng, nhưng máy đang nặng: RAM lên 15 GB trên 16 GB");
   });
 
   it("mốc máy nặng: CPU thường gặp 80, RAM 90%, ổ đĩa dưới 5 GB", () => {

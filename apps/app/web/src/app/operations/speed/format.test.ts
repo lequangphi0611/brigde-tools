@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gbText, measuredText, numberText, percentText, waitText } from "./format.ts";
+import { gbText, measuredText, numberText, percentText, queueWaitText, waitText } from "./format.ts";
 import { GB } from "./test-data.ts";
 
 describe("định dạng số của trang Tốc độ", () => {
@@ -11,6 +11,15 @@ describe("định dạng số của trang Tốc độ", () => {
     expect([measuredText(100), measuredText(6_200), measuredText(3_000), measuredText(59_940), measuredText(59_960), measuredText(75_000), measuredText(120_000)]).toEqual([
       "0,1 giây", "6,2 giây", "3 giây", "59,9 giây", "1 phút", "1 phút 15 giây", "2 phút",
     ]);
+  });
+
+  it("trên 0 mà làm tròn thành 0 giây thì ghi dưới 0,1 giây", () => {
+    expect([measuredText(0), measuredText(1), measuredText(49), measuredText(50)]).toEqual(["0 giây", "dưới 0,1 giây", "dưới 0,1 giây", "0,1 giây"]);
+  });
+
+  it("hàng đợi vượt mà số phút hiện ra bằng ngưỡng thì ghi hơn", () => {
+    const min = 60_000;
+    expect([queueWaitText(15.5 * min, true, 15), queueWaitText(15 * min, false, 15), queueWaitText(16 * min, true, 15), queueWaitText(60.5 * min, true, 60)]).toEqual(["hơn 15 phút", "15 phút", "16 phút", "hơn 1 giờ"]);
   });
 
   it("thời gian chờ: dưới 1 phút, phút, giờ và phút", () => {
