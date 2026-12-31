@@ -24,6 +24,16 @@ describe("câu chữ cho mã lỗi (225)", () => {
     expect(codeLabel("worklog_changed", "input", "worklog-assistant")).toBe("Dòng log trên Jira đã đổi ngày");
     expect(codeLabel("undo_expired", "input", "worklog-assistant")).toBe("Hoàn tác tự log khi đã quá hạn");
   });
+  it("hoàn tác, chuyển ngày và lịch tự log", () => {
+    expect(["nothing_to_undo", "result_not_found", "worklog_restricted", "invalid_threshold", "duplicate_weekday", "no_days"].map((c) => codeLabel(c, "input", "worklog-assistant"))).toEqual([
+      "Không còn dòng nào để hoàn tác",
+      "Không còn thấy kết quả tự log",
+      "Worklog bị giới hạn người xem nên không chuyển được",
+      "Số giờ tối thiểu để tự log ngoài khoảng cho phép",
+      "Lịch tự log bị lặp ngày trong tuần",
+      "Lịch tự log chưa chọn ngày nào",
+    ]);
+  });
   it("key AI chung (hệ ngoài) khác key AI riêng (thao tác)", () => {
     expect(codeLabel("ai_failed:key_rejected", "external", "todo")).toBe("Key AI chung bị từ chối");
     expect(codeLabel("ai_failed:key_rejected", "input", "todo")).toBe("Key AI riêng bị từ chối");
