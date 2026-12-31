@@ -24,8 +24,10 @@ export const FIRST_LOAD_BUDGET_KB: BundleBudget = {
   // css 34 → 35 (225): lưới giờ, dải sự cố và cột của trang Lỗi, đã dùng chung bảng và khối của trang Mức sử dụng; đo 33,9 → 34,2 kB.
   // Gộp PR #61 (201–207) với đợt 2 vận hành (223–225, 233), hai nhánh cùng tăng từ một gốc: shared 160 → 162 (đo 160,9), admin 208 → 210 (208,7),
   // identity 178 → 180 (179,2), operations 191 → 194 (192,8), css 35 → 37 (36,7).
+  // operations 194 → 204 (226): trang Tốc độ thêm khoảng 10 kB (câu chữ, luật chọn câu, biểu đồ, bảng), tải sau cùng nhóm Vận hành; form ngưỡng, tải lỗi,
+  // nút chép đã dùng chung với trang 224, 225. Đo 203,3 kB.
   shared: 162,
-  tools: { admin: 210, operations: 194, identity: 180, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 305 },
+  tools: { admin: 210, operations: 204, identity: 180, "slack-catchup": 216, todo: 206, translator: 337, "worklog-assistant": 305 },
   css: 37,
 };
 

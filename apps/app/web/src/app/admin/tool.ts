@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
-import { IconKey, IconFolder, IconLink, IconSend, IconShield, IconUsage, IconUsers, IconWarn } from "../../shared/ui/Icons.tsx";
+import { IconKey, IconFolder, IconLink, IconSend, IconShield, IconSpeed, IconUsage, IconUsers, IconWarn } from "../../shared/ui/Icons.tsx";
 import { useProjectsNewBadge } from "./projects/use-project-manage.ts";
 
 /** `IconWarn` cỡ icon của menu (16px, nét 1,5). */
@@ -21,6 +21,7 @@ export const adminTool: ToolDefinition = {
     // 224: nhóm Vận hành (trang ở `app/operations`), Nhắn tin luôn cuối; testid không mang tiền tố `nav-admin-` (e2e 068, 120a khoá đúng 4 mục).
     { label: "Mức sử dụng", icon: IconUsage, to: "/admin/usage", testId: "nav-usage", activeOn: ["/admin/usage"], section: "ops" },
     { label: "Lỗi", icon: IconNavError, to: "/admin/errors", testId: "nav-errors", activeOn: ["/admin/errors", "/admin/errors/$userId"], section: "ops" },
+    { label: "Tốc độ", icon: IconSpeed, to: "/admin/speed", testId: "nav-speed", activeOn: ["/admin/speed"], section: "ops" },
     { label: "Nhắn tin", icon: IconSend, to: "/admin/messages", testId: "nav-messages", activeOn: ["/admin/messages"], section: "ops" },
   ],
 };

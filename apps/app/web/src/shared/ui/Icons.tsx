@@ -33,6 +33,12 @@ export const IconCheck = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
   </svg>
 );
 
+export const IconSpeed = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.25 12.75a6.25 6.25 0 1 1 9.5 0M8 9.25l2.75-3.5" />
+  </svg>
+);
+
 export const IconWarn = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
     <path d="M7 1.75l5.5 10H1.5z" />

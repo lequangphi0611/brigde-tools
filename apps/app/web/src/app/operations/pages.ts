@@ -3,3 +3,4 @@ export { AdminMessagesPage } from "./messages/AdminMessagesPage.tsx";
 export { UsagePage } from "./usage/UsagePage.tsx";
 export { ErrorsPage } from "./errors/ErrorsPage.tsx";
 export { PersonErrorsPage } from "./errors/PersonErrorsPage.tsx";
+export { SpeedPage } from "./speed/SpeedPage.tsx";
