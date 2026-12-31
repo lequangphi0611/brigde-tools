@@ -349,10 +349,13 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(opens).toEqual([`${APP}/jira-credentials.ts`]);
     const callers = nonTest.filter((p) => inDir(p, APP) && /\.whoAmI\s*\(/.test(read(p))).sort();
     // Lưu token gọi whoAmI bằng token vừa dán (chưa lưu); Kiểm tra kết nối dùng PAT đã lưu, lấy qua JiraCredentials.forUser.
-    // 096: lô log kiểm danh tính một lần trước lần ghi đầu, cũng bằng PAT lấy qua JiraCredentials.forUser.
-    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`, `${APP}/log-draft-batch.ts`]);
+    // 096, 204: mọi use case ghi lên Jira kiểm danh tính một lần trước lần ghi, qua checkJiraIdentity, bằng PAT lấy qua JiraCredentials.forUser.
+    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`, `${APP}/jira-identity-check.ts`]);
     expect(read(`${APP}/check-jira-connection.ts`)).toMatch(/credentials\.forUser\(/);
-    expect(read(`${APP}/log-draft-batch.ts`)).toMatch(/credentials\.forUser\(/);
+    for (const writer of ["log-draft-batch.ts", "run-auto-log.ts", "move-logged-worklog.ts", "undo-auto-log.ts"]) {
+      expect(read(`${APP}/${writer}`), writer).toMatch(/credentials\.forUser\(/);
+      expect(read(`${APP}/${writer}`), writer).toMatch(/await checkJiraIdentity\(/);
+    }
     expect(read(`${APP}/jira-connection.ts`)).not.toMatch(/cipher\.open|patOf\(/);
   });
 
@@ -369,9 +372,13 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
   });
 
   it.each([
-    ["addWorklog", ["log-draft-batch.ts"]],
-    // 093b D-11: kiểm ticket bộ rule là file application thứ hai được đọc ticket.
-    ["readIssue", ["check-rule-tickets.ts", "preview-log-batch.ts"]],
+    // 204: sửa worklog đã có chỉ ở use case chuyển ngày.
+    ["readWorklog", ["move-logged-worklog.ts", "undo-auto-log.ts"]],
+    ["updateWorklogStarted", ["move-logged-worklog.ts"]],
+    // 207: xoá worklog chỉ ở use case hoàn tác lần tự log.
+    ["deleteWorklog", ["undo-auto-log.ts"]],
+    // 093b D-11: kiểm ticket bộ rule là file application thứ hai được đọc ticket; 201: title cho bảng nháp là file thứ ba; 207: hoàn tác hỏi ticket còn xem được không.
+    ["readIssue", ["check-rule-tickets.ts", "preview-log-batch.ts", "read-ticket-titles.ts", "undo-auto-log.ts"]],
   ] as const)("L17 (096 AC-14, 093b AC-18) %s trong application chỉ ở %j, với PAT lấy qua JiraCredentials.forUser; ngoài application chỉ adapter/fake/contract", (method, fileList) => {
     const call = new RegExp(`\\.${method}\\s*\\(`);
     expect(nonTest.filter((p) => inDir(p, APP) && call.test(read(p))).sort()).toEqual(fileList.map((f) => `${APP}/${f}`));
@@ -394,13 +401,34 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(codeFiles.map(rel).filter((p) => !isTest(p) && p !== JIRA_WATCH && /watchJiraErrors/.test(read(p)))).toEqual(["composition-root.ts"]);
   });
 
-  it("L17 (096 D-11, AC-14) dòng [worklog] LOG_BATCH chỉ ghi ở log-draft-batch.ts và chỉ mang số đếm, mã, thời gian", () => {
+  it("L17 (206, ADR-0077 mục 5) một đường ghi worklog: addWorklog chỉ ở draft-batch-writer.ts, chỉ log tay và tự log gọi nó, cả hai qua LogBatchGate; tự log không dùng JiraReadCache", () => {
+    // Lớp bọc báo lỗi (221) chỉ chuyển tiếp cùng lời gọi, không tự ghi.
+    const adds = codeFiles.map(rel).filter((p) => !isTest(p) && p !== JIRA_WATCH && /\.addWorklog\s*\(/.test(read(p)) && !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`));
+    expect(adds).toEqual([`${APP}/draft-batch-writer.ts`]);
+    const src = read(`${APP}/draft-batch-writer.ts`);
+    expect(src).toMatch(/addWorklog\(credential\.baseUrl, credential\.token,/);
+    expect(src).not.toMatch(/cipher|patOf\(|settings\./);
+    const callers = nonTest.filter((p) => /\bwriter\.write\s*\(/.test(read(p))).sort();
+    expect(callers).toEqual([`${APP}/log-draft-batch.ts`, `${APP}/run-auto-log.ts`]);
+    for (const caller of callers) expect(read(caller), caller).toMatch(/gate\.tryEnter\(/);
+    expect(read(`${APP}/run-auto-log.ts`)).not.toMatch(/import .*jira-read-cache/);
+  });
+
+  it.each([
+    [
+      "draft-batch-writer.ts",
+      ["`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> examples=<v> ms=<v> by=<v>`"],
+    ],
+    ["run-auto-log.ts", ["`[worklog] AUTO_LOG_FAIL internal user=<v>`", "`[worklog] AUTO_LOG_RUN user=<v> outcome=<v> logged=<v> left=<v> uncertain=<v> guessed=<v> stopped=<v> late=<v>`"]],
+    ["undo-auto-log.ts", ["`[worklog] AUTO_LOG_UNDO user=<v> lines=<v> undone=<v> kept=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> ms=<v>`"]],
+    ["auto-log-schedule.ts", ["`[worklog] AUTO_LOG user=<v> enabled=off`", "`[worklog] AUTO_LOG user=<v> enabled=on weekdays=<v>`"]],
+  ])("L17 (096 D-11, AC-14, 205) dòng [worklog] ở %s chỉ mang số đếm, mã, thời gian", (file, expected) => {
+    expect([...read(`${APP}/${file}`).matchAll(/`\[worklog\] [A-Z_]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"))).toEqual(expected);
+  });
+
+  it("L17 (096 D-11, 205) dòng [worklog] chỉ ghi ở các file trên", () => {
     const writers = files.filter((p) => !isTest(p) && /`\[worklog\] [A-Z_]+ /.test(read(p)));
-    expect(writers).toEqual([`${APP}/log-draft-batch.ts`]);
-    const templates = [...read(`${APP}/log-draft-batch.ts`).matchAll(/`\[worklog\] [A-Z_]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
-    expect(templates).toEqual([
-      "`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> examples=<v> ms=<v>`",
-    ]);
+    expect(writers).toEqual([`${APP}/auto-log-schedule.ts`, `${APP}/draft-batch-writer.ts`, `${APP}/run-auto-log.ts`, `${APP}/undo-auto-log.ts`]);
   });
 
   it("L17 (091 AC-18) ReadWorklogCalendar đọc Jira chỉ qua ReadMyWorklogs.range: không import cổng Jira, không dùng token hay cipher", () => {
@@ -432,6 +460,16 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const imports = edges.filter((e) => e.from === file).map((e) => e.to);
     expect(imports).toContain(`${APP}/rule-set-version-reader.port.ts`);
     expect(imports.filter((t) => inDir(t, `${TOOL}/contexts/logging-rules`) || inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure") || inDir(t, `${TOOL}/contexts/worklog/infrastructure`))).toEqual([]);
+  });
+
+  it("L17 (201 AC-7) ReadTicketTitles chỉ đọc ticket: không đụng nháp, không gọi AI, không gọi listWorklogs/whoAmI/addWorklog, không nhánh theo loại Jira", () => {
+    const file = `${APP}/read-ticket-titles.ts`;
+    const src = read(file);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.addWorklog\s*\(/);
+    for (const banned of ["/rest/api/", "flavor", "cipher"]) expect(src, banned).not.toContain(banned);
+    const imports = edges.filter((e) => e.from === file).map((e) => e.to);
+    for (const port of ["draft-repository.port.ts", "draft-assistant-ai.port.ts"]) expect(imports, port).not.toContain(`${APP}/${port}`);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure") || inDir(t, `${TOOL}/contexts/worklog/infrastructure`))).toEqual([]);
   });
 
   it("L17 (097 AC-7) PreviewLogBatch đọc worklog đã có chỉ qua ReadMyWorklogs.range: không gọi listWorklogs, không dùng cipher", () => {
@@ -506,6 +544,8 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     ["ChatRepository", "chat-repository.port.ts", "sqlite-chat-repository.ts", "SqliteChatRepository"],
     ["LoggedWorklogRepository", "logged-worklog-repository.port.ts", "sqlite-logged-worklog-repository.ts", "SqliteLoggedWorklogRepository"],
     ["EditExampleRepository", "edit-example-repository.port.ts", "sqlite-edit-example-repository.ts", "SqliteEditExampleRepository"],
+    ["AutoLogScheduleRepository", "auto-log-schedule-repository.port.ts", "sqlite-auto-log-schedule-repository.ts", "SqliteAutoLogScheduleRepository"],
+    ["AutoLogRunRepository", "auto-log-run-repository.port.ts", "sqlite-auto-log-run-repository.ts", "SqliteAutoLogRunRepository"],
   ])("L17 (095 AC-14, 096 AC-14, 099 AC-11) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
     const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
     expect(declared).toEqual([`${APP}/${port}`]);
@@ -516,6 +556,12 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/${implFile}: ${implClass}`]);
     const builders = codeFiles.map(rel).filter((p) => !isTest(p) && new RegExp(`new\\s+${implClass}\\s*\\(`).test(read(p)));
     expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
+  it("L17 (205, ADR-0077) JiraReadCache chỉ phục vụ nhìn trước: hộp xác nhận và lần ghi thật luôn đọc Jira; nhìn trước không gọi thẳng cổng Jira", () => {
+    const users = nonTest.filter((p) => inDir(p, APP) && /\bJiraReadCache\b/.test(read(p))).sort();
+    expect(users).toEqual(["jira-read-cache.ts", "preview-auto-log.ts", "read-my-worklogs.ts", "read-ticket-titles.ts"].map((f) => `${APP}/${f}`));
+    expect(read(`${APP}/preview-auto-log.ts`)).not.toMatch(/JiraGateway|gateway/);
   });
 
   it("L17 (095 AC-15, ADR-0046) DraftAssistantAi, ActiveRuleSetReader chỉ khai báo ở application của Worklog; không lớp nào trong tool cài chúng (adapter ở composition root); Worklog không import Logging Rules hay Kho bí mật AI", () => {

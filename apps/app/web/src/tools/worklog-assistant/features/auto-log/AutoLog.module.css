@@ -1,0 +1,45 @@
+/* Tự log (205): khối cài đặt, dòng ở thanh đáy bảng nháp, gợi ý. Chỉ token. */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-6); border-top: 1px solid var(--border-subtle); min-width: 0; }
+.block h2, .block p, .split p, .lead p, .al p, .al dl, .al dd { margin: 0; }
+.stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+/* Câu và một nút ở mép phải: câu xuống dòng, nút không rớt. */
+.lead { display: flex; align-items: center; gap: var(--space-3); }
+.lead > p { flex: 1; min-width: 0; }
+.consent { max-width: 60ch; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.muted { color: var(--ink-muted); }
+.bad { color: var(--status-failed); }
+.warn { color: var(--status-warning); }
+/* Link đứng cạnh nút: cùng dáng ghost, đủ cao để chạm. */
+.link { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--ai); text-decoration: none; }
+.link:hover { background: var(--ai-soft); }
+.days { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.input { composes: control from "../../../../shared/ui/TextControl.module.css"; }
+.day { composes: control from "../../../../shared/ui/TextControl.module.css"; width: 40px; cursor: pointer; }
+button.day { padding: 0; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+button.day[aria-pressed="true"] { background: var(--ai-soft); border-color: var(--ai); color: var(--ai); }
+input.limit { width: 72px; }
+
+/* Dòng ở bảng nháp */
+.al { border-top: 1px solid var(--border); padding-top: var(--space-1); min-width: 0; }
+.row { display: flex; align-items: center; gap: var(--space-2); }
+.row > :last-child:not(.main) { margin-inline-end: calc(-1 * var(--space-2) - 1px); }
+/* Thanh lưu ngay dưới dòng tự log: một khối, không kẻ giữa. */
+.al + div { border-top: 0; padding-top: var(--space-1); }
+.main { flex: 1; min-width: 0; min-height: var(--control-h); display: flex; align-items: center; gap: var(--space-2); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; font-variant-numeric: tabular-nums; }
+button.main { cursor: pointer; }
+.main svg { flex: none; }
+.main[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.warnLine .main { color: var(--status-warning); }
+.okLine .main svg:first-child { color: var(--status-ok); }
+.more { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-1) 0 var(--space-3); }
+.facts div { display: flex; gap: var(--space-2); }
+.facts dt { flex: 0 0 72px; color: var(--ink-muted); }
+
+/* Kết quả ở trang ngày (206); Hoàn tác (207) sẽ đứng cuối dòng. */
+.run { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.run > button { flex: none; white-space: nowrap; }
+.run svg { flex: none; color: var(--status-warning); }
+.ran svg { color: var(--status-ok); }
+.calm svg { color: var(--ink-muted); }

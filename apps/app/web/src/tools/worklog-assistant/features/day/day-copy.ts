@@ -41,6 +41,13 @@ export const copy = {
     body: "Ngày trên địa chỉ trang sai dạng, không có thật hoặc ở sau hôm nay. Chỉ xem được từ 01/01/2000 tới hôm nay.",
     backToday: "Về hôm nay",
   },
+  /** Chọn dòng để chuyển ngày (204, mục UI). */
+  move: {
+    selectAll: "Chọn tất cả worklog",
+    selected: (count: number, duration: string) => `Đã chọn ${count} worklog, ${duration}`,
+    open: "Chuyển ngày…",
+    moved: (count: number, duration: string) => `Đã chuyển ${count} worklog, ${duration}, sang `,
+  },
   /** Khối "Nháp chưa log" (130, mục UI). */
   drafts: {
     title: "Nháp chưa log",

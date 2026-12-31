@@ -1,4 +1,5 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import { parseAutoLogResult, type AutoLogResultDto } from "../../shared/auto-log-result.ts";
 
 /**
  * DTO + gọi API "Nhắc log work" (092 D-6; khai báo lại, web không import server). `GET /reminder` chỉ đọc bộ nhớ server (không bao giờ
@@ -23,6 +24,8 @@ export interface WorklogReminder {
   /** Mốc nhắc đã tới gần nhất hôm nay (giờ VN của server). */
   readonly due: { readonly time: string; readonly at: string } | null;
   readonly shortDays: ShortDays;
+  /** Kết quả tự log chưa đóng, ngày cũ trước (206); vắng = không có. */
+  readonly autoLogResults?: readonly AutoLogResultDto[];
 }
 
 export const worklogReminderQueryKey = ["worklog-assistant", "reminder"] as const;
@@ -65,7 +68,9 @@ export function parseWorklogReminder(json: unknown): WorklogReminder | null {
   }
   const shortDays = parseShortDays(json.shortDays);
   if (shortDays === null) return null;
-  return { today: json.today, now: json.now, times: json.times as string[], due, shortDays };
+  // Một mục kết quả sai dạng chỉ bị bỏ, không làm mất phần nhắc.
+  const results = Array.isArray(json.autoLogResults) ? json.autoLogResults.map(parseAutoLogResult).filter((r) => r !== null) : [];
+  return { today: json.today, now: json.now, times: json.times as string[], due, shortDays, ...(results.length > 0 ? { autoLogResults: results } : {}) };
 }
 
 /** `GET /reminder` (không ném): 404/lỗi mạng/khác 2xx → `not_found`/`error`; thân sai dạng → `ok` với `null`. Hook đổi mọi thứ khác `ok` có dữ liệu thành lỗi. */

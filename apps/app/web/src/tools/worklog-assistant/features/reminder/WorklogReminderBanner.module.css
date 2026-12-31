@@ -7,6 +7,13 @@
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .link { color: var(--ai); }
 
+/* 206: kết quả tự log, một dòng, một lối vào; chữ xuống dòng trong cột của nó. */
+.one { flex-wrap: nowrap; }
+.one .text { flex: 1; }
+.one a { color: var(--ai); white-space: nowrap; }
+.ok { background: var(--status-ok-bg); }
+.ok .icon { color: var(--status-ok); }
+
 @media (max-width: 899px) {
   .banner { padding: var(--space-2) var(--space-4); }
 }

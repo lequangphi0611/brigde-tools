@@ -16,7 +16,6 @@ const MAI = "mai";
 const T_MAI = "pat-mai-0123456789abcdefQWER";
 const MAI_AI = { token: "sk-mai-0123456789abcdefMAIK", model: "claude-mai-test" };
 
-const HINT_DIRTY = "Lưu hoặc huỷ thay đổi nháp trước khi log.";
 const NO_RULES_BODY =
   "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên khi log, dòng nào cũng có nhãn Ngoài bộ rule. Bạn vẫn log được.";
 const APP_TITLE = "Bridge Tools";
@@ -24,6 +23,10 @@ const APP_TITLE = "Bridge Tools";
 const boardLog = (page: Page) => page.getByTestId("worklog-board-log");
 const logHint = (page: Page) => page.getByTestId("worklog-board-log-hint");
 const entry = (page: Page) => page.getByTestId("worklog-board-entry");
+/** 201 (D-8): nháp tự lưu, không còn nút Lưu. */
+async function expectSaved(page: Page) {
+  await expect(page.getByTestId("worklog-board-save-state")).toHaveAttribute("data-state", "saved", T10);
+}
 
 async function put(api: APIRequestContext, url: string, data: unknown) {
   const res = await api.put(url, { data });
@@ -59,19 +62,26 @@ async function addLine(page: Page) {
   await entry(page).getByTestId("worklog-board-entry-description").fill("Việc A");
 }
 
-test("AC-1 Nháp chưa lưu dòng nào: nút log nói lý do, lưu xong thì bấm được", async ({ page, context, baseURL, harness }) => {
+test("AC-1 Nháp chưa lưu dòng nào: bấm nút log thì lưu rồi mở hộp", async ({ page, context, baseURL, harness }) => {
   await asNewMai(harness, page, context, baseURL!);
   await openChat(page);
-  await addLine(page);
+  const puts: string[] = [];
+  page.on("request", (r) => r.method() === "PUT" && new URL(r.url()).pathname === `${API}/drafts/${TODAY}` && puts.push(r.url()));
+  // Gõ mã ticket sau cùng và đứng yên trong ô đó: chưa lưu gì (201 D-8).
+  await page.getByTestId("worklog-board-add").click();
+  await entry(page).getByTestId("worklog-board-entry-duration").fill("1h");
+  await entry(page).getByTestId("worklog-board-entry-description").fill("Việc A");
+  await entry(page).getByTestId("worklog-board-entry-ticket").fill("AB-1");
+  expect(puts, "chưa lưu dòng nào").toEqual([]);
 
-  await expect(boardLog(page)).toBeDisabled();
-  await expect(logHint(page)).toHaveText(HINT_DIRTY);
-  await expect(logHint(page)).toHaveAttribute("data-reason", "draft_dirty");
-  await expect(boardLog(page)).toHaveAccessibleDescription(HINT_DIRTY);
-
-  await page.getByTestId("worklog-board-save").click();
-  await expect(boardLog(page)).toBeEnabled(T10);
+  await expect(boardLog(page)).toBeEnabled();
   await expect(logHint(page)).toHaveCount(0);
+  await boardLog(page).click();
+  const dialog = page.getByTestId("worklog-log-dialog");
+  await expect(dialog).toHaveAttribute("data-state", "ready", T10);
+  await expect(dialog.getByTestId("worklog-log-line")).toHaveCount(1);
+  expect(puts.length, "đã lưu trước khi mở hộp").toBeGreaterThan(0);
+  await expectSaved(page);
 });
 
 test("AC-2 Nháp trống hẳn: nút vô hiệu, không câu nhắc", async ({ page, context, baseURL, harness }) => {
@@ -89,7 +99,7 @@ test("AC-3 Chưa có bộ rule: câu ở khung chat khớp nhãn trong hộp log
 
   // Ticket do chính người dùng gõ vẫn có nhãn, và nút xác nhận vẫn bấm được.
   await addLine(page);
-  await page.getByTestId("worklog-board-save").click();
+  await expectSaved(page);
   await expect(boardLog(page)).toBeEnabled(T10);
   await boardLog(page).click();
   const dialog = page.getByTestId("worklog-log-dialog");

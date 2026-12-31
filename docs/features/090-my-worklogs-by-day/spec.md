@@ -38,7 +38,7 @@ Là một người dùng được cấp Worklog Assistant đã kết nối Jira 
 - **"Hôm nay"** = `vnDateOf(Clock.now())` tính ở **server** (không theo đồng hồ hay múi giờ trình duyệt). Ví dụ `2026-12-10T17:30:00Z` → hôm nay là `2026-12-11`.
 - **Ngày của một worklog** = `vnDateOf(started)`, trong đó `started` là thời điểm tuyệt đối (Jira trả kèm offset). Worklog thuộc ngày D khi `D 00:00+07:00 ≤ started < D+1 00:00+07:00`. **Cả thời lượng** tính cho ngày bắt đầu (worklog 23:30 kéo 2 giờ vẫn thuộc ngày bắt đầu), giống cách Jira gán worklog vào ngày `started`.
 - **Giờ bắt đầu hiển thị** `vnTimeOf(instant)` = `HH:mm` giờ VN, server tính.
-- Mốc 04:00 ("trước 04:00 thiếu ngày → hỏi lại") là luật chat của 095, không áp dụng ở 090: sau 00:00 giờ VN, "hôm nay" là ngày mới.
+- Mốc 04:00 ("trước 04:00 thiếu ngày → hỏi lại") là luật chat của 095 (đã bỏ ở 202), không áp dụng ở 090: sau 00:00 giờ VN, "hôm nay" là ngày mới.
 
 ### D-2. Đọc worklog của chính mình
 - **Cửa sổ JQL** `jqlWindowOf(from, to)` = `{ from: from − 1 ngày, to: to + 1 ngày }` (ngày lịch thuần, không múi giờ).

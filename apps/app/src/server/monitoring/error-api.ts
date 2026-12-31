@@ -37,6 +37,8 @@ export interface ErrorApiDeps {
   /** Móc bao quanh mọi route. */
   readonly around: ApiAround;
   readonly reporter: ErrorReporter;
+  /** Chạy một việc nền như một request: lỗi tự báo bên trong thuộc về người và chỗ này, mỗi lỗi như nhau một lần. */
+  readonly within: <T>(at: { readonly source: string; readonly userId: number | null }, run: () => Promise<T>) => Promise<T>;
 }
 
 /**
@@ -78,7 +80,16 @@ export function createErrorWatch(deps: { record: Pick<RecordErrors, "record">; s
     }
   };
 
-  return { around, reporter: { report } };
+  const within: ErrorApiDeps["within"] = async (at, run) => {
+    const scope: RequestScope = { source: at.source, userId: () => at.userId, open: true, seen: new Set(), codes: new Set() };
+    try {
+      return await scopes.run(scope, run);
+    } finally {
+      scope.open = false;
+    }
+  };
+
+  return { around, reporter: { report }, within };
 }
 
 /** Response `external` là lỗi đã báo khi đúng hệ ngoài đó đã được báo. Response từ chối người dùng thì mọi lỗi đã báo đều là nguyên nhân của nó. */

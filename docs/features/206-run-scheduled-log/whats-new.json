@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Tới giờ hẹn, các dòng đủ điều kiện trong nháp tự được log lên Jira, bạn không phải bấm gì."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Ở mọi trang của Worklog, bạn thấy một dòng báo kết quả tự log: đã log mấy dòng, mấy giờ, còn thiếu gì; bấm \"Xem\" để tới ngày đó."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Dòng \"Chưa rõ đã ghi chưa\" trong bảng nháp không bao giờ bị tự log lại; bạn mở Jira kiểm rồi chọn xoá hoặc giữ lại."
+    }
+  ]
+}

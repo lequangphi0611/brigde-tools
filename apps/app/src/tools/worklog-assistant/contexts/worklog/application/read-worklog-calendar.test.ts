@@ -1,3 +1,4 @@
+import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { AesGcmSecretCipher } from "../../../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { InMemoryMasterKeyStore } from "../../../../../shared/infrastructure/secrets/in-memory-master-key-store.ts";
@@ -62,7 +63,7 @@ function setup(opts: { gateway?: JiraGateway; dayOffs?: DayOffRepository } = {})
   const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: opts.gateway ?? jira, clock: f.clock, log: f.deps.log, elapsedMs: () => 0 });
   const dayOffs = opts.dayOffs ?? new SqliteDayOffRepository(f.db);
   const calendar = new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: f.clock });
-  const setDayOff = new SetDayOff({ dayOffs, clock: f.clock });
+  const setDayOff = new SetDayOff({ dayOffs, claims: { whileChanging: (_userId, change) => change() }, unitOfWork: new SqliteUnitOfWork(f.db), clock: f.clock });
   const connect = async () => {
     expect(await new SaveJiraToken({ ...f.deps, gateway: jira }).save(MAI, T_MAI)).toMatchObject({ ok: true });
     f.lines.length = 0;
@@ -192,7 +193,7 @@ describe("ReadWorklogCalendar (091 D-2, D-5, AC-16)", () => {
   it("today của response là today của lần đọc; signal của request tới cổng", async () => {
     let seen: { window: JqlWindow; signal: AbortSignal | undefined } | null = null;
     const s = setup({
-      gateway: { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), 
+      gateway: { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), readWorklog: async () => ({ kind: "not_jira" }), updateWorklogStarted: async () => ({ kind: "not_jira" }), deleteWorklog: async () => ({ kind: "not_jira" }), 
         checkServer: async () => ({ kind: "not_jira" }),
         whoAmI: async () => ({ kind: "not_jira" }),
         listWorklogs: async (_b, _t, window, opts) => ((seen = { window, signal: opts.signal }), { kind: "ok", issues: 0, worklogs: [], requests: 1 }),

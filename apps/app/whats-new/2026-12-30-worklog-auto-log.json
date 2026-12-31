@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-30-worklog-auto-log",
+  "date": "2026-12-30",
+  "publish": true,
+  "stories": [
+    "200",
+    "201",
+    "202",
+    "203",
+    "204",
+    "205",
+    "206",
+    "207"
+  ],
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn thấy tiêu đề ticket cạnh mã trên bảng nháp, sửa tại chỗ bằng \"Sửa dòng\", và nháp tự lưu; xoá nhầm thì bấm \"Hoàn tác\"."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn soạn log không cần ghi ngày: dòng thiếu ngày vào hôm nay hoặc ngày đang mở; gõ \"à hôm qua nhé\" hoặc bấm \"Chuyển ngày…\" để đổi ngày trước khi log."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn chọn nhiều worklog đã log trên Jira ở trang ngày, bấm \"Chuyển ngày…\" để đưa chúng sang ngày khác."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn đặt được lịch để app tự log nháp lên Jira đúng giờ hẹn: bấm \"Bật\" cạnh \"Tự log: tắt\" ở bảng nháp. Log nhầm thì bấm \"Hoàn tác\" để gỡ các dòng đó và đưa về nháp."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Sửa một số lỗi."
+    }
+  ]
+}

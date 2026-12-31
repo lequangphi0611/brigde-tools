@@ -3,10 +3,10 @@ import { draftDayReadOf, parseChat, saveDraftOutcomeOf, turnOutcomeOf, type Chat
 import { formatWorklogDuration } from "../day/index.ts";
 import { aiNoticeView, answerLinkView, canSend, countView, ddmm, loggedRowView, loggedTotalText, loggedTruncatedText, openDraftDate, tableRowView, tableTotalText, turnErrorView } from "./chat-logic.ts";
 
-const ready = { ai: "ready" as const, pending: false, boardDirty: false, hasBoardDate: true, text: "sửa form 1h" };
+const ready = { ai: "ready" as const, pending: false, hasBoardDate: true, text: "sửa form 1h" };
 
 describe("Gửi (095 AC-15)", () => {
-  it("bật khi AI sẵn sàng, không chờ, bảng sạch, chữ 1–2000", () => {
+  it("bật khi AI sẵn sàng, không chờ, chữ 1–2000", () => {
     expect(canSend(ready)).toBe(true);
     expect(canSend({ ...ready, text: "a".repeat(2000) })).toBe(true);
   });
@@ -14,7 +14,6 @@ describe("Gửi (095 AC-15)", () => {
     ["ai không ready", { ai: "key_not_set" as const }],
     ["chưa tải chat", { ai: null }],
     ["đang chờ AI", { pending: true }],
-    ["bảng nháp bẩn", { boardDirty: true }],
     ["chưa biết ngày của bảng", { hasBoardDate: false }],
     ["chữ rỗng", { text: "  \n " }],
     ["quá 2000", { text: "a".repeat(2001) }],

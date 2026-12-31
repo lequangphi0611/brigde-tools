@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn soạn log không cần nói ngày: dòng không ghi ngày sẽ vào hôm nay, hoặc ngày của bảng đang mở, và tool không hỏi lại ngày."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Nếu nhớ ra việc vừa soạn là hôm qua, gõ \"à hôm qua nhé\" trong chat để chuyển dòng đó sang hôm qua."
+    }
+  ]
+}

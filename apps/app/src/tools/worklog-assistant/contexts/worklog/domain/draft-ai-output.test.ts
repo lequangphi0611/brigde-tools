@@ -105,6 +105,17 @@ describe("parseDraftAiOutput (095 AC-12)", () => {
     expect(parseDraftAiOutput({ kind: "off_topic", message: "x", operations: [], question: "rác" })).toEqual({ ok: true, output: { kind: "off_topic", message: "x", operations: [], question: null } });
   });
 
+  it("202: entry.dateQuote là chữ hoặc null thì giữ; vắng hay sai kiểu thì bỏ khoá, không bad_output; schema bắt buộc khoá này", () => {
+    const entry = { date: "2026-12-11", logTicket: null, workRef: null, durationMinutes: null, description: "x" };
+    const parse = (extra: object) => parseDraftAiOutput({ kind: "operations", message: "m", operations: [{ op: "add", entryId: null, entry: { ...entry, ...extra } }] });
+    for (const dateQuote of ["hôm qua", null]) expect(parse({ dateQuote })).toMatchObject({ ok: true, output: { operations: [{ entry: { dateQuote } }] } });
+    for (const extra of [{}, { dateQuote: 5 }]) {
+      const r = parse(extra);
+      expect(r.ok && r.output.operations).toEqual([{ op: "add", entry }]);
+    }
+    expect(DRAFT_AI_OUTPUT_SCHEMA.properties.operations.items.properties.entry.required).toContain("dateQuote");
+  });
+
   it("message > 1000 cắt + '…' (tổng 1000), ký tự điều khiển bị bỏ (giữ \\n)", () => {
     const long = parseDraftAiOutput({ kind: "clarify", message: "a".repeat(1500), operations: [] });
     expect(long.ok && long.output.message).toBe(`${"a".repeat(999)}…`);

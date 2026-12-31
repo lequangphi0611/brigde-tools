@@ -3,6 +3,8 @@ import { parseJiraDateTime } from "./jira-datetime.ts";
 import { isJiraAccountId, isJiraTextField } from "./jira-identity.ts";
 
 const WORKLOG_ID = /^[0-9]{1,20}$/;
+/** Id worklog Jira: 1–20 chữ số (090 D-3; 204: kiểm trước khi vào đường dẫn). Thuần. */
+export const isJiraWorklogId = (v: unknown): v is string => typeof v === "string" && WORKLOG_ID.test(v);
 const STARTED_MAX_LENGTH = 64;
 
 /** Summary của ticket (090 D-3): 1–255 ký tự không ký tự điều khiển; sai/vắng/rỗng → `null`. Thuần. */
@@ -46,7 +48,7 @@ export function jiraWorklogOf(raw: unknown, issueKey: string, issueSummary: stri
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { id, started, timeSpentSeconds, author, comment } = raw as Record<string, unknown>;
   const idText = typeof id === "number" && Number.isSafeInteger(id) && id >= 0 ? String(id) : id;
-  if (typeof idText !== "string" || !WORKLOG_ID.test(idText)) return null;
+  if (!isJiraWorklogId(idText)) return null;
   if (typeof started !== "string" || started.length > STARTED_MAX_LENGTH) return null;
   const startedAt = parseJiraDateTime(started);
   if (startedAt === null) return null;

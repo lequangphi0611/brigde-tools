@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "fix",
+      "text": "Giờ bạn hỏi \"hôm qua log gì\" và nhận bảng worklog mà cuộn trang không còn thấy khoảng trắng dài dưới nội dung."
+    }
+  ]
+}

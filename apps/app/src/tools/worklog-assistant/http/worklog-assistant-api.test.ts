@@ -36,21 +36,38 @@ import { SqliteEditExampleRepository } from "../contexts/worklog/infrastructure/
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import type { DraftAiCall, DraftAssistantAi } from "../contexts/worklog/application/draft-assistant-ai.port.ts";
+import { DismissAutoLogHint, ReadAutoLogSchedule, SetAutoLogSchedule } from "../contexts/worklog/application/auto-log-schedule.ts";
+import { AutoLogClaims } from "../contexts/worklog/application/auto-log-claims.ts";
+import { AutoLogResults } from "../contexts/worklog/application/auto-log-results.ts";
+import { ConfirmNotLogged } from "../contexts/worklog/application/confirm-not-logged.ts";
+import { DraftBatchWriter } from "../contexts/worklog/application/draft-batch-writer.ts";
+import { SqliteAutoLogRunRepository } from "../contexts/worklog/infrastructure/sqlite-auto-log-run-repository.ts";
+import { HoldDraftEntries } from "../contexts/worklog/application/hold-draft-entries.ts";
+import { JiraReadCache } from "../contexts/worklog/application/jira-read-cache.ts";
+import { UndoAutoLog } from "../contexts/worklog/application/undo-auto-log.ts";
+import { PreviewAutoLog } from "../contexts/worklog/application/preview-auto-log.ts";
+import { SqliteAutoLogScheduleRepository } from "../contexts/worklog/infrastructure/sqlite-auto-log-schedule-repository.ts";
+import { MoveDraftEntries } from "../contexts/worklog/application/move-draft-entries.ts";
 import { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
 import { AnswerQuestion } from "../contexts/worklog/application/answer-question.ts";
 import { SqliteChatRepository } from "../contexts/worklog/infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "../contexts/worklog/infrastructure/sqlite-draft-repository.ts";
 import { LogBatchGate } from "../contexts/worklog/application/log-batch-gate.ts";
+import { MoveLoggedWorklog } from "../contexts/worklog/application/move-logged-worklog.ts";
 import { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
 import type { VnDate } from "../contexts/worklog/domain/vn-date.ts";
 import { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
 import { CheckRuleTickets } from "../contexts/worklog/application/check-rule-tickets.ts";
+import { ReadTicketTitles } from "../contexts/worklog/application/read-ticket-titles.ts";
 import { DeleteEditExample, ListEditExamples } from "../contexts/worklog/application/edit-examples.ts";
 import { SqliteLoggedWorklogRepository } from "../contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
 import {
+  MAX_AUTO_LOG_SCHEDULE_BODY_BYTES,
   MAX_CHAT_MESSAGE_BODY_BYTES,
+  MAX_DRAFT_HOLD_BODY_BYTES,
   MAX_DRAFT_DAY_BODY_BYTES,
+  MAX_DRAFT_MOVE_BODY_BYTES,
   MAX_EMPTY_BODY_BYTES,
   MAX_JIRA_SETTINGS_BODY_BYTES,
   MAX_LOG_BATCH_BODY_BYTES,
@@ -64,6 +81,7 @@ import {
   MAX_RAW_RULE_STRING,
   MAX_RULE_SET_OP_BODY_BYTES,
   MAX_RULES_BODY_BYTES,
+  MAX_WORKLOG_MOVE_BODY_BYTES,
   maxValidRuleSetBodyBytes,
   registerWorklogAssistantApi,
 } from "./worklog-assistant-api.ts";
@@ -89,8 +107,12 @@ let gate: LogBatchGate;
 let editExamples: SqliteEditExampleRepository;
 /** (093b) Use case kiểm ticket bộ rule của lần dựng hiện tại (spy số lần gọi). */
 let checkRuleTickets: CheckRuleTickets;
+/** (201) Use case đọc title ticket của lần dựng hiện tại (spy tham số). */
+let readTicketTitles: ReadTicketTitles;
 /** (100) Người đủ điều kiện làm chủ bản share: mọi id → `user<id>`, trừ các id trong tập này. */
 const ineligibleOwners = new Set<number>();
+/** (205) Bộ rule cho phần nhìn trước tự log; mặc định chưa có bộ nào. */
+const autoLogRules: { rules: DraftRuleSet | null; current: () => DraftRuleSet | null } = { rules: null, current: () => autoLogRules.rules };
 
 function build(cipher?: SecretCipher) {
   app = new Hono();
@@ -106,7 +128,9 @@ function build(cipher?: SecretCipher) {
   const getJiraConnection = new GetJiraConnection(deps);
   const listJiraLinks = new ListJiraLinks({ ...deps, accountNames: { usernamesOf: (ids) => new Map(ids.filter((id) => id !== 99).map((id) => [id, `user${id}`])) } });
   const holder: { tracker?: ShortDayTracker } = {};
-  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: jira, clock: fx.clock, log, elapsedMs: () => 0, onDayTotals: (c, today, days) => holder.tracker?.record(c, today, days) });
+  autoLogRules.rules = null;
+  const jiraReads = new JiraReadCache(fx.clock);
+  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: jira, clock: fx.clock, log, elapsedMs: () => 0, cache: jiraReads, onDayTotals: (c, today, days) => holder.tracker?.record(c, today, days) });
   const dayOffs = new SqliteDayOffRepository(fx.db);
   signals = [];
   const tracker = new ShortDayTracker({
@@ -143,6 +167,13 @@ function build(cipher?: SecretCipher) {
     },
   };
   checkRuleTickets = new CheckRuleTickets({ ruleSets: ruleVersions, credentials, gateway: jira, unitOfWork, log, elapsedMs: () => 0 });
+  readTicketTitles = new ReadTicketTitles({ credentials, gateway: jira, log, elapsedMs: () => 0, cache: jiraReads });
+  const autoLogDeps = { schedules: new SqliteAutoLogScheduleRepository(fx.db), dayOffs, credentials, unitOfWork, clock: fx.clock };
+  const autoLogRuns = new SqliteAutoLogRunRepository(fx.db);
+  const claims = new AutoLogClaims({ schedules: autoLogDeps.schedules, dayOffs, runs: autoLogRuns, clock: fx.clock });
+  const autoLogResults = new AutoLogResults({ runs: autoLogRuns, logged, unitOfWork, clock: fx.clock });
+  const readAutoLogSchedule = new ReadAutoLogSchedule({ ...autoLogDeps, runs: autoLogRuns });
+  const writer = new DraftBatchWriter({ credentials, gateway: jira, drafts, logged, examples: editExamples, ruleVersions, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 });
   ineligibleOwners.clear();
   const owners: ShareOwnerDirectory = { eligibleOwners: (ids) => new Map(ids.filter((id) => !ineligibleOwners.has(id)).map((id) => [id, `user${id}`])) };
   const api = createApiRouter(app);
@@ -160,8 +191,8 @@ function build(cipher?: SecretCipher) {
       removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
       readMyWorklogs,
       readWorklogCalendar: new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: fx.clock }),
-      setDayOff: new SetDayOff({ dayOffs, clock: fx.clock }),
-      readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker }),
+      setDayOff: new SetDayOff({ dayOffs, claims, unitOfWork, clock: fx.clock }),
+      readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker, autoLog: autoLogResults }),
       setReminderTimes: new SetReminderTimes({ clock: fx.clock, times: reminderTimes }),
       getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork }),
       saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
@@ -188,6 +219,15 @@ function build(cipher?: SecretCipher) {
       }),
       getDraftDay: new GetDraftDay({ drafts, unitOfWork, clock: fx.clock }),
       saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock, batchGate: gate }),
+      moveDraftEntries: new MoveDraftEntries({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
+      holdDraftEntries: new HoldDraftEntries({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
+      confirmNotLogged: new ConfirmNotLogged({ drafts, unitOfWork, clock: fx.clock, batchGate: gate }),
+      autoLogResults,
+      undoAutoLog: new UndoAutoLog({ runs: autoLogRuns, logged, drafts, examples: editExamples, credentials, gateway: jira, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      readAutoLogSchedule,
+      setAutoLogSchedule: new SetAutoLogSchedule({ ...autoLogDeps, claims, view: readAutoLogSchedule, log }),
+      dismissAutoLogHint: new DismissAutoLogHint(autoLogDeps),
+      previewAutoLog: new PreviewAutoLog({ ...autoLogDeps, runs: autoLogRuns, drafts, rules: autoLogRules, logged, myWorklogs: readMyWorklogs, ticketTitles: readTicketTitles, cache: jiraReads }),
       getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),
       startNewChat: new StartNewChat({ chats, unitOfWork, clock: fx.clock }),
       sendChatMessage: new SendChatMessage({
@@ -206,8 +246,10 @@ function build(cipher?: SecretCipher) {
         batchGate: gate,
       }),
       previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, myWorklogs: readMyWorklogs, logged, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
-      logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, examples: editExamples, ruleVersions, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, rules: noRules, gate, writer, unitOfWork, clock: fx.clock }),
+      moveLoggedWorklog: new MoveLoggedWorklog({ credentials, gateway: jira, logged, shortDays: tracker, clock: fx.clock, log, elapsedMs: () => 0 }),
       checkRuleTickets,
+      readTicketTitles,
       listEditExamples: new ListEditExamples({ examples: editExamples, ruleVersions, unitOfWork }),
       deleteEditExample: new DeleteEditExample({ examples: editExamples, unitOfWork }),
     },
@@ -223,7 +265,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("bốn mươi hai route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2 + hai của 099 D-7 + sáu của 100 D-6 + một của 093b D-8, metadata đúng; (102) trần byte ở route ghi Jira", () => {
+  it("route của tool: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2 + hai của 099 D-7 + sáu của 100 D-6 + một của 093b D-8 + ba của 192, 202, 201, metadata đúng; (102) trần byte ở route ghi Jira", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -237,6 +279,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/admin/links", tool: "worklog-assistant", access: "read", adminOnly: true },
       { method: "DELETE", path: "/api/worklog-assistant/admin/links/:userId", tool: "worklog-assistant", access: "write", maxBodyBytes: MAX_EMPTY_BODY_BYTES, notUserAction: true },
       { method: "GET", path: "/api/worklog-assistant/worklogs", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/worklogs/move", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_WORKLOG_MOVE_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/calendar", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "DELETE", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
@@ -266,6 +309,17 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/drafts", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/drafts/pending", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/drafts/:date", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/drafts/move", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_MOVE_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/drafts/hold", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_HOLD_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/drafts/confirm-not-logged", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_HOLD_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/auto-log/result", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/auto-log/results/dismiss", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/auto-log/results/undo", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/auto-log/schedule", tool: "worklog-assistant", access: "read" },
+      { method: "PUT", path: "/api/worklog-assistant/auto-log/schedule", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_AUTO_LOG_SCHEDULE_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/auto-log/hint/dismiss", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/auto-log/preview", tool: "worklog-assistant", access: "read" },
+      { method: "GET", path: "/api/worklog-assistant/ticket-titles", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/log-batch/preview", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/log-batch", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_LOG_BATCH_BODY_BYTES },
     ]);
@@ -1710,8 +1764,8 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
 
   it("POST /chat/messages: lượt operations → 200 { messages, focusDate, changedDates }; GET /drafts thấy dòng (fromAi, không aiOrigin); GET /chat thấy hai tin", async () => {
     const d = today();
-    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } }] } });
-    const res = await call("POST", "/chat/messages", { text: "sửa form SM-1 1h30", boardDate: d });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: d, dateQuote: "hôm nay", logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } }] } });
+    const res = await call("POST", "/chat/messages", { text: "hôm nay sửa form SM-1 1h30", boardDate: d });
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.json();
     expect(res.status).toBe(200);
@@ -1859,6 +1913,35 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(res).not.toEqual({ error: "invalid_input" });
   });
 
+  it("202 AC-1, AC-5, AC-10, AC-11 POST /drafts/move: chuyển; cùng ngày → không đổi (205); mã lỗi; dateGuessed chỉ có khi đang đoán, tin chat không có lời báo; PUT không nhận khoá này", async () => {
+    const d = today();
+    const before = new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const line = (dateQuote: string | null) => ({ op: "add", entryId: null, entry: { date: d, dateQuote, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "a" } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [line(null), line(null), line("hôm nay")] } });
+    const sent = (await (await call("POST", "/chat/messages", { text: "họp, review; hôm nay sửa form", boardDate: d })).json()) as { messages: Array<Record<string, unknown>> };
+    expect(Object.keys(sent.messages[1]!).sort()).toEqual(["createdAt", "createdTime", "focusDate", "id", "kind", "role", "table", "text"]);
+    const day = async (date: string) => ((await (await call("GET", `/drafts?date=${date}`)).json()) as { version: number; entries: Array<Record<string, unknown>> });
+    expect((await day(d)).entries.map((e) => [e["id"], e["dateGuessed"], "dateGuessed" in e])).toEqual([[1, true, true], [2, true, true], [3, undefined, false]]);
+
+    const move = async (body: unknown) => reply(await call("POST", "/drafts/move", body));
+    expect(await move({ fromDate: d, toDate: d, entryIds: [1] })).toEqual([200, { changed: false, changedDates: [] }]);
+    expect(await move({ fromDate: d, toDate: before, entryIds: [2] })).toEqual([200, { changed: true, changedDates: [before, d] }]);
+    expect([(await day(d)).version, (await day(before)).version]).toEqual([2, 1]);
+
+    expect(await move({ fromDate: d, toDate: before, entryIds: [2] })).toEqual([409, { error: "draft_changed" }]);
+    expect(await move({ fromDate: d, toDate: "2099-01-01", entryIds: [1] })).toEqual([400, { error: "invalid_date" }]);
+    const ok = { fromDate: d, toDate: before, entryIds: [1] };
+    for (const bad of [{}, { ...ok, entryIds: [] }, { ...ok, entryIds: [1, 1] }, { ...ok, entryIds: [0] }, { ...ok, entryIds: Array.from({ length: 31 }, (_, i) => i + 1) }, { ...ok, userId: 43 }]) {
+      expect(await move(bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    }
+    await call("PUT", `/drafts/${before}`, { baseVersion: 1, entries: Array.from({ length: 30 }, () => entry()) });
+    expect(await move(ok)).toEqual([422, { error: "too_many_entries", date: before, max: 30 }]);
+    actor = 43;
+    expect(await move(ok)).toEqual([409, { error: "draft_changed" }]);
+    actor = 42;
+    expect(await reply(await call("PUT", `/drafts/${d}`, { baseVersion: 2, entries: [{ ...entry(), dateGuessed: true }] }))).toEqual([400, { error: "invalid_input" }]);
+  });
+
   it("nháp và chat theo người: người khác không thấy nháp/tin của 42", async () => {
     const d = today();
     await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries: [entry()] });
@@ -1914,6 +1997,34 @@ describe("096 D-12 GET /log-batch/preview, POST /log-batch (AC-14)", () => {
     as(7);
     jira.setIssueRead(T_MAI, { key: "SM-1", unreachable: "refused" });
     expect(await go("GET", `/log-batch/preview?dates=${D}`)).toEqual([422, { error: "jira_check_failed", check: { kind: "unreachable", reason: "refused" } }]);
+  });
+
+  it("203 AC-4, AC-5, AC-6 hộp xác nhận: preview báo dòng ngày đoán; chuyển ngày rồi xem lại thấy ở ngày đích; hộp cũ bấm log → draft_changed, không ghi Jira; hộp mới log đúng ngày", async () => {
+    await connectMai();
+    const before = "2026-12-10";
+    const add = (dateQuote: string | null, description: string) => ({ op: "add", entryId: null, entry: { date: D, dateQuote, logTicket: "SM-1", workRef: null, durationMinutes: 60, description } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [add(null, "Sửa form"), add("hôm nay", "Review")] } });
+    expect((await call("POST", "/chat/messages", { text: "sửa form 1h; hôm nay review 1h", boardDate: D })).status).toBe(200);
+    type Preview = { today: string; days: Array<{ date: string; version: number }>; lines: Array<{ entryId: number; date: string; dateGuessed?: true }> };
+    const preview = async (dates: string): Promise<Preview> => {
+      const [status, body] = await go("GET", `/log-batch/preview?dates=${dates}`);
+      expect(status).toBe(200);
+      return body as Preview;
+    };
+    const seen = await preview(D);
+    const [guessed, clear] = seen.lines.map((l) => l.entryId);
+    expect(seen).toMatchObject({ today: D, days: [{ date: D, version: 1 }] });
+    expect(seen.lines.map((l) => [l.date, l.dateGuessed, "dateGuessed" in l])).toEqual([[D, true, true], [D, undefined, false]]);
+
+    expect(await go("POST", "/drafts/move", { fromDate: D, toDate: before, entryIds: [guessed] })).toEqual([200, { changed: true, changedDates: [before, D] }]);
+    expect(await go("POST", "/log-batch", { days: [{ date: D, version: 1 }], entryIds: [guessed, clear] })).toEqual([409, { error: "draft_changed", dates: [D] }]);
+    expect(jira.stats().worklogWrites).toBe(0);
+
+    const again = await preview(`${before},${D}`);
+    expect(again.days).toMatchObject([{ date: before, version: 1 }, { date: D, version: 2 }]);
+    expect(again.lines.map((l) => [l.entryId, l.date, "dateGuessed" in l])).toEqual([[guessed, before, false], [clear, D, false]]);
+    expect(await go("POST", "/log-batch", { days: again.days.map(({ date, version }) => ({ date, version })), entryIds: [guessed, clear] })).toMatchObject([200, { results: [{ entryId: guessed, date: before, status: "logged" }, { entryId: clear, date: D, status: "logged" }] }]);
+    expect(jira.writes().map((w) => (w.body as { started: string }).started.slice(0, 10))).toEqual([before, D]);
   });
 
   it("097 D-4 preview: duplicates (luôn có) + duplicateCheck; trùng theo giờ; không địa chỉ Jira, tác giả, comment; listWorklogs 500 → unavailable, 401 → 409 needs_reentry", async () => {
@@ -2260,5 +2371,296 @@ describe("093b D-8 GET /rule-sets/:id/ticket-check (AC-13, AC-15)", () => {
     expect(status).toBe(200);
     expect(Object.keys(body as object)).toEqual(["changed", "ruleSet"]);
     expect(jira.stats().calls).toBe(calls0);
+  });
+});
+
+describe("201 GET /ticket-titles", () => {
+  const MAI = 7;
+  const titles = (query: string) => send("GET", `/ticket-titles${query}`);
+  const connect = async () => {
+    as(MAI);
+    expect((await send("PUT", "/connection", { token: T_MAI }))[0]).toBe(200);
+  };
+
+  it("200: đủ mọi khoá đúng thứ tự, đúng hai khoá ngoài và ba khoá mỗi ticket; no-store; không ghi Jira, không địa chỉ hay token", async () => {
+    seed();
+    await connect();
+    jira.addIssues(T_MAI, [{ key: "SM-1", summary: "Sửa form" }]);
+    lines.length = 0;
+    const res = await call("GET", "/ticket-titles?keys=XX-9,SM-1");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ tickets: [{ key: "XX-9", status: "not_found", summary: null }, { key: "SM-1", status: "ok", summary: "Sửa form" }], stopped: null });
+    for (const x of [HOST, T_MAI]) expect(text).not.toContain(x);
+    expect(jira.stats()).toMatchObject({ issueReads: 2, worklogReads: 0, worklogWrites: 0 });
+    expect(lines).toEqual(["[jira] TICKET_TITLES by=7 tickets=2 read=2 ok=1 notFound=1 forbidden=0 result=ok ms=0"]);
+  });
+
+  it("AC-8 mỗi người đọc bằng kết nối của chính mình: cùng một ticket, an không thấy title mà mai thấy", async () => {
+    seed();
+    await connect();
+    as(8);
+    expect((await send("PUT", "/connection", { token: T_AN }))[0]).toBe(200);
+    jira.addIssues(T_MAI, [{ key: "SM-1", summary: "Sửa form" }]);
+    expect(await titles("?keys=SM-1")).toEqual([200, { tickets: [{ key: "SM-1", status: "not_found", summary: null }], stopped: null }]);
+    as(MAI);
+    expect(await titles("?keys=SM-1")).toEqual([200, { tickets: [{ key: "SM-1", status: "ok", summary: "Sửa form" }], stopped: null }]);
+  });
+
+  it("truyền signal của request xuống use case: trang bỏ request thì server dừng đọc", async () => {
+    const spy = vi.spyOn(readTicketTitles, "read").mockResolvedValue({ ok: false, error: "not_connected" });
+    const ac = new AbortController();
+    await app.request(`${API}/ticket-titles?keys=SM-1`, { signal: ac.signal });
+    const signal = spy.mock.calls[0]?.[2]?.signal;
+    expect(signal?.aborted).toBe(false);
+    ac.abort();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("lỗi Jira giữa chừng vẫn 200 với phần đã đọc và stopped", async () => {
+    seed();
+    await connect();
+    jira.addIssues(T_MAI, [{ key: "SM-1", summary: "Sửa form" }]);
+    jira.setIssueRead(T_MAI, { key: "SM-2", status: 502 });
+    expect(await titles("?keys=SM-1,SM-2")).toEqual([
+      200,
+      { tickets: [{ key: "SM-1", status: "ok", summary: "Sửa form" }, { key: "SM-2", status: "unchecked", summary: null }], stopped: { kind: "http", status: 502 } },
+    ]);
+  });
+
+  it("400 invalid_input: thiếu, rỗng, lặp tham số, khoá query lạ, khoá sai dạng, khoá lặp, quá 30; không gọi Jira", async () => {
+    seed();
+    await connect();
+    const many = Array.from({ length: 31 }, (_, i) => `T-${i + 1}`).join(",");
+    for (const q of ["", "?keys=", "?keys=SM-1&keys=SM-2", "?keys=SM-1&x=1", "?keys=sm-1", "?keys=SM-1,", "?keys=SM-1,SM-1", "?keys=..%2Fmyself", `?keys=${many}`]) {
+      expect(await titles(q), q).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(jira.stats().issueReads).toBe(0);
+    expect((await titles(`?keys=${many.slice(0, many.lastIndexOf(","))}`))[0]).toBe(200);
+  });
+
+  it("409: jira_url_not_set, not_connected, needs_reentry (401 lúc đọc → kết nối cần nhập lại); nháp vẫn đọc được", async () => {
+    as(MAI);
+    expect(await titles("?keys=SM-1")).toEqual([409, { error: "jira_url_not_set" }]);
+    seed();
+    expect(await titles("?keys=SM-1")).toEqual([409, { error: "not_connected" }]);
+    await connect();
+    jira.setIssueRead(T_MAI, { key: "SM-1", status: 401 });
+    expect(await titles("?keys=SM-1")).toEqual([409, { error: "needs_reentry" }]);
+    expect(await send("GET", "/connection")).toMatchObject([200, { state: "needs_reentry", reason: "jira_rejected" }]);
+    expect((await send("GET", "/drafts?date=2026-12-01"))[0]).toBe(200);
+  });
+});
+
+describe("204 POST /worklogs/move", () => {
+  const TOKEN = "move-api-pat-0123456789abcdef";
+  const ME = { key: "mai.k", name: "mai.jira" };
+  const body = { worklogId: "501", issueKey: "SM-1", fromDate: "2026-12-29", toDate: "2026-12-28" };
+  const move = async (b: unknown = body): Promise<[number, unknown]> => {
+    const res = await call("POST", "/worklogs/move", b);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    return [res.status, await res.json()];
+  };
+  async function connect() {
+    fx.clock.set("2026-12-29T03:00:00Z");
+    settings.set("worklog.jiraBaseUrl", `https://${HOST}`);
+    jira.setMyself(TOKEN, { user: ME });
+    jira.setWorklogs(TOKEN, { issues: [{ key: "SM-1", worklogs: [{ id: "501", author: ME, started: "2026-12-29T09:15:00.000+0700", timeSpentSeconds: 5400, comment: "a" }] }] });
+    expect((await call("PUT", "/connection", { token: TOKEN })).status).toBe(200);
+  }
+
+  it("chuyển được → 200 moved; GET /worklogs thấy worklog ở ngày mới, cùng giờ, cùng mô tả, hết ở ngày cũ", async () => {
+    await connect();
+    expect(await move()).toEqual([200, { status: "moved", changed: true, warnings: [] }]);
+    const day = async (d: string) => (await (await call("GET", `/worklogs?date=${d}`)).json()) as { worklogs: unknown[] };
+    expect((await day("2026-12-28")).worklogs).toMatchObject([{ id: "501", startTime: "09:15", timeSpentSeconds: 5400, description: "a" }]);
+    expect((await day("2026-12-29")).worklogs).toEqual([]);
+  });
+
+  it("Jira từ chối hay không rõ → vẫn 200 kèm status", async () => {
+    await connect();
+    jira.setEdits(TOKEN, { steps: [{ status: 400, errorMessages: ["Kỳ này đã khoá"] }, { unreachable: "timeout" }] });
+    expect(await move()).toEqual([200, { status: "failed", error: { kind: "rejected", status: 400, messages: ["Kỳ này đã khoá"] } }]);
+    expect(await move()).toEqual([200, { status: "uncertain", error: { kind: "unreachable", reason: "timeout" }, jiraDate: "2026-12-29" }]);
+  });
+
+  it("thân thiếu, thừa khoá, sai kiểu, quá dài → 400 invalid_input; ngày sai → invalid_date", async () => {
+    await connect();
+    for (const bad of [{}, { ...body, userId: 1 }, { ...body, worklogId: 501 }, { ...body, issueKey: "x".repeat(301) }, { ...body, toDate: undefined }]) {
+      expect(await move(bad)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await move({ ...body, toDate: "2026-12-30" })).toEqual([400, { error: "invalid_date" }]);
+    expect(jira.edits().edits).toEqual([]);
+  });
+
+  it("chưa kết nối 409; không có worklog 404; worklog đã sang ngày khác 409 kèm ngày; Jira hỏng 422; token hỏng 409", async () => {
+    fx.clock.set("2026-12-29T03:00:00Z");
+    expect(await move()).toEqual([409, { error: "jira_url_not_set" }]);
+    await connect();
+    expect(await move({ ...body, worklogId: "9" })).toEqual([404, { error: "worklog_not_found" }]);
+    expect(await move({ ...body, fromDate: "2026-12-27" })).toEqual([409, { error: "worklog_changed", date: "2026-12-29" }]);
+    jira.setEdits(TOKEN, { reads: [{ status: 503 }] });
+    expect(await move()).toEqual([422, { error: "jira_check_failed", check: { kind: "http", status: 503 } }]);
+    jira.setMyself(TOKEN, { user: { key: "khac.k", name: "khac" } });
+    expect(await move()).toEqual([409, { error: "needs_reentry", reason: "identity_changed" }]);
+    actor = 43;
+    expect(await move()).toEqual([409, { error: "not_connected" }]);
+  });
+});
+
+describe("205 /drafts/hold, /auto-log/*", () => {
+  const TOKEN = "auto-log-api-pat-0123456789abcdef";
+  const ME = { key: "mai.k", name: "mai.jira" };
+  const DAY = "2026-12-29";
+  const days = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, time: "10:00", when: "next_workday" }));
+  const line = { id: null, logTicket: "SM-1", workRef: null, durationMinutes: 400, description: "a" };
+  const ask = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control"), `${method} ${path}`).toBe("no-store");
+    return [res.status, (await res.json()) as Record<string, unknown>] as const;
+  };
+  async function connect() {
+    fx.clock.set("2026-12-29T07:00:00Z");
+    settings.set("worklog.jiraBaseUrl", `https://${HOST}`);
+    jira.setMyself(TOKEN, { user: ME });
+    jira.setWorklogs(TOKEN, { issues: [{ key: "SM-1", summary: "SM-1", worklogs: [] }] });
+    expect((await call("PUT", "/connection", { token: TOKEN })).status).toBe(200);
+    autoLogRules.rules = { ruleSetId: 1, version: 1, instruction: "", rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] } }] };
+  }
+
+  it("bật, sửa giờ, tắt, bỏ gợi ý; của riêng từng người (AC-13)", async () => {
+    await connect();
+    expect(await ask("GET", "/auto-log/schedule")).toEqual([
+      200, { today: DAY, now: "2026-12-29T07:00:00.000Z", enabled: false, everEnabled: false, days, thresholdMinutes: 360, connection: "connected", next: null, hintAvailable: true },
+    ]);
+    const on = await ask("PUT", "/auto-log/schedule", { enabled: true, days, thresholdMinutes: 360 });
+    expect(on).toMatchObject([200, { enabled: true, next: { at: "2026-12-30T03:00:00.000Z", dates: [DAY] } }]);
+    expect(await ask("PUT", "/auto-log/schedule", { days, thresholdMinutes: 300 })).toMatchObject([200, { enabled: true, thresholdMinutes: 300 }]);
+    actor = 43;
+    expect(await ask("GET", "/auto-log/schedule")).toMatchObject([200, { enabled: false, connection: "not_connected", hintAvailable: false }]);
+    expect(await ask("PUT", "/auto-log/schedule", { enabled: true, days, thresholdMinutes: 360 })).toEqual([409, { error: "not_connected" }]);
+    actor = 42;
+    expect(await ask("PUT", "/auto-log/schedule", { enabled: false })).toMatchObject([200, { enabled: false, thresholdMinutes: 300, everEnabled: true }]);
+    expect(await ask("POST", "/auto-log/hint/dismiss", {})).toEqual([200, { dismissed: true }]);
+  });
+
+  it("PUT /auto-log/schedule: thân lạ → invalid_input; giờ, thứ, ngưỡng sai → mã riêng", async () => {
+    await connect();
+    const put = (b: unknown) => ask("PUT", "/auto-log/schedule", b);
+    for (const bad of [{}, { enabled: true }, { enabled: false, days, thresholdMinutes: 360 }, { days, thresholdMinutes: 360, userId: 43 }, { days: [{ ...days[0], weekday: 8 }], thresholdMinutes: 360 }, { days: [{ ...days[0], when: "x" }], thresholdMinutes: 360 }]) {
+      expect(await put(bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await put({ days: [], thresholdMinutes: 360 })).toEqual([400, { error: "no_days" }]);
+    expect(await put({ days: [{ ...days[1], time: "9h" }], thresholdMinutes: 360 })).toEqual([400, { error: "invalid_time", weekday: 2 }]);
+    expect(await put({ days: [days[0], days[0]], thresholdMinutes: 360 })).toEqual([400, { error: "duplicate_weekday", weekday: 1 }]);
+    expect(await put({ days, thresholdMinutes: 0 })).toEqual([400, { error: "invalid_threshold", min: 30, max: 720 }]);
+  });
+
+  it("giữ dòng rồi nhìn trước; nháp chỉ có khoá held khi đang giữ; PUT nháp chỉ nhận held ở dòng mới", async () => {
+    await connect();
+    await ask("PUT", "/auto-log/schedule", { enabled: true, days, thresholdMinutes: 360 });
+    await ask("PUT", `/drafts/${DAY}`, { baseVersion: 0, entries: [line, line] });
+    const entries = async () => (await ask("GET", `/drafts?date=${DAY}`))[1]["entries"] as { id: number; held?: boolean }[];
+    const [a, b] = await entries();
+    expect("held" in a!).toBe(false);
+    expect(await ask("POST", "/drafts/hold", { date: DAY, entryIds: [b!.id], held: true })).toEqual([200, { changed: true }]);
+    expect((await entries()).map((e) => e.held)).toEqual([undefined, true]);
+    expect(await ask("GET", `/auto-log/preview?date=${DAY}`)).toMatchObject([200, { state: "unchecked", jira: "unchecked", version: 1 }]);
+    const [status, preview] = await ask("GET", `/auto-log/preview?date=${DAY}&check=missing`);
+    expect([status, preview]).toMatchObject([200, { state: "ready", jira: "checked", cleanLines: 1, lines: [{ entryId: a!.id, reasons: [] }, { entryId: b!.id, reasons: ["held"] }] }]);
+    expect(JSON.stringify(preview)).not.toMatch(/SM-1|jira-|mai/);
+
+    expect(await ask("POST", "/drafts/hold", { date: DAY, entryIds: [999], held: true })).toEqual([409, { error: "draft_changed" }]);
+    expect(await ask("POST", "/drafts/hold", { date: "2026-12-30", entryIds: [a!.id], held: true })).toEqual([400, { error: "invalid_date" }]);
+    for (const bad of [{}, { date: DAY, entryIds: [], held: true }, { date: DAY, entryIds: [1, 1], held: true }, { date: DAY, entryIds: [1] }, { date: DAY, entryIds: [1], held: true, userId: 43 }]) {
+      expect(await ask("POST", "/drafts/hold", bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    }
+    actor = 43;
+    expect(await ask("POST", "/drafts/hold", { date: DAY, entryIds: [a!.id], held: true })).toEqual([409, { error: "draft_changed" }]);
+    actor = 42;
+    expect(await ask("PUT", `/drafts/${DAY}`, { baseVersion: 1, entries: [{ ...line, id: a!.id, held: true }] })).toEqual([400, { error: "invalid_input" }]);
+    expect((await ask("PUT", `/drafts/${DAY}`, { baseVersion: 1, entries: [{ ...line, id: b!.id }, { ...line, held: true }] }))[0]).toBe(200);
+    expect((await entries()).map((e) => e.held)).toEqual([true, true]);
+  });
+
+  it("GET /auto-log/preview: query sai → invalid_input, ngày sai → invalid_date", async () => {
+    await connect();
+    for (const q of ["", "?check=fresh", `?date=${DAY}&check=none`, `?date=${DAY}&date=${DAY}`, `?date=${DAY}&userId=43`]) expect(await ask("GET", `/auto-log/preview${q}`), q).toEqual([400, { error: "invalid_input" }]);
+    expect(await ask("GET", "/auto-log/preview?date=2026-12-30")).toEqual([400, { error: "invalid_date" }]);
+  });
+});
+
+describe("206 /drafts/confirm-not-logged, /auto-log/result*", () => {
+  const DAY = "2026-12-29";
+  const ask = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control"), `${method} ${path}`).toBe("no-store");
+    return [res.status, (await res.json()) as Record<string, unknown>] as const;
+  };
+  beforeEach(() => fx.clock.set("2026-12-30T03:00:00Z"));
+
+  it("206: ticket đã gửi chỉ nhận khoá ticket, cùng uncertain, trên dòng mới; không nhận địa chỉ", async () => {
+    const line = { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" };
+    const put = async (entry: Record<string, unknown>) => (await ask("PUT", `/drafts/${DAY}`, { baseVersion: 0, entries: [{ id: null, ...line, ...entry }] }))[0];
+    expect(await put({ uncertain: true, uncertainTicket: "https://x.test/browse/SM-1" })).toBe(400);
+    expect(await put({ uncertain: true, uncertainTicket: "../SM-1" })).toBe(400);
+    expect(await put({ uncertainTicket: "SM-1" })).toBe(400);
+    expect(await put({ uncertain: true, issueUrl: "https://x.test/browse/SM-1" })).toBe(400);
+    expect(await put({ uncertain: true, uncertainTicket: "SM-9" })).toBe(200);
+  });
+
+  it("xác nhận dòng chưa rõ là chưa có trên Jira; dòng mới mang dấu được, dòng đã có thì không", async () => {
+    const line = { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" };
+    await ask("PUT", `/drafts/${DAY}`, { baseVersion: 0, entries: [{ id: null, ...line, uncertain: true }, { id: null, ...line }] });
+    const entries = async () => (await ask("GET", `/drafts?date=${DAY}`))[1]["entries"] as { id: number; uncertain?: boolean }[];
+    const [a, b] = await entries();
+    expect([a!.uncertain, "uncertain" in b!]).toEqual([true, false]);
+    expect(await ask("PUT", `/drafts/${DAY}`, { baseVersion: 1, entries: [{ ...line, id: a!.id, uncertain: false }] })).toEqual([400, { error: "invalid_input" }]);
+    const confirm = (body: unknown) => ask("POST", "/drafts/confirm-not-logged", body);
+    for (const bad of [{}, { date: DAY, entryIds: [] }, { date: DAY, entryIds: [1, 1] }, { date: DAY, entryIds: [a!.id], userId: 43 }]) expect(await confirm(bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    expect(await confirm({ date: "2026-12-31", entryIds: [a!.id] })).toEqual([400, { error: "invalid_date" }]);
+    actor = 43;
+    expect(await confirm({ date: DAY, entryIds: [a!.id] })).toEqual([409, { error: "draft_changed" }]);
+    actor = 42;
+    gate.tryEnter(42);
+    expect(await confirm({ date: DAY, entryIds: [a!.id] })).toEqual([409, { error: "batch_in_progress" }]);
+    gate.leave(42);
+    expect(await confirm({ date: DAY, entryIds: [a!.id] })).toEqual([200, { changed: true }]);
+    expect("uncertain" in (await entries())[0]!).toBe(false);
+  });
+
+  it("kết quả của ngày và lời nhắc: chỉ của chính mình, đóng được, ngày đó vẫn giữ kết quả", async () => {
+    const runs = new SqliteAutoLogRunRepository(fx.db);
+    runs.claim(42, DAY as never, "2026-12-30T03:00:00.000Z", "2026-12-30T03:00:00.000Z");
+    const run = runs.of(42, DAY as never)!;
+    expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: null }]);
+    runs.finish(run.id, { outcome: "below_threshold", stopped: null, loggedLines: 0, loggedMinutes: 0, leftLines: 2, uncertainLines: 0, checkLines: 0, guessedLines: 0, missingMinutes: 30 }, [], "2026-12-30T03:00:00.000Z");
+    const result = { id: run.id, date: DAY, outcome: "below_threshold", dueAt: "2026-12-30T03:00:00.000Z", ranAt: "2026-12-30T03:00:00.000Z", late: false, loggedLines: 0, loggedMinutes: 0, leftLines: 2, uncertainLines: 0, checkLines: 0, missingMinutes: 30, stopped: null, undo: null };
+    expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: { ...result, checks: [] } }]);
+    expect((await ask("GET", "/reminder"))[1]["autoLogResults"]).toEqual([result]);
+    actor = 43;
+    expect(await ask("GET", `/auto-log/result?date=${DAY}`)).toEqual([200, { result: null }]);
+    expect(await ask("POST", "/auto-log/results/dismiss", { ids: [run.id] })).toEqual([200, { dismissed: true }]);
+    actor = 42;
+    expect((await ask("GET", "/reminder"))[1]["autoLogResults"]).toHaveLength(1);
+    expect(await ask("POST", "/auto-log/results/dismiss", { ids: [run.id] })).toEqual([200, { dismissed: true }]);
+    expect("autoLogResults" in (await ask("GET", "/reminder"))[1]).toBe(false);
+    expect((await ask("GET", `/auto-log/result?date=${DAY}`))[1]["result"]).toMatchObject({ outcome: "below_threshold" });
+  });
+
+  it("207 POST /auto-log/results/undo: thân sai → 400, không phải của mình → 404, đang log → 409", async () => {
+    const undo = (body: unknown) => ask("POST", "/auto-log/results/undo", body);
+    for (const bad of [{}, { id: 0 }, { id: "1" }, { id: 1.5 }, { ids: [1] }, { id: 1, userId: 43 }]) expect(await undo(bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    expect(await undo({ id: 1 })).toEqual([404, { error: "result_not_found" }]);
+    gate.tryEnter(42);
+    expect(await undo({ id: 1 })).toEqual([409, { error: "batch_in_progress" }]);
+    gate.leave(42);
+  });
+
+  it("đầu vào sai", async () => {
+    for (const q of ["", "?day=1", `?date=${DAY}&date=${DAY}`, `?date=${DAY}&userId=43`]) expect(await ask("GET", `/auto-log/result${q}`), q).toEqual([400, { error: "invalid_input" }]);
+    expect(await ask("GET", "/auto-log/result?date=2026-12-31")).toEqual([400, { error: "invalid_date" }]);
+    for (const bad of [{}, { ids: [] }, { ids: [0] }, { ids: ["1"] }, { ids: [1], userId: 43 }, { ids: Array.from({ length: 101 }, (_, i) => i + 1) }]) expect((await ask("POST", "/auto-log/results/dismiss", bad))[0], JSON.stringify(bad)).toBe(400);
   });
 });

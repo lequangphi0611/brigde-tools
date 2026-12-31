@@ -9,7 +9,7 @@ const YESTERDAY = D("2026-12-10");
 const ORIGIN = { userText: "sáng sửa form XY-9", ruleSetId: 1, ruleVersion: 1, model: "claude-mai-test", at: "2026-12-11T03:00:00.000Z" };
 const ctx: ApplyDraftContext = { today: TODAY, ruleTickets: new Set(["SM-1", "SM-2"]), userTexts: ["sáng sửa form XY-9"], origin: ORIGIN };
 
-const input = (date: string, logTicket: string | null, durationMinutes: number | null, description: string, workRef: string | null = null): DraftEntryInput => ({ date, logTicket, workRef, durationMinutes, description });
+const input = (date: string, logTicket: string | null, durationMinutes: number | null, description: string, workRef: string | null = null): DraftEntryInput => ({ date, logTicket, workRef, durationMinutes, description, dateGuessed: false });
 const add = (e: DraftEntryInput): DraftOperation => ({ op: "add", entry: e });
 const update = (entryId: number, e: DraftEntryInput): DraftOperation => ({ op: "update", entryId, entry: e });
 const del = (entryId: number): DraftOperation => ({ op: "delete", entryId });
@@ -23,6 +23,8 @@ const entry = (id: number, date: VnDate, position: number, over: Partial<DraftEn
   description: `Dòng ${id}`,
   ticketSource: "rules",
   aiOrigin: null,
+  dateGuessed: false,
+  held: false, uncertain: false,
   ...over,
 });
 
@@ -56,6 +58,40 @@ describe("applyDraftOperations (095 AC-11)", () => {
     expect(r.touched[0]!.entry.position).toBe(1);
     expect(r.days).toEqual([{ date: TODAY, entries: [expect.objectContaining({ id: 2, durationMinutes: 30, description: "Review PR đăng nhập" })] }]);
     expect(r.focusDate).toBe(TODAY);
+  });
+
+  it("205 AC-9: AI sửa hay chuyển ngày một dòng đang giữ thì vẫn giữ; dòng AI thêm không giữ", () => {
+    const r = applyDraftOperations([{ ...current[0]!, held: true }, current[1]!], visible, [update(1, input(YESTERDAY, "SM-1", 30, "Đổi")), add(input(TODAY, "SM-1", 30, "Mới"))], ctx);
+    expect(r.ok && r.touched.map((t) => t.entry.held)).toEqual([true, false]);
+  });
+
+  it("206 AC-9: AI sửa, chuyển ngày, viết lại, gộp hay tách trong một lượt thì dấu chưa rõ vẫn còn", () => {
+    const rows = [{ ...current[0]!, uncertain: true }, current[1]!];
+    const moved = applyDraftOperations(rows, visible, [update(1, input(YESTERDAY, "SM-1", 30, "Đổi"))], ctx);
+    expect(moved.ok && moved.touched.map((t) => t.entry.uncertain)).toEqual([true]);
+    // Gộp: dòng khác cùng ticket nhận việc của dòng chưa rõ bị xoá.
+    const pair = [{ ...current[0]!, uncertain: true }, { ...current[1]!, logTicket: "SM-1" }];
+    const merged = applyDraftOperations(pair, visible, [update(2, input(TODAY, "SM-1", 180, "Gộp")), del(1)], ctx);
+    expect(merged.ok && merged.touched.filter((t) => t.change === "updated").map((t) => t.entry.uncertain)).toEqual([true]);
+    const added = (ops: DraftOperation[]) => {
+      const r = applyDraftOperations(rows, visible, ops, ctx);
+      return r.ok && r.touched.filter((t) => t.change === "added").map((t) => t.entry.uncertain);
+    };
+    // Viết lại, đổi ticket hay tách: dòng thêm vào ngày đó mang dấu, ngày khác và ticket khác thì không.
+    expect(added([del(1), add(input(TODAY, "SM-1", 60, "Viết lại")), add(input(TODAY, "XY-9", 60, "Đổi ticket")), add(input(YESTERDAY, "XY-9", 30, "Khác"))])).toEqual([true, true, false]);
+    expect(added([update(1, input(TODAY, "XY-9", 30, "Dòng 1")), add(input(YESTERDAY, "SM-1", 30, "Tách"))])).toEqual([true]);
+    // Chỉ sửa mô tả thì không có việc nào sang dòng khác.
+    expect(added([update(1, input(TODAY, "SM-1", 60, "Rõ hơn")), add(input(TODAY, "XY-9", 30, "Việc mới"))])).toEqual([false]);
+  });
+
+  it("206: ticket đã gửi đi theo dấu chưa rõ khi AI sửa, viết lại hay gộp", () => {
+    const rows = [{ ...current[0]!, uncertain: true, uncertainTicket: "SM-7" }, current[1]!];
+    const sent = (ops: DraftOperation[]) => {
+      const r = applyDraftOperations(rows, visible, ops, ctx);
+      return r.ok && r.touched.filter((t) => t.entry.uncertain && t.change !== "deleted").map((t) => t.entry.uncertainTicket);
+    };
+    expect(sent([update(1, input(YESTERDAY, "XY-9", 30, "Đổi"))])).toEqual(["SM-7"]);
+    expect(sent([del(1), add(input(TODAY, "SM-1", 60, "Viết lại"))])).toEqual(["SM-7"]);
   });
 
   it("update đổi ngày chạm cả hai ngày; dòng xếp cuối ngày đích; focusDate = ngày thao tác cuối", () => {

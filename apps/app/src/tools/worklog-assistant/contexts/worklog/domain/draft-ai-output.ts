@@ -1,5 +1,5 @@
 import { parseQuestionRequest, QUESTION_TYPES, type QuestionRequest } from "./chat-question.ts";
-import type { DraftEntryInput, DraftOperation } from "./draft-operation.ts";
+import type { AiDraftEntry, AiDraftOperation } from "./date-guess.ts";
 
 /** Loại câu trả lời của AI soạn nháp (095 D-4). */
 export const DRAFT_AI_KINDS = ["operations", "clarify", "off_topic", "question", "log_request"] as const;
@@ -11,7 +11,7 @@ export const MAX_AI_MESSAGE_LENGTH = 1000;
 const nullable = (type: string) => ({ type: [type, "null"] });
 
 /**
- * JSON Schema cố định của đầu ra AI (095 D-4, ADR-0046; 101 D-1 thêm khoá `question`): mọi khoá bắt buộc, giá trị có thể `null`, không
+ * JSON Schema cố định của đầu ra AI (095 D-4, ADR-0046; 101 D-1 thêm khoá `question`; 202 thêm `entry.dateQuote`): mọi khoá bắt buộc, giá trị có thể `null`, không
  * khoá thừa (hợp `output_config` của gateway). Provider không kiểm theo schema: `parseDraftAiOutput` kiểm lại.
  */
 export const DRAFT_AI_OUTPUT_SCHEMA = {
@@ -33,8 +33,10 @@ export const DRAFT_AI_OUTPUT_SCHEMA = {
           entry: {
             type: ["object", "null"],
             additionalProperties: false,
-            required: ["date", "logTicket", "workRef", "durationMinutes", "description"],
+            required: ["dateQuote", "date", "logTicket", "workRef", "durationMinutes", "description"],
             properties: {
+              // Trước `date`, để AI trích chữ rồi mới suy ra ngày (202).
+              dateQuote: nullable("string"),
               date: { type: "string" },
               logTicket: nullable("string"),
               workRef: nullable("string"),
@@ -64,7 +66,8 @@ export const DRAFT_AI_OUTPUT_SCHEMA = {
 export interface DraftAiOutput {
   readonly kind: DraftAiKind;
   readonly message: string;
-  readonly operations: readonly DraftOperation[];
+  /** Chưa chốt ngày: qua `resolveDraftDates` (202) rồi mới tới `applyDraftOperations`. */
+  readonly operations: readonly AiDraftOperation[];
   readonly question: QuestionRequest | null;
 }
 
@@ -74,14 +77,15 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isStringOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
 const isNumberOrNull = (v: unknown): v is number | null => v === null || (typeof v === "number" && Number.isFinite(v));
 
-function entryOf(v: unknown): DraftEntryInput | null {
+/** `dateQuote` vắng hoặc sai kiểu không làm hỏng lượt: coi như vắng, `resolveDraftDates` xếp ngày vào loại đoán (202 D-2). */
+function entryOf(v: unknown): AiDraftEntry | null {
   if (!isRecord(v)) return null;
-  const { date, logTicket, workRef, durationMinutes, description } = v;
+  const { date, dateQuote, logTicket, workRef, durationMinutes, description } = v;
   if (typeof date !== "string" || !isStringOrNull(logTicket) || !isStringOrNull(workRef) || !isNumberOrNull(durationMinutes) || typeof description !== "string") return null;
-  return { date, logTicket, workRef, durationMinutes, description };
+  return { date, ...(isStringOrNull(dateQuote) ? { dateQuote } : {}), logTicket, workRef, durationMinutes, description };
 }
 
-function operationOf(v: unknown): DraftOperation | null {
+function operationOf(v: unknown): AiDraftOperation | null {
   if (!isRecord(v) || !("entryId" in v) || !("entry" in v)) return null;
   const { op, entryId } = v;
   if (op === "add") {
@@ -119,7 +123,7 @@ export function parseDraftAiOutput(output: unknown): DraftAiOutputParse {
   if (kind === "question") return { ok: true, output: { kind, message: cleaned, operations: [], question: parseQuestionRequest(question) } };
   if (kind !== "operations") return { ok: true, output: { kind: kind as DraftAiKind, message: cleaned, operations: [], question: null } };
   if (!Array.isArray(operations)) return { ok: false, error: "bad_output" };
-  const ops: DraftOperation[] = [];
+  const ops: AiDraftOperation[] = [];
   for (const raw of operations) {
     const op = operationOf(raw);
     if (op === null) return { ok: false, error: "bad_output" };

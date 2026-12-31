@@ -68,7 +68,7 @@ function logBatchFixture() {
   const seed = (date: VnDate, rows: Partial<DraftEntryWrite>[], version = 1, owner: number = LB.MAI): number[] =>
     drafts.writeDays(
       owner,
-      [{ date, version, entries: rows.map((r) => ({ id: null, date, position: position++, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form sao-mai/web#12", ticketSource: "rules", aiOrigin: null, ...r })) }],
+      [{ date, version, entries: rows.map((r) => ({ id: null, date, position: position++, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form sao-mai/web#12", ticketSource: "rules", aiOrigin: null, dateGuessed: false, held: false, uncertain: false, ...r })) }],
       "2026-12-10T03:00:00.000Z",
     )[0] ?? [];
   return { ...f, fake, credentials, drafts, logged, unitOfWork, rules, setRules: (r: DraftRuleSet | null) => (holder.rules = r), connect, seed };
@@ -122,6 +122,16 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     expect(s.reads()).toBe(0);
   });
 
+  it("205: dòng đang giữ lại có held, không bị chặn; dòng khác không có khoá đó", async () => {
+    const s = setup();
+    await s.connect();
+    s.seed(LB.TODAY, [{ held: true }, { description: "Việc khác" }]);
+    const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.preview.lines.map((l) => ("held" in l ? l.held : null))).toEqual([true, null]);
+    expect(r.preview.lines[0]!.blocks).toEqual(r.preview.lines[1]!.blocks);
+  });
+
   it("AC-2: kiểm bằng code rồi readIssue tuần tự mỗi ticket một lần chỉ cho dòng chưa bị chặn; 404 → ticket_not_found; tóm tắt; không whoAmI", async () => {
     const s = setup();
     await s.connect();
@@ -164,6 +174,20 @@ describe("096 PreviewLogBatch (D-9, AC-12)", () => {
     expect(r.preview.lines[0]).toEqual({ entryId: ids[0], date: "2026-12-11", logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form sao-mai/web#12", ticketSource: "rules", issueSummary: "Sao Mai dev", startTime: "09:00", blocks: [], warnings: [], duplicates: [] });
     expect(r.preview.lines.map((l) => l.startTime)).toEqual(["09:00", "10:30", null, "11:00", null, "12:00", null]);
     expect(s.lines).toEqual(["[jira] ISSUE_CHECK by=7 tickets=4 result=ok ms=0"]);
+  });
+
+  it("203 AC-3, AC-4: dòng ngày đoán có dateGuessed, dòng ngày rõ không có khoá; không thành cảnh báo hay mã chặn", async () => {
+    const s = setup();
+    await s.connect();
+    s.seed(LB.TODAY, [{ dateGuessed: true }, {}, { dateGuessed: true, durationMinutes: null }]);
+    const r = await s.preview.preview(LB.MAI, [LB.TODAY]);
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    expect(r.preview.today).toBe(LB.TODAY);
+    expect(r.preview.lines.map((l) => [l.dateGuessed, "dateGuessed" in l, l.blocks, l.warnings])).toEqual([
+      [true, true, [], []],
+      [undefined, false, [], []],
+      [true, true, ["duration_missing"], []],
+    ]);
   });
 
   it("nhiều ngày: ngày không có dòng bị bỏ; dòng theo ngày rồi thứ tự nháp; không lộ aiOrigin, PAT, key/name Jira", async () => {
@@ -283,7 +307,7 @@ const jiraOf = (sm1: Jw[], sm2: Jw[] = []) => ({
 });
 /** Bản ghi đã log của tool (096) cho một worklog id. */
 function recordTool(s: ReturnType<typeof setup>, jiraWorklogId: string, comment: string, owner: number = LB.MAI) {
-  const batchId = s.logged.startBatch(owner, LB.NOW);
+  const batchId = s.logged.startBatch(owner, LB.NOW, "manual");
   s.logged.recordLogged({
     ownerUserId: owner,
     batchId,

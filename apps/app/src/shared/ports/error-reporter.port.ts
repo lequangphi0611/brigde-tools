@@ -12,7 +12,7 @@ export interface ErrorReport {
   readonly code: string;
   /** Lý do cụ thể, cũng `snake_case` (vd `timeout`). */
   readonly detail?: string | undefined;
-  /** Chỗ xảy ra. Vắng: route của request đang xử lý. Việc chạy nền phải khai. */
+  /** Chỗ xảy ra. Vắng: route của request đang xử lý. Việc chạy nền phải khai, hoặc chạy trong `within` của `createErrorWatch` (tự log, 206). */
   readonly source?: string;
   /** Người gặp lỗi; `null` = không của ai (việc nền của app). Vắng: người gọi của request đang xử lý. Việc chạy nền phải khai. */
   readonly userId?: number | null;

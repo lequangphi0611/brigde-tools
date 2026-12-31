@@ -1,7 +1,7 @@
 /**
  * Atlassian Document Format (ADF) của comment worklog Jira Cloud (102 D-7, 113 D-2). ADF chỉ được biết trong `infrastructure/jira-http/**`
  * (luật L17, 102 D-13): domain nhận chữ thuần. Ghi: `adfDocOf` (chữ → ADF). Đọc: `adfPlainTextOf` (ADF → chữ, rồi domain chuẩn hoá bằng
- * `worklogDescriptionOf`). Test harness chỉ import hai hàm này, không tự viết ADF.
+ * `worklogDescriptionOf`). `isRichAdf` (207): lần đọc có làm rơi gì không. Test harness chỉ import từ đây, không tự viết ADF.
  */
 
 /** Node ADF tối thiểu dùng cho comment worklog khi ghi (102 D-7). */
@@ -145,4 +145,29 @@ export function adfPlainTextOf(raw: unknown): string | null {
 export function withPlainTextComment(raw: unknown): unknown {
   if (!isNode(raw)) return raw;
   return { ...raw, comment: adfPlainTextOf(raw["comment"]) };
+}
+
+/** Khoá `attrs` Jira tự thêm, không phải nội dung người dùng viết. */
+const PLAIN_ATTRS: Readonly<Record<string, readonly string[]>> = { paragraph: ["localId"], text: ["localId"], hardBreak: ["localId", "text"] };
+
+const isPlainNode = (raw: unknown, type: string): raw is AdfNode => {
+  if (!isNode(raw) || raw["type"] !== type) return false;
+  const { attrs, marks } = raw as { attrs?: unknown; marks?: unknown };
+  if (marks !== undefined && !(Array.isArray(marks) && marks.length === 0)) return false;
+  return attrs === undefined || attrs === null || (isNode(attrs) && Object.keys(attrs).every((k) => PLAIN_ATTRS[type]?.includes(k)));
+};
+
+/**
+ * Comment ADF có thứ mà `adfPlainTextOf` bỏ hoặc làm phẳng (207): ảnh, ngày, thẻ link, định dạng, danh sách, khối lạ… Chỉ các đoạn gồm chữ trơn và xuống dòng,
+ * như `adfDocOf` ghi, mới là `false`. Không phải object (Server trả chuỗi, hoặc không có comment) → `false`. Thuần.
+ */
+export function isRichAdf(raw: unknown): boolean {
+  if (!isNode(raw)) return false;
+  const blocks = raw["content"];
+  if (raw["type"] !== "doc" || !Array.isArray(blocks)) return true;
+  return !blocks.every((block) => {
+    if (!isPlainNode(block, "paragraph")) return false;
+    const inlines = block["content"];
+    return inlines === undefined || (Array.isArray(inlines) && inlines.every((n) => isPlainNode(n, "text") || isPlainNode(n, "hardBreak")));
+  });
 }

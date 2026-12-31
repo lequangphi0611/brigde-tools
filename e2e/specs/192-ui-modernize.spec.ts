@@ -637,6 +637,22 @@ async function openChat(page: Page) {
   await expect(page.getByTestId("worklog-chat")).toHaveAttribute("data-state", "ready", T10);
   await expect(page.getByTestId("worklog-board-draft")).toBeVisible(T10);
 }
+/** 201 (D-7): dòng nháp mặc định ở dạng đọc; bấm bút thì mới có ô. Dòng đang mở thì thôi (bấm bút lần nữa là đóng). */
+async function openRow(row: Locator) {
+  if ((await row.getAttribute("data-mode")) !== "edit") await row.getByTestId("worklog-board-entry-edit").click();
+  await expect(row).toHaveAttribute("data-mode", "edit");
+}
+/** 201 (D-8): nháp tự lưu, không còn nút Lưu. */
+const saveState = (page: Page) => page.getByTestId("worklog-board-save-state");
+async function expectSaved(page: Page) {
+  await expect(saveState(page)).toHaveAttribute("data-state", "saved", T10);
+}
+/** App không phản hồi khi lưu nháp; trả hàm gỡ. */
+async function breakDraftSave(page: Page) {
+  const url = `**${API}/drafts/*`;
+  await page.route(url, (route) => (route.request().method() === "PUT" ? route.abort("connectionrefused") : route.fallback()));
+  return () => page.unroute(url);
+}
 async function addLine(page: Page, description: string) {
   await page.getByTestId("worklog-board-add").click();
   await field(entries(page).last(), "description").fill(description);
@@ -652,10 +668,12 @@ function logoutRequests(page: Page): string[] {
 
 // ---- AC-11: đăng xuất khi chưa lưu ----
 
-test("AC-11 Đăng xuất khi chưa lưu ở bảng nháp", async ({ page, context, baseURL, harness }) => {
+test("AC-11 Đăng xuất ở bảng nháp: chỉ hỏi khi lưu không được, lưu được thì lưu rồi đăng xuất", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
   await openChat(page);
+  const repair = await breakDraftSave(page);
   await addLine(page, "ログイン画面の修正");
+  await expect(saveState(page)).toHaveAttribute("data-state", "failed", T10);
   const sent = logoutRequests(page);
 
   await page.getByRole("button", { name: "Đăng xuất" }).click();
@@ -666,9 +684,20 @@ test("AC-11 Đăng xuất khi chưa lưu ở bảng nháp", async ({ page, conte
   await expect(page).toHaveURL(/\/worklog-assistant\/chat/);
   await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正");
   // Phiên còn: lưu được thay đổi đó.
-  await page.getByTestId("worklog-board-save").click();
-  await expect(page.getByTestId("worklog-board-saved")).toBeVisible(T10);
+  await repair();
+  await page.getByTestId("worklog-board-save-retry").click();
+  await expectSaved(page);
   expect(sent).toEqual([]);
+
+  // Lưu được: đăng xuất không hỏi, chữ vừa gõ đã được lưu.
+  await openRow(entries(page).first());
+  await field(entries(page).first(), "description").fill("ログイン画面の修正 (追記)");
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page.getByTestId("login-page")).toBeVisible(T10);
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await logInThroughForm(page, MAI);
+  await openChat(page);
+  await expect(entries(page).first().getByTestId("worklog-board-entry-description-text")).toHaveText("ログイン画面の修正 (追記)", T10);
 });
 
 test("AC-11 Đăng xuất khi chưa lưu ở Bộ rule", async ({ page, context, baseURL, harness }) => {
@@ -740,14 +769,14 @@ test("AC-28 Không còn ô Tham chiếu, không nhắc tham chiếu; sửa Descr
   await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "ログイン画面の修正" }]);
   await openChat(page);
   const line = entries(page).first();
+  await openRow(line);
   await expect(line.getByRole("textbox")).toHaveCount(3, T10); // Ticket log, Giờ, Description
   await expect(line).not.toContainText("sao-mai/web#12");
   await expect(line).not.toContainText("Description chưa có");
   await field(line, "description").fill("ログイン画面の修正 (確認済み)");
-  await page.getByTestId("worklog-board-save").click();
-  await expect(page.getByTestId("worklog-board-saved")).toBeVisible(T10);
+  await expectSaved(page);
   await page.reload();
-  await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正 (確認済み)", T10);
+  await expect(entries(page).first().getByTestId("worklog-board-entry-description-text")).toHaveText("ログイン画面の修正 (確認済み)", T10);
 });
 
 test("AC-29 Description không có tham chiếu vẫn log được", async ({ page, context, baseURL, harness }) => {
@@ -888,27 +917,42 @@ test("AC-11 AI trả lời lúc bảng nháp có thay đổi chưa lưu thì kh�
   await expect(page.getByTestId("worklog-chat-message").filter({ hasText: "Mình đã thêm 1 dòng." })).toBeVisible(T10);
   await settle(page);
   await expect(board(page)).toHaveAttribute("data-date", TODAY);
+  await expect(entries(page).first()).toHaveAttribute("data-mode", "edit");
   await expect(field(entries(page).first(), "description")).toHaveValue("入力中のメモ");
-  await expect(page.getByTestId("worklog-board-dirty")).toBeVisible();
+  // Ngày đang mở không bị AI đổi: hết chờ thì lưu tiếp.
+  await expectSaved(page);
+  const day = await (await page.request.get(`${API}/drafts?date=${TODAY}`)).json();
+  expect((day as { entries: Array<{ description: string }> }).entries.map((e) => e.description)).toEqual(["入力中のメモ"]);
 });
 
 // ---- B3, B6 ----
 
-test("B3 \"Huỷ thay đổi\" xong hoàn tác được", async ({ page, context, baseURL, harness }) => {
+test("B3 Xoá dòng nháp xong hoàn tác được", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
   await openChat(page);
   await addLine(page, "入力中のメモ");
-  await page.getByTestId("worklog-board-discard").click();
-  await expect(entries(page)).toHaveCount(0);
-  await expect(page.getByTestId("worklog-board")).toContainText("Đã huỷ thay đổi.");
-  await page.getByTestId("worklog-board-undo-discard").click();
-  await expect(field(entries(page).first(), "description")).toHaveValue("入力中のメモ");
-  await expect(page.getByTestId("worklog-board-dirty")).toBeVisible();
+  await page.getByTestId("worklog-board-entry-done").click();
+  await expectSaved(page);
+  const savedDescriptions = async () => {
+    const day = (await (await page.request.get(`${API}/drafts?date=${TODAY}`)).json()) as { entries: Array<{ description: string }> };
+    return day.entries.map((e) => e.description);
+  };
+  const remove = entries(page).first().getByTestId("worklog-board-entry-delete");
+  const undo = page.getByTestId("worklog-board-undo");
 
-  await page.getByTestId("worklog-board-discard").click();
-  await expect(page.getByTestId("worklog-board-undo-discard")).toBeVisible();
+  await remove.click();
+  await expect(entries(page)).toHaveCount(0);
+  await expect.poll(savedDescriptions, T10).toEqual([]);
+  await expect(undo).toHaveAccessibleName("Hoàn tác xoá dòng 1");
+  await undo.click();
+  await expect(entries(page).first().getByTestId("worklog-board-entry-description-text")).toHaveText("入力中のメモ");
+  await expect.poll(savedDescriptions, T10).toEqual(["入力中のメモ"]);
+  await expectSaved(page);
+
+  await remove.click();
+  await expect(undo).toBeVisible();
   await page.getByTestId("worklog-board-add").click();
-  await expect(page.getByTestId("worklog-board-undo-discard")).toHaveCount(0);
+  await expect(undo).toHaveCount(0);
 });
 
 // ---- AC-15, AC-16: Todo ----
@@ -1113,7 +1157,7 @@ for (const fails of [false, true]) {
   });
 }
 
-test("AC-14 \"log đi\" lúc bảng nháp chưa lưu thì không mở hộp log", async ({ page, context, baseURL, harness }) => {
+test("AC-14 \"log đi\" lúc bảng nháp chưa lưu thì lưu rồi mới mở hộp log", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
   await seedDraft(page.request, TODAY, [{ logTicket: "SM-1", durationMinutes: 60, description: "ログイン画面の修正" }]);
   await openChat(page);
@@ -1121,13 +1165,18 @@ test("AC-14 \"log đi\" lúc bảng nháp chưa lưu thì không mở hộp log"
   const release = await holdTurn(page);
   await chatInput(page).fill("log đi");
   await page.getByTestId("worklog-chat-send").click();
+  const order: string[] = [];
+  page.on("response", (r) => r.request().method() === "PUT" && new URL(r.url()).pathname === `${API}/drafts/${TODAY}` && order.push("saved"));
+  page.on("request", (r) => new URL(r.url()).pathname === `${API}/log-batch/preview` && order.push("preview"));
+  await openRow(entries(page).first());
   await field(entries(page).first(), "description").fill("ログイン画面の修正 (追記)");
   release();
 
-  await expect(page.getByTestId("worklog-board-log-hint")).toHaveAttribute("data-reason", "draft_dirty", T10);
-  await expect(page.getByTestId("worklog-chat-log-blocked")).toHaveText("Lưu hoặc huỷ thay đổi nháp trước khi log.");
-  await expect(logDialog(page)).toHaveCount(0);
-  await expect(field(entries(page).first(), "description")).toHaveValue("ログイン画面の修正 (追記)");
+  await expect(logDialog(page)).toHaveAttribute("data-state", "ready", T10);
+  expect(order.slice(0, 2), "lưu xong mới kiểm").toEqual(["saved", "preview"]);
+  await expect(page.getByTestId("worklog-chat-log-blocked")).toHaveCount(0);
+  const day = (await (await page.request.get(`${API}/drafts?date=${TODAY}`)).json()) as { entries: Array<{ description: string }> };
+  expect(day.entries.map((e) => e.description)).toEqual(["ログイン画面の修正 (追記)"]);
 });
 
 for (const list of [
@@ -1159,10 +1208,12 @@ for (const list of [
   });
 }
 
-test("AC-11 Đăng xuất khi chưa lưu, chọn rời trang: đăng xuất xong, không hỏi lần hai", async ({ page, context, baseURL, harness }) => {
+test("AC-11 Đăng xuất khi lưu không được, chọn rời trang: đăng xuất xong, không hỏi lần hai", async ({ page, context, baseURL, harness }) => {
   await asMai(harness, page, context, baseURL!);
   await openChat(page);
+  await breakDraftSave(page);
   await addLine(page, "ログイン画面の修正");
+  await expect(saveState(page)).toHaveAttribute("data-state", "failed", T10);
   const sent = logoutRequests(page);
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await leaveDialog(page).getByRole("button", { name: "Ở lại" }).click();
@@ -1225,6 +1276,7 @@ test("Lý do bị chặn của lần kiểm còn trên dòng nháp sau khi đón
   await expect(checkNote(line)).toContainText("Lần kiểm vừa rồi bị chặn:");
   await expect(checkNote(line)).toContainText("Thiếu description");
   await expect(checkNote(entries(page).nth(1))).toHaveCount(0);
+  await openRow(line);
   const id = await checkNote(line).getAttribute("id");
   await expect(field(line, "description")).toHaveAttribute("aria-describedby", new RegExp(id!));
 
@@ -1245,6 +1297,7 @@ test("Màn hẹp: \"Sửa nháp\" tới thẳng khối Nháp, \"Soạn log\" v�
   await expect(heading).toBeFocused(T10);
   await expect(heading).toBeInViewport();
   const second = entries(page).nth(1);
+  await openRow(second);
   for (const [name, label] of [["ticket", "Ticket log"], ["duration", "Giờ"]] as const) {
     const shown = await field(second, name).evaluate((el) => getComputedStyle(el.parentElement!, "::before").content);
     expect(shown).toContain(label);

@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn thấy tiêu đề của từng ticket ngay cạnh mã trên bảng nháp; ticket nào có nhiều dòng thì được ghi rõ số dòng và tổng giờ."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Mỗi dòng nháp giờ hiện gọn để đọc; bấm nút bút \"Sửa dòng\" là sửa ngay tại chỗ dòng đó, không chuyển trang."
+    },
+    {
+      "tool": "worklog-assistant",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Nháp tự lưu sau khi bạn ngừng gõ; nếu xoá hoặc sửa nhầm dòng, bạn bấm \"Hoàn tác\" để lấy lại dòng đó."
+    }
+  ]
+}

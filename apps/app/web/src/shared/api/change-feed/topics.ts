@@ -31,7 +31,8 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   "admin.invites": [["admin", "invites"], ["admin", "grantable-tools"]],
   "admin.aiSettings": [["admin", "ai-settings"]],
   // 092: chỉ query nhắc (đọc bộ nhớ server). Query trang ngày/lịch (đọc Jira) để tắt nên không bao giờ nằm ở đây.
-  "worklog-assistant.reminder": [["worklog-assistant", "reminder"]],
+  // 205: và lịch tự log (đọc DB). Nhìn trước ở bảng nháp có thể đọc Jira nên không nằm ở đây: lịch tải lại thì bảng gọi lại không `check`.
+  "worklog-assistant.reminder": [["worklog-assistant", "reminder"], ["worklog-assistant", "auto-log-schedule"]],
   // 145: bảng việc của chính người xem (server chỉ phát tới họ). 196: và số ở menu (query tắt ở `/todo` nên không sinh request ở đó).
   "todo.board": [["todo", "board"], ["todo", "today-count"]],
   // 176f: memo của chính người xem đổi trạng thái hay tiến độ (server chỉ phát tới chủ memo). Danh sách channel (hỏi Slack) không tải lại.
@@ -48,6 +49,8 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
  */
 const REREAD_AFTER_IN_FLIGHT: readonly QueryKey[] = [
   ["worklog-assistant", "reminder"],
+  // 205: tín hiệu của lần lưu, lần giữ tới lúc lịch đang tải thì bảng nháp không biết phải kiểm lại.
+  ["worklog-assistant", "auto-log-schedule"],
   // 145: hai tab cùng ghi, tín hiệu tới lúc bảng đang tải bị gộp mất việc của tab kia.
   ["todo", "board"],
   // 196: cùng lý do; câu đếm đang chạy có thể đã được trả lời trước lần ghi của tab kia.

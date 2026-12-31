@@ -406,8 +406,8 @@ test("AC-1 Chưa có key riêng: tool AI chạy bằng key chung của app", asy
   await expect(page.getByTestId("worklog-chat-message").nth(1)).toContainText(OPS_MESSAGE);
   const entries = page.getByTestId("worklog-board-entry");
   await expect(entries).toHaveCount(1, T10);
-  await expect(entries.nth(0).getByTestId("worklog-board-entry-ticket")).toHaveValue("SM-1");
-  await expect(entries.nth(0).getByTestId("worklog-board-entry-description")).toHaveValue("Sửa form đăng nhập");
+  await expect(entries.nth(0).getByTestId("worklog-board-entry-ticket-text")).toHaveText("SM-1");
+  await expect(entries.nth(0).getByTestId("worklog-board-entry-description-text")).toHaveText("Sửa form đăng nhập");
   const drafts = await send(page.request, "GET", `${DRAFTS_API}?date=${TODAY}`);
   expectStatus(drafts, 200, "GET /drafts");
   expect(drafts.json).toEqual({
