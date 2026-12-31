@@ -499,6 +499,10 @@ export interface SeedMachineReading {
 
 /** 223: cách chọn người nhận khi test gửi tin; `people` theo username (harness đổi sang id). */
 export type SeedMessageTo = { kind: "people"; usernames: string[] } | { kind: "tool"; tool: string } | { kind: "everyone" };
+/** 234: việc một tin nói tới, đúng dạng `about` của `POST /api/admin/messages`. `to: null` = lúc gửi vẫn đang hỏng. */
+export type SeedAbout =
+  | { kind: "outage"; service: "github" | "jira" | "slack" | "ai"; from: string; to: string | null }
+  | { kind: "error"; tool: string; code: string };
 export interface SentMessageRow {
   id: number;
   level: "info" | "important";
@@ -506,6 +510,8 @@ export interface SentMessageRow {
   recipients: number;
   read: number;
   recalled: { at: string; by: string | null } | null;
+  /** 234: việc tin nói tới; tin thường là `null`. */
+  about: SeedAbout | null;
 }
 
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
@@ -1079,16 +1085,16 @@ export class Harness {
     return res.json() as Promise<T>;
   }
   /** Id của một tài khoản chưa khoá, khác `fake-user` (lấy từ danh sách người gửi được). */
-  async userIdOf(username: string): Promise<number> {
-    const { people } = await this.messagingCall<{ people: Array<{ userId: number; username: string }> }>("fake-user", "GET", "/api/admin/messages/audiences");
+  async userIdOf(username: string, asAdmin = "fake-user"): Promise<number> {
+    const { people } = await this.messagingCall<{ people: Array<{ userId: number; username: string }> }>(asAdmin, "GET", "/api/admin/messages/audiences");
     const found = people.find((p) => p.username === username);
     if (!found) throw new Error(`không có tài khoản gửi được tên ${username}`);
     return found.userId;
   }
   /** Gửi tin thật bằng admin `from` (mặc định `fake-user`); trả id tin. */
-  async sendMessage(input: { to: SeedMessageTo; level: "info" | "important"; body: string }, from = "fake-user"): Promise<number> {
+  async sendMessage(input: { to: SeedMessageTo; level: "info" | "important"; body: string; about?: SeedAbout }, from = "fake-user"): Promise<number> {
     const to = input.to.kind === "people" ? { kind: "people", userIds: await Promise.all(input.to.usernames.map((u) => this.userIdOf(u))) } : input.to;
-    const { message } = await this.messagingCall<{ message: SentMessageRow }>(from, "POST", "/api/admin/messages", { to, level: input.level, body: input.body });
+    const { message } = await this.messagingCall<{ message: SentMessageRow }>(from, "POST", "/api/admin/messages", { to, level: input.level, body: input.body, ...(input.about ? { about: input.about } : {}) });
     return message.id;
   }
   /** Người nhận `username` bấm "Đã hiểu" tin quan trọng `id`. */

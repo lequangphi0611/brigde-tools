@@ -275,6 +275,11 @@ Câu khuyên theo cùng luật và copy với trang Lỗi; báo hết thì câu 
 - Trạng thái luôn có chữ, icon `aria-hidden`; ô chọn là `label` thật, gợi ý nối bằng `aria-describedby`; viền focus trên nền hồng dùng `--nav-alert-ink`. State đang tải, lỗi, trống của các trang không đổi.
 - CSS mới chỉ có `.told` (Vận hành) và `.severeBox` (Sidebar); còn lại dùng lại lớp có sẵn.
 
+### Làm rõ ở bước 3
+- Một người kẹt hai mã, mới hỏi một: trang Lỗi vẫn còn `Nên hỏi thăm {tên}.` cho tới khi mọi dòng lặp lại của họ đều đã hỏi.
+- Cần xử lý, một người kẹt: câu "Đã hỏi…" nằm ở `attention-item-todo`. Testid `nav-severe` đặt trên chính thẻ link.
+- Danh sách tên: chỉ người còn cần báo mới có "(chưa báo)"; tài khoản khoá và chính mình thì không.
+
 ## Hiệu năng
 - Cỡ dữ liệu: đọc tin có kèm việc của 7 ngày và người nhận của chúng; vài tin mỗi tuần, mỗi tin tối đa vài chục người.
 - Mở màn hoặc bấm nút phát bao nhiêu request: không thêm request nào. Mỗi lần đọc sổ lỗi thêm một truy vấn tin, và một truy vấn người nhận cho mỗi tin có kèm việc.
@@ -304,3 +309,4 @@ Không.
 | 5 Verify phần b | 2026-12-31 | Tại chỗ: typecheck, unit, khoá e2e, kiểm migration xanh; hai test `github-check` hết giờ khi máy chạy nhiều việc cùng lúc, chạy riêng thì xanh. e2e do CI của PR #60 chạy |
 | User duyệt | 2026-12-31 | Giữ nguyên cả 7 điểm orchestrator tự chốt của story này (danh sách ở `.claude/campaigns/app-operations.md`, "User đã duyệt") |
 | 2 Design | 2026-12-31 | Designer dựng canvas https://claude.ai/artifact/RfxDqZQWdCfnQKDfbkEWJe (21 artboard). GATE 2 tự duyệt theo quyền uỷ, xem "Quyết ở GATE 2" |
+| 3 Khoá hành vi | 2026-12-31 | `e2e-writer`: 20 test, orchestrator tự chạy lại: đỏ hết vì chưa có giao diện. Không spec cũ nào đổi. GATE 3 tự duyệt theo quyền uỷ, đã khoá |
