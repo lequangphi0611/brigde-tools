@@ -1,5 +1,6 @@
 /** Ba câu đầu trang Tốc độ (226, mục UI "Câu chính", "Câu nên làm gì", "Câu mời thêm người"). */
-import { joinNames, recipientsOf } from "../errors/errors-logic.ts";
+import { joinNames } from "../errors/people.ts";
+import { tellText, toldState } from "../told.ts";
 import type { SpeedOverviewDto } from "./api.ts";
 import { gbText, measuredText, numberText } from "./format.ts";
 import { speedCopy as copy } from "./speed-copy.ts";
@@ -27,17 +28,18 @@ export function headlineText(data: SpeedOverviewDto, toolName: ToolName): string
 }
 
 /** `null`: không có gì nên làm, ẩn câu. */
-export function adviceText({ services, queue }: SpeedOverviewDto, viewer: string | null): string | null {
+export function adviceText({ services, queue, today }: SpeedOverviewDto, viewer: string | null): string | null {
   const text = copy.advice;
   const sentences: string[] = [];
   if (services.filter((s) => s.attention).length >= 2) sentences.push(text.network);
   const hit = services.flatMap(({ service, outage }) => {
     if (outage === null || outage.directPeople < 2) return [];
-    const count = recipientsOf(outage.people, viewer).length;
-    return count === 0 ? [] : [{ name: copy.services[service], count }];
+    const state = toldState(outage.people, outage.told, viewer, today);
+    const count = state.pending.length;
+    return count === 0 ? [] : [{ service: copy.services[service], count, partial: state.told > 0 }];
   });
-  if (hit.length === 1) sentences.push(text.tellOne(hit[0]!.count, hit[0]!.name));
-  else if (hit.length > 1) sentences.push(text.tellMany(joinNames(hit.map((h) => h.name))));
+  const tell = tellText(hit);
+  if (tell !== null) sentences.push(tell);
   const broken = queue.failed - queue.failedOwnKey;
   if (broken > 0 && queue.later === 0) sentences.push(text.failed(numberText(broken)));
   return sentences.length === 0 ? null : sentences.join(" ");

@@ -18,6 +18,8 @@
 .name { font-weight: 400; }
 .toolLabel { display: none; color: var(--ink-muted); }
 .value { display: block; min-width: 0; }
+/* Dòng "đã báo" (234): một hàng riêng trên nút và link. */
+.told { width: 100%; }
 
 /* Nút chép (223). Dòng báo còn rỗng không chiếm thêm một khoảng cách (vẫn ở trong cây để trình đọc màn hình nghe). */
 .copyStatus:empty { margin-left: calc(-1 * var(--space-2)); }

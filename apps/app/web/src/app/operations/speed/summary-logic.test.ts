@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adviceText, capacityText, headlineText, lagText } from "./summary-logic.ts";
 import type { SpeedOverviewDto } from "./api.ts";
 import { appDays, GB, outage, overview, period, person, queue, queueDays, route, service, serviceDays, earlier, unread } from "./test-data.ts";
+const at = (time: string) => new Date(`2026-12-30T${time}:00+07:00`).toISOString();
 
 const headline = (data: SpeedOverviewDto) => headlineText(data, (id) => (id === "worklog-assistant" ? "Worklog Assistant" : id));
 const noRequests = appDays(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, { requests: 0, slow: 0, percent: null }])));
@@ -123,5 +124,16 @@ describe("câu mời thêm người: dòng đúng đầu tiên", () => {
     expect(of({ cpuUsualPercent: 80 })).toContain("Chưa nên mời thêm người: CPU thường lên 80%.");
     expect(of({ ramBytes: 14.4 * GB })).toContain("RAM lên 14,4 GB trên 16 GB");
     expect(of({ ramBytes: 14.3 * GB, cpuUsualPercent: 79, diskFreeBytes: 5 * GB })).toContain("Máy còn chỗ");
+  });
+});
+
+describe("câu khuyên khi đã báo (234)", () => {
+  const hit = (name: string, id: number, toldAt: string | null = null) => ({ ...person(name, id), toldAt });
+  const told = [{ messageId: 1, sentAt: at("17:00"), sentBy: "sep", recipients: 1 }];
+  const of = (...people: ReturnType<typeof hit>[]) => overview({ services: [service({ outage: outage({ people, told }) })] });
+
+  it("báo một phần nói còn bao nhiêu; báo hết thì ẩn", () => {
+    expect(adviceText(of(hit("an", 1, at("17:00")), hit("binh", 2)), "admin")).toBe("Còn 1 người bị Jira ảnh hưởng chưa được báo.");
+    expect(adviceText(of(hit("an", 1, at("17:00"))), "admin")).toBeNull();
   });
 });

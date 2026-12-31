@@ -1,6 +1,6 @@
 /** Đã báo ai, lúc nào (234, mục UI): luật chung của trang Cần xử lý, Lỗi, Tốc độ và trang lỗi của một người. Thuần. */
 import type { AffectedPersonDto, OutageDto, ToldDto } from "./errors/api.ts";
-import { joinNames, recipientsOf } from "./errors/errors-logic.ts";
+import { joinNames, recipientsOf } from "./errors/people.ts";
 import { clockText } from "./errors/time-text.ts";
 
 export const toldCopy = {

@@ -4,9 +4,10 @@ import { More } from "../../../shared/ui/More.tsx";
 import { CopyButton } from "../CopyButton.tsx";
 import { messagePrefillState } from "../messages/prefill.ts";
 import ops from "../Operations.module.css";
+import { reportAria, reportLabel, toldCopy } from "../told.ts";
 import type { ErrorOverviewDto, SourceErrorsDto } from "./api.ts";
 import { errorsCopy } from "./errors-copy.ts";
-import { appCopyText, codeEntry, isService, placeName, recipientsOf, sourceLines } from "./errors-logic.ts";
+import { appCopyText, codeEntry, isService, placeName, sourceLines, sourceTold } from "./errors-logic.ts";
 import styles from "./Errors.module.css";
 import { outageMessage } from "./message-body.ts";
 import { toolName } from "./tool-name.ts";
@@ -86,7 +87,7 @@ function Row({ source, overview, viewer }: { readonly source: SourceErrorsDto; r
           </div>
           <Report source={source} overview={overview} viewer={viewer} />
           <div className={styles.mores}>
-            <People source={source} viewer={viewer} />
+            <People source={source} overview={overview} viewer={viewer} />
             <Codes source={source} today={overview.today} />
           </div>
         </div>
@@ -95,29 +96,41 @@ function Row({ source, overview, viewer }: { readonly source: SourceErrorsDto; r
   );
 }
 
-/** "Báo N người": chỉ khi hệ đó có sự cố trong hôm nay và còn người nhận. */
+/** Dòng "đã báo" và nút "Báo N người": chỉ khi hệ đó có sự cố trong hôm nay. Báo hết thì không còn nút. */
 function Report({ source, overview, viewer }: { readonly source: SourceErrorsDto; readonly overview: ErrorOverviewDto; readonly viewer: string | null }) {
   const navigate = useNavigate();
   const service = source.source;
-  if (!isService(service)) return null;
+  const state = sourceTold(source, overview, viewer);
+  if (!isService(service) || state === null) return null;
   const outages = overview.outages.filter((o) => o.service === service);
-  const people = recipientsOf(source.people, viewer);
-  if (outages.length === 0 || people.length === 0) return null;
+  const { pending: people, told, line } = state;
   const report = (): void => {
     const suggested = outageMessage(service, outages, overview.today, [...new Set(source.errors.map((e) => placeName(e.tool, toolName)))]);
     void navigate({ to: "/admin/messages", state: messagePrefillState({ people, ...suggested, level: "important" }) as never });
   };
   return (
-    <div>
-      <Button data-testid="errors-message" data-source={service} aria-label={copy.reportLabel(people.length, errorsCopy.services[service])} onClick={report}>
-        {copy.report(people.length)}
-      </Button>
-    </div>
+    <>
+      {line !== null ? (
+        <p className={`${ops.told} t-meta`} data-testid="errors-told">
+          {line}
+        </p>
+      ) : null}
+      {people.length > 0 ? (
+        <div>
+          <Button data-testid="errors-message" data-source={service} aria-label={reportAria(people.length, errorsCopy.services[service], told > 0)} onClick={report}>
+            {reportLabel(people.length, told > 0)}
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 
-function People({ source, viewer }: { readonly source: SourceErrorsDto; readonly viewer: string | null }) {
+function People({ source, overview, viewer }: { readonly source: SourceErrorsDto; readonly overview: ErrorOverviewDto; readonly viewer: string | null }) {
   if (source.people.length === 0) return null;
+  const state = sourceTold(source, overview, viewer);
+  // Chỉ khi báo một phần mới đánh dấu người còn cần báo.
+  const pending = new Set(state !== null && state.told > 0 ? state.pending.map((p) => p.userId) : []);
   return (
     <More summary={copy.showPeople(source.people.length)} testId="errors-people-toggle">
       <ul className={styles.plain} data-testid="errors-people">
@@ -128,6 +141,7 @@ function People({ source, viewer }: { readonly source: SourceErrorsDto; readonly
             </Link>
             {p.username === viewer ? ` ${copy.you}` : null}
             {p.locked ? ` ${copy.locked}` : null}
+            {pending.has(p.userId) ? ` ${toldCopy.notTold}` : null}
           </li>
         ))}
       </ul>

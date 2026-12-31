@@ -1,8 +1,8 @@
 /** Từng chỗ: huy hiệu, chữ, nút, thứ tự (226, mục UI "Từng chỗ"). */
 import type { StatusTone } from "../../../shared/ui/StatusBadge.tsx";
 import type { Service } from "../errors/api.ts";
-import { recipientsOf } from "../errors/errors-logic.ts";
 import { clockText } from "../errors/time-text.ts";
+import { toldState } from "../told.ts";
 import type { ServiceDto, SpeedOverviewDto } from "./api.ts";
 import { appChart, queueChart, serviceChart, type Chart } from "./chart-logic.ts";
 import { measuredText, numberText, percentText, queueWaitText } from "./format.ts";
@@ -28,7 +28,9 @@ export interface PlaceView {
   /** `null`: 7 ngày qua chưa có số đo. */
   readonly chart: Chart | null;
   /** Người nhận của nút "Báo N người"; `null` thì không có nút. */
-  readonly message: { readonly service: Service; readonly people: ReadonlyArray<{ readonly userId: number; readonly username: string }> } | null;
+  readonly message: { readonly service: Service; readonly people: ReadonlyArray<{ readonly userId: number; readonly username: string }>; readonly partial: boolean } | null;
+  /** Dòng "đã báo" (234), đứng trên nút và link. */
+  readonly told?: string | null;
   readonly errorsLink: boolean;
   readonly queueLink: boolean;
 }
@@ -72,14 +74,16 @@ function servicePlace(service: ServiceDto, data: SpeedOverviewDto, viewer: strin
   if (now.limited > 0) lines.push({ text: text.limited(numberText(now.limited), name) });
   const slower = slowerThanUsual(service);
   if (slower !== null) lines.push({ text: text.slower(measuredText(slower.now), measuredText(slower.usual)) });
-  const people = outage === null ? [] : recipientsOf(outage.people, viewer);
+  const state = outage === null ? null : toldState(outage.people, outage.told, viewer, data.today);
+  const people = state?.pending ?? [];
+  const told = state?.told ?? 0;
   if (outage !== null) {
     const since = text.ongoing(at(outage.from), at(outage.to));
     if (outage.people.length === 0) lines.push({ text: since }, { text: text.backgroundOnly });
     else {
       const self = outage.people.some((p) => p.username === viewer);
       const locked = outage.people.filter((p) => p.locked && p.username !== viewer).length;
-      lines.push({ text: [since, text.people(outage.people.length, self, locked), ...(people.length === 0 ? [text.noOneElse] : [])].join(" ") });
+      lines.push({ text: [since, text.people(outage.people.length, self, locked), ...(people.length === 0 && told === 0 ? [text.noOneElse] : [])].join(" ") });
     }
   } else if (service.over) lines.push({ text: text.noOutage });
   if (service.over) {
@@ -94,7 +98,8 @@ function servicePlace(service: ServiceDto, data: SpeedOverviewDto, viewer: strin
     ...serviceBadge(service),
     lines,
     chart: serviceChart(service, data.thresholds),
-    message: people.length === 0 ? null : { service: id, people },
+    message: people.length === 0 ? null : { service: id, people, partial: told > 0 },
+    told: state?.line ?? null,
     errorsLink: outage !== null,
     queueLink: false,
   };

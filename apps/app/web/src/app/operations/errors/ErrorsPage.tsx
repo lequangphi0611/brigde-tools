@@ -64,7 +64,7 @@ function Overview({ overview, refreshError }: { readonly overview: ErrorOverview
           </Notice>
         ) : null}
       </div>
-      {overview.total > 0 ? <RepeatedBlock rows={overview.repeated} /> : null}
+      {overview.total > 0 ? <RepeatedBlock rows={overview.repeated} today={overview.today} /> : null}
       {overview.sources.length > 0 ? <SourcesBlock overview={overview} viewer={viewer} /> : null}
       {overview.weekTotal > 0 ? <HoursBlock days={overview.hours} /> : null}
     </div>

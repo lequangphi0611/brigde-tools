@@ -13,7 +13,7 @@ import { errorsCopy } from "./errors-copy.ts";
 import styles from "./Errors.module.css";
 import { LoadState } from "./LoadState.tsx";
 import { personMessage } from "./message-body.ts";
-import { canMessage, personAdvice, personGroups, personSummary, personTitle, type PersonGroup } from "./person-logic.ts";
+import { bandText, canMessage, personAdvice, personGroups, personSummary, personTitle, type PersonGroup } from "./person-logic.ts";
 import { rememberViewed } from "./return-focus.ts";
 import { clockText, timeOf } from "./time-text.ts";
 import { toolName } from "./tool-name.ts";
@@ -141,7 +141,7 @@ function Person({ data, refreshError }: { readonly data: PersonErrorsDto; readon
               </tr>
             </thead>
             {groups.map((group, i) => (
-              <Group key={i} group={group} today={data.today} label={withOutage} />
+              <Group key={i} group={group} data={data} label={withOutage} />
             ))}
           </table>
         </section>
@@ -151,16 +151,16 @@ function Person({ data, refreshError }: { readonly data: PersonErrorsDto; readon
 }
 
 /** Một dải (sự cố, hoặc "không trùng" khi trang có sự cố) và các dòng dưới nó. */
-function Group({ group, today, label }: { readonly group: PersonGroup; readonly today: string; readonly label: boolean }) {
+function Group({ group, data, label }: { readonly group: PersonGroup; readonly data: PersonErrorsDto; readonly label: boolean }) {
   const { outage, rows } = group;
-  const at = (iso: string): string => clockText(iso, today);
+  const at = (iso: string): string => clockText(iso, data.today);
   return (
     <tbody className="t-body" {...(outage ? { "data-testid": "person-errors-group", "data-service": outage.service } : {})}>
       {outage !== null ? (
         <tr>
           <th scope="colgroup" colSpan={3} className={styles.band}>
             {(outage.ongoing ? copy.bandOngoing : copy.bandPast)(errorsCopy.services[outage.service], at(outage.from), at(outage.to))}
-            <span className={`${ops.block} ${ops.name} t-meta`}>{copy.bandPeople(outage.people.length)}</span>
+            <span className={`${ops.block} ${ops.name} t-meta`}>{bandText(outage, data)}</span>
           </th>
         </tr>
       ) : label ? (

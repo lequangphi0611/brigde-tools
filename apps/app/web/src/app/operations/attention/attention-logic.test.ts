@@ -270,3 +270,41 @@ describe("chưa bắt đầu và lâu không dùng", () => {
     expect(links(notStarted("a"))).toEqual([["Mở trang Mức sử dụng", "/admin/usage"]]);
   });
 });
+
+describe("đã báo, đã hỏi (234)", () => {
+  const hit = (name: string, toldAt: string | null = at("17:00"), locked = false) => ({ ...person(name, locked), toldAt });
+  const told = [{ messageId: 1, sentAt: at("17:00"), sentBy: "sep", recipients: 2 }];
+  const of = (people: ReturnType<typeof hit>[], over: Parameters<typeof service>[0] = {}) => row(service({ ...over, outageOver: { people, told, ...over.outageOver } }));
+  const all = [hit("an"), hit("binh")];
+
+  it("báo một phần: câu còn lại, nút còn lại, kể cả khi mới một người gặp", () => {
+    const view = of([hit("an"), hit("binh", null)], { outageOver: { directPeople: 1 } });
+    expect(view.todo).toBe("Còn 1 người chưa được báo, nên báo nốt để họ biết không phải lỗi của mình.");
+    expect(view.told).toBe("sep đã báo 1 người lúc 17:00.");
+    expect(view.report).toMatchObject({ partial: true, people: [{ username: "binh" }] });
+  });
+  it("báo hết: hệ thường, AI, và nguyên nhân có chỗ sửa riêng", () => {
+    expect(of(all).todo).toBe("Thử mở Jira trên máy chạy app. Không vào được thì do Jira hoặc do mạng.");
+    expect(of(all, { service: "ai" }).todo).toBe("Xem nguyên nhân ở trang Lỗi.");
+    expect(of(all, { service: "ai", outageOver: { codes: [{ code: "ai_failed:key_rejected", count: 1 }] } }).todo).toBe("Key AI chung bị từ chối hoặc thiếu quyền: kiểm tra hay thay key ở Cài đặt AI.");
+    expect(of(all).report).toBeNull();
+    expect(of(all).why).not.toContain("Không có ai khác để báo.");
+  });
+
+  const who = (name: string, toldAt: string | null, locked = false) => ({ person: { ...person(name, locked), toldAt }, count: 5, firstAt: at("09:00"), lastAt: at("09:10"), toldAt });
+  const stuck = (people: ReturnType<typeof who>[], others: string[] = []): AttentionItemDto => ({
+    id: "stuck", kind: "stuck", level: "look", tool: "worklog-assistant", code: "jira_check_failed:unauthorized", people, others: others.map((n) => person(n)),
+  });
+
+  it("một người kẹt đã hỏi; sau đó vẫn gặp thì nói vậy", () => {
+    expect(row(stuck([who("hoa", at("10:05"))])).todo).toBe("Đã hỏi hoa lúc 10:05. Chưa thấy trả lời thì nhắn qua chat.");
+    expect(row(stuck([who("hoa", at("10:05"))])).why).not.toContain("đã hỏi");
+    expect(row(stuck([who("hoa", at("09:05"))])).todo).toBe("Đã hỏi hoa lúc 09:05, sau đó vẫn gặp. Chưa thấy trả lời thì nhắn qua chat.");
+  });
+  it("nhiều người: dòng phụ ghi ai đã hỏi; chính mình và người khoá giữ câu cũ", () => {
+    const why = row(stuck([who("hoa", at("10:05")), who("an", null), who(ME, at("10:05"))])).why;
+    expect(why).toContain("hoa 5 lần, lần cuối lúc 09:10, đã hỏi lúc 10:05; an 5 lần, lần cuối lúc 09:10; quan-tri (bạn) 5 lần, lần cuối lúc 09:10.");
+    expect(row(stuck([who("hoa", at("10:05"), true)])).todo).toBe("Tài khoản này đang khoá nên không nhận được tin.");
+    expect(row(stuck([who("hoa", at("10:05"))], ["an"])).why).toContain("lần cuối lúc 09:10, đã hỏi lúc 10:05.");
+  });
+});

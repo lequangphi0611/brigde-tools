@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import ops from "../Operations.module.css";
+import { askedText } from "../told.ts";
 import type { RepeatedErrorDto } from "./api.ts";
 import { codeLabel } from "./code-labels.ts";
 import { errorsCopy } from "./errors-copy.ts";
@@ -14,7 +15,7 @@ const copy = errorsCopy.repeated;
 const SHOWN = 10;
 
 /** Ai gặp đi gặp lại một lỗi trong hôm nay. */
-export function RepeatedBlock({ rows }: { readonly rows: readonly RepeatedErrorDto[] }) {
+export function RepeatedBlock({ rows, today }: { readonly rows: readonly RepeatedErrorDto[]; readonly today: string }) {
   const [all, setAll] = useState(false);
   return (
     <section className={ops.section} data-testid="errors-repeated" aria-labelledby="errors-repeated-heading">
@@ -45,7 +46,7 @@ export function RepeatedBlock({ rows }: { readonly rows: readonly RepeatedErrorD
           </thead>
           <tbody className="t-body">
             {(all ? rows : rows.slice(0, SHOWN)).map((row) => (
-              <Row key={`${row.person.userId} ${row.tool} ${row.kind} ${row.code}`} row={row} />
+              <Row key={`${row.person.userId} ${row.tool} ${row.kind} ${row.code}`} row={row} today={today} />
             ))}
           </tbody>
         </table>
@@ -61,10 +62,11 @@ export function RepeatedBlock({ rows }: { readonly rows: readonly RepeatedErrorD
   );
 }
 
-function Row({ row }: { readonly row: RepeatedErrorDto }) {
+function Row({ row, today }: { readonly row: RepeatedErrorDto; readonly today: string }) {
   const { person, code } = row;
   const reason = reasonOf(row);
   const label = codeLabel(code, row.kind, row.tool);
+  const asked = askedText(row.toldAt, row.lastAt, today);
   return (
     <tr data-testid="errors-repeated-row" data-user-id={person.userId} data-code={code}>
       <th scope="row" className={`${ops.name} t-body-strong`}>
@@ -79,6 +81,11 @@ function Row({ row }: { readonly row: RepeatedErrorDto }) {
         <span className={ops.value}>
           {label === null ? <span className="t-code">{code}</span> : label}
           <span className={`${ops.block} ${ops.muted} t-meta`}>{copy.times(row.count, timeOf(row.lastAt))}</span>
+          {asked !== null ? (
+            <span className={`${ops.block} t-meta`} data-testid="errors-repeated-told">
+              {asked}
+            </span>
+          ) : null}
         </span>
       </td>
       <td className={ops.cell}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { outageMessage, personMessage } from "./message-body.ts";
-import { canMessage, personAdvice, personGroups, personSummary, personTitle } from "./person-logic.ts";
+import { bandText, canMessage, personAdvice, personGroups, personSummary, personTitle } from "./person-logic.ts";
 import { at, outage, personErrors, row, toolName, who, TODAY } from "./test-data.ts";
 
 const HELLO = "Chào bạn, ";
@@ -236,5 +236,53 @@ describe("việc tin nói tới đi theo đúng câu chữ (234)", () => {
     const message = personMessage(personErrors(rows, { told }), toolName)!;
     expect(message.about).toEqual({ kind: "error", tool: "worklog-assistant", code: "worklog_refused:not_found" });
     expect(message.body).toContain('"Jira không tìm thấy ticket" 3 lần');
+  });
+});
+
+describe("trang một người khi đã hỏi, đã báo (234)", () => {
+  const TOKEN = "jira_check_failed:unauthorized";
+  const ask = (over: { sentBy?: string | null; code?: string; time?: string; day?: string } = {}) => ({
+    messageId: 1, sentAt: at(over.time ?? "17:00", over.day), sentBy: over.sentBy === undefined ? "sep" : over.sentBy, recipients: 1, tool: "worklog-assistant", code: over.code ?? TOKEN,
+  });
+  const advice = (rows: Parameters<typeof personErrors>[0], told: ReturnType<typeof ask>[], over: Parameters<typeof personErrors>[1] = {}) => personAdvice(personErrors(rows, { told, ...over }), "admin", toolName);
+  const token = row({ outage: null, count: 5 });
+  const ticket = (count: number) => row({ outage: null, code: "worklog_refused:not_found", count });
+
+  it("ai hỏi: mình, người khác, không rõ; sau đó vẫn gặp thì nói thêm", () => {
+    expect(advice([token], [ask({ sentBy: "admin" })])).toEqual(["Bạn đã hỏi hoa lúc 17:00 về lỗi “Jira không nhận token”."]);
+    expect(advice([token], [ask({ sentBy: null })])).toEqual(["Đã hỏi hoa lúc 17:00 về lỗi “Jira không nhận token”."]);
+    expect(advice([token], [ask({ time: "10:05" })])).toEqual(["sep đã hỏi hoa lúc 10:05 về lỗi “Jira không nhận token”. Sau đó vẫn gặp, lần cuối lúc 16:25."]);
+  });
+  it("mỗi mã một câu, lấy tin mới nhất", () => {
+    expect(advice([token], [ask(), ask({ time: "16:30" })])).toHaveLength(1);
+  });
+  it("còn mã chưa hỏi gặp từ 3 lần mới nhắc hỏi thêm", () => {
+    expect(advice([token, ticket(3)], [ask()])[1]).toBe("Nên hỏi thêm về lỗi “Jira không tìm thấy ticket”.");
+    expect(advice([token, ticket(2)], [ask()])).toHaveLength(1);
+    expect(advice([token], [])).toEqual(["Nên hỏi hoa đang vướng gì ở Worklog Assistant."]);
+  });
+  it("lỗi hệ ngoài lẻ đã hỏi thì bỏ vế nhắn thử lại", () => {
+    const external = row({ kind: "external", code: "jira_failed:timeout", outage: null });
+    expect(advice([external], [ask({ code: "jira_failed:timeout" })])[1]).toBe("Lỗi của hệ ngoài, chưa thành sự cố.");
+  });
+
+  const told = [{ messageId: 2, sentAt: at("17:00"), sentBy: "sep", recipients: 1 }];
+  const hit = (name: string, toldAt: string | null = null) => ({ ...who(name, name === "hoa" ? 1 : 2), toldAt });
+  const during = (people: ReturnType<typeof hit>[], over: Parameters<typeof outage>[0] = {}) => personErrors([row()], { outages: [outage({ people, told, ...over })] });
+  const of = (data: ReturnType<typeof during>) => personAdvice(data, "admin", toolName).join(" ");
+
+  it("đã được báo, chưa được báo trong khi người khác đã, và người gửi", () => {
+    const mine = during([hit("hoa", at("17:00")), hit("an")]);
+    expect(of(mine)).toContain("Đã báo hoa về lần Jira lỗi này, không cần nhắn riêng.");
+    expect(bandText(mine.outages[0]!, mine)).toBe("2 người bị ảnh hưởng. Đã báo hoa lúc 17:00.");
+    const others = during([hit("hoa"), hit("an", at("17:00"))]);
+    expect(of(others)).toContain("hoa nằm trong 2 người bị Jira ảnh hưởng, nhưng chưa được báo.");
+    expect(bandText(others.outages[0]!, others)).toBe("2 người bị ảnh hưởng");
+    const sender = during([hit("hoa", at("17:00")), hit("an")], { told: [{ ...told[0]!, sentBy: "hoa" }] });
+    expect(of(sender)).not.toMatch(/nhắn riêng|được báo|Đã báo/);
+    expect(bandText(sender.outages[0]!, sender)).toBe("2 người bị ảnh hưởng");
+  });
+  it("sự cố đã qua mà đã báo thì không bảo nhắn thử lại", () => {
+    expect(of(during([hit("hoa", at("17:00"))], { ongoing: false }))).not.toContain("thử lại");
   });
 });

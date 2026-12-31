@@ -24,8 +24,6 @@ export const speedCopy = {
   },
   advice: {
     network: "Nhiều hệ cùng hỏng một lúc thường do mạng của máy chạy app, nên kiểm tra mạng trước.",
-    tellOne: (n: number, service: string) => `Nên báo ${n} người đang bị ${service} ảnh hưởng.`,
-    tellMany: (services: string) => `Nên báo những người đang bị ${services} ảnh hưởng.`,
     failed: (n: string) => `Có ${n} bản dịch hỏng hẳn, xem ở trang Hàng đợi dịch.`,
   },
   heavy: {
@@ -50,8 +48,6 @@ export const speedCopy = {
     title: "Từng chỗ trong 7 ngày qua",
     howToRead: "Trong biểu đồ, đường đứt là ngưỡng, cột cao kín khung là từ 3 lần ngưỡng trở lên, dấu – là ngày không có số đo.",
     noChart: "7 ngày qua chưa có số đo.",
-    report: (n: number) => `Báo ${n} người`,
-    reportLabel: (n: number, service: string) => `Báo ${n} người bị ${service} ảnh hưởng`,
     errorsLink: "Xem nguyên nhân ở trang Lỗi",
     errorsLinkLabel: (service: string) => `Xem nguyên nhân ${service} lỗi ở trang Lỗi`,
     queueLink: "Mở Hàng đợi dịch",

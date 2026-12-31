@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adviceText, appCopyText, codeEntry, headlineText, reasonOf, recipientsOf, sourceLines } from "./errors-logic.ts";
+import { adviceText, appCopyText, codeEntry, headlineText, reasonOf, recipientsOf, sourceLines, sourceTold } from "./errors-logic.ts";
 import { at, group, outage, overview, repeated, source, toolName, who } from "./test-data.ts";
 
 describe("câu đầu trang (225 AC-10)", () => {
@@ -177,5 +177,37 @@ describe("một loại lỗi và nội dung chép (225 AC-11)", () => {
       "   Lúc (giờ VN): 03:00",
       "Còn 5 loại lỗi khác không có trong danh sách này.",
     ]);
+  });
+});
+
+describe("trang Lỗi khi đã báo, đã hỏi (234)", () => {
+  const hit = (name: string, id: number, toldAt: string | null = at("17:00")) => ({ ...who(name, id), toldAt });
+  const told = [{ messageId: 1, sentAt: at("17:00"), sentBy: "sep", recipients: 2 }];
+  const jira = (...people: ReturnType<typeof hit>[]) => source({ people });
+  const data = (...people: ReturnType<typeof hit>[]) => overview({ sources: [jira(...people)], outages: [outage({ told })] });
+
+  it("báo một phần, rồi báo hết", () => {
+    expect(adviceText(data(hit("an", 2), hit("binh", 3, null)), "admin")).toBe("Còn 1 người bị Jira ảnh hưởng chưa được báo.");
+    expect(adviceText(data(hit("an", 2), hit("binh", 3)), "admin")).toBe("Không còn ai cần nhắn ngay.");
+  });
+  it("nhiều hệ: hệ đã báo hết không góp câu; có hệ báo một phần thì nói còn người", () => {
+    const aiOutage = (people: ReturnType<typeof hit>[]) => outage({ service: "ai", people, told: [] });
+    const two = (jiraPeople: ReturnType<typeof hit>[], aiPeople: ReturnType<typeof hit>[]) =>
+      adviceText(overview({ sources: [jira(...jiraPeople), source({ source: "ai", people: aiPeople })], outages: [outage({ told }), aiOutage(aiPeople)] }), "admin");
+    expect(two([hit("an", 2), hit("binh", 3, null)], [hit("chi", 4, null)])).toBe("Còn người bị Jira và AI ảnh hưởng chưa được báo.");
+    expect(two([hit("an", 2)], [hit("chi", 4, null)])).toBe("Nên báo 1 người đang bị AI ảnh hưởng.");
+  });
+  it("hệ không có đợt nào hôm nay thì không có dòng đã báo", () => {
+    const past = overview({ outages: [] });
+    expect(sourceTold(past.sources[0]!, past, "admin")).toBeNull();
+    expect(sourceTold(source({ source: "input" }), overview(), "admin")).toBeNull();
+  });
+  it("đã hỏi hết thì thôi nhắc và bỏ câu chỉ lên danh sách; còn một dòng chưa hỏi thì vẫn nêu", () => {
+    const asked = repeated({ toldAt: at("10:05") });
+    const other = repeated({ code: "jira_check_failed:unauthorized" });
+    const of = (rows: ReturnType<typeof repeated>[]) => overview({ repeated: rows, outages: [], sources: [source({ source: "input" })] });
+    expect(adviceText(of([asked]), "admin")).toBe("Không còn ai cần nhắn ngay.");
+    expect(adviceText(of([asked, other]), "admin")).toBe("Nên hỏi thăm nam.");
+    expect(sourceLines(of([asked]).sources[0]!, of([asked]), "admin").map((l) => l.text).join(" ")).not.toContain("Người cần hỏi thăm");
   });
 });

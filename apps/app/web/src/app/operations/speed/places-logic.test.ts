@@ -99,7 +99,7 @@ describe("chữ của hệ ngoài", () => {
   it("sự cố: số người, chính admin và người khoá, nút và link", () => {
     const both = jira({ outage: outage() });
     expect(lines(both)[1]).toBe("Đang lỗi từ 16:20, gần nhất lúc 17:11. 2 người bị ảnh hưởng.");
-    expect(both.message).toEqual({ service: "jira", people: [{ userId: 1, username: "an" }, { userId: 2, username: "binh" }] });
+    expect(both.message).toEqual({ service: "jira", people: [{ userId: 1, username: "an" }, { userId: 2, username: "binh" }], partial: false });
     expect(both.errorsLink).toBe(true);
     const mixed = jira({ outage: outage({ people: [person("admin", 9), person("an", 1), person("khoa", 3, true)] }) });
     expect(lines(mixed)[1]).toBe("Đang lỗi từ 16:20, gần nhất lúc 17:11. 3 người bị ảnh hưởng, tính cả bạn và 1 người đã khoá.");
@@ -208,5 +208,22 @@ describe("chữ của app", () => {
     expect(lines(of({ over: true, days, routes: [route(), route({ route: "b" }), route({ route: "c", over: false })] }))[1]).toBe(
       "2 việc chậm quá ngưỡng trong 7 ngày qua, xem bảng Việc chậm nhiều nhất.",
     );
+  });
+});
+
+describe("đã báo ai ở từng chỗ (234)", () => {
+  const hit = (name: string, id: number, toldAt: string | null = null) => ({ ...person(name, id), toldAt });
+  const told = [{ messageId: 1, sentAt: at("17:00"), sentBy: "sep", recipients: 1 }];
+  const of = (people: ReturnType<typeof hit>[]) => jira({ outage: outage({ people, told }) });
+
+  it("báo một phần: dòng đã báo, nút chỉ còn người chưa báo", () => {
+    const view = of([hit("an", 1, at("17:00")), hit("binh", 2)]);
+    expect(view.told).toBe("sep đã báo 1 người lúc 17:00.");
+    expect(view.message).toEqual({ service: "jira", people: [{ userId: 2, username: "binh" }], partial: true });
+  });
+  it("báo hết: không còn nút, không nói 'Không có ai khác để báo.'", () => {
+    const view = of([hit("an", 1, at("17:00"))]);
+    expect([view.told, view.message]).toEqual(["sep đã báo 1 người lúc 17:00.", null]);
+    expect(lines(view).join(" ")).not.toContain("Không có ai khác để báo.");
   });
 });

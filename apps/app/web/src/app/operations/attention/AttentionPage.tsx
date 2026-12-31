@@ -9,7 +9,7 @@ import { outageMessage } from "../errors/message-body.ts";
 import { toolName } from "../errors/tool-name.ts";
 import { messagePrefillState } from "../messages/prefill.ts";
 import ops from "../Operations.module.css";
-import { speedCopy } from "../speed/speed-copy.ts";
+import { reportAria, reportLabel } from "../told.ts";
 import type { AttentionDto } from "./api.ts";
 import { attentionCopy as copy } from "./attention-copy.ts";
 import { adviceText, groupsOf, headlineText, noteText, type Report, type Row, type RowLink } from "./attention-logic.ts";
@@ -105,9 +105,14 @@ function AttentionRow({ row, onReport }: { readonly row: Row; readonly onReport:
         ) : null}
       </div>
       <div className={styles.actions}>
+        {row.told ? (
+          <p className={`${ops.told} t-meta`} data-testid="attention-told">
+            {row.told}
+          </p>
+        ) : null}
         {report !== null ? (
-          <Button data-testid="attention-message" data-service={report.service} aria-label={speedCopy.places.reportLabel(report.people.length, report.name)} onClick={() => onReport(report)}>
-            {speedCopy.places.report(report.people.length)}
+          <Button data-testid="attention-message" data-service={report.service} aria-label={reportAria(report.people.length, report.name, report.partial)} onClick={() => onReport(report)}>
+            {reportLabel(report.people.length, report.partial)}
           </Button>
         ) : null}
         {row.links.map((link) => (

@@ -1,7 +1,9 @@
 /** Luật chọn câu của trang Lỗi (225, mục UI). Thuần: giờ lấy từ dữ liệu server, tên tool do nơi gọi đưa vào. */
-import type { AffectedPersonDto, ErrorGroupDto, ErrorOverviewDto, ErrorSource, OutageDto, RepeatedErrorDto, Service, SourceErrorsDto } from "./api.ts";
+import { mergedTold, tellText, toldState, type ToldState } from "../told.ts";
+import type { ErrorGroupDto, ErrorOverviewDto, ErrorSource, OutageDto, RepeatedErrorDto, Service, SourceErrorsDto } from "./api.ts";
 import { codeLabel, codeNote } from "./code-labels.ts";
 import { errorsCopy as copy } from "./errors-copy.ts";
+import { joinNames, recipientsOf } from "./people.ts";
 import { clockText, fullDay, timeOf } from "./time-text.ts";
 
 export type ToolName = (id: string) => string;
@@ -31,12 +33,7 @@ export const needsAdmin = (outage: OutageDto): boolean => {
 
 export const isService = (source: ErrorSource): source is Service => source !== "input" && source !== "app";
 
-/** "Jira", "Jira và AI", "Jira, Slack và AI". */
-export const joinNames = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")}${copy.and}${names.at(-1)}`);
-
-/** Người nhận tin: trừ chính người đang xem và tài khoản khoá. */
-export const recipientsOf = (people: readonly AffectedPersonDto[], viewer: string | null): ReadonlyArray<{ readonly userId: number; readonly username: string }> =>
-  people.filter((p) => !p.locked && p.username !== viewer).map(({ userId, username }) => ({ userId, username }));
+export { joinNames, recipientsOf };
 
 function causeText(source: ErrorSource, overview: ErrorOverviewDto): string {
   if (source === "app") return copy.isApp;
@@ -62,9 +59,19 @@ export function headlineText(overview: ErrorOverviewDto): string {
   return `${total}, ${prefix}${top.n === sum ? copy.all : copy.most} ${causeText(top.source, overview)}`;
 }
 
+const ownRows = (overview: ErrorOverviewDto): readonly RepeatedErrorDto[] => overview.repeated.filter((r) => r.kind === "input" && r.outage === null && r.othersToday === 0 && r.duringOutage === 0);
+
+/** Đã báo ai về hệ của một dòng ở bảng nguồn (234): gộp mọi đợt hôm nay. `null`: không phải hệ ngoài, hay hôm nay không có đợt nào. */
+export function sourceTold({ source, people }: SourceErrorsDto, overview: ErrorOverviewDto, viewer: string | null): ToldState | null {
+  if (!isService(source)) return null;
+  const outages = overview.outages.filter((o) => o.service === source);
+  return outages.length === 0 ? null : toldState(people, mergedTold(outages), viewer, overview.today);
+}
+
 /** Người đầu trang bảo nên hỏi thăm: gặp lỗi thao tác của riêng họ, nhắn được. Cột "Nên làm gì" dùng cùng điều kiện. */
 function peopleToAsk(overview: ErrorOverviewDto, viewer: string | null): readonly string[] {
-  const own = overview.repeated.filter((r) => r.kind === "input" && r.outage === null && r.othersToday === 0 && r.duringOutage === 0);
+  // Còn một dòng chưa hỏi thì vẫn nêu tên (234).
+  const own = ownRows(overview).filter((r) => !r.toldAt);
   return [...new Set(recipientsOf(own.map((r) => r.person), viewer).map((p) => p.username))];
 }
 
@@ -73,18 +80,22 @@ export function adviceText(overview: ErrorOverviewDto, viewer: string | null): s
   const hit = overview.sources.flatMap((s) => {
     const { source } = s;
     if (!isService(source) || !overview.outages.some((o) => o.service === source && o.ongoing && o.directPeople >= 2)) return [];
-    const count = recipientsOf(s.people, viewer).length;
-    return count === 0 ? [] : [{ service: copy.services[source], count }];
+    const state = sourceTold(s, overview, viewer)!;
+    const count = state.pending.length;
+    return count === 0 ? [] : [{ service: copy.services[source], count, partial: state.told > 0 }];
   });
-  if (hit.length === 1) sentences.push(copy.tellOne(hit[0]!.count, hit[0]!.service));
-  else if (hit.length > 1) sentences.push(copy.tellMany(joinNames(hit.map((h) => h.service))));
+  const tell = tellText(hit);
+  if (tell !== null) sentences.push(tell);
   const topCodes = overview.outages.map((o) => o.codes[0]?.code ?? "");
   if (topCodes.some((c) => KEY_PROBLEMS.has(c)) || overview.outages.some(rateLimitedNow)) sentences.push(copy.checkKey);
   if (topCodes.some((c) => GH_SIGN_IN.includes(c))) sentences.push(copy.checkGithub);
   if (topCodes.includes(GH_MISSING)) sentences.push(copy.installGh);
   const names = peopleToAsk(overview, viewer);
   if (names.length > 0) sentences.push(names.length > MAX_ASK_NAMES ? copy.askCount(names.length) : copy.ask(names.join(", ")));
-  return sentences.length > 0 ? sentences.join(" ") : copy.nobody;
+  if (sentences.length > 0) return sentences.join(" ");
+  // Đã từng báo hay hỏi: không còn việc nữa, khác với chưa từng có việc (234).
+  const done = overview.sources.some((s) => (sourceTold(s, overview, viewer)?.told ?? 0) > 0) || ownRows(overview).some((r) => r.toldAt);
+  return done ? copy.nobodyLeft : copy.nobody;
 }
 
 export function reasonOf(row: RepeatedErrorDto): { readonly main: string; readonly sub: string } {

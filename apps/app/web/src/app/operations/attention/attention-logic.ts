@@ -6,6 +6,7 @@ import { GITHUB_SETUP, joinNames, KEY_PROBLEMS, placeName, recipientsOf, type To
 import { clockText, timeOf } from "../errors/time-text.ts";
 import { GIGABYTE, numberText, percentText, queueWaitText } from "../speed/format.ts";
 import { speedCopy } from "../speed/speed-copy.ts";
+import { toldState } from "../told.ts";
 import type {
   AppErrorItemDto,
   AppErrorRowDto,
@@ -31,6 +32,8 @@ export interface Report {
   readonly service: Service;
   readonly name: string;
   readonly people: ReturnType<typeof recipientsOf>;
+  /** Đã báo một phần: nút nói "còn lại". */
+  readonly partial: boolean;
 }
 
 interface Content {
@@ -39,6 +42,8 @@ interface Content {
   /** Rỗng thì không vẽ. */
   readonly why: string;
   readonly report: Report | null;
+  /** Dòng "đã báo" của dòng hệ ngoài (234). */
+  readonly told?: string | null;
   readonly links: readonly RowLink[];
 }
 
@@ -92,7 +97,7 @@ const topCode = (item: ServiceItemDto): string => item.outage?.codes[0]?.code ??
 /** Số lần bị bảo gọi chậm lại nhiều hơn số lần hỏng. */
 const mostlyLimited = (item: ServiceItemDto): boolean => item.now.limited > item.now.failed;
 
-function serviceWhy(item: ServiceItemDto, ctx: RowContext, recipients: number): string {
+function serviceWhy(item: ServiceItemDto, ctx: RowContext, noOneElse: boolean): string {
   const { outage, over, failedPercent } = item;
   const { calls, failed, limited, percent } = item.now;
   const text = copy.service;
@@ -112,7 +117,7 @@ function serviceWhy(item: ServiceItemDto, ctx: RowContext, recipients: number): 
     else {
       const self = outage.people.some((p) => p.username === ctx.viewer);
       const locked = outage.people.filter((p) => p.locked && p.username !== ctx.viewer).length;
-      parts.push(speedCopy.service.people(outage.people.length, self, locked), recipients === 0 ? speedCopy.service.noOneElse : null);
+      parts.push(speedCopy.service.people(outage.people.length, self, locked), noOneElse ? speedCopy.service.noOneElse : null);
     }
   }
   return sentences(...parts);
@@ -124,12 +129,14 @@ function serviceRow(item: ServiceItemDto, ctx: RowContext): Content {
   const text = copy.service;
   if (outage === null) {
     const title = text.plainTitle(name, numberText(item.now.failed), numberText(item.now.calls), clockText(item.now.from, ctx.today));
-    return { title, todo: text.plainTodo, why: serviceWhy(item, ctx, 0), report: null, links: [LINKS.speed] };
+    return { title, todo: text.plainTodo, why: serviceWhy(item, ctx, false), report: null, links: [LINKS.speed] };
   }
   const code = topCode(item);
   const limited = mostlyLimited(item);
   const titleOf = limited || (item.now.failed === 0 && code.endsWith("rate_limited")) ? text.limitedTitle : text.failedTitle;
-  const people = recipientsOf(outage.people, ctx.viewer);
+  const state = toldState(outage.people, outage.told, ctx.viewer, ctx.today);
+  const people = state.pending;
+  const partial = state.told > 0 && people.length > 0;
 
   const [cause, link]: readonly [string | null, RowLink] = KEY_PROBLEMS.has(code)
     ? [text.key, LINKS.ai]
@@ -143,9 +150,10 @@ function serviceRow(item: ServiceItemDto, ctx: RowContext): Content {
   return {
     title: titleOf(name, clockText(outage.from, ctx.today), clockText(outage.to, ctx.today)),
     // Việc app tự chạy cũng hỏng thì không riêng ai, dù mới một người gặp.
-    todo: sentences(cause, people.length > 0 && (outage.directPeople >= 2 || outage.unattributed > 0) ? text.tell(people.length) : next),
-    why: serviceWhy(item, ctx, people.length),
-    report: people.length > 0 ? { service, name, people } : null,
+    todo: sentences(cause, partial ? text.tellRest(people.length) : people.length > 0 && (outage.directPeople >= 2 || outage.unattributed > 0) ? text.tell(people.length) : next),
+    why: serviceWhy(item, ctx, people.length === 0 && state.told === 0),
+    report: people.length > 0 ? { service, name, people, partial } : null,
+    told: state.line,
     links: [link === LINKS.cause ? { ...link, ariaLabel: copy.links.causeLabel(name) } : link],
   };
 }
@@ -178,8 +186,13 @@ function stuckRow({ tool, code, people, others }: StuckItemDto, ctx: RowContext)
   const names = people.map((p) => nameOf(p.person, ctx.viewer));
   const one = people.length === 1 ? people[0]! : null;
   const alone = one !== null && others.length === 0 ? one : null;
+  /** Đã hỏi người đó: chỉ nói về người nhắn được (dòng về mình hay tài khoản khoá giữ câu cũ). */
+  const askedAt = (p: StuckItemDto["people"][number]): string | null => (p.toldAt && p.person.username !== ctx.viewer && !p.person.locked ? p.toldAt : null);
+  const aloneAsked = alone === null ? null : askedAt(alone);
   const todo =
-    alone === null
+    alone !== null && aloneAsked !== null
+      ? (aloneAsked < alone.lastAt ? text.askedStill : text.asked)(alone.person.username, clockText(aloneAsked, ctx.today))
+      : alone === null
       ? others.length > 0
         ? text.others(others.length)
         : text.shared
@@ -188,9 +201,14 @@ function stuckRow({ tool, code, people, others }: StuckItemDto, ctx: RowContext)
         : alone.person.locked
           ? text.locked
           : text.ask(alone.person.username, place);
-  const rows = people.slice(0, TITLE_NAMES).map((p) => text.row(nameOf(p.person, ctx.viewer), p.count, clockText(p.lastAt, ctx.today)));
+  /** "lần cuối lúc …" của một người, kèm giờ đã hỏi; chỉ một người thì câu việc cần làm đã nói rồi. */
+  const lastText = (p: StuckItemDto["people"][number]): string => {
+    const asked = alone === null ? askedAt(p) : null;
+    return `${clockText(p.lastAt, ctx.today)}${asked === null ? "" : text.askedSuffix(clockText(asked, ctx.today))}`;
+  };
+  const rows = people.slice(0, TITLE_NAMES).map((p) => text.row(nameOf(p.person, ctx.viewer), p.count, lastText(p)));
   const why = sentences(
-    one !== null ? text.oneWhy(place, clockText(one.lastAt, ctx.today)) : text.manyWhy(place, rows.join("; "), people.length - rows.length),
+    one !== null ? text.oneWhy(place, lastText(one)) : text.manyWhy(place, rows.join("; "), people.length - rows.length),
     others.length > 0 ? text.also(someNames(others.map((p) => nameOf(p, ctx.viewer)))) : null,
     text.end,
   );
