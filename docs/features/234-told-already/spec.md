@@ -1,6 +1,6 @@
 # 234 — Biết đã báo ai, lúc nào
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Tin nhắn và góp ý (`contexts/messaging`), Số đo vận hành (`contexts/monitoring`)
 - Cần UI: có
@@ -262,7 +262,7 @@ Câu khuyên theo cùng luật và copy với trang Lỗi; báo hết thì câu 
 | Hỏi thăm | `Ghi là đã hỏi về lỗi “{nhãn}” ở {tool}` | `Trang Cần xử lý và Lỗi sẽ thôi nhắc hỏi những người nhận. Viết chuyện khác thì bỏ chọn.` |
 
 - Bỏ chọn: gửi không kèm `about`, tick lại được. Đổi người hoặc sửa chữ vẫn giữ ô. Gửi xong, bỏ nháp, hoặc điền sẵn không có `about` thì ô mất.
-- Đính chính: mang `about` của tin đã thu hồi, tick sẵn; `to: null` thì lấy `sentAt` của tin đó làm `to`. Tin không có `about` thì không có ô.
+- Đính chính: mang `about` của tin đã thu hồi, tick sẵn, trừ khi nháp đang có chữ; `to: null` thì lấy `sentAt` của tin đó làm `to`. Tin không có `about` thì không có ô.
 
 ### Dấu ở đầu menu
 - Hàng link icon cờ + `{severe} việc nên làm ngay`, nền `--nav-alert`, chữ `--nav-alert-ink`, tới `/admin/attention`; chỉ khi `severe` > 0. Dưới hàng tên app và chuông, trên ô project, ngoài vùng cuộn nên cửa sổ cao 600px vẫn thấy. Đang ở trang đó thì có `aria-current`.
@@ -317,3 +317,5 @@ Không.
 | 5b Dùng thử | 2026-12-31 | `user-tester` vai admin thứ hai: xong cả 5 việc, không gửi trùng tin nào. Để user chọn: thay hết nội dung mà ô "Ghi là đã báo" vẫn tick; bảng Đã gửi không nói tin được ghi là gì; Cần xử lý và Lỗi không ghi ai đã hỏi; menu "Lỗi" mở lại trang một người vừa xem (có từ trước); tiêu đề tab không báo việc gấp |
 | 6b Có gì mới | 2026-12-31 | `whats-new-writer`: 3 câu; orchestrator thay câu thứ hai vì trùng ý câu đầu |
 | 5c Soát màn thật | 2026-12-31 | Designer soát: ĐẠT, 0 phải sửa, 2 nên sửa (gợi ý của ô Ghi là đã báo không thụt dưới nhãn; dấu đầu menu sát ô project), nhận cả 2 ở `6d0f347c`. Chụp lại sau sửa, orchestrator xem, thêm: tên có "(chưa báo)", người chưa được báo, hỏi rồi vẫn gặp, đính chính. Chưa chụp: nhiều hệ cùng lỗi, nhiều người cùng kẹt |
+| 6 Review phần f, vòng 2 | 2026-12-31 | Độc lập: `reviewer` — APPROVE: 0 must-fix, 0 should-fix, 4 nit. Đã sửa câu đính chính ở mục UI; để lại 3 nit hiếm gặp |
+| 5 Verify phần f | 2026-12-31 | `pnpm verify` trọn một lệnh trên `ad976e1d`: 2158 e2e, 11034 unit, typecheck, khoá, migration, bundle xanh. Trần operations 211 → 213. Sau đó chỉ sửa docs. Đóng story |
