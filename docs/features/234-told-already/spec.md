@@ -1,0 +1,195 @@
+# 234 — Biết đã báo ai, lúc nào
+
+- Trạng thái: in-progress
+- Tool: platform (dùng chung)
+- Context: Tin nhắn và góp ý (`contexts/messaging`), Số đo vận hành (`contexts/monitoring`)
+- Cần UI: có
+- Epic: `docs/product/epics/app-operations.md` (mốc 2). Phần `b` (server) xong trước, phần `f` (màn hình) làm sau, trước khi deploy mốc 2.
+
+## User story
+Là admin, khi mở trang Lỗi, Tốc độ hay Cần xử lý, tôi muốn thấy sự cố đang nêu đã được báo cho ai và lúc nào, để không gửi cùng một tin hai lần và vẫn biết ai mới bị mà chưa được báo.
+
+## Hành trình
+**Admin:** Jira hỏng → trang Cần xử lý khuyên báo 11 người → bấm Báo, sửa nội dung, gửi → quay lại trang: dòng Jira ghi đã báo 11 người lúc 16:40, ai gửi, không còn giục nữa → nửa giờ sau có thêm hai người gặp: dòng đó nói còn 2 người chưa được báo, nút chỉ điền hai người đó. Admin khác mở trang cũng thấy như vậy. Gửi sai rồi thu hồi thì trang lại nói là chưa báo.
+
+**Hỏi thăm một người bị kẹt:** trang Cần xử lý nêu hoa-le bị từ chối 5 lần → mở trang lỗi của hoa-le → soạn tin, gửi → lần sau mở lại, cả ba chỗ đều ghi đã hỏi hoa-le lúc 10:05.
+
+**Admin nhìn menu:** cửa sổ thấp nên số ở mục Cần xử lý nằm dưới mép; có việc nên làm ngay thì đầu menu có dấu.
+
+## Luật
+- **Tin mang theo việc nó nói tới** (`about`), do nút Báo hoặc Soạn tin điền sẵn và lưu cùng tin. App không đoán từ nội dung: tin gõ tay ở trang Nhắn tin không được tính là đã báo.
+- **Hai loại việc:** một hệ ngoài hỏng trong một khoảng giờ, hoặc một mã lỗi ở một tool (hỏi thăm người bị kẹt).
+- **Tin nói tới một sự cố khi** cùng hệ ngoài và khoảng giờ của tin chạm khoảng của sự cố. Tin gửi lúc hệ ngoài còn đang hỏng thì khoảng của tin kéo tới lúc gửi. Nhờ vậy sự cố kéo dài thêm vẫn là đã báo, còn đợt hỏng bắt đầu sau khi gửi là chuyện mới, phải báo lại.
+- **Một người đã được báo về sự cố** khi họ là người nhận, hoặc là người gửi, của một tin nói tới sự cố đó. Tính lúc gửi, không đợi họ đọc: ai chưa đọc thì xem ở mục Đã gửi (223).
+- **Một người đã được hỏi về lỗi** khi họ nhận tin nói tới đúng tool và mã đó trong hôm nay (ngày VN), vì "gặp đi gặp lại" cũng tính theo ngày.
+- **Tin đã thu hồi (233) không tính.** Người nhận không còn thấy nó, và tin sai thì phải báo lại.
+- **Đã báo không làm mất dòng và không đổi mức hay số ở menu** (227): hệ ngoài vẫn đang hỏng. Chỉ lời khuyên và nút báo thay đổi.
+- Người nhận không thấy tin nói tới việc gì ngoài nội dung.
+- Bảng nguồn của trang Lỗi có một dòng cho cả hệ ngoài, dù hôm nay có nhiều đợt hỏng. Ở đó một người được tính theo **đợt gần nhất họ gặp**: đã báo đợt đó là đủ, không giục báo lại đợt cũ. Người chỉ có lỗi lẻ, không thuộc đợt nào, thì tính theo đợt gần nhất của hệ đó.
+
+## Acceptance criteria
+
+```gherkin
+Scenario: AC-1 Sự cố đã báo cho ai, lúc nào
+  Given Jira có sự cố từ 16:20, an và binh bị ảnh hưởng
+  When admin gửi tin về sự cố đó cho an lúc 16:40
+  Then sự cố ghi có một lần báo lúc 16:40, tên người gửi, 1 người nhận
+  And an đã được báo lúc 16:40, binh thì chưa
+  And trang Lỗi, trang Tốc độ và trang Cần xử lý nói giống nhau
+  When admin gửi thêm cho binh lúc 16:55
+  Then có hai lần báo, mới nhất đứng đầu, và cả hai người đã được báo
+
+Scenario: AC-2 Đợt hỏng mới thì phải báo lại
+  Given tin về sự cố Jira gửi lúc 9:20 khi còn đang hỏng
+  When sự cố đó kéo dài tới 9:50
+  Then vẫn là đã báo
+  When Jira hỏng một đợt khác từ 14:00
+  Then đợt 14:00 chưa được báo cho ai
+  When admin gửi tin về đợt 14:00
+  Then đợt sáng không có thêm lần báo nào
+  And AI hỏng cùng lúc thì chưa được báo
+
+Scenario: AC-3 Tin về đợt đã qua
+  Given Jira hỏng từ 9:00 tới 9:30, rồi lại hỏng từ 14:00
+  When lúc 14:05 admin gửi tin nói Jira lỗi từ 9:00 tới 9:30
+  Then đợt sáng là đã báo, đợt 14:00 thì chưa
+
+Scenario: AC-4 Tin không tính
+  When tin về sự cố bị thu hồi
+  Then sự cố đó lại là chưa báo
+  When admin gửi tin không kèm việc, dù nội dung nhắc tới Jira
+  Then không có lần báo nào
+
+Scenario: AC-5 Người gửi
+  Given admin A cũng bị ảnh hưởng và gửi tin cho những người khác
+  When admin B mở trang
+  Then A được tính là đã biết, không nằm trong số người cần báo
+
+Scenario: AC-6 Bảng nguồn của trang Lỗi
+  Given an gặp cả hai đợt Jira hỏng sáng và chiều, binh chỉ gặp đợt sáng
+  When admin chỉ báo cho cả hai về đợt sáng
+  Then ở dòng Jira, binh đã được báo, an thì chưa
+  When admin báo cho an về đợt chiều
+  Then cả hai đã được báo
+
+Scenario: AC-7 Hỏi thăm người bị kẹt
+  Given hoa-le bị báo sai token 5 lần hôm nay
+  When admin gửi hoa-le tin hỏi về lỗi đó
+  Then danh sách gặp đi gặp lại của trang Lỗi và dòng bị kẹt của trang Cần xử lý ghi đã hỏi hoa-le lúc nào
+  When hoa-le bị kẹt ở một mã khác, hoặc cũng mã đó vào hôm sau
+  Then là chưa hỏi
+
+Scenario: AC-8 Trang lỗi của một người
+  Then có mọi tin kèm việc mà người đó nhận hôm nay, và tin về các sự cố đang nêu ở trang đó, mới nhất trước
+  And không có tin của người khác
+
+Scenario: AC-9 Gửi tin kèm việc
+  When admin gửi tin kèm việc
+  Then mục Đã gửi trả lại đúng việc đó, tin không kèm thì ghi là không có
+  And response cho người nhận không có thông tin này
+  When việc sai dạng, hệ ngoài lạ, hoặc giờ kết thúc trước giờ bắt đầu
+  Then 400 và không có tin nào được tạo
+
+Scenario: AC-10 Mức và số ở menu không đổi
+  When mọi người bị ảnh hưởng đã được báo
+  Then dòng của hệ ngoài vẫn còn, cùng mức, và số ở menu không đổi
+
+Scenario: AC-11 Báo xong quay lại (phần f)
+  When admin bấm "Báo N người" ở trang Lỗi, Tốc độ hoặc Cần xử lý rồi gửi
+  Then quay lại trang đó thấy đã báo bao nhiêu người, lúc nào, ai gửi, và không còn câu giục báo
+  When có thêm người bị ảnh hưởng
+  Then trang nói còn bao nhiêu người chưa được báo, và nút chỉ điền sẵn những người đó
+
+Scenario: AC-12 Đã hỏi thăm (phần f)
+  When admin soạn tin từ trang lỗi của một người rồi gửi
+  Then trang đó, trang Lỗi và trang Cần xử lý ghi đã hỏi lúc nào, và câu "Nên hỏi thăm" không còn tên người đó
+
+Scenario: AC-13 Dấu ở đầu menu (phần f)
+  When có việc nên làm ngay
+  Then đầu menu có dấu dẫn tới trang Cần xử lý, thấy được cả khi cửa sổ thấp
+  When chỉ có việc cần xem, hoặc không có việc nào
+  Then không có dấu
+  And member không bao giờ thấy dấu
+```
+
+| AC | Khoá bằng | File | Phần |
+|---|---|---|---|
+| AC-1 – AC-8 | unit | `apps/app/src/contexts/monitoring/application/told.test.ts` | b |
+| AC-2, AC-3 | unit | `apps/app/src/contexts/monitoring/domain/told.test.ts` | b |
+| AC-1, AC-4, AC-7, AC-9, AC-10 | unit | `apps/app/src/server/monitoring/told-api.test.ts`, `apps/app/src/server/messaging/messages-api.test.ts` | b |
+| AC-11 – AC-13 | e2e | `e2e/specs/234-told-already.spec.ts` | f |
+
+## Hợp đồng API
+Không có route mới. Mọi trường dưới đây là thêm vào response đã có (spec 223, 225, 226, 227); giờ là ISO UTC.
+
+```
+About = { "kind": "outage", "service": Service, "from": string, "to": string | null }   // `to` null: lúc gửi vẫn đang hỏng
+      | { "kind": "error", "tool": string, "code": string }
+
+Told  = { messageId: number, sentAt: string, sentBy: string | null, recipients: number }   // một lần báo
+```
+
+| Chỗ | Thêm |
+|---|---|
+| `POST /api/admin/messages` | thân có thêm `about?: About`; vắng là tin thường. Sai → `400 invalid_input` |
+| `SentMessage` (223) | `about: About \| null` |
+| `Outage` (225, 226, 227) | `told: Told[]`, mới nhất trước; `people[]` thêm `toldAt: string \| null` |
+| `GET /api/admin/errors` | `sources[].people[].toldAt` (mục Luật, câu cuối; nguồn `input` và `app` luôn `null`); `repeated[].toldAt` |
+| `GET /api/admin/errors/people/:userId` | `told: (Told & { about: About })[]`, mới nhất trước |
+| `GET /api/admin/attention` | `stuck.people[].toldAt`; dòng `service` có sẵn qua `outage` |
+| `GET /api/admin/attention/count` | không đổi: `severe` đã đủ cho dấu ở đầu menu |
+
+- `toldAt` là giờ của tin gần nhất. `recipients` là số người nhận tin, gồm cả người không bị ảnh hưởng, nên có thể lớn hơn số người có `toldAt`.
+- `repeated[].toldAt` và `stuck.people[].toldAt`: tin hôm nay về đúng tool và mã của dòng đó, không tính tin về sự cố.
+- `from`, `to` nhận mọi giờ ISO UTC có `Z`. `tool`, `code` tối đa 200 ký tự, server không kiểm có tồn tại không.
+- Phía người nhận (`GET /api/messages`, `unread`) không đổi.
+
+### Để phần `f` lưu ý
+- **Người cần báo** = `people` có `toldAt: null`, rồi bỏ chính mình và người khoá như trước (`recipientsOf`). Còn 0 người thì không giục và không có nút chính; muốn cho "báo lại" thì design chốt.
+- **`about` đi cùng tin gợi ý:** thêm vào `MessagePrefill`, và phải khớp sự cố mà `outageMessage` đang nói tới (`pickOutage`):
+  - còn đang hỏng: `{ from: outage.from, to: null }`;
+  - đã qua: `{ from: outage.from, to: outage.to }`;
+  - câu "lỗi vài lần": `from` của đợt đầu, `to` của đợt cuối trong các đợt đang nói tới.
+- **Tin của trang một người** (`personMessage`): lỗi riêng, lỗi lẻ và lỗi app thì `about` là `error` với tool và mã của dòng được nêu; nói về sự cố thì là `outage`.
+- Admin đổi người nhận hay sửa chữ thì `about` vẫn giữ. Form nên nói tin này sẽ được ghi là đã báo việc gì, và cho bỏ, vì admin có thể xoá hết chữ để viết chuyện khác. Bỏ nháp hoặc gửi xong thì xoá.
+- **Soạn tin đính chính** sau khi thu hồi (233): mang theo `about` của tin vừa thu hồi, lấy từ `SentMessage.about`.
+- `toldAt` sớm hơn `lastAt` của một dòng lặp lại: đã hỏi mà sau đó họ vẫn gặp, nên nói cả hai giờ.
+- Nói "đã báo", không nói "đã biết": app chỉ biết tin đã gửi. Ai chưa đọc nằm ở mục Đã gửi.
+- Hai admin cùng soạn một lúc thì vẫn gửi trùng được: server không chặn. Trang soạn tin có thể tải lại số liệu ngay trước khi gửi; nếu không thì thu hồi một bản.
+- Không có tín hiệu đẩy: quay lại trang thì tải lại như hiện nay.
+- Câu ở ba trang phải sửa: "Nên báo N người…", "Chưa báo thì nên báo N người…", "Nên hỏi thăm…", "Nên hỏi {tên} đang vướng gì…". Chỗ đặt dòng "đã báo" ở trang Cần xử lý: spec 227, mục Bố cục.
+- Dấu đầu menu dùng `severe` từ query số ở menu đã có, không thêm request. Màn hẹp đã có chấm ở nút menu (227).
+- Harness: gửi tin thật qua API và chỉnh giờ bằng `/__test__/clock`; sự cố dựng bằng `POST /__test__/errors`. Không cần route harness mới.
+
+## Tác động domain
+- Thuật ngữ mới: Việc tin nói tới, Đã báo (`docs/domain/ubiquitous-language.md`).
+- Messaging: `StoredMessage.about`, `MessageRepository.aboutSince`; migration `0064-message-about` thêm một cột, tin có sẵn là không có.
+- Monitoring: port mới `ToldLog`, composition root cài bằng kho tin nhắn; luật thuần ở `apps/app/src/contexts/monitoring/domain/told.ts`. Không event.
+- ADR: thêm mục 9 vào `docs/architecture/adr/0087-member-messages.md`, "Bổ sung 234" vào `docs/architecture/adr/0086-operations-metrics.md`.
+
+## UI
+Chưa design: bước 2 của phần `f`.
+
+## Hiệu năng
+- Cỡ dữ liệu: đọc tin có kèm việc của 7 ngày và người nhận của chúng; vài tin mỗi tuần, mỗi tin tối đa vài chục người.
+- Mở màn hoặc bấm nút phát bao nhiêu request: không thêm request nào. Mỗi lần đọc sổ lỗi thêm một truy vấn tin.
+- Gọi AI: không.
+- Chờ quá 1 giây thì người dùng thấy gì: không có việc nào lâu tới vậy.
+
+## Ngoài phạm vi
+- Nhận ra tin gõ tay ở trang Nhắn tin là tin về sự cố.
+- Ghi dấu cho tin hỏi thăm ở trang Mức sử dụng (Chưa bắt đầu, Lâu không dùng).
+- Tự báo khi hệ ngoài hỏng, tự báo khi đã ổn, chặn gửi trùng ở server.
+
+## Câu hỏi mở
+Không.
+
+## Kế hoạch implement
+1. Messaging: `about` ở domain, port, migration 0064, `SendMessage`, route.
+2. Monitoring: `ToldLog`, luật ở `domain/told.ts`, ghép vào `readWeek`, `GetPersonErrors`, dòng bị kẹt.
+3. Lắp ở `composition-root.ts`, test qua API thật, docs.
+
+## Workflow log
+| Bước | Thời điểm | Kết quả |
+|---|---|---|
+| 1 Phân tích | 2026-12-31 | Phiên duet, orchestrator tự viết spec (không giao `analyst`). GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 13 AC, phần b giữ AC-1 – AC-10 |
