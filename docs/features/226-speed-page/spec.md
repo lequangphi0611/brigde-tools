@@ -1,6 +1,6 @@
 # 226 — Trang Tốc độ và khối Máy chủ
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Số đo vận hành (`contexts/monitoring`)
 - Cần UI: có
@@ -520,3 +520,7 @@ Không.
 | 5b Dùng thử | 2026-12-31 | `user-tester` vai admin: xong cả 5 việc, không kẹt. Báo rồi mà trang vẫn ghi "Nên báo N người": đưa vào 234. Để user chọn: câu "App bị đứng ở 4 lượt đo 5 phút" dễ hiểu nhầm là đứng 5 phút bốn lần; người chỉ bị app chậm thì không có nút báo; AI hỏng 2 trong 4 lần vẫn ghi "Bình thường" |
 | 5c Soát màn thật | 2026-12-31 | Designer soát: ĐẠT, 0 phải sửa, 7 nên sửa, nhận cả 7 |
 | 6 Review phần f, vòng 1 | 2026-12-31 | Độc lập: `reviewer` — CHANGES_REQUESTED: 1 must-fix (câu "hai bên nửa đêm" sai khi hôm qua đã vượt), 3 should-fix, 4 nit. Nhận hết. Phần gộp `main` không mất gì của bên nào |
+| 5c Soát màn thật, sau sửa | 2026-12-31 | Tự soát: sửa đủ 7 điểm; thêm một chỗ, biểu đồ xuống dưới chữ từ 1100px vì nhãn ngày gãy dòng ở 900px. Chưa chụp: đang tải, đang lưu, vừa chép xong |
+| 6 Review phần f, vòng 2 | 2026-12-31 | Độc lập: `reviewer` — APPROVE: 0 must-fix; 1 should-fix (thêm test luật nửa đêm) và 1 nit đã sửa ở `c45f34ec` |
+| 6b Có gì mới | 2026-12-31 | `whats-new-writer`: 2 câu |
+| 5 Verify phần f | 2026-12-31 | Đủ các bước của `pnpm verify` tại chỗ, e2e chia ba phần chạy song song: 2112 e2e (trên `1e7b4e47`; sau đó chỉ thêm test và một câu mã lỗi), 10921 unit, typecheck, khoá, migration, bundle xanh. Trần operations 194 → 204. Đóng story |

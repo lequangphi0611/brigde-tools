@@ -370,7 +370,7 @@ Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operati
 | 223 ✅ | Nhắn tin cho member, hai mức, xem ai đã đọc. Đứng đầu vì ba trang sau đều có nút soạn tin | tin nhắn và góp ý (mới) | có | M | – |
 | 224 ✅ | Trang Mức sử dụng: tổng theo tool, Chưa bắt đầu, Lâu không dùng, Đang dùng | đo vận hành (mới) | có | M | 220, 223 |
 | 225 ✅ | Trang Lỗi, và lỗi của một người đặt cạnh sự cố cùng lúc | đo vận hành (mới) | có | M | 221, 222, 223 |
-| 226 | Trang Tốc độ và khối Máy chủ | đo vận hành (mới) | có | M | 220, 222, 223 |
+| 226 ✅ | Trang Tốc độ và khối Máy chủ | đo vận hành (mới) | có | M | 220, 222, 223 |
 | 227 | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | đo vận hành (mới) | có | M | 224, 225, 226 |
 | 233 ✅ | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Làm trước màn hình của 223 | tin nhắn và góp ý (mới) | có | S | 223 |
 | 234 | Trang Lỗi và trang Tốc độ biết sự cố đã được báo cho ai, lúc nào, để không báo trùng. Làm trước khi deploy mốc 2 | tin nhắn và góp ý, đo vận hành | có | S | 223, 225 |
