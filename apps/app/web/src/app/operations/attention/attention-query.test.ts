@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attentionCountQuery, attentionCountQueryKey } from "./count-query.ts";
 import { attentionPageQuery } from "./page-query.ts";
@@ -7,7 +7,10 @@ const json = (body: unknown): Response => new Response(JSON.stringify(body), { h
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const page = { today: "2026-12-30", checkedAt: "2026-12-30T10:20:00.000Z", count: 2, severe: 0, items: [] };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  onlineManager.setOnline(true);
+});
 
 describe("227 số ở menu và trang", () => {
   it("lần đếm đang bay không ghi đè số của trang", async () => {
@@ -32,6 +35,18 @@ describe("227 số ở menu và trang", () => {
     await settle();
     expect(fetch).not.toHaveBeenCalled();
     observer.setOptions(attentionCountQuery(true));
+    await settle();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    client.clear();
+  });
+
+  it("trình duyệt báo mất mạng vẫn hỏi số: app có thể chạy ngay trên máy này", async () => {
+    const fetch = vi.fn(() => Promise.resolve(json({ count: 1, severe: 1 })));
+    vi.stubGlobal("fetch", fetch);
+    onlineManager.setOnline(false);
+    const client = new QueryClient();
+    const unsubscribe = new QueryObserver(client, attentionCountQuery(true)).subscribe(() => {});
     await settle();
     expect(fetch).toHaveBeenCalledTimes(1);
     unsubscribe();

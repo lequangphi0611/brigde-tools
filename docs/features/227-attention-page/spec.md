@@ -383,7 +383,7 @@ T = chuyện gì, L = cần làm gì, V = vì sao, N = nút và đích. Giờ: "
 - `people` là `outage.people` bỏ chính mình và tài khoản khoá; N trên nút đúng bằng số này.
 - `body` lấy từ `outageMessage(service, [outage], today, [])` của trang Lỗi và Tốc độ, không viết câu mới.
 - N = 0 thì không vẽ nút (không để nút mờ) và nói lý do ở V.
-- `aria-label`: "Báo {N} người bị {Hệ} ảnh hưởng".
+- `aria-label`: "Báo {N} người bị {Hệ} ảnh hưởng". Link nguyên nhân của hệ ngoài: "Xem nguyên nhân ở trang Lỗi: {Hệ}".
 
 ### Số ở menu (AC-11)
 - Mục "Cần xử lý" đứng **đầu** nhóm Vận hành. Icon mới, lá cờ 16px nét 1,5: `M3.5 14V2.75M3.5 3h9l-2 3.25 2 3.25h-9`.
