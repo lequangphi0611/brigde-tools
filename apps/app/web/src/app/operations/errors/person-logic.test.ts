@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outageMessage, personMessage } from "./message-body.ts";
+import { isAsked, outageMessage, personMessage } from "./message-body.ts";
 import { bandText, canMessage, personAdvice, personGroups, personSummary, personTitle } from "./person-logic.ts";
 import { at, outage, personErrors, row, toolName, who, TODAY } from "./test-data.ts";
 
@@ -303,5 +303,33 @@ describe("nhãn lỗi lấy của đúng dòng đang hiện (234)", () => {
   it("tin gợi ý mang loại lỗi của dòng được nêu", () => {
     expect(personMessage(personErrors([shared]), toolName)?.errorKind).toBe("external");
     expect(personMessage(personErrors([mine]), toolName)?.errorKind).toBe("input");
+  });
+});
+
+describe("tin đã hỏi đúng tool, đúng mã (234)", () => {
+  const CODE = "jira_check_failed:unauthorized";
+  const tin = (tool: string, time: string) => ({ messageId: 1, sentAt: at(time), sentBy: "sep", recipients: 1, tool, code: CODE });
+  const mine = row({ outage: null });
+  const elsewhere = row({ outage: null, tool: "todo", firstAt: at("18:00"), lastAt: at("18:00") });
+
+  it("lấy tin mới nhất của đúng tool; lần gặp ở tool khác không tính", () => {
+    const told = [tin("todo", "17:10"), tin("worklog-assistant", "17:00"), tin("worklog-assistant", "16:30")];
+    const lines = personAdvice(personErrors([mine, elsewhere], { told }), "admin", toolName);
+    expect(lines.filter((l) => l.includes("đã hỏi"))).toEqual([
+      "sep đã hỏi hoa lúc 17:10 về lỗi “Jira không nhận token”. Sau đó vẫn gặp, lần cuối lúc 18:00.",
+      "sep đã hỏi hoa lúc 17:00 về lỗi “Jira không nhận token”.",
+    ]);
+  });
+  it("cùng mã ở hai tool: hỏi ở tool này chưa phải hỏi ở tool kia", () => {
+    const data = personErrors([mine, elsewhere], { told: [tin("worklog-assistant", "17:00")] });
+    expect([isAsked(data, mine), isAsked(data, elsewhere)]).toEqual([true, false]);
+  });
+  it("gặp lần cuối đúng giờ hỏi thì không nói sau đó vẫn gặp", () => {
+    expect(personAdvice(personErrors([mine], { told: [tin("worklog-assistant", "16:25")] }), "admin", toolName)[0]).not.toContain("Sau đó");
+  });
+  it("lỗi app: mã nhiều nhất trong tool được nêu, không lấy mã của tool khác", () => {
+    const app = (tool: string, code: string, count: number) => row({ kind: "system", tool, code, count, outage: null });
+    const rows = [app("todo", "internal", 2), app("todo", "unhandled", 2), app("translator", "poll_failed", 3)];
+    expect(personMessage(personErrors(rows), toolName)?.about).toEqual({ kind: "error", tool: "todo", code: "internal" });
   });
 });

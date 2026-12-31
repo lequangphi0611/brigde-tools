@@ -96,7 +96,9 @@ export function applyPrefill(draft: Draft, prefill: MessagePrefill, people: read
   const selected = prefill.people.filter((p) => known.has(p.userId)).map((p) => p.userId);
   const dropped = prefill.people.filter((p) => !known.has(p.userId)).map((p) => p.username);
   const notice = dropped.length === 0 ? null : selected.length === 0 ? copy.droppedAll : copy.dropped(dropped.join(", "), dropped.length);
-  const about = prefill.about === undefined ? null : { value: prefill.about, on: true, ...(prefill.errorKind === undefined ? {} : { errorKind: prefill.errorKind }) };
+  // Đính chính không mang nội dung: nháp đang có chữ của chuyện khác thì ô không tick sẵn (234).
+  const on = prefill.body !== undefined || draft.body.trim() === "";
+  const about = prefill.about === undefined ? null : { value: prefill.about, on, ...(prefill.errorKind === undefined ? {} : { errorKind: prefill.errorKind }) };
   return { draft: { ...draft, mode: "people", selected, body: prefill.body ?? draft.body, level: prefill.level ?? draft.level, about }, notice };
 }
 

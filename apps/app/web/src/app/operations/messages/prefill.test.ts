@@ -33,3 +33,12 @@ describe("điền sẵn qua router state (224–226)", () => {
     expect(readMessagePrefill(visitState(withoutMessagePrefill(state)))).toBeNull();
   });
 });
+
+describe("loại lỗi của phần điền sẵn (234)", () => {
+  it("đọc lại được; giá trị lạ thì bỏ", () => {
+    const people = [{ userId: 2, username: "an" }];
+    const about = { kind: "error", tool: "todo", code: "internal" } as const;
+    expect(readMessagePrefill(messagePrefillState({ people, about, errorKind: "external" }))).toEqual({ people, about, errorKind: "external" });
+    expect(readMessagePrefill({ messagePrefill: { people, about, errorKind: "lạ" } })).toEqual({ people, about });
+  });
+});

@@ -58,3 +58,19 @@ describe("câu khuyên báo, nút, câu đã hỏi (234)", () => {
     expect(askedText(at("10:05"), at("11:00"), TODAY)).toBe("Đã hỏi lúc 10:05, sau đó vẫn gặp.");
   });
 });
+
+describe("người gửi trong số đã báo (234)", () => {
+  const people = [hit("sep", "14:00", 2), hit("chi", "14:00", 3)];
+  const told = [tin(2, "14:00"), tin(1, "09:40", "sep")];
+
+  it("người từng gửi mà được người khác báo ở đợt sau thì vẫn tính", () => {
+    expect(state(people, told).line).toBe("Bạn đã báo 2 người lúc 14:00.");
+    expect(state([people[0]!], told).line).toBe("Bạn đã báo 1 người lúc 14:00.");
+  });
+  it("người nêu là của tin có giờ đang hiện, không phải tin mới nhất gửi cho người không bị ảnh hưởng", () => {
+    expect(state([hit("an", "17:00")], [tin(2, "17:30", "moi"), tin(1, "17:00", "sep")]).line).toBe("sep đã báo 1 người lúc 17:00.");
+  });
+  it("gặp lần cuối đúng giờ hỏi thì không nói sau đó vẫn gặp", () => {
+    expect(askedText(at("10:05"), at("10:05"), TODAY)).toBe("Đã hỏi lúc 10:05.");
+  });
+});

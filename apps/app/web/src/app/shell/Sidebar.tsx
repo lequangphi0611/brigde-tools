@@ -176,6 +176,8 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
         </Link>
       </div>
     );
+  // Hàng đó mất hay đổi chữ khi đang rê lên thì không có sự kiện rời chuột: tự bỏ chú thích.
+  useEffect(() => setTip(null), [urgentText]);
   const probes = items.map((i) => (i.useBadge ? <BadgeProbe key={i.testId} id={i.testId} useBadge={i.useBadge} onBadge={onBadge} /> : null));
   const bellSlot = bell ? <Bell bell={bell} /> : null;
   const header = Header ? (

@@ -252,3 +252,16 @@ describe("nhãn ô hỏi thăm theo loại lỗi của dòng được nêu (234)
     expect(sendInput({ ...filled, level: "info", body: "a" })).toMatchObject({ about });
   });
 });
+
+describe("tin đính chính khi nháp đang có chữ (234)", () => {
+  const about = { kind: "error", tool: "todo", code: "internal" } as const;
+  const correction = { people: [people[0]!], about };
+
+  it("ô hiện nhưng không tick sẵn; nháp trống thì tick", () => {
+    expect(applyPrefill(draft({ body: "chuyện khác" }), correction, people).draft.about).toEqual({ value: about, on: false });
+    expect(applyPrefill(draft({ body: "  " }), correction, people).draft.about).toEqual({ value: about, on: true });
+  });
+  it("điền sẵn có nội dung riêng thì tick, dù nháp đang có chữ", () => {
+    expect(applyPrefill(draft({ body: "cũ" }), { ...correction, body: "mới" }, people).draft.about?.on).toBe(true);
+  });
+});

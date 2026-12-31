@@ -26,7 +26,7 @@ export const toldCopy = {
 export interface ToldState {
   /** Người cần báo: chưa được báo, không phải mình, không khoá. */
   readonly pending: ReturnType<typeof recipientsOf>;
-  /** Số người đã được báo, không tính người gửi. */
+  /** Số người đã được báo, không tính người chỉ có tin do chính mình gửi. */
   readonly told: number;
   /** Câu "đã báo"; `null` khi chưa báo ai. */
   readonly line: string | null;
@@ -40,8 +40,8 @@ export function mergedTold(outages: readonly OutageDto[]): readonly ToldDto[] {
 
 export function toldState(people: readonly AffectedPersonDto[], told: readonly ToldDto[] | undefined, viewer: string | null, today: string): ToldState {
   const pending = recipientsOf(people.filter((p) => !p.toldAt), viewer);
-  const senders = new Set((told ?? []).map((t) => t.sentBy));
-  const times = people.flatMap((p) => (p.toldAt && !senders.has(p.username) ? [p.toldAt] : []));
+  // Người gửi có `toldAt` là giờ tin của chính họ; được người khác báo sau đó thì vẫn tính.
+  const times = people.flatMap((p) => (p.toldAt && !told?.some((t) => t.sentBy === p.username && t.sentAt === p.toldAt) ? [p.toldAt] : []));
   if (times.length === 0) return { pending, told: 0, line: null };
   const latest = times.reduce((a, b) => (b > a ? b : a));
   const sentBy = told?.find((t) => t.sentAt === latest)?.sentBy ?? null;

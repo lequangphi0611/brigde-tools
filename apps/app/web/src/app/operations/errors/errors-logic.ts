@@ -93,8 +93,10 @@ export function adviceText(overview: ErrorOverviewDto, viewer: string | null): s
   const names = peopleToAsk(overview, viewer);
   if (names.length > 0) sentences.push(names.length > MAX_ASK_NAMES ? copy.askCount(names.length) : copy.ask(names.join(", ")));
   if (sentences.length > 0) return sentences.join(" ");
-  // Đã từng báo hay hỏi: không còn việc nữa, khác với chưa từng có việc (234).
-  const done = overview.sources.some((s) => (sourceTold(s, overview, viewer)?.told ?? 0) > 0) || ownRows(overview).some((r) => r.toldAt);
+  // Đã từng báo hay hỏi: không còn việc nữa, khác với chưa từng có việc (234). Còn hệ báo dở (kể cả đợt đã qua) thì chưa phải hết việc.
+  const states = overview.sources.flatMap((s) => sourceTold(s, overview, viewer) ?? []);
+  const halfTold = states.some((s) => s.told > 0 && s.pending.length > 0);
+  const done = !halfTold && (states.some((s) => s.told > 0) || ownRows(overview).some((r) => r.toldAt));
   return done ? copy.nobodyLeft : copy.nobody;
 }
 

@@ -211,3 +211,24 @@ describe("trang Lỗi khi đã báo, đã hỏi (234)", () => {
     expect(sourceLines(of([asked]).sources[0]!, of([asked]), "admin").map((l) => l.text).join(" ")).not.toContain("Người cần hỏi thăm");
   });
 });
+
+describe('"Không còn ai cần nhắn ngay." chỉ khi không hệ nào báo dở (234)', () => {
+  const hit = (name: string, id: number, toldAt: string | null) => ({ ...who(name, id), toldAt });
+  const told = [{ messageId: 1, sentAt: at("10:00"), sentBy: "sep", recipients: 1 }];
+  const morning = (service: "jira" | "ai" = "jira") => outage({ service, ongoing: false, from: at("09:00"), to: at("09:30"), told });
+  const partial = source({ people: [hit("an", 2, at("10:00")), hit("binh", 3, null)] });
+  const full = source({ source: "ai", people: [hit("chi", 4, at("10:00"))] });
+
+  it("đợt đã qua mới báo một phần thì giữ câu cũ, kể cả khi hệ khác đã báo hết hay đã hỏi", () => {
+    expect(adviceText(overview({ sources: [partial], outages: [morning()] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");
+    expect(adviceText(overview({ sources: [partial, full], outages: [morning(), morning("ai")], repeated: [repeated({ toldAt: at("10:00") })] }), "admin")).toBe("Chưa có ai cần nhắn ngay.");
+  });
+  it("hệ chưa báo ai không chặn câu hết việc", () => {
+    const untold = source({ people: [hit("binh", 3, null)] });
+    expect(adviceText(overview({ sources: [untold, full], outages: [outage({ ongoing: false }), morning("ai")] }), "admin")).toBe("Không còn ai cần nhắn ngay.");
+  });
+  it("hai đợt mà tin nằm ở đợt cũ: vẫn lấy được người gửi", () => {
+    const data = overview({ outages: [outage({ told: [] }), morning()], sources: [source({ people: [hit("an", 2, at("10:00"))] })] });
+    expect(sourceTold(data.sources[0]!, data, "admin")?.line).toBe("sep đã báo 1 người lúc 10:00.");
+  });
+});
