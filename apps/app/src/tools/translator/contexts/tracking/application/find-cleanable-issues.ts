@@ -27,7 +27,7 @@ export interface CleanableIssues {
  * `UnitOfWork.run` của bên gọi.
  */
 export class FindCleanableIssues {
-  constructor(private readonly deps: { readonly repository: TrackingRepository; readonly translations: IssueTranslations; readonly owners: GitHubLoginOwners }) {}
+  constructor(private readonly deps: { readonly repository: TrackingRepository; readonly translations: IssueTranslations; readonly owners: Pick<GitHubLoginOwners, "possibleViewersOf"> }) {}
 
   /** `among`: chỉ xét lại các issue này. */
   find(afterDays: number, now: Date, among?: readonly string[]): CleanableIssues {
@@ -39,6 +39,7 @@ export class FindCleanableIssues {
     const cards = repository.listIssueCards(ids);
     const pinned = repository.pinnedIssues(ids);
     const interests = repository.listManualInterests(ids);
+    const markedUnread = repository.markedUnreadIssues(ids);
     const translatedAt = repository.listLastTranslatedAt(ids);
     const busy = translations.busyIssues(ids, new Date(cutoff).toISOString());
     const kept = Object.fromEntries(CLEANUP_HOLDS.map((h) => [h, 0])) as Record<CleanupHold, number>;
@@ -48,6 +49,7 @@ export class FindCleanableIssues {
         {
           pinned: pinned.has(issue.id),
           interested: [...(interests.get(issue.id)?.values() ?? [])].some((m) => m.state === "on"),
+          markedUnread: markedUnread.has(issue.id),
           ghUpdatedAt: isAfter(issue.ghUpdatedAt, seenAt) ? issue.ghUpdatedAt : seenAt,
           usedAt: [issue.contentsFetchedAt, translatedAt.get(issue.id)],
           translating: busy.has(issue.id),
@@ -74,7 +76,10 @@ export class FindCleanableIssues {
     return new Set(repository.listBoardsOf(issueIds).filter((b) => b.projectScanned && b.projectBaselined && b.onBoard && fresh.has(b.projectId)).map((b) => b.issueId));
   }
 
-  /** Issue mà nút Quan tâm đang bật với ai đó vì họ được nhắc tên hay đã comment (cùng luật `relevanceFor` với trang issue, kể cả lần Bỏ quan tâm). */
+  /**
+   * Issue mà nút Quan tâm đang bật với ai đó vì họ được nhắc tên hay đã comment (cùng luật `relevanceFor` với trang issue, kể cả lần Bỏ quan tâm). Login
+   * chưa tra được trên GitHub cũng tính: một lần GitHub lỗi không được làm mất lý do giữ.
+   */
   private involved(issueIds: readonly string[], interests: ReadonlyMap<string, ReadonlyMap<ViewerId, ManualInterest>>): Set<string> {
     const { repository, owners } = this.deps;
     const contents = repository.listRelevanceContents(issueIds);
@@ -83,7 +88,7 @@ export class FindCleanableIssues {
     const isInvolved = (issueId: string): boolean => {
       const list = contents.get(issueId) ?? [];
       return [...loginsIn(list)].some((login) => {
-        if (!viewersOf.has(login)) viewersOf.set(login, owners.matchedViewersOf([login]));
+        if (!viewersOf.has(login)) viewersOf.set(login, owners.possibleViewersOf([login]));
         return viewersOf.get(login)!.some((viewer) => interestOn(relevanceFor({ assignees: [], contents: list, manualInterest: interests.get(issueId)?.get(viewer) ?? null }, login).reasons));
       });
     };

@@ -39,10 +39,11 @@ Là admin, tôi muốn app tự bỏ nội dung của những issue đã đóng 
 |---|---|
 | `pinned` | có người đang Ghim |
 | `interested` | có người bấm Quan tâm |
+| `unread` | có người bấm Đánh dấu chưa đọc mà chưa mở lại (chỉ chưa đọc vì có bản dịch mới thì không tính) |
 | `updated` | trên GitHub vẫn có thay đổi trong số ngày đó (ai đó comment vào issue đã đóng chẳng hạn) |
 | `used` | trong số ngày đó có người tải lại, hoặc có bản dịch mới |
 | `translating` | còn việc dịch đang chờ, đang chạy, đang bị giữ, hoặc vừa lỗi trong số ngày đó |
-| `involved` | nút Quan tâm đang bật với một người vì họ được nhắc tên hay đã comment; họ bấm Bỏ quan tâm thì hết |
+| `involved` | nút Quan tâm đang bật với một người vì họ được nhắc tên hay đã comment; họ bấm Bỏ quan tâm thì hết. GitHub login chưa tra được cũng tính, để một lần GitHub lỗi không làm mất lý do giữ |
 
 "Người" gồm cả tài khoản đang bị khoá, vì khoá có thể chỉ là tạm. Được assign thì không tính: gần như issue nào cũng có người được assign.
 
@@ -57,7 +58,7 @@ Hệ quả: issue chỉ "đóng" theo cột Done của board mà trên GitHub v�
 
 **Tải lại** dùng nút Tải nội dung đã có (023): ai xem được issue đều tải được. Im lặng, không báo ai, không tự dịch. Dịch ngay trả tiền theo luật đang có (116): key của người bấm, không có thì key của app; đoạn còn trong bộ đệm thì không tốn lượt AI. Issue vừa tải lại được giữ thêm đủ số ngày đó.
 
-**Issue mở lại** không phải issue mới: không toast "issue mới", không làm ai có thêm dấu chưa đọc vì nội dung cũ. App tự lấy lại nội dung và dịch bù (`catch_up` của 018, app trả). Comment tới sau khi mở lại thì vẫn báo như thường.
+**Issue mở lại** không phải issue mới: không toast "issue mới", không làm ai có thêm dấu chưa đọc vì nội dung cũ. App tự lấy lại nội dung và dịch bù (`catch_up` của 018, app trả), kể cả khi đã có người tải lại từ lúc issue còn đóng, vì bản dịch cũ đã mất. Comment tới sau khi mở lại thì vẫn báo như thường. Ngoại lệ, có từ 023: issue vừa mở lại trên GitHub mà có người bấm Tải lại trước khi app kịp quét (vài phút), thì comment mới nằm trong lần tải đó được dịch bù chứ không báo.
 
 ## Acceptance criteria
 
@@ -102,10 +103,11 @@ Scenario Outline: AC-5 Issue được giữ
     | lý do |
     | có người Ghim |
     | có người bấm Quan tâm |
+    | có người đánh dấu chưa đọc |
     | GitHub có thay đổi trong số ngày đó |
     | vừa có người tải lại hay vừa được dịch |
     | còn việc dịch, hoặc việc dịch vừa lỗi |
-    | có người được nhắc tên hay đã comment mà chưa Bỏ quan tâm |
+    | có người được nhắc tên hay đã comment mà chưa Bỏ quan tâm, kể cả lúc GitHub lỗi nên chưa tra được login của họ |
 
 Scenario: AC-6 Issue app không còn quét
   Given issue đã rời board, hoặc board đang tạm dừng, hoặc board quét lỗi hơn 24 giờ
@@ -134,6 +136,8 @@ Scenario: AC-9 Mở lại
   When app quét
   Then nội dung về lại và được dịch bù, không toast, không ai có thêm dấu chưa đọc vì nội dung cũ, không có sự kiện "issue mới"
   And comment viết sau đó thì báo như thường
+  When đã có người tải lại từ lúc issue còn đóng
+  Then mở lại vẫn được dịch bù như trên
 
 Scenario: AC-10 Dọn mỗi ngày
   Given luật đang bật
@@ -169,7 +173,7 @@ Scenario: AC-13 Trang issue đã dọn (phần f)
 | AC | Khoá bằng | File | Phần |
 |---|---|---|---|
 | AC-1 – AC-9 | unit | `apps/app/src/tools/translator/contexts/tracking/application/content-cleanup.test.ts` | b |
-| AC-2, AC-3, AC-4, AC-8, AC-9, AC-11 | unit | `apps/app/src/server/content-cleanup-api.test.ts` | b |
+| AC-2 – AC-5, AC-8, AC-9, AC-11 | unit | `apps/app/src/server/content-cleanup-api.test.ts` | b |
 | AC-6 | unit | `apps/app/src/tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.test.ts` | b |
 | AC-10 | unit | `apps/app/src/tools/translator/contexts/tracking/application/content-cleanup-loop.test.ts` | b |
 | AC-1, AC-3, AC-6 trên nhánh thật | unit | `apps/app/src/composition-root.content-cleanup.wiring.test.ts` | b |
@@ -189,7 +193,7 @@ ContentCleanup = {
     startedAt, finishedAt,
     cleaned: number, bytes: number,                                  // đã dọn trong lượt đó
     unconfirmed: number,                                             // issue giữ lại vì GitHub nói còn mở, vừa đổi, hay không đọc được
-    githubFailed: GitHubFailureReason | null                         // khác null: lượt dở, giờ sau làm lại
+    githubFailed: GitHubFailureReason | null                         // khác null: lượt dở, giờ sau làm lại, và lượt đó ghi đè `lastRun`
   } | null
 }
 ```
@@ -207,7 +211,7 @@ CleanupPreview = {
     askGitHub: boolean                   // app không còn quét issue này: lúc dọn sẽ hỏi lại GitHub, có thể không dọn
   }],
   bytes: number,                         // cộng mọi issue ở trên
-  kept: { pinned, interested, involved, updated, used, translating: number }
+  kept: { pinned, interested, unread, involved, updated, used, translating: number }
 }
 ```
 
@@ -247,7 +251,7 @@ Thân strict, tối đa 1 KB: `{ "enabled": false }` hoặc `{ "enabled": true, 
 - Thuật ngữ mới: Dọn nội dung, Luật dọn, Issue đã dọn, Xem trước khi dọn, Tải lại (`docs/domain/ubiquitous-language.md`).
 - Tracking: `Issue.contentsCleanedAt`, `Issue.contentsFetchedAt` (migration `0067-issue-content-cleanup`), luật thuần `content-cleanup.ts`, use case `SetContentCleanup`, `CleanIssueContents`, `FindCleanableIssues`, event `IssueContentsCleaned`.
 - Translation phía app: nghe `IssueContentsCleaned`, xoá bản dịch trong cùng transaction.
-- Port: `GitHubGateway.fetchIssueStates` mới; `IssueTranslations` mới của Tracking; `TrackingRepository`, `TranslationJobRepository` thêm phương thức.
+- Port: `GitHubGateway.fetchIssueStates`, `GitHubLoginOwners.possibleViewersOf` mới; `IssueTranslations` mới của Tracking; `TrackingRepository`, `TranslationJobRepository` thêm phương thức.
 - ADR: `docs/architecture/adr/0089-clean-closed-issue-contents.md`.
 
 ## UI
@@ -281,3 +285,5 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2027-01-01 | Phiên duet, orchestrator tự viết spec (không giao `analyst`), đọc "Để 230 lưu ý" của 229, 228, 018. GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 13 AC, phần b giữ AC-1 – AC-11 |
 | 1b Giải pháp | 2027-01-01 | Chọn: đánh dấu issue đã dọn bằng cột riêng, xoá body và comment, hỏi GitHub chỉ với issue app không còn quét. Đã loại: dùng lại cờ "chưa tải nội dung", giữ hàng rỗng, xoá cả issue. Ghi ở ADR-0089. Hỏi người review độc lập ở bước 6 |
+| 4, 5 Code | 2027-01-01 | Test trước theo AC-1 – AC-11, rồi code. `pnpm typecheck` sạch, `pnpm test` 11208 passed, 2 skipped, `pnpm e2e:lock:check` và `pnpm migrations:check` OK. Chưa chạy trên máy thật, chưa hỏi GitHub thật câu `IssueStates` |
+| 6 Review | 2027-01-01 | Người review độc lập (kiêm soát giải pháp): giải pháp đúng hướng; 1 must-fix, 3 should-fix, 5 nit; đã sửa hết. Must-fix: GitHub lỗi lúc tra login thì lý do giữ `involved` biến mất và issue bị dọn. Should-fix: tải lại rồi issue mới mở lại thì không được dịch bù; đánh dấu chưa đọc chưa được tính là còn cần; một test chưa đọc không kiểm được gì |

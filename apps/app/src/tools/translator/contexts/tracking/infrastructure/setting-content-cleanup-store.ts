@@ -23,7 +23,7 @@ export class SettingContentCleanupStore implements ContentCleanupStore {
 
   lastRun(): CleanupRun | null {
     const v = this.read<CleanupRun>(CONTENT_CLEANUP_RUN_KEY);
-    return v !== null && isInstant(v.startedAt) && isInstant(v.finishedAt) && [v.cleaned, v.bytes, v.unconfirmed].every((n) => typeof n === "number") ? v : null;
+    return v !== null && isInstant(v.startedAt) && isInstant(v.finishedAt) && [v.cleaned, v.bytes, v.unconfirmed].every((n) => typeof n === "number") && (v.githubFailed === null || typeof v.githubFailed === "string") ? v : null;
   }
 
   saveRun(run: CleanupRun): void {

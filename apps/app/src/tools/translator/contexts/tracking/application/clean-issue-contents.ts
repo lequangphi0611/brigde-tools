@@ -38,7 +38,7 @@ function* batches<T>(items: readonly T[], size: number): Generator<readonly T[]>
 /**
  * Một lượt dọn nội dung issue đã đóng (230, ADR-0089). Chưa bật thì không đọc, không xoá gì. Mỗi lô một transaction, và trong đó xét lại từ đầu: luật còn
  * bật không, issue còn đủ điều kiện không. Issue app không còn quét thì chỉ dọn khi GitHub vừa xác nhận còn đóng; GitHub không trả lời thì giữ.
- * Không chạy chồng: gọi khi đang chạy thì nhận lại lượt đó; admin đổi số ngày giữa chừng thì lượt đó làm lại theo số mới trước khi kết thúc.
+ * Không chạy chồng: gọi khi đang chạy thì nhận lại lượt đó; admin đổi số ngày, hay tắt rồi bật lại, giữa chừng thì lượt đó làm lại trước khi kết thúc.
  */
 export class CleanIssueContents {
   private inFlight: Promise<CleanupRun | null> | null = null;
@@ -76,7 +76,7 @@ export class CleanIssueContents {
       asked = await this.pass(rule.afterDays, total);
       if (this.stopped) return null;
       const now = store.rule();
-      rule = now?.afterDays === rule.afterDays ? null : now;
+      rule = now?.enabledAt === rule.enabledAt && now.afterDays === rule.afterDays ? null : now;
     }
     const run = { startedAt, finishedAt: clock.now().toISOString(), ...total, ...asked };
     unitOfWork.run(() => store.saveRun(run));

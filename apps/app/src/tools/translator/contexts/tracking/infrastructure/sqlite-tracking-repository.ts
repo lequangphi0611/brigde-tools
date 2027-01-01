@@ -88,6 +88,9 @@ interface IssueCardRow {
 
 const toCard = (r: IssueCardRow): IssueCard => ({ issueId: r.issue_id, repo: r.repo, number: r.number, url: r.url, title: r.title, ghUpdatedAt: r.gh_updated_at });
 
+/** 230: điều kiện SQL của `hasCleanedContents` (giờ ISO UTC từ `Clock` nên so chuỗi được). */
+const CLEANED_SQL = "contents_cleaned_at IS NOT NULL AND COALESCE(contents_fetched_at, '') < contents_cleaned_at";
+
 /** Hàng `issue` ghép dấu đọc của một người xem (103); cột dấu đặt tên riêng để không trùng `issue.unread_since` (không dùng nữa). */
 interface ReadStateRow {
   id: string;
@@ -606,7 +609,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
   }
 
   listClosedWithContents(): StoredIssue[] {
-    return (this.db.raw.prepare("SELECT * FROM issue WHERE closed = 1 AND closed_since IS NOT NULL AND contents_loaded = 1 AND contents_cleaned_at IS NULL").all() as unknown as IssueRow[]).map(toIssue);
+    return (this.db.raw.prepare(`SELECT * FROM issue WHERE closed = 1 AND closed_since IS NOT NULL AND contents_loaded = 1 AND NOT (${CLEANED_SQL})`).all() as unknown as IssueRow[]).map(toIssue);
   }
 
   cleanContents(issueIds: readonly string[], at: string): void {
@@ -626,7 +629,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
   }
 
   countCleaned(): number {
-    return (this.db.raw.prepare("SELECT count(*) AS n FROM issue WHERE contents_cleaned_at IS NOT NULL").get() as { n: number }).n;
+    return (this.db.raw.prepare(`SELECT count(*) AS n FROM issue WHERE ${CLEANED_SQL}`).get() as { n: number }).n;
   }
 
   cleanableBytesOf(issueIds: readonly string[]): Map<string, number> {
@@ -636,6 +639,10 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   pinnedIssues(issueIds: readonly string[]): Set<string> {
     return new Set(this.rowsOf<{ issue_id: string }>(issueIds, (marks) => `SELECT DISTINCT issue_id FROM issue_inbox_pin WHERE issue_id IN (${marks})`).map((r) => r.issue_id));
+  }
+
+  markedUnreadIssues(issueIds: readonly string[]): Set<string> {
+    return new Set(this.rowsOf<{ issue_id: string }>(issueIds, (marks) => `SELECT DISTINCT issue_id FROM issue_read_mark WHERE unread_since IS NOT NULL AND issue_id IN (${marks})`).map((r) => r.issue_id));
   }
 
   listManualInterests(issueIds: readonly string[]): Map<string, Map<ViewerId, ManualInterest>> {

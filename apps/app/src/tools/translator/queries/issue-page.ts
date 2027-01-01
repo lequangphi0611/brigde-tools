@@ -1,6 +1,6 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import type { ContentKind } from "../contexts/tracking/domain/content.ts";
-import { isListening } from "../contexts/tracking/domain/issue.ts";
+import { hasCleanedContents, isListening } from "../contexts/tracking/domain/issue.ts";
 import type { QueuePauseStore } from "../contexts/translation/application/queue-pause-store.port.ts";
 import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
@@ -109,7 +109,7 @@ export class IssuePageQuery {
         ghUpdatedAt: issue.ghUpdatedAt,
         listening: isListening(issue),
         notScannedSince: this.notScannedSince(issueId),
-        contentsCleanedAt: issue.contentsCleanedAt ?? null,
+        contentsCleanedAt: hasCleanedContents(issue) ? issue.contentsCleanedAt! : null,
       };
       const readState = tracking.getReadState(viewer, issueId) ?? READ_STATE_READ;
       const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };

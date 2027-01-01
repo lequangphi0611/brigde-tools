@@ -65,7 +65,7 @@ describe("API dọn nội dung issue đã đóng (230)", () => {
     await send("PUT", "/api/issues/B/inbox-pin", admin(), { pinned: true });
     const view = await preview();
     const row = { id: "A", repo: "acme/web", number: 1, url: "https://ghes.example/acme/web/issues/1", title: "件名A", titleTranslation: expect.any(String), closedSince: "2026-10-02T03:00:00.000Z", bytes: expect.any(Number), askGitHub: false };
-    expect(view).toEqual({ afterDays: 30, previewId: expect.any(String), issues: [row], bytes: view.issues[0]!.bytes, kept: { pinned: 1, interested: 0, involved: 0, updated: 0, used: 0, translating: 0 } });
+    expect(view).toEqual({ afterDays: 30, previewId: expect.any(String), issues: [row], bytes: view.issues[0]!.bytes, kept: { pinned: 1, interested: 0, unread: 0, involved: 0, updated: 0, used: 0, translating: 0 } });
     expect(view.bytes).toBeGreaterThan(Buffer.byteLength("本文コメント"));
     expect((await harness("/issue-cleanup")).run).toBeNull();
     expect((await read("/api/issues/A")).contents).toHaveLength(3);
@@ -101,14 +101,40 @@ describe("API dọn nội dung issue đã đóng (230)", () => {
     expect([(await read("/api/issues/A")).contents.every((c: any) => c.translation), (await read("/__test__/translator/engine-calls")).calls.length]).toEqual([true, calls]);
 
     // B mở lại: app tự lấy lại và dịch bù, không ai bị báo.
-    const unread = (await read("/api/unread", an)).count;
-    await harness("/github/issues", [issue("A", 1, "2026-10-02T02:00:00Z", { state: "CLOSED" }), issue("B", 2, "2026-12-01T03:00:00Z"), issue("C", 3, "2026-10-01T04:00:00Z")]);
+    const unread = async () => (await read("/api/unread", an)).count;
+    const before = await unread();
+    at("2026-12-01T06:00:00Z"); // sau mốc đọc của tài khoản vừa tạo, để bản dịch mới nào cũng có thể thành chưa đọc
+    await harness("/github/issues", [issue("A", 1, "2026-10-02T02:00:00Z", { state: "CLOSED" }), issue("B", 2, "2026-12-01T06:00:00Z"), issue("C", 3, "2026-10-01T04:00:00Z")]);
     await harness("/poll");
     await harness("/translate");
     const b = await read("/api/issues/B", an);
     expect([b.issue.closed, b.issue.contentsCleanedAt, b.contents.length, b.contents.every((c: any) => c.translation)]).toEqual([false, null, 3, true]);
-    expect((await read("/api/unread", an)).count).toBe(unread);
+    expect(await unread()).toBe(before);
+    // Đối chứng: comment viết sau đó thì có dấu chưa đọc.
+    at("2026-12-01T07:00:00Z");
+    await harness("/github/issues", [issue("B", 2, "2026-12-01T07:00:00Z", { comments: [comment("Bc", "2026-10-01T04:00:00Z"), comment("moi", "2026-12-01T07:00:00Z")] })]);
+    await harness("/poll");
+    await harness("/translate");
+    expect(await unread()).toBe(before + 1);
 
     expect(await put({ enabled: false })).toMatchObject([200, { rule: null, lastRun: run }]);
+  });
+
+  it("AC-5 người được nhắc tên mà GitHub đang lỗi nên không tra lại được login: issue vẫn được giữ", async () => {
+    await member("an");
+    const opens = async () => {
+      const cookie = `${deps.identity.cookieName}=${(await harness("/identity/sessions", { username: "an" })).token}`;
+      return (await read("/api/account/github-login", cookie)).status.state;
+    };
+    await harness("/github/issues", [issue("A", 1, "2026-10-02T02:00:00Z", { state: "CLOSED", body: "@an 本文" })]);
+    await send("POST", "/api/issues/A/load", admin(), {});
+    at("2027-01-15T03:00:00Z");
+    await harness("/poll");
+    await harness("/github/users", { logins: ["an"] });
+    expect([await opens(), (await preview()).kept.involved]).toEqual(["matched", 1]);
+    at("2027-01-17T03:00:00Z");
+    await harness("/poll");
+    await harness("/github/user-lookup-failures", { reason: "network", count: 5 });
+    expect([await opens(), (await preview()).kept.involved]).toEqual(["unchecked", 1]);
   });
 });

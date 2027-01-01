@@ -137,11 +137,11 @@ export interface TrackingRepository {
    */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
-  /** Chỉ đọc (230): mọi issue đang đóng hiệu lực, có "Đóng từ lúc", đã tải nội dung và chưa dọn. */
+  /** Chỉ đọc (230): mọi issue đang đóng hiệu lực, có "Đóng từ lúc", đã tải nội dung và nội dung đang còn (`hasCleanedContents` là sai). */
   listClosedWithContents(): StoredIssue[];
   /** 230: xoá mọi content trừ title của các issue đã cho và ghi `contentsCleanedAt = at`. Không đụng bảng khác. Gọi trong `UnitOfWork.run`. */
   cleanContents(issueIds: readonly string[], at: string): void;
-  /** 230: nội dung đã đủ trở lại: bỏ `contentsCleanedAt`. */
+  /** 230: issue đã mở lại và nội dung đã lấy lại: bỏ `contentsCleanedAt`. */
   restoreContents(issueId: string): void;
   /** 230: ghi `contentsFetchedAt`; không đụng cột khác. */
   setContentsFetched(issueId: string, at: string): void;
@@ -151,6 +151,8 @@ export interface TrackingRepository {
   cleanableBytesOf(issueIds: readonly string[]): Map<string, number>;
   /** Chỉ đọc theo lô (230): issue có ít nhất một người đang Ghim ở Inbox, bất kể ai. */
   pinnedIssues(issueIds: readonly string[]): Set<string>;
+  /** Chỉ đọc theo lô (230): issue có ít nhất một người đã bấm "Đánh dấu chưa đọc" mà chưa mở lại. */
+  markedUnreadIssues(issueIds: readonly string[]): Set<string>;
   /** Chỉ đọc theo lô (230): bản ghi Quan tâm tay của mọi người xem, theo issue. Issue không ai bấm thì vắng. */
   listManualInterests(issueIds: readonly string[]): Map<string, Map<ViewerId, ManualInterest>>;
   /** Chỉ đọc theo lô (230): `Issue.lastTranslatedAt` của các issue có giá trị. */

@@ -134,12 +134,19 @@ export interface StoredIssue {
    */
   readonly closedSince?: string;
   /**
-   * 230 "Đã dọn nội dung": app đã xoá body và comment (title, link, dấu của từng người còn nguyên) lúc này. Vắng mặt = còn đủ, hoặc đã tải lại.
-   * `contentsLoaded` vẫn là `true`: issue này từng được tải, không phải issue chỉ có mốc. `saveIssue` không đụng; chỉ `cleanContents` và `restoreContents`.
+   * 230: lần cuối app dọn nội dung (body, comment và bản dịch của chúng) của issue này. Còn giữ sau khi có người tải lại, cho tới khi issue mở lại và
+   * được dịch bù; muốn biết nội dung có đang thiếu không thì hỏi `hasCleanedContents`. `contentsLoaded` vẫn là `true`: issue này từng được tải, không
+   * phải issue chỉ có mốc. `saveIssue` không đụng; chỉ `cleanContents` và `restoreContents`.
    */
   readonly contentsCleanedAt?: string;
   /** 230: lần cuối có người tự tải nội dung (không phải poll). `saveIssue` không đụng; chỉ `setContentsFetched`. */
   readonly contentsFetchedAt?: string;
+}
+
+/** 230 "Issue đã dọn": nội dung đã bị dọn và chưa ai tải lại từ lúc đó. */
+export function hasCleanedContents(issue: Pick<StoredIssue, "contentsCleanedAt" | "contentsFetchedAt">): boolean {
+  const { contentsCleanedAt: cleaned, contentsFetchedAt: fetched } = issue;
+  return cleaned !== undefined && (fetched === undefined || Date.parse(fetched) < Date.parse(cleaned));
 }
 
 /** Hiệu lực `issue.listening ?? true`. */

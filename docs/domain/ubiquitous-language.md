@@ -106,7 +106,7 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Dọn nội dung | `CleanIssueContents`, event `IssueContentsCleaned` | Tracking | (230, ADR-0089) App tự xoá body, comment và bản dịch của chúng ở issue đã đóng từ lâu mà không ai còn cần. Issue, title và mọi dấu của người dùng còn nguyên. **Khác** Gỡ board (xoá cả issue) |
 | Luật dọn | `CleanupRule` / `SetContentCleanup` | Tracking | (230) Số ngày đóng trước khi dọn (14 đến 365), một số chung cho cả app, mặc định tắt. Chỉ admin đặt, và phải qua Xem trước khi dọn |
 | Xem trước khi dọn | `FindCleanableIssues`, `previewId` | Tracking | (230) Danh sách đủ mọi issue sẽ bị dọn và số issue được giữ theo lý do. Muốn bật phải gửi kèm dấu của đúng danh sách vừa xem |
-| Issue đã dọn | `Issue.contentsCleanedAt` | Tracking | (230) Issue chỉ còn title vì nội dung đã được dọn. **Khác** issue chưa tải nội dung (`contentsLoaded = false`) |
+| Issue đã dọn | `hasCleanedContents` (`Issue.contentsCleanedAt`, `contentsFetchedAt`) | Tracking | (230) Issue chỉ còn title vì nội dung đã được dọn và chưa ai tải lại. **Khác** issue chưa tải nội dung (`contentsLoaded = false`) |
 | Tải lại | `LoadIssueOnDemand.load` | Tracking | (230) Tải nội dung (023) dùng cho issue đã dọn: lấy lại bản gốc từ GitHub, im lặng, không tự dịch |
 | Kế thừa listen | `listening: null` | Tracking | Issue không đặt riêng → có theo dõi, miễn là còn board đang quét |
 | Không theo dõi issue | `Issue.listening = false` | Tracking | (006b, draft) Unlisten tối thiểu của một issue, đặt khi người dùng huỷ/dừng việc dịch issue đó (`IssueTranslationCancelled`). Poll vẫn lấy chi tiết và lưu im lặng (`refresh_silent`), không event, không job; Dịch ngay (`requested`) vẫn dịch. 019 mở rộng |

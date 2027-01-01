@@ -6,6 +6,7 @@ import type { Database } from "../../../../../shared/infrastructure/sqlite/open-
 import { SqliteSettingStore } from "../../../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { ControllableClock } from "../../../../../shared/testing/controllable-clock.ts";
+import { hasCleanedContents } from "../domain/issue.ts";
 import { GitHubFailure, type GitHubCommentSnapshot, type GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
 import { FakeGitHub, type SeedBoardIssue } from "../../../test-harness/fakes.ts";
 import { DropTranslationsOnContentsCleaned } from "../../translation/application/drop-translations-on-contents-cleaned.ts";
@@ -33,7 +34,7 @@ type Seed = Partial<SeedBoardIssue> & Partial<GitHubIssueSnapshot>;
 const issue = (nodeId: string, at: number, over: Seed = {}): SeedBoardIssue =>
   ({ nodeId, repo: "o/r", number: 1, url: `https://x/${nodeId}`, title: `title ${nodeId}`, body: `body ${nodeId}`, assignees: [], updatedAt: day(at), comments: [], ...over }) as SeedBoardIssue;
 const P = (n: number) => `org:fake/${n}`;
-const NO_ONE_KEPT = { pinned: 0, interested: 0, involved: 0, updated: 0, used: 0, translating: 0 };
+const NO_ONE_KEPT = { pinned: 0, interested: 0, unread: 0, involved: 0, updated: 0, used: 0, translating: 0 };
 
 let db: Database;
 let repo: SqliteTrackingRepository;
@@ -78,6 +79,19 @@ const everythingElse = () => {
   return Object.fromEntries(tables.map((t) => [t, (db.raw.prepare(`SELECT * FROM "${t}"`).all() as Array<Record<string, unknown>>).map((r) => (t === "issue" ? { ...r, contents_cleaned_at: null } : r))]));
 };
 
+/** Một hàng giả ở mỗi bảng không thuộc issue, board hay job dịch: Todo, worklog, bộ rule, memo Slack, bộ đệm bản dịch, tài khoản… */
+function seedOtherTables(): string[] {
+  const tables = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>).map((t) => t.name);
+  const others = tables.filter((n) => !/^(issue|content|job|setting$|project|tracked_project|viewer|viewing)/.test(n));
+  db.raw.exec("PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON");
+  for (const t of others) {
+    const columns = db.raw.prepare("SELECT name, type FROM pragma_table_info(?)").all(t) as Array<{ name: string; type: string }>;
+    db.raw.prepare(`INSERT INTO "${t}" (${columns.map((c) => `"${c.name}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).run(...columns.map((c) => (c.type === "TEXT" ? "x" : c.type === "BLOB" ? new Uint8Array([1]) : 1)));
+  }
+  db.raw.exec("PRAGMA foreign_keys = ON; PRAGMA ignore_check_constraints = OFF");
+  return others;
+}
+
 beforeEach(async () => {
   db = openAppStorage({ path: ":memory:" });
   repo = new SqliteTrackingRepository(db);
@@ -100,7 +114,7 @@ beforeEach(async () => {
     return states(ids);
   };
   const translations = { busyIssues: jobs.busyIssues.bind(jobs), bytesOf: jobs.translationBytesOf.bind(jobs) };
-  finder = new FindCleanableIssues({ repository: repo, translations, owners: { matchedViewersOf: (keys) => keys.flatMap((k) => logins[k] ?? []) } });
+  finder = new FindCleanableIssues({ repository: repo, translations, owners: { possibleViewersOf: (keys) => keys.flatMap((k) => logins[k] ?? []) } });
   cleanup = new CleanIssueContents({ finder, store, repository: repo, translations, github, unitOfWork, publisher: bus, clock, yieldTurn: async () => betweenBatches() });
   set = new SetContentCleanup({ finder, store, unitOfWork, clock });
   onDemand = new LoadIssueOnDemand({ github, repository: repo, unitOfWork, publisher: bus, clock, host: "x" });
@@ -190,6 +204,7 @@ describe("dọn gì, giữ gì (AC-2, AC-4)", () => {
     const text = Buffer.byteLength("body A") + Buffer.byteLength("bình luận Ac");
     expect(bytes).toEqual(new Map([["A", text], ["B", text]]));
     const translated = Buffer.byteLength("dịch body:A") + Buffer.byteLength("dịch comment:Ac");
+    expect(seedOtherTables()).toEqual(expect.arrayContaining(["todo_task", "worklog_logged_entry", "logging_rule_set_version", "catchup_memo", "translation", "user_account"]));
     const rest = everythingElse();
     enable();
     expect(await cleanup.run()).toEqual({ startedAt: day(40), finishedAt: day(40), cleaned: 2, bytes: 2 * (text + translated), unconfirmed: 0, githubFailed: null });
@@ -232,15 +247,17 @@ describe("issue nào được miễn (AC-5)", () => {
     expect(cleanable()).toEqual(["A"]);
   });
 
-  it("Ghim, Quan tâm tay của bất kỳ ai", async () => {
-    await closedLongAgo("A", "B", "C");
+  it("Ghim, Quan tâm tay, đánh dấu chưa đọc của bất kỳ ai; chỉ chưa đọc vì có bản dịch mới thì không tính", async () => {
+    await closedLongAgo("A", "B", "C", "D");
+    repo.saveReadMark("user:3", "D", { readUpTo: null, unreadSince: day(39), assignedAt: null });
+    repo.saveReadMark("user:3", "C", { readUpTo: null, unreadSince: null, assignedAt: day(1) });
     repo.saveInboxPin("user:1", "A", day(3));
     repo.saveManualInterest("user:2", "B", { state: "on", at: day(3) });
     repo.saveManualInterest("user:2", "C", { state: "off", at: day(3) });
-    expect(preview()).toMatchObject({ issues: [{ issue: { id: "C" } }], kept: { ...NO_ONE_KEPT, pinned: 1, interested: 1 } });
+    expect(preview()).toMatchObject({ issues: [{ issue: { id: "C" } }], kept: { ...NO_ONE_KEPT, pinned: 1, interested: 1, unread: 1 } });
     enable();
     await cleanup.run();
-    expect(["A", "B", "C"].map((id) => contentsOf(id).length)).toEqual([3, 3, 1]);
+    expect(["A", "B", "C", "D"].map((id) => contentsOf(id).length)).toEqual([3, 3, 1, 3]);
   });
 
   it("được nhắc tên hay đã comment thì nút Quan tâm đang bật: giữ; người đó Bỏ quan tâm, hay login chưa khớp ai, thì không", async () => {
@@ -362,6 +379,20 @@ describe("mỗi lô xét lại từ đầu (AC-7)", () => {
     expect(cleaned()).toHaveLength(CLEANUP_BATCH);
   });
 
+  it("tắt rồi bật lại cùng số ngày giữa chừng thì lượt đó vẫn dọn đủ", async () => {
+    await closedLongAgo(...ids, ...ids.map((id) => `${id}x`));
+    enable();
+    let step = 0;
+    betweenBatches = () => {
+      step++;
+      if (step === 1) set.disable();
+      if (step !== 2) return;
+      clock.set(new Date(Date.parse(day(40)) + 1000).toISOString());
+      enable();
+    };
+    expect(await cleanup.run()).toMatchObject({ cleaned: 2 * ids.length });
+  });
+
   it("issue vừa được Ghim hay mở lại giữa chừng thì được giữ", async () => {
     await closedLongAgo(...ids);
     enable();
@@ -446,12 +477,48 @@ describe("đọc lại từ GitHub (AC-8)", () => {
     expect(await onDemand.load("A", { kind: "all" })).toMatchObject({ kind: "opened", events: 0 });
     expect([contentsOf("A").sort(), translationsOf("A"), take(), jobs.list()]).toEqual([["body:A", "comment:Ac", "title:A"], ["title:A"], [], []]);
     expect(repo.getIssue("A")).toMatchObject({ closed: true, closedSince: day(2), contentsFetchedAt: day(41) });
-    expect(repo.getIssue("A")?.contentsCleanedAt).toBeUndefined();
+    expect([hasCleanedContents(repo.getIssue("A")!), repo.countCleaned()]).toEqual([false, 0]);
     await poll();
     expect([cleanable(), preview().kept.used]).toEqual([[], 1]);
     at(71);
     await poll();
     expect(cleanable()).toEqual(["A"]);
+    enable(14);
+    expect(await cleanup.run()).toMatchObject({ cleaned: 1 });
+    expect([contentsOf("A"), repo.countCleaned()]).toEqual([["title:A"], 1]);
+  });
+
+  it("đã tải lại rồi issue mới mở lại: vẫn được dịch bù vì bản dịch cũ đã mất; comment mới vẫn báo", async () => {
+    await cleanedA();
+    at(41);
+    await onDemand.load("A", { kind: "all" });
+    at(50);
+    board(1, issue("A", 50, { comments: [cm("Ac", 1), cm("moi", 50)] }));
+    await poll();
+    expect(take()).toEqual(["A new_comment comment:moi", "A catch_up body:A,comment:Ac"]);
+    expect(repo.getIssue("A")?.contentsCleanedAt).toBeUndefined();
+    await poll();
+    expect(take()).toEqual([]);
+  });
+
+  it("đã tải lại rồi chỉ kéo ra khỏi cột đóng (mốc GitHub không đổi) cũng dịch bù", async () => {
+    await cleanedA();
+    at(41);
+    await onDemand.load("A", { kind: "all" });
+    board(1, issue("A", 2, { comments: [cm("Ac", 1)] }));
+    await poll();
+    expect(take()).toEqual(["A catch_up body:A,comment:Ac"]);
+  });
+
+  it("issue chưa từng bị dọn mà có người tải lúc đóng thì mở lại như cũ, không dịch bù", async () => {
+    at(1);
+    board(1, issue("M", 1, { state: "CLOSED" }));
+    await poll();
+    await onDemand.load("M", { kind: "all" });
+    at(5);
+    board(1, issue("M", 5));
+    await poll();
+    expect(take()).toEqual([]);
   });
 
   it("GitHub không trả issue nữa thì vẫn là đã dọn", async () => {
@@ -503,6 +570,29 @@ describe("mở lại issue đã dọn (AC-9)", () => {
     board(2, issue("A", 50, { comments: [cm("Ac", 1)] }));
     await poll();
     expect(take()).toEqual(["A catch_up body:A,comment:Ac"]);
+  });
+
+  it("issue ở hai board (mốc đứng yên lúc đóng): comment từ trước khi dọn không thành comment mới", async () => {
+    at(51);
+    for (const n of [1, 2]) board(n, issue("T", 51, { comments: [cm("Tc", 51)] }));
+    await poll();
+    translateAll();
+    at(52);
+    for (const n of [1, 2]) board(n, issue("T", 52, { comments: [cm("Tc", 51)], state: "CLOSED" }));
+    await poll();
+    at(53);
+    const old = [cm("Tc", 51), cm("lucDong", 53)];
+    for (const n of [1, 2]) board(n, issue("T", 53, { comments: old, state: "CLOSED" }));
+    await poll();
+    at(90);
+    await poll();
+    expect(await cleanup.run()).toMatchObject({ cleaned: 1 });
+    at(95);
+    board(1, issue("T", 95, { comments: [...old, cm("moi", 95)] }));
+    board(2, issue("T", 95, { comments: [...old, cm("moi", 95)], status: "Done" }));
+    take();
+    await poll();
+    expect(take()).toEqual(["T new_comment comment:moi", "T catch_up body:T,comment:Tc,comment:lucDong"]);
   });
 
   it("issue đã Huỷ dịch thì lấy lại nội dung mà không dịch", async () => {

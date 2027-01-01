@@ -1937,8 +1937,11 @@ function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork
 
 /** 105 (D-3): adapter `GitHubLoginOwners` (Tracking) bọc truy vấn đọc Identity & Access (cùng DB). */
 function githubLoginOwnersOf(storage: Database): GitHubLoginOwners {
-  const matched = new SqliteMatchedGitHubLogins(storage);
-  return { matchedViewersOf: (loginKeys) => matched.matchedUserIdsOf(loginKeys).map(viewerIdOf) };
+  const logins = new SqliteMatchedGitHubLogins(storage);
+  return {
+    matchedViewersOf: (loginKeys) => logins.matchedUserIdsOf(loginKeys).map(viewerIdOf),
+    possibleViewersOf: (loginKeys) => logins.possibleUserIdsOf(loginKeys).map(viewerIdOf),
+  };
 }
 
 interface QueueControlWiring {

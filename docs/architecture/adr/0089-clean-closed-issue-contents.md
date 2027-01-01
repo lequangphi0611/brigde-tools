@@ -10,9 +10,9 @@ Body, comment và bản dịch là phần lớn `app.db`, và chưa bao giờ đ
 
 ## Quyết định
 1. **Xoá chữ, giữ issue.** Xoá hàng `content` của body và comment cùng `content_translation` của chúng. Title, bản dịch title và mọi bảng khác giữ nguyên, nên danh sách, tìm kiếm, Ghim, dấu đã đọc không đổi.
-2. **Issue đã dọn là một trạng thái riêng,** `issue.contents_cleaned_at`, và `contents_loaded` vẫn là 1. Issue mở lại đi đường `refresh` của issue đã biết: nội dung cũ thành `catch_up` (ADR-0088), comment sau mốc vẫn là `new_comment`, không bao giờ `new_issue`. Vì mốc GitHub có thể không đổi khi issue mở lại bằng cách đổi cột trên board, `trackingDecision` coi issue đã dọn mà đang mở là phải lấy lại.
+2. **Issue đã dọn là một trạng thái riêng,** `issue.contents_cleaned_at`, và `contents_loaded` vẫn là 1. Tải lại lúc còn đóng chỉ ghi `contents_fetched_at`: nội dung coi là đủ khi mốc này không sớm hơn mốc dọn (`hasCleanedContents`), còn mốc dọn ở lại để lúc mở lại app biết bản dịch cũ đã mất mà dịch bù. Issue mở lại đi đường `refresh` của issue đã biết: nội dung cũ thành `catch_up` (ADR-0088), comment sau mốc vẫn là `new_comment`, không bao giờ `new_issue`. Vì mốc GitHub có thể không đổi khi issue mở lại bằng cách đổi cột trên board, `trackingDecision` coi issue đã dọn mà đang mở là phải lấy lại.
 3. **Một chỗ quyết định issue nào dọn được,** `FindCleanableIssues`: xem trước, bật và lượt dọn cùng hỏi ở đó.
-4. **Bằng chứng còn đóng.** Board quét được trong 24 giờ qua thì tin dữ liệu của app. Còn lại thì hỏi GitHub `state` và `updatedAt` ngay trước khi dọn, không có câu trả lời chắc chắn thì giữ.
+4. **Bằng chứng còn đóng.** Board quét được trong 24 giờ qua thì tin dữ liệu của app. Còn lại thì hỏi GitHub `state` và `updatedAt` ngay trước khi dọn, không có câu trả lời chắc chắn thì giữ. Lý do giữ cũng theo hướng đó: login GitHub chưa tra được vẫn tính là của người đó (`possibleViewersOf`).
 5. **Bật phải kèm dấu của danh sách đã xem** (băm của số ngày và các id). Server tính lại trong cùng transaction với việc bật; lệch thì từ chối. Không lưu bản xem trước ở server.
 6. **Mỗi lô là một transaction xét lại từ đầu:** luật, Ghim, Quan tâm, việc dịch. Không khoá, không cần huỷ: tắt hay Ghim giữa chừng có tác dụng ở lô kế.
 7. **Translation tự xoá phần của mình** khi nghe `IssueContentsCleaned`, trong cùng transaction. Tracking gửi kèm id các nội dung còn giữ.
