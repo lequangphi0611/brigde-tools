@@ -281,3 +281,5 @@ Không.
 | 1b Giải pháp | 2027-01-01 | Chọn: web báo board trong tín hiệu dùng có sẵn, server chỉ lưu (board, ngày); cỡ từng loại đọc từ `dbstat` lúc mở trang. Đã loại: đoán từ `GET` hay dấu đã đọc, bảng cỡ từng loại mỗi ngày. Ghi ở ADR-0086 "Bổ sung 228". Hỏi người review độc lập ở bước 6 |
 | 4, 5 Code | 2027-01-01 | Test trước theo AC-1 – AC-10, rồi code. `pnpm typecheck` sạch, `pnpm test` 11096 passed, 2 skipped, `pnpm e2e:lock:check` và `pnpm migrations:check` OK. Chưa chạy trên máy thật, chưa đo `dbstat` với ổ đĩa nguội |
 | 6 Review | 2027-01-01 | Người review độc lập (kiêm soát giải pháp): giải pháp ổn, không must-fix, 3 should-fix, 6 nit; đã sửa hết. Đáng nhớ: `removalPlan` chậm theo bình phương số issue (20.000 issue mất 1,5 giây, nay 6 ms; dùng chung với gỡ board 120a, kết quả không đổi); tốc độ tăng có thể bị thổi lên khi app tắt lâu ngay sau ngày đo đầu; phần `f` phải gửi cả `board` và `issue` khi mở khung đọc |
+| 5 Verify | 2027-01-01 | CI PR #62 ở `2c613946`: checks, e2e 1–3, verify đều xanh |
+| User duyệt | 2027-01-01 | User giữ cả 9 điểm tự quyết ("Giữ cả chín"), gồm việc admin mở cũng tính là board có người mở. Danh sách ở file chiến dịch |
