@@ -48,7 +48,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 16 | 230b dọn nội dung issue đã đóng | duet | ✅ (story còn mở, đóng ở 230f) | e063c030 |
 | 16b | 231b dọn bộ đệm bản dịch | duet | ✅ (story đóng, chỉ có phần b; màn hình ở 230f) | 2fbcff4c |
 | 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | ✅ (đóng 228 và 018) | 2c3e1c96 |
-| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | chờ (làm được ngay) | |
+| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | đang làm | |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |
 | 20 | 232f | Claude Code | chờ (19) | |
@@ -61,6 +61,7 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh đợt 3 và cập nhật mô tả PR #63 (user đồng ý 2027-01-01; lần sau vẫn hỏi lại). Claude Code làm tiếp mục 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
+- 230f: khác canvas epic: một hộp vừa xem trước vừa xác nhận; nhập số ngày (14–365) thay ba nút chọn; title trong danh sách mở trang issue của app ở tab mới, không mở GitHub; danh sách chia trang 100 dòng; Tắt thì không hỏi lại.
 - 228f, 018f: khoá lại e2e 224, 225, 226 (thêm mục Dữ liệu vào menu) và 120a (câu đầu danh sách ở trang Project: "đang quét" thành "đang theo dõi", thêm câu nói về Tạm dừng quét).
 - 018f: thêm nút "Tải nội dung mới" ở trang issue khi board tạm dừng; cư xử như dán URL, nên nội dung mới của issue đang mở vẫn báo cho mọi người như thường.
 - 018f: trang Tình trạng ghi board đang tạm dừng (ngoài AC). Chưa làm: trang Thêm project nói board đó "đang tạm dừng quét".

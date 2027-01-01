@@ -267,7 +267,149 @@ Thân strict, tối đa 1 KB: `{ "enabled": false }` hoặc `{ "enabled": true, 
 - ADR: `docs/architecture/adr/0089-clean-closed-issue-contents.md`.
 
 ## UI
-Canvas epic: khối "Tự dọn dữ liệu cũ" của artboard `DuLieu`. Trang issue đã dọn chưa có artboard. Phần `f` chốt.
+Canvas: https://claude.ai/artifact/TJ2XsL5Yezi1awR9B4wStd (43 artboard). Số liệu trên canvas là giả.
+
+### Hiểu người dùng
+- **Khối Tự dọn:** chỉ admin. Vào vì thấy Nội dung issue và Bản dịch chiếm nhiều chỗ; thỉnh thoảng ghé (giả định). Việc chính: biết chắc mất gì, còn gì, rồi bật. Xong khi thấy "Đang bật" và kết quả lượt dọn.
+- **Lần đầu:** khoảng 30 ngày đầu danh sách issue thường rỗng, nhưng Bản dịch lưu sẵn có thể đã lớn; phải nói rõ lý do.
+- **Dễ hiểu nhầm:** tưởng file nhỏ lại ngay, tưởng mất bản dịch đang đọc.
+- **Trang issue đã dọn:** member tìm issue cũ từ Inbox hay Backlog, không biết luật dọn. Việc chính là đọc lại.
+- **Giả định:** admin hiểu "key chung", "quy tắc đóng", "label".
+
+### Artboard
+- Trang Dữ liệu: `Main` (tắt), `TrangBatToi`, `TrangBatHep`, `TrangTatHepToi`.
+- Khối: `KhoiDangTai`, `KhoiLoiTai`, `BatDangDon`, `BatChuaChay`, `BatKhongCoGi`, `BatLuotDo`, `BatLuotDoToi`, `BatTruoc231`, `SoNgaySai`, `SoNgaySaiToi`, `SoNgayTrung`, `DaTang`, `DaTat`, `LuuLoi`.
+- Hộp: `HopXemTruoc`, `HopDanhSach`, `HopXemTruocToi`, `HopHep`, `HopHepToi`, `HopDangTinh`, `HopLoiTai`, `HopVuaDoi`, `HopLuuLoi`, `HopDangLuu`, `HopKhongIssue`, `HopGiuHet`, `HopRongHet`, `HopGiamNgay`, `HopThemBanDich`.
+- Trang issue: `IssueDaDon`, `IssueDaDonToi`, `IssueTaiXong`, `IssueHep`, `IssueHepToi`, `KhungDaDon`, `KhungLoiToi`, `IssueDangTai`, `IssueLoiTam`, `IssueKhongDoc`.
+
+### Bố cục
+- **Khối** ở cuối trang Dữ liệu, sau "Board đang tạm dừng quét". `ops.section`. Thứ tự: `ResultLine`; badge và câu trạng thái; lượt gần nhất; dòng phụ; `Notice` (chỉ khi bật trước 231); ô số ngày (luôn hiện); nút. Trang không có nút primary.
+- **Hộp** là một `Dialog size="xl"`, mở ra rồi mới tải xem trước. Thứ tự: tiêu đề, câu tổng, câu hỏi lại GitHub; lưới 2×2 (Xoá khỏi app / Không đụng tới / Cần biết trước / issue được giữ); `More` chứa danh sách; chân dính đáy có Huỷ và nút `danger`. Không có issue được giữ thì "Cần biết trước" trải cả hàng. Màn hẹp một cột.
+- **Trang issue đã dọn:** một hộp thay hộp "Đã đóng", nút primary "Tải lại".
+- Component có sẵn: `Button, Notice, StatusBadge, ResultLine, Dialog, More, NumberField`. Token không thiếu.
+
+### Copy: khối
+Số và ngày là ví dụ; 30 là số ngày đang áp dụng hay đang xem trước. Vế nào bằng 0 thì bỏ. Tiêu đề "Tự dọn dữ liệu cũ".
+
+**Đang tắt**
+- Badge "Đang tắt" + "App giữ mọi nội dung, kể cả của issue đã đóng từ lâu."
+- "Bật thì app bỏ nội dung và bản dịch của issue đã đóng lâu mà không ai còn cần, cùng phần Bản dịch lưu sẵn đã cũ. Tiêu đề và link vẫn còn; cần lại thì tải từ GitHub."
+
+**Đang bật**
+- Badge "Đang bật" + "Dọn issue đã đóng đủ 30 ngày và bản dịch lưu sẵn đã đủ 30 ngày, mỗi ngày một lượt." `includesCache: false`: "Dọn issue đã đóng đủ 30 ngày, mỗi ngày một lượt."
+- Đang dọn: badge "Đang dọn", giữ câu luật, thêm "App đang dọn. Kết quả hiện ở đây khi xong."
+- Có kết quả: "Lượt gần nhất lúc 09:02 ngày 24/09: dọn 12 issue (84 KB chữ) và 96 đoạn trong Bản dịch lưu sẵn (61 KB chữ)."
+- Không có gì: "Lượt gần nhất lúc 09:02 ngày 24/09: không có gì tới hạn."
+- `unconfirmed` > 0, thêm: "Giữ lại 3 issue vì GitHub báo đang mở, vừa thay đổi, hoặc không đọc được."
+- Chưa lượt nào: "Chưa dọn lượt nào. Lượt đầu chạy trong khoảng một giờ tới."
+- Lượt dở: badge "Còn dở" + "Lượt lúc 09:02 ngày 24/09 chưa xong vì không hỏi được GitHub. Đã dọn 40 issue (312 KB chữ) và 96 đoạn trong Bản dịch lưu sẵn (61 KB chữ). Phần còn lại được giữ, khoảng một giờ sau app thử lại. Lỗi mãi thì xem trang Tình trạng." ("trang Tình trạng" là link `/status`)
+- Dòng phụ: "quan-tri đặt lúc 09:14 ngày 10/09." Không có `enabledBy`: "Đặt lúc 09:14 ngày 10/09."
+- `cleanedIssues` > 0, kể cả khi tắt: "Hiện có 1.302 issue chỉ còn tiêu đề và link; ai cần đọc lại thì mở issue, bấm Tải lại."
+- Bật trước 231: "Bản dịch lưu sẵn chưa được dọn" / "Tự dọn được bật từ trước khi app dọn được phần này. Xem trước rồi xác nhận thì app dọn cả hai, vẫn với 30 ngày." / nút "Xem trước"
+
+**Ô số ngày và nút**
+- Nhãn "Số ngày"; "Dọn khi issue đã đóng đủ [30] ngày".
+- Gợi ý khi tắt: "Từ 14 đến 365. Xem trước chưa xoá gì." Khi bật: "Từ 14 đến 365. Giảm thì phải xem trước, tăng thì đổi ngay."
+- Sai: "Nhập số nguyên từ 14 đến 365." Trùng: "Đang dùng 30 ngày. Nhập số khác để đổi."
+- Khi tắt: "Xem trước". Khi bật: "Đổi số ngày" (secondary), "Tắt tự dọn" (ghost). Đang gửi: "Đang lưu…", "Đang tắt…".
+- Lưu lỗi: "Chưa lưu được. Kiểm tra app còn chạy trên máy admin rồi thử lại."
+- Kết quả: "Đã bật tự dọn với 30 ngày." / "Đã đổi sang 60 ngày." / "Đã gồm cả Bản dịch lưu sẵn." / "Đã tắt tự dọn. Nội dung đã dọn không tự quay lại."
+
+**Tải khối:** "Đang tải cài đặt tự dọn…". Lỗi: "Không tải được cài đặt tự dọn" / "Chưa biết tự dọn đang bật hay tắt. Kiểm tra app còn chạy trên máy admin rồi thử lại." / "Thử lại". Tải nền lỗi khi còn số cũ: `dataCopy.refreshError` có sẵn.
+
+### Copy: hộp
+
+| Trường hợp | Tiêu đề | Nút |
+|---|---|---|
+| Bật | Bật tự dọn với 30 ngày? | Bật và dọn ngay |
+| Giảm ngày | Đổi từ 60 xuống 30 ngày? | Đổi và dọn ngay |
+| Thêm bản dịch lưu sẵn | Dọn cả Bản dịch lưu sẵn? | Xác nhận và dọn ngay |
+
+Nút còn lại "Huỷ"; đang gửi "Đang lưu…".
+
+**Tổng**
+- "Dọn ngay bây giờ: 1.284 issue (6,1 MB chữ) và 4.180 đoạn trong Bản dịch lưu sẵn (2,9 MB chữ)." Cả hai rỗng: "Bây giờ chưa có gì để dọn."
+- Có issue phải hỏi lại: "Trong đó 18 issue app không còn quét: app hỏi lại GitHub trước khi dọn. Issue đã mở lại, vừa thay đổi hoặc không đọc được thì giữ."
+- `issues` rỗng, không có issue được giữ: "Chưa có issue nào cần dọn. App chỉ đếm ngày đóng từ lúc được cập nhật bản có tính năng này, nên trong 30 ngày đầu danh sách thường trống. Issue nào đủ ngày thì app tự dọn."
+- `issues` rỗng, có issue được giữ: "Không có issue nào bị dọn: 8 issue đã đóng đủ 30 ngày đều đang được giữ."
+
+**Xoá khỏi app**
+- "Mô tả gốc của issue đã đóng đủ 30 ngày"
+- "Mọi bình luận của các issue đó"
+- "Bản dịch của mô tả và bình luận"
+- "Việc dịch cũ đang lỗi của các issue đó"
+- "Bản dịch lưu sẵn đã đủ 30 ngày: bản để dành cho khỏi dịch lại, không phải bản đang đọc"
+
+**Không đụng tới**
+- "Tiêu đề và bản dịch tiêu đề, link GitHub, label, người được giao, trạng thái của issue"
+- "Dấu đã đọc, Ghim, Quan tâm của mọi người"
+- "Todo, worklog, bộ rule, memo Slack"
+
+**Cần biết trước**
+- "App dọn ngay, rồi mỗi ngày một lượt cho tới khi bạn tắt."
+- "Cần đọc lại thì mở issue, bấm Tải lại. Bình luận đã bị xoá trên GitHub thì mất hẳn."
+- "Dịch lại thì tốn lượt AI: khi có người tải lại rồi bấm Dịch ngay (key của họ, không có thì key chung), hoặc khi issue được mở lại và app tự dịch (key chung). Đổi quy tắc đóng làm nhiều issue mở lại cùng lúc thì tốn nhất."
+- "File dữ liệu không nhỏ lại ngay, chỗ trống để dành cho dữ liệu mới. Các bản sao lưu đã có vẫn giữ nội dung cũ tới khi bị thay."
+
+**Được giữ:** tiêu đề "96 issue đã đóng đủ lâu nhưng được giữ". Chỉ hiện lý do lớn hơn 0, xếp giảm dần.
+
+| Mã | Chữ |
+|---|---|
+| `involved` | Có người được nhắc tên hoặc đã bình luận (dòng phụ: "Người đó bấm Bỏ quan tâm thì issue thôi được giữ.") |
+| `interested` | Có người bấm Quan tâm |
+| `updated` | GitHub có thay đổi trong 30 ngày qua |
+| `pinned` | Có người đang Ghim |
+| `used` | Vừa được tải lại hoặc dịch trong 30 ngày qua |
+| `unread` | Có người đánh dấu chưa đọc |
+| `translating` | Đang chờ dịch hoặc vừa dịch lỗi |
+
+**Danh sách** (gập sẵn, 100 dòng một trang)
+- "Xem 1.284 issue sẽ dọn"; "Đóng lâu nhất ở trước. Muốn giữ issue nào thì mở nó ra, bấm Ghim rồi xem trước lại."
+- "Trang trước" / "Trang [1] trên 13" (`select`) / "Trang sau". Chỉ một trang thì không hiện thanh trang.
+- Mỗi dòng: title dịch (không có thì title gốc, `lang="ja"`), là link tới trang issue của app ở tab mới; `repo#số`; badge "Hỏi lại GitHub"; "Đóng 12/03/2026"; cỡ chữ.
+
+**Tải và lỗi**
+- "Đang tìm nội dung sẽ dọn… Chưa xoá gì."
+- "Không xem trước được" / "Chưa xoá gì. Kiểm tra app còn chạy trên máy admin rồi thử lại." / "Thử lại"
+- 409 `preview_outdated`: "Danh sách vừa đổi, app chưa xoá gì" / "Có issue hoặc bản dịch lưu sẵn đã khác so với lúc bạn xem. Dưới đây là danh sách mới; đúng ý thì bấm lại."
+- Lưu lỗi: cùng câu như ở khối.
+
+### Copy: trang issue đã dọn
+- Badge "Đã đóng" (chỉ khi issue đang đóng) + "Nội dung đã được dọn ngày 10/09/2026"
+- "Issue này đóng đã lâu nên app chỉ giữ tiêu đề và link. Bấm Tải lại để lấy mô tả và bình luận từ GitHub."
+- "Tải lại", đang gửi "Đang tải…"
+- Lỗi tạm: "Chưa tải được từ GitHub. Hãy thử lại sau ít phút."
+- `issue_unavailable`: "Không lấy lại được nội dung" / "GitHub không cho đọc issue này nữa: có thể issue đã bị xoá, chuyển sang repo khác, hoặc app mất quyền đọc. App chỉ còn tiêu đề và link." / "Tải lại" (secondary) + link "Mở trên GitHub"
+- Tải xong: "Đã tải lại từ GitHub." Issue đóng và `translateNow.count` > 0 thì thêm "Bản dịch cũ không còn; cần tiếng Việt thì bấm Dịch ngay." Sau đó hiện hộp "Đã đóng" và nút Dịch ngay như đang có.
+
+**Trang Lỗi**, mã `cleanup_failed`: "App không dọn được dữ liệu cũ"
+
+### testid (mới)
+- **Khối:** `data-cleanup`, `data-cleanup-loading`, `data-cleanup-error`, `data-cleanup-retry`, `data-cleanup-state`[`data-state`=`off`|`on`|`running`], `data-cleanup-last-run`[`data-result`=`done`|`empty`|`none`|`partial`|`running`], `data-cleanup-by`, `data-cleanup-cleaned`, `data-cleanup-days`, `data-cleanup-days-error`, `data-cleanup-submit`, `data-cleanup-off`, `data-cleanup-save-error`, `data-cleanup-result`, `data-cleanup-cache-notice`, `data-cleanup-cache-preview`.
+- **Hộp:** `cleanup-preview`[`data-kind`=`enable`|`lower`|`cache`], và với tiền tố `cleanup-preview-`: `loading`, `error`, `retry`, `changed`, `summary`, `ask-github`, `no-issues`, `deletes`, `keeps`, `after`, `kept`, `kept-row`[`data-reason`], `list`, `issue`[`data-id`], `prev`, `page`, `next`, `cancel`, `submit`, `submit-error`.
+- **Trang issue:** `issue-cleaned`, `issue-reload`, `issue-reload-error`, `issue-reload-unavailable`, `issue-cleaned-github-link`, `issue-reload-done`. Giữ nguyên `issue-closed`, `issue-title-vi`, `issue-title-ja`, `issue-github-link`, `translate-now`.
+
+### Bàn phím, focus
+- **Mở hộp:** focus ở Huỷ, kể cả lúc đang tải. Esc hay Huỷ trả focus về nút đã mở. Đang lưu thì không đóng được.
+- **Lưu xong:** đóng hộp, focus h2 của khối (`tabindex=-1`), câu kết quả `role="status"`.
+- **409:** hộp vẫn mở, tự tải lại xem trước, cuộn lên đầu, focus h2 của hộp. Không tự bật, phải bấm lại.
+- **Lưu lỗi trong hộp:** `role="alert"` ở chân hộp, focus nút xác nhận. Thử lại xem trước: focus h2 của hộp.
+- **Số sai hay trùng:** focus ô nhập.
+- **Tăng số ngày:** `PUT` thẳng, focus giữ nguyên; server trả `preview_required` (admin khác vừa đổi) thì mở hộp.
+- **Tắt:** không hỏi lại, focus h2 của khối.
+- **Danh sách:** thanh trang dính đỉnh; đổi trang thì cuộn về đầu danh sách, focus giữ ở nút vừa bấm; nút hết trang dùng `aria-disabled`; link có `scroll-margin` để thanh dính không che.
+- **Tải lại issue:** `aria-disabled` khi đang tải; xong thì focus `h1#issue-panel-title`.
+- **Khi `running`:** hỏi lại `GET /api/issue-cleanup` tới khi xong. Không tự tải lại `/api/admin/data`.
+
+### Quyết ở GATE 2
+Nhận cả các chỗ lệch với canvas epic và phần thêm ngoài AC:
+1. Một hộp vừa xem trước vừa xác nhận, thay hai hộp.
+2. Ô nhập số thay ba nút chọn; nói "dọn ngay" thay "tối nay lúc 02:00", vì server dọn ngay.
+3. Title mở trang issue của app (tab mới) để Ghim được; link GitHub có ở trang đó.
+4. Chia trang thay cuộn ảo: không thêm dependency, dùng được bằng bàn phím.
+5. "Bộ đệm" gọi là "Bản dịch lưu sẵn", theo tên đang có trên trang.
+6. Trang issue đã dọn: hộp `issue-cleaned` thay `issue-closed`; ẩn cảnh báo "có thể đã cũ" (018), nút Dịch ngay và hàng tên cột tới khi tải lại.
+7. Nút "Tải lại" vẫn còn khi GitHub không đọc được, vì có thể chỉ mất quyền tạm. App không lưu kết quả này, mở lại trang thì về câu "đã được dọn".
 
 ## Hiệu năng
 - Đo trên máy cloud, 10.000 issue đủ điều kiện, mỗi issue 3 comment (144 MB chữ): tìm danh sách 0,3 giây, tính dung lượng 0,1 giây; app đứng trong lúc đó, chỉ khi admin xem trước hay bật, và một lần mỗi ngày. Dọn cả 10.000 issue mất 1,5 giây, chia thành các lô 50 issue, giữa hai lô app vẫn trả lời. Chưa đo trên máy thật.
@@ -302,3 +444,4 @@ Không.
 | 6 Review lần hai | 2027-01-01 | Người review khác, chỉ soát phần sửa (23 đột biến, 5 sống): không còn đường xoá nhầm, không must-fix; 2 should-fix, 4 nit, đã sửa: title cũng được dịch bù khi mở lại, thêm test cho ba chốt chưa có test nào giữ |
 | 5 Verify | 2027-01-01 | Sau hai lần sửa: `pnpm typecheck` sạch, `pnpm test` 11217 passed, 2 skipped, `pnpm e2e:lock:check` và `pnpm migrations:check` OK. CI PR #63 ở `2f63bb32`: checks, e2e 1–3, verify đều xanh |
 | User duyệt | 2027-01-01 | User giữ cả 9 điểm tự quyết ("Giữ cả chín"), gồm việc giữ issue có người được nhắc tên hoặc đã comment. Danh sách ở file chiến dịch |
+| 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/TJ2XsL5Yezi1awR9B4wStd. GATE 2 orchestrator tự duyệt theo quyền uỷ của chiến dịch, dựa trên báo cáo của designer (chưa tự mở canvas); xem "Quyết ở GATE 2" |
