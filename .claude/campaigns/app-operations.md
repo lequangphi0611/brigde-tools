@@ -1,9 +1,9 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã xong mọi mục, chờ user merge PR #60 và deploy. Mục kế là 15 (đợt 3, duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã xong mọi mục, chờ user merge PR #60 và deploy. Đợt 3 đang làm ở nhánh riêng, PR #62; mục kế là 15b (018b, duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
-- Nhánh: `claude/great-thompson-r5cdl9` (dựng lại từ `main` sau khi đợt 1 merge) · PR đợt 1: #59 (đã merge) · PR đợt 2: #60 (nháp) · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
+- Nhánh: `claude/great-thompson-r5cdl9` (dựng lại từ `main` sau khi đợt 1 merge) · PR đợt 1: #59 (đã merge) · PR đợt 2: #60 (nháp) · **Đợt 3: nhánh `claude/app-operations-dot-3`, PR #62 (nháp), nền là nhánh trên** để PR #60 chỉ gồm đợt 2. #60 merge rồi thì đổi nền của #62 sang `main` và gộp `main` vào · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
 - Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi ngoài epic; thêm dependency; tới mục của user hoặc của phiên kia.
 
 ## Hai phiên (quy ước tạm, không chép vào CLAUDE.md, skill hay docs)
@@ -43,9 +43,10 @@ Mọi mục chạy bằng `/feature <số>`.
 | 14b | 234f (đọc "Để phần `f` lưu ý" trong spec 234), xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | ✅ (story đóng) | 0760f991 |
 | – | Merge PR #60, deploy, dùng thật hai tuần, xem lại ngưỡng | user | chờ (làm được ngay) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
-| 15 | 228b, 018b | duet | chờ | |
-| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229) | duet | chờ (4, 15) | |
-| 17 | 228f, 018f | Claude Code | chờ (15) | |
+| 15 | 228b trang Dữ liệu | duet | ✅ (story còn mở, đóng ở 228f) | adebd03b |
+| 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | chờ | |
+| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229, "Để 230, 231 lưu ý" trong spec 228) | duet | chờ (4, 15b) | |
+| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228) | Claude Code | chờ (15b) | |
 | 18 | 230f | Claude Code | chờ (16, 17) | |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |
@@ -56,9 +57,18 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 
 Trước merge PR #60: `/whats-new gom` cho đợt 2.
 
-Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; 234b dùng 0064, migration mới lấy từ 0065.
+Phiên duet làm được ngay mục 15b, trên nhánh đợt 3. Trước khi làm phải `git fetch`, xem nhánh chung và `main` có gì mới. Migration: 228b dùng 0065, migration mới lấy từ 0066.
 
 ## Cần user xác nhận cuối chiến dịch
+- 228: app lưu thêm board nào có người mở trong ngày nào, giữ 365 ngày; không lưu ai, không lưu giờ, không lưu issue. Board chỉ một người xem được thì vẫn suy ra được ngày người đó mở.
+- 228: "được mở" gồm mở Inbox hay Backlog của board, hoặc mở một issue nằm trên board. Admin mở cũng tính. Issue nằm trên nhiều board thì mọi board người đó xem được đều tính.
+- 228: 30 ngày không ai mở thì nêu, số này cố định. Chỉ đếm từ lúc 228f lên máy thật, nên 30 ngày đầu chưa nêu board nào; board mới thêm hoặc thêm lại thì đếm từ lần quét đầu.
+- 228: "board đang tốn gì" chỉ tính issue không nằm trên board khác đang theo dõi; dung lượng là cỡ chữ, hơi nhỏ hơn chỗ thật trên đĩa.
+- 228: dòng board không ai mở ở Cần xử lý chỉ "để biết", không cộng vào số ở menu.
+- 228: tốc độ tăng chỉ có cho cả app, không có cho từng loại dữ liệu; cần ít nhất 14 ngày số đo.
+- 228: "cần lo" khi ổ đĩa không đủ cho 12 tháng nữa (chừa 5 GB, tính cả các bản sao lưu cùng to ra), hoặc đã dưới 5 GB.
+- 228: dọn dữ liệu xong thì file không nhỏ lại, chỗ đó hiện là "chỗ trống" để app dùng lại.
+- 228 (sửa kèm): bước tính khi gỡ board nhanh hơn với board rất nhiều issue, kết quả như cũ.
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
 - 234f: đợt hỏng đã qua chưa báo ai mà hệ khác đã báo hết thì trang Lỗi vẫn ghi "Không còn ai cần nhắn ngay." (hiếm, nút Báo vẫn còn).
