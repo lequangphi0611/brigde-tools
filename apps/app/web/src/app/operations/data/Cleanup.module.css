@@ -1,0 +1,32 @@
+/* Khối "Tự dọn dữ liệu cũ" và hộp xem trước (230). Khối dùng chung `../Operations.module.css`. */
+.state { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); max-width: 800px; }
+.state > span:last-child { flex: 1 1 280px; min-width: 0; }
+.stale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.error { margin: 0; color: var(--status-failed); }
+
+.boxTitle, .groupTitle { margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-6); }
+.wide { grid-column: 1 / -1; }
+.lines { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+.kept { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
+.kept li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--border-subtle); }
+.note { display: block; color: var(--ink-muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Thanh trang và chân hộp dính vào mép của hộp (hộp là vùng cuộn, đệm `--space-6`). */
+.pager { position: sticky; top: calc(-1 * var(--space-6)); z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; background: var(--bg); border-bottom: 1px solid var(--border-subtle); }
+.pager button[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
+.pageOf { white-space: nowrap; }
+.select { composes: compact from "../../../shared/ui/TextControl.module.css"; }
+.issues { list-style: none; margin: 0; padding: 0; }
+.issues li { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+/* Chừa chỗ cho thanh trang ở trên và chân hộp ở dưới khi link nhận focus. */
+.issueTitle { align-self: flex-start; scroll-margin-block: 80px 112px; }
+.issueMeta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); color: var(--ink-muted); }
+.footer { position: sticky; bottom: calc(-1 * var(--space-6)); z-index: 1; display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--space-6)); padding: var(--space-3) var(--space-6) var(--space-4); background: var(--bg); border-top: 1px solid var(--border-subtle); }
+.footerActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+
+@media (max-width: 719px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}

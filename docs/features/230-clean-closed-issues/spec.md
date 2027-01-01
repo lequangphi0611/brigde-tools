@@ -300,7 +300,7 @@ Số và ngày là ví dụ; 30 là số ngày đang áp dụng hay đang xem tr
 - Đang dọn: badge "Đang dọn", giữ câu luật, thêm "App đang dọn. Kết quả hiện ở đây khi xong."
 - Có kết quả: "Lượt gần nhất lúc 09:02 ngày 24/09: dọn 12 issue (84 KB chữ) và 96 đoạn trong Bản dịch lưu sẵn (61 KB chữ)."
 - Không có gì: "Lượt gần nhất lúc 09:02 ngày 24/09: không có gì tới hạn."
-- `unconfirmed` > 0, thêm: "Giữ lại 3 issue vì GitHub báo đang mở, vừa thay đổi, hoặc không đọc được."
+- `unconfirmed` > 0, thêm: "Giữ lại 3 issue vì GitHub báo đang mở, vừa thay đổi, hoặc không đọc được." Lượt đó không dọn gì thì câu đầu là "Lượt gần nhất lúc 09:02 ngày 24/09: không dọn gì."
 - Chưa lượt nào: "Chưa dọn lượt nào. Lượt đầu chạy trong khoảng một giờ tới."
 - Lượt dở: badge "Còn dở" + "Lượt lúc 09:02 ngày 24/09 chưa xong vì không hỏi được GitHub. Đã dọn 40 issue (312 KB chữ) và 96 đoạn trong Bản dịch lưu sẵn (61 KB chữ). Phần còn lại được giữ, khoảng một giờ sau app thử lại. Lỗi mãi thì xem trang Tình trạng." ("trang Tình trạng" là link `/status`)
 - Dòng phụ: "quan-tri đặt lúc 09:14 ngày 10/09." Không có `enabledBy`: "Đặt lúc 09:14 ngày 10/09."
@@ -446,3 +446,4 @@ Không.
 | User duyệt | 2027-01-01 | User giữ cả 9 điểm tự quyết ("Giữ cả chín"), gồm việc giữ issue có người được nhắc tên hoặc đã comment. Danh sách ở file chiến dịch |
 | 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/TJ2XsL5Yezi1awR9B4wStd. GATE 2 orchestrator tự duyệt theo quyền uỷ của chiến dịch, dựa trên báo cáo của designer (chưa tự mở canvas); xem "Quyết ở GATE 2" |
 | 3 Khoá e2e | 2027-01-01 | Agent `e2e-writer`: 33 test AC-12, AC-13. Orchestrator đọc hết và tự chạy: đỏ cả 33 vì chưa có giao diện. Không khoá lại spec nào khác. GATE 3 tự duyệt theo quyền uỷ |
+| 4 Implement | 2027-01-01 | Agent `implementer`. Khối và hộp ở trang Dữ liệu, hộp issue đã dọn, câu cho `cleanup_failed`. Trần bundle operations 227 → 234. Orchestrator thêm câu "không dọn gì" cho lượt chỉ giữ lại issue |

@@ -61,6 +61,7 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh đợt 3 và cập nhật mô tả PR #63 (user đồng ý 2027-01-01; lần sau vẫn hỏi lại). Claude Code làm tiếp mục 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
+- 230f: nâng trần bundle operations 227 → 234 (đo 233,4), phần lớn là câu chữ; CSS 37,9 trên trần 38, rất sát.
 - 230f: khác canvas epic: một hộp vừa xem trước vừa xác nhận; nhập số ngày (14–365) thay ba nút chọn; title trong danh sách mở trang issue của app ở tab mới, không mở GitHub; danh sách chia trang 100 dòng; Tắt thì không hỏi lại.
 - 228f, 018f: khoá lại e2e 224, 225, 226 (thêm mục Dữ liệu vào menu) và 120a (câu đầu danh sách ở trang Project: "đang quét" thành "đang theo dõi", thêm câu nói về Tạm dừng quét).
 - 018f: thêm nút "Tải nội dung mới" ở trang issue khi board tạm dừng; cư xử như dán URL, nên nội dung mới của issue đang mở vẫn báo cho mọi người như thường.

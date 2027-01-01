@@ -9,6 +9,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageMessage, PageMessageMuted } from "../../../../shared/ui/PageMessage.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { ContentDto } from "./api.ts";
+import { CleanedNote } from "./CleanedNote.tsx";
 import { PinControl } from "../inbox-pin/index.ts";
 import { ContentBlock } from "./ContentBlock.tsx";
 import { defaultJaOpen, repeatsHeader } from "./content-block.ts";
@@ -167,7 +168,9 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
     ) : relations.showError ? (
       <RelationsError retrying={relations.retrying} onRetry={relations.onRetry} afterMessage={afterMessage} />
     ) : null;
-  if (!issue.contentsLoaded) {
+  // 230: issue đã dọn vẫn có `contentsLoaded: true`, nên xét `contentsCleanedAt` trước.
+  const cleanedAt = issue.contentsCleanedAt ?? null;
+  if (cleanedAt === null && !issue.contentsLoaded) {
     return layout(
       "Issue",
       null,
@@ -242,14 +245,14 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
           {parentLine(false)}
           {viTitle !== null ? (
             <>
-              <h1 id="issue-panel-title" className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
+              <h1 id="issue-panel-title" tabIndex={-1} className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
               <p className={`${styles.titleJa} t-body-ja`}>
                 <JaTag />
                 <span lang="ja" data-testid="issue-title-ja">{titleContent?.source}</span>
               </p>
             </>
           ) : (
-            <h1 id="issue-panel-title" className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
+            <h1 id="issue-panel-title" tabIndex={-1} className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
           )}
           <p className={`${styles.meta} t-meta`}>
             {issue.url ? (
@@ -272,7 +275,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
           </p>
           <InterestAssignedNote interest={interest} />
         </div>
-        <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} />
+        {cleanedAt === null ? <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} /> : null}
       </div>
 
       {notices.error ? (
@@ -331,7 +334,9 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
         </Notice>
       ) : null}
 
-      {issue.closed ? (
+      <CleanedNote key={issueId} issueId={issueId} cleanedAt={cleanedAt} closed={issue.closed} url={issue.url} translateCount={translateNowCount} />
+
+      {issue.closed && cleanedAt === null ? (
         <Notice role="note" testId="issue-closed">
           <div>
             <StatusBadge tone="neutral">Đã đóng</StatusBadge>
@@ -341,7 +346,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
         </Notice>
       ) : null}
 
-      {typeof issue.notScannedSince === "string" ? <NotScannedNote key={issueId} issueId={issueId} since={issue.notScannedSince} ghUpdatedAt={issue.ghUpdatedAt} /> : null}
+      {cleanedAt === null && typeof issue.notScannedSince === "string" ? <NotScannedNote key={issueId} issueId={issueId} since={issue.notScannedSince} ghUpdatedAt={issue.ghUpdatedAt} /> : null}
 
       {!issue.listening ? (
         <UnlistenedNotice canTranslateNow={showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
@@ -351,7 +356,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
 
       {queue.paused && queue.waiting ? <QueuePausedNote /> : null}
 
-      {mode === "parallel" ? (
+      {mode === "parallel" && cleanedAt === null ? (
         <div className={`${styles.colHead} t-label`} aria-hidden="true">
           <div>Tiếng Việt</div>
           <div>

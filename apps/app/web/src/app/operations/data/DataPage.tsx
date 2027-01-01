@@ -9,13 +9,14 @@ import ops from "../Operations.module.css";
 import styles from "./Data.module.css";
 import { dataCopy as copy } from "./data-copy.ts";
 import { boardName, growthText, noteText, resultFor, summaryText } from "./data-logic.ts";
+import { CleanupBlock } from "./CleanupBlock.tsx";
 import { IdleBlock } from "./IdleBlock.tsx";
 import { KindsBlock } from "./KindsBlock.tsx";
 import { PausedBlock } from "./PausedBlock.tsx";
 import { useBoardActions } from "./use-board-actions.ts";
 import { useData } from "./use-data.ts";
 
-/** `/admin/data` (228, 018): app đang lưu gì, phình nhanh cỡ nào, board nào không ai mở, board nào đang tạm dừng quét. */
+/** `/admin/data` (228, 018): app đang lưu gì, phình nhanh cỡ nào, board nào không ai mở, board nào đang tạm dừng quét, và khối tự dọn dữ liệu cũ (230). */
 export function DataPage() {
   const query = useData();
   const { data, refetch, isError, dataUpdatedAt } = query;
@@ -76,6 +77,7 @@ export function DataPage() {
               onRemove={(board, from) => actions.open({ kind: "remove", board, area: "paused" }, from)}
             />
           ) : null}
+          <CleanupBlock />
           {dialog?.kind === "remove" ? (
             <ProjectRemoveDialog
               seq={dialog.board.seq}

@@ -16,6 +16,8 @@ export interface IssueDto {
   readonly ghUpdatedAt: string;
   /** (018) Không board nào đang quét issue này từ lúc đó; `null` khi đang được quét hoặc đã rời mọi board; vắng ở server cũ. */
   readonly notScannedSince?: string | null;
+  /** (230) Khác `null`: nội dung đã được dọn lúc đó, `contents` chỉ còn title. Xét trước `contentsLoaded`. Vắng ở server cũ. */
+  readonly contentsCleanedAt?: string | null;
 }
 
 export interface ContentDto {
@@ -176,4 +178,18 @@ export async function postLoadNew(id: string): Promise<void> {
     signal: AbortSignal.timeout(LOAD_NEW_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`load ${res.status}`);
+}
+
+/** (230) "Tải lại" của issue đã dọn, cùng đường với `postLoadNew`. `unavailable`: GitHub không cho đọc issue nữa. */
+export async function postReload(id: string): Promise<"ok" | "unavailable"> {
+  const res = await fetch(`/api/issues/${encodeURIComponent(id)}/load`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(LOAD_NEW_TIMEOUT_MS),
+  });
+  if (res.ok) return "ok";
+  const error = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
+  if (error === "issue_unavailable") return "unavailable";
+  throw new Error(`load ${res.status}`);
 }
