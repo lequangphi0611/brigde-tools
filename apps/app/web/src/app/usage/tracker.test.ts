@@ -9,7 +9,7 @@ const inbox: Screen = { tool: "translator", path: "/" };
 function setup() {
   const state = { time: 0, hidden: false };
   const sent: string[] = [];
-  const tracker = createUsageTracker({ send: (tool) => sent.push(tool), now: () => state.time, isHidden: () => state.hidden });
+  const tracker = createUsageTracker({ send: (screen) => sent.push(screen.tool), now: () => state.time, isHidden: () => state.hidden });
   const hide = () => {
     state.hidden = true;
     tracker.away();

@@ -6,7 +6,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { QueueDto, QueueJobState, QueueRowDto } from "./api.ts";
-import { confirmKindOf, groupEmptyText, groupHeading, isQueueEmpty, type RowErrorKind } from "./queue-labels.ts";
+import { confirmKindOf, groupEmptyText, groupHeading, heldLine, isQueueEmpty, type RowErrorKind } from "./queue-labels.ts";
 import { IssuePanel, queueSequence } from "../issue-reader/index.ts";
 import { QueueRow } from "./QueueRow.tsx";
 import { useQueue, useQueueActions } from "./use-queue.ts";
@@ -139,6 +139,8 @@ interface QueueBodyProps {
 }
 
 function QueueBody({ data, refreshError, pauseFailed, renderGroup }: QueueBodyProps) {
+  const held = heldLine(data.held);
+  const heldNote = held !== null ? <p className={`${styles.note} t-meta`} data-testid="queue-held">{held}</p> : null;
   return (
     <>
       {refreshError ? (
@@ -162,14 +164,18 @@ function QueueBody({ data, refreshError, pauseFailed, renderGroup }: QueueBodyPr
         </Notice>
       ) : null}
       {isQueueEmpty(data) ? (
-        <div className={styles.empty} data-testid="queue-empty">
-          <p className="t-body-strong">Hàng đợi trống.</p>
-          <p className={`${styles.note} t-meta`}>Nội dung mới hoặc đã sửa trên board sẽ được xếp vào đây để dịch.</p>
-        </div>
+        <>
+          <div className={styles.empty} data-testid="queue-empty">
+            <p className="t-body-strong">Hàng đợi trống.</p>
+            <p className={`${styles.note} t-meta`}>Nội dung mới hoặc đã sửa trên board sẽ được xếp vào đây để dịch.</p>
+          </div>
+          {heldNote}
+        </>
       ) : (
         <>
           {renderGroup("running", data.running)}
           {renderGroup("waiting", data.waiting)}
+          {heldNote}
           {renderGroup("failed", data.failed)}
         </>
       )}

@@ -1,7 +1,7 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
 
 export type QueueJobState = "running" | "waiting" | "failed";
-export type QueueReason = "new_issue" | "new_comment" | "edited" | "requested";
+export type QueueReason = "new_issue" | "new_comment" | "edited" | "requested" | "catch_up";
 
 /** DTO khai báo lại từ `GET /api/queue` (khớp `QueueView` phía server; web không import server). */
 export interface QueueRowDto {
@@ -42,6 +42,8 @@ export interface QueueDto {
   readonly running: readonly QueueRowDto[];
   readonly waiting: readonly QueueRowDto[];
   readonly failed: readonly QueueRowDto[];
+  /** (018) Số bản dịch đang giữ vì board tạm dừng quét, không nằm trong `waiting`; vắng ở server cũ. */
+  readonly held?: number;
 }
 
 export const queueQueryKey = ["translator", "queue"] as const;

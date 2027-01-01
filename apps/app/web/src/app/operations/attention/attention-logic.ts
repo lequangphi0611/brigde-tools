@@ -16,6 +16,7 @@ import type {
   AttentionLevel,
   BackupItemDto,
   DiskItemDto,
+  IdleBoardItemDto,
   IdleItemDto,
   NotStartedItemDto,
   QueueItemDto,
@@ -25,7 +26,7 @@ import type {
 import { attentionCopy as copy } from "./attention-copy.ts";
 
 export type RowLink =
-  | { readonly label: string; readonly ariaLabel?: string; readonly to: "/admin/errors" | "/admin/speed" | "/admin/usage" | "/admin/ai-settings" | "/queue" | "/status" }
+  | { readonly label: string; readonly ariaLabel?: string; readonly to: "/admin/errors" | "/admin/speed" | "/admin/usage" | "/admin/ai-settings" | "/admin/data" | "/queue" | "/status" }
   | { readonly label: string; readonly to: "/admin/errors/$userId"; readonly userId: number };
 
 export interface Report {
@@ -84,6 +85,7 @@ const LINKS = {
   queue: { label: copy.links.queue, to: "/queue" },
   status: { label: copy.links.status, to: "/status" },
   ai: { label: copy.links.ai, to: "/admin/ai-settings" },
+  data: { label: copy.links.data, to: "/admin/data" },
 } as const satisfies Record<string, RowLink>;
 
 const sentences = (...parts: readonly (string | null)[]): string => parts.filter((p) => p !== null).join(" ");
@@ -330,6 +332,21 @@ function idleRow({ people, idleDays }: IdleItemDto, ctx: RowContext): Content {
   };
 }
 
+function idleBoardRow({ boards, idleAfterDays }: IdleBoardItemDto): Content {
+  const text = copy.idleBoard;
+  const names = boards.map((b) => b.title || `${b.owner}/${b.number}`);
+  const listed = names.slice(0, TITLE_NAMES).join(", ");
+  const rows = boards.map((b, i) => (b.lastOpenedOn === null ? text.neverOpened : text.opened)(names[i]!, b.idleDays));
+  const one = boards.length === 1;
+  return {
+    title: one ? text.oneTitle(names[0]!, idleAfterDays) : text.manyTitle(boards.length, idleAfterDays, names.length > TITLE_NAMES ? text.moreBoards(listed, names.length - TITLE_NAMES) : listed),
+    todo: one ? text.oneTodo : text.manyTodo,
+    why: text.why(rows.join("; ")),
+    report: null,
+    links: [LINKS.data],
+  };
+}
+
 function contentOf(item: AttentionItemDto, ctx: RowContext): Content | null {
   switch (item.kind) {
     case "service": return serviceRow(item, ctx);
@@ -341,6 +358,7 @@ function contentOf(item: AttentionItemDto, ctx: RowContext): Content | null {
     case "app_error": return appErrorRow(item, ctx);
     case "not_started": return notStartedRow(item, ctx);
     case "idle": return idleRow(item, ctx);
+    case "idle_board": return idleBoardRow(item);
     // Server mới hơn tab đang mở (loại việc thêm sau): bỏ qua, không vỡ trang.
     default: return null;
   }

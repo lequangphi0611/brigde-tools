@@ -22,10 +22,14 @@ export const removalCopy = {
       ? `Xoá ${n} issue chỉ có trên board này, cùng bản dịch, trạng thái đã đọc, Quan tâm, Ghim; job dịch của các issue này bị huỷ.`
       : "Không issue nào bị xoá.",
   keep: (n: number): string => (n > 0 ? `Giữ ${n} issue còn trên board khác, chỉ bỏ khỏi board này.` : "Không issue nào còn trên board khác."),
-  members: (n: number): string => (n > 0 ? `${n} member mất quyền xem board này.` : "Chưa member nào được cấp board này."),
+  /** `names` (228, mở từ trang Dữ liệu): chỉ nêu khi khớp đúng số của xem trước. */
+  members: (n: number, names: readonly string[] = []): string =>
+    n > 0 ? `${n} member mất quyền xem board này${names.length === n ? `: ${names.join(", ")}` : ""}.` : "Chưa member nào được cấp board này.",
   irreversibleTitle: "Không hoàn tác được",
   irreversibleBody:
     "Dữ liệu đã xoá không lấy lại được. Thêm lại board sau này thì app lấy mốc như board mới: issue cũ không được báo hay tự dịch lại.",
+  /** Đoạn riêng trong khung "Không hoàn tác được", chỉ admin (018: member không tạm dừng được). */
+  pauseHint: "Chỉ muốn app thôi tốn lượt dịch thì dùng Tạm dừng quét.",
   denied: {
     shared_with_others:
       "Board này đã được cấp cho người khác hoặc có trong link mời còn hiệu lực, nên chỉ admin gỡ được. Nhờ admin gỡ nếu không cần board nữa.",

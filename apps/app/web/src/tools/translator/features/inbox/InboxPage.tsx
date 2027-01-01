@@ -6,6 +6,7 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconInbox, IconSearch, IconUser } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { BoardPausedLine } from "../../shared/BoardPausedLine.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
 import { inboxSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
@@ -160,6 +161,7 @@ function Body({ byLink, data, sections, now, filters, search, panelIssue, busy, 
       {byLink || (kind !== "empty" && kind !== "relevant-empty") ? (
         <InboxFilters byLink={byLink} q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} />
       ) : null}
+      <BoardPausedLine testId="inbox-board-paused" scan={data.project?.scan} />
       {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
       {kind === "relevant-empty" ? (
         <div className={styles.empty} data-testid="inbox-relevant-empty">

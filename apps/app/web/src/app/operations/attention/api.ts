@@ -71,7 +71,12 @@ export interface IdleItemDto extends Base<"idle"> {
   readonly idleDays: number;
   readonly people: readonly { readonly person: AffectedPersonDto; readonly lastUsedDaysAgo: number | null }[];
 }
-export type AttentionItemDto = ServiceItemDto | DiskItemDto | BackupItemDto | StuckItemDto | QueueItemDto | AppSlowItemDto | AppErrorItemDto | NotStartedItemDto | IdleItemDto;
+/** Board không ai mở (228). */
+export interface IdleBoardItemDto extends Base<"idle_board"> {
+  readonly idleAfterDays: number;
+  readonly boards: readonly { readonly seq: number; readonly title: string | null; readonly owner: string; readonly number: number; readonly lastOpenedOn: string | null; readonly idleDays: number }[];
+}
+export type AttentionItemDto = ServiceItemDto | DiskItemDto | BackupItemDto | StuckItemDto | QueueItemDto | AppSlowItemDto | AppErrorItemDto | NotStartedItemDto | IdleItemDto | IdleBoardItemDto;
 
 export interface AttentionDto {
   /** `YYYY-MM-DD`. */

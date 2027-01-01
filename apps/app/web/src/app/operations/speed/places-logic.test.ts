@@ -227,3 +227,16 @@ describe("đã báo ai ở từng chỗ (234)", () => {
     expect(lines(view).join(" ")).not.toContain("Không có ai khác để báo.");
   });
 });
+
+it("228: hàng đợi nghẽn thì nói bao nhiêu bản đang chờ là của board không ai mở", () => {
+  const idleBoards = [
+    { seq: 2, title: "Portal cũ", idleDays: 38, waiting: 4 },
+    { seq: 3, title: null, idleDays: 35, waiting: 2 },
+  ];
+  const text = (patch: Parameters<typeof queue>[0]) => placeOf(overview({ queue: queue(patch) }), "queue").lines.find((l) => l.idleBoards)?.text;
+  const stuck = { over: true, waiting: 9, longestWaitMs: 22 * 60_000 };
+  expect(text({ ...stuck, idleBoards })).toBe("6 trong 9 là của board không ai mở: Portal cũ (4), Board #3 (2). Tạm dừng quét các board đó thì hàng đợi ngắn lại.");
+  expect(text({ ...stuck, idleBoards: idleBoards.slice(0, 1) })).toBe("4 trong 9 là của board không ai mở: Portal cũ (4). Tạm dừng quét board đó thì hàng đợi ngắn lại.");
+  expect(text({ ...stuck, idleBoards: [] })).toBeUndefined();
+  expect(text({ waiting: 9, idleBoards })).toBeUndefined();
+});

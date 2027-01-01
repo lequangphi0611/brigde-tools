@@ -141,3 +141,12 @@ describe("canRemoveFromBacklog (UI-6, AC-16)", () => {
     expect(canRemoveFromBacklog({ isAdmin: false, addedByMe: undefined })).toBe(false);
   });
 });
+
+it("228: tên member khi khớp số, câu dẫn sang Tạm dừng chỉ cho admin", () => {
+  const preview = { kind: "ready", purge: 1, keep: 0, memberCount: 2 } as const;
+  const view = (role: "admin" | "member", memberNames?: string[]) => removeDialogView({ name: "B", role, preview, removeError: null, memberNames });
+  expect(view("admin", ["a", "b"]).members?.text).toBe("2 member mất quyền xem board này: a, b.");
+  expect(view("admin", ["a"]).members?.text).toBe("2 member mất quyền xem board này.");
+  expect(view("admin").pauseHint).toBe("Chỉ muốn app thôi tốn lượt dịch thì dùng Tạm dừng quét.");
+  expect(view("member").pauseHint).toBeNull();
+});

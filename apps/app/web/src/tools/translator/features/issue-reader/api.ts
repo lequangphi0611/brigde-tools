@@ -14,6 +14,8 @@ export interface IssueDto {
   readonly listening: boolean;
   readonly contentsLoaded: boolean;
   readonly ghUpdatedAt: string;
+  /** (018) Không board nào đang quét issue này từ lúc đó; `null` khi đang được quét hoặc đã rời mọi board; vắng ở server cũ. */
+  readonly notScannedSince?: string | null;
 }
 
 export interface ContentDto {
@@ -160,4 +162,18 @@ export async function putInterest(id: string, interested: boolean): Promise<Inte
     throw new Error("interest: phản hồi không hợp lệ");
   }
   return interest as InterestDto;
+}
+
+/** Một lần tải có thể chờ GitHub (gh tới 60 giây) nên hạn phía web dài hơn, như mở issue bằng URL (011). */
+const LOAD_NEW_TIMEOUT_MS = 135_000;
+
+/** `POST /api/issues/:id/load` (018: "Tải nội dung mới" của một issue không còn được quét). Ném khi mạng hỏng hoặc không phải 2xx. */
+export async function postLoadNew(id: string): Promise<void> {
+  const res = await fetch(`/api/issues/${encodeURIComponent(id)}/load`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(LOAD_NEW_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`load ${res.status}`);
 }

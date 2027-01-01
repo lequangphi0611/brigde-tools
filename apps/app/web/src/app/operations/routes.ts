@@ -43,6 +43,13 @@ export const adminSpeedRoute = createRoute({
   component: page("SpeedPage"),
 });
 
+export const adminDataRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/data",
+  beforeLoad: requireAdmin,
+  component: page("DataPage"),
+});
+
 export const adminMessagesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin/messages",
@@ -50,4 +57,4 @@ export const adminMessagesRoute = createRoute({
   component: page("AdminMessagesPage"),
 });
 
-export const operationsRoutes = [adminAttentionRoute, adminUsageRoute, adminErrorsRoute, adminPersonErrorsRoute, adminSpeedRoute, adminMessagesRoute];
+export const operationsRoutes = [adminAttentionRoute, adminUsageRoute, adminErrorsRoute, adminPersonErrorsRoute, adminSpeedRoute, adminDataRoute, adminMessagesRoute];

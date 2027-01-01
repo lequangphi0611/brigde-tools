@@ -3,15 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { useIsAdmin } from "../../../shared/api/viewer-role.ts";
 import type { NavBadge } from "../../../shared/router/tool-definition.ts";
 import { fetchProjectManage, putProjectRestricted, putProjectsSeen } from "./api.ts";
-import { nextSeenUpTo, projectManageQueryKey, projectsNewBadge, restrictedErrorView } from "./project-list-logic.ts";
+import { nextSeenUpTo, projectManageQueryKey, projectsNewBadge, restrictedErrorView, type ProjectManageDto } from "./project-list-logic.ts";
 
 /**
  * Màn project của admin (`GET /api/projects/manage`, 120a D-7): một query cho trang `/admin/projects` và huy hiệu mục nav "Project".
  * Chỉ admin (route `adminOnly`; khu Quản trị chỉ admin thấy, `useIsAdmin` chặn thêm). Tải lại theo chủ đề `translator.projects` và khi focus.
  */
-export function useProjectManage() {
+export function useProjectManage(interval?: (projects: ProjectManageDto["projects"]) => number | false) {
   const isAdmin = useIsAdmin();
-  return useQuery({ queryKey: projectManageQueryKey, queryFn: fetchProjectManage, enabled: isAdmin });
+  return useQuery({
+    queryKey: projectManageQueryKey,
+    queryFn: fetchProjectManage,
+    enabled: isAdmin,
+    // 018: trang Project hỏi lại khi còn board chờ quét bù. Nhịp truyền từ ngoài vì file này nằm ở phần tải đầu (huy hiệu sidebar).
+    refetchInterval: interval === undefined ? false : (query) => interval(query.state.data?.projects ?? []),
+  });
 }
 
 /** Hook huy hiệu của mục "Project" (`ToolNavItem.useBadge`, UI-5): mount ở sidebar trên mọi trang của admin. */

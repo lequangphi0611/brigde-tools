@@ -1,10 +1,10 @@
-import { isNewOpen, type Screen, type UsageTool } from "./screen.ts";
+import { isNewOpen, type Screen } from "./screen.ts";
 
 /** Rời tab từ mức này rồi quay lại thì tính thêm một lượt (220, AC-11). */
 export const RETURN_AFTER_MS = 5 * 60_000;
 
 export interface UsageTrackerDeps {
-  readonly send: (tool: UsageTool) => void;
+  readonly send: (screen: Screen) => void;
   readonly now: () => number;
   /** Tab đang ẩn. */
   readonly isHidden: () => boolean;
@@ -33,7 +33,7 @@ export function createUsageTracker({ send, now, isHidden }: UsageTrackerDeps): U
       if (next === null) owed = false;
       else if (opened) {
         if (isHidden()) owed = true;
-        else send(next.tool);
+        else send(next);
       }
     },
     away() {
@@ -43,7 +43,7 @@ export function createUsageTracker({ send, now, isHidden }: UsageTrackerDeps): U
       const longAway = leftAt !== null && now() - leftAt >= RETURN_AFTER_MS;
       // Hiện mà chưa được chọn (màn hình phụ) thì vẫn còn đang rời: lần chọn cửa sổ sau này tính từ đây.
       leftAt = focused ? null : now();
-      if (current !== null && (owed || longAway)) send(current.tool);
+      if (current !== null && (owed || longAway)) send(current);
       owed = false;
     },
   };

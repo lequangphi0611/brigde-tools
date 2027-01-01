@@ -51,6 +51,7 @@ export const speedCopy = {
     errorsLink: "Xem nguyên nhân ở trang Lỗi",
     errorsLinkLabel: (service: string) => `Xem nguyên nhân ${service} lỗi ở trang Lỗi`,
     queueLink: "Mở Hàng đợi dịch",
+    dataLink: "Mở trang Dữ liệu",
   },
   badge: {
     over: "Vượt ngưỡng",
@@ -92,6 +93,8 @@ export const speedCopy = {
   queueText: {
     paused: (waiting: string | null) => `Đang tạm dừng nên không tính là nghẽn. ${waiting === null ? "Không có bản dịch nào đang chờ." : `${waiting} bản dịch đang chờ bật lại.`}`,
     over: (waiting: string) => ` là lần chờ lâu nhất, ${waiting} bản dịch đang chờ.`,
+    idleBoards: (idle: string, waiting: string, boards: string, one: boolean) =>
+      `${idle} trong ${waiting} là của board không ai mở: ${boards}. Tạm dừng quét ${one ? "board đó" : "các board đó"} thì hàng đợi ngắn lại.`,
     waiting: (waiting: string, longest: string | null) => `${waiting} bản dịch đang chờ${longest === null ? "" : `, lâu nhất ${longest}`}.`,
     none: "Không có bản dịch nào đang chờ.",
     later: (n: string) => `${n} bản dịch chưa được, app đang hẹn giờ thử lại.`,

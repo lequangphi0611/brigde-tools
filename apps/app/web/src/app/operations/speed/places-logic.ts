@@ -15,6 +15,8 @@ export interface PlaceLine {
   /** Phần số in đậm đầu câu. */
   readonly strong?: string;
   readonly text: string;
+  /** Câu về board không ai mở (228): chữ thường, kèm link sang trang Dữ liệu. */
+  readonly idleBoards?: true;
 }
 
 export interface PlaceView {
@@ -114,6 +116,12 @@ function queuePlace({ queue, thresholds }: SpeedOverviewDto): PlaceView {
   if (paused) lines.push({ text: text.paused(waiting === 0 ? null : count) });
   else if (queue.over && longest !== null) lines.push({ strong: longest, text: text.over(count) });
   else lines.push({ text: waiting > 0 ? text.waiting(count, longest) : text.none });
+  // 228: chỉ đáng nói khi đang nghẽn.
+  const idle = queue.over ? (queue.idleBoards ?? []) : [];
+  if (idle.length > 0) {
+    const boards = idle.map((b) => `${b.title || `Board #${b.seq}`} (${numberText(b.waiting)})`).join(", ");
+    lines.push({ idleBoards: true, text: text.idleBoards(numberText(idle.reduce((n, b) => n + b.waiting, 0)), count, boards, idle.length === 1) });
+  }
   if (later > 0) lines.push({ text: text.later(numberText(later)) });
   if (failed > 0) {
     lines.push({ text: failedOwnKey >= failed ? text.failedOwnKey(numberText(failed)) : text.failed(numberText(failed), failedOwnKey > 0 ? numberText(failedOwnKey) : null) });

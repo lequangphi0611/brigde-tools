@@ -19,6 +19,7 @@ import { IssueParentLine, RelationsError, SubIssueBlock } from "./IssueRelations
 import { QueuePausedNote, RelistenDone, UnlistenedNotice } from "./ListeningNotices.tsx";
 import { InterestAssignedNote, InterestControl } from "./InterestControl.tsx";
 import { MarkReadControl } from "./MarkReadControl.tsx";
+import { NotScannedNote } from "./NotScannedNote.tsx";
 import { errorHint } from "../../shared/error-hint.ts";
 import { HintText } from "../../shared/HintText.tsx";
 import { translationHintCode } from "./translation-hint.ts";
@@ -339,6 +340,8 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
           {showTranslateNow(translateNowCount) ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
         </Notice>
       ) : null}
+
+      {typeof issue.notScannedSince === "string" ? <NotScannedNote key={issueId} issueId={issueId} since={issue.notScannedSince} /> : null}
 
       {!issue.listening ? (
         <UnlistenedNotice canTranslateNow={showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />

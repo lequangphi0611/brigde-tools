@@ -61,7 +61,7 @@ function Place({ place, onReport }: { readonly place: PlaceView; readonly onRepo
         </div>
         <div data-testid="speed-place-text">
           {lines.map((line, i) => (
-            <p key={line.text} className={i === 0 ? "t-body" : `${ops.muted} t-meta`}>
+            <p key={line.text} className={i === 0 || line.idleBoards ? "t-body" : `${ops.muted} t-meta`} data-testid={line.idleBoards ? "speed-idle-boards" : undefined}>
               {line.strong !== undefined ? <strong>{line.strong}</strong> : null}
               {line.text}
             </p>
@@ -83,6 +83,11 @@ function Place({ place, onReport }: { readonly place: PlaceView; readonly onRepo
             {place.queueLink ? (
               <Link to="/queue" className="t-ui" data-testid="speed-queue-link">
                 {copy.queueLink}
+              </Link>
+            ) : null}
+            {place.lines.some((line) => line.idleBoards) ? (
+              <Link to="/admin/data" className="t-ui" data-testid="speed-data-link">
+                {copy.dataLink}
               </Link>
             ) : null}
           </div>

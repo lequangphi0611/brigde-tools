@@ -45,6 +45,8 @@ export interface QueueDto {
   readonly failedOwnKey: number;
   readonly longestWaitMs: number | null;
   readonly days: readonly QueueDayDto[];
+  /** Trong `waiting`, số job của board không ai mở (228); server cũ không có trường này. */
+  readonly idleBoards?: readonly { readonly seq: number; readonly title: string | null; readonly idleDays: number; readonly waiting: number }[];
 }
 
 export interface ServiceDayDto {

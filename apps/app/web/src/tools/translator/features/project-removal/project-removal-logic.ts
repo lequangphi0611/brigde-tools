@@ -78,6 +78,8 @@ export interface RemoveDialogView {
   /** Chỉ admin có số. */
   readonly members: RemoveDialogItem | null;
   readonly irreversible: boolean;
+  /** Câu dẫn sang Tạm dừng quét, chỉ admin. */
+  readonly pauseHint: string | null;
   readonly canSubmit: boolean;
   readonly cancelLabel: string;
   readonly error: { readonly code: RemoveErrorCode; readonly text: string } | null;
@@ -92,8 +94,9 @@ export function removeDialogView(input: {
   readonly role: CopyRole;
   readonly preview: RemovalPreview | null;
   readonly removeError: RemoveErrorCode | null;
+  readonly memberNames?: readonly string[] | undefined;
 }): RemoveDialogView {
-  const { name, role, preview, removeError } = input;
+  const { name, role, preview, removeError, memberNames } = input;
   const base = {
     reason: null,
     body: null,
@@ -101,6 +104,7 @@ export function removeDialogView(input: {
     keep: null,
     members: null,
     irreversible: false,
+    pauseHint: null,
     canSubmit: false,
     cancelLabel: removalCopy.cancel,
     error: null,
@@ -129,8 +133,9 @@ export function removeDialogView(input: {
         body: removalCopy.readyBody[role],
         purge: { count: preview.purge, text: removalCopy.purge(preview.purge) },
         keep: { count: preview.keep, text: removalCopy.keep(preview.keep) },
-        members: role === "admin" && preview.memberCount !== null ? { count: preview.memberCount, text: removalCopy.members(preview.memberCount) } : null,
+        members: role === "admin" && preview.memberCount !== null ? { count: preview.memberCount, text: removalCopy.members(preview.memberCount, memberNames) } : null,
         irreversible: true,
+        pauseHint: role === "admin" ? removalCopy.pauseHint : null,
         canSubmit: !final,
         cancelLabel: final ? removalCopy.close : removalCopy.cancel,
         error: removeError === null ? null : { code: removeError, text: removeErrorCopy(removeError, role) },
