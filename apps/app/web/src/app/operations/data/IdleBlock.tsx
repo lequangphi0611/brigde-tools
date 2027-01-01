@@ -1,40 +1,33 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { Ref } from "react";
+import { scanCopy } from "../../../tools/translator/features/board-scan/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { IconCheck } from "../../../shared/ui/Icons.tsx";
 import ops from "../Operations.module.css";
 import type { DataOverviewDto, IdleBoardDto } from "./api.ts";
+import { BoardNameCell, Cell, RemoveOrNote, ResultLine } from "./BoardCells.tsx";
 import styles from "./Data.module.css";
 import { dataCopy } from "./data-copy.ts";
-import { emptyIdle, idleRowView, isJapanese } from "./data-logic.ts";
+import { emptyIdle, idleRowView, type BoardResult } from "./data-logic.ts";
 
 const copy = dataCopy.idle;
 
 interface IdleBlockProps {
   readonly boards: DataOverviewDto["boards"];
   readonly today: string;
-  /** Câu kết quả của thao tác gần nhất; có câu mới thì focus về tiêu đề khối. */
-  readonly result: string | null;
+  readonly headingRef: Ref<HTMLHeadingElement>;
+  readonly result: BoardResult | null;
+  readonly onPause: (board: IdleBoardDto, opener: HTMLElement) => void;
   readonly onRemove: (board: IdleBoardDto, opener: HTMLElement) => void;
 }
 
 /** Board không ai mở: bảng (màn hẹp: mỗi board một khối) hoặc câu nói vì sao chưa có. */
-export function IdleBlock({ boards, today, result, onRemove }: IdleBlockProps) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (result !== null) heading.current?.focus();
-  }, [result]);
+export function IdleBlock({ boards, today, headingRef, result, onPause, onRemove }: IdleBlockProps) {
   const empty = boards.idle.length === 0 ? emptyIdle(boards, today) : null;
   return (
     <section className={ops.section} aria-labelledby="data-idle-heading">
-      <h2 id="data-idle-heading" ref={heading} tabIndex={-1} className="t-title-section">
+      <h2 id="data-idle-heading" ref={headingRef} tabIndex={-1} className="t-title-section">
         {copy.title}
       </h2>
-      {result !== null ? (
-        <p className={`${styles.result} t-body`} role="status" data-testid="data-removed">
-          <IconCheck />
-          <span>{result}</span>
-        </p>
-      ) : null}
+      <ResultLine result={result} />
       {empty !== null ? (
         <p className={`${ops.sub} t-body`} data-testid="data-idle-empty" data-reason={empty.reason}>
           {empty.text}
@@ -55,7 +48,7 @@ export function IdleBlock({ boards, today, result, onRemove }: IdleBlockProps) {
             </thead>
             <tbody className="t-body">
               {boards.idle.map((board) => (
-                <IdleRow key={board.seq} board={board} today={today} onRemove={onRemove} />
+                <IdleRow key={board.seq} board={board} today={today} onPause={onPause} onRemove={onRemove} />
               ))}
             </tbody>
           </table>
@@ -68,46 +61,23 @@ export function IdleBlock({ boards, today, result, onRemove }: IdleBlockProps) {
   );
 }
 
-function IdleRow({ board, today, onRemove }: { readonly board: IdleBoardDto; readonly today: string; readonly onRemove: IdleBlockProps["onRemove"] }) {
+function IdleRow({ board, today, onPause, onRemove }: Pick<IdleBlockProps, "today" | "onPause" | "onRemove"> & { readonly board: IdleBoardDto }) {
   const row = idleRowView(board, today);
   return (
     <tr data-testid="data-idle-board" data-seq={board.seq}>
-      <th scope="row" className={ops.name}>
-        <span className="t-body-strong" lang={isJapanese(row.name) ? "ja" : undefined}>
-          {row.name}
-        </span>
-        <span className={`${ops.muted} ${ops.block} t-meta`}>{row.ref}</span>
-      </th>
+      <BoardNameCell name={row.name} boardRef={row.ref} />
       <Cell label={copy.columns.opened} sub={row.openedSub}>{row.opened}</Cell>
       <Cell label={copy.columns.holding} sub={row.text}>{row.issues}</Cell>
       <Cell label={copy.columns.translated}>{row.translations}</Cell>
       <Cell label={copy.columns.members}>{row.members}</Cell>
       <Cell label={copy.columns.actions}>
         <span className={styles.rowActions}>
-          {board.removable ? (
-            <Button variant="ghost" flush="start" data-testid="data-idle-remove" aria-label={copy.removeLabel(row.name)} onClick={(e) => onRemove(board, e.currentTarget)}>
-              {copy.remove}
-            </Button>
-          ) : (
-            <span className={`${ops.muted} t-meta`} data-testid="data-config-note">
-              {copy.configNote}
-            </span>
-          )}
+          <Button data-testid="data-idle-pause" aria-label={scanCopy.pauseLabel(row.name)} onClick={(e) => onPause(board, e.currentTarget)}>
+            {scanCopy.pause}
+          </Button>
+          <RemoveOrNote removable={board.removable} testId="data-idle-remove" label={copy.removeLabel(row.name)} onRemove={(opener) => onRemove(board, opener)} />
         </span>
       </Cell>
     </tr>
-  );
-}
-
-/** Ô của bảng: màn hẹp hiện kèm nhãn cột. */
-function Cell({ label, sub, children }: { readonly label: string; readonly sub?: string; readonly children: ReactNode }) {
-  return (
-    <td className={ops.cell}>
-      <span className={`${ops.toolLabel} t-meta`}>{label}</span>
-      <span className={ops.value}>
-        {children}
-        {sub !== undefined ? <span className={`${ops.muted} ${ops.block} t-meta`}>{sub}</span> : null}
-      </span>
-    </td>
   );
 }

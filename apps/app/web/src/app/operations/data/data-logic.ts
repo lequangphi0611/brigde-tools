@@ -1,5 +1,7 @@
 /** Luật chọn câu và định dạng của trang Dữ liệu (228, mục UI). Thuần: ngày tính trên chuỗi `YYYY-MM-DD` của server. */
-import type { DataKind, DataOverviewDto, IdleBoardDto, KindSizeDto } from "./api.ts";
+import { scanCopy } from "../../../tools/translator/features/board-scan/index.ts";
+import { scanTimeOnDay } from "../../../tools/translator/shared/board-scan.ts";
+import type { DataKind, DataOverviewDto, IdleBoardDto, KindSizeDto, PausedBoardDto } from "./api.ts";
 import { dataCopy as copy } from "./data-copy.ts";
 
 const KB = 1024;
@@ -121,6 +123,33 @@ export const boardName = ({ title, owner, number }: { readonly title: string | n
 
 /** Có kana hay chữ Hán: gắn `lang="ja"`. */
 export const isJapanese = (text: string): boolean => /[぀-ヿ㐀-鿿ｦ-ﾟ]/.test(text);
+
+export type BoardArea = "idle" | "paused";
+
+export interface BoardResult {
+  /** `removed` → `data-removed`, `scan` → `data-scan-result`. */
+  readonly kind: "removed" | "scan";
+  /** Khối muốn hiện câu. */
+  readonly area: BoardArea;
+  readonly text: string;
+}
+
+/** Câu kết quả hiện ở khối nào: khối tạm dừng hết board thì chuyển lên khối board không ai mở. */
+export const resultFor = (result: BoardResult | null, area: BoardArea, pausedCount: number): BoardResult | null =>
+  result !== null && (pausedCount === 0 ? "idle" : result.area) === area ? result : null;
+
+export function pausedRowView(board: PausedBoardDto, now: Date = new Date()) {
+  const { state, pausedAt, pausedBy } = board.scan;
+  return {
+    name: boardName(board),
+    ref: `${board.owner}/${board.number}`,
+    state: state === "catching_up" ? ("catching_up" as const) : ("paused" as const),
+    since: state === "paused" ? scanCopy.since(scanTimeOnDay(pausedAt ?? "", now), pausedBy) : null,
+    issues: copy.idle.issues(board.issues),
+    text: copy.idle.text(sizeText(board.bytes)),
+    members: board.members.length === 0 ? copy.idle.adminOnly : board.members.join(", "),
+  };
+}
 
 export function idleRowView(board: IdleBoardDto, today: string) {
   const text = copy.idle;

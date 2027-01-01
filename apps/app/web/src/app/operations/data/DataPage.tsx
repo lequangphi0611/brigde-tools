@@ -1,25 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { ProjectRemoveDialog, type ProjectRemoved } from "../../../tools/translator/features/project-removal/index.ts";
+import { BoardScanDialog, catchingSeqs, useCatchUpWatch } from "../../../tools/translator/features/board-scan/index.ts";
+import { ProjectRemoveDialog } from "../../../tools/translator/features/project-removal/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import ops from "../Operations.module.css";
-import type { IdleBoardDto } from "./api.ts";
 import styles from "./Data.module.css";
 import { dataCopy as copy } from "./data-copy.ts";
-import { boardName, growthText, noteText, summaryText } from "./data-logic.ts";
+import { boardName, growthText, noteText, resultFor, summaryText } from "./data-logic.ts";
 import { IdleBlock } from "./IdleBlock.tsx";
 import { KindsBlock } from "./KindsBlock.tsx";
-import { useBoardResult, useData } from "./use-data.ts";
+import { PausedBlock } from "./PausedBlock.tsx";
+import { useBoardActions } from "./use-board-actions.ts";
+import { useData } from "./use-data.ts";
 
-/** `/admin/data` (228): app đang lưu gì, phình nhanh cỡ nào, và board nào không ai mở. */
+/** `/admin/data` (228, 018): app đang lưu gì, phình nhanh cỡ nào, board nào không ai mở, board nào đang tạm dừng quét. */
 export function DataPage() {
   const query = useData();
-  const { data, refetch, isError } = query;
-  const { result, say, clear } = useBoardResult(refetch);
-  const [removing, setRemoving] = useState<IdleBoardDto | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  const { data, refetch, isError, dataUpdatedAt } = query;
+  const actions = useBoardActions(refetch, dataUpdatedAt);
+  const { dialog } = actions;
+  const paused = data?.boards.paused ?? [];
+  useCatchUpWatch(catchingSeqs(paused), (changes) => actions.caughtUp(changes, paused));
   const title = useRef<HTMLHeadingElement>(null);
   const [focusTitle, setFocusTitle] = useState(false);
 
@@ -30,27 +33,6 @@ export function DataPage() {
     title.current.focus();
     setFocusTitle(false);
   }, [focusTitle]);
-  // Hộp đóng rồi nút đã mở nó mới nhận focus được (hộp modal làm phần còn lại inert).
-  useEffect(() => {
-    if (removing !== null) return;
-    opener.current?.focus();
-    opener.current = null;
-  }, [removing]);
-
-  const open = (board: IdleBoardDto, from: HTMLElement): void => {
-    clear();
-    opener.current = from;
-    setRemoving(board);
-  };
-  const close = (refresh: boolean): void => {
-    setRemoving(null);
-    if (refresh) void refetch();
-  };
-  const removed = (board: IdleBoardDto, { purgedIssues, keptIssues }: ProjectRemoved): Promise<void> => {
-    opener.current = null;
-    setRemoving(null);
-    return say(copy.idle.removed(boardName(board), purgedIssues, keptIssues));
-  };
 
   return (
     // Có số liệu thì `h1` là câu chính (spec, GATE 3).
@@ -77,9 +59,42 @@ export function DataPage() {
             </p>
           </div>
           <KindsBlock kinds={data.kinds} totalBytes={data.totalBytes} />
-          <IdleBlock boards={data.boards} today={data.today} result={result} onRemove={open} />
-          {removing !== null ? (
-            <ProjectRemoveDialog seq={removing.seq} name={boardName(removing)} role="admin" memberNames={removing.members} onClose={close} onRemoved={(r) => removed(removing, r)} />
+          <IdleBlock
+            boards={data.boards}
+            today={data.today}
+            headingRef={actions.idleHeading}
+            result={resultFor(actions.result, "idle", paused.length)}
+            onPause={(board, from) => actions.open({ kind: "scan", action: "pause", board, area: "idle", scan: { state: "on", pausedAt: null } }, from)}
+            onRemove={(board, from) => actions.open({ kind: "remove", board, area: "idle" }, from)}
+          />
+          {paused.length > 0 ? (
+            <PausedBlock
+              boards={paused}
+              headingRef={actions.pausedHeading}
+              result={resultFor(actions.result, "paused", paused.length)}
+              onScan={(action, board, from) => actions.open({ kind: "scan", action, board, area: "paused", scan: board.scan }, from)}
+              onRemove={(board, from) => actions.open({ kind: "remove", board, area: "paused" }, from)}
+            />
+          ) : null}
+          {dialog?.kind === "remove" ? (
+            <ProjectRemoveDialog
+              seq={dialog.board.seq}
+              name={boardName(dialog.board)}
+              role="admin"
+              memberNames={dialog.board.members}
+              onClose={(refresh) => actions.close(dialog, refresh)}
+              onRemoved={(removed) => actions.removed(dialog, removed)}
+            />
+          ) : null}
+          {dialog?.kind === "scan" ? (
+            <BoardScanDialog
+              action={dialog.action}
+              seq={dialog.board.seq}
+              name={boardName(dialog.board)}
+              scan={dialog.scan}
+              onClose={(refresh) => actions.close(dialog, refresh)}
+              onDone={(scan) => actions.scanned(dialog, scan)}
+            />
           ) : null}
         </div>
       ) : isError ? (

@@ -70,4 +70,11 @@ export const dataCopy = {
     none: "Không có board nào đang quét mà quá 30 ngày không ai mở.",
     removed: (name: string, purged: number, kept: number) => `Đã gỡ board ${name}: xoá ${purged} issue, giữ ${kept} issue còn trên board khác.`,
   },
+
+  paused: {
+    title: "Board đang tạm dừng quét",
+    lead: "App không lấy nội dung mới và không tự dịch. Người có quyền vẫn đọc được nội dung tới lúc tạm dừng.",
+    status: "Trạng thái",
+    removeLabel: (name: string) => `Gỡ board ${name}`,
+  },
 } as const;

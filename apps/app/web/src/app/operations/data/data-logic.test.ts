@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DataOverviewDto, IdleBoardDto } from "./api.ts";
-import { boardName, emptyIdle, growthText, idleRowView, isJapanese, kindRows, noteText, sizeText, summaryText } from "./data-logic.ts";
+import type { DataOverviewDto, IdleBoardDto, PausedBoardDto } from "./api.ts";
+import { boardName, emptyIdle, growthText, idleRowView, isJapanese, kindRows, noteText, pausedRowView, resultFor, sizeText, summaryText } from "./data-logic.ts";
 
 const KB = 1024;
 const MB = KB ** 2;
@@ -99,5 +99,23 @@ describe("board không ai mở", () => {
   it("tên board", () => {
     expect(boardName({ title: null, owner: "fake", number: 3 })).toBe("fake/3");
     expect([isJapanese("在庫管理システム 2024"), isJapanese("Portal cũ")]).toEqual([true, false]);
+  });
+});
+
+describe("board đang tạm dừng quét (018)", () => {
+  const paused = (scan: PausedBoardDto["scan"]): PausedBoardDto => ({ ...board({ members: [] }), scan });
+  const at = new Date(2026, 8, 12, 14, 20).toISOString();
+  const now = new Date(2026, 8, 20);
+
+  it("hàng: lúc tạm dừng và người bấm; đang chờ quét lại thì không ghi mốc", () => {
+    expect(pausedRowView(paused({ state: "paused", pausedAt: at, pausedBy: "quan-tri" }), now)).toMatchObject({ state: "paused", since: "từ 14:20 ngày 12/09, quan-tri bấm", issues: "148 issue", members: "Chỉ admin" });
+    expect(pausedRowView(paused({ state: "paused", pausedAt: at, pausedBy: null }), now).since).toBe("từ 14:20 ngày 12/09");
+    expect(pausedRowView(paused({ state: "catching_up", pausedAt: at, pausedBy: "quan-tri" }), now)).toMatchObject({ state: "catching_up", since: null });
+  });
+  it("câu kết quả ở khối tạm dừng, khối hết board thì lên khối không ai mở", () => {
+    const result = { kind: "scan", area: "paused", text: "x" } as const;
+    expect([resultFor(result, "paused", 1), resultFor(result, "idle", 1)]).toEqual([result, null]);
+    expect(resultFor(result, "idle", 0)).toBe(result);
+    expect(resultFor({ ...result, area: "idle" }, "paused", 1)).toBeNull();
   });
 });
