@@ -55,7 +55,9 @@ export function CleanupBlock() {
     setDialog(next);
   };
   const done = (saved: Saved, days: number): void => {
-    setTyped(null);
+    // Số gõ tiếp trong lúc đang gửi thì giữ lại.
+    setTyped((now) => (saved === "raise" && now !== null && Number(now) !== days ? now : null));
+    setFailed(false);
     setResult(savedText(saved, days));
   };
 

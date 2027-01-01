@@ -30,16 +30,19 @@ export function useCleanup() {
     refetchInterval: (q) => (q.state.data?.running === true ? RUNNING_POLL_MS : false),
   });
 
-  /** Lưu được thì hiện ngay câu trả lời của server rồi vẫn đọc lại. */
+  /** Lưu được thì hiện ngay câu trả lời của server. Bị từ chối hay mất câu trả lời cũng đọc lại: server có thể đã lưu và đang dọn. */
   const save = useCallback(
     async (change: CleanupChange): Promise<CleanupSaved> => {
-      const saved = await putCleanup(change);
-      if (saved.kind === "saved") {
-        await client.cancelQueries({ queryKey: cleanupQueryKey });
-        client.setQueryData(cleanupQueryKey, saved.view);
+      try {
+        const saved = await putCleanup(change);
+        if (saved.kind === "saved") {
+          await client.cancelQueries({ queryKey: cleanupQueryKey });
+          client.setQueryData(cleanupQueryKey, saved.view);
+        }
+        return saved;
+      } finally {
         void client.invalidateQueries({ queryKey: cleanupQueryKey });
       }
-      return saved;
     },
     [client],
   );

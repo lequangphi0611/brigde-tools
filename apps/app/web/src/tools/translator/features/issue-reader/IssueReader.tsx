@@ -349,7 +349,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
       {cleanedAt === null && typeof issue.notScannedSince === "string" ? <NotScannedNote key={issueId} issueId={issueId} since={issue.notScannedSince} ghUpdatedAt={issue.ghUpdatedAt} /> : null}
 
       {!issue.listening ? (
-        <UnlistenedNotice canTranslateNow={showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
+        <UnlistenedNotice canTranslateNow={cleanedAt === null && showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
       ) : relisten.done ? (
         <RelistenDone />
       ) : null}
