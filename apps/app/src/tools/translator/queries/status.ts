@@ -188,14 +188,14 @@ export class StatusQuery {
   }
 
   /**
-   * (018) Bản ghi vòng quét còn nói lên lỗi hay trễ không, và trễ tính từ lúc nào. Tạm dừng hết thì vòng poll trống: không lỗi, không trễ. Chỉ có board chờ
-   * quét bù mà chưa quét được vòng nào thì bản ghi là của trước khi dừng: bỏ qua, tính trễ từ lúc bấm quét lại.
+   * (018) Bản ghi vòng quét còn nói lên lỗi hay trễ không, và trễ tính từ lúc nào. Tạm dừng hết thì vòng poll trống: không lỗi, không trễ. Mọi board đều được
+   * quét lại sau bản ghi cuối (ghi lúc hết vòng) thì bản ghi là của trước khi dừng: bỏ qua, tính trễ từ lần bấm sớm nhất.
    */
   private watch(lastPoll: LastPoll): { readonly scanning: boolean; readonly lastPoll: LastPoll; readonly since: string | null } {
     const scanned = this.deps.configuredProjects.list().filter((p) => !p.paused);
-    const resumed = scanned.flatMap((p) => p.catchingUpSince ?? []).sort()[0];
-    const stale = resumed !== undefined && scanned.every((p) => p.catchingUpSince !== undefined) && (lastPoll === null || Date.parse(lastPoll.finishedAt) < Date.parse(resumed));
-    return { scanning: scanned.length > 0, lastPoll: stale ? null : lastPoll, since: stale ? resumed : (lastPoll?.finishedAt ?? null) };
+    const resumed = scanned.flatMap((p) => (p.resumedAt !== undefined && (lastPoll === null || Date.parse(lastPoll.finishedAt) < Date.parse(p.resumedAt)) ? p.resumedAt : []));
+    if (scanned.length === 0 || resumed.length < scanned.length) return { scanning: scanned.length > 0, lastPoll, since: lastPoll?.finishedAt ?? null };
+    return { scanning: true, lastPoll: null, since: resumed.sort()[0]! };
   }
 
   private overdue(lastPoll: LastPoll): boolean {

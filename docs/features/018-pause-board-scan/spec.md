@@ -77,6 +77,8 @@ Scenario: AC-4 Quét lại thì dịch bù
   Then ba thứ đầu được xếp dịch, issue đã đóng thì không
   And bản dịch đang giữ được thả, thời gian chờ tính từ lúc thả
   And board về trạng thái đang quét
+  When trong lúc tạm dừng có board khác được thêm, chứa cùng issue mới
+  Then issue đó vẫn được dịch bù, dù board kia lấy mốc trước hay chờ cùng vòng
 
 Scenario: AC-5 Không báo dồn
   When các bản dịch bù xong
@@ -237,3 +239,6 @@ Không.
 | 1b Giải pháp | 2027-01-01 | Chọn: giữ job bằng một cờ trên job, và một lý do dịch `catch_up` đi suốt từ lúc quét tới lúc báo. Phương án đã loại ở ADR-0088. Nhờ người review độc lập soát giải pháp ở bước 6 |
 | 4, 5 Code | 2027-01-01 | Viết code rồi test theo AC-1 – AC-12, migration `0066`. `pnpm typecheck` sạch, test sau khi sửa theo review: 11149 passed, 2 skipped (chạy ba shard song song; hai test của `run-github-check` quá giờ vì máy bận, chạy riêng file đó 80 passed), `pnpm e2e:lock:check` và `pnpm migrations:check` OK. Chưa chạy trên máy thật với GitHub thật |
 | 6 Review | 2027-01-01 | Độc lập: người review ở ngữ cảnh riêng, kiêm soát giải pháp, dựng ca thật và phá thử code ở 8 chỗ. Giải pháp giữ nguyên. 1 must-fix (quét bù làm mất thông báo của issue mà board khác vẫn quét nhưng chưa kịp thấy), 3 should-fix (hai đường gỡ board để job giữ mãi; mở issue bằng URL không thả job khi nội dung không đổi), 5 nit; đã sửa hết, mỗi lỗi hành vi có test. Khác đề xuất: vòng thường không báo thả cho mọi issue mà chỉ cho issue còn hàng ở một board không quét |
+| 5 Verify | 2027-01-01 | CI PR #62 ở `67f23428`: checks, e2e 1–3, verify đều xanh |
+| 6 Review | 2027-01-01 | Độc lập: lần hai, người khác, chỉ soát bản sửa `926316cb`, dựng ca trên SQLite thật và phá thử 21 chỗ. 1 must-fix do chính bản sửa gây ra (xếp board quét bù xuống cuối làm board chưa lấy mốc chạy trước, issue mới mất phần dịch bù), 3 should-fix (thả sớm job của issue chỉ còn ở board tạm dừng khác; tự mở issue của board cấu hình đã bỏ khỏi file không thả job; issue mới mất dịch bù khi một board thêm lúc tạm dừng đã lấy mốc), 5 nit; đã sửa hết, có test, phá thử 10 chỗ đều đỏ |
+| User duyệt | 2027-01-01 | User giữ cả 10 điểm tự quyết ("Giữ cả mười"). Danh sách ở file chiến dịch |

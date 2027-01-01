@@ -1,5 +1,6 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { resumeScan } from "../domain/board-scan.ts";
 import { sameCloseRule } from "../domain/close-rule.ts";
 import { trackedProjectId } from "../domain/issue.ts";
 import { defaultRestricted } from "../domain/self-grant.ts";
@@ -42,6 +43,7 @@ export class SyncConfiguredProjects {
           added++;
         } else if (row.removedAt !== null) {
           repository.reactivateProject(id, { ...rule, source: "config" });
+          if (row.scan.state !== "on") repository.saveBoardScan(id, resumeScan(row.scan, at)); // 018: bị bỏ lúc đang tạm dừng
           added++;
         } else if (!sameCloseRule(row, rule) || row.source !== "config") {
           repository.updateProjectConfig(id, { ...rule, source: "config" });

@@ -103,7 +103,8 @@ describe("gỡ, thêm lại board đang tạm dừng (018 AC-12)", () => {
     sync.run([config]);
     expect(scan(1).state).toBe("paused");
     sync.run([]);
+    clock.set(AT[1]);
     sync.run([config]);
-    expect(scan(1).state).toBe("catching_up");
+    expect(scan(1)).toMatchObject({ state: "catching_up", pausedAt: AT[0], resumedAt: AT[1] });
   });
 });

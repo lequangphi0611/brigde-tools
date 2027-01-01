@@ -50,7 +50,7 @@ export interface TrackingRepository {
   /**
    * Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ.
    * (118) Có `addedBy` thì ghi đè "Thêm bởi"; vắng thì giữ giá trị đang có (đồng bộ cấu hình không đụng). (119) Có `restricted` thì ghi
-   * đè cờ "board hạn chế"; vắng thì giữ (đồng bộ cấu hình không đụng). (018) Lúc bỏ đang tạm dừng quét thì nay chờ quét bù.
+   * đè cờ "board hạn chế"; vắng thì giữ (đồng bộ cấu hình không đụng). (018) Không đụng việc quét của board: bên gọi tự cho quét lại board bị bỏ lúc đang tạm dừng (`resumeScan`).
    */
   reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy; restricted?: boolean }): void;
   /** (119, D-1) Ghi cờ "board hạn chế" của hàng đã có; không đụng cột khác. Gọi trong `UnitOfWork.run`. */

@@ -285,7 +285,7 @@ describe("issue nằm trên hai board (018 AC-8)", () => {
     resume(1);
     take();
     github.failNext(1, "network");
-    expect(await poll()).toEqual(["2 FAIL", "1 OK"]);
+    expect(await poll()).toEqual(["1 OK", "2 FAIL"]);
     expect(take()).toEqual(["S new_comment comment:c1", "IssueAssigneesChanged", "PausedIssuesReleased"]);
   });
 });
@@ -326,5 +326,112 @@ describe("job đang giữ luôn có đường được thả (018)", () => {
     expect(queue()).toContain("N: title:N=catch_up body:N=catch_up");
     expect(take()).toEqual(["PausedIssuesReleased"]);
     expect(await onDemand.load("S", { kind: "all" })).toMatchObject({ kind: "opened", events: 0 });
+  });
+});
+
+describe("board mới thêm lúc một board tạm dừng (018 AC-4)", () => {
+  const addThird = () => repo.insertProject({ id: P(3), owner: "fake", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+  const old = issue("OLD", "08:00");
+  const late = issue("S", "10:00", { comments: [cm("c1", "09:30")], assignees: ["an"] });
+  const missed = ["NEW catch_up title:NEW,body:NEW", "S catch_up comment:c1"];
+  const about = (seen: string[]) => seen.filter((e) => /^(S|NEW) |^IssueAssignees/.test(e)).sort();
+
+  beforeEach(async () => {
+    board(1, old, issue("S", "09:00"));
+    await poll();
+    for (const j of jobs.list()) jobs.drop(j.id);
+    clock.set(t("12:10"));
+    pause(1);
+    take();
+    board(1, old, late, issue("NEW", "10:00"));
+    board(3, late, issue("NEW", "10:00"));
+    clock.set(t("12:20"));
+  });
+
+  it("cùng chờ một vòng: quét bù trước, lấy mốc sau", async () => {
+    addThird();
+    resume(1);
+    expect(await poll()).toEqual(["1 OK", "2 OK", "3 BASELINE"]);
+    expect(about(take())).toEqual(missed);
+    await poll();
+    expect(about(take())).toEqual([]);
+  });
+
+  it("board mới khai lại, hàng cũ còn đó mà chưa lấy mốc thì chưa tính là đang báo", async () => {
+    addThird();
+    repo.saveProjectIssue({ projectId: P(3), issueId: "S", closed: false, onBoard: true });
+    resume(1);
+    await poll();
+    expect(about(take())).toEqual(missed);
+  });
+
+  it("board mới lấy mốc từ trước lúc quét lại: issue mới vẫn được dịch bù, không báo", async () => {
+    addThird();
+    expect(await poll()).toEqual(["2 OK", "3 BASELINE"]);
+    expect(repo.getIssue("NEW")).toMatchObject({ contentsLoaded: false });
+    clock.set(t("12:30"));
+    resume(1);
+    await poll();
+    expect(take()).toContain("NEW catch_up title:NEW,body:NEW");
+    expect(repo.getIssue("NEW")).toMatchObject({ contentsLoaded: true });
+  });
+
+  it("issue cũ của một board đã lấy mốc từ trước lúc dừng thì không thành issue mới", async () => {
+    resume(1);
+    addThird();
+    board(1, old, issue("S", "09:00"));
+    board(3, issue("ANCIENT", "07:00"));
+    await poll();
+    clock.set(t("12:30"));
+    pause(1);
+    board(1, old, issue("S", "09:00"), issue("ANCIENT", "07:00"));
+    clock.set(t("12:40"));
+    resume(1);
+    take();
+    await poll();
+    expect(take().filter((e) => e.startsWith("ANCIENT"))).toEqual([]);
+    expect(repo.getIssue("ANCIENT")).toMatchObject({ contentsLoaded: false });
+  });
+});
+
+describe("thả đúng job (018)", () => {
+  const head = () => queue().map((q) => q.split(":")[0]);
+
+  it("quét bù xong: issue đã rời board, chỉ còn ở một board tạm dừng khác thì vẫn giữ", async () => {
+    board(1, issue("OLD", "08:00"), issue("S", "09:00"));
+    board(2, issue("S", "09:00"));
+    await poll();
+    pause(1);
+    pause(2);
+    board(1, issue("OLD", "08:00"));
+    resume(1);
+    await poll();
+    expect(head()).toEqual(["S giữ"]);
+  });
+
+  it("gỡ board đang chờ quét bù cũng thả issue được giữ lại", async () => {
+    board(1, issue("OLD", "08:00"), issue("S", "09:00"));
+    board(2, issue("S", "09:00"));
+    await poll();
+    board(2);
+    await poll();
+    pause(1);
+    resume(1);
+    expect(head()).toEqual(["S giữ"]);
+    remove(1);
+    expect(head()).toEqual(["S"]);
+  });
+
+  it("tự mở issue: thả cả khi có bản mới hơn mà nội dung không đổi, và khi board cấu hình đã bị bỏ khỏi file", async () => {
+    board(1, issue("OLD", "08:00"), issue("N", "09:00"), issue("M", "09:00"));
+    await poll();
+    pause(1);
+    expect(head()).toHaveLength(2);
+    expect(head().every((h) => h!.endsWith("giữ"))).toBe(true);
+    board(1, issue("OLD", "08:00"), issue("N", "10:00"), issue("M", "09:00"));
+    expect(await onDemand.load("N", { kind: "all" })).toMatchObject({ events: 1 });
+    repo.removeProject(P(1), t("12:30"));
+    expect(await onDemand.load("M", { kind: "all" })).toMatchObject({ events: 1 });
+    expect(head().filter((h) => h!.endsWith("giữ"))).toEqual([]);
   });
 });

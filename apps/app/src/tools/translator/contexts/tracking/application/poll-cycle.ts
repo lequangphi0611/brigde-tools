@@ -13,7 +13,7 @@ import { assigneeChange, removedAssignees, sameAssigneeSet, type AssigneeSet } f
 import { scanStatusField, type CloseRule } from "../domain/close-rule.ts";
 import { contentsOf } from "../domain/diff-contents.ts";
 import { baselineWrite } from "../domain/baseline-write.ts";
-import { caughtUpScan } from "../domain/board-scan.ts";
+import { caughtUpScan, onlyOnPausedBoards } from "../domain/board-scan.ts";
 import { sameRelations } from "../domain/issue-relations.ts";
 import { effectiveClosed } from "../domain/effective-closed.ts";
 import { sameLabelSet, trackedProjectId, type IssueBoard, type StoredIssue, type TrackedProject } from "../domain/issue.ts";
@@ -106,6 +106,7 @@ export class PollCycle {
             onThisBoard: boards.mine.has(stamp.nodeId),
             originBaselinedAt: originBaselinedAt(stored.get(stamp.nodeId)),
             assigneesAdded: added,
+            pausedAt: existing?.scan.pausedAt,
           }),
         };
       })
@@ -210,6 +211,7 @@ export class PollCycle {
               decision.kind === "refresh_silent"
                 ? assigneesAdded(repository.getAssigneeSets([stamp.nodeId]).get(stamp.nodeId), stamp.assignees)
                 : plannedAdded,
+            pausedAt: ensured.scan.pausedAt,
           });
           if (again.kind !== decision.kind) {
             if (decision.kind !== "discover") recordMembership(repository, projectId, stamp, again.closedHere, now());
@@ -220,7 +222,9 @@ export class PollCycle {
           apply({ repository, decision: again, projectId, stamp, previous: current, snapshot, events, delta, occurredAt: now(), heldByOthers: (fresh.others.get(stamp.nodeId) ?? []).some((b) => b.projectActive && b.onBoard) });
           // 013a: hàng project_issue và đóng hiệu lực của issue (cùng transaction; chỉ ghi khi khác).
           recordMembership(repository, projectId, stamp, again.closedHere, now());
-          if (events.length > 0) publisher.publish(catchUp && !openElsewhere(others) ? events.map(asCatchUp) : events);
+          // 018: `discover` ở vòng quét bù luôn là dịch bù: chưa board nào báo issue này.
+          const silent = catchUp && (again.kind === "discover" || !openElsewhere(others));
+          if (events.length > 0) publisher.publish(silent ? events.map(asCatchUp) : events);
           return delta;
         });
         counts.newIssues += result.newIssues;
@@ -260,7 +264,7 @@ export class PollCycle {
   }
 
   /**
-   * 018: cuối vòng quét thành công, trong transaction của nó. Quét bù xong thì board về đang quét và mọi issue của nó được thả job. Vòng thường
+   * 018: cuối vòng quét thành công, trong transaction của nó. Quét bù xong thì board về đang quét và issue của nó được thả job. Vòng thường
    * chỉ thả issue còn hàng ở một board không quét (kể cả board tạm dừng rồi bị bỏ khỏi file cấu hình): job có thể đã bị giữ từ trước khi issue tới board này.
    */
   private announceScanned(project: TrackedProject, scanIds: readonly string[], occurredAt: string): void {
@@ -268,7 +272,10 @@ export class PollCycle {
     let issueIds: string[];
     if (project.scan.state === "catching_up") {
       repository.saveBoardScan(project.id, caughtUpScan(project.scan));
-      issueIds = repository.listIssues(project.id).map((i) => i.id);
+      // Issue đã rời board này mà chỉ còn ở một board tạm dừng khác thì vẫn giữ.
+      const all = repository.listIssues(project.id).map((i) => i.id);
+      const stillPaused = onlyOnPausedBoards(repository.listBoardsOf(all));
+      issueIds = all.filter((id) => !stillPaused.has(id));
     } else {
       if (repository.listAllProjects().every((p) => p.scan.state === "on")) return;
       issueIds = [...new Set(repository.listBoardsOf(scanIds).filter((b) => b.onBoard && !b.projectScanned).map((b) => b.issueId))];
@@ -277,8 +284,8 @@ export class PollCycle {
   }
 }
 
-/** 018: issue đang mở trên một board khác vẫn quét: board đó chưa từng ngừng báo, nên vòng quét bù của board này không được làm nó im lặng. */
-const openElsewhere = (others: ReturnType<typeof countedBoards>): boolean => others.some((b) => !b.closed);
+/** 018: issue đang mở trên một board khác vẫn quét và đã lấy mốc: board đó chưa từng ngừng báo, nên vòng quét bù của board này không được làm nó im lặng. */
+const openElsewhere = (others: ReturnType<typeof countedBoards>): boolean => others.some((b) => !b.closed && b.baselined);
 
 /** 018: nội dung đổi trong lúc tạm dừng vẫn được dịch, nhưng không báo (xem `ContentChangeReason`). */
 function asCatchUp(event: DomainEvent): DomainEvent {
@@ -417,8 +424,8 @@ function recordAssigneeSets(
 }
 
 /** Board khác được tính vào đóng hiệu lực: project đang được quét (018: board tạm dừng thì trạng thái đóng đã cũ) và issue còn nằm trên board. */
-function countedBoards(boards: readonly IssueBoard[] | undefined): Array<{ closed: boolean }> {
-  return (boards ?? []).filter((b) => b.projectScanned && b.onBoard).map((b) => ({ closed: b.closed }));
+function countedBoards(boards: readonly IssueBoard[] | undefined): Array<{ closed: boolean; baselined: boolean }> {
+  return (boards ?? []).filter((b) => b.projectScanned && b.onBoard).map((b) => ({ closed: b.closed, baselined: b.projectBaselined }));
 }
 
 function markOnly(projectId: string, id: string, ghUpdatedAt: string, closed: boolean): StoredIssue {

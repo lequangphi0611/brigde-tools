@@ -2386,7 +2386,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     selfGrantProject: selfGrant.selfGrantProject,
     setProjectRestricted: selfGrant.setProjectRestricted,
     setBoardScan: wireBoardScan({ tracking: trackingRepository, jobs, unitOfWork, bus, clock, onResumed: () => scheduler.wake(), log }),
-    removeProject: projectRemoval.removeProject,
+    removeProject: (seq, remover) => {
+      const result = projectRemoval.removeProject(seq, remover); // đã commit
+      if (result.kind === "removed" && result.kept > 0) translationWorker.nudge(); // 018: gỡ board tạm dừng có thể vừa thả job
+      return result;
+    },
     previewProjectRemoval: projectRemoval.previewProjectRemoval,
     advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
     inspectCloseRule: closeRule.inspectCloseRule,

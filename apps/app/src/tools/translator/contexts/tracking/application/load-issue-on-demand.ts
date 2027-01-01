@@ -4,7 +4,6 @@ import type { DomainEventPublisher } from "../../../../../shared/ports/domain-ev
 import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import type { ProjectScope } from "../../../../../shared/project-scope.ts";
-import { onlyOnPausedBoards } from "../domain/board-scan.ts";
 import { isListening } from "../domain/issue.ts";
 import { isIssueInScope } from "../domain/issue-scope.ts";
 import { parseIssueUrl } from "../domain/parse-issue-url.ts";
@@ -128,7 +127,9 @@ export class LoadIssueOnDemand {
   private release(issueId: string): number {
     const { repository, publisher, clock } = this.deps;
     const project = repository.getIssue(issueId)?.projectId;
-    if (project === undefined || !onlyOnPausedBoards(repository.listBoardsOf([issueId])).has(issueId)) return 0;
+    const boards = repository.listBoardsOf([issueId]);
+    // Gồm cả issue của board cấu hình đã bị bỏ khỏi file lúc tạm dừng; đang được quét thì job không bị giữ.
+    if (project === undefined || boards.length === 0 || boards.some((b) => b.onBoard && b.projectScanned)) return 0;
     publisher.publish([{ type: "PausedIssuesReleased", projectId: project, issueIds: [issueId], occurredAt: clock.now().toISOString() }]);
     return 1;
   }

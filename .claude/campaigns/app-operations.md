@@ -60,16 +60,6 @@ Trước merge PR #60: `/whats-new gom` cho đợt 2.
 Trên nhánh đợt 3: phiên duet làm được ngay mục 16, Claude Code làm được ngay mục 17; hai mục không chờ nhau. Trước khi làm phải `git fetch`, xem nhánh chung và `main` có gì mới. Migration mới lấy từ 0067, ADR mới từ 0089.
 
 ## Cần user xác nhận cuối chiến dịch
-- 018: ai được assign vào issue trong lúc board tạm dừng cũng không được báo khi quét lại; chỉ thấy issue ở tab Liên quan. (Điểm đáng đổi nhất.)
-- 018: quét lại thì dịch bù mọi thứ đã lỡ, không giới hạn số lượng; không toast, không chuông, không chưa đọc, và không có cả toast tóm tắt mà roadmap cũ định làm.
-- 018: chỉ admin tạm dừng được, kể cả board khai trong file cấu hình.
-- 018: bản dịch đang chờ lúc tạm dừng thì giữ lại, quét lại mới dịch; bản đang chạy thì chạy nốt. Dịch bù xếp sau mọi việc dịch khác.
-- 018: board tạm dừng vẫn mở issue bằng URL, tải nội dung, Dịch ngay được, và issue đó được dịch.
-- 018: issue nằm trên hai board thì theo board đang quét: vẫn dịch, vẫn báo, đóng hay mở cũng theo board đó.
-- 018: quét lại thì đếm 30 ngày không ai mở lại từ ngày bấm.
-- 018: member biết nội dung là của ngày nào, không biết ai tạm dừng; admin thấy tên.
-- 018: tạm dừng hết mọi board thì trang Tình trạng không báo quét lỗi hay quét trễ.
-- 018: vài trường hợp hiếm vẫn có thông báo sau khi quét lại (issue lỗi lẻ ở vòng quét bù), hoặc thiếu thông báo (issue mới có ở cả hai board đúng lúc board kia bị GitHub lỗi).
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
 - 234f: đợt hỏng đã qua chưa báo ai mà hệ khác đã báo hết thì trang Lỗi vẫn ghi "Không còn ai cần nhắn ngay." (hiếm, nút Báo vẫn còn).
@@ -109,6 +99,18 @@ Trên nhánh đợt 3: phiên duet làm được ngay mục 16, Claude Code làm
 
 ## User đã duyệt
 - 227f, dùng thử (2026-12-31): cửa sổ thấp (khoảng 600px) thì số ở mục Cần xử lý nằm dưới mép menu, trang chủ không cho thấy có việc gấp. Thêm dấu ở đầu menu, chỉ khi `severe` > 0, làm cùng 234f. Kiểu dấu và chỗ đặt do bước design của 234f chốt.
+
+018, phần `b`: user duyệt cả 10 điểm dưới đây (2027-01-01: "Giữ cả mười"). Đổi điểm nào thì phải hỏi lại.
+- 018: ai được assign vào issue trong lúc board tạm dừng cũng không được báo khi quét lại; chỉ thấy issue ở tab Liên quan.
+- 018: quét lại thì dịch bù mọi thứ đã lỡ, không giới hạn số lượng; không toast, không chuông, không chưa đọc, và không có cả toast tóm tắt mà roadmap cũ định làm.
+- 018: chỉ admin tạm dừng được, kể cả board khai trong file cấu hình.
+- 018: bản dịch đang chờ lúc tạm dừng thì giữ lại, quét lại mới dịch; bản đang chạy thì chạy nốt. Dịch bù xếp sau mọi việc dịch khác.
+- 018: board tạm dừng vẫn mở issue bằng URL, tải nội dung, Dịch ngay được, và issue đó được dịch.
+- 018: issue nằm trên hai board thì theo board đang quét: vẫn dịch, vẫn báo, đóng hay mở cũng theo board đó.
+- 018: quét lại thì đếm 30 ngày không ai mở lại từ ngày bấm.
+- 018: member biết nội dung là của ngày nào, không biết ai tạm dừng; admin thấy tên.
+- 018: tạm dừng hết mọi board thì trang Tình trạng không báo quét lỗi hay quét trễ.
+- 018: vài trường hợp hiếm vẫn có thông báo sau khi quét lại (issue lỗi lẻ ở vòng quét bù), hoặc thiếu thông báo (issue mới có ở cả hai board đúng lúc board kia bị GitHub lỗi).
 
 228, phần `b`: user duyệt cả 9 điểm dưới đây (2027-01-01: "Giữ cả chín", gồm việc admin mở cũng tính là board có người mở). Đổi điểm nào thì phải hỏi lại.
 - 228: app lưu thêm board nào có người mở trong ngày nào, giữ 365 ngày; không lưu ai, không lưu giờ, không lưu issue. Board chỉ một người xem được thì vẫn suy ra được ngày người đó mở.

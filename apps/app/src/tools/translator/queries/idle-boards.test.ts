@@ -190,6 +190,8 @@ describe("board tạm dừng quét (018 AC-10)", () => {
     expect(query.list().idle).toEqual([]);
     scan(1, "catching_up", 40, 29);
     expect(query.list().idle).toEqual([]);
+    scan(1, "catching_up", 90, 35); // GitHub hỏng lâu: board nằm ở danh sách tạm dừng, không nằm ở cả hai
+    expect(query.withCosts()).toMatchObject({ idle: [], paused: [{ seq: 1 }] });
     scan(1, "on", null, 30);
     expect(query.list().idle).toMatchObject([{ seq: 1, idleDays: 30, lastOpenedOn: null }]);
   });

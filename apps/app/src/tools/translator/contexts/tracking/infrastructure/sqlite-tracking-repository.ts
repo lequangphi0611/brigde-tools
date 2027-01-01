@@ -228,7 +228,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   reactivateProject(id: string, c: Parameters<TrackingRepository["reactivateProject"]>[1]): void {
     this.db.raw
-      .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL, scan_state = CASE scan_state WHEN 'paused' THEN 'catching_up' ELSE scan_state END WHERE id = ?")
+      .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL WHERE id = ?")
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
     if (c.addedBy) this.db.raw.prepare("UPDATE tracked_project SET added_by_user_id = ?, added_at = ? WHERE id = ?").run(c.addedBy.userId, c.addedBy.at, id);
     if (c.restricted !== undefined) this.setProjectRestricted(id, c.restricted);

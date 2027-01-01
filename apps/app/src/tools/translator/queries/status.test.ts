@@ -15,7 +15,7 @@ import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { AiProviderCheck, AiProviderName } from "../contexts/operations/domain/environment-report.ts";
 import { StatusQuery } from "./status.ts";
 
-function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; boards?: readonly Partial<Pick<ActiveProject, "paused" | "catchingUpSince">>[]; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number }; backup?: BackupStatus } = {}) {
+function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; boards?: readonly Partial<Pick<ActiveProject, "paused" | "resumedAt">>[]; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number }; backup?: BackupStatus } = {}) {
   const db = openAppStorage({ path: ":memory:" });
   const settings = new SqliteSettingStore(db);
   const clock = new ControllableClock();
@@ -140,7 +140,7 @@ describe("StatusQuery (009)", () => {
 
 describe("StatusQuery với board tạm dừng quét (018 AC-11)", () => {
   const paused = { paused: true as const };
-  const resumedAt = (catchingUpSince: string) => ({ catchingUpSince });
+  const resumedAt = (at: string) => ({ resumedAt: at });
   const check = (boards: readonly Partial<ActiveProject>[], status: "OK" | "FAIL", finishedAt = "2026-11-20T02:00:00.000Z") => {
     const s = setup({ boards });
     s.pollRecords.record({ finishedAt, status, ...(status === "FAIL" ? { reason: "network" as const } : {}) }, status === "OK");
@@ -165,6 +165,12 @@ describe("StatusQuery với board tạm dừng quét (018 AC-11)", () => {
     expect(check([paused, resumedAt("2026-12-01T02:59:00.000Z")], "FAIL")).toEqual([[], false]);
     expect(check([resumedAt("2026-12-01T02:30:00.000Z")], "OK")).toEqual([["poll_overdue"], true]);
     expect(check([resumedAt("2026-12-01T02:58:00.000Z")], "FAIL", "2026-12-01T02:59:00.000Z")).toEqual([["poll_failed"], false]);
+  });
+
+  it("nhiều board quét lại ở các lúc khác nhau: tính trễ từ lần bấm sớm nhất; một board đã xong, vòng chưa hết thì vẫn bỏ qua bản ghi cũ", () => {
+    expect(check([resumedAt("2026-12-01T02:59:00.000Z"), resumedAt("2026-12-01T02:30:00.000Z")], "OK")).toEqual([["poll_overdue"], true]);
+    expect(check([resumedAt("2026-12-01T02:58:00.000Z"), { ...resumedAt("2026-12-01T02:59:00.000Z"), catchingUp: true }], "FAIL")).toEqual([[], false]);
+    expect(check([resumedAt("2026-11-01T02:00:00.000Z")], "OK")).toEqual([["poll_overdue"], true]);
   });
 });
 
