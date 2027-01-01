@@ -61,13 +61,6 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 Trên nhánh đợt 3: phiên duet đã hết việc, Claude Code làm được ngay mục 17 rồi 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
-- 231 (đáng đổi nhất): app không giữ lại bản dịch để dành của issue vừa dọn thêm một khoảng nào. Ai tải lại issue đó rồi bấm Dịch ngay, hay issue mở lại, thì AI phải dịch lại từ đầu, trừ title.
-- 231: "cũ" là AI dịch đã đủ số ngày của luật dọn, dùng chung số ngày với issue; đoạn vừa được dùng lại gần đây cũng không được giữ thêm.
-- 231: Ghim hay Quan tâm một issue không giữ bản để dành của nó trong bộ đệm. Bản dịch đang đọc được thì vẫn còn.
-- 231: xem trước chỉ cho biết bao nhiêu đoạn và bao nhiêu dung lượng, không có danh sách, vì bộ đệm không biết đoạn nào của issue nào. Hai con số đổi thì phải xem lại.
-- 231: ai đã bật dọn trước khi có 231 thì issue vẫn được dọn, bộ đệm thì chưa, tới khi xem trước lại.
-- 231: tính tròn ngày giờ VN, nên có đoạn được xoá muộn hơn tới gần một ngày, không bao giờ sớm hơn.
-- 231: issue mở lại thì app không dịch lại nội dung đang có bản dịch đúng, kể cả khi bản đó do model khác dịch.
 - Đợt `2027-01-01-app-operations`: orchestrator chọn phát hành; 4 điểm. Không nhắc câu tin thu hồi "không có thông báo nào" (233, chờ user chốt) và dấu ở đầu menu (234).
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
@@ -108,6 +101,15 @@ Trên nhánh đợt 3: phiên duet đã hết việc, Claude Code làm được 
 
 ## User đã duyệt
 - 227f, dùng thử (2026-12-31): cửa sổ thấp (khoảng 600px) thì số ở mục Cần xử lý nằm dưới mép menu, trang chủ không cho thấy có việc gấp. Thêm dấu ở đầu menu, chỉ khi `severe` > 0, làm cùng 234f. Kiểu dấu và chỗ đặt do bước design của 234f chốt.
+
+231: user duyệt cả 7 điểm dưới đây (2027-01-01: "Giữ cả bảy", gồm việc không giữ thêm bản dịch để dành của issue vừa dọn). Đổi điểm nào thì phải hỏi lại.
+- 231: app không giữ lại bản dịch để dành của issue vừa dọn thêm một khoảng nào. Ai tải lại issue đó rồi bấm Dịch ngay, hay issue mở lại, thì AI phải dịch lại từ đầu, trừ title.
+- 231: "cũ" là AI dịch đã đủ số ngày của luật dọn, dùng chung số ngày với issue; đoạn vừa được dùng lại gần đây cũng không được giữ thêm.
+- 231: Ghim hay Quan tâm một issue không giữ bản để dành của nó trong bộ đệm. Bản dịch đang đọc được thì vẫn còn.
+- 231: xem trước chỉ cho biết bao nhiêu đoạn và bao nhiêu dung lượng, không có danh sách, vì bộ đệm không biết đoạn nào của issue nào. Hai con số đổi thì phải xem lại.
+- 231: ai đã bật dọn trước khi có 231 thì issue vẫn được dọn, bộ đệm thì chưa, tới khi xem trước lại.
+- 231: tính tròn ngày giờ VN, nên có đoạn được xoá muộn hơn tới gần một ngày, không bao giờ sớm hơn.
+- 231: issue mở lại thì app không dịch lại nội dung đang có bản dịch đúng, kể cả khi bản đó do model khác dịch.
 
 230, phần `b`: user duyệt cả 9 điểm dưới đây (2027-01-01: "Giữ cả chín", gồm việc giữ issue có người được nhắc tên hoặc đã comment). Đổi điểm nào thì phải hỏi lại.
 - 230: issue có người được nhắc tên hoặc đã comment cũng được giữ, không chỉ issue có người tự bấm Quan tâm. An toàn hơn, nhưng có thể làm số issue dọn được rất ít; xem trước nêu riêng con số này.
