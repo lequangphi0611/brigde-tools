@@ -15,7 +15,7 @@ import { SPEED_THRESHOLDS_SETTING_KEY, SpeedThresholdSetting } from "./speed-thr
 import type { TranslateQueueNow } from "./translate-queue.port.ts";
 
 const TODAY = "2026-12-10" as VnDate;
-const IDLE: TranslateQueueNow = { paused: false, waiting: 0, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null };
+const IDLE: TranslateQueueNow = { paused: false, waiting: 0, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null, idleBoards: [] };
 const MINUTE = 60_000;
 
 let db: Database;
@@ -188,7 +188,7 @@ describe("GetSpeedOverview (226): hàng đợi dịch", () => {
   it("AC-6 job đang chờ quá mốc thì vượt, và có trong số của hôm nay dù số đo chưa kịp ghi", () => {
     speed.add({ hour: vn("2026-12-10T09:00"), kind: "wait", tool: "translator", name: "translate", ...raiseMax(NO_TIMINGS, 5 * MINUTE) });
     add("2026-12-08T09:00", "wait", "translate", 40 * MINUTE, 1, "ok", "translator");
-    queue = { paused: false, waiting: 9, later: 2, failed: 1, failedOwnKey: 0, longestWaitMs: 22 * MINUTE };
+    queue = { paused: false, waiting: 9, later: 2, failed: 1, failedOwnKey: 0, longestWaitMs: 22 * MINUTE, idleBoards: [{ seq: 2, title: "Portal cũ", idleDays: 34, waiting: 6 }] };
     add("2026-12-10T09:00", "wait", "stall", 30 * MINUTE, 1, "ok", "app"); // chuỗi khác cùng loại, cùng ngày
     const { queue: view, app } = overview.execute();
     expect(app.days.at(-1)!.longestStallMs).toBe(30 * MINUTE);
@@ -200,7 +200,7 @@ describe("GetSpeedOverview (226): hàng đợi dịch", () => {
   });
 
   it("AC-6 tạm dừng thì không vượt", () => {
-    queue = { paused: true, waiting: 9, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null };
+    queue = { paused: true, waiting: 9, later: 0, failed: 0, failedOwnKey: 0, longestWaitMs: null, idleBoards: [] };
     expect(overview.execute().queue).toMatchObject({ paused: true, waiting: 9, over: false });
   });
 });

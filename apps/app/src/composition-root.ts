@@ -371,6 +371,16 @@ import type { BackupHealth } from "./contexts/monitoring/application/backup-heal
 import type { MachineNotifier } from "./contexts/monitoring/application/machine-notifier.port.ts";
 import { NotifySevere } from "./contexts/monitoring/application/notify-severe.ts";
 import type { AttentionApiDeps } from "./server/monitoring/attention-api.ts";
+import type { IdleBoards } from "./contexts/monitoring/application/idle-boards.port.ts";
+import { GetDataOverview, type BackupFilesSize } from "./contexts/monitoring/application/data-overview.ts";
+import { SqliteStorageSizes } from "./shared/infrastructure/sqlite/sqlite-storage-sizes.ts";
+import { backupFolderSize } from "./shared/infrastructure/backup/backup-folder-size.ts";
+import { dataKindOf } from "./server/data-catalog.ts";
+import type { DataOverviewApiDeps } from "./server/monitoring/data-overview-api.ts";
+import type { UsageApiDeps } from "./server/monitoring/usage-api.ts";
+import { SqliteBoardOpenLog } from "./tools/translator/contexts/tracking/infrastructure/sqlite-board-open-log.ts";
+import { RecordBoardOpen } from "./tools/translator/contexts/tracking/application/record-board-open.ts";
+import { IdleBoardsQuery } from "./tools/translator/queries/idle-boards.ts";
 import { attentionHarness, type AttentionHarness } from "./test-harness/attention.ts";
 import type { SpeedOverviewApiDeps } from "./server/monitoring/speed-overview-api.ts";
 import { noErrorReporter, type ErrorReporter } from "./shared/ports/error-reporter.port.ts";
@@ -472,13 +482,15 @@ export interface Deps extends TranslatorApiDeps {
   /** Tin nhắn cho member (223): tin của người gọi, và phần gửi của admin. */
   messages: MessagesApiDeps;
   /** Đếm lượt dùng (220): `POST /api/usage` và móc sau route ghi. Đọc ra cho trang Mức sử dụng (224): `overview`, `thresholds`. */
-  usage: { readonly record: RecordUsage } & UsageOverviewApiDeps;
+  usage: { readonly record: RecordUsage } & UsageApiDeps & UsageOverviewApiDeps;
   /** Ghi lỗi của app (221): móc quanh route, cổng để nơi khác tự báo, `stop` ghi nốt lúc tắt. */
   errors: ErrorApiDeps & { stop(): void };
   /** Trang Lỗi (225): đọc sổ lỗi ra, đặt cạnh sự cố hệ ngoài. */
   errorOverview: ErrorOverviewApiDeps;
   /** Trang Tốc độ (226): chỗ nghẽn, máy chủ, và ngưỡng. */
   speedOverview: SpeedOverviewApiDeps;
+  /** Trang Dữ liệu (228): loại nào chiếm chỗ, tốc độ tăng, board không ai mở. */
+  dataOverview: DataOverviewApiDeps;
   /** Trang Cần xử lý và số ở menu (227): `board`. `notify` báo việc nặng trên máy chạy app, chạy sau mỗi nhịp đo. */
   attention: AttentionApiDeps & { readonly notify: NotifySevere };
   /** Đo tốc độ và máy (222): móc quanh route; `start` bật nhịp đọc máy và ghi số đo (app fake: không làm gì), `stop` ghi nốt lúc tắt. */
@@ -1632,7 +1644,7 @@ export function accountDirectoryOf(w: { accounts: Pick<UserAccountRepository, "l
 }
 
 /** Đếm lượt dùng (220) và đọc ra cho trang Mức sử dụng (224, ADR-0086). `log` của nhánh fake là rỗng. */
-function wireUsage(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; settings: SettingStore; accounts: Pick<UserAccountRepository, "list">; toolGrantDates: ToolGrantDates; log: (line: string) => void }): { api: Deps["usage"]; repository: SqliteUsageRepository } {
+function wireUsage(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; settings: SettingStore; accounts: Pick<UserAccountRepository, "list">; toolGrantDates: ToolGrantDates; log: (line: string) => void }): { api: Omit<Deps["usage"], "boardOpened">; repository: SqliteUsageRepository } {
   const repository = new SqliteUsageRepository(w.storage);
   const record = new RecordUsage({ usage: repository, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, sqliteCodeOf: (e) => classifyStorageFailure(e)?.sqliteCode });
   const thresholds = new UsageThresholdSetting(w.settings);
@@ -1658,6 +1670,18 @@ function wireErrorOverview(w: { storage: Database; errors: SqliteErrorLogReposit
   return { overview: new GetErrorOverview(deps), person: new GetPersonErrors(deps), ongoing: new GetOngoingOutages(deps) };
 }
 
+/** Board có người mở hôm nay, và board không ai mở (228, ADR-0086). `log` của nhánh fake là rỗng. */
+function wireBoardWatch(w: { storage: Database; tracking: TrackingRepository; jobs: TranslationJobRepository; audience: ProjectAudience; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): { idle: IdleBoardsQuery; opened: UsageApiDeps["boardOpened"] } {
+  const opens = new SqliteBoardOpenLog(w.storage);
+  const record = new RecordBoardOpen({ repository: w.tracking, opens, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log });
+  return { idle: new IdleBoardsQuery({ ...w, opens }), opened: (viewer, scope, screen) => record.execute(viewer, scope, screen) };
+}
+
+/** Trang Dữ liệu (228). `backups`: cỡ thư mục sao lưu, `null` khi không có thư mục dữ liệu (app fake). */
+function wireDataOverview(w: { storage: Database; speed: SqliteSpeedRepository; boards: IdleBoards; backups: () => BackupFilesSize | null; unitOfWork: UnitOfWork; clock: Clock }): DataOverviewApiDeps {
+  return { overview: new GetDataOverview({ ...w, storage: new SqliteStorageSizes(w.storage), kindOf: dataKindOf }) };
+}
+
 /** Đọc số đo tốc độ và máy cho trang Tốc độ (226), ghép với lượt dùng, sự cố đang diễn ra và hàng đợi dịch. */
 function wireSpeedOverview(w: { speed: SqliteSpeedRepository; usage: SqliteUsageRepository; settings: SettingStore; outages: GetOngoingOutages; queue: TranslateQueue; unitOfWork: UnitOfWork; clock: Clock }): SpeedOverviewApiDeps {
   const thresholds = new SpeedThresholdSetting(w.settings);
@@ -1667,11 +1691,11 @@ function wireSpeedOverview(w: { speed: SqliteSpeedRepository; usage: SqliteUsage
 /** Trang Cần xử lý, số ở menu, và thông báo việc nặng trên máy chạy app (227). `maxAgeMs`: số ở menu được cũ bao lâu. */
 function wireAttention(w: {
   speed: SpeedOverviewApiDeps["overview"]; errorOverview: ErrorOverviewApiDeps["overview"]; usage: UsageOverviewApiDeps["overview"]; backupStatus: () => BackupStatus | null;
-  notifier: Notifier; baseUrl: string; settings: SettingStore; errors: ErrorReporter; clock: Clock; log: (line: string) => void; maxAgeMs?: number;
+  boards: IdleBoards; notifier: Notifier; baseUrl: string; settings: SettingStore; errors: ErrorReporter; clock: Clock; log: (line: string) => void; maxAgeMs?: number;
 }): AttentionApiDeps & { notify: NotifySevere } {
   const { speed, usage, settings, errors, clock, log, maxAgeMs } = w;
   const backup: BackupHealth = { failure: () => w.backupStatus() };
-  const attention = new GetAttention({ speed, errors: w.errorOverview, usage, backup, clock });
+  const attention = new GetAttention({ speed, errors: w.errorOverview, usage, backup, boards: w.boards, clock });
   return {
     board: new AttentionBoard({ attention, clock, ...(maxAgeMs !== undefined ? { maxAgeMs } : {}) }),
     notify: new NotifySevere({ speed, backup, notifier: machineNotifierOf(w.notifier, w.baseUrl), settings, errors, clock, log }),
@@ -2007,9 +2031,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const whatsNew = wireWhatsNew({ dir: whatsNewDir.dir, storage, unitOfWork, accounts: wiredIdentity.accounts, log: () => {} });
     const usage = wireUsage({ storage, unitOfWork, clock, settings, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, log: () => {} });
     const errorOverview = wireErrorOverview({ storage, errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: FAKE_POLL_INTERVAL_MIN });
-    const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => translationWorker.queueNow() }, unitOfWork, clock });
+    const boardWatch = wireBoardWatch({ storage, tracking: trackingRepository, jobs, audience: translatorProjectAudienceOf(wiredIdentity.projectAudience), unitOfWork, clock, log: () => {} });
+    const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => ({ ...translationWorker.queueNow(), idleBoards: boardWatch.idle.waiting() }) }, unitOfWork, clock });
+    const dataOverview = wireDataOverview({ storage, speed: speed.repository, boards: boardWatch.idle, backups: () => null, unitOfWork, clock });
     // Số ở menu luôn tính lại: e2e dựng số liệu rồi đọc ngay.
-    const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, backupStatus: () => harnessBackupStatus.get(), notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log: () => {}, maxAgeMs: 0 });
+    const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, boards: boardWatch.idle, backupStatus: () => harnessBackupStatus.get(), notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log: () => {}, maxAgeMs: 0 });
     wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
     const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
     const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, identity: wiredIdentity, log: () => {} });
@@ -2049,10 +2075,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       catchupMemos: slackCatchup.memoRuns,
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       messages: wireMessages({ storage, unitOfWork, clock, signals: pushHub, accounts: wiredIdentity.accounts, readAccess: wiredIdentity.api.readAccess }),
-      usage: usage.api,
+      usage: { ...usage.api, boardOpened: boardWatch.opened },
       errors: errors.api,
       errorOverview,
       speedOverview,
+      dataOverview,
       attention,
       speed: { around: speed.around, start: () => {}, stop: () => {} },
       aiCredentials: aiSecrets.credentials,
@@ -2256,8 +2283,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const measure = { start: () => machine?.start(), stop: () => (machine ? machine.stop() : speed.record.flush()) };
   const usage = wireUsage({ storage, unitOfWork, clock, settings, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, log });
   const errorOverview = wireErrorOverview({ storage, errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: config.pollIntervalMin });
-  const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => translationWorker.queueNow() }, unitOfWork, clock });
-  const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, backupStatus: () => periodicBackup?.status() ?? null, notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log });
+  const boardWatch = wireBoardWatch({ storage, tracking: trackingRepository, jobs, audience: projectRemoval.audience, unitOfWork, clock, log });
+  const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => ({ ...translationWorker.queueNow(), idleBoards: boardWatch.idle.waiting() }) }, unitOfWork, clock });
+  const dataOverview = wireDataOverview({ storage, speed: speed.repository, boards: boardWatch.idle, backups: () => (real.dataDir ? backupFolderSize(real.dataDir) : null), unitOfWork, clock });
+  const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, boards: boardWatch.idle, backupStatus: () => periodicBackup?.status() ?? null, notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log });
   return {
     identity: wiredIdentity.api,
     ...push,
@@ -2278,10 +2307,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     worklogAutoLog: new AutoLogLoop({ run: worklog.autoLog, log, errors: errors.api.reporter, ...(real.autoLogSchedule ? { schedule: real.autoLogSchedule } : {}) }),
     whatsNew: { ...whatsNew.api, batchDir: whatsNewBatchDir },
     messages: wireMessages({ storage, unitOfWork, clock, signals: pushHub, accounts: wiredIdentity.accounts, readAccess: wiredIdentity.api.readAccess }),
-    usage: usage.api,
+    usage: { ...usage.api, boardOpened: boardWatch.opened },
     errors: errors.api,
     errorOverview,
     speedOverview,
+    dataOverview,
     attention,
     speed: { around: speed.around, ...measure },
     aiCredentials: aiSecrets.credentials,

@@ -134,6 +134,8 @@ export interface TrackingRepository {
    */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
+  /** Chỉ đọc theo lô (228): cỡ chữ (byte) của mọi content của các issue đã cho, không nạp chữ. Chia lô 500 id mỗi câu truy vấn. */
+  contentBytesOf(issueIds: readonly string[]): number;
   /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua); chia lô 500 id mỗi câu truy vấn. */
   listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }>;
   /** Chèn hoặc cập nhật (theo `Content.id`), kèm chỉ mục mention `Content.mentions` (105); không xoá content nào. */

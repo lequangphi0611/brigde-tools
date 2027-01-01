@@ -104,6 +104,8 @@ export interface TranslationJobRepository {
   longestWaitingSince(now: string): string | undefined;
   /** Chỉ đọc (226): job `queued` chạy được tại `now` (cùng điều kiện với `longestWaitingSince`), và job `queued` còn hẹn giờ. */
   countQueued(now: string): { readonly ready: number; readonly later: number };
+  /** Chỉ đọc (228): issue của các job mà `countQueued` tính là `ready`. */
+  readyIssueIds(now: string): string[];
   counts(): JobCounts;
   /** Chỉ đọc (009): số job `failed` theo `lastError`; chỉ gồm mã có ít nhất một job. */
   failedCountsByReason(): Partial<Record<JobErrorCode, number>>;
@@ -113,6 +115,11 @@ export interface TranslationJobRepository {
   getTranslation(contentId: string): ContentTranslation | undefined;
   /** Chỉ đọc (008, read model): mọi bản dịch hiện hành của một issue. */
   listTranslationsForIssue(issueId: string): ContentTranslation[];
+  /**
+   * Chỉ đọc theo lô (228): cỡ chữ (byte) của bản dịch hiện hành của các issue đã cho, và số bản dịch AI làm từ `since` (không tính mục không gọi engine).
+   * Chia lô 500 id mỗi câu truy vấn.
+   */
+  translationFootprint(issueIds: readonly string[], since: string): { readonly bytes: number; readonly recent: number };
   /** Chỉ đọc (008): mọi job (kèm mục) của một issue, theo `id`. */
   listJobsForIssue(issueId: string): TranslationJob[];
   /** Chỉ đọc (008): bản dịch hiện hành của các `ContentId` đã cho (không có thì bỏ qua). */

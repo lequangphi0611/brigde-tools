@@ -251,6 +251,25 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     return { ready: row.n - row.later, later: row.later };
   }
 
+  readyIssueIds(now: string): string[] {
+    const rows = this.db.raw.prepare("SELECT issue_id FROM job WHERE status = 'queued' AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY id").all(now) as Array<{ issue_id: string }>;
+    return rows.map((r) => r.issue_id);
+  }
+
+  translationFootprint(issueIds: readonly string[], since: string): { bytes: number; recent: number } {
+    let bytes = 0;
+    let recent = 0;
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const row = this.db.raw
+        .prepare(`SELECT COALESCE(SUM(octet_length(text)), 0) AS bytes, COUNT(CASE WHEN model IS NOT NULL AND translated_at >= ? THEN 1 END) AS recent FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")})`)
+        .get(since, ...chunk) as { bytes: number; recent: number };
+      bytes += row.bytes;
+      recent += row.recent;
+    }
+    return { bytes, recent };
+  }
+
   counts(): JobCounts {
     const rows = this.db.raw.prepare("SELECT status, count(*) n FROM job GROUP BY status").all() as Array<{ status: JobStatus; n: number }>;
     const by = (s: JobStatus) => rows.find((r) => r.status === s)?.n ?? 0;

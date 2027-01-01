@@ -587,6 +587,15 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return rows.map(toContent);
   }
 
+  contentBytesOf(issueIds: readonly string[]): number {
+    let bytes = 0;
+    for (const chunk of chunks(issueIds)) {
+      const row = this.db.raw.prepare(`SELECT COALESCE(SUM(octet_length(text)), 0) AS bytes FROM content WHERE issue_id IN (${chunk.map(() => "?").join(", ")})`).get(...chunk) as { bytes: number };
+      bytes += row.bytes;
+    }
+    return bytes;
+  }
+
   listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }> {
     const out: Array<Content & { issueId: string }> = [];
     for (let i = 0; i < issueIds.length; i += 500) {
