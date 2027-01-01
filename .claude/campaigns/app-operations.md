@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: 228b và 018b xong; mục kế là 16 (230b, 231b, duet) và 17 (228f, 018f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: 228b, 018b và 230b xong; mục kế là 16b (231b, duet) và 17 (228f, 018f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -45,9 +45,10 @@ Mọi mục chạy bằng `/feature <số>`.
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b trang Dữ liệu | duet | ✅ (story còn mở, đóng ở 228f) | adebd03b |
 | 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | ✅ (story còn mở, đóng ở 018f) | 926316cb |
-| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229, "Để 230, 231 lưu ý" trong spec 228, "Để 230 lưu ý" trong spec 018) | duet | chờ (4, 15b) | |
+| 16 | 230b dọn nội dung issue đã đóng | duet | ✅ (story còn mở, đóng ở 230f) | e063c030 |
+| 16b | 231b dọn bộ đệm bản dịch (đọc "Để 231 lưu ý" trong spec 230, "Để 230, 231 lưu ý" trong spec 228) | duet | chờ (16) | |
 | 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | chờ (15b) | |
-| 18 | 230f | Claude Code | chờ (16, 17) | |
+| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | chờ (17) | |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |
 | 20 | 232f | Claude Code | chờ (19) | |
@@ -57,9 +58,18 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 
 Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã vào `main` cùng PR #60 (user đồng ý 2027-01-01).
 
-Trên nhánh đợt 3: phiên duet làm được ngay mục 16, Claude Code làm được ngay mục 17; hai mục không chờ nhau. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0067, ADR mới từ 0089.
+Trên nhánh đợt 3: phiên duet làm được ngay mục 16b, Claude Code làm được ngay mục 17; hai mục không chờ nhau. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
+- 230 (đáng đổi nhất): issue có người được nhắc tên hoặc đã comment cũng được giữ, không chỉ issue có người tự bấm Quan tâm. An toàn hơn, nhưng có thể làm số issue dọn được rất ít; xem trước nêu riêng con số này.
+- 230: Ghim, Quan tâm, đánh dấu chưa đọc của bất kỳ ai đều giữ issue, kể cả tài khoản đang khoá.
+- 230: issue đã đóng mà gần đây trên GitHub còn có người sửa hay comment thì chưa dọn.
+- 230: issue app không còn quét thì hỏi GitHub trước; GitHub nói còn mở (kể cả issue chỉ nằm ở cột Done) hoặc không đọc được thì không bao giờ dọn.
+- 230: title và bản dịch title luôn giữ, để danh sách và tìm kiếm không đổi.
+- 230: xác nhận xong là dọn ngay, rồi mỗi ngày một lượt. Hạ số ngày hay bật lại thì phải xem trước lại. Số ngày từ 14 đến 365.
+- 230: tải lại chỉ lấy bản gốc; ai bấm Dịch ngay thì trả lượt dịch theo luật có sẵn. Vừa tải lại hay vừa dịch thì issue được giữ thêm đủ số ngày đó.
+- 230: issue mở lại thì app tự lấy lại nội dung và dịch lại bằng key của app, không báo ai.
+- 230: việc dịch lỗi cũ của issue bị dọn thì bỏ luôn, không còn nằm ở hàng đợi.
 - Đợt `2027-01-01-app-operations`: orchestrator chọn phát hành; 4 điểm. Không nhắc câu tin thu hồi "không có thông báo nào" (233, chờ user chốt) và dấu ở đầu menu (234).
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
