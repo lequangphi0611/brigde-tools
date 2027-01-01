@@ -1,0 +1,32 @@
+{
+  "id": "2027-01-01-app-data-cleanup",
+  "date": "2027-01-01",
+  "publish": true,
+  "stories": ["018", "228", "230"],
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ admin mở trang \"Dữ liệu\" trong khu Vận hành để thấy app đang lưu bao nhiêu, mỗi tháng tăng bao nhiêu và board nào không ai mở quá 30 ngày."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ admin bấm \"Tạm dừng quét\" để app thôi lấy nội dung mới của một board, hoặc bật \"Tự dọn dữ liệu cũ\" sau khi xem trước những gì sẽ bị xoá."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ Inbox và Backlog ghi rõ board nào đang tạm dừng quét từ ngày nào, để bạn biết nội dung trong danh sách có thể đã cũ."
+    },
+    {
+      "tool": "translator",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn mở được issue đã bị dọn và bấm \"Tải lại\" để đọc lại nội dung từ GitHub."
+    }
+  ]
+}
