@@ -58,7 +58,7 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 
 Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã vào `main` cùng PR #60 (user đồng ý 2027-01-01).
 
-Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 xong ở `claude/relaxed-mayer-fk50bu`, chưa đưa về nhánh đợt 3 (chờ user đồng ý; khi đưa thì cập nhật cả mô tả PR #63). Claude Code làm tiếp mục 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
+Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh đợt 3 và cập nhật mô tả PR #63 (user đồng ý 2027-01-01; lần sau vẫn hỏi lại). Claude Code làm tiếp mục 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
 - 228f, 018f: khoá lại e2e 224, 225, 226 (thêm mục Dữ liệu vào menu) và 120a (câu đầu danh sách ở trang Project: "đang quét" thành "đang theo dõi", thêm câu nói về Tạm dừng quét).
