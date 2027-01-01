@@ -1,6 +1,6 @@
 # 018 — Tạm dừng quét một board
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking (việc quét của board), Translation (giữ và thả job), Số đo vận hành (trang Dữ liệu)
 - Cần UI: có
@@ -359,3 +359,6 @@ Không.
 | 5b Dùng thử | 2027-01-01 | `user-tester` vai member: lấy được nội dung mới của một issue board tạm dừng, 8 thao tác, không kẹt. Tìm ra câu sai sau khi tải rồi mở lại trang; đã sửa (xem "Chốt thêm sau review"). Vai admin: xem 228 |
 | 5c Soát màn thật | 2027-01-01 | Designer soát: đạt, không có `phải sửa` (chung với 228). Đã sửa: câu đang giữ ở Hàng đợi, màu câu lỗi tải, trang Project màn hẹp và câu kết quả |
 | 6 Review | 2027-01-01 | Độc lập: agent `reviewer`, lượt 1 APPROVE, 4 should-fix, 8 nit; đã sửa hết trừ một nit (đọc số liệu hai lần khi mở lại trang từ cache). E2e 018, 228 siết thêm ba chỗ (một đoạn xanh giả, hai câu kết quả) và khoá lại |
+| 6 Review vòng 2 | 2027-01-01 | Độc lập: agent `reviewer` soát bản sửa `2c3e1c96`, dựng lại các ca trên app fake. APPROVE, không must-fix hay should-fix, 2 nit để lại (ghi ở file chiến dịch) |
+| 5 Verify | 2027-01-01 | Trên `2c3e1c96`, chạy từng phần của `pnpm verify`: typecheck, unit, lock (126 file), migrations, bundle đều đạt; e2e đầy đủ 2203 passed, 0 đỏ (ba phần 738, 773, 692) |
+| 6b Có gì mới | 2027-01-01 | Có note, 2 mục; test `whats-new-files` xanh |

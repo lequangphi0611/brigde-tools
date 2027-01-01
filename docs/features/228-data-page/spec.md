@@ -1,6 +1,6 @@
 # 228 — Trang Dữ liệu
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: platform (dùng chung)
 - Context: Số đo vận hành (`contexts/monitoring`), Tracking và Translation của translator (board nào được mở, board đang tốn gì)
 - Cần UI: có
@@ -428,3 +428,6 @@ Không.
 | 5b Dùng thử | 2027-01-01 | `user-tester` vai admin: trả lời được câu về dung lượng ngay ở tiêu đề, tạm dừng và quét lại được, không kẹt. Còn để user chọn: thứ lớn nhất có thể tên là "Khác"; "Chưa thấy bản sao lưu nào" viết mờ, không có lối đi tiếp |
 | 5c Soát màn thật | 2027-01-01 | Designer soát: đạt, không có `phải sửa`, 92 ảnh. Đã sửa 4 trong 5 `nên sửa`; còn thứ tự nút ở hộp Gỡ board ngược với hộp Tạm dừng (có từ 120a) |
 | 6 Review | 2027-01-01 | Độc lập: agent `reviewer`, lượt 1 APPROVE, 4 should-fix, 8 nit; đã sửa hết trừ một nit (đọc số liệu hai lần khi mở lại trang từ cache). E2e 018, 228 siết thêm ba chỗ (một đoạn xanh giả, hai câu kết quả) và khoá lại |
+| 6 Review vòng 2 | 2027-01-01 | Độc lập: agent `reviewer` soát bản sửa `2c3e1c96`, dựng lại các ca trên app fake. APPROVE, không must-fix hay should-fix, 2 nit để lại (ghi ở file chiến dịch) |
+| 5 Verify | 2027-01-01 | Trên `2c3e1c96`, chạy từng phần của `pnpm verify`: typecheck, unit, lock (126 file), migrations, bundle đều đạt; e2e đầy đủ 2203 passed, 0 đỏ (ba phần 738, 773, 692) |
+| 6b Có gì mới | 2027-01-01 | Có note, 2 mục; test `whats-new-files` xanh |

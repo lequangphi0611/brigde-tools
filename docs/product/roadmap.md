@@ -119,7 +119,7 @@ Thứ tự làm (user chốt 2026-12-01; R1 chèn trước 011 ngày 2026-12-02)
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 017 | Tạm dừng toàn cục có hẹn giờ (1 giờ / hết ngày / đến khi bật lại); chỉ tắt toast; hết giờ thì tự bật lại, không bắn bù. Khác "tạm dừng hàng đợi dịch" của 006b (dừng dịch, không phải dừng toast) | Notification | có | S | 007 |
-| 018 | Tạm dừng quét / quét lại một board (tên cũ: unlisten / listen project): dừng quét và dịch, giữ dữ liệu và quyền xem; quét lại thì dịch bù, không báo dồn và **không** có toast tóm tắt (epic app-operations 2026-12-29 thay câu cũ; chốt ở spec). Spec: `docs/features/018-pause-board-scan/spec.md` (phần server xong, màn hình 018f) | Tracking | có | M | 013a |
+| 018 ✅ | Tạm dừng quét / quét lại một board (tên cũ: unlisten / listen project): dừng quét và dịch, giữ dữ liệu và quyền xem; quét lại thì dịch bù, không báo dồn và **không** có toast tóm tắt (epic app-operations 2026-12-29 thay câu cũ; chốt ở spec). Spec: `docs/features/018-pause-board-scan/spec.md` (phần server xong, màn hình 018f) | Tracking | có | M | 013a |
 | 019 | Listen / unlisten từng issue, kể cả listen riêng khi project tắt báo comment, và theo dõi thủ công issue đã đóng (quy tắc close của 005b bỏ qua issue đóng; listen riêng thì vẫn dịch/báo). Phần tối thiểu của unlisten issue (cờ trên issue, poller bỏ qua, theo dõi lại) đã có từ 006b; 019 mở rộng trên đó. 006b chọn: unlisten vẫn lấy chi tiết và lưu im lặng, theo dõi lại không dịch bù; 019 thêm dịch bù khi listen lại và nút bỏ theo dõi chủ động | Tracking | có | M | 018, 006b |
 
 ---
@@ -374,7 +374,7 @@ Chi tiết, luật đã chốt, ADR: [epics/app-operations.md](epics/app-operati
 | 227 ✅ | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | đo vận hành (mới) | có | M | 224, 225, 226 |
 | 233 ✅ | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Làm trước màn hình của 223 | tin nhắn và góp ý (mới) | có | S | 223 |
 | 234 ✅ | Trang Lỗi, trang Tốc độ và trang Cần xử lý (227) biết sự cố đã được báo cho ai, lúc nào, để không báo trùng; kèm dấu ở đầu menu khi có việc nên làm ngay. Làm trước khi deploy mốc 2 | tin nhắn và góp ý, đo vận hành | có | S | 223, 225 |
-| 228 | Trang Dữ liệu: loại nào chiếm chỗ, tốc độ tăng, board không ai mở | đo vận hành (mới) | có | M | 220, 222 |
+| 228 ✅ | Trang Dữ liệu: loại nào chiếm chỗ, tốc độ tăng, board không ai mở | đo vận hành (mới) | có | M | 220, 222 |
 | 230 | Tự dọn nội dung issue đã đóng, có xem trước và xác nhận; đọc lại được từ GitHub | Tracking + Translation (phía app) | có | M | 228, 229 |
 | 231 ✅ | Dọn bộ đệm bản dịch cũ, theo cùng công tắc của 230 | Translation (phía app) | – | S | 230 |
 | 232 | Nút Góp ý, Góp ý của tôi, trang Góp ý của admin | tin nhắn và góp ý (mới) | có | M | 223 |

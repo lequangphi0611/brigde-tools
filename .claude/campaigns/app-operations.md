@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: 228b, 018b, 230b và 231b xong, tức là hết phần `b` của đợt 3; mục kế là 17 (228f, 018f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: hết phần `b`, và 228, 018 đã đóng; mục kế là 18 (230f, Claude Code), mục cuối của đợt.
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -47,8 +47,8 @@ Mọi mục chạy bằng `/feature <số>`.
 | 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | ✅ (story còn mở, đóng ở 018f) | 926316cb |
 | 16 | 230b dọn nội dung issue đã đóng | duet | ✅ (story còn mở, đóng ở 230f) | e063c030 |
 | 16b | 231b dọn bộ đệm bản dịch | duet | ✅ (story đóng, chỉ có phần b; màn hình ở 230f) | 2fbcff4c |
-| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | đang làm (một canvas chung) | |
-| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | chờ (17) | |
+| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | ✅ (đóng 228 và 018) | 2c3e1c96 |
+| 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | chờ (làm được ngay) | |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |
 | 20 | 232f | Claude Code | chờ (19) | |
@@ -58,12 +58,16 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 
 Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã vào `main` cùng PR #60 (user đồng ý 2027-01-01).
 
-Trên nhánh đợt 3: phiên duet đã hết việc, Claude Code làm được ngay mục 17 rồi 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
+Trên nhánh đợt 3: phiên duet đã hết việc, mục 17 xong ở `claude/relaxed-mayer-fk50bu`, chưa đưa về nhánh đợt 3 (chờ user đồng ý; khi đưa thì cập nhật cả mô tả PR #63). Claude Code làm tiếp mục 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
 - 228f, 018f: khoá lại e2e 224, 225, 226 (thêm mục Dữ liệu vào menu) và 120a (câu đầu danh sách ở trang Project: "đang quét" thành "đang theo dõi", thêm câu nói về Tạm dừng quét).
 - 018f: thêm nút "Tải nội dung mới" ở trang issue khi board tạm dừng; cư xử như dán URL, nên nội dung mới của issue đang mở vẫn báo cho mọi người như thường.
 - 018f: trang Tình trạng ghi board đang tạm dừng (ngoài AC). Chưa làm: trang Thêm project nói board đó "đang tạm dừng quét".
+- 228f, 018f: nâng trần bundle: admin 215, identity 181, operations 227 (đang 226,8, rất sát).
+- 228f, chưa làm, chờ user chọn: thứ lớn nhất có thể mang tên "Khác"; "Chưa thấy bản sao lưu nào" viết mờ, không có lối đi tiếp; đổi project đi từ trang Dữ liệu thì quay về trang Dữ liệu.
+- 018f, chưa làm, chờ user chọn: màn Đổi project không cho biết board đang tạm dừng; trang Tình trạng dùng chữ "Poll" và chỉ liệt kê board khi có từ 2 board, nên app một board không thấy dòng tạm dừng; câu "nhờ admin" không nói nhờ bằng cách nào; trang issue chưa tải nội dung không có hộp "có thể đã cũ"; nút ở hộp Gỡ xếp ngược với hộp Tạm dừng (có từ 120a).
+- 228f, 018f, ba lỗi nhỏ để lại: đọc số liệu hai lần khi mở lại trang Dữ liệu từ cache; hàng đứng ở "Chờ quét lại" tới khi mở lại trang, nếu đọc lại lỗi đúng lúc board được tạm dừng rồi quét lại ở nơi khác; huỷ hộp Quét lại khi admin khác vừa bật quét thì mất focus (mới đọc code, chưa dựng).
 - Đợt `2027-01-01-app-operations`: orchestrator chọn phát hành; 4 điểm. Không nhắc câu tin thu hồi "không có thông báo nào" (233, chờ user chốt) và dấu ở đầu menu (234).
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
