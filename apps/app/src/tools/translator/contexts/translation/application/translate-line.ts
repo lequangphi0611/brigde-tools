@@ -19,7 +19,7 @@ export type TranslateOutcome =
   | ({ kind: "retry"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; nextSec: number; ms: number; provider?: TranslationProviderId } & RunKey)
   | ({ kind: "fail"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; ms: number; provider?: TranslationProviderId } & RunKey)
   | ({ kind: "wait"; jobId: number; reason: JobErrorCode; nextSec: number; provider?: TranslationProviderId } & RunKey)
-  | ({ kind: "skip"; jobId: number; reason: "closed" | "missing" | "unlistened" } & Pick<RunKey, "requester">)
+  | ({ kind: "skip"; jobId: number; reason: "closed" | "missing" | "unlistened" | "translated" } & Pick<RunKey, "requester">)
   | ({ kind: "cancel"; jobId: number; ms: number; provider: TranslationProviderId } & RunKey)
   | { kind: "storage"; sqliteCode?: number }
   | { kind: "internal" };

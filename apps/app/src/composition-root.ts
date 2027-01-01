@@ -2019,7 +2019,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const pushHub = createPushHub();
     wireTranslatorSignals(bus, pushHub);
     const jobs = new SqliteTranslationJobRepository(storage);
-    bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs, new TrackingIssueContentReader(trackingRepository)).handle);
+    bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
     // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
     bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
     const settings = new SqliteSettingStore(storage);
@@ -2224,7 +2224,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const pushHub = createPushHub();
   wireTranslatorSignals(bus, pushHub);
   const jobs = new SqliteTranslationJobRepository(storage);
-  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs, new TrackingIssueContentReader(trackingRepository)).handle);
+  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
   // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
   bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
   const settings = new SqliteSettingStore(storage);

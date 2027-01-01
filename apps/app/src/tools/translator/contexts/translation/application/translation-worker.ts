@@ -401,10 +401,19 @@ export class TranslationWorker {
       unitOfWork.run(() => repository.drop(job.id));
       return { kind: "skip", jobId: job.id, reason: view.closed ? "closed" : "unlistened", requester: job.requester?.userId ?? null };
     }
-    const contents = (view?.contents ?? []).filter((c) => !onlyRequested || requestedIds.has(c.contentId));
-    if (contents.length === 0) {
+    const present = (view?.contents ?? []).filter((c) => !onlyRequested || requestedIds.has(c.contentId));
+    if (present.length === 0) {
       unitOfWork.run(() => repository.drop(job.id));
       return { kind: "skip", jobId: job.id, reason: "missing", requester: job.requester?.userId ?? null };
+    }
+    // (231) Dịch bù bỏ qua nội dung đang có bản dịch đúng: bộ đệm cũ đã dọn thì dịch lại là trả tiền lần nữa cho cùng một chữ. Xét lúc chạy, không lúc xếp
+    // việc: lần dịch trước của issue có thể vừa ghi một bản khác. Lý do khác thì vẫn dịch, vì người dùng được báo qua `TranslationReady`.
+    const catchUp = job.items.filter((i) => i.reason === "catch_up").map((i) => i.contentId);
+    const currentHash = new Map(repository.listTranslations(catchUp).map((t) => [t.contentId, t.sourceHash]));
+    const contents = present.filter((c) => currentHash.get(c.contentId) !== c.hash);
+    if (contents.length === 0) {
+      unitOfWork.run(() => repository.drop(job.id));
+      return { kind: "skip", jobId: job.id, reason: "translated", requester: job.requester?.userId ?? null };
     }
     const found = new Set(contents.map((c) => c.contentId));
     const items: JobItem[] = job.items.filter((i) => found.has(i.contentId));

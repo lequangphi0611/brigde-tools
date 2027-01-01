@@ -47,7 +47,7 @@ Spec: `docs/features/231-clean-translation-cache/spec.md`. Cùng công tắc, c�
 2. **Mốc là đầu ngày giờ VN** (`cacheCutoff`). Lấy đúng giờ phút thì cứ vài phút lại có đoạn tới hạn, và dấu xác nhận vừa xem đã hết đúng.
 3. **Dấu xác nhận gồm số đoạn và số byte,** không băm từng khoá: đó đúng là những gì admin thấy, vì bộ đệm không biết đoạn nào của issue nào.
 4. **`CleanupRule.includesCache`** ghi lại admin đã xem phần này chưa. Luật cũ không có trường này thì là `false`: dọn issue tiếp, không đụng bộ đệm.
-5. **Dịch bù bỏ qua nội dung đang có bản dịch đúng** (cùng `sourceHash`), lọc ở `EnqueueOnContentChanged`. Trước đây dịch lại là miễn phí nhờ bộ đệm.
+5. **Dịch bù bỏ qua nội dung đang có bản dịch đúng** (cùng `sourceHash`), xét trong `TranslationWorker` lúc chạy. Trước đây dịch lại là miễn phí nhờ bộ đệm. Không lọc lúc xếp việc: việc bị giữ (018) được thả không đi qua đó, và lần dịch đang dở có thể vừa ghi đè bằng bản của chữ giữa chừng. Lý do khác thì không lọc, vì `TranslationReady` là thứ báo cho người dùng.
 6. Tracking giữ luật và nhịp dọn, hỏi qua port `CachedTranslations`; chỉ adapter của Translation chạm bảng `translation`.
 
 **Đã loại**

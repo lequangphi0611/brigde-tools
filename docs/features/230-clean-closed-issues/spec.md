@@ -25,7 +25,9 @@ Là admin, tôi muốn app tự bỏ nội dung của những issue đã đóng 
 | Bản dịch của body và comment | Dịch ngay |
 | Việc dịch cũ của issue đang nằm ở trạng thái lỗi | Dịch ngay |
 
-**Không bao giờ xoá:** issue và link, title và bản dịch của title, label, assignee, trạng thái, quan hệ cha con; dấu đã đọc, Ghim, Quan tâm của mọi người; "Đóng từ lúc"; bộ đệm bản dịch (231); và mọi dữ liệu cá nhân: Todo, Worklog Assistant và bộ rule, memo Slack.
+**Không bao giờ xoá:** issue và link, title và bản dịch của title, label, assignee, trạng thái, quan hệ cha con; dấu đã đọc, Ghim, Quan tâm của mọi người; "Đóng từ lúc"; và mọi dữ liệu cá nhân: Todo, Worklog Assistant và bộ rule, memo Slack.
+
+**Bộ đệm bản dịch** không đi theo issue: từ 231, cùng công tắc này xoá đoạn đã cũ trong bộ đệm, cũng phải xem trước và xác nhận (`docs/features/231-clean-translation-cache/spec.md`).
 
 **Mặc định tắt.** Chưa bật thì app không dọn gì. Cài đặt hỏng hay ngoài khoảng cho phép cũng coi là tắt.
 
@@ -94,7 +96,7 @@ Scenario: AC-4 Xoá gì, giữ gì
   When dọn một issue
   Then body, comment, bản dịch của chúng và việc dịch lỗi cũ biến mất
   And title, bản dịch title, link, label, assignee, trạng thái, dấu đã đọc, Ghim, Quan tâm, "Đóng từ lúc" còn nguyên
-  And mọi bảng khác của app không đổi một hàng nào, gồm Todo, worklog, rule, memo Slack và bộ đệm bản dịch
+  And mọi bảng khác của app không đổi một hàng nào, gồm Todo, worklog, rule, memo Slack (bộ đệm bản dịch thì theo luật của 231)
 
 Scenario Outline: AC-5 Issue được giữ
   Given issue đã đóng đủ lâu và <lý do>
@@ -222,7 +224,7 @@ Thân strict, tối đa 1 KB: `{ "enabled": false }` hoặc `{ "enabled": true, 
 - `400 invalid_input`: sai dạng hay số ngày ngoài khoảng.
 - `409 preview_required`: bật hay hạ số ngày mà thiếu `previewId`.
 - `409 preview_outdated`: danh sách issue, hay hai con số của bộ đệm (231), đã khác lúc xem trước. Xem lại rồi bật.
-- (231) Cùng số ngày đang bật: không kèm `previewId` thì không đổi gì; kèm `previewId` khi `rule.includesCache` là `false` thì được kiểm như lúc bật, xong thành `true`.
+- (231) Cùng số ngày đang bật: không kèm `previewId` thì không đổi gì; kèm `previewId` khi `rule.includesCache` là `false` thì được kiểm như lúc bật, xong thành `true`. Nâng số ngày mà kèm `previewId` lúc `includesCache` đang `false` cũng vậy; không kèm thì nâng được nhưng vẫn `false`.
 - Trả lời ngay, không chờ dọn xong: `running` thường là `true` ngay sau khi bật ở app thật.
 
 ### `GET /api/issues/:id` (thêm một trường)
@@ -233,6 +235,7 @@ Thân strict, tối đa 1 KB: `{ "enabled": false }` hoặc `{ "enabled": true, 
 - (231) Xem trước phải nêu `cache`: bao nhiêu đoạn, bao nhiêu dung lượng, cạnh dung lượng của issue (`bytes` không gồm phần này; cộng hai số nếu muốn một tổng). Không có danh sách để mở ra. Câu giải thích: bản dịch đang đọc được trong app không mất; cái mất là bản để dành để khỏi gọi AI lại.
 - (231) Câu xác nhận phải nói việc gì tốn lại tiền AI: issue đã dọn mà có người tải lại rồi bấm Dịch ngay, hoặc mở lại. Bảng đủ ở `docs/features/231-clean-translation-cache/spec.md`.
 - (231) `cache.entries` có thể lớn ngay ngày đầu, cả khi `issues` rỗng: bộ đệm có ngày dịch từ đầu, không phải chờ 30 ngày như "Đóng từ lúc". Đừng nói "chưa có gì để dọn" khi chỉ `issues` rỗng.
+- (231) `lastRun` chỉ là lượt gần nhất: lượt dở vì GitHub lỗi mà giờ sau làm lại thì `cacheEntries` của lượt sau thường là 0, dù lượt trước đã xoá nhiều. `cleaned` cũng vậy.
 - (231) `rule.includesCache` là `false`: nói bộ đệm chưa được dọn và cho xem trước lại với cùng số ngày. Sau đó gửi `PUT` như lúc bật. Bản phát hành đầu tiên đã có cả hai nên ca này hiếm, nhưng server giữ đúng.
 - Câu xác nhận phải nói đủ bốn thứ bị xoá ở bảng đầu mục Luật, và một câu về thứ không bao giờ bị đụng.
 - `issues` có thể dài hàng nghìn dòng: phải xem được hết (luật của epic), nên cần cuộn ảo hoặc chia trang ở web. API trả đủ một lần.

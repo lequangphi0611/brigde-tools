@@ -16,7 +16,7 @@ Mỗi lần AI dịch xong một đoạn (title, body hay một comment), app gi
 
 **Xoá:** đoạn trong bộ đệm mà lần dịch gần nhất đã đủ số ngày của luật dọn (gợi ý 30, từ 14 đến 365). Tính theo ngày giờ VN: với 30 ngày, đoạn dịch lúc nào trong ngày 10/10 cũng bị xoá từ 0 giờ ngày 10/11. Lấy tròn ngày để con số đứng yên từ lúc xem trước tới lúc xác nhận, và để không xoá sớm hơn số ngày đã hẹn.
 
-**Không bao giờ xoá:** bản dịch đang hiện trên issue (của mọi issue, trừ issue bị dọn theo luật 230), bản gốc, việc dịch đang chờ, đoạn mới dịch hay vừa dịch lại trong số ngày đó, và mọi thứ 230 đã hứa giữ.
+**Không bao giờ xoá:** bản dịch đang hiện trên issue (của mọi issue, trừ issue bị dọn theo luật 230), bản gốc, việc dịch đang chờ, đoạn mới dịch hay vừa dịch lại trong số ngày đó, và mọi thứ khác 230 đã hứa giữ.
 
 **Không giữ theo issue.** Ghim hay Quan tâm một issue không giữ đoạn của nó trong bộ đệm: issue đó vẫn còn nguyên bản dịch đang hiện, nên không mất gì. Bộ đệm cũng không biết đoạn nào của issue nào.
 
@@ -36,9 +36,10 @@ Mỗi lần AI dịch xong một đoạn (title, body hay một comment), app gi
 | Issue đã dọn (230): Tải lại rồi bấm Dịch ngay | gần như không tốn | tốn một lần dịch cả issue, trừ title. Key theo luật của 116 |
 | Issue đã dọn mở lại: app dịch bù | gần như không tốn | tốn một lần dịch cả issue, trừ title. App trả |
 | Issue đã dọn, tải lại và đã dịch lại, rồi mới mở lại | gần như không tốn | **không tốn**: dịch bù bỏ qua nội dung đang có bản dịch đúng |
-| Gỡ board rồi thêm lại, sửa chữ rồi sửa về như cũ, comment giống hệt một comment cũ | không tốn | tốn như nội dung mới |
+| Admin đổi quy tắc đóng của board làm nhiều issue đã dọn mở ra cùng lúc | gần như không tốn | **tốn nhất**: mỗi issue một lần dịch, app trả |
+| Gỡ board rồi thêm lại, sửa chữ rồi sửa về như cũ, comment giống hệt một comment cũ, lệnh `translate-issue` trên issue cũ, Dịch ngay lại một issue từng bị huỷ dịch giữa chừng | không tốn | tốn như nội dung mới |
 
-Issue đủ điều kiện bị dọn là issue không có bản dịch nào mới trong số ngày đó, nên bộ đệm của nó mất cùng lúc, chậm nhất là ngày hôm sau: không có khoảng chờ giữa hai việc.
+Issue đủ điều kiện bị dọn thường không có bản dịch nào mới trong số ngày đó, nên bộ đệm của nó thường mất cùng lúc hoặc ngày hôm sau: app không cố ý giữ thêm một khoảng nào.
 
 ## Acceptance criteria
 
@@ -80,8 +81,9 @@ Scenario: AC-5 Đổi ý giữa chừng
 
 Scenario: AC-6 Không trả tiền hai lần
   Given issue có bản dịch đúng mà bộ đệm của nó đã bị dọn
-  When app dịch bù issue đó (mở lại, hay board quét lại)
+  When app dịch bù issue đó (mở lại, hay board quét lại), kể cả việc dịch bị giữ lúc tạm dừng vừa được thả
   Then chỉ nội dung chưa dịch hoặc dịch từ chữ cũ mới được gửi đi dịch
+  And nội dung mới, nội dung vừa sửa và Dịch ngay thì như trước
 ```
 
 | AC | Khoá bằng | File |
@@ -89,7 +91,7 @@ Scenario: AC-6 Không trả tiền hai lần
 | AC-1 – AC-5 | unit | `apps/app/src/tools/translator/contexts/tracking/application/content-cleanup.test.ts` |
 | AC-1 – AC-3, AC-6 | unit | `apps/app/src/server/content-cleanup-api.test.ts` |
 | AC-3 | unit | `apps/app/src/tools/translator/contexts/translation/infrastructure/sqlite-translation-cache.test.ts` |
-| AC-6 | unit | `apps/app/src/tools/translator/contexts/translation/application/enqueue-on-content-changed.test.ts` |
+| AC-6 | unit | `apps/app/src/tools/translator/contexts/translation/application/translation-worker.test.ts` |
 | AC-1, AC-3 trên nhánh thật | unit | `apps/app/src/composition-root.content-cleanup.wiring.test.ts` |
 
 ## Hợp đồng API
@@ -104,7 +106,7 @@ Việc của 230f: mục "Để phần `f` lưu ý" của spec 230, các dòng "
 ## Tác động domain
 - Thuật ngữ mới: Bản dịch cũ trong bộ đệm (`docs/domain/ubiquitous-language.md`).
 - Tracking: `CleanupRule.includesCache`, `cacheCutoff`, port `CachedTranslations`; `CleanIssueContents` và `SetContentCleanup` dùng port này.
-- Translation phía app: port `TranslationCacheCleanup` trên `SqliteTranslationCache`; `EnqueueOnContentChanged` lọc dịch bù. `core-translate` không đổi.
+- Translation phía app: port `TranslationCacheCleanup` trên `SqliteTranslationCache`; `TranslationWorker` bỏ qua mục dịch bù đang có bản dịch đúng (log `SKIP … reason=translated` khi không còn mục nào). `core-translate` không đổi.
 - Không migration, không bảng hay cột mới, không event mới.
 - ADR: bổ sung 231 trong `docs/architecture/adr/0089-clean-closed-issue-contents.md`, và `docs/architecture/adr/0009-translation-cache.md`.
 
@@ -126,7 +128,7 @@ Không.
 ## Kế hoạch implement
 1. `cacheCutoff`, hai port, phần dọn trên `SqliteTranslationCache`.
 2. Luật (`includesCache`), dấu xác nhận, xem trước, lượt dọn, dòng log.
-3. Lọc dịch bù; lắp ở `composition-root.ts`; docs.
+3. Dịch bù bỏ qua bản dịch đúng; lắp ở `composition-root.ts`; docs.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -136,3 +138,5 @@ Không.
 | 2 Design | – | Không áp dụng: Cần UI: không |
 | 3 Khoá hành vi | – | Không có e2e: không có màn hình; khoá bằng unit |
 | 4 Implement | 2027-01-01 | Orchestrator tự viết (không giao `implementer`) |
+| 5 Verify | 2027-01-01 | `pnpm typecheck` sạch; `pnpm test` 11236 passed, 2 skipped (chạy lại sau khi sửa theo review); `pnpm e2e:lock:check`, `pnpm migrations:check` OK |
+| 6 Review | 2027-01-01 | Độc lập: `general-purpose` theo `reviewer.md` và `solution-advisor.md` — không must-fix, không đường nào xoá trước khi xác nhận (44 đột biến, 14 sống). 4 should-fix, 4 nit, đã sửa hết: lọc dịch bù chuyển từ lúc xếp việc sang lúc chạy (lọc sớm làm bản dịch kẹt ở chữ cũ khi sửa rồi sửa về giữa lúc đang dịch, và bỏ lọt việc bị giữ); hai câu cũ trong spec 230; thêm test cho dấu xác nhận và đổi số ngày giữa lượt |

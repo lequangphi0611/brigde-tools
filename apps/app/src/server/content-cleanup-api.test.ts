@@ -143,6 +143,14 @@ describe("API dọn nội dung issue đã đóng (230)", () => {
     expect([a.issue.closed, a.contents, (await read("/__test__/translator/engine-calls")).calls.length]).toEqual([false, ready, calls]);
   });
 
+  it("231 AC-2 con số của bộ đệm theo đúng số ngày đang xem, và bật được với mọi số ngày", async () => {
+    at("2026-10-16T02:00:00Z"); // dịch trong ngày 1/10 giờ VN thì đủ 14 ngày từ 0 giờ ngày 16/10
+    expect([(await preview(14)).cache.entries, (await preview(15)).cache.entries]).toEqual([5, 0]);
+    expect(await put({ enabled: true, afterDays: 15, previewId: (await preview(15)).previewId })).toMatchObject([200, { rule: { afterDays: 15 } }]);
+    expect(await put({ enabled: true, afterDays: 14, previewId: (await preview(14)).previewId })).toMatchObject([200, { rule: { afterDays: 14 } }]);
+    expect((await harness("/issue-cleanup")).run).toMatchObject({ cleaned: 0, cacheEntries: 5 });
+  });
+
   it("AC-5 người được nhắc tên mà GitHub đang lỗi nên không tra lại được login: issue vẫn được giữ", async () => {
     await member("an");
     const opens = async () => {

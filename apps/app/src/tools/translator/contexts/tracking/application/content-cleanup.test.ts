@@ -14,7 +14,6 @@ import { FakeGitHub, type SeedBoardIssue } from "../../../test-harness/fakes.ts"
 import { DropTranslationsOnContentsCleaned } from "../../translation/application/drop-translations-on-contents-cleaned.ts";
 import { EnqueueOnContentChanged } from "../../translation/application/enqueue-on-content-changed.ts";
 import { SqliteTranslationCache } from "../../translation/infrastructure/sqlite-translation-cache.ts";
-import { TrackingIssueContentReader } from "../../translation/infrastructure/tracking-issue-content-reader.ts";
 import { SqliteTranslationJobRepository } from "../../translation/infrastructure/sqlite-translation-job-repository.ts";
 import { SettingContentCleanupStore } from "../infrastructure/setting-content-cleanup-store.ts";
 import { SqliteConfiguredProjects } from "../infrastructure/sqlite-configured-projects.ts";
@@ -114,7 +113,7 @@ beforeEach(async () => {
   unitOfWork = new SqliteUnitOfWork(db);
   bus = new InProcessEventBus();
   for (const type of ["ContentChanged", "IssueDiscovered", "IssueContentsCleaned"] as const) bus.subscribe(type, (e) => void events.push(e));
-  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs, new TrackingIssueContentReader(repo)).handle);
+  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
   bus.subscribe("IssueContentsCleaned", new DropTranslationsOnContentsCleaned(jobs).handle);
   const states = github.fetchIssueStates.bind(github);
   github.fetchIssueStates = async (ids) => {
@@ -733,8 +732,9 @@ describe("bộ đệm bản dịch (231)", () => {
     const seen = seenNow();
     await translatedOn(2, "cu-2");
     expect(set.enable(30, seen, 7)).toEqual({ kind: "preview_outdated" });
-    await translatedOn(39, "moi");
-    expect(set.enable(30, seenNow(), 7)).toMatchObject({ kind: "ok", rule: { includesCache: true } });
+    const seenAgain = seenNow();
+    await translatedOn(39, "moi"); // dịch thêm đoạn mới thì dấu vừa xem vẫn đúng
+    expect(set.enable(30, seenAgain, 7)).toMatchObject({ kind: "ok", rule: { includesCache: true } });
     expect(cached()).toHaveLength(3); // bật không tự xoá
   });
 
@@ -752,6 +752,7 @@ describe("bộ đệm bản dịch (231)", () => {
     expect([(await cleanup.run())?.cacheEntries, cached()]).toEqual([1, []]);
     // Đã xem rồi thì nâng tiếp không mất phần này.
     expect(set.enable(60, null, 8)).toMatchObject({ rule: { includesCache: true } });
+    expect(set.enable(60, "x", 8)).toMatchObject({ changed: false });
   });
 
   it("lượt dọn lưu từ bản trước không có số của bộ đệm thì đọc là 0", () => {
@@ -786,6 +787,20 @@ describe("bộ đệm bản dịch (231)", () => {
     await translatedOn(5, ...many);
     betweenBatches = () => cleanup.stop();
     expect([await cleanup.run(), cached().length]).toEqual([null, 3]);
+  });
+
+  it("AC-5 hạ số ngày, hay xác nhận phần bộ đệm, giữa lượt dọn thì lượt đó làm luôn phần mới; dung lượng cộng đủ mọi lô", async () => {
+    await closedLongAgo("A", "B");
+    await translatedOn(1, ...many);
+    await translatedOn(20, "hai-muoi");
+    ruleFrom230();
+    let step = 0;
+    betweenBatches = () => {
+      step++;
+      if (step === 1) expect(set.enable(30, seenNow(), 7)).toMatchObject({ changed: true });
+      if (step === 2) expect(set.enable(14, seenNow(14), 7)).toMatchObject({ changed: true });
+    };
+    expect([await cleanup.run(), cached()]).toMatchObject([{ cleaned: 2, cacheEntries: many.length + 1, cacheBytes: 4 * (many.length + 1) }, []]);
   });
 
   it("AC-5 GitHub không trả lời thì bộ đệm vẫn được dọn", async () => {
