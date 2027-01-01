@@ -55,11 +55,12 @@ Mọi mục chạy bằng `/feature <số>`.
 ## Hẹn kế
 Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
 
-Trước merge PR #60: `/whats-new gom` cho đợt 2.
+Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã đưa về nhánh chung và ghi vào mô tả PR #60 (user đồng ý 2027-01-01). Còn chờ user merge và deploy.
 
 Trên nhánh đợt 3: phiên duet làm được ngay mục 16, Claude Code làm được ngay mục 17; hai mục không chờ nhau. Trước khi làm phải `git fetch`, xem nhánh chung và `main` có gì mới. Migration mới lấy từ 0067, ADR mới từ 0089.
 
 ## Cần user xác nhận cuối chiến dịch
+- Đợt `2027-01-01-app-operations`: orchestrator chọn phát hành; 4 điểm. Không nhắc câu tin thu hồi "không có thông báo nào" (233, chờ user chốt) và dấu ở đầu menu (234).
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
 - 234f: đợt hỏng đã qua chưa báo ai mà hệ khác đã báo hết thì trang Lỗi vẫn ghi "Không còn ai cần nhắn ngay." (hiếm, nút Báo vẫn còn).
