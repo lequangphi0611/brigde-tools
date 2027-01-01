@@ -45,7 +45,7 @@ Là admin, tôi muốn app tự bỏ nội dung của những issue đã đóng 
 | `translating` | còn việc dịch đang chờ, đang chạy, đang bị giữ, hoặc vừa lỗi trong số ngày đó |
 | `involved` | nút Quan tâm đang bật với một người vì họ được nhắc tên hay đã comment; họ bấm Bỏ quan tâm thì hết. GitHub login chưa tra được cũng tính, để một lần GitHub lỗi không làm mất lý do giữ |
 
-"Người" gồm cả tài khoản đang bị khoá, vì khoá có thể chỉ là tạm. Được assign thì không tính: gần như issue nào cũng có người được assign.
+"Người" gồm cả tài khoản đang bị khoá, vì khoá có thể chỉ là tạm. Với admin có từ trước bản 103, dấu chưa đọc chung ngày đó được chép sang và cũng tính là tự đánh dấu, tới khi họ mở issue hoặc bấm đọc hết. Được assign thì không tính: gần như issue nào cũng có người được assign.
 
 **App phải chắc là issue còn đóng.** Issue nằm trên một board mà app quét được trong 24 giờ qua thì app tự biết. Các issue còn lại (đã rời board, board đang tạm dừng quét, board quét lỗi) thì app hỏi GitHub ngay trước khi dọn:
 - GitHub nói còn đóng và không đổi trong số ngày đó: dọn.
@@ -58,7 +58,7 @@ Hệ quả: issue chỉ "đóng" theo cột Done của board mà trên GitHub v�
 
 **Tải lại** dùng nút Tải nội dung đã có (023): ai xem được issue đều tải được. Im lặng, không báo ai, không tự dịch. Dịch ngay trả tiền theo luật đang có (116): key của người bấm, không có thì key của app; đoạn còn trong bộ đệm thì không tốn lượt AI. Issue vừa tải lại được giữ thêm đủ số ngày đó.
 
-**Issue mở lại** không phải issue mới: không toast "issue mới", không làm ai có thêm dấu chưa đọc vì nội dung cũ. App tự lấy lại nội dung và dịch bù (`catch_up` của 018, app trả), kể cả khi đã có người tải lại từ lúc issue còn đóng, vì bản dịch cũ đã mất. Comment tới sau khi mở lại thì vẫn báo như thường. Ngoại lệ, có từ 023: issue vừa mở lại trên GitHub mà có người bấm Tải lại trước khi app kịp quét (vài phút), thì comment mới nằm trong lần tải đó được dịch bù chứ không báo.
+**Issue mở lại** không phải issue mới: không toast "issue mới", không làm ai có thêm dấu chưa đọc vì nội dung cũ. App tự lấy lại nội dung và dịch bù mọi nội dung cũ, kể cả title (`catch_up` của 018, app trả), kể cả khi đã có người tải lại từ lúc issue còn đóng, vì bản dịch cũ đã mất. Comment tới sau khi mở lại thì vẫn báo như thường. Ngoại lệ, có từ 023: issue vừa mở lại trên GitHub mà có người bấm Tải lại trước khi app kịp quét (vài phút), thì comment mới nằm trong lần tải đó được dịch bù chứ không báo.
 
 ## Acceptance criteria
 
@@ -245,6 +245,7 @@ Thân strict, tối đa 1 KB: `{ "enabled": false }` hoặc `{ "enabled": true, 
 - Cùng một công tắc: đọc luật qua `ContentCleanupStore.rule()`. Xem trước và dấu `previewId` hiện chỉ gồm issue; 231 phải đưa cả bộ đệm vào cả hai, nếu không admin bật mà không biết bộ đệm cũng bị xoá. Ai đã bật trước khi có 231 thì cũng phải được xem rồi mới dọn bộ đệm.
 - Bộ đệm (bảng `translation`) chỉ có `created_at`, không biết lần dùng cuối và không biết thuộc issue nào: "cũ" là cũ theo ngày tạo, hoặc phải ghi thêm lần dùng.
 - Còn bộ đệm thì Tải lại rồi Dịch ngay, và dịch bù khi issue mở lại, gần như không tốn lượt AI. Dọn bộ đệm xong thì hai việc này tốn lại từ đầu: phải nói ở xem trước.
+- Dọn, tải lại, Dịch ngay, rồi issue mới mở lại thì dịch bù xếp lại cả nội dung vừa dịch. Còn bộ đệm thì không tốn gì; dọn bộ đệm rồi thì trả tiền hai lần, nên lúc đó phải bỏ qua nội dung đang có bản dịch đúng.
 - Chạy chung lượt với `CleanIssueContents` hay lượt riêng thì cũng dùng `ContentCleanupLoop`, đừng thêm bộ hẹn giờ thứ hai.
 
 ## Tác động domain
@@ -287,3 +288,5 @@ Không.
 | 1b Giải pháp | 2027-01-01 | Chọn: đánh dấu issue đã dọn bằng cột riêng, xoá body và comment, hỏi GitHub chỉ với issue app không còn quét. Đã loại: dùng lại cờ "chưa tải nội dung", giữ hàng rỗng, xoá cả issue. Ghi ở ADR-0089. Hỏi người review độc lập ở bước 6 |
 | 4, 5 Code | 2027-01-01 | Test trước theo AC-1 – AC-11, rồi code. `pnpm typecheck` sạch, `pnpm test` 11208 passed, 2 skipped, `pnpm e2e:lock:check` và `pnpm migrations:check` OK. Chưa chạy trên máy thật, chưa hỏi GitHub thật câu `IssueStates` |
 | 6 Review | 2027-01-01 | Người review độc lập (kiêm soát giải pháp): giải pháp đúng hướng; 1 must-fix, 3 should-fix, 5 nit; đã sửa hết. Must-fix: GitHub lỗi lúc tra login thì lý do giữ `involved` biến mất và issue bị dọn. Should-fix: tải lại rồi issue mới mở lại thì không được dịch bù; đánh dấu chưa đọc chưa được tính là còn cần; một test chưa đọc không kiểm được gì |
+| 6 Review lần hai | 2027-01-01 | Người review khác, chỉ soát phần sửa (23 đột biến, 5 sống): không còn đường xoá nhầm, không must-fix; 2 should-fix, 4 nit, đã sửa: title cũng được dịch bù khi mở lại, thêm test cho ba chốt chưa có test nào giữ |
+| 5 Verify | 2027-01-01 | Sau hai lần sửa: `pnpm typecheck` sạch, `pnpm test` 11217 passed, 2 skipped, `pnpm e2e:lock:check` và `pnpm migrations:check` OK. CI: xem PR #63 |

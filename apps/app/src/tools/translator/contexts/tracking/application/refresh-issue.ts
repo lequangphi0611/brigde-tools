@@ -21,7 +21,7 @@ export interface RefreshedIssue {
 /**
  * Một lần `refresh` của một issue đã biết (005b, ADR-0018): ghi issue với `contentsLoaded = true`, mốc
  * `max(previous, observed, snapshot)`, ghi nội dung đổi, phân loại theo mốc `M = previous.ghUpdatedAt` trước khi ghi.
- * (230) Issue từng bị dọn mà nay mở: body và comment cũ được lưu lại và dịch bù (kể cả khi đã có người tải lại lúc còn đóng: bản dịch cũ đã mất),
+ * (230) Issue từng bị dọn mà nay mở: nội dung cũ được lưu lại và dịch bù, kể cả khi đã có người tải lại lúc còn đóng (bản dịch cũ đã mất), và cả title (việc dịch title bị lỗi trước khi dọn cũng đã bị bỏ),
  * không tính là mới; comment tới sau khi dọn vẫn là mới. Đang đóng thì chỉ lưu, dấu dọn còn nguyên.
  * `silent` (006b): như trên nhưng không phát event. Dùng chung cho `PollCycle` (`refresh`, `refresh_silent`) và `LoadIssueOnDemand`. Chạy trong transaction của bên gọi; không phát event.
  */
@@ -56,7 +56,7 @@ export function refreshIssue(input: {
   }
   if (reopened) {
     const changed = new Set([...diff.newComments, ...diff.edited]);
-    const restored = contentsOf(snapshot).filter((c) => c.kind !== "title" && !changed.has(c.id)).map((c) => c.id);
+    const restored = contentsOf(snapshot).map((c) => c.id).filter((id) => !changed.has(id));
     if (restored.length > 0) events.push({ type: "ContentChanged", projectId: previous.projectId, issueId: snapshot.nodeId, contentIds: restored, reason: "catch_up", occurredAt });
   }
   return { events, newComments: diff.newComments.length, edited: diff.edited.length };

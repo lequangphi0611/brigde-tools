@@ -405,6 +405,13 @@ describe("mỗi lô xét lại từ đầu (AC-7)", () => {
     expect(await cleanup.run()).toMatchObject({ cleaned: CLEANUP_BATCH });
   });
 
+  it("board bị tạm dừng giữa chừng thì các issue còn lại không bị dọn khi chưa hỏi GitHub", async () => {
+    await closedLongAgo(...ids);
+    enable();
+    betweenBatches = () => void new SetBoardScan({ repository: repo, unitOfWork, publisher: bus, clock }).run(1, true, 7);
+    expect([await cleanup.run(), cleaned().length, asked]).toMatchObject([{ cleaned: CLEANUP_BATCH }, CLEANUP_BATCH, []]);
+  });
+
   it("issue phải hỏi GitHub mà mở lại trong lúc chờ trả lời thì được giữ", async () => {
     await closedLongAgo("A");
     at(41);
@@ -478,6 +485,9 @@ describe("đọc lại từ GitHub (AC-8)", () => {
     expect([contentsOf("A").sort(), translationsOf("A"), take(), jobs.list()]).toEqual([["body:A", "comment:Ac", "title:A"], ["title:A"], [], []]);
     expect(repo.getIssue("A")).toMatchObject({ closed: true, closedSince: day(2), contentsFetchedAt: day(41) });
     expect([hasCleanedContents(repo.getIssue("A")!), repo.countCleaned()]).toEqual([false, 0]);
+    repo.setContentsFetched("A", day(40)); // tải lại ngay lúc vừa dọn: cùng mốc vẫn là đã tải lại
+    expect([hasCleanedContents(repo.getIssue("A")!), repo.countCleaned(), repo.listClosedWithContents().length]).toEqual([false, 0, 1]);
+    repo.setContentsFetched("A", day(41));
     await poll();
     expect([cleanable(), preview().kept.used]).toEqual([[], 1]);
     at(71);
@@ -495,7 +505,7 @@ describe("đọc lại từ GitHub (AC-8)", () => {
     at(50);
     board(1, issue("A", 50, { comments: [cm("Ac", 1), cm("moi", 50)] }));
     await poll();
-    expect(take()).toEqual(["A new_comment comment:moi", "A catch_up body:A,comment:Ac"]);
+    expect(take()).toEqual(["A new_comment comment:moi", "A catch_up title:A,body:A,comment:Ac"]);
     expect(repo.getIssue("A")?.contentsCleanedAt).toBeUndefined();
     await poll();
     expect(take()).toEqual([]);
@@ -507,7 +517,7 @@ describe("đọc lại từ GitHub (AC-8)", () => {
     await onDemand.load("A", { kind: "all" });
     board(1, issue("A", 2, { comments: [cm("Ac", 1)] }));
     await poll();
-    expect(take()).toEqual(["A catch_up body:A,comment:Ac"]);
+    expect(take()).toEqual(["A catch_up title:A,body:A,comment:Ac"]);
   });
 
   it("issue chưa từng bị dọn mà có người tải lúc đóng thì mở lại như cũ, không dịch bù", async () => {
@@ -529,6 +539,28 @@ describe("đọc lại từ GitHub (AC-8)", () => {
   });
 });
 
+describe("title của issue đã dọn mà mở lại (AC-9)", () => {
+  it("việc dịch lỗi từ trước khi dọn: title cũng được dịch bù, không kẹt tiếng Nhật", async () => {
+    at(1);
+    board(1, issue("A", 1));
+    await poll();
+    jobs.fail(jobs.claimNext(day(1))!.id, "bad_output", day(1));
+    at(2);
+    board(1, issue("A", 2, { state: "CLOSED" }));
+    await poll();
+    at(40);
+    await poll();
+    enable();
+    await cleanup.run();
+    expect(translationsOf("A")).toEqual([]);
+    at(50);
+    board(1, issue("A", 50));
+    await poll();
+    translateAll();
+    expect(translationsOf("A").sort()).toEqual(["body:A", "title:A"]);
+  });
+});
+
 describe("mở lại issue đã dọn (AC-9)", () => {
   beforeEach(async () => {
     await closedLongAgo("A");
@@ -541,8 +573,8 @@ describe("mở lại issue đã dọn (AC-9)", () => {
   it("không phải issue mới, comment cũ không phải comment mới; comment tới sau vẫn báo", async () => {
     board(1, issue("A", 50, { comments: [cm("Ac", 1), cm("moi", 50)] }));
     await poll();
-    expect(take()).toEqual(["A new_comment comment:moi", "A catch_up body:A,comment:Ac"]);
-    expect(jobs.list().map((j) => j.items.map((i) => `${i.contentId}=${i.reason}`).sort())).toEqual([["body:A=catch_up", "comment:Ac=catch_up", "comment:moi=new_comment"]]);
+    expect(take()).toEqual(["A new_comment comment:moi", "A catch_up title:A,body:A,comment:Ac"]);
+    expect(jobs.list().map((j) => j.items.map((i) => `${i.contentId}=${i.reason}`).sort())).toEqual([["body:A=catch_up", "comment:Ac=catch_up", "comment:moi=new_comment", "title:A=catch_up"]]);
     expect(repo.getIssue("A")).toMatchObject({ closed: false });
     expect([repo.getIssue("A")?.contentsCleanedAt, repo.getIssue("A")?.closedSince]).toEqual([undefined, undefined]);
     await poll();
@@ -552,7 +584,7 @@ describe("mở lại issue đã dọn (AC-9)", () => {
   it("chỉ kéo ra khỏi cột đóng, GitHub không đổi mốc, cũng lấy lại", async () => {
     board(1, issue("A", 2, { comments: [cm("Ac", 1)] }));
     await poll();
-    expect([take(), contentsOf("A").length]).toEqual([["A catch_up body:A,comment:Ac"], 3]);
+    expect([take(), contentsOf("A").length]).toEqual([["A catch_up title:A,body:A,comment:Ac"], 3]);
   });
 
   it("chưa lấy được chi tiết thì vòng sau thử lại", async () => {
@@ -563,13 +595,13 @@ describe("mở lại issue đã dọn (AC-9)", () => {
     expect([take(), contentsOf("A")]).toEqual([[], ["title:A"]]);
     github.fetchIssueDetails = details;
     await poll();
-    expect([take(), contentsOf("A").length]).toEqual([["A catch_up body:A,comment:Ac"], 3]);
+    expect([take(), contentsOf("A").length]).toEqual([["A catch_up title:A,body:A,comment:Ac"], 3]);
   });
 
   it("thấy lại ở một board khác cũng không phải issue mới", async () => {
     board(2, issue("A", 50, { comments: [cm("Ac", 1)] }));
     await poll();
-    expect(take()).toEqual(["A catch_up body:A,comment:Ac"]);
+    expect(take()).toEqual(["A catch_up title:A,body:A,comment:Ac"]);
   });
 
   it("issue ở hai board (mốc đứng yên lúc đóng): comment từ trước khi dọn không thành comment mới", async () => {
@@ -592,21 +624,44 @@ describe("mở lại issue đã dọn (AC-9)", () => {
     board(2, issue("T", 95, { comments: [...old, cm("moi", 95)], status: "Done" }));
     take();
     await poll();
-    expect(take()).toEqual(["T new_comment comment:moi", "T catch_up body:T,comment:Tc,comment:lucDong"]);
+    expect(take()).toEqual(["T new_comment comment:moi", "T catch_up title:T,body:T,comment:Tc,comment:lucDong"]);
+  });
+
+  it("comment viết giữa lần quét cuối và lúc dọn vẫn là comment mới, dù issue ở hai board", async () => {
+    const boards = (at_: number, comments: GitHubCommentSnapshot[], state: "OPEN" | "CLOSED") => { for (const n of [1, 2]) board(n, issue("T", at_, { comments, state })); };
+    at(51);
+    boards(51, [cm("Tc", 51)], "OPEN");
+    await poll();
+    translateAll();
+    at(52);
+    boards(52, [cm("Tc", 51)], "CLOSED");
+    await poll();
+    at(90);
+    await poll();
+    at(90 + 20 / 24);
+    expect(await cleanup.run()).toMatchObject({ cleaned: 1 });
+    at(95);
+    boards(95, [cm("Tc", 51), cm("sat", 90 + 10 / 24)], "OPEN");
+    take();
+    await poll();
+    expect(take()).toEqual(["T new_comment comment:sat", "T catch_up title:T,body:T,comment:Tc"]);
   });
 
   it("issue đã Huỷ dịch thì lấy lại nội dung mà không dịch", async () => {
     repo.setListening("A", false);
     board(1, issue("A", 50, { comments: [cm("Ac", 1)] }));
     await poll();
-    expect([take(), jobs.list(), contentsOf("A").length]).toEqual([[], [], 3]);
+    expect([take(), jobs.list(), contentsOf("A").length, repo.getIssue("A")?.contentsCleanedAt]).toEqual([[], [], 3, undefined]);
+    github.fetchIssueDetails = async () => { throw new Error("đã lấy rồi, không được lấy lại mỗi vòng"); };
+    await poll();
+    expect(contentsOf("A")).toHaveLength(3);
   });
 
   it("có người mở bằng URL trước vòng quét: lấy lại và dịch bù; vòng quét sau không làm lại", async () => {
     repo.setIssueClosed("A", false, day(50));
     board(1, issue("A", 2, { comments: [cm("Ac", 1)] }));
     expect(await onDemand.load("A", { kind: "all" })).toMatchObject({ events: 1 });
-    expect(take()).toEqual(["A catch_up body:A,comment:Ac"]);
+    expect(take()).toEqual(["A catch_up title:A,body:A,comment:Ac"]);
     await poll();
     expect(take()).toEqual([]);
   });

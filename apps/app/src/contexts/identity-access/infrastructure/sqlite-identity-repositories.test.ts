@@ -187,6 +187,9 @@ describe("105 AC-8 SqliteMatchedGitHubLogins: người xem đã khớp theo kho�
     const u6 = accounts.add(account({ username: "moi", usernameKey: "moi" }));
     expect(query.possibleUserIdsOf(["dn", "dn-github", "fake-user", "x", "y", "loi", "moi"])).toEqual([u1.id, u3.id, u5.id, u6.id]);
     expect(query.possibleUserIdsOf([])).toEqual([]);
+    accounts.setGitHubLogin(u2.id, "doi-roi");
+    expect(query.possibleUserIdsOf(["fake-user", "doi-roi"])).toEqual([u2.id]);
+    accounts.setGitHubLogin(u2.id, null);
     // Đổi login hiệu lực làm kết quả cũ hết hiệu lực.
     accounts.setGitHubLogin(u1.id, "dn-new");
     expect(query.matchedUserIdsOf(["dn-github"])).toEqual([]);
