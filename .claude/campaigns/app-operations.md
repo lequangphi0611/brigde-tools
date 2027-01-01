@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: 228b, 018b và 230b xong; mục kế là 16b (231b, duet) và 17 (228f, 018f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: 228b, 018b, 230b và 231b xong, tức là hết phần `b` của đợt 3; mục kế là 17 (228f, 018f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -46,7 +46,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 15 | 228b trang Dữ liệu | duet | ✅ (story còn mở, đóng ở 228f) | adebd03b |
 | 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | ✅ (story còn mở, đóng ở 018f) | 926316cb |
 | 16 | 230b dọn nội dung issue đã đóng | duet | ✅ (story còn mở, đóng ở 230f) | e063c030 |
-| 16b | 231b dọn bộ đệm bản dịch (đọc "Để 231 lưu ý" trong spec 230, "Để 230, 231 lưu ý" trong spec 228) | duet | chờ (16) | |
+| 16b | 231b dọn bộ đệm bản dịch | duet | ✅ (story đóng, chỉ có phần b; màn hình ở 230f) | 2fbcff4c |
 | 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | chờ (15b) | |
 | 18 | 230f (đọc "Để phần `f` lưu ý" trong spec 230) | Claude Code | chờ (17) | |
 | | **Đợt 4: góp ý** | | | |
@@ -58,9 +58,16 @@ Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhán
 
 Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã vào `main` cùng PR #60 (user đồng ý 2027-01-01).
 
-Trên nhánh đợt 3: phiên duet làm được ngay mục 16b, Claude Code làm được ngay mục 17; hai mục không chờ nhau. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
+Trên nhánh đợt 3: phiên duet đã hết việc, Claude Code làm được ngay mục 17 rồi 18. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0068, ADR mới từ 0090.
 
 ## Cần user xác nhận cuối chiến dịch
+- 231 (đáng đổi nhất): app không giữ lại bản dịch để dành của issue vừa dọn thêm một khoảng nào. Ai tải lại issue đó rồi bấm Dịch ngay, hay issue mở lại, thì AI phải dịch lại từ đầu, trừ title.
+- 231: "cũ" là AI dịch đã đủ số ngày của luật dọn, dùng chung số ngày với issue; đoạn vừa được dùng lại gần đây cũng không được giữ thêm.
+- 231: Ghim hay Quan tâm một issue không giữ bản để dành của nó trong bộ đệm. Bản dịch đang đọc được thì vẫn còn.
+- 231: xem trước chỉ cho biết bao nhiêu đoạn và bao nhiêu dung lượng, không có danh sách, vì bộ đệm không biết đoạn nào của issue nào. Hai con số đổi thì phải xem lại.
+- 231: ai đã bật dọn trước khi có 231 thì issue vẫn được dọn, bộ đệm thì chưa, tới khi xem trước lại.
+- 231: tính tròn ngày giờ VN, nên có đoạn được xoá muộn hơn tới gần một ngày, không bao giờ sớm hơn.
+- 231: issue mở lại thì app không dịch lại nội dung đang có bản dịch đúng, kể cả khi bản đó do model khác dịch.
 - Đợt `2027-01-01-app-operations`: orchestrator chọn phát hành; 4 điểm. Không nhắc câu tin thu hồi "không có thông báo nào" (233, chờ user chốt) và dấu ở đầu menu (234).
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
