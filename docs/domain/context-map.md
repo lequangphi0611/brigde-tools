@@ -11,7 +11,7 @@
                            ▼                                     ▼
                  ┌──────────────────────────────────────────────────┐
                  │                 Notification                     │──▶ Windows toast (ACL)
-                 │ notify rules, pause, toast, summary toast        │
+                 │ notify rules, pause, toast                       │
                  └──────────────────────────────────────────────────┘
 ```
 

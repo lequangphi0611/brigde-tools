@@ -119,7 +119,7 @@ Thứ tự làm (user chốt 2026-12-01; R1 chèn trước 011 ngày 2026-12-02)
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 017 | Tạm dừng toàn cục có hẹn giờ (1 giờ / hết ngày / đến khi bật lại); chỉ tắt toast; hết giờ thì tự bật lại, không bắn bù. Khác "tạm dừng hàng đợi dịch" của 006b (dừng dịch, không phải dừng toast) | Notification | có | S | 007 |
-| 018 | Unlisten / listen project: dừng poll và dịch; listen lại thì dịch bù và gom thành một toast tóm tắt. **(2026-12-29, epic app-operations)** listen lại không báo dồn; giữ dữ liệu và quyền xem | Tracking | có | M | 013a |
+| 018 | Tạm dừng quét / quét lại một board (tên cũ: unlisten / listen project): dừng quét và dịch, giữ dữ liệu và quyền xem; quét lại thì dịch bù, không báo dồn và **không** có toast tóm tắt (epic app-operations 2026-12-29 thay câu cũ; chốt ở spec). Spec: `docs/features/018-pause-board-scan/spec.md` (phần server xong, màn hình 018f) | Tracking | có | M | 013a |
 | 019 | Listen / unlisten từng issue, kể cả listen riêng khi project tắt báo comment, và theo dõi thủ công issue đã đóng (quy tắc close của 005b bỏ qua issue đóng; listen riêng thì vẫn dịch/báo). Phần tối thiểu của unlisten issue (cờ trên issue, poller bỏ qua, theo dõi lại) đã có từ 006b; 019 mở rộng trên đó. 006b chọn: unlisten vẫn lấy chi tiết và lưu im lặng, theo dõi lại không dịch bù; 019 thêm dịch bù khi listen lại và nút bỏ theo dõi chủ động | Tracking | có | M | 018, 006b |
 
 ---

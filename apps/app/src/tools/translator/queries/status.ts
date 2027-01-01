@@ -7,6 +7,7 @@ import type { AiApiCheck, AiProviderName, ClaudeCliCheck, EnvironmentState, GitH
 import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
 import type { ConfiguredProjects } from "../contexts/tracking/application/configured-projects.port.ts";
 import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
+import { boardScanInfo, type BoardScanInfo } from "./project-info.ts";
 import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../contexts/tracking/domain/poll-record.ts";
@@ -48,6 +49,7 @@ export interface PollProjectView {
   readonly ownerType: "org" | "user";
   readonly number: number;
   readonly last: ProjectPollRecord | null;
+  readonly scan: BoardScanInfo;
 }
 
 /** DTO của trang tình trạng (009); JSON của `GET /api/status` đúng hình này. */
@@ -167,7 +169,7 @@ export class StatusQuery {
         lastSuccessAt: deps.pollRecords.lastSuccessAt(),
         overdue,
         configured: this.configured(),
-        projects: deps.tracking.listProjects().map((p) => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, last: p.lastPoll })),
+        projects: deps.tracking.listProjects().map((p) => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, last: p.lastPoll, scan: boardScanInfo(p) })),
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
       lastEngineRun: engine ? engineRunView(engine) : null,
@@ -183,8 +185,13 @@ export class StatusQuery {
     return this.deps.configuredProjects.list().length > 0;
   }
 
+  /** (018) Có board nào đang được quét không: tạm dừng hết thì vòng poll trống, bản ghi cũ không nói lên lỗi hay trễ. */
+  private scanning(): boolean {
+    return this.deps.configuredProjects.list().some((p) => !p.paused);
+  }
+
   private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {
-    if (!this.configured()) return false;
+    if (!this.scanning()) return false;
     return pollOverdue(lastPoll?.finishedAt ?? null, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
   }
 
@@ -196,6 +203,6 @@ export class StatusQuery {
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
     backup: BackupStatus | null,
   ): StatusProblem[] {
-    return statusProblems({ environment, aiProvider, lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun, backupFailed: backup !== null });
+    return statusProblems({ environment, aiProvider, lastPoll, pollOverdue, pollConfigured: this.scanning(), lastEngineRun, backupFailed: backup !== null });
   }
 }

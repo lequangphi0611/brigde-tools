@@ -57,7 +57,7 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
   it("ensureProject: khởi tạo chưa lấy mốc, gọi lại không ghi đè", () => {
     expect(repo.getProject(pid)).toEqual({
       id: pid, ...ref, baselinedAt: null, lastPolledAt: null, title: null,
-      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null, addedBy: null, restricted: false,
+      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null, addedBy: null, restricted: false, scan: { state: "on", pausedAt: null, pausedBy: null, resumedAt: null },
     });
     repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
     repo.markPolled(pid, "2026-01-01T00:05:00.000Z");
@@ -311,11 +311,11 @@ describe("migration 0008 + read state (006b)", () => {
       expect([...repo.getIssues(["A", "B", "zzz"]).keys()].sort()).toEqual(["A", "B"]);
       expect(repo.getIssues([]).size).toBe(0);
       expect(repo.listBoardsOf(["A"])).toEqual([
-        { projectId: pid, issueId: "A", closed: false, onBoard: true, status: null, projectActive: true, projectBaselined: false },
-        { projectId: ref2.id, issueId: "A", closed: true, onBoard: true, status: null, projectActive: true, projectBaselined: true },
+        { projectId: pid, issueId: "A", closed: false, onBoard: true, status: null, projectActive: true, projectScanned: true, projectBaselined: false },
+        { projectId: ref2.id, issueId: "A", closed: true, onBoard: true, status: null, projectActive: true, projectScanned: true, projectBaselined: true },
       ]);
       repo.removeProject(ref2.id, "2026-12-02T00:00:00.000Z");
-      expect(repo.listBoardsOf(["B"])[0]).toMatchObject({ projectActive: false });
+      expect(repo.listBoardsOf(["B"])[0]).toMatchObject({ projectActive: false, projectScanned: false });
       repo.setOnBoard(ref2.id, ["B"]);
       expect(repo.listBoardsOf(["A", "B"]).filter((b) => b.projectId === ref2.id).map((b) => [b.issueId, b.onBoard])).toEqual([["A", false], ["B", true]]);
       repo.setIssueClosed("A", true, "2026-12-03T00:00:00.000Z");

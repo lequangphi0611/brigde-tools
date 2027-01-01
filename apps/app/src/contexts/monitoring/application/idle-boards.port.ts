@@ -32,8 +32,29 @@ export interface IdleBoardList<B extends IdleBoard = IdleBoard> {
   readonly idle: readonly B[];
 }
 
-/** Port: board không ai mở (228). Composition root cài bằng translator (context không import tool, luật L20). Đồng bộ, chỉ đọc; gọi ngoài `UnitOfWork.run`. */
+/** Board đang tạm dừng quét, hoặc chờ quét bù xong (018). */
+export interface PausedBoard {
+  readonly seq: number;
+  readonly title: string | null;
+  readonly owner: string;
+  readonly number: number;
+  readonly removable: boolean;
+  readonly scan: {
+    readonly state: "on" | "paused" | "catching_up";
+    /** Dữ liệu của board cũ từ lúc này. */
+    readonly pausedAt: string | null;
+    /** Tên admin tạm dừng; `null` khi tài khoản không còn. */
+    readonly pausedBy: string | null;
+  };
+}
+
+export interface BoardWatch extends IdleBoardList<IdleBoard & IdleBoardCost> {
+  /** Tạm dừng lâu nhất trước. Không board nào vừa ở đây vừa ở `idle`. */
+  readonly paused: readonly (PausedBoard & IdleBoardCost)[];
+}
+
+/** Port: board không ai mở (228), board tạm dừng quét (018). Composition root cài bằng translator (context không import tool, luật L20). Đồng bộ, chỉ đọc; gọi ngoài `UnitOfWork.run`. */
 export interface IdleBoards {
   list(): IdleBoardList;
-  withCosts(): IdleBoardList<IdleBoard & IdleBoardCost>;
+  withCosts(): BoardWatch;
 }

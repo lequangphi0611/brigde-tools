@@ -4,7 +4,7 @@ import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { addVnDays, vnDateOf, type VnDate } from "../../../shared/vn-date.ts";
 import { GROWTH_DAYS, growthOf, isTight, monthsLeft, type DataGrowth } from "../domain/data-growth.ts";
 import { sizeByKind, type DataKind, type KindSize } from "../domain/data-kind.ts";
-import type { IdleBoard, IdleBoardCost, IdleBoardList, IdleBoards } from "./idle-boards.port.ts";
+import type { BoardWatch, IdleBoards } from "./idle-boards.port.ts";
 import type { SpeedRepository } from "./speed-repository.port.ts";
 
 export interface BackupFilesSize {
@@ -27,7 +27,7 @@ export interface DataOverview {
   /** Ổ đĩa còn đủ bao nhiêu tháng với tốc độ này; `null` khi không tính được hoặc DB không tăng. */
   readonly monthsLeft: number | null;
   readonly tight: boolean;
-  readonly boards: IdleBoardList<IdleBoard & IdleBoardCost>;
+  readonly boards: BoardWatch;
 }
 
 export interface GetDataOverviewDeps {

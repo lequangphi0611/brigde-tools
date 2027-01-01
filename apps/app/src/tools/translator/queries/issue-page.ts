@@ -37,6 +37,8 @@ export interface IssuePageView {
     readonly ghUpdatedAt: string;
     /** Issue đang được theo dõi (006b); `false` sau khi huỷ dịch, tới khi "Theo dõi lại". */
     readonly listening: boolean;
+    /** (018) Không board nào đang quét issue này từ lúc nào: nội dung có thể đã cũ. `null`: đang được quét, hoặc không nằm trên board nào. */
+    readonly notScannedSince: string | null;
   };
   readonly contents: readonly IssuePageContent[];
   /**
@@ -104,6 +106,7 @@ export class IssuePageQuery {
         contentsLoaded: issue.contentsLoaded,
         ghUpdatedAt: issue.ghUpdatedAt,
         listening: isListening(issue),
+        notScannedSince: this.notScannedSince(issueId),
       };
       const readState = tracking.getReadState(viewer, issueId) ?? READ_STATE_READ;
       const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };
@@ -139,7 +142,7 @@ export class IssuePageQuery {
           };
         });
       const translateNow = { count, requesterKeyProblem: requesterKeyProblemOf(issueJobs, viewerUserId) };
-      return { issue: head, contents, translateNow, read, queue: { paused, waiting: issueJobs.some((j) => j.status === "queued") }, interest };
+      return { issue: head, contents, translateNow, read, queue: { paused, waiting: issueJobs.some((j) => j.status === "queued" && !j.held) }, interest };
     });
   }
 
@@ -153,6 +156,14 @@ export class IssuePageQuery {
       if (!found) return undefined;
       return { interest: found.issue.contentsLoaded ? this.interestViewOf(found.issue, viewer, relevantTo) : null };
     });
+  }
+
+  private notScannedSince(issueId: string): string | null {
+    const { tracking } = this.deps;
+    const boards = tracking.listBoardsOf([issueId]).filter((b) => b.projectActive && b.onBoard);
+    if (boards.some((b) => b.projectScanned)) return null;
+    // Board tạm dừng sau cùng là board quét issue này lần cuối.
+    return boards.flatMap((b) => tracking.getProject(b.projectId)?.scan.pausedAt ?? []).reduce<string | null>((a, b) => (a === null || b > a ? b : a), null);
   }
 
   private findInScope(issueId: string, scope: ProjectScope): { issue: StoredIssue; boards: IssueBoard[] } | undefined {

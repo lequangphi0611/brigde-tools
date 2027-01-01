@@ -39,12 +39,14 @@ export interface QueueJobs {
   readonly running: TranslationJob[];
   readonly waiting: TranslationJob[];
   readonly failed: TranslationJob[];
+  /** (018) Số job chờ đang bị giữ; không nằm trong `waiting`. */
+  readonly held: number;
 }
 
 /**
  * Port lưu hàng đợi dịch (ADR-0012). Đồng bộ như `TrackingRepository`; mọi thao tác ghi gọi trong `UnitOfWork.run`.
  * Thời gian (`now`) do caller đưa vào từ `Clock` dạng ISO UTC. Invariant: mỗi issue tối đa một job `queued`/`failed`
- * và một job `running`; trả job về `queued`/`failed` khi đã có job `queued` cùng issue thì gộp vào job đó.
+ * và một job `running`; job `queued` đang bị giữ (`held`, 018) không được lấy và không nằm trong số đếm hay danh sách job chờ nào; trả job về `queued`/`failed` khi đã có job `queued` cùng issue thì gộp vào job đó.
  */
 export interface TranslationJobRepository {
   /** Tạo job mới, gộp vào job `queued`, hoặc mở lại job `failed` của issue. Không sửa job `running`. */
@@ -94,6 +96,10 @@ export interface TranslationJobRepository {
    * (116) Người yêu cầu = người bấm (admin, luật `app`).
    */
   retryFailed(jobId: number, now: string, requester: TranslationRequester): RetryFailedResult;
+  /** (018) Giữ job (chờ, lỗi, đang dịch) của các issue đã cho, trừ job có mục người dùng bấm Dịch ngay. Không đổi `status`. Idempotent. */
+  hold(issueIds: readonly string[]): void;
+  /** (018) Thả job đang giữ của các issue đã cho (`releaseJob`); không có thì không làm gì. */
+  release(issueIds: readonly string[], now: string): void;
   /** (116) Ghi nguồn key của lần chạy đang dở (worker gọi ngay sau khi chọn engine). Chỉ job `running`, không thì ném. */
   recordKeySource(jobId: number, keySource: JobKeySource): void;
   /** Chỉ đọc (006b): mọi job chia theo trạng thái, cho trang hàng đợi. */

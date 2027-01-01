@@ -6,6 +6,7 @@ import type { ProjectAudience } from "../contexts/tracking/application/project-a
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import { BOARD_IDLE_DAYS, boardIdleness } from "../contexts/tracking/domain/board-idle.ts";
 import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
+import { boardScanInfo, type BoardScanInfo } from "./project-info.ts";
 import { removalPlan } from "../contexts/tracking/domain/project-removal.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 
@@ -47,6 +48,16 @@ export interface IdleBoardWaiting {
   readonly waiting: number;
 }
 
+/** Board admin đang tạm dừng quét, hoặc đã bấm quét lại mà chưa quét bù xong (018). */
+export interface PausedBoard {
+  readonly seq: number;
+  readonly title: string | null;
+  readonly owner: string;
+  readonly number: number;
+  readonly removable: boolean;
+  readonly scan: BoardScanInfo & { readonly pausedBy: string | null };
+}
+
 interface Found {
   readonly project: TrackedProject;
   readonly board: IdleBoard;
@@ -80,21 +91,26 @@ export class IdleBoardsQuery {
     });
   }
 
-  withCosts(): IdleBoardList<IdleBoard & IdleBoardCost> {
-    const { audience, unitOfWork } = this.deps;
+  withCosts(): IdleBoardList<IdleBoard & IdleBoardCost> & { readonly paused: readonly (PausedBoard & IdleBoardCost)[] } {
+    const { tracking, audience, unitOfWork } = this.deps;
     return unitOfWork.run(() => {
       const { countedSince, found } = this.find();
-      const viewers = audience.audienceOf(found.map((f) => f.project.id));
-      const names = audience.usernamesOf([...new Set([...viewers.values()].flatMap((v) => v.memberIds))]);
-      const idle = found.map(({ project, board }) => {
-        const members = (viewers.get(project.id)?.memberIds ?? []).flatMap((id) => names.get(id) ?? []).sort(byName);
-        return { ...board, ...this.costOf(project.id), members };
-      });
-      return { countedSince, idleAfterDays: BOARD_IDLE_DAYS, idle };
+      const stopped = tracking.listProjects().filter((p) => p.scan.state !== "on");
+      const viewers = audience.audienceOf([...found.map((f) => f.project), ...stopped].map((p) => p.id));
+      const names = audience.usernamesOf([...new Set([...[...viewers.values()].flatMap((v) => v.memberIds), ...stopped.flatMap((p) => p.scan.pausedBy ?? [])])]);
+      const costOf = ({ id }: TrackedProject): IdleBoardCost => ({ ...this.costOf(id), members: (viewers.get(id)?.memberIds ?? []).flatMap((m) => names.get(m) ?? []).sort(byName) });
+      const idle = found.map(({ project, board }) => ({ ...board, ...costOf(project) }));
+      const paused = stopped
+        .map((p) => {
+          const { seq, title, owner, number, source, scan } = p;
+          return { seq, title, owner, number, removable: source !== "config", scan: { ...boardScanInfo(p), pausedBy: scan.pausedBy === null ? null : (names.get(scan.pausedBy) ?? null) }, ...costOf(p) };
+        })
+        .sort((a, b) => Date.parse(a.scan.pausedAt ?? "") - Date.parse(b.scan.pausedAt ?? "") || a.seq - b.seq);
+      return { countedSince, idleAfterDays: BOARD_IDLE_DAYS, idle, paused };
     });
   }
 
-  /** Job đang chờ dịch của issue mà **mọi** board đang theo dõi của nó đều không ai mở; mỗi job tính cho một board (`seq` nhỏ nhất). */
+  /** Job đang chờ dịch của issue mà **mọi** board đang quét nó đều không ai mở; mỗi job tính cho một board (`seq` nhỏ nhất). */
   waiting(): IdleBoardWaiting[] {
     const { tracking, jobs, unitOfWork, clock } = this.deps;
     return unitOfWork.run(() => {
@@ -103,7 +119,7 @@ export class IdleBoardsQuery {
       const idle = new Map(found.map((f) => [f.project.id, f]));
       const boardsOf = new Map<string, string[]>();
       for (const b of tracking.listBoardsOf(jobs.readyIssueIds(clock.now().toISOString()))) {
-        if (b.projectActive && b.onBoard) boardsOf.set(b.issueId, [...(boardsOf.get(b.issueId) ?? []), b.projectId]);
+        if (b.projectScanned && b.onBoard) boardsOf.set(b.issueId, [...(boardsOf.get(b.issueId) ?? []), b.projectId]);
       }
       const counts = new Map<string, number>();
       for (const [first, ...rest] of boardsOf.values()) {
@@ -122,8 +138,9 @@ export class IdleBoardsQuery {
     const countedSince = opens.firstDay();
     const last = opens.lastOpens();
     const found = tracking.listProjects().flatMap((project): Found[] => {
-      const baselinedOn = project.baselinedAt === null ? null : vnDateOf(new Date(project.baselinedAt));
-      const idleness = boardIdleness({ lastOpenedOn: last.get(project.id) ?? null, baselinedOn, countedSince }, today);
+      if (project.scan.state === "paused") return []; // 018: không còn tốn gì
+      const dayOf = (at: string | null): VnDate | null => (at === null ? null : vnDateOf(new Date(at)));
+      const idleness = boardIdleness({ lastOpenedOn: last.get(project.id) ?? null, baselinedOn: dayOf(project.baselinedAt), resumedOn: dayOf(project.scan.resumedAt), countedSince }, today);
       if (idleness === null || idleness.idleDays < BOARD_IDLE_DAYS) return [];
       const { seq, title, owner, number, source } = project;
       return [{ project, board: { seq, title, owner, number, removable: source !== "config", ...idleness } }];

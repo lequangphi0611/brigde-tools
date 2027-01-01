@@ -2,6 +2,7 @@ import type { ProjectKey } from "./github-view.ts";
 import type { CloseRule } from "./close-rule.ts";
 import type { PollRecordStatus } from "./poll-record.ts";
 import type { AssigneeSet } from "./assignee-change.ts";
+import type { BoardScan } from "./board-scan.ts";
 
 /** Khoá ổn định của project suy từ cấu hình: `<ownerType>:<owner>/<number>`. */
 export function trackedProjectId(ref: ProjectKey): string {
@@ -44,6 +45,8 @@ export interface TrackedProject extends CloseRule {
    * project, Gỡ board, poll. Mặc định theo đường ghi (`defaultRestricted`), admin đổi bằng `SetProjectRestricted`.
    */
   readonly restricted: boolean;
+  /** Đang quét, tạm dừng, hay chờ quét bù (018). */
+  readonly scan: BoardScan;
 }
 
 /** Issue trên board (013a): quan hệ issue ↔ project. `closed` theo `CloseRule` của project đó; `onBoard = false` khi issue đã rời board. */
@@ -101,6 +104,8 @@ export interface IssueBoard extends ProjectIssue {
   readonly status: string | null;
   /** Project đang theo dõi (`removedAt = null`). */
   readonly projectActive: boolean;
+  /** Project đang theo dõi và đang được quét (018): `false` thì `closed`, `onBoard`, `status` là của lúc tạm dừng. */
+  readonly projectScanned: boolean;
   /** Project đã lấy mốc. */
   readonly projectBaselined: boolean;
 }

@@ -130,6 +130,7 @@ describe("IdleBoardsQuery.withCosts (228 AC-7)", () => {
     expect(query.withCosts()).toEqual({
       countedSince: ago(90), idleAfterDays: 30,
       idle: [{ seq: 2, title: "Board 2", owner: "acme", number: 2, removable: true, lastOpenedOn: ago(34), idleDays: 34, issues: 3, bytes: 6 + 4 + 2 + 6 + 1 + 2 + 3, translations: 2, members: ["an", "Binh", "chi"] }],
+      paused: [],
     });
   });
 
@@ -176,5 +177,47 @@ describe("IdleBoardsQuery.waiting (228 AC-9)", () => {
     issue("A", "a", 1);
     job("A");
     expect(query.waiting()).toEqual([]);
+  });
+});
+
+describe("board tạm dừng quét (018 AC-10)", () => {
+  const scan = (n: number, state: "paused" | "catching_up" | "on", pausedDaysAgo: number | null, resumedDaysAgo: number | null = null, pausedBy: number | null = 2) =>
+    tracking.saveBoardScan(P(n), { state, pausedAt: pausedDaysAgo === null ? null : instant(pausedDaysAgo), pausedBy: pausedDaysAgo === null ? null : pausedBy, resumedAt: resumedDaysAgo === null ? null : instant(resumedDaysAgo) });
+
+  it("ra khỏi danh sách không ai mở; quét lại thì 30 ngày sau ngày bấm mới nêu lại", () => {
+    board(1, 90);
+    scan(1, "paused", 10);
+    expect(query.list().idle).toEqual([]);
+    scan(1, "catching_up", 40, 29);
+    expect(query.list().idle).toEqual([]);
+    scan(1, "on", null, 30);
+    expect(query.list().idle).toMatchObject([{ seq: 1, idleDays: 30, lastOpenedOn: null }]);
+  });
+
+  it("danh sách tạm dừng: lâu nhất trước, ai dừng, đang giữ gì, ai có quyền xem", () => {
+    for (const n of [1, 2, 3, 4]) board(n, 0, n === 2 ? "config" : "app");
+    scan(1, "paused", 5);
+    scan(2, "paused", 20, null, 99);
+    scan(3, "catching_up", 9, 0);
+    issue("A", "abcd", 1);
+    members.set(P(1), [1]);
+    const empty = { issues: 0, bytes: 0, translations: 0, members: [] };
+    expect(query.withCosts()).toMatchObject({
+      idle: [],
+      paused: [
+        { ...empty, seq: 2, title: "Board 2", owner: "acme", number: 2, removable: false, scan: { state: "paused", pausedAt: instant(20), pausedBy: null } },
+        { ...empty, seq: 3, removable: true, scan: { state: "catching_up", pausedAt: instant(9), pausedBy: "Binh" } },
+        { seq: 1, scan: { state: "paused", pausedAt: instant(5), pausedBy: "Binh" }, issues: 1, bytes: 4, translations: 0, members: ["an"] },
+      ],
+    });
+  });
+
+  it("job của issue nằm chung với board tạm dừng vẫn tính cho board không ai mở còn lại", () => {
+    board(1, 90);
+    board(2, 90);
+    issue("A", "a", 1, 2);
+    job("A");
+    scan(1, "paused", 5);
+    expect(query.waiting()).toMatchObject([{ seq: 2, waiting: 1 }]);
   });
 });

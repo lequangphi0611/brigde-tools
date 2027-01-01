@@ -4,6 +4,7 @@ import type { InspectCloseRuleResult } from "./inspect-close-rule.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 import type { RemoveProjectResult } from "./remove-project.ts";
 import type { SelfGrantProjectResult } from "./self-grant-project.ts";
+import type { SetBoardScanResult } from "./set-board-scan.ts";
 import type { SetProjectRestrictedResult } from "./set-project-restricted.ts";
 
 /** Dòng log kiểm project (013b). Chỉ mã và số: không owner, số project GitHub, title, URL (005b AC-27). */
@@ -63,6 +64,11 @@ export function formatSelfGrantLine(result: SelfGrantProjectResult, by: number):
 /** Dòng log đặt/bỏ "board hạn chế" (119, D-9): chỉ `seq`, giá trị và `userId` của admin. */
 export function formatRestrictedLine(result: SetProjectRestrictedResult, by: number): string {
   return result.kind === "ok" ? `[projects] RESTRICTED project=${result.seq} value=${result.restricted ? 1 : 0} by=${by}` : `[projects] RESTRICTED NOT_FOUND by=${by}`;
+}
+
+/** Dòng log tạm dừng quét hay quét lại một board (018): chỉ `seq`, trạng thái và `userId` của admin. */
+export function formatBoardScanLine(result: SetBoardScanResult, by: number): string {
+  return result.kind === "ok" ? `[projects] SCAN project=${result.seq} state=${result.scan.state} changed=${result.changed ? 1 : 0} by=${by}` : `[projects] SCAN NOT_FOUND by=${by}`;
 }
 
 /** Dòng log khi admin đặt danh sách owner cho phép (118, D-6): chỉ số owner, không tên. */

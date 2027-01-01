@@ -66,11 +66,27 @@ describe("AC-23 IssuePageQuery", () => {
     expect(page.get("B", { kind: "all" }, "local")!.contents[0]).toMatchObject({ translation: null, job: { state: "queued" } });
   });
 
+  it("018: notScannedSince là lúc board quét issue lần cuối bị tạm dừng; còn board đang quét, hoặc đã rời board thì null", () => {
+    tracking.ensureProject({ id: "q", owner: "o", ownerType: "org", number: 2 });
+    tracking.saveIssue(issue("A"));
+    const since = () => page.get("A", { kind: "all" }, "local")!.issue.notScannedSince;
+    const pauseBoard = (id: string, pausedAt: string) => tracking.saveBoardScan(id, { state: "paused", pausedAt, pausedBy: 7, resumedAt: null });
+    expect(since()).toBeNull();
+    for (const projectId of ["p", "q"]) tracking.saveProjectIssue({ projectId, issueId: "A", closed: false, onBoard: true });
+    pauseBoard("p", "2026-12-03T00:00:00.000Z");
+    expect(since()).toBeNull();
+    pauseBoard("q", "2026-12-02T00:00:00.000Z");
+    expect(since()).toBe("2026-12-03T00:00:00.000Z");
+    tracking.saveProjectIssue({ projectId: "p", issueId: "A", closed: false, onBoard: false });
+    expect(since()).toBe("2026-12-02T00:00:00.000Z");
+    expect(page.get("A", { kind: "only", projectIds: new Set(["q"]) }, "local")!.issue.notScannedSince).toBe("2026-12-02T00:00:00.000Z");
+  });
+
   it("id không có -> undefined; issue chỉ có mốc -> contentsLoaded false, contents rỗng", () => {
     expect(page.get("zzz", { kind: "all" }, "local")).toBeUndefined();
     tracking.saveIssue(issue("M", { contentsLoaded: false, repo: null, number: null, url: null }));
     expect(page.get("M", { kind: "all" }, "local")).toEqual({
-      issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T, listening: true },
+      issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T, listening: true, notScannedSince: null },
       contents: [],
       translateNow: { count: 0, requesterKeyProblem: null },
       read: { unread: false, lastTranslatedAt: null },

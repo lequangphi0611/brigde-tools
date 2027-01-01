@@ -6,6 +6,8 @@ export interface ActiveProject extends PollProjectConfig {
   readonly id: string;
   /** Số hiệu project (`TrackedProject.seq`). */
   readonly seq: number;
+  /** Admin đang tạm dừng quét board này (018); vắng = không. */
+  readonly paused?: true;
 }
 
 /**

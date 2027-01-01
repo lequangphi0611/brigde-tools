@@ -1,6 +1,7 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { ViewerId } from "../../../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
+import { SCANNING, type BoardScan, type BoardScanState } from "../domain/board-scan.ts";
 import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { CloseRule } from "../domain/close-rule.ts";
 import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
@@ -54,6 +55,10 @@ interface ProjectRow {
   added_by_user_id: number | null;
   added_at: string | null;
   restricted: number;
+  scan_state: BoardScanState;
+  scan_paused_at: string | null;
+  scan_paused_by_user_id: number | null;
+  scan_resumed_at: string | null;
 }
 
 interface IssueRow {
@@ -138,6 +143,7 @@ const toProject = (r: ProjectRow): TrackedProject => ({
       : null,
   addedBy: r.added_by_user_id !== null && r.added_at !== null ? { userId: r.added_by_user_id, at: r.added_at } : null,
   restricted: r.restricted === 1,
+  scan: { state: r.scan_state, pausedAt: r.scan_paused_at, pausedBy: r.scan_paused_by_user_id, resumedAt: r.scan_resumed_at },
 });
 
 const toIssue = (r: IssueRow): StoredIssue => ({
@@ -222,7 +228,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   reactivateProject(id: string, c: Parameters<TrackingRepository["reactivateProject"]>[1]): void {
     this.db.raw
-      .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL WHERE id = ?")
+      .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL, scan_state = CASE scan_state WHEN 'paused' THEN 'catching_up' ELSE scan_state END WHERE id = ?")
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
     if (c.addedBy) this.db.raw.prepare("UPDATE tracked_project SET added_by_user_id = ?, added_at = ? WHERE id = ?").run(c.addedBy.userId, c.addedBy.at, id);
     if (c.restricted !== undefined) this.setProjectRestricted(id, c.restricted);
@@ -230,6 +236,12 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   setProjectRestricted(id: string, restricted: boolean): void {
     this.db.raw.prepare("UPDATE tracked_project SET restricted = ? WHERE id = ?").run(restricted ? 1 : 0, id);
+  }
+
+  saveBoardScan(id: string, scan: BoardScan): void {
+    this.db.raw
+      .prepare("UPDATE tracked_project SET scan_state = ?, scan_paused_at = ?, scan_paused_by_user_id = ?, scan_resumed_at = ? WHERE id = ?")
+      .run(scan.state, scan.pausedAt, scan.pausedBy, scan.resumedAt, id);
   }
 
   recordSelfGrant(projectId: string, userId: number, at: string): void {
@@ -317,6 +329,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   markProjectRemoved(id: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ?, baselined_at = NULL, last_polled_at = NULL, last_poll_finished_at = NULL, last_poll_status = NULL, last_poll_reason = NULL WHERE id = ?").run(at, id);
+    this.saveBoardScan(id, SCANNING);
   }
 
   purgeIssues(issueIds: readonly string[]): void {
@@ -380,11 +393,11 @@ export class SqliteTrackingRepository implements TrackingRepository {
       const marks = chunk.map(() => "?").join(", ");
       const rows = this.db.raw
         .prepare(
-          `SELECT pi.project_id, pi.issue_id, pi.closed, pi.on_board, pi.status, p.removed_at, p.baselined_at
+          `SELECT pi.project_id, pi.issue_id, pi.closed, pi.on_board, pi.status, p.removed_at, p.baselined_at, p.scan_state
            FROM project_issue pi JOIN tracked_project p ON p.id = pi.project_id
            WHERE pi.issue_id IN (${marks}) ORDER BY p.seq, pi.issue_id`,
         )
-        .all(...chunk) as unknown as Array<{ project_id: string; issue_id: string; closed: number; on_board: number; status: string | null; removed_at: string | null; baselined_at: string | null }>;
+        .all(...chunk) as unknown as Array<{ project_id: string; issue_id: string; closed: number; on_board: number; status: string | null; removed_at: string | null; baselined_at: string | null; scan_state: BoardScanState }>;
       for (const r of rows) {
         out.push({
           projectId: r.project_id,
@@ -393,6 +406,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
           onBoard: r.on_board === 1,
           status: r.status,
           projectActive: r.removed_at === null,
+          projectScanned: r.removed_at === null && r.scan_state === "on",
           projectBaselined: r.baselined_at !== null,
         });
       }

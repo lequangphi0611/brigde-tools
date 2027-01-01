@@ -126,6 +126,7 @@ describe("đếm lượt thao tác (220)", () => {
       "POST /api/projects/:seq/close-rule/inspect",
       "PUT /api/projects/:seq/close-rule",
       "PUT /api/projects/:seq/restricted",
+      "PUT /api/projects/:seq/scan",
       "PUT /api/viewing-project",
       "PUT /api/worklog-assistant/admin/jira",
       "POST /api/worklog-assistant/admin/jira/check",

@@ -8,7 +8,7 @@ import type { PollReport } from "./poll-report.ts";
  */
 export function formatPollLine(report: PollReport, seq?: number): string {
   const tag = seq === undefined ? "" : ` project=${seq}`;
-  // 120a (D-9): chu kỳ bỏ qua vì project đã gỡ/bỏ trong lúc chờ GitHub.
+  // 120a (D-9): chu kỳ bỏ qua vì project đã gỡ/bỏ trong lúc chờ GitHub; 018: hoặc vừa bị tạm dừng quét.
   if (report.status === "SKIP") return `[poll] SKIP${tag} reason=${report.reason}`;
   if (report.status === "FAIL") {
     const { cause } = report;
@@ -37,6 +37,7 @@ export function formatPollLine(report: PollReport, seq?: number): string {
           `pages=${s.pages}`,
           `subPages=${s.subIssuePages}`,
         ];
+  if (report.catchUp) fields.push("catchUp=1");
   if (report.warn) fields.push(`warn=${report.warn}`);
   fields.push(`ms=${report.ms}`);
   return `[poll] ${report.status}${tag} ${fields.join(" ")}`;

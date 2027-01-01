@@ -64,6 +64,7 @@ import { SettingEngineRunRecordStore } from "./tools/translator/contexts/transla
 import { PollRecorder } from "./tools/translator/contexts/tracking/application/poll-recorder.ts";
 import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/infrastructure/setting-poll-record-store.ts";
 import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation/application/enqueue-on-content-changed.ts";
+import { HoldJobsOnBoardScan } from "./tools/translator/contexts/translation/application/hold-jobs-on-board-scan.ts";
 import { PurgeTranslationsOnProjectRemoved } from "./tools/translator/contexts/translation/application/purge-translations-on-project-removed.ts";
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
 import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
@@ -225,8 +226,9 @@ import { InspectProject, type InspectProjectResult } from "./tools/translator/co
 import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
 import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/application/member-project-owners.port.ts";
 import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
-import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, formatRestrictedLine, formatSelfGrantLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, formatBoardScanLine, formatRestrictedLine, formatSelfGrantLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
 import { SelfGrantProject, type SelfGrantProjectResult } from "./tools/translator/contexts/tracking/application/self-grant-project.ts";
+import { SetBoardScan } from "./tools/translator/contexts/tracking/application/set-board-scan.ts";
 import { SetProjectRestricted } from "./tools/translator/contexts/tracking/application/set-project-restricted.ts";
 import { ChangeCloseRule } from "./tools/translator/contexts/tracking/application/change-close-rule.ts";
 import { InspectCloseRule } from "./tools/translator/contexts/tracking/application/inspect-close-rule.ts";
@@ -902,6 +904,28 @@ function wireSelfGrant(w: {
       w.log(formatRestrictedLine(result, by));
       return result;
     },
+  };
+}
+
+/** (018) Tạm dừng quét và quét lại một board: lắp chung hai nhánh, gồm việc Translation giữ và thả job. `onResumed` chạy sau commit. */
+function wireBoardScan(w: {
+  tracking: TrackingRepository;
+  jobs: TranslationJobRepository;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  onResumed: () => void;
+  log: (line: string) => void;
+}): TranslatorApiDeps["setBoardScan"] {
+  const jobs = new HoldJobsOnBoardScan(w.jobs);
+  w.bus.subscribe("BoardScanPaused", jobs.paused);
+  w.bus.subscribe("IssuesScannedAgain", jobs.scannedAgain);
+  const setScan = new SetBoardScan({ repository: w.tracking, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
+  return (seq, paused, by) => {
+    const result = setScan.run(seq, paused, by); // đã commit (ném → rollback, không log)
+    w.log(formatBoardScanLine(result, by));
+    if (result.kind === "ok" && result.changed && !paused) w.onResumed();
+    return result;
   };
 }
 
@@ -2105,6 +2129,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, () => {}),
       selfGrantProject: selfGrant.selfGrantProject,
       setProjectRestricted: selfGrant.setProjectRestricted,
+      setBoardScan: wireBoardScan({ tracking: trackingRepository, jobs, unitOfWork, bus, clock, onResumed: () => {}, log: () => {} }),
       removeProject: projectRemoval.removeProject,
       previewProjectRemoval: projectRemoval.previewProjectRemoval,
       advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
@@ -2360,6 +2385,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, log),
     selfGrantProject: selfGrant.selfGrantProject,
     setProjectRestricted: selfGrant.setProjectRestricted,
+    setBoardScan: wireBoardScan({ tracking: trackingRepository, jobs, unitOfWork, bus, clock, onResumed: () => scheduler.wake(), log }),
     removeProject: projectRemoval.removeProject,
     previewProjectRemoval: projectRemoval.previewProjectRemoval,
     advanceProjectsSeen: projectRemoval.advanceProjectsSeen,

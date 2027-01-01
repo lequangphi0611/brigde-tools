@@ -209,11 +209,11 @@ adapter: sqlite-*-repository, adapter hệ ngoài (gh-cli/, powershell-toast/), 
 
 ### `tools/<tool>/queries/`
 
-read model cho UI của tool, ghép nhiều context của tool, chỉ đọc (ADR-0013); translator (120a): `project-manage.ts` `ProjectManageQuery` màn project của admin (`GET /api/projects/manage`, mục mới theo `ProjectActivitySeen`); (228) `idle-boards.ts` `IdleBoardsQuery` board không ai mở, đang tốn gì, job đang chờ của nó: nơi duy nhất quyết định board nào bị nêu
+read model cho UI của tool, ghép nhiều context của tool, chỉ đọc (ADR-0013); translator (120a): `project-manage.ts` `ProjectManageQuery` màn project của admin (`GET /api/projects/manage`, mục mới theo `ProjectActivitySeen`); (228) `idle-boards.ts` `IdleBoardsQuery` board không ai mở, đang tốn gì, job đang chờ của nó: nơi duy nhất quyết định board nào bị nêu; (018, ADR-0088) trường `scan` và `notScannedSince` của các query lấy từ trạng thái quét của board, `queue.ts` tách job `held` khỏi hàng đợi: query mới đếm hay liệt kê job chờ phải lọc `held = 0`
 
 ### `tools/<tool>/http/<tool>-api.ts`
 
-register\<Tool>Api(api, deps, viewerOf, projectScopeOf) + \<Tool>ApiDeps: route /api/* của tool (zod schema ở đây)
+register\<Tool>Api(api, deps, viewerOf, projectScopeOf) + \<Tool>ApiDeps: route /api/* của tool (zod schema ở đây); (018) `PUT /api/projects/:seq/scan { paused }` (`admin`, `write`): hợp đồng đầy đủ ở spec 018
 
 ### `tools/<tool>/shared/{ports,events}/`
 

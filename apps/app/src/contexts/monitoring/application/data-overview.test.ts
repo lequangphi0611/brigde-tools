@@ -11,7 +11,7 @@ const MB = 1024 ** 2;
 const GB = 1024 ** 3;
 const ago = (n: number): VnDate => addVnDays(TODAY, -n);
 const KINDS: Record<string, Exclude<DataKind, "free">> = { content: "issue_content", translation: "translation_cache", todo: "personal", note: "personal" };
-const BOARDS = { countedSince: null, idleAfterDays: 30, idle: [] };
+const BOARDS = { countedSince: null, idleAfterDays: 30, idle: [], paused: [] };
 const machineDay = (day: VnDate, over: Partial<MachineDay> = {}): MachineDay => ({ day, cpuPeakPercent: null, cpuPeakAt: null, ramPeakBytes: 0, ramTotalBytes: 0, appRamPeakBytes: 0, diskFreeBytes: 35 * GB, diskTotalBytes: 256 * GB, dbBytes: null, readAt: `${day}T00:00:00.000Z`, ...over });
 
 let reading: StorageSizesReading;

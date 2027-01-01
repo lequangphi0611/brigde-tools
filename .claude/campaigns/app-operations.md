@@ -44,9 +44,9 @@ Mọi mục chạy bằng `/feature <số>`.
 | – | Merge PR #60, deploy, dùng thật hai tuần, xem lại ngưỡng | user | chờ (làm được ngay) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b trang Dữ liệu | duet | ✅ (story còn mở, đóng ở 228f) | adebd03b |
-| 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | chờ | |
-| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229, "Để 230, 231 lưu ý" trong spec 228) | duet | chờ (4, 15b) | |
-| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228) | Claude Code | chờ (15b) | |
+| 15b | 018b tạm dừng quét board (đọc "Để 018 lưu ý" trong spec 228) | duet | đang làm | |
+| 16 | 230b, 231b dọn issue đã đóng và bộ đệm (đọc "Để 230 lưu ý" trong spec 229, "Để 230, 231 lưu ý" trong spec 228, "Để 230 lưu ý" trong spec 018) | duet | chờ (4, 15b) | |
+| 17 | 228f, 018f (đọc "Để phần `f` lưu ý" trong spec 228 và spec 018) | Claude Code | chờ (15b) | |
 | 18 | 230f | Claude Code | chờ (16, 17) | |
 | | **Đợt 4: góp ý** | | | |
 | 19 | 232b | duet | chờ (7) | |
@@ -60,15 +60,6 @@ Trước merge PR #60: `/whats-new gom` cho đợt 2.
 Phiên duet làm được ngay mục 15b, trên nhánh đợt 3. Trước khi làm phải `git fetch`, xem nhánh chung và `main` có gì mới. Migration: 228b dùng 0065, migration mới lấy từ 0066.
 
 ## Cần user xác nhận cuối chiến dịch
-- 228: app lưu thêm board nào có người mở trong ngày nào, giữ 365 ngày; không lưu ai, không lưu giờ, không lưu issue. Board chỉ một người xem được thì vẫn suy ra được ngày người đó mở.
-- 228: "được mở" gồm mở Inbox hay Backlog của board, hoặc mở một issue nằm trên board. Admin mở cũng tính. Issue nằm trên nhiều board thì mọi board người đó xem được đều tính.
-- 228: 30 ngày không ai mở thì nêu, số này cố định. Chỉ đếm từ lúc 228f lên máy thật, nên 30 ngày đầu chưa nêu board nào; board mới thêm hoặc thêm lại thì đếm từ lần quét đầu.
-- 228: "board đang tốn gì" chỉ tính issue không nằm trên board khác đang theo dõi; dung lượng là cỡ chữ, hơi nhỏ hơn chỗ thật trên đĩa.
-- 228: dòng board không ai mở ở Cần xử lý chỉ "để biết", không cộng vào số ở menu.
-- 228: tốc độ tăng chỉ có cho cả app, không có cho từng loại dữ liệu; cần ít nhất 14 ngày số đo.
-- 228: "cần lo" khi ổ đĩa không đủ cho 12 tháng nữa (chừa 5 GB, tính cả các bản sao lưu cùng to ra), hoặc đã dưới 5 GB.
-- 228: dọn dữ liệu xong thì file không nhỏ lại, chỗ đó hiện là "chỗ trống" để app dùng lại.
-- 228 (sửa kèm): bước tính khi gỡ board nhanh hơn với board rất nhiều issue, kết quả như cũ.
 - 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
 - 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
 - 234f: đợt hỏng đã qua chưa báo ai mà hệ khác đã báo hết thì trang Lỗi vẫn ghi "Không còn ai cần nhắn ngay." (hiếm, nút Báo vẫn còn).
@@ -108,6 +99,17 @@ Phiên duet làm được ngay mục 15b, trên nhánh đợt 3. Trước khi l�
 
 ## User đã duyệt
 - 227f, dùng thử (2026-12-31): cửa sổ thấp (khoảng 600px) thì số ở mục Cần xử lý nằm dưới mép menu, trang chủ không cho thấy có việc gấp. Thêm dấu ở đầu menu, chỉ khi `severe` > 0, làm cùng 234f. Kiểu dấu và chỗ đặt do bước design của 234f chốt.
+
+228, phần `b`: user duyệt cả 9 điểm dưới đây (2027-01-01: "Giữ cả chín", gồm việc admin mở cũng tính là board có người mở). Đổi điểm nào thì phải hỏi lại.
+- 228: app lưu thêm board nào có người mở trong ngày nào, giữ 365 ngày; không lưu ai, không lưu giờ, không lưu issue. Board chỉ một người xem được thì vẫn suy ra được ngày người đó mở.
+- 228: "được mở" gồm mở Inbox hay Backlog của board, hoặc mở một issue nằm trên board. Admin mở cũng tính. Issue nằm trên nhiều board thì mọi board người đó xem được đều tính.
+- 228: 30 ngày không ai mở thì nêu, số này cố định. Chỉ đếm từ lúc 228f lên máy thật, nên 30 ngày đầu chưa nêu board nào; board mới thêm hoặc thêm lại thì đếm từ lần quét đầu.
+- 228: "board đang tốn gì" chỉ tính issue không nằm trên board khác đang theo dõi; dung lượng là cỡ chữ, hơi nhỏ hơn chỗ thật trên đĩa.
+- 228: dòng board không ai mở ở Cần xử lý chỉ "để biết", không cộng vào số ở menu.
+- 228: tốc độ tăng chỉ có cho cả app, không có cho từng loại dữ liệu; cần ít nhất 14 ngày số đo.
+- 228: "cần lo" khi ổ đĩa không đủ cho 12 tháng nữa (chừa 5 GB, tính cả các bản sao lưu cùng to ra), hoặc đã dưới 5 GB.
+- 228: dọn dữ liệu xong thì file không nhỏ lại, chỗ đó hiện là "chỗ trống" để app dùng lại.
+- 228 (sửa kèm): bước tính khi gỡ board nhanh hơn với board rất nhiều issue, kết quả như cũ.
 
 234, phần `b`: user duyệt cả 7 điểm dưới đây (2026-12-31: "Giữ cả bảy"). Đổi điểm nào thì phải hỏi lại.
 - 234: chỉ tính tin soạn từ nút Báo hoặc Soạn tin ở các trang vận hành. Tin gõ tay ở trang Nhắn tin không tính, dù nói về Jira.

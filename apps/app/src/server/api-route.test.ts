@@ -407,6 +407,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects/:seq/close-rule/inspect", "translator", "scoped", ""],
       ["PUT", "/api/projects/:seq/close-rule", "translator", "scoped", ""],
       ["PUT", "/api/projects/:seq/restricted", "translator", "write", ""],
+      ["PUT", "/api/projects/:seq/scan", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
       ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
@@ -529,6 +530,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects/:seq/close-rule/inspect", "scoped", false, true, false],
       ["PUT", "/api/projects/:seq/close-rule", "scoped", false, false, false],
       ["PUT", "/api/projects/:seq/restricted", "write", false, true, false],
+      ["PUT", "/api/projects/:seq/scan", "write", false, true, false],
     ]);
   });
 

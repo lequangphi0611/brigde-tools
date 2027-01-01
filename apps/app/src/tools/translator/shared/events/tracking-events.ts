@@ -1,7 +1,8 @@
 /**
  * Event của context Tracking (published language, ADR-0011). Chỉ chứa ID, `reason` và thời điểm, không chứa nội dung issue.
  */
-export type ContentChangeReason = "new_issue" | "new_comment" | "edited";
+/** `catch_up` (018): nội dung đổi trong lúc board tạm dừng quét, thấy ở vòng quét bù. Có dịch, không toast, không làm issue thành chưa đọc. */
+export type ContentChangeReason = "new_issue" | "new_comment" | "edited" | "catch_up";
 
 export interface IssueDiscovered {
   readonly type: "IssueDiscovered";
@@ -71,4 +72,31 @@ export interface ProjectSelfGranted {
   readonly occurredAt: string;
 }
 
-export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged | ProjectAdded | ProjectRemoved | ProjectSelfGranted;
+/** 018 (ADR-0088): admin tạm dừng quét một board. `issueIds`: issue đang nằm trên board mà không board nào khác đang quét. */
+export interface BoardScanPaused {
+  readonly type: "BoardScanPaused";
+  readonly projectId: string;
+  readonly issueIds: readonly string[];
+  readonly occurredAt: string;
+}
+
+/**
+ * 018 (ADR-0088): vòng quét của `projectId` vừa thấy lại các issue mà trước đó có thể không board nào quét. Phát khi quét bù xong (mọi issue của
+ * board), và ở mỗi vòng có issue nằm chung với một board đang tạm dừng (issue có thể mới được đưa sang board này).
+ */
+export interface IssuesScannedAgain {
+  readonly type: "IssuesScannedAgain";
+  readonly projectId: string;
+  readonly issueIds: readonly string[];
+  readonly occurredAt: string;
+}
+
+export type TrackingEvent =
+  | IssueDiscovered
+  | ContentChanged
+  | IssueAssigneesChanged
+  | ProjectAdded
+  | ProjectRemoved
+  | ProjectSelfGranted
+  | BoardScanPaused
+  | IssuesScannedAgain;

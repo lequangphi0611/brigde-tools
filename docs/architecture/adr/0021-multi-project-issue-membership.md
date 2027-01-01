@@ -34,7 +34,7 @@
 - Đổi tên `Issue.projectId` không làm (giữ tên, đổi nghĩa thành project gốc), tránh đụng 6 story.
 
 ## Để mở
-- Thêm project lúc đang chạy (013b), ~~xoá project (016)~~ (gộp vào 120a: gỡ board từ UI, ADR-0056), listen/unlisten project và dịch bù (018), quy tắc báo theo project (014, cần chọn project nào khi issue trên nhiều board).
+- Thêm project lúc đang chạy (013b), ~~xoá project (016)~~ (gộp vào 120a: gỡ board từ UI, ADR-0056), ~~listen/unlisten project và dịch bù (018)~~ (ADR-0088), quy tắc báo theo project (014, cần chọn project nào khi issue trên nhiều board).
 - Thiếu file `config.json` khi đã có project trong DB (013b).
 
 ## Bổ sung 120a (ADR-0056)
@@ -45,3 +45,6 @@
 - Giờ lấy từ `Clock` khi app thấy, không phải `closedAt` của GitHub: đóng theo cột của board thì GitHub không có giờ. Issue đã đóng từ trước tính từ lần khởi động đầu tiên (`StartClosedSince`), không đoán ngược. Mọi chỗ không chắc đều chọn mốc muộn hơn.
 - Đặt mốc lúc khởi động chứ không trong migration: thời gian lưu phải lấy từ `Clock` (ADR-0008). Không chờ lần quét, vì issue đã rời board không bao giờ được quét lại.
 - Loại: mốc theo từng board (`project_issue`): phải suy lại khi board bị gỡ, rời, đổi quy tắc, mà không ai cần số đó.
+
+## Bổ sung 018 (ADR-0088)
+- Đóng hiệu lực chỉ tính board **đang được quét**, không phải mọi board đang theo dõi: trạng thái đóng của board tạm dừng đã cũ. Quyền xem và kế hoạch gỡ board vẫn theo board đang theo dõi.

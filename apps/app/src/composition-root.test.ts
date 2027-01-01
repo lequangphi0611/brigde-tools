@@ -1149,6 +1149,31 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       await vi.waitFor(() => expect(a.exits).toEqual([0]));
     });
 
+    it("018 nhánh thật: tạm dừng thì vòng quét bỏ qua board; quét lại đánh thức poller một lần và quét bù ngay", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      const admin = new SqliteUserAccountRepository(a.deps.storage).add({ username: "boss", usernameKey: "boss", role: "admin", passwordHash: "h", createdAt: "2026-12-01T00:00:00.000Z" }).id;
+      a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, { userId: admin, scope: ALL });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
+      const wake = vi.spyOn(a.deps.scheduler as unknown as { wake(): void }, "wake");
+      expect(a.deps.setBoardScan(1, true, admin)).toMatchObject({ kind: "ok", changed: true });
+      expect(wake).not.toHaveBeenCalled();
+      expect(a.deps.setBoardScan(1, false, admin)).toMatchObject({ scan: { state: "catching_up" } });
+      a.deps.setBoardScan(1, false, admin);
+      a.deps.setBoardScan(9, false, admin);
+      expect(wake).toHaveBeenCalledTimes(1);
+      await waitLine(a.lines, /^\[poll\] OK project=1 .* catchUp=1 /);
+      expect(a.lines.filter((l) => l.startsWith("[projects] SCAN"))).toEqual([
+        `[projects] SCAN project=1 state=paused changed=1 by=${admin}`,
+        `[projects] SCAN project=1 state=catching_up changed=1 by=${admin}`,
+        `[projects] SCAN project=1 state=catching_up changed=0 by=${admin}`,
+        `[projects] SCAN NOT_FOUND by=${admin}`,
+      ]);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
     it("120b AC-11, AC-12 nhánh thật: deps.changeCloseRule/inspectCloseRule đọc người xem từ Identity, in dòng CLOSE_RULE, wake() đúng một lần khi changed", async () => {
       const a = bootNoProject({}, board);
       a.lifecycle.onListening();
