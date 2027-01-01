@@ -383,6 +383,13 @@ Nhận cả 5 đề xuất trên. Riêng câu "Chỉ muốn app thôi tốn lư�
 
 Lượt mở theo board (AC-12): đổi board luôn đi qua màn `/projects` rồi mới quay về, nên đã là lượt mở mới của 220; không cần thêm gì cho ca "đường dẫn không đổi".
 
+### Chốt thêm ở GATE 3
+- Dòng phụ, cần lo theo tháng: chỉ đoạn "Ổ đĩa … còn trống 25 GB. Số tháng tính tới lúc… Dọn ổ đĩa đó…", rồi câu số đo trễ; không ghép thêm câu còn trống hay sao lưu. Ổ dưới 5 GB: chỉ câu tốc độ, rồi câu số đo trễ.
+- Cần lo mà không có bản sao lưu: câu tốc độ dừng ở "Tăng khoảng X mỗi tháng." Ổ dưới 5 GB mà không có bản sao lưu: bỏ vế sao lưu.
+- Trang Tốc độ, một board: "… Tạm dừng quét board đó thì hàng đợi ngắn lại."
+- Dưới 1 MB thì ghi KB.
+- `h1` là câu chính.
+
 ## Hiệu năng
 - Cỡ dữ liệu: đo từng loại phải đọc mọi trang của `app.db`. Đo trên máy cloud, file đã nằm trong bộ nhớ đệm: 32 MB mất 5 ms, 315 MB mất 48 ms, 1 GB mất 150 ms. App đứng trong lúc đó, chỉ khi admin mở trang. Lần đọc đầu chậm hơn: 1,2 GB mất khoảng 0,7 giây (người review đo trên máy cloud). Chưa đo trên máy thật.
 - Cỡ chữ của board: chỉ tính cho board không ai mở, không nạp chữ vào RAM. Xếp issue theo board một lượt (`removalPlan`), không dò lại cả danh sách cho từng issue.
@@ -416,3 +423,4 @@ Không.
 | 5 Verify | 2027-01-01 | CI PR #62 ở `2c613946`: checks, e2e 1–3, verify đều xanh |
 | User duyệt | 2027-01-01 | User giữ cả 9 điểm tự quyết ("Giữ cả chín"), gồm việc admin mở cũng tính là board có người mở. Danh sách ở file chiến dịch |
 | 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE, một canvas cho cả 228 và 018. GATE 2 tự duyệt theo quyền uỷ của chiến dịch; xem "Quyết ở GATE 2" |
+| 3 Khoá e2e | 2027-01-01 | Agent `e2e-writer`: 25 test AC-11 – AC-14, đỏ cả 25 vì chưa có tính năng. Orchestrator đọc hết, thêm `boards.paused` vào response giả. Khoá lại e2e 224, 225, 226, chỉ thêm `nav-data` vào danh sách menu. GATE 3 tự duyệt theo quyền uỷ |

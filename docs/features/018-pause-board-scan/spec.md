@@ -306,6 +306,13 @@ Bấm Tạm dừng khi đang `catching_up`: cùng hộp; câu lỗi bỏ vế "a
 ### Quyết ở GATE 2
 Nhận các đề xuất 1–5. Không làm đề xuất 6 (trang Thêm project). "Tải nội dung mới" gọi `POST /api/issues/:id/load` có sẵn, cư xử như dán URL vào ô tìm: nội dung mới của issue đang mở vẫn được dịch và báo như thường.
 
+### Chốt thêm ở GATE 3
+- Quét bù xong mà khối hết board: focus (khi đang ở hàng vừa biến mất) về h2 "Board không ai mở".
+- Gỡ board từ khối đang tạm dừng: cùng câu kết quả với 228 (`data-removed`), dưới h2 "Board đang tạm dừng quét" và focus về đó; khối hết board thì về h2 "Board không ai mở".
+- Lỗi tạm dừng lúc `catching_up`: "Không tạm dừng được. Hãy thử lại."
+- Trang Tình trạng: `data-scan` là thuộc tính của `status-poll-project`. Lúc `catching_up`: "Chờ quét lại. Nội dung là của 12/09 14:20".
+- Dòng ở Inbox, Backlog lúc `catching_up` không có link cho admin.
+
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: như board đang quét. Dịch bù không có trần: board dừng ba tháng có thể ra vài trăm job, xếp sau mọi việc khác.
 - Gọi GitHub: tạm dừng bớt đúng phần của board đó. Vòng quét bù như một vòng quét thường, lấy chi tiết của mọi issue đã đổi trong một lượt; GitHub lỗi giữa chừng thì làm lại cả lượt ở vòng sau.
@@ -341,3 +348,4 @@ Không.
 | 6 Review | 2027-01-01 | Độc lập: lần ba, người khác nữa, chỉ soát `88b94c4d`, chạy 21 ca trên bản sửa và bản trước để so. APPROVE, không must-fix; 1 should-fix và 2 nit là giới hạn còn lại của dịch bù khi có board thêm vào lúc tạm dừng, ghi vào ADR-0088 "Hệ quả" theo đề xuất, không thêm luật |
 | User duyệt | 2027-01-01 | User giữ cả 10 điểm tự quyết ("Giữ cả mười"). Danh sách ở file chiến dịch |
 | 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE, một canvas cho cả 228 và 018. GATE 2 tự duyệt theo quyền uỷ của chiến dịch; xem "Quyết ở GATE 2" |
+| 3 Khoá e2e | 2027-01-01 | Agent `e2e-writer`: 18 test AC-13 – AC-15, đỏ cả 18 vì chưa có tính năng. Khoá lại e2e 120a, chỉ đổi câu đầu danh sách ở trang Project (câu cũ nói mọi board "đang quét", nay sai). GATE 3 tự duyệt theo quyền uỷ |
