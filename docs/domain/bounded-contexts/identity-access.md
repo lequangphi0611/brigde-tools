@@ -72,7 +72,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - `ReadUserAccess.of(currentUser)` → `UserAccess` (cổng phân quyền, `GET /api/session`).
 
 ### Ports
-- `UserAccessRepository` (SQLite, bảng `user_tool_grant`, `user_project_grant`, migration `0014`): `grantsOf(userId)`, `replaceGrants(userId, grants, at)` (220: tool đã có giữ `granted_at` cũ, tool mới lấy `at`; thu hồi rồi cấp lại là ngày mới); (118) `addProjectGrant(userId, tool, projectId)` → `added` | `exists` | `no_tool`.
+- `UserAccessRepository` (SQLite, bảng `user_tool_grant`, `user_project_grant`, migration `0014`): `grantsOf(userId)`, `replaceGrants(userId, grants, at)` (220: tool đã có giữ `granted_at` cũ, tool mới lấy `at`; thu hồi rồi cấp lại là ngày mới); (118) `addProjectGrant(userId, tool, projectId)` → `added` | `exists` | `no_tool`; (224) `toolGrantDates()` (phần chỉ đọc `ToolGrantDates`): mọi quyền tool kèm lần được cấp gần nhất, cho danh bạ của Số đo vận hành.
 
 ### HTTP
 - Cổng phân quyền: cùng guard với cổng phiên; có phiên → `decideRouteAccess` → `403 { error: "forbidden" }`; gắn quyền vào context để `projectScopeOf(c)` đọc. Thứ tự: `401` → `403` → `415` → handler.

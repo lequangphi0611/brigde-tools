@@ -67,7 +67,7 @@ export function NavLink({ item, label, current, badge, rail, onTip, onOpen }: Na
         <Icon />
         <span className={styles.label}>{label}</span>
         {badge ? (
-          <span className={`${styles.badge} ${toneClass(badge)} t-meta`} data-testid={alertId} aria-hidden="true">
+          <span className={`${styles.badge} ${toneClass(badge)} t-meta`} data-testid={alertId} data-tone={badge.tone ?? "warning"} aria-hidden="true">
             {badge.tone === "neutral" ? <IconPause size={12} /> : badge.count}
           </span>
         ) : null}

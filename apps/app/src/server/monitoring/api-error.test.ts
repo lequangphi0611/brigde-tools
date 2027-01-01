@@ -25,6 +25,14 @@ describe("apiErrorOf (221)", () => {
     expect(get(422, { error: "jira_read_failed", read: { kind: "forbidden" } })).toBeNull();
   });
 
+  it("221 GitHub dùng tài khoản chung của app: thiếu quyền hay mất đăng nhập là của GitHub, không phải của app hay của người bấm", () => {
+    for (const reason of ["scope_missing", "not_authenticated"]) {
+      const expected = { kind: "external", code: "github_failed", detail: reason };
+      expect([post(502, { error: "github_failed", reason }), get(502, { error: "github_failed", reason })]).toEqual([expected, expected]);
+    }
+    expect(post(422, { error: "slack_check_failed", check: { reason: "scope_missing", scopes: ["x"] } })).toEqual({ kind: "input", code: "slack_check_failed", detail: "scope_missing" });
+  });
+
   it("giới hạn do app đặt không tính cho Jira", () => {
     expect(get(422, { error: "jira_read_failed", read: { kind: "too_many_issues" } })).toEqual({ kind: "system", code: "jira_read_failed", detail: "too_many_issues" });
   });

@@ -46,6 +46,14 @@ describe("030 AC-4 SqliteUserAccessRepository", () => {
     expect(grantedAt()).toEqual([{ tool: "translator", granted_at: LAST }]);
   });
 
+  it("toolGrantDates: mọi tài khoản, kèm lần được cấp gần nhất (224)", () => {
+    new SqliteUserAccountRepository(db).add({ username: "N", usernameKey: "n", role: "member", passwordHash: "h", createdAt: T });
+    expect(repo.toolGrantDates()).toEqual([]);
+    repo.replaceGrants(2, [{ tool: "translator", projects: ["p"] }], T);
+    repo.addToolGrant(1, "todo", null, "2026-12-20T00:00:00.000Z");
+    expect(repo.toolGrantDates()).toEqual([{ userId: 1, tool: "todo", grantedAt: "2026-12-20T00:00:00.000Z" }, { userId: 2, tool: "translator", grantedAt: T }]);
+  });
+
   it("quyền của tài khoản khác không bị đụng", () => {
     new SqliteUserAccountRepository(db).add({ username: "N", usernameKey: "n", role: "member", passwordHash: "h", createdAt: T });
     repo.replaceGrants(1, [{ tool: "translator", projects: ["p"] }], T);

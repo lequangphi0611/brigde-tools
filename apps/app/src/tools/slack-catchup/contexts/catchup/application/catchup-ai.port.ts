@@ -12,6 +12,11 @@ export type CatchupCredentialReason = "key_not_set" | "key_needs_reentry" | "bas
 /** Lỗi của một lần gọi. `failed` gộp lỗi tiến trình hay lỗi không rõ. */
 export type CatchupCallReason = "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "failed" | "aborted";
 
+/** Lần gọi dùng key riêng của người tạo memo hay key chung của app (225: lỗi của key riêng là lỗi thao tác của người đó). */
+export type CatchupKeySource = "user" | "app";
+/** Lý do nói về chính key đã gọi. */
+export const CATCHUP_AI_KEY_FAILURES: ReadonlySet<string> = new Set<CatchupCallReason>(["key_rejected", "access_denied", "rate_limited"]);
+
 export type CatchupAiFailureReason = CatchupGatewayReason | CatchupCredentialReason | CatchupCallReason;
 
 export interface CatchupAiRequest {
@@ -33,6 +38,8 @@ export type CatchupAiCall =
   | {
       readonly ok: false;
       readonly reason: CatchupAiFailureReason;
+      /** Key của request đã gửi; vắng = chưa giải được key, hoặc không biết của ai. */
+      readonly keySource?: CatchupKeySource;
       /** Gateway bị giới hạn hoặc quá tải và bảo chờ bao nhiêu giây; vắng = không báo (176). */
       readonly retryAfterSec?: number;
       /** `false` = chưa gửi request nào vì các lần gọi của memo đã dừng trước đó (`MemoAiCalls`, 176). */

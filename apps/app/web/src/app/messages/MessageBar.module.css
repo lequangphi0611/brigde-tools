@@ -1,0 +1,19 @@
+/* Thanh tin quan trọng (223): cùng dải cảnh báo nhẹ với banner Worklog, cuộn theo trang. */
+.bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-4); min-height: var(--topbar-h); padding: var(--space-2) var(--space-6); box-sizing: border-box; min-width: 0; background: var(--status-warning-bg); border-bottom: 1px solid var(--border-subtle); color: var(--ink); }
+/* Cùng cột với banner Worklog; nút nằm ngang dòng đầu. */
+.text { flex: 1 1 320px; display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.icon { flex: none; display: inline-flex; margin-top: var(--space-2); color: var(--status-warning); }
+.content { flex: 1; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding-top: var(--space-1); }
+.head { margin: 0; font-weight: 600; }
+.body { align-self: stretch; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.body[data-expanded="true"] { display: block; max-height: min(40vh, 228px); overflow-y: auto; }
+.error { margin: 0; color: var(--status-failed); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-left: auto; }
+.others { color: var(--ai); }
+.ack { display: inline-flex; }
+.ack[data-locked="true"] button { color: var(--ink-muted); cursor: default; }
+
+@media (max-width: 899px) {
+  .bar { padding: var(--space-2) var(--space-4); }
+  .actions { flex-basis: 100%; margin-left: 0; justify-content: flex-start; }
+}

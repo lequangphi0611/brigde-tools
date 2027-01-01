@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ tin quan trọng từ admin hiện ở đầu mọi trang tới khi bạn bấm \"Đã hiểu\"."
+    },
+    {
+      "tool": "app",
+      "audience": "everyone",
+      "kind": "feature",
+      "text": "Giờ bạn xem lại được tin từ admin trong mục \"Tin nhắn\" trên menu, có số tin chưa đọc."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ admin gửi tin cho một người, vài người hoặc mọi người dùng một tool ở trang \"Nhắn tin\", rồi xem ai đã đọc."
+    }
+  ]
+}

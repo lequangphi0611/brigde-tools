@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ người quản trị xem được trang \"Mức sử dụng\" trong nhóm \"Vận hành\": ai đang dùng, ai chưa bắt đầu, ai lâu không dùng tool."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ người quản trị bấm \"Soạn tin hỏi thăm\" ở danh sách Chưa bắt đầu hoặc Lâu không dùng để mở hộp soạn tin với những người đó đã chọn sẵn."
+    }
+  ]
+}

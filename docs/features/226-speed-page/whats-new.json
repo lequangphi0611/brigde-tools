@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn mở trang \"Tốc độ\" trong khu \"Vận hành\" để biết app, hệ ngoài hay hàng đợi dịch đang nghẽn ở đâu và máy chủ nặng thêm không."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn bấm \"Đổi ngưỡng\" trên trang \"Tốc độ\" để chỉnh bốn ngưỡng nghẽn; lưu xong thì số liệu được tính lại theo ngưỡng mới."
+    }
+  ]
+}

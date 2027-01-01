@@ -438,6 +438,15 @@ export interface UsagePeak {
   at: string;
 }
 
+/** 224: số đếm lượt dùng cần dựng cho một người (theo username), một tool, một ngày VN. */
+export interface SeedUsageDay {
+  username: string;
+  tool: string;
+  day: string;
+  opens?: number;
+  actions?: number;
+}
+
 /** 221: một dòng chi tiết lỗi; `userId` là `null` khi lỗi không của ai, `source` là đường route, tên tiến trình hay vị trí trong file JS. */
 export interface ErrorEventRow {
   day: string;
@@ -453,6 +462,58 @@ export interface ErrorEventRow {
 /** 221: số đếm lỗi của một ngày VN. */
 export type ErrorDayRow = Pick<ErrorEventRow, "day" | "userId" | "tool" | "kind" | "code" | "count">;
 
+/** 225: một dòng chi tiết lỗi dựng sẵn; `username: null` = việc nền của app; `at`, `until` là ISO UTC trong cùng một ngày VN. */
+export interface SeedError {
+  username: string | null;
+  tool: string;
+  kind: "system" | "external" | "web" | "input";
+  /** Mã đúng như lưu: `mã` hoặc `mã:lý_do`. */
+  code: string;
+  source?: string;
+  at: string;
+  until?: string;
+  count?: number;
+}
+
+/** 226: một chuỗi số đo tốc độ cần dựng; `at` là ISO UTC, `times` lần giống nhau (mặc định 1). */
+export interface SeedTiming {
+  at: string;
+  tool: string;
+  /** `request`: `name` là đường route. `external`: `name` là `github|jira|slack|ai`. `wait`: `translate` (hàng đợi dịch) hoặc `stall` (app đứng). */
+  kind: "request" | "external" | "wait";
+  name: string;
+  ms: number;
+  outcome?: "ok" | "failed" | "limited";
+  times?: number;
+}
+/** 226: một lần đọc số của máy; dung lượng tính bằng byte. */
+export interface SeedMachineReading {
+  at: string;
+  cpuPercent: number | null;
+  ramUsedBytes: number;
+  ramTotalBytes: number;
+  appRamBytes: number;
+  diskFreeBytes: number | null;
+  diskTotalBytes: number | null;
+}
+
+/** 223: cách chọn người nhận khi test gửi tin; `people` theo username (harness đổi sang id). */
+export type SeedMessageTo = { kind: "people"; usernames: string[] } | { kind: "tool"; tool: string } | { kind: "everyone" };
+/** 234: việc một tin nói tới, đúng dạng `about` của `POST /api/admin/messages`. `to: null` = lúc gửi vẫn đang hỏng. */
+export type SeedAbout =
+  | { kind: "outage"; service: "github" | "jira" | "slack" | "ai"; from: string; to: string | null }
+  | { kind: "error"; tool: string; code: string };
+export interface SentMessageRow {
+  id: number;
+  level: "info" | "important";
+  body: string;
+  recipients: number;
+  read: number;
+  recalled: { at: string; by: string | null } | null;
+  /** 234: việc tin nói tới; tin thường là `null`. */
+  about: SeedAbout | null;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -464,6 +525,20 @@ export class Harness {
   }
   async setClock(nowIso: string) {
     await this.api.post("/__test__/clock", { data: { now: nowIso } });
+  }
+  /** 225: thêm thẳng các dòng lỗi (và số đếm ngày) ở giờ bất kỳ, không gộp. Một dòng sai thì 400, không ghi gì → throw. */
+  async seedErrors(events: SeedError[]) {
+    const data = events.map(({ code: full, ...event }) => {
+      const [code, detail] = full.split(":");
+      return { ...event, code, ...(detail === undefined ? {} : { detail }) };
+    });
+    const res = await this.api.post("/__test__/errors", { data: { events: data } });
+    pushOk(res, "POST /__test__/errors");
+  }
+  /** 226: thêm thẳng số đo tốc độ và số của máy ở giờ bất kỳ. Một dòng sai thì 400, không ghi gì → throw. Mỗi lần gọi tối đa 1000 số đo, 400 lần đọc máy. */
+  async seedSpeed(data: { timings?: SeedTiming[]; machine?: SeedMachineReading[] }) {
+    const res = await this.api.post("/__test__/speed", { data });
+    pushOk(res, "POST /__test__/speed");
   }
   /** Chạy một chu kỳ poll (005b); trả `PollReport`. Chu kỳ đầu sau reset là BASELINE. */
   async runPoll(): Promise<{ status: string; stats?: Record<string, unknown>; cause?: unknown; projects?: Array<{ seq: number; projectId: string; report: { status: string } }> }> {
@@ -991,11 +1066,67 @@ export class Harness {
     pushOk(res, "GET /__test__/usage");
     return res.json();
   }
+  /** 224: cộng số đếm lượt dùng của ngày VN bất kỳ. Ngày được cấp tool thì lấy theo đồng hồ lúc `setAccess`. */
+  async seedUsage(days: SeedUsageDay[]) {
+    const res = await this.api.post("/__test__/usage", { data: { days } });
+    pushOk(res, "POST /__test__/usage");
+  }
   /** 221: mọi lỗi từ lần `reset` gần nhất (ghi ngay các lỗi đang chờ rồi mới đọc), mới nhất trước. */
   async errors(): Promise<{ events: ErrorEventRow[]; days: ErrorDayRow[] }> {
     const res = await this.api.get("/__test__/errors");
     pushOk(res, "GET /__test__/errors");
     return res.json();
+  }
+  // 223, 233: Given về tin nhắn đi qua đúng API thật của app, bằng một phiên mới của người làm (không phải route `/__test__`).
+  private async messagingCall<T>(username: string, method: "GET" | "POST" | "PUT", path: string, data?: unknown): Promise<T> {
+    const { cookieName, token } = await this.createSession(username);
+    const res = await this.api.fetch(path, { method, headers: { cookie: `${cookieName}=${token}` }, ...(data === undefined ? {} : { data }) });
+    if (!res.ok()) throw new Error(`${method} ${path} (${username}) failed: ${res.status()} ${await res.text()}`);
+    return res.json() as Promise<T>;
+  }
+  /** Id của một tài khoản chưa khoá, khác `fake-user` (lấy từ danh sách người gửi được). */
+  async userIdOf(username: string, asAdmin = "fake-user"): Promise<number> {
+    const { people } = await this.messagingCall<{ people: Array<{ userId: number; username: string }> }>(asAdmin, "GET", "/api/admin/messages/audiences");
+    const found = people.find((p) => p.username === username);
+    if (!found) throw new Error(`không có tài khoản gửi được tên ${username}`);
+    return found.userId;
+  }
+  /** Gửi tin thật bằng admin `from` (mặc định `fake-user`); trả id tin. */
+  async sendMessage(input: { to: SeedMessageTo; level: "info" | "important"; body: string; about?: SeedAbout }, from = "fake-user"): Promise<number> {
+    const to = input.to.kind === "people" ? { kind: "people", userIds: await Promise.all(input.to.usernames.map((u) => this.userIdOf(u))) } : input.to;
+    const { message } = await this.messagingCall<{ message: SentMessageRow }>(from, "POST", "/api/admin/messages", { to, level: input.level, body: input.body, ...(input.about ? { about: input.about } : {}) });
+    return message.id;
+  }
+  /** Người nhận `username` bấm "Đã hiểu" tin quan trọng `id`. */
+  async ackMessage(username: string, id: number): Promise<void> {
+    await this.messagingCall(username, "POST", `/api/messages/${id}/ack`, {});
+  }
+  async recallMessage(id: number, by = "fake-user"): Promise<void> {
+    await this.messagingCall(by, "POST", `/api/admin/messages/${id}/recall`, {});
+  }
+  /** Mục Đã gửi như server đang giữ (mới nhất trước). */
+  async sentMessages(): Promise<SentMessageRow[]> {
+    return (await this.messagingCall<{ messages: SentMessageRow[] }>("fake-user", "GET", "/api/admin/messages")).messages;
+  }
+  /** Username những người nhận tin `id`, tách theo đã đọc hay chưa (đã xếp theo chữ). */
+  async messageReaders(id: number): Promise<{ read: string[]; unread: string[] }> {
+    const { recipients } = await this.messagingCall<{ recipients: Array<{ username: string; read: boolean }> }>("fake-user", "GET", `/api/admin/messages/${id}/recipients`);
+    const pick = (read: boolean) => recipients.filter((r) => r.read === read).map((r) => r.username).sort();
+    return { read: pick(true), unread: pick(false) };
+  }
+  /** Số tin chưa đọc server đang tính cho `username`. */
+  async unreadMessageCount(username: string): Promise<number> {
+    return (await this.messagingCall<{ count: number }>(username, "GET", "/api/messages/unread")).count;
+  }
+  /** Admin khoá tài khoản (route thật của màn Thành viên). */
+  async lockAccount(username: string): Promise<void> {
+    await this.messagingCall("fake-user", "POST", `/api/admin/members/${await this.userIdOf(username)}/lock`, {});
+  }
+  /** 227: chạy một lượt xét việc nặng như nhịp 5 phút của app thật; trả số việc vừa báo. Thông báo đọc bằng `toasts()`. */
+  async checkAttention(): Promise<number> {
+    const res = await this.api.post("/__test__/attention/check");
+    pushOk(res, "POST /__test__/attention/check");
+    return ((await res.json()) as { notified: number }).notified;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

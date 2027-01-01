@@ -11,7 +11,7 @@ import type { AllowedWorkspaceRepository } from "./allowed-workspace-repository.
 import type { CatchupChannels, SelectionProblem } from "./catchup-channels.ts";
 import type { CatchupCredentialReason, CatchupGatewayReason } from "./catchup-ai.port.ts";
 import { catchupLine } from "./catchup-line.ts";
-import { createMemo, type CreateMemoDeps, type MemoDraft, type MemoProgress } from "./create-memo.ts";
+import { createMemo, type CreatedMemo, type CreateMemoDeps, type MemoDraft, type MemoProgress } from "./create-memo.ts";
 import type { MemoAiCallStat } from "./memo-ai-calls.ts";
 import type { MemoAiSource } from "./memo-ai-source.port.ts";
 import { memoErrorsOf } from "./memo-errors.ts";
@@ -262,7 +262,7 @@ export class MemoRuns {
       signals.signal([CATCHUP_MEMO_TOPIC], { userId });
     };
     try {
-      const { result, aiCalls } = await this.make(userId, draft, run.controller.signal, onProgress);
+      const { result, aiCalls, rejectedKey } = await this.make(userId, draft, run.controller.signal, onProgress);
       // App đang tắt: `stop()` đã ghi trạng thái, DB có thể đã đóng.
       if (this.stopped) return;
       const applied = unitOfWork.run(() => {
@@ -271,7 +271,7 @@ export class MemoRuns {
         memos.addAiCalls(id, aiCalls);
         return finished;
       });
-      if (applied && result !== null) for (const error of memoErrorsOf(userId, result)) this.deps.errors?.report(error);
+      if (applied && result !== null) for (const error of memoErrorsOf(userId, result, rejectedKey)) this.deps.errors?.report(error);
       if (applied && result !== null) log(catchupLine.memoFinished(userId, id, { ...result, aiCalls, ms: Math.round(now() - startedAt) }));
     } catch (e) {
       // Không ghi được kết quả: hàng còn `running`, đọc ra là gián đoạn (`viewOf`), lần tạo memo sau hoặc lần khởi động sau dọn.
@@ -283,7 +283,7 @@ export class MemoRuns {
     }
   }
 
-  private async make(userId: number, draft: MemoDraft, signal: AbortSignal, onProgress: (progress: MemoProgress) => void): Promise<{ readonly result: Omit<MemoResult, "finishedAt"> | null; readonly aiCalls: readonly MemoAiCallStat[] }> {
+  private async make(userId: number, draft: MemoDraft, signal: AbortSignal, onProgress: (progress: MemoProgress) => void): Promise<CreatedMemo> {
     try {
       return await createMemo(this.deps, { userId, draft, signal, onProgress });
     } catch (e) {

@@ -13,12 +13,12 @@ src/
   main.tsx                # nạp tokens.css + base.css TRƯỚC, rồi QueryClientProvider + RouterProvider
   app/                    # lắp ráp shell và phần nền tảng
     router.tsx, tool-registry.ts, query-client.ts
-    shell/  identity/  ai-connection/  admin/  whats-new/  new-version/
+    shell/  identity/  ai-connection/  admin/  operations/  messages/  whats-new/  new-version/
     NotFoundPage.tsx, NoAccessPage.tsx
   tools/<tool-id>/
     tool.ts               # ToolDefinition: id, name, icon, nav, system?, bell?, sidebarHeader?, landing?, banner?
     routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
-    pages.ts              # component route, tải sau (199); app/admin, app/identity cũng có
+    pages.ts              # component route, tải sau (199); app/* cũng có
     features/<feature>/
       index.ts            # public API: chỉ thứ routes.ts / feature khác cần
       <Feature>Page.tsx   # component của route: nối hook dữ liệu với component trình bày
@@ -47,9 +47,9 @@ src/
 
 **Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: xem "Menu" ngay dưới.
 
-**Menu (192).** Mục mới phải chọn đúng nhóm qua `ToolNavItem.section`: vắng = việc hằng ngày của tool; `"setup"` = "Thiết lập" của từng người; `"admin"` = "Quản trị". Dưới 900px là thanh trên cao `--bar-h` với nút mở menu.
+**Menu (192).** Mục mới phải chọn đúng nhóm qua `ToolNavItem.section`: vắng = việc hằng ngày của tool; `"setup"` = "Thiết lập" của từng người; `"ops"` = "Vận hành" (trang ở `app/operations/`); `"admin"` = "Quản trị".
 **Nhớ chỗ (192).** Bấm lại một mục menu thì về đúng địa chỉ và chỗ cuộn lúc rời (`shared/router/nav-memory.ts`). State chỉ sống trong component mà cần đi theo thì `registerLeaveState`. Cuộn lại bằng `shared/lib/restore-scroll.ts`, không tự gọi `scrollTo` theo giờ.
-**Hỏi trước khi rời (192).** Trang có thay đổi chưa lưu: `useBlocker` chặn điều hướng, và đăng ký thêm `registerLeaveQuestion` cho đăng xuất. Worklog dùng sẵn `LeaveGuard`, không viết hộp hỏi thứ hai.
+**Hỏi trước khi rời (192).** Trang có thay đổi chưa lưu: `useBlocker` chặn điều hướng, thêm `registerLeaveQuestion` cho đăng xuất. Dùng `shared/ui/LeaveGuard`, không viết hộp thứ hai.
 Chi tiết ba mục trên: tài liệu tra cứu, mục "Menu, nhớ chỗ, hỏi trước khi rời".
 
 **Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,pages.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts`, nối `...<id>Routes` trong `app/router.tsx`, đặt trần ở `scripts/bundle/bundle-size.ts`.

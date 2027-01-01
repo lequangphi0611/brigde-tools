@@ -81,6 +81,7 @@ describe("119 AC-9 wireProjectSelfGrantedGrant", () => {
   it("handler Identity ném → rollback: không hàng lịch sử, không quyền", () => {
     const throwing: UserAccessRepository = {
       grantsOf: (u) => access.grantsOf(u),
+      toolGrantDates: () => access.toolGrantDates(),
       replaceGrants: (u, g, at) => access.replaceGrants(u, g, at),
       addToolGrant: (u, tool, p, at) => access.addToolGrant(u, tool, p, at),
       addProjectGrant: (u, tool, p) => {

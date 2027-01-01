@@ -81,6 +81,7 @@ describe("120a AC-11 wireProjectRemovedRevoke", () => {
   it("handler của Identity ném → rollback: board không bị gỡ, quyền và quyền mẫu giữ nguyên", () => {
     const throwing: UserAccessRepository = {
       grantsOf: (u) => access.grantsOf(u),
+      toolGrantDates: () => access.toolGrantDates(),
       replaceGrants: (u, g, at) => access.replaceGrants(u, g, at),
       addToolGrant: (u, tool, p, at) => access.addToolGrant(u, tool, p, at),
       addProjectGrant: (u, tool, p) => access.addProjectGrant(u, tool, p),

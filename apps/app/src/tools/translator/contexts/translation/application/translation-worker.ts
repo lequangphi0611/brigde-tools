@@ -64,6 +64,12 @@ const runTail = (job: TranslationJob, state: RunState): { provider?: Translation
   ...(state.keySource !== undefined ? { keySource: state.keySource } : {}),
 });
 
+/**
+ * Job chỉ hỏng hẳn vì hai lý do này khi key là của người yêu cầu (`retryDecision`): key của app thì chờ, không hỏng. `key_unavailable` không có ở đây vì
+ * nó cũng là lúc admin tắt key chung hay địa chỉ AI của app chưa đặt.
+ */
+const OWN_KEY_FAILURES: readonly JobErrorCode[] = ["key_rejected", "rate_limited"];
+
 const MIN_ARM_MS = 1_000;
 /** Nhịp an toàn và trần của timer: bù lần bơm bị lỡ (lỗi lưu trữ, đồng hồ nhảy, máy ngủ). */
 const MAX_ARM_MS = 60_000;
@@ -231,6 +237,15 @@ export class TranslationWorker {
     const now = this.deps.clock.now();
     const since = this.deps.repository.longestWaitingSince(now.toISOString());
     return since === undefined ? null : this.waitedMs(since, now.getTime());
+  }
+
+  /** (226, 227) Hàng đợi lúc này, cho trang Tốc độ và Cần xử lý. Không đổi hàng đợi. */
+  queueNow(): { readonly paused: boolean; readonly waiting: number; readonly later: number; readonly failed: number; readonly failedOwnKey: number; readonly longestWaitMs: number | null } {
+    const { repository, clock } = this.deps;
+    const { ready, later } = repository.countQueued(clock.now().toISOString());
+    const byReason = repository.failedCountsByReason();
+    const failedOwnKey = OWN_KEY_FAILURES.reduce((n, reason) => n + (byReason[reason] ?? 0), 0);
+    return { paused: this.isPaused(), waiting: ready, later, failed: repository.counts().failed, failedOwnKey, longestWaitMs: this.longestWaitMs() };
   }
 
   /** Lấp đầy slot rảnh bằng job chạy được ngay; không đợi job chạy xong. */

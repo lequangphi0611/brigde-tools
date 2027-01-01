@@ -4,19 +4,21 @@ import { APP_STALL, MAX_STALL_MS, MEASURE_INTERVAL_MS, MeasureMachine, TRANSLATE
 
 const READING: MachineReading = { cpuPercent: 20, ramUsedBytes: 1, ramTotalBytes: 2, appRamBytes: 1, diskFreeBytes: 1, diskTotalBytes: 2, dbBytes: 1, longestStallMs: 120 };
 
-function setup(over: { reading?: () => MachineReading; wait?: () => number | null } = {}) {
+function setup(over: { reading?: () => MachineReading; wait?: () => number | null; afterBeat?: (reading: MachineReading | null) => void } = {}) {
+  let read = over.reading ?? (() => READING);
   const seen: unknown[] = [];
   let timer: { fn: () => void; delayMs: number } | null = null;
   const measure = new MeasureMachine({
     record: { record: (t) => void seen.push(["record", t]), raise: (s, ms) => void seen.push(["raise", s, ms]), machine: () => void seen.push("machine"), flush: () => void seen.push("flush") },
-    probe: { read: over.reading ?? (() => READING) },
+    probe: { read: () => read() },
+    ...(over.afterBeat ? { afterBeat: over.afterBeat } : {}),
     longestTranslateWait: over.wait ?? (() => 5_000),
     schedule: (fn, delayMs) => {
       timer = { fn, delayMs };
       return () => void (timer = null);
     },
   });
-  return { measure, seen, timer: () => timer };
+  return { measure, seen, timer: () => timer, setReading: (next: () => MachineReading) => void (read = next) };
 }
 
 describe("MeasureMachine (222)", () => {
@@ -40,6 +42,17 @@ describe("MeasureMachine (222)", () => {
     const { measure, seen } = setup({ reading: () => ({ ...READING, longestStallMs: MAX_STALL_MS + 1 }), wait: () => null });
     measure.run();
     expect(seen).toEqual(["machine", "flush"]);
+  });
+
+  it("227 gọi việc sau nhịp khi đã ghi xong, kèm số vừa đọc; không đọc được máy thì null; việc đó ném cũng không sao", () => {
+    const { measure, seen, setReading, timer } = setup({ wait: () => null, afterBeat: (reading) => { seen.push(["after", reading]); throw new Error("x"); } });
+    measure.start();
+    timer()!.fn();
+    expect(seen.slice(-2)).toEqual(["flush", ["after", READING]]);
+    setReading(() => { throw new Error("x"); });
+    timer()!.fn();
+    expect(seen.slice(-2)).toEqual(["flush", ["after", null]]);
+    measure.stop();
   });
 
   it("đọc máy hay hỏi hàng đợi hỏng: phần kia vẫn chạy, nhịp sau vẫn được hẹn", () => {

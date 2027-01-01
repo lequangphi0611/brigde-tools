@@ -319,6 +319,17 @@ describe("176 AC-9 thiếu một phần thì memo vẫn ra", () => {
     expect(reported).toEqual([{ kind: "external", tool: "slack-catchup", source: "memo", userId: PHI, code: "slack_failed", detail: "slack_unreachable" }]);
   });
 
+  it("225 memo hỏng vì key: báo theo nguồn key của lần gọi bị từ chối", async () => {
+    const reported: Array<[string, string]> = [];
+    runs = new MemoRuns({ ...(runs as unknown as { deps: ConstructorParameters<typeof MemoRuns>[0] }).deps, errors: { report: (e) => void reported.push([e.kind, e.code]) } });
+    for (const keySource of ["user", "app"] as const) {
+      answer = async () => ({ ok: false, reason: "key_rejected", keySource });
+      await begin();
+      await finished();
+    }
+    expect(reported).toEqual([["input", "ai_failed"], ["external", "ai_failed"]]);
+  });
+
   it("lỗi bất ngờ: failed internal, log chỉ có mã, tạo memo mới được", async () => {
     slack.history = () => Promise.reject(new Error(SECRET));
     await begin();

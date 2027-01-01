@@ -29,6 +29,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["todo.board"])).toEqual([["todo", "board"], ["todo", "today-count"]]);
     expect(queryKeysForTopics(["slack-catchup.memo"])).toEqual([["slack-catchup", "memo-latest"], ["slack-catchup", "memos"], ["slack-catchup", "memo"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
+    expect(queryKeysForTopics(["app.messages"])).toEqual([["app", "messages", "unread"], ["app", "messages", "list"]]);
   });
 
   it("103 AC-9: translator.issues (bản dịch mới tới member) tải lại cả chuông và số chưa đọc theo project", () => {
@@ -52,10 +53,12 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(new Set(keys.map((k) => JSON.stringify(k))).size).toBe(6);
   });
 
-  it("chỉ query rẻ (nhắc 092, bảng việc 145, memo 176) tải lại thêm sau lần đang chạy", () => {
+  it("chỉ query rẻ (nhắc 092, bảng việc 145, memo 176, tin nhắn 223) tải lại thêm sau lần đang chạy", () => {
     expect(rereadsAfterInFlight(["worklog-assistant", "reminder"])).toBe(true);
     expect(rereadsAfterInFlight(["worklog-assistant", "reminder", "x"])).toBe(true);
     expect(rereadsAfterInFlight(["todo", "board"])).toBe(true);
+    expect(rereadsAfterInFlight(["app", "messages", "unread"])).toBe(true);
+    expect(rereadsAfterInFlight(["app", "messages", "list"])).toBe(true);
     expect(rereadsAfterInFlight(["todo", "today-count", "mai"])).toBe(true);
     expect(rereadsAfterInFlight(["slack-catchup", "memo-latest", "phi"])).toBe(true);
     expect(rereadsAfterInFlight(["slack-catchup", "channels"])).toBe(false);

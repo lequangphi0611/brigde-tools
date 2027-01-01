@@ -4,6 +4,7 @@ import type { ApiGuard } from "../api-route.ts";
 import { createApiRouter } from "../api-route.ts";
 import { setCurrentUser } from "../identity/current-user.ts";
 import { createRouteSignals } from "./route-signals.ts";
+import { MESSAGE_ACK_PATH, MESSAGES_SEEN_PATH, RECALL_MESSAGE_PATH, SEND_MESSAGE_PATH } from "../messaging/messages-api.ts";
 import { WHATS_NEW_SEEN_PATH } from "../whats-new/whats-new-api.ts";
 import { createPushHub } from "../../composition-root.ts";
 import type { PushSubject, PushTimers } from "./push-hub.ts";
@@ -102,6 +103,19 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     expect(calls).toEqual([]);
     await send("PUT", "/api/account/password");
     expect(calls).toEqual([{ kind: "signal", topics: ["admin.members", "admin.invites", "admin.aiSettings"] }, { kind: "revalidate" }]);
+  });
+
+  it("223 AC-10, 233 AC-6 bốn route ghi của tin nhắn 2xx không phát gì ở đây: use case tự báo đúng người, admin không biết ai vừa đọc", async () => {
+    const { calls, api, send } = setup();
+    api.route("PUT", MESSAGES_SEEN_PATH, { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
+    api.route("POST", MESSAGE_ACK_PATH, { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
+    api.route("POST", SEND_MESSAGE_PATH, { tool: "admin", access: "write" }, (c) => c.json({ ok: true }));
+    api.route("POST", RECALL_MESSAGE_PATH, { tool: "admin", access: "write" }, (c) => c.json({ ok: true }));
+    await send("PUT", MESSAGES_SEEN_PATH);
+    await send("POST", MESSAGE_ACK_PATH.replace(":id", "1"));
+    await send("POST", SEND_MESSAGE_PATH);
+    await send("POST", RECALL_MESSAGE_PATH.replace(":id", "1"));
+    expect(calls).toEqual([]);
   });
 
   it("GET, response 4xx, 5xx, 415 và handler ném lỗi không phát gì", async () => {

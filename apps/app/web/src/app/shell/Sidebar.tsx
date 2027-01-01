@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Link } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition } from "../../shared/router/tool-definition.ts";
-import { IconMenu, IconShield, IconSidebar, IconWrench, IconX } from "../../shared/ui/Icons.tsx";
+import { IconActivity, IconMenu, IconShield, IconSidebar, IconWrench, IconX } from "../../shared/ui/Icons.tsx";
 import { visibleBell, visibleNavItems, visibleTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
 import { UserBlock } from "../identity/UserBlock.tsx";
+import { unreadDescription, useUnreadMessages } from "../messages/index.ts";
 import { Bell } from "./Bell.tsx";
 import { navCopy } from "./nav-copy.ts";
 import { groupOpen, navGroups, railState, rollUp, toggleGroup, type NavGroup } from "./nav-model.ts";
@@ -62,14 +64,15 @@ function useRevealOpened(navRef: RefObject<HTMLElement | null>) {
 
 /**
  * Menu của "Bridge Tools" (192). Nhóm theo tool chỉ còn trang dùng hằng ngày; kết nối và bộ rule gom ở "Thiết lập"; trang chỉ admin gom ở
- * "Quản trị" (gập sẵn). Ba dạng: đủ chữ, cột hình (nút đầu menu hoặc Ctrl+B, nhớ ở trình duyệt), và ngăn kéo khi cửa sổ < 900px.
+ * "Vận hành" và "Quản trị" (chỉ Quản trị gập sẵn). Ba dạng: đủ chữ, cột hình (nút đầu menu hoặc Ctrl+B, nhớ ở trình duyệt), và ngăn kéo khi cửa sổ < 900px.
  */
 export function Sidebar({ tools: allTools }: SidebarProps) {
   const session = useSession();
+  const unreadMessages = useUnreadMessages()?.count ?? 0;
   const tools = visibleTools(allTools, session);
   const bell = visibleBell(tools, session) ?? undefined;
   const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
-  const groups = navGroups(tools, (t) => visibleNavItems(t, session), { setup: IconWrench, admin: IconShield });
+  const groups = navGroups(tools, (t) => visibleNavItems(t, session), { setup: IconWrench, ops: IconActivity, admin: IconShield });
   const items = groups.flatMap((g) => g.items);
   const [prefs, update] = useNavPrefs();
   const narrow = useNarrow();
@@ -149,6 +152,32 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
       )}
     </nav>
   );
+  // Việc gấp (234): số ở mục menu có thể nằm dưới mép cửa sổ thấp, nên có thêm một hàng ngoài vùng cuộn.
+  const urgent = items.find((i) => badges[i.testId]?.urgent !== undefined);
+  const urgentText = urgent === undefined ? "" : badges[urgent.testId]!.urgent!;
+  const severe =
+    urgent === undefined ? null : (
+      <div className={styles.severeBox}>
+        <Link
+          to={urgent.to}
+          className="t-ui"
+          data-testid="nav-severe"
+          activeOptions={{ exact: true }}
+          activeProps={{}}
+          {...(isCurrent(urgent) ? { "aria-current": "page" as const } : { "aria-current": undefined })}
+          {...(rail ? tipHandlers(urgentText, setTip) : {})}
+          onClick={(e) => {
+            setTip(null);
+            onOpen(urgent, e);
+          }}
+        >
+          <urgent.icon />
+          <span>{urgentText}</span>
+        </Link>
+      </div>
+    );
+  // Hàng đó mất hay đổi chữ khi đang rê lên thì không có sự kiện rời chuột: tự bỏ chú thích.
+  useEffect(() => setTip(null), [urgentText]);
   const probes = items.map((i) => (i.useBadge ? <BadgeProbe key={i.testId} id={i.testId} useBadge={i.useBadge} onBadge={onBadge} /> : null));
   const bellSlot = bell ? <Bell bell={bell} /> : null;
   const header = Header ? (
@@ -160,6 +189,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
   if (narrow) {
     const total = rollUp(items, badges);
     const alert = total?.warning ? total : null;
+    const openDescription = [alert?.description, unreadMessages > 0 ? unreadDescription(unreadMessages) : null].filter(Boolean).join(". ");
     return (
       <header className={styles.bar} data-testid="app-sidebar">
         {probes}
@@ -171,14 +201,15 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
           aria-expanded={drawer}
           aria-haspopup="dialog"
           onClick={() => setDrawer(true)}
-          {...(alert ? { "aria-describedby": "nav-open-desc" } : {})}
+          {...(openDescription ? { "aria-describedby": "nav-open-desc" } : {})}
         >
           <IconMenu size={18} />
           {alert ? <span className={styles.dotAlert} aria-hidden="true" /> : null}
+          {unreadMessages > 0 ? <span className={styles.dotMessage} aria-hidden="true" /> : null}
         </button>
-        {alert ? (
+        {openDescription ? (
           <span id="nav-open-desc" className="sr-only">
-            {alert.description}
+            {openDescription}
           </span>
         ) : null}
         <span className={`${styles.brandName} t-ui`}>{navCopy.brand}</span>
@@ -205,6 +236,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
                 <IconX size={16} />
               </button>
             </div>
+            {severe}
             {header}
             {navList}
             <UserBlock />
@@ -233,6 +265,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
         <span className={`${styles.brandName} t-ui`}>{navCopy.brand}</span>
         {bellSlot}
       </div>
+      {severe}
       {header}
       {navList}
       <UserBlock />

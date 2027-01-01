@@ -33,6 +33,12 @@ export const IconCheck = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
   </svg>
 );
 
+export const IconSpeed = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.25 12.75a6.25 6.25 0 1 1 9.5 0M8 9.25l2.75-3.5" />
+  </svg>
+);
+
 export const IconWarn = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
     <path d="M7 1.75l5.5 10H1.5z" />
@@ -70,6 +76,18 @@ export const IconChevron = ({ size = 12, strokeWidth = 1.5 }: IconProps) => (
 export const IconActivity = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
     <path d="M1.5 8h3l2-5 3 10 2-5h3" />
+  </svg>
+);
+
+export const IconUsage = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.25 13.75h11.5M4.5 13.75V9M8 13.75V3M11.5 13.75V6.5" />
+  </svg>
+);
+
+export const IconNavFlag = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 14V2.75M3.5 3h9l-2 3.25 2 3.25h-9" />
   </svg>
 );
 
@@ -265,6 +283,13 @@ export const IconChevronRight = ({ size = 14, strokeWidth = 1.75 }: IconProps) =
 export const IconChat = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
     <path d="M3.5 3h9a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.5V11h-.5A1.5 1.5 0 012 9.5v-5A1.5 1.5 0 013.5 3z" />
+  </svg>
+);
+
+/** Máy bay giấy (223: mục "Nhắn tin"). */
+export const IconSend = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
+    <path d="M14 2L2 6.5l5 2.5 2.5 5zM7 9l7-7" />
   </svg>
 );
 

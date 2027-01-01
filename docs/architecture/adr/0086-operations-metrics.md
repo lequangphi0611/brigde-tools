@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222").
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226"), 227 (`docs/features/227-attention-page/spec.md`, mục "Bổ sung 227"), 234 (`docs/features/234-told-already/spec.md`, mục "Bổ sung 234").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -34,6 +34,8 @@ User chọn **mức B**: số đếm theo người, tool, ngày; chi tiết từ
 
 Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) thì mất lỗi của khoảng một giây cuối, lâu hơn nếu DB đang hỏng. Route mới không phải khai gì; mã lỗi hệ ngoài mới của route phải thêm vào `EXTERNAL_CODES`, quên thì response 5xx bị tính là app hỏng còn 4xx là lỗi thao tác.
 
+Sửa 2026-12-30 (user duyệt): GitHub dùng một tài khoản chung của app, nên mất đăng nhập hay thiếu scope là hệ ngoài hỏng, dù người dùng bấm hay app tự quét. Còn khi GitHub trả "không tìm thấy" vì tài khoản đó không thấy một board hay issue riêng thì app không phân biệt được với địa chỉ sai, nên vẫn là lỗi thao tác. "Từ chối vì quyền của chính người gọi" chỉ áp cho Jira, Slack và key AI riêng.
+
 ## Bổ sung 222: tốc độ và máy (2026-12-29)
 14. **Tốc độ không gắn với ai.** Một chuỗi số đo là (loại, tool, tên): route, hệ ngoài, hoặc hàng chờ. Chỉ giữ số đếm, tổng, lâu nhất và số lần chậm hơn 1, 2, 3, 5, 10 giây. Không lưu từng lần. Lưu nhiều mốc vì admin chỉnh được ngưỡng "chậm", mà số đã gộp thì không tính lại được.
 15. **Thời gian của route trừ lúc chờ hệ ngoài,** tính tự động: mọi cổng GitHub, Jira, Slack, AI được bọc ở `composition-root.ts` qua port `ExternalCalls`, và biết request nào đang chờ nhờ `AsyncLocalStorage`. Không route nào phải khai "có chờ Jira".
@@ -49,6 +51,46 @@ Hệ quả: app bị dừng cứng (deploy và dừng trên Windows, ADR-0026) t
 - **Đọc CPU, RAM, ổ đĩa theo giờ:** epic chỉ cần theo ngày để so trước và sau khi thêm người.
 
 Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và mọi lần chờ vì hệ ngoài mà không phải lần gọi (đợi `Retry-After`, chờ tiến trình con, dùng chung lần gọi của request khác) phải bọc bằng `waitedCall`. Quên thì lúc chờ đó bị tính là app chậm. Trên macOS, RAM đang dùng có thể cao hơn thực tế vì Node không trừ phần hệ điều hành giữ tạm.
+
+## Bổ sung 224: đọc lượt dùng ra (2026-12-30)
+20. **Không có số không có nghĩa là không dùng.** App chỉ biết từ ngày cũ nhất còn số đếm, và lấy ngày đó thẳng từ bảng, không lưu riêng ngày deploy. Được cấp tool sau ngày đó mà không có số nào thì là chưa dùng từ lần được cấp gần nhất. Được cấp từ trước thì chỉ nói "không dùng từ ngày đó", và chỉ coi là lâu không dùng khi đã đếm đủ lâu. Một luật này lo cả những tuần đầu sau deploy lẫn người có số đã quá 365 ngày.
+21. **Tình trạng tính theo từng tool, nhóm tính theo người.** Người còn dùng một tool là đang dùng app; lần dùng ở tool nay đã thu hồi vẫn tính cho người đó.
+22. **Luật nằm ở một chỗ phía server** (`contexts/monitoring/domain/usage-status.ts`). Web chỉ hiện; 227 dùng lại use case `GetUsageOverview`.
+23. **Tài khoản và ngày được cấp đọc qua port `AccountDirectory`** do composition root cài, vì context không import Identity.
+
+Đã loại: web tự xếp nhóm từ số thô (227 phải viết lại luật); bảng "lần dùng cuối" riêng (cần migration, mà gộp 73 nghìn hàng chỉ mất vài chục ms).
+
+## Bổ sung 225: đọc lỗi ra (2026-12-30)
+24. **Sự cố hệ ngoài suy ra lúc đọc,** từ các dòng chi tiết lỗi, không lưu bảng riêng: các lỗi gần nhau của một hệ, từ hai người gặp hoặc kéo dài từ 5 phút. Khoảng nối dài hơn nhịp app tự gọi lại hệ đó (GitHub theo chu kỳ quét, Jira và AI 30 phút), nếu không một sự cố lúc vắng người sẽ vỡ thành nhiều lỗi lẻ.
+25. **Lỗi thao tác trùng sự cố thì tính cho hệ ngoài.** Phải nằm trọn trong sự cố. Mã lỗi nói tên hệ nào thì chỉ so với hệ đó, nên cần bảng mã → hệ (`contexts/monitoring/domain/outage.ts`); mã thao tác mới về một hệ ngoài mà không có tên hệ ở đầu thì phải thêm vào bảng.
+26. **Không kết luận điều app không ghi:** không nói hệ ngoài "đã ổn" hay người dùng "đã qua được lỗi", vì app chỉ ghi lần hỏng.
+
+Đã loại: dựa vào tỷ lệ gọi hỏng của số đo tốc độ (222): chỉ có theo giờ, không có người và mã, và một sự cố vừa bắt đầu trong giờ đã có nhiều lần gọi được sẽ bị giấu đúng lúc cần. Tỷ lệ đó là của ngưỡng cảnh báo (226).
+
+## Bổ sung 226: ngưỡng nghẽn (2026-12-30)
+27. **Xét vượt ngưỡng ở một chỗ phía server** (`contexts/monitoring/domain/bottleneck.ts`), lúc đọc, theo ngưỡng hiện tại; không lưu kết quả. Ngưỡng nằm ở `SettingStore`. Đổi ngưỡng thì ngày cũ tính lại được, vì 222 đã đếm theo mọi mốc.
+28. **Tỷ lệ luôn đi kèm số lần tối thiểu** (3 lần gọi hỏng, 10 request chậm): ít mẫu thì một lần hỏng đã vượt 5%.
+29. **Hệ ngoài xét theo giờ, và giờ đang chạy được xét riêng trước.** Số của một ngày là giờ tệ nhất. Trung bình dài hơn sẽ che một sự cố ngắn hoặc vừa bắt đầu.
+30. **Ngưỡng và sự cố (mục 24) trả lời hai câu khác nhau** nên giữ cả hai, nhưng ghép ở server thành một cờ "cần để ý", để web và 227 không tự ghép.
+31. **Máy so hai khoảng 7 ngày,** không so hai ngày: ngày đang chạy chưa đủ, và một ngày có thể là ngày nghỉ.
+
+Đã loại: đánh dấu request web tự hỏi lại để bỏ khỏi tỷ lệ chậm (phải sửa mọi chỗ gọi ở web, và số cũ không tính lại được; thay bằng xét từng route); đưa số theo giờ của từng route ra API (ADR-0087: giờ gọi của route tin nhắn có thể là giờ một người đọc).
+
+## Bổ sung 227: việc cần xử lý và thông báo (2026-12-30)
+32. **Trang Cần xử lý không đo gì thêm** (`contexts/monitoring/application/attention.ts`): gọi các use case đọc của 224, 225, 226 và chỉ xếp mức. Việc chỉ người khác mới làm mất được thì là "để biết" và không vào số ở menu.
+33. **Việc nặng cần nhiều bằng chứng hơn ngưỡng:** sự cố hệ ngoài phải kéo dài, không phải của riêng một người, và phần lớn lần gọi không được (hoặc nhiều người gặp). Ngưỡng 5% để nhìn ra vấn đề, không để gọi admin dậy. Lần bị bảo gọi chậm lại cũng tính là không được.
+34. **Xét ngay sau nhịp đo 222,** không có đồng hồ riêng, và đưa thẳng số vừa đọc của máy: lúc ổ đĩa đầy thì số đó không ghi được vào DB. Ba nguồn xét riêng, nguồn này hỏng không chặn nguồn kia.
+35. **Đánh dấu đã báo sau khi gửi được,** ở `SettingStore` và trong RAM. App Windows bị dừng cứng (ADR-0026): đánh dấu trước thì có thể mất báo cả ngày, đánh dấu sau thì tệ nhất là báo trùng một lần. Khác toast issue mới (ADR-0016), nơi báo trùng tệ hơn sót.
+36. **Thông báo đi qua port `MachineNotifier`,** nối sang `Notifier` có sẵn ở composition root. Không có tên người trong thông báo.
+
+Đã loại: nhịp riêng đọc lại số đã lưu (im đúng lúc DB hỏng); bảng ghi việc cần xử lý có trạng thái đã xong (dòng tự mất khi hết nguyên nhân, và phải thêm migration); tín hiệu đẩy cho số ở menu (nguồn là số đo 5 phút, hỏi lại là đủ).
+
+## Bổ sung 234: đã báo ai (2026-12-31)
+37. **Tin khớp với sự cố bằng khoảng giờ, tính lúc đọc.** Sự cố không được lưu (mục 24) nên không có id để tin trỏ tới, và giờ bắt đầu của nó đổi được khi cửa sổ 7 ngày trôi qua hay admin đổi chu kỳ quét. Tin về cùng hệ ngoài có khoảng giờ chạm khoảng của sự cố là đã báo sự cố đó. Luật ở `contexts/monitoring/domain/told.ts`, ghép ở một chỗ (`readWeek`) nên ba trang không nói khác nhau.
+38. **Bảng nguồn của trang Lỗi nới hơn:** tin về một đợt sau cũng tính cho người chỉ gặp đợt trước, vì ở đó mọi đợt của một hệ nằm chung một dòng với một nút báo.
+39. **Đã báo không phải đã xử lý:** không đổi mức của việc, số ở menu, hay thông báo việc nặng (mục 32–35).
+
+Đã loại: lưu sự cố thành bảng có id và trạng thái (cần khi có ghi chú hay người phụ trách cho từng sự cố, hiện chưa ai cần).
 
 ## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
@@ -66,7 +108,7 @@ Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và 
 
 ## Hệ quả
 - Người mở một màn hình rồi chỉ đọc lâu được tính một lượt, và sau 5 phút không còn tính là "đang dùng". Số cùng lúc vì vậy hơi thấp hơn thực tế, nhưng so được giữa các ngày.
-- Người dùng lần cuối cách đây hơn 365 ngày thì không còn hàng nào. Trang Mức sử dụng (224) phải phân biệt với "chưa bắt đầu" bằng ngày được cấp quyền.
+- Người dùng lần cuối cách đây hơn 365 ngày thì không còn hàng nào. Trang Mức sử dụng (224) phân biệt với "chưa bắt đầu" bằng ngày được cấp quyền (mục 20).
 - App chạy lại thì danh sách "đang dùng" bắt đầu từ 0; số cao nhất đã ghi của ngày vẫn giữ.
 - Tiến trình khác giữ khoá ghi DB (vd lệnh `service user`) thì một lượt dùng có thể chặn cả app tới 5 giây (`busy_timeout`) rồi mới bỏ, như mọi route ghi khác. Khác trước ở chỗ mở màn hình nay cũng ghi. Hiếm, chấp nhận.
 - Thêm route ghi mà web tự gọi thì phải khai `notUserAction`; quên thì số thao tác cao hơn thật, không test nào bắt được.

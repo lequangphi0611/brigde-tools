@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Giờ bạn mở được trang \"Cần xử lý\" trong nhóm Vận hành để thấy hôm nay có việc gì cần quyết và việc nào nên làm ngay."
+    },
+    {
+      "tool": "app",
+      "audience": "admin",
+      "kind": "feature",
+      "text": "Khi có việc nên làm ngay, máy chạy app hiện một thông báo, bấm vào thì mở ngay trang \"Cần xử lý\"."
+    }
+  ]
+}

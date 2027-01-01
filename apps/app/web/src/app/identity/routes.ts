@@ -23,7 +23,10 @@ export const accountRoute = createRoute({ getParentRoute: () => rootRoute, path:
 /** `/account/ai-key` (073): trang "Key AI của bạn" của khu Tài khoản, cùng cấp `/account` (thanh con `AccountNav` nối hai trang). */
 export const accountAiKeyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/account/ai-key", component: page("AccountAiKeyPage") });
 
+/** `/messages` (223): tin mình nhận. Trang nền tảng, không `requireTool`; component ở `app/messages/`. */
+export const messagesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/messages", component: page("MessagesPage") });
+
 /** `/invite/<token>` (059): công khai, không sidebar, miễn guard phiên (xem `session-guard.ts`). */
 export const invitePage = createRoute({ getParentRoute: () => rootRoute, path: "/invite/$token", component: page("InvitePage") });
 
-export const identityRoutes = [setupRoute, loginRoute, changePasswordRoute, accountRoute, accountAiKeyRoute, invitePage];
+export const identityRoutes = [setupRoute, loginRoute, changePasswordRoute, accountRoute, accountAiKeyRoute, messagesRoute, invitePage];

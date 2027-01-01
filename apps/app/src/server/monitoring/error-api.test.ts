@@ -149,6 +149,18 @@ describe("hệ ngoài hỏng (221)", () => {
     ]);
     expect([rows[0]![0], typeof rows[1]![0]]).toEqual([null, "number"]);
   });
+
+  it("AC-2 tài khoản GitHub chung thiếu quyền: người dùng bấm hay lúc quét đều là lỗi của GitHub, cùng một mã", async () => {
+    await harness("/github/failures", { count: 1, reason: "scope_missing" });
+    await harness("/poll", {});
+    await harness("/github/failures", { count: 1, reason: "scope_missing" });
+    const res = await send("POST", "/api/projects/inspect", admin(), { url: "https://ghes.example/orgs/fake/projects/9" });
+    expect([res.status, await res.json()]).toEqual([502, { error: "github_failed", reason: "scope_missing" }]);
+    expect((await seen()).map((r) => r.slice(1))).toEqual([
+      ["translator", "external", "github_failed:scope_missing", "poll", 1],
+      ["translator", "external", "github_failed:scope_missing", "POST /api/projects/inspect", 1],
+    ]);
+  });
 });
 
 describe("log lô lên Jira (221)", () => {

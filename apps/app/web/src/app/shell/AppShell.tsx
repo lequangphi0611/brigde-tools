@@ -7,6 +7,7 @@ import { hasSidebar } from "./shell-layout.ts";
 import { Sidebar } from "./Sidebar.tsx";
 import { WhatsNewHost } from "../whats-new/index.ts";
 import { NewVersionHost } from "../new-version/index.ts";
+import { MessageBar } from "../messages/index.ts";
 import styles from "./AppShell.module.css";
 
 /**
@@ -26,7 +27,7 @@ function ToolBanners() {
 }
 
 /**
- * Layout gốc của "Bridge Tools": menu trái (dựng từ tool registry) + banner của tool (092, có thể không có) + vùng nội dung của route (`PageLayout`).
+ * Layout gốc của "Bridge Tools": menu trái (dựng từ tool registry) + thanh tin quan trọng (223) và banner của tool (092), cả hai có thể không có, + vùng nội dung của route (`PageLayout`).
  * Modal Có gì mới (126) gắn cùng nhánh có sidebar, ngoài lưới `.shell`: mỗi lần nhánh này gắn với phiên đã đăng nhập thì hỏi một lần.
  * Gợi ý bản mới (129) gắn **một lần** ở vị trí thứ hai của Fragment, chung cho cả hai nhánh: đổi nhánh (đăng nhập, `/login` ↔ trang có sidebar)
  * chỉ thay phần tử thứ nhất, `NewVersionHost` không bị gắn lại (D-8); đứng sau nội dung nên ở cuối thứ tự Tab.
@@ -43,7 +44,11 @@ export function AppShell() {
         <div className={styles.app}>
           <div className={styles.shell}>
             <Sidebar tools={tools} />
-            <ToolBanners />
+            {/* Một ô lưới cho mọi thứ không phải `main` (223): thanh tin ở trên, banner của tool ở dưới. Trống thì cao 0. */}
+            <div className={styles.banners} data-testid="shell-banners">
+              <MessageBar />
+              <ToolBanners />
+            </div>
             <Outlet />
           </div>
           <div className={styles.frame} aria-hidden="true" />

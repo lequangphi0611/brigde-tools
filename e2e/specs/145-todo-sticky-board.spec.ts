@@ -176,7 +176,7 @@ test("AC-1 Admin mở Todo lần đầu", async ({ page, harness: _harness }) =>
   const sidebar = page.getByTestId("app-sidebar");
   await expect
     .poll(() => sidebar.locator("li[data-tool], li[data-nav-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tool") ?? e.getAttribute("data-nav-group"))), T10)
-    .toEqual(["translator", "worklog-assistant", "todo", "slack-catchup", "setup", "admin"]);
+    .toEqual(["translator", "worklog-assistant", "todo", "slack-catchup", "setup", "ops", "admin"]);
   const group = sidebar.locator('li[data-tool="todo"]');
   await expect(group).toContainText("Todo");
   await expect(group.locator('[data-testid^="nav-todo-"]')).toHaveCount(1);

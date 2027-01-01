@@ -721,7 +721,7 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
   });
 
   // 029: `contexts/` gốc là chỗ của context nền tảng (identity-access); chỉ context nền tảng đã khai báo mới được nằm ở đây.
-  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets", "whats-new", "monitoring"];
+  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets", "whats-new", "monitoring", "messaging"];
   it("L12 không còn file nào ở queries/ gốc; contexts/ gốc chỉ chứa context nền tảng đã khai báo", () => {
     expect(codeFiles.map(rel).filter((p) => inDir(p, "queries") || (inDir(p, "contexts") && !PLATFORM_CONTEXTS.some((c) => inDir(p, `contexts/${c}`))))).toEqual([]);
   });
@@ -970,5 +970,31 @@ describe("luật context Số đo vận hành (220, 221, 222, ADR-0086; L20)", (
     for (const p of wrappers) expect(read(p)).not.toMatch(/\blog\b|console\./);
     const users = codeFiles.map(rel).filter((p) => !isTest(p) && !wrappers.includes(p) && /\bmeasured(GitHub|Slack|Translator)\b/.test(read(p)));
     expect(users).toEqual(["composition-root.ts"]);
+  });
+});
+
+describe("luật context Tin nhắn và góp ý (223, ADR-0087; L21)", () => {
+  const CTX = "contexts/messaging";
+  const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+  const specs = codeFiles
+    .filter((f) => inDir(rel(f), CTX))
+    .flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })));
+
+  it("L21 chỉ import chính nó và shared/ (test thêm vitest): không tools/, server/, Identity, gói ngoài", () => {
+    expect(specs.length).toBeGreaterThan(5);
+    const allowed = (x: { from: string; spec: string; to: string }): boolean =>
+      x.spec.startsWith(".") ? inDir(x.to, CTX) || inDir(x.to, "shared") : isTest(x.from) && x.spec === "vitest";
+    expect(specs.filter((x) => !allowed(x)).map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("L21 ngoài migration và test, chỉ kho SQLite của context và lệnh xoá của harness nhắc member_message", () => {
+    const mentions = codeFiles.map(rel).filter((p) => !isTest(p) && read(p).includes("member_message"));
+    expect(mentions.sort()).toEqual([`${CTX}/infrastructure/sqlite-message-repository.ts`, "test-harness/identity.ts"]);
+  });
+
+  it("L21 nội dung tin là chuyện riêng: context và route không ghi log", () => {
+    const files = codeFiles.map(rel).filter((p) => !isTest(p) && (inDir(p, CTX) || inDir(p, "server/messaging")));
+    expect(files.length).toBeGreaterThan(5);
+    expect(files.filter((p) => /console\.|\blog\(/.test(read(p)))).toEqual([]);
   });
 });

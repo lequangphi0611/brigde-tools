@@ -38,7 +38,7 @@ import type { SlackCatchupHarnessDeps } from "./tools/slack-catchup/test-harness
 import type { SlackCatchupApiDeps } from "./tools/slack-catchup/http/slack-catchup-api.ts";
 import type { SlackMemoTrialRuntimeFactory, TrialAiCheck, TrialOpenResult } from "./tools/slack-catchup/cli/slack-memo-trial/trial-runtime.ts";
 import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
-import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
+import { ToastFailure, type Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "./shared/infrastructure/sqlite/open-database.ts";
 import { SqliteSettingStore } from "./shared/infrastructure/sqlite/sqlite-setting-store.ts";
@@ -322,7 +322,7 @@ import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastru
 import { GrantProjectToAdder } from "./contexts/identity-access/application/grant-project-to-adder.ts";
 import { RevokeRemovedProject } from "./contexts/identity-access/application/revoke-removed-project.ts";
 import { ReadProjectAudience } from "./contexts/identity-access/application/read-project-audience.ts";
-import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, SLACK_CATCHUP_AI_FEATURE, WHATS_NEW_TOOLS, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
+import { GRANTABLE_TOOLS, isAdminOnlyTool, KNOWN_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, SLACK_CATCHUP_AI_FEATURE, USAGE_TOOLS, WHATS_NEW_TOOLS, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
 import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
@@ -337,6 +337,14 @@ import type { Context } from "hono";
 import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
 import { FakeWhatsNewBatchDir, whatsNewHarness, type WhatsNewHarness } from "./test-harness/whats-new.ts";
 import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
+import type { MessagesApiDeps } from "./server/messaging/messages-api.ts";
+import { MESSAGES_TOPIC } from "./contexts/messaging/application/messages-topic.ts";
+import { MyMessages } from "./contexts/messaging/application/my-messages.ts";
+import { RecallMessage } from "./contexts/messaging/application/recall-message.ts";
+import type { RecipientDirectory } from "./contexts/messaging/application/recipient-directory.port.ts";
+import { ListAudiences, SendMessage } from "./contexts/messaging/application/send-message.ts";
+import { SentMessages } from "./contexts/messaging/application/sent-messages.ts";
+import { SqliteMessageRepository } from "./contexts/messaging/infrastructure/sqlite-message-repository.ts";
 import { errorsHarness, type ErrorsHarness } from "./test-harness/errors.ts";
 import { speedHarness, type SpeedHarness } from "./test-harness/speed.ts";
 import { usageHarness, type UsageHarness } from "./test-harness/usage.ts";
@@ -353,10 +361,28 @@ import { measuredGitHub } from "./tools/translator/contexts/tracking/infrastruct
 import { measuredTranslator } from "./tools/translator/contexts/translation/infrastructure/measured-translator.ts";
 import { SqliteErrorLogRepository } from "./contexts/monitoring/infrastructure/sqlite-error-log-repository.ts";
 import { createErrorWatch, type ErrorApiDeps } from "./server/monitoring/error-api.ts";
+import { GetErrorOverview, GetOngoingOutages, GetPersonErrors } from "./contexts/monitoring/application/error-overview.ts";
+import type { ErrorOverviewApiDeps } from "./server/monitoring/error-overview-api.ts";
+import { GetSpeedOverview } from "./contexts/monitoring/application/speed-overview.ts";
+import { SpeedThresholdSetting } from "./contexts/monitoring/application/speed-thresholds.ts";
+import type { TranslateQueue } from "./contexts/monitoring/application/translate-queue.port.ts";
+import { AttentionBoard, GetAttention } from "./contexts/monitoring/application/attention.ts";
+import type { BackupHealth } from "./contexts/monitoring/application/backup-health.port.ts";
+import type { MachineNotifier } from "./contexts/monitoring/application/machine-notifier.port.ts";
+import { NotifySevere } from "./contexts/monitoring/application/notify-severe.ts";
+import type { AttentionApiDeps } from "./server/monitoring/attention-api.ts";
+import { attentionHarness, type AttentionHarness } from "./test-harness/attention.ts";
+import type { SpeedOverviewApiDeps } from "./server/monitoring/speed-overview-api.ts";
 import { noErrorReporter, type ErrorReporter } from "./shared/ports/error-reporter.port.ts";
 import { POLL_ROUND_FAILED, pollErrorOf } from "./tools/translator/contexts/tracking/application/poll-errors.ts";
 import { watchJiraErrors } from "./tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts";
 import { RecordUsage } from "./contexts/monitoring/application/record-usage.ts";
+import { GetUsageOverview } from "./contexts/monitoring/application/usage-overview.ts";
+import { UsageThresholdSetting } from "./contexts/monitoring/application/usage-thresholds.ts";
+import type { AccountDirectory } from "./contexts/monitoring/application/account-directory.port.ts";
+import type { ToldLog } from "./contexts/monitoring/application/told-log.port.ts";
+import type { UsageOverviewApiDeps } from "./server/monitoring/usage-overview-api.ts";
+import type { ToolGrantDates } from "./contexts/identity-access/application/user-access-repository.port.ts";
 import { SqliteUsageRepository } from "./contexts/monitoring/infrastructure/sqlite-usage-repository.ts";
 import { WhatsNewCatalog } from "./contexts/whats-new/application/whats-new-catalog.ts";
 import { whatsNewLoadLines } from "./contexts/whats-new/application/whats-new-line.ts";
@@ -443,10 +469,18 @@ export interface Deps extends TranslatorApiDeps {
   catchupMemos: MemoRuns;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
   whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
-  /** Đếm lượt dùng (220): `POST /api/usage` và móc sau route ghi. */
-  usage: { readonly record: RecordUsage };
+  /** Tin nhắn cho member (223): tin của người gọi, và phần gửi của admin. */
+  messages: MessagesApiDeps;
+  /** Đếm lượt dùng (220): `POST /api/usage` và móc sau route ghi. Đọc ra cho trang Mức sử dụng (224): `overview`, `thresholds`. */
+  usage: { readonly record: RecordUsage } & UsageOverviewApiDeps;
   /** Ghi lỗi của app (221): móc quanh route, cổng để nơi khác tự báo, `stop` ghi nốt lúc tắt. */
   errors: ErrorApiDeps & { stop(): void };
+  /** Trang Lỗi (225): đọc sổ lỗi ra, đặt cạnh sự cố hệ ngoài. */
+  errorOverview: ErrorOverviewApiDeps;
+  /** Trang Tốc độ (226): chỗ nghẽn, máy chủ, và ngưỡng. */
+  speedOverview: SpeedOverviewApiDeps;
+  /** Trang Cần xử lý và số ở menu (227): `board`. `notify` báo việc nặng trên máy chạy app, chạy sau mỗi nhịp đo. */
+  attention: AttentionApiDeps & { readonly notify: NotifySevere };
   /** Đo tốc độ và máy (222): móc quanh route; `start` bật nhịp đọc máy và ghi số đo (app fake: không làm gì), `stop` ghi nốt lúc tắt. */
   speed: Pick<SpeedWatch, "around"> & { start(): void; stop(): void };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
@@ -528,12 +562,14 @@ export interface Deps extends TranslatorApiDeps {
     worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; jiraReads: JiraReadCache; autoLog: RunAutoLog; editExamples: EditExampleSeedDeps };
     /** Thư mục đợt "Có gì mới" giả (125, D-8): `POST /__test__/whats-new/batches` thay file rồi nạp lại catalog; `/reset` về rỗng. */
     whatsNew: WhatsNewHarness;
-    /** Đọc số đếm lượt dùng (220): `GET /__test__/usage`; `/reset` như app vừa chạy lại. */
+    /** Đọc và dựng số đếm lượt dùng (220, 224): `GET`, `POST /__test__/usage`; `/reset` như app vừa chạy lại. */
     usage: UsageHarness;
     /** Đọc sổ lỗi (221): `GET /__test__/errors`; `/reset` như app vừa chạy lại. */
     errors: ErrorsHarness;
-    /** Đọc số đo tốc độ (222): `GET /__test__/speed`; `/reset` như app vừa chạy lại. */
+    /** Đọc và dựng số đo tốc độ (222, 226): `GET`, `POST /__test__/speed`; `/reset` như app vừa chạy lại. */
     speed: SpeedHarness;
+    /** Thông báo việc nặng (227): `POST /__test__/attention/check`. */
+    attention: AttentionHarness;
   };
 }
 
@@ -555,6 +591,8 @@ export function createPushHub(options: PushHubOptions = {}): PushHub {
     { topic: "admin.invites", audience: { kind: "admin" } },
     { topic: "admin.aiSettings", audience: { kind: "admin" } },
     { topic: SESSION_TOPIC, audience: { kind: "target" } },
+    // 223: tin nhắn: chỉ người nhận tin mới, hoặc các tab của chính người vừa đọc.
+    { topic: MESSAGES_TOPIC, audience: { kind: "target" } },
     // 092 (D-7): nhắc log work (badge, banner, giờ nhắc); bản đếm ngày thiếu phát có đích theo người, route `self` của tool tự phát.
     { topic: WORKLOG_REMINDER_TOPIC, audience: { kind: "tool", tool: "worklog-assistant" } },
     // 145: bảng việc riêng: route `self` phát có đích tới đúng người ghi.
@@ -608,6 +646,8 @@ export interface WiredIdentity {
   inviteSignup: InviteSignupApiDeps;
   members: MemberApiDeps;
   accounts: UserAccountRepository;
+  /** (224) Ai được cấp tool từ khi nào, cho danh bạ của Số đo vận hành. */
+  toolGrantDates: ToolGrantDates;
   sessions: SessionRepository;
   tokens: SessionTokens;
   hasher: PasswordHasher;
@@ -697,7 +737,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   const grantProjectToAdder = new GrantProjectToAdder({ accounts, access: userAccess });
   const revokeRemovedProject = new RevokeRemovedProject({ access: userAccess, invites: inviteDeps.invites });
   const projectAudience = new ReadProjectAudience({ accounts, access: userAccess, invites: inviteDeps.invites, clock: w.clock });
-  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess, grantProjectToAdder, revokeRemovedProject, projectAudience };
+  return { api, invites, inviteSignup, members, accounts, toolGrantDates: userAccess, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess, grantProjectToAdder, revokeRemovedProject, projectAudience };
 }
 
 /**
@@ -1553,11 +1593,52 @@ function wireWhatsNew(w: { dir: string; storage: Database; unitOfWork: UnitOfWor
   };
 }
 
-/** Đếm lượt dùng (220, ADR-0086). `log` của nhánh fake là rỗng. */
-function wireUsage(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; log: (line: string) => void }): { record: RecordUsage; repository: SqliteUsageRepository } {
+/** Tài khoản và quyền tool cho context Tin nhắn và góp ý (223): context đó không import Identity. */
+export function recipientDirectoryOf(w: { accounts: Pick<UserAccountRepository, "list">; readAccess: Pick<ReadUserAccess, "of"> }): RecipientDirectory {
+  return {
+    list: () =>
+      w.accounts.list().map((a) => {
+        const access = w.readAccess.of({ userId: a.id, role: a.role });
+        return { userId: a.id, username: a.username, isAdmin: a.role === "admin", locked: a.lockedAt !== null, tools: access.kind === "full" ? [] : access.tools.map((g) => g.tool) };
+      }),
+  };
+}
+
+/** Tin nhắn cho member (223, 233, ADR-0087). */
+function wireMessages(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; signals: ChangeSignals; accounts: Pick<UserAccountRepository, "list">; readAccess: Pick<ReadUserAccess, "of"> }): MessagesApiDeps {
+  const messages = new SqliteMessageRepository(w.storage);
+  const directory = recipientDirectoryOf(w);
+  const tools = GRANTABLE_TOOLS.map((t) => t.id);
+  return {
+    mine: new MyMessages({ messages, unitOfWork: w.unitOfWork, signals: w.signals }),
+    send: new SendMessage({ messages, directory, tools, unitOfWork: w.unitOfWork, clock: w.clock, signals: w.signals }),
+    recall: new RecallMessage({ messages, directory, unitOfWork: w.unitOfWork, clock: w.clock, signals: w.signals }),
+    audiences: new ListAudiences({ directory, tools }),
+    sent: new SentMessages({ messages, directory }),
+  };
+}
+
+/** Tài khoản và ngày được cấp tool cho context Số đo vận hành (224): context đó không import Identity. */
+export function accountDirectoryOf(w: { accounts: Pick<UserAccountRepository, "list">; toolGrantDates: ToolGrantDates }): AccountDirectory {
+  return {
+    list: () => {
+      const grants = w.toolGrantDates.toolGrantDates();
+      return w.accounts.list().map((a) => {
+        const isAdmin = a.role === "admin";
+        return { userId: a.id, username: a.username, isAdmin, locked: a.lockedAt !== null, tools: isAdmin ? [] : grants.filter((g) => g.userId === a.id).map(({ tool, grantedAt }) => ({ tool, grantedAt })) };
+      });
+    },
+  };
+}
+
+/** Đếm lượt dùng (220) và đọc ra cho trang Mức sử dụng (224, ADR-0086). `log` của nhánh fake là rỗng. */
+function wireUsage(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock; settings: SettingStore; accounts: Pick<UserAccountRepository, "list">; toolGrantDates: ToolGrantDates; log: (line: string) => void }): { api: Deps["usage"]; repository: SqliteUsageRepository } {
   const repository = new SqliteUsageRepository(w.storage);
   const record = new RecordUsage({ usage: repository, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, sqliteCodeOf: (e) => classifyStorageFailure(e)?.sqliteCode });
-  return { record, repository };
+  const thresholds = new UsageThresholdSetting(w.settings);
+  const tools = USAGE_TOOLS.map((id) => ({ id, adminOnly: isAdminOnlyTool(id) }));
+  const overview = new GetUsageOverview({ usage: repository, accounts: accountDirectoryOf(w), thresholds, tools, unitOfWork: w.unitOfWork, clock: w.clock });
+  return { api: { record, overview, thresholds }, repository };
 }
 
 /** Ghi lỗi của app (221, ADR-0086). `log` của nhánh fake là rỗng. */
@@ -1566,6 +1647,50 @@ function wireErrors(w: { storage: Database; unitOfWork: UnitOfWork; clock: Clock
   const repository = new SqliteErrorLogRepository(w.storage);
   const record = new RecordErrors({ errors: repository, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, sqliteCodeOf });
   return { api: { ...createErrorWatch({ record, sqliteCodeOf }), stop: () => record.stop() }, record, repository };
+}
+
+/** Đọc sổ lỗi cho trang Lỗi (225). `pollIntervalMin`: lỗi quét GitHub thưa theo chu kỳ này vẫn là một sự cố. */
+function wireErrorOverview(w: { storage: Database; errors: SqliteErrorLogRepository; unitOfWork: UnitOfWork; clock: Clock; accounts: Pick<UserAccountRepository, "list">; toolGrantDates: ToolGrantDates; pollIntervalMin: number }): ErrorOverviewApiDeps & { ongoing: GetOngoingOutages } {
+  // Đã báo ai (234): kho tin nhắn của context Tin nhắn và góp ý, chỉ đọc.
+  const messages = new SqliteMessageRepository(w.storage);
+  const told: ToldLog = { since: (since) => messages.aboutSince(since) };
+  const deps = { errors: w.errors, accounts: accountDirectoryOf(w), told, unitOfWork: w.unitOfWork, clock: w.clock, pollIntervalMin: w.pollIntervalMin };
+  return { overview: new GetErrorOverview(deps), person: new GetPersonErrors(deps), ongoing: new GetOngoingOutages(deps) };
+}
+
+/** Đọc số đo tốc độ và máy cho trang Tốc độ (226), ghép với lượt dùng, sự cố đang diễn ra và hàng đợi dịch. */
+function wireSpeedOverview(w: { speed: SqliteSpeedRepository; usage: SqliteUsageRepository; settings: SettingStore; outages: GetOngoingOutages; queue: TranslateQueue; unitOfWork: UnitOfWork; clock: Clock }): SpeedOverviewApiDeps {
+  const thresholds = new SpeedThresholdSetting(w.settings);
+  return { overview: new GetSpeedOverview({ ...w, thresholds }), thresholds };
+}
+
+/** Trang Cần xử lý, số ở menu, và thông báo việc nặng trên máy chạy app (227). `maxAgeMs`: số ở menu được cũ bao lâu. */
+function wireAttention(w: {
+  speed: SpeedOverviewApiDeps["overview"]; errorOverview: ErrorOverviewApiDeps["overview"]; usage: UsageOverviewApiDeps["overview"]; backupStatus: () => BackupStatus | null;
+  notifier: Notifier; baseUrl: string; settings: SettingStore; errors: ErrorReporter; clock: Clock; log: (line: string) => void; maxAgeMs?: number;
+}): AttentionApiDeps & { notify: NotifySevere } {
+  const { speed, usage, settings, errors, clock, log, maxAgeMs } = w;
+  const backup: BackupHealth = { failure: () => w.backupStatus() };
+  const attention = new GetAttention({ speed, errors: w.errorOverview, usage, backup, clock });
+  return {
+    board: new AttentionBoard({ attention, clock, ...(maxAgeMs !== undefined ? { maxAgeMs } : {}) }),
+    notify: new NotifySevere({ speed, backup, notifier: machineNotifierOf(w.notifier, w.baseUrl), settings, errors, clock, log }),
+  };
+}
+
+/** Nối thông báo của nền tảng sang bộ gửi toast có sẵn: context Số đo vận hành không import tool (L20). */
+export function machineNotifierOf(notifier: Notifier, baseUrl: string): MachineNotifier {
+  return {
+    show: async ({ title, body, path: page }) => {
+      try {
+        await notifier.notify({ title, body, openUrl: `${baseUrl}${page}` });
+        return { kind: "shown" };
+      } catch (e) {
+        const reason = e instanceof ToastFailure ? e.reason : "internal";
+        return reason === "unsupported_platform" ? { kind: "unsupported" } : { kind: "failed", reason };
+      }
+    },
+  };
 }
 
 /**
@@ -1880,7 +2005,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 125 (D-8): thư mục đợt giả riêng (mặc định không có đợt nào), không bao giờ đọc `apps/app/whats-new` của repo.
     const whatsNewDir = new FakeWhatsNewBatchDir();
     const whatsNew = wireWhatsNew({ dir: whatsNewDir.dir, storage, unitOfWork, accounts: wiredIdentity.accounts, log: () => {} });
-    const usage = wireUsage({ storage, unitOfWork, clock, log: () => {} });
+    const usage = wireUsage({ storage, unitOfWork, clock, settings, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, log: () => {} });
+    const errorOverview = wireErrorOverview({ storage, errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: FAKE_POLL_INTERVAL_MIN });
+    const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => translationWorker.queueNow() }, unitOfWork, clock });
+    // Số ở menu luôn tính lại: e2e dựng số liệu rồi đọc ngay.
+    const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, backupStatus: () => harnessBackupStatus.get(), notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log: () => {}, maxAgeMs: 0 });
     wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
     const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
     const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, identity: wiredIdentity, log: () => {} });
@@ -1919,8 +2048,12 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       slackCatchup,
       catchupMemos: slackCatchup.memoRuns,
       whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
-      usage: { record: usage.record },
+      messages: wireMessages({ storage, unitOfWork, clock, signals: pushHub, accounts: wiredIdentity.accounts, readAccess: wiredIdentity.api.readAccess }),
+      usage: usage.api,
       errors: errors.api,
+      errorOverview,
+      speedOverview,
+      attention,
       speed: { around: speed.around, start: () => {}, stop: () => {} },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
@@ -1957,7 +2090,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github: fakeGitHub, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, jiraReads: worklog.jiraReads, autoLog: worklog.autoLog, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, usage: usageHarness({ record: usage.record, repository: usage.repository }), errors: errorsHarness({ record: errors.record, repository: errors.repository }), speed: speedHarness({ record: speed.record, repository: speed.repository }), whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
+      harness: { storage, github: fakeGitHub, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, backupStatus: harnessBackupStatus, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, slackCatchup: { slack: fakeSlack, ai: catchupAi, memoRuns: slackCatchup.memoRuns, memos: new SqliteMemoRepository(storage), signals: pushHub, workspaces: new SqliteAllowedWorkspaceRepository(storage), userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null, clock }, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, jiraReads: worklog.jiraReads, autoLog: worklog.autoLog, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, usage: usageHarness({ record: usage.api.record, repository: usage.repository, unitOfWork, tools: USAGE_TOOLS, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null }), errors: errorsHarness({ record: errors.record, repository: errors.repository, unitOfWork, tools: KNOWN_TOOLS, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null }), speed: speedHarness({ record: speed.record, repository: speed.repository, unitOfWork, tools: KNOWN_TOOLS }), attention: attentionHarness(attention), whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -2118,9 +2251,13 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   });
   // 222: không có thư mục dữ liệu (chỉ xảy ra trong test) thì không đọc máy, chỉ ghi nốt số đo lúc tắt.
   const machine = real.dataDir
-    ? new MeasureMachine({ record: speed.record, probe: new NodeMachineProbe(real.dataDir), longestTranslateWait: () => translationWorker.longestWaitMs(), ...(real.measureSchedule ? { schedule: real.measureSchedule } : {}) })
+    ? new MeasureMachine({ record: speed.record, probe: new NodeMachineProbe(real.dataDir), longestTranslateWait: () => translationWorker.longestWaitMs(), afterBeat: (reading) => void attention.notify.run(reading), ...(real.measureSchedule ? { schedule: real.measureSchedule } : {}) })
     : undefined;
   const measure = { start: () => machine?.start(), stop: () => (machine ? machine.stop() : speed.record.flush()) };
+  const usage = wireUsage({ storage, unitOfWork, clock, settings, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, log });
+  const errorOverview = wireErrorOverview({ storage, errors: errors.repository, unitOfWork, clock, accounts: wiredIdentity.accounts, toolGrantDates: wiredIdentity.toolGrantDates, pollIntervalMin: config.pollIntervalMin });
+  const speedOverview = wireSpeedOverview({ speed: speed.repository, usage: usage.repository, settings, outages: errorOverview.ongoing, queue: { now: () => translationWorker.queueNow() }, unitOfWork, clock });
+  const attention = wireAttention({ speed: speedOverview.overview, errorOverview: errorOverview.overview, usage: usage.api.overview, backupStatus: () => periodicBackup?.status() ?? null, notifier, baseUrl: addresses.local(), settings, errors: errors.api.reporter, clock, log });
   return {
     identity: wiredIdentity.api,
     ...push,
@@ -2140,8 +2277,12 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 206: chỉ nhánh thật có bộ hẹn giờ.
     worklogAutoLog: new AutoLogLoop({ run: worklog.autoLog, log, errors: errors.api.reporter, ...(real.autoLogSchedule ? { schedule: real.autoLogSchedule } : {}) }),
     whatsNew: { ...whatsNew.api, batchDir: whatsNewBatchDir },
-    usage: { record: wireUsage({ storage, unitOfWork, clock, log }).record },
+    messages: wireMessages({ storage, unitOfWork, clock, signals: pushHub, accounts: wiredIdentity.accounts, readAccess: wiredIdentity.api.readAccess }),
+    usage: usage.api,
     errors: errors.api,
+    errorOverview,
+    speedOverview,
+    attention,
     speed: { around: speed.around, ...measure },
     aiCredentials: aiSecrets.credentials,
     userAiCredentials: aiSecrets.userCredentials,
@@ -2266,10 +2407,12 @@ export interface CatchupAiWiring {
 export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
   return {
     call: async (request, options) => {
+      let keySource: AiKeySource | undefined;
       try {
         // Giải credential đúng MỘT lần; dấu vân tính từ chính credential sẽ dùng để gọi (không có khoảng hở giữa kiểm và dùng).
         const r = w.credential();
         if (!r.ok) return { ok: false, reason: r.reason };
+        keySource = r.keySource;
         const { token, baseUrl, model, authHeader } = r.credential;
         const lock = gatewayLockVerdict(w.confirmedGateway(), baseUrlFingerprint(baseUrl));
         if (!lock.ok) return { ok: false, reason: lock.reason };
@@ -2283,7 +2426,7 @@ export function catchupAiOf(w: CatchupAiWiring): CatchupAi {
         return { ok: true, output: result.output, model: result.model, ...(usage ? { usage } : {}) };
       } catch (error) {
         const retryAfterSec = error instanceof AiCallFailure ? error.retryAfterSec : null;
-        return { ok: false, reason: catchupAiReasonOf(error), ...(retryAfterSec !== null ? { retryAfterSec } : {}) };
+        return { ok: false, reason: catchupAiReasonOf(error), ...(keySource ? { keySource } : {}), ...(retryAfterSec !== null ? { retryAfterSec } : {}) };
       }
     },
   };

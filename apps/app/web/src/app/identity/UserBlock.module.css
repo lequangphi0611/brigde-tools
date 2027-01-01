@@ -1,5 +1,6 @@
-/* Khối người dùng cuối menu (192): một hàng, bấm tên tới Tài khoản, nút hình để đăng xuất. */
-.user { flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--nav-border); }
+/* Khối người dùng cuối menu (192): hàng Tin nhắn (223), rồi hàng bấm tên tới Tài khoản và nút hình để đăng xuất. */
+.user { flex: none; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--nav-border); }
+.row { display: flex; align-items: center; gap: var(--space-1); }
 .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 var(--space-2); border-radius: var(--radius-md); color: var(--nav-ink); text-decoration: none; }
 .who:hover, .action:hover { background: var(--nav-hover); color: var(--nav-ink); }
 .who[aria-current="page"] { background: var(--nav-active); }
@@ -10,6 +11,7 @@
 .sub { font-size: 12px; line-height: 16px; color: var(--nav-ink-muted); }
 .action { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--nav-ink-muted); cursor: pointer; }
 .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-:global([data-rail="true"]) .user { flex-direction: column-reverse; padding: var(--space-2) 14px; }
+:global([data-rail="true"]) .user { align-items: center; padding: var(--space-2) 14px; }
+:global([data-rail="true"]) .row { flex-direction: column-reverse; }
 :global([data-rail="true"]) .who { flex: none; width: 36px; min-height: 36px; padding: 0; justify-content: center; }
 :global([data-rail="true"]) .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

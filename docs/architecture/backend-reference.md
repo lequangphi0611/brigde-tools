@@ -81,11 +81,15 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 
 ### `contexts/monitoring/`
 
-context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). Luật L20: chỉ import chính nó và `shared/`
+context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). (226) `domain/bottleneck.ts` (ngưỡng nghẽn, `isSlowOver`, `isFailedOver`, `windowNow`, `worstWindow`), `application/speed-overview.ts` `GetSpeedOverview` (nơi duy nhất ghép số đo, ngưỡng, sự cố từ `GetOngoingOutages`), `SpeedThresholdSetting` (khoá `monitoring.speedThresholds`), port `TranslateQueue` cài ở composition root bằng `TranslationWorker.queueNow`. (227) `domain/attention.ts` (mức của việc, `isSevereOutage`, `isNoticeDue`), `application/attention.ts` (`GetAttention` gom ba use case đọc, `AttentionBoard` giữ số ở menu 2 phút; app fake không giữ), `application/notify-severe.ts` `NotifySevere` (chạy từ `MeasureMachine.afterBeat`, dòng `[attention]`), port `BackupHealth`, `MachineNotifier` (`machineNotifierOf` ở composition root). (234) `domain/told.ts` (`isAboutOutage`, `isAboutOutageOrLater`, `toldAtOf`: tin nào nói tới sự cố nào, ai đã được báo), ghép vào kết quả ở `readWeek` của `error-overview.ts` nên mọi trang cùng có; port `ToldLog` cài ở composition root bằng `MessageRepository.aboutSince`. Luật L20: chỉ import chính nó và `shared/`
 
 (221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
 
 (222) Tốc độ và máy: `domain/speed.ts` (chuỗi số đo, mốc chậm, giờ, thời gian giữ), `domain/machine.ts` (`mergeMachineDay`); `application/record-speed.ts` `RecordSpeed` (gộp trong RAM, `flush` ghi), `application/measure-machine.ts` `MeasureMachine` (nhịp 5 phút, chỉ app thật), port `SpeedRepository`, dòng `[speed]`; `infrastructure/sqlite-speed-repository.ts` là nơi duy nhất nhắc bảng `speed_hour`, `speed_day`, `machine_day` (0055). Đọc máy: `shared/infrastructure/machine/node-machine-probe.ts` (port `MachineProbe`, vì L20 cấm context import `node:`)
+
+### `contexts/messaging/`
+
+context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts` (`checkBody`: chuẩn hoá rồi đếm theo code point), `domain/recipients.ts` (`resolveRecipients`: ai nhận, ai bị bỏ qua); `application/` (`SendMessage`, `RecallMessage` (233), `ListAudiences`, `SentMessages`, `MyMessages`, port `MessageRepository`, `RecipientDirectory`; use case tự phát `app.messages` có đích sau transaction, chỉ khi có gì đổi); `infrastructure/sqlite-message-repository.ts` là nơi duy nhất nhắc bảng `member_message*` (0062, 0063, 0064), trừ lệnh xoá của harness. `RecipientDirectory` cài ở composition root (`recipientDirectoryOf`). Luật L21: chỉ import chính nó và `shared/`, không log
 
 ### `contexts/whats-new/`
 
@@ -108,16 +112,32 @@ context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (ki
 - (114) `GET /api/account/ai-key/in-use` (tool `app`, `read`, no-store) → `{ source: user | app } | { source: none, reason }` (route riêng để body `AccountAiKeyView` giữ dạng 073);
 - (115) `source: app` mang thêm `excludedFeatures` chỉ khi admin tắt key chung cho ít nhất một tính năng
 
+### `server/messaging/messages-api.ts`
+
+(223, ADR-0087) Người nhận (`app`): `GET /api/messages/unread`, `GET /api/messages`, `PUT /api/messages/seen` (chỉ tin Thông tin), `POST /api/messages/:id/ack` (nút Đã hiểu). Admin (`admin`): `GET /api/admin/messages/audiences`, `GET /api/admin/messages?before=`, `GET /api/admin/messages/:id/recipients`, `POST /api/admin/messages`, `POST /api/admin/messages/:id/recall` (233). Hợp đồng đầy đủ: spec 223, 233, 234 (`about`). Bốn route ghi nằm trong `SILENT_ROUTES`: use case tự báo đúng người
+
 ### `server/monitoring/usage-api.ts`
 
-(220, ADR-0086) `POST /api/usage { tool }` (`app`, `self`, trần 256 byte, strict, `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác
+(220, ADR-0086) `POST /api/usage { tool }` (`app`, `self`, trần 256 byte, strict, `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác. (224) `GET /api/admin/usage`, `PUT /api/admin/usage/thresholds { startDays, idleDays }` (`admin`, `server/monitoring/usage-overview-api.ts`): hợp đồng đầy đủ ở spec 224
 
 ### `server/monitoring/error-api.ts`
 
 - (221, ADR-0086) `createErrorWatch` → `around` (móc `ApiAround` bao quanh cổng và handler của mọi route, trừ `/api/events`, `/api/usage`, `/api/client-errors`) và `reporter` (`ErrorReporter` đưa cho tool và việc nền). Báo mà vắng `userId` hay `source` thì lấy của request đang xử lý (`AsyncLocalStorage`); **việc chạy nền phải khai cả hai**, vì timer do request đánh thức vẫn thấy request đó, hoặc chạy trong `within({ source, userId }, …)` (tự log, 206);
-- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`;
+- `server/monitoring/api-error.ts` `apiErrorOf(method, status, body)`: response lỗi nào là lỗi gì. Route có mã lỗi hệ ngoài mới thì thêm vào `EXTERNAL_CODES`; mã thao tác mới nói về một hệ ngoài mà không bắt đầu bằng tên hệ thì thêm vào `SERVICE_OF_CODE` (`contexts/monitoring/domain/outage.ts`, 225); `OWN_FAULT` (hệ ngoài từ chối vì quyền của chính người gọi) không áp cho GitHub, vì app dùng một tài khoản chung;
 - `POST /api/client-errors { tool, code, at? }` (`app`, `self`, trần 512 byte, strict, không nhận chữ tự do): web báo trang hỏng; không phát tín hiệu đẩy;
 - nơi tự báo: `poll-errors.ts`, `translate-errors.ts`, `ToastDispatcher`, `PeriodicBackup`, `DraftBatchWriter`, `RunAutoLog`, `AutoLogLoop`, `CatchupChannels`, `memo-errors.ts`, `callWithUserAiKey` (composition root), và cổng Jira bọc bằng `watchJiraErrors` (`tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/jira-error-watch.ts`, ngoại lệ có tên của L17)
+
+### `server/monitoring/error-overview-api.ts`
+
+(225) `GET /api/admin/errors`, `GET /api/admin/errors/people/:userId` (`admin`, `read`): hợp đồng đầy đủ ở spec 225, phần đã báo ai ở spec 234
+
+### `server/monitoring/speed-overview-api.ts`
+
+(226) `GET /api/admin/speed` (`admin`, `read`), `PUT /api/admin/speed/thresholds` (`admin`, `write`, trần 256 byte): hợp đồng đầy đủ ở spec 226. Không trả số theo giờ hay theo ngày của từng route (ADR-0087)
+
+### `server/monitoring/attention-api.ts`
+
+(227) `GET /api/admin/attention`, `GET /api/admin/attention/count` (`admin`, `read`): hợp đồng đầy đủ ở spec 227
 
 ### `server/monitoring/speed-watch.ts`
 
@@ -281,15 +301,19 @@ khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP
 
 ### `test-harness/usage.ts`
 
-(220) `GET /__test__/usage` → `{ days, peaks }` đọc thẳng số đếm lượt dùng; `/reset` gọi `RecordUsage.restart()` (quên ai đang dùng)
+(220) `GET /__test__/usage` → `{ days, peaks }` đọc thẳng số đếm lượt dùng; `/reset` gọi `RecordUsage.restart()` (quên ai đang dùng). (224) `POST /__test__/usage` dựng số đếm của ngày bất kỳ
 
 ### `test-harness/errors.ts`
 
-(221) `GET /__test__/errors` → `{ events, days }`: ghi ngay lỗi đang chờ rồi đọc sổ lỗi; `/reset` gọi `RecordErrors.restart()` (bỏ lỗi đang chờ)
+(225) `POST /__test__/errors` dựng dòng lỗi ở giờ bất kỳ. (221) `GET /__test__/errors` → `{ events, days }`: ghi ngay lỗi đang chờ rồi đọc sổ lỗi; `/reset` gọi `RecordErrors.restart()` (bỏ lỗi đang chờ)
 
 ### `test-harness/speed.ts`
 
-(222) `GET /__test__/speed` → `{ hours, days, machine }`: ghi ngay số đang gộp rồi đọc; `/reset` gọi `RecordSpeed.restart()`. App fake không đọc máy
+(226) `POST /__test__/speed` dựng số đo và số của máy ở giờ bất kỳ. (222) `GET /__test__/speed` → `{ hours, days, machine }`: ghi ngay số đang gộp rồi đọc; `/reset` gọi `RecordSpeed.restart()`. App fake không đọc máy
+
+### `test-harness/attention.ts`
+
+(227) `POST /__test__/attention/check` → `{ notified }`: chạy một lượt `NotifySevere.run()`; `/reset` gọi `restart()`
 
 ### `test-harness/whats-new.ts`
 
@@ -331,7 +355,7 @@ Danh sách đủ và ngoại lệ của từng luật L1-L20 ở `apps/app/src/a
 
 ## Tín hiệu đẩy
 
-**Phát tín hiệu đẩy (052):** route ghi KHÔNG tự phát; `createApiRouter` gọi `afterWrite` (`server/push/route-signals.ts`) sau 2xx của route `write`/`scoped`/`self` (`scoped` như `write`). Nguồn nền (poll, hàng đợi dịch) phát tín hiệu qua PushHub sau khi `UnitOfWork.run` trả về, không ghi socket trong transaction. Thêm chủ đề mới: cập nhật bảng D-3 trong spec 052 và `route-signals.test.ts`. Người nhận của chủ đề (`TopicAudience`, khai ở composition root): `admin`, `tool`, `target` (chỉ khi tín hiệu có đích) hoặc `toolTarget` (103: có đích → người đó nếu có tool; không đích → chỉ admin; dùng cho `translator.unread`). Route `self` 2xx phát có đích người gọi, nên chủ đề `toolTarget` chỉ tới các tab của chính người đó.
+**Phát tín hiệu đẩy (052):** route ghi KHÔNG tự phát (ngoại lệ có tên: tin nhắn, 223, 233, ADR-0087: bốn route im lặng, use case phát có đích sau transaction); `createApiRouter` gọi `afterWrite` (`server/push/route-signals.ts`) sau 2xx của route `write`/`scoped`/`self` (`scoped` như `write`). Nguồn nền (poll, hàng đợi dịch) phát tín hiệu qua PushHub sau khi `UnitOfWork.run` trả về, không ghi socket trong transaction. Thêm chủ đề mới: cập nhật bảng D-3 trong spec 052 và `route-signals.test.ts`. Người nhận của chủ đề (`TopicAudience`, khai ở composition root): `admin`, `tool`, `target` (chỉ khi tín hiệu có đích) hoặc `toolTarget` (103: có đích → người đó nếu có tool; không đích → chỉ admin; dùng cho `translator.unread`). Route `self` 2xx phát có đích người gọi, nên chủ đề `toolTarget` chỉ tới các tab của chính người đó.
 
 ## Đăng ký route và cổng phiên
 

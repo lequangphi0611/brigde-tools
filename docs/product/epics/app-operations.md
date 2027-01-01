@@ -18,6 +18,9 @@ Loại: epic nền tảng, dùng chung mọi tool. Bản thiết kế: canvas "K
 | 2026-12-29 | Ngưỡng nghẽn, cách báo, thời gian giữ ở mục 4: lấy theo khuyến nghị, xem lại sau hai tuần dùng thật | user đồng ý |
 | 2026-12-29 | **Bỏ** trang "App ghi gì về tôi" cho member (thay ý "công khai với member app đo gì" đã đồng ý trước đó). Phạm vi đo mức B không đổi | user |
 | 2026-12-29 | Duyệt lộ trình mục 6 (bốn mốc), chạy bằng `/campaign` với hai phiên | user |
+| 2026-12-30 | Thêm story 233: thu hồi tin đã gửi, làm trước màn hình của 223 | user |
+| 2026-12-31 | Thêm story 234: trang Lỗi biết đã báo ai, lúc nào; làm trước khi deploy mốc 2 | user |
+| 2026-12-30 | Sao lưu hỏng một lần mà còn bản tốt chưa quá 26 giờ thì chỉ nêu ở trang Cần xử lý, chưa thông báo (nới so với mục 4) | user đồng ý |
 
 ## 1. Vấn đề
 
@@ -92,6 +95,8 @@ Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, L�
 | 225 | Trang Lỗi, và lỗi của một người đặt cạnh sự cố cùng lúc | b, f | M | 221, 222, 223 |
 | 226 | Trang Tốc độ và khối Máy chủ | b, f | M | 220, 222, 223 |
 | 227 | Trang Cần xử lý, số đếm ở menu, thông báo việc nặng | b, f | M | 224, 225, 226 |
+| 233 | Thu hồi tin đã gửi: tin gửi nhầm hoặc đã cũ thôi hiện với người nhận. Phần `b` làm trước 223f, phần `f` làm chung với 223f | b, f | S | 223 (phần `b`) |
+| 234 | Trang Lỗi, trang Tốc độ và trang Cần xử lý (227) biết sự cố đã được báo cho ai, lúc nào, để không báo trùng; kèm dấu ở đầu menu khi có việc nên làm ngay (cả ba lượt dùng thử 225, 226, 227 đều vấp) | b, f | S | 223, 225 |
 
 **Cổng dùng thật:** hai tuần, rồi xem lại ngưỡng ở mục 4.
 
@@ -120,7 +125,8 @@ Nhóm menu **Vận hành** (chỉ admin): Cần xử lý, Mức sử dụng, L�
 ## 8. Để analyst chốt ở spec
 
 - 222: (đã chốt) CPU, RAM, ổ đĩa đọc được bằng API có sẵn của Node, không thêm dependency. Trên macOS số RAM đang dùng có thể cao hơn thực tế.
-- 223: chuông hiện nay thuộc translator; member không có translator thì xem tin "Thông tin" ở đâu.
+- 223: (đã chốt) tin "Thông tin" nằm ở mục Tin nhắn của nền tảng, mọi tài khoản đều có; chuông vẫn chỉ của translator.
+- 233: (đã chốt) tin biến mất với mọi người nhận, kể cả người đã đọc, không để lại dòng nào; mục Đã gửi giữ nội dung, ai thu hồi, lúc nào và ai đã kịp đọc; admin nào cũng thu hồi được.
 - 230: "Tải lại" issue đã dọn dùng lại `LoadIssueOnDemand` được không, và ai trả lượt dịch.
 
 ## 9. Kết quả thử bản thiết kế (2026-12-29)
