@@ -445,3 +445,4 @@ Không.
 | 5 Verify | 2027-01-01 | Sau hai lần sửa: `pnpm typecheck` sạch, `pnpm test` 11217 passed, 2 skipped, `pnpm e2e:lock:check` và `pnpm migrations:check` OK. CI PR #63 ở `2f63bb32`: checks, e2e 1–3, verify đều xanh |
 | User duyệt | 2027-01-01 | User giữ cả 9 điểm tự quyết ("Giữ cả chín"), gồm việc giữ issue có người được nhắc tên hoặc đã comment. Danh sách ở file chiến dịch |
 | 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/TJ2XsL5Yezi1awR9B4wStd. GATE 2 orchestrator tự duyệt theo quyền uỷ của chiến dịch, dựa trên báo cáo của designer (chưa tự mở canvas); xem "Quyết ở GATE 2" |
+| 3 Khoá e2e | 2027-01-01 | Agent `e2e-writer`: 33 test AC-12, AC-13. Orchestrator đọc hết và tự chạy: đỏ cả 33 vì chưa có giao diện. Không khoá lại spec nào khác. GATE 3 tự duyệt theo quyền uỷ |

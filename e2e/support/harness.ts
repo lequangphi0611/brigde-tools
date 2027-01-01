@@ -514,6 +514,26 @@ export interface SentMessageRow {
   about: SeedAbout | null;
 }
 
+/** 230: một lượt dọn nội dung issue đã đóng (`lastRun` của `GET /api/issue-cleanup`). */
+export interface IssueCleanupRun {
+  startedAt: string;
+  finishedAt: string;
+  cleaned: number;
+  bytes: number;
+  cacheEntries: number;
+  cacheBytes: number;
+  unconfirmed: number;
+  githubFailed: string | null;
+}
+/** 230: phần của `GET /api/issue-cleanup/preview` mà Given cần. */
+export interface IssueCleanupPreview {
+  previewId: string;
+  issues: Array<{ id: string; askGitHub: boolean }>;
+  bytes: number;
+  cache: { entries: number; bytes: number };
+  kept: Record<string, number>;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -1127,6 +1147,33 @@ export class Harness {
     const res = await this.api.post("/__test__/attention/check");
     pushOk(res, "POST /__test__/attention/check");
     return ((await res.json()) as { notified: number }).notified;
+  }
+  /** 230: chạy một lượt dọn nội dung issue đã đóng (app fake không tự dọn); `null` = đang tắt. */
+  async runIssueCleanup(): Promise<IssueCleanupRun | null> {
+    const res = await this.api.post("/__test__/issue-cleanup");
+    pushOk(res, "POST /__test__/issue-cleanup");
+    return ((await res.json()) as { run: IssueCleanupRun | null }).run;
+  }
+  // 230: Given về luật dọn, Ghim, Quan tâm và tạm dừng quét đi qua đúng API thật của app, bằng một phiên mới của admin.
+  async previewIssueCleanup(days: number): Promise<IssueCleanupPreview> {
+    return this.messagingCall("fake-user", "GET", `/api/issue-cleanup/preview?days=${days}`);
+  }
+  /** Bật (hoặc đổi số ngày) với đúng danh sách server đang thấy. */
+  async enableIssueCleanup(afterDays: number): Promise<void> {
+    const { previewId } = await this.previewIssueCleanup(afterDays);
+    await this.messagingCall("fake-user", "PUT", "/api/issue-cleanup", { enabled: true, afterDays, previewId });
+  }
+  async issueCleanupRule(): Promise<{ afterDays: number } | null> {
+    return (await this.messagingCall<{ rule: { afterDays: number } | null }>("fake-user", "GET", "/api/issue-cleanup")).rule;
+  }
+  async pinIssue(issueId: string): Promise<void> {
+    await this.messagingCall("fake-user", "PUT", `/api/issues/${issueId}/inbox-pin`, { pinned: true });
+  }
+  async markInterested(issueId: string): Promise<void> {
+    await this.messagingCall("fake-user", "PUT", `/api/issues/${issueId}/interest`, { interested: true });
+  }
+  async pauseBoardScan(seq: number): Promise<void> {
+    await this.messagingCall("fake-user", "PUT", `/api/projects/${seq}/scan`, { paused: true });
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
