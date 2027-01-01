@@ -52,7 +52,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, **chưa** đưa về nhánh chung và chưa cập nhật mô tả PR #60: user đã đồng ý cả hai (2026-12-31), đang chờ e2e và unit xanh. Lần sau vẫn hỏi lại.
+Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
 
 Trước merge PR #60: `/whats-new gom` cho đợt 2.
 
