@@ -80,6 +80,7 @@ export class CleanIssueContents {
     let asked: Asked = { unconfirmed: 0, githubFailed: null };
     while (rule !== null) {
       await this.cleanCache(rule.afterDays, total);
+      if (this.stopped) return null;
       asked = await this.pass(rule.afterDays, total);
       if (this.stopped) return null;
       const now = store.rule();

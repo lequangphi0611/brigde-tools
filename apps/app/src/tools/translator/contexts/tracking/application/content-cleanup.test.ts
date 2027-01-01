@@ -785,7 +785,10 @@ describe("bộ đệm bản dịch (231)", () => {
     expect([await cleanup.run(), cached().length]).toMatchObject([{ cacheEntries: CLEANUP_CACHE_BATCH }, 3]);
 
     await translatedOn(5, ...many);
-    betweenBatches = () => cleanup.stop();
+    betweenBatches = () => {
+      cleanup.stop();
+      unitOfWork.run = () => { throw new Error("app đang tắt, DB đã đóng"); };
+    };
     expect([await cleanup.run(), cached().length]).toEqual([null, 3]);
   });
 

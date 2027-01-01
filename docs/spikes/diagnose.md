@@ -391,7 +391,7 @@ Dòng `[translate]` (chỉ mã và số, không owner, node id, title, nội dun
 | `RETRY job=<id> reason=<mã> attempt=<n>/<max> next=<s>s ms=<n>` | Lỗi tạm thời, thử lại sau `next` giây |
 | `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt, `input_too_large` hoặc `output_too_large` (121, chạm trần output, không thử lại). (116) Lỗi key của job do member yêu cầu: `reason=key_rejected\|rate_limited … key=user` (key riêng, không tự thử lại) hoặc `reason=key_unavailable` (không còn key lúc chạy, không có `key=`); không tính lượt thử (DB giữ số lượt trước lần chạy, dòng vẫn in `attempt` của lần đó) |
 | `WAIT job=<id> reason=not_configured next=<s>s` | Chưa dùng được `claude` (cấu hình), không tính lần thử. (116) Cũng `reason=key_rejected\|rate_limited … key=app`: key của app (hoặc key chung) bị LiteLLM từ chối/giới hạn, chờ như `not_configured` |
-| `SKIP job=<id> reason=closed\|missing\|unlistened requester=<id>\|-` | Issue đã đóng / không còn nội dung / không theo dõi (006b); (116) `requester` = người yêu cầu job (`-` = job của app/poll) |
+| `SKIP job=<id> reason=closed\|missing\|unlistened\|translated requester=<id>\|-` | Issue đã đóng / không còn nội dung / không theo dõi (006b) / dịch bù mà mọi nội dung đã có bản dịch đúng (231); (116) `requester` = người yêu cầu job (`-` = job của app/poll) |
 | `FAIL storage[ sqlite=<n>]`, `FAIL internal` | Lỗi của chính worker |
 
 (071, 116) Dòng có job (trừ `FAIL storage`/`FAIL internal`) nối thêm ` provider=<claude-cli\|anthropic-api>` (khi đã chọn engine), ` requester=<id>\|-` và ` key=app\|user\|cli` (khi đã chọn được key); bảng trên chỉ ghi phần chính. Bảng đầy đủ: `docs/operations/README.md` mục "Dòng trạng thái trong log".

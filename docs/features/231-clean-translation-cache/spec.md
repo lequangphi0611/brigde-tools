@@ -1,6 +1,6 @@
 # 231 — Dọn bộ đệm bản dịch cũ
 
-- Trạng thái: in-progress
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking (luật dọn), Translation phía app (bộ đệm)
 - Cần UI: không
@@ -138,5 +138,7 @@ Không.
 | 2 Design | – | Không áp dụng: Cần UI: không |
 | 3 Khoá hành vi | – | Không có e2e: không có màn hình; khoá bằng unit |
 | 4 Implement | 2027-01-01 | Orchestrator tự viết (không giao `implementer`) |
-| 5 Verify | 2027-01-01 | `pnpm typecheck` sạch; `pnpm test` 11236 passed, 2 skipped (chạy lại sau khi sửa theo review); `pnpm e2e:lock:check`, `pnpm migrations:check` OK |
+| 5 Verify | 2027-01-01 | `pnpm typecheck` sạch; `pnpm test` TOTAL passed, 2 skipped (chạy lại sau lần soát hai); `pnpm e2e:lock:check`, `pnpm migrations:check` OK |
 | 6 Review | 2027-01-01 | Độc lập: `general-purpose` theo `reviewer.md` và `solution-advisor.md` — không must-fix, không đường nào xoá trước khi xác nhận (44 đột biến, 14 sống). 4 should-fix, 4 nit, đã sửa hết: lọc dịch bù chuyển từ lúc xếp việc sang lúc chạy (lọc sớm làm bản dịch kẹt ở chữ cũ khi sửa rồi sửa về giữa lúc đang dịch, và bỏ lọt việc bị giữ); hai câu cũ trong spec 230; thêm test cho dấu xác nhận và đổi số ngày giữa lượt |
+| 6 Review vòng 2 | 2027-01-01 | Độc lập: `general-purpose` khác theo `reviewer.md`, chỉ soát phần sửa — APPROVE (25 đột biến, 9 sống). 1 should-fix (thiếu test cho việc dịch lẫn nhiều lý do và cho phần còn lại của việc hỏng), 3 nit: đã sửa, gồm dừng app giữa lúc dọn bộ đệm thì không mở thêm transaction nào |
+| 6b Có gì mới | 2027-01-01 | Không có note: orchestrator tự soạn (không giao `whats-new-writer`), vì story chưa có gì người dùng thấy; màn hình ở 230f |

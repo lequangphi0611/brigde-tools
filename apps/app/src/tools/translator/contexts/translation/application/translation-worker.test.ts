@@ -1637,6 +1637,24 @@ describe("231 AC-6 dịch bù bỏ qua nội dung đang có bản dịch đúng"
     expect(env.bus.published).toMatchObject([{ type: "TranslationReady", contents: [{ contentId: "body:A" }, { contentId: "comment:c1" }] }]);
   });
 
+  it("issue mở lại kèm comment mới: chỉ gửi comment, title làm gợi ý, chỉ báo comment", async () => {
+    env.enqueue("A", ["comment:c1"], "new_comment");
+    env.enqueue("A", ["title:A", "body:A"], "catch_up");
+    await env.worker.drain();
+    expect([sent(), env.probe.calls[0]!.context.hint]).toEqual([[["comment:c1"]], "題名A"]);
+    expect(env.bus.published).toMatchObject([{ type: "TranslationReady", contents: [{ contentId: "comment:c1", reason: "new_comment" }] }]);
+  });
+
+  it("dịch bù hỏng hẳn rồi có người bấm Dịch ngay: việc chỉ còn phần chưa dịch", async () => {
+    env.probe.failures = [new TranslationFailure("input_too_large", "dài")];
+    env.enqueue("A", ALL, "catch_up");
+    await env.worker.drain();
+    expect(env.repo.list()).toMatchObject([{ status: "failed", items: [{ contentId: "comment:c1" }] }]);
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], occurredAt: iso("10:10"), requester: { userId: 1, keyRule: "app" } });
+    await env.worker.drain();
+    expect(sent()).toEqual([["comment:c1"], ["comment:c1"]]);
+  });
+
   it("đã có đủ bản dịch đúng thì bỏ việc, không gọi AI, không báo gì, bản dịch giữ nguyên", async () => {
     const before = env.repo.listTranslationsForIssue("A");
     env.enqueue("A", ["title:A", "body:A"], "catch_up");
