@@ -424,3 +424,7 @@ Không.
 | User duyệt | 2027-01-01 | User giữ cả 9 điểm tự quyết ("Giữ cả chín"), gồm việc admin mở cũng tính là board có người mở. Danh sách ở file chiến dịch |
 | 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE, một canvas cho cả 228 và 018. GATE 2 tự duyệt theo quyền uỷ của chiến dịch; xem "Quyết ở GATE 2" |
 | 3 Khoá e2e | 2027-01-01 | Agent `e2e-writer`: 25 test AC-11 – AC-14, đỏ cả 25 vì chưa có tính năng. Orchestrator đọc hết, thêm `boards.paused` vào response giả. Khoá lại e2e 224, 225, 226, chỉ thêm `nav-data` vào danh sách menu. GATE 3 tự duyệt theo quyền uỷ |
+| 4 Implement | 2027-01-01 | Agent `implementer`. Trang, báo board được mở, dòng ở Cần xử lý và Tốc độ, hộp gỡ có tên member. Trần bundle: admin 215, identity 181, operations 227 |
+| 5b Dùng thử | 2027-01-01 | `user-tester` vai admin: trả lời được câu về dung lượng ngay ở tiêu đề, tạm dừng và quét lại được, không kẹt. Còn để user chọn: thứ lớn nhất có thể tên là "Khác"; "Chưa thấy bản sao lưu nào" viết mờ, không có lối đi tiếp |
+| 5c Soát màn thật | 2027-01-01 | Designer soát: đạt, không có `phải sửa`, 92 ảnh. Đã sửa 4 trong 5 `nên sửa`; còn thứ tự nút ở hộp Gỡ board ngược với hộp Tạm dừng (có từ 120a) |
+| 6 Review | 2027-01-01 | Độc lập: agent `reviewer`, lượt 1 APPROVE, 4 should-fix, 8 nit; đã sửa hết trừ một nit (đọc số liệu hai lần khi mở lại trang từ cache). E2e 018, 228 siết thêm ba chỗ (một đoạn xanh giả, hai câu kết quả) và khoá lại |

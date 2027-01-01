@@ -30,6 +30,8 @@ export function BoardScanDialog({ action, seq, name, scan, onClose, onDone }: Bo
   const [error, setError] = useState<BoardScanErrorCode | null>(null);
   const inFlight = useRef(false);
   const mutation = useMutation({
+    // Mất mạng thì báo lỗi ngay, không để TanStack treo hộp rồi tự gửi lại.
+    networkMode: "always",
     mutationFn: async () => {
       const result = await putBoardScan(seq, action === "pause");
       if (result.kind === "ok") await onDone(result.scan);

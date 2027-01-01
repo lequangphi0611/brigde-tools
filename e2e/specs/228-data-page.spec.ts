@@ -291,7 +291,7 @@ test("AC-11 Trang Dữ liệu: đang tải, tải lỗi rồi Thử lại, quay 
 
   const before = reads;
   await page.evaluate(async () => {
-    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     window.dispatchEvent(new Event("focus"));
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });

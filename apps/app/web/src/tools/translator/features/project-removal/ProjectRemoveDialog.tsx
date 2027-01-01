@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Dialog } from "../../../../shared/ui/Dialog.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
+import type { ScanState } from "../../shared/board-scan.ts";
 import type { CopyRole } from "../../shared/github-hint.ts";
 import { removalCopy } from "./project-removal-copy.ts";
 import { refreshOnClose, removeDialogView, type ProjectRemoved } from "./project-removal-logic.ts";
@@ -15,6 +16,8 @@ interface ProjectRemoveDialogProps {
   readonly role: CopyRole;
   /** Tên member có quyền xem, khi nơi mở biết (228). */
   readonly memberNames?: readonly string[];
+  /** Trạng thái quét của board, khi nơi mở biết (018): đang tạm dừng thì không gợi ý Tạm dừng quét. */
+  readonly scanState?: ScanState | undefined;
   /** Đóng không gỡ (Huỷ/Đóng/Escape). `refresh`: board đã không còn (xem trước 404 hoặc gỡ trả `project_not_found`), nơi mở nên làm mới. */
   readonly onClose: (refresh: boolean) => void;
   /**
@@ -28,11 +31,11 @@ interface ProjectRemoveDialogProps {
  * Hộp xác nhận gỡ board (120a UI-3), chung admin (`/admin/projects`) và member (đầu Backlog). Mỗi lần mở đọc mới xem trước; chỉ có
  * nút gỡ khi đã thấy số liệu; focus đầu ở nút Huỷ; cha trả focus khi đóng. Đang gỡ thì không đóng được.
  */
-export function ProjectRemoveDialog({ seq, name, role, memberNames, onClose, onRemoved }: ProjectRemoveDialogProps) {
+export function ProjectRemoveDialog({ seq, name, role, memberNames, scanState, onClose, onRemoved }: ProjectRemoveDialogProps) {
   const removal = useProjectRemoval(seq, onRemoved);
   const headingId = useId();
   const bodyId = useId();
-  const view = removeDialogView({ name, role, preview: removal.preview, removeError: removal.removeError, memberNames });
+  const view = removeDialogView({ name, role, preview: removal.preview, removeError: removal.removeError, memberNames, scanState });
   const actions = useRef<HTMLDivElement>(null);
   // Nút gỡ khoá lúc đang gửi nên mất focus: gỡ lỗi thì trả focus về nút còn bấm được đầu tiên (xác nhận, hoặc "Đóng").
   const failed = removal.removeError !== null && !removal.removing;

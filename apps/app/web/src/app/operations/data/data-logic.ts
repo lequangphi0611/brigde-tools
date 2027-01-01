@@ -17,8 +17,9 @@ const rounded = (n: number): string => (n < 10 ? numbers : whole).format(n);
 /** Từ 10 trở lên là số nguyên, dưới 10 một số lẻ; dưới 1 MB ghi KB. Dấu âm do câu nói lo. */
 export function sizeText(bytes: number): string {
   const n = Math.abs(bytes);
-  if (n < MB) return `${rounded(n / KB)} KB`;
-  return n < GB ? `${rounded(n / MB)} MB` : `${rounded(n / GB)} GB`;
+  // Xét đơn vị trên số đã làm tròn: sát ranh giới thì lên đơn vị trên, không ghi "1.024 KB".
+  if (n < MB && Math.round(n / KB) < 1024) return `${rounded(n / KB)} KB`;
+  return n < GB && Math.round(n / MB) < 1024 ? `${rounded(n / MB)} MB` : `${rounded(n / GB)} GB`;
 }
 
 /** Ổ dưới mốc thì không làm tròn lên tới mốc: 4,99 GB ghi "5 GB" là trái câu. */
@@ -137,6 +138,9 @@ export interface BoardResult {
 /** Câu kết quả hiện ở khối nào: khối tạm dừng hết board thì chuyển lên khối board không ai mở. */
 export const resultFor = (result: BoardResult | null, area: BoardArea, pausedCount: number): BoardResult | null =>
   result !== null && (pausedCount === 0 ? "idle" : result.area) === area ? result : null;
+
+/** Câu dẫn nói app không lấy nội dung mới: sai khi mọi board trong khối đều đang chờ quét lại. */
+export const showPausedLead = (boards: readonly PausedBoardDto[]): boolean => boards.some((b) => b.scan.state === "paused");
 
 export function pausedRowView(board: PausedBoardDto, now: Date = new Date()) {
   const { state, pausedAt, pausedBy } = board.scan;

@@ -1,3 +1,4 @@
+import type { ScanState } from "../../shared/board-scan.ts";
 import type { CopyRole } from "../../shared/github-hint.ts";
 import { removalCopy } from "./project-removal-copy.ts";
 
@@ -78,7 +79,7 @@ export interface RemoveDialogView {
   /** Chỉ admin có số. */
   readonly members: RemoveDialogItem | null;
   readonly irreversible: boolean;
-  /** Câu dẫn sang Tạm dừng quét, chỉ admin. */
+  /** Câu dẫn sang Tạm dừng quét, chỉ admin, khi board chưa tạm dừng. */
   readonly pauseHint: string | null;
   readonly canSubmit: boolean;
   readonly cancelLabel: string;
@@ -95,8 +96,9 @@ export function removeDialogView(input: {
   readonly preview: RemovalPreview | null;
   readonly removeError: RemoveErrorCode | null;
   readonly memberNames?: readonly string[] | undefined;
+  readonly scanState?: ScanState | undefined;
 }): RemoveDialogView {
-  const { name, role, preview, removeError, memberNames } = input;
+  const { name, role, preview, removeError, memberNames, scanState } = input;
   const base = {
     reason: null,
     body: null,
@@ -135,7 +137,7 @@ export function removeDialogView(input: {
         keep: { count: preview.keep, text: removalCopy.keep(preview.keep) },
         members: role === "admin" && preview.memberCount !== null ? { count: preview.memberCount, text: removalCopy.members(preview.memberCount, memberNames) } : null,
         irreversible: true,
-        pauseHint: role === "admin" ? removalCopy.pauseHint : null,
+        pauseHint: role === "admin" && scanState !== "paused" ? removalCopy.pauseHint : null,
         canSubmit: !final,
         cancelLabel: final ? removalCopy.close : removalCopy.cancel,
         error: removeError === null ? null : { code: removeError, text: removeErrorCopy(removeError, role) },

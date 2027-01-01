@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { catchingSeqs, dialogView, putResultOf, scanChanges } from "./board-scan-logic.ts";
+import { catchingSeqs, dialogView, putResultOf, scanChanges, stillReported, unreported } from "./board-scan-logic.ts";
+import { scanCopy } from "./board-scan-copy.ts";
 
 const PAUSED_AT = new Date(2026, 8, 12, 14, 20).toISOString();
 const now = new Date(2026, 8, 20, 17, 20);
@@ -64,4 +65,17 @@ describe("theo dõi quét bù", () => {
       { seq: 9, state: "removed" },
     ]);
   });
+});
+
+it("board đã báo thì thôi hỏi, kể cả khi trang đọc lại lỗi nên còn ghi đang chờ; rời khối rồi thì quên", () => {
+  expect(unreported([2, 3], [2])).toEqual([3]);
+  expect(unreported([2], [2])).toEqual([]);
+  const reported = [2];
+  expect(stillReported(reported, [2, 3])).toBe(reported);
+  expect(stillReported(reported, [3])).toEqual([]);
+});
+
+it("câu quét bù xong nêu đủ tên khi nhiều board xong cùng nhịp", () => {
+  expect(scanCopy.caughtUp(["B2"])).toBe("App đã quét lại board B2. Bản dịch bù sẽ về dần.");
+  expect(scanCopy.caughtUp(["B2", "B3"])).toBe("App đã quét lại 2 board: B2, B3. Bản dịch bù sẽ về dần.");
 });

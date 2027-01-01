@@ -82,6 +82,7 @@ export function DataPage() {
               name={boardName(dialog.board)}
               role="admin"
               memberNames={dialog.board.members}
+              scanState={"scan" in dialog.board ? dialog.board.scan.state : "on"}
               onClose={(refresh) => actions.close(dialog, refresh)}
               onRemoved={(removed) => actions.removed(dialog, removed)}
             />

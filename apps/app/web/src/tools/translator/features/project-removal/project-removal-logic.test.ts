@@ -8,6 +8,7 @@ import {
   removeResultOf,
   type RemovalPreview,
 } from "./project-removal-logic.ts";
+import { removalCopy } from "./project-removal-copy.ts";
 
 const NAME = "Bảng thứ hai";
 /** Copy member không có lệnh vận hành, số member, link mời có board (spec 120a, e2e AC-5/AC-6). */
@@ -149,4 +150,10 @@ it("228: tên member khi khớp số, câu dẫn sang Tạm dừng chỉ cho adm
   expect(view("admin", ["a"]).members?.text).toBe("2 member mất quyền xem board này.");
   expect(view("admin").pauseHint).toBe("Chỉ muốn app thôi tốn lượt dịch thì dùng Tạm dừng quét.");
   expect(view("member").pauseHint).toBeNull();
+});
+
+it("018: board đang tạm dừng thì không gợi ý Tạm dừng quét; đang chờ quét lại thì vẫn gợi ý", () => {
+  const preview = { kind: "ready", purge: 1, keep: 0, memberCount: 0 } as const;
+  const hint = (scanState: "on" | "paused" | "catching_up") => removeDialogView({ name: "B", role: "admin", preview, removeError: null, scanState }).pauseHint;
+  expect([hint("on"), hint("catching_up"), hint("paused")]).toEqual([removalCopy.pauseHint, removalCopy.pauseHint, null]);
 });

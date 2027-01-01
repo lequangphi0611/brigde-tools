@@ -313,6 +313,12 @@ Nhận các đề xuất 1–5. Không làm đề xuất 6 (trang Thêm project)
 - Trang Tình trạng: `data-scan` là thuộc tính của `status-poll-project`. Lúc `catching_up`: "Chờ quét lại. Nội dung là của 12/09 14:20".
 - Dòng ở Inbox, Backlog lúc `catching_up` không có link cho admin.
 
+### Chốt thêm sau review
+- Issue đã được tải nội dung mới hơn lúc tạm dừng thì thân câu là "Board của issue này tạm dừng quét từ 12/09 14:20. Nội dung đã được tải lại sau đó, nhưng thay đổi mới hơn thì chưa tự về."
+- Nhiều board quét bù xong cùng lúc: "App đã quét lại 2 board: B2, B3. Bản dịch bù sẽ về dần." Câu này có cả ở trang Project.
+- Khối "Board đang tạm dừng quét" chỉ còn board chờ quét lại thì bỏ câu dẫn.
+- Hộp Gỡ của board đang tạm dừng không gợi ý Tạm dừng quét.
+
 ## Hiệu năng
 - Cỡ dữ liệu thật và trần: như board đang quét. Dịch bù không có trần: board dừng ba tháng có thể ra vài trăm job, xếp sau mọi việc khác.
 - Gọi GitHub: tạm dừng bớt đúng phần của board đó. Vòng quét bù như một vòng quét thường, lấy chi tiết của mọi issue đã đổi trong một lượt; GitHub lỗi giữa chừng thì làm lại cả lượt ở vòng sau.
@@ -349,3 +355,7 @@ Không.
 | User duyệt | 2027-01-01 | User giữ cả 10 điểm tự quyết ("Giữ cả mười"). Danh sách ở file chiến dịch |
 | 2 Design | 2027-01-01 | Agent `designer`, canvas https://claude.ai/artifact/DJ2p2kp4NLpAjqs58aUuuE, một canvas cho cả 228 và 018. GATE 2 tự duyệt theo quyền uỷ của chiến dịch; xem "Quyết ở GATE 2" |
 | 3 Khoá e2e | 2027-01-01 | Agent `e2e-writer`: 18 test AC-13 – AC-15, đỏ cả 18 vì chưa có tính năng. Khoá lại e2e 120a, chỉ đổi câu đầu danh sách ở trang Project (câu cũ nói mọi board "đang quét", nay sai). GATE 3 tự duyệt theo quyền uỷ |
+| 4 Implement | 2027-01-01 | Agent `implementer` (hai lượt: trang Project và các màn đọc; khối ở trang Dữ liệu) |
+| 5b Dùng thử | 2027-01-01 | `user-tester` vai member: lấy được nội dung mới của một issue board tạm dừng, 8 thao tác, không kẹt. Tìm ra câu sai sau khi tải rồi mở lại trang; đã sửa (xem "Chốt thêm sau review"). Vai admin: xem 228 |
+| 5c Soát màn thật | 2027-01-01 | Designer soát: đạt, không có `phải sửa` (chung với 228). Đã sửa: câu đang giữ ở Hàng đợi, màu câu lỗi tải, trang Project màn hẹp và câu kết quả |
+| 6 Review | 2027-01-01 | Độc lập: agent `reviewer`, lượt 1 APPROVE, 4 should-fix, 8 nit; đã sửa hết trừ một nit (đọc số liệu hai lần khi mở lại trang từ cache). E2e 018, 228 siết thêm ba chỗ (một đoạn xanh giả, hai câu kết quả) và khoá lại |

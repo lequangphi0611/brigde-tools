@@ -407,6 +407,10 @@ test("AC-13 Gỡ board đang tạm dừng ngay ở khối", async ({ page, harne
   await expect(page.getByTestId("project-remove-confirm")).toHaveCount(0, T10);
   await expect(pausedRow(page, 2)).toHaveCount(0, T10);
   await expect(page.getByTestId("data-paused")).toHaveCount(0);
+  const removed = page.getByTestId("data-removed");
+  await expect(removed).toContainText(`Đã gỡ board ${TITLE_2}: xoá 1 issue`);
+  await expect(removed).toHaveAttribute("role", "status");
+  await expect(sectionHeading(page, IDLE_HEADING)).toBeFocused();
   expect(await scanStateOf(page, 2)).toBeNull();
 });
 
@@ -503,6 +507,7 @@ test("AC-14 Trang Project", async ({ page, harness }) => {
 
   await harness.runPoll();
   await expect(row.getByTestId("admin-project-scan")).toHaveCount(0, T30);
+  await expect(result).toHaveText(CAUGHT_UP(TITLE_1));
   await expect(row.getByTestId("admin-project-pause")).toBeVisible();
   expect(await isSameDocument(page)).toBe(true);
 });

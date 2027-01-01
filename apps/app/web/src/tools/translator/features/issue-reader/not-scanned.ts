@@ -14,15 +14,17 @@ export interface NotScannedText {
  * Hộp của issue không còn board nào đang quét (018 AC-15). `loadedAt`: lúc "Tải nội dung mới" thành công trong lượt xem này
  * (API không lưu mốc, mở lại trang thì về câu "có thể đã cũ").
  */
-export function notScannedText(since: string, loadedAt: string | null, now: Date = new Date()): NotScannedText {
+export function notScannedText(since: string, loadedAt: string | null, ghUpdatedAt: string, now: Date = new Date()): NotScannedText {
   if (loadedAt !== null) {
     return {
       title: `Đã tải nội dung mới nhất từ GitHub lúc ${formatClockTime(loadedAt)}`,
       body: "Board của issue này vẫn tạm dừng quét, nên thay đổi sau lúc này không tự về.",
     };
   }
-  return {
-    title: "Nội dung có thể đã cũ",
-    body: `Board của issue này tạm dừng quét từ ${scanDayTime(since, now)}. Nội dung và trạng thái đóng, mở là của lúc đó.`,
-  };
+  // GitHub ghi issue đổi sau lúc dừng mà app đã có bản đó: đã có người tải nội dung mới hơn.
+  const rest =
+    Date.parse(ghUpdatedAt) > Date.parse(since)
+      ? "Nội dung đã được tải lại sau đó, nhưng thay đổi mới hơn thì chưa tự về."
+      : "Nội dung và trạng thái đóng, mở là của lúc đó.";
+  return { title: "Nội dung có thể đã cũ", body: `Board của issue này tạm dừng quét từ ${scanDayTime(since, now)}. ${rest}` };
 }

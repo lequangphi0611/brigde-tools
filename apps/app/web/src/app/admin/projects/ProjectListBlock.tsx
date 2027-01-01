@@ -8,7 +8,9 @@ import { BoardScanDialog, catchingSeqs, SCAN_WATCH_MS, scanChanges, scanCopy, ty
 import { isScanOff, SCAN_BADGE, scanDayTime, type BoardScanDto } from "../../../tools/translator/shared/board-scan.ts";
 import { CloseRuleDialog, closeRuleCopy } from "../../../tools/translator/features/close-rule/index.ts";
 import { ProjectRemoveDialog, type ProjectRemoved } from "../../../tools/translator/features/project-removal/index.ts";
+import { focusDecision } from "./focus-decision.ts";
 import { listCopy, restrictedDefault } from "./project-list-copy.ts";
+import { ResultLine } from "../../../shared/ui/ResultLine.tsx";
 import {
   addedByView,
   markNewSeqs,
@@ -64,10 +66,8 @@ export function ProjectListBlock() {
     if (data === undefined) return;
     const done = scanChanges(watched.current, data.projects).filter((c) => c.state === "on");
     watched.current = catchingSeqs(data.projects);
-    for (const { seq } of done) {
-      const row = data.projects.find((p) => p.seq === seq);
-      if (row !== undefined) setScanResult(scanCopy.caughtUp(projectName(row)));
-    }
+    const names = done.flatMap(({ seq }) => data.projects.filter((p) => p.seq === seq).map(projectName));
+    if (names.length > 0) setScanResult(scanCopy.caughtUp(names));
   }, [data]);
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -76,17 +76,28 @@ export function ProjectListBlock() {
   const now = new Date();
 
   // Focus sau khi hộp đã rời DOM (hộp modal làm phần còn lại của trang inert khi còn mở).
+  // Nút Tạm dừng / Quét lại chỉ có sau khi hàng được vẽ lại theo trạng thái mới nên có thể phải đợi lần dữ liệu sau.
+  const waited = useRef<FocusTarget | null>(null);
   useEffect(() => {
     if (focus === null) return;
     const target =
       focus.to === "heading"
         ? null
         : sectionRef.current?.querySelector<HTMLElement>(`[data-testid="admin-project-row"][data-seq="${focus.seq}"] [data-testid="admin-project-${focus.to}"]`);
-    // Nút Tạm dừng / Quét lại chỉ có sau khi hàng được vẽ lại theo trạng thái mới: hàng còn mà nút chưa có thì đợi lần dữ liệu sau.
-    if (focus.to !== "heading" && target === null && data?.projects.some((p) => p.seq === focus.seq) === true) return;
-    (target ?? headingRef.current)?.focus();
+    const decision = focusDecision({
+      found: target != null,
+      rowExists: focus.to !== "heading" && data?.projects.some((p) => p.seq === focus.seq) === true,
+      failed: query.isError,
+      waited: waited.current === focus,
+      focusFree: document.activeElement === null || document.activeElement === document.body,
+    });
+    if (decision === "wait") {
+      waited.current = focus;
+      return;
+    }
+    if (decision !== "drop") (decision === "target" ? target : headingRef.current)?.focus();
     setFocus(null);
-  }, [focus, data]);
+  }, [focus, data, query.isError]);
 
   const refresh = (): void => void client.invalidateQueries({ queryKey: projectManageQueryKey, exact: true });
 
@@ -100,14 +111,8 @@ export function ProjectListBlock() {
           <p className={`${styles.muted} t-meta`} data-testid="admin-projects-restricted-help">{`${listCopy.restrictedHelp} ${restrictedDefault}`}</p>
         </details>
       ) : null}
-      {removed !== null ? (
-        <p className={`${styles.muted} t-meta`} role="status" data-testid="admin-projects-removed">
-          {listCopy.removed(removed.name, removed.result.purgedIssues, removed.result.keptIssues)}
-        </p>
-      ) : null}
-      {scanResult !== null ? (
-        <p className={`${styles.muted} t-meta`} role="status" data-testid="admin-projects-scan-result">{scanResult}</p>
-      ) : null}
+      {removed !== null ? <ResultLine testId="admin-projects-removed">{listCopy.removed(removed.name, removed.result.purgedIssues, removed.result.keptIssues)}</ResultLine> : null}
+      {scanResult !== null ? <ResultLine testId="admin-projects-scan-result">{scanResult}</ResultLine> : null}
       {state === "loading" ? (
         <p className={`${styles.muted} t-meta`} role="status" aria-busy="true" data-testid="admin-projects-loading">{listCopy.loading}</p>
       ) : null}
@@ -271,7 +276,7 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onSc
             <Button variant="ghost" flush="start" data-testid="admin-project-pause" aria-label={scanCopy.pauseLabel(name)} onClick={() => onScan("pause")}>{scanCopy.pause}</Button>
           )}
           {actions.remove ? <Button data-testid="admin-project-remove" aria-label={listCopy.removeLabel(name)} onClick={onOpen}>{listCopy.remove}</Button> : null}
-          {dialogOpen ? <ProjectRemoveDialog seq={row.seq} name={name} role="admin" onClose={onClose} onRemoved={onRemoved} /> : null}
+          {dialogOpen ? <ProjectRemoveDialog seq={row.seq} name={name} role="admin" scanState={row.scan?.state} onClose={onClose} onRemoved={onRemoved} /> : null}
           {actions.configNote ? <p className={`${styles.muted} t-meta`} data-testid="admin-project-config-note">{listCopy.configNote}</p> : null}
         </div>
       </td>

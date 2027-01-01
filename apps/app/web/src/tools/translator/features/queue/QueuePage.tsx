@@ -49,7 +49,7 @@ export function QueuePage() {
     actions.retry.mutate(row.jobId, { onError: () => setRowError({ jobId: row.jobId, kind: "retry" }) });
   };
 
-  const renderGroup = (group: QueueJobState, rows: readonly QueueRowDto[]): ReactNode => {
+  const renderGroup = (group: QueueJobState, rows: readonly QueueRowDto[], footer: ReactNode = null): ReactNode => {
     const headingId = `queue-heading-${group}`;
     const List = group === "waiting" ? "ol" : "ul";
     return (
@@ -89,6 +89,7 @@ export function QueuePage() {
             ))}
           </List>
         )}
+        {footer}
       </section>
     );
   };
@@ -135,12 +136,12 @@ interface QueueBodyProps {
   readonly data: QueueDto;
   readonly refreshError: boolean;
   readonly pauseFailed: boolean;
-  readonly renderGroup: (group: QueueJobState, rows: readonly QueueRowDto[]) => ReactNode;
+  readonly renderGroup: (group: QueueJobState, rows: readonly QueueRowDto[], footer?: ReactNode) => ReactNode;
 }
 
 function QueueBody({ data, refreshError, pauseFailed, renderGroup }: QueueBodyProps) {
   const held = heldLine(data.held);
-  const heldNote = held !== null ? <p className={`${styles.note} t-meta`} data-testid="queue-held">{held}</p> : null;
+  const heldNote = (className: string | undefined) => (held !== null ? <p className={`${className} t-meta`} data-testid="queue-held">{held}</p> : null);
   return (
     <>
       {refreshError ? (
@@ -169,13 +170,12 @@ function QueueBody({ data, refreshError, pauseFailed, renderGroup }: QueueBodyPr
             <p className="t-body-strong">Hàng đợi trống.</p>
             <p className={`${styles.note} t-meta`}>Nội dung mới hoặc đã sửa trên board sẽ được xếp vào đây để dịch.</p>
           </div>
-          {heldNote}
+          {heldNote(styles.note)}
         </>
       ) : (
         <>
           {renderGroup("running", data.running)}
-          {renderGroup("waiting", data.waiting)}
-          {heldNote}
+          {renderGroup("waiting", data.waiting, heldNote(styles.held))}
           {renderGroup("failed", data.failed)}
         </>
       )}

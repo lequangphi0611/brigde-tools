@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DataOverviewDto, IdleBoardDto, PausedBoardDto } from "./api.ts";
-import { boardName, emptyIdle, growthText, idleRowView, isJapanese, kindRows, noteText, pausedRowView, resultFor, sizeText, summaryText } from "./data-logic.ts";
+import { boardName, emptyIdle, growthText, idleRowView, isJapanese, kindRows, noteText, pausedRowView, resultFor, showPausedLead, sizeText, summaryText } from "./data-logic.ts";
 
 const KB = 1024;
 const MB = KB ** 2;
@@ -27,6 +27,10 @@ describe("sizeText", () => {
   it("dưới 10 một số lẻ, từ 10 số nguyên, dưới 1 MB ghi KB", () => {
     expect([sizeText(6.23 * MB), sizeText(30 * MB), sizeText(104.76 * MB), sizeText(4.2 * GB), sizeText(512 * KB), sizeText(-2.3 * MB)]).toEqual(["6,2 MB", "30 MB", "105 MB", "4,2 GB", "512 KB", "2,3 MB"]);
   });
+});
+
+it("sizeText sát ranh giới thì lên đơn vị trên", () => {
+  expect([sizeText(MB - 1), sizeText(MB - 600), sizeText(GB - 1), sizeText(1023 * KB)]).toEqual(["1 MB", "1.023 KB", "1 GB", "1.023 KB"]);
 });
 
 describe("câu đầu trang", () => {
@@ -111,6 +115,11 @@ describe("board đang tạm dừng quét (018)", () => {
     expect(pausedRowView(paused({ state: "paused", pausedAt: at, pausedBy: "quan-tri" }), now)).toMatchObject({ state: "paused", since: "từ 14:20 ngày 12/09, quan-tri bấm", issues: "148 issue", members: "Chỉ admin" });
     expect(pausedRowView(paused({ state: "paused", pausedAt: at, pausedBy: null }), now).since).toBe("từ 14:20 ngày 12/09");
     expect(pausedRowView(paused({ state: "catching_up", pausedAt: at, pausedBy: "quan-tri" }), now)).toMatchObject({ state: "catching_up", since: null });
+  });
+  it("câu dẫn chỉ khi còn board tạm dừng", () => {
+    const catching = paused({ state: "catching_up", pausedAt: at, pausedBy: null });
+    expect(showPausedLead([catching])).toBe(false);
+    expect(showPausedLead([catching, paused({ state: "paused", pausedAt: at, pausedBy: null })])).toBe(true);
   });
   it("câu kết quả ở khối tạm dừng, khối hết board thì lên khối không ai mở", () => {
     const result = { kind: "scan", area: "paused", text: "x" } as const;

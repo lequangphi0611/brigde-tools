@@ -9,7 +9,7 @@ import type { PausedBoardDto } from "./api.ts";
 import { BoardNameCell, Cell, RemoveOrNote, ResultLine } from "./BoardCells.tsx";
 import styles from "./Data.module.css";
 import { dataCopy } from "./data-copy.ts";
-import { pausedRowView, type BoardResult } from "./data-logic.ts";
+import { pausedRowView, showPausedLead, type BoardResult } from "./data-logic.ts";
 
 const copy = dataCopy.paused;
 const columns = dataCopy.idle.columns;
@@ -30,7 +30,7 @@ export function PausedBlock({ boards, headingRef, result, onScan, onRemove }: Pa
         {copy.title}
       </h2>
       <ResultLine result={result} />
-      <p className={`${ops.sub} t-body`}>{copy.lead}</p>
+      {showPausedLead(boards) ? <p className={`${ops.sub} t-body`}>{copy.lead}</p> : null}
       <table className={`${ops.table} ${ops.stack}`} data-testid="data-paused">
         <thead>
           <tr className="t-label">

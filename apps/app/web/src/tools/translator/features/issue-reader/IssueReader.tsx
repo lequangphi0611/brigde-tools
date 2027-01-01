@@ -341,7 +341,7 @@ export function IssueReader({ issueId, frame, notFoundAction, issueLink, initial
         </Notice>
       ) : null}
 
-      {typeof issue.notScannedSince === "string" ? <NotScannedNote key={issueId} issueId={issueId} since={issue.notScannedSince} /> : null}
+      {typeof issue.notScannedSince === "string" ? <NotScannedNote key={issueId} issueId={issueId} since={issue.notScannedSince} ghUpdatedAt={issue.ghUpdatedAt} /> : null}
 
       {!issue.listening ? (
         <UnlistenedNotice canTranslateNow={showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />

@@ -11,6 +11,8 @@ export function useLoadNew(issueId: string) {
   const inFlight = useRef(false);
   const [loadedAt, setLoadedAt] = useState<string | null>(null);
   const mutation = useMutation({
+    // Mất mạng thì báo lỗi ngay, không để TanStack treo rồi tự gửi lại.
+    networkMode: "always",
     mutationFn: () => postLoadNew(issueId),
     onSuccess: async () => {
       await Promise.all(

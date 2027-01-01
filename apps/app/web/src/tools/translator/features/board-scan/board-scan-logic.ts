@@ -74,5 +74,14 @@ export function scanChanges(watched: readonly number[], rows: readonly ScanRow[]
   });
 }
 
+/** Board còn phải hỏi: đang chờ quét bù trên màn mà chưa báo đổi. */
+export const unreported = (catching: readonly number[], reported: readonly number[]): readonly number[] => catching.filter((seq) => !reported.includes(seq));
+
+/** Board đã báo mà còn trên màn ở trạng thái chờ; giữ nguyên mảng khi không đổi (khỏi vẽ lại). */
+export function stillReported(reported: readonly number[], catching: readonly number[]): readonly number[] {
+  const kept = reported.filter((seq) => catching.includes(seq));
+  return kept.length === reported.length ? reported : kept;
+}
+
 /** Nhịp hỏi lại khi còn board chờ quét bù: quét bù thường xong sau vài giây tới vài phút. */
 export const SCAN_WATCH_MS = 3000;

@@ -26,7 +26,8 @@ export const scanCopy = {
   notFound: "Board này không còn trong app. Hãy tải lại trang.",
   pausedDone: (name: string): string => `Đã tạm dừng quét board ${name}.`,
   resumedDone: (name: string): string => `Đã bật quét lại board ${name}. App đang chờ lượt quét tới.`,
-  caughtUp: (name: string): string => `App đã quét lại board ${name}. Bản dịch bù sẽ về dần.`,
+  caughtUp: (names: readonly string[]): string =>
+    `App đã quét lại ${names.length === 1 ? `board ${names[0]}` : `${names.length} board: ${names.join(", ")}`}. Bản dịch bù sẽ về dần.`,
   /** "từ 14:20 ngày 12/09, quan-tri bấm" (trang Dữ liệu) hay "từ 12/09 14:20, quan-tri bấm" (trang Project); tài khoản không còn thì bỏ vế sau. */
   since: (time: string, pausedBy: string | null): string => (pausedBy === null ? `từ ${time}` : `từ ${time}, ${pausedBy} bấm`),
   /** Câu lúc chờ quét lại = `before` + link "trang Tình trạng" (`/status`) + `after`. */

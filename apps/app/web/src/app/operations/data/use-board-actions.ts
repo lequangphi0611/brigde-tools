@@ -35,7 +35,7 @@ export function useBoardActions(reload: () => Promise<Reloaded>, dataUpdatedAt: 
   const [result, setResult] = useState<BoardResult | null>(null);
   const [pending, setPending] = useState<(Outcome & { readonly stamp: number }) | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  const opener = useRef<{ readonly button: HTMLElement; readonly area: BoardArea } | null>(null);
   const idleHeading = useRef<HTMLHeadingElement>(null);
   const pausedHeading = useRef<HTMLHeadingElement>(null);
 
@@ -64,14 +64,17 @@ export function useBoardActions(reload: () => Promise<Reloaded>, dataUpdatedAt: 
 
   // Hộp đóng rồi nút đã mở nó mới nhận focus được (hộp modal làm phần còn lại inert).
   useEffect(() => {
-    if (dialog !== null) return;
-    opener.current?.focus();
+    if (dialog !== null || opener.current === null) return;
+    const { button, area } = opener.current;
     opener.current = null;
+    // Hàng đã rời bảng lúc hộp đang mở (quét bù xong, gỡ ở nơi khác): nút không còn, về tiêu đề khối.
+    if (button.isConnected) button.focus();
+    else setFocus({ to: "heading", area });
   }, [dialog]);
 
   const open = (next: BoardDialog, from: HTMLElement): void => {
     setResult(null);
-    opener.current = from;
+    opener.current = { button: from, area: next.area };
     setDialog(next);
   };
   /** Đóng hộp mà thao tác xong hay board đã mất: không trả focus về nút cũ. */
@@ -110,9 +113,8 @@ export function useBoardActions(reload: () => Promise<Reloaded>, dataUpdatedAt: 
       const done = changes.filter((c) => c.state === "on").flatMap((c) => paused.find((b) => b.seq === c.seq) ?? []);
       const focused = pausedRowSeq();
       const lost = changes.some((c) => c.seq === focused && (c.state === "on" || c.state === "removed"));
-      const last = done.at(-1);
       void settle({
-        result: last === undefined ? null : { kind: "scan", area: "paused", text: scanCopy.caughtUp(boardName(last)) },
+        result: done.length === 0 ? null : { kind: "scan", area: "paused", text: scanCopy.caughtUp(done.map(boardName)) },
         focus: lost ? { to: "heading", area: "paused" } : null,
       });
     },

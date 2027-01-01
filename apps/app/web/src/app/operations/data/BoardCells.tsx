@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { IconCheck } from "../../../shared/ui/Icons.tsx";
+import { ResultLine as Line } from "../../../shared/ui/ResultLine.tsx";
 import ops from "../Operations.module.css";
-import styles from "./Data.module.css";
 import { dataCopy } from "./data-copy.ts";
 import { isJapanese, type BoardResult } from "./data-logic.ts";
 
@@ -52,10 +51,5 @@ export function RemoveOrNote({ removable, testId, label, onRemove }: RemoveOrNot
 }
 
 export function ResultLine({ result }: { readonly result: BoardResult | null }) {
-  return result === null ? null : (
-    <p className={`${styles.result} t-body`} role="status" data-testid={result.kind === "removed" ? "data-removed" : "data-scan-result"}>
-      <IconCheck />
-      <span>{result.text}</span>
-    </p>
-  );
+  return result === null ? null : <Line testId={result.kind === "removed" ? "data-removed" : "data-scan-result"}>{result.text}</Line>;
 }
