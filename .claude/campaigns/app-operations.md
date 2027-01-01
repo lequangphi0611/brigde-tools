@@ -54,7 +54,7 @@ Mọi mục chạy bằng `/feature <số>`.
 ## Hẹn kế
 Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
 
-Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành) ở `claude/relaxed-mayer-fk50bu`, **chưa** đưa về nhánh chung và chưa ghi vào mô tả PR #60: chờ user trả lời. Phải đưa về trước khi merge.
+Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã đưa về nhánh chung và ghi vào mô tả PR #60 (user đồng ý 2027-01-01). Còn chờ user merge và deploy.
 
 Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; 234b dùng 0064, migration mới lấy từ 0065.
 
