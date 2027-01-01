@@ -1,9 +1,9 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã xong mọi mục, chờ user merge PR #60 và deploy. Đợt 3 đang làm ở nhánh riêng, PR #62: 228b và 018b xong; mục kế là 16 (230b, 231b, duet) và 17 (228f, 018f, Claude Code).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã merge (PR #60, 2027-01-01). Đợt 3 đang làm ở nhánh riêng, PR #63: 228b và 018b xong; mục kế là 16 (230b, 231b, duet) và 17 (228f, 018f, Claude Code).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
-- Nhánh: `claude/great-thompson-r5cdl9` (dựng lại từ `main` sau khi đợt 1 merge) · PR đợt 1: #59 (đã merge) · PR đợt 2: #60 (nháp) · **Đợt 3: nhánh `claude/app-operations-dot-3`, PR #62 (nháp), nền là nhánh trên** để PR #60 chỉ gồm đợt 2. #60 merge rồi thì đổi nền của #62 sang `main` và gộp `main` vào · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
+- Nhánh: **đợt 3: `claude/app-operations-dot-3`, nền là `main`, PR #63 (nháp)**; chỗ nào dưới đây nói "nhánh chung" thì nay là nhánh này. PR #63 thay cho #62, tự đóng khi nhánh nền `claude/great-thompson-r5cdl9` bị xoá · PR đợt 1: #59 (đã merge) · PR đợt 2: #60 (đã merge) · PR: mỗi đợt một PR (user đồng ý 2026-12-29), để CI chạy e2e cho các mục `b` và để deploy sớm. Phiên nào push mục đầu tiên của đợt thì tạo PR theo mẫu của repo. User tự merge.
 - Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi ngoài epic; thêm dependency; tới mục của user hoặc của phiên kia.
 
 ## Hai phiên (quy ước tạm, không chép vào CLAUDE.md, skill hay docs)
@@ -55,9 +55,9 @@ Mọi mục chạy bằng `/feature <số>`.
 ## Hẹn kế
 Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, đã đưa về nhánh chung và cập nhật mô tả PR #60 (user đồng ý 2026-12-31). Lần sau vẫn hỏi lại.
 
-Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã đưa về nhánh chung và ghi vào mô tả PR #60 (user đồng ý 2027-01-01). Còn chờ user merge và deploy.
+Đã gom đợt 2 (`2027-01-01-app-operations`, phát hành), đã vào `main` cùng PR #60 (user đồng ý 2027-01-01).
 
-Trên nhánh đợt 3: phiên duet làm được ngay mục 16, Claude Code làm được ngay mục 17; hai mục không chờ nhau. Trước khi làm phải `git fetch`, xem nhánh chung và `main` có gì mới. Migration mới lấy từ 0067, ADR mới từ 0089.
+Trên nhánh đợt 3: phiên duet làm được ngay mục 16, Claude Code làm được ngay mục 17; hai mục không chờ nhau. Trước khi làm phải `git fetch`, xem nhánh đợt 3 và `main` có gì mới. Migration mới lấy từ 0067, ADR mới từ 0089.
 
 ## Cần user xác nhận cuối chiến dịch
 - Đợt `2027-01-01-app-operations`: orchestrator chọn phát hành; 4 điểm. Không nhắc câu tin thu hồi "không có thông báo nào" (233, chờ user chốt) và dấu ở đầu menu (234).
