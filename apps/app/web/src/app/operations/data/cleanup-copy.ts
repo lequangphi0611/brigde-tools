@@ -104,6 +104,7 @@ export const cleanupCopy = {
     afterTitle: "Cần biết trước",
     after: [
       "App dọn ngay, rồi mỗi ngày một lượt cho tới khi bạn tắt.",
+      "Issue chưa ai đọc cũng bị dọn. Chỉ giữ khi có người tự bấm Đánh dấu chưa đọc.",
       "Cần đọc lại thì mở issue, bấm Tải lại. Bình luận đã bị xoá trên GitHub thì mất hẳn.",
       "Dịch lại thì tốn lượt AI: khi có người tải lại rồi bấm Dịch ngay (key của họ, không có thì key chung), hoặc khi issue được mở lại và app tự dịch (key chung). Đổi quy tắc đóng làm nhiều issue mở lại cùng lúc thì tốn nhất.",
       "File dữ liệu không nhỏ lại ngay, chỗ trống để dành cho dữ liệu mới. Các bản sao lưu đã có vẫn giữ nội dung cũ tới khi bị thay.",

@@ -26,7 +26,7 @@ export function CleanupList({ issues }: { readonly issues: readonly CleanupIssue
 
   return (
     <More summary={copy.summary(countText(issues.length))} testId="cleanup-preview-list">
-      <div ref={top}>
+      <div ref={top} className={`${styles.listTop} ${styles.muted}`}>
         <p className="t-meta">{copy.help}</p>
       </div>
       {shown.pages > 1 ? (
@@ -63,8 +63,8 @@ export function CleanupList({ issues }: { readonly issues: readonly CleanupIssue
                 {issue.repo}#{issue.number}
               </span>
               {issue.askGitHub ? <StatusBadge tone="neutral">{copy.askGitHub}</StatusBadge> : null}
-              <span>{copy.closed(formatDateTime(issue.closedSince).slice(0, 10))}</span>
-              <span>{copy.size(sizeText(issue.bytes))}</span>
+              <span className={styles.date}>{copy.closed(formatDateTime(issue.closedSince).slice(0, 10))}</span>
+              <span className={styles.size}>{copy.size(sizeText(issue.bytes))}</span>
             </span>
           </li>
         ))}

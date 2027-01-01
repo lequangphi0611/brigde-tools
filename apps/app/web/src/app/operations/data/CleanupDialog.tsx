@@ -139,16 +139,17 @@ function PreviewBody({ preview }: { readonly preview: CleanupPreviewDto }) {
   const kept = keptRows(preview);
   return (
     <>
-      <p className="t-body-strong" data-testid="cleanup-preview-summary">
-        {summaryLine(preview)}
+      <p className="t-body" role="status" data-testid="cleanup-preview-summary">
+        {/* Chỉ đậm hai con số: "1.284 issue", "4.180 đoạn". */}
+        {summaryLine(preview).split(/([\d.]+ (?:issue|đoạn))/).map((text, i) => (i % 2 === 1 ? <strong key={i} className="t-body-strong">{text}</strong> : text))}
       </p>
       {ask !== null ? (
-        <p className="t-body" data-testid="cleanup-preview-ask-github">
+        <p className={`${styles.muted} t-body`} data-testid="cleanup-preview-ask-github">
           {ask}
         </p>
       ) : null}
       {noIssues !== null ? (
-        <p className="t-body" data-testid="cleanup-preview-no-issues">
+        <p className={`${styles.muted} t-body`} data-testid="cleanup-preview-no-issues">
           {noIssues}
         </p>
       ) : null}

@@ -347,6 +347,7 @@ Nút còn lại "Huỷ"; đang gửi "Đang lưu…".
 
 **Cần biết trước**
 - "App dọn ngay, rồi mỗi ngày một lượt cho tới khi bạn tắt."
+- "Issue chưa ai đọc cũng bị dọn. Chỉ giữ khi có người tự bấm Đánh dấu chưa đọc."
 - "Cần đọc lại thì mở issue, bấm Tải lại. Bình luận đã bị xoá trên GitHub thì mất hẳn."
 - "Dịch lại thì tốn lượt AI: khi có người tải lại rồi bấm Dịch ngay (key của họ, không có thì key chung), hoặc khi issue được mở lại và app tự dịch (key chung). Đổi quy tắc đóng làm nhiều issue mở lại cùng lúc thì tốn nhất."
 - "File dữ liệu không nhỏ lại ngay, chỗ trống để dành cho dữ liệu mới. Các bản sao lưu đã có vẫn giữ nội dung cũ tới khi bị thay."
@@ -379,7 +380,7 @@ Nút còn lại "Huỷ"; đang gửi "Đang lưu…".
 - "Issue này đóng đã lâu nên app chỉ giữ tiêu đề và link. Bấm Tải lại để lấy mô tả và bình luận từ GitHub."
 - "Tải lại", đang gửi "Đang tải…"
 - Lỗi tạm: "Chưa tải được từ GitHub. Hãy thử lại sau ít phút."
-- `issue_unavailable`: "Không lấy lại được nội dung" / "GitHub không cho đọc issue này nữa: có thể issue đã bị xoá, chuyển sang repo khác, hoặc app mất quyền đọc. App chỉ còn tiêu đề và link." / "Tải lại" (secondary) + link "Mở trên GitHub"
+- `issue_unavailable` (thay dòng "Nội dung đã được dọn…"): "Không lấy lại được nội dung" / "GitHub không cho đọc issue này nữa: có thể issue đã bị xoá, chuyển sang repo khác, hoặc app mất quyền đọc. App chỉ còn tiêu đề và link." / "Tải lại" (secondary) + link "Mở trên GitHub"
 - Tải xong: "Đã tải lại từ GitHub." Issue đóng và `translateNow.count` > 0 thì thêm "Bản dịch cũ không còn; cần tiếng Việt thì bấm Dịch ngay." Sau đó hiện hộp "Đã đóng" và nút Dịch ngay như đang có.
 
 **Trang Lỗi**, mã `cleanup_failed`: "App không dọn được dữ liệu cũ"

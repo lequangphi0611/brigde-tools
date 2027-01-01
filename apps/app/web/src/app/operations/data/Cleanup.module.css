@@ -6,17 +6,20 @@
 .error { margin: 0; color: var(--status-failed); }
 
 .boxTitle, .groupTitle { margin: 0; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-6); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--space-8); padding-top: var(--space-2); }
 .wide { grid-column: 1 / -1; }
 .lines { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
 .kept { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
 .kept li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--border-subtle); }
-.note { display: block; color: var(--ink-muted); }
+.kept li:last-child { border-bottom: 0; }
+.note { display: block; }
+.note, .muted { color: var(--ink-muted); }
+.listTop { scroll-margin-top: var(--space-4); }
 .num { font-variant-numeric: tabular-nums; }
 
 /* Thanh trang và chân hộp dính vào mép của hộp (hộp là vùng cuộn, đệm `--space-6`). */
 .pager { position: sticky; top: calc(-1 * var(--space-6)); z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; background: var(--bg); border-bottom: 1px solid var(--border-subtle); }
-.pager button[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
+.pager button[aria-disabled="true"] { color: var(--ink-muted); background: var(--surface-2); border-color: transparent; cursor: default; }
 .pageOf { white-space: nowrap; }
 .select { composes: compact from "../../../shared/ui/TextControl.module.css"; }
 .issues { list-style: none; margin: 0; padding: 0; }
@@ -28,5 +31,10 @@
 .footerActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 
 @media (max-width: 719px) {
-  .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+}
+/* Ngày đóng và cỡ thẳng cột để lướt dọc mà so. */
+@media (min-width: 720px) {
+  .date { margin-left: auto; }
+  .size { min-width: 88px; text-align: right; font-variant-numeric: tabular-nums; }
 }
