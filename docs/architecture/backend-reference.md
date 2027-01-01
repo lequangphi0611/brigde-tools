@@ -81,7 +81,7 @@ màn Thành viên (033): `/api/admin/members*` (list, `PUT :id/access`, `POST :i
 
 ### `contexts/monitoring/`
 
-context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). (226) `domain/bottleneck.ts` (ngưỡng nghẽn, `isSlowOver`, `isFailedOver`, `windowNow`, `worstWindow`), `application/speed-overview.ts` `GetSpeedOverview` (nơi duy nhất ghép số đo, ngưỡng, sự cố từ `GetOngoingOutages`), `SpeedThresholdSetting` (khoá `monitoring.speedThresholds`), port `TranslateQueue` cài ở composition root bằng `TranslationWorker.queueNow`. (227) `domain/attention.ts` (mức của việc, `isSevereOutage`, `isNoticeDue`), `application/attention.ts` (`GetAttention` gom ba use case đọc, `AttentionBoard` giữ số ở menu 2 phút; app fake không giữ), `application/notify-severe.ts` `NotifySevere` (chạy từ `MeasureMachine.afterBeat`, dòng `[attention]`), port `BackupHealth`, `MachineNotifier` (`machineNotifierOf` ở composition root). (234) `domain/told.ts` (`isAboutOutage`, `isAboutOutageOrLater`, `toldAtOf`: tin nào nói tới sự cố nào, ai đã được báo), ghép vào kết quả ở `readWeek` của `error-overview.ts` nên mọi trang cùng có; port `ToldLog` cài ở composition root bằng `MessageRepository.aboutSince`. Luật L20: chỉ import chính nó và `shared/`
+context NỀN TẢNG Số đo vận hành (220, ADR-0086): `domain/usage.ts` (kiểu, `ActiveUsers` cửa sổ 5 phút trong RAM, `oldestKeptDay`); `application/` (`RecordUsage` không bao giờ ném, port `UsageRepository`, dòng `[usage]`); `infrastructure/sqlite-usage-repository.ts` là nơi duy nhất nhắc bảng `usage_day`, `usage_peak` (0053). (224) `domain/usage-status.ts` (`toolUseState`, `usageGroup`, `parseUsageThresholds`: luật xếp nhóm), `GetUsageOverview`, `UsageThresholdSetting` (khoá `monitoring.usageThresholds`, hỏng thì mặc định), port `AccountDirectory` cài ở composition root (`accountDirectoryOf`). (225) `domain/outage.ts` (`outagesOf`, `outageDuring`, `serviceOfCode`: sự cố hệ ngoài, bảng mã → hệ, khoảng nối), `application/error-overview.ts` (`GetErrorOverview`, `GetPersonErrors`). (226) `domain/bottleneck.ts` (ngưỡng nghẽn, `isSlowOver`, `isFailedOver`, `windowNow`, `worstWindow`), `application/speed-overview.ts` `GetSpeedOverview` (nơi duy nhất ghép số đo, ngưỡng, sự cố từ `GetOngoingOutages`), `SpeedThresholdSetting` (khoá `monitoring.speedThresholds`), port `TranslateQueue` cài ở composition root bằng `TranslationWorker.queueNow`. (227) `domain/attention.ts` (mức của việc, `isSevereOutage`, `isNoticeDue`), `application/attention.ts` (`GetAttention` gom ba use case đọc, `AttentionBoard` giữ số ở menu 2 phút; app fake không giữ), `application/notify-severe.ts` `NotifySevere` (chạy từ `MeasureMachine.afterBeat`, dòng `[attention]`), port `BackupHealth`, `MachineNotifier` (`machineNotifierOf` ở composition root). (234) `domain/told.ts` (`isAboutOutage`, `isAboutOutageOrLater`, `toldAtOf`: tin nào nói tới sự cố nào, ai đã được báo), ghép vào kết quả ở `readWeek` của `error-overview.ts` nên mọi trang cùng có; port `ToldLog` cài ở composition root bằng `MessageRepository.aboutSince`. (228) `domain/data-kind.ts` (`sizeByKind`), `domain/data-growth.ts` (`growthOf`, `monthsLeft`), `application/data-overview.ts` `GetDataOverview`; port `IdleBoards` cài bằng `IdleBoardsQuery` của translator. Luật L20: chỉ import chính nó và `shared/`
 
 (221) Sổ lỗi: `domain/app-error.ts` (kiểu, mốc gộp và giữ, `errorCodeOf` chỉ nhận thứ đúng dạng mã); `application/record-errors.ts` `RecordErrors` (gom RAM, ghi sau 1 giây, thử lại thưa dần, `stop` ghi nốt lúc tắt trong `lifecycle.ts`), port `ErrorLogRepository`, dòng `[errors]`; `infrastructure/sqlite-error-log-repository.ts` là nơi duy nhất nhắc bảng `error_event`, `error_day` (0054)
 
@@ -118,7 +118,7 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 
 ### `server/monitoring/usage-api.ts`
 
-(220, ADR-0086) `POST /api/usage { tool }` (`app`, `self`, trần 256 byte, strict, `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác. (224) `GET /api/admin/usage`, `PUT /api/admin/usage/thresholds { startDays, idleDays }` (`admin`, `server/monitoring/usage-overview-api.ts`): hợp đồng đầy đủ ở spec 224
+(220, ADR-0086) `POST /api/usage { tool, board?, issue? }` (`app`, `self`, trần 256 byte, strict, `board` và `issue` chỉ cho tool trong `SCOPED_TOOLS` (228, `RecordBoardOpen`), `tool` thuộc `USAGE_TOOLS`): web báo mở màn hình; tool không được cấp thì bỏ qua, vẫn 200; không phát tín hiệu đẩy (`USAGE_PATH` trong `SILENT_ROUTES`). `createUsageActions` là móc sau route ghi, đếm lượt thao tác. (224) `GET /api/admin/usage`, `PUT /api/admin/usage/thresholds { startDays, idleDays }` (`admin`, `server/monitoring/usage-overview-api.ts`): hợp đồng đầy đủ ở spec 224
 
 ### `server/monitoring/error-api.ts`
 
@@ -138,6 +138,10 @@ context NỀN TẢNG Tin nhắn và góp ý (223, ADR-0087): `domain/message.ts`
 ### `server/monitoring/attention-api.ts`
 
 (227) `GET /api/admin/attention`, `GET /api/admin/attention/count` (`admin`, `read`): hợp đồng đầy đủ ở spec 227
+
+### `server/monitoring/data-overview-api.ts`
+
+(228) `GET /api/admin/data` (`admin`, `read`): hợp đồng đầy đủ ở spec 228. Cỡ DB: `shared/infrastructure/sqlite/sqlite-storage-sizes.ts` (`dbstat`, cần Node từ 22.16); cỡ thư mục sao lưu: `shared/infrastructure/backup/backup-folder-size.ts`. **Thêm bảng mới thì khai loại dữ liệu ở `server/data-catalog.ts`**
 
 ### `server/monitoring/speed-watch.ts`
 
@@ -205,7 +209,7 @@ adapter: sqlite-*-repository, adapter hệ ngoài (gh-cli/, powershell-toast/), 
 
 ### `tools/<tool>/queries/`
 
-read model cho UI của tool, ghép nhiều context của tool, chỉ đọc (ADR-0013); translator (120a): `project-manage.ts` `ProjectManageQuery` màn project của admin (`GET /api/projects/manage`, mục mới theo `ProjectActivitySeen`)
+read model cho UI của tool, ghép nhiều context của tool, chỉ đọc (ADR-0013); translator (120a): `project-manage.ts` `ProjectManageQuery` màn project của admin (`GET /api/projects/manage`, mục mới theo `ProjectActivitySeen`); (228) `idle-boards.ts` `IdleBoardsQuery` board không ai mở, đang tốn gì, job đang chờ của nó: nơi duy nhất quyết định board nào bị nêu
 
 ### `tools/<tool>/http/<tool>-api.ts`
 

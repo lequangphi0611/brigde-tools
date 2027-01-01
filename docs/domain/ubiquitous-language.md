@@ -296,6 +296,10 @@ Khi story đưa thêm khái niệm, `analyst` thêm vào đây TRƯỚC khi impl
 | Việc cần xử lý | `AttentionItem`, `GetAttention` | Số đo vận hành | (227) Một chuyện đang cần admin quyết, suy ra từ số liệu của các trang vận hành. Hết nguyên nhân thì tự mất |
 | Mức của việc | `AttentionLevel` = `now` \| `look` \| `info` | Số đo vận hành | (227) Nên làm ngay, cần xem, để biết. Số ở menu không tính `info` |
 | Việc nặng | `level: "now"`, `isSevereOutage`, `NotifySevere` | Số đo vận hành | (227) Hệ ngoài hỏng kéo dài, sao lưu hỏng mà không còn bản đủ mới, ổ đĩa sắp đầy. Được báo trên máy chạy app, tối đa một lần mỗi ngày cho mỗi việc |
+| Loại dữ liệu | `DataKind`, `DATA_CATALOG` | Số đo vận hành | (228) Mỗi bảng trong `app.db` thuộc một loại: nội dung issue, bản dịch, bộ đệm, danh sách issue và board, dữ liệu cá nhân, số đo, khác. `free` là chỗ trống trong file |
+| Tốc độ tăng dữ liệu | `DataGrowth`, `growthOf` | Số đo vận hành | (228) DB lớn thêm bao nhiêu mỗi 30 ngày, từ cỡ DB của các ngày đã đo. **Cần lo** (`tight`) là ổ đĩa không đủ cho 12 tháng nữa, tính cả bản sao lưu |
+| Board được mở | `BoardOpenLog`, `RecordBoardOpen`, bảng `project_open_day` | Tracking | (228, ADR-0086) Có người mở Inbox, Backlog hay một issue của board trong một ngày VN. Không lưu ai, không lưu giờ. Khác Lượt mở (220), là của người và tool |
+| Board không ai mở | `IdleBoardsQuery`, `boardIdleness`, `BOARD_IDLE_DAYS` | Tracking, Số đo vận hành | (228) Board đang theo dõi mà từ 30 ngày trở lên không có ngày nào được mở, kể từ lúc app biết đếm cho board đó |
 | Tin nhắn | `StoredMessage`, `InboxMessage`, bảng `member_message` | Tin nhắn và góp ý (`contexts/messaging`, nền tảng) | (223, ADR-0087) Lời admin gửi cho member trong app. Không phải toast, chuông hay Có gì mới |
 | Mức tin | `MessageLevel` = `info` \| `important` | Tin nhắn và góp ý | (223) Thông tin: nằm trong mục Tin nhắn. Quan trọng: thêm thanh ngang ở mọi trang tới khi bấm "Đã hiểu" |
 | Nhóm nhận | `MessageTarget` = `people` \| `tool` \| `everyone` | Tin nhắn và góp ý | (223) Cách admin chọn người nhận. "Người dùng một tool" là người được cấp tool, kể cả chưa dùng; admin có mọi tool |

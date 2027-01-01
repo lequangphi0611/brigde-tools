@@ -226,7 +226,7 @@ Period = {
 - App vừa chạy lại thì thời gian chờ của hàng đợi tính lại từ đầu (222), nên 15 phút đầu không vượt ngưỡng được.
 - `ramTotalBytes` hay `diskTotalBytes` của hai khoảng khác nhau: app đã chuyển máy hoặc máy đã nâng cấp, đừng kết luận là nặng lên. `measuredDays` thấp thì nói khoảng đó ít số đo; bằng 0 thì coi như không có gì để so.
 - Trong giờ đầu sau nửa đêm, `services[].over` có thể đúng mà cả hai ngày trên biểu đồ đều chưa vượt: lần hỏng nằm ở hai bên nửa đêm.
-- Canvas ghi "6 trong 9 issue là của Portal cũ, board không ai mở 34 ngày": app chưa đo việc mở theo board (228). Dẫn sang trang Hàng đợi (`/queue`) có sẵn.
+- Canvas ghi "6 trong 9 issue là của Portal cũ, board không ai mở 34 ngày": app chưa đo việc mở theo board (228). Dẫn sang trang Hàng đợi (`/queue`) có sẵn. (2027-01-01: 228 đã đo, số nằm ở `queue.idleBoards`; câu chữ do phần `f` của 228 thêm.)
 - `route` là đường khai báo (`GET /api/issues`), cho người viết app; nên cho chép được.
 - Trang không có tín hiệu đẩy: tải lại khi mở trang và khi quay lại tab. Lưu ngưỡng xong thì tải lại `GET`.
 - Harness: `POST /__test__/speed` dựng số đo và số của máy ở giờ bất kỳ, chưa có hàm trong fixture `Harness` vì phần `b` không đụng `e2e/`.

@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-29, orchestrator đặt theo quyền uỷ của chiến dịch app-operations; phạm vi đo và thời gian giữ do user chốt ở epic mục 4)
 - Ngày: 2026-12-29
-- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226"), 227 (`docs/features/227-attention-page/spec.md`, mục "Bổ sung 227"), 234 (`docs/features/234-told-already/spec.md`, mục "Bổ sung 234").
+- Story: 220 (`docs/features/220-usage-counts/spec.md`), 221 (`docs/features/221-error-log/spec.md`, mục "Bổ sung 221"), 222 (`docs/features/222-speed-machine/spec.md`, mục "Bổ sung 222"), 224 (`docs/features/224-usage-page/spec.md`, mục "Bổ sung 224"), 225 (`docs/features/225-errors-page/spec.md`, mục "Bổ sung 225"), 226 (`docs/features/226-speed-page/spec.md`, mục "Bổ sung 226"), 227 (`docs/features/227-attention-page/spec.md`, mục "Bổ sung 227"), 234 (`docs/features/234-told-already/spec.md`, mục "Bổ sung 234"), 228 (`docs/features/228-data-page/spec.md`, mục "Bổ sung 228").
 - Liên quan: ADR-0008 (SQLite), ADR-0017 (`createApiRouter`), ADR-0028 (context nền tảng), ADR-0037 (tín hiệu đẩy), ADR-0059 mục 10 (không lưu "ai xem lúc nào")
 
 ## Bối cảnh
@@ -91,6 +91,15 @@ Hệ quả: hệ ngoài mới phải được bọc bằng `ExternalCalls`, và 
 39. **Đã báo không phải đã xử lý:** không đổi mức của việc, số ở menu, hay thông báo việc nặng (mục 32–35).
 
 Đã loại: lưu sự cố thành bảng có id và trạng thái (cần khi có ghi chú hay người phụ trách cho từng sự cố, hiện chưa ai cần).
+
+## Bổ sung 228: dữ liệu và board không ai mở (2027-01-01)
+40. **Board được mở: chỉ lưu (board, ngày VN), không lưu ai.** Mục 4 chỉ cho lưu lượt dùng theo người và tool, không theo màn hình hay issue; biết "board này có người mở hôm nay không" thì không cần tên. Board chỉ một người xem được thì vẫn suy ra được người đó, nhưng chỉ tới mức ngày, như số đếm lượt dùng đã có. Giữ 365 ngày.
+41. **Web báo trong chính `POST /api/usage`,** không thêm request hay route: thừa hưởng mọi ngoại lệ đã có (không tín hiệu đẩy, đứng ngoài số đo lỗi và tốc độ). Server tra board và kiểm phạm vi người gọi; ngoài phạm vi vẫn 200. Translator giữ dấu và giữ luật board nào là không ai mở; Số đo vận hành hỏi qua port `IdleBoards`.
+42. **Không có dấu không có nghĩa là không ai mở** (như mục 20): đếm từ ngày muộn nhất trong lần mở cuối, ngày quét lần đầu, ngày có dấu đầu tiên của app.
+43. **Cỡ từng loại dữ liệu đọc thẳng từ SQLite lúc mở trang** (`dbstat`), không lưu. Bảng nào thuộc loại nào khai ở một chỗ (`apps/app/src/server/data-catalog.ts`), có test buộc mọi bảng phải được khai. Đo nhanh (1 GB mất 150 ms khi file đã nằm trong bộ nhớ đệm) nên không cần giữ kết quả. Node cũ hơn 22.16 không có `dbstat`: trang chỉ còn tổng.
+44. **Ổ đĩa còn đủ bao lâu phải tính cả bản sao lưu:** mỗi bản to bằng DB, nên DB tăng 1 thì ổ đĩa mất 1 cộng số bản.
+
+Đã loại: đoán việc mở board từ `GET` (web tự hỏi lại ở tab để quên, trái mục 3) hay từ dấu đã đọc (chỉ ghi khi issue chưa đọc); cộng độ dài chữ từng bảng để ra dung lượng (thiếu chỉ mục và phần thừa của trang, mà phải biết cột của mọi context); ghi cỡ từng loại mỗi ngày (thêm một bảng, chưa ai cần tốc độ của từng loại).
 
 ## Ràng buộc cho 222 (đã áp dụng, giữ cho ai sửa móc quanh route)
 - Không dùng móc sau route ghi của 220: móc đó không thấy `GET`, response lỗi, request bị chặn ở cổng hay handler ném. Dùng móc bao quanh route (`ApiAround`).
