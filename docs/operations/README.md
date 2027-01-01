@@ -6,7 +6,7 @@ Tài liệu cho người cài và chạy app trên máy Windows (user thường,
 
 Cần có trước khi cài:
 
-1. **Node.js ≥ 22.13** và **pnpm** (`corepack enable` hoặc cài pnpm riêng). Kiểm: `node -v`, `pnpm -v`.
+1. **Node.js ≥ 22.13** và **pnpm** (`corepack enable` hoặc cài pnpm riêng). Từ 22.16 thì trang Dữ liệu mới có dung lượng của từng loại dữ liệu (228). Kiểm: `node -v`, `pnpm -v`.
 2. **`gh` (GitHub CLI) đã đăng nhập vào máy chủ GitHub của bạn** kèm scope `read:project`:
    `gh auth login --hostname <host>` rồi `gh auth refresh -s read:project --hostname <host>`.
 3. **Biến `GH_HOST`** = hostname GitHub Enterprise (vd `github.example.co.jp`). Đặt trong **phiên PowerShell dùng để cài**: `$env:GH_HOST = "<host>"`. Lệnh cài chép giá trị này vào `service.json` của bản cài, task nền không cần `setx`.

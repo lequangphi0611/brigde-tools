@@ -31,7 +31,7 @@ Là admin, tôi muốn biết loại dữ liệu nào đang chiếm chỗ, app p
 - Tổng các loại bằng đúng cỡ `app.db`. Xoá dữ liệu thì phần đó chuyển sang `free`, file không nhỏ lại: dọn xong mà cỡ file đứng yên là đúng.
 - Node cũ hơn 22.16 không đo được từng loại: trang chỉ có tổng.
 
-**Tốc độ tăng** lấy từ cỡ DB mỗi ngày (222) trong 30 ngày gần nhất: so trung vị của ba ngày đầu với trung vị của ba ngày cuối, quy ra 30 ngày. Lấy trung vị vì file ghi tạm của SQLite làm số của một ngày nhảy vài MB. Cần số đo trải ít nhất 14 ngày và có từ 6 ngày; chưa đủ thì chưa nói.
+**Tốc độ tăng** lấy từ cỡ DB mỗi ngày (222) trong 30 ngày gần nhất: so trung vị của ba ngày đầu với trung vị của ba ngày cuối, quy ra 30 ngày. Lấy trung vị vì file ghi tạm của SQLite làm số của một ngày nhảy vài MB. Cần số đo trải ít nhất 14 ngày và có từ 6 ngày, và hai ngày đem so cách nhau ít nhất 11 ngày (app tắt lâu ngay sau ngày đo đầu thì phải chờ thêm); chưa đủ thì chưa nói.
 
 **Còn đủ chỗ bao lâu** = (ổ đĩa còn trống − 5 GB) chia cho mức tăng mỗi tháng của DB **và của các bản sao lưu**: mỗi bản sao lưu to bằng DB, nên DB thêm 1 MB mà giữ 11 bản thì ổ đĩa mất 12 MB. 5 GB là mốc trang Cần xử lý bắt đầu nhắc (227). DB không tăng, chưa biết tốc độ hay chưa đọc được ổ đĩa thì không có số này. **Cần lo** khi ổ đĩa đã dưới 5 GB, hoặc còn dưới 12 tháng.
 
@@ -42,7 +42,7 @@ Là admin, tôi muốn biết loại dữ liệu nào đang chiếm chỗ, app p
 
 **Board không ai mở** = đang được theo dõi, đã quét xong lần đầu, và từ 30 ngày trở lên không ai mở. Đếm từ ngày muộn nhất trong ba ngày: lần mở cuối, ngày quét lần đầu (board mới thêm, hoặc gỡ rồi thêm lại), ngày app bắt đầu đếm. Nên 30 ngày đầu sau khi deploy chưa board nào bị nêu. 30 ngày là số cố định.
 
-**Board đang tốn gì** chỉ tính issue **không nằm trên board nào khác đang theo dõi**, vì dừng quét hay gỡ board này thì chỉ bớt được phần đó (cùng cách tính với hộp gỡ board, 120a): số issue, cỡ chữ của nội dung và bản dịch, số mục (tiêu đề, nội dung, comment) AI đã dịch trong 30 ngày qua. Cỡ chữ nhỏ hơn chỗ thật trên ổ đĩa một ít.
+**Board đang tốn gì** chỉ tính issue **không nằm trên board nào khác đang theo dõi**, vì dừng quét hay gỡ board này thì chỉ bớt được phần đó (cùng cách tính với hộp gỡ board, 120a): số issue, cỡ chữ của nội dung và bản dịch, số mục (tiêu đề, nội dung, comment) AI đã dịch trong 30 ngày qua. Issue đã rời board khác nhưng board đó vẫn đang theo dõi thì vẫn tính là còn nằm ở đó, như 120a; số job đang chờ ở trang Tốc độ thì chỉ xét board issue đang nằm. Cỡ chữ nhỏ hơn chỗ thật trên ổ đĩa một ít.
 
 **Trang Cần xử lý (227)** có thêm một dòng "board không ai mở", mức **để biết**: app chỉ gợi ý, và admin có thể cố ý giữ board đó, nên không được để số ở menu kẹt mãi.
 
@@ -65,6 +65,8 @@ Scenario: AC-2 Tốc độ tăng
   When một ngày ở đầu hay cuối khoảng nhảy vọt vì file ghi tạm
   Then tốc độ gần như không đổi
   When số đo mới trải 13 ngày, hoặc chỉ có 5 ngày có số
+  Then chưa nói tốc độ
+  When đo một ngày, app tắt 11 ngày, rồi đo năm ngày liền
   Then chưa nói tốc độ
   When DB nhỏ đi
   Then tốc độ là số âm
@@ -212,7 +214,7 @@ DataOverview = {
 `queue.idleBoards: [{ seq, title, idleDays, waiting }]`: trong `queue.waiting`, số job của issue mà mọi board đang theo dõi của nó đều không ai mở. Mỗi job tính cho một board. Rỗng khi không có.
 
 ### Để phần `f` lưu ý
-- **Web phải báo board thì số liệu mới bắt đầu**, và 30 ngày sau đó mới nêu được board đầu tiên. Nơi sửa: `apps/app/web/src/app/usage/` (`screenOf`, `sendUsage`), vẫn một request mỗi lượt mở. Inbox `/` và `/backlog`: `board` = `?project=` nếu có, không thì `"viewing"`. `/issues/$id`, và `?issue=` ở màn không phải Inbox hay Backlog (vd `/queue`): gửi `issue`. `/queue`, `/status`, `/projects`, `/projects/new`, `/onboarding` không có issue: không gửi gì thêm. Inbox và Backlog đang mở khung đọc thì `board` là đủ.
+- **Web phải báo board thì số liệu mới bắt đầu**, và 30 ngày sau đó mới nêu được board đầu tiên. Nơi sửa: `apps/app/web/src/app/usage/` (`screenOf`, `sendUsage`), vẫn một request mỗi lượt mở. Inbox `/` và `/backlog`: `board` = `?project=` nếu có, không thì `"viewing"`. `/issues/$id`, và `?issue=` ở màn không phải Inbox hay Backlog (vd `/queue`): gửi `issue`. `/queue`, `/status`, `/projects`, `/projects/new`, `/onboarding` không có issue: không gửi gì thêm. Inbox và Backlog đang mở khung đọc (`?issue=`): gửi **cả** `board` và `issue`, vì khung đọc có thể đang hiện issue của board khác (dán URL vào ô tìm, bấm issue cha hoặc con). `issue` dài hơn 150 ký tự thì bỏ trường đó: server trả 400 thì mất luôn lượt mở của 220 (`issueParam` của web cho tới 200).
 - Đổi board ở ô project trên sidebar mà đường dẫn không đổi (Inbox sang Inbox của board khác): `tracker.ts` hiện không coi là lượt mới. Phải báo board mới, mà không được làm tăng lượt mở của 220 đã khoá ở e2e: cách làm do phần `f` chọn, cần đổi hợp đồng thì báo lại.
 - Trang đặt ở `apps/app/web/src/app/operations/data/`, đường `/admin/data`, mục menu giữa Tốc độ và Nhắn tin (e2e 224–227 khoá danh sách này). Thêm vào `ROUTE_USAGE` với `null`.
 - Canvas gộp năm loại; API có tám. Gợi ý: gộp `issue_list`, `metrics`, `other` vào "Khác", tách `free` thành "Chỗ trống trong file". Nói rõ `free` không phải rác cần dọn.
@@ -220,13 +222,13 @@ DataOverview = {
 - `tight` mà `growth` là `null`: ổ đĩa đã gần đầy, không phải do app phình. Dẫn theo số ổ đĩa.
 - Bảng board trống có ba lý do khác nhau: `countedSince` là `null` (chưa bắt đầu đếm), đếm chưa đủ 30 ngày (nói ngày sẽ đủ), và mọi board đều có người mở.
 - `lastOpenedOn: null` thì nói "Chưa ai mở từ <today − idleDays>", không nói "chưa từng mở".
-- "Lượt dịch mỗi tuần" của canvas: `translations × 7 / 30`, hoặc nói thẳng "trong 30 ngày qua".
+- "Lượt dịch mỗi tuần" của canvas: đổi thành số mục đã dịch trong 30 ngày qua. Đừng quy ra lượt mỗi tuần: một mục dịch lại nhiều lần chỉ đếm một.
 - Gỡ board dùng `GET /api/projects/:seq/removal` và `DELETE /api/projects/:seq` có sẵn (120a). `removable: false` thì không có nút, nói gỡ trong file cấu hình. `members` đủ cho câu "ai mất quyền xem".
 - Nút Tạm dừng quét là của 018. Khối Tự dọn dữ liệu cũ trên canvas là của 230: đừng dựng trước.
 - Admin tự mở board để xem nó là gì thì board hết bị coi là không ai mở, từ 30 ngày sau mới nêu lại. Nên nói điều này ở trang.
 - Dòng `idle_board` ở Cần xử lý: bản web hiện tại bỏ qua loại lạ nên không vỡ. Đích là `/admin/data`.
 - `queue.idleBoards` chỉ đáng nói khi `queue.over`.
-- Trang không có tín hiệu đẩy: tải lại khi mở trang và khi quay lại tab.
+- Trang không có tín hiệu đẩy: tải lại khi mở trang, **không** tự tải lại khi quay lại tab, vì mỗi lần tải phải đọc cả file DB và app đứng trong lúc đó.
 - Dựng e2e: `POST /api/usage` với đồng hồ của harness lùi về trước là ra board không ai mở; `POST /__test__/speed` với `machine[].dbBytes` ra tốc độ tăng. Không có route harness mới. App fake không có thư mục sao lưu nên `backups` là `null`.
 
 ### Để 018 lưu ý
@@ -250,8 +252,8 @@ DataOverview = {
 Canvas epic: artboard `DuLieu`. Phần `f` chốt.
 
 ## Hiệu năng
-- Cỡ dữ liệu: đo từng loại phải đọc mọi trang của `app.db`. Đo trên máy cloud, file đã nằm trong bộ nhớ đệm: 32 MB mất 5 ms, 315 MB mất 48 ms, 1 GB mất 150 ms. App đứng trong lúc đó, chỉ khi admin mở trang. Ổ đĩa nguội chậm hơn, chưa đo trên máy thật.
-- Cỡ chữ của board: chỉ tính cho board không ai mở, không nạp chữ vào RAM.
+- Cỡ dữ liệu: đo từng loại phải đọc mọi trang của `app.db`. Đo trên máy cloud, file đã nằm trong bộ nhớ đệm: 32 MB mất 5 ms, 315 MB mất 48 ms, 1 GB mất 150 ms. App đứng trong lúc đó, chỉ khi admin mở trang. Lần đọc đầu chậm hơn: 1,2 GB mất khoảng 0,7 giây (người review đo trên máy cloud). Chưa đo trên máy thật.
+- Cỡ chữ của board: chỉ tính cho board không ai mở, không nạp chữ vào RAM. Xếp issue theo board một lượt (`removalPlan`), không dò lại cả danh sách cho từng issue.
 - Mở màn phát bao nhiêu request: báo mở board nằm trong request đã có của 220. Mỗi lượt mở thêm một transaction nhỏ. Tối đa một hàng mỗi board mỗi ngày: 20 board là khoảng 7.300 hàng một năm.
 - Trang Cần xử lý và số ở menu đọc thêm danh sách board và ngày mở cuối, không đọc cỡ dữ liệu.
 - Gọi AI: không. Gọi hệ ngoài: không.
@@ -278,3 +280,4 @@ Không.
 | 1 Phân tích | 2027-01-01 | Phiên duet, orchestrator tự viết spec (không giao `analyst`), đối chiếu artboard Dữ liệu của canvas epic. GATE 1 tự duyệt theo quyền uỷ của chiến dịch. 14 AC, phần b giữ AC-1 – AC-10 |
 | 1b Giải pháp | 2027-01-01 | Chọn: web báo board trong tín hiệu dùng có sẵn, server chỉ lưu (board, ngày); cỡ từng loại đọc từ `dbstat` lúc mở trang. Đã loại: đoán từ `GET` hay dấu đã đọc, bảng cỡ từng loại mỗi ngày. Ghi ở ADR-0086 "Bổ sung 228". Hỏi người review độc lập ở bước 6 |
 | 4, 5 Code | 2027-01-01 | Test trước theo AC-1 – AC-10, rồi code. `pnpm typecheck` sạch, `pnpm test` 11096 passed, 2 skipped, `pnpm e2e:lock:check` và `pnpm migrations:check` OK. Chưa chạy trên máy thật, chưa đo `dbstat` với ổ đĩa nguội |
+| 6 Review | 2027-01-01 | Người review độc lập (kiêm soát giải pháp): giải pháp ổn, không must-fix, 3 should-fix, 6 nit; đã sửa hết. Đáng nhớ: `removalPlan` chậm theo bình phương số issue (20.000 issue mất 1,5 giây, nay 6 ms; dùng chung với gỡ board 120a, kết quả không đổi); tốc độ tăng có thể bị thổi lên khi app tắt lâu ngay sau ngày đo đầu; phần `f` phải gửi cả `board` và `issue` khi mở khung đọc |
