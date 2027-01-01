@@ -1,5 +1,5 @@
 # Campaign app-operations
-- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã xong mọi mục, chờ đưa về nhánh chung, merge PR #60 và deploy. Mục kế là 15 (đợt 3, duet).
+- Trạng thái: **đã duyệt** (user 2026-12-29: "Đồng ý hết, ghi vào chiến dịch và push đi"). Đợt 1 đã merge (PR #59, 2026-12-30). Đợt 2 đã xong mọi mục, chờ user merge PR #60 và deploy. Mục kế là 15 (đợt 3, duet).
 - Mục tiêu: xong epic `docs/product/epics/app-operations.md` (220–233 và 018).
 - Quyền uỷ: toàn bộ (user 2026-12-29): orchestrator tự duyệt spec, design và các GATE khác của skill con, tự chạy `pnpm e2e:lock`. Vẫn dừng hỏi khi: thêm dependency, đụng bảo mật, đổi hành vi ngoài epic, và các mục khác thuộc nhóm "Phải hỏi user" của `/advise`. Không bao gồm bỏ review.
 - Nhịp: duet chạy liền các mục `b` của một đợt; Claude Code chạy các mục `f`, gửi user ảnh màn thật sau mỗi mục có giao diện.
@@ -40,7 +40,7 @@ Mọi mục chạy bằng `/feature <số>`.
 | 12b | 234b ba trang Lỗi, Tốc độ, Cần xử lý biết đã báo ai, lúc nào (user duyệt thêm 2026-12-31) | duet | ✅ (story còn mở, đóng ở 234f) | 0ee64d1d |
 | 13 | 226f (đọc "Để phần `f` lưu ý" trong spec 226) | Claude Code | ✅ (story đóng) | c45f34ec |
 | 14 | 227f (đọc "Để phần `f` lưu ý" trong spec 227; đừng deploy đợt 2 khi chưa có trang này) | Claude Code | ✅ (story đóng) | ce19437a |
-| 14b | 234f (đọc "Để phần `f` lưu ý" trong spec 234), xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | ✅ (story đóng) | 6d0f347c |
+| 14b | 234f (đọc "Để phần `f` lưu ý" trong spec 234), xong trước khi deploy đợt 2; làm kèm dấu báo việc gấp ở đầu menu, chỉ hiện khi có việc nên làm ngay (user duyệt 2026-12-31) | Claude Code | ✅ (story đóng) | 0760f991 |
 | – | Merge PR #60, deploy, dùng thật hai tuần, xem lại ngưỡng | user | chờ (làm được ngay) | |
 | | **Đợt 3: dọn dữ liệu** (không cần chờ hết hai tuần) | | | |
 | 15 | 228b, 018b | duet | chờ | |
@@ -52,14 +52,15 @@ Mọi mục chạy bằng `/feature <số>`.
 | 20 | 232f | Claude Code | chờ (19) | |
 
 ## Hẹn kế
-Không hẹn. 234f đã xong ở `claude/relaxed-mayer-fk50bu`, **chưa** đưa về nhánh chung `claude/great-thompson-r5cdl9` và chưa cập nhật mô tả PR #60 (dòng 234, AC-11 – AC-13, Có gì mới, Verify, bỏ dòng "Đừng deploy khi chưa có màn hình của 234"): đang chờ user trả lời.
+Không hẹn. 234f làm ở `claude/relaxed-mayer-fk50bu`, **chưa** đưa về nhánh chung và chưa cập nhật mô tả PR #60: user đã đồng ý cả hai (2026-12-31), đang chờ e2e và unit xanh. Lần sau vẫn hỏi lại.
 
 Trước merge PR #60: `/whats-new gom` cho đợt 2.
 
 Phiên duet làm được ngay mục 15. Trước khi làm phải `git pull` nhánh chung: `main` (PR #61) đã gộp vào, migration của đợt 2 đổi số 0057 → 0062, 0058 → 0063; 234b dùng 0064, migration mới lấy từ 0065.
 
 ## Cần user xác nhận cuối chiến dịch
-- 234f, từ dùng thử, chờ user chọn: thay hết nội dung mà ô "Ghi là đã báo" vẫn tick, dễ ghi nhầm (orchestrator khuyên làm trước deploy: xoá hết chữ của nháp thì tự bỏ tick, phải thêm e2e); mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
+- 234f: ô "Ghi là đã báo" tự bỏ tick khi bỏ chữ soạn sẵn (user duyệt 2026-12-31; làm cả chọn hết rồi gõ đè). Còn sót: xoá dần gần hết rồi viết tiếp; hoàn tác thì không tự tick lại.
+- 234f, từ dùng thử, chưa làm, chờ user chọn: mục Đã gửi chưa nói tin được ghi là đã báo gì; Cần xử lý và Lỗi chưa ghi ai đã hỏi thăm; bấm menu Lỗi mở lại trang một người vừa xem; tiêu đề tab không báo việc gấp.
 - 234f: đợt hỏng đã qua chưa báo ai mà hệ khác đã báo hết thì trang Lỗi vẫn ghi "Không còn ai cần nhắn ngay." (hiếm, nút Báo vẫn còn).
 - 234f: không có nút "Báo lại"; số "đã báo" không tính người gửi; dấu ở đầu menu là một hàng có chữ; form soạn tin có ô "Ghi là đã báo…" tick sẵn, bỏ chọn được.
 - 234f: khoá lại e2e 234 một lần, chỉ sửa mốc chờ trong helper của test menu thu gọn, không đổi hành vi. Trần bundle operations 211 → 213.
